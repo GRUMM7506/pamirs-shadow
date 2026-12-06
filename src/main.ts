@@ -63,3 +63,12 @@ loop.start();
 (window as unknown as { __loop: Loop }).__loop = loop;
 
 (window as unknown as { __icon: (n: number) => string }).__icon = (n: number): string => drawIcon(n).toDataURL('image/png');
+
+// офлайн и установка на телефон (только в сборке)
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      /* без офлайна тоже можно играть */
+    });
+  });
+}
