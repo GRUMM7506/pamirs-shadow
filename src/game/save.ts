@@ -109,18 +109,6 @@ export function deserialize(text: string): SaveData {
   return migrate(JSON.parse(text));
 }
 
-/** Процент прохождения. */
-export function completion(s: SaveData, totals: { hearts: number; vessels: number; amulets: number; frescoes: number; bosses: number }): number {
-  const parts =
-    s.abilities.length / 7 * 30 +
-    (s.bosses.length / Math.max(1, totals.bosses)) * 30 +
-    (s.heartShards / Math.max(1, totals.hearts)) * 12 +
-    ((s.lightMax - 3) / Math.max(1, totals.vessels)) * 8 +
-    (s.amulets.length / Math.max(1, totals.amulets)) * 10 +
-    (s.frescoes.length / Math.max(1, totals.frescoes)) * 10;
-  return Math.min(100, Math.round(parts));
-}
-
 const KEY = (slot: number): string => `pamir_shadow_slot_${slot}`;
 
 export interface Storage {
@@ -153,14 +141,6 @@ export function writeSlot(slot: number, s: SaveData, st = storage()): void {
 
 export function deleteSlot(slot: number, st = storage()): void {
   st?.removeItem(KEY(slot));
-}
-
-export function formatTime(frames: number): string {
-  const sec = Math.floor(frames / 60);
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  return (h > 0 ? h + ':' : '') + String(m).padStart(h > 0 ? 2 : 1, '0') + ':' + String(s).padStart(2, '0');
 }
 
 /** Экспорт сохранения в файл (браузер). */

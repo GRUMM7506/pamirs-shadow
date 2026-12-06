@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { allRooms } from '../src/world/world';
+import { parseRoom } from '../src/world/room';
+import { FRESCO_IDS, FRESCOES, NPCS, rafikRoom, trueEnding } from '../src/game/lore';
+import { newSave } from '../src/game/save';
+import { BOSS_IDS, completion } from '../src/game/completion';
+import { ABILITIES } from '../src/game/player';
+import { AMULETS } from '../src/game/amulets';
+
+const ents = allRooms().flatMap((r) => parseRoom(r).ents.map((e) => ({ ...e, room: r.id }) as { type: string; x: number; y: number; room: string; id?: unknown }));
+
+describe('лор', () => {
+  it('у каждого NPC в мире есть описание и реплики', () => {
+    const ids = ents.filter((e) => e.type === 'npc').map((e) => String(e.id));
+    expect(ids.length).toBeGreaterThanOrEqual(10);
+    for (const id of ids) {
+      expect(NPCS[id], id).toBeDefined();
+      expect(NPCS[id]!.talks.length + NPCS[id]!.idle.length).toBeGreaterThan(0);
+    }
+  });
+  it('все фрески мира описаны, их девять, и каждая встречается один раз', () => {
+    const ids = ents.filter((e) => e.type === 'fresco').map((e) => String(e.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.sort()).toEqual([...FRESCO_IDS].sort());
+    expect(FRESCO_IDS.length).toBe(9);
+    for (const id of ids) expect(FRESCOES[id]!.text.length).toBeGreaterThan(10);
+  });
+  it('у каждого NPC в каждом состоянии есть хотя бы одна реплика', () => {
+    const s = newSave();
+    for (const [id, d] of Object.entries(NPCS)) {
+      if (id === 'merchant') continue;
+      expect(d.talks.some((t) => t.when(s)) || d.idle.length > 0, id).toBe(true);
+    }
+  });
+  it('Рафик ходит по чайханам по мере прогресса', () => {
+    const s = newSave();
+    expect(rafikRoom(s)).toBe('c_bazaar');
+    s.abilities.push('dash');
+    expect(rafikRoom(s)).toBe('v_camp');
+    s.flags['boss:dev'] = 1;
+    expect(rafikRoom(s)).toBe('l_shore');
+    s.flags['boss:nahang'] = 1;
+    s.flags['boss:dark'] = 1;
+    expect(rafikRoom(s)).toBe('p_kishlak');
+    const rooms = new Set(allRooms().map((r) => r.id));
+    for (const r of ['c_bazaar', 'v_camp', 'l_shore', 'k_entry', 'p_kishlak']) expect(rooms.has(r)).toBe(true);
+  });
+  it('истинная концовка — только со всеми фресками', () => {
+    const s = newSave();
+    s.frescoes = FRESCO_IDS.slice(0, 8);
+    expect(trueEnding(s)).toBe(false);
+    s.frescoes = [...FRESCO_IDS];
+    expect(trueEnding(s)).toBe(true);
+  });
+  it('процент прохождения: 0 в начале, 100 при полном сборе', () => {
+    const s = newSave();
+    expect(completion(s)).toBe(0);
+    s.abilities = [...ABILITIES];
+    for (const b of BOSS_IDS) s.flags['boss:' + b] = 1;
+    s.frescoes = [...FRESCO_IDS];
+    s.visited = allRooms().map((r) => r.id);
+    s.amulets = AMULETS.map((a) => a.id);
+    s.collected = ents.filter((e) => e.type === 'heart' || e.type === 'vessel').map((e) => `${e.type}:${e.room}:${e.x},${e.y}`);
+    expect(s.collected.length).toBeGreaterThan(0);
+    expect(completion(s)).toBe(100);
+  });
+});

@@ -96,11 +96,12 @@ export class Gate extends Entity {
     th: number,
     readonly flag: string,
     readonly style: 'bars' | 'stone' | 'light',
+    tw = 1,
   ) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
-    this.w = TILE;
+    this.w = tw * TILE;
     this.h = th * TILE;
     this.solid = addSolid(p, this.x, this.y, this.w, this.h, false);
     if (this.isOpen(p)) {
@@ -134,6 +135,19 @@ export class Gate extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.w > TILE) {
+      // люк: решётка уезжает вбок
+      const vw = Math.round(this.w * (1 - this.open));
+      if (vw <= 0) return;
+      ctx.fillStyle = '#1a1426';
+      ctx.fillRect(x, y + 3, vw, 10);
+      ctx.fillStyle = '#6a6a88';
+      for (let i = 2; i < vw; i += 4) ctx.fillRect(x + i, y + 3, 2, 10);
+      ctx.fillStyle = '#b8b8d0';
+      ctx.fillRect(x, y + 2, vw, 2);
+      ctx.fillRect(x, y + 12, vw, 2);
+      return;
+    }
     const vis = Math.round(this.h * (1 - this.open));
     if (vis <= 0) return;
     const top = y;

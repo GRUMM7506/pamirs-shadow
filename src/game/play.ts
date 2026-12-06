@@ -22,6 +22,9 @@ import { writeSlot, type SaveData } from './save';
 import { spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
 import type { Modal } from '../ui/modal';
+import { rafikRoom, trueEnding } from './lore';
+import { checkAchievements } from '../ui/achievements';
+import { Npc } from './entities/npcs';
 import { amuletOn } from './amulets';
 
 export interface AttackState {
@@ -37,6 +40,7 @@ const ROOM_PX_W = CELL_W * TILE;
 const ROOM_PX_H = CELL_H * TILE;
 
 export class Play implements Scene, PlayerHost {
+  readonly id = 'Play';
   game: Game;
   save: SaveData;
   slot: number;
@@ -67,6 +71,12 @@ export class Play implements Scene, PlayerHost {
   modal: Modal | null = null;
   banner: { title: string; sub: string; t: number } | null = null;
   toast: { text: string; t: number; color: string } | null = null;
+  bossIntro: { title: string; sub: string; t: number; color: string } | null = null;
+  endingT = 0;
+  /** Сколько раз героя ранили (для достижений). */
+  hitsTaken = 0;
+  /** Режим «Бой со стражами»: номер арены и время. */
+  rush: { i: number; time: number; done: boolean } | null = null;
   respawnT = 0;
   deathT = 0;
   enemiesNear = 0;
@@ -173,8 +183,13 @@ export class Play implements Scene, PlayerHost {
   }
 
   // ───────────── Комнаты ─────────────
+  /** Куда войти вместо чайханы (бой со стражами, dev). */
+  startAt: { id: string; x: number; y: number } | null = null;
+
   enter(): void {
-    this.loadRoom(this.save.room, 'save');
+    if (this.startAt) this.loadRoom(this.startAt.id, { x: this.startAt.x, y: this.startAt.y });
+    else this.loadRoom(this.save.room, this.save.saveId || this.save.room !== 'c_roof' ? 'save' : 'start');
+    if (this.rush) this.toastMsg(`Страж 1 из 7`, '#ffd46b');
   }
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
@@ -203,6 +218,11 @@ export class Play implements Scene, PlayerHost {
     for (const e of this.room.ents) {
       const ent = spawnEntity(e, this);
       if (ent) this.ents.push(ent);
+    }
+    // Рафик бродит по чайханам вслед за героем
+    if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
+      const sv = this.room.ents.find((e) => e.type === 'save');
+      if (sv) this.ents.push(new Npc(this, sv.x - 5, sv.y, 'rafik'));
     }
     // выпавшие монеты
     const dr = this.save.dropped;
@@ -238,10 +258,26 @@ export class Play implements Scene, PlayerHost {
       if (!this.save.splits[def.zone]) this.save.splits[def.zone] = this.save.time;
       if (prevZone) this.autosave();
     }
-    sound.music(def.music ?? this.zone.music);
+    // арена непобеждённого стража — тишина до пробуждения
+    if (def.boss && !this.save.flags['boss:' + def.boss]) sound.music(null);
+    else sound.music(def.boss ? this.zone.music : (def.music ?? this.zone.music));
+  }
+
+  /** Финал: после победы над Тенью — титры и концовка. */
+  startEnding(): void {
+    if (this.rush) return;
+    this.endingT = 1;
+    this.save.ending = trueEnding(this.save) ? 'true' : 'plain';
+    this.autosave();
+  }
+
+  /** Следующая арена в бою со стражами. */
+  rushNext(): void {
+    void import('../ui/bossrush').then((m) => m.rushNext(this));
   }
 
   autosave(): void {
+    if (this.slot < 0) return;
     writeSlot(this.slot, this.save);
   }
 
@@ -309,6 +345,7 @@ export class Play implements Scene, PlayerHost {
     if (this.deathT > 0 || this.respawnT > 0) return;
     if (!ignoreInvuln && (p.invuln > 0 || p.state === 'dash')) return;
     if (amuletOn(this, 'shell') && this.rng.chance(0.15)) n = 0;
+    if (n > 0) this.hitsTaken++;
     this.hp -= n;
     this.hitstop = 8;
     this.flash = 6;
@@ -509,12 +546,23 @@ export class Play implements Scene, PlayerHost {
       return;
     }
     this.save.time++;
+    if (this.save.time % 60 === 0) checkAchievements(this);
     this.time++;
     if (this.banner) {
       this.banner.t++;
       if (this.banner.t > 240) this.banner = null;
     }
-    if (this.toast) {
+    if (this.bossIntro) {
+      this.bossIntro.t++;
+      if (this.bossIntro.t > 150) this.bossIntro = null;
+    }
+    if (this.endingT > 0) {
+      this.endingT++;
+      if (this.endingT === 150) {
+        void import('../ui/ending').then((m) => this.game.setScene(new m.Ending(this.game, this.save, this.slot), 60));
+      }
+    }
+    if (this.toast && !this.bossIntro) {
       this.toast.t++;
       if (this.toast.t > 180) this.toast = null;
     }
@@ -643,6 +691,10 @@ export class Play implements Scene, PlayerHost {
   }
 
   respawnAtSave(): void {
+    if (this.rush) {
+      void import('../ui/bossrush').then((m) => m.rushFail(this));
+      return;
+    }
     this.deathT = 0;
     this.hp = this.save.maxHp;
     this.light = this.save.lightMax;

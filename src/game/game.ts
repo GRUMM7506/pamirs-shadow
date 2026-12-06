@@ -5,8 +5,11 @@ import { Rng } from '../engine/rng';
 import { drawText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { setLang } from '../ui/i18n';
 
 export interface Scene {
+  /** Имя сцены (для тестов; имена классов минифицируются). */
+  readonly id?: string;
   update(): void;
   render(ctx: CanvasRenderingContext2D, alpha: number): void;
   enter?(): void;
@@ -43,11 +46,13 @@ export class Game {
     ctx.imageSmoothingEnabled = false;
     this.settings = loadSettings();
     this.input.bindings = this.settings.bindings;
+    setLang(this.settings.lang);
   }
 
   saveSettings(): void {
     this.input.bindings = this.settings.bindings;
     saveSettings(this.settings);
+    setLang(this.settings.lang);
     sound.setVolumes(this.settings.music, this.settings.sfx);
   }
 

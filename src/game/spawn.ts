@@ -47,7 +47,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'neon':
       return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0), def.always === true);
     case 'gate':
-      return new Gate(p, x, y, num(def.h, 3), str(def.flag, 'gate'), (def.style as 'bars' | 'stone' | 'light') ?? 'bars');
+      return new Gate(p, x, y, num(def.h, 3), str(def.flag, 'gate'), (def.style as 'bars' | 'stone' | 'light') ?? 'bars', num(def.w, 1));
     case 'lamp':
       return new Lamp(p, x, y, str(def.flag, 'lamp'), num(def.need, 1));
     case 'lever':

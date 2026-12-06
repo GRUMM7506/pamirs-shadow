@@ -6,6 +6,7 @@ import { newSave } from './game/save';
 import { buildSprites } from './gfx/sprites';
 import { drawIcon } from './gfx/icon';
 import { applyQuery, installDev } from './dev';
+import { Title } from './ui/title';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const game = new Game(canvas);
@@ -29,9 +30,11 @@ window.addEventListener('resize', resize);
 resize();
 
 buildSprites();
-const play = new Play(game, newSave(), 0);
-game.setScene(play);
-applyQuery(installDev(game));
+const api = installDev(game);
+if (/[?&](room|ab|play)=/.test(location.search)) {
+  game.setScene(new Play(game, newSave(), 0));
+  applyQuery(api);
+} else game.setScene(new Title(game));
 
 const loop = new Loop(
   () => game.update(),

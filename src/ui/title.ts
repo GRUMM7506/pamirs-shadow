@@ -1,0 +1,348 @@
+/** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
+import { VIEW_H, VIEW_W } from '../config';
+import { drawText, wrapText } from '../gfx/font';
+import { drawBackground, getBackground } from '../gfx/backgrounds';
+import { sound } from '../audio/sound';
+import type { Game, Scene } from '../game/game';
+import { Play } from '../game/play';
+import { deleteSlot, exportSave, importSave, loadSlot, newSave, SLOTS, storage, writeSlot, type SaveData } from '../game/save';
+import { completion, formatTime } from '../game/completion';
+import { getRoom } from '../world/world';
+import { ZONE_ORDER, ZONES } from '../world/zones';
+import { drawFrame, drawItem, navigate, UI } from './frame';
+import { SettingsPanel } from './settings';
+import { t } from './i18n';
+
+const LAST_KEY = 'pamir_shadow_last';
+
+export function lastSlot(): number {
+  const v = Number(storage()?.getItem(LAST_KEY) ?? -1);
+  return Number.isFinite(v) ? v : -1;
+}
+
+export function startGame(game: Game, save: SaveData, slot: number): void {
+  storage()?.setItem(LAST_KEY, String(slot));
+  writeSlot(slot, save);
+  sound.unlock();
+  game.setScene(new Play(game, save, slot), 40);
+}
+
+type Page = 'press' | 'main' | 'slots' | 'slot' | 'confirm' | 'settings' | 'credits';
+
+export class Title implements Scene {
+  readonly id = 'Title';
+  t = 0;
+  page: Page = 'press';
+  sel = 0;
+  slotSel = 0;
+  slotMenuSel = 0;
+  settings: SettingsPanel | null = null;
+  slots: (SaveData | null)[] = [];
+  msg = '';
+  msgT = 0;
+  zoneI = 0;
+  sparks: { x: number; y: number; vy: number; l: number }[] = [];
+  constructor(
+    readonly game: Game,
+    skipPress = false,
+  ) {
+    this.refresh();
+    if (skipPress) this.page = 'main';
+  }
+  enter(): void {
+    sound.music('title');
+  }
+  refresh(): void {
+    this.slots = [];
+    for (let i = 0; i < SLOTS; i++) this.slots.push(loadSlot(i));
+  }
+  mainItems(): string[] {
+    const out: string[] = [];
+    const last = lastSlot();
+    if (last >= 0 && this.slots[last]) out.push('Продолжить');
+    out.push('Играть');
+    if (this.slots.some((s) => s?.flags.cleared)) out.push('Бой со стражами');
+    out.push('Достижения', 'Настройки', 'Титры');
+    return out;
+  }
+  slotItems(): string[] {
+    const s = this.slots[this.slotSel];
+    if (!s) return ['Новая игра', 'Импорт', 'Назад'];
+    const out = ['Играть'];
+    if (s.flags.cleared) out.push('Новая игра+');
+    out.push('Экспорт', 'Импорт', 'Стереть', 'Назад');
+    return out;
+  }
+  say(m: string): void {
+    this.msg = m;
+    this.msgT = 150;
+  }
+  update(): void {
+    this.t++;
+    if (this.msgT > 0) this.msgT--;
+    if (this.t % 600 === 0) this.zoneI = (this.zoneI + 1) % ZONE_ORDER.length;
+    if (this.t % 5 === 0) this.sparks.push({ x: Math.random() * VIEW_W, y: VIEW_H + 4, vy: -0.3 - Math.random() * 0.5, l: 300 });
+    for (const s of this.sparks) {
+      s.y += s.vy;
+      s.x += Math.sin((s.y + s.l) * 0.03) * 0.2;
+      s.l--;
+    }
+    this.sparks = this.sparks.filter((s) => s.l > 0);
+    const inp = this.game.input;
+    const ok = inp.pressed('confirm') || inp.pressed('jump');
+    const back = inp.pressed('back') && !ok;
+    switch (this.page) {
+      case 'press':
+        if (this.t > 10 && (inp.cur !== 0 || this.anyTouch)) {
+          sound.unlock();
+          sound.sfx('menu');
+          this.page = 'main';
+          inp.consume();
+        }
+        break;
+      case 'main': {
+        const items = this.mainItems();
+        this.sel = this.nav(this.sel, items.length);
+        if (ok) this.mainPick(items[this.sel]!);
+        break;
+      }
+      case 'slots':
+        this.slotSel = this.nav(this.slotSel, SLOTS);
+        if (ok) {
+          sound.sfx('menu');
+          this.page = 'slot';
+          this.slotMenuSel = 0;
+        } else if (back) this.page = 'main';
+        break;
+      case 'slot': {
+        const items = this.slotItems();
+        this.slotMenuSel = this.nav(this.slotMenuSel, items.length);
+        if (ok) this.slotPick(items[this.slotMenuSel]!);
+        else if (back) this.page = 'slots';
+        break;
+      }
+      case 'confirm':
+        this.slotMenuSel = this.nav(this.slotMenuSel, 2);
+        if (ok) {
+          if (this.slotMenuSel === 0) {
+            deleteSlot(this.slotSel);
+            sound.sfx('break');
+            this.refresh();
+            this.say('Слот стёрт.');
+          }
+          this.page = 'slots';
+        } else if (back) this.page = 'slot';
+        break;
+      case 'settings':
+        this.settings!.update(inp);
+        if (this.settings!.done) {
+          this.page = 'main';
+          this.settings = null;
+          sound.setVolumes(this.game.settings.music, this.game.settings.sfx);
+        }
+        break;
+      case 'credits':
+        if (ok || back) this.page = 'main';
+        break;
+    }
+  }
+  anyTouch = false;
+  private nav(sel: number, n: number): number {
+    const inp = this.game.input;
+    const ns = navigate(sel, n, inp.pressed('up'), inp.pressed('down'));
+    if (ns !== sel) sound.sfx('blip', 1.2, 0.3);
+    return ns;
+  }
+  mainPick(it: string): void {
+    sound.sfx('menu');
+    switch (it) {
+      case 'Продолжить': {
+        const i = lastSlot();
+        const s = this.slots[i];
+        if (s) startGame(this.game, s, i);
+        break;
+      }
+      case 'Играть':
+        this.page = 'slots';
+        this.slotSel = Math.max(0, lastSlot());
+        break;
+      case 'Бой со стражами':
+        void import('./bossrush').then((m) => m.startBossRush(this.game));
+        break;
+      case 'Достижения':
+        void import('./achievements').then((m) => this.game.setScene(new m.AchievementsScene(this.game), 20));
+        break;
+      case 'Настройки':
+        this.settings = new SettingsPanel(this.game);
+        this.page = 'settings';
+        break;
+      case 'Титры':
+        this.page = 'credits';
+        break;
+    }
+  }
+  slotPick(it: string): void {
+    sound.sfx('menu');
+    const i = this.slotSel;
+    const s = this.slots[i];
+    switch (it) {
+      case 'Новая игра':
+        startGame(this.game, newSave(), i);
+        break;
+      case 'Играть':
+        if (s) startGame(this.game, s, i);
+        break;
+      case 'Новая игра+': {
+        if (!s) break;
+        const n = newSave();
+        n.ngPlus = s.ngPlus + 1;
+        n.amulets = [...s.amulets];
+        n.slotsMax = s.slotsMax;
+        n.frescoes = [];
+        n.flags = { cleared: 1 };
+        startGame(this.game, n, i);
+        break;
+      }
+      case 'Экспорт':
+        if (s) {
+          exportSave(s, i);
+          this.say('Файл сохранён.');
+        }
+        break;
+      case 'Импорт':
+        void importSave().then((d) => {
+          if (d) {
+            writeSlot(i, d);
+            this.refresh();
+            this.say('Сохранение загружено.');
+            sound.sfx('chest');
+          } else this.say('Файл не подошёл.');
+        });
+        break;
+      case 'Стереть':
+        this.page = 'confirm';
+        this.slotMenuSel = 1;
+        break;
+      case 'Назад':
+        this.page = 'slots';
+        break;
+    }
+  }
+  render(ctx: CanvasRenderingContext2D): void {
+    const z = ZONE_ORDER[this.zoneI]!;
+    const bg = getBackground(z);
+    drawBackground(ctx, bg, this.t * 0.6, 0, this.t);
+    // плавная смена зон
+    const ph = this.t % 600;
+    if (ph < 30 || ph > 570) {
+      ctx.fillStyle = '#07040d';
+      ctx.globalAlpha = ph < 30 ? 1 - ph / 30 : (ph - 570) / 30;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = 'rgba(7,4,13,0.35)';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    for (const s of this.sparks) {
+      ctx.globalAlpha = Math.min(1, s.l / 60);
+      ctx.fillStyle = '#ffd46b';
+      ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
+    }
+    ctx.globalAlpha = 1;
+    // логотип
+    const ly = this.page === 'press' || this.page === 'main' ? 44 : 14;
+    const glow = 0.6 + 0.4 * Math.sin(this.t * 0.05);
+    drawText(ctx, 'ТЕНЬ ПАМИРА', VIEW_W / 2, ly, { align: 'center', scale: 3, color: '#ff3d8b', outline: '#2a0a1a' });
+    ctx.globalAlpha = glow * 0.5;
+    drawText(ctx, 'ТЕНЬ ПАМИРА', VIEW_W / 2, ly - 1, { align: 'center', scale: 3, color: '#ffd0e0', shadow: null });
+    ctx.globalAlpha = 1;
+    if (this.page === 'press' || this.page === 'main')
+      drawText(ctx, 'свет, горы и один курьер', VIEW_W / 2, ly + 30, { align: 'center', color: '#3fe0d0' });
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    drawText(ctx, ZONES[z].name, VIEW_W - 6, VIEW_H - 12, { align: 'right', color: UI.dim });
+
+    switch (this.page) {
+      case 'press':
+        if (Math.floor(this.t / 30) % 2 === 0) drawText(ctx, t('Нажми любую кнопку'), VIEW_W / 2, 190, { align: 'center', color: UI.sel });
+        break;
+      case 'main': {
+        const items = this.mainItems();
+        items.forEach((it, i) => drawItem(ctx, t(it), VIEW_W / 2, 120 + i * 15, i === this.sel, false, 'center'));
+        break;
+      }
+      case 'slots':
+      case 'slot':
+      case 'confirm':
+        this.renderSlots(ctx);
+        break;
+      case 'settings':
+        this.settings!.render(ctx);
+        break;
+      case 'credits':
+        drawFrame(ctx, 70, 50, VIEW_W - 140, 180, t('Титры'));
+        [
+          'Тень Памира',
+          'Всё — графика, музыка, звуки и шрифт —',
+          'сгенерировано кодом. Ни одного скачанного файла.',
+          '',
+          'Мир и персонажи придуманы с нуля.',
+          'Вдохновлено горами Таджикистана',
+          'и запахом чая в чайхане.',
+          '',
+          'Спасибо, что играешь.',
+        ].forEach((l, i) => drawText(ctx, l, VIEW_W / 2, 74 + i * 15, { align: 'center', color: i === 0 ? UI.sel : UI.text }));
+        break;
+    }
+    if (this.msgT > 0) {
+      ctx.globalAlpha = Math.min(1, this.msgT / 20);
+      drawText(ctx, this.msg, VIEW_W / 2, VIEW_H - 24, { align: 'center', color: UI.teal });
+      ctx.globalAlpha = 1;
+    }
+    drawText(ctx, 'v1.0', 6, VIEW_H - 12, { color: '#4a3e5a', shadow: null });
+  }
+  renderSlots(ctx: CanvasRenderingContext2D): void {
+    const w = 128;
+    const gap = 12;
+    const x0 = (VIEW_W - (w * 3 + gap * 2)) / 2;
+    const y = 60;
+    for (let i = 0; i < SLOTS; i++) {
+      const s = this.slots[i];
+      const x = x0 + i * (w + gap);
+      drawFrame(ctx, x, y, w, 120, `${t('Слот')} ${i + 1}`);
+      if (i === this.slotSel) {
+        ctx.strokeStyle = UI.teal;
+        ctx.strokeRect(x - 2.5, y - 2.5, w + 5, 125);
+      }
+      if (!s) {
+        drawText(ctx, t('Пусто'), x + w / 2, y + 50, { align: 'center', color: UI.dim });
+        continue;
+      }
+      const room = getRoom(s.room);
+      const zone = room ? ZONES[room.zone] : ZONES.city;
+      const lines = wrapText(zone.name, w - 16);
+      lines.forEach((l, k) => drawText(ctx, l, x + w / 2, y + 24 + k * 11, { align: 'center', color: zone.accent }));
+      drawText(ctx, `${t('Время')}: ${formatTime(s.time)}`, x + 10, y + 52);
+      drawText(ctx, `${t('Пройдено')}: ${completion(s)}%`, x + 10, y + 64);
+      // сердца и способности
+      for (let k = 0; k < s.maxHp; k++) {
+        ctx.fillStyle = '#ff3d6b';
+        ctx.fillRect(x + 10 + k * 6, y + 80, 4, 4);
+      }
+      for (let k = 0; k < s.abilities.length; k++) {
+        ctx.fillStyle = '#ffd46b';
+        ctx.fillRect(x + 10 + k * 6, y + 88, 4, 4);
+      }
+      if (s.ngPlus > 0) drawText(ctx, `NG+${s.ngPlus}`, x + w - 10, y + 96, { align: 'right', color: UI.teal });
+      if (s.flags.cleared) drawText(ctx, '★', x + 10, y + 96, { color: UI.sel });
+    }
+    if (this.page === 'slot') {
+      const items = this.slotItems();
+      const bx = x0 + this.slotSel * (w + gap) + 14;
+      drawFrame(ctx, bx, 190, w - 28, 12 + items.length * 13);
+      items.forEach((it, i) => drawItem(ctx, t(it), bx + 20, 196 + i * 13, i === this.slotMenuSel));
+    } else if (this.page === 'confirm') {
+      drawFrame(ctx, VIEW_W / 2 - 70, 190, 140, 50, t('Точно стереть?'));
+      drawItem(ctx, t('Да'), VIEW_W / 2 - 30, 214, this.slotMenuSel === 0, false, 'center');
+      drawItem(ctx, t('Нет'), VIEW_W / 2 + 30, 214, this.slotMenuSel === 1, false, 'center');
+    }
+  }
+}
