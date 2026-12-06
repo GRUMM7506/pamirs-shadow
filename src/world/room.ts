@@ -1,0 +1,117 @@
+/** Формат комнат как данных + разбор ASCII. */
+import { T, Tilemap } from '../engine/tilemap';
+import type { ZoneId } from './zones';
+
+export const CELL_W = 30;
+export const CELL_H = 17;
+
+export interface EntDef {
+  type: string;
+  x: number;
+  y: number;
+  /** Произвольные параметры: вид врага, текст, id предмета, и т.п. */
+  [k: string]: unknown;
+}
+
+export interface RoomDef {
+  id: string;
+  zone: ZoneId;
+  /** Положение на карте мира (в клетках). */
+  x: number;
+  y: number;
+  /** Размер в клетках. */
+  w: number;
+  h: number;
+  rows: string[];
+  ents?: EntDef[];
+  /** Буквы в сетке → сущности (локально для комнаты). */
+  legend?: Record<string, Omit<EntDef, 'x' | 'y'>>;
+  name?: string;
+  dark?: number;
+  music?: string;
+  /** Комната-арена босса. */
+  boss?: string;
+  /** Без фонового неба (закрытое помещение). */
+  indoor?: boolean;
+  /** Ветер (px/кадр, ±). */
+  wind?: number;
+  /** Подсказка на карте. */
+  note?: string;
+}
+
+/** Символы тайлов. Всё остальное — сущности (по легенде). */
+export const TILE_CHARS: Record<string, number> = {
+  '.': T.EMPTY,
+  ' ': T.EMPTY,
+  '#': T.SOLID,
+  '=': T.ONEWAY,
+  '^': T.SPIKE,
+  '~': T.WATER,
+  '%': T.BREAK,
+  L: T.LAVA,
+  I: T.ICE,
+  '?': T.FAKE,
+  ':': T.EMPTY,
+  w: T.WATER,
+};
+
+/** Глобальная легенда сущностей по умолчанию. */
+export const DEFAULT_LEGEND: Record<string, Omit<EntDef, 'x' | 'y'>> = {
+  P: { type: 'start' },
+  S: { type: 'save' },
+  $: { type: 'coins', amount: 5 },
+  '*': { type: 'heart' },
+  '+': { type: 'vessel' },
+  o: { type: 'anchor' },
+  b: { type: 'bench' },
+  C: { type: 'crystal' },
+};
+
+export interface ParsedRoom {
+  def: RoomDef;
+  map: Tilemap;
+  back: Uint8Array;
+  ents: EntDef[];
+}
+
+export function roomTileSize(def: RoomDef): { tw: number; th: number } {
+  return { tw: def.w * CELL_W, th: def.h * CELL_H };
+}
+
+export function parseRoom(def: RoomDef): ParsedRoom {
+  const { tw, th } = roomTileSize(def);
+  const map = new Tilemap(tw, th);
+  const back = new Uint8Array(tw * th);
+  const ents: EntDef[] = [];
+  const legend = { ...DEFAULT_LEGEND, ...(def.legend ?? {}) };
+  for (let y = 0; y < th; y++) {
+    const row = def.rows[y] ?? '';
+    for (let x = 0; x < tw; x++) {
+      const ch = row[x] ?? '#';
+      const t = TILE_CHARS[ch];
+      if (t !== undefined) {
+        map.data[y * tw + x] = t;
+        if (ch === ':' || ch === 'w') back[y * tw + x] = 1;
+      } else {
+        const e = legend[ch];
+        if (e) ents.push({ ...e, x, y } as EntDef);
+        // под сущностью — пусто; задний фон наследуем от соседа слева
+        map.data[y * tw + x] = T.EMPTY;
+        if (x > 0 && back[y * tw + x - 1]) back[y * tw + x] = 1;
+      }
+    }
+  }
+  for (const e of def.ents ?? []) ents.push({ ...e });
+  return { def, map, back, ents };
+}
+
+/** Проверка размеров сетки (для тестов и валидатора). */
+export function checkRoomShape(def: RoomDef): string[] {
+  const errs: string[] = [];
+  const { tw, th } = roomTileSize(def);
+  if (def.rows.length !== th) errs.push(`${def.id}: строк ${def.rows.length}, нужно ${th}`);
+  def.rows.forEach((r, i) => {
+    if (r.length !== tw) errs.push(`${def.id}: строка ${i} длиной ${r.length}, нужно ${tw}`);
+  });
+  return errs;
+}

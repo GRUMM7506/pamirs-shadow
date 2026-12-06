@@ -1,0 +1,517 @@
+import { MOVE, TILE } from '../config';
+import { Body, T, type Tilemap } from '../engine/tilemap';
+import type { Input } from '../engine/input';
+import { approach, clamp, sign } from '../engine/math';
+
+export type Ability = 'dash' | 'wall' | 'double' | 'light' | 'swim' | 'hook' | 'pogo';
+export const ABILITIES: Ability[] = ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'];
+
+export type PState = 'normal' | 'dash' | 'hook' | 'hurt' | 'dead' | 'swim' | 'sit' | 'frozen';
+
+/** То, что герою нужно от мира (реализует сцена игры; в тестах — заглушка). */
+export interface PlayerHost {
+  map: Tilemap;
+  input: Input;
+  has(a: Ability): boolean;
+  /** Точки для крюка (центры). */
+  anchors(): readonly { x: number; y: number; active: boolean }[];
+  /** Модификаторы зоны: ветер (px/кадр) и т.п. */
+  wind(): number;
+  /** Течение реки в точке. */
+  current(x: number, y: number): number;
+  event(e: PlayerEvent, x: number, y: number, dir?: number): void;
+}
+
+export type PlayerEvent =
+  | 'jump'
+  | 'djump'
+  | 'walljump'
+  | 'land'
+  | 'hardland'
+  | 'dash'
+  | 'step'
+  | 'hook'
+  | 'splash'
+  | 'hazard'
+  | 'drown'
+  | 'wallslide'
+  | 'pogo';
+
+export class Player {
+  body = new Body(MOVE.hitboxW, MOVE.hitboxH);
+  state: PState = 'normal';
+  facing = 1;
+  onGround = false;
+  wasGround = false;
+  coyote = 0;
+  jumpBuf = 0;
+  /** Прыжок ещё можно «обрезать» отпусканием кнопки. */
+  jumpHeld = false;
+  dashAvail = true;
+  doubleAvail = true;
+  dashT = 0;
+  dashCd = 0;
+  dashDir = 1;
+  wallDir = 0;
+  wallLock = 0;
+  wallStick = 0;
+  hookTarget: { x: number; y: number } | null = null;
+  hookT = 0;
+  stateT = 0;
+  invuln = 0;
+  air: number = MOVE.airMax;
+  inWater = false;
+  onIce = false;
+  /** Последняя безопасная точка (для возврата после шипов). */
+  safeX = 0;
+  safeY = 0;
+  /** Для сквоша/стретча и анимаций. */
+  squashX = 1;
+  squashY = 1;
+  animT = 0;
+  anim = 'hero_idle';
+  prevX = 0;
+  prevY = 0;
+  fallPeak = 0;
+  stepT = 0;
+  /** Атака блокирует часть управления. */
+  attackLock = 0;
+  /** Отдача от удара по горизонтали. */
+  recoil = 0;
+  dropT = 0;
+  platformDx = 0;
+
+  get x(): number {
+    return this.body.x;
+  }
+  get y(): number {
+    return this.body.y;
+  }
+  get cx(): number {
+    return this.body.x + this.body.w / 2;
+  }
+  get cy(): number {
+    return this.body.y + this.body.h / 2;
+  }
+  get bottom(): number {
+    return this.body.y + this.body.h;
+  }
+
+  place(x: number, y: number): void {
+    this.body.x = Math.round(x);
+    this.body.y = Math.round(y);
+    this.body.rx = 0;
+    this.body.ry = 0;
+    this.prevX = this.body.x;
+    this.prevY = this.body.y;
+    this.safeX = this.body.x;
+    this.safeY = this.body.y;
+  }
+
+  update(h: PlayerHost): void {
+    const b = this.body;
+    const inp = h.input;
+    const map = h.map;
+    this.prevX = b.x;
+    this.prevY = b.y;
+    this.stateT++;
+    this.animT++;
+    if (this.invuln > 0) this.invuln--;
+    if (this.dashCd > 0) this.dashCd--;
+    if (this.wallLock > 0) this.wallLock--;
+    if (this.attackLock > 0) this.attackLock--;
+    if (this.dropT > 0) this.dropT--;
+    this.squashX += (1 - this.squashX) * 0.2;
+    this.squashY += (1 - this.squashY) * 0.2;
+
+    if (this.state === 'dead' || this.state === 'frozen' || this.state === 'sit') {
+      if (this.state === 'frozen' || this.state === 'sit') {
+        b.vx = approach(b.vx, 0, 0.3);
+        if (!this.onGround) b.vy = Math.min(b.vy + MOVE.fallGravity, MOVE.maxFall);
+        else b.vy = 0;
+        this.moveBody(h);
+      }
+      return;
+    }
+
+    this.wasGround = this.onGround;
+    this.onGround = b.onGround(map);
+    this.onIce = this.onGround && map.touches(b.x, b.y + b.h, b.w, 1, T.ICE);
+    const waterNow = map.touches(b.x, b.y + 8, b.w, b.h - 8, T.WATER);
+    if (waterNow !== this.inWater) {
+      h.event('splash', this.cx, waterNow ? b.y + b.h : b.y + 8);
+    }
+    this.inWater = waterNow;
+
+    if (this.onGround) {
+      this.coyote = MOVE.coyoteFrames;
+      this.dashAvail = true;
+      this.doubleAvail = true;
+      if (!this.wasGround) {
+        const hard = this.fallPeak > 4.5;
+        h.event(hard ? 'hardland' : 'land', this.cx, this.bottom);
+        this.squashX = hard ? 1.35 : 1.2;
+        this.squashY = hard ? 0.7 : 0.82;
+      }
+      this.fallPeak = 0;
+      // безопасная точка: твёрдая опора под обеими сторонами и нет опасностей рядом
+      if (
+        map.solidRect(b.x, b.y + b.h, 1, 1) &&
+        map.solidRect(b.x + b.w - 1, b.y + b.h, 1, 1) &&
+        !map.touches(b.x - 12, b.y, b.w + 24, b.h + 2, T.SPIKE) &&
+        !map.touches(b.x - 12, b.y, b.w + 24, b.h + 2, T.LAVA) &&
+        map.solids.every((s) => !s.active || !(b.x < s.x + s.w && b.x + b.w > s.x && b.y + b.h + 1 >= s.y && b.y + b.h <= s.y + s.h))
+      ) {
+        this.safeX = b.x;
+        this.safeY = b.y;
+      }
+    } else if (this.coyote > 0) this.coyote--;
+
+    if (inp.pressed('jump')) this.jumpBuf = MOVE.jumpBufferFrames;
+    else if (this.jumpBuf > 0) this.jumpBuf--;
+
+    // крюк / рывок
+    if (inp.pressed('dash') && this.state !== 'hurt' && this.state !== 'hook') {
+      const anchor = h.has('hook') ? this.findAnchor(h) : null;
+      if (anchor) {
+        this.state = 'hook';
+        this.hookTarget = anchor;
+        this.hookT = 0;
+        this.stateT = 0;
+        h.event('hook', anchor.x, anchor.y);
+      } else if (h.has('dash') && this.dashAvail && this.dashCd <= 0 && this.state !== 'dash') {
+        const ix = inp.axisX();
+        this.dashDir = ix !== 0 ? ix : this.facing;
+        if (this.wallDir !== 0 && !this.onGround && ix === 0) this.dashDir = -this.wallDir;
+        this.facing = this.dashDir;
+        this.state = 'dash';
+        this.dashT = MOVE.dashFrames;
+        this.stateT = 0;
+        this.dashAvail = this.onGround;
+        this.dashCd = MOVE.dashCooldown;
+        b.vy = 0;
+        this.squashX = 1.3;
+        this.squashY = 0.8;
+        h.event('dash', this.cx, this.cy, this.dashDir);
+      }
+    }
+
+    if (this.state === 'dash') this.updateDash(h);
+    else if (this.state === 'hook') this.updateHook(h);
+    else if (this.inWater && h.has('swim')) this.updateSwim(h);
+    else this.updateNormal(h);
+
+    if (!this.onGround && b.vy > this.fallPeak) this.fallPeak = b.vy;
+
+    // опасности
+    if (this.state !== 'hurt' || this.stateT > 2) {
+      if (map.spikeHit(b.x + 1, b.y + 2, b.w - 2, b.h - 2) || map.touches(b.x, b.y + 4, b.w, b.h - 4, T.LAVA, 2)) {
+        h.event('hazard', this.cx, this.cy);
+      } else if (this.inWater && !h.has('swim') && map.touches(b.x, b.y + 4, b.w, b.h - 4, T.WATER) && this.deepWater(map)) {
+        h.event('hazard', this.cx, this.cy);
+      }
+    }
+    if (this.inWater && h.has('swim')) {
+      const headUnder = map.at(this.cx, b.y + 2) === T.WATER;
+      if (headUnder) {
+        this.air--;
+        if (this.air <= 0) {
+          this.air = MOVE.airMax;
+          h.event('drown', this.cx, this.cy);
+        }
+      } else this.air = Math.min(MOVE.airMax, this.air + 6);
+    } else this.air = Math.min(MOVE.airMax, this.air + 10);
+
+    this.pickAnim(h);
+  }
+
+  /** Вода глубже роста героя (мелководье безопасно). */
+  private deepWater(map: Tilemap): boolean {
+    return map.at(this.cx, this.body.y + 6) === T.WATER;
+  }
+
+  private findAnchor(h: PlayerHost): { x: number; y: number } | null {
+    let best: { x: number; y: number } | null = null;
+    let bestD = MOVE.grappleRange * MOVE.grappleRange;
+    const ix = h.input.axisX();
+    for (const a of h.anchors()) {
+      if (!a.active) continue;
+      const dx = a.x - this.cx;
+      const dy = a.y - this.cy;
+      if (ix !== 0 && sign(dx) !== ix && Math.abs(dx) > 12) continue;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = a;
+      }
+    }
+    return best;
+  }
+
+  private updateNormal(h: PlayerHost): void {
+    const b = this.body;
+    const inp = h.input;
+    const map = h.map;
+    const ix = this.state === 'hurt' && this.stateT < 12 ? 0 : inp.axisX();
+    if (this.state === 'hurt' && this.stateT > 14) this.state = 'normal';
+
+    // горизонталь
+    const target = ix * MOVE.runMax;
+    let accel: number;
+    if (this.onIce) accel = ix !== 0 ? MOVE.iceAccel : MOVE.iceDecel;
+    else if (this.onGround) accel = ix !== 0 ? MOVE.runAccel : MOVE.runDecel;
+    else accel = ix !== 0 ? MOVE.airAccel : MOVE.airDecel;
+    if (this.wallLock > 0) accel *= 0.25;
+    if (Math.abs(b.vx) > MOVE.runMax && sign(b.vx) === ix) accel *= 0.3; // сохраняем инерцию
+    b.vx = approach(b.vx, target, accel);
+    if (ix !== 0 && this.wallLock <= 0 && this.attackLock <= 0) this.facing = ix;
+
+    // стена
+    this.wallDir = 0;
+    if (!this.onGround && h.has('wall')) {
+      if (map.solidRect(b.x - 2, b.y + 4, 2, b.h - 8)) this.wallDir = -1;
+      else if (map.solidRect(b.x + b.w, b.y + 4, 2, b.h - 8)) this.wallDir = 1;
+    }
+    const sliding = this.wallDir !== 0 && b.vy > 0 && (ix === this.wallDir || this.wallStick > 0);
+    if (sliding) {
+      if (ix === this.wallDir) this.wallStick = MOVE.wallStickFrames;
+      else this.wallStick--;
+      this.facing = -this.wallDir;
+      this.dashAvail = true;
+      if (this.animT % 6 === 0) h.event('wallslide', this.wallDir > 0 ? b.x + b.w : b.x, b.y + 6, this.wallDir);
+    } else this.wallStick = 0;
+
+    // гравитация
+    let g = b.vy < 0 ? MOVE.gravity : MOVE.fallGravity;
+    if (Math.abs(b.vy) < MOVE.apexThreshold && inp.down('jump')) g *= MOVE.apexGravityMul;
+    const maxF = sliding ? MOVE.wallSlideMax : inp.down('down') && !this.inWater ? MOVE.fastFall : MOVE.maxFall;
+    if (this.inWater) {
+      // мелкая вода/без способности: вязко
+      b.vy = Math.min(b.vy + g * 0.6, 2.4);
+    } else b.vy = Math.min(b.vy + g, maxF);
+
+    // прыжки
+    if (this.jumpBuf > 0 && !(inp.down('down') && this.onGround && this.standingOnOneWay(h))) {
+      if (this.coyote > 0) {
+        b.vy = -MOVE.jumpVel;
+        this.jumpBuf = 0;
+        this.coyote = 0;
+        this.jumpHeld = true;
+        this.squashX = 0.75;
+        this.squashY = 1.3;
+        b.vx += this.platformDx;
+        h.event('jump', this.cx, this.bottom);
+      } else if (this.wallDir !== 0) {
+        b.vy = -MOVE.wallJumpVy;
+        b.vx = -this.wallDir * MOVE.wallJumpVx;
+        this.facing = -this.wallDir;
+        this.wallLock = MOVE.wallJumpLock;
+        this.jumpBuf = 0;
+        this.jumpHeld = true;
+        this.squashX = 0.8;
+        this.squashY = 1.25;
+        h.event('walljump', this.wallDir > 0 ? b.x + b.w : b.x, this.cy, -this.wallDir);
+      } else if (h.has('double') && this.doubleAvail) {
+        b.vy = -MOVE.doubleJumpVel;
+        this.doubleAvail = false;
+        this.jumpBuf = 0;
+        this.jumpHeld = true;
+        this.squashX = 0.75;
+        this.squashY = 1.3;
+        h.event('djump', this.cx, this.bottom);
+      }
+    }
+    // сброс сквозь платформу
+    if (this.jumpBuf > 0 && inp.down('down') && this.onGround && this.standingOnOneWay(h)) {
+      this.dropT = 10;
+      this.jumpBuf = 0;
+      b.y += 1;
+    }
+    // переменная высота
+    if (this.jumpHeld && b.vy < -1 && !inp.down('jump')) {
+      b.vy *= MOVE.jumpCut;
+      this.jumpHeld = false;
+    }
+    if (b.vy >= 0) this.jumpHeld = false;
+    // отдача от удара
+    if (this.recoil !== 0) {
+      b.vx += this.recoil;
+      this.recoil *= 0.5;
+      if (Math.abs(this.recoil) < 0.1) this.recoil = 0;
+    }
+    // ветер (только в воздухе) и течение
+    const wind = h.wind();
+    if (wind !== 0 && !this.onGround) b.vx += wind * 0.06;
+    else if (wind !== 0 && this.onGround) b.vx += wind * 0.02;
+    const cur = h.current(this.cx, this.bottom - 2);
+    if (cur !== 0) b.vx += cur * 0.08;
+
+    this.moveBody(h);
+
+    // шаги
+    if (this.onGround && Math.abs(b.vx) > 1) {
+      this.stepT++;
+      if (this.stepT % 10 === 0) h.event('step', this.cx, this.bottom, this.facing);
+    }
+  }
+
+  private standingOnOneWay(h: PlayerHost): boolean {
+    const b = this.body;
+    return !h.map.solidRect(b.x, b.y + 1, b.w, b.h) && h.map.oneWayBelow(b.x, b.y + b.h, b.w);
+  }
+
+  private moveBody(h: PlayerHost): void {
+    const b = this.body;
+    if (b.moveX(h.map, b.vx)) {
+      // небольшая коррекция углов при рывке (поднырнуть под край)
+      b.vx = 0;
+    }
+    if (b.moveY(h.map, b.vy, this.dropT > 0)) {
+      if (b.vy < 0) {
+        // коррекция угла головой: сдвиг до 4 px
+        if (!this.cornerCorrect(h)) b.vy = 0;
+      } else b.vy = 0;
+    }
+  }
+
+  private cornerCorrect(h: PlayerHost): boolean {
+    const b = this.body;
+    for (let d = 1; d <= 4; d++) {
+      for (const s of [-1, 1]) {
+        if (!h.map.solidRect(b.x + d * s, b.y - 1, b.w, b.h)) {
+          b.x += d * s;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private updateDash(h: PlayerHost): void {
+    const b = this.body;
+    this.dashT--;
+    b.vx = this.dashDir * MOVE.dashSpeed;
+    b.vy = 0;
+    if (this.animT % 2 === 0) h.event('step', this.cx, this.cy, -this.dashDir);
+    const hit = b.moveX(h.map, b.vx);
+    if (hit || this.dashT <= 0) {
+      this.state = 'normal';
+      this.stateT = 0;
+      b.vx = hit ? 0 : this.dashDir * MOVE.dashEndSpeed;
+    }
+    // прыжок из рывка сохраняет скорость
+    if (this.jumpBuf > 0 && (this.coyote > 0 || b.onGround(h.map))) {
+      this.state = 'normal';
+      this.jumpBuf = 0;
+      this.coyote = 0;
+      b.vy = -MOVE.jumpVel;
+      b.vx = this.dashDir * MOVE.runMax * 1.25;
+      this.jumpHeld = true;
+      h.event('jump', this.cx, this.bottom);
+    }
+  }
+
+  private updateHook(h: PlayerHost): void {
+    const b = this.body;
+    const t = this.hookTarget!;
+    this.hookT++;
+    const dx = t.x - this.cx;
+    const dy = t.y - this.cy;
+    const d = Math.hypot(dx, dy);
+    if (this.hookT < 5) {
+      // бросок верёвки
+      b.vx *= 0.8;
+      b.vy *= 0.8;
+      this.moveBody(h);
+      return;
+    }
+    if (d < 10 || this.hookT > 50) {
+      this.state = 'normal';
+      this.stateT = 0;
+      b.vx = clamp(dx * 0.3, -3, 3) + (sign(dx) || this.facing) * 1.5;
+      b.vy = -4.2;
+      this.dashAvail = true;
+      this.doubleAvail = true;
+      this.jumpHeld = false;
+      return;
+    }
+    b.vx = (dx / d) * MOVE.grappleSpeed;
+    b.vy = (dy / d) * MOVE.grappleSpeed;
+    this.facing = sign(dx) || this.facing;
+    const hx = b.moveX(h.map, b.vx);
+    const hy = b.moveY(h.map, b.vy);
+    if (hx && hy) {
+      this.state = 'normal';
+      b.vy = -3;
+    }
+  }
+
+  private updateSwim(h: PlayerHost): void {
+    const b = this.body;
+    const inp = h.input;
+    const ix = inp.axisX();
+    const iy = inp.axisY();
+    if (ix !== 0) this.facing = ix;
+    b.vx = approach(b.vx, ix * MOVE.swimSpeed, MOVE.swimAccel);
+    const surface = h.map.at(this.cx, b.y + 4) !== T.WATER;
+    if (iy !== 0) b.vy = approach(b.vy, iy * MOVE.swimSpeed, MOVE.swimAccel);
+    else b.vy = approach(b.vy, surface ? 0 : -0.35, 0.05);
+    // выпрыгнуть из воды у поверхности
+    if (this.jumpBuf > 0 && surface) {
+      b.vy = -MOVE.jumpVel * 0.95;
+      this.jumpBuf = 0;
+      this.jumpHeld = true;
+      h.event('jump', this.cx, this.bottom);
+    } else if (this.jumpBuf > 0) {
+      // гребок
+      b.vy = Math.min(b.vy, -2.2);
+      this.jumpBuf = 0;
+    }
+    const cur = h.current(this.cx, this.cy);
+    if (cur !== 0) b.vx += cur * 0.05;
+    this.dashAvail = true;
+    this.doubleAvail = true;
+    this.moveBody(h);
+  }
+
+  hurt(fromX: number, h: PlayerHost): void {
+    void h;
+    const dir = this.cx < fromX ? -1 : 1;
+    this.state = 'hurt';
+    this.stateT = 0;
+    this.invuln = MOVE.hurtInvuln;
+    this.body.vx = dir * MOVE.knockbackVx;
+    this.body.vy = -MOVE.knockbackVy;
+    this.dashT = 0;
+    this.hookTarget = null;
+  }
+
+  pogo(): void {
+    this.body.vy = -MOVE.pogoVel;
+    this.dashAvail = true;
+    this.doubleAvail = true;
+    this.jumpHeld = false;
+    this.state = 'normal';
+  }
+
+  private pickAnim(h: PlayerHost): void {
+    const b = this.body;
+    let a = 'hero_idle';
+    if (this.state === 'dash') a = 'hero_dash';
+    else if (this.state === 'hook') a = 'hero_hook';
+    else if (this.state === 'hurt' && this.stateT < 14) a = 'hero_hurt';
+    else if (this.inWater && h.has('swim')) a = 'hero_swim';
+    else if (this.wallDir !== 0 && b.vy > 0 && this.wallStick > 0) a = 'hero_wall';
+    else if (!this.onGround) a = b.vy < -1.2 ? 'hero_jump' : b.vy < 1.2 ? 'hero_apex' : 'hero_fall';
+    else if (Math.abs(b.vx) > 0.4 && h.input.axisX() !== 0) a = 'hero_run';
+    else if (this.squashY < 0.9) a = 'hero_land';
+    else if (h.input.down('up') && Math.abs(b.vx) < 0.2) a = 'hero_look_up';
+    if (a !== this.anim) {
+      this.anim = a;
+      this.animT = 0;
+    }
+  }
+}
+
+/** Высота тайла на пиксели — используется валидатором. */
+export const TILE_PX = TILE;

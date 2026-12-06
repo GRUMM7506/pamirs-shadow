@@ -1,0 +1,45 @@
+import { VIEW_H, VIEW_W } from './config';
+import { Loop } from './engine/loop';
+import { Game } from './game/game';
+import { Play } from './game/play';
+import { newSave } from './game/save';
+import { buildSprites } from './gfx/sprites';
+import { drawIcon } from './gfx/icon';
+
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+const game = new Game(canvas);
+game.input.attach(window);
+
+function resize(): void {
+  const dpr = window.devicePixelRatio || 1;
+  const pw = window.innerWidth * dpr;
+  const ph = window.innerHeight * dpr;
+  let scale = Math.floor(Math.min(pw / VIEW_W, ph / VIEW_H));
+  if (scale < 1) scale = Math.min(pw / VIEW_W, ph / VIEW_H);
+  const cw = (VIEW_W * scale) / dpr;
+  const ch = (VIEW_H * scale) / dpr;
+  canvas.style.width = `${cw}px`;
+  canvas.style.height = `${ch}px`;
+  canvas.style.left = `${(window.innerWidth - cw) / 2}px`;
+  canvas.style.top = `${(window.innerHeight - ch) / 2}px`;
+  game.portrait = window.innerHeight > window.innerWidth && matchMedia('(pointer: coarse)').matches;
+}
+window.addEventListener('resize', resize);
+resize();
+
+buildSprites();
+const play = new Play(game, newSave(), 0);
+game.setScene(play);
+
+const loop = new Loop(
+  () => game.update(),
+  (a) => {
+    game.render(a);
+    game.fps = loop.fps;
+    game.frameMs = loop.frameMs;
+  },
+);
+loop.start();
+(window as unknown as { __game: Game }).__game = game;
+
+(window as unknown as { __icon: (n: number) => string }).__icon = (n: number): string => drawIcon(n).toDataURL('image/png');

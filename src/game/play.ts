@@ -1,0 +1,870 @@
+/** Сцена игры: комната, герой, сущности, бой, переходы, свет, HUD. */
+import { MOVE, TILE, VIEW_H, VIEW_W } from '../config';
+import { Camera } from '../engine/camera';
+import { overlapXYWH } from '../engine/math';
+import { Rng } from '../engine/rng';
+import { T, type Tilemap } from '../engine/tilemap';
+import { drawFrame, getAtlas, animFrame } from '../gfx/atlas';
+import { drawBackground, getBackground, type Background } from '../gfx/backgrounds';
+import { mix, rgba } from '../gfx/canvas';
+import { LightLayer } from '../gfx/light';
+import { Particles, PK } from '../gfx/particles';
+import { bakeRoom, type RoomLayers } from '../gfx/tiles';
+import { getPost } from '../gfx/post';
+import { sound } from '../audio/sound';
+import { CELL_H, CELL_W, parseRoom, type ParsedRoom, type RoomDef } from '../world/room';
+import { getRoom, roomAtCell } from '../world/world';
+import { ZONES, type ZoneDef } from '../world/zones';
+import type { Entity } from './entity';
+import type { Game, Scene } from './game';
+import { Player, type Ability, type PlayerEvent, type PlayerHost } from './player';
+import { writeSlot, type SaveData } from './save';
+import { spawnEntity } from './spawn';
+import { drawHud } from '../ui/hud';
+import type { Modal } from '../ui/modal';
+import { amuletOn } from './amulets';
+
+export interface AttackState {
+  t: number;
+  dir: 'side' | 'up' | 'down';
+  combo: number;
+  facing: number;
+  hit: Set<Entity>;
+  pogoDone: boolean;
+}
+
+const ROOM_PX_W = CELL_W * TILE;
+const ROOM_PX_H = CELL_H * TILE;
+
+export class Play implements Scene, PlayerHost {
+  game: Game;
+  save: SaveData;
+  slot: number;
+  room!: ParsedRoom;
+  def!: RoomDef;
+  zone!: ZoneDef;
+  map!: Tilemap;
+  layers!: RoomLayers;
+  bg!: Background;
+  ents: Entity[] = [];
+  player = new Player();
+  cam = new Camera();
+  parts = new Particles();
+  lightLayer = new LightLayer();
+  rng = new Rng(777);
+  hp = 5;
+  light = 3;
+  hitstop = 0;
+  flash = 0;
+  flashColor = '#ffffff';
+  time = 0;
+  roomTime = 0;
+  attack: AttackState | null = null;
+  attackCd = 0;
+  comboT = 0;
+  comboN = 0;
+  castCd = 0;
+  modal: Modal | null = null;
+  banner: { title: string; sub: string; t: number } | null = null;
+  toast: { text: string; t: number; color: string } | null = null;
+  respawnT = 0;
+  deathT = 0;
+  enemiesNear = 0;
+  /** Держит ли герой свет чароға. */
+  lighting = false;
+  fakeAlpha = 1;
+  /** Колбэки сущностей (босс-арены, триггеры). */
+  bossActive: Entity | null = null;
+  lockedDoors = false;
+  shakeScale = 1;
+  /** Счётчик для призрака/спидрана. */
+  get input(): Play['game']['input'] {
+    return this.game.input;
+  }
+
+  constructor(game: Game, save: SaveData, slot: number) {
+    this.game = game;
+    this.save = save;
+    this.slot = slot;
+    this.hp = save.maxHp;
+    this.light = save.lightMax;
+    this.cam.shakeEnabled = game.settings.shake;
+  }
+
+  // ───────────── PlayerHost ─────────────
+  has(a: Ability): boolean {
+    return this.save.abilities.includes(a);
+  }
+  anchors(): { x: number; y: number; active: boolean }[] {
+    const out: { x: number; y: number; active: boolean }[] = [];
+    for (const e of this.ents) if ((e as unknown as { anchor?: boolean }).anchor) out.push({ x: e.cx, y: e.cy, active: true });
+    return out;
+  }
+  wind(): number {
+    const w = this.def.wind ?? 0;
+    if (w === 0) return 0;
+    // порывы
+    const gust = 0.6 + 0.4 * Math.sin(this.time * 0.02) + (amuletOn(this, 'anchor') ? -0.5 : 0);
+    return w * Math.max(0, gust);
+  }
+  current(x: number, y: number): number {
+    for (const e of this.ents) {
+      const c = e as unknown as { flow?: number };
+      if (c.flow && x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h) return c.flow;
+    }
+    return 0;
+  }
+  event(e: PlayerEvent, x: number, y: number, dir = 0): void {
+    const r = this.rng;
+    const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
+    switch (e) {
+      case 'jump':
+        for (let i = 0; i < 5; i++) this.parts.spawn(x + r.range(-5, 5), y - 1, r.range(-0.8, 0.8), r.range(-0.6, -0.1), 18, dust, 2, 0.02);
+        sound.sfx('jump');
+        break;
+      case 'djump':
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          this.parts.spawn(x + Math.cos(a) * 6, y + Math.sin(a) * 2, Math.cos(a) * 1.2, Math.sin(a) * 0.4 + 0.5, 20, '#fff3c4', 1, 0, PK.GLOW);
+        }
+        sound.sfx('djump');
+        break;
+      case 'walljump':
+        for (let i = 0; i < 6; i++) this.parts.spawn(x, y + r.range(-6, 6), dir * r.range(0.3, 1.2), r.range(-0.5, 0.5), 16, dust, 2, 0.03);
+        sound.sfx('jump', 1.15);
+        break;
+      case 'land':
+        for (let i = 0; i < 6; i++) this.parts.spawn(x + r.range(-6, 6), y - 1, r.range(-1, 1), r.range(-0.5, -0.1), 16, dust, 2, 0.02);
+        sound.sfx('land');
+        break;
+      case 'hardland':
+        for (let i = 0; i < 12; i++) this.parts.spawn(x + r.range(-8, 8), y - 1, r.range(-1.8, 1.8), r.range(-1, -0.2), 20, dust, 2, 0.04);
+        this.shake(1.5, 6);
+        sound.sfx('land', 0.8);
+        break;
+      case 'step':
+        if (r.chance(0.6)) this.parts.spawn(x - dir * 3, y - 1, -dir * r.range(0.2, 0.6), r.range(-0.4, -0.1), 14, dust, 1, 0.01);
+        if (this.player.state !== 'dash') sound.sfx('step', 1 + r.range(-0.1, 0.1), 0.35);
+        break;
+      case 'dash':
+        sound.sfx('dash');
+        this.shake(1, 4);
+        break;
+      case 'hook':
+        sound.sfx('hook');
+        break;
+      case 'splash':
+        for (let i = 0; i < 14; i++) this.parts.spawn(x + r.range(-6, 6), y, r.range(-1.2, 1.2), r.range(-2.6, -0.8), 26, '#bff8ff', 1, 0.15);
+        sound.sfx('splash');
+        break;
+      case 'wallslide':
+        this.parts.spawn(x, y + 12, -dir * 0.3, 0.6, 12, dust, 1, 0.02);
+        break;
+      case 'hazard':
+        this.hazard();
+        break;
+      case 'drown':
+        this.damage(1, this.player.cx, true);
+        this.toastMsg('Нужен воздух! Всплывай.', '#9ae8ff');
+        break;
+      case 'pogo':
+        break;
+    }
+  }
+
+  // ───────────── Комнаты ─────────────
+  enter(): void {
+    this.loadRoom(this.save.room, 'save');
+  }
+
+  loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
+    const def = getRoom(id);
+    if (!def) throw new Error('Нет комнаты ' + id);
+    const prevZone = this.def?.zone;
+    this.def = def;
+    this.room = parseRoom(def);
+    this.map = this.room.map;
+    this.zone = ZONES[def.zone];
+    const autoBack = def.zone === 'caves' || def.indoor;
+    let back = this.room.back;
+    if (autoBack) {
+      back = new Uint8Array(back.length);
+      for (let i = 0; i < back.length; i++) back[i] = this.map.data[i] === T.SOLID ? 0 : 1;
+    }
+    this.layers = bakeRoom(this.map, def.zone, back, def.x * 31 + def.y * 17);
+    this.bg = getBackground(def.zone);
+    this.ents = [];
+    this.attack = null;
+    this.bossActive = null;
+    this.lockedDoors = false;
+    this.parts.clear();
+    this.roomTime = 0;
+    this.fakeAlpha = 1;
+    for (const e of this.room.ents) {
+      const ent = spawnEntity(e, this);
+      if (ent) this.ents.push(ent);
+    }
+    // выпавшие монеты
+    const dr = this.save.dropped;
+    if (dr && dr.room === id) {
+      const ent = spawnEntity({ type: 'shade', x: dr.x / TILE, y: dr.y / TILE, amount: dr.amount }, this);
+      if (ent) this.ents.push(ent);
+    }
+    this.cam.setBounds(this.map.pw, this.map.ph);
+    this.lightLayer.darkness = def.dark ?? this.zone.dark;
+    this.lightLayer.tint = this.zone.darkTint;
+
+    const p = this.player;
+    if (entry === 'save' || entry === 'start') {
+      const want = entry === 'save' ? 'save' : 'start';
+      const sp = this.room.ents.find((e) => e.type === want) ?? this.room.ents.find((e) => e.type === 'save' || e.type === 'start');
+      const sx = sp ? sp.x * TILE + TILE / 2 - MOVE.hitboxW / 2 : 40;
+      const sy = sp ? (sp.y + 1) * TILE - MOVE.hitboxH : 40;
+      p.place(sx, sy);
+      p.body.vx = 0;
+      p.body.vy = 0;
+      p.state = 'normal';
+    } else {
+      p.place(entry.x, entry.y);
+      if (!keepVel) {
+        p.body.vx = 0;
+        p.body.vy = 0;
+      }
+    }
+    this.cam.snap(p.cx, p.cy);
+    if (!this.save.visited.includes(id)) this.save.visited.push(id);
+    if (prevZone !== def.zone) {
+      this.banner = { title: this.zone.name, sub: this.zone.sub, t: 0 };
+      if (!this.save.splits[def.zone]) this.save.splits[def.zone] = this.save.time;
+      if (prevZone) this.autosave();
+    }
+    sound.music(def.music ?? this.zone.music);
+  }
+
+  autosave(): void {
+    writeSlot(this.slot, this.save);
+  }
+
+  /** Переход в соседнюю комнату через край. */
+  private checkExit(): void {
+    const p = this.player;
+    const b = p.body;
+    let dir: 'l' | 'r' | 'u' | 'd' | null = null;
+    if (b.x + b.w / 2 < 0) dir = 'l';
+    else if (b.x + b.w / 2 > this.map.pw) dir = 'r';
+    else if (b.y + b.h < 0) dir = 'u';
+    else if (b.y > this.map.ph) dir = 'd';
+    if (!dir) return;
+    const wx = this.def.x * ROOM_PX_W + b.x;
+    const wy = this.def.y * ROOM_PX_H + b.y;
+    let cx = Math.floor((wx + b.w / 2) / ROOM_PX_W);
+    let cy = Math.floor((wy + b.h / 2) / ROOM_PX_H);
+    if (dir === 'l') cx = this.def.x - 1;
+    if (dir === 'r') cx = this.def.x + this.def.w;
+    if (dir === 'u') cy = this.def.y - 1;
+    if (dir === 'd') cy = this.def.y + this.def.h;
+    const next = this.lockedDoors ? null : roomAtCell(cx, cy);
+    if (!next) {
+      if (dir === 'd') {
+        this.hazard();
+        return;
+      }
+      // упёрлись в край мира
+      if (dir === 'l') b.x = -b.w / 2;
+      if (dir === 'r') b.x = this.map.pw - b.w / 2;
+      if (dir === 'u') {
+        b.y = -b.h;
+        b.vy = 0;
+      }
+      return;
+    }
+    let nx = wx - next.x * ROOM_PX_W;
+    let ny = wy - next.y * ROOM_PX_H;
+    const nw = next.w * ROOM_PX_W;
+    const nh = next.h * ROOM_PX_H;
+    if (dir === 'l') nx = nw - b.w - 1;
+    if (dir === 'r') nx = 1;
+    if (dir === 'u') {
+      ny = nh - b.h - 2;
+      b.vy = Math.min(b.vy, -MOVE.jumpVel * 1.05);
+    }
+    if (dir === 'd') ny = 1;
+    const vx = b.vx;
+    const vy = b.vy;
+    this.loadRoom(next.id, { x: nx, y: ny }, true);
+    b.vx = vx;
+    b.vy = vy;
+    // по возможности сохраняем «безопасную точку» у входа
+    p.safeX = b.x;
+    p.safeY = b.y;
+    if (dir === 'u') {
+      // подталкиваем на край, чтобы выйти из люка
+      p.body.vx = p.facing * 1.6;
+    }
+  }
+
+  // ───────────── Урон ─────────────
+  damage(n: number, fromX: number, ignoreInvuln = false): void {
+    const p = this.player;
+    if (this.deathT > 0 || this.respawnT > 0) return;
+    if (!ignoreInvuln && (p.invuln > 0 || p.state === 'dash')) return;
+    if (amuletOn(this, 'shell') && this.rng.chance(0.15)) n = 0;
+    this.hp -= n;
+    this.hitstop = 8;
+    this.flash = 6;
+    this.flashColor = '#ff2a4a';
+    this.shake(4, 14);
+    sound.sfx('hurt');
+    if (this.game.settings.vibrate && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(60);
+    this.parts.burst(p.cx, p.cy, 14, '#ff3d6b', 2.5, this.rng, 24, 0.08);
+    if (this.hp <= 0) {
+      this.die();
+      return;
+    }
+    p.hurt(fromX, this);
+  }
+
+  hazard(): void {
+    if (this.respawnT > 0 || this.deathT > 0) return;
+    const p = this.player;
+    this.damage(1, p.cx, true);
+    if (this.deathT > 0) return;
+    this.respawnT = 36;
+    p.state = 'frozen';
+  }
+
+  die(): void {
+    const p = this.player;
+    this.deathT = 1;
+    p.state = 'dead';
+    p.anim = 'hero_die';
+    p.animT = 0;
+    sound.sfx('die');
+    this.save.deaths++;
+    // половина монет остаётся тенью на месте гибели
+    const lost = Math.floor(this.save.coins / 2);
+    if (lost > 0) {
+      this.save.dropped = { room: this.def.id, x: Math.round(p.safeX), y: Math.round(p.safeY), amount: lost };
+      this.save.coins -= lost;
+    }
+  }
+
+  shake(mag: number, frames: number): void {
+    this.cam.shake(mag * this.shakeScale, frames);
+  }
+
+  toastMsg(text: string, color = '#f4ecd8'): void {
+    this.toast = { text, t: 0, color };
+  }
+
+  heal(n: number): void {
+    this.hp = Math.min(this.save.maxHp, this.hp + n);
+  }
+
+  gainLight(n: number): void {
+    this.light = Math.min(this.save.lightMax, this.light + n);
+  }
+
+  // ───────────── Бой ─────────────
+  private updateCombat(): void {
+    const p = this.player;
+    const inp = this.input;
+    if (this.attackCd > 0) this.attackCd--;
+    if (this.comboT > 0) this.comboT--;
+    else this.comboN = 0;
+    if (this.castCd > 0) this.castCd--;
+    const canAct = p.state === 'normal' || p.state === 'swim';
+    if (canAct && inp.pressed('attack') && this.attackCd <= 0) {
+      let dir: AttackState['dir'] = 'side';
+      if (inp.down('up')) dir = 'up';
+      else if (inp.down('down') && !p.onGround && this.has('pogo')) dir = 'down';
+      const combo = dir === 'side' ? this.comboN % 3 : 0;
+      this.attack = { t: 0, dir, combo, facing: p.facing, hit: new Set(), pogoDone: false };
+      this.attackCd = amuletOn(this, 'quick') ? 14 : 18;
+      this.comboN = combo + 1;
+      this.comboT = 32;
+      p.attackLock = 10;
+      p.anim = dir === 'up' ? 'hero_atkup' : dir === 'down' ? 'hero_atkdown' : `hero_atk${combo + 1}a`;
+      p.animT = 0;
+      sound.sfx('swing', 1 + combo * 0.12);
+    }
+    if (canAct && inp.pressed('cast') && this.castCd <= 0) {
+      const cost = amuletOn(this, 'lens') ? 0.75 : 1;
+      if (this.light >= cost) {
+        this.light -= cost;
+        this.castCd = 22;
+        const ent = spawnEntity({ type: 'lightbolt', x: 0, y: 0, dir: p.facing, px: p.cx + p.facing * 8, py: p.cy - 2 }, this);
+        if (ent) this.ents.push(ent);
+        p.anim = 'hero_cast';
+        p.animT = 0;
+        p.attackLock = 12;
+        p.recoil = -p.facing * 0.6;
+        sound.sfx('cast');
+      } else {
+        this.toastMsg('Мало света. Бей теней — свет вернётся.', '#ffd46b');
+        this.castCd = 30;
+      }
+    }
+    const a = this.attack;
+    if (!a) return;
+    a.t++;
+    if (a.dir === 'side' && a.t === 4) p.anim = `hero_atk${a.combo + 1}b`;
+    if (a.t > 14) {
+      this.attack = null;
+      return;
+    }
+    if (a.t < 2 || a.t > 9) return;
+    const box = this.attackBox(a);
+    let hitSomething = false;
+    for (const e of this.ents) {
+      if (!e.hittable || e.dead || a.hit.has(e)) continue;
+      if (!overlapXYWH(box.x, box.y, box.w, box.h, e.x, e.y, e.w, e.h)) continue;
+      a.hit.add(e);
+      const dmg = (a.combo === 2 ? 2 : 1) + (amuletOn(this, 'blade') ? 1 : 0);
+      const dir = a.dir === 'side' ? a.facing : 0;
+      const ok = e.onHit(this, dmg, dir, a.dir === 'down' ? 'pogo' : 'melee');
+      if (ok) {
+        hitSomething = true;
+        this.hitstop = Math.max(this.hitstop, a.combo === 2 ? 6 : 4);
+        this.gainLight(amuletOn(this, 'moth') ? 0.5 : 0.34);
+        this.parts.burst(e.cx, e.cy, 8, '#fff3c4', 2.2, this.rng, 14, 0.05, 1, PK.GLOW);
+        if (e.solidHit) sound.sfx('clink');
+      }
+    }
+    // пого от шипов
+    if (a.dir === 'down' && !a.pogoDone && this.map.touches(box.x, box.y, box.w, box.h, T.SPIKE)) {
+      hitSomething = true;
+      sound.sfx('clink');
+    }
+    // ломаемые стены
+    const bx0 = Math.floor(box.x / TILE);
+    const by0 = Math.floor(box.y / TILE);
+    const bx1 = Math.floor((box.x + box.w - 1) / TILE);
+    const by1 = Math.floor((box.y + box.h - 1) / TILE);
+    for (let ty = by0; ty <= by1; ty++)
+      for (let tx = bx0; tx <= bx1; tx++) {
+        if (this.map.get(tx, ty) === T.BREAK) this.breakWall(tx, ty);
+      }
+    if (hitSomething) {
+      if (a.dir === 'down' && !a.pogoDone) {
+        a.pogoDone = true;
+        p.pogo();
+        this.event('pogo', p.cx, p.bottom);
+      } else if (a.dir === 'side') p.recoil = -a.facing * 1.2;
+    }
+  }
+
+  attackBox(a: AttackState): { x: number; y: number; w: number; h: number } {
+    const p = this.player;
+    const reach = amuletOn(this, 'long') ? 8 : 0;
+    if (a.dir === 'up') return { x: p.cx - 14, y: p.y - 22 - reach, w: 28, h: 26 + reach };
+    if (a.dir === 'down') return { x: p.cx - 12, y: p.bottom - 4, w: 24, h: 24 + reach };
+    const w = 30 + reach + (a.combo === 2 ? 6 : 0);
+    return { x: a.facing > 0 ? p.cx + 2 : p.cx - 2 - w, y: p.y - 4, w, h: 26 };
+  }
+
+  breakWall(tx: number, ty: number): void {
+    // ломаем связную группу ломких тайлов
+    const stack: [number, number][] = [[tx, ty]];
+    let n = 0;
+    while (stack.length && n < 64) {
+      const [x, y] = stack.pop()!;
+      if (this.map.get(x, y) !== T.BREAK) continue;
+      if (x < 0 || y < 0 || x >= this.map.w || y >= this.map.h) continue;
+      this.map.set(x, y, T.EMPTY);
+      n++;
+      this.parts.burst(x * TILE + 8, y * TILE + 8, 6, this.zone.rock[3], 2.5, this.rng, 30, 0.15, 2);
+      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+    const key = `wall:${this.def.id}:${tx},${ty}`;
+    if (!this.save.collected.includes(key)) this.save.collected.push(key);
+    this.rebake();
+    this.shake(3, 10);
+    sound.sfx('break');
+  }
+
+  rebake(): void {
+    const autoBack = this.def.zone === 'caves' || this.def.indoor;
+    let back = this.room.back;
+    if (autoBack) {
+      back = new Uint8Array(back.length);
+      for (let i = 0; i < back.length; i++) back[i] = this.room.map.data[i] === T.SOLID ? 0 : 1;
+    }
+    this.layers = bakeRoom(this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17);
+  }
+
+  // ───────────── Цикл ─────────────
+  update(): void {
+    if (this.modal) {
+      this.modal.update(this);
+      if (this.modal?.done) this.modal = null;
+      return;
+    }
+    if (this.input.pressed('pause') && this.deathT === 0) {
+      this.openPause();
+      return;
+    }
+    if (this.input.pressed('map') && this.deathT === 0) {
+      this.openMap();
+      return;
+    }
+    this.save.time++;
+    this.time++;
+    if (this.banner) {
+      this.banner.t++;
+      if (this.banner.t > 240) this.banner = null;
+    }
+    if (this.toast) {
+      this.toast.t++;
+      if (this.toast.t > 180) this.toast = null;
+    }
+    if (this.flash > 0) this.flash--;
+    if (this.hitstop > 0) {
+      this.hitstop--;
+      return;
+    }
+    this.roomTime++;
+    const p = this.player;
+
+    if (this.deathT > 0) {
+      this.deathT++;
+      p.animT++;
+      if (this.deathT === 70) {
+        this.game.fadeTo(30, () => this.respawnAtSave());
+      }
+      this.parts.update();
+      return;
+    }
+    if (this.respawnT > 0) {
+      this.respawnT--;
+      if (this.respawnT === 18) {
+        p.place(p.safeX, p.safeY);
+        p.body.vx = 0;
+        p.body.vy = 0;
+        this.cam.snap(p.cx, p.cy);
+      }
+      if (this.respawnT === 0) {
+        p.state = 'normal';
+        p.invuln = 50;
+      }
+      this.parts.update();
+      return;
+    }
+
+    // свет чароға
+    this.lighting = this.has('light') && this.input.down('light') && p.state !== 'dead';
+    if (this.lighting) {
+      this.light = Math.max(0, this.light - (amuletOn(this, 'wick') ? 0.0025 : 0.005));
+      if (this.light <= 0) this.lighting = false;
+    }
+
+    for (const e of this.ents) {
+      e.px = e.x;
+      e.py = e.y;
+    }
+    p.update(this);
+    this.updateCombat();
+
+    this.enemiesNear = 0;
+    for (let i = 0; i < this.ents.length; i++) {
+      const e = this.ents[i]!;
+      if (e.dead) continue;
+      e.t++;
+      e.update(this);
+      if (e.enemy && Math.abs(e.cx - p.cx) < 260 && Math.abs(e.cy - p.cy) < 160) this.enemiesNear++;
+      if (e.dead) continue;
+      if (overlapXYWH(p.x, p.y, p.body.w, p.body.h, e.x, e.y, e.w, e.h)) {
+        e.onTouch(this);
+        if (e.touchDamage > 0) this.damage(e.touchDamage, e.cx);
+      }
+      if (this.lighting && Math.hypot(e.cx - p.cx, e.cy - p.cy) < this.lightRadius()) e.onLit(this);
+    }
+    if (this.roomTime % 30 === 0) this.ents = this.ents.filter((e) => !e.dead);
+    sound.intensity(this.bossActive ? 1 : this.enemiesNear > 0 ? 0.6 : 0);
+
+    // фальшивые стены тают, если герой внутри
+    if (this.layers.fake) {
+      const inside = this.map.touches(p.x, p.y, p.body.w, p.body.h, T.FAKE);
+      if (inside && this.fakeAlpha === 1) {
+        sound.sfx('secret');
+        const key = `secret:${this.def.id}`;
+        if (!this.save.collected.includes(key)) {
+          this.save.collected.push(key);
+          this.toastMsg('Тайный проход!', '#ffd46b');
+        }
+      }
+      this.fakeAlpha += ((inside ? 0.15 : 1) - this.fakeAlpha) * 0.15;
+      if (inside) this.fakeAlpha = Math.min(this.fakeAlpha, 0.99);
+    }
+
+    this.checkExit();
+    // камера
+    this.cam.peek = 0;
+    if (p.onGround && Math.abs(p.body.vx) < 0.1 && p.state === 'normal') {
+      if (this.input.down('down') && p.stateT > 30) this.cam.peek = 50;
+      if (this.input.down('up') && p.stateT > 30) this.cam.peek = -50;
+    }
+    if (p.onGround && Math.abs(p.body.vx) > 0.1) p.stateT = 0;
+    this.cam.update(p.cx, p.cy, p.facing, p.body.vx, this.rng);
+    this.parts.update();
+    this.weather();
+  }
+
+  lightRadius(): number {
+    return amuletOn(this, 'wick') ? 120 : 96;
+  }
+
+  private weather(): void {
+    const w = this.zone.weather;
+    const r = this.rng;
+    const cx = this.cam.x;
+    const cy = this.cam.y;
+    if (this.def.indoor && w !== 'embers') return;
+    switch (w) {
+      case 'rain':
+        for (let i = 0; i < 2; i++) this.parts.spawn(cx + r.range(-40, VIEW_W + 40), cy - 10, -1.2, r.range(6, 8), 40, '#6a6ab8', 1, 0, PK.RAIN, 1);
+        break;
+      case 'snow':
+        if (r.chance(0.5)) this.parts.spawn(cx + r.range(-60, VIEW_W + 60), cy - 5, r.range(-0.4, 0.4) + this.wind() * 1.5, r.range(0.4, 1), 300, '#f0f6ff', r.chance(0.2) ? 2 : 1, 0, PK.SNOW, 1);
+        break;
+      case 'embers':
+        if (r.chance(0.12)) this.parts.spawn(cx + r.range(0, VIEW_W), cy + VIEW_H + 5, r.range(-0.3, 0.3), r.range(-0.8, -0.3), 260, this.zone.accent2, 1, 0, PK.GLOW, 1);
+        break;
+      case 'fireflies':
+        if (r.chance(0.04)) this.parts.spawn(cx + r.range(0, VIEW_W), cy + r.range(40, VIEW_H), r.range(-0.3, 0.3), r.range(-0.3, 0.1), 200, '#d8ff8a', 1, 0, PK.GLOW, 1);
+        break;
+      case 'dust':
+        if (r.chance(0.08)) this.parts.spawn(cx - 5, cy + r.range(0, VIEW_H), r.range(0.4, 1.2), r.range(-0.1, 0.1), 400, '#d8b888', 1, 0, PK.SQUARE, 1);
+        break;
+      case 'mist':
+        if (r.chance(0.03)) this.parts.spawn(cx + r.range(0, VIEW_W), cy + r.range(0, VIEW_H), r.range(-0.2, 0.2), r.range(-0.15, 0), 200, '#a8d56a', 1, 0, PK.GLOW, 1);
+        break;
+    }
+  }
+
+  respawnAtSave(): void {
+    this.deathT = 0;
+    this.hp = this.save.maxHp;
+    this.light = this.save.lightMax;
+    this.player.state = 'normal';
+    this.player.invuln = 60;
+    this.loadRoom(this.save.room, 'save');
+    this.autosave();
+  }
+
+  openPause(): void {
+    void import('../ui/pause').then((m) => {
+      this.modal = new m.PauseMenu();
+    });
+    sound.sfx('menu');
+  }
+
+  openMap(): void {
+    void import('../ui/mapview').then((m) => {
+      this.modal = new m.MapView(this);
+    });
+    sound.sfx('menu');
+  }
+
+  // ───────────── Рендер ─────────────
+  render(ctx: CanvasRenderingContext2D, alpha: number): void {
+    const a = this.hitstop > 0 || this.modal ? 1 : alpha;
+    const camX = this.cam.rx(a);
+    const camY = this.cam.ry(a);
+    const roomWX = this.def.x * ROOM_PX_W;
+    const camUp = this.map.ph - VIEW_H - camY;
+    if (this.def.indoor) {
+      ctx.fillStyle = mix(this.zone.rock[0], '#000000', 0.3);
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    } else drawBackground(ctx, this.bg, camX + roomWX, Math.max(0, camUp), this.time);
+
+    blitLayer(ctx, this.layers.back, camX, camY);
+    for (const e of this.ents) {
+      if (e.z >= 0) continue;
+      e.render(ctx, this, Math.round(e.px + (e.x - e.px) * a) - camX, Math.round(e.py + (e.y - e.py) * a) - camY);
+    }
+    this.renderPlayer(ctx, camX, camY, a);
+    for (const e of this.ents) {
+      if (e.z < 0) continue;
+      e.render(ctx, this, Math.round(e.px + (e.x - e.px) * a) - camX, Math.round(e.py + (e.y - e.py) * a) - camY);
+    }
+    this.renderLiquids(ctx, camX, camY);
+    blitLayer(ctx, this.layers.front, camX, camY);
+    if (this.layers.fake) {
+      ctx.globalAlpha = this.fakeAlpha;
+      blitLayer(ctx, this.layers.fake, camX, camY);
+      ctx.globalAlpha = 1;
+    }
+    this.parts.render(ctx, camX, camY, false);
+
+    // свет
+    const L = this.lightLayer;
+    L.begin();
+    const p = this.player;
+    const pr = this.lighting ? this.lightRadius() : this.has('light') ? 56 : 44;
+    L.add(p.cx + p.facing * 3, p.cy + 2, pr + Math.sin(this.time * 0.1) * 2, '#ffcf6a', this.lighting ? 0.55 : 0.28, 0.1);
+    for (const e of this.ents) e.lights(this);
+    this.liquidLights();
+    L.render(ctx, camX, camY, this.time);
+    this.parts.render(ctx, camX, camY, true);
+
+    getPost().vignette(ctx);
+    if (this.flash > 0 && this.game.settings.flashes) {
+      ctx.globalAlpha = (this.flash / 6) * 0.35;
+      ctx.fillStyle = this.flashColor;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.globalAlpha = 1;
+    }
+    drawHud(ctx, this);
+    if (this.game.settings.crt) getPost().crt(ctx);
+    this.modal?.render(ctx, this);
+  }
+
+  private renderPlayer(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number): void {
+    const p = this.player;
+    const x = Math.round(p.prevX + (p.x - p.prevX) * a) + p.body.w / 2 - camX;
+    const y = Math.round(p.prevY + (p.y - p.prevY) * a) + p.body.h - camY;
+    if (this.respawnT > 18) return;
+    const blink = p.invuln > 0 && p.state !== 'hurt' && Math.floor(p.invuln / 3) % 2 === 0;
+    const at = getAtlas();
+    const anim = at.anims.get(p.anim);
+    const frame = anim ? animFrame(anim, p.animT) : at.get(p.anim);
+    // след рывка
+    if (p.state === 'dash' || p.state === 'hook') {
+      ctx.globalAlpha = 0.35;
+      for (let i = 1; i <= 3; i++) {
+        drawFrame(ctx, frame, x - (p.state === 'dash' ? p.dashDir : p.facing) * i * 7, y, p.facing < 0, true);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (p.state === 'hook' && p.hookTarget) {
+      ctx.strokeStyle = '#ffe9a8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 0.5, y - 14.5);
+      const k = Math.min(1, p.hookT / 5);
+      ctx.lineTo(x + (p.hookTarget.x - camX - x) * k + 0.5, y - 14 + (p.hookTarget.y - camY - y + 14) * k + 0.5);
+      ctx.stroke();
+    }
+    if (blink) ctx.globalAlpha = 0.45;
+    const white = p.state === 'hurt' && p.stateT < 6;
+    drawFrame(ctx, frame, x, y, p.facing < 0, white, p.squashX, p.squashY);
+    ctx.globalAlpha = 1;
+    // слэш
+    const atk = this.attack;
+    if (atk && atk.t >= 2 && atk.t < 10) this.renderSlash(ctx, atk, camX, camY);
+  }
+
+  private renderSlash(ctx: CanvasRenderingContext2D, atk: AttackState, camX: number, camY: number): void {
+    const box = this.attackBox(atk);
+    const k = (atk.t - 2) / 8;
+    const cx = box.x + box.w / 2 - camX;
+    const cy = box.y + box.h / 2 - camY;
+    ctx.save();
+    ctx.translate(Math.round(cx), Math.round(cy));
+    if (atk.dir === 'up') ctx.rotate(-Math.PI / 2);
+    else if (atk.dir === 'down') ctx.rotate(Math.PI / 2);
+    else if (atk.facing < 0) ctx.scale(-1, 1);
+    if (atk.combo === 1) ctx.scale(1, -1);
+    const r = atk.dir === 'side' ? box.w * 0.55 : 15;
+    const a0 = -1.2 + k * 0.6;
+    const a1 = 1.2 + k * 0.4;
+    ctx.globalAlpha = 1 - k * 0.6;
+    ctx.strokeStyle = atk.combo === 2 ? '#ffd46b' : '#fff3c4';
+    ctx.lineWidth = atk.combo === 2 ? 4 : 3;
+    ctx.beginPath();
+    ctx.arc(-r * 0.4, 0, r, a0, a1);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(-r * 0.4, 0, r - 2, a0 + 0.3, a1 - 0.2);
+    ctx.stroke();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  private renderLiquids(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    const x0 = Math.max(0, Math.floor(camX / TILE));
+    const y0 = Math.max(0, Math.floor(camY / TILE));
+    const x1 = Math.min(this.map.w - 1, Math.floor((camX + VIEW_W) / TILE));
+    const y1 = Math.min(this.map.h - 1, Math.floor((camY + VIEW_H) / TILE));
+    const water = this.zone.water;
+    const t = this.time;
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) {
+        const tile = this.map.data[ty * this.map.w + tx]!;
+        if (tile !== T.WATER && tile !== T.LAVA) continue;
+        const px = tx * TILE - camX;
+        const py = ty * TILE - camY;
+        const above = ty > 0 ? this.map.data[(ty - 1) * this.map.w + tx]! : T.EMPTY;
+        const surface = above !== tile && above !== T.SOLID;
+        if (tile === T.WATER) {
+          ctx.fillStyle = rgba(water, surface ? 0.5 : 0.62);
+          ctx.fillRect(px, py, TILE, TILE);
+          if (surface) {
+            for (let i = 0; i < TILE; i++) {
+              const wv = Math.round(Math.sin((tx * TILE + i) * 0.25 + t * 0.08) * 1.2);
+              ctx.fillStyle = '#bff8ff';
+              ctx.fillRect(px + i, py + 2 + wv, 1, 1);
+              ctx.fillStyle = rgba('#bff8ff', 0.3);
+              ctx.fillRect(px + i, py + 3 + wv, 1, 2);
+            }
+          } else if ((tx * 7 + ty * 3 + (t >> 4)) % 11 === 0) {
+            ctx.fillStyle = rgba('#bff8ff', 0.25);
+            ctx.fillRect(px + ((t >> 2) % 16), py + 6, 3, 1);
+          }
+        } else {
+          ctx.fillStyle = '#ff5a1a';
+          ctx.fillRect(px, py, TILE, TILE);
+          ctx.fillStyle = '#ffb02a';
+          for (let i = 0; i < TILE; i += 2) {
+            const wv = Math.round(Math.sin((tx * TILE + i) * 0.3 + t * 0.05) * 1.5);
+            if (surface) ctx.fillRect(px + i, py + 2 + wv, 2, 2);
+          }
+          if (!surface) {
+            ctx.fillStyle = '#c8320a';
+            ctx.fillRect(px + ((tx * 5 + (t >> 3)) % 12), py + ((ty * 7) % 12), 3, 2);
+          }
+        }
+      }
+    }
+  }
+
+  private liquidLights(): void {
+    // лава светится: каждые 3 тайла поверхности
+    const L = this.lightLayer;
+    const x0 = Math.max(0, Math.floor(this.cam.x / TILE) - 2);
+    const x1 = Math.min(this.map.w - 1, Math.floor((this.cam.x + VIEW_W) / TILE) + 2);
+    const y0 = Math.max(0, Math.floor(this.cam.y / TILE) - 2);
+    const y1 = Math.min(this.map.h - 1, Math.floor((this.cam.y + VIEW_H) / TILE) + 2);
+    for (let ty = y0; ty <= y1; ty++)
+      for (let tx = x0; tx <= x1; tx += 3) {
+        if (this.map.data[ty * this.map.w + tx] === T.LAVA && this.map.get(tx, ty - 1) !== T.LAVA) L.add(tx * TILE + 8, ty * TILE, 64, '#ff6a1a', 0.5, 0.2);
+      }
+  }
+}
+
+/** Отрисовать видимую часть запечённого слоя. */
+export function blitLayer(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElement, camX: number, camY: number): void {
+  let sx = camX;
+  let sy = camY;
+  let dx = 0;
+  let dy = 0;
+  let w = VIEW_W;
+  let h = VIEW_H;
+  if (sx < 0) {
+    dx = -sx;
+    w += sx;
+    sx = 0;
+  }
+  if (sy < 0) {
+    dy = -sy;
+    h += sy;
+    sy = 0;
+  }
+  if (sx + w > layer.width) w = layer.width - sx;
+  if (sy + h > layer.height) h = layer.height - sy;
+  if (w <= 0 || h <= 0) return;
+  ctx.drawImage(layer, sx, sy, w, h, dx, dy, w, h);
+}
