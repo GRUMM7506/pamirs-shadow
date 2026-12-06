@@ -4,6 +4,9 @@ import { T } from './engine/tilemap';
 import type { Game } from './game/game';
 import { Play } from './game/play';
 import { newSave } from './game/save';
+import { workStats, type Loop } from './engine/loop';
+import { BossBot, RouteBot, stateHash } from './bot';
+import { arenaEntry } from './ui/bossrush';
 import { sound } from './audio/sound';
 import { audioLevel, WebAudioSound } from './audio/engine';
 import { ABILITIES, type Ability } from './game/player';
@@ -33,6 +36,48 @@ export function spawnPoint(id: string): { x: number; y: number } {
   return best ?? { x: 2, y: 2 };
 }
 
+export interface BotResult {
+  frames: number;
+  hash: string;
+  room: string;
+  done: boolean;
+  hp: number;
+  masks: number[];
+  error: string;
+  trace?: string[];
+}
+
+/** Сценарии бота: стартовое состояние, контроллер, условие успеха. */
+const SCENARIOS: Record<string, { setup(game: Game): Play; ctl(): { step(p: Play): number }; done(p: Play): boolean }> = {
+  zone1: {
+    setup(game) {
+      const p = new Play(game, newSave(), -1);
+      game.setScene(p);
+      return p;
+    },
+    ctl: () =>
+      new RouteBot([
+        { room: 'c_roof', dir: 'r' },
+        { room: 'c_antenna', dir: 'r' },
+        { room: 'c_market', dir: 'r' },
+      ]),
+    done: (p) => p.def.id === 'c_tower',
+  },
+  boss1: {
+    setup(game) {
+      const s = newSave();
+      s.abilities = ['dash'];
+      s.maxHp = 10;
+      const p = new Play(game, s, -1);
+      p.startAt = { id: 'c_boss', ...arenaEntry('c_boss') };
+      game.setScene(p);
+      return p;
+    },
+    ctl: () => new BossBot(),
+    done: (p) => !!p.save.flags['boss:serpent'],
+  },
+};
+
 export interface DevApi {
   tp(id: string, tx?: number, ty?: number): void;
   give(...ab: string[]): void;
@@ -46,6 +91,12 @@ export interface DevApi {
   /** Сдвинуть время сцены (кадры). */
   skip(frames: number): void;
   audio(): { rms: number; peak: number; state: string };
+  /** Бот: записать прохождение сценария; replay — воспроизвести записанное. */
+  bot(kind: string, maxFrames: number): BotResult;
+  replay(kind: string, masks: number[]): BotResult;
+  /** Бесконечный случайный ввод в реальном времени (бенчмарк). */
+  autoplay(seed: number | null): void;
+  perf(n: number): { avg: number; p95: number; max: number; frames: number; ents: number; parts: number };
   /** Случайный ввод в комнате: кадры игровой логики без ожидания реального времени. */
   fuzz(id: string, frames: number, seed: number): { ok: boolean; error: string; room: string; nan: boolean; frames: number };
 }
@@ -158,6 +209,82 @@ ${e.stack ?? ''}` : String(e);
       inp.playback = null;
       const cur = play();
       return { ok: !error && !nan, error, room: cur?.def.id ?? '', nan, frames: n };
+    },
+    bot(kind, maxFrames) {
+      const sc = SCENARIOS[kind]!;
+      const p = sc.setup(game);
+      const ctl = sc.ctl();
+      const masks: number[] = [];
+      const trace: string[] = [];
+      const inp = game.input;
+      let error = '';
+      try {
+        for (let i = 0; i < maxFrames; i++) {
+          const cur = play() ?? p;
+          if (i % 60 === 0) {
+            const b = cur.bossActive as unknown as { hp: number; state: number } | null;
+            trace.push(`${i / 60}s ${cur.def.id} hp${cur.hp} x${Math.round(cur.player.cx)} boss${b ? b.hp + '/st' + b.state : '-'}`);
+          }
+          const m = ctl.step(cur);
+          masks.push(m);
+          inp.playback = [m];
+          inp.playIndex = 0;
+          game.update();
+          if (i % 20 === 0) game.render(1);
+          if (sc.done(cur)) break;
+        }
+      } catch (e) {
+        error = String(e);
+      }
+      inp.playback = null;
+      const cur = play() ?? p;
+      return { frames: masks.length, hash: stateHash(cur), room: cur.def.id, done: sc.done(cur), hp: cur.hp, masks, error, trace };
+    },
+    replay(kind, masks) {
+      const sc = SCENARIOS[kind]!;
+      const p = sc.setup(game);
+      const inp = game.input;
+      let error = '';
+      let i = 0;
+      try {
+        for (; i < masks.length; i++) {
+          inp.playback = [masks[i]!];
+          inp.playIndex = 0;
+          game.update();
+          if (i % 20 === 0) game.render(1);
+        }
+      } catch (e) {
+        error = String(e);
+      }
+      inp.playback = null;
+      const cur = play() ?? p;
+      return { frames: i, hash: stateHash(cur), room: cur.def.id, done: sc.done(cur), hp: cur.hp, masks: [], error };
+    },
+    autoplay(seed) {
+      const inp = game.input;
+      if (seed === null) {
+        inp.playback = null;
+        return;
+      }
+      let r = seed >>> 0 || 1;
+      const masks = new Uint16Array(60 * 600);
+      let m = 0;
+      for (let i = 0; i < masks.length; i++) {
+        if (i % 10 === 0) {
+          r = (r * 1664525 + 1013904223) >>> 0;
+          m = r & 0x1f3;
+          // чаще бежать в одну сторону, чтобы двигалась камера
+          if ((r >>> 20) % 3 === 0) m = (m & ~3) | 2;
+        }
+        masks[i] = m;
+      }
+      inp.playback = masks;
+      inp.playIndex = 0;
+    },
+    perf(n) {
+      const l = (window as unknown as { __loop: Loop }).__loop;
+      const p = play();
+      return { ...workStats(l, n), ents: p?.ents.length ?? 0, parts: p?.parts.count ?? 0 };
     },
     audio() {
       return sound instanceof WebAudioSound ? audioLevel(sound) : { rms: 0, peak: 0, state: 'none' };

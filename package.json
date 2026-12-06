@@ -16,7 +16,8 @@
     "e2e": "playwright test",
     "shots": "tsx tools/shots.ts",
     "bench": "tsx tools/bench.ts",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e",
+    "bot": "tsx tools/bot.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

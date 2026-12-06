@@ -59,6 +59,7 @@ const loop = new Loop(
   },
 );
 loop.start();
-(window as unknown as { __game: Game }).__game = game;
+(window as unknown as { __game: Game; __loop: Loop }).__game = game;
+(window as unknown as { __loop: Loop }).__loop = loop;
 
 (window as unknown as { __icon: (n: number) => string }).__icon = (n: number): string => drawIcon(n).toDataURL('image/png');

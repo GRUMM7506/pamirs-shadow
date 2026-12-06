@@ -293,7 +293,7 @@ export class Serpent extends Boss {
   vy2 = 0;
   letters = 'ЧАЙХОНАДОРУХОНА';
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty - 5, 16, 16, 28);
+    super(p, tx, ty - 5, 16, 16, 24);
     this.flies = true;
     this.homeX = this.x;
     this.homeY = this.y;
@@ -323,7 +323,7 @@ export class Serpent extends Boss {
         const cx = p.map.pw / 2;
         const t = this.stateT * 0.018 * sp;
         this.tx = cx + Math.sin(t) * (p.map.pw / 2 - 70);
-        this.ty = 80 + Math.sin(t * 2) * 40;
+        this.ty = 105 + Math.sin(t * 2) * 50;
         this.steer(this.tx, this.ty, sp * 1.4);
         if (this.stateT > 150 - this.phase * 20) {
           this.setState(1);
@@ -358,7 +358,9 @@ export class Serpent extends Boss {
           }
           // искры из букв
           if (this.phase >= 2) for (let i = 0; i < 6; i++) p.ents.push(new BossShot(this.cx, this.cy, Math.cos((i / 6) * Math.PI * 2) * 2.2, Math.sin((i / 6) * Math.PI * 2) * 2.2, this.color, 3));
-          this.setState(this.phase === 3 ? 3 : 0);
+          // врезался — оглушён: окно для ударов
+          if (hit) this.setState(4);
+          else this.setState(this.phase === 3 ? 3 : 0);
         }
         break;
       }
@@ -371,6 +373,13 @@ export class Serpent extends Boss {
           sound.sfx('neon_off', 1);
         }
         if (this.stateT > 110) this.setState(0);
+        break;
+      case 4:
+        // оглушён после тарана: искрит, мигает
+        this.vx2 = 0;
+        this.vy2 = 0;
+        if (this.stateT % 8 === 0) p.parts.spawn(this.cx + p.rng.range(-8, 8), this.cy - 6, p.rng.range(-0.6, 0.6), -1, 25, '#ffd23f', 1, 0.05);
+        if (this.stateT > 70 - this.phase * 10) this.setState(this.phase === 3 ? 3 : 0);
         break;
     }
     this.pushTrail();
