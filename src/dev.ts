@@ -4,6 +4,8 @@ import { T } from './engine/tilemap';
 import type { Game } from './game/game';
 import { Play } from './game/play';
 import { newSave } from './game/save';
+import { sound } from './audio/sound';
+import { audioLevel, WebAudioSound } from './audio/engine';
 import { ABILITIES, type Ability } from './game/player';
 import { allRooms, getRoom } from './world/world';
 import { parseRoom } from './world/room';
@@ -43,6 +45,7 @@ export interface DevApi {
   newGame(slot?: number): void;
   /** Сдвинуть время сцены (кадры). */
   skip(frames: number): void;
+  audio(): { rms: number; peak: number; state: string };
   /** Случайный ввод в комнате: кадры игровой логики без ожидания реального времени. */
   fuzz(id: string, frames: number, seed: number): { ok: boolean; error: string; room: string; nan: boolean; frames: number };
 }
@@ -155,6 +158,9 @@ ${e.stack ?? ''}` : String(e);
       inp.playback = null;
       const cur = play();
       return { ok: !error && !nan, error, room: cur?.def.id ?? '', nan, frames: n };
+    },
+    audio() {
+      return sound instanceof WebAudioSound ? audioLevel(sound) : { rms: 0, peak: 0, state: 'none' };
     },
     skip(frames) {
       for (let i = 0; i < frames; i++) game.scene?.update();

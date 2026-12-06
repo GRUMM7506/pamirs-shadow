@@ -7,10 +7,20 @@ import { buildSprites } from './gfx/sprites';
 import { drawIcon } from './gfx/icon';
 import { applyQuery, installDev } from './dev';
 import { Title } from './ui/title';
+import { setSound, sound } from './audio/sound';
+import { WebAudioSound } from './audio/engine';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
+setSound(new WebAudioSound());
+(window as unknown as { __sound: unknown }).__sound = sound;
 const game = new Game(canvas);
 game.input.attach(window);
+sound.setVolumes(game.settings.music, game.settings.sfx);
+// браузер разрешает звук только после жеста пользователя
+const unlock = (): void => sound.unlock();
+window.addEventListener('keydown', unlock);
+window.addEventListener('pointerdown', unlock);
+window.addEventListener('touchstart', unlock, { passive: true });
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
