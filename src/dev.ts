@@ -38,7 +38,7 @@ export interface DevApi {
   give(...ab: string[]): void;
   flag(k: string, v?: number): void;
   rooms(): string[];
-  state(): { room: string; x: number; y: number; hp: number; dead: boolean; scene: string };
+  state(): { room: string; x: number; y: number; hp: number; dead: boolean; scene: string; fading: boolean };
   play(): Play | null;
   /** Открыть сцену/окно для скриншотов и тестов. */
   open(what: string): void;
@@ -73,8 +73,8 @@ export function installDev(game: Game): DevApi {
     rooms: () => allRooms().map((r) => r.id),
     state() {
       const p = play();
-      if (!p) return { room: '', x: 0, y: 0, hp: 0, dead: false, scene: game.scene?.id ?? '' };
-      return { room: p.def.id, x: p.player.x, y: p.player.y, hp: p.hp, dead: p.deathT > 0, scene: 'Play' };
+      if (!p) return { room: '', x: 0, y: 0, hp: 0, dead: false, scene: game.scene?.id ?? '', fading: game.fading };
+      return { room: p.def.id, x: p.player.x, y: p.player.y, hp: p.hp, dead: p.deathT > 0, scene: 'Play', fading: game.fading };
     },
     play,
     open(what) {

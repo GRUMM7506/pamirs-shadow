@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-type W = { __dev: { state(): { scene: string; room: string }; play(): unknown } };
+type W = { __dev: { state(): { scene: string; room: string; fading: boolean }; play(): unknown } };
+const settled = (page: Page): Promise<unknown> =>
+  page.waitForFunction(() => { const s = (window as unknown as W).__dev.state(); return s.scene === 'Play' && !s.fading; }, null, { timeout: 10000 });
 const scene = (page: Page): Promise<string> => page.evaluate(() => (window as unknown as W).__dev.state().scene);
 
 test('меню → новая игра → пауза → сохранение → продолжить', async ({ page }) => {
@@ -27,13 +29,14 @@ test('меню → новая игра → пауза → сохранение �
   // слот записан
   expect(await page.evaluate(() => localStorage.getItem('pamir_shadow_slot_0'))).not.toBeNull();
   // пауза открывается и закрывается
-  await page.waitForTimeout(800);
+  await settled(page);
+  await page.waitForTimeout(200);
+  const modal = (): Promise<boolean> => page.evaluate(() => !!((window as unknown as W).__dev.play() as { modal: unknown }).modal);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => !!((window as unknown as W).__dev.play() as { modal: unknown }).modal)).toBe(true);
+  await expect.poll(modal, { timeout: 5000 }).toBe(true);
+  await page.waitForTimeout(200);
   await page.keyboard.press('Escape');
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => !!((window as unknown as W).__dev.play() as { modal: unknown }).modal)).toBe(false);
+  await expect.poll(modal, { timeout: 5000 }).toBe(false);
   // перезагрузка → «Продолжить» ведёт в игру
   await page.reload();
   await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev);

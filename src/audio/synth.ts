@@ -189,12 +189,11 @@ export function drum(kind: DrumKind, sr: number): Float32Array {
     case 'tak': {
       const o = mk(0.12);
       let lp = 0;
-      let hp = 0;
       for (let i = 0; i < o.length; i++) {
         const t = i / sr;
         const n = rnd();
         lp += (n - lp) * 0.5;
-        hp = n - lp;
+        const hp = n - lp;
         o[i] = (hp * 0.7 + Math.sin(t * 2 * Math.PI * 820) * 0.3) * Math.exp(-t * 45);
       }
       return o;
