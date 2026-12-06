@@ -107,6 +107,8 @@ export interface DevApi {
   /** Открыть сцену/окно для скриншотов и тестов. */
   open(what: string): void;
   newGame(slot?: number): void;
+  /** Призрак бежит рядом с героем по прямой (для скриншотов). */
+  ghostDemo(): void;
   /** Сдвинуть время сцены (кадры). */
   skip(frames: number): void;
   audio(): { rms: number; peak: number; state: string };
@@ -165,6 +167,25 @@ export function installDev(game: Game): DevApi {
       else if (kind === 'npc') void import('./game/entities/npcs').then((m) => new m.Npc(p, 0, 0, arg!).talk(p));
       else if (kind === 'pause') p.openPause();
       else if (kind === 'map') p.openMap();
+      else if (kind === 'photo')
+        void import('./ui/photo').then((m) => {
+          const ph = new m.PhotoMode(p);
+          ph.filter = Number(arg ?? 0);
+          ph.t = 200;
+          p.modal = ph;
+        });
+    },
+    ghostDemo() {
+      const p = play();
+      if (!p) return;
+      void import('./game/ghost').then((m) => {
+        const g = new m.GhostTrail();
+        const pl = p.player;
+        const t0 = p.save.time;
+        for (let t = t0; t < t0 + 3000; t++) g.record(t, p.def.id, pl.x - 50 + ((t - t0) % 600) * 0.3, pl.y + pl.body.h, 'hero_run', 1);
+        p.ghost = g;
+        p.game.settings.ghost = true;
+      });
     },
     newGame(slot = 0) {
       game.setScene(new Play(game, newSave(), slot));

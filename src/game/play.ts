@@ -19,13 +19,14 @@ import type { Entity } from './entity';
 import type { Game, Scene } from './game';
 import { Player, type Ability, type PlayerEvent, type PlayerHost } from './player';
 import { writeSlot, type SaveData } from './save';
-import { spawnEntity } from './spawn';
+import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
 import type { Modal } from '../ui/modal';
 import { rafikRoom, trueEnding } from './lore';
 import { checkAchievements } from '../ui/achievements';
 import { Npc } from './entities/npcs';
 import { amuletOn } from './amulets';
+import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from './ghost';
 
 export interface AttackState {
   t: number;
@@ -185,8 +186,18 @@ export class Play implements Scene, PlayerHost {
   // ───────────── Комнаты ─────────────
   /** Куда войти вместо чайханы (бой со стражами, dev). */
   startAt: { id: string; x: number; y: number } | null = null;
+  /** След текущего забега и призрак лучшего. */
+  trail: GhostTrail | null = null;
+  ghost: GhostTrail | null = null;
 
   enter(): void {
+    if (this.rush) {
+      this.trail = new GhostTrail();
+      this.ghost = this.game.settings.ghost ? loadBestGhost('rush') : null;
+    } else if (this.slot >= 0) {
+      this.trail = (this.save.time > 0 ? loadTrail(this.slot) : null) ?? new GhostTrail();
+      this.ghost = this.game.settings.ghost ? loadBestGhost('main') : null;
+    }
     if (this.startAt) this.loadRoom(this.startAt.id, { x: this.startAt.x, y: this.startAt.y });
     else this.loadRoom(this.save.room, this.save.saveId || this.save.room !== 'c_roof' ? 'save' : 'start');
     if (this.rush) this.toastMsg(`Страж 1 из 7`, '#ffd46b');
@@ -219,6 +230,7 @@ export class Play implements Scene, PlayerHost {
       const ent = spawnEntity(e, this);
       if (ent) this.ents.push(ent);
     }
+    this.ents.push(...ngExtras(this));
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
       const sv = this.room.ents.find((e) => e.type === 'save');
@@ -268,6 +280,7 @@ export class Play implements Scene, PlayerHost {
     if (this.rush) return;
     this.endingT = 1;
     this.save.ending = trueEnding(this.save) ? 'true' : 'plain';
+    if (this.trail && offerBestGhost('main', this.trail, this.save.time)) this.toastMsg('Рекорд! Призрак запомнил путь', '#9ae8ff');
     this.autosave();
   }
 
@@ -279,6 +292,7 @@ export class Play implements Scene, PlayerHost {
   autosave(): void {
     if (this.slot < 0) return;
     writeSlot(this.slot, this.save);
+    if (this.trail) saveTrail(this.slot, this.trail);
   }
 
   /** Переход в соседнюю комнату через край. */
@@ -546,6 +560,10 @@ export class Play implements Scene, PlayerHost {
       return;
     }
     this.save.time++;
+    if (this.trail) {
+      const pl = this.player;
+      this.trail.record(this.save.time, this.def.id, pl.x + pl.body.w / 2, pl.y + pl.body.h, pl.anim, pl.facing);
+    }
     if (this.save.time % 60 === 0) checkAchievements(this);
     this.time++;
     if (this.banner) {
@@ -735,6 +753,7 @@ export class Play implements Scene, PlayerHost {
       if (e.z >= 0) continue;
       e.render(ctx, this, Math.round(e.px + (e.x - e.px) * a) - camX, Math.round(e.py + (e.y - e.py) * a) - camY);
     }
+    this.renderGhost(ctx, camX, camY);
     this.renderPlayer(ctx, camX, camY, a);
     for (const e of this.ents) {
       if (e.z < 0) continue;
@@ -761,15 +780,29 @@ export class Play implements Scene, PlayerHost {
     this.parts.render(ctx, camX, camY, true);
 
     getPost().vignette(ctx);
-    if (this.flash > 0 && this.game.settings.flashes) {
+    if (this.flash > 0 && this.game.settings.flashes && !this.modal?.hidesHud) {
       ctx.globalAlpha = (this.flash / 6) * 0.35;
       ctx.fillStyle = this.flashColor;
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.globalAlpha = 1;
     }
-    drawHud(ctx, this);
+    if (!this.modal?.hidesHud) drawHud(ctx, this);
     if (this.game.settings.crt) getPost().crt(ctx);
     this.modal?.render(ctx, this);
+  }
+
+  /** Призрак лучшего забега: полупрозрачный силуэт там, где герой был в это же время. */
+  private renderGhost(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    if (!this.ghost || !this.game.settings.ghost) return;
+    const g = this.ghost.at(this.save.time);
+    if (!g || g.room !== this.def.id) return;
+    const at = getAtlas();
+    const anim = at.anims.get(g.anim) ?? at.anims.get('hero_idle');
+    const frame = anim ? animFrame(anim, this.time) : at.frames.get(g.anim);
+    if (!frame) return;
+    ctx.globalAlpha = 0.4 + Math.sin(this.time * 0.08) * 0.06;
+    drawFrame(ctx, frame, Math.round(g.x) - camX, Math.round(g.y) - camY, g.flip, true);
+    ctx.globalAlpha = 1;
   }
 
   private renderPlayer(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number): void {

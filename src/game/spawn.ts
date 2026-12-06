@@ -8,6 +8,7 @@ import { ENEMY_TYPES } from './entities/enemies';
 import { Anchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
 import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner } from './entities/mech';
 import { spawnExtra } from './spawnextra';
+import { isSolid } from '../engine/tilemap';
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
 const str = (v: unknown, d: string): string => (typeof v === 'string' ? v : d);
@@ -41,7 +42,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'sign':
       return new Sign(x, y, str(def.text, '...'), def.wall === true);
     case 'enemy': {
-      const C = ENEMY_TYPES[str(def.kind, 'crawler')];
+      const C = ENEMY_TYPES[ngKind(p, str(def.kind, 'crawler'), x, y)];
       return C ? new C(p, x, y) : null;
     }
     case 'neon':
@@ -67,4 +68,58 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     default:
       return spawnExtra(def, p);
   }
+}
+
+// ───────────── Новая игра+: ремиксы комнат ─────────────
+
+/** Стабильный хэш позиции в комнате — ремикс одинаков при каждом входе. */
+function spot(room: string, x: number, y: number): number {
+  let h = 2166136261;
+  const k = `${room}:${x}:${y}`;
+  for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Ближайший более злой родственник: та же высота и тот же способ передвижения. */
+const NG_REMIX: Record<string, string> = { crawler: 'wolf', drone: 'bat' };
+
+function ngKind(p: Play, kind: string, x: number, y: number): string {
+  if (p.save.ngPlus <= 0) return kind;
+  const to = NG_REMIX[kind];
+  return to && spot(p.def.id, x, y) % 2 === 0 ? to : kind;
+}
+
+/** Без этих врагов ремикс не дублирует: большие, настенные или привязанные к механике. */
+const NO_COPY = new Set(['golem', 'guardian', 'turret', 'lurker', 'swarm', 'knight']);
+
+/**
+ * В Новой игре+ часть врагов получает напарника в 2–3 клетках —
+ * только если там свободно и под ногами такой же пол.
+ */
+export function ngExtras(p: Play): Entity[] {
+  if (p.save.ngPlus <= 0 || p.def.boss) return [];
+  const out: Entity[] = [];
+  const m = p.map;
+  for (const def of p.room.ents) {
+    if (def.type !== 'enemy') continue;
+    const kind = ngKind(p, str(def.kind, 'crawler'), def.x, def.y);
+    if (NO_COPY.has(kind)) continue;
+    const h = spot(p.def.id, def.x, def.y);
+    if (h % 3 !== 0) continue;
+    const C = ENEMY_TYPES[kind];
+    if (!C) continue;
+    const floor = isSolid(m.get(def.x, def.y + 1));
+    for (const d of h & 8 ? [3, -3, 2, -2] : [-3, 3, -2, 2]) {
+      const tx = def.x + d;
+      if (tx < 1 || tx >= m.w - 1) continue;
+      let free = true;
+      for (let i = Math.min(def.x, tx); i <= Math.max(def.x, tx); i++) {
+        if (isSolid(m.get(i, def.y)) || isSolid(m.get(i, def.y - 1)) || isSolid(m.get(i, def.y + 1)) !== floor) free = false;
+      }
+      if (!free) continue;
+      out.push(new C(p, tx, def.y));
+      break;
+    }
+  }
+  return out;
 }

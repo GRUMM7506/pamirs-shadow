@@ -34,3 +34,39 @@ for (const z of ZONES) {
     expect(errors).toEqual([]);
   });
 }
+
+test('Новая игра+: ремикс врагов не ломает ни одну комнату', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  await boot(page, errors);
+  const res = await page.evaluate(() => {
+    type W = {
+      __dev: { rooms(): string[]; tp(id: string): void; fuzz(id: string, f: number, s: number): Res };
+      __game: { scene: { save: { ngPlus: number }; ents: { enemy?: boolean }[] } };
+    };
+    const w = window as unknown as W;
+    const count = (ng: number): number => {
+      let n = 0;
+      for (const id of w.__dev.rooms()) {
+        w.__game.scene.save.ngPlus = ng;
+        w.__dev.tp(id);
+        n += w.__game.scene.ents.filter((e) => e.enemy).length;
+      }
+      return n;
+    };
+    const plain = count(0);
+    const ng = count(1);
+    const bad: string[] = [];
+    let seed = 50;
+    for (const id of w.__dev.rooms()) {
+      w.__game.scene.save.ngPlus = 1;
+      const r = w.__dev.fuzz(id, 400, seed++);
+      if (r.error || r.nan || r.frames !== 400) bad.push(`${id}: ${r.error || 'NaN/обрыв'}`);
+    }
+    return { plain, ng, bad };
+  });
+  expect(res.bad).toEqual([]);
+  expect(res.ng).toBeGreaterThan(res.plain);
+  expect(errors).toEqual([]);
+  console.log(`враги: обычная ${res.plain}, NG+ ${res.ng}`);
+});

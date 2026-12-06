@@ -13,6 +13,7 @@ import { getPortrait } from '../gfx/portraits';
 import { drawFrame, drawItem, navigate, UI } from './frame';
 import type { Modal } from './modal';
 import { SettingsPanel } from './settings';
+import { PhotoMode } from './photo';
 import { t } from './i18n';
 import { ZONES, type ZoneId } from '../world/zones';
 import { frescoArt, FrescoModal, registerCast } from '../game/entities/npcs';
@@ -40,7 +41,7 @@ export class PauseMenu implements Modal {
     void registerCast();
   }
   items(): string[] {
-    return ['Вернуться', 'Карта', 'Способности', 'Журнал', 'Настройки', 'Выйти в меню'];
+    return ['Вернуться', 'Карта', 'Способности', 'Журнал', 'Фото', 'Настройки', 'Выйти в меню'];
   }
   update(p: Play): void {
     this.t++;
@@ -75,6 +76,11 @@ export class PauseMenu implements Modal {
           case 'Журнал':
             this.page = 'journal';
             this.sub = 0;
+            break;
+          case 'Фото':
+            this.done = true;
+            inp.consume();
+            p.modal = new PhotoMode(p);
             break;
           case 'Настройки':
             this.settings = new SettingsPanel(p.game);

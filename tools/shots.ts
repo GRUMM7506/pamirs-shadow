@@ -7,6 +7,7 @@ type Dev = {
   tp(id: string, tx?: number, ty?: number): void;
   open(w: string): void;
   newGame(slot?: number): void;
+  ghostDemo(): void;
   give(...a: string[]): void;
   skip(n: number): void;
   flag(k: string, v?: number): void;
@@ -65,6 +66,9 @@ const SHOTS: Shot[] = [
   { name: '23_minimap_timer', query: 'room=l_village&ab=all', run: async (p) => (await p.evaluate(() => ((window as unknown as { __game: { settings: { speedrunTimer: boolean } } }).__game.settings.speedrunTimer = true)), wait(p, 1500)) },
   { name: '24_journal', query: 'room=v_camp', run: async (p) => (await dev(p, (d) => { d.flag('talk:b1'); d.flag('talk:f1'); }), await dev(p, (d) => d.open('pause')), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter', 'ArrowRight']), wait(p, 400)) },
   { name: '25_gear', query: 'room=v_camp&ab=dash,pogo,wall', run: async (p) => (await dev(p, (d) => d.open('pause')), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'Enter']), wait(p, 400)) },
+  { name: '26_photo', query: 'room=l_village', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.open('photo:4')), await wait(p, 300), await p.keyboard.down('ArrowRight'), await wait(p, 600), await p.keyboard.up('ArrowRight'), wait(p, 200)) },
+  { name: '27_photo_bw', query: 'room=r_frescoes', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.open('photo:3')), wait(p, 300)) },
+  { name: '28_ghost', query: 'room=v_camp', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.ghostDemo()), wait(p, 900)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 

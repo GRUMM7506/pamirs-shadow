@@ -37,6 +37,8 @@ export class Game {
   dev = false;
   /** Оверлей (тач-кнопки) рисуется поверх сцены. */
   overlay: ((ctx: CanvasRenderingContext2D) => void) | null = null;
+  /** Фоторежим прячет тач-кнопки. */
+  hideOverlay = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -119,7 +121,7 @@ export class Game {
       return;
     }
     this.scene?.render(ctx, alpha);
-    this.overlay?.(ctx);
+    if (!this.hideOverlay) this.overlay?.(ctx);
     if (this.fadeDur > 0) {
       const k = this.fadeIn ? 1 - this.fadeT / this.fadeDur : this.fadeT / this.fadeDur;
       ctx.globalAlpha = Math.max(0, Math.min(1, k));

@@ -141,6 +141,7 @@ export function writeSlot(slot: number, s: SaveData, st = storage()): void {
 
 export function deleteSlot(slot: number, st = storage()): void {
   st?.removeItem(KEY(slot));
+  st?.removeItem('pamir_shadow_trail_' + slot);
 }
 
 /** Экспорт сохранения в файл (браузер). */

@@ -58,6 +58,7 @@ const DICT: Record<string, [tg: string, en: string]> = {
   Амулеты: ['Тӯморҳо', 'Amulets'],
   Способности: ['Қобилиятҳо', 'Abilities'],
   Журнал: ['Дафтар', 'Journal'],
+  Фото: ['Акс', 'Photo'],
   Фрески: ['Деворнигораҳо', 'Frescoes'],
   'Выйти в меню': ['Ба меню', 'Quit to menu'],
   'Вернуться': ['Бозгашт ба бозӣ', 'Resume'],

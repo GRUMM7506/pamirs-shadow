@@ -1,4 +1,5 @@
 /** «Бой со стражами»: все боссы подряд с полным набором способностей, таймер и рекорд. */
+import { offerBestGhost } from '../game/ghost';
 import { MOVE, TILE, VIEW_H, VIEW_W } from '../config';
 import { T } from '../engine/tilemap';
 import { drawText } from '../gfx/font';
@@ -67,6 +68,7 @@ export function rushNext(p: Play): void {
     const best = Number(storage()?.getItem(BEST_KEY) ?? 0);
     const rec = !best || p.save.time < best;
     if (rec) storage()?.setItem(BEST_KEY, String(p.save.time));
+    if (p.trail) offerBestGhost('rush', p.trail, p.save.time);
     unlockAchievement('rush');
     p.modal = new RushResult(true, p.save.time, rec ? p.save.time : best, rec);
     return;
