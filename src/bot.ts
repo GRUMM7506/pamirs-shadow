@@ -118,6 +118,8 @@ export class BossBot {
       m |= BIT.dash;
       this.dashCd = 40;
     }
+    // стражи, которых видно и бьётся только на свету
+    if ((boss.bossId === 'bronze' || boss.bossId === 'dark') && p.has('light') && dist < 120 && p.light > 0.3) m |= BIT.light;
     if (this.jumpHold > 0) {
       m |= BIT.jump;
       this.jumpHold--;

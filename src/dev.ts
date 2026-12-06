@@ -78,6 +78,25 @@ const SCENARIOS: Record<string, { setup(game: Game): Play; ctl(): { step(p: Play
   },
 };
 
+/** Сценарий «boss:<комната>:<hp>:<способности через запятую>» — для прогона баланса. */
+function bossScenario(kind: string): (typeof SCENARIOS)[string] {
+  const [, room, hp, ab] = kind.split(':') as [string, string, string, string];
+  const def = getRoom(room)!;
+  return {
+    setup(game) {
+      const s = newSave();
+      s.abilities = (ab ? ab.split(',') : []) as Ability[];
+      s.maxHp = Number(hp) || 5;
+      const p = new Play(game, s, -1);
+      p.startAt = { id: room, ...arenaEntry(room) };
+      game.setScene(p);
+      return p;
+    },
+    ctl: () => new BossBot(),
+    done: (p) => !!p.save.flags['boss:' + def.boss],
+  };
+}
+
 export interface DevApi {
   tp(id: string, tx?: number, ty?: number): void;
   give(...ab: string[]): void;
@@ -211,7 +230,7 @@ ${e.stack ?? ''}` : String(e);
       return { ok: !error && !nan, error, room: cur?.def.id ?? '', nan, frames: n };
     },
     bot(kind, maxFrames) {
-      const sc = SCENARIOS[kind]!;
+      const sc = SCENARIOS[kind] ?? bossScenario(kind);
       const p = sc.setup(game);
       const ctl = sc.ctl();
       const masks: number[] = [];
@@ -232,6 +251,8 @@ ${e.stack ?? ''}` : String(e);
           game.update();
           if (i % 20 === 0) game.render(1);
           if (sc.done(cur)) break;
+          // в прогоне баланса считаем только первую попытку
+          if (kind.startsWith('boss:') && cur.deathT > 0) break;
         }
       } catch (e) {
         error = String(e);
@@ -241,7 +262,7 @@ ${e.stack ?? ''}` : String(e);
       return { frames: masks.length, hash: stateHash(cur), room: cur.def.id, done: sc.done(cur), hp: cur.hp, masks, error, trace };
     },
     replay(kind, masks) {
-      const sc = SCENARIOS[kind]!;
+      const sc = SCENARIOS[kind] ?? bossScenario(kind);
       const p = sc.setup(game);
       const inp = game.input;
       let error = '';

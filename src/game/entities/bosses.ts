@@ -459,7 +459,7 @@ export class Dev extends Boss {
   override readonly color = '#ff8a3d';
   vy2 = 0;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 30, 40, 36);
+    super(p, tx, ty, 30, 40, 46);
   }
   override fight(p: Play): void {
     const pl = p.player;
@@ -583,7 +583,8 @@ export class Nahang extends Boss {
     this.flies = true;
   }
   override shouldWake(p: Play): boolean {
-    return p.player.cx > 70 && p.player.cy > 60;
+    // в воде нет «земли» — будим, как только герой отплыл от входа
+    return p.player.cx > 100;
   }
   override idle(): void {
     this.y = this.homeY + Math.sin(this.animT * 0.03) * 4;
@@ -685,7 +686,7 @@ export class Bronze extends Boss {
   override readonly color = '#ffb03d';
   litT = 0;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 28, 48, 40);
+    super(p, tx, ty, 28, 48, 46);
   }
   override onLit(_p: Play): void {
     this.litT = 90;
@@ -800,7 +801,7 @@ export class DarkHeart extends Boss {
   tentacles: { x: number; t: number }[] = [];
   alpha = 1;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty - 4, 26, 26, 40);
+    super(p, tx, ty - 4, 26, 26, 36);
     this.flies = true;
     this.hidden = true;
   }
@@ -818,7 +819,7 @@ export class DarkHeart extends Boss {
     switch (this.state) {
       case 0: {
         const tx = pl.cx + Math.cos(this.stateT * 0.02) * 90;
-        const ty = 70 + Math.sin(this.stateT * 0.03) * 30;
+        const ty = 110 + Math.sin(this.stateT * 0.03) * 30;
         this.x += (tx - this.cx) * 0.02;
         this.y += (ty - this.cy) * 0.02;
         if (this.stateT > 100 - this.phase * 15) {
@@ -1036,7 +1037,7 @@ export class Shadow extends Boss {
   trail: { x: number; y: number; t: number }[] = [];
   override phases = [0.66, 0.33];
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 12, 22, 64);
+    super(p, tx, ty, 12, 22, 80);
   }
   override fight(p: Play): void {
     const pl = p.player;
@@ -1055,11 +1056,11 @@ export class Shadow extends Boss {
         this.facing = dx > 0 ? 1 : -1;
         this.vx *= 0.85;
         if (Math.abs(dx) > 60) this.move(p, this.facing * 1.6, 0);
-        if (this.stateT > 50 - this.phase * 8) {
+        if (this.stateT > 40 - this.phase * 8) {
           const r = p.rng.next();
           const pick = r < 0.3 ? 1 : r < 0.55 ? 2 : r < 0.8 ? 3 : 5;
           this.setState(this.phase === 3 && r > 0.85 ? 6 : pick);
-          this.tell((this.state as number) === 6 ? 40 : 22, 1.1);
+          this.tell((this.state as number) === 6 ? 40 : this.phase === 3 ? 18 : 22, 1.1);
         }
         break;
       case 1:
@@ -1068,6 +1069,12 @@ export class Shadow extends Boss {
           const [hx] = this.move(p, this.facing * 5.6, 0);
           this.trail.push({ x: this.x, y: this.y, t: 0 });
           if (hx) this.stateT = 34;
+        }
+        // со второй фазы — сразу выстрел вдогонку
+        if (this.stateT === 38 && this.phase >= 2) {
+          this.facing = dx > 0 ? 1 : -1;
+          this.shotAt(p, this.cx, this.cy - 4, 3.8, 0, 3);
+          sound.sfx('cast', 0.8);
         }
         if (this.stateT > 50) this.setState(0);
         break;
@@ -1088,7 +1095,7 @@ export class Shadow extends Boss {
       case 3:
         // светом по герою
         if (this.stateT >= 22 && (this.stateT - 22) % 9 === 0 && this.stateT < 22 + 9 * (1 + this.phase)) {
-          this.shotAt(p, this.cx, this.cy - 4, 3.4, 0, 3);
+          this.shotAt(p, this.cx, this.cy - 4, 3.8, 0, 3);
           sound.sfx('cast', 0.7);
         }
         if (this.stateT > 22 + 9 * (1 + this.phase) + 8) this.setState(0);
@@ -1107,7 +1114,7 @@ export class Shadow extends Boss {
         break;
       case 6:
         // фаза 3: всё сразу — дождь искр
-        if (this.stateT >= 40 && this.stateT % 6 === 0 && this.stateT < 130) {
+        if (this.stateT >= 40 && this.stateT % 5 === 0 && this.stateT < 130) {
           p.ents.push(new BossShot(p.rng.range(30, p.map.pw - 30), 8, 0, 1, '#a88cff', 3, 0.12));
         }
         if (this.stateT > 140) this.setState(0);
