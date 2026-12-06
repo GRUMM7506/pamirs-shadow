@@ -1,0 +1,967 @@
+/** Враги: 19 видов с разным поведением и читаемыми телеграфами атак. */
+import { TILE } from '../../config';
+import { animFrame, drawFrame, getAtlas, type Frame } from '../../gfx/atlas';
+import { rgba } from '../../gfx/canvas';
+import { PK } from '../../gfx/particles';
+import { sound } from '../../audio/sound';
+import { T } from '../../engine/tilemap';
+import { Entity, type HitKind } from '../entity';
+import type { Play } from '../play';
+import { dropCoins, Shot } from './items';
+
+export abstract class Enemy extends Entity {
+  hp = 3;
+  maxHp = 3;
+  vx = 0;
+  vy = 0;
+  facing = -1;
+  flashT = 0;
+  stun = 0;
+  windup = 0;
+  coins = 3;
+  anim = '';
+  animT = 0;
+  state = 0;
+  stateT = 0;
+  homeX = 0;
+  homeY = 0;
+  /** Невидим в темноте, пока не освещён. */
+  hidden = false;
+  flies = false;
+  rx = 0;
+  ry = 0;
+  ngMul = 1;
+
+  constructor(p: Play, tx: number, ty: number, w: number, h: number, hp: number) {
+    super();
+    this.enemy = true;
+    this.hittable = true;
+    this.touchDamage = 1;
+    this.w = w;
+    this.h = h;
+    this.x = tx * TILE + TILE / 2 - w / 2;
+    this.y = (ty + 1) * TILE - h;
+    this.ngMul = p.save.ngPlus > 0 ? 1.6 : 1;
+    this.hp = this.maxHp = Math.round(hp * this.ngMul);
+    this.homeX = this.x;
+    this.homeY = this.y;
+    this.z = 0;
+  }
+
+  setState(s: number): void {
+    this.state = s;
+    this.stateT = 0;
+  }
+
+  /** Щит отражает удар с этой стороны? */
+  shielded(_dir: number, _kind: HitKind, _p: Play): boolean {
+    return false;
+  }
+
+  override onHit(p: Play, dmg: number, dir: number, kind: HitKind): boolean {
+    if (this.dead) return false;
+    if (this.shielded(dir, kind, p)) {
+      this.flashT = 2;
+      p.player.recoil = -dir * 2.5;
+      p.parts.burst(this.cx - dir * 6, this.cy, 6, '#ffffff', 2, p.rng, 10);
+      sound.sfx('clink');
+      return true;
+    }
+    this.hp -= dmg;
+    this.flashT = 6;
+    if (!this.flies || kind !== 'pogo') this.vx = dir * 2.2;
+    if (this.flies) this.vy = kind === 'pogo' ? 2 : -0.5;
+    this.stun = Math.max(this.stun, 8);
+    sound.sfx('hit', 1 + p.rng.range(-0.1, 0.1));
+    if (this.hp <= 0) this.die(p);
+    return true;
+  }
+
+  die(p: Play): void {
+    this.dead = true;
+    p.parts.burst(this.cx, this.cy, 18, '#140a22', 2.5, p.rng, 30, 0.02, 2);
+    p.parts.burst(this.cx, this.cy, 10, '#ff3d8b', 2, p.rng, 24, 0, 1, PK.GLOW);
+    dropCoins(p, this.cx, this.cy, this.coins);
+    p.gainLight(0.25);
+    p.shake(2, 8);
+    sound.sfx('kill');
+  }
+
+  /** Движение с коллизиями (по пикселю). Возвращает [ударился по X, по Y]. */
+  move(p: Play, vx: number, vy: number): [boolean, boolean] {
+    let hx = false;
+    let hy = false;
+    this.rx += vx;
+    let mx = Math.round(this.rx);
+    this.rx -= mx;
+    const sx = Math.sign(mx);
+    while (mx !== 0) {
+      if (p.map.solidRect(this.x + sx, this.y, this.w, this.h)) {
+        hx = true;
+        break;
+      }
+      this.x += sx;
+      mx -= sx;
+    }
+    this.ry += vy;
+    let my = Math.round(this.ry);
+    this.ry -= my;
+    const sy = Math.sign(my);
+    while (my !== 0) {
+      if (p.map.solidRect(this.x, this.y + sy, this.w, this.h) || (sy > 0 && !this.flies && p.map.oneWayBelow(this.x, this.y + this.h, this.w))) {
+        hy = true;
+        break;
+      }
+      this.y += sy;
+      my -= sy;
+    }
+    return [hx, hy];
+  }
+
+  onGround(p: Play): boolean {
+    return p.map.solidRect(this.x, this.y + 1, this.w, this.h) || p.map.oneWayBelow(this.x, this.y + this.h, this.w);
+  }
+
+  /** Край платформы впереди? */
+  edgeAhead(p: Play, dir: number): boolean {
+    const fx = dir > 0 ? this.x + this.w + 1 : this.x - 2;
+    const t = p.map.at(fx, this.y + this.h + 2);
+    return !(t === T.SOLID || t === T.ONEWAY || t === T.ICE || t === T.BREAK);
+  }
+  wallAhead(p: Play, dir: number): boolean {
+    return p.map.solidRect(this.x + dir * 2, this.y, this.w, this.h - 2);
+  }
+
+  gravity(p: Play): void {
+    this.vy = Math.min(this.vy + 0.35, 6);
+    const [, hy] = this.move(p, 0, this.vy);
+    if (hy) this.vy = 0;
+  }
+
+  distToPlayer(p: Play): number {
+    return Math.hypot(p.player.cx - this.cx, p.player.cy - this.cy);
+  }
+
+  base(p: Play): boolean {
+    this.animT++;
+    this.stateT++;
+    if (this.flashT > 0) this.flashT--;
+    if (this.windup > 0) this.windup--;
+    if (this.stun > 0) {
+      this.stun--;
+      this.move(p, this.vx, this.flies ? this.vy : 0);
+      this.vx *= 0.8;
+      if (this.flies) this.vy *= 0.85;
+      else this.gravity(p);
+      return false;
+    }
+    if (this.y > p.map.ph + 40) this.dead = true;
+    return true;
+  }
+
+  frame(): Frame {
+    const at = getAtlas();
+    const a = at.anims.get(this.anim);
+    return a ? animFrame(a, this.animT) : at.get(this.anim);
+  }
+
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.hidden && !this.isLit(p)) {
+      this.renderEyes(ctx, x, y);
+      return;
+    }
+    let ox = 0;
+    if (this.windup > 0) ox = this.windup % 4 < 2 ? 1 : -1;
+    const white = this.flashT > 0 || (this.windup > 0 && this.windup % 8 < 3);
+    drawFrame(ctx, this.frame(), x + this.w / 2 + ox, y + this.h, this.facing > 0, white);
+    if (this.windup > 0 && this.windup % 10 < 5) {
+      ctx.fillStyle = '#ff3d8b';
+      ctx.fillRect(x + this.w / 2 - 1, y - 8, 2, 4);
+      ctx.fillRect(x + this.w / 2 - 1, y - 3, 2, 1);
+    }
+  }
+
+  renderEyes(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    ctx.fillStyle = this.windup > 0 ? '#ff3d8b' : '#a88cff';
+    const ex = x + this.w / 2 + this.facing * 3;
+    ctx.fillRect(ex - 3, y + 4, 2, 1);
+    ctx.fillRect(ex + 2, y + 4, 2, 1);
+  }
+
+  isLit(p: Play): boolean {
+    const r = p.lighting ? p.lightRadius() : 50;
+    return this.distToPlayer(p) < r;
+  }
+
+  shoot(p: Play, speed: number, spread = 0, grav = 0, color = '#ff3d8b'): void {
+    const pl = p.player;
+    const a = Math.atan2(pl.cy - this.cy, pl.cx - this.cx) + spread;
+    p.ents.push(new Shot(this.cx, this.cy, Math.cos(a) * speed, Math.sin(a) * speed, grav, color));
+    sound.sfx('shoot', 1, 0.6);
+  }
+}
+
+// 1. Тень-ползун: патрулирует, разворачивается у краёв.
+export class Crawler extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 14, 9, 3);
+    this.anim = 'crawler';
+    this.coins = 2;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const sp = 0.55 * this.ngMul;
+    if (this.onGround(p) && (this.edgeAhead(p, this.facing) || this.wallAhead(p, this.facing))) this.facing *= -1;
+    this.move(p, this.facing * sp, 0);
+    this.gravity(p);
+  }
+}
+
+// 2. Неоновый дрон: парит, после телеграфа пикирует.
+export class Drone extends Enemy {
+  tx = 0;
+  ty = 0;
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 12, 9, 2);
+    this.anim = 'drone';
+    this.flies = true;
+    this.touchDamage = 1;
+    this.y -= 4;
+    this.homeY = this.y;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    this.facing = pl.cx > this.cx ? 1 : -1;
+    switch (this.state) {
+      case 0: {
+        const hx = this.homeX + Math.sin(this.t * 0.02) * 30;
+        const hy = this.homeY + Math.sin(this.t * 0.05) * 6;
+        this.move(p, (hx - this.x) * 0.05, (hy - this.y) * 0.05);
+        if (this.distToPlayer(p) < 130 && this.stateT > 60) {
+          this.setState(1);
+          this.windup = 34;
+          sound.sfx('windup', 1.4, 0.5);
+        }
+        break;
+      }
+      case 1:
+        if (this.stateT >= 34) {
+          this.tx = pl.cx;
+          this.ty = pl.cy;
+          const d = Math.hypot(this.tx - this.cx, this.ty - this.cy) || 1;
+          this.vx = ((this.tx - this.cx) / d) * 3.4;
+          this.vy = ((this.ty - this.cy) / d) * 3.4;
+          this.setState(2);
+        }
+        break;
+      case 2: {
+        const [hx, hy] = this.move(p, this.vx, this.vy);
+        if (hx || hy || this.stateT > 40) this.setState(3);
+        break;
+      }
+      case 3:
+        this.move(p, (this.homeX - this.x) * 0.04, (this.homeY - this.y) * 0.04);
+        if (this.stateT > 50) this.setState(0);
+        break;
+    }
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 30, '#3fe0d0', 0.4);
+  }
+}
+
+// 3. Плевун: сидит, стреляет в героя.
+export class Spitter extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 10, 11, 3);
+    this.anim = 'spitter0';
+    this.y -= 2;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    this.facing = p.player.cx > this.cx ? 1 : -1;
+    const close = this.distToPlayer(p) < 220;
+    if (this.state === 0 && close && this.stateT > 100) {
+      this.setState(1);
+      this.windup = 32;
+      this.anim = 'spitter1';
+      sound.sfx('windup', 1.2, 0.4);
+    } else if (this.state === 1 && this.stateT >= 32) {
+      this.shoot(p, 2.2);
+      if (this.ngMul > 1) this.shoot(p, 2.2, 0.25);
+      this.anim = 'spitter0';
+      this.setState(0);
+    }
+  }
+}
+
+// 4. Каменный прыгун.
+export class Hopper extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 13, 8, 4);
+    this.anim = 'hopper0';
+    this.coins = 4;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const ground = this.onGround(p);
+    if (this.state === 0) {
+      this.anim = 'hopper0';
+      this.vx *= 0.7;
+      if (ground && this.stateT > 50 && this.distToPlayer(p) < 160) {
+        this.facing = p.player.cx > this.cx ? 1 : -1;
+        this.setState(1);
+        this.windup = 24;
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= 24) {
+        this.vx = this.facing * 2.3;
+        this.vy = -5.2;
+        this.anim = 'hopper1';
+        this.setState(2);
+        sound.sfx('jump', 0.6, 0.5);
+      }
+    } else if (this.state === 2) {
+      if (ground && this.stateT > 4) {
+        this.setState(0);
+        p.parts.burst(this.cx, this.y + this.h, 6, '#75625c', 1.5, p.rng, 16, 0.05);
+      }
+    }
+    const [hx] = this.move(p, this.vx, 0);
+    if (hx) this.vx = -this.vx * 0.5;
+    this.gravity(p);
+  }
+}
+
+// 5. Летучая тень: висит, пикирует на героя.
+export class Bat extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 12, 6, 2);
+    this.anim = 'bat_hang';
+    this.flies = true;
+    this.y = ty * TILE;
+    this.homeY = this.y;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    if (this.state === 0) {
+      if (Math.abs(pl.cx - this.cx) < 70 && pl.cy > this.cy && pl.cy - this.cy < 180) {
+        this.setState(1);
+        this.windup = 20;
+        sound.sfx('screech', 1.3, 0.4);
+      }
+      return;
+    }
+    this.anim = 'bat';
+    if (this.state === 1) {
+      if (this.stateT > 20) this.setState(2);
+      return;
+    }
+    // порхает к герою с волнами
+    const dx = pl.cx - this.cx;
+    const dy = pl.cy - 6 - this.cy;
+    const d = Math.hypot(dx, dy) || 1;
+    this.vx += (dx / d) * 0.14 + Math.sin(this.t * 0.2) * 0.05;
+    this.vy += (dy / d) * 0.14 + Math.cos(this.t * 0.17) * 0.08;
+    const max = 1.9 * this.ngMul;
+    this.vx = Math.max(-max, Math.min(max, this.vx));
+    this.vy = Math.max(-max, Math.min(max, this.vy));
+    this.facing = this.vx > 0 ? 1 : -1;
+    const [hx, hy] = this.move(p, this.vx, this.vy);
+    if (hx) this.vx *= -1;
+    if (hy) this.vy *= -1;
+  }
+}
+
+// 6. Щитоносец: щит спереди, выпад копьём.
+export class ShieldBearer extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 12, 18, 5);
+    this.anim = 'shield';
+    this.coins = 6;
+  }
+  override shielded(dir: number, kind: HitKind): boolean {
+    if (kind === 'pogo' || kind === 'light') return false;
+    // удар спереди: направление удара противоположно взгляду
+    return this.state !== 2 && dir === -this.facing;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    const dx = pl.cx - this.cx;
+    if (this.state === 0) {
+      if (Math.abs(dx) > 4 && this.stateT % 40 === 0) this.facing = dx > 0 ? 1 : -1;
+      if (!this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing) && Math.abs(dx) > 30 && Math.abs(dx) < 200)
+        this.move(p, this.facing * 0.45 * this.ngMul, 0);
+      if (Math.abs(dx) < 46 && Math.abs(pl.cy - this.cy) < 24 && this.stateT > 40) {
+        this.setState(1);
+        this.windup = 28;
+        sound.sfx('windup', 0.9, 0.5);
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= 28) {
+        this.setState(2);
+        this.anim = 'shield1';
+      }
+    } else if (this.state === 2) {
+      if (this.stateT < 10 && !this.edgeAhead(p, this.facing)) this.move(p, this.facing * 3, 0);
+      if (this.stateT > 30) {
+        this.setState(0);
+        this.anim = 'shield';
+      }
+    }
+    this.gravity(p);
+  }
+}
+
+// 7. Тень-рыба: плавает в воде, делает выпад.
+export class Fish extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 14, 7, 3);
+    this.anim = 'fish';
+    this.flies = true;
+    this.y = ty * TILE + 4;
+    this.homeY = this.y;
+  }
+  inWater(p: Play, x: number, y: number): boolean {
+    return p.map.at(x, y) === T.WATER;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    const plInWater = this.inWater(p, pl.cx, pl.cy);
+    if (this.state === 0) {
+      const nx = this.cx + this.facing * 8;
+      if (!this.inWater(p, nx, this.cy) || p.map.solidRect(this.x + this.facing * 2, this.y, this.w, this.h)) this.facing *= -1;
+      this.move(p, this.facing * 0.7, Math.sin(this.t * 0.05) * 0.2);
+      if (plInWater && this.distToPlayer(p) < 110 && this.stateT > 60) {
+        this.facing = pl.cx > this.cx ? 1 : -1;
+        this.setState(1);
+        this.windup = 22;
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= 22) {
+        const d = this.distToPlayer(p) || 1;
+        this.vx = ((pl.cx - this.cx) / d) * 3.6;
+        this.vy = ((pl.cy - this.cy) / d) * 3.6;
+        this.setState(2);
+      }
+    } else {
+      this.move(p, this.vx, this.vy);
+      this.vx *= 0.96;
+      this.vy *= 0.96;
+      if (!this.inWater(p, this.cx, this.cy)) this.vy += 0.5;
+      if (this.stateT > 40) this.setState(0);
+    }
+  }
+}
+
+// 8. Медуза: дрейфует, бьёт током по кругу.
+export class Jelly extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 12, 9, 3);
+    this.anim = 'jelly';
+    this.flies = true;
+    this.homeY = this.y;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    this.move(p, Math.sin(this.t * 0.013) * 0.3, (this.homeY + Math.sin(this.t * 0.03) * 24 - this.y) * 0.03);
+    if (this.state === 0 && this.stateT > 140 && this.distToPlayer(p) < 160) {
+      this.setState(1);
+      this.windup = 40;
+      sound.sfx('windup', 1.6, 0.4);
+    } else if (this.state === 1 && this.stateT >= 40) {
+      this.setState(2);
+      sound.sfx('zap');
+    } else if (this.state === 2) {
+      if (this.distToPlayer(p) < 30) p.damage(1, this.cx);
+      if (this.stateT % 3 === 0) {
+        const a = p.rng.next() * Math.PI * 2;
+        p.parts.spawn(this.cx + Math.cos(a) * 26, this.cy + Math.sin(a) * 26, 0, 0, 8, '#9ae8ff', 1, 0, PK.GLOW);
+      }
+      if (this.stateT > 24) this.setState(0);
+    }
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, this.state === 2 ? 60 : 30, '#5ef0e0', this.state === 2 ? 0.7 : 0.3);
+  }
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    super.render(ctx, p, x, y);
+    if (this.state === 2) {
+      ctx.strokeStyle = rgba('#9ae8ff', 0.6);
+      ctx.beginPath();
+      ctx.arc(x + this.w / 2, y + this.h / 2, 28, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+}
+
+// 9. Краб-голем: клешни спереди защищают, бросок боком.
+export class Crab extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 16, 9, 5);
+    this.anim = 'crab';
+    this.coins = 5;
+  }
+  override shielded(dir: number, kind: HitKind): boolean {
+    return kind === 'melee' && this.state !== 2 && dir === -this.facing;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    if (this.state === 0) {
+      this.facing = pl.cx > this.cx ? 1 : -1;
+      if (!this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing)) this.move(p, this.facing * 0.35, 0);
+      if (Math.abs(pl.cx - this.cx) < 90 && Math.abs(pl.cy - this.cy) < 30 && this.stateT > 70) {
+        this.setState(1);
+        this.windup = 26;
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= 26) this.setState(2);
+    } else {
+      if (!this.edgeAhead(p, this.facing)) {
+        const [hx] = this.move(p, this.facing * 2.8, 0);
+        if (hx) this.setState(0);
+      } else this.setState(0);
+      if (this.stateT > 36) this.setState(0);
+    }
+    this.gravity(p);
+  }
+}
+
+// 10. Страж-автомат: таран по прямой, оглушается о стену.
+export class Guardian extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 14, 13, 6);
+    this.anim = 'guardian';
+    this.coins = 8;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    if (this.state === 0) {
+      if (this.edgeAhead(p, this.facing) || this.wallAhead(p, this.facing)) this.facing *= -1;
+      this.move(p, this.facing * 0.4, 0);
+      if (Math.abs(pl.cy - this.cy) < 20 && Math.abs(pl.cx - this.cx) < 200 && Math.sign(pl.cx - this.cx) === this.facing && this.stateT > 50) {
+        this.setState(1);
+        this.windup = 40;
+        sound.sfx('windup', 0.7, 0.6);
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= 40) this.setState(2);
+    } else if (this.state === 2) {
+      const [hx] = this.move(p, this.facing * 3.6 * this.ngMul, 0);
+      if (this.stateT % 3 === 0) p.parts.spawn(this.cx - this.facing * 8, this.y + this.h, -this.facing, -0.5, 14, '#d8a85a', 1, 0.05);
+      if (hx) {
+        this.setState(3);
+        p.shake(3, 10);
+        sound.sfx('slam');
+        this.stun = 0;
+      } else if (this.edgeAhead(p, this.facing)) this.setState(3);
+    } else if (this.state === 3) {
+      if (this.stateT > 70) {
+        this.facing *= -1;
+        this.setState(0);
+      }
+    }
+    this.gravity(p);
+  }
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    super.render(ctx, p, x, y);
+    if (this.state === 3 && this.stateT % 20 < 10) {
+      ctx.fillStyle = '#ffd27a';
+      ctx.fillRect(x + 3, y - 6, 2, 2);
+      ctx.fillRect(x + 9, y - 8, 2, 2);
+    }
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.y + 3, 26, '#3fe0d0', this.state === 1 ? 0.8 : 0.25);
+  }
+}
+
+// 11. Огненная чаша: навесом бросает огонь.
+export class Turret extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 12, 9, 4);
+    this.anim = 'turret';
+    this.coins = 4;
+    this.touchDamage = 1;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    if (this.state === 0 && this.stateT > 130 && this.distToPlayer(p) < 240) {
+      this.setState(1);
+      this.windup = 30;
+    } else if (this.state === 1 && this.stateT >= 30) {
+      const pl = p.player;
+      const dx = pl.cx - this.cx;
+      for (let i = -1; i <= 1; i++) {
+        const t = 50;
+        const vx = dx / t + i * 0.5;
+        p.ents.push(new Shot(this.cx, this.y, vx, -5 + Math.abs(i) * 0.4, 0.2, '#ff6a2a'));
+      }
+      sound.sfx('fire');
+      this.setState(0);
+    }
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.y, 50, '#ff6a2a', 0.5, 0.3);
+  }
+}
+
+// 12. Рой: центр медленно ползёт к герою, мошки кружат.
+export class Gnat extends Enemy {
+  ang: number;
+  constructor(
+    p: Play,
+    x: number,
+    y: number,
+    readonly swarm: Swarm,
+    i: number,
+  ) {
+    super(p, 0, 0, 4, 4, 1);
+    this.x = x;
+    this.y = y;
+    this.anim = 'gnat';
+    this.flies = true;
+    this.coins = 1;
+    this.ang = (i / 6) * Math.PI * 2;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    this.ang += 0.06 + (this.swarm.angry ? 0.04 : 0);
+    const r = 14 + Math.sin(this.t * 0.07 + this.ang) * 6;
+    const tx = this.swarm.cx + Math.cos(this.ang) * r;
+    const ty = this.swarm.cy + Math.sin(this.ang * 1.3) * r * 0.7;
+    this.x += (tx - this.x) * 0.2;
+    this.y += (ty - this.y) * 0.2;
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 12, '#ffcf5a', 0.35);
+  }
+}
+
+export class Swarm extends Enemy {
+  angry = false;
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 8, 8, 1);
+    this.hittable = false;
+    this.touchDamage = 0;
+    this.flies = true;
+    this.anim = 'gnat';
+    for (let i = 0; i < 6; i++) p.ents.push(new Gnat(p, this.x, this.y, this, i));
+  }
+  override update(p: Play): void {
+    const d = this.distToPlayer(p);
+    this.angry = d < 160;
+    if (this.angry) {
+      this.x += Math.sign(p.player.cx - this.cx) * 0.6;
+      this.y += Math.sign(p.player.cy - this.cy) * 0.45;
+    } else {
+      this.x += (this.homeX - this.x) * 0.01;
+      this.y += (this.homeY - this.y) * 0.01;
+    }
+    if (!p.ents.some((e) => e instanceof Gnat && e.swarm === this && !e.dead)) this.dead = true;
+  }
+  override render(): void {}
+}
+
+// 13. Засадник: невидим в темноте, выдают только глаза. Боится яркого света.
+export class Lurker extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 16, 9, 4);
+    this.anim = 'lurker';
+    this.hidden = true;
+    this.coins = 6;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    const d = this.distToPlayer(p);
+    if (p.lighting && d < p.lightRadius()) {
+      // убегает от света
+      this.facing = pl.cx > this.cx ? -1 : 1;
+      if (!this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing)) this.move(p, this.facing * 1.2, 0);
+      this.setState(0);
+    } else if (this.state === 0) {
+      if (d < 90 && this.stateT > 40) {
+        this.facing = pl.cx > this.cx ? 1 : -1;
+        this.setState(1);
+        this.windup = 24;
+        sound.sfx('growl', 1, 0.6);
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= 24) {
+        this.vx = this.facing * 3.4;
+        this.vy = -3;
+        this.setState(2);
+      }
+    } else {
+      const [hx] = this.move(p, this.vx, 0);
+      if (hx || this.stateT > 30) this.vx = 0;
+      if (this.stateT > 50) this.setState(0);
+    }
+    this.gravity(p);
+  }
+}
+
+// 14. Кристальный жук: веер осколков.
+export class CrystalBug extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 13, 7, 3);
+    this.anim = 'cbug';
+    this.coins = 4;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    if (this.state === 0) {
+      if (this.edgeAhead(p, this.facing) || this.wallAhead(p, this.facing)) this.facing *= -1;
+      this.move(p, this.facing * 0.4, 0);
+      if (this.distToPlayer(p) < 150 && this.stateT > 110) {
+        this.setState(1);
+        this.windup = 30;
+        this.facing = p.player.cx > this.cx ? 1 : -1;
+      }
+    } else if (this.state === 1 && this.stateT >= 30) {
+      for (let i = -1; i <= 1; i++) this.shoot(p, 2.4, i * 0.3, 0, '#c0a8ff');
+      this.setState(0);
+    }
+    this.gravity(p);
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.y, 26, '#a88cff', this.windup > 0 ? 0.8 : 0.3);
+  }
+}
+
+// 15. Огонёк-тень: летит к герою, свет его жжёт.
+export class Wisp extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 6, 6, 2);
+    this.anim = 'wisp';
+    this.flies = true;
+    this.coins = 2;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    const d = this.distToPlayer(p) || 1;
+    const lit = p.lighting && d < p.lightRadius();
+    const s = lit ? -0.12 : d < 200 ? 0.06 : 0;
+    this.vx += ((pl.cx - this.cx) / d) * s + Math.sin(this.t * 0.1) * 0.03;
+    this.vy += ((pl.cy - this.cy) / d) * s + Math.cos(this.t * 0.13) * 0.03;
+    this.vx *= 0.96;
+    this.vy *= 0.96;
+    this.facing = this.vx > 0 ? 1 : -1;
+    this.move(p, this.vx, this.vy);
+    if (lit && this.t % 30 === 0) this.onHit(p, 1, 0, 'light');
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 20, '#5ef0e0', 0.4);
+  }
+}
+
+// 16. Снежный волк: бежит и прыгает.
+export class Wolf extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 18, 9, 5);
+    this.anim = 'wolf';
+    this.coins = 6;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    const ground = this.onGround(p);
+    if (this.state === 0) {
+      this.anim = 'wolf';
+      const dx = pl.cx - this.cx;
+      if (Math.abs(dx) < 220 && Math.abs(pl.cy - this.cy) < 80) {
+        this.facing = dx > 0 ? 1 : -1;
+        if (!this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing)) this.move(p, this.facing * 1.5 * this.ngMul, 0);
+        if (Math.abs(dx) < 80 && ground && this.stateT > 40) {
+          this.setState(1);
+          this.windup = 18;
+          sound.sfx('growl', 1.2, 0.6);
+        }
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= 18) {
+        this.vx = this.facing * 3.2;
+        this.vy = -4.2;
+        this.anim = 'wolf_leap';
+        this.setState(2);
+      }
+    } else {
+      const [hx] = this.move(p, this.vx, 0);
+      if (hx) this.vx = 0;
+      if (ground && this.stateT > 6) {
+        this.vx = 0;
+        this.setState(0);
+      }
+    }
+    this.gravity(p);
+  }
+}
+
+// 17. Тень-беркут: пикирует по диагонали.
+export class Eagle extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 18, 7, 3);
+    this.anim = 'eagle';
+    this.flies = true;
+    this.coins = 4;
+    this.homeY = this.y;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    if (this.state === 0) {
+      this.move(p, this.facing * 1.1, (this.homeY - this.y) * 0.05);
+      if (Math.abs(this.x - this.homeX) > 100) this.facing = this.x > this.homeX ? -1 : 1;
+      if (Math.abs(pl.cx - this.cx) < 120 && pl.cy > this.cy && this.stateT > 80) {
+        this.setState(1);
+        this.windup = 26;
+        sound.sfx('screech', 0.9, 0.6);
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= 26) {
+        const d = this.distToPlayer(p) || 1;
+        this.vx = ((pl.cx - this.cx) / d) * 4;
+        this.vy = ((pl.cy - this.cy) / d) * 4;
+        this.facing = this.vx > 0 ? 1 : -1;
+        this.setState(2);
+      }
+    } else {
+      const [hx, hy] = this.move(p, this.vx, this.vy);
+      if (hx || hy || this.stateT > 50) {
+        this.vy = -2;
+        this.vx *= 0.5;
+        this.setState(0);
+      }
+    }
+  }
+}
+
+// 18. Ледяной голем (мини-босс): удар о землю с волной, бросок льда.
+export class Golem extends Enemy {
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 20, 26, 26);
+    this.anim = 'golem';
+    this.coins = 30;
+    this.touchDamage = 1;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    const dx = pl.cx - this.cx;
+    if (this.state === 0) {
+      this.facing = dx > 0 ? 1 : -1;
+      if (!this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing) && Math.abs(dx) > 30) this.move(p, this.facing * 0.4, 0);
+      if (this.stateT > 70) {
+        this.setState(Math.abs(dx) < 70 ? 1 : 3);
+        this.windup = 36;
+        sound.sfx('windup', 0.5, 0.8);
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= 36) {
+        p.shake(5, 20);
+        sound.sfx('slam');
+        for (const s of [-1, 1]) {
+          p.ents.push(new Shot(this.cx + s * 12, this.y + this.h - 4, s * 2.6, 0, 0, '#9ad8ff'));
+          p.ents.push(new Shot(this.cx + s * 12, this.y + this.h - 4, s * 1.6, -3.5, 0.18, '#9ad8ff'));
+        }
+        this.setState(2);
+      }
+    } else if (this.state === 2) {
+      if (this.stateT > 40) this.setState(0);
+    } else if (this.state === 3) {
+      if (this.stateT >= 36) {
+        for (let i = 0; i < 3; i++) this.shoot(p, 3, (i - 1) * 0.18, 0.04, '#9ad8ff');
+        this.setState(2);
+      }
+    }
+    this.gravity(p);
+  }
+  override die(p: Play): void {
+    super.die(p);
+    p.save.flags[`golem:${p.def.id}`] = 1;
+    p.shake(6, 30);
+  }
+}
+
+// 19. Теневой воин: блокирует спереди, серия выпадов.
+export class Knight extends Enemy {
+  combo = 0;
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 12, 15, 9);
+    this.anim = 'knight';
+    this.coins = 12;
+  }
+  override shielded(dir: number, kind: HitKind): boolean {
+    return kind === 'melee' && this.state === 0 && dir === -this.facing && this.stateT % 120 < 80;
+  }
+  override update(p: Play): void {
+    if (!this.base(p)) return;
+    const pl = p.player;
+    const dx = pl.cx - this.cx;
+    if (this.state === 0) {
+      this.anim = 'knight';
+      this.facing = dx > 0 ? 1 : -1;
+      if (Math.abs(dx) > 34 && !this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing)) this.move(p, this.facing * 0.8 * this.ngMul, 0);
+      if (Math.abs(dx) < 60 && Math.abs(pl.cy - this.cy) < 30 && this.stateT > 50) {
+        this.setState(1);
+        this.windup = 22;
+        this.combo = 0;
+        sound.sfx('windup', 1, 0.6);
+      }
+    } else if (this.state === 1) {
+      if (this.stateT >= (this.combo === 0 ? 22 : 12)) {
+        this.setState(2);
+        this.anim = 'knight_atk';
+        sound.sfx('swing', 0.7);
+      }
+    } else if (this.state === 2) {
+      if (this.stateT < 8 && !this.edgeAhead(p, this.facing)) this.move(p, this.facing * 3, 0);
+      // удар клинком
+      const bx = this.facing > 0 ? this.x + this.w : this.x - 18;
+      if (this.stateT > 2 && this.stateT < 10) {
+        const plb = p.player.body;
+        if (plb.x < bx + 18 && plb.x + plb.w > bx && plb.y < this.y + 10 && plb.y + plb.h > this.y) p.damage(1, this.cx);
+      }
+      if (this.stateT > 18) {
+        this.combo++;
+        if (this.combo < 2) {
+          this.setState(1);
+          this.windup = 12;
+          this.facing = dx > 0 ? 1 : -1;
+        } else this.setState(0);
+        this.anim = 'knight';
+      }
+    }
+    this.gravity(p);
+  }
+}
+
+export const ENEMY_TYPES: Record<string, new (p: Play, tx: number, ty: number) => Enemy> = {
+  crawler: Crawler,
+  drone: Drone,
+  spitter: Spitter,
+  hopper: Hopper,
+  bat: Bat,
+  shield: ShieldBearer,
+  fish: Fish,
+  jelly: Jelly,
+  crab: Crab,
+  guardian: Guardian,
+  turret: Turret,
+  swarm: Swarm,
+  lurker: Lurker,
+  cbug: CrystalBug,
+  wisp: Wisp,
+  wolf: Wolf,
+  eagle: Eagle,
+  golem: Golem,
+  knight: Knight,
+};

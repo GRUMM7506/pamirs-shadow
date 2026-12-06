@@ -1,0 +1,839 @@
+/**
+ * Валидатор проходимости.
+ * 1) Структура: размеры комнат, наложения на карте, согласованность проходов между соседями.
+ * 2) Траектории: шаблоны прыжков/рывков/стен снимаются с НАСТОЯЩЕЙ физики героя (Player) для каждой
+ *    комбинации способностей и проигрываются по тайлам каждой комнаты.
+ * 3) Граф мира + прогрессия по «ключам» (способности, рычаги, боссы): игра проходима, способности достижимы
+ *    до того, как нужны, нет софтлоков (из любой достижимой точки можно вернуться к чайхане), все комнаты достижимы.
+ */
+import { MOVE, TILE } from '../config';
+import { Input, BIT, type Action } from '../engine/input';
+import { T, Tilemap } from '../engine/tilemap';
+import { Player, type Ability, type PlayerHost } from '../game/player';
+import { CELL_H, CELL_W, checkRoomShape, parseRoom, type EntDef, type RoomDef } from './room';
+
+type Key = string;
+
+interface Step {
+  /** Диапазон тайлов, занятых хитбоксом (относительно стартового тайла). */
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  /** Пиксель центра (относительно стартового пикселя). */
+  cx: number;
+  cy: number;
+  /** Пересечение границы тайла вниз: строка опоры (относительная) или NaN. */
+  landRow: number;
+  /** Требуется стена с этой стороны (для траекторий от стены). */
+  wall: number;
+  /** Направление горизонтального движения (для захвата стены). */
+  dir: number;
+}
+
+interface Template {
+  steps: Step[];
+  name: string;
+}
+
+const HW = MOVE.hitboxW;
+const HH = MOVE.hitboxH;
+/** Стандартное положение героя в тайле: x = tx*16+3, низ хитбокса на нижней границе тайла ty. */
+const OFFX = 3;
+
+function mask(...a: Action[]): number {
+  return a.reduce((m, x) => m | BIT[x], 0);
+}
+
+class SimHost implements PlayerHost {
+  input = new Input();
+  constructor(
+    public map: Tilemap,
+    public ab: Set<Ability>,
+  ) {}
+  has(a: Ability): boolean {
+    return this.ab.has(a);
+  }
+  anchors(): { x: number; y: number; active: boolean }[] {
+    return [];
+  }
+  wind(): number {
+    return 0;
+  }
+  current(): number {
+    return 0;
+  }
+  event(): void {}
+}
+
+type StartKind = 'ground' | 'wallL' | 'wallR' | 'air' | 'airup' | 'pop' | 'water';
+
+/** Снять траекторию с настоящей физики. */
+function record(ab: Set<Ability>, kind: StartKind, script: (f: number) => number, frames: number, name: string, popVx = 0): Template {
+  const W = 60;
+  const H = 60;
+  const map = new Tilemap(W, H);
+  const sx = 30;
+  const sy = 30; // стартовый тайл (ноги)
+  if (kind === 'ground') map.set(sx, sy + 1, T.SOLID);
+  if (kind === 'wallL') for (let y = 0; y < H; y++) map.set(sx - 1, y, T.SOLID);
+  if (kind === 'wallR') for (let y = 0; y < H; y++) map.set(sx + 1, y, T.SOLID);
+  const h = new SimHost(map, ab);
+  const p = new Player();
+  const x0 = kind === 'wallL' ? sx * TILE : kind === 'wallR' ? sx * TILE + TILE - HW : sx * TILE + OFFX;
+  const y0 = (sy + 1) * TILE - HH;
+  p.place(x0, y0);
+  if (kind === 'ground') {
+    h.input.feed(0);
+    p.update(h);
+  } else if (kind === 'wallL' || kind === 'wallR') {
+    p.onGround = false;
+    p.body.vy = 1;
+    p.wallStick = MOVE.wallStickFrames;
+    p.wallDir = kind === 'wallL' ? -1 : 1;
+  } else if (kind === 'airup') {
+    p.body.vy = -MOVE.jumpVel * 1.05;
+    p.onGround = false;
+    p.coyote = 0;
+  } else if (kind === 'pop') {
+    p.body.vy = -4.2;
+    p.body.vx = popVx;
+    p.onGround = false;
+    p.coyote = 0;
+  } else if (kind === 'water') {
+    p.body.vy = -MOVE.jumpVel * 0.95;
+    p.onGround = false;
+    p.coyote = 0;
+  } else {
+    p.onGround = false;
+    p.coyote = 0;
+  }
+  const steps: Step[] = [];
+  let prevBottom = p.y + HH;
+  let last = '';
+  const baseY = y0;
+  for (let f = 0; f < frames; f++) {
+    h.input.feed(script(f));
+    p.update(h);
+    // фактическое смещение хитбокса от левого края стартового тайла
+    const rx = p.x - sx * TILE;
+    const ry = p.y - baseY;
+    // тайлы относительно стартового тайла (стартовый тайл: x ∈ [0,16), низ = 16)
+    const ax = rx;
+    const ay = ry + (TILE - HH);
+    const t0x = Math.floor(ax / TILE);
+    const t1x = Math.floor((ax + HW - 1) / TILE);
+    const t0y = Math.floor(ay / TILE);
+    const t1y = Math.floor((ay + HH - 1) / TILE);
+    const bottom = p.y + HH;
+    let landRow = NaN;
+    if (p.body.vy >= 0 && Math.floor((bottom - 1) / TILE) > Math.floor((prevBottom - 1) / TILE)) {
+      landRow = Math.floor((ay + HH) / TILE);
+    }
+    prevBottom = bottom;
+    const wall = kind === 'wallL' || kind === 'wallR' ? (p.x <= sx * TILE + 1 && kind === 'wallL' ? -1 : p.x + HW >= sx * TILE + TILE - 1 && kind === 'wallR' ? 1 : 0) : 0;
+    const dir = Math.sign(p.body.vx);
+    const key = `${t0x},${t1x},${t0y},${t1y},${wall}`;
+    if (key !== last || !Number.isNaN(landRow)) {
+      steps.push({ x0: t0x, x1: t1x, y0: t0y, y1: t1y, cx: ax + HW / 2, cy: ay + HH / 2, landRow, wall, dir });
+      last = key;
+    }
+    // упали в нашей «пустоте» слишком низко — дальше смысла нет
+    if (ry > 14 * TILE) break;
+  }
+  return { steps, name };
+}
+
+const templateCache = new Map<string, Record<StartKind, Template[]>>();
+
+export function templatesFor(ab: Set<Ability>): Record<StartKind, Template[]> {
+  const key = [...ab].sort().join(',');
+  const hit = templateCache.get(key);
+  if (hit) return hit;
+  const res: Record<StartKind, Template[]> = { ground: [], wallL: [], wallR: [], air: [], airup: [], pop: [], water: [] };
+  const dirs: [number, Action | null][] = [
+    [-1, 'left'],
+    [0, null],
+    [1, 'right'],
+  ];
+  const F = 110;
+  for (const [d, act] of dirs) {
+    const m = act ? mask(act) : 0;
+    const name = d < 0 ? 'L' : d > 0 ? 'R' : 'U';
+    // падение/сход с края
+    if (d !== 0) res.ground.push(record(ab, 'ground', () => m, F, `walk${name}`));
+    for (const hold of [3, 7, 12, 99]) {
+      res.ground.push(record(ab, 'ground', (f) => m | (f < hold ? mask('jump') : 0), F, `jump${name}${hold}`));
+    }
+    if (d !== 0) {
+      // прыжок вверх, потом в сторону
+      for (const late of [10, 18]) res.ground.push(record(ab, 'ground', (f) => mask('jump') | (f >= late ? m : 0), F, `jumpLate${name}${late}`));
+      // разбег на месте невозможен в шаблоне, но прыжок с разворотом полезен
+      res.ground.push(record(ab, 'ground', (f) => (f < 99 ? mask('jump') : 0) | (f < 8 ? (d > 0 ? mask('left') : mask('right')) : m), F, `jumpTurn${name}`));
+    }
+    if (ab.has('dash') && d !== 0) {
+      res.ground.push(record(ab, 'ground', (f) => m | (f === 0 ? mask('dash') : 0), F, `gdash${name}`));
+      for (const at of [6, 14, 22]) res.ground.push(record(ab, 'ground', (f) => m | mask('jump') | (f === at ? mask('dash') : 0), F, `jdash${name}${at}`));
+      res.ground.push(record(ab, 'ground', (f) => m | (f === 0 ? mask('dash') : 0) | (f >= 4 ? mask('jump') : 0), F, `dashjump${name}`));
+    }
+    if (ab.has('double')) {
+      for (const at of [10, 18, 26]) {
+        res.ground.push(record(ab, 'ground', (f) => m | (f < at - 2 || f >= at ? mask('jump') : 0), F, `dj${name}${at}`));
+      }
+      if (ab.has('dash') && d !== 0) {
+        res.ground.push(record(ab, 'ground', (f) => m | (f < 14 || f >= 16 ? mask('jump') : 0) | (f === 26 ? mask('dash') : 0), F, `djdash${name}`));
+        res.ground.push(record(ab, 'ground', (f) => m | (f < 10 || f >= 12 ? mask('jump') : 0) | (f === 8 ? mask('dash') : 0), F, `dashdj${name}`));
+      }
+    }
+    // воздушные старты (вход через край комнаты)
+    res.air.push(record(ab, 'air', () => m, F, `air${name}`));
+    res.airup.push(record(ab, 'airup', () => m | mask('jump'), F, `airup${name}`));
+    if (ab.has('double')) {
+      res.air.push(record(ab, 'air', (f) => m | (f >= 2 ? mask('jump') : 0), F, `airdj${name}`));
+      res.airup.push(record(ab, 'airup', (f) => m | (f < 18 || f >= 20 ? mask('jump') : 0), F, `airupdj${name}`));
+    }
+    if (ab.has('dash') && d !== 0) {
+      res.air.push(record(ab, 'air', (f) => m | (f === 1 ? mask('dash') : 0), F, `airdash${name}`));
+      res.airup.push(record(ab, 'airup', (f) => m | mask('jump') | (f === 14 ? mask('dash') : 0), F, `airupdash${name}`));
+    }
+    // выпрыгивание из воды
+    res.water.push(record(ab, 'water', () => m | mask('jump'), F, `water${name}`));
+    if (ab.has('double')) res.water.push(record(ab, 'water', (f) => m | (f < 16 || f >= 18 ? mask('jump') : 0), F, `waterdj${name}`));
+    // крюк: «подброс» после притяжения
+    for (const v of [1.5, 3]) {
+      res.pop.push(record(ab, 'pop', () => m, F, `pop${name}${v}`, d === 0 ? 0 : d * v));
+      if (ab.has('double')) res.pop.push(record(ab, 'pop', (f) => m | (f < 12 || f >= 14 ? mask('jump') : 0), F, `popdj${name}${v}`, d === 0 ? 0 : d * v));
+      if (ab.has('dash') && d !== 0) res.pop.push(record(ab, 'pop', (f) => m | (f === 8 ? mask('dash') : 0), F, `popdash${name}${v}`, d * v));
+    }
+  }
+  if (ab.has('wall')) {
+    for (const side of [-1, 1] as const) {
+      const kind: StartKind = side < 0 ? 'wallL' : 'wallR';
+      const toward = side < 0 ? mask('left') : mask('right');
+      const away = side < 0 ? mask('right') : mask('left');
+      const list = side < 0 ? res.wallL : res.wallR;
+      // соскользнуть вниз
+      list.push(record(ab, kind, () => toward, 90, 'slide'));
+      // отпустить
+      list.push(record(ab, kind, () => away, 90, 'release'));
+      // прыжки от стены: от стены, потом снова к стене через k кадров
+      for (const k of [99, 5, 9, 14]) {
+        list.push(record(ab, kind, (f) => (f < 2 ? mask('jump') : f < 99 ? mask('jump') : 0) | (f < k ? away : toward), 90, `wj${k}`));
+      }
+      if (ab.has('double')) {
+        for (const at of [12, 20]) list.push(record(ab, kind, (f) => (f < at - 2 || f >= at ? mask('jump') : 0) | away, 90, `wjdj${at}`));
+        list.push(record(ab, kind, (f) => (f < 14 || f >= 16 ? mask('jump') : 0) | (f < 8 ? away : toward), 90, `wjdjback`));
+      }
+      if (ab.has('dash')) {
+        list.push(record(ab, kind, (f) => mask('jump') | away | (f === 8 ? mask('dash') : 0), 90, `wjdash`));
+        list.push(record(ab, kind, (f) => away | (f === 1 ? mask('dash') : 0), 90, `walldash`));
+      }
+    }
+  }
+  templateCache.set(key, res);
+  return res;
+}
+
+// ───────────────────── Комната в терминах валидатора ─────────────────────
+
+interface GateInfo {
+  x: number;
+  y: number;
+  h: number;
+  need: Key | null;
+}
+
+interface VRoom {
+  def: RoomDef;
+  w: number;
+  h: number;
+  /** Базовые тайлы. */
+  tiles: Uint8Array;
+  ents: EntDef[];
+  gates: GateInfo[];
+  /** Доп. опоры (вывески, платформы): ключи "x,y". */
+  extraSupport: Set<string>;
+  anchors: { x: number; y: number }[];
+}
+
+function buildVRoom(def: RoomDef): VRoom {
+  const pr = parseRoom(def);
+  const gates: GateInfo[] = [];
+  const extraSupport = new Set<string>();
+  const anchors: { x: number; y: number }[] = [];
+  for (const e of pr.ents) {
+    if (e.type === 'gate') {
+      const flag = String(e.flag ?? '');
+      let need: Key | null;
+      if (typeof e.need === 'string') need = e.need;
+      else if (flag.startsWith('boss:')) need = null;
+      else need = 'flag:' + flag;
+      gates.push({ x: e.x, y: e.y, h: Number(e.h ?? 3), need });
+    }
+    if (e.type === 'neon' || e.type === 'platform') {
+      const w = Number(e.w ?? 3);
+      for (let i = 0; i < w; i++) extraSupport.add(`${e.x + i},${e.y}`);
+    }
+    if (e.type === 'anchor') anchors.push({ x: e.x, y: e.y });
+  }
+  return { def, w: pr.map.w, h: pr.map.h, tiles: pr.map.data, ents: pr.ents, gates, extraSupport, anchors };
+}
+
+/** Сетка проходимости для набора ключей: 0 — свободно, 1 — твёрдо, 2 — опасно, 3 — вода. */
+function passGrid(r: VRoom, keys: Set<Key>): Uint8Array {
+  const g = new Uint8Array(r.w * r.h);
+  for (let i = 0; i < g.length; i++) {
+    const t = r.tiles[i]!;
+    g[i] = t === T.SOLID || t === T.ICE ? 1 : t === T.SPIKE || t === T.LAVA ? 2 : t === T.WATER ? 3 : t === T.ONEWAY ? 4 : 0;
+  }
+  for (const gt of r.gates) {
+    if (gt.need && !keys.has(gt.need)) for (let y = gt.y; y < gt.y + gt.h; y++) if (y >= 0 && y < r.h) g[y * r.w + gt.x] = 1;
+  }
+  return g;
+}
+
+// ───────────────────── Граф ─────────────────────
+
+export interface ValidationReport {
+  errors: string[];
+  warnings: string[];
+  /** Порядок получения ключей. */
+  order: string[];
+  reachableRooms: number;
+  totalRooms: number;
+  /** Ключ → ключи, нужные для него. */
+  stats: Record<string, number>;
+}
+
+interface NodeRef {
+  room: number;
+  kind: 'g' | 'w' | 'a' | 's' | 'air' | 'up';
+  x: number;
+  y: number;
+  side: number;
+}
+
+const ALL_MOVE: Ability[] = ['dash', 'wall', 'double', 'swim', 'hook'];
+
+export function validateWorld(rooms: readonly RoomDef[], opts: { start?: string; final?: string; debug?: boolean } = {}): ValidationReport {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  // ── структура
+  const ids = new Set<string>();
+  const cell = new Map<string, number>();
+  rooms.forEach((r, i) => {
+    if (ids.has(r.id)) errors.push(`Повтор id комнаты: ${r.id}`);
+    ids.add(r.id);
+    errors.push(...checkRoomShape(r));
+    for (let y = 0; y < r.h; y++)
+      for (let x = 0; x < r.w; x++) {
+        const k = `${r.x + x},${r.y + y}`;
+        if (cell.has(k)) errors.push(`Наложение комнат ${r.id} и ${rooms[cell.get(k)!]!.id} в клетке ${k}`);
+        cell.set(k, i);
+      }
+  });
+  if (errors.length) return { errors, warnings, order: [], reachableRooms: 0, totalRooms: rooms.length, stats: {} };
+  const vrooms = rooms.map(buildVRoom);
+  const roomAt = (cx: number, cy: number): number => cell.get(`${cx},${cy}`) ?? -1;
+
+  // ── согласованность проходов
+  const open = (r: VRoom, x: number, y: number): boolean => {
+    const t = r.tiles[y * r.w + x]!;
+    return t !== T.SOLID && t !== T.ICE && t !== T.BREAK && t !== T.SPIKE;
+  };
+  vrooms.forEach((r) => {
+    const d = r.def;
+    for (let ty = 0; ty < r.h; ty++) {
+      for (const side of [-1, 1]) {
+        const x = side < 0 ? 0 : r.w - 1;
+        if (!open(r, x, ty)) continue;
+        const wy = d.y * CELL_H + ty;
+        const ncx = side < 0 ? d.x - 1 : d.x + d.w;
+        const ni = roomAt(ncx, Math.floor(wy / CELL_H));
+        if (ni < 0) {
+          errors.push(`${d.id}: проход ${side < 0 ? 'слева' : 'справа'} (строка ${ty}) ведёт в никуда`);
+          break;
+        }
+        const n = vrooms[ni]!;
+        const nx = side < 0 ? n.w - 1 : 0;
+        const nty = wy - n.def.y * CELL_H;
+        if (!open(n, nx, nty)) {
+          errors.push(`${d.id} → ${n.def.id}: несогласованный проход (строка мира ${wy})`);
+          break;
+        }
+      }
+    }
+    for (let tx = 0; tx < r.w; tx++) {
+      for (const side of [-1, 1]) {
+        const y = side < 0 ? 0 : r.h - 1;
+        if (!open(r, tx, y)) continue;
+        const wx = d.x * CELL_W + tx;
+        const ncy = side < 0 ? d.y - 1 : d.y + d.h;
+        const ni = roomAt(Math.floor(wx / CELL_W), ncy);
+        if (ni < 0) {
+          // вверх — небо, вниз — пропасть: допустимо (пропасть = урон и возврат)
+          continue;
+        }
+        const n = vrooms[ni]!;
+        const ny = side < 0 ? n.h - 1 : 0;
+        const ntx = wx - n.def.x * CELL_W;
+        if (!open(n, ntx, ny)) {
+          errors.push(`${d.id} → ${n.def.id}: несогласованный проход по вертикали (столбец мира ${wx})`);
+          break;
+        }
+      }
+    }
+  });
+
+  // ── ключи
+  const startId = opts.start ?? rooms[0]!.id;
+  const startIdx = rooms.findIndex((r) => r.id === startId);
+  if (startIdx < 0) {
+    errors.push('Нет стартовой комнаты ' + startId);
+    return { errors, warnings, order: [], reachableRooms: 0, totalRooms: rooms.length, stats: {} };
+  }
+  const finalId = opts.final;
+
+  // Что даёт каждая «ключевая» сущность
+  interface KeyItem {
+    room: number;
+    x: number;
+    y: number;
+    key: Key;
+    need?: Key;
+  }
+  const keyItems: KeyItem[] = [];
+  const collectibles: { room: number; x: number; y: number; what: string }[] = [];
+  const saves: { room: number; x: number; y: number }[] = [];
+  vrooms.forEach((r, ri) => {
+    for (const e of r.ents) {
+      if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
+      if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
+      if (e.type === 'lamp') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) + ':open', need: 'ab:light' });
+      if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss) });
+      if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc')
+        collectibles.push({ room: ri, x: e.x, y: e.y, what: `${e.type}@${r.def.id}` });
+      if (e.type === 'save') saves.push({ room: ri, x: e.x, y: e.y });
+    }
+  });
+
+  const startEnt = vrooms[startIdx]!.ents.find((e) => e.type === 'start') ?? vrooms[startIdx]!.ents.find((e) => e.type === 'save');
+  if (!startEnt) {
+    errors.push('В стартовой комнате нет точки старта');
+    return { errors, warnings, order: [], reachableRooms: 0, totalRooms: rooms.length, stats: {} };
+  }
+  const startPos = { x: startEnt.x, y: startEnt.y };
+  const keys = new Set<Key>();
+  const order: string[] = [];
+  let reach = new Set<string>();
+  let graph: Graph | null = null;
+  for (let iter = 0; iter < 40; iter++) {
+    graph = buildGraph(vrooms, keys, roomAt);
+    reach = graph.reachFrom(graph.startNodes(startIdx, startPos.x, startPos.y));
+    let gained = false;
+    for (const ki of keyItems) {
+      if (keys.has(ki.key)) continue;
+      if (ki.need && !keys.has(ki.need)) continue;
+      if (graph.touches(reach, ki.room, ki.x, ki.y)) {
+        keys.add(ki.key);
+        order.push(`${ki.key} (${rooms[ki.room]!.id})`);
+        gained = true;
+      }
+    }
+    // софтлоки на этом этапе
+    const saveNodes = saves.length ? graph.saveNodes(saves) : graph.startNodes(startIdx, startPos.x, startPos.y);
+    const back = graph.reachTo(saveNodes);
+    let soft = 0;
+    for (const n of reach) {
+      if (!back.has(n)) {
+        soft++;
+        if (soft <= 5) errors.push(`Софтлок: ${graph.describe(n)} (ключи: ${[...keys].join(', ') || 'нет'})`);
+      }
+    }
+    if (!gained) break;
+  }
+  const g = graph!;
+  if (opts.debug) for (const n of reach) warnings.push('node ' + g.describe(n));
+  const reachedRooms = new Set<number>();
+  for (const n of reach) reachedRooms.add(g.roomOf(n));
+  vrooms.forEach((r, i) => {
+    if (!reachedRooms.has(i)) errors.push(`Комната недостижима: ${r.def.id}`);
+  });
+  for (const ab of ALL_MOVE) {
+    if (vrooms.some((r) => r.ents.some((e) => e.type === 'shrine' && e.ability === ab)) && !keys.has('ab:' + ab)) errors.push(`Способность недостижима: ${ab}`);
+  }
+  for (const c of collectibles) if (!g.touches(reach, c.room, c.x, c.y)) warnings.push(`Предмет недостижим: ${c.what} (${c.x},${c.y})`);
+  for (const ki of keyItems) if (!keys.has(ki.key)) errors.push(`Ключ недостижим: ${ki.key} в ${rooms[ki.room]!.id}`);
+  if (finalId) {
+    const fi = rooms.findIndex((r) => r.id === finalId);
+    if (fi < 0 || !reachedRooms.has(fi)) errors.push(`Финальная комната ${finalId} недостижима`);
+  }
+  return { errors, warnings, order, reachableRooms: reachedRooms.size, totalRooms: rooms.length, stats: { nodes: g.count } };
+}
+
+// ───────────────────── Построение графа ─────────────────────
+
+class Graph {
+  ids = new Map<string, number>();
+  refs: NodeRef[] = [];
+  adj: number[][] = [];
+  /** Какие тайлы «задеты» траекториями из узла (для предметов): room → Set("x,y") по узлам. */
+  touched: Map<number, Set<string>>[] = [];
+  count = 0;
+
+  node(room: number, kind: NodeRef['kind'], x: number, y: number, side = 0): number {
+    const k = `${room}|${kind}|${x},${y},${side}`;
+    let id = this.ids.get(k);
+    if (id === undefined) {
+      id = this.refs.length;
+      this.ids.set(k, id);
+      this.refs.push({ room, kind, x, y, side });
+      this.adj.push([]);
+      this.touched.push(new Map());
+      this.count++;
+    }
+    return id;
+  }
+  edge(a: number, b: number): void {
+    if (a !== b) this.adj[a]!.push(b);
+  }
+  touch(n: number, room: number, x: number, y: number): void {
+    let s = this.touched[n]!.get(room);
+    if (!s) {
+      s = new Set();
+      this.touched[n]!.set(room, s);
+    }
+    s.add(`${x},${y}`);
+  }
+  roomOf(n: string | number): number {
+    return this.refs[Number(n)]!.room;
+  }
+  describe(n: string | number): string {
+    const r = this.refs[Number(n)]!;
+    return `${ROOM_NAMES[r.room]} (${r.x},${r.y}) [${r.kind}]`;
+  }
+  reachFrom(starts: number[]): Set<string> {
+    const seen = new Set<number>(starts);
+    const q = [...starts];
+    while (q.length) {
+      const n = q.pop()!;
+      for (const m of this.adj[n]!) if (!seen.has(m)) {
+        seen.add(m);
+        q.push(m);
+      }
+    }
+    return new Set([...seen].map(String));
+  }
+  reachTo(targets: number[]): Set<string> {
+    const radj: number[][] = this.adj.map(() => []);
+    this.adj.forEach((list, a) => list.forEach((b) => radj[b]!.push(a)));
+    const seen = new Set<number>(targets);
+    const q = [...targets];
+    while (q.length) {
+      const n = q.pop()!;
+      for (const m of radj[n]!) if (!seen.has(m)) {
+        seen.add(m);
+        q.push(m);
+      }
+    }
+    return new Set([...seen].map(String));
+  }
+  startNodes(room: number, x: number, y: number): number[] {
+    const id = this.ids.get(`${room}|g|${x},${y},0`);
+    if (id === undefined) throw new Error(`Стартовая точка (${x},${y}) не стоит на полу`);
+    return [id];
+  }
+  saveNodes(saves: { room: number; x: number; y: number }[]): number[] {
+    const out: number[] = [];
+    for (const s of saves) {
+      const k = `${s.room}|g|${s.x},${s.y},0`;
+      const id = this.ids.get(k);
+      if (id !== undefined) out.push(id);
+    }
+    return out;
+  }
+  touches(reach: Set<string>, room: number, x: number, y: number): boolean {
+    for (const n of reach) {
+      const s = this.touched[Number(n)]!.get(room);
+      if (s && (s.has(`${x},${y}`) || s.has(`${x},${y - 1}`) || s.has(`${x},${y + 1}`))) return true;
+    }
+    return false;
+  }
+}
+
+let ROOM_NAMES: string[] = [];
+
+function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: number) => number): Graph {
+  ROOM_NAMES = vrooms.map((r) => r.def.id);
+  const ab = new Set<Ability>();
+  for (const k of keys) if (k.startsWith('ab:')) ab.add(k.slice(3) as Ability);
+  const tpl = templatesFor(new Set([...ab].filter((a) => ALL_MOVE.includes(a))));
+  const g = new Graph();
+  const grids = vrooms.map((r) => passGrid(r, keys));
+
+  const cellAt = (ri: number, x: number, y: number): number => {
+    const r = vrooms[ri]!;
+    const cx = x < 0 ? 0 : x >= r.w ? r.w - 1 : x;
+    const cy = y < 0 ? 0 : y >= r.h ? r.h - 1 : y;
+    return grids[ri]![cy * r.w + cx]!;
+  };
+  const support = (ri: number, x: number, y: number): boolean => {
+    const c = cellAt(ri, x, y);
+    if (c === 1 || c === 4) return true;
+    if (y >= vrooms[ri]!.h) return false;
+    return vrooms[ri]!.extraSupport.has(`${x},${y}`);
+  };
+  const free = (ri: number, x: number, y: number, swim: boolean): boolean => {
+    const c = cellAt(ri, x, y);
+    return c === 0 || c === 4 || (c === 3 && swim);
+  };
+  const standable = (ri: number, x: number, y: number): boolean => {
+    const r = vrooms[ri]!;
+    if (x < 0 || x >= r.w || y < 1 || y >= r.h) return false;
+    const c0 = cellAt(ri, x, y);
+    const c1 = cellAt(ri, x, y - 1);
+    if (!(c0 === 0 || c0 === 4 || c0 === 3) || !(c1 === 0 || c1 === 4)) return false;
+    if (c0 === 3 && !ab.has('swim') && cellAt(ri, x, y - 1) === 3) return false;
+    return support(ri, x, y + 1) && cellAt(ri, x, y + 1) !== 3;
+  };
+
+  // Водоёмы: метка связной воды для каждой клетки
+  const bodies = vrooms.map((r, ri) => {
+    const lab = new Int32Array(r.w * r.h).fill(-1);
+    for (let y0 = 0; y0 < r.h; y0++)
+      for (let x0 = 0; x0 < r.w; x0++) {
+        if (lab[y0 * r.w + x0]! >= 0 || cellAt(ri, x0, y0) !== 3) continue;
+        const q: [number, number][] = [[x0, y0]];
+        while (q.length) {
+          const [x, y] = q.pop()!;
+          if (x < 0 || y < 0 || x >= r.w || y >= r.h) continue;
+          if (lab[y * r.w + x]! >= 0 || cellAt(ri, x, y) !== 3) continue;
+          lab[y * r.w + x] = y0 * r.w + x0;
+          q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+        }
+      }
+    return lab;
+  });
+  const swimNode = (ri: number, x: number, y: number): number => {
+    const r = vrooms[ri]!;
+    const cx = Math.max(0, Math.min(r.w - 1, x));
+    const cy = Math.max(0, Math.min(r.h - 1, y));
+    const rep = bodies[ri]![cy * r.w + cx]!;
+    if (rep < 0) return g.node(ri, 's', cx, cy);
+    return g.node(ri, 's', rep % r.w, Math.floor(rep / r.w));
+  };
+
+  // Узлы стояния
+  vrooms.forEach((r, ri) => {
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (standable(ri, x, y)) g.node(ri, 'g', x, y);
+  });
+  // прогулка влево/вправо
+  for (let n = 0; n < g.refs.length; n++) {
+    const r = g.refs[n]!;
+    if (r.kind !== 'g') continue;
+    for (const d of [-1, 1]) {
+      const id = g.ids.get(`${r.room}|g|${r.x + d},${r.y},0`);
+      if (id !== undefined) g.edge(n, id);
+    }
+    g.touch(n, r.room, r.x, r.y);
+    g.touch(n, r.room, r.x, r.y - 1);
+  }
+
+  /** Проиграть шаблон из позиции (ri, sx, sy). */
+  const play = (from: number, ri: number, sx0: number, sy: number, t: Template): void => {
+    const r = vrooms[ri]!;
+    const swim = ab.has('swim');
+    let prevStep: Step | null = null;
+    let shift = 0;
+    const isBlocked = (ax0: number, ax1: number, ay0: number, ay1: number): boolean => {
+      for (let y = ay0; y <= ay1; y++)
+        for (let x = ax0; x <= ax1; x++) {
+          const c = cellAt(ri, x, y);
+          if (c === 1 || c === 2) return true;
+        }
+      return false;
+    };
+    for (const s of t.steps) {
+      let sx = sx0 + shift;
+      let ax0 = sx + s.x0;
+      let ax1 = sx + s.x1;
+      const ay0 = sy + s.y0;
+      const ay1 = sy + s.y1;
+      // приземление проверяем до блокировки: низ хитбокса только что вошёл в строку опоры
+      if (!Number.isNaN(s.landRow)) {
+        const row = sy + s.landRow;
+        const ccol = Math.floor((sx * TILE + s.cx) / TILE);
+        let landed = false;
+        for (const c of [ccol, ax0, ax1]) {
+          if (support(ri, c, row) && standable(ri, c, row - 1) && !isBlocked(c, c, row - 2, row - 1)) {
+            g.edge(from, g.node(ri, 'g', c, row - 1));
+            landed = true;
+            break;
+          }
+        }
+        if (landed) return;
+      }
+      if (isBlocked(ax0, ax1, ay0, ay1)) {
+        // упёрлись боком — «скользим» вдоль стены (сдвиг на тайл назад)
+        let ok = false;
+        if (s.dir !== 0 || (prevStep && prevStep.dir !== 0)) {
+          const d = s.dir !== 0 ? s.dir : prevStep!.dir;
+          if (ab.has('wall') && prevStep) {
+            const side = d;
+            const px = sx0 + shift + (side > 0 ? prevStep.x1 : prevStep.x0);
+            const py = sy + prevStep.y1;
+            const wx = px + side;
+            if (cellAt(ri, wx, py) === 1 && cellAt(ri, wx, py - 1) === 1 && free(ri, px, py, swim) && free(ri, px, py - 1, swim)) {
+              g.edge(from, g.node(ri, 'w', px, py, side));
+            }
+          }
+          if (!isBlocked(ax0 - d, ax1 - d, ay0, ay1)) {
+            shift -= d;
+            sx -= d;
+            ax0 -= d;
+            ax1 -= d;
+            ok = true;
+          }
+        }
+        if (!ok) return;
+      }
+      // выход за край комнаты
+      const pcx = sx * TILE + s.cx;
+      const pcy = sy * TILE + s.cy;
+      if (pcx < 0 || pcx >= r.w * TILE || pcy + HH / 2 < 0 || pcy - HH / 2 > r.h * TILE) {
+        exitTo(from, ri, pcx, pcy, pcy + HH / 2 < 0 ? 'u' : pcy - HH / 2 > r.h * TILE ? 'd' : pcx < 0 ? 'l' : 'r');
+        return;
+      }
+      let water = false;
+      for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) if (cellAt(ri, x, y) === 3) water = true;
+      if (water) {
+        const topWater = cellAt(ri, ax0, ay0) === 3 || cellAt(ri, ax1, ay0) === 3;
+        if (swim) {
+          let wx = -1;
+          let wy = -1;
+          for (let y = ay0; y <= ay1 && wx < 0; y++)
+            for (let x = ax0; x <= ax1; x++)
+              if (cellAt(ri, x, y) === 3) {
+                wx = x;
+                wy = y;
+                break;
+              }
+          g.edge(from, swimNode(ri, wx, wy));
+          return;
+        }
+        if (topWater) return; // глубоко — опасно
+      }
+      // стена из шаблона должна существовать
+      if (s.wall !== 0) {
+        const wx = s.wall < 0 ? ax0 - 1 : ax1 + 1;
+        if (cellAt(ri, wx, ay1) !== 1) return;
+      }
+      for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) g.touch(from, ri, x, y);
+      // крюк в полёте
+      if (ab.has('hook')) {
+        for (const a of r.anchors) {
+          if (Math.hypot(a.x * TILE + 8 - pcx, a.y * TILE + 8 - pcy) < MOVE.grappleRange - 8 && los(ri, pcx, pcy, a.x * TILE + 8, a.y * TILE + 8)) {
+            g.edge(from, g.node(ri, 'a', a.x, a.y));
+          }
+        }
+      }
+      prevStep = s;
+    }
+  };
+
+  const los = (ri: number, x0: number, y0: number, x1: number, y1: number): boolean => {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 6);
+    for (let i = 1; i < n; i++) {
+      const x = x0 + ((x1 - x0) * i) / n;
+      const y = y0 + ((y1 - y0) * i) / n;
+      const c = cellAt(ri, Math.floor(x / TILE), Math.floor(y / TILE));
+      if (c === 1) return false;
+    }
+    return true;
+  };
+
+  const exitTo = (from: number, ri: number, pcx: number, pcy: number, dir: 'l' | 'r' | 'u' | 'd'): void => {
+    const d = vrooms[ri]!.def;
+    const wx = d.x * CELL_W * TILE + pcx;
+    const wy = d.y * CELL_H * TILE + pcy;
+    let cx = Math.floor(wx / (CELL_W * TILE));
+    let cy = Math.floor(wy / (CELL_H * TILE));
+    if (dir === 'l') cx = d.x - 1;
+    if (dir === 'r') cx = d.x + d.w;
+    if (dir === 'u') cy = d.y - 1;
+    if (dir === 'd') cy = d.y + d.h;
+    const ni = roomAt(cx, cy);
+    if (ni < 0) return;
+    const n = vrooms[ni]!.def;
+    let lx = wx - n.x * CELL_W * TILE;
+    let ly = wy - n.y * CELL_H * TILE;
+    const nw = n.w * CELL_W * TILE;
+    const nh = n.h * CELL_H * TILE;
+    if (dir === 'l') lx = nw - 8;
+    if (dir === 'r') lx = 8;
+    if (dir === 'u') ly = nh - HH / 2 - 2;
+    if (dir === 'd') ly = HH / 2 + 1;
+    const tx = Math.max(0, Math.min(vrooms[ni]!.w - 1, Math.floor(lx / TILE)));
+    const ty = Math.max(1, Math.min(vrooms[ni]!.h - 1, Math.floor((ly + HH / 2 - 1) / TILE)));
+    g.edge(from, g.node(ni, dir === 'u' ? 'up' : 'air', tx, ty));
+  };
+
+  // Обработка узлов (очередь: узлы добавляются по ходу)
+  for (let n = 0; n < g.refs.length; n++) {
+    const r = g.refs[n]!;
+    const ri = r.room;
+    switch (r.kind) {
+      case 'g':
+        for (const t of tpl.ground) play(n, ri, r.x, r.y, t);
+        break;
+      case 'w': {
+        const list = r.side < 0 ? tpl.wallL : tpl.wallR;
+        for (const t of list) play(n, ri, r.x, r.y, t);
+        break;
+      }
+      case 'air':
+        if (standable(ri, r.x, r.y)) g.edge(n, g.node(ri, 'g', r.x, r.y));
+        for (const t of tpl.air) play(n, ri, r.x, r.y, t);
+        break;
+      case 'up':
+        for (const t of tpl.airup) play(n, ri, r.x, r.y, t);
+        break;
+      case 'a': {
+        const room = vrooms[ri]!;
+        for (const t of tpl.pop) play(n, ri, r.x, r.y + 1, t);
+        for (const a of room.anchors) {
+          if (a.x === r.x && a.y === r.y) continue;
+          if (Math.hypot(a.x - r.x, a.y - r.y) * TILE < MOVE.grappleRange && los(ri, r.x * TILE + 8, r.y * TILE + 8, a.x * TILE + 8, a.y * TILE + 8)) g.edge(n, g.node(ri, 'a', a.x, a.y));
+        }
+        g.touch(n, ri, r.x, r.y);
+        break;
+      }
+      case 's': {
+        // плавание: вся связная вода доступна, у поверхности — выпрыгнуть
+        const room = vrooms[ri]!;
+        const seen = new Set<string>();
+        const q: [number, number][] = [[r.x, r.y]];
+        while (q.length) {
+          const [x, y] = q.pop()!;
+          const k = `${x},${y}`;
+          if (seen.has(k) || seen.size > 6000) continue;
+          if (x < 0 || y < 0 || x >= room.w || y >= room.h) continue;
+          if (cellAt(ri, x, y) !== 3) continue;
+          seen.add(k);
+          g.touch(n, ri, x, y);
+          q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+          const above = cellAt(ri, x, y - 1);
+          if (above === 0 || above === 4) {
+            for (const t of tpl.water) play(n, ri, x, y, t);
+            if (standable(ri, x, y)) g.edge(n, g.node(ri, 'g', x, y));
+          }
+          for (const d of [-1, 1]) if (standable(ri, x + d, y) || standable(ri, x + d, y - 1)) g.edge(n, g.node(ri, 'g', x + d, standable(ri, x + d, y) ? y : y - 1));
+          // выход из воды через край комнаты
+          if (x === 0 || x === room.w - 1 || y === room.h - 1) exitTo(n, ri, (x + 0.5) * TILE + (x === 0 ? -TILE : x === room.w - 1 ? TILE : 0), (y + 0.5) * TILE + (y === room.h - 1 ? TILE * 2 : 0), x === 0 ? 'l' : x === room.w - 1 ? 'r' : 'd');
+        }
+        break;
+      }
+    }
+  }
+  return g;
+}

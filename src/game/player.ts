@@ -227,7 +227,7 @@ export class Player {
 
   /** Вода глубже роста героя (мелководье безопасно). */
   private deepWater(map: Tilemap): boolean {
-    return map.at(this.cx, this.body.y + 6) === T.WATER;
+    return map.at(this.cx, this.body.y + 2) === T.WATER;
   }
 
   private findAnchor(h: PlayerHost): { x: number; y: number } | null {

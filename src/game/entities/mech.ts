@@ -1,0 +1,402 @@
+/** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
+import { TILE } from '../../config';
+import { drawSprite } from '../../gfx/atlas';
+import { rgba } from '../../gfx/canvas';
+import { drawText, textWidth } from '../../gfx/font';
+import { PK } from '../../gfx/particles';
+import { sound } from '../../audio/sound';
+import type { Solid } from '../../engine/tilemap';
+import { Entity } from '../entity';
+import type { Play } from '../play';
+import { FallingRock } from './items';
+
+function addSolid(p: Play, x: number, y: number, w: number, h: number, oneWay: boolean): Solid {
+  const s: Solid = { x, y, w, h, active: true, oneWay, dx: 0, dy: 0 };
+  p.map.solids.push(s);
+  return s;
+}
+
+/** Неоновая вывеска: периодически гаснет. Пока горит — на ней можно стоять. */
+export class NeonSign extends Entity {
+  solid: Solid;
+  on = true;
+  constructor(
+    p: Play,
+    tx: number,
+    ty: number,
+    tw: number,
+    readonly word: string,
+    readonly color: string,
+    readonly period: number,
+    readonly offset: number,
+    readonly always: boolean,
+  ) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.w = tw * TILE;
+    this.h = 14;
+    this.solid = addSolid(p, this.x, this.y, this.w, 6, true);
+  }
+  phase(): number {
+    return (this.t + this.offset) % this.period;
+  }
+  override update(p: Play): void {
+    if (this.always) return;
+    const ph = this.phase();
+    const onTime = this.period * 0.62;
+    const was = this.on;
+    this.on = ph < onTime;
+    this.solid.active = this.on;
+    if (was !== this.on) {
+      sound.sfx(this.on ? 'neon_on' : 'neon_off', 1, 0.4);
+      if (!this.on) for (let i = 0; i < 6; i++) p.parts.spawn(this.x + p.rng.range(0, this.w), this.y + 4, p.rng.range(-0.5, 0.5), p.rng.range(0, 1), 20, this.color, 1, 0.1, PK.GLOW);
+    }
+  }
+  /** Мигание-предупреждение перед отключением. */
+  flicker(): boolean {
+    if (this.always) return false;
+    const ph = this.phase();
+    const onTime = this.period * 0.62;
+    return ph > onTime - 40 && ph < onTime && Math.floor(ph / 4) % 2 === 0;
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const lit = this.on && !this.flicker();
+    // каркас
+    ctx.fillStyle = '#0a0618';
+    ctx.fillRect(x, y, this.w, this.h);
+    ctx.fillStyle = '#3a2a5e';
+    ctx.fillRect(x, y, this.w, 1);
+    ctx.fillRect(x, y + this.h - 1, this.w, 1);
+    ctx.fillRect(x + 4, y + this.h, 1, 6);
+    ctx.fillRect(x + this.w - 5, y + this.h, 1, 6);
+    const col = lit ? this.color : '#2a1e3a';
+    ctx.fillStyle = col;
+    ctx.fillRect(x + 1, y + 1, this.w - 2, 1);
+    const tw = textWidth(this.word);
+    drawText(ctx, this.word, x + this.w / 2, y + 2, { align: 'center', color: lit ? '#ffffff' : '#3a2e4a', shadow: null });
+    if (lit && tw < this.w) {
+      ctx.fillStyle = rgba(this.color, 0.5);
+      ctx.fillRect(x + 1, y + this.h - 2, this.w - 2, 1);
+    }
+  }
+  override lights(p: Play): void {
+    if (this.on && !this.flicker()) p.lightLayer.add(this.cx, this.cy, Math.max(40, this.w * 0.8), this.color, 0.55, 0.05);
+  }
+}
+
+/** Ворота: твёрдые, пока не выставлен флаг. */
+export class Gate extends Entity {
+  solid: Solid;
+  open = 0;
+  constructor(
+    p: Play,
+    tx: number,
+    ty: number,
+    th: number,
+    readonly flag: string,
+    readonly style: 'bars' | 'stone' | 'light',
+  ) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.w = TILE;
+    this.h = th * TILE;
+    this.solid = addSolid(p, this.x, this.y, this.w, this.h, false);
+    if (this.isOpen(p)) {
+      this.open = 1;
+      this.solid.active = false;
+    }
+  }
+  isOpen(p: Play): boolean {
+    if (this.flag.startsWith('boss:')) return !p.lockedDoors;
+    return (p.save.flags[this.flag] ?? 0) > 0;
+  }
+  override update(p: Play): void {
+    const want = this.isOpen(p) ? 1 : 0;
+    if (want === 1 && this.open < 1) {
+      if (this.open === 0) {
+        sound.sfx('gate');
+        p.shake(2, 20);
+      }
+      this.open = Math.min(1, this.open + 0.03);
+      if (this.open > 0.6) this.solid.active = false;
+    } else if (want === 0 && this.open > 0) {
+      // закрыться (арена босса) — только если герой не внутри
+      const pl = p.player;
+      if (!(pl.x < this.x + this.w && pl.x + pl.body.w > this.x)) {
+        this.open = 0;
+        this.solid.active = true;
+        sound.sfx('gate');
+        p.shake(3, 12);
+      }
+    }
+  }
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    const vis = Math.round(this.h * (1 - this.open));
+    if (vis <= 0) return;
+    const top = y;
+    if (this.style === 'light') {
+      ctx.fillStyle = '#2a1e14';
+      ctx.fillRect(x + 2, top, 12, vis);
+      for (let yy = 0; yy < vis; yy += 8) {
+        ctx.fillStyle = '#c8a040';
+        ctx.fillRect(x + 2, top + yy, 12, 1);
+        ctx.fillStyle = '#7e5632';
+        ctx.fillRect(x + 6, top + yy + 3, 4, 2);
+      }
+      ctx.fillStyle = rgba('#ffcf5a', 0.6 + 0.3 * Math.sin(this.t * 0.1));
+      ctx.fillRect(x + 7, top + 2, 2, Math.max(0, vis - 4));
+    } else if (this.style === 'stone') {
+      ctx.fillStyle = p.zone.rock[2];
+      ctx.fillRect(x, top, 16, vis);
+      ctx.fillStyle = p.zone.rock[0];
+      for (let yy = 0; yy < vis; yy += 8) ctx.fillRect(x, top + yy, 16, 1);
+      ctx.fillRect(x, top, 1, vis);
+      ctx.fillRect(x + 15, top, 1, vis);
+    } else {
+      ctx.fillStyle = '#1a1426';
+      ctx.fillRect(x + 1, top, 14, vis);
+      ctx.fillStyle = '#6a6a88';
+      for (let i = 2; i < 15; i += 4) ctx.fillRect(x + i, top, 2, vis);
+      ctx.fillStyle = '#b8b8d0';
+      ctx.fillRect(x + 1, top + vis - 3, 14, 3);
+    }
+  }
+}
+
+/** Светильник-замок: загорается от света чароға и выставляет флаг. */
+export class Lamp extends Entity {
+  lit = false;
+  charge = 0;
+  constructor(
+    p: Play,
+    tx: number,
+    ty: number,
+    readonly flag: string,
+    readonly need: number,
+  ) {
+    super();
+    this.x = tx * TILE + 3;
+    this.y = ty * TILE;
+    this.w = 10;
+    this.h = 16;
+    this.lit = (p.save.flags[`lamp:${p.def.id}:${tx},${ty}`] ?? 0) > 0;
+    this.key = `lamp:${p.def.id}:${tx},${ty}`;
+  }
+  key: string;
+  override onLit(p: Play): void {
+    if (this.lit) return;
+    this.charge += 2;
+    if (this.t % 6 === 0) p.parts.spawn(this.cx + p.rng.range(-3, 3), this.cy, 0, -0.6, 20, '#ffd46b', 1, 0, PK.GLOW);
+    if (this.charge > 60) {
+      this.lit = true;
+      p.save.flags[this.key] = 1;
+      p.save.flags[this.flag] = (p.save.flags[this.flag] ?? 0) + 1;
+      // флаг «открыто» — когда зажжено нужное число светильников
+      if ((p.save.flags[this.flag] ?? 0) >= this.need) p.save.flags[this.flag + ':open'] = 1;
+      sound.sfx('lamp');
+      p.parts.burst(this.cx, this.cy, 20, '#ffd46b', 2.5, p.rng, 30, 0, 1, PK.GLOW);
+      p.shake(1.5, 10);
+    }
+  }
+  override update(): void {
+    if (!this.lit && this.charge > 0) this.charge -= 0.5;
+  }
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    drawSprite(ctx, this.lit ? 'lamp_on' : 'lamp_off', x + 5, y + 16);
+    if (!this.lit && this.charge > 0) {
+      ctx.fillStyle = '#ffd46b';
+      ctx.fillRect(x, y - 4, Math.round((this.charge / 60) * 10), 2);
+    }
+    if (!this.lit && !p.has('light') && Math.abs(p.player.cx - this.cx) < 40) {
+      drawText(ctx, '?', x + 5, y - 12, { align: 'center', color: '#8a7aa8' });
+    }
+  }
+  override lights(p: Play): void {
+    if (this.lit) p.lightLayer.add(this.cx, this.cy, 80, '#ffcf5a', 0.55, 0.1);
+    else p.lightLayer.add(this.cx, this.cy, 18, '#8a6a3a', 0.2);
+  }
+}
+
+/** Рычаг: удар открывает срезку (флаг сохраняется). */
+export class Lever extends Entity {
+  on: boolean;
+  constructor(
+    p: Play,
+    tx: number,
+    ty: number,
+    readonly flag: string,
+  ) {
+    super();
+    this.x = tx * TILE + 3;
+    this.y = ty * TILE + 2;
+    this.w = 10;
+    this.h = 14;
+    this.hittable = true;
+    this.on = (p.save.flags[flag] ?? 0) > 0;
+  }
+  override onHit(p: Play): boolean {
+    if (this.on) return false;
+    this.on = true;
+    p.save.flags[this.flag] = 1;
+    sound.sfx('lever');
+    p.toastMsg('Где-то открылся проход.', '#9ae8ff');
+    p.autosave();
+    return true;
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    ctx.fillStyle = '#0d0716';
+    ctx.fillRect(x, y + 9, 10, 5);
+    ctx.fillStyle = '#5a5a78';
+    ctx.fillRect(x + 1, y + 10, 8, 3);
+    ctx.strokeStyle = '#b8b8d0';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 5, y + 10);
+    ctx.lineTo(x + (this.on ? 9 : 1), y + 1);
+    ctx.stroke();
+    ctx.fillStyle = this.on ? '#3fe0d0' : '#ff3d8b';
+    ctx.fillRect(x + (this.on ? 7 : -1), y - 1, 4, 4);
+  }
+}
+
+/** Течение реки: сносит героя. */
+export class Current extends Entity {
+  constructor(
+    tx: number,
+    ty: number,
+    tw: number,
+    th: number,
+    readonly flow: number,
+  ) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.w = tw * TILE;
+    this.h = th * TILE;
+  }
+  override update(p: Play): void {
+    if (this.t % 3 === 0) {
+      p.parts.spawn(this.x + p.rng.range(0, this.w), this.y + this.h - p.rng.range(2, 10), this.flow * 1.5, 0, 30, '#e0f8ff', 1, 0, PK.STREAK, 1);
+    }
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    ctx.fillStyle = rgba('#4aa0c8', 0.55);
+    ctx.fillRect(x, y + this.h - 10, this.w, 10);
+    ctx.fillStyle = '#bff8ff';
+    for (let i = 0; i < this.w; i += 6) {
+      const o = Math.round(((this.t * this.flow * 2 + i) % this.w) + this.w) % this.w;
+      ctx.fillRect(x + o, y + this.h - 10 + ((i * 3) % 4), 3, 1);
+    }
+  }
+}
+
+/** Камнепад: сверху периодически падают камни (с предупреждением). */
+export class RockSpawner extends Entity {
+  constructor(
+    tx: number,
+    ty: number,
+    tw: number,
+    readonly every: number,
+  ) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.w = tw * TILE;
+    this.h = 8;
+  }
+  override update(p: Play): void {
+    if (this.t % this.every === 0) {
+      // целимся примерно в героя, если он под зоной
+      const pl = p.player;
+      let rx = this.x + p.rng.range(0, this.w - 10);
+      if (pl.cx > this.x && pl.cx < this.x + this.w && p.rng.chance(0.6)) rx = pl.cx - 5 + p.rng.range(-20, 20);
+      p.ents.push(new FallingRock(rx, this.y));
+    }
+  }
+}
+
+/** Движущаяся платформа (туда-обратно), переносит героя. */
+export class MovingPlatform extends Entity {
+  solid: Solid;
+  ox: number;
+  oy: number;
+  constructor(
+    p: Play,
+    tx: number,
+    ty: number,
+    tw: number,
+    readonly dxT: number,
+    readonly dyT: number,
+    readonly period: number,
+  ) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.ox = this.x;
+    this.oy = this.y;
+    this.w = tw * TILE;
+    this.h = 8;
+    this.solid = addSolid(p, this.x, this.y, this.w, this.h, true);
+  }
+  override update(p: Play): void {
+    const k = (1 - Math.cos((this.t / this.period) * Math.PI * 2)) / 2;
+    const nx = Math.round(this.ox + this.dxT * TILE * k);
+    const ny = Math.round(this.oy + this.dyT * TILE * k);
+    const dx = nx - this.x;
+    const dy = ny - this.y;
+    const pl = p.player;
+    const riding = pl.bottom === this.y && pl.x + pl.body.w > this.x && pl.x < this.x + this.w && pl.body.vy >= 0;
+    this.x = nx;
+    this.y = ny;
+    this.solid.x = nx;
+    this.solid.y = ny;
+    this.solid.dx = dx;
+    this.solid.dy = dy;
+    if (riding) {
+      if (dy !== 0) pl.body.moveY(p.map, dy);
+      if (dx !== 0) pl.body.moveX(p.map, dx);
+      if (dy < 0) pl.body.y = this.y - pl.body.h;
+      pl.platformDx = dx;
+    } else pl.platformDx = 0;
+  }
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    ctx.fillStyle = '#0d0716';
+    ctx.fillRect(x - 1, y - 1, this.w + 2, this.h + 2);
+    ctx.fillStyle = p.zone.rock[3];
+    ctx.fillRect(x, y, this.w, this.h);
+    ctx.fillStyle = p.zone.top[0];
+    ctx.fillRect(x, y, this.w, 2);
+    ctx.fillStyle = p.zone.rock[1];
+    for (let i = 4; i < this.w; i += 8) ctx.fillRect(x + i, y + 4, 3, 2);
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.y, 30, p.zone.top[0], 0.25);
+  }
+}
+
+/** Триггер-надпись в мире (короткая подсказка при входе в зону). */
+export class HintZone extends Entity {
+  shown = false;
+  constructor(
+    tx: number,
+    ty: number,
+    tw: number,
+    th: number,
+    readonly text: string,
+    readonly needAbility: string | null,
+  ) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.w = tw * TILE;
+    this.h = th * TILE;
+  }
+  override onTouch(p: Play): void {
+    if (this.shown) return;
+    if (this.needAbility && !p.save.abilities.includes(this.needAbility as never)) return;
+    this.shown = true;
+    p.toastMsg(this.text, '#9ae8ff');
+  }
+}

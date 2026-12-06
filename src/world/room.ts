@@ -65,6 +65,26 @@ export const DEFAULT_LEGEND: Record<string, Omit<EntDef, 'x' | 'y'>> = {
   o: { type: 'anchor' },
   b: { type: 'bench' },
   C: { type: 'crystal' },
+  // враги
+  c: { type: 'enemy', kind: 'crawler' },
+  d: { type: 'enemy', kind: 'drone' },
+  x: { type: 'enemy', kind: 'spitter' },
+  h: { type: 'enemy', kind: 'hopper' },
+  v: { type: 'enemy', kind: 'bat' },
+  g: { type: 'enemy', kind: 'shield' },
+  f: { type: 'enemy', kind: 'fish' },
+  j: { type: 'enemy', kind: 'jelly' },
+  r: { type: 'enemy', kind: 'crab' },
+  a: { type: 'enemy', kind: 'guardian' },
+  t: { type: 'enemy', kind: 'turret' },
+  z: { type: 'enemy', kind: 'swarm' },
+  u: { type: 'enemy', kind: 'lurker' },
+  q: { type: 'enemy', kind: 'cbug' },
+  i: { type: 'enemy', kind: 'wisp' },
+  y: { type: 'enemy', kind: 'wolf' },
+  e: { type: 'enemy', kind: 'eagle' },
+  G: { type: 'enemy', kind: 'golem' },
+  K: { type: 'enemy', kind: 'knight' },
 };
 
 export interface ParsedRoom {

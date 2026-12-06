@@ -35,9 +35,9 @@ export const MOVE = {
   dashEndSpeed: 2.4,
 
   wallSlideMax: 1.4,
-  wallJumpVx: 3.1,
+  wallJumpVx: 2.3,
   wallJumpVy: 5.3,
-  wallJumpLock: 9,
+  wallJumpLock: 7,
   wallStickFrames: 5,
 
   pogoVel: 5.2,
