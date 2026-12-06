@@ -181,6 +181,7 @@ export const LAKE: RoomDef[] = [
     ],
     ents: [
       { type: 'shrine', x: 25, y: 10, ability: 'swim' },
+      { type: 'hint', x: 18, y: 7, w: 4, h: 4, text: 'В воде {up} {down} — плыть. Следи за воздухом', need: 'swim' },
       { type: 'sign', x: 22, y: 10, text: 'Озеро помнит пловцов.' },
     ],
   },

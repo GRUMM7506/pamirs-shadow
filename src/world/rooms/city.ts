@@ -254,6 +254,7 @@ export const CITY: RoomDef[] = [
     ],
     ents: [
       { type: 'shrine', x: 5, y: 14, ability: 'dash' },
+      { type: 'hint', x: 8, y: 11, w: 4, h: 4, text: 'Над шипами: {jump}, потом {dash}', need: 'dash' },
     ],
   },
   {

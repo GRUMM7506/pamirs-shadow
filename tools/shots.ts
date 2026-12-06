@@ -69,6 +69,7 @@ const SHOTS: Shot[] = [
   { name: '26_photo', query: 'room=l_village', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.open('photo:4')), await wait(p, 300), await p.keyboard.down('ArrowRight'), await wait(p, 600), await p.keyboard.up('ArrowRight'), wait(p, 200)) },
   { name: '27_photo_bw', query: 'room=r_frescoes', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.open('photo:3')), wait(p, 300)) },
   { name: '28_ghost', query: 'room=v_camp', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.ghostDemo()), wait(p, 900)) },
+  { name: '29_hint_dash', query: 'room=c_shrine&ab=dash', run: async (p) => (await dev(p, (d) => d.tp('c_shrine', 9, 14)), wait(p, 900)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 
