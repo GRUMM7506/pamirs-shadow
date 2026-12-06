@@ -7,6 +7,7 @@ import { buildSprites } from './gfx/sprites';
 import { drawIcon } from './gfx/icon';
 import { applyQuery, installDev } from './dev';
 import { Title } from './ui/title';
+import { TouchControls } from './ui/touch';
 import { setSound, sound } from './audio/sound';
 import { WebAudioSound } from './audio/engine';
 
@@ -40,6 +41,9 @@ window.addEventListener('resize', resize);
 resize();
 
 buildSprites();
+const touch = new TouchControls(game, canvas);
+touch.attach();
+(window as unknown as { __touch: TouchControls }).__touch = touch;
 const api = installDev(game);
 if (/[?&](room|ab|play)=/.test(location.search)) {
   game.setScene(new Play(game, newSave(), 0));

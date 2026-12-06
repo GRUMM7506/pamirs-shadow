@@ -154,6 +154,11 @@ export class Input {
     if (this.recording) this.recording.push(m);
   }
 
+  /** Тач: короткое касание между тиками не теряется. */
+  latchBits(m: number): void {
+    this.latch |= m;
+  }
+
   /** Задать маску напрямую (для тестов/бота). */
   feed(mask: number): void {
     this.prev = this.cur;
@@ -241,4 +246,9 @@ export function actionLabel(input: Input, a: Action): string {
   if (input.device === 'touch') return TOUCH_LABELS[a] ?? a;
   const code = input.bindings[a][0];
   return code ? keyLabel(code) : '?';
+}
+
+/** Подставить кнопки в текст подсказки: «{jump} — прыжок» → «Z — прыжок». */
+export function fillKeys(text: string, input: Input): string {
+  return text.replace(/\{([a-z]+)\}/g, (m, a: string) => ((ACTIONS as readonly string[]).includes(a) ? actionLabel(input, a as Action) : m));
 }

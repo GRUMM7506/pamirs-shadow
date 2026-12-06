@@ -4,6 +4,7 @@ import { drawSprite } from '../../gfx/atlas';
 import { rgba } from '../../gfx/canvas';
 import { drawText, textWidth } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
+import { fillKeys } from '../../engine/input';
 import { sound } from '../../audio/sound';
 import type { Solid } from '../../engine/tilemap';
 import { Entity } from '../entity';
@@ -412,6 +413,6 @@ export class HintZone extends Entity {
     if (this.shown) return;
     if (this.needAbility && !p.save.abilities.includes(this.needAbility as never)) return;
     this.shown = true;
-    p.toastMsg(this.text, '#9ae8ff');
+    p.toastMsg(fillKeys(this.text, p.input), '#9ae8ff');
   }
 }

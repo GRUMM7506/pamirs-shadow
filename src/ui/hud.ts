@@ -3,9 +3,17 @@ import { VIEW_H, VIEW_W } from '../config';
 import { drawSprite } from '../gfx/atlas';
 import { drawText, textWidth } from '../gfx/font';
 import type { Play } from '../game/play';
+import { formatTime } from '../game/completion';
+import { drawRooms } from './worldmap';
 
 export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
   const s = p.save;
+  const st = p.game.settings;
+  const sc = st.uiScale;
+  if (sc !== 1) {
+    ctx.save();
+    ctx.scale(sc, sc);
+  }
   // сердца
   for (let i = 0; i < s.maxHp; i++) {
     const full = p.hp >= i + 1;
@@ -24,6 +32,13 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
   // монеты
   drawSprite(ctx, 'ui_coin', 8, 31);
   drawText(ctx, String(s.coins), 17, 30, { color: '#ffe9a8' });
+  if (sc !== 1) ctx.restore();
+  if (st.minimap && !p.bossActive) drawMinimap(ctx, p);
+  if (st.speedrunTimer || p.rush) {
+    const f = s.time;
+    const cs = Math.floor(((f % 60) / 60) * 100);
+    drawText(ctx, `${formatTime(f)}.${String(cs).padStart(2, '0')}`, VIEW_W - 8, st.minimap ? 50 : 8, { align: 'right', color: '#9aff9a' });
+  }
 
   // баннер зоны
   if (p.banner && !p.bossIntro) {
@@ -116,4 +131,29 @@ function drawBoss(ctx: CanvasRenderingContext2D, p: Play): void {
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
   ctx.fillRect(x, y, Math.round(w * f), 1);
   ctx.globalAlpha = 1;
+}
+
+function drawMinimap(ctx: CanvasRenderingContext2D, p: Play): void {
+  const w = 72;
+  const h = 40;
+  const x = VIEW_W - w - (p.game.input.device === 'touch' ? 56 : 6);
+  const y = 6;
+  const cw = 10;
+  const ch = 6;
+  ctx.fillStyle = 'rgba(7,4,13,0.55)';
+  ctx.fillRect(x, y, w, h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + 1, y + 1, w - 2, h - 2);
+  ctx.clip();
+  const d = p.def;
+  const pcx = d.x + (p.player.cx / p.map.pw) * d.w;
+  const pcy = d.y + (p.player.cy / p.map.ph) * d.h;
+  drawRooms(ctx, p, Math.round(x + w / 2 - pcx * cw), Math.round(y + h / 2 - pcy * ch), cw, ch, p.time, false);
+  ctx.restore();
+  ctx.fillStyle = 'rgba(216,168,74,0.5)';
+  ctx.fillRect(x, y, w, 1);
+  ctx.fillRect(x, y + h - 1, w, 1);
+  ctx.fillRect(x, y, 1, h);
+  ctx.fillRect(x + w - 1, y, 1, h);
 }

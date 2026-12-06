@@ -21,12 +21,19 @@ interface Shot {
 }
 
 const wait = (page: Page, ms: number): Promise<void> => page.waitForTimeout(ms);
+/** Нажимать по одной клавише за несколько кадров (иначе нажатия сливаются в одно). */
+async function keys(page: Page, list: string[]): Promise<void> {
+  for (const k of list) {
+    await page.keyboard.press(k);
+    await page.waitForTimeout(90);
+  }
+}
 
 const SHOTS: Shot[] = [
   { name: '01_title', query: '', run: async (p) => wait(p, 1500) },
   { name: '02_title_menu', query: '', run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), wait(p, 700)) },
   { name: '03_slots', query: '', run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), await wait(p, 300), await p.keyboard.press('Enter'), wait(p, 500)) },
-  { name: '04_settings', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 600), await p.keyboard.press('ArrowDown'), await p.keyboard.press('ArrowDown'), await wait(p, 100), await p.keyboard.press('Enter'), wait(p, 400)) },
+  { name: '04_settings', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 600), await keys(p, ['ArrowDown', 'ArrowDown', 'Enter']), wait(p, 400)) },
   { name: '05_roof', query: 'play=1', run: async (p) => wait(p, 1500) },
   { name: '06_market', query: 'room=c_market', run: async (p) => wait(p, 1200) },
   { name: '07_boss_intro', query: 'room=c_boss&ab=all', run: async (p) => (await dev(p, (d) => d.tp('c_boss', 20, 14)), wait(p, 1400)) },
@@ -43,6 +50,21 @@ const SHOTS: Shot[] = [
   { name: '18_map', query: 'room=v_camp&ab=all', run: async (p) => (await dev(p, (d) => d.open('map')), wait(p, 600)) },
   { name: '19_ending', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:plain')), await wait(p, 300), await dev(p, (d) => d.skip(400)), wait(p, 300)) },
   { name: '20_ending_true', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(1300)), wait(p, 300)) },
+  {
+    name: '22_touch',
+    query: 'room=v_foot',
+    run: async (p) => {
+      await p.evaluate(() => {
+        const w = window as unknown as { __touch: { active: boolean }; __game: { input: { device: string } } };
+        w.__touch.active = true;
+        w.__game.input.device = 'touch';
+      });
+      await wait(p, 800);
+    },
+  },
+  { name: '23_minimap_timer', query: 'room=l_village&ab=all', run: async (p) => (await p.evaluate(() => ((window as unknown as { __game: { settings: { speedrunTimer: boolean } } }).__game.settings.speedrunTimer = true)), wait(p, 1500)) },
+  { name: '24_journal', query: 'room=v_camp', run: async (p) => (await dev(p, (d) => { d.flag('talk:b1'); d.flag('talk:f1'); }), await dev(p, (d) => d.open('pause')), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter', 'ArrowRight']), wait(p, 400)) },
+  { name: '25_gear', query: 'room=v_camp&ab=dash,pogo,wall', run: async (p) => (await dev(p, (d) => d.open('pause')), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'Enter']), wait(p, 400)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 
