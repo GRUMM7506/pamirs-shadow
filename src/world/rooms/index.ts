@@ -1,4 +1,10 @@
 import type { RoomDef } from '../room';
+import { CAVES } from './caves';
 import { CITY } from './city';
+import { HISOR } from './hisor';
+import { LAKE } from './lake';
+import { PAMIR } from './pamir';
+import { RUINS } from './ruins';
+import { VARZOB } from './varzob';
 
-export const ALL_ROOMS: RoomDef[] = [...CITY];
+export const ALL_ROOMS: RoomDef[] = [...CITY, ...VARZOB, ...LAKE, ...RUINS, ...CAVES, ...PAMIR, ...HISOR];

@@ -5,6 +5,7 @@ import { Play } from './game/play';
 import { newSave } from './game/save';
 import { buildSprites } from './gfx/sprites';
 import { drawIcon } from './gfx/icon';
+import { applyQuery, installDev } from './dev';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const game = new Game(canvas);
@@ -30,6 +31,7 @@ resize();
 buildSprites();
 const play = new Play(game, newSave(), 0);
 game.setScene(play);
+applyQuery(installDev(game));
 
 const loop = new Loop(
   () => game.update(),

@@ -92,7 +92,7 @@ function record(ab: Set<Ability>, kind: StartKind, script: (f: number) => number
     p.wallStick = MOVE.wallStickFrames;
     p.wallDir = kind === 'wallL' ? -1 : 1;
   } else if (kind === 'airup') {
-    p.body.vy = -MOVE.jumpVel * 1.05;
+    p.body.vy = -MOVE.jumpVel * 1.25;
     p.onGround = false;
     p.coyote = 0;
   } else if (kind === 'pop') {
@@ -202,7 +202,7 @@ export function templatesFor(ab: Set<Ability>): Record<StartKind, Template[]> {
     // крюк: «подброс» после притяжения
     for (const v of [1.5, 3]) {
       res.pop.push(record(ab, 'pop', () => m, F, `pop${name}${v}`, d === 0 ? 0 : d * v));
-      if (ab.has('double')) res.pop.push(record(ab, 'pop', (f) => m | (f < 12 || f >= 14 ? mask('jump') : 0), F, `popdj${name}${v}`, d === 0 ? 0 : d * v));
+      if (ab.has('double')) res.pop.push(record(ab, 'pop', (f) => m | (f >= 9 ? mask('jump') : 0), F, `popdj${name}${v}`, d === 0 ? 0 : d * v));
       if (ab.has('dash') && d !== 0) res.pop.push(record(ab, 'pop', (f) => m | (f === 8 ? mask('dash') : 0), F, `popdash${name}${v}`, d * v));
     }
   }
@@ -240,7 +240,9 @@ interface GateInfo {
   x: number;
   y: number;
   h: number;
-  need: Key | null;
+  w: number;
+  /** Все ключи, нужные для прохода (пусто — открыта всегда / арена босса). */
+  need: Key[];
 }
 
 interface VRoom {
@@ -264,11 +266,12 @@ function buildVRoom(def: RoomDef): VRoom {
   for (const e of pr.ents) {
     if (e.type === 'gate') {
       const flag = String(e.flag ?? '');
-      let need: Key | null;
-      if (typeof e.need === 'string') need = e.need;
-      else if (flag.startsWith('boss:')) need = null;
-      else need = 'flag:' + flag;
-      gates.push({ x: e.x, y: e.y, h: Number(e.h ?? 3), need });
+      let need: Key[];
+      if (typeof e.need === 'string') need = [e.need];
+      else if (flag.startsWith('all:')) need = flag.slice(4).split(',').map((f) => 'flag:' + f.trim());
+      else if (flag.startsWith('boss:')) need = [];
+      else need = ['flag:' + flag];
+      gates.push({ x: e.x, y: e.y, h: Number(e.h ?? 3), w: Number(e.w ?? 1), need });
     }
     if (e.type === 'neon' || e.type === 'platform') {
       const w = Number(e.w ?? 3);
@@ -287,7 +290,8 @@ function passGrid(r: VRoom, keys: Set<Key>): Uint8Array {
     g[i] = t === T.SOLID || t === T.ICE ? 1 : t === T.SPIKE || t === T.LAVA ? 2 : t === T.WATER ? 3 : t === T.ONEWAY ? 4 : 0;
   }
   for (const gt of r.gates) {
-    if (gt.need && !keys.has(gt.need)) for (let y = gt.y; y < gt.y + gt.h; y++) if (y >= 0 && y < r.h) g[y * r.w + gt.x] = 1;
+    if (gt.need.some((k) => !keys.has(k)))
+      for (let y = gt.y; y < gt.y + gt.h; y++) for (let x = gt.x; x < gt.x + gt.w; x++) if (y >= 0 && y < r.h && x >= 0 && x < r.w) g[y * r.w + x] = 1;
   }
   return g;
 }
@@ -315,7 +319,7 @@ interface NodeRef {
 
 const ALL_MOVE: Ability[] = ['dash', 'wall', 'double', 'swim', 'hook'];
 
-export function validateWorld(rooms: readonly RoomDef[], opts: { start?: string; final?: string; debug?: boolean } = {}): ValidationReport {
+export function validateWorld(rooms: readonly RoomDef[], opts: { start?: string; final?: string; debug?: boolean; debugNode?: RegExp } = {}): ValidationReport {
   const errors: string[] = [];
   const warnings: string[] = [];
   // ── структура
@@ -443,17 +447,25 @@ export function validateWorld(rooms: readonly RoomDef[], opts: { start?: string;
     // софтлоки на этом этапе
     const saveNodes = saves.length ? graph.saveNodes(saves) : graph.startNodes(startIdx, startPos.x, startPos.y);
     const back = graph.reachTo(saveNodes);
-    let soft = 0;
+    const softBy = new Map<number, string[]>();
     for (const n of reach) {
       if (!back.has(n)) {
-        soft++;
-        if (soft <= 5) errors.push(`Софтлок: ${graph.describe(n)} (ключи: ${[...keys].join(', ') || 'нет'})`);
+        const rid = graph.roomOf(n);
+        const l = softBy.get(rid) ?? [];
+        l.push(graph.describe(n));
+        softBy.set(rid, l);
       }
     }
+    for (const [, l] of softBy) errors.push(`Софтлок [итерация ${iter}] (${l.length} точек): ${l.slice(0, 3).join("; ")} (ключи: ${[...keys].join(", ") || "нет"})`);
     if (!gained) break;
   }
   const g = graph!;
   if (opts.debug) for (const n of reach) warnings.push('node ' + g.describe(n));
+  if (opts.debugNode)
+    for (let n = 0; n < g.count; n++) {
+      const d = g.describe(n);
+      if (opts.debugNode.test(d)) warnings.push(`edges ${d} -> ${g.adj[n]!.map((m) => g.describe(m)).join(' | ')}`);
+    }
   const reachedRooms = new Set<number>();
   for (const n of reach) reachedRooms.add(g.roomOf(n));
   vrooms.forEach((r, i) => {
@@ -477,6 +489,10 @@ class Graph {
   ids = new Map<string, number>();
   refs: NodeRef[] = [];
   adj: number[][] = [];
+  /** Куда вернёт урон от шипов/пропасти (последняя твёрдая опора). */
+  home: number[] = [];
+  /** Узел-источник для назначения home новым узлам. */
+  ctx = -1;
   /** Какие тайлы «задеты» траекториями из узла (для предметов): room → Set("x,y") по узлам. */
   touched: Map<number, Set<string>>[] = [];
   count = 0;
@@ -488,6 +504,7 @@ class Graph {
       id = this.refs.length;
       this.ids.set(k, id);
       this.refs.push({ room, kind, x, y, side });
+      this.home.push(kind === 'g' || kind === 'air' || kind === 'up' || this.ctx < 0 ? id : this.home[this.ctx]!);
       this.adj.push([]);
       this.touched.push(new Map());
       this.count++;
@@ -589,7 +606,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   };
   const standable = (ri: number, x: number, y: number): boolean => {
     const r = vrooms[ri]!;
-    if (x < 0 || x >= r.w || y < 1 || y >= r.h) return false;
+    if (x < 0 || x >= r.w || y < 0 || y >= r.h) return false;
     const c0 = cellAt(ri, x, y);
     const c1 = cellAt(ri, x, y - 1);
     if (!(c0 === 0 || c0 === 4 || c0 === 3) || !(c1 === 0 || c1 === 4)) return false;
@@ -637,6 +654,13 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     }
     g.touch(n, r.room, r.x, r.y);
     g.touch(n, r.room, r.x, r.y - 1);
+    // спрыгнуть сквозь платформу (вниз + прыжок)
+    if (cellAt(r.room, r.x, r.y + 1) === 4 && r.y + 1 < vrooms[r.room]!.h) {
+      const fresh = !g.ids.has(`${r.room}|air|${r.x},${r.y + 1},0`);
+      const a = g.node(r.room, 'air', r.x, r.y + 1);
+      if (fresh) g.home[a] = n;
+      g.edge(n, a);
+    }
   }
 
   /** Проиграть шаблон из позиции (ri, sx, sy). */
@@ -645,12 +669,18 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const swim = ab.has('swim');
     let prevStep: Step | null = null;
     let shift = 0;
+    let wallGone = false;
+    g.ctx = from;
     const isBlocked = (ax0: number, ax1: number, ay0: number, ay1: number): boolean => {
       for (let y = ay0; y <= ay1; y++)
         for (let x = ax0; x <= ax1; x++) {
           const c = cellAt(ri, x, y);
           if (c === 1 || c === 2) return true;
         }
+      return false;
+    };
+    const isHazard = (ax0: number, ax1: number, ay0: number, ay1: number): boolean => {
+      for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) if (cellAt(ri, x, y) === 2) return true;
       return false;
     };
     for (const s of t.steps) {
@@ -683,7 +713,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             const px = sx0 + shift + (side > 0 ? prevStep.x1 : prevStep.x0);
             const py = sy + prevStep.y1;
             const wx = px + side;
-            if (cellAt(ri, wx, py) === 1 && cellAt(ri, wx, py - 1) === 1 && free(ri, px, py, swim) && free(ri, px, py - 1, swim)) {
+            if (py >= 1 && py < r.h && px >= 0 && px < r.w && cellAt(ri, wx, py) === 1 && cellAt(ri, wx, py - 1) === 1 && free(ri, px, py, swim) && free(ri, px, py - 1, swim)) {
               g.edge(from, g.node(ri, 'w', px, py, side));
             }
           }
@@ -695,7 +725,11 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             ok = true;
           }
         }
-        if (!ok) return;
+        if (!ok) {
+          // шипы — урон и возврат на последнюю опору
+          if (isHazard(ax0, ax1, ay0, ay1)) g.edge(from, g.home[from]!);
+          return;
+        }
       }
       // выход за край комнаты
       const pcx = sx * TILE + s.cx;
@@ -708,7 +742,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) if (cellAt(ri, x, y) === 3) water = true;
       if (water) {
         const topWater = cellAt(ri, ax0, ay0) === 3 || cellAt(ri, ax1, ay0) === 3;
-        if (swim) {
+        if (swim && topWater) {
           let wx = -1;
           let wy = -1;
           for (let y = ay0; y <= ay1 && wx < 0; y++)
@@ -721,12 +755,22 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           g.edge(from, swimNode(ri, wx, wy));
           return;
         }
-        if (topWater) return; // глубоко — опасно
+        if (topWater) {
+          // глубоко без умения плавать — утонул, возврат на опору
+          g.edge(from, g.home[from]!);
+          return;
+        }
       }
       // стена из шаблона должна существовать
-      if (s.wall !== 0) {
+      if (s.wall !== 0 && !wallGone) {
         const wx = s.wall < 0 ? ax0 - 1 : ax1 + 1;
-        if (cellAt(ri, wx, ay1) !== 1) return;
+        let has = false;
+        for (let y = ay0; y <= ay1; y++) if (cellAt(ri, wx, y) === 1) has = true;
+        if (!has) {
+          // стена кончилась: в начале — шаблон невозможен, дальше — просто падаем
+          if (prevStep === null) return;
+          wallGone = true;
+        }
       }
       for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) g.touch(from, ri, x, y);
       // крюк в полёте
@@ -763,7 +807,11 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if (dir === 'u') cy = d.y - 1;
     if (dir === 'd') cy = d.y + d.h;
     const ni = roomAt(cx, cy);
-    if (ni < 0) return;
+    if (ni < 0) {
+      // пропасть без комнаты снизу — урон и возврат
+      if (dir === 'd') g.edge(from, g.home[from]!);
+      return;
+    }
     const n = vrooms[ni]!.def;
     let lx = wx - n.x * CELL_W * TILE;
     let ly = wy - n.y * CELL_H * TILE;
@@ -775,6 +823,17 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if (dir === 'd') ly = HH / 2 + 1;
     const tx = Math.max(0, Math.min(vrooms[ni]!.w - 1, Math.floor(lx / TILE)));
     const ty = Math.max(1, Math.min(vrooms[ni]!.h - 1, Math.floor((ly + HH / 2 - 1) / TILE)));
+    // вплыли в воду соседней комнаты
+    if (ab.has('swim')) {
+      for (const yy of [ty - 1, ty]) {
+        if (cellAt(ni, tx, yy) === 3) {
+          g.edge(from, swimNode(ni, tx, yy));
+          return;
+        }
+      }
+    }
+    // вход перекрыт (закрытый люк) — как удар о потолок
+    if (dir === 'u' && (cellAt(ni, tx, ty) === 1 || cellAt(ni, tx, ty - 1) === 1)) return;
     g.edge(from, g.node(ni, dir === 'u' ? 'up' : 'air', tx, ty));
   };
 
@@ -829,7 +888,10 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           }
           for (const d of [-1, 1]) if (standable(ri, x + d, y) || standable(ri, x + d, y - 1)) g.edge(n, g.node(ri, 'g', x + d, standable(ri, x + d, y) ? y : y - 1));
           // выход из воды через край комнаты
-          if (x === 0 || x === room.w - 1 || y === room.h - 1) exitTo(n, ri, (x + 0.5) * TILE + (x === 0 ? -TILE : x === room.w - 1 ? TILE : 0), (y + 0.5) * TILE + (y === room.h - 1 ? TILE * 2 : 0), x === 0 ? 'l' : x === room.w - 1 ? 'r' : 'd');
+          if (x === 0) exitTo(n, ri, -TILE / 2, y * TILE + 4, 'l');
+          if (x === room.w - 1) exitTo(n, ri, room.w * TILE + TILE / 2, y * TILE + 4, 'r');
+          if (y === room.h - 1) exitTo(n, ri, (x + 0.5) * TILE, room.h * TILE + TILE * 2, 'd');
+          if (y === 0) exitTo(n, ri, (x + 0.5) * TILE, -TILE * 2, 'u');
         }
         break;
       }

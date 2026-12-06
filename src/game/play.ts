@@ -286,7 +286,7 @@ export class Play implements Scene, PlayerHost {
     if (dir === 'r') nx = 1;
     if (dir === 'u') {
       ny = nh - b.h - 2;
-      b.vy = Math.min(b.vy, -MOVE.jumpVel * 1.05);
+      b.vy = Math.min(b.vy, -MOVE.jumpVel * 1.25);
     }
     if (dir === 'd') ny = 1;
     const vx = b.vx;

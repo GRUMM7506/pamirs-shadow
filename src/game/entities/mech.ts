@@ -109,6 +109,7 @@ export class Gate extends Entity {
     }
   }
   isOpen(p: Play): boolean {
+    if (this.flag.startsWith('all:')) return this.flag.slice(4).split(',').every((f) => (p.save.flags[f.trim()] ?? 0) > 0);
     if (this.flag.startsWith('boss:')) return !p.lockedDoors;
     return (p.save.flags[this.flag] ?? 0) > 0;
   }
