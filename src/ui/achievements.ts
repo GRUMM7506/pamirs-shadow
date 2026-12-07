@@ -6,7 +6,7 @@ import type { Game, Scene } from '../game/game';
 import type { Play } from '../game/play';
 import { storage, type SaveData } from '../game/save';
 import { AMULETS } from '../game/amulets';
-import { completion } from '../game/completion';
+import { completion, secretsFound } from '../game/completion';
 import { FRESCO_IDS, NPCS } from '../game/lore';
 import { allRooms } from '../world/world';
 import { drawFrame, navigate, UI } from './frame';
@@ -42,6 +42,8 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'fast', name: 'Курьерская доставка', desc: 'Победить Тень быстрее двух часов.', check: (s) => beat('shadow')(s) && s.time < 2 * 3600 * 60 },
   { id: 'flawless', name: 'Танец со стражем', desc: 'Победить стража без урона.' },
   { id: 'rush', name: 'Семь печатей', desc: 'Пройти бой со стражами.' },
+  { id: 'traveller', name: 'Свой человек', desc: 'Проехать тропой чайханщиков.' },
+  { id: 'secrets', name: 'Стены слышат', desc: 'Найти все тайники.', check: (s) => secretsFound(s)[0] >= secretsFound(s)[1] },
   { id: 'ngplus', name: 'Ещё круг', desc: 'Начать Новую игру+.', check: (s) => s.ngPlus > 0 },
 ];
 

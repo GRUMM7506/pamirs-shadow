@@ -158,6 +158,16 @@ export class SavePoint extends Entity {
     this.sitting = false;
     p.player.state = 'normal';
   }
+  /** Приехал тропой чайханщиков: отдохнувший, игра сохранена здесь, но садиться заново не нужно. */
+  arrive(p: Play): void {
+    p.hp = p.save.maxHp + (amuletOn(p, 'pomegranate') ? 1 : 0);
+    p.light = p.save.lightMax;
+    p.save.room = p.def.id;
+    p.save.saveId = this.saveId;
+    p.autosave();
+    sound.sfx('save');
+    p.parts.burst(this.cx, this.y + 20, 20, '#ffd46b', 1.5, p.rng, 40, -0.02, 1, PK.GLOW);
+  }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     ctx.drawImage(chaykhanaArt(p.zone.accent), x, y - 16);
     drawSprite(ctx, 'samovar', x + 78, y + 21);

@@ -1,4 +1,4 @@
-/** Меню чайханы: амулеты, разговор, встать. */
+/** Меню чайханы: амулеты, дорога к другой чайхане, встать. */
 import { VIEW_W } from '../config';
 import { drawText } from '../gfx/font';
 import { sound } from '../audio/sound';
@@ -6,6 +6,8 @@ import type { Play } from '../game/play';
 import type { SavePoint } from '../game/entities/items';
 import { drawFrame, drawItem, navigate, UI } from './frame';
 import type { Modal } from './modal';
+import { TravelView } from './travel';
+import { travelStops } from './worldmap';
 
 export class ChaykhanaMenu implements Modal {
   done = false;
@@ -15,6 +17,8 @@ export class ChaykhanaMenu implements Modal {
   items(p: Play): string[] {
     const out = ['Отдохнуть ещё'];
     if (p.save.amulets.length > 0) out.unshift('Амулеты');
+    // дорога открывается, когда есть куда ехать
+    if (travelStops(p.save.visited).length > 1) out.push('В путь');
     out.push('Встать');
     return out;
   }
@@ -36,6 +40,10 @@ export class ChaykhanaMenu implements Modal {
           p.modal = new m.AmuletView(() => {
             p.modal = this;
           });
+        });
+      } else if (it === 'В путь') {
+        p.modal = new TravelView(p, () => {
+          p.modal = this;
         });
       } else if (it === 'Встать') {
         this.done = true;

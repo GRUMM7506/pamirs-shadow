@@ -92,6 +92,13 @@ export function roomInfos(): Map<string, RoomInfo> {
   return infos;
 }
 
+/** Куда можно доехать: чайханы в комнатах, где герой уже был. Слева направо по карте. */
+export function travelStops(visited: readonly string[]): RoomDef[] {
+  const out: RoomDef[] = [];
+  for (const info of roomInfos().values()) if (info.save && visited.includes(info.def.id)) out.push(info.def);
+  return out.sort((a, b) => a.x - b.x || a.y - b.y);
+}
+
 export function worldBounds(): { x0: number; y0: number; x1: number; y1: number } {
   let x0 = 1e9;
   let y0 = 1e9;

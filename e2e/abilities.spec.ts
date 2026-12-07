@@ -181,3 +181,21 @@ test('тайный ход: стена глуха снаружи и ломает�
   expect(up.at(-1)!.room).toBe('l_shallows');
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
+
+test('тропа чайханщиков: из чайханы в чайхану, игра сохраняется на новом месте', async ({ page }) => {
+  await go(page, 'room=v_camp&tx=5&ty=14');
+  await page.evaluate("__game.scene.save.visited.push('c_teahouse')");
+  const modal = async (): Promise<string> => (await drive(page, [['', 1]])).at(-1)!.modal;
+  await drive(page, [settle, ['up', 1], ['', 30]]);
+  await expect.poll(modal).not.toBe(''); // меню чайханы: «Отдохнуть ещё», «В путь», «Встать»
+  await drive(page, [['', 12], ['down', 1], ['', 3], ['confirm', 1], ['', 12]]);
+  // список чайхан: текущая выбрана, следующая вниз — «Сомон»
+  const f = await drive(page, [['down', 1], ['', 3], ['confirm', 1], ['', 40]]);
+  expect(f.at(-1)!.room).toBe('c_teahouse');
+  expect(f.at(-1)!.modal).toBe('');
+  expect(await page.evaluate('__game.scene.save.room')).toBe('c_teahouse');
+  // герой на ногах и может идти
+  const walk = await drive(page, [['right', 30]]);
+  expect(walk.at(-1)!.x).toBeGreaterThan(walk[0]!.x + 20);
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});

@@ -31,9 +31,10 @@ import { drawHud } from '../ui/hud';
 import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
 import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
-import { checkAchievements } from '../ui/achievements';
+import { checkAchievements, unlockAchievement } from '../ui/achievements';
 import { Npc } from './entities/npcs';
 import { ExitMark } from './entities/mech';
+import { SavePoint } from './entities/items';
 import { passKey, roomInfos } from '../ui/worldmap';
 import { amuletOn } from './amulets';
 import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from './ghost';
@@ -858,6 +859,16 @@ export class Play implements Scene, PlayerHost {
     if (a.dir === 'down') return { x: p.cx - 12 - big * 6, y: p.bottom - 4, w: 24 + big * 12, h: 24 + reach + big * 8 };
     const w = 30 + reach + (a.combo === 2 ? 6 : 0) + big * 10;
     return { x: a.facing > 0 ? p.cx + 2 : p.cx - 2 - w, y: p.y - 4 - big * 5, w, h: 26 + big * 10 };
+  }
+
+  /** Тропа чайханщиков: перенестись к чайхане, где герой уже бывал. */
+  travel(id: string): void {
+    this.modal = null;
+    this.loadRoom(id, 'save');
+    this.roomFade = 26;
+    for (const e of this.ents) if (e instanceof SavePoint) e.arrive(this);
+    this.toastMsg(`${this.def.name ?? this.zone.name}. Чай уже налит.`, '#ffd46b');
+    unlockAchievement('traveller');
   }
 
   /** Печать на ломкой стене: поддаётся только с одной стороны (тайный ход, который открывают изнутри). */

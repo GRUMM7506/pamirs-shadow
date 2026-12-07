@@ -214,6 +214,7 @@ export function installDev(game: Game): DevApi {
       else if (kind === 'fresco')
         void import('./game/entities/npcs').then((m) => import('./game/lore').then((l) => (p.modal = new m.FrescoModal(arg!, l.FRESCOES[arg!]!, true))));
       else if (kind === 'npc') void import('./game/entities/npcs').then((m) => new m.Npc(p, 0, 0, arg!).talk(p));
+      else if (kind === 'travel') void import('./ui/travel').then((m) => (p.modal = new m.TravelView(p, () => (p.modal = null))));
       else if (kind === 'pause') p.openPause();
       else if (kind === 'map') p.openMap();
       else if (kind === 'photo')

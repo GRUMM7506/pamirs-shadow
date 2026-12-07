@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { T } from '../src/engine/tilemap';
 import { parseRoom } from '../src/world/room';
 import { allRooms, getRoom } from '../src/world/world';
-import { known, passKey, roomInfos } from '../src/ui/worldmap';
+import { known, passKey, roomInfos, travelStops } from '../src/ui/worldmap';
 import { newSave } from '../src/game/save';
 import type { Play } from '../src/game/play';
 import { validateWorld } from '../src/world/validator';
@@ -105,5 +105,18 @@ describe('Тайные ходы', () => {
       const back = roomInfos().get(h.to)!;
       expect([...back.doors, ...back.hidden].some((d) => d.to === id), `${id}→${h.to}`).toBe(true);
     }
+  });
+});
+
+describe('Тропа чайханщиков', () => {
+  it('везёт только к чайханам, где герой уже был, и в порядке карты', () => {
+    expect(travelStops([])).toEqual([]);
+    expect(travelStops(['c_market', 'v_foot'])).toEqual([]);
+    expect(travelStops(['c_teahouse', 'c_market', 'v_camp', 'l_shore']).map((d) => d.id)).toEqual(['l_shore', 'v_camp', 'c_teahouse']);
+  });
+  it('чайхан в мире восемь, по одной на комнату', () => {
+    const all = travelStops(allRooms().map((r) => r.id));
+    expect(all.length).toBe(8);
+    for (const d of all) expect(parseRoom(d).ents.filter((e) => e.type === 'save').length, d.id).toBe(1);
   });
 });

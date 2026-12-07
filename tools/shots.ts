@@ -254,6 +254,15 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
+  {
+    // тропа чайханщиков: быстрый путь между чайханами, где герой уже был
+    name: '54_travel',
+    query: 'room=v_camp&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { const p = __dev.play(); p.save.visited = __dev.rooms().filter((id) => /^(c_|v_|l_|r_st|r_h|p_c|p_r|p_k)/.test(id) && !['l_aqueduct'].includes(id)); __dev.open('travel'); })()`);
+      await wait(p, 600);
+    },
+  },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 
