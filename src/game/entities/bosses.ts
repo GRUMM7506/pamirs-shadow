@@ -6,10 +6,11 @@ import { TILE } from '../../config';
 import { bossHpMul, bossPhases, bossTempo } from '../difficulty';
 import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
-import { drawText } from '../../gfx/font';
+import { drawText, type TextOpts } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
 import { makeCanvas } from '../../gfx/canvas';
-import { bakeScale } from '../../gfx/hd';
+import { bakeScale, HD } from '../../gfx/hd';
+import { drawGlow } from '../../gfx/light';
 import { crack, dashed, disc, fr, halo, line, noise, ring, rim, rows } from '../../gfx/bossfx';
 import { T } from '../../engine/tilemap';
 import type { HitKind } from '../entity';
@@ -1062,6 +1063,44 @@ const SERPENT_HEAD = [
   -14, -12, -4, -13, -15, 0, -12, -17, 3, -11, -18, 5, -10, -19, 7, -9, -20, 9, -8, -20, 10, -7, -20, 12, -6, -20, 14, -5, -20, 17, -4, -20, 19, -3, -20, 20, -2, -20, 20, -1, -19,
   20, 0, -19, 20, 1, -18, 19, 2, -18, 18, 3, -17, 17,
 ];
+/** Буква на вывеске: общий объект настроек, без нового на каждый сегмент. */
+const SEG_TXT: TextOpts = { align: 'center', color: '#ffffff', shadow: null };
+/** Ореол вывески Аждаҳо: радиус спрайта (целый) для стороны сегмента sz. */
+const SEG_GLOW_R = (sz: number): number => Math.ceil(sz * 1.15);
+const segGlowCache = new Map<string, HTMLCanvasElement[]>();
+let segGlowS = 0;
+/** Спрайт свечения вывески: мягкий ореол и повторная неоновая трубка, в полном разрешении экрана. */
+function segGlow(color: string, sz: number): HTMLCanvasElement {
+  if (segGlowS !== HD.s) {
+    segGlowS = HD.s;
+    segGlowCache.clear();
+  }
+  let arr = segGlowCache.get(color);
+  if (!arr) {
+    arr = [];
+    segGlowCache.set(color, arr);
+  }
+  const hit = arr[sz];
+  if (hit) return hit;
+  const k = HD.s;
+  const R = SEG_GLOW_R(sz);
+  const cv = makeCanvas(R * 2 * k, R * 2 * k);
+  const c = cv.getContext('2d')!;
+  c.setTransform(k, 0, 0, k, 0, 0);
+  c.globalCompositeOperation = 'lighter';
+  c.globalAlpha = 0.32;
+  drawGlow(c, color, R, R, sz * 1.15);
+  c.globalAlpha = 0.45;
+  c.fillStyle = color;
+  const L = R - (sz >> 1);
+  c.fillRect(L + 1, L, sz - 2, 1);
+  c.fillRect(L + 1, L + sz - 1, sz - 2, 1);
+  c.fillRect(L, L + 1, 1, sz - 2);
+  c.fillRect(L + sz - 1, L + 1, 1, sz - 2);
+  arr[sz] = cv;
+  return cv;
+}
+
 /** Нижняя челюсть Аждаҳо. */
 const SERPENT_JAW = [4, -16, 16, 5, -16, 16, 6, -15, 15, 7, -14, 13, 8, -13, 10, 9, -11, 5];
 
@@ -1318,7 +1357,8 @@ export class Serpent extends Boss {
         line(ctx, cx0 + 3, T + 6, cx0 + 1, T + sz - 3);
       }
       const letter = this.letters[(this.letters.length - 1 - i + this.letters.length * 4) % this.letters.length]!;
-      drawText(ctx, letter, sx, sy - 5, { align: 'center', color: W ? '#ffffff' : on ? c : '#4a3050', shadow: null });
+      SEG_TXT.color = W ? '#ffffff' : on ? c : '#4a3050';
+      drawText(ctx, letter, sx, sy - 5, SEG_TXT);
       // кронштейн снизу
       ctx.fillStyle = '#4a3a60';
       ctx.fillRect(sx - 1, T + sz + 1, 3, 1);
@@ -1462,14 +1502,10 @@ export class Serpent extends Boss {
       const sz = this.segSize(i);
       // под головой вывеска не светится сквозь неё
       if (Math.abs(sx - hx) < 26 && Math.abs(sy - hy) < 20) continue;
-      halo(ctx, c, sx, sy, sz * 1.15, 0.32);
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = c;
-      const h2 = sz >> 1;
-      ctx.fillRect(sx - h2 + 1, sy - h2, sz - 2, 1);
-      ctx.fillRect(sx - h2 + 1, sy - h2 + sz - 1, sz - 2, 1);
-      ctx.fillRect(sx - h2, sy - h2 + 1, 1, sz - 2);
-      ctx.fillRect(sx - h2 + sz - 1, sy - h2 + 1, 1, sz - 2);
+      // ореол и повторная трубка — один готовый спрайт на цвет и размер
+      const R = SEG_GLOW_R(sz);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(segGlow(c, sz), sx - R, sy - R, R * 2, R * 2);
     }
     const pink = this.phase === 3 ? '#ff2a5a' : '#ff3d8b';
     const W = this.white;
@@ -2326,6 +2362,40 @@ export class Nahang extends Boss {
     const t = this.animT;
     const hx = this.colAt(cx, 0);
     const hy = cy + this.wave(0);
+    // собственный подсвет поверх воды: толща красит всё в одну бирюзу — возвращаем тёмную спину,
+    // светлое брюхо и контур, а приманка тёплым светом обводит рыло и загривок
+    if (!this.white) {
+      ctx.globalCompositeOperation = 'source-over';
+      const back = this.phase === 3 ? '#1a1a2a' : '#071c24';
+      for (let i = 0; i <= NAHANG_L; i++) {
+        const k = i / NAHANG_L;
+        const xx = this.colAt(cx, k);
+        const hh = Math.round(this.half(k));
+        const yy = cy + this.wave(k);
+        const b = Math.round(hh * 0.4);
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = '#010608';
+        ctx.fillRect(xx, yy - hh - 1, 1, 1);
+        ctx.fillRect(xx, yy + hh, 1, 1);
+        ctx.fillStyle = back;
+        ctx.fillRect(xx, yy - hh, 1, Math.round(hh * 0.5));
+        ctx.globalAlpha = 0.45;
+        ctx.fillStyle = '#d8fff4';
+        ctx.fillRect(xx, yy + b, 1, hh - b);
+      }
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = '#071c24';
+      fr(ctx, f, hx, -15, hy - 7, 17, 3);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = '#fff6b0';
+      for (let i = 0; i <= NAHANG_L * 0.45; i++) {
+        const k = i / NAHANG_L;
+        ctx.globalAlpha = 0.55 * (1 - k / 0.45);
+        ctx.fillRect(this.colAt(cx, k), cy + this.wave(k) - Math.round(this.half(k)), 1, 1);
+      }
+      ctx.globalAlpha = 0.6;
+      fr(ctx, f, hx, -15, hy - 8, 19, 1);
+    }
     // огоньки боковой линии: волна света бежит от головы к хвосту
     const dot = this.phase === 3 ? '#ff4a6a' : '#5ef0e0';
     for (let i = 0; i <= NAHANG_L; i += 6) {
@@ -3144,9 +3214,31 @@ export class DarkHeart extends Boss {
     }
     const a = this.alpha;
     if (!this.seen(p)) {
-      // глаза во тьме горят поверх тьмы
+      // во тьме его выдают только глаза, стук сердца и пылинки, что кружат вокруг —
+      // ровно столько, чтобы на тусклом экране было ясно, где он, но не как он выглядит
+      const c = this.windup > 0 ? '#ff3d8b' : '#a88cff';
       const ex = x + 6 + 7 + Math.round(Math.sin(t * 0.02) * 1);
-      if (t % 160 > 5) halo(ctx, this.windup > 0 ? '#ff3d8b' : '#a88cff', ex, y + 6 + 6, 7, 0.55 * a);
+      if (t % 160 > 5) {
+        halo(ctx, c, ex, y + 6 + 6, 9, 0.6 * a);
+        ctx.globalAlpha = 0.9 * a;
+        ctx.fillStyle = c;
+        ctx.fillRect(ex - 4, y + 12, 3, 1);
+        ctx.fillRect(ex + 2, y + 12, 3, 1);
+        ctx.fillRect(ex - 3, y + 13, 1, 1);
+        ctx.fillRect(ex + 3, y + 13, 1, 1);
+      }
+      const bt = t % 50;
+      const beat = bt < 4 ? 1 : bt < 11 && bt >= 8 ? 0.6 : 0;
+      ctx.globalAlpha = (0.1 + beat * 0.18) * a;
+      ctx.fillStyle = '#a88cff';
+      ring(ctx, cx, cy, 13 + beat * 2, 28);
+      ctx.fillStyle = '#d8c8ff';
+      for (let i = 0; i < 5; i++) {
+        const ang = t * (0.03 + i * 0.006) + i * 1.26;
+        const d = 15 + Math.sin(t * 0.05 + i * 2) * 3;
+        ctx.globalAlpha = (0.35 + 0.3 * Math.sin(t * 0.1 + i)) * a;
+        ctx.fillRect(Math.round(cx + Math.cos(ang) * d), Math.round(cy + Math.sin(ang) * d * 0.8), 1, 1);
+      }
       return;
     }
     // аура тьмы: фиолетовое свечение, бьётся с сердцем
@@ -3722,15 +3814,50 @@ function greatShadow(): NonNullable<typeof gsBake> {
       c.fillStyle = '#07030c';
       path(c, 0);
       c.fill();
-      // снежные гребни на плечах-хребтах
-      c.fillStyle = '#ffd0e4';
-      c.globalAlpha = 0.35;
+      // снежные шапки на плечах-хребтах: от вершины вниз по обоим склонам, рваный нижний край,
+      // теневая сторона темнее; потом — пара языков снега в ложбинах
       for (let i = 0; i < SHADOW_PEAKS.length; i += 2) {
+        const px = SHADOW_PEAKS[i]!;
+        const py = SHADOW_PEAKS[i + 1]!;
+        let j = 0;
+        while (j < P.length && (P[j] !== px || P[j + 1] !== py)) j += 2;
+        const lx = P[j - 2]!;
+        const ly = P[j - 1]!;
+        const rx = P[j + 2]!;
+        const ry = P[j + 3]!;
+        const depth = 7 + (i % 4);
+        // точка на склоне на глубине d ниже вершины
+        const onL = (d: number): number => px + ((lx - px) * d) / Math.max(1, ly - py);
+        const onR = (d: number): number => px + ((rx - px) * d) / Math.max(1, ry - py);
         for (const s of SIDES) {
-          const x = GS_OX + s * SHADOW_PEAKS[i]!;
-          const y = GS_OY + SHADOW_PEAKS[i + 1]!;
-          c.fillRect(x - 1, y, 3, 1);
-          c.fillRect(x - (s > 0 ? 2 : -1), y + 1, 2, 1);
+          for (let d = 0; d <= depth; d++) {
+            const a = onL(d);
+            const b = onR(d);
+            const x0 = Math.min(a, b);
+            const x1 = Math.max(a, b);
+            // рваный край: нижние строки — зубцами
+            const cut = d > depth - 3 ? noise(i * 31 + d, s) * (x1 - x0) * 0.6 : 0;
+            const w = Math.max(1, Math.round(x1 - x0 - cut));
+            const xs = GS_OX + s * (s > 0 ? x0 : x0 + w);
+            c.globalAlpha = 0.9;
+            c.fillStyle = '#e8d4e4';
+            c.fillRect(Math.round(xs), GS_OY + py + d, w, 1);
+            // теневая сторона (к центру арены)
+            c.fillStyle = '#9a7a96';
+            const sh = Math.max(1, Math.round(w * 0.35));
+            c.fillRect(Math.round(s > 0 ? GS_OX + x0 : GS_OX - x0 - sh), GS_OY + py + d, sh, 1);
+          }
+          // искра на самой вершине
+          c.fillStyle = '#ffffff';
+          c.fillRect(GS_OX + s * px - (s > 0 ? 0 : 1), GS_OY + py, 1, 1);
+          // языки снега ниже по склону
+          c.fillStyle = '#c8b0c4';
+          c.globalAlpha = 0.6;
+          for (let k = 0; k < 3; k++) {
+            const d = depth + 2 + k * 3;
+            const x = s > 0 ? onR(d) - 1 - k : onL(d) + k;
+            c.fillRect(Math.round(GS_OX + s * x) - (s > 0 ? 0 : 1), GS_OY + py + d, 1, 2);
+          }
         }
       }
       // пустота под капюшоном
@@ -3758,6 +3885,14 @@ function greatShadow(): NonNullable<typeof gsBake> {
   return gsBake;
 }
 const SHADE_POSE = { run: 0, crouch: 0 };
+/** Кисти двойника в жесте, «вперёд = f» от плеча: передняя (ax, ay) и задняя (bx, by; 99 — висит вдоль тела). */
+const GEST = { ax: 0, ay: 0, bx: 99, by: 0 };
+function gest(ax: number, ay: number, bx = 99, by = 0): void {
+  GEST.ax = ax;
+  GEST.ay = ay;
+  GEST.bx = bx;
+  GEST.by = by;
+}
 
 // ─────────────────────────────────────────────────────────────
 // 7. Тень Памира — тёмный двойник героя с его же умениями.
@@ -3908,6 +4043,67 @@ export class Shadow extends Boss {
     S.crouch = this.windup > 0 && !air ? 2 : air ? (this.vy > 3 ? 0 : 2) : this.state === 4 ? 1 : 0;
     return S;
   }
+  /**
+   * Жесты приёмов: руки двойника поверх силуэта. Замах читается заранее — рука уходит назад,
+   * в выстреле вытянута с отдачей, в прыжке вскинута, в дожде искр обе руки к небу.
+   */
+  private gesture(ctx: CanvasRenderingContext2D, cx: number, foot: number, crouch: number, rimC: string): void {
+    const T = this.stateT;
+    const wind = this.windup > 0;
+    const G = gest;
+    switch (this.state) {
+      case 1:
+        if (wind) G(-5, 3);
+        else if (T < 34) G(8, 0);
+        else if (this.phase >= 2 && T < 46) G(7, -2);
+        else return;
+        break;
+      case 2:
+        if (wind) G(-3, 5, -5, 4);
+        else if (this.vy < 0) G(2, -9, -3, -8);
+        else G(4, 6, -3, 6);
+        break;
+      case 3:
+        if (wind) G(1, 1);
+        else G(T >= 22 && (T - 22) % 9 < 3 ? 5 : 8, -1);
+        break;
+      case 4:
+        G(5, 8);
+        break;
+      case 5:
+        if (T < 34) G(6, -5, -6, -4);
+        else G(8, -1, -5, -6);
+        break;
+      case 6:
+        if (wind) G(6, -5, -5, -5);
+        else G(6, -11, -5, -11);
+        break;
+      case 7:
+        G(8, -3, -7, 1);
+        break;
+      default:
+        return;
+    }
+    const { ax, ay, bx, by } = GEST;
+    const f = this.facing;
+    const sy = foot - 22 + crouch + 10;
+    const W = this.white;
+    for (let arm = 0; arm < 2; arm++) {
+      const hx = arm ? bx : ax;
+      if (hx === 99) continue;
+      const hy = arm ? by : ay;
+      const x0 = cx + f * (arm ? -2 : 2);
+      const x1 = cx + f * hx;
+      const y1 = sy + hy;
+      ctx.fillStyle = W ? '#ffffff' : rimC;
+      line(ctx, x0 - 1, sy - 1, x1 - 1, y1 - 1, 3);
+      ctx.fillStyle = W ? '#ffffff' : '#0a0612';
+      line(ctx, x0, sy, x1, y1, 1);
+      // кисть
+      ctx.fillStyle = W ? '#ffffff' : rimC;
+      ctx.fillRect(x1 - 1, y1 - 1, 2, 2);
+    }
+  }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     this.mark(x, y);
     const ox = x - this.x;
@@ -3938,7 +4134,9 @@ export class Shadow extends Boss {
       drawShade(ctx, cx - d, foot, f, t, S.run, '#ff3d8b', '#ff3d8b', false, S.crouch);
     }
     ctx.globalAlpha = 1;
-    drawShade(ctx, cx, foot, f, t, S.run, this.phase === 3 ? '#ff7ab0' : '#ff3d8b', '#0a0612', this.white, S.crouch);
+    const rimC = this.phase === 3 ? '#ff7ab0' : '#ff3d8b';
+    drawShade(ctx, cx, foot, f, t, S.run, rimC, '#0a0612', this.white, S.crouch);
+    this.gesture(ctx, cx, foot, S.crouch, rimC);
     // обратный фонарь у пояса: гасит свет вокруг
     const lx = f > 0 ? cx - 6 : cx + 5;
     const ly = foot - 10 + S.crouch + Math.round(Math.sin(t * 0.12));

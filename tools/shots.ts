@@ -1110,7 +1110,28 @@ const SHOTS: Shot[] = [
   npcMoved('npc_m_baliqchi_pier', 'l_pier', 18, 10, ['nahang']),
   npcMoved('npc_m_alpinist_star', 'p_star', 7, 14, ['leopard']),
   npcMoved('npc_m_bolo_camp', 'p_camp', 22, 14, ['dark']),
+  barFill('boss_bar_fill', false, 14),
+  barFill('boss_bar_fill_phone', true, 14),
+  barFill('boss_bar_full_phone', true, 60),
+  { ...intro('boss_intro_phone', 'h_throne', 110), phone: true, run: async (p) => (await touchOn(p), await intro('', 'h_throne', 110).run(p)) },
 ];
+
+/** Полоса стража наливается после интро: кадры гоняются с отрисовкой каждого, как в игре. */
+function barFill(name: string, phone: boolean, after: number): Shot {
+  return {
+    name,
+    query: 'room=c_boss&ab=all',
+    phone,
+    run: async (p) => {
+      if (phone) await touchOn(p);
+      await p.evaluate(`(() => { __loop.stop(); __dev.tp('c_boss', 20, 14); const p = __dev.play(); p.banner = null;
+        let seen = false, n = 0;
+        for (let i = 0; i < 600; i++) { __dev.drive([['', 1]]); __game.render(1); if (p.bossIntro) seen = true; else if (seen && ++n >= ${after}) break; }
+        p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  };
+}
 
 /** Набор сцен одного стража: [суффикс, состояние, кадров, подготовка]. */
 function bossSet(boss: string, room: string, list: [string, number, number, string?][]): Shot[] {
