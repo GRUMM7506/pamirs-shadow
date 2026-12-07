@@ -27,8 +27,11 @@ function resize(): void {
   const dpr = window.devicePixelRatio || 1;
   const pw = window.innerWidth * dpr;
   const ph = window.innerHeight * dpr;
-  let scale = Math.floor(Math.min(pw / VIEW_W, ph / VIEW_H));
-  if (scale < 1) scale = Math.min(pw / VIEW_W, ph / VIEW_H);
+  const fit = Math.min(pw / VIEW_W, ph / VIEW_H);
+  // целый масштаб — идеально ровные пиксели; но если он съедает больше 15% экрана
+  // (телефоны, ноутбуки 1366×768), лучше заполнить экран дробным
+  let scale = Math.floor(fit);
+  if (scale < 1 || scale / fit < 0.85) scale = fit;
   const cw = (VIEW_W * scale) / dpr;
   const ch = (VIEW_H * scale) / dpr;
   canvas.style.width = `${cw}px`;

@@ -9,3 +9,5 @@ shots/q*.png
 shots/quick*.png
 __pycache__/
 .play-profile/
+launcher/phone-qr.png
+launcher/phone-qr-web.png
