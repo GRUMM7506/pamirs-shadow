@@ -94,6 +94,7 @@ export const LAKE: RoomDef[] = [
       '##############################',
     ],
     ents: [
+      { type: 'merchant', x: 14, y: 10, shop: 'lake' },
       { type: 'npc', x: 7, y: 10, id: 'kampir' },
       { type: 'npc', x: 22, y: 10, id: 'bolo' },
     ],

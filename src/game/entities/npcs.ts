@@ -9,6 +9,7 @@ import { Entity } from '../entity';
 import type { Play } from '../play';
 import { FRESCOES, NPCS, SONG, songCount, type FrescoDef, type Gift, type NpcDef, type Talk } from '../lore';
 import { prompt } from './items';
+import { SHOPS } from '../amulets';
 import { drawFrame, UI } from '../../ui/frame';
 import type { Modal } from '../../ui/modal';
 
@@ -374,8 +375,13 @@ export class Fresco extends Entity {
 
 // ─────────── Торговец ───────────
 export class Merchant extends Npc {
-  constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 'merchant');
+  constructor(
+    p: Play,
+    tx: number,
+    ty: number,
+    readonly shop = 'city',
+  ) {
+    super(p, tx, ty, SHOPS[shop]?.keeper ?? 'merchant');
     this.label = 'Торговать';
   }
   override talk(p: Play): void {
@@ -383,19 +389,20 @@ export class Merchant extends Npc {
     p.input.consume();
     sound.sfx('menu');
     void Promise.all([registerCast(), import('../../ui/shop')]).then(([, m]) => {
-      p.modal = new m.ShopModal();
+      p.modal = new m.ShopModal(this.shop);
     });
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     // прилавок с коврами
     ctx.fillStyle = '#5a3418';
     ctx.fillRect(x - 22, y + 14, 60, 12);
-    ctx.fillStyle = '#a82a3a';
+    const sd = SHOPS[this.shop] ?? SHOPS.city!;
+    ctx.fillStyle = sd.cloth;
     ctx.fillRect(x - 22, y + 14, 60, 4);
     ctx.fillStyle = '#ffd27a';
     for (let i = 0; i < 60; i += 5) ctx.fillRect(x - 22 + i, y + 16, 2, 1);
     // навес
-    ctx.fillStyle = '#2a3d8a';
+    ctx.fillStyle = sd.awning;
     ctx.fillRect(x - 26, y - 20, 68, 4);
     ctx.fillStyle = '#ffd46b';
     for (let i = 0; i < 68; i += 8) ctx.fillRect(x - 26 + i, y - 16, 4, 3);

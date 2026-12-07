@@ -19,6 +19,8 @@ export interface PlayerHost {
   wind(): number;
   /** Течение реки в точке. */
   current(x: number, y: number): number;
+  /** Надет ли амулет, меняющий движение (например, 'updash'). */
+  perk?(id: string): boolean;
   event(e: PlayerEvent, x: number, y: number, dir?: number): void;
 }
 
@@ -59,6 +61,8 @@ export class Player {
   wallStick = 0;
   hookTarget: { x: number; y: number } | null = null;
   hookT = 0;
+  /** Текущий рывок — вверх (амулет «Восходящий поток»). */
+  dashUp = false;
   /** Точки, пройденные в этой цепочке: пока идёт отсчёт, следующий бросок их пропускает (иначе цепочка топчется на месте). */
   private hookUsed: { x: number; y: number }[] = [];
   private hookLastT = 0;
@@ -208,9 +212,11 @@ export class Player {
         if (this.wallDir !== 0 && !this.onGround && ix === 0) this.dashDir = -this.wallDir;
         this.facing = this.dashDir;
         this.state = 'dash';
-        this.dashT = MOVE.dashFrames;
+        // «вверх» + рывок с амулетом — рывок вверх; он всегда тратится до приземления
+        this.dashUp = inp.down('up') && !!h.perk?.('updash');
+        this.dashT = this.dashUp ? MOVE.upDashFrames : MOVE.dashFrames;
         this.stateT = 0;
-        this.dashAvail = this.onGround;
+        this.dashAvail = this.onGround && !this.dashUp;
         this.dashCd = MOVE.dashCooldown;
         b.vy = 0;
         this.squashX = 1.3;
@@ -484,6 +490,20 @@ export class Player {
   private updateDash(h: PlayerHost): void {
     const b = this.body;
     this.dashT--;
+    if (this.dashUp) {
+      b.vx = 0;
+      b.vy = -MOVE.upDashSpeed;
+      if (this.animT % 2 === 0) h.event('step', this.cx, this.bottom, 0);
+      const bump = b.moveY(h.map, b.vy);
+      if (bump || this.dashT <= 0) {
+        this.state = 'normal';
+        this.stateT = 0;
+        this.dashUp = false;
+        b.vy = bump ? 0 : -MOVE.upDashEnd;
+        this.jumpHeld = false;
+      }
+      return;
+    }
     b.vx = this.dashDir * MOVE.dashSpeed;
     b.vy = 0;
     if (this.animT % 2 === 0) h.event('step', this.cx, this.cy, -this.dashDir);
@@ -609,7 +629,7 @@ export class Player {
     // поза удара держится, пока идёт замах (раньше её сразу перебивал бег или покой)
     if (this.attackLock > 0 && this.state !== 'hurt' && (this.anim.startsWith('hero_atk') || this.anim === 'hero_cast')) return;
     let a = 'hero_idle';
-    if (this.state === 'dash') a = 'hero_dash';
+    if (this.state === 'dash') a = this.dashUp ? 'hero_jump' : 'hero_dash';
     else if (this.state === 'hook') a = 'hero_hook';
     else if (this.state === 'hurt' && this.stateT < 14) a = 'hero_hurt';
     else if (this.inWater && !this.wading && h.has('swim')) a = 'hero_swim';

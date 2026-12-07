@@ -255,6 +255,7 @@ export const RUINS: RoomDef[] = [
       '#############....###########################################',
     ],
     ents: [
+      { type: 'merchant', x: 41, y: 14, shop: 'ruins' },
       { type: 'npc', x: 6, y: 14, id: 'sogdian' },
     ],
   },

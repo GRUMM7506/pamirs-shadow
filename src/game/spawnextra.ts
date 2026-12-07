@@ -18,7 +18,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'fresco':
       return new Fresco(p, def.x, def.y, String(def.id));
     case 'merchant':
-      return new Merchant(p, def.x, def.y);
+      return new Merchant(p, def.x, def.y, typeof def.shop === 'string' ? def.shop : 'city');
     default:
       return null;
   }

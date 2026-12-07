@@ -1,10 +1,10 @@
-/** Лавка Мирзо: амулеты и ячейки за монеты. */
+/** Лавка: амулеты и ячейки за монеты. У каждого торговца свой товар (SHOPS). */
 import { lastTap } from './taps';
 import { VIEW_H, VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
-import { AMULETS } from '../game/amulets';
+import { AMULETS, SHOPS, type ShopDef } from '../game/amulets';
 import { drawFrame, drawItem, navigate, UI } from './frame';
 import type { Modal } from './modal';
 import { getPortrait } from '../gfx/portraits';
@@ -19,33 +19,37 @@ interface Ware {
   buy: (p: Play) => void;
 }
 
-const GREET = ['Заходи! Всё настоящее. Почти.', 'Скидок нет. Есть улыбка.', 'Это амулет. Он работает. Проверено на мне.'];
-
-export function wares(): Ware[] {
-  const out: Ware[] = AMULETS.map((a) => ({
-    id: a.id,
-    name: a.name,
-    desc: `${a.desc} Ячеек: ${a.slots}.`,
-    cost: a.cost,
-    color: a.color,
-    sold: (p: Play) => p.save.amulets.includes(a.id),
-    buy: (p: Play) => {
-      p.save.amulets.push(a.id);
-    },
-  }));
-  for (let i = 0; i < 2; i++) {
-    out.push({
-      id: 'slot' + i,
-      name: i === 0 ? 'Шёлковый шнурок' : 'Золотой шнурок',
-      desc: 'Ещё одна ячейка для амулетов.',
-      cost: 140 + i * 120,
-      color: '#ffd46b',
-      sold: (p: Play) => !!p.save.flags['shop:slot' + i],
-      buy: (p: Play) => {
-        p.save.flags['shop:slot' + i] = 1;
-        p.save.slotsMax++;
-      },
-    });
+export function wares(shop = 'city'): Ware[] {
+  const out: Ware[] = [];
+  for (const id of SHOPS[shop]!.stock) {
+    const a = AMULETS.find((x) => x.id === id);
+    if (a) {
+      out.push({
+        id: a.id,
+        name: a.name,
+        desc: `${a.desc} Ячеек: ${a.slots}.`,
+        cost: a.cost,
+        color: a.color,
+        sold: (p: Play) => p.save.amulets.includes(a.id),
+        buy: (p: Play) => {
+          p.save.amulets.push(a.id);
+        },
+      });
+    } else {
+      const i = id === 'slot0' ? 0 : 1;
+      out.push({
+        id: 'slot' + i,
+        name: i === 0 ? 'Шёлковый шнурок' : 'Золотой шнурок',
+        desc: 'Ещё одна ячейка для амулетов.',
+        cost: 140 + i * 120,
+        color: '#ffd46b',
+        sold: (p: Play) => !!p.save.flags['shop:slot' + i],
+        buy: (p: Play) => {
+          p.save.flags['shop:slot' + i] = 1;
+          p.save.slotsMax++;
+        },
+      });
+    }
   }
   return out;
 }
@@ -56,9 +60,12 @@ export class ShopModal implements Modal {
   scroll = 0;
   t = 0;
   say: string;
-  list = wares();
-  constructor() {
-    this.say = GREET[Math.floor(Math.random() * GREET.length)]!;
+  readonly def: ShopDef;
+  list: Ware[];
+  constructor(readonly shop = 'city') {
+    this.def = SHOPS[shop] ?? SHOPS.city!;
+    this.list = wares(SHOPS[shop] ? shop : 'city');
+    this.say = this.def.greet[Math.floor(Math.random() * this.def.greet.length)]!;
   }
   update(p: Play): void {
     this.t++;
@@ -76,15 +83,15 @@ export class ShopModal implements Modal {
       const w = this.list[this.sel]!;
       if (w.sold(p)) {
         sound.sfx('deny');
-        this.say = 'Это уже твоё. Второе не продам — жадность.';
+        this.say = this.def.sold;
       } else if (p.save.coins < w.cost) {
         sound.sfx('deny');
-        this.say = 'Монет маловато. Приходи, когда разбогатеешь.';
+        this.say = this.def.poor;
       } else {
         p.save.coins -= w.cost;
         w.buy(p);
         sound.sfx('chest');
-        this.say = 'Отличный выбор! Носи с гордостью. Надеть можно в чайхане.';
+        this.say = this.def.thanks;
         p.autosave();
       }
     } else if (inp.pressed('back') || inp.pressed('pause')) {
@@ -99,7 +106,7 @@ export class ShopModal implements Modal {
     const y = 18;
     const w = VIEW_W - 48;
     const h = VIEW_H - 36;
-    drawFrame(ctx, x, y, w, h, 'Лавка Мирзо');
+    drawFrame(ctx, x, y, w, h, this.def.title);
     drawText(ctx, `Монеты: ${p.save.coins}`, x + w - 14, y + 9, { align: 'right', color: '#ffe9a8' });
     const vis = this.list.slice(this.scroll, this.scroll + 9);
     vis.forEach((it, i) => {
@@ -120,7 +127,7 @@ export class ShopModal implements Modal {
     drawText(ctx, cur.name, rx, y + 26, { color: UI.sel });
     wrapText(cur.desc, w - 240).forEach((l, i) => drawText(ctx, l, rx, y + 40 + i * 11));
     // торговец говорит
-    const face = getPortrait('merchant');
+    const face = getPortrait(this.def.keeper);
     const by = y + h - 70;
     if (face) ctx.drawImage(face, rx, by, 48, 48);
     wrapText(this.say, w - 240 - 56).forEach((l, i) => drawText(ctx, l, rx + 54, by + 4 + i * 11, { color: '#ffb05a' }));

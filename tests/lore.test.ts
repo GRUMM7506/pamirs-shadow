@@ -6,7 +6,7 @@ import { T } from '../src/engine/tilemap';
 import { newSave } from '../src/game/save';
 import { BOSS_IDS, completion, secretsFound } from '../src/game/completion';
 import { ABILITIES } from '../src/game/player';
-import { AMULETS } from '../src/game/amulets';
+import { AMULETS, SHOPS } from '../src/game/amulets';
 
 const ents = allRooms().flatMap((r) => parseRoom(r).ents.map((e) => ({ ...e, room: r.id }) as { type: string; x: number; y: number; room: string; id?: unknown }));
 
@@ -29,7 +29,7 @@ describe('лор', () => {
   it('у каждого NPC в каждом состоянии есть хотя бы одна реплика', () => {
     const s = newSave();
     for (const [id, d] of Object.entries(NPCS)) {
-      if (id === 'merchant') continue;
+      if (Object.values(SHOPS).some((sh) => sh.keeper === id)) continue; // продавцы говорят в лавке
       expect(d.talks.some((t) => t.when(s)) || d.idle.length > 0, id).toBe(true);
     }
   });

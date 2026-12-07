@@ -8,6 +8,7 @@ import { T } from '../../engine/tilemap';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import { dropCoins, Shot } from './items';
+import { amuletOn } from '../amulets';
 
 export abstract class Enemy extends Entity {
   hp = 3;
@@ -94,7 +95,7 @@ export abstract class Enemy extends Entity {
     if (this.anim) p.corpse(this.frame(), this.cx, this.y + this.h, this.facing > 0, Math.sign(this.vx));
     p.parts.burst(this.cx, this.cy, 18, '#140a22', 2.5, p.rng, 30, 0.02, 2);
     p.parts.burst(this.cx, this.cy, 10, '#ff3d8b', 2, p.rng, 24, 0, 1, PK.GLOW);
-    dropCoins(p, this.cx, this.cy, this.coins);
+    dropCoins(p, this.cx, this.cy, Math.ceil(this.coins * (amuletOn(p, 'purse') ? 1.5 : 1)));
     p.gainLight(0.25);
     p.shake(2, 8);
     p.hitstop = Math.max(p.hitstop, 5);

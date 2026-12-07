@@ -304,3 +304,28 @@ describe('Крюк', () => {
     });
   }
 });
+
+describe('Рывок вверх', () => {
+  it('с амулетом «вверх + рывок» поднимает на 2.5–3.5 тайла и тратится до приземления', () => {
+    const { p, h, floor } = setup(['dash']);
+    h.perks = ['updash'];
+    const top = apex(p, h, 40, (f) => mask('up') | (f === 0 || f === 12 ? mask('dash') : 0));
+    const height = floor - MOVE.hitboxH - top;
+    expect(height).toBeGreaterThan(40);
+    expect(height).toBeLessThan(56);
+    expect(h.events.filter((e) => e === 'dash').length).toBe(1);
+  });
+  it('прыжок и рывок вверх вместе — выше шести тайлов', () => {
+    const { p, h, floor } = setup(['dash']);
+    h.perks = ['updash'];
+    const top = apex(p, h, 60, (f) => mask('jump', 'up') | (f === 14 ? mask('dash') : 0));
+    expect(floor - MOVE.hitboxH - top).toBeGreaterThan(96);
+  });
+  it('без амулета «вверх + рывок» — обычный рывок вбок', () => {
+    const { p, h, floor } = setup(['dash']);
+    const x0 = p.x;
+    const top = apex(p, h, 30, (f) => mask('up') | (f === 0 ? mask('dash') : 0));
+    expect(floor - MOVE.hitboxH - top).toBe(0);
+    expect(Math.abs(p.x - x0)).toBeGreaterThan(40);
+  });
+});

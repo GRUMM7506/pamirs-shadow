@@ -35,6 +35,10 @@ export const MOVE = {
   dashFrames: 11,
   dashCooldown: 18,
   dashEndSpeed: 2.4,
+  /** Рывок вверх (амулет): короче обычного, в конце остаётся немного подъёма. */
+  upDashSpeed: 5.2,
+  upDashFrames: 8,
+  upDashEnd: 2.2,
 
   wallSlideMax: 1.4,
   wallJumpVx: 2.3,

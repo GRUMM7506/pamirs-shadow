@@ -210,7 +210,7 @@ export function installDev(game: Game): DevApi {
       } else if (kind === 'achievements') {
         void import('./ui/achievements').then((m) => game.setScene(new m.AchievementsScene(game)));
       } else if (!p) return;
-      else if (kind === 'shop') void import('./ui/shop').then((m) => (p.modal = new m.ShopModal()));
+      else if (kind === 'shop') void import('./ui/shop').then((m) => (p.modal = new m.ShopModal(arg ?? 'city')));
       else if (kind === 'fresco')
         void import('./game/entities/npcs').then((m) => import('./game/lore').then((l) => (p.modal = new m.FrescoModal(arg!, l.FRESCOES[arg!]!, true))));
       else if (kind === 'npc') void import('./game/entities/npcs').then((m) => new m.Npc(p, 0, 0, arg!).talk(p));

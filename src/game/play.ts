@@ -165,6 +165,9 @@ export class Play implements Scene, PlayerHost {
   has(a: Ability): boolean {
     return this.save.abilities.includes(a);
   }
+  perk(id: string): boolean {
+    return amuletOn(this, id);
+  }
   anchors(): { x: number; y: number; active: boolean }[] {
     const out: { x: number; y: number; active: boolean }[] = [];
     for (const e of this.ents) if ((e as unknown as { anchor?: boolean }).anchor) out.push({ x: e.cx, y: e.cy, active: true });
@@ -633,7 +636,7 @@ export class Play implements Scene, PlayerHost {
       sound.sfx('swing', 1 + combo * 0.12);
     }
     // выпад: удар, нажатый прямо в рывке (не из буфера) — длинный укол по ходу движения
-    if (p.state === 'dash' && inp.pressed('attack') && !this.attack) {
+    if (p.state === 'dash' && !p.dashUp && inp.pressed('attack') && !this.attack) {
       this.attackBuf = 0;
       this.attack = { t: 0, dir: 'side', combo: 1, facing: p.dashDir, hit: new Set(), pogoDone: false, kind: 'thrust' };
       this.attackCd = 20;
@@ -1342,7 +1345,8 @@ export class Play implements Scene, PlayerHost {
     if (p.state === 'dash' || p.state === 'hook') {
       ctx.globalAlpha = 0.35;
       for (let i = 1; i <= 3; i++) {
-        drawFrame(ctx, frame, x - (p.state === 'dash' ? p.dashDir : p.facing) * i * 7, y, p.facing < 0, true);
+        if (p.state === 'dash' && p.dashUp) drawFrame(ctx, frame, x, y + i * 7, p.facing < 0, true);
+        else drawFrame(ctx, frame, x - (p.state === 'dash' ? p.dashDir : p.facing) * i * 7, y, p.facing < 0, true);
       }
       ctx.globalAlpha = 1;
     }

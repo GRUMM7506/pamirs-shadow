@@ -145,7 +145,7 @@ export class PauseMenu implements Modal {
     }
   }
   people(p: Play): string[] {
-    return Object.keys(NPCS).filter((id) => id !== 'merchant' && NPCS[id]!.talks.some((tk) => p.save.flags['talk:' + tk.id]));
+    return Object.keys(NPCS).filter((id) => NPCS[id]!.talks.some((tk) => p.save.flags['talk:' + tk.id]));
   }
   render(ctx: CanvasRenderingContext2D, p: Play): void {
     ctx.fillStyle = 'rgba(7,4,13,0.72)';

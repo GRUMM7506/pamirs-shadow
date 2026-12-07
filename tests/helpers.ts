@@ -25,6 +25,11 @@ export class TestHost implements PlayerHost {
   wind(): number {
     return 0;
   }
+  /** Надетые амулеты, влияющие на движение. */
+  perks: string[] = [];
+  perk(id: string): boolean {
+    return this.perks.includes(id);
+  }
   /** Течение (px/кадр, ±) — одно на всю карту. */
   flow = 0;
   current(): number {

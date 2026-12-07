@@ -577,6 +577,30 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [],
     idle: [],
   },
+  m_lake: {
+    name: 'Саодат, лодочница',
+    color: '#5ef0e0',
+    pitch: 1.25,
+    face: { skin: '#c89070', hair: '#1a1020', hat: 'scarf', hatColor: '#2a8a9a', hatColor2: '#ffd46b', cloth: '#1e5f6e', cloth2: '#ffd46b', smile: true },
+    talks: [],
+    idle: [],
+  },
+  m_ruins: {
+    name: 'Вагиз, копатель',
+    color: '#e0c898',
+    pitch: 0.85,
+    face: { skin: '#b88860', hair: '#3a2a20', hat: 'hood', hatColor: '#5a4a38', beard: 'short', beardColor: '#3a2a20', cloth: '#6a5a40', cloth2: '#e0c898' },
+    talks: [],
+    idle: [],
+  },
+  m_pamir: {
+    name: 'Гулбек, караванщица',
+    color: '#bff8ff',
+    pitch: 1.1,
+    face: { skin: '#d0a080', hair: '#1a1020', hat: 'turban', hatColor: '#a82a3a', hatColor2: '#ffd46b', cloth: '#3a4a8a', cloth2: '#ff7a5a', smile: true },
+    talks: [],
+    idle: [],
+  },
 };
 
 /** Где стоит Рафик на этом этапе (комната с чайханой). Первая встреча — по данным комнаты. */

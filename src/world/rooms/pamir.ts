@@ -60,6 +60,7 @@ export const PAMIR: RoomDef[] = [
       '##############################',
     ],
     ents: [
+      { type: 'merchant', x: 14, y: 14, shop: 'pamir' },
       { type: 'save', x: 8, y: 14 },
       { type: 'npc', x: 20, y: 14, id: 'chopon' },
     ],
