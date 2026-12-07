@@ -344,7 +344,52 @@ const SHOTS: Shot[] = [
   { name: '103_transfer_warn', query: '', run: async (p) => (await p.evaluate("(async () => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); const tr = await import('/src/game/transfer.ts'); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'c_market', time: 60 * 60 * 9, visited: rooms(3) })); const b = tr.collectBundle(); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'r_court', time: 60 * 60 * 171, visited: rooms(17), abilities: ['dash', 'wall', 'hook'], bosses: ['serpent', 'dev'], maxHp: 7 })); window.__b = b; __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.mainPick('Перенос прогресса'); t.transfer.offer(window.__b); })()"), wait(p, 500)) },
   { name: '104_transfer_copy_fallback', query: '', run: async (p) => (await p.evaluate("(() => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'l_shore', time: 60 * 60 * 95, visited: rooms(17), abilities: ['dash', 'wall'] })); __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("__game.scene.mainPick('Перенос прогресса')"), await wait(p, 300), await p.evaluate("(() => { const tr = __game.scene.transfer; tr.openField('show', tr.link); })()"), wait(p, 500)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
+  // ── герой крупно: лист кадров на трёх фонах и раскадровки движений в разных зонах ──
+  { name: 'hero_sheet1', query: 'room=c_roof', run: (p) => heroSheet(p, 0) },
+  { name: 'hero_sheet2', query: 'room=c_roof', run: (p) => heroSheet(p, 50) },
+  { name: 'hero_sheet3', query: 'room=c_roof', run: (p) => heroSheet(p, 100) },
+  heroStrip('hero_run_roof', 'c_roof', 0, 0, "[['', 20]]", "[['right', 4], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['', 2], ['', 2], ['', 2], ['', 2], ['left', 2], ['left', 2], ['left', 2], ['left', 2], ['left', 3], ['left', 3], ['left', 3], ['left', 3]]"),
+  heroStrip('hero_jump_caves', 'k_chasm', 0, 0, "[['', 20]]", "[['jump', 1], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 4], ['', 6], ['', 6], ['', 6], ['', 6]]"),
+  heroStrip('hero_combo_snow', 'p_road', 0, 0, "[['', 20]]", "[['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['', 4], ['up+attack', 1], ['up', 2], ['up', 2], ['up', 3], ['', 10], ['jump', 6], ['down+attack', 2], ['down', 3]]", 80),
+  heroStrip('hero_dash_market', 'c_market', 0, 0, "[['', 20]]", "[['dash', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 50], ['attack', 4], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 30], ['', 40], ['', 40], ['', 40]]"),
 ];
+
+/** Как сцена «крупный план» видит героя: участок вокруг него, растянутый без сглаживания. */
+const CROP = `(sheet, cx0, cy0, cw, ch, zw, zh) => { const c = document.querySelector('#game'); const p = __dev.play(); const s = c.width / 480;
+  const x = (p.player.cx - p.cam.rx(1)) * s; const y = (p.player.cy - 3 - p.cam.ry(1)) * s; const w = zw * s, h = zh * s;
+  const g = sheet.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, Math.round(x - w / 2), Math.round(y - h / 2), w, h, cx0, cy0, cw, ch); }`;
+
+/** Раскадровка: прогнать кадры шагами и сложить вид героя крупно в сетку 6×4. */
+function heroStrip(name: string, room: string, tx: number, ty: number, pre: string, seq: string, zw = 44): Shot {
+  const tp = tx || ty ? `__dev.tp('${room}', ${tx}, ${ty});` : '';
+  return {
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); ${tp} const p = __dev.play(); p.save.maxHp = 14; p.hp = 14; p.banner = null; p.toast = null;
+        const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
+        const sg = sheet.getContext('2d'); sg.fillStyle = '#000'; sg.fillRect(0, 0, c.width, c.height);
+        __dev.drive(${pre}); const seq = ${seq}; const cw = c.width / 6, ch = c.height / 4;
+        seq.forEach((st, i) => { __dev.drive([st]); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 6) * cw, Math.floor(i / 6) * ch, cw - 2, ch - 2, ${zw}, ${zw * 0.818}); });
+        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
+      await wait(p, 50);
+    },
+  };
+}
+
+/** Все кадры героя на тёмном, снежном и неоновом фоне. */
+async function heroSheet(p: Page, from: number): Promise<void> {
+  await p.evaluate(`(async () => { __loop.stop(); const { getAtlas } = await import('/src/gfx/atlas.ts'); const at = getAtlas();
+    const c = document.querySelector('#game'); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+    const names = [...at.frames.keys()].filter((n) => n.startsWith('hero_')).slice(${from}, ${from} + 50);
+    const k = 3, cols = 10, cw = c.width / cols, chh = c.height / 5; const bgs = ['#0a0612', '#dfe7ef', '#3b0f4f', '#12304a'];
+    for (let r = 0; r * chh < c.height; r++) { g.fillStyle = bgs[r % bgs.length]; g.fillRect(0, r * chh, c.width, chh); }
+    g.font = '9px monospace'; g.textBaseline = 'top';
+    names.forEach((n, i) => { const f = at.get(n); const cx = (i % cols) * cw, cy = Math.floor(i / cols) * chh; const row = Math.floor(i / cols);
+      g.drawImage(at.canvas, f.x, f.y, f.w, f.h, cx + (cw - f.w * k) / 2, cy + 2, f.w * k, f.h * k);
+      g.fillStyle = row % 4 === 1 ? '#333' : '#aaa'; g.fillText(n.replace('hero_', ''), cx + 2, cy + chh - 11); }); })()`);
+  await wait(p, 50);
+}
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */
 function duel(name: string, room: string, tx: number, ty: number, walk: string, state: number, frames: number): Shot {

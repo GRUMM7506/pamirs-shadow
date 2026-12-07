@@ -79,8 +79,11 @@ export class Ribbon {
     }
   }
 
-  /** Лента с тёмной обводкой и тенью по нижней кромке. */
-  render(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number, color: string, shade: string, outline: string): void {
+  /**
+   * Лента с тёмной обводкой и тенью по нижней кромке. accent — поперечные полосы, как на атласе
+   * (таджикская ткань с переливом): по ним видно, как шарф перекручивается и полощется.
+   */
+  render(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number, color: string, shade: string, outline: string, accent?: string): void {
     const { n, rx, ry } = this;
     for (let i = 0; i < n; i++) {
       rx[i] = this.ox[i]! + (this.x[i]! - this.ox[i]!) * a - camX;
@@ -97,6 +100,28 @@ export class Ribbon {
     this.shape(ctx, 0, 0.55);
     ctx.fillStyle = color;
     ctx.fill();
+    if (accent) this.bands(ctx, accent);
+  }
+
+  /** Поперечные полосы атласа на нескольких узлах. */
+  private bands(ctx: CanvasRenderingContext2D, color: string): void {
+    const { n, rx, ry } = this;
+    ctx.beginPath();
+    for (let i = 2; i < n - 1; i += 2) {
+      const tx = rx[i + 1]! - rx[i - 1]!;
+      const ty = ry[i + 1]! - ry[i - 1]!;
+      const d = Math.hypot(tx, ty) || 1;
+      const k = i / (n - 1);
+      const w = (this.w0 + (this.w1 - this.w0) * k) * 0.5 * 0.9;
+      const nx = (ty / d) * w;
+      const ny = (-tx / d) * w;
+      // зубец: полоса чуть наискось — так выглядит переход цвета на атласе
+      ctx.moveTo(rx[i]! + nx, ry[i]! + ny);
+      ctx.lineTo(rx[i]! - nx + (tx / d) * 0.8, ry[i]! - ny + (ty / d) * 0.8);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
   }
 
   private shape(ctx: CanvasRenderingContext2D, grow: number, inset: number): void {
