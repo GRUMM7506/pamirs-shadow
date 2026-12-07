@@ -49,18 +49,17 @@ export function flick(t: number, seed: number): number {
 }
 
 /** Готовые спрайты нужного размера: в кадре кладутся пиксель в пиксель, без растяжения. */
-const sized = new Map<string, HTMLCanvasElement>();
+// цвет → размер → спрайт: поиск без склейки строк (сотни вызовов за кадр не мусорят в памяти)
+const sized = { c: new Map<string, Map<number, HTMLCanvasElement>>(), g: new Map<string, Map<number, HTMLCanvasElement>>() };
+const order: [Map<number, HTMLCanvasElement>, number][] = [];
 function sprite(kind: 'c' | 'g', color: string, size: number): HTMLCanvasElement {
-  const key = kind + color + size;
-  let c = sized.get(key);
+  let bySize = sized[kind].get(color);
+  if (!bySize) sized[kind].set(color, (bySize = new Map()));
+  let c = bySize.get(size);
   if (c) return c;
-  if (sized.size > 900) {
+  if (order.length > 900) {
     // вытесняем самые старые, а не всё разом: иначе при многих цветах кэш пересоздаётся каждый кадр
-    let n = 300;
-    for (const k of sized.keys()) {
-      sized.delete(k);
-      if (--n <= 0) break;
-    }
+    for (const [m, k] of order.splice(0, 300)) m.delete(k);
   }
   c = makeCanvas(size, size);
   const ctx = c.getContext('2d')!;
@@ -83,7 +82,8 @@ function sprite(kind: 'c' | 'g', color: string, size: number): HTMLCanvasElement
   }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  sized.set(key, c);
+  bySize.set(size, c);
+  order.push([bySize, size]);
   return c;
 }
 

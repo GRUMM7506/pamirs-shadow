@@ -1240,8 +1240,8 @@ export class Play implements Scene, PlayerHost {
     switch (w) {
       case 'rain': {
         // три плана: дальний мелкий и редкий ближний крупный; капля гаснет о первую же крышу и даёт брызги.
-        // В грозу капель вдвое больше и ветер косит их сильнее.
-        const n = 3 + Math.round(storm * 3);
+        // В грозу капель больше и ветер косит их сильнее.
+        const n = 3 + Math.round(storm * 2);
         for (let i = 0; i < n; i++) {
           const near = v.chance(0.22);
           const x = cx + v.range(-20, VIEW_W + 70);
