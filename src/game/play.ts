@@ -11,6 +11,7 @@ import { LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
 import { bakeRoom, type RoomLayers } from '../gfx/tiles';
 import { getPost } from '../gfx/post';
+import { drawFog, drawForeground, drawShafts, getAtmos, type Atmos } from '../gfx/atmos';
 import { sound } from '../audio/sound';
 import { CELL_H, CELL_W, parseRoom, type ParsedRoom, type RoomDef } from '../world/room';
 import { getRoom, roomAtCell } from '../world/world';
@@ -52,12 +53,20 @@ export class Play implements Scene, PlayerHost {
   map!: Tilemap;
   layers!: RoomLayers;
   bg!: Background;
+  atmos!: Atmos;
+  /** Есть ли у комнаты потолок/пол — для силуэтов переднего плана. */
+  hasCeil = false;
+  moteColor = '#ffffff';
+  /** Самая частая высота пола (px) — для тумана и силуэтов; 0 — пола нет. */
+  floorY = 0;
   ents: Entity[] = [];
   player = new Player();
   cam = new Camera();
   parts = new Particles();
   lightLayer = new LightLayer();
   rng = new Rng(777);
+  /** Случайность для чистой косметики. */
+  vrng = new Rng(4242);
   hp = 5;
   light = 3;
   hitstop = 0;
@@ -232,6 +241,9 @@ export class Play implements Scene, PlayerHost {
     }
     this.layers = bakeRoom(this.map, def.zone, back, def.x * 31 + def.y * 17);
     this.bg = getBackground(def.zone);
+    this.atmos = getAtmos(def.zone);
+    this.moteColor = mix(this.zone.accent, '#ffffff', 0.5);
+    this.measureRoom();
     this.ents = [];
     this.attack = null;
     this.bossActive = null;
@@ -286,6 +298,27 @@ export class Play implements Scene, PlayerHost {
     // арена непобеждённого стража — тишина до пробуждения
     if (def.boss && !this.save.flags['boss:' + def.boss]) sound.music(null);
     else sound.music(def.boss ? this.zone.music : (def.music ?? this.zone.music));
+  }
+
+  /** Потолок и линия пола: нижняя поверхность в каждом столбце, берём самую частую. */
+  private measureRoom(): void {
+    const m = this.map;
+    let top = 0;
+    const votes = new Map<number, number>();
+    for (let x = 0; x < m.w; x++) {
+      if (m.data[x] === T.SOLID) top++;
+      for (let y = m.h - 1; y > 0; y--) {
+        if (m.data[y * m.w + x] === T.SOLID && m.data[(y - 1) * m.w + x] !== T.SOLID) {
+          votes.set(y, (votes.get(y) ?? 0) + 1);
+          break;
+        }
+      }
+    }
+    this.hasCeil = top > m.w * 0.5;
+    let best = 0;
+    let bestN = 0;
+    for (const [y, n] of votes) if (n > bestN || (n === bestN && y > best)) [best, bestN] = [y, n];
+    this.floorY = bestN > m.w * 0.3 ? best * TILE : 0;
   }
 
   /** Финал: после победы над Тенью — титры и концовка. */
@@ -855,6 +888,10 @@ export class Play implements Scene, PlayerHost {
     const r = this.rng;
     const cx = this.cam.x;
     const cy = this.cam.y;
+    // пылинки в воздухе: медленно плывут и мерцают — пространство кажется глубже
+    // (отдельный генератор: косметика не сдвигает игровую случайность и реплеи)
+    const v = this.vrng;
+    if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(0, VIEW_H), v.range(-0.12, 0.12), v.range(-0.1, 0.05), 320, this.moteColor, 1, 0, PK.GLOW, 1);
     if (this.def.indoor && w !== 'embers') return;
     switch (w) {
       case 'rain':
@@ -931,6 +968,7 @@ export class Play implements Scene, PlayerHost {
     }
     this.renderLiquids(ctx, camX, camY);
     blitLayer(ctx, this.layers.front, camX, camY);
+    drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     if (this.layers.fake) {
       ctx.globalAlpha = this.fakeAlpha;
       blitLayer(ctx, this.layers.fake, camX, camY);
@@ -949,6 +987,9 @@ export class Play implements Scene, PlayerHost {
     this.liquidLights();
     L.render(ctx, camX, camY, this.time);
     this.parts.render(ctx, camX, camY, true);
+    const shaft = (this.def.dark ?? this.zone.dark) > 0.6 ? 0 : this.def.indoor ? 0.5 : 0.9;
+    drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
+    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil);
     this.renderImpacts(ctx, camX, camY);
     this.renderFocus(ctx, camX, camY);
 

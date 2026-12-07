@@ -108,7 +108,7 @@ function solidTile(zid: ZoneId, mask: number, inner: number, v: number, depth: n
   const z = ZONES[zid];
   const p = new Pix(TILE, TILE);
   const seed = zid.length * 101 + 7;
-  const dk = [1, 0.82, 0.66, 0.52][Math.min(3, depth)]!;
+  const dk = [1, 0.8, 0.58, 0.4, 0.27, 0.18][Math.min(5, depth)]!;
   const pal = z.rock.map((col) => mix('#000000', col, dk));
   for (let y = 0; y < TILE; y++)
     for (let x = 0; x < TILE; x++) {
@@ -352,9 +352,9 @@ function depthMap(map: Tilemap, solidAt: (x: number, y: number) => boolean): Uin
         d[y * map.w + x] = 0;
         continue;
       }
-      let best = 4;
-      for (let r = 1; r <= 3 && best === 4; r++) {
-        for (let j = -r; j <= r && best === 4; j++)
+      let best = 6;
+      for (let r = 1; r <= 5 && best === 6; r++) {
+        for (let j = -r; j <= r && best === 6; j++)
           for (let i = -r; i <= r; i++) {
             const xx = x + i;
             const yy = y + j;
