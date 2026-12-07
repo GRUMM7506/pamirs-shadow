@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
 import { launch, newPage, startServer } from './browser';
 
 type Perf = { avg: number; p95: number; max: number; frames: number; ents: number; parts: number };
-type Dev = { tp(id: string): void; give(...a: string[]): void; autoplay(s: number | null): void; perf(n: number): Perf; rooms(): string[] };
+type Dev = { tp(id: string): void; arena(id: string): void; give(...a: string[]): void; autoplay(s: number | null): void; perf(n: number): Perf; rooms(): string[] };
 
 const ev = <T>(page: Page, fn: string): Promise<T> => page.evaluate(fn) as Promise<T>;
 
@@ -19,6 +19,33 @@ async function measure(page: Page, id: string, warm: number, ms: number): Promis
   const frames = Math.round((ms / 1000) * 60);
   await page.waitForTimeout(ms);
   return ev<Perf>(page, `window.__dev.perf(${frames})`);
+}
+
+type BossState = { awake: boolean; phase: number; hp: number; maxHp: number; dying: boolean };
+/**
+ * Бой стража: герой ставится внутрь арены (как при входе в неё), страж будится сразу и без интро —
+ * иначе случайный ввод мог так и не довести героя до середины арены (так было на p_peak с Барсом),
+ * и замер мерил спящего стража. Здоровье стража — четверть: меряем последнюю фазу.
+ */
+async function measureBoss(page: Page, id: string, warm: number, ms: number): Promise<{ p: Perf; b: BossState | null }> {
+  await ev(
+    page,
+    `(() => { window.__dev.arena(${JSON.stringify(id)}); const p = window.__dev.play(); p.banner = null;
+      const b = p.ents.find((e) => 'bossId' in e && !e.dead); if (b && !b.awake) b.wake(p);
+      // худший случай — последняя фаза: больше всего снарядов и эффектов (у Тени встаёт великая Тень)
+      if (b) (b.introT = 0), (b.hp = Math.ceil(b.maxHp * 0.25)); p.bossIntro = null; window.__dev.autoplay(${id.length * 7 + 1});
+      // случайный ввод быстро гибнет у сильных стражей, и комната перезагружается без боя: держим героя живым
+      window.__benchHeal = setInterval(() => { const q = window.__dev.play(); if (q && q.hp < 3) q.hp = 3; }, 100); return 0; })()`,
+  );
+  await page.waitForTimeout(warm);
+  const frames = Math.round((ms / 1000) * 60);
+  await page.waitForTimeout(ms);
+  const p = await ev<Perf>(page, `window.__dev.perf(${frames})`);
+  const b = await ev<BossState | null>(
+    page,
+    `(() => { clearInterval(window.__benchHeal); const b = window.__dev.play().bossActive; return b ? { awake: b.awake, phase: b.phase, hp: b.hp, maxHp: b.maxHp, dying: b.dyingT > 0 } : null; })()`,
+  );
+  return { p, b };
 }
 
 const quick = process.argv.includes('--quick');
@@ -52,10 +79,11 @@ try {
   }
   // бои со стражами — больше снарядов и частиц
   const bossRes: { id: string; p: Perf }[] = [];
-  for (const id of ['c_boss', 'k_boss', 'p_peak', 'h_throne']) {
-    const p = await measure(page, id, 2500, 5000);
+  for (const id of ['c_boss', 'v_bridge', 'l_deep', 'r_boss', 'k_boss', 'p_peak', 'h_throne']) {
+    const { p, b } = await measureBoss(page, id, 2500, 5000);
     bossRes.push({ id, p });
-    console.log(`бой ${id.padEnd(9)} среднее ${p.avg.toFixed(2)} мс, p95 ${p.p95.toFixed(2)} мс, частиц ${p.parts}`);
+    const st = !b ? 'стража нет!' : !b.awake ? 'страж спит!' : b.dying ? 'страж гибнет' : `фаза ${b.phase}, ${b.hp}/${b.maxHp}`;
+    console.log(`бой ${id.padEnd(9)} среднее ${p.avg.toFixed(2)} мс, p95 ${p.p95.toFixed(2)} мс, частиц ${p.parts} (${st})`);
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const ok = res.every((r) => r.p.avg < 12) && bossRes.every((r) => r.p.avg < 12);
