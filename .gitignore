@@ -8,3 +8,4 @@ shots/*.tmp.png
 shots/q*.png
 shots/quick*.png
 __pycache__/
+.play-profile/
