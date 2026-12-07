@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { drum, ksPluck, renderSfx, SFX } from '../src/audio/synth';
-import { buildSong, TRACKS } from '../src/audio/music';
+import { buildSong, musicianBar, TRACKS } from '../src/audio/music';
 import { SCENES } from '../src/audio/ambience';
 import { ZONES } from '../src/world/zones';
 import { loudness, RECIPES, renderRecipe, surfaceOf, type Surface } from '../src/audio/sfxlib';
@@ -136,6 +136,36 @@ describe('аудио', () => {
     expect(snow.some((v, i) => Math.abs(v - (brick[i] ?? 0)) > 1e-3)).toBe(true);
     expect(surfaceOf('pamir', 'granite')).toBe('snow');
     expect(surfaceOf('city', 'brick')).toBe('brick');
+  });
+  it('повтор песни звучит иначе, но с той же темой', () => {
+    for (const id of Object.keys(TRACKS)) {
+      const a = buildSong(id, 0)!;
+      const b = buildSong(id, 1)!;
+      expect(b.steps, id).toBe(a.steps);
+      const sig = (s: typeof a): string => s.events.map((e) => `${e.inst}${e.step}:${e.midi}`).join();
+      expect(sig(b), id).not.toBe(sig(a));
+      expect(buildSong(id, 2), id).toBe(a);
+    }
+  });
+  it('дутарист в чайхане играет в ладу песни и в такт', () => {
+    let seed = 7;
+    const r = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const id of ['city', 'lake', 'pamir', 'caves2', 'hisor']) {
+      const s = buildSong(id)!;
+      const basses = [...new Set(s.events.filter((e) => e.inst === 'bass').map((e) => e.midi))];
+      for (const chord of basses.length ? basses : [s.root - 24])
+        for (let bar = 0; bar < 8; bar++) {
+          const ev = musicianBar(bar, chord, s.root, s.scale, r);
+          expect(ev.length, id).toBeGreaterThan(2);
+          for (const e of ev) {
+            expect(e.step, id).toBeGreaterThanOrEqual(0);
+            expect(e.step, id).toBeLessThan(16);
+            expect(e.midi, id).toBeGreaterThanOrEqual(45);
+            expect(e.midi, id).toBeLessThanOrEqual(84);
+            expect(s.scale, `${id} ${e.midi}`).toContain((((e.midi - s.root) % 12) + 12) % 12);
+          }
+        }
+    }
   });
   it('у каждой зоны свой фон, события фона синтезируются', () => {
     for (const z of Object.keys(ZONES)) {

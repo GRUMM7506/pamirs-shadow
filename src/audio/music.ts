@@ -66,6 +66,8 @@ export interface Song {
   swing: number;
   /** Что играть после полного прохода (вторая песня зоны). */
   next?: string;
+  /** Лад: интервалы от тоники (для музыканта в чайхане). */
+  scale: number[];
 }
 
 const MODES: Record<string, number[]> = {
@@ -896,12 +898,17 @@ const RIFFS: Record<'A' | 'a' | 'B', string[]> = {
 
 const cache = new Map<string, Song>();
 
-export function buildSong(id: string): Song | null {
-  const hit = cache.get(id);
+/**
+ * Собрать песню. pass — номер проигрыша: тема та же, а орнаменты, второй голос,
+ * колокольчики и сбивки каждый раз свои (кэшируются два варианта на трек).
+ */
+export function buildSong(id: string, pass = 0): Song | null {
+  const key = id + '#' + (pass % 2);
+  const hit = cache.get(key);
   if (hit) return hit;
   const t = TRACKS[id];
   if (!t) return null;
-  const r = rng(hash(id));
+  const r = rng(hash(id) + (pass % 2) * 7919);
   const mode = MODES[t.mode]!;
   const progB = t.progB ?? [t.prog[2]!, t.prog[3]!, t.prog[0]!, t.prog[3]!];
   const motif = t.theme ?? id;
@@ -931,7 +938,8 @@ export function buildSong(id: string): Song | null {
     );
   };
   const melLayer: Layer = t.lead ? 'lead' : 'calm';
-  const melOct = VOICE_OCT[t.melody];
+  // второй проигрыш песни зоны: первое проведение темы отдаём второму голосу — другой тембр
+  const second = pass % 2 === 1 && !drive && !!t.counter && t.counter !== t.melody;
   let bar0 = 0;
   let counterD = 4;
 
@@ -1139,21 +1147,22 @@ export function buildSong(id: string): Song | null {
       // мелодия
       if (sec === 'A' || busy) {
         const inBar = theme.filter((n) => n.s >= (b % 8) * 16 && n.s < (b % 8) * 16 + 16);
+        const mInst: Voice = second && sec === 'A' ? t.counter! : t.melody;
         for (const n of inBar) {
           const at = base + n.s - (b % 8) * 16;
-          const midi = degree(t.root + melOct, mode, n.d);
+          const midi = degree(t.root + VOICE_OCT[mInst], mode, n.d);
           const shape = 0.62 + 0.18 * Math.sin((n.s / 128) * Math.PI);
           const vel = shape + (n.s % 4 === 0 ? 0.08 : 0);
-          if (PLUCKS.has(t.melody) && busy && n.len >= 4) {
+          if (PLUCKS.has(mInst) && busy && n.len >= 4) {
             // тремоло на долгой ноте, как играют на рубабе и сантуре
             for (let k = 0; k < n.len; k++)
-              add(at + k, t.melody, melLayer, midi, 1, vel * (k % 2 ? 0.55 : 0.75));
+              add(at + k, mInst, melLayer, midi, 1, vel * (k % 2 ? 0.55 : 0.75));
           } else {
             const grace =
-              !PLUCKS.has(t.melody) && busy && n.len >= 2 && r() < 0.35
-                ? degree(t.root + melOct, mode, n.d + (n.d >= 10 ? -1 : 1))
+              !PLUCKS.has(mInst) && busy && n.len >= 2 && r() < 0.35
+                ? degree(t.root + VOICE_OCT[mInst], mode, n.d + (n.d >= 10 ? -1 : 1))
                 : undefined;
-            add(at, t.melody, melLayer, midi, n.len, vel, grace);
+            add(at, mInst, melLayer, midi, n.len, mInst === t.melody ? vel : vel * 0.9, grace);
             if (drive && busy) add(at, t.melody, melLayer, midi - 12, n.len, vel * 0.55);
           }
         }
@@ -1190,10 +1199,79 @@ export function buildSong(id: string): Song | null {
     space: t.space ?? 0.3,
     drive,
     root: t.root,
+    scale: mode,
     // дойра «качает»: нечётные шестнадцатые чуть позже; у электроники и стражей — ровно
     swing: drive || t.drums === 'electro' ? 0 : t.drums === 'none' ? 0.06 : 0.12,
   };
   if (t.next) song.next = t.next;
-  cache.set(id, song);
+  cache.set(key, song);
   return song;
+}
+
+// ───────────── музыкант в чайхане ─────────────
+
+const STRUMS = ['X..xX.x.X..xX.x.', 'X.x.x.X.X.x.xx..', 'X..x..x.X..x.xx.'];
+const LICKS = [
+  [0, 2, 3, 4, 6, 8, 12],
+  [0, 3, 4, 6, 8, 10, 12],
+  [0, 1, 2, 4, 8, 10, 12],
+  [0, 2, 4, 6, 7, 8, 12],
+];
+
+/**
+ * Такт дутариста, который сидит в чайхане и подыгрывает музыке зоны:
+ * два такта бой по двум струнам (тон аккорда и квинта), потом короткий наигрыш по ладу.
+ * chord — текущий бас зоны (MIDI), tonic и scale — лад песни. Шаги 0..15.
+ */
+export function musicianBar(
+  bar: number,
+  chord: number,
+  tonic: number,
+  scale: number[],
+  r: () => number,
+): NoteEv[] {
+  const inScale = (m: number): boolean => scale.includes((((m - tonic) % 12) + 12) % 12);
+  const low = 45 + ((((chord - 45) % 12) + 12) % 12);
+  const fifth = [7, 6, 8].map((k) => low + k).find(inScale) ?? low + 7;
+  const ev: NoteEv[] = [];
+  const add = (step: number, midi: number, len: number, vel: number): void => {
+    ev.push({ step, inst: 'dutar', layer: 'calm', midi, len, vel });
+  };
+  const phrase = bar % 4 === 1 || bar % 4 === 3;
+  if (!phrase) {
+    const pat = STRUMS[(bar >> 2) % STRUMS.length]!;
+    for (let s = 0; s < 16; s++) {
+      const c = pat[s]!;
+      if (c === 'X') {
+        add(s, low, 4, s % 8 === 0 ? 0.55 : 0.45);
+        add(s, fifth, 4, s % 8 === 0 ? 0.45 : 0.36);
+      } else if (c === 'x')
+        add(s, fifth + 5 <= low + 12 && inScale(fifth + 5) ? fifth + 5 : low + 12, 2, 0.28);
+    }
+    return ev;
+  }
+  // наигрыш: шаги по ладу от тона аккорда, в конце — снова тон аккорда
+  const ladder: number[] = [];
+  for (let m = low + 12; m <= low + 27; m++) if (inScale(m)) ladder.push(m);
+  const chordIdx = [0, 2, 4].filter((i) => i < ladder.length);
+  let i = chordIdx[Math.floor(r() * chordIdx.length)]!;
+  const rhythm = LICKS[Math.floor(r() * LICKS.length)]!;
+  add(0, low, 8, 0.4);
+  add(0, fifth, 8, 0.32);
+  for (let k = 0; k < rhythm.length; k++) {
+    const at = rhythm[k]!;
+    const last = k === rhythm.length - 1;
+    if (last) {
+      // разрешение на ближайший тон аккорда
+      i = chordIdx.reduce((a, b) => (Math.abs(b - i) < Math.abs(a - i) ? b : a), chordIdx[0]!);
+      if (bar % 4 === 3) add(at, low, 4, 0.4);
+    } else if (k > 0) {
+      const x = r();
+      i += x < 0.55 ? -1 : x < 0.85 ? 1 : x < 0.93 ? 2 : -2;
+      i = Math.max(0, Math.min(ladder.length - 1, i));
+    }
+    const len = last ? 4 : (rhythm[k + 1] ?? 16) - at;
+    add(at, ladder[i]!, len, (at % 4 === 0 ? 0.6 : 0.48) + r() * 0.06);
+  }
+  return ev;
 }
