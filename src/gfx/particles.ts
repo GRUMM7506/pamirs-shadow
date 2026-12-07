@@ -5,7 +5,8 @@ import { snap } from './hd';
 
 const N = 900;
 
-export const PK = { SQUARE: 0, GLOW: 1, STREAK: 2, LEAF: 3, RAIN: 4, SNOW: 5 } as const;
+/** FLY — светлячок: бродит зигзагами и мигает. */
+export const PK = { SQUARE: 0, GLOW: 1, STREAK: 2, LEAF: 3, RAIN: 4, SNOW: 5, FLY: 6 } as const;
 
 export class Particles {
   x = new Float32Array(N);
@@ -97,6 +98,11 @@ export class Particles {
         this.vx[i] = this.vx[i]! + Math.sin((this.life[i]! + i * 37) * (k === PK.LEAF ? 0.09 : 0.045)) * (k === PK.LEAF ? 0.03 : 0.012);
         if (k === PK.LEAF) this.vy[i] = this.vy[i]! + Math.cos((this.life[i]! + i * 37) * 0.09) * 0.012;
       }
+      if (k === PK.FLY) {
+        // светлячок: плавные петли, скорость не разгоняется
+        this.vx[i] = (this.vx[i]! + Math.sin((this.life[i]! + i * 37) * 0.05) * 0.02) * 0.985;
+        this.vy[i] = (this.vy[i]! + Math.cos((this.life[i]! + i * 53) * 0.043) * 0.018) * 0.985;
+      }
       this.vy[i] = this.vy[i]! + this.grav[i]!;
       this.vx[i] = this.vx[i]! * this.drag[i]!;
       this.vy[i] = this.vy[i]! * this.drag[i]!;
@@ -122,7 +128,7 @@ export class Particles {
     for (let i = 0; i < N; i++) {
       if (this.life[i]! <= 0) continue;
       const k = this.kind[i]!;
-      const isGlow = k === PK.GLOW;
+      const isGlow = k === PK.GLOW || k === PK.FLY;
       if (isGlow !== additive || k === PK.RAIN) continue;
       const px = snap(this.x[i]! - camX);
       const py = snap(this.y[i]! - camY);
@@ -132,8 +138,14 @@ export class Particles {
       let s = this.size[i]!;
       if (isGlow) {
         // яркое ядро + ореол; гаснет и сжимается
-        const fade = Math.min(1, t * 1.6);
-        const r = (s * 2.4 + 1.5) * (0.55 + 0.45 * t);
+        let fade = Math.min(1, t * 1.6);
+        let r = (s * 2.4 + 1.5) * (0.55 + 0.45 * t);
+        if (k === PK.FLY) {
+          // мигает: долгое свечение, короткая темнота; к концу жизни гаснет
+          const b = Math.sin((this.life[i]! + i * 29) * 0.07);
+          fade = Math.min(1, t * 4, (1 - t) * 8) * (b > -0.3 ? 0.35 + 0.65 * Math.min(1, (b + 0.3) * 2) : 0.08);
+          r = s * 2.6 + 2;
+        }
         ctx.globalAlpha = fade;
         ctx.drawImage(dot(this.colors[ci]!), px - r, py - r, r * 2, r * 2);
         continue;

@@ -27,7 +27,7 @@ const GRADE: Record<ZoneId, Grade> = {
   caves: { tint: '#f6f2ff', edge: '#0a0418', bloom: 0.55, pow: 2 },
   pamir: { tint: '#f4f7ff', edge: '#080c28', bloom: 0.38, pow: 3 },
   hisor: { tint: '#fff2ea', edge: '#240406', bloom: 0.45, pow: 2 },
-  tugai: { tint: '#fff8e6', edge: '#1a1a0a', bloom: 0.3, pow: 3 },
+  tugai: { tint: '#fff2d8', edge: '#221a08', bloom: 0.3, pow: 3 },
   asht: { tint: '#fffaf4', edge: '#3a2418', bloom: 0.2, pow: 3 },
 };
 

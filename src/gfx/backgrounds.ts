@@ -1934,7 +1934,7 @@ function build(zid: ZoneId): Background {
       fort.fires.forEach(([x, y], i) => {
         if (i % 2 === 0) sm.push(x, y - 18, 0.7 + (i % 3) * 0.15);
       });
-      F(lf, smoke(new Float32Array(sm), bakePlume('#1a0810', seed), 0.6));
+      F(lf, smoke(new Float32Array(sm), bakePlume('#6a3030', seed), 0.45));
       F(lf, flags(new Float32Array(fort.tops.flat()), '#7a1020'));
       F(lf, motes({ seed: seed + 5, n: 26, colors: ['#ffb060', '#ff7a3a'], par: 0.14, rise: 0.25, glow: 8, a: 0.6 }));
       L(ridgeLayer({ seed: seed + 2, h: 120, scale: BAKE, base: 46, amp: 22, cells: 6, ridged: 0.3, top: '#14040c', bottom: '#2a0a12', trees: { kind: 'poplar', n: 26, size: 28, color: '#10030a' }, rim: { color: '#ff7a4a', a: 0.14 } }), BAKE, 0.34, 0.16, 196, '#2a0a12');
