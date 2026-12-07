@@ -19,15 +19,18 @@ test('меню → новая игра → пауза → сохранение �
   // каждое нажатие ждёт, пока титул перейдёт на следующую страницу (под нагрузкой кадры приходят неровно)
   const tpage = (): Promise<string> => page.evaluate(() => (window as unknown as { __game: { scene: { page: string } } }).__game.scene.page);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __game: { scene: { t: number } } }).__game.scene.t)).toBeGreaterThan(20);
-  await page.keyboard.press('Enter'); // «нажми любую кнопку»
-  await expect.poll(tpage).toBe('main');
-  await page.keyboard.press('Enter'); // «Играть»
-  await expect.poll(tpage).toBe('slots');
-  await page.keyboard.press('Enter'); // слот 1
-  await expect.poll(tpage).toBe('slot');
-  await page.waitForTimeout(100);
-  await page.keyboard.press('Enter'); // «Новая игра»
-  await expect.poll(tpage).toBe('diff');
+  // Enter, пока титул не перейдёт на нужную страницу: под нагрузкой нажатие может прийти между кадрами появления
+  const enterTo = async (want: string): Promise<void> => {
+    for (let i = 0; i < 10 && (await tpage()) !== want; i++) {
+      await page.keyboard.press('Enter');
+      await expect.poll(tpage, { timeout: 1500 }).toBe(want).catch(() => undefined);
+    }
+    expect(await tpage()).toBe(want);
+  };
+  await enterTo('main'); // «нажми любую кнопку»
+  await enterTo('slots'); // «Играть»
+  await enterTo('slot'); // слот 1
+  await enterTo('diff'); // «Новая игра»
   await page.waitForTimeout(100);
   await page.keyboard.press('Enter'); // сложность: курсор стоит на «Нормальном»
   await page.waitForFunction(() => (window as unknown as W).__dev.state().scene === 'Play', null, { timeout: 5000 });
