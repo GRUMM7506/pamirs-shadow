@@ -2,7 +2,7 @@
 import type { SoundApi } from './sound';
 import { renderSfx, SFX } from './synth';
 import { buildSong, type Layer, type NoteEv, type Song } from './music';
-import { makeImpulse, PAN, Voices } from './voices';
+import { makeImpulse, makeInsert, PAN, Voices } from './voices';
 
 interface Playing {
   /** Запрошенный трек (зона); играть может его пара из цепочки `next`. */
@@ -12,6 +12,8 @@ interface Playing {
   layers: Record<Layer, GainNode>;
   /** Панорама по инструментам внутри слоя. */
   outs: Map<string, AudioNode>;
+  /** Сайдчейн: спокойный слой приседает от бочки стража. */
+  duck: GainNode;
   send: GainNode;
   rev: GainNode;
   step: number;
@@ -184,12 +186,16 @@ export class WebAudioSound implements SoundApi {
       g.connect(bus);
       return g;
     };
-    const layers = { calm: mk(), action: mk(), lead: mk() };
+    const duck = c.createGain();
+    duck.connect(bus);
+    const calm = c.createGain();
+    calm.connect(duck);
+    const layers = { calm, action: mk(), lead: mk() };
     const send = c.createGain();
     send.connect(this.delay);
     const rev = c.createGain();
     bus.connect(rev).connect(this.reverb);
-    this.playing = { name, song, bus, layers, outs: new Map(), send, rev, step: 0, next: t + 0.15 };
+    this.playing = { name, song, bus, layers, outs: new Map(), duck, send, rev, step: 0, next: t + 0.15 };
     this.applySong(this.playing, t);
     this.applyLevel(true);
   }
@@ -247,21 +253,35 @@ export class WebAudioSound implements SoundApi {
   }
 
   private note(p: Playing, e: NoteEv, t: number, stepDur: number): void {
-    const key = e.layer + e.inst;
+    const key = e.layer + e.inst + (p.song.drive ? '!' : '');
     let out = p.outs.get(key);
     if (!out) {
-      const layer = p.layers[e.layer];
-      const pan = PAN[e.inst] ?? 0;
-      if (pan !== 0 && typeof this.ctx!.createStereoPanner === 'function') {
-        const sp = this.ctx!.createStereoPanner();
-        sp.pan.value = pan;
-        sp.connect(layer);
-        out = sp;
-      } else out = layer;
+      out = routeInst(this.ctx!, e, p.layers[e.layer], p.song.drive);
       p.outs.set(key, out);
     }
+    if (e.inst === 'kick' && p.song.drive) pump(p.duck, t);
     this.voices.play(e, t, stepDur, out, p.send);
   }
+}
+
+/** Вход инструмента: цепочка эффектов (у стража) и/или панорама, дальше — слой. */
+function routeInst(c: BaseAudioContext, e: NoteEv, layer: AudioNode, drive: boolean): AudioNode {
+  const pan = PAN[e.inst] ?? 0;
+  let dest = layer;
+  if (pan !== 0 && typeof c.createStereoPanner === 'function') {
+    const sp = c.createStereoPanner();
+    sp.pan.value = pan;
+    sp.connect(layer);
+    dest = sp;
+  }
+  return (drive && makeInsert(c, e.inst, dest)) || dest;
+}
+
+/** Сайдчейн: короткое «приседание» под удар бочки, к следующему удару уже восстановилось. */
+function pump(g: GainNode, t: number): void {
+  g.gain.setValueAtTime(1, t);
+  g.gain.linearRampToValueAtTime(0.45, t + 0.008);
+  g.gain.linearRampToValueAtTime(1, t + 0.09);
 }
 
 /** Уровень сигнала на выходе (для тестов и отладки). */
@@ -308,6 +328,8 @@ export async function renderSong(id: string, sec: number, solo?: string[]): Prom
   send.connect(delay).connect(fb).connect(delay);
   delay.connect(wet).connect(bus);
   const outs = new Map<string, AudioNode>();
+  const duck = c.createGain();
+  duck.connect(bus);
   let song = first;
   let step = 0;
   let t = 0.05;
@@ -319,14 +341,13 @@ export async function renderSong(id: string, sec: number, solo?: string[]): Prom
     const sd = 60 / song.bpm / 4;
     for (const e of song.byStep[step]!) {
       if (solo && !solo.includes(e.inst)) continue;
-      let out = outs.get(e.inst);
+      const key = e.inst + (e.layer === 'calm' ? 'c' : '') + (song.drive ? '!' : '');
+      let out = outs.get(key);
       if (!out) {
-        const sp = c.createStereoPanner();
-        sp.pan.value = PAN[e.inst] ?? 0;
-        sp.connect(bus);
-        outs.set(e.inst, sp);
-        out = sp;
+        out = routeInst(c, e, e.layer === 'calm' ? duck : bus, song.drive);
+        outs.set(key, out);
       }
+      if (e.inst === 'kick' && song.drive) pump(duck, t);
       voices.play(e, t, sd, out, send);
     }
     step++;

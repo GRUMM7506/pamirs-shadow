@@ -49,7 +49,7 @@ describe('аудио', () => {
     expect(rms(0, 2000)).toBeGreaterThan(0.01);
   });
   it('барабаны дойры рендерятся', () => {
-    for (const k of ['dum', 'tak', 'jingle', 'kick', 'snare', 'hat', 'tom'] as const)
+    for (const k of ['dum', 'tak', 'jingle', 'kick', 'snare', 'hat', 'tom', 'crash', 'clap'] as const)
       expect(drum(k, 22050).length).toBeGreaterThan(100);
   });
   it('все треки собираются, детерминированы и имеют слои', () => {
@@ -96,5 +96,15 @@ describe('аудио', () => {
     };
     expect(onsets('final')).toEqual(onsets('title'));
     expect(onsets('ending')).toEqual(onsets('title'));
+  });
+  it('у стражей драйв: рифф, брасс, рок-барабаны и нарастание перед частями', () => {
+    for (const id of Object.keys(TRACKS).filter((k) => TRACKS[k]!.lead)) {
+      const s = buildSong(id)!;
+      expect(s.drive, id).toBe(true);
+      const has = (i: string): boolean => s.events.some((e) => e.inst === i);
+      for (const i of ['riff', 'brass', 'kick', 'snare', 'crash', 'riser'])
+        expect(has(i), `${id} ${i}`).toBe(true);
+    }
+    expect(buildSong('city')!.drive).toBe(false);
   });
 });

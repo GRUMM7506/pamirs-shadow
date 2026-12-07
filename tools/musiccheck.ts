@@ -6,7 +6,8 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, newPage, startServer } from './browser';
+import { createServer } from 'vite';
+import { launch, newPage } from './browser';
 import { buildSong, TRACKS } from '../src/audio/music';
 
 const args = process.argv.slice(2);
@@ -29,7 +30,13 @@ type Dev = {
   };
 };
 
-const { server, url } = await startServer();
+// без слежения за файлами: правки в соседних worktree не перезагружают страницу посреди рендера
+const server = await createServer({
+  server: { port: 5299, strictPort: false, host: '127.0.0.1', hmr: false, watch: null },
+  logLevel: 'error',
+});
+await server.listen();
+const url = server.resolvedUrls?.local[0] ?? 'http://127.0.0.1:5299/';
 const browser = await launch();
 try {
   const page = await newPage(browser);
@@ -53,6 +60,11 @@ try {
     );
   if (solo) {
     const insts = [
+      'riff',
+      'brass',
+      'crash',
+      'clap',
+      'riser',
       'rubab',
       'dutar',
       'santur',
