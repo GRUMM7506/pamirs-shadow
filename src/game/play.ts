@@ -9,6 +9,7 @@ import { drawBackground, getBackground, type Background } from '../gfx/backgroun
 import { mix } from '../gfx/canvas';
 import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
+import { flushHalos } from '../gfx/mobfx';
 import { bakeRoom, type RoomLayers } from '../gfx/tiles';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
@@ -1397,6 +1398,7 @@ export class Play implements Scene, PlayerHost {
     this.heroView.renderGlow(ctx, this, a);
     // свечение врагов поверх темноты: глаза, ядра, телеграф
     for (const e of this.ents) (e as { renderEmit?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void }).renderEmit?.(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
+    flushHalos(ctx);
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);
     const shaft = (this.def.dark ?? this.zone.dark) > 0.6 ? 0 : this.def.indoor ? 0.5 : 0.9;

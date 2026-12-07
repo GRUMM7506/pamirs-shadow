@@ -1,11 +1,10 @@
 /** Враги: 19 видов с разным поведением и читаемыми телеграфами атак. */
-import { TILE } from '../../config';
+import { TILE, VIEW_H, VIEW_W } from '../../config';
 import { animFrame, drawFrame, getAtlas, type Frame } from '../../gfx/atlas';
 import { PK } from '../../gfx/particles';
 import { cyc, mobKit, type MobKit } from '../../gfx/enemysprites';
 import type { MobFrame } from '../../gfx/mobpaint';
-import { drawDizzy, drawFlame, drawSlash, drawStreaks, drawZap, MOB_FX, mixTell, mobDeath, mobHit, mobTell, type MobFx } from '../../gfx/mobfx';
-import { drawGlow } from '../../gfx/light';
+import { drawDizzy, drawFlame, drawSlash, drawStreaks, drawZap, MOB_FX, halo, mixTell, mobDeath, mobHit, mobTell, type MobFx } from '../../gfx/mobfx';
 import { sound } from '../../audio/sound';
 import { T } from '../../engine/tilemap';
 import { Entity, type HitKind } from '../entity';
@@ -237,7 +236,7 @@ export abstract class Enemy extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     if (this.mobLook) {
-      this.renderMob(ctx, p, x, y);
+      if (!this.offscreen(x, y)) this.renderMob(ctx, p, x, y);
       return;
     }
     if (this.hidden && !this.isLit(p)) {
@@ -256,6 +255,11 @@ export abstract class Enemy extends Entity {
       ctx.fillRect(x + this.w / 2 - 1, y - 8, 2, 4);
       ctx.fillRect(x + this.w / 2 - 1, y - 3, 2, 1);
     }
+  }
+
+  /** Вне экрана (с запасом на размах, след и ореол) — не рисуем. */
+  protected offscreen(x: number, y: number): boolean {
+    return x + this.w < -56 || x > VIEW_W + 56 || y + this.h < -24 || y > VIEW_H + 72;
   }
 
   /** Белая вспышка: удар (6 кадров) и мигание замаха. */
@@ -302,7 +306,7 @@ export abstract class Enemy extends Entity {
    * телеграф атаки. Вызывается из Play.render.
    */
   renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    if (!this.mobLook || this.dead) return;
+    if (!this.mobLook || this.dead || this.offscreen(x, y)) return;
     const f = this.frame() as MobFrame;
     const kit = this.lookKit;
     const k = this.squash;
@@ -338,11 +342,7 @@ export abstract class Enemy extends Entity {
         ctx.fillRect(Math.round(ex) - 3, Math.round(ey), 2, 1);
         ctx.fillRect(Math.round(ex) + 1, Math.round(ey), 2, 1);
       }
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(1, 0.3 + dark * 0.6 + tell * 0.5);
-      drawGlow(ctx, this.windup > 0 ? mixTell(kit.eye, tell) : kit.eye, ex, ey, 5 + dark * 6 + tell * 8);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
+      halo(this.windup > 0 ? mixTell(kit.eye, tell) : kit.eye, ex, ey, 5 + dark * 6 + tell * 8, Math.min(1, 0.3 + dark * 0.6 + tell * 0.5));
     }
     if (this.windup > 0) mobTell(ctx, axp, Math.min(y, ayp - f.ay * sy) - 3, this.windup, tell);
   }

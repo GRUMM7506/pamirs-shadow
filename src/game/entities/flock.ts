@@ -6,8 +6,7 @@ import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { PK } from '../../gfx/particles';
 import { drawText } from '../../gfx/font';
-import { drawGlow } from '../../gfx/light';
-import { mobTell } from '../../gfx/mobfx';
+import { halo, mobTell } from '../../gfx/mobfx';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import { LAMB_IDS, lambCount } from '../lore';
@@ -390,11 +389,7 @@ export class Ram extends Enemy {
       const ey = y + this.h + (-8.5 + low) * 1.2;
       ctx.fillStyle = '#ff5a3a';
       ctx.fillRect(Math.round(ex) - 1, Math.round(ey), 2, 1);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.7;
-      drawGlow(ctx, '#ff5a3a', ex, ey, 6);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
+      halo('#ff5a3a', ex, ey, 6, 0.7);
     }
     if (this.windup > 0) mobTell(ctx, x + this.w / 2, y - 4, this.windup, 1 - this.windup / 34);
   }
