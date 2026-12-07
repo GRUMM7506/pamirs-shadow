@@ -2362,6 +2362,40 @@ export class Nahang extends Boss {
     const t = this.animT;
     const hx = this.colAt(cx, 0);
     const hy = cy + this.wave(0);
+    // собственный подсвет поверх воды: толща красит всё в одну бирюзу — возвращаем тёмную спину,
+    // светлое брюхо и контур, а приманка тёплым светом обводит рыло и загривок
+    if (!this.white) {
+      ctx.globalCompositeOperation = 'source-over';
+      const back = this.phase === 3 ? '#1a1a2a' : '#071c24';
+      for (let i = 0; i <= NAHANG_L; i++) {
+        const k = i / NAHANG_L;
+        const xx = this.colAt(cx, k);
+        const hh = Math.round(this.half(k));
+        const yy = cy + this.wave(k);
+        const b = Math.round(hh * 0.4);
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = '#010608';
+        ctx.fillRect(xx, yy - hh - 1, 1, 1);
+        ctx.fillRect(xx, yy + hh, 1, 1);
+        ctx.fillStyle = back;
+        ctx.fillRect(xx, yy - hh, 1, Math.round(hh * 0.5));
+        ctx.globalAlpha = 0.45;
+        ctx.fillStyle = '#d8fff4';
+        ctx.fillRect(xx, yy + b, 1, hh - b);
+      }
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = '#071c24';
+      fr(ctx, f, hx, -15, hy - 7, 17, 3);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = '#fff6b0';
+      for (let i = 0; i <= NAHANG_L * 0.45; i++) {
+        const k = i / NAHANG_L;
+        ctx.globalAlpha = 0.55 * (1 - k / 0.45);
+        ctx.fillRect(this.colAt(cx, k), cy + this.wave(k) - Math.round(this.half(k)), 1, 1);
+      }
+      ctx.globalAlpha = 0.6;
+      fr(ctx, f, hx, -15, hy - 8, 19, 1);
+    }
     // огоньки боковой линии: волна света бежит от головы к хвосту
     const dot = this.phase === 3 ? '#ff4a6a' : '#5ef0e0';
     for (let i = 0; i <= NAHANG_L; i += 6) {
@@ -3180,9 +3214,31 @@ export class DarkHeart extends Boss {
     }
     const a = this.alpha;
     if (!this.seen(p)) {
-      // глаза во тьме горят поверх тьмы
+      // во тьме его выдают только глаза, стук сердца и пылинки, что кружат вокруг —
+      // ровно столько, чтобы на тусклом экране было ясно, где он, но не как он выглядит
+      const c = this.windup > 0 ? '#ff3d8b' : '#a88cff';
       const ex = x + 6 + 7 + Math.round(Math.sin(t * 0.02) * 1);
-      if (t % 160 > 5) halo(ctx, this.windup > 0 ? '#ff3d8b' : '#a88cff', ex, y + 6 + 6, 7, 0.55 * a);
+      if (t % 160 > 5) {
+        halo(ctx, c, ex, y + 6 + 6, 9, 0.6 * a);
+        ctx.globalAlpha = 0.9 * a;
+        ctx.fillStyle = c;
+        ctx.fillRect(ex - 4, y + 12, 3, 1);
+        ctx.fillRect(ex + 2, y + 12, 3, 1);
+        ctx.fillRect(ex - 3, y + 13, 1, 1);
+        ctx.fillRect(ex + 3, y + 13, 1, 1);
+      }
+      const bt = t % 50;
+      const beat = bt < 4 ? 1 : bt < 11 && bt >= 8 ? 0.6 : 0;
+      ctx.globalAlpha = (0.1 + beat * 0.18) * a;
+      ctx.fillStyle = '#a88cff';
+      ring(ctx, cx, cy, 13 + beat * 2, 28);
+      ctx.fillStyle = '#d8c8ff';
+      for (let i = 0; i < 5; i++) {
+        const ang = t * (0.03 + i * 0.006) + i * 1.26;
+        const d = 15 + Math.sin(t * 0.05 + i * 2) * 3;
+        ctx.globalAlpha = (0.35 + 0.3 * Math.sin(t * 0.1 + i)) * a;
+        ctx.fillRect(Math.round(cx + Math.cos(ang) * d), Math.round(cy + Math.sin(ang) * d * 0.8), 1, 1);
+      }
       return;
     }
     // аура тьмы: фиолетовое свечение, бьётся с сердцем
