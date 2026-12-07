@@ -5,6 +5,67 @@ import { drawText, textWidth } from '../gfx/font';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
 import { drawRooms } from './worldmap';
+import { makeCanvas } from '../gfx/canvas';
+import { bakeScale } from '../gfx/hd';
+import { drawGlow } from '../gfx/light';
+
+let bandCv: HTMLCanvasElement | null = null;
+let bandK = 0;
+/** Тёмная полоса под надписью: к краям экрана и по вертикали растворяется, а не обрывается. */
+export function drawBand(ctx: CanvasRenderingContext2D, y: number, h: number, alpha: number, halfW = VIEW_W / 2): void {
+  const k = bakeScale();
+  if (!bandCv || bandK !== k) {
+    bandK = k;
+    bandCv = makeCanvas(256 * k, 64 * k);
+    const c = bandCv.getContext('2d')!;
+    const g = c.createLinearGradient(0, 0, 256 * k, 0);
+    g.addColorStop(0, 'rgba(5,2,10,0)');
+    g.addColorStop(0.3, 'rgba(5,2,10,0.82)');
+    g.addColorStop(0.7, 'rgba(5,2,10,0.82)');
+    g.addColorStop(1, 'rgba(5,2,10,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256 * k, 64 * k);
+    const v = c.createLinearGradient(0, 0, 0, 64 * k);
+    v.addColorStop(0, 'rgba(0,0,0,1)');
+    v.addColorStop(0.22, 'rgba(0,0,0,0)');
+    v.addColorStop(0.78, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(0,0,0,1)');
+    c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = v;
+    c.fillRect(0, 0, 256 * k, 64 * k);
+  }
+  const a0 = ctx.globalAlpha;
+  ctx.globalAlpha = a0 * alpha;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(bandCv, VIEW_W / 2 - halfW, y, halfW * 2, h);
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalAlpha = a0;
+}
+
+/** Орнамент-линия: расходится от центра, ромб посередине, точки на концах. */
+export function drawRule(ctx: CanvasRenderingContext2D, y: number, half: number, color: string): void {
+  if (half < 2) return;
+  const cx = VIEW_W / 2;
+  ctx.fillStyle = color;
+  const a0 = ctx.globalAlpha;
+  ctx.fillRect(cx - half, y, half - 5, 1);
+  ctx.fillRect(cx + 6, y, half - 5, 1);
+  // ромб
+  ctx.fillRect(cx, y - 2, 1, 5);
+  ctx.fillRect(cx - 1, y - 1, 3, 3);
+  ctx.fillRect(cx - 2, y, 5, 1);
+  ctx.fillRect(cx - half - 3, y, 1, 1);
+  ctx.fillRect(cx + half + 3, y, 1, 1);
+  ctx.globalAlpha = a0 * 0.35;
+  ctx.fillRect(cx - half * 1.3, y, half * 0.3 - 5, 1);
+  ctx.fillRect(cx + half + 5, y, half * 0.3 - 5, 1);
+  ctx.globalAlpha = a0;
+}
+
+const ease = (k: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+
+/** Память HUD: прошлые значения, чтобы сердце «лопалось», а не просто гасло. */
+const mem = { hp: -1, maxHp: 0, popI: -1, popT: 0, gain: false, light: 0, lightT: 0 };
 
 export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
   const s = p.save;
@@ -14,18 +75,54 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
     ctx.save();
     ctx.scale(sc, sc);
   }
-  // сердца
+  // сердца: потерянное вспыхивает и гаснет, вернувшееся — подпрыгивает
+  if (mem.hp < 0 || mem.maxHp !== s.maxHp) {
+    mem.hp = p.hp;
+    mem.maxHp = s.maxHp;
+  }
+  if (p.hp !== mem.hp) {
+    mem.gain = p.hp > mem.hp;
+    mem.popI = mem.gain ? p.hp - 1 : p.hp;
+    mem.popT = 22;
+    mem.hp = p.hp;
+  }
+  if (mem.popT > 0) mem.popT--;
+  const low = p.hp === 1 && s.maxHp > 1;
   for (let i = 0; i < s.maxHp; i++) {
     const full = p.hp >= i + 1;
-    drawSprite(ctx, full ? 'ui_heart' : 'ui_heart_empty', 8 + i * 10, 8);
+    const hx = 8 + i * 10;
+    let hy = 8;
+    const pop = mem.popT > 0 && i === mem.popI ? mem.popT / 22 : 0;
+    if (pop > 0 && mem.gain) hy -= Math.round(Math.sin(pop * Math.PI) * 3);
+    // последнее сердце бьётся
+    if (low && i === 0 && p.time % 72 < 8) hy -= 1;
+    drawSprite(ctx, full ? 'ui_heart' : 'ui_heart_empty', hx, hy);
+    if (pop > 0) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = pop;
+      drawGlow(ctx, mem.gain ? '#ffd0e0' : '#ff3d6b', hx + 4, hy + 4, 6 + (1 - pop) * (mem.gain ? 6 : 12));
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
   }
-  // свет
+  // свет: полный заряд мягко светится
+  if (p.light > mem.light + 0.001) mem.lightT = 14;
+  mem.light = p.light;
+  if (mem.lightT > 0) mem.lightT--;
   for (let i = 0; i < s.lightMax; i++) {
     const v = p.light - i;
-    drawSprite(ctx, v >= 1 ? 'ui_orb' : 'ui_orb_empty', 8 + i * 9, 20);
+    const ox = 8 + i * 9;
+    if (v >= 1) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.35 + 0.1 * Math.sin(p.time * 0.08 + i) + (mem.lightT / 14) * 0.4;
+      drawGlow(ctx, '#ffc24a', ox + 3.5, 23.5, 7);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    drawSprite(ctx, v >= 1 ? 'ui_orb' : 'ui_orb_empty', ox, 20);
     if (v > 0 && v < 1) {
       ctx.globalAlpha = v;
-      drawSprite(ctx, 'ui_orb', 8 + i * 9, 20);
+      drawSprite(ctx, 'ui_orb', ox, 20);
       ctx.globalAlpha = 1;
     }
   }
@@ -40,18 +137,19 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
     drawText(ctx, `${formatTime(f)}.${String(cs).padStart(2, '0')}`, VIEW_W - 8, st.minimap ? 50 : 8, { align: 'right', color: '#9aff9a' });
   }
 
-  // баннер зоны
+  // баннер зоны: полоса растворяется к краям, орнамент расходится от центра, название всплывает
   if (p.banner && !p.bossIntro) {
     const t = p.banner.t;
     const a = t < 30 ? t / 30 : t > 200 ? (240 - t) / 40 : 1;
     ctx.globalAlpha = Math.max(0, a);
     const w = textWidth(p.banner.title, 2);
-    ctx.fillStyle = 'rgba(7,4,13,0.6)';
-    ctx.fillRect(VIEW_W / 2 - w / 2 - 16, 54, w + 32, 44);
-    ctx.fillStyle = p.zone.accent;
-    ctx.fillRect(VIEW_W / 2 - w / 2 - 16, 54, w + 32, 1);
-    ctx.fillRect(VIEW_W / 2 - w / 2 - 16, 97, w + 32, 1);
-    drawText(ctx, p.banner.title, VIEW_W / 2, 60, { align: 'center', scale: 2, color: '#f4ecd8' });
+    const half = (w / 2 + 26) * ease(t / 45);
+    drawBand(ctx, 44, 64, 0.9, Math.min(VIEW_W / 2, w / 2 + 110));
+    drawRule(ctx, 55, half, p.zone.accent);
+    drawRule(ctx, 97, half, p.zone.accent);
+    const rise = Math.round((1 - ease(t / 35)) * 5);
+    drawText(ctx, p.banner.title, VIEW_W / 2, 62 + rise, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
+    ctx.globalAlpha = Math.max(0, a) * ease((t - 20) / 30);
     drawText(ctx, p.banner.sub, VIEW_W / 2, 84, { align: 'center', color: p.zone.accent });
     ctx.globalAlpha = 1;
   }
@@ -62,11 +160,10 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
     const a = t < 10 ? t / 10 : t > 150 ? (180 - t) / 30 : 1;
     ctx.globalAlpha = Math.max(0, a);
     const w = textWidth(p.toast.text);
-    ctx.fillStyle = 'rgba(7,4,13,0.75)';
     // сверху по центру: не закрывает пол арены и героя
     const ty = 12;
-    ctx.fillRect(VIEW_W / 2 - w / 2 - 8, ty, w + 16, 17);
-    drawText(ctx, p.toast.text, VIEW_W / 2, ty + 3, { align: 'center', color: p.toast.color });
+    drawBand(ctx, ty - 5, 27, 1, w / 2 + 46);
+    drawText(ctx, p.toast.text, VIEW_W / 2, ty + 3, { align: 'center', color: p.toast.color, outline: '#05020a' });
     ctx.globalAlpha = 1;
   }
 }
@@ -91,16 +188,10 @@ function drawVictory(ctx: CanvasRenderingContext2D, p: Play): void {
   const y = 92;
   const open = Math.min(1, t / 30);
   const half = Math.round(150 * (1 - Math.pow(1 - open, 3)));
-  ctx.globalAlpha = a * 0.6;
-  ctx.fillStyle = '#05020a';
-  ctx.fillRect(0, y - 6, VIEW_W, 52);
   ctx.globalAlpha = a;
-  ctx.fillStyle = '#ffd46b';
-  ctx.fillRect(VIEW_W / 2 - half, y - 6, half * 2, 1);
-  ctx.fillRect(VIEW_W / 2 - half, y + 45, half * 2, 1);
-  ctx.fillStyle = v.color;
-  ctx.fillRect(VIEW_W / 2 - 2, y - 8, 5, 5);
-  ctx.fillRect(VIEW_W / 2 - 2, y + 43, 5, 5);
+  drawBand(ctx, y - 18, 76, 0.95);
+  drawRule(ctx, y - 6, half, '#ffd46b');
+  drawRule(ctx, y + 45, half, '#ffd46b');
   drawText(ctx, 'Страж повержен', VIEW_W / 2, y, { align: 'center', color: '#ffd46b' });
   drawText(ctx, v.title, VIEW_W / 2, y + 14, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
   ctx.globalAlpha = 1;
@@ -121,11 +212,10 @@ function drawBoss(ctx: CanvasRenderingContext2D, p: Play): void {
       const a = Math.min(1, (t - 15) / 20) * Math.min(1, (150 - t) / 20);
       ctx.globalAlpha = Math.max(0, a);
       const slide = Math.round((1 - Math.min(1, (t - 15) / 25)) * 30);
-      ctx.fillStyle = 'rgba(7,4,13,0.55)';
-      ctx.fillRect(0, VIEW_H - 92, VIEW_W, 46);
+      drawBand(ctx, VIEW_H - 102, 66, 0.9, VIEW_W * 0.75);
       ctx.fillStyle = p.bossIntro.color;
-      ctx.fillRect(0, VIEW_H - 92, VIEW_W, 1);
-      ctx.fillRect(0, VIEW_H - 47, VIEW_W, 1);
+      ctx.fillRect(40 - slide, VIEW_H - 50, 150 + slide * 2, 1);
+      ctx.fillRect(38 - slide, VIEW_H - 51, 3, 3);
       drawText(ctx, p.bossIntro.sub, 40 - slide, VIEW_H - 86, { color: p.bossIntro.color });
       drawText(ctx, p.bossIntro.title, 40 + slide, VIEW_H - 74, { scale: 2, color: '#f4ecd8', outline: '#05020a' });
       ctx.globalAlpha = 1;
@@ -144,9 +234,8 @@ function drawBoss(ctx: CanvasRenderingContext2D, p: Play): void {
   const a = b.dyingT > 0 ? Math.max(0, 1 - b.dyingT / 60) : 1;
   ctx.globalAlpha = a;
   const tw = textWidth(b.title);
-  ctx.fillStyle = 'rgba(7,4,13,0.7)';
-  ctx.fillRect(VIEW_W / 2 - tw / 2 - 6, y - 14, tw + 12, 12);
-  drawText(ctx, b.title, VIEW_W / 2, y - 12, { align: 'center', color: '#f4ecd8' });
+  drawBand(ctx, y - 19, 22, 0.9, tw / 2 + 40);
+  drawText(ctx, b.title, VIEW_W / 2, y - 12, { align: 'center', color: '#f4ecd8', outline: '#05020a' });
   ctx.fillStyle = '#0a0612';
   ctx.fillRect(x - 2, y - 2, w + 4, 8);
   ctx.fillStyle = '#3a1a2a';

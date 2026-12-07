@@ -5,6 +5,8 @@ import { applyUpdate, BUILD, checkUpdate, justUpdated, updateReady, updateSuppor
 import { VIEW_H, VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { drawBackground, getBackground } from '../gfx/backgrounds';
+import { drawGlow } from '../gfx/light';
+import { snap } from '../gfx/hd';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
@@ -297,12 +299,18 @@ export class Title implements Scene {
     for (const s of this.sparks) {
       ctx.globalAlpha = Math.min(1, s.l / 60);
       ctx.fillStyle = '#ffd46b';
-      ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1);
+      ctx.fillRect(snap(s.x), snap(s.y), 1, 1);
     }
     ctx.globalAlpha = 1;
     // логотип
     const ly = this.page === 'press' || this.page === 'main' ? 44 : 14;
     const glow = 0.6 + 0.4 * Math.sin(this.t * 0.05);
+    // неоновое зарево за логотипом
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.16 + 0.1 * glow;
+    for (let i = -2; i <= 2; i++) drawGlow(ctx, '#ff3d8b', VIEW_W / 2 + i * 44, ly + 11, 46);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     drawText(ctx, 'ТЕНЬ ПАМИРА', VIEW_W / 2, ly, { align: 'center', scale: 3, color: '#ff3d8b', outline: '#2a0a1a' });
     ctx.globalAlpha = glow * 0.5;
     drawText(ctx, 'ТЕНЬ ПАМИРА', VIEW_W / 2, ly - 1, { align: 'center', scale: 3, color: '#ffd0e0', shadow: null });
