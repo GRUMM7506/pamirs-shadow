@@ -11,7 +11,7 @@ import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import { hexRgb, makeCanvas, mix } from './canvas';
 import { Pix } from './pixels';
 import { paintScenery, type ScenePlan } from './scenery';
-import { accentColors, accentFn, materialTone } from './wallart';
+import { accentColors, accentFn, lattice, materialTone } from './wallart';
 
 /** Светящаяся деталь комнаты (окно, кристалл, неоновая кромка): идёт в слой света. */
 export interface RoomGlow {
@@ -29,6 +29,55 @@ export interface RoomLayers {
   /** Фальшивые стены — отдельный слой поверх героя, тает при входе. */
   fake: HTMLCanvasElement | null;
   glows: RoomGlow[];
+  /** Кромки настилов (x, y, ширина подряд): в тёмных залах светятся сами — см. drawEdges. */
+  edges: number[];
+  edgeColor: string;
+}
+
+/** Цвет светлой кромки настила зоны (верхний ряд platformTile). */
+function platformEdge(zid: ZoneId): string {
+  const z = ZONES[zid];
+  switch (zid) {
+    case 'city':
+      return mix(z.top[0], '#ffffff', 0.35);
+    case 'hisor':
+      return '#e0a070';
+    case 'ruins':
+      return '#fff0c0';
+    case 'tugai':
+      return '#e8d088';
+    case 'pamir':
+      return '#ffffff';
+    case 'caves':
+      return '#e0c094';
+    case 'asht':
+      return '#f0c888';
+    default:
+      return '#e8b070';
+  }
+}
+
+/**
+ * Самосвечение кромок настилов в тёмных залах: темнота зоны их не гасит, платформу видно и вдали от
+ * фонаря. Рисуется после света, «осветлением», по отрезкам в кадре — пара fillRect, без слоя.
+ */
+export function drawEdges(ctx: CanvasRenderingContext2D, L: RoomLayers, camX: number, camY: number, dark: number, vw: number, vh: number): void {
+  const e = L.edges;
+  if (e.length === 0) return;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = L.edgeColor;
+  for (let i = 0; i < e.length; i += 3) {
+    const x = e[i]! - camX;
+    const y = e[i + 1]! - camY;
+    const w = e[i + 2]!;
+    if (x > vw || x + w < 0 || y > vh || y < -2) continue;
+    ctx.globalAlpha = 0.6 * dark;
+    ctx.fillRect(x, y, w, 1);
+    ctx.globalAlpha = 0.22 * dark;
+    ctx.fillRect(x, y + 1, w, 1);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 const PAD = TILE;
@@ -278,6 +327,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const bc = back.getContext('2d')!;
   const fc = front.getContext('2d')!;
   const glows: RoomGlow[] = [];
+  const edges: number[] = [];
   const solidish = (t: number): boolean => t === T.SOLID || t === T.BREAK || t === T.ICE || t === T.FAKE;
   const tileAt = (x: number, y: number): number => map.data[Math.max(0, Math.min(map.h - 1, y)) * map.w + Math.max(0, Math.min(map.w - 1, x))]!;
   // за краем комнаты тайлы продолжаются — края не обводятся
@@ -350,6 +400,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
       ceilY[i] = last;
     }
   }
+  const fringeN = lattice(seed + 40, W, H, 23, 23);
   const rough = z.material === 'rock' || z.material === 'pebble' || z.material === 'granite' || z.material === 'crystal';
   const fImg = fc.createImageData(W, H);
   const fd = fImg.data;
@@ -381,7 +432,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
               const air = zid === 'caves' ? 1 : Math.min(1, (88 - (y - ceilY[ty * map.w + tx]!)) / 40);
               if (air <= 0) continue;
               const fgy = dout[pi + PW]! - dout[pi - PW]!;
-              const thr = fringe * air * (0.45 + 0.95 * noise2(x / 23, y / 23, seed + 40)) * (fgy < -2 ? 0.3 : 1);
+              const thr = fringe * air * (0.45 + 0.95 * fringeN(x / 23, y / 23)) * (fgy < -2 ? 0.3 : 1);
               if (d > thr || (d > thr - 4 && BAYER[(y & 3) * 4 + (x & 3)]! / 16 > (thr - d) / 4)) continue;
             }
             let tn = backTone(x, y);
@@ -592,6 +643,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         if (t === T.ONEWAY) {
           const l = map.raw(tx - 1, ty, T.EMPTY) !== T.ONEWAY;
           const r = map.raw(tx + 1, ty, T.EMPTY) !== T.ONEWAY;
+          if (l) edges.push(X, Y, TILE);
+          else edges[edges.length - 1]! += TILE;
           fc.drawImage(platformTile(zid, l, r, Math.floor(hash2(tx, ty, seed + 3) * 6)), X, Y);
         } else if (t === T.SPIKE) {
           let dir: 'up' | 'down' | 'left' | 'right' = 'up';
@@ -623,17 +676,24 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
       }
       if (t === T.BREAK) {
         // волосяная трещина: стену можно разбить, но в глаза она не бросается — заметит тот, кто смотрит
-        const P = new Pix(TILE, TILE);
+        // два рисунка на зону, печём один раз: холст на каждую клетку стоил больше всей остальной запечки
         const v = hash2(tx, ty, seed + 77) < 0.5;
-        if (v) {
-          P.line(6, 3, 8, 7, z.rock[0]);
-          P.line(8, 7, 7, 11, z.rock[0]);
-        } else {
-          P.line(9, 4, 7, 8, z.rock[0]);
-          P.line(7, 8, 9, 12, z.rock[0]);
+        const key = `${zid}|crack|${v ? 1 : 0}`;
+        let crack = tileCache.get(key);
+        if (!crack) {
+          const P = new Pix(TILE, TILE);
+          if (v) {
+            P.line(6, 3, 8, 7, z.rock[0]);
+            P.line(8, 7, 7, 11, z.rock[0]);
+          } else {
+            P.line(9, 4, 7, 8, z.rock[0]);
+            P.line(7, 8, 9, 12, z.rock[0]);
+          }
+          crack = P.toCanvas();
+          tileCache.set(key, crack);
         }
         fc.globalAlpha = 0.55;
-        fc.drawImage(P.toCanvas(), X, Y);
+        fc.drawImage(crack, X, Y);
         fc.globalAlpha = 1;
       }
       if (openTop && t !== T.ICE) {
@@ -888,7 +948,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
       }
     }
   void openAt;
-  return { back, front, fake, glows };
+  return { back, front, fake, glows, edges, edgeColor: platformEdge(zid) };
 }
 
 /**
