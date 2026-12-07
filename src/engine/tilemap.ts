@@ -106,6 +106,26 @@ export class Tilemap {
     return false;
   }
 
+  /**
+   * Односторонняя опора, которую нижняя грань пересекает за шаг вниз (от bottom0 до bottom1).
+   * Для быстрых мелких тел с дробной скоростью (монеты): точного совпадения с верхом настила у них не бывает.
+   * Возвращает y верха опоры или null.
+   */
+  oneWayCross(x: number, bottom0: number, bottom1: number, w: number): number | null {
+    const x0 = Math.floor(x / TILE);
+    const x1 = Math.floor((x + w - 1) / TILE);
+    for (let ty = Math.ceil(bottom0 / TILE); ty * TILE <= bottom1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) if (this.get(tx, ty) === T.ONEWAY) return ty * TILE;
+    }
+    for (let i = 0; i < this.solids.length; i++) {
+      const s = this.solids[i]!;
+      if (!s.active || !s.oneWay) continue;
+      // движущаяся опора могла чуть подняться навстречу — допуск в пару пикселей
+      if (bottom0 <= s.y + 3 && bottom1 >= s.y && x < s.x + s.w && x + w > s.x) return s.y;
+    }
+    return null;
+  }
+
   /** Тип тайла в точке. */
   at(px: number, py: number): number {
     return this.get(Math.floor(px / TILE), Math.floor(py / TILE));

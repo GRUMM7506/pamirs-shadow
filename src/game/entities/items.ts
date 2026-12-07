@@ -181,6 +181,9 @@ export class Coin extends Entity {
   vy: number;
   life = 0;
   value: number;
+  /** Летит к герою сама (см. lost). */
+  back = false;
+  private backT = 0;
   constructor(x: number, y: number, vx: number, vy: number, value = 1) {
     super();
     this.x = x;
@@ -198,8 +201,19 @@ export class Coin extends Entity {
     const magnet = amuletOn(p, 'magnet');
     const dx = pl.cx - this.cx;
     const dy = pl.cy - this.cy;
-    if (this.life > 20 && (magnet ? Math.hypot(dx, dy) < 90 : Math.hypot(dx, dy) < 24)) {
-      const d = Math.hypot(dx, dy) || 1;
+    const d = Math.hypot(dx, dy) || 1;
+    // монета не теряется: из шипов, лавы, глубины, провала в полу и просто залежавшаяся — летит к герою сама
+    if (!this.back && this.life > 20 && (this.life > 60 * 20 || this.lost(p))) {
+      this.back = true;
+      p.parts.spawn(this.cx, this.cy, 0, -0.6, 16, '#fff0a0', 1, 0, PK.GLOW);
+    }
+    if (this.back) {
+      const sp = Math.min(7, 2.5 + this.backT++ * 0.15);
+      this.x += (dx / d) * sp;
+      this.y += (dy / d) * sp;
+      return;
+    }
+    if (this.life > 20 && d < (magnet ? 90 : 24)) {
       this.vx += (dx / d) * 0.6;
       this.vy += (dy / d) * 0.6;
       this.vx *= 0.9;
@@ -214,12 +228,21 @@ export class Coin extends Entity {
     if (p.map.solidRect(nx, this.y, this.w, this.h)) this.vx *= -0.5;
     else this.x = nx;
     const ny = this.y + this.vy;
-    if (p.map.solidRect(this.x, ny, this.w, this.h) || (this.vy > 0 && p.map.oneWayBelow(this.x, Math.floor(ny + this.h), this.w))) {
+    // настил ловим по пересечению за шаг: дробная скорость почти никогда не ставит монету ровно на его верх
+    const plank = this.vy > 0 ? p.map.oneWayCross(this.x, this.y + this.h, ny + this.h, this.w) : null;
+    if (plank !== null || p.map.solidRect(this.x, ny, this.w, this.h)) {
+      if (plank !== null) this.y = plank - this.h;
       this.vy *= -0.45;
       if (Math.abs(this.vy) < 0.8) this.vy = 0;
       this.vx *= 0.8;
     } else this.y = ny;
-    if (this.life > 60 * 30) this.dead = true;
+  }
+  /** Монета там, откуда её не достать. */
+  private lost(p: Play): boolean {
+    const m = p.map;
+    if (this.y + this.h >= m.ph - 1 || this.x < 0 || this.x + this.w > m.pw) return true;
+    if (m.spikeHit(this.x, this.y, this.w, this.h) || m.touches(this.x, this.y, this.w, this.h, T.LAVA)) return true;
+    return !p.has('swim') && m.at(this.cx, this.cy) === T.WATER && m.at(this.cx, this.cy - TILE) === T.WATER;
   }
   override onTouch(p: Play): void {
     if (this.life < 12) return;
