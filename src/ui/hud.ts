@@ -203,7 +203,7 @@ const L = {
 };
 
 /** Подсказка: последняя из `p.toast` (не достижение); после ухода тоста гаснет сама. */
-const hint = { src: null as object | null, text: '', color: '', alpha: 0, t: 0, keep: false, dim: 1, left: -1, right: -1, top: -1, fit: null as ToastFit | null };
+const hint = { src: null as object | null, text: '', icon: '' as HintIcon, color: '', alpha: 0, t: 0, keep: false, dim: 1, left: -1, right: -1, top: -1, fit: null as ToastFit | null };
 /** Очередь достижений: по одному, каждое ~3,5 секунды. */
 const ach = { src: null as object | null, queue: [] as string[], cur: '', start: 0, dim: 1 };
 const ACH_T = 210;
@@ -282,7 +282,7 @@ export function hudLayout(p: Play): void {
   // верхняя полоса уведомлений: между блоком здоровья и мини-картой
   L.laneL = Math.round((L.statusW + 4) * sc) + 4;
   L.laneR = (L.mapOn ? L.mapX - 2 : L.timerOn ? L.timerX - 66 : L.touch ? VIEW_W - 30 : VIEW_W - 4) - 6;
-  L.laneTop = bossBar && L.bossTop ? 34 : 12;
+  L.laneTop = bossBar && L.bossTop ? 42 : 12;
   L.below = Math.max(Math.round((L.statusH + 2) * sc), L.mapOn ? 52 : 0, L.timerOn ? L.timerY + 12 : 0, L.laneTop) + 8;
   updateNotes(p);
   let laneBottom = 0;
@@ -349,6 +349,7 @@ function updateNotes(p: Play): void {
       hint.keep = hint.text === t.text && hint.alpha > 0.5;
       if (hint.text !== t.text) {
         hint.text = t.text;
+        hint.icon = hintIcon(t.text);
         hint.fit = null;
       }
       hint.color = t.color;
@@ -666,7 +667,19 @@ function drawQuest(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
   ctx.globalAlpha = A;
 }
 
-/** Подсказка в верхней полосе: тёмная полоса, ромбики по краям; на герое — бледнее. */
+type HintIcon = '' | 'heart' | 'bread' | 'coin' | 'orb' | 'star';
+/** О чём подсказка: сердце, лепёшки, монеты, свет, находка — тот же значок, что в блоке здоровья. Считается раз на текст. */
+function hintIcon(text: string): HintIcon {
+  const s = text.toLowerCase();
+  if (s.includes('сердц') || s.includes('здоров')) return 'heart';
+  if (s.includes('лепёш')) return 'bread';
+  if (s.includes('монет')) return 'coin';
+  if (s.includes('свет')) return 'orb';
+  if (s.includes('тайник') || s.includes('рекорд')) return 'star';
+  return '';
+}
+
+/** Подсказка в верхней полосе: тёмная полоса, слева значок темы (или ромбик), справа ромбик; на герое — бледнее. */
 function drawHint(ctx: CanvasRenderingContext2D, A: number): void {
   const f = L.hint;
   if (!f || hint.alpha <= 0) return;
@@ -678,7 +691,11 @@ function drawHint(ctx: CanvasRenderingContext2D, A: number): void {
   const spread = Math.round((1 - ease(hint.t / 16)) * 10);
   drawBand(ctx, f.y - 5 + dy, 27 + (f.lines.length - 1) * 11, 1, f.w / 2 + 46, f.cx);
   const mid = f.y + 4 + dy + ((f.lines.length - 1) * 11) / 2;
-  diamond(ctx, Math.round(f.cx - f.w / 2 - 9 - spread), Math.round(mid), hint.color);
+  const lx = Math.round(f.cx - f.w / 2 - 9 - spread);
+  if (hint.icon) {
+    const ic = getIcons()[hint.icon];
+    ctx.drawImage(ic, lx - ((ic.width - 1) >> 1) - 1, Math.round(mid) - (ic.height >> 1));
+  } else diamond(ctx, lx, Math.round(mid), hint.color);
   diamond(ctx, Math.round(f.cx + f.w / 2 + 8 + spread), Math.round(mid), hint.color);
   for (let i = 0; i < f.lines.length; i++) drawCached(ctx, f.lines[i]!, f.cx, f.y + 3 + dy + i * 11, { align: 'center', color: hint.color, outline: '#05020a' });
   ctx.globalAlpha = A;
