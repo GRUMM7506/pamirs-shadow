@@ -3,6 +3,7 @@ import { getAtlas } from './atlas';
 import { buildHeroSprites } from './hero';
 import { grid, spriteFromAscii } from './pixels';
 import { buildEntitySprites } from './entsprites';
+import { buildPropSprites } from './propsprites';
 
 let built = false;
 
@@ -12,6 +13,7 @@ export function buildSprites(): void {
   buildHeroSprites();
   buildUiSprites();
   buildEntitySprites();
+  buildPropSprites();
 }
 
 function buildUiSprites(): void {

@@ -2,7 +2,7 @@
 import { VIEW_H, VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
-import { actionLabel } from '../engine/input';
+import { actionLabel, fillKeys } from '../engine/input';
 import type { Play } from '../game/play';
 import { ABILITIES } from '../game/player';
 import { ABILITY_INFO } from '../game/entities/items';
@@ -163,13 +163,19 @@ export class PauseMenu implements Modal {
         const s = p.save;
         const rx = 240;
         drawFrame(ctx, rx, y, 200, h);
-        drawText(ctx, `${t('Время')}: ${formatTime(s.time)}`, rx + 14, y + 14);
-        drawText(ctx, `${t('Пройдено')}: ${completion(s)}%`, rx + 14, y + 28);
-        drawText(ctx, `Монеты: ${s.coins}`, rx + 14, y + 42, { color: '#ffe9a8' });
-        drawText(ctx, `Стражи: ${BOSS_IDS.filter((b) => s.flags['boss:' + b]).length} из 7`, rx + 14, y + 56);
-        drawText(ctx, `Фрески: ${s.frescoes.length} из 9`, rx + 14, y + 70);
-        drawText(ctx, `Падений: ${s.deaths}`, rx + 14, y + 84, { color: UI.dim });
-        if (s.ngPlus > 0) drawText(ctx, `Новая игра+${s.ngPlus}`, rx + 14, y + 98, { color: UI.teal });
+        drawText(ctx, `${t('Время')}: ${formatTime(s.time)}`, rx + 14, y + 12);
+        if (s.ngPlus > 0) drawText(ctx, `Новая игра+${s.ngPlus}`, rx + 186, y + 12, { color: UI.teal, align: 'right' });
+        drawText(ctx, `${t('Пройдено')}: ${completion(s)}%`, rx + 14, y + 24);
+        drawText(ctx, `Монеты: ${s.coins}`, rx + 14, y + 36, { color: '#ffe9a8' });
+        drawText(ctx, `Стражи: ${BOSS_IDS.filter((b) => s.flags['boss:' + b]).length} из 7`, rx + 14, y + 48);
+        drawText(ctx, `Фрески: ${s.frescoes.length} из 9`, rx + 14, y + 60);
+        drawText(ctx, `Падений: ${s.deaths}`, rx + 14, y + 72, { color: UI.dim });
+        // приёмы: то, чему не учит ни одно святилище
+        ctx.fillStyle = UI.goldD;
+        ctx.fillRect(rx + 14, y + 87, 172, 1);
+        drawText(ctx, fillKeys('Замах: держи {attack} и отпусти', p.input), rx + 14, y + 92, { color: UI.text });
+        drawText(ctx, p.has('dash') ? fillKeys('Выпад: {attack} в рывке', p.input) : 'Выпад: ???', rx + 14, y + 104, { color: p.has('dash') ? UI.text : UI.dim });
+        drawText(ctx, 'Снаряд тени можно отбить ударом', rx + 14, y + 116, { color: UI.text });
         if (this.page === 'quit') {
           drawFrame(ctx, VIEW_W / 2 - 90, VIEW_H / 2 - 26, 180, 52, 'Выйти? Игра сохранится.');
           drawItem(ctx, t('Да'), VIEW_W / 2 - 34, VIEW_H / 2 + 2, this.sub === 0, false, 'center');

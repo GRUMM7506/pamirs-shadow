@@ -2,7 +2,8 @@
 import { launch, newPage, startServer } from './browser';
 
 const extra = Number(process.argv[2] ?? 3);
-const FIGHTS: [string, number, string][] = [
+const ONLY = process.argv[4] ?? '';
+const FIGHTS0: [string, number, string][] = [
   ['c_boss', 5, 'dash'],
   ['v_bridge', 6, 'dash,pogo'],
   ['l_deep', 6, 'dash,pogo,wall,swim'],
@@ -11,6 +12,7 @@ const FIGHTS: [string, number, string][] = [
   ['p_peak', 8, 'dash,pogo,wall,swim,light,double,hook'],
   ['h_throne', 9, 'dash,pogo,wall,swim,light,double,hook'],
 ];
+const FIGHTS = FIGHTS0.filter((f) => f[0].includes(ONLY));
 const { server, url } = await startServer();
 const browser = await launch();
 try {

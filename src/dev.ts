@@ -425,7 +425,8 @@ ${e.stack ?? ''}` : String(e);
           const t0 = frame;
           let attempts = 0;
           let hpLeft = 0;
-          while (!s.flags[flag] && attempts < 6) {
+          // бот слабее человека и зависит от случая: даём запас попыток, а не подкручиваем стражей
+          while (!s.flags[flag] && attempts < 10) {
             attempts++;
             p = play()!;
             p.modal = null;

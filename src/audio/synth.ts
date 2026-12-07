@@ -76,6 +76,14 @@ export const SFX: Record<string, SfxDef> = {
   heartbeat: [N({ wave: 'sin', f0: 70, f1: 40, dur: 0.12, vol: 0.5 }), N({ wave: 'sin', f0: 62, f1: 36, dur: 0.14, vol: 0.38, delay: 0.2 })],
   shatter: [N({ wave: 'noise', f0: 4200, f1: 600, dur: 0.22, vol: 0.32, lp: 6000 }), N({ wave: 'sq', f0: 1400, f1: 300, dur: 0.12, vol: 0.12, duty: 0.3 })],
   gem: [N({ wave: 'tri', f0: 1318, dur: 0.3, vol: 0.3, arp: { t: 0.05, mul: [1, 1.5] } })],
+  // замах копится, созрел, тяжёлый удар, выпад, отбитый снаряд, разбитый горшок, срезанная трава
+  charge: [N({ wave: 'sin', f0: 180, f1: 520, dur: 0.38, vol: 0.14, att: 0.2, vib: [14, 0.02] })],
+  charged: [N({ wave: 'tri', f0: 1175, dur: 0.22, vol: 0.3, arp: { t: 0.045, mul: [1, 1.5, 2] } }), N({ wave: 'sin', f0: 2350, dur: 0.25, vol: 0.1, delay: 0.05 })],
+  heavy: [N({ wave: 'noise', f0: 2600, f1: 300, dur: 0.24, vol: 0.45, lp: 3800 }), N({ wave: 'saw', f0: 260, f1: 70, dur: 0.22, vol: 0.28, lp: 1800 })],
+  thrust: [N({ wave: 'noise', f0: 4200, f1: 1400, dur: 0.14, vol: 0.34, lp: 6000 }), N({ wave: 'tri', f0: 900, f1: 1800, dur: 0.1, vol: 0.14 })],
+  deflect: [N({ wave: 'sq', f0: 1500, f1: 2600, dur: 0.09, vol: 0.24, duty: 0.3 }), N({ wave: 'tri', f0: 3300, dur: 0.2, vol: 0.14, delay: 0.02 })],
+  pot: [N({ wave: 'noise', f0: 3400, f1: 500, dur: 0.16, vol: 0.34, lp: 5200 }), N({ wave: 'tri', f0: 720, f1: 380, dur: 0.09, vol: 0.2 })],
+  cut: [N({ wave: 'noise', f0: 5200, f1: 2400, dur: 0.07, vol: 0.2, lp: 7000 })],
 };
 
 /** Детерминированный шум. */

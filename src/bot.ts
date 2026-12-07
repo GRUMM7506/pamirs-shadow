@@ -130,7 +130,10 @@ export class BossBot {
       if (dy > 10 && dy < 40 && dist < 24 && p.has('pogo')) m |= BIT.down; // удар вниз
     }
     const above = dy < -20 && !pl.inWater;
-    if (dist < 48 && p.time % 8 < 4) m |= BIT.attack;
+    // издалека копит замах на подходе; вблизи отпускает — тяжёлый удар, дальше обычные
+    if (dist < 48) {
+      if (p.time % 8 < 4) m |= BIT.attack;
+    } else if (dist < 150 && boss.windup <= 0) m |= BIT.attack;
     // высоко висящего стража — двойным прыжком
     if (above && dist < 40 && p.has('double') && !pl.onGround && pl.body.vy > -0.5 && !this.dj && dy < -60) {
       this.dj = true;
@@ -171,6 +174,8 @@ export class BossBot {
       m |= BIT.jump;
       this.jumpHold--;
     }
+    // рывок у бота — только уход: без случайного выпада в сторону от стража
+    if (pl.state === 'dash' || m & BIT.dash) m &= ~BIT.attack;
     return m;
   }
 }

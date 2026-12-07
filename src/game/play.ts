@@ -7,12 +7,13 @@ import { isSolid, T, type Tilemap } from '../engine/tilemap';
 import { drawFrame, getAtlas, animFrame, type Frame } from '../gfx/atlas';
 import { drawBackground, getBackground, type Background } from '../gfx/backgrounds';
 import { mix } from '../gfx/canvas';
-import { LightLayer } from '../gfx/light';
+import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
 import { bakeRoom, type RoomLayers } from '../gfx/tiles';
 import { getPost } from '../gfx/post';
 import { bakeScale, snap } from '../gfx/hd';
 import { Ribbon } from '../gfx/cloth';
+import { placeProps } from './entities/props';
 import { SCARF } from '../gfx/hero';
 import { Liquids } from '../gfx/water';
 import { drawFog, drawForeground, drawShafts, getAtmos, type Atmos } from '../gfx/atmos';
@@ -41,7 +42,12 @@ export interface AttackState {
   facing: number;
   hit: Set<Entity>;
   pogoDone: boolean;
+  /** Обычный удар, тяжёлый с замаха или выпад из рывка. */
+  kind: 'normal' | 'heavy' | 'thrust';
 }
+
+/** Сколько кадров держать удар, чтобы замах созрел. */
+export const CHARGE_T = 30;
 
 /** Сколько кадров тает силуэт убитого врага. */
 const CORPSE_T = 20;
@@ -74,6 +80,13 @@ export class Play implements Scene, PlayerHost {
   rng = new Rng(777);
   /** Случайность для чистой косметики. */
   vrng = new Rng(4242);
+  /** Замах: сколько кадров держится кнопка удара. */
+  chargeT = 0;
+  /** Предметы, уже разбитые за сеанс: добыча из них второй раз не падает. */
+  propLoot = new Set<string>();
+  /** Счётчики для подсказок о приёмах: удары и рывки за сеанс. */
+  private hitsN = 0;
+  private dashesN = 0;
   /** Шарф героя: лента с физикой, только картинка. */
   scarf = new Ribbon(8, 2.1, 3.2, 1.4);
   hp = 5;
@@ -200,6 +213,7 @@ export class Play implements Scene, PlayerHost {
       case 'dash':
         sound.sfx('dash');
         this.shake(1, 4);
+        if (++this.dashesN === 4 && !this.rush && !this.bossActive) this.hintOnce('hint:thrust', fillKeys('Удар в рывке ({attack}) — выпад сквозь врага.', this.input), '#9ae8ff');
         break;
       case 'hook':
         sound.sfx('hook');
@@ -277,6 +291,7 @@ export class Play implements Scene, PlayerHost {
       if (ent) this.ents.push(ent);
     }
     this.ents.push(...ngExtras(this));
+    this.ents.push(...placeProps(this));
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
       const sv = this.room.ents.find((e) => e.type === 'save');
@@ -570,7 +585,7 @@ export class Play implements Scene, PlayerHost {
       if (inp.down('up')) dir = 'up';
       else if (inp.down('down') && !p.onGround && this.has('pogo')) dir = 'down';
       const combo = dir === 'side' ? this.comboN % 3 : 0;
-      this.attack = { t: 0, dir, combo, facing: p.facing, hit: new Set(), pogoDone: false };
+      this.attack = { t: 0, dir, combo, facing: p.facing, hit: new Set(), pogoDone: false, kind: 'normal' };
       this.attackCd = amuletOn(this, 'quick') ? 14 : 18;
       this.comboN = combo + 1;
       this.comboT = 32;
@@ -578,6 +593,54 @@ export class Play implements Scene, PlayerHost {
       p.anim = dir === 'up' ? 'hero_atkup' : dir === 'down' ? 'hero_atkdown' : `hero_atk${combo + 1}a`;
       p.animT = 0;
       sound.sfx('swing', 1 + combo * 0.12);
+    }
+    // выпад: удар, нажатый прямо в рывке (не из буфера) — длинный укол по ходу движения
+    if (p.state === 'dash' && inp.pressed('attack') && !this.attack) {
+      this.attackBuf = 0;
+      this.attack = { t: 0, dir: 'side', combo: 1, facing: p.dashDir, hit: new Set(), pogoDone: false, kind: 'thrust' };
+      this.attackCd = 20;
+      this.comboN = 0;
+      p.attackLock = 12;
+      p.anim = 'hero_atk2b';
+      p.animT = 0;
+      sound.sfx('thrust');
+      this.hintOnce('hint:thrust', '');
+    }
+    // замах: держишь удар — копится тяжёлый; отпустил — бьёт
+    if (p.state === 'hurt' || p.state === 'dead' || this.focusT > 0) this.chargeT = 0;
+    else if (inp.down('attack')) {
+      if (canAct && !this.attack) {
+        this.chargeT++;
+        if (this.chargeT === CHARGE_T) {
+          sound.sfx('charged');
+          this.ring(p.cx, p.cy, 18, '#fff3c4', 14);
+        } else if (this.chargeT === 8) sound.sfx('charge');
+        if (this.chargeT > 8 && this.chargeT < CHARGE_T && this.time % 3 === 0) {
+          // свет стекается к клинку
+          const an = this.vrng.range(0, Math.PI * 2);
+          const d = this.vrng.range(14, 24);
+          this.parts.spawn(p.cx + Math.cos(an) * d, p.cy + Math.sin(an) * d, -Math.cos(an) * 1.1 + p.body.vx, -Math.sin(an) * 1.1 + p.body.vy, 14, '#ffd46b', 1, 0, PK.GLOW, 0.96);
+        }
+      }
+    } else {
+      if (this.chargeT >= CHARGE_T && canAct && !this.attack) {
+        let dir: AttackState['dir'] = 'side';
+        if (inp.down('up')) dir = 'up';
+        else if (inp.down('down') && !p.onGround && this.has('pogo')) dir = 'down';
+        this.attack = { t: 0, dir, combo: 2, facing: p.facing, hit: new Set(), pogoDone: false, kind: 'heavy' };
+        this.attackCd = 24;
+        this.attackBuf = 0;
+        this.comboN = 0;
+        p.attackLock = 14;
+        p.anim = dir === 'up' ? 'hero_atkup' : dir === 'down' ? 'hero_atkdown' : 'hero_atk3a';
+        p.animT = 0;
+        // шаг вперёд вместе с ударом (под водой — без него: там и так несёт)
+        if (dir === 'side' && !p.inWater) p.body.vx += p.facing * 2.4;
+        this.shake(1.5, 5);
+        sound.sfx('heavy');
+        this.save.flags['hint:charge'] = 1;
+      }
+      this.chargeT = 0;
     }
     if (canAct && inp.pressed('cast') && this.castCd <= 0) {
       const cost = amuletOn(this, 'lens') ? 0.75 : 1;
@@ -611,12 +674,17 @@ export class Play implements Scene, PlayerHost {
       if (!e.hittable || e.dead || a.hit.has(e)) continue;
       if (!overlapXYWH(box.x, box.y, box.w, box.h, e.x, e.y, e.w, e.h)) continue;
       a.hit.add(e);
-      const dmg = (a.combo === 2 ? 2 : 1) + (amuletOn(this, 'blade') ? 1 : 0);
+      const dmg = (a.kind === 'heavy' ? 3 : a.kind === 'thrust' || a.combo === 2 ? 2 : 1) + (amuletOn(this, 'blade') ? 1 : 0);
       const dir = a.dir === 'side' ? a.facing : 0;
       const ok = e.onHit(this, dmg, dir, a.dir === 'down' ? 'pogo' : 'melee');
       if (ok) {
         hitSomething = true;
-        this.hitstop = Math.max(this.hitstop, a.combo === 2 ? 6 : 4);
+        if (++this.hitsN === 8 && !this.rush && !this.bossActive) this.hintOnce('hint:charge', fillKeys('Держи {attack} и отпусти — тяжёлый удар.', this.input));
+        this.hitstop = Math.max(this.hitstop, a.kind === 'heavy' ? 9 : a.combo === 2 ? 6 : 4);
+        if (a.kind === 'heavy') {
+          this.shake(3, 9);
+          this.ring(e.cx, e.cy, 34, '#fff3c4', 16);
+        }
         this.gainLight(amuletOn(this, 'moth') ? 0.5 : 0.34);
         this.parts.burst(e.cx, e.cy, 8, '#fff3c4', 2.2, this.rng, 14, 0.05, 1, PK.GLOW);
         this.impact((e.cx + p.cx) / 2 + (a.dir === 'side' ? a.facing * 6 : 0), a.dir === 'side' ? e.cy : (e.cy + p.cy) / 2, a.dir === 'side' ? a.facing : 0);
@@ -650,8 +718,15 @@ export class Play implements Scene, PlayerHost {
         a.pogoDone = true;
         p.pogo();
         this.event('pogo', p.cx, p.bottom);
-      } else if (a.dir === 'side') p.recoil = -a.facing * 1.2;
+      } else if (a.dir === 'side' && a.kind !== 'thrust') p.recoil = -a.facing * (a.kind === 'heavy' ? 2 : 1.2);
     }
+  }
+
+  /** Подсказка один раз за сохранение. */
+  hintOnce(flag: string, text: string, color = '#ffd46b'): void {
+    if (this.save.flags[flag]) return;
+    this.save.flags[flag] = 1;
+    if (text) this.toastMsg(text, color);
   }
 
   /** Кольцо вдоха света вокруг героя. */
@@ -725,10 +800,15 @@ export class Play implements Scene, PlayerHost {
   attackBox(a: AttackState): { x: number; y: number; w: number; h: number } {
     const p = this.player;
     const reach = amuletOn(this, 'long') ? 8 : 0;
-    if (a.dir === 'up') return { x: p.cx - 14, y: p.y - 22 - reach, w: 28, h: 26 + reach };
-    if (a.dir === 'down') return { x: p.cx - 12, y: p.bottom - 4, w: 24, h: 24 + reach };
-    const w = 30 + reach + (a.combo === 2 ? 6 : 0);
-    return { x: a.facing > 0 ? p.cx + 2 : p.cx - 2 - w, y: p.y - 4, w, h: 26 };
+    const big = a.kind === 'heavy' ? 1 : 0;
+    if (a.kind === 'thrust') {
+      const w = 40 + reach;
+      return { x: a.facing > 0 ? p.cx : p.cx - w, y: p.y + 2, w, h: 16 };
+    }
+    if (a.dir === 'up') return { x: p.cx - 14 - big * 6, y: p.y - 22 - reach - big * 8, w: 28 + big * 12, h: 26 + reach + big * 8 };
+    if (a.dir === 'down') return { x: p.cx - 12 - big * 6, y: p.bottom - 4, w: 24 + big * 12, h: 24 + reach + big * 8 };
+    const w = 30 + reach + (a.combo === 2 ? 6 : 0) + big * 10;
+    return { x: a.facing > 0 ? p.cx + 2 : p.cx - 2 - w, y: p.y - 4 - big * 5, w, h: 26 + big * 10 };
   }
 
   breakWall(tx: number, ty: number): void {
@@ -1090,6 +1170,7 @@ export class Play implements Scene, PlayerHost {
     const ply = p.prevY + (p.y - p.prevY) * a + p.body.h / 2;
     L.add(plx + p.facing * 3, ply + 2, (pr + Math.sin(this.time * 0.1) * 2) * 1.25, '#ffcf6a', this.lighting ? 0.55 : 0.28, 0.1, true);
     if (this.focusT > 0) L.add(plx, ply, 30 + this.focusT * 0.6, '#ffe9a8', 0.5, 0.05);
+    if (this.chargeT > 8) L.add(plx, ply, 26 + Math.min(CHARGE_T, this.chargeT) * 0.9, '#ffd46b', this.chargeT >= CHARGE_T ? 0.5 : 0.25, 0.1);
     for (const e of this.ents) e.lights(this);
     // светящиеся детали комнаты: окна, кристаллы, неоновые кромки
     for (const g of this.layers.glows) {
@@ -1101,6 +1182,7 @@ export class Play implements Scene, PlayerHost {
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     this.parts.render(ctx, camX, camY, true);
+    this.renderCharge(ctx, camX, camY);
     const shaft = (this.def.dark ?? this.zone.dark) > 0.6 ? 0 : this.def.indoor ? 0.5 : 0.9;
     drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time);
@@ -1225,16 +1307,43 @@ export class Play implements Scene, PlayerHost {
     const cx = box.x + box.w / 2 - camX;
     const cy = box.y + box.h / 2 - camY;
     ctx.save();
-    ctx.translate(Math.round(cx), Math.round(cy));
+    if (atk.kind === 'thrust') {
+      // выпад: узкое остриё света по ходу рывка
+      const p = this.player;
+      ctx.translate(snap(p.cx - camX), snap(p.cy - camY) + 1);
+      if (atk.facing < 0) ctx.scale(-1, 1);
+      const len = (box.w + 6) * Math.min(1, 0.35 + k * 2);
+      const half = 5 * (1 - k * 0.8);
+      const spear = (l: number, h: number, back: number): void => {
+        ctx.beginPath();
+        ctx.moveTo(-back, 0);
+        ctx.quadraticCurveTo(l * 0.35, -h, l, 0);
+        ctx.quadraticCurveTo(l * 0.35, h, -back, 0);
+        ctx.fill();
+      };
+      ctx.globalAlpha = 0.5 * (1 - k * 0.7);
+      ctx.fillStyle = '#9ae8ff';
+      spear(len + 4, half + 3, 14);
+      ctx.globalAlpha = 1 - k * 0.6;
+      ctx.fillStyle = '#fff3c4';
+      spear(len, half, 8);
+      ctx.fillStyle = '#ffffff';
+      spear(len - 3, half * 0.4, 2);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    ctx.translate(snap(cx), snap(cy));
     if (atk.dir === 'up') ctx.rotate(-Math.PI / 2);
     else if (atk.dir === 'down') ctx.rotate(Math.PI / 2);
     else if (atk.facing < 0) ctx.scale(-1, 1);
     if (atk.combo === 1) ctx.scale(1, -1);
-    const r = atk.dir === 'side' ? box.w * 0.6 : 16;
+    const big = atk.kind === 'heavy';
+    const r = atk.dir === 'side' ? box.w * 0.6 : big ? 22 : 16;
     // полумесяц: быстро раскрывается, потом истончается и гаснет
     const open = Math.min(1, k * 2.6);
-    const a0 = -1.35;
-    const a1 = a0 + 2.7 * open;
+    const a0 = big ? -1.75 : -1.35;
+    const a1 = a0 + (big ? 3.5 : 2.7) * open;
     const thin = 1 - k * 0.75;
     const ox = -r * 0.45;
     const crescent = (rr: number, w: number, s0: number, s1: number): void => {
@@ -1245,16 +1354,41 @@ export class Play implements Scene, PlayerHost {
       ctx.fill();
     };
     const heavy = atk.combo === 2;
+    if (big) {
+      // тяжёлый удар: широкий золотой след и второй, запаздывающий полумесяц
+      ctx.globalAlpha = 0.35 * (1 - k);
+      ctx.fillStyle = '#ffd46b';
+      crescent(r + 6, 18 * thin, a0 - 0.1, a1 - 0.5 * (1 - open));
+    }
     ctx.globalAlpha = 0.55 * (1 - k * 0.7);
     ctx.fillStyle = heavy ? '#ff9a3a' : '#9ae8ff';
-    crescent(r + 2, (heavy ? 11 : 8) * thin, a0, a1);
+    crescent(r + 2, (big ? 14 : heavy ? 11 : 8) * thin, a0, a1);
     ctx.globalAlpha = 1 - k * 0.6;
     ctx.fillStyle = heavy ? '#ffe08a' : '#fff3c4';
-    crescent(r, (heavy ? 7 : 5) * thin, a0 + 0.1, a1);
+    crescent(r, (big ? 9 : heavy ? 7 : 5) * thin, a0 + 0.1, a1);
     ctx.fillStyle = '#ffffff';
-    crescent(r - 1, 2.2 * thin, a0 + 0.35, a1 - 0.05);
+    crescent(r - 1, (big ? 3.4 : 2.2) * thin, a0 + 0.35, a1 - 0.05);
     ctx.restore();
     ctx.globalAlpha = 1;
+  }
+
+  /** Замах: свет собирается у клинка; созрел — пульсирует. */
+  private renderCharge(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    if (this.chargeT <= 8) return;
+    const p = this.player;
+    const k = Math.min(1, (this.chargeT - 8) / (CHARGE_T - 8));
+    const ready = this.chargeT >= CHARGE_T;
+    const x = p.cx + p.facing * 5 - camX;
+    const y = p.cy - 1 - camY;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = ready ? 0.75 + 0.25 * Math.sin(this.time * 0.5) : 0.3 + k * 0.4;
+    drawGlow(ctx, ready ? '#fff3c4' : '#ffd46b', x, y, ready ? 13 + Math.sin(this.time * 0.5) * 2 : 4 + k * 8);
+    if (ready) {
+      ctx.globalAlpha = 0.9;
+      drawGlow(ctx, '#ffffff', x, y, 5);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   private liquidLights(): void {

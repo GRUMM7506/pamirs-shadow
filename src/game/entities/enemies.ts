@@ -33,6 +33,8 @@ export abstract class Enemy extends Entity {
   ngMul = 1;
   /** Сплющивание от удара (только картинка): 1 сразу после удара, гаснет к 0. */
   squash = 0;
+  /** Лёгкий: тяжёлый удар подбрасывает. */
+  light = false;
 
   constructor(p: Play, tx: number, ty: number, w: number, h: number, hp: number) {
     super();
@@ -75,6 +77,13 @@ export abstract class Enemy extends Entity {
     if (!this.flies || kind !== 'pogo') this.vx = dir * 2.2;
     if (this.flies) this.vy = kind === 'pogo' ? 2 : -0.5;
     this.stun = Math.max(this.stun, 8);
+    if (dmg >= 3 && kind === 'melee') {
+      // тяжёлый удар: лёгких подбрасывает, летунов отшвыривает
+      this.stun = Math.max(this.stun, 18);
+      this.vx = dir * 3.4;
+      if (this.light) this.vy = -3.4;
+      else if (this.flies) this.vy = -1.6;
+    }
     sound.sfx('hit', 1 + p.rng.range(-0.1, 0.1));
     if (this.hp <= 0) this.die(p);
     return true;
@@ -223,6 +232,7 @@ export abstract class Enemy extends Entity {
 export class Crawler extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 14, 9, 3);
+    this.light = true;
     this.anim = 'crawler';
     this.coins = 2;
   }
@@ -318,6 +328,7 @@ export class Spitter extends Enemy {
 export class Hopper extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 13, 8, 4);
+    this.light = true;
     this.anim = 'hopper0';
     this.coins = 4;
   }
@@ -521,6 +532,7 @@ export class Jelly extends Enemy {
 export class Crab extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 16, 9, 5);
+    this.light = true;
     this.anim = 'crab';
     this.coins = 5;
   }
@@ -691,6 +703,7 @@ export class Swarm extends Enemy {
 export class Lurker extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 16, 9, 4);
+    this.light = true;
     this.anim = 'lurker';
     this.hidden = true;
     this.coins = 6;
@@ -730,6 +743,7 @@ export class Lurker extends Enemy {
 export class CrystalBug extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 13, 7, 3);
+    this.light = true;
     this.anim = 'cbug';
     this.coins = 4;
   }
@@ -785,6 +799,7 @@ export class Wisp extends Enemy {
 export class Wolf extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 18, 9, 5);
+    this.light = true;
     this.anim = 'wolf';
     this.coins = 6;
   }

@@ -567,13 +567,15 @@ export class LightBolt extends Entity {
 
 export class Shot extends Entity {
   life = 0;
+  /** Отбит ударом: летит обратно и бьёт врагов. */
+  friendly = false;
   constructor(
     x: number,
     y: number,
     public vx: number,
     public vy: number,
     readonly grav = 0,
-    readonly color = '#ff3d8b',
+    public color = '#ff3d8b',
   ) {
     super();
     this.x = x - 3;
@@ -589,21 +591,56 @@ export class Shot extends Entity {
     this.vy += this.grav;
     this.x += this.vx;
     this.y += this.vy;
+    if (this.friendly) {
+      if (this.life % 2 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#fff3c4', 1, 0, PK.GLOW);
+      for (const e of p.ents) {
+        if (!e.enemy || e.dead || !e.hittable) continue;
+        if (this.x < e.x + e.w && this.x + this.w > e.x && this.y < e.y + e.h && this.y + this.h > e.y) {
+          if (e.onHit(p, 2, Math.sign(this.vx), 'light')) {
+            this.dead = true;
+            p.impact(this.cx, this.cy, Math.sign(this.vx));
+            p.parts.burst(this.cx, this.cy, 8, '#fff3c4', 2, p.rng, 14, 0, 1, PK.GLOW);
+            return;
+          }
+        }
+      }
+    }
     if (this.life > 240 || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2) || p.map.at(this.cx, this.cy) === T.WATER) {
       this.dead = true;
       p.parts.burst(this.cx, this.cy, 5, this.color, 1.5, p.rng, 12);
     }
   }
-  override onHit(p: Play): boolean {
+  override onHit(p: Play, _dmg: number, dir: number, kind: HitKind): boolean {
+    if (this.friendly) return false;
+    if (kind === 'melee') {
+      // отбит: возвращается быстрее, чем прилетел
+      this.friendly = true;
+      this.touchDamage = 0;
+      this.life = 0;
+      const sp = Math.max(4, Math.hypot(this.vx, this.vy) * 1.6);
+      if (dir !== 0) {
+        this.vx = dir * sp;
+        this.vy = this.vy * -0.3;
+      } else {
+        const d = Math.hypot(this.vx, this.vy) || 1;
+        this.vx = (-this.vx / d) * sp;
+        this.vy = (-this.vy / d) * sp;
+      }
+      this.color = '#fff3c4';
+      p.ring(this.cx, this.cy, 14, '#fff3c4', 12);
+      sound.sfx('deflect');
+      p.hintOnce('hint:deflect', 'Отбито! Снаряды можно возвращать ударом.', '#fff3c4');
+      return true;
+    }
     this.dead = true;
     p.parts.burst(this.cx, this.cy, 6, this.color, 1.5, p.rng, 12);
     return true;
   }
   override onTouch(): void {
-    this.dead = true;
+    if (!this.friendly) this.dead = true;
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
-    drawFrame(ctx, animFrame(getAtlas().anims.get('shot')!, this.life), x + 3, y + 3);
+    drawFrame(ctx, animFrame(getAtlas().anims.get('shot')!, this.life), x + 3, y + 3, false, this.friendly);
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, 24, this.color, 0.5);

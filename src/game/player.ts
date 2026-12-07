@@ -514,6 +514,8 @@ export class Player {
 
   private pickAnim(h: PlayerHost): void {
     const b = this.body;
+    // поза удара держится, пока идёт замах (раньше её сразу перебивал бег или покой)
+    if (this.attackLock > 0 && this.state !== 'hurt' && (this.anim.startsWith('hero_atk') || this.anim === 'hero_cast')) return;
     let a = 'hero_idle';
     if (this.state === 'dash') a = 'hero_dash';
     else if (this.state === 'hook') a = 'hero_hook';

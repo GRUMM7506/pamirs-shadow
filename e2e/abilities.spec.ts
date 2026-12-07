@@ -132,11 +132,18 @@ test('отдых у чайханы, карта, пауза, смерть и во
   await page.evaluate(() => ((window as unknown as { __game: { scene: { hp: number } } }).__game.scene.hp = 1));
   const rest = await drive(page, [settle, ['up', 1], ['', 30]]);
   expect(rest.at(-1)!.hp).toBeGreaterThan(1);
-  const map = await drive(page, [['jump', 1], ['', 20], ['map', 1], ['', 5]]);
-  expect(map.at(-1)!.modal).not.toBe('');
-  const back = await drive(page, [['map', 1], ['', 5], ['pause', 1], ['', 5]]);
-  expect(back.at(-1)!.modal).not.toBe('');
-  await drive(page, [['pause', 1], ['', 5]]);
+  // окна подгружаются отдельными модулями: ждём, пока окно появится, а не считаем кадры
+  const modal = async (): Promise<string> => (await drive(page, [['', 1]])).at(-1)!.modal;
+  await expect.poll(modal).not.toBe(''); // меню чайханы
+  await drive(page, [['', 12], ['back', 1], ['', 5]]);
+  await expect.poll(modal).toBe('');
+  await drive(page, [['map', 1]]);
+  await expect.poll(modal).not.toBe('');
+  await drive(page, [['', 8], ['map', 1], ['', 5]]);
+  await expect.poll(modal).toBe('');
+  await drive(page, [['pause', 1]]);
+  await expect.poll(modal).not.toBe('');
+  await drive(page, [['', 8], ['pause', 1], ['', 5]]);
   // смерть на шипах → возрождение у последнего отдыха
   await tp(page, 'v_gorge', 18, 8);
   // последнее сердце и шипы (тот же путь, что касание шипов) — без расчёта на случайный камень
