@@ -969,6 +969,12 @@ const SHOTS: Shot[] = [
   })),
   // враги: галереи по зонам (покой, телеграф, атака, удар), гибель
   ...MOB_SHOTS(),
+  // переходы и баннер: цикл остановлен, кадр рисуется в нужный момент анимации
+  { name: 'hud_19_wipe', query: 'room=v_foot&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.roomFade = 5; p.fadeDir = 'r'; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_20_iris', query: 'room=l_village&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.roomFade = 15; p.fadeDir = ''; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_21_banner_reveal', query: 'room=v_foot&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner.t = 22; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_22_banner_gleam', query: 'room=p_road&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner.t = 64; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_23_phone_wipe_up', query: 'room=c_roof&ab=all', phone: true, run: async (p) => (await touchOn(p), await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.roomFade = 4; p.fadeDir = 'u'; __game.render(1); })()"), wait(p, 50)) },
 ];
 
 /**

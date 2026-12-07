@@ -7,7 +7,7 @@
  * (`p.time`): на экране 120 Гц они не ускоряются, а на снимках с остановленным циклом — предсказуемы.
  */
 import { VIEW_H, VIEW_W } from '../config';
-import { drawText, textWidth } from '../gfx/font';
+import { charWidth, drawText, textWidth } from '../gfx/font';
 import { fitToast, type ToastFit } from './toastfit';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
@@ -573,17 +573,79 @@ function drawBanner(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
   const t = p.banner.t;
   const a = clamp01(t < 30 ? t / 30 : t > 200 ? (240 - t) / 40 : 1);
   const y = L.bannerY;
+  const acc = p.zone.accent;
+  const title = p.banner.title;
   ctx.globalAlpha = A * a;
-  const w = textWidth(p.banner.title, 2);
-  const half = (w / 2 + 26) * ease(t / 45);
+  const w = textWidth(title, 2);
+  // нити расходятся от центра на входе и сходятся обратно на выходе
+  const open = ease(t / 45) * (t > 200 ? ease((240 - t) / 40) : 1);
+  const half = (w / 2 + 26) * open;
   drawBand(ctx, y, 64, 0.9, Math.min(VIEW_W / 2, w / 2 + 110));
-  drawRule(ctx, y + 11, half, p.zone.accent);
-  drawRule(ctx, y + 53, half, p.zone.accent);
-  const rise = Math.round((1 - ease(t / 35)) * 5);
-  drawCached(ctx, p.banner.title, VIEW_W / 2, y + 18 + rise, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
+  drawRule(ctx, y + 11, half, acc);
+  drawRule(ctx, y + 53, half, acc);
+  // бусины-кайма вдоль нитей
+  ctx.globalAlpha = A * a * 0.45;
+  ctx.fillStyle = acc;
+  for (let d = 12; d < half - 6; d += 7) {
+    ctx.fillRect(VIEW_W / 2 - d, y + 8, 1, 1);
+    ctx.fillRect(VIEW_W / 2 + d, y + 8, 1, 1);
+    ctx.fillRect(VIEW_W / 2 - d, y + 56, 1, 1);
+    ctx.fillRect(VIEW_W / 2 + d, y + 56, 1, 1);
+  }
+  ctx.globalAlpha = A * a;
+  rosette(ctx, VIEW_W / 2, y + 11, acc);
+  rosette(ctx, VIEW_W / 2, y + 53, acc);
+  // название проявляется по буквам, каждая чуть всплывает
+  const x0 = Math.round(VIEW_W / 2 - w / 2);
+  const ty = y + 18;
+  const n = title.length;
+  const done = t > 12 + n * 2 + 14;
+  if (done) drawCached(ctx, title, VIEW_W / 2, ty, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
+  else {
+    let cx = x0;
+    for (let i = 0; i < n; i++) {
+      const ch = title[i]!;
+      const k = clamp01((t - 6 - i * 2) / 14);
+      if (k > 0 && ch !== ' ') {
+        ctx.globalAlpha = A * a * k;
+        drawCached(ctx, ch, cx, ty + Math.round((1 - ease(k)) * 6), { scale: 2, color: '#f4ecd8', outline: '#05020a' });
+      }
+      cx += charWidth(ch) * 2;
+    }
+    ctx.globalAlpha = A * a;
+  }
+  // блик пробегает по названию
+  if (t > 46 && t < 86) {
+    const gx = x0 - 16 + ((t - 46) / 40) * (w + 32);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(gx, ty - 2);
+    ctx.lineTo(gx + 12, ty - 2);
+    ctx.lineTo(gx + 6, ty + 24);
+    ctx.lineTo(gx - 6, ty + 24);
+    ctx.closePath();
+    ctx.clip();
+    ctx.globalAlpha = A * a * 0.85;
+    drawCached(ctx, title, VIEW_W / 2, ty, { align: 'center', scale: 2, color: '#ffffff', shadow: null });
+    ctx.restore();
+  }
   ctx.globalAlpha = A * a * ease((t - 20) / 30);
-  drawCached(ctx, p.banner.sub, VIEW_W / 2, y + 40, { align: 'center', color: p.zone.accent });
+  drawCached(ctx, p.banner.sub, VIEW_W / 2, y + 40 + Math.round((1 - ease((t - 20) / 30)) * 3), { align: 'center', color: acc });
   ctx.globalAlpha = A;
+}
+
+const ROSETTE = ['...g...', '..gag..', '.gaRag.', 'gaRWRag', '.gaRag.', '..gag..', '...g...'];
+/** Розетка-медальон 7×7 в центре нити баннера. */
+function rosette(ctx: CanvasRenderingContext2D, cx: number, cy: number, accent: string): void {
+  const x0 = Math.round(cx) - 3;
+  const y0 = Math.round(cy) - 3;
+  for (let y = 0; y < 7; y++)
+    for (let x = 0; x < 7; x++) {
+      const c = ROSETTE[y]![x]!;
+      if (c === '.') continue;
+      ctx.fillStyle = c === 'g' ? '#ffd46b' : c === 'a' ? accent : c === 'R' ? '#b8283a' : '#fff0c0';
+      ctx.fillRect(x0 + x, y0 + y, 1, 1);
+    }
 }
 
 /** Карточка поручения. */
@@ -597,6 +659,7 @@ function drawQuest(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
   const slide = Math.round((1 - ease(n.t / 16)) * 6);
   drawBand(ctx, y - 12 + slide, 48, 0.92, w / 2 + 70);
   drawRule(ctx, y - 3 + slide, (w / 2 + 18) * ease(n.t / 30), n.color);
+  rosette(ctx, VIEW_W / 2, y - 3 + slide, n.color);
   drawCached(ctx, n.head, VIEW_W / 2, y + 3 + slide, { align: 'center', color: n.color });
   drawCached(ctx, `«${n.name}»`, VIEW_W / 2, y + 15 + slide, { align: 'center', color: '#f4ecd8', outline: '#05020a' });
   ctx.globalAlpha = A;
@@ -695,6 +758,8 @@ function drawVictory(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
   drawBand(ctx, y - 18, 76, 0.95);
   drawRule(ctx, y - 6, half, '#ffd46b');
   drawRule(ctx, y + 45, half, '#ffd46b');
+  rosette(ctx, VIEW_W / 2, y - 6, '#ff8a5a');
+  rosette(ctx, VIEW_W / 2, y + 45, '#ff8a5a');
   drawCached(ctx, v.head ?? 'Страж повержен', VIEW_W / 2, y, { align: 'center', color: '#ffd46b' });
   drawCached(ctx, v.title, VIEW_W / 2, y + 14, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
   ctx.globalAlpha = A;
@@ -715,12 +780,14 @@ function drawBoss(ctx: CanvasRenderingContext2D, p: Play): void {
       const a = Math.min(1, (t - 15) / 20) * Math.min(1, (150 - t) / 20);
       ctx.globalAlpha = Math.max(0, a);
       const slide = Math.round((1 - Math.min(1, (t - 15) / 25)) * 30);
-      drawBand(ctx, VIEW_H - 102, 66, 0.9, VIEW_W * 0.75);
+      // на таче внизу слева лежит стик — имя стража поднимается над ним
+      const B = VIEW_H - (L.touch ? 44 : 0);
+      drawBand(ctx, B - 102, 66, 0.9, VIEW_W * 0.75);
       ctx.fillStyle = p.bossIntro.color;
-      ctx.fillRect(40 - slide, VIEW_H - 50, 150 + slide * 2, 1);
-      ctx.fillRect(38 - slide, VIEW_H - 51, 3, 3);
-      drawText2(ctx, p.bossIntro.sub, 40 - slide, VIEW_H - 86, p.bossIntro.color, 1, null);
-      drawText2(ctx, p.bossIntro.title, 40 + slide, VIEW_H - 74, '#f4ecd8', 2, '#05020a');
+      ctx.fillRect(40 - slide, B - 50, 150 + slide * 2, 1);
+      ctx.fillRect(38 - slide, B - 51, 3, 3);
+      drawText2(ctx, p.bossIntro.sub, 40 - slide, B - 86, p.bossIntro.color, 1, null);
+      drawText2(ctx, p.bossIntro.title, 40 + slide, B - 74, '#f4ecd8', 2, '#05020a');
       ctx.globalAlpha = 1;
     }
   }
