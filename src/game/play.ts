@@ -29,6 +29,7 @@ import { deleteSlot, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
+import { drawRoomFade } from '../ui/transition';
 import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
 import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
@@ -150,6 +151,8 @@ export class Play implements Scene, PlayerHost {
   corpses: { frame: Frame; x: number; y: number; flip: boolean; vx: number; t: number }[] = [];
   /** Затемнение после перехода между комнатами (только картинка). */
   roomFade = 0;
+  /** Куда ушёл герой при смене комнаты — только для рисунка шторки (ui/transition.ts). */
+  fadeDir = '';
   /** Карточка победы над стражем. */
   victory: { title: string; t: number; color: string; head?: string } | null = null;
   /** Подсказка про лечение уже показана в этой сессии. */
@@ -478,6 +481,7 @@ export class Play implements Scene, PlayerHost {
     const vx = b.vx;
     const vy = b.vy;
     this.roomFade = 9;
+    this.fadeDir = dir;
     // прошёл тайным ходом — теперь он есть на карте
     const along = dir === 'l' || dir === 'r' ? (b.y + b.h / 2) / this.map.ph : (b.x + b.w / 2) / this.map.pw;
     const span = 3 / (dir === 'l' || dir === 'r' ? this.map.h : this.map.w);
@@ -901,6 +905,7 @@ export class Play implements Scene, PlayerHost {
     this.modal = null;
     this.loadRoom(id, 'save');
     this.roomFade = 26;
+    this.fadeDir = '';
     for (const e of this.ents) if (e instanceof SavePoint) e.arrive(this);
     this.toastMsg(`${this.def.name ?? this.zone.name}. Чай уже налит.`, '#ffd46b');
     unlockAchievement('traveller');
@@ -1187,6 +1192,9 @@ export class Play implements Scene, PlayerHost {
       if (this.input.down('up') && p.stateT > 30) this.cam.peek = -50;
     }
     if (p.onGround && Math.abs(p.body.vx) > 0.1) p.stateT = 0;
+    // на таче низ экрана заняли стик и кнопки — камера держит героя чуть выше (на игру не влияет:
+    // положение камеры читают только рисунок и косметика)
+    this.cam.bias = this.game.input.device === 'touch' ? 18 : 0;
     this.cam.update(p.cx, p.cy, p.facing, p.body.vx, this.rng);
     this.parts.update();
     this.weather();
@@ -1414,12 +1422,7 @@ export class Play implements Scene, PlayerHost {
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.globalAlpha = 1;
     }
-    if (this.roomFade > 0) {
-      ctx.globalAlpha = Math.min(1, this.roomFade / 6);
-      ctx.fillStyle = '#05020a';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      ctx.globalAlpha = 1;
-    }
+    drawRoomFade(ctx, this, this.fadeDir);
     if (!this.modal?.hidesHud) drawHud(ctx, this);
     if (this.game.settings.crt) getPost().crt(ctx);
     this.modal?.render(ctx, this);

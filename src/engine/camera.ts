@@ -18,6 +18,9 @@ export class Camera {
   oy = 0;
   /** Смещение «посмотреть вниз/вверх». */
   peek = 0;
+  /** Постоянный сдвиг кадра вниз (герой выше центра): на таче низ экрана занят кнопками. Подходит плавно. */
+  bias = 0;
+  private biasNow = 0;
   /** Принудительная точка (для боссов/сцен). */
   lock: { x: number; y: number } | null = null;
 
@@ -28,7 +31,8 @@ export class Camera {
 
   snap(tx: number, ty: number): void {
     this.x = this.clampX(tx - VIEW_W / 2);
-    this.y = this.clampY(ty - VIEW_H / 2);
+    this.biasNow = this.bias;
+    this.y = this.clampY(ty - VIEW_H / 2 + this.bias);
     this.px = this.x;
     this.py = this.y;
     this.look = 0;
@@ -53,7 +57,8 @@ export class Camera {
       const lookTarget = Math.abs(vx) > 0.5 ? facing * 40 : this.look;
       this.look += (lookTarget - this.look) * 0.04;
       const fx = tx + this.look;
-      const fy = ty - 10 + this.peek;
+      this.biasNow += (this.bias - this.biasNow) * 0.05;
+      const fy = ty - 10 + this.peek + this.biasNow;
       const cx = this.x + VIEW_W / 2;
       const cy = this.y + VIEW_H / 2;
       const dzx = 16;

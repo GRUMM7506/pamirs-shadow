@@ -891,6 +891,12 @@ const SHOTS: Shot[] = [
   },
   { name: 'hud_17_pc_ui125', query: 'room=c_roof&ab=all', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; __game.settings.uiScale = 1.25; p.save.maxHp = 8; p.hp = 6; p.light = 2.5; p.save.coins = 214; })()"), await wait(p, 900), await p.evaluate("(() => __dev.play().toastMsg('Держи R на земле — свет затянет рану.', '#ffb0c8'))()"), wait(p, 400)) },
   { name: 'hud_18_phone_fps_lamp', query: 'room=r_well', phone: true, run: async (p) => (await touchOn(p), await p.evaluate("(() => { __dev.tp('r_well', 22, 13); __dev.play().banner = null; __game.settings.showFps = true; })()"), wait(p, 900)) },
+  // переходы и баннер: цикл остановлен, кадр рисуется в нужный момент анимации
+  { name: 'hud_19_wipe', query: 'room=v_foot&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.roomFade = 5; p.fadeDir = 'r'; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_20_iris', query: 'room=l_village&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.roomFade = 15; p.fadeDir = ''; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_21_banner_reveal', query: 'room=v_foot&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner.t = 22; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_22_banner_gleam', query: 'room=p_road&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner.t = 64; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_23_phone_wipe_up', query: 'room=c_roof&ab=all', phone: true, run: async (p) => (await touchOn(p), await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.roomFade = 4; p.fadeDir = 'u'; __game.render(1); })()"), wait(p, 50)) },
 ];
 
 /** Включить тач-кнопки, как будто игрок коснулся экрана. */
