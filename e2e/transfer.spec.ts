@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** Перенос прогресса: два «устройства» — два контекста браузера с разной памятью. */
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+const BASE = `http://localhost:${process.env.E2E_PORT ?? 4173}`;
 
 interface Panel {
   page: string;
@@ -14,6 +15,7 @@ interface Panel {
 }
 interface TitleScene {
   page: string;
+  t: number;
   sel: number;
   msg: string;
   transfer: Panel | null;
@@ -21,16 +23,25 @@ interface TitleScene {
   mainItems(): string[];
 }
 type W = { __dev?: unknown; __game: { scene: TitleScene } };
-const title = <T>(page: Page, f: (t: TitleScene) => T): Promise<T> => page.evaluate(`(${f.toString()})(window.__game.scene)`) as Promise<T>;
+const title = <T>(page: Page, f: (t: TitleScene) => T): Promise<T> =>
+  page.evaluate(`(${f.toString()})(window.__game.scene)`) as Promise<T>;
 const slot = (page: Page, i: number): Promise<{ coins: number; time: number } | null> =>
-  page.evaluate((k) => JSON.parse(localStorage.getItem('pamir_shadow_slot_' + k) ?? 'null') as { coins: number; time: number } | null, i);
+  page.evaluate(
+    (k) =>
+      JSON.parse(localStorage.getItem('pamir_shadow_slot_' + k) ?? 'null') as {
+        coins: number;
+        time: number;
+      } | null,
+    i,
+  );
 
 /** Открыть игру с заданной памятью и дойти до главного меню. */
 async function boot(page: Page, store: Record<string, unknown>, url = '/'): Promise<void> {
   await page.goto('/');
   await page.evaluate((s) => {
     localStorage.clear();
-    for (const [k, v] of Object.entries(s)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+    for (const [k, v] of Object.entries(s))
+      localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
   }, store);
   // тот же путь с другим «#…» страницу не перезагружает — игра ловит ссылку на лету
   await page.goto(url);
@@ -44,7 +55,8 @@ async function boot(page: Page, store: Record<string, unknown>, url = '/'): Prom
  * а нажатия, попавшие в один тик, сливаются: человек так не умеет, тест на загруженной машине — умеет.
  */
 async function ticks(page: Page, n = 3): Promise<void> {
-  const frame = (): Promise<number> => page.evaluate(() => (window as unknown as { __game: { input: { frame: number } } }).__game.input.frame);
+  const frame = (): Promise<number> =>
+    page.evaluate(() => (window as unknown as { __game: { input: { frame: number } } }).__game.input.frame);
   const from = await frame();
   await expect.poll(frame, { intervals: [20] }).toBeGreaterThanOrEqual(from + n);
 }
@@ -72,25 +84,36 @@ async function openTransfer(page: Page): Promise<void> {
   await expect.poll(() => title(page, (t) => t.page)).toBe('transfer');
 }
 
-const SAVE_A = { version: 3, room: 'v_camp', coins: 777, time: 60 * 60 * 30, abilities: ['dash'], visited: ['c_roof', 'c_market', 'v_pass', 'v_camp'] };
+const SAVE_A = {
+  version: 3,
+  room: 'v_camp',
+  coins: 777,
+  time: 60 * 60 * 30,
+  abilities: ['dash'],
+  visited: ['c_roof', 'c_market', 'v_pass', 'v_camp'],
+};
 
 test('ссылка: скопировали на одном устройстве — открыли на другом', async ({ page, browser }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await boot(page, { pamir_shadow_slot_0: SAVE_A, pamir_shadow_ach: ['first', 'postman'], pamir_shadow_last: '0' });
+  await boot(page, {
+    pamir_shadow_slot_0: SAVE_A,
+    pamir_shadow_ach: ['first', 'postman'],
+    pamir_shadow_last: '0',
+  });
   await openTransfer(page);
   await expect.poll(() => title(page, (t) => t.transfer!.code.length)).toBeGreaterThan(20);
   await pick(page, 'transfer', 'Скопировать ссылку');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('#perenos=TP1');
   const link = await page.evaluate(() => navigator.clipboard.readText());
-  expect(link.startsWith('http://localhost:4173/#perenos=')).toBe(true);
+  expect(link.startsWith(`${BASE}/#perenos=`)).toBe(true);
   expect(await title(page, (t) => t.transfer!.note)).toContain('Ссылка скопирована');
 
   // второе устройство: чистая память, свой слот 2
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
   const other = await ctx.newPage();
   other.on('pageerror', (e) => errors.push(e.message));
-  await other.goto('http://localhost:4173/');
+  await other.goto(`${BASE}/`);
   await other.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('pamir_shadow_slot_1', JSON.stringify({ version: 3, coins: 5 }));
@@ -110,7 +133,9 @@ test('ссылка: скопировали на одном устройстве 
   await expect.poll(() => title(other, (t) => t.page)).toBe('slots');
   expect((await slot(other, 0))?.coins).toBe(777);
   expect((await slot(other, 1))?.coins).toBe(5); // чужой слот не тронут
-  expect(await other.evaluate(() => (JSON.parse(localStorage.getItem('pamir_shadow_ach')!) as string[]).sort())).toEqual(['edge', 'first', 'postman']);
+  expect(
+    await other.evaluate(() => (JSON.parse(localStorage.getItem('pamir_shadow_ach')!) as string[]).sort()),
+  ).toEqual(['edge', 'first', 'postman']);
   expect(await title(other, (t) => t.msg)).toContain('Прогресс перенесён');
   expect(await title(other, (t) => t.slots[0]?.coins)).toBe(777);
   await ctx.close();
@@ -197,7 +222,12 @@ test('Esc в поле возвращает в меню; битая ссылка 
 });
 
 test('телефон: перенос открывается пальцем, поле не заставляет экран приближаться', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const ctx = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+    deviceScaleFactor: 2,
+  });
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -207,7 +237,8 @@ test('телефон: перенос открывается пальцем, по
     await page.waitForTimeout(250);
   };
   await page.goto('/');
-  await page.waitForTimeout(900);
+  // титул принимает нажатие только после первых кадров (на медленной машине сборка музыки их задерживает)
+  await expect.poll(() => title(page, (t) => t.t)).toBeGreaterThan(20);
   await tap(240, 60); // «нажми любую кнопку»
   await expect.poll(() => title(page, (t) => t.page)).toBe('main');
   const at = await title(page, (t) => t.mainItems().indexOf('Перенос прогресса'));
