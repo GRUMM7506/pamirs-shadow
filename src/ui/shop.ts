@@ -10,7 +10,7 @@ import { navigate, UI } from './frame';
 import { drawDivider, drawFramed, drawHints, drawPanel, drawScrim, drawScroll, drawStar, K, menuItem } from './kit';
 import { DIM, drawIcon, icon } from './icons';
 import type { Modal } from './modal';
-import { getPortrait } from '../gfx/portraits';
+import { getPortrait, moodOf } from '../gfx/portraits';
 
 interface Ware {
   id: string;
@@ -66,12 +66,20 @@ export class ShopModal implements Modal {
   scroll = 0;
   t = 0;
   say: string;
+  /** Кадр, с которого печатается текущая реплика. */
+  sayAt = 0;
   readonly def: ShopDef;
   list: Ware[];
   constructor(readonly shop = 'city') {
     this.def = SHOPS[shop] ?? SHOPS.city!;
     this.list = wares(SHOPS[shop] ? shop : 'city');
     this.say = this.def.greet[Math.floor(Math.random() * this.def.greet.length)]!;
+  }
+  /** Новая реплика: печатается заново, торговец шевелит губами. */
+  speak(text: string): void {
+    if (text === this.say && this.t - this.sayAt < 30) return;
+    this.say = text;
+    this.sayAt = this.t;
   }
   update(p: Play): void {
     this.t++;
@@ -89,15 +97,15 @@ export class ShopModal implements Modal {
       const w = this.list[this.sel]!;
       if (w.sold(p)) {
         sound.sfx('deny');
-        this.say = this.def.sold;
+        this.speak(this.def.sold);
       } else if (p.save.coins < w.cost) {
         sound.sfx('deny');
-        this.say = this.def.poor;
+        this.speak(this.def.poor);
       } else {
         p.save.coins -= w.cost;
         w.buy(p);
         sound.sfx('chest');
-        this.say = this.def.thanks;
+        this.speak(this.def.thanks);
         p.autosave();
       }
     } else if (inp.pressed('back') || inp.pressed('pause')) {
@@ -112,12 +120,13 @@ export class ShopModal implements Modal {
     const w = VIEW_W - 36;
     const h = VIEW_H - 34;
     drawPanel(ctx, x, y, w, h, { title: this.def.title });
-    // кошелёк — на кромке справа
+    // кошелёк — на кромке справа (на телефоне левее: угол занят кнопкой «‹»)
     const cs = String(p.save.coins);
     const cw = textWidth(cs) + 28;
-    drawPanel(ctx, x + w - cw - 14, y - 6, cw, 13, { style: 'glass', accent: K.gold, flat: true });
-    drawIcon(ctx, 'coin', x + w - cw - 4, y + 1);
-    drawText(ctx, cs, x + w - cw + 4, y - 4, { color: K.coin });
+    const ce = x + w - (p.input.device === 'touch' ? 40 : 14);
+    drawPanel(ctx, ce - cw, y - 6, cw, 13, { style: 'glass', accent: K.gold, flat: true });
+    drawIcon(ctx, 'coin', ce - cw + 10, y + 1);
+    drawText(ctx, cs, ce - cw + 18, y - 4, { color: K.coin });
     // полки с товаром
     const vis = this.list.slice(this.scroll, this.scroll + 8);
     vis.forEach((it, i) => {
@@ -223,13 +232,20 @@ export class ShopModal implements Modal {
     wrapText(cur.desc, rw - 8)
       .slice(0, 3)
       .forEach((l, i) => drawText(ctx, l, rx + 4, vy + vh + 19 + i * 10, { color: UI.text }));
-    // торговец говорит
-    const face = getPortrait(this.def.keeper);
-    const by = y + h - 50;
+    // торговец говорит: реплика печатается, пока печатается — шевелит губами
+    const shown = Math.max(0, (this.t - this.sayAt) * 1.5);
+    const talking = shown < this.say.length;
+    const face = getPortrait(this.def.keeper, this.t, talking, moodOf(this.say));
+    const by = y + h - 58;
     drawDivider(ctx, rx, by - 6, rw);
-    if (face) drawFramed(ctx, face, rx + 2, by, 36, 36);
-    const lines = wrapText(this.say, rw - 54).slice(0, 4);
-    lines.forEach((l, i) => drawText(ctx, l, rx + 46, by + 1 + i * 10, { color: '#ffb05a' }));
+    if (face) drawFramed(ctx, face, rx + 2, by, 48, 48);
+    let left = Math.floor(shown);
+    const lines = wrapText(this.say, rw - 62).slice(0, 4);
+    lines.forEach((l, i) => {
+      if (left <= 0) return;
+      drawText(ctx, left >= l.length ? l : l.slice(0, left), rx + 58, by + 3 + i * 11, { color: '#ffb05a' });
+      left -= l.length + 1;
+    });
     drawHints(
       ctx,
       p.input,

@@ -437,9 +437,18 @@ export class TouchControls {
     const now = performance.now();
     ctx.save();
     ctx.imageSmoothingEnabled = true;
+    const menu = this.menuMode();
     for (const b of this.buttons()) {
       const pressed = this.isHeld(b.id);
       const cv = bakeButton(b, pressed);
+      if (menu) {
+        // в меню «‹» сидит на углу рамки — тёмная подложка отделяет кнопку от орнамента
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = '#07040d';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
       const R = b.r + 3;
       // нажатая — ярче и чуть меньше, будто утоплена
       const k = pressed ? 0.94 : 1;

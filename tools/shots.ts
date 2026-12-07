@@ -989,6 +989,12 @@ const SHOTS: Shot[] = [
   { name: 'bg_hisor', query: 'room=h_wall&ab=all', run: scenic },
   { name: 'bg_tugai', query: 'room=t_edge&ab=all', run: scenic },
   { name: 'bg_asht', query: 'room=a_trail&ab=all', run: scenic },
+  { name: 'ui_install_ios', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.page = 'install'; t.installKind = 'ios'; t.t = 60; })()"), wait(p, 300)) },
+  { name: 'ui_install_menu', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.page = 'install'; t.installKind = 'menu'; t.t = 230; })()"), wait(p, 300)) },
+  { name: 'ui_journal_stats_early', query: 'room=c_bazaar', run: async (p) => (await dev(p, (d) => d.open('pause')), await wait(p, 300), await p.evaluate("(() => { const m = __dev.play().modal; m.page = 'journal'; m.tab = 4; })()"), wait(p, 400)) },
+  { name: 'ui_journal_flip', query: 'room=c_bazaar&ab=all', run: async (p) => (await p.evaluate("(() => { const f = __dev.play().save.flags; for (const k of ['talk:r1', 'talk:b1', 'talk:z1']) f[k] = 1; __dev.open('pause'); })()"), await wait(p, 300), await p.evaluate("(() => { const m = __dev.play().modal; m.page = 'journal'; m.tab = 1; })()"), await wait(p, 400), await p.evaluate("(() => { __dev.play().modal.tab = 2; })()"), wait(p, 70)) },
+  { name: 'ui_shop_talk', query: 'room=c_bazaar', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.save.coins = 40; __dev.open('shop'); })()"), await wait(p, 300), await p.keyboard.press('Enter'), wait(p, 250)) },
+  { name: 'ui_phone_install', query: '', phone: true, run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.page = 'install'; t.installKind = 'menu'; t.t = 80; })()"), wait(p, 300)) },
 ];
 
 /**
