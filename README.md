@@ -41,8 +41,9 @@ npm start
 | Прыжок | Z, Пробел, K | A |
 | Удар | X, J | X |
 | Рывок | C, Shift, L | B, RB, RT |
-| Свет | V, I | LB, LT |
+| Свет | V, I | LT |
 | Луч | F, U | Y |
+| Вдох света (лечение, держать) | R, O | LB |
 | Карта | Tab, M | Back |
 | Пауза | Esc, P | Start |
 

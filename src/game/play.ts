@@ -111,6 +111,8 @@ export class Play implements Scene, PlayerHost {
   slowmo = 0;
   /** Расходящиеся кольца ударных волн (косметика): x, y, кадр, макс. кадр, радиус, цвет. */
   rings: { x: number; y: number; t: number; max: number; r: number; color: string }[] = [];
+  /** Затемнение после перехода между комнатами (только картинка). */
+  roomFade = 0;
   /** Карточка победы над стражем. */
   victory: { title: string; t: number; color: string } | null = null;
   /** Подсказка про лечение уже показана в этой сессии. */
@@ -393,6 +395,7 @@ export class Play implements Scene, PlayerHost {
     if (dir === 'd') ny = 1;
     const vx = b.vx;
     const vy = b.vy;
+    this.roomFade = 9;
     this.loadRoom(next.id, { x: nx, y: ny }, true);
     b.vx = vx;
     b.vy = vy;
@@ -786,6 +789,7 @@ export class Play implements Scene, PlayerHost {
       if (this.toast.t > 180) this.toast = null;
     }
     if (this.flash > 0) this.flash--;
+    if (this.roomFade > 0) this.roomFade--;
     for (const r of this.rings) r.t++;
     if (this.rings.length && this.rings[0]!.t > this.rings[0]!.max) this.rings = this.rings.filter((r) => r.t <= r.max);
     if (this.victory && ++this.victory.t > 260) this.victory = null;
@@ -1043,6 +1047,12 @@ export class Play implements Scene, PlayerHost {
     if (this.flash > 0 && this.game.settings.flashes && !this.modal?.hidesHud) {
       ctx.globalAlpha = (this.flash / 6) * 0.35;
       ctx.fillStyle = this.flashColor;
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.globalAlpha = 1;
+    }
+    if (this.roomFade > 0) {
+      ctx.globalAlpha = Math.min(1, this.roomFade / 6);
+      ctx.fillStyle = '#05020a';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.globalAlpha = 1;
     }
