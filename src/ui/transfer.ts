@@ -151,7 +151,8 @@ class CodeField {
         on.enter();
       }
     });
-    el.addEventListener('keyup', (e) => e.stopPropagation());
+    // отпускание клавиши игре отдаём: поле открывают Enter-ом, и его «отпустили» приходит уже сюда —
+    // без этого игра считала бы Enter зажатым и проглотила бы следующее нажатие
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
     el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
     el.addEventListener('input', () => on.input(el.value));

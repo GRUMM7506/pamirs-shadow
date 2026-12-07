@@ -94,6 +94,8 @@ export class Input {
         return;
       }
       if (e.code === 'Tab' || e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+      // автоповтор клавиши, чьё нажатие игра не видела (её нажали в текстовом поле), — не нажатие
+      if (e.repeat && !this.keys.has(e.code)) return;
       if (!e.repeat) this.latch |= this.maskForCode(e.code);
       this.keys.add(e.code);
       this.device = 'kb';

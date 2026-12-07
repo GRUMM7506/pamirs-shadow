@@ -36,21 +36,36 @@ async function boot(page: Page, store: Record<string, unknown>, url = '/'): Prom
   await page.goto(url);
   await page.waitForFunction(() => (window as unknown as W).__dev);
   await page.waitForTimeout(400);
-  await page.keyboard.press('Enter'); // «нажми любую кнопку»
+  await press(page, 'Enter'); // «нажми любую кнопку»
   await expect.poll(() => title(page, (t) => t.page)).not.toBe('press');
+}
+/**
+ * Подождать несколько тиков игры. Два нажатия одной клавиши в соседних тиках игра считает одним удержанием,
+ * а нажатия, попавшие в один тик, сливаются: человек так не умеет, тест на загруженной машине — умеет.
+ */
+async function ticks(page: Page, n = 3): Promise<void> {
+  const frame = (): Promise<number> => page.evaluate(() => (window as unknown as { __game: { input: { frame: number } } }).__game.input.frame);
+  const from = await frame();
+  await expect.poll(frame, { intervals: [20] }).toBeGreaterThanOrEqual(from + n);
+}
+async function press(page: Page, key: string): Promise<void> {
+  await ticks(page);
+  await page.keyboard.press(key);
 }
 /** Дойти стрелками до пункта и нажать его. */
 async function pick(page: Page, list: 'main' | 'transfer', name: string): Promise<void> {
-  const [at, to] = (await page.evaluate(
-    `(() => { const t = window.__game.scene; const p = ${list === 'main' ? 't' : 't.transfer'}; const items = ${list === 'main' ? 't.mainItems()' : 'p.items()'}; return [p.sel, items.indexOf(${JSON.stringify(name)})]; })()`,
-  )) as [number, number];
-  expect(to, `пункт «${name}»`).toBeGreaterThanOrEqual(0);
-  for (let i = 0; i < Math.abs(to - at); i++) {
-    await page.keyboard.press(to > at ? 'ArrowDown' : 'ArrowUp');
-    await page.waitForTimeout(60);
+  const where = (): Promise<[number, number]> =>
+    page.evaluate(
+      `(() => { const t = window.__game.scene; const p = ${list === 'main' ? 't' : 't.transfer'}; const items = ${list === 'main' ? 't.mainItems()' : 'p.items()'}; return [p.sel, items.indexOf(${JSON.stringify(name)})]; })()`,
+    ) as Promise<[number, number]>;
+  for (let guard = 0; guard < 40; guard++) {
+    const [at, to] = await where();
+    expect(to, `пункт «${name}»`).toBeGreaterThanOrEqual(0);
+    if (at === to) break;
+    await press(page, to > at ? 'ArrowDown' : 'ArrowUp');
+    await expect.poll(async () => (await where())[0]).not.toBe(at);
   }
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(120);
+  await press(page, 'Enter');
 }
 async function openTransfer(page: Page): Promise<void> {
   await pick(page, 'main', 'Перенос прогресса');
@@ -87,11 +102,11 @@ test('ссылка: скопировали на одном устройстве 
   // код из адреса убран сразу: обновление страницы не предложит перенос второй раз
   await expect.poll(() => other.evaluate(() => location.hash)).toBe('');
   await other.waitForTimeout(400);
-  await other.keyboard.press('Enter');
+  await press(other, 'Enter');
   await expect.poll(() => title(other, (t) => t.transfer?.page ?? t.page)).toBe('accept');
   expect(await slot(other, 0)).toBeNull(); // до «Принять» ничего не меняется
   expect(await title(other, (t) => t.transfer!.acceptSel)).toBe(0);
-  await other.keyboard.press('Enter');
+  await press(other, 'Enter');
   await expect.poll(() => title(other, (t) => t.page)).toBe('slots');
   expect((await slot(other, 0))?.coins).toBe(777);
   expect((await slot(other, 1))?.coins).toBe(5); // чужой слот не тронут
@@ -140,18 +155,21 @@ test('код: поле для вставки, мусор, предупрежде
   await expect(field).toHaveCount(0);
   expect(await title(page, (t) => t.transfer!.acceptSel)).toBe(1);
   // «Отмена» — ничего не изменилось
-  await page.keyboard.press('Enter');
+  await press(page, 'Enter');
   await expect.poll(() => title(page, (t) => t.transfer!.page)).toBe('menu');
   expect((await slot(page, 0))?.coins).toBe(777);
 
-  // ещё раз — и теперь принять
-  await pick(page, 'transfer', 'Вставить код');
+  // ещё раз — и теперь принять. Enter держим, как человек: поле открывается, пока клавиша ещё нажата,
+  // и её отпускание приходит уже в поле — игра не должна после этого считать Enter зажатым
+  await ticks(page);
+  await page.keyboard.down('Enter');
   await expect(field).toBeVisible();
+  await page.keyboard.up('Enter');
   await field.fill(code);
   await expect.poll(() => title(page, (t) => t.transfer!.page)).toBe('accept');
-  await page.keyboard.press('ArrowLeft');
-  await page.waitForTimeout(80);
-  await page.keyboard.press('Enter');
+  await press(page, 'ArrowLeft');
+  await expect.poll(() => title(page, (t) => t.transfer!.acceptSel)).toBe(0);
+  await press(page, 'Enter');
   await expect.poll(() => title(page, (t) => t.page)).toBe('slots');
   expect((await slot(page, 0))?.coins).toBe(11);
   expect(errors).toEqual([]);
@@ -169,7 +187,7 @@ test('Esc в поле возвращает в меню; битая ссылка 
   await field.press('Escape');
   await expect(field).toHaveCount(0);
   expect(await title(page, (t) => t.transfer!.page)).toBe('menu');
-  await page.keyboard.press('Escape');
+  await press(page, 'Escape');
   await expect.poll(() => title(page, (t) => t.page)).toBe('main');
 
   await boot(page, {}, '/#perenos=TP1z.AAAA');

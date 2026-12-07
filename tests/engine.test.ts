@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Input } from '../src/engine/input';
 import { Rng } from '../src/engine/rng';
 import { Body, T } from '../src/engine/tilemap';
 import { mapFrom } from './helpers';
@@ -66,5 +67,41 @@ describe('Коллизии тайлов', () => {
     const p = mapFrom(['....', '....', '.^..', '####']);
     expect(p.spikeHit(16, 32, 16, 16)).toBe(true);
     expect(p.spikeHit(0, 0, 10, 10)).toBe(false);
+  });
+});
+
+describe('Клавиатура', () => {
+  /** Окно-заглушка: запоминает обработчики и даёт их дёрнуть. */
+  function rig(): { inp: Input; key: (type: 'keydown' | 'keyup', code: string, repeat?: boolean) => void } {
+    const on: Record<string, (e: unknown) => void> = {};
+    const inp = new Input();
+    inp.attach({ addEventListener: (t: string, f: (e: unknown) => void) => (on[t] = f) } as unknown as Window);
+    return { inp, key: (type, code, repeat = false) => on[type]!({ code, repeat, preventDefault: () => undefined }) };
+  }
+  it('короткое нажатие между тиками не теряется', () => {
+    const { inp, key } = rig();
+    key('keydown', 'Enter');
+    key('keyup', 'Enter');
+    inp.poll();
+    expect(inp.pressed('confirm')).toBe(true);
+    inp.poll();
+    expect(inp.pressed('confirm')).toBe(false);
+  });
+  it('автоповтор клавиши, нажатой в текстовом поле, — не нажатие', () => {
+    const { inp, key } = rig();
+    // само нажатие ушло в поле и до игры не дошло; поле закрылось, клавиша ещё зажата — летят повторы
+    key('keydown', 'Enter', true);
+    inp.poll();
+    expect(inp.pressed('confirm')).toBe(false);
+    expect(inp.down('confirm')).toBe(false);
+    // отпустил и нажал заново — обычное нажатие
+    key('keyup', 'Enter');
+    key('keydown', 'Enter');
+    inp.poll();
+    expect(inp.pressed('confirm')).toBe(true);
+    // а повторы честно зажатой клавиши её держат
+    key('keydown', 'Enter', true);
+    inp.poll();
+    expect(inp.down('confirm')).toBe(true);
   });
 });
