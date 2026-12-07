@@ -116,6 +116,10 @@ export class Locks {
   private py: Float32Array;
   /** Длина звена у каждой пряди. */
   readonly seg: Float32Array;
+  /** Жёсткость на изгиб: звено j и j−2 не ближе bend·длины (2 — прямая; меньше — гнётся сильнее). */
+  bend = 1.985;
+  /** Проходов по связям за шаг: больше — прядь держит форму при рывках. */
+  iters = 2;
   private sx: Float32Array;
   private sy: Float32Array;
 
@@ -163,8 +167,8 @@ export class Locks {
       y[q] = y[q]! + vy + gy;
     }
     const s = this.seg[i]!;
-    const s2 = s * 1.985;
-    for (let it = 0; it < 2; it++) {
+    const s2 = s * this.bend;
+    for (let it = 0; it < this.iters; it++) {
       for (let j = 1; j < this.m; j++) {
         const q = o + j;
         // упругость на изгиб: через звено прядь не складывается гармошкой

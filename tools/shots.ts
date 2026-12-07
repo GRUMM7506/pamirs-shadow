@@ -1169,6 +1169,13 @@ const SHOTS: Shot[] = [
   heroRead('hero_read_fog_run', "[['', 20], ['right', 16]]"),
   mobGallery('hero_scale_city', 'c_market', 14, 14, [['knight', -6, 0, 'i'], ['crawler', -3, 0, 'i'], ['drone', 3, 2, 'i'], ['shield', 5, 0, 'i']], 0, [110, 122, 260, 146]),
   mobGallery('hero_scale_hisor', 'h_hall', 14, 14, [['golem', -6, 0, 'i'], ['wolf', -3, 0, 'i'], ['guardian', 3, 0, 'i'], ['wisp', 6, 2, 'i']], 0, [110, 95, 260, 146]),
+  // третий круг: космы после удара и после кольев, кабан в тёмном логове, финал без лучей поверх переворота
+  xduel('xboss3_albasty_afterhit', 't_heart', 'right', "b.onHit(p, 1, 1, 'melee'); st('', 10); b.onHit(p, 1, -1, 'melee');", -1, 6, 3, 10, 80),
+  xduel('xboss3_albasty_afterspikes', 't_heart', 'right', '', 4, 66, 3, 10, 80),
+  xduel('xboss3_boar_den', 't_den', 'left', '', 0, 40, 54, 14, 160),
+  xduel('xboss3_boar_roll', 't_den', 'left', 'b.die(p);', -1, 92),
+  xduel('xboss3_boar_landed', 't_den', 'left', 'b.die(p);', -1, 116),
+  xduel('xboss3_boar_glow', 't_den', 'left', 'b.die(p);', -1, 150),
 ];
 
 /** Полоса стража наливается после интро: кадры гоняются с отрисовкой каждого, как в игре. */
