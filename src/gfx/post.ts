@@ -1,12 +1,47 @@
-/** Пост-эффекты: виньетка, CRT-сканлайны (заранее отрисованные слои — дёшево). */
+/**
+ * Пост-эффекты: свечение ярких мест (bloom), цветокоррекция зоны, виньетка, CRT-сканлайны.
+ * Всё дёшево: виньетка и тон зоны — один заранее отрисованный слой в режиме multiply;
+ * свечение считается в крошечном буфере (кадр ужат в 8–16 раз, яркость возведена в 4-ю
+ * степень — остаются только огни) и одним drawImage растягивается обратно.
+ */
 import { VIEW_H, VIEW_W } from '../config';
-import { makeCanvas } from './canvas';
-import { bakeScale } from './hd';
+import type { ZoneId } from '../world/zones';
+import { makeCanvas, mix } from './canvas';
+import { bakeScale, HD } from './hd';
+
+interface Grade {
+  /** Тон середины кадра (умножение) и цвет краёв виньетки. */
+  tint: string;
+  edge: string;
+  /** Сила свечения и порог (сколько раз возводить яркость в квадрат). */
+  bloom: number;
+  pow: number;
+}
+
+/** Цветокоррекция зон: тон умножается на кадр, края уходят в цвет ночи/заката зоны. */
+const GRADE: Record<ZoneId, Grade> = {
+  city: { tint: '#fff4fc', edge: '#2a0a3e', bloom: 0.6, pow: 2 },
+  varzob: { tint: '#f6faff', edge: '#101c30', bloom: 0.32, pow: 3 },
+  lake: { tint: '#f2fffc', edge: '#04202e', bloom: 0.45, pow: 3 },
+  ruins: { tint: '#fff6e8', edge: '#2e1408', bloom: 0.36, pow: 3 },
+  caves: { tint: '#f6f2ff', edge: '#0a0418', bloom: 0.55, pow: 2 },
+  pamir: { tint: '#f4f7ff', edge: '#080c28', bloom: 0.38, pow: 3 },
+  hisor: { tint: '#fff2ea', edge: '#240406', bloom: 0.45, pow: 2 },
+  tugai: { tint: '#fff2d8', edge: '#221a08', bloom: 0.3, pow: 3 },
+  asht: { tint: '#fffaf4', edge: '#3a2418', bloom: 0.2, pow: 3 },
+};
+
+/** Буфер свечения: несколько участков на одном холсте (крупный холст рисуется видеокартой). */
+const BW = 256;
+const BH = 208;
 
 class Post {
   private vig: HTMLCanvasElement;
+  private zoneVig = new Map<ZoneId, HTMLCanvasElement>();
   private scan: HTMLCanvasElement;
   private hurtVig: HTMLCanvasElement;
+  private buf = makeCanvas(BW, BH);
+  private bctx = this.buf.getContext('2d')!;
   /** Масштаб, в котором запечены виньетки. */
   readonly scale: number;
   constructor() {
@@ -35,11 +70,74 @@ class Post {
     s.fillStyle = 'rgba(255,255,255,0.025)';
     for (let x = 0; x < VIEW_W; x += 3) s.fillRect(x, 0, 1, VIEW_H);
   }
-  vignette(ctx: CanvasRenderingContext2D): void {
+
+  /** Виньетка и тон зоны одним слоем: умножение на светлую середину и тёмные цветные края. */
+  private gradeVig(zid: ZoneId): HTMLCanvasElement {
+    let c = this.zoneVig.get(zid);
+    if (c) return c;
+    const g = GRADE[zid];
+    const k = this.scale;
+    c = makeCanvas(VIEW_W * k, VIEW_H * k);
+    const v = c.getContext('2d')!;
+    v.scale(k, k);
+    // эллипс по кадру: сверху и снизу края ближе, чем по бокам
+    v.translate(VIEW_W / 2, VIEW_H / 2);
+    v.scale(1, 0.78);
+    const r0 = VIEW_H * 0.5;
+    const r1 = VIEW_W * 0.66;
+    const gr = v.createRadialGradient(0, 0, r0, 0, 0, r1);
+    gr.addColorStop(0, g.tint);
+    gr.addColorStop(0.5, mix(g.tint, g.edge, 0.22));
+    gr.addColorStop(1, mix(g.tint, g.edge, 0.62));
+    v.fillStyle = gr;
+    v.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 2, VIEW_H * 2);
+    this.zoneVig.set(zid, c);
+    return c;
+  }
+
+  vignette(ctx: CanvasRenderingContext2D, zid?: ZoneId): void {
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.vig, 0, 0, VIEW_W, VIEW_H);
+    if (zid) {
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(this.gradeVig(zid), 0, 0, VIEW_W, VIEW_H);
+      ctx.globalCompositeOperation = 'source-over';
+    } else ctx.drawImage(this.vig, 0, 0, VIEW_W, VIEW_H);
     ctx.imageSmoothingEnabled = false;
   }
+
+  /**
+   * Свечение огней: кадр ужимается до 240×135 и 120×68, яркость возводится в 4-ю (8-ю) степень —
+   * остаются только окна, неон, огонь, кристаллы; размытое ещё вдвое, оно ложится обратно сложением.
+   */
+  bloom(ctx: CanvasRenderingContext2D, zid: ZoneId): void {
+    const g = GRADE[zid];
+    // на 1× (слабая машина после авто-понижения) свечения нет: чтение кадра процессором дорого
+    if (g.bloom <= 0 || HD.s < 2) return;
+    const src = ctx.canvas;
+    const b = this.bctx;
+    b.globalAlpha = 1;
+    b.globalCompositeOperation = 'source-over';
+    b.imageSmoothingEnabled = true;
+    b.imageSmoothingQuality = HD.s > 2 ? 'medium' : 'low';
+    b.clearRect(0, 0, BW, BH);
+    b.drawImage(src, 0, 0, src.width, src.height, 0, 0, 240, 135);
+    b.imageSmoothingQuality = 'low';
+    b.drawImage(this.buf, 0, 0, 240, 135, 0, 136, 120, 68);
+    b.globalCompositeOperation = 'multiply';
+    for (let i = 0; i < g.pow; i++) b.drawImage(this.buf, 0, 136, 120, 68, 0, 136, 120, 68);
+    b.globalCompositeOperation = 'source-over';
+    b.drawImage(this.buf, 0, 136, 120, 68, 128, 136, 60, 34);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = g.bloom * 0.55;
+    ctx.drawImage(this.buf, 0, 136, 120, 68, 0, 0, src.width, src.height);
+    ctx.globalAlpha = g.bloom;
+    ctx.drawImage(this.buf, 128, 136, 60, 34, 0, 0, src.width, src.height);
+    ctx.restore();
+  }
+
   /** Красная кайма: удар по герою или последнее сердце. */
   hurt(ctx: CanvasRenderingContext2D, k: number): void {
     if (k <= 0.01) return;

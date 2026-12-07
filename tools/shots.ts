@@ -975,6 +975,20 @@ const SHOTS: Shot[] = [
   { name: 'hud_21_banner_reveal', query: 'room=v_foot&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner.t = 22; __game.render(1); })()"), wait(p, 50)) },
   { name: 'hud_22_banner_gleam', query: 'room=p_road&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner.t = 64; __game.render(1); })()"), wait(p, 50)) },
   { name: 'hud_23_phone_wipe_up', query: 'room=c_roof&ab=all', phone: true, run: async (p) => (await touchOn(p), await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.roomFade = 4; p.fadeDir = 'u'; __game.render(1); })()"), wait(p, 50)) },
+  // пейзажи зон: фон, атмосфера, свет и вода
+  { name: 'bg_city', query: 'room=c_roof&ab=all', run: scenic },
+  { name: 'bg_city_antenna', query: 'room=c_antenna&ab=all', run: scenic },
+  { name: 'bg_varzob', query: 'room=v_river&ab=all', run: scenic },
+  { name: 'bg_varzob_falls', query: 'room=v_falls&ab=all', run: scenic },
+  { name: 'bg_lake', query: 'room=l_shore&ab=all', run: scenic },
+  { name: 'bg_lake_cave', query: 'room=l_cave&ab=all', run: scenic },
+  { name: 'bg_ruins', query: 'room=r_court&ab=all', run: scenic },
+  { name: 'bg_caves', query: 'room=k_chasm&ab=all', run: scenic },
+  { name: 'bg_caves_glow', query: 'room=k_glow&ab=all', run: scenic },
+  { name: 'bg_pamir', query: 'room=p_road&ab=all', run: scenic },
+  { name: 'bg_hisor', query: 'room=h_wall&ab=all', run: scenic },
+  { name: 'bg_tugai', query: 'room=t_edge&ab=all', run: scenic },
+  { name: 'bg_asht', query: 'room=a_trail&ab=all', run: scenic },
 ];
 
 /**

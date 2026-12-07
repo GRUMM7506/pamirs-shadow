@@ -85,6 +85,8 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
   c.strokeStyle = ink;
   c.lineCap = 'round';
   const B = FH; // нижний край
+  // огоньки вне фокуса (боке): кладутся поверх размытого силуэта, светятся сложением
+  const bokeh: [number, number, string, number][] = [];
   // кластеры: силуэты группами с пустыми промежутками, чтобы не закрывать игру
   let x = rng.range(20, 120);
   while (x < FW - 60) {
@@ -103,6 +105,7 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
             // антенна с перекладинами и вытяжная труба
             c.fillRect(x + 6, B - 84, 1.6, 84);
             for (let k = 0; k < 4; k++) c.fillRect(x - 3 + k, B - 78 + k * 7, 20 - k * 2, 1.4);
+            bokeh.push([x + 6.8, B - 86, '#ff3a5a', 5]);
             c.fillRect(x + 20, B - 30, 13, 30);
             c.fillRect(x + 18, B - 33, 17, 4);
           } else {
@@ -187,6 +190,7 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
           break;
         case 'caves':
           spike(c, x, B, rng.range(12, 20), rng.range(34, 58), false, rng.range(-3, 3));
+          if (kind < 0.5) bokeh.push([x + rng.range(-10, 10), B - rng.range(6, 20), rng.pick(['#a88cff', '#7ae8ff']), rng.range(5, 9)]);
           spike(c, x + rng.range(10, 16), B, rng.range(7, 12), rng.range(20, 40), false, rng.range(-2, 2));
           if (kind < 0.4) spike(c, x - rng.range(8, 14), B, 6, rng.range(12, 22), false);
           break;
@@ -236,6 +240,7 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
             c.beginPath();
             c.ellipse(x + 60.5, 20, 3.5, 4.5, 0, 0, 6.3);
             c.fill();
+            bokeh.push([x + 60.5, 21, rng.pick(['#ff3d8b', '#3fe0d0', '#ffd23f']), 7]);
           }
           break;
         case 'varzob':
@@ -281,6 +286,7 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
               c.lineTo(x + 3, len + 9);
               c.lineTo(x - 3, len + 9);
               c.fill();
+              bokeh.push([x, len + 6, '#ffb060', 8]);
             }
           } else c.fillRect(x - 10, 0, 44, 5);
           break;
@@ -311,6 +317,18 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
   }
   sc.fillStyle = g;
   sc.fillRect(0, 0, FW * BAKE, FH * BAKE);
+  sc.globalCompositeOperation = 'lighter';
+  sc.setTransform(BAKE, 0, 0, BAKE, 0, 0);
+  for (const [bx, by, col, r] of bokeh) {
+    for (const off of [0, -FW, FW]) {
+      const gg = sc.createRadialGradient(bx + off, by, 0, bx + off, by, r);
+      gg.addColorStop(0, rgba(mix(col, '#ffffff', 0.5), 0.9));
+      gg.addColorStop(0.35, rgba(col, 0.55));
+      gg.addColorStop(1, rgba(col, 0));
+      sc.fillStyle = gg;
+      sc.fillRect(bx + off - r, by - r, r * 2, r * 2);
+    }
+  }
   return soft;
 }
 
@@ -355,7 +373,7 @@ export function getAtmos(zid: ZoneId): Atmos {
   const seed = hashStr(zid) & 0xffff;
   const z = ZONES[zid];
   const shafts = zid === 'varzob' || zid === 'lake' || zid === 'ruins' || zid === 'hisor' || zid === 'pamir' || zid === 'tugai' || zid === 'asht';
-  const fogs = zid === 'varzob' || zid === 'lake' || zid === 'caves' || zid === 'pamir' || zid === 'hisor' || zid === 'city' || zid === 'tugai';
+  const fogs = zid === 'varzob' || zid === 'lake' || zid === 'caves' || zid === 'pamir' || zid === 'hisor' || zid === 'city' || zid === 'tugai' || zid === 'ruins';
   const shaftColor = zid === 'ruins' ? '#ffcf8a' : zid === 'hisor' ? '#ff9a6a' : zid === 'pamir' ? '#cfe4ff' : zid === 'varzob' ? '#ffe8d0' : zid === 'tugai' ? '#ffe8a0' : zid === 'asht' ? '#fff0d8' : '#d8fff4';
   a = {
     bottom: bake(zid, seed, 'bottom'),

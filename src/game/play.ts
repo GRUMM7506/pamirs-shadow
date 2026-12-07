@@ -1256,7 +1256,7 @@ export class Play implements Scene, PlayerHost {
         if (v.chance(0.12)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + VIEW_H + 5, v.range(-0.3, 0.3), v.range(-0.8, -0.3), 260, this.zone.accent2, v.chance(0.25) ? 2 : 1, 0, PK.GLOW, 1);
         break;
       case 'fireflies':
-        if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(40, VIEW_H), v.range(-0.3, 0.3), v.range(-0.3, 0.1), 220, '#d8ff8a', 1, 0, PK.GLOW, 1);
+        if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(40, VIEW_H), v.range(-0.3, 0.3), v.range(-0.3, 0.1), 220, '#d8ff8a', 1, 0, PK.FLY, 1);
         break;
       case 'petals':
         // урюк цветёт: лепестки летят по ветру, редкая пыль с дороги
@@ -1408,7 +1408,9 @@ export class Play implements Scene, PlayerHost {
     this.renderFocus(ctx, camX, camY);
     ctx.restore();
 
-    getPost().vignette(ctx);
+    // свечение огней и тон зоны (вместе с виньеткой)
+    getPost().bloom(ctx, this.def.zone);
+    getPost().vignette(ctx, this.def.zone);
     if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
       ctx.translate(camX - fcx, camY - fcy);
