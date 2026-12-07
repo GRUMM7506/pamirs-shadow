@@ -1273,6 +1273,11 @@ const SHOTS: Shot[] = [
   ] as const).flatMap(([b, room, states]) =>
     states.map((s) => attack(`boss_${b}_cue${s}`, room, 0, 0, (b === 'shadow' ? 'b.rise = 1;' + (s === 6 ? ' ' + P3 + ' b.phase = 3;' : '') : '') +
       ` b.setState(${s}); b.tell(30); for (let i = 0; i < 40 && b.windup > 2; i++) st('', 1);`))),
+  // четвёртый круг: блик «вот сейчас» за кадры до удара (cue базового стража)
+  xduel('xboss4_boar_cue', 't_den', 'left', '', 1, 26, 54, 14, 120),
+  xduel('xboss4_albasty_cue', 't_heart', 'right', '', 4, 26, 3, 10, 120),
+  xduel('xboss4_khurshed_cue', 'a_fold', 'left', '', 2, 12, 54, 14, 160, 'b.windup = 3;'),
+  xduel('xboss4_khurshed_cue_flop', 'a_fold', 'left', '', 1, 12, 54, 14, 160, 'b.windup = 2;'),
 ];
 
 /** Полоса стража наливается после интро: кадры гоняются с отрисовкой каждого, как в игре. */

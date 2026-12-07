@@ -109,7 +109,11 @@ function kBelly(bx: number, by: number, rx: number, ry: number, shade: boolean):
 const STRIPES = [-0.78, 2, -0.55, 1, -0.3, 2, -0.05, 1, 0.2, 2, 0.5, 1, 0.72, 2];
 
 /** Голова: лицо, борода, усы, тюбетейка. hx,hy — середина лица. */
+/** Где глаз Хуршеда в осях кисти на последнем рисунке — для блика перед ударом. */
+const K_EYE = new Float32Array(2);
 function kHead(hx: number, hy: number, t: number, face: KFace, o: KOpts, beardSway: number): void {
+  K_EYE[0] = hx + 5;
+  K_EYE[1] = hy - 3;
   // ухо
   E(hx - 8, hy, 2.5, 3.2, DARK);
   E(hx - 8, hy, 1.6, 2.4, SKIN2);
@@ -397,6 +401,8 @@ function kBall(spin: number, t: number): void {
   // свернулся клубком и катится: полосы бегут по кругу, мелькают шапка, борода и сапоги
   const r = 22;
   const cy = -r;
+  K_EYE[0] = 0;
+  K_EYE[1] = cy;
   E(0, cy, r + 1, r + 1, DARK);
   E(0, cy, r, r, ROBE);
   E(-4, cy + 4, r - 6, r - 6, ROBE2);
@@ -696,6 +702,9 @@ export class Khurshed extends Boss {
   /** Пузом сверху и клубком — тяжёлые удары. */
   protected override heavyStates: readonly number[] = [K.flop, K.roll];
   readonly title = 'Хуршед';
+  /** Только картинка: где на экране глаз в этом кадре (для блика «вот сейчас»). */
+  private eyeSx = 0;
+  private eyeSy = 0;
   readonly sub = 'Чабан. Тяжёлый на подъём — и на руку';
   override readonly color = '#ff8a5a';
   override victoryHead: string | undefined = 'Чабан сдаётся';
@@ -941,6 +950,10 @@ export class Khurshed extends Boss {
       p.parts.spawn(ex, this.y - 4, -this.facing * v.range(0.3, 0.8), -v.range(0.5, 1), 34, '#f4f0e8', 2, -0.01, PK.SQUARE, 0.94);
     }
   }
+  /** Блик «вот сейчас» перед ударом — на глазу (поза меняет, где голова). */
+  protected override glow(): void {
+    this.cue(this.eyeSx, this.eyeSy);
+  }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const cx = x + this.w / 2;
     const base = y + this.h;
@@ -1026,6 +1039,9 @@ export class Khurshed extends Boss {
       }
       ctx.globalAlpha = 1;
     }
+    this.eyeSx = cx + wob + this.facing * K_EYE[0]!;
+    this.eyeSy = base + K_EYE[1]!;
+    this.mark(x, y);
     if (!dying) this.bang(ctx, cx, y - 26);
   }
   override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {

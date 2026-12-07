@@ -329,14 +329,17 @@ export class Boar extends Boss {
     }
   }
   /**
-   * Лучи и трещины гибели (базовый Boss) рисуются по dyingT. Пока кабан опрокидывается и грохается,
-   * их нет; потом они растут заново, к концу гибели — в полную силу. Время подменяется только на вызов.
+   * Лучи и трещины гибели: пока кабан опрокидывается и грохается, их нет;
+   * потом они растут заново и к концу гибели выходят в полную силу.
    */
-  override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
+  protected override deathFx(ctx: CanvasRenderingContext2D, p: Play, cx: number, cy: number, k: number): void {
     const d = this.dyingT;
-    if (d >= BO_ROLL0) this.dyingT = d < BO_ROLL1 ? 0 : Math.max(1, Math.round(((d - BO_ROLL1) * 110) / (110 - BO_ROLL1)));
-    super.renderFx(ctx, p, camX, camY);
-    this.dyingT = d;
+    if (d >= BO_ROLL1) super.deathFx(ctx, p, cx, cy, clamp01((d - BO_ROLL1) / (110 - BO_ROLL1)));
+    else if (d < BO_ROLL0) super.deathFx(ctx, p, cx, cy, k);
+  }
+  /** Блик «вот сейчас» перед ударом — на глазу. */
+  protected override glow(_ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    this.cue(x + this.w / 2 + this.facing * this.eyeX, y + this.h + this.eyeY);
   }
   override lights(p: Play): void {
     if (this.dyingT >= 20) return;
@@ -719,6 +722,7 @@ export class Boar extends Boss {
       }
     }
     if (lying) ctx.restore();
+    this.mark(x, y);
     this.bang(ctx, x + this.w / 2, y - 12);
   }
 
@@ -1271,6 +1275,7 @@ export class Albasty extends Boss {
     // ── две пряди на лицо — поверх
     this.hair(ctx, AL_BACK, AL_LOCKS, ox, oy, white, hairC);
     ctx.globalAlpha = 1;
+    this.mark(x, y);
     this.bang(ctx, x + this.w / 2, y - 8);
   }
   /**
@@ -1460,6 +1465,11 @@ export class Albasty extends Boss {
       const cy = hy + uy * 4 + ux * k * 1.8;
       L(hx + ux, hy + uy, cx, cy, AL_CLAW, 1);
     }
+  }
+  /** Блик «вот сейчас» перед ударом — на ближнем глазу (голова поворачивается вместе с телом). */
+  protected override glow(_ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    this.local(3, 5 + this.headDy(), AL_TMP);
+    this.cue(AL_TMP[0]! - this.x + x, AL_TMP[1]! - this.y + y);
   }
   override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
     super.renderFx(ctx, p, camX, camY);
