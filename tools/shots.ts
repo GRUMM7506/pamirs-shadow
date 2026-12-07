@@ -1090,6 +1090,24 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
+  // второй круг стражей вне песни
+  xduel('xboss2_albasty_hurt', 't_heart', 'right', '', 0, 40, 3, 10, 80, 'b.hurtT = 14;'),
+  xduel('xboss2_albasty_spikes', 't_heart', 'right', '', 4, 44, 3, 10, 80),
+  xduel('xboss2_albasty_grin', 't_heart', 'right', '', 2, 40, 3, 10, 80),
+  xduel('xboss2_albasty_rage', 't_heart', 'right', '', 4, 14, 3, 10, 80),
+  xduel('xboss2_boar_fall1', 't_den', 'left', 'b.die(p);', -1, 75),
+  xduel('xboss2_boar_fall2', 't_den', 'left', 'b.die(p);', -1, 88),
+  xduel('xboss2_boar_fall3', 't_den', 'left', 'b.die(p);', -1, 100),
+  xduel('xboss2_boar_fall4', 't_den', 'left', 'b.die(p);', -1, 125),
+  // рисунок финала без вспышек базового стража: dyingT вручную
+  xduel('xboss2_boar_roll', 't_den', 'left', '', -1, 2, 54, 14, 70, 'b.dyingT = 26; b.renderFx = () => {}; b.flashT = 0;'),
+  xduel('xboss2_boar_down', 't_den', 'left', '', -1, 2, 54, 14, 70, 'b.dyingT = 53; b.renderFx = () => {}; b.flashT = 0;'),
+  // подброшенная овца после приземления: та же пушистая, что в руках у чабана
+  xduel('xboss2_sheep_landed', 'a_fold', 'left', 'b.phase = 3;', 7, 120, 54, 14, 90, "window.__focus = p.ents.find((e) => e.fluffy && !e.dead);"),
+  // стражи на телефоне: полоса HP стража, тач-кнопки, новые фоны
+  xphone('xboss2_phone_boar', 't_den', 54, 14, 'left', 4, 50),
+  xphone('xboss2_phone_albasty', 't_heart', 3, 10, 'right', 2, 50),
+  xphone('xboss2_phone_khurshed', 'a_fold', 54, 14, 'left', 3, 120),
 ];
 
 /** Набор сцен одного стража: [суффикс, состояние, кадров, подготовка]. */
@@ -1435,6 +1453,12 @@ function xduel(name: string, room: string, walk: string, pre: string, state: num
       await wait(p, 50);
     },
   };
+}
+
+/** То же, что duel, но на телефоне с тач-управлением. */
+function xphone(name: string, room: string, tx: number, ty: number, walk: string, state: number, frames: number): Shot {
+  const d = duel(name, room, tx, ty, walk, state, frames);
+  return { ...d, phone: true, run: async (p) => (await touchOn(p), await d.run(p)) };
 }
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */
