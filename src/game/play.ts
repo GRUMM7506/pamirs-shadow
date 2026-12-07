@@ -147,7 +147,7 @@ export class Play implements Scene, PlayerHost {
   /** Расходящиеся кольца ударных волн (косметика): x, y, кадр, макс. кадр, радиус, цвет. */
   rings: { x: number; y: number; t: number; max: number; r: number; color: string }[] = [];
   /** Тающие силуэты убитых врагов (только картинка). */
-  corpses: { frame: Frame; x: number; y: number; flip: boolean; vx: number; t: number }[] = [];
+  corpses: { frame: Frame; x: number; y: number; flip: boolean; vx: number; t: number; smoke: string }[] = [];
   /** Затемнение после перехода между комнатами (только картинка). */
   roomFade = 0;
   /** Карточка победы над стражем. */
@@ -1047,7 +1047,7 @@ export class Play implements Scene, PlayerHost {
         c.x += c.vx;
         c.vx *= 0.86;
         // тень уходит вверх струйками
-        if (c.t % 2 === 0) this.parts.spawn(c.x + this.vrng.range(-c.frame.w * 0.4, c.frame.w * 0.4), c.y - this.vrng.range(0, c.frame.h), this.vrng.range(-0.2, 0.2), this.vrng.range(-1.1, -0.4), 26, '#a88cff', 1, -0.01, PK.GLOW, 0.96);
+        if (c.t % 2 === 0) this.parts.spawn(c.x + this.vrng.range(-c.frame.w * 0.4, c.frame.w * 0.4), c.y - this.vrng.range(0, c.frame.h), this.vrng.range(-0.2, 0.2), this.vrng.range(-1.1, -0.4), 26, c.smoke, 1, -0.01, PK.GLOW, 0.96);
       }
       if (this.corpses[0]!.t > CORPSE_T) this.corpses = this.corpses.filter((c) => c.t <= CORPSE_T);
     }
@@ -1377,6 +1377,8 @@ export class Play implements Scene, PlayerHost {
     L.render(ctx, fcx, fcy, this.time, this.map);
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
+    // свечение врагов поверх темноты: глаза, ядра, телеграф
+    for (const e of this.ents) (e as { renderEmit?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void }).renderEmit?.(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);
     const shaft = (this.def.dark ?? this.zone.dark) > 0.6 ? 0 : this.def.indoor ? 0.5 : 0.9;
@@ -1455,8 +1457,8 @@ export class Play implements Scene, PlayerHost {
   }
 
   /** Убитый враг не исчезает разом: белый силуэт оседает и тает. */
-  corpse(frame: Frame, x: number, y: number, flip: boolean, dir: number): void {
-    this.corpses.push({ frame, x, y, flip, vx: dir * 1.6, t: 0 });
+  corpse(frame: Frame, x: number, y: number, flip: boolean, dir: number, smoke = '#a88cff'): void {
+    this.corpses.push({ frame, x, y, flip, vx: dir * 1.6, t: 0, smoke });
   }
 
   private renderCorpses(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
