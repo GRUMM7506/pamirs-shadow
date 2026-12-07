@@ -16,15 +16,21 @@ test('меню → новая игра → пауза → сохранение �
   await page.reload();
   await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev);
   expect(await scene(page)).toBe('Title');
-  await page.waitForTimeout(400);
-  await page.keyboard.press('Enter'); // «нажми любую кнопку»
-  await page.waitForTimeout(200);
-  await page.keyboard.press('Enter'); // «Играть»
-  await page.waitForTimeout(200);
-  await page.keyboard.press('Enter'); // слот 1
-  await page.waitForTimeout(200);
-  await page.keyboard.press('Enter'); // «Новая игра»
-  await page.waitForTimeout(200);
+  // титул первые 10 кадров не слушает кнопки; на загруженной машине 400 мс — это меньше 10 кадров
+  await page.waitForFunction(() => (window as unknown as { __game: { scene: { t: number } } }).__game.scene.t > 12);
+  // каждое нажатие — только когда титул перешёл на следующую страницу: первый показ меню
+  // в безголовом Chrome может подвиснуть на пару сотен мс, и два Enter слиплись бы в один
+  const titlePage = (): Promise<string> => page.evaluate(() => (window as unknown as { __game: { scene: { page: string } } }).__game.scene.page);
+  for (const [next, what] of [
+    ['main', '«нажми любую кнопку»'],
+    ['slots', '«Играть»'],
+    ['slot', 'слот 1'],
+    ['diff', '«Новая игра»'],
+  ] as const) {
+    await page.keyboard.press('Enter');
+    await expect.poll(titlePage, { message: what, timeout: 5000 }).toBe(next);
+    await page.waitForTimeout(50);
+  }
   expect(await page.evaluate(() => (window as unknown as { __game: { scene: { page: string; diffSel: number } } }).__game.scene.page)).toBe('diff');
   await page.keyboard.press('Enter'); // сложность: курсор стоит на «Нормальном»
   await page.waitForFunction(() => (window as unknown as W).__dev.state().scene === 'Play', null, { timeout: 5000 });

@@ -16,6 +16,8 @@ import { ZONE_ORDER, ZONES } from '../world/zones';
 import { navigate, UI } from './frame';
 import { drawBar, drawDivider, drawHints, drawPanel, drawPlate, drawStar, K, menuItem, neonText, vignette } from './kit';
 import { drawIcon } from './icons';
+import { drawIcon as drawAppIcon } from '../gfx/icon';
+import { drawGlow } from '../gfx/light';
 import { drawLogo, drawMotes, drawOrnament, drawSun, logoSize, updateMotes, zoneVignette } from './titleart';
 import { SettingsPanel } from './settings';
 import { takeIncoming, takeIncomingError, TransferPanel } from './transfer';
@@ -24,6 +26,8 @@ import { t } from './i18n';
 const LAST_KEY = STORE.last;
 
 /** На телефоне кнопок нет — просим коснуться экрана. */
+let appIco: HTMLCanvasElement | null = null;
+const appIcon = (): HTMLCanvasElement => (appIco ??= drawAppIcon(16));
 const anyKey = (): string => (matchMedia('(pointer: coarse)').matches ? 'Коснись экрана' : 'Нажми любую кнопку');
 
 export function lastSlot(): number {
@@ -233,7 +237,7 @@ export class Title implements Scene {
     }
   }
   anyTouch = false;
-  installHelp: string[] = [];
+  installKind: 'ios' | 'menu' = 'menu';
   private nav(sel: number, n: number): number {
     const inp = this.game.input;
     const ns = navigate(sel, n, inp.pressed('up'), inp.pressed('down'));
@@ -291,7 +295,7 @@ export class Title implements Scene {
             this.msgT = 200;
           });
         else if (mode) {
-          this.installHelp = installHelp(mode);
+          this.installKind = mode;
           this.page = 'install';
         }
         break;
@@ -440,10 +444,7 @@ export class Title implements Scene {
         this.transfer!.render(ctx);
         break;
       case 'install':
-        drawPanel(ctx, 70, 52, VIEW_W - 140, 166, { title: t('Установить игру') });
-        drawIcon(ctx, 'install', VIEW_W / 2, 72);
-        this.installHelp.forEach((l, i) => drawText(ctx, l, VIEW_W / 2, 86 + i * 15, { align: 'center', color: i >= 4 ? UI.teal : UI.text }));
-        drawText(ctx, t(anyKey()), VIEW_W / 2, 196, { align: 'center', color: UI.dim });
+        this.renderInstall(ctx);
         break;
       case 'credits':
         this.renderCredits(ctx);
@@ -493,6 +494,139 @@ export class Title implements Scene {
       const e = 1 - (1 - a) ** 2;
       menuItem(ctx, t(it), VIEW_W / 2, y0 + i * step, i === this.sel, { align: 'center', alpha: e, dy: (1 - e) * 6, color: it === 'Обновить игру' ? K.teal : undefined });
     });
+  }
+  /** Как поставить игру значком: телефон-подсказка слева, два шага справа, что это даёт — внизу. */
+  renderInstall(ctx: CanvasRenderingContext2D): void {
+    const ios = this.installKind === 'ios';
+    const steps = installHelp(this.installKind);
+    const w = 352;
+    const h = 176;
+    const x = Math.round((VIEW_W - w) / 2);
+    const y = Math.round((VIEW_H - h) / 2) - 4;
+    drawPanel(ctx, x, y, w, h, { title: t('Установить игру') });
+    const cyc = this.t % 300;
+    const phase = cyc < 150 ? 0 : 1;
+    const k = (cyc % 150) / 150;
+    // телефон
+    const px = x + 22;
+    const py = y + 20;
+    const pw = 58;
+    const ph = 104;
+    ctx.fillStyle = K.ink;
+    ctx.fillRect(px - 1, py + 2, pw + 2, ph - 4);
+    ctx.fillRect(px + 2, py - 1, pw - 4, ph + 2);
+    ctx.fillStyle = '#3a2e52';
+    ctx.fillRect(px, py + 2, pw, ph - 4);
+    ctx.fillRect(px + 2, py, pw - 4, ph);
+    ctx.fillStyle = '#5a4a7a';
+    ctx.fillRect(px + 2, py, pw - 4, 1);
+    const sx = px + 4;
+    const sy = py + 8;
+    const sw = pw - 8;
+    const sh = ph - 18;
+    ctx.fillStyle = K.ink;
+    ctx.fillRect(px + pw / 2 - 6, py + 3, 12, 2);
+    ctx.fillRect(px + pw / 2 - 5, py + ph - 6, 10, 2);
+    if (phase === 0) {
+      // страница игры в браузере: крошечный титул и строка браузера
+      const g = ctx.createLinearGradient(0, sy, 0, sy + sh);
+      g.addColorStop(0, '#1a0b3a');
+      g.addColorStop(1, '#4a1450');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.fillStyle = '#ffc14a';
+      ctx.fillRect(sx + sw / 2 - 8, sy + 30, 16, 6);
+      ctx.fillStyle = '#ff5a9a';
+      ctx.fillRect(sx + 8, sy + 24, sw - 16, 3);
+      ctx.fillStyle = '#c8b8e8';
+      for (let i = 0; i < 3; i++) ctx.fillRect(sx + sw / 2 - 9 + (i % 2) * 2, sy + 44 + i * 6, 18 - (i % 2) * 4, 2);
+      const barY = ios ? sy + sh - 9 : sy;
+      ctx.fillStyle = '#d8d0e8';
+      ctx.fillRect(sx, barY, sw, 9);
+      ctx.fillStyle = '#8a80a0';
+      ctx.fillRect(sx + 3, ios ? barY + 3 : barY + 3, sw - 16, 3);
+      // кнопка, на которую жать: «Поделиться» внизу или три точки вверху
+      const bx = ios ? sx + sw / 2 : sx + sw - 5;
+      const by = barY + 4;
+      ctx.fillStyle = '#2a6aff';
+      if (ios) {
+        ctx.fillRect(bx - 2, by - 2, 5, 5);
+        ctx.fillStyle = '#d8d0e8';
+        ctx.fillRect(bx - 1, by - 1, 3, 3);
+        ctx.fillStyle = '#2a6aff';
+        ctx.fillRect(bx, by - 4, 1, 5);
+        ctx.fillRect(bx - 1, by - 3, 3, 1);
+      } else for (let i = 0; i < 3; i++) ctx.fillRect(bx, by - 3 + i * 3, 1, 2);
+      const r = 3 + k * 10;
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = UI.sel;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(bx + 0.5, by + 0.5, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.35 + 0.2 * Math.sin(this.t * 0.2);
+      drawGlow(ctx, '#ffd46b', bx, by, 10);
+      ctx.globalAlpha = 1;
+    } else {
+      // главный экран: сетка значков, наш появляется с подскоком
+      ctx.fillStyle = '#16223a';
+      ctx.fillRect(sx, sy, sw, sh);
+      const g = ctx.createLinearGradient(0, sy, 0, sy + sh);
+      g.addColorStop(0, 'rgba(90,60,160,0.5)');
+      g.addColorStop(1, 'rgba(40,140,170,0.25)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, sy, sw, sh);
+      const tiles = ['#3a8a5a', '#c85a3a', '#4a6ad8', '#d8a83a', '#8a4ac8', '#3aa0b8', '#b84a7a', '#5a5a6a'];
+      for (let i = 0; i < 9; i++) {
+        const tx = sx + 5 + (i % 3) * 14;
+        const ty = sy + 8 + Math.floor(i / 3) * 18;
+        if (i === 7) continue;
+        ctx.fillStyle = tiles[i % tiles.length]!;
+        ctx.fillRect(tx, ty, 10, 10);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(tx, ty, 10, 1);
+      }
+      const tx = sx + 5 + 14;
+      const ty = sy + 8 + 2 * 18;
+      const a = Math.min(1, k * 4);
+      const pop = k < 0.25 ? 0.4 + a * 0.75 : 1 + Math.max(0, 0.15 - (k - 0.25)) * 0.6;
+      const sz = Math.round(16 * pop);
+      ctx.globalAlpha = 0.5 * a;
+      drawGlow(ctx, '#ff9a4a', tx + 5, ty + 5, 16);
+      ctx.globalAlpha = a;
+      ctx.drawImage(appIcon(), tx + 5 - sz / 2, ty + 5 - sz / 2, sz, sz);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#e8e0f8';
+      ctx.fillRect(tx - 1, ty + 13, 12, 1);
+    }
+    // шаги
+    const cx = x + 98;
+    let ly = y + 26;
+    steps.forEach((s, i) => {
+      const on = i === phase;
+      ctx.fillStyle = K.ink;
+      ctx.fillRect(cx - 1, ly - 2, 13, 13);
+      ctx.fillStyle = on ? K.gold : '#3a2e52';
+      ctx.fillRect(cx, ly - 1, 11, 11);
+      drawText(ctx, String(i + 1), cx + 6, ly, { align: 'center', color: on ? K.ink : UI.dim, shadow: null });
+      const lines = wrapText(s, w - 130);
+      lines.forEach((l, j) => drawText(ctx, l, cx + 18, ly + j * 11, { color: on ? UI.text : UI.dim }));
+      if (on) drawStar(ctx, cx - 7, ly + 4);
+      ly += lines.length * 11 + 12;
+    });
+    // что это даёт
+    drawDivider(ctx, cx, y + 92, w - 120);
+    const perks: [Parameters<typeof drawIcon>[1], string][] = [
+      ['star', 'Свой значок на экране'],
+      ['door', 'Открывается во весь экран'],
+      ['check', 'Играет без сети'],
+    ];
+    perks.forEach(([ic, s], i) => {
+      drawIcon(ctx, ic, cx + 5, y + 106 + i * 12);
+      drawText(ctx, s, cx + 14, y + 101 + i * 12, { color: UI.teal });
+    });
+    drawText(ctx, t(anyKey()), VIEW_W / 2, y + h - 20, { align: 'center', color: UI.dim });
   }
   renderCredits(ctx: CanvasRenderingContext2D): void {
     drawPanel(ctx, 70, 44, VIEW_W - 140, 188, { title: t('Титры') });

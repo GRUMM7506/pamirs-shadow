@@ -4,7 +4,7 @@ import { drawText, textWidth, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { actionLabel, fillKeys } from '../engine/input';
 import type { Play } from '../game/play';
-import { ABILITIES } from '../game/player';
+import { ABILITIES, type Ability } from '../game/player';
 import { ABILITY_INFO } from '../game/entities/items';
 import { AMULETS, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
@@ -44,6 +44,10 @@ export class PauseMenu implements Modal {
   sub = 0;
   tab = 0;
   t = 0;
+  /** Перелистывание вкладок журнала: какая вкладка была на экране, когда сменилась, в какую сторону. */
+  private shownTab = 0;
+  private flipAt = -99;
+  private flipDir = 1;
   settings: SettingsPanel | null = null;
   constructor() {
     void registerCast();
@@ -302,6 +306,22 @@ export class PauseMenu implements Modal {
     drawDivider(ctx, 24, 46, VIEW_W - 48);
     const s = p.save;
     const LX = 36;
+    // новая вкладка въезжает со стороны перелистывания и проявляется
+    if (this.tab !== this.shownTab) {
+      this.flipDir = (this.tab - this.shownTab + 5) % 5 <= 2 ? 1 : -1;
+      this.flipAt = this.t;
+      this.shownTab = this.tab;
+    }
+    const fk = Math.min(1, (this.t - this.flipAt) / 14);
+    const fe = 1 - (1 - fk) ** 3;
+    const sh = Math.round(this.flipDir * (1 - fe) * 30);
+    ctx.save();
+    if (fk < 1) {
+      ctx.beginPath();
+      ctx.rect(18, 48, VIEW_W - 36, VIEW_H - 48 - 34);
+      ctx.clip();
+      ctx.translate(sh, 0);
+    }
     if (this.tab === 0) {
       FRESCO_IDS.forEach((id, i) => {
         const has = s.frescoes.includes(id);
@@ -412,18 +432,36 @@ export class PauseMenu implements Modal {
       });
       const sp = Object.entries(s.splits).sort((a, b) => a[1] - b[1]);
       const tx = 250;
-      drawIcon(ctx, 'time', tx + 5, 58);
-      drawText(ctx, 'Сплиты по зонам', tx + 14, 53, { color: UI.sel });
-      if (sp.length === 0) drawText(ctx, 'Пока ни одной новой зоны.', tx, 70, { color: K.faint });
+      // куда идти дальше: следующий шаг песни
+      const nx = whereNext(s);
+      const nz = ZONES[nx.zone];
+      const body = wrapText(nx.text, 180).slice(0, 2);
+      const ch = 24 + body.length * 11;
+      drawPanel(ctx, tx - 6, 50, VIEW_W - tx - 20, ch, { style: 'glass', accent: nz.accent, flat: true });
+      drawIcon(ctx, 'map', tx + 5, 60);
+      drawText(ctx, 'Куда идти', tx + 14, 55, { color: UI.sel });
+      drawText(ctx, nz.name, VIEW_W - 34, 55, { align: 'right', color: nz.accent });
+      body.forEach((l, k) => drawText(ctx, l, tx, 68 + k * 11, { color: UI.text }));
+      const hy = 50 + ch + 8;
+      drawIcon(ctx, 'time', tx + 5, hy + 5);
+      drawText(ctx, 'Сплиты по зонам', tx + 14, hy, { color: UI.sel });
+      if (sp.length === 0) drawText(ctx, 'Пока ни одной новой зоны.', tx, hy + 15, { color: K.faint });
       sp.forEach(([zz, f], i) => {
         const zd = ZONES[zz as ZoneId];
-        const y = 70 + i * 13;
+        const y = hy + 15 + i * 12;
         ctx.fillStyle = zd?.accent ?? UI.dim;
         ctx.fillRect(tx + 2, y + 3, 4, 4);
         drawText(ctx, zd?.name ?? zz, tx + 12, y, { color: UI.dim });
         drawText(ctx, formatTime(f), VIEW_W - 34, y, { align: 'right', color: UI.text });
       });
     }
+    if (fk < 1) {
+      // проявление: тёмная вуаль поверх въезжающей страницы тает
+      ctx.globalAlpha = 0.8 * (1 - fe);
+      ctx.fillStyle = '#120b20';
+      ctx.fillRect(18 - sh, 48, VIEW_W - 36, VIEW_H - 48 - 34);
+    }
+    ctx.restore();
     drawHints(
       ctx,
       p.input,
@@ -480,6 +518,41 @@ const ABILITY_ICON: Record<string, IconName> = {
 };
 
 /** Где живёт страж — фон его карточки. */
+/** Где следующий дар святилища (по порядку песни). */
+const ABILITY_ZONE: Record<Ability, ZoneId> = { dash: 'city', pogo: 'varzob', wall: 'varzob', swim: 'lake', light: 'ruins', double: 'caves', hook: 'pamir' };
+/** Порядок песни: дары и стражи зона за зоной. */
+const SONG_STEPS: ({ ability: Ability } | { boss: (typeof BOSS_IDS)[number] })[] = [
+  { ability: 'dash' },
+  { boss: 'serpent' },
+  { ability: 'pogo' },
+  { ability: 'wall' },
+  { boss: 'dev' },
+  { ability: 'swim' },
+  { boss: 'nahang' },
+  { ability: 'light' },
+  { boss: 'bronze' },
+  { ability: 'double' },
+  { boss: 'dark' },
+  { ability: 'hook' },
+  { boss: 'leopard' },
+  { boss: 'shadow' },
+];
+/** Подсказка «куда идти»: первый невыполненный шаг песни, без спойлеров. */
+export function whereNext(s: Play['save']): { zone: ZoneId; text: string } {
+  for (const st of SONG_STEPS) {
+    if ('ability' in st) {
+      if (s.abilities.includes(st.ability)) continue;
+      return { zone: ABILITY_ZONE[st.ability], text: 'Здесь ждёт святилище и новый дар. На карте оно отмечено значком.' };
+    }
+    if (s.flags['boss:' + st.boss]) continue;
+    return {
+      zone: BOSS_ZONE[st.boss] ?? 'city',
+      text: st.boss === 'shadow' ? 'Шесть стражей спят. Тень ждёт на троне крепости.' : 'Страж этой зоны ещё не спит. За ним — дорога дальше.',
+    };
+  }
+  if (s.frescoes.length < FRESCO_IDS.length) return { zone: 'city', text: `Песня допета. Фрески: ${s.frescoes.length} из ${FRESCO_IDS.length} — с ними финал будет другим.` };
+  return { zone: 'tugai', text: 'Всё главное найдено. Остались тайники, поручения и стражи вне песни.' };
+}
 const BOSS_ZONE: Record<string, ZoneId> = {
   serpent: 'city',
   dev: 'varzob',

@@ -891,6 +891,12 @@ const SHOTS: Shot[] = [
   },
   { name: 'hud_17_pc_ui125', query: 'room=c_roof&ab=all', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; __game.settings.uiScale = 1.25; p.save.maxHp = 8; p.hp = 6; p.light = 2.5; p.save.coins = 214; })()"), await wait(p, 900), await p.evaluate("(() => __dev.play().toastMsg('Держи R на земле — свет затянет рану.', '#ffb0c8'))()"), wait(p, 400)) },
   { name: 'hud_18_phone_fps_lamp', query: 'room=r_well', phone: true, run: async (p) => (await touchOn(p), await p.evaluate("(() => { __dev.tp('r_well', 22, 13); __dev.play().banner = null; __game.settings.showFps = true; })()"), wait(p, 900)) },
+  { name: 'ui_install_ios', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.page = 'install'; t.installKind = 'ios'; t.t = 60; })()"), wait(p, 300)) },
+  { name: 'ui_install_menu', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.page = 'install'; t.installKind = 'menu'; t.t = 230; })()"), wait(p, 300)) },
+  { name: 'ui_journal_stats_early', query: 'room=c_bazaar', run: async (p) => (await dev(p, (d) => d.open('pause')), await wait(p, 300), await p.evaluate("(() => { const m = __dev.play().modal; m.page = 'journal'; m.tab = 4; })()"), wait(p, 400)) },
+  { name: 'ui_journal_flip', query: 'room=c_bazaar&ab=all', run: async (p) => (await p.evaluate("(() => { const f = __dev.play().save.flags; for (const k of ['talk:r1', 'talk:b1', 'talk:z1']) f[k] = 1; __dev.open('pause'); })()"), await wait(p, 300), await p.evaluate("(() => { const m = __dev.play().modal; m.page = 'journal'; m.tab = 1; })()"), await wait(p, 400), await p.evaluate("(() => { __dev.play().modal.tab = 2; })()"), wait(p, 70)) },
+  { name: 'ui_shop_talk', query: 'room=c_bazaar', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.save.coins = 40; __dev.open('shop'); })()"), await wait(p, 300), await p.keyboard.press('Enter'), wait(p, 250)) },
+  { name: 'ui_phone_install', query: '', phone: true, run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.page = 'install'; t.installKind = 'menu'; t.t = 80; })()"), wait(p, 300)) },
 ];
 
 /** Включить тач-кнопки, как будто игрок коснулся экрана. */
