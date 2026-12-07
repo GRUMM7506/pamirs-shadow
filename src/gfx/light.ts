@@ -47,7 +47,14 @@ function sprite(kind: 'c' | 'g', color: string, size: number): HTMLCanvasElement
   const key = kind + color + size;
   let c = sized.get(key);
   if (c) return c;
-  if (sized.size > 420) sized.clear();
+  if (sized.size > 900) {
+    // вытесняем самые старые, а не всё разом: иначе при многих цветах кэш пересоздаётся каждый кадр
+    let n = 300;
+    for (const k of sized.keys()) {
+      sized.delete(k);
+      if (--n <= 0) break;
+    }
+  }
   c = makeCanvas(size, size);
   const ctx = c.getContext('2d')!;
   const h = size / 2;

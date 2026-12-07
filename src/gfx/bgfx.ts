@@ -662,7 +662,7 @@ export function pulses(list: Float32Array, colors: string[], o: { r: number; a: 
       const k = Math.pow(s, sharp);
       if (k < 0.04) continue;
       ctx.globalAlpha = o.a * k;
-      drawGlow(ctx, colors[list[i * 3 + 2]!]!, sx, ly + list[i * 3 + 1]!, o.r * (0.8 + 0.3 * k));
+      drawGlow(ctx, colors[list[i * 3 + 2]!]!, sx, ly + list[i * 3 + 1]!, o.r);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -745,7 +745,7 @@ export function motes(o: { seed: number; n: number; colors: string[]; par: numbe
       const tw = 0.5 + 0.5 * Math.sin(t * 0.05 * sp[i]! + i * 1.9);
       ctx.globalAlpha = o.a * tw;
       const col = o.colors[i % o.colors.length]!;
-      if (i < o.glow) drawGlow(ctx, col, x, y, 3 + sp[i]! * 1.5);
+      if (i < o.glow) drawGlow(ctx, col, x, y, i % 2 ? 4 : 5.5);
       else {
         ctx.fillStyle = col;
         ctx.fillRect(x, y, 0.8, 0.8);
