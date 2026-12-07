@@ -119,8 +119,9 @@ function platformTile(zid: ZoneId, left: boolean, right: boolean, v: number): HT
     }
   } else if (zid === 'ruins') {
     // каменная плита-консоль с бронзовой кромкой
-    p.rect(0, 0, TILE, 1, '#ffe0a0');
-    p.rect(0, 1, TILE, 1, '#d8a85a');
+    // кромка в два светлых ряда: в тёмных залах (склеп, глубина) плита читается и вдали от фонаря
+    p.rect(0, 0, TILE, 1, '#fff0c0');
+    p.rect(0, 1, TILE, 1, '#f0c070');
     p.rect(0, 2, TILE, 3, z.rock[4]);
     p.rect(0, 3, TILE, 1, z.rock[3]);
     p.rect(0, 5, TILE, 1, z.rock[1]);
@@ -155,7 +156,7 @@ function platformTile(zid: ZoneId, left: boolean, right: boolean, v: number): HT
       zid === 'pamir'
         ? ['#c8b8a8', '#94806c', '#5a4838', '#33261c']
         : zid === 'caves'
-          ? ['#a8846a', '#745648', '#40302c', '#22181a']
+          ? ['#e0c094', '#8a6a52', '#4a3830', '#22181a']
           : zid === 'asht'
             ? ['#f0c888', '#c08a4a', '#7a4a24', '#3a2010']
             : ['#e8b070', '#a86e3a', '#6a4220', '#3a2010'];
@@ -575,6 +576,9 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
     return true;
   };
 
+  /** Где уже горит свисающий кристалл (x, y): соседние в грозди своего огня не получают. */
+  const hangLit: number[][] = [];
+
   // ── кромки: трава, снег, карнизы; низ: корни, сосульки, натёки ──
   const top0 = z.top[0];
   const top1 = z.top[1];
@@ -597,7 +601,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           else if (solidAt(tx + 1, ty)) dir = 'left';
           fc.drawImage(spikeTile(zid, dir, Math.floor(hash2(tx, ty, seed) * 3)), X, Y);
           // в тёмных пещерах кристаллические шипы чуть светятся — их видно и без чароға
-          if (zid === 'caves' && (tx + ty) % 2 === 0) glows.push({ x: X + 8, y: Y + 8, r: 22, color: '#4ad8d0', a: 0.22, flicker: 0 });
+          if (zid === 'caves' && (tx + ty) % 4 === 0) glows.push({ x: X + 8, y: Y + 8, r: 30, color: '#4ad8d0', a: 0.22, flicker: 0 });
         }
         continue;
       }
@@ -842,7 +846,11 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
                   px(fc, x, yb + k, mix(col, '#ffffff', 0.4), 1, 1);
                 }
                 px(fc, x, yb + len, '#ffffff');
-                glows.push({ x: x + 1, y: yb + len * 0.6, r: 22, color: col, a: 0.32, flicker: 0.1 });
+                // огонь — один на гроздь: каждый огонь комнаты стоит в каждом кадре
+                if (!hangLit.some((q) => Math.abs(q[0]! - x) < 44 && Math.abs(q[1]! - yb) < 40)) {
+                  hangLit.push([x, yb]);
+                  glows.push({ x: x + 1, y: yb + len * 0.6, r: 26, color: col, a: 0.32, flicker: 0.1 });
+                }
               } else if (h1 > 0.7) {
                 const len = 2 + Math.floor(h2 * 8);
                 px(fc, x, yb, z.rock[2], 1, len);
