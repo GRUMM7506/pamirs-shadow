@@ -489,6 +489,18 @@ function drawNpc(
     case 'jacket':
       p.set(x1, sx, lit(c1, 0.3));
       if (L.stripe) for (let x = x0; x <= x1 + belly; x++) p.set(x, sx + 4, L.stripe);
+      if (L.scarf) {
+        // шейный платок: полоса у ворота и узелок с хвостиком спереди
+        for (let x = x0 - 1; x <= x1 + 1; x++) {
+          p.set(x, sx - 1, x < x0 + 1 ? shade(L.scarf, 0.75) : lit(L.scarf, 0.2));
+          p.set(x, sx, x < x0 + 1 ? shade(L.scarf, 0.75) : L.scarf);
+        }
+        // хвостик развевается за спину, узелок — спереди
+        p.set(x0 - 2, sx, L.scarf);
+        p.set(x0 - 3, sx + 1, shade(L.scarf, 0.85));
+        p.set(x1, sx + 1, L.scarf);
+        p.set(x1, sx + 2, shade(L.scarf, 0.8));
+      }
       break;
     case 'overalls':
       if (L.stripe) for (let x = x0; x <= x1; x++) p.set(x, R.waist - 1, L.stripe);

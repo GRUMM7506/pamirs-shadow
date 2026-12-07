@@ -436,13 +436,13 @@ export class Fresco extends Entity {
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const have = p.save.frescoes.includes(this.id);
-    ctx.globalAlpha = have ? 1 : 0.8;
+    // всегда непрозрачна: полупрозрачная фреска бледнела в тумане комнаты; неизученную выдаёт свет
     ctx.drawImage(frescoArt(this.id, 40, 30), x, y);
-    ctx.globalAlpha = 1;
     if (this.near(p)) prompt(p, x + 20, y - 14, have ? 'Рассмотреть' : 'Изучить фреску');
   }
   override lights(p: Play): void {
-    if (!p.save.frescoes.includes(this.id)) p.lightLayer.add(this.cx, this.cy, 40, '#ffd46b', 0.35, 0.12);
+    if (!p.save.frescoes.includes(this.id))
+      p.lightLayer.add(this.cx, this.cy + 10, 44, '#ffd46b', 0.22, 0.12);
   }
 }
 
