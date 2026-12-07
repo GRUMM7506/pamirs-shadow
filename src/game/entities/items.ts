@@ -39,62 +39,217 @@ function drawArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, dir: '
 
 // ─────────── Чайхана (точка сохранения) ───────────
 const chaiCache = new Map<string, HTMLCanvasElement>();
+const CHAI_W = 104;
+const CHAI_H = 68;
+const CHAI_OX = 4;
+const CHAI_OY = 12;
+/** Самовар с чайником на конфорке; пар идёт из чайника (см. SavePoint.render). */
+const SAMOVAR = [
+  '......ww........',
+  '....wwwwww......',
+  '..s.wQwwQw.h....',
+  '..swwwQwwwwh....',
+  '...swQwwQwh.....',
+  '....wwwwww......',
+  '.....dbbd.......',
+  '....dbBBbd......',
+  '..k.obbbbbo.k...',
+  '.kkoBGbbbbbdokk.',
+  '..oBGGbbbbbbdo..',
+  '..oBGbbbbbbbdo..',
+  '..oBGbbbbbbbdott',
+  '..oBbbbbbbbbdo.t',
+  '...obbbbbbbdo...',
+  '....oddddddo....',
+  '.....dRrRrd.....',
+  '....dbbbbbbd....',
+  '...dBbbbbbbdd...',
+  '..oooooooooooo..',
+];
+const SAMOVAR_PAL = {
+  w: '#f4f0e8',
+  Q: '#3a5ac8',
+  s: '#d8d4cc',
+  h: '#b8b4ac',
+  d: '#9a6a1a',
+  b: '#d8a03a',
+  B: '#f4cc6a',
+  G: '#fff6d0',
+  o: '#6a4210',
+  k: '#3a2010',
+  t: '#b07a22',
+  R: '#ffd040',
+  r: '#ff6a2a',
+};
+/** Чайник-чинни с хлопковым узором и пиала. */
+const TEAPOT = ['...ww...', '.wwwwww.h', 'swQwwQwh', '.swwQwwh', '..wwwwww', '...wwww.'];
+const PIALA = ['wQww', '.ww.'];
+/** Глиняный кувшин и лаган (блюдо) на полке. */
+const JUG = ['.tt.', 'tTTt', '.tt.', 'tTTt', 'TTTt', 'tTTt', '.tt.'];
+const CHINA = { w: '#f4f0e8', Q: '#3a5ac8', s: '#d8d4cc', h: '#b8b4ac', t: '#1f8f8a', T: '#4ad8c8' };
+/** Узор адраса (икат) на курпачах и подушках: рваные языки цвета. */
+const ADRAS = ['#c8283a', '#ffd27a', '#3a4ac8', '#a83a9a', '#1f8f6a'];
+function adras(x: number, y: number, shift: number): string {
+  const band = Math.floor((x + (y % 2 === 0 ? 0 : 1) + shift) / 5);
+  return ADRAS[((band % ADRAS.length) + ADRAS.length) % ADRAS.length]!;
+}
+
 function chaykhanaArt(accent: string): HTMLCanvasElement {
   const hit = chaiCache.get(accent);
   if (hit) return hit;
   const p = new Pix(96, 56);
-  // ковёр-сюзане на стене
-  const cx = 48;
-  const cy = 18;
-  p.rect(cx - 26, 2, 52, 30, '#7a1a2a');
-  p.rect(cx - 25, 3, 50, 28, '#a82a3a');
-  for (let i = 0; i < 52; i += 4) {
-    p.set(cx - 26 + i, 2, '#ffd27a');
-    p.set(cx - 24 + i, 31, '#ffd27a');
+  const wood = ['#d8a060', '#8a5a32', '#5a3418', '#3a2010'];
+  // сюзане на шесте: сливочное поле, красные медальоны, синие цветы, зелёные листья, бахрома
+  const sx0 = 24;
+  const sx1 = 72;
+  p.rect(sx0 - 3, 2, sx1 - sx0 + 6, 2, wood[2]!);
+  p.rect(sx0 - 3, 2, sx1 - sx0 + 6, 1, wood[1]!);
+  p.rect(sx0 - 4, 1, 2, 4, wood[0]!);
+  p.rect(sx1 + 2, 1, 2, 4, wood[0]!);
+  p.rect(sx0, 4, sx1 - sx0, 25, '#d8c49a');
+  p.rect(sx0 + 3, 7, sx1 - sx0 - 6, 19, '#e8d8b0');
+  for (let x = sx0; x < sx1; x++) {
+    p.set(x, 4, '#a82a3a');
+    p.set(x, 5, (x - sx0) % 3 === 1 ? '#e8d8b0' : '#a82a3a');
+    p.set(x, 27, (x - sx0) % 3 === 1 ? '#e8d8b0' : '#a82a3a');
+    p.set(x, 28, '#7a1a2a');
   }
-  const rosette = (rx: number, ry: number, r: number, c1: string, c2: string): void => {
-    p.circle(rx, ry, r, c1);
-    p.circle(rx, ry, r - 2, c2);
-    p.circle(rx, ry, Math.max(1, r - 4), c1);
-    for (let a = 0; a < 8; a++) p.set(rx + Math.round(Math.cos((a * Math.PI) / 4) * (r + 1)), ry + Math.round(Math.sin((a * Math.PI) / 4) * (r + 1)), '#ffd27a');
+  for (let y = 4; y < 29; y++) {
+    p.set(sx0, y, '#a82a3a');
+    p.set(sx0 + 1, y, (y - 4) % 3 === 1 ? '#e8d8b0' : '#a82a3a');
+    p.set(sx1 - 2, y, (y - 4) % 3 === 1 ? '#e8d8b0' : '#a82a3a');
+    p.set(sx1 - 1, y, '#a82a3a');
+  }
+  for (let x = sx0 + 1; x < sx1; x += 2) p.rect(x, 29, 1, 1 + ((x >> 1) % 2), x % 4 === 1 ? '#ffd27a' : '#a82a3a');
+  const medal = (mx: number, my: number, r: number, big: boolean): void => {
+    for (let a = 0; a < (big ? 12 : 8); a++) {
+      const an = (a * Math.PI * 2) / (big ? 12 : 8);
+      p.set(mx + Math.round(Math.cos(an) * (r + 1)), my + Math.round(Math.sin(an) * (r + 1)), '#c8283a');
+    }
+    p.circle(mx, my, r, '#c8283a');
+    p.circle(mx, my, r - 1, '#8a1626');
+    p.circle(mx, my, Math.max(1, r - 2), '#c8283a');
+    if (big) {
+      p.circle(mx, my, r - 4, '#e8803a');
+      p.circle(mx, my, r - 6, '#8a1626');
+    }
+    p.set(mx, my, '#ffd27a');
   };
-  rosette(cx, cy, 8, '#2a3d8a', '#ffd27a');
-  rosette(cx - 17, cy - 4, 4, '#1f8f6a', '#ff8a5a');
-  rosette(cx + 17, cy - 4, 4, '#1f8f6a', '#ff8a5a');
-  rosette(cx - 17, cy + 8, 4, '#ff8a5a', '#2a3d8a');
-  rosette(cx + 17, cy + 8, 4, '#ff8a5a', '#2a3d8a');
+  const cx = 48;
+  medal(cx, 16, 8, true);
+  for (const [mx, my] of [
+    [sx0 + 8, 11],
+    [sx1 - 9, 11],
+    [sx0 + 8, 21],
+    [sx1 - 9, 21],
+  ] as const)
+    medal(mx, my, 4, false);
+  // листья-завитки и синие цветочки между медальонами
+  for (const [lx, ly] of [
+    [sx0 + 14, 9],
+    [sx1 - 15, 9],
+    [sx0 + 14, 23],
+    [sx1 - 15, 23],
+    [sx0 + 8, 16],
+    [sx1 - 9, 16],
+  ] as const) {
+    p.set(lx, ly, '#2a4a9a');
+    p.set(lx - 1, ly, '#3a6ac8');
+    p.set(lx + 1, ly, '#3a6ac8');
+    p.set(lx, ly - 1, '#3a6ac8');
+    p.set(lx, ly + 1, '#3a6ac8');
+    p.set(lx - 2, ly - 1, '#2a7a4a');
+    p.set(lx + 2, ly + 1, '#2a7a4a');
+    p.set(lx - 2, ly + 1, '#4a9a5a');
+    p.set(lx + 2, ly - 1, '#4a9a5a');
+  }
+  // полка-токча слева: лаган на ребре, кувшин, стопка пиал
+  p.blit(JUG, CHINA, 3, 20);
+  p.circle(10, 13, 4, '#f4f0e8');
+  p.circle(10, 13, 3, '#3a5ac8');
+  p.circle(10, 13, 2, '#f4f0e8');
+  p.set(10, 13, '#3a5ac8');
+  p.rect(1, 18, 17, 2, wood[1]!);
+  p.rect(1, 18, 17, 1, wood[0]!);
+  p.set(3, 20, wood[2]!);
+  p.set(15, 20, wood[2]!);
+  p.blit(PIALA, CHINA, 10, 23);
+  p.blit(PIALA, CHINA, 10, 25);
+  p.rect(1, 27, 17, 2, wood[1]!);
+  p.rect(1, 27, 17, 1, wood[0]!);
+  p.set(3, 29, wood[2]!);
+  p.set(15, 29, wood[2]!);
+  // резные перильца топчана
+  p.rect(3, 30, 90, 1, wood[0]!);
+  p.rect(3, 31, 90, 1, wood[1]!);
+  for (let x = 4; x < 92; x += 4) p.rect(x, 32, 2, 5, (x >> 2) % 2 ? wood[1]! : wood[2]!);
+  // подушки-валики
+  for (const [x0, w] of [
+    [6, 12],
+    [60, 9],
+  ] as const) {
+    for (let y = 31; y < 37; y++)
+      for (let x = x0; x < x0 + w; x++) {
+        if ((y === 31 || y === 36) && (x === x0 || x === x0 + w - 1)) continue;
+        p.set(x, y, adras(x, y, x0));
+      }
+    p.rect(x0 + 1, 31, w - 2, 1, '#ffeed0');
+  }
   // топчан
-  p.rect(6, 40, 84, 4, '#8a5a32');
-  p.rect(6, 40, 84, 1, '#c08a52');
-  p.rect(8, 44, 4, 12, '#5a3418');
-  p.rect(84, 44, 4, 12, '#5a3418');
-  p.rect(46, 44, 4, 12, '#5a3418');
-  // курпачи
-  p.rect(8, 36, 80, 4, '#c8283a');
-  for (let i = 8; i < 88; i += 6) p.rect(i, 37, 3, 2, i % 12 ? '#ffd27a' : '#3a6ac8');
-  // подушки
-  p.rect(10, 31, 10, 5, '#e85a2a');
-  p.rect(11, 32, 8, 1, '#ffb05a');
-  p.rect(76, 31, 10, 5, '#3a8a6a');
-  p.rect(77, 32, 8, 1, '#7ad8a8');
-  // столик-дастархан
-  p.rect(30, 33, 22, 3, '#6a3a1a');
-  p.rect(30, 33, 22, 1, '#a86a3a');
-  // чайник и пиалы
-  p.rect(36, 28, 6, 5, '#e8e8f0');
-  p.rect(35, 30, 1, 2, '#e8e8f0');
-  p.rect(42, 29, 2, 1, '#e8e8f0');
-  p.rect(37, 29, 4, 1, '#3a6ac8');
-  p.rect(46, 31, 3, 2, '#e8e8f0');
-  p.set(47, 31, '#3a6ac8');
-  p.rect(26, 31, 3, 2, '#e8e8f0');
-  // лепёшка
-  p.ellipse(56, 31, 4, 1, '#e8a85a');
-  p.set(56, 31, '#c87a3a');
+  p.rect(2, 40, 92, 2, wood[0]!);
+  p.rect(2, 42, 92, 4, wood[1]!);
+  for (let x = 5; x < 92; x += 6) {
+    p.set(x, 43, wood[0]!);
+    p.set(x + 1, 44, wood[0]!);
+    p.set(x - 1, 44, wood[0]!);
+    p.set(x, 45, wood[2]!);
+  }
+  p.rect(2, 46, 92, 1, wood[3]!);
+  for (const lx of [4, 46, 88]) {
+    p.rect(lx, 47, 4, 9, wood[2]!);
+    p.rect(lx, 47, 1, 9, wood[1]!);
+  }
+  // курпачи: стёганые одеяла в ряд, у каждого свой цвет и зигзаг икат, светлая кромка сверху
+  const KURP = [
+    ['#a82a3a', '#ffb05a'],
+    ['#2e3a8a', '#7aa8f0'],
+    ['#7a2a6a', '#ff8ac0'],
+    ['#1f6a5a', '#ffd27a'],
+  ] as const;
+  for (let x = 4; x < 92; x++) {
+    const seg = Math.floor((x - 4) / 22);
+    const [base, hi] = KURP[seg % KURP.length]!;
+    const u = (x - 4) % 22;
+    for (let y = 36; y < 40; y++) {
+      const zig = (u + (y % 2)) % 4 === 0 && y > 36;
+      p.set(x, y, u === 0 || u === 21 ? mix(base, '#000000', 0.35) : zig ? hi : base);
+    }
+    p.set(x, 36, mix(base, '#ffffff', 0.3));
+  }
+  // дастархан: низкий столик, на нём чайник, пиалы, лепёшка, блюдо с гранатом и виноградом
+  p.rect(24, 33, 38, 2, wood[0]!);
+  p.rect(24, 35, 38, 1, wood[2]!);
+  p.rect(26, 36, 2, 4, wood[2]!);
+  p.rect(58, 36, 2, 4, wood[2]!);
+  p.blit(TEAPOT, CHINA, 46, 27);
+  p.blit(PIALA, CHINA, 55, 31);
+  p.blit(PIALA, CHINA, 27, 31);
+  p.ellipse(35, 32, 4, 1, '#e8a85a');
+  p.set(35, 32, '#c87a3a');
+  p.set(33, 32, '#c87a3a');
+  p.set(37, 32, '#c87a3a');
+  p.ellipse(41, 32, 3, 1, '#f4f0e8');
+  p.circle(40, 30, 1, '#c8283a');
+  p.set(40, 29, '#ff8a8a');
+  p.set(42, 30, '#7a3a9a');
+  p.set(43, 31, '#7a3a9a');
+  p.set(42, 31, '#a86ac8');
+  // самовар на подносе
+  p.blit(SAMOVAR, SAMOVAR_PAL, 70, 20);
   p.outline('#0d0716');
-  // навес: два столба, балка и полосатая бахрома цвета зоны — чайхана видна издалека
+
+  // навес: столбы, балка, полосатая бахрома цвета зоны и виноградная лоза
   const f = new Pix(CHAI_W, CHAI_H);
-  const wood = ['#d8a060', '#8a5a32', '#5a3418'];
   for (const x0 of [1, CHAI_W - 4]) {
     f.rect(x0, 4, 3, CHAI_H - 4, wood[1]!);
     f.rect(x0, 4, 1, CHAI_H - 4, wood[0]!);
@@ -111,6 +266,39 @@ function chaykhanaArt(accent: string): HTMLCanvasElement {
     f.rect(x, 6, 1, Math.round(drop), col);
     if (stripe) f.set(x, 6, mix(accent, '#ffffff', 0.35));
   }
+  // лоза: стебель вьётся по левому столбу и по балке, листья, две грозди
+  const leaf = (lx: number, ly: number, k: number): void => {
+    const c0 = k > 0.66 ? '#7ac85a' : k > 0.33 ? '#4a9a3a' : '#2f6a2a';
+    f.set(lx, ly, c0);
+    f.set(lx + 1, ly, c0);
+    f.set(lx - 1, ly, '#2f6a2a');
+    f.set(lx, ly - 1, c0);
+    f.set(lx, ly + 1, '#2f6a2a');
+    f.set(lx + 1, ly - 1, '#9ae07a');
+  };
+  for (let y = CHAI_H - 6; y > 6; y--) {
+    const vx = 2 + Math.round(Math.sin(y * 0.45) * 1.6);
+    f.set(vx, y, '#4a3a1a');
+    if (y % 7 === 0) leaf(vx + (y % 14 === 0 ? 2 : -1), y, ((y * 7) % 10) / 10);
+  }
+  for (let x = 0; x < CHAI_W; x++) {
+    const vy = 2 + Math.round(Math.sin(x * 0.3) * 1.2);
+    f.set(x, vy, '#4a3a1a');
+    const h = (x * 37) % 23;
+    if (h < 7 && x > 2 && x < CHAI_W - 4) leaf(x, vy - 1 + (h % 3), h / 7);
+  }
+  const grapes = (gx: number, gy: number): void => {
+    for (let r = 0; r < 5; r++)
+      for (let c = 0; c < 4 - (r >> 1); c++) {
+        const x = gx + c + (r >> 1) / 2;
+        f.set(Math.round(x - 1), gy + r, (r + c) % 2 ? '#5a2a7a' : '#8a4ab0');
+      }
+    f.set(gx, gy, '#c890e8');
+    f.set(gx, gy - 1, '#4a3a1a');
+  };
+  grapes(30, 9);
+  grapes(74, 10);
+  grapes(90, 9);
   f.outline('#0d0716');
   const c = makeCanvas(CHAI_W, CHAI_H);
   const g = c.getContext('2d')!;
@@ -119,10 +307,23 @@ function chaykhanaArt(accent: string): HTMLCanvasElement {
   chaiCache.set(accent, c);
   return c;
 }
-const CHAI_W = 104;
-const CHAI_H = 68;
-const CHAI_OX = 4;
-const CHAI_OY = 12;
+
+/** Медный фонарь с прорезями: два кадра мерцания, печём один раз. */
+let lanternArt: HTMLCanvasElement[] | null = null;
+function chaiLantern(): HTMLCanvasElement[] {
+  if (lanternArt) return lanternArt;
+  const rows = ['...o...', '..ooo..', '.obbbo.', 'obYWYbo', 'oYWWWYo', 'obYWYbo', 'oYWWWYo', '.obbbo.', '..ooo..', '...o...'];
+  lanternArt = [
+    { b: '#b07a22', o: '#6a4210', Y: '#ffb84a', W: '#ffe08a' },
+    { b: '#c8902a', o: '#6a4210', Y: '#ffd46b', W: '#fff6d0' },
+  ].map((pal) => {
+    const l = new Pix(9, 12);
+    l.blit(rows, pal, 1, 1);
+    l.outline('#0d0716');
+    return l.toCanvas();
+  });
+  return lanternArt;
+}
 
 export class SavePoint extends Entity {
   sitting = false;
@@ -154,7 +355,7 @@ export class SavePoint extends Entity {
     }
     if (near && pl.onGround && p.input.pressed('up') && pl.state === 'normal') this.rest(p);
     if (this.t % 6 === 0) {
-      p.parts.spawn(this.cx + 30 + p.rng.range(-1, 1), this.y + 14, p.rng.range(-0.1, 0.1), -0.35, 50, 'rgba(255,255,255,0.35)', 1, -0.002);
+      p.parts.spawn(this.cx + 29 + p.rng.range(-1, 1), this.y + 3, p.rng.range(-0.1, 0.1), -0.35, 50, 'rgba(255,255,255,0.35)', 1, -0.002);
     }
   }
   rest(p: Play): void {
@@ -195,36 +396,29 @@ export class SavePoint extends Entity {
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     ctx.drawImage(chaykhanaArt(p.zone.accent), x - CHAI_OX, y - 16 - CHAI_OY);
-    drawSprite(ctx, 'samovar', x + 78, y + 21);
-    // пар над самоваром: колечки поднимаются и тают (по времени, без случайности)
+    // пар из чайника на самоваре: колечки поднимаются и тают (по времени, без случайности)
     for (let i = 0; i < 4; i++) {
       const ph = (p.time * 0.5 + i * 15) % 60;
       const k = ph / 60;
-      const sx = Math.round(x + 78 + Math.sin(ph * 0.12 + i * 2) * (1 + k * 2));
-      const sy = Math.round(y + 8 - ph * 0.42);
+      const sx = Math.round(x + 77 + Math.sin(ph * 0.12 + i * 2) * (1 + k * 2));
+      const sy = Math.round(y + 3 - ph * 0.42);
       ctx.fillStyle = rgba('#ffffff', 0.55 * (1 - k));
       ctx.fillRect(sx, sy, k > 0.4 ? 2 : 1, k > 0.6 ? 2 : 1);
     }
-    // фонарь на балке навеса: качается и мерцает
+    // медный фонарь на балке навеса: качается и мерцает
     const lx = x + 16;
     const sw = Math.round(Math.sin(p.time * 0.04) * 1);
     ctx.fillStyle = '#5a3418';
-    ctx.fillRect(lx, y - 22, 1, 4);
-    ctx.fillStyle = '#0d0716';
-    ctx.fillRect(lx - 3 + sw, y - 19, 7, 8);
-    ctx.fillStyle = '#c8a040';
-    ctx.fillRect(lx - 2 + sw, y - 18, 5, 6);
-    ctx.fillStyle = Math.sin(p.time * 0.3) + Math.sin(p.time * 0.17) > 1.2 ? '#fff0b0' : '#ffd46b';
-    ctx.fillRect(lx - 1 + sw, y - 17, 3, 4);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(lx + sw, y - 16, 1, 2);
+    ctx.fillRect(lx, y - 23, 1, 3);
+    const lt = chaiLantern();
+    ctx.drawImage(lt[Math.sin(p.time * 0.3) + Math.sin(p.time * 0.17) > 1.2 ? 1 : 0]!, lx - 4 + sw, y - 21);
     const pl = p.player;
     if (!this.sitting && Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20)
       prompt(p, x + this.w / 2, y - 32, 'Отдохнуть');
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.y - 6, 120, '#ffb05a', 0.45, 0.08);
-    p.lightLayer.add(this.x + 16, this.y - 14, 40, '#ffd46b', 0.5, 0.15);
+    p.lightLayer.add(this.x + 16, this.y - 15, 40, '#ffd46b', 0.5, 0.15);
   }
 }
 
@@ -305,10 +499,11 @@ export class Coin extends Entity {
     p.parts.spawn(this.cx, this.cy, 0, -0.5, 12, '#fff0a0', 1, 0, PK.GLOW);
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
-    const a = getAtlas().anims.get('coin')!;
-    drawFrame(ctx, animFrame(a, this.life + this.value * 7), x + 3, y + 6);
+    const big = this.value >= 5;
+    const a = getAtlas().anims.get(big ? 'tilla' : 'coin')!;
+    drawFrame(ctx, animFrame(a, this.life + this.value * 7), x + 3, y + 6 + (big ? 1 : 0));
     // искорка пробегает по монете: видно издалека, что это добыча
-    twinkle(ctx, x + 4, y + 1, (this.life + Math.round(this.x) * 3) % 48);
+    twinkle(ctx, x + (big ? 2 : 4), y + (big ? -1 : 1), (this.life + Math.round(this.x) * 3) % 48);
   }
 }
 
