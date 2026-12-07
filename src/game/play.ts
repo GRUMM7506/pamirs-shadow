@@ -4,7 +4,7 @@ import { Camera } from '../engine/camera';
 import { overlapXYWH } from '../engine/math';
 import { hashStr, Rng } from '../engine/rng';
 import { isSolid, T, type Tilemap } from '../engine/tilemap';
-import { drawFrame, getAtlas, animFrame, type Frame } from '../gfx/atlas';
+import { drawFrame, type Frame } from '../gfx/atlas';
 import { drawBackground, getBackground, type Background } from '../gfx/backgrounds';
 import { mix } from '../gfx/canvas';
 import { drawGlow, LightLayer } from '../gfx/light';
@@ -15,7 +15,7 @@ import { getPost } from '../gfx/post';
 import { bakeScale, snap } from '../gfx/hd';
 import { Ribbon } from '../gfx/cloth';
 import { placeProps } from './entities/props';
-import { HeroView } from '../gfx/heroanim';
+import { GhostView, HeroView } from '../gfx/heroanim';
 import { drawSlash } from '../gfx/slash';
 import { Liquids } from '../gfx/water';
 import { drawFog, drawForeground, drawShafts, getAtmos, type Atmos } from '../gfx/atmos';
@@ -100,6 +100,7 @@ export class Play implements Scene, PlayerHost {
   scarf = new Ribbon(8, 2.1, 3.2, 1.4);
   /** Как выглядит герой: кадры, маятник чароға, послеобразы (только картинка). */
   heroView = new HeroView();
+  private ghostView = new GhostView();
   hp = 5;
   light = 3;
   hitstop = 0;
@@ -1443,10 +1444,7 @@ export class Play implements Scene, PlayerHost {
     if (!this.ghost || !this.game.settings.ghost) return;
     const g = this.ghost.at(this.save.time);
     if (!g || g.room !== this.def.id) return;
-    const at = getAtlas();
-    const anim = at.anims.get(g.anim) ?? at.anims.get('hero_idle');
-    const frame = anim ? animFrame(anim, this.time) : at.frames.get(g.anim);
-    if (!frame) return;
+    const frame = this.ghostView.frame(g.anim, g.x, g.y, this.save.time);
     ctx.globalAlpha = 0.4 + Math.sin(this.time * 0.08) * 0.06;
     drawFrame(ctx, frame, Math.round(g.x) - camX, Math.round(g.y) - camY, g.flip, true);
     ctx.globalAlpha = 1;
