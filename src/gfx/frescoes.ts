@@ -915,6 +915,14 @@ function frescoSmall(id: string, w: number, h: number): Pix {
       // контур силуэта на стороне неба: над светлой вершиной или фигурой небо темнеет — снег остаётся белым
       if (down && c[2] > c[0] && !fig[y * iw + x] && lum(down) - lum(c) > 34)
         c = mixRgb(c, [42, 26, 20], 0.4);
+      // фигура обведена красно-бурым, как на большой росписи: по бокам и сверху от неё фон темнеет
+      else if (
+        !fig[y * iw + x] &&
+        ((x > 0 && fig[y * iw + x - 1]) ||
+          (x < iw - 1 && fig[y * iw + x + 1]) ||
+          (y < ih - 1 && fig[(y + 1) * iw + x]))
+      )
+        c = mixRgb(c, [90, 42, 20], 0.45);
       out.set(x + 2, y + 2, c);
     }
   // рамка: тёмно-красная кайма и охристая полоска с жемчугом
@@ -939,7 +947,7 @@ function frescoSmall(id: string, w: number, h: number): Pix {
       }
   }
   for (let y = 2; y < h - 2; y++)
-    for (let x = 2; x < w - 2; x++) glaze(out, x, y, C.plaster, 0.1 + 0.06 * Math.sin(x * 0.3 + y * 0.2));
+    for (let x = 2; x < w - 2; x++) glaze(out, x, y, C.plaster, 0.05 + 0.04 * Math.sin(x * 0.3 + y * 0.2));
   return out;
 }
 
