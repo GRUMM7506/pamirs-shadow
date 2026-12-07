@@ -497,14 +497,15 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
 
   // 3. корпус: куртка, ремень
   r.begin(JACKET);
-  const t0 = at(tl, -2.6);
-  const t1 = at(tl, 2.4);
-  const t2 = at(0.5, 2.2);
-  const t3 = at(0.5, -2.4);
+  // куртка-пуховик: в плечах шире, к поясу уже
+  const t0 = at(tl, -3.1);
+  const t1 = at(tl, 2.9);
+  const t2 = at(0.5, 2.5);
+  const t3 = at(0.5, -2.7);
   r.poly([t0[0], t0[1], t1[0], t1[1], t2[0], t2[1], t3[0], t3[1]]);
   // подол куртки чуть шире
-  const hm0 = at(-0.2, -2.6);
-  const hm1 = at(-0.2, 2.4);
+  const hm0 = at(-0.2, -2.8);
+  const hm1 = at(-0.2, 2.6);
   r.stroke(hm0[0], hm0[1], hm1[0], hm1[1], 1);
   // ремень
   r.begin(STRAP);
@@ -517,9 +518,10 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     const st1 = at(tl - 3.6, 1.2);
     r.stroke(st0[0], st0[1], st1[0], st1[1], 1, '#1a1230');
   }
-  // бейдж курьера на груди
-  const bd = at(tl - 2.4, 1.6);
-  r.dot(bd[0], bd[1], C.stripe);
+  // светоотражающая полоса поперёк груди — видна в любой темноте
+  const sp0 = at(tl - 2.6, -2.2);
+  const sp1 = at(tl - 2.6, 2.2);
+  r.stroke(sp0[0], sp0[1], sp1[0], sp1[1], 1, C.stripe);
 
   // 4. голова
   const head = pose.head ?? 'n';
@@ -690,9 +692,11 @@ export function buildHeroSprites(): void {
     const b = [0, 0.3, 0.8, 1, 0.6, 0.2][i]!;
     return base({
       chest: b * 0.9,
-      hy: -11,
+      hy: -11.2,
+      legF: { x: 3, y: -3 },
+      legB: { x: -2.5, y: -3 },
       armF: [6 + b * 3, 18 + b * 4],
-      armB: [-3 - b * 2, 14],
+      armB: [-3 - b * 2, 34],
       bagY: b > 0.7 ? 0.6 : 0,
       tuft: b > 0.7 ? -1 : 0,
       ...o,
@@ -789,7 +793,7 @@ export function buildHeroSprites(): void {
   anim('hero_flip', flipNames, 2);
 
   // ── приземление ──
-  add('hero_land0', base({ hy: -7.4, lean: 22, legF: { x: 4, y: -3 }, legB: { x: -3, y: -3 }, armF: [40, 50], armB: [-50, 40], bagY: -1.4, tuft: 1, head: 'down', hdx: 1 }));
+  add('hero_land0', base({ hy: -8.4, lean: 22, legF: { x: 4, y: -3 }, legB: { x: -3, y: -3 }, armF: [40, 50], armB: [-50, 40], bagY: -1.4, tuft: 1, head: 'down', hdx: 1 }));
   add('hero_land1', base({ hy: -9.2, lean: 12, legF: { x: 3, y: -3 }, legB: { x: -3, y: -3 }, armF: [24, 40], armB: [-30, 30], bagY: -0.6, hdx: 0.5 }));
   anim('hero_land', ['hero_land0', 'hero_land1'], [5, 100], false);
 

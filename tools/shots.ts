@@ -348,6 +348,12 @@ const SHOTS: Shot[] = [
   { name: 'hero_sheet1', query: 'room=c_roof', run: (p) => heroSheet(p, 0) },
   { name: 'hero_sheet2', query: 'room=c_roof', run: (p) => heroSheet(p, 50) },
   { name: 'hero_sheet3', query: 'room=c_roof', run: (p) => heroSheet(p, 100) },
+  heroZones('hero_zones_idle', "[['', 40]]"),
+  heroZones('hero_zones_run', "[['right', 26]]"),
+  heroStrip('hero_wall_varzob', 'v_wall', 14, 14, "[['', 10], ['left', 8]]", "[" + "['left+jump', 3], ".repeat(5) + "['left', 3], ".repeat(2) + "['left+jump', 3], ".repeat(4) + "['left', 4], ".repeat(5) + "['right+jump', 2], ['right+jump', 2], ['right+jump', 3], ['right', 3], ['right', 3], ['right', 3], ['', 3], ['', 3]]", 60),
+  heroStrip('hero_flip_camp', 'v_camp', 18, 14, "[['', 20]]", "[['jump', 2], ['jump', 4], ['jump', 4], ['jump', 4], ['', 2], ['jump', 1], ['jump', 2], ['jump', 2], ['jump', 2], ['jump', 2], ['jump', 2], ['jump', 2], ['jump', 2], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3]]", 60),
+  heroStrip('hero_hook_bridge', 'p_bridge', 2, 14, "[['', 30], ['right', 8]]", "[['right+dash', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right+dash', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2]]", 70),
+  heroStrip('hero_die_sit', 'c_teahouse', 0, 0, "[['', 30]]", "[['', 1, \"p.player.state = 'sit'; p.player.anim = 'hero_sit'; p.player.animT = 0;\"], ['', 30], ['', 30], ['', 30], ['', 30], ['', 30], ['', 40], ['', 40], ['', 40], ['', 40], ['', 40], ['', 40], ['', 1, \"p.player.state = 'normal'; p.hp = 1; p.damage(1, p.player.cx + 10);\"], ['', 6], ['', 6], ['', 6], ['', 6], ['', 6], ['', 6], ['', 8], ['', 8], ['', 8], ['', 10], ['', 10]]", 60),
   heroStrip('hero_run_roof', 'c_roof', 0, 0, "[['', 20]]", "[['right', 4], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['', 2], ['', 2], ['', 2], ['', 2], ['left', 2], ['left', 2], ['left', 2], ['left', 2], ['left', 3], ['left', 3], ['left', 3], ['left', 3]]"),
   heroStrip('hero_jump_caves', 'k_chasm', 0, 0, "[['', 20]]", "[['jump', 1], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 4], ['', 6], ['', 6], ['', 6], ['', 6]]"),
   heroStrip('hero_combo_snow', 'p_road', 0, 0, "[['', 20]]", "[['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['', 4], ['up+attack', 1], ['up', 2], ['up', 2], ['up', 3], ['', 10], ['jump', 6], ['down+attack', 2], ['down', 3]]", 80),
@@ -360,8 +366,8 @@ const CROP = `(sheet, cx0, cy0, cw, ch, zw, zh) => { const c = document.querySel
   const g = sheet.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, Math.round(x - w / 2), Math.round(y - h / 2), w, h, cx0, cy0, cw, ch); }`;
 
 /** Раскадровка: прогнать кадры шагами и сложить вид героя крупно в сетку 6×4. */
-function heroStrip(name: string, room: string, tx: number, ty: number, pre: string, seq: string, zw = 44): Shot {
-  const tp = tx || ty ? `__dev.tp('${room}', ${tx}, ${ty});` : '';
+function heroStrip(name: string, room: string, tx: number, ty: number, pre: string, seq: string, zw = 44, setup = ''): Shot {
+  const tp = setup + (tx || ty ? `__dev.tp('${room}', ${tx}, ${ty});` : '');
   return {
     name,
     query: `room=${room}&ab=all`,
@@ -370,7 +376,24 @@ function heroStrip(name: string, room: string, tx: number, ty: number, pre: stri
         const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
         const sg = sheet.getContext('2d'); sg.fillStyle = '#000'; sg.fillRect(0, 0, c.width, c.height);
         __dev.drive(${pre}); const seq = ${seq}; const cw = c.width / 6, ch = c.height / 4;
-        seq.forEach((st, i) => { __dev.drive([st]); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 6) * cw, Math.floor(i / 6) * ch, cw - 2, ch - 2, ${zw}, ${zw * 0.818}); });
+        seq.forEach((st, i) => { if (st[2]) new Function('p', st[2])(p); __dev.drive([[st[0], st[1]]]); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 6) * cw, Math.floor(i / 6) * ch, cw - 2, ch - 2, ${zw}, ${zw * 0.818}); });
+        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
+      await wait(p, 50);
+    },
+  };
+}
+
+/** Герой крупно в шести зонах: читается ли он на любом фоне. */
+function heroZones(name: string, steps: string): Shot {
+  return {
+    name,
+    query: 'room=c_roof&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
+        const rooms = [['c_market', 0, 0], ['k_chasm', 0, 0], ['p_road', 0, 0], ['r_hall1', 0, 0], ['l_village', 0, 0], ['t_reeds', 14, 14]];
+        const cw = c.width / 3, ch = c.height / 2;
+        rooms.forEach(([id, tx, ty], i) => { if (tx) __dev.tp(id, tx, ty); else __dev.tp(id); const p = __dev.play(); p.banner = null; p.toast = null; p.save.maxHp = 14; p.hp = 14;
+          __dev.drive(${steps}); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 3) * cw, Math.floor(i / 3) * ch, cw - 2, ch - 2, 80, 67.5); });
         const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
       await wait(p, 50);
     },

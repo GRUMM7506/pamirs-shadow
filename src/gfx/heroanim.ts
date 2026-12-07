@@ -161,6 +161,10 @@ export class HeroView {
     if (p.state === 'dead' || an === 'hero_die') f = this.play('hero_die', p.animT);
     else if (an === 'hero_sit') f = this.play('hero_sit', p.animT);
     else if (h.focusT > 0) f = this.play('hero_focus', h.focusT);
+    else if (p.state === 'frozen' && ground) {
+      idle = true;
+      f = this.idleFrame();
+    }
     else if (p.state === 'hurt' && p.stateT < 14) f = this.play('hero_hurt', p.stateT);
     else if (this.flipT > 0 && !(atk && atk.dir !== 'down')) {
       f = this.play('hero_flip', 16 - this.flipT);
@@ -355,7 +359,7 @@ export class HeroView {
   private recordTrail(h: HeroHost, thrust: boolean): void {
     const p = h.player;
     const fast = p.state === 'dash' || p.state === 'hook' || thrust || this.flipT > 8 || Math.abs(p.body.vx) > 3.4;
-    if (fast) this.trailOn = 10;
+    if (fast) this.trailOn = 6;
     else if (this.trailOn > 0) this.trailOn--;
     this.gi = (this.gi + 1) % TRAIL;
     this.gx[this.gi] = p.cx;
