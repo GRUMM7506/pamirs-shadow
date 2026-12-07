@@ -857,21 +857,24 @@ function facadePass(
   if (zid === 'city') {
     // водосточные трубы: от парапета вниз, пока стена не уйдёт в черноту
     for (let ty = 1; ty < map.h; ty++)
-      for (let tx = 1; tx < map.w - 1; tx++) {
-        if (!solidAt(tx, ty) || solidAt(tx, ty - 1) || hash2(tx, ty, seed + 41) > 0.1) continue;
+      for (let tx = 1, last = -99; tx < map.w - 1; tx++) {
+        if (!solidAt(tx, ty) || solidAt(tx, ty - 1) || hash2(tx, ty, seed + 41) > 0.06 || tx - last < 7) continue;
+        last = tx;
         const x = tx * TILE + 3 + Math.floor(hash2(tx, ty, seed + 42) * 9);
         const y0 = ty * TILE + 5;
+        // только на высоком доме: под карнизом есть стена хотя бы на два тайла
+        if (depthAt(x, y0 + 26) < 12) continue;
         // колено у парапета
         px(c, x - 3, y0, fade('#6a6488', 0), 4, 2);
         px(c, x - 3, y0, fade('#9a94b8', 0), 4, 1);
         for (let y = y0 + 2; y < map.ph; y += 1) {
           const d = depthAt(x, y);
-          if (d < 2 || d > 58 || depthAt(x + 2, y) < 2) break;
-          px(c, x - 1, y, fade('#0c0818', d), 1, 1);
-          px(c, x, y, fade('#7a74a0', d), 1, 1);
-          px(c, x + 1, y, fade('#4a4468', d), 1, 1);
-          px(c, x + 2, y, fade('#0c0818', d), 1, 1);
-          if ((y - y0) % 14 === 7) px(c, x - 1, y, fade('#9a94b8', d), 4, 1);
+          if (d < 2 || d > 44 || depthAt(x + 2, y) < 2) break;
+          px(c, x - 1, y, fade('#0c0818', d, 44), 1, 1);
+          px(c, x, y, fade('#6a6490', d, 44), 1, 1);
+          px(c, x + 1, y, fade('#3a3458', d, 44), 1, 1);
+          px(c, x + 2, y, fade('#0c0818', d, 44), 1, 1);
+          if ((y - y0) % 14 === 7) px(c, x - 1, y, fade('#8a84a8', d, 44), 4, 1);
         }
       }
     // провода между окнами: провисают по цепной линии
