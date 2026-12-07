@@ -95,14 +95,25 @@ export const MOB_FX: Record<string, MobFx> = {
   turret: { stuff: 'fire', dark: '#3a200e', glow: '#ff8a2a', bits: ['#8a5426', '#e0a85a', '#ff6a2a'], smoke: '#ff8a2a' },
   hopper: { stuff: 'stone', dark: '#2e2a2c', glow: '#c8f070', bits: ['#3a3134', '#6e5e5c', '#8e7c76'], smoke: '#c8f070' },
   crab: { stuff: 'stone', dark: '#0c2226', glow: '#3fd0c0', bits: ['#14363a', '#2e6c6e', '#6ab4a8'], smoke: '#7ff0e8' },
-  cbug: { stuff: 'crystal', dark: '#1c122e', glow: '#c0a8ff', bits: ['#5a3cc0', '#bca8ff', '#f0e8ff'], smoke: '#c0a8ff' },
+  cbug: { stuff: 'crystal', dark: '#0a2230', glow: '#7ff0e0', bits: ['#1aa094', '#7ff0e0', '#9af8ec'], smoke: '#7ff0e0' },
   golem: { stuff: 'ice', dark: '#22405e', glow: '#5ef0e0', bits: ['#5088aa', '#a8dcf0', '#e0f6ff'], smoke: '#9ae8ff' },
   fish: { stuff: 'water', dark: '#0e1e2c', glow: '#5ef0e0', bits: ['#16303e', '#345e72', '#9ae8ff'], smoke: '#5ef0e0' },
-  jelly: { stuff: 'water', dark: '#146a80', glow: '#9ae8ff', bits: ['#2aa0b8', '#a0f0f8', '#e8ffff'], smoke: '#9ae8ff' },
+  jelly: { stuff: 'water', dark: '#146a80', glow: '#9ae8ff', bits: ['#2aa0b8', '#7ad8ec', '#b8f4ff'], smoke: '#9ae8ff' },
   eagle: { stuff: 'feather', dark: '#1e1220', glow: '#ffd06a', bits: ['#2c1a2e', '#3e2640', '#d09a38'], smoke: '#ffd8a8' },
   wolf: { stuff: 'fur', dark: '#1c122e', glow: '#9ad8ff', bits: ['#2a1a44', '#6a7ca0', '#e0ecff'], smoke: '#9ad8ff' },
   gnat: { stuff: 'fire', dark: '#1c122e', glow: '#ffcf5a', bits: ['#ffcf5a', '#ffb02a', '#3b265c'], smoke: '#ffcf5a' },
 };
+
+/** Ядро вспышки при гибели: цвет искр, притушенный наполовину — после bloom он не выгорает в белое. */
+const CORE = new Map<MobFx, string>();
+export function coreOf(fx: MobFx): string {
+  let c = CORE.get(fx);
+  if (!c) {
+    c = mix(fx.glow, fx.dark, 0.5);
+    CORE.set(fx, c);
+  }
+  return c;
+}
 
 /** Брызги от удара: в сторону удара, по материалу. */
 export function mobHit(p: Play, fx: MobFx, x: number, y: number, dir: number, heavy: boolean): void {
@@ -146,9 +157,9 @@ export function mobDeath(p: Play, fx: MobFx, cx: number, cy: number, w: number, 
     case 'metal':
     case 'fire':
       for (let i = 0; i < N; i++) p.parts.spawn(cx, cy, v.range(-2.4, 2.4), v.range(-3.4, -0.8), 26 + v.int(0, 16), fx.bits[i % fx.bits.length]!, i % 3 ? 1 : 2, 0.2, PK.SQUARE, 0.97);
-      for (let i = 0; i < 8; i++) p.parts.spawn(cx, cy, v.range(-3, 3), v.range(-3.6, -0.4), 12 + v.int(0, 10), i % 2 ? '#fff3c4' : '#ffb02a', 1, 0.18, PK.STREAK, 0.94);
+      for (let i = 0; i < 8; i++) p.parts.spawn(cx, cy, v.range(-3, 3), v.range(-3.6, -0.4), 12 + v.int(0, 10), i % 2 ? '#ffc870' : '#e08a2a', 1, 0.18, PK.STREAK, 0.94);
       for (let i = 0; i < 5; i++) p.parts.spawn(cx + v.range(-4, 4), cy - 2, v.range(-0.3, 0.3), v.range(-0.9, -0.3), 40, '#d8d0c8', 2, -0.01, PK.SQUARE, 0.95);
-      p.parts.spawn(cx, cy, 0, -0.2, 18, fx.glow, 3, 0, PK.GLOW, 0.9);
+      p.parts.spawn(cx, cy, 0, -0.2, 14, coreOf(fx), 2, 0, PK.GLOW, 0.9);
       break;
     case 'stone':
       for (let i = 0; i < N; i++) p.parts.spawn(cx + v.range(-w / 3, w / 3), cy, v.range(-2, 2), v.range(-3, -0.6), 28 + v.int(0, 14), fx.bits[i % fx.bits.length]!, i % 3 ? 1 : 2, 0.22, PK.SQUARE, 0.97);
@@ -156,14 +167,14 @@ export function mobDeath(p: Play, fx: MobFx, cx: number, cy: number, w: number, 
       for (let i = 0; i < 3; i++) p.parts.spawn(cx, cy, v.range(-1, 1), v.range(-1.5, -0.4), 22, fx.glow, 1, 0.02, PK.GLOW, 0.95);
       break;
     case 'crystal':
-      for (let i = 0; i < N; i++) p.parts.spawn(cx, cy - 2, v.range(-2.2, 2.2), v.range(-3.2, -0.8), 26 + v.int(0, 16), fx.bits[i % fx.bits.length]!, 1, 0.16, i % 2 ? PK.GLOW : PK.SQUARE, 0.97);
+      for (let i = 0; i < N; i++) p.parts.spawn(cx, cy - 2, v.range(-2.2, 2.2), v.range(-3.2, -0.8), 26 + v.int(0, 16), fx.bits[i % fx.bits.length]!, 1, 0.16, i % 3 === 0 ? PK.GLOW : PK.SQUARE, 0.97);
       break;
     case 'ice':
       for (let i = 0; i < N; i++) p.parts.spawn(cx + v.range(-w / 3, w / 3), cy + v.range(-h / 3, h / 3), v.range(-2.6, 2.6), v.range(-3.6, -0.6), 30 + v.int(0, 18), fx.bits[i % fx.bits.length]!, i % 3 ? 2 : 1, 0.2, PK.SQUARE, 0.97);
       for (let i = 0; i < 10; i++) p.parts.spawn(cx + v.range(-w / 2, w / 2), cy + v.range(-h / 2, h / 2), v.range(-0.5, 0.5), v.range(-0.8, 0), 60, '#ffffff', i % 3 === 0 ? 3 : 2, 0.01, PK.SNOW, 0.98);
       break;
     case 'water':
-      for (let i = 0; i < N; i++) p.parts.spawn(cx, cy, v.range(-1.8, 1.8), v.range(-2.4, 0.4), 22 + v.int(0, 14), fx.bits[i % fx.bits.length]!, 1, 0.04, PK.GLOW, 0.95);
+      for (let i = 0; i < N; i++) p.parts.spawn(cx, cy, v.range(-1.8, 1.8), v.range(-2.4, 0.4), 22 + v.int(0, 14), fx.bits[i % fx.bits.length]!, 1, 0.04, i % 2 ? PK.GLOW : PK.SQUARE, 0.95);
       break;
     case 'feather':
       for (let i = 0; i < N; i++) p.parts.spawn(cx + v.range(-w / 2, w / 2), cy + v.range(-3, 3), v.range(-1.2, 1.2), v.range(-1.8, -0.2), 60 + v.int(0, 30), fx.bits[i % fx.bits.length]!, 2, 0.025, PK.LEAF, 0.96);
@@ -214,7 +225,7 @@ export function drawShot(ctx: CanvasRenderingContext2D, x: number, y: number, vx
   const sp = Math.hypot(vx, vy) || 1;
   const ux = vx / sp;
   const uy = vy / sp;
-  const kind = friendly ? 0 : color === '#c0a8ff' ? 1 : color === '#9ad8ff' ? 2 : color === '#ff6a2a' ? 3 : 0;
+  const kind = friendly ? 0 : color === '#7ff0e0' ? 1 : color === '#9ad8ff' ? 2 : color === '#ff6a2a' ? 3 : 0;
   // хвост
   ctx.fillStyle = color;
   for (let i = 3; i >= 1; i--) {

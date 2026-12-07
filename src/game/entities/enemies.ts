@@ -4,7 +4,7 @@ import { animFrame, drawFrame, getAtlas, type Frame } from '../../gfx/atlas';
 import { PK } from '../../gfx/particles';
 import { cyc, mobKit, type MobKit } from '../../gfx/enemysprites';
 import type { MobFrame } from '../../gfx/mobpaint';
-import { drawDizzy, drawFlame, drawSlash, drawStreaks, drawZap, MOB_FX, halo, mixTell, mobDeath, mobGlow, mobHit, mobTell, type MobFx } from '../../gfx/mobfx';
+import { coreOf, drawDizzy, drawFlame, drawSlash, drawStreaks, drawZap, MOB_FX, halo, mixTell, mobDeath, mobGlow, mobHit, mobTell, type MobFx } from '../../gfx/mobfx';
 import { sound } from '../../audio/sound';
 import { T } from '../../engine/tilemap';
 import { Entity, type HitKind } from '../entity';
@@ -135,7 +135,7 @@ export abstract class Enemy extends Entity {
     else if (this.anim) p.corpse(this.frame(), this.cx, this.y + this.h, this.facing > 0, Math.sign(this.vx));
     // число и порядок вызовов p.rng не меняются: от вида зависят только цвета
     p.parts.burst(this.cx, this.cy, 18, fx ? fx.dark : '#140a22', 2.5, p.rng, 30, 0.02, 2);
-    p.parts.burst(this.cx, this.cy, 10, fx ? fx.glow : '#ff3d8b', 2, p.rng, 24, 0, 1, PK.GLOW);
+    p.parts.burst(this.cx, this.cy, 10, fx ? coreOf(fx) : '#ff3d8b', 2, p.rng, 24, 0, 1, PK.GLOW);
     if (fx) mobDeath(p, fx, this.cx, this.cy, this.w, this.h, Math.sign(this.vx));
     dropCoins(p, this.cx, this.cy, Math.ceil(this.coins * (amuletOn(p, 'purse') ? 1.5 : 1)));
     p.gainLight(0.25);
@@ -1083,7 +1083,7 @@ export class CrystalBug extends Enemy {
         this.facing = p.player.cx > this.cx ? 1 : -1;
       }
     } else if (this.state === 1 && this.stateT >= 30) {
-      for (let i = -1; i <= 1; i++) this.shoot(p, 2.4, i * 0.3, 0, '#c0a8ff');
+      for (let i = -1; i <= 1; i++) this.shoot(p, 2.4, i * 0.3, 0, '#7ff0e0');
       this.setState(0);
     }
     this.gravity(p);

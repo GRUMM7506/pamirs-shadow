@@ -47,7 +47,12 @@ const WOLF_LEG = mat(['#0e1220', '#1c2236', '#2c3550', '#44506c', '#66748e'], { 
 const FROST = mat(['#3a4868', '#6a7ca0', '#a8bcd8', '#e0ecff'], { base: 2.1 });
 /** Панцирь краба: тёмная ржавая медь — читается и в бирюзовой воде. */
 const SHELL = mat(['#0e0504', '#1e0c08', '#34160e', '#4e2416', '#6e3820', '#93522e', '#b87442']);
+/** Кристальный жук: бирюзовая друза на тёмно-сине-зелёном панцире — не тонет в фиолетовых пещерах. */
+const CRYS_T = mat(['#04202a', '#0a3a46', '#106a6a', '#1aa094', '#4ed8c8', '#b0fff0'], { base: 3.2, soft: 1.4 });
+const SHELL_T = mat(['#02080c', '#06141c', '#0a2230', '#103444', '#184a5c', '#24667a']);
 const CRYS = mat(['#1a0e3a', '#34207a', '#5a3cc0', '#8a6cff', '#bca8ff', '#f0e8ff'], { base: 3.2, soft: 1.4 });
+/** Гребень рыцаря: яркий конский волос. */
+const PLUME = mat(['#2a040c', '#5a0a18', '#8e1424', '#c42a30', '#f05a44', '#ff9a72'], { base: 3 });
 const CAPE = mat(['#0e0208', '#1e0610', '#320c1a', '#4c1426', '#6a1e34']);
 const GOLD = mat(['#4a2a08', '#8a5a18', '#d09a38', '#ffe08a'], { base: 2 });
 const JELLY = mat(['#0a3a50', '#146a80', '#2aa0b8', '#5ad0e0', '#a0f0f8', '#e8ffff'], { base: 2.6, alpha: 0.82 });
@@ -1006,23 +1011,23 @@ function cbug(z: string): MobKit {
         const s = mode === 'walk' ? S(ph + k * 2.1) * 1.8 : mode === 'wind' ? (k - 1) * 1.5 : 0;
         const lift = mode === 'walk' ? Math.max(0, C(ph + k * 2.1)) * 1.2 : 0;
         const bx = 6 + k * 4;
-        a.taper(bx, cy, bx - 1 + s, H - 1 - lift, 1.8, 0.8, SH, -1.2);
-        a.taper(bx + 1.5, cy + 1, bx + 2.5 - s, H - 1 - (mode === 'walk' ? Math.max(0, C(ph + k * 2.1 + Math.PI)) * 1.2 : 0), 1.8, 0.8, SH, -0.3);
+        a.taper(bx, cy, bx - 1 + s, H - 1 - lift, 1.8, 0.8, SHELL_T, -1.2);
+        a.taper(bx + 1.5, cy + 1, bx + 2.5 - s, H - 1 - (mode === 'walk' ? Math.max(0, C(ph + k * 2.1 + Math.PI)) * 1.2 : 0), 1.8, 0.8, SHELL_T, -0.3);
       }
       // панцирь
       a.g = 1;
-      a.ell(10.5, cy - 1.5, 7.6, 3.2, SH, 0.2);
-      a.ell(17.5, cy - 1, 2.8, 2.4, SH, 0);
+      a.ell(10.5, cy - 1.5, 7.6, 3.2, SHELL_T, 0.2);
+      a.ell(17.5, cy - 1, 2.8, 2.4, SHELL_T, 0);
       a.over = true;
-      a.line(5, cy - 1, 15, cy - 1, SH, -1.5);
+      a.line(5, cy - 1, 15, cy - 1, SHELL_T, -1.5);
       a.over = false;
       // друза кристаллов на спине
       a.g = 2;
       const glow = mode === 'wind';
       const prism = (x: number, y: number, h: number, lean: number, w = 1.6): void => {
-        a.poly([x - w, y, x + w, y, x + w + lean, y - h + 1.6, x + lean, y - h, x - w + lean, y - h + 1.6], CRYS, glow ? 1.2 : 0);
+        a.poly([x - w, y, x + w, y, x + w + lean, y - h + 1.6, x + lean, y - h, x - w + lean, y - h + 1.6], CRYS_T, glow ? 1.2 : 0);
         a.over = true;
-        a.line(x - w * 0.4, y - 0.5, x - w * 0.4 + lean * 0.8, y - h + 1.6, CRYS, 1.6);
+        a.line(x - w * 0.4, y - 0.5, x - w * 0.4 + lean * 0.8, y - h + 1.6, CRYS_T, 1.6);
         a.over = false;
       };
       prism(7, cy - 3, 5, -1.2);
@@ -1030,13 +1035,13 @@ function cbug(z: string): MobKit {
       prism(14, cy - 3, 4.5, 1.2);
       if (glow) {
         a.glow(10, cy - 8, '#ffffff');
-        a.glow(10, cy - 7, '#e0d0ff');
-        a.glow(7, cy - 6, '#e0d0ff');
-        a.glow(14, cy - 6, '#e0d0ff');
-        a.glow(11, cy - 5, '#c0a8ff');
+        a.glow(10, cy - 7, '#c8fff4');
+        a.glow(7, cy - 6, '#c8fff4');
+        a.glow(14, cy - 6, '#c8fff4');
+        a.glow(11, cy - 5, '#7ff0e0');
       } else {
-        a.glow(10, cy - 8, '#e0d0ff');
-        a.glow(7, cy - 6, '#c0a8ff');
+        a.glow(10, cy - 8, '#c8fff4');
+        a.glow(7, cy - 6, '#7ff0e0');
       }
       // глаза
       const ec = mode === 'hurt' ? '#8a4020' : EY;
@@ -1045,11 +1050,11 @@ function cbug(z: string): MobKit {
       a.glow(20, cy, ec);
       a.eye = [19, cy - 1];
       // усики
-      a.line(19, cy - 3, 21, cy - 5 + S(ph) * 0.6, SH, 0.4);
+      a.line(19, cy - 3, 21, cy - 5 + S(ph) * 0.6, SHELL_T, 0.4);
     });
   return {
     f: { walk: [0, 1, 2, 3].map((i) => fr('walk', (i / 4) * TAU)), wind: [fr('wind')], hurt: [fr('hurt')] },
-    eye: '#c0a8ff',
+    eye: '#7ff0e0',
     rim: rimOf(z),
   };
 }
@@ -1408,7 +1413,7 @@ function golem(z: string): MobKit {
 // ───────────────────────── 19. Теневой воин ─────────────────────────
 function knight(z: string): MobKit {
   const W = 40;
-  const H = 28;
+  const H = 30;
   const AX = 16;
   const o = { rim: rimOf(z), rimA: 0.5 };
   const EY = '#ff6a3a';
@@ -1417,7 +1422,7 @@ function knight(z: string): MobKit {
       const bob = (mode === 'walk' || mode === 'guard') && S(ph * 2) > 0.3 ? 1 : 0;
       const lean = mode === 'slash' ? 2.5 : mode === 'wind' ? -1 : 0;
       const cx = 15 + lean;
-      const top = 6 + bob;
+      const top = 8 + bob;
       // плащ
       a.g = 5;
       const flow = mode === 'slash' ? -3 : S(ph) * 1.2;
@@ -1449,11 +1454,6 @@ function knight(z: string): MobKit {
       a.g = 2;
       const hx = cx + 0.5 + (mode === 'slash' ? 1 : 0);
       const hy = top + 1;
-      // гребень из конского волоса — красный, вьётся назад
-      a.g = 9;
-      const crest = mode === 'slash' ? -1.5 : S(ph) * 0.8;
-      a.taper(hx, hy - 3, hx - 4, hy - 3.5 + crest, 2.4, 1.6, CAPE, 1.4);
-      a.taper(hx - 4, hy - 3.5 + crest, hx - 7, hy - 1 + crest, 1.6, 0.6, CAPE, 1);
       a.g = 2;
       a.ell(hx, hy, 3.4, 3.2, METAL, 1);
       a.poly([hx - 2, hy - 2, hx - 1, hy - 1, hx - 5, hy - 6.5, hx - 3.2, hy - 2], BONE, 0.3);
@@ -1461,6 +1461,13 @@ function knight(z: string): MobKit {
       a.over = true;
       a.line(hx - 3, hy + 2, hx + 3, hy + 2, BRONZE, 0.4);
       a.over = false;
+      // гребень из конского волоса: встаёт над шлемом между рогами и вьётся назад
+      a.g = 9;
+      const crest = mode === 'slash' ? 1.5 : mode === 'wind' ? -0.8 : S(ph) * 0.8;
+      a.rect(Math.round(hx - 1), Math.round(hy - 4), 2, 2, BRONZE, 0.6);
+      a.taper(hx, hy - 4, hx - 1, hy - 7, 2.6, 2.2, PLUME, 0.6);
+      a.taper(hx - 1, hy - 7, hx - 5, hy - 6.5 + crest * 0.5, 2.2, 1.6, PLUME, 0.3);
+      a.taper(hx - 5, hy - 6.5 + crest * 0.5, hx - 8, hy - 3 + crest, 1.6, 0.6, PLUME, -0.2);
       a.rect(hx - 0, hy - 0, 3, 1, SH, -3);
       a.glow(hx + 1, hy, EY);
       a.glow(hx + 2, hy, mode === 'wind' ? '#ffffff' : '#ffd0b0');
