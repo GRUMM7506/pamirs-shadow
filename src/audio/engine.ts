@@ -53,6 +53,7 @@ export class WebAudioSound implements SoundApi {
   private want: string | null = null;
   analyser: AnalyserNode | null = null;
   private lastSfx = new Map<string, number>();
+  private lastDie = -99;
   private level = 0;
   private vol = { music: 0.7, sfx: 0.8 };
 
@@ -73,7 +74,17 @@ export class WebAudioSound implements SoundApi {
       const comp = c.createDynamicsCompressor();
       comp.threshold.value = -14;
       comp.ratio.value = 4;
-      this.master.connect(comp).connect(c.destination);
+      // срез инфранизов (бурдон, саб) и лимитер на выходе — без перегрузки на любых сочетаниях
+      const hp = c.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 28;
+      const lim = c.createDynamicsCompressor();
+      lim.threshold.value = -2;
+      lim.knee.value = 0;
+      lim.ratio.value = 20;
+      lim.attack.value = 0.002;
+      lim.release.value = 0.12;
+      this.master.connect(hp).connect(comp).connect(lim).connect(c.destination);
       this.musicBus = c.createGain();
       this.tone = c.createBiquadFilter();
       this.tone.type = 'lowpass';
@@ -183,6 +194,8 @@ export class WebAudioSound implements SoundApi {
     const last = this.lastSfx.get(name) ?? -1;
     if (now - last < 0.03) return;
     this.lastSfx.set(name, now);
+    if (name === 'die') this.lastDie = now;
+    if (name === 'heartbeat') this.heartbeatMuffle();
     const b = this.pickVariant(name) ?? this.sfxBuffer(name);
     if (!b) return;
     const src = c.createBufferSource();
@@ -200,6 +213,16 @@ export class WebAudioSound implements SoundApi {
     src.start();
     const duck = DUCK[name];
     if (duck) this.duckMusic(duck[0], duck[1]);
+  }
+
+  /** Последнее сердце: музыка на удар сердца глохнет и медленно возвращается — «туннель». */
+  private heartbeatMuffle(): void {
+    if (this.under || this.level < 0) return;
+    const t = this.ctx!.currentTime;
+    const f = this.tone.frequency;
+    f.cancelScheduledValues(t);
+    f.setTargetAtTime(1800, t, 0.04);
+    f.setTargetAtTime(18000, t + 0.3, 0.45);
   }
 
   /** Музыка коротко «приседает», чтобы важный звук прозвучал. */
@@ -358,7 +381,11 @@ export class WebAudioSound implements SoundApi {
     if ((this.playing?.name ?? null) === name) return;
     const c = this.ctx;
     const t = c.currentTime;
-    if (this.playing) {
+    if (this.playing && !name && this.playing.song.drive && t - this.lastDie > 3) {
+      // страж повержен: трек не затухает, а кончается аккордом на сильной доле
+      this.cadence(this.playing);
+      this.playing = null;
+    } else if (this.playing) {
       const old = this.playing;
       old.bus.gain.cancelScheduledValues(t);
       old.bus.gain.setValueAtTime(old.bus.gain.value, t);
@@ -390,6 +417,40 @@ export class WebAudioSound implements SoundApi {
     this.playing = { name, song, bus, layers, outs: new Map(), duck, send, rev, step: 0, next: t + 0.15 };
     this.applySong(this.playing, t);
     this.applyLevel(true);
+  }
+
+  /** Финальный аккорд стража: тарелка, большой барабан, медь и хор в мажорной терции. */
+  private cadence(p: Playing): void {
+    const sd = 60 / p.song.bpm / 4;
+    let t = p.next;
+    for (let st = p.step; st % 4 !== 0; st++) t += sd;
+    const r = p.song.root;
+    const hit = (
+      inst: NoteEv['inst'],
+      layer: NoteEv['layer'],
+      midi: number,
+      len: number,
+      vel: number,
+    ): void => this.note(p, { step: 0, inst, layer, midi, len, vel }, t, sd);
+    hit('crash', 'action', 0, 1, 1);
+    hit('tom', 'action', 0, 1, 0.9);
+    hit('kick', 'action', 0, 1, 0.9);
+    hit('snare', 'action', 0, 1, 0.7);
+    for (const k of [0, 4, 7]) hit('brass', 'action', r - 12 + k, 14, 0.8);
+    for (const k of [0, 4, 7, 12]) hit('choir', 'calm', r + k - 12, 24, 0.55);
+    const rr = r - 12 > 50 ? r - 24 : r - 12;
+    hit('riff', 'action', rr, 12, 0.9);
+    hit('riff', 'action', rr + 7, 12, 0.8);
+    hit('bass', 'action', rr - 12, 16, 0.9);
+    hit('lead', 'lead', r + 12, 16, 0.6);
+    hit('lead', 'lead', r + 4, 16, 0.4);
+    const g = p.bus.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(1, t);
+    g.setValueAtTime(1, t + 2.4);
+    g.linearRampToValueAtTime(0, t + 4.5);
+    const bus = p.bus;
+    setTimeout(() => bus.disconnect(), (t - this.ctx!.currentTime + 5) * 1000);
   }
 
   /** Эхо и реверберация под текущую песню (меняются при смене песни в цепочке). */
@@ -446,7 +507,14 @@ export class WebAudioSound implements SoundApi {
         }
       }
       const stepDur = 60 / p.song.bpm / 4;
-      for (const e of p.song.byStep[p.step]!) this.note(p, e, p.next, stepDur);
+      const at = p.next + (p.step % 2 === 1 ? stepDur * p.song.swing : 0);
+      for (const e of p.song.byStep[p.step]!)
+        this.note(
+          p,
+          HUMAN.has(e.inst) ? humanize(e) : e,
+          at + (HUMAN.has(e.inst) ? (Math.random() - 0.5) * 0.012 : 0),
+          stepDur,
+        );
       p.step++;
       p.next += stepDur;
     }
@@ -479,6 +547,12 @@ const HEAVY = new Set([
   'slam',
   'gate',
 ]);
+
+/** Живые инструменты: чуть «плавают» во времени и силе удара. */
+const HUMAN = new Set(['rubab', 'dutar', 'santur', 'nay', 'ghijak', 'tak', 'dum', 'jingle']);
+function humanize(e: NoteEv): NoteEv {
+  return { ...e, vel: e.vel * (0.92 + Math.random() * 0.16) };
+}
 
 /** Сильные звуки, под которые музыка приседает: глубина, длительность. */
 const DUCK: Record<string, [number, number]> = {
@@ -587,7 +661,7 @@ export async function renderSong(id: string, sec: number, solo?: string[]): Prom
         outs.set(key, out);
       }
       if (e.inst === 'kick' && song.drive) pump(duck, t);
-      voices.play(e, t, sd, out, send);
+      voices.play(e, t + (step % 2 === 1 ? sd * song.swing : 0), sd, out, send);
     }
     step++;
     t += sd;

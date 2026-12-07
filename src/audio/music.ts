@@ -60,6 +60,10 @@ export interface Song {
   space: number;
   /** Драйв стража: сайдчейн от бочки в движке. */
   drive: boolean;
+  /** Тоника (MIDI, регистр мелодии) — для финального аккорда. */
+  root: number;
+  /** Свинг: на сколько шага сдвинуты нечётные шестнадцатые. */
+  swing: number;
   /** Что играть после полного прохода (вторая песня зоны). */
   next?: string;
 }
@@ -1185,6 +1189,9 @@ export function buildSong(id: string): Song | null {
     echo: t.echo ?? 0.15,
     space: t.space ?? 0.3,
     drive,
+    root: t.root,
+    // дойра «качает»: нечётные шестнадцатые чуть позже; у электроники и стражей — ровно
+    swing: drive || t.drums === 'electro' ? 0 : t.drums === 'none' ? 0.06 : 0.12,
   };
   if (t.next) song.next = t.next;
   cache.set(id, song);
