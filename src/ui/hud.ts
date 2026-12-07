@@ -14,10 +14,10 @@ import { formatTime } from '../game/completion';
 import { breadLeft } from '../game/quests';
 import { drawRooms } from './worldmap';
 import { makeCanvas } from '../gfx/canvas';
-import { bakeScale } from '../gfx/hd';
+import { bakeScale, HD } from '../gfx/hd';
 import { drawGlow } from '../gfx/light';
 import { drawCached } from './textcache';
-import { clearZones, overlap, reserve, hitZone } from './layout';
+import { clearZones, fpsSpot, overlap, reserve, hitZone } from './layout';
 import { reserveTouch, touchShown } from './touch';
 
 // ───────────── общие украшения ─────────────
@@ -241,7 +241,8 @@ export function hudLayout(p: Play): void {
   clearZones();
   const s = p.save;
   const st = p.game.settings;
-  const sc = (L.sc = st.uiScale);
+  // размер интерфейса округляется до целого числа настоящих пикселей на пиксель значка — иначе 1,25 даёт рваные сердца
+  const sc = (L.sc = st.uiScale === 1 ? 1 : Math.max(1, Math.round(st.uiScale * HD.s)) / HD.s);
   L.touch = touchShown();
   heroBox(p);
 
@@ -264,6 +265,10 @@ export function hudLayout(p: Play): void {
   L.timerY = L.mapOn ? 52 : 8;
   if (L.timerOn) reserve(L.timerX - 64, L.timerY - 1, 66, 12);
   if (L.touch) reserveTouch();
+  // счётчик FPS: на таче внизу справа кнопки — он уходит вниз по центру
+  fpsSpot.x = L.touch ? VIEW_W / 2 : VIEW_W - 4;
+  fpsSpot.align = L.touch ? 'center' : 'right';
+  if (st.showFps) reserve(fpsSpot.x - (L.touch ? 45 : 90), fpsSpot.y - 1, 90, 12);
 
   // полоса стража: на таче — наверху, внизу её закрыли бы кнопки
   const boss = p.bossActive as unknown as BossLike | null;

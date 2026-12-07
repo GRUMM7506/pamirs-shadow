@@ -107,6 +107,24 @@ export function promptLabel(p: Play, cx: number, y: number, text: string, key: s
   });
 }
 
+/** Маленькая метка-загадка («?» над фонарём): кружок-плашка со знаком и хвостиком. cx — центр, y — верх. */
+export function markLabel(p: Play, cx: number, y: number, glyph: string, color: string): void {
+  p.label((c) => {
+    hudLayout(p);
+    const w = Math.max(11, textWidth(glyph) + 6);
+    const h = 12;
+    const pos = place(cx - w / 2, y - 1, w, h + 3);
+    reserve(pos.x, pos.y, w, h + 3);
+    const t = settle('\u0002' + glyph + Math.round(cx / 8), pos.x, pos.y);
+    const x = Math.round(t.x);
+    const yy = Math.round(t.y);
+    plate(c, x, yy, w, h, color);
+    if (!pos.moved) tail(c, cx, x, yy + h, w, color);
+    const bob = Math.round(Math.sin(p.time * 0.1));
+    drawCached(c, glyph, x + Math.round(w / 2), yy + 1 + bob, { align: 'center', color, shadow: null });
+  });
+}
+
 /**
  * Текст таблички над ней. cx — центр таблички, bottom — нижний край подписи (над табличкой).
  * w — ширина плашки (по самой длинной строке + поля).

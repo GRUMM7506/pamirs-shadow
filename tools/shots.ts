@@ -889,6 +889,8 @@ const SHOTS: Shot[] = [
     query: 'room=c_teahouse',
     run: async (p) => (await wait(p, 600), await dev(p, (d) => d.open('npc:bobo')), wait(p, 900)),
   },
+  { name: 'hud_17_pc_ui125', query: 'room=c_roof&ab=all', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; __game.settings.uiScale = 1.25; p.save.maxHp = 8; p.hp = 6; p.light = 2.5; p.save.coins = 214; })()"), await wait(p, 900), await p.evaluate("(() => __dev.play().toastMsg('Держи R на земле — свет затянет рану.', '#ffb0c8'))()"), wait(p, 400)) },
+  { name: 'hud_18_phone_fps_lamp', query: 'room=r_well', phone: true, run: async (p) => (await touchOn(p), await p.evaluate("(() => { __dev.tp('r_well', 22, 13); __dev.play().banner = null; __game.settings.showFps = true; })()"), wait(p, 900)) },
 ];
 
 /** Включить тач-кнопки, как будто игрок коснулся экрана. */
