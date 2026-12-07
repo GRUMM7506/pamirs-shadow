@@ -360,7 +360,7 @@ function gallery(name: string, room: string, tx: number, ty: number, list: [stri
     clip,
     query: `room=${room}&ab=all`,
     run: async (p) => {
-      await p.evaluate(`(async () => { const E = await import('/src/game/entities/enemies.ts'); await import('/src/game/entities/flock.ts');
+      await p.evaluate(`(async () => { const E = await import('/src/game/entities/enemies.ts'); await import('/src/game/entities/flock.ts'); const I = await import('/src/game/entities/items.ts');
         __loop.stop(); __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null; p.save.maxHp = 14; p.hp = 14;
         __dev.drive([['', 10]]);
         p.ents = p.ents.filter((e) => !(e instanceof E.Enemy) || e.constructor.name === 'Sheep');
@@ -377,6 +377,7 @@ function gallery(name: string, room: string, tx: number, ty: number, list: [stri
           if (pose === 'a') { e.setState(2); e.stateT = 4; if (e.anim === 'bat_hang') e.anim = 'bat'; if (e.anim === 'knight') e.anim = 'knight_atk'; if (e.anim === 'wolf') e.anim = 'wolf_leap'; if (e.anim === 'hopper0') e.anim = 'hopper1'; if (e.anim === 'shield') e.anim = 'shield1'; }
           if (pose === 'h') { e.flashT = 4; e.squash = 0.7; }
           if (pose === 'd') e.die(p);
+          if (pose === 'p') { const cols = ['#ff3d8b', '#c0a8ff', '#9ad8ff', '#ff6a2a', '#fff3c4']; cols.forEach((col, i) => { const s = new I.Shot(e.cx - 3 + e.facing * (14 + i * 14), e.y - 4 - (i % 2) * 8, e.facing * 2.5, i === 2 ? 1 : 0, 0, col); s.life = i * 3; s.friendly = i === 4; s.px = s.x; s.py = s.y; p.ents.push(s); }); }
         }
         for (let i = 0; i < ${after}; i++) { p.parts.update(); for (const c of p.corpses) { c.t++; c.x += c.vx; c.vx *= 0.86; } p.time++; }
         __game.render(1); })()`);
@@ -432,6 +433,7 @@ function MOB_SHOTS(): Shot[] {
     gallery('mob_tugai', 't_reeds', 14, 14, [['crawler', -9, 0, 'i'], ['hopper', -6, 0, 'i'], ['spitter', -3, 0, 'w'], ['swarm', 4, 2, 'i'], ['wolf', 8, 0, 'i'], ['bat', 11, 2, 'i']]),
     gallery('mob_asht', 'a_orchard', 34, 14, [['ram', -8, 0, 'i'], ['ram', -3, 0, 'w'], ['wolf', 4, 0, 'i'], ['hopper', 7, 0, 'w'], ['eagle', 10, 2, 'i']]),
     gallery('mob_lake', 'l_reeds', 13, 14, [['crab', -8, 0, 'i'], ['crab', -4, 0, 'w'], ['jelly', 4, 2, 'i'], ['jelly', 8, 2, 'a'], ['fish', 11, 1, 'i']]),
+    gallery('mob_shots', 'k_crystal', 14, 14, [['spitter', -9, 0, 'p'], ['turret', 3, 0, 'p']]),
     gallery('mob_death', 'c_market', 14, 14, [['crawler', -8, 0, 'd'], ['drone', -4, 2, 'd'], ['guardian', 3, 0, 'd'], ['cbug', 7, 0, 'd'], ['wolf', 10, 0, 'd']], 6),
   ];
   return [

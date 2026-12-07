@@ -42,7 +42,8 @@ const BONE = mat(['#4a4038', '#8a7c68', '#c8b89a', '#f4ead8'], { base: 2.2 });
 const ICE = mat(['#0c1626', '#16283e', '#22405e', '#346082', '#5088aa', '#78b4d0', '#a8dcf0', '#e0f6ff'], { base: 4.2 });
 const SNOW = mat(['#6a7a98', '#9aaac8', '#c8d8ee', '#eef6ff'], { base: 2.4, soft: 0.7 });
 const FROST = mat(['#3a4868', '#6a7ca0', '#a8bcd8', '#e0ecff'], { base: 2.1 });
-const TEAL = mat(['#061214', '#0c2226', '#14363a', '#1f4e52', '#2e6c6e', '#46908c', '#6ab4a8']);
+/** Панцирь краба: тёмная ржавая медь — читается и в бирюзовой воде. */
+const SHELL = mat(['#0e0504', '#1e0c08', '#34160e', '#4e2416', '#6e3820', '#93522e', '#b87442']);
 const CRYS = mat(['#1a0e3a', '#34207a', '#5a3cc0', '#8a6cff', '#bca8ff', '#f0e8ff'], { base: 3.2, soft: 1.4 });
 const CAPE = mat(['#0e0208', '#1e0610', '#320c1a', '#4c1426', '#6a1e34']);
 const GOLD = mat(['#4a2a08', '#8a5a18', '#d09a38', '#ffe08a'], { base: 2 });
@@ -694,14 +695,14 @@ function crab(z: string): MobKit {
           const ky = cy - 2 + k * 0.8 - lift;
           const fx = cx + sg * (9 + k * 2.6) + step;
           a.g = 10 + k;
-          a.taper(bx, cy + 1, kx, ky, 2.2, 1.8, TEAL, k === 1 ? -0.6 : -1.1);
-          a.taper(kx, ky, fx, H - 1 - lift, 1.8, 0.8, TEAL, k === 1 ? -0.6 : -1.1);
+          a.taper(bx, cy + 1, kx, ky, 2.2, 1.8, SHELL, k === 1 ? -0.6 : -1.1);
+          a.taper(kx, ky, fx, H - 1 - lift, 1.8, 0.8, SHELL, k === 1 ? -0.6 : -1.1);
         }
       }
       // глаза на стебельках
       a.g = 3;
-      a.line(cx - 2, cy - 3, cx - 2.5, cy - 6 - raise * 0.4, TEAL, 0.4);
-      a.line(cx + 2, cy - 3, cx + 2.5, cy - 6.5 - raise * 0.4, TEAL, 0.4);
+      a.line(cx - 2, cy - 3, cx - 2.5, cy - 6 - raise * 0.4, SHELL, 0.4);
+      a.line(cx + 2, cy - 3, cx + 2.5, cy - 6.5 - raise * 0.4, SHELL, 0.4);
       const ey = Math.round(cy - 7 - raise * 0.4);
       a.glow(cx - 3, ey, mode === 'hurt' ? '#8a7a50' : '#ffffff');
       a.glow(cx - 2, ey, EY);
@@ -710,31 +711,31 @@ function crab(z: string): MobKit {
       a.eye = [cx, ey];
       // панцирь: купол с зубчатой кромкой и светящимися швами
       a.g = 1;
-      a.ell(cx, cy, 8.4, 4.6, TEAL);
-      for (let k = -3; k <= 3; k++) a.ell(cx + k * 2.4, cy - 4 + Math.abs(k) * 0.7, 0.9, 0.9, TEAL, 1);
+      a.ell(cx, cy, 8.4, 4.6, SHELL);
+      for (let k = -3; k <= 3; k++) a.ell(cx + k * 2.4, cy - 4 + Math.abs(k) * 0.7, 0.9, 0.9, SHELL, 1);
       a.over = true;
-      a.line(cx - 6, cy, cx - 2, cy - 2, TEAL, -1.8);
-      a.line(cx - 2, cy - 2, cx + 2, cy - 2, TEAL, -1.8);
-      a.line(cx + 2, cy - 2, cx + 6, cy, TEAL, -1.8);
+      a.line(cx - 6, cy, cx - 2, cy - 2, SHELL, -1.8);
+      a.line(cx - 2, cy - 2, cx + 2, cy - 2, SHELL, -1.8);
+      a.line(cx + 2, cy - 2, cx + 6, cy, SHELL, -1.8);
       a.glow(cx - 4, cy - 1, SEAM);
       a.glow(cx, cy - 2, SEAM);
       a.glow(cx + 4, cy - 1, SEAM);
-      a.px(cx - 5, cy - 3, TEAL, 2, true);
-      a.px(cx - 1, cy - 4, TEAL, 2.4, true);
+      a.px(cx - 5, cy - 3, SHELL, 2, true);
+      a.px(cx - 1, cy - 4, SHELL, 2.4, true);
       a.over = false;
       // малая клешня — со стороны спины
       a.g = 2;
-      a.taper(cx - 6, cy, cx - 9, cy - 3 - raise * 0.5, 2.6, 2, TEAL, -0.4);
-      a.ell(cx - 10, cy - 4 - raise * 0.5, 1.8, 1.6, TEAL, 0);
+      a.taper(cx - 6, cy, cx - 9, cy - 3 - raise * 0.5, 2.6, 2, SHELL, -0.4);
+      a.ell(cx - 10, cy - 4 - raise * 0.5, 1.8, 1.6, SHELL, 0);
       // большая клешня-щит
       a.g = 4;
       const kx = cx + 10;
       const ky = cy - 3 - raise;
-      a.taper(cx + 6, cy, kx - 2, ky + 1.5, 3, 2.4, TEAL, 0);
+      a.taper(cx + 6, cy, kx - 2, ky + 1.5, 3, 2.4, SHELL, 0);
       const open = mode === 'wind' ? 1 : mode === 'dash' ? (ph % 2 < 1 ? 1 : 0.2) : 0.2;
-      a.rell(kx, ky, 3.2, 2.8, -0.5, TEAL, 0.6);
-      a.poly([kx + 1.5, ky - 2, kx + 5, ky - 4 - open * 2, kx + 3.5, ky - 0.5], TEAL, 1.2);
-      a.poly([kx + 1.5, ky + 1, kx + 5, ky + 0.5 + open * 1.4, kx + 2.5, ky + 2.4], TEAL, -0.2);
+      a.rell(kx, ky, 3.2, 2.8, -0.5, SHELL, 0.6);
+      a.poly([kx + 1.5, ky - 2, kx + 5, ky - 4 - open * 2, kx + 3.5, ky - 0.5], SHELL, 1.2);
+      a.poly([kx + 1.5, ky + 1, kx + 5, ky + 0.5 + open * 1.4, kx + 2.5, ky + 2.4], SHELL, -0.2);
       a.over = true;
       a.glow(Math.round(kx), Math.round(ky), SEAM);
       a.over = false;

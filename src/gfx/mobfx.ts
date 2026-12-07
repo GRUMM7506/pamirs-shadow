@@ -153,6 +153,71 @@ export function mobTell(ctx: CanvasRenderingContext2D, x: number, top: number, w
   ctx.globalAlpha = 1;
 }
 
+/**
+ * Снаряд врага: сгусток с хвостом (обычный), осколок кристалла, ледышка, огонь. Тело — до света,
+ * яркое ядро — в проходе свечения (shotCore), чтобы снаряд не терялся в темноте.
+ */
+export function drawShot(ctx: CanvasRenderingContext2D, x: number, y: number, vx: number, vy: number, color: string, life: number, friendly: boolean): void {
+  const sp = Math.hypot(vx, vy) || 1;
+  const ux = vx / sp;
+  const uy = vy / sp;
+  const kind = friendly ? 0 : color === '#c0a8ff' ? 1 : color === '#9ad8ff' ? 2 : color === '#ff6a2a' ? 3 : 0;
+  // хвост
+  ctx.fillStyle = color;
+  for (let i = 3; i >= 1; i--) {
+    ctx.globalAlpha = 0.42 - i * 0.1;
+    ctx.beginPath();
+    ctx.arc(x - ux * i * 2.6, y - uy * i * 2.6, 2.4 - i * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (kind === 1 || kind === 2) {
+    // осколок вдоль полёта (кристалл крутится)
+    const a = kind === 1 ? life * 0.35 : Math.atan2(uy, ux);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const L = kind === 1 ? 3.2 : 4;
+    const W = kind === 1 ? 1.8 : 1.5;
+    ctx.fillStyle = kind === 1 ? '#2a1a5a' : '#16283e';
+    ctx.beginPath();
+    ctx.moveTo(x + c * (L + 1), y + s * (L + 1));
+    ctx.lineTo(x - s * (W + 1), y + c * (W + 1));
+    ctx.lineTo(x - c * (L + 1), y - s * (L + 1));
+    ctx.lineTo(x + s * (W + 1), y - c * (W + 1));
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x + c * L, y + s * L);
+    ctx.lineTo(x - s * W, y + c * W);
+    ctx.lineTo(x - c * L, y - s * L);
+    ctx.lineTo(x + s * W, y - c * W);
+    ctx.fill();
+    return;
+  }
+  const pulse = 0.25 * Math.sin(life * 0.5);
+  ctx.fillStyle = kind === 3 ? '#5a1a08' : friendly ? '#5a4a1a' : '#2a0a1a';
+  ctx.beginPath();
+  ctx.arc(x, y, 3.3 + pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, 2.5 + pulse, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Ядро снаряда поверх темноты. */
+export function shotCore(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, life: number): void {
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.6;
+  drawGlow(ctx, color, x, y, 7 + Math.sin(life * 0.5));
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(x, y, 1.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 /** Разряд медузы: рваные дуги по кольцу радиуса r (кадр t задаёт излом). */
 export function drawZap(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, t: number, a: number): void {
   const step = Math.floor(t / 2);
