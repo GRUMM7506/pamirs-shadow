@@ -1232,7 +1232,7 @@ function eagle(z: string): MobKit {
 // ───────────────────────── 18. Ледяной голем ─────────────────────────
 function golem(z: string): MobKit {
   const W = 44;
-  const H = 42;
+  const H = 50;
   const o = { rim: rimOf(z), rimA: 0.25 };
   const CY = '#5ef0e0';
   const fr = (mode: 'walk' | 'raise' | 'slam' | 'throw' | 'hurt', ph = 0): MobFrame =>
@@ -1240,7 +1240,7 @@ function golem(z: string): MobKit {
       const bob = mode === 'walk' && S(ph * 2) > 0.3 ? 1 : 0;
       const low = mode === 'slam' ? 3 : mode === 'raise' ? -1 : 0;
       const cx = 20;
-      const top = 10 + bob + low;
+      const top = 18 + bob + low;
       // ноги-глыбы
       const s = mode === 'walk' ? S(ph) * 2.4 : 0;
       a.g = 3;
@@ -1256,7 +1256,7 @@ function golem(z: string): MobKit {
         a.taper((sx + ex) / 2, (sy + ey) / 2, ex, ey, 5.6, 6.4, ICE, l);
         a.ell(ex, ey + 1, 3.6, 3.2, ICE, l + 0.3);
       };
-      if (mode === 'raise') arm(cx - 8, top + 4, cx - 6, top - 9, -1.2);
+      if (mode === 'raise') arm(cx - 8, top + 4, cx - 12, top - 11, -1.2);
       else if (mode === 'slam') arm(cx - 8, top + 4, cx - 3, H - 5, -1.2);
       else if (mode === 'throw') arm(cx - 8, top + 4, cx - 12, top + 14, -1.2);
       else arm(cx - 8, top + 4, cx - 10 - S(ph + Math.PI) * 1.5, top + 19, -1.2);
@@ -1299,7 +1299,7 @@ function golem(z: string): MobKit {
       a.eye = [hx + 2, hy];
       // ближняя рука
       a.g = 7;
-      if (mode === 'raise') arm(cx + 9, top + 3, cx + 8, top - 10, 0.2);
+      if (mode === 'raise') arm(cx + 9, top + 3, cx + 13, top - 13, 0.2);
       else if (mode === 'slam') arm(cx + 9, top + 3, cx + 15, H - 5, 0.2);
       else if (mode === 'throw') {
         arm(cx + 9, top + 3, cx + 2, top - 6, 0.2);
