@@ -968,7 +968,7 @@ const SHOTS: Shot[] = [
     [
       ['env_city_facade', 'c_roof', 20, 9],
       ['env_city_market', 'c_market', 30, 14],
-      ['env_varzob_strata', 'v_wall', 8, 14],
+      ['env_varzob_strata', 'v_wall', 16, 14],
       ['env_lake_cliffs', 'l_cliffs', 15, 10],
       ['env_ruins_frieze', 'r_court', 15, 9],
       ['env_caves_veins', 'k_glow', 15, 11],
