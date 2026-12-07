@@ -3,6 +3,7 @@ import type { SoundApi } from './sound';
 import { renderSfx, SFX } from './synth';
 import { buildSong, type Layer, type NoteEv, type Song } from './music';
 import { makeImpulse, makeInsert, PAN, Voices } from './voices';
+import { Ambience } from './ambience';
 import { loudness, RECIPES, renderRecipe, surfaceOf, type Surface } from './sfxlib';
 
 interface Playing {
@@ -45,6 +46,9 @@ export class WebAudioSound implements SoundApi {
   private sfxRoomSend!: GainNode;
   private sfxTone!: BiquadFilterNode;
   private musicDuck!: GainNode;
+  private ambBus!: GainNode;
+  private amb: Ambience | null = null;
+  private ambZone: string | null = null;
   private playing: Playing | null = null;
   private want: string | null = null;
   analyser: AnalyserNode | null = null;
@@ -88,6 +92,14 @@ export class WebAudioSound implements SoundApi {
       this.sfxBus.connect(this.sfxRoomSend).connect(this.sfxRoom).connect(this.sfxTone);
       this.applyRoom();
       this.queueWarm();
+      // фон зоны — тоже глохнет под водой
+      this.ambBus = c.createGain();
+      this.ambBus.connect(this.sfxTone);
+      setTimeout(() => {
+        this.amb = new Ambience({ ctx: c, play: (n, p, v, pan) => this.playBuf(n, p, v, pan) }, this.ambBus);
+        this.amb.set(this.ambZone);
+        this.applyAmb();
+      }, 120);
       this.delay = c.createDelay(1);
       this.feedback = c.createGain();
       this.feedback.gain.value = 0.35;
@@ -128,6 +140,27 @@ export class WebAudioSound implements SoundApi {
     const t = this.ctx.currentTime;
     this.musicBus.gain.setTargetAtTime(this.vol.music * 0.55, t, 0.05);
     this.sfxBus.gain.setTargetAtTime(this.vol.sfx * 0.9, t, 0.02);
+    this.ambBus?.gain.setTargetAtTime(this.vol.sfx * 0.9, t, 0.05);
+  }
+
+  /** Событие фона: без защиты от повтора и без приседания музыки. */
+  private playBuf(name: string, pitch: number, vol: number, pan: number): void {
+    const c = this.ctx;
+    if (!c || c.state !== 'running' || !RECIPES[name]) return;
+    const b = this.pickVariant(name);
+    if (!b) return;
+    const src = c.createBufferSource();
+    src.buffer = b;
+    src.playbackRate.value = pitch;
+    const g = c.createGain();
+    g.gain.value = vol;
+    src.connect(g);
+    if (typeof c.createStereoPanner === 'function') {
+      const sp = c.createStereoPanner();
+      sp.pan.value = pan;
+      g.connect(sp).connect(this.sfxBus);
+    } else g.connect(this.sfxBus);
+    src.start();
   }
 
   // ─────────── SFX ───────────
@@ -252,7 +285,13 @@ export class WebAudioSound implements SoundApi {
     idle(step, 600);
   }
 
+  private setAmb(zone: string | null): void {
+    this.ambZone = zone;
+    this.amb?.set(zone);
+  }
+
   env(zone: string, material: string, indoor: boolean): void {
+    this.setAmb(zone);
     const surf = surfaceOf(zone, material);
     const changed = surf !== this.surf;
     this.zoneId = zone;
@@ -260,6 +299,7 @@ export class WebAudioSound implements SoundApi {
     this.surf = surf;
     if (!this.ctx) return;
     this.applyRoom();
+    this.applyAmb();
     if (changed) {
       // шаги новой поверхности — вперёд очереди
       const jobs: [string, Surface][] = [];
@@ -309,6 +349,8 @@ export class WebAudioSound implements SoundApi {
 
   // ─────────── Музыка ───────────
   music(name: string | null): void {
+    // меню и титры — без фона зоны
+    if (name && (name === 'title' || name.startsWith('ending'))) this.setAmb(null);
     if (!this.ctx) {
       this.want = name;
       return;
@@ -360,7 +402,14 @@ export class WebAudioSound implements SoundApi {
   intensity(v: number): void {
     if (Math.abs(v - this.level) < 0.05) return;
     this.level = v;
+    this.applyAmb();
     this.applyLevel(false);
+  }
+
+  /** Фон: в помещении и в бою тише, в чайхане чуть приглушён. */
+  private applyAmb(): void {
+    const v = this.level;
+    this.amb?.setLevel((this.indoor ? 0.5 : 1) * (v < 0 ? 0.6 : v >= 1 ? 0.35 : v > 0 ? 0.8 : 1));
   }
 
   private applyLevel(now: boolean): void {
@@ -427,6 +476,8 @@ const HEAVY = new Set([
   'chest',
   'djump',
   'kill',
+  'slam',
+  'gate',
 ]);
 
 /** Сильные звуки, под которые музыка приседает: глубина, длительность. */

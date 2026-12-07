@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { drum, ksPluck, renderSfx, SFX } from '../src/audio/synth';
 import { buildSong, TRACKS } from '../src/audio/music';
+import { SCENES } from '../src/audio/ambience';
+import { ZONES } from '../src/world/zones';
 import { loudness, RECIPES, renderRecipe, surfaceOf, type Surface } from '../src/audio/sfxlib';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -134,5 +136,13 @@ describe('аудио', () => {
     expect(snow.some((v, i) => Math.abs(v - (brick[i] ?? 0)) > 1e-3)).toBe(true);
     expect(surfaceOf('pamir', 'granite')).toBe('snow');
     expect(surfaceOf('city', 'brick')).toBe('brick');
+  });
+  it('у каждой зоны свой фон, события фона синтезируются', () => {
+    for (const z of Object.keys(ZONES)) {
+      const sc = SCENES[z];
+      expect(sc, z).toBeDefined();
+      expect(sc!.beds.length, z).toBeGreaterThan(0);
+      for (const e of sc!.events) expect(RECIPES[e.name], `${z} ${e.name}`).toBeDefined();
+    }
   });
 });

@@ -1086,6 +1086,346 @@ export const RECIPES: Record<string, Recipe> = {
     },
   },
 
+  // ── враги и стражи ──
+  windup: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 0.5);
+      // замах: напряжение растёт — шум и тон ползут вверх, под ними низкое рычание
+      addNoise(o, g, { dur: 0.45, att: 0.35, tau: 0.06, fc: [300, 2200], q: 2.5, color: 'pink', gain: 0.6 });
+      addTone(o, g, {
+        dur: 0.45,
+        att: 0.3,
+        tau: 0.08,
+        f0: 100,
+        f1: 420,
+        glide: 3,
+        wave: 'tri',
+        gain: 0.35,
+        fm: [0.5, 2],
+      });
+      addNoise(o, g, {
+        dur: 0.45,
+        att: 0.3,
+        tau: 0.08,
+        fc: 180,
+        type: 'lp',
+        color: 'brown',
+        gain: 0.4,
+        am: [32, 0.6],
+      });
+      return o;
+    },
+  },
+  screech: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 0.65);
+      const f = rnd(g, 850, 1000);
+      addTone(o, g, {
+        dur: 0.58,
+        att: 0.02,
+        tau: 0.25,
+        f0: f,
+        f1: f * 1.6,
+        glide: 2,
+        gain: 0.35,
+        vib: [28, 0.09],
+        fm: [1.5, 2.5],
+      });
+      addNoise(o, g, { dur: 0.55, att: 0.02, tau: 0.2, fc: [2500, 4000], q: 3, gain: 0.4, am: [28, 0.5] });
+      return saturate(o, 1.5);
+    },
+  },
+  growl: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 0.75);
+      addTone(o, g, {
+        dur: 0.7,
+        att: 0.06,
+        tau: 0.3,
+        f0: 90,
+        f1: 62,
+        glide: 1,
+        gain: 0.7,
+        fm: [0.5, 3.5],
+        vib: [9, 0.1],
+      });
+      addNoise(o, g, {
+        dur: 0.7,
+        att: 0.05,
+        tau: 0.28,
+        fc: 500,
+        type: 'lp',
+        color: 'brown',
+        gain: 0.6,
+        am: [rnd(g, 26, 34), 0.75],
+      });
+      addNoise(o, g, { dur: 0.6, att: 0.05, tau: 0.2, fc: 1100, q: 2, gain: 0.15, am: [30, 0.8] });
+      return saturate(o, 2);
+    },
+  },
+  slam: {
+    variants: 3,
+    trim: 1.1,
+    make(g) {
+      const o = mk(g, 1.1);
+      // удар о землю: глубокий толчок, гул, обломки
+      addClick(o, g, 0, 0.7, 2000);
+      addTone(o, g, { dur: 0.8, tau: 0.25, f0: 95, f1: 30, glide: 0.4, gain: 1 });
+      addNoise(o, g, { dur: 0.9, att: 0.004, tau: 0.25, fc: 320, type: 'lp', color: 'brown', gain: 0.8 });
+      addNoise(o, g, { dur: 0.2, tau: 0.05, fc: 900, q: 0.8, gain: 0.5 });
+      addGrains(o, g, {
+        at: 0.02,
+        dur: 0.7,
+        count: 30,
+        fc: [400, 2500],
+        q: 2,
+        tau: [0.004, 0.014],
+        gain: 0.3,
+        fall: 0.35,
+      });
+      return saturate(o, 1.8);
+    },
+  },
+  fire: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 0.55);
+      // огонь: шипящий выдох и треск углей
+      addNoise(o, g, {
+        dur: 0.5,
+        att: 0.04,
+        tau: 0.14,
+        fc: [700, 1800, 500],
+        type: 'lp',
+        q: 0.9,
+        color: 'pink',
+        gain: 0.8,
+      });
+      addNoise(o, g, { dur: 0.4, att: 0.03, tau: 0.1, fc: 3500, type: 'hp', q: 0.7, gain: 0.15 });
+      addGrains(o, g, { dur: 0.45, count: 14, fc: [1500, 5000], q: 4, tau: [0.0008, 0.003], gain: 0.4 });
+      return o;
+    },
+  },
+  zap: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 0.25);
+      addTone(o, g, {
+        dur: 0.2,
+        tau: 0.06,
+        f0: 1900,
+        f1: 220,
+        glide: 0.5,
+        wave: 'tri',
+        gain: 0.4,
+        fm: [2.01, 5],
+      });
+      addGrains(o, g, { dur: 0.15, count: 16, fc: [2500, 9000], q: 2, tau: [0.0005, 0.002], gain: 0.5 });
+      return saturate(o, 2);
+    },
+  },
+  shoot: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.2);
+      addTone(o, g, { dur: 0.12, tau: 0.035, f0: 950, f1: 320, glide: 0.4, gain: 0.5, fm: [1.5, 1.5] });
+      addNoise(o, g, { dur: 0.1, att: 0.002, tau: 0.025, fc: [2500, 800], q: 1.2, gain: 0.5 });
+      return o;
+    },
+  },
+
+  // ── механизмы ──
+  neon_on: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 0.32);
+      // неон: щелчок стартера, гудение 120 Гц с треском
+      addClick(o, g, 0, 0.5, 3000);
+      addTone(o, g, {
+        at: 0.02,
+        dur: 0.28,
+        att: 0.01,
+        tau: 0.12,
+        f0: 120,
+        wave: 'tri',
+        gain: 0.4,
+        fm: [3, 2.5],
+      });
+      addGrains(o, g, {
+        at: 0.02,
+        dur: 0.2,
+        count: 10,
+        fc: [3000, 8000],
+        q: 2,
+        tau: [0.0005, 0.002],
+        gain: 0.25,
+      });
+      return o;
+    },
+  },
+  neon_off: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 0.3);
+      addTone(o, g, {
+        dur: 0.26,
+        att: 0.005,
+        tau: 0.1,
+        f0: 120,
+        f1: 55,
+        glide: 0.7,
+        wave: 'tri',
+        gain: 0.4,
+        fm: [3, 2],
+      });
+      addClick(o, g, 0.2, 0.3, 3000);
+      return o;
+    },
+  },
+  lamp: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 1);
+      // фонарь: вспышка пламени и стеклянный звон
+      addNoise(o, g, {
+        dur: 0.4,
+        att: 0.03,
+        tau: 0.12,
+        fc: [400, 2500],
+        type: 'lp',
+        color: 'pink',
+        gain: 0.6,
+      });
+      addModal(o, g, { at: 0.08, f0: 1800, modes: GLASS, gain: 0.15 });
+      addModal(o, g, { at: 0.12, f0: 2700, modes: GLASS, gain: 0.08 });
+      return o;
+    },
+  },
+  gate: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 1.1);
+      // каменные ворота: скрежет, гул и тяжёлый стук в конце
+      addNoise(o, g, { dur: 0.9, att: 0.1, tau: 0.4, fc: 260, type: 'lp', color: 'brown', gain: 0.8 });
+      addGrains(o, g, { dur: 0.8, count: 45, fc: [300, 1800], q: 3, tau: [0.004, 0.012], gain: 0.25 });
+      addNoise(o, g, { dur: 0.8, att: 0.1, tau: 0.3, fc: 700, q: 6, gain: 0.2, am: [17, 0.7] });
+      addTone(o, g, { at: 0.75, dur: 0.3, tau: 0.08, f0: 110, f1: 40, glide: 0.4, gain: 0.8 });
+      return saturate(o, 1.4);
+    },
+  },
+  lever: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 0.35);
+      addClick(o, g, 0, 0.6, 3500);
+      addModal(o, g, { f0: rnd(g, 380, 450), modes: WOOD, gain: 0.5 });
+      addModal(o, g, { at: 0.03, f0: rnd(g, 900, 1100), modes: METAL, gain: 0.12 });
+      return o;
+    },
+  },
+
+  // ── фон зон: редкие события поверх подложки ──
+  amb_drip: {
+    variants: 6,
+    make(g) {
+      const o = mk(g, 0.35);
+      // капля: «плинк» вверх и крошечный всплеск
+      const f = rnd(g, 900, 2200);
+      addTone(o, g, { dur: 0.08, att: 0.001, tau: 0.02, f0: f, f1: f * 1.8, glide: 1.2, gain: 0.5 });
+      addNoise(o, g, { dur: 0.03, tau: 0.006, fc: 3000, q: 1, gain: 0.15 });
+      return o;
+    },
+  },
+  amb_bird: {
+    variants: 8,
+    make(g) {
+      const o = mk(g, 1);
+      // птица: 2–5 коротких свистов с изгибом высоты
+      const n = 2 + Math.floor(g.r() * 4);
+      const base = rnd(g, 2600, 4200);
+      let t = 0;
+      for (let i = 0; i < n; i++) {
+        const d = rnd(g, 0.04, 0.11);
+        const up = g.r() < 0.5;
+        addTone(o, g, {
+          at: t,
+          dur: d,
+          att: 0.006,
+          tau: d * 0.6,
+          f0: base * (up ? 0.8 : 1.25),
+          f1: base * (up ? 1.2 : 0.85),
+          glide: 0.8,
+          gain: 0.35,
+          vib: [rnd(g, 30, 60), 0.03],
+        });
+        t += d + rnd(g, 0.02, 0.12);
+      }
+      return o;
+    },
+  },
+  amb_cricket: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.6);
+      // сверчок: серия трелей
+      const f = rnd(g, 4200, 5200);
+      const pulses = 3 + Math.floor(g.r() * 3);
+      for (let i = 0; i < pulses; i++)
+        addTone(o, g, { at: i * 0.09, dur: 0.05, att: 0.004, tau: 0.02, f0: f, gain: 0.3, vib: [180, 0.01] });
+      return o;
+    },
+  },
+  amb_frog: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.45);
+      // лягушка: два-три «ква» с хрипотцой
+      const f = rnd(g, 180, 320);
+      const n = 2 + Math.floor(g.r() * 2);
+      for (let i = 0; i < n; i++)
+        addTone(o, g, {
+          at: i * 0.13,
+          dur: 0.09,
+          att: 0.01,
+          tau: 0.04,
+          f0: f * 1.1,
+          f1: f,
+          glide: 0.5,
+          gain: 0.45,
+          fm: [2, 3],
+        });
+      return o;
+    },
+  },
+  amb_crackle: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.4);
+      addGrains(o, g, { dur: 0.35, count: 6, fc: [1500, 6000], q: 3, tau: [0.0006, 0.002], gain: 0.6 });
+      return o;
+    },
+  },
+  amb_gust: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 2.4);
+      // порыв ветра со свистом
+      addNoise(o, g, {
+        dur: 2.3,
+        att: 0.9,
+        tau: 0.5,
+        fc: [300, rnd(g, 700, 1100), 350],
+        q: rnd(g, 4, 8),
+        color: 'pink',
+        gain: 0.6,
+      });
+      return o;
+    },
+  },
+
   // ── интерфейс: мягкое дерево вместо писка ──
   menu: {
     variants: 3,
