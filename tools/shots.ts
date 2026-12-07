@@ -1346,7 +1346,7 @@ function mobGallery(name: string, room: string, tx: number, ty: number, list: [s
           if (pose === 'a') { e.setState(2); e.stateT = 4; if (e.anim === 'bat_hang') e.anim = 'bat'; if (e.anim === 'knight') e.anim = 'knight_atk'; if (e.anim === 'wolf') e.anim = 'wolf_leap'; if (e.anim === 'hopper0') e.anim = 'hopper1'; if (e.anim === 'shield') e.anim = 'shield1'; }
           if (pose === 'h') { e.flashT = 4; e.squash = 0.7; }
           if (pose === 'd') e.die(p);
-          if (pose === 'p') { const cols = ['#ff3d8b', '#c0a8ff', '#9ad8ff', '#ff6a2a', '#fff3c4']; cols.forEach((col, i) => { const s = new I.Shot(e.cx - 3 + e.facing * (14 + i * 14), e.y - 4 - (i % 2) * 8, e.facing * 2.5, i === 2 ? 1 : 0, 0, col); s.life = i * 3; s.friendly = i === 4; s.px = s.x; s.py = s.y; p.ents.push(s); }); }
+          if (pose === 'p') { const cols = ['#ff3d8b', '#7ff0e0', '#9ad8ff', '#ff6a2a', '#fff3c4']; cols.forEach((col, i) => { const s = new I.Shot(e.cx - 3 + e.facing * (14 + i * 14), e.y - 4 - (i % 2) * 8, e.facing * 2.5, i === 2 ? 1 : 0, 0, col); s.life = i * 3; s.friendly = i === 4; s.px = s.x; s.py = s.y; p.ents.push(s); }); }
         }
         for (let i = 0; i < ${after}; i++) { p.parts.update(); for (const c of p.corpses) { c.t++; c.x += c.vx; c.vx *= 0.86; } p.time++; }
         __game.render(1); })()`);
