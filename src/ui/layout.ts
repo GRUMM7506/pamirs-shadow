@@ -69,6 +69,9 @@ function coveredArea(x: number, y: number, w: number, h: number): number {
   return s;
 }
 
+/** Где рисовать счётчик FPS (его рисует Game поверх всего): HUD двигает его прочь от тач-кнопок. */
+export const fpsSpot: { x: number; y: number; align: 'left' | 'center' | 'right' } = { x: VIEW_W - 4, y: VIEW_H - 12, align: 'right' };
+
 /** Результат размещения — общий объект, чтобы не создавать новый каждый раз. */
 export const placed = { x: 0, y: 0, moved: false };
 

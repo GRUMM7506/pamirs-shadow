@@ -11,7 +11,7 @@ import type { Solid } from '../../engine/tilemap';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { FallingRock } from './items';
-import { promptLabel } from '../../ui/labels';
+import { markLabel, promptLabel } from '../../ui/labels';
 import { secretsFound } from '../completion';
 import { amuletOn } from '../amulets';
 
@@ -230,7 +230,7 @@ export class Lamp extends Entity {
       ctx.fillRect(x, y - 4, Math.round((this.charge / 60) * 10), 2);
     }
     if (!this.lit && !p.has('light') && Math.abs(p.player.cx - this.cx) < 40) {
-      p.label((c) => drawText(c, '?', x + 5, y - 12, { align: 'center', color: '#8a7aa8' }));
+      markLabel(p, x + 5, y - 14, '?', '#b8a8d8');
     }
   }
   override lights(p: Play): void {

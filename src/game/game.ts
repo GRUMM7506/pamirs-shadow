@@ -8,6 +8,7 @@ import { sound } from '../audio/sound';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { setLang } from '../ui/i18n';
 import { HD } from '../gfx/hd';
+import { fpsSpot } from '../ui/layout';
 
 export interface Scene {
   /** Имя сцены (для тестов; имена классов минифицируются). */
@@ -137,7 +138,7 @@ export class Game {
       ctx.globalAlpha = 1;
     }
     if (this.settings.showFps) {
-      drawText(ctx, `${this.fps} FPS ${this.frameMs.toFixed(1)}мс`, VIEW_W - 4, VIEW_H - 12, { align: 'right', color: '#9aff9a' });
+      drawText(ctx, `${this.fps} FPS ${this.frameMs.toFixed(1)}мс`, fpsSpot.x, fpsSpot.y, { align: fpsSpot.align, color: '#9aff9a' });
     }
   }
 }

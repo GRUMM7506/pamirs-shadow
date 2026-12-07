@@ -77,19 +77,26 @@ export class DialogModal implements Modal {
     const sp = SPEAKERS[line.who] ?? { name: line.who, color: UI.text, pitch: 1 };
     const lines = this.lines[this.i]!;
     const hero = line.who === 'hero';
-    // где говорящий: герой или тот, с кем он разговаривает
+    // где говорящий: герой, собеседник с этим именем в комнате или тот, с кем герой разговаривает
     const pl = p.player;
-    const other = p.ents.find((e) => (e as unknown as { talking?: boolean }).talking);
+    const other = hero ? null : speakerIn(p, line.who);
     const camX = p.cam.x;
     const camY = p.cam.y;
-    const speakX = hero || !other ? pl.x + pl.body.w / 2 - camX : other.x + other.w / 2 - camX;
+    const speakX = other ? other.x + other.w / 2 - camX : pl.x + pl.body.w / 2 - camX;
     const h = Math.max(60, lines.length * 11 + 24);
     const w = VIEW_W - 24;
     const x = 12;
     if (this.top === null) {
-      const top = Math.min(pl.y, other ? other.y : pl.y) - camY - 14;
-      const bottom = Math.max(pl.y + pl.body.h, other ? other.y + other.h : 0) - camY;
-      this.top = bottom > VIEW_H - h - 18 && top > h + 24;
+      // окно не должно закрыть ни героя, ни кого-то из говорящих в этом разговоре
+      let top = pl.y;
+      let bottom = pl.y + pl.body.h;
+      for (const l of this.script) {
+        const e = l.who === 'hero' ? null : speakerIn(p, l.who);
+        if (!e) continue;
+        top = Math.min(top, e.y);
+        bottom = Math.max(bottom, e.y + e.h);
+      }
+      this.top = bottom - camY > VIEW_H - h - 18 && top - camY - 14 > h + 24;
     }
     const k = Math.min(1, this.age / 10);
     const slide = Math.round((1 - k) * (1 - k) * 8) * (this.top ? -1 : 1);
@@ -189,6 +196,19 @@ export class DialogModal implements Modal {
     }
     ctx.globalAlpha = a0;
   }
+}
+
+type Spot = { x: number; y: number; w: number; h: number };
+/** Собеседник в комнате: сущность с флагом разговора и нужным id; иначе тот, кто сейчас разговаривает. */
+function speakerIn(p: Play, who: string): Spot | null {
+  let talking: Spot | null = null;
+  for (const e of p.ents) {
+    const n = e as unknown as { talking?: boolean; id?: string };
+    if (typeof n.talking !== 'boolean') continue;
+    if (n.id === who) return e;
+    if (n.talking) talking = e;
+  }
+  return talking;
 }
 
 const CORNERS: readonly (readonly [number, number])[] = [
