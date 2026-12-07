@@ -896,12 +896,17 @@ const RIFFS: Record<'A' | 'a' | 'B', string[]> = {
 
 const cache = new Map<string, Song>();
 
-export function buildSong(id: string): Song | null {
-  const hit = cache.get(id);
+/**
+ * Собрать песню. pass — номер проигрыша: тема та же, а орнаменты, второй голос,
+ * колокольчики и сбивки каждый раз свои (кэшируются два варианта на трек).
+ */
+export function buildSong(id: string, pass = 0): Song | null {
+  const key = id + '#' + (pass % 2);
+  const hit = cache.get(key);
   if (hit) return hit;
   const t = TRACKS[id];
   if (!t) return null;
-  const r = rng(hash(id));
+  const r = rng(hash(id) + (pass % 2) * 7919);
   const mode = MODES[t.mode]!;
   const progB = t.progB ?? [t.prog[2]!, t.prog[3]!, t.prog[0]!, t.prog[3]!];
   const motif = t.theme ?? id;
@@ -931,7 +936,8 @@ export function buildSong(id: string): Song | null {
     );
   };
   const melLayer: Layer = t.lead ? 'lead' : 'calm';
-  const melOct = VOICE_OCT[t.melody];
+  // второй проигрыш песни зоны: первое проведение темы отдаём второму голосу — другой тембр
+  const second = pass % 2 === 1 && !drive && !!t.counter && t.counter !== t.melody;
   let bar0 = 0;
   let counterD = 4;
 
@@ -1139,21 +1145,22 @@ export function buildSong(id: string): Song | null {
       // мелодия
       if (sec === 'A' || busy) {
         const inBar = theme.filter((n) => n.s >= (b % 8) * 16 && n.s < (b % 8) * 16 + 16);
+        const mInst: Voice = second && sec === 'A' ? t.counter! : t.melody;
         for (const n of inBar) {
           const at = base + n.s - (b % 8) * 16;
-          const midi = degree(t.root + melOct, mode, n.d);
+          const midi = degree(t.root + VOICE_OCT[mInst], mode, n.d);
           const shape = 0.62 + 0.18 * Math.sin((n.s / 128) * Math.PI);
           const vel = shape + (n.s % 4 === 0 ? 0.08 : 0);
-          if (PLUCKS.has(t.melody) && busy && n.len >= 4) {
+          if (PLUCKS.has(mInst) && busy && n.len >= 4) {
             // тремоло на долгой ноте, как играют на рубабе и сантуре
             for (let k = 0; k < n.len; k++)
-              add(at + k, t.melody, melLayer, midi, 1, vel * (k % 2 ? 0.55 : 0.75));
+              add(at + k, mInst, melLayer, midi, 1, vel * (k % 2 ? 0.55 : 0.75));
           } else {
             const grace =
-              !PLUCKS.has(t.melody) && busy && n.len >= 2 && r() < 0.35
-                ? degree(t.root + melOct, mode, n.d + (n.d >= 10 ? -1 : 1))
+              !PLUCKS.has(mInst) && busy && n.len >= 2 && r() < 0.35
+                ? degree(t.root + VOICE_OCT[mInst], mode, n.d + (n.d >= 10 ? -1 : 1))
                 : undefined;
-            add(at, t.melody, melLayer, midi, n.len, vel, grace);
+            add(at, mInst, melLayer, midi, n.len, mInst === t.melody ? vel : vel * 0.9, grace);
             if (drive && busy) add(at, t.melody, melLayer, midi - 12, n.len, vel * 0.55);
           }
         }
@@ -1194,6 +1201,6 @@ export function buildSong(id: string): Song | null {
     swing: drive || t.drums === 'electro' ? 0 : t.drums === 'none' ? 0.06 : 0.12,
   };
   if (t.next) song.next = t.next;
-  cache.set(id, song);
+  cache.set(key, song);
   return song;
 }

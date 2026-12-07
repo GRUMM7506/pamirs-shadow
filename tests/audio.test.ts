@@ -137,6 +137,16 @@ describe('аудио', () => {
     expect(surfaceOf('pamir', 'granite')).toBe('snow');
     expect(surfaceOf('city', 'brick')).toBe('brick');
   });
+  it('повтор песни звучит иначе, но с той же темой', () => {
+    for (const id of Object.keys(TRACKS)) {
+      const a = buildSong(id, 0)!;
+      const b = buildSong(id, 1)!;
+      expect(b.steps, id).toBe(a.steps);
+      const sig = (s: typeof a): string => s.events.map((e) => `${e.inst}${e.step}:${e.midi}`).join();
+      expect(sig(b), id).not.toBe(sig(a));
+      expect(buildSong(id, 2), id).toBe(a);
+    }
+  });
   it('у каждой зоны свой фон, события фона синтезируются', () => {
     for (const z of Object.keys(ZONES)) {
       const sc = SCENES[z];

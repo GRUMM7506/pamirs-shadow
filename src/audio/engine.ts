@@ -20,6 +20,8 @@ interface Playing {
   rev: GainNode;
   step: number;
   next: number;
+  /** Сколько раз песни зоны уже прозвучали целиком. */
+  pass: number;
 }
 
 export class WebAudioSound implements SoundApi {
@@ -414,7 +416,19 @@ export class WebAudioSound implements SoundApi {
     send.connect(this.delay);
     const rev = c.createGain();
     bus.connect(rev).connect(this.reverb);
-    this.playing = { name, song, bus, layers, outs: new Map(), duck, send, rev, step: 0, next: t + 0.15 };
+    this.playing = {
+      name,
+      song,
+      bus,
+      layers,
+      outs: new Map(),
+      duck,
+      send,
+      rev,
+      step: 0,
+      next: t + 0.15,
+      pass: 0,
+    };
     this.applySong(this.playing, t);
     this.applyLevel(true);
   }
@@ -498,13 +512,16 @@ export class WebAudioSound implements SoundApi {
     if (p.next < c.currentTime - 0.5) p.next = c.currentTime + 0.05;
     while (p.next < c.currentTime + 0.12) {
       if (p.step >= p.song.steps) {
-        // песня кончилась: следующая в цепочке зоны или повтор
+        // песня кончилась: следующая в цепочке зоны (или повтор, у стражей — сразу)
         p.step = 0;
-        const n = p.song.next ? buildSong(p.song.next) : null;
+        p.pass++;
+        const n = buildSong(p.song.next ?? p.song.id, p.pass >> (p.song.next ? 1 : 0));
         if (n) {
           p.song = n;
           this.applySong(p, p.next);
         }
+        // у песен зоны — передышка: звучит только фон, музыка вернётся сама
+        if (!p.song.drive && p.song.next) p.next += 14 + Math.random() * 16;
       }
       const stepDur = 60 / p.song.bpm / 4;
       const at = p.next + (p.step % 2 === 1 ? stepDur * p.song.swing : 0);
