@@ -1097,6 +1097,7 @@ export class Play implements Scene, PlayerHost {
         p.state = 'normal';
         p.invuln = 50;
       }
+      this.heroView.update(this);
       this.parts.update();
       return;
     }

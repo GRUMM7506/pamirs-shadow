@@ -35,6 +35,11 @@ export interface HeroHost {
 }
 
 const TRAIL = 12;
+/** Имена кадров заранее: в каждом кадре игры строки не собираются. */
+const RUN = Array.from({ length: 10 }, (_, i) => `hero_run${i}`);
+const HOOK = Array.from({ length: 7 }, (_, i) => `hero_hook${i}`);
+const LAMP = Array.from({ length: 7 }, (_, i) => `chirog${i}`);
+const ATK = [1, 2, 3].map((n) => [0, 1, 2, 3].map((k) => [`hero_atk${n}_${k}`, `hero_atk${n}_${k}_air`]));
 const TAU = Math.PI * 2;
 /** Путь за полный цикл бега (два шага), px. */
 const STRIDE = 50;
@@ -87,6 +92,8 @@ export class HeroView {
   private trailOn = 0;
   private rng = new Rng(9137);
   private tip: [number, number] = [0, 0];
+  /** Какую анимацию логики видели на последнем шаге. */
+  private seen = '';
   private dust = '#888888';
   private dustZone: unknown = null;
 
@@ -187,7 +194,7 @@ export class HeroView {
         const ang = (Math.atan2(dy, Math.abs(dx) + 0.01) * 180) / Math.PI;
         idx = Math.max(0, Math.min(6, Math.round((ang + 90) / 22.5)));
       }
-      f = this.fr(`hero_hook${idx}`);
+      f = this.fr(HOOK[idx]!);
     } else if (an === 'hero_swim') {
       this.swimT++;
       const moving = Math.abs(vx) + Math.abs(vy) > 0.7;
@@ -224,7 +231,7 @@ export class HeroView {
         this.runPh = (this.runPh + (sp / STRIDE) * TAU) % TAU;
         const idx = Math.floor((this.runPh / TAU) * 10) % 10;
         if (sp < 1.5) f = this.fr(this.runPh < Math.PI ? 'hero_runstart0' : 'hero_runstart1');
-        else f = this.fr(`hero_run${idx}`);
+        else f = this.fr(RUN[idx]!);
         if (idx !== this.lastRunIdx && (idx === 0 || idx === 5) && sp > 1.5) this.stepDust(h);
         this.lastRunIdx = idx;
       }
@@ -276,6 +283,7 @@ export class HeroView {
     }
 
     this.prevVy = vy;
+    this.seen = an;
     this.prevGround = ground;
     this.prevDouble = p.doubleAvail || ground;
     this.prevState = p.state;
@@ -288,7 +296,7 @@ export class HeroView {
     if (atk.dir === 'down') return this.fr(t <= 1 ? 'hero_atkdown_0' : t <= 10 ? 'hero_atkdown_1' : 'hero_atkdown_2');
     const n = atk.kind === 'heavy' ? 3 : atk.combo + 1;
     const k = t <= (atk.kind === 'heavy' ? 2 : 1) ? 0 : t <= 3 ? 1 : t <= 8 ? 2 : 3;
-    return this.fr(`hero_atk${n}_${k}${ground ? '' : '_air'}`);
+    return this.fr(ATK[n - 1]![k]![ground ? 0 : 1]!);
   }
 
   private idleFrame(): Frame {
@@ -414,6 +422,13 @@ export class HeroView {
   /** Послеобразы, шарф, сам герой и чароғ. (x, y) — точка привязки на экране. */
   render(ctx: CanvasRenderingContext2D, h: HeroHost, x: number, y: number, camX: number, camY: number, a: number, white: boolean, alpha: number): void {
     const p = h.player;
+    // отдых в чайхане начинается, когда логика уже стоит под меню, — кадр берём сразу
+    if (p.anim === 'hero_sit' && this.seen !== 'hero_sit') {
+      this.frame = this.play('hero_sit', p.animT);
+      this.meta = heroMeta(this.frame);
+      this.flip = p.facing < 0;
+      this.sx = this.sy = 1;
+    }
     const f = this.frame;
     if (!f) return;
     this.rx = x;
@@ -493,7 +508,7 @@ export class HeroView {
         idx = i;
       }
     }
-    const f = this.fr(`chirog${idx}`);
+    const f = this.fr(LAMP[idx]!);
     drawFrame(ctx, f, x + m.lx * dir, y + m.ly * sy, this.flip, white);
   }
 
