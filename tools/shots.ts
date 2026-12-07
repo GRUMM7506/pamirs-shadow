@@ -55,7 +55,16 @@ const SHOTS: Shot[] = [
   { name: '15_fresco', query: 'room=r_frescoes', run: async (p) => (await dev(p, (d) => d.open('fresco:ruins_temple')), wait(p, 900)) },
   { name: '16_bazaar', query: 'room=c_bazaar', run: async (p) => wait(p, 1200) },
   { name: '17_pause', query: 'room=v_camp', run: async (p) => (await dev(p, (d) => d.open('pause')), wait(p, 600)) },
-  { name: '18_map', query: 'room=v_camp&ab=all', run: async (p) => (await dev(p, (d) => d.open('map')), wait(p, 600)) },
+  {
+    // карта наполовину разведанного мира: видны проходы, неразведанные выходы и нарисованные Зухрой зоны
+    name: '18_map',
+    query: 'room=v_camp&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { const p = __dev.play(); p.save.visited = __dev.rooms().filter((id) => /^(c_|v_|l_s|l_c|l_v|r_st|r_h)/.test(id) && !['c_sewer', 'v_eagle', 'c_tower'].includes(id));
+        p.save.flags['map:lake'] = 1; p.save.flags['map:secrets'] = 1; __dev.open('map'); })()`);
+      await wait(p, 600);
+    },
+  },
   { name: '19_ending', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:plain')), await wait(p, 300), await dev(p, (d) => d.skip(400)), wait(p, 300)) },
   { name: '20_ending_true', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(1300)), wait(p, 300)) },
   {
@@ -135,6 +144,42 @@ const SHOTS: Shot[] = [
       await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
         __dev.tp('v_camp', 18, 14); __dev.drive([['', 30], ['right+dash', 2], ['right+attack', 4]]); p.toast = null; __game.render(1); })()`);
       await wait(p, 50);
+    },
+  },
+  {
+    name: '41_signpost',
+    query: 'room=c_market&tx=9&ty=14',
+    run: scenic,
+  },
+  {
+    name: '42_secret',
+    query: 'room=c_tower&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null;
+        __dev.tp('c_tower', 14, 14); __dev.drive([['right', 12], ['attack', 3], ['', 12], ['right', 26]]); __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    name: '43_wallclimb',
+    query: 'room=r_deep&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
+        p.save.collected.push('wall:r_deep:7,13'); __dev.tp('r_deep', 4, 14);
+        __dev.drive([['left', 6], ['left+jump', 12], ['left', 6], ['left+jump', 10], ['left', 8]]); p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    // у ворот Хисора: Сафар дошёл, Рафик принёс чай, страж ждал триста лет
+    name: '44_gate',
+    query: 'room=c_roof&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { const p = __dev.play(); for (const b of ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard']) { p.save.flags['boss:' + b] = 1; p.save.bosses.push(b); }
+        __dev.tp('h_gate', 13, 14); p.banner = null; p.toast = null; })()`);
+      await wait(p, 900);
+      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+      await wait(p, 80);
     },
   },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },

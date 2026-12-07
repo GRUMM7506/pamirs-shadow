@@ -96,7 +96,7 @@ export const VARZOB: RoomDef[] = [
       { type: 'shrine', x: 5, y: 11, ability: 'pogo' },
       { type: 'hint', x: 8, y: 8, w: 3, h: 6, text: 'Над шипами: {down} + {attack}', need: 'pogo' },
       { type: 'rocks', x: 10, y: 1, w: 12, every: 70 },
-      { type: 'sign', x: 25, y: 14, text: 'Удар вниз отталкивает от шипов.' },
+      { type: 'sign', x: 25, y: 14, text: 'Звонкий клинок: удар вниз отскакивает и от шипов.' },
     ],
   },
   {
@@ -288,7 +288,7 @@ export const VARZOB: RoomDef[] = [
     ],
     ents: [
       { type: 'shrine', x: 25, y: 12, ability: 'wall' },
-      { type: 'hint', x: 13, y: 9, w: 4, h: 5, text: 'Прыгай от стены к стене: {jump} у стены', need: 'wall' },
+      { type: 'hint', x: 13, y: 9, w: 4, h: 5, text: 'У стены жми {jump}. Держи к стене — полезешь вверх', need: 'wall' },
     ],
   },
   {
