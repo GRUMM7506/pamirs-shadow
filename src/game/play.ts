@@ -355,7 +355,7 @@ export class Play implements Scene, PlayerHost {
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
       const sv = this.room.ents.find((e) => e.type === 'save');
-      if (sv) this.ents.push(new Npc(this, sv.x - 5, sv.y, 'rafik'));
+      if (sv) this.ents.push(new Npc(this, Math.max(2, sv.x - 5), sv.y, 'rafik'));
     }
     // выпавшие монеты
     const dr = this.save.dropped;

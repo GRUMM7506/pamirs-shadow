@@ -720,9 +720,29 @@ function frame(p: Pix): void {
   }
 }
 
-function age(p: Pix, r: () => number): void {
+/** Маска «рядом с фигурой»: время щадит лица — трещины и осыпи обходят фигуры стороной. */
+function guardMask(f: Pix, pad: number): Uint8Array {
+  const W = f.w;
+  const H = f.h;
+  const m = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if (!f.data[(y * W + x) * 4 + 3]) continue;
+      for (let dy = -pad; dy <= pad; dy++)
+        for (let dx = -pad; dx <= pad; dx++) {
+          const X = x + dx;
+          const Y = y + dy;
+          if (X >= 0 && Y >= 0 && X < W && Y < H) m[Y * W + X] = 1;
+        }
+    }
+  return m;
+}
+
+function age(p: Pix, r: () => number, guard: Uint8Array): void {
   const W = p.w;
   const H = p.h;
+  const near = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < W && y < H && guard[y * W + x] === 1;
   // выцветание и зерно штукатурки
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
@@ -731,14 +751,17 @@ function age(p: Pix, r: () => number): void {
       glaze(p, x, y, C.plaster, fade + n * 0.035);
       if (n > 0.992) glaze(p, x, y, C.plasterD, 0.35);
     }
-  // потёки сверху
+  // потёки сверху — тоже обрываются у фигур
   for (let k = 0; k < 4; k++) {
     const x = 10 + Math.floor(r() * (W - 20));
     const len = 10 + Math.floor(r() * 30);
-    for (let y = 8; y < 8 + len; y++)
-      glaze(p, x + (y % 9 === 0 ? 1 : 0), y, '#8a7050', 0.3 * (1 - (y - 8) / len));
+    for (let y = 8; y < 8 + len; y++) {
+      const X = x + (y % 9 === 0 ? 1 : 0);
+      if (near(X, y)) break;
+      glaze(p, X, y, '#8a7050', 0.3 * (1 - (y - 8) / len));
+    }
   }
-  // осыпи до глины
+  // осыпи до глины — по краям, и не по фигурам
   const holes = 3 + Math.floor(r() * 3);
   for (let k = 0; k < holes; k++) {
     const cx = Math.floor(r() * W);
@@ -750,6 +773,7 @@ function age(p: Pix, r: () => number): void {
         const d = (x * x) / (rx * rx) + (y * y) / (ry * ry) + Math.sin(x * 1.3 + y * 0.7 + k) * 0.25;
         const X = Math.round(cx + x);
         const Y = Math.round(cy + y);
+        if (near(X, Y)) continue;
         if (d <= 1)
           p.set(
             X,
@@ -765,13 +789,16 @@ function age(p: Pix, r: () => number): void {
         else if (d <= 1.35) p.set(X, Y, C.plasterD);
       }
   }
-  // трещины: ветвятся
+  // трещины: ветвятся, а дойдя до фигуры — затухают
   const crack = (x: number, y: number, len: number, dir: number): void => {
     for (let i = 0; i < len; i++) {
+      if (near(x, y)) return;
       p.set(x, y, '#4a3020');
       glaze(p, x + 1, y, C.white, 0.25);
       y++;
-      x += r() < 0.45 ? dir : r() < 0.3 ? -dir : 0;
+      const step = r() < 0.45 ? dir : r() < 0.3 ? -dir : 0;
+      // перед фигурой трещина пробует свернуть в сторону
+      x += near(x + step, y) && !near(x - dir, y) ? -dir : step;
       if (r() < 0.04 && len > 12) crack(x, y, Math.floor(len / 3), -dir);
       if (x < 0 || x >= W || y >= H) return;
     }
@@ -787,8 +814,8 @@ function age(p: Pix, r: () => number): void {
 
 const cache = new Map<string, HTMLCanvasElement>();
 
-/** Большая фреска 160×120. */
-export function frescoBig(id: string): Pix {
+/** Чистая роспись без рамки и времени: картина и слой фигур отдельно. */
+function paintScene(id: string): { p: Pix; f: Pix } {
   const W = 160;
   const H = 120;
   const p = new Pix(W, H);
@@ -798,48 +825,138 @@ export function frescoBig(id: string): Pix {
   (SCENES[id] ?? SCENES.varzob_river!)(p, f, r);
   f.outline(C.line);
   paste(p, f);
+  return { p, f };
+}
+
+/** Большая фреска 160×120. */
+export function frescoBig(id: string): Pix {
+  const { p, f } = paintScene(id);
   frame(p);
-  age(p, rnd(seedOf(id) + 7));
+  age(p, rnd(seedOf(id) + 7), guardMask(f, 2));
   return p;
 }
 
-/** Фреска заданного размера: 160×120 — целиком, меньше — усреднённая копия (на стене комнаты). */
+/** Палитра росписи: маленькая копия «оседает» в эти краски, чтобы не было грязи от усреднения. */
+const PAL: [number, number, number][] = [
+  ...Object.values(C),
+  '#ffffff',
+  '#140a1e',
+  '#c8a0ff',
+  '#4a1a6a',
+  '#3a2a4a',
+  '#5a4a6a',
+].map((c) => {
+  const n = parseInt(c.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255] as [number, number, number];
+});
+
+function nearestPal(c: [number, number, number]): [number, number, number] {
+  let best = PAL[0]!;
+  let bd = Infinity;
+  for (const q of PAL) {
+    // красный канал весомее — охра не путается с глиной
+    const d = 3 * (q[0] - c[0]) ** 2 + 4 * (q[1] - c[1]) ** 2 + 2 * (q[2] - c[2]) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = q;
+    }
+  }
+  return best;
+}
+
+const lum = (c: [number, number, number]): number => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+
+/**
+ * Маленькая фреска для стены: не уменьшенная копия с трещинами, а упрощённая — чистая роспись,
+ * усреднённая и сведённая к палитре, с тёмным контуром по силуэтам (горы и фигуры читаются),
+ * узкой рамкой и лёгким выцветанием по углам.
+ */
+function frescoSmall(id: string, w: number, h: number): Pix {
+  const { p: big, f } = paintScene(id);
+  const out = new Pix(w, h);
+  const iw = w - 4;
+  const ih = h - 4;
+  // берём поле росписи внутри рамки большой фрески
+  const X0 = 8;
+  const Y0 = 12;
+  const kx = (152 - X0) / iw;
+  const ky = (112 - Y0) / ih;
+  const cell: [number, number, number][] = [];
+  const fig: boolean[] = [];
+  for (let y = 0; y < ih; y++)
+    for (let x = 0; x < iw; x++) {
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let n = 0;
+      let fn = 0;
+      for (let yy = Math.floor(Y0 + y * ky); yy < Math.floor(Y0 + (y + 1) * ky); yy++)
+        for (let xx = Math.floor(X0 + x * kx); xx < Math.floor(X0 + (x + 1) * kx); xx++) {
+          const [cr, cg, cb] = big.rgbAt(xx, yy);
+          r += cr;
+          g += cg;
+          b += cb;
+          n++;
+          if (f.data[(yy * 160 + xx) * 4 + 3]) fn++;
+        }
+      // чуть больше насыщенности и контраста перед сведением к палитре
+      const m = (r + g + b) / (3 * n);
+      const boost = (v: number): number =>
+        Math.max(0, Math.min(255, m + (v / n - m) * 1.35 + (m - 128) * 0.1));
+      cell.push(nearestPal([boost(r), boost(g), boost(b)]));
+      fig.push(fn * 3 >= n);
+    }
+  const at = (x: number, y: number): [number, number, number] | undefined =>
+    x < 0 || y < 0 || x >= iw || y >= ih ? undefined : cell[y * iw + x];
+  for (let y = 0; y < ih; y++)
+    for (let x = 0; x < iw; x++) {
+      let c = at(x, y)!;
+      const down = at(x, y + 1);
+      // контур силуэта на стороне неба: над светлой вершиной или фигурой небо темнеет — снег остаётся белым
+      if (down && c[2] > c[0] && !fig[y * iw + x] && lum(down) - lum(c) > 34)
+        c = mixRgb(c, [42, 26, 20], 0.4);
+      out.set(x + 2, y + 2, c);
+    }
+  // рамка: тёмно-красная кайма и охристая полоска с жемчугом
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const e = Math.min(x, y, w - 1 - x, h - 1 - y);
+      if (e === 0) out.set(x, y, C.redD);
+      else if (e === 1) out.set(x, y, (x + y) % 3 === 0 ? C.white : C.red);
+    }
+  // время: выцветший угол и пара сколов по краю — не по фигурам
+  const r = rnd(seedOf(id) + 11);
+  for (let k = 0; k < 3; k++) {
+    const cx = r() < 0.5 ? 2 + Math.floor(r() * 4) : w - 3 - Math.floor(r() * 4);
+    const cy = r() < 0.5 ? 2 + Math.floor(r() * 3) : h - 3 - Math.floor(r() * 3);
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const X = cx + dx;
+        const Y = cy + dy;
+        if (X < 2 || Y < 2 || X >= w - 2 || Y >= h - 2 || Math.abs(dx) + Math.abs(dy) > 2) continue;
+        if (fig[(Y - 2) * iw + (X - 2)]) continue;
+        out.set(X, Y, Math.abs(dx) + Math.abs(dy) === 2 ? C.plasterD : C.clay);
+      }
+  }
+  for (let y = 2; y < h - 2; y++)
+    for (let x = 2; x < w - 2; x++) glaze(out, x, y, C.plaster, 0.1 + 0.06 * Math.sin(x * 0.3 + y * 0.2));
+  return out;
+}
+
+function mixRgb(
+  a: [number, number, number],
+  b: [number, number, number],
+  t: number,
+): [number, number, number] {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+/** Фреска заданного размера: 160×120 — целиком; маленькая для стены — упрощённая роспись. */
 export function frescoCanvas(id: string, w = 160, h = 120): HTMLCanvasElement {
   const key = `${id}:${w}x${h}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const big = frescoBig(id);
-  let out = big;
-  if (w !== big.w || h !== big.h) {
-    out = new Pix(w, h);
-    const kx = big.w / w;
-    const ky = big.h / h;
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        let r = 0;
-        let g = 0;
-        let b = 0;
-        let n = 0;
-        for (let yy = Math.floor(y * ky); yy < Math.floor((y + 1) * ky); yy++)
-          for (let xx = Math.floor(x * kx); xx < Math.floor((x + 1) * kx); xx++) {
-            const [cr, cg, cb] = big.rgbAt(xx, yy);
-            r += cr;
-            g += cg;
-            b += cb;
-            n++;
-          }
-        out.set(x, y, [r / n, g / n, b / n]);
-      }
-    // чёткая кромка и пара тёмных трещин поверх уменьшенной копии
-    for (let x = 0; x < w; x++) {
-      out.set(x, 0, C.redD);
-      out.set(x, h - 1, C.redD);
-    }
-    for (let y = 0; y < h; y++) {
-      out.set(0, y, C.redD);
-      out.set(w - 1, y, C.redD);
-    }
-  }
+  const out = w === 160 && h === 120 ? frescoBig(id) : frescoSmall(id, w, h);
   const c = out.toCanvas();
   cache.set(key, c);
   return c;

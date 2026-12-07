@@ -320,12 +320,12 @@ export class Npc extends Entity {
     void ctx;
   }
   override lights(p: Play): void {
-    if (this.d.face.glow) p.lightLayer.add(this.cx, this.cy, 50, this.d.face.glow, 0.5, 0.1);
+    if (this.d.face.glow) p.lightLayer.add(this.cx, this.cy - 6, 46, this.d.face.glow, 0.38, 0.1);
     const L = npcSprite(this.id, this.d.face).look;
-    if (L.helmet === 'miner') {
-      // налобный фонарь: мигает, когда Вадим по нему стучит
+    if (L.helmet === 'miner' && p.lightLayer.darkness > 0.5) {
+      // налобный фонарь — только в темноте (в чайхане выключен); мигает, когда Вадим по нему стучит
       if (this.pose(npcSprite(this.id, this.d.face).acts) !== 2)
-        p.lightLayer.add(this.cx + 6 * (this.dir || 1), this.y + 1, 34, '#fff4c8', 0.4, 0.08);
+        p.lightLayer.add(this.cx + 16 * (this.dir || 1), this.y + 8, 30, '#fff4c8', 0.28, 0.08);
     }
   }
 }

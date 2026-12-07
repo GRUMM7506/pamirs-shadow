@@ -552,10 +552,16 @@ function drawNpc(
   p.set(fH[0] + 1, fH[1], skin);
   prop(p, f, L, pose, fH, bH, hx, hy, R, 'over');
   p.outline(OUT);
-  // свечение духа: полупрозрачный край
+  // свечение духа: край не чёрный, а тёмно-золотой — дух светится, но силуэт читается и на светлом фоне
   if (f.glow) {
+    const n = parseInt(mix(f.glow, OUT, 0.62).slice(1), 16);
     for (let i = 0; i < p.w * p.h; i++)
-      if (p.data[i * 4 + 3] && p.data[i * 4] === 0x0d && p.data[i * 4 + 1] === 0x07) p.data[i * 4 + 3] = 150;
+      if (p.data[i * 4 + 3] && p.data[i * 4] === 0x0d && p.data[i * 4 + 1] === 0x07) {
+        p.data[i * 4] = (n >> 16) & 255;
+        p.data[i * 4 + 1] = (n >> 8) & 255;
+        p.data[i * 4 + 2] = n & 255;
+        p.data[i * 4 + 3] = 225;
+      }
   }
   return { c: p.toCanvas(), fx: { x: fx[0] - CX, y: fx[1] - FY }, headUp: FY - R.top + 2 };
 }

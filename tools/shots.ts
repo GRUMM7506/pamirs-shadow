@@ -1090,6 +1090,16 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
+  // ── жители, что переезжают по ходу сюжета (npc_m_*): Рафик по чайханам и пятеро «переселенцев»
+  npcMoved('npc_m_rafik_varzob', 'v_camp', 6, 14, []),
+  npcMoved('npc_m_rafik_lake', 'l_shore', 20, 14, ['dev']),
+  npcMoved('npc_m_rafik_caves', 'k_entry', 6, 14, ['dev', 'nahang']),
+  npcMoved('npc_m_rafik_pamir', 'p_kishlak', 7, 14, ['dev', 'nahang', 'dark']),
+  npcMoved('npc_m_rafik_gate', 'h_gate', 15, 14, ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard']),
+  npcMoved('npc_m_spelunker_teahouse', 'c_teahouse', 17, 14, ['dark']),
+  npcMoved('npc_m_baliqchi_pier', 'l_pier', 18, 10, ['nahang']),
+  npcMoved('npc_m_alpinist_star', 'p_star', 7, 14, ['leopard']),
+  npcMoved('npc_m_bolo_camp', 'p_camp', 22, 14, ['dark']),
 ];
 
 /** Набор сцен одного стража: [суффикс, состояние, кадров, подготовка]. */
@@ -1344,6 +1354,23 @@ function npcRoom(name: string, room: string, tx: number, ty: number): Shot {
     run: async (p) => {
       await p.evaluate(
         `(() => { __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null; })()`,
+      );
+      await wait(p, 1500);
+      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+      await wait(p, 60);
+    },
+  };
+}
+
+/** Комната с жителями после побед над стражами: кто куда перебрался (флаги ставятся до входа в комнату). */
+function npcMoved(name: string, room: string, tx: number, ty: number, beats: string[]): Shot {
+  const flags = JSON.stringify(beats);
+  return {
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(
+        `(() => { const s = __dev.play().save; for (const b of ${flags}) s.flags['boss:' + b] = true; __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null; })()`,
       );
       await wait(p, 1500);
       await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);

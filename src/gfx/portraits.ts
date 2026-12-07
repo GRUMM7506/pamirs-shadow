@@ -857,13 +857,21 @@ function hair(p: Pix, f: FaceDef, L: Look, g: Geo, r: () => number): void {
     if (w <= 1) continue;
     for (let x = Math.ceil(CX - w); x <= Math.floor(CX + w); x++) {
       const rel = (x - CX) / w;
-      p.set(x, y, rel > 0.45 ? hd : (x * 3 + y * 2) % 7 === 0 ? hl : hc);
+      // блик — полумесяцем на левой стороне макушки, а не россыпью точек
+      const dy = y - g.top;
+      const sheen = rel > -0.62 && rel < -0.12 && dy >= 1 && dy <= 3 && (dy !== 3 || (x & 1) === 0);
+      p.set(x, y, rel > 0.45 ? hd : sheen ? hl : hc);
     }
   }
-  // чёлка: неровная кромка
+  // чёлка: зачёс набок — слева длиннее, к правому виску короче; без провалов посередине
+  let prev = -1;
   for (let x = Math.ceil(CX - g.hw); x <= Math.floor(CX + g.hw); x++) {
-    const len = hatted ? (r() < 0.4 ? 1 : 0) : 1 + Math.floor(r() * 2) + (x < CX - 2 ? 1 : 0);
-    for (let k = 0; k < len; k++) p.set(x, g.hair + 1 + k, x > CX + 3 ? hd : hc);
+    const t = (CX + g.hw - x) / (2 * g.hw);
+    let len = hatted ? (r() < 0.4 ? 1 : 0) : Math.round(0.6 + t * 2.4) + (r() < 0.25 ? 1 : 0);
+    if (!hatted && prev >= 0) len = Math.max(len, prev - 1);
+    prev = len;
+    for (let k = 0; k < len; k++)
+      p.set(x, g.hair + 1 + k, x > CX + 3 ? hd : k === len - 1 && len > 1 ? hd : hc);
   }
   // виски
   for (

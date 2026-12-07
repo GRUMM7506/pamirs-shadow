@@ -78,6 +78,14 @@ export function stallArt(shop: string, awning: string, cloth: string): Stall {
         }
         back.set(x, y, c);
       }
+    // тень продавца на ковре: узор не спорит с фигурой, она отделяется от фона
+    for (let y = cy0 + 1; y < cy1; y++)
+      for (let x = cx0 + 1; x < cx1; x++) {
+        const e = ((x - STALL_CX) / 11) ** 2 + ((y - (G - 24)) / 17) ** 2;
+        if (e > 1.15 || (e > 0.85 && (x + y) % 2)) continue;
+        const [r, g, b] = back.rgbAt(x, y);
+        back.set(x, y, [r * 0.58, g * 0.55, b * 0.62]);
+      }
     // бахрома
     for (let x = cx0; x <= cx1; x += 2) back.set(x, cy1 + 1, '#ffd46b');
   } else if (shop === 'ruins') {
