@@ -62,6 +62,7 @@ export class TouchControls {
       ...(has('dash') || has('hook') ? [b('dash', 'Рывок', ['dash'], bx - 40 * k, by - 42 * k, R * 0.85, '#c8a0ff')] : []),
       ...(has('light') ? [b('light', 'Свет', ['light'], bx + 2 * k, by - 46 * k, R * 0.85, '#ffd46b')] : []),
       b('cast', 'Луч', ['cast'], bx - 82 * k, by - 22 * k, R * 0.7, '#9ae8ff'),
+      b('heal', 'Вдох', ['heal'], bx - 90 * k, by + 18 * k, R * 0.7, '#ffb0c8'),
       b('pause', 'II', ['pause', 'back'], VIEW_W - 14, 14, 10, '#8a7aa8'),
       b('map', '◆', ['map'], VIEW_W - 14, 40, 10, '#8a7aa8'),
     ];

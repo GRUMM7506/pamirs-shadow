@@ -71,6 +71,10 @@ export const SFX: Record<string, SfxDef> = {
   hook: [N({ wave: 'sq', f0: 1500, f1: 600, dur: 0.08, vol: 0.2, duty: 0.3 }), N({ wave: 'tri', f0: 2400, dur: 0.06, vol: 0.15, delay: 0.06 })],
   clink: [N({ wave: 'sq', f0: 2000, f1: 1800, dur: 0.06, vol: 0.2, duty: 0.4 }), N({ wave: 'tri', f0: 3100, dur: 0.12, vol: 0.12 })],
   crystal: [N({ wave: 'tri', f0: 1568, dur: 0.55, vol: 0.3 }), N({ wave: 'sin', f0: 2349, dur: 0.6, vol: 0.18, delay: 0.05 })],
+  focus: [N({ wave: 'sin', f0: 220, f1: 660, dur: 0.85, vol: 0.22, att: 0.3, vib: [11, 0.02] }), N({ wave: 'tri', f0: 440, f1: 1320, dur: 0.85, vol: 0.08, att: 0.4 })],
+  healed: [N({ wave: 'tri', f0: 784, dur: 0.5, vol: 0.38, arp: { t: 0.06, mul: [1, 1.5, 2] } }), N({ wave: 'sin', f0: 1568, dur: 0.6, vol: 0.16, delay: 0.08, vib: [6, 0.02] })],
+  heartbeat: [N({ wave: 'sin', f0: 70, f1: 40, dur: 0.12, vol: 0.5 }), N({ wave: 'sin', f0: 62, f1: 36, dur: 0.14, vol: 0.38, delay: 0.2 })],
+  shatter: [N({ wave: 'noise', f0: 4200, f1: 600, dur: 0.22, vol: 0.32, lp: 6000 }), N({ wave: 'sq', f0: 1400, f1: 300, dur: 0.12, vol: 0.12, duty: 0.3 })],
   gem: [N({ wave: 'tri', f0: 1318, dur: 0.3, vol: 0.3, arp: { t: 0.05, mul: [1, 1.5] } })],
 };
 

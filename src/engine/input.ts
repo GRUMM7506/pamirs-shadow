@@ -14,6 +14,7 @@ export const ACTIONS = [
   'pause',
   'confirm',
   'back',
+  'heal',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 export const BIT: Record<Action, number> = Object.fromEntries(ACTIONS.map((a, i) => [a, 1 << i])) as Record<
@@ -39,6 +40,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   pause: ['Escape', 'KeyP'],
   confirm: ['Enter', 'Space', 'KeyZ'],
   back: ['Escape', 'Backspace', 'KeyX'],
+  heal: ['KeyR', 'KeyO'],
 };
 
 /** Стандартная раскладка Gamepad API: индекс кнопки → действия. */
@@ -47,7 +49,7 @@ const PAD_MAP: [number, Action[]][] = [
   [1, ['back', 'dash']],
   [2, ['attack']],
   [3, ['cast']],
-  [4, ['light']],
+  [4, ['heal']],
   [5, ['dash']],
   [6, ['light']],
   [7, ['dash']],
@@ -224,8 +226,8 @@ export function keyLabel(code: string): string {
 }
 
 const PAD_LABELS: Record<'xbox' | 'ps', Partial<Record<Action, string>>> = {
-  xbox: { jump: 'A', attack: 'X', dash: 'RT', cast: 'Y', light: 'LT', map: 'View', pause: 'Menu', confirm: 'A', back: 'B' },
-  ps: { jump: '✕', attack: '□', dash: 'R2', cast: '△', light: 'L2', map: 'Share', pause: 'Options', confirm: '✕', back: '○' },
+  xbox: { jump: 'A', attack: 'X', dash: 'RT', cast: 'Y', light: 'LT', heal: 'LB', map: 'View', pause: 'Menu', confirm: 'A', back: 'B' },
+  ps: { jump: '✕', attack: '□', dash: 'R2', cast: '△', light: 'L2', heal: 'L1', map: 'Share', pause: 'Options', confirm: '✕', back: '○' },
 };
 const TOUCH_LABELS: Partial<Record<Action, string>> = {
   jump: 'Прыжок',
@@ -233,6 +235,7 @@ const TOUCH_LABELS: Partial<Record<Action, string>> = {
   dash: 'Рывок',
   cast: 'Луч',
   light: 'Свет',
+  heal: 'Вдох',
   map: 'Карта',
   pause: 'Пауза',
   up: '↑',

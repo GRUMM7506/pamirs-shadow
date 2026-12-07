@@ -95,6 +95,9 @@ export class BossBot {
     const dx = boss.cx - pl.cx;
     const dist = Math.abs(dx);
     const face = dx > 0 ? 1 : -1;
+    // вдох света: страж далеко и не замахивается — залечить рану
+    const far = Math.hypot(dx, boss.cy - pl.cy);
+    if (!pl.inWater && pl.onGround && p.hp < p.save.maxHp && boss.windup <= 0 && (p.focusT > 0 ? far > 60 : p.light >= 1 && far > 130)) return BIT.heal;
     if (dist > 30) m |= face > 0 ? BIT.right : BIT.left;
     else if (dist < 16) m |= face > 0 ? BIT.left : BIT.right;
     else if (pl.facing !== face) m |= face > 0 ? BIT.right : BIT.left;

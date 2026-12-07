@@ -21,6 +21,7 @@ import { Player, type Ability, type PlayerEvent, type PlayerHost } from './playe
 import { writeSlot, type SaveData } from './save';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
+import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
 import { rafikRoom, trueEnding } from './lore';
 import { checkAchievements } from '../ui/achievements';
@@ -66,6 +67,8 @@ export class Play implements Scene, PlayerHost {
   roomTime = 0;
   attack: AttackState | null = null;
   attackCd = 0;
+  /** Удар, нажатый во время стоп-кадра или перезарядки. */
+  attackBuf = 0;
   comboT = 0;
   comboN = 0;
   castCd = 0;
@@ -88,6 +91,15 @@ export class Play implements Scene, PlayerHost {
   bossActive: Entity | null = null;
   lockedDoors = false;
   shakeScale = 1;
+  /** Вдох света: кадры удержания (0 — не лечимся). */
+  focusT = 0;
+  /** Затухающий эффект удара по герою (кадры). */
+  hurtFx = 0;
+  /** Вспышки попаданий (кольцевой буфер без аллокаций): x, y, кадр, направление. */
+  impacts = new Float32Array(8 * 4);
+  private impactN = 0;
+  /** Подсказка про лечение уже показана в этой сессии. */
+  healHinted = false;
   /** Счётчик для призрака/спидрана. */
   get input(): Play['game']['input'] {
     return this.game.input;
@@ -361,14 +373,22 @@ export class Play implements Scene, PlayerHost {
     if (!ignoreInvuln && (p.invuln > 0 || p.state === 'dash')) return;
     if (amuletOn(this, 'shell') && this.rng.chance(0.15)) n = 0;
     if (n > 0) this.hitsTaken++;
+    this.cancelFocus();
     this.hp -= n;
-    this.hitstop = 8;
+    this.hitstop = 12;
     this.flash = 6;
     this.flashColor = '#ff2a4a';
-    this.shake(4, 14);
+    this.hurtFx = 40;
+    this.shake(5, 16);
     sound.sfx('hurt');
+    sound.sfx('shatter', 0.8, 0.6);
     if (this.game.settings.vibrate && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(60);
     this.parts.burst(p.cx, p.cy, 14, '#ff3d6b', 2.5, this.rng, 24, 0.08);
+    // осколки тени: тёмные клинья разлетаются в стороны
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + this.rng.range(-0.2, 0.2);
+      this.parts.spawn(p.cx, p.cy, Math.cos(a) * this.rng.range(2.5, 4.5), Math.sin(a) * this.rng.range(2, 3.5), 22, '#140a1e', 3, 0.12, PK.SQUARE, 0.9);
+    }
     if (this.hp <= 0) {
       this.die();
       return;
@@ -409,6 +429,67 @@ export class Play implements Scene, PlayerHost {
     this.toast = { text, t: 0, color };
   }
 
+  /** Прервать вдох света (урон, отпустил кнопку, сбили с ног). */
+  cancelFocus(): void {
+    if (this.focusT === 0) return;
+    this.focusT = 0;
+    if (this.player.state === 'frozen' && this.respawnT === 0) this.player.state = 'normal';
+  }
+
+  /** Вдох света: держишь кнопку на земле — один заряд света становится сердцем. */
+  private updateFocus(): void {
+    const p = this.player;
+    const FOCUS = amuletOn(this, 'quick') ? 44 : 54;
+    const want = this.input.down('heal');
+    if (this.focusT > 0) {
+      if (!want || p.state !== 'frozen' || this.deathT > 0) {
+        this.cancelFocus();
+        return;
+      }
+      this.focusT++;
+      this.light = Math.max(0, this.light - 1 / FOCUS);
+      p.anim = 'hero_cast';
+      // искры света стягиваются к груди
+      if (this.focusT % 2 === 0) {
+        const a = this.rng.range(0, Math.PI * 2);
+        const r = this.rng.range(18, 30);
+        const sp = r / 16;
+        this.parts.spawn(p.cx + Math.cos(a) * r, p.cy + Math.sin(a) * r, -Math.cos(a) * sp, -Math.sin(a) * sp, 16, this.focusT > FOCUS * 0.6 ? '#ffffff' : '#ffd46b', this.focusT % 6 === 0 ? 2 : 1, 0, PK.GLOW, 1);
+      }
+      if (this.focusT >= FOCUS) {
+        this.heal(1);
+        this.light = Math.max(0, Math.round(this.light * 100) / 100);
+        sound.sfx('healed');
+        this.flash = 4;
+        this.flashColor = '#fff3c4';
+        this.parts.burst(p.cx, p.cy - 2, 18, '#fff3c4', 2.4, this.rng, 26, 0.02, 1, PK.GLOW);
+        for (let i = 0; i < 6; i++) this.parts.spawn(p.cx + this.rng.range(-6, 6), p.cy, 0, this.rng.range(-1.4, -0.6), 30, '#ff7aa0', 2, -0.01, PK.GLOW, 0.97);
+        // держишь дальше — следующий вдох, если есть свет и рана
+        if (this.light >= 1 && this.hp < this.save.maxHp) {
+          this.focusT = 1;
+          sound.sfx('focus');
+        } else this.cancelFocus();
+      }
+      return;
+    }
+    if (!want) return;
+    const pressed = this.input.pressed('heal');
+    if (p.state !== 'normal' || !p.onGround || this.attack) return;
+    if (this.hp >= this.save.maxHp) {
+      if (pressed) this.toastMsg('Ран нет — свет побережём.', '#ffd46b');
+      return;
+    }
+    if (this.light < 1) {
+      if (pressed) this.toastMsg('Мало света для вдоха. Бей теней.', '#ffd46b');
+      return;
+    }
+    this.focusT = 1;
+    p.state = 'frozen';
+    p.stateT = 0;
+    p.body.vx *= 0.3;
+    sound.sfx('focus');
+  }
+
   heal(n: number): void {
     this.hp = Math.min(this.save.maxHp, this.hp + n);
   }
@@ -426,7 +507,10 @@ export class Play implements Scene, PlayerHost {
     else this.comboN = 0;
     if (this.castCd > 0) this.castCd--;
     const canAct = p.state === 'normal' || p.state === 'swim';
-    if (canAct && inp.pressed('attack') && this.attackCd <= 0) {
+    if (inp.pressed('attack')) this.attackBuf = 8;
+    else if (this.attackBuf > 0) this.attackBuf--;
+    if (canAct && this.attackBuf > 0 && this.attackCd <= 0) {
+      this.attackBuf = 0;
       let dir: AttackState['dir'] = 'side';
       if (inp.down('up')) dir = 'up';
       else if (inp.down('down') && !p.onGround && this.has('pogo')) dir = 'down';
@@ -480,6 +564,15 @@ export class Play implements Scene, PlayerHost {
         this.hitstop = Math.max(this.hitstop, a.combo === 2 ? 6 : 4);
         this.gainLight(amuletOn(this, 'moth') ? 0.5 : 0.34);
         this.parts.burst(e.cx, e.cy, 8, '#fff3c4', 2.2, this.rng, 14, 0.05, 1, PK.GLOW);
+        this.impact((e.cx + p.cx) / 2 + (a.dir === 'side' ? a.facing * 6 : 0), a.dir === 'side' ? e.cy : (e.cy + p.cy) / 2, a.dir === 'side' ? a.facing : 0);
+        // искры летят по направлению удара
+        const fx = a.dir === 'side' ? a.facing : 0;
+        const fy = a.dir === 'up' ? -1 : a.dir === 'down' ? 1 : 0;
+        for (let i = 0; i < 6; i++) {
+          const sp = this.rng.range(2.5, 5);
+          this.parts.spawn(e.cx, e.cy, fx * sp + this.rng.range(-1.2, 1.2) * (fx ? 0.6 : 1.4), fy * sp + this.rng.range(-1.2, 1.2) * (fy ? 0.6 : 1), 10, '#ffffff', 2, 0.05, PK.GLOW, 0.86);
+        }
+        if (a.combo === 2) this.shake(2, 6);
         if (e.solidHit) sound.sfx('clink');
       }
     }
@@ -504,6 +597,55 @@ export class Play implements Scene, PlayerHost {
         this.event('pogo', p.cx, p.bottom);
       } else if (a.dir === 'side') p.recoil = -a.facing * 1.2;
     }
+  }
+
+  /** Кольцо вдоха света вокруг героя. */
+  private renderFocus(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    if (this.focusT <= 0) return;
+    const p = this.player;
+    const FOCUS = amuletOn(this, 'quick') ? 44 : 54;
+    const k = Math.min(1, this.focusT / FOCUS);
+    const x = Math.round(p.cx - camX);
+    const y = Math.round(p.cy - camY) - 1;
+    const r = 22 - k * 12;
+    ctx.globalAlpha = 0.25 + k * 0.6;
+    ctx.strokeStyle = k > 0.8 ? '#ffffff' : '#ffd46b';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x + 0.5, y + 0.5, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  /** Белая звезда попадания на 7 кадров. */
+  impact(x: number, y: number, dir: number): void {
+    const i = (this.impactN++ % 8) * 4;
+    this.impacts[i] = x;
+    this.impacts[i + 1] = y;
+    this.impacts[i + 2] = 7;
+    this.impacts[i + 3] = dir;
+  }
+
+  private renderImpacts(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    const im = this.impacts;
+    for (let i = 0; i < im.length; i += 4) {
+      const t = im[i + 2]!;
+      if (t <= 0) continue;
+      const x = Math.round(im[i]! - camX);
+      const y = Math.round(im[i + 1]! - camY);
+      const k = t / 7;
+      const L = Math.round(4 + (1 - k) * 10);
+      const W = t > 4 ? 2 : 1;
+      ctx.globalAlpha = Math.min(1, k * 1.6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - L, y - (W >> 1), L * 2 + 1, W);
+      ctx.fillRect(x - (W >> 1), y - Math.round(L * 0.6), W, Math.round(L * 1.2) + 1);
+      if (t > 4) {
+        ctx.fillStyle = '#fff3c4';
+        ctx.fillRect(x - 2, y - 2, 5, 5);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   attackBox(a: AttackState): { x: number; y: number; w: number; h: number } {
@@ -588,9 +730,13 @@ export class Play implements Scene, PlayerHost {
     if (this.flash > 0) this.flash--;
     if (this.hitstop > 0) {
       this.hitstop--;
+      // нажатия во время стоп-кадра не теряются: прыжок и удар ждут в буфере
+      if (this.input.pressed('jump')) this.player.jumpBuf = MOVE.jumpBufferFrames;
+      if (this.input.pressed('attack')) this.attackBuf = 8;
       return;
     }
     this.roomTime++;
+    for (let i = 2; i < this.impacts.length; i += 4) if (this.impacts[i]! > 0) this.impacts[i]!--;
     const p = this.player;
 
     if (this.deathT > 0) {
@@ -633,6 +779,19 @@ export class Play implements Scene, PlayerHost {
     if (this.lighting) {
       this.light = Math.max(0, this.light - (amuletOn(this, 'wick') ? 0.0025 : 0.005));
       if (this.light <= 0) this.lighting = false;
+    }
+
+    this.updateFocus();
+    if (this.hurtFx > 0) this.hurtFx--;
+    // одно сердце: сердце стучит, края экрана краснеют
+    if (this.hp === 1 && this.save.maxHp > 1 && this.time % 72 === 0) sound.sfx('heartbeat', 1, 0.8);
+    // подсказка про вдох, когда впервые есть и рана, и свет
+    if (!this.healHinted && !this.rush && this.hp < this.save.maxHp && this.light >= 1 && !this.bossActive && !this.toast) {
+      this.healHinted = true;
+      if (!this.save.flags['hint:heal']) {
+        this.save.flags['hint:heal'] = 1;
+        this.toastMsg(fillKeys('Держи {heal} на земле — свет затянет рану.', this.input), '#ffb0c8');
+      }
     }
 
     for (const e of this.ents) {
@@ -785,12 +944,23 @@ export class Play implements Scene, PlayerHost {
     const p = this.player;
     const pr = this.lighting ? this.lightRadius() : this.has('light') ? 56 : 44;
     L.add(p.cx + p.facing * 3, p.cy + 2, pr + Math.sin(this.time * 0.1) * 2, '#ffcf6a', this.lighting ? 0.55 : 0.28, 0.1);
+    if (this.focusT > 0) L.add(p.cx, p.cy, 30 + this.focusT * 0.6, '#ffe9a8', 0.5, 0.05);
     for (const e of this.ents) e.lights(this);
     this.liquidLights();
     L.render(ctx, camX, camY, this.time);
     this.parts.render(ctx, camX, camY, true);
+    this.renderImpacts(ctx, camX, camY);
+    this.renderFocus(ctx, camX, camY);
 
     getPost().vignette(ctx);
+    if (!this.modal?.hidesHud) {
+      let k = this.hurtFx > 0 ? (this.hurtFx / 40) * 0.9 : 0;
+      if (this.hp === 1 && this.save.maxHp > 1 && this.deathT === 0) {
+        const beat = (this.time % 72) / 72;
+        k = Math.max(k, 0.28 + Math.max(0, 1 - beat * 4) * 0.35);
+      }
+      if (this.game.settings.flashes || k < 0.5) getPost().hurt(ctx, k);
+    }
     if (this.flash > 0 && this.game.settings.flashes && !this.modal?.hidesHud) {
       ctx.globalAlpha = (this.flash / 6) * 0.35;
       ctx.fillStyle = this.flashColor;
@@ -862,20 +1032,29 @@ export class Play implements Scene, PlayerHost {
     else if (atk.dir === 'down') ctx.rotate(Math.PI / 2);
     else if (atk.facing < 0) ctx.scale(-1, 1);
     if (atk.combo === 1) ctx.scale(1, -1);
-    const r = atk.dir === 'side' ? box.w * 0.55 : 15;
-    const a0 = -1.2 + k * 0.6;
-    const a1 = 1.2 + k * 0.4;
+    const r = atk.dir === 'side' ? box.w * 0.6 : 16;
+    // полумесяц: быстро раскрывается, потом истончается и гаснет
+    const open = Math.min(1, k * 2.6);
+    const a0 = -1.35;
+    const a1 = a0 + 2.7 * open;
+    const thin = 1 - k * 0.75;
+    const ox = -r * 0.45;
+    const crescent = (rr: number, w: number, s0: number, s1: number): void => {
+      ctx.beginPath();
+      ctx.arc(ox, 0, rr, s0, s1);
+      ctx.arc(ox - w, 0, rr - w * 0.6, s1 - 0.05, s0 + 0.05, true);
+      ctx.closePath();
+      ctx.fill();
+    };
+    const heavy = atk.combo === 2;
+    ctx.globalAlpha = 0.55 * (1 - k * 0.7);
+    ctx.fillStyle = heavy ? '#ff9a3a' : '#9ae8ff';
+    crescent(r + 2, (heavy ? 11 : 8) * thin, a0, a1);
     ctx.globalAlpha = 1 - k * 0.6;
-    ctx.strokeStyle = atk.combo === 2 ? '#ffd46b' : '#fff3c4';
-    ctx.lineWidth = atk.combo === 2 ? 4 : 3;
-    ctx.beginPath();
-    ctx.arc(-r * 0.4, 0, r, a0, a1);
-    ctx.stroke();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(-r * 0.4, 0, r - 2, a0 + 0.3, a1 - 0.2);
-    ctx.stroke();
+    ctx.fillStyle = heavy ? '#ffe08a' : '#fff3c4';
+    crescent(r, (heavy ? 7 : 5) * thin, a0 + 0.1, a1);
+    ctx.fillStyle = '#ffffff';
+    crescent(r - 1, 2.2 * thin, a0 + 0.35, a1 - 0.05);
     ctx.restore();
     ctx.globalAlpha = 1;
   }

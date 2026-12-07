@@ -84,6 +84,16 @@ export abstract class Enemy extends Entity {
     dropCoins(p, this.cx, this.cy, this.coins);
     p.gainLight(0.25);
     p.shake(2, 8);
+    p.hitstop = Math.max(p.hitstop, 5);
+    p.impact(this.cx, this.cy, 0);
+    // искры света тянутся к герою — это и есть возвращённый свет
+    const pl = p.player;
+    for (let i = 0; i < 5; i++) {
+      const dx = pl.cx - this.cx + p.rng.range(-8, 8);
+      const dy = pl.cy - this.cy + p.rng.range(-8, 8);
+      const life = 22 + i * 3;
+      p.parts.spawn(this.cx + p.rng.range(-4, 4), this.cy + p.rng.range(-4, 4), dx / life, dy / life - 0.6, life, '#ffd46b', i % 2 ? 2 : 1, 0.03, PK.GLOW, 1);
+    }
     sound.sfx('kill');
   }
 

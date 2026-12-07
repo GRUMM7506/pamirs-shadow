@@ -62,7 +62,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
     ctx.globalAlpha = Math.max(0, a);
     const w = textWidth(p.toast.text);
     ctx.fillStyle = 'rgba(7,4,13,0.75)';
-    const ty = p.bossActive ? VIEW_H - 62 : VIEW_H - 44;
+    // сверху по центру: не закрывает пол арены и героя
+    const ty = 12;
     ctx.fillRect(VIEW_W / 2 - w / 2 - 8, ty, w + 16, 17);
     drawText(ctx, p.toast.text, VIEW_W / 2, ty + 3, { align: 'center', color: p.toast.color });
     ctx.globalAlpha = 1;

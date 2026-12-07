@@ -364,9 +364,12 @@ export class Player {
 
   private moveBody(h: PlayerHost): void {
     const b = this.body;
-    if (b.moveX(h.map, b.vx)) {
-      // небольшая коррекция углов при рывке (поднырнуть под край)
-      b.vx = 0;
+    const vx = b.vx;
+    if (b.moveX(h.map, vx)) {
+      // доводка на уступ: в воздухе зацепились краем стопы (до 6 px) — подсаживаем на угол
+      if (!this.onGround && b.vy > -1.5 && vx !== 0 && this.ledgeAssist(h, Math.sign(vx))) {
+        b.moveX(h.map, Math.sign(vx));
+      } else b.vx = 0;
     }
     if (b.moveY(h.map, b.vy, this.dropT > 0)) {
       if (b.vy < 0) {
@@ -374,6 +377,19 @@ export class Player {
         if (!this.cornerCorrect(h)) b.vy = 0;
       } else b.vy = 0;
     }
+  }
+
+  private ledgeAssist(h: PlayerHost, dir: number): boolean {
+    const b = this.body;
+    for (let d = 1; d <= 6; d++) {
+      if (h.map.solidRect(b.x, b.y - d, b.w, b.h)) return false;
+      if (!h.map.solidRect(b.x + dir, b.y - d, b.w, b.h)) {
+        b.y -= d;
+        if (b.vy > 0) b.vy = 0;
+        return true;
+      }
+    }
+    return false;
   }
 
   private cornerCorrect(h: PlayerHost): boolean {
