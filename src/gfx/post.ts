@@ -26,7 +26,8 @@ const GRADE: Record<ZoneId, Grade> = {
   ruins: { tint: '#fff6e8', edge: '#2e1408', bloom: 0.36, pow: 3 },
   caves: { tint: '#f6f2ff', edge: '#0a0418', bloom: 0.55, pow: 2 },
   pamir: { tint: '#f4f7ff', edge: '#080c28', bloom: 0.38, pow: 3 },
-  hisor: { tint: '#fff2ea', edge: '#240406', bloom: 0.45, pow: 2 },
+  // тон Хисора и так красный: виньетка уходит в лиловое, свечение только от самых ярких огней
+  hisor: { tint: '#f8f0f2', edge: '#1c0610', bloom: 0.34, pow: 3 },
   tugai: { tint: '#fff2d8', edge: '#221a08', bloom: 0.3, pow: 3 },
   asht: { tint: '#fffaf4', edge: '#3a2418', bloom: 0.2, pow: 3 },
 };

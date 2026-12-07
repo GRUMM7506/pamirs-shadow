@@ -29,7 +29,14 @@ export interface LightSrc {
   cast: boolean;
   /** Декоративный огонёк: в светлых комнатах не трогает карту освещённости, только светится. */
   soft: boolean;
+  /** Неподвижный огонёк комнаты: на 1× его ореол запекается в общий холст комнаты. */
+  fixed: boolean;
 }
+
+/** Самый большой холст запечённых ореолов (пикселей): больше — рисуем по одному. */
+const STATIC_MAX = 4_200_000;
+/** Запас холста за краями комнаты: ореолы у края вылезают наружу. */
+const STATIC_PAD = 96;
 
 /**
  * Мерцание 0..1 для источника: несинхронные синусы (живое пламя) и редкие короткие провалы,
@@ -118,15 +125,23 @@ export class LightLayer {
   private ambientKey = '';
   /** Дальности лучей главного источника (без аллокаций в кадре). */
   private ray = new Float32Array(RAYS);
+  /**
+   * Ореолы неподвижных огоньков комнаты на 1×: каждый рисуется в холст комнаты один раз,
+   * когда впервые попадает в кадр, а кадр берёт этот холст одним вызовом. В городе это
+   * 40–60 спрайтов за кадр → один.
+   */
+  private stat: HTMLCanvasElement | null = null;
+  private statMap: Tilemap | null = null;
+  private statKeys = new Set<number>();
 
   begin(): void {
     this.n = 0;
   }
 
-  add(x: number, y: number, r: number, color = '#ffffff', glow = 0, flicker = 0, cast = false, soft = false): void {
+  add(x: number, y: number, r: number, color = '#ffffff', glow = 0, flicker = 0, cast = false, soft = false, fixed = false): void {
     let l = this.lights[this.n];
     if (!l) {
-      l = { x: 0, y: 0, r: 0, color: '', glow: 0, flicker: 0, cast: false, soft: false };
+      l = { x: 0, y: 0, r: 0, color: '', glow: 0, flicker: 0, cast: false, soft: false, fixed: false };
       this.lights.push(l);
     }
     l.x = x;
@@ -137,6 +152,7 @@ export class LightLayer {
     l.flicker = flicker;
     l.cast = cast;
     l.soft = soft;
+    l.fixed = fixed;
     this.n++;
   }
 
@@ -177,6 +193,36 @@ export class LightLayer {
       }
       ray[i] = d;
     }
+  }
+
+  /** Холст запечённых ореолов для этой комнаты (только на 1×, если комната не слишком велика). */
+  private staticCanvas(map?: Tilemap): HTMLCanvasElement | null {
+    if (HD.s >= 2 || !map) {
+      this.stat = null;
+      this.statMap = null;
+      return null;
+    }
+    if (this.statMap !== map) {
+      this.statMap = map;
+      this.statKeys.clear();
+      const w = map.pw + STATIC_PAD * 2;
+      const h = map.ph + STATIC_PAD * 2;
+      if (w * h > STATIC_MAX) this.stat = null;
+      else if (this.stat && this.stat.width === w && this.stat.height === h) this.stat.getContext('2d')!.clearRect(0, 0, w, h);
+      else this.stat = makeCanvas(w, h);
+    }
+    return this.stat;
+  }
+
+  private bakeStatic(st: HTMLCanvasElement, l: LightSrc, R: number): void {
+    const key = (Math.round(l.x * 2) * 73856093) ^ (Math.round(l.y * 2) * 19349663) ^ (Math.round(R * 4) * 83492791) ^ Math.round(l.glow * 997) ^ (l.color.charCodeAt(1) << 20) ^ (l.color.charCodeAt(3) << 12) ^ (l.color.charCodeAt(5) << 4);
+    if (this.statKeys.has(key)) return;
+    this.statKeys.add(key);
+    const c = st.getContext('2d')!;
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = Math.min(1, l.glow);
+    drawGlow(c, l.color, l.x + STATIC_PAD, l.y + STATIC_PAD, R);
+    c.globalAlpha = 1;
   }
 
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, time: number, map?: Tilemap): void {
@@ -241,6 +287,7 @@ export class LightLayer {
     // цветное свечение поверх (спрайты уже нужного размера — сглаживание не нужно)
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'lighter';
+    const st = this.staticCanvas(map);
     for (let i = 0; i < this.n; i++) {
       const l = this.lights[i]!;
       if (l.glow <= 0) continue;
@@ -248,11 +295,16 @@ export class LightLayer {
       const sy = l.y - camY;
       const R = l.r * 1.25;
       if (sx < -R || sy < -R || sx > VIEW_W + R || sy > VIEW_H + R) continue;
+      if (st && l.fixed && !l.flicker) {
+        this.bakeStatic(st, l, R);
+        continue;
+      }
       const f = l.flicker ? 1 - l.flicker * flick(time, l.x * 0.37 + l.y * 0.11) : 1;
       ctx.globalAlpha = Math.min(1, l.glow * f);
       drawGlow(ctx, l.color, sx, sy, R);
     }
     ctx.globalAlpha = 1;
+    if (st && this.statKeys.size) ctx.drawImage(st, camX + STATIC_PAD, camY + STATIC_PAD, VIEW_W, VIEW_H, 0, 0, VIEW_W, VIEW_H);
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = false;
   }

@@ -18,7 +18,8 @@ import { placeProps } from './entities/props';
 import { HeroView } from '../gfx/heroanim';
 import { drawSlash } from '../gfx/slash';
 import { Liquids } from '../gfx/water';
-import { drawFog, drawForeground, drawShafts, getAtmos, type Atmos } from '../gfx/atmos';
+import { drawFog, drawForeground, drawShafts, drawWeather, getAtmos, type Atmos } from '../gfx/atmos';
+import { weatherAt } from '../gfx/bgfx';
 import { sound } from '../audio/sound';
 import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
 import { getRoom, roomAtCell } from '../world/world';
@@ -1234,22 +1235,30 @@ export class Play implements Scene, PlayerHost {
     if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(0, VIEW_H), v.range(-0.12, 0.12), v.range(-0.1, 0.05), 320, this.moteColor, 1, 0, PK.GLOW, 1);
     if (this.def.indoor && w !== 'embers') return;
     const wind = this.wind();
+    // гроза и метель накатывают волнами (чистая функция времени, как и на фоне)
+    const storm = weatherAt(this.def.zone, this.time).k;
     switch (w) {
-      case 'rain':
-        // три плана: дальний мелкий и редкий ближний крупный; капля гаснет о первую же крышу и даёт брызги
-        for (let i = 0; i < 3; i++) {
+      case 'rain': {
+        // три плана: дальний мелкий и редкий ближний крупный; капля гаснет о первую же крышу и даёт брызги.
+        // В грозу капель вдвое больше и ветер косит их сильнее.
+        const n = 3 + Math.round(storm * 3);
+        for (let i = 0; i < n; i++) {
           const near = v.chance(0.22);
           const x = cx + v.range(-20, VIEW_W + 70);
           const vy = near ? v.range(8.5, 10) : v.range(5.5, 7.5);
-          const vx = -vy * 0.17 + wind;
+          const vx = -vy * (0.17 + storm * 0.13) + wind;
           const life = this.rainLife(x, cy - 12, vx, vy);
           if (life > 2) this.parts.spawn(x, cy - 12, vx, vy, life, near ? '#a8a8f0' : '#7474c4', near ? 2 : 1, 0, PK.RAIN, 1);
         }
         break;
+      }
       case 'snow':
-        if (v.chance(0.6)) {
+        // в метель хлопьев больше, их несёт ветром вбок, и живут они короче (быстро вылетают из кадра)
+        for (let rate = 0.6 + storm * 1.2; rate > 0; rate -= 1) {
+          if (!v.chance(Math.min(1, rate))) continue;
           const big = v.chance(0.16);
-          this.parts.spawn(cx + v.range(-80, VIEW_W + 80), cy - 5, v.range(-0.3, 0.3) + wind * 1.5, big ? v.range(0.9, 1.4) : v.range(0.35, 0.9), 340, '#f0f6ff', big ? 3 : v.chance(0.3) ? 2 : 1, 0, PK.SNOW, 1);
+          const gust = storm * v.range(1.6, 3.2);
+          this.parts.spawn(cx + v.range(-80, VIEW_W + 80 + gust * 60), cy - 5, v.range(-0.3, 0.3) + wind * 1.5 - gust, big ? v.range(0.9, 1.4) : v.range(0.35, 0.9), 340 - storm * 170, '#f0f6ff', big ? 3 : v.chance(0.3) ? 2 : 1, 0, PK.SNOW, 1);
         }
         break;
       case 'embers':
@@ -1346,12 +1355,17 @@ export class Play implements Scene, PlayerHost {
     if (this.def.indoor) {
       ctx.fillStyle = mix(this.zone.rock[0], '#000000', 0.3);
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    } else drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time);
+    } else drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time, true);
 
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
     blitLayer(ctx, this.layers.back, camX, camY);
+    // лучи света — воздух комнаты: за героем, жителями и врагами, чтобы не засвечивать их.
+    // Сверху их ещё приглушит темнота зоны, поэтому сила заранее поднята на столько же.
+    const dark = this.def.dark ?? this.zone.dark;
+    const shaft = dark > 0.6 ? 0 : (this.def.indoor ? 0.5 : 0.9) / (1 - dark * 0.85);
+    drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     for (const e of this.ents) {
       if (e.z >= 0) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
@@ -1388,7 +1402,7 @@ export class Play implements Scene, PlayerHost {
     // светящиеся детали комнаты: окна, кристаллы, неоновые кромки
     for (const g of this.layers.glows) {
       if (g.x < fcx - g.r || g.x > fcx + VIEW_W + g.r || g.y < fcy - g.r || g.y > fcy + VIEW_H + g.r) continue;
-      L.add(g.x, g.y, g.r, g.color, g.a, g.flicker, false, true);
+      L.add(g.x, g.y, g.r, g.color, g.a, g.flicker, false, true, true);
     }
     this.liquidLights();
     L.render(ctx, fcx, fcy, this.time, this.map);
@@ -1399,9 +1413,8 @@ export class Play implements Scene, PlayerHost {
     for (const e of this.ents) (e as { renderEmit?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void }).renderEmit?.(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);
-    const shaft = (this.def.dark ?? this.zone.dark) > 0.6 ? 0 : this.def.indoor ? 0.5 : 0.9;
-    drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time);
+    drawWeather(ctx, this.atmos, camX + roomWX, this.time, !!this.def.indoor);
     (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);
     this.renderRings(ctx, camX, camY);
     this.renderImpacts(ctx, camX, camY);

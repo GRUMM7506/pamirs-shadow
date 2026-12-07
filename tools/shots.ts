@@ -43,6 +43,13 @@ const scenic = async (p: Page): Promise<void> => {
   await wait(p, 80);
 };
 
+/** Кадр погоды на заданном времени: шаги симуляции без цикла, затем один рисунок. */
+const weatherShot = async (p: Page, t: number): Promise<void> => {
+  await wait(p, 900);
+  await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.time = ${t} - 150; __dev.drive([['', 150]]); p.banner = null; p.toast = null; __game.render(1); })()`);
+  await wait(p, 50);
+};
+
 /** Перевести стража во вторую / третью фазу или убить. */
 const P2 = 'b.hp = Math.floor(b.maxHp * 0.5);';
 const P3 = 'b.hp = Math.floor(b.maxHp * 0.2);';
@@ -1090,6 +1097,16 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
+  // фоны на слабой машине (1×): подделка отражений, без свечения
+  { name: 'bg_lake_1x', query: 'room=l_shore&ab=all&hd=1', run: scenic },
+  { name: 'bg_swamp_1x', query: 'room=t_swamp&ab=all&hd=1', run: scenic },
+  { name: 'bg_city_1x', query: 'room=c_roof&ab=all&hd=1', run: scenic },
+  // погода-события: кадр в разгар грозы (вспышка молнии) и метели
+  { name: 'bg_city_storm', query: 'room=c_roof&ab=all', run: (p) => weatherShot(p, 6010) },
+  { name: 'bg_city_storm_rain', query: 'room=c_market&ab=all', run: (p) => weatherShot(p, 6040) },
+  { name: 'bg_pamir_blizzard', query: 'room=p_road&ab=all', run: (p) => weatherShot(p, 4400) },
+  // житель под лучом света: лучи идут за фигурами
+  { name: 'bg_ruins_npc', query: 'room=r_market&ab=all', run: scenic },
 ];
 
 /** Набор сцен одного стража: [суффикс, состояние, кадров, подготовка]. */

@@ -6,6 +6,7 @@ import { VIEW_H, VIEW_W } from '../config';
 import { hash2, hashStr, Rng } from '../engine/rng';
 import { ZONES, type ZoneId } from '../world/zones';
 import { blurred, softNoise, stretched } from './backgrounds';
+import { bakeBlizzard, weatherAt, wrapImg } from './bgfx';
 import { makeCanvas, mix, rgba } from './canvas';
 import { bakeScale, snap } from './hd';
 
@@ -24,6 +25,9 @@ export interface Atmos {
   fog: HTMLCanvasElement | null;
   /** Масштаб, в котором запечены слои. */
   k: number;
+  zid: ZoneId;
+  /** Струи метели (только там, где она бывает). */
+  blizzard: HTMLCanvasElement | null;
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -380,8 +384,10 @@ export function getAtmos(zid: ZoneId): Atmos {
     top: bake(zid, seed, 'top'),
     sway: zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 1 : zid === 'pamir' || zid === 'ruins' ? 0.4 : 0,
     shaft: shafts ? bakeShaft(shaftColor) : null,
-    fog: fogs ? stretched(softNoise(240, 24, seed + 5, zid === 'city' ? '#b060c0' : z.fog, 26, 8, 0.28, 2.2, (t) => Math.pow(Math.sin(Math.min(1, t * 1.08) * Math.PI), 1.4) * (0.35 + 0.65 * t)), 720, 64) : null,
+    fog: fogs ? stretched(softNoise(240, 24, seed + 5, zid === 'city' ? '#b060c0' : zid === 'hisor' ? '#a8584e' : z.fog, 26, 8, 0.28, 2.2, (t) => Math.pow(Math.sin(Math.min(1, t * 1.08) * Math.PI), 1.4) * (0.35 + 0.65 * t)), 720, 64) : null,
     k: bakeScale(),
+    zid,
+    blizzard: zid === 'pamir' ? bakeBlizzard(seed + 9) : null,
   };
   cache.set(zid, a);
   return a;
@@ -461,4 +467,31 @@ export function drawFog(c: Ctx, a: Atmos, worldX: number, camY: number, floorY: 
   wrapX(c, a.fog, -worldX * 0.9 - time * 0.1 + 400, y + 8, 720, H);
   c.globalAlpha = 1;
   c.imageSmoothingEnabled = false;
+}
+
+/**
+ * Погода-события поверх сцены: в грозу — короткий отсвет молнии на всём, в метель — белая
+ * мгла и косые снежные струи. Слабо, чтобы герой и враги читались; на крыше и в помещении — нет.
+ */
+export function drawWeather(c: Ctx, a: Atmos, worldX: number, time: number, indoor: boolean): void {
+  if (indoor) return;
+  const w = weatherAt(a.zid, time);
+  if (w.flash > 0) {
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = w.flash * 0.09;
+    c.fillStyle = '#8a7ad8';
+    c.fillRect(-2, -2, VIEW_W + 4, VIEW_H + 4);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+  }
+  if (a.blizzard && w.k > 0.02) {
+    c.globalAlpha = 0.1 * w.k;
+    c.fillStyle = '#dfe8f4';
+    c.fillRect(-2, -2, VIEW_W + 4, VIEW_H + 4);
+    // струи несутся быстрее камеры: ближний план
+    c.globalAlpha = 0.6 * w.k;
+    const oy = (time * 0.9) % 135;
+    for (let y = oy - 135, i = 0; y < VIEW_H; y += 135, i++) wrapImg(c, a.blizzard, worldX * 1.3 + time * (7 + i * 1.5) + i * 90, y, 256, 135);
+    c.globalAlpha = 1;
+  }
 }
