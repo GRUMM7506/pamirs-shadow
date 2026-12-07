@@ -1,6 +1,7 @@
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
 import { addTap } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
+import { applyUpdate, BUILD, checkUpdate, justUpdated, updateReady, updateSupported } from './update';
 import { VIEW_H, VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { drawBackground, getBackground } from '../gfx/backgrounds';
@@ -53,7 +54,16 @@ export class Title implements Scene {
   ) {
     this.refresh();
     if (skipPress) this.page = 'main';
+    const upd = justUpdated();
+    if (upd) this.say(upd, 300);
   }
+  /** Короткая строка внизу экрана. */
+  say(m: string, frames = 150): void {
+    this.msg = m;
+    this.msgT = frames;
+  }
+  /** Новая версия уже скачана, игрок ещё не знает. */
+  updateNoticed = false;
   enter(): void {
     sound.music('title');
   }
@@ -65,10 +75,13 @@ export class Title implements Scene {
     const out: string[] = [];
     const last = lastSlot();
     if (last >= 0 && this.slots[last]) out.push('Продолжить');
+    if (updateReady()) out.unshift('Обновить игру');
     out.push('Играть');
     if (this.slots.some((s) => s?.flags.cleared)) out.push('Бой со стражами');
     if (installMode()) out.push('Установить игру');
-    out.push('Достижения', 'Настройки', 'Титры');
+    out.push('Достижения', 'Настройки');
+    if (updateSupported() && !updateReady()) out.push('Проверить обновления');
+    out.push('Титры');
     return out;
   }
   slotItems(): string[] {
@@ -79,13 +92,13 @@ export class Title implements Scene {
     out.push('Экспорт', 'Импорт', 'Стереть', 'Назад');
     return out;
   }
-  say(m: string): void {
-    this.msg = m;
-    this.msgT = 150;
-  }
   update(): void {
     this.t++;
     if (this.msgT > 0) this.msgT--;
+    if (updateReady() && !this.updateNoticed) {
+      this.updateNoticed = true;
+      this.say('Вышла новая версия — «Обновить игру» в меню', 300);
+    }
     if (this.t % 600 === 0) this.zoneI = (this.zoneI + 1) % ZONE_ORDER.length;
     if (this.t % 5 === 0) this.sparks.push({ x: Math.random() * VIEW_W, y: VIEW_H + 4, vy: -0.3 - Math.random() * 0.5, l: 300 });
     for (const s of this.sparks) {
@@ -191,6 +204,19 @@ export class Title implements Scene {
         break;
       case 'Титры':
         this.page = 'credits';
+        break;
+      case 'Обновить игру':
+        if (applyUpdate()) this.say('Обновляю…', 600);
+        break;
+      case 'Проверить обновления':
+        this.say('Проверяю…', 1200);
+        void checkUpdate().then((res) => {
+          if (res === 'ready') this.updateNoticed = true;
+          this.say(
+            res === 'ready' ? 'Новая версия скачана — выбери «Обновить игру»' : res === 'offline' ? 'Нет сети — проверю позже' : `У тебя последняя версия (${BUILD})`,
+            300,
+          );
+        });
         break;
       case 'Установить игру': {
         const mode = installMode();
@@ -328,7 +354,7 @@ export class Title implements Scene {
       drawText(ctx, this.msg, VIEW_W / 2, VIEW_H - 24, { align: 'center', color: UI.teal });
       ctx.globalAlpha = 1;
     }
-    drawText(ctx, 'v1.0', 6, VIEW_H - 12, { color: '#4a3e5a', shadow: null });
+    drawText(ctx, BUILD, 6, VIEW_H - 12, { color: '#4a3e5a', shadow: null });
   }
   renderSlots(ctx: CanvasRenderingContext2D): void {
     const w = 128;

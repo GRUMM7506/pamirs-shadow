@@ -13,6 +13,7 @@ import { audioLevel, WebAudioSound } from './audio/engine';
 import { ABILITIES, type Ability } from './game/player';
 import { allRooms, getRoom } from './world/world';
 import { parseRoom } from './world/room';
+import { checkUpdate, updateReady } from './ui/update';
 
 /** Найти, где встать в комнате: старт/чайхана или свободная клетка над полом ближе к центру. */
 export function spawnPoint(id: string): { x: number; y: number } {
@@ -117,6 +118,9 @@ export interface DevApi {
    * Для функциональных тестов способностей.
    */
   drive(steps: [string, number][]): DriveFrame[];
+  /** Проверка обновления PWA (как пункт меню). */
+  checkUpdate(): Promise<string>;
+  updateReady(): boolean;
   audio(): { rms: number; peak: number; state: string };
   /** Бот: записать прохождение сценария; replay — воспроизвести записанное. */
   bot(kind: string, maxFrames: number): BotResult;
@@ -455,6 +459,8 @@ ${e.stack ?? ''}` : String(e);
       loop?.start();
       return out;
     },
+    checkUpdate: () => checkUpdate(5000),
+    updateReady,
     drive(steps) {
       const out: DriveFrame[] = [];
       const inp = game.input;

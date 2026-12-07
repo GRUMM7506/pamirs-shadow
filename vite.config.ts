@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
@@ -25,12 +26,25 @@ function serviceWorker(): Plugin {
       const code = `/* Тень Памира — офлайн-кэш, версия ${version} */
 const CACHE = 'pamir-${version}';
 const FILES = ${list};
+// Новая версия скачивается и ждёт: включает её кнопка «Обновить игру» (сообщение 'skip').
+// Исключение — смена самой первой сборки, где кнопки ещё не было (нет метки MARK): там включаемся сразу.
+const MARK = 'pamir-updates-v1';
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => caches.has(MARK)).then((has) => {
+      if (!has) return self.skipWaiting();
+    }),
+  );
+});
+self.addEventListener('message', (e) => {
+  if (e.data === 'skip') self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.open(MARK)
+      .then(() => caches.keys())
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== MARK).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
   );
 });
 self.addEventListener('fetch', (e) => {
@@ -57,9 +71,26 @@ self.addEventListener('fetch', (e) => {
   };
 }
 
+function pkgVersion(): string {
+  return (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+}
+/** Короткий хэш коммита сборки — видно, какая версия стоит на телефоне. */
+function commit(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '';
+  }
+}
+
 export default defineConfig({
   base: './',
   plugins: [serviceWorker()],
+  define: {
+    __VERSION__: JSON.stringify(pkgVersion()),
+    __COMMIT__: JSON.stringify(commit()),
+  },
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 3000 },
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },

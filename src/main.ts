@@ -1,4 +1,5 @@
 import { enterFullscreen, initInstall } from './ui/install';
+import { initUpdate, watchUpdates } from './ui/update';
 import { VIEW_H, VIEW_W } from './config';
 import { Loop } from './engine/loop';
 import { Game } from './game/game';
@@ -76,8 +77,14 @@ loop.start();
 // офлайн и установка на телефон (только в сборке)
 if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      /* без офлайна тоже можно играть */
-    });
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then((r) => {
+        initUpdate(r, navigator.serviceWorker);
+        watchUpdates();
+      })
+      .catch(() => {
+        /* без офлайна тоже можно играть */
+      });
   });
 }

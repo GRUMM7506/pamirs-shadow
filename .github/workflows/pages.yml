@@ -1,5 +1,5 @@
 # Сборка и публикация «Тени Памира» на GitHub Pages.
-# Запускается при пуше в main или вручную. Пути в сборке относительные (base: './'),
+# Запускается при пуше в main или вручную. Публикует, только если прошли все проверки (как npm run check). Пути в сборке относительные (base: './'),
 # поэтому игра работает и по адресу https://<user>.github.io/<repo>/.
 name: pages
 
@@ -21,8 +21,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -31,6 +31,14 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # e2e идут в Google Chrome, который уже стоит на раннере (channel: 'chrome')
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: test-results
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
