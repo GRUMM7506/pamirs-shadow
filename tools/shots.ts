@@ -47,6 +47,13 @@ const scenic = async (p: Page): Promise<void> => {
   await wait(p, 80);
 };
 
+/** Кадр погоды на заданном времени: шаги симуляции без цикла, затем один рисунок. */
+const weatherShot = async (p: Page, t: number): Promise<void> => {
+  await wait(p, 900);
+  await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.time = ${t} - 150; __dev.drive([['', 150]]); p.banner = null; p.toast = null; __game.render(1); })()`);
+  await wait(p, 50);
+};
+
 /** Перевести стража во вторую / третью фазу или убить. */
 const P2 = 'b.hp = Math.floor(b.maxHp * 0.5);';
 const P3 = 'b.hp = Math.floor(b.maxHp * 0.2);';
@@ -1114,6 +1121,131 @@ const SHOTS: Shot[] = [
   barFill('boss_bar_fill_phone', true, 14),
   barFill('boss_bar_full_phone', true, 60),
   { ...intro('boss_intro_phone', 'h_throne', 110), phone: true, run: async (p) => (await touchOn(p), await intro('', 'h_throne', 110).run(p)) },
+  { name: 'ui_map_goal', query: 'room=c_bazaar', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.save.visited = __dev.rooms().filter((id) => id.startsWith('c_')).slice(0, 9); __dev.open('map'); })()"), wait(p, 900)) },
+  { name: 'ui_map_goal_edge', query: 'room=v_camp&ab=all', run: async (p) => (await p.evaluate("(() => { const s = __dev.play().save; s.abilities = ['dash', 'pogo', 'wall', 'swim']; s.flags['boss:serpent'] = 1; s.flags['boss:dev'] = 1; })()"), await p.evaluate(UI_MAP), await wait(p, 500), await p.keyboard.press('Enter'), wait(p, 900)) },
+  { name: 'ui_phone_map_early', query: 'room=c_bazaar', phone: true, run: async (p) => (await p.evaluate(UI_TOUCH), await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.save.visited = __dev.rooms().filter((id) => id.startsWith('c_')).slice(0, 6); __dev.open('map'); })()"), wait(p, 900)) },
+  { name: 'ui_ending_cast', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(2760)), wait(p, 300)) },
+  { name: 'ui_ending_cast2', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(2920)), wait(p, 300)) },
+  { name: 'ui_ending_cast3', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(3080)), wait(p, 300)) },
+  { name: 'ui_ending_guards', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(3240)), wait(p, 300)) },
+  { name: 'ui_ending_summary_late', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:plain')), await wait(p, 300), await dev(p, (d) => d.skip(4000)), wait(p, 300)) },
+  // второй круг стражей вне песни
+  xduel('xboss2_albasty_hurt', 't_heart', 'right', '', 0, 40, 3, 10, 80, 'b.hurtT = 14;'),
+  xduel('xboss2_albasty_spikes', 't_heart', 'right', '', 4, 44, 3, 10, 80),
+  xduel('xboss2_albasty_grin', 't_heart', 'right', '', 2, 40, 3, 10, 80),
+  xduel('xboss2_albasty_rage', 't_heart', 'right', '', 4, 14, 3, 10, 80),
+  xduel('xboss2_boar_fall1', 't_den', 'left', 'b.die(p);', -1, 75),
+  xduel('xboss2_boar_fall2', 't_den', 'left', 'b.die(p);', -1, 88),
+  xduel('xboss2_boar_fall3', 't_den', 'left', 'b.die(p);', -1, 100),
+  xduel('xboss2_boar_fall4', 't_den', 'left', 'b.die(p);', -1, 125),
+  // рисунок финала без вспышек базового стража: dyingT вручную
+  xduel('xboss2_boar_roll', 't_den', 'left', '', -1, 2, 54, 14, 70, 'b.dyingT = 26; b.renderFx = () => {}; b.flashT = 0;'),
+  xduel('xboss2_boar_down', 't_den', 'left', '', -1, 2, 54, 14, 70, 'b.dyingT = 53; b.renderFx = () => {}; b.flashT = 0;'),
+  // подброшенная овца после приземления: та же пушистая, что в руках у чабана
+  xduel('xboss2_sheep_landed', 'a_fold', 'left', 'b.phase = 3;', 7, 120, 54, 14, 90, "window.__focus = p.ents.find((e) => e.fluffy && !e.dead);"),
+  // стражи на телефоне: полоса HP стража, тач-кнопки, новые фоны
+  xphone('xboss2_phone_boar', 't_den', 54, 14, 'left', 4, 50),
+  xphone('xboss2_phone_albasty', 't_heart', 3, 10, 'right', 2, 50),
+  xphone('xboss2_phone_khurshed', 'a_fold', 54, 14, 'left', 3, 120),
+  // ── герой, второй круг: листы новых кадров, отбитие, удары в воде, подъём из чайханы, призрак, туман ──
+  {
+    name: 'hero_parry_camp',
+    query: 'room=v_camp&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(async () => { const I = await import('/src/game/entities/items.ts'); window.__ShotE = I.Shot; })()`);
+      const fire = "const S = window.__ShotE; const s = new S(p.player.cx + 46, p.player.cy - 2, -2.6, 0, 0, '#ff3d8b'); s.px = s.x; s.py = s.y; p.ents.push(s);";
+      await heroStrip('hero_parry_camp', 'v_camp', 20, 14, "[['right', 2], ['', 30]]", `[['', 1, "${fire}"], ['', 2], ['', 2], ['attack', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['', 3], ['', 3], ['', 4], ['', 4, "${fire}"], ['', 3], ['', 2], ['attack', 1], ['', 1], ['', 2], ['', 2]]`, 56).run(p);
+    },
+  },
+  heroStrip('hero_swim_atk_lake', 'l_tunnel', 10, 9, "[['', 20], ['right', 10]]", "[['right', 2], ['attack', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 3], ['attack', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 3], ['attack', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 3], ['up+attack', 1], ['up', 3], ['', 6], ['down+attack', 1], ['down', 3]]", 60),
+  heroStrip('hero_standup_tea', 'c_teahouse', 0, 0, "[['', 30]]", "[['', 1, \"p.player.state = 'sit'; p.player.anim = 'hero_sit'; p.player.animT = 0;\"], ['', 20], ['', 20], ['', 1, \"p.player.state = 'normal';\"], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 3], ['', 3], ['', 10], ['right', 3], ['right', 3], ['right', 3], ['', 10]]", 50),
+  {
+    name: 'hero_ghost_roof',
+    query: 'room=c_roof&ab=all',
+    run: async (p) => {
+      // записать свой забег, вернуть героя назад и смотреть, как его повторяет призрак
+      await p.evaluate(`(async () => { const G = await import('/src/game/ghost.ts'); __loop.stop(); __dev.tp('c_roof'); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.drive([['', 20]]); const g = new G.GhostTrail(); const t0 = p.save.time;
+        const rec = (k, n) => { for (let i = 0; i < n; i++) { __dev.drive([[k, 1]]); const pl = p.player; g.record(p.save.time, p.def.id, pl.x + pl.body.w / 2, pl.y + pl.body.h, pl.anim, pl.facing); } };
+        rec('right', 18); rec('right+jump', 14); rec('right', 16); rec('', 8); rec('left', 20); rec('left+jump', 12); rec('left', 10); rec('', 60);
+        __dev.tp('c_roof'); __dev.drive([['', 4]]); p.save.time = t0 + 4; p.ghost = g; __game.settings.ghost = true; })()`);
+      await heroStrip('hero_ghost_roof', 'c_roof', 0, 0, "[['', 1]]", "[" + "['', 4], ".repeat(24) + "]", 120).run(p);
+    },
+  },
+  heroRead('hero_read_fog', "[['', 30]]"),
+  heroRead('hero_read_fog_run', "[['', 20], ['right', 16]]"),
+  mobGallery('hero_scale_city', 'c_market', 14, 14, [['knight', -6, 0, 'i'], ['crawler', -3, 0, 'i'], ['drone', 3, 2, 'i'], ['shield', 5, 0, 'i']], 0, [110, 122, 260, 146]),
+  mobGallery('hero_scale_hisor', 'h_hall', 14, 14, [['golem', -6, 0, 'i'], ['wolf', -3, 0, 'i'], ['guardian', 3, 0, 'i'], ['wisp', 6, 2, 'i']], 0, [110, 95, 260, 146]),
+  // телефон: достижение во время боя — с зазором под полосой стража
+  {
+    name: 'hud_28_phone_boss_ach',
+    query: 'room=c_boss&ab=all',
+    phone: true,
+    run: async (p) => {
+      await touchOn(p);
+      await barFill('', true, 30).run(p);
+      await p.evaluate(`(() => { const p = __dev.play(); p.toastMsg('★ Достижение: Без единой царапины');
+        for (let i = 0; i < 24; i++) { __dev.drive([['', 1]]); __game.render(1); } })()`);
+      await wait(p, 50);
+    },
+  },
+  // телефон: кабан у левого края под стиком, торговец под кнопками — элементы управления бледнеют
+  {
+    ...xphone('hud_29_phone_boar_veil', 't_den', 54, 14, 'left', 4, 50),
+    run: async (p) => {
+      await xphone('', 't_den', 54, 14, 'left', 4, 50).run(p);
+      await p.evaluate(`(() => { const p = __dev.play(); const b = p.bossActive; b.x = Math.round(p.cam.x) + 30; b.px = b.x;
+        for (let i = 0; i < 40; i++) __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    name: 'hud_30_phone_bazaar_veil',
+    query: 'room=c_bazaar&ab=all',
+    phone: true,
+    run: async (p) => {
+      await touchOn(p);
+      await p.evaluate(`(() => { __dev.tp('c_bazaar', 19, 14); const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+      await wait(p, 1500);
+      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+      await wait(p, 60);
+    },
+  },
+  // третий круг: космы после удара и после кольев, кабан в тёмном логове, финал без лучей поверх переворота
+  xduel('xboss3_albasty_afterhit', 't_heart', 'right', "b.onHit(p, 1, 1, 'melee'); st('', 10); b.onHit(p, 1, -1, 'melee');", -1, 6, 3, 10, 80),
+  xduel('xboss3_albasty_afterspikes', 't_heart', 'right', '', 4, 66, 3, 10, 80),
+  xduel('xboss3_boar_den', 't_den', 'left', '', 0, 40, 54, 14, 160),
+  xduel('xboss3_boar_roll', 't_den', 'left', 'b.die(p);', -1, 92),
+  xduel('xboss3_boar_landed', 't_den', 'left', 'b.die(p);', -1, 116),
+  xduel('xboss3_boar_glow', 't_den', 'left', 'b.die(p);', -1, 150),
+  // фоны на слабой машине (1×): подделка отражений, без свечения
+  { name: 'bg_lake_1x', query: 'room=l_shore&ab=all&hd=1', run: scenic },
+  { name: 'bg_swamp_1x', query: 'room=t_swamp&ab=all&hd=1', run: scenic },
+  { name: 'bg_city_1x', query: 'room=c_roof&ab=all&hd=1', run: scenic },
+  // погода-события: кадр в разгар грозы (вспышка молнии) и метели
+  { name: 'bg_city_storm', query: 'room=c_roof&ab=all', run: (p) => weatherShot(p, 6010) },
+  { name: 'bg_city_storm_rain', query: 'room=c_market&ab=all', run: (p) => weatherShot(p, 6040) },
+  { name: 'bg_pamir_blizzard', query: 'room=p_road&ab=all', run: (p) => weatherShot(p, 4400) },
+  // житель под лучом света: лучи идут за фигурами
+  { name: 'bg_ruins_npc', query: 'room=r_market&ab=all', run: scenic },
+  // чайхана, зубцы Хисора под небом, рассыпанные монеты и тилля
+  ...(
+    [
+      ['env_chaykhana', 'p_camp', 11, 14, ''],
+      ['env_hisor_gate', 'h_gate', 6, 14, ''],
+      ['env_coins', 'k_root', -1, -1, 'CoinCache'],
+    ] as const
+  ).map(([name, room, tx, ty, open]): Shot => ({
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(() => { __dev.tp('${room}'); let p = __dev.play(); const e = p.ents.find((e) => e.constructor.name === '${open}');
+        if (e) __dev.tp('${room}', Math.floor((e.x + e.w / 2) / 16) + 5, Math.floor((e.y + e.h - 1) / 16)); else __dev.tp('${room}', ${tx}, ${ty});
+        p = __dev.play(); p.ents.find((e) => e.constructor.name === '${open}')?.open(p); p.banner = null; p.toast = null; })()`);
+      await wait(p, 1200);
+      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+    },
+  })),
   // гибель по шагам: начало, середина, перед вспышкой, карточка победы поверх следов
   ...(
     [
@@ -1155,6 +1287,24 @@ function barFill(name: string, phone: boolean, after: number): Shot {
         let seen = false, n = 0;
         for (let i = 0; i < 600; i++) { __dev.drive([['', 1]]); __game.render(1); if (p.bossIntro) seen = true; else if (seen && ++n >= ${after}) break; }
         p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  };
+}
+
+
+/** Герой в комнатах с низовым туманом, неоном и тёмным тоном: читается ли он поверх них. */
+function heroRead(name: string, steps: string): Shot {
+  return {
+    name,
+    query: 'room=c_roof&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
+        const rooms = [['c_roof', 0, 0], ['c_boss', 20, 14], ['c_antenna', 0, 0], ['k_glow', 0, 0], ['h_wall', 0, 0], ['h_hall', 14, 14]];
+        const cw = c.width / 3, ch = c.height / 2;
+        rooms.forEach(([id, tx, ty], i) => { if (tx) __dev.tp(id, tx, ty); else __dev.tp(id); const p = __dev.play(); p.banner = null; p.toast = null; p.save.maxHp = 14; p.hp = 14;
+          __dev.drive(${steps}); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 3) * cw, Math.floor(i / 3) * ch, cw - 2, ch - 2, 80, 67.5); });
+        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
       await wait(p, 50);
     },
   };
@@ -1289,9 +1439,31 @@ function MOB_SHOTS(): Shot[] {
     mobSheet('mob_sheet_d', 'caves', ['lurker', 'cbug', 'bat', 'wisp']),
     mobSheet('mob_sheet_e', 'pamir', ['wolf', 'eagle']),
     mobSheet('mob_sheet_f', 'hisor', ['golem', 'knight'], 2),
+    mobSheet('mob_sheet_g', 'pamir', ['eagle', 'wolf', 'lurker', 'knight'], 2),
     ...G,
     ...G.flatMap(zoomed),
+    swarmScene('mob_swarm_tugai', 't_reeds', 14, 14),
+    swarmScene('mob_swarm_caves', 'k_crystal', 14, 14),
   ];
+}
+
+/** Стая мошкары в движении: несколько секунд её собственного полёта, крупно. */
+function swarmScene(name: string, room: string, tx: number, ty: number): Shot {
+  return {
+    name,
+    clip: [120, 125, 240, 135],
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(async () => { const E = await import('/src/game/entities/enemies.ts');
+        __loop.stop(); __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.drive([['', 10]]);
+        p.ents = p.ents.filter((e) => !(e instanceof E.Enemy));
+        const a = new E.ENEMY_TYPES.swarm(p, ${tx} - 4, ${ty} - 3); const b = new E.ENEMY_TYPES.swarm(p, ${tx} + 5, ${ty} - 4); p.ents.push(a, b);
+        for (let i = 0; i < 80; i++) { p.time++; for (const e of p.ents) if (e instanceof E.Enemy) { e.update(p); e.px = e.x; e.py = e.y; } }
+        __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  };
 }
 
 
@@ -1520,6 +1692,12 @@ function xduel(name: string, room: string, walk: string, pre: string, state: num
       await wait(p, 50);
     },
   };
+}
+
+/** То же, что duel, но на телефоне с тач-управлением. */
+function xphone(name: string, room: string, tx: number, ty: number, walk: string, state: number, frames: number): Shot {
+  const d = duel(name, room, tx, ty, walk, state, frames);
+  return { ...d, phone: true, run: async (p) => (await touchOn(p), await d.run(p)) };
 }
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */

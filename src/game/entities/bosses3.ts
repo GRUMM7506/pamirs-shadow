@@ -12,7 +12,7 @@ import { Boss, BOSS_HP, BOSS_TYPES, Shockwave } from './bosses';
 import { Sheep, springOff } from './flock';
 import { prompt } from './items';
 import { Npc } from './npcs';
-import { D, E, L, penAt, penWhite, R, star } from './wildart';
+import { D, drawFluffy, E, L, penAt, penWhite, R, star } from './wildart';
 
 const ROBE = '#2f7480';
 const ROBE2 = '#1c4a54';
@@ -500,62 +500,6 @@ function kSit(t: number, o: KOpts): void {
   } else kArm(14, -40, 22, -24, false);
 }
 
-/**
- * Овечка-облачко (гиссарская: тёмная морда, курдюк, вислые уши). x,y — середина и земля в осях кисти;
- * k — размер; squash — сплющивание; run — бежит; horn — с рогами-завитками; up — вверх ногами (в руках/в полёте).
- */
-export function drawFluffy(x: number, y: number, f: number, t: number, k: number, squash: number, horn: boolean, up = false, run = false): void {
-  const sq = squash;
-  const wx = (9 + sq * 2) * k;
-  const wy = (5.2 - sq * 1.5) * k;
-  const cy = y - (up ? -wy - 3 * k : wy + 3.5 * k);
-  const ff = f;
-  const leg = run ? (((t >> 2) & 1) === 0 ? 1 : -1) : 0;
-  // ножки
-  const ly = up ? cy - wy - 1 : cy + wy - 1;
-  const lh = Math.max(2, Math.round(4 * k));
-  for (const lx of LEGS) {
-    const sw = run ? (lx & 1 ? leg : -leg) : 0;
-    R(Math.round(x + lx * k * ff) + sw, up ? ly - lh + 1 : ly, 2, lh, '#2a1c16');
-  }
-  // курдюк
-  E(x - wx * ff - k * ff, cy + 1 * k, 3.2 * k, 3.6 * k, '#2a1c16');
-  E(x - wx * ff - k * ff, cy + 1 * k, 2.4 * k, 2.8 * k, '#e8dcc0');
-  // облако шерсти: кудри по краю
-  E(x, cy, wx + 1, wy + 1, '#3a2c24');
-  for (let i = 0; i < CURLS.length; i += 2) E(x + CURLS[i]! * wx * ff, cy + CURLS[i + 1]! * wy, 3.2 * k, 3 * k, '#3a2c24');
-  E(x, cy, wx, wy, WOOL_C);
-  for (let i = 0; i < CURLS.length; i += 2) E(x + CURLS[i]! * wx * ff, cy + CURLS[i + 1]! * wy, 2.4 * k, 2.3 * k, i & 2 ? WOOL_C : WOOL_C2);
-  E(x, cy + wy * 0.45, wx * 0.8, wy * 0.4, WOOL_S);
-  // блики-завитки
-  D(Math.round(x - wx * 0.3 * ff), Math.round(cy - wy * 0.5), '#ffffff');
-  D(Math.round(x + wx * 0.2 * ff), Math.round(cy - wy * 0.7), '#ffffff');
-  // голова: тёмная морда, ухо, глаз
-  const hx = Math.round(x + (wx + 1 * k) * ff);
-  const hy = Math.round(cy - (up ? -1 : 1) * 2 * k);
-  // ушко висит набок
-  R(hx - Math.round(3 * k) - 2, hy - Math.round(k), 4, 2, '#1e140e');
-  R(hx - Math.round(3 * k) - 1, hy - Math.round(k), 2, 1, '#8a6450');
-  E(hx, hy, 3.6 * k, 3.8 * k, '#1e140e');
-  E(hx + k, hy + k, 2.6 * k, 2.6 * k, '#4a3428');
-  // большой глаз с бликом, розовый нос
-  R(hx, hy - Math.round(k) - 1, 2, 2, '#0a0604');
-  D(hx, hy - Math.round(k) - 1, '#ffffff');
-  D(hx + Math.round(3 * k), hy + Math.round(k), '#e8a0a0');
-  // чубчик
-  E(hx - ff * k, hy - 3 * k, 2 * k, 1.6 * k, WOOL_C);
-  if (horn) {
-    // рога завитком
-    E(hx - 2 * k * ff, hy - k, 2.6 * k, 2.6 * k, '#2a1c16');
-    E(hx - 2 * k * ff, hy - k, 1.8 * k, 1.8 * k, '#e8d8a0');
-    D(hx - Math.round(2 * k * ff), hy - Math.round(k), '#a89060');
-  }
-}
-const LEGS = [-6, -3, 3, 6];
-const CURLS = [-0.85, -0.2, -0.55, -0.75, -0.1, -0.95, 0.4, -0.85, 0.8, -0.35, 0.75, 0.4, -0.7, 0.55];
-const WOOL_C = '#f4ecd8';
-const WOOL_C2 = '#fff8ea';
-const WOOL_S = '#d8ccb0';
 
 /** Посох-бумеранг: летит через кошару и возвращается в руку. Низкий — перепрыгнуть, высокий — не прыгать. */
 export class Crook extends Entity {
@@ -711,6 +655,7 @@ export class TossedSheep extends Entity {
     s.y = this.floor - s.h;
     s.homeX = s.x;
     s.squash = 1;
+    s.fluffy = true;
     s.facing = this.vx > 0 ? 1 : -1;
     const flock = p.ents.filter((e) => e instanceof Sheep && !e.dead);
     if (flock.length >= 3) {

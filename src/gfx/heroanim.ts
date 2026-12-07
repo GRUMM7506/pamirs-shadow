@@ -28,8 +28,11 @@ export interface HeroHost {
   time: number;
   parts: Particles;
   scarf: Ribbon;
-  zone: { rock: readonly string[] };
+  zone: { id: string; rock: readonly string[] };
   lightLayer: { darkness: number };
+  /** Низовой туман комнаты и уровень пола под ним. */
+  atmos: { fog: unknown };
+  floorY: number;
   wind(): number;
   attackBox(a: NonNullable<HeroHost['attack']>): { x: number; y: number; w: number; h: number };
 }
@@ -39,7 +42,8 @@ const TRAIL = 12;
 const RUN = Array.from({ length: 10 }, (_, i) => `hero_run${i}`);
 const HOOK = Array.from({ length: 7 }, (_, i) => `hero_hook${i}`);
 const LAMP = Array.from({ length: 7 }, (_, i) => `chirog${i}`);
-const ATK = [1, 2, 3].map((n) => [0, 1, 2, 3].map((k) => [`hero_atk${n}_${k}`, `hero_atk${n}_${k}_air`]));
+const ATK = [1, 2, 3].map((n) => [0, 1, 2, 3].map((k) => [`hero_atk${n}_${k}`, `hero_atk${n}_${k}_air`, `hero_atk${n}_${k}_swim`]));
+const PARRY = [0, 1].map((k) => [`hero_parry${k}`, `hero_parry${k}_air`, `hero_parry${k}_swim`]);
 const TAU = Math.PI * 2;
 /** Путь за полный цикл бега (два шага), px. */
 const STRIDE = 50;
@@ -75,6 +79,17 @@ export class HeroView {
   private takeoffT = 0;
   private swimT = 0;
   private fallT = 0;
+  private parryT = 0;
+  private standT = 0;
+  /** Чем нарисован герой в последний раз — для прохода читаемости поверх тумана. */
+  private rsx = 1;
+  private rsy = 1;
+  private ralpha = 1;
+  private rwhite = false;
+  /** Свет чароға в тоне зоны: ореол и ядро (в Хисоре — к красному). */
+  private glowZone: unknown = null;
+  private glowOuter = '#ffb347';
+  private glowCore = '#fff3c4';
   // чароғ: маятник
   private la = 0;
   private lv = 0;
@@ -90,6 +105,8 @@ export class HeroView {
   private gflip = new Uint8Array(TRAIL);
   private gi = 0;
   private trailOn = 0;
+  /** Сколько ещё шагов в кольце могут лежать послеобразы (0 — кольцо пустое, рисовать нечего). */
+  private trailLive = 0;
   private rng = new Rng(9137);
   private tip: [number, number] = [0, 0];
   /** Какую анимацию логики видели на последнем шаге. */
@@ -155,6 +172,8 @@ export class HeroView {
       this.kickT = 0;
       this.climbT = 0;
     }
+    if (this.seen === 'hero_sit' && an !== 'hero_sit') this.standT = 27;
+    if (this.standT > 0 && (!ground || Math.abs(vx) > 0.6 || atk || p.state !== 'normal')) this.standT = 0;
     if (p.state === 'dash' && this.prevState !== 'dash') this.dashBurst(h);
     if (!this.prevGround && ground && this.prevVy > 4.6 && p.state !== 'dead') this.landPuff(h);
 
@@ -173,11 +192,14 @@ export class HeroView {
       f = this.idleFrame();
     }
     else if (p.state === 'hurt' && p.stateT < 14) f = this.play('hero_hurt', p.stateT);
-    else if (this.flipT > 0 && !(atk && atk.dir !== 'down')) {
+    else if (this.parryT > 0 && p.state !== 'hurt') {
+      f = this.fr(PARRY[this.parryT > 7 ? 0 : 1]![p.inWater && !p.wading ? 2 : ground ? 0 : 1]!);
+      if (atk) flip = atk.facing < 0;
+    } else if (this.flipT > 0 && !(atk && atk.dir !== 'down')) {
       f = this.play('hero_flip', 16 - this.flipT);
       flip = this.flipDir < 0;
     } else if (atk && atkPose) {
-      f = this.attackFrame(atk, ground);
+      f = this.attackFrame(atk, ground ? 0 : p.inWater && !p.wading ? 2 : 1);
       flip = atk.facing < 0;
     } else if (an === 'hero_cast') f = this.play('hero_cast', p.animT);
     else if (p.state === 'dash') {
@@ -235,7 +257,8 @@ export class HeroView {
         if (idx !== this.lastRunIdx && (idx === 0 || idx === 5) && sp > 1.5) this.stepDust(h);
         this.lastRunIdx = idx;
       }
-    } else if (an === 'hero_look_up') f = this.fr('hero_look_up');
+    } else if (this.standT > 0) f = this.play('hero_standup', 27 - this.standT);
+    else if (an === 'hero_look_up') f = this.fr('hero_look_up');
     else if (Math.abs(vx) > 0.5 && p.state === 'normal') {
       f = this.fr(Math.abs(vx) > 1.3 ? 'hero_brake0' : 'hero_brake1');
       if (Math.abs(vx) > 1.3 && h.time % 2 === 0) this.skidDust(h, p.facing);
@@ -252,6 +275,8 @@ export class HeroView {
     if (this.kickT > 0) this.kickT--;
     if (this.climbT > 0) this.climbT--;
     if (this.takeoffT > 0) this.takeoffT--;
+    if (this.parryT > 0) this.parryT--;
+    if (this.standT > 0) this.standT--;
     if (an !== 'hero_swim') this.swimT = 0;
 
     this.frame = f;
@@ -289,14 +314,29 @@ export class HeroView {
     this.prevState = p.state;
   }
 
-  private attackFrame(atk: NonNullable<HeroHost['attack']>, ground: boolean): Frame {
+  /**
+   * Снаряд отбит ударом (зовёт снаряд, (x, y) — где он сейчас): жест ладонью, а искры веером
+   * от снаряда в сторону его нового полёта — вспышка у снаряда, а не на лице героя.
+   */
+  deflect(h: HeroHost, x: number, y: number): void {
+    this.parryT = 12;
+    const away = x >= h.player.cx ? 1 : -1;
+    const r = this.rng;
+    for (let i = 0; i < 5; i++) {
+      const a = r.range(-0.9, 0.9) + (away < 0 ? Math.PI : 0);
+      const v = r.range(1.2, 2.6);
+      h.parts.spawn(x + away * 2, y, Math.cos(a) * v, Math.sin(a) * v - 0.3, r.range(8, 14), i % 2 ? '#fff3c4' : '#ffffff', 1, 0.05, PK.GLOW, 0.88);
+    }
+  }
+
+  private attackFrame(atk: NonNullable<HeroHost['attack']>, env: 0 | 1 | 2): Frame {
     const t = atk.t;
     if (atk.kind === 'thrust') return this.fr(t < 6 ? 'hero_thrust0' : 'hero_thrust1');
     if (atk.dir === 'up') return this.fr(t <= 1 ? 'hero_atkup_0' : t <= 8 ? 'hero_atkup_1' : 'hero_atkup_2');
     if (atk.dir === 'down') return this.fr(t <= 1 ? 'hero_atkdown_0' : t <= 10 ? 'hero_atkdown_1' : 'hero_atkdown_2');
     const n = atk.kind === 'heavy' ? 3 : atk.combo + 1;
     const k = t <= (atk.kind === 'heavy' ? 2 : 1) ? 0 : t <= 3 ? 1 : t <= 8 ? 2 : 3;
-    return this.fr(ATK[n - 1]![k]![ground ? 0 : 1]!);
+    return this.fr(ATK[n - 1]![k]![env]!);
   }
 
   private idleFrame(): Frame {
@@ -373,6 +413,8 @@ export class HeroView {
     this.gx[this.gi] = p.cx;
     this.gy[this.gi] = p.bottom;
     this.gf[this.gi] = this.trailOn > 0 ? this.frame : null;
+    if (this.trailOn > 0) this.trailLive = TRAIL;
+    else if (this.trailLive > 0) this.trailLive--;
     this.gflip[this.gi] = this.flip ? 1 : 0;
     // скоростные штрихи за спиной в рывке
     if (p.state === 'dash' && !p.dashUp) {
@@ -436,8 +478,31 @@ export class HeroView {
     this.renderTrail(ctx, camX, camY);
     if (alpha < 1) ctx.globalAlpha = alpha;
     h.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline, white ? '#ffffff' : SCARF.accent);
-    drawFrame(ctx, f, x, y, this.flip, white, p.squashX * this.sx, p.squashY * this.sy);
-    this.renderLamp(ctx, x, y, a, white, p.squashY * this.sy);
+    this.rsx = p.squashX * this.sx;
+    this.rsy = p.squashY * this.sy;
+    this.ralpha = alpha;
+    this.rwhite = white;
+    drawFrame(ctx, f, x, y, this.flip, white, this.rsx, this.rsy);
+    this.renderLamp(ctx, x, y, a, white, this.rsy);
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Читаемость: низовой туман и темнота ложатся на героя поверх спрайта. Здесь, уже после них,
+   * герой проступает снова — частично, чтобы остаться в воздухе комнаты, но не потеряться в нём.
+   */
+  private renderLift(ctx: CanvasRenderingContext2D, h: HeroHost, a: number): void {
+    const p = h.player;
+    const f = this.frame;
+    if (!f || this.rwhite || p.inWater || p.state === 'dead') return;
+    let k = h.lightLayer.darkness * 0.22;
+    if (h.atmos.fog && h.floorY > 0) k = Math.max(k, Math.min(1, Math.max(0, (p.bottom - h.floorY + 60) / 18)) * 0.58);
+    if (k < 0.04) return;
+    ctx.globalAlpha = k * this.ralpha;
+    // шарф тоже: иначе розовая лента остаётся в тумане, а тело уже проступило
+    h.scarf.renderFlat(ctx, SCARF.color);
+    drawFrame(ctx, f, this.rx, this.ry, this.flip, false, this.rsx, this.rsy);
+    this.renderLamp(ctx, this.rx, this.ry, a, false, this.rsy);
     ctx.globalAlpha = 1;
   }
 
@@ -474,6 +539,7 @@ export class HeroView {
   }
 
   private renderTrail(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    if (this.trailLive === 0) return;
     const t = heroTint();
     if (!t) return;
     for (let k = 8; k >= 2; k -= 2) {
@@ -514,8 +580,10 @@ export class HeroView {
 
   /** Ореол пламени чароға поверх света: в темноте лампа светится сама. */
   renderGlow(ctx: CanvasRenderingContext2D, h: HeroHost, a: number): void {
+    if (this.hidden) return;
+    this.renderLift(ctx, h, a);
     const m = this.meta;
-    if (!m || !m.lamp || this.hidden) return;
+    if (!m || !m.lamp) return;
     const x = this.rx;
     const y = this.ry;
     const p = h.player;
@@ -531,10 +599,67 @@ export class HeroView {
     const dk = Math.min(1, h.lightLayer.darkness * 1.3);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = (h.lighting ? 0.6 : 0.16 + 0.34 * dk) * fl * dying;
-    drawGlow(ctx, '#ffb347', fx, fy, (h.lighting ? 13 : 6 + 4 * dk) * fl);
+    if (this.glowZone !== h.zone) {
+      this.glowZone = h.zone;
+      const red = h.zone.id === 'hisor';
+      this.glowOuter = red ? '#ff6a3c' : '#ffb347';
+      this.glowCore = red ? '#ffd2b0' : '#fff3c4';
+    }
+    drawGlow(ctx, this.glowOuter, fx, fy, (h.lighting ? 13 : 6 + 4 * dk) * fl);
     ctx.globalAlpha = (0.45 + 0.4 * dk) * fl * dying;
-    drawGlow(ctx, '#fff3c4', fx, fy, 2.2);
+    drawGlow(ctx, this.glowCore, fx, fy, 2.2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+  }
+}
+
+/**
+ * Призрак рекорда — теми же кадрами, что и герой. В записи только позиция и анимация логики
+ * раз в 10 кадров, поэтому вид досчитывается по ходу: фаза бега — по пройденному пути,
+ * подъём-апекс-падение — по скорости между отсчётами, покой — с дыханием.
+ */
+export class GhostView {
+  private px = 0;
+  private py = 0;
+  private vy = 0;
+  private ph = 0;
+  private t = 0;
+  private anim = '';
+  private time = -1;
+  private last: Frame | null = null;
+
+  /** Кадр призрака на игровое время time (в паузе и между шагами логики — тот же). */
+  frame(anim: string, x: number, y: number, time: number): Frame {
+    if (time === this.time && this.last) return this.last;
+    this.time = time;
+    return (this.last = this.pick(anim, x, y));
+  }
+
+  private pick(anim: string, x: number, y: number): Frame {
+    const at = getAtlas();
+    let dx = x - this.px;
+    let dy = y - this.py;
+    // скачок (смена комнаты, опорная точка) — не скорость
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 16) dx = dy = 0;
+    this.px = x;
+    this.py = y;
+    this.vy += (dy - this.vy) * 0.5;
+    if (anim !== this.anim) {
+      this.anim = anim;
+      this.t = 0;
+    } else this.t++;
+    const vy = this.vy;
+    if (anim === 'hero_run') {
+      this.ph = (this.ph + (Math.abs(dx) / STRIDE) * TAU) % TAU;
+      return at.get(Math.abs(dx) < 1.2 ? (this.ph < Math.PI ? 'hero_runstart0' : 'hero_runstart1') : RUN[Math.floor((this.ph / TAU) * 10) % 10]!);
+    }
+    if (anim === 'hero_jump' || anim === 'hero_apex' || anim === 'hero_fall')
+      return at.get(vy < -2.6 ? 'hero_rise0' : vy < -1 ? 'hero_rise1' : vy < 0.8 ? 'hero_apex0' : vy < 2.2 ? 'hero_apex1' : vy > MOVE.maxFall + 0.5 ? 'hero_fastfall' : 'hero_fall1');
+    if (anim === 'hero_swim') {
+      const s = at.anims.get(Math.abs(dx) + Math.abs(dy) > 0.7 ? 'hero_swim' : 'hero_tread');
+      if (s) return animFrame(s, this.t);
+    }
+    const a = at.anims.get(anim) ?? at.anims.get('hero_idle');
+    return a ? animFrame(a, this.t) : at.get(anim);
   }
 }

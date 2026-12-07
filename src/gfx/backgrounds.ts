@@ -34,7 +34,9 @@ import {
   rays,
   smoke,
   soar,
+  storm,
   traffic,
+  whiteout,
   windows,
   wrapImg,
   type Board,
@@ -43,7 +45,7 @@ import {
 } from './bgfx';
 import { makeCanvas, mix, rgba } from './canvas';
 import { drawText } from './font';
-import { bakeScale, snap } from './hd';
+import { bakeScale, HD, snap } from './hd';
 import { drawGlow } from './light';
 
 export interface BgLayer {
@@ -85,7 +87,22 @@ export interface Background {
   fx: FxDraw[][];
   /** Масштаб, в котором запечены слои. */
   k: number;
+  /** Притушить фон под игровым слоем: цвет и сила (яркий неон не должен спорить с героем и врагами). */
+  dim: [string, number];
 }
+
+/** Насколько фон уходит назад в игре (в меню — нет): там, где он ярче всего, — сильнее. */
+const DIM: Partial<Record<ZoneId, [string, number]>> = {
+  city: ['#0c0620', 0.24],
+  caves: ['#04020c', 0.12],
+  hisor: ['#0c0408', 0.14],
+  lake: ['#04101a', 0.08],
+  pamir: ['#060a1c', 0.08],
+  varzob: ['#0a1420', 0.06],
+  asht: ['#1a1408', 0.06],
+  tugai: ['#141008', 0.06],
+  ruins: ['#140c08', 0.06],
+};
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -262,13 +279,23 @@ function bakeSky(o: SkyOpts, seed: number): { canvas: HTMLCanvasElement; stars: 
   ctx.globalCompositeOperation = 'source-over';
   // звёзды: мелкие запекаются, крупные мерцают в кадре; цвет — от голубых до тёплых
   const tw: number[] = [];
+  // на 1× мерцает только половина крупных звёзд, остальные запекаются: меньше вызовов в кадре
+  const cheap = bakeScale() < 2;
+  let twn = 0;
   for (let i = 0; i < o.stars; i++) {
     const x = rng.range(0, VIEW_W);
     const y = rng.range(0, VIEW_H * o.starsTo);
     const fade = 1 - Math.pow(y / (VIEW_H * o.starsTo), 2) * 0.85;
     const b = rng.next();
     if (b > 0.93 && tw.length < 4 * 48) {
-      tw.push(x, y, rng.range(0, 6.28), b > 0.985 ? 1.1 : 0.7);
+      const ph = rng.range(0, 6.28);
+      const sz = b > 0.985 ? 1.1 : 0.7;
+      if (!cheap || twn++ % 2 === 0 || sz > 1) {
+        tw.push(x, y, ph, sz);
+        continue;
+      }
+      ctx.fillStyle = rgba(o.starColor, 0.7 * fade);
+      ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
       continue;
     }
     const hue = rng.next();
@@ -1559,6 +1586,8 @@ function build(zid: ZoneId): Background {
         seed,
       );
       F(-1, lightning({ seed: seed + 4, period: 900, y: 40, color: '#c890ff', a: 0.4 }));
+      // гроза волнами: небо вспыхивает за хребтом и высотками
+      F(-1, storm('city', '#7a64d8', '#f4ecff'));
       // Гиссарский хребет за городом: снег в лунном свете
       L(ridgeLayer({ seed, h: 150, scale: 1, base: 62, amp: 44, cells: 5, ridged: 0.7, top: '#2a1658', bottom: '#5a2070', snow: { color: '#7a64b8', line: 0.45, shade: '#3a2478' }, facet: { color: '#12072e', a: 0.45 }, rim: { color: '#c890ff', a: 0.25 } }), 1, 0.03, 0.02, 84, '#5a2070', 0.5);
       // дальние кварталы с телебашней и высотками
@@ -1591,7 +1620,7 @@ function build(zid: ZoneId): Background {
       });
       F(l2, windows(mid.wins, ['#ffd27a', '#ffb060', '#ffe9b0'], seed + 2));
       F(l2, boards(bl));
-      F(l2, rainVeil(bakeRainVeil('#a8a0e8', seed + 9), 0.32, 3.2));
+      F(l2, rainVeil(bakeRainVeil('#a8a0e8', seed + 9), 0.32, 3.2, 'city'));
       // ближние крыши
       const near = cityLayer({ seed: seed + 3, h: 200, scale: BAKE, base: 150, minW: 40, maxW: 80, minH: 34, maxH: 96, gap: 22, top: '#0c0520', bottom: '#210c3a', windows: 0.3, winA: 1, signs: 0.6, detail: true, layer: layers.length, strips: 0.25 }, blinks);
       const l3 = L(near.c, BAKE, 0.42, 0.18, 150, '#210c3a');
@@ -1821,7 +1850,10 @@ function build(zid: ZoneId): Background {
         }
         ctx.globalAlpha = 1;
       });
-      L(ridgeLayer({ seed: seed + 1, h: 200, scale: BAKE, base: 92, amp: 66, cells: 5, ridged: 0.9, top: '#28366a', bottom: '#5068a0', facet: { color: '#0c1236', a: 0.6 }, snow: { color: '#e8f0ff', line: 0.2, shade: '#7a90d0' }, strata: { light: '#b8c8f0', dark: '#0c1236', a: 0.16, n: 2 }, haze: { color: '#6880b8', a: 0.4, from: 110 } }), BAKE, 0.08, 0.04, 72, '#5068a0', 0.5);
+      // в метель дальние хребты тонут в белой мгле, ближние — меньше
+      F(l0, whiteout('pamir', '#b8c8e4', 0.55));
+      const l1p = L(ridgeLayer({ seed: seed + 1, h: 200, scale: BAKE, base: 92, amp: 66, cells: 5, ridged: 0.9, top: '#28366a', bottom: '#5068a0', facet: { color: '#0c1236', a: 0.6 }, snow: { color: '#e8f0ff', line: 0.2, shade: '#7a90d0' }, strata: { light: '#b8c8f0', dark: '#0c1236', a: 0.16, n: 2 }, haze: { color: '#6880b8', a: 0.4, from: 110 } }), BAKE, 0.08, 0.04, 72, '#5068a0', 0.5);
+      F(l1p, whiteout('pamir', '#aabcdc', 0.35));
       L(ridgeLayer({ seed: seed + 2, h: 170, scale: BAKE, base: 74, amp: 44, cells: 6, ridged: 0.8, top: '#182450', bottom: '#30467c', facet: { color: '#060a26', a: 0.55 }, snow: { color: '#d0dcf8', line: 0.15, shade: '#6078b8' }, rim: { color: '#c8dcff', a: 0.2 } }), BAKE, 0.18, 0.09, 124, '#30467c', 0.4);
       L(ridgeLayer({ seed: seed + 3, h: 120, scale: BAKE, base: 50, amp: 26, cells: 8, ridged: 0.6, top: '#0c1430', bottom: '#162248', facet: { color: '#03051a', a: 0.5 }, snow: { color: '#b0c0e8', line: 0.3, shade: '#5068a8' } }), BAKE, 0.36, 0.17, 196, '#162248');
       mist = mistTex('#c8d8ff');
@@ -1910,26 +1942,26 @@ function build(zid: ZoneId): Background {
       sky = bakeSky(
         {
           stops: [
-            [0, '#0a0410'],
-            [0.36, '#2a0a1e'],
-            [0.64, '#7a1826'],
-            [0.86, '#d8482a'],
-            [1, '#ffa040'],
+            [0, '#08040f'],
+            [0.36, '#221030'],
+            [0.64, '#5e1a30'],
+            [0.86, '#b84a30'],
+            [1, '#f0943c'],
           ],
           stars: 50,
           starsTo: 0.3,
           starColor: '#ffd0c0',
           moon: { x: 112, y: 62, r: 15, color: '#ff8a5a', halo: 1.4 },
-          glow: [{ color: '#ff5a2a', y: 240, a: 0.42, rx: 460, ry: 100 }],
-          bands: { color: '#1a0612', y: 60, h: 110, a: 0.75, seed: seed + 1 },
+          glow: [{ color: '#ff6a2a', y: 240, a: 0.34, rx: 460, ry: 100 }],
+          bands: { color: '#160818', y: 60, h: 110, a: 0.75, seed: seed + 1 },
         },
         seed,
       );
       F(-1, soar({ seed: 3, x: 300, y: 80, rx: 80, ry: 22, speed: 0.009, size: 3, color: '#12040a', a: 0.8, par: 0.04 }));
       F(-1, soar({ seed: 7, x: 330, y: 96, rx: 60, ry: 18, speed: -0.011, size: 2.6, color: '#12040a', a: 0.75, par: 0.04 }));
-      L(ridgeLayer({ seed, h: 150, scale: 1, base: 64, amp: 40, cells: 4, ridged: 0.6, top: '#58142a', bottom: '#b03a2a', facet: { color: '#2a0616', a: 0.5, dir: -1 }, strata: { light: '#ff8a5a', dark: '#2a0616', a: 0.12, n: 1 }, haze: { color: '#ff7a3a', a: 0.5, from: 70 } }), 1, 0.03, 0.02, 100, '#b03a2a', 0.5);
-      const fort = fortressLayer(seed + 1, 210, BAKE, 140, '#1e0610', '#3a0c14', blinks, layers.length);
-      const lf = L(fort.c, BAKE, 0.14, 0.07, 78, '#3a0c14', 0.22);
+      L(ridgeLayer({ seed, h: 150, scale: 1, base: 64, amp: 40, cells: 4, ridged: 0.6, top: '#4a1a34', bottom: '#94402e', facet: { color: '#220818', a: 0.5, dir: -1 }, strata: { light: '#ff9a6a', dark: '#220818', a: 0.12, n: 1 }, haze: { color: '#d8704a', a: 0.5, from: 70 } }), 1, 0.03, 0.02, 100, '#94402e', 0.5);
+      const fort = fortressLayer(seed + 1, 210, BAKE, 140, '#1a0814', '#32101c', blinks, layers.length);
+      const lf = L(fort.c, BAKE, 0.14, 0.07, 78, '#32101c', 0.22);
       const sm: number[] = [];
       fort.fires.forEach(([x, y], i) => {
         if (i % 2 === 0) sm.push(x, y - 18, 0.7 + (i % 3) * 0.15);
@@ -1937,15 +1969,15 @@ function build(zid: ZoneId): Background {
       F(lf, smoke(new Float32Array(sm), bakePlume('#6a3030', seed), 0.45));
       F(lf, flags(new Float32Array(fort.tops.flat()), '#7a1020'));
       F(lf, motes({ seed: seed + 5, n: 26, colors: ['#ffb060', '#ff7a3a'], par: 0.14, rise: 0.25, glow: 8, a: 0.6 }));
-      L(ridgeLayer({ seed: seed + 2, h: 120, scale: BAKE, base: 46, amp: 22, cells: 6, ridged: 0.3, top: '#14040c', bottom: '#2a0a12', trees: { kind: 'poplar', n: 26, size: 28, color: '#10030a' }, rim: { color: '#ff7a4a', a: 0.14 } }), BAKE, 0.34, 0.16, 196, '#2a0a12');
-      mist = mistTex('#d04a34');
-      clouds = litClouds(seed + 8, '#16040e', '#c8402a', 50, 8, 0.4, true);
+      L(ridgeLayer({ seed: seed + 2, h: 120, scale: BAKE, base: 46, amp: 22, cells: 6, ridged: 0.3, top: '#12040e', bottom: '#260a16', trees: { kind: 'poplar', n: 26, size: 28, color: '#0e030a' }, rim: { color: '#ff8a5a', a: 0.14 } }), BAKE, 0.34, 0.16, 196, '#260a16');
+      mist = mistTex('#a84c44');
+      clouds = litClouds(seed + 8, '#160614', '#c0583a', 50, 8, 0.4, true);
       cloudY = 30;
       cloudAlpha = 0.75;
       starColor = '#ffd8c8';
     }
   }
-  return { sky: sky.canvas, layers, mist, clouds, cloudY, cloudAlpha, stars: sky.stars, starColor, blinks, fx, k: BAKE };
+  return { sky: sky.canvas, layers, mist, clouds, cloudY, cloudAlpha, stars: sky.stars, starColor, blinks, fx, k: BAKE, dim: DIM[zid] ?? ['#000000', 0] };
 }
 
 export function getBackground(zid: ZoneId): Background {
@@ -1963,14 +1995,19 @@ export function getBackground(zid: ZoneId): Background {
   return bg;
 }
 
-/** Нарисовать фон. camUp отсчитывается от низа комнаты (0 — камера у пола). */
-export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: number, time: number): void {
+/**
+ * Нарисовать фон. camUp отсчитывается от низа комнаты (0 — камера у пола).
+ * inPlay — фон под игрой: он чуть притушен, чтобы герой и враги читались (в меню — во всю силу).
+ */
+export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: number, time: number, inPlay = false): void {
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(bg.sky, 0, 0, VIEW_W, VIEW_H);
   // мерцание крупных звёзд
   const st = bg.stars;
   if (st.length) {
     ctx.fillStyle = bg.starColor;
+    // лучики в полпикселя на 1× почти не видны — там их не рисуем
+    const rays = HD.s >= 2;
     for (let i = 0; i < st.length; i += 4) {
       const tw = 0.55 + 0.45 * Math.sin(time * 0.045 + st[i + 2]!);
       const s = st[i + 3]!;
@@ -1978,7 +2015,7 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
       const y = st[i + 1]!;
       ctx.globalAlpha = tw;
       ctx.fillRect(x - s / 2, y - s / 2, s, s);
-      if (s > 1) {
+      if (s > 1 && rays) {
         // лучики у самых ярких
         ctx.globalAlpha = tw * 0.4;
         ctx.fillRect(x - 2.5, y - 0.25, 5, 0.5);
@@ -2030,6 +2067,12 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
       wrapImg(ctx, bg.mist, camX * (l.fx + 0.03) + time * (0.05 + i * 0.03), my, 720, 74);
       ctx.globalAlpha = 1;
     }
+  }
+  if (inPlay && bg.dim[1] > 0) {
+    ctx.globalAlpha = bg.dim[1];
+    ctx.fillStyle = bg.dim[0];
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.globalAlpha = 1;
   }
   ctx.imageSmoothingEnabled = false;
 }

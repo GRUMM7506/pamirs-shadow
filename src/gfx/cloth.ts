@@ -58,7 +58,8 @@ export class Ribbon {
     for (let i = 1; i < n; i++) {
       const k = i / (n - 1);
       const vx = (x[i]! - px[i]!) * 0.86;
-      const vy = (y[i]! - py[i]!) * 0.86;
+      // вверх лента сама не летит: рывок узла (приземлился, встал) иначе подбрасывает её выше головы
+      const vy = Math.max(-0.9, (y[i]! - py[i]!) * 0.86);
       px[i] = x[i]!;
       py[i] = y[i]!;
       // лёгкая ткань: слабая тяжесть, ветер и постоянное трепетание
@@ -101,6 +102,13 @@ export class Ribbon {
     ctx.fillStyle = color;
     ctx.fill();
     if (accent) this.bands(ctx, accent);
+  }
+
+  /** Та же лента одним цветом по точкам последнего render (повторный проход поверх тумана). */
+  renderFlat(ctx: CanvasRenderingContext2D, color: string): void {
+    this.shape(ctx, 0, 0);
+    ctx.fillStyle = color;
+    ctx.fill();
   }
 
   /** Поперечные полосы атласа на нескольких узлах. */

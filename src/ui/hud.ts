@@ -302,7 +302,8 @@ export function hudLayout(p: Play): void {
   }
   if (ach.cur && !p.bossIntro) {
     L.achW = Math.max(textWidth(ach.cur), textWidth('Достижение')) + 34;
-    const top = laneBottom ? laneBottom + 3 : L.laneTop - 6;
+    // под полосой стража наверху (телефон) — с зазором от камней фаз, а не вплотную
+    const top = laneBottom ? laneBottom + 3 : bossBar && L.bossTop ? L.laneTop + 4 : L.laneTop - 6;
     const fits = L.laneR - L.laneL >= L.achW;
     L.achX = Math.round(fits ? Math.max(L.laneL, Math.min(L.laneR - L.achW, VIEW_W / 2 - L.achW / 2)) : VIEW_W / 2 - L.achW / 2);
     L.achY = fits || laneBottom ? top : L.below;

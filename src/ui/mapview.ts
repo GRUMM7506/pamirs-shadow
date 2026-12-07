@@ -19,6 +19,7 @@ import { sound } from '../audio/sound';
 import { drawHints, drawPanel, K } from './kit';
 import { DIM, drawIcon, type IconName } from './icons';
 import { addTap } from './taps';
+import { whereNext } from './wherenext';
 
 /** Размер клетки мира на карте при обычном масштабе. */
 const CW = 23;
@@ -119,8 +120,100 @@ export function fitCam(r: MapRect, p: Play): { cw: number; ch: number; cam: MapC
   }
   const cols = x1 - x0 + 1.2;
   const rows = y1 - y0 + 1.6;
-  const k = Math.min(r.w / (cols * CW), r.h / (rows * CH), 2);
+  // мало комнат — не раздувать: обзор чуть крупнее «родного» масштаба, крупно — по Enter
+  const k = Math.min(r.w / (cols * CW), r.h / (rows * CH), 1.4);
   return { cw: CW * k, ch: CH * k, cam: { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 + 0.15, z: 1 } };
+}
+
+/** Цель «куда идти»: над комнатой мерцает золотой ромб, а если она за краем — стрелка к ней. */
+export function drawGoal(
+  ctx: CanvasRenderingContext2D,
+  p: Play,
+  r: MapRect,
+  v: { ox: number; oy: number; cw: number; ch: number },
+  time: number,
+  /** Занятый угол (тач-крестовина): цель под ним считается «за краем», стрелка его обходит. */
+  avoid?: MapRect,
+): void {
+  const g = whereNext(p.save);
+  if (!g.room) return;
+  const d = roomInfos().get(g.room)?.def;
+  if (!d) return;
+  const gx = v.ox + (d.x + d.w / 2) * v.cw;
+  const gy = v.oy + (d.y + d.h / 2) * v.ch;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 0.12);
+  const m = 12;
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  const under = (x: number, y: number, pad: number): boolean =>
+    !!avoid && x > avoid.x - pad && x < avoid.x + avoid.w + pad && y > avoid.y - pad && y < avoid.y + avoid.h + pad;
+  if (gx > r.x + m && gx < r.x + r.w - m && gy > r.y + m && gy < r.y + r.h - m && !under(gx, gy, 4)) {
+    ctx.globalAlpha = 0.3 + 0.3 * pulse;
+    drawGlow(ctx, '#ffc14a', gx, gy, 16);
+    ctx.globalAlpha = 1 - pulse * 0.6;
+    ctx.strokeStyle = K.sel;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 5 + pulse * 5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const y = Math.round(gy - 9 - pulse * 2);
+    const x = Math.round(gx);
+    ctx.fillStyle = K.ink;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x + 5, y);
+    ctx.lineTo(x, y + 5);
+    ctx.lineTo(x - 5, y);
+    ctx.fill();
+    ctx.fillStyle = K.sel;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 3);
+    ctx.lineTo(x + 3, y);
+    ctx.lineTo(x, y + 3);
+    ctx.lineTo(x - 3, y);
+    ctx.fill();
+    ctx.fillStyle = '#fff6d0';
+    ctx.fillRect(x - 1, y - 1, 1, 1);
+    return;
+  }
+  // за краем: стрелка на кромке в сторону цели
+  const dx = gx - cx;
+  const dy = gy - cy;
+  const k = Math.min((r.w / 2 - m) / Math.max(1e-6, Math.abs(dx)), (r.h / 2 - m) / Math.max(1e-6, Math.abs(dy)));
+  let ex = cx + dx * k;
+  let ey = cy + dy * k;
+  if (avoid && under(ex, ey, 10)) {
+    // уводим стрелку из-под крестовины: вверх по правой кромке или влево по нижней — что ближе
+    const up = ey - (avoid.y - 12);
+    const left = ex - (avoid.x - 12);
+    if (up < left) ey = avoid.y - 12;
+    else ex = avoid.x - 12;
+  }
+  const ang = Math.atan2(gy - ey, gx - ex);
+  const ax = ex + Math.cos(ang) * pulse * 3;
+  const ay = ey + Math.sin(ang) * pulse * 3;
+  ctx.globalAlpha = 0.35;
+  drawGlow(ctx, '#ffc14a', ax, ay, 12);
+  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(ang);
+  ctx.fillStyle = K.ink;
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.lineTo(-5, -7);
+  ctx.lineTo(-2, 0);
+  ctx.lineTo(-5, 7);
+  ctx.fill();
+  ctx.fillStyle = K.sel;
+  ctx.beginPath();
+  ctx.moveTo(6, 0);
+  ctx.lineTo(-3, -5);
+  ctx.lineTo(-1, 0);
+  ctx.lineTo(-3, 5);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Позиция героя в клетках мира. */
@@ -304,6 +397,9 @@ function zoneLabels(ctx: CanvasRenderingContext2D, p: Play, r: MapRect, ox: numb
 }
 
 const AREA: MapRect = { x: 16, y: 24, w: VIEW_W - 32, h: 178 };
+/** Тач-крестовина карты: центр в 26 px от правого нижнего угла, кнопки ±19, радиус 8. */
+const PAD_C = 26;
+const PAD_BOX: MapRect = { x: AREA.x + AREA.w - PAD_C - 28, y: AREA.y + AREA.h - PAD_C - 28, w: PAD_C + 28, h: PAD_C + 28 };
 
 export class MapView implements Modal {
   done = false;
@@ -374,7 +470,8 @@ export class MapView implements Modal {
     ctx.drawImage(mapPaper(), 0, 0);
     ctx.globalAlpha = 1;
     ctx.restore();
-    drawWorldMap(ctx, p, AREA, this.cw, this.ch, this.cam, this.t);
+    const v = drawWorldMap(ctx, p, AREA, this.cw, this.ch, this.cam, this.t);
+    drawGoal(ctx, p, AREA, v, this.t, p.input.device === 'touch' ? PAD_BOX : undefined);
     ctx.globalAlpha = 0.55;
     ctx.drawImage(compass(), AREA.x + AREA.w - 26, AREA.y + 4);
     ctx.globalAlpha = 1;
@@ -454,8 +551,8 @@ export class MapView implements Modal {
   }
   /** Тач: крестовина двигает приближенную карту, кнопка в центре — масштаб. */
   private touchPad(ctx: CanvasRenderingContext2D): void {
-    const cx = AREA.x + AREA.w - 26;
-    const cy = AREA.y + AREA.h - 26;
+    const cx = AREA.x + AREA.w - PAD_C;
+    const cy = AREA.y + AREA.h - PAD_C;
     const btn = (x: number, y: number, label: string, sel: boolean, on: boolean): void => {
       ctx.globalAlpha = on ? 0.85 : 0.35;
       ctx.fillStyle = 'rgba(13,7,22,0.85)';

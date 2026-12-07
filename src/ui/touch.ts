@@ -252,7 +252,26 @@ export function reserveTouch(): void {
   reserve(sx - r, VIEW_H - 50 - r, r * 2, r * 2);
 }
 
+/** То, что видно сквозь кнопки: враги, страж, жители. Только чтение — на симуляцию не влияет. */
+interface SeenEnt {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  dead: boolean;
+  enemy: boolean;
+  talking?: boolean;
+}
+interface SeenScene {
+  ents?: readonly SeenEnt[];
+  cam?: { x: number; y: number };
+}
+/** Насколько гаснет кнопка, под которой враг или житель (доля от обычной яркости). */
+const VEIL_MIN = 0.35;
+
 export class TouchControls {
+  /** Плавная «вуаль» по кнопкам и стику: 1 — как обычно, VEIL_MIN — под ней кто-то важный. */
+  private veil = new Map<string, number>();
   private stick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private held = new Map<number, Btn>();
   /** Когда кнопку нажали (для кольца-отклика) — по настоящему времени. */
@@ -265,6 +284,32 @@ export class TouchControls {
     readonly canvas: HTMLCanvasElement,
   ) {
     setLive(this);
+  }
+
+  /** Под кругом (cx, cy, r) на экране стоит враг, страж или житель? */
+  private covered(cx: number, cy: number, r: number): boolean {
+    const sc = this.game.scene as unknown as SeenScene;
+    const ents = sc.ents;
+    const cam = sc.cam;
+    if (!ents || !cam) return false;
+    for (let i = 0; i < ents.length; i++) {
+      const e = ents[i]!;
+      if (e.dead || !(e.enemy || e.talking !== undefined)) continue;
+      const x = e.x - cam.x;
+      const y = e.y - cam.y;
+      const nx = cx < x ? x : cx > x + e.w ? x + e.w : cx;
+      const ny = cy < y ? y : cy > y + e.h ? y + e.h : cy;
+      if ((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy) < r * r) return true;
+    }
+    return false;
+  }
+  /** Вуаль кнопки: плавно гаснет над врагом или жителем, нажатая — не ниже 0,7. */
+  private veilFor(id: string, cx: number, cy: number, r: number, held: boolean): number {
+    const target = this.covered(cx, cy, r) ? (held ? 0.7 : VEIL_MIN) : 1;
+    const v = this.veil.get(id) ?? 1;
+    const nv = v + (target - v) * 0.12;
+    this.veil.set(id, nv);
+    return nv;
   }
 
   /** Меню: пункты на экране или вообще не игра (титул, титры, концовка). */
@@ -433,7 +478,8 @@ export class TouchControls {
     if (!this.active || this.game.input.device !== 'touch') return;
     // заставка стража — кино: кнопки почти гаснут, чтобы не спорить с именем
     const intro = !!(this.game.scene as unknown as { bossIntro?: unknown }).bossIntro;
-    const a = this.game.settings.touchOpacity * (intro ? 0.35 : 1);
+    const a0 = this.game.settings.touchOpacity * (intro ? 0.35 : 1);
+    let a: number;
     const now = performance.now();
     ctx.save();
     ctx.imageSmoothingEnabled = true;
@@ -441,6 +487,8 @@ export class TouchControls {
     for (const b of this.buttons()) {
       const pressed = this.isHeld(b.id);
       const cv = bakeButton(b, pressed);
+      // под кнопкой враг, страж или житель — кнопка бледнеет, чтобы его было видно
+      a = menu ? a0 : a0 * this.veilFor(b.id, b.x, b.y, b.r + 2, pressed);
       if (menu) {
         // в меню «‹» сидит на углу рамки — тёмная подложка отделяет кнопку от орнамента
         ctx.globalAlpha = 0.85;
@@ -482,6 +530,7 @@ export class TouchControls {
     const sx = s ? s.ox : 60 + this.game.settings.touchOffsetX * -1;
     const sy = s ? s.oy : VIEW_H - 50;
     const r = 28 * k;
+    a = a0 * this.veilFor('stick', sx, sy, r + 2, !!s);
     const base = bakeStick(r, false);
     ctx.globalAlpha = Math.min(1, a * (s ? 1.4 : 0.7));
     ctx.drawImage(base, sx - r - 3, sy - r - 3, (r + 3) * 2, (r + 3) * 2);

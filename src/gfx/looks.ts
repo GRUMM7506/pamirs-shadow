@@ -65,6 +65,8 @@ export interface Look {
   goggles?: boolean;
   /** Капюшон: с меховой оторочкой или откинут на спину. */
   hood?: 'fur' | 'back';
+  /** Шейный платок: тёплый акцент, видный на тёмном фоне. */
+  scarf?: string;
   pencil?: boolean;
   /** Кепка козырьком назад. */
   capBack?: boolean;
@@ -86,6 +88,7 @@ export const LOOKS: Record<string, Look> = {
     boots: '#e8e3f0',
     prop: 'phone',
     back: 'thermobox',
+    scarf: '#ffc84a',
     capBack: true,
     brows: 'thick',
     bg: 'city',
@@ -220,6 +223,7 @@ export const LOOKS: Record<string, Look> = {
     pants: '#3a4024',
     boots: '#2a2014',
     prop: 'binoculars',
+    scarf: '#e8743a',
     brows: 'thick',
     wrinkles: 1,
     bg: 'reeds',

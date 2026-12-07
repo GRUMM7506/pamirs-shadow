@@ -29,9 +29,12 @@ try {
   for (const spec of ids) {
     // комната@Класс — встать рядом с первой сущностью этого класса (Lever, Gate, SavePoint…)
     if (spec.includes('@')) {
-      const [room, cls] = spec.split('@');
+      // комната@Класс+сдвиг! — встать в «сдвиг» тайлов правее; «!» — открыть её (сундучок рассыпает монеты)
+      const [room, clsOff] = spec.split('@');
+      const [cls, off] = clsOff!.replace('!', '').split('+');
+      const act = clsOff!.endsWith('!');
       await page.evaluate(`(() => { __dev.tp('${room}'); const p = __dev.play(); const e = p.ents.find((e) => e.constructor.name === '${cls}');
-        if (e) { const tx = Math.floor((e.x + e.w / 2) / 16) + 2; const ty = Math.floor((e.y + e.h - 1) / 16); __dev.tp('${room}', tx, ty); } })()`);
+        if (e) { const tx = Math.floor((e.x + e.w / 2) / 16) + ${off ?? 2}; const ty = Math.floor((e.y + e.h - 1) / 16); __dev.tp('${room}', tx, ty); if (${act}) { const q = __dev.play(); q.ents.find((e) => e.constructor.name === '${cls}')?.open?.(q); } } })()`);
     }
     const [id, at] = spec.split('@')[0]!.split(':');
     const [tx, ty] = at ? at.split(',').map(Number) : [undefined, undefined];
@@ -55,7 +58,7 @@ try {
       p.toast = null;
     });
     await page.waitForTimeout(60);
-    const path = `${dir}/${spec.replace(/[:,@]/g, '_')}${big ? '_big' : ''}.png`;
+    const path = `${dir}/${spec.replace(/[:,@!+]/g, '_')}${big ? '_big' : ''}.png`;
     if (big) {
       // экранные координаты героя → окно 240×135 логических пикселей вокруг него
       const [sx, sy] = (await page.evaluate(`(() => { const p = __dev.play(); return [p.player.cx - p.cam.x, p.player.cy - p.cam.y]; })()`)) as [number, number];

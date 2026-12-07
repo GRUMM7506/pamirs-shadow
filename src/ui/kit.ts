@@ -367,8 +367,8 @@ export function menuItem(ctx: CanvasRenderingContext2D, text: string, x: number,
   const iw = o.icon ? 14 : 0;
   const w = textWidth(text) + iw;
   const x0 = align === 'center' ? x - w / 2 : x;
-  const dx = o.dx ?? 0;
-  const dy = o.dy ?? 0;
+  const dx = Math.round(o.dx ?? 0);
+  const dy = Math.round(o.dy ?? 0);
   const a = o.alpha ?? 1;
   if (a < 1) ctx.globalAlpha = a;
   if (selected) {

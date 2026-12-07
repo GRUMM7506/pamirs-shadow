@@ -1,8 +1,9 @@
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
-import { addTap } from './taps';
+import { addTap, beginTapFrame } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
 import { applyUpdate, BUILD, checkUpdate, justUpdated, updateReady, updateSupported } from './update';
 import { VIEW_H, VIEW_W } from '../config';
+import { makeCanvas } from '../gfx/canvas';
 import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawBackground, getBackground } from '../gfx/backgrounds';
 import { sound } from '../audio/sound';
@@ -27,6 +28,34 @@ const LAST_KEY = STORE.last;
 
 /** На телефоне кнопок нет — просим коснуться экрана. */
 let appIco: HTMLCanvasElement | null = null;
+/** Тёмная колонна под главным меню (запекается на высоту): плато в середине, мягкие края. */
+const columns = new Map<number, HTMLCanvasElement>();
+function menuColumn(h: number): HTMLCanvasElement {
+  let c = columns.get(h);
+  if (c) return c;
+  const w = 330;
+  c = makeCanvas(w, h);
+  const g = c.getContext('2d')!;
+  const hx = g.createLinearGradient(0, 0, w, 0);
+  hx.addColorStop(0, 'rgba(7,4,13,0)');
+  hx.addColorStop(0.22, 'rgba(7,4,13,0.7)');
+  hx.addColorStop(0.5, 'rgba(7,4,13,0.84)');
+  hx.addColorStop(0.78, 'rgba(7,4,13,0.7)');
+  hx.addColorStop(1, 'rgba(7,4,13,0)');
+  g.fillStyle = hx;
+  g.fillRect(0, 0, w, h);
+  // края сверху и снизу тают
+  g.globalCompositeOperation = 'destination-in';
+  const vy = g.createLinearGradient(0, 0, 0, h);
+  vy.addColorStop(0, 'rgba(0,0,0,0)');
+  vy.addColorStop(0.18, 'rgba(0,0,0,1)');
+  vy.addColorStop(0.82, 'rgba(0,0,0,1)');
+  vy.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = vy;
+  g.fillRect(0, 0, w, h);
+  columns.set(h, c);
+  return c;
+}
 const appIcon = (): HTMLCanvasElement => (appIco ??= drawAppIcon(16));
 const anyKey = (): string => (matchMedia('(pointer: coarse)').matches ? 'Коснись экрана' : 'Нажми любую кнопку');
 
@@ -369,7 +398,29 @@ export class Title implements Scene {
         return [8, 0];
     }
   }
+  /** Что уже прогрето: бит 1 — меню на середине проявления, 2 — меню целиком, 4 — слоты. */
+  private warmed = 0;
+  /**
+   * Прогрев: пока на экране «нажми кнопку», меню и карточки слотов один раз рисуются под фоном.
+   * Кэши панелей, виньетки зон и шейдеры градиентов готовы заранее — первый показ меню не дёргается.
+   */
+  private warmUp(ctx: CanvasRenderingContext2D): void {
+    const bit = this.t < 23 ? 1 : this.t < 26 ? 2 : 4;
+    if (this.warmed & bit) return;
+    this.warmed |= bit;
+    const mt = this.menuT;
+    // середина проявления: полупрозрачные пункты на дробных y — у видеокарты это свои пути отрисовки
+    this.menuT = bit === 1 ? this.t - 14 : this.t - 200;
+    ctx.save();
+    if (bit !== 4) this.renderMain(ctx);
+    else this.renderSlots(ctx);
+    ctx.restore();
+    this.menuT = mt;
+    beginTapFrame();
+  }
   render(ctx: CanvasRenderingContext2D): void {
+    // прогрев — до фона: кадр затем рисуется поверх целиком, игрок прогрева не видит
+    if (this.page === 'press' && this.t >= 20 && this.warmed !== 7) this.warmUp(ctx);
     const z = ZONE_ORDER[this.zoneI]!;
     const bg = getBackground(z);
     drawBackground(ctx, bg, this.t * 0.6, 0, this.t);
@@ -416,6 +467,10 @@ export class Title implements Scene {
       case 'press': {
         const a = Math.max(0, Math.min(1, (this.t - this.introT - 90) / 30));
         const pulse = 0.55 + 0.45 * Math.sin(this.t * 0.07);
+        // подложка: приглашение не спорит с неоновыми вывесками фона
+        ctx.globalAlpha = a;
+        const pc = menuColumn(34);
+        ctx.drawImage(pc, Math.round(VIEW_W / 2 - pc.width / 2), 174);
         ctx.globalAlpha = a * pulse;
         const s = t(anyKey());
         neonText(ctx, s, VIEW_W / 2, 186, K.sel, '#ff9a5a', 0.25, 'center');
@@ -478,21 +533,18 @@ export class Title implements Scene {
     const step = items.length > 8 ? 13 : 15;
     const y0 = items.length > 9 ? 112 : 120;
     const y1 = y0 + (items.length - 1) * step + 10;
-    const col = ctx.createLinearGradient(VIEW_W / 2 - 120, 0, VIEW_W / 2 + 120, 0);
-    col.addColorStop(0, 'rgba(7,4,13,0)');
-    col.addColorStop(0.5, 'rgba(7,4,13,0.55)');
-    col.addColorStop(1, 'rgba(7,4,13,0)');
     const ma = Math.max(0, Math.min(1, (this.t - this.menuT) / 20));
     ctx.globalAlpha = ma;
-    ctx.fillStyle = col;
-    ctx.fillRect(VIEW_W / 2 - 120, y0 - 12, 240, y1 - y0 + 24);
+    // колонна-подложка: широкая и мягкая со всех сторон — неон вывесок фона уходит под неё
+    const cv = menuColumn(y1 - y0 + 44);
+    ctx.drawImage(cv, Math.round(VIEW_W / 2 - cv.width / 2), y0 - 22);
     drawDivider(ctx, VIEW_W / 2 - 70, y0 - 9, 140);
     drawDivider(ctx, VIEW_W / 2 - 70, y1 + 6, 140);
     ctx.globalAlpha = 1;
     items.forEach((it, i) => {
       const a = Math.max(0, Math.min(1, (this.t - this.menuT - 6 - i * 4) / 16));
       const e = 1 - (1 - a) ** 2;
-      menuItem(ctx, t(it), VIEW_W / 2, y0 + i * step, i === this.sel, { align: 'center', alpha: e, dy: (1 - e) * 6, color: it === 'Обновить игру' ? K.teal : undefined });
+      menuItem(ctx, t(it), VIEW_W / 2, y0 + i * step, i === this.sel, { align: 'center', alpha: e, dy: Math.round((1 - e) * 6), color: it === 'Обновить игру' ? K.teal : undefined });
     });
   }
   /** Как поставить игру значком: телефон-подсказка слева, два шага справа, что это даёт — внизу. */
@@ -753,11 +805,16 @@ export class Title implements Scene {
       drawPanel(ctx, VIEW_W / 2 - 80, 196, 160, 40, { title: t('Точно стереть?') });
       menuItem(ctx, t('Да'), VIEW_W / 2 - 34, 214, this.slotMenuSel === 0, { align: 'center', color: '#ff7aa0' });
       menuItem(ctx, t('Нет'), VIEW_W / 2 + 34, 214, this.slotMenuSel === 1, { align: 'center' });
-    } else
+    } else {
+      if (this.game.input.device !== 'touch') {
+        const hc = menuColumn(26);
+        ctx.drawImage(hc, Math.round(VIEW_W / 2 - hc.width / 2), 190);
+      }
       drawHints(ctx, this.game.input, [
         ['confirm', 'выбрать'],
         ['back', 'назад'],
       ], 198);
+    }
   }
 }
 

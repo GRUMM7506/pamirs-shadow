@@ -85,7 +85,12 @@ const BO_DORS = '#1e140e';
 const BO_COAT = '#33241a';
 const BO_COAT2 = '#4a3526';
 const BO_FAR = '#170f0a';
-const BO_RIM = '#a08a6a';
+/** Окно переворота в финале (кадры dyingT): без лучей гибели и без белого мигания. */
+const BO_ROLL0 = 20;
+const BO_ROLL1 = 46;
+const BO_RIM = '#d2b484';
+/** Под каймой: лунный отсвет на ости, чтобы хребет отделялся от тёмного леса. */
+const BO_RIM2 = '#7a6048';
 const BO_GRIZ = '#dccfb2';
 const BO_MUD = '#857048';
 const BO_MUD2 = '#ad9870';
@@ -287,7 +292,13 @@ export class Boar extends Boss {
     const floor = this.y + this.h;
     const f = this.facing;
     if (this.dyingT > 0) {
-      if (this.dyingT === 40) for (let i = 0; i < 16; i++) p.parts.spawn(this.cx + v.range(-24, 24), floor - 1, v.range(-1.4, 1.4), v.range(-2, -0.4), 30, i % 3 ? BO_MUD : '#a89070', 2, 0.12, PK.SQUARE);
+      // грохнулся на спину: пыль и комья по всей длине туши
+      if (this.dyingT === 32) {
+        for (let i = 0; i < 18; i++) p.parts.spawn(this.cx + v.range(-26, 26), floor - 1, v.range(-1.6, 1.6), v.range(-2.2, -0.4), 30, i % 3 ? BO_MUD : '#a89070', 2, 0.12, PK.SQUARE);
+        for (let i = 0; i < 6; i++) p.parts.spawn(this.cx + v.range(-20, 20), floor - 3, v.range(-0.6, 0.6), v.range(-0.5, -0.1), 44, '#8a7a60', 3, -0.01, PK.SQUARE, 0.93);
+      }
+      // дрыгнул ногой — клочок шерсти
+      if ((this.dyingT === 52 || this.dyingT === 75) && v.chance(0.9)) p.parts.spawn(this.cx + v.range(-12, 12), floor - 30, v.range(-0.4, 0.4), -0.6, 40, '#b4a286', 1, 0.03, PK.LEAF, 0.96);
       return;
     }
     // удар о стену: разворот на втором забеге или оглушение
@@ -317,12 +328,24 @@ export class Boar extends Boss {
       for (let i = 0; i < 2; i++) p.parts.spawn(sx, sy, f * v.range(0.3, 0.9), v.range(-0.5, -0.1), 34, this.phase === 3 ? '#e8d8c8' : '#c8c0b4', 2, -0.012, PK.SQUARE, 0.94);
     }
   }
+  /**
+   * Лучи и трещины гибели (базовый Boss) рисуются по dyingT. Пока кабан опрокидывается и грохается,
+   * их нет; потом они растут заново, к концу гибели — в полную силу. Время подменяется только на вызов.
+   */
+  override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
+    const d = this.dyingT;
+    if (d >= BO_ROLL0) this.dyingT = d < BO_ROLL1 ? 0 : Math.max(1, Math.round(((d - BO_ROLL1) * 110) / (110 - BO_ROLL1)));
+    super.renderFx(ctx, p, camX, camY);
+    this.dyingT = d;
+  }
   override lights(p: Play): void {
-    if (this.dyingT > 30) return;
+    if (this.dyingT >= 20) return;
     const ex = this.cx + this.facing * this.eyeX;
     const ey = this.y + this.h + this.eyeY;
     const c = this.phase === 3 ? '#ff4a2a' : this.color;
-    p.lightLayer.add(ex, ey, this.phase === 3 ? 18 : 12, c, this.windup > 0 ? 0.9 : 0.55, 0.1);
+    p.lightLayer.add(ex, ey, this.phase === 3 ? 20 : 16, c, this.windup > 0 ? 1 : 0.75, 0.1);
+    // тёплый отсвет на холке: в тёмном логове туша не тонет в лесу
+    p.lightLayer.add(this.cx + this.facing * 2, this.y + this.h - 26, 40, '#e0b078', 0.06, 0, false, true);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
@@ -331,7 +354,11 @@ export class Boar extends Boss {
     const sT = this.stateT;
     const ph = this.phase;
     const dying = this.dyingT > 0;
-    const kd = dying ? ease((this.dyingT - 6) / 46) : 0;
+    const dT = this.dyingT;
+    const kd = dying ? ease(dT / 20) : 0;
+    // финал: шатается, ноги подгибаются, и туша опрокидывается на спину — ножки кверху
+    const lying = dying && dT >= 20;
+    const twitch = lying && ((dT > 50 && dT < 57) || (dT > 74 && dT < 79));
     const intro = this.introT > 0;
     const run = !dying && st === 1 && sT >= 36;
     const dazed = !dying && st === 5;
@@ -348,11 +375,26 @@ export class Boar extends Boss {
     // ноги: вынос копыта (+ вперёд) и подъём; FN/FF — передние ближняя/дальняя, RN/RF — задние
     let sFN = 0, lFN = 0, sFF = 0, lFF = 0, sRN = 0, lRN = 0, sRF = 0, lRF = 0;
     let paw = -1; // роет копытом: доля цикла 0..1
-    if (dying) {
-      tilt = Math.round(3 + 5 * kd);
-      if (this.dyingT < 30) lean = Math.round(Math.sin(this.dyingT * 0.9));
-      sFN = Math.round(kd * 3);
-      sRN = -Math.round(kd * 3);
+    if (lying) {
+      // лежит: ноги колом, иногда дрыгнет
+      tilt = 2;
+      mouth = 1;
+      // ноги вытянуты колом (отрицательный подъём — длиннее), врозь
+      sFN = 3;
+      sFF = 2;
+      sRN = -3;
+      sRF = -2;
+      lFN = lFF = lRN = lRF = -3;
+      if (twitch) {
+        const k = (t >> 1) & 1;
+        lFN = lRF = k ? -1 : -4;
+        lFF = lRN = k ? -4 : -1;
+      }
+    } else if (dying) {
+      tilt = Math.round(3 + 4 * kd);
+      lean = Math.round(Math.sin(dT * 0.9));
+      sFN = Math.round(kd * 2);
+      sRN = -Math.round(kd * 2);
     } else if (intro) {
       // проснулся: вскинул рыло, визгнул — и роет землю
       if (this.introT > 116) {
@@ -442,8 +484,21 @@ export class Boar extends Boss {
     if (dying) maneK *= 1 - kd * 0.6;
     const fast = st === 6 || dazed;
     const breath = Math.round(Math.sin(t * (fast ? 0.17 : 0.07)) * (fast ? 1.2 : 0.8));
-    const sink = Math.round(kd * 7) - bob;
-    penAt(ctx, x + this.w / 2, y + this.h, f, this.white);
+    const sink = (lying ? 1 : Math.round(kd * 3)) - bob;
+    if (lying) {
+      // переворот вокруг оси туши: в профиль это сжатие по вертикали до −1 (пиксели в конце чёткие)
+      const u = clamp01((dT - 20) / 12);
+      let sy = Math.cos(Math.PI * ease(u));
+      if (Math.abs(sy) < 0.15) sy = sy < 0 ? -0.15 : 0.15;
+      const hop = dT < 32 ? Math.sin(u * Math.PI) * 7 : Math.abs(Math.sin((dT - 32) * 0.45)) * 2.5 * Math.max(0, 1 - (dT - 32) / 14);
+      const py = y + this.h - 16;
+      ctx.save();
+      ctx.translate(0, py - Math.round(hop));
+      ctx.scale(1, sy);
+      ctx.translate(0, -py);
+    }
+    // в перевороте не мигаем белым: пусть видно, как туша валится
+    penAt(ctx, x + this.w / 2, y + this.h, f, dying && dT >= BO_ROLL0 && dT < BO_ROLL1 ? this.flashT > 0 : this.white);
 
     // ── дальние ноги
     this.leg(-17 + lean, sRF, lRF, sink, false, true);
@@ -485,7 +540,8 @@ export class Boar extends Boss {
       if (hash(bx * 13 + 1) < 0.4) D(X, bot - mh, BO_MUD2);
       if (hash(bx * 17 + 5) < 0.3) D(X, bot - mh + 2, BO_MUD2);
       R(X, bot - 1, 1, 1 + fr, BO_MUDW);
-      if ((bx & 1) === 0 || bx > -2) D(X, top, BO_RIM);
+      D(X, top, (bx & 1) === 0 || bx > -2 ? BO_RIM : BO_GRIZ);
+      if (bx > -22 && (bx + 1) % 3 !== 0) D(X, top + 1, BO_RIM2);
     }
     // шрам старой драки на лопатке; в третьей фазе он воспалён
     const sc = ph === 3 ? '#c8604a' : BO_SCAR;
@@ -538,7 +594,7 @@ export class Boar extends Boss {
         D(X, mline + jaw - 1, BO_OUT);
         if (hx === 28 && ph >= 2 && jaw > 0) D(X, mline + jaw + 3, '#f4f0e8'); // пена
       }
-      if ((hx & 1) === 1) D(X, top, BO_RIM);
+      if (hx < 30) D(X, top, (hx & 1) === 1 ? BO_RIM : BO_RIM2);
       if (hx === 19) ey = top + 5;
       if (hx === 28) jawTop = mline;
       if (hx === 32) {
@@ -574,7 +630,15 @@ export class Boar extends Boss {
     // глаз: янтарь; на замахе — белый, в ярости — красный, в оглушении — крестики
     const eyeCol = this.windup > 0 ? '#ffffff' : ph === 3 ? '#ff5a3a' : ph === 2 ? '#ffb040' : this.color;
     const ex = 19 + lean;
-    if (dying && kd > 0.5) R(ex, ey + 1, 3, 1, BO_OUT);
+    if (lying) {
+      // крестики вместо глаз
+      R(ex - 1, ey - 2, 5, 5, BO_OUT);
+      D(ex, ey - 1, '#d8c8b0');
+      D(ex + 2, ey - 1, '#d8c8b0');
+      D(ex + 1, ey, '#d8c8b0');
+      D(ex, ey + 1, '#d8c8b0');
+      D(ex + 2, ey + 1, '#d8c8b0');
+    } else if (dying && kd > 0.5) R(ex, ey + 1, 3, 1, BO_OUT);
     else if (dazed) {
       D(ex, ey - 1, '#ffd46b');
       D(ex + 2, ey - 1, '#ffd46b');
@@ -593,6 +657,11 @@ export class Boar extends Boss {
     this.eyeY = ey;
     // язык набок в оглушении
     if (dazed) R(26 + lean, jawTop + 2, 2, 3, '#c85a5a');
+    // лёжа кверху брюхом язык свисает к земле, то есть «вверх» в осях туши
+    if (lying) {
+      R(26 + lean, jawTop - 4, 3, 5, BO_OUT);
+      R(27 + lean, jawTop - 3, 1, 4, '#c85a5a');
+    }
     // клыки: нижний дугой вверх, верхний — коротким крюком
     {
       const bx = 29 + lean;
@@ -649,6 +718,7 @@ export class Boar extends Boss {
         star(Math.round(17 + lean + Math.cos(a) * 11), Math.round(ey - 12 + Math.sin(a) * 3), i === 1 ? '#fff6dc' : '#ffd46b', Math.sin(a) > 0);
       }
     }
+    if (lying) ctx.restore();
     this.bang(ctx, x + this.w / 2, y - 12);
   }
 
@@ -865,6 +935,10 @@ export class Albasty extends Boss {
   private arms = new Int8Array(8);
   private mouth = 0;
   private ragsReady = false;
+  /** Только картинка: сколько ещё кадров морщится от удара. */
+  private hurtT = 0;
+  /** Сглаженные силы для косм: тяжесть, веер, трепет, тяга назад, демпфирование. */
+  private readonly force = Float32Array.of(0.2, 0, 0.02, 0.04, 0.84);
 
   override update(p: Play): void {
     super.update(p);
@@ -875,6 +949,7 @@ export class Albasty extends Boss {
     const r = this.sunk ? false : super.onHit(p, dmg, dir, kind);
     if (this.flashT === 5 && fl !== 5) {
       // клочья косм и болотная хмарь
+      this.hurtT = 22;
       const v = p.vrng;
       for (let i = 0; i < 6; i++) p.parts.spawn(this.cx + v.range(-6, 6), this.y + v.range(2, 14), dir * v.range(0.4, 1.8), v.range(-1.6, 0), 40 + v.int(0, 20), i % 3 ? AL_HAIR : AL_HAIR2, 1, 0.03, PK.LEAF, 0.96);
       for (let i = 0; i < 4; i++) p.parts.spawn(this.cx + v.range(-8, 8), this.cy + v.range(-8, 8), v.range(-0.6, 0.6), v.range(-0.8, -0.2), 34, '#9ad050', 2, -0.01, PK.GLOW, 0.95);
@@ -972,6 +1047,7 @@ export class Albasty extends Boss {
     else if (!dying && st === 1) want = -f * 0.18; // замах нырка: откинулась назад
     else if (dying) want = Math.sin(this.dyingT * 0.35) * 0.18 * (1 - this.fade);
     this.tiltA += (want - this.tiltA) * 0.22;
+    if (this.hurtT > 0) this.hurtT--;
     if (dying) this.fade = clamp01((this.dyingT - 46) / 60);
     // силы для косм: тяжесть, «веер» от головы, тяга назад и трепет
     let gy = 0.2;
@@ -992,6 +1068,15 @@ export class Albasty extends Boss {
       gy = -0.04;
       fan = 0.06;
     }
+    let damp = 0.84;
+    if (!dying && st === 4 && this.stateT >= 30) {
+      // колья: из-под земли тянет вверх — космы встают ровным пламенем, без трепета
+      gy = -0.11;
+      fan = 0.035;
+      fl = 0.006;
+      back = 0.01;
+      damp = 0.78;
+    }
     if (!dying && st === 6) {
       gy = 0.3;
       fl = 0.01;
@@ -1007,6 +1092,19 @@ export class Albasty extends Boss {
       fl = 0.05;
     }
     if (this.phase === 3) fl *= 1.8;
+    // силы не прыгают: после замаха и удара космы плавно опадают, а не бьются «лапшой»
+    const F = this.force;
+    const kf = dying ? 0.3 : 0.12;
+    F[0] = F[0]! + (gy - F[0]!) * kf;
+    F[1] = F[1]! + (fan - F[1]!) * kf;
+    F[2] = F[2]! + (fl - F[2]!) * kf;
+    F[3] = F[3]! + (back - F[3]!) * kf;
+    F[4] = F[4]! + (damp - F[4]!) * kf;
+    gy = F[0]!;
+    fan = F[1]!;
+    fl = F[2]!;
+    back = F[3]!;
+    damp = F[4]!;
     const R0 = AL_TMP;
     // середина головы в мире: от неё расходится веер
     const c = Math.cos(this.tiltA);
@@ -1016,6 +1114,9 @@ export class Albasty extends Boss {
     const hcy = this.cy + hly * c;
     if (!this.locksReady) {
       this.locksReady = true;
+      // космы жёстче рукавов: изгиб на звено до ~11°, кольцами не завиваются
+      this.locks.bend = 1.99;
+      this.locks.iters = 3;
       for (let i = 0; i < AL_LOCKS; i++) {
         this.locks.seg[i] = i >= AL_BACK ? 2.4 : 3.4 + hash(i * 7 + 1) * 1.2;
         this.root(i, R0);
@@ -1033,7 +1134,7 @@ export class Albasty extends Boss {
       const w = Math.sin(t * 0.045 + i * 1.3) * fl + Math.sin(t * 0.11 + i * 0.7) * fl * 0.5;
       const gx = (front ? f * 0.006 : -f * back) + dx * fan + w;
       const g = front ? Math.max(0.12, gy) : gy + dy * fan;
-      this.locks.step(i, R0[0]!, R0[1]!, gx, g, 0.86, this.floorY - 1);
+      this.locks.step(i, R0[0]!, R0[1]!, gx, g, damp, this.floorY - 1);
     }
     // рукава висят с рук и полощутся
     this.albastyPose();
@@ -1093,7 +1194,6 @@ export class Albasty extends Boss {
     const fE = A[5]!;
     const fh = A[6]!;
     const fH = A[7]!;
-    const mouth = this.mouth;
     const hd = this.headDy();
     const br = Math.round(Math.sin(t * 0.06) * 0.6);
     // дальняя рука — темнее
@@ -1144,60 +1244,168 @@ export class Albasty extends Boss {
     this.sleeves(ctx, 0, ox, oy, white, false);
     this.bodyFrame(ctx, x, y, f, white);
     this.arm(3, 13 + br, ne, nE, nh, nH, AL_SKIN);
-    // шея и голова
+    // шея и голова: вытянутая, с острым подбородком
     R(-1, 10 + hd, 3, 3, AL_SKIN2);
     const hx = hd > 0 ? 1 : 0;
-    E(hx, 5.5 + hd, 5, 6.2, AL_OUT);
-    E(hx, 5.5 + hd, 4, 5.4, AL_SKIN);
-    // впалые щёки и скулы
-    D(hx, 8 + hd, AL_SKIN2);
-    D(hx + 3, 8 + hd, AL_SKIN2);
-    R(hx - 3, 6 + hd, 1, 3, AL_SKIN2);
-    // глаза: тёмные ямы с огоньками
-    const eye = this.windup > 0 ? '#ffffff' : ph === 3 ? '#e8ff70' : this.color;
-    if (hd > 0) {
-      // поникла: глаза в тени чёлки
-      R(hx - 1, 5 + hd, 5, 2, AL_SOCKET);
-      D(hx + 2, 6 + hd, eye);
-    } else {
-      R(hx - 1, 4, 2, 2, AL_SOCKET);
-      R(hx + 2, 4, 2, 2, AL_SOCKET);
-      D(hx, 5, eye);
-      D(hx + 3, 5, eye);
-      if (this.windup > 0 || ph >= 2) {
-        D(hx - 1, 4, eye);
-        D(hx + 3, 4, eye);
-      }
-      // брови-изломы
-      D(hx - 2, 3, AL_SOCKET);
-      D(hx + 4, 3, AL_SOCKET);
-    }
+    const y0 = hd;
+    E(hx, 5.5 + y0, 5.5, 7, AL_OUT);
+    E(hx, 5.5 + y0, 4.5, 6.2, AL_SKIN);
+    R(hx, 12 + y0, 2, 1, AL_SKIN2);
+    D(hx + 1, 13 + y0, AL_OUT);
+    // впалые щёки, скулы, висок
+    R(hx - 3, 7 + y0, 1, 3, AL_SKIN2);
+    D(hx + 3, 8 + y0, AL_SKIN2);
+    D(hx - 4, 5 + y0, AL_SKIN2);
+    this.face(hx, y0, ph);
     // нос крючком в профиль
-    D(hx + 4, 6 + hd, AL_SKIN);
-    D(hx + 5, 7 + hd, AL_SKIN2);
-    // рот: щель, в крике — пасть с клыками
-    if (mouth === 0) R(hx, 9 + hd, 3, 1, AL_OUT);
-    else {
-      const mh = mouth === 2 ? 3 : 2;
-      R(hx - 1, 8 + hd, 4, mh, '#120806');
-      D(hx - 1, 8 + hd, AL_CLAW);
-      D(hx + 2, 8 + hd, AL_CLAW);
-      if (mouth === 2) {
-        D(hx, 10 + hd, AL_CLAW);
-        D(hx + 2, 10 + hd, AL_CLAW);
-      }
-    }
+    D(hx + 4, 6 + y0, AL_SKIN);
+    D(hx + 5, 7 + y0, AL_SKIN2);
+    D(hx + 5, 6 + y0, AL_OUT);
     // темя: космы расчёсаны на пробор
-    R(hx - 4, -1 + hd, 8, 2, white ? '#ffffff' : hairC);
-    R(hx - 5, 1 + hd, 3, 3, white ? '#ffffff' : hairC);
-    R(hx - 5, 4 + hd, 2, 4, AL_HAIR2);
-    D(hx + 1, -1 + hd, AL_HAIR2);
-    D(hx + 3, 0 + hd, AL_HAIR2);
+    R(hx - 4, -1 + y0, 8, 2, white ? '#ffffff' : hairC);
+    R(hx - 6, 1 + y0, 4, 3, white ? '#ffffff' : hairC);
+    R(hx - 6, 4 + y0, 2, 4, AL_HAIR2);
+    D(hx + 1, -1 + y0, AL_HAIR2);
+    D(hx + 3, 0 + y0, AL_HAIR2);
     ctx.restore();
     // ── две пряди на лицо — поверх
     this.hair(ctx, AL_BACK, AL_LOCKS, ox, oy, white, hairC);
     ctx.globalAlpha = 1;
     this.bang(ctx, x + this.w / 2, y - 8);
+  }
+  /**
+   * Лицо по настроению: 0 хитрая ухмылка, 1 ярость (замах), 2 вопль (нырок, колья), 3 выдохлась,
+   * 4 морщится от удара, 5 последний вой, 6 оскал (держит огни, третья фаза).
+   */
+  private face(hx: number, y: number, ph: number): void {
+    const st = this.state;
+    const mouth = this.mouth;
+    let face = 0;
+    if (this.dyingT > 0) face = 5;
+    else if (this.hurtT > 0) face = 4;
+    else if (st === 6) face = 3;
+    else if (this.windup > 0 || this.introT > 0) face = 1;
+    else if (mouth === 2) face = 2;
+    else if (mouth === 1) face = 6;
+    const eye = this.windup > 0 ? '#ffffff' : ph === 3 ? '#e8ff70' : this.color;
+    const MAW = '#120806';
+    switch (face) {
+      case 1: // ярость: глаза-угли в глубоких ямах, брови клином, оскал
+        R(hx - 3, 3 + y, 3, 3, AL_SOCKET);
+        R(hx + 2, 3 + y, 3, 3, AL_SOCKET);
+        R(hx - 2, 4 + y, 2, 1, eye);
+        R(hx + 2, 4 + y, 2, 1, eye);
+        D(hx - 2, 5 + y, eye);
+        D(hx + 3, 5 + y, eye);
+        D(hx - 4, 1 + y, AL_OUT);
+        D(hx - 3, 2 + y, AL_OUT);
+        D(hx - 2, 2 + y, AL_OUT);
+        D(hx - 1, 3 + y, AL_OUT);
+        D(hx + 2, 3 + y, AL_OUT);
+        D(hx + 3, 2 + y, AL_OUT);
+        D(hx + 4, 2 + y, AL_OUT);
+        D(hx + 5, 1 + y, AL_OUT);
+        D(hx + 3, 6 + y, AL_SKIN2);
+        R(hx - 1, 8 + y, 4, 2, MAW);
+        D(hx - 1, 8 + y, AL_CLAW);
+        D(hx + 2, 8 + y, AL_CLAW);
+        D(hx, 9 + y, AL_CLAW);
+        break;
+      case 2: // вопль: челюсть отвисла до груди, глаза — точки
+        R(hx - 3, 3 + y, 3, 3, AL_SOCKET);
+        R(hx + 2, 3 + y, 3, 3, AL_SOCKET);
+        D(hx - 2, 4 + y, eye);
+        D(hx + 3, 4 + y, eye);
+        D(hx - 3, 2 + y, AL_OUT);
+        D(hx - 2, 1 + y, AL_OUT);
+        D(hx - 1, 2 + y, AL_OUT);
+        D(hx + 2, 2 + y, AL_OUT);
+        D(hx + 3, 1 + y, AL_OUT);
+        D(hx + 4, 2 + y, AL_OUT);
+        R(hx - 2, 12 + y, 6, 3, AL_OUT);
+        R(hx - 1, 13 + y, 4, 1, AL_SKIN2);
+        R(hx - 1, 8 + y, 4, 5, MAW);
+        R(hx - 1, 8 + y, 1, 2, AL_CLAW);
+        R(hx + 2, 8 + y, 1, 2, AL_CLAW);
+        D(hx, 12 + y, AL_CLAW);
+        D(hx + 2, 12 + y, AL_CLAW);
+        break;
+      case 3: {
+        // выдохлась: веки опущены, рот хватает воздух, язык
+        const k = (this.animT >> 3) & 1;
+        R(hx - 2, 5 + y, 2, 1, AL_SOCKET);
+        R(hx + 2, 5 + y, 2, 1, AL_SOCKET);
+        D(hx - 1, 5 + y, eye);
+        D(hx + 3, 5 + y, eye);
+        D(hx - 3, 4 + y, AL_SKIN2);
+        D(hx + 4, 4 + y, AL_SKIN2);
+        R(hx, 9 + y, 2, 2 + k, MAW);
+        D(hx + 1, 10 + y + k, '#8a3a40');
+        break;
+      }
+      case 4: // больно: глаза зажмурены «> <», зубы стиснуты
+        D(hx - 3, 3 + y, AL_OUT);
+        D(hx - 2, 4 + y, AL_OUT);
+        D(hx - 3, 5 + y, AL_OUT);
+        D(hx + 3, 3 + y, AL_OUT);
+        D(hx + 2, 4 + y, AL_OUT);
+        D(hx + 3, 5 + y, AL_OUT);
+        R(hx - 2, 8 + y, 5, 3, AL_OUT);
+        R(hx - 1, 9 + y, 3, 1, AL_CLAW);
+        D(hx - 4, 4 + y, AL_SKIN2);
+        break;
+      case 5: // последний вой: пустые глазницы, брови домиком, рот-труба
+        R(hx - 2, 4 + y, 2, 3, AL_SOCKET);
+        R(hx + 2, 4 + y, 2, 3, AL_SOCKET);
+        D(hx - 3, 3 + y, AL_OUT);
+        D(hx - 2, 2 + y, AL_OUT);
+        D(hx + 3, 2 + y, AL_OUT);
+        D(hx + 4, 3 + y, AL_OUT);
+        R(hx - 1, 12 + y, 4, 2, AL_OUT);
+        R(hx - 1, 8 + y, 3, 5, AL_OUT);
+        R(hx, 9 + y, 1, 4, MAW);
+        break;
+      case 6: // оскал: глаза-щёлки горят, улыбка до ушей
+        R(hx - 2, 4 + y, 2, 2, AL_SOCKET);
+        R(hx + 2, 4 + y, 2, 2, AL_SOCKET);
+        R(hx - 2, 4 + y, 2, 1, eye);
+        R(hx + 2, 4 + y, 2, 1, eye);
+        D(hx - 3, 2 + y, AL_OUT);
+        D(hx - 2, 2 + y, AL_OUT);
+        D(hx - 1, 3 + y, AL_OUT);
+        D(hx + 2, 3 + y, AL_OUT);
+        D(hx + 3, 2 + y, AL_OUT);
+        D(hx + 4, 2 + y, AL_OUT);
+        R(hx - 2, 9 + y, 5, 1, MAW);
+        D(hx - 3, 8 + y, AL_OUT);
+        D(hx + 3, 8 + y, AL_OUT);
+        D(hx - 1, 9 + y, AL_CLAW);
+        D(hx + 1, 9 + y, AL_CLAW);
+        break;
+      default: // хитрая: веки тяжёлые, глаз-огонёк снизу, кривая ухмылка с клыком
+        R(hx - 2, 4 + y, 2, 2, AL_SOCKET);
+        R(hx + 2, 4 + y, 2, 2, AL_SOCKET);
+        R(hx - 2, 4 + y, 2, 1, AL_SKIN2);
+        R(hx + 2, 4 + y, 2, 1, AL_SKIN2);
+        D(hx - 1, 5 + y, eye);
+        D(hx + 3, 5 + y, eye);
+        D(hx - 3, 2 + y, AL_OUT);
+        D(hx - 2, 2 + y, AL_OUT);
+        D(hx - 1, 3 + y, AL_OUT);
+        D(hx + 2, 3 + y, AL_OUT);
+        D(hx + 3, 2 + y, AL_OUT);
+        D(hx + 4, 2 + y, AL_OUT);
+        R(hx - 1, 9 + y, 3, 1, AL_OUT);
+        D(hx + 2, 8 + y, AL_OUT);
+        D(hx + 1, 10 + y, AL_CLAW);
+    }
+    if (ph === 3 && face !== 5) {
+      // третья фаза: по щеке пошли светящиеся трещины
+      D(hx - 4, 6 + y, '#e8ff70');
+      D(hx - 3, 7 + y, '#e8ff70');
+      D(hx - 3, 8 + y, '#c8e860');
+      D(hx - 2, 10 + y, '#c8e860');
+    }
   }
   /** Повернуть холст в оси тела и поставить кисть на макушку хитбокса. */
   private bodyFrame(ctx: CanvasRenderingContext2D, x: number, y: number, f: number, white: boolean): void {

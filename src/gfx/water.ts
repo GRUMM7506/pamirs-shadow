@@ -173,8 +173,10 @@ export class Liquids {
     if (!this.body) return;
     const b = this.body;
     // отражение: то, что уже нарисовано над водой, переворачивается полосами с рябью.
-    // Для этого кадр читается посреди отрисовки — на 1× (слабая машина без видеокарты) это дорого.
+    // Для этого кадр читается посреди отрисовки — на 1× (слабая машина) это ~0.9 мс,
+    // поэтому там только подделка: светлый отлив неба под поверхностью и бегущие полосы.
     if (HD.s >= 2) this.reflect(ctx, camX, camY, t);
+    else this.sheen(ctx, camX, camY, t);
     // толща
     const sx = Math.max(0, camX);
     const sy = Math.max(0, camY);
@@ -217,10 +219,11 @@ export class Liquids {
         }
         ctx.globalCompositeOperation = 'source-over';
       }
-      // светлая полоса под поверхностью и сама волна
+      // светлая полоса под поверхностью и сама волна (на 1× — шаг крупнее)
+      const ws = HD.s < 2 ? 4 : 2;
       ctx.beginPath();
       ctx.moveTo(x0 - camX, y0 + 7);
-      for (let x = x0; x <= x1; x += 2) ctx.lineTo(x - camX, y0 + this.wave(x, t));
+      for (let x = x0; x <= x1; x += ws) ctx.lineTo(x - camX, y0 + this.wave(x, t));
       ctx.lineTo(x1 - camX, y0 + 7);
       ctx.closePath();
       const g = ctx.createLinearGradient(0, y0 - 2, 0, y0 + 7);
@@ -229,7 +232,7 @@ export class Liquids {
       ctx.fillStyle = g;
       ctx.fill();
       ctx.beginPath();
-      for (let x = x0; x <= x1; x += 2) {
+      for (let x = x0; x <= x1; x += ws) {
         const y = y0 + this.wave(x, t);
         if (x === x0) ctx.moveTo(x - camX, y);
         else ctx.lineTo(x - camX, y);
@@ -276,20 +279,66 @@ export class Liquids {
       if (!sc || sc.width < dw || sc.height < dh) {
         sc = this.scratch = makeCanvas(Math.max(dw, sc?.width ?? 0), Math.max(dh, sc?.height ?? 0));
       }
+      // копия сразу переворачивается: дальше строки берутся из неё по порядку
       const c2 = sc.getContext('2d')!;
+      c2.setTransform(1, 0, 0, -1, 0, dh);
       c2.clearRect(0, 0, dw, dh);
       c2.drawImage(ctx.canvas, dx, dy, dw, dh, 0, 0, dw, dh);
-      // перевёрнутые строки; чем глубже, тем слабее и сильнее качает
+      c2.setTransform(1, 0, 0, 1, 0, 0);
+      // строки ряби; чем глубже, тем слабее и сильнее качает
       ctx.imageSmoothingEnabled = false;
-      const rowH = S;
       for (let k = 0; k < R; k++) {
-        const sy = (R - 1 - k) * rowH;
         const wob = Math.sin(k * 0.55 + t * 0.09 + s.x0 * 0.01) * (0.25 + k * 0.05);
         ctx.globalAlpha = 0.4 * Math.pow(1 - k / R, 1.3);
-        ctx.drawImage(sc, 0, sy, dw, rowH, x0 - camX + wob, ys + k, x1 - x0, 1);
+        ctx.drawImage(sc, 0, k * S, dw, S, x0 - camX + wob, ys + k, x1 - x0, 1);
       }
       ctx.globalAlpha = 1;
     }
+  }
+
+  /** Подделка отражения без чтения кадра: отлив света под поверхностью и полосы, бегущие по ряби. */
+  private sheen(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
+    for (const s of this.spans) {
+      if (s.lava) continue;
+      if (s.x1 < camX || s.x0 > camX + VIEW_W || s.y < camY - 4 || s.y > camY + VIEW_H + 2) continue;
+      const x0 = Math.max(s.x0, camX);
+      const x1 = Math.min(s.x1, camX + VIEW_W);
+      const ys = s.y - camY + 2;
+      const R = Math.min(18, s.depth - 2);
+      if (R < 4 || x1 - x0 < 4) continue;
+      ctx.fillStyle = this.sheenGrad(ctx, ys, R);
+      ctx.fillRect(x0 - camX, ys, x1 - x0, R);
+      // полосы: короткие светлые штрихи на разной глубине, плывут и дышат
+      ctx.fillStyle = this.light;
+      const c0 = Math.floor(x0 / 37);
+      const c1 = Math.floor(x1 / 37);
+      for (let c = c0; c <= c1; c++) {
+        const k = 2 + Math.floor(hash2(c, s.y, 11) * (R - 4));
+        const len = 8 + hash2(c, s.y, 12) * 18;
+        const gx = c * 37 + hash2(c, s.y, 13) * 20 + Math.sin(t * 0.02 + c) * 3;
+        const a = 0.1 + 0.08 * Math.sin(t * 0.05 + c * 1.7);
+        const l = Math.max(gx, s.x0);
+        const r = Math.min(gx + len, s.x1);
+        if (r <= l) continue;
+        ctx.globalAlpha = a * (1 - k / R);
+        ctx.fillRect(l - camX, ys + k, r - l, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  private sheenG: CanvasGradient | null = null;
+  private sheenY = NaN;
+  private sheenR = 0;
+  private sheenGrad(ctx: CanvasRenderingContext2D, y: number, R: number): CanvasGradient {
+    if (this.sheenG && this.sheenY === y && this.sheenR === R) return this.sheenG;
+    const g = ctx.createLinearGradient(0, y, 0, y + R);
+    g.addColorStop(0, rgba(this.light, 0.16));
+    g.addColorStop(1, rgba(this.light, 0));
+    this.sheenG = g;
+    this.sheenY = y;
+    this.sheenR = R;
+    return g;
   }
 
   private caustics(ctx: CanvasRenderingContext2D, s: Span, x0: number, x1: number, y0: number, camX: number, t: number): void {

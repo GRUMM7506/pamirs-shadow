@@ -6,12 +6,12 @@ import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { PK } from '../../gfx/particles';
 import { drawText } from '../../gfx/font';
-import { drawGlow } from '../../gfx/light';
-import { mobTell } from '../../gfx/mobfx';
+import { halo, mobTell } from '../../gfx/mobfx';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import { LAMB_IDS, lambCount } from '../lore';
 import { Enemy, ENEMY_TYPES } from './enemies';
+import { drawFluffy, penAt, penWhite } from './wildart';
 
 /** С какой скоростью овечья спина подбрасывает героя (обычный прыжок — 5,7). */
 export const SHEEP_BOUNCE = 7.4;
@@ -131,6 +131,8 @@ export class Sheep extends Enemy {
   private until = 0;
   look: SheepLook = WOOL;
   k = 1;
+  /** Только вид: овца из боя с Хуршедом (прилетела из его рук) — пушистая, как в его отаре. */
+  fluffy = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 18, 12, 99);
     this.enemy = false;
@@ -188,6 +190,12 @@ export class Sheep extends Enemy {
   }
   override die(): void {}
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if (this.fluffy) {
+      penAt(ctx, x + this.w / 2, y + this.h, this.facing, this.flashT > 0);
+      drawFluffy(0, 0, 1, this.animT, 0.9, this.squash, false, false, this.state === 1);
+      penWhite(false);
+      return;
+    }
     const graze = this.state === 0 && this.stateT > 20 && Math.abs(this.vx) < 0.05;
     drawSheep(ctx, x + this.w / 2, y + this.h, this.facing, this.animT, { k: this.k, walk: this.state === 1, white: this.flashT > 0, squash: this.squash, head: graze ? 4 : 0, look: this.look });
   }
@@ -390,11 +398,7 @@ export class Ram extends Enemy {
       const ey = y + this.h + (-8.5 + low) * 1.2;
       ctx.fillStyle = '#ff5a3a';
       ctx.fillRect(Math.round(ex) - 1, Math.round(ey), 2, 1);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.7;
-      drawGlow(ctx, '#ff5a3a', ex, ey, 6);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
+      halo('#ff5a3a', ex, ey, 6, 0.7);
     }
     if (this.windup > 0) mobTell(ctx, x + this.w / 2, y - 4, this.windup, 1 - this.windup / 34);
   }

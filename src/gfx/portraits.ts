@@ -547,7 +547,9 @@ export function drawFace(
   // ── шея ──
   const neckW =
     L.build === 'stout' ? 6 : L.build === 'kid' || L.build === 'woman' || L.build === 'spirit' ? 4 : 5;
-  for (let y = g.chin - 4; y < g.shY + 2; y++)
+  // шарф или платок закрывают низ шеи — шея кончается над ними
+  const scarfed = L.garment === 'jacket' && (!!L.scarf || (!!f.cloth2 && !L.stripe));
+  for (let y = g.chin - 4; y < g.shY + (scarfed ? -2 : 2); y++)
     for (let x = Math.round(CX - neckW); x <= Math.round(CX + neckW - 1); x++)
       p.set(x, y, x > CX + neckW - 3 || y < g.chin + 2 ? T.shade : T.base);
   if (L.build !== 'kid' && L.build !== 'woman' && L.build !== 'spirit' && L.build !== 'oldwoman') {
@@ -767,12 +769,14 @@ function bust(p: Pix, f: FaceDef, L: Look, g: Geo, r: () => number): void {
       if (L.stripe)
         for (let x = Math.ceil(CX - g.sh) + 1; x <= Math.floor(CX + g.sh) - 1; x++)
           if (Math.abs(x - CX) > 1) p.set(x, y0 + 6, L.stripe);
-      if (f.cloth2 && !L.stripe) {
-        // шарф героя
+      // шарф героя или шейный платок (у Рафика — тёплый, чтобы курьер читался в темноте)
+      const sc = L.scarf ?? (f.cloth2 && !L.stripe ? f.cloth2 : undefined);
+      if (sc) {
         for (let y = y0 - 2; y < y0 + 4; y++)
           for (let x = Math.round(CX - 7); x <= Math.round(CX + 6); x++)
-            p.set(x, y, (x + y) % 4 === 0 ? shade(f.cloth2, 0.7) : f.cloth2);
-        p.rect(Math.round(CX + 2), y0 + 4, 3, 5, f.cloth2);
+            p.set(x, y, (x + y) % 4 === 0 ? shade(sc, 0.7) : y === y0 - 2 ? warm(sc, 0.2) : sc);
+        p.rect(Math.round(CX + 2), y0 + 4, 3, 5, sc);
+        p.rect(Math.round(CX + 4), y0 + 4, 1, 5, shade(sc, 0.75));
       }
       break;
     }

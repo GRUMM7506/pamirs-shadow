@@ -4,10 +4,66 @@
  */
 import type { Play } from '../game/play';
 import { hash2 } from '../engine/rng';
-import { mix } from './canvas';
+import { makeCanvas, mix, rgba } from './canvas';
 import { snap } from './hd';
-import { drawGlow } from './light';
 import { PK } from './particles';
+
+/** Ореолы врагов: один мягкий спрайт на цвет, растягивается под радиус (без строковых ключей в кадре). */
+const GLOW = new Map<string, HTMLCanvasElement>();
+const GS = 64;
+function glowSprite(color: string): HTMLCanvasElement {
+  let c = GLOW.get(color);
+  if (c) return c;
+  c = makeCanvas(GS, GS);
+  const g = c.getContext('2d')!;
+  const h = GS / 2;
+  const gr = g.createRadialGradient(h, h, 0, h, h, h);
+  gr.addColorStop(0, rgba(color, 0.6));
+  gr.addColorStop(0.18, rgba(color, 0.34));
+  gr.addColorStop(0.45, rgba(color, 0.13));
+  gr.addColorStop(0.75, rgba(color, 0.035));
+  gr.addColorStop(1, rgba(color, 0));
+  g.fillStyle = gr;
+  g.fillRect(0, 0, GS, GS);
+  GLOW.set(color, c);
+  return c;
+}
+
+/**
+ * Очередь ореолов прохода свечения: каждый враг кладёт свои, а Play рисует их одним
+ * пакетом в режиме 'lighter' (flushHalos) — без переключения наложения на каждого врага.
+ */
+const HQ = 256;
+const hqC: string[] = new Array<string>(HQ).fill('');
+const hqF = new Float32Array(HQ * 4);
+let hqN = 0;
+export function halo(color: string, x: number, y: number, r: number, a: number): void {
+  if (hqN >= HQ) return;
+  hqC[hqN] = color;
+  const i = hqN * 4;
+  hqF[i] = x;
+  hqF[i + 1] = y;
+  hqF[i + 2] = r;
+  hqF[i + 3] = a;
+  hqN++;
+}
+export function flushHalos(ctx: CanvasRenderingContext2D): void {
+  if (!hqN) return;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let n = 0; n < hqN; n++) {
+    const i = n * 4;
+    ctx.globalAlpha = hqF[i + 3];
+    mobGlow(ctx, hqC[n], hqF[i], hqF[i + 1], hqF[i + 2]);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  hqN = 0;
+}
+
+/** Ореол радиуса r (наложение и прозрачность задаёт вызывающий). */
+export function mobGlow(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number): void {
+  ctx.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2);
+}
 
 /** Из чего сделан враг — так он и разлетается. */
 export type MobStuff = 'shadow' | 'metal' | 'stone' | 'crystal' | 'ice' | 'water' | 'feather' | 'fur' | 'fire';
@@ -139,10 +195,7 @@ export function mobTell(ctx: CanvasRenderingContext2D, x: number, top: number, w
   const on = windup % 10 < 5;
   const X = snap(x) - 1;
   const Y = snap(top) - 7;
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = on ? 0.55 + t * 0.4 : 0.25;
-  drawGlow(ctx, '#ff3d8b', X + 1, Y + 3, 6 + t * 3);
-  ctx.globalCompositeOperation = 'source-over';
+  halo('#ff3d8b', X + 1, Y + 3, 6 + t * 3, on ? 0.55 + t * 0.4 : 0.25);
   ctx.globalAlpha = on ? 1 : 0.45;
   ctx.fillStyle = '#3a0618';
   ctx.fillRect(X - 1, Y - 1, 4, 6);
@@ -207,11 +260,7 @@ export function drawShot(ctx: CanvasRenderingContext2D, x: number, y: number, vx
 
 /** Ядро снаряда поверх темноты. */
 export function shotCore(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, life: number): void {
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.6;
-  drawGlow(ctx, color, x, y, 7 + Math.sin(life * 0.5));
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
+  halo(color, x, y, 7 + Math.sin(life * 0.5), 0.6);
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(x, y, 1.2, 0, Math.PI * 2);
@@ -223,7 +272,7 @@ export function drawZap(ctx: CanvasRenderingContext2D, cx: number, cy: number, r
   const step = Math.floor(t / 2);
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = a * 0.5;
-  drawGlow(ctx, '#5ef0e0', cx, cy, r * 1.25);
+  mobGlow(ctx, '#5ef0e0', cx, cy, r * 1.25);
   ctx.lineCap = 'round';
   for (let pass = 0; pass < 2; pass++) {
     ctx.globalAlpha = a * (pass ? 0.9 : 0.55);
@@ -264,7 +313,7 @@ export function drawZap(ctx: CanvasRenderingContext2D, cx: number, cy: number, r
 export function drawFlame(ctx: CanvasRenderingContext2D, x: number, y: number, hot: number, t: number): void {
   ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = 0.5 + hot * 0.3;
-  drawGlow(ctx, '#ff6a2a', x, y - 3, 12 + hot * 8);
+  mobGlow(ctx, '#ff6a2a', x, y - 3, 12 + hot * 8);
   for (let pass = 0; pass < 2; pass++) {
     ctx.fillStyle = pass ? (hot > 0.5 ? '#fff4c8' : '#ffd46b') : '#ff6a2a';
     ctx.globalAlpha = pass ? 0.9 : 0.75;
@@ -320,7 +369,7 @@ export function drawDizzy(ctx: CanvasRenderingContext2D, x: number, y: number, t
     ctx.fillRect(sx, sy - 1, 1, 3);
     if (big) {
       ctx.globalCompositeOperation = 'lighter';
-      drawGlow(ctx, color, sx + 0.5, sy + 0.5, 3);
+      mobGlow(ctx, color, sx + 0.5, sy + 0.5, 3);
       ctx.globalCompositeOperation = 'source-over';
     }
   }

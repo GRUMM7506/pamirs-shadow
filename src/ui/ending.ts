@@ -1,11 +1,12 @@
 /** Финал: рассвет над Памиром, текст концовки, титры, итоги. Две версии — обычная и истинная. */
 import { markCleared } from '../game/difficulty';
 import { VIEW_H, VIEW_W } from '../config';
-import { drawText, wrapText } from '../gfx/font';
+import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawGlow } from '../gfx/light';
 import { UI } from './frame';
-import { drawDivider, drawPanel, K, neonText, statRow } from './kit';
-import type { IconName } from './icons';
+import { drawDivider, drawFramed, drawPanel, K, neonText, statRow } from './kit';
+import { DIM, drawIcon, type IconName } from './icons';
+import { getPortrait } from '../gfx/portraits';
 import { drawLogo, drawOrnament, logoSize } from './titleart';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
@@ -36,13 +37,51 @@ function epilogue(s: SaveData): string[] {
     'Бобо Сафар остался в крепости — стеречь, но уже не один: Рафик носит ему почту. Вовремя. Почти. Шапку от Бибигул так и не нашли.',
   ];
 }
-const CREDITS: [string, string][] = [
-  ['Тень Памира', ''],
-  ['Игра, код, пиксели и музыка', 'сделаны кодом за одну ночь'],
-  ['Персонажи', 'Рафик, Бобо Сафар, Ҳамид, Чашма, Бибигул, Зухра, Нанай-вандак, Вадим, Давлат, Мадина, Фарход, страж, Мирзо'],
-  ['Стражи', 'Аждаҳо из вывесок, Дев моста, Наҳанг, Бронзовый страж, Сердце тьмы, Дух барса, Тень'],
-  ['Спасибо', 'горам, чаю и тебе'],
+/** Титры: заголовок и строка, или ряд портретов (id жителя и короткое имя), или стражи. */
+type Credit = { h: string; sub: string } | { h: string; cast: [string, string][] } | { h: string; guards: true };
+const CREDITS: Credit[] = [
+  { h: 'Тень Памира', sub: '' },
+  { h: 'Игра, код, пиксели и музыка', sub: 'сделаны кодом за одну ночь' },
+  {
+    h: 'Персонажи',
+    cast: [
+      ['rafik', 'Рафик'],
+      ['bobo', 'Бобо Сафар'],
+      ['kampir', 'Бибигул'],
+      ['chashma', 'Чашма'],
+      ['baliqchi', 'Ҳамид'],
+      ['bolo', 'Зухра'],
+      ['merchant', 'Мирзо'],
+    ],
+  },
+  {
+    h: 'В пути',
+    cast: [
+      ['sogdian', 'Нанай-вандак'],
+      ['spelunker', 'Вадим'],
+      ['chopon', 'Давлат'],
+      ['safar', 'Сафар'],
+      ['umed', 'Умед'],
+      ['alpinist', 'Мадина'],
+    ],
+  },
+  {
+    h: 'И ещё',
+    cast: [
+      ['astronom', 'Фарход'],
+      ['m_lake', 'Саодат'],
+      ['m_ruins', 'Вагиз'],
+      ['m_pamir', 'Гулбек'],
+      ['khurshed', 'Хуршед'],
+      ['guard', 'Страж'],
+    ],
+  },
+  { h: 'Стражи', guards: true },
+  { h: 'Спасибо', sub: 'горам, чаю и тебе' },
 ];
+/** Стражи песни и те, что вне её. */
+const GUARDS = ['Аждаҳо из вывесок', 'Дев моста', 'Наҳанг', 'Бронзовый страж', 'Сердце тьмы', 'Дух барса', 'Тень'];
+const GUARDS_ASIDE = ['Секач', 'Албасты', 'Хуршед'];
 
 export class Ending implements Scene {
   readonly id = 'Ending';
@@ -57,6 +96,8 @@ export class Ending implements Scene {
     readonly slot: number,
   ) {
     this.isTrue = save.ending === 'true';
+    // портреты жителей для титров: в концовку могли прийти, не встретив никого в этой сессии
+    void import('../game/entities/npcs').then((m) => m.registerCast());
     this.text = [...(this.isTrue ? TRUE : PLAIN), ...epilogue(save)].map((l) => wrapText(l, 360));
     for (let i = 0; i < 90; i++) this.stars.push({ x: Math.random() * VIEW_W, y: Math.random() * 150, s: Math.random() });
     if (!save.flags['ending:' + save.ending]) save.flags['ending:' + save.ending] = 1;
@@ -258,16 +299,18 @@ export class Ending implements Scene {
       const a = lt < 30 ? lt / 30 : lt > 130 ? (160 - lt) / 30 : 1;
       const rise = (1 - Math.min(1, lt / 30)) * 5;
       ctx.globalAlpha = a;
-      const [h, sub] = CREDITS[ci]!;
+      const c = CREDITS[ci]!;
       if (ci === 0) {
         drawLogo(ctx, VIEW_W / 2, 30 + rise, a, t);
         drawOrnament(ctx, VIEW_W / 2, 30 + logoSize().h + 4 + rise, a);
+        drawText(ctx, 'игра, сделанная кодом', VIEW_W / 2, 84 + rise, { align: 'center', color: '#bffff6' });
       } else {
-        neonText(ctx, h, VIEW_W / 2, 34 + rise, K.sel, '#ff9a5a', 0.25, 'center');
+        neonText(ctx, c.h, VIEW_W / 2, 34 + rise, K.sel, '#ff9a5a', 0.25, 'center');
         drawDivider(ctx, VIEW_W / 2 - 60, 48 + rise, 120);
-        wrapText(sub, 380).forEach((l, k) => drawText(ctx, l, VIEW_W / 2, 56 + k * 12 + rise, { align: 'center' }));
+        if ('sub' in c) wrapText(c.sub, 380).forEach((l, k) => drawText(ctx, l, VIEW_W / 2, 56 + k * 12 + rise, { align: 'center' }));
+        else if ('cast' in c) this.cast(ctx, c.cast, lt, a, rise);
+        else this.guards(ctx, lt, a, rise);
       }
-      if (ci === 0) drawText(ctx, sub || 'игра, сделанная кодом', VIEW_W / 2, 84 + rise, { align: 'center', color: '#bffff6' });
       ctx.globalAlpha = 1;
       return;
     }
@@ -290,6 +333,59 @@ export class Ending implements Scene {
     else drawText(ctx, 'Открыта Новая игра+ и бой со стражами.', VIEW_W / 2, 112, { align: 'center', color: UI.teal });
     if (Math.floor(t / 30) % 2 === 0) drawText(ctx, 'Дальше', VIEW_W / 2, 127, { align: 'center', color: K.sel });
     ctx.globalAlpha = 1;
+  }
+  /** Мягкая тёмная лента под титрами: небо светлеет, буквам нужна опора. */
+  private band(ctx: CanvasRenderingContext2D, y: number, h: number, a: number): void {
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, 'rgba(7,4,13,0)');
+    g.addColorStop(0.5, 'rgba(7,4,13,0.5)');
+    g.addColorStop(1, 'rgba(7,4,13,0)');
+    ctx.globalAlpha = a;
+    ctx.fillStyle = g;
+    ctx.fillRect(30, y, VIEW_W - 60, h);
+  }
+  /** Ряд портретов: выходят по одному слева направо, улыбаются; имя — под рамкой. */
+  private cast(ctx: CanvasRenderingContext2D, list: [string, string][], lt: number, a: number, rise: number): void {
+    this.band(ctx, 52, 76, a);
+    const step = list.length > 6 ? 60 : 64;
+    const x0 = Math.round(VIEW_W / 2 - (list.length * step - 10) / 2);
+    list.forEach(([id, name], i) => {
+      const k = Math.max(0, Math.min(1, (lt - 6 - i * 5) / 14));
+      if (k <= 0) return;
+      const face = getPortrait(id, this.t + i * 37, false, 'happy');
+      if (!face) return;
+      const x = x0 + i * step;
+      const y = Math.round(60 + rise + (1 - k) * 6);
+      ctx.globalAlpha = a * k;
+      drawFramed(ctx, face, x, y, 48, 48);
+      drawText(ctx, name, x + 24, y + 55, { align: 'center', color: '#ffe7c0', outline: K.ink });
+    });
+    ctx.globalAlpha = a;
+  }
+  /** Стражи: семь печатей песни в два столбца и трое вне её. */
+  private guards(ctx: CanvasRenderingContext2D, lt: number, a: number, rise: number): void {
+    this.band(ctx, 52, 96, a);
+    const row = (name: string, x: number, y: number, i: number, aside: boolean): void => {
+      const k = Math.max(0, Math.min(1, (lt - 6 - i * 4) / 12));
+      if (k <= 0) return;
+      ctx.globalAlpha = a * k;
+      drawIcon(ctx, 'boss', x + 5, y + 5, aside ? DIM : undefined);
+      drawText(ctx, name, x + 14, y, { color: aside ? '#bfb0d8' : '#ffe7c0', outline: K.ink });
+    };
+    // два столбца по центру: ширина — по самому длинному имени в каждом
+    const colW = (list: string[]): number => 14 + Math.max(...list.map((g) => textWidth(g)));
+    const w1 = colW(GUARDS.slice(0, 4));
+    const w2 = colW(GUARDS.slice(4));
+    const x1 = Math.round(VIEW_W / 2 - (w1 + 36 + w2) / 2);
+    GUARDS.forEach((g, i) => row(g, i < 4 ? x1 : x1 + w1 + 36, 58 + rise + (i % 4) * 13, i, false));
+    drawText(ctx, 'вне песни', VIEW_W / 2, 114 + rise, { align: 'center', color: UI.dim, outline: K.ink });
+    const aw = GUARDS_ASIDE.reduce((acc, g) => acc + 14 + textWidth(g), 0) + 30 * (GUARDS_ASIDE.length - 1);
+    let ax = Math.round(VIEW_W / 2 - aw / 2);
+    GUARDS_ASIDE.forEach((g, i) => {
+      row(g, ax, 128 + rise, 7 + i, true);
+      ax += 14 + textWidth(g) + 30;
+    });
+    ctx.globalAlpha = a;
   }
   /** Девять звёзд: по одной загораются и соединяются нитями. */
   private constellation(ctx: CanvasRenderingContext2D, k: number): void {

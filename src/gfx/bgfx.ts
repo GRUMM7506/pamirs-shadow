@@ -366,14 +366,20 @@ export function falls(list: Fall[], tex: HTMLCanvasElement, speed: number, mist:
       if (sx < -f.w - 30) continue;
       const top = ly + f.y;
       if (top > VIEW_H || top + f.len < 0) continue;
-      const off = (t * speed) % th;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(sx - f.w / 2, top, f.w, f.len);
-      ctx.clip();
+      // плитка текстуры режется по исходнику — без clip/save/restore; струя едет вниз
+      const H = (th * f.w) / tw;
+      let p = H - ((t * speed * (f.w / tw)) % H);
+      if (p >= H) p -= H;
+      let y = top;
+      let rem = f.len;
       ctx.globalAlpha = a;
-      for (let yy = top - th + off; yy < top + f.len; yy += th) ctx.drawImage(tex, 0, 0, tex.width, tex.height, sx - f.w / 2, yy, f.w, (th * f.w) / tw);
-      ctx.restore();
+      while (rem > 0.01) {
+        const seg = Math.min(H - p, rem);
+        ctx.drawImage(tex, 0, (p / H) * tex.height, tex.width, (seg / H) * tex.height, sx - f.w / 2, y, f.w, seg);
+        y += seg;
+        rem -= seg;
+        p = 0;
+      }
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = (0.32 + 0.1 * Math.sin(t * 0.07 + f.x)) * a;
       drawGlow(ctx, mist, sx, top + f.len - 1, f.w * 1.6 + 5);
@@ -389,7 +395,8 @@ export function glitter(pts: Float32Array, color: string, a: number, rate = 9): 
     ctx.fillStyle = color;
     const n = pts.length / 3;
     const k = Math.floor(t / rate);
-    for (let i = 0; i < n; i++) {
+    const step = HD.s < 2 ? 2 : 1;
+    for (let i = 0; i < n; i += step) {
       const h = hash2(i, k + i * 3, 71);
       if (h < 0.55) continue;
       const sx = lsx(pts[i * 3]!, ox, 8);
@@ -427,17 +434,20 @@ export function bakeBeam(color: string): HTMLCanvasElement {
 export function beams(list: { x: number; y: number; ph: number; sp: number }[], tex: HTMLCanvasElement, a: number): FxDraw {
   return (ctx, t, ox, ly) => {
     ctx.globalCompositeOperation = 'lighter';
+    const m = ctx.getTransform();
     for (const b of list) {
       const sx = lsx(b.x, ox, 200);
       if (sx < -200) continue;
       const an = Math.sin(t * b.sp + b.ph) * 0.5 + Math.sin(t * b.sp * 0.37 + b.ph * 2) * 0.12;
       ctx.globalAlpha = a * (0.75 + 0.25 * Math.sin(t * 0.03 + b.ph));
-      ctx.save();
-      ctx.translate(sx, ly + b.y);
-      ctx.rotate(an);
+      const c = Math.cos(an);
+      const s = Math.sin(an);
+      const px = sx;
+      const py = ly + b.y;
+      ctx.setTransform(m.a * c + m.c * s, m.b * c + m.d * s, m.c * c - m.a * s, m.d * c - m.b * s, m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f);
       ctx.drawImage(tex, -24, -260, 48, 260);
-      ctx.restore();
     }
+    ctx.setTransform(m);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   };
@@ -461,12 +471,19 @@ export function traffic(lanes: Lane[], seed: number): FxDraw {
       const L = lanes[li]!;
       const step = LW / L.n;
       ctx.fillStyle = L.color;
+      // на 1× — одна точка на машину без ореола: втрое меньше вызовов
+      const cheap = HD.s < 2;
+      if (cheap) ctx.globalAlpha = 0.95;
       for (let i = 0; i < L.n; i++) {
         let x = (i + hash2(i, li, seed) * 0.7) * step + L.dir * t * L.speed * (0.85 + hash2(i, li + 9, seed) * 0.3);
         x -= Math.floor(x / LW) * LW;
         const sx = lsx(x, ox, 6);
         if (sx < -6) continue;
         const y = ly + L.y;
+        if (cheap) {
+          ctx.fillRect(sx - 1.4, y - 0.5, 3.1, 1);
+          continue;
+        }
         ctx.globalAlpha = 0.95;
         ctx.fillRect(sx - 1.4, y - 0.5, 1.1, 0.9);
         ctx.fillRect(sx + 0.6, y - 0.5, 1.1, 0.9);
@@ -494,15 +511,21 @@ export function flyers(o: { seed: number; n: number; y0: number; y1: number; par
       ctx.fillStyle = '#1c1030';
       ctx.fillRect(x - 3.5 * s, y - 0.8 * s, 7 * s, 1.6 * s);
       ctx.fillRect(x - 1.8 * s, y - 1.8 * s, 3.6 * s, 1.2 * s);
-      ctx.fillStyle = 'rgba(255,90,170,0.6)';
-      ctx.fillRect(x - 3.5 * s, y + 0.6 * s, 7 * s, 0.4 * s);
+      const cheap = HD.s < 2;
+      if (!cheap) {
+        ctx.fillStyle = 'rgba(255,90,170,0.6)';
+        ctx.fillRect(x - 3.5 * s, y + 0.6 * s, 7 * s, 0.4 * s);
+      }
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.85;
       drawGlow(ctx, '#e8f4ff', x + d * 3.6 * s, y, 6 * s);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(x + d * 3.6 * s - 0.6, y - 0.4, 1.2, 0.8);
       ctx.globalAlpha = 0.7;
-      drawGlow(ctx, '#ff3a5a', x - d * 3.6 * s, y, 4 * s);
+      if (cheap) {
+        ctx.fillStyle = '#ff3a5a';
+        ctx.fillRect(x - d * 3.6 * s - 0.6, y - 0.4, 1.2, 0.8);
+      } else drawGlow(ctx, '#ff3a5a', x - d * 3.6 * s, y, 4 * s);
       if ((t + f.x) % 50 < 6) {
         ctx.globalAlpha = 0.9;
         drawGlow(ctx, '#3fe0d0', x, y - 2.4 * s, 4 * s);
@@ -517,7 +540,9 @@ export function flyers(o: { seed: number; n: number; y0: number; y1: number; par
 export function windows(list: Float32Array, warm: string[], seed: number): FxDraw {
   return (ctx, t, ox, ly) => {
     const n = list.length / 4;
-    for (let i = 0; i < n; i++) {
+    // на 1× живёт только половина окон: остальные и так горят в запечённом слое
+    const step = HD.s < 2 ? 2 : 1;
+    for (let i = 0; i < n; i += step) {
       const per = 300 + ((i * 97) % 500);
       const st = hash2(i, Math.floor((t + i * 131) / per), seed);
       if (st > 0.42) continue;
@@ -655,7 +680,8 @@ export function pulses(list: Float32Array, colors: string[], o: { r: number; a: 
   return (ctx, t, ox, ly) => {
     ctx.globalCompositeOperation = 'lighter';
     const n = list.length / 3;
-    for (let i = 0; i < n; i++) {
+    const step = HD.s < 2 ? 2 : 1;
+    for (let i = 0; i < n; i += step) {
       const sx = lsx(list[i * 3]!, ox, o.r * 2);
       if (sx < -o.r * 2) continue;
       const s = 0.5 + 0.5 * Math.sin(t * o.speed + i * 2.39);
@@ -705,18 +731,19 @@ export function bakePlume(color: string, seed: number): HTMLCanvasElement {
 export function smoke(list: Float32Array, tex: HTMLCanvasElement, a: number): FxDraw {
   return (ctx, t, ox, ly) => {
     const n = list.length / 3;
+    const m = ctx.getTransform();
     for (let i = 0; i < n; i++) {
       const sx = lsx(list[i * 3]!, ox, 60);
       if (sx < -60) continue;
       const s = list[i * 3 + 2]!;
       const by = ly + list[i * 3 + 1]!;
       const k = Math.sin(t * 0.008 + i * 1.7) * 0.18 + 0.22;
-      ctx.save();
-      ctx.transform(1, 0, k, 1, -k * by, 0);
+      // сдвиг (наклон ветром) вокруг основания столба
+      ctx.setTransform(m.a, m.b, m.a * k + m.c, m.b * k + m.d, m.e - m.a * k * by, m.f - m.b * k * by);
       ctx.globalAlpha = a * (0.8 + 0.2 * Math.sin(t * 0.013 + i));
       ctx.drawImage(tex, sx - 24 * s, by - 140 * s, 48 * s, 140 * s);
-      ctx.restore();
     }
+    ctx.setTransform(m);
     ctx.globalAlpha = 1;
   };
 }
@@ -737,7 +764,8 @@ export function motes(o: { seed: number; n: number; colors: string[]; par: numbe
   const H = VIEW_H + 20;
   return (ctx, t, _ox, _y, camX, camUp) => {
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < n; i++) {
+    const step = HD.s < 2 ? 2 : 1;
+    for (let i = 0; i < n; i += step) {
       let x = xs[i]! + Math.sin(t * 0.009 * sp[i]! + i) * 14 - camX * o.par * sp[i]!;
       x = ((x % W) + W) % W - 20;
       let y = ys[i]! - t * o.rise * sp[i]! + camUp * o.par;
@@ -759,20 +787,21 @@ export function motes(o: { seed: number; n: number; colors: string[]; par: numbe
 /** Флажки на башнях: полотнище волнуется. */
 export function flags(list: Float32Array, color: string): FxDraw {
   return (ctx, t, ox, ly) => {
+    // все древки и полотнища — один путь и одна заливка
     ctx.fillStyle = color;
+    ctx.beginPath();
     const n = list.length / 2;
     for (let i = 0; i < n; i++) {
       const sx = lsx(list[i * 2]!, ox, 16);
       if (sx < -16) continue;
       const y = ly + list[i * 2 + 1]!;
-      ctx.fillRect(sx, y, 0.8, 10);
-      ctx.beginPath();
+      ctx.rect(sx, y, 0.8, 10);
       ctx.moveTo(sx + 0.8, y);
       for (let k = 1; k <= 4; k++) ctx.lineTo(sx + 0.8 + k * 2.2, y + Math.sin(t * 0.12 + k * 0.9 + i) * 0.9 * (k / 4));
       for (let k = 4; k >= 0; k--) ctx.lineTo(sx + 0.8 + k * 2.2, y + 4 + Math.sin(t * 0.12 + k * 0.9 + i + 0.4) * 0.9 * (k / 4));
       ctx.closePath();
-      ctx.fill();
     }
+    ctx.fill();
   };
 }
 
@@ -805,13 +834,166 @@ export function bakeRainVeil(color: string, seed: number): HTMLCanvasElement {
   return c;
 }
 
-export function rainVeil(tex: HTMLCanvasElement, a: number, speed: number): FxDraw {
+export function rainVeil(tex: HTMLCanvasElement, a: number, speed: number, zid = ''): FxDraw {
   return (ctx, t, _ox, _y, camX) => {
     // пелена — это полноэкранное наложение; на 1× (слабая машина) хватает дождя частицами
     if (HD.s < 2) return;
     const off = (t * speed) % 135;
-    ctx.globalAlpha = a;
+    // в грозу пелена гуще
+    ctx.globalAlpha = Math.min(1, a * (1 + 1.4 * weatherAt(zid, t).k));
     for (let y = -135 + off; y < VIEW_H; y += 135) wrapImg(ctx, tex, camX * 0.3 + t * speed * 0.17, y, 240, 135);
     ctx.globalAlpha = 1;
   };
+}
+
+// ───────────── погода-события ─────────────
+
+const smooth = (a: number, b: number, x: number): number => {
+  const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return u * u * (3 - 2 * u);
+};
+
+/** Погода в момент времени: сила события 0..1, вспышка молнии 0..1, где ударило и номер удара. */
+export interface Wx {
+  k: number;
+  flash: number;
+  x: number;
+  bolt: number;
+}
+
+interface Cycle {
+  period: number;
+  chance: number;
+  seed: number;
+  bolts: boolean;
+}
+
+/** Гроза над городом и метель на Памире: накатывают волнами, между ними — затишье. */
+const CYCLES: Partial<Record<string, Cycle>> = {
+  city: { period: 2700, chance: 0.75, seed: 91, bolts: true },
+  pamir: { period: 3300, chance: 0.7, seed: 57, bolts: false },
+};
+
+function cycleK(w: Cycle, t: number): number {
+  const c = Math.floor(t / w.period);
+  if (hash2(c, 7, w.seed) >= w.chance) return 0;
+  const u = t / w.period - c;
+  return smooth(0.04, 0.2, u) * (1 - smooth(0.6, 0.85, u));
+}
+
+const wxOut: Wx = { k: 0, flash: 0, x: 0, bolt: 0 };
+
+/**
+ * Погода зоны — чистая функция времени (без генераторов): фон, передний план и частицы
+ * видят одну и ту же грозу. Возвращает общий объект — не хранить.
+ */
+export function weatherAt(zid: string, t: number): Wx {
+  const o = wxOut;
+  o.k = 0;
+  o.flash = 0;
+  const w = CYCLES[zid];
+  if (!w) return o;
+  o.k = cycleK(w, t);
+  if (w.bolts && o.k > 0) {
+    const B = 150;
+    const b = Math.floor(t / B);
+    const kb = cycleK(w, b * B);
+    if (hash2(b, 3, w.seed) < 0.6 * kb) {
+      const p = t - b * B - hash2(b, 4, w.seed) * 80;
+      if (p >= 0 && p < 40) {
+        // двойная вспышка и медленное угасание
+        o.flash = (p < 3 ? 1 : p < 6 ? 0.3 : p < 9 ? 0.85 : Math.max(0, 1 - (p - 9) / 31) * 0.45) * Math.min(1, kb * 1.5);
+        o.x = 40 + hash2(b, 5, w.seed) * (VIEW_W - 80);
+        o.bolt = b;
+      }
+    }
+  }
+  return o;
+}
+
+/** Молния в грозу: небо вспыхивает за силуэтами, ломаный разряд с ветвью бьёт за горизонт. */
+export function storm(zid: string, glow: string, bolt: string): FxDraw {
+  return (ctx, t, _ox, _y, _camX, camUp) => {
+    const w = weatherAt(zid, t);
+    if (w.flash <= 0) return;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = w.flash * 0.42;
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    if (w.flash > 0.5) {
+      const top = 14 + camUp * 0.015;
+      ctx.globalAlpha = Math.min(1, w.flash);
+      drawGlow(ctx, glow, w.x, top + 10, 70);
+      ctx.strokeStyle = bolt;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      let x = w.x;
+      let y = top;
+      let bx = 0;
+      let by = 0;
+      ctx.moveTo(x, y);
+      for (let i = 1; i <= 10; i++) {
+        x += (hash2(w.bolt, i, 17) - 0.5) * 20;
+        y += 8 + hash2(w.bolt, i, 23) * 7;
+        ctx.lineTo(x, y);
+        if (i === 4) {
+          bx = x;
+          by = y;
+        }
+      }
+      // ветвь
+      ctx.moveTo(bx, by);
+      const side = hash2(w.bolt, 0, 29) < 0.5 ? -1 : 1;
+      for (let i = 1; i <= 4; i++) {
+        bx += side * (6 + hash2(w.bolt, i, 31) * 8);
+        by += 5 + hash2(w.bolt, i, 37) * 6;
+        ctx.lineTo(bx, by);
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  };
+}
+
+/** Белая мгла в метель: прячет дальние хребты, ближние проступают. */
+export function whiteout(zid: string, color: string, a: number): FxDraw {
+  return (ctx, t) => {
+    const k = weatherAt(zid, t).k;
+    if (k < 0.02) return;
+    ctx.globalAlpha = a * k;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.globalAlpha = 1;
+  };
+}
+
+/** Позёмка и снежные струи для метели: бесшовная по обеим осям текстура косых штрихов. */
+export function bakeBlizzard(seed: number): HTMLCanvasElement {
+  const w = 256;
+  const h = 135;
+  const [c, ctx] = bakeCanvas(w, h);
+  const rng = new Rng(seed);
+  ctx.strokeStyle = '#f4f8ff';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 190; i++) {
+    const x = rng.range(0, w);
+    const y = rng.range(0, h);
+    const len = rng.range(6, 34);
+    ctx.lineWidth = rng.range(0.5, 1.3);
+    ctx.globalAlpha = rng.range(0.08, 0.4);
+    for (const [dx, dy] of [
+      [0, 0],
+      [-w, 0],
+      [w, 0],
+      [0, -h],
+      [0, h],
+    ] as const) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx, y + dy);
+      ctx.lineTo(x + dx - len, y + dy - len * 0.12);
+      ctx.stroke();
+    }
+  }
+  return c;
 }
