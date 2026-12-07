@@ -8,6 +8,8 @@ import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
+import { makeCanvas } from '../../gfx/canvas';
+import { bakeScale } from '../../gfx/hd';
 import { crack, dashed, disc, fr, halo, line, noise, ring, rim, rows } from '../../gfx/bossfx';
 import { T } from '../../engine/tilemap';
 import type { HitKind } from '../entity';
@@ -3678,6 +3680,83 @@ const GREAT_SHADOW = [
 /** Вершины хребтов на плечах — снежные гребни. */
 const SHADOW_PEAKS = [64, 66, 84, 70, 110, 82, 138, 96];
 const SIDES = [-1, 1] as const;
+/** Запечённая великая Тень: размер холста, ось и отступ сверху, ядро и трещины. */
+const GS_OX = 180;
+const GS_OY = 8;
+const GS_W = GS_OX * 2;
+const GS_H = 290;
+const GS_CORE = 130;
+const GS_CR = 70;
+let gsBake: { k: number; glow: HTMLCanvasElement; body: HTMLCanvasElement; rim: HTMLCanvasElement; cracks: HTMLCanvasElement } | null = null;
+
+/** Слои великой Тени печём один раз: путь силуэта и трещины в кадре стоили бы несколько миллисекунд. */
+function greatShadow(): NonNullable<typeof gsBake> {
+  const k = bakeScale();
+  if (gsBake && gsBake.k === k) return gsBake;
+  const P = GREAT_SHADOW;
+  const layer = (draw: (c: CanvasRenderingContext2D) => void, w = GS_W, h = GS_H): HTMLCanvasElement => {
+    const cv = makeCanvas(w * k, h * k);
+    const c = cv.getContext('2d')!;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    draw(c);
+    return cv;
+  };
+  const path = (c: CanvasRenderingContext2D, grow: number): void => {
+    const n = P.length;
+    c.beginPath();
+    c.moveTo(GS_OX - P[n - 2]! - grow, GS_OY + P[n - 1]!);
+    for (let i = n - 2; i >= 0; i -= 2) c.lineTo(GS_OX - P[i]! - (i ? grow : 0), GS_OY + P[i + 1]! - (i ? 0 : grow));
+    for (let i = 0; i < n; i += 2) c.lineTo(GS_OX + P[i]! + (i ? grow : 0), GS_OY + P[i + 1]! - (i ? 0 : grow));
+    c.lineTo(GS_OX + P[n - 2]! + grow, GS_H);
+    c.lineTo(GS_OX - P[n - 2]! - grow, GS_H);
+    c.closePath();
+  };
+  gsBake = {
+    k,
+    glow: layer((c) => {
+      c.fillStyle = '#ff3d8b';
+      path(c, 4);
+      c.fill();
+    }),
+    body: layer((c) => {
+      c.fillStyle = '#07030c';
+      path(c, 0);
+      c.fill();
+      // снежные гребни на плечах-хребтах
+      c.fillStyle = '#ffd0e4';
+      c.globalAlpha = 0.35;
+      for (let i = 0; i < SHADOW_PEAKS.length; i += 2) {
+        for (const s of SIDES) {
+          const x = GS_OX + s * SHADOW_PEAKS[i]!;
+          const y = GS_OY + SHADOW_PEAKS[i + 1]!;
+          c.fillRect(x - 1, y, 3, 1);
+          c.fillRect(x - (s > 0 ? 2 : -1), y + 1, 2, 1);
+        }
+      }
+      // пустота под капюшоном
+      c.globalAlpha = 1;
+      c.fillStyle = '#010003';
+      c.beginPath();
+      c.ellipse(GS_OX, GS_OY + 54, 22, 26, 0, 0, Math.PI * 2);
+      c.fill();
+    }),
+    rim: layer((c) => {
+      c.strokeStyle = '#ff3d8b';
+      c.lineWidth = 1;
+      path(c, 0);
+      c.stroke();
+    }),
+    cracks: layer(
+      (c) => {
+        c.fillStyle = '#ff7ab0';
+        for (let i = 0; i < 7; i++) crack(c, GS_CR, GS_CR, i * 0.9 + 0.2, 30 + (i % 3) * 14, 90 + i);
+      },
+      GS_CR * 2,
+      GS_CR * 2,
+    ),
+  };
+  return gsBake;
+}
 const SHADE_POSE = { run: 0, crouch: 0 };
 
 // ─────────────────────────────────────────────────────────────
@@ -3940,95 +4019,58 @@ export class Shadow extends Boss {
     if (this.rise <= 0) return;
     const r = this.rise;
     const t = this.animT;
+    const B = greatShadow();
     const gx = Math.round(p.map.pw / 2 - camX);
     const base = Math.round(this.floorY - camY + 10);
-    // выходит из-под пола: верх силуэта — на высоте 210 при полном подъёме
-    const top = base - Math.round(210 * r);
-    const br = Math.sin(t * 0.04);
-    const sx = 1 + br * 0.012;
-    const P = GREAT_SHADOW;
-    const path = (grow: number): void => {
-      ctx.beginPath();
-      ctx.moveTo(gx - (P[P.length - 2]! * sx + grow), top + P[P.length - 1]!);
-      for (let i = P.length - 2; i >= 0; i -= 2) ctx.lineTo(gx - (P[i]! * sx + (i ? grow : 0)), top + P[i + 1]! - (i ? 0 : grow) + br * 2 * (P[i + 1]! < 80 ? 1 : 0));
-      for (let i = 0; i < P.length; i += 2) ctx.lineTo(gx + P[i]! * sx + (i ? grow : 0), top + P[i + 1]! - (i ? 0 : grow) + br * 2 * (P[i + 1]! < 80 ? 1 : 0));
-      ctx.lineTo(gx + P[P.length - 2]! * sx + grow, base + 40);
-      ctx.lineTo(gx - P[P.length - 2]! * sx - grow, base + 40);
-      ctx.closePath();
-    };
-    // ореол за силуэтом
+    // выходит из-под пола: верх силуэта — на высоте 210 при полном подъёме; дышит на пиксель-два
+    const br = Math.round(Math.sin(t * 0.04) * 1.5);
+    const top = base - Math.round(210 * r) + br;
+    const X = gx - GS_OX;
+    const Y = top - GS_OY;
+    // ореол, силуэт со снегом на гребнях, раскалённая кайма — три готовых слоя
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.18 * r;
-    ctx.fillStyle = '#ff3d8b';
-    path(4);
-    ctx.fill();
+    ctx.drawImage(B.glow, X, Y, GS_W, GS_H);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 0.96;
-    ctx.fillStyle = '#07030c';
-    path(0);
-    ctx.fill();
-    // кайма: розовая, неровная — как раскалённый край облака
+    ctx.drawImage(B.body, X, Y, GS_W, GS_H);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = (0.45 + 0.15 * Math.sin(t * 0.07)) * r;
-    ctx.strokeStyle = '#ff3d8b';
-    ctx.lineWidth = 1;
-    path(0);
-    ctx.stroke();
-    // снежные гребни на плечах-хребтах
-    ctx.fillStyle = '#ffd0e4';
-    for (let i = 0; i < SHADOW_PEAKS.length; i += 2) {
-      const px = SHADOW_PEAKS[i]!;
-      const py = top + SHADOW_PEAKS[i + 1]!;
-      for (const s of SIDES) {
-        ctx.globalAlpha = 0.35 * r;
-        const by = py + (SHADOW_PEAKS[i + 1]! < 80 ? Math.round(br * 2) : 0);
-        ctx.fillRect(Math.round(gx + s * px * sx) - 1, by, 3, 1);
-        ctx.fillRect(Math.round(gx + s * px * sx) - (s > 0 ? 2 : -1), by + 1, 2, 1);
-      }
-    }
+    ctx.globalAlpha = (0.5 + 0.2 * Math.sin(t * 0.07)) * r;
+    ctx.drawImage(B.rim, X, Y, GS_W, GS_H);
     // дым срывается с краёв
+    const P = GREAT_SHADOW;
     ctx.fillStyle = '#ff3d8b';
     for (let i = 0; i < 24; i++) {
       const k = ((t * 0.5 + i * 17) % 60) / 60;
       const j = (i * 2) % (P.length - 2);
       const s = i % 2 ? 1 : -1;
       ctx.globalAlpha = 0.4 * (1 - k) * r;
-      ctx.fillRect(Math.round(gx + s * (P[j]! * sx + 2 + k * 6)), Math.round(top + P[j + 1]! - k * 20), 1, 1);
+      ctx.fillRect(Math.round(gx + s * (P[j]! + 2 + k * 6)), Math.round(top + P[j + 1]! - k * 20), 1, 1);
     }
-    ctx.globalCompositeOperation = 'source-over';
-    // пустота под капюшоном
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#010003';
-    ctx.beginPath();
-    ctx.ellipse(gx, top + 54 + br * 2, 22, 26, 0, 0, Math.PI * 2);
-    ctx.fill();
     // глаза: смотрят на героя, моргают; в третьей фазе — белые
-    const look = Math.max(-6, Math.min(6, (p.player.cx - p.map.pw / 2) / 30));
-    const ey = top + 50 + Math.round(br * 2);
-    const blink = t % 240 < 6;
+    const look = Math.round(Math.max(-6, Math.min(6, (p.player.cx - p.map.pw / 2) / 30)));
+    const ey = top + 50;
     const eye = this.phase === 3 ? '#ffffff' : '#ff3d8b';
-    ctx.globalCompositeOperation = 'lighter';
-    if (!blink) {
+    if (t % 240 >= 6) {
       for (const s of SIDES) {
         const ex = gx + s * 11 + look;
         halo(ctx, '#ff3d8b', ex, ey + 1, 16, 0.55 * r);
         ctx.globalAlpha = r;
         ctx.fillStyle = eye;
-        ctx.fillRect(Math.round(ex) - 5, ey, 10, 2);
-        ctx.fillRect(Math.round(ex) - 3 + (s > 0 ? 0 : 1), ey + 2, 6, 1);
+        ctx.fillRect(ex - 5, ey, 10, 2);
+        ctx.fillRect(ex - 3 + (s > 0 ? 0 : 1), ey + 2, 6, 1);
         // блик-полоса
         ctx.globalAlpha = 0.25 * r;
-        ctx.fillRect(Math.round(ex) - 26, ey, 52, 1);
+        ctx.fillRect(ex - 26, ey, 52, 1);
       }
     }
     // третья фаза: грудь трескается светом, внутри бьётся ядро
     if (this.phase === 3) {
       const beat = 0.6 + 0.4 * Math.sin(t * 0.15);
-      halo(ctx, '#ff3d8b', gx, top + 130, 40 * beat + 10, 0.4 * r);
-      halo(ctx, '#ffffff', gx, top + 130, 8 + beat * 4, 0.6 * r);
+      halo(ctx, '#ff3d8b', gx, top + GS_CORE, 40 * beat + 10, 0.4 * r);
+      halo(ctx, '#ffffff', gx, top + GS_CORE, 8 + beat * 4, 0.6 * r);
       ctx.globalAlpha = (0.5 + 0.4 * beat) * r;
-      ctx.fillStyle = '#ff7ab0';
-      for (let i = 0; i < 7; i++) crack(ctx, gx, top + 130, i * 0.9 + 0.2, 30 + (i % 3) * 14, 90 + i);
+      ctx.drawImage(B.cracks, gx - GS_CR, top + GS_CORE - GS_CR, GS_CR * 2, GS_CR * 2);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
