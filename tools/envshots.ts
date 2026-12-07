@@ -27,18 +27,26 @@ try {
     console.log(`среднее ${(sum / res.length).toFixed(1)} мс; тяжёлые: ` + res.slice(0, 8).map((r) => `${r[0]} ${r[1].toFixed(1)}`).join(', '));
   }
   for (const spec of ids) {
-    const [id, at] = spec.split(':');
+    // комната@Класс — встать рядом с первой сущностью этого класса (Lever, Gate, SavePoint…)
+    if (spec.includes('@')) {
+      const [room, cls] = spec.split('@');
+      await page.evaluate(`(() => { __dev.tp('${room}'); const p = __dev.play(); const e = p.ents.find((e) => e.constructor.name === '${cls}');
+        if (e) { const tx = Math.floor((e.x + e.w / 2) / 16) + 2; const ty = Math.floor((e.y + e.h - 1) / 16); __dev.tp('${room}', tx, ty); } })()`);
+    }
+    const [id, at] = spec.split('@')[0]!.split(':');
     const [tx, ty] = at ? at.split(',').map(Number) : [undefined, undefined];
     await page.evaluate(
-      ([r, x, y]) => {
+      ([r, x, y, keep]) => {
         const w = window as unknown as { __dev: { tp(id: string, tx?: number, ty?: number): void; play(): { banner: unknown; toast: unknown } } };
-        if (x !== undefined && x !== null) w.__dev.tp(r as string, x as number, y as number);
+        if (keep) {
+          /* уже на месте */
+        } else if (x !== undefined && x !== null) w.__dev.tp(r as string, x as number, y as number);
         else w.__dev.tp(r as string);
         const p = w.__dev.play();
         p.banner = null;
         p.toast = null;
       },
-      [id, tx ?? null, ty ?? null] as const,
+      [id, tx ?? null, ty ?? null, spec.includes('@')] as const,
     );
     await page.waitForTimeout(1100);
     await page.evaluate(() => {
@@ -47,7 +55,7 @@ try {
       p.toast = null;
     });
     await page.waitForTimeout(60);
-    const path = `${dir}/${spec.replace(/[:,]/g, '_')}${big ? '_big' : ''}.png`;
+    const path = `${dir}/${spec.replace(/[:,@]/g, '_')}${big ? '_big' : ''}.png`;
     if (big) {
       // экранные координаты героя → окно 240×135 логических пикселей вокруг него
       const [sx, sy] = (await page.evaluate(`(() => { const p = __dev.play(); return [p.player.cx - p.cam.x, p.player.cy - p.cam.y]; })()`)) as [number, number];

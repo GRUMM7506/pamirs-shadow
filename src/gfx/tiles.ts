@@ -74,38 +74,101 @@ function chamfer(d: Uint16Array, w: number, h: number): void {
 
 const tileCache = new Map<string, HTMLCanvasElement>();
 
-function platformTile(zid: ZoneId, left: boolean, right: boolean): HTMLCanvasElement {
-  const key = `${zid}|plat|${left ? 1 : 0}${right ? 1 : 0}`;
+function platformTile(zid: ZoneId, left: boolean, right: boolean, v: number): HTMLCanvasElement {
+  const key = `${zid}|plat|${left ? 1 : 0}${right ? 1 : 0}|${v}`;
   let c = tileCache.get(key);
   if (c) return c;
   const z = ZONES[zid];
   const p = new Pix(TILE, TILE);
-  if (zid === 'city' || zid === 'hisor') {
-    // металлическая балка с заклёпками и раскосами
-    p.rect(0, 0, TILE, 1, z.top[0]);
-    p.rect(0, 1, TILE, 1, mix(z.rock[4], '#ffffff', 0.15));
-    p.rect(0, 2, TILE, 2, z.rock[3]);
-    for (let x = 0; x < TILE; x += 4) p.set(x + 1, 2, z.rock[0]);
-    p.rect(0, 4, TILE, 1, z.rock[1]);
-    p.rect(0, 5, TILE, 1, z.rock[0]);
+  if (zid === 'city') {
+    // стальная балка: светлая кромка, заклёпки, неоновая полоса снизу и раскосы
+    p.rect(0, 0, TILE, 1, mix(z.top[0], '#ffffff', 0.35));
+    p.rect(0, 1, TILE, 1, z.top[0]);
+    p.rect(0, 2, TILE, 2, '#4a4268');
+    for (let x = 1; x < TILE; x += 4) p.set(x + (v & 1), 2, '#8a82b0');
+    p.rect(0, 4, TILE, 1, '#2a2444');
+    p.rect(0, 5, TILE, 1, mix(z.top[2], '#000000', 0.35));
     if (left) {
-      p.line(1, 6, 6, 11, z.rock[2], 1);
-      p.line(1, 7, 5, 11, z.rock[0], 1);
+      p.line(1, 6, 6, 11, '#4a4268', 1);
+      p.line(1, 7, 5, 11, '#1a1430', 1);
     }
     if (right) {
-      p.line(14, 6, 9, 11, z.rock[2], 1);
-      p.line(14, 7, 10, 11, z.rock[0], 1);
+      p.line(14, 6, 9, 11, '#4a4268', 1);
+      p.line(14, 7, 10, 11, '#1a1430', 1);
+    }
+  } else if (zid === 'hisor') {
+    // дубовый брус, окованный железом
+    p.rect(0, 0, TILE, 1, '#e0a070');
+    p.rect(0, 1, TILE, 3, '#9a5a32');
+    p.rect(0, 2, TILE, 1, '#7a4426');
+    p.rect(0, 4, TILE, 1, '#4a2414');
+    p.rect(0, 5, TILE, 1, '#1e0c08');
+    const band = 3 + (v % 3) * 4;
+    p.rect(band, 0, 2, 6, '#3a3440');
+    p.rect(band, 0, 1, 6, '#8a8494');
+    p.set(band, 3, '#c8c0d0');
+    if (left) {
+      p.rect(2, 6, 2, 6, '#5a3018');
+      p.rect(2, 6, 1, 6, '#8a5028');
+      p.rect(1, 11, 4, 1, '#3a3440');
+    }
+    if (right) {
+      p.rect(12, 6, 2, 6, '#5a3018');
+      p.rect(12, 6, 1, 6, '#8a5028');
+      p.rect(11, 11, 4, 1, '#3a3440');
+    }
+  } else if (zid === 'ruins') {
+    // каменная плита-консоль с бронзовой кромкой
+    p.rect(0, 0, TILE, 1, '#ffe0a0');
+    p.rect(0, 1, TILE, 1, '#d8a85a');
+    p.rect(0, 2, TILE, 3, z.rock[4]);
+    p.rect(0, 3, TILE, 1, z.rock[3]);
+    p.rect(0, 5, TILE, 1, z.rock[1]);
+    for (let x = (v & 3) + 1; x < TILE; x += 5) p.set(x, 3, z.rock[2]);
+    if (left) {
+      for (let k = 0; k < 6; k++) p.rect(0, 6 + k, Math.max(1, 6 - k), 1, k === 0 ? z.rock[3] : z.rock[2]);
+      p.rect(0, 6, 1, 6, z.rock[1]);
+    }
+    if (right) {
+      for (let k = 0; k < 6; k++) p.rect(TILE - Math.max(1, 6 - k), 6 + k, Math.max(1, 6 - k), 1, k === 0 ? z.rock[3] : z.rock[1]);
+    }
+  } else if (zid === 'tugai') {
+    // настил из жердей, перевязанных лыком
+    p.rect(0, 0, TILE, 1, '#e8d088');
+    p.rect(0, 1, TILE, 2, '#b8944a');
+    p.rect(0, 3, TILE, 1, '#6a4a22');
+    p.rect(0, 4, TILE, 1, '#a07a3a');
+    p.rect(0, 5, TILE, 1, '#3a2410');
+    p.rect(5 + (v % 3) * 3, 0, 1, 6, '#5a3a18');
+    p.rect(6 + (v % 3) * 3, 1, 1, 4, '#d8b870');
+    if (left) {
+      p.rect(2, 6, 2, 6, '#7a5a2a');
+      p.set(2, 6, '#b8944a');
+    }
+    if (right) {
+      p.rect(12, 6, 2, 6, '#7a5a2a');
+      p.set(12, 6, '#b8944a');
     }
   } else {
     // настил из досок: светлая кромка, щели, торцы, подпорки
-    const wood = zid === 'pamir' ? ['#b0a090', '#84705c', '#5a4838', '#33261c'] : zid === 'caves' ? ['#8a6a58', '#644a40', '#40302c', '#22181a'] : ['#d09a5e', '#a06c3a', '#6a4220', '#3a2010'];
+    const wood =
+      zid === 'pamir'
+        ? ['#c8b8a8', '#94806c', '#5a4838', '#33261c']
+        : zid === 'caves'
+          ? ['#a8846a', '#745648', '#40302c', '#22181a']
+          : zid === 'asht'
+            ? ['#f0c888', '#c08a4a', '#7a4a24', '#3a2010']
+            : ['#e8b070', '#a86e3a', '#6a4220', '#3a2010'];
     p.rect(0, 0, TILE, 1, wood[0]!);
     p.rect(0, 1, TILE, 3, wood[1]!);
     p.rect(0, 4, TILE, 1, wood[2]!);
     p.rect(0, 5, TILE, 1, wood[3]!);
-    for (let x = 5; x < TILE; x += 8) p.rect(x, 1, 1, 3, wood[2]!);
-    p.set(2, 2, wood[2]!);
-    p.set(10, 3, wood[0]!);
+    const seam = 5 + (v % 3);
+    for (let x = seam; x < TILE; x += 8) p.rect(x, 1, 1, 3, wood[2]!);
+    p.set(2 + (v & 3), 2, wood[2]!);
+    p.set(10 - (v & 1), 3, wood[0]!);
+    // шляпки гвоздей у стыков
+    p.set(seam - 1, 2, mix(wood[0]!, '#ffffff', 0.4));
     if (left) {
       p.rect(0, 0, 1, 5, wood[2]!);
       p.rect(2, 6, 2, 5, wood[2]!);
@@ -118,48 +181,78 @@ function platformTile(zid: ZoneId, left: boolean, right: boolean): HTMLCanvasEle
       p.rect(12, 6, 1, 5, wood[1]!);
       p.line(11, 9, 8, 6, wood[2]!, 1);
     }
+    if (zid === 'caves') {
+      // верёвочная обвязка
+      p.rect(7, 0, 2, 6, '#c8b088');
+      p.set(7, 2, '#8a7050');
+      p.set(8, 4, '#8a7050');
+    }
+  }
+  if (zid === 'pamir') {
+    // снег на настиле и наледь снизу
+    for (let x = 0; x < TILE; x++) {
+      const hh = hash2(x, v, 91) > 0.6 ? 2 : 1;
+      p.set(x, 0, '#ffffff');
+      if (hh > 1) p.set(x, 1, '#e0ecff');
+      if (hash2(x, v, 92) > 0.82) p.set(x, 6, '#b8dcff');
+    }
   }
   c = p.toCanvas();
   tileCache.set(key, c);
   return c;
 }
 
+/** Шипы: три клыка на тайл, свет слева, тень справа, яркие острия, тёмное основание — опасность видна сразу. */
 function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number): HTMLCanvasElement {
   const key = `${zid}|spike|${dir}|${v}`;
   let c = tileCache.get(key);
   if (c) return c;
-  const z = ZONES[zid];
   const p = new Pix(TILE, TILE);
-  // материал шипов по зоне: кристалл, лёд, бронза, сталь
+  // материал по зоне: кристалл, лёд, бронза, сталь, кость; [тень, тело, свет, остриё, основание]
   const pal =
     zid === 'caves'
-      ? ['#3a2a80', z.accent, '#e8dcff']
+      ? ['#1a6a78', '#4ad8d0', '#c8fff8', '#ffffff', '#0a1a28']
       : zid === 'pamir'
-        ? ['#5a88c0', '#b8e0ff', '#ffffff']
-        : zid === 'ruins' || zid === 'hisor'
-          ? ['#6a4418', '#d8a04a', '#fff0b0']
-          : zid === 'city'
-            ? ['#4a4468', '#b8b0d8', '#ffffff']
-            : ['#4a4a44', '#c8c8b8', '#ffffff'];
-  for (let i = 0; i < 4; i++) {
-    const bx = i * 4;
-    const len = 9 + Math.floor(hash2(i, v, 31) * 4);
+        ? ['#3a6aa8', '#8ac0f0', '#e0f4ff', '#ffffff', '#1a2a48']
+        : zid === 'ruins'
+          ? ['#6a3a10', '#c88a3a', '#f0c870', '#fff4c8', '#2a1608']
+          : zid === 'hisor'
+            ? ['#4a2a2a', '#9a8a8a', '#d8d0d0', '#ffffff', '#2a0a0a']
+            : zid === 'city'
+              ? ['#3a3458', '#9a94c0', '#e0dcf4', '#ffffff', '#120c22']
+              : zid === 'tugai' || zid === 'asht'
+                ? ['#5a4a3a', '#c8b8a0', '#f4ead8', '#ffffff', '#2a1a10']
+                : ['#3a3a40', '#a8a8b0', '#e8e8f0', '#ffffff', '#16141a'];
+  const put = (x: number, y: number, col: string): void => {
+    // рисуем как «вверх», поворачиваем по направлению
+    if (dir === 'up') p.set(x, y, col);
+    else if (dir === 'down') p.set(x, 15 - y, col);
+    else if (dir === 'right') p.set(15 - y, x, col);
+    else p.set(y, x, col);
+  };
+  const crystal = zid === 'caves' || zid === 'pamir';
+  for (let i = 0; i < 3; i++) {
+    const cx = 2.5 + i * 5.5;
+    const len = 9 + Math.floor(hash2(i, v, 31) * 3) + (i === 1 ? 1 : 0);
+    const half = crystal ? 2.4 : 2.6;
     for (let hh = 0; hh < len; hh++) {
-      const half = Math.floor(((len - hh) / len) * 1.9);
-      for (let dx = -half; dx <= half; dx++) {
-        const px = bx + 2 + dx;
-        const col = hh > len - 3 ? pal[2]! : dx < 0 || half === 0 ? pal[1]! : pal[0]!;
-        if (dir === 'up') p.set(px, 15 - hh - 1, col);
-        else if (dir === 'down') p.set(px, hh + 1, col);
-        else if (dir === 'right') p.set(hh + 1, px, col);
-        else p.set(15 - hh - 1, px, col);
+      const w = half * (1 - hh / len);
+      const y = 13 - hh;
+      for (let x = Math.floor(cx - w); x <= Math.ceil(cx + w - 1); x++) {
+        const t = (x + 0.5 - cx) / Math.max(0.5, w);
+        if (Math.abs(t) > 1.05) continue;
+        let col = t < -0.2 ? pal[2]! : t > 0.35 ? pal[0]! : pal[1]!;
+        if (hh >= len - 2) col = pal[3]!;
+        put(x, y, col);
       }
     }
   }
-  if (dir === 'up') p.rect(0, 15, 16, 1, z.rock[1]);
-  if (dir === 'down') p.rect(0, 0, 16, 1, z.rock[1]);
-  if (dir === 'right') p.rect(0, 0, 1, 16, z.rock[1]);
-  if (dir === 'left') p.rect(15, 0, 1, 16, z.rock[1]);
+  // основание: тёмная полоса с бликами заклёпок
+  for (let x = 0; x < TILE; x++) {
+    put(x, 14, pal[4]!);
+    put(x, 15, pal[4]!);
+    if (x % 5 === 2) put(x, 14, pal[0]!);
+  }
   p.outline('#07040c');
   c = p.toCanvas();
   tileCache.set(key, c);
@@ -451,7 +544,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         if (t === T.ONEWAY) {
           const l = map.raw(tx - 1, ty, T.EMPTY) !== T.ONEWAY;
           const r = map.raw(tx + 1, ty, T.EMPTY) !== T.ONEWAY;
-          fc.drawImage(platformTile(zid, l, r), X, Y);
+          fc.drawImage(platformTile(zid, l, r, Math.floor(hash2(tx, ty, seed + 3) * 6)), X, Y);
         } else if (t === T.SPIKE) {
           let dir: 'up' | 'down' | 'left' | 'right' = 'up';
           if (solidAt(tx, ty + 1)) dir = 'up';
@@ -459,6 +552,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           else if (solidAt(tx - 1, ty)) dir = 'right';
           else if (solidAt(tx + 1, ty)) dir = 'left';
           fc.drawImage(spikeTile(zid, dir, Math.floor(hash2(tx, ty, seed) * 3)), X, Y);
+          // в тёмных пещерах кристаллические шипы чуть светятся — их видно и без чароға
+          if (zid === 'caves' && (tx + ty) % 2 === 0) glows.push({ x: X + 8, y: Y + 8, r: 22, color: '#4ad8d0', a: 0.22, flicker: 0 });
         }
         continue;
       }
