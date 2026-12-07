@@ -4,7 +4,7 @@ import { drawText, textWidth, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { actionLabel, fillKeys } from '../engine/input';
 import type { Play } from '../game/play';
-import { ABILITIES, type Ability } from '../game/player';
+import { ABILITIES } from '../game/player';
 import { ABILITY_INFO } from '../game/entities/items';
 import { AMULETS, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
@@ -15,6 +15,7 @@ import { getPortrait } from '../gfx/portraits';
 import { navigate, UI } from './frame';
 import type { Modal } from './modal';
 import { SettingsPanel } from './settings';
+import { whereNext } from './wherenext';
 import { drawBar, drawDivider, drawFramed, drawHints, drawPanel, drawScrim, drawTabs, K, menuItem, statRow } from './kit';
 import { DIM, drawIcon, type IconName } from './icons';
 import { zoneVignette } from './titleart';
@@ -518,41 +519,6 @@ const ABILITY_ICON: Record<string, IconName> = {
 };
 
 /** Где живёт страж — фон его карточки. */
-/** Где следующий дар святилища (по порядку песни). */
-const ABILITY_ZONE: Record<Ability, ZoneId> = { dash: 'city', pogo: 'varzob', wall: 'varzob', swim: 'lake', light: 'ruins', double: 'caves', hook: 'pamir' };
-/** Порядок песни: дары и стражи зона за зоной. */
-const SONG_STEPS: ({ ability: Ability } | { boss: (typeof BOSS_IDS)[number] })[] = [
-  { ability: 'dash' },
-  { boss: 'serpent' },
-  { ability: 'pogo' },
-  { ability: 'wall' },
-  { boss: 'dev' },
-  { ability: 'swim' },
-  { boss: 'nahang' },
-  { ability: 'light' },
-  { boss: 'bronze' },
-  { ability: 'double' },
-  { boss: 'dark' },
-  { ability: 'hook' },
-  { boss: 'leopard' },
-  { boss: 'shadow' },
-];
-/** Подсказка «куда идти»: первый невыполненный шаг песни, без спойлеров. */
-export function whereNext(s: Play['save']): { zone: ZoneId; text: string } {
-  for (const st of SONG_STEPS) {
-    if ('ability' in st) {
-      if (s.abilities.includes(st.ability)) continue;
-      return { zone: ABILITY_ZONE[st.ability], text: 'Здесь ждёт святилище и новый дар. На карте оно отмечено значком.' };
-    }
-    if (s.flags['boss:' + st.boss]) continue;
-    return {
-      zone: BOSS_ZONE[st.boss] ?? 'city',
-      text: st.boss === 'shadow' ? 'Шесть стражей спят. Тень ждёт на троне крепости.' : 'Страж этой зоны ещё не спит. За ним — дорога дальше.',
-    };
-  }
-  if (s.frescoes.length < FRESCO_IDS.length) return { zone: 'city', text: `Песня допета. Фрески: ${s.frescoes.length} из ${FRESCO_IDS.length} — с ними финал будет другим.` };
-  return { zone: 'tugai', text: 'Всё главное найдено. Остались тайники, поручения и стражи вне песни.' };
-}
 const BOSS_ZONE: Record<string, ZoneId> = {
   serpent: 'city',
   dev: 'varzob',
