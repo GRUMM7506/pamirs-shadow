@@ -6,7 +6,7 @@ import type { Play } from './play';
 import type { Ability } from './player';
 import { ENEMY_TYPES } from './entities/enemies';
 import { Anchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
-import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, SecretZone } from './entities/mech';
+import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, HotSpring, SecretZone } from './entities/mech';
 import { spawnExtra } from './spawnextra';
 import { isSolid } from '../engine/tilemap';
 
@@ -59,6 +59,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90));
     case 'platform':
       return new MovingPlatform(p, x, y, num(def.w, 3), num(def.dx, 0), num(def.dy, 0), num(def.period, 240));
+    case 'spring':
+      return new HotSpring(x, y, num(def.w, 4), num(def.h, 1));
     case 'secret':
       return new SecretZone(p, x, y, num(def.w, 2), num(def.h, 2));
     case 'hint':

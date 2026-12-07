@@ -32,6 +32,8 @@ export type PlayerEvent =
   | 'step'
   | 'hook'
   | 'splash'
+  | 'wade'
+  | 'deep'
   | 'hazard'
   | 'drown'
   | 'wallslide'
@@ -61,6 +63,8 @@ export class Player {
   invuln = 0;
   air: number = MOVE.airMax;
   inWater = false;
+  /** Мелководье (вода в один тайл): по нему ходят, а не плавают. */
+  wading = false;
   onIce = false;
   /** Последняя безопасная точка (для возврата после шипов). */
   safeX = 0;
@@ -153,6 +157,7 @@ export class Player {
       h.event('splash', this.cx, waterNow ? b.y + b.h : b.y + 8);
     }
     this.inWater = waterNow;
+    this.wading = waterNow && this.shallow(map);
 
     if (this.onGround) {
       this.coyote = MOVE.coyoteFrames;
@@ -211,7 +216,7 @@ export class Player {
     if (this.state === 'hurt' && this.stateT > 14) this.state = 'normal';
     if (this.state === 'dash') this.updateDash(h);
     else if (this.state === 'hook') this.updateHook(h);
-    else if (this.inWater && h.has('swim')) this.updateSwim(h);
+    else if (this.inWater && !this.wading && h.has('swim')) this.updateSwim(h);
     else this.updateNormal(h);
 
     if (!this.onGround && b.vy > this.fallPeak) this.fallPeak = b.vy;
@@ -221,7 +226,7 @@ export class Player {
       if (map.spikeHit(b.x + 1, b.y + 2, b.w - 2, b.h - 2) || map.touches(b.x, b.y + 4, b.w, b.h - 4, T.LAVA, 2)) {
         h.event('hazard', this.cx, this.cy);
       } else if (this.inWater && !h.has('swim') && map.touches(b.x, b.y + 4, b.w, b.h - 4, T.WATER) && this.deepWater(map)) {
-        h.event('hazard', this.cx, this.cy);
+        h.event('deep', this.cx, this.cy);
       }
     }
     if (this.inWater && h.has('swim')) {
@@ -241,6 +246,18 @@ export class Player {
   /** Вода глубже роста героя (мелководье безопасно). */
   private deepWater(map: Tilemap): boolean {
     return map.at(this.cx, this.body.y + 2) === T.WATER;
+  }
+
+  /** Под героем вода глубиной в один тайл (ни над ней, ни под ней воды нет). */
+  private shallow(map: Tilemap): boolean {
+    const b = this.body;
+    for (const x of [b.x, this.cx, b.x + b.w - 1]) {
+      for (const y of [b.y + 8, b.y + b.h - 1]) {
+        if (map.at(x, y) !== T.WATER) continue;
+        if (map.at(x, y - TILE) === T.WATER || map.at(x, y + TILE) === T.WATER) return false;
+      }
+    }
+    return true;
   }
 
   private findAnchor(h: PlayerHost): { x: number; y: number } | null {
@@ -374,15 +391,19 @@ export class Player {
     const wind = h.wind();
     if (wind !== 0 && !this.onGround) b.vx += wind * 0.06;
     else if (wind !== 0 && this.onGround) b.vx += wind * 0.02;
-    const cur = h.current(this.cx, this.bottom - 2);
-    if (cur !== 0) b.vx += cur * 0.08;
-
+    // течение несёт, а не разгоняет: стоишь — сносит, против него идти медленнее, по нему — быстрее
+    const carry = h.current(this.cx, this.bottom - 2) * (this.onGround ? 0.55 : 0.3);
+    b.vx += carry;
     this.moveBody(h);
+    if (b.vx !== 0) b.vx -= carry;
 
     // шаги
     if (this.onGround && Math.abs(b.vx) > 1) {
       this.stepT++;
-      if (this.stepT % 10 === 0) h.event('step', this.cx, this.bottom, this.facing);
+      if (this.stepT % 10 === 0) {
+        if (this.wading) h.event('wade', this.cx, Math.floor((this.bottom - 1) / TILE) * TILE + 3, this.facing);
+        else h.event('step', this.cx, this.bottom, this.facing);
+      }
     }
   }
 
@@ -549,7 +570,7 @@ export class Player {
     if (this.state === 'dash') a = 'hero_dash';
     else if (this.state === 'hook') a = 'hero_hook';
     else if (this.state === 'hurt' && this.stateT < 14) a = 'hero_hurt';
-    else if (this.inWater && h.has('swim')) a = 'hero_swim';
+    else if (this.inWater && !this.wading && h.has('swim')) a = 'hero_swim';
     else if (this.wallDir !== 0 && b.vy > 0 && this.wallStick > 0) a = 'hero_wall';
     else if (!this.onGround) a = b.vy < -1.2 ? 'hero_jump' : b.vy < 1.2 ? 'hero_apex' : 'hero_fall';
     else if (Math.abs(b.vx) > 0.4 && h.input.axisX() !== 0) a = 'hero_run';

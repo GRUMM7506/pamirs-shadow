@@ -25,8 +25,10 @@ export class TestHost implements PlayerHost {
   wind(): number {
     return 0;
   }
+  /** Течение (px/кадр, ±) — одно на всю карту. */
+  flow = 0;
   current(): number {
-    return 0;
+    return this.flow;
   }
   event(e: PlayerEvent): void {
     this.events.push(e);

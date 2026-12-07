@@ -300,12 +300,11 @@ export class Current extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
-    ctx.fillStyle = rgba('#4aa0c8', 0.55);
-    ctx.fillRect(x, y + this.h - 10, this.w, 10);
-    ctx.fillStyle = '#bff8ff';
+    // сама вода — тайлы; здесь только бегущие по ней штрихи
     for (let i = 0; i < this.w; i += 6) {
       const o = Math.round(((this.t * this.flow * 2 + i) % this.w) + this.w) % this.w;
-      ctx.fillRect(x + o, y + this.h - 10 + ((i * 3) % 4), 3, 1);
+      ctx.fillStyle = rgba('#dffcff', 0.35 + 0.4 * (((i * 7) % 5) / 4));
+      ctx.fillRect(x + o, y + 5 + ((i * 3) % 9), i % 12 === 0 ? 5 : 3, 1);
     }
   }
 }
@@ -500,5 +499,35 @@ export class SecretZone extends Entity {
     p.toastMsg(`Тайник! Найдено ${n} из ${total}`, '#ffd46b');
     p.ring(this.cx, this.cy, 30, '#ffd46b', 20);
     sound.sfx('secret');
+  }
+}
+
+/** Горячий ключ: над водой пар; постоишь в воде — она возвращает сердца. */
+export class HotSpring extends Entity {
+  private soak = 0;
+  constructor(tx: number, ty: number, tw: number, th: number) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.w = tw * TILE;
+    this.h = th * TILE;
+  }
+  override update(p: Play): void {
+    if (this.t % 4 === 0) {
+      p.parts.spawn(this.x + p.rng.range(3, this.w - 3), this.y + 5, p.rng.range(-0.12, 0.12), p.rng.range(-0.55, -0.25), 70, '#e8f6ff', 1, -0.002, PK.GLOW);
+    }
+    const pl = p.player;
+    const inside = pl.inWater && pl.cx >= this.x && pl.cx < this.x + this.w && pl.bottom > this.y && pl.bottom <= this.y + this.h + 2;
+    if (!inside || p.hp >= p.save.maxHp) {
+      this.soak = 0;
+      return;
+    }
+    if (++this.soak < 60) return;
+    this.soak = 0;
+    p.heal(1);
+    sound.sfx('healed');
+    p.ring(pl.cx, pl.cy, 22, '#9ae8ff', 18);
+    for (let i = 0; i < 10; i++) p.parts.spawn(pl.cx + p.rng.range(-8, 8), pl.bottom - p.rng.range(0, 12), 0, p.rng.range(-1.2, -0.4), 30, '#bff8ff', 1, 0, PK.GLOW);
+    p.hintOnce('hint:spring', 'Горячий ключ лечит. Постой в воде.', '#9ae8ff');
   }
 }

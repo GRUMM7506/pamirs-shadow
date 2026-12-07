@@ -115,8 +115,9 @@ export function parseRoom(def: RoomDef): ParsedRoom {
       } else {
         const e = legend[ch];
         if (e) ents.push({ ...e, x, y } as EntDef);
-        // под сущностью — пусто; задний фон наследуем от соседа слева
-        map.data[y * tw + x] = T.EMPTY;
+        // под сущностью — пусто; но рыба в воде не должна оставлять в ней квадратную дыру
+        const wet = (x > 0 && map.data[y * tw + x - 1] === T.WATER) || TILE_CHARS[row[x + 1] ?? '#'] === T.WATER;
+        map.data[y * tw + x] = wet ? T.WATER : T.EMPTY;
         if (x > 0 && back[y * tw + x - 1]) back[y * tw + x] = 1;
       }
     }

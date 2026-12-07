@@ -182,6 +182,26 @@ const SHOTS: Shot[] = [
       await wait(p, 80);
     },
   },
+  {
+    // брод: река лежит в русле, герой идёт по дну, течение несёт штрихи
+    name: '45_ford',
+    query: 'room=v_river&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.tp('v_river', 17, 14); __dev.drive([['right', 60]]); p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    // горячий ключ лечит
+    name: '46_spring',
+    query: 'room=v_spring&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null; p.hp = 2;
+        __dev.tp('v_spring', 5, 14); __dev.drive([['right', 20], ['right+jump', 16], ['right', 30], ['', 70]]); __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 

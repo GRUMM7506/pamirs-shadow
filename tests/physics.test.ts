@@ -206,3 +206,63 @@ describe('Цепкие руки и настил', () => {
   });
 });
 
+
+describe('Вода', () => {
+  /** Ровная земля с руслом: вода в `depth` тайлов, тайлы 10..29. */
+  function pool(depth: number, abilities: Parameters<typeof TestHost.prototype.has>[0][]): { p: Player; h: TestHost; bed: number } {
+    const rows: string[] = [];
+    const H = 20;
+    const ground = 12;
+    for (let y = 0; y < H; y++) {
+      if (y < ground) rows.push('.'.repeat(40));
+      else if (y < ground + depth) rows.push('#'.repeat(10) + '~'.repeat(20) + '#'.repeat(10));
+      else rows.push('#'.repeat(40));
+    }
+    const h = new TestHost(mapFrom(rows), abilities);
+    const p = new Player();
+    const bed = (ground + depth) * 16;
+    p.place(300, bed - MOVE.hitboxH);
+    run(p, h, 10, () => 0);
+    return { p, h, bed };
+  }
+
+  it('брод: в воде глубиной в тайл герой ходит, а не плавает, даже умея плавать', () => {
+    const { p, h, bed } = pool(1, ['swim']);
+    expect(p.wading).toBe(true);
+    expect(p.onGround).toBe(true);
+    run(p, h, 40, () => mask('right'));
+    expect(p.onGround).toBe(true);
+    expect(p.y + MOVE.hitboxH).toBe(bed);
+    expect(p.anim).not.toBe('hero_swim');
+    expect(h.events).toContain('wade');
+  });
+  it('из брода выпрыгивают обычным прыжком на берег', () => {
+    const { p, h, bed } = pool(1, []);
+    const top = apex(p, h, 60, () => mask('jump'));
+    expect(bed - MOVE.hitboxH - top).toBeGreaterThan(48);
+  });
+  it('глубокая вода: с умением — плывёт вверх, без умения — опасность', () => {
+    const a = pool(3, ['swim']);
+    expect(a.p.wading).toBe(false);
+    run(a.p, a.h, 90, () => mask('up'));
+    expect(a.p.y).toBeLessThan(a.bed - 16 * 3 + 8);
+    expect(a.h.events).not.toContain('deep');
+    const b = pool(3, []);
+    expect(b.h.events).toContain('deep');
+  });
+  it('течение сносит стоящего и тормозит идущего против него', () => {
+    const still = pool(1, []);
+    still.h.flow = -0.9;
+    const x0 = still.p.x;
+    run(still.p, still.h, 60, () => 0);
+    expect(x0 - still.p.x).toBeGreaterThan(20);
+    expect(x0 - still.p.x).toBeLessThan(45);
+    const calm = pool(1, []);
+    run(calm.p, calm.h, 40, () => mask('right'));
+    const against = pool(1, []);
+    against.h.flow = -0.9;
+    run(against.p, against.h, 40, () => mask('right'));
+    expect(against.p.x).toBeLessThan(calm.p.x - 10);
+    expect(against.p.x).toBeGreaterThan(300 + 30);
+  });
+});

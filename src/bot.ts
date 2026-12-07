@@ -115,7 +115,7 @@ export class BossBot {
     }
     // под водой: кончается воздух или страж идёт на таран — всплыть
     const ram = boss.state === 1 && boss.bossId === 'nahang';
-    if (pl.inWater && p.has('swim') && (this.breath || pl.air < 200 || ram)) {
+    if (pl.inWater && !pl.wading && p.has('swim') && (this.breath || pl.air < 200 || ram)) {
       // воздух — до конца вверх; таран — только в сторону и чуть выше
       this.breath = (this.breath || pl.air < 200) && pl.air < 560;
       m &= ~(BIT.down | BIT.left | BIT.right);
@@ -125,7 +125,7 @@ export class BossBot {
       return m | (dist < (wide ? 56 : 40) && p.time % 8 < 4 ? BIT.attack : 0);
     }
     // под водой — выровняться со стражем по высоте, тогда бить
-    if (pl.inWater && p.has('swim')) {
+    if (pl.inWater && !pl.wading && p.has('swim')) {
       if (dy < -8) m |= BIT.up;
       else if (dy > 8 && !(dy < 40 && dist < 24 && p.has('pogo'))) m |= BIT.down;
       if (dy > 10 && dy < 40 && dist < 24 && p.has('pogo')) m |= BIT.down; // удар вниз

@@ -289,7 +289,9 @@ function passGrid(r: VRoom, keys: Set<Key>): Uint8Array {
   const g = new Uint8Array(r.w * r.h);
   for (let i = 0; i < g.length; i++) {
     const t = r.tiles[i]!;
-    g[i] = t === T.SOLID || t === T.ICE ? 1 : t === T.SPIKE || t === T.LAVA ? 2 : t === T.WATER ? 3 : t === T.ONEWAY ? 4 : 0;
+    // мелководье (вода в один тайл) — брод: герой по нему ходит и прыгает как по земле
+    const ford = t === T.WATER && r.tiles[i - r.w] !== T.WATER && r.tiles[i + r.w] !== T.WATER;
+    g[i] = t === T.SOLID || t === T.ICE ? 1 : t === T.SPIKE || t === T.LAVA ? 2 : t === T.WATER ? (ford ? 0 : 3) : t === T.ONEWAY ? 4 : 0;
   }
   for (const gt of r.gates) {
     if (gt.need.some((k) => !keys.has(k)))

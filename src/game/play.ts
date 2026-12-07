@@ -228,6 +228,15 @@ export class Play implements Scene, PlayerHost {
         for (let i = 0; i < 14; i++) this.parts.spawn(x + r.range(-6, 6), y, r.range(-1.2, 1.2), r.range(-2.6, -0.8), 26, '#bff8ff', 1, 0.15);
         sound.sfx('splash');
         break;
+      case 'wade':
+        // брод: брызги из-под ног и тихий плеск
+        for (let i = 0; i < 4; i++) this.parts.spawn(x + r.range(-5, 5), y, -dir * r.range(0.2, 0.9), r.range(-1.6, -0.5), 18, '#bff8ff', 1, 0.14);
+        sound.sfx('splash', 1.5 + r.range(-0.15, 0.15), 0.22);
+        break;
+      case 'deep':
+        if (!this.rush) this.hintOnce('hint:deep', 'Глубоко! Плавать научит святилище у озера.', '#9ae8ff');
+        this.hazard();
+        break;
       case 'wallslide':
         this.parts.spawn(x, y + 12, -dir * 0.3, 0.6, 12, dust, 1, 0.02);
         break;
