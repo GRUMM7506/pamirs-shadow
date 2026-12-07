@@ -112,6 +112,8 @@ export class Play implements Scene, PlayerHost {
   banner: { title: string; sub: string; t: number } | null = null;
   toast: { text: string; t: number; color: string } | null = null;
   bossIntro: { title: string; sub: string; t: number; color: string } | null = null;
+  /** Подписи этого кадра (таблички, «↑ Действие»): рисуются поверх стен, тумана и темноты. */
+  private labels: ((ctx: CanvasRenderingContext2D) => void)[] = [];
   endingT = 0;
   /** Сколько раз героя ранили (для достижений). */
   hitsTaken = 0;
@@ -540,6 +542,11 @@ export class Play implements Scene, PlayerHost {
 
   shake(mag: number, frames: number): void {
     this.cam.shake(mag * this.shakeScale, frames);
+  }
+
+  /** Отложить подпись: её нарисуют после переднего плана и света, чтобы текст ничем не закрывался. */
+  label(draw: (ctx: CanvasRenderingContext2D) => void): void {
+    this.labels.push(draw);
   }
 
   toastMsg(text: string, color = '#f4ecd8'): void {
@@ -1250,6 +1257,7 @@ export class Play implements Scene, PlayerHost {
   // ───────────── Рендер ─────────────
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
     const a = this.hitstop > 0 || this.modal ? 1 : alpha;
+    this.labels.length = 0;
     if (this.bg.k !== bakeScale()) {
       // сменилось качество картинки — гладкие слои перепекаются под новый масштаб
       this.bg = getBackground(this.def.zone);
@@ -1325,6 +1333,13 @@ export class Play implements Scene, PlayerHost {
     ctx.restore();
 
     getPost().vignette(ctx);
+    if (this.labels.length && !this.modal?.hidesHud) {
+      ctx.save();
+      ctx.translate(camX - fcx, camY - fcy);
+      for (const draw of this.labels) draw(ctx);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
     if (!this.modal?.hidesHud) {
       let k = this.hurtFx > 0 ? (this.hurtFx / 40) * 0.9 : 0;
       if (this.hp === 1 && this.save.maxHp > 1 && this.deathT === 0) {

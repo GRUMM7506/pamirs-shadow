@@ -1,5 +1,5 @@
 /** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
-import { TILE } from '../../config';
+import { TILE, VIEW_W } from '../../config';
 import { T } from '../../engine/tilemap';
 import { drawSprite } from '../../gfx/atlas';
 import { rgba } from '../../gfx/canvas';
@@ -229,7 +229,7 @@ export class Lamp extends Entity {
       ctx.fillRect(x, y - 4, Math.round((this.charge / 60) * 10), 2);
     }
     if (!this.lit && !p.has('light') && Math.abs(p.player.cx - this.cx) < 40) {
-      drawText(ctx, '?', x + 5, y - 12, { align: 'center', color: '#8a7aa8' });
+      p.label((c) => drawText(c, '?', x + 5, y - 12, { align: 'center', color: '#8a7aa8' }));
     }
   }
   override lights(p: Play): void {
@@ -489,12 +489,16 @@ export class ExitMark extends Entity {
     if (this.tip > 0.05) {
       const label = fillKeys('Держи {down} — вниз', p.input);
       const w = textWidth(label);
-      const ty = Math.round(this.plank - p.cam.y - 44 + (y - (this.y - p.cam.y)));
-      ctx.globalAlpha = this.tip;
-      ctx.fillStyle = 'rgba(7,4,13,0.75)';
-      ctx.fillRect(cx - Math.ceil(w / 2) - 3, ty - 2, w + 6, 13);
-      drawText(ctx, label, cx, ty, { align: 'center', color: '#ffe9a8', shadow: null });
-      ctx.globalAlpha = 1;
+      const ty = Math.max(6, Math.round(this.plank - p.cam.y - 44 + (y - (this.y - p.cam.y))));
+      const tx = Math.max(Math.ceil(w / 2) + 6, Math.min(VIEW_W - Math.ceil(w / 2) - 6, cx));
+      const tip = this.tip;
+      p.label((c) => {
+        c.globalAlpha = tip;
+        c.fillStyle = 'rgba(7,4,13,0.75)';
+        c.fillRect(tx - Math.ceil(w / 2) - 3, ty - 2, w + 6, 13);
+        drawText(c, label, tx, ty, { align: 'center', color: '#ffe9a8', shadow: null });
+        c.globalAlpha = 1;
+      });
     }
   }
   override lights(p: Play): void {

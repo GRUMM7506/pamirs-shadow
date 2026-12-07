@@ -349,3 +349,19 @@ test('Хуршед: просыпается, проводит все приёмы
   expect(again).toEqual({ boss: false, tea: 1, locked: false });
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
+
+test('подписи рисуются отдельным слоем поверх мира: табличка и «↑ Отдохнуть»', async ({ page }) => {
+  const labels = (): Promise<number> => page.evaluate('(() => { __game.render(1); return __game.scene.labels.length; })()');
+  await go(page, 'room=a_orchard&ab=all&tx=20&ty=14');
+  await drive(page, [settle]);
+  expect(await labels()).toBe(0);
+  // у таблички возле левого края комнаты
+  await tp(page, 'a_orchard', 5, 14);
+  await drive(page, [settle]);
+  expect(await labels()).toBeGreaterThan(0);
+  // у чайханы в коше
+  await tp(page, 'a_camp', 7, 14);
+  await drive(page, [settle]);
+  expect(await labels()).toBeGreaterThan(0);
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});

@@ -216,7 +216,7 @@ export class Npc extends Entity {
       ctx.drawImage(fr, 0, 0);
       ctx.restore();
     } else ctx.drawImage(fr, x, y);
-    if (!this.talking && this.near(p)) prompt(ctx, p, x + 8, y - 16, this.label);
+    if (!this.talking && this.near(p)) prompt(p, x + 8, y - 16, this.label);
     else if (!this.talking && this.d.talks.some((t) => t.when(p.save) && !p.save.flags['talk:' + t.id])) {
       // «есть что сказать»
       const b = Math.round(Math.sin(this.t * 0.1));
@@ -373,7 +373,7 @@ export class Fresco extends Entity {
     ctx.globalAlpha = have ? 1 : 0.8;
     ctx.drawImage(frescoArt(this.id), x, y);
     ctx.globalAlpha = 1;
-    if (this.near(p)) prompt(ctx, p, x + 20, y - 14, have ? 'Рассмотреть' : 'Изучить фреску');
+    if (this.near(p)) prompt(p, x + 20, y - 14, have ? 'Рассмотреть' : 'Изучить фреску');
   }
   override lights(p: Play): void {
     if (!p.save.frescoes.includes(this.id)) p.lightLayer.add(this.cx, this.cy, 40, '#ffd46b', 0.35, 0.12);

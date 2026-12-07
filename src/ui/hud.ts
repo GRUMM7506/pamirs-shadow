@@ -2,6 +2,7 @@
 import { VIEW_H, VIEW_W } from '../config';
 import { drawSprite } from '../gfx/atlas';
 import { drawText, textWidth } from '../gfx/font';
+import { fitToast, type ToastFit } from './toastfit';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
 import { drawRooms } from './worldmap';
@@ -12,7 +13,7 @@ import { drawGlow } from '../gfx/light';
 let bandCv: HTMLCanvasElement | null = null;
 let bandK = 0;
 /** Тёмная полоса под надписью: к краям экрана и по вертикали растворяется, а не обрывается. */
-export function drawBand(ctx: CanvasRenderingContext2D, y: number, h: number, alpha: number, halfW = VIEW_W / 2): void {
+export function drawBand(ctx: CanvasRenderingContext2D, y: number, h: number, alpha: number, halfW = VIEW_W / 2, cx = VIEW_W / 2): void {
   const k = bakeScale();
   if (!bandCv || bandK !== k) {
     bandK = k;
@@ -37,7 +38,7 @@ export function drawBand(ctx: CanvasRenderingContext2D, y: number, h: number, al
   const a0 = ctx.globalAlpha;
   ctx.globalAlpha = a0 * alpha;
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(bandCv, VIEW_W / 2 - halfW, y, halfW * 2, h);
+  ctx.drawImage(bandCv, cx - halfW, y, halfW * 2, h);
   ctx.imageSmoothingEnabled = false;
   ctx.globalAlpha = a0;
 }
@@ -63,6 +64,9 @@ export function drawRule(ctx: CanvasRenderingContext2D, y: number, half: number,
 }
 
 const ease = (k: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+
+/** Раскладка подсказки: считается раз на текст. */
+const toastMemo = { text: '', left: 0, right: 0, fit: null as ToastFit | null };
 
 /** Память HUD: прошлые значения, чтобы сердце «лопалось», а не просто гасло. */
 const mem = { hp: -1, maxHp: 0, popI: -1, popT: 0, gain: false, light: 0, lightT: 0 };
@@ -159,11 +163,19 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
     const t = p.toast.t;
     const a = t < 10 ? t / 10 : t > 150 ? (180 - t) / 30 : 1;
     ctx.globalAlpha = Math.max(0, a);
-    const w = textWidth(p.toast.text);
-    // сверху по центру: не закрывает пол арены и героя
-    const ty = 12;
-    drawBand(ctx, ty - 5, 27, 1, w / 2 + 46);
-    drawText(ctx, p.toast.text, VIEW_W / 2, ty + 3, { align: 'center', color: p.toast.color, outline: '#05020a' });
+    // сверху, между сердцами и мини-картой: длинный текст переносится, а не уходит под карту и за экран
+    const left = (8 + s.maxHp * 10) * sc + 8;
+    const right = st.minimap && !p.bossActive ? VIEW_W - 78 - (p.game.input.device === 'touch' ? 56 : 6) - 8 : VIEW_W - 10;
+    if (toastMemo.text !== p.toast.text || toastMemo.left !== left || toastMemo.right !== right) {
+      toastMemo.text = p.toast.text;
+      toastMemo.left = left;
+      toastMemo.right = right;
+      toastMemo.fit = fitToast(p.toast.text, left, right);
+    }
+    const fit = toastMemo.fit!;
+    drawBand(ctx, fit.y - 5, 27 + (fit.lines.length - 1) * 11, 1, fit.w / 2 + 46, fit.cx);
+    const color = p.toast.color;
+    fit.lines.forEach((l, i) => drawText(ctx, l, fit.cx, fit.y + 3 + i * 11, { align: 'center', color, outline: '#05020a' }));
     ctx.globalAlpha = 1;
   }
 }

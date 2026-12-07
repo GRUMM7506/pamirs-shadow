@@ -595,7 +595,7 @@ export class KhurshedNpc extends Npc {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const face = p.player.cx < this.cx ? -1 : 1;
     drawKhurshed(ctx, x + this.w / 2, y + this.h, face, 'sit', this.t, { crook: true, tea: true });
-    if (!this.talking && this.near(p)) prompt(ctx, p, x + 8, y - 44, this.label);
+    if (!this.talking && this.near(p)) prompt(p, x + 8, y - 44, this.label);
     else if (!this.talking && this.d.talks.some((tk) => tk.when(p.save) && !p.save.flags['talk:' + tk.id])) {
       const b = Math.round(Math.sin(this.t * 0.1));
       ctx.fillStyle = this.d.color;

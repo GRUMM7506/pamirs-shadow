@@ -17,12 +17,17 @@ export function itemKey(p: Play, x: number, y: number, kind: string): string {
 }
 
 /** Подпись «↑ Действие» над объектом. */
-export function prompt(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number, text: string): void {
+export function prompt(p: Play, x: number, y: number, text: string): void {
   const label = p.game.input.device === 'touch' ? text : `↑ ${text}`;
   const w = textWidth(label);
-  ctx.fillStyle = 'rgba(7,4,13,0.7)';
-  ctx.fillRect(Math.round(x - w / 2 - 3), Math.round(y - 2), w + 6, 13);
-  drawText(ctx, label, x, y, { align: 'center', color: '#ffe9a8', shadow: null });
+  // поверх всего и целиком на экране
+  const cx = Math.max(Math.ceil(w / 2) + 6, Math.min(VIEW_W - Math.ceil(w / 2) - 6, Math.round(x)));
+  const cy = Math.max(6, Math.round(y));
+  p.label((ctx) => {
+    ctx.fillStyle = 'rgba(7,4,13,0.7)';
+    ctx.fillRect(Math.round(cx - w / 2 - 3), cy - 2, w + 6, 13);
+    drawText(ctx, label, cx, cy, { align: 'center', color: '#ffe9a8', shadow: null });
+  });
 }
 
 /** Стрелка-указатель 7×8, по умолчанию смотрит вниз. */
@@ -178,7 +183,7 @@ export class SavePoint extends Entity {
     ctx.fillRect(x + 45, y - 14, 5, 5);
     const pl = p.player;
     if (!this.sitting && Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20)
-      prompt(ctx, p, x + this.w / 2, y - 32, 'Отдохнуть');
+      prompt(p, x + this.w / 2, y - 32, 'Отдохнуть');
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.y - 6, 120, '#ffb05a', 0.45, 0.08);
@@ -497,6 +502,7 @@ export class Crystal extends Entity {
 /** Надпись на стене/табличка — текст появляется рядом. */
 export class Sign extends Entity {
   lines: string[];
+  private boxW: number;
   show = 0;
   constructor(
     tx: number,
@@ -512,6 +518,7 @@ export class Sign extends Entity {
     this.x = tx * TILE + 1;
     this.y = ty * TILE;
     this.lines = wrapText(text, 170);
+    this.boxW = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
   }
   override update(p: Play): void {
     const near = Math.abs(p.player.cx - this.cx) < 30 && Math.abs(p.player.cy - this.cy) < 30;
@@ -540,19 +547,22 @@ export class Sign extends Entity {
       ctx.globalAlpha = 1;
     }
     if (this.show > 0.05) {
-      ctx.globalAlpha = this.show;
-      const w = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
+      const show = this.show;
+      const w = this.boxW;
       const h = this.lines.length * 11 + 6;
-      // у края комнаты текст не уезжает за экран
+      // текст — поверх стен и темноты, и у края комнаты не уезжает за экран
       const bx = Math.max(4, Math.min(VIEW_W - w - 4, Math.round(x + 7 - w / 2)));
-      const by = Math.round(y - h - 6);
-      ctx.fillStyle = 'rgba(12,6,22,0.88)';
-      ctx.fillRect(bx, by, w, h);
-      ctx.fillStyle = '#c8a040';
-      ctx.fillRect(bx, by, w, 1);
-      ctx.fillRect(bx, by + h - 1, w, 1);
-      this.lines.forEach((l, i) => drawText(ctx, l, bx + 5, by + 3 + i * 11, { color: '#f4ecd8' }));
-      ctx.globalAlpha = 1;
+      const by = Math.max(4, Math.round(y - h - 6));
+      p.label((c) => {
+        c.globalAlpha = show;
+        c.fillStyle = 'rgba(12,6,22,0.88)';
+        c.fillRect(bx, by, w, h);
+        c.fillStyle = '#c8a040';
+        c.fillRect(bx, by, w, 1);
+        c.fillRect(bx, by + h - 1, w, 1);
+        this.lines.forEach((l, i) => drawText(c, l, bx + 5, by + 3 + i * 11, { color: '#f4ecd8' }));
+        c.globalAlpha = 1;
+      });
     }
   }
 }

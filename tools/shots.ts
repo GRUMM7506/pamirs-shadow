@@ -307,6 +307,10 @@ const SHOTS: Shot[] = [
   duel('83_boss_khurshed_roll', 'a_fold', 54, 14, 'left', 4, 44),
   duel('84_boss_khurshed_toss', 'a_fold', 54, 14, 'left', 7, 52),
   { name: '85_khurshed_tea', query: 'room=a_fold&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.play().save.flags['boss:khurshed'] = 1; __dev.tp('a_fold', 30, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  // подсказки: длинная переносится и не лезет под мини-карту; с длинным рядом сердец — строкой ниже; табличка у стены — поверх стены
+  { name: '86_hint_long', query: 'room=c_roof', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()"), wait(p, 500)) },
+  { name: '87_hint_hearts', query: 'room=c_roof&ab=all', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.save.maxHp = 14; p.hp = 14; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()"), wait(p, 500)) },
+  { name: '88_sign_edge', query: 'room=a_orchard&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_orchard', 5, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 
