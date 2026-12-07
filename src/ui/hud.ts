@@ -10,6 +10,7 @@ import { drawRooms } from './worldmap';
 import { makeCanvas } from '../gfx/canvas';
 import { bakeScale } from '../gfx/hd';
 import { drawGlow } from '../gfx/light';
+import { drawBossUi } from './bosscard';
 
 let bandCv: HTMLCanvasElement | null = null;
 let bandK = 0;
@@ -183,8 +184,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
     drawText(ctx, p.banner.sub, VIEW_W / 2, 84, { align: 'center', color: p.zone.accent });
     ctx.globalAlpha = 1;
   }
-  drawBoss(ctx, p);
-  drawVictory(ctx, p);
+  drawBossUi(ctx, p);
   // карточка поручения: внизу по центру, чтобы не спорить с подсказкой сверху
   if (p.questNote && !p.bossIntro && !p.bossActive) {
     const n = p.questNote;
@@ -217,87 +217,6 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
     fit.lines.forEach((l, i) => drawText(ctx, l, fit.cx, fit.y + 3 + i * 11, { align: 'center', color, outline: '#05020a' }));
     ctx.globalAlpha = 1;
   }
-}
-
-interface BossLike {
-  hp: number;
-  maxHp: number;
-  title: string;
-  color: string;
-  awake: boolean;
-  introT: number;
-  dyingT: number;
-}
-
-/** Карточка победы: тонкие золотые линии расходятся, имя стража, «печать снята». */
-function drawVictory(ctx: CanvasRenderingContext2D, p: Play): void {
-  const v = p.victory;
-  if (!v || v.t < 20) return;
-  const t = v.t - 20;
-  const a = Math.min(1, t / 25) * Math.min(1, (240 - t) / 30);
-  if (a <= 0) return;
-  const y = 92;
-  const open = Math.min(1, t / 30);
-  const half = Math.round(150 * (1 - Math.pow(1 - open, 3)));
-  ctx.globalAlpha = a;
-  drawBand(ctx, y - 18, 76, 0.95);
-  drawRule(ctx, y - 6, half, '#ffd46b');
-  drawRule(ctx, y + 45, half, '#ffd46b');
-  drawText(ctx, v.head ?? 'Страж повержен', VIEW_W / 2, y, { align: 'center', color: '#ffd46b' });
-  drawText(ctx, v.title, VIEW_W / 2, y + 14, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
-  ctx.globalAlpha = 1;
-}
-
-let shownHp = 0;
-function drawBoss(ctx: CanvasRenderingContext2D, p: Play): void {
-  const b = p.bossActive as unknown as BossLike | null;
-  // карточка-интро: кинематографичные полосы и имя
-  if (p.bossIntro) {
-    const t = p.bossIntro.t;
-    const k = t < 20 ? t / 20 : t > 130 ? (150 - t) / 20 : 1;
-    const bar = Math.round(28 * k);
-    ctx.fillStyle = '#05020a';
-    ctx.fillRect(0, 0, VIEW_W, bar);
-    ctx.fillRect(0, VIEW_H - bar, VIEW_W, bar);
-    if (t > 15) {
-      const a = Math.min(1, (t - 15) / 20) * Math.min(1, (150 - t) / 20);
-      ctx.globalAlpha = Math.max(0, a);
-      const slide = Math.round((1 - Math.min(1, (t - 15) / 25)) * 30);
-      drawBand(ctx, VIEW_H - 102, 66, 0.9, VIEW_W * 0.75);
-      ctx.fillStyle = p.bossIntro.color;
-      ctx.fillRect(40 - slide, VIEW_H - 50, 150 + slide * 2, 1);
-      ctx.fillRect(38 - slide, VIEW_H - 51, 3, 3);
-      drawText(ctx, p.bossIntro.sub, 40 - slide, VIEW_H - 86, { color: p.bossIntro.color });
-      drawText(ctx, p.bossIntro.title, 40 + slide, VIEW_H - 74, { scale: 2, color: '#f4ecd8', outline: '#05020a' });
-      ctx.globalAlpha = 1;
-    }
-  }
-  if (!b || !b.awake || b.introT > 0 || p.bossIntro) {
-    if (!b) shownHp = 0;
-    return;
-  }
-  const f = Math.max(0, b.hp / b.maxHp);
-  if (shownHp < f || shownHp === 0) shownHp = f;
-  shownHp += (f - shownHp) * 0.06;
-  const w = 220;
-  const x = Math.round(VIEW_W / 2 - w / 2);
-  const y = VIEW_H - 18;
-  const a = b.dyingT > 0 ? Math.max(0, 1 - b.dyingT / 60) : 1;
-  ctx.globalAlpha = a;
-  const tw = textWidth(b.title);
-  drawBand(ctx, y - 19, 22, 0.9, tw / 2 + 40);
-  drawText(ctx, b.title, VIEW_W / 2, y - 12, { align: 'center', color: '#f4ecd8', outline: '#05020a' });
-  ctx.fillStyle = '#0a0612';
-  ctx.fillRect(x - 2, y - 2, w + 4, 8);
-  ctx.fillStyle = '#3a1a2a';
-  ctx.fillRect(x, y, w, 4);
-  ctx.fillStyle = '#ffe9a8';
-  ctx.fillRect(x, y, Math.round(w * shownHp), 4);
-  ctx.fillStyle = b.color;
-  ctx.fillRect(x, y, Math.round(w * f), 4);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.fillRect(x, y, Math.round(w * f), 1);
-  ctx.globalAlpha = 1;
 }
 
 function drawMinimap(ctx: CanvasRenderingContext2D, p: Play): void {
