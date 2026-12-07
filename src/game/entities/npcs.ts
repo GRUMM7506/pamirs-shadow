@@ -8,6 +8,7 @@ import { sound } from '../../audio/sound';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { FRESCOES, NPCS, SONG, songCount, type FrescoDef, type Gift, type NpcDef, type Talk } from '../lore';
+import { applyQuestGift, ITEM_NAMES, questById, questTalk } from '../quests';
 import { prompt } from './items';
 import { SHOPS } from '../amulets';
 import { drawFrame, UI } from '../../ui/frame';
@@ -104,6 +105,9 @@ function npcBody(id: string, d: NpcDef): HTMLCanvasElement[] {
 export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: string | null } {
   const d = NPCS[id]!;
   const s = p.save;
+  // поручения — вперёд: с ними пришли по делу
+  const q = questTalk(s, id);
+  if (q) return { lines: q.lines, gift: q.gift, key: 'talk:' + q.id };
   const ok = d.talks.filter((t) => t.when(s));
   const fresh = ok.find((t) => !s.flags['talk:' + t.id]);
   if (fresh) return { lines: fresh.lines, gift: fresh.gift, key: 'talk:' + fresh.id };
@@ -143,6 +147,41 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
     p.toastMsg('+1 сердце', '#ff9ab8');
     p.ring(x, y, 40, '#ff9ab8', 26);
     sound.sfx('upgrade');
+  }
+  if (g.shard) {
+    p.save.heartShards++;
+    if (p.save.heartShards % 2 === 0) {
+      p.save.maxHp++;
+      p.heal(99);
+      p.toastMsg('Сердце стало крепче! +1 к здоровью', '#ff7aa0');
+    } else p.toastMsg('Осколок сердца (1/2). Найди ещё один.', '#ff7aa0');
+    p.ring(x, y, 34, '#ff7aa0', 24);
+    sound.sfx('upgrade');
+  }
+  if (g.vessel) {
+    p.save.lightMax++;
+    p.light = p.save.lightMax;
+    p.toastMsg('Сосуд света: свет чароға вмещает больше', '#ffd46b');
+    p.ring(x, y, 34, '#ffd46b', 24);
+    sound.sfx('upgrade');
+  }
+  const fresh = !!g.quest && !p.save.flags['q:' + g.quest];
+  applyQuestGift(p.save, g);
+  if (g.give) {
+    p.toastMsg(`Получено: ${ITEM_NAMES[g.give] ?? g.give}`, '#c8a0ff');
+    sound.sfx('chest');
+  }
+  if (g.timer === 'bread') {
+    p.toastMsg('Лепёшки горячие! Бегом в руины, на согдийский рынок.', '#ffb05a');
+    sound.sfx('chest');
+  }
+  if (g.quest && fresh) {
+    p.questNote = { head: 'Новое поручение', name: questById(g.quest)?.name ?? g.quest, t: 0, color: '#9ae8ff' };
+    sound.sfx('blip', 0.8, 0.5);
+  }
+  if (g.done) {
+    p.questNote = { head: 'Поручение выполнено', name: questById(g.done)?.name ?? g.done, t: 0, color: '#ffd46b' };
+    sound.sfx('secret');
   }
   if (g.song && !p.save.flags['song:' + g.song]) {
     p.save.flags['song:' + g.song] = 1;
@@ -217,7 +256,7 @@ export class Npc extends Entity {
       ctx.restore();
     } else ctx.drawImage(fr, x, y);
     if (!this.talking && this.near(p)) prompt(p, x + 8, y - 16, this.label);
-    else if (!this.talking && this.d.talks.some((t) => t.when(p.save) && !p.save.flags['talk:' + t.id])) {
+    else if (!this.talking && (questTalk(p.save, this.id) || this.d.talks.some((t) => t.when(p.save) && !p.save.flags['talk:' + t.id]))) {
       // «есть что сказать»
       const b = Math.round(Math.sin(this.t * 0.1));
       ctx.fillStyle = this.d.color;

@@ -436,7 +436,7 @@ export function validateWorld(rooms: readonly RoomDef[], opts: { start?: string;
       if (e.type === 'lamp') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) + ':open', need: 'ab:light' });
       if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
       if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss) });
-      if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc' || e.type === 'lamb')
+      if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc' || e.type === 'lamb' || e.type === 'qitem' || e.type === 'flagspot')
         collectibles.push({ room: ri, x: e.x, y: e.y, what: `${e.type}@${r.def.id}` });
       // тайник должен быть достижим: проверяем середину его пола
       if (e.type === 'secret') collectibles.push({ room: ri, x: e.x + Math.floor(Number(e.w ?? 2) / 2), y: e.y + Number(e.h ?? 2) - 1, what: `secret@${r.def.id}` });

@@ -97,6 +97,7 @@ export abstract class Enemy extends Entity {
     p.parts.burst(this.cx, this.cy, 10, '#ff3d8b', 2, p.rng, 24, 0, 1, PK.GLOW);
     dropCoins(p, this.cx, this.cy, Math.ceil(this.coins * (amuletOn(p, 'purse') ? 1.5 : 1)));
     p.gainLight(0.25);
+    p.questKill();
     p.shake(2, 8);
     p.hitstop = Math.max(p.hitstop, 5);
     p.impact(this.cx, this.cy, 0);

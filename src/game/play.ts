@@ -33,6 +33,7 @@ import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
 import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
 import { checkAchievements, unlockAchievement } from '../ui/achievements';
+import { HUNT_GOAL } from './quests';
 import { Npc } from './entities/npcs';
 import { ExitMark } from './entities/mech';
 import { SavePoint } from './entities/items';
@@ -112,6 +113,8 @@ export class Play implements Scene, PlayerHost {
   modal: Modal | null = null;
   banner: { title: string; sub: string; t: number } | null = null;
   toast: { text: string; t: number; color: string } | null = null;
+  /** Карточка поручения: «новое» или «выполнено». */
+  questNote: { head: string; name: string; t: number; color: string } | null = null;
   bossIntro: { title: string; sub: string; t: number; color: string } | null = null;
   /** Подписи этого кадра (таблички, «↑ Действие»): рисуются поверх стен, тумана и темноты. */
   private labels: ((ctx: CanvasRenderingContext2D) => void)[] = [];
@@ -554,6 +557,15 @@ export class Play implements Scene, PlayerHost {
   /** Отложить подпись: её нарисуют после переднего плана и света, чтобы текст ничем не закрывался. */
   label(draw: (ctx: CanvasRenderingContext2D) => void): void {
     this.labels.push(draw);
+  }
+
+  /** Охота егеря: тени, прогнанные в Тигровой балке, пока поручение взято. */
+  questKill(): void {
+    if (this.save.flags['q:hunt'] !== 1 || this.def.zone !== 'tugai') return;
+    const n = (this.save.flags['qk:hunt'] ?? 0) + 1;
+    if (n > HUNT_GOAL) return;
+    this.save.flags['qk:hunt'] = n;
+    this.toastMsg(n >= HUNT_GOAL ? 'Дюжина! В балке тихо. Егерь ждёт на кордоне.' : `Балка тише: ${n} из ${HUNT_GOAL}`, '#c8d85a');
   }
 
   toastMsg(text: string, color = '#f4ecd8'): void {
@@ -1019,6 +1031,12 @@ export class Play implements Scene, PlayerHost {
     if (this.toast && !this.bossIntro) {
       this.toast.t++;
       if (this.toast.t > 180) this.toast = null;
+    }
+    if (this.questNote && ++this.questNote.t > 210) this.questNote = null;
+    // лепёшки остыли: за новой партией — к Бибигул
+    if (this.save.flags['qt:bread'] && this.save.time >= this.save.flags['qt:bread']) {
+      delete this.save.flags['qt:bread'];
+      if (this.save.flags['q:bread'] === 1) this.toastMsg('Лепёшки остыли. Бибигул испечёт ещё.', '#ffb05a');
     }
     if (this.flash > 0) this.flash--;
     if (this.roomFade > 0) this.roomFade--;

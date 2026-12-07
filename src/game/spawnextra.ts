@@ -7,6 +7,7 @@ import './entities/bosses2';
 import { KhurshedNpc } from './entities/bosses3';
 import { Lamb, LambPen, Sheep } from './entities/flock';
 import { Fresco, Merchant, Npc } from './entities/npcs';
+import { FlagSpot, QuestItem } from './entities/quest';
 import { rafikRoom } from './lore';
 
 export function spawnExtra(def: EntDef, p: Play): Entity | null {
@@ -28,6 +29,10 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return new Sheep(p, def.x, def.y);
     case 'lamb':
       return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
+    case 'qitem':
+      return p.save.flags['qi:' + String(def.id)] ? null : new QuestItem(def.x, def.y, String(def.id));
+    case 'flagspot':
+      return new FlagSpot(def.x, def.y, String(def.id));
     case 'pen':
       return new LambPen(def.x, def.y, typeof def.w === 'number' ? def.w : 6);
     default:

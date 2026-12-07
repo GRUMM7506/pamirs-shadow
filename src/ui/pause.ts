@@ -10,6 +10,7 @@ import { AMULETS, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
 import { BOSS_IDS, completion, formatTime, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
 import { SONG, songCount } from '../game/lore';
+import { QUESTS, questsDone, questState, type QuestDef } from '../game/quests';
 import { getPortrait } from '../gfx/portraits';
 import { drawFrame, drawItem, navigate, UI } from './frame';
 import type { Modal } from './modal';
@@ -102,14 +103,14 @@ export class PauseMenu implements Modal {
         if (back || ok) this.page = 'main';
         break;
       case 'journal': {
-        const tabs = 4;
+        const tabs = 5;
         if (inp.pressed('left')) this.tab = (this.tab + tabs - 1) % tabs;
         if (inp.pressed('right')) this.tab = (this.tab + 1) % tabs;
         if (inp.pressed('left') || inp.pressed('right')) {
           this.sub = 0;
           sound.sfx('blip', 1, 0.3);
         }
-        const n = this.tab === 0 ? FRESCO_IDS.length : this.tab === 1 ? this.people(p).length : 1;
+        const n = this.tab === 0 ? FRESCO_IDS.length : this.tab === 1 ? this.errands(p).length : this.tab === 2 ? this.people(p).length : 1;
         this.sub = navigate(this.sub, Math.max(1, n), inp.pressed('up'), inp.pressed('down'));
         if (ok && this.tab === 0) {
           const id = FRESCO_IDS[this.sub]!;
@@ -147,6 +148,11 @@ export class PauseMenu implements Modal {
         break;
     }
   }
+  /** Поручения, о которых герой знает: сначала открытые, потом сделанные. */
+  errands(p: Play): QuestDef[] {
+    const known = QUESTS.filter((q) => questState(p.save, q) !== 'unknown');
+    return [...known.filter((q) => !q.done(p.save)), ...known.filter((q) => q.done(p.save))];
+  }
   people(p: Play): string[] {
     return Object.keys(NPCS).filter((id) => NPCS[id]!.talks.some((tk) => p.save.flags['talk:' + tk.id]));
   }
@@ -174,7 +180,7 @@ export class PauseMenu implements Modal {
         drawText(ctx, p.rules.name, rx + 186, y + 36, { color: p.rules.color, align: 'right' });
         drawText(ctx, `Стражи: ${BOSS_IDS.filter((b) => s.flags['boss:' + b]).length} из 7`, rx + 14, y + 48);
         drawText(ctx, `Фрески: ${s.frescoes.length} из 9 · Песня: ${songCount(s)} из ${SONG.length}`, rx + 14, y + 60);
-        drawText(ctx, `Тайники: ${secretsFound(s).join(' из ')} · Падений: ${s.deaths}`, rx + 14, y + 72, { color: UI.dim });
+        drawText(ctx, `Тайники: ${secretsFound(s).join(' из ')} · Поручения: ${questsDone(s).join(' из ')}`, rx + 14, y + 72, { color: UI.dim });
         // приёмы: то, чему не учит ни одно святилище
         ctx.fillStyle = UI.goldD;
         ctx.fillRect(rx + 14, y + 87, 172, 1);
@@ -231,13 +237,14 @@ export class PauseMenu implements Modal {
   }
   renderJournal(ctx: CanvasRenderingContext2D, p: Play): void {
     drawFrame(ctx, 14, 10, VIEW_W - 28, VIEW_H - 20, t('Журнал'));
-    const tabs = [t('Фрески'), 'Люди', 'Стражи', 'Итоги'];
+    const tabs = [t('Фрески'), 'Поручения', 'Люди', 'Стражи', 'Итоги'];
     tabs.forEach((s, i) => {
-      drawText(ctx, (i === this.tab ? '‹ ' : '') + s + (i === this.tab ? ' ›' : ''), 76 + i * 110, 28, { align: 'center', color: i === this.tab ? UI.sel : UI.dim });
-      addTap({ x0: 76 + i * 110 - 40, x1: 76 + i * 110 + 40, y0: 24, y1: 40, ax: 76 + i * 110, ay: 28, sel: i === this.tab, noConfirm: true });
+      const tx = 62 + i * 89;
+      drawText(ctx, (i === this.tab ? '‹ ' : '') + s + (i === this.tab ? ' ›' : ''), tx, 32, { align: 'center', color: i === this.tab ? UI.sel : UI.dim });
+      addTap({ x0: tx - 40, x1: tx + 40, y0: 27, y1: 44, ax: tx, ay: 32, sel: i === this.tab, noConfirm: true });
     });
     ctx.fillStyle = UI.goldD;
-    ctx.fillRect(24, 40, VIEW_W - 48, 1);
+    ctx.fillRect(24, 44, VIEW_W - 48, 1);
     const s = p.save;
     if (this.tab === 0) {
       FRESCO_IDS.forEach((id, i) => {
@@ -250,6 +257,41 @@ export class PauseMenu implements Modal {
         drawText(ctx, 'Выбор — прочитать', 340, 180, { align: 'center', color: UI.dim });
       }
     } else if (this.tab === 1) {
+      const list = this.errands(p);
+      if (list.length === 0) {
+        drawText(ctx, 'Пока никто ни о чём не просил.', VIEW_W / 2, 60, { align: 'center', color: UI.dim });
+        drawText(ctx, 'Говори с людьми: у курьера всегда найдётся работа.', VIEW_W / 2, 74, { align: 'center', color: UI.dim });
+      }
+      list.forEach((q, i) => {
+        const done = q.done(s);
+        drawItem(ctx, (done ? '★ ' : '') + q.name, 44, 50 + i * 14, i === this.sub, done && i !== this.sub);
+      });
+      const q = list[this.sub];
+      if (q) {
+        const done = q.done(s);
+        const x = 236;
+        const face = getPortrait(q.giver);
+        if (face) ctx.drawImage(face, x, 50, 40, 40);
+        drawText(ctx, q.name, x + 48, 52, { color: UI.sel });
+        drawText(ctx, NPCS[q.giver]?.name ?? '', x + 48, 64, { color: NPCS[q.giver]?.color ?? UI.dim });
+        const pr = q.progress?.(s);
+        drawText(ctx, done ? 'выполнено' : pr ? `${pr[0]} из ${pr[1]}` : 'в пути', x + 48, 76, { color: done ? UI.teal : UI.text });
+        if (pr && !done) {
+          // полоска прогресса
+          ctx.fillStyle = '#2a2038';
+          ctx.fillRect(x + 100, 79, 96, 3);
+          ctx.fillStyle = UI.gold;
+          ctx.fillRect(x + 100, 79, Math.round((96 * pr[0]) / Math.max(1, pr[1])), 3);
+        }
+        ctx.fillStyle = UI.goldD;
+        ctx.fillRect(x, 96, 200, 1);
+        const body = wrapText(done ? q.after : q.hint(s), 200).slice(0, 6);
+        body.forEach((l, k) => drawText(ctx, l, x, 102 + k * 11, { color: UI.text }));
+        drawText(ctx, `Награда: ${q.reward}`, x, 108 + body.length * 11, { color: done ? UI.dim : '#ffe9a8' });
+      }
+      const [qd, qn] = questsDone(s);
+      drawText(ctx, `Выполнено ${qd} из ${qn}`, 44, VIEW_H - 38, { color: UI.dim });
+    } else if (this.tab === 2) {
       const ppl = this.people(p);
       if (ppl.length === 0) drawText(ctx, 'Ты ещё ни с кем не говорил. Нажми вверх рядом с человеком.', VIEW_W / 2, 60, { align: 'center', color: UI.dim });
       ppl.forEach((id, i) => drawItem(ctx, NPCS[id]!.name, 44, 50 + i * 14, i === this.sub));
@@ -262,7 +304,7 @@ export class PauseMenu implements Modal {
         const line = last?.lines.find(([w]) => w === id)?.[1] ?? '';
         wrapText(`«${line}»`, 180).slice(0, 6).forEach((l, k) => drawText(ctx, l, 260, 126 + k * 11, { color: d.color }));
       }
-    } else if (this.tab === 2) {
+    } else if (this.tab === 3) {
       BOSS_IDS.forEach((b, i) => {
         const beat = !!s.flags['boss:' + b];
         drawText(ctx, beat ? '★ ' + BOSS_NAMES[b] : '☆ ???', 44, 52 + i * 18, { color: beat ? UI.sel : UI.dim });
@@ -285,6 +327,8 @@ export class PauseMenu implements Modal {
         `Способностей: ${s.abilities.length} из 7`,
         `Амулетов: ${s.amulets.length} из ${AMULETS.length}`,
         `Фресок: ${s.frescoes.length} из 9`,
+        `Поручений: ${questsDone(s).join(' из ')}`,
+        `Тайников: ${secretsFound(s).join(' из ')}`,
       ];
       lines.forEach((l, i) => drawText(ctx, l, 44, 52 + i * 15));
       const sp = Object.entries(s.splits).sort((a, b) => a[1] - b[1]);

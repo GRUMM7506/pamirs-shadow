@@ -102,8 +102,8 @@ test('телефон: меню нажимаются пальцем, кнопки
   await expect.poll(() => g((w) => w.__game.scene.modal?.page)).toBe('main');
   await tap(80, 140); // Журнал
   await expect.poll(() => g((w) => w.__game.scene.modal?.page)).toBe('journal');
-  await tap(296, 32); // вкладка «Стражи»
-  await expect.poll(() => g((w) => w.__game.scene.modal?.tab)).toBe(2);
+  await tap(329, 34); // вкладка «Стражи»
+  await expect.poll(() => g((w) => w.__game.scene.modal?.tab)).toBe(3);
   await tap(466, 14); // назад
   await expect.poll(() => g((w) => w.__game.scene.modal?.page)).toBe('main');
   await tap(80, 95); // Вернуться

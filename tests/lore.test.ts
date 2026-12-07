@@ -7,6 +7,7 @@ import { newSave } from '../src/game/save';
 import { BOSS_IDS, completion, secretsFound } from '../src/game/completion';
 import { ABILITIES } from '../src/game/player';
 import { AMULETS, SHOPS } from '../src/game/amulets';
+import { QUESTS, questsDone } from '../src/game/quests';
 
 const ents = allRooms().flatMap((r) => parseRoom(r).ents.map((e) => ({ ...e, room: r.id }) as { type: string; x: number; y: number; room: string; id?: unknown }));
 
@@ -63,6 +64,11 @@ describe('лор', () => {
     s.amulets = AMULETS.map((a) => a.id);
     s.collected = ents.filter((e) => e.type === 'heart' || e.type === 'vessel' || e.type === 'secret').map((e) => `${e.type}:${e.room}:${e.x},${e.y}`);
     expect(s.collected.length).toBeGreaterThan(0);
+    // без поручений — не сто
+    expect(completion(s)).toBe(95);
+    for (const q of ['letters', 'bread', 'float', 'hunt', 'flags', 'chain', 'edge']) s.flags['q:' + q] = 2;
+    for (const f of ['talk:r5', 'talk:o2', 'song:all', 'lambs:reward']) s.flags[f] = 1;
+    expect(questsDone(s)).toEqual([QUESTS.length, QUESTS.length]);
     expect(completion(s)).toBe(100);
   });
   it('песня: семь строк, каждую дарит свой персонаж', () => {
@@ -108,13 +114,13 @@ describe('лор', () => {
       taken.set(at.room, [...(taken.get(at.room) ?? []), at.x]);
     }
   });
-  it('тайники: тринадцать, у каждого своя комната', () => {
+  it('тайники: двадцать пять, у каждого своя комната', () => {
     const list = ents.filter((e) => e.type === 'secret');
-    expect(list.length).toBe(13);
-    expect(new Set(list.map((e) => e.room)).size).toBe(13);
+    expect(list.length).toBe(25);
+    expect(new Set(list.map((e) => e.room)).size).toBe(25);
     const s = newSave();
-    expect(secretsFound(s)).toEqual([0, 13]);
+    expect(secretsFound(s)).toEqual([0, 25]);
     s.collected.push(`secret:${list[0]!.room}:${list[0]!.x},${list[0]!.y}`);
-    expect(secretsFound(s)).toEqual([1, 13]);
+    expect(secretsFound(s)).toEqual([1, 25]);
   });
 });

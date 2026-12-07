@@ -5,6 +5,7 @@ import { drawText, textWidth } from '../gfx/font';
 import { fitToast, type ToastFit } from './toastfit';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
+import { breadLeft } from '../game/quests';
 import { drawRooms } from './worldmap';
 import { makeCanvas } from '../gfx/canvas';
 import { bakeScale } from '../gfx/hd';
@@ -61,6 +62,21 @@ export function drawRule(ctx: CanvasRenderingContext2D, y: number, half: number,
   ctx.fillRect(cx - half * 1.3, y, half * 0.3 - 5, 1);
   ctx.fillRect(cx + half + 5, y, half * 0.3 - 5, 1);
   ctx.globalAlpha = a0;
+}
+
+/** Лепёшка: значок таймера поручения. */
+function drawBread(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = '#7a4a1a';
+  ctx.fillRect(x + 1, y, 7, 7);
+  ctx.fillRect(x, y + 1, 9, 5);
+  ctx.fillStyle = '#e8a850';
+  ctx.fillRect(x + 1, y + 1, 7, 5);
+  ctx.fillStyle = '#ffd890';
+  ctx.fillRect(x + 2, y + 1, 4, 1);
+  ctx.fillStyle = '#a8682a';
+  ctx.fillRect(x + 4, y + 3, 1, 1);
+  ctx.fillRect(x + 2, y + 4, 1, 1);
+  ctx.fillRect(x + 6, y + 4, 1, 1);
 }
 
 const ease = (k: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
@@ -135,6 +151,14 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
   drawText(ctx, String(s.coins), 17, 30, { color: '#ffe9a8' });
   // хардкор: напоминание, что жизнь одна
   if (p.permadeath) drawText(ctx, 'одна жизнь', 8, 42, { color: '#ff2a4a' });
+  // горячие лепёшки: сколько ещё нести
+  const hot = breadLeft(s);
+  if (hot > 0) {
+    const sec = Math.ceil(hot / 60);
+    const hurry = sec <= 20 && Math.floor(s.time / 15) % 2 === 0;
+    drawBread(ctx, 8, p.permadeath ? 54 : 43);
+    drawText(ctx, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 20, p.permadeath ? 53 : 42, { color: hurry ? '#ff5a3a' : '#ffb05a' });
+  }
   if (sc !== 1) ctx.restore();
   if (st.minimap && !p.bossActive) drawMinimap(ctx, p);
   if (st.speedrunTimer || p.rush) {
@@ -161,6 +185,19 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
   }
   drawBoss(ctx, p);
   drawVictory(ctx, p);
+  // карточка поручения: внизу по центру, чтобы не спорить с подсказкой сверху
+  if (p.questNote && !p.bossIntro && !p.bossActive) {
+    const n = p.questNote;
+    const a = n.t < 14 ? n.t / 14 : n.t > 180 ? (210 - n.t) / 30 : 1;
+    ctx.globalAlpha = Math.max(0, a);
+    const w = Math.max(textWidth(n.name, 1), textWidth(n.head, 1));
+    const y = VIEW_H - 62;
+    drawBand(ctx, y - 12, 48, 0.92, w / 2 + 70);
+    drawRule(ctx, y - 3, (w / 2 + 18) * ease(n.t / 30), n.color);
+    drawText(ctx, n.head, VIEW_W / 2, y + 3, { align: 'center', color: n.color });
+    drawText(ctx, `«${n.name}»`, VIEW_W / 2, y + 15, { align: 'center', color: '#f4ecd8', outline: '#05020a' });
+    ctx.globalAlpha = 1;
+  }
   if (p.toast && !p.bossIntro) {
     const t = p.toast.t;
     const a = t < 10 ? t / 10 : t > 150 ? (180 - t) / 30 : 1;

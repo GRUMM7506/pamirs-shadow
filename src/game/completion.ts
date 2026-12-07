@@ -1,8 +1,9 @@
-/** Процент прохождения: способности, стражи, улучшения, фрески, комнаты, амулеты, тайники. */
+/** Процент прохождения: способности, стражи, улучшения, фрески, комнаты, амулеты, тайники, поручения. */
 import { allRooms } from '../world/world';
 import { parseRoom } from '../world/room';
 import { AMULETS } from './amulets';
 import { FRESCO_IDS } from './lore';
+import { questsDone } from './quests';
 import type { SaveData } from './save';
 
 let upgradesTotal = -1;
@@ -34,12 +35,13 @@ export function completion(s: SaveData): number {
   const rooms = allRooms().length;
   const parts: [number, number, number][] = [
     [s.abilities.length, ABILITY_COUNT, 20],
-    [BOSS_IDS.filter((b) => s.flags['boss:' + b]).length, BOSS_IDS.length, 25],
-    [ups, Math.max(1, countUpgrades()), 20],
+    [BOSS_IDS.filter((b) => s.flags['boss:' + b]).length, BOSS_IDS.length, 22],
+    [ups, Math.max(1, countUpgrades()), 18],
     [s.frescoes.length, FRESCO_IDS.length, 15],
     [Math.min(s.visited.length, rooms), rooms, 8],
     [s.amulets.length, AMULETS.length, 7],
     [secretsFound(s)[0], Math.max(1, secretsFound(s)[1]), 5],
+    [questsDone(s)[0], questsDone(s)[1], 5],
   ];
   let v = 0;
   for (const [a, b, w] of parts) v += (Math.min(a, b) / b) * w;

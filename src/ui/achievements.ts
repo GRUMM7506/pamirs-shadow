@@ -8,6 +8,7 @@ import { storage, type SaveData } from '../game/save';
 import { AMULETS } from '../game/amulets';
 import { completion, secretsFound } from '../game/completion';
 import { FRESCO_IDS, LAMB_IDS, NPCS } from '../game/lore';
+import { questsDone } from '../game/quests';
 import { allRooms } from '../world/world';
 import { drawFrame, navigate, UI } from './frame';
 
@@ -51,6 +52,10 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'rush', name: 'Семь печатей', desc: 'Пройти бой со стражами.' },
   { id: 'traveller', name: 'Свой человек', desc: 'Проехать тропой чайханщиков.' },
   { id: 'secrets', name: 'Стены слышат', desc: 'Найти все тайники.', check: (s) => secretsFound(s)[0] >= secretsFound(s)[1] },
+  { id: 'postman', name: 'Почтальон', desc: 'Разнести все письма из сумки Рафика.', check: (s) => s.flags['q:letters'] === 2 },
+  { id: 'hot', name: 'С пылу с жару', desc: 'Донести лепёшки горячими.', check: (s) => s.flags['q:bread'] === 2 },
+  { id: 'edge', name: 'Дальше — поля карты', desc: 'Найти край света.', check: (s) => s.flags['q:edge'] === 2, hidden: true },
+  { id: 'errands', name: 'Безотказный', desc: 'Выполнить все поручения.', check: (s) => questsDone(s)[0] >= questsDone(s)[1] },
   { id: 'ngplus', name: 'Ещё круг', desc: 'Начать Новую игру+.', check: (s) => s.ngPlus > 0 },
 ];
 
