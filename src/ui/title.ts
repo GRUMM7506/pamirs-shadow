@@ -1,5 +1,5 @@
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
-import { addTap } from './taps';
+import { addTap, beginTapFrame } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
 import { applyUpdate, BUILD, checkUpdate, justUpdated, updateReady, updateSupported } from './update';
 import { VIEW_H, VIEW_W } from '../config';
@@ -369,7 +369,29 @@ export class Title implements Scene {
         return [8, 0];
     }
   }
+  /** Что уже прогрето: бит 1 — меню на середине проявления, 2 — меню целиком, 4 — слоты. */
+  private warmed = 0;
+  /**
+   * Прогрев: пока на экране «нажми кнопку», меню и карточки слотов один раз рисуются под фоном.
+   * Кэши панелей, виньетки зон и шейдеры градиентов готовы заранее — первый показ меню не дёргается.
+   */
+  private warmUp(ctx: CanvasRenderingContext2D): void {
+    const bit = this.t < 23 ? 1 : this.t < 26 ? 2 : 4;
+    if (this.warmed & bit) return;
+    this.warmed |= bit;
+    const mt = this.menuT;
+    // середина проявления: полупрозрачные пункты на дробных y — у видеокарты это свои пути отрисовки
+    this.menuT = bit === 1 ? this.t - 14 : this.t - 200;
+    ctx.save();
+    if (bit !== 4) this.renderMain(ctx);
+    else this.renderSlots(ctx);
+    ctx.restore();
+    this.menuT = mt;
+    beginTapFrame();
+  }
   render(ctx: CanvasRenderingContext2D): void {
+    // прогрев — до фона: кадр затем рисуется поверх целиком, игрок прогрева не видит
+    if (this.page === 'press' && this.t >= 20 && this.warmed !== 7) this.warmUp(ctx);
     const z = ZONE_ORDER[this.zoneI]!;
     const bg = getBackground(z);
     drawBackground(ctx, bg, this.t * 0.6, 0, this.t);
@@ -492,7 +514,7 @@ export class Title implements Scene {
     items.forEach((it, i) => {
       const a = Math.max(0, Math.min(1, (this.t - this.menuT - 6 - i * 4) / 16));
       const e = 1 - (1 - a) ** 2;
-      menuItem(ctx, t(it), VIEW_W / 2, y0 + i * step, i === this.sel, { align: 'center', alpha: e, dy: (1 - e) * 6, color: it === 'Обновить игру' ? K.teal : undefined });
+      menuItem(ctx, t(it), VIEW_W / 2, y0 + i * step, i === this.sel, { align: 'center', alpha: e, dy: Math.round((1 - e) * 6), color: it === 'Обновить игру' ? K.teal : undefined });
     });
   }
   /** Как поставить игру значком: телефон-подсказка слева, два шага справа, что это даёт — внизу. */

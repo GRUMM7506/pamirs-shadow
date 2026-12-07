@@ -19,6 +19,7 @@ import { sound } from '../audio/sound';
 import { drawHints, drawPanel, K } from './kit';
 import { DIM, drawIcon, type IconName } from './icons';
 import { addTap } from './taps';
+import { whereNext } from './wherenext';
 
 /** Размер клетки мира на карте при обычном масштабе. */
 const CW = 23;
@@ -119,8 +120,81 @@ export function fitCam(r: MapRect, p: Play): { cw: number; ch: number; cam: MapC
   }
   const cols = x1 - x0 + 1.2;
   const rows = y1 - y0 + 1.6;
-  const k = Math.min(r.w / (cols * CW), r.h / (rows * CH), 2);
+  // мало комнат — не раздувать: обзор чуть крупнее «родного» масштаба, крупно — по Enter
+  const k = Math.min(r.w / (cols * CW), r.h / (rows * CH), 1.4);
   return { cw: CW * k, ch: CH * k, cam: { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 + 0.15, z: 1 } };
+}
+
+/** Цель «куда идти»: над комнатой мерцает золотой ромб, а если она за краем — стрелка к ней. */
+export function drawGoal(ctx: CanvasRenderingContext2D, p: Play, r: MapRect, v: { ox: number; oy: number; cw: number; ch: number }, time: number): void {
+  const g = whereNext(p.save);
+  if (!g.room) return;
+  const d = roomInfos().get(g.room)?.def;
+  if (!d) return;
+  const gx = v.ox + (d.x + d.w / 2) * v.cw;
+  const gy = v.oy + (d.y + d.h / 2) * v.ch;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 0.12);
+  const m = 12;
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  if (gx > r.x + m && gx < r.x + r.w - m && gy > r.y + m && gy < r.y + r.h - m) {
+    ctx.globalAlpha = 0.3 + 0.3 * pulse;
+    drawGlow(ctx, '#ffc14a', gx, gy, 16);
+    ctx.globalAlpha = 1 - pulse * 0.6;
+    ctx.strokeStyle = K.sel;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(gx, gy, 5 + pulse * 5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const y = Math.round(gy - 9 - pulse * 2);
+    const x = Math.round(gx);
+    ctx.fillStyle = K.ink;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x + 5, y);
+    ctx.lineTo(x, y + 5);
+    ctx.lineTo(x - 5, y);
+    ctx.fill();
+    ctx.fillStyle = K.sel;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 3);
+    ctx.lineTo(x + 3, y);
+    ctx.lineTo(x, y + 3);
+    ctx.lineTo(x - 3, y);
+    ctx.fill();
+    ctx.fillStyle = '#fff6d0';
+    ctx.fillRect(x - 1, y - 1, 1, 1);
+    return;
+  }
+  // за краем: стрелка на кромке в сторону цели
+  const dx = gx - cx;
+  const dy = gy - cy;
+  const k = Math.min((r.w / 2 - m) / Math.max(1e-6, Math.abs(dx)), (r.h / 2 - m) / Math.max(1e-6, Math.abs(dy)));
+  const ang = Math.atan2(dy, dx);
+  const ax = cx + dx * k + Math.cos(ang) * pulse * 3;
+  const ay = cy + dy * k + Math.sin(ang) * pulse * 3;
+  ctx.globalAlpha = 0.35;
+  drawGlow(ctx, '#ffc14a', ax, ay, 12);
+  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(ang);
+  ctx.fillStyle = K.ink;
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.lineTo(-5, -7);
+  ctx.lineTo(-2, 0);
+  ctx.lineTo(-5, 7);
+  ctx.fill();
+  ctx.fillStyle = K.sel;
+  ctx.beginPath();
+  ctx.moveTo(6, 0);
+  ctx.lineTo(-3, -5);
+  ctx.lineTo(-1, 0);
+  ctx.lineTo(-3, 5);
+  ctx.fill();
+  ctx.restore();
 }
 
 /** Позиция героя в клетках мира. */
@@ -374,7 +448,8 @@ export class MapView implements Modal {
     ctx.drawImage(mapPaper(), 0, 0);
     ctx.globalAlpha = 1;
     ctx.restore();
-    drawWorldMap(ctx, p, AREA, this.cw, this.ch, this.cam, this.t);
+    const v = drawWorldMap(ctx, p, AREA, this.cw, this.ch, this.cam, this.t);
+    drawGoal(ctx, p, AREA, v, this.t);
     ctx.globalAlpha = 0.55;
     ctx.drawImage(compass(), AREA.x + AREA.w - 26, AREA.y + 4);
     ctx.globalAlpha = 1;

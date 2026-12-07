@@ -1090,6 +1090,14 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
+  { name: 'ui_map_goal', query: 'room=c_bazaar', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.save.visited = __dev.rooms().filter((id) => id.startsWith('c_')).slice(0, 9); __dev.open('map'); })()"), wait(p, 900)) },
+  { name: 'ui_map_goal_edge', query: 'room=v_camp&ab=all', run: async (p) => (await p.evaluate("(() => { const s = __dev.play().save; s.abilities = ['dash', 'pogo', 'wall', 'swim']; s.flags['boss:serpent'] = 1; s.flags['boss:dev'] = 1; })()"), await p.evaluate(UI_MAP), await wait(p, 500), await p.keyboard.press('Enter'), wait(p, 900)) },
+  { name: 'ui_phone_map_early', query: 'room=c_bazaar', phone: true, run: async (p) => (await p.evaluate(UI_TOUCH), await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.save.visited = __dev.rooms().filter((id) => id.startsWith('c_')).slice(0, 6); __dev.open('map'); })()"), wait(p, 900)) },
+  { name: 'ui_ending_cast', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(2760)), wait(p, 300)) },
+  { name: 'ui_ending_cast2', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(2920)), wait(p, 300)) },
+  { name: 'ui_ending_cast3', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(3080)), wait(p, 300)) },
+  { name: 'ui_ending_guards', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(3240)), wait(p, 300)) },
+  { name: 'ui_ending_summary_late', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:plain')), await wait(p, 300), await dev(p, (d) => d.skip(4000)), wait(p, 300)) },
 ];
 
 /** Набор сцен одного стража: [суффикс, состояние, кадров, подготовка]. */
