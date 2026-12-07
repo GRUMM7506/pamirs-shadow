@@ -199,3 +199,20 @@ test('тропа чайханщиков: из чайханы в чайхану, 
   expect(walk.at(-1)!.x).toBeGreaterThan(walk[0]!.x + 20);
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
+
+test('шевроны у проёма не горят с порога: появляются, если помяться рядом, и гаснут, когда путь известен', async ({ page }) => {
+  await go(page, 'room=c_roof');
+  const shown = (): Promise<number> => page.evaluate("__game.scene.ents.filter((e) => e.exitShown === true).length");
+  await drive(page, [settle, ['right', 60]]);
+  expect(await shown()).toBe(0);
+  // встал на настил над проёмом и стоит
+  await tp(page, 'c_roof', 14, 12);
+  await drive(page, [['', 60]]);
+  expect(await shown()).toBe(0);
+  await drive(page, [['', 90]]);
+  expect(await shown()).toBe(1);
+  // спустился и вернулся: дорога известна — подсказка больше не нужна
+  await page.evaluate("__game.scene.save.visited.push('c_alley')");
+  await drive(page, [['', 120]]);
+  expect(await shown()).toBe(0);
+});

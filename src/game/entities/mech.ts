@@ -427,10 +427,15 @@ export class ExitMark extends Entity {
   /** Верх настила над проёмом (px) или -1. */
   private plank = -1;
   private tip = 0;
+  /** Видимость шевронов 0..1. */
+  private vis = 0;
+  private nearT = 0;
   constructor(
     p: Play,
     cx: number,
     readonly dir: 1 | -1,
+    /** Комната за проёмом. */
+    readonly to = '',
   ) {
     super();
     this.w = 4 * TILE;
@@ -443,29 +448,44 @@ export class ExitMark extends Entity {
       for (let ty = p.map.h - 1; ty >= p.map.h - 6; ty--) if (p.map.get(tx, ty) === T.ONEWAY) this.plank = ty * TILE;
     }
   }
+  /**
+   * Шевроны — подсказка для того, кто застрял, а не указатель с порога:
+   * появляются, если герой давно в комнате или мнётся у самого проёма, и только пока за проёмом не был.
+   */
   override update(p: Play): void {
     this.t++;
     const pl = p.player;
-    const on = this.plank >= 0 && pl.onGround && Math.abs(pl.cx - this.cx) < 30 && Math.abs(pl.bottom - this.plank) < 3;
+    const known = p.save.visited.includes(this.to);
+    const edge = this.dir > 0 ? pl.bottom > p.map.ph - 7 * TILE : pl.y < 7 * TILE;
+    const near = Math.abs(pl.cx - this.cx) < EXIT_NEAR && edge;
+    this.nearT = near ? this.nearT + 1 : 0;
+    const show = !known && (p.roomTime > EXIT_PATIENCE || this.nearT > EXIT_LINGER);
+    this.vis += ((show ? 1 : 0) - this.vis) * 0.06;
+    const on = !known && this.plank >= 0 && pl.onGround && Math.abs(pl.cx - this.cx) < 30 && Math.abs(pl.bottom - this.plank) < 3 && this.nearT > EXIT_LINGER;
     this.tip += ((on ? 1 : 0) - this.tip) * 0.15;
+  }
+  /** Видны ли шевроны (для тестов и снимков). */
+  get exitShown(): boolean {
+    return this.vis > 0.5;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const cx = Math.round(x + this.w / 2);
-    for (let i = 0; i < 3; i++) {
-      const a = 0.3 + 0.7 * Math.max(0, Math.sin(this.t * 0.09 - i * 0.9));
-      const yy = Math.round(this.dir > 0 ? y + this.h - 38 + i * 10 : y + 30 - i * 10);
-      for (const [col, oy] of [
-        ['rgba(12,6,22,0.6)', 1],
-        [rgba('#ffe9a8', a), 0],
-      ] as const) {
-        ctx.fillStyle = col;
-        for (let k = 0; k < 6; k++) {
-          const dy = (this.dir > 0 ? k : 5 - k) + oy;
-          ctx.fillRect(cx - 6 + k, yy + dy, 2, 2);
-          ctx.fillRect(cx + 4 - k, yy + dy, 2, 2);
+    if (this.vis > 0.03)
+      for (let i = 0; i < 3; i++) {
+        const a = (0.3 + 0.7 * Math.max(0, Math.sin(this.t * 0.09 - i * 0.9))) * this.vis;
+        const yy = Math.round(this.dir > 0 ? y + this.h - 38 + i * 10 : y + 30 - i * 10);
+        for (const [col, oy] of [
+          [`rgba(12,6,22,${(0.6 * this.vis).toFixed(2)})`, 1],
+          [rgba('#ffe9a8', a), 0],
+        ] as const) {
+          ctx.fillStyle = col;
+          for (let k = 0; k < 6; k++) {
+            const dy = (this.dir > 0 ? k : 5 - k) + oy;
+            ctx.fillRect(cx - 6 + k, yy + dy, 2, 2);
+            ctx.fillRect(cx + 4 - k, yy + dy, 2, 2);
+          }
         }
       }
-    }
     if (this.tip > 0.05) {
       const label = fillKeys('Держи {down} — вниз', p.input);
       const w = textWidth(label);
@@ -478,9 +498,15 @@ export class ExitMark extends Entity {
     }
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.dir > 0 ? this.y + this.h - 22 : 22, 34, '#ffd46b', 0.35, 0.1);
+    if (this.vis > 0.05) p.lightLayer.add(this.cx, this.dir > 0 ? this.y + this.h - 22 : 22, 34, '#ffd46b', 0.35 * this.vis, 0.1);
   }
 }
+
+/** Сколько кадров герой должен пробыть в комнате, чтобы шевроны показались сами (25 с). */
+export const EXIT_PATIENCE = 60 * 25;
+/** Сколько кадров помяться у самого проёма (1,2 с). */
+export const EXIT_LINGER = 70;
+const EXIT_NEAR = 44;
 
 /** Тайник: первый вход засчитывается и остаётся в сохранении. */
 export class SecretZone extends Entity {

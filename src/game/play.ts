@@ -333,7 +333,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...placeProps(this));
     // вертикальные проходы в соседние комнаты помечены шевронами: дыра в полу — дорога, а не пропасть
     if (!def.boss || this.save.flags['boss:' + def.boss])
-      for (const dr of roomInfos().get(id)?.doors ?? []) if ((dr.side === 'u' || dr.side === 'd') && !(getRoom(dr.to)?.secret && !this.save.visited.includes(dr.to))) this.ents.push(new ExitMark(this, dr.pos * this.map.pw, dr.side === 'd' ? 1 : -1));
+      for (const dr of roomInfos().get(id)?.doors ?? []) if ((dr.side === 'u' || dr.side === 'd') && !(getRoom(dr.to)?.secret && !this.save.visited.includes(dr.to))) this.ents.push(new ExitMark(this, dr.pos * this.map.pw, dr.side === 'd' ? 1 : -1, dr.to));
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
       const sv = this.room.ents.find((e) => e.type === 'save');
