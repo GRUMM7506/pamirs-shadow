@@ -1,7 +1,7 @@
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
 import { TILE } from '../../config';
 import { animFrame, drawFrame, drawSprite, getAtlas } from '../../gfx/atlas';
-import { rgba } from '../../gfx/canvas';
+import { makeCanvas, mix, rgba } from '../../gfx/canvas';
 import { textWidth, wrapText } from '../../gfx/font';
 import { promptLabel, signLabel } from '../../ui/labels';
 import { Pix } from '../../gfx/pixels';
@@ -91,10 +91,37 @@ function chaykhanaArt(accent: string): HTMLCanvasElement {
   p.ellipse(56, 31, 4, 1, '#e8a85a');
   p.set(56, 31, '#c87a3a');
   p.outline('#0d0716');
-  const c = p.toCanvas();
+  // навес: два столба, балка и полосатая бахрома цвета зоны — чайхана видна издалека
+  const f = new Pix(CHAI_W, CHAI_H);
+  const wood = ['#d8a060', '#8a5a32', '#5a3418'];
+  for (const x0 of [1, CHAI_W - 4]) {
+    f.rect(x0, 4, 3, CHAI_H - 4, wood[1]!);
+    f.rect(x0, 4, 1, CHAI_H - 4, wood[0]!);
+    f.rect(x0 + 2, 4, 1, CHAI_H - 4, wood[2]!);
+    for (let y = 18; y < CHAI_H - 2; y += 11) f.rect(x0, y, 3, 1, wood[2]!);
+  }
+  f.rect(0, 3, CHAI_W, 3, wood[1]!);
+  f.rect(0, 3, CHAI_W, 1, wood[0]!);
+  f.rect(0, 5, CHAI_W, 1, wood[2]!);
+  for (let x = 0; x < CHAI_W; x++) {
+    const stripe = Math.floor(x / 6) % 2 === 0;
+    const col = stripe ? accent : '#f4ecd8';
+    const drop = 4 - Math.abs((x % 6) - 2.5) * 0.8;
+    f.rect(x, 6, 1, Math.round(drop), col);
+    if (stripe) f.set(x, 6, mix(accent, '#ffffff', 0.35));
+  }
+  f.outline('#0d0716');
+  const c = makeCanvas(CHAI_W, CHAI_H);
+  const g = c.getContext('2d')!;
+  g.drawImage(f.toCanvas(), 0, 0);
+  g.drawImage(p.toCanvas(), CHAI_OX, CHAI_OY);
   chaiCache.set(accent, c);
   return c;
 }
+const CHAI_W = 104;
+const CHAI_H = 68;
+const CHAI_OX = 4;
+const CHAI_OY = 12;
 
 export class SavePoint extends Entity {
   sitting = false;
@@ -166,19 +193,37 @@ export class SavePoint extends Entity {
     p.parts.burst(this.cx, this.y + 20, 20, '#ffd46b', 1.5, p.rng, 40, -0.02, 1, PK.GLOW);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    ctx.drawImage(chaykhanaArt(p.zone.accent), x, y - 16);
+    ctx.drawImage(chaykhanaArt(p.zone.accent), x - CHAI_OX, y - 16 - CHAI_OY);
     drawSprite(ctx, 'samovar', x + 78, y + 21);
-    // фонарь
+    // пар над самоваром: колечки поднимаются и тают (по времени, без случайности)
+    for (let i = 0; i < 4; i++) {
+      const ph = (p.time * 0.5 + i * 15) % 60;
+      const k = ph / 60;
+      const sx = Math.round(x + 78 + Math.sin(ph * 0.12 + i * 2) * (1 + k * 2));
+      const sy = Math.round(y + 8 - ph * 0.42);
+      ctx.fillStyle = rgba('#ffffff', 0.55 * (1 - k));
+      ctx.fillRect(sx, sy, k > 0.4 ? 2 : 1, k > 0.6 ? 2 : 1);
+    }
+    // фонарь на балке навеса: качается и мерцает
+    const lx = x + 16;
+    const sw = Math.round(Math.sin(p.time * 0.04) * 1);
+    ctx.fillStyle = '#5a3418';
+    ctx.fillRect(lx, y - 22, 1, 4);
+    ctx.fillStyle = '#0d0716';
+    ctx.fillRect(lx - 3 + sw, y - 19, 7, 8);
     ctx.fillStyle = '#c8a040';
-    ctx.fillRect(x + 47, y - 18, 1, 4);
-    ctx.fillStyle = '#ffd46b';
-    ctx.fillRect(x + 45, y - 14, 5, 5);
+    ctx.fillRect(lx - 2 + sw, y - 18, 5, 6);
+    ctx.fillStyle = Math.sin(p.time * 0.3) + Math.sin(p.time * 0.17) > 1.2 ? '#fff0b0' : '#ffd46b';
+    ctx.fillRect(lx - 1 + sw, y - 17, 3, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(lx + sw, y - 16, 1, 2);
     const pl = p.player;
     if (!this.sitting && Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20)
       prompt(p, x + this.w / 2, y - 32, 'Отдохнуть');
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.y - 6, 120, '#ffb05a', 0.45, 0.08);
+    p.lightLayer.add(this.x + 16, this.y - 14, 40, '#ffd46b', 0.5, 0.15);
   }
 }
 
@@ -261,7 +306,20 @@ export class Coin extends Entity {
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     const a = getAtlas().anims.get('coin')!;
     drawFrame(ctx, animFrame(a, this.life + this.value * 7), x + 3, y + 6);
+    // искорка пробегает по монете: видно издалека, что это добыча
+    twinkle(ctx, x + 4, y + 1, (this.life + Math.round(this.x) * 3) % 48);
   }
+}
+
+/** Четырёхлучевая искорка: k — кадр цикла (видна первые 8 кадров). */
+export function twinkle(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  if (k >= 8) return;
+  const r = k < 4 ? k >> 1 : (7 - k) >> 1;
+  ctx.fillStyle = '#fff0a0';
+  ctx.fillRect(x - r - 1, y, r * 2 + 3, 1);
+  ctx.fillRect(x, y - r - 1, 1, r * 2 + 3);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, 1, 1);
 }
 
 export function dropCoins(p: Play, x: number, y: number, total: number): void {
@@ -302,20 +360,51 @@ export class CoinCache extends Entity {
     dropCoins(p, this.cx, this.cy - 4, this.amount);
     sound.sfx('chest');
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
-    // кувшин с монетами
-    ctx.fillStyle = '#0d0716';
-    ctx.fillRect(x - 1, y - 1, 12, 12);
-    ctx.fillStyle = '#b8642a';
-    ctx.fillRect(x, y + 2, 10, 8);
-    ctx.fillRect(x + 2, y, 6, 2);
-    ctx.fillStyle = '#e8944a';
-    ctx.fillRect(x + 1, y + 3, 3, 4);
-    ctx.fillStyle = '#ffd46b';
-    ctx.fillRect(x + 3, y, 4, 1);
-    ctx.fillStyle = '#3fe0d0';
-    ctx.fillRect(x, y + 6, 10, 1);
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    // сундучок, окованный медью; по замку пробегает искра
+    const c = chestArt();
+    ctx.drawImage(c, x + 5 - Math.floor(c.width / 2), y + 10 - c.height);
+    twinkle(ctx, x + 6, y + 3, (p.time + this.amount * 11) % 70);
   }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 26, '#ffd46b', 0.3, 0.2);
+  }
+}
+
+let chestCanvas: HTMLCanvasElement | null = null;
+function chestArt(): HTMLCanvasElement {
+  if (chestCanvas) return chestCanvas;
+  const p = new Pix(14, 12);
+  const wd = '#5a3418';
+  const w = '#8a5228';
+  const wl = '#c07a3a';
+  const br = '#d8a84a';
+  const bl = '#fff0a0';
+  // крышка-горбик
+  p.rect(2, 1, 10, 1, wl);
+  p.rect(1, 2, 12, 3, w);
+  p.rect(1, 2, 12, 1, wl);
+  p.rect(1, 5, 12, 1, br);
+  p.rect(1, 5, 12, 1, br);
+  // короб
+  p.rect(1, 6, 12, 5, wd);
+  p.rect(1, 6, 12, 1, w);
+  p.rect(2, 8, 10, 1, w);
+  // медные полосы и уголки
+  for (const bx of [3, 10]) {
+    p.rect(bx, 1, 1, 10, br);
+    p.set(bx, 1, bl);
+    p.set(bx, 6, bl);
+  }
+  // замок со скважиной
+  p.rect(6, 4, 2, 3, bl);
+  p.set(6, 6, '#3a2410');
+  p.set(7, 4, '#ffffff');
+  // монетка выглядывает из-под крышки
+  p.set(9, 5, bl);
+  p.outline('#0d0716');
+  chestCanvas = p.toCanvas();
+  return chestCanvas;
 }
 
 // ─────────── Улучшения ───────────
@@ -358,6 +447,7 @@ export class Upgrade extends Entity {
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     const bob = Math.round(Math.sin(this.t * 0.08) * 2);
     drawSprite(ctx, this.kind === 'heart' ? 'heart_shard' : 'vessel', x + 5, y + 10 + bob);
+    twinkle(ctx, x + 2, y + 2 + bob, this.t % 56);
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, 40, this.kind === 'heart' ? '#ff5a8a' : '#ffd46b', 0.5, 0.2);
@@ -451,6 +541,16 @@ export class Anchor extends Entity {
     } else if (near && this.t % 30 < 15) {
       ctx.strokeStyle = rgba('#3fe0d0', 0.5);
       ctx.strokeRect(x - 2.5, y - 2.5, 13, 13);
+    } else if (!near) {
+      // волна расходится от кольца: зацепку видно и без способности
+      const k = (this.t % 90) / 90;
+      if (k < 0.6) {
+        const r = 5 + k * 14;
+        ctx.strokeStyle = rgba('#7af0e8', 0.4 * (1 - k / 0.6));
+        ctx.beginPath();
+        ctx.arc(x + 4, y + 4, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     drawSprite(ctx, 'anchor', x + 4, y + 4);
   }

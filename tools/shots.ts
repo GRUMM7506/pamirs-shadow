@@ -945,6 +945,26 @@ const SHOTS: Shot[] = [
   heroStrip('hero_jump_caves', 'k_chasm', 0, 0, "[['', 20]]", "[['jump', 1], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 4], ['', 6], ['', 6], ['', 6], ['', 6]]"),
   heroStrip('hero_combo_snow', 'p_road', 0, 0, "[['', 20]]", "[['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['', 4], ['up+attack', 1], ['up', 2], ['up', 2], ['up', 3], ['', 10], ['jump', 6], ['down+attack', 2], ['down', 3]]", 80),
   heroStrip('hero_dash_market', 'c_market', 0, 0, "[['', 20]]", "[['dash', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 50], ['attack', 4], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 30], ['', 40], ['', 40], ['', 40]]"),
+  // стены, земля, средний план и предметы по зонам
+  ...(
+    [
+      ['env_city_facade', 'c_roof', 20, 9],
+      ['env_city_market', 'c_market', 30, 14],
+      ['env_varzob_strata', 'v_wall', 8, 14],
+      ['env_lake_cliffs', 'l_cliffs', 15, 10],
+      ['env_ruins_frieze', 'r_court', 15, 9],
+      ['env_caves_veins', 'k_glow', 15, 11],
+      ['env_pamir_ice', 'p_kishlak', 15, 14],
+      ['env_hisor_tower', 'h_tower', 15, 9],
+      ['env_tugai_edge', 't_edge', 4, 14],
+      ['env_asht_salt', 'a_salt', 30, 11],
+      ['env_spikes', 'v_gorge', 9, 12],
+    ] as const
+  ).map(([name, room, tx, ty]): Shot => ({
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => (await p.evaluate(`(() => { __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null; })()`), await wait(p, 1200), p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`)),
+  })),
 ];
 
 /** Как сцена «крупный план» видит героя: участок вокруг него, растянутый без сглаживания. */
