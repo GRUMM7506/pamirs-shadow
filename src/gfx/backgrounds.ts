@@ -1225,8 +1225,8 @@ function build(zid: ZoneId): Background {
       sky = bakeSky(
         {
           stops: [
-            [0, '#2c5c9c'],
-            [0.34, '#5c98d0'],
+            [0, '#3a74b8'],
+            [0.34, '#68a4d8'],
             [0.66, '#b4d8ec'],
             [0.88, '#f8e4cc'],
             [1, '#ffecd0'],
@@ -1234,8 +1234,11 @@ function build(zid: ZoneId): Background {
           stars: 0,
           starsTo: 0,
           starColor: '#ffffff',
-          sun: { x: 372, y: 62, r: 12, color: '#fff6d8', halo: '#ffe0a0' },
-          glow: [{ color: '#ffd8b0', y: 232, a: 0.4, rx: 440, ry: 90 }],
+          sun: { x: 372, y: 62, r: 14, color: '#fff6b8', halo: '#ffb040' },
+          glow: [
+            { color: '#ffd8b0', y: 232, a: 0.4, rx: 440, ry: 90 },
+            { color: '#ffe490', x: 372, y: 62, a: 0.32, rx: 190, ry: 120 },
+          ],
           bands: { color: '#ffffff', y: 44, h: 60, a: 0.3, seed: seed + 1 },
         },
         seed,

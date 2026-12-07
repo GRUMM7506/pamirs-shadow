@@ -285,7 +285,7 @@ const SHOTS: Shot[] = [
   duel('72_boss_albasty_swoop', 't_heart', 3, 10, 'right', 1, 50),
   duel('73_boss_albasty_spikes', 't_heart', 3, 10, 'right', 4, 46),
   // Ашт (2.4): тайная зона, барашки и чабан Хуршед
-  { name: '74_asht_trail', query: 'room=a_trail&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_trail', 24, 10); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  { name: '74_asht_trail', query: 'room=a_trail&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_trail', 23, 10); __dev.play().banner = null; })()"), wait(p, 1200)) },
   { name: '75_asht_pasture', query: 'room=a_pasture&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_pasture', 40, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
   { name: '76_asht_camp', query: 'room=a_camp&ab=all', run: async (p) => (await p.evaluate("(() => { const s = __dev.play().save; for (const l of ['trail', 'pasture', 'orchard']) s.flags['lamb:' + l] = 1; __dev.tp('a_camp', 10, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
   { name: '77_asht_orchard', query: 'room=a_orchard&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_orchard', 34, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },

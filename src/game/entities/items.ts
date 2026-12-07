@@ -1,5 +1,5 @@
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
-import { TILE } from '../../config';
+import { TILE, VIEW_W } from '../../config';
 import { animFrame, drawFrame, drawSprite, getAtlas } from '../../gfx/atlas';
 import { rgba } from '../../gfx/canvas';
 import { drawText, textWidth, wrapText } from '../../gfx/font';
@@ -543,7 +543,8 @@ export class Sign extends Entity {
       ctx.globalAlpha = this.show;
       const w = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
       const h = this.lines.length * 11 + 6;
-      const bx = Math.round(x + 7 - w / 2);
+      // у края комнаты текст не уезжает за экран
+      const bx = Math.max(4, Math.min(VIEW_W - w - 4, Math.round(x + 7 - w / 2)));
       const by = Math.round(y - h - 6);
       ctx.fillStyle = 'rgba(12,6,22,0.88)';
       ctx.fillRect(bx, by, w, h);
