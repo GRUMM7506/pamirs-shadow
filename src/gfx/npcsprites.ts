@@ -719,13 +719,23 @@ function head(
       S(7, 1, hc);
       break;
     case 'hood':
+      if (L.hood === 'back') {
+        // капюшон откинут на спину, на шее платок
+        for (let dy = 3; dy < 9; dy++) S(-1, dy, shade(hc, 0.85));
+        for (let dy = 5; dy < 9; dy++) S(0, dy, hc);
+        S(4, 7, f.cloth2 ?? h2);
+        S(5, 7, f.cloth2 ?? h2);
+        S(6, 7, shade(f.cloth2 ?? h2, 0.8));
+        break;
+      }
       for (let dy = -1; dy < 8; dy++)
         for (let dx = -1; dx < 8; dx++) {
           const face = dx >= 3 && dy >= 1 && dy <= 6;
           if (face || (dy === -1 && (dx === -1 || dx > 5)) || (dx === 7 && dy > 1)) continue;
           S(dx, dy, dx <= 0 ? shade(hc, 0.8) : dy === -1 ? lit(hc, 0.2) : hc);
         }
-      for (let dy = 1; dy < 7; dy++) S(3, dy, h2);
+      for (let dy = 1; dy < 7; dy++) S(3, dy, L.hood === 'fur' ? (dy % 2 ? h2 : lit(h2, 0.3)) : h2);
+      if (L.hood === 'fur') for (let dx = 3; dx < 7; dx++) S(dx, 0, dx % 2 ? h2 : lit(h2, 0.3));
       if (L.goggles) {
         S(4, 0, '#2a2a3a');
         S(5, 0, '#ffb05a');

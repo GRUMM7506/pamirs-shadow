@@ -63,6 +63,8 @@ export interface Look {
   wrinkles?: number;
   blush?: boolean;
   goggles?: boolean;
+  /** Капюшон: с меховой оторочкой или откинут на спину. */
+  hood?: 'fur' | 'back';
   pencil?: boolean;
   /** Кепка козырьком назад. */
   capBack?: boolean;
@@ -203,6 +205,7 @@ export const LOOKS: Record<string, Look> = {
     pants: '#3a3020',
     boots: '#2a1a10',
     prop: 'crook',
+    hood: 'fur',
     brows: 'thick',
     wrinkles: 1,
     bg: 'peaks',
@@ -333,6 +336,7 @@ export const LOOKS: Record<string, Look> = {
     pants: '#4a3a2a',
     boots: '#2a1a10',
     prop: 'brush',
+    hood: 'back',
     brows: 'bushy',
     wrinkles: 1,
     bg: 'arch',

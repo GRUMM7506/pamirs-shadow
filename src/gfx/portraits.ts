@@ -194,10 +194,11 @@ function geometry(f: FaceDef, L: Look): Geo {
     case 'old':
     case 'oldwoman':
       Object.assign(g, { top: 7, hair: 13, eyeY: 22, mouthY: 31, chin: 37, hw: 8.6, jaw: 4, curve: 1.8 });
+      if (L.build === 'oldwoman') Object.assign(g, { hw: 9.6, jaw: 5, curve: 2.3, chin: 36 });
       break;
     case 'woman':
     case 'spirit':
-      Object.assign(g, { hw: 8.6, jaw: 3.5, curve: 1.4, sh: 17, big: true });
+      Object.assign(g, { hw: 9.3, jaw: 4.3, curve: 1.9, sh: 17, big: true });
       break;
     case 'stout':
       Object.assign(g, { hw: 10, jaw: 6, curve: 2.4, sh: 21, chin: 37 });
@@ -486,7 +487,9 @@ export function drawFace(
   const r = rnd(seed + 11);
   const hatC = f.hatColor ?? '#2a2a3a';
   const bald = !!f.old && (f.hat === 'none' || !f.hat);
-  const covered = f.hat === 'scarf' || f.hat === 'hood' || (f.hat === 'helmet' && L.helmet === 'guard');
+  const hoodBack = f.hat === 'hood' && L.hood === 'back';
+  const covered =
+    f.hat === 'scarf' || (f.hat === 'hood' && !hoodBack) || (f.hat === 'helmet' && L.helmet === 'guard');
 
   // ── волосы за спиной и накидки за плечами ──
   if (L.hairLong && !covered) {
@@ -498,7 +501,26 @@ export function drawFace(
       }
     }
   }
-  if (f.hat === 'scarf' || f.hat === 'hood') {
+  if (hoodBack) {
+    // капюшон откинут: лежит складками за шеей и на плечах
+    for (let y = g.mouthY - 2; y < N; y++) {
+      const w = Math.min(g.sh, g.hw + 2 + (y - g.mouthY) * 0.6);
+      for (let x = Math.ceil(CX - w); x <= Math.floor(CX + w); x++) {
+        const fold = (x - Math.round(CX) + 40) % 5 === 0 && y > g.mouthY;
+        p.set(
+          x,
+          y,
+          fold
+            ? shade(hatC, 0.7)
+            : x > CX + w - 3
+              ? shade(hatC, 0.75)
+              : y === g.mouthY - 2
+                ? warm(hatC, 0.2)
+                : hatC,
+        );
+      }
+    }
+  } else if (f.hat === 'scarf' || f.hat === 'hood') {
     // ткань спадает на плечи
     for (let y = g.eyeY - 2; y < N; y++) {
       const w = Math.min(g.sh - 1, g.hw + 3 + (y - g.eyeY) * 0.45);
@@ -1152,7 +1174,19 @@ function headwear(p: Pix, f: FaceDef, L: Look, g: Geo, T: Record<string, string>
     }
     case 'scarf':
     case 'hood': {
-      // ткань обрамляет лицо: от темени к скулам
+      if (L.hood === 'back') {
+        // откинутый капюшон уже лежит за плечами; на шее — пыльный платок
+        const c2 = f.cloth2 ?? h2;
+        for (let y = g.chin + 1; y < g.chin + 5; y++) {
+          const w = 5 + (y - g.chin) * 0.8;
+          for (let x = Math.ceil(CX - w); x <= Math.floor(CX + w); x++)
+            p.set(x, y, (x + y) % 4 === 0 ? shade(c2, 0.8) : x > CX + w - 2 ? shade(c2, 0.75) : c2);
+        }
+        for (let k = 0; k < 3; k++) p.set(Math.round(CX - 1 + k), g.chin + 5, shade(c2, 0.85));
+        break;
+      }
+      // ткань обрамляет лицо: от темени к скулам; платок открывает пробор
+      const fh = f.hat === 'scarf' ? g.hair - 1 : g.hair + 1;
       const y0 = top - 3;
       for (let y = y0; y <= g.chin + 1; y++) {
         const fw = halfW(g, y);
@@ -1160,7 +1194,7 @@ function headwear(p: Pix, f: FaceDef, L: Look, g: Geo, T: Record<string, string>
         const ww = y < g.top + 3 ? Math.min(w, 6 + (y - y0) * 2.2) : w;
         for (let x = Math.ceil(CX - ww); x <= Math.floor(CX + ww); x++) {
           const inFace = fw > 0 && x >= CX - fw + (y < g.hair + 2 ? 99 : 0.5) && x <= CX + fw - 0.5;
-          const forehead = y < g.hair + 1;
+          const forehead = y < fh;
           if (inFace && !forehead) continue;
           if (!forehead && fw > 0 && Math.abs(x - CX) < fw + 0.5) continue;
           const rel = (x - CX) / ww;
@@ -1178,7 +1212,43 @@ function headwear(p: Pix, f: FaceDef, L: Look, g: Geo, T: Record<string, string>
         p.set(Math.floor(CX + fw) + 1, y, f.hat === 'hood' ? shade(h2, 0.7) : shade(hc, 0.5));
       }
       for (let x = Math.ceil(CX - g.hw); x <= Math.floor(CX + g.hw); x++)
-        p.set(x, g.hair, f.hat === 'hood' ? h2 : hd);
+        p.set(x, fh - 1, f.hat === 'hood' ? h2 : hd);
+      if (f.hat === 'scarf') {
+        // волосы на пробор из-под платка
+        const hc0 = f.hair;
+        for (let y = fh; y < fh + 2; y++) {
+          const [x0, x1] = span(g, y);
+          for (let x = x0; x <= x1; x++) {
+            const part = Math.abs(x - CX) < 1 && y === fh + 1;
+            const len = Math.abs(x - CX) / (x1 - x0 + 1);
+            if (y === fh + 1 && len < 0.25 && !part) continue;
+            p.set(
+              x,
+              y,
+              part ? T.light! : x > CX ? shade(hc0, 0.8) : (x + y) % 4 === 0 ? warm(hc0, 0.25) : hc0,
+            );
+          }
+        }
+      }
+      if (L.hood === 'fur') {
+        // овчинная оторочка: кудрявая, в два пикселя
+        const fur = (x: number, y: number): void => {
+          const k = (x * 7 + y * 5) % 5;
+          p.set(x, y, k === 0 ? shade(h2, 0.72) : k === 3 ? warm(h2, 0.35) : h2);
+        };
+        for (let y = fh - 2; y <= g.chin + 1; y++) {
+          const fw = halfW(g, Math.min(y, g.chin));
+          if (fw <= 0) continue;
+          for (let k = 1; k <= 2; k++) {
+            fur(Math.ceil(CX - fw) - k, y);
+            fur(Math.floor(CX + fw) + k, y);
+          }
+        }
+        for (let x = Math.ceil(CX - g.hw) - 1; x <= Math.floor(CX + g.hw) + 1; x++) {
+          fur(x, fh - 1);
+          fur(x, fh - 2);
+        }
+      }
       if (L.goggles) {
         // очки-маска на лбу
         const gy = g.hair - 3;

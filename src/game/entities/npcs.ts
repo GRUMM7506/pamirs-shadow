@@ -12,6 +12,7 @@ import type { Play } from '../play';
 import { FRESCOES, NPCS, SONG, songCount, type FrescoDef, type Gift, type NpcDef, type Talk } from '../lore';
 import { applyQuestGift, ITEM_NAMES, questById, questTalk } from '../quests';
 import { prompt } from './items';
+import { markLabel } from '../../ui/labels';
 import { SHOPS } from '../amulets';
 import { drawFrame, UI } from '../../ui/frame';
 import type { Modal } from '../../ui/modal';
@@ -313,14 +314,10 @@ export class Npc extends Entity {
   protected drawMarks(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const top = Math.round(y + this.h) - npcSprite(this.id, this.d.face).headUp - this.lift;
     if (!this.talking && this.near(p)) prompt(p, x + 8, top - 14, this.label);
+    // «есть что сказать» — метка-пузырь из слоя подписей: уступает место HUD и соседним подписям
     else if (!this.talking && this.news)
-      newsMark(
-        ctx,
-        Math.round(x + this.w / 2),
-        top - 3 + Math.round(Math.sin(this.t * 0.1)),
-        this.news === 2 ? '#ffd46b' : this.d.color,
-        this.news === 2,
-      );
+      markLabel(p, Math.round(x + this.w / 2), top - 17, '!', this.news === 2 ? '#ffd46b' : this.d.color);
+    void ctx;
   }
   override lights(p: Play): void {
     if (this.d.face.glow) p.lightLayer.add(this.cx, this.cy, 50, this.d.face.glow, 0.5, 0.1);
@@ -330,32 +327,6 @@ export class Npc extends Entity {
       if (this.pose(npcSprite(this.id, this.d.face).acts) !== 2)
         p.lightLayer.add(this.cx + 6 * (this.dir || 1), this.y + 1, 34, '#fff4c8', 0.4, 0.08);
     }
-  }
-}
-
-/** «Есть что сказать»: пузырь с восклицанием; у поручения — золотой, с искрой. */
-export function newsMark(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  bottom: number,
-  color: string,
-  quest: boolean,
-): void {
-  const x = cx - 4;
-  const y = bottom - 11;
-  ctx.fillStyle = '#0d0716';
-  ctx.fillRect(x, y + 1, 9, 8);
-  ctx.fillRect(x + 1, y, 7, 10);
-  ctx.fillRect(cx - 1, y + 10, 3, 1);
-  ctx.fillStyle = quest ? color : '#1e1430';
-  ctx.fillRect(x + 1, y + 1, 7, 8);
-  ctx.fillRect(cx, y + 9, 1, 1);
-  ctx.fillStyle = quest ? '#1e1430' : color;
-  ctx.fillRect(cx, y + 2, 1, 4);
-  ctx.fillRect(cx, y + 7, 1, 1);
-  if (quest) {
-    ctx.fillStyle = '#fff4c8';
-    ctx.fillRect(x + 1, y + 1, 1, 1);
   }
 }
 

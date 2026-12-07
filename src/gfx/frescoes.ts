@@ -240,6 +240,10 @@ function star8(p: Pix, x: number, y: number, r: number, c: string): void {
   p.set(x, y, C.white);
 }
 
+/**
+ * Хребет: несимметричные вершины с плечами, рваный гребень, тень на склонах «от света»,
+ * снег шапками и языками по кулуарам, согдийская «чешуя» на скалах.
+ */
 function mountains(
   p: Pix,
   x0: number,
@@ -251,22 +255,52 @@ function mountains(
   seed: number,
 ): void {
   const r = rnd(seed);
-  let x = x0;
-  while (x < x1) {
-    const w = 14 + Math.floor(r() * 18);
-    const h = Math.round(hMax * (0.55 + r() * 0.45));
-    const cx = x + w / 2;
-    for (let xx = x; xx < x + w && xx < x1; xx++) {
-      const top = base - Math.round(h * (1 - Math.abs(xx - cx) / (w / 2)));
-      for (let yy = top; yy <= base; yy++) {
-        let col = xx > cx ? mix(c, C.ink, 0.18) : c;
-        if (yy < top + 3) col = cap;
-        // согдийская «чешуя» гор
-        if ((yy - top) % 5 === 4 && (xx + yy) % 3 === 0) col = mix(col, C.ink, 0.3);
-        p.set(xx, yy, col);
-      }
+  const n = x1 - x0;
+  const hs = new Float32Array(n + 2);
+  // вершины: разной высоты, крутые с одной стороны и пологие с другой
+  let x = x0 - 6 + Math.floor(r() * 8);
+  while (x < x1 + 6) {
+    const ph = hMax * (0.42 + r() * 0.58);
+    const wl = 9 + r() * 18;
+    const wr = 9 + r() * 18;
+    const shoulder = r() < 0.5 ? (r() < 0.5 ? -1 : 1) : 0;
+    for (let i = 0; i < n + 2; i++) {
+      const dx = x0 + i - x;
+      const w = dx < 0 ? wl : wr;
+      let v = ph * Math.pow(Math.max(0, 1 - Math.abs(dx) / w), 0.85);
+      // плечо: ступенька на склоне
+      if (shoulder && Math.sign(dx) === shoulder && Math.abs(dx) > w * 0.35)
+        v = Math.max(v, ph * 0.55 * Math.max(0, 1 - (Math.abs(dx) - w * 0.35) / (w * 0.9)));
+      if (v > hs[i]!) hs[i] = v;
     }
-    x += w - 4;
+    x += 16 + Math.floor(r() * 20);
+  }
+  // рваный гребень: случайное блуждание, крупнее у вершин
+  let walk = 0;
+  for (let i = 0; i < n + 2; i++) {
+    walk += r() < 0.33 ? -1 : r() < 0.5 ? 1 : 0;
+    walk = Math.max(-2, Math.min(2, walk));
+    hs[i] = Math.max(2, hs[i]! + walk * (0.4 + hs[i]! / hMax));
+  }
+  const shadow = mix(c, C.ink, 0.24);
+  const deep = mix(c, C.ink, 0.4);
+  for (let i = 1; i <= n; i++) {
+    const xx = x0 + i - 1;
+    const h = Math.round(hs[i]!);
+    const top = base - h;
+    const slope = hs[i + 1]! - hs[i - 1]!;
+    const lit = slope >= 0;
+    const snowy = h > hMax * 0.55;
+    const snowDepth = snowy ? 2 + ((xx * 7) % 3) + (xx % 5 === 0 ? 4 + ((xx * 3) % 4) : 0) : 0;
+    for (let yy = top; yy <= base; yy++) {
+      let col = lit ? c : shadow;
+      if (!lit && slope < -2) col = deep;
+      // чешуя
+      if ((yy - top) % 6 === 5 && (xx * 2 + yy) % 5 === 0) col = mix(col, C.ink, 0.3);
+      if (yy - top < snowDepth) col = lit ? cap : mix(cap, C.lapisL, 0.35);
+      if (yy === top) col = mix(col, C.line, snowy ? 0.15 : 0.45);
+      p.set(xx, yy, col);
+    }
   }
 }
 
@@ -295,6 +329,29 @@ function roundel(p: Pix, cx: number, cy: number, r: number, ring: string, bg: st
     const t = (k / n) * Math.PI * 2;
     p.set(Math.round(cx + Math.cos(t) * (r - 1.5)), Math.round(cy + Math.sin(t) * (r - 1.5)), C.white);
   }
+}
+
+/** Верх скал в столбце: первый пиксель сверху, отличный от неба. */
+function ridgeY(p: Pix, x: number): number {
+  const sk = p.rgbAt(x, 14);
+  for (let y = 15; y < 105; y++) {
+    const c = p.rgbAt(x, y);
+    if (Math.abs(c[0] - sk[0]) + Math.abs(c[1] - sk[1]) + Math.abs(c[2] - sk[2]) > 40) return y;
+  }
+  return 104;
+}
+
+/** k самых высоких вершин, не ближе gap друг к другу. */
+function topPeaks(p: Pix, x0: number, x1: number, k: number, gap: number): [number, number][] {
+  const cols: [number, number][] = [];
+  for (let x = x0 + 4; x < x1 - 4; x++) cols.push([x, ridgeY(p, x)]);
+  cols.sort((a, b) => a[1] - b[1]);
+  const out: [number, number][] = [];
+  for (const c of cols) {
+    if (out.every((o) => Math.abs(o[0] - c[0]) >= gap)) out.push(c);
+    if (out.length >= k) break;
+  }
+  return out;
 }
 
 // ─────────── сцены ───────────
@@ -367,29 +424,40 @@ const SCENES: Record<string, Paint> = {
   },
   ruins_watch: (p, f) => {
     sky(p, C.lapis, 12, 104);
-    mountains(p, 8, 152, 104, 54, C.ochre, C.white, 7);
-    // горы дышат светом: лучи от вершин
-    for (const [x, y] of [
-      [40, 56],
-      [112, 52],
-    ] as const) {
+    mountains(p, 8, 152, 104, 62, C.ochre, C.white, 7);
+    // башни стоят на гребне (но не выше, чем позволяет кадр), под ними — скальный уступ
+    const towers = [22, 80, 136].map(
+      (tx, i) =>
+        [tx, Math.max(i === 1 ? 76 : 64, Math.min(ridgeY(p, tx - 4), ridgeY(p, tx + 4)) + 3)] as const,
+    );
+    // горы дышат светом: лучи от двух самых высоких вершин между башнями
+    const peaks = topPeaks(p, 8, 152, 4, 24)
+      .filter(([x]) => towers.every(([tx]) => Math.abs(tx - x) > 12))
+      .slice(0, 2);
+    for (const [x, y] of peaks) {
+      aura(p, x, y, 14, C.gold, 0.35);
       for (let k = 0; k < 7; k++) {
         const t = -Math.PI / 2 + (k - 3) * 0.28;
         for (let s = 4; s < 22; s += 2)
-          p.set(Math.round(x + Math.cos(t) * s), Math.round(y + Math.sin(t) * s), C.gold);
+          p.set(Math.round(x + Math.cos(t) * s), Math.round(y - 2 + Math.sin(t) * s), C.gold);
       }
-      aura(p, x, y, 14, C.gold, 0.35);
     }
-    // башни на скалах
-    for (const tx of [24, 76, 132]) {
-      const base = tx === 76 ? 74 : 80;
+    for (const [tx, base] of towers) {
+      for (let y = base; y < 105; y++)
+        for (let x = tx - 6 - Math.floor((y - base) / 4); x <= tx + 6 + Math.floor((y - base) / 4); x++)
+          p.set(
+            x,
+            y,
+            (x + y) % 5 === 0 ? mix(C.ochre, C.ink, 0.3) : x > tx + 2 ? mix(C.ochre, C.ink, 0.2) : C.ochre,
+          );
       p.rect(tx - 5, base - 26, 10, 26, C.plasterD);
       p.rect(tx - 5, base - 26, 3, 26, mix(C.plasterD, C.ink, 0.15));
       for (let k = 0; k < 4; k++) p.rect(tx - 5 + k * 3, base - 29, 2, 3, C.plasterD);
       p.rect(tx - 1, base - 18, 2, 4, C.ink);
       p.rect(tx - 1, base - 8, 2, 8, C.redD);
     }
-    figure(f, 76, 45, { dir: 1, h: 14, robe: C.red, hold: 'point' });
+    // дозорный на средней башне
+    figure(f, 80, towers[1]![1] - 29, { dir: 1, h: 14, robe: C.red, hold: 'point' });
   },
   ruins_hall_a: (p, f, r) => {
     sky(p, C.red, 12, 104);
@@ -506,7 +574,7 @@ const SCENES: Record<string, Paint> = {
   },
   pamir_star: (p, f) => {
     sky(p, C.lapisD, 12, 104);
-    mountains(p, 8, 152, 104, 30, C.lapisL, C.white, 11);
+    mountains(p, 8, 152, 104, 40, C.lapisL, C.white, 11);
     // девять звёзд
     const stars: [number, number][] = [
       [24, 24],
