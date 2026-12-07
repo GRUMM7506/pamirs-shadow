@@ -1,5 +1,5 @@
 /** Сложность: выбирается при новой игре и живёт в сохранении. */
-import { storage, type SaveData } from './save';
+import { storage, STORE, type SaveData } from './save';
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'hardcore';
 export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'hardcore'];
@@ -120,7 +120,7 @@ export function bossPhases(r: Rules, bossId: string): [number, number] | null {
   return (EARLY_BOSSES.includes(bossId) ? r.earlyPhases : null) ?? r.phases;
 }
 
-const CLEARED_KEY = 'pamir_shadow_cleared';
+const CLEARED_KEY = STORE.cleared;
 
 /** Игра пройдена хотя бы раз (на этом устройстве): открывает хардкор. Переживает стирание слотов. */
 export function markCleared(st = storage()): void {

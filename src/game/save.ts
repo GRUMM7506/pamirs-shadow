@@ -4,6 +4,18 @@ import type { Ability } from './player';
 export const SAVE_VERSION = 3;
 export const SLOTS = 3;
 
+/** Ключи того, что живёт в localStorage помимо слотов: общее для устройства. */
+export const STORE = {
+  /** Открытые достижения (JSON-массив id). */
+  ach: 'pamir_shadow_ach',
+  /** Игра пройдена хотя бы раз: открывает хардкор. */
+  cleared: 'pamir_shadow_cleared',
+  /** Рекорд «Боя со стражами», кадры. */
+  rush: 'pamir_shadow_rush_best',
+  /** Слот, в который играли последним. */
+  last: 'pamir_shadow_last',
+} as const;
+
 export interface DroppedCoins {
   room: string;
   x: number;

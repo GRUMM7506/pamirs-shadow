@@ -10,16 +10,17 @@ import { snap } from '../gfx/hd';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
-import { deleteSlot, exportSave, importSave, loadSlot, newSave, SLOTS, storage, writeSlot, type SaveData } from '../game/save';
+import { deleteSlot, exportSave, importSave, loadSlot, newSave, SLOTS, storage, STORE, writeSlot, type SaveData } from '../game/save';
 import { completion, formatTime } from '../game/completion';
 import { DIFFICULTIES, hardcoreUnlocked, RULES, type Difficulty } from '../game/difficulty';
 import { getRoom } from '../world/world';
 import { ZONE_ORDER, ZONES } from '../world/zones';
 import { drawFrame, drawItem, navigate, UI } from './frame';
 import { SettingsPanel } from './settings';
+import { takeIncoming, takeIncomingError, TransferPanel } from './transfer';
 import { t } from './i18n';
 
-const LAST_KEY = 'pamir_shadow_last';
+const LAST_KEY = STORE.last;
 
 /** На телефоне кнопок нет — просим коснуться экрана. */
 const anyKey = (): string => (matchMedia('(pointer: coarse)').matches ? 'Коснись экрана' : 'Нажми любую кнопку');
@@ -36,7 +37,7 @@ export function startGame(game: Game, save: SaveData, slot: number): void {
   game.setScene(new Play(game, save, slot), 40);
 }
 
-type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'confirm' | 'settings' | 'credits' | 'install';
+type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install';
 
 export class Title implements Scene {
   readonly id = 'Title';
@@ -50,6 +51,7 @@ export class Title implements Scene {
   /** Сохранение, которое ждёт выбора сложности (новая игра или NG+). */
   private pending: SaveData | null = null;
   settings: SettingsPanel | null = null;
+  transfer: TransferPanel | null = null;
   slots: (SaveData | null)[] = [];
   msg = '';
   msgT = 0;
@@ -74,6 +76,9 @@ export class Title implements Scene {
   enter(): void {
     sound.music('title');
   }
+  leave(): void {
+    this.transfer?.dispose();
+  }
   refresh(): void {
     this.slots = [];
     for (let i = 0; i < SLOTS; i++) this.slots.push(loadSlot(i));
@@ -86,7 +91,7 @@ export class Title implements Scene {
     out.push('Играть');
     if (this.slots.some((s) => s?.flags.cleared)) out.push('Бой со стражами');
     if (installMode()) out.push('Установить игру');
-    out.push('Достижения', 'Настройки');
+    out.push('Достижения', 'Настройки', 'Перенос прогресса');
     if (updateSupported() && !updateReady()) out.push('Проверить обновления');
     out.push('Титры');
     return out;
@@ -127,9 +132,33 @@ export class Title implements Scene {
         }
         break;
       case 'main': {
+        // открыли игру по ссылке переноса — сразу спросить, принимать ли
+        const arrived = takeIncoming();
+        if (arrived) {
+          this.transfer = new TransferPanel(this.game, arrived);
+          this.page = 'transfer';
+          break;
+        }
+        const err = takeIncomingError();
+        if (err) this.say(err, 360);
         const items = this.mainItems();
         this.sel = this.nav(this.sel, items.length);
         if (ok) this.mainPick(items[this.sel]!);
+        break;
+      }
+      case 'transfer': {
+        const tr = this.transfer!;
+        tr.update(inp);
+        if (tr.done) {
+          tr.dispose();
+          if (tr.result) this.say(tr.result, 300);
+          this.transfer = null;
+          this.refresh();
+          if (tr.applied) {
+            this.page = 'slots';
+            this.slotSel = Math.max(0, lastSlot());
+          } else this.page = 'main';
+        }
         break;
       }
       case 'slots':
@@ -227,6 +256,10 @@ export class Title implements Scene {
       case 'Настройки':
         this.settings = new SettingsPanel(this.game);
         this.page = 'settings';
+        break;
+      case 'Перенос прогресса':
+        this.transfer = new TransferPanel(this.game);
+        this.page = 'transfer';
         break;
       case 'Титры':
         this.page = 'credits';
@@ -356,7 +389,10 @@ export class Title implements Scene {
         break;
       case 'main': {
         const items = this.mainItems();
-        items.forEach((it, i) => drawItem(ctx, t(it), VIEW_W / 2, 120 + i * 15, i === this.sel, false, 'center'));
+        // длинное меню (обновление, установка, бой со стражами) ужимается, чтобы не наехать на строку внизу
+        const step = items.length > 8 ? 13 : 15;
+        const y0 = items.length > 9 ? 112 : 120;
+        items.forEach((it, i) => drawItem(ctx, t(it), VIEW_W / 2, y0 + i * step, i === this.sel, false, 'center'));
         break;
       }
       case 'slots':
@@ -369,6 +405,9 @@ export class Title implements Scene {
         break;
       case 'settings':
         this.settings!.render(ctx);
+        break;
+      case 'transfer':
+        this.transfer!.render(ctx);
         break;
       case 'install':
         drawFrame(ctx, 70, 60, VIEW_W - 140, 150, t('Установить игру'));

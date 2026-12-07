@@ -4,7 +4,7 @@ import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import type { Play } from '../game/play';
-import { storage, type SaveData } from '../game/save';
+import { storage, STORE, type SaveData } from '../game/save';
 import { AMULETS } from '../game/amulets';
 import { completion, secretsFound } from '../game/completion';
 import { FRESCO_IDS, LAMB_IDS, NPCS } from '../game/lore';
@@ -59,7 +59,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'ngplus', name: 'Ещё круг', desc: 'Начать Новую игру+.', check: (s) => s.ngPlus > 0 },
 ];
 
-const KEY = 'pamir_shadow_ach';
+const KEY = STORE.ach;
 
 export function unlockedSet(): Set<string> {
   try {

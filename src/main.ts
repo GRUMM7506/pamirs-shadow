@@ -10,6 +10,7 @@ import { buildSprites } from './gfx/sprites';
 import { drawIcon } from './gfx/icon';
 import { applyQuery, installDev } from './dev';
 import { Title } from './ui/title';
+import { watchTransferLinks } from './ui/transfer';
 import { TouchControls } from './ui/touch';
 import { setSound, sound } from './audio/sound';
 import { WebAudioSound } from './audio/engine';
@@ -82,7 +83,10 @@ const api = installDev(game);
 if (/[?&](room|ab|play)=/.test(location.search)) {
   game.setScene(new Play(game, newSave(), 0));
   applyQuery(api);
-} else game.setScene(new Title(game));
+} else {
+  watchTransferLinks();
+  game.setScene(new Title(game));
+}
 
 const loop = new Loop(
   () => game.update(),

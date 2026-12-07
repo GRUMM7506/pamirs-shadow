@@ -7,7 +7,7 @@ import { sound } from '../audio/sound';
 import type { Game } from '../game/game';
 import { Play } from '../game/play';
 import { ABILITIES } from '../game/player';
-import { newSave, storage } from '../game/save';
+import { newSave, storage, STORE } from '../game/save';
 import { formatTime } from '../game/completion';
 import { getRoom } from '../world/world';
 import { parseRoom } from '../world/room';
@@ -16,7 +16,7 @@ import type { Modal } from './modal';
 import { unlockAchievement } from './achievements';
 
 export const RUSH_ARENAS = ['c_boss', 'v_bridge', 'l_deep', 'r_boss', 'k_boss', 'p_peak', 'h_throne'];
-const BEST_KEY = 'pamir_shadow_rush_best';
+const BEST_KEY = STORE.rush;
 
 /** Точка входа на арену: у левого края на полу. */
 export function arenaEntry(id: string): { x: number; y: number } {
