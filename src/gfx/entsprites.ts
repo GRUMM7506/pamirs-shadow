@@ -132,26 +132,26 @@ export function buildEntitySprites(): void {
     `),
     { o: '#c8a040', R: '#8a2a2a', b: '#3fa8a0', W: '#ffffff', g: '#e8c060', y: '#ffd46b', t: '#f0e0b0' },
   );
-  // святилище способности (пьедестал)
+  // святилище способности: золотое кольцо на резном постаменте с поясом
   add(
     'shrine',
     grid(`
       ...oooooo...
-      ..oyyyyyyo..
+      ..oyyWWyyo..
       .oyy....yyo.
-      .oy......yo.
+      .oW......yo.
       .oy......yo.
       .oyy....yyo.
       ..oyyyyyyo..
       ...oooooo...
       ....sSSs....
-      ...sSSSSs...
-      ..ssSSSSss..
-      .ssssssssss.
-      ssSSSSSSSSss
+      ...sSddSs...
+      ..sSSSSSSs..
+      .gGgGgGgGgg.
+      sSSSSSSSSSds
       ssssssssssss
     `),
-    { o: '#a8741f', y: '#ffd46b', s: '#5a4a6a', S: '#8a7aa0' },
+    { o: '#a8741f', y: '#ffd46b', W: '#fff3c4', s: '#4a3a5a', S: '#8a7aa0', d: '#2a2038', g: '#a8741f', G: '#ffd46b' },
   );
   // огонёк-сфера способности
   add('orb', grid('..ww..|.wWWw.|wWWWWw|wWWWWw|.wWWw.|..ww..'.replace(/\|/g, '\n')), { w: '#ffd46b', W: '#ffffff' }, 3, 3, null);
