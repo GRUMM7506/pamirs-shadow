@@ -107,6 +107,12 @@ export class Play implements Scene, PlayerHost {
   /** Вспышки попаданий (кольцевой буфер без аллокаций): x, y, кадр, направление. */
   impacts = new Float32Array(8 * 4);
   private impactN = 0;
+  /** Замедление времени (кадры): логика идёт через кадр-два, картинка — каждый кадр. */
+  slowmo = 0;
+  /** Расходящиеся кольца ударных волн (косметика): x, y, кадр, макс. кадр, радиус, цвет. */
+  rings: { x: number; y: number; t: number; max: number; r: number; color: string }[] = [];
+  /** Карточка победы над стражем. */
+  victory: { title: string; t: number; color: string } | null = null;
   /** Подсказка про лечение уже показана в этой сессии. */
   healHinted = false;
   /** Счётчик для призрака/спидрана. */
@@ -650,6 +656,25 @@ export class Play implements Scene, PlayerHost {
     ctx.globalAlpha = 1;
   }
 
+  /** Ударная волна-кольцо (косметика). */
+  ring(x: number, y: number, r: number, color: string, max = 30): void {
+    this.rings.push({ x, y, t: 0, max, r, color });
+  }
+
+  private renderRings(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    for (const g of this.rings) {
+      const k = g.t / g.max;
+      const rad = g.r * (1 - Math.pow(1 - k, 3));
+      ctx.globalAlpha = (1 - k) * 0.9;
+      ctx.strokeStyle = g.color;
+      ctx.lineWidth = Math.max(1, Math.round(4 * (1 - k)));
+      ctx.beginPath();
+      ctx.arc(Math.round(g.x - camX) + 0.5, Math.round(g.y - camY) + 0.5, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   /** Белая звезда попадания на 7 кадров. */
   impact(x: number, y: number, dir: number): void {
     const i = (this.impactN++ % 8) * 4;
@@ -761,6 +786,16 @@ export class Play implements Scene, PlayerHost {
       if (this.toast.t > 180) this.toast = null;
     }
     if (this.flash > 0) this.flash--;
+    for (const r of this.rings) r.t++;
+    if (this.rings.length && this.rings[0]!.t > this.rings[0]!.max) this.rings = this.rings.filter((r) => r.t <= r.max);
+    if (this.victory && ++this.victory.t > 260) this.victory = null;
+    if (this.slowmo > 0) {
+      this.slowmo--;
+      if (this.slowmo % 3 !== 0) {
+        if (this.input.pressed('jump')) this.player.jumpBuf = MOVE.jumpBufferFrames;
+        return;
+      }
+    }
     if (this.hitstop > 0) {
       this.hitstop--;
       // нажатия во время стоп-кадра не теряются: прыжок и удар ждут в буфере
@@ -955,6 +990,7 @@ export class Play implements Scene, PlayerHost {
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     } else drawBackground(ctx, this.bg, camX + roomWX, Math.max(0, camUp), this.time);
 
+    (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
     blitLayer(ctx, this.layers.back, camX, camY);
     for (const e of this.ents) {
       if (e.z >= 0) continue;
@@ -990,6 +1026,8 @@ export class Play implements Scene, PlayerHost {
     const shaft = (this.def.dark ?? this.zone.dark) > 0.6 ? 0 : this.def.indoor ? 0.5 : 0.9;
     drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil);
+    (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);
+    this.renderRings(ctx, camX, camY);
     this.renderImpacts(ctx, camX, camY);
     this.renderFocus(ctx, camX, camY);
 

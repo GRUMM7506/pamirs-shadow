@@ -98,6 +98,16 @@ export class BossBot {
     // вдох света: страж далеко и не замахивается — залечить рану
     const far = Math.hypot(dx, boss.cy - pl.cy);
     if (!pl.inWater && pl.onGround && p.hp < p.save.maxHp && boss.windup <= 0 && (p.focusT > 0 ? far > 60 : p.light >= 1 && far > 130)) return BIT.heal;
+    // ладонь великой Тени над головой — уйти из колонны
+    for (const e of p.ents) {
+      const ax = (e as unknown as { avoidX?: number }).avoidX;
+      if (ax === undefined || e.dead || (e as unknown as { life: number }).life > 62) continue;
+      if (Math.abs(pl.cx - ax) < 34) {
+        const away = pl.cx < ax ? BIT.left : BIT.right;
+        const wall = pl.cx < 40 || pl.cx > p.map.pw - 40;
+        return wall ? (pl.cx < ax ? BIT.right : BIT.left) | BIT.dash : away | (p.has('dash') && Math.abs(pl.cx - ax) < 20 ? BIT.dash : 0);
+      }
+    }
     if (dist > 30) m |= face > 0 ? BIT.right : BIT.left;
     else if (dist < 16) m |= face > 0 ? BIT.left : BIT.right;
     else if (pl.facing !== face) m |= face > 0 ? BIT.right : BIT.left;

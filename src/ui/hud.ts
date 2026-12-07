@@ -56,6 +56,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
     ctx.globalAlpha = 1;
   }
   drawBoss(ctx, p);
+  drawVictory(ctx, p);
   if (p.toast && !p.bossIntro) {
     const t = p.toast.t;
     const a = t < 10 ? t / 10 : t > 150 ? (180 - t) / 30 : 1;
@@ -78,6 +79,31 @@ interface BossLike {
   awake: boolean;
   introT: number;
   dyingT: number;
+}
+
+/** Карточка победы: тонкие золотые линии расходятся, имя стража, «печать снята». */
+function drawVictory(ctx: CanvasRenderingContext2D, p: Play): void {
+  const v = p.victory;
+  if (!v || v.t < 20) return;
+  const t = v.t - 20;
+  const a = Math.min(1, t / 25) * Math.min(1, (240 - t) / 30);
+  if (a <= 0) return;
+  const y = 92;
+  const open = Math.min(1, t / 30);
+  const half = Math.round(150 * (1 - Math.pow(1 - open, 3)));
+  ctx.globalAlpha = a * 0.6;
+  ctx.fillStyle = '#05020a';
+  ctx.fillRect(0, y - 6, VIEW_W, 52);
+  ctx.globalAlpha = a;
+  ctx.fillStyle = '#ffd46b';
+  ctx.fillRect(VIEW_W / 2 - half, y - 6, half * 2, 1);
+  ctx.fillRect(VIEW_W / 2 - half, y + 45, half * 2, 1);
+  ctx.fillStyle = v.color;
+  ctx.fillRect(VIEW_W / 2 - 2, y - 8, 5, 5);
+  ctx.fillRect(VIEW_W / 2 - 2, y + 43, 5, 5);
+  drawText(ctx, 'Страж повержен', VIEW_W / 2, y, { align: 'center', color: '#ffd46b' });
+  drawText(ctx, v.title, VIEW_W / 2, y + 14, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
+  ctx.globalAlpha = 1;
 }
 
 let shownHp = 0;

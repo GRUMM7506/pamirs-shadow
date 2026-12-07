@@ -70,6 +70,33 @@ const SHOTS: Shot[] = [
   { name: '27_photo_bw', query: 'room=r_frescoes', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.open('photo:3')), wait(p, 300)) },
   { name: '28_ghost', query: 'room=v_camp', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.ghostDemo()), wait(p, 900)) },
   { name: '29_hint_dash', query: 'room=c_shrine&ab=dash', run: async (p) => (await dev(p, (d) => d.tp('c_shrine', 9, 14)), wait(p, 900)) },
+  {
+    name: '30_boss_giant',
+    query: 'room=h_throne&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); __dev.tp('h_throne', 15, 14); const p = __dev.play(); p.banner = null; p.save.maxHp = 13; p.hp = 9;
+        const st = (n) => __dev.drive([['', n]]); st(200); const b = p.bossActive; b.hp = Math.floor(b.maxHp * 0.3); st(200); b.rise = 1; b.handT = 0; st(48); __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    name: '31_victory',
+    query: 'room=p_peak&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); __dev.tp('p_peak', 30, 14); const p = __dev.play(); p.banner = null;
+        __dev.drive([['', 250]]); p.bossActive.die(p); __dev.drive([['', 380]]); __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    name: '32_focus',
+    query: 'room=v_camp',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.hp = 2; p.light = 3; p.save.flags['hint:heal'] = 1;
+        __dev.tp('v_camp', 20, 14); __dev.drive([['', 30], ['heal', 40]]); __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 

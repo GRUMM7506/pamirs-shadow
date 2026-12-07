@@ -6,6 +6,7 @@ import { TILE } from '../../config';
 import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
 import { rgba } from '../../gfx/canvas';
+import { drawText } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
 import { T } from '../../engine/tilemap';
 import type { HitKind } from '../entity';
@@ -106,6 +107,12 @@ export class Shockwave extends Entity {
   }
 }
 
+/**
+ * Запас здоровья стражей с тех пор, как у героя есть вдох света (лечение):
+ * без него бой кончался раньше, чем начинался. Подобран на боте прохождения.
+ */
+export const BOSS_HP: Record<string, number> = { serpent: 1, dev: 1.4, nahang: 1, bronze: 1.4, dark: 1.4, leopard: 1.4, shadow: 1.15 };
+
 export abstract class Boss extends Enemy {
   abstract readonly bossId: string;
   abstract readonly title: string;
@@ -134,6 +141,7 @@ export abstract class Boss extends Enemy {
   hitsAtWake = 0;
   wake(p: Play): void {
     this.awake = true;
+    this.hp = this.maxHp = Math.round(this.maxHp * (BOSS_HP[this.bossId] ?? 1));
     this.hitsAtWake = p.hitsTaken;
     this.introT = 150;
     p.bossActive = this;
@@ -165,8 +173,9 @@ export abstract class Boss extends Enemy {
       if (this.dyingT % 6 === 0) {
         p.parts.burst(this.x + p.rng.range(0, this.w), this.y + p.rng.range(0, this.h), 10, this.color, 2.5, p.rng, 30, 0, 1, PK.GLOW);
         sound.sfx('hit', 0.6 + p.rng.next() * 0.3);
-        p.shake(3, 6);
+        p.shake(2 + this.dyingT / 40, 6);
       }
+      if (this.dyingT % 24 === 0) p.ring(this.cx, this.cy, 40 + this.dyingT * 0.4, this.color, 24);
       if (this.dyingT > 110) this.finish(p);
       return;
     }
@@ -181,6 +190,17 @@ export abstract class Boss extends Enemy {
       p.flashColor = this.color;
       p.shake(6, 30);
       sound.sfx('screech', 0.9);
+      sound.sfx('slam', 0.7);
+      // рёв: волна отбрасывает героя, если он вплотную
+      p.ring(this.cx, this.cy, 150, this.color, 34);
+      p.ring(this.cx, this.cy, 90, '#ffffff', 22);
+      p.hitstop = Math.max(p.hitstop, 10);
+      const pl = p.player;
+      const d = pl.cx - this.cx;
+      if (Math.abs(d) < 70 && Math.abs(pl.cy - this.cy) < 60 && pl.state !== 'dead') {
+        pl.body.vx = Math.sign(d || 1) * 3.2;
+        pl.body.vy = Math.min(pl.body.vy, -2.4);
+      }
       this.onPhase(p);
     }
     this.fight(p);
@@ -212,13 +232,16 @@ export abstract class Boss extends Enemy {
     this.dyingT = 1;
     this.hp = 0;
     this.touchDamage = 0;
-    p.hitstop = 14;
+    p.hitstop = 22;
+    p.slowmo = 90;
     p.flash = 12;
     p.flashColor = '#ffffff';
+    p.ring(this.cx, this.cy, 120, '#ffffff', 26);
     sound.sfx('kill', 0.5);
+    sound.sfx('shatter', 0.6);
     sound.music(null);
     // снаряды исчезают
-    for (const e of p.ents) if (e instanceof BossShot || e instanceof Shockwave) e.dead = true;
+    for (const e of p.ents) if (e instanceof BossShot || e instanceof Shockwave || e instanceof GiantHand) e.dead = true;
   }
 
   finish(p: Play): void {
@@ -230,13 +253,18 @@ export abstract class Boss extends Enemy {
     p.lockedDoors = false;
     p.parts.burst(this.cx, this.cy, 40, this.color, 3.5, p.rng, 50, 0, 2, PK.GLOW);
     p.parts.burst(this.cx, this.cy, 30, '#ffffff', 2.5, p.rng, 40, 0.02, 1, PK.GLOW);
+    p.ring(this.cx, this.cy, 260, '#ffffff', 40);
+    p.ring(this.cx, this.cy, 200, this.color, 50);
+    p.flash = 14;
+    p.flashColor = '#ffffff';
     p.shake(8, 40);
     dropCoins(p, this.cx, this.cy, 40);
     p.heal(99);
     p.light = p.save.lightMax;
     sound.sfx('upgrade');
     sound.music(p.zone.music);
-    p.toastMsg(`${this.title} — повержен. Печать снята.`, '#ffd46b');
+    if (!p.rush) p.victory = { title: this.title, t: 0, color: this.color };
+    else p.toastMsg(`${this.title} — повержен.`, '#ffd46b');
     p.autosave();
     this.onDefeated(p);
     if (p.rush) p.rushNext();
@@ -270,6 +298,44 @@ export abstract class Boss extends Enemy {
   }
 
   override render(_ctx: CanvasRenderingContext2D, _p: Play, _x: number, _y: number): void {}
+
+  /** Поверх света: при гибели из стража бьют лучи, их всё больше и они длиннее. */
+  renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
+    if (this.dyingT <= 0) return;
+    const k = Math.min(1, this.dyingT / 110);
+    const cx = this.cx - camX;
+    const cy = this.cy - camY;
+    const n = 3 + Math.floor(k * 9);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.39996 + this.dyingT * 0.004 * (i % 2 ? 1 : -1);
+      const len = 40 + k * 260 + ((i * 37) % 50);
+      const w = 0.07 + ((i * 13) % 5) * 0.015;
+      ctx.globalAlpha = (0.5 + k * 0.45) * (0.65 + 0.35 * Math.sin(this.dyingT * 0.3 + i));
+      ctx.fillStyle = i % 3 === 0 ? this.color : '#fff6dc';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(a - w) * len, cy + Math.sin(a - w) * len);
+      ctx.lineTo(cx + Math.cos(a + w) * len, cy + Math.sin(a + w) * len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 0.5 + k * 0.5;
+    ctx.fillStyle = '#ffffff';
+    const core = 4 + k * 10;
+    ctx.fillRect(Math.round(cx - core / 2), Math.round(cy - core / 2), Math.round(core), Math.round(core));
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    void p;
+  }
+}
+
+/** Смешать с белым наполовину (блик). */
+function mix2(a: string, b: string): string {
+  const n1 = parseInt(a.slice(1), 16);
+  const n2 = parseInt(b.slice(1), 16);
+  const c = (sh: number): string => Math.round((((n1 >> sh) & 255) + ((n2 >> sh) & 255)) / 2).toString(16).padStart(2, '0');
+  return '#' + c(16) + c(8) + c(0);
 }
 
 /** Прямоугольник-пиксель с учётом вспышки. */
@@ -291,9 +357,10 @@ export class Serpent extends Boss {
   ty = 0;
   vx2 = 0;
   vy2 = 0;
-  letters = 'ЧАЙХОНАДОРУХОНА';
+  /** Читается от хвоста к голове: «ДОРУХОНА КИНО». */
+  letters = 'ДОРУХОНАКИНО';
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty - 5, 16, 16, 16);
+    super(p, tx, ty - 5, 22, 20, 16);
     this.flies = true;
     this.homeX = this.x;
     this.homeY = this.y;
@@ -405,48 +472,71 @@ export class Serpent extends Boss {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const ox = x - this.x;
     const oy = y - this.y;
-    // сегменты-буквы от хвоста к голове
+    // сегменты — вывески с буквами, от хвоста к голове; лампы иногда моргают
     for (let i = this.segs.length - 1; i >= 0; i--) {
       const s = this.segs[i]!;
-      const sx = s.x + ox;
-      const sy = s.y + oy;
-      const on = (Math.floor(this.animT / 6) + i) % 9 !== 0;
+      const sx = Math.round(s.x + ox);
+      const sy = Math.round(s.y + oy);
+      const on = (Math.floor(this.animT / 6) + i * 5) % 23 !== 0;
       const c = i % 2 ? '#3fe0d0' : '#ff3d8b';
-      const sz = 12 - Math.floor(i / 3);
-      ctx.fillStyle = '#120a20';
-      ctx.fillRect(Math.round(sx - sz / 2 - 1), Math.round(sy - sz / 2 - 1), sz + 2, sz + 2);
-      px(ctx, this.white, on ? c : rgba(c, 0.35), sx - sz / 2, sy - sz / 2, sz, 1);
-      px(ctx, this.white, on ? c : rgba(c, 0.35), sx - sz / 2, sy + sz / 2 - 1, sz, 1);
-      px(ctx, this.white, on ? c : rgba(c, 0.35), sx - sz / 2, sy - sz / 2, 1, sz);
-      px(ctx, this.white, on ? c : rgba(c, 0.35), sx + sz / 2 - 1, sy - sz / 2, 1, sz);
-      if (on && sz >= 9) {
-        ctx.fillStyle = this.white ? '#fff' : c;
-        const L = this.letters[i % this.letters.length]!;
-        void L;
-        ctx.fillRect(Math.round(sx - 1), Math.round(sy - 3), 2, 6);
-        ctx.fillRect(Math.round(sx - 3), Math.round(sy - 1), 6, 2);
+      const sz = 16 - Math.floor(i / 2);
+      const h2 = sz >> 1;
+      // короб вывески
+      ctx.fillStyle = '#0b0616';
+      ctx.fillRect(sx - h2 - 1, sy - h2 - 1, sz + 2, sz + 2);
+      ctx.fillStyle = '#1c1030';
+      ctx.fillRect(sx - h2, sy - h2, sz, sz);
+      // неоновая трубка по краю
+      const tube = this.white ? '#ffffff' : on ? c : rgba(c, 0.3);
+      px(ctx, false, tube, sx - h2, sy - h2, sz, 1);
+      px(ctx, false, tube, sx - h2, sy + h2 - 1, sz, 1);
+      px(ctx, false, tube, sx - h2, sy - h2, 1, sz);
+      px(ctx, false, tube, sx + h2 - 1, sy - h2, 1, sz);
+      // крепёж между вывесками
+      if (i < this.segs.length - 1) {
+        const n = this.segs[i + 1]!;
+        ctx.fillStyle = '#4a3a60';
+        ctx.fillRect(Math.round((sx + n.x + ox) / 2), Math.round((sy + n.y + oy) / 2), 2, 2);
+      }
+      if (sz >= 11) {
+        const L = this.letters[(this.letters.length - 1 - i + this.letters.length * 4) % this.letters.length]!;
+        drawText(ctx, L, sx, sy - 5, { align: 'center', color: this.white ? '#ffffff' : on ? c : rgba(c, 0.4), shadow: null });
       }
     }
-    // голова
-    const hx = x + 8;
-    const hy = y + 8;
+    // голова: большая вывеска-пасть с рогами-антеннами
+    const hx = Math.round(x + this.w / 2);
+    const hy = Math.round(y + this.h / 2);
     const f = this.vx2 >= 0 ? 1 : -1;
-    px(ctx, false, '#120a20', hx - 11, hy - 9, 22, 18);
-    px(ctx, this.white, '#ff3d8b', hx - 10, hy - 8, 20, 16);
-    px(ctx, this.white, '#2a0f30', hx - 8, hy - 6, 16, 12);
-    px(ctx, this.white, '#ffd23f', hx + f * 3 - 2, hy - 4, 4, 3);
-    px(ctx, this.white, '#ffffff', hx + f * 3 - 1, hy - 4, 2, 2);
-    // пасть с зубами
-    const open = this.state === 2 || this.windup > 0 ? 4 : 1;
-    px(ctx, this.white, '#ff3d8b', hx - 8, hy + 2, 16, 1);
-    for (let i = -7; i < 8; i += 3) px(ctx, this.white, '#f4ecd8', hx + i, hy + 2 + 1, 1, open);
-    // рога-антенны
-    px(ctx, this.white, '#3fe0d0', hx - 7, hy - 14, 2, 6);
-    px(ctx, this.white, '#3fe0d0', hx + 5, hy - 14, 2, 6);
-    px(ctx, this.white, '#ffffff', hx - 7, hy - 15, 2, 1);
-    px(ctx, this.white, '#ffffff', hx + 5, hy - 15, 2, 1);
-    this.bang(ctx, hx, hy - 16);
-    void p;
+    const W = this.white;
+    const open = this.state === 2 || this.windup > 0 ? 6 : this.state === 4 ? 3 : 2;
+    // рога-антенны с лампочками
+    for (const s of [-1, 1]) {
+      px(ctx, false, '#0b0616', hx + s * 8 - 2, hy - 21, 4, 9);
+      px(ctx, W, '#3fe0d0', hx + s * 8 - 1, hy - 20, 2, 8);
+      px(ctx, W, s * f > 0 ? '#ffffff' : '#3fe0d0', hx + s * 11 - 1, hy - 23, 3, 3);
+      px(ctx, W, '#3fe0d0', hx + s * 9, hy - 21, s * 3, 1);
+    }
+    // череп
+    px(ctx, false, '#0b0616', hx - 15, hy - 13, 30, 22);
+    px(ctx, W, '#ff3d8b', hx - 14, hy - 12, 28, 20);
+    px(ctx, W, '#2a0f30', hx - 12, hy - 10, 24, 16);
+    // надпись на лбу
+    if (!W) drawText(ctx, 'ДОР', hx - f * 1, hy - 11, { align: 'center', color: '#3fe0d0', shadow: null });
+    // глаз
+    px(ctx, W, '#ffd23f', hx + f * 7 - 3, hy - 3, 6, 4);
+    px(ctx, W, '#ffffff', hx + f * 8 - 1, hy - 3, 2, 2);
+    // нижняя челюсть отходит при атаке
+    px(ctx, false, '#0b0616', hx - 14 + f * 3, hy + 7 + open - 1, 28, 7);
+    px(ctx, W, '#ff3d8b', hx - 13 + f * 3, hy + 7 + open, 26, 5);
+    px(ctx, W, '#2a0f30', hx - 11 + f * 3, hy + 7 + open, 22, 2);
+    // зубы-лампочки
+    for (let i = -11; i <= 10; i += 4) {
+      px(ctx, W, '#f4ecd8', hx + i, hy + 6, 2, 3);
+      px(ctx, W, '#f4ecd8', hx + i + 2 + f * 3, hy + 6 + open - 1, 2, 2);
+    }
+    // искры из пасти при таране
+    if (this.state === 2 && this.animT % 2 === 0) p.parts.spawn(hx - f * 10, hy + 8, -f * p.rng.range(0.5, 1.5), p.rng.range(-0.4, 0.8), 14, '#ffd23f', 1, 0.05, PK.GLOW);
+    this.bang(ctx, hx, hy - 24);
   }
 }
 
@@ -579,7 +669,7 @@ export class Nahang extends Boss {
   vx2 = 0;
   vy2 = 0;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty - 3, 40, 18, 24);
+    super(p, tx, ty - 3, 44, 18, 24);
     this.flies = true;
   }
   override shouldWake(p: Play): boolean {
@@ -650,30 +740,77 @@ export class Nahang extends Boss {
     const f = this.facing;
     const cx = x + this.w / 2;
     const cy = y + this.h / 2;
-    const tail = Math.round(Math.sin(this.animT * 0.2) * 3);
-    // хвост
-    px(ctx, w, '#1f6a7a', cx - f * 26 - 4, cy - 6 + tail, 8, 4);
-    px(ctx, w, '#1f6a7a', cx - f * 26 - 4, cy + 2 - tail, 8, 4);
-    px(ctx, w, '#1f6a7a', cx - f * 22 - 3, cy - 3, 6, 6);
-    // тело
-    px(ctx, false, '#061a20', cx - 21, cy - 10, 42, 20);
-    px(ctx, w, '#2a8a9a', cx - 20, cy - 9, 40, 18);
-    px(ctx, w, '#9adfe0', cx - 18, cy + 3, 36, 5);
-    // гребень
-    for (let i = -14; i < 14; i += 5) px(ctx, w, '#1f6a7a', cx + i, cy - 13, 3, 4);
-    // пасть
-    const open = this.windup > 0 || this.state === 1 ? 5 : 2;
-    px(ctx, w, '#061a20', cx + f * 12 - 6, cy + 1, 12, open);
-    for (let i = 0; i < 4; i++) px(ctx, w, '#f4ecd8', cx + f * 12 - 5 + i * 3, cy + 1, 1, 2);
+    const t = this.animT;
+    const wave = (k: number): number => Math.round(Math.sin(t * 0.18 - k * 2.2) * 2 * k);
+    const ink = '#04141a';
+    const back = '#1f6a7a';
+    const side = '#2a8a9a';
+    const belly = '#9adfe0';
+    // стержень: голова спереди (k = 0) → хвост (k = 1), тело изгибается волной
+    const L = 64;
+    const half = (k: number): number => (k < 0.25 ? 6 + k * 24 : 12 - (k - 0.25) * 12);
+    const colAt = (k: number): number => Math.round(cx + f * (L / 2 - 6 - k * L));
+    // хвостовой плавник — вилка
+    const tx = colAt(1.02);
+    const tw = wave(1);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 9; i++) {
+        px(ctx, false, ink, tx - f * i - 1, cy + tw + s * (2 + i) - 1, 3, 3);
+        px(ctx, w, back, tx - f * i, cy + tw + s * (2 + i), 2, 2);
+      }
+    }
+    // тело: столбцы с волной, контур, спина темнее, брюхо светлое, чешуя
+    for (let pass = 0; pass < 2; pass++)
+      for (let i = 0; i <= L; i++) {
+        const k = i / L;
+        const xx = colAt(k);
+        const hh = Math.round(half(k));
+        const yy = cy + wave(k);
+        if (pass === 0) {
+          px(ctx, false, ink, xx, yy - hh - 1, 1, hh * 2 + 2);
+          continue;
+        }
+        px(ctx, w, back, xx, yy - hh, 1, hh);
+        px(ctx, w, side, xx, yy - Math.round(hh * 0.4), 1, Math.round(hh * 0.8));
+        px(ctx, w, belly, xx, yy + Math.round(hh * 0.35), 1, hh - Math.round(hh * 0.35));
+        if (!w && i % 5 === 0 && k > 0.2 && k < 0.9) px(ctx, false, '#165866', xx, yy - Math.round(hh * 0.6) + (i % 10 ? 1 : 3), 1, 2);
+        // гребень
+        if (i % 6 === 3 && k > 0.15 && k < 0.85) {
+          px(ctx, false, ink, xx - 1, yy - hh - 5, 3, 5);
+          px(ctx, w, back, xx, yy - hh - 4, 1, 4);
+        }
+      }
+    // голова: длинная пасть с зубами
+    const hx = colAt(0);
+    const hy = cy + wave(0);
+    const open = this.windup > 0 || this.state === 1 ? 6 : 2;
+    px(ctx, false, ink, hx - (f > 0 ? 0 : 14), hy - 1, 15, open + 2);
+    px(ctx, w, '#3a0a14', hx - (f > 0 ? 0 : 13), hy, 13, open);
+    for (let i = 1; i < 13; i += 3) {
+      px(ctx, w, '#f4ecd8', hx + f * i, hy, 1, 2);
+      px(ctx, w, '#f4ecd8', hx + f * (i + 1), hy + open - 2, 1, 2);
+    }
+    // нижняя челюсть
+    px(ctx, false, ink, hx - (f > 0 ? 0 : 12), hy + open, 13, 4);
+    px(ctx, w, belly, hx - (f > 0 ? 0 : 11), hy + open, 11, 3);
     // глаз
-    px(ctx, w, '#ffd23f', cx + f * 10 - 2, cy - 6, 4, 4);
-    px(ctx, w, '#000000', cx + f * 10 - 1 + f, cy - 5, 2, 2);
-    // плавник
-    px(ctx, w, '#1f6a7a', cx - 4, cy + 6, 8, 6 + tail);
-    this.bang(ctx, cx, y - 6);
+    px(ctx, false, ink, hx - f * 4 - 3, hy - 9, 6, 5);
+    px(ctx, w, '#ffd23f', hx - f * 4 - 2, hy - 8, 4, 3);
+    px(ctx, false, '#000000', hx - f * 4 - 1 + f, hy - 8, 2, 2);
+    // светящаяся приманка на усике
+    const ly = hy - 18 + Math.round(Math.sin(t * 0.1) * 2);
+    for (let i = 0; i < 6; i++) px(ctx, w, back, hx - f * 2 + f * Math.round(i * 0.8), hy - 11 - i, 1, 1);
+    px(ctx, false, ink, hx + f * 3 - 2, ly - 2, 5, 5);
+    px(ctx, w, '#fff6b0', hx + f * 3 - 1, ly - 1, 3, 3);
+    // грудной плавник
+    const fin = Math.round(Math.sin(t * 0.25) * 2);
+    px(ctx, false, ink, colAt(0.3) - 5, cy + wave(0.3) + 7, 10, 7 + fin);
+    px(ctx, w, back, colAt(0.3) - 4, cy + wave(0.3) + 8, 8, 5 + fin);
+    this.bang(ctx, cx, y - 14);
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx + this.facing * 12, this.cy - 4, 30, '#ffd23f', 0.4);
+    p.lightLayer.add(this.cx + this.facing * 29, this.cy - 18, 40, '#fff6b0', 0.6);
+    p.lightLayer.add(this.cx + this.facing * 22, this.cy - 4, 26, '#ffd23f', 0.3);
   }
 }
 
@@ -928,7 +1065,7 @@ export class Leopard extends Boss {
   override readonly color = '#9ae8ff';
   ghosts: { x: number; y: number; f: number; t: number }[] = [];
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 34, 18, 46);
+    super(p, tx, ty, 40, 22, 46);
   }
   override fight(p: Play): void {
     const pl = p.player;
@@ -1002,28 +1139,217 @@ export class Leopard extends Boss {
     this.bang(ctx, x + this.w / 2, y - 6);
   }
   body(ctx: CanvasRenderingContext2D, x: number, y: number, f: number, w: boolean, ghost: boolean): void {
-    const c1 = ghost ? '#9ae8ff' : '#e8f0f8';
-    const c2 = ghost ? '#5ab0d0' : '#8a9aa8';
-    const cx = x + this.w / 2;
-    const run = Math.round(Math.sin(this.animT * 0.3) * 3);
-    // ноги
-    px(ctx, w, c2, cx - 13 + run, y + 12, 4, 6);
-    px(ctx, w, c2, cx + 9 - run, y + 12, 4, 6);
-    // тело
-    px(ctx, w, c1, cx - 15, y + 3, 30, 11);
-    // пятна
-    if (!ghost) for (const [sx, sy] of [[-10, 5], [-3, 8], [4, 5], [9, 9]] as const) px(ctx, w, '#3a4048', cx + sx, y + sy, 3, 2);
-    // хвост
-    px(ctx, w, c1, cx - f * 22 - 3, y + 2 - run, 8, 3);
-    px(ctx, w, c2, cx - f * 26 - 2, y - 1 - run, 4, 4);
+    // крупный снежный барс: контур, светлое брюхо, розетки, длинный толстый хвост
+    const fur = ghost ? '#9ae8ff' : '#dfe8f0';
+    const shade = ghost ? '#5ab0d0' : '#9aa8b8';
+    const belly = ghost ? '#c8f4ff' : '#f8fbff';
+    const ink = ghost ? '#2a6a8a' : '#141a26';
+    const spot = ghost ? '#3a88a8' : '#3a4250';
+    const cx = Math.round(x + this.w / 2);
+    const base = Math.round(y + this.h);
+    const air = this.vy !== 0 || !this.grounded;
+    const t = this.animT;
+    const speed = Math.abs(this.vx);
+    const run = air ? 0 : Math.sin(t * (speed > 2 ? 0.45 : 0.22)) * (speed > 0.5 ? 1 : 0.3);
+    const breathe = Math.round(Math.sin(t * 0.08));
+    const crouch = this.windup > 0 && !air ? 3 : 0;
+    // span — горизонтальная полоса в системе «вперёд = f»
+    const span = (dx0: number, dx1: number, yy: number, col: string): void => {
+      const a0 = f > 0 ? cx + dx0 : cx - dx1;
+      px(ctx, w, col, a0, yy, dx1 - dx0 + 1, 1);
+    };
+    const blk = (dx: number, yy: number, ww: number, hh: number, col: string): void => {
+      px(ctx, w, col, f > 0 ? cx + dx : cx - dx - ww + 1, yy, ww, hh);
+    };
+    const top = base - 22 + crouch + breathe;
+    // хвост: толстая дуга назад и вверх, качается
+    const sway = Math.sin(t * 0.07) * 4;
+    for (let pass = 0; pass < 2; pass++)
+      for (let i = 0; i <= 14; i++) {
+        const k = i / 14;
+        const tx = -16 - k * 18;
+        const ty = top + 6 - Math.sin(k * 2.2) * 12 + k * k * sway;
+        const r = pass === 0 ? 6 : 4;
+        blk(Math.round(tx) - (r >> 1), Math.round(ty) - (r >> 1), r, r, pass === 0 ? ink : i > 11 ? spot : i % 4 === 0 ? spot : fur);
+      }
+    // ноги: задние и передние, бег — ножницы
+    const leg = (dx: number, ph: number, back: boolean): void => {
+      const sw = Math.round(Math.sin(t * 0.45 + ph) * 3 * Math.min(1, speed) + run);
+      const lx = dx + sw;
+      const ly = top + 13;
+      const lh = base - ly;
+      blk(lx - 1, ly, 7, lh + 1, ink);
+      blk(lx, ly, 5, lh - 1, back ? shade : fur);
+      blk(lx - 1, base - 2, 7, 2, ink);
+      blk(lx, base - 2, 6, 1, belly);
+    };
+    leg(-15, 0, true);
+    leg(10, 2.6, true);
+    // туловище: скруглённый силуэт по строкам
+    const rows = [
+      [-16, 12],
+      [-18, 15],
+      [-19, 16],
+      [-19, 17],
+      [-19, 17],
+      [-19, 17],
+      [-18, 16],
+      [-17, 16],
+      [-16, 15],
+      [-14, 14],
+      [-12, 12],
+    ];
+    for (let r = 0; r < rows.length; r++) {
+      const [a0, a1] = rows[r]!;
+      span(a0 - 1, a1 + 1, top + r, ink);
+    }
+    span(-15, 11, top - 1, ink);
+    for (let r = 0; r < rows.length; r++) {
+      const [a0, a1] = rows[r]!;
+      span(a0, a1, top + r, r < 2 ? fur : r > 7 ? belly : r > 5 ? fur : fur);
+      if (r === 0 || r === 1) span(a0 + 2, a1 - 4, top + r, mix2(fur, '#ffffff'));
+    }
+    // розетки
+    if (!ghost)
+      for (const [sx, sy] of [
+        [-13, 2],
+        [-6, 1],
+        [1, 3],
+        [8, 2],
+        [-10, 6],
+        [-2, 6],
+        [6, 6],
+      ] as const) {
+        blk(sx, top + sy, 3, 1, spot);
+        blk(sx - 1, top + sy + 1, 1, 1, spot);
+        blk(sx + 3, top + sy + 1, 1, 1, spot);
+        blk(sx, top + sy + 2, 3, 1, spot);
+      }
+    leg(-11, 1.3, false);
+    leg(13, 3.9, false);
     // голова
-    px(ctx, w, c1, cx + f * 15 - 6, y - 1, 12, 10);
-    px(ctx, w, '#9ae8ff', cx + f * 18 - 1, y + 2, 3, 2);
-    px(ctx, w, c2, cx + f * 15 - 5, y - 3, 3, 3);
-    px(ctx, w, c2, cx + f * 15 + 2, y - 3, 3, 3);
+    const hy = top - 6 + (crouch ? 2 : 0);
+    const hx = 15;
+    blk(hx - 1, hy - 1, 15, 13, ink);
+    blk(hx, hy, 13, 11, fur);
+    blk(hx + 1, hy, 9, 2, mix2(fur, '#ffffff'));
+    blk(hx + 8, hy + 6, 6, 5, belly); // морда
+    blk(hx + 12, hy + 6, 2, 2, ink); // нос
+    blk(hx + 8, hy + 10, 5, 1, ink);
+    // уши
+    blk(hx, hy - 4, 4, 4, ink);
+    blk(hx + 1, hy - 3, 2, 3, fur);
+    blk(hx + 6, hy - 4, 4, 4, ink);
+    blk(hx + 7, hy - 3, 2, 3, fur);
+    // глаз духа: светится, в телеграфе — ярче
+    const eye = this.windup > 0 ? '#ffffff' : '#9ae8ff';
+    blk(hx + 7, hy + 3, 3, 2, ink);
+    blk(hx + 8, hy + 3, 2, 1, eye);
+    if (!ghost && !w && t % 4 < 2) blk(hx + 10, hy + 3, 1, 1, eye);
+    // пасть при прыжке/рывке
+    if (this.state === 1 || this.state === 3) {
+      blk(hx + 8, hy + 9, 6, 2, '#5a1a2a');
+      blk(hx + 9, hy + 9, 1, 1, '#ffffff');
+      blk(hx + 12, hy + 9, 1, 1, '#ffffff');
+    }
+    // искры духа отрываются от спины
+    if (!ghost && !w) {
+      ctx.fillStyle = 'rgba(154,232,255,0.7)';
+      for (let i = 0; i < 4; i++) {
+        const k = ((t * 0.6 + i * 23) % 40) / 40;
+        const sx = cx + (-14 + i * 8) * f;
+        ctx.fillRect(Math.round(sx + Math.sin(t * 0.1 + i) * 2), Math.round(top - k * 18), 1, 1);
+      }
+    }
+  }
+  get grounded(): boolean {
+    return this.vy === 0;
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, 40, this.color, 0.4);
+  }
+}
+
+/** Ладонь великой Тени: тень над колонной (телеграф) → удар сверху до пола → поднимается. */
+export class GiantHand extends Entity {
+  life = 0;
+  /** Колонна, от которой бот и человек должны уйти. */
+  avoidX: number;
+  readonly floor: number;
+  constructor(
+    x: number,
+    floor: number,
+    readonly color: string,
+    readonly tell = 52,
+  ) {
+    super();
+    this.avoidX = x;
+    this.floor = floor;
+    this.w = 34;
+    this.h = 30;
+    this.x = x - 17;
+    this.y = -60;
+    this.z = 3;
+    this.touchDamage = 0;
+  }
+  override update(p: Play): void {
+    this.life++;
+    const T0 = this.tell;
+    if (this.life === 1) sound.sfx('windup', 0.6, 0.9);
+    if (this.life < T0) this.y = -40 + (this.life / T0) * 20;
+    else if (this.life < T0 + 6) {
+      this.y = -20 + ((this.life - T0) / 6) * (this.floor - this.h + 20);
+      this.touchDamage = 1;
+    } else if (this.life === T0 + 6) {
+      this.y = this.floor - this.h;
+      p.shake(6, 16);
+      sound.sfx('slam', 0.8);
+      p.ring(this.cx, this.floor, 70, this.color, 26);
+      for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 18 - 5, this.floor, s, 2.4, this.color));
+      p.parts.burst(this.cx, this.floor - 2, 18, '#2a1a30', 3, p.rng, 30, 0.12, 2);
+    } else if (this.life > T0 + 16) {
+      this.touchDamage = 0;
+      this.y -= 3;
+    }
+    if (this.life > T0 + 60) this.dead = true;
+  }
+  override lights(p: Play): void {
+    if (this.life < this.tell) p.lightLayer.add(this.avoidX, this.floor - 8, 30 + this.life * 0.5, this.color, 0.25 + (this.life / this.tell) * 0.4);
+  }
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    const T0 = this.tell;
+    const cx = x + this.w / 2;
+    const floorY = y - this.y + this.floor;
+    // телеграф: столб тусклого света на полу и «!»
+    if (this.life < T0 + 6) {
+      const k = Math.min(1, this.life / T0);
+      ctx.globalAlpha = 0.12 + k * 0.25;
+      ctx.fillStyle = this.color;
+      ctx.fillRect(Math.round(cx - 17), 0, 34, Math.round(floorY));
+      ctx.globalAlpha = 1;
+      if (this.life % 10 < 6) {
+        ctx.fillStyle = this.color;
+        ctx.fillRect(Math.round(cx - 1), Math.round(floorY - 30), 3, 8);
+        ctx.fillRect(Math.round(cx - 1), Math.round(floorY - 20), 3, 3);
+      }
+    }
+    // ладонь: тёмная, пальцы вниз, светящиеся прожилки
+    const hx = Math.round(cx - 17);
+    const hy = Math.round(y);
+    const shape = (g: number): void => {
+      ctx.fillRect(hx + 4 - g, hy - 200, 26 + g * 2, 200); // предплечье уходит за край экрана
+      ctx.fillRect(hx - g, hy - g, 34 + g * 2, 18 + g * 2);
+      for (let i = 0; i < 4; i++) ctx.fillRect(hx + 1 + i * 8 - g, hy + 16, 6 + g * 2, 10 + (i === 1 || i === 2 ? 4 : 0) + g);
+    };
+    ctx.fillStyle = this.color;
+    shape(1);
+    ctx.fillStyle = '#05020a';
+    shape(0);
+    ctx.fillStyle = this.color;
+    ctx.fillRect(hx + 8, hy + 4, 1, 10);
+    ctx.fillRect(hx + 16, hy + 2, 1, 12);
+    ctx.fillRect(hx + 24, hy + 4, 1, 10);
+    void p;
   }
 }
 
@@ -1036,12 +1362,33 @@ export class Shadow extends Boss {
   override readonly color = '#ff3d8b';
   trail: { x: number; y: number; t: number }[] = [];
   override phases = [0.66, 0.33];
+  /** Великая Тень за ареной: 0 — нет, растёт до 1 со второй фазы. */
+  rise = 0;
+  handT = 0;
+  floorY = 0;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 22, 80);
+    this.floorY = this.y + this.h;
+  }
+  override onPhase(p: Play): void {
+    if (this.phase === 2) {
+      p.toastMsg('За тобой встаёт что-то большее.', '#ff3d8b');
+      sound.sfx('growl', 0.5);
+    }
+    this.handT = 60;
   }
   override fight(p: Play): void {
     const pl = p.player;
     const dx = pl.cx - this.cx;
+    // великая Тень поднимается и бьёт ладонями по колонне героя
+    if (this.phase >= 2) {
+      this.rise = Math.min(1, this.rise + 0.006);
+      if (this.handT > 0) this.handT--;
+      else if (this.state !== 6 && this.rise > 0.6) {
+        p.ents.push(new GiantHand(Math.max(30, Math.min(p.map.pw - 30, pl.cx)), this.floorY, '#ff3d8b', this.phase === 3 ? 44 : 54));
+        this.handT = this.phase === 3 ? 200 : 270;
+      }
+    }
     for (const t of this.trail) t.t++;
     this.trail = this.trail.filter((t) => t.t < 14);
     const airborne = !this.onGround(p) || this.vy < 0;
@@ -1150,6 +1497,64 @@ export class Shadow extends Boss {
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, 26, this.color, 0.3);
+    if (this.rise > 0) {
+      const gx = p.map.pw / 2;
+      const gy = this.floorY - 150 * this.rise;
+      p.lightLayer.add(gx - 22, gy, 30, '#ff3d8b', 0.5 * this.rise);
+      p.lightLayer.add(gx + 22, gy, 30, '#ff3d8b', 0.5 * this.rise);
+    }
+  }
+
+  /** За стенами арены: исполинский силуэт — плечи, голова, глаза следят за героем. */
+  renderBack(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
+    if (this.rise <= 0) return;
+    const r = this.rise;
+    const gx = Math.round(p.map.pw / 2 - camX);
+    const base = Math.round(this.floorY - camY + 10);
+    const top = base - Math.round(210 * r);
+    const breathe = Math.sin(this.animT * 0.04) * 3;
+    // силуэт с багровой каймой, чтобы отделялся от тёмного неба
+    const row = (y: number, half: number, cxo = 0): void => {
+      ctx.fillStyle = '#3a0a22';
+      ctx.fillRect(gx + cxo - half - 1, y, half * 2 + 2, 2);
+      ctx.fillStyle = '#07030c';
+      ctx.fillRect(gx + cxo - half, y, half * 2, 2);
+    };
+    ctx.globalAlpha = 0.94;
+    // плечи: быстро скругляются, руки висят по бокам
+    for (let y = top + 66; y < base; y += 2) {
+      const k = (y - (top + 66)) / Math.max(1, base - top - 66);
+      const half = Math.round(40 + Math.sqrt(Math.min(1, k * 3)) * 110 + k * 30 + breathe);
+      row(y, half);
+    }
+    // голова под капюшоном с острым верхом
+    for (let y = top; y < top + 72; y += 2) {
+      const k = (y - top) / 72;
+      const half = Math.round(4 + Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * 40 - (k > 0.85 ? (k - 0.85) * 60 : 0));
+      row(y + Math.round(breathe), half);
+    }
+    // глаза: смотрят на героя
+    const look = Math.max(-6, Math.min(6, (p.player.cx - p.map.pw / 2) / 30));
+    const ey = top + 42 + Math.round(breathe);
+    const blink = this.animT % 240 < 6;
+    ctx.fillStyle = this.phase === 3 ? '#ffffff' : '#ff3d8b';
+    if (!blink) {
+      ctx.fillRect(gx - 22 + look - 4, ey, 9, 3);
+      ctx.fillRect(gx + 14 + look - 4, ey, 9, 3);
+    }
+    ctx.fillStyle = '#ff3d8b';
+    ctx.globalAlpha = 0.35 * r;
+    ctx.fillRect(gx - 22 + look - 6, ey - 2, 13, 7);
+    ctx.fillRect(gx + 14 + look - 6, ey - 2, 13, 7);
+    // трещины света по плечам в третьей фазе
+    if (this.phase === 3) {
+      ctx.globalAlpha = 0.6 + 0.3 * Math.sin(this.animT * 0.2);
+      ctx.fillRect(gx - 70, top + 100, 1, 30);
+      ctx.fillRect(gx - 70, top + 100, 14, 1);
+      ctx.fillRect(gx + 60, top + 96, 1, 40);
+      ctx.fillRect(gx + 60, top + 116, -18, 1);
+    }
+    ctx.globalAlpha = 1;
   }
   override onDefeated(p: Play): void {
     p.startEnding();
