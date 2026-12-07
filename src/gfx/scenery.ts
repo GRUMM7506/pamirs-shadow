@@ -850,6 +850,15 @@ function zoneScenery(zid: ZoneId): ZoneScenery {
       z = { haze: '#28386c', hazeA: 0.3, out: [flags(), yurt(), pine(62, leaf, '#e8f0ff'), cairn(stone, '#f0f6ff'), pine(44, leaf, '#e8f0ff'), flags(), pine(34, leaf, '#e8f0ff')], inn: [cairn(stone, null), stalagmite(32, ['#c8e0ff', '#7a9ad8', '#3a4e8a']), stalagmite(46, ['#c8e0ff', '#7a9ad8', '#3a4e8a'])], wet: [], hang: [stalactite(36, ['#e8f4ff', '#9ac0f0', '#4a6ab0']), stalactite(22, ['#e8f4ff', '#9ac0f0', '#4a6ab0']), stalactite(28, stone)], every: 5 };
       break;
     }
+    case 'tugai': {
+      // туранга, ивы и сухостой у воды
+      const leaf: [string, string, string] = ['#a8b85a', '#6a7a34', '#3a4420'];
+      const gold: [string, string, string] = ['#e8c85a', '#b8903a', '#6a5226'];
+      const stone: [string, string, string] = ['#8a8068', '#5a5240', '#343024'];
+      const weed: [string, string, string] = ['#9ac86a', '#5a8a42', '#2e4a26'];
+      z = { haze: '#4a4a2a', hazeA: 0.28, out: [poplar(90, leaf), willow(leaf, 74, 30), deadTree(58, ['#4a3a26', '#2a2014']), poplar(72, gold), fence(), willow(gold, 54, 24), boulder('#8a9a4a', stone), poplar(60, leaf), lantern('#ffc070')], inn: [boulder(null, stone), lantern('#ffc070')], wet: [kelp(46, weed), boulder('#6a8a4a', stone), kelp(30, weed)], hang: [vines(40, ['#b8c86a', '#6a8a3a', '#3a4a22']), vines(26, ['#b8c86a', '#6a8a3a', '#3a4a22'])], every: 4 };
+      break;
+    }
     default: {
       const things = [banner(['#8a1a24', '#4a0a12'], '#d8a84a'), brazier(), spears(), banner(['#2a1c2e', '#140c18'], '#c8343a'), brazier()];
       z = { haze: '#3a0a12', hazeA: 0.2, out: [...things, deadTree(52, ['#2a1216', '#140608'])], inn: things, wet: [], hang: [hangBanner(44, ['#8a1a24', '#4a0a12'], '#d8a84a'), chainLamp(30, '#ff7a2a'), hangBanner(34, ['#2a1c2e', '#140c18'], '#c8343a'), chainLamp(44, '#ff7a2a')], every: 4 };

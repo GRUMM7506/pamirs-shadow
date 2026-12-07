@@ -1189,6 +1189,37 @@ function build(zid: ZoneId): Background {
       cloudAlpha = 0.35;
       break;
     }
+    case 'tugai': {
+      // золотой час над поймой: тёплое небо, низкие холмы, стена туранги
+      sky = bakeSky(
+        {
+          stops: [
+            [0, '#16202e'],
+            [0.34, '#3a5058'],
+            [0.62, '#8a9a70'],
+            [0.84, '#e0b860'],
+            [1, '#ffd88a'],
+          ],
+          stars: 40,
+          starsTo: 0.28,
+          starColor: '#fff0c8',
+          moon: { x: 300, y: 70, r: 13, color: '#fff0c0', halo: 1.3 },
+          glow: [{ color: '#ffc860', y: 236, a: 0.45, rx: 420, ry: 96, x: 280 }],
+          bands: { color: '#f0d088', y: 60, h: 70, a: 0.32, seed: seed + 1 },
+        },
+        seed,
+      );
+      L(ridgeLayer({ seed, h: 150, scale: 1, base: 70, amp: 26, cells: 4, ridged: 0.3, top: '#7a8a6a', bottom: '#c8b070', facet: { color: '#4a5a4a', a: 0.4 }, haze: { color: '#f0d080', a: 0.5, from: 70 } }), 1, 0.03, 0.02, 96, '#c8b070', 0.4);
+      L(ridgeLayer({ seed: seed + 1, h: 160, scale: 1, base: 60, amp: 20, cells: 6, ridged: 0.2, top: '#5a6a44', bottom: '#9a9258', haze: { color: '#d8c070', a: 0.4, from: 80 }, trees: { kind: 'poplar', n: 50, size: 16, color: '#4a5a38' } }), 1, 0.08, 0.04, 112, '#9a9258', 0.4);
+      L(ridgeLayer({ seed: seed + 2, h: 170, scale: BAKE, base: 62, amp: 16, cells: 7, ridged: 0.15, top: '#34442a', bottom: '#5a6234', haze: { color: '#a8a058', a: 0.3, from: 90 }, trees: { kind: 'poplar', n: 64, size: 30, color: '#2a3a22' } }), BAKE, 0.18, 0.08, 132, '#5a6234', 0.4);
+      L(ridgeLayer({ seed: seed + 3, h: 150, scale: BAKE, base: 54, amp: 12, cells: 8, ridged: 0.1, top: '#18220f', bottom: '#2a3018', trees: { kind: 'poplar', n: 44, size: 46, color: '#131b0c' }, rim: { color: '#ffd880', a: 0.18 } }), BAKE, 0.36, 0.16, 176, '#2a3018');
+      mist = mistTex('#f0e0a0');
+      clouds = stretched(softNoise(240, 28, seed + 8, '#f0c878', 44, 8, 0.44, 3, (t) => Math.sin(t * Math.PI)), 720, 56);
+      cloudY = 22;
+      cloudAlpha = 0.32;
+      starColor = '#fff0c8';
+      break;
+    }
     case 'hisor':
     default: {
       // кровавый закат за крепостью

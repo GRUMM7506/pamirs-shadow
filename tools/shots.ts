@@ -272,8 +272,37 @@ const SHOTS: Shot[] = [
   attack('60_atk_ice', 'p_peak', 5, 58),
   attack('61_atk_twins', 'h_throne', 7, 84, 'b.phase = 2;'),
   attack('62_retort', 'v_bridge', 0, 20, 'b.retortT = 30;', 40),
+  // Тигровая балка (2.3): новая зона и два стража вне песни
+  { name: '63_tugai_edge', query: 'room=t_edge&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_edge', 4, 14)), wait(p, 1200)) },
+  { name: '64_tugai_reeds', query: 'room=t_reeds&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_reeds', 14, 14)), wait(p, 1200)) },
+  { name: '65_tugai_camp', query: 'room=t_camp&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_camp', 11, 14)), wait(p, 1200)) },
+  { name: '66_tugai_grove', query: 'room=t_poplars&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_poplars', 28, 14)), wait(p, 1200)) },
+  { name: '67_tugai_swamp', query: 'room=t_swamp&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_swamp', 4, 14)), wait(p, 1200)) },
+  { name: '68_tugai_oxbow', query: 'room=t_oxbow&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_oxbow', 40, 10)), wait(p, 1200)) },
+  duel('69_boss_boar', 't_den', 54, 14, 'left', 1, 46),
+  duel('70_boss_boar_mud', 't_den', 54, 14, 'left', 2, 62),
+  duel('71_boss_albasty', 't_heart', 3, 10, 'right', 2, 50),
+  duel('72_boss_albasty_swoop', 't_heart', 3, 10, 'right', 1, 50),
+  duel('73_boss_albasty_spikes', 't_heart', 3, 10, 'right', 4, 46),
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
+
+/** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */
+function duel(name: string, room: string, tx: number, ty: number, walk: string, state: number, frames: number): Shot {
+  return {
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.save.maxHp = 14; p.hp = 14; p.banner = null;
+        const st = (k, n) => __dev.drive([[k, n]]);
+        for (let i = 0; i < 400 && !p.bossActive; i++) st('${walk}', 1);
+        st('', 170); const b = p.bossActive;
+        for (let i = 0; i < 200 && Math.abs(b.cx - p.player.cx) > 150; i++) { b.setState(0); st('${walk}', 1); }
+        b.setState(${state}); b.tell(30); if (b.aim) b.aim(p.player.cx); st('', ${frames}); p.hp = 14; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  };
+}
 
 /** Сцена «страж проводит приём»: войти на арену, дождаться пробуждения, включить состояние и прогнать кадры. */
 function attack(name: string, room: string, state: number, frames: number, pre = '', near = 130): Shot {

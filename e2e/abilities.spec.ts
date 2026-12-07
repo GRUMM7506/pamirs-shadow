@@ -270,3 +270,27 @@ test('у каждого стража есть новый приём, и он в�
   expect(pull).toBeGreaterThan(8);
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
+
+test('стражи Тигровой балки: просыпаются, проводят все приёмы, победа открывает награду', async ({ page }) => {
+  await go(page, 'room=t_den&ab=all');
+  for (const [room, tx, ty, walk, id, states] of [
+    ['t_den', 54, 14, 'left', 'boar', [1, 2, 3, 4]],
+    ['t_heart', 3, 10, 'right', 'albasty', [1, 2, 3, 4]],
+  ] as const) {
+    await page.evaluate(`(() => { const p = __game.scene; p.save.maxHp = 14; __dev.tp('${room}', ${tx}, ${ty}); p.hp = 14; })()`);
+    const r = (await page.evaluate(`(() => { const p = __game.scene;
+      for (let i = 0; i < 400 && !p.bossActive; i++) __dev.drive([['${walk}', 1]]);
+      __dev.drive([['', 170]]); const b = p.bossActive; const out = { id: b.bossId, hp: b.hp, locked: p.lockedDoors };
+      for (const st of ${JSON.stringify(states)}) { p.hp = 14; b.setState(st); b.tell(30); if (b.aim) b.aim(p.player.cx); __dev.drive([['', 200]]); }
+      p.hp = 14; b.sunk = false; b.retortT = 0; b.hp = 1; b.onHit(p, 1, 1, 'melee'); __dev.drive([['', 400]]);
+      out.flag = p.save.flags['boss:${id}']; out.unlocked = !p.lockedDoors; out.left = p.ents.filter((e) => e.touchDamage > 0 && !e.dead).length;
+      return out; })()`)) as { id: string; hp: number; locked: boolean; flag: number; unlocked: boolean; left: number };
+    expect(r.id).toBe(id);
+    expect(r.hp).toBeGreaterThan(40);
+    expect(r.locked).toBe(true);
+    expect(r.flag).toBe(1);
+    expect(r.unlocked).toBe(true);
+    expect(r.left).toBe(0);
+  }
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});

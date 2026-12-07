@@ -30,6 +30,8 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'dark', name: 'Ночник', desc: 'Победить Сердце тьмы.', check: beat('dark') },
   { id: 'leopard', name: 'Кис-кис', desc: 'Победить Духа барса.', check: beat('leopard') },
   { id: 'shadow', name: 'Рассвет', desc: 'Победить Тень.', check: beat('shadow') },
+  { id: 'boar', name: 'Тропа общая', desc: 'Одолеть Секача в Тигровой балке.', check: beat('boar') },
+  { id: 'albasty', name: 'Камыш молчит', desc: 'Одолеть Албасты.', check: beat('albasty') },
   { id: 'true', name: 'Девять звёзд', desc: 'Увидеть истинную концовку.', check: (s) => s.ending === 'true' },
   { id: 'frescoes', name: 'Искусствовед', desc: 'Найти все фрески.', check: (s) => FRESCO_IDS.every((f) => s.frescoes.includes(f)) },
   { id: 'amulets', name: 'Лучший клиент', desc: 'Купить все амулеты во всех лавках.', check: (s) => AMULETS.every((a) => s.amulets.includes(a.id)) },

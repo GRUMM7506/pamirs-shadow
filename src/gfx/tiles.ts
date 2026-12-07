@@ -389,7 +389,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const tone = materialTone(z, W, H, mseed);
   const backTone = materialTone(z, W, H, mseed + 50);
   /** Глубина каймы задней породы вокруг твёрдого (px); 0 — зона без каймы. */
-  const fringe = zid === 'caves' ? 46 : zid === 'varzob' || zid === 'lake' ? 20 : zid === 'pamir' ? 22 : 0;
+  const fringe = zid === 'caves' ? 46 : zid === 'varzob' || zid === 'lake' || zid === 'tugai' ? 20 : zid === 'pamir' ? 22 : 0;
   const rough = z.material === 'rock' || z.material === 'pebble' || z.material === 'granite' || z.material === 'crystal';
   const fImg = fc.createImageData(W, H);
   const fd = fImg.data;

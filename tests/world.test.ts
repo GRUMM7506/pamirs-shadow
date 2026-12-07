@@ -1,3 +1,5 @@
+import { BOSS_IDS, OPTIONAL_BOSSES } from '../src/game/completion';
+import { NPCS } from '../src/game/lore';
 import { describe, expect, it } from 'vitest';
 import { T } from '../src/engine/tilemap';
 import { parseRoom } from '../src/world/room';
@@ -114,9 +116,46 @@ describe('Тропа чайханщиков', () => {
     expect(travelStops(['c_market', 'v_foot'])).toEqual([]);
     expect(travelStops(['c_teahouse', 'c_market', 'v_camp', 'l_shore']).map((d) => d.id)).toEqual(['l_shore', 'v_camp', 'c_teahouse']);
   });
-  it('чайхан в мире восемь, по одной на комнату', () => {
+  it('чайхан в мире девять, по одной на комнату', () => {
     const all = travelStops(allRooms().map((r) => r.id));
-    expect(all.length).toBe(8);
+    expect(all.length).toBe(9);
     for (const d of all) expect(parseRoom(d).ents.filter((e) => e.type === 'save').length, d.id).toBe(1);
+  });
+});
+
+describe('Тигровая балка', () => {
+  const rooms = allRooms().filter((r) => r.zone === 'tugai');
+  const ents = (id: string): ReturnType<typeof parseRoom>['ents'] => parseRoom(rooms.find((r) => r.id === id)!).ents;
+  it('восемь комнат, вход — из подземного перехода', () => {
+    expect(rooms.length).toBe(8);
+    const edge = rooms.find((r) => r.id === 't_edge')!;
+    const under = allRooms().find((r) => r.id === 'c_underpass')!;
+    expect(edge.x).toBe(under.x + under.w);
+    expect(edge.y).toBe(under.y);
+    // проём в правой стене перехода совпадает с проёмом балки
+    for (const y of [11, 12, 13, 14]) {
+      expect(under.rows[y]!.at(-1)).toBe('.');
+      expect(edge.rows[y]![0]).toBe('.');
+    }
+  });
+  it('в балке своя чайхана и егерь, которому есть что сказать', () => {
+    expect(ents('t_camp').some((e) => e.type === 'save')).toBe(true);
+    expect(ents('t_camp').some((e) => e.type === 'npc' && e.id === 'safar')).toBe(true);
+    expect(NPCS.safar!.talks.length).toBeGreaterThanOrEqual(3);
+  });
+  it('два стража вне песни: в семёрку не входят, награда каждого — за дверью, которую открывает победа', () => {
+    expect([...OPTIONAL_BOSSES]).toEqual(['boar', 'albasty']);
+    for (const b of OPTIONAL_BOSSES) expect((BOSS_IDS as readonly string[]).includes(b)).toBe(false);
+    for (const [room, boss, prize] of [
+      ['t_den', 'boar', 'heart'],
+      ['t_heart', 'albasty', 'vessel'],
+    ] as const) {
+      const es = ents(room);
+      expect(rooms.find((r) => r.id === room)!.boss).toBe(boss);
+      expect(es.some((e) => e.type === 'boss' && e.boss === boss)).toBe(true);
+      expect(es.some((e) => e.type === 'gate' && e.flag === 'boss:' + boss)).toBe(true);
+      expect(es.some((e) => e.type === 'gate' && e.flag === 'all:boss:' + boss)).toBe(true);
+      expect(es.some((e) => e.type === prize)).toBe(true);
+    }
   });
 });

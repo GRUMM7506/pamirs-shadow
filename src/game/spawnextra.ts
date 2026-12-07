@@ -3,6 +3,7 @@ import type { EntDef } from '../world/room';
 import type { Entity } from './entity';
 import type { Play } from './play';
 import { spawnBoss } from './entities/bosses';
+import './entities/bosses2';
 import { Fresco, Merchant, Npc } from './entities/npcs';
 import { rafikRoom } from './lore';
 

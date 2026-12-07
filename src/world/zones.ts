@@ -1,6 +1,6 @@
 /** Зоны мира: палитры, материалы, фоны, музыка, фишки. */
 
-export type ZoneId = 'city' | 'varzob' | 'lake' | 'ruins' | 'caves' | 'pamir' | 'hisor';
+export type ZoneId = 'city' | 'varzob' | 'lake' | 'ruins' | 'caves' | 'pamir' | 'hisor' | 'tugai';
 
 export interface ZoneDef {
   id: ZoneId;
@@ -163,6 +163,26 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     weather: 'embers',
     mapColor: '#ff8a4a',
   },
+  // необязательная зона: тугайный лес на юге, в низовьях Вахша
+  tugai: {
+    id: 'tugai',
+    name: 'Тигровая балка',
+    sub: 'Камыш шепчет. Не всё — ветер.',
+    rock: ['#14110a', '#2a2414', '#40361e', '#5a4c2a', '#78663a'],
+    top: ['#b8c85a', '#6a7a30', '#e8e08a'],
+    material: 'rock',
+    sky: ['#141a26', '#3a4a4a', '#c8a45a'],
+    hills: ['#26301e', '#303a22', '#3a4426'],
+    fog: '#e8d890',
+    dark: 0.18,
+    darkTint: '#0a0c06',
+    accent: '#e8c85a',
+    accent2: '#b8f060',
+    water: '#5a9a6a',
+    music: 'tugai',
+    weather: 'fireflies',
+    mapColor: '#c8d85a',
+  },
 };
 
-export const ZONE_ORDER: ZoneId[] = ['city', 'varzob', 'lake', 'ruins', 'caves', 'pamir', 'hisor'];
+export const ZONE_ORDER: ZoneId[] = ['city', 'varzob', 'lake', 'ruins', 'caves', 'pamir', 'hisor', 'tugai'];

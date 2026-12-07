@@ -8,7 +8,7 @@ import { ABILITIES } from '../game/player';
 import { ABILITY_INFO } from '../game/entities/items';
 import { AMULETS, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
-import { BOSS_IDS, completion, formatTime, secretsFound } from '../game/completion';
+import { BOSS_IDS, completion, formatTime, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
 import { SONG, songCount } from '../game/lore';
 import { getPortrait } from '../gfx/portraits';
 import { drawFrame, drawItem, navigate, UI } from './frame';
@@ -29,6 +29,8 @@ const BOSS_NAMES: Record<string, string> = {
   dark: 'Сердце тьмы',
   leopard: 'Дух барса',
   shadow: 'Тень Памира',
+  boar: 'Секач',
+  albasty: 'Албасты',
 };
 
 export class PauseMenu implements Modal {
@@ -263,6 +265,14 @@ export class PauseMenu implements Modal {
         const beat = !!s.flags['boss:' + b];
         drawText(ctx, beat ? '★ ' + BOSS_NAMES[b] : '☆ ???', 44, 52 + i * 18, { color: beat ? UI.sel : UI.dim });
       });
+      // стражи вне песни: показываем, только когда герой добрался до Тигровой балки
+      if (s.visited.some((id) => id.startsWith('t_'))) {
+        drawText(ctx, 'Вне песни', 260, 52, { color: UI.dim });
+        OPTIONAL_BOSSES.forEach((b, i) => {
+          const beat = !!s.flags['boss:' + b];
+          drawText(ctx, beat ? '★ ' + BOSS_NAMES[b] : '☆ ???', 260, 70 + i * 18, { color: beat ? UI.sel : UI.dim });
+        });
+      }
     } else {
       const lines = [
         `${t('Время')}: ${formatTime(s.time)}`,
