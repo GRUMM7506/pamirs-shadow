@@ -1388,7 +1388,9 @@ export class Play implements Scene, PlayerHost {
     this.renderFocus(ctx, camX, camY);
     ctx.restore();
 
-    getPost().vignette(ctx);
+    // свечение огней и тон зоны (вместе с виньеткой)
+    getPost().bloom(ctx, this.def.zone);
+    getPost().vignette(ctx, this.def.zone);
     if (this.labels.length && !this.modal?.hidesHud) {
       ctx.save();
       ctx.translate(camX - fcx, camY - fcy);

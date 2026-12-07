@@ -5,6 +5,7 @@
  * от стен: видимая область считается лучами по сетке тайлов.
  */
 import { TILE, VIEW_H, VIEW_W } from '../config';
+import { hash2 } from '../engine/rng';
 import { isSolid, T, type Tilemap } from '../engine/tilemap';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { HD } from './hd';
@@ -28,6 +29,16 @@ export interface LightSrc {
   cast: boolean;
   /** Декоративный огонёк: в светлых комнатах не трогает карту освещённости, только светится. */
   soft: boolean;
+}
+
+/**
+ * Мерцание 0..1 для источника: несинхронные синусы (живое пламя) и редкие короткие провалы,
+ * как у старого неона или фонаря на ветру. Одно и то же значение — для карты света и ореола.
+ */
+export function flick(t: number, seed: number): number {
+  const v = 0.5 + 0.24 * Math.sin(t * 0.23 + seed) + 0.16 * Math.sin(t * 0.61 + seed * 1.7) + 0.1 * Math.sin(t * 1.37 + seed * 2.3);
+  const dip = hash2(Math.floor(t / 6), seed | 0, 41) > 0.975 ? 0.55 : 0;
+  return Math.min(1, v + dip);
 }
 
 /** Готовые спрайты нужного размера: в кадре кладутся пиксель в пиксель, без растяжения. */
@@ -182,7 +193,7 @@ export class LightLayer {
       for (let i = 0; i < this.n; i++) {
         const l = this.lights[i]!;
         if (l.soft && dark < 0.5) continue;
-        const f = l.flicker ? 1 - l.flicker * 0.5 * (1 + Math.sin(time * 0.23 + l.x)) * 0.5 : 1;
+        const f = l.flicker ? 1 - l.flicker * 0.6 * flick(time, l.x * 0.37 + l.y * 0.11) : 1;
         const d = quant((l.r * f * 2) / LS);
         const rr = d / 2;
         const sx = Math.round((l.x - camX) / LS + 1);
@@ -230,7 +241,7 @@ export class LightLayer {
       const sy = l.y - camY;
       const R = l.r * 1.25;
       if (sx < -R || sy < -R || sx > VIEW_W + R || sy > VIEW_H + R) continue;
-      const f = l.flicker ? 1 - l.flicker * (0.5 + 0.5 * Math.sin(time * 0.31 + l.x * 0.7) * Math.sin(time * 0.17 + l.y)) : 1;
+      const f = l.flicker ? 1 - l.flicker * flick(time, l.x * 0.37 + l.y * 0.11) : 1;
       ctx.globalAlpha = Math.min(1, l.glow * f);
       drawGlow(ctx, l.color, sx, sy, R);
     }

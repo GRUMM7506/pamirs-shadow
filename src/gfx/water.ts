@@ -1,12 +1,57 @@
 /**
  * Вода и лава. Толща запекается один раз на комнату (цвет густеет с глубиной), а в кадре
- * рисуются только живые части: волна на поверхности, блики, столбы света в глубине,
- * корка и жар у лавы.
+ * рисуются только живые части: отражение того, что над водой (полосы кадра, перевёрнутые и
+ * колеблемые рябью), каустика, волна на поверхности, блики, столбы света в глубине, корка,
+ * жар и марево у лавы.
  */
 import { TILE, VIEW_H, VIEW_W } from '../config';
 import { hash2 } from '../engine/rng';
 import { T, type Tilemap } from '../engine/tilemap';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
+import { bakeScale, HD } from './hd';
+
+/** Глубина отражения под поверхностью (логические px). */
+const REFL = 30;
+/** Плитка каустики (логические px). */
+const CT = 48;
+
+/** Каустика: светлые прожилки по краям ячеек Вороного, плитка бесшовная. */
+function bakeCaustic(color: string): HTMLCanvasElement {
+  const k = bakeScale();
+  const n = CT * k;
+  const c = makeCanvas(n, n);
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(n, n);
+  const d = img.data;
+  const pts: number[] = [];
+  for (let i = 0; i < 12; i++) pts.push(hash2(i, 1, 33) * n, hash2(i, 2, 33) * n);
+  const [r, g, b] = hexRgb(color);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      let d1 = 1e9;
+      let d2 = 1e9;
+      for (let i = 0; i < pts.length; i += 2) {
+        for (let oy = -n; oy <= n; oy += n)
+          for (let ox = -n; ox <= n; ox += n) {
+            const dx = x - pts[i]! - ox;
+            const dy = y - pts[i + 1]! - oy;
+            const dd = Math.sqrt(dx * dx + dy * dy);
+            if (dd < d1) {
+              d2 = d1;
+              d1 = dd;
+            } else if (dd < d2) d2 = dd;
+          }
+      }
+      const e = Math.max(0, 1 - (d2 - d1) / (4 * k));
+      const o = (y * n + x) * 4;
+      d[o] = r;
+      d[o + 1] = g;
+      d[o + 2] = b;
+      d[o + 3] = Math.pow(e, 3) * 255;
+    }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
 
 interface Span {
   x0: number;
@@ -22,6 +67,10 @@ export class Liquids {
   private spans: Span[] = [];
   private light: string;
   private foam: string;
+  private scratch: HTMLCanvasElement | null = null;
+  private caustic: HTMLCanvasElement | null = null;
+  private causticPat: CanvasPattern | null = null;
+  private causticK = 0;
 
   constructor(map: Tilemap, water: string) {
     this.light = mix(water, '#ffffff', 0.65);
@@ -123,6 +172,8 @@ export class Liquids {
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
     if (!this.body) return;
     const b = this.body;
+    // отражение: то, что уже нарисовано над водой, переворачивается полосами с рябью
+    this.reflect(ctx, camX, camY, t);
     // толща
     const sx = Math.max(0, camX);
     const sy = Math.max(0, camY);
@@ -138,6 +189,8 @@ export class Liquids {
         this.lavaSurface(ctx, s, x0, x1, y0, camX, t);
         continue;
       }
+      // каустика: два слоя прожилок плывут навстречу, свет дрожит
+      if (s.depth > 20) this.caustics(ctx, s, x0, x1, y0, camX, t);
       // столбы света в глубине
       if (s.depth > 28) {
         ctx.globalCompositeOperation = 'lighter';
@@ -200,7 +253,79 @@ export class Liquids {
     }
   }
 
+  /** Поверхности, у которых над водой воздух в пределах экрана. */
+  private reflect(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
+    const m = ctx.getTransform();
+    const S = m.a;
+    for (const s of this.spans) {
+      if (s.lava) continue;
+      if (s.x1 < camX || s.x0 > camX + VIEW_W || s.y < camY || s.y > camY + VIEW_H + 2) continue;
+      const x0 = Math.max(s.x0, camX);
+      const x1 = Math.min(s.x1, camX + VIEW_W);
+      const ys = s.y - camY + 2;
+      const R = Math.floor(Math.min(REFL, s.depth - 2, ys));
+      if (R < 4 || x1 - x0 < 4) continue;
+      // полоса кадра над поверхностью → в запасной холст
+      const dx = Math.round(m.a * (x0 - camX) + m.e);
+      const dy = Math.round(m.d * (ys - R) + m.f);
+      const dw = Math.round((x1 - x0) * S);
+      const dh = Math.round(R * S);
+      if (dy < 0 || dw <= 0) continue;
+      let sc = this.scratch;
+      if (!sc || sc.width < dw || sc.height < dh) {
+        sc = this.scratch = makeCanvas(Math.max(dw, sc?.width ?? 0), Math.max(dh, sc?.height ?? 0));
+      }
+      const c2 = sc.getContext('2d')!;
+      c2.clearRect(0, 0, dw, dh);
+      c2.drawImage(ctx.canvas, dx, dy, dw, dh, 0, 0, dw, dh);
+      // перевёрнутые строки; чем глубже, тем слабее и сильнее качает
+      ctx.imageSmoothingEnabled = false;
+      const rowH = S;
+      for (let k = 0; k < R; k++) {
+        const sy = (R - 1 - k) * rowH;
+        const wob = Math.sin(k * 0.55 + t * 0.09 + s.x0 * 0.01) * (0.25 + k * 0.05);
+        ctx.globalAlpha = 0.4 * Math.pow(1 - k / R, 1.3);
+        ctx.drawImage(sc, 0, sy, dw, rowH, x0 - camX + wob, ys + k, x1 - x0, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  private caustics(ctx: CanvasRenderingContext2D, s: Span, x0: number, x1: number, y0: number, camX: number, t: number): void {
+    const k = bakeScale();
+    if (!this.caustic || this.causticK !== k) {
+      this.causticK = k;
+      this.caustic = bakeCaustic(this.light);
+      this.causticPat = ctx.createPattern(this.caustic, 'repeat');
+    }
+    const pat = this.causticPat;
+    if (!pat) return;
+    const h = Math.min(s.depth - 6, 56);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = pat;
+    // на 1× — один слой (дешевле), выше — два, они дают дрожь
+    const layers = HD.s < 2 ? 1 : 2;
+    for (let i = 0; i < layers; i++) {
+      const ox = -camX + (i ? -t * 0.11 : t * 0.07) + i * 17;
+      const oy = y0 + (i ? t * 0.05 : -t * 0.03);
+      pat.setTransform(new DOMMatrix([(1 / k) * (i ? 1.3 : 1), 0, 0, (1 / k) * (i ? 0.8 : 1), ox, oy]));
+      ctx.globalAlpha = 0.05;
+      ctx.fillRect(x0 - camX, y0 + 3, x1 - x0, h);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   private lavaSurface(ctx: CanvasRenderingContext2D, s: Span, x0: number, x1: number, y0: number, camX: number, t: number): void {
+    // жар над лавой: тёплое марево дышит
+    const hg = ctx.createLinearGradient(0, y0 - 26, 0, y0);
+    const pulse = 0.75 + 0.25 * Math.sin(t * 0.05 + s.x0);
+    hg.addColorStop(0, 'rgba(255,90,20,0)');
+    hg.addColorStop(1, `rgba(255,120,30,${0.22 * pulse})`);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = hg;
+    ctx.fillRect(x0 - camX, y0 - 26, x1 - x0, 26);
+    ctx.globalCompositeOperation = 'source-over';
     // тёмная корка плывёт пятнами
     ctx.fillStyle = 'rgba(90,20,8,0.75)';
     const c0 = Math.floor((x0 - 20) / 14);

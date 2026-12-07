@@ -344,6 +344,20 @@ const SHOTS: Shot[] = [
   { name: '103_transfer_warn', query: '', run: async (p) => (await p.evaluate("(async () => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); const tr = await import('/src/game/transfer.ts'); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'c_market', time: 60 * 60 * 9, visited: rooms(3) })); const b = tr.collectBundle(); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'r_court', time: 60 * 60 * 171, visited: rooms(17), abilities: ['dash', 'wall', 'hook'], bosses: ['serpent', 'dev'], maxHp: 7 })); window.__b = b; __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.mainPick('Перенос прогресса'); t.transfer.offer(window.__b); })()"), wait(p, 500)) },
   { name: '104_transfer_copy_fallback', query: '', run: async (p) => (await p.evaluate("(() => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'l_shore', time: 60 * 60 * 95, visited: rooms(17), abilities: ['dash', 'wall'] })); __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("__game.scene.mainPick('Перенос прогресса')"), await wait(p, 300), await p.evaluate("(() => { const tr = __game.scene.transfer; tr.openField('show', tr.link); })()"), wait(p, 500)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
+  // пейзажи зон: фон, атмосфера, свет и вода
+  { name: 'bg_city', query: 'room=c_roof&ab=all', run: scenic },
+  { name: 'bg_city_antenna', query: 'room=c_antenna&ab=all', run: scenic },
+  { name: 'bg_varzob', query: 'room=v_river&ab=all', run: scenic },
+  { name: 'bg_varzob_falls', query: 'room=v_falls&ab=all', run: scenic },
+  { name: 'bg_lake', query: 'room=l_shore&ab=all', run: scenic },
+  { name: 'bg_lake_cave', query: 'room=l_cave&ab=all', run: scenic },
+  { name: 'bg_ruins', query: 'room=r_court&ab=all', run: scenic },
+  { name: 'bg_caves', query: 'room=k_chasm&ab=all', run: scenic },
+  { name: 'bg_caves_glow', query: 'room=k_glow&ab=all', run: scenic },
+  { name: 'bg_pamir', query: 'room=p_road&ab=all', run: scenic },
+  { name: 'bg_hisor', query: 'room=h_wall&ab=all', run: scenic },
+  { name: 'bg_tugai', query: 'room=t_edge&ab=all', run: scenic },
+  { name: 'bg_asht', query: 'room=a_trail&ab=all', run: scenic },
 ];
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */
