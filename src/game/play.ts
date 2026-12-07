@@ -249,6 +249,7 @@ export class Play implements Scene, PlayerHost {
         break;
       case 'wallslide':
         this.parts.spawn(x, y + 12, -dir * 0.3, 0.6, 12, dust, 1, 0.02);
+        sound.sfx('slide', 1, 0.3);
         break;
       case 'hazard':
         this.hazard();
@@ -291,6 +292,7 @@ export class Play implements Scene, PlayerHost {
     this.room = parseRoom(def);
     this.map = this.room.map;
     this.zone = ZONES[def.zone];
+    sound.env(def.zone, this.zone.material, !!def.indoor);
     const autoBack = !!def.indoor;
     let back = this.room.back;
     if (autoBack) {
@@ -1151,6 +1153,8 @@ export class Play implements Scene, PlayerHost {
     }
     if (this.roomTime % 30 === 0) this.ents = this.ents.filter((e) => !e.dead);
     sound.intensity(this.bossActive ? 1 : this.enemiesNear > 0 ? 0.6 : 0);
+    const pl = this.player;
+    sound.underwater(pl.inWater && this.map.at(pl.cx, pl.body.y + 2) === T.WATER);
     // последняя схватка: если песня собрана, за воротами её поют — один раз свет возвращает силы
     const boss = this.bossActive as unknown as { bossId?: string; hp: number; maxHp: number } | null;
     if (boss && boss.bossId === 'shadow' && !this.songSung && !this.rush && this.save.flags['song:all'] && boss.hp > 0 && boss.hp <= boss.maxHp / 2 && this.hp > 0) {

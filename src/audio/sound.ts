@@ -7,6 +7,10 @@ export interface SoundApi {
   intensity(v: number): void;
   setVolumes(music: number, sfx: number): void;
   voice(seed: number, pitch: number): void;
+  /** Где герой: зона и материал (шаги, эхо комнаты), закрытое помещение. */
+  env(zone: string, material: string, indoor: boolean): void;
+  /** Голова под водой: всё глуше. */
+  underwater(on: boolean): void;
 }
 
 const noop: SoundApi = {
@@ -16,6 +20,8 @@ const noop: SoundApi = {
   intensity() {},
   setVolumes() {},
   voice() {},
+  env() {},
+  underwater() {},
 };
 
 export let sound: SoundApi = noop;

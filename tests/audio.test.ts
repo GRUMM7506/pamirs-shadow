@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drum, ksPluck, renderSfx, SFX } from '../src/audio/synth';
 import { buildSong, TRACKS } from '../src/audio/music';
+import { loudness, RECIPES, renderRecipe, surfaceOf, type Surface } from '../src/audio/sfxlib';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -18,7 +19,7 @@ describe('аудио', () => {
       for (const m of readFileSync(f, 'utf8').matchAll(/sound\.sfx\('([a-z_]+)'/g)) names.add(m[1]!);
     }
     expect(names.size).toBeGreaterThan(20);
-    for (const n of names) expect(SFX[n], n).toBeDefined();
+    for (const n of names) expect(SFX[n] ?? RECIPES[n], n).toBeDefined();
   });
   it('каждый трек из комнат и кода существует', () => {
     const names = new Set<string>();
@@ -106,5 +107,32 @@ describe('аудио', () => {
         expect(has(i), `${id} ${i}`).toBe(true);
     }
     expect(buildSong('city')!.drive).toBe(false);
+  });
+  it('синтезированные звуки: все вариации и поверхности, без NaN и клипа, вариации различаются', () => {
+    const surfs: Surface[] = ['brick', 'rock', 'pebble', 'sandstone', 'crystal', 'snow', 'adobe'];
+    for (const [name, rec] of Object.entries(RECIPES)) {
+      for (const surf of rec.surface ? surfs : (['rock'] as Surface[])) {
+        const a = renderRecipe(name, 22050, 0, surf, 0.1)!;
+        const b = renderRecipe(name, 22050, 1, surf, 0.1)!;
+        let pk = 0;
+        for (const v of a) {
+          expect(Number.isFinite(v), name).toBe(true);
+          pk = Math.max(pk, Math.abs(v));
+        }
+        expect(pk, name).toBeLessThanOrEqual(0.951);
+        expect(loudness(a, 22050), name).toBeGreaterThan(0.02);
+        if (rec.variants > 1)
+          expect(
+            a.some((v, i) => Math.abs(v - (b[i] ?? 0)) > 1e-3),
+            name,
+          ).toBe(true);
+      }
+    }
+    // шаги по снегу и по кирпичу звучат по-разному
+    const snow = renderRecipe('step', 22050, 0, 'snow', 0.1)!;
+    const brick = renderRecipe('step', 22050, 0, 'brick', 0.1)!;
+    expect(snow.some((v, i) => Math.abs(v - (brick[i] ?? 0)) > 1e-3)).toBe(true);
+    expect(surfaceOf('pamir', 'granite')).toBe('snow');
+    expect(surfaceOf('city', 'brick')).toBe('brick');
   });
 });

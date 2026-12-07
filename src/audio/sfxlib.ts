@@ -1,0 +1,1279 @@
+/**
+ * Звуки героя и мира — синтез «как у фоли-артиста»: каждый звук собран из слоёв
+ * (щелчок атаки, тело, шум со свипом фильтра, модальный металл/стекло/дерево, гранулы, хвост),
+ * у каждого несколько вариаций (seed), шаги и приземления зависят от поверхности.
+ * Чистые массивы без WebAudio — рендерится и тестируется в node.
+ */
+
+export type Surface = 'brick' | 'rock' | 'pebble' | 'sandstone' | 'crystal' | 'snow' | 'adobe';
+
+export interface Gen {
+  sr: number;
+  r: () => number;
+  surf: Surface;
+}
+
+// ───────────── примитивы ─────────────
+
+function rngOf(seed: number): () => number {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return (s >>> 0) / 4294967296;
+  };
+}
+
+const TAU = Math.PI * 2;
+
+/** Таблица синуса: в тонах частота меняется на лету, рекуррентный синус не подходит. */
+const SIN_N = 8192;
+const SIN = new Float32Array(SIN_N + 1);
+for (let i = 0; i <= SIN_N; i++) SIN[i] = Math.sin((i / SIN_N) * TAU);
+/** Синус фазы в оборотах (0..1 и дальше). */
+function sinT(x: number): number {
+  const p = (x - Math.floor(x)) * SIN_N;
+  const i = p | 0;
+  return SIN[i]! + (SIN[i + 1]! - SIN[i]!) * (p - i);
+}
+const rnd = (g: Gen, a: number, b: number): number => a + (b - a) * g.r();
+
+/** Биквад RBJ: lp, hp, bp (пик 0 дБ). Коэффициенты можно менять на лету. */
+class Biquad {
+  private b0 = 1;
+  private b1 = 0;
+  private b2 = 0;
+  private a1 = 0;
+  private a2 = 0;
+  private x1 = 0;
+  private x2 = 0;
+  private y1 = 0;
+  private y2 = 0;
+  constructor(
+    private type: 'lp' | 'hp' | 'bp',
+    private sr: number,
+  ) {}
+  set(fc: number, q: number): void {
+    const w = (TAU * Math.min(fc, this.sr * 0.45)) / this.sr;
+    const cs = Math.cos(w);
+    const al = Math.sin(w) / (2 * q);
+    const a0 = 1 + al;
+    let b0: number;
+    let b1: number;
+    let b2: number;
+    if (this.type === 'lp') {
+      b0 = (1 - cs) / 2;
+      b1 = 1 - cs;
+      b2 = b0;
+    } else if (this.type === 'hp') {
+      b0 = (1 + cs) / 2;
+      b1 = -(1 + cs);
+      b2 = b0;
+    } else {
+      b0 = al;
+      b1 = 0;
+      b2 = -al;
+    }
+    this.b0 = b0 / a0;
+    this.b1 = b1 / a0;
+    this.b2 = b2 / a0;
+    this.a1 = (-2 * cs) / a0;
+    this.a2 = (1 - al) / a0;
+  }
+  run(x: number): number {
+    const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2;
+    this.x2 = this.x1;
+    this.x1 = x;
+    this.y2 = this.y1;
+    this.y1 = y;
+    return y;
+  }
+}
+
+type Color = 'white' | 'pink' | 'brown';
+
+/** Источник шума нужного цвета. */
+function noiseSrc(g: Gen, color: Color): () => number {
+  if (color === 'white') return () => g.r() * 2 - 1;
+  if (color === 'brown') {
+    let v = 0;
+    return () => {
+      v = (v + (g.r() * 2 - 1) * 0.08) * 0.995;
+      return v * 3;
+    };
+  }
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  return () => {
+    const w = g.r() * 2 - 1;
+    b0 = 0.99765 * b0 + w * 0.099046;
+    b1 = 0.963 * b1 + w * 0.2965164;
+    b2 = 0.57 * b2 + w * 1.0526913;
+    return (b0 + b1 + b2 + w * 0.1848) * 0.25;
+  };
+}
+
+/** Огибающая: атака (линейно), затем экспонента с постоянной tau; cut — жёсткий конец. */
+function env(t: number, att: number, tau: number): number {
+  if (t < 0) return 0;
+  if (t < att) return t / att;
+  return Math.exp(-(t - att) / tau);
+}
+
+interface NoiseOpt {
+  at?: number;
+  dur: number;
+  att?: number;
+  tau: number;
+  /** Частота фильтра: число или [начало, конец] (экспоненциально), или [a, b, c] через середину. */
+  fc: number | number[];
+  q?: number;
+  type?: 'lp' | 'hp' | 'bp';
+  color?: Color;
+  gain: number;
+  /** Амплитудная модуляция (трепет ткани, крыльев): частота, глубина. */
+  am?: [number, number];
+}
+
+function sweep(fc: number | number[], k: number): number {
+  if (typeof fc === 'number') return fc;
+  if (fc.length === 2) return fc[0]! * Math.pow(fc[1]! / fc[0]!, k);
+  if (k < 0.5) return fc[0]! * Math.pow(fc[1]! / fc[0]!, k * 2);
+  return fc[1]! * Math.pow(fc[2]! / fc[1]!, (k - 0.5) * 2);
+}
+
+function addNoise(out: Float32Array, g: Gen, o: NoiseOpt): void {
+  const s0 = Math.floor((o.at ?? 0) * g.sr);
+  const n = Math.min(out.length - s0, Math.floor(o.dur * g.sr));
+  const f = new Biquad(o.type ?? 'bp', g.sr);
+  const src = noiseSrc(g, o.color ?? 'white');
+  const q = o.q ?? 1;
+  let a0 = 0;
+  for (let i = 0; i < n; i++) {
+    if ((i & 15) === 0) {
+      f.set(sweep(o.fc, i / n), q);
+      const t = i / g.sr;
+      a0 = env(t, o.att ?? 0.002, o.tau) * o.gain;
+      if (o.am) a0 *= 1 - o.am[1] + o.am[1] * (0.5 + 0.5 * sinT(o.am[0] * t));
+    }
+    let a = a0;
+    // мягкий хвост в последние 10 мс, чтобы не щёлкало
+    const left = n - i;
+    if (left < g.sr * 0.01) a *= left / (g.sr * 0.01);
+    out[s0 + i]! += f.run(src()) * a;
+  }
+}
+
+interface ToneOpt {
+  at?: number;
+  dur: number;
+  att?: number;
+  tau: number;
+  f0: number;
+  f1?: number;
+  /** Скорость сдвига частоты: доля длительности (меньше — быстрее падение). */
+  glide?: number;
+  wave?: 'sin' | 'tri';
+  gain: number;
+  vib?: [number, number];
+  /** Простая FM: отношение и индекс (затухает вместе с огибающей). */
+  fm?: [number, number];
+}
+
+function addTone(out: Float32Array, g: Gen, o: ToneOpt): void {
+  const s0 = Math.floor((o.at ?? 0) * g.sr);
+  const n = Math.min(out.length - s0, Math.floor(o.dur * g.sr));
+  const f1 = o.f1 ?? o.f0;
+  const gl = Math.max(0.001, (o.glide ?? 1) * o.dur * 0.35);
+  const att = o.att ?? 0.001;
+  const fade = g.sr * 0.008;
+  const inv = 1 / g.sr;
+  let ph = 0;
+  let mph = 0;
+  let f = o.f0;
+  let e = 0;
+  for (let i = 0; i < n; i++) {
+    // частота и огибающая меняются медленно — пересчёт раз в 16 отсчётов
+    if ((i & 15) === 0) {
+      const t = i * inv;
+      f = f1 + (o.f0 - f1) * Math.exp(-t / gl);
+      if (o.vib) f *= 1 + sinT(o.vib[0] * t) * o.vib[1];
+      e = env(t, att, o.tau);
+    }
+    let pm = 0;
+    if (o.fm) {
+      mph += f * o.fm[0] * inv;
+      pm = sinT(mph) * o.fm[1] * e;
+    }
+    ph += f * inv;
+    const x = ph + pm / TAU;
+    const v = o.wave === 'tri' ? 1 - 4 * Math.abs(x - Math.floor(x) - 0.5) : sinT(x);
+    let a = e * o.gain;
+    const left = n - i;
+    if (left < fade) a *= left / fade;
+    out[s0 + i]! += v * a;
+  }
+}
+
+/** Модальный синтез: набор негармонических мод (металл, стекло, дерево, камень). */
+function addModal(
+  out: Float32Array,
+  g: Gen,
+  o: { at?: number; f0: number; modes: [number, number, number][]; gain: number; dur?: number },
+): void {
+  const s0 = Math.floor((o.at ?? 0) * g.sr);
+  const longest = Math.max(...o.modes.map((m) => m[2]));
+  const n = Math.min(out.length - s0, Math.floor((o.dur ?? longest * 6) * g.sr));
+  for (const [ratio, amp, tau] of o.modes) {
+    const f = o.f0 * ratio * (1 + (g.r() - 0.5) * 0.004);
+    if (f > g.sr * 0.45) continue;
+    const w = (TAU * f) / g.sr;
+    const ph = g.r() * TAU;
+    const d = Math.exp(-1 / (tau * g.sr));
+    let a = amp * o.gain;
+    // мягкое начало в 1 мс — без цифрового щелчка
+    const att = Math.floor(g.sr * 0.001);
+    // синус рекуррентно: y[n] = 2cos(w)·y[n-1] − y[n-2], без Math.sin на каждый отсчёт
+    const c2 = 2 * Math.cos(w);
+    let y1 = Math.sin(ph - w);
+    let y2 = Math.sin(ph - 2 * w);
+    for (let i = 0; i < n; i++) {
+      const y = c2 * y1 - y2;
+      y2 = y1;
+      y1 = y;
+      out[s0 + i]! += y * a * (i < att ? i / att : 1);
+      a *= d;
+      if (a < 1e-5) break;
+    }
+  }
+}
+
+/** Гранулы: россыпь коротких отфильтрованных щелчков (гравий, осколки, снег, цепь). */
+function addGrains(
+  out: Float32Array,
+  g: Gen,
+  o: {
+    at?: number;
+    dur: number;
+    count: number;
+    fc: [number, number];
+    q?: number;
+    tau: [number, number];
+    gain: number;
+    fall?: number;
+  },
+): void {
+  for (let k = 0; k < o.count; k++) {
+    // гранулы гуще в начале
+    const at = (o.at ?? 0) + Math.pow(g.r(), 1.6) * o.dur;
+    const fc = o.fc[0] * Math.pow(o.fc[1] / o.fc[0], g.r());
+    const tau = rnd(g, o.tau[0], o.tau[1]);
+    const fall = o.fall ? Math.exp(-(at - (o.at ?? 0)) / o.fall) : 1;
+    addNoise(out, g, {
+      at,
+      dur: tau * 5 + 0.003,
+      att: 0.0005,
+      tau,
+      fc,
+      q: o.q ?? 3,
+      gain: o.gain * rnd(g, 0.4, 1) * fall,
+    });
+  }
+}
+
+/** Щелчок атаки: 1–3 мс яркого шума. */
+function addClick(out: Float32Array, g: Gen, at: number, gain: number, fc = 4000): void {
+  addNoise(out, g, { at, dur: 0.006, att: 0.0003, tau: 0.0012, fc, type: 'hp', q: 0.7, gain });
+}
+
+// ───────────── поверхности ─────────────
+
+interface SurfaceSpec {
+  /** Полоса шарканья, Гц. */
+  scuff: number;
+  scuffQ: number;
+  /** Гранулы: сколько, полоса. */
+  grains: number;
+  grainFc: [number, number];
+  /** Глухость удара (частота тела). */
+  thump: number;
+  /** Звонкая мода (кристалл, кирпич) или 0. */
+  ring: number;
+  color: Color;
+  /** Мокро: брызги (кирпич под дождём). */
+  wet: boolean;
+}
+
+const SURF: Record<Surface, SurfaceSpec> = {
+  brick: {
+    scuff: 1500,
+    scuffQ: 1.2,
+    grains: 3,
+    grainFc: [2500, 5000],
+    thump: 120,
+    ring: 0,
+    color: 'white',
+    wet: true,
+  },
+  rock: {
+    scuff: 1100,
+    scuffQ: 0.9,
+    grains: 7,
+    grainFc: [1500, 4200],
+    thump: 105,
+    ring: 0,
+    color: 'pink',
+    wet: false,
+  },
+  pebble: {
+    scuff: 1300,
+    scuffQ: 1,
+    grains: 9,
+    grainFc: [2600, 6200],
+    thump: 110,
+    ring: 0,
+    color: 'white',
+    wet: false,
+  },
+  sandstone: {
+    scuff: 2600,
+    scuffQ: 0.6,
+    grains: 4,
+    grainFc: [3000, 7000],
+    thump: 95,
+    ring: 0,
+    color: 'pink',
+    wet: false,
+  },
+  crystal: {
+    scuff: 1800,
+    scuffQ: 1.4,
+    grains: 3,
+    grainFc: [3500, 7000],
+    thump: 115,
+    ring: 2350,
+    color: 'white',
+    wet: false,
+  },
+  snow: {
+    scuff: 1200,
+    scuffQ: 0.8,
+    grains: 16,
+    grainFc: [900, 3200],
+    thump: 85,
+    ring: 0,
+    color: 'pink',
+    wet: false,
+  },
+  adobe: {
+    scuff: 800,
+    scuffQ: 0.8,
+    grains: 3,
+    grainFc: [1200, 2600],
+    thump: 90,
+    ring: 0,
+    color: 'brown',
+    wet: false,
+  },
+};
+
+/** Касание подошвой: тело + шарканье + гранулы поверхности. w — сила (0..1.5). */
+function footContact(out: Float32Array, g: Gen, at: number, w: number): void {
+  const s = SURF[g.surf];
+  addTone(out, g, { at, dur: 0.09, tau: 0.025, f0: s.thump * 1.6, f1: s.thump, glide: 0.2, gain: 0.55 * w });
+  addNoise(out, g, {
+    at,
+    dur: 0.09,
+    att: 0.002,
+    tau: 0.022 * (g.surf === 'snow' ? 1.8 : 1),
+    fc: s.scuff * rnd(g, 0.85, 1.2),
+    q: s.scuffQ,
+    color: s.color,
+    gain: 0.5 * w,
+  });
+  if (s.grains)
+    addGrains(out, g, {
+      at: at + 0.003,
+      dur: g.surf === 'snow' ? 0.07 : 0.045,
+      count: Math.round(s.grains * (0.6 + w * 0.5)),
+      fc: s.grainFc,
+      q: g.surf === 'snow' ? 1.5 : 4,
+      tau: [0.0015, 0.005],
+      gain: 0.32 * w,
+    });
+  if (s.ring)
+    addModal(out, g, {
+      at,
+      f0: s.ring * rnd(g, 0.9, 1.15),
+      modes: [
+        [1, 0.05, 0.08],
+        [2.32, 0.03, 0.05],
+      ],
+      gain: w,
+    });
+  if (s.wet)
+    addNoise(out, g, { at: at + 0.004, dur: 0.07, tau: 0.02, fc: 5200, type: 'hp', q: 0.7, gain: 0.12 * w });
+}
+
+// ───────────── рецепты ─────────────
+
+const mk = (g: Gen, sec: number): Float32Array => new Float32Array(Math.ceil(g.sr * sec));
+
+/** Шорох ткани/воздуха — основа прыжков и взмахов. */
+function whoosh(
+  out: Float32Array,
+  g: Gen,
+  at: number,
+  dur: number,
+  fc: number[],
+  gain: number,
+  q = 1.2,
+): void {
+  addNoise(out, g, { at, dur, att: dur * 0.3, tau: dur * 0.35, fc, q, color: 'pink', gain });
+}
+
+export interface Recipe {
+  /** Сколько вариаций держать. */
+  variants: number;
+  /** Зависит от поверхности под ногами. */
+  surface?: boolean;
+  /** Громкость относительно старого звука того же имени (подстройка микса). */
+  trim?: number;
+  make(g: Gen): Float32Array;
+}
+
+const BELL: [number, number, number][] = [
+  [1, 1, 0.9],
+  [2.0, 0.35, 0.5],
+  [2.76, 0.4, 0.35],
+  [5.4, 0.15, 0.15],
+  [8.9, 0.06, 0.07],
+];
+const METAL: [number, number, number][] = [
+  [1, 1, 0.25],
+  [2.76, 0.6, 0.16],
+  [5.4, 0.35, 0.09],
+  [8.93, 0.2, 0.05],
+  [13.3, 0.1, 0.03],
+];
+const GLASS: [number, number, number][] = [
+  [1, 1, 0.5],
+  [2.71, 0.45, 0.3],
+  [5.13, 0.25, 0.16],
+  [8.6, 0.1, 0.08],
+];
+const WOOD: [number, number, number][] = [
+  [1, 1, 0.03],
+  [2.57, 0.45, 0.018],
+  [4.21, 0.2, 0.01],
+];
+const CLAY: [number, number, number][] = [
+  [1, 1, 0.025],
+  [1.83, 0.6, 0.02],
+  [3.1, 0.35, 0.012],
+  [4.6, 0.2, 0.008],
+];
+
+export const RECIPES: Record<string, Recipe> = {
+  // ── движение ──
+  step: {
+    variants: 8,
+    surface: true,
+    trim: 1.15,
+    make(g) {
+      const o = mk(g, 0.16);
+      // пятка и носок
+      footContact(o, g, 0, rnd(g, 0.8, 1));
+      footContact(o, g, rnd(g, 0.018, 0.034), rnd(g, 0.35, 0.55));
+      return o;
+    },
+  },
+  jump: {
+    variants: 6,
+    surface: true,
+    make(g) {
+      const o = mk(g, 0.28);
+      footContact(o, g, 0, 0.8);
+      whoosh(o, g, 0.005, 0.22, [500, 1500 * rnd(g, 0.9, 1.15), 900], 0.75, 1.1);
+      return o;
+    },
+  },
+  djump: {
+    variants: 4,
+    trim: 0.95,
+    make(g) {
+      const o = mk(g, 0.75);
+      // взмах «крыльев» света: два порыва воздуха и россыпь звона
+      whoosh(o, g, 0, 0.26, [700, 3800, 1800], 0.7, 1.4);
+      addNoise(o, g, {
+        at: 0.02,
+        dur: 0.2,
+        att: 0.03,
+        tau: 0.06,
+        fc: 900,
+        q: 0.8,
+        color: 'pink',
+        gain: 0.35,
+        am: [22, 0.7],
+      });
+      const base = [1318, 1568, 1976, 2637];
+      const shift = rnd(g, 0.97, 1.03);
+      base.forEach((f, i) =>
+        addModal(o, g, { at: 0.03 + i * 0.035, f0: f * shift, modes: GLASS, gain: 0.08 * (1 - i * 0.12) }),
+      );
+      addGrains(o, g, {
+        at: 0.05,
+        dur: 0.35,
+        count: 14,
+        fc: [5000, 10000],
+        q: 6,
+        tau: [0.002, 0.008],
+        gain: 0.12,
+        fall: 0.2,
+      });
+      return o;
+    },
+  },
+  land: {
+    variants: 6,
+    surface: true,
+    trim: 1.1,
+    make(g) {
+      const o = mk(g, 0.32);
+      addTone(o, g, { dur: 0.22, tau: 0.06, f0: 130, f1: 48, glide: 0.25, gain: 0.9 });
+      addNoise(o, g, {
+        dur: 0.25,
+        att: 0.003,
+        tau: 0.06,
+        fc: 700,
+        type: 'lp',
+        q: 0.7,
+        color: 'brown',
+        gain: 0.35,
+      });
+      footContact(o, g, 0, 1.1);
+      footContact(o, g, rnd(g, 0.012, 0.025), 0.6);
+      return o;
+    },
+  },
+  slide: {
+    variants: 6,
+    surface: true,
+    make(g) {
+      // скольжение по стене: шорох с гранулами, без удара
+      const o = mk(g, 0.14);
+      const s = SURF[g.surf];
+      addNoise(o, g, {
+        dur: 0.13,
+        att: 0.03,
+        tau: 0.06,
+        fc: s.scuff * 1.3,
+        q: 0.8,
+        color: s.color,
+        gain: 0.4,
+      });
+      addGrains(o, g, { dur: 0.1, count: 6, fc: s.grainFc, q: 3, tau: [0.001, 0.004], gain: 0.2 });
+      return o;
+    },
+  },
+  dash: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.45);
+      // рывок: доплеровский порыв, хлопок плаща и низкий толчок воздуха
+      whoosh(o, g, 0, 0.32, [3200, 1600, 450], 1, 1.6);
+      addNoise(o, g, {
+        dur: 0.3,
+        att: 0.01,
+        tau: 0.08,
+        fc: 260,
+        type: 'lp',
+        q: 0.7,
+        color: 'brown',
+        gain: 0.6,
+      });
+      addNoise(o, g, {
+        at: 0.01,
+        dur: 0.18,
+        att: 0.01,
+        tau: 0.05,
+        fc: 1100,
+        q: 0.9,
+        color: 'pink',
+        gain: 0.4,
+        am: [rnd(g, 24, 32), 0.8],
+      });
+      addTone(o, g, { dur: 0.16, tau: 0.05, f0: 110, f1: 42, glide: 0.3, gain: 0.55 });
+      return o;
+    },
+  },
+  hook: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.4);
+      // бросок нити: свист, звон цепочки, щелчок зацепа
+      whoosh(o, g, 0, 0.12, [1800, 4200], 0.5, 2);
+      addGrains(o, g, {
+        at: 0.02,
+        dur: 0.12,
+        count: 12,
+        fc: [3000, 7500],
+        q: 8,
+        tau: [0.002, 0.006],
+        gain: 0.3,
+      });
+      addClick(o, g, 0.1, 0.6, 3000);
+      addModal(o, g, { at: 0.1, f0: rnd(g, 820, 980), modes: METAL, gain: 0.18 });
+      return o;
+    },
+  },
+  splash: {
+    variants: 5,
+    make(g) {
+      const o = mk(g, 0.6);
+      // шлепок по воде, брызги и пузыри
+      addNoise(o, g, { dur: 0.1, att: 0.001, tau: 0.025, fc: 1400, q: 0.8, gain: 0.8 });
+      addNoise(o, g, {
+        at: 0.01,
+        dur: 0.4,
+        att: 0.02,
+        tau: 0.12,
+        fc: [4500, 2500],
+        type: 'hp',
+        q: 0.7,
+        gain: 0.35,
+      });
+      const bubbles = 6 + Math.floor(g.r() * 6);
+      for (let i = 0; i < bubbles; i++) {
+        const f = rnd(g, 500, 1800);
+        addTone(o, g, {
+          at: rnd(g, 0.02, 0.4),
+          dur: 0.05,
+          att: 0.001,
+          tau: 0.015,
+          f0: f,
+          f1: f * 2.2,
+          glide: 1.5,
+          gain: rnd(g, 0.08, 0.2),
+        });
+      }
+      return o;
+    },
+  },
+
+  // ── бой ──
+  swing: {
+    variants: 6,
+    trim: 1.05,
+    make(g) {
+      const o = mk(g, 0.26);
+      // поющий клинок: узкая полоса едет вверх и вниз, под ней широкий шорох
+      const top = rnd(g, 3000, 3900);
+      addNoise(o, g, { dur: 0.2, att: 0.05, tau: 0.045, fc: [1400, top, 1100], q: 6, gain: 0.9 });
+      whoosh(o, g, 0, 0.18, [1500, 3200, 900], 0.45, 0.8);
+      addModal(o, g, {
+        f0: rnd(g, 3900, 4600),
+        modes: [
+          [1, 1, 0.04],
+          [1.5, 0.4, 0.03],
+        ],
+        gain: 0.035,
+      });
+      return o;
+    },
+  },
+  thrust: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.3);
+      addNoise(o, g, { dur: 0.13, att: 0.008, tau: 0.035, fc: [4800, 1500], q: 4, gain: 1 });
+      whoosh(o, g, 0, 0.12, [3000, 900], 0.4, 0.9);
+      addModal(o, g, { at: 0.02, f0: rnd(g, 2900, 3300), modes: METAL, gain: 0.07 });
+      return o;
+    },
+  },
+  heavy: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.5);
+      addNoise(o, g, { dur: 0.32, att: 0.09, tau: 0.07, fc: [900, 2600, 600], q: 4, gain: 1 });
+      whoosh(o, g, 0, 0.3, [600, 1800, 400], 0.6, 0.7);
+      addNoise(o, g, {
+        at: 0.06,
+        dur: 0.3,
+        att: 0.04,
+        tau: 0.08,
+        fc: 200,
+        type: 'lp',
+        color: 'brown',
+        gain: 0.6,
+      });
+      addModal(o, g, { at: 0.05, f0: rnd(g, 1900, 2300), modes: METAL, gain: 0.06 });
+      return o;
+    },
+  },
+  hit: {
+    variants: 6,
+    make(g) {
+      const o = mk(g, 0.32);
+      // удар по врагу: щелчок, тело, хруст с насыщением, хвост рассечения, звяк клинка
+      addClick(o, g, 0, 0.9, 3500);
+      addTone(o, g, { dur: 0.16, tau: 0.045, f0: 210, f1: 65, glide: 0.25, gain: 0.9 });
+      addNoise(o, g, { dur: 0.12, att: 0.001, tau: 0.03, fc: rnd(g, 900, 1500), q: 1, gain: 0.9 });
+      addNoise(o, g, {
+        at: 0.005,
+        dur: 0.14,
+        att: 0.003,
+        tau: 0.04,
+        fc: [5500, 2500],
+        type: 'hp',
+        q: 0.7,
+        gain: 0.35,
+      });
+      addModal(o, g, { f0: rnd(g, 2100, 2600), modes: METAL, gain: 0.05 });
+      return saturate(o, 1.6);
+    },
+  },
+  kill: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.9);
+      addClick(o, g, 0, 1, 3000);
+      addTone(o, g, { dur: 0.5, tau: 0.16, f0: 160, f1: 38, glide: 0.4, gain: 1 });
+      addNoise(o, g, { dur: 0.16, tau: 0.04, fc: 1200, q: 0.9, gain: 0.8 });
+      // рассыпается: шум уходит вниз, искры падают
+      addNoise(o, g, {
+        at: 0.03,
+        dur: 0.6,
+        att: 0.02,
+        tau: 0.18,
+        fc: [3500, 300],
+        type: 'lp',
+        q: 0.8,
+        color: 'pink',
+        gain: 0.5,
+      });
+      addGrains(o, g, {
+        at: 0.05,
+        dur: 0.5,
+        count: 18,
+        fc: [2500, 8000],
+        q: 7,
+        tau: [0.002, 0.01],
+        gain: 0.22,
+        fall: 0.25,
+      });
+      return saturate(o, 1.4);
+    },
+  },
+  deflect: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.9);
+      addClick(o, g, 0, 1, 5000);
+      addModal(o, g, { f0: rnd(g, 1350, 1650), modes: METAL, gain: 0.35 });
+      addModal(o, g, { at: 0.004, f0: rnd(g, 2600, 3000), modes: BELL, gain: 0.12 });
+      addNoise(o, g, { dur: 0.08, tau: 0.015, fc: 3500, q: 1, gain: 0.5 });
+      return o;
+    },
+  },
+  clink: {
+    variants: 5,
+    make(g) {
+      const o = mk(g, 0.5);
+      addClick(o, g, 0, 0.6, 5000);
+      addModal(o, g, { f0: rnd(g, 1800, 2400), modes: METAL, gain: 0.22 });
+      return o;
+    },
+  },
+  charge: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 0.5);
+      addNoise(o, g, { dur: 0.45, att: 0.3, tau: 0.08, fc: [400, 2800], q: 3, color: 'pink', gain: 0.45 });
+      addTone(o, g, {
+        dur: 0.45,
+        att: 0.25,
+        tau: 0.12,
+        f0: 220,
+        f1: 660,
+        glide: 2.5,
+        gain: 0.25,
+        vib: [14, 0.02],
+      });
+      return o;
+    },
+  },
+  charged: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 0.9);
+      addClick(o, g, 0, 0.4, 6000);
+      [1175, 1760, 2349].forEach((f, i) => addModal(o, g, { at: i * 0.03, f0: f, modes: BELL, gain: 0.1 }));
+      addGrains(o, g, { dur: 0.3, count: 10, fc: [6000, 11000], q: 6, tau: [0.002, 0.006], gain: 0.1 });
+      return o;
+    },
+  },
+  cast: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 0.7);
+      whoosh(o, g, 0, 0.3, [800, 3500], 0.5, 1.5);
+      for (const [f, d] of [
+        [880, -0.004],
+        [880, 0.004],
+        [1320, 0],
+        [1760, 0.003],
+      ] as const)
+        addTone(o, g, {
+          at: 0.02,
+          dur: 0.6,
+          att: 0.08,
+          tau: 0.18,
+          f0: f * (1 + d) * 0.7,
+          f1: f * (1 + d),
+          glide: 0.6,
+          gain: 0.1,
+        });
+      addGrains(o, g, {
+        at: 0.05,
+        dur: 0.4,
+        count: 12,
+        fc: [5000, 10000],
+        q: 6,
+        tau: [0.002, 0.008],
+        gain: 0.1,
+        fall: 0.25,
+      });
+      return o;
+    },
+  },
+
+  // ── урон, жизнь ──
+  hurt: {
+    variants: 3,
+    trim: 1.1,
+    make(g) {
+      const o = mk(g, 0.75);
+      // глухой удар по телу, треск и короткий звон в ушах
+      addTone(o, g, { dur: 0.3, tau: 0.09, f0: 160, f1: 52, glide: 0.3, gain: 1 });
+      addClick(o, g, 0, 0.8, 2500);
+      addNoise(o, g, { dur: 0.16, att: 0.001, tau: 0.035, fc: 1900, q: 0.8, gain: 0.8 });
+      addNoise(o, g, { dur: 0.3, tau: 0.08, fc: 400, type: 'lp', color: 'brown', gain: 0.4 });
+      addTone(o, g, { at: 0.03, dur: 0.7, att: 0.02, tau: 0.22, f0: 3150, gain: 0.05 });
+      return saturate(o, 1.5);
+    },
+  },
+  die: {
+    variants: 1,
+    make(g) {
+      const o = mk(g, 2.2);
+      addTone(o, g, { dur: 0.6, tau: 0.2, f0: 150, f1: 40, glide: 0.3, gain: 1 });
+      addNoise(o, g, { dur: 0.2, tau: 0.05, fc: 1500, q: 0.8, gain: 0.7 });
+      // долгое падение тона и выдох ветра
+      addTone(o, g, {
+        at: 0.08,
+        dur: 1.9,
+        att: 0.1,
+        tau: 0.6,
+        f0: 440,
+        f1: 55,
+        glide: 0.6,
+        wave: 'tri',
+        gain: 0.22,
+        vib: [5, 0.015],
+      });
+      addTone(o, g, {
+        at: 0.08,
+        dur: 1.9,
+        att: 0.1,
+        tau: 0.6,
+        f0: 660,
+        f1: 82,
+        glide: 0.6,
+        gain: 0.1,
+        vib: [5, 0.015],
+      });
+      addNoise(o, g, {
+        at: 0.1,
+        dur: 2,
+        att: 0.3,
+        tau: 0.6,
+        fc: [1200, 300],
+        q: 0.7,
+        color: 'pink',
+        gain: 0.35,
+      });
+      return o;
+    },
+  },
+  shatter: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 0.7);
+      // сердце-стекло трескается
+      addClick(o, g, 0, 0.8, 5000);
+      addNoise(o, g, { dur: 0.06, tau: 0.012, fc: 4000, q: 0.8, gain: 0.6 });
+      for (let i = 0; i < 9; i++)
+        addModal(o, g, {
+          at: Math.pow(g.r(), 1.8) * 0.35,
+          f0: rnd(g, 2200, 6500),
+          modes: GLASS,
+          gain: rnd(g, 0.02, 0.05),
+        });
+      return o;
+    },
+  },
+  focus: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 1.1);
+      for (const [f, gn] of [
+        [220, 0.22],
+        [330, 0.14],
+        [440, 0.1],
+        [660, 0.05],
+      ] as const)
+        addTone(o, g, {
+          dur: 1.05,
+          att: 0.35,
+          tau: 0.3,
+          f0: f,
+          f1: f * 1.5,
+          glide: 4,
+          gain: gn,
+          vib: [5, 0.004],
+        });
+      addNoise(o, g, { dur: 1, att: 0.5, tau: 0.2, fc: [3000, 9000], type: 'hp', q: 0.7, gain: 0.08 });
+      return o;
+    },
+  },
+  healed: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 1.4);
+      [784, 988, 1175, 1568].forEach((f, i) =>
+        addModal(o, g, { at: i * 0.055, f0: f, modes: BELL, gain: 0.12 }),
+      );
+      for (const f of [392, 587])
+        addTone(o, g, { dur: 1.2, att: 0.08, tau: 0.35, f0: f, gain: 0.08, vib: [5, 0.003] });
+      return o;
+    },
+  },
+  heartbeat: {
+    variants: 1,
+    make(g) {
+      const o = mk(g, 0.5);
+      addTone(o, g, { dur: 0.15, tau: 0.04, f0: 75, f1: 45, glide: 0.4, gain: 1 });
+      addNoise(o, g, { dur: 0.06, tau: 0.015, fc: 300, type: 'lp', color: 'brown', gain: 0.3 });
+      addTone(o, g, { at: 0.2, dur: 0.18, tau: 0.05, f0: 66, f1: 40, glide: 0.4, gain: 0.75 });
+      return o;
+    },
+  },
+
+  // ── добыча ──
+  coin: {
+    variants: 5,
+    trim: 0.9,
+    make(g) {
+      const o = mk(g, 0.7);
+      const f = rnd(g, 1850, 2050);
+      const coin: [number, number, number][] = [
+        [1, 1, 0.25],
+        [2.31, 0.5, 0.15],
+        [3.85, 0.25, 0.08],
+      ];
+      addClick(o, g, 0, 0.3, 6000);
+      addModal(o, g, { f0: f, modes: coin, gain: 0.25 });
+      addModal(o, g, { at: 0.06, f0: f * 1.335, modes: coin, gain: 0.3 });
+      return o;
+    },
+  },
+  gem: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 1);
+      addModal(o, g, { f0: rnd(g, 1280, 1350), modes: GLASS, gain: 0.25 });
+      addModal(o, g, { at: 0.05, f0: rnd(g, 1950, 2000), modes: GLASS, gain: 0.2 });
+      addGrains(o, g, {
+        at: 0.04,
+        dur: 0.4,
+        count: 10,
+        fc: [6000, 11000],
+        q: 6,
+        tau: [0.002, 0.006],
+        gain: 0.1,
+        fall: 0.2,
+      });
+      return o;
+    },
+  },
+  crystal: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 1.2);
+      addModal(o, g, { f0: rnd(g, 1520, 1600), modes: GLASS, gain: 0.25 });
+      addModal(o, g, { at: 0.05, f0: rnd(g, 2300, 2400), modes: GLASS, gain: 0.15 });
+      return o;
+    },
+  },
+
+  // ── разрушение ──
+  pot: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.55);
+      addClick(o, g, 0, 0.8, 3000);
+      addModal(o, g, { f0: rnd(g, 600, 800), modes: CLAY, gain: 0.5 });
+      for (let i = 0; i < 10; i++)
+        addModal(o, g, {
+          at: 0.02 + Math.pow(g.r(), 1.5) * 0.35,
+          f0: rnd(g, 1500, 4500),
+          modes: CLAY,
+          gain: rnd(g, 0.05, 0.12),
+        });
+      addNoise(o, g, { dur: 0.3, att: 0.005, tau: 0.08, fc: 1800, q: 0.7, color: 'pink', gain: 0.3 });
+      return o;
+    },
+  },
+  break: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 0.9);
+      addTone(o, g, { dur: 0.4, tau: 0.12, f0: 110, f1: 40, glide: 0.4, gain: 0.9 });
+      addNoise(o, g, {
+        dur: 0.6,
+        att: 0.003,
+        tau: 0.15,
+        fc: 900,
+        type: 'lp',
+        q: 0.7,
+        color: 'brown',
+        gain: 0.6,
+      });
+      addGrains(o, g, {
+        at: 0.01,
+        dur: 0.6,
+        count: 40,
+        fc: [500, 3000],
+        q: 2,
+        tau: [0.003, 0.012],
+        gain: 0.4,
+        fall: 0.3,
+      });
+      return saturate(o, 1.3);
+    },
+  },
+  cut: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.15);
+      addNoise(o, g, { dur: 0.09, att: 0.004, tau: 0.02, fc: [7000, 3500], type: 'hp', q: 0.7, gain: 0.6 });
+      addGrains(o, g, { dur: 0.06, count: 5, fc: [3000, 7000], q: 3, tau: [0.001, 0.003], gain: 0.25 });
+      return o;
+    },
+  },
+  rock: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 0.6);
+      addTone(o, g, { dur: 0.3, tau: 0.08, f0: 120, f1: 50, glide: 0.4, gain: 0.7 });
+      addNoise(o, g, { dur: 0.45, att: 0.005, tau: 0.12, fc: 600, type: 'lp', color: 'brown', gain: 0.6 });
+      addGrains(o, g, { dur: 0.3, count: 14, fc: [400, 2000], q: 2, tau: [0.004, 0.015], gain: 0.35 });
+      return o;
+    },
+  },
+
+  // ── интерфейс: мягкое дерево вместо писка ──
+  menu: {
+    variants: 3,
+    trim: 0.9,
+    make(g) {
+      const o = mk(g, 0.18);
+      addModal(o, g, { f0: rnd(g, 1150, 1250), modes: WOOD, gain: 0.5 });
+      addClick(o, g, 0, 0.15, 5000);
+      return o;
+    },
+  },
+  blip: {
+    variants: 3,
+    trim: 0.9,
+    make(g) {
+      const o = mk(g, 0.12);
+      addModal(o, g, { f0: rnd(g, 1750, 1850), modes: WOOD, gain: 0.4 });
+      return o;
+    },
+  },
+  equip: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 0.4);
+      addModal(o, g, { f0: 1100, modes: WOOD, gain: 0.4 });
+      addModal(o, g, { at: 0.06, f0: 1650, modes: METAL, gain: 0.08 });
+      whoosh(o, g, 0, 0.12, [1200, 3000], 0.2);
+      return o;
+    },
+  },
+  deny: {
+    variants: 1,
+    make(g) {
+      const o = mk(g, 0.3);
+      addModal(o, g, { f0: 330, modes: WOOD, gain: 0.6 });
+      addModal(o, g, { at: 0.09, f0: 262, modes: WOOD, gain: 0.6 });
+      return o;
+    },
+  },
+  save: {
+    variants: 1,
+    make(g) {
+      const o = mk(g, 2);
+      // чайхана: тёплый звон пиалы
+      addModal(o, g, {
+        f0: 523,
+        modes: [
+          [1, 1, 1.2],
+          [2.32, 0.5, 0.7],
+          [4.25, 0.25, 0.35],
+          [6.63, 0.1, 0.18],
+        ],
+        gain: 0.3,
+      });
+      addModal(o, g, { at: 0.14, f0: 784, modes: BELL, gain: 0.14 });
+      addModal(o, g, { at: 0.28, f0: 1046, modes: BELL, gain: 0.08 });
+      return o;
+    },
+  },
+  chest: {
+    variants: 2,
+    make(g) {
+      const o = mk(g, 1.2);
+      // крышка: скрип дерева и звон находки
+      addNoise(o, g, { dur: 0.18, att: 0.03, tau: 0.08, fc: [500, 900], q: 8, gain: 0.3, am: [40, 0.8] });
+      addModal(o, g, { at: 0.12, f0: 300, modes: WOOD, gain: 0.5 });
+      [523, 659, 784, 1046].forEach((f, i) =>
+        addModal(o, g, { at: 0.2 + i * 0.07, f0: f, modes: BELL, gain: 0.12 }),
+      );
+      return o;
+    },
+  },
+  upgrade: {
+    variants: 1,
+    make(g) {
+      const o = mk(g, 2);
+      [392, 523, 659, 784, 1046].forEach((f, i) =>
+        addModal(o, g, { at: i * 0.09, f0: f, modes: BELL, gain: 0.13 }),
+      );
+      addTone(o, g, { at: 0.3, dur: 1.5, att: 0.2, tau: 0.5, f0: 784, gain: 0.06, vib: [6, 0.005] });
+      addTone(o, g, { at: 0.3, dur: 1.5, att: 0.2, tau: 0.5, f0: 392, gain: 0.08 });
+      return o;
+    },
+  },
+  ability: {
+    variants: 1,
+    make(g) {
+      const o = mk(g, 3);
+      // получение способности: подъём, хор колоколов и долгий тёплый хвост
+      addNoise(o, g, { dur: 0.8, att: 0.6, tau: 0.15, fc: [500, 6000], q: 2, color: 'pink', gain: 0.25 });
+      [262, 392, 523, 659, 784, 1046].forEach((f, i) =>
+        addModal(o, g, { at: 0.5 + i * 0.08, f0: f, modes: BELL, gain: 0.13 }),
+      );
+      for (const f of [131, 196, 262, 330])
+        addTone(o, g, { at: 0.5, dur: 2.4, att: 0.05, tau: 0.8, f0: f, gain: 0.08, vib: [5, 0.003] });
+      addGrains(o, g, {
+        at: 0.5,
+        dur: 1.2,
+        count: 30,
+        fc: [5000, 11000],
+        q: 6,
+        tau: [0.002, 0.008],
+        gain: 0.08,
+        fall: 0.6,
+      });
+      return o;
+    },
+  },
+  secret: {
+    variants: 1,
+    make(g) {
+      const o = mk(g, 1.6);
+      [523, 659, 784, 988, 1175, 1318].forEach((f, i) =>
+        addModal(o, g, { at: i * 0.075, f0: f, modes: GLASS, gain: 0.12 }),
+      );
+      return o;
+    },
+  },
+};
+
+/** Мягкое насыщение — плотность ударов. */
+function saturate(o: Float32Array, k: number): Float32Array {
+  let pk = 0;
+  for (const v of o) pk = Math.max(pk, Math.abs(v));
+  if (pk === 0) return o;
+  const n = Math.tanh(k);
+  for (let i = 0; i < o.length; i++) o[i] = (Math.tanh((o[i]! / pk) * k) / n) * pk;
+  return o;
+}
+
+/** Громкость звука: RMS самого громкого окна в 250 мс (по нему выравниваю со старым набором). */
+export function loudness(d: Float32Array, sr: number): number {
+  const w = Math.min(d.length, Math.floor(sr * 0.25));
+  const hop = Math.max(1, Math.floor(sr * 0.025));
+  // префиксные суммы квадратов
+  const pre = new Float64Array(d.length + 1);
+  for (let i = 0; i < d.length; i++) pre[i + 1] = pre[i]! + d[i]! * d[i]!;
+  let best = 0;
+  for (let s = 0; s + w <= d.length; s += hop) best = Math.max(best, pre[s + w]! - pre[s]!);
+  return Math.sqrt(best / Math.max(1, w));
+}
+
+/**
+ * Отрендерить вариацию: seed — номер вариации, target — громкость (RMS начала), к которой
+ * привести звук. Возвращает null, если рецепта нет.
+ */
+export function renderRecipe(
+  name: string,
+  sr: number,
+  seed: number,
+  surf: Surface,
+  target: number,
+): Float32Array | null {
+  const rec = RECIPES[name];
+  if (!rec) return null;
+  const g: Gen = {
+    sr,
+    r: rngOf(
+      0x9e3779b1 ^
+        (seed * 7919 + name.length * 104729 + (rec.surface ? surf.length * 31 + surf.charCodeAt(0) : 0)),
+    ),
+    surf,
+  };
+  const d = rec.make(g);
+  // DC и случайный «хвост» внизу — убираем
+  let m = 0;
+  for (const v of d) m += v;
+  m /= d.length;
+  for (let i = 0; i < d.length; i++) d[i]! -= m;
+  const l = loudness(d, sr);
+  const k = l > 0 ? (target * (rec.trim ?? 1)) / l : 1;
+  let pk = 0;
+  for (let i = 0; i < d.length; i++) {
+    d[i]! *= k;
+    pk = Math.max(pk, Math.abs(d[i]!));
+  }
+  // не выше 0.95: лучше чуть тише, чем клип
+  if (pk > 0.95) for (let i = 0; i < d.length; i++) d[i]! *= 0.95 / pk;
+  // плавные края
+  const f = Math.min(d.length, Math.floor(sr * 0.004));
+  for (let i = 0; i < f; i++) d[d.length - 1 - i]! *= i / f;
+  return d;
+}
+
+/** Поверхность под ногами по зоне (в горах Памира снег). */
+export function surfaceOf(zone: string, material: string): Surface {
+  if (zone === 'pamir') return 'snow';
+  return (
+    ['brick', 'rock', 'pebble', 'sandstone', 'crystal', 'adobe'].includes(material) ? material : 'rock'
+  ) as Surface;
+}
