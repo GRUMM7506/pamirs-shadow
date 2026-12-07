@@ -947,6 +947,61 @@ const SHOTS: Shot[] = [
   heroStrip('hero_dash_market', 'c_market', 0, 0, "[['', 20]]", "[['dash', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 50], ['attack', 4], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 30], ['', 40], ['', 40], ['', 40]]"),
 ];
 
+/** Как сцена «крупный план» видит героя: участок вокруг него, растянутый без сглаживания. */
+const CROP = `(sheet, cx0, cy0, cw, ch, zw, zh) => { const c = document.querySelector('#game'); const p = __dev.play(); const s = c.width / 480;
+  const x = (p.player.cx - p.cam.rx(1)) * s; const y = (p.player.cy - 3 - p.cam.ry(1)) * s; const w = zw * s, h = zh * s;
+  const g = sheet.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, Math.round(x - w / 2), Math.round(y - h / 2), w, h, cx0, cy0, cw, ch); }`;
+
+/** Раскадровка: прогнать кадры шагами и сложить вид героя крупно в сетку 6×4. */
+function heroStrip(name: string, room: string, tx: number, ty: number, pre: string, seq: string, zw = 44, setup = ''): Shot {
+  const tp = setup + (tx || ty ? `__dev.tp('${room}', ${tx}, ${ty});` : '');
+  return {
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); ${tp} const p = __dev.play(); p.save.maxHp = 14; p.hp = 14; p.banner = null; p.toast = null;
+        const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
+        const sg = sheet.getContext('2d'); sg.fillStyle = '#000'; sg.fillRect(0, 0, c.width, c.height);
+        __dev.drive(${pre}); const seq = ${seq}; const cw = c.width / 6, ch = c.height / 4;
+        seq.forEach((st, i) => { if (st[2]) new Function('p', st[2])(p); __dev.drive([[st[0], st[1]]]); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 6) * cw, Math.floor(i / 6) * ch, cw - 2, ch - 2, ${zw}, ${zw * 0.818}); });
+        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
+      await wait(p, 50);
+    },
+  };
+}
+
+/** Герой крупно в шести зонах: читается ли он на любом фоне. */
+function heroZones(name: string, steps: string): Shot {
+  return {
+    name,
+    query: 'room=c_roof&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
+        const rooms = [['c_market', 0, 0], ['k_chasm', 0, 0], ['p_road', 0, 0], ['r_hall1', 0, 0], ['l_village', 0, 0], ['t_reeds', 14, 14]];
+        const cw = c.width / 3, ch = c.height / 2;
+        rooms.forEach(([id, tx, ty], i) => { if (tx) __dev.tp(id, tx, ty); else __dev.tp(id); const p = __dev.play(); p.banner = null; p.toast = null; p.save.maxHp = 14; p.hp = 14;
+          __dev.drive(${steps}); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 3) * cw, Math.floor(i / 3) * ch, cw - 2, ch - 2, 80, 67.5); });
+        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
+      await wait(p, 50);
+    },
+  };
+}
+
+/** Все кадры героя на тёмном, снежном и неоновом фоне. */
+async function heroSheet(p: Page, from: number): Promise<void> {
+  await p.evaluate(`(async () => { __loop.stop(); const { getAtlas } = await import('/src/gfx/atlas.ts'); const at = getAtlas();
+    const c = document.querySelector('#game'); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+    const names = [...at.frames.keys()].filter((n) => n.startsWith('hero_')).slice(${from}, ${from} + 50);
+    const k = 3, cols = 10, cw = c.width / cols, chh = c.height / 5; const bgs = ['#0a0612', '#dfe7ef', '#3b0f4f', '#12304a'];
+    for (let r = 0; r * chh < c.height; r++) { g.fillStyle = bgs[r % bgs.length]; g.fillRect(0, r * chh, c.width, chh); }
+    g.font = '9px monospace'; g.textBaseline = 'top';
+    names.forEach((n, i) => { const f = at.get(n); const cx = (i % cols) * cw, cy = Math.floor(i / cols) * chh; const row = Math.floor(i / cols);
+      g.drawImage(at.canvas, f.x, f.y, f.w, f.h, cx + (cw - f.w * k) / 2, cy + 2, f.w * k, f.h * k);
+      g.fillStyle = row % 4 === 1 ? '#333' : '#aaa'; g.fillText(n.replace('hero_', ''), cx + 2, cy + chh - 11); }); })()`);
+  await wait(p, 50);
+}
+
+
 /** Включить тач-кнопки, как будто игрок коснулся экрана. */
 async function touchOn(p: Page): Promise<void> {
   await p.evaluate(() => {
@@ -1003,15 +1058,6 @@ const UI_TOUCH = `(() => { window.__touch.active = true; __game.input.device = '
 
 /** Житель в своей комнате: герой стоит рядом, баннер зоны убран. */
 function npcRoom(name: string, room: string, tx: number, ty: number): Shot {
-
-/** Как сцена «крупный план» видит героя: участок вокруг него, растянутый без сглаживания. */
-const CROP = `(sheet, cx0, cy0, cw, ch, zw, zh) => { const c = document.querySelector('#game'); const p = __dev.play(); const s = c.width / 480;
-  const x = (p.player.cx - p.cam.rx(1)) * s; const y = (p.player.cy - 3 - p.cam.ry(1)) * s; const w = zw * s, h = zh * s;
-  const g = sheet.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, Math.round(x - w / 2), Math.round(y - h / 2), w, h, cx0, cy0, cw, ch); }`;
-
-/** Раскадровка: прогнать кадры шагами и сложить вид героя крупно в сетку 6×4. */
-function heroStrip(name: string, room: string, tx: number, ty: number, pre: string, seq: string, zw = 44, setup = ''): Shot {
-  const tp = setup + (tx || ty ? `__dev.tp('${room}', ${tx}, ${ty});` : '');
   return {
     name,
     query: `room=${room}&ab=all`,
@@ -1022,32 +1068,6 @@ function heroStrip(name: string, room: string, tx: number, ty: number, pre: stri
       await wait(p, 1500);
       await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
       await wait(p, 60);
-
-/**
- * Крупный план стража вне песни: войти, разбудить, подойти, выполнить pre (там доступны p, b, st),
- * включить приём state (-1 — не трогать) и прогнать кадры. Кадр в HD×4, вырезка вокруг стража.
- */
-function xduel(name: string, room: string, walk: string, pre: string, state: number, frames: number, tx = 54, ty = 14, zoom = 100, post = ''): Shot {
-  return {
-    name,
-    zoom,
-    query: `room=${room}&ab=all&hd=4`,
-    run: async (p) => {
-      await p.evaluate(`(() => { __loop.stop(); __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.save.maxHp = 14; p.hp = 14; p.banner = null;
-        const st = (k, n) => __dev.drive([[k, n]]);
-        for (let i = 0; i < 400 && !p.bossActive; i++) st('${walk}', 1);
-        st('', 170); const b = p.bossActive;
-        for (let i = 0; i < 200 && Math.abs(b.cx - p.player.cx) > 110; i++) { b.setState(0); st('${walk}', 1); }
-        ${pre}
-        if (${state} >= 0) { if (b.begin) b.begin(${state}); else { b.setState(${state}); b.tell(30); } if (b.aim) b.aim(p.player.cx); }
-        st('', ${frames}); p.hp = 14; p.toast = null; ${post} __game.render(1); })()`);
-      await p.evaluate(`(() => { __loop.stop(); ${tp} const p = __dev.play(); p.save.maxHp = 14; p.hp = 14; p.banner = null; p.toast = null;
-        const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
-        const sg = sheet.getContext('2d'); sg.fillStyle = '#000'; sg.fillRect(0, 0, c.width, c.height);
-        __dev.drive(${pre}); const seq = ${seq}; const cw = c.width / 6, ch = c.height / 4;
-        seq.forEach((st, i) => { if (st[2]) new Function('p', st[2])(p); __dev.drive([[st[0], st[1]]]); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 6) * cw, Math.floor(i / 6) * ch, cw - 2, ch - 2, ${zw}, ${zw * 0.818}); });
-        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
-      await wait(p, 50);
     },
   };
 }
@@ -1111,35 +1131,30 @@ async function gallery(
       }
     } };
   })()`);
-/** Герой крупно в шести зонах: читается ли он на любом фоне. */
-function heroZones(name: string, steps: string): Shot {
+}
+
+
+/**
+ * Крупный план стража вне песни: войти, разбудить, подойти, выполнить pre (там доступны p, b, st),
+ * включить приём state (-1 — не трогать) и прогнать кадры. Кадр в HD×4, вырезка вокруг стража.
+ */
+function xduel(name: string, room: string, walk: string, pre: string, state: number, frames: number, tx = 54, ty = 14, zoom = 100, post = ''): Shot {
   return {
     name,
-    query: 'room=c_roof&ab=all',
+    zoom,
+    query: `room=${room}&ab=all&hd=4`,
     run: async (p) => {
-      await p.evaluate(`(() => { __loop.stop(); const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
-        const rooms = [['c_market', 0, 0], ['k_chasm', 0, 0], ['p_road', 0, 0], ['r_hall1', 0, 0], ['l_village', 0, 0], ['t_reeds', 14, 14]];
-        const cw = c.width / 3, ch = c.height / 2;
-        rooms.forEach(([id, tx, ty], i) => { if (tx) __dev.tp(id, tx, ty); else __dev.tp(id); const p = __dev.play(); p.banner = null; p.toast = null; p.save.maxHp = 14; p.hp = 14;
-          __dev.drive(${steps}); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 3) * cw, Math.floor(i / 3) * ch, cw - 2, ch - 2, 80, 67.5); });
-        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
+      await p.evaluate(`(() => { __loop.stop(); __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.save.maxHp = 14; p.hp = 14; p.banner = null;
+        const st = (k, n) => __dev.drive([[k, n]]);
+        for (let i = 0; i < 400 && !p.bossActive; i++) st('${walk}', 1);
+        st('', 170); const b = p.bossActive;
+        for (let i = 0; i < 200 && Math.abs(b.cx - p.player.cx) > 110; i++) { b.setState(0); st('${walk}', 1); }
+        ${pre}
+        if (${state} >= 0) { if (b.begin) b.begin(${state}); else { b.setState(${state}); b.tell(30); } if (b.aim) b.aim(p.player.cx); }
+        st('', ${frames}); p.hp = 14; p.toast = null; ${post} __game.render(1); })()`);
       await wait(p, 50);
     },
   };
-}
-
-/** Все кадры героя на тёмном, снежном и неоновом фоне. */
-async function heroSheet(p: Page, from: number): Promise<void> {
-  await p.evaluate(`(async () => { __loop.stop(); const { getAtlas } = await import('/src/gfx/atlas.ts'); const at = getAtlas();
-    const c = document.querySelector('#game'); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
-    const names = [...at.frames.keys()].filter((n) => n.startsWith('hero_')).slice(${from}, ${from} + 50);
-    const k = 3, cols = 10, cw = c.width / cols, chh = c.height / 5; const bgs = ['#0a0612', '#dfe7ef', '#3b0f4f', '#12304a'];
-    for (let r = 0; r * chh < c.height; r++) { g.fillStyle = bgs[r % bgs.length]; g.fillRect(0, r * chh, c.width, chh); }
-    g.font = '9px monospace'; g.textBaseline = 'top';
-    names.forEach((n, i) => { const f = at.get(n); const cx = (i % cols) * cw, cy = Math.floor(i / cols) * chh; const row = Math.floor(i / cols);
-      g.drawImage(at.canvas, f.x, f.y, f.w, f.h, cx + (cw - f.w * k) / 2, cy + 2, f.w * k, f.h * k);
-      g.fillStyle = row % 4 === 1 ? '#333' : '#aaa'; g.fillText(n.replace('hero_', ''), cx + 2, cy + chh - 11); }); })()`);
-  await wait(p, 50);
 }
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */
@@ -1201,8 +1216,7 @@ try {
       phone.on('pageerror', (e) => console.error('PAGE ERROR:', e.message));
     }
     const page = s.phone ? phone! : desk;
-    if (filter && !s.name.includes(filter)) continue;
-    await page.setViewportSize(s.zoom ? { width: 1920, height: 1080 } : { width: 960, height: 540 });
+    if (!s.phone) await page.setViewportSize(s.zoom ? { width: 1920, height: 1080 } : { width: 960, height: 540 });
     await page.goto(url + (s.query ? '?' + s.query : ''));
     await page.evaluate(() => localStorage.clear());
     await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, {
