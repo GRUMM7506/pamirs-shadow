@@ -16,16 +16,19 @@ test('меню → новая игра → пауза → сохранение �
   await page.reload();
   await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev);
   expect(await scene(page)).toBe('Title');
-  await page.waitForTimeout(400);
+  // каждое нажатие ждёт, пока титул перейдёт на следующую страницу (под нагрузкой кадры приходят неровно)
+  const tpage = (): Promise<string> => page.evaluate(() => (window as unknown as { __game: { scene: { page: string } } }).__game.scene.page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __game: { scene: { t: number } } }).__game.scene.t)).toBeGreaterThan(20);
   await page.keyboard.press('Enter'); // «нажми любую кнопку»
-  await page.waitForTimeout(200);
+  await expect.poll(tpage).toBe('main');
   await page.keyboard.press('Enter'); // «Играть»
-  await page.waitForTimeout(200);
+  await expect.poll(tpage).toBe('slots');
   await page.keyboard.press('Enter'); // слот 1
-  await page.waitForTimeout(200);
+  await expect.poll(tpage).toBe('slot');
+  await page.waitForTimeout(100);
   await page.keyboard.press('Enter'); // «Новая игра»
-  await page.waitForTimeout(200);
-  expect(await page.evaluate(() => (window as unknown as { __game: { scene: { page: string; diffSel: number } } }).__game.scene.page)).toBe('diff');
+  await expect.poll(tpage).toBe('diff');
+  await page.waitForTimeout(100);
   await page.keyboard.press('Enter'); // сложность: курсор стоит на «Нормальном»
   await page.waitForFunction(() => (window as unknown as W).__dev.state().scene === 'Play', null, { timeout: 5000 });
   expect((await page.evaluate(() => (window as unknown as W).__dev.state())).room).toBe('c_roof');
