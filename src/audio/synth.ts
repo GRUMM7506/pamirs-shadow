@@ -183,7 +183,7 @@ export function ksPluck(freq: number, sr: number, dur: number, bright: number, s
   return out;
 }
 
-export type DrumKind = 'dum' | 'tak' | 'jingle' | 'kick' | 'snare' | 'hat';
+export type DrumKind = 'dum' | 'tak' | 'jingle' | 'kick' | 'snare' | 'hat' | 'tom';
 
 /** Дойра (dum, tak, бубенцы) и электронные барабаны для неонового города и боссов. */
 export function drum(kind: DrumKind, sr: number): Float32Array {
@@ -243,6 +243,19 @@ export function drum(kind: DrumKind, sr: number): Float32Array {
         const t = i / sr;
         ph += 190 / sr;
         o[i] = (rnd() * 0.6 * Math.exp(-t * 18) + Math.sin(ph * Math.PI * 2) * 0.4 * Math.exp(-t * 30)) * 0.9;
+      }
+      return o;
+    }
+    case 'tom': {
+      // большой барабан (как нагора): низкий гул, мягкий удар колотушки
+      const o = mk(0.9);
+      let ph = 0;
+      let lp = 0;
+      for (let i = 0; i < o.length; i++) {
+        const t = i / sr;
+        ph += (62 + 40 * Math.exp(-t * 18)) / sr;
+        lp += (rnd() - lp) * 0.08;
+        o[i] = (Math.sin(ph * Math.PI * 2) * Math.exp(-t * 4.5) + lp * 0.6 * Math.exp(-t * 25)) * 0.95;
       }
       return o;
     }

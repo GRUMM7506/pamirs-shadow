@@ -1,18 +1,22 @@
 /** WebAudio-реализация звука: SFX из буферов, трекер-секвенсор с упреждающим планированием, слои по интенсивности. */
 import type { SoundApi } from './sound';
-import { drum, ksPluck, midiToFreq, renderSfx, SFX, type DrumKind } from './synth';
-import { buildSong, type Inst, type Layer, type NoteEv, type Song } from './music';
+import { renderSfx, SFX } from './synth';
+import { buildSong, type Layer, type NoteEv, type Song } from './music';
+import { makeImpulse, PAN, Voices } from './voices';
 
 interface Playing {
+  /** Запрошенный трек (зона); играть может его пара из цепочки `next`. */
+  name: string;
   song: Song;
   bus: GainNode;
   layers: Record<Layer, GainNode>;
+  /** Панорама по инструментам внутри слоя. */
+  outs: Map<string, AudioNode>;
   send: GainNode;
+  rev: GainNode;
   step: number;
   next: number;
 }
-
-const DRUMS: Inst[] = ['dum', 'tak', 'jingle', 'kick', 'snare', 'hat'];
 
 export class WebAudioSound implements SoundApi {
   ctx: AudioContext | null = null;
@@ -22,9 +26,9 @@ export class WebAudioSound implements SoundApi {
   private tone!: BiquadFilterNode;
   private delay!: DelayNode;
   private feedback!: GainNode;
+  private reverb!: ConvolverNode;
+  private voices!: Voices;
   private sfxCache = new Map<string, AudioBuffer>();
-  private pluckCache = new Map<string, AudioBuffer>();
-  private drumCache = new Map<string, AudioBuffer>();
   private playing: Playing | null = null;
   private want: string | null = null;
   analyser: AnalyserNode | null = null;
@@ -34,7 +38,9 @@ export class WebAudioSound implements SoundApi {
 
   unlock(): void {
     if (typeof window === 'undefined') return;
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AC =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     if (!this.ctx) {
       try {
@@ -62,6 +68,10 @@ export class WebAudioSound implements SoundApi {
       wet.gain.value = 0.5;
       this.delay.connect(this.feedback).connect(this.delay);
       this.delay.connect(wet).connect(this.musicBus);
+      this.reverb = c.createConvolver();
+      this.reverb.buffer = makeImpulse(c, 2.6);
+      this.reverb.connect(this.musicBus);
+      this.voices = new Voices(c);
       this.applyVolumes();
       setInterval(() => this.schedule(), 25);
       this.analyser = c.createAnalyser();
@@ -130,7 +140,10 @@ export class WebAudioSound implements SoundApi {
     let b = this.sfxCache.get(k);
     if (!b) {
       const f = 210 * pitch * (1 + (seed % 5) * 0.07);
-      const data = renderSfx([{ wave: 'sq', f0: f, f1: f * 0.85, dur: 0.055, vol: 0.18, duty: 0.3, lp: 2600 }], c.sampleRate);
+      const data = renderSfx(
+        [{ wave: 'sq', f0: f, f1: f * 0.85, dur: 0.055, vol: 0.18, duty: 0.3, lp: 2600 }],
+        c.sampleRate,
+      );
       b = c.createBuffer(1, data.length, c.sampleRate);
       b.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
       this.sfxCache.set(k, b);
@@ -148,7 +161,7 @@ export class WebAudioSound implements SoundApi {
       this.want = name;
       return;
     }
-    if ((this.playing?.song.id ?? null) === name) return;
+    if ((this.playing?.name ?? null) === name) return;
     const c = this.ctx;
     const t = c.currentTime;
     if (this.playing) {
@@ -173,11 +186,19 @@ export class WebAudioSound implements SoundApi {
     };
     const layers = { calm: mk(), action: mk(), lead: mk() };
     const send = c.createGain();
-    send.gain.value = song.echo;
     send.connect(this.delay);
-    this.delay.delayTime.setValueAtTime((60 / song.bpm / 4) * 3, t);
-    this.playing = { song, bus, layers, send, step: 0, next: t + 0.15 };
+    const rev = c.createGain();
+    bus.connect(rev).connect(this.reverb);
+    this.playing = { name, song, bus, layers, outs: new Map(), send, rev, step: 0, next: t + 0.15 };
+    this.applySong(this.playing, t);
     this.applyLevel(true);
+  }
+
+  /** Эхо и реверберация под текущую песню (меняются при смене песни в цепочке). */
+  private applySong(p: Playing, t: number): void {
+    p.send.gain.setValueAtTime(p.song.echo, t);
+    p.rev.gain.setValueAtTime(p.song.space, t);
+    this.delay.delayTime.setValueAtTime((60 / p.song.bpm / 4) * 3, t);
   }
 
   intensity(v: number): void {
@@ -206,148 +227,40 @@ export class WebAudioSound implements SoundApi {
     const c = this.ctx;
     const p = this.playing;
     if (!c || !p || c.state !== 'running') return;
-    const stepDur = 60 / p.song.bpm / 4;
     // защита после сна вкладки
     if (p.next < c.currentTime - 0.5) p.next = c.currentTime + 0.05;
     while (p.next < c.currentTime + 0.12) {
-      const s = p.step % p.song.steps;
-      for (const e of p.song.events) {
-        if (e.step < s) continue;
-        if (e.step > s) break;
-        this.note(p, e, p.next, stepDur);
+      if (p.step >= p.song.steps) {
+        // песня кончилась: следующая в цепочке зоны или повтор
+        p.step = 0;
+        const n = p.song.next ? buildSong(p.song.next) : null;
+        if (n) {
+          p.song = n;
+          this.applySong(p, p.next);
+        }
       }
+      const stepDur = 60 / p.song.bpm / 4;
+      for (const e of p.song.byStep[p.step]!) this.note(p, e, p.next, stepDur);
       p.step++;
       p.next += stepDur;
     }
   }
 
-  private pluck(inst: 'rubab' | 'dutar', midi: number): AudioBuffer {
-    const k = inst + midi;
-    const hit = this.pluckCache.get(k);
-    if (hit) return hit;
-    const c = this.ctx!;
-    const data = ksPluck(midiToFreq(midi), c.sampleRate, inst === 'rubab' ? 1.4 : 2.0, inst === 'rubab' ? 0.85 : 0.45);
-    const b = c.createBuffer(1, data.length, c.sampleRate);
-    b.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
-    this.pluckCache.set(k, b);
-    return b;
-  }
-
-  private drumBuf(kind: DrumKind): AudioBuffer {
-    const hit = this.drumCache.get(kind);
-    if (hit) return hit;
-    const c = this.ctx!;
-    const data = drum(kind, c.sampleRate);
-    const b = c.createBuffer(1, data.length, c.sampleRate);
-    b.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
-    this.drumCache.set(kind, b);
-    return b;
-  }
-
   private note(p: Playing, e: NoteEv, t: number, stepDur: number): void {
-    const c = this.ctx!;
-    const out = p.layers[e.layer];
-    const dur = e.len * stepDur;
-    const g = c.createGain();
-    g.connect(out);
-    if (DRUMS.includes(e.inst)) {
-      const src = c.createBufferSource();
-      src.buffer = this.drumBuf(e.inst as DrumKind);
-      g.gain.value = e.vel * 0.7;
-      src.connect(g);
-      src.start(t);
-      return;
+    const key = e.layer + e.inst;
+    let out = p.outs.get(key);
+    if (!out) {
+      const layer = p.layers[e.layer];
+      const pan = PAN[e.inst] ?? 0;
+      if (pan !== 0 && typeof this.ctx!.createStereoPanner === 'function') {
+        const sp = this.ctx!.createStereoPanner();
+        sp.pan.value = pan;
+        sp.connect(layer);
+        out = sp;
+      } else out = layer;
+      p.outs.set(key, out);
     }
-    if (e.inst === 'rubab' || e.inst === 'dutar') {
-      const src = c.createBufferSource();
-      src.buffer = this.pluck(e.inst, e.midi);
-      g.gain.value = e.vel * 0.55;
-      src.connect(g);
-      g.connect(p.send);
-      src.start(t);
-      return;
-    }
-    const f = midiToFreq(e.midi);
-    const osc = (type: OscillatorType, freq: number, detune = 0): OscillatorNode => {
-      const o = c.createOscillator();
-      o.type = type;
-      o.frequency.value = freq;
-      o.detune.value = detune;
-      o.start(t);
-      o.stop(t + dur + 1);
-      return o;
-    };
-    switch (e.inst) {
-      case 'pad': {
-        const lp = c.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 900;
-        osc('sawtooth', f, -7).connect(lp);
-        osc('sawtooth', f, 7).connect(lp);
-        lp.connect(g);
-        const peak = e.vel * 0.07;
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(peak, t + Math.min(0.5, dur * 0.4));
-        g.gain.setValueAtTime(peak, t + dur * 0.8);
-        g.gain.linearRampToValueAtTime(0, t + dur + 0.6);
-        break;
-      }
-      case 'bass': {
-        const lp = c.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.setValueAtTime(1400, t);
-        lp.frequency.exponentialRampToValueAtTime(260, t + Math.max(0.05, dur * 0.8));
-        osc('sawtooth', f).connect(lp);
-        osc('square', f / 2).connect(lp);
-        lp.connect(g);
-        g.gain.setValueAtTime(e.vel * 0.22, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.05);
-        break;
-      }
-      case 'lead': {
-        const o1 = osc('square', f);
-        const o2 = osc('triangle', f * 2, 4);
-        const lp = c.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 2600;
-        const vib = osc('sine', 5.5);
-        const vg = c.createGain();
-        vg.gain.value = f * 0.012;
-        vib.connect(vg).connect(o1.frequency);
-        o1.connect(lp);
-        o2.connect(lp);
-        lp.connect(g);
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(e.vel * 0.1, t + 0.02);
-        g.gain.setValueAtTime(e.vel * 0.1, t + dur * 0.7);
-        g.gain.linearRampToValueAtTime(0, t + dur + 0.05);
-        break;
-      }
-      case 'arp': {
-        const lp = c.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 2200;
-        osc('square', f).connect(lp);
-        lp.connect(g);
-        g.connect(p.send);
-        g.gain.setValueAtTime(e.vel * 0.12, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + Math.max(0.08, dur));
-        break;
-      }
-      case 'bell': {
-        osc('sine', f).connect(g);
-        const o2 = osc('sine', f * 2.76);
-        const g2 = c.createGain();
-        g2.gain.value = 0.3;
-        o2.connect(g2).connect(g);
-        g.connect(p.send);
-        g.gain.setValueAtTime(e.vel * 0.12, t);
-        g.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
-        break;
-      }
-      default:
-        break;
-    }
+    this.voices.play(e, t, stepDur, out, p.send);
   }
 }
 
@@ -364,4 +277,60 @@ export function audioLevel(e: WebAudioSound): { rms: number; peak: number; state
     pk = Math.max(pk, Math.abs(v));
   }
   return { rms: Math.sqrt(s / d.length), peak: pk, state: e.ctx.state };
+}
+
+/**
+ * Офлайн-рендер трека (для проверки уровней и превью): тот же синтез, все слои на полную.
+ * solo — оставить только эти инструменты.
+ */
+export async function renderSong(id: string, sec: number, solo?: string[]): Promise<AudioBuffer | null> {
+  const first = buildSong(id);
+  if (!first) return null;
+  const sr = 44100;
+  const c = new OfflineAudioContext(2, Math.floor(sr * sec), sr);
+  const voices = new Voices(c);
+  const bus = c.createGain();
+  bus.gain.value = 0.55;
+  bus.connect(c.destination);
+  const rev = c.createConvolver();
+  rev.buffer = makeImpulse(c, 2.6);
+  const revSend = c.createGain();
+  revSend.gain.value = first.space;
+  bus.connect(revSend).connect(rev).connect(c.destination);
+  const delay = c.createDelay(1);
+  delay.delayTime.value = (60 / first.bpm / 4) * 3;
+  const fb = c.createGain();
+  fb.gain.value = 0.35;
+  const send = c.createGain();
+  send.gain.value = first.echo;
+  const wet = c.createGain();
+  wet.gain.value = 0.5;
+  send.connect(delay).connect(fb).connect(delay);
+  delay.connect(wet).connect(bus);
+  const outs = new Map<string, AudioNode>();
+  let song = first;
+  let step = 0;
+  let t = 0.05;
+  while (t < sec - 0.2) {
+    if (step >= song.steps) {
+      step = 0;
+      song = (song.next ? buildSong(song.next) : null) ?? song;
+    }
+    const sd = 60 / song.bpm / 4;
+    for (const e of song.byStep[step]!) {
+      if (solo && !solo.includes(e.inst)) continue;
+      let out = outs.get(e.inst);
+      if (!out) {
+        const sp = c.createStereoPanner();
+        sp.pan.value = PAN[e.inst] ?? 0;
+        sp.connect(bus);
+        outs.set(e.inst, sp);
+        out = sp;
+      }
+      voices.play(e, t, sd, out, send);
+    }
+    step++;
+    t += sd;
+  }
+  return c.startRendering();
 }

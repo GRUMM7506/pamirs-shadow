@@ -43,12 +43,14 @@ describe('аудио', () => {
   });
   it('струна Karplus–Strong звучит и затухает', () => {
     const d = ksPluck(220, 22050, 1.5, 0.8);
-    const rms = (a: number, b: number): number => Math.sqrt(d.slice(a, b).reduce((s, v) => s + v * v, 0) / (b - a));
+    const rms = (a: number, b: number): number =>
+      Math.sqrt(d.slice(a, b).reduce((s, v) => s + v * v, 0) / (b - a));
     expect(rms(0, 2000)).toBeGreaterThan(rms(d.length - 4000, d.length - 2000));
     expect(rms(0, 2000)).toBeGreaterThan(0.01);
   });
   it('барабаны дойры рендерятся', () => {
-    for (const k of ['dum', 'tak', 'jingle', 'kick', 'snare', 'hat'] as const) expect(drum(k, 22050).length).toBeGreaterThan(100);
+    for (const k of ['dum', 'tak', 'jingle', 'kick', 'snare', 'hat', 'tom'] as const)
+      expect(drum(k, 22050).length).toBeGreaterThan(100);
   });
   it('все треки собираются, детерминированы и имеют слои', () => {
     for (const id of Object.keys(TRACKS)) {
@@ -59,5 +61,40 @@ describe('аудио', () => {
     }
     expect(buildSong('city')).toBe(buildSong('city'));
     expect(buildSong('boss1')!.events.some((e) => e.layer === 'lead')).toBe(true);
+  });
+  it('песни длинные, с формой и мелодией, ноты в слышимом диапазоне', () => {
+    for (const id of Object.keys(TRACKS)) {
+      const s = buildSong(id)!;
+      expect(s.steps / 16, id).toBeGreaterThanOrEqual(32);
+      const voices = new Set(s.events.map((e) => e.inst));
+      expect(
+        ['nay', 'ghijak', 'rubab', 'santur', 'lead'].some((v) => voices.has(v as never)),
+        id,
+      ).toBe(true);
+      for (const e of s.events) if (e.midi > 0) expect(e.midi, id).toBeGreaterThanOrEqual(24);
+      for (const e of s.events) expect(e.midi, id).toBeLessThanOrEqual(100);
+      expect(s.byStep.reduce((n, x) => n + x.length, 0)).toBe(s.events.length);
+    }
+  });
+  it('у каждой зоны две песни, цепочка замкнута', () => {
+    for (const z of ['city', 'varzob', 'lake', 'ruins', 'caves', 'pamir', 'hisor', 'tugai', 'asht']) {
+      const a = buildSong(z)!;
+      expect(a.next, z).toBeDefined();
+      const b = buildSong(a.next!)!;
+      expect(b.id).not.toBe(z);
+      expect(b.next).toBe(z);
+    }
+  });
+  it('лейтмотив: тема титула звучит в финале и концовках тем же ритмом', () => {
+    const onsets = (id: string): number[] => {
+      const s = buildSong(id)!;
+      const mel = s.events.filter(
+        (e) => e.inst === (id === 'final' ? 'lead' : TRACKS[id]!.melody) && e.layer !== 'action',
+      );
+      const first = mel[0]!.step;
+      return mel.filter((e) => e.step - first < 32).map((e) => e.step - first);
+    };
+    expect(onsets('final')).toEqual(onsets('title'));
+    expect(onsets('ending')).toEqual(onsets('title'));
   });
 });
