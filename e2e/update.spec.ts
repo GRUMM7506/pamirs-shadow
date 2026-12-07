@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
  * игра замечает её, показывает «Обновить игру» и после нажатия перезапускается на новой версии.
  */
 const DIR = 'test-results/update-site';
-const PORT = 4190;
+const PORT = Number(process.env.E2E_PORT ?? 4173) + 17;
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
 let server: Server;
 
