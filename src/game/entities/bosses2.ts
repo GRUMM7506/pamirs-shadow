@@ -85,7 +85,12 @@ const BO_DORS = '#1e140e';
 const BO_COAT = '#33241a';
 const BO_COAT2 = '#4a3526';
 const BO_FAR = '#170f0a';
-const BO_RIM = '#a08a6a';
+/** Окно переворота в финале (кадры dyingT): без лучей гибели и без белого мигания. */
+const BO_ROLL0 = 20;
+const BO_ROLL1 = 46;
+const BO_RIM = '#d2b484';
+/** Под каймой: лунный отсвет на ости, чтобы хребет отделялся от тёмного леса. */
+const BO_RIM2 = '#7a6048';
 const BO_GRIZ = '#dccfb2';
 const BO_MUD = '#857048';
 const BO_MUD2 = '#ad9870';
@@ -323,12 +328,24 @@ export class Boar extends Boss {
       for (let i = 0; i < 2; i++) p.parts.spawn(sx, sy, f * v.range(0.3, 0.9), v.range(-0.5, -0.1), 34, this.phase === 3 ? '#e8d8c8' : '#c8c0b4', 2, -0.012, PK.SQUARE, 0.94);
     }
   }
+  /**
+   * Лучи и трещины гибели (базовый Boss) рисуются по dyingT. Пока кабан опрокидывается и грохается,
+   * их нет; потом они растут заново, к концу гибели — в полную силу. Время подменяется только на вызов.
+   */
+  override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
+    const d = this.dyingT;
+    if (d >= BO_ROLL0) this.dyingT = d < BO_ROLL1 ? 0 : Math.max(1, Math.round(((d - BO_ROLL1) * 110) / (110 - BO_ROLL1)));
+    super.renderFx(ctx, p, camX, camY);
+    this.dyingT = d;
+  }
   override lights(p: Play): void {
     if (this.dyingT >= 20) return;
     const ex = this.cx + this.facing * this.eyeX;
     const ey = this.y + this.h + this.eyeY;
     const c = this.phase === 3 ? '#ff4a2a' : this.color;
-    p.lightLayer.add(ex, ey, this.phase === 3 ? 18 : 12, c, this.windup > 0 ? 0.9 : 0.55, 0.1);
+    p.lightLayer.add(ex, ey, this.phase === 3 ? 20 : 16, c, this.windup > 0 ? 1 : 0.75, 0.1);
+    // тёплый отсвет на холке: в тёмном логове туша не тонет в лесу
+    p.lightLayer.add(this.cx + this.facing * 2, this.y + this.h - 26, 40, '#e0b078', 0.06, 0, false, true);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
@@ -480,7 +497,8 @@ export class Boar extends Boss {
       ctx.scale(1, sy);
       ctx.translate(0, -py);
     }
-    penAt(ctx, x + this.w / 2, y + this.h, f, this.white);
+    // в перевороте не мигаем белым: пусть видно, как туша валится
+    penAt(ctx, x + this.w / 2, y + this.h, f, dying && dT >= BO_ROLL0 && dT < BO_ROLL1 ? this.flashT > 0 : this.white);
 
     // ── дальние ноги
     this.leg(-17 + lean, sRF, lRF, sink, false, true);
@@ -522,7 +540,8 @@ export class Boar extends Boss {
       if (hash(bx * 13 + 1) < 0.4) D(X, bot - mh, BO_MUD2);
       if (hash(bx * 17 + 5) < 0.3) D(X, bot - mh + 2, BO_MUD2);
       R(X, bot - 1, 1, 1 + fr, BO_MUDW);
-      if ((bx & 1) === 0 || bx > -2) D(X, top, BO_RIM);
+      D(X, top, (bx & 1) === 0 || bx > -2 ? BO_RIM : BO_GRIZ);
+      if (bx > -22 && (bx + 1) % 3 !== 0) D(X, top + 1, BO_RIM2);
     }
     // шрам старой драки на лопатке; в третьей фазе он воспалён
     const sc = ph === 3 ? '#c8604a' : BO_SCAR;
@@ -575,7 +594,7 @@ export class Boar extends Boss {
         D(X, mline + jaw - 1, BO_OUT);
         if (hx === 28 && ph >= 2 && jaw > 0) D(X, mline + jaw + 3, '#f4f0e8'); // пена
       }
-      if ((hx & 1) === 1) D(X, top, BO_RIM);
+      if (hx < 30) D(X, top, (hx & 1) === 1 ? BO_RIM : BO_RIM2);
       if (hx === 19) ey = top + 5;
       if (hx === 28) jawTop = mline;
       if (hx === 32) {
@@ -918,6 +937,8 @@ export class Albasty extends Boss {
   private ragsReady = false;
   /** Только картинка: сколько ещё кадров морщится от удара. */
   private hurtT = 0;
+  /** Сглаженные силы для косм: тяжесть, веер, трепет, тяга назад, демпфирование. */
+  private readonly force = Float32Array.of(0.2, 0, 0.02, 0.04, 0.84);
 
   override update(p: Play): void {
     super.update(p);
@@ -1047,7 +1068,7 @@ export class Albasty extends Boss {
       gy = -0.04;
       fan = 0.06;
     }
-    let damp = 0.86;
+    let damp = 0.84;
     if (!dying && st === 4 && this.stateT >= 30) {
       // колья: из-под земли тянет вверх — космы встают ровным пламенем, без трепета
       gy = -0.11;
@@ -1071,6 +1092,19 @@ export class Albasty extends Boss {
       fl = 0.05;
     }
     if (this.phase === 3) fl *= 1.8;
+    // силы не прыгают: после замаха и удара космы плавно опадают, а не бьются «лапшой»
+    const F = this.force;
+    const kf = dying ? 0.3 : 0.12;
+    F[0] = F[0]! + (gy - F[0]!) * kf;
+    F[1] = F[1]! + (fan - F[1]!) * kf;
+    F[2] = F[2]! + (fl - F[2]!) * kf;
+    F[3] = F[3]! + (back - F[3]!) * kf;
+    F[4] = F[4]! + (damp - F[4]!) * kf;
+    gy = F[0]!;
+    fan = F[1]!;
+    fl = F[2]!;
+    back = F[3]!;
+    damp = F[4]!;
     const R0 = AL_TMP;
     // середина головы в мире: от неё расходится веер
     const c = Math.cos(this.tiltA);
@@ -1080,6 +1114,9 @@ export class Albasty extends Boss {
     const hcy = this.cy + hly * c;
     if (!this.locksReady) {
       this.locksReady = true;
+      // космы жёстче рукавов: изгиб на звено до ~11°, кольцами не завиваются
+      this.locks.bend = 1.99;
+      this.locks.iters = 3;
       for (let i = 0; i < AL_LOCKS; i++) {
         this.locks.seg[i] = i >= AL_BACK ? 2.4 : 3.4 + hash(i * 7 + 1) * 1.2;
         this.root(i, R0);

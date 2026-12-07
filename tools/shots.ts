@@ -1204,6 +1204,13 @@ const SHOTS: Shot[] = [
       await wait(p, 60);
     },
   },
+  // третий круг: космы после удара и после кольев, кабан в тёмном логове, финал без лучей поверх переворота
+  xduel('xboss3_albasty_afterhit', 't_heart', 'right', "b.onHit(p, 1, 1, 'melee'); st('', 10); b.onHit(p, 1, -1, 'melee');", -1, 6, 3, 10, 80),
+  xduel('xboss3_albasty_afterspikes', 't_heart', 'right', '', 4, 66, 3, 10, 80),
+  xduel('xboss3_boar_den', 't_den', 'left', '', 0, 40, 54, 14, 160),
+  xduel('xboss3_boar_roll', 't_den', 'left', 'b.die(p);', -1, 92),
+  xduel('xboss3_boar_landed', 't_den', 'left', 'b.die(p);', -1, 116),
+  xduel('xboss3_boar_glow', 't_den', 'left', 'b.die(p);', -1, 150),
 ];
 
 /** Полоса стража наливается после интро: кадры гоняются с отрисовкой каждого, как в игре. */
