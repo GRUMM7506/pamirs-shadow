@@ -1,4 +1,4 @@
-/** Процент прохождения: способности, стражи, улучшения, фрески, комнаты, амулеты. */
+/** Процент прохождения: способности, стражи, улучшения, фрески, комнаты, амулеты, тайники. */
 import { allRooms } from '../world/world';
 import { parseRoom } from '../world/room';
 import { AMULETS } from './amulets';
@@ -14,6 +14,16 @@ function countUpgrades(): number {
   return n;
 }
 
+let secretsTotal = -1;
+/** Тайники: найдено и всего. */
+export function secretsFound(s: SaveData): [number, number] {
+  if (secretsTotal < 0) {
+    secretsTotal = 0;
+    for (const r of allRooms()) for (const e of parseRoom(r).ents) if (e.type === 'secret') secretsTotal++;
+  }
+  return [Math.min(secretsTotal, s.collected.filter((k) => k.startsWith('secret:')).length), secretsTotal];
+}
+
 export const BOSS_IDS = ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard', 'shadow'] as const;
 export const ABILITY_COUNT = 7;
 
@@ -25,8 +35,9 @@ export function completion(s: SaveData): number {
     [BOSS_IDS.filter((b) => s.flags['boss:' + b]).length, BOSS_IDS.length, 25],
     [ups, Math.max(1, countUpgrades()), 20],
     [s.frescoes.length, FRESCO_IDS.length, 15],
-    [Math.min(s.visited.length, rooms), rooms, 10],
-    [s.amulets.length, AMULETS.length, 10],
+    [Math.min(s.visited.length, rooms), rooms, 8],
+    [s.amulets.length, AMULETS.length, 7],
+    [secretsFound(s)[0], Math.max(1, secretsFound(s)[1]), 5],
   ];
   let v = 0;
   for (const [a, b, w] of parts) v += (Math.min(a, b) / b) * w;

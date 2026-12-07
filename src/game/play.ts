@@ -30,9 +30,11 @@ import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
 import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
-import { rafikRoom, trueEnding } from './lore';
+import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
 import { checkAchievements } from '../ui/achievements';
 import { Npc } from './entities/npcs';
+import { ExitMark } from './entities/mech';
+import { roomInfos } from '../ui/worldmap';
 import { amuletOn } from './amulets';
 import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from './ghost';
 
@@ -120,6 +122,8 @@ export class Play implements Scene, PlayerHost {
   /** Держит ли герой свет чароға. */
   lighting = false;
   fakeAlpha = 1;
+  /** Песня у ворот уже помогла в этом бою. */
+  songSung = false;
   /** Колбэки сущностей (босс-арены, триггеры). */
   bossActive: Entity | null = null;
   lockedDoors = false;
@@ -274,6 +278,18 @@ export class Play implements Scene, PlayerHost {
       back = new Uint8Array(back.length);
       for (let i = 0; i < back.length; i++) back[i] = this.map.data[i] === T.SOLID ? 0 : 1;
     }
+    // уже разбитые стены остаются разбитыми
+    for (const k of this.save.collected) {
+      if (!k.startsWith(`wall:${id}:`)) continue;
+      const [bx, by] = k.slice(k.lastIndexOf(':') + 1).split(',').map(Number) as [number, number];
+      const stack: [number, number][] = [[bx, by]];
+      for (let n = 0; stack.length && n < 256; n++) {
+        const [x, y] = stack.pop()!;
+        if (this.map.get(x, y) !== T.BREAK) continue;
+        this.map.set(x, y, T.EMPTY);
+        stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+      }
+    }
     this.scenery = this.planScene(back);
     this.layers = bakeRoom(this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery);
     this.bg = getBackground(def.zone);
@@ -289,12 +305,22 @@ export class Play implements Scene, PlayerHost {
     this.parts.clear();
     this.roomTime = 0;
     this.fakeAlpha = 1;
+    this.songSung = false;
     for (const e of this.room.ents) {
+      // персонаж перебрался в другое место — тут его уже нет
+      if (e.type === 'npc' && npcPlace(this.save, String(e.id))) continue;
       const ent = spawnEntity(e, this);
       if (ent) this.ents.push(ent);
     }
+    for (const who of MOVERS) {
+      const at = npcPlace(this.save, who);
+      if (at && at.room === id) this.ents.push(new Npc(this, at.x, at.y, who));
+    }
     this.ents.push(...ngExtras(this));
     this.ents.push(...placeProps(this));
+    // вертикальные проходы в соседние комнаты помечены шевронами: дыра в полу — дорога, а не пропасть
+    if (!def.boss || this.save.flags['boss:' + def.boss])
+      for (const dr of roomInfos().get(id)?.doors ?? []) if (dr.side === 'u' || dr.side === 'd') this.ents.push(new ExitMark(this, dr.pos * this.map.pw, dr.side === 'd' ? 1 : -1));
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
       const sv = this.room.ents.find((e) => e.type === 'save');
@@ -443,7 +469,7 @@ export class Play implements Scene, PlayerHost {
   damage(n: number, fromX: number, ignoreInvuln = false): void {
     const p = this.player;
     if (this.deathT > 0 || this.respawnT > 0) return;
-    if (!ignoreInvuln && (p.invuln > 0 || p.state === 'dash')) return;
+    if (!ignoreInvuln && (p.invuln > 0 || p.state === 'dash' || p.pogoSafe > 0)) return;
     if (amuletOn(this, 'shell') && this.rng.chance(0.15)) n = 0;
     if (n > 0) this.hitsTaken++;
     this.cancelFocus();
@@ -586,7 +612,7 @@ export class Play implements Scene, PlayerHost {
       this.attackBuf = 0;
       let dir: AttackState['dir'] = 'side';
       if (inp.down('up')) dir = 'up';
-      else if (inp.down('down') && !p.onGround && this.has('pogo')) dir = 'down';
+      else if (inp.down('down') && !p.onGround) dir = 'down';
       const combo = dir === 'side' ? this.comboN % 3 : 0;
       this.attack = { t: 0, dir, combo, facing: p.facing, hit: new Set(), pogoDone: false, kind: 'normal' };
       this.attackCd = amuletOn(this, 'quick') ? 14 : 18;
@@ -629,7 +655,7 @@ export class Play implements Scene, PlayerHost {
       if (this.chargeT >= CHARGE_T && canAct && !this.attack) {
         let dir: AttackState['dir'] = 'side';
         if (inp.down('up')) dir = 'up';
-        else if (inp.down('down') && !p.onGround && this.has('pogo')) dir = 'down';
+        else if (inp.down('down') && !p.onGround) dir = 'down';
         this.attack = { t: 0, dir, combo: 2, facing: p.facing, hit: new Set(), pogoDone: false, kind: 'heavy' };
         this.attackCd = 24;
         this.attackBuf = 0;
@@ -670,7 +696,8 @@ export class Play implements Scene, PlayerHost {
       this.attack = null;
       return;
     }
-    if (a.t < 2 || a.t > 9) return;
+    // удар вниз бьёт с первого же кадра и дольше обычного: в падении нет времени на замах
+    if (a.dir === 'down' ? a.t > 13 : a.t < 2 || a.t > 9) return;
     const box = this.attackBox(a);
     let hitSomething = false;
     for (const e of this.ents) {
@@ -702,8 +729,8 @@ export class Play implements Scene, PlayerHost {
         if (e.solidHit) sound.sfx('clink');
       }
     }
-    // пого от шипов
-    if (a.dir === 'down' && !a.pogoDone && this.map.touches(box.x, box.y, box.w, box.h, T.SPIKE)) {
+    // отскок от шипов — умение из святилища; сам удар вниз и отскок от врагов есть с самого начала
+    if (a.dir === 'down' && !a.pogoDone && this.has('pogo') && this.map.touches(box.x, box.y, box.w, box.h, T.SPIKE)) {
       hitSomething = true;
       sound.sfx('clink');
     }
@@ -720,6 +747,9 @@ export class Play implements Scene, PlayerHost {
       if (a.dir === 'down' && !a.pogoDone) {
         a.pogoDone = true;
         p.pogo();
+        // отскочил — следующий удар вниз готов почти сразу, а враг под ногами не ранит касанием
+        this.attackCd = Math.min(this.attackCd, 10);
+        p.pogoSafe = 12;
         this.event('pogo', p.cx, p.bottom);
       } else if (a.dir === 'side' && a.kind !== 'thrust') p.recoil = -a.facing * (a.kind === 'heavy' ? 2 : 1.2);
     }
@@ -1010,17 +1040,25 @@ export class Play implements Scene, PlayerHost {
     }
     if (this.roomTime % 30 === 0) this.ents = this.ents.filter((e) => !e.dead);
     sound.intensity(this.bossActive ? 1 : this.enemiesNear > 0 ? 0.6 : 0);
+    // последняя схватка: если песня собрана, за воротами её поют — один раз свет возвращает силы
+    const boss = this.bossActive as unknown as { bossId?: string; hp: number; maxHp: number } | null;
+    if (boss && boss.bossId === 'shadow' && !this.songSung && !this.rush && this.save.flags['song:all'] && boss.hp > 0 && boss.hp <= boss.maxHp / 2 && this.hp > 0) {
+      this.songSung = true;
+      this.heal(3);
+      this.gainLight(99);
+      this.toastMsg('За воротами запели. Свет вернулся.', '#ffd46b');
+      this.ring(p.cx, p.cy, 60, '#ffd46b', 40);
+      this.flash = 8;
+      this.flashColor = '#ffe9a8';
+      sound.sfx('upgrade');
+    }
 
     // фальшивые стены тают, если герой внутри
     if (this.layers.fake) {
       const inside = this.map.touches(p.x, p.y, p.body.w, p.body.h, T.FAKE);
       if (inside && this.fakeAlpha === 1) {
-        sound.sfx('secret');
-        const key = `secret:${this.def.id}`;
-        if (!this.save.collected.includes(key)) {
-          this.save.collected.push(key);
-          this.toastMsg('Тайный проход!', '#ffd46b');
-        }
+        // сам тайник засчитает SecretZone внутри; здесь — только звук тающей стены
+        sound.sfx('secret', 1.2, 0.5);
       }
       this.fakeAlpha += ((inside ? 0.15 : 1) - this.fakeAlpha) * 0.15;
       if (inside) this.fakeAlpha = Math.min(this.fakeAlpha, 0.99);
@@ -1315,12 +1353,12 @@ export class Play implements Scene, PlayerHost {
     ctx.globalAlpha = 1;
     // слэш
     const atk = this.attack;
-    if (atk && atk.t >= 2 && atk.t < 10) this.renderSlash(ctx, atk, camX, camY);
+    if (atk && atk.t >= (atk.dir === 'down' ? 1 : 2) && atk.t < 10) this.renderSlash(ctx, atk, camX, camY);
   }
 
   private renderSlash(ctx: CanvasRenderingContext2D, atk: AttackState, camX: number, camY: number): void {
     const box = this.attackBox(atk);
-    const k = (atk.t - 2) / 8;
+    const k = Math.max(0, (atk.t - (atk.dir === 'down' ? 1 : 2)) / 8);
     const cx = box.x + box.w / 2 - camX;
     const cy = box.y + box.h / 2 - camY;
     ctx.save();

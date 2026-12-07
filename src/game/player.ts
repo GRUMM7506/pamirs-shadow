@@ -79,7 +79,16 @@ export class Player {
   /** Отдача от удара по горизонтали. */
   recoil = 0;
   dropT = 0;
+  /** Сколько кадров держим «вниз», стоя на настиле. */
+  dropHold = 0;
   platformDx = 0;
+  /** «Койот» стены: кадры после отрыва и сторона последней стены. */
+  wallGrace = 0;
+  wallLast = 0;
+  /** Гарантированный подъём после прыжка от стены. */
+  wallRise = 0;
+  /** После отскока от врага короткое время касание не ранит (ставит Play). */
+  pogoSafe = 0;
 
   get x(): number {
     return this.body.x;
@@ -119,6 +128,8 @@ export class Player {
     if (this.invuln > 0) this.invuln--;
     if (this.dashCd > 0) this.dashCd--;
     if (this.wallLock > 0) this.wallLock--;
+    if (this.wallRise > 0) this.wallRise--;
+    if (this.pogoSafe > 0) this.pogoSafe--;
     if (this.attackLock > 0) this.attackLock--;
     if (this.dropT > 0) this.dropT--;
     this.squashX += (1 - this.squashX) * 0.2;
@@ -274,6 +285,11 @@ export class Player {
       if (map.solidRect(b.x - 2, b.y + 4, 2, b.h - 8)) this.wallDir = -1;
       else if (map.solidRect(b.x + b.w, b.y + 4, 2, b.h - 8)) this.wallDir = 1;
     }
+    if (this.wallDir !== 0) {
+      this.wallGrace = MOVE.wallCoyote;
+      this.wallLast = this.wallDir;
+    } else if (this.onGround || !h.has('wall')) this.wallGrace = 0;
+    else if (this.wallGrace > 0) this.wallGrace--;
     const sliding = this.wallDir !== 0 && b.vy > 0 && (ix === this.wallDir || this.wallStick > 0);
     if (sliding) {
       if (ix === this.wallDir) this.wallStick = MOVE.wallStickFrames;
@@ -303,16 +319,24 @@ export class Player {
         this.squashY = 1.3;
         b.vx += this.platformDx;
         h.event('jump', this.cx, this.bottom);
-      } else if (this.wallDir !== 0) {
+      } else if (this.wallDir !== 0 || this.wallGrace > 0) {
+        // стена рядом или только что отпустили («койот» стены)
+        const wd = this.wallDir !== 0 ? this.wallDir : this.wallLast;
+        // держишь к стене — лезешь вдоль неё: слабый отскок, герой сам вернётся к той же стене
+        const hop = ix === wd;
         b.vy = -MOVE.wallJumpVy;
-        b.vx = -this.wallDir * MOVE.wallJumpVx;
-        this.facing = -this.wallDir;
-        this.wallLock = MOVE.wallJumpLock;
+        b.vx = -wd * (hop ? MOVE.wallHopVx : MOVE.wallJumpVx);
+        this.facing = -wd;
+        this.wallLock = hop ? MOVE.wallHopLock : MOVE.wallJumpLock;
+        this.wallRise = MOVE.wallMinRise;
+        this.wallGrace = 0;
+        this.wallStick = 0;
+        this.doubleAvail = true;
         this.jumpBuf = 0;
         this.jumpHeld = true;
         this.squashX = 0.8;
         this.squashY = 1.25;
-        h.event('walljump', this.wallDir > 0 ? b.x + b.w : b.x, this.cy, -this.wallDir);
+        h.event('walljump', wd > 0 ? b.x + b.w : b.x, this.cy, -wd);
       } else if (h.has('double') && this.doubleAvail) {
         b.vy = -MOVE.doubleJumpVel;
         this.doubleAvail = false;
@@ -323,14 +347,19 @@ export class Player {
         h.event('djump', this.cx, this.bottom);
       }
     }
-    // сброс сквозь платформу
-    if (this.jumpBuf > 0 && inp.down('down') && this.onGround && this.standingOnOneWay(h)) {
+    // сброс сквозь платформу: вниз + прыжок или просто подержать «вниз» (нажатое уже стоя на настиле)
+    const onPlank = this.onGround && inp.down('down') && this.standingOnOneWay(h);
+    if (!onPlank) this.dropHold = 0;
+    else if (inp.pressed('down')) this.dropHold = 1;
+    else if (this.dropHold > 0) this.dropHold++;
+    if (onPlank && (this.jumpBuf > 0 || this.dropHold >= MOVE.dropHoldFrames)) {
       this.dropT = 10;
       this.jumpBuf = 0;
+      this.dropHold = 0;
       b.y += 1;
     }
     // переменная высота
-    if (this.jumpHeld && b.vy < -1 && !inp.down('jump')) {
+    if (this.jumpHeld && b.vy < -1 && !inp.down('jump') && this.wallRise <= 0) {
       b.vy *= MOVE.jumpCut;
       this.jumpHeld = false;
     }

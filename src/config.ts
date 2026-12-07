@@ -8,10 +8,10 @@ export const DT = 1000 / FPS;
 
 /** Константы движения героя. Подобраны по ощущению, итог записан в DECISIONS.md. */
 export const MOVE = {
-  runMax: 2.1,
+  runMax: 2.3,
   runAccel: 0.32,
   runDecel: 0.42,
-  airAccel: 0.22,
+  airAccel: 0.26,
   airDecel: 0.1,
   iceAccel: 0.06,
   iceDecel: 0.025,
@@ -27,10 +27,12 @@ export const MOVE = {
   doubleJumpVel: 5.0,
 
   coyoteFrames: 6,
+  /** Подержать «вниз» на настиле столько кадров — спрыгнуть сквозь него (без прыжка). */
+  dropHoldFrames: 14,
   jumpBufferFrames: 6,
 
   dashSpeed: 5.6,
-  dashFrames: 10,
+  dashFrames: 11,
   dashCooldown: 18,
   dashEndSpeed: 2.4,
 
@@ -39,6 +41,13 @@ export const MOVE = {
   wallJumpVy: 5.3,
   wallJumpLock: 7,
   wallStickFrames: 5,
+  /** Прыжок «вдоль стены» (держишь к стене): слабый отскок — герой сам возвращается к той же стене. */
+  wallHopVx: 1.5,
+  wallHopLock: 4,
+  /** Сколько кадров после отрыва от стены ещё можно оттолкнуться. */
+  wallCoyote: 6,
+  /** Прыжок от стены не обрезается отпусканием кнопки первые N кадров: короткий тап тоже поднимает. */
+  wallMinRise: 16,
 
   pogoVel: 5.2,
   knockbackVx: 3,

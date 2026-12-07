@@ -6,7 +6,7 @@ import type { Play } from './play';
 import type { Ability } from './player';
 import { ENEMY_TYPES } from './entities/enemies';
 import { Anchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
-import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner } from './entities/mech';
+import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, SecretZone } from './entities/mech';
 import { spawnExtra } from './spawnextra';
 import { isSolid } from '../engine/tilemap';
 
@@ -40,7 +40,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'crystal':
       return new Crystal(x, y);
     case 'sign':
-      return new Sign(x, y, str(def.text, '...'), def.wall === true);
+      return new Sign(x, y, str(def.text, '...'), def.wall === true, (def.dir as 'down' | 'up' | 'left' | 'right' | undefined) ?? null);
     case 'enemy': {
       const C = ENEMY_TYPES[ngKind(p, str(def.kind, 'crawler'), x, y)];
       return C ? new C(p, x, y) : null;
@@ -59,6 +59,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90));
     case 'platform':
       return new MovingPlatform(p, x, y, num(def.w, 3), num(def.dx, 0), num(def.dy, 0), num(def.period, 240));
+    case 'secret':
+      return new SecretZone(p, x, y, num(def.w, 2), num(def.h, 2));
     case 'hint':
       return new HintZone(x, y, num(def.w, 2), num(def.h, 3), str(def.text, ''), (def.need as string) ?? null);
     case 'lightbolt':

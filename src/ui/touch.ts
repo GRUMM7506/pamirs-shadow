@@ -155,10 +155,12 @@ export class TouchControls {
       const dx = s.x - s.ox;
       const dy = s.y - s.oy;
       const dead = 7;
-      if (dx < -dead) m |= BIT.left;
-      if (dx > dead) m |= BIT.right;
-      if (dy < -dead * 1.6) m |= BIT.up;
-      if (dy > dead * 1.6) m |= BIT.down;
+      // сектора: «вверх/вниз» — только когда палец заметно ушёл по вертикали (иначе при беге
+      // случайно срабатывали удар вверх и спрыгивание с настила), «влево/вправо» — не при чистой вертикали
+      const ax = Math.abs(dx);
+      const ay = Math.abs(dy);
+      if (ax > dead && ax > ay * 0.45) m |= dx < 0 ? BIT.left : BIT.right;
+      if (ay > dead * 1.6 && ay > ax * 0.6) m |= dy < 0 ? BIT.up : BIT.down;
     }
     const inp = this.game.input;
     inp.latchBits(m & ~inp.touchMask);

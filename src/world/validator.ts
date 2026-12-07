@@ -216,6 +216,8 @@ export function templatesFor(ab: Set<Ability>): Record<StartKind, Template[]> {
       list.push(record(ab, kind, () => toward, 90, 'slide'));
       // отпустить
       list.push(record(ab, kind, () => away, 90, 'release'));
+      // «вдоль стены»: держим к стене и прыгаем — слабый отскок, возврат к той же стене
+      list.push(record(ab, kind, () => mask('jump') | toward, 90, 'hop'));
       // прыжки от стены: от стены, потом снова к стене через k кадров
       for (const k of [99, 5, 9, 14]) {
         list.push(record(ab, kind, (f) => (f < 2 ? mask('jump') : f < 99 ? mask('jump') : 0) | (f < k ? away : toward), 90, `wj${k}`));
@@ -417,6 +419,8 @@ export function validateWorld(rooms: readonly RoomDef[], opts: { start?: string;
       if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss) });
       if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc')
         collectibles.push({ room: ri, x: e.x, y: e.y, what: `${e.type}@${r.def.id}` });
+      // тайник должен быть достижим: проверяем середину его пола
+      if (e.type === 'secret') collectibles.push({ room: ri, x: e.x + Math.floor(Number(e.w ?? 2) / 2), y: e.y + Number(e.h ?? 2) - 1, what: `secret@${r.def.id}` });
       if (e.type === 'save') saves.push({ room: ri, x: e.x, y: e.y });
     }
   });

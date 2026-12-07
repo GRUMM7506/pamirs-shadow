@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { allRooms } from '../src/world/world';
 import { parseRoom } from '../src/world/room';
-import { FRESCO_IDS, FRESCOES, NPCS, rafikRoom, trueEnding } from '../src/game/lore';
+import { FRESCO_IDS, FRESCOES, MOVERS, NPCS, npcPlace, rafikRoom, SONG, songCount, trueEnding } from '../src/game/lore';
+import { T } from '../src/engine/tilemap';
 import { newSave } from '../src/game/save';
-import { BOSS_IDS, completion } from '../src/game/completion';
+import { BOSS_IDS, completion, secretsFound } from '../src/game/completion';
 import { ABILITIES } from '../src/game/player';
 import { AMULETS } from '../src/game/amulets';
 
@@ -60,8 +61,60 @@ describe('лор', () => {
     s.frescoes = [...FRESCO_IDS];
     s.visited = allRooms().map((r) => r.id);
     s.amulets = AMULETS.map((a) => a.id);
-    s.collected = ents.filter((e) => e.type === 'heart' || e.type === 'vessel').map((e) => `${e.type}:${e.room}:${e.x},${e.y}`);
+    s.collected = ents.filter((e) => e.type === 'heart' || e.type === 'vessel' || e.type === 'secret').map((e) => `${e.type}:${e.room}:${e.x},${e.y}`);
     expect(s.collected.length).toBeGreaterThan(0);
     expect(completion(s)).toBe(100);
+  });
+  it('песня: семь строк, каждую дарит свой персонаж', () => {
+    expect(SONG.length).toBe(7);
+    for (const l of SONG) {
+      const gifts = NPCS[l.who]!.talks.filter((t) => t.gift?.song === l.id);
+      expect(gifts.length, l.id).toBe(1);
+      // строка звучит в самой реплике
+      expect(gifts[0]!.lines.some(([, text]) => text.includes(l.line.replace(/\.$/, ''))), l.id).toBe(true);
+    }
+    const s = newSave();
+    expect(songCount(s)).toBe(0);
+    for (const l of SONG) s.flags['song:' + l.id] = 1;
+    expect(songCount(s)).toBe(7);
+  });
+  it('реплики «после победы» не звучат до победы', () => {
+    const s = newSave();
+    const fits = (id: string, talk: string): boolean => NPCS[id]!.talks.find((t) => t.id === talk)!.when(s);
+    expect(fits('baliqchi', 'f2')).toBe(false);
+    expect(fits('kampir', 'k2')).toBe(false);
+    expect(fits('sogdian', 's2')).toBe(false);
+    expect(fits('astronom', 'o2')).toBe(false);
+    s.flags['boss:dev'] = 1;
+    expect(fits('baliqchi', 'f2')).toBe(true);
+  });
+  it('герои переезжают по сюжету — и встают на твёрдый пол', () => {
+    const s = newSave();
+    for (const who of MOVERS) expect(npcPlace(s, who), who).toBeNull();
+    for (const b of BOSS_IDS) if (b !== 'shadow') s.flags['boss:' + b] = 1;
+    expect(rafikRoom(s)).toBe('h_gate');
+    const taken = new Map<string, number[]>();
+    for (const who of MOVERS) {
+      const at = npcPlace(s, who)!;
+      expect(at, who).not.toBeNull();
+      const room = allRooms().find((r) => r.id === at.room)!;
+      expect(room, at.room).toBeDefined();
+      const m = parseRoom(room).map;
+      expect(m.get(at.x, at.y), who).toBe(T.EMPTY);
+      expect([T.SOLID, T.ONEWAY]).toContain(m.get(at.x, at.y + 1));
+      // не вплотную к другому персонажу или чайхане
+      const others = [...(taken.get(at.room) ?? []), ...parseRoom(room).ents.filter((e) => e.type === 'npc' && !MOVERS.includes(String(e.id))).map((e) => e.x)];
+      for (const x of others) expect(Math.abs(x - at.x), who).toBeGreaterThanOrEqual(3);
+      taken.set(at.room, [...(taken.get(at.room) ?? []), at.x]);
+    }
+  });
+  it('тайники: девять, у каждого своя комната', () => {
+    const list = ents.filter((e) => e.type === 'secret');
+    expect(list.length).toBe(9);
+    expect(new Set(list.map((e) => e.room)).size).toBe(9);
+    const s = newSave();
+    expect(secretsFound(s)).toEqual([0, 9]);
+    s.collected.push(`secret:${list[0]!.room}:${list[0]!.x},${list[0]!.y}`);
+    expect(secretsFound(s)).toEqual([1, 9]);
   });
 });

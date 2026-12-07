@@ -128,3 +128,81 @@ describe('Физика прыжка', () => {
     expect(Math.abs(p.x - x0)).toBeLessThan(2);
   });
 });
+
+describe('Цепкие руки и настил', () => {
+  /** Колодец: стена слева, пол внизу. */
+  function well(gap: number): { p: Player; h: TestHost; y0: number } {
+    const H = 60;
+    const rows: string[] = [];
+    for (let y = 0; y < H; y++) rows.push(y >= H - 2 ? '#'.repeat(30) : '#'.repeat(10) + '.'.repeat(gap) + (gap < 20 ? '#'.repeat(20 - gap) : ''));
+    const h = new TestHost(mapFrom(rows), ['wall']);
+    const p = new Player();
+    p.place(10 * 16, (H - 2) * 16 - MOVE.hitboxH);
+    run(p, h, 3, () => 0);
+    return { p, h, y0: p.y };
+  }
+  it('по одной стене можно лезть короткими нажатиями прыжка', () => {
+    for (const every of [10, 14, 18, 24]) {
+      const { p, h, y0 } = well(20);
+      // держим «к стене» и тапаем прыжок по 3 кадра
+      const top = apex(p, h, 240, (f) => mask('left') | (f % every < 3 ? mask('jump') : 0));
+      expect((y0 - top) / 16, `тап каждые ${every}`).toBeGreaterThan(12);
+    }
+  });
+  it('в узкой шахте работает зигзаг от стены к стене', () => {
+    const { p, h, y0 } = well(4);
+    let dir = -1;
+    let hold = 0;
+    const top = apex(p, h, 300, (f) => {
+      let m = dir > 0 ? mask('right') : mask('left');
+      if (f === 1) return m | mask('jump');
+      if (hold > 0) {
+        hold--;
+        return m | mask('jump');
+      }
+      if (p.wallDir !== 0 && !p.onGround) {
+        dir = -p.wallDir;
+        m = (dir > 0 ? mask('right') : mask('left')) | mask('jump');
+        hold = 5;
+      }
+      return m;
+    });
+    expect((y0 - top) / 16).toBeGreaterThan(12);
+  });
+  it('«койот» стены: прыжок через пару кадров после отрыва всё ещё от стены', () => {
+    const { p, h } = well(20);
+    run(p, h, 20, (f) => mask('left') | (f < 12 ? mask('jump') : 0)); // прыгнули у стены
+    run(p, h, 12, () => mask('left')); // висим на стене
+    expect(p.wallDir).toBe(-1);
+    run(p, h, 3, () => mask('right')); // отпустили стену
+    const vy0 = p.body.vy;
+    run(p, h, 1, () => mask('right', 'jump'));
+    expect(p.body.vy).toBeLessThan(vy0 - 3);
+    expect(p.body.vx).toBeGreaterThan(1.5);
+  });
+  it('сквозь настил: подержать «вниз» — и герой спрыгивает', () => {
+    const rows: string[] = [];
+    for (let y = 0; y < 20; y++) rows.push(y === 10 ? '....======....' : y >= 18 ? '#'.repeat(14) : '.'.repeat(14));
+    const h = new TestHost(mapFrom(rows), []);
+    const p = new Player();
+    p.place(6 * 16, 10 * 16 - MOVE.hitboxH);
+    run(p, h, 5, () => 0);
+    expect(p.onGround).toBe(true);
+    const y0 = p.y;
+    run(p, h, MOVE.dropHoldFrames - 4, () => mask('down'));
+    expect(p.y).toBe(y0); // ещё стоит
+    run(p, h, 20, () => mask('down'));
+    expect(p.y).toBeGreaterThan(y0 + 16);
+  });
+  it('приземлился с зажатым «вниз» (после удара вниз) — сквозь настил не проваливается', () => {
+    const rows: string[] = [];
+    for (let y = 0; y < 20; y++) rows.push(y === 10 ? '....======....' : y >= 18 ? '#'.repeat(14) : '.'.repeat(14));
+    const h = new TestHost(mapFrom(rows), []);
+    const p = new Player();
+    p.place(6 * 16, 7 * 16);
+    run(p, h, 60, () => mask('down'));
+    expect(p.onGround).toBe(true);
+    expect(p.bottom).toBe(10 * 16);
+  });
+});
+

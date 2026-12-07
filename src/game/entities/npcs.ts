@@ -7,7 +7,7 @@ import { drawText, wrapText } from '../../gfx/font';
 import { sound } from '../../audio/sound';
 import { Entity } from '../entity';
 import type { Play } from '../play';
-import { FRESCOES, NPCS, type FrescoDef, type Gift, type NpcDef, type Talk } from '../lore';
+import { FRESCOES, NPCS, SONG, songCount, type FrescoDef, type Gift, type NpcDef, type Talk } from '../lore';
 import { prompt } from './items';
 import { drawFrame, UI } from '../../ui/frame';
 import type { Modal } from '../../ui/modal';
@@ -109,7 +109,7 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   const n = (s.flags['idle:' + id] ?? 0) + 1;
   s.flags['idle:' + id] = n;
   const line = d.idle[n % Math.max(1, d.idle.length)] ?? '...';
-  return { lines: [[id, line]], key: null };
+  return { lines: [[id, line]], gift: d.idleGift?.(s), key: null };
 }
 
 export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): void {
@@ -130,6 +130,28 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
     sound.sfx('chest');
   }
   if (g.flag) p.save.flags[g.flag] = 1;
+  if (g.heal) {
+    p.heal(99);
+    p.parts.burst(x, y, 18, '#ff9ab8', 1.6, p.rng, 40, 0, 1, PK.GLOW);
+    if (!g.coins && !g.song) p.toastMsg('Накормили: здоровье полное', '#ff9ab8');
+    sound.sfx('healed');
+  }
+  if (g.song && !p.save.flags['song:' + g.song]) {
+    p.save.flags['song:' + g.song] = 1;
+    const n = songCount(p.save);
+    if (n >= SONG.length && !p.save.flags['song:all']) {
+      // песня собрана: её споют у ворот — сердце в подарок и подмога в последнем бою
+      p.save.flags['song:all'] = 1;
+      p.save.maxHp += 1;
+      p.heal(99);
+      p.toastMsg('Песня собрана! +1 сердце', '#ffd46b');
+      sound.sfx('upgrade');
+    } else {
+      p.toastMsg(`Строка песни: ${n} из ${SONG.length}`, '#ffd46b');
+      sound.sfx('chest');
+    }
+    p.ring(x, y, 34, '#ffd46b', 24);
+  }
   p.autosave();
 }
 

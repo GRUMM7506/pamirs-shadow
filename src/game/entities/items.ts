@@ -25,6 +25,20 @@ export function prompt(ctx: CanvasRenderingContext2D, p: Play, x: number, y: num
   drawText(ctx, label, x, y, { align: 'center', color: '#ffe9a8', shadow: null });
 }
 
+/** Стрелка-указатель 7×8, по умолчанию смотрит вниз. */
+const ARROW = ['..###..', '..###..', '..###..', '..###..', '#######', '.#####.', '..###..', '...#...'];
+function drawArrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, dir: 'down' | 'up' | 'left' | 'right'): void {
+  for (let r = 0; r < ARROW.length; r++)
+    for (let c = 0; c < 7; c++) {
+      if (ARROW[r]![c] !== '#') continue;
+      const u = c - 3;
+      const v = r - 4;
+      const dx = dir === 'down' || dir === 'up' ? u : dir === 'right' ? v : -v - 1;
+      const dy = dir === 'down' ? v : dir === 'up' ? -v - 1 : u;
+      ctx.fillRect(cx + dx, cy + dy, 1, 1);
+    }
+}
+
 // ─────────── Чайхана (точка сохранения) ───────────
 const chaiCache = new Map<string, HTMLCanvasElement>();
 function chaykhanaArt(accent: string): HTMLCanvasElement {
@@ -322,7 +336,7 @@ export class Upgrade extends Entity {
 
 export const ABILITY_INFO: Record<Ability, { name: string; hint: string; action: string }> = {
   dash: { name: 'Рывок', hint: 'Резкий рывок вперёд. Работает и в прыжке.', action: 'dash' },
-  pogo: { name: 'Удар вниз', hint: 'В прыжке: вниз + удар. Отскок от врагов и шипов.', action: 'attack' },
+  pogo: { name: 'Звонкий клинок', hint: 'Удар вниз теперь отскакивает и от шипов.', action: 'attack' },
   wall: { name: 'Цепкие руки', hint: 'Прижмись к стене — скользишь. Прыжок — отталкиваешься.', action: 'jump' },
   swim: { name: 'Дыхание озера', hint: 'Плавай и ныряй. Следи за воздухом.', action: 'jump' },
   light: { name: 'Свет чароға', hint: 'Держи — чароғ светит ярко и будит механизмы.', action: 'light' },
@@ -441,6 +455,8 @@ export class Sign extends Entity {
     ty: number,
     readonly text: string,
     readonly wall: boolean,
+    /** Указатель: стрелка над табличкой видна издалека. */
+    readonly dir: 'down' | 'up' | 'left' | 'right' | null = null,
   ) {
     super();
     this.w = 14;
@@ -453,7 +469,7 @@ export class Sign extends Entity {
     const near = Math.abs(p.player.cx - this.cx) < 30 && Math.abs(p.player.cy - this.cy) < 30;
     this.show += ((near ? 1 : 0) - this.show) * 0.15;
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     if (this.wall) {
       // процарапанная надпись
       ctx.fillStyle = rgba('#f4ecd8', 0.35);
@@ -461,6 +477,20 @@ export class Sign extends Entity {
       ctx.fillRect(x + 3, y + 8, 9, 1);
       ctx.fillRect(x + 2, y + 11, 7, 1);
     } else drawSprite(ctx, 'sign', x + 7, y + 16);
+    if (this.dir && this.show < 0.6) {
+      // стрелка покачивается в свою сторону; рядом с табличкой уступает место тексту
+      const bob = Math.round(Math.sin(p.time * 0.1) * 2);
+      const vert = this.dir === 'down' || this.dir === 'up';
+      const sgn = this.dir === 'down' || this.dir === 'right' ? 1 : -1;
+      const ax = Math.round(x + 7 + (vert ? 0 : sgn * bob));
+      const ay = Math.round(y - 10 + (vert ? sgn * bob : 0));
+      ctx.globalAlpha = 1 - this.show / 0.6;
+      ctx.fillStyle = 'rgba(12,6,22,0.9)';
+      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) drawArrow(ctx, ax + ox, ay + oy, this.dir);
+      ctx.fillStyle = '#ffd46b';
+      drawArrow(ctx, ax, ay, this.dir);
+      ctx.globalAlpha = 1;
+    }
     if (this.show > 0.05) {
       ctx.globalAlpha = this.show;
       const w = Math.max(...this.lines.map((l) => textWidth(l))) + 10;

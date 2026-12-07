@@ -1,19 +1,29 @@
 /** Отрисовка карты мира: комнаты, проходы, маркеры. Общая для экрана карты и мини-карты. */
 import { T } from '../engine/tilemap';
 import type { Play } from '../game/play';
-import { parseRoom, type RoomDef } from '../world/room';
-import { allRooms } from '../world/world';
+import { CELL_H, CELL_W, parseRoom, type RoomDef } from '../world/room';
+import { allRooms, roomAtCell } from '../world/world';
 import { ZONES } from '../world/zones';
+
+export interface Door {
+  side: 'l' | 'r' | 'u' | 'd';
+  /** Центр прохода вдоль стороны комнаты, доля 0..1. */
+  pos: number;
+  /** Комната за проходом. */
+  to: string;
+}
 
 export interface RoomInfo {
   def: RoomDef;
-  /** Проходы: сторона, номер клетки вдоль стороны. */
-  doors: { side: 'l' | 'r' | 'u' | 'd'; cell: number }[];
+  /** Проходы в соседние комнаты (ломкие и ложные стены — не проходы: секреты карта не выдаёт). */
+  doors: Door[];
   save: boolean;
   merchant: boolean;
   npc: boolean;
   shrine: boolean;
   fresco: string[];
+  /** Ключи тайников комнаты (как в save.collected). */
+  secrets: string[];
 }
 
 let infos: Map<string, RoomInfo> | null = null;
@@ -23,30 +33,40 @@ export function roomInfos(): Map<string, RoomInfo> {
   for (const def of allRooms()) {
     const pr = parseRoom(def);
     const m = pr.map;
-    const cw = m.w / def.w;
-    const ch = m.h / def.h;
-    const open = (x: number, y: number): boolean => m.data[y * m.w + x] !== T.SOLID;
-    const doors: RoomInfo['doors'] = [];
-    for (let c = 0; c < def.h; c++) {
-      let l = false;
-      let r = false;
-      for (let y = c * ch; y < (c + 1) * ch; y++) {
-        if (open(0, y)) l = true;
-        if (open(m.w - 1, y)) r = true;
+    const open = (x: number, y: number): boolean => {
+      const t = m.data[y * m.w + x];
+      return t !== T.SOLID && t !== T.ICE && t !== T.SPIKE && t !== T.BREAK && t !== T.FAKE;
+    };
+    const doors: Door[] = [];
+    /** Отрезки открытых тайлов вдоль стороны → проходы. */
+    const scan = (n: number, isOpen: (i: number) => boolean, add: (mid: number) => void): void => {
+      let s0 = -1;
+      for (let i = 0; i <= n; i++) {
+        const o = i < n && isOpen(i);
+        if (o && s0 < 0) s0 = i;
+        if (!o && s0 >= 0) {
+          add((s0 + i) / 2);
+          s0 = -1;
+        }
       }
-      if (l) doors.push({ side: 'l', cell: c });
-      if (r) doors.push({ side: 'r', cell: c });
-    }
-    for (let c = 0; c < def.w; c++) {
-      let u = false;
-      let d = false;
-      for (let x = c * cw; x < (c + 1) * cw; x++) {
-        if (open(x, 0)) u = true;
-        if (open(x, m.h - 1)) d = true;
-      }
-      if (u) doors.push({ side: 'u', cell: c });
-      if (d) doors.push({ side: 'd', cell: c });
-    }
+    };
+    const side = (sd: Door['side']): void => {
+      const horiz = sd === 'l' || sd === 'r';
+      scan(
+        horiz ? m.h : m.w,
+        (i) => (horiz ? open(sd === 'l' ? 0 : m.w - 1, i) : open(i, sd === 'u' ? 0 : m.h - 1)),
+        (mid) => {
+          const n = horiz
+            ? roomAtCell(sd === 'l' ? def.x - 1 : def.x + def.w, def.y + Math.floor(mid / CELL_H))
+            : roomAtCell(def.x + Math.floor(mid / CELL_W), sd === 'u' ? def.y - 1 : def.y + def.h);
+          if (n) doors.push({ side: sd, pos: mid / (horiz ? m.h : m.w), to: n.id });
+        },
+      );
+    };
+    side('l');
+    side('r');
+    side('u');
+    side('d');
     infos.set(def.id, {
       def,
       doors,
@@ -55,6 +75,7 @@ export function roomInfos(): Map<string, RoomInfo> {
       npc: pr.ents.some((e) => e.type === 'npc'),
       shrine: pr.ents.some((e) => e.type === 'shrine'),
       fresco: pr.ents.filter((e) => e.type === 'fresco').map((e) => String(e.id)),
+      secrets: pr.ents.filter((e) => e.type === 'secret').map((e) => `secret:${def.id}:${e.x},${e.y}`),
     });
   }
   return infos;
@@ -82,40 +103,73 @@ export function known(p: Play, def: RoomDef): Known {
   return null;
 }
 
+/** Цвета проходов на карте (они же в легенде). */
+export const MAP_DOOR = '#fff3c4';
+export const MAP_NEW = '#7dffb0';
+
 /**
  * Нарисовать карту. ox/oy — экранная позиция клетки (0,0) мира, cw/ch — размер клетки в пикселях.
- * Возвращает экранные координаты центра текущей комнаты.
+ * Между комнатами — тёмный зазор в 2 px; проходы — светлые перемычки через него, ровно там, где они в комнате.
+ * Выход туда, где герой ещё не был, мигает зелёным.
  */
 export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy: number, cw: number, ch: number, t: number, markers: boolean): void {
   const cur = p.def.id;
-  for (const info of roomInfos().values()) {
+  const all = roomInfos();
+  for (const info of all.values()) {
     const d = info.def;
     const k = known(p, d);
     if (!k) continue;
     const z = ZONES[d.zone];
-    const x = Math.round(ox + d.x * cw);
-    const y = Math.round(oy + d.y * ch);
-    const w = d.w * cw - 1;
-    const h = d.h * ch - 1;
-    ctx.fillStyle = k === 'visited' ? mixA(z.accent, 0.28) : 'rgba(120,100,150,0.12)';
+    const x = Math.round(ox + d.x * cw) + 1;
+    const y = Math.round(oy + d.y * ch) + 1;
+    const w = d.w * cw - 2;
+    const h = d.h * ch - 2;
+    ctx.fillStyle = k === 'visited' ? mixA(z.accent, cur === d.id ? 0.42 : 0.28) : 'rgba(120,100,150,0.12)';
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = k === 'visited' ? z.accent : 'rgba(160,140,190,0.4)';
+    ctx.fillStyle = k === 'visited' ? (cur === d.id ? '#ffffff' : z.accent) : 'rgba(160,140,190,0.4)';
     // рамка
     ctx.fillRect(x, y, w, 1);
     ctx.fillRect(x, y + h - 1, w, 1);
     ctx.fillRect(x, y, 1, h);
     ctx.fillRect(x + w - 1, y, 1, h);
-    // проходы — разрывы рамки
-    ctx.fillStyle = k === 'visited' ? mixA(z.accent, 0.28) : 'rgba(30,20,50,1)';
+  }
+  // проходы — поверх рамок
+  const th = cw >= 18 ? 3 : 2;
+  const blink = 0.45 + 0.55 * Math.abs(Math.sin(t * 0.07));
+  for (const info of all.values()) {
+    const d = info.def;
+    const k = known(p, d);
+    if (!k) continue;
     for (const dr of info.doors) {
-      if (dr.side === 'l' || dr.side === 'r') {
-        const yy = y + dr.cell * ch + Math.floor(ch / 2) - 1;
-        ctx.fillRect(dr.side === 'l' ? x : x + w - 1, yy, 1, Math.max(2, Math.floor(ch / 3)));
+      const other = all.get(dr.to);
+      const ko = other ? known(p, other.def) : null;
+      // неразведанный выход: из пройденной комнаты туда, где ещё не были
+      const fresh = k === 'visited' && ko !== 'visited';
+      if (k !== 'visited' && ko !== 'visited') {
+        if (!ko) continue;
+        ctx.fillStyle = 'rgba(200,185,225,0.55)';
+      } else if (fresh) ctx.fillStyle = mixA(MAP_NEW, blink);
+      else if (k !== 'visited') continue; // эту перемычку нарисует пройденный сосед
+      else ctx.fillStyle = MAP_DOOR;
+      const horiz = dr.side === 'l' || dr.side === 'r';
+      if (horiz) {
+        const yy = Math.round(oy + (d.y + dr.pos * d.h) * ch - th / 2);
+        const xe = Math.round(ox + (dr.side === 'l' ? d.x : d.x + d.w) * cw);
+        ctx.fillRect(xe - 2, yy, 4, th);
       } else {
-        const xx = x + dr.cell * cw + Math.floor(cw / 2) - 2;
-        ctx.fillRect(xx, dr.side === 'u' ? y : y + h - 1, Math.max(2, Math.floor(cw / 4)), 1);
+        const xx = Math.round(ox + (d.x + dr.pos * d.w) * cw - th / 2);
+        const ye = Math.round(oy + (dr.side === 'u' ? d.y : d.y + d.h) * ch);
+        ctx.fillRect(xx, ye - 2, th, 4);
       }
     }
+  }
+  for (const info of all.values()) {
+    const d = info.def;
+    const k = known(p, d);
+    const x = Math.round(ox + d.x * cw) + 1;
+    const y = Math.round(oy + d.y * ch) + 1;
+    const w = d.w * cw - 2;
+    const h = d.h * ch - 2;
     if (!markers || k !== 'visited') continue;
     const cx = x + Math.floor(w / 2);
     const cy = y + Math.floor(h / 2);
@@ -140,6 +194,16 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     if (info.fresco.some((f) => !p.save.frescoes.includes(f))) {
       ctx.fillStyle = '#e0c898';
       ctx.fillRect(x + w - 4, y + 2, 2, 2);
+    }
+    if (p.save.flags['map:secrets'] && info.secrets.some((k) => !p.save.collected.includes(k))) {
+      // вопросик картографа: тут что-то спрятано
+      ctx.fillStyle = MAP_NEW;
+      const qx = x + w - 5;
+      const qy = y + h - 7;
+      ctx.fillRect(qx, qy, 3, 1);
+      ctx.fillRect(qx + 2, qy + 1, 1, 1);
+      ctx.fillRect(qx + 1, qy + 2, 1, 1);
+      ctx.fillRect(qx + 1, qy + 4, 1, 1);
     }
     if (info.shrine && cur !== d.id) {
       ctx.fillStyle = '#fff3c4';

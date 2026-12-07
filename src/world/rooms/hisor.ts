@@ -158,6 +158,7 @@ export const HISOR: RoomDef[] = [
       '##############################',
     ],
     ents: [
+      { type: 'vessel', x: 15, y: 9 },
       { type: 'fresco', x: 3, y: 14, id: 'hisor_dungeon' },
     ],
   },

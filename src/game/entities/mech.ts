@@ -1,5 +1,6 @@
 /** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
 import { TILE } from '../../config';
+import { T } from '../../engine/tilemap';
 import { drawSprite } from '../../gfx/atlas';
 import { rgba } from '../../gfx/canvas';
 import { drawText, textWidth } from '../../gfx/font';
@@ -10,6 +11,7 @@ import type { Solid } from '../../engine/tilemap';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { FallingRock } from './items';
+import { secretsFound } from '../completion';
 
 function addSolid(p: Play, x: number, y: number, w: number, h: number, oneWay: boolean): Solid {
   const s: Solid = { x, y, w, h, active: true, oneWay, dx: 0, dy: 0 };
@@ -414,5 +416,89 @@ export class HintZone extends Entity {
     if (this.needAbility && !p.save.abilities.includes(this.needAbility as never)) return;
     this.shown = true;
     p.toastMsg(fillKeys(this.text, p.input), '#9ae8ff');
+  }
+}
+
+/**
+ * Метка вертикального прохода в соседнюю комнату: бегущие шевроны в проёме пола или потолка.
+ * Дыра в полу без метки — пропасть; с меткой — дорога. Над настилом подсказывает, как спрыгнуть.
+ */
+export class ExitMark extends Entity {
+  /** Верх настила над проёмом (px) или -1. */
+  private plank = -1;
+  private tip = 0;
+  constructor(
+    p: Play,
+    cx: number,
+    readonly dir: 1 | -1,
+  ) {
+    super();
+    this.w = 4 * TILE;
+    this.h = 3 * TILE;
+    this.x = cx - this.w / 2;
+    this.y = dir > 0 ? p.map.ph - this.h : 0;
+    this.z = -1;
+    if (dir > 0) {
+      const tx = Math.floor(cx / TILE);
+      for (let ty = p.map.h - 1; ty >= p.map.h - 6; ty--) if (p.map.get(tx, ty) === T.ONEWAY) this.plank = ty * TILE;
+    }
+  }
+  override update(p: Play): void {
+    this.t++;
+    const pl = p.player;
+    const on = this.plank >= 0 && pl.onGround && Math.abs(pl.cx - this.cx) < 30 && Math.abs(pl.bottom - this.plank) < 3;
+    this.tip += ((on ? 1 : 0) - this.tip) * 0.15;
+  }
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    const cx = Math.round(x + this.w / 2);
+    for (let i = 0; i < 3; i++) {
+      const a = 0.3 + 0.7 * Math.max(0, Math.sin(this.t * 0.09 - i * 0.9));
+      const yy = Math.round(this.dir > 0 ? y + this.h - 38 + i * 10 : y + 30 - i * 10);
+      for (const [col, oy] of [
+        ['rgba(12,6,22,0.6)', 1],
+        [rgba('#ffe9a8', a), 0],
+      ] as const) {
+        ctx.fillStyle = col;
+        for (let k = 0; k < 6; k++) {
+          const dy = (this.dir > 0 ? k : 5 - k) + oy;
+          ctx.fillRect(cx - 6 + k, yy + dy, 2, 2);
+          ctx.fillRect(cx + 4 - k, yy + dy, 2, 2);
+        }
+      }
+    }
+    if (this.tip > 0.05) {
+      const label = fillKeys('Держи {down} — вниз', p.input);
+      const w = textWidth(label);
+      const ty = Math.round(this.plank - p.cam.y - 44 + (y - (this.y - p.cam.y)));
+      ctx.globalAlpha = this.tip;
+      ctx.fillStyle = 'rgba(7,4,13,0.75)';
+      ctx.fillRect(cx - Math.ceil(w / 2) - 3, ty - 2, w + 6, 13);
+      drawText(ctx, label, cx, ty, { align: 'center', color: '#ffe9a8', shadow: null });
+      ctx.globalAlpha = 1;
+    }
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.dir > 0 ? this.y + this.h - 22 : 22, 34, '#ffd46b', 0.35, 0.1);
+  }
+}
+
+/** Тайник: первый вход засчитывается и остаётся в сохранении. */
+export class SecretZone extends Entity {
+  readonly key: string;
+  constructor(p: Play, tx: number, ty: number, tw: number, th: number) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.w = tw * TILE;
+    this.h = th * TILE;
+    this.key = `secret:${p.def.id}:${tx},${ty}`;
+  }
+  override onTouch(p: Play): void {
+    if (p.save.collected.includes(this.key)) return;
+    p.save.collected.push(this.key);
+    const [n, total] = secretsFound(p.save);
+    p.toastMsg(`Тайник! Найдено ${n} из ${total}`, '#ffd46b');
+    p.ring(this.cx, this.cy, 30, '#ffd46b', 20);
+    sound.sfx('secret');
   }
 }

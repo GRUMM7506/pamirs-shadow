@@ -250,12 +250,12 @@ function drawBoss(ctx: CanvasRenderingContext2D, p: Play): void {
 }
 
 function drawMinimap(ctx: CanvasRenderingContext2D, p: Play): void {
-  const w = 72;
-  const h = 40;
+  const w = 78;
+  const h = 44;
   const x = VIEW_W - w - (p.game.input.device === 'touch' ? 56 : 6);
   const y = 6;
-  const cw = 10;
-  const ch = 6;
+  const cw = 12;
+  const ch = 8;
   ctx.fillStyle = 'rgba(7,4,13,0.55)';
   ctx.fillRect(x, y, w, h);
   ctx.save();
