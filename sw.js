@@ -1,6 +1,6 @@
-/* Тень Памира — офлайн-кэш, версия 1f7c640192 */
-const CACHE = 'pamir-1f7c640192';
-const FILES = ["./","./index.html","./assets/index-q8mfkb0E.js","./assets/amuletsview-Binpv_2S.js","./assets/chaykhana-CLvetD6D.js","./assets/dialog-B6z1WP9i.js","./assets/ending-B4WidSXB.js","./assets/mapview-BuvVg9o4.js","./assets/pause-CFzov81r.js","./assets/photo-C58Zem5j.js","./assets/shop-Bvn9-7K5.js","./favicon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
+/* Тень Памира — офлайн-кэш, версия 87bad13481 */
+const CACHE = 'pamir-87bad13481';
+const FILES = ["./","./index.html","./assets/index-wTJOm5s7.js","./assets/amuletsview-CjaY0Jie.js","./assets/chaykhana-DAzZBtx6.js","./assets/dialog-8-DUtNuF.js","./assets/ending-DN9jSj00.js","./assets/mapview-Dkyr60DI.js","./assets/pause-_LzacVOT.js","./assets/photo-B2bzb25O.js","./assets/shop-C-AqhxtM.js","./favicon.png","./icon-192.png","./icon-512.png","./manifest.webmanifest"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

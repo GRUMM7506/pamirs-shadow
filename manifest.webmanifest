@@ -1,6 +1,7 @@
 {
   "name": "Тень Памира",
   "short_name": "Тень Памира",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
