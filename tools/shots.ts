@@ -1090,7 +1090,53 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
+  // ── герой, второй круг: листы новых кадров, отбитие, удары в воде, подъём из чайханы, призрак, туман ──
+  {
+    name: 'hero_parry_camp',
+    query: 'room=v_camp&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(async () => { const I = await import('/src/game/entities/items.ts'); window.__ShotE = I.Shot; })()`);
+      const fire = "const S = window.__ShotE; const s = new S(p.player.cx + 46, p.player.cy - 2, -2.6, 0, 0, '#ff3d8b'); s.px = s.x; s.py = s.y; p.ents.push(s);";
+      await heroStrip('hero_parry_camp', 'v_camp', 20, 14, "[['right', 2], ['', 30]]", `[['', 1, "${fire}"], ['', 2], ['', 2], ['attack', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['', 3], ['', 3], ['', 4], ['', 4, "${fire}"], ['', 3], ['', 2], ['attack', 1], ['', 1], ['', 2], ['', 2]]`, 56).run(p);
+    },
+  },
+  heroStrip('hero_swim_atk_lake', 'l_tunnel', 10, 9, "[['', 20], ['right', 10]]", "[['right', 2], ['attack', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 3], ['attack', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 3], ['attack', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 3], ['up+attack', 1], ['up', 3], ['', 6], ['down+attack', 1], ['down', 3]]", 60),
+  heroStrip('hero_standup_tea', 'c_teahouse', 0, 0, "[['', 30]]", "[['', 1, \"p.player.state = 'sit'; p.player.anim = 'hero_sit'; p.player.animT = 0;\"], ['', 20], ['', 20], ['', 1, \"p.player.state = 'normal';\"], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 3], ['', 3], ['', 10], ['right', 3], ['right', 3], ['right', 3], ['', 10]]", 50),
+  {
+    name: 'hero_ghost_roof',
+    query: 'room=c_roof&ab=all',
+    run: async (p) => {
+      // записать свой забег, вернуть героя назад и смотреть, как его повторяет призрак
+      await p.evaluate(`(async () => { const G = await import('/src/game/ghost.ts'); __loop.stop(); __dev.tp('c_roof'); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.drive([['', 20]]); const g = new G.GhostTrail(); const t0 = p.save.time;
+        const rec = (k, n) => { for (let i = 0; i < n; i++) { __dev.drive([[k, 1]]); const pl = p.player; g.record(p.save.time, p.def.id, pl.x + pl.body.w / 2, pl.y + pl.body.h, pl.anim, pl.facing); } };
+        rec('right', 18); rec('right+jump', 14); rec('right', 16); rec('', 8); rec('left', 20); rec('left+jump', 12); rec('left', 10); rec('', 60);
+        __dev.tp('c_roof'); __dev.drive([['', 4]]); p.save.time = t0 + 4; p.ghost = g; __game.settings.ghost = true; })()`);
+      await heroStrip('hero_ghost_roof', 'c_roof', 0, 0, "[['', 1]]", "[" + "['', 4], ".repeat(24) + "]", 120).run(p);
+    },
+  },
+  heroRead('hero_read_fog', "[['', 30]]"),
+  heroRead('hero_read_fog_run', "[['', 20], ['right', 16]]"),
+  mobGallery('hero_scale_city', 'c_market', 14, 14, [['knight', -6, 0, 'i'], ['crawler', -3, 0, 'i'], ['drone', 3, 2, 'i'], ['shield', 5, 0, 'i']], 0, [110, 95, 260, 146]),
+  mobGallery('hero_scale_hisor', 'h_hall', 14, 14, [['golem', -6, 0, 'i'], ['wolf', -3, 0, 'i'], ['guardian', 3, 0, 'i'], ['wisp', 6, 2, 'i']], 0, [110, 95, 260, 146]),
 ];
+
+/** Герой в комнатах с низовым туманом, неоном и тёмным тоном: читается ли он поверх них. */
+function heroRead(name: string, steps: string): Shot {
+  return {
+    name,
+    query: 'room=c_roof&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
+        const rooms = [['c_roof', 0, 0], ['c_boss', 20, 14], ['c_antenna', 0, 0], ['k_glow', 0, 0], ['h_wall', 0, 0], ['h_hall', 14, 14]];
+        const cw = c.width / 3, ch = c.height / 2;
+        rooms.forEach(([id, tx, ty], i) => { if (tx) __dev.tp(id, tx, ty); else __dev.tp(id); const p = __dev.play(); p.banner = null; p.toast = null; p.save.maxHp = 14; p.hp = 14;
+          __dev.drive(${steps}); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 3) * cw, Math.floor(i / 3) * ch, cw - 2, ch - 2, 80, 67.5); });
+        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
+      await wait(p, 50);
+    },
+  };
+}
 
 /** Набор сцен одного стража: [суффикс, состояние, кадров, подготовка]. */
 function bossSet(boss: string, room: string, list: [string, number, number, string?][]): Shot[] {

@@ -282,6 +282,10 @@ export interface Pose {
   extra?: (r: Rig, j: Joints) => void;
   /** Сидит, скрестив ноги (ноги рисуются особо). */
   cross?: boolean;
+  /** Наклон головы, градусы (+ лицом вниз-вперёд): лёжа и в воде голова идёт за телом. */
+  hrot?: number;
+  /** Смаз ближней руки: откуда она пришла (угол руки, градусы) — дуга-шлейф за кистью. */
+  smear?: number;
 }
 
 type HeadKind = 'n' | 'blink' | 'up' | 'down' | 'back' | 'hurt' | 'shout' | 'calm';
@@ -495,6 +499,9 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     else r.blit(BAG_ROWS, BAG_PAL, Math.round(top[0] - 5 + bx), Math.round(top[1] + by));
   }
 
+  // смаз удара лежит за корпусом и головой: виден только хвост вокруг них
+  if (pose.smear !== undefined && !('x' in pose.armF)) drawSmear(r, shF[0], shF[1], pose.smear, pose.armF[0]);
+
   // 3. корпус: куртка, ремень
   r.begin(JACKET);
   // куртка-пуховик: в плечах шире, к поясу уже
@@ -529,10 +536,11 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
   const hx0 = Math.round(neck[0] + (pose.hdx ?? 0)) - NECK_X;
   const hy0 = Math.round(neck[1] + (pose.hdy ?? 0)) - NECK_Y;
   r.begin(HAIR);
-  r.blit(HEADS[head], HEAD_PAL, hx0, hy0);
+  if (pose.hrot) blitHeadTurned(r, HEADS[head], hx0, hy0, pose.hrot);
+  else r.blit(HEADS[head], HEAD_PAL, hx0, hy0);
   // прядь из-под кепки — отстаёт от движения
   const tf = pose.tuft ?? 0;
-  if (head !== 'back') {
+  if (head !== 'back' && !pose.hrot) {
     r.dot(hx0 - 1, hy0 + 3 + (tf > 0.5 ? -1 : tf < -0.5 ? 1 : 0), HEAD_PAL.h as string);
     if (tf > 0.5) r.dot(hx0 - 2, hy0 + 2, HEAD_PAL.H as string);
   }
@@ -567,6 +575,40 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     pix,
     meta: { nx: kn[0] - 1.5, ny: kn[1], lamp: lampMode, lx: lp[0]!, ly: lp[1]!, hx: hfx, hy: hfy },
   };
+}
+
+/** Голова, повёрнутая вокруг шеи (RotSprite): цвета у неё готовые, свет не нужен. */
+function blitHeadTurned(r: Rig, rows: readonly string[], hx0: number, hy0: number, deg: number): void {
+  const P = 6;
+  const src = new Pix(10 + P * 2, 8 + P * 2);
+  for (let y = 0; y < rows.length; y++)
+    for (let x = 0; x < rows[y]!.length; x++) {
+      const v = HEAD_PAL[rows[y]![x]!];
+      if (typeof v === 'string') src.set(x + P, y + P, v);
+    }
+  const rot = rotSprite(src, deg, P + NECK_X + 0.5, P + NECK_Y + 0.5);
+  for (let y = 0; y < rot.h; y++)
+    for (let x = 0; x < rot.w; x++) {
+      if (!rot.get(x, y)) continue;
+      const [cr, cg, cb] = rot.rgbAt(x, y);
+      r.dot(hx0 - P + x, hy0 - P + y, '#' + ((1 << 24) | (cr << 16) | (cg << 8) | cb).toString(16).slice(1));
+    }
+}
+
+/** Смаз удара: светлая дуга от прежнего положения руки к нынешнему, к кисти толще. */
+function drawSmear(r: Rig, sx: number, sy: number, from: number, to: number): void {
+  r.begin(FIXED);
+  const R = UPPER + FORE + 1.4;
+  const n = Math.max(2, Math.ceil(Math.abs(to - from) / 4));
+  for (let i = 0; i <= n; i++) {
+    const u = i / n;
+    const a = rad(from + (to - from) * u);
+    const th = 0.6 + 2.6 * u * u;
+    for (let d = R - th; d <= R + 0.01; d += 0.5) {
+      const edge = d > R - 0.6;
+      r.dot(sx + Math.sin(a) * d, sy + Math.cos(a) * d, edge ? '#7fd8ff' : u > 0.55 ? '#ffffff' : '#d4f6ff');
+    }
+  }
 }
 
 /** Обрезать кадр по непрозрачным пикселям; вернуть смещение. */
@@ -851,7 +893,8 @@ export function buildHeroSprites(): void {
         ftF: 70,
         ftB: 70,
         hdx: 1,
-        hdy: -1,
+        hdy: -0.5,
+        hrot: 34,
         bagX: -0.5,
         tuft: c > 0 ? 1 : 0,
       }),
@@ -899,9 +942,25 @@ export function buildHeroSprites(): void {
   // ── удары: замах → смазанный взмах → вынос → возврат ──
   const stance = { legF: { x: 4, y: -3 } as Lb, legB: { x: -4, y: -3 } as Lb, hy: -10 };
   // каждый боковой удар есть и в прыжке: ноги поджаты, а не стоят на воздухе
+  // и в воде: корпус почти лёжа, ноги толкаются сзади, голова идёт за телом
   const atk = (name: string, pose: Pose): void => {
     add(name, pose);
     add(`${name}_air`, { ...pose, hy: -12, legF: [44, -84], legB: [-6, -46], ftF: undefined, ftB: undefined });
+    const lean = 40 + pose.lean * 0.5;
+    add(`${name}_swim`, {
+      ...pose,
+      hy: -10,
+      lean,
+      legF: [-66, -24],
+      legB: [-84, -10],
+      ftF: 70,
+      ftB: 70,
+      hrot: lean * 0.45,
+      hdx: (pose.hdx ?? 0) + 0.5,
+      hdy: -0.5,
+      bagX: -0.5,
+      bagY: 0,
+    });
   };
   // 1: косой удар сверху вниз-вперёд
   atk('hero_atk1_0', base({ ...stance, lean: -4, armF: [-150, 30], armB: [40, 60], head: 'n', bagX: 0.6, tuft: 1 }));
@@ -916,8 +975,8 @@ export function buildHeroSprites(): void {
   // 3: тяжёлый — широкий шаг, обе руки
   const wide = { legF: { x: 6, y: -3 } as Lb, legB: { x: -6, y: -3 } as Lb };
   atk('hero_atk3_0', base({ ...wide, hy: -8.6, lean: -10, armF: [-160, 10], armB: [-140, 20], head: 'n', bagX: 1.2, tuft: 1 }));
-  atk('hero_atk3_1', base({ ...wide, hx: 1.5, hy: -8.6, lean: 18, armF: [150, 0], armB: [130, 10], handF: 'glow', bagX: -1, hdx: 1, tuft: 1 }));
-  atk('hero_atk3_2', base({ ...wide, hx: 2.5, hy: -8, lean: 28, armF: [86, 0], armB: [70, 10], handF: 'glow', bagX: -1.6, hdx: 1.5, head: 'shout', tuft: 1 }));
+  atk('hero_atk3_1', base({ ...wide, hx: 1.5, hy: -8.6, lean: 18, armF: [150, 0], armB: [130, 10], handF: 'glow', bagX: -1, hdx: 1, tuft: 1, smear: 206 }));
+  atk('hero_atk3_2', base({ ...wide, hx: 2.5, hy: -8, lean: 28, armF: [86, 0], armB: [70, 10], handF: 'glow', bagX: -1.6, hdx: 1.5, head: 'shout', tuft: 1, smear: 156 }));
   atk('hero_atk3_3', base({ ...wide, hx: 2, hy: -8.6, lean: 20, armF: [50, 20], armB: [30, 30], bagX: -0.8, hdx: 1 }));
   // вверх: присел — вынес руку над головой
   add('hero_atkup_0', base({ ...stance, hy: -9, lean: 4, armF: [10, 40], armB: [-30, 40], head: 'up', bagY: -0.6 }));
@@ -934,6 +993,9 @@ export function buildHeroSprites(): void {
   add('hero_charge0', base({ ...wide, hy: -9, lean: -6, armF: [-120, 60], armB: [60, 50], handF: 'glow', head: 'down', bagX: 0.8, tuft: 0 }));
   add('hero_charge1', base({ ...wide, hx: -0.5, hy: -8.6, lean: -8, armF: [-126, 64], armB: [64, 50], handF: 'glow', head: 'down', bagX: 1, tuft: 1 }));
   anim('hero_charge', ['hero_charge0', 'hero_charge1'], 3);
+  // отбил снаряд: ладонь вперёд-вверх, корпус отдало назад; потом — довольная стойка
+  atk('hero_parry0', base({ ...wide, hx: -1, hy: -9.4, lean: -12, armF: [118, -16], armB: [-70, 40], handF: 'glow', head: 'shout', bagX: 1.4, tuft: 1, hdx: -0.5 }));
+  atk('hero_parry1', base({ ...stance, hx: -0.5, lean: -4, armF: [104, -6], armB: [-40, 50], handF: 'glow', head: 'n', bagX: 0.6, tuft: 1 }));
   // старые имена (призрак рекорда, бот, тесты)
   anim('hero_atk1a', ['hero_atk1_0'], 100);
   anim('hero_atk1b', ['hero_atk1_1', 'hero_atk1_2', 'hero_atk1_3'], [2, 4, 100], false);
@@ -974,11 +1036,11 @@ export function buildHeroSprites(): void {
   add('hero_die0', base({ hy: -7, lean: 20, legF: { x: 4, y: -3 }, legB: { x: -4, y: -1.5 }, ftB: 80, armF: [10, 30], armB: [-10, 30], head: 'hurt', hdx: 1, hdy: 1, lampAt: [6, -6], lampStill: true }));
   add(
     'hero_die1',
-    base({ hy: -4.5, lean: 60, legF: [80, -90], legB: [70, -110], armF: [80, 30], armB: [60, 30], head: 'hurt', hdx: 1, hdy: 1.5, lampAt: [8, -6], lampStill: true, ftF: 80, ftB: 80 }),
+    base({ hy: -4.5, lean: 60, legF: [80, -90], legB: [70, -110], armF: [80, 30], armB: [60, 30], head: 'hurt', hdx: 1, hdy: 1.5, hrot: 48, lampAt: [8, -6], lampStill: true, ftF: 80, ftB: 80 }),
   );
   add(
     'hero_die2',
-    base({ hy: -3, hx: -2, lean: 84, legF: [-80, -10], legB: [-86, -6], armF: [100, 10], armB: [80, 20], head: 'hurt', hdx: 1, hdy: 2.5, lampAt: [10, -6], lampStill: true, ftF: 80, ftB: 80, noBag: false }),
+    base({ hy: -3, hx: -2, lean: 84, legF: [-80, -10], legB: [-86, -6], armF: [100, 10], armB: [80, 20], head: 'hurt', hdx: 1, hdy: 2.5, hrot: 84, lampAt: [10, -6], lampStill: true, ftF: 80, ftB: 80, noBag: false }),
   );
   anim('hero_die', ['hero_hurt0', 'hero_die0', 'hero_die1', 'hero_die2'], [10, 14, 8, 999], false);
 
@@ -1015,6 +1077,33 @@ export function buildHeroSprites(): void {
   add('hero_sit1', sit(1, 0));
   add('hero_sit2', sit(0.4, 1));
   add('hero_sit3', sit(1, 1));
+  // встать из чайханы: на колено, подхватить сумку и чароғ, выпрямиться и поправить лямку
+  add(
+    'hero_standup0',
+    base({
+      hy: -7.5,
+      lean: 14,
+      legF: { x: 4, y: -3 },
+      legB: { x: -4, y: -1.5 },
+      ftB: 80,
+      armF: { x: 8, y: -5 },
+      armB: { x: -6, y: -7 },
+      handF: 'open',
+      handB: 'open',
+      head: 'down',
+      hdx: 1,
+      noBag: true,
+      lampAt: [8.5, -5],
+      lampStill: true,
+      extra: (r) => {
+        r.begin(BAG);
+        r.blit(BAG_ROWS, BAG_PAL, AX - 12, AY - 7, true);
+      },
+    }),
+  );
+  add('hero_standup1', base({ hy: -9.6, lean: 12, legF: { x: 3.5, y: -3 }, legB: { x: -3, y: -3 }, armF: { x: 1.5, y: -14.5 }, armB: [-20, 30], bagY: 1.8, bagX: 0.8, head: 'down', hdx: 0.5 }));
+  add('hero_standup2', idle(3, { armF: { x: 1.5, y: -13.5 }, bagY: 0.6, head: 'n' }));
+  anim('hero_standup', ['hero_standup0', 'hero_standup1', 'hero_standup2'], [9, 8, 10], false);
   anim('hero_sit', ['hero_sit0', 'hero_sit1', 'hero_sit0', 'hero_sit1', 'hero_sit0', 'hero_sit1', 'hero_sit2', 'hero_sit3', 'hero_sit3', 'hero_sit2'], [40, 40, 40, 40, 40, 40, 10, 40, 30, 10]);
 
   // старые одиночные кадры — для призрака и совместимости
