@@ -108,3 +108,73 @@ function iris(ctx: CanvasRenderingContext2D, p: Play, f: number): void {
     }
   }
 }
+
+/**
+ * Смена сцены (Game.fadeTo): две створки с мягким краем и золотой каймой сходятся к середине,
+ * на стыке — розетка; потом расходятся. k — насколько закрыто (0…1), тайминги задаёт Game.
+ */
+export function drawSceneFade(ctx: CanvasRenderingContext2D, k: number, color: string): void {
+  if (k <= 0) return;
+  const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  const soft = 22;
+  const half = VIEW_W / 2;
+  // створки заходят с запасом на мягкий край, чтобы сомкнуться без щели
+  const reach = Math.round(e * (half + soft));
+  ctx.save();
+  ctx.globalAlpha = 0.35 * k;
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  ctx.globalAlpha = 1;
+  for (let side = 0; side < 2; side++) {
+    ctx.save();
+    if (side) {
+      ctx.translate(VIEW_W, 0);
+      ctx.scale(-1, 1);
+    }
+    const solid = Math.max(0, reach - soft);
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, solid, VIEW_H);
+    const g = ctx.createLinearGradient(solid, 0, solid + soft, 0);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(5,2,10,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(solid, 0, soft, VIEW_H);
+    // кайма по краю створки
+    if (e < 0.995 && solid > 2) {
+      ctx.globalAlpha = 0.8;
+      ctx.fillStyle = '#d8a84a';
+      ctx.fillRect(solid - 1, 0, 1, VIEW_H);
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = '#b8283a';
+      ctx.fillRect(solid - 4, 0, 1, VIEW_H);
+      ctx.globalAlpha = 0.8;
+      ctx.fillStyle = '#ffd46b';
+      for (let y = 9; y < VIEW_H; y += 18) {
+        ctx.fillRect(solid - 2, y, 3, 1);
+        ctx.fillRect(solid - 1, y - 1, 1, 3);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+  // стык: розетка в середине, пока створки сомкнуты
+  const r = Math.max(0, (e - 0.8) / 0.2);
+  if (r > 0) {
+    ctx.globalAlpha = r;
+    const cx = half;
+    const cy = VIEW_H / 2;
+    ctx.fillStyle = '#7a5222';
+    ctx.fillRect(cx, 0, 1, VIEW_H);
+    ctx.fillStyle = '#d8a84a';
+    ctx.fillRect(cx - 4, cy - 1, 9, 3);
+    ctx.fillRect(cx - 1, cy - 4, 3, 9);
+    ctx.fillRect(cx - 3, cy - 3, 7, 7);
+    ctx.fillStyle = '#b8283a';
+    ctx.fillRect(cx - 2, cy - 2, 5, 5);
+    ctx.fillStyle = '#2a5ac8';
+    ctx.fillRect(cx - 1, cy - 1, 3, 3);
+    ctx.fillStyle = '#fff0c0';
+    ctx.fillRect(cx, cy, 1, 1);
+  }
+  ctx.restore();
+}

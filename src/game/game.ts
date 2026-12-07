@@ -9,6 +9,7 @@ import { loadSettings, saveSettings, type Settings } from './settings';
 import { setLang } from '../ui/i18n';
 import { HD } from '../gfx/hd';
 import { fpsSpot } from '../ui/layout';
+import { drawSceneFade } from '../ui/transition';
 
 export interface Scene {
   /** Имя сцены (для тестов; имена классов минифицируются). */
@@ -132,10 +133,7 @@ export class Game {
     if (!this.hideOverlay) this.overlay?.(ctx);
     if (this.fadeDur > 0) {
       const k = this.fadeIn ? 1 - this.fadeT / this.fadeDur : this.fadeT / this.fadeDur;
-      ctx.globalAlpha = Math.max(0, Math.min(1, k));
-      ctx.fillStyle = this.fadeColor;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      ctx.globalAlpha = 1;
+      drawSceneFade(ctx, Math.max(0, Math.min(1, k)), this.fadeColor);
     }
     if (this.settings.showFps) {
       drawText(ctx, `${this.fps} FPS ${this.frameMs.toFixed(1)}мс`, fpsSpot.x, fpsSpot.y, { align: fpsSpot.align, color: '#9aff9a' });

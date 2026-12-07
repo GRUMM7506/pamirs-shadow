@@ -38,8 +38,12 @@ async function keys(page: Page, list: string[]): Promise<void> {
 
 /** Пейзаж без надписей: дать комнате ожить и убрать баннер зоны и тосты. */
 const scenic = async (p: Page): Promise<void> => {
+  // Дважды: при телепорте герой может приземлиться на осколок сердца — вспышка и тост приходят не сразу
+  const calm = `(() => { const p = __dev.play(); p.banner = null; p.toast = null; p.parts.clear(); })()`;
   await wait(p, 1200);
-  await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+  await p.evaluate(calm);
+  await wait(p, 900);
+  await p.evaluate(calm);
   await wait(p, 80);
 };
 
@@ -331,7 +335,7 @@ const SHOTS: Shot[] = [
       await p.evaluate(`(() => { const p = __dev.play(); for (const b of ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard']) { p.save.flags['boss:' + b] = 1; p.save.bosses.push(b); }
         __dev.tp('h_gate', 13, 14); p.banner = null; p.toast = null; })()`);
       await wait(p, 900);
-      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; p.parts.clear(); })()`);
       await wait(p, 80);
     },
   },
@@ -1090,6 +1094,12 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
+  // шторки смены сцены (fadeTo): на середине и почти сомкнутые
+  { name: 'hud_24_scene_curtain', query: 'room=l_village&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; __game.fadeTo(20, () => {}); __game.fadeT = 10; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_25_phone_curtain', query: 'room=c_roof&ab=all', phone: true, run: async (p) => (await touchOn(p), await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; __game.fadeTo(20, () => {}); __game.fadeT = 18; __game.render(1); })()"), wait(p, 50)) },
+  // жители на телефоне: «!» и подписи из слоя меток рядом с кнопками
+  { ...npcRoom('hud_26_phone_village', 'l_village', 11, 10), phone: true, run: async (p) => (await touchOn(p), npcRoom('', 'l_village', 11, 10).run(p)) },
+  { ...npcRoom('hud_27_phone_bazaar', 'c_bazaar', 14, 14), phone: true, run: async (p) => (await touchOn(p), npcRoom('', 'c_bazaar', 14, 14).run(p)) },
   // ── жители, что переезжают по ходу сюжета (npc_m_*): Рафик по чайханам и пятеро «переселенцев»
   npcMoved('npc_m_rafik_varzob', 'v_camp', 6, 14, []),
   npcMoved('npc_m_rafik_lake', 'l_shore', 20, 14, ['dev']),
@@ -1356,7 +1366,7 @@ function npcRoom(name: string, room: string, tx: number, ty: number): Shot {
         `(() => { __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null; })()`,
       );
       await wait(p, 1500);
-      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; p.parts.clear(); })()`);
       await wait(p, 60);
     },
   };
@@ -1526,7 +1536,11 @@ try {
     // крупный план: zoom (вырезка вокруг стража) и clip (вырезка прямоугольника) снимаются в окне 1920×1080
     const page = s.phone ? phone! : s.zoom || s.clip ? (big ??= await newPage(browser, 1920, 1080)) : desk;
     await page.goto(url + (s.query ? '?' + s.query : ''));
-    await page.evaluate(() => localStorage.clear());
+    // «Быстрее такси» иначе всплывает в каждой сцене с ab=all (рывок выдан телепортом); сцены про достижения — без этого
+    await page.evaluate((keep) => {
+      localStorage.clear();
+      if (!keep) localStorage.setItem('pamir_shadow_ach', JSON.stringify(['dash']));
+    }, s.name.includes('achiev') || s.name.includes('ach_'));
     await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, { timeout: 30000 });
     await s.run(page);
     if (s.zoom) {
