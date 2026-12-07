@@ -3814,15 +3814,50 @@ function greatShadow(): NonNullable<typeof gsBake> {
       c.fillStyle = '#07030c';
       path(c, 0);
       c.fill();
-      // снежные гребни на плечах-хребтах
-      c.fillStyle = '#ffd0e4';
-      c.globalAlpha = 0.35;
+      // снежные шапки на плечах-хребтах: от вершины вниз по обоим склонам, рваный нижний край,
+      // теневая сторона темнее; потом — пара языков снега в ложбинах
       for (let i = 0; i < SHADOW_PEAKS.length; i += 2) {
+        const px = SHADOW_PEAKS[i]!;
+        const py = SHADOW_PEAKS[i + 1]!;
+        let j = 0;
+        while (j < P.length && (P[j] !== px || P[j + 1] !== py)) j += 2;
+        const lx = P[j - 2]!;
+        const ly = P[j - 1]!;
+        const rx = P[j + 2]!;
+        const ry = P[j + 3]!;
+        const depth = 7 + (i % 4);
+        // точка на склоне на глубине d ниже вершины
+        const onL = (d: number): number => px + ((lx - px) * d) / Math.max(1, ly - py);
+        const onR = (d: number): number => px + ((rx - px) * d) / Math.max(1, ry - py);
         for (const s of SIDES) {
-          const x = GS_OX + s * SHADOW_PEAKS[i]!;
-          const y = GS_OY + SHADOW_PEAKS[i + 1]!;
-          c.fillRect(x - 1, y, 3, 1);
-          c.fillRect(x - (s > 0 ? 2 : -1), y + 1, 2, 1);
+          for (let d = 0; d <= depth; d++) {
+            const a = onL(d);
+            const b = onR(d);
+            const x0 = Math.min(a, b);
+            const x1 = Math.max(a, b);
+            // рваный край: нижние строки — зубцами
+            const cut = d > depth - 3 ? noise(i * 31 + d, s) * (x1 - x0) * 0.6 : 0;
+            const w = Math.max(1, Math.round(x1 - x0 - cut));
+            const xs = GS_OX + s * (s > 0 ? x0 : x0 + w);
+            c.globalAlpha = 0.9;
+            c.fillStyle = '#e8d4e4';
+            c.fillRect(Math.round(xs), GS_OY + py + d, w, 1);
+            // теневая сторона (к центру арены)
+            c.fillStyle = '#9a7a96';
+            const sh = Math.max(1, Math.round(w * 0.35));
+            c.fillRect(Math.round(s > 0 ? GS_OX + x0 : GS_OX - x0 - sh), GS_OY + py + d, sh, 1);
+          }
+          // искра на самой вершине
+          c.fillStyle = '#ffffff';
+          c.fillRect(GS_OX + s * px - (s > 0 ? 0 : 1), GS_OY + py, 1, 1);
+          // языки снега ниже по склону
+          c.fillStyle = '#c8b0c4';
+          c.globalAlpha = 0.6;
+          for (let k = 0; k < 3; k++) {
+            const d = depth + 2 + k * 3;
+            const x = s > 0 ? onR(d) - 1 - k : onL(d) + k;
+            c.fillRect(Math.round(GS_OX + s * x) - (s > 0 ? 0 : 1), GS_OY + py + d, 1, 2);
+          }
         }
       }
       // пустота под капюшоном
@@ -3850,6 +3885,14 @@ function greatShadow(): NonNullable<typeof gsBake> {
   return gsBake;
 }
 const SHADE_POSE = { run: 0, crouch: 0 };
+/** Кисти двойника в жесте, «вперёд = f» от плеча: передняя (ax, ay) и задняя (bx, by; 99 — висит вдоль тела). */
+const GEST = { ax: 0, ay: 0, bx: 99, by: 0 };
+function gest(ax: number, ay: number, bx = 99, by = 0): void {
+  GEST.ax = ax;
+  GEST.ay = ay;
+  GEST.bx = bx;
+  GEST.by = by;
+}
 
 // ─────────────────────────────────────────────────────────────
 // 7. Тень Памира — тёмный двойник героя с его же умениями.
@@ -4000,6 +4043,67 @@ export class Shadow extends Boss {
     S.crouch = this.windup > 0 && !air ? 2 : air ? (this.vy > 3 ? 0 : 2) : this.state === 4 ? 1 : 0;
     return S;
   }
+  /**
+   * Жесты приёмов: руки двойника поверх силуэта. Замах читается заранее — рука уходит назад,
+   * в выстреле вытянута с отдачей, в прыжке вскинута, в дожде искр обе руки к небу.
+   */
+  private gesture(ctx: CanvasRenderingContext2D, cx: number, foot: number, crouch: number, rimC: string): void {
+    const T = this.stateT;
+    const wind = this.windup > 0;
+    const G = gest;
+    switch (this.state) {
+      case 1:
+        if (wind) G(-5, 3);
+        else if (T < 34) G(8, 0);
+        else if (this.phase >= 2 && T < 46) G(7, -2);
+        else return;
+        break;
+      case 2:
+        if (wind) G(-3, 5, -5, 4);
+        else if (this.vy < 0) G(2, -9, -3, -8);
+        else G(4, 6, -3, 6);
+        break;
+      case 3:
+        if (wind) G(1, 1);
+        else G(T >= 22 && (T - 22) % 9 < 3 ? 5 : 8, -1);
+        break;
+      case 4:
+        G(5, 8);
+        break;
+      case 5:
+        if (T < 34) G(6, -5, -6, -4);
+        else G(8, -1, -5, -6);
+        break;
+      case 6:
+        if (wind) G(6, -5, -5, -5);
+        else G(6, -11, -5, -11);
+        break;
+      case 7:
+        G(8, -3, -7, 1);
+        break;
+      default:
+        return;
+    }
+    const { ax, ay, bx, by } = GEST;
+    const f = this.facing;
+    const sy = foot - 22 + crouch + 10;
+    const W = this.white;
+    for (let arm = 0; arm < 2; arm++) {
+      const hx = arm ? bx : ax;
+      if (hx === 99) continue;
+      const hy = arm ? by : ay;
+      const x0 = cx + f * (arm ? -2 : 2);
+      const x1 = cx + f * hx;
+      const y1 = sy + hy;
+      ctx.fillStyle = W ? '#ffffff' : rimC;
+      line(ctx, x0 - 1, sy - 1, x1 - 1, y1 - 1, 3);
+      ctx.fillStyle = W ? '#ffffff' : '#0a0612';
+      line(ctx, x0, sy, x1, y1, 1);
+      // кисть
+      ctx.fillStyle = W ? '#ffffff' : rimC;
+      ctx.fillRect(x1 - 1, y1 - 1, 2, 2);
+    }
+  }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     this.mark(x, y);
     const ox = x - this.x;
@@ -4030,7 +4134,9 @@ export class Shadow extends Boss {
       drawShade(ctx, cx - d, foot, f, t, S.run, '#ff3d8b', '#ff3d8b', false, S.crouch);
     }
     ctx.globalAlpha = 1;
-    drawShade(ctx, cx, foot, f, t, S.run, this.phase === 3 ? '#ff7ab0' : '#ff3d8b', '#0a0612', this.white, S.crouch);
+    const rimC = this.phase === 3 ? '#ff7ab0' : '#ff3d8b';
+    drawShade(ctx, cx, foot, f, t, S.run, rimC, '#0a0612', this.white, S.crouch);
+    this.gesture(ctx, cx, foot, S.crouch, rimC);
     // обратный фонарь у пояса: гасит свет вокруг
     const lx = f > 0 ? cx - 6 : cx + 5;
     const ly = foot - 10 + S.crouch + Math.round(Math.sin(t * 0.12));
