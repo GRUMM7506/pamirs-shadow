@@ -1,7 +1,7 @@
 import { MOVE, TILE } from '../config';
 import { Body, T, type Tilemap } from '../engine/tilemap';
 import type { Input } from '../engine/input';
-import { approach, clamp, sign } from '../engine/math';
+import { approach, sign } from '../engine/math';
 
 export type Ability = 'dash' | 'wall' | 'double' | 'light' | 'swim' | 'hook' | 'pogo';
 export const ABILITIES: Ability[] = ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'];
@@ -59,6 +59,11 @@ export class Player {
   wallStick = 0;
   hookTarget: { x: number; y: number } | null = null;
   hookT = 0;
+  /** Точки, пройденные в этой цепочке: пока идёт отсчёт, следующий бросок их пропускает (иначе цепочка топчется на месте). */
+  private hookUsed: { x: number; y: number }[] = [];
+  private hookLastT = 0;
+  /** Рывок нажат во время полёта на крюке — у точки сразу бросить к следующей. */
+  private hookBuf = false;
   stateT = 0;
   invuln = 0;
   air: number = MOVE.airMax;
@@ -133,6 +138,7 @@ export class Player {
     if (this.dashCd > 0) this.dashCd--;
     if (this.wallLock > 0) this.wallLock--;
     if (this.wallRise > 0) this.wallRise--;
+    if (this.hookLastT > 0 && --this.hookLastT === 0) this.hookUsed.length = 0;
     if (this.pogoSafe > 0) this.pogoSafe--;
     if (this.attackLock > 0) this.attackLock--;
     if (this.dropT > 0) this.dropT--;
@@ -187,14 +193,15 @@ export class Player {
     else if (this.jumpBuf > 0) this.jumpBuf--;
 
     // крюк / рывок
+    if (this.onGround && this.hookLastT > 0) {
+      this.hookLastT = 0;
+      this.hookUsed.length = 0;
+    }
+    if (inp.pressed('dash') && this.state === 'hook') this.hookBuf = true;
     if (inp.pressed('dash') && this.state !== 'hurt' && this.state !== 'hook') {
       const anchor = h.has('hook') ? this.findAnchor(h) : null;
       if (anchor) {
-        this.state = 'hook';
-        this.hookTarget = anchor;
-        this.hookT = 0;
-        this.stateT = 0;
-        h.event('hook', anchor.x, anchor.y);
+        this.throwHook(h, anchor);
       } else if (h.has('dash') && this.dashAvail && this.dashCd <= 0 && this.state !== 'dash') {
         const ix = inp.axisX();
         this.dashDir = ix !== 0 ? ix : this.facing;
@@ -260,15 +267,34 @@ export class Player {
     return true;
   }
 
+  private throwHook(h: PlayerHost, anchor: { x: number; y: number }): void {
+    this.state = 'hook';
+    this.hookTarget = anchor;
+    this.hookT = 0;
+    this.stateT = 0;
+    this.hookBuf = false;
+    h.event('hook', anchor.x, anchor.y);
+  }
+
+  /** Точка, в которую сейчас полетит крюк (для подсветки цели). */
+  aimAnchor(h: PlayerHost): { x: number; y: number } | null {
+    return this.state === 'hook' || !h.has('hook') ? null : this.findAnchor(h);
+  }
+
   private findAnchor(h: PlayerHost): { x: number; y: number } | null {
     let best: { x: number; y: number } | null = null;
     let bestD = MOVE.grappleRange * MOVE.grappleRange;
     const ix = h.input.axisX();
+    const iy = h.input.axisY();
     for (const a of h.anchors()) {
       if (!a.active) continue;
+      if (this.hookUsed.some((u) => u.x === a.x && u.y === a.y)) continue;
       const dx = a.x - this.cx;
       const dy = a.y - this.cy;
       if (ix !== 0 && sign(dx) !== ix && Math.abs(dx) > 12) continue;
+      if (iy !== 0 && sign(dy) !== iy && Math.abs(dy) > 12) continue;
+      // стоя на опоре, вниз не тянемся: точка под настилом не должна перехватывать рывок
+      if (this.onGround && dy > 8) continue;
       const d = dx * dx + dy * dy;
       if (d < bestD) {
         bestD = d;
@@ -494,13 +520,29 @@ export class Player {
       return;
     }
     if (d < 10 || this.hookT > 50) {
+      // у самой точки — встать ровно на неё: подброс всегда одинаковый, цепочка предсказуема
+      const sx = Math.round(t.x - b.w / 2);
+      const sy = Math.round(t.y - b.h / 2);
+      if (d < 10 && !h.map.solidRect(sx, sy, b.w, b.h)) {
+        b.x = sx;
+        b.y = sy;
+        b.rx = 0;
+        b.ry = 0;
+      }
       this.state = 'normal';
       this.stateT = 0;
-      b.vx = clamp(dx * 0.3, -3, 3) + (sign(dx) || this.facing) * 1.5;
-      b.vy = -4.2;
+      b.vx = this.facing * MOVE.hookPopVx;
+      b.vy = -MOVE.hookPop;
       this.dashAvail = true;
       this.doubleAvail = true;
       this.jumpHeld = false;
+      this.hookUsed.push({ x: t.x, y: t.y });
+      this.hookLastT = MOVE.hookSkip;
+      // рывок был нажат в полёте — сразу к следующей точке; некуда — не тратим его на рывок вбок
+      const next = this.hookBuf ? this.findAnchor(h) : null;
+      this.hookBuf = false;
+      if (next) this.throwHook(h, next);
+      else this.dashCd = Math.max(this.dashCd, 12);
       return;
     }
     b.vx = (dx / d) * MOVE.grappleSpeed;

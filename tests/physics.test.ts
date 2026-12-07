@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MOVE } from '../src/config';
 import { Player } from '../src/game/player';
+import { parseRoom } from '../src/world/room';
+import { allRooms } from '../src/world/world';
 import { mapFrom, mask, run, TestHost } from './helpers';
 
 function flat(w = 80, h = 30): string[] {
@@ -265,4 +267,40 @@ describe('Вода', () => {
     expect(against.p.x).toBeLessThan(calm.p.x - 10);
     expect(against.p.x).toBeGreaterThan(300 + 30);
   });
+});
+
+describe('Крюк', () => {
+  /** Настоящая «Пропасть» с Памира: три точки над шипами и настил под шахтой. */
+  function chasm(): { p: Player; h: TestHost } {
+    const pr = parseRoom(allRooms().find((r) => r.id === 'p_bridge')!);
+    const anchors = pr.ents.filter((e) => e.type === 'anchor').map((e) => ({ x: e.x * 16 + 8, y: e.y * 16 + 8, active: true }));
+    expect(anchors.length).toBe(3);
+    const h = new TestHost(pr.map, ['dash', 'hook']);
+    h.anchors = () => anchors;
+    const p = new Player();
+    p.place(40, 15 * 16 - MOVE.hitboxH);
+    run(p, h, 5, () => 0);
+    return { p, h };
+  }
+  const plans: [string, (f: number) => number][] = [
+    ['частые нажатия', (f) => (f % 8 === 0 ? mask('dash') : 0)],
+    ['редкие нажатия', (f) => (f % 30 === 0 ? mask('dash') : 0)],
+    ['нажатия с зажатым «вправо»', (f) => mask('right') | (f % 14 === 0 ? mask('dash') : 0)],
+    ['нажатия с зажатым «вверх»', (f) => mask('up') | (f % 11 === 0 ? mask('dash') : 0)],
+  ];
+  for (const [name, plan] of plans) {
+    it(`три точки подряд проходятся одной кнопкой: ${name}`, () => {
+      const { p, h } = chasm();
+      let landed = false;
+      for (let f = 0; f < 240 && !landed; f++) {
+        h.input.feed(plan(f));
+        p.update(h);
+        expect(h.events).not.toContain('hazard');
+        landed = p.onGround && p.y + MOVE.hitboxH <= 4 * 16;
+      }
+      expect(landed).toBe(true);
+      // ровно три броска: ни одна точка не цепляется дважды
+      expect(h.events.filter((e) => e === 'hook').length).toBe(3);
+    });
+  }
 });

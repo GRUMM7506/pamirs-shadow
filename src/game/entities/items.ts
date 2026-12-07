@@ -425,8 +425,23 @@ export class Anchor extends Entity {
     this.h = 8;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    const near = p.has('hook') && Math.hypot(p.player.cx - this.cx, p.player.cy - this.cy) < 110;
-    if (near && this.t % 30 < 15) {
+    const pl = p.player;
+    const near = p.has('hook') && Math.hypot(pl.cx - this.cx, pl.cy - this.cy) < 110;
+    const aim = near ? pl.aimAnchor(p) : null;
+    if (aim && aim.x === this.cx && aim.y === this.cy) {
+      // цель следующего броска: пунктир от героя и яркая рамка — видно, куда полетишь
+      const hx = x + 4 + (pl.cx - this.cx);
+      const hy = y + 4 + (pl.cy - this.cy);
+      const n = Math.floor(Math.hypot(hx - x - 4, hy - y - 4) / 7);
+      ctx.fillStyle = rgba('#bff8ff', 0.55);
+      for (let i = 2; i < n; i++) {
+        const k = (i + ((this.t / 6) % 1)) / n;
+        ctx.fillRect(Math.round(hx + (x + 4 - hx) * k), Math.round(hy + (y + 4 - hy) * k), 1, 1);
+      }
+      const g = 4 + Math.round(Math.abs(Math.sin(this.t * 0.12)) * 2);
+      ctx.strokeStyle = '#bff8ff';
+      ctx.strokeRect(x + 4 - g - 0.5, y + 4 - g - 0.5, g * 2 + 1, g * 2 + 1);
+    } else if (near && this.t % 30 < 15) {
       ctx.strokeStyle = rgba('#3fe0d0', 0.5);
       ctx.strokeRect(x - 2.5, y - 2.5, 13, 13);
     }

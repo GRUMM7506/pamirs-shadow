@@ -96,7 +96,7 @@ function record(ab: Set<Ability>, kind: StartKind, script: (f: number) => number
     p.onGround = false;
     p.coyote = 0;
   } else if (kind === 'pop') {
-    p.body.vy = -4.2;
+    p.body.vy = -MOVE.hookPop;
     p.body.vx = popVx;
     p.onGround = false;
     p.coyote = 0;
@@ -200,7 +200,7 @@ export function templatesFor(ab: Set<Ability>): Record<StartKind, Template[]> {
     res.water.push(record(ab, 'water', () => m | mask('jump'), F, `water${name}`));
     if (ab.has('double')) res.water.push(record(ab, 'water', (f) => m | (f < 16 || f >= 18 ? mask('jump') : 0), F, `waterdj${name}`));
     // крюк: «подброс» после притяжения
-    for (const v of [1.5, 3]) {
+    for (const v of [MOVE.hookPopVx]) {
       res.pop.push(record(ab, 'pop', () => m, F, `pop${name}${v}`, d === 0 ? 0 : d * v));
       if (ab.has('double')) res.pop.push(record(ab, 'pop', (f) => m | (f >= 9 ? mask('jump') : 0), F, `popdj${name}${v}`, d === 0 ? 0 : d * v));
       if (ab.has('dash') && d !== 0) res.pop.push(record(ab, 'pop', (f) => m | (f === 8 ? mask('dash') : 0), F, `popdash${name}${v}`, d * v));
