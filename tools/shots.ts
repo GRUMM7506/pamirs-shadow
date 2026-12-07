@@ -1090,6 +1090,12 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
+  // шторки смены сцены (fadeTo): на середине и почти сомкнутые
+  { name: 'hud_24_scene_curtain', query: 'room=l_village&ab=all', run: async (p) => (await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; __game.fadeTo(20, () => {}); __game.fadeT = 10; __game.render(1); })()"), wait(p, 50)) },
+  { name: 'hud_25_phone_curtain', query: 'room=c_roof&ab=all', phone: true, run: async (p) => (await touchOn(p), await wait(p, 600), await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.banner = null; __game.fadeTo(20, () => {}); __game.fadeT = 18; __game.render(1); })()"), wait(p, 50)) },
+  // жители на телефоне: «!» и подписи из слоя меток рядом с кнопками
+  { ...npcRoom('hud_26_phone_village', 'l_village', 11, 10), phone: true, run: async (p) => (await touchOn(p), npcRoom('', 'l_village', 11, 10).run(p)) },
+  { ...npcRoom('hud_27_phone_bazaar', 'c_bazaar', 14, 14), phone: true, run: async (p) => (await touchOn(p), npcRoom('', 'c_bazaar', 14, 14).run(p)) },
 ];
 
 /** Набор сцен одного стража: [суффикс, состояние, кадров, подготовка]. */
