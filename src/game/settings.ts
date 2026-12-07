@@ -22,6 +22,8 @@ export interface Settings {
   vibrate: boolean;
   speedrunTimer: boolean;
   ghost: boolean;
+  /** На телефоне уходить в полный экран при касании. */
+  fullscreen: boolean;
 }
 
 export function defaultSettings(): Settings {
@@ -43,6 +45,7 @@ export function defaultSettings(): Settings {
     vibrate: true,
     speedrunTimer: false,
     ghost: true,
+    fullscreen: true,
   };
 }
 

@@ -293,7 +293,7 @@ export class Serpent extends Boss {
   vy2 = 0;
   letters = 'ЧАЙХОНАДОРУХОНА';
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty - 5, 16, 16, 24);
+    super(p, tx, ty - 5, 16, 16, 16);
     this.flies = true;
     this.homeX = this.x;
     this.homeY = this.y;
@@ -579,7 +579,7 @@ export class Nahang extends Boss {
   vx2 = 0;
   vy2 = 0;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty - 3, 40, 18, 36);
+    super(p, tx, ty - 3, 40, 18, 24);
     this.flies = true;
   }
   override shouldWake(p: Play): boolean {
@@ -594,11 +594,11 @@ export class Nahang extends Boss {
     const sp = 1 + this.phase * 0.25;
     switch (this.state) {
       case 0: {
-        // плавает у дна, следит
+        // кружит рядом, чуть ниже героя — достаётся и обычным ударом, и ударом вниз
         const tx = pl.cx + Math.sin(this.stateT * 0.03) * 80 - this.w / 2;
-        const ty = Math.max(90, Math.min(p.map.ph - 60, pl.cy + 30));
+        const ty = Math.max(90, Math.min(p.map.ph - 60, pl.cy + 4 - this.h / 2));
         this.vx2 += (Math.sign(tx - this.x) * sp - this.vx2) * 0.04;
-        this.vy2 += ((ty - this.y) * 0.02 - this.vy2) * 0.05;
+        this.vy2 += ((ty - this.y) * 0.05 - this.vy2) * 0.12;
         this.move(p, this.vx2, this.vy2);
         this.facing = this.vx2 > 0 ? 1 : -1;
         if (this.stateT > 110 - this.phase * 15) {
@@ -819,7 +819,7 @@ export class DarkHeart extends Boss {
     switch (this.state) {
       case 0: {
         const tx = pl.cx + Math.cos(this.stateT * 0.02) * 90;
-        const ty = 110 + Math.sin(this.stateT * 0.03) * 30;
+        const ty = 128 + Math.sin(this.stateT * 0.03) * 22;
         this.x += (tx - this.cx) * 0.02;
         this.y += (ty - this.cy) * 0.02;
         if (this.stateT > 100 - this.phase * 15) {

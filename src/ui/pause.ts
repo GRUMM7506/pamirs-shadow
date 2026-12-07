@@ -13,6 +13,7 @@ import { getPortrait } from '../gfx/portraits';
 import { drawFrame, drawItem, navigate, UI } from './frame';
 import type { Modal } from './modal';
 import { SettingsPanel } from './settings';
+import { addTap } from './taps';
 import { PhotoMode } from './photo';
 import { t } from './i18n';
 import { ZONES, type ZoneId } from '../world/zones';
@@ -220,7 +221,10 @@ export class PauseMenu implements Modal {
   renderJournal(ctx: CanvasRenderingContext2D, p: Play): void {
     drawFrame(ctx, 14, 10, VIEW_W - 28, VIEW_H - 20, t('Журнал'));
     const tabs = [t('Фрески'), 'Люди', 'Стражи', 'Итоги'];
-    tabs.forEach((s, i) => drawText(ctx, (i === this.tab ? '‹ ' : '') + s + (i === this.tab ? ' ›' : ''), 76 + i * 110, 28, { align: 'center', color: i === this.tab ? UI.sel : UI.dim }));
+    tabs.forEach((s, i) => {
+      drawText(ctx, (i === this.tab ? '‹ ' : '') + s + (i === this.tab ? ' ›' : ''), 76 + i * 110, 28, { align: 'center', color: i === this.tab ? UI.sel : UI.dim });
+      addTap({ x0: 76 + i * 110 - 40, x1: 76 + i * 110 + 40, y0: 24, y1: 40, ax: 76 + i * 110, ay: 28, sel: i === this.tab, noConfirm: true });
+    });
     ctx.fillStyle = UI.goldD;
     ctx.fillRect(24, 40, VIEW_W - 48, 1);
     const s = p.save;

@@ -73,9 +73,13 @@ export function drawItem(ctx: CanvasRenderingContext2D, text: string, x: number,
     ctx.fillRect(mx + 3 + off, y + 5, 1, 1);
   }
   drawText(ctx, text, x, y, { color, align });
+  const w = textWidth(text);
+  const x0 = align === 'center' ? x - w / 2 : x;
+  addTap({ x0: x0 - 10, x1: x0 + w, y0: y - 2, y1: y + 10, ax: x, ay: y, sel: selected });
 }
 
 import { textWidth } from '../gfx/font';
+import { addTap } from './taps';
 function textHalf(s: string): number {
   return textWidth(s) / 2 + 4;
 }

@@ -66,6 +66,8 @@ export class Input {
   private latch = 0;
   private keys = new Set<string>();
   touchMask = 0;
+  /** Очередь масок по одной на тик (касание пункта меню → «вниз, вниз, выбрать»). */
+  queue: number[] = [];
   bindings: Bindings = structuredCloneBindings(DEFAULT_BINDINGS);
   device: Device = 'kb';
   /** Запись ввода (маска на каждый тик). */
@@ -147,6 +149,7 @@ export class Input {
     }
     let m = this.latch;
     this.latch = 0;
+    if (this.queue.length) m |= this.queue.shift()!;
     for (const code of this.keys) m |= this.maskForCode(code);
     m |= this.pollPad();
     m |= this.touchMask;

@@ -196,6 +196,8 @@ export class Player {
       }
     }
 
+    // оглушение после удара проходит в любой среде (раньше под водой оно не кончалось — нельзя было бить)
+    if (this.state === 'hurt' && this.stateT > 14) this.state = 'normal';
     if (this.state === 'dash') this.updateDash(h);
     else if (this.state === 'hook') this.updateHook(h);
     else if (this.inWater && h.has('swim')) this.updateSwim(h);

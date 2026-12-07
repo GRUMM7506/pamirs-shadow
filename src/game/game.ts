@@ -1,4 +1,5 @@
 /** Корневой объект: холст, ввод, настройки, смена сцен, затемнения. */
+import { beginTapFrame } from '../ui/taps';
 import { VIEW_H, VIEW_W } from '../config';
 import { Input } from '../engine/input';
 import { Rng } from '../engine/rng';
@@ -120,6 +121,7 @@ export class Game {
       drawText(ctx, 'Игра — в ландшафте', VIEW_W / 2, 200, { align: 'center', color: '#8a7aa8' });
       return;
     }
+    beginTapFrame();
     this.scene?.render(ctx, alpha);
     if (!this.hideOverlay) this.overlay?.(ctx);
     if (this.fadeDur > 0) {

@@ -1,4 +1,5 @@
 /** Dev-хуки: телепорт, способности, флаги, состояние. Используются e2e, скриншотами и бенчмарком. */
+import { BIT, type Action } from './engine/input';
 import { TILE } from './config';
 import { T } from './engine/tilemap';
 import type { Game } from './game/game';
@@ -111,15 +112,59 @@ export interface DevApi {
   ghostDemo(): void;
   /** Сдвинуть время сцены (кадры). */
   skip(frames: number): void;
+  /**
+   * Синхронно прогнать ввод: шаги [«right+jump», кадров]. Возвращает состояние героя на каждом кадре.
+   * Для функциональных тестов способностей.
+   */
+  drive(steps: [string, number][]): DriveFrame[];
   audio(): { rms: number; peak: number; state: string };
   /** Бот: записать прохождение сценария; replay — воспроизвести записанное. */
   bot(kind: string, maxFrames: number): BotResult;
+  /** Прохождение по сюжету одним сохранением: святилища по порядку, стражи ботом, финал и титры. */
+  story(slot?: number): Promise<StoryStep[]>;
   replay(kind: string, masks: number[]): BotResult;
   /** Бесконечный случайный ввод в реальном времени (бенчмарк). */
   autoplay(seed: number | null): void;
   perf(n: number): { avg: number; p95: number; max: number; frames: number; ents: number; parts: number };
   /** Случайный ввод в комнате: кадры игровой логики без ожидания реального времени. */
   fuzz(id: string, frames: number, seed: number): { ok: boolean; error: string; room: string; nan: boolean; frames: number };
+}
+
+export interface StoryStep {
+  step: string;
+  ok: boolean;
+  attempts: number;
+  seconds: number;
+  hpLeft: number;
+  note: string;
+}
+
+/** Критический путь: святилище → страж. Порядок — как в игре. */
+const STORY: { shrine: string | null; ability: Ability | null; boss: string | null }[] = [
+  { shrine: 'c_shrine', ability: 'dash', boss: 'c_boss' },
+  { shrine: 'v_gorge', ability: 'pogo', boss: null },
+  { shrine: 'v_wall', ability: 'wall', boss: 'v_bridge' },
+  { shrine: 'l_cave', ability: 'swim', boss: 'l_deep' },
+  { shrine: 'r_shrine', ability: 'light', boss: 'r_boss' },
+  { shrine: 'k_shrine', ability: 'double', boss: 'k_boss' },
+  { shrine: 'p_shrine', ability: 'hook', boss: 'p_peak' },
+  { shrine: null, ability: null, boss: 'h_throne' },
+];
+
+export interface DriveFrame {
+  room: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  state: string;
+  hp: number;
+  wall: number;
+  water: boolean;
+  lit: boolean;
+  light: number;
+  ents: number;
+  modal: string;
 }
 
 export function installDev(game: Game): DevApi {
@@ -262,8 +307,8 @@ ${e.stack ?? ''}` : String(e);
         for (let i = 0; i < maxFrames; i++) {
           const cur = play() ?? p;
           if (i % 60 === 0) {
-            const b = cur.bossActive as unknown as { hp: number; state: number } | null;
-            trace.push(`${i / 60}s ${cur.def.id} hp${cur.hp} x${Math.round(cur.player.cx)} boss${b ? b.hp + '/st' + b.state : '-'}`);
+            const b = cur.bossActive as unknown as { hp: number; state: number; cx: number; cy: number } | null;
+            trace.push(`${i / 60}s ${cur.def.id} hp${cur.hp} x${Math.round(cur.player.cx)} boss${b ? b.hp + '/st' + b.state + ' d' + Math.round(b.cx - cur.player.cx) + ',' + Math.round(b.cy - cur.player.cy) : '-'}`);
           }
           const m = ctl.step(cur);
           masks.push(m);
@@ -331,11 +376,124 @@ ${e.stack ?? ''}` : String(e);
     audio() {
       return sound instanceof WebAudioSound ? audioLevel(sound) : { rms: 0, peak: 0, state: 'none' };
     },
+    async story(slot = 0) {
+      const out: StoryStep[] = [];
+      const s = newSave();
+      game.setScene(new Play(game, s, slot));
+      const inp = game.input;
+      const yieldNow = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+      // настоящий цикл на время прохода стоит: иначе в паузах он делает шаги без ввода бота
+      const loop = (window as unknown as { __loop?: Loop }).__loop;
+      loop?.stop();
+      let p: Play;
+      /** Один тик с маской; окна (способность, диалог) закрываем подтверждением. */
+      const tick = (mask: number, i: number): void => {
+        const cur = play();
+        if (cur?.modal) mask = i % 2 === 0 ? BIT.confirm : 0;
+        inp.playback = [mask];
+        inp.playIndex = 0;
+        game.update();
+        if (i % 30 === 0) game.render(1);
+      };
+      let frame = 0;
+      for (const [ci, ch] of STORY.entries()) {
+        p = play()!;
+        // сердца, которые к этому стражу лежат в пройденных зонах (игрок, который заглядывает в закоулки)
+        s.maxHp = 5 + [1, 1, 3, 4, 5, 6, 8, 8][ci]!;
+        s.lightMax = 3 + Math.floor(ci / 2);
+        if (ch.shrine && ch.ability) {
+          const def = getRoom(ch.shrine)!;
+          const sh = parseRoom(def).ents.find((e) => e.type === 'shrine')!;
+          api.tp(ch.shrine, sh.x + 1, sh.y);
+          const t0 = frame;
+          while (!p.has(ch.ability) && frame - t0 < 600) {
+            tick(BIT.left, frame++);
+            if (frame % 200 === 0) await yieldNow();
+          }
+          for (let i = 0; i < 90; i++) tick(0, frame++); // закрыть карточку способности
+          await yieldNow();
+          for (let i = 0; i < 30; i++) tick(0, frame++);
+          out.push({ step: `святилище ${ch.shrine}: ${ch.ability}`, ok: p.has(ch.ability), attempts: 1, seconds: Math.round((frame - t0) / 60), hpLeft: p.hp, note: '' });
+        }
+        if (ch.boss) {
+          const def = getRoom(ch.boss)!;
+          const flag = 'boss:' + def.boss;
+          const t0 = frame;
+          let attempts = 0;
+          let hpLeft = 0;
+          while (!s.flags[flag] && attempts < 6) {
+            attempts++;
+            p = play()!;
+            p.modal = null;
+            p.loadRoom(ch.boss, arenaEntry(ch.boss));
+            p.hp = s.maxHp;
+            p.light = s.lightMax;
+            const bot = new BossBot();
+            const a0 = frame;
+            while (!s.flags[flag] && frame - a0 < 60 * 150) {
+              const cur = play();
+              if (!cur || cur.deathT > 0) break;
+              tick(bot.step(cur), frame++);
+              if (frame % 300 === 0) await yieldNow();
+            }
+            hpLeft = play()?.hp ?? 0;
+            // дождаться возрождения, если пали
+            for (let i = 0; i < 240 && (play()?.deathT ?? 0) > 0; i++) tick(0, frame++);
+            await yieldNow();
+          }
+          out.push({ step: `страж ${ch.boss}`, ok: !!s.flags[flag], attempts, seconds: Math.round((frame - t0) / 60), hpLeft, note: `сердец ${s.maxHp}` });
+        }
+      }
+      // финал: титры
+      const t0 = frame;
+      for (let i = 0; i < 900 && game.scene?.id !== 'Ending'; i++) {
+        tick(0, frame++);
+        if (i % 30 === 0) await yieldNow();
+      }
+      out.push({ step: 'титры', ok: game.scene?.id === 'Ending', attempts: 1, seconds: Math.round((frame - t0) / 60), hpLeft: 0, note: s.ending ?? '' });
+      inp.playback = null;
+      loop?.start();
+      return out;
+    },
+    drive(steps) {
+      const out: DriveFrame[] = [];
+      const inp = game.input;
+      for (const [keys, n] of steps) {
+        let mask = 0;
+        for (const k of keys.split('+')) if (k) mask |= BIT[k as Action];
+        for (let i = 0; i < n; i++) {
+          inp.playback = [mask];
+          inp.playIndex = 0;
+          game.update();
+          const p = play();
+          if (!p) continue;
+          const pl = p.player;
+          out.push({
+            room: p.def.id,
+            x: pl.x,
+            y: pl.y,
+            vx: pl.body.vx,
+            vy: pl.body.vy,
+            state: pl.state,
+            hp: p.hp,
+            wall: pl.wallDir,
+            water: pl.inWater,
+            lit: p.lighting,
+            light: p.light,
+            ents: p.ents.length,
+            modal: p.modal ? (p.modal.constructor as { name: string }).name || 'modal' : '',
+          });
+        }
+      }
+      inp.playback = null;
+      return out;
+    },
     skip(frames) {
       for (let i = 0; i < frames; i++) game.scene?.update();
     },
   };
   (window as unknown as { __dev: DevApi }).__dev = api;
+  (window as unknown as { __BossBot: typeof BossBot }).__BossBot = BossBot;
   return api;
 }
 

@@ -1,3 +1,4 @@
+import { enterFullscreen, initInstall } from './ui/install';
 import { VIEW_H, VIEW_W } from './config';
 import { Loop } from './engine/loop';
 import { Game } from './game/game';
@@ -21,6 +22,11 @@ sound.setVolumes(game.settings.music, game.settings.sfx);
 const unlock = (): void => sound.unlock();
 window.addEventListener('keydown', unlock);
 window.addEventListener('pointerdown', unlock);
+initInstall();
+// телефон: первое касание разворачивает игру на весь экран
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' && game.settings.fullscreen) enterFullscreen();
+});
 window.addEventListener('touchstart', unlock, { passive: true });
 
 function resize(): void {

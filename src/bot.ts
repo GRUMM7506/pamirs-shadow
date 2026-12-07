@@ -80,6 +80,10 @@ export class RouteBot {
 export class BossBot {
   jumpHold = 0;
   dashCd = 0;
+  dj = false;
+  djT = 0;
+  breath = false;
+  ramUp = 0;
   step(p: Play): number {
     const pl = p.player;
     const boss = p.bossActive as unknown as { cx: number; cy: number; awake: boolean; windup: number; dead: boolean; state: number; bossId: string } | null;
@@ -94,12 +98,42 @@ export class BossBot {
     if (dist > 30) m |= face > 0 ? BIT.right : BIT.left;
     else if (dist < 16) m |= face > 0 ? BIT.left : BIT.right;
     else if (pl.facing !== face) m |= face > 0 ? BIT.right : BIT.left;
-    const above = boss.cy < pl.cy - 20;
+    const dy = boss.cy - pl.cy;
+    // под водой: кончается воздух или страж идёт на таран — всплыть
+    const ram = boss.state === 1 && boss.bossId === 'nahang';
+    if (pl.inWater && p.has('swim') && (this.breath || pl.air < 200 || ram)) {
+      // воздух — до конца вверх; таран — только в сторону и чуть выше
+      this.breath = (this.breath || pl.air < 200) && pl.air < 560;
+      m &= ~(BIT.down | BIT.left | BIT.right);
+      if (this.breath || this.ramUp++ % 3 === 0) m |= BIT.up;
+      if (ram && Math.abs(dx) < 120) m |= dx > 0 ? BIT.left : BIT.right;
+      if (this.jumpHold > 0) this.jumpHold--;
+      return m | (dist < 40 && p.time % 8 < 4 ? BIT.attack : 0);
+    }
+    // под водой — выровняться со стражем по высоте, тогда бить
+    if (pl.inWater && p.has('swim')) {
+      if (dy < -8) m |= BIT.up;
+      else if (dy > 8 && !(dy < 40 && dist < 24 && p.has('pogo'))) m |= BIT.down;
+      if (dy > 10 && dy < 40 && dist < 24 && p.has('pogo')) m |= BIT.down; // удар вниз
+    }
+    const above = dy < -20 && !pl.inWater;
     if (dist < 48 && p.time % 8 < 4) m |= BIT.attack;
+    // высоко висящего стража — двойным прыжком
+    if (above && dist < 40 && p.has('double') && !pl.onGround && pl.body.vy > -0.5 && !this.dj && dy < -60) {
+      this.dj = true;
+      this.jumpHold = 0;
+      this.djT = 14;
+    }
+    if (pl.onGround) this.dj = false;
+    if (this.djT > 0) {
+      // отпустить кнопку на кадр, затем снова прыжок
+      if (this.djT < 14) m |= BIT.jump;
+      this.djT--;
+    }
     if (above && dist < 36) {
       m |= BIT.up;
       // прыжок с ударом вверх, если голова в досягаемости
-      if (pl.onGround && boss.cy > pl.cy - 90 && this.jumpHold === 0) this.jumpHold = 18;
+      if (pl.onGround && boss.cy > pl.cy - (p.has('double') ? 150 : 90) && this.jumpHold === 0) this.jumpHold = 18;
     }
     // уклонение: снаряды рядом — прыжок
     let danger = false;

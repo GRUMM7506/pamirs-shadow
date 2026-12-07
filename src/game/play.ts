@@ -188,6 +188,7 @@ export class Play implements Scene, PlayerHost {
   startAt: { id: string; x: number; y: number } | null = null;
   /** След текущего забега и призрак лучшего. */
   trail: GhostTrail | null = null;
+  lockedHintT = 0;
   ghost: GhostTrail | null = null;
 
   enter(): void {
@@ -615,6 +616,16 @@ export class Play implements Scene, PlayerHost {
       }
       this.parts.update();
       return;
+    }
+
+    // способности, которых ещё нет: подсказать, где их искать
+    if (this.lockedHintT > 0) this.lockedHintT--;
+    else if (!this.rush && this.input.pressed('dash') && !this.has('dash') && !this.has('hook')) {
+      this.toastMsg('Рывка пока нет. Он ждёт в святилище города.', '#c8a0ff');
+      this.lockedHintT = 240;
+    } else if (!this.rush && this.input.pressed('light') && !this.has('light')) {
+      this.toastMsg('Свет ещё впереди — он спит в руинах.', '#ffd46b');
+      this.lockedHintT = 240;
     }
 
     // свет чароға

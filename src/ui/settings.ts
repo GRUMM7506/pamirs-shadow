@@ -1,4 +1,6 @@
 /** Настройки: громкость, эффекты, интерфейс, управление (переназначение), тач. Общие для титульного экрана и паузы. */
+import { lastTap } from './taps';
+import { enterFullscreen, isStandalone } from './install';
 import { VIEW_H, VIEW_W } from '../config';
 import { drawText } from '../gfx/font';
 import { sound } from '../audio/sound';
@@ -92,7 +94,12 @@ export class SettingsPanel {
       { kind: 'toggle', label: t('Призрак рекорда'), get: () => s.ghost, set: (v) => ((s.ghost = v), save()) },
       { kind: 'action', label: t('Управление'), run: () => this.go('controls') },
       { kind: 'action', label: t('Тач-кнопки'), run: () => this.go('touch') },
-      { kind: 'action', label: t('Полный экран'), run: () => toggleFullscreen() },
+      {
+        kind: 'toggle',
+        label: t('Полный экран'),
+        get: () => !!document.fullscreenElement || isStandalone(),
+        set: (v) => ((s.fullscreen = v), save(), v ? enterFullscreen() : exitFullscreen()),
+      },
       { kind: 'action', label: t('Готово'), run: () => (this.done = true) },
     ];
   }
@@ -110,7 +117,7 @@ export class SettingsPanel {
       sound.sfx('blip', 1.2, 0.3);
     }
     if (this.sel < this.scroll) this.scroll = this.sel;
-    if (this.sel >= this.scroll + 13) this.scroll = this.sel - 12;
+    if (this.sel >= this.scroll + 15) this.scroll = this.sel - 14;
     const r = rows[this.sel]!;
     const dx = (input.pressed('right') ? 1 : 0) - (input.pressed('left') ? 1 : 0);
     const ok = input.pressed('confirm') || input.pressed('jump');
@@ -140,12 +147,17 @@ export class SettingsPanel {
     const title = this.page === 'controls' ? t('Управление') : this.page === 'touch' ? t('Тач-кнопки') : t('Настройки');
     drawFrame(ctx, x, y, w, h, title);
     const rows = this.rows();
-    rows.slice(this.scroll, this.scroll + 13).forEach((r, i) => {
+    rows.slice(this.scroll, this.scroll + 15).forEach((r, i) => {
       const idx = i + this.scroll;
       const yy = y + 24 + i * 14;
       const sel = idx === this.sel;
       drawItem(ctx, r.label, x + 24, yy, sel);
       const vx = x + w - 24;
+      const tap = lastTap();
+      if (tap) {
+        tap.x1 = vx;
+        if (r.kind !== 'action') tap.valueX = vx - 80;
+      }
       if (r.kind === 'slider') {
         const k = (r.get() - r.min) / (r.max - r.min);
         ctx.fillStyle = '#3a2e4a';
@@ -168,6 +180,10 @@ export class SettingsPanel {
       drawText(ctx, t('Геймпад: раскладка стандартная'), VIEW_W / 2, y + h - 14, { align: 'center', color: UI.dim });
     }
   }
+}
+
+export function exitFullscreen(): void {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
 }
 
 export function toggleFullscreen(): void {

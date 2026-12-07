@@ -62,3 +62,49 @@ test('бой со стражами и концовка открываются б
   expect(await scene(page)).toBe('AchievementsScene');
   expect(errors).toEqual([]);
 });
+
+test('телефон: меню нажимаются пальцем, кнопки способностей — только когда найдены', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  type G = { __game: { scene: { page?: string; slotSel?: number; modal?: { page?: string; tab?: number } | null; save?: { abilities: string[] } } }; __touch: { buttons(): { id: string }[] } };
+  const g = <T>(f: (w: G) => T): Promise<T> => page.evaluate(`(${f.toString()})(window)`) as Promise<T>;
+  const tap = async (vx: number, vy: number): Promise<void> => {
+    const r = (await page.locator('#game').boundingBox())!;
+    await page.touchscreen.tap(r.x + (vx / 480) * r.width, r.y + (vy / 270) * r.height);
+    await page.waitForTimeout(250);
+  };
+  await page.goto('/');
+  await page.waitForTimeout(900);
+  await tap(240, 60); // «нажми любую кнопку»
+  await expect.poll(() => g((w) => w.__game.scene.page)).toBe('main');
+  await tap(240, 170); // Настройки (Играть, Установить игру, Достижения, Настройки)
+  await expect.poll(() => g((w) => w.__game.scene.page)).toBe('settings');
+  await tap(466, 14); // ‹ назад
+  await expect.poll(() => g((w) => w.__game.scene.page)).toBe('main');
+  await tap(240, 125); // Играть
+  await expect.poll(() => g((w) => w.__game.scene.page)).toBe('slots');
+  await tap(240, 110); // слот 2
+  await expect.poll(() => g((w) => w.__game.scene.page)).toBe('slot');
+  expect(await g((w) => w.__game.scene.slotSel)).toBe(1);
+
+  await page.goto('/?room=v_camp');
+  await page.waitForTimeout(1200);
+  await tap(300, 150);
+  const ids = await g((w) => w.__touch.buttons().map((b) => b.id));
+  expect(ids).not.toContain('dash');
+  expect(ids).not.toContain('light');
+  await tap(466, 14); // пауза
+  await expect.poll(() => g((w) => w.__game.scene.modal?.page)).toBe('main');
+  await tap(80, 140); // Журнал
+  await expect.poll(() => g((w) => w.__game.scene.modal?.page)).toBe('journal');
+  await tap(296, 32); // вкладка «Стражи»
+  await expect.poll(() => g((w) => w.__game.scene.modal?.tab)).toBe(2);
+  await tap(466, 14); // назад
+  await expect.poll(() => g((w) => w.__game.scene.modal?.page)).toBe('main');
+  await tap(80, 95); // Вернуться
+  await expect.poll(() => g((w) => w.__game.scene.modal ?? null)).toBe(null);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});

@@ -1,4 +1,5 @@
 /** Лавка Мирзо: амулеты и ячейки за монеты. */
+import { lastTap } from './taps';
 import { VIEW_H, VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
@@ -107,6 +108,11 @@ export class ShopModal implements Modal {
       ctx.fillStyle = it.color;
       ctx.fillRect(x + 18, y + 28 + i * 14, 6, 6);
       drawItem(ctx, it.name, x + 32, y + 26 + i * 14, idx === this.sel, sold);
+      const tap = lastTap();
+      if (tap) {
+        tap.twoStep = true;
+        tap.x1 = x + 210;
+      }
       drawText(ctx, sold ? '—' : String(it.cost), x + 210, y + 26 + i * 14, { align: 'right', color: sold ? '#4a3e5a' : p.save.coins >= it.cost ? '#ffe9a8' : '#ff7aa0' });
     });
     const cur = this.list[this.sel]!;

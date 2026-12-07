@@ -1,4 +1,6 @@
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
+import { addTap } from './taps';
+import { installHelp, installMode, promptInstall } from './install';
 import { VIEW_H, VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { drawBackground, getBackground } from '../gfx/backgrounds';
@@ -15,6 +17,9 @@ import { t } from './i18n';
 
 const LAST_KEY = 'pamir_shadow_last';
 
+/** На телефоне кнопок нет — просим коснуться экрана. */
+const anyKey = (): string => (matchMedia('(pointer: coarse)').matches ? 'Коснись экрана' : 'Нажми любую кнопку');
+
 export function lastSlot(): number {
   const v = Number(storage()?.getItem(LAST_KEY) ?? -1);
   return Number.isFinite(v) ? v : -1;
@@ -27,7 +32,7 @@ export function startGame(game: Game, save: SaveData, slot: number): void {
   game.setScene(new Play(game, save, slot), 40);
 }
 
-type Page = 'press' | 'main' | 'slots' | 'slot' | 'confirm' | 'settings' | 'credits';
+type Page = 'press' | 'main' | 'slots' | 'slot' | 'confirm' | 'settings' | 'credits' | 'install';
 
 export class Title implements Scene {
   readonly id = 'Title';
@@ -62,6 +67,7 @@ export class Title implements Scene {
     if (last >= 0 && this.slots[last]) out.push('Продолжить');
     out.push('Играть');
     if (this.slots.some((s) => s?.flags.cleared)) out.push('Бой со стражами');
+    if (installMode()) out.push('Установить игру');
     out.push('Достижения', 'Настройки', 'Титры');
     return out;
   }
@@ -107,7 +113,12 @@ export class Title implements Scene {
         break;
       }
       case 'slots':
-        this.slotSel = this.nav(this.slotSel, SLOTS);
+        {
+          const inp = this.game.input;
+          const ns = navigate(this.slotSel, SLOTS, inp.pressed('up') || inp.pressed('left'), inp.pressed('down') || inp.pressed('right'));
+          if (ns !== this.slotSel) sound.sfx('blip', 1.2, 0.3);
+          this.slotSel = ns;
+        }
         if (ok) {
           sound.sfx('menu');
           this.page = 'slot';
@@ -142,11 +153,13 @@ export class Title implements Scene {
         }
         break;
       case 'credits':
+      case 'install':
         if (ok || back) this.page = 'main';
         break;
     }
   }
   anyTouch = false;
+  installHelp: string[] = [];
   private nav(sel: number, n: number): number {
     const inp = this.game.input;
     const ns = navigate(sel, n, inp.pressed('up'), inp.pressed('down'));
@@ -179,6 +192,19 @@ export class Title implements Scene {
       case 'Титры':
         this.page = 'credits';
         break;
+      case 'Установить игру': {
+        const mode = installMode();
+        if (mode === 'prompt')
+          void promptInstall().then((ok) => {
+            this.msg = ok ? 'Готово! Ищи значок на главном экране.' : 'Можно установить позже — пункт останется в меню.';
+            this.msgT = 200;
+          });
+        else if (mode) {
+          this.installHelp = installHelp(mode);
+          this.page = 'install';
+        }
+        break;
+      }
     }
   }
   slotPick(it: string): void {
@@ -262,7 +288,7 @@ export class Title implements Scene {
 
     switch (this.page) {
       case 'press':
-        if (Math.floor(this.t / 30) % 2 === 0) drawText(ctx, t('Нажми любую кнопку'), VIEW_W / 2, 190, { align: 'center', color: UI.sel });
+        if (Math.floor(this.t / 30) % 2 === 0) drawText(ctx, t(anyKey()), VIEW_W / 2, 190, { align: 'center', color: UI.sel });
         break;
       case 'main': {
         const items = this.mainItems();
@@ -276,6 +302,11 @@ export class Title implements Scene {
         break;
       case 'settings':
         this.settings!.render(ctx);
+        break;
+      case 'install':
+        drawFrame(ctx, 70, 60, VIEW_W - 140, 150, t('Установить игру'));
+        this.installHelp.forEach((l, i) => drawText(ctx, l, VIEW_W / 2, 84 + i * 15, { align: 'center', color: i >= 4 ? UI.teal : UI.text }));
+        drawText(ctx, t(anyKey()), VIEW_W / 2, 190, { align: 'center', color: UI.dim });
         break;
       case 'credits':
         drawFrame(ctx, 70, 50, VIEW_W - 140, 180, t('Титры'));
@@ -308,6 +339,7 @@ export class Title implements Scene {
       const s = this.slots[i];
       const x = x0 + i * (w + gap);
       drawFrame(ctx, x, y, w, 120, `${t('Слот')} ${i + 1}`);
+      if (this.page === 'slots') addTap({ x0: x, x1: x + w, y0: y, y1: y + 120, ax: x, ay: y, sel: i === this.slotSel });
       if (i === this.slotSel) {
         ctx.strokeStyle = UI.teal;
         ctx.strokeRect(x - 2.5, y - 2.5, w + 5, 125);
