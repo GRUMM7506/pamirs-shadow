@@ -28,7 +28,7 @@ export interface HeroHost {
   time: number;
   parts: Particles;
   scarf: Ribbon;
-  zone: { rock: readonly string[] };
+  zone: { id: string; rock: readonly string[] };
   lightLayer: { darkness: number };
   /** Низовой туман комнаты и уровень пола под ним. */
   atmos: { fog: unknown };
@@ -86,6 +86,10 @@ export class HeroView {
   private rsy = 1;
   private ralpha = 1;
   private rwhite = false;
+  /** Свет чароға в тоне зоны: ореол и ядро (в Хисоре — к красному). */
+  private glowZone: unknown = null;
+  private glowOuter = '#ffb347';
+  private glowCore = '#fff3c4';
   // чароғ: маятник
   private la = 0;
   private lv = 0;
@@ -310,19 +314,18 @@ export class HeroView {
     this.prevState = p.state;
   }
 
-  /** Снаряд отбит ударом (зовёт снаряд): жест ладонью и искры из неё. */
-  deflect(h: HeroHost): void {
+  /**
+   * Снаряд отбит ударом (зовёт снаряд, (x, y) — где он сейчас): жест ладонью, а искры веером
+   * от снаряда в сторону его нового полёта — вспышка у снаряда, а не на лице героя.
+   */
+  deflect(h: HeroHost, x: number, y: number): void {
     this.parryT = 12;
-    const p = h.player;
-    const m = this.meta;
-    const dir = this.flip ? -1 : 1;
-    const x = p.cx + (m ? m.hx * dir : 4 * dir);
-    const y = p.bottom + (m ? m.hy : -14);
+    const away = x >= h.player.cx ? 1 : -1;
     const r = this.rng;
-    for (let i = 0; i < 7; i++) {
-      const a = r.range(-1.2, 1.2) - (dir < 0 ? Math.PI : 0);
-      const v = r.range(0.8, 2.2);
-      h.parts.spawn(x, y, Math.cos(a) * v, Math.sin(a) * v - 0.4, r.range(10, 18), i % 3 ? '#fff3c4' : '#ffffff', 1, 0.05, PK.GLOW, 0.9);
+    for (let i = 0; i < 5; i++) {
+      const a = r.range(-0.9, 0.9) + (away < 0 ? Math.PI : 0);
+      const v = r.range(1.2, 2.6);
+      h.parts.spawn(x + away * 2, y, Math.cos(a) * v, Math.sin(a) * v - 0.3, r.range(8, 14), i % 2 ? '#fff3c4' : '#ffffff', 1, 0.05, PK.GLOW, 0.88);
     }
   }
 
@@ -496,6 +499,8 @@ export class HeroView {
     if (h.atmos.fog && h.floorY > 0) k = Math.max(k, Math.min(1, Math.max(0, (p.bottom - h.floorY + 60) / 18)) * 0.58);
     if (k < 0.04) return;
     ctx.globalAlpha = k * this.ralpha;
+    // шарф тоже: иначе розовая лента остаётся в тумане, а тело уже проступило
+    h.scarf.renderFlat(ctx, SCARF.color);
     drawFrame(ctx, f, this.rx, this.ry, this.flip, false, this.rsx, this.rsy);
     this.renderLamp(ctx, this.rx, this.ry, a, false, this.rsy);
     ctx.globalAlpha = 1;
@@ -594,9 +599,15 @@ export class HeroView {
     const dk = Math.min(1, h.lightLayer.darkness * 1.3);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = (h.lighting ? 0.6 : 0.16 + 0.34 * dk) * fl * dying;
-    drawGlow(ctx, '#ffb347', fx, fy, (h.lighting ? 13 : 6 + 4 * dk) * fl);
+    if (this.glowZone !== h.zone) {
+      this.glowZone = h.zone;
+      const red = h.zone.id === 'hisor';
+      this.glowOuter = red ? '#ff6a3c' : '#ffb347';
+      this.glowCore = red ? '#ffd2b0' : '#fff3c4';
+    }
+    drawGlow(ctx, this.glowOuter, fx, fy, (h.lighting ? 13 : 6 + 4 * dk) * fl);
     ctx.globalAlpha = (0.45 + 0.4 * dk) * fl * dying;
-    drawGlow(ctx, '#fff3c4', fx, fy, 2.2);
+    drawGlow(ctx, this.glowCore, fx, fy, 2.2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }

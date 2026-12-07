@@ -795,7 +795,7 @@ export class Shot extends Entity {
       this.color = '#fff3c4';
       p.ring(this.cx, this.cy, 14, '#fff3c4', 12);
       sound.sfx('deflect');
-      p.heroView.deflect(p);
+      p.heroView.deflect(p, this.cx, this.cy);
       p.hintOnce('hint:deflect', 'Отбито! Снаряды можно возвращать ударом.', '#fff3c4');
       return true;
     }
