@@ -848,7 +848,8 @@ export abstract class Boss extends Enemy {
 
   /** Метка «!» над головой во время телеграфа. */
   bang(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-    if (this.windup <= 0) return;
+    // в агонии замах уже не наступит — знак не висит над гибнущим стражем
+    if (this.windup <= 0 || this.dyingT > 0) return;
     this.bangX = x;
     this.bangY = y;
     this.bangT = 2;
@@ -900,6 +901,8 @@ export abstract class Boss extends Enemy {
   private cueX = 0;
   private cueY = 0;
   private cueOn = false;
+  /** Кайма блика: если задана, звезда белая с каймой этого цвета. */
+  protected cueRim: string | null = null;
   protected cue(x: number, y: number): void {
     this.cueX = x;
     this.cueY = y;
@@ -919,6 +922,33 @@ export abstract class Boss extends Enemy {
     ctx.globalCompositeOperation = 'source-over';
     const L = Math.round(5 + k * 12);
     const d = Math.round(L * 0.45);
+    if (this.cueRim) {
+      // белая звезда в кайме: под белыми лучами — втрое толще цветные, сердцевина шире
+      ctx.globalAlpha = 0.85 + 0.15 * k;
+      ctx.fillStyle = this.cueRim;
+      ctx.fillRect(x - L - 1, y - 1, L * 2 + 3, 3);
+      ctx.fillRect(x - 1, y - L - 1, 3, L * 2 + 3);
+      ctx.fillRect(x - 2, y - 2, 5, 5);
+      for (let i = 1; i <= d; i++) {
+        ctx.fillRect(x - i - 1, y - i - 1, 2, 2);
+        ctx.fillRect(x + i, y - i - 1, 2, 2);
+        ctx.fillRect(x - i - 1, y + i, 2, 2);
+        ctx.fillRect(x + i, y + i, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - L, y, L * 2 + 1, 1);
+      ctx.fillRect(x, y - L, 1, L * 2 + 1);
+      for (let i = 1; i <= d; i++) {
+        ctx.fillRect(x - i, y - i, 1, 1);
+        ctx.fillRect(x + i, y - i, 1, 1);
+        ctx.fillRect(x - i, y + i, 1, 1);
+        ctx.fillRect(x + i, y + i, 1, 1);
+      }
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+      ctx.globalCompositeOperation = 'lighter';
+      return;
+    }
     ctx.globalAlpha = 0.7 + 0.3 * k;
     ctx.fillStyle = c;
     ctx.fillRect(x - L, y, L * 2 + 1, 1);
@@ -1169,6 +1199,8 @@ const SERPENT_JAW = [4, -16, 16, 5, -16, 16, 6, -15, 15, 7, -14, 13, 8, -13, 10,
 export class Serpent extends Boss {
   readonly bossId = 'serpent';
   protected override heavyStates: readonly number[] = [1, 2];
+  /** Розовая звезда тонет в розовом неоне — у змея она белая в красной кайме. */
+  protected override cueRim: string | null = '#ff2a4a';
   readonly title = 'Аждаҳо из вывесок';
   readonly sub = 'Неон, который научился кусаться';
   override readonly color = '#ff3d8b';
@@ -3237,9 +3269,9 @@ export class DarkHeart extends Boss {
         break;
     }
   }
-  /** Виден ли он: в свете героя или когда замахивается (тьма вспыхивает). */
+  /** Виден ли он: в свете героя, когда замахивается (тьма вспыхивает) и в агонии — гибель видна целиком. */
   private seen(p: Play): boolean {
-    return this.isLit(p) || this.windup > 0;
+    return this.isLit(p) || this.windup > 0 || this.dyingT > 0;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     this.mark(x, y);
@@ -3283,7 +3315,7 @@ export class DarkHeart extends Boss {
       ctx.globalAlpha = 1;
       return;
     }
-    ctx.globalAlpha = this.alpha;
+    ctx.globalAlpha = this.dyingT > 0 ? 1 : this.alpha; // убит посреди телепорта — гибель всё равно видна
     const W = this.white;
     const col = (c: string): string => (W ? '#ffffff' : c);
     const cx = Math.round(x + this.w / 2) + this.quake;
@@ -3447,7 +3479,7 @@ export class DarkHeart extends Boss {
         halo(ctx, '#ff3d8b', tx, floor - h + 3, 8, 0.6);
       }
     }
-    const a = this.alpha;
+    const a = this.dyingT > 0 ? 1 : this.alpha;
     if (!this.seen(p)) {
       // во тьме его выдают только глаза, стук сердца и пылинки, что кружат вокруг —
       // ровно столько, чтобы на тусклом экране было ясно, где он, но не как он выглядит
@@ -3493,7 +3525,7 @@ export class DarkHeart extends Boss {
     halo(ctx, '#ff3d8b', cx + dx, cy + dy, this.windup > 0 ? 10 : 6, 0.6 * a);
     this.cue(cx + dx, cy + dy);
     // телепорт: тьма рвётся полосами
-    if (this.state === 3 && this.alpha < 1) {
+    if (this.state === 3 && this.alpha < 1 && this.dyingT === 0) {
       ctx.fillStyle = '#a88cff';
       for (let i = 0; i < 8; i++) {
         const k = 1 - this.alpha;
