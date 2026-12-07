@@ -928,6 +928,23 @@ const SHOTS: Shot[] = [
   xduel('xboss_sheep_run', 'a_fold', 'left', '', 3, 110, 54, 14, 70, "window.__focus = p.ents.filter((e) => e.horned !== undefined && !e.dead).sort((a, c) => Math.abs(a.cx - p.player.cx) - Math.abs(c.cx - p.player.cx))[0];"),
   xduel('xboss_sheep_toss', 'a_fold', 'left', 'b.phase = 3;', 7, 40, 54, 14, 90, "window.__focus = p.ents.find((e) => e.floor !== undefined && !e.dead);"),
   { name: 'xboss_khurshed_tea', zoom: 200, query: 'room=a_fold&ab=all&hd=4', run: async (p) => (await p.evaluate("(() => { __dev.play().save.flags['boss:khurshed'] = 1; __dev.tp('a_fold', 30, 14); __dev.play().banner = null; })()"), wait(p, 1400)) },
+  // ── герой крупно: лист кадров на трёх фонах и раскадровки движений в разных зонах ──
+  { name: 'hero_sheet1', query: 'room=c_roof', run: (p) => heroSheet(p, 0) },
+  { name: 'hero_sheet2', query: 'room=c_roof', run: (p) => heroSheet(p, 50) },
+  { name: 'hero_sheet3', query: 'room=c_roof', run: (p) => heroSheet(p, 100) },
+  heroZones('hero_zones_idle', "[['', 40]]"),
+  heroZones('hero_zones_run', "[['right', 26]]"),
+  heroStrip('hero_wall_varzob', 'v_wall', 14, 14, "[['', 10], ['left', 8]]", "[" + "['left+jump', 3], ".repeat(5) + "['left', 3], ".repeat(2) + "['left+jump', 3], ".repeat(4) + "['left', 4], ".repeat(5) + "['right+jump', 2], ['right+jump', 2], ['right+jump', 3], ['right', 3], ['right', 3], ['right', 3], ['', 3], ['', 3]]", 60),
+  heroStrip('hero_flip_camp', 'v_camp', 18, 14, "[['', 20]]", "[['jump', 2], ['jump', 4], ['jump', 4], ['jump', 4], ['', 2], ['jump', 1], ['jump', 2], ['jump', 2], ['jump', 2], ['jump', 2], ['jump', 2], ['jump', 2], ['jump', 2], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3]]", 60),
+  heroStrip('hero_hook_bridge', 'p_bridge', 2, 14, "[['', 30], ['right', 8]]", "[['right+dash', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right+dash', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2], ['right', 2]]", 70),
+  heroStrip('hero_die_sit', 'c_teahouse', 0, 0, "[['', 30]]", "[['', 1, \"p.player.state = 'sit'; p.player.anim = 'hero_sit'; p.player.animT = 0;\"], ['', 30], ['', 30], ['', 30], ['', 30], ['', 30], ['', 40], ['', 40], ['', 40], ['', 40], ['', 40], ['', 40], ['', 1, \"p.player.state = 'normal'; p.hp = 1; p.damage(1, p.player.cx + 10);\"], ['', 6], ['', 6], ['', 6], ['', 6], ['', 6], ['', 6], ['', 8], ['', 8], ['', 8], ['', 10], ['', 10]]", 60),
+  heroStrip('hero_swim_lake', 'l_tunnel', 10, 9, "[['', 20]]", "[" + "['right', 3], ".repeat(8) + "['right+jump', 3], ".repeat(4) + "['', 4], ".repeat(6) + "['left', 3], ".repeat(6) + "]", 60),
+  heroStrip('hero_heavy_camp', 'v_camp', 20, 14, "[['', 30]]", "[['attack', 20], ['attack', 20], ['attack', 12], ['', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 3], ['', 4], ['', 14], ['right', 6], ['right+dash', 1], ['attack', 1], ['', 1], ['', 2], ['', 2], ['', 3], ['', 4], ['', 16], ['cast', 1], ['', 2], ['', 4], ['', 8]]", 90, "__dev.play().light = 5;"),
+  heroStrip('hero_idle_lake', 'l_village', 0, 0, "[['', 20]]", "[['', 300], " + "['', 10], ".repeat(7) + "['', 349], " + "['', 10], ".repeat(4) + "['', 371], " + "['', 12], ".repeat(8) + "]", 50),
+  heroStrip('hero_run_roof', 'c_roof', 0, 0, "[['', 20]]", "[['right', 4], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['', 2], ['', 2], ['', 2], ['', 2], ['left', 2], ['left', 2], ['left', 2], ['left', 2], ['left', 3], ['left', 3], ['left', 3], ['left', 3]]"),
+  heroStrip('hero_jump_caves', 'k_chasm', 0, 0, "[['', 20]]", "[['jump', 1], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['jump+right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['right', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 3], ['', 4], ['', 6], ['', 6], ['', 6], ['', 6]]"),
+  heroStrip('hero_combo_snow', 'p_road', 0, 0, "[['', 20]]", "[['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['', 4], ['up+attack', 1], ['up', 2], ['up', 2], ['up', 3], ['', 10], ['jump', 6], ['down+attack', 2], ['down', 3]]", 80),
+  heroStrip('hero_dash_market', 'c_market', 0, 0, "[['', 20]]", "[['dash', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 1], ['', 2], ['', 2], ['', 2], ['', 2], ['attack', 50], ['attack', 4], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 2], ['', 30], ['', 40], ['', 40], ['', 40]]"),
 ];
 
 /** Включить тач-кнопки, как будто игрок коснулся экрана. */
@@ -986,6 +1003,15 @@ const UI_TOUCH = `(() => { window.__touch.active = true; __game.input.device = '
 
 /** Житель в своей комнате: герой стоит рядом, баннер зоны убран. */
 function npcRoom(name: string, room: string, tx: number, ty: number): Shot {
+
+/** Как сцена «крупный план» видит героя: участок вокруг него, растянутый без сглаживания. */
+const CROP = `(sheet, cx0, cy0, cw, ch, zw, zh) => { const c = document.querySelector('#game'); const p = __dev.play(); const s = c.width / 480;
+  const x = (p.player.cx - p.cam.rx(1)) * s; const y = (p.player.cy - 3 - p.cam.ry(1)) * s; const w = zw * s, h = zh * s;
+  const g = sheet.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, Math.round(x - w / 2), Math.round(y - h / 2), w, h, cx0, cy0, cw, ch); }`;
+
+/** Раскадровка: прогнать кадры шагами и сложить вид героя крупно в сетку 6×4. */
+function heroStrip(name: string, room: string, tx: number, ty: number, pre: string, seq: string, zw = 44, setup = ''): Shot {
+  const tp = setup + (tx || ty ? `__dev.tp('${room}', ${tx}, ${ty});` : '');
   return {
     name,
     query: `room=${room}&ab=all`,
@@ -1015,6 +1041,12 @@ function xduel(name: string, room: string, walk: string, pre: string, state: num
         ${pre}
         if (${state} >= 0) { if (b.begin) b.begin(${state}); else { b.setState(${state}); b.tell(30); } if (b.aim) b.aim(p.player.cx); }
         st('', ${frames}); p.hp = 14; p.toast = null; ${post} __game.render(1); })()`);
+      await p.evaluate(`(() => { __loop.stop(); ${tp} const p = __dev.play(); p.save.maxHp = 14; p.hp = 14; p.banner = null; p.toast = null;
+        const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
+        const sg = sheet.getContext('2d'); sg.fillStyle = '#000'; sg.fillRect(0, 0, c.width, c.height);
+        __dev.drive(${pre}); const seq = ${seq}; const cw = c.width / 6, ch = c.height / 4;
+        seq.forEach((st, i) => { if (st[2]) new Function('p', st[2])(p); __dev.drive([[st[0], st[1]]]); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 6) * cw, Math.floor(i / 6) * ch, cw - 2, ch - 2, ${zw}, ${zw * 0.818}); });
+        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
       await wait(p, 50);
     },
   };
@@ -1079,6 +1111,35 @@ async function gallery(
       }
     } };
   })()`);
+/** Герой крупно в шести зонах: читается ли он на любом фоне. */
+function heroZones(name: string, steps: string): Shot {
+  return {
+    name,
+    query: 'room=c_roof&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const crop = ${CROP}; const c = document.querySelector('#game'); const sheet = document.createElement('canvas'); sheet.width = c.width; sheet.height = c.height;
+        const rooms = [['c_market', 0, 0], ['k_chasm', 0, 0], ['p_road', 0, 0], ['r_hall1', 0, 0], ['l_village', 0, 0], ['t_reeds', 14, 14]];
+        const cw = c.width / 3, ch = c.height / 2;
+        rooms.forEach(([id, tx, ty], i) => { if (tx) __dev.tp(id, tx, ty); else __dev.tp(id); const p = __dev.play(); p.banner = null; p.toast = null; p.save.maxHp = 14; p.hp = 14;
+          __dev.drive(${steps}); p.banner = null; p.toast = null; __game.render(1); crop(sheet, (i % 3) * cw, Math.floor(i / 3) * ch, cw - 2, ch - 2, 80, 67.5); });
+        const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(sheet, 0, 0); })()`);
+      await wait(p, 50);
+    },
+  };
+}
+
+/** Все кадры героя на тёмном, снежном и неоновом фоне. */
+async function heroSheet(p: Page, from: number): Promise<void> {
+  await p.evaluate(`(async () => { __loop.stop(); const { getAtlas } = await import('/src/gfx/atlas.ts'); const at = getAtlas();
+    const c = document.querySelector('#game'); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+    const names = [...at.frames.keys()].filter((n) => n.startsWith('hero_')).slice(${from}, ${from} + 50);
+    const k = 3, cols = 10, cw = c.width / cols, chh = c.height / 5; const bgs = ['#0a0612', '#dfe7ef', '#3b0f4f', '#12304a'];
+    for (let r = 0; r * chh < c.height; r++) { g.fillStyle = bgs[r % bgs.length]; g.fillRect(0, r * chh, c.width, chh); }
+    g.font = '9px monospace'; g.textBaseline = 'top';
+    names.forEach((n, i) => { const f = at.get(n); const cx = (i % cols) * cw, cy = Math.floor(i / cols) * chh; const row = Math.floor(i / cols);
+      g.drawImage(at.canvas, f.x, f.y, f.w, f.h, cx + (cw - f.w * k) / 2, cy + 2, f.w * k, f.h * k);
+      g.fillStyle = row % 4 === 1 ? '#333' : '#aaa'; g.fillText(n.replace('hero_', ''), cx + 2, cy + chh - 11); }); })()`);
+  await wait(p, 50);
 }
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */

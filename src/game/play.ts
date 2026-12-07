@@ -15,7 +15,8 @@ import { getPost } from '../gfx/post';
 import { bakeScale, snap } from '../gfx/hd';
 import { Ribbon } from '../gfx/cloth';
 import { placeProps } from './entities/props';
-import { SCARF } from '../gfx/hero';
+import { HeroView } from '../gfx/heroanim';
+import { drawSlash } from '../gfx/slash';
 import { Liquids } from '../gfx/water';
 import { drawFog, drawForeground, drawShafts, getAtmos, type Atmos } from '../gfx/atmos';
 import { sound } from '../audio/sound';
@@ -96,6 +97,8 @@ export class Play implements Scene, PlayerHost {
   private dashesN = 0;
   /** Шарф героя: лента с физикой, только картинка. */
   scarf = new Ribbon(8, 2.1, 3.2, 1.4);
+  /** Как выглядит герой: кадры, маятник чароға, послеобразы (только картинка). */
+  heroView = new HeroView();
   hp = 5;
   light = 3;
   hitstop = 0;
@@ -1076,6 +1079,7 @@ export class Play implements Scene, PlayerHost {
     if (this.deathT > 0) {
       this.deathT++;
       p.animT++;
+      this.heroView.update(this);
       if (this.deathT === 70) {
         if (this.permadeath) this.game.fadeTo(50, () => this.endRun());
         else this.game.fadeTo(30, () => this.respawnAtSave());
@@ -1095,6 +1099,7 @@ export class Play implements Scene, PlayerHost {
         p.state = 'normal';
         p.invuln = 50;
       }
+      this.heroView.update(this);
       this.parts.update();
       return;
     }
@@ -1134,8 +1139,8 @@ export class Play implements Scene, PlayerHost {
       e.py = e.y;
     }
     p.update(this);
-    this.updateScarf();
     this.updateCombat();
+    this.heroView.update(this);
 
     this.enemiesNear = 0;
     for (let i = 0; i < this.ents.length; i++) {
@@ -1381,6 +1386,7 @@ export class Play implements Scene, PlayerHost {
     L.render(ctx, fcx, fcy, this.time, this.map);
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
+    this.heroView.renderGlow(ctx, this, a);
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);
     const shaft = (this.def.dark ?? this.zone.dark) > 0.6 ? 0 : this.def.indoor ? 0.5 : 0.9;
@@ -1439,25 +1445,6 @@ export class Play implements Scene, PlayerHost {
     ctx.globalAlpha = 1;
   }
 
-  /** Узел шарфа у шеи: чуть позади головы, с поправкой на позу. */
-  private updateScarf(): void {
-    const p = this.player;
-    const f = p.facing;
-    const an = p.anim;
-    let dx = -2.5;
-    let dy = -15.5;
-    if (an === 'hero_dash') {
-      dx = 0;
-      dy = -13.5;
-    } else if (an === 'hero_wall') dx = -3.5;
-    else if (an === 'hero_sit') dy = -10.5;
-    else if (an === 'hero_land') dy = -13.5;
-    else if (an === 'hero_swim' || an === 'hero_hook') dx = -1;
-    const ax = p.x + p.body.w / 2 + dx * f;
-    const ay = p.y + p.body.h + dy * p.squashY;
-    this.scarf.update(ax, ay, -f, this.wind() * 1.2, p.onGround ? p.y + p.body.h - 1 : 1e9);
-  }
-
   /** Убитый враг не исчезает разом: белый силуэт оседает и тает. */
   corpse(frame: Frame, x: number, y: number, flip: boolean, dir: number): void {
     this.corpses.push({ frame, x, y, flip, vx: dir * 1.6, t: 0 });
@@ -1474,110 +1461,22 @@ export class Play implements Scene, PlayerHost {
 
   private renderPlayer(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number): void {
     const p = this.player;
+    const hv = this.heroView;
+    hv.hidden = this.respawnT > 18;
+    if (hv.hidden) return;
     const x = snap(p.prevX + (p.x - p.prevX) * a) + p.body.w / 2 - camX;
     const y = snap(p.prevY + (p.y - p.prevY) * a) + p.body.h - camY;
-    if (this.respawnT > 18) return;
+    if (p.state === 'hook') hv.renderTether(ctx, p, x, y, camX, camY, this.time);
     const blink = p.invuln > 0 && p.state !== 'hurt' && Math.floor(p.invuln / 3) % 2 === 0;
-    const at = getAtlas();
-    const anim = at.anims.get(p.anim);
-    const frame = anim ? animFrame(anim, p.animT) : at.get(p.anim);
-    // след рывка
-    if (p.state === 'dash' || p.state === 'hook') {
-      ctx.globalAlpha = 0.35;
-      for (let i = 1; i <= 3; i++) {
-        if (p.state === 'dash' && p.dashUp) drawFrame(ctx, frame, x, y + i * 7, p.facing < 0, true);
-        else drawFrame(ctx, frame, x - (p.state === 'dash' ? p.dashDir : p.facing) * i * 7, y, p.facing < 0, true);
-      }
-      ctx.globalAlpha = 1;
-    }
-    if (p.state === 'hook' && p.hookTarget) {
-      ctx.strokeStyle = '#ffe9a8';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x + 0.5, y - 14.5);
-      const k = Math.min(1, p.hookT / 5);
-      ctx.lineTo(x + (p.hookTarget.x - camX - x) * k + 0.5, y - 14 + (p.hookTarget.y - camY - y + 14) * k + 0.5);
-      ctx.stroke();
-    }
-    if (blink) ctx.globalAlpha = 0.45;
     const white = p.state === 'hurt' && p.stateT < 6;
-    this.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline);
-    drawFrame(ctx, frame, x, y, p.facing < 0, white, p.squashX, p.squashY);
-    ctx.globalAlpha = 1;
+    hv.render(ctx, this, x, y, camX, camY, a, white, blink ? 0.45 : 1);
     // слэш
     const atk = this.attack;
     if (atk && atk.t >= (atk.dir === 'down' ? 1 : 2) && atk.t < 10) this.renderSlash(ctx, atk, camX, camY);
   }
 
   private renderSlash(ctx: CanvasRenderingContext2D, atk: AttackState, camX: number, camY: number): void {
-    const box = this.attackBox(atk);
-    const k = Math.max(0, (atk.t - (atk.dir === 'down' ? 1 : 2)) / 8);
-    const cx = box.x + box.w / 2 - camX;
-    const cy = box.y + box.h / 2 - camY;
-    ctx.save();
-    if (atk.kind === 'thrust') {
-      // выпад: узкое остриё света по ходу рывка
-      const p = this.player;
-      ctx.translate(snap(p.cx - camX), snap(p.cy - camY) + 1);
-      if (atk.facing < 0) ctx.scale(-1, 1);
-      const len = (box.w + 6) * Math.min(1, 0.35 + k * 2);
-      const half = 5 * (1 - k * 0.8);
-      const spear = (l: number, h: number, back: number): void => {
-        ctx.beginPath();
-        ctx.moveTo(-back, 0);
-        ctx.quadraticCurveTo(l * 0.35, -h, l, 0);
-        ctx.quadraticCurveTo(l * 0.35, h, -back, 0);
-        ctx.fill();
-      };
-      ctx.globalAlpha = 0.5 * (1 - k * 0.7);
-      ctx.fillStyle = '#9ae8ff';
-      spear(len + 4, half + 3, 14);
-      ctx.globalAlpha = 1 - k * 0.6;
-      ctx.fillStyle = '#fff3c4';
-      spear(len, half, 8);
-      ctx.fillStyle = '#ffffff';
-      spear(len - 3, half * 0.4, 2);
-      ctx.restore();
-      ctx.globalAlpha = 1;
-      return;
-    }
-    ctx.translate(snap(cx), snap(cy));
-    if (atk.dir === 'up') ctx.rotate(-Math.PI / 2);
-    else if (atk.dir === 'down') ctx.rotate(Math.PI / 2);
-    else if (atk.facing < 0) ctx.scale(-1, 1);
-    if (atk.combo === 1) ctx.scale(1, -1);
-    const big = atk.kind === 'heavy';
-    const r = atk.dir === 'side' ? box.w * 0.6 : big ? 22 : 16;
-    // полумесяц: быстро раскрывается, потом истончается и гаснет
-    const open = Math.min(1, k * 2.6);
-    const a0 = big ? -1.75 : -1.35;
-    const a1 = a0 + (big ? 3.5 : 2.7) * open;
-    const thin = 1 - k * 0.75;
-    const ox = -r * 0.45;
-    const crescent = (rr: number, w: number, s0: number, s1: number): void => {
-      ctx.beginPath();
-      ctx.arc(ox, 0, rr, s0, s1);
-      ctx.arc(ox - w, 0, rr - w * 0.6, s1 - 0.05, s0 + 0.05, true);
-      ctx.closePath();
-      ctx.fill();
-    };
-    const heavy = atk.combo === 2;
-    if (big) {
-      // тяжёлый удар: широкий золотой след и второй, запаздывающий полумесяц
-      ctx.globalAlpha = 0.35 * (1 - k);
-      ctx.fillStyle = '#ffd46b';
-      crescent(r + 6, 18 * thin, a0 - 0.1, a1 - 0.5 * (1 - open));
-    }
-    ctx.globalAlpha = 0.55 * (1 - k * 0.7);
-    ctx.fillStyle = heavy ? '#ff9a3a' : '#9ae8ff';
-    crescent(r + 2, (big ? 14 : heavy ? 11 : 8) * thin, a0, a1);
-    ctx.globalAlpha = 1 - k * 0.6;
-    ctx.fillStyle = heavy ? '#ffe08a' : '#fff3c4';
-    crescent(r, (big ? 9 : heavy ? 7 : 5) * thin, a0 + 0.1, a1);
-    ctx.fillStyle = '#ffffff';
-    crescent(r - 1, (big ? 3.4 : 2.2) * thin, a0 + 0.35, a1 - 0.05);
-    ctx.restore();
-    ctx.globalAlpha = 1;
+    drawSlash(ctx, atk, this.attackBox(atk), this.player.cx, this.player.cy, camX, camY);
   }
 
   /** Замах: свет собирается у клинка; созрел — пульсирует. */
