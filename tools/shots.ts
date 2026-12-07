@@ -19,6 +19,8 @@ interface Shot {
   name: string;
   query?: string;
   run: (page: Page) => Promise<void>;
+  /** Крупный план стража: кадр в HD×4 и вырезка вокруг него (логические px по ширине). */
+  zoom?: number;
 }
 
 const wait = (page: Page, ms: number): Promise<void> => page.waitForTimeout(ms);
@@ -344,7 +346,63 @@ const SHOTS: Shot[] = [
   { name: '103_transfer_warn', query: '', run: async (p) => (await p.evaluate("(async () => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); const tr = await import('/src/game/transfer.ts'); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'c_market', time: 60 * 60 * 9, visited: rooms(3) })); const b = tr.collectBundle(); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'r_court', time: 60 * 60 * 171, visited: rooms(17), abilities: ['dash', 'wall', 'hook'], bosses: ['serpent', 'dev'], maxHp: 7 })); window.__b = b; __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.mainPick('Перенос прогресса'); t.transfer.offer(window.__b); })()"), wait(p, 500)) },
   { name: '104_transfer_copy_fallback', query: '', run: async (p) => (await p.evaluate("(() => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'l_shore', time: 60 * 60 * 95, visited: rooms(17), abilities: ['dash', 'wall'] })); __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("__game.scene.mainPick('Перенос прогресса')"), await wait(p, 300), await p.evaluate("(() => { const tr = __game.scene.transfer; tr.openField('show', tr.link); })()"), wait(p, 500)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
+  // ── стражи вне песни крупным планом (xboss_*)
+  xduel('xboss_boar_idle', 't_den', 'left', '', 0, 40),
+  xduel('xboss_boar_paw', 't_den', 'left', '', 1, 16),
+  xduel('xboss_boar_run', 't_den', 'left', '', 1, 44),
+  xduel('xboss_boar_dig', 't_den', 'left', '', 2, 33),
+  xduel('xboss_boar_tusk', 't_den', 'left', '', 3, 23),
+  xduel('xboss_boar_squeal', 't_den', 'left', 'b.phase = 2;', 4, 40),
+  xduel('xboss_boar_dazed', 't_den', 'left', '', 5, 30),
+  xduel('xboss_boar_p3', 't_den', 'left', "b.hp = Math.round(b.maxHp * 0.2); st('', 60);", 0, 30),
+  xduel('xboss_boar_death', 't_den', 'left', 'b.die(p);', -1, 70),
+  xduel('xboss_albasty_idle', 't_heart', 'right', '', 0, 62, 3, 10),
+  xduel('xboss_albasty_swoop', 't_heart', 'right', '', 1, 52, 3, 10),
+  xduel('xboss_albasty_wisps', 't_heart', 'right', '', 2, 50, 3, 10),
+  xduel('xboss_albasty_sink', 't_heart', 'right', '', 3, 16, 3, 10),
+  xduel('xboss_albasty_spikes', 't_heart', 'right', '', 4, 40, 3, 10),
+  xduel('xboss_albasty_tired', 't_heart', 'right', '', 6, 30, 3, 10),
+  xduel('xboss_albasty_p3', 't_heart', 'right', "b.hp = Math.round(b.maxHp * 0.2); st('', 60);", 0, 30, 3, 10),
+  xduel('xboss_albasty_death', 't_heart', 'right', 'b.die(p);', -1, 60, 3, 10),
+  xduel('xboss_khurshed_idle', 'a_fold', 'left', '', 0, 30),
+  xduel('xboss_khurshed_squat', 'a_fold', 'left', '', 1, 20),
+  xduel('xboss_khurshed_air', 'a_fold', 'left', '', 1, 48),
+  xduel('xboss_khurshed_flat', 'a_fold', 'left', '', 1, 120),
+  xduel('xboss_khurshed_crook', 'a_fold', 'left', 'b.phase = 2;', 2, 40),
+  xduel('xboss_khurshed_whistle', 'a_fold', 'left', '', 3, 30),
+  xduel('xboss_khurshed_flock', 'a_fold', 'left', '', 3, 100),
+  xduel('xboss_khurshed_roll', 'a_fold', 'left', '', 4, 50),
+  xduel('xboss_khurshed_dazed', 'a_fold', 'left', '', 5, 30),
+  xduel('xboss_khurshed_toss', 'a_fold', 'left', 'b.phase = 2;', 7, 30),
+  xduel('xboss_khurshed_toss2', 'a_fold', 'left', 'b.phase = 2;', 7, 60),
+  xduel('xboss_khurshed_bump', 'a_fold', 'left', '', 8, 20),
+  xduel('xboss_khurshed_p3', 'a_fold', 'left', "b.hp = Math.round(b.maxHp * 0.2); st('', 60);", 0, 30),
+  xduel('xboss_khurshed_giveup', 'a_fold', 'left', 'b.die(p);', -1, 80),
+  { name: 'xboss_khurshed_tea', zoom: 200, query: 'room=a_fold&ab=all&hd=4', run: async (p) => (await p.evaluate("(() => { __dev.play().save.flags['boss:khurshed'] = 1; __dev.tp('a_fold', 30, 14); __dev.play().banner = null; })()"), wait(p, 1400)) },
 ];
+
+/**
+ * Крупный план стража вне песни: войти, разбудить, подойти, выполнить pre (там доступны p, b, st),
+ * включить приём state (-1 — не трогать) и прогнать кадры. Кадр в HD×4, вырезка вокруг стража.
+ */
+function xduel(name: string, room: string, walk: string, pre: string, state: number, frames: number, tx = 54, ty = 14, zoom = 100): Shot {
+  return {
+    name,
+    zoom,
+    query: `room=${room}&ab=all&hd=4`,
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.save.maxHp = 14; p.hp = 14; p.banner = null;
+        const st = (k, n) => __dev.drive([[k, n]]);
+        for (let i = 0; i < 400 && !p.bossActive; i++) st('${walk}', 1);
+        st('', 170); const b = p.bossActive;
+        for (let i = 0; i < 200 && Math.abs(b.cx - p.player.cx) > 110; i++) { b.setState(0); st('${walk}', 1); }
+        ${pre}
+        if (${state} >= 0) { if (b.begin) b.begin(${state}); else { b.setState(${state}); b.tell(30); } if (b.aim) b.aim(p.player.cx); }
+        st('', ${frames}); p.hp = 14; p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  };
+}
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */
 function duel(name: string, room: string, tx: number, ty: number, walk: string, state: number, frames: number): Shot {
@@ -389,11 +447,22 @@ try {
   const page = await newPage(browser);
   for (const s of SHOTS) {
     if (filter && !s.name.includes(filter)) continue;
+    await page.setViewportSize(s.zoom ? { width: 1920, height: 1080 } : { width: 960, height: 540 });
     await page.goto(url + (s.query ? '?' + s.query : ''));
     await page.evaluate(() => localStorage.clear());
     await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, { timeout: 30000 });
     await s.run(page);
-    await page.locator('#game').screenshot({ path: `shots/${s.name}.png` });
+    if (s.zoom) {
+      // вырезка вокруг стража (или чабана с пиалой): s.zoom логических px по ширине
+      const box = (await page.evaluate(`(() => { const p = __dev.play(); const c = document.querySelector('#game').getBoundingClientRect();
+        const e = p.bossActive ?? p.ents.find((e) => e.d && e.d.id === 'khurshed') ?? p.player; const k = c.width / 480;
+        return { x: c.left + (e.cx - p.cam.x) * k, y: c.top + (e.cy - p.cam.y) * k, k, w: c.width, h: c.height, l: c.left, t: c.top }; })()`)) as { x: number; y: number; k: number; w: number; h: number; l: number; t: number };
+      const w = s.zoom * box.k;
+      const h = w * 0.62;
+      const x = Math.max(box.l, Math.min(box.l + box.w - w, box.x - w / 2));
+      const y = Math.max(box.t, Math.min(box.t + box.h - h, box.y - h * 0.55));
+      await page.screenshot({ path: `shots/${s.name}.png`, clip: { x, y, width: w, height: h } });
+    } else await page.locator('#game').screenshot({ path: `shots/${s.name}.png` });
     console.log('saved', s.name);
   }
 } finally {
