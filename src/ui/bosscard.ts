@@ -9,6 +9,8 @@ import { drawGlow } from '../gfx/light';
 import { noise } from '../gfx/bossfx';
 import type { Play } from '../game/play';
 import { drawBand, drawRule } from './hud';
+import { makeCanvas } from '../gfx/canvas';
+import { bakeScale } from '../gfx/hd';
 
 interface BossLike {
   hp: number;
@@ -154,6 +156,41 @@ function drawIntro(ctx: CanvasRenderingContext2D, p: Play): void {
 /** Память полосы здоровья: заполнение при появлении, след урона, вспышка попадания. */
 const hb = { boss: null as object | null, shown: 0, fill: 0, last: 1, hitT: 0, t: 0, time: 0, introAt: -1e9 };
 
+const PLATE_HW = 150;
+const PLATE_TOP = 22;
+const PLATE_H = 40;
+const BAR_W = 220;
+const plate = { key: '', cv: null as HTMLCanvasElement | null };
+/** Подложка полосы для стража: печётся раз на бой (подложка и текст с обводкой — самое дорогое в HUD боя). */
+function barPlate(title: string, nPhases: number): HTMLCanvasElement {
+  const k = bakeScale();
+  const key = title + '|' + nPhases + '|' + k;
+  if (plate.cv && plate.key === key) return plate.cv;
+  plate.key = key;
+  const cv = makeCanvas(PLATE_HW * 2 * k, PLATE_H * k);
+  const c = cv.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+  c.setTransform(k, 0, 0, k, 0, 0);
+  // в координатах холста: ось x = PLATE_HW, верх полосы y = PLATE_TOP
+  const ox = PLATE_HW - VIEW_W / 2;
+  c.translate(ox, 0);
+  const y = PLATE_TOP;
+  const x = Math.round(VIEW_W / 2 - BAR_W / 2);
+  drawBand(c, y - 21, 40, 0.9, BAR_W / 2 + 40);
+  drawText(c, title, VIEW_W / 2, y - 12, SMALL_C);
+  c.fillStyle = '#05020a';
+  c.fillRect(x - 2, y - 2, BAR_W + 4, 9);
+  c.fillStyle = '#2a1220';
+  c.fillRect(x, y, BAR_W, 5);
+  c.fillStyle = '#05020a';
+  diamond(c, x - 5, y + 2, 4);
+  diamond(c, x + BAR_W + 4, y + 2, 4);
+  const n = nPhases + 1;
+  for (let i = 0; i < n; i++) diamond(c, Math.round(VIEW_W / 2 + (i - (n - 1) / 2) * 9), y + 11, 3);
+  plate.cv = cv;
+  return cv;
+}
+
 /** Полоса здоровья: пластина с ромбами, засечки фаз, след урона, бегущий блик, камни фаз. */
 function drawBar(ctx: CanvasRenderingContext2D, p: Play): void {
   const b = p.bossActive as unknown as BossLike | null;
@@ -193,19 +230,14 @@ function drawBar(ctx: CanvasRenderingContext2D, p: Play): void {
   const phase = b.phase ?? 1;
   const last = phase > phases.length;
   const pulse = last ? 0.6 + 0.4 * Math.sin(hb.t * 0.15) : 1;
+  // неподвижное (полоса-подложка, имя, пластина, тёмные оправы ромбов) — один готовый холст
   ctx.globalAlpha = a;
-  drawBand(ctx, y - 21, 40, 0.9, w / 2 + 40);
-  drawText(ctx, b.title, VIEW_W / 2, y - 12, SMALL_C);
-  // пластина и кромки цвета стража
-  ctx.fillStyle = '#05020a';
-  ctx.fillRect(x - 2, y - 2, w + 4, 9);
+  ctx.drawImage(barPlate(b.title, phases.length), VIEW_W / 2 - PLATE_HW, y - PLATE_TOP, PLATE_HW * 2, PLATE_H);
   ctx.fillStyle = b.color;
   ctx.globalAlpha = a * 0.55 * pulse;
   ctx.fillRect(x - 1, y - 2, w + 2, 1);
   ctx.fillRect(x - 1, y + 6, w + 2, 1);
   ctx.globalAlpha = a;
-  ctx.fillStyle = '#2a1220';
-  ctx.fillRect(x, y, w, 5);
   // след урона и сама полоса
   ctx.fillStyle = '#ffe9a8';
   ctx.fillRect(x, y, Math.round(w * hb.shown), 5);
@@ -243,9 +275,6 @@ function drawBar(ctx: CanvasRenderingContext2D, p: Play): void {
   // концевые ромбы: в последней фазе пульсируют
   for (let s = -1; s <= 1; s += 2) {
     const ex = s < 0 ? x - 5 : x + w + 4;
-    ctx.globalAlpha = a;
-    ctx.fillStyle = '#05020a';
-    diamond(ctx, ex, y + 2, 4);
     ctx.fillStyle = b.color;
     ctx.globalAlpha = a * pulse;
     diamond(ctx, ex, y + 2, 2);
@@ -256,8 +285,6 @@ function drawBar(ctx: CanvasRenderingContext2D, p: Play): void {
   for (let i = 0; i < n; i++) {
     const px = Math.round(VIEW_W / 2 + (i - (n - 1) / 2) * 9);
     ctx.globalAlpha = a;
-    ctx.fillStyle = '#05020a';
-    diamond(ctx, px, y + 11, 3);
     ctx.fillStyle = i < left ? b.color : '#3a2a30';
     if (i === left - 1) ctx.globalAlpha = a * pulse;
     diamond(ctx, px, y + 11, 2);

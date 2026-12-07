@@ -6,10 +6,11 @@ import { TILE } from '../../config';
 import { bossHpMul, bossPhases, bossTempo } from '../difficulty';
 import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
-import { drawText } from '../../gfx/font';
+import { drawText, type TextOpts } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
 import { makeCanvas } from '../../gfx/canvas';
-import { bakeScale } from '../../gfx/hd';
+import { bakeScale, HD } from '../../gfx/hd';
+import { drawGlow } from '../../gfx/light';
 import { crack, dashed, disc, fr, halo, line, noise, ring, rim, rows } from '../../gfx/bossfx';
 import { T } from '../../engine/tilemap';
 import type { HitKind } from '../entity';
@@ -1062,6 +1063,44 @@ const SERPENT_HEAD = [
   -14, -12, -4, -13, -15, 0, -12, -17, 3, -11, -18, 5, -10, -19, 7, -9, -20, 9, -8, -20, 10, -7, -20, 12, -6, -20, 14, -5, -20, 17, -4, -20, 19, -3, -20, 20, -2, -20, 20, -1, -19,
   20, 0, -19, 20, 1, -18, 19, 2, -18, 18, 3, -17, 17,
 ];
+/** Буква на вывеске: общий объект настроек, без нового на каждый сегмент. */
+const SEG_TXT: TextOpts = { align: 'center', color: '#ffffff', shadow: null };
+/** Ореол вывески Аждаҳо: радиус спрайта (целый) для стороны сегмента sz. */
+const SEG_GLOW_R = (sz: number): number => Math.ceil(sz * 1.15);
+const segGlowCache = new Map<string, HTMLCanvasElement[]>();
+let segGlowS = 0;
+/** Спрайт свечения вывески: мягкий ореол и повторная неоновая трубка, в полном разрешении экрана. */
+function segGlow(color: string, sz: number): HTMLCanvasElement {
+  if (segGlowS !== HD.s) {
+    segGlowS = HD.s;
+    segGlowCache.clear();
+  }
+  let arr = segGlowCache.get(color);
+  if (!arr) {
+    arr = [];
+    segGlowCache.set(color, arr);
+  }
+  const hit = arr[sz];
+  if (hit) return hit;
+  const k = HD.s;
+  const R = SEG_GLOW_R(sz);
+  const cv = makeCanvas(R * 2 * k, R * 2 * k);
+  const c = cv.getContext('2d')!;
+  c.setTransform(k, 0, 0, k, 0, 0);
+  c.globalCompositeOperation = 'lighter';
+  c.globalAlpha = 0.32;
+  drawGlow(c, color, R, R, sz * 1.15);
+  c.globalAlpha = 0.45;
+  c.fillStyle = color;
+  const L = R - (sz >> 1);
+  c.fillRect(L + 1, L, sz - 2, 1);
+  c.fillRect(L + 1, L + sz - 1, sz - 2, 1);
+  c.fillRect(L, L + 1, 1, sz - 2);
+  c.fillRect(L + sz - 1, L + 1, 1, sz - 2);
+  arr[sz] = cv;
+  return cv;
+}
+
 /** Нижняя челюсть Аждаҳо. */
 const SERPENT_JAW = [4, -16, 16, 5, -16, 16, 6, -15, 15, 7, -14, 13, 8, -13, 10, 9, -11, 5];
 
@@ -1318,7 +1357,8 @@ export class Serpent extends Boss {
         line(ctx, cx0 + 3, T + 6, cx0 + 1, T + sz - 3);
       }
       const letter = this.letters[(this.letters.length - 1 - i + this.letters.length * 4) % this.letters.length]!;
-      drawText(ctx, letter, sx, sy - 5, { align: 'center', color: W ? '#ffffff' : on ? c : '#4a3050', shadow: null });
+      SEG_TXT.color = W ? '#ffffff' : on ? c : '#4a3050';
+      drawText(ctx, letter, sx, sy - 5, SEG_TXT);
       // кронштейн снизу
       ctx.fillStyle = '#4a3a60';
       ctx.fillRect(sx - 1, T + sz + 1, 3, 1);
@@ -1462,14 +1502,10 @@ export class Serpent extends Boss {
       const sz = this.segSize(i);
       // под головой вывеска не светится сквозь неё
       if (Math.abs(sx - hx) < 26 && Math.abs(sy - hy) < 20) continue;
-      halo(ctx, c, sx, sy, sz * 1.15, 0.32);
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = c;
-      const h2 = sz >> 1;
-      ctx.fillRect(sx - h2 + 1, sy - h2, sz - 2, 1);
-      ctx.fillRect(sx - h2 + 1, sy - h2 + sz - 1, sz - 2, 1);
-      ctx.fillRect(sx - h2, sy - h2 + 1, 1, sz - 2);
-      ctx.fillRect(sx - h2 + sz - 1, sy - h2 + 1, 1, sz - 2);
+      // ореол и повторная трубка — один готовый спрайт на цвет и размер
+      const R = SEG_GLOW_R(sz);
+      ctx.globalAlpha = 1;
+      ctx.drawImage(segGlow(c, sz), sx - R, sy - R, R * 2, R * 2);
     }
     const pink = this.phase === 3 ? '#ff2a5a' : '#ff3d8b';
     const W = this.white;
