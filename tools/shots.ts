@@ -355,7 +355,7 @@ const SHOTS: Shot[] = [
   xduel('xboss_boar_squeal', 't_den', 'left', 'b.phase = 2;', 4, 40),
   xduel('xboss_boar_dazed', 't_den', 'left', '', 5, 30),
   xduel('xboss_boar_p3', 't_den', 'left', "b.hp = Math.round(b.maxHp * 0.2); st('', 60);", 0, 30),
-  xduel('xboss_boar_death', 't_den', 'left', 'b.die(p);', -1, 70),
+  xduel('xboss_boar_death', 't_den', 'left', 'b.die(p);', -1, 200),
   xduel('xboss_albasty_idle', 't_heart', 'right', '', 0, 62, 3, 10),
   xduel('xboss_albasty_swoop', 't_heart', 'right', '', 1, 52, 3, 10),
   xduel('xboss_albasty_wisps', 't_heart', 'right', '', 2, 50, 3, 10),
@@ -363,21 +363,23 @@ const SHOTS: Shot[] = [
   xduel('xboss_albasty_spikes', 't_heart', 'right', '', 4, 40, 3, 10),
   xduel('xboss_albasty_tired', 't_heart', 'right', '', 6, 30, 3, 10),
   xduel('xboss_albasty_p3', 't_heart', 'right', "b.hp = Math.round(b.maxHp * 0.2); st('', 60);", 0, 30, 3, 10),
-  xduel('xboss_albasty_death', 't_heart', 'right', 'b.die(p);', -1, 60, 3, 10),
-  xduel('xboss_khurshed_idle', 'a_fold', 'left', '', 0, 30),
-  xduel('xboss_khurshed_squat', 'a_fold', 'left', '', 1, 20),
-  xduel('xboss_khurshed_air', 'a_fold', 'left', '', 1, 48),
-  xduel('xboss_khurshed_flat', 'a_fold', 'left', '', 1, 120),
-  xduel('xboss_khurshed_crook', 'a_fold', 'left', 'b.phase = 2;', 2, 40),
-  xduel('xboss_khurshed_whistle', 'a_fold', 'left', '', 3, 30),
-  xduel('xboss_khurshed_flock', 'a_fold', 'left', '', 3, 100),
-  xduel('xboss_khurshed_roll', 'a_fold', 'left', '', 4, 50),
-  xduel('xboss_khurshed_dazed', 'a_fold', 'left', '', 5, 30),
-  xduel('xboss_khurshed_toss', 'a_fold', 'left', 'b.phase = 2;', 7, 30),
-  xduel('xboss_khurshed_toss2', 'a_fold', 'left', 'b.phase = 2;', 7, 60),
-  xduel('xboss_khurshed_bump', 'a_fold', 'left', '', 8, 20),
-  xduel('xboss_khurshed_p3', 'a_fold', 'left', "b.hp = Math.round(b.maxHp * 0.2); st('', 60);", 0, 30),
-  xduel('xboss_khurshed_giveup', 'a_fold', 'left', 'b.die(p);', -1, 80),
+  xduel('xboss_albasty_death', 't_heart', 'right', 'b.die(p);', -1, 200, 3, 10),
+  xduel('xboss_khurshed_idle', 'a_fold', 'left', '', 0, 30, 54, 14, 160),
+  xduel('xboss_khurshed_squat', 'a_fold', 'left', '', 1, 20, 54, 14, 160),
+  xduel('xboss_khurshed_air', 'a_fold', 'left', '', 1, 48, 54, 14, 160),
+  xduel('xboss_khurshed_flat', 'a_fold', 'left', '', 1, 120, 54, 14, 160),
+  xduel('xboss_khurshed_crook', 'a_fold', 'left', 'b.phase = 2;', 2, 40, 54, 14, 160),
+  xduel('xboss_khurshed_whistle', 'a_fold', 'left', '', 3, 30, 54, 14, 160),
+  xduel('xboss_khurshed_flock', 'a_fold', 'left', '', 3, 100, 54, 14, 400),
+  xduel('xboss_khurshed_roll', 'a_fold', 'left', '', 4, 50, 54, 14, 160),
+  xduel('xboss_khurshed_dazed', 'a_fold', 'left', '', 5, 30, 54, 14, 160),
+  xduel('xboss_khurshed_toss', 'a_fold', 'left', 'b.phase = 2;', 7, 30, 54, 14, 160),
+  xduel('xboss_khurshed_toss2', 'a_fold', 'left', 'b.phase = 2;', 7, 17, 54, 14, 160),
+  xduel('xboss_khurshed_bump', 'a_fold', 'left', '', 8, 20, 54, 14, 160),
+  xduel('xboss_khurshed_p3', 'a_fold', 'left', "b.hp = Math.round(b.maxHp * 0.2); st('', 60);", 0, 30, 54, 14, 160),
+  xduel('xboss_khurshed_giveup', 'a_fold', 'left', 'b.die(p);', -1, 300, 54, 14, 160),
+  xduel('xboss_sheep_run', 'a_fold', 'left', '', 3, 110, 54, 14, 70, "window.__focus = p.ents.filter((e) => e.horned !== undefined && !e.dead).sort((a, c) => Math.abs(a.cx - p.player.cx) - Math.abs(c.cx - p.player.cx))[0];"),
+  xduel('xboss_sheep_toss', 'a_fold', 'left', 'b.phase = 3;', 7, 40, 54, 14, 90, "window.__focus = p.ents.find((e) => e.floor !== undefined && !e.dead);"),
   { name: 'xboss_khurshed_tea', zoom: 200, query: 'room=a_fold&ab=all&hd=4', run: async (p) => (await p.evaluate("(() => { __dev.play().save.flags['boss:khurshed'] = 1; __dev.tp('a_fold', 30, 14); __dev.play().banner = null; })()"), wait(p, 1400)) },
 ];
 
@@ -385,7 +387,7 @@ const SHOTS: Shot[] = [
  * Крупный план стража вне песни: войти, разбудить, подойти, выполнить pre (там доступны p, b, st),
  * включить приём state (-1 — не трогать) и прогнать кадры. Кадр в HD×4, вырезка вокруг стража.
  */
-function xduel(name: string, room: string, walk: string, pre: string, state: number, frames: number, tx = 54, ty = 14, zoom = 100): Shot {
+function xduel(name: string, room: string, walk: string, pre: string, state: number, frames: number, tx = 54, ty = 14, zoom = 100, post = ''): Shot {
   return {
     name,
     zoom,
@@ -398,7 +400,7 @@ function xduel(name: string, room: string, walk: string, pre: string, state: num
         for (let i = 0; i < 200 && Math.abs(b.cx - p.player.cx) > 110; i++) { b.setState(0); st('${walk}', 1); }
         ${pre}
         if (${state} >= 0) { if (b.begin) b.begin(${state}); else { b.setState(${state}); b.tell(30); } if (b.aim) b.aim(p.player.cx); }
-        st('', ${frames}); p.hp = 14; p.toast = null; __game.render(1); })()`);
+        st('', ${frames}); p.hp = 14; p.toast = null; ${post} __game.render(1); })()`);
       await wait(p, 50);
     },
   };
@@ -455,7 +457,7 @@ try {
     if (s.zoom) {
       // вырезка вокруг стража (или чабана с пиалой): s.zoom логических px по ширине
       const box = (await page.evaluate(`(() => { const p = __dev.play(); const c = document.querySelector('#game').getBoundingClientRect();
-        const e = p.bossActive ?? p.ents.find((e) => e.d && e.d.id === 'khurshed') ?? p.player; const k = c.width / 480;
+        const e = window.__focus ?? p.bossActive ?? p.ents.find((e) => e.label === 'Чаю?') ?? p.player; const k = c.width / 480;
         return { x: c.left + (e.cx - p.cam.x) * k, y: c.top + (e.cy - p.cam.y) * k, k, w: c.width, h: c.height, l: c.left, t: c.top }; })()`)) as { x: number; y: number; k: number; w: number; h: number; l: number; t: number };
       const w = s.zoom * box.k;
       const h = w * 0.62;
