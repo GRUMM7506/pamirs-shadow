@@ -37,6 +37,11 @@ const scenic = async (p: Page): Promise<void> => {
   await wait(p, 80);
 };
 
+/** Перевести стража во вторую / третью фазу или убить. */
+const P2 = 'b.hp = Math.floor(b.maxHp * 0.5);';
+const P3 = 'b.hp = Math.floor(b.maxHp * 0.2);';
+const DIE = 'b.die(p);';
+
 const SHOTS: Shot[] = [
   { name: '01_title', query: '', run: async (p) => wait(p, 1500) },
   { name: '02_title_menu', query: '', run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), wait(p, 700)) },
@@ -344,7 +349,132 @@ const SHOTS: Shot[] = [
   { name: '103_transfer_warn', query: '', run: async (p) => (await p.evaluate("(async () => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); const tr = await import('/src/game/transfer.ts'); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'c_market', time: 60 * 60 * 9, visited: rooms(3) })); const b = tr.collectBundle(); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'r_court', time: 60 * 60 * 171, visited: rooms(17), abilities: ['dash', 'wall', 'hook'], bosses: ['serpent', 'dev'], maxHp: 7 })); window.__b = b; __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.mainPick('Перенос прогресса'); t.transfer.offer(window.__b); })()"), wait(p, 500)) },
   { name: '104_transfer_copy_fallback', query: '', run: async (p) => (await p.evaluate("(() => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'l_shore', time: 60 * 60 * 95, visited: rooms(17), abilities: ['dash', 'wall'] })); __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("__game.scene.mainPick('Перенос прогресса')"), await wait(p, 300), await p.evaluate("(() => { const tr = __game.scene.transfer; tr.openField('show', tr.link); })()"), wait(p, 500)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
+  // стражи песни крупно: каждая фаза, телеграфы, удары, гибель, интро и победа
+  ...bossSet('serpent', 'c_boss', [
+    ['p1', 0, 70],
+    ['aim', 1, 30],
+    ['ram', 1, 46],
+    ['stun', 4, 12],
+    ['grid', 5, 62, 'b.phase = 2;'],
+    ['p2', 0, 90, P2],
+    ['p3', 0, 90, P3],
+    ['death', 0, 60, DIE],
+    ['death_late', 0, 260, DIE],
+  ]),
+  ...bossSet('dev', 'v_bridge', [
+    ['p1', 0, 50],
+    ['slam_tell', 1, 22],
+    ['slam_air', 1, 44],
+    ['throw', 2, 34],
+    ['charge_tell', 3, 22],
+    ['charge', 3, 40],
+    ['roll', 5, 44],
+    ['p2', 0, 90, P2],
+    ['p3', 0, 90, P3],
+    ['death', 0, 120, DIE],
+  ]),
+  ...bossSet('nahang', 'l_deep', [
+    ['p1', 0, 60],
+    ['ram_tell', 1, 26],
+    ['ram', 1, 48],
+    ['bubbles', 2, 34],
+    ['swirl', 4, 110],
+    ['p2', 0, 90, P2],
+    ['p3', 0, 90, P3],
+    ['death', 0, 120, DIE],
+  ]),
+  ...bossSet('bronze', 'r_boss', [
+    ['p1', 0, 60],
+    ['lit', 0, 30, 'b.litT = 90;'],
+    ['slash_tell', 1, 26],
+    ['slash', 1, 42],
+    ['bolts', 2, 44],
+    ['slam', 3, 34],
+    ['gaze', 4, 72, 'b.phase = 2;'],
+    ['p2', 0, 90, P2],
+    ['p3', 0, 90, P3 + ' b.litT = 90;'],
+    ['death', 0, 120, DIE],
+  ]),
+  ...bossSet('dark', 'k_boss', [
+    ['p1', 0, 60],
+    ['tentacles', 1, 76],
+    ['orbs', 2, 40],
+    ['blink', 3, 30],
+    ['moths', 4, 70],
+    ['p2', 0, 90, P2],
+    ['p3', 0, 90, P3],
+    ['death', 0, 120, DIE],
+  ]),
+  ...bossSet('leopard', 'p_peak', [
+    ['p1', 0, 40],
+    ['pounce_tell', 1, 20],
+    ['pounce', 1, 38],
+    ['icicles', 2, 50],
+    ['dash', 3, 40],
+    ['ice', 5, 58],
+    ['p2', 0, 90, P2],
+    ['p3', 0, 90, P3],
+    ['death', 0, 120, DIE],
+  ]),
+  ...bossSet('shadow', 'h_throne', [
+    ['p1', 0, 40],
+    ['dash', 1, 28],
+    ['dive', 2, 36],
+    ['cast', 3, 32],
+    ['twins', 7, 64],
+    ['p2', 0, 260, P2 + ' b.rise = 0.5;'],
+    ['p3', 0, 120, P3 + ' b.rise = 1;'],
+    ['rain', 6, 80, P3 + ' b.rise = 1; b.phase = 3;'],
+    ['hand', 0, 40, P2 + ' b.rise = 1; b.handT = 0; b.phase = 2;'],
+    ['death', 0, 120, DIE + ' b.rise = 1;'],
+  ]),
+  intro('boss_intro_serpent', 'c_boss', 70),
+  intro('boss_intro_shadow', 'h_throne', 110),
+  {
+    name: 'boss_victory_early',
+    query: 'room=c_boss&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); __dev.tp('c_boss', 20, 14); const p = __dev.play(); p.banner = null;
+        __dev.drive([['', 250]]); p.bossActive.die(p); __dev.drive([['', 300]]); p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
 ];
+
+/** Набор сцен одного стража: [суффикс, состояние, кадров, подготовка]. */
+function bossSet(boss: string, room: string, list: [string, number, number, string?][]): Shot[] {
+  return list.map(([s, state, frames, pre]) => attack(`boss_${boss}_${s}`, room, state, frames, pre ?? ''));
+}
+
+/** Крупный план стража (shots/zoom/): кадр 320×200 вокруг него — смотреть детали рисунка. */
+async function zoomBoss(page: Page, name: string): Promise<void> {
+  const at = (await page.evaluate(`(() => { const p = __dev.play(); const b = p.bossActive; if (!b) return null;
+    return { x: (b.cx - p.cam.x) / 480, y: (b.cy - p.cam.y) / 270 }; })()`)) as { x: number; y: number } | null;
+  const r = await page.locator('#game').boundingBox();
+  if (!at || !r) return;
+  const w = Math.min(320, r.width);
+  const h = Math.min(200, r.height);
+  const x = Math.max(r.x, Math.min(r.x + r.width - w, r.x + at.x * r.width - w / 2));
+  const y = Math.max(r.y, Math.min(r.y + r.height - h, r.y + at.y * r.height - h / 2));
+  mkdirSync('shots/zoom', { recursive: true });
+  await page.screenshot({ path: `shots/zoom/${name}.png`, clip: { x, y, width: w, height: h } });
+}
+
+/** Интро стража: через сколько кадров после пробуждения снять кадр. */
+function intro(name: string, room: string, frames: number): Shot {
+  return {
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(async () => { const { arenaEntry } = await import('/src/ui/bossrush.ts'); __loop.stop();
+        let p = __dev.play(); p.loadRoom('${room}', arenaEntry('${room}')); p.banner = null;
+        const st = (k, n) => __dev.drive([[k, n]]);
+        for (let i = 0; i < 400 && !p.bossActive; i++) st(p.player.cx < p.map.pw / 2 ? 'right' : 'left', 1);
+        st('', ${frames}); p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  };
+}
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */
 function duel(name: string, room: string, tx: number, ty: number, walk: string, state: number, frames: number): Shot {
@@ -394,6 +524,7 @@ try {
     await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, { timeout: 30000 });
     await s.run(page);
     await page.locator('#game').screenshot({ path: `shots/${s.name}.png` });
+    if (s.name.startsWith('boss_')) await zoomBoss(page, s.name);
     console.log('saved', s.name);
   }
 } finally {
