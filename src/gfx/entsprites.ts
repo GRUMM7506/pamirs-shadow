@@ -13,12 +13,22 @@ function add(name: string, rows: string[], pal: Palette, ax?: number, ay?: numbe
 export function buildEntitySprites(): void {
   const at = getAtlas();
   // монета (вращение — 4 кадра)
-  const coinPal = { y: '#e8b43a', Y: '#fff0a0', o: '#9a6a1a' };
-  add('coin0', grid('.yyy.|yYoyy|yoYoy|yyoyy|.yyy.'.replace(/\|/g, '\n')), coinPal);
-  add('coin1', grid('.yy.|yYoy|yoYy|yyoy|.yy.'.replace(/\|/g, '\n')), coinPal);
-  add('coin2', grid('.y.|yYy|yoy|yYy|.y.'.replace(/\|/g, '\n')), coinPal);
-  add('coin3', grid('y|Y|o|y|y'.replace(/\|/g, '\n')), coinPal);
+  // медный обод, золотое поле, чеканная звёздочка и блик; ребро при повороте светлеет
+  const coinPal = { d: '#a8701a', y: '#f0c040', Y: '#fff0a0', W: '#ffffff', o: '#c07a18' };
+  const coin = (name: string, rows: string): void => add(name, grid(rows.replace(/\|/g, '\n')), coinPal);
+  coin('coin0', '.dddd.|dYYyyd|dYyoyd|dyoooy|dyyoyd|.dddd.');
+  coin('coin1', '.dd.|dYyd|dYod|dooy|dyod|.dd.');
+  coin('coin2', 'dd|Yd|Yd|yo|yd|dd');
+  coin('coin3', 'W|Y|Y|y|y|d');
   at.anim('coin', ['coin0', 'coin1', 'coin2', 'coin3', 'coin2', 'coin1'], 5);
+  // тилля — крупная монета на 5: шире, с гранатовым камешком в чекане
+  const tillaPal = { ...coinPal, r: '#d82a4a', R: '#ff9ab0' };
+  const tilla = (name: string, rows: string): void => add(name, grid(rows.replace(/\|/g, '\n')), tillaPal);
+  tilla('tilla0', '..dddd..|.dYYyyd.|dYWyyyyd|dYyoRoyd|dyyrryod|dyyoooyd|.dyyyyd.|..dddd..');
+  tilla('tilla1', '.dddd.|dYYyyd|dYoRod|dyrryd|dyoood|dyyyyd|dyyyyd|.dddd.');
+  tilla('tilla2', '.dd.|dYyd|dYRd|dyrd|dyod|dyyd|dyyd|.dd.');
+  tilla('tilla3', 'd|W|Y|Y|y|y|y|d');
+  at.anim('tilla', ['tilla0', 'tilla1', 'tilla2', 'tilla3', 'tilla2', 'tilla1'], 5);
 
   // осколок сердца
   add(

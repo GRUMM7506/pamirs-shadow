@@ -1228,6 +1228,24 @@ const SHOTS: Shot[] = [
   { name: 'bg_pamir_blizzard', query: 'room=p_road&ab=all', run: (p) => weatherShot(p, 4400) },
   // житель под лучом света: лучи идут за фигурами
   { name: 'bg_ruins_npc', query: 'room=r_market&ab=all', run: scenic },
+  // чайхана, зубцы Хисора под небом, рассыпанные монеты и тилля
+  ...(
+    [
+      ['env_chaykhana', 'p_camp', 11, 14, ''],
+      ['env_hisor_gate', 'h_gate', 6, 14, ''],
+      ['env_coins', 'k_root', -1, -1, 'CoinCache'],
+    ] as const
+  ).map(([name, room, tx, ty, open]): Shot => ({
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(() => { __dev.tp('${room}'); let p = __dev.play(); const e = p.ents.find((e) => e.constructor.name === '${open}');
+        if (e) __dev.tp('${room}', Math.floor((e.x + e.w / 2) / 16) + 5, Math.floor((e.y + e.h - 1) / 16)); else __dev.tp('${room}', ${tx}, ${ty});
+        p = __dev.play(); p.ents.find((e) => e.constructor.name === '${open}')?.open(p); p.banner = null; p.toast = null; })()`);
+      await wait(p, 1200);
+      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+    },
+  })),
 ];
 
 /** Полоса стража наливается после интро: кадры гоняются с отрисовкой каждого, как в игре. */
