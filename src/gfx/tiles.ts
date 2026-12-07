@@ -429,7 +429,15 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
             if (!isBack) {
               // кайма породы за стенами и под сводами: неровная, тает в фон
               if (d > fringe * 1.4) continue;
-              const air = zid === 'caves' ? 1 : Math.min(1, (88 - (y - ceilY[ty * map.w + tx]!)) / 40);
+              let air = 1;
+              if (zid !== 'caves') {
+                const k = ty * map.w + tx;
+                air = Math.min(1, (88 - (y - ceilY[k]!)) / 40);
+                // рядом столбец под открытым небом — кайма сходит на нет к нему, без резкого среза по клетке
+                const xx = x - tx * TILE;
+                if (tx + 1 < map.w && y - ceilY[k + 1]! > 88) air = Math.min(air, (TILE - xx) / 12);
+                if (tx > 0 && y - ceilY[k - 1]! > 88) air = Math.min(air, (xx + 1) / 12);
+              }
               if (air <= 0) continue;
               const fgy = dout[pi + PW]! - dout[pi - PW]!;
               const thr = fringe * air * (0.45 + 0.95 * fringeN(x / 23, y / 23)) * (fgy < -2 ? 0.3 : 1);
