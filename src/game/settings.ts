@@ -24,6 +24,8 @@ export interface Settings {
   ghost: boolean;
   /** На телефоне уходить в полный экран при касании. */
   fullscreen: boolean;
+  /** Качество картинки: 0 авто, 1 низкое (1×), 2 среднее (2×), 3 высокое (до 4×). */
+  quality: number;
 }
 
 export function defaultSettings(): Settings {
@@ -46,6 +48,7 @@ export function defaultSettings(): Settings {
     speedrunTimer: false,
     ghost: true,
     fullscreen: true,
+    quality: 0,
   };
 }
 

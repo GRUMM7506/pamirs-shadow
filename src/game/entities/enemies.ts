@@ -31,6 +31,8 @@ export abstract class Enemy extends Entity {
   rx = 0;
   ry = 0;
   ngMul = 1;
+  /** Сплющивание от удара (только картинка): 1 сразу после удара, гаснет к 0. */
+  squash = 0;
 
   constructor(p: Play, tx: number, ty: number, w: number, h: number, hp: number) {
     super();
@@ -69,6 +71,7 @@ export abstract class Enemy extends Entity {
     }
     this.hp -= dmg;
     this.flashT = 6;
+    this.squash = 1;
     if (!this.flies || kind !== 'pogo') this.vx = dir * 2.2;
     if (this.flies) this.vy = kind === 'pogo' ? 2 : -0.5;
     this.stun = Math.max(this.stun, 8);
@@ -79,6 +82,7 @@ export abstract class Enemy extends Entity {
 
   die(p: Play): void {
     this.dead = true;
+    if (this.anim) p.corpse(this.frame(), this.cx, this.y + this.h, this.facing > 0, Math.sign(this.vx));
     p.parts.burst(this.cx, this.cy, 18, '#140a22', 2.5, p.rng, 30, 0.02, 2);
     p.parts.burst(this.cx, this.cy, 10, '#ff3d8b', 2, p.rng, 24, 0, 1, PK.GLOW);
     dropCoins(p, this.cx, this.cy, this.coins);
@@ -155,6 +159,7 @@ export abstract class Enemy extends Entity {
   base(p: Play): boolean {
     this.animT++;
     this.stateT++;
+    this.squash *= 0.78;
     if (this.flashT > 0) this.flashT--;
     if (this.windup > 0) this.windup--;
     if (this.stun > 0) {
@@ -183,7 +188,10 @@ export abstract class Enemy extends Entity {
     let ox = 0;
     if (this.windup > 0) ox = this.windup % 4 < 2 ? 1 : -1;
     const white = this.flashT > 0 || (this.windup > 0 && this.windup % 8 < 3);
-    drawFrame(ctx, this.frame(), x + this.w / 2 + ox, y + this.h, this.facing > 0, white);
+    // удар сминает тушку, замах — чуть раздувает перед броском
+    const k = this.squash;
+    const puff = this.windup > 0 ? 0.04 + 0.04 * Math.sin(this.windup * 0.8) : 0;
+    drawFrame(ctx, this.frame(), x + this.w / 2 + ox, y + this.h, this.facing > 0, white, 1 + k * 0.28 + puff, 1 - k * 0.24 + puff);
     if (this.windup > 0 && this.windup % 10 < 5) {
       ctx.fillStyle = '#ff3d8b';
       ctx.fillRect(x + this.w / 2 - 1, y - 8, 2, 4);

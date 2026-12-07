@@ -3,14 +3,18 @@ import { MOVE, TILE, VIEW_H, VIEW_W } from '../config';
 import { Camera } from '../engine/camera';
 import { overlapXYWH } from '../engine/math';
 import { Rng } from '../engine/rng';
-import { T, type Tilemap } from '../engine/tilemap';
-import { drawFrame, getAtlas, animFrame } from '../gfx/atlas';
+import { isSolid, T, type Tilemap } from '../engine/tilemap';
+import { drawFrame, getAtlas, animFrame, type Frame } from '../gfx/atlas';
 import { drawBackground, getBackground, type Background } from '../gfx/backgrounds';
-import { mix, rgba } from '../gfx/canvas';
+import { mix } from '../gfx/canvas';
 import { LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
 import { bakeRoom, type RoomLayers } from '../gfx/tiles';
 import { getPost } from '../gfx/post';
+import { bakeScale, snap } from '../gfx/hd';
+import { Ribbon } from '../gfx/cloth';
+import { SCARF } from '../gfx/hero';
+import { Liquids } from '../gfx/water';
 import { drawFog, drawForeground, drawShafts, getAtmos, type Atmos } from '../gfx/atmos';
 import { sound } from '../audio/sound';
 import { CELL_H, CELL_W, parseRoom, type ParsedRoom, type RoomDef } from '../world/room';
@@ -39,6 +43,8 @@ export interface AttackState {
   pogoDone: boolean;
 }
 
+/** Сколько кадров тает силуэт убитого врага. */
+const CORPSE_T = 20;
 const ROOM_PX_W = CELL_W * TILE;
 const ROOM_PX_H = CELL_H * TILE;
 
@@ -54,6 +60,7 @@ export class Play implements Scene, PlayerHost {
   layers!: RoomLayers;
   bg!: Background;
   atmos!: Atmos;
+  liquids!: Liquids;
   /** Есть ли у комнаты потолок/пол — для силуэтов переднего плана. */
   hasCeil = false;
   moteColor = '#ffffff';
@@ -67,6 +74,8 @@ export class Play implements Scene, PlayerHost {
   rng = new Rng(777);
   /** Случайность для чистой косметики. */
   vrng = new Rng(4242);
+  /** Шарф героя: лента с физикой, только картинка. */
+  scarf = new Ribbon(8, 2.1, 3.2, 1.4);
   hp = 5;
   light = 3;
   hitstop = 0;
@@ -111,6 +120,8 @@ export class Play implements Scene, PlayerHost {
   slowmo = 0;
   /** Расходящиеся кольца ударных волн (косметика): x, y, кадр, макс. кадр, радиус, цвет. */
   rings: { x: number; y: number; t: number; max: number; r: number; color: string }[] = [];
+  /** Тающие силуэты убитых врагов (только картинка). */
+  corpses: { frame: Frame; x: number; y: number; flip: boolean; vx: number; t: number }[] = [];
   /** Затемнение после перехода между комнатами (только картинка). */
   roomFade = 0;
   /** Карточка победы над стражем. */
@@ -241,7 +252,7 @@ export class Play implements Scene, PlayerHost {
     this.room = parseRoom(def);
     this.map = this.room.map;
     this.zone = ZONES[def.zone];
-    const autoBack = def.zone === 'caves' || def.indoor;
+    const autoBack = !!def.indoor;
     let back = this.room.back;
     if (autoBack) {
       back = new Uint8Array(back.length);
@@ -250,9 +261,11 @@ export class Play implements Scene, PlayerHost {
     this.layers = bakeRoom(this.map, def.zone, back, def.x * 31 + def.y * 17);
     this.bg = getBackground(def.zone);
     this.atmos = getAtmos(def.zone);
+    this.liquids = new Liquids(this.map, this.zone.water);
     this.moteColor = mix(this.zone.accent, '#ffffff', 0.5);
     this.measureRoom();
     this.ents = [];
+    this.corpses = [];
     this.attack = null;
     this.bossActive = null;
     this.lockedDoors = false;
@@ -276,7 +289,7 @@ export class Play implements Scene, PlayerHost {
       if (ent) this.ents.push(ent);
     }
     this.cam.setBounds(this.map.pw, this.map.ph);
-    this.lightLayer.darkness = def.dark ?? this.zone.dark;
+    this.lightLayer.darkness = Math.min(0.86, def.dark ?? this.zone.dark);
     this.lightLayer.tint = this.zone.darkTint;
 
     const p = this.player;
@@ -739,7 +752,7 @@ export class Play implements Scene, PlayerHost {
   }
 
   rebake(): void {
-    const autoBack = this.def.zone === 'caves' || this.def.indoor;
+    const autoBack = !!this.def.indoor;
     let back = this.room.back;
     if (autoBack) {
       back = new Uint8Array(back.length);
@@ -791,6 +804,16 @@ export class Play implements Scene, PlayerHost {
     if (this.flash > 0) this.flash--;
     if (this.roomFade > 0) this.roomFade--;
     for (const r of this.rings) r.t++;
+    if (this.corpses.length) {
+      for (const c of this.corpses) {
+        c.t++;
+        c.x += c.vx;
+        c.vx *= 0.86;
+        // тень уходит вверх струйками
+        if (c.t % 2 === 0) this.parts.spawn(c.x + this.vrng.range(-c.frame.w * 0.4, c.frame.w * 0.4), c.y - this.vrng.range(0, c.frame.h), this.vrng.range(-0.2, 0.2), this.vrng.range(-1.1, -0.4), 26, '#a88cff', 1, -0.01, PK.GLOW, 0.96);
+      }
+      if (this.corpses[0]!.t > CORPSE_T) this.corpses = this.corpses.filter((c) => c.t <= CORPSE_T);
+    }
     if (this.rings.length && this.rings[0]!.t > this.rings[0]!.max) this.rings = this.rings.filter((r) => r.t <= r.max);
     if (this.victory && ++this.victory.t > 260) this.victory = null;
     if (this.slowmo > 0) {
@@ -871,6 +894,7 @@ export class Play implements Scene, PlayerHost {
       e.py = e.y;
     }
     p.update(this);
+    this.updateScarf();
     this.updateCombat();
 
     this.enemiesNear = 0;
@@ -922,34 +946,63 @@ export class Play implements Scene, PlayerHost {
     return amuletOn(this, 'wick') ? 120 : 96;
   }
 
+  /** Сколько кадров капле лететь до первой стены (0 — старт под крышей). */
+  private rainLife(x: number, y: number, vx: number, vy: number): number {
+    const m = this.map;
+    const maxT = Math.ceil((VIEW_H + 40) / vy);
+    for (let t = 0; t <= maxT; t += 2) {
+      const tx = Math.floor((x + vx * t) / TILE);
+      const ty = Math.floor((y + vy * t) / TILE);
+      if (ty < 0) continue;
+      if (tx < 0 || tx >= m.w || ty >= m.h) return t;
+      const tile = m.data[ty * m.w + tx]!;
+      if (isSolid(tile) || tile === T.ONEWAY || tile === T.WATER) return t;
+    }
+    return maxT;
+  }
+
+  /** Погода и воздух. Всё на косметическом генераторе: на игру и реплеи не влияет. */
   private weather(): void {
     const w = this.zone.weather;
-    const r = this.rng;
     const cx = this.cam.x;
     const cy = this.cam.y;
-    // пылинки в воздухе: медленно плывут и мерцают — пространство кажется глубже
-    // (отдельный генератор: косметика не сдвигает игровую случайность и реплеи)
     const v = this.vrng;
+    // пылинки в воздухе: медленно плывут и мерцают — пространство кажется глубже
     if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(0, VIEW_H), v.range(-0.12, 0.12), v.range(-0.1, 0.05), 320, this.moteColor, 1, 0, PK.GLOW, 1);
     if (this.def.indoor && w !== 'embers') return;
+    const wind = this.wind();
     switch (w) {
       case 'rain':
-        for (let i = 0; i < 2; i++) this.parts.spawn(cx + r.range(-40, VIEW_W + 40), cy - 10, -1.2, r.range(6, 8), 40, '#6a6ab8', 1, 0, PK.RAIN, 1);
+        // три плана: дальний мелкий и редкий ближний крупный; капля гаснет о первую же крышу и даёт брызги
+        for (let i = 0; i < 3; i++) {
+          const near = v.chance(0.22);
+          const x = cx + v.range(-20, VIEW_W + 70);
+          const vy = near ? v.range(8.5, 10) : v.range(5.5, 7.5);
+          const vx = -vy * 0.17 + wind;
+          const life = this.rainLife(x, cy - 12, vx, vy);
+          if (life > 2) this.parts.spawn(x, cy - 12, vx, vy, life, near ? '#a8a8f0' : '#7474c4', near ? 2 : 1, 0, PK.RAIN, 1);
+        }
         break;
       case 'snow':
-        if (r.chance(0.5)) this.parts.spawn(cx + r.range(-60, VIEW_W + 60), cy - 5, r.range(-0.4, 0.4) + this.wind() * 1.5, r.range(0.4, 1), 300, '#f0f6ff', r.chance(0.2) ? 2 : 1, 0, PK.SNOW, 1);
+        if (v.chance(0.6)) {
+          const big = v.chance(0.16);
+          this.parts.spawn(cx + v.range(-80, VIEW_W + 80), cy - 5, v.range(-0.3, 0.3) + wind * 1.5, big ? v.range(0.9, 1.4) : v.range(0.35, 0.9), 340, '#f0f6ff', big ? 3 : v.chance(0.3) ? 2 : 1, 0, PK.SNOW, 1);
+        }
         break;
       case 'embers':
-        if (r.chance(0.12)) this.parts.spawn(cx + r.range(0, VIEW_W), cy + VIEW_H + 5, r.range(-0.3, 0.3), r.range(-0.8, -0.3), 260, this.zone.accent2, 1, 0, PK.GLOW, 1);
+        if (v.chance(0.12)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + VIEW_H + 5, v.range(-0.3, 0.3), v.range(-0.8, -0.3), 260, this.zone.accent2, v.chance(0.25) ? 2 : 1, 0, PK.GLOW, 1);
         break;
       case 'fireflies':
-        if (r.chance(0.04)) this.parts.spawn(cx + r.range(0, VIEW_W), cy + r.range(40, VIEW_H), r.range(-0.3, 0.3), r.range(-0.3, 0.1), 200, '#d8ff8a', 1, 0, PK.GLOW, 1);
+        if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(40, VIEW_H), v.range(-0.3, 0.3), v.range(-0.3, 0.1), 220, '#d8ff8a', 1, 0, PK.GLOW, 1);
         break;
       case 'dust':
-        if (r.chance(0.08)) this.parts.spawn(cx - 5, cy + r.range(0, VIEW_H), r.range(0.4, 1.2), r.range(-0.1, 0.1), 400, '#d8b888', 1, 0, PK.SQUARE, 1);
+        if (v.chance(0.1)) this.parts.spawn(cx - 5, cy + v.range(0, VIEW_H), v.range(0.4, 1.2), v.range(-0.1, 0.1), 400, v.chance(0.5) ? '#e8c898' : '#c89868', 1, 0, PK.SQUARE, 1);
+        if (v.chance(0.012)) this.parts.spawn(cx - 5, cy + v.range(0, VIEW_H * 0.8), v.range(0.8, 1.5), v.range(0.05, 0.3), 420, '#b8703a', 2, 0, PK.LEAF, 1);
         break;
       case 'mist':
-        if (r.chance(0.03)) this.parts.spawn(cx + r.range(0, VIEW_W), cy + r.range(0, VIEW_H), r.range(-0.2, 0.2), r.range(-0.15, 0), 200, '#a8d56a', 1, 0, PK.GLOW, 1);
+        if (v.chance(0.03)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(0, VIEW_H), v.range(-0.2, 0.2), v.range(-0.15, 0), 200, '#a8d56a', 1, 0, PK.GLOW, 1);
+        // с тополей летят листья
+        if (v.chance(0.035)) this.parts.spawn(cx + v.range(-40, VIEW_W + 40), cy - 6, v.range(-0.5, 0.1) + wind, v.range(0.35, 0.8), 420, v.chance(0.5) ? '#e8a84a' : '#c8643a', 2, 0, PK.LEAF, 1);
         break;
     }
   }
@@ -985,28 +1038,39 @@ export class Play implements Scene, PlayerHost {
   // ───────────── Рендер ─────────────
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
     const a = this.hitstop > 0 || this.modal ? 1 : alpha;
-    const camX = this.cam.rx(a);
-    const camY = this.cam.ry(a);
+    if (this.bg.k !== bakeScale()) {
+      // сменилось качество картинки — гладкие слои перепекаются под новый масштаб
+      this.bg = getBackground(this.def.zone);
+      this.atmos = getAtmos(this.def.zone);
+    }
+    // камера дробная: целая часть идёт в координаты, остаток — общим сдвигом мира
+    const fcx = snap(this.cam.rx(a));
+    const fcy = snap(this.cam.ry(a));
+    const camX = Math.floor(fcx);
+    const camY = Math.floor(fcy);
     const roomWX = this.def.x * ROOM_PX_W;
-    const camUp = this.map.ph - VIEW_H - camY;
+    const camUp = this.map.ph - VIEW_H - fcy;
     if (this.def.indoor) {
       ctx.fillStyle = mix(this.zone.rock[0], '#000000', 0.3);
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    } else drawBackground(ctx, this.bg, camX + roomWX, Math.max(0, camUp), this.time);
+    } else drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time);
 
+    ctx.save();
+    ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
     blitLayer(ctx, this.layers.back, camX, camY);
     for (const e of this.ents) {
       if (e.z >= 0) continue;
-      e.render(ctx, this, Math.round(e.px + (e.x - e.px) * a) - camX, Math.round(e.py + (e.y - e.py) * a) - camY);
+      e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
     this.renderGhost(ctx, camX, camY);
+    this.renderCorpses(ctx, camX, camY);
     this.renderPlayer(ctx, camX, camY, a);
     for (const e of this.ents) {
       if (e.z < 0) continue;
-      e.render(ctx, this, Math.round(e.px + (e.x - e.px) * a) - camX, Math.round(e.py + (e.y - e.py) * a) - camY);
+      e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
-    this.renderLiquids(ctx, camX, camY);
+    this.liquids.render(ctx, camX, camY, this.time);
     blitLayer(ctx, this.layers.front, camX, camY);
     drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     if (this.layers.fake) {
@@ -1015,25 +1079,36 @@ export class Play implements Scene, PlayerHost {
       ctx.globalAlpha = 1;
     }
     this.parts.render(ctx, camX, camY, false);
+    ctx.restore();
 
     // свет
     const L = this.lightLayer;
     L.begin();
     const p = this.player;
-    const pr = this.lighting ? this.lightRadius() : this.has('light') ? 56 : 44;
-    L.add(p.cx + p.facing * 3, p.cy + 2, pr + Math.sin(this.time * 0.1) * 2, '#ffcf6a', this.lighting ? 0.55 : 0.28, 0.1);
-    if (this.focusT > 0) L.add(p.cx, p.cy, 30 + this.focusT * 0.6, '#ffe9a8', 0.5, 0.05);
+    const pr = this.lighting ? this.lightRadius() : this.has('light') ? 62 : 52;
+    const plx = p.prevX + (p.x - p.prevX) * a + p.body.w / 2;
+    const ply = p.prevY + (p.y - p.prevY) * a + p.body.h / 2;
+    L.add(plx + p.facing * 3, ply + 2, (pr + Math.sin(this.time * 0.1) * 2) * 1.25, '#ffcf6a', this.lighting ? 0.55 : 0.28, 0.1, true);
+    if (this.focusT > 0) L.add(plx, ply, 30 + this.focusT * 0.6, '#ffe9a8', 0.5, 0.05);
     for (const e of this.ents) e.lights(this);
+    // светящиеся детали комнаты: окна, кристаллы, неоновые кромки
+    for (const g of this.layers.glows) {
+      if (g.x < fcx - g.r || g.x > fcx + VIEW_W + g.r || g.y < fcy - g.r || g.y > fcy + VIEW_H + g.r) continue;
+      L.add(g.x, g.y, g.r, g.color, g.a, g.flicker, false, true);
+    }
     this.liquidLights();
-    L.render(ctx, camX, camY, this.time);
+    L.render(ctx, fcx, fcy, this.time, this.map);
+    ctx.save();
+    ctx.translate(camX - fcx, camY - fcy);
     this.parts.render(ctx, camX, camY, true);
     const shaft = (this.def.dark ?? this.zone.dark) > 0.6 ? 0 : this.def.indoor ? 0.5 : 0.9;
     drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
-    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil);
+    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time);
     (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);
     this.renderRings(ctx, camX, camY);
     this.renderImpacts(ctx, camX, camY);
     this.renderFocus(ctx, camX, camY);
+    ctx.restore();
 
     getPost().vignette(ctx);
     if (!this.modal?.hidesHud) {
@@ -1075,10 +1150,43 @@ export class Play implements Scene, PlayerHost {
     ctx.globalAlpha = 1;
   }
 
+  /** Узел шарфа у шеи: чуть позади головы, с поправкой на позу. */
+  private updateScarf(): void {
+    const p = this.player;
+    const f = p.facing;
+    const an = p.anim;
+    let dx = -2.5;
+    let dy = -15.5;
+    if (an === 'hero_dash') {
+      dx = 0;
+      dy = -13.5;
+    } else if (an === 'hero_wall') dx = -3.5;
+    else if (an === 'hero_sit') dy = -10.5;
+    else if (an === 'hero_land') dy = -13.5;
+    else if (an === 'hero_swim' || an === 'hero_hook') dx = -1;
+    const ax = p.x + p.body.w / 2 + dx * f;
+    const ay = p.y + p.body.h + dy * p.squashY;
+    this.scarf.update(ax, ay, -f, this.wind() * 1.2, p.onGround ? p.y + p.body.h - 1 : 1e9);
+  }
+
+  /** Убитый враг не исчезает разом: белый силуэт оседает и тает. */
+  corpse(frame: Frame, x: number, y: number, flip: boolean, dir: number): void {
+    this.corpses.push({ frame, x, y, flip, vx: dir * 1.6, t: 0 });
+  }
+
+  private renderCorpses(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    for (const c of this.corpses) {
+      const k = c.t / CORPSE_T;
+      ctx.globalAlpha = (1 - k) * (1 - k);
+      drawFrame(ctx, c.frame, snap(c.x - camX), c.y - camY, c.flip, true, 1 + k * 0.5, 1 - k * 0.55);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   private renderPlayer(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number): void {
     const p = this.player;
-    const x = Math.round(p.prevX + (p.x - p.prevX) * a) + p.body.w / 2 - camX;
-    const y = Math.round(p.prevY + (p.y - p.prevY) * a) + p.body.h - camY;
+    const x = snap(p.prevX + (p.x - p.prevX) * a) + p.body.w / 2 - camX;
+    const y = snap(p.prevY + (p.y - p.prevY) * a) + p.body.h - camY;
     if (this.respawnT > 18) return;
     const blink = p.invuln > 0 && p.state !== 'hurt' && Math.floor(p.invuln / 3) % 2 === 0;
     const at = getAtlas();
@@ -1103,6 +1211,7 @@ export class Play implements Scene, PlayerHost {
     }
     if (blink) ctx.globalAlpha = 0.45;
     const white = p.state === 'hurt' && p.stateT < 6;
+    this.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline);
     drawFrame(ctx, frame, x, y, p.facing < 0, white, p.squashX, p.squashY);
     ctx.globalAlpha = 1;
     // слэш
@@ -1148,53 +1257,6 @@ export class Play implements Scene, PlayerHost {
     ctx.globalAlpha = 1;
   }
 
-  private renderLiquids(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
-    const x0 = Math.max(0, Math.floor(camX / TILE));
-    const y0 = Math.max(0, Math.floor(camY / TILE));
-    const x1 = Math.min(this.map.w - 1, Math.floor((camX + VIEW_W) / TILE));
-    const y1 = Math.min(this.map.h - 1, Math.floor((camY + VIEW_H) / TILE));
-    const water = this.zone.water;
-    const t = this.time;
-    for (let ty = y0; ty <= y1; ty++) {
-      for (let tx = x0; tx <= x1; tx++) {
-        const tile = this.map.data[ty * this.map.w + tx]!;
-        if (tile !== T.WATER && tile !== T.LAVA) continue;
-        const px = tx * TILE - camX;
-        const py = ty * TILE - camY;
-        const above = ty > 0 ? this.map.data[(ty - 1) * this.map.w + tx]! : T.EMPTY;
-        const surface = above !== tile && above !== T.SOLID;
-        if (tile === T.WATER) {
-          ctx.fillStyle = rgba(water, surface ? 0.5 : 0.62);
-          ctx.fillRect(px, py, TILE, TILE);
-          if (surface) {
-            for (let i = 0; i < TILE; i++) {
-              const wv = Math.round(Math.sin((tx * TILE + i) * 0.25 + t * 0.08) * 1.2);
-              ctx.fillStyle = '#bff8ff';
-              ctx.fillRect(px + i, py + 2 + wv, 1, 1);
-              ctx.fillStyle = rgba('#bff8ff', 0.3);
-              ctx.fillRect(px + i, py + 3 + wv, 1, 2);
-            }
-          } else if ((tx * 7 + ty * 3 + (t >> 4)) % 11 === 0) {
-            ctx.fillStyle = rgba('#bff8ff', 0.25);
-            ctx.fillRect(px + ((t >> 2) % 16), py + 6, 3, 1);
-          }
-        } else {
-          ctx.fillStyle = '#ff5a1a';
-          ctx.fillRect(px, py, TILE, TILE);
-          ctx.fillStyle = '#ffb02a';
-          for (let i = 0; i < TILE; i += 2) {
-            const wv = Math.round(Math.sin((tx * TILE + i) * 0.3 + t * 0.05) * 1.5);
-            if (surface) ctx.fillRect(px + i, py + 2 + wv, 2, 2);
-          }
-          if (!surface) {
-            ctx.fillStyle = '#c8320a';
-            ctx.fillRect(px + ((tx * 5 + (t >> 3)) % 12), py + ((ty * 7) % 12), 3, 2);
-          }
-        }
-      }
-    }
-  }
-
   private liquidLights(): void {
     // лава светится: каждые 3 тайла поверхности
     const L = this.lightLayer;
@@ -1215,8 +1277,8 @@ export function blitLayer(ctx: CanvasRenderingContext2D, layer: HTMLCanvasElemen
   let sy = camY;
   let dx = 0;
   let dy = 0;
-  let w = VIEW_W;
-  let h = VIEW_H;
+  let w = VIEW_W + 1;
+  let h = VIEW_H + 1;
   if (sx < 0) {
     dx = -sx;
     w += sx;

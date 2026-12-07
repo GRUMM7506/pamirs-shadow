@@ -27,7 +27,8 @@ const browser = await launch();
 const lines: string[] = [];
 try {
   const page = await newPage(browser);
-  await page.goto(url + '?ab=all');
+  // худший случай слабой машины: без видеокарты игра сама опускается до масштаба 1×
+  await page.goto(url + '?ab=all&hd=1');
   await page.waitForFunction(() => (window as unknown as { __dev?: Dev }).__dev);
   const rooms = await ev<string[]>(page, 'window.__dev.rooms()');
   const scan: { id: string; p: Perf }[] = [];

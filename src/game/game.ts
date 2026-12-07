@@ -7,6 +7,7 @@ import { drawText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { setLang } from '../ui/i18n';
+import { HD } from '../gfx/hd';
 
 export interface Scene {
   /** Имя сцены (для тестов; имена классов минифицируются). */
@@ -40,6 +41,8 @@ export class Game {
   overlay: ((ctx: CanvasRenderingContext2D) => void) | null = null;
   /** Фоторежим прячет тач-кнопки. */
   hideOverlay = false;
+  /** Настройка качества изменилась — пересчитать размер холста. */
+  onQuality: (() => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -106,6 +109,8 @@ export class Game {
 
   render(alpha: number): void {
     const ctx = this.ctx;
+    ctx.setTransform(HD.s, 0, 0, HD.s, 0, 0);
+    ctx.imageSmoothingEnabled = false;
     if (this.portrait) {
       ctx.fillStyle = '#07040d';
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);

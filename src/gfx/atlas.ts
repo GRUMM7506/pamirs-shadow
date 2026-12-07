@@ -1,6 +1,7 @@
 /** Атлас спрайтов: упаковка «полками», зеркальные и белые (для вспышки) копии, анимации. */
 import { makeCanvas } from './canvas';
 import type { Pix } from './pixels';
+import { snap } from './hd';
 
 export interface Frame {
   x: number;
@@ -148,11 +149,12 @@ export function drawFrame(
   }
   const ax = flip ? f.w - f.ax : f.ax;
   if (sx === 1 && sy === 1) {
-    ctx.drawImage(at, srcX, srcY, f.w, f.h, Math.round(x - ax), Math.round(y - f.ay), f.w, f.h);
+    ctx.drawImage(at, srcX, srcY, f.w, f.h, snap(x - ax), snap(y - f.ay), f.w, f.h);
   } else {
-    const w = Math.round(f.w * sx);
-    const h = Math.round(f.h * sy);
-    ctx.drawImage(at, srcX, srcY, f.w, f.h, Math.round(x - ax * sx), Math.round(y - f.ay * sy), w, h);
+    // сквош и стретч плавные: на HD-холсте кадр тянется с шагом в настоящий пиксель
+    const w = snap(f.w * sx);
+    const h = snap(f.h * sy);
+    ctx.drawImage(at, srcX, srcY, f.w, f.h, snap(x - ax * sx), snap(y - f.ay * sy), w, h);
   }
 }
 

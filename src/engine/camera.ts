@@ -85,11 +85,11 @@ export class Camera {
     }
   }
 
-  /** Интерполированная позиция для рендера. */
+  /** Интерполированная позиция для рендера (дробная: рендер сам привязывает её к сетке экрана). */
   rx(alpha: number): number {
-    return Math.round(this.px + (this.x - this.px) * alpha + this.ox);
+    return this.px + (this.x - this.px) * alpha + this.ox;
   }
   ry(alpha: number): number {
-    return Math.round(this.py + (this.y - this.py) * alpha + this.oy);
+    return this.py + (this.y - this.py) * alpha + this.oy;
   }
 }

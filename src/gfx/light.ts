@@ -1,8 +1,20 @@
-/** Слой света: тёмная пелена с «вырезанными» источниками + цветное свечение (дешёвый bloom). */
-import { VIEW_H, VIEW_W } from '../config';
-import { makeCanvas, rgba } from './canvas';
+/**
+ * Свет. Сцена умножается на карту освещённости (фоновый свет зоны + цветные источники),
+ * затем поверх добавляется свечение. Карта в половинном разрешении и растягивается гладко,
+ * поэтому на HD-холсте свет ложится плавно. Главный источник (чароғ героя) отбрасывает тени
+ * от стен: видимая область считается лучами по сетке тайлов.
+ */
+import { TILE, VIEW_H, VIEW_W } from '../config';
+import { isSolid, T, type Tilemap } from '../engine/tilemap';
+import { hexRgb, makeCanvas, mix, rgba } from './canvas';
+import { HD } from './hd';
 
-const SCALE = 2; // буфер в половинном разрешении — мягче и быстрее
+const LS = 2; // карта освещённости — в половинном логическом разрешении
+const BW = VIEW_W / LS + 2;
+const BH = VIEW_H / LS + 2;
+const RAYS = 240;
+/** На сколько пикселей свет заходит в толщу стены (видна её грань). */
+const BITE = 7;
 
 export interface LightSrc {
   x: number;
@@ -11,64 +23,92 @@ export interface LightSrc {
   color: string;
   /** Яркость цветного свечения 0..1 (0 — только просвет в темноте). */
   glow: number;
-  flicker?: number;
+  flicker: number;
+  /** Отбрасывает тени от стен. */
+  cast: boolean;
+  /** Декоративный огонёк: в светлых комнатах не трогает карту освещённости, только светится. */
+  soft: boolean;
 }
 
-const cookies = new Map<number, HTMLCanvasElement>();
-function cookie(r: number): HTMLCanvasElement {
-  const q = Math.max(4, Math.round(r / 4) * 4);
-  let c = cookies.get(q);
+/** Готовые спрайты нужного размера: в кадре кладутся пиксель в пиксель, без растяжения. */
+const sized = new Map<string, HTMLCanvasElement>();
+function sprite(kind: 'c' | 'g', color: string, size: number): HTMLCanvasElement {
+  const key = kind + color + size;
+  let c = sized.get(key);
   if (c) return c;
-  const s = Math.ceil(q / SCALE);
-  c = makeCanvas(s * 2, s * 2);
+  if (sized.size > 420) sized.clear();
+  c = makeCanvas(size, size);
   const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(s, s, 0, s, s, s);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.45, 'rgba(255,255,255,0.75)');
-  g.addColorStop(0.8, 'rgba(255,255,255,0.2)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
+  const h = size / 2;
+  const g = ctx.createRadialGradient(h, h, 0, h, h, h);
+  if (kind === 'c') {
+    // пятно для карты освещённости: цвет источника, подмешанный к белому
+    const lit = mix(color, '#ffffff', 0.55);
+    g.addColorStop(0, rgba(lit, 1));
+    g.addColorStop(0.38, rgba(lit, 0.86));
+    g.addColorStop(0.68, rgba(lit, 0.42));
+    g.addColorStop(0.88, rgba(lit, 0.11));
+    g.addColorStop(1, rgba(lit, 0));
+  } else {
+    g.addColorStop(0, rgba(color, 0.6));
+    g.addColorStop(0.18, rgba(color, 0.34));
+    g.addColorStop(0.45, rgba(color, 0.13));
+    g.addColorStop(0.75, rgba(color, 0.035));
+    g.addColorStop(1, rgba(color, 0));
+  }
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, s * 2, s * 2);
-  cookies.set(q, c);
+  ctx.fillRect(0, 0, size, size);
+  sized.set(key, c);
   return c;
 }
 
-const glows = new Map<string, HTMLCanvasElement>();
-/** Цветной ореол (в полном разрешении, ступенчатый — в духе пиксель-арта). */
-export function glowSprite(color: string, r: number): HTMLCanvasElement {
-  const q = Math.max(4, Math.round(r / 4) * 4);
-  const key = color + q;
-  let c = glows.get(key);
-  if (c) return c;
-  c = makeCanvas(q * 2, q * 2);
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(q, q, 0, q, q, q);
-  g.addColorStop(0, rgba(color, 0.55));
-  g.addColorStop(0.35, rgba(color, 0.22));
-  g.addColorStop(1, rgba(color, 0));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, q * 2, q * 2);
-  glows.set(key, c);
-  return c;
+/** Диаметр в настоящих пикселях, округлённый до шага: мало разных спрайтов, размер почти точный. */
+function quant(d: number): number {
+  const step = d < 48 ? 4 : d < 160 ? 8 : 16;
+  return Math.max(4, Math.round(d / step) * step);
 }
+
+/**
+ * Нарисовать гладкий цветной ореол радиуса r с центром в (x, y) — готовым спрайтом без растяжения.
+ * Режим наложения и прозрачность задаёт вызывающий.
+ */
+export function drawGlow(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number): void {
+  const S = HD.s;
+  const d = quant(r * 2 * S);
+  const l = d / S;
+  ctx.drawImage(sprite('g', color, d), Math.round((x - l / 2) * S) / S, Math.round((y - l / 2) * S) / S, l, l);
+}
+
+const COS = new Float32Array(RAYS);
+const SIN = new Float32Array(RAYS);
+for (let i = 0; i < RAYS; i++) {
+  COS[i] = Math.cos((i / RAYS) * Math.PI * 2);
+  SIN[i] = Math.sin((i / RAYS) * Math.PI * 2);
+}
+
+const occludes = (t: number): boolean => isSolid(t) || t === T.FAKE;
 
 export class LightLayer {
-  canvas = makeCanvas(VIEW_W / SCALE, VIEW_H / SCALE);
+  canvas = makeCanvas(BW, BH);
   ctx = this.canvas.getContext('2d')!;
   lights: LightSrc[] = [];
   private n = 0;
   /** Темнота 0..1 и её цвет. */
   darkness = 0;
   tint = '#05030a';
+  private ambient = '#ffffff';
+  private ambientKey = '';
+  /** Дальности лучей главного источника (без аллокаций в кадре). */
+  private ray = new Float32Array(RAYS);
 
   begin(): void {
     this.n = 0;
   }
 
-  add(x: number, y: number, r: number, color = '#ffffff', glow = 0, flicker = 0): void {
+  add(x: number, y: number, r: number, color = '#ffffff', glow = 0, flicker = 0, cast = false, soft = false): void {
     let l = this.lights[this.n];
     if (!l) {
-      l = { x: 0, y: 0, r: 0, color: '', glow: 0 };
+      l = { x: 0, y: 0, r: 0, color: '', glow: 0, flicker: 0, cast: false, soft: false };
       this.lights.push(l);
     }
     l.x = x;
@@ -77,46 +117,125 @@ export class LightLayer {
     l.color = color;
     l.glow = glow;
     l.flicker = flicker;
+    l.cast = cast;
+    l.soft = soft;
     this.n++;
   }
 
-  render(ctx: CanvasRenderingContext2D, camX: number, camY: number, time: number): void {
-    // цветное свечение
+  /** Лучи по сетке тайлов (DDA): до стены или до радиуса. */
+  private castRays(map: Tilemap, ox: number, oy: number, r: number): void {
+    const ray = this.ray;
+    const tx0 = Math.floor(ox / TILE);
+    const ty0 = Math.floor(oy / TILE);
+    for (let i = 0; i < RAYS; i++) {
+      const dx = COS[i]!;
+      const dy = SIN[i]!;
+      let tx = tx0;
+      let ty = ty0;
+      const sx = dx > 0 ? 1 : -1;
+      const sy = dy > 0 ? 1 : -1;
+      const ddx = dx === 0 ? 1e9 : Math.abs(TILE / dx);
+      const ddy = dy === 0 ? 1e9 : Math.abs(TILE / dy);
+      let tmx = dx === 0 ? 1e9 : ((dx > 0 ? (tx + 1) * TILE - ox : ox - tx * TILE) / Math.abs(dx));
+      let tmy = dy === 0 ? 1e9 : ((dy > 0 ? (ty + 1) * TILE - oy : oy - ty * TILE) / Math.abs(dy));
+      let d = r;
+      for (let k = 0; k < 24; k++) {
+        let t: number;
+        if (tmx < tmy) {
+          t = tmx;
+          tmx += ddx;
+          tx += sx;
+        } else {
+          t = tmy;
+          tmy += ddy;
+          ty += sy;
+        }
+        if (t >= r) break;
+        if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) continue;
+        if (occludes(map.data[ty * map.w + tx]!)) {
+          d = Math.min(r, t + BITE);
+          break;
+        }
+      }
+      ray[i] = d;
+    }
+  }
+
+  render(ctx: CanvasRenderingContext2D, camX: number, camY: number, time: number, map?: Tilemap): void {
+    const dark = this.darkness;
+    if (dark > 0.01) {
+      const key = this.tint + dark.toFixed(2);
+      if (key !== this.ambientKey) {
+        this.ambientKey = key;
+        // фоновый свет: чем темнее зона, тем ближе к её оттенку (слегка приподнятому, чтобы тени не были чёрной дырой)
+        const [r, g, b] = hexRgb(mix(this.tint, '#ffffff', 0.04));
+        const k = 1 - dark;
+        this.ambient = `rgb(${Math.round(255 * k + r * dark)},${Math.round(255 * k + g * dark)},${Math.round(255 * k + b * dark)})`;
+      }
+      const lc = this.ctx;
+      lc.globalCompositeOperation = 'source-over';
+      lc.globalAlpha = 1;
+      lc.fillStyle = this.ambient;
+      lc.fillRect(0, 0, BW, BH);
+      lc.globalCompositeOperation = 'lighter';
+      const shadows = map !== undefined && dark >= 0.4;
+      for (let i = 0; i < this.n; i++) {
+        const l = this.lights[i]!;
+        if (l.soft && dark < 0.5) continue;
+        const f = l.flicker ? 1 - l.flicker * 0.5 * (1 + Math.sin(time * 0.23 + l.x)) * 0.5 : 1;
+        const d = quant((l.r * f * 2) / LS);
+        const rr = d / 2;
+        const sx = Math.round((l.x - camX) / LS + 1);
+        const sy = Math.round((l.y - camY) / LS + 1);
+        if (sx < -rr || sy < -rr || sx > BW + rr || sy > BH + rr) continue;
+        const c = sprite('c', l.color, d);
+        if (l.cast && shadows) {
+          // немного рассеянного света проходит и в тень
+          lc.globalAlpha = 0.22;
+          lc.drawImage(c, sx - rr, sy - rr);
+          lc.globalAlpha = 1;
+          this.castRays(map, l.x, l.y, l.r * f);
+          const ray = this.ray;
+          const fx = (l.x - camX) / LS + 1;
+          const fy = (l.y - camY) / LS + 1;
+          lc.save();
+          lc.beginPath();
+          for (let k = 0; k < RAYS; k++) {
+            const d2 = ray[k]! / LS;
+            const px = fx + COS[k]! * d2;
+            const py = fy + SIN[k]! * d2;
+            if (k === 0) lc.moveTo(px, py);
+            else lc.lineTo(px, py);
+          }
+          lc.closePath();
+          lc.clip();
+          lc.drawImage(c, sx - rr, sy - rr);
+          lc.restore();
+        } else lc.drawImage(c, sx - rr, sy - rr);
+      }
+      lc.globalCompositeOperation = 'source-over';
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this.canvas, 1, 1, BW - 2, BH - 2, 0, 0, VIEW_W, VIEW_H);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // цветное свечение поверх (спрайты уже нужного размера — сглаживание не нужно)
+    ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < this.n; i++) {
       const l = this.lights[i]!;
       if (l.glow <= 0) continue;
       const sx = l.x - camX;
       const sy = l.y - camY;
-      if (sx < -l.r || sy < -l.r || sx > VIEW_W + l.r || sy > VIEW_H + l.r) continue;
+      const R = l.r * 1.25;
+      if (sx < -R || sy < -R || sx > VIEW_W + R || sy > VIEW_H + R) continue;
       const f = l.flicker ? 1 - l.flicker * (0.5 + 0.5 * Math.sin(time * 0.31 + l.x * 0.7) * Math.sin(time * 0.17 + l.y)) : 1;
       ctx.globalAlpha = Math.min(1, l.glow * f);
-      const g = glowSprite(l.color, l.r);
-      ctx.drawImage(g, Math.round(sx - g.width / 2), Math.round(sy - g.height / 2));
+      drawGlow(ctx, l.color, sx, sy, R);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    if (this.darkness <= 0.01) return;
-
-    const lc = this.ctx;
-    lc.globalCompositeOperation = 'source-over';
-    lc.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    lc.fillStyle = rgba(this.tint, this.darkness);
-    lc.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    lc.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < this.n; i++) {
-      const l = this.lights[i]!;
-      const sx = (l.x - camX) / SCALE;
-      const sy = (l.y - camY) / SCALE;
-      const rr = l.r / SCALE;
-      if (sx < -rr || sy < -rr || sx > VIEW_W / SCALE + rr || sy > VIEW_H / SCALE + rr) continue;
-      const f = l.flicker ? 1 - l.flicker * 0.5 * (1 + Math.sin(time * 0.23 + l.x)) * 0.5 : 1;
-      const c = cookie(l.r * f);
-      lc.drawImage(c, sx - c.width / 2, sy - c.height / 2);
-    }
-    lc.globalCompositeOperation = 'source-over';
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.canvas, 0, 0, VIEW_W, VIEW_H);
     ctx.imageSmoothingEnabled = false;
   }
 }

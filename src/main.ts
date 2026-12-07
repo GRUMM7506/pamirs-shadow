@@ -1,6 +1,7 @@
 import { enterFullscreen, initInstall } from './ui/install';
 import { initUpdate, watchUpdates } from './ui/update';
 import { VIEW_H, VIEW_W } from './config';
+import { capFor, HD } from './gfx/hd';
 import { Loop } from './engine/loop';
 import { Game } from './game/game';
 import { Play } from './game/play';
@@ -30,23 +31,46 @@ window.addEventListener('pointerdown', (e) => {
 });
 window.addEventListener('touchstart', unlock, { passive: true });
 
+const AUTO_KEY = 'pamir_shadow_hdcap';
+const hdQuery = /[?&]hd=(\d)/.exec(location.search);
+if (hdQuery) {
+  HD.forced = true;
+  HD.cap = Math.max(1, Math.min(4, Number(hdQuery[1])));
+} else {
+  HD.cap = capFor(game.settings.quality);
+  // в режиме «авто» помним, до какого масштаба эта машина уже опускалась
+  const seen = Number(localStorage.getItem(AUTO_KEY) ?? 0);
+  if (game.settings.quality === 0 && seen >= 1 && seen <= 4) HD.cap = seen;
+}
+
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
   const pw = window.innerWidth * dpr;
   const ph = window.innerHeight * dpr;
   const fit = Math.min(pw / VIEW_W, ph / VIEW_H);
-  // целый масштаб — идеально ровные пиксели; но если он съедает больше 15% экрана
-  // (телефоны, ноутбуки 1366×768), лучше заполнить экран дробным
-  let scale = Math.floor(fit);
-  if (scale < 1 || scale / fit < 0.85) scale = fit;
-  const cw = (VIEW_W * scale) / dpr;
-  const ch = (VIEW_H * scale) / dpr;
+  // холст держит целое число настоящих пикселей на логический: пиксель-арт остаётся ровным,
+  // а свет и фоны рисуются в полном разрешении. Лишнее браузер плавно ужимает до окна.
+  const s = HD.forced ? HD.cap : Math.max(1, Math.min(HD.cap, Math.ceil(fit - 0.02)));
+  if (s !== HD.s || canvas.width !== VIEW_W * s) {
+    HD.s = s;
+    canvas.width = VIEW_W * s;
+    canvas.height = VIEW_H * s;
+  }
+  const cw = (VIEW_W * fit) / dpr;
+  const ch = (VIEW_H * fit) / dpr;
+  const ratio = fit / s;
+  canvas.style.imageRendering = Math.abs(ratio - Math.round(ratio)) < 0.01 ? 'pixelated' : 'auto';
   canvas.style.width = `${cw}px`;
   canvas.style.height = `${ch}px`;
   canvas.style.left = `${(window.innerWidth - cw) / 2}px`;
   canvas.style.top = `${(window.innerHeight - ch) / 2}px`;
   game.portrait = window.innerHeight > window.innerWidth && matchMedia('(pointer: coarse)').matches;
 }
+game.onQuality = (): void => {
+  if (!HD.forced) HD.cap = capFor(game.settings.quality);
+  localStorage.removeItem(AUTO_KEY);
+  resize();
+};
 window.addEventListener('resize', resize);
 resize();
 
@@ -66,8 +90,26 @@ const loop = new Loop(
     game.render(a);
     game.fps = loop.fps;
     game.frameMs = loop.frameMs;
+    autoQuality();
   },
 );
+
+// слабая машина: если кадры стабильно не успевают, холст становится меньше (только в режиме «авто»)
+let slowFor = 0;
+let lastFpsCheck = 0;
+function autoQuality(): void {
+  if (HD.forced || game.settings.quality !== 0 || HD.s <= 1 || document.hidden) return;
+  const now = performance.now();
+  if (now - lastFpsCheck < 500) return;
+  lastFpsCheck = now;
+  slowFor = loop.fps < 50 ? slowFor + 1 : 0;
+  if (slowFor >= 6) {
+    slowFor = 0;
+    HD.cap = HD.s - 1;
+    localStorage.setItem(AUTO_KEY, String(HD.cap));
+    resize();
+  }
+}
 loop.start();
 (window as unknown as { __game: Game; __loop: Loop }).__game = game;
 (window as unknown as { __loop: Loop }).__loop = loop;

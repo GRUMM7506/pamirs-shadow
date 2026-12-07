@@ -67,6 +67,9 @@ export interface Pose {
   lampSwing?: number;
 }
 
+/** Цвета шарфа — для ленты, которая рисуется поверх спрайта. */
+export const SCARF = { color: C.scarf, shade: C.scarfD, outline: C.outline };
+
 const rad = (d: number): number => (d * Math.PI) / 180;
 
 function limb(
@@ -112,15 +115,7 @@ export function drawHeroPose(pose: Pose): Pix {
   limb(p, hipX - 1, hipY, pose.legB[0], legLen, pose.legB[1], legLen, C.pantsD, C.pantsD, 3, true);
   limb(p, shX - 1, shY + 1, pose.armB[0], 4, pose.armB[1], 4, C.jacketD, C.skinD, 2, false);
 
-  // шарф развевается
-  const sl = pose.scarf;
-  for (let i = 0; i < 5; i++) {
-    const sx = shX - 2 - i;
-    const sy = shY - 1 + Math.round(Math.sin(i * 0.9 + sl) * (i * 0.35)) + Math.round(i * (1 - Math.min(1, Math.abs(sl) * 0)) * 0.3);
-    p.set(sx, sy, i < 3 ? C.scarf : C.scarfD);
-    if (i < 4) p.set(sx, sy + 1, C.scarfD);
-  }
-
+  // хвост шарфа — отдельная лента с физикой (gfx/cloth.ts), здесь только узел у шеи
   // рюкзак
   if (!pose.noBag) p.blit(BAG, BAG_PAL, shX - 7, shY);
   // торс

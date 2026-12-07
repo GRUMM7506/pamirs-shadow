@@ -1,5 +1,7 @@
 /** Пул частиц без аллокаций в горячем цикле. */
 import type { Rng } from '../engine/rng';
+import { makeCanvas, mix, rgba } from './canvas';
+import { snap } from './hd';
 
 const N = 900;
 
@@ -79,6 +81,22 @@ export class Particles {
       if (this.life[i]! <= 0) continue;
       c++;
       this.life[i]!--;
+      const k = this.kind[i]!;
+      if (k === PK.RAIN && this.life[i]! <= 0) {
+        // капля разбилась: брызга отскакивает вверх
+        this.kind[i] = PK.SQUARE;
+        this.life[i] = this.max[i] = 6 + (i & 3);
+        this.vx[i] = (i & 1 ? 0.5 : -0.5) * (1 + (i & 2) * 0.3);
+        this.vy[i] = -0.8 - (i & 3) * 0.15;
+        this.grav[i] = 0.13;
+        this.size[i] = 1;
+        continue;
+      }
+      if (k === PK.SNOW || k === PK.LEAF) {
+        // снежинки и листья покачиваются
+        this.vx[i] = this.vx[i]! + Math.sin((this.life[i]! + i * 37) * (k === PK.LEAF ? 0.09 : 0.045)) * (k === PK.LEAF ? 0.03 : 0.012);
+        if (k === PK.LEAF) this.vy[i] = this.vy[i]! + Math.cos((this.life[i]! + i * 37) * 0.09) * 0.012;
+      }
       this.vy[i] = this.vy[i]! + this.grav[i]!;
       this.vx[i] = this.vx[i]! * this.drag[i]!;
       this.vy[i] = this.vy[i]! * this.drag[i]!;
@@ -92,31 +110,137 @@ export class Particles {
     this.life.fill(0);
   }
 
+  /**
+   * Отрисовка. additive=false — обломки, капли, снег; additive=true — светящиеся частицы
+   * (мягкие ореолы, сложение). Координаты привязаны к сетке настоящих пикселей.
+   */
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, additive: boolean): void {
     let lastCol = -1;
+    ctx.imageSmoothingEnabled = true;
+    if (additive) ctx.globalCompositeOperation = 'lighter';
+    else this.renderRain(ctx, camX, camY);
     for (let i = 0; i < N; i++) {
       if (this.life[i]! <= 0) continue;
       const k = this.kind[i]!;
       const isGlow = k === PK.GLOW;
-      if (isGlow !== additive) continue;
+      if (isGlow !== additive || k === PK.RAIN) continue;
+      const px = snap(this.x[i]! - camX);
+      const py = snap(this.y[i]! - camY);
+      if (px < -12 || py < -12 || px > 492 || py > 282) continue;
       const ci = this.col[i]!;
+      const t = this.life[i]! / this.max[i]!;
+      let s = this.size[i]!;
+      if (isGlow) {
+        // яркое ядро + ореол; гаснет и сжимается
+        const fade = Math.min(1, t * 1.6);
+        const r = (s * 2.4 + 1.5) * (0.55 + 0.45 * t);
+        ctx.globalAlpha = fade;
+        ctx.drawImage(dot(this.colors[ci]!), px - r, py - r, r * 2, r * 2);
+        continue;
+      }
+      if (k === PK.SNOW) {
+        // ближние хлопья крупные и размытые, дальние — точки
+        const r = s === 3 ? 2.6 : s === 2 ? 1.5 : 1;
+        ctx.globalAlpha = Math.min(1, t * 4) * (s === 3 ? 0.5 : 0.9);
+        ctx.drawImage(flake(), px - r, py - r, r * 2, r * 2);
+        ctx.globalAlpha = 1;
+        continue;
+      }
       if (ci !== lastCol) {
         ctx.fillStyle = this.colors[ci]!;
+        ctx.strokeStyle = this.colors[ci]!;
         lastCol = ci;
       }
-      const t = this.life[i]! / this.max[i]!;
-      const px = Math.round(this.x[i]! - camX);
-      const py = Math.round(this.y[i]! - camY);
-      if (px < -8 || py < -8 || px > 490 || py > 280) continue;
-      let s = this.size[i]!;
-      if (k === PK.STREAK || k === PK.RAIN) {
-        ctx.fillRect(px, py, 1, k === PK.RAIN ? 5 : 3);
+      if (k === PK.STREAK) {
+        const vx = this.vx[i]!;
+        const vy = this.vy[i]!;
+        ctx.globalAlpha = Math.min(1, t * 2);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - vx * 1.6, py - vy * 1.6 - (vx === 0 && vy === 0 ? 3 : 0));
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      if (k === PK.LEAF) {
+        // лист кувыркается: то плашмя, то ребром
+        const ph = ((this.life[i]! + i * 13) >> 3) & 3;
+        ctx.globalAlpha = Math.min(1, t * 5);
+        if (ph === 0) ctx.fillRect(px, py, 2.5, 1);
+        else if (ph === 1) ctx.fillRect(px, py, 2, 1.5);
+        else if (ph === 2) ctx.fillRect(px + 0.5, py - 0.5, 1, 2.5);
+        else ctx.fillRect(px, py, 1.5, 2);
+        ctx.globalAlpha = 1;
         continue;
       }
       if (t < 0.4 && s > 1) s -= 1;
-      if (isGlow) ctx.globalAlpha = Math.min(1, t * 1.5);
+      if (t < 0.25) ctx.globalAlpha = t * 4;
       ctx.fillRect(px, py, s, s);
+      if (t < 0.25) ctx.globalAlpha = 1;
     }
-    if (additive) ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = false;
   }
+
+  /** Дождь — двумя общими контурами (дальний и ближний план): один stroke на план, а не на каплю. */
+  private renderRain(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    for (let plane = 1; plane <= 2; plane++) {
+      let any = false;
+      for (let i = 0; i < N; i++) {
+        if (this.life[i]! <= 0 || this.kind[i] !== PK.RAIN || this.size[i] !== plane) continue;
+        const px = this.x[i]! - camX;
+        const py = this.y[i]! - camY;
+        if (px < -12 || py < -12 || px > 492 || py > 290) continue;
+        if (!any) {
+          any = true;
+          ctx.beginPath();
+          ctx.strokeStyle = this.colors[this.col[i]!]!;
+        }
+        const len = plane === 2 ? 1.5 : 1;
+        ctx.moveTo(px, py);
+        ctx.lineTo(px - this.vx[i]! * len, py - this.vy[i]! * len);
+      }
+      if (any) {
+        ctx.globalAlpha = plane === 2 ? 0.5 : 0.42;
+        ctx.lineWidth = plane === 2 ? 0.8 : 0.5;
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+let flakeSprite: HTMLCanvasElement | null = null;
+/** Мягкая снежинка. */
+function flake(): HTMLCanvasElement {
+  if (flakeSprite) return flakeSprite;
+  const c = (flakeSprite = makeCanvas(24, 24));
+  const g2 = c.getContext('2d')!;
+  const g = g2.createRadialGradient(12, 12, 0, 12, 12, 12);
+  g.addColorStop(0, 'rgba(244,248,255,1)');
+  g.addColorStop(0.45, 'rgba(240,246,255,0.85)');
+  g.addColorStop(1, 'rgba(240,246,255,0)');
+  g2.fillStyle = g;
+  g2.fillRect(0, 0, 24, 24);
+  return c;
+}
+
+const dots = new Map<string, HTMLCanvasElement>();
+/** Мягкая светящаяся точка: белое ядро, цветной ореол. */
+function dot(color: string): HTMLCanvasElement {
+  let c = dots.get(color);
+  if (c) return c;
+  c = makeCanvas(32, 32);
+  const g2 = c.getContext('2d')!;
+  const g = g2.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, rgba(mix(color, '#ffffff', 0.7), 1));
+  g.addColorStop(0.16, rgba(mix(color, '#ffffff', 0.3), 0.85));
+  g.addColorStop(0.4, rgba(color, 0.32));
+  g.addColorStop(1, rgba(color, 0));
+  g2.fillStyle = g;
+  g2.fillRect(0, 0, 32, 32);
+  dots.set(color, c);
+  return c;
 }
