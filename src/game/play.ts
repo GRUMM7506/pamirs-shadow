@@ -10,7 +10,7 @@ import { mix } from '../gfx/canvas';
 import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
 import { flushHalos } from '../gfx/mobfx';
-import { bakeRoom, type RoomLayers } from '../gfx/tiles';
+import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { bakeScale, snap } from '../gfx/hd';
@@ -1411,6 +1411,7 @@ export class Play implements Scene, PlayerHost {
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     this.heroView.renderGlow(ctx, this, a);
+    if (L.darkness >= 0.45) drawEdges(ctx, this.layers, camX, camY, L.darkness, VIEW_W, VIEW_H);
     // свечение врагов поверх темноты: глаза, ядра, телеграф
     for (const e of this.ents) (e as { renderEmit?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void }).renderEmit?.(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     flushHalos(ctx);

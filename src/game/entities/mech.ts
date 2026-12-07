@@ -487,6 +487,19 @@ export class MovingPlatform extends Entity {
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.y, 30, p.zone.top[0], 0.25);
   }
+  /** В тёмных залах кромка светится сама, как у настилов (drawEdges в tiles.ts). */
+  renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    const dark = p.lightLayer.darkness;
+    if (dark < 0.45) return;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = mix(p.zone.top[0], '#ffffff', 0.4);
+    ctx.globalAlpha = 0.6 * dark;
+    ctx.fillRect(x, y, this.w, 1);
+    ctx.globalAlpha = 0.22 * dark;
+    ctx.fillRect(x, y + 1, this.w, 1);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
 }
 
 /** Триггер-надпись в мире (короткая подсказка при входе в зону). */

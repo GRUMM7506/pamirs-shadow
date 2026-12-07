@@ -132,8 +132,47 @@ export class Cells {
   }
 }
 
+/**
+ * Шум noise2 на таблице узлов: значения хеша в узлах решётки считаются один раз на комнату (при первом
+ * обращении), дальше — только чтение из Float64Array и та же интерполяция. Результат бит в бит как у
+ * noise2(X, Y, seed); вне таблицы — обычный noise2. X, Y — уже в единицах решётки (x / масштаб).
+ */
+export function lattice(seed: number, w: number, h: number, sx: number, sy: number, ox = 0, oy = 0): (X: number, Y: number) => number {
+  let t: Float64Array | null = null;
+  const i0 = Math.floor(ox - 64 / sx) - 1;
+  const j0 = Math.floor(oy - 64 / sy) - 1;
+  const nw = Math.floor(ox + (w + 64) / sx) + 3 - i0;
+  const nh = Math.floor(oy + (h + 64) / sy) + 3 - j0;
+  return (X, Y) => {
+    const ix = Math.floor(X);
+    const iy = Math.floor(Y);
+    const i = ix - i0;
+    const j = iy - j0;
+    if (i < 0 || j < 0 || i + 1 >= nw || j + 1 >= nh) return noise2(X, Y, seed);
+    if (!t) {
+      t = new Float64Array(nw * nh);
+      for (let jj = 0; jj < nh; jj++) for (let ii = 0; ii < nw; ii++) t[jj * nw + ii] = hash2(ii + i0, jj + j0, seed);
+    }
+    const fx = X - ix;
+    const fy = Y - iy;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const k = j * nw + i;
+    const a = t[k]!;
+    const b = t[k + 1]!;
+    const c = t[k + nw]!;
+    const d = t[k + nw + 1]!;
+    return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+  };
+}
+
 /** Тон материала в пикселе: 0 — шов/трещина … 4 — блик. */
 export function materialTone(z: ZoneDef, w: number, h: number, seed: number): ToneFn {
+  const n3 = lattice(seed, w, h, 3, 3);
+  const n5 = lattice(seed + 7, w, h, 5, 5, 40, 0);
+  const n2 = lattice(seed, w, h, 2, 2);
+  const n4 = lattice(seed + 2, w, h, 4, 4);
+  const n14 = lattice(seed, w, h, 14, 30);
   // у трёх «каменных» зон своя порода: слоистый камень ущелья, суглинок тугаев, красный песчаник Ашта
   if (z.id === 'varzob') return strataTone(w, h, seed);
   if (z.id === 'tugai') return loamTone(w, h, seed);
@@ -166,11 +205,11 @@ export function materialTone(z: ZoneDef, w: number, h: number, seed: number): To
         const rx = (((x + off) % len) + len) % len;
         if (ry === 7 || rx === len - 1) return 0.4;
         const t = hash2(bx, row, seed + 3);
-        let s = 1.7 + t * 1.3 + (noise2(x / 3, y / 3, seed) - 0.5) * 0.9;
+        let s = 1.7 + t * 1.3 + (n3(x / 3, y / 3) - 0.5) * 0.9;
         if (ry === 0 || rx === 0) s += 0.8;
         if (ry === 6 || rx === len - 2) s -= 0.6;
         // выщербины
-        if (noise2(x / 5 + 40, y / 5, seed + 7) > 0.8) s -= 1;
+        if (n5(x / 5 + 40, y / 5) > 0.8) s -= 1;
         return s;
       };
     }
@@ -181,9 +220,9 @@ export function materialTone(z: ZoneDef, w: number, h: number, seed: number): To
         const ry = ((y % 6) + 6) % 6;
         const off = row % 2 ? 6 : 0;
         const rx = (((x + off) % 12) + 12) % 12;
-        if (ry === 5 || rx === 11) return 0.5 + noise2(x / 2, y / 2, seed) * 0.6;
+        if (ry === 5 || rx === 11) return 0.5 + n2(x / 2, y / 2) * 0.6;
         const t = hash2(Math.floor((x + off) / 12), row, seed);
-        let s = 1.6 + t * 1.2 + (noise2(x / 4, y / 4, seed + 2) - 0.5) * 1.2;
+        let s = 1.6 + t * 1.2 + (n4(x / 4, y / 4) - 0.5) * 1.2;
         if (ry === 0) s += 0.6;
         if (hash2(x, y, seed + 5) > 0.975) s = 3.8;
         return s;
@@ -218,7 +257,7 @@ export function materialTone(z: ZoneDef, w: number, h: number, seed: number): To
         const bev = (-c.dx * 0.6 - c.dy * 0.8) / 10;
         let s = 2 + (c.rnd - 0.5) * 1.4 + Math.max(-1, Math.min(1.2, bev));
         // слоистость и крапины
-        if ((((y + Math.floor(noise2(x / 14, y / 30, seed) * 9)) % 7) + 7) % 7 === 0) s -= 0.5;
+        if ((((y + Math.floor(n14(x / 14, y / 30) * 9)) % 7) + 7) % 7 === 0) s -= 0.5;
         const sp = hash2(x, y, seed + 4);
         if (sp > 0.955) s += 1;
         else if (sp < 0.04) s -= 0.8;
@@ -232,7 +271,7 @@ export function materialTone(z: ZoneDef, w: number, h: number, seed: number): To
         c.query(x, y);
         if (c.f2 - c.f1 < 1.2) return 0.3;
         const bev = (-c.dx * 0.6 - c.dy * 0.8) / 6.5;
-        return 2 + (c.rnd - 0.5) * 1.5 + Math.max(-1.1, Math.min(1.3, bev)) + (noise2(x / 3, y / 3, seed) - 0.5) * 0.5;
+        return 2 + (c.rnd - 0.5) * 1.5 + Math.max(-1.1, Math.min(1.3, bev)) + (n3(x / 3, y / 3) - 0.5) * 0.5;
       };
     }
   }
@@ -267,6 +306,7 @@ function strataTone(w: number, h: number, seed: number): ToneFn {
   const btOf = memo(-32, nb * 2, (b2) => hash2(b2, 3, seed));
   const offOf = memo(-32, nb * 2, (b2) => hash2(b2, 4, seed));
   const slantOf = memo(-32, nb * 2, (b2) => (hash2(b2, 7, seed) - 0.5) * 1.6);
+  const grain = lattice(seed + 9, w, h, 2.4, 2.4);
   return (x, y) => {
     const wy = y + wave(x) + x * 0.07;
     const band = Math.floor(wy / P);
@@ -289,7 +329,7 @@ function strataTone(w: number, h: number, seed: number): ToneFn {
     else if (fy > bh - 1.2) s -= 0.5;
     if (fx < 1.9) s += 0.3;
     else if (fx > L - 1.3) s -= 0.45;
-    s += (noise2(x / 2.4, y / 2.4, seed + 9) - 0.5) * 0.8;
+    s += (grain(x / 2.4, y / 2.4) - 0.5) * 0.8;
     return s;
   };
 }
@@ -298,12 +338,13 @@ function strataTone(w: number, h: number, seed: number): ToneFn {
 function loamTone(w: number, h: number, seed: number): ToneFn {
   const c = new Cells(w, h, 9, seed + 1, false);
   const wave = memo(-64, w + 64, (x) => (noise1(x / 34, seed) - 0.5) * 12);
+  const grain = lattice(seed + 2, w, h, 3.5, 2.5);
   const layerTone = memo(-16, Math.ceil(h / 7) + 16, (layer) => (hash2(layer, 1, seed) - 0.5) * 1.1);
   return (x, y) => {
     const wy = y + wave(x);
     const layer = Math.floor(wy / 7);
     const fy = wy - layer * 7;
-    let s = 1.75 + layerTone(layer) + (noise2(x / 3.5, y / 2.5, seed + 2) - 0.5) * 1.0;
+    let s = 1.75 + layerTone(layer) + (grain(x / 3.5, y / 2.5) - 0.5) * 1.0;
     if (fy < 0.8 && hash2(Math.floor(x / 11), layer, seed + 3) > 0.35) s -= 0.6;
     c.query(x, y);
     if (c.rnd > 0.62) {
@@ -321,6 +362,7 @@ function redbedTone(w: number, h: number, seed: number): ToneFn {
   const P = 15;
   const pits = new Cells(w, h, 11, seed + 3, false).mark(0.86);
   const wave = memo(-64, w + 64, (x) => (noise1(x / 70, seed) - 0.5) * 18);
+  const grain = lattice(seed + 7, w, h, 3, 2);
   return (x, y) => {
     const wy = y + wave(x) + x * 0.03;
     const band = Math.floor(wy / P);
@@ -340,7 +382,7 @@ function redbedTone(w: number, h: number, seed: number): ToneFn {
       const k = (((x + dir * fy * 2.2) % 7) + 7) % 7;
       if (k < 0.8) s -= 0.35;
     }
-    s += (noise2(x / 3, y / 2, seed + 7) - 0.5) * 0.8;
+    s += (grain(x / 3, y / 2) - 0.5) * 0.8;
     // выветренные ямки: тень сверху, блик снизу
     if (pits.hotAt(x, y)) {
       pits.query(x, y);
@@ -380,12 +422,25 @@ export function accentColors(zid: ZoneId, z: ZoneDef): { cols: string[]; glow: b
 
 /** Функция вкраплений зоны (null — без них). */
 export function accentFn(zid: ZoneId, w: number, h: number, seed: number): AccentFn | null {
+  // таблицы шума создаются лениво: зоне достаются только её
+  const L = (k: number, sx: number, sy: number): ((X: number, Y: number) => number) => lattice(seed + k, w, h, sx, sy);
+  const moss = L(60, 7, 6);
+  const algae = L(62, 6, 5);
+  const veinN = L(70, 26, 26);
+  const tealN = L(71, 90, 90);
+  const rime = L(64, 10, 10);
+  const plaster = L(80, 17, 13);
+  const patina = L(90, 8, 6);
+  const turf = L(95, 5, 4);
+  const roots = L(96, 9, 17);
+  const rootsAt = L(97, 40, 40);
+  const crust = L(100, 9, 5);
   switch (zid) {
     case 'varzob':
       // мох на гранях (гуще сверху), пятна лишайника
       return (x, y, d, _gx, gy) => {
         if (d < 6) {
-          const n = noise2(x / 7, y / 6, seed + 60);
+          const n = moss(x / 7, y / 6);
           const thr = (gy > 1 ? 0.5 : 0.68) + d * 0.045;
           if (n > thr) return n > thr + 0.1 ? 2 : 1;
         }
@@ -399,7 +454,7 @@ export function accentFn(zid: ZoneId, w: number, h: number, seed: number): Accen
       // водоросли и ракушки
       return (x, y, d, _gx, gy) => {
         if (d < 5) {
-          const n = noise2(x / 6, y / 5, seed + 62);
+          const n = algae(x / 6, y / 5);
           const thr = (gy > 1 ? 0.55 : 0.7) + d * 0.04;
           if (n > thr) return n > thr + 0.09 ? 2 : 1;
         }
@@ -413,10 +468,10 @@ export function accentFn(zid: ZoneId, w: number, h: number, seed: number): Accen
       // светящиеся жилы по граням крупных «зёрен» породы и жеоды с кристаллами
       // запрос ячеек только там, где жила или жеода вообще возможны: иначе это самая дорогая часть запечки пещер
       const grains = new Cells(w, h, 38, seed + 72, true).mark(0.93);
-      const teal = (x: number, y: number): number => (noise2(x / 90, y / 90, seed + 71) > 0.55 ? 2 : 0);
+      const teal = (x: number, y: number): number => (tealN(x / 90, y / 90) > 0.55 ? 2 : 0);
       return (x, y, d) => {
         if (d < 3 || d > 70) return 0;
-        const vein = noise2(x / 26, y / 26, seed + 70) > 0.52;
+        const vein = veinN(x / 26, y / 26) > 0.52;
         if (!vein && (d <= 6 || !grains.hotAt(x, y))) return 0;
         grains.query(x, y);
         const e = grains.f2 - grains.f1;
@@ -431,7 +486,7 @@ export function accentFn(zid: ZoneId, w: number, h: number, seed: number): Accen
     case 'pamir':
       // наледь на боках и снизу, иней, голубые ледяные прожилки
       return (x, y, d, _gx, gy) => {
-        if (d < 3 && gy <= 1 && noise2(x / 10, y / 10, seed + 64) > 0.3) return d < 1.3 ? 2 : 1;
+        if (d < 3 && gy <= 1 && rime(x / 10, y / 10) > 0.3) return d < 1.3 ? 2 : 1;
         if (d < 10 && hash2(x, y, seed + 65) > 0.988) return 3;
         return 0;
       };
@@ -447,7 +502,7 @@ export function accentFn(zid: ZoneId, w: number, h: number, seed: number): Accen
           }
         }
         if (d < 2.5) return 0;
-        const n = noise2(x / 17, y / 13, seed + 80);
+        const n = plaster(x / 17, y / 13);
         if (n < 0.64) return 0;
         if (n < 0.665) return 1;
         return hash2(x >> 1, y >> 1, seed + 82) > 0.85 ? 3 : 2;
@@ -456,7 +511,7 @@ export function accentFn(zid: ZoneId, w: number, h: number, seed: number): Accen
       // патина и сухой мох
       return (x, y, d, _gx, gy) => {
         if (d < 5) {
-          const n = noise2(x / 8, y / 6, seed + 90);
+          const n = patina(x / 8, y / 6);
           if (n > (gy > 1 ? 0.7 : 0.8) + d * 0.03) return gy > 1 ? 3 : n > 0.85 ? 2 : 1;
         }
         return 0;
@@ -464,10 +519,10 @@ export function accentFn(zid: ZoneId, w: number, h: number, seed: number): Accen
     case 'tugai':
       // корни уходят в суглинок, сверху — дёрн
       return (x, y, d, _gx, gy) => {
-        if (d < 4 && gy > 1 && noise2(x / 5, y / 4, seed + 95) > 0.5) return 4;
+        if (d < 4 && gy > 1 && turf(x / 5, y / 4) > 0.5) return 4;
         if (d > 3 && d < 34) {
-          const e = Math.abs(noise2(x / 9, y / 17, seed + 96) - 0.5);
-          if (e < 0.028 && noise2(x / 40, y / 40, seed + 97) > 0.42) return e < 0.01 ? 2 : 1;
+          const e = Math.abs(roots(x / 9, y / 17) - 0.5);
+          if (e < 0.028 && rootsAt(x / 40, y / 40) > 0.42) return e < 0.01 ? 2 : 1;
         }
         if (d < 30 && hash2(x >> 1, y >> 1, seed + 98) > 0.995) return 3;
         return 0;
@@ -476,7 +531,7 @@ export function accentFn(zid: ZoneId, w: number, h: number, seed: number): Accen
       // соляная корка поверху и потёками по бокам, редкие друзы соли в толще, блёстки
       const salt = new Cells(w, h, 26, seed + 104, true).mark(0.9);
       return (x, y, d, _gx, gy) => {
-        if (d < 3 && noise2(x / 9, y / 5, seed + 100) > (gy > 1 ? 0.42 : 0.72)) return d < 1.3 ? 3 : 2;
+        if (d < 3 && crust(x / 9, y / 5) > (gy > 1 ? 0.42 : 0.72)) return d < 1.3 ? 3 : 2;
         if (d > 3 && d < 50 && salt.hotAt(x, y)) {
           salt.query(x, y);
           if (salt.rnd > 0.9) {
