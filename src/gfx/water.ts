@@ -172,8 +172,9 @@ export class Liquids {
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
     if (!this.body) return;
     const b = this.body;
-    // отражение: то, что уже нарисовано над водой, переворачивается полосами с рябью
-    this.reflect(ctx, camX, camY, t);
+    // отражение: то, что уже нарисовано над водой, переворачивается полосами с рябью.
+    // Для этого кадр читается посреди отрисовки — на 1× (слабая машина без видеокарты) это дорого.
+    if (HD.s >= 2) this.reflect(ctx, camX, camY, t);
     // толща
     const sx = Math.max(0, camX);
     const sy = Math.max(0, camY);
