@@ -2,6 +2,11 @@
 import { markCleared } from '../game/difficulty';
 import { VIEW_H, VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
+import { drawGlow } from '../gfx/light';
+import { UI } from './frame';
+import { drawDivider, drawPanel, K, neonText, statRow } from './kit';
+import type { IconName } from './icons';
+import { drawLogo, drawOrnament, logoSize } from './titleart';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import type { SaveData } from '../game/save';
@@ -84,91 +89,185 @@ export class Ending implements Scene {
   }
   render(ctx: CanvasRenderingContext2D): void {
     const textEnd = this.text.length * this.per;
+    const t = this.t;
     // рассвет: от ночи к розовому
-    const dawn = Math.min(1, this.t / (textEnd + 200));
-    const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-    const top = mix('#07040d', this.isTrue ? '#3a2a6a' : '#1a1440', dawn);
-    const bot = mix('#1a1030', this.isTrue ? '#ff9a7a' : '#7a4a6a', dawn);
-    g.addColorStop(0, top);
-    g.addColorStop(1, bot);
-    ctx.fillStyle = g;
+    const dawn = Math.min(1, t / (textEnd + 200));
+    const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+    sky.addColorStop(0, mix('#07040d', this.isTrue ? '#2a2060' : '#1a1440', dawn));
+    sky.addColorStop(0.55, mix('#120a24', this.isTrue ? '#a04a8a' : '#5a3a6a', dawn));
+    sky.addColorStop(0.8, mix('#1a1030', this.isTrue ? '#ff9a7a' : '#a85a6a', dawn));
+    sky.addColorStop(1, mix('#1a1030', this.isTrue ? '#ffd08a' : '#c87a6a', dawn));
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    // звёзды гаснут с рассветом; изредка падает одна
     for (const s of this.stars) {
-      const tw = 0.5 + 0.5 * Math.sin(this.t * 0.05 + s.s * 10);
-      ctx.globalAlpha = (1 - dawn * 0.8) * (0.4 + 0.6 * tw);
+      const tw = 0.5 + 0.5 * Math.sin(t * 0.05 + s.s * 10);
+      ctx.globalAlpha = (1 - dawn * 0.85) * (0.4 + 0.6 * tw);
       ctx.fillStyle = '#f4ecd8';
-      ctx.fillRect(Math.round(s.x), Math.round(s.y), s.s > 0.85 ? 2 : 1, s.s > 0.85 ? 2 : 1);
+      const sz = s.s > 0.85 ? 1.5 : 0.75;
+      ctx.fillRect(s.x, s.y, sz, sz);
+    }
+    const sh = t % 420;
+    if (sh < 26 && dawn < 0.7) {
+      const k = sh / 26;
+      const sx = 80 + ((Math.floor(t / 420) * 97) % 300) + k * 70;
+      const sy = 24 + k * 26;
+      const g = ctx.createLinearGradient(sx - 22, sy - 8, sx, sy);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(1, `rgba(255,255,255,${0.9 * (1 - k)})`);
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(sx - 22, sy - 8);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    // солнце
-    const sunY = 200 - dawn * 70;
-    ctx.fillStyle = this.isTrue ? '#ffd46b' : '#ff9a7a';
+    // истинная концовка: девять звёзд собираются в созвездие
+    if (this.isTrue) this.constellation(ctx, Math.min(1, t / (textEnd * 0.7)));
+    // солнце встаёт: ореол, лучи, диск
+    const sunY = 214 - dawn * 82;
+    const cx = VIEW_W / 2 + 40;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.5 * dawn;
+    drawGlow(ctx, this.isTrue ? '#ffb070' : '#ff7a7a', cx, sunY, 150);
+    ctx.globalAlpha = 0.6 * dawn;
+    drawGlow(ctx, '#ffe0a0', cx, sunY, 60);
+    // лучи
+    ctx.globalAlpha = 0.07 * dawn;
+    ctx.fillStyle = '#ffe9c0';
+    for (let i = 0; i < 9; i++) {
+      const a = -Math.PI / 2 + (i - 4) * 0.28 + Math.sin(t * 0.004 + i) * 0.04;
+      ctx.beginPath();
+      ctx.moveTo(cx, sunY);
+      ctx.lineTo(cx + Math.cos(a - 0.05) * 320, sunY + Math.sin(a - 0.05) * 320);
+      ctx.lineTo(cx + Math.cos(a + 0.05) * 320, sunY + Math.sin(a + 0.05) * 320);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = dawn;
+    ctx.fillStyle = this.isTrue ? '#ffe7a0' : '#ffb59a';
     ctx.beginPath();
-    ctx.arc(VIEW_W / 2, sunY, 22, 0, Math.PI * 2);
+    ctx.arc(cx, sunY, 20, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
-    // горы
-    mountains(ctx, 170, 60, mix('#140c26', '#4a2a4a', dawn), 3);
-    mountains(ctx, 200, 45, mix('#0d0716', '#2a1a2a', dawn), 7);
+    // горы в три плана; дальние чуть плывут
+    mountains(ctx, 160, 64, mix('#1a1030', this.isTrue ? '#8a5a8a' : '#5a3a5a', dawn), 3, t * 0.02, mix('#2a1a40', '#ffd0e0', dawn * 0.8));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.18 + 0.2 * dawn;
+    const mist = ctx.createLinearGradient(0, 160, 0, 200);
+    mist.addColorStop(0, 'rgba(255,190,200,0)');
+    mist.addColorStop(0.6, 'rgba(255,190,200,0.35)');
+    mist.addColorStop(1, 'rgba(255,190,200,0)');
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, 160, VIEW_W, 40);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    mountains(ctx, 196, 46, mix('#120a20', this.isTrue ? '#4a2a4a' : '#3a2030', dawn), 7, t * 0.05, null);
     ctx.fillStyle = mix('#07040d', '#1a0e1a', dawn);
     ctx.fillRect(0, 232, VIEW_W, VIEW_H - 232);
+    // птицы на рассвете
+    if (dawn > 0.35) {
+      ctx.fillStyle = mix('#07040d', '#3a1a30', dawn);
+      ctx.globalAlpha = Math.min(1, (dawn - 0.35) * 4);
+      for (let i = 0; i < 5; i++) {
+        const bx = ((t * (0.25 + i * 0.03) + i * 90) % (VIEW_W + 60)) - 30;
+        const by = 92 + i * 7 + Math.sin(t * 0.02 + i) * 4;
+        const flap = Math.floor(t / 10 + i) % 2;
+        ctx.fillRect(Math.round(bx) - 2, Math.round(by) - flap, 2, 1);
+        ctx.fillRect(Math.round(bx) + 1, Math.round(by) - flap, 2, 1);
+        ctx.fillRect(Math.round(bx), Math.round(by), 1, 1);
+      }
+      ctx.globalAlpha = 1;
+    }
     // вершина, на которой стоит курьер
+    const px = VIEW_W / 2;
     ctx.fillStyle = mix('#0a0612', '#2a1424', dawn);
     ctx.beginPath();
-    ctx.moveTo(VIEW_W / 2 - 90, 240);
-    ctx.lineTo(VIEW_W / 2 - 12, 164);
-    ctx.lineTo(VIEW_W / 2 + 6, 162);
-    ctx.lineTo(VIEW_W / 2 + 20, 170);
-    ctx.lineTo(VIEW_W / 2 + 100, 240);
+    ctx.moveTo(px - 110, 250);
+    ctx.lineTo(px - 12, 164);
+    ctx.lineTo(px + 6, 162);
+    ctx.lineTo(px + 20, 170);
+    ctx.lineTo(px + 120, 250);
     ctx.fill();
-    ctx.fillStyle = mix('#3a2a4a', '#f4ecd8', dawn * 0.7);
+    ctx.fillStyle = mix('#3a2a4a', '#ffe8f0', dawn * 0.75);
     ctx.beginPath();
-    ctx.moveTo(VIEW_W / 2 - 30, 182);
-    ctx.lineTo(VIEW_W / 2 - 12, 164);
-    ctx.lineTo(VIEW_W / 2 + 6, 162);
-    ctx.lineTo(VIEW_W / 2 + 20, 170);
-    ctx.lineTo(VIEW_W / 2 + 34, 182);
-    ctx.lineTo(VIEW_W / 2 + 14, 176);
-    ctx.lineTo(VIEW_W / 2 + 2, 180);
-    ctx.lineTo(VIEW_W / 2 - 14, 175);
+    ctx.moveTo(px - 30, 182);
+    ctx.lineTo(px - 12, 164);
+    ctx.lineTo(px + 6, 162);
+    ctx.lineTo(px + 20, 170);
+    ctx.lineTo(px + 34, 182);
+    ctx.lineTo(px + 14, 176);
+    ctx.lineTo(px + 2, 180);
+    ctx.lineTo(px - 14, 175);
     ctx.fill();
-    // курьер с лампой на вершине
-    const hx = VIEW_W / 2 - 3;
+    // курьер: силуэт, шарф по ветру, лампа
+    const hx = Math.round(px - 3);
     ctx.fillStyle = '#0a0612';
     ctx.fillRect(hx, 152, 6, 10);
     ctx.fillRect(hx + 1, 148, 4, 4);
-    ctx.fillStyle = '#ffd46b';
-    const fl = 0.7 + 0.3 * Math.sin(this.t * 0.2);
+    ctx.fillStyle = '#c8283a';
+    const wv = Math.floor(t / 8) % 3;
+    ctx.fillRect(hx - 3, 152 + (wv === 1 ? 1 : 0), 3, 1);
+    ctx.fillRect(hx - 6, 152 + (wv === 2 ? 1 : 0), 3, 1);
+    ctx.fillRect(hx - 8, 153 - (wv === 0 ? 1 : 0), 2, 1);
+    const fl = 0.7 + 0.3 * Math.sin(t * 0.2);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.6 * fl;
+    drawGlow(ctx, '#ffd46b', hx + 8, 155, 22);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = fl;
+    ctx.fillStyle = '#ffd46b';
     ctx.fillRect(hx + 7, 154, 3, 3);
     ctx.globalAlpha = 1;
-    const rg = ctx.createRadialGradient(hx + 8, 155, 1, hx + 8, 155, 26);
-    rg.addColorStop(0, `rgba(255,212,107,${0.35 * fl})`);
-    rg.addColorStop(1, 'rgba(255,212,107,0)');
-    ctx.fillStyle = rg;
-    ctx.fillRect(hx - 20, 127, 56, 56);
+    // кинорамка
+    const bar = Math.round(18 * Math.min(1, t / 50));
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, VIEW_W, bar);
+    ctx.fillRect(0, VIEW_H - bar, VIEW_W, bar);
 
-    if (this.t < textEnd) {
-      const i = Math.floor(this.t / this.per);
-      const lt = this.t % this.per;
+    if (t < textEnd) {
+      const i = Math.floor(t / this.per);
+      const lt = t % this.per;
       const a = lt < 40 ? lt / 40 : lt > this.per - 40 ? (this.per - lt) / 40 : 1;
-      ctx.globalAlpha = a;
+      const rise = (1 - Math.min(1, lt / 40)) * 4;
       const lines = this.text[i]!;
-      lines.forEach((l, k) => drawText(ctx, l, VIEW_W / 2, 40 + k * 13, { align: 'center', color: '#f4ecd8' }));
+      ctx.globalAlpha = a * 0.55;
+      const bh = lines.length * 13 + 10;
+      const g = ctx.createLinearGradient(0, 30, 0, 30 + bh);
+      g.addColorStop(0, 'rgba(7,4,13,0)');
+      g.addColorStop(0.5, 'rgba(7,4,13,0.6)');
+      g.addColorStop(1, 'rgba(7,4,13,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(40, 28, VIEW_W - 80, bh);
+      ctx.globalAlpha = a;
+      lines.forEach((l, k) => drawText(ctx, l, VIEW_W / 2, 34 + k * 13 + rise, { align: 'center', color: '#f4ecd8' }));
+      // номер абзаца — точками
+      for (let k = 0; k < this.text.length; k++) {
+        ctx.fillStyle = k === i ? K.sel : 'rgba(244,236,216,0.25)';
+        ctx.fillRect(VIEW_W / 2 - this.text.length * 3 + k * 6, VIEW_H - 11, 2, 2);
+      }
       ctx.globalAlpha = 1;
       return;
     }
-    const ct = this.t - textEnd - 120;
+    const ct = t - textEnd - 120;
     if (ct < 0) return;
     const ci = Math.floor(ct / 160);
     if (ci < CREDITS.length) {
       const lt = ct % 160;
       const a = lt < 30 ? lt / 30 : lt > 130 ? (160 - lt) / 30 : 1;
+      const rise = (1 - Math.min(1, lt / 30)) * 5;
       ctx.globalAlpha = a;
       const [h, sub] = CREDITS[ci]!;
-      drawText(ctx, h, VIEW_W / 2, 36, { align: 'center', scale: ci === 0 ? 2 : 1, color: '#ffd46b' });
-      wrapText(sub, 380).forEach((l, k) => drawText(ctx, l, VIEW_W / 2, 58 + k * 12, { align: 'center' }));
+      if (ci === 0) {
+        drawLogo(ctx, VIEW_W / 2, 30 + rise, a, t);
+        drawOrnament(ctx, VIEW_W / 2, 30 + logoSize().h + 4 + rise, a);
+      } else {
+        neonText(ctx, h, VIEW_W / 2, 34 + rise, K.sel, '#ff9a5a', 0.25, 'center');
+        drawDivider(ctx, VIEW_W / 2 - 60, 48 + rise, 120);
+        wrapText(sub, 380).forEach((l, k) => drawText(ctx, l, VIEW_W / 2, 56 + k * 12 + rise, { align: 'center' }));
+      }
+      if (ci === 0) drawText(ctx, sub || 'игра, сделанная кодом', VIEW_W / 2, 84 + rise, { align: 'center', color: '#bffff6' });
       ctx.globalAlpha = 1;
       return;
     }
@@ -176,30 +275,87 @@ export class Ending implements Scene {
     const s = this.save;
     const a = Math.min(1, (ct - CREDITS.length * 160) / 40);
     ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(7,4,13,0.6)';
-    ctx.fillRect(VIEW_W / 2 - 120, 24, 240, 112);
-    drawText(ctx, this.isTrue ? 'Истинная концовка' : 'Концовка', VIEW_W / 2, 32, { align: 'center', color: '#ffd46b', scale: 2 });
-    drawText(ctx, `Время: ${formatTime(s.time)}`, VIEW_W / 2, 60, { align: 'center' });
-    drawText(ctx, `Пройдено: ${completion(s)}%`, VIEW_W / 2, 73, { align: 'center' });
-    drawText(ctx, `Падений: ${s.deaths}`, VIEW_W / 2, 86, { align: 'center' });
-    drawText(ctx, `Фресок: ${s.frescoes.length} из 9`, VIEW_W / 2, 99, { align: 'center', color: this.isTrue ? '#ffd46b' : '#8a7aa8' });
-    if (!this.isTrue) drawText(ctx, 'Найди все фрески — увидишь другую концовку.', VIEW_W / 2, 116, { align: 'center', color: '#8a7aa8' });
-    else drawText(ctx, 'Открыта Новая игра+ и бой со стражами.', VIEW_W / 2, 116, { align: 'center', color: '#3fe0d0' });
+    const w = 250;
+    const x = VIEW_W / 2 - w / 2;
+    drawPanel(ctx, x, 28, w, 118, { title: this.isTrue ? 'Истинная концовка' : 'Концовка' });
+    const rows: [IconName, string, string, string?][] = [
+      ['time', 'Время', formatTime(s.time)],
+      ['star', 'Пройдено', `${completion(s)}%`, K.sel],
+      ['heart', 'Падений', String(s.deaths), '#ff9ab0'],
+      ['fresco', 'Фресок', `${s.frescoes.length} из 9`, this.isTrue ? K.sel : UI.dim],
+    ];
+    rows.forEach(([ic, l, v, c], i) => statRow(ctx, ic, l, v, x + 20, 44 + i * 14, w - 40, c));
+    drawDivider(ctx, x + 14, 104, w - 28);
+    if (!this.isTrue) drawText(ctx, 'Найди все фрески — увидишь другую концовку.', VIEW_W / 2, 112, { align: 'center', color: UI.dim });
+    else drawText(ctx, 'Открыта Новая игра+ и бой со стражами.', VIEW_W / 2, 112, { align: 'center', color: UI.teal });
+    if (Math.floor(t / 30) % 2 === 0) drawText(ctx, 'Дальше', VIEW_W / 2, 127, { align: 'center', color: K.sel });
     ctx.globalAlpha = 1;
+  }
+  /** Девять звёзд: по одной загораются и соединяются нитями. */
+  private constellation(ctx: CanvasRenderingContext2D, k: number): void {
+    const n = Math.floor(k * 9.99);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(160,220,255,0.35)';
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    for (let i = 1; i < n && i < NINE.length; i++) {
+      ctx.moveTo(NINE[i - 1]![0], NINE[i - 1]![1]);
+      ctx.lineTo(NINE[i]![0], NINE[i]![1]);
+    }
+    ctx.stroke();
+    for (let i = 0; i < n && i < NINE.length; i++) {
+      const [x, y] = NINE[i]!;
+      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(this.t * 0.06 + i);
+      drawGlow(ctx, '#9ae8ff', x, y, 9);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 0.75, y - 0.75, 1.5, 1.5);
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 }
 
-function mountains(ctx: CanvasRenderingContext2D, base: number, amp: number, color: string, seed: number): void {
+/** Созвездие «Девять звёзд»: курьер с лампой, если присмотреться. */
+const NINE: [number, number][] = [
+  [92, 70],
+  [110, 58],
+  [131, 64],
+  [146, 82],
+  [168, 76],
+  [330, 60],
+  [352, 72],
+  [372, 66],
+  [392, 84],
+];
+
+function mountains(ctx: CanvasRenderingContext2D, base: number, amp: number, color: string, seed: number, off: number, rim: string | null): void {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(0, VIEW_H);
-  for (let x = 0; x <= VIEW_W; x += 8) {
-    const y = base - Math.abs(Math.sin(x * 0.011 + seed)) * amp - Math.sin(x * 0.037 + seed * 2) * amp * 0.25;
-    ctx.lineTo(x, x > VIEW_W / 2 - 20 && x < VIEW_W / 2 + 20 && seed === 3 ? Math.min(y, 162) : y);
+  const ys: number[] = TMP;
+  let k = 0;
+  for (let x = 0; x <= VIEW_W; x += 6) {
+    const xx = x + off;
+    const y = base - Math.abs(Math.sin(xx * 0.011 + seed)) * amp - Math.sin(xx * 0.037 + seed * 2) * amp * 0.25;
+    ys[k++] = y;
+    ctx.lineTo(x, y);
   }
   ctx.lineTo(VIEW_W, VIEW_H);
   ctx.fill();
+  if (!rim) return;
+  // кромка гор подсвечена зарёй
+  ctx.strokeStyle = rim;
+  ctx.lineWidth = 0.75;
+  ctx.globalAlpha = 0.6;
+  ctx.beginPath();
+  for (let i = 0; i < k; i++) {
+    if (i === 0) ctx.moveTo(0, ys[0]!);
+    else ctx.lineTo(i * 6, ys[i]!);
+  }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
 }
+const TMP: number[] = [];
 
 function mix(a: string, b: string, k: number): string {
   const pa = parseInt(a.slice(1), 16);

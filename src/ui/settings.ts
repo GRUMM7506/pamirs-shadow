@@ -2,12 +2,13 @@
 import { lastTap } from './taps';
 import { enterFullscreen, isStandalone } from './install';
 import { VIEW_H, VIEW_W } from '../config';
-import { drawText } from '../gfx/font';
+import { drawText, textWidth } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { ACTIONS, DEFAULT_BINDINGS, keyLabel, structuredCloneBindings, type Action, type Input } from '../engine/input';
 import type { Game } from '../game/game';
 import type { Settings } from '../game/settings';
-import { drawFrame, drawItem, navigate, UI } from './frame';
+import { navigate, UI } from './frame';
+import { drawPanel, drawScrim, drawScroll, K, menuItem } from './kit';
 import { t } from './i18n';
 
 type Row =
@@ -147,18 +148,25 @@ export class SettingsPanel {
     }
   }
   render(ctx: CanvasRenderingContext2D): void {
+    drawScrim(ctx, 0.55);
     const x = 70;
-    const y = 16;
+    const y = 18;
     const w = VIEW_W - 140;
-    const h = VIEW_H - 32;
+    const h = VIEW_H - 34;
     const title = this.page === 'controls' ? t('Управление') : this.page === 'touch' ? t('Тач-кнопки') : t('Настройки');
-    drawFrame(ctx, x, y, w, h, title);
+    drawPanel(ctx, x, y, w, h, { title });
     const rows = this.rows();
-    rows.slice(this.scroll, this.scroll + 15).forEach((r, i) => {
+    const vis = 15;
+    rows.slice(this.scroll, this.scroll + vis).forEach((r, i) => {
       const idx = i + this.scroll;
-      const yy = y + 24 + i * 14;
+      const yy = y + 12 + i * 14;
       const sel = idx === this.sel;
-      drawItem(ctx, r.label, x + 24, yy, sel);
+      // полосы через строку — легче вести глазом до значения
+      if (idx % 2 === 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.025)';
+        ctx.fillRect(x + 10, yy - 2, w - 20, 13);
+      }
+      menuItem(ctx, r.label, x + 24, yy, sel, { barW: w - 20, color: r.kind === 'action' ? '#d8cce8' : undefined });
       const vx = x + w - 24;
       const tap = lastTap();
       if (tap) {
@@ -167,24 +175,58 @@ export class SettingsPanel {
       }
       if (r.kind === 'slider') {
         const k = (r.get() - r.min) / (r.max - r.min);
-        ctx.fillStyle = '#3a2e4a';
-        ctx.fillRect(vx - 70, yy + 4, 70, 3);
-        ctx.fillStyle = sel ? UI.sel : UI.teal;
-        ctx.fillRect(vx - 70, yy + 4, Math.round(70 * k), 3);
-        ctx.fillRect(vx - 70 + Math.round(70 * k) - 1, yy + 2, 3, 7);
+        const tx = vx - 70;
+        ctx.fillStyle = K.ink;
+        ctx.fillRect(tx - 1, yy + 3, 72, 5);
+        ctx.fillStyle = '#2a2038';
+        ctx.fillRect(tx, yy + 4, 70, 3);
+        const fw = Math.round(70 * k);
+        const g = ctx.createLinearGradient(tx, 0, tx + 70, 0);
+        g.addColorStop(0, sel ? '#b07a2a' : '#1a8a80');
+        g.addColorStop(1, sel ? UI.sel : UI.teal);
+        ctx.fillStyle = g;
+        ctx.fillRect(tx, yy + 4, fw, 3);
+        // насечки
+        ctx.fillStyle = 'rgba(7,4,13,0.6)';
+        for (let n = 1; n < 10; n++) ctx.fillRect(tx + n * 7, yy + 4, 1, 3);
+        // ручка-ромб
+        const kx = tx + fw;
+        ctx.fillStyle = K.ink;
+        ctx.fillRect(kx - 3, yy + 1, 7, 9);
+        ctx.fillStyle = sel ? UI.sel : '#d8cce8';
+        ctx.fillRect(kx - 1, yy + 2, 3, 7);
+        ctx.fillRect(kx - 2, yy + 3, 5, 5);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(kx - 1, yy + 3, 1, 2);
       } else if (r.kind === 'toggle') {
-        drawText(ctx, r.get() ? t('вкл') : t('выкл'), vx, yy, { align: 'right', color: r.get() ? UI.teal : UI.dim });
+        const on = r.get();
+        // переключатель-пилюля
+        const px = vx - 20;
+        ctx.fillStyle = K.ink;
+        ctx.fillRect(px - 1, yy + 1, 22, 9);
+        ctx.fillStyle = on ? '#1a6a64' : '#2a2038';
+        ctx.fillRect(px, yy + 2, 20, 7);
+        ctx.fillStyle = on ? UI.teal : '#6a5a88';
+        ctx.fillRect(on ? px + 11 : px + 1, yy + 3, 8, 5);
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        ctx.fillRect(on ? px + 12 : px + 2, yy + 3, 6, 1);
+        drawText(ctx, on ? t('вкл') : t('выкл'), px - 5, yy, { align: 'right', color: on ? UI.teal : UI.dim });
       } else if (r.kind === 'choice') {
-        drawText(ctx, `‹ ${r.get()} ›`, vx, yy, { align: 'right', color: UI.sel });
-      }
+        const v = r.get();
+        drawText(ctx, v, vx - 8, yy, { align: 'right', color: sel ? UI.sel : UI.text });
+        const lw = textWidth(v);
+        drawText(ctx, '‹', vx - 14 - lw, yy, { align: 'right', color: sel ? UI.teal : UI.dim });
+        drawText(ctx, '›', vx, yy, { align: 'right', color: sel ? UI.teal : UI.dim });
+      } else if (sel) drawText(ctx, '›', vx, yy, { align: 'right', color: UI.teal });
     });
+    drawScroll(ctx, x + w - 8, y + 12, vis * 14 - 4, this.scroll, vis, rows.length);
     if (this.waiting) {
-      ctx.fillStyle = 'rgba(7,4,13,0.8)';
-      ctx.fillRect(x + 20, VIEW_H / 2 - 20, w - 40, 40);
-      drawText(ctx, `${t('Нажми клавишу')}: ${ACTION_NAMES[this.waiting]}`, VIEW_W / 2, VIEW_H / 2 - 10, { align: 'center', color: UI.sel });
-      drawText(ctx, t('Esc — отмена'), VIEW_W / 2, VIEW_H / 2 + 4, { align: 'center', color: UI.dim });
+      drawScrim(ctx, 0.6);
+      drawPanel(ctx, x + 20, VIEW_H / 2 - 22, w - 40, 44, { title: t('Нажми клавишу') });
+      drawText(ctx, ACTION_NAMES[this.waiting], VIEW_W / 2, VIEW_H / 2 - 8, { align: 'center', color: UI.sel });
+      drawText(ctx, t('Esc — отмена'), VIEW_W / 2, VIEW_H / 2 + 5, { align: 'center', color: UI.dim });
     } else if (this.page === 'controls') {
-      drawText(ctx, t('Геймпад: раскладка стандартная'), VIEW_W / 2, y + h - 14, { align: 'center', color: UI.dim });
+      drawText(ctx, t('Геймпад: раскладка стандартная'), VIEW_W / 2, y + h - 18, { align: 'center', color: UI.dim });
     }
   }
 }

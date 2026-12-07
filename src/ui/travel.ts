@@ -5,9 +5,14 @@ import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
 import type { RoomDef } from '../world/room';
 import { ZONES } from '../world/zones';
-import { drawFrame, drawItem, navigate, UI } from './frame';
+import { navigate, UI } from './frame';
 import type { Modal } from './modal';
-import { drawRooms, travelStops, worldBounds } from './worldmap';
+import { travelStops } from './worldmap';
+import { drawWorldMap, fitCam, type MapRect } from './mapview';
+import { drawDivider, drawHints, drawPanel, drawScrim, K, menuItem } from './kit';
+import { drawIcon } from './icons';
+
+const AREA: MapRect = { x: 18, y: 26, w: 290, h: 200 };
 
 export class TravelView implements Modal {
   done = false;
@@ -48,38 +53,73 @@ export class TravelView implements Modal {
     }
   }
   render(ctx: CanvasRenderingContext2D, p: Play): void {
-    ctx.fillStyle = 'rgba(7,4,13,0.92)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    drawFrame(ctx, 6, 6, VIEW_W - 12, VIEW_H - 12, 'Тропа чайханщиков');
+    drawScrim(ctx, 0.92);
+    drawPanel(ctx, 8, 12, VIEW_W - 16, VIEW_H - 20, { title: 'Тропа чайханщиков' });
     // карта слева: видно, куда едем
-    const b = worldBounds();
-    const cols = b.x1 - b.x0;
-    const rows = b.y1 - b.y0;
-    const mw = 292;
-    const cw = Math.floor(mw / cols);
-    const ch = Math.floor(Math.min(150 / rows, cw * 0.6));
-    const ox = 18 + Math.round((mw - cols * cw) / 2) - b.x0 * cw;
-    const oy = 52 - b.y0 * ch;
-    drawRooms(ctx, p, ox, oy, cw, ch, this.t, true);
+    const f = fitCam(AREA, p);
+    const m = drawWorldMap(ctx, p, AREA, f.cw, f.ch, f.cam, this.t, false);
     const to = this.stops[this.sel]!;
-    // рамка вокруг выбранной чайханы
-    if (Math.floor(this.t / 12) % 2 === 0) {
-      const x = Math.round(ox + to.x * cw) - 1;
-      const y = Math.round(oy + to.y * ch) - 1;
-      const w = to.w * cw + 2;
-      const h = to.h * ch + 2;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(x, y, w, 1);
-      ctx.fillRect(x, y + h - 1, w, 1);
-      ctx.fillRect(x, y, 1, h);
-      ctx.fillRect(x + w - 1, y, 1, h);
+    const here = p.def;
+    // дорога: пунктир от этой чайханы к выбранной, бежит
+    const cx = (d: RoomDef): number => m.ox + (d.x + d.w / 2) * m.cw;
+    const cy = (d: RoomDef): number => m.oy + (d.y + d.h / 2) * m.ch;
+    if (to.id !== here.id) {
+      ctx.save();
+      ctx.strokeStyle = K.sel;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.lineDashOffset = -this.t * 0.4;
+      ctx.beginPath();
+      const x0 = cx(here);
+      const y0 = cy(here);
+      const x1 = cx(to);
+      const y1 = cy(to);
+      // дугой — как тропа через перевал
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo((x0 + x1) / 2, Math.min(y0, y1) - 24, x1, y1);
+      ctx.stroke();
+      ctx.restore();
     }
+    // рамка вокруг выбранной чайханы
+    const pulse = 0.5 + 0.5 * Math.sin(this.t * 0.15);
+    const bx = Math.round(m.ox + to.x * m.cw) - 2;
+    const by = Math.round(m.oy + to.y * m.ch) - 2;
+    const bw = Math.round(to.w * m.cw) + 4;
+    const bh = Math.round(to.h * m.ch) + 4;
+    ctx.globalAlpha = 0.5 + 0.5 * pulse;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(bx, by, bw, 1);
+    ctx.fillRect(bx, by + bh - 1, bw, 1);
+    ctx.fillRect(bx, by, 1, bh);
+    ctx.fillRect(bx + bw - 1, by, 1, bh);
+    ctx.globalAlpha = 1;
     // список справа
-    const lx = 336;
-    const ly = 46;
-    this.stops.forEach((d, i) => drawItem(ctx, d.name ?? d.id, lx, ly + i * 14, i === this.sel, d.id === p.def.id));
+    const lx = 340;
+    const ly = 36;
+    const step = this.stops.length > 13 ? 13 : 15;
+    // вертикальная золотая нить
+    ctx.fillStyle = 'rgba(216,168,74,0.35)';
+    ctx.fillRect(318, 30, 1, VIEW_H - 64);
+    this.stops.forEach((d, i) => {
+      const z = ZONES[d.zone];
+      ctx.fillStyle = z.accent;
+      ctx.fillRect(lx - 16, ly + i * step + 3, 3, 3);
+      menuItem(ctx, d.name ?? d.id, lx, ly + i * step, i === this.sel, { disabled: d.id === p.def.id, barW: 122, icon: 'tea' });
+    });
     const z = ZONES[to.zone];
-    drawText(ctx, z.name, 18, VIEW_H - 40, { color: z.accent });
-    drawText(ctx, to.id === p.def.id ? 'Ты здесь. Чай ещё горячий.' : 'Чайханщик знает короткую дорогу.', 18, VIEW_H - 26, { color: UI.dim });
+    drawDivider(ctx, 18, VIEW_H - 44, 290);
+    drawIcon(ctx, 'tea', 25, VIEW_H - 33);
+    drawText(ctx, `${z.name} · ${to.name ?? ''}`, 34, VIEW_H - 38, { color: z.accent });
+    drawText(ctx, to.id === p.def.id ? 'Ты здесь. Чай ещё горячий.' : 'Чайханщик знает короткую дорогу.', 34, VIEW_H - 27, { color: UI.dim });
+    drawHints(
+      ctx,
+      p.input,
+      [
+        ['confirm', 'в путь'],
+        ['back', 'назад'],
+      ],
+      VIEW_H - 32,
+      398,
+    );
   }
 }

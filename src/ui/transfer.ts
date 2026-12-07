@@ -26,7 +26,8 @@ import {
 } from '../game/transfer';
 import { getRoom } from '../world/world';
 import { ZONES } from '../world/zones';
-import { drawFrame, drawItem, navigate, UI } from './frame';
+import { drawItem, navigate, UI } from './frame';
+import { drawDivider, drawPanel, drawScrim } from './kit';
 import { t } from './i18n';
 
 /** Ссылка длиннее этого может не влезть в одно сообщение мессенджера. */
@@ -487,15 +488,15 @@ export class TransferPanel {
     }
   }
   private renderMenu(ctx: CanvasRenderingContext2D): void {
-    drawFrame(ctx, 60, 40, VIEW_W - 120, 206, t('Перенос прогресса'));
+    drawScrim(ctx, 0.5);
+    drawPanel(ctx, 60, 40, VIEW_W - 120, 206, { title: t('Перенос прогресса') });
     const items = this.items();
     const x = 150;
     let y = 58;
     const head = (s: string): void => {
       drawText(ctx, s, x - 10, y, { color: UI.dim });
-      ctx.fillStyle = UI.goldD;
       const w = textWidth(s);
-      ctx.fillRect(x - 6 + w, y + 4, VIEW_W - 120 - (x - 60) - w - 14, 1);
+      drawDivider(ctx, x - 6 + w, y + 4, VIEW_W - 120 - (x - 60) - w - 14, false);
       y += 12;
     };
     head('С этого устройства');
@@ -516,7 +517,8 @@ export class TransferPanel {
   }
   private renderField(ctx: CanvasRenderingContext2D): void {
     const paste = this.page === 'paste';
-    drawFrame(ctx, 60, 40, VIEW_W - 120, 206, paste ? 'Вставь код или ссылку' : 'Скопируй сам');
+    drawScrim(ctx, 0.5);
+    drawPanel(ctx, 60, 40, VIEW_W - 120, 206, { title: paste ? 'Вставь код или ссылку' : 'Скопируй сам' });
     // рамка под полем: видна, пока настоящее поле не встало на место
     ctx.fillStyle = '#120a22';
     ctx.fillRect(FIELD.x, FIELD.y, FIELD.w, FIELD.h);
@@ -538,7 +540,8 @@ export class TransferPanel {
     drawItem(ctx, t('Назад'), VIEW_W / 2, y, this.sel === i || !paste, false, 'center');
   }
   private renderAccept(ctx: CanvasRenderingContext2D): void {
-    drawFrame(ctx, 40, 40, VIEW_W - 80, 206, 'Принять прогресс?');
+    drawScrim(ctx, 0.5);
+    drawPanel(ctx, 40, 40, VIEW_W - 80, 206, { title: 'Принять прогресс?' });
     const b = this.bundle;
     if (!b) return;
     const cols = [56, 110, 262];

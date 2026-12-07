@@ -8,6 +8,9 @@ import type { SaveData } from '../game/save';
 import { getRoom } from '../world/world';
 import { ZONES } from '../world/zones';
 import { UI } from './frame';
+import { drawGlow } from '../gfx/light';
+import { drawPanel, drawStar, neonText } from './kit';
+import { DIM, drawIcon, type IconName } from './icons';
 
 export class GameOver implements Scene {
   readonly id = 'GameOver';
@@ -38,23 +41,60 @@ export class GameOver implements Scene {
     }
   }
   render(ctx: CanvasRenderingContext2D): void {
+    const t = this.t;
     ctx.fillStyle = '#05020a';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    const a = Math.min(1, this.t / 60);
-    // огонёк лампы гаснет
-    const k = Math.max(0, 1 - this.t / 200);
+    // тлеющий красный снизу и виньетка
+    const g = ctx.createRadialGradient(VIEW_W / 2, 60, 10, VIEW_W / 2, 60, 260);
+    g.addColorStop(0, `rgba(120,10,30,${0.35 * Math.max(0, 1 - t / 260) + 0.08})`);
+    g.addColorStop(1, 'rgba(5,2,10,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    const a = Math.min(1, t / 60);
+    // огонёк лампы гаснет, вверх уходит дымок
+    const k = Math.max(0, 1 - t / 200);
+    const lx = VIEW_W / 2;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.7 * k;
+    drawGlow(ctx, '#ffb04a', lx, 40, 30 * k + 4);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = k;
     ctx.fillStyle = '#ffd46b';
-    ctx.fillRect(VIEW_W / 2 - 1, 46 - Math.round(k * 4), 3, 3 + Math.round(k * 4));
+    ctx.fillRect(lx - 1, 44 - Math.round(k * 4), 3, 3 + Math.round(k * 4));
+    ctx.fillStyle = '#fff3c4';
+    if (k > 0.3) ctx.fillRect(lx, 45 - Math.round(k * 3), 1, 2);
+    for (let i = 0; i < 10; i++) {
+      const life = (t * 0.6 + i * 23) % 120;
+      const sa = (1 - life / 120) * Math.min(1, t / 80) * Math.max(0, 1 - (t - 400) / 200);
+      if (sa <= 0) continue;
+      ctx.globalAlpha = sa * 0.35;
+      ctx.fillStyle = '#8a7a98';
+      ctx.fillRect(lx + Math.sin((life + i * 9) * 0.08) * (life * 0.12), 42 - life * 0.3, 1, 1);
+    }
+    // лампа-чароғ
+    ctx.globalAlpha = Math.max(0.35, a);
+    drawIcon(ctx, 'lamp', lx, 52, DIM);
     ctx.globalAlpha = a;
-    drawText(ctx, 'СВЕТ ПОГАС', VIEW_W / 2, 64, { align: 'center', scale: 3, color: '#ff2a4a', outline: '#1a0508' });
-    drawText(ctx, 'Хардкор: жизнь была одна. Этот путь стёрт.', VIEW_W / 2, 100, { align: 'center', color: UI.dim });
+    neonText(ctx, 'СВЕТ ПОГАС', VIEW_W / 2, 70, '#ff2a4a', '#ff0030', 0.35 * a, 'center', 3);
+    drawText(ctx, 'Хардкор: жизнь была одна. Этот путь стёрт.', VIEW_W / 2, 104, { align: 'center', color: UI.dim });
+    ctx.globalAlpha = Math.max(0, Math.min(1, (t - 40) / 30));
+    drawPanel(ctx, VIEW_W / 2 - 130, 124, 260, 72, { style: 'glass', accent: '#ff2a4a', flat: true });
+    ctx.globalAlpha = 1;
     this.lines.forEach(([k2, v], i) => {
-      ctx.globalAlpha = Math.max(0, Math.min(1, (this.t - 60 - i * 14) / 30));
-      drawText(ctx, k2, VIEW_W / 2 - 8, 132 + i * 14, { align: 'right', color: UI.dim });
-      drawText(ctx, v, VIEW_W / 2 + 8, 132 + i * 14, { color: UI.text });
+      ctx.globalAlpha = Math.max(0, Math.min(1, (t - 60 - i * 14) / 30));
+      drawIcon(ctx, ICONS[i]!, VIEW_W / 2 - 112, 137 + i * 14, DIM);
+      drawText(ctx, k2, VIEW_W / 2 - 102, 132 + i * 14, { color: UI.dim });
+      drawText(ctx, v, VIEW_W / 2 + 118, 132 + i * 14, { align: 'right', color: UI.text });
     });
     ctx.globalAlpha = 1;
-    if (this.t > 120 && Math.floor(this.t / 30) % 2 === 0) drawText(ctx, 'Дальше', VIEW_W / 2, 224, { align: 'center', color: UI.sel });
+    if (t > 120) {
+      ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 0.08);
+      drawText(ctx, 'Дальше', VIEW_W / 2, 220, { align: 'center', color: UI.sel });
+      drawStar(ctx, VIEW_W / 2 - 26, 225);
+      drawStar(ctx, VIEW_W / 2 + 26, 225);
+      ctx.globalAlpha = 1;
+    }
   }
 }
+
+const ICONS: IconName[] = ['map', 'time', 'guard', 'star'];

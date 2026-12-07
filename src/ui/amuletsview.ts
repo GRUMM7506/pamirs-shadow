@@ -4,14 +4,18 @@ import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
 import { AMULETS, usedSlots } from '../game/amulets';
-import { drawFrame, drawItem, navigate, UI } from './frame';
+import { navigate, UI } from './frame';
 import type { Modal } from './modal';
+import { drawDivider, drawFramed, drawHints, drawPanel, drawScrim, K, menuItem } from './kit';
+import { drawIcon, icon } from './icons';
 
 export class AmuletView implements Modal {
   done = false;
   sel = 0;
+  t = 0;
   constructor(readonly back: () => void) {}
   update(p: Play): void {
+    this.t++;
     const owned = AMULETS.filter((a) => p.save.amulets.includes(a.id));
     if (owned.length === 0) {
       this.back();
@@ -38,26 +42,59 @@ export class AmuletView implements Modal {
     }
   }
   render(ctx: CanvasRenderingContext2D, p: Play): void {
+    drawScrim(ctx, 0.7);
     const owned = AMULETS.filter((a) => p.save.amulets.includes(a.id));
-    drawFrame(ctx, 40, 24, VIEW_W - 80, VIEW_H - 48, 'Амулеты');
+    drawPanel(ctx, 30, 18, VIEW_W - 60, VIEW_H - 36, { title: 'Амулеты' });
+    // ячейки: занятые светятся золотом
     const used = usedSlots(p.save.equipped);
-    drawText(ctx, `Ячейки: ${used}/${p.save.slotsMax}`, VIEW_W - 60, 38, { align: 'right', color: UI.teal });
-    for (let i = 0; i < p.save.slotsMax; i++) {
-      ctx.fillStyle = i < used ? UI.sel : '#3a2e4a';
-      ctx.fillRect(60 + i * 10, 40, 7, 7);
-    }
+    drawText(ctx, 'Ячейки', 48, 30, { color: UI.dim });
+    for (let i = 0; i < p.save.slotsMax; i++) drawIcon(ctx, i < used ? 'slotOn' : 'slotOff', 92 + i * 11, 35);
+    drawText(ctx, `${used}/${p.save.slotsMax}`, 98 + p.save.slotsMax * 11, 30, { color: UI.teal });
+    drawDivider(ctx, 40, 46, VIEW_W - 80);
     // длинный список сжимается, чтобы уместиться в рамку
-    const step = owned.length > 13 ? 12 : 14;
+    const step = owned.length > 12 ? 13 : 15;
     owned.forEach((a, i) => {
       const on = p.save.equipped.includes(a.id);
-      ctx.fillStyle = a.color;
-      ctx.fillRect(62, 60 + i * step, 6, 6);
-      drawItem(ctx, `${on ? '● ' : ''}${a.name} (${a.slots})`, 76, 58 + i * step, i === this.sel);
+      const y = 54 + i * step;
+      drawIcon(ctx, 'amulet', 58, y + 5, on ? { t: a.color, T: a.color } : { t: a.color, T: a.color, g: '#7a6a8a', G: '#3a2e4a' });
+      menuItem(ctx, a.name, 70, y, i === this.sel, { barW: 176, color: on ? UI.text : UI.dim });
+      // цена в ячейках — точками справа
+      for (let k = 0; k < a.slots; k++) {
+        ctx.fillStyle = on ? K.sel : '#4a3e5a';
+        ctx.fillRect(226 - k * 5, y + 4, 3, 3);
+      }
+      if (on) drawIcon(ctx, 'check', 238, y + 5);
     });
+    // витрина выбранного
     const a = owned[this.sel];
     if (a) {
-      const lines = wrapText(a.desc, 150);
-      lines.forEach((l, i) => drawText(ctx, l, 270, 60 + i * 11, { color: UI.text }));
+      const on = p.save.equipped.includes(a.id);
+      const x = 262;
+      drawPanel(ctx, x, 56, 176, 150, { style: 'glass', accent: a.color, flat: true });
+      const ic = icon('amulet', { t: a.color, T: a.color });
+      const bob = Math.round(Math.sin(this.t * 0.06) * 2);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = a.color;
+      ctx.fillRect(x + 88 - 22, 66 + bob, 44, 44);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      drawFramed(ctx, ic, x + 88 - 16 - 1, 72 + bob, ic.width * 3, ic.height * 3, a.color);
+      drawText(ctx, a.name, x + 88, 116, { align: 'center', color: UI.sel });
+      wrapText(a.desc, 160)
+        .slice(0, 3)
+        .forEach((l, i) => drawText(ctx, l, x + 88, 130 + i * 11, { align: 'center', color: UI.text }));
+      drawText(ctx, `Ячеек: ${a.slots}`, x + 88, 168, { align: 'center', color: UI.dim });
+      drawText(ctx, on ? 'Надет' : 'Снят', x + 88, 182, { align: 'center', color: on ? UI.teal : UI.dim });
     }
+    drawHints(
+      ctx,
+      p.input,
+      [
+        ['confirm', 'надеть / снять'],
+        ['back', 'назад'],
+      ],
+      VIEW_H - 42,
+    );
   }
 }
