@@ -26,7 +26,7 @@ export function secretsFound(s: SaveData): [number, number] {
 
 export const BOSS_IDS = ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard', 'shadow'] as const;
 /** Стражи вне песни: для концовки не нужны, в проценты не входят. */
-export const OPTIONAL_BOSSES = ['boar', 'albasty'] as const;
+export const OPTIONAL_BOSSES = ['boar', 'albasty', 'khurshed'] as const;
 export const ABILITY_COUNT = 7;
 
 export function completion(s: SaveData): number {

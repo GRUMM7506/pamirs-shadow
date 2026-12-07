@@ -294,3 +294,58 @@ test('стражи Тигровой балки: просыпаются, пров
   }
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
+
+test('Ашт: сквозь стену у пирса, овечья спина пружинит, ягнёнок бежит домой', async ({ page }) => {
+  await go(page, 'room=l_pier&tx=4&ty=10&ab=all');
+  // стена за пирсом — морок: идём в неё и выходим на овечью тропу
+  const f = await drive(page, [settle, ['left', 90]]);
+  expect(f.at(-1)!.room).toBe('a_trail');
+  expect(await page.evaluate("__game.scene.save.collected.includes('secret:a_trail:23,9')")).toBe(true);
+  // падаем овце на спину: подбрасывает выше прыжка и не ранит
+  const b = (await page.evaluate(`(() => { const p = __game.scene; const s = p.ents.find((e) => e.sprung !== undefined);
+    const hp = p.hp; const pb = p.player.body; pb.x = s.cx - pb.w / 2; pb.y = s.y - 60; pb.vx = 0; pb.vy = 0;
+    let top = 0; for (let i = 0; i < 40; i++) { __dev.drive([['', 1]]); top = Math.min(top, pb.vy); }
+    return { top, hurt: hp - p.hp, flag: p.save.flags['sheep:bounce'], alive: !s.dead }; })()`)) as { top: number; hurt: number; flag: number; alive: boolean };
+  expect(b.top).toBeLessThan(-6.5);
+  expect(b.hurt).toBe(0);
+  expect(b.flag).toBe(1);
+  expect(b.alive).toBe(true);
+  // овцу бить можно, толку нет: ни света, ни урона
+  const hit = (await page.evaluate(`(() => { const p = __game.scene; const s = p.ents.find((e) => e.sprung !== undefined);
+    const l = p.light; const r = s.onHit(p, 5, 1, 'melee'); return { r, dl: p.light - l, dead: s.dead }; })()`)) as { r: boolean; dl: number; dead: boolean };
+  expect(hit).toEqual({ r: false, dl: 0, dead: false });
+  // ягнёнок на досках
+  await tp(page, 'a_trail', 8, 11);
+  await drive(page, [settle, ['left', 6], ['right', 12]]);
+  expect(await page.evaluate("__game.scene.save.flags['lamb:trail']")).toBe(1);
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});
+
+test('Хуршед: просыпается, проводит все приёмы, сдаётся и остаётся пить чай', async ({ page }) => {
+  await go(page, 'room=a_orchard&ab=all');
+  await page.evaluate("(() => { const p = __game.scene; p.save.maxHp = 14; __dev.tp('a_fold', 54, 14); p.hp = 14; })()");
+  const r = (await page.evaluate(`(() => { const p = __game.scene;
+    for (let i = 0; i < 400 && !p.bossActive; i++) __dev.drive([['left', 1]]);
+    __dev.drive([['', 170]]); const b = p.bossActive; const out = { id: b.bossId, hp: b.hp, locked: p.lockedDoors, threat: 0 };
+    for (const st of [1, 2, 3, 4, 7, 8]) { p.hp = 14; b.begin(st);
+      for (let i = 0; i < 260; i++) { __dev.drive([['', 1]]); out.threat = Math.max(out.threat, p.ents.filter((e) => e !== b && e.touchDamage > 0 && !e.dead).length); } }
+    p.hp = 14; b.retortT = 0; b.hp = 1; b.onHit(p, 1, 1, 'melee'); __dev.drive([['', 400]]);
+    out.flag = p.save.flags['boss:khurshed']; out.unlocked = !p.lockedDoors; out.left = p.ents.filter((e) => e.touchDamage > 0 && !e.dead).length;
+    out.tea = p.ents.filter((e) => e.label === 'Чаю?').length; out.head = p.victory ? p.victory.head : '';
+    return out; })()`)) as { id: string; hp: number; locked: boolean; threat: number; flag: number; unlocked: boolean; left: number; tea: number; head: string };
+  expect(r.id).toBe('khurshed');
+  expect(r.hp).toBeGreaterThan(40);
+  expect(r.locked).toBe(true);
+  expect(r.threat).toBeGreaterThan(0);
+  expect(r.flag).toBe(1);
+  expect(r.unlocked).toBe(true);
+  expect(r.left).toBe(0);
+  expect(r.tea).toBe(1);
+  // вернуться в кошару: боя нет, чабан один и на месте
+  await tp(page, 'a_orchard', 3, 14);
+  await tp(page, 'a_fold', 54, 14);
+  await drive(page, [settle, ['left', 60]]);
+  const again = (await page.evaluate("(() => { const p = __game.scene; return { boss: !!p.bossActive, tea: p.ents.filter((e) => e.label === 'Чаю?').length, locked: p.lockedDoors }; })()")) as { boss: boolean; tea: number; locked: boolean };
+  expect(again).toEqual({ boss: false, tea: 1, locked: false });
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});

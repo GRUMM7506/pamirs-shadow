@@ -145,7 +145,7 @@ export class Play implements Scene, PlayerHost {
   /** Затемнение после перехода между комнатами (только картинка). */
   roomFade = 0;
   /** Карточка победы над стражем. */
-  victory: { title: string; t: number; color: string } | null = null;
+  victory: { title: string; t: number; color: string; head?: string } | null = null;
   /** Подсказка про лечение уже показана в этой сессии. */
   healHinted = false;
   /** Счётчик для призрака/спидрана. */
@@ -314,6 +314,7 @@ export class Play implements Scene, PlayerHost {
     this.corpses = [];
     this.attack = null;
     this.bossActive = null;
+    this.bossIntro = null;
     this.lockedDoors = false;
     this.parts.clear();
     this.roomTime = 0;
@@ -1200,6 +1201,11 @@ export class Play implements Scene, PlayerHost {
         break;
       case 'fireflies':
         if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(40, VIEW_H), v.range(-0.3, 0.3), v.range(-0.3, 0.1), 220, '#d8ff8a', 1, 0, PK.GLOW, 1);
+        break;
+      case 'petals':
+        // урюк цветёт: лепестки летят по ветру, редкая пыль с дороги
+        if (v.chance(0.07)) this.parts.spawn(cx + v.range(-40, VIEW_W + 40), cy - 6, v.range(-0.6, -0.1) + wind, v.range(0.25, 0.6), 460, v.chance(0.6) ? '#ffd8e4' : '#fff4f0', v.chance(0.3) ? 2 : 1, 0, PK.LEAF, 1);
+        if (v.chance(0.03)) this.parts.spawn(cx + VIEW_W + 5, cy + v.range(VIEW_H * 0.5, VIEW_H), v.range(-1, -0.4), v.range(-0.1, 0.1), 380, '#e8d0a0', 1, 0, PK.SQUARE, 1);
         break;
       case 'dust':
         if (v.chance(0.1)) this.parts.spawn(cx - 5, cy + v.range(0, VIEW_H), v.range(0.4, 1.2), v.range(-0.1, 0.1), 400, v.chance(0.5) ? '#e8c898' : '#c89868', 1, 0, PK.SQUARE, 1);

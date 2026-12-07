@@ -1,5 +1,6 @@
 import { BOSS_IDS, OPTIONAL_BOSSES } from '../src/game/completion';
-import { NPCS } from '../src/game/lore';
+import { LAMB_IDS, lambCount, NPCS } from '../src/game/lore';
+import { ZONE_ORDER } from '../src/world/zones';
 import { describe, expect, it } from 'vitest';
 import { T } from '../src/engine/tilemap';
 import { parseRoom } from '../src/world/room';
@@ -101,7 +102,7 @@ describe('Тайные ходы', () => {
   it('у каждого «шёпота» есть свой тайник, а у каждой ложной стены на краю — проход с той стороны', () => {
     const keys = new Set(allRooms().flatMap((def) => parseRoom(def).ents.filter((e) => e.type === 'secret').map((e) => `secret:${def.id}:${e.x},${e.y}`)));
     const whispers = allRooms().flatMap((def) => parseRoom(def).ents.filter((e) => e.type === 'whisper'));
-    expect(whispers.length).toBe(3);
+    expect(whispers.length).toBe(4);
     for (const w of whispers) expect(keys.has(String(w.key)), String(w.key)).toBe(true);
     for (const [id, i] of roomInfos()) for (const h of i.hidden) {
       const back = roomInfos().get(h.to)!;
@@ -116,9 +117,9 @@ describe('Тропа чайханщиков', () => {
     expect(travelStops(['c_market', 'v_foot'])).toEqual([]);
     expect(travelStops(['c_teahouse', 'c_market', 'v_camp', 'l_shore']).map((d) => d.id)).toEqual(['l_shore', 'v_camp', 'c_teahouse']);
   });
-  it('чайхан в мире девять, по одной на комнату', () => {
+  it('чайхан в мире десять, по одной на комнату', () => {
     const all = travelStops(allRooms().map((r) => r.id));
-    expect(all.length).toBe(9);
+    expect(all.length).toBe(10);
     for (const d of all) expect(parseRoom(d).ents.filter((e) => e.type === 'save').length, d.id).toBe(1);
   });
 });
@@ -144,7 +145,7 @@ describe('Тигровая балка', () => {
     expect(NPCS.safar!.talks.length).toBeGreaterThanOrEqual(3);
   });
   it('два стража вне песни: в семёрку не входят, награда каждого — за дверью, которую открывает победа', () => {
-    expect([...OPTIONAL_BOSSES]).toEqual(['boar', 'albasty']);
+    expect([...OPTIONAL_BOSSES]).toEqual(['boar', 'albasty', 'khurshed']);
     for (const b of OPTIONAL_BOSSES) expect((BOSS_IDS as readonly string[]).includes(b)).toBe(false);
     for (const [room, boss, prize] of [
       ['t_den', 'boar', 'heart'],
@@ -157,5 +158,71 @@ describe('Тигровая балка', () => {
       expect(es.some((e) => e.type === 'gate' && e.flag === 'all:boss:' + boss)).toBe(true);
       expect(es.some((e) => e.type === prize)).toBe(true);
     }
+  });
+});
+
+describe('Ашт — тайная зона', () => {
+  const rooms = allRooms().filter((r) => r.zone === 'asht');
+  const ents = (id: string): ReturnType<typeof parseRoom>['ents'] => parseRoom(rooms.find((r) => r.id === id)!).ents;
+  it('шесть комнат, все тайные; ни титульный экран, ни карты картографа зону не выдают', () => {
+    expect(rooms.length).toBe(6);
+    for (const r of rooms) expect(r.secret, r.id).toBe(true);
+    expect(ZONE_ORDER.includes('asht')).toBe(false);
+    const save = newSave();
+    for (const z of ZONE_ORDER) save.flags['map:' + z] = 1;
+    const p = { save } as unknown as Play;
+    for (const r of rooms) expect(known(p, r), r.id).toBe(null);
+  });
+  it('вход — ложная стена у пирса: со стороны озера её не видно, со стороны Ашта это обычный проём', () => {
+    const pier = allRooms().find((r) => r.id === 'l_pier')!;
+    const trail = rooms.find((r) => r.id === 'a_trail')!;
+    expect(trail.x + trail.w).toBe(pier.x);
+    expect(trail.y).toBe(pier.y);
+    for (const y of [9, 10]) {
+      expect(pier.rows[y]![0]).toBe('?');
+      expect(trail.rows[y]!.at(-1)).toBe('.');
+    }
+    expect(roomInfos().get('l_pier')!.hidden.some((d) => d.to === 'a_trail')).toBe(true);
+    expect(roomInfos().get('l_pier')!.doors.some((d) => d.to === 'a_trail')).toBe(false);
+    expect(roomInfos().get('a_trail')!.doors.some((d) => d.to === 'l_pier')).toBe(true);
+  });
+  it('пять ягнят — по одному на комнату, кроме коша; в коше загон, чайхана и подпасок', () => {
+    const lambs = rooms.flatMap((r) => parseRoom(r).ents.filter((e) => e.type === 'lamb').map((e) => ({ room: r.id, id: String(e.id) })));
+    expect(lambs.map((l) => l.id).sort()).toEqual([...LAMB_IDS].sort());
+    expect(new Set(lambs.map((l) => l.room)).size).toBe(LAMB_IDS.length);
+    expect(lambs.some((l) => l.room === 'a_camp')).toBe(false);
+    const camp = ents('a_camp');
+    for (const t of ['save', 'pen']) expect(camp.some((e) => e.type === t), t).toBe(true);
+    expect(camp.some((e) => e.type === 'npc' && e.id === 'umed')).toBe(true);
+    const s = newSave();
+    expect(lambCount(s)).toBe(0);
+    for (const l of LAMB_IDS) s.flags['lamb:' + l] = 1;
+    expect(lambCount(s)).toBe(5);
+    // награда за отару — сердце, и только когда дома все пятеро
+    const gift = NPCS.umed!.talks.find((t) => t.gift?.heart)!;
+    expect(gift.when(s)).toBe(true);
+    delete s.flags['lamb:salt'];
+    expect(gift.when(s)).toBe(false);
+  });
+  it('овцы пасутся во всех комнатах под открытым небом, бараны — на пастбище и в саду', () => {
+    for (const id of ['a_trail', 'a_pasture', 'a_orchard', 'a_salt']) expect(ents(id).some((e) => e.type === 'sheep'), id).toBe(true);
+    for (const id of ['a_pasture', 'a_orchard']) expect(ents(id).some((e) => e.type === 'enemy' && e.kind === 'ram'), id).toBe(true);
+  });
+  it('Хуршед: страж вне песни, после боя остаётся собеседником и в «поговорить со всеми» не считается', () => {
+    const fold = rooms.find((r) => r.id === 'a_fold')!;
+    const es = ents('a_fold');
+    expect(fold.boss).toBe('khurshed');
+    expect((BOSS_IDS as readonly string[]).includes('khurshed')).toBe(false);
+    expect(es.some((e) => e.type === 'boss' && e.boss === 'khurshed')).toBe(true);
+    expect(es.some((e) => e.type === 'npc' && e.id === 'khurshed')).toBe(true);
+    expect(es.some((e) => e.type === 'gate' && e.flag === 'boss:khurshed')).toBe(true);
+    expect(es.some((e) => e.type === 'gate' && e.flag === 'all:boss:khurshed')).toBe(true);
+    expect(es.some((e) => e.type === 'heart')).toBe(true);
+    expect(NPCS.khurshed!.aside).toBe(true);
+    expect(NPCS.umed!.aside).toBe(true);
+  });
+  it('о дороге в Ашт можно услышать: слух у чабана на Памире и у Бибигул в деревне', () => {
+    expect(NPCS.chopon!.idle.some((l) => l.includes('Ашт'))).toBe(true);
+    expect(NPCS.kampir!.idle.some((l) => l.includes('пирсом'))).toBe(true);
   });
 });

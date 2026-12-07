@@ -108,13 +108,13 @@ describe('лор', () => {
       taken.set(at.room, [...(taken.get(at.room) ?? []), at.x]);
     }
   });
-  it('тайники: двенадцать, у каждого своя комната', () => {
+  it('тайники: тринадцать, у каждого своя комната', () => {
     const list = ents.filter((e) => e.type === 'secret');
-    expect(list.length).toBe(12);
-    expect(new Set(list.map((e) => e.room)).size).toBe(12);
+    expect(list.length).toBe(13);
+    expect(new Set(list.map((e) => e.room)).size).toBe(13);
     const s = newSave();
-    expect(secretsFound(s)).toEqual([0, 12]);
+    expect(secretsFound(s)).toEqual([0, 13]);
     s.collected.push(`secret:${list[0]!.room}:${list[0]!.x},${list[0]!.y}`);
-    expect(secretsFound(s)).toEqual([1, 12]);
+    expect(secretsFound(s)).toEqual([1, 13]);
   });
 });

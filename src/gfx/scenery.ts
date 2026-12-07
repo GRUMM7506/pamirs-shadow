@@ -687,6 +687,22 @@ function fence(): Stamp {
   };
 }
 
+/** Стог сена с жердью. */
+function haystack(): Stamp {
+  return {
+    h: 24,
+    hw: 15,
+    draw(c, r) {
+      for (let k = 0; k < 22; k++) {
+        const w = 3 + 11 * Math.sin((Math.PI / 2) * Math.min(1, (k + 1) / 15));
+        row(c, -22 + k, -w, w, '#d8b860', '#f4dc90', '#9a7a38', r, k);
+      }
+      R(c, 0, -26, 1, 5, '#5a4030');
+      for (let k = 0; k < 9; k++) R(c, Math.round((r(k) - 0.5) * 22), -3 - Math.round(r(k + 9) * 14), 1, 2, '#b89848');
+    },
+  };
+}
+
 // ───────────── с потолка ─────────────
 
 function vines(h: number, col: [string, string, string]): Stamp {
@@ -857,6 +873,15 @@ function zoneScenery(zid: ZoneId): ZoneScenery {
       const stone: [string, string, string] = ['#8a8068', '#5a5240', '#343024'];
       const weed: [string, string, string] = ['#9ac86a', '#5a8a42', '#2e4a26'];
       z = { haze: '#4a4a2a', hazeA: 0.28, out: [poplar(90, leaf), willow(leaf, 74, 30), deadTree(58, ['#4a3a26', '#2a2014']), poplar(72, gold), fence(), willow(gold, 54, 24), boulder('#8a9a4a', stone), poplar(60, leaf), lantern('#ffc070')], inn: [boulder(null, stone), lantern('#ffc070')], wet: [kelp(46, weed), boulder('#6a8a4a', stone), kelp(30, weed)], hang: [vines(40, ['#b8c86a', '#6a8a3a', '#3a4a22']), vines(26, ['#b8c86a', '#6a8a3a', '#3a4a22'])], every: 4 };
+      break;
+    }
+    case 'asht': {
+      // урюк в цвету, юрты, плетни, стога и сушилки
+      const bloom: [string, string, string] = ['#fff0f4', '#f4b8cc', '#b8708c'];
+      const bloom2: [string, string, string] = ['#ffffff', '#f8d0d8', '#c890a0'];
+      const leaf: [string, string, string] = ['#b8c86a', '#7a8a3c', '#445022'];
+      const stone: [string, string, string] = ['#c8a888', '#8a6a52', '#4a362c'];
+      z = { haze: '#8a5a4a', hazeA: 0.22, out: [chinar(58, 22, bloom), fence(), haystack(), chinar(46, 18, bloom2), yurt(), poplar(84, leaf), fence(), chinar(64, 24, bloom), rack(), boulder('#d8d890', stone), haystack()], inn: [boulder(null, stone), fence()], wet: [boulder('#fff4f0', stone)], hang: [vines(30, ['#f8c8d8', '#c88aa0', '#7a4a5a']), vines(20, ['#d8e08a', '#8a9a48', '#4a5a26'])], every: 4 };
       break;
     }
     default: {

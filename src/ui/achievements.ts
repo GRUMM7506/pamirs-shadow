@@ -7,7 +7,7 @@ import type { Play } from '../game/play';
 import { storage, type SaveData } from '../game/save';
 import { AMULETS } from '../game/amulets';
 import { completion, secretsFound } from '../game/completion';
-import { FRESCO_IDS, NPCS } from '../game/lore';
+import { FRESCO_IDS, LAMB_IDS, NPCS } from '../game/lore';
 import { allRooms } from '../world/world';
 import { drawFrame, navigate, UI } from './frame';
 
@@ -16,6 +16,8 @@ export interface AchDef {
   name: string;
   desc: string;
   check?: (s: SaveData) => boolean;
+  /** Тайное: до получения в списке вместо имени и описания — «???». */
+  hidden?: boolean;
 }
 
 const beat = (b: string) => (s: SaveData) => !!s.flags['boss:' + b];
@@ -32,11 +34,14 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'shadow', name: 'Рассвет', desc: 'Победить Тень.', check: beat('shadow') },
   { id: 'boar', name: 'Тропа общая', desc: 'Одолеть Секача в Тигровой балке.', check: beat('boar') },
   { id: 'albasty', name: 'Камыш молчит', desc: 'Одолеть Албасты.', check: beat('albasty') },
+  { id: 'khurshed', name: 'Чай вдвоём', desc: 'Усадить чабана Хуршеда в Аште.', check: beat('khurshed'), hidden: true },
+  { id: 'lambs', name: 'Все дома', desc: 'Вернуть в загон всех ягнят Ашта.', check: (s) => LAMB_IDS.every((l) => !!s.flags['lamb:' + l]), hidden: true },
+  { id: 'sheep', name: 'Батут', desc: 'Запрыгнуть на овечью спину.', check: (s) => !!s.flags['sheep:bounce'], hidden: true },
   { id: 'true', name: 'Девять звёзд', desc: 'Увидеть истинную концовку.', check: (s) => s.ending === 'true' },
   { id: 'frescoes', name: 'Искусствовед', desc: 'Найти все фрески.', check: (s) => FRESCO_IDS.every((f) => s.frescoes.includes(f)) },
   { id: 'amulets', name: 'Лучший клиент', desc: 'Купить все амулеты во всех лавках.', check: (s) => AMULETS.every((a) => s.amulets.includes(a.id)) },
   { id: 'rich', name: 'Богач с базара', desc: 'Накопить 500 монет.', check: (s) => s.coins >= 500 },
-  { id: 'talker', name: 'Душа компании', desc: 'Поговорить со всеми.', check: (s) => Object.keys(NPCS).filter((n) => NPCS[n]!.talks.length > 0).every((n) => Object.keys(s.flags).some((k) => k.startsWith('talk:') && NPCS[n]!.talks.some((t) => 'talk:' + t.id === k))) },
+  { id: 'talker', name: 'Душа компании', desc: 'Поговорить со всеми.', check: (s) => Object.keys(NPCS).filter((n) => NPCS[n]!.talks.length > 0 && !NPCS[n]!.aside).every((n) => Object.keys(s.flags).some((k) => k.startsWith('talk:') && NPCS[n]!.talks.some((t) => 'talk:' + t.id === k))) },
   { id: 'package', name: 'Посылка доставлена', desc: 'Помочь Рафику найти посылку.', check: (s) => !!s.flags['talk:r5'] },
   { id: 'explorer', name: 'Картограф', desc: 'Побывать во всех комнатах.', check: (s) => s.visited.length >= allRooms().length },
   { id: 'hundred', name: 'Всё и сразу', desc: 'Пройти игру на 100%.', check: (s) => completion(s) >= 100 },
@@ -126,8 +131,9 @@ export class AchievementsScene implements Scene {
       ctx.fillStyle = i === this.sel ? 'rgba(63,224,208,0.15)' : 'rgba(255,255,255,0.03)';
       ctx.fillRect(x, y, 214, 24);
       drawText(ctx, got ? '★' : '☆', x + 4, y + 2, { color: got ? UI.sel : '#4a3e5a' });
-      drawText(ctx, a.name, x + 16, y + 2, { color: got ? UI.text : UI.dim });
-      const d = wrapText(a.desc, 190)[0] ?? '';
+      const veiled = a.hidden && !got;
+      drawText(ctx, veiled ? '???' : a.name, x + 16, y + 2, { color: got ? UI.text : UI.dim });
+      const d = veiled ? 'Тайное. Ищи, где не ждут.' : (wrapText(a.desc, 190)[0] ?? '');
       drawText(ctx, d, x + 16, y + 12, { color: got ? UI.teal : '#4a3e5a' });
     });
   }

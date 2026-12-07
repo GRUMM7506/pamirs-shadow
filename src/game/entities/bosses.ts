@@ -381,6 +381,8 @@ export abstract class Boss extends Enemy {
   dyingT = 0;
   phase = 1;
   phaseFlash = 0;
+  /** Заголовок карточки победы, если страж не «повержен», а, например, сдался. */
+  victoryHead: string | undefined = undefined;
   /** Доля здоровья для фаз 2 и 3. */
   phases = [0.6, 0.3];
   /** Напор: сколько ударов страж получил подряд. Копится от ударов в упор, остывает сам. */
@@ -576,7 +578,7 @@ export abstract class Boss extends Enemy {
     p.light = p.save.lightMax;
     sound.sfx('upgrade');
     sound.music(p.zone.music);
-    if (!p.rush) p.victory = { title: this.title, t: 0, color: this.color };
+    if (!p.rush) p.victory = { title: this.title, t: 0, color: this.color, head: this.victoryHead };
     else p.toastMsg(`${this.title} — повержен.`, '#ffd46b');
     p.autosave();
     this.onDefeated(p);

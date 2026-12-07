@@ -284,6 +284,29 @@ const SHOTS: Shot[] = [
   duel('71_boss_albasty', 't_heart', 3, 10, 'right', 2, 50),
   duel('72_boss_albasty_swoop', 't_heart', 3, 10, 'right', 1, 50),
   duel('73_boss_albasty_spikes', 't_heart', 3, 10, 'right', 4, 46),
+  // Ашт (2.4): тайная зона, барашки и чабан Хуршед
+  { name: '74_asht_trail', query: 'room=a_trail&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_trail', 24, 10); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  { name: '75_asht_pasture', query: 'room=a_pasture&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_pasture', 40, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  { name: '76_asht_camp', query: 'room=a_camp&ab=all', run: async (p) => (await p.evaluate("(() => { const s = __dev.play().save; for (const l of ['trail', 'pasture', 'orchard']) s.flags['lamb:' + l] = 1; __dev.tp('a_camp', 10, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  { name: '77_asht_orchard', query: 'room=a_orchard&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_orchard', 34, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  { name: '78_asht_salt', query: 'room=a_salt&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_salt', 30, 11); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  {
+    name: '79_sheep_bounce',
+    query: 'room=a_pasture&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); __dev.tp('a_pasture', 43, 14); const p = __dev.play(); p.banner = null;
+        const sh = p.ents.filter((e) => e.sprung !== undefined).sort((a, b) => Math.abs(a.cx - p.player.cx) - Math.abs(b.cx - p.player.cx))[0];
+        p.player.body.x = sh.cx - 5; p.player.body.y = sh.y - 60; p.player.body.vy = 2;
+        __dev.drive([['', 34]]); __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  duel('80_boss_khurshed', 'a_fold', 54, 14, 'left', 2, 40),
+  duel('81_boss_khurshed_flop', 'a_fold', 54, 14, 'left', 1, 58),
+  duel('82_boss_khurshed_flock', 'a_fold', 54, 14, 'left', 3, 150),
+  duel('83_boss_khurshed_roll', 'a_fold', 54, 14, 'left', 4, 44),
+  duel('84_boss_khurshed_toss', 'a_fold', 54, 14, 'left', 7, 52),
+  { name: '85_khurshed_tea', query: 'room=a_fold&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.play().save.flags['boss:khurshed'] = 1; __dev.tp('a_fold', 30, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 
@@ -298,7 +321,7 @@ function duel(name: string, room: string, tx: number, ty: number, walk: string, 
         for (let i = 0; i < 400 && !p.bossActive; i++) st('${walk}', 1);
         st('', 170); const b = p.bossActive;
         for (let i = 0; i < 200 && Math.abs(b.cx - p.player.cx) > 150; i++) { b.setState(0); st('${walk}', 1); }
-        b.setState(${state}); b.tell(30); if (b.aim) b.aim(p.player.cx); st('', ${frames}); p.hp = 14; __game.render(1); })()`);
+        if (b.begin) b.begin(${state}); else { b.setState(${state}); b.tell(30); } if (b.aim) b.aim(p.player.cx); st('', ${frames}); p.hp = 14; __game.render(1); })()`);
       await wait(p, 50);
     },
   };

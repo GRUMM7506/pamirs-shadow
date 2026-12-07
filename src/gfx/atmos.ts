@@ -144,6 +144,26 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
           }
           tuft(c, x + 12, B, 22, 8, rng, 0.2);
           break;
+        case 'asht':
+          if (kind < 0.45) {
+            // плетень: колья и две жерди
+            for (let i = 0; i < 5; i++) {
+              const h = rng.range(15, 24);
+              c.fillRect(x + i * 9, B - h, 3, h);
+            }
+            c.fillRect(x - 3, B - 14, 44, 2);
+            c.fillRect(x - 3, B - 8, 44, 2);
+          } else if (kind < 0.75) boulder(c, x, B, rng.range(26, 40), rng.range(14, 22), rng);
+          else {
+            // стог
+            c.beginPath();
+            c.moveTo(x - 2, B);
+            c.bezierCurveTo(x, B - 32, x + 30, B - 32, x + 32, B);
+            c.closePath();
+            c.fill();
+          }
+          tuft(c, x + 36, B, 18, 6, rng, 0.3);
+          break;
         case 'ruins':
           if (kind < 0.4) {
             // обломок колонны с капителью и каннелюрами
@@ -221,6 +241,7 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
         case 'varzob':
         case 'lake':
         case 'tugai':
+        case 'asht':
           // свисающие ветки с листьями
           for (let i = 0; i < 5; i++) {
             const sx = x + i * rng.range(6, 12);
@@ -333,13 +354,13 @@ export function getAtmos(zid: ZoneId): Atmos {
   if (a && a.k === bakeScale()) return a;
   const seed = hashStr(zid) & 0xffff;
   const z = ZONES[zid];
-  const shafts = zid === 'varzob' || zid === 'lake' || zid === 'ruins' || zid === 'hisor' || zid === 'pamir' || zid === 'tugai';
+  const shafts = zid === 'varzob' || zid === 'lake' || zid === 'ruins' || zid === 'hisor' || zid === 'pamir' || zid === 'tugai' || zid === 'asht';
   const fogs = zid === 'varzob' || zid === 'lake' || zid === 'caves' || zid === 'pamir' || zid === 'hisor' || zid === 'city' || zid === 'tugai';
-  const shaftColor = zid === 'ruins' ? '#ffcf8a' : zid === 'hisor' ? '#ff9a6a' : zid === 'pamir' ? '#cfe4ff' : zid === 'varzob' ? '#ffe8d0' : zid === 'tugai' ? '#ffe8a0' : '#d8fff4';
+  const shaftColor = zid === 'ruins' ? '#ffcf8a' : zid === 'hisor' ? '#ff9a6a' : zid === 'pamir' ? '#cfe4ff' : zid === 'varzob' ? '#ffe8d0' : zid === 'tugai' ? '#ffe8a0' : zid === 'asht' ? '#fff0d8' : '#d8fff4';
   a = {
     bottom: bake(zid, seed, 'bottom'),
     top: bake(zid, seed, 'top'),
-    sway: zid === 'varzob' || zid === 'lake' || zid === 'tugai' ? 1 : zid === 'pamir' || zid === 'ruins' ? 0.4 : 0,
+    sway: zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 1 : zid === 'pamir' || zid === 'ruins' ? 0.4 : 0,
     shaft: shafts ? bakeShaft(shaftColor) : null,
     fog: fogs ? stretched(softNoise(240, 24, seed + 5, zid === 'city' ? '#b060c0' : z.fog, 26, 8, 0.28, 2.2, (t) => Math.pow(Math.sin(Math.min(1, t * 1.08) * Math.PI), 1.4) * (0.35 + 0.65 * t)), 720, 64) : null,
     k: bakeScale(),

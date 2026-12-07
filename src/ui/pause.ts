@@ -31,6 +31,7 @@ const BOSS_NAMES: Record<string, string> = {
   shadow: 'Тень Памира',
   boar: 'Секач',
   albasty: 'Албасты',
+  khurshed: 'Чабан Хуршед',
 };
 
 export class PauseMenu implements Modal {
@@ -265,10 +266,11 @@ export class PauseMenu implements Modal {
         const beat = !!s.flags['boss:' + b];
         drawText(ctx, beat ? '★ ' + BOSS_NAMES[b] : '☆ ???', 44, 52 + i * 18, { color: beat ? UI.sel : UI.dim });
       });
-      // стражи вне песни: показываем, только когда герой добрался до Тигровой балки
-      if (s.visited.some((id) => id.startsWith('t_'))) {
+      // стражи вне песни: каждого показываем, только когда герой добрался до его зоны (балка — t_, тайный Ашт — a_)
+      const aside = OPTIONAL_BOSSES.filter((b) => s.visited.some((id) => id.startsWith(b === 'khurshed' ? 'a_' : 't_')));
+      if (aside.length) {
         drawText(ctx, 'Вне песни', 260, 52, { color: UI.dim });
-        OPTIONAL_BOSSES.forEach((b, i) => {
+        aside.forEach((b, i) => {
           const beat = !!s.flags['boss:' + b];
           drawText(ctx, beat ? '★ ' + BOSS_NAMES[b] : '☆ ???', 260, 70 + i * 18, { color: beat ? UI.sel : UI.dim });
         });

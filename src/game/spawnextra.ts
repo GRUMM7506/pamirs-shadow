@@ -4,6 +4,8 @@ import type { Entity } from './entity';
 import type { Play } from './play';
 import { spawnBoss } from './entities/bosses';
 import './entities/bosses2';
+import { KhurshedNpc } from './entities/bosses3';
+import { Lamb, LambPen, Sheep } from './entities/flock';
 import { Fresco, Merchant, Npc } from './entities/npcs';
 import { rafikRoom } from './lore';
 
@@ -14,12 +16,20 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'npc': {
       const id = String(def.id);
       if (id === 'rafik' && rafikRoom(p.save) !== p.def.id) return null;
+      // чабан садится пить чай только после боя
+      if (id === 'khurshed') return p.save.flags['boss:khurshed'] ? new KhurshedNpc(p, def.x, def.y) : null;
       return new Npc(p, def.x, def.y, id);
     }
     case 'fresco':
       return new Fresco(p, def.x, def.y, String(def.id));
     case 'merchant':
       return new Merchant(p, def.x, def.y, typeof def.shop === 'string' ? def.shop : 'city');
+    case 'sheep':
+      return new Sheep(p, def.x, def.y);
+    case 'lamb':
+      return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
+    case 'pen':
+      return new LambPen(def.x, def.y, typeof def.w === 'number' ? def.w : 6);
     default:
       return null;
   }

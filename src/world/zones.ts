@@ -1,6 +1,6 @@
 /** Зоны мира: палитры, материалы, фоны, музыка, фишки. */
 
-export type ZoneId = 'city' | 'varzob' | 'lake' | 'ruins' | 'caves' | 'pamir' | 'hisor' | 'tugai';
+export type ZoneId = 'city' | 'varzob' | 'lake' | 'ruins' | 'caves' | 'pamir' | 'hisor' | 'tugai' | 'asht';
 
 export interface ZoneDef {
   id: ZoneId;
@@ -24,7 +24,7 @@ export interface ZoneDef {
   accent2: string;
   water: string;
   music: string;
-  weather: 'rain' | 'mist' | 'none' | 'embers' | 'snow' | 'dust' | 'fireflies';
+  weather: 'rain' | 'mist' | 'none' | 'embers' | 'snow' | 'dust' | 'fireflies' | 'petals';
   /** Цвет карты. */
   mapColor: string;
 }
@@ -183,6 +183,27 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     weather: 'fireflies',
     mapColor: '#c8d85a',
   },
+  // тайная зона: предгорья Ашта на севере — урюк цветёт, соль блестит, отары пасутся
+  asht: {
+    id: 'asht',
+    name: 'Ашт',
+    sub: 'Соль, урюк и барашки. Чужих не ждали.',
+    rock: ['#1c100c', '#3a2218', '#5c3826', '#805436', '#a8754c'],
+    top: ['#d8d890', '#8a9448', '#fff6d8'],
+    material: 'rock',
+    sky: ['#2a4a7a', '#7aa8d0', '#f4d8b0'],
+    hills: ['#6a4a3a', '#7a5a40', '#8a6a48'],
+    fog: '#ffe8d0',
+    dark: 0.06,
+    darkTint: '#140a08',
+    accent: '#ffb8cc',
+    accent2: '#fff0d0',
+    water: '#e89ab4',
+    music: 'asht',
+    weather: 'petals',
+    mapColor: '#f4e8c8',
+  },
 };
 
+/** Зоны по порядку пути. Тайного Ашта здесь нет: его не показывают ни титульный экран, ни карты картографа. */
 export const ZONE_ORDER: ZoneId[] = ['city', 'varzob', 'lake', 'ruins', 'caves', 'pamir', 'hisor', 'tugai'];

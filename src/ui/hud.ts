@@ -192,7 +192,7 @@ function drawVictory(ctx: CanvasRenderingContext2D, p: Play): void {
   drawBand(ctx, y - 18, 76, 0.95);
   drawRule(ctx, y - 6, half, '#ffd46b');
   drawRule(ctx, y + 45, half, '#ffd46b');
-  drawText(ctx, 'Страж повержен', VIEW_W / 2, y, { align: 'center', color: '#ffd46b' });
+  drawText(ctx, v.head ?? 'Страж повержен', VIEW_W / 2, y, { align: 'center', color: '#ffd46b' });
   drawText(ctx, v.title, VIEW_W / 2, y + 14, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
   ctx.globalAlpha = 1;
 }

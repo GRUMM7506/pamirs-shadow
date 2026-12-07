@@ -187,7 +187,8 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       const other = all.get(dr.to);
       const ko = other ? known(p, other.def) : null;
       // дверь в тайную комнату молчит, пока в ней не побывали
-      if (other?.def.secret && ko !== 'visited') continue;
+      // (из уже найденной тайной комнаты в соседнюю тайную — показываем: зона найдена, дальше честная разведка)
+      if (other?.def.secret && ko !== 'visited' && !(d.secret && k === 'visited')) continue;
       // неразведанный выход: из пройденной комнаты туда, где ещё не были
       const fresh = k === 'visited' && ko !== 'visited';
       if (k !== 'visited' && ko !== 'visited') {

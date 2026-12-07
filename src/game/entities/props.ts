@@ -50,6 +50,7 @@ const ZONE_PROPS: Record<ZoneId, string[]> = {
   pamir: ['cairn', 'crate', 'cairn'],
   hisor: ['urn', 'crate', 'urn'],
   tugai: ['reed', 'drygrass', 'reed', 'basket', 'reed'],
+  asht: ['drygrass', 'grass', 'drygrass', 'basket', 'jug', 'drygrass'],
 };
 
 export class Prop extends Entity {
@@ -139,7 +140,7 @@ export function placeProps(p: Play): Prop[] {
   const list = ZONE_PROPS[def.zone];
   const seed = hashStr(def.id) & 0xffff;
   // в зонах с травой предметов больше: трава — дешёвое и живое украшение
-  const density = def.zone === 'varzob' || def.zone === 'lake' || def.zone === 'ruins' || def.zone === 'tugai' ? 0.3 : 0.2;
+  const density = def.zone === 'varzob' || def.zone === 'lake' || def.zone === 'ruins' || def.zone === 'tugai' || def.zone === 'asht' ? 0.3 : 0.2;
   const free = (tx: number, ty: number): boolean => {
     const t = m.get(tx, ty);
     return t === T.EMPTY || t === T.BACKWALL;

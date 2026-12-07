@@ -137,6 +137,13 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
     if (!g.coins && !g.song) p.toastMsg('Накормили: здоровье полное', '#ff9ab8');
     sound.sfx('healed');
   }
+  if (g.heart) {
+    p.save.maxHp += 1;
+    p.heal(99);
+    p.toastMsg('+1 сердце', '#ff9ab8');
+    p.ring(x, y, 40, '#ff9ab8', 26);
+    sound.sfx('upgrade');
+  }
   if (g.song && !p.save.flags['song:' + g.song]) {
     p.save.flags['song:' + g.song] = 1;
     const n = songCount(p.save);
