@@ -1,4 +1,5 @@
 /** Финал: рассвет над Памиром, текст концовки, титры, итоги. Две версии — обычная и истинная. */
+import { markCleared } from '../game/difficulty';
 import { VIEW_H, VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
@@ -55,6 +56,8 @@ export class Ending implements Scene {
     for (let i = 0; i < 90; i++) this.stars.push({ x: Math.random() * VIEW_W, y: Math.random() * 150, s: Math.random() });
     if (!save.flags['ending:' + save.ending]) save.flags['ending:' + save.ending] = 1;
     save.flags.cleared = 1;
+    // прохождение помнит устройство, а не слот: хардкор остаётся открытым, даже если слот сотрут
+    if (slot >= 0) markCleared();
     if (slot >= 0) writeSlot(slot, save);
   }
   enter(): void {

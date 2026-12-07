@@ -133,6 +133,8 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
   // монеты
   drawSprite(ctx, 'ui_coin', 8, 31);
   drawText(ctx, String(s.coins), 17, 30, { color: '#ffe9a8' });
+  // хардкор: напоминание, что жизнь одна
+  if (p.permadeath) drawText(ctx, 'одна жизнь', 8, 42, { color: '#ff2a4a' });
   if (sc !== 1) ctx.restore();
   if (st.minimap && !p.bossActive) drawMinimap(ctx, p);
   if (st.speedrunTimer || p.rush) {

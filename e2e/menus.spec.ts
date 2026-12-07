@@ -24,6 +24,9 @@ test('меню → новая игра → пауза → сохранение �
   await page.keyboard.press('Enter'); // слот 1
   await page.waitForTimeout(200);
   await page.keyboard.press('Enter'); // «Новая игра»
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => (window as unknown as { __game: { scene: { page: string; diffSel: number } } }).__game.scene.page)).toBe('diff');
+  await page.keyboard.press('Enter'); // сложность: курсор стоит на «Нормальном»
   await page.waitForFunction(() => (window as unknown as W).__dev.state().scene === 'Play', null, { timeout: 5000 });
   expect((await page.evaluate(() => (window as unknown as W).__dev.state())).room).toBe('c_roof');
   // слот записан

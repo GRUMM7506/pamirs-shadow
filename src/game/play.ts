@@ -25,7 +25,8 @@ import { ZONES, type ZoneDef } from '../world/zones';
 import type { Entity } from './entity';
 import type { Game, Scene } from './game';
 import { Player, type Ability, type PlayerEvent, type PlayerHost } from './player';
-import { writeSlot, type SaveData } from './save';
+import { deleteSlot, writeSlot, type SaveData } from './save';
+import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
 import { fillKeys } from '../engine/input';
@@ -326,7 +327,10 @@ export class Play implements Scene, PlayerHost {
       // персонаж перебрался в другое место — тут его уже нет
       if (e.type === 'npc' && npcPlace(this.save, String(e.id))) continue;
       const ent = spawnEntity(e, this);
-      if (ent) this.ents.push(ent);
+      if (ent) {
+        this.toughen(ent);
+        this.ents.push(ent);
+      }
     }
     for (const who of MOVERS) {
       const at = npcPlace(this.save, who);
@@ -494,6 +498,7 @@ export class Play implements Scene, PlayerHost {
     if (n > 0) this.hitsTaken++;
     this.cancelFocus();
     this.hp -= n;
+    if (n >= 2 && this.hp > 0 && !this.rush) this.hintOnce('hint:heavy', 'Тяжёлый удар — два сердца. Его выдаёт красное «!!».', '#ff7aa0');
     this.hitstop = 12;
     this.flash = 6;
     this.flashColor = '#ff2a4a';
@@ -532,8 +537,10 @@ export class Play implements Scene, PlayerHost {
     p.animT = 0;
     sound.sfx('die');
     this.save.deaths++;
-    // половина монет остаётся тенью на месте гибели
-    const lost = Math.floor(this.save.coins / 2);
+    // хардкор: мир стирается сразу — закрыть вкладку во время гибели не спасёт
+    if (this.permadeath && this.slot >= 0) deleteSlot(this.slot);
+    // половина монет остаётся тенью на месте гибели (на лёгком — монеты при герое; в хардкоре возвращаться некому)
+    const lost = this.rules.keepCoins || this.permadeath ? 0 : Math.floor(this.save.coins / 2);
     if (lost > 0) {
       this.save.dropped = { room: this.def.id, x: Math.round(p.safeX), y: Math.round(p.safeY), amount: lost };
       this.save.coins -= lost;
@@ -560,10 +567,16 @@ export class Play implements Scene, PlayerHost {
     if (this.player.state === 'frozen' && this.respawnT === 0) this.player.state = 'normal';
   }
 
+  /** Сколько кадров длится вдох света. Пиала Чашмы лечит три сердца, но пить её дольше. */
+  focusFrames(): number {
+    const base = amuletOn(this, 'quick') ? 44 : 54;
+    return amuletOn(this, 'bowl') ? Math.round(base * 1.6) : base;
+  }
+
   /** Вдох света: держишь кнопку на земле — один заряд света становится сердцем. */
   private updateFocus(): void {
     const p = this.player;
-    const FOCUS = amuletOn(this, 'quick') ? 44 : 54;
+    const FOCUS = this.focusFrames();
     const want = this.input.down('heal');
     if (this.focusT > 0) {
       if (!want || p.state !== 'frozen' || this.deathT > 0) {
@@ -581,7 +594,7 @@ export class Play implements Scene, PlayerHost {
         this.parts.spawn(p.cx + Math.cos(a) * r, p.cy + Math.sin(a) * r, -Math.cos(a) * sp, -Math.sin(a) * sp, 16, this.focusT > FOCUS * 0.6 ? '#ffffff' : '#ffd46b', this.focusT % 6 === 0 ? 2 : 1, 0, PK.GLOW, 1);
       }
       if (this.focusT >= FOCUS) {
-        this.heal(1);
+        this.heal(amuletOn(this, 'bowl') ? 3 : 1);
         this.light = Math.max(0, Math.round(this.light * 100) / 100);
         sound.sfx('healed');
         this.flash = 4;
@@ -791,7 +804,7 @@ export class Play implements Scene, PlayerHost {
   private renderFocus(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
     if (this.focusT <= 0) return;
     const p = this.player;
-    const FOCUS = amuletOn(this, 'quick') ? 44 : 54;
+    const FOCUS = this.focusFrames();
     const k = Math.min(1, this.focusT / FOCUS);
     const x = Math.round(p.cx - camX);
     const y = Math.round(p.cy - camY) - 1;
@@ -1044,7 +1057,8 @@ export class Play implements Scene, PlayerHost {
       this.deathT++;
       p.animT++;
       if (this.deathT === 70) {
-        this.game.fadeTo(30, () => this.respawnAtSave());
+        if (this.permadeath) this.game.fadeTo(50, () => this.endRun());
+        else this.game.fadeTo(30, () => this.respawnAtSave());
       }
       this.parts.update();
       return;
@@ -1113,7 +1127,7 @@ export class Play implements Scene, PlayerHost {
       if (e.dead) continue;
       if (overlapXYWH(p.x, p.y, p.body.w, p.body.h, e.x, e.y, e.w, e.h)) {
         e.onTouch(this);
-        if (e.touchDamage > 0) this.damage(e.touchDamage, e.cx);
+        if (e.touchDamage > 0) this.damage(e.touchHit(this), e.cx);
       }
       if (this.lighting && Math.hypot(e.cx - p.cx, e.cy - p.cy) < this.lightRadius()) e.onLit(this);
     }
@@ -1224,6 +1238,30 @@ export class Play implements Scene, PlayerHost {
         if (v.chance(0.035)) this.parts.spawn(cx + v.range(-40, VIEW_W + 40), cy - 6, v.range(-0.5, 0.1) + wind, v.range(0.35, 0.8), 420, v.chance(0.5) ? '#e8a84a' : '#c8643a', 2, 0, PK.LEAF, 1);
         break;
     }
+  }
+
+  /** На сложном обычные враги крепче (стражи считают своё здоровье сами). */
+  private toughen(e: Entity): void {
+    const k = this.rules.enemyHp;
+    if (k === 1 || !e.enemy || 'bossId' in e) return;
+    const m = e as Entity & { hp?: number; maxHp?: number };
+    if (typeof m.hp !== 'number' || typeof m.maxHp !== 'number') return;
+    m.hp = m.maxHp = Math.ceil(m.maxHp * k);
+  }
+
+  /** Правила сложности этого прохождения. */
+  get rules(): Rules {
+    return rulesOf(this.save);
+  }
+  /** Хардкор: гибель стирает сохранение. В «Бое со стражами» жизнь и так одна. */
+  get permadeath(): boolean {
+    return this.rules.permadeath && !this.rush;
+  }
+
+  /** Хардкор, герой погиб: мир стирается, остаётся только итог пути. */
+  endRun(): void {
+    if (this.slot >= 0) deleteSlot(this.slot);
+    void import('../ui/gameover').then((m) => this.game.setScene(new m.GameOver(this.game, this.save, this.def.id)));
   }
 
   respawnAtSave(): void {

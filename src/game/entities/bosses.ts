@@ -3,6 +3,7 @@
  * 2–3 фазы, читаемые телеграфы (вспышка + «!» + звук), своя музыка.
  */
 import { TILE } from '../../config';
+import { bossHpMul, bossPhases, bossTempo } from '../difficulty';
 import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
 import { rgba } from '../../gfx/canvas';
@@ -390,6 +391,11 @@ export abstract class Boss extends Enemy {
   private pressT = 0;
   /** Замах отпора: > 0 — страж закрыт и вот-вот ударит вокруг себя. */
   retortT = 0;
+  /** Темп боя (от сложности): 1 — как задумано, больше — время стража идёт быстрее. */
+  tempo = 1;
+  private tempoAcc = 0;
+  /** Приёмы-«тяжёлые удары»: касание стража в этих состояниях снимает два сердца (кроме лёгкой сложности). */
+  protected heavyStates: readonly number[] = [];
 
   constructor(p: Play, tx: number, ty: number, w: number, h: number, hp: number) {
     super(p, tx, ty, w, h, hp);
@@ -406,7 +412,10 @@ export abstract class Boss extends Enemy {
   hitsAtWake = 0;
   wake(p: Play): void {
     this.awake = true;
-    this.hp = this.maxHp = Math.round(this.maxHp * (BOSS_HP[this.bossId] ?? 1));
+    const rules = p.rules;
+    this.hp = this.maxHp = Math.round(this.maxHp * (BOSS_HP[this.bossId] ?? 1) * bossHpMul(rules, this.bossId));
+    this.tempo = bossTempo(rules, this.bossId);
+    this.phases = bossPhases(rules, this.bossId) ?? this.phases;
     this.hitsAtWake = p.hitsTaken;
     this.introT = 150;
     p.bossActive = this;
@@ -470,6 +479,26 @@ export abstract class Boss extends Enemy {
     }
     this.pressure(p);
     this.fight(p);
+    // темп: время стража идёт быстрее — раз в несколько кадров он делает лишний шаг боя
+    this.tempoAcc += this.tempo - 1;
+    if (this.tempoAcc >= 1) {
+      this.tempoAcc -= 1;
+      this.stateT++;
+      if (this.windup > 1) this.windup--;
+      this.fight(p);
+    }
+  }
+
+  /** Сейчас идёт тяжёлый удар (замах уже кончился). */
+  get heavyNow(): boolean {
+    return this.windup === 0 && this.dyingT === 0 && this.heavyStates.includes(this.state);
+  }
+  /** Урон приёма, который задуман тяжёлым: два сердца, на лёгкой сложности — одно. */
+  hit(p: Play): number {
+    return p.rules.heavy ? 2 : 1;
+  }
+  override touchHit(p: Play): number {
+    return this.touchDamage > 0 && this.heavyNow ? this.touchDamage * this.hit(p) : this.touchDamage;
   }
 
   /** Напор остывает; созревший отпор бьёт вокруг стража. */
@@ -531,7 +560,7 @@ export abstract class Boss extends Enemy {
       // удары в упор копят напор; луч издалека — нет: он и так стоит света
       this.press += dmg >= 3 ? 2 : 1;
       this.pressT = 75;
-      if (this.press >= PRESS_LIMIT[this.phase - 1]!) {
+      if (this.press >= Math.max(2, PRESS_LIMIT[this.phase - 1]! + p.rules.press)) {
         this.press = 0;
         this.retortT = RETORT_TELL;
         sound.sfx('windup', 1.7, 0.9);
@@ -606,6 +635,17 @@ export abstract class Boss extends Enemy {
   /** Метка «!» над головой во время телеграфа. */
   bang(ctx: CanvasRenderingContext2D, x: number, y: number): void {
     if (this.windup > 0 && this.windup % 10 < 6) {
+      if (this.heavyStates.includes(this.state)) {
+        // тяжёлый удар: красное «!!» — два сердца
+        ctx.fillStyle = '#05020a';
+        ctx.fillRect(x - 6, y - 13, 13, 15);
+        ctx.fillStyle = '#ff2a4a';
+        for (const ox of [-4, 2]) {
+          ctx.fillRect(x + ox, y - 12, 3, 8);
+          ctx.fillRect(x + ox, y - 2, 3, 3);
+        }
+        return;
+      }
       ctx.fillStyle = this.color;
       ctx.fillRect(x - 1, y - 10, 3, 6);
       ctx.fillRect(x - 1, y - 2, 3, 2);
@@ -688,6 +728,7 @@ const GRID_GAP = 52;
 // 1. Аждаҳо из вывесок — неоновый змей из букв. Бить в голову.
 export class Serpent extends Boss {
   readonly bossId = 'serpent';
+  protected override heavyStates: readonly number[] = [1, 2];
   readonly title = 'Аждаҳо из вывесок';
   readonly sub = 'Неон, который научился кусаться';
   override readonly color = '#ff3d8b';
@@ -733,7 +774,7 @@ export class Serpent extends Boss {
         this.tx = cx + Math.sin(t) * (p.map.pw / 2 - 70);
         this.ty = 105 + Math.sin(t * 2) * 50;
         this.steer(this.tx, this.ty, sp * 1.4);
-        if (this.stateT > 150 - this.phase * 20) {
+        if (this.stateT > 150 - this.phase * 20 - (p.rules.fierce ? 30 : 0)) {
           // каждый третий заход — решётка вместо тарана (и никогда два раза подряд)
           if (!this.gridLast && p.rng.chance(this.phase === 1 ? 0.3 : 0.42)) {
             this.gridLast = true;
@@ -791,7 +832,7 @@ export class Serpent extends Boss {
             this.y -= this.vy2 * 2;
           }
           // искры из букв
-          if (this.phase >= 2) for (let i = 0; i < 6; i++) p.ents.push(new BossShot(this.cx, this.cy, Math.cos((i / 6) * Math.PI * 2) * 2.2, Math.sin((i / 6) * Math.PI * 2) * 2.2, this.color, 3));
+          if (this.phase >= 2 || p.rules.fierce) for (let i = 0; i < 6; i++) p.ents.push(new BossShot(this.cx, this.cy, Math.cos((i / 6) * Math.PI * 2) * 2.2, Math.sin((i / 6) * Math.PI * 2) * 2.2, this.color, 3));
           // врезался — оглушён: окно для ударов
           if (hit) this.setState(4);
           else this.setState(this.phase === 3 ? 3 : 0);
@@ -813,7 +854,7 @@ export class Serpent extends Boss {
         this.vx2 = 0;
         this.vy2 = 0;
         if (this.stateT % 8 === 0) p.parts.spawn(this.cx + p.rng.range(-8, 8), this.cy - 6, p.rng.range(-0.6, 0.6), -1, 25, '#ffd23f', 1, 0.05);
-        if (this.stateT > 70 - this.phase * 10) this.setState(this.phase === 3 ? 3 : 0);
+        if (this.stateT > 70 - this.phase * 10 - (p.rules.fierce ? 12 : 0)) this.setState(this.phase === 3 ? 3 : 0);
         break;
     }
     this.pushTrail();
@@ -911,6 +952,7 @@ export class Serpent extends Boss {
 // 2. Дев моста — рогатый великан: удар-волна, валуны, рывок.
 export class Dev extends Boss {
   readonly bossId = 'dev';
+  protected override heavyStates: readonly number[] = [1, 3];
   readonly title = 'Дев моста';
   readonly sub = 'Берёт плату камнями';
   override readonly color = '#ff8a3d';
@@ -918,6 +960,10 @@ export class Dev extends Boss {
   private rolled = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 30, 40, 46);
+  }
+  /** Сколько валунов в броске: по одному на фазу, на «нормальном» и выше — на один больше. */
+  private rocks(p: Play): number {
+    return this.phase + (p.rules.fierce ? 1 : 0);
   }
   override fight(p: Play): void {
     const pl = p.player;
@@ -938,7 +984,7 @@ export class Dev extends Boss {
           } else if (Math.abs(dx) < 90 && r < 0.5) {
             this.setState(1);
             this.tell(36, 0.6);
-          } else if (r < 0.75 || this.phase === 1) {
+          } else if (r < 0.75 || (this.phase === 1 && !p.rules.fierce)) {
             this.setState(2);
             this.tell(30, 0.8);
           } else {
@@ -958,19 +1004,19 @@ export class Dev extends Boss {
           p.shake(7, 24);
           sound.sfx('slam', 0.7);
           for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 16 - 5, this.y + this.h, s, 2.4 + this.phase * 0.3, this.color));
-          if (this.phase === 3) p.ents.push(new FallingRock(pl.cx - 8, 0));
+          if (this.phase >= (p.rules.fierce ? 2 : 3)) p.ents.push(new FallingRock(pl.cx - 8, 0));
           this.setState(4);
         }
         break;
       case 2:
         // бросает валуны навесом
-        if (this.stateT >= 30 && this.stateT < 30 + this.phase * 12 && (this.stateT - 30) % 12 === 0) {
+        if (this.stateT >= 30 && this.stateT < 30 + this.rocks(p) * 12 && (this.stateT - 30) % 12 === 0) {
           const t = 50;
           const vx = (pl.cx - this.cx) / t;
           p.ents.push(new BossShot(this.cx, this.y + 4, vx + p.rng.range(-0.3, 0.3), -5.2, '#c08a5a', 6, 0.2));
           sound.sfx('swing', 0.6);
         }
-        if (this.stateT > 30 + this.phase * 12 + 10) this.setState(4);
+        if (this.stateT > 30 + this.rocks(p) * 12 + 10) this.setState(4);
         break;
       case 3:
         // рывок через арену
@@ -988,7 +1034,7 @@ export class Dev extends Boss {
         }
         break;
       case 4:
-        if (this.stateT > 40) this.setState(0);
+        if (this.stateT > (p.rules.fierce ? 26 : 40)) this.setState(0);
         break;
       case 5:
         // катит валуны по мосту: под высоким отскоком пробежать, низкий перепрыгнуть
@@ -1051,6 +1097,7 @@ export const SWIRL_BITE = 34;
 // 3. Наҳанг — озёрное чудище: таран, пузыри, рыбья свита.
 export class Nahang extends Boss {
   readonly bossId = 'nahang';
+  protected override heavyStates: readonly number[] = [1];
   readonly title = 'Наҳанг';
   readonly sub = 'Хозяин холодной глубины';
   override readonly color = '#5ef0e0';
@@ -1080,7 +1127,7 @@ export class Nahang extends Boss {
         this.vy2 += ((ty - this.y) * 0.05 - this.vy2) * 0.12;
         this.move(p, this.vx2, this.vy2);
         this.facing = this.vx2 > 0 ? 1 : -1;
-        if (this.stateT > 110 - this.phase * 15) {
+        if (this.stateT > 110 - this.phase * 15 - (p.rules.fierce ? 20 : 0)) {
           if (!this.swirled && p.rng.chance(0.3)) {
             this.swirled = true;
             this.setState(4);
@@ -1121,7 +1168,7 @@ export class Nahang extends Boss {
           p.ring(mx, this.cy, 46, '#ffffff', 16);
           p.shake(5, 12);
           sound.sfx('slam', 0.9, 0.8);
-          if (this.reach(pl.cx, pl.cy) < SWIRL_BITE) p.damage(1, this.cx);
+          if (this.reach(pl.cx, pl.cy) < SWIRL_BITE) p.damage(this.hit(p), this.cx);
         }
         if (this.stateT > SWIRL_END + 20) this.setState(3);
         break;
@@ -1141,7 +1188,7 @@ export class Nahang extends Boss {
       case 2:
         // пузыри-снаряды веером
         if (this.stateT === 30) {
-          const n = 3 + this.phase * 2;
+          const n = 3 + this.phase * 2 + (p.rules.fierce ? 2 : 0);
           for (let i = 0; i < n; i++) {
             const a = Math.atan2(pl.cy - this.cy, pl.cx - this.cx) + (i - (n - 1) / 2) * 0.22;
             p.ents.push(new BossShot(this.cx + this.facing * 18, this.cy, Math.cos(a) * 1.8, Math.sin(a) * 1.8, '#bff8ff', 4, -0.004, true));
@@ -1153,7 +1200,7 @@ export class Nahang extends Boss {
       case 3:
         this.vx2 *= 0.9;
         this.move(p, this.vx2, 0);
-        if (this.stateT > 45) this.setState(0);
+        if (this.stateT > (p.rules.fierce ? 30 : 45)) this.setState(0);
         break;
     }
   }
@@ -1267,6 +1314,7 @@ export const GAZE_TELL = 38;
 // 4. Бронзовый страж — уязвим, только когда сердце освещено чирогом.
 export class Bronze extends Boss {
   readonly bossId = 'bronze';
+  protected override heavyStates: readonly number[] = [1, 3];
   readonly title = 'Бронзовый страж';
   readonly sub = 'Его сердце видно только в свете';
   override readonly color = '#ffb03d';
@@ -1320,7 +1368,7 @@ export class Bronze extends Boss {
         if (this.stateT >= 38 && this.stateT < 48) {
           const bx = this.facing > 0 ? this.x + this.w : this.x - 44;
           const by = this.y + 20;
-          if (pl.x < bx + 44 && pl.x + pl.body.w > bx && pl.y < by + 16 && pl.y + pl.body.h > by) p.damage(1, this.cx);
+          if (pl.x < bx + 44 && pl.x + pl.body.w > bx && pl.y < by + 16 && pl.y + pl.body.h > by) p.damage(this.hit(p), this.cx);
         }
         if (this.stateT > 70) this.setState(0);
         break;
@@ -1397,6 +1445,7 @@ export class Bronze extends Boss {
 // 5. Сердце тьмы — видно только в свете; телепорт, щупальца из пола.
 export class DarkHeart extends Boss {
   readonly bossId = 'dark';
+  protected override heavyStates: readonly number[] = [3];
   readonly title = 'Сердце тьмы';
   readonly sub = 'То, что живёт там, где нет света';
   override readonly color = '#a88cff';
@@ -1542,6 +1591,7 @@ export class DarkHeart extends Boss {
 // 6. Дух барса — прыжки-атаки, ледяные иглы, двойники.
 export class Leopard extends Boss {
   readonly bossId = 'leopard';
+  protected override heavyStates: readonly number[] = [1];
   readonly title = 'Дух барса';
   readonly sub = 'Снег помнит его следы';
   override readonly color = '#9ae8ff';
@@ -1797,6 +1847,10 @@ export class GiantHand extends Entity {
     this.z = 3;
     this.touchDamage = 0;
   }
+  /** Ладонь Тени — тяжёлый удар. */
+  override touchHit(p: Play): number {
+    return this.touchDamage * (p.rules.heavy ? 2 : 1);
+  }
   override update(p: Play): void {
     this.life++;
     const T0 = this.tell;
@@ -1862,6 +1916,7 @@ export class GiantHand extends Entity {
 // 7. Тень Памира — тёмный двойник героя с его же умениями.
 export class Shadow extends Boss {
   readonly bossId = 'shadow';
+  protected override heavyStates: readonly number[] = [2];
   readonly title = 'Тень Памира';
   readonly sub = 'Всё, что ты взял, она взяла тоже';
   override readonly color = '#ff3d8b';

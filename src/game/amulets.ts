@@ -23,6 +23,7 @@ export const AMULETS: AmuletDef[] = [
   { id: 'pomegranate', name: 'Зерно граната', desc: '+1 сердце, пока надето.', cost: 150, slots: 2, color: '#ff2a4a' },
   { id: 'updash', name: 'Восходящий поток', desc: 'Вверх + рывок — рывок вверх. Один до приземления.', cost: 170, slots: 2, color: '#bff8ff' },
   { id: 'purse', name: 'Кошель чабана', desc: 'Враги роняют в полтора раза больше монет.', cost: 90, slots: 1, color: '#e8c060' },
+  { id: 'bowl', name: 'Пиала Чашмы', desc: 'Вдох света лечит три сердца, но пить дольше.', cost: 220, slots: 3, color: '#8ae8d8' },
   { id: 'sense', name: 'Чуткий фитиль', desc: 'Рядом с тайником лампа искрит и звенит.', cost: 80, slots: 1, color: '#7dffb0' },
 ];
 
@@ -41,7 +42,7 @@ export interface ShopDef {
   /** id персонажа-продавца в lore.NPCS (портрет и имя). */
   keeper: string;
   title: string;
-  /** id амулетов и 'slot0' / 'slot1' (шнурки — ячейки). */
+  /** id амулетов и 'slot0' … 'slot3' (шнурки — ячейки). */
   stock: string[];
   greet: string[];
   sold: string;
@@ -67,8 +68,8 @@ export const SHOPS: Record<string, ShopDef> = {
   lake: {
     keeper: 'm_lake',
     title: 'Лодка Саодат',
-    stock: ['shell', 'lens', 'purse'],
-    greet: ['Товар сухой. Лодка — не очень.', 'Мирзо — мой брат. Цены у нас семейные: высокие.', 'Бери раковину. Озеро своих не бьёт.'],
+    stock: ['shell', 'lens', 'purse', 'bowl', 'slot2'],
+    greet: ['Товар сухой. Лодка — не очень.', 'Мирзо — мой брат. Цены у нас семейные: высокие.', 'Бери раковину. Озеро своих не бьёт.', 'Пиала из родника Чашмы. Пьёшь долго — зато до дна.'],
     sold: 'Уже твоё. Я считаю хорошо.',
     poor: 'Не хватает. Рыба в долг не клюёт.',
     thanks: 'Носи. Надеть — у любого самовара.',
@@ -89,7 +90,7 @@ export const SHOPS: Record<string, ShopDef> = {
   pamir: {
     keeper: 'm_pamir',
     title: 'Караван Гулбек',
-    stock: ['updash', 'pomegranate', 'anchor'],
+    stock: ['updash', 'pomegranate', 'anchor', 'slot3'],
     greet: ['Яки дошли. Значит, и товар дошёл.', 'Наверху ветер сам поднимает. Я его в амулет зашила.', 'Гранат с того берега Пянджа. Одно зерно — одно сердце.'],
     sold: 'У тебя уже есть. Як запомнил.',
     poor: 'Мало. На Памире всё дорого, даже воздух.',

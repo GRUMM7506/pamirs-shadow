@@ -39,6 +39,8 @@ export interface SaveData {
   splits: Record<string, number>;
   ngPlus: number;
   ending: string | null;
+  /** Сложность: выбирается при новой игре. Старые сохранения — «нормальный». */
+  difficulty: 'easy' | 'normal' | 'hard' | 'hardcore';
 }
 
 export function newSave(): SaveData {
@@ -65,6 +67,7 @@ export function newSave(): SaveData {
     splits: {},
     ngPlus: 0,
     ending: null,
+    difficulty: 'normal',
   };
 }
 
@@ -97,6 +100,7 @@ export function migrate(raw: unknown): SaveData {
   };
   (['abilities', 'visited', 'collected', 'bosses', 'amulets', 'equipped', 'frescoes'] as const).forEach(arr);
   if (typeof out.flags !== 'object' || out.flags === null) out.flags = {};
+  if (!['easy', 'normal', 'hard', 'hardcore'].includes(out.difficulty as string)) out.difficulty = 'normal';
   out = { ...out };
   return out as unknown as SaveData;
 }

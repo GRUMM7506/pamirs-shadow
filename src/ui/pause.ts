@@ -171,6 +171,7 @@ export class PauseMenu implements Modal {
         if (s.ngPlus > 0) drawText(ctx, `Новая игра+${s.ngPlus}`, rx + 186, y + 12, { color: UI.teal, align: 'right' });
         drawText(ctx, `${t('Пройдено')}: ${completion(s)}%`, rx + 14, y + 24);
         drawText(ctx, `Монеты: ${s.coins}`, rx + 14, y + 36, { color: '#ffe9a8' });
+        drawText(ctx, p.rules.name, rx + 186, y + 36, { color: p.rules.color, align: 'right' });
         drawText(ctx, `Стражи: ${BOSS_IDS.filter((b) => s.flags['boss:' + b]).length} из 7`, rx + 14, y + 48);
         drawText(ctx, `Фрески: ${s.frescoes.length} из 9 · Песня: ${songCount(s)} из ${SONG.length}`, rx + 14, y + 60);
         drawText(ctx, `Тайники: ${secretsFound(s).join(' из ')} · Падений: ${s.deaths}`, rx + 14, y + 72, { color: UI.dim });

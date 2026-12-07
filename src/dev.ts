@@ -4,7 +4,7 @@ import { TILE } from './config';
 import { T } from './engine/tilemap';
 import type { Game } from './game/game';
 import { Play } from './game/play';
-import { newSave } from './game/save';
+import { newSave, type SaveData } from './game/save';
 import { workStats, type Loop } from './engine/loop';
 import { BossBot, RouteBot, stateHash } from './bot';
 import { arenaEntry } from './ui/bossrush';
@@ -50,11 +50,21 @@ export interface BotResult {
   trace?: string[];
 }
 
+/**
+ * Сохранение для бота: лёгкая сложность — стражи ровно такие, как до уровней сложности.
+ * Бот проверяет, что сюжет проходим от начала до конца, а не баланс «нормального» и выше.
+ */
+function botSave(): SaveData {
+  const s = newSave();
+  s.difficulty = 'easy';
+  return s;
+}
+
 /** Сценарии бота: стартовое состояние, контроллер, условие успеха. */
 const SCENARIOS: Record<string, { setup(game: Game): Play; ctl(): { step(p: Play): number }; done(p: Play): boolean }> = {
   zone1: {
     setup(game) {
-      const p = new Play(game, newSave(), -1);
+      const p = new Play(game, botSave(), -1);
       game.setScene(p);
       return p;
     },
@@ -68,7 +78,7 @@ const SCENARIOS: Record<string, { setup(game: Game): Play; ctl(): { step(p: Play
   },
   boss1: {
     setup(game) {
-      const s = newSave();
+      const s = botSave();
       s.abilities = ['dash'];
       s.maxHp = 10;
       const p = new Play(game, s, -1);
@@ -87,7 +97,7 @@ function bossScenario(kind: string): (typeof SCENARIOS)[string] {
   const def = getRoom(room)!;
   return {
     setup(game) {
-      const s = newSave();
+      const s = botSave();
       s.abilities = (ab ? ab.split(',') : []) as Ability[];
       s.maxHp = Number(hp) || 5;
       const p = new Play(game, s, -1);
@@ -406,7 +416,7 @@ ${e.stack ?? ''}` : String(e);
     },
     async story(slot = 0) {
       const out: StoryStep[] = [];
-      const s = newSave();
+      const s = botSave();
       game.setScene(new Play(game, s, slot));
       const inp = game.input;
       const yieldNow = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -528,9 +538,12 @@ ${e.stack ?? ''}` : String(e);
   return api;
 }
 
-/** Применить параметры адресной строки: ?room=id&tx=&ty=&ab=dash,wall|all */
+/** Применить параметры адресной строки: ?room=id&tx=&ty=&ab=dash,wall|all&diff=easy|normal|hard|hardcore */
 export function applyQuery(api: DevApi): void {
   const q = new URLSearchParams(location.search);
+  const diff = q.get('diff');
+  const sv = (api.play() as { save: SaveData } | null)?.save;
+  if (sv && (diff === 'easy' || diff === 'normal' || diff === 'hard' || diff === 'hardcore')) sv.difficulty = diff;
   const ab = q.get('ab');
   if (ab) api.give(...ab.split(','));
   const room = q.get('room');

@@ -71,6 +71,7 @@ export class Piglet extends Entity {
 // 8. Секач — хозяин кабаньей тропы.
 export class Boar extends Boss {
   readonly bossId = 'boar';
+  protected override heavyStates: readonly number[] = [1];
   readonly title = 'Секач';
   readonly sub = 'Тропа одна. И она его';
   override readonly color = '#e8a04a';
@@ -245,6 +246,7 @@ export class Boar extends Boss {
 // 9. Албасты — хозяйка камышей.
 export class Albasty extends Boss {
   readonly bossId = 'albasty';
+  protected override heavyStates: readonly number[] = [1];
   readonly title = 'Албасты';
   readonly sub = 'Хозяйка камышей';
   override readonly color = '#b8f060';

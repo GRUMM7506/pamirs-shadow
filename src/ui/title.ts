@@ -12,6 +12,7 @@ import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
 import { deleteSlot, exportSave, importSave, loadSlot, newSave, SLOTS, storage, writeSlot, type SaveData } from '../game/save';
 import { completion, formatTime } from '../game/completion';
+import { DIFFICULTIES, hardcoreUnlocked, RULES, type Difficulty } from '../game/difficulty';
 import { getRoom } from '../world/world';
 import { ZONE_ORDER, ZONES } from '../world/zones';
 import { drawFrame, drawItem, navigate, UI } from './frame';
@@ -35,7 +36,7 @@ export function startGame(game: Game, save: SaveData, slot: number): void {
   game.setScene(new Play(game, save, slot), 40);
 }
 
-type Page = 'press' | 'main' | 'slots' | 'slot' | 'confirm' | 'settings' | 'credits' | 'install';
+type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'confirm' | 'settings' | 'credits' | 'install';
 
 export class Title implements Scene {
   readonly id = 'Title';
@@ -44,6 +45,10 @@ export class Title implements Scene {
   sel = 0;
   slotSel = 0;
   slotMenuSel = 0;
+  /** Выбор сложности для новой игры. */
+  diffSel = 1;
+  /** Сохранение, которое ждёт выбора сложности (новая игра или NG+). */
+  private pending: SaveData | null = null;
   settings: SettingsPanel | null = null;
   slots: (SaveData | null)[] = [];
   msg = '';
@@ -147,6 +152,25 @@ export class Title implements Scene {
         else if (back) this.page = 'slots';
         break;
       }
+      case 'diff': {
+        this.diffSel = this.nav(this.diffSel, DIFFICULTIES.length);
+        if (ok) {
+          const d = DIFFICULTIES[this.diffSel]!;
+          if (d === 'hardcore' && !hardcoreUnlocked(this.slots)) {
+            sound.sfx('deny');
+            this.say('Хардкор откроется после первого прохождения.');
+          } else if (this.pending) {
+            sound.sfx('menu');
+            this.pending.difficulty = d;
+            startGame(this.game, this.pending, this.slotSel);
+            this.pending = null;
+          }
+        } else if (back) {
+          this.page = 'slot';
+          this.pending = null;
+        }
+        break;
+      }
       case 'confirm':
         this.slotMenuSel = this.nav(this.slotMenuSel, 2);
         if (ok) {
@@ -235,13 +259,19 @@ export class Title implements Scene {
       }
     }
   }
+  /** Перед новой игрой — экран сложности; курсор на предложенной. */
+  pickDifficulty(save: SaveData, suggest: Difficulty): void {
+    this.pending = save;
+    this.diffSel = Math.max(0, DIFFICULTIES.indexOf(suggest));
+    this.page = 'diff';
+  }
   slotPick(it: string): void {
     sound.sfx('menu');
     const i = this.slotSel;
     const s = this.slots[i];
     switch (it) {
       case 'Новая игра':
-        startGame(this.game, newSave(), i);
+        this.pickDifficulty(newSave(), 'normal');
         break;
       case 'Играть':
         if (s) startGame(this.game, s, i);
@@ -254,7 +284,7 @@ export class Title implements Scene {
         n.slotsMax = s.slotsMax;
         n.frescoes = [];
         n.flags = { cleared: 1 };
-        startGame(this.game, n, i);
+        this.pickDifficulty(n, s.difficulty);
         break;
       }
       case 'Экспорт':
@@ -334,6 +364,9 @@ export class Title implements Scene {
       case 'confirm':
         this.renderSlots(ctx);
         break;
+      case 'diff':
+        this.renderDiff(ctx);
+        break;
       case 'settings':
         this.settings!.render(ctx);
         break;
@@ -363,6 +396,21 @@ export class Title implements Scene {
       ctx.globalAlpha = 1;
     }
     drawText(ctx, BUILD, 6, VIEW_H - 12, { color: '#4a3e5a', shadow: null });
+  }
+  renderDiff(ctx: CanvasRenderingContext2D): void {
+    const open = hardcoreUnlocked(this.slots);
+    drawFrame(ctx, 60, 38, VIEW_W - 120, 212, t('Сложность'));
+    DIFFICULTIES.forEach((d, i) => {
+      const r = RULES[d];
+      const locked = d === 'hardcore' && !open;
+      const y = 60 + i * 40;
+      drawItem(ctx, locked ? `${r.name} — закрыто` : r.name, 96, y, i === this.diffSel, locked);
+      ctx.fillStyle = locked ? '#3a2e4a' : r.color;
+      ctx.fillRect(80, y + 2, 5, 5);
+      const lines = locked ? ['Откроется после первого прохождения игры.'] : r.desc;
+      lines.forEach((l, k) => drawText(ctx, l, 96, y + 12 + k * 10, { color: i === this.diffSel ? UI.text : UI.dim }));
+    });
+    drawText(ctx, t('Сложность выбирается один раз — на всё прохождение.'), VIEW_W / 2, 226, { align: 'center', color: UI.teal });
   }
   renderSlots(ctx: CanvasRenderingContext2D): void {
     const w = 128;
@@ -399,6 +447,7 @@ export class Title implements Scene {
       }
       if (s.ngPlus > 0) drawText(ctx, `NG+${s.ngPlus}`, x + w - 10, y + 96, { align: 'right', color: UI.teal });
       if (s.flags.cleared) drawText(ctx, '★', x + 10, y + 96, { color: UI.sel });
+      drawText(ctx, RULES[s.difficulty].name, x + w / 2, y + 106, { align: 'center', color: RULES[s.difficulty].color });
     }
     if (this.page === 'slot') {
       const items = this.slotItems();

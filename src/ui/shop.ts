@@ -19,6 +19,9 @@ interface Ware {
   buy: (p: Play) => void;
 }
 
+/** Шнурки-ячейки: по одному в каждой лавке, каждый следующий дороже. */
+const SLOT_NAMES = ['Шёлковый шнурок', 'Золотой шнурок', 'Бирюзовый шнурок', 'Шнурок из ячьей шерсти'];
+
 export function wares(shop = 'city'): Ware[] {
   const out: Ware[] = [];
   for (const id of SHOPS[shop]!.stock) {
@@ -36,10 +39,10 @@ export function wares(shop = 'city'): Ware[] {
         },
       });
     } else {
-      const i = id === 'slot0' ? 0 : 1;
+      const i = Number(id.slice(4)) || 0;
       out.push({
         id: 'slot' + i,
-        name: i === 0 ? 'Шёлковый шнурок' : 'Золотой шнурок',
+        name: SLOT_NAMES[i] ?? 'Шнурок',
         desc: 'Ещё одна ячейка для амулетов.',
         cost: 140 + i * 120,
         color: '#ffd46b',

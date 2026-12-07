@@ -311,6 +311,10 @@ const SHOTS: Shot[] = [
   { name: '86_hint_long', query: 'room=c_roof', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()"), wait(p, 500)) },
   { name: '87_hint_hearts', query: 'room=c_roof&ab=all', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.save.maxHp = 14; p.hp = 14; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()"), wait(p, 500)) },
   { name: '88_sign_edge', query: 'room=a_orchard&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_orchard', 5, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  // 2.5: выбор сложности, тяжёлый удар, конец пути в хардкоре
+  { name: '89_difficulty', query: '', run: async (p) => (await p.evaluate("(() => { const t = __game.scene; t.page = 'slots'; t.slotSel = 0; t.pickDifficulty({ ...__dev.play?.()?.save, difficulty: 'normal' }, 'normal'); })()"), wait(p, 400)) },
+  { name: '90_heavy_tell', query: 'room=a_fold&ab=all', run: async (p) => (await p.evaluate("(() => { __loop.stop(); __dev.tp('a_fold', 54, 14); const p = __dev.play(); p.save.maxHp = 9; p.hp = 9; p.banner = null; const st = (k, n) => __dev.drive([[k, n]]); for (let i = 0; i < 400 && !p.bossActive; i++) st('left', 1); st('', 170); const b = p.bossActive; for (let i = 0; i < 200 && Math.abs(b.cx - p.player.cx) > 170; i++) { b.setState(0); st('left', 1); } b.begin(4); st('', 14); __game.render(1); })()"), wait(p, 100)) },
+  { name: '91_gameover', query: 'room=c_roof&diff=hardcore', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.save.time = 60 * 60 * 47; p.save.bosses = ['serpent', 'dev']; p.endRun(); })()"), wait(p, 3500)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 

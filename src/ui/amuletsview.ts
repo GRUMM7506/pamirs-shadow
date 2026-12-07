@@ -46,11 +46,13 @@ export class AmuletView implements Modal {
       ctx.fillStyle = i < used ? UI.sel : '#3a2e4a';
       ctx.fillRect(60 + i * 10, 40, 7, 7);
     }
+    // длинный список сжимается, чтобы уместиться в рамку
+    const step = owned.length > 13 ? 12 : 14;
     owned.forEach((a, i) => {
       const on = p.save.equipped.includes(a.id);
       ctx.fillStyle = a.color;
-      ctx.fillRect(62, 60 + i * 14, 6, 6);
-      drawItem(ctx, `${on ? '● ' : ''}${a.name} (${a.slots})`, 76, 58 + i * 14, i === this.sel);
+      ctx.fillRect(62, 60 + i * step, 6, 6);
+      drawItem(ctx, `${on ? '● ' : ''}${a.name} (${a.slots})`, 76, 58 + i * step, i === this.sel);
     });
     const a = owned[this.sel];
     if (a) {

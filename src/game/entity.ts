@@ -31,6 +31,11 @@ export abstract class Entity {
     return this.y + this.h / 2;
   }
 
+  /** Сколько сердец снимает касание прямо сейчас (у стражей тяжёлый удар — два). */
+  touchHit(_p: Play): number {
+    return this.touchDamage;
+  }
+
   update(_p: Play): void {}
   render(_ctx: CanvasRenderingContext2D, _p: Play, _x: number, _y: number): void {}
   /** Удар по сущности. Вернуть true, если засчитан (для отскока/света). */

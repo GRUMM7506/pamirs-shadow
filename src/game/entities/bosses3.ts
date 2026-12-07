@@ -28,7 +28,21 @@ const WOOD = '#8a6a3a';
 export type KPose = 'stand' | 'squat' | 'air' | 'flat' | 'ball' | 'sit' | 'throw' | 'bump';
 
 /** Чабан Хуршед. cx/base — середина и земля, f — куда смотрит. Один рисунок для стража и для собеседника. */
-export function drawKhurshed(ctx: CanvasRenderingContext2D, cx: number, base: number, f: number, pose: KPose, t: number, o: { white?: boolean; crook?: boolean; spin?: number; dizzy?: boolean; tea?: boolean } = {}): void {
+/** Во сколько раз чабан крупнее своего рисунка: полтора — пиксели остаются ровными на чётных масштабах экрана. */
+export const KHURSHED_SCALE = 1.5;
+
+type KOpts = { white?: boolean; crook?: boolean; spin?: number; dizzy?: boolean; tea?: boolean };
+
+/** Чабан в полный рост: рисунок растянут в KHURSHED_SCALE раз от точки под ногами. */
+export function drawKhurshed(ctx: CanvasRenderingContext2D, cx: number, base: number, f: number, pose: KPose, t: number, o: KOpts = {}): void {
+  ctx.save();
+  ctx.translate(Math.round(cx), Math.round(base));
+  ctx.scale(KHURSHED_SCALE, KHURSHED_SCALE);
+  drawKhurshed1(ctx, 0, 0, f, pose, t, o);
+  ctx.restore();
+}
+
+function drawKhurshed1(ctx: CanvasRenderingContext2D, cx: number, base: number, f: number, pose: KPose, t: number, o: KOpts): void {
   const X = Math.round(cx);
   const B = Math.round(base);
   const ky = pose === 'squat' ? 0.88 : 1;
@@ -180,7 +194,7 @@ export class Crook extends Entity {
     super();
     this.w = 20;
     this.h = 8;
-    this.x = owner.cx + dir * 22 - 10;
+    this.x = owner.cx + dir * 34 - 10;
     this.y = y - 4;
     this.vx = dir * v0;
     this.touchDamage = 1;
@@ -330,6 +344,8 @@ export const K = { idle: 0, flop: 1, crook: 2, whistle: 3, roll: 4, dazed: 5, re
 // 10. Хуршед — чабан Ашта.
 export class Khurshed extends Boss {
   readonly bossId = 'khurshed';
+  /** Пузом сверху и клубком — тяжёлые удары. */
+  protected override heavyStates: readonly number[] = [K.flop, K.roll];
   readonly title = 'Хуршед';
   readonly sub = 'Чабан. Тяжёлый на подъём — и на руку';
   override readonly color = '#ff8a5a';
@@ -345,7 +361,7 @@ export class Khurshed extends Boss {
   private n = 0;
   private spin = 0;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 40, 46, 78);
+    super(p, tx, ty, 60, 68, 78);
   }
   private crookOut(p: Play): boolean {
     return p.ents.some((e) => e instanceof Crook && !e.dead);
@@ -354,10 +370,11 @@ export class Khurshed extends Boss {
   private curl(on: boolean): void {
     if (on === this.rolling) return;
     this.rolling = on;
-    this.x += on ? 2 : -2;
-    this.w = on ? 36 : 40;
-    this.y += on ? 10 : -10;
-    this.h = on ? 36 : 46;
+    // хитбокс клубка меньше рисунка: одиночный прыжок берёт 54 px, клубок — 44
+    this.x += on ? 6 : -6;
+    this.w = on ? 48 : 60;
+    this.y += on ? 24 : -24;
+    this.h = on ? 44 : 68;
   }
   override fight(p: Play): void {
     const pl = p.player;
@@ -368,11 +385,11 @@ export class Khurshed extends Boss {
     switch (this.state) {
       case K.idle: {
         this.facing = dx > 0 ? 1 : -1;
-        if (Math.abs(dx) > 70) this.move(p, this.facing * (0.45 + this.phase * 0.1), 0);
+        if (Math.abs(dx) > 84) this.move(p, this.facing * (0.45 + this.phase * 0.1), 0);
         if (this.stateT > 58 - this.phase * 8) {
           // вплотную — толчок пузом; иначе что-нибудь из запаса, не повторяясь
           let pick: number;
-          if (Math.abs(dx) < 50 && Math.abs(pl.cy - this.cy) < 36 && this.last !== K.bump) pick = K.bump;
+          if (Math.abs(dx) < 64 && Math.abs(pl.cy - this.cy) < 46 && this.last !== K.bump) pick = K.bump;
           else {
             const opts = ([K.flop, K.crook, K.whistle, K.roll, K.toss] as number[]).filter((o) => o !== this.last);
             pick = opts[Math.floor(p.rng.next() * opts.length)] ?? K.flop;
@@ -384,7 +401,7 @@ export class Khurshed extends Boss {
       case K.flop:
         // пузом: приседает, взлетает и падает туда, где стоял герой; от удара по земле бегут две волны
         if (this.stateT === 34) {
-          this.aimX = Math.max(170, Math.min(p.map.pw - 60, pl.cx));
+          this.aimX = Math.max(184, Math.min(p.map.pw - 70, pl.cx));
           this.airVx = Math.max(-4.2, Math.min(4.2, (this.aimX - this.cx) / 50));
           this.vy = -8.6;
           sound.sfx('jump', 0.45, 0.9);
@@ -481,8 +498,8 @@ export class Khurshed extends Boss {
           p.shake(3, 8);
         }
         if (this.stateT >= 16 && this.stateT < 26) {
-          const x0 = this.facing > 0 ? this.cx : this.cx - 46;
-          if (pl.x < x0 + 46 && pl.x + pl.body.w > x0 && pl.y < floor && pl.y + pl.body.h > this.y) {
+          const x0 = this.facing > 0 ? this.cx : this.cx - 62;
+          if (pl.x < x0 + 62 && pl.x + pl.body.w > x0 && pl.y < floor && pl.y + pl.body.h > this.y) {
             const hp0 = p.hp;
             p.damage(1, this.cx);
             if (p.hp < hp0) {
@@ -571,9 +588,9 @@ export class Khurshed extends Boss {
       const fx = Math.round(this.cx - camX);
       const k = Math.max(0.35, 1 - (p.map.ph - 2 * TILE - (this.y + this.h)) / 130);
       ctx.fillStyle = rgba('#140a08', 0.45);
-      ctx.fillRect(fx - Math.round(22 * k), fy - 1, Math.round(44 * k), 3);
+      ctx.fillRect(fx - Math.round(32 * k), fy - 1, Math.round(64 * k), 3);
       ctx.fillStyle = rgba(this.color, 0.7);
-      for (let i = -3; i <= 3; i++) ctx.fillRect(fx + i * 7 - 1, fy + 3, 3, 1);
+      for (let i = -4; i <= 4; i++) ctx.fillRect(fx + i * 8 - 1, fy + 3, 3, 1);
     }
   }
 }
@@ -586,21 +603,21 @@ export class KhurshedNpc extends Npc {
   }
   override near(p: Play): boolean {
     const pl = p.player;
-    return Math.abs(pl.cx - this.cx) < 38 && Math.abs(pl.bottom - (this.y + this.h)) < 18;
+    return Math.abs(pl.cx - this.cx) < 52 && Math.abs(pl.bottom - (this.y + this.h)) < 18;
   }
   override update(p: Play): void {
     super.update(p);
-    if (this.t % 26 === 0) p.parts.spawn(this.cx + (p.player.cx < this.cx ? -24 : 24), this.y - 6, p.vrng.range(-0.1, 0.1), -0.35, 50, '#f4ecd8', 1, -0.002, PK.GLOW, 0.98);
+    if (this.t % 26 === 0) p.parts.spawn(this.cx + (p.player.cx < this.cx ? -36 : 36), this.y - 22, p.vrng.range(-0.1, 0.1), -0.35, 50, '#f4ecd8', 1, -0.002, PK.GLOW, 0.98);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const face = p.player.cx < this.cx ? -1 : 1;
     drawKhurshed(ctx, x + this.w / 2, y + this.h, face, 'sit', this.t, { crook: true, tea: true });
-    if (!this.talking && this.near(p)) prompt(p, x + 8, y - 44, this.label);
+    if (!this.talking && this.near(p)) prompt(p, x + 8, y - 66, this.label);
     else if (!this.talking && this.d.talks.some((tk) => tk.when(p.save) && !p.save.flags['talk:' + tk.id])) {
       const b = Math.round(Math.sin(this.t * 0.1));
       ctx.fillStyle = this.d.color;
-      ctx.fillRect(Math.round(x) + 7, Math.round(y) - 36 + b, 2, 4);
-      ctx.fillRect(Math.round(x) + 7, Math.round(y) - 31 + b, 2, 1);
+      ctx.fillRect(Math.round(x) + 7, Math.round(y) - 58 + b, 2, 4);
+      ctx.fillRect(Math.round(x) + 7, Math.round(y) - 53 + b, 2, 1);
     }
   }
 }

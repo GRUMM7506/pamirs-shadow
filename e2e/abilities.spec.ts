@@ -365,3 +365,87 @@ test('подписи рисуются отдельным слоем поверх
   expect(await labels()).toBeGreaterThan(0);
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
+
+test('сложность: на лёгком страж как раньше, выше — крепче, быстрее и бьёт тяжёлым ударом на два сердца', async ({ page }) => {
+  await go(page, 'room=c_boss&ab=all');
+  const fight = (diff: string): Promise<{ hp: number; tempo: number; phases: number[]; lost: number }> =>
+    page.evaluate(`(() => { const p = __game.scene; p.save.difficulty = '${diff}'; p.save.maxHp = 9; __dev.tp('c_roof', 4, 10); __dev.arena('c_boss'); p.hp = 9;
+      for (let i = 0; i < 400 && !p.bossActive; i++) __dev.drive([['right', 1]]);
+      __dev.drive([['', 170]]); const b = p.bossActive; const out = { hp: b.maxHp, tempo: b.tempo, phases: b.phases.slice() };
+      // тяжёлый удар: таран Аждаҳо (состояние 2) — ставим стража на героя
+      b.setState(2); b.windup = 0; b.vx2 = 0; b.vy2 = 0; p.player.invuln = 0; p.player.pogoSafe = 0;
+      b.x = p.player.cx - b.w / 2; b.y = p.player.cy - b.h / 2; const hp0 = p.hp; __dev.drive([['', 1]]);
+      out.lost = hp0 - p.hp; return out; })()`) as Promise<{ hp: number; tempo: number; phases: number[]; lost: number }>;
+  const easy = await fight('easy');
+  expect(easy).toEqual({ hp: 21, tempo: 1, phases: [0.6, 0.3], lost: 1 });
+  const normal = await fight('normal');
+  expect(normal.hp).toBeGreaterThan(easy.hp);
+  expect(normal.tempo).toBeGreaterThan(1);
+  expect(normal.phases[0]).toBeGreaterThan(0.6);
+  expect(normal.lost).toBe(2);
+  const hard = await fight('hard');
+  expect(hard.hp).toBeGreaterThan(normal.hp);
+  expect(hard.tempo).toBeGreaterThan(normal.tempo);
+  expect(hard.lost).toBe(2);
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});
+
+test('хардкор: гибель стирает сохранение и ведёт на экран «Свет погас», оттуда — в меню', async ({ page }) => {
+  await go(page, 'room=c_roof&diff=hardcore');
+  await page.evaluate("(() => { const p = __game.scene; p.autosave(); })()");
+  expect(await page.evaluate("localStorage.getItem('pamir_shadow_slot_0')")).not.toBeNull();
+  expect(await page.evaluate('__game.scene.permadeath')).toBe(true);
+  // обычная гибель: урон до нуля
+  await page.evaluate("(() => { const p = __game.scene; p.player.invuln = 0; p.damage(99, p.player.cx, true); })()");
+  expect(await page.evaluate("localStorage.getItem('pamir_shadow_slot_0')")).toBeNull();
+  await page.evaluate("(() => { for (let i = 0; i < 200; i++) __game.update(); })()");
+  await expect.poll(() => page.evaluate('__game.scene.id')).toBe('GameOver');
+  await page.evaluate("(() => { for (let i = 0; i < 130; i++) __game.update(); })()");
+  await page.keyboard.press('Enter');
+  await page.evaluate("(() => { for (let i = 0; i < 80; i++) __game.update(); })()");
+  await expect.poll(() => page.evaluate("(() => { for (let i = 0; i < 10; i++) __game.update(); return __game.scene.id; })()")).toBe('Title');
+  expect(await page.evaluate("localStorage.getItem('pamir_shadow_slot_0')")).toBeNull();
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});
+
+test('хардкор в меню закрыт до первого прохождения, после — начинает игру с одной жизнью', async ({ page }) => {
+  await go(page, 'room=c_roof');
+  await page.evaluate("(() => { localStorage.clear(); __dev.open('title'); })()");
+  await expect.poll(() => page.evaluate('__game.scene.id')).toBe('Title');
+  const pick = (i: number): Promise<{ page: string; id: string }> =>
+    page.evaluate(`(() => { const t = __game.scene; t.refresh(); t.page = 'slot'; t.slotSel = 1; t.slotPick('Новая игра'); const was = t.page; t.diffSel = ${i};
+      __dev.drive([['', 1], ['confirm', 1], ['', 1]]); return { page: was + '>' + t.page, id: __game.scene.id }; })()`) as Promise<{ page: string; id: string }>;
+  // закрыто: подтверждение не начинает игру, слот пуст
+  expect(await pick(3)).toEqual({ page: 'diff>diff', id: 'Title' });
+  expect(await page.evaluate("localStorage.getItem('pamir_shadow_slot_1')")).toBeNull();
+  // игра пройдена на этом устройстве — хардкор открыт
+  await page.evaluate("localStorage.setItem('pamir_shadow_cleared', '1')");
+  await pick(3);
+  await expect.poll(() => page.evaluate("(() => { __dev.drive([['', 20]]); return __game.scene.id; })()")).toBe('Play');
+  expect(await page.evaluate('__game.scene.save.difficulty')).toBe('hardcore');
+  expect(await page.evaluate('__game.scene.permadeath')).toBe(true);
+  expect(await page.evaluate("JSON.parse(localStorage.getItem('pamir_shadow_slot_1')).difficulty")).toBe('hardcore');
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});
+
+test('Пиала Чашмы: вдох света дольше, но лечит три сердца; Хуршед крупнее героя вчетверо', async ({ page }) => {
+  await go(page, 'room=c_roof&ab=all');
+  const heal = (bowl: boolean): Promise<{ frames: number; got: number; light: number }> =>
+    page.evaluate(`(() => { const p = __game.scene; p.save.maxHp = 9; p.hp = 2; p.save.lightMax = 3; p.light = 3; p.save.equipped = ${bowl ? "['bowl']" : '[]'};
+      __dev.drive([['', 30]]); const l0 = p.light; let n = 0; while (p.hp === 2 && n < 300) { __dev.drive([['heal', 1]]); n++; }
+      const out = { frames: n, got: p.hp - 2, light: Math.round((l0 - p.light) * 10) / 10 }; __dev.drive([['', 20]]); return out; })()`) as Promise<{ frames: number; got: number; light: number }>;
+  const plain = await heal(false);
+  expect(plain.got).toBe(1);
+  const bowl = await heal(true);
+  expect(bowl.got).toBe(3);
+  expect(bowl.frames).toBeGreaterThan(plain.frames * 1.4);
+  expect(bowl.frames).toBeLessThan(plain.frames * 1.8);
+  expect(bowl.light).toBe(plain.light);
+  // чабан
+  await tp(page, 'a_fold', 54, 14);
+  const k = (await page.evaluate("(() => { const p = __game.scene; const b = p.ents.find((e) => e.bossId === 'khurshed'); return { w: b.w, h: b.h, hero: p.player.body.w }; })()")) as { w: number; h: number; hero: number };
+  expect(k.w).toBe(60);
+  expect(k.h).toBe(68);
+  expect(k.w).toBeGreaterThan(k.hero * 4);
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});
