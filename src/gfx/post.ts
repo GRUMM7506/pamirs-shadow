@@ -8,6 +8,7 @@ import { VIEW_H, VIEW_W } from '../config';
 import type { ZoneId } from '../world/zones';
 import { makeCanvas, mix } from './canvas';
 import { bakeScale, HD } from './hd';
+import { lightMapSize, lightStep } from './light';
 
 interface Grade {
   /** Тон середины кадра (умножение) и цвет краёв виньетки. */
@@ -39,6 +40,7 @@ const BH = 208;
 class Post {
   private vig: HTMLCanvasElement;
   private zoneVig = new Map<ZoneId, HTMLCanvasElement>();
+  private lightVig = [new Map<ZoneId, HTMLCanvasElement>(), new Map<ZoneId, HTMLCanvasElement>(), new Map<ZoneId, HTMLCanvasElement>()];
   private scan: HTMLCanvasElement;
   private hurtVig: HTMLCanvasElement;
   private buf = makeCanvas(BW, BH);
@@ -76,11 +78,34 @@ class Post {
   private gradeVig(zid: ZoneId): HTMLCanvasElement {
     let c = this.zoneVig.get(zid);
     if (c) return c;
-    const g = GRADE[zid];
     const k = this.scale;
     c = makeCanvas(VIEW_W * k, VIEW_H * k);
     const v = c.getContext('2d')!;
     v.scale(k, k);
+    this.paintGrade(v, zid);
+    this.zoneVig.set(zid, c);
+    return c;
+  }
+
+  /**
+   * Та же виньетка в размере карты освещённости (пиксель карты = шаг логических пикселей,
+   * рамка в 1 пиксель): свет вмешивает её в себя и кладёт на экран одним проходом.
+   */
+  lightGrade(zid: ZoneId, step = lightStep()): HTMLCanvasElement {
+    const cache = this.lightVig[step]!;
+    let c = cache.get(zid);
+    if (c) return c;
+    const sz = lightMapSize(step);
+    c = makeCanvas(sz.w, sz.h);
+    const v = c.getContext('2d')!;
+    v.setTransform(1 / step, 0, 0, 1 / step, 1, 1);
+    this.paintGrade(v, zid);
+    cache.set(zid, c);
+    return c;
+  }
+
+  private paintGrade(v: CanvasRenderingContext2D, zid: ZoneId): void {
+    const g = GRADE[zid];
     // эллипс по кадру: сверху и снизу края ближе, чем по бокам
     v.translate(VIEW_W / 2, VIEW_H / 2);
     v.scale(1, 0.78);
@@ -92,8 +117,6 @@ class Post {
     gr.addColorStop(1, mix(g.tint, g.edge, 0.62));
     v.fillStyle = gr;
     v.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 2, VIEW_H * 2);
-    this.zoneVig.set(zid, c);
-    return c;
   }
 
   vignette(ctx: CanvasRenderingContext2D, zid?: ZoneId): void {

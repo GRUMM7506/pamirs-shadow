@@ -54,6 +54,13 @@ const weatherShot = async (p: Page, t: number): Promise<void> => {
   await wait(p, 50);
 };
 
+/** Герой в заданной клетке комнаты, без баннера. */
+const heroAt = async (p: Page, room: string, x: number, y: number): Promise<void> => {
+  await wait(p, 600);
+  await p.evaluate(`(() => { __dev.tp('${room}', ${x}, ${y}); const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+  await wait(p, 700);
+};
+
 /** Перевести стража во вторую / третью фазу или убить. */
 const P2 = 'b.hp = Math.floor(b.maxHp * 0.5);';
 const P3 = 'b.hp = Math.floor(b.maxHp * 0.2);';
@@ -1246,6 +1253,10 @@ const SHOTS: Shot[] = [
       await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
     },
   })),
+  // герой за силуэтами переднего плана: вокруг него они полупрозрачны; пещерные натёки вместо «шипов»
+  { name: 'fg_hole_varzob', query: 'room=v_wall&ab=all', run: (p) => heroAt(p, 'v_wall', 16, 14) },
+  { name: 'fg_caves_bats', query: 'room=k_bats&ab=all', run: (p) => heroAt(p, 'k_bats', 9, 14) },
+  { name: 'fg_caves_glow', query: 'room=k_glow&ab=all', run: scenic },
 ];
 
 /** Полоса стража наливается после интро: кадры гоняются с отрисовкой каждого, как в игре. */
