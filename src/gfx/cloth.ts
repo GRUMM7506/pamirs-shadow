@@ -104,6 +104,13 @@ export class Ribbon {
     if (accent) this.bands(ctx, accent);
   }
 
+  /** Та же лента одним цветом по точкам последнего render (повторный проход поверх тумана). */
+  renderFlat(ctx: CanvasRenderingContext2D, color: string): void {
+    this.shape(ctx, 0, 0);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
   /** Поперечные полосы атласа на нескольких узлах. */
   private bands(ctx: CanvasRenderingContext2D, color: string): void {
     const { n, rx, ry } = this;
