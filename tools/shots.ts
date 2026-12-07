@@ -363,7 +363,7 @@ const SHOTS: Shot[] = [
   xduel('xboss_albasty_spikes', 't_heart', 'right', '', 4, 40, 3, 10),
   xduel('xboss_albasty_tired', 't_heart', 'right', '', 6, 30, 3, 10),
   xduel('xboss_albasty_p3', 't_heart', 'right', "b.hp = Math.round(b.maxHp * 0.2); st('', 60);", 0, 30, 3, 10),
-  xduel('xboss_albasty_death', 't_heart', 'right', 'b.die(p);', -1, 200, 3, 10),
+  xduel('xboss_albasty_death', 't_heart', 'right', 'b.die(p);', -1, 120, 3, 10),
   xduel('xboss_khurshed_idle', 'a_fold', 'left', '', 0, 30, 54, 14, 160),
   xduel('xboss_khurshed_squat', 'a_fold', 'left', '', 1, 20, 54, 14, 160),
   xduel('xboss_khurshed_air', 'a_fold', 'left', '', 1, 48, 54, 14, 160),

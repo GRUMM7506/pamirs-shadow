@@ -981,7 +981,7 @@ export class Albasty extends Boss {
     if (this.windup > 0 || this.introT > 0) {
       gy = 0.05;
       fan = 0.075;
-      fl = 0.035;
+      fl = 0.022;
     }
     if (!dying && st === 2 && this.stateT >= 26) {
       gy = 0;

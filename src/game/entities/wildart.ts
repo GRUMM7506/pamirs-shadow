@@ -163,7 +163,7 @@ export class Locks {
       y[q] = y[q]! + vy + gy;
     }
     const s = this.seg[i]!;
-    const s2 = s * 1.975;
+    const s2 = s * 1.985;
     for (let it = 0; it < 2; it++) {
       for (let j = 1; j < this.m; j++) {
         const q = o + j;
