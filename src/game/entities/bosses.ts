@@ -569,6 +569,8 @@ export const BOSS_HP: Record<string, number> = { serpent: 1.3, dev: 1.7, nahang:
 export const PRESS_LIMIT = [5, 4, 4];
 /** Замах отпора, кадры: в это время страж закрыт, удары звенят. */
 export const RETORT_TELL = 36;
+/** За сколько кадров замаха до удара вспыхивает блик «вот сейчас» (с темпом кадр замаха бывает двойным). */
+const CUE_LEAD = 6;
 /** Отпор достаёт на столько пикселей от края стража. */
 export const RETORT_REACH = 40;
 
@@ -851,7 +853,7 @@ export abstract class Boss extends Enemy {
     this.bangY = y;
     this.bangT = 2;
     // пластинка не мигает, мигает знак: так метка видна весь замах
-    const on = this.windup % 10 < 6;
+    const on = this.windup <= CUE_LEAD || this.windup % 10 < 6;
     if (this.heavyStates.includes(this.state)) {
       // тяжёлый удар: красное «!!» — два сердца
       ctx.fillStyle = '#05020a';
@@ -894,6 +896,47 @@ export abstract class Boss extends Enemy {
     this.drawY = y;
     this.drawn = true;
   }
+  /** Откуда придёт удар (глаз, пасть, остриё): здесь в последние кадры замаха вспыхнет блик. */
+  private cueX = 0;
+  private cueY = 0;
+  private cueOn = false;
+  protected cue(x: number, y: number): void {
+    this.cueX = x;
+    this.cueY = y;
+    this.cueOn = true;
+  }
+  /** Блик-звезда «вот сейчас»: растёт к удару; тяжёлый удар — красный, обычный — цвета стража. */
+  private strikeCue(ctx: CanvasRenderingContext2D): void {
+    if (!this.cueOn) return;
+    this.cueOn = false;
+    if (this.windup <= 0 || this.windup > CUE_LEAD || this.dyingT > 0) return;
+    const k = 1 - (this.windup - 1) / CUE_LEAD;
+    const x = Math.round(this.cueX);
+    const y = Math.round(this.cueY);
+    const c = this.heavyStates.includes(this.state) ? '#ff2a4a' : this.color;
+    halo(ctx, c, x + 0.5, y + 0.5, 8 + k * 10, 0.5 + 0.4 * k);
+    // лучи кладутся поверх, а не прибавляются: на белом от замаха теле блик иначе пропадает
+    ctx.globalCompositeOperation = 'source-over';
+    const L = Math.round(5 + k * 12);
+    const d = Math.round(L * 0.45);
+    ctx.globalAlpha = 0.7 + 0.3 * k;
+    ctx.fillStyle = c;
+    ctx.fillRect(x - L, y, L * 2 + 1, 1);
+    ctx.fillRect(x, y - L, 1, L * 2 + 1);
+    for (let i = 1; i <= d; i++) {
+      ctx.fillRect(x - i, y - i, 1, 1);
+      ctx.fillRect(x + i, y - i, 1, 1);
+      ctx.fillRect(x - i, y + i, 1, 1);
+      ctx.fillRect(x + i, y + i, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffffff';
+    const l = Math.round(L * 0.6);
+    ctx.fillRect(x - l, y, l * 2 + 1, 1);
+    ctx.fillRect(x, y - l, 1, l * 2 + 1);
+    ctx.fillRect(x - 1, y - 1, 3, 3);
+    ctx.globalCompositeOperation = 'lighter';
+  }
   /**
    * Свечение поверх карты света: неон, глаза, ядра, телеграфы. Режим 'lighter' уже включён,
    * координаты — те же, что получил render. Прозрачность каждый раз ставит сам рисующий.
@@ -909,6 +952,7 @@ export abstract class Boss extends Enemy {
       this.drawn = false;
       this.glow(ctx, p, this.drawX, this.drawY);
     }
+    this.strikeCue(ctx);
     if (this.bangT > 0) {
       this.bangT--;
       if (this.windup > 0) halo(ctx, this.heavyStates.includes(this.state) ? '#ff2a4a' : this.color, this.bangX + 0.5, this.bangY - 6, 12, 0.5 + 0.3 * Math.sin(this.windup * 0.6));
@@ -944,11 +988,30 @@ export abstract class Boss extends Enemy {
       ctx.globalAlpha = 1;
     }
     if (this.dyingT <= 0) return;
-    const k = Math.min(1, this.dyingT / 110);
-    const cx = this.cx - camX;
-    const cy = this.cy - camY;
-    const size = Math.max(this.w, this.h);
     ctx.globalCompositeOperation = 'lighter';
+    this.deathFx(ctx, p, this.cx - camX, this.cy - camY, Math.min(1, this.dyingT / 110));
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /**
+   * Гибель поверх света (режим 'lighter' уже включён), k = 0..1 до последней вспышки.
+   * По умолчанию — свет изнутри, трещины и лучи; сюжетные стражи рисуют свой финал.
+   */
+  /** Последняя вспышка финала (k > from): свет и два расходящихся кольца. */
+  protected pop(ctx: CanvasRenderingContext2D, cx: number, cy: number, k: number, from: number, c1: string, c2: string, R: number): void {
+    if (k <= from) return;
+    const q = (k - from) / (1 - from);
+    halo(ctx, c1, cx, cy, 10 + q * R, 0.7 * (1 - q * 0.4));
+    halo(ctx, '#ffffff', cx, cy, 4 + q * 16, 0.9 * (1 - q * 0.3));
+    ctx.globalAlpha = 1 - q * 0.8;
+    ctx.fillStyle = c1;
+    ring(ctx, cx, cy, 6 + q * R, 44);
+    ctx.fillStyle = c2;
+    ring(ctx, cx, cy, 3 + q * R * 0.6, 30);
+  }
+  protected deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
+    const size = Math.max(this.w, this.h);
     // свет изнутри: ореол растёт, по телу бегут трещины
     halo(ctx, this.color, cx, cy, size * 0.8 + k * 90, 0.35 + k * 0.4);
     halo(ctx, '#ffffff', cx, cy, 8 + k * 30, 0.4 + k * 0.5);
@@ -982,9 +1045,6 @@ export abstract class Boss extends Enemy {
     ctx.fillStyle = '#ffffff';
     const core = 4 + k * 10;
     disc(ctx, cx, cy, core / 2);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    void p;
   }
 }
 
@@ -1253,12 +1313,55 @@ export class Serpent extends Boss {
     this.y += this.vy2;
     this.facing = this.vx2 > 0 ? 1 : -1;
   }
+  /** Гибель: вывески коротят и гаснут от хвоста к голове, срываются с провода; голова держится до вспышки. */
+  protected override deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
+    const t = this.dyingT;
+    for (let i = 0; i < this.segs.length; i++) {
+      const d = t - this.segDeadAt(i);
+      if (d < -10 || d > 16) continue;
+      const s = this.segs[i]!;
+      const sx = s.x - this.cx + cx;
+      const sy = s.y - this.cy + cy + this.segDrop(i);
+      if (d < 0) {
+        // мигает перед тем, как погаснуть
+        if (noise(i, t) > 0.5) halo(ctx, i % 2 ? '#3fe0d0' : '#ff3d8b', sx, sy, 14, 0.5);
+        continue;
+      }
+      // хлопок и искры замыкания
+      halo(ctx, '#ffd23f', sx, sy, 8 + d, 0.7 * (1 - d / 16));
+      ctx.fillStyle = '#fff6b0';
+      ctx.globalAlpha = 1 - d / 16;
+      for (let j = 0; j < 8; j++) {
+        const a = noise(i * 8 + j, 3) * Math.PI * 2;
+        const r = d * (1 + noise(i * 8 + j, 4) * 1.8);
+        ctx.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r + d * d * 0.04), 1, 1);
+      }
+    }
+    // голова: неон захлёбывается, но горит до последнего
+    halo(ctx, '#ff3d8b', cx, cy, 18 + k * 26, (0.2 + 0.35 * k) * (noise(t >> 1, 9) > 0.3 ? 1 : 0.35));
+    this.pop(ctx, cx, cy, k, 0.84, '#ff3d8b', '#3fe0d0', 80);
+  }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, 64, this.color, 0.3, 0.1);
     for (let i = 0; i < this.segs.length; i += 3) p.lightLayer.add(this.segs[i]!.x, this.segs[i]!.y, 34, i % 2 ? '#3fe0d0' : this.color, 0.5);
   }
   /** Горит ли трубка сегмента i: старые лампы моргают, со второй фазы часть вывесок разбита. */
+  /** Гибель: кадр, когда вывеска i гаснет (от хвоста к голове). */
+  private segDeadAt(i: number): number {
+    return 8 + (this.segs.length - 1 - i) * Math.floor(84 / Math.max(1, this.segs.length));
+  }
+  /** Погасшая вывеска срывается с провода и падает. */
+  private segDrop(i: number): number {
+    if (this.dyingT <= 0) return 0;
+    const d = this.dyingT - this.segDeadAt(i);
+    return d > 0 ? Math.min(70, Math.round(d * d * 0.03)) : 0;
+  }
   private tubeOn(i: number): boolean {
+    if (this.dyingT > 0) {
+      // короткое замыкание: вывески мигают и гаснут одна за другой
+      const d = this.segDeadAt(i) - this.dyingT;
+      return d > 10 ? true : d > 0 ? noise(i, this.dyingT) > 0.45 : false;
+    }
     if (this.state === 4) return noise(i, this.animT >> 1) > 0.55;
     if ((Math.floor(this.animT / 6) + i * 5) % 23 === 0) return false;
     if (this.phase >= 2 && i % 4 === 1) return noise(i, this.animT >> 1) > 0.3;
@@ -1304,7 +1407,7 @@ export class Serpent extends Boss {
       const s = this.segs[i]!;
       const glitch = this.phase === 3 && noise(i, this.animT >> 2) < 0.18 ? (noise(i, this.animT) < 0.5 ? -2 : 2) : 0;
       const sx = Math.round(s.x + ox) + glitch + (this.dyingT > 0 ? Math.round((noise(i, this.dyingT) - 0.5) * 3) : 0);
-      const sy = Math.round(s.y + oy);
+      const sy = Math.round(s.y + oy) + this.segDrop(i);
       const on = this.tubeOn(i);
       const c = this.tubeColor(i);
       const sz = this.segSize(i);
@@ -1515,6 +1618,7 @@ export class Serpent extends Boss {
     rim(ctx, f, hx, hy, SERPENT_HEAD);
     // глаз
     halo(ctx, this.phase === 3 ? '#ffffff' : '#ffd23f', hx + f * 5, hy - 5, 6 + (this.windup > 0 ? 4 : 0), 0.8);
+    this.cue(hx + f * 5, hy - 5);
     // лампочки антенн
     halo(ctx, '#3fe0d0', hx - f * 17, hy - 25, 5, 0.55);
     // пасть
@@ -1937,6 +2041,38 @@ export class Dev extends Boss {
     }
     this.bang(ctx, hx + f * 6, hy - 14);
   }
+  /** Гибель: жилы раскаляются, по камню ползут трещины, куски откалываются и падают, пыль у ног. */
+  protected override deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
+    const t = this.dyingT;
+    halo(ctx, '#ff6a2a', cx, cy - 6, 18 + k * 34, 0.25 + k * 0.4);
+    ctx.fillStyle = '#ffb050';
+    ctx.globalAlpha = 0.45 + 0.55 * k;
+    const n = 3 + Math.floor(k * 8);
+    for (let i = 0; i < n; i++) crack(ctx, cx, cy - 6, i * 2.39996 + 0.4, 6 + k * 28, 31 + i);
+    // куски камня: каждый срывается в свой миг и падает до пола
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    const floor = cy + this.h / 2;
+    for (let i = 0; i < 14; i++) {
+      const t0 = 8 + noise(i, 21) * 84;
+      if (t < t0) continue;
+      const d = t - t0;
+      const x0 = cx + (noise(i, 22) - 0.5) * this.w;
+      const y0 = cy + (noise(i, 23) - 0.6) * this.h;
+      const vx = (noise(i, 24) - 0.5) * 1.4;
+      const yy = Math.min(floor - 2, y0 - d * 0.7 + d * d * 0.05);
+      drawRock(ctx, x0 + vx * Math.min(d, 40), yy, 2 + (i % 3), d * 0.15 * (i % 2 ? 1 : -1), '#9a7050', 0, 0);
+    }
+    // пыль у ног
+    ctx.fillStyle = '#c8b090';
+    for (let i = 0; i < 10; i++) {
+      const q = ((t * 0.7 + i * 13) % 40) / 40;
+      ctx.globalAlpha = 0.5 * (1 - q) * Math.min(1, k * 3);
+      ctx.fillRect(Math.round(cx + (i - 4.5) * 5 + (i % 2 ? q : -q) * 10), Math.round(floor - 2 - q * 8), 2, 1);
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    this.pop(ctx, cx, cy - 6, k, 0.86, '#ff8a3a', '#ffd23f', 70);
+  }
   protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
     const P = this.devPose(p);
@@ -1951,6 +2087,7 @@ export class Dev extends Boss {
     const heat = 0.6 + 0.4 * Math.sin(this.animT * 0.12);
     // глаза
     halo(ctx, eye, hx + f * 13, hy + 7, 7 + (this.windup > 0 ? 4 : 0), 0.7);
+    this.cue(hx + f * 13, hy + 7);
     // жилы горят расплавом
     if (this.veins) {
       ctx.globalAlpha = 0.55 + 0.35 * heat;
@@ -2158,6 +2295,28 @@ export class Nahang extends Boss {
     }
     ctx.globalAlpha = 1;
   }
+  /** Гибель: тело обмякает, огни гаснут, из жабр и пасти поднимаются пузыри, последний вздох — кольцо. */
+  protected override deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
+    const t = this.dyingT;
+    halo(ctx, '#5ef0e0', cx, cy, 30 + k * 20, 0.3 * (1 - k * 0.5));
+    ctx.fillStyle = '#d8fff8';
+    for (let i = 0; i < 22; i++) {
+      const u = noise(i, 41);
+      const q = ((t * (0.5 + noise(i, 42) * 0.5) + noise(i, 43) * 60) % 60) / 60;
+      const bx = this.colAt(cx, u * 0.9) + Math.round(Math.sin(t * 0.1 + i) * 2);
+      const by = Math.round(cy - q * 70 + (noise(i, 44) - 0.5) * 10);
+      const r = i % 3 === 0 ? 2 : 1;
+      ctx.globalAlpha = 0.8 * (1 - q) * Math.min(1, t / 20);
+      if (r === 1) ctx.fillRect(bx, by, 1, 1);
+      else {
+        ctx.fillRect(bx - 1, by, 1, 1);
+        ctx.fillRect(bx + 1, by, 1, 1);
+        ctx.fillRect(bx, by - 1, 1, 1);
+        ctx.fillRect(bx, by + 1, 1, 1);
+      }
+    }
+    this.pop(ctx, cx, cy, k, 0.86, '#5ef0e0', '#ffffff', 80);
+  }
   /** Раскрытие пасти, пикселей. */
   private get gape(): number {
     if (this.state === 4) return this.stateT >= SWIRL_END - 6 && this.stateT < SWIRL_END + 4 ? 2 : 9;
@@ -2171,7 +2330,7 @@ export class Nahang extends Boss {
   }
   private wave(k: number): number {
     // в замахе тарана тело сжимается пружиной
-    const coil = this.state === 1 && this.windup > 0 ? 1.8 : this.state === 1 ? 0.6 : 1;
+    const coil = (this.state === 1 && this.windup > 0 ? 1.8 : this.state === 1 ? 0.6 : 1) * (this.dyingT > 0 ? Math.max(0.1, 1 - this.dyingT / 80) : 1);
     return Math.round(Math.sin(this.animT * (this.state === 1 && this.windup === 0 ? 0.4 : 0.18) - k * 2.4) * 2.4 * k * coil);
   }
   private half(k: number): number {
@@ -2401,7 +2560,10 @@ export class Nahang extends Boss {
     for (let i = 0; i <= NAHANG_L; i += 6) {
       const k = i / NAHANG_L;
       if (k < 0.12 || k > 0.85) continue;
-      const a = 0.35 + 0.65 * Math.max(0, Math.sin(t * 0.15 - k * 8));
+      // при гибели огоньки гаснут от хвоста к голове
+      const out = this.dyingT > 0 ? Math.max(0, 1 - this.dyingT / 40 - (k - 0.12) * 1.2) : 1;
+      const a = (0.35 + 0.65 * Math.max(0, Math.sin(t * 0.15 - k * 8))) * out;
+      if (a <= 0.02) continue;
       const xx = this.colAt(cx, k);
       const yy = cy + this.wave(k);
       ctx.globalAlpha = a;
@@ -2412,11 +2574,14 @@ export class Nahang extends Boss {
     // приманка: живой огонёк
     const lx = hx + f * (4 + Math.round(Math.sin(t * 0.07) * 1.5));
     const ly = hy - 22 + Math.round(Math.sin(t * 0.1) * 2);
-    halo(ctx, '#fff6b0', lx + 0.5, ly + 0.5, 14 + Math.sin(t * 0.2) * 2, 0.8);
-    halo(ctx, '#ffffff', lx + 0.5, ly + 0.5, 4, 0.9);
+    // приманка: при гибели мигает и гаснет последней
+    const lure = this.dyingT > 0 ? Math.max(0, 1 - this.dyingT / 95) * (noise(this.dyingT >> 1, 4) > 0.25 ? 1 : 0.2) : 1;
+    halo(ctx, '#fff6b0', lx + 0.5, ly + 0.5, 14 + Math.sin(t * 0.2) * 2, 0.8 * lure);
+    halo(ctx, '#ffffff', lx + 0.5, ly + 0.5, 4, 0.9 * lure);
     // глаз
     const eyeC = this.phase === 3 ? '#ff4a5a' : '#ffd23f';
     halo(ctx, eyeC, hx - f * 8, hy - 6, this.windup > 0 ? 9 : 5, 0.7);
+    this.cue(hx - f * 8, hy - 6);
     // глотка
     const open = this.gape;
     if (open > 3) halo(ctx, this.phase === 3 ? '#ff4a6a' : '#5ef0e0', hx - f * 6, hy + 1 + (open >> 1), 6 + open, 0.5);
@@ -2543,6 +2708,41 @@ export class Bronze extends Boss {
         break;
     }
   }
+  /** Гибель: створки груди распахнуты, из сердца бьют золотые лучи, заклёпки отлетают, визор гаснет. */
+  protected override deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
+    const t = this.dyingT;
+    const hx = cx;
+    const hy = cy - 2;
+    halo(ctx, '#ffd23f', hx, hy, 14 + k * 40, 0.4 + k * 0.4);
+    // лучи из груди — веером вперёд и вверх, всё длиннее
+    ctx.fillStyle = '#fff2b0';
+    const f = this.facing;
+    for (let i = 0; i < 7; i++) {
+      const a = -Math.PI / 2 + f * (-0.9 + i * 0.3) + Math.sin(t * 0.03 + i) * 0.05;
+      const len = 20 + k * 200 + (i % 3) * 20;
+      const w = 0.05 + (i % 2) * 0.03;
+      ctx.globalAlpha = (0.35 + k * 0.5) * (0.7 + 0.3 * Math.sin(t * 0.25 + i));
+      ctx.beginPath();
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(hx + Math.cos(a - w) * len, hy + Math.sin(a - w) * len);
+      ctx.lineTo(hx + Math.cos(a + w) * len, hy + Math.sin(a + w) * len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // заклёпки отлетают по дуге
+    ctx.fillStyle = '#ffd890';
+    for (let i = 0; i < 12; i++) {
+      const t0 = 6 + noise(i, 51) * 70;
+      if (t < t0) continue;
+      const d = t - t0;
+      const x0 = cx + (noise(i, 52) - 0.5) * this.w;
+      const y0 = cy + (noise(i, 53) - 0.5) * this.h;
+      const vx = (noise(i, 54) - 0.5) * 3;
+      ctx.globalAlpha = Math.max(0, 1 - d / 50);
+      ctx.fillRect(Math.round(x0 + vx * d), Math.round(y0 - d * 1.6 + d * d * 0.06), 2, 2);
+    }
+    this.pop(ctx, hx, hy, k, 0.86, '#ffd23f', '#ff6a2a', 80);
+  }
   override lights(p: Play): void {
     const lit = this.litT > 0;
     p.lightLayer.add(this.cx, this.y + 22, lit ? 54 : 18, lit ? '#ffd23f' : '#ff6a2a', lit ? 0.9 : 0.3, 0.2);
@@ -2550,6 +2750,7 @@ export class Bronze extends Boss {
   }
   /** Насколько раскрыты створки на груди (0..1): свет чирога открывает сердце. */
   private get doors(): number {
+    if (this.dyingT > 0) return Math.min(1, this.dyingT / 18);
     const t = this.litT;
     if (t <= 0) return 0;
     return Math.min(1, (90 - t) / 8, t / 10);
@@ -2558,6 +2759,16 @@ export class Bronze extends Boss {
   private sword(): { hx: number; hy: number; tx: number; ty: number; slash: boolean } {
     const S = BRONZE_SWORD;
     S.slash = false;
+    if (this.dyingT > 0) {
+      // при гибели меч выскальзывает из руки и ложится на пол
+      const q = Math.min(1, this.dyingT / 36);
+      const e = q * q;
+      S.hx = 15 + Math.round(e * 6);
+      S.hy = 16 + Math.round(e * 22);
+      S.tx = 23 + Math.round(e * 30);
+      S.ty = 46 - Math.round(e * 6);
+      return S;
+    }
     if (this.state === 1 && this.windup > 0) {
       // замах: меч над головой и назад
       const k = 1 - this.windup / 38;
@@ -2836,6 +3047,7 @@ export class Bronze extends Boss {
     const charge = this.state === 4 || this.state === 2 || this.windup > 0;
     const eye = this.phase === 3 ? '#ff3a2a' : '#ff6a2a';
     halo(ctx, charge ? '#ffd23f' : eye, wx(2), T - 9, charge ? 12 : 7, charge ? 0.8 : 0.5);
+    this.cue(wx(2), T - 9);
     ctx.globalAlpha = 0.6;
     ctx.fillStyle = charge ? '#ffd23f' : eye;
     fr(ctx, f, cx, -2, T - 9, 9, 1);
@@ -3079,13 +3291,15 @@ export class DarkHeart extends Boss {
     // сердце бьётся: два удара и пауза
     const bt = t % 50;
     const beat = bt < 4 ? 2 : bt < 8 ? 0 : bt < 11 ? 1 : 0;
-    const r = 11 + beat + (this.windup > 0 ? 1 : 0);
+    // при гибели сжимается: отростки втягиваются, тело съёживается к точке
+    const shrink = this.dyingT > 0 ? Math.min(1, this.dyingT / 100) : 0;
+    const r = Math.max(3, Math.round((11 + beat + (this.windup > 0 ? 1 : 0)) * (1 - shrink * 0.7)));
     // отростки: шипастые лапы во все стороны, извиваются
     const n = 7 + this.phase;
     for (let pass = 0; pass < 2; pass++)
       for (let i = 0; i < n; i++) {
         const a0 = (i / n) * Math.PI * 2 + Math.sin(t * 0.02 + i) * 0.2 + t * 0.01;
-        const len = 14 + ((i * 5) % 7) + Math.sin(t * 0.07 + i * 1.7) * 3 + (this.windup > 0 ? 4 : 0);
+        const len = (14 + ((i * 5) % 7) + Math.sin(t * 0.07 + i * 1.7) * 3 + (this.windup > 0 ? 4 : 0)) * (1 - shrink);
         for (let j = 0; j <= 10; j++) {
           const k = j / 10;
           const a = a0 + Math.sin(t * 0.09 + i + k * 3) * 0.5 * k;
@@ -3153,7 +3367,7 @@ export class DarkHeart extends Boss {
     else ctx.fillRect(ix - 1, iy - 2, 2, 4);
     // веко сверху — тяжёлое, подрагивает
     ctx.fillStyle = col('#1a0830');
-    ctx.fillRect(cx - 8, cy - 5, 16, this.windup > 0 ? 1 : 2 + (t % 200 < 6 ? 5 : 0));
+    ctx.fillRect(cx - 8, cy - 5, 16, this.dyingT > 0 ? Math.min(10, 2 + Math.round(shrink * 9)) : this.windup > 0 ? 1 : 2 + (t % 200 < 6 ? 5 : 0));
     // кольцо сфер: копятся вокруг до залпа
     if (this.state === 2 && this.stateT < 34) {
       const k = this.stateT / 34;
@@ -3175,6 +3389,27 @@ export class DarkHeart extends Boss {
     }
     ctx.globalAlpha = 1;
     this.bang(ctx, cx, cy - r - 10);
+  }
+  /** Гибель: тьму затягивает внутрь — пылинки летят к сердцу, оно съёживается, веко смыкается, хлопок. */
+  protected override deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
+    const t = this.dyingT;
+    halo(ctx, '#a88cff', cx, cy, 50 * (1 - k * 0.7) + 8, 0.3 + k * 0.3);
+    ctx.fillStyle = '#d8c8ff';
+    for (let i = 0; i < 30; i++) {
+      const q = ((t * 1.1 + noise(i, 61) * 40) % 40) / 40;
+      const a = noise(i, 62) * Math.PI * 2 + q * 0.8;
+      const d = (1 - q) * (40 + noise(i, 63) * 50);
+      ctx.globalAlpha = q * 0.9;
+      ctx.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d), i % 4 ? 1 : 2, 1);
+    }
+    // кольца сходятся к центру
+    ctx.fillStyle = '#a88cff';
+    for (let j = 0; j < 2; j++) {
+      const q = ((t + j * 20) % 40) / 40;
+      ctx.globalAlpha = 0.5 * q;
+      ring(ctx, cx, cy, 6 + (1 - q) * 44, 36);
+    }
+    this.pop(ctx, cx, cy, k, 0.88, '#a88cff', '#ff3d8b', 90);
   }
   override renderEyes(ctx: CanvasRenderingContext2D, x: number, y: number): void {
     // во тьме: пара больших глаз и несколько малых — то открываются, то гаснут
@@ -3256,6 +3491,7 @@ export class DarkHeart extends Boss {
     const dx = Math.max(-3, Math.min(3, (p.player.cx - this.cx) / 30));
     const dy = Math.max(-2, Math.min(2, (p.player.cy - this.cy) / 40));
     halo(ctx, '#ff3d8b', cx + dx, cy + dy, this.windup > 0 ? 10 : 6, 0.6 * a);
+    this.cue(cx + dx, cy + dy);
     // телепорт: тьма рвётся полосами
     if (this.state === 3 && this.alpha < 1) {
       ctx.fillStyle = '#a88cff';
@@ -3384,9 +3620,11 @@ export class Leopard extends Boss {
       ctx.globalAlpha = (1 - g.t / 16) * 0.4;
       this.body(ctx, g.x + ox, g.y + oy, g.f, false, true);
     }
-    ctx.globalAlpha = 1;
+    // при гибели дух тает: тело прозрачнеет, остаётся снежная пыль
+    ctx.globalAlpha = this.dyingT > 0 ? Math.max(0.08, 1 - this.dyingT / 100) : 1;
     this.mark(x, y);
     this.body(ctx, x + this.quake, y, this.facing, this.white, false);
+    ctx.globalAlpha = 1;
     this.bang(ctx, x + this.w / 2, y - 10);
   }
   body(ctx: CanvasRenderingContext2D, x: number, y: number, f: number, w: boolean, ghost: boolean): void {
@@ -3541,6 +3779,24 @@ export class Leopard extends Boss {
       ctx.globalAlpha = 1;
     }
   }
+  /** Гибель: дух рассыпается снегом — хлопья срываются с тела и уходят по ветру вверх. */
+  protected override deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
+    const t = this.dyingT;
+    halo(ctx, '#bff8ff', cx, cy, 24 + k * 30, 0.25 + k * 0.3);
+    const wind = -this.facing;
+    for (let i = 0; i < 48; i++) {
+      const t0 = noise(i, 71) * 90;
+      if (t < t0) continue;
+      const d = t - t0;
+      if (d > 60) continue;
+      const x0 = cx + (noise(i, 72) - 0.5) * this.w;
+      const y0 = cy + (noise(i, 73) - 0.5) * this.h;
+      ctx.globalAlpha = Math.max(0, 1 - d / 60);
+      ctx.fillStyle = i % 4 ? '#ffffff' : '#9ae8ff';
+      ctx.fillRect(Math.round(x0 + wind * d * (0.6 + noise(i, 74) * 0.8) + Math.sin(d * 0.15 + i) * 3), Math.round(y0 - d * (0.3 + noise(i, 75) * 0.4)), i % 5 ? 1 : 2, 1);
+    }
+    this.pop(ctx, cx, cy, k, 0.88, '#bff8ff', '#ffffff', 80);
+  }
   protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
     const cx = Math.round(x + this.w / 2) + this.quake;
@@ -3575,6 +3831,7 @@ export class Leopard extends Boss {
     }
     // глаз
     halo(ctx, '#9ae8ff', cx + f * 24, hy + 3.5, this.windup > 0 ? 8 : 5, 0.8);
+    this.cue(cx + f * 24, hy + 3.5);
     halo(ctx, '#ffffff', cx + f * 24, hy + 3.5, 2, 0.9);
     // прыжок: пунктирная дуга до места приземления
     if (this.state === 1 && this.windup > 0) {
@@ -4127,9 +4384,10 @@ export class Shadow extends Boss {
       ctx.fillRect(sx, Math.round(foot - 20 - k * 16), k < 0.5 ? 2 : 1, k < 0.5 ? 2 : 1);
     }
     // сбой: со второй фазы её контур рвётся на розовый и бирюзовый
-    if (this.phase >= 2 && noise(t >> 1, 7) < 0.3) {
-      const d = noise(t, 8) < 0.5 ? 2 : -2;
-      ctx.globalAlpha = 0.4;
+    if (this.dyingT > 0 || (this.phase >= 2 && noise(t >> 1, 7) < 0.3)) {
+      // при гибели сбой не отпускает и рвёт её всё шире
+      const d = (noise(t, 8) < 0.5 ? 1 : -1) * (2 + Math.round(this.dyingT / 14));
+      ctx.globalAlpha = this.dyingT > 0 ? 0.55 : 0.4;
       drawShade(ctx, cx + d, foot, f, t, S.run, '#3fe0d0', '#3fe0d0', false, S.crouch);
       drawShade(ctx, cx - d, foot, f, t, S.run, '#ff3d8b', '#ff3d8b', false, S.crouch);
     }
@@ -4162,6 +4420,7 @@ export class Shadow extends Boss {
     // кайма и глаза
     halo(ctx, pink, cx, foot - 11, 16, 0.1 + 0.04 * this.phase);
     halo(ctx, pink, cx + f * 3, foot - 18 + S.crouch, this.windup > 0 ? 7 : 4, 0.8);
+    this.cue(cx + f * 3, foot - 18 + S.crouch);
     // фонарь: тёмно-розовое пламя
     const lx = f > 0 ? cx - 5 : cx + 6;
     halo(ctx, '#a88cff', lx, foot - 8 + S.crouch, 6 + Math.sin(t * 0.3), 0.5);
@@ -4222,7 +4481,9 @@ export class Shadow extends Boss {
     const base = Math.round(this.floorY - camY + 10);
     // выходит из-под пола: верх силуэта — на высоте 210 при полном подъёме; дышит на пиксель-два
     const br = Math.round(Math.sin(t * 0.04) * 1.5);
-    const top = base - Math.round(210 * r) + br;
+    // при гибели великая Тень оседает обратно под пол, глаза гаснут, грудь трескается светом
+    const die = this.dyingT > 0 ? Math.min(1, this.dyingT / 110) : 0;
+    const top = base - Math.round(210 * r) + br + Math.round(die * die * 150);
     const X = gx - GS_OX;
     const Y = top - GS_OY;
     // ореол, силуэт со снегом на гребнях, раскалённая кайма — три готовых слоя
@@ -4252,18 +4513,18 @@ export class Shadow extends Boss {
     if (t % 240 >= 6) {
       for (const s of SIDES) {
         const ex = gx + s * 11 + look;
-        halo(ctx, '#ff3d8b', ex, ey + 1, 16, 0.55 * r);
-        ctx.globalAlpha = r;
+        halo(ctx, '#ff3d8b', ex, ey + 1, 16, 0.55 * r * (1 - die));
+        ctx.globalAlpha = r * (1 - die);
         ctx.fillStyle = eye;
         ctx.fillRect(ex - 5, ey, 10, 2);
         ctx.fillRect(ex - 3 + (s > 0 ? 0 : 1), ey + 2, 6, 1);
         // блик-полоса
-        ctx.globalAlpha = 0.25 * r;
+        ctx.globalAlpha = 0.25 * r * (1 - die);
         ctx.fillRect(ex - 26, ey, 52, 1);
       }
     }
     // третья фаза: грудь трескается светом, внутри бьётся ядро
-    if (this.phase === 3) {
+    if (this.phase === 3 || die > 0) {
       const beat = 0.6 + 0.4 * Math.sin(t * 0.15);
       halo(ctx, '#ff3d8b', gx, top + GS_CORE, 40 * beat + 10, 0.4 * r);
       halo(ctx, '#ffffff', gx, top + GS_CORE, 8 + beat * 4, 0.6 * r);
@@ -4272,6 +4533,21 @@ export class Shadow extends Boss {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+  }
+  /** Гибель Тени: общий свет и лучи, плюс сбой рвёт кадр розовыми и бирюзовыми полосами. */
+  protected override deathFx(ctx: CanvasRenderingContext2D, p: Play, cx: number, cy: number, k: number): void {
+    super.deathFx(ctx, p, cx, cy, k);
+    const t = this.dyingT;
+    for (let i = 0; i < 9; i++) {
+      if (noise(i, t >> 1) > 0.35 + k * 0.4) continue;
+      const yy = Math.round(cy + (noise(i, (t >> 1) + 7) - 0.5) * 120);
+      const w = 40 + noise(i, (t >> 1) + 3) * 200 * (0.3 + k);
+      const xx = Math.round(cx - w / 2 + (noise(i, t) - 0.5) * 60);
+      ctx.globalAlpha = 0.25 + 0.35 * k;
+      ctx.fillStyle = i % 2 ? '#3fe0d0' : '#ff3d8b';
+      ctx.fillRect(xx, yy, Math.round(w), 1 + (i % 3 === 0 ? 1 : 0));
+    }
+    this.pop(ctx, cx, cy, k, 0.88, '#ff3d8b', '#3fe0d0', 120);
   }
   override onDefeated(p: Play): void {
     p.startEnding();
