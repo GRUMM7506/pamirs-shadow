@@ -60,29 +60,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, x: number, y: number, w
   }
 }
 
-/** Пункт меню с маркером выбора. */
+/** Пункт меню с маркером выбора (вид — из набора kit.ts: неоновая полоса и звёздочка). */
 export function drawItem(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, selected: boolean, disabled = false, align: 'left' | 'center' = 'left'): void {
-  const color = disabled ? '#4a3e5a' : selected ? UI.sel : UI.text;
-  if (selected) {
-    const t = Date.now() / 150;
-    const off = Math.round(Math.sin(t) * 1);
-    const mx = align === 'center' ? x - 4 - textHalf(text) : x - 9;
-    ctx.fillStyle = UI.teal;
-    ctx.fillRect(mx + off, y + 3, 2, 5);
-    ctx.fillRect(mx + 2 + off, y + 4, 1, 3);
-    ctx.fillRect(mx + 3 + off, y + 5, 1, 1);
-  }
-  drawText(ctx, text, x, y, { color, align });
-  const w = textWidth(text);
-  const x0 = align === 'center' ? x - w / 2 : x;
-  addTap({ x0: x0 - 10, x1: x0 + w, y0: y - 2, y1: y + 10, ax: x, ay: y, sel: selected });
+  menuItem(ctx, text, x, y, selected, { disabled, align });
 }
 
-import { textWidth } from '../gfx/font';
-import { addTap } from './taps';
-function textHalf(s: string): number {
-  return textWidth(s) / 2 + 4;
-}
+import { menuItem } from './kit';
 
 /** Простая навигация по списку. Возвращает новый индекс. */
 export function navigate(sel: number, n: number, up: boolean, down: boolean): number {

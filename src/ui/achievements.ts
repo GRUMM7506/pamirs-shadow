@@ -10,7 +10,10 @@ import { completion, secretsFound } from '../game/completion';
 import { FRESCO_IDS, LAMB_IDS, NPCS } from '../game/lore';
 import { questsDone } from '../game/quests';
 import { allRooms } from '../world/world';
-import { drawFrame, navigate, UI } from './frame';
+import { navigate, UI } from './frame';
+import { drawBar, drawHints, drawPanel, drawScroll, drawSelBar, K } from './kit';
+import { DIM, drawIcon } from './icons';
+import { drawMotes, updateMotes } from './titleart';
 
 export interface AchDef {
   id: string;
@@ -107,6 +110,7 @@ export class AchievementsScene implements Scene {
   constructor(readonly game: Game) {}
   update(): void {
     this.t++;
+    updateMotes(this.t);
     const inp = this.game.input;
     const cols = 2;
     const n = ACHIEVEMENTS.length;
@@ -121,25 +125,55 @@ export class AchievementsScene implements Scene {
     }
   }
   render(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = '#0d0716';
+    const bg = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+    bg.addColorStop(0, '#120a26');
+    bg.addColorStop(1, '#07040d');
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    drawFrame(ctx, 10, 8, VIEW_W - 20, VIEW_H - 16, `Достижения ${this.set.size}/${ACHIEVEMENTS.length}`);
-    const rowsVis = 8;
+    drawMotes(ctx, this.t, 0.6);
+    drawPanel(ctx, 10, 14, VIEW_W - 20, VIEW_H - 22, { title: 'Достижения' });
+    // сколько открыто
+    const n = ACHIEVEMENTS.length;
+    const got = ACHIEVEMENTS.filter((a) => this.set.has(a.id)).length;
+    drawIcon(ctx, 'trophy', 30, 30);
+    drawText(ctx, `${got} из ${n}`, 40, 25, { color: UI.sel });
+    drawBar(ctx, 96, 29, VIEW_W - 136, got / n, UI.sel, 2);
+    const rowsVis = 7;
     const row = Math.floor(this.sel / 2);
-    const top = Math.max(0, Math.min(row - 3, Math.ceil(ACHIEVEMENTS.length / 2) - rowsVis));
+    const top = Math.max(0, Math.min(row - 3, Math.ceil(n / 2) - rowsVis));
     ACHIEVEMENTS.forEach((a, i) => {
       const r = Math.floor(i / 2) - top;
       if (r < 0 || r >= rowsVis) return;
-      const x = 22 + (i % 2) * 222;
-      const y = 26 + r * 26;
-      const got = this.set.has(a.id);
-      ctx.fillStyle = i === this.sel ? 'rgba(63,224,208,0.15)' : 'rgba(255,255,255,0.03)';
-      ctx.fillRect(x, y, 214, 24);
-      drawText(ctx, got ? '★' : '☆', x + 4, y + 2, { color: got ? UI.sel : '#4a3e5a' });
-      const veiled = a.hidden && !got;
-      drawText(ctx, veiled ? '???' : a.name, x + 16, y + 2, { color: got ? UI.text : UI.dim });
-      const d = veiled ? 'Тайное. Ищи, где не ждут.' : (wrapText(a.desc, 190)[0] ?? '');
-      drawText(ctx, d, x + 16, y + 12, { color: got ? UI.teal : '#4a3e5a' });
+      const x = 22 + (i % 2) * 220;
+      const y = 40 + r * 29;
+      const has = this.set.has(a.id);
+      const on = i === this.sel;
+      const veiled = a.hidden && !has;
+      // карточка
+      ctx.fillStyle = has ? 'rgba(255,212,107,0.07)' : 'rgba(255,255,255,0.025)';
+      ctx.fillRect(x, y, 214, 26);
+      ctx.fillStyle = has ? 'rgba(216,168,74,0.5)' : '#2a2038';
+      ctx.fillRect(x, y + 25, 214, 1);
+      if (on) {
+        drawSelBar(ctx, x - 4, x + 218, y + 7, false);
+        ctx.fillStyle = UI.sel;
+        ctx.fillRect(x, y, 1, 26);
+      }
+      // медаль
+      ctx.fillStyle = K.ink;
+      ctx.fillRect(x + 4, y + 4, 18, 18);
+      ctx.fillStyle = has ? '#3a2a18' : '#1a1228';
+      ctx.fillRect(x + 5, y + 5, 16, 16);
+      drawIcon(ctx, has ? 'star' : veiled ? 'secret' : 'starOff', x + 13, y + 13, has ? undefined : veiled ? DIM : undefined);
+      if (has && Math.floor((this.t + i * 23) / 8) % 40 === 0) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 7, y + 7, 1, 1);
+      }
+      drawText(ctx, veiled ? '???' : a.name, x + 28, y + 3, { color: has ? UI.text : UI.dim });
+      const d = veiled ? 'Тайное. Ищи, где не ждут.' : (wrapText(a.desc, 182)[0] ?? '');
+      drawText(ctx, d, x + 28, y + 13, { color: has ? UI.teal : '#4a3e5a', shadow: null });
     });
+    drawScroll(ctx, VIEW_W - 16, 40, rowsVis * 29 - 4, top, rowsVis, Math.ceil(n / 2));
+    drawHints(ctx, this.game.input, [['back', 'назад']], VIEW_H - 26);
   }
 }

@@ -1,7 +1,8 @@
 import { VIEW_H, VIEW_W } from '../config';
 import { clamp } from '../engine/math';
 import { sound } from '../audio/sound';
-import { drawText } from '../gfx/font';
+import { drawText, textWidth } from '../gfx/font';
+import { drawIcon } from './icons';
 import { fillKeys } from '../engine/input';
 import type { Play } from '../game/play';
 import type { Modal } from './modal';
@@ -83,12 +84,40 @@ export class PhotoMode implements Modal {
   render(ctx: CanvasRenderingContext2D, p: Play): void {
     applyFilter(ctx, this.filter);
     if (this.clean) return;
-    const a = this.t < 120 ? 1 : 0.55;
+    const a = this.t < 120 ? 1 : 0.6;
     ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(13,7,22,0.7)';
-    ctx.fillRect(0, VIEW_H - 15, VIEW_W, 15);
-    drawText(ctx, `ФОТО · фильтр: ${FILTERS[this.filter]}`, 6, VIEW_H - 12, { color: '#ffcf6a' });
+    const g = ctx.createLinearGradient(0, VIEW_H - 22, 0, VIEW_H);
+    g.addColorStop(0, 'rgba(13,7,22,0)');
+    g.addColorStop(1, 'rgba(13,7,22,0.85)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, VIEW_H - 22, VIEW_W, 22);
+    drawIcon(ctx, 'camera', 11, VIEW_H - 7);
+    // фильтры — фишками, текущий светится
+    let x = 22;
+    FILTERS.forEach((f, i) => {
+      const on = i === this.filter;
+      const w = textWidth(f) + 8;
+      ctx.fillStyle = on ? 'rgba(255,207,106,0.2)' : 'rgba(255,255,255,0.05)';
+      ctx.fillRect(x, VIEW_H - 13, w, 11);
+      if (on) {
+        ctx.fillStyle = '#ffcf6a';
+        ctx.fillRect(x, VIEW_H - 3, w, 1);
+      }
+      drawText(ctx, f, x + 4, VIEW_H - 12, { color: on ? '#ffcf6a' : '#8a7aa8', shadow: null });
+      x += w + 3;
+    });
     drawText(ctx, fillKeys('{attack} фильтр  {jump} скрыть  {back} выход', p.input), VIEW_W - 6, VIEW_H - 12, { align: 'right', color: '#c8bfd8' });
+    // уголки видоискателя
+    ctx.fillStyle = 'rgba(244,236,216,0.5)';
+    for (const [cx, cy, dx, dy] of [
+      [6, 6, 1, 1],
+      [VIEW_W - 7, 6, -1, 1],
+      [6, VIEW_H - 27, 1, -1],
+      [VIEW_W - 7, VIEW_H - 27, -1, -1],
+    ] as const) {
+      ctx.fillRect(dx > 0 ? cx : cx - 9, cy, 10, 1);
+      ctx.fillRect(cx, dy > 0 ? cy : cy - 9, 1, 10);
+    }
     ctx.globalAlpha = 1;
   }
 }
