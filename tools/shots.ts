@@ -41,22 +41,85 @@ const scenic = async (p: Page): Promise<void> => {
 
 const SHOTS: Shot[] = [
   { name: '01_title', query: '', run: async (p) => wait(p, 1500) },
-  { name: '02_title_menu', query: '', run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), wait(p, 700)) },
-  { name: '03_slots', query: '', run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), await wait(p, 300), await p.keyboard.press('Enter'), wait(p, 500)) },
-  { name: '04_settings', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 600), await keys(p, ['ArrowDown', 'ArrowDown', 'Enter']), wait(p, 400)) },
+  {
+    name: '02_title_menu',
+    query: '',
+    run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), wait(p, 700)),
+  },
+  {
+    name: '03_slots',
+    query: '',
+    run: async (p) => (
+      await wait(p, 600),
+      await p.keyboard.press('Enter'),
+      await wait(p, 300),
+      await p.keyboard.press('Enter'),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: '04_settings',
+    query: '',
+    run: async (p) => (
+      await dev(p, (d) => d.open('title')),
+      await wait(p, 600),
+      await keys(p, ['ArrowDown', 'ArrowDown', 'Enter']),
+      wait(p, 400)
+    ),
+  },
   { name: '05_roof', query: 'play=1', run: async (p) => wait(p, 1500) },
   { name: '06_market', query: 'room=c_market', run: async (p) => wait(p, 1200) },
-  { name: '07_boss_intro', query: 'room=c_boss&ab=all', run: async (p) => (await dev(p, (d) => d.tp('c_boss', 20, 14)), wait(p, 1400)) },
-  { name: '08_boss_fight', query: 'room=c_boss&ab=all', run: async (p) => (await dev(p, (d) => d.tp('c_boss', 20, 14)), wait(p, 5000)) },
-  { name: '09_boss_bridge', query: 'room=v_bridge&ab=all', run: async (p) => (await dev(p, (d) => d.tp('v_bridge', 30, 8)), wait(p, 5000)) },
-  { name: '10_boss_bronze', query: 'room=r_boss&ab=all', run: async (p) => (await dev(p, (d) => d.tp('r_boss', 30, 14)), wait(p, 5000)) },
-  { name: '11_boss_leopard', query: 'room=p_peak&ab=all', run: async (p) => (await dev(p, (d) => d.tp('p_peak', 30, 14)), wait(p, 5000)) },
-  { name: '12_boss_shadow', query: 'room=h_throne&ab=all', run: async (p) => (await dev(p, (d) => d.tp('h_throne', 15, 14)), wait(p, 5000)) },
-  { name: '13_dialog', query: 'room=c_teahouse', run: async (p) => (await dev(p, (d) => d.open('npc:bobo')), wait(p, 2500)) },
-  { name: '14_shop', query: 'room=c_bazaar', run: async (p) => (await dev(p, (d) => d.open('shop')), wait(p, 600)) },
-  { name: '15_fresco', query: 'room=r_frescoes', run: async (p) => (await dev(p, (d) => d.open('fresco:ruins_temple')), wait(p, 900)) },
+  {
+    name: '07_boss_intro',
+    query: 'room=c_boss&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('c_boss', 20, 14)), wait(p, 1400)),
+  },
+  {
+    name: '08_boss_fight',
+    query: 'room=c_boss&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('c_boss', 20, 14)), wait(p, 5000)),
+  },
+  {
+    name: '09_boss_bridge',
+    query: 'room=v_bridge&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('v_bridge', 30, 8)), wait(p, 5000)),
+  },
+  {
+    name: '10_boss_bronze',
+    query: 'room=r_boss&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('r_boss', 30, 14)), wait(p, 5000)),
+  },
+  {
+    name: '11_boss_leopard',
+    query: 'room=p_peak&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('p_peak', 30, 14)), wait(p, 5000)),
+  },
+  {
+    name: '12_boss_shadow',
+    query: 'room=h_throne&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('h_throne', 15, 14)), wait(p, 5000)),
+  },
+  {
+    name: '13_dialog',
+    query: 'room=c_teahouse',
+    run: async (p) => (await dev(p, (d) => d.open('npc:bobo')), wait(p, 2500)),
+  },
+  {
+    name: '14_shop',
+    query: 'room=c_bazaar',
+    run: async (p) => (await dev(p, (d) => d.open('shop')), wait(p, 600)),
+  },
+  {
+    name: '15_fresco',
+    query: 'room=r_frescoes',
+    run: async (p) => (await dev(p, (d) => d.open('fresco:ruins_temple')), wait(p, 900)),
+  },
   { name: '16_bazaar', query: 'room=c_bazaar', run: async (p) => wait(p, 1200) },
-  { name: '17_pause', query: 'room=v_camp', run: async (p) => (await dev(p, (d) => d.open('pause')), wait(p, 600)) },
+  {
+    name: '17_pause',
+    query: 'room=v_camp',
+    run: async (p) => (await dev(p, (d) => d.open('pause')), wait(p, 600)),
+  },
   {
     // карта наполовину разведанного мира: видны проходы, неразведанные выходы и нарисованные Зухрой зоны
     name: '18_map',
@@ -67,27 +130,106 @@ const SHOTS: Shot[] = [
       await wait(p, 600);
     },
   },
-  { name: '19_ending', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:plain')), await wait(p, 300), await dev(p, (d) => d.skip(400)), wait(p, 300)) },
-  { name: '20_ending_true', query: 'room=h_throne', run: async (p) => (await dev(p, (d) => d.open('ending:true')), await wait(p, 300), await dev(p, (d) => d.skip(1300)), wait(p, 300)) },
+  {
+    name: '19_ending',
+    query: 'room=h_throne',
+    run: async (p) => (
+      await dev(p, (d) => d.open('ending:plain')),
+      await wait(p, 300),
+      await dev(p, (d) => d.skip(400)),
+      wait(p, 300)
+    ),
+  },
+  {
+    name: '20_ending_true',
+    query: 'room=h_throne',
+    run: async (p) => (
+      await dev(p, (d) => d.open('ending:true')),
+      await wait(p, 300),
+      await dev(p, (d) => d.skip(1300)),
+      wait(p, 300)
+    ),
+  },
   {
     name: '22_touch',
     query: 'room=v_foot',
     run: async (p) => {
       await p.evaluate(() => {
-        const w = window as unknown as { __touch: { active: boolean }; __game: { input: { device: string } } };
+        const w = window as unknown as {
+          __touch: { active: boolean };
+          __game: { input: { device: string } };
+        };
         w.__touch.active = true;
         w.__game.input.device = 'touch';
       });
       await wait(p, 800);
     },
   },
-  { name: '23_minimap_timer', query: 'room=l_village&ab=all', run: async (p) => (await p.evaluate(() => ((window as unknown as { __game: { settings: { speedrunTimer: boolean } } }).__game.settings.speedrunTimer = true)), wait(p, 1500)) },
-  { name: '24_journal', query: 'room=v_camp', run: async (p) => (await dev(p, (d) => { d.flag('talk:b1'); d.flag('talk:f1'); }), await dev(p, (d) => d.open('pause')), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter', 'ArrowRight', 'ArrowRight']), wait(p, 400)) },
-  { name: '25_gear', query: 'room=v_camp&ab=dash,pogo,wall', run: async (p) => (await dev(p, (d) => d.open('pause')), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'Enter']), wait(p, 400)) },
-  { name: '26_photo', query: 'room=l_village', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.open('photo:4')), await wait(p, 300), await p.keyboard.down('ArrowRight'), await wait(p, 600), await p.keyboard.up('ArrowRight'), wait(p, 200)) },
-  { name: '27_photo_bw', query: 'room=r_frescoes', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.open('photo:3')), wait(p, 300)) },
-  { name: '28_ghost', query: 'room=v_camp', run: async (p) => (await wait(p, 900), await dev(p, (d) => d.ghostDemo()), wait(p, 900)) },
-  { name: '29_hint_dash', query: 'room=c_shrine&ab=dash', run: async (p) => (await dev(p, (d) => d.tp('c_shrine', 9, 14)), wait(p, 900)) },
+  {
+    name: '23_minimap_timer',
+    query: 'room=l_village&ab=all',
+    run: async (p) => (
+      await p.evaluate(
+        () =>
+          ((
+            window as unknown as { __game: { settings: { speedrunTimer: boolean } } }
+          ).__game.settings.speedrunTimer = true),
+      ),
+      wait(p, 1500)
+    ),
+  },
+  {
+    name: '24_journal',
+    query: 'room=v_camp',
+    run: async (p) => (
+      await dev(p, (d) => {
+        d.flag('talk:b1');
+        d.flag('talk:f1');
+      }),
+      await dev(p, (d) => d.open('pause')),
+      await wait(p, 300),
+      await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter', 'ArrowRight', 'ArrowRight']),
+      wait(p, 400)
+    ),
+  },
+  {
+    name: '25_gear',
+    query: 'room=v_camp&ab=dash,pogo,wall',
+    run: async (p) => (
+      await dev(p, (d) => d.open('pause')),
+      await wait(p, 300),
+      await keys(p, ['ArrowDown', 'ArrowDown', 'Enter']),
+      wait(p, 400)
+    ),
+  },
+  {
+    name: '26_photo',
+    query: 'room=l_village',
+    run: async (p) => (
+      await wait(p, 900),
+      await dev(p, (d) => d.open('photo:4')),
+      await wait(p, 300),
+      await p.keyboard.down('ArrowRight'),
+      await wait(p, 600),
+      await p.keyboard.up('ArrowRight'),
+      wait(p, 200)
+    ),
+  },
+  {
+    name: '27_photo_bw',
+    query: 'room=r_frescoes',
+    run: async (p) => (await wait(p, 900), await dev(p, (d) => d.open('photo:3')), wait(p, 300)),
+  },
+  {
+    name: '28_ghost',
+    query: 'room=v_camp',
+    run: async (p) => (await wait(p, 900), await dev(p, (d) => d.ghostDemo()), wait(p, 900)),
+  },
+  {
+    name: '29_hint_dash',
+    query: 'room=c_shrine&ab=dash',
+    run: async (p) => (await dev(p, (d) => d.tp('c_shrine', 9, 14)), wait(p, 900)),
+  },
   {
     name: '30_boss_giant',
     query: 'room=h_throne&ab=all',
@@ -214,8 +356,16 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
-  { name: '48_shop_lake', query: 'room=l_village', run: async (p) => (await dev(p, (d) => d.open('shop:lake')), wait(p, 600)) },
-  { name: '49_shop_pamir', query: 'room=p_kishlak', run: async (p) => (await dev(p, (d) => d.open('shop:pamir')), wait(p, 600)) },
+  {
+    name: '48_shop_lake',
+    query: 'room=l_village',
+    run: async (p) => (await dev(p, (d) => d.open('shop:lake')), wait(p, 600)),
+  },
+  {
+    name: '49_shop_pamir',
+    query: 'room=p_kishlak',
+    run: async (p) => (await dev(p, (d) => d.open('shop:pamir')), wait(p, 600)),
+  },
   {
     // амулет «Восходящий поток»: вверх + рывок
     name: '50_updash',
@@ -261,7 +411,9 @@ const SHOTS: Shot[] = [
     name: '54_travel',
     query: 'room=v_camp&ab=all',
     run: async (p) => {
-      await p.evaluate(`(() => { const p = __dev.play(); p.save.visited = __dev.rooms().filter((id) => /^(c_|v_|l_|r_st|r_h|p_c|p_r|p_k)/.test(id) && !['l_aqueduct'].includes(id)); __dev.open('travel'); })()`);
+      await p.evaluate(
+        `(() => { const p = __dev.play(); p.save.visited = __dev.rooms().filter((id) => /^(c_|v_|l_|r_st|r_h|p_c|p_r|p_k)/.test(id) && !['l_aqueduct'].includes(id)); __dev.open('travel'); })()`,
+      );
       await wait(p, 600);
     },
   },
@@ -275,23 +427,84 @@ const SHOTS: Shot[] = [
   attack('61_atk_twins', 'h_throne', 7, 84, 'b.phase = 2;'),
   attack('62_retort', 'v_bridge', 0, 20, 'b.retortT = 30;', 40),
   // Тигровая балка (2.3): новая зона и два стража вне песни
-  { name: '63_tugai_edge', query: 'room=t_edge&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_edge', 4, 14)), wait(p, 1200)) },
-  { name: '64_tugai_reeds', query: 'room=t_reeds&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_reeds', 14, 14)), wait(p, 1200)) },
-  { name: '65_tugai_camp', query: 'room=t_camp&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_camp', 11, 14)), wait(p, 1200)) },
-  { name: '66_tugai_grove', query: 'room=t_poplars&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_poplars', 28, 14)), wait(p, 1200)) },
-  { name: '67_tugai_swamp', query: 'room=t_swamp&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_swamp', 4, 14)), wait(p, 1200)) },
-  { name: '68_tugai_oxbow', query: 'room=t_oxbow&ab=all', run: async (p) => (await dev(p, (d) => d.tp('t_oxbow', 40, 10)), wait(p, 1200)) },
+  {
+    name: '63_tugai_edge',
+    query: 'room=t_edge&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('t_edge', 4, 14)), wait(p, 1200)),
+  },
+  {
+    name: '64_tugai_reeds',
+    query: 'room=t_reeds&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('t_reeds', 14, 14)), wait(p, 1200)),
+  },
+  {
+    name: '65_tugai_camp',
+    query: 'room=t_camp&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('t_camp', 11, 14)), wait(p, 1200)),
+  },
+  {
+    name: '66_tugai_grove',
+    query: 'room=t_poplars&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('t_poplars', 28, 14)), wait(p, 1200)),
+  },
+  {
+    name: '67_tugai_swamp',
+    query: 'room=t_swamp&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('t_swamp', 4, 14)), wait(p, 1200)),
+  },
+  {
+    name: '68_tugai_oxbow',
+    query: 'room=t_oxbow&ab=all',
+    run: async (p) => (await dev(p, (d) => d.tp('t_oxbow', 40, 10)), wait(p, 1200)),
+  },
   duel('69_boss_boar', 't_den', 54, 14, 'left', 1, 46),
   duel('70_boss_boar_mud', 't_den', 54, 14, 'left', 2, 62),
   duel('71_boss_albasty', 't_heart', 3, 10, 'right', 2, 50),
   duel('72_boss_albasty_swoop', 't_heart', 3, 10, 'right', 1, 50),
   duel('73_boss_albasty_spikes', 't_heart', 3, 10, 'right', 4, 46),
   // Ашт (2.4): тайная зона, барашки и чабан Хуршед
-  { name: '74_asht_trail', query: 'room=a_trail&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_trail', 23, 10); __dev.play().banner = null; })()"), wait(p, 1200)) },
-  { name: '75_asht_pasture', query: 'room=a_pasture&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_pasture', 40, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
-  { name: '76_asht_camp', query: 'room=a_camp&ab=all', run: async (p) => (await p.evaluate("(() => { const s = __dev.play().save; for (const l of ['trail', 'pasture', 'orchard']) s.flags['lamb:' + l] = 1; __dev.tp('a_camp', 10, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
-  { name: '77_asht_orchard', query: 'room=a_orchard&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_orchard', 34, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
-  { name: '78_asht_salt', query: 'room=a_salt&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_salt', 30, 11); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  {
+    name: '74_asht_trail',
+    query: 'room=a_trail&ab=all',
+    run: async (p) => (
+      await p.evaluate("(() => { __dev.tp('a_trail', 23, 10); __dev.play().banner = null; })()"),
+      wait(p, 1200)
+    ),
+  },
+  {
+    name: '75_asht_pasture',
+    query: 'room=a_pasture&ab=all',
+    run: async (p) => (
+      await p.evaluate("(() => { __dev.tp('a_pasture', 40, 14); __dev.play().banner = null; })()"),
+      wait(p, 1200)
+    ),
+  },
+  {
+    name: '76_asht_camp',
+    query: 'room=a_camp&ab=all',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const s = __dev.play().save; for (const l of ['trail', 'pasture', 'orchard']) s.flags['lamb:' + l] = 1; __dev.tp('a_camp', 10, 14); __dev.play().banner = null; })()",
+      ),
+      wait(p, 1200)
+    ),
+  },
+  {
+    name: '77_asht_orchard',
+    query: 'room=a_orchard&ab=all',
+    run: async (p) => (
+      await p.evaluate("(() => { __dev.tp('a_orchard', 34, 14); __dev.play().banner = null; })()"),
+      wait(p, 1200)
+    ),
+  },
+  {
+    name: '78_asht_salt',
+    query: 'room=a_salt&ab=all',
+    run: async (p) => (
+      await p.evaluate("(() => { __dev.tp('a_salt', 30, 11); __dev.play().banner = null; })()"),
+      wait(p, 1200)
+    ),
+  },
   {
     name: '79_sheep_bounce',
     query: 'room=a_pasture&ab=all',
@@ -308,15 +521,76 @@ const SHOTS: Shot[] = [
   duel('82_boss_khurshed_flock', 'a_fold', 54, 14, 'left', 3, 150),
   duel('83_boss_khurshed_roll', 'a_fold', 54, 14, 'left', 4, 44),
   duel('84_boss_khurshed_toss', 'a_fold', 54, 14, 'left', 7, 52),
-  { name: '85_khurshed_tea', query: 'room=a_fold&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.play().save.flags['boss:khurshed'] = 1; __dev.tp('a_fold', 30, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  {
+    name: '85_khurshed_tea',
+    query: 'room=a_fold&ab=all',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { __dev.play().save.flags['boss:khurshed'] = 1; __dev.tp('a_fold', 30, 14); __dev.play().banner = null; })()",
+      ),
+      wait(p, 1200)
+    ),
+  },
   // подсказки: длинная переносится и не лезет под мини-карту; с длинным рядом сердец — строкой ниже; табличка у стены — поверх стены
-  { name: '86_hint_long', query: 'room=c_roof', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()"), wait(p, 500)) },
-  { name: '87_hint_hearts', query: 'room=c_roof&ab=all', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.save.maxHp = 14; p.hp = 14; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()"), wait(p, 500)) },
-  { name: '88_sign_edge', query: 'room=a_orchard&ab=all', run: async (p) => (await p.evaluate("(() => { __dev.tp('a_orchard', 5, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  {
+    name: '86_hint_long',
+    query: 'room=c_roof',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const p = __dev.play(); p.banner = null; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()",
+      ),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: '87_hint_hearts',
+    query: 'room=c_roof&ab=all',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const p = __dev.play(); p.banner = null; p.save.maxHp = 14; p.hp = 14; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()",
+      ),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: '88_sign_edge',
+    query: 'room=a_orchard&ab=all',
+    run: async (p) => (
+      await p.evaluate("(() => { __dev.tp('a_orchard', 5, 14); __dev.play().banner = null; })()"),
+      wait(p, 1200)
+    ),
+  },
   // 2.5: выбор сложности, тяжёлый удар, конец пути в хардкоре
-  { name: '89_difficulty', query: '', run: async (p) => (await p.evaluate("(() => { const t = __game.scene; t.page = 'slots'; t.slotSel = 0; t.pickDifficulty({ ...__dev.play?.()?.save, difficulty: 'normal' }, 'normal'); })()"), wait(p, 400)) },
-  { name: '90_heavy_tell', query: 'room=a_fold&ab=all', run: async (p) => (await p.evaluate("(() => { __loop.stop(); __dev.tp('a_fold', 54, 14); const p = __dev.play(); p.save.maxHp = 9; p.hp = 9; p.banner = null; const st = (k, n) => __dev.drive([[k, n]]); for (let i = 0; i < 400 && !p.bossActive; i++) st('left', 1); st('', 170); const b = p.bossActive; for (let i = 0; i < 200 && Math.abs(b.cx - p.player.cx) > 170; i++) { b.setState(0); st('left', 1); } b.begin(4); st('', 14); __game.render(1); })()"), wait(p, 100)) },
-  { name: '91_gameover', query: 'room=c_roof&diff=hardcore', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.save.time = 60 * 60 * 47; p.save.bosses = ['serpent', 'dev']; p.endRun(); })()"), wait(p, 3500)) },
+  {
+    name: '89_difficulty',
+    query: '',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const t = __game.scene; t.page = 'slots'; t.slotSel = 0; t.pickDifficulty({ ...__dev.play?.()?.save, difficulty: 'normal' }, 'normal'); })()",
+      ),
+      wait(p, 400)
+    ),
+  },
+  {
+    name: '90_heavy_tell',
+    query: 'room=a_fold&ab=all',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { __loop.stop(); __dev.tp('a_fold', 54, 14); const p = __dev.play(); p.save.maxHp = 9; p.hp = 9; p.banner = null; const st = (k, n) => __dev.drive([[k, n]]); for (let i = 0; i < 400 && !p.bossActive; i++) st('left', 1); st('', 170); const b = p.bossActive; for (let i = 0; i < 200 && Math.abs(b.cx - p.player.cx) > 170; i++) { b.setState(0); st('left', 1); } b.begin(4); st('', 14); __game.render(1); })()",
+      ),
+      wait(p, 100)
+    ),
+  },
+  {
+    name: '91_gameover',
+    query: 'room=c_roof&diff=hardcore',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const p = __dev.play(); p.save.time = 60 * 60 * 47; p.save.bosses = ['serpent', 'dev']; p.endRun(); })()",
+      ),
+      wait(p, 3500)
+    ),
+  },
   // 2.6: поручения и новые тайники
   {
     name: '92_journal_quests',
@@ -329,7 +603,9 @@ const SHOTS: Shot[] = [
         for (const l of ['kampir', 'bobo', 'bolo']) f['qi:let_' + l] = 1; f['talk:q_let_kampir'] = 1; f['talk:q_let_bobo'] = 1;
         p.save.frescoes = ['varzob_river', 'ruins_watch']; __dev.open('pause'); })()`);
       await wait(p, 400);
-      await p.evaluate("(() => { const m = __dev.play().modal; m.page = 'journal'; m.tab = 1; m.sub = 0; })()");
+      await p.evaluate(
+        "(() => { const m = __dev.play().modal; m.page = 'journal'; m.tab = 1; m.sub = 0; })()",
+      );
       await wait(p, 300);
     },
   },
@@ -399,6 +675,220 @@ const SHOTS: Shot[] = [
   { name: 'ui_phone_map', query: 'room=v_camp&ab=all', phone: true, run: async (p) => (await p.evaluate(UI_TOUCH), await p.evaluate(UI_MAP), await wait(p, 500), await p.evaluate('__dev.play().modal.goal.z = 2.2'), wait(p, 900)) },
   { name: 'ui_phone_shop', query: 'room=c_bazaar', phone: true, run: async (p) => (await p.evaluate(UI_TOUCH), await dev(p, (d) => d.open('shop')), wait(p, 600)) },
   { name: 'ui_phone_journal', query: 'room=c_bazaar&ab=all', phone: true, run: async (p) => (await p.evaluate(UI_TOUCH), await p.evaluate("(() => { const f = __dev.play().save.flags; for (const k of ['talk:r1', 'talk:b1', 'talk:z1']) f[k] = 1; f['q:letters'] = 1; __dev.open('pause'); })()"), await wait(p, 300), await p.evaluate("(() => { const m = __dev.play().modal; m.page = 'journal'; m.tab = 1; })()"), wait(p, 400)) },
+  {
+    name: '93_journal_quest_done',
+    query: 'room=c_bazaar&ab=all',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const p = __dev.play(); const f = p.save.flags; p.banner = null; f['talk:r1'] = 1; f['q:letters'] = 1; f['q:float'] = 2; f['q:edge'] = 2; f['talk:z1'] = 1; __dev.open('pause'); })()",
+      ),
+      await wait(p, 400),
+      await p.evaluate(
+        "(() => { const m = __dev.play().modal; m.page = 'journal'; m.tab = 1; m.sub = 1; })()",
+      ),
+      wait(p, 300)
+    ),
+  },
+  {
+    name: '94_letter_nook',
+    query: 'room=c_depot&ab=all',
+    run: async (p) => (
+      await p.evaluate("(() => { __dev.tp('c_depot', 21, 5); __dev.play().banner = null; })()"),
+      wait(p, 900)
+    ),
+  },
+  {
+    name: '95_quest_note_timer',
+    query: 'room=l_village&ab=all',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { __dev.tp('l_village', 9, 10); const p = __dev.play(); p.banner = null; p.save.flags['q:bread'] = 1; p.save.flags['qt:bread'] = p.save.time + 60 * 134; p.questNote = { head: 'Новое поручение', name: 'Пока горячие', t: 0, color: '#9ae8ff' }; p.toastMsg('Лепёшки горячие! Бегом в руины, на согдийский рынок.', '#ffb05a'); })()",
+      ),
+      wait(p, 900)
+    ),
+  },
+  {
+    name: '96_flag_planted',
+    query: 'room=v_eagle&ab=all',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { __dev.tp('v_eagle', 24, 9); const p = __dev.play(); p.banner = null; p.save.flags['q:flags'] = 1; })()",
+      ),
+      await wait(p, 300),
+      await p.evaluate("__dev.drive([['right', 30], ['left', 14]])"),
+      wait(p, 900)
+    ),
+  },
+  {
+    name: '97_edge_of_world',
+    query: 'room=p_wind&ab=all',
+    run: async (p) => (
+      await p.evaluate("(() => { __dev.tp('p_wind', 25, 7); __dev.play().banner = null; })()"),
+      wait(p, 1200)
+    ),
+  },
+  {
+    name: '98_float_nook',
+    query: 'room=l_reeds&ab=all',
+    run: async (p) => (
+      await p.evaluate("(() => { __dev.tp('l_reeds', 13, 14); __dev.play().banner = null; })()"),
+      wait(p, 700)
+    ),
+  },
+  {
+    name: '99_cairn',
+    query: 'room=h_wall&ab=all',
+    run: async (p) => (
+      await p.evaluate("(() => { __dev.tp('h_wall', 9, 3); __dev.play().banner = null; })()"),
+      wait(p, 900)
+    ),
+  },
+  {
+    name: '100_transfer',
+    query: '',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'l_shore', time: 60 * 60 * 95, visited: rooms(17), abilities: ['dash', 'wall'], bosses: ['serpent'], maxHp: 6 })); localStorage.setItem('pamir_shadow_slot_2', mk({ room: 'c_market', time: 60 * 60 * 12, visited: rooms(4) })); localStorage.setItem('pamir_shadow_last', '0'); __dev.open('title'); })()",
+      ),
+      await wait(p, 300),
+      await p.evaluate("__game.scene.mainPick('Перенос прогресса')"),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: '101_transfer_paste',
+    query: '',
+    run: async (p) => (
+      await dev(p, (d) => d.open('title')),
+      await wait(p, 300),
+      await p.evaluate(
+        "(() => { const t = __game.scene; t.mainPick('Перенос прогресса'); t.transfer.choose('Вставить код'); })()",
+      ),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: '102_transfer_accept',
+    query: '',
+    run: async (p) => (
+      await p.evaluate(
+        "(async () => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); const tr = await import('/src/game/transfer.ts'); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'r_court', time: 60 * 60 * 171, visited: rooms(17), abilities: ['dash', 'wall', 'hook'], bosses: ['serpent', 'dev'], maxHp: 7 })); localStorage.setItem('pamir_shadow_slot_1', mk({ room: 'v_camp', time: 60 * 60 * 44, visited: rooms(11), abilities: ['dash'] })); localStorage.setItem('pamir_shadow_ach', JSON.stringify(['a', 'b', 'c', 'd', 'e'])); localStorage.setItem('pamir_shadow_rush_best', String(60 * 311)); const b = tr.collectBundle(); localStorage.clear(); localStorage.setItem('pamir_shadow_slot_1', mk({ room: 'c_market', time: 60 * 60 * 9, visited: rooms(3) })); window.__b = b; __dev.open('title'); })()",
+      ),
+      await wait(p, 300),
+      await p.evaluate(
+        "(() => { const t = __game.scene; t.mainPick('Перенос прогресса'); t.transfer.offer(window.__b); })()",
+      ),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: '103_transfer_warn',
+    query: '',
+    run: async (p) => (
+      await p.evaluate(
+        "(async () => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); const tr = await import('/src/game/transfer.ts'); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'c_market', time: 60 * 60 * 9, visited: rooms(3) })); const b = tr.collectBundle(); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'r_court', time: 60 * 60 * 171, visited: rooms(17), abilities: ['dash', 'wall', 'hook'], bosses: ['serpent', 'dev'], maxHp: 7 })); window.__b = b; __dev.open('title'); })()",
+      ),
+      await wait(p, 300),
+      await p.evaluate(
+        "(() => { const t = __game.scene; t.mainPick('Перенос прогресса'); t.transfer.offer(window.__b); })()",
+      ),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: '104_transfer_copy_fallback',
+    query: '',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'l_shore', time: 60 * 60 * 95, visited: rooms(17), abilities: ['dash', 'wall'] })); __dev.open('title'); })()",
+      ),
+      await wait(p, 300),
+      await p.evaluate("__game.scene.mainPick('Перенос прогресса')"),
+      await wait(p, 300),
+      await p.evaluate("(() => { const tr = __game.scene.transfer; tr.openField('show', tr.link); })()"),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: '21_achievements',
+    query: '',
+    run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)),
+  },
+  // жители: галерея портретов, настроения, фигурки крупно, фрески
+  {
+    name: 'npc_portraits',
+    query: 'room=c_teahouse',
+    run: async (p) => (await gallery(p, 'faces'), wait(p, 300)),
+  },
+  {
+    name: 'npc_moods',
+    query: 'room=c_teahouse',
+    run: async (p) => (await gallery(p, 'moods'), wait(p, 300)),
+  },
+  {
+    name: 'npc_figures',
+    query: 'room=c_teahouse',
+    run: async (p) => (await gallery(p, 'figures'), wait(p, 300)),
+  },
+  {
+    name: 'npc_poses1',
+    query: 'room=c_teahouse',
+    run: async (p) => (await gallery(p, 'poses1'), wait(p, 300)),
+  },
+  {
+    name: 'npc_poses2',
+    query: 'room=c_teahouse',
+    run: async (p) => (await gallery(p, 'poses2'), wait(p, 300)),
+  },
+  {
+    name: 'npc_frescoes',
+    query: 'room=r_frescoes',
+    run: async (p) => (await gallery(p, 'frescoes'), wait(p, 300)),
+  },
+  {
+    name: 'npc_frescoes2',
+    query: 'room=r_frescoes',
+    run: async (p) => (await gallery(p, 'frescoes2'), wait(p, 300)),
+  },
+  {
+    name: 'npc_frescoes3',
+    query: 'room=r_frescoes',
+    run: async (p) => (await gallery(p, 'frescoes3'), wait(p, 300)),
+  },
+  npcRoom('npc_w_bazaar', 'c_bazaar', 14, 14),
+  npcRoom('npc_w_teahouse', 'c_teahouse', 17, 14),
+  npcRoom('npc_w_village', 'l_village', 11, 10),
+  npcRoom('npc_w_market', 'r_market', 11, 14),
+  npcRoom('npc_w_finds', 'r_market', 35, 14),
+  npcRoom('npc_w_kishlak', 'p_kishlak', 9, 14),
+  npcRoom('npc_w_camp', 'p_camp', 16, 14),
+  npcRoom('npc_w_star', 'p_star', 17, 8),
+  npcRoom('npc_w_fisher', 'v_camp', 17, 14),
+  npcRoom('npc_w_spring', 'v_spring', 9, 14),
+  npcRoom('npc_w_caves', 'k_bats', 9, 14),
+  npcRoom('npc_w_gate', 'h_gate', 11, 14),
+  npcRoom('npc_w_ranger', 't_camp', 10, 14),
+  npcRoom('npc_w_umed', 'a_camp', 8, 14),
+  {
+    name: 'npc_w_fresco',
+    query: 'room=r_frescoes&ab=all',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { __dev.tp('r_frescoes', 8, 14); const p = __dev.play(); p.banner = null; p.save.frescoes.push('ruins_hall_a'); })()",
+      ),
+      wait(p, 1200)
+    ),
+  },
+  {
+    name: 'npc_fresco_modal',
+    query: 'room=r_frescoes',
+    run: async (p) => (await wait(p, 600), await dev(p, (d) => d.open('fresco:ruins_temple')), wait(p, 1200)),
+  },
+  {
+    name: 'npc_dialog_talk',
+    query: 'room=c_teahouse',
+    run: async (p) => (await wait(p, 600), await dev(p, (d) => d.open('npc:bobo')), wait(p, 900)),
+  },
 ];
 
 /** Включить тач-кнопки, как будто игрок коснулся экрана. */
@@ -454,8 +944,94 @@ const UI_LATE = `(() => { const p = __dev.play(); const s = p.save; p.banner = n
 /** Телефон: тач-управление включено. */
 const UI_TOUCH = `(() => { window.__touch.active = true; __game.input.device = 'touch'; })()`;
 
+
+/** Житель в своей комнате: герой стоит рядом, баннер зоны убран. */
+function npcRoom(name: string, room: string, tx: number, ty: number): Shot {
+  return {
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(
+        `(() => { __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null; })()`,
+      );
+      await wait(p, 1500);
+      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+      await wait(p, 60);
+    },
+  };
+}
+
+/**
+ * Витрина жителей поверх игры: портреты пиксель в пиксель, настроения и рты, фигурки во всех позах, фрески.
+ * Окно — обычная модалка, поэтому всё рисуется тем же кодом, что и в игре.
+ */
+async function gallery(
+  page: Page,
+  kind: 'faces' | 'moods' | 'figures' | 'poses1' | 'poses2' | 'frescoes' | 'frescoes2' | 'frescoes3',
+): Promise<void> {
+  await page.waitForTimeout(600);
+  await page.evaluate(`(async () => {
+    const P = await import('/src/gfx/portraits.ts');
+    const L = await import('/src/game/lore.ts');
+    const N = await import('/src/game/entities/npcs.ts');
+    const F = await import('/src/gfx/font.ts');
+    await N.registerCast();
+    const p = __dev.play(); p.banner = null; p.toast = null;
+    const ids = ['hero', ...Object.keys(L.NPCS)];
+    const kind = '${kind}';
+    let t = 0;
+    p.modal = { done: false, update() { t++; }, render(ctx) {
+      ctx.fillStyle = '#0b0714'; ctx.fillRect(0, 0, 480, 270);
+      ctx.imageSmoothingEnabled = false;
+      if (kind === 'faces') {
+        ids.forEach((id, i) => {
+          const x = 8 + (i % 8) * 59, y = 6 + Math.floor(i / 8) * 88;
+          const c = P.getPortrait(id, 40, false, 'calm');
+          if (c) ctx.drawImage(c, x, y, 48, 48);
+          const c2 = P.getPortrait(id, 40, true, L.NPCS[id] ? 'wow' : 'happy');
+          if (c2) ctx.drawImage(c2, x + 12, y + 50, 24, 24);
+          F.drawText(ctx, id === 'bobo' ? 'Бобо' : (L.NPCS[id]?.name ?? 'Курьер').split(/[ ,]/).pop(), x + 24, y + 76, { align: 'center', color: L.NPCS[id]?.color ?? '#3fe0d0' });
+        });
+      } else if (kind === 'moods') {
+        const who = ['bobo', 'bolo', 'umed', 'guard'];
+        const moods = ['calm', 'happy', 'wow', 'sad', 'ask'];
+        who.forEach((id, r) => {
+          moods.forEach((m, k) => {
+            const c = P.getPortrait(id, 40, false, m);
+            if (c) ctx.drawImage(c, 6 + k * 50, 6 + r * 66, 48, 48);
+          });
+          [0, 1, 2].forEach((mo, k) => {
+            const c = P.getPortrait(id, mo === 0 ? 3 : 40 + [0, 4, 8][mo], mo > 0, 'calm');
+            if (c) ctx.drawImage(c, 262 + k * 50, 6 + r * 66, 48, 48);
+          });
+          F.drawText(ctx, L.NPCS[id].name.split(' ').pop(), 446, 26 + r * 66, { align: 'center', color: L.NPCS[id].color });
+        });
+        F.drawText(ctx, 'спокойно · рад · удивлён · грустит · спрашивает      моргнул · говорит', 240, 258, { align: 'center', color: '#8a7aa8' });
+      } else if (kind === 'figures' || kind === 'poses1' || kind === 'poses2') {
+        N.npcGallery(ctx, kind === 'figures' ? 0 : kind === 'poses1' ? 1 : 2);
+      } else {
+        // фрески: четыре крупно (как в окне), справа все девять в размере стены
+        const fs = Object.keys(L.FRESCOES);
+        const off = kind === 'frescoes' ? 0 : kind === 'frescoes2' ? 4 : 8;
+        fs.slice(off, off + 4).forEach((id, i) => ctx.drawImage(N.frescoArt(id), 4 + (i % 2) * 164, 4 + Math.floor(i / 2) * 124));
+        fs.forEach((id, i) => ctx.drawImage(N.frescoArt(id, 40, 30), 336 + (i % 3) * 46, 8 + Math.floor(i / 3) * 36));
+        F.drawText(ctx, '160×120 в окне,', 404, 130, { align: 'center', color: '#8a7aa8' });
+        F.drawText(ctx, '40×30 на стене', 404, 142, { align: 'center', color: '#8a7aa8' });
+      }
+    } };
+  })()`);
+}
+
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */
-function duel(name: string, room: string, tx: number, ty: number, walk: string, state: number, frames: number): Shot {
+function duel(
+  name: string,
+  room: string,
+  tx: number,
+  ty: number,
+  walk: string,
+  state: number,
+  frames: number,
+): Shot {
   return {
     name,
     query: `room=${room}&ab=all`,
@@ -507,7 +1083,9 @@ try {
     const page = s.phone ? phone! : desk;
     await page.goto(url + (s.query ? '?' + s.query : ''));
     await page.evaluate(() => localStorage.clear());
-    await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, { timeout: 30000 });
+    await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, {
+      timeout: 30000,
+    });
     await s.run(page);
     await page.locator('#game').screenshot({ path: `shots/${s.name}.png` });
     console.log('saved', s.name);

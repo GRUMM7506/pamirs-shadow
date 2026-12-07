@@ -12,7 +12,7 @@ import { drawRule } from './hud';
 import { ACTION_COLORS, drawActionIcon } from './touch';
 import { drawGlow } from '../gfx/light';
 import type { Modal } from './modal';
-import { getPortrait } from '../gfx/portraits';
+import { getPortrait, moodOf } from '../gfx/portraits';
 
 export interface Line {
   who: string;
@@ -55,7 +55,8 @@ export class DialogModal implements Modal {
     if (this.shown < total) {
       this.shown += inp.down('jump') || inp.down('attack') ? 2 : 0.7;
       const sp = SPEAKERS[this.script[this.i]!.who];
-      if (Math.floor(this.shown) % 3 === 0 && this.t % 3 === 0) sound.voice(this.script[this.i]!.who.length * 7 + this.i, sp?.pitch ?? 1);
+      if (Math.floor(this.shown) % 3 === 0 && this.t % 3 === 0)
+        sound.voice(this.script[this.i]!.who.length * 7 + this.i, sp?.pitch ?? 1);
       if (adv && this.t > 8) this.shown = total;
       return;
     }
@@ -111,7 +112,8 @@ export class DialogModal implements Modal {
     }
     ctx.fillRect(tx, edge + dir * 6, 1, 1);
     // портрет в медальоне: собеседник слева, герой справа
-    const portrait = getPortrait(line.who);
+    // портрет говорит, пока бегут буквы, и меняет лицо по настроению реплики
+    const portrait = getPortrait(line.who, this.t, this.shown < line.text.length, moodOf(line.text));
     const pw = 52;
     const px = hero ? x + w - pw - 9 : x + 9;
     const py = y + Math.round((h - pw) / 2);
