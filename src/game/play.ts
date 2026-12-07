@@ -2,7 +2,7 @@
 import { MOVE, TILE, VIEW_H, VIEW_W } from '../config';
 import { Camera } from '../engine/camera';
 import { overlapXYWH } from '../engine/math';
-import { Rng } from '../engine/rng';
+import { hashStr, Rng } from '../engine/rng';
 import { isSolid, T, type Tilemap } from '../engine/tilemap';
 import { drawFrame, getAtlas, animFrame, type Frame } from '../gfx/atlas';
 import { drawBackground, getBackground, type Background } from '../gfx/backgrounds';
@@ -10,6 +10,7 @@ import { mix } from '../gfx/canvas';
 import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
 import { bakeRoom, type RoomLayers } from '../gfx/tiles';
+import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { bakeScale, snap } from '../gfx/hd';
 import { Ribbon } from '../gfx/cloth';
@@ -64,6 +65,7 @@ export class Play implements Scene, PlayerHost {
   zone!: ZoneDef;
   map!: Tilemap;
   layers!: RoomLayers;
+  private scenery: ScenePlan | null = null;
   bg!: Background;
   atmos!: Atmos;
   liquids!: Liquids;
@@ -272,7 +274,8 @@ export class Play implements Scene, PlayerHost {
       back = new Uint8Array(back.length);
       for (let i = 0; i < back.length; i++) back[i] = this.map.data[i] === T.SOLID ? 0 : 1;
     }
-    this.layers = bakeRoom(this.map, def.zone, back, def.x * 31 + def.y * 17);
+    this.scenery = this.planScene(back);
+    this.layers = bakeRoom(this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery);
     this.bg = getBackground(def.zone);
     this.atmos = getAtmos(def.zone);
     this.liquids = new Liquids(this.map, this.zone.water);
@@ -634,8 +637,8 @@ export class Play implements Scene, PlayerHost {
         p.attackLock = 14;
         p.anim = dir === 'up' ? 'hero_atkup' : dir === 'down' ? 'hero_atkdown' : 'hero_atk3a';
         p.animT = 0;
-        // шаг вперёд вместе с ударом (под водой — без него: там и так несёт)
-        if (dir === 'side' && !p.inWater) p.body.vx += p.facing * 2.4;
+        // короткий шаг вперёд вместе с ударом: вес есть, а в тело врага не вносит (под водой — без него)
+        if (dir === 'side' && !p.inWater) p.body.vx += p.facing * 1.2;
         this.shake(1.5, 5);
         sound.sfx('heavy');
         this.save.flags['hint:charge'] = 1;
@@ -831,6 +834,20 @@ export class Play implements Scene, PlayerHost {
     sound.sfx('break');
   }
 
+  /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
+  private planScene(back: Uint8Array | null): ScenePlan | null {
+    const ents = this.room.ents;
+    if (ents.some((e) => e.type.startsWith('boss'))) return null;
+    const avoid: SceneAvoid[] = [];
+    for (const e of ents) {
+      // чайхану, таблички, святилища и фрески ничем не заслоняем; жители и сундуки на фоне дерева смотрятся хорошо
+      const t = e.type;
+      const n = t === 'save' || t === 'merchant' ? 6 : t === 'sign' || t === 'shrine' || t === 'fresco' || t === 'lever' ? 2 : t === 'gate' || t === 'lamp' || t === 'neon' || t === 'start' ? 1 : -1;
+      if (n >= 0) avoid.push({ x: e.x, y: e.y, l: n, r: n === 6 ? 5 : n });
+    }
+    return planScenery(this.map, this.def.zone, back, hashStr(this.def.id) & 0xffff, avoid);
+  }
+
   rebake(): void {
     const autoBack = !!this.def.indoor;
     let back = this.room.back;
@@ -838,7 +855,7 @@ export class Play implements Scene, PlayerHost {
       back = new Uint8Array(back.length);
       for (let i = 0; i < back.length; i++) back[i] = this.room.map.data[i] === T.SOLID ? 0 : 1;
     }
-    this.layers = bakeRoom(this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17);
+    this.layers = bakeRoom(this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17, this.scenery);
   }
 
   // ───────────── Цикл ─────────────

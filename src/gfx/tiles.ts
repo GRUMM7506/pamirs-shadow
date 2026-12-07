@@ -10,6 +10,7 @@ import { T, type Tilemap } from '../engine/tilemap';
 import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import { hexRgb, makeCanvas, mix } from './canvas';
 import { Pix } from './pixels';
+import { paintScenery, type ScenePlan } from './scenery';
 
 /** Светящаяся деталь комнаты (окно, кристалл, неоновая кромка): идёт в слой света. */
 export interface RoomGlow {
@@ -329,7 +330,7 @@ const px = (c: C2, x: number, y: number, col: string, w = 1, h = 1): void => {
 };
 
 /** Запечь слои комнаты: задний (стены-фон) и передний (твёрдая масса, платформы, шипы, декор). */
-export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number): RoomLayers {
+export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null): RoomLayers {
   const z = ZONES[zid];
   const W = map.pw;
   const H = map.ph;
@@ -538,6 +539,9 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         }
       }
   }
+
+  // ── средний план: деревья, фонари, колонны позади героя ──
+  if (scenery) paintScenery(bc, scenery, glows);
 
   // ── кромки: трава, снег, карнизы; низ: корни, сосульки, натёки ──
   const top0 = z.top[0];

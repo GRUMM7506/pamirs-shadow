@@ -30,6 +30,13 @@ async function keys(page: Page, list: string[]): Promise<void> {
   }
 }
 
+/** Пейзаж без надписей: дать комнате ожить и убрать баннер зоны и тосты. */
+const scenic = async (p: Page): Promise<void> => {
+  await wait(p, 1200);
+  await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+  await wait(p, 80);
+};
+
 const SHOTS: Shot[] = [
   { name: '01_title', query: '', run: async (p) => wait(p, 1500) },
   { name: '02_title_menu', query: '', run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), wait(p, 700)) },
@@ -94,6 +101,39 @@ const SHOTS: Shot[] = [
     run: async (p) => {
       await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.hp = 2; p.light = 3; p.save.flags['hint:heal'] = 1;
         __dev.tp('v_camp', 20, 14); __dev.drive([['', 30], ['heal', 40]]); __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  // 2.0: ландшафты и приёмы
+  { name: '33_varzob', query: 'room=v_falls&ab=all', run: scenic },
+  { name: '34_ruins', query: 'room=r_hall1&ab=all', run: scenic },
+  { name: '35_caves', query: 'room=k_chasm&ab=all', run: scenic },
+  { name: '36_pamir', query: 'room=p_road&ab=all', run: scenic },
+  { name: '37_lake', query: 'room=l_village&ab=all', run: scenic },
+  {
+    name: '38_charge',
+    query: 'room=v_camp&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.tp('v_camp', 20, 14); __dev.drive([['', 30], ['attack', 52]]); p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    name: '39_heavy',
+    query: 'room=v_camp&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.tp('v_camp', 20, 14); __dev.drive([['', 30], ['attack', 52], ['', 3]]); p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    name: '40_thrust',
+    query: 'room=v_camp&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.tp('v_camp', 18, 14); __dev.drive([['', 30], ['right+dash', 2], ['right+attack', 4]]); p.toast = null; __game.render(1); })()`);
       await wait(p, 50);
     },
   },

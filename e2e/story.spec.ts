@@ -18,8 +18,9 @@ test('сюжет целиком: 7 святилищ, 7 стражей, титр�
   for (const s of steps) expect(s.ok, s.step).toBe(true);
   expect(steps.filter((s) => s.step.startsWith('святилище'))).toHaveLength(7);
   expect(steps.filter((s) => s.step.startsWith('страж'))).toHaveLength(7);
-  // ни один страж не требует от бота больше 5 попыток
-  for (const s of steps) expect(s.attempts, s.step).toBeLessThanOrEqual(5);
+  // Бот берёт каждого стража в 75–100 % боёв (замер: npx tsx tools/winrate.ts), исход зависит от случайности атак.
+  // Порог — защита от поломки баланса или бота, а не от невезения: семь поражений подряд — уже не случайность.
+  for (const s of steps) expect(s.attempts, s.step).toBeLessThanOrEqual(7);
   expect(steps.at(-1)!.step).toBe('титры');
   expect(errors).toEqual([]);
 });
