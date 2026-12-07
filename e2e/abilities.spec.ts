@@ -216,3 +216,57 @@ test('шевроны у проёма не горят с порога: появл
   await drive(page, [['', 120]]);
   expect(await shown()).toBe(0);
 });
+
+test('стража не закликать: после серии ударов он закрывается и бьёт вокруг себя', async ({ page }) => {
+  await go(page, 'room=v_bridge&ab=all');
+  // войти на арену и дождаться конца представления
+  await page.evaluate("(() => { const p = __game.scene; p.save.maxHp = 9; __dev.arena('v_bridge'); p.hp = 9; })()");
+  await drive(page, [['right', 60], ['', 170]]);
+  const r = (await page.evaluate(`(() => {
+    const p = __game.scene; const b = p.bossActive; const out = {};
+    out.hp0 = b.hp;
+    // четыре удара проходят, пятый запускает отпор
+    for (let i = 0; i < 4; i++) b.onHit(p, 1, 1, 'melee');
+    out.before = b.retortT;
+    b.onHit(p, 1, 1, 'melee');
+    out.after = b.retortT; out.hp5 = b.hp;
+    // пока страж закрыт, удары звенят
+    b.onHit(p, 1, 1, 'melee');
+    out.hpShut = b.hp;
+    // герой стоит вплотную и не уходит
+    p.player.body.x = b.x - 24; p.player.body.y = b.y + b.h - p.player.body.h; p.player.invuln = 0;
+    out.heroHp0 = p.hp;
+    return out;
+  })()`)) as { hp0: number; before: number; after: number; hp5: number; hpShut: number; heroHp0: number };
+  expect(r.before).toBe(0);
+  expect(r.after).toBeGreaterThan(20);
+  expect(r.hp5).toBe(r.hp0 - 5);
+  expect(r.hpShut).toBe(r.hp5);
+  const f = await drive(page, [['', r.after + 40]]);
+  expect(f.at(-1)!.hp).toBeLessThan(r.heroHp0);
+  expect(await page.evaluate('__game.scene.bossActive.retortT')).toBe(0);
+});
+
+test('у каждого стража есть новый приём, и он выпускает свою угрозу', async ({ page }) => {
+  await go(page, 'room=c_boss&ab=all');
+  const wake = "for (let i = 0; i < 400 && !p.bossActive; i++) __dev.drive([[p.player.cx < p.map.pw / 2 ? 'right' : 'left', 1]]); __dev.drive([['', 170]]); const b = p.bossActive;";
+  const cases: [string, number, number, string][] = [
+    ['c_boss', 5, 40, 'beam'],
+    ['v_bridge', 5, 40, 'bouncer'],
+    ['r_boss', 4, 40, 'beam'],
+    ['k_boss', 4, 40, 'moth'],
+    ['p_peak', 5, 50, 'ice'],
+    ['h_throne', 7, 40, 'phantom'],
+  ];
+  for (const [room, state, frames, kind] of cases) {
+    const n = await page.evaluate(`(() => { let p = __game.scene; p.save.maxHp = 14; __dev.arena('${room}'); p.hp = 14; ${wake}
+      b.setState(${state}); __dev.drive([['', ${frames}]]); return __dev.hazards().${kind}; })()`);
+    expect(n, `${room}: ${kind}`).toBeGreaterThan(0);
+  }
+  // водоворот Наҳанга тянет героя к пасти
+  const pull = await page.evaluate(`(() => { const p = __game.scene; __dev.arena('l_deep'); p.hp = 14; ${wake} b.setState(4); p.player.body.x = b.cx - 110; p.player.body.y = b.cy - 30;
+    __dev.drive([['', 50]]); const d0 = Math.hypot(b.cx - p.player.cx, b.cy - p.player.cy);
+    __dev.drive([['', 60]]); return d0 - Math.hypot(b.cx - p.player.cx, b.cy - p.player.cy); })()`);
+  expect(pull).toBeGreaterThan(8);
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});

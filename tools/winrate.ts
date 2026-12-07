@@ -48,9 +48,13 @@ try {
         __game.input.playback = [m];
         __game.input.playIndex = 0;
         const hp0 = cur.hp;
+        const rt0 = cur.bossActive ? cur.bossActive.retortT : 0;
         __game.update();
         const b = cur.bossActive;
-        if (cur.hp < hp0 && b) {
+        if (cur.hp < hp0 && b && rt0 === 1) {
+          const k = 'ОТПОР (фаза ' + b.phase + ', сост. ' + b.state + ')';
+          why[k] = (why[k] || 0) + 1;
+        } else if (cur.hp < hp0 && b) {
           // кто ударил: ближайшая опасная сущность или сам страж
           let best = 'страж', bd = Math.hypot(b.cx - cur.player.cx, b.cy - cur.player.cy) - Math.max(b.w, b.h) / 2;
           for (const e of cur.ents) { if (e === b || e.dead || !(e.touchDamage > 0)) continue; const d = Math.hypot(e.cx - cur.player.cx, e.cy - cur.player.cy) - Math.max(e.w, e.h) / 2; if (d < bd) { bd = d; best = e.constructor.name; } }

@@ -28,6 +28,8 @@ export class BossShot extends Entity {
     readonly grav = 0,
     readonly water = false,
     readonly maxLife = 260,
+    /** Доворот к герою (px/кадр² ); 0 — летит прямо. */
+    readonly homing = 0,
   ) {
     super();
     this.w = this.h = r * 2;
@@ -40,6 +42,19 @@ export class BossShot extends Entity {
   override update(p: Play): void {
     this.life++;
     this.vy += this.grav;
+    if (this.homing > 0) {
+      // мотылёк тьмы: неторопливо доворачивает к герою; сбить ударом или увести в стену
+      const dx = p.player.cx - this.cx;
+      const dy = p.player.cy - this.cy;
+      const d = Math.hypot(dx, dy) || 1;
+      this.vx += (dx / d) * this.homing;
+      this.vy += (dy / d) * this.homing;
+      const v = Math.hypot(this.vx, this.vy);
+      if (v > HOMING_MAX) {
+        this.vx *= HOMING_MAX / v;
+        this.vy *= HOMING_MAX / v;
+      }
+    }
     this.x += this.vx;
     this.y += this.vy;
     const inWater = p.map.at(this.cx, this.cy) === T.WATER;
@@ -107,11 +122,254 @@ export class Shockwave extends Entity {
   }
 }
 
+const HOMING_MAX = 1.45;
+
+/**
+ * Луч: сперва тонкая линия-предупреждение, потом бьёт. Высокий и узкий — столб (уйти в сторону),
+ * широкий и низкий — полоса (перепрыгнуть или, наоборот, не прыгать).
+ */
+export class Beam extends Entity {
+  life = 0;
+  readonly vertical: boolean;
+  constructor(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    readonly color: string,
+    readonly tell = 34,
+    readonly burn = 14,
+  ) {
+    super();
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+    this.vertical = h > w;
+    this.z = 3;
+    this.touchDamage = 0;
+  }
+  /** Сколько кадров до удара (≤ 0 — бьёт или уже отбил). */
+  get eta(): number {
+    return this.tell - this.life;
+  }
+  override update(p: Play): void {
+    this.life++;
+    if (this.life === this.tell) {
+      sound.sfx('zap', 0.9, 0.5);
+      p.shake(2, 6);
+    }
+    this.touchDamage = this.life >= this.tell && this.life < this.tell + this.burn ? 1 : 0;
+    if (this.life > this.tell + this.burn + 6) this.dead = true;
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const X = Math.round(x);
+    const Y = Math.round(y);
+    if (this.life < this.tell) {
+      // предупреждение: пунктир по оси, чем ближе удар — тем чаще мигает
+      const k = this.life / this.tell;
+      if (Math.floor(this.life / (k > 0.6 ? 2 : 4)) % 2 === 0) return;
+      ctx.fillStyle = rgba(this.color, 0.35 + k * 0.5);
+      if (this.vertical) for (let i = 0; i < this.h; i += 8) ctx.fillRect(X + (this.w >> 1) - 1, Y + i, 2, 5);
+      else for (let i = 0; i < this.w; i += 8) ctx.fillRect(X + i, Y + (this.h >> 1) - 1, 5, 2);
+      ctx.fillStyle = rgba(this.color, 0.12 + k * 0.1);
+      ctx.fillRect(X, Y, this.w, this.h);
+      return;
+    }
+    const fade = Math.max(0, Math.min(1, (this.tell + this.burn + 6 - this.life) / 8));
+    ctx.fillStyle = rgba(this.color, 0.55 * fade);
+    ctx.fillRect(X, Y, this.w, this.h);
+    ctx.fillStyle = rgba('#ffffff', 0.9 * fade);
+    if (this.vertical) ctx.fillRect(X + Math.round(this.w * 0.3), Y, Math.max(2, Math.round(this.w * 0.4)), this.h);
+    else ctx.fillRect(X, Y + Math.round(this.h * 0.3), this.w, Math.max(2, Math.round(this.h * 0.4)));
+  }
+  override lights(p: Play): void {
+    if (this.life >= this.tell) p.lightLayer.add(this.cx, this.cy, Math.min(120, Math.max(this.w, this.h)), this.color, 0.7);
+  }
+}
+
+/** Валун, который скачет по настилу: под высоким отскоком пробежать, низкий — перепрыгнуть. */
+export class Bouncer extends Entity {
+  life = 0;
+  hops = 0;
+  constructor(
+    x: number,
+    y: number,
+    public vx: number,
+    public vy: number,
+    readonly floor: number,
+    readonly color: string,
+    readonly r = 8,
+  ) {
+    super();
+    this.w = this.h = r * 2;
+    this.x = x - r;
+    this.y = y - r;
+    this.touchDamage = 1;
+    this.z = 2;
+  }
+  override update(p: Play): void {
+    this.life++;
+    this.vy += 0.26;
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.y + this.h >= this.floor && this.vy > 0) {
+      this.y = this.floor - this.h;
+      // каждый отскок ниже: 3 высоких, потом катится
+      this.vy = -[5.4, 4.6, 3.6, 2.2][Math.min(3, this.hops)]!;
+      this.hops++;
+      p.shake(2, 6);
+      sound.sfx('land', 0.6, 0.7);
+      p.parts.burst(this.cx, this.floor - 1, 6, this.color, 1.6, p.rng, 18, 0.1, 1);
+    }
+    if (this.life > 320 || this.hops > 5 || this.x < -30 || this.x > p.map.pw + 30 || p.map.solidRect(this.x + 2, this.y + 2, this.w - 4, this.h - 6)) {
+      this.dead = true;
+      p.parts.burst(this.cx, this.cy, 12, this.color, 2.2, p.rng, 24, 0.12, 2);
+      sound.sfx('break', 1.2, 0.5);
+    }
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const r = this.r;
+    const X = Math.round(x);
+    const Y = Math.round(y);
+    ctx.fillStyle = '#140a10';
+    ctx.fillRect(X + 1, Y - 1, r * 2 - 2, r * 2 + 2);
+    ctx.fillRect(X - 1, Y + 1, r * 2 + 2, r * 2 - 2);
+    ctx.fillStyle = this.color;
+    ctx.fillRect(X + 1, Y, r * 2 - 2, r * 2);
+    ctx.fillRect(X, Y + 1, r * 2, r * 2 - 2);
+    // трещины крутятся вместе с валуном
+    const a = this.life * 0.25 * Math.sign(this.vx || 1);
+    ctx.fillStyle = '#5a3a28';
+    for (let i = 0; i < 3; i++) ctx.fillRect(Math.round(X + r + Math.cos(a + i * 2.1) * (r - 3)) - 1, Math.round(Y + r + Math.sin(a + i * 2.1) * (r - 3)) - 1, 3, 2);
+    ctx.fillStyle = mix2(this.color, '#ffffff');
+    ctx.fillRect(X + 3, Y + 2, 4, 2);
+  }
+}
+
+/** Ледяные шипы на полу: сначала иней (безопасно), потом шипы — и стоят несколько секунд. */
+export class IcePatch extends Entity {
+  life = 0;
+  static readonly GROW = 18;
+  constructor(
+    cx: number,
+    floor: number,
+    readonly color: string,
+    readonly ttl = 190,
+  ) {
+    super();
+    this.w = 20;
+    this.h = 12;
+    this.x = cx - 10;
+    this.y = floor - 12;
+    this.z = 1;
+    this.touchDamage = 0;
+  }
+  /** Шипы уже выросли. */
+  get armed(): boolean {
+    return this.life >= IcePatch.GROW && this.life < this.ttl;
+  }
+  override update(p: Play): void {
+    this.life++;
+    if (this.life === IcePatch.GROW) sound.sfx('crystal', 1.2, 0.4);
+    this.touchDamage = this.armed ? 1 : 0;
+    if (this.life === this.ttl) {
+      p.parts.burst(this.cx, this.y + 6, 8, this.color, 1.6, p.rng, 20, 0.1, 1);
+      sound.sfx('shatter', 1.4, 0.3);
+    }
+    if (this.life > this.ttl) this.dead = true;
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const X = Math.round(x);
+    const Y = Math.round(y);
+    const k = Math.min(1, this.life / IcePatch.GROW);
+    // последнюю секунду мигают: скоро растают
+    if (this.life > this.ttl - 50 && Math.floor(this.life / 4) % 2 === 0) return;
+    ctx.fillStyle = rgba(this.color, 0.45);
+    ctx.fillRect(X - 2, Y + this.h - 2, this.w + 4, 2);
+    for (let i = 0; i < 4; i++) {
+      const hh = Math.round((6 + ((i * 5) % 7)) * k);
+      const sx = X + 1 + i * 5;
+      ctx.fillStyle = this.color;
+      ctx.fillRect(sx, Y + this.h - hh, 3, hh);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(sx + 1, Y + this.h - hh, 1, Math.max(1, hh - 3));
+    }
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 18, this.color, 0.35);
+  }
+}
+
+/** Двойник Тени: проявляется на краю арены и проносится через неё по земле или на высоте прыжка. */
+export class Phantom extends Entity {
+  life = 0;
+  constructor(
+    x: number,
+    floor: number,
+    readonly dir: number,
+    /** Высота над полом: 0 — по земле (перепрыгнуть), иначе на высоте прыжка (остаться на земле). */
+    readonly lift: number,
+    readonly color: string,
+    readonly tell = 34,
+  ) {
+    super();
+    this.w = 12;
+    this.h = 22;
+    this.x = x - 6;
+    this.y = floor - 22 - lift;
+    this.z = 2;
+    this.touchDamage = 0;
+  }
+  get eta(): number {
+    return this.tell - this.life;
+  }
+  override update(p: Play): void {
+    this.life++;
+    if (this.life === this.tell) sound.sfx('dash', 0.9, 0.7);
+    if (this.life >= this.tell) {
+      this.touchDamage = 1;
+      this.x += this.dir * 6.2;
+      if (this.life % 2 === 0) p.parts.spawn(this.cx - this.dir * 6, this.cy + p.rng.range(-8, 8), -this.dir * 0.6, 0, 14, this.color, 2, 0, PK.GLOW, 0.9);
+    }
+    if (this.x < -40 || this.x > p.map.pw + 40) this.dead = true;
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const X = Math.round(x);
+    const Y = Math.round(y);
+    const go = this.life >= this.tell;
+    if (!go && Math.floor(this.life / 3) % 2 === 0) {
+      // след, по которому он пронесётся
+      ctx.fillStyle = rgba(this.color, 0.25);
+      const len = 1200;
+      ctx.fillRect(this.dir > 0 ? X : X - len, Y + 10, len, 2);
+    }
+    ctx.globalAlpha = go ? 0.9 : 0.35 + 0.4 * (this.life / this.tell);
+    ctx.fillStyle = '#0b0412';
+    ctx.fillRect(X + 2, Y + 6, 8, 16);
+    ctx.fillRect(X + 3, Y, 6, 7);
+    ctx.fillStyle = this.color;
+    ctx.fillRect(X + (this.dir > 0 ? 6 : 4), Y + 2, 2, 2);
+    ctx.fillRect(X + (this.dir > 0 ? -4 : 12), Y + 8, 4, 2);
+    ctx.globalAlpha = 1;
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 22, this.color, 0.4);
+  }
+}
+
 /**
  * Запас здоровья стражей с тех пор, как у героя есть вдох света (лечение):
  * без него бой кончался раньше, чем начинался. Подобран на боте прохождения.
  */
-export const BOSS_HP: Record<string, number> = { serpent: 1, dev: 1.4, nahang: 1, bronze: 1.4, dark: 1.4, leopard: 1.4, shadow: 1.15 };
+export const BOSS_HP: Record<string, number> = { serpent: 1.3, dev: 1.7, nahang: 1.3, bronze: 1.7, dark: 1.7, leopard: 1.7, shadow: 1.35 };
+
+/** Сколько ударов в упор страж терпит подряд (по фазам), прежде чем ответить отпором. */
+export const PRESS_LIMIT = [5, 4, 4];
+/** Замах отпора, кадры: в это время страж закрыт, удары звенят. */
+export const RETORT_TELL = 36;
+/** Отпор достаёт на столько пикселей от края стража. */
+export const RETORT_REACH = 40;
 
 export abstract class Boss extends Enemy {
   abstract readonly bossId: string;
@@ -125,6 +383,11 @@ export abstract class Boss extends Enemy {
   phaseFlash = 0;
   /** Доля здоровья для фаз 2 и 3. */
   phases = [0.6, 0.3];
+  /** Напор: сколько ударов страж получил подряд. Копится от ударов в упор, остывает сам. */
+  press = 0;
+  private pressT = 0;
+  /** Замах отпора: > 0 — страж закрыт и вот-вот ударит вокруг себя. */
+  retortT = 0;
 
   constructor(p: Play, tx: number, ty: number, w: number, h: number, hp: number) {
     super(p, tx, ty, w, h, hp);
@@ -203,7 +466,45 @@ export abstract class Boss extends Enemy {
       }
       this.onPhase(p);
     }
+    this.pressure(p);
     this.fight(p);
+  }
+
+  /** Напор остывает; созревший отпор бьёт вокруг стража. */
+  private pressure(p: Play): void {
+    if (this.pressT > 0) this.pressT--;
+    else if (this.press > 0 && this.animT % 24 === 0) this.press--;
+    if (this.retortT > 0 && --this.retortT === 0) this.retort(p);
+  }
+
+  /**
+   * Отпор: стража нельзя «закликать». Получив серию ударов подряд, он закрывается (удары звенят),
+   * сжимает кольцо и бьёт вокруг себя. Отойти, отпрыгнуть или уйти рывком — и можно возвращаться.
+   */
+  retort(p: Play): void {
+    this.press = 0;
+    this.pressT = 0;
+    p.ring(this.cx, this.cy, RETORT_REACH + Math.max(this.w, this.h) / 2 + 8, '#ffffff', 14);
+    p.ring(this.cx, this.cy, RETORT_REACH + Math.max(this.w, this.h) / 2, this.color, 22);
+    p.parts.burst(this.cx, this.cy, 22, this.color, 3.4, p.rng, 22, 0, 2, PK.GLOW);
+    p.shake(5, 14);
+    sound.sfx('slam', 1.3, 0.8);
+    sound.sfx('zap', 0.6, 0.6);
+    const pl = p.player;
+    if (pl.state === 'dead' || this.reach(pl.cx, pl.cy) >= RETORT_REACH) return;
+    const hp0 = p.hp;
+    p.damage(1, this.cx);
+    if (p.hp < hp0) {
+      pl.body.vx = Math.sign(pl.cx - this.cx || 1) * 3.6;
+      pl.body.vy = Math.min(pl.body.vy, -2.6);
+    }
+  }
+
+  /** Расстояние от точки до края стража. */
+  reach(x: number, y: number): number {
+    const dx = Math.max(this.x - x, 0, x - (this.x + this.w));
+    const dy = Math.max(this.y - y, 0, y - (this.y + this.h));
+    return Math.hypot(dx, dy);
   }
 
   idle(_p: Play): void {}
@@ -212,7 +513,7 @@ export abstract class Boss extends Enemy {
 
   override onHit(p: Play, dmg: number, dir: number, kind: HitKind): boolean {
     if (!this.awake || this.introT > 0 || this.dyingT > 0) return false;
-    if (this.shielded(dir, kind, p)) {
+    if (this.retortT > 0 || this.shielded(dir, kind, p)) {
       this.flashT = 2;
       p.player.recoil = -dir * 2.5;
       p.parts.burst(this.cx - dir * 8, this.cy, 6, '#ffffff', 2, p.rng, 10);
@@ -224,6 +525,16 @@ export abstract class Boss extends Enemy {
     sound.sfx('hit', 0.8 + p.rng.range(-0.1, 0.1));
     p.parts.burst(this.cx, this.cy, 5, this.color, 2, p.rng, 16, 0, 1, PK.GLOW);
     if (this.hp <= 0) this.die(p);
+    else if (kind !== 'light') {
+      // удары в упор копят напор; луч издалека — нет: он и так стоит света
+      this.press += dmg >= 3 ? 2 : 1;
+      this.pressT = 75;
+      if (this.press >= PRESS_LIMIT[this.phase - 1]!) {
+        this.press = 0;
+        this.retortT = RETORT_TELL;
+        sound.sfx('windup', 1.7, 0.9);
+      }
+    }
     return true;
   }
 
@@ -241,7 +552,9 @@ export abstract class Boss extends Enemy {
     sound.sfx('shatter', 0.6);
     sound.music(null);
     // снаряды исчезают
-    for (const e of p.ents) if (e instanceof BossShot || e instanceof Shockwave || e instanceof GiantHand) e.dead = true;
+    this.retortT = 0;
+    for (const e of p.ents)
+      if (e instanceof BossShot || e instanceof Shockwave || e instanceof GiantHand || e instanceof Beam || e instanceof Bouncer || e instanceof IcePatch || e instanceof Phantom) e.dead = true;
   }
 
   finish(p: Play): void {
@@ -285,7 +598,7 @@ export abstract class Boss extends Enemy {
 
   /** Белая вспышка при ударе/телеграфе. */
   get white(): boolean {
-    return this.flashT > 0 || (this.windup > 0 && this.windup % 8 < 3) || (this.phaseFlash > 0 && this.phaseFlash % 6 < 3);
+    return this.flashT > 0 || (this.windup > 0 && this.windup % 8 < 3) || (this.phaseFlash > 0 && this.phaseFlash % 6 < 3) || (this.retortT > 0 && this.retortT % 4 < 2);
   }
 
   /** Метка «!» над головой во время телеграфа. */
@@ -301,6 +614,26 @@ export abstract class Boss extends Enemy {
 
   /** Поверх света: при гибели из стража бьют лучи, их всё больше и они длиннее. */
   renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
+    if (this.retortT > 0) {
+      // кольцо отпора сжимается к стражу: пока оно не сомкнулось — уйти
+      const k = this.retortT / RETORT_TELL;
+      const r0 = Math.max(this.w, this.h) / 2 + 4;
+      const r = r0 + (RETORT_REACH + 10) * k;
+      const cx = this.cx - camX;
+      const cy = this.cy - camY;
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2 + this.retortT * 0.12;
+        ctx.fillStyle = i % 2 ? '#ffffff' : this.color;
+        ctx.fillRect(Math.round(cx + Math.cos(a) * r) - 1, Math.round(cy + Math.sin(a) * r) - 1, 2, 2);
+      }
+      // и граница, до которой достанет
+      ctx.fillStyle = rgba(this.color, 0.35);
+      const R = r0 + RETORT_REACH - 6;
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * Math.PI * 2;
+        ctx.fillRect(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 1, 1);
+      }
+    }
     if (this.dyingT <= 0) return;
     const k = Math.min(1, this.dyingT / 110);
     const cx = this.cx - camX;
@@ -344,6 +677,11 @@ function px(ctx: CanvasRenderingContext2D, white: boolean, color: string, x: num
   ctx.fillRect(Math.round(x), Math.round(y), w, h);
 }
 
+/** Решётка змея: шаг столбов, их ширина и пауза между залпами (кадры). */
+export const GRID_STEP = 64;
+export const GRID_W = 24;
+const GRID_GAP = 52;
+
 // ─────────────────────────────────────────────────────────────
 // 1. Аждаҳо из вывесок — неоновый змей из букв. Бить в голову.
 export class Serpent extends Boss {
@@ -359,6 +697,7 @@ export class Serpent extends Boss {
   vy2 = 0;
   /** Читается от хвоста к голове: «ДОРУХОНА КИНО». */
   letters = 'ДОРУХОНАКИНО';
+  private gridLast = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty - 5, 22, 20, 16);
     this.flies = true;
@@ -393,9 +732,35 @@ export class Serpent extends Boss {
         this.ty = 105 + Math.sin(t * 2) * 50;
         this.steer(this.tx, this.ty, sp * 1.4);
         if (this.stateT > 150 - this.phase * 20) {
-          this.setState(1);
-          this.tell(40, 1.2);
+          // каждый третий заход — решётка вместо тарана (и никогда два раза подряд)
+          if (!this.gridLast && p.rng.chance(this.phase === 1 ? 0.3 : 0.42)) {
+            this.gridLast = true;
+            this.setState(5);
+            this.tell(24, 1.6);
+          } else {
+            this.gridLast = false;
+            this.setState(1);
+            this.tell(40, 1.2);
+          }
         }
+        break;
+      }
+      case 5: {
+        // неоновая решётка: вывески бьют столбами света через один, потом — в промежутки
+        this.steer(Math.max(80, Math.min(p.map.pw - 80, pl.cx)), 44, 1.6);
+        const volleys = this.phase;
+        for (let v = 0; v < volleys; v++) {
+          if (this.stateT !== 24 + v * GRID_GAP) continue;
+          const off = v % 2 ? GRID_STEP / 2 : 0;
+          const k0 = Math.floor((pl.cx - 200) / GRID_STEP);
+          for (let k = k0; k <= k0 + 7; k++) {
+            const bx = k * GRID_STEP + 20 + off;
+            if (bx < 22 || bx > p.map.pw - 22) continue;
+            p.ents.push(new Beam(bx - GRID_W / 2, 0, GRID_W, p.map.ph - 2 * TILE, v % 2 ? '#ff3d8b' : '#3fe0d0', 44, 16));
+          }
+          sound.sfx('neon_off', 0.8);
+        }
+        if (this.stateT > 24 + volleys * GRID_GAP + 26) this.setState(0);
         break;
       }
       case 1:
@@ -548,6 +913,7 @@ export class Dev extends Boss {
   readonly sub = 'Берёт плату камнями';
   override readonly color = '#ff8a3d';
   vy2 = 0;
+  private rolled = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 30, 40, 46);
   }
@@ -562,7 +928,12 @@ export class Dev extends Boss {
         if (Math.abs(dx) > 50) this.move(p, this.facing * sp, 0);
         if (this.stateT > 70 - this.phase * 10) {
           const r = p.rng.next();
-          if (Math.abs(dx) < 90 && r < 0.5) {
+          const roll = !this.rolled && p.rng.chance(0.3);
+          this.rolled = roll;
+          if (roll) {
+            this.setState(5);
+            this.tell(34, 0.5);
+          } else if (Math.abs(dx) < 90 && r < 0.5) {
             this.setState(1);
             this.tell(36, 0.6);
           } else if (r < 0.75 || this.phase === 1) {
@@ -617,6 +988,16 @@ export class Dev extends Boss {
       case 4:
         if (this.stateT > 40) this.setState(0);
         break;
+      case 5:
+        // катит валуны по мосту: под высоким отскоком пробежать, низкий перепрыгнуть
+        for (let i = 0; i < (this.phase >= 2 ? 2 : 1); i++) {
+          if (this.stateT !== 34 + i * 30) continue;
+          p.ents.push(new Bouncer(this.cx + this.facing * 20, this.y + 12, this.facing * (2.5 + i * 0.9), -2.5, this.y + this.h, '#c08a5a'));
+          sound.sfx('swing', 0.5);
+          p.shake(3, 8);
+        }
+        if (this.stateT > 34 + (this.phase >= 2 ? 30 : 0) + 24) this.setState(4);
+        break;
     }
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
@@ -659,6 +1040,11 @@ export class Dev extends Boss {
   }
 }
 
+/** Водоворот Наҳанга: конец тяги (кадр состояния), сила тяги, радиус укуса от края тела. */
+export const SWIRL_END = 150;
+const SWIRL_PULL = 1.05;
+export const SWIRL_BITE = 34;
+
 // ─────────────────────────────────────────────────────────────
 // 3. Наҳанг — озёрное чудище: таран, пузыри, рыбья свита.
 export class Nahang extends Boss {
@@ -668,6 +1054,7 @@ export class Nahang extends Boss {
   override readonly color = '#5ef0e0';
   vx2 = 0;
   vy2 = 0;
+  private swirled = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty - 3, 44, 18, 24);
     this.flies = true;
@@ -692,9 +1079,49 @@ export class Nahang extends Boss {
         this.move(p, this.vx2, this.vy2);
         this.facing = this.vx2 > 0 ? 1 : -1;
         if (this.stateT > 110 - this.phase * 15) {
-          this.setState(p.rng.chance(0.55) ? 1 : 2);
-          this.tell((this.state as number) === 1 ? 40 : 30, 0.5);
+          if (!this.swirled && p.rng.chance(0.3)) {
+            this.swirled = true;
+            this.setState(4);
+            this.tell(44, 0.35);
+          } else {
+            this.swirled = false;
+            this.setState(p.rng.chance(0.55) ? 1 : 2);
+            this.tell((this.state as number) === 1 ? 40 : 30, 0.5);
+          }
         }
+        break;
+      }
+      case 4: {
+        // водоворот: тянет героя к пасти, в конце — укус. Грести прочь.
+        this.vx2 *= 0.9;
+        this.vy2 *= 0.9;
+        this.move(p, this.vx2, this.vy2);
+        this.facing = pl.cx > this.cx ? 1 : -1;
+        const mx = this.cx + this.facing * 16;
+        const dxm = mx - pl.cx;
+        const dym = this.cy - pl.cy;
+        const d = Math.hypot(dxm, dym) || 1;
+        if (this.stateT >= 44 && this.stateT < SWIRL_END) {
+          if (d < 190 && pl.state !== 'dead') {
+            // несёт, а не разгоняет: грести прочь можно, стоять на месте — нельзя
+            const f = SWIRL_PULL * (this.phase === 3 ? 1.2 : 1) * Math.min(1, d / 24);
+            pl.pullX = (dxm / d) * f;
+            pl.pullY = (dym / d) * f;
+          }
+          if (this.stateT % 2 === 0) {
+            const a = this.stateT * 0.33;
+            const r = 30 + ((this.stateT * 7) % 70);
+            p.parts.spawn(mx + Math.cos(a) * r, this.cy + Math.sin(a) * r * 0.7, -Math.cos(a) * 1.6 - Math.sin(a) * 0.9, -Math.sin(a) * 1.1 + Math.cos(a) * 0.9, 22, '#bff8ff', 1, 0, PK.SQUARE, 0.97);
+          }
+          if (this.stateT % 20 === 0) sound.sfx('splash', 0.5, 0.35);
+        }
+        if (this.stateT === SWIRL_END) {
+          p.ring(mx, this.cy, 46, '#ffffff', 16);
+          p.shake(5, 12);
+          sound.sfx('slam', 0.9, 0.8);
+          if (this.reach(pl.cx, pl.cy) < SWIRL_BITE) p.damage(1, this.cx);
+        }
+        if (this.stateT > SWIRL_END + 20) this.setState(3);
         break;
       }
       case 1:
@@ -733,6 +1160,23 @@ export class Nahang extends Boss {
     for (let i = 0; i < this.phase - 1; i++) {
       const C = new BossShot(this.cx, this.cy, (i ? 1 : -1) * 1.5, -1, '#5ef0e0', 3, 0, true, 200);
       p.ents.push(C);
+    }
+  }
+  override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
+    super.renderFx(ctx, p, camX, camY);
+    if (this.state !== 4 || this.stateT < 30 || this.stateT > SWIRL_END || this.dyingT > 0) return;
+    // водоворот: три рукава закручиваются к пасти, чем ближе укус — тем туже
+    const mx = this.cx + this.facing * 16 - camX;
+    const my = this.cy - camY;
+    const k = Math.min(1, (this.stateT - 30) / 30);
+    const tight = 1 - 0.45 * Math.max(0, (this.stateT - (SWIRL_END - 40)) / 40);
+    for (let arm = 0; arm < 3; arm++) {
+      for (let i = 0; i < 26; i++) {
+        const r = (8 + i * 4.6) * tight;
+        const a = arm * 2.094 + i * 0.3 - this.stateT * 0.11;
+        ctx.fillStyle = rgba(i % 3 === 0 ? '#ffffff' : '#bff8ff', k * (0.9 - i * 0.024));
+        ctx.fillRect(Math.round(mx + Math.cos(a) * r), Math.round(my + Math.sin(a) * r * 0.62), i < 8 ? 2 : 3, 2);
+      }
     }
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
@@ -814,6 +1258,9 @@ export class Nahang extends Boss {
   }
 }
 
+/** Взор Бронзового стража: сколько кадров луч предупреждает. */
+export const GAZE_TELL = 38;
+
 // ─────────────────────────────────────────────────────────────
 // 4. Бронзовый страж — уязвим, только когда сердце освещено чирогом.
 export class Bronze extends Boss {
@@ -822,6 +1269,7 @@ export class Bronze extends Boss {
   readonly sub = 'Его сердце видно только в свете';
   override readonly color = '#ffb03d';
   litT = 0;
+  private gazed = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 28, 48, 46);
   }
@@ -842,10 +1290,25 @@ export class Bronze extends Boss {
         if (Math.abs(dx) > 40) this.move(p, this.facing * (0.35 + this.phase * 0.1), 0);
         if (this.stateT > 80 - this.phase * 12) {
           const r = p.rng.next();
-          this.setState(Math.abs(dx) < 70 && r < 0.6 ? 1 : r < 0.8 ? 2 : 3);
-          this.tell((this.state as number) === 1 ? 38 : 30, 0.6);
+          if (!this.gazed && p.rng.chance(0.28)) {
+            this.gazed = true;
+            this.setState(4);
+            this.tell(30, 0.9);
+          } else {
+            this.gazed = false;
+            this.setState(Math.abs(dx) < 70 && r < 0.6 ? 1 : r < 0.8 ? 2 : 3);
+            this.tell((this.state as number) === 1 ? 38 : 30, 0.6);
+          }
         }
         break;
+      case 4: {
+        // взор: луч по коленям через весь зал — перепрыгнуть; со второй фазы следом луч поверху — не прыгать
+        const floor = this.y + this.h;
+        if (this.stateT === 30) p.ents.push(new Beam(16, floor - 13, p.map.pw - 32, 9, '#ff6a2a', GAZE_TELL, 14));
+        if (this.stateT === 44 && this.phase >= 2) p.ents.push(new Beam(16, floor - 52, p.map.pw - 32, 16, '#ffd23f', GAZE_TELL + 44, 14));
+        if (this.stateT > (this.phase >= 2 ? 150 : 96)) this.setState(0);
+        break;
+      }
       case 1: {
         // взмах мечом: низкий или высокий
         if (this.stateT === 38) {
@@ -961,11 +1424,28 @@ export class DarkHeart extends Boss {
         this.y += (ty - this.cy) * 0.02;
         if (this.stateT > 100 - this.phase * 15) {
           const r = p.rng.next();
-          this.setState(r < 0.4 ? 1 : r < 0.75 ? 2 : 3);
-          this.tell(34, 0.4);
+          const moths = p.ents.filter((e) => e instanceof BossShot && e.homing > 0 && !e.dead).length;
+          if (moths === 0 && p.rng.chance(0.3)) {
+            this.setState(4);
+            this.tell(34, 1.4);
+          } else {
+            this.setState(r < 0.4 ? 1 : r < 0.75 ? 2 : 3);
+            this.tell(34, 0.4);
+          }
         }
         break;
       }
+      case 4:
+        // мотыльки тьмы: летят за героем, пока их не собьёшь или не уведёшь в стену
+        if (this.stateT === 34) {
+          for (let i = 0; i < this.phase; i++) {
+            const a = -Math.PI / 2 + (i - (this.phase - 1) / 2) * 0.9;
+            p.ents.push(new BossShot(this.cx + Math.cos(a) * 14, this.cy + Math.sin(a) * 14, Math.cos(a) * 1.4, Math.sin(a) * 1.4, '#d8b8ff', 4, 0, false, 340, 0.04));
+          }
+          sound.sfx('zap', 1.4, 0.6);
+        }
+        if (this.stateT > 64) this.setState(0);
+        break;
       case 1:
         // щупальца из пола под героем
         if (this.stateT === 30) {
@@ -1064,6 +1544,7 @@ export class Leopard extends Boss {
   readonly sub = 'Снег помнит его следы';
   override readonly color = '#9ae8ff';
   ghosts: { x: number; y: number; f: number; t: number }[] = [];
+  private iced = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 40, 22, 46);
   }
@@ -1087,9 +1568,26 @@ export class Leopard extends Boss {
         else if (Math.abs(dx) < 40) this.move(p, -this.facing * 1.2, 0);
         if (this.stateT > 60 - this.phase * 10) {
           const r = p.rng.next();
-          this.setState(r < 0.5 ? 1 : r < 0.8 ? 2 : 3);
-          this.tell((this.state as number) === 1 ? 28 : 30, 1.3);
+          if (!this.iced && p.rng.chance(0.28)) {
+            this.iced = true;
+            this.setState(5);
+            this.tell(30, 1.6);
+          } else {
+            this.iced = false;
+            this.setState(r < 0.5 ? 1 : r < 0.8 ? 2 : 3);
+            this.tell((this.state as number) === 1 ? 28 : 30, 1.3);
+          }
         }
+        break;
+      case 5:
+        // ледяной след: пробегает через арену, и там, где прошёл, из пола встают шипы
+        if (this.stateT >= 30 && this.stateT < 60) {
+          const [hx] = this.move(p, this.facing * 5.2, 0);
+          if ((this.stateT - 30) % 8 === 4 && this.onGround(p)) p.ents.push(new IcePatch(this.cx - this.facing * 22, this.y + this.h, '#bfefff', this.phase === 3 ? 230 : 180));
+          if (hx) this.stateT = 60;
+        }
+        if (this.stateT === 30) sound.sfx('dash', 1.1);
+        if (this.stateT > 74) this.setState(4);
         break;
       case 1:
         // прыжок на героя
@@ -1271,6 +1769,11 @@ export class Leopard extends Boss {
 }
 
 /** Ладонь великой Тени: тень над колонной (телеграф) → удар сверху до пола → поднимается. */
+/** Двойники Тени: сколько кадров первый проявляется, прежде чем сорваться. */
+export const TWIN_TELL = 36;
+/** Шаг между двойниками, кадры: полный прыжок успевает кончиться. */
+const TWIN_GAP = 50;
+
 export class GiantHand extends Entity {
   life = 0;
   /** Колонна, от которой бот и человек должны уйти. */
@@ -1366,6 +1869,7 @@ export class Shadow extends Boss {
   rise = 0;
   handT = 0;
   floorY = 0;
+  private mirrored = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 22, 80);
     this.floorY = this.y + this.h;
@@ -1406,9 +1910,33 @@ export class Shadow extends Boss {
         if (this.stateT > 40 - this.phase * 8) {
           const r = p.rng.next();
           const pick = r < 0.3 ? 1 : r < 0.55 ? 2 : r < 0.8 ? 3 : 5;
-          this.setState(this.phase === 3 && r > 0.85 ? 6 : pick);
-          this.tell((this.state as number) === 6 ? 40 : this.phase === 3 ? 18 : 22, 1.1);
+          const twins = p.ents.some((e) => e instanceof Phantom && !e.dead);
+          if (!twins && !this.mirrored && p.rng.chance(0.24)) {
+            this.mirrored = true;
+            this.setState(7);
+            this.tell(30, 0.7);
+          } else {
+            this.mirrored = false;
+            this.setState(this.phase === 3 && r > 0.85 ? 6 : pick);
+            this.tell((this.state as number) === 6 ? 40 : this.phase === 3 ? 18 : 22, 1.1);
+          }
         }
+        break;
+      case 7:
+        // двойники: первый несётся по земле (перепрыгнуть), второй — на высоте прыжка (остаться на земле)
+        if (this.stateT === 22) {
+          this.vx = -this.facing * 2.4;
+          this.vy = -3.6;
+        }
+        if (this.stateT === 30) {
+          const fromL = pl.cx > p.map.pw / 2;
+          p.ents.push(new Phantom(fromL ? 12 : p.map.pw - 12, this.floorY, fromL ? 1 : -1, 0, '#ff3d8b', TWIN_TELL));
+          // все с дальней стороны и с ровным шагом: «прыжок — стой — прыжок»
+          if (this.phase >= 2) p.ents.push(new Phantom(fromL ? 12 : p.map.pw - 12, this.floorY, fromL ? 1 : -1, 30, '#a88cff', TWIN_TELL + TWIN_GAP));
+          if (this.phase === 3) p.ents.push(new Phantom(fromL ? 12 : p.map.pw - 12, this.floorY, fromL ? 1 : -1, 0, '#ff3d8b', TWIN_TELL + TWIN_GAP * 2));
+          sound.sfx('growl', 1.3, 0.6);
+        }
+        if (this.stateT > 30 + TWIN_TELL + (this.phase === 3 ? 80 : this.phase === 2 ? 40 : 6)) this.setState(0);
         break;
       case 1:
         // рывок сквозь героя

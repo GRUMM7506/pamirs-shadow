@@ -263,8 +263,35 @@ const SHOTS: Shot[] = [
       await wait(p, 600);
     },
   },
+  // новые приёмы стражей (2.3): решётка, валуны, водоворот, взор, мотыльки, ледяной след, двойники и отпор
+  attack('55_atk_grid', 'c_boss', 5, 74, 'b.phase = 2;'),
+  attack('56_atk_boulders', 'v_bridge', 5, 74),
+  attack('57_atk_swirl', 'l_deep', 4, 110),
+  attack('58_atk_gaze', 'r_boss', 4, 72, 'b.phase = 2;'),
+  attack('59_atk_moths', 'k_boss', 4, 90),
+  attack('60_atk_ice', 'p_peak', 5, 58),
+  attack('61_atk_twins', 'h_throne', 7, 84, 'b.phase = 2;'),
+  attack('62_retort', 'v_bridge', 0, 20, 'b.retortT = 30;', 40),
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
+
+/** Сцена «страж проводит приём»: войти на арену, дождаться пробуждения, включить состояние и прогнать кадры. */
+function attack(name: string, room: string, state: number, frames: number, pre = '', near = 130): Shot {
+  return {
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(async () => { const { arenaEntry } = await import('/src/ui/bossrush.ts'); __loop.stop();
+        let p = __dev.play(); p.save.maxHp = 14; p.loadRoom('${room}', arenaEntry('${room}')); p.hp = 14; p.banner = null;
+        const st = (k, n) => __dev.drive([[k, n]]);
+        for (let i = 0; i < 400 && !p.bossActive; i++) st(p.player.cx < p.map.pw / 2 ? 'right' : 'left', 1);
+        st('', 170); const b = p.bossActive;
+        for (let i = 0; i < 260 && Math.abs(b.cx - p.player.cx) > ${near}; i++) st(b.cx > p.player.cx ? 'right' : 'left', 1);
+        ${pre} if (${state}) { b.setState(${state}); b.tell(30); } st('', ${frames}); p.hp = 14; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  };
+}
 
 const filter = process.argv[2];
 mkdirSync('shots', { recursive: true });

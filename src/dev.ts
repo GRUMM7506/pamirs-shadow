@@ -8,6 +8,7 @@ import { newSave } from './game/save';
 import { workStats, type Loop } from './engine/loop';
 import { BossBot, RouteBot, stateHash } from './bot';
 import { arenaEntry } from './ui/bossrush';
+import { Beam, BossShot, Bouncer, IcePatch, Phantom } from './game/entities/bosses';
 import { sound } from './audio/sound';
 import { audioLevel, WebAudioSound } from './audio/engine';
 import { ABILITIES, type Ability } from './game/player';
@@ -101,6 +102,10 @@ function bossScenario(kind: string): (typeof SCENARIOS)[string] {
 
 export interface DevApi {
   tp(id: string, tx?: number, ty?: number): void;
+  /** Войти на арену стража, как из «боя со стражами». */
+  arena(id: string): void;
+  /** Сколько каких угроз стража сейчас на арене. */
+  hazards(): Record<string, number>;
   give(...ab: string[]): void;
   flag(k: string, v?: number): void;
   rooms(): string[];
@@ -180,6 +185,24 @@ export function installDev(game: Game): DevApi {
       const sp = tx === undefined || ty === undefined ? spawnPoint(id) : { x: tx, y: ty };
       p.modal = null;
       p.loadRoom(id, { x: sp.x * TILE + 3, y: (sp.y + 1) * TILE - 20 });
+    },
+    arena(id) {
+      const p = play();
+      if (!p) return;
+      p.modal = null;
+      p.loadRoom(id, arenaEntry(id));
+    },
+    hazards() {
+      const out: Record<string, number> = { beam: 0, bouncer: 0, ice: 0, phantom: 0, moth: 0 };
+      for (const e of play()?.ents ?? []) {
+        if (e.dead) continue;
+        if (e instanceof Beam) out.beam!++;
+        else if (e instanceof Bouncer) out.bouncer!++;
+        else if (e instanceof IcePatch) out.ice!++;
+        else if (e instanceof Phantom) out.phantom!++;
+        else if (e instanceof BossShot && e.homing > 0) out.moth!++;
+      }
+      return out;
     },
     give(...ab) {
       const p = play();

@@ -3,6 +3,7 @@
  * Используется для записи реплеев (первая зона, первый босс) и их детерминированной проверки.
  * Бот не читерит: управляет только через ввод, как игрок.
  */
+import { Beam, BossShot, Bouncer, IcePatch, Phantom, RETORT_REACH, Shockwave, SWIRL_BITE, SWIRL_END } from './game/entities/bosses';
 import { TILE } from './config';
 import { BIT } from './engine/input';
 import { isSolid, T } from './engine/tilemap';
@@ -76,8 +77,253 @@ export class RouteBot {
   }
 }
 
+interface BossLike {
+  cx: number;
+  cy: number;
+  awake: boolean;
+  windup: number;
+  dead: boolean;
+  state: number;
+  stateT: number;
+  bossId: string;
+  w: number;
+  retortT: number;
+  reach(x: number, y: number): number;
+  /** Хвост змея. */
+  segs?: { x: number; y: number }[];
+  /** Скорость тарана змея. */
+  vx2?: number;
+  vy2?: number;
+}
+
 /** Бот для боя: держит дистанцию удара, бьёт, перепрыгивает телеграфы и снаряды. */
 export class BossBot {
+  /** Где герой стоял в последний раз (низ тела): по этому уровню бот судит, какой луч «по коленям». */
+  private groundY = 0;
+
+  /**
+   * Новые приёмы стражей: отпор, лучи, двойники, ледяные шипы, валуны, мотыльки, водоворот.
+   * Правит уже собранный ход: уводит из-под удара, заставляет прыгнуть или, наоборот, не прыгать.
+   */
+  private dodge(p: Play, boss: BossLike, m: number): number {
+    const pl = p.player;
+    if (pl.onGround) this.groundY = pl.bottom;
+    const canDash = this.dashCd === 0 && p.has('dash');
+    const LR = BIT.left | BIT.right;
+    // отпор: кольцо сжимается — выйти из него; не успеваем — рывок сквозь удар (он неуязвим)
+    if (boss.retortT > 0) {
+      const reach = boss.reach(pl.cx, pl.cy);
+      if (reach < RETORT_REACH + 14) {
+        let away = pl.cx < boss.cx ? BIT.left : BIT.right;
+        const wall = (away === BIT.left && pl.cx < 54) || (away === BIT.right && pl.cx > p.map.pw - 54);
+        if (wall) away = away === BIT.left ? BIT.right : BIT.left;
+        m = (m & ~(LR | BIT.attack | BIT.heal | BIT.dash)) | away;
+        if (canDash && boss.retortT <= 8 && reach < RETORT_REACH + 6) {
+          m |= BIT.dash;
+          this.dashCd = 30;
+        }
+        return m;
+      }
+    }
+    // водоворот Наҳанга: грести прочь, под самый укус — рывок
+    if (boss.bossId === 'nahang' && boss.state === 4 && boss.stateT >= 30 && boss.stateT <= SWIRL_END) {
+      const away = pl.cx < boss.cx ? BIT.left : BIT.right;
+      m = (m & ~(LR | BIT.attack | BIT.down)) | away | (pl.cy > 70 ? BIT.up : 0);
+      if (canDash && boss.stateT > SWIRL_END - 9 && boss.reach(pl.cx, pl.cy) < SWIRL_BITE + 8) {
+        m |= BIT.dash;
+        this.dashCd = 30;
+      }
+      return m;
+    }
+    let noJump = false;
+    let jump = false;
+    // самый срочный луч разбираем последним: его слово решающее
+    const order = p.ents.filter((e) => !e.dead).sort((a, b) => (b instanceof Beam ? b.eta : 0) - (a instanceof Beam ? a.eta : 0));
+    for (const e of order) {
+      const d = pl.cx - e.cx;
+      if (e instanceof Beam) {
+        if (e.eta <= -e.burn) continue;
+        if (e.vertical) {
+          // столб: выйти в ближнюю сторону и не шагать в него
+          const half = e.w / 2 + 9;
+          if (Math.abs(d) < half) m = (m & ~(LR | BIT.dash)) | (d < 0 ? BIT.left : BIT.right);
+          else if (Math.abs(d) < half + 7) m &= ~((d < 0 ? BIT.right : BIT.left) | BIT.dash);
+        } else if (e.y < this.groundY && e.y + e.h > this.groundY - 22) {
+          // полоса по коленям: быть в воздухе, пока горит
+          if (e.eta <= 7) jump = true;
+        } else if (e.eta < 36) noJump = true; // полоса поверху: не прыгать
+      } else if (e instanceof Phantom) {
+        const ahead = (e.cx - pl.cx) * -e.dir; // > 0 — двойник ещё не дошёл
+        if (ahead < -20) continue;
+        const t = Math.max(0, e.eta) + Math.max(0, ahead) / 6.2;
+        if (e.lift > 0) {
+          if (t < 34) noJump = true;
+        } else if (t <= 3 && canDash && e.eta <= 0) {
+          // по земле: проскочить сквозь него рывком
+          m = (m & ~(LR | BIT.attack | BIT.jump)) | (e.dir > 0 ? BIT.left : BIT.right) | BIT.dash;
+          this.dashCd = 24;
+          return m;
+        } else if (t <= 11 && this.dashCd > t) jump = true;
+      } else if (e instanceof IcePatch) {
+        const half = e.w / 2 + 8;
+        if (!pl.onGround) {
+          // падаем на шипы: увести в сторону, а если не выходит — второй прыжок
+          if (Math.abs(d) < half + 4) {
+            m = (m & ~LR) | (d < 0 ? BIT.left : BIT.right);
+            if (pl.body.vy > 1 && pl.bottom > e.y - 26 && Math.abs(d) < half - 2) this.rescue(p);
+          }
+        } else if (Math.abs(d) < half) m = (m & ~LR) | (d < 0 ? BIT.left : BIT.right);
+        else if (Math.abs(d) < half + 16 && m & (d < 0 ? BIT.right : BIT.left)) jump = true;
+      } else if (e instanceof Shockwave) {
+        // падаем прямо на волну — второй прыжок
+        const near = Math.abs(d) < 30 && d * e.dir > -8;
+        if (near && !pl.onGround && pl.body.vy > 0.5 && pl.bottom > e.y - 30) this.rescue(p);
+      } else if (e instanceof Bouncer) {
+        const coming = d * e.vx > 0;
+        if (Math.abs(d) > 50 || !coming) continue;
+        const into = e.vx > 0 ? BIT.left : BIT.right; // навстречу валуну
+        // навстречу — это к стражу: рывок и шаг туда годятся, только если не влетим в него
+        const room = Math.abs(pl.cx - boss.cx) > 96;
+        if (e.y + e.h < pl.y - 4) {
+          // высокий отскок: не прыгать и не убегать вровень с ним — пропустить над собой
+          noJump = true;
+          m = (m & ~LR) | (room ? into : 0);
+        } else if (canDash && room && Math.abs(d) < 26) {
+          m = (m & ~(LR | BIT.attack | BIT.jump)) | into | BIT.dash;
+          this.dashCd = 24;
+          return m;
+        } else if (Math.abs(d) < 38) jump = true;
+      } else if (e instanceof BossShot && e.homing > 0) {
+        // мотылёк тьмы на уровне груди — развернуться и сбить
+        if (Math.abs(d) < 34 && Math.abs(e.cy - pl.cy) < 14) {
+          const to = d < 0 ? 1 : -1;
+          m = (m & ~(LR | BIT.dash)) | (pl.facing !== to ? (to > 0 ? BIT.right : BIT.left) : 0);
+          if (p.time % 8 < 4) m |= BIT.attack;
+          else m &= ~BIT.attack;
+        }
+      }
+    }
+    if (noJump) {
+      this.jumpHold = 0;
+      this.djT = 0;
+      m &= ~BIT.jump;
+    } else if (jump && pl.onGround && this.jumpHold === 0) this.jumpHold = 15;
+    return m;
+  }
+
+  /** Второй прыжок в воздухе: отпустить кнопку на кадр и нажать снова. */
+  private rescue(p: Play): void {
+    if (this.dj || this.djT > 0 || !p.has('double')) return;
+    this.dj = true;
+    this.jumpHold = 0;
+    this.djT = 14;
+  }
+
+  /** Лечиться можно, только когда рядом ничего не готовится ударить. */
+  private calm(p: Play, boss: BossLike): boolean {
+    if (boss.retortT > 0) return false;
+    const pl = p.player;
+    for (const e of p.ents) {
+      if (e.dead) continue;
+      if (e instanceof Beam && e.eta > -e.burn && (e.vertical ? Math.abs(pl.cx - e.cx) < e.w / 2 + 16 : true)) return false;
+      if (e instanceof Phantom || e instanceof Bouncer) return false;
+      if (e instanceof IcePatch && Math.abs(pl.cx - e.cx) < 24) return false;
+      // волна по полу или снаряд на подлёте
+      if (e !== (boss as unknown) && e.touchDamage > 0 && Math.abs(e.cx - pl.cx) < 150 && Math.abs(e.cy - pl.cy) < 60) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Повадки стражей: на замах не прыгаем наугад, а отвечаем как человек —
+   * отходим, проскакиваем рывком сквозь бросок, стоим и бьём, пока можно.
+   * Возвращает ход и признак «на замах не прыгать».
+   */
+  private tactic(p: Play, boss: BossLike, m0: number): [number, boolean] {
+    const pl = p.player;
+    let m = m0;
+    const dx = boss.cx - pl.cx;
+    const LR = BIT.left | BIT.right;
+    const toward = dx > 0 ? BIT.right : BIT.left;
+    const away = dx > 0 ? BIT.left : BIT.right;
+    const canDash = this.dashCd === 0 && p.has('dash');
+    const gap = boss.reach(pl.cx, pl.cy);
+    const walled = (away === BIT.left && pl.cx < 50) || (away === BIT.right && pl.cx > p.map.pw - 50);
+    /** Держаться не ближе keep; у стены — проскочить сквозь стража. */
+    const back = (keep: number): void => {
+      m &= ~(LR | BIT.attack | BIT.up);
+      if (gap >= keep) return;
+      if (!walled) m |= away;
+      else if (canDash && gap < 16) {
+        m |= toward | BIT.dash;
+        this.dashCd = 30;
+      } else if (gap >= 16) m |= toward;
+    };
+    /** Страж несётся по земле: рывок сквозь него, нет рывка — прыжок. */
+    const through = (trigger: number): void => {
+      if (gap > trigger) return;
+      if (canDash) {
+        m = (m & ~(LR | BIT.attack | BIT.jump)) | toward | BIT.dash;
+        this.dashCd = 30;
+      } else if (pl.onGround && this.jumpHold === 0) this.jumpHold = 18;
+    };
+    switch (boss.bossId) {
+      case 'serpent': {
+        if (boss.state === 4) return [m, true]; // оглушён — бить
+        // голова низко или целится — отойти на пару шагов; под высоко летящим можно стоять
+        const low = boss.cy > pl.cy - 56;
+        if (boss.state === 2) {
+          // таран: сойти с точки, куда он бьёт, и ждать рядом — оглушённого надо успеть достать
+          const vy = boss.vy2 ?? 0;
+          const hitX = vy > 0.3 ? boss.cx + ((boss.vx2 ?? 0) * (pl.cy - boss.cy)) / vy : boss.cx;
+          const off = pl.cx - hitX;
+          m &= ~(LR | BIT.attack | BIT.up);
+          if (Math.abs(off) < 40) {
+            let side = off >= 0 ? BIT.right : BIT.left;
+            if ((side === BIT.left && pl.cx < 40) || (side === BIT.right && pl.cx > p.map.pw - 40)) side = side === BIT.left ? BIT.right : BIT.left;
+            m |= side;
+            // не успеваем шагом — рывком
+            const eta = Math.hypot(dx, boss.cy - pl.cy) / 5;
+            if (canDash && Math.abs(off) < 26 && eta < 9) {
+              m |= BIT.dash;
+              this.dashCd = 30;
+            }
+          }
+        } else if (boss.state === 1 || low) back(46);
+        else m &= ~(BIT.up | BIT.attack);
+        // хвост: не стоять под низкими вывесками
+        for (const sg of boss.segs ?? []) {
+          if (Math.abs(sg.x - pl.cx) < 20 && Math.abs(sg.y - pl.cy) < 34) {
+            m = (m & ~LR) | (sg.x > pl.cx ? BIT.left : BIT.right);
+            break;
+          }
+        }
+        return [m, true];
+      }
+      case 'dev':
+        if (boss.state === 1) back(58);
+        else if (boss.state === 2) back(96);
+        else if (boss.state === 3 && boss.stateT >= 28) {
+          m &= ~LR;
+          through(30);
+        }
+        return [m, true];
+      case 'leopard':
+        if (boss.state === 1 && boss.stateT >= 18) {
+          // прыжок на героя: уйти с места, у стены — проскочить под ним
+          if (walled && boss.cy < pl.cy - 26 && canDash) {
+            m = (m & ~(LR | BIT.attack)) | toward | BIT.dash;
+            this.dashCd = 30;
+          } else back(84);
+        } else if ((boss.state === 3 || boss.state === 5) && boss.stateT >= 26 && boss.stateT < 60) {
+          m &= ~LR;
+          through(34);
+        }
+        return [m, true];
+    }
+    return [m, false];
+  }
+
   jumpHold = 0;
   dashCd = 0;
   dj = false;
@@ -86,7 +332,7 @@ export class BossBot {
   ramUp = 0;
   step(p: Play): number {
     const pl = p.player;
-    const boss = p.bossActive as unknown as { cx: number; cy: number; awake: boolean; windup: number; dead: boolean; state: number; stateT: number; bossId: string } | null;
+    const boss = p.bossActive as unknown as BossLike | null;
     let m = 0;
     if (!boss || boss.dead) {
       // войти в арену
@@ -96,13 +342,21 @@ export class BossBot {
     const dist = Math.abs(dx);
     const face = dx > 0 ? 1 : -1;
     if (boss.bossId === 'shadow') return this.shadow(p, boss, dist, face);
+    // рывок доводим до конца: прыжок или удар его обрывают, а с ним и неуязвимость
+    if (pl.state === 'dash') {
+      if (this.dashCd > 0) this.dashCd--;
+      if (this.jumpHold > 0) this.jumpHold--;
+      return 0;
+    }
     const hand = this.hand(p);
     if (hand >= 0) return hand;
     // вдох света: страж далеко и не замахивается — залечить рану
     const far = Math.hypot(dx, boss.cy - pl.cy);
-    if (!pl.inWater && pl.onGround && p.hp < p.save.maxHp && boss.windup <= 0 && (p.focusT > 0 ? far > 60 : p.light >= 1 && far > 130)) return BIT.heal;
-    if (dist > 30) m |= face > 0 ? BIT.right : BIT.left;
-    else if (dist < 16) m |= face > 0 ? BIT.left : BIT.right;
+    if (!pl.inWater && pl.onGround && p.hp < p.save.maxHp && boss.windup <= 0 && this.calm(p, boss) && (p.focusT > 0 ? far > 60 : p.light >= 1 && far > 130)) return BIT.heal;
+    // широкого стража держим на длине удара от бока, а не от середины
+    const hw = boss.w / 2;
+    if (dist > Math.max(30, hw + 14)) m |= face > 0 ? BIT.right : BIT.left;
+    else if (dist < Math.max(16, hw + 9)) m |= face > 0 ? BIT.left : BIT.right;
     else if (pl.facing !== face) m |= face > 0 ? BIT.right : BIT.left;
     const dy = boss.cy - pl.cy;
     // Наҳанг длинный: держаться у носа или хвоста на длине удара, а не внутри тела
@@ -130,9 +384,9 @@ export class BossBot {
       else if (dy > 8 && !(dy < 40 && dist < 24 && p.has('pogo'))) m |= BIT.down;
       if (dy > 10 && dy < 40 && dist < 24 && p.has('pogo')) m |= BIT.down; // удар вниз
     }
-    const above = dy < -20 && !pl.inWater;
+    const above = dy < -20 && !pl.inWater && (boss.bossId !== 'serpent' || boss.state === 4);
     // издалека копит замах на подходе; вблизи отпускает — тяжёлый удар, дальше обычные
-    if (dist < (wide ? 58 : 48)) {
+    if (dist < (wide ? 58 : Math.max(48, hw + 32))) {
       if (p.time % 8 < 4) m |= BIT.attack;
     } else if (dist < 150 && boss.windup <= 0) m |= BIT.attack;
     // высоко висящего стража — двойным прыжком
@@ -152,20 +406,31 @@ export class BossBot {
       // прыжок с ударом вверх, если голова в досягаемости
       if (pl.onGround && boss.cy > pl.cy - (p.has('double') ? 150 : 90) && this.jumpHold === 0) this.jumpHold = 18;
     }
-    // уклонение: снаряды рядом — прыжок
+    if (this.dashCd > 0) this.dashCd--;
+    const [tm, calmWindup] = this.tactic(p, boss, m);
+    m = tm;
+    // уклонение: снаряд на уровне тела — прыжок; падает сверху — шаг в сторону
     let danger = false;
     for (const e of p.ents) {
       if (e === (boss as unknown) || e.dead || e.touchDamage <= 0) continue;
-      if (Math.abs(e.cx - pl.cx) < 40 && Math.abs(e.cy - pl.cy) < 30) danger = true;
+      if (e instanceof Beam || e instanceof Phantom || e instanceof IcePatch || e instanceof Bouncer) continue; // их разбирает dodge
+      const ex = e.cx - pl.cx;
+      const ey = e.cy - pl.cy;
+      if (e instanceof BossShot && e.homing === 0 && e.vy > 0.5 && Math.abs(e.vx) < 1.2 && ey < 6) {
+        // падает сверху: не прыгать навстречу, а выйти из-под него
+        if (ey > -120 && Math.abs(ex) < 16) {
+          const side = ex > 0 ? BIT.left : BIT.right;
+          const wall = (side === BIT.left && pl.cx < 30) || (side === BIT.right && pl.cx > p.map.pw - 30);
+          m = (m & ~(BIT.left | BIT.right)) | (wall ? (side === BIT.left ? BIT.right : BIT.left) : side);
+        }
+        continue;
+      }
+      if (Math.abs(ex) < 40 && Math.abs(ey) < 30) danger = true;
     }
-    if ((danger || boss.windup > 0) && pl.onGround && this.jumpHold === 0) this.jumpHold = 14;
-    if (this.dashCd > 0) this.dashCd--;
-    // таран змея — уйти рывком (рывок неуязвим)
-    if (boss.bossId === 'serpent' && boss.state === 2 && Math.hypot(dx, boss.cy - pl.cy) < 90 && this.dashCd === 0 && p.has('dash')) {
-      m = (m & ~(BIT.left | BIT.right)) | (dx > 0 ? BIT.left : BIT.right) | BIT.dash;
-      this.dashCd = 30;
-    }
-    if (danger && !pl.onGround && this.dashCd === 0 && p.has('dash')) {
+    if ((danger || (boss.windup > 0 && !calmWindup)) && pl.onGround && this.jumpHold === 0) this.jumpHold = 14;
+    if (danger && !pl.onGround && this.dashCd === 0 && p.has('dash') && !(m & BIT.dash)) {
+      // рядом со стражем — только прочь от него: рывок кончится, а он всё ещё жжётся
+      if (dist < 90) m = (m & ~(BIT.left | BIT.right)) | (dx > 0 ? BIT.left : BIT.right);
       m |= BIT.dash;
       this.dashCd = 40;
     }
@@ -189,12 +454,17 @@ export class BossBot {
         else if (d < 24) m &= ~into;
       }
     }
+    // над наземным стражем не висеть: приземлишься ему на рога
+    if ((boss.bossId === 'dev' || boss.bossId === 'leopard') && !pl.onGround && dist < hw + 26) {
+      m = (m & ~(BIT.left | BIT.right)) | (dx > 0 ? BIT.left : BIT.right);
+    }
+    m = this.dodge(p, boss, m);
     if (this.jumpHold > 0) {
       m |= BIT.jump;
       this.jumpHold--;
     }
     // рывок у бота — только уход: без случайного выпада в сторону от стража
-    if (pl.state === 'dash' || m & BIT.dash) m &= ~BIT.attack;
+    if (m & BIT.dash) m &= ~BIT.attack;
     return m;
   }
 
@@ -217,14 +487,15 @@ export class BossBot {
    * Тень Памира — зеркало героя, и биться с ней надо как человек, а не прыгать на каждый замах:
    * рывок Тени пропускаем сквозь себя своим рывком, от прыжка отходим, искры сбиваем ударом, волну перепрыгиваем.
    */
-  private shadow(p: Play, boss: { cx: number; cy: number; windup: number; state: number; stateT: number }, dist: number, face: number): number {
+  private shadow(p: Play, boss: BossLike, dist: number, face: number): number {
     const pl = p.player;
     if (this.dashCd > 0) this.dashCd--;
     // рывок доводим до конца: прыжок его обрывает, а вместе с ним и неуязвимость
     if (pl.state === 'dash') return 0;
     this.urgent = false;
     let m = this.shadowPlan(p, boss, dist, face);
-    if (m & BIT.heal) return BIT.heal;
+    if (m & BIT.heal && this.calm(p, boss)) return BIT.heal;
+    m = this.dodge(p, boss, m);
     // рядом столб света от ладони великой Тени: в него не заходим
     const col = this.column(p);
     if (!this.urgent && col !== null && Math.abs(pl.cx - col) >= 36 && Math.abs(pl.cx - col) < 48) {

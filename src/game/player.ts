@@ -95,6 +95,9 @@ export class Player {
   /** Сколько кадров держим «вниз», стоя на настиле. */
   dropHold = 0;
   platformDx = 0;
+  /** Внешняя тяга на этот кадр (водоворот): несёт, а не разгоняет; обнуляется после шага. */
+  pullX = 0;
+  pullY = 0;
   /** «Койот» стены: кадры после отрыва и сторона последней стены. */
   wallGrace = 0;
   wallLast = 0;
@@ -424,7 +427,8 @@ export class Player {
     if (wind !== 0 && !this.onGround) b.vx += wind * 0.06;
     else if (wind !== 0 && this.onGround) b.vx += wind * 0.02;
     // течение несёт, а не разгоняет: стоишь — сносит, против него идти медленнее, по нему — быстрее
-    const carry = h.current(this.cx, this.bottom - 2) * (this.onGround ? 0.55 : 0.3);
+    const carry = h.current(this.cx, this.bottom - 2) * (this.onGround ? 0.55 : 0.3) + this.pullX;
+    this.pullX = this.pullY = 0;
     b.vx += carry;
     this.moveBody(h);
     if (b.vx !== 0) b.vx -= carry;
@@ -601,7 +605,14 @@ export class Player {
     if (cur !== 0) b.vx += cur * 0.05;
     this.dashAvail = true;
     this.doubleAvail = true;
+    const px = this.pullX;
+    const py = this.pullY;
+    this.pullX = this.pullY = 0;
+    b.vx += px;
+    b.vy += py;
     this.moveBody(h);
+    if (b.vx !== 0) b.vx -= px;
+    if (b.vy !== 0) b.vy -= py;
   }
 
   hurt(fromX: number, h: PlayerHost): void {
