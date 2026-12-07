@@ -1117,7 +1117,7 @@ const SHOTS: Shot[] = [
   },
   heroRead('hero_read_fog', "[['', 30]]"),
   heroRead('hero_read_fog_run', "[['', 20], ['right', 16]]"),
-  mobGallery('hero_scale_city', 'c_market', 14, 14, [['knight', -6, 0, 'i'], ['crawler', -3, 0, 'i'], ['drone', 3, 2, 'i'], ['shield', 5, 0, 'i']], 0, [110, 95, 260, 146]),
+  mobGallery('hero_scale_city', 'c_market', 14, 14, [['knight', -6, 0, 'i'], ['crawler', -3, 0, 'i'], ['drone', 3, 2, 'i'], ['shield', 5, 0, 'i']], 0, [110, 122, 260, 146]),
   mobGallery('hero_scale_hisor', 'h_hall', 14, 14, [['golem', -6, 0, 'i'], ['wolf', -3, 0, 'i'], ['guardian', 3, 0, 'i'], ['wisp', 6, 2, 'i']], 0, [110, 95, 260, 146]),
 ];
 
