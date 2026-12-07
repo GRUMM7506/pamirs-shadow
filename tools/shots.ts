@@ -344,6 +344,26 @@ const SHOTS: Shot[] = [
   { name: '103_transfer_warn', query: '', run: async (p) => (await p.evaluate("(async () => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); const tr = await import('/src/game/transfer.ts'); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'c_market', time: 60 * 60 * 9, visited: rooms(3) })); const b = tr.collectBundle(); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'r_court', time: 60 * 60 * 171, visited: rooms(17), abilities: ['dash', 'wall', 'hook'], bosses: ['serpent', 'dev'], maxHp: 7 })); window.__b = b; __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.mainPick('Перенос прогресса'); t.transfer.offer(window.__b); })()"), wait(p, 500)) },
   { name: '104_transfer_copy_fallback', query: '', run: async (p) => (await p.evaluate("(() => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'l_shore', time: 60 * 60 * 95, visited: rooms(17), abilities: ['dash', 'wall'] })); __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("__game.scene.mainPick('Перенос прогресса')"), await wait(p, 300), await p.evaluate("(() => { const tr = __game.scene.transfer; tr.openField('show', tr.link); })()"), wait(p, 500)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
+  // стены, земля, средний план и предметы по зонам
+  ...(
+    [
+      ['env_city_facade', 'c_roof', 20, 9],
+      ['env_city_market', 'c_market', 30, 14],
+      ['env_varzob_strata', 'v_wall', 8, 14],
+      ['env_lake_cliffs', 'l_cliffs', 15, 10],
+      ['env_ruins_frieze', 'r_court', 15, 9],
+      ['env_caves_veins', 'k_glow', 15, 11],
+      ['env_pamir_ice', 'p_kishlak', 15, 14],
+      ['env_hisor_tower', 'h_tower', 15, 9],
+      ['env_tugai_edge', 't_edge', 4, 14],
+      ['env_asht_salt', 'a_salt', 30, 11],
+      ['env_spikes', 'v_gorge', 9, 12],
+    ] as const
+  ).map(([name, room, tx, ty]): Shot => ({
+    name,
+    query: `room=${room}&ab=all`,
+    run: async (p) => (await p.evaluate(`(() => { __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null; })()`), await wait(p, 1200), p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`)),
+  })),
 ];
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */

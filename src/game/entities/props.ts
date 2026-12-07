@@ -53,8 +53,13 @@ const ZONE_PROPS: Record<ZoneId, string[]> = {
   asht: ['drygrass', 'grass', 'drygrass', 'basket', 'jug', 'drygrass'],
 };
 
+/** У каких спрайтов есть второй вариант (`имя_b`): выбирается по хэшу места, только для глаза. */
+const VARIANTS = new Set(['prop_jug', 'prop_amphora', 'prop_crate', 'prop_basket', 'prop_urn', 'prop_grass']);
+
 export class Prop extends Entity {
   cut = false;
+  /** Имя спрайта с учётом варианта. */
+  private readonly look: string;
   /** Качание от удара или прошедшего героя. */
   private sway = 0;
   private swayV = 0;
@@ -72,6 +77,7 @@ export class Prop extends Entity {
     this.y = bottom - kind.h;
     this.hittable = true;
     this.z = -1;
+    this.look = VARIANTS.has(kind.sprite) && hashStr(key) % 3 === 0 ? kind.sprite + '_b' : kind.sprite;
   }
 
   override update(p: Play): void {
@@ -121,11 +127,11 @@ export class Prop extends Entity {
       ctx.save();
       ctx.translate(x + this.w / 2, y + this.h);
       ctx.transform(1, 0, -this.sway * 0.5, 1, 0, 0);
-      drawFrame(ctx, at.get(this.kind.sprite), 0, 0);
+      drawFrame(ctx, at.get(this.look), 0, 0);
       ctx.restore();
       return;
     }
-    drawFrame(ctx, at.get(this.kind.sprite), x + this.w / 2, y + this.h);
+    drawFrame(ctx, at.get(this.look), x + this.w / 2, y + this.h);
   }
 }
 

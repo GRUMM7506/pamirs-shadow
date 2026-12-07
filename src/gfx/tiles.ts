@@ -483,6 +483,29 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
 
   facadePass(fc, map, zid, z, seed, depthAt, solidAt, glows);
 
+  // ── у кромки воды: мокрая полоса на берегу и бахрома водорослей ──
+  if (z.material !== 'brick') {
+    const algae = mix(z.top[1], z.water, 0.5);
+    const algaeL = mix(z.top[0], z.water, 0.35);
+    for (let ty = 1; ty < map.h; ty++)
+      for (let tx = 0; tx < map.w; tx++) {
+        if (map.data[ty * map.w + tx] !== T.WATER || map.raw(tx, ty - 1, T.EMPTY) === T.WATER) continue;
+        const sy = ty * TILE + 3;
+        for (const side of [-1, 1]) {
+          if (!solidAt(tx + side, ty)) continue;
+          const x0 = side < 0 ? tx * TILE - 5 : (tx + 1) * TILE;
+          for (let i = 0; i < 5; i++) {
+            const x = x0 + i;
+            const h1 = hash2(x, ty, seed + 131);
+            fc.fillStyle = 'rgba(0,0,0,0.28)';
+            fc.fillRect(x, sy - 2, 1, 10 + Math.floor(h1 * 4));
+            px(fc, x, sy - 3 - Math.floor(h1 * 2), algaeL);
+            px(fc, x, sy - 2, algae, 1, 2 + Math.floor(h1 * 3));
+          }
+        }
+      }
+  }
+
   // ── окна и ниши на задней стене ──
   if (backMask && (z.material === 'brick' || z.material === 'sandstone' || z.material === 'adobe')) {
     const isB = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && backMask[ty * map.w + tx] === 1 && !solidish(map.data[ty * map.w + tx]!);
