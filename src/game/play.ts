@@ -1473,8 +1473,9 @@ export class Play implements Scene, PlayerHost {
   private renderCorpses(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
     for (const c of this.corpses) {
       const k = c.t / CORPSE_T;
-      ctx.globalAlpha = (1 - k) * (1 - k);
-      drawFrame(ctx, c.frame, snap(c.x - camX), c.y - camY, c.flip, true, 1 + k * 0.5, 1 - k * 0.55);
+      // короткая белая вспышка, дальше тело тает в своих цветах (сплошной белый силуэт bloom пересвечивал)
+      ctx.globalAlpha = (1 - k) * (1 - k) * (c.t < 4 ? 0.85 : 1);
+      drawFrame(ctx, c.frame, snap(c.x - camX), c.y - camY, c.flip, c.t < 4, 1 + k * 0.5, 1 - k * 0.55);
     }
     ctx.globalAlpha = 1;
   }
