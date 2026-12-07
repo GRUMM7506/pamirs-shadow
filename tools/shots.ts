@@ -1169,6 +1169,41 @@ const SHOTS: Shot[] = [
   heroRead('hero_read_fog_run', "[['', 20], ['right', 16]]"),
   mobGallery('hero_scale_city', 'c_market', 14, 14, [['knight', -6, 0, 'i'], ['crawler', -3, 0, 'i'], ['drone', 3, 2, 'i'], ['shield', 5, 0, 'i']], 0, [110, 122, 260, 146]),
   mobGallery('hero_scale_hisor', 'h_hall', 14, 14, [['golem', -6, 0, 'i'], ['wolf', -3, 0, 'i'], ['guardian', 3, 0, 'i'], ['wisp', 6, 2, 'i']], 0, [110, 95, 260, 146]),
+  // телефон: достижение во время боя — с зазором под полосой стража
+  {
+    name: 'hud_28_phone_boss_ach',
+    query: 'room=c_boss&ab=all',
+    phone: true,
+    run: async (p) => {
+      await touchOn(p);
+      await barFill('', true, 30).run(p);
+      await p.evaluate(`(() => { const p = __dev.play(); p.toastMsg('★ Достижение: Без единой царапины');
+        for (let i = 0; i < 24; i++) { __dev.drive([['', 1]]); __game.render(1); } })()`);
+      await wait(p, 50);
+    },
+  },
+  // телефон: кабан у левого края под стиком, торговец под кнопками — элементы управления бледнеют
+  {
+    ...xphone('hud_29_phone_boar_veil', 't_den', 54, 14, 'left', 4, 50),
+    run: async (p) => {
+      await xphone('', 't_den', 54, 14, 'left', 4, 50).run(p);
+      await p.evaluate(`(() => { const p = __dev.play(); const b = p.bossActive; b.x = Math.round(p.cam.x) + 30; b.px = b.x;
+        for (let i = 0; i < 40; i++) __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    name: 'hud_30_phone_bazaar_veil',
+    query: 'room=c_bazaar&ab=all',
+    phone: true,
+    run: async (p) => {
+      await touchOn(p);
+      await p.evaluate(`(() => { __dev.tp('c_bazaar', 19, 14); const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+      await wait(p, 1500);
+      await p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`);
+      await wait(p, 60);
+    },
+  },
 ];
 
 /** Полоса стража наливается после интро: кадры гоняются с отрисовкой каждого, как в игре. */
