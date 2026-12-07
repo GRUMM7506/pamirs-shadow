@@ -1152,7 +1152,7 @@ export class Play implements Scene, PlayerHost {
       if (this.lighting && Math.hypot(e.cx - p.cx, e.cy - p.cy) < this.lightRadius()) e.onLit(this);
     }
     if (this.roomTime % 30 === 0) this.ents = this.ents.filter((e) => !e.dead);
-    sound.intensity(this.bossActive ? 1 : this.enemiesNear > 0 ? 0.6 : 0);
+    sound.intensity(this.player.state === 'sit' ? -1 : this.bossActive ? 1 : this.enemiesNear > 0 ? 0.6 : 0);
     const pl = this.player;
     sound.underwater(pl.inWater && this.map.at(pl.cx, pl.body.y + 2) === T.WATER);
     // последняя схватка: если песня собрана, за воротами её поют — один раз свет возвращает силы

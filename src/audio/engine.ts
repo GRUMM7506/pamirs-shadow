@@ -1,7 +1,7 @@
 /** WebAudio-реализация звука: SFX из буферов, трекер-секвенсор с упреждающим планированием, слои по интенсивности. */
 import type { SoundApi } from './sound';
 import { renderSfx, SFX } from './synth';
-import { buildSong, type Layer, type NoteEv, type Song } from './music';
+import { buildSong, musicianBar, type Layer, type NoteEv, type Song } from './music';
 import { makeImpulse, makeInsert, PAN, Voices } from './voices';
 import { Ambience } from './ambience';
 import { loudness, RECIPES, renderRecipe, surfaceOf, type Surface } from './sfxlib';
@@ -58,6 +58,10 @@ export class WebAudioSound implements SoundApi {
   private lastDie = -99;
   private level = 0;
   private vol = { music: 0.7, sfx: 0.8 };
+  /** Дутарист в чайхане: своя шина мимо «стены» (фильтра музыки). */
+  private chayBus: GainNode | null = null;
+  private chayOut: AudioNode | null = null;
+  private chay = { end: 0, bar: 0, chord: 0 };
 
   unlock(): void {
     if (typeof window === 'undefined') return;
@@ -125,6 +129,19 @@ export class WebAudioSound implements SoundApi {
       setTimeout(() => (this.reverb.buffer = makeImpulse(c, 2.6)), 0);
       this.reverb.connect(this.musicBus);
       this.voices = new Voices(c);
+      // музыкант сидит слева от героя, звук — живой и сухой, с комнатой чайханы
+      this.chayBus = c.createGain();
+      this.chayBus.gain.value = 0;
+      this.chayBus.connect(this.master);
+      const chayRoom = c.createGain();
+      chayRoom.gain.value = 0.35;
+      this.chayBus.connect(chayRoom).connect(this.sfxRoom);
+      if (typeof c.createStereoPanner === 'function') {
+        const sp = c.createStereoPanner();
+        sp.pan.value = -0.25;
+        sp.connect(this.chayBus);
+        this.chayOut = sp;
+      } else this.chayOut = this.chayBus;
       this.applyVolumes();
       setInterval(() => this.schedule(), 25);
       this.analyser = c.createAnalyser();
@@ -154,6 +171,36 @@ export class WebAudioSound implements SoundApi {
     this.musicBus.gain.setTargetAtTime(this.vol.music * 0.55, t, 0.05);
     this.sfxBus.gain.setTargetAtTime(this.vol.sfx * 0.9, t, 0.02);
     this.ambBus?.gain.setTargetAtTime(this.vol.sfx * 0.9, t, 0.05);
+    this.applyChay();
+  }
+
+  /** Дутарист слышен, только пока герой сидит в чайхане (и не на бою стража). */
+  private applyChay(): void {
+    if (!this.ctx || !this.chayBus) return;
+    const on = this.level < 0 && !!this.playing && !this.playing.song.drive;
+    this.chayBus.gain.setTargetAtTime(on ? this.vol.music * 0.5 : 0, this.ctx.currentTime, on ? 0.6 : 0.25);
+  }
+
+  private get chayOn(): boolean {
+    return this.level < 0 && !!this.playing && !this.playing.song.drive;
+  }
+
+  /** Такт дутариста с момента t. */
+  private chayBar(p: Playing, t: number): void {
+    const sd = 60 / p.song.bpm / 4;
+    if (!this.chay.chord) this.chay.chord = p.song.root;
+    for (const e of musicianBar(this.chay.bar, this.chay.chord, p.song.root, p.song.scale, Math.random)) {
+      const h = humanize(e);
+      this.voices.play(
+        h,
+        t + e.step * sd + (e.step % 2 === 1 ? sd * p.song.swing : 0) + (Math.random() - 0.5) * 0.014,
+        sd,
+        this.chayOut!,
+        null,
+      );
+    }
+    this.chay.bar++;
+    this.chay.end = t + 16 * sd;
   }
 
   /** Событие фона: без защиты от повтора и без приседания музыки. */
@@ -479,6 +526,8 @@ export class WebAudioSound implements SoundApi {
     this.level = v;
     this.applyAmb();
     this.applyLevel(false);
+    this.applyChay();
+    if (v < 0) this.chay.bar = 0;
   }
 
   /** Фон: в помещении и в бою тише, в чайхане чуть приглушён. */
@@ -521,7 +570,10 @@ export class WebAudioSound implements SoundApi {
           this.applySong(p, p.next);
         }
         // у песен зоны — передышка: звучит только фон, музыка вернётся сама
-        if (!p.song.drive && p.song.next) p.next += 14 + Math.random() * 16;
+        if (!p.song.drive && p.song.next) {
+          p.next += 14 + Math.random() * 16;
+          continue;
+        }
       }
       const stepDur = 60 / p.song.bpm / 4;
       const at = p.next + (p.step % 2 === 1 ? stepDur * p.song.swing : 0);
@@ -532,8 +584,16 @@ export class WebAudioSound implements SoundApi {
           at + (HUMAN.has(e.inst) ? (Math.random() - 0.5) * 0.012 : 0),
           stepDur,
         );
+      // дутарист вступает с сильной доли песни (бас этого такта уже известен)
+      if (p.step % 16 === 0 && this.chayOn && this.chay.end <= p.next + 0.02) this.chayBar(p, p.next);
       p.step++;
       p.next += stepDur;
+    }
+    // в передышке между песнями дутарист играет один, попадая тактами в начало следующей песни
+    if (this.chayOn && p.next > c.currentTime + 0.6 && this.chay.end < c.currentTime + 0.12) {
+      const bar = (60 / p.song.bpm / 4) * 16;
+      const from = Math.max(this.chay.end, c.currentTime + 0.05);
+      this.chayBar(p, p.next - Math.floor((p.next - from) / bar) * bar);
     }
   }
 
@@ -545,6 +605,7 @@ export class WebAudioSound implements SoundApi {
       p.outs.set(key, out);
     }
     if (e.inst === 'kick' && p.song.drive) pump(p.duck, t);
+    if (e.inst === 'bass' || e.inst === 'sub') this.chay.chord = e.midi;
     this.voices.play(e, t, stepDur, out, p.send);
   }
 }

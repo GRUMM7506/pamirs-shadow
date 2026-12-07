@@ -66,6 +66,8 @@ export interface Song {
   swing: number;
   /** Что играть после полного прохода (вторая песня зоны). */
   next?: string;
+  /** Лад: интервалы от тоники (для музыканта в чайхане). */
+  scale: number[];
 }
 
 const MODES: Record<string, number[]> = {
@@ -1197,10 +1199,79 @@ export function buildSong(id: string, pass = 0): Song | null {
     space: t.space ?? 0.3,
     drive,
     root: t.root,
+    scale: mode,
     // дойра «качает»: нечётные шестнадцатые чуть позже; у электроники и стражей — ровно
     swing: drive || t.drums === 'electro' ? 0 : t.drums === 'none' ? 0.06 : 0.12,
   };
   if (t.next) song.next = t.next;
   cache.set(key, song);
   return song;
+}
+
+// ───────────── музыкант в чайхане ─────────────
+
+const STRUMS = ['X..xX.x.X..xX.x.', 'X.x.x.X.X.x.xx..', 'X..x..x.X..x.xx.'];
+const LICKS = [
+  [0, 2, 3, 4, 6, 8, 12],
+  [0, 3, 4, 6, 8, 10, 12],
+  [0, 1, 2, 4, 8, 10, 12],
+  [0, 2, 4, 6, 7, 8, 12],
+];
+
+/**
+ * Такт дутариста, который сидит в чайхане и подыгрывает музыке зоны:
+ * два такта бой по двум струнам (тон аккорда и квинта), потом короткий наигрыш по ладу.
+ * chord — текущий бас зоны (MIDI), tonic и scale — лад песни. Шаги 0..15.
+ */
+export function musicianBar(
+  bar: number,
+  chord: number,
+  tonic: number,
+  scale: number[],
+  r: () => number,
+): NoteEv[] {
+  const inScale = (m: number): boolean => scale.includes((((m - tonic) % 12) + 12) % 12);
+  const low = 45 + ((((chord - 45) % 12) + 12) % 12);
+  const fifth = [7, 6, 8].map((k) => low + k).find(inScale) ?? low + 7;
+  const ev: NoteEv[] = [];
+  const add = (step: number, midi: number, len: number, vel: number): void => {
+    ev.push({ step, inst: 'dutar', layer: 'calm', midi, len, vel });
+  };
+  const phrase = bar % 4 === 1 || bar % 4 === 3;
+  if (!phrase) {
+    const pat = STRUMS[(bar >> 2) % STRUMS.length]!;
+    for (let s = 0; s < 16; s++) {
+      const c = pat[s]!;
+      if (c === 'X') {
+        add(s, low, 4, s % 8 === 0 ? 0.55 : 0.45);
+        add(s, fifth, 4, s % 8 === 0 ? 0.45 : 0.36);
+      } else if (c === 'x')
+        add(s, fifth + 5 <= low + 12 && inScale(fifth + 5) ? fifth + 5 : low + 12, 2, 0.28);
+    }
+    return ev;
+  }
+  // наигрыш: шаги по ладу от тона аккорда, в конце — снова тон аккорда
+  const ladder: number[] = [];
+  for (let m = low + 12; m <= low + 27; m++) if (inScale(m)) ladder.push(m);
+  const chordIdx = [0, 2, 4].filter((i) => i < ladder.length);
+  let i = chordIdx[Math.floor(r() * chordIdx.length)]!;
+  const rhythm = LICKS[Math.floor(r() * LICKS.length)]!;
+  add(0, low, 8, 0.4);
+  add(0, fifth, 8, 0.32);
+  for (let k = 0; k < rhythm.length; k++) {
+    const at = rhythm[k]!;
+    const last = k === rhythm.length - 1;
+    if (last) {
+      // разрешение на ближайший тон аккорда
+      i = chordIdx.reduce((a, b) => (Math.abs(b - i) < Math.abs(a - i) ? b : a), chordIdx[0]!);
+      if (bar % 4 === 3) add(at, low, 4, 0.4);
+    } else if (k > 0) {
+      const x = r();
+      i += x < 0.55 ? -1 : x < 0.85 ? 1 : x < 0.93 ? 2 : -2;
+      i = Math.max(0, Math.min(ladder.length - 1, i));
+    }
+    const len = last ? 4 : (rhythm[k + 1] ?? 16) - at;
+    add(at, ladder[i]!, len, (at % 4 === 0 ? 0.6 : 0.48) + r() * 0.06);
+  }
+  return ev;
 }
