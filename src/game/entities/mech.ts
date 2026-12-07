@@ -12,6 +12,7 @@ import { Entity } from '../entity';
 import type { Play } from '../play';
 import { FallingRock } from './items';
 import { secretsFound } from '../completion';
+import { amuletOn } from '../amulets';
 
 function addSolid(p: Play, x: number, y: number, w: number, h: number, oneWay: boolean): Solid {
   const s: Solid = { x, y, w, h, active: true, oneWay, dx: 0, dy: 0 };
@@ -492,6 +493,9 @@ export class SecretZone extends Entity {
     this.h = th * TILE;
     this.key = `secret:${p.def.id}:${tx},${ty}`;
   }
+  override update(p: Play): void {
+    senseSpark(p, this, this.key);
+  }
   override onTouch(p: Play): void {
     if (p.save.collected.includes(this.key)) return;
     p.save.collected.push(this.key);
@@ -499,6 +503,52 @@ export class SecretZone extends Entity {
     p.toastMsg(`Тайник! Найдено ${n} из ${total}`, '#ffd46b');
     p.ring(this.cx, this.cy, 30, '#ffd46b', 20);
     sound.sfx('secret');
+  }
+}
+
+/** На каком расстоянии (px) «Чуткий фитиль» чует тайник. */
+export const SENSE_R = 88;
+
+/** «Чуткий фитиль»: рядом с ненайденным тайником от лампы летят искры — в его сторону — и тихо звенит. */
+function senseSpark(p: Play, e: Entity, key: string): void {
+  if (e.t % 10 !== 0 || !amuletOn(p, 'sense') || p.save.collected.includes(key)) return;
+  const pl = p.player;
+  const dx = Math.max(e.x, Math.min(e.x + e.w, pl.cx)) - pl.cx;
+  const dy = Math.max(e.y, Math.min(e.y + e.h, pl.cy)) - pl.cy;
+  const d = Math.hypot(dx, dy);
+  if (d > SENSE_R) return;
+  const k = d > 1 ? 1 / d : 0;
+  p.parts.spawn(pl.cx + p.rng.range(-3, 3), pl.y + 4 + p.rng.range(-2, 2), dx * k * 1.1 + p.rng.range(-0.25, 0.25), dy * k * 1.1 - 0.2, 26, '#7dffb0', 1, 0, PK.GLOW, 0.96);
+  if (e.t % 80 === 0) sound.sfx('coin', 1.5 + (1 - d / SENSE_R) * 0.7, 0.16);
+}
+
+/** Вход в тайный ход, который числится за соседней комнатой: фитиль чует и его. */
+export class Whisper extends Entity {
+  constructor(tx: number, ty: number, tw: number, th: number, readonly key: string) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.w = tw * TILE;
+    this.h = th * TILE;
+  }
+  override update(p: Play): void {
+    senseSpark(p, this, this.key);
+  }
+}
+
+/** Пузыри со дна: вода куда-то уходит. Единственная примета ложного дна. */
+export class Bubbles extends Entity {
+  constructor(tx: number, ty: number, tw: number) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.w = tw * TILE;
+    this.h = TILE;
+  }
+  override update(p: Play): void {
+    if (this.t % 11 !== 0) return;
+    const cx = this.x + this.w / 2;
+    p.parts.spawn(cx + p.rng.range(-9, 9), this.y + TILE - 2, p.rng.range(-0.06, 0.06), p.rng.range(-0.55, -0.35), 90, '#e4f6ff', this.t % 44 === 0 ? 2 : 1, -0.001, PK.SQUARE, 0.995);
   }
 }
 

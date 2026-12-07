@@ -19,7 +19,7 @@ import { SCARF } from '../gfx/hero';
 import { Liquids } from '../gfx/water';
 import { drawFog, drawForeground, drawShafts, getAtmos, type Atmos } from '../gfx/atmos';
 import { sound } from '../audio/sound';
-import { CELL_H, CELL_W, parseRoom, type ParsedRoom, type RoomDef } from '../world/room';
+import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
 import { getRoom, roomAtCell } from '../world/world';
 import { ZONES, type ZoneDef } from '../world/zones';
 import type { Entity } from './entity';
@@ -34,7 +34,7 @@ import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
 import { checkAchievements } from '../ui/achievements';
 import { Npc } from './entities/npcs';
 import { ExitMark } from './entities/mech';
-import { roomInfos } from '../ui/worldmap';
+import { passKey, roomInfos } from '../ui/worldmap';
 import { amuletOn } from './amulets';
 import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from './ghost';
 
@@ -332,7 +332,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...placeProps(this));
     // вертикальные проходы в соседние комнаты помечены шевронами: дыра в полу — дорога, а не пропасть
     if (!def.boss || this.save.flags['boss:' + def.boss])
-      for (const dr of roomInfos().get(id)?.doors ?? []) if (dr.side === 'u' || dr.side === 'd') this.ents.push(new ExitMark(this, dr.pos * this.map.pw, dr.side === 'd' ? 1 : -1));
+      for (const dr of roomInfos().get(id)?.doors ?? []) if ((dr.side === 'u' || dr.side === 'd') && !(getRoom(dr.to)?.secret && !this.save.visited.includes(dr.to))) this.ents.push(new ExitMark(this, dr.pos * this.map.pw, dr.side === 'd' ? 1 : -1));
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
       const sv = this.room.ents.find((e) => e.type === 'save');
@@ -465,6 +465,10 @@ export class Play implements Scene, PlayerHost {
     const vx = b.vx;
     const vy = b.vy;
     this.roomFade = 9;
+    // прошёл тайным ходом — теперь он есть на карте
+    const along = dir === 'l' || dir === 'r' ? (b.y + b.h / 2) / this.map.ph : (b.x + b.w / 2) / this.map.pw;
+    const span = 3 / (dir === 'l' || dir === 'r' ? this.map.h : this.map.w);
+    if (roomInfos().get(this.def.id)?.hidden.some((h) => h.side === dir && h.to === next.id && Math.abs(h.pos - along) < span)) this.save.flags[passKey(this.def.id, next.id)] = 1;
     this.loadRoom(next.id, { x: nx, y: ny }, true);
     b.vx = vx;
     b.vy = vy;
@@ -856,7 +860,51 @@ export class Play implements Scene, PlayerHost {
     return { x: a.facing > 0 ? p.cx + 2 : p.cx - 2 - w, y: p.y - 4 - big * 5, w, h: 26 + big * 10 };
   }
 
+  /** Печать на ломкой стене: поддаётся только с одной стороны (тайный ход, который открывают изнутри). */
+  private sealAt(tx: number, ty: number): EntDef | null {
+    for (const e of this.room.ents) {
+      if (e.type !== 'seal') continue;
+      if (tx >= e.x && tx < e.x + Number(e.w ?? 1) && ty >= e.y && ty < e.y + Number(e.h ?? 2)) return e;
+    }
+    return null;
+  }
+
+  /** Стоит ли герой с той стороны, с которой печать ломается. */
+  private sealOpenFrom(e: EntDef): boolean {
+    const p = this.player;
+    const x0 = e.x * TILE;
+    const y0 = e.y * TILE;
+    const x1 = x0 + Number(e.w ?? 1) * TILE;
+    const y1 = y0 + Number(e.h ?? 2) * TILE;
+    switch (e.side) {
+      case 'left':
+        return p.cx < x0;
+      case 'right':
+        return p.cx > x1;
+      case 'up':
+        return p.cy < y0;
+      default:
+        return p.cy > y1;
+    }
+  }
+
+  private thudT = 0;
+  /** Удар по печати не с той стороны: глухой звук и пыль — стена есть, но не отсюда. */
+  private sealThud(tx: number, ty: number): void {
+    if (this.thudT > this.time) return;
+    this.thudT = this.time + 24;
+    sound.sfx('land', 0.55, 0.7);
+    this.parts.burst(tx * TILE + 8, ty * TILE + 8, 4, this.zone.rock[2], 1.2, this.rng, 24, 0.1, 1);
+    this.shake(1, 4);
+    if (!this.rush) this.hintOnce('hint:seal', 'Глухо. Завалено с той стороны.', '#c8b8a0');
+  }
+
   breakWall(tx: number, ty: number): void {
+    const seal = this.sealAt(tx, ty);
+    if (seal && !this.sealOpenFrom(seal)) {
+      this.sealThud(tx, ty);
+      return;
+    }
     // ломаем связную группу ломких тайлов
     const stack: [number, number][] = [[tx, ty]];
     let n = 0;

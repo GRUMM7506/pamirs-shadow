@@ -202,6 +202,58 @@ const SHOTS: Shot[] = [
       await wait(p, 50);
     },
   },
+  {
+    // три кольца над пропастью: цепочка проходится одной кнопкой, следующая точка подсвечена
+    name: '47_hooks',
+    query: 'room=p_bridge&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.tp('p_bridge', 2, 14); __dev.drive([['', 30], ['right', 8], ['right+dash', 2], ['right', 26], ['right+dash', 2], ['right', 9]]); p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  { name: '48_shop_lake', query: 'room=l_village', run: async (p) => (await dev(p, (d) => d.open('shop:lake')), wait(p, 600)) },
+  { name: '49_shop_pamir', query: 'room=p_kishlak', run: async (p) => (await dev(p, (d) => d.open('shop:pamir')), wait(p, 600)) },
+  {
+    // амулет «Восходящий поток»: вверх + рывок
+    name: '50_updash',
+    query: 'room=v_camp&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null; p.save.equipped.push('updash');
+        __dev.tp('v_camp', 18, 14); __dev.drive([['', 30], ['up+dash', 2], ['up', 4]]); p.toast = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    // печать: снаружи стена глуха — ход открывают с той стороны
+    name: '51_seal',
+    query: 'room=v_ledge&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.tp('v_ledge', 25, 14); __dev.drive([['', 20], ['right', 20], ['right+attack', 2], ['', 8]]); __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    // тайный ход Памир → Варзоб пробит изнутри; на мини-карте — розовая перемычка
+    name: '52_passage',
+    query: 'room=p_camp&ab=all',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.tp('p_camp', 3, 14); __dev.drive([['', 30], ['left', 38], ['left+attack', 2], ['', 16], ['left', 22]]); p.banner = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
+  {
+    // старый водовод под озером: тайная комната между озером и рекой
+    name: '53_aqueduct',
+    query: 'room=l_aqueduct&ab=all&tx=12&ty=7',
+    run: async (p) => {
+      await p.evaluate(`(() => { __loop.stop(); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.drive([['left+up', 50], ['left+jump', 14], ['left', 20], ['', 30]]); p.banner = null; __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
 ];
 

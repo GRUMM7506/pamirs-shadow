@@ -17,6 +17,8 @@ export interface RoomInfo {
   def: RoomDef;
   /** Проходы в соседние комнаты (ломкие и ложные стены — не проходы: секреты карта не выдаёт). */
   doors: Door[];
+  /** Тайные ходы: ложная или ломкая стена на краю комнаты. На карте — только после того, как герой прошёл. */
+  hidden: Door[];
   save: boolean;
   merchant: boolean;
   npc: boolean;
@@ -37,7 +39,12 @@ export function roomInfos(): Map<string, RoomInfo> {
       const t = m.data[y * m.w + x];
       return t !== T.SOLID && t !== T.ICE && t !== T.SPIKE && t !== T.BREAK && t !== T.FAKE;
     };
+    const veiled = (x: number, y: number): boolean => {
+      const t = m.data[y * m.w + x];
+      return t === T.BREAK || t === T.FAKE;
+    };
     const doors: Door[] = [];
+    const hidden: Door[] = [];
     /** Отрезки открытых тайлов вдоль стороны → проходы. */
     const scan = (n: number, isOpen: (i: number) => boolean, add: (mid: number) => void): void => {
       let s0 = -1;
@@ -52,16 +59,19 @@ export function roomInfos(): Map<string, RoomInfo> {
     };
     const side = (sd: Door['side']): void => {
       const horiz = sd === 'l' || sd === 'r';
-      scan(
-        horiz ? m.h : m.w,
-        (i) => (horiz ? open(sd === 'l' ? 0 : m.w - 1, i) : open(i, sd === 'u' ? 0 : m.h - 1)),
-        (mid) => {
-          const n = horiz
-            ? roomAtCell(sd === 'l' ? def.x - 1 : def.x + def.w, def.y + Math.floor(mid / CELL_H))
-            : roomAtCell(def.x + Math.floor(mid / CELL_W), sd === 'u' ? def.y - 1 : def.y + def.h);
-          if (n) doors.push({ side: sd, pos: mid / (horiz ? m.h : m.w), to: n.id });
-        },
-      );
+      const run = (test: (x: number, y: number) => boolean, into: Door[]): void =>
+        scan(
+          horiz ? m.h : m.w,
+          (i) => (horiz ? test(sd === 'l' ? 0 : m.w - 1, i) : test(i, sd === 'u' ? 0 : m.h - 1)),
+          (mid) => {
+            const n = horiz
+              ? roomAtCell(sd === 'l' ? def.x - 1 : def.x + def.w, def.y + Math.floor(mid / CELL_H))
+              : roomAtCell(def.x + Math.floor(mid / CELL_W), sd === 'u' ? def.y - 1 : def.y + def.h);
+            if (n) into.push({ side: sd, pos: mid / (horiz ? m.h : m.w), to: n.id });
+          },
+        );
+      run(open, doors);
+      run(veiled, hidden);
     };
     side('l');
     side('r');
@@ -70,6 +80,7 @@ export function roomInfos(): Map<string, RoomInfo> {
     infos.set(def.id, {
       def,
       doors,
+      hidden,
       save: pr.ents.some((e) => e.type === 'save'),
       merchant: pr.ents.some((e) => e.type === 'merchant'),
       npc: pr.ents.some((e) => e.type === 'npc'),
@@ -99,13 +110,20 @@ export type Known = 'visited' | 'mapped' | null;
 
 export function known(p: Play, def: RoomDef): Known {
   if (p.save.visited.includes(def.id)) return 'visited';
-  if (p.save.flags['map:' + def.zone]) return 'mapped';
+  // тайную комнату карта зоны не показывает: её находят ногами
+  if (p.save.flags['map:' + def.zone] && !def.secret) return 'mapped';
   return null;
+}
+
+/** Флаг «этим тайным ходом уже ходили» — один на пару комнат. */
+export function passKey(a: string, b: string): string {
+  return 'pass:' + (a < b ? a + '|' + b : b + '|' + a);
 }
 
 /** Цвета проходов на карте (они же в легенде). */
 export const MAP_DOOR = '#fff3c4';
 export const MAP_NEW = '#7dffb0';
+export const MAP_SECRET = '#ff8ad0';
 
 /**
  * Нарисовать карту. ox/oy — экранная позиция клетки (0,0) мира, cw/ch — размер клетки в пикселях.
@@ -140,17 +158,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     const d = info.def;
     const k = known(p, d);
     if (!k) continue;
-    for (const dr of info.doors) {
-      const other = all.get(dr.to);
-      const ko = other ? known(p, other.def) : null;
-      // неразведанный выход: из пройденной комнаты туда, где ещё не были
-      const fresh = k === 'visited' && ko !== 'visited';
-      if (k !== 'visited' && ko !== 'visited') {
-        if (!ko) continue;
-        ctx.fillStyle = 'rgba(200,185,225,0.55)';
-      } else if (fresh) ctx.fillStyle = mixA(MAP_NEW, blink);
-      else if (k !== 'visited') continue; // эту перемычку нарисует пройденный сосед
-      else ctx.fillStyle = MAP_DOOR;
+    const bridge = (dr: Door): void => {
       const horiz = dr.side === 'l' || dr.side === 'r';
       if (horiz) {
         const yy = Math.round(oy + (d.y + dr.pos * d.h) * ch - th / 2);
@@ -161,6 +169,27 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
         const ye = Math.round(oy + (dr.side === 'u' ? d.y : d.y + d.h) * ch);
         ctx.fillRect(xx, ye - 2, th, 4);
       }
+    };
+    // тайные ходы — рыжие перемычки, и только те, которыми уже ходили
+    for (const dr of info.hidden) {
+      if (!p.save.flags[passKey(d.id, dr.to)]) continue;
+      ctx.fillStyle = MAP_SECRET;
+      bridge(dr);
+    }
+    for (const dr of info.doors) {
+      const other = all.get(dr.to);
+      const ko = other ? known(p, other.def) : null;
+      // дверь в тайную комнату молчит, пока в ней не побывали
+      if (other?.def.secret && ko !== 'visited') continue;
+      // неразведанный выход: из пройденной комнаты туда, где ещё не были
+      const fresh = k === 'visited' && ko !== 'visited';
+      if (k !== 'visited' && ko !== 'visited') {
+        if (!ko) continue;
+        ctx.fillStyle = 'rgba(200,185,225,0.55)';
+      } else if (fresh) ctx.fillStyle = mixA(MAP_NEW, blink);
+      else if (k !== 'visited') continue; // эту перемычку нарисует пройденный сосед
+      else ctx.fillStyle = MAP_DOOR;
+      bridge(dr);
     }
   }
   for (const info of all.values()) {

@@ -158,3 +158,26 @@ test('отдых у чайханы, карта, пауза, смерть и во
   expect(die.at(-1)!.hp).toBeGreaterThan(1);
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
+
+test('тайный ход: стена глуха снаружи и ломается изнутри, ложное дно озера ведёт в водовод', async ({ page }) => {
+  const tile = (): Promise<number> => page.evaluate('__game.scene.map.get(28, 14)');
+  await go(page, 'room=v_ledge&tx=25&ty=14&ab=all');
+  // снаружи: бьём — стена на месте
+  await drive(page, [settle, ['right', 20], ['right+attack', 2], ['', 20]]);
+  expect(await tile()).toBe(5);
+  // изнутри: из лагеря сквозь ложную стену, удар — и ход открыт в обе стороны
+  await tp(page, 'p_camp', 3, 14);
+  const f = await drive(page, [settle, ['left', 38], ['left+attack', 2], ['', 16], ['left', 50]]);
+  expect(f.at(-1)!.room).toBe('v_ledge');
+  expect(await tile()).toBe(0);
+  expect(f.at(-1)!.x).toBeLessThan(28 * 16);
+  expect(await page.evaluate("__game.scene.save.flags['pass:p_camp|v_ledge']")).toBe(1);
+  expect(await page.evaluate("__game.scene.save.collected.includes('secret:v_ledge:28,13')")).toBe(true);
+  // ложное дно: ныряем у правого края отмелей — и мы в водоводе; всплываем обратно
+  await tp(page, 'l_shallows', 56, 12);
+  const down = await drive(page, [settle, ['down', 140]]);
+  expect(down.at(-1)!.room).toBe('l_aqueduct');
+  const up = await drive(page, [['up', 200]]);
+  expect(up.at(-1)!.room).toBe('l_shallows');
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});

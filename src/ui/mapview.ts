@@ -5,7 +5,7 @@ import type { Play } from '../game/play';
 import { ZONE_ORDER, ZONES } from '../world/zones';
 import type { Modal } from './modal';
 import { drawFrame, UI } from './frame';
-import { drawRooms, MAP_DOOR, MAP_NEW, worldBounds } from './worldmap';
+import { drawRooms, MAP_DOOR, MAP_NEW, MAP_SECRET, worldBounds } from './worldmap';
 import { completion, secretsFound } from '../game/completion';
 import { t } from './i18n';
 import { SONG, songCount } from '../game/lore';
@@ -54,6 +54,8 @@ export class MapView implements Modal {
     leg('#ffb05a', 'лавка');
     leg('#e0c898', 'фреска');
     leg('#c8a0ff', 'монеты');
+    // о тайных ходах легенда молчит, пока не найден первый
+    if (Object.keys(p.save.flags).some((k) => k.startsWith('pass:'))) leg(MAP_SECRET, 'тайный ход');
     // зоны, отмеченные картографом
     const mapped = ZONE_ORDER.filter((zz) => p.save.flags['map:' + zz]).length;
     if (mapped === 0 && this.t < 400) drawText(ctx, 'Картограф Зухра у озера дорисует остальное.', VIEW_W / 2, VIEW_H - 52, { align: 'center', color: '#8a7aa8' });

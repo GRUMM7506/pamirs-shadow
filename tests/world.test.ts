@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { T } from '../src/engine/tilemap';
 import { parseRoom } from '../src/world/room';
-import { allRooms } from '../src/world/world';
+import { allRooms, getRoom } from '../src/world/world';
+import { known, passKey, roomInfos } from '../src/ui/worldmap';
+import { newSave } from '../src/game/save';
+import type { Play } from '../src/game/play';
 import { validateWorld } from '../src/world/validator';
 
 describe('Мир', () => {
@@ -43,5 +46,64 @@ describe('Вода в комнатах', () => {
     expect(pr.map.data[14 * 30 + 5]).toBe(T.WATER);
     expect(pr.map.data[14 * 30 + 10]).toBe(T.WATER);
     expect(pr.ents.map((e) => e.kind)).toEqual(['fish', 'jelly']);
+  });
+});
+
+describe('Тайные ходы', () => {
+  const rep = validateWorld(allRooms(), { start: 'c_roof', final: 'h_throne' });
+  const seals = allRooms().flatMap((def) => parseRoom(def).ents.filter((e) => e.type === 'seal').map((e) => ({ def, e })));
+  it('печатей три, под каждой — ломкая стена, а со стороны удара свободно', () => {
+    expect(seals.length).toBe(3);
+    for (const { def, e } of seals) {
+      const m = parseRoom(def).map;
+      const w = Number(e.w ?? 1);
+      const h = Number(e.h ?? 2);
+      for (let y = e.y; y < e.y + h; y++) for (let x = e.x; x < e.x + w; x++) expect(m.get(x, y), `${def.id}:${x},${y}`).toBe(T.BREAK);
+      const sx = e.side === 'left' ? e.x - 1 : e.side === 'right' ? e.x + w : e.x;
+      const front = m.get(sx, e.y + h - 1);
+      expect(front === T.EMPTY || front === T.FAKE, def.id).toBe(true);
+    }
+  });
+  it('печать открывается только изнутри: её ключ лежит за ней, и порядок способностей не ломается', () => {
+    for (const { def, e } of seals) expect(rep.order.some((o) => o.startsWith(`flag:seal:${def.id}:${e.x},${e.y}`)), def.id).toBe(true);
+    // ход Варзоб → Памир не пускает на Памир раньше крыльев
+    const at = (k: string): number => rep.order.findIndex((o) => o.startsWith(k));
+    expect(at('flag:seal:v_ledge')).toBeGreaterThan(at('ab:double'));
+    expect(at('flag:seal:r_well')).toBeGreaterThan(at('ab:hook'));
+  });
+  it('карта: тайный ход — не дверь, пока им не прошли; тайная комната не видна по карте зоны', () => {
+    const info = roomInfos();
+    const pairs: [string, string][] = [
+      ['v_ledge', 'p_camp'],
+      ['p_camp', 'v_ledge'],
+      ['r_well', 'h_tower'],
+      ['h_tower', 'r_well'],
+      ['l_shallows', 'l_aqueduct'],
+      ['v_river', 'l_aqueduct'],
+    ];
+    for (const [a, b] of pairs) {
+      expect(info.get(a)!.doors.some((d) => d.to === b), `${a}→${b} открыт`).toBe(false);
+      expect(info.get(a)!.hidden.some((d) => d.to === b), `${a}→${b} скрыт`).toBe(true);
+    }
+    expect(passKey('p_camp', 'v_ledge')).toBe(passKey('v_ledge', 'p_camp'));
+    const aq = getRoom('l_aqueduct')!;
+    expect(aq.secret).toBe(true);
+    const save = newSave();
+    save.flags['map:lake'] = 1;
+    const p = { save } as unknown as Play;
+    expect(known(p, aq)).toBe(null);
+    expect(known(p, getRoom('l_shallows')!)).toBe('mapped');
+    save.visited.push('l_aqueduct');
+    expect(known(p, aq)).toBe('visited');
+  });
+  it('у каждого «шёпота» есть свой тайник, а у каждой ложной стены на краю — проход с той стороны', () => {
+    const keys = new Set(allRooms().flatMap((def) => parseRoom(def).ents.filter((e) => e.type === 'secret').map((e) => `secret:${def.id}:${e.x},${e.y}`)));
+    const whispers = allRooms().flatMap((def) => parseRoom(def).ents.filter((e) => e.type === 'whisper'));
+    expect(whispers.length).toBe(3);
+    for (const w of whispers) expect(keys.has(String(w.key)), String(w.key)).toBe(true);
+    for (const [id, i] of roomInfos()) for (const h of i.hidden) {
+      const back = roomInfos().get(h.to)!;
+      expect([...back.doors, ...back.hidden].some((d) => d.to === id), `${id}→${h.to}`).toBe(true);
+    }
   });
 });

@@ -584,16 +584,19 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         if (openTop) px(fc, X, Y, '#f4fcff', TILE, 1);
       }
       if (t === T.BREAK) {
-        // трещины: стена, которую можно разбить
-        const ck = z.rock[0];
+        // волосяная трещина: стену можно разбить, но в глаза она не бросается — заметит тот, кто смотрит
         const P = new Pix(TILE, TILE);
-        P.line(3, 2, 7, 7, ck);
-        P.line(7, 7, 5, 12, ck);
-        P.line(7, 7, 12, 9, ck);
-        P.line(12, 9, 13, 14, ck);
-        P.set(8, 7, z.accent);
-        P.set(6, 10, z.accent);
+        const v = hash2(tx, ty, seed + 77) < 0.5;
+        if (v) {
+          P.line(6, 3, 8, 7, z.rock[0]);
+          P.line(8, 7, 7, 11, z.rock[0]);
+        } else {
+          P.line(9, 4, 7, 8, z.rock[0]);
+          P.line(7, 8, 9, 12, z.rock[0]);
+        }
+        fc.globalAlpha = 0.55;
         fc.drawImage(P.toCanvas(), X, Y);
+        fc.globalAlpha = 1;
       }
       if (openTop && t !== T.ICE) {
         for (let c = 0; c < TILE; c++) {

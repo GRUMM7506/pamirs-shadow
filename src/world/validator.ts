@@ -260,6 +260,20 @@ interface VRoom {
   anchors: { x: number; y: number }[];
 }
 
+function sealKey(room: string, e: EntDef): Key {
+  return `flag:seal:${room}:${e.x},${e.y}`;
+}
+
+/** Клетка, с которой печать ломается: вплотную к ней с нужной стороны, у пола. */
+function sealSpot(e: EntDef): { x: number; y: number } {
+  const w = Number(e.w ?? 1);
+  const h = Number(e.h ?? 2);
+  if (e.side === 'left') return { x: e.x - 1, y: e.y + h - 1 };
+  if (e.side === 'right') return { x: e.x + w, y: e.y + h - 1 };
+  if (e.side === 'up') return { x: e.x, y: e.y - 1 };
+  return { x: e.x, y: e.y + h };
+}
+
 function buildVRoom(def: RoomDef): VRoom {
   const pr = parseRoom(def);
   const gates: GateInfo[] = [];
@@ -275,6 +289,8 @@ function buildVRoom(def: RoomDef): VRoom {
       else need = ['flag:' + flag];
       gates.push({ x: e.x, y: e.y, h: Number(e.h ?? 3), w: Number(e.w ?? 1), need });
     }
+    // печать: ломкая стена, которую открывают только с одной стороны — как ворота с рычагом за ними
+    if (e.type === 'seal') gates.push({ x: e.x, y: e.y, h: Number(e.h ?? 2), w: Number(e.w ?? 1), need: [sealKey(def.id, e)] });
     if (e.type === 'neon' || e.type === 'platform') {
       const w = Number(e.w ?? 3);
       for (let i = 0; i < w; i++) extraSupport.add(`${e.x + i},${e.y}`);
@@ -418,6 +434,7 @@ export function validateWorld(rooms: readonly RoomDef[], opts: { start?: string;
       if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       if (e.type === 'lamp') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) + ':open', need: 'ab:light' });
+      if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
       if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss) });
       if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc')
         collectibles.push({ room: ri, x: e.x, y: e.y, what: `${e.type}@${r.def.id}` });
@@ -892,7 +909,14 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             for (const t of tpl.water) play(n, ri, x, y, t);
             if (standable(ri, x, y)) g.edge(n, g.node(ri, 'g', x, y));
           }
-          for (const d of [-1, 1]) if (standable(ri, x + d, y) || standable(ri, x + d, y - 1)) g.edge(n, g.node(ri, 'g', x + d, standable(ri, x + d, y) ? y : y - 1));
+          // под водой пусто (ложное дно) — герой проваливается сквозь него
+          if (y + 1 < room.h && cellAt(ri, x, y + 1) === 0) {
+            let yy = y + 1;
+            while (yy < room.h && cellAt(ri, x, yy) === 0) yy++;
+            if (yy >= room.h) exitTo(n, ri, (x + 0.5) * TILE, room.h * TILE + TILE * 2, 'd');
+            else if (yy - y > 2) g.edge(n, g.node(ri, 'air', x, y + 2));
+          }
+                    for (const d of [-1, 1]) if (standable(ri, x + d, y) || standable(ri, x + d, y - 1)) g.edge(n, g.node(ri, 'g', x + d, standable(ri, x + d, y) ? y : y - 1));
           // выход из воды через край комнаты
           if (x === 0) exitTo(n, ri, -TILE / 2, y * TILE + 4, 'l');
           if (x === room.w - 1) exitTo(n, ri, room.w * TILE + TILE / 2, y * TILE + 4, 'r');
