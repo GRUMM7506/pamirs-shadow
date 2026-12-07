@@ -41,6 +41,9 @@ const STEEL = mat(['#2a2e3c', '#4a5068', '#7a84a0', '#b0bad0', '#e8f0ff'], { bas
 const BONE = mat(['#4a4038', '#8a7c68', '#c8b89a', '#f4ead8'], { base: 2.2 });
 const ICE = mat(['#0c1626', '#16283e', '#22405e', '#346082', '#5088aa', '#78b4d0', '#a8dcf0', '#e0f6ff'], { base: 4.2 });
 const SNOW = mat(['#6a7a98', '#9aaac8', '#c8d8ee', '#eef6ff'], { base: 2.4, soft: 0.7 });
+/** Снежный волк Памира: шуба и тёмные лапы. */
+const WOLF_SNOW = mat(['#10141f', '#1c2236', '#2c3550', '#44506c', '#64769a', '#8ea2c0', '#b8c8dc'], { base: 3.2 });
+const WOLF_LEG = mat(['#0e1220', '#1c2236', '#2c3550', '#44506c', '#66748e'], { base: 2.2 });
 const FROST = mat(['#3a4868', '#6a7ca0', '#a8bcd8', '#e0ecff'], { base: 2.1 });
 /** Панцирь краба: тёмная ржавая медь — читается и в бирюзовой воде. */
 const SHELL = mat(['#0e0504', '#1e0c08', '#34160e', '#4e2416', '#6e3820', '#93522e', '#b87442']);
@@ -882,63 +885,100 @@ function gnat(_z: string): MobKit {
 // ───────────────────────── 13. Засадник ─────────────────────────
 function lurker(z: string): MobKit {
   const W = 30;
-  const H = 17;
-  const o = { rim: rimOf(z), rimA: 0.4 };
+  const H = 19;
+  const o = { rim: rimOf(z), rimA: 0.45 };
   const EY = '#a88cff';
+  const caves = z === 'caves';
   const fr = (mode: 'idle' | 'run' | 'crouch' | 'pounce' | 'hurt', ph = 0): MobFrame =>
     mk(W, H, 15, H, o, (a) => {
       const low = mode === 'crouch' ? 3 : 0;
       const br = mode === 'idle' && S(ph) > 0 ? 0.5 : 0;
-      const cy = 9 + low;
-      const legs = mode === 'pounce' ? [[-4, 3], [10, -3]] : null;
-      // лапы
-      for (let k = 0; k < 4; k++) {
-        const bx = k < 2 ? 9 + k * 2 : 17 + (k - 2) * 2;
-        const far = k % 2 === 0;
+      const cy = 11 + low;
+      const pounce = mode === 'pounce';
+      // лапы: задние тоньше, передние — мощные, с широкой ступнёй
+      const leg = (bx: number, k: number, far: boolean, front: boolean): void => {
         let fx = bx;
         let fy = H - 1;
+        const by = front ? cy - 1 : cy;
         if (mode === 'run') {
           fx += S(ph + k * 1.6) * 3;
           fy -= Math.max(0, C(ph + k * 1.6)) * 2;
-        } else if (legs) {
-          fx += k < 2 ? legs[0]![0]! : legs[1]![0]!;
-          fy = cy + 3;
-        } else if (mode === 'crouch') fx += k < 2 ? -1.5 : 1.5;
-        a.taper(bx, cy, fx, fy, 2.6, 1.2, SH, far ? -1.4 : -0.2);
-        if (!legs) a.px(fx + 1, fy, SH, -0.5);
-      }
-      // хвост
+        } else if (pounce) {
+          fx += front ? 5 : -5;
+          fy = cy + (front ? 2 : 4);
+        } else if (mode === 'crouch') fx += front ? 1.5 : -1.5;
+        const kx = (bx + fx) / 2 + (front ? 0.8 : -1.2);
+        const ky = (by + fy) / 2;
+        const l = far ? -1.4 : -0.1;
+        a.taper(bx, by, kx, ky, front ? 3.6 : 3, front ? 2.4 : 1.8, SH, l);
+        a.taper(kx, ky, fx, fy, front ? 2.4 : 1.8, front ? 1.6 : 1.2, SH, l);
+        if (!pounce) a.rect(Math.round(fx) - (front ? 0 : 1), fy, front ? 3 : 2, 1, SH, l - 0.3);
+      };
+      a.g = 3;
+      leg(9, 0, true, false);
+      leg(18, 2, true, true);
+      // хвост — низко, как у хищника в засаде
       const tw = S(ph * 0.7) * 1.5;
-      a.taper(5, cy - 2, 1, cy - 5 + tw, 2.4, 1, SH, -0.4);
-      // тело
+      a.taper(6, cy - 1, 1, cy + 1 + tw, 2.4, 1, SH, -0.4);
+      // тело: мощный загривок, спина спадает к узкому заду
       a.g = 1;
-      a.ell(14, cy - 2 + br * 0.3, 9 + (mode === 'pounce' ? 2 : 0), 3.6 - (mode === 'pounce' ? 0.6 : 0) + br * 0.3, SH);
-      // голова
-      const hx = mode === 'pounce' ? 25 : 23;
-      const hy = cy - 2 + (mode === 'crouch' ? 1 : 0);
-      a.ell(hx, hy, 3.6, 2.8, SH, 0.3);
-      a.poly([hx + 2, hy, hx + 6, hy + 0.6, hx + 2, hy + 2], SH, 0);
-      // грива-шипы
-      const tall = mode === 'crouch' || mode === 'pounce' ? 1.6 : 0;
-      for (let k = 0; k < 5; k++) {
-        const sx = 10 + k * 2.6;
-        const sy = cy - 5 + br * 0.3;
-        a.poly([sx - 1.3, sy + 1.4, sx + 1.3, sy + 1.4, sx - 1.5, sy - 1.6 - tall - (k === 2 ? 1 : 0)], SH, 0.8);
+      const st = pounce ? 2 : 0;
+      a.ell(10 - st * 0.5, cy - 1 + br * 0.3, 5, 3.2, SH, -0.1);
+      a.rell(17 + st * 0.5, cy - 2.4 + br * 0.3, 6.2 + st, 4.4 - (pounce ? 0.8 : 0) + br * 0.3, pounce ? -0.1 : 0.12, SH, 0.2);
+      // светлое брюхо — объём
+      a.over = true;
+      a.rell(15, cy + 1 + br * 0.3, 5.5, 1, 0.05, SH, 1.1);
+      a.over = false;
+      // голова: ниже загривка, вперёд, с тяжёлой челюстью
+      const hx = pounce ? 26 : 24;
+      const hy = cy - 1 + (mode === 'crouch' ? 1.5 : 0) + (pounce ? -1 : 0);
+      a.g = 2;
+      a.ell(hx, hy, 3.6, 3, SH, 0.5);
+      a.poly([hx + 1.5, hy - 1, hx + 6, hy + 0.4, hx + 5.5, hy + 1.6, hx + 1.5, hy + 2], SH, 0.2);
+      // нижняя челюсть, в броске — раскрыта
+      const jaw = pounce ? 2 : mode === 'crouch' ? 1 : 0;
+      a.poly([hx - 0.5, hy + 1.5, hx + 5, hy + 2 + jaw, hx + 4, hy + 3 + jaw, hx - 0.5, hy + 3], SH, -0.6);
+      if (jaw) {
+        a.px(hx + 2, hy + 2, BONE, 1.4, true);
+        a.px(hx + 4, hy + 2, BONE, 1.4, true);
+        a.px(hx + 3, hy + 2 + jaw, BONE, 1, true);
       }
+      // гребень: в пещерах — кристаллы с тусклым светом, иначе костяные шипы
+      const tall = mode === 'crouch' || pounce ? 1.6 : 0;
+      if (caves) {
+        // три отдельных кристалла-осколка, откинутых назад
+        for (let k = 0; k < 3; k++) {
+          a.g = 10 + k;
+          const sx = 13 + k * 3.6;
+          const sy = cy - 5 - (k === 1 ? 1.2 : k === 2 ? 0.6 : 0) + br * 0.3;
+          const ht = (k === 1 ? 4.6 : 3.2) + tall;
+          const lean = -1.4;
+          a.poly([sx - 1.1, sy + 1.2, sx + 1.1, sy + 1.2, sx + 0.5 + lean, sy - ht + 0.8, sx + lean, sy - ht], CRYS, k === 1 ? 1 : 0.4);
+          a.glow(Math.round(sx + lean * 0.7), Math.round(sy - ht + 1.4), k === 1 ? '#e0d4ff' : '#8a6cff');
+        }
+      } else {
+        a.g = 4;
+        for (let k = 0; k < 5; k++) {
+          const sx = 11 + k * 2.4;
+          const sy = cy - 5.6 + (k > 2 ? 0 : (2 - k) * 0.8) + br * 0.3;
+          const ht = 2.2 + tall + (k === 2 ? 1.2 : k === 1 || k === 3 ? 0.6 : 0);
+          a.poly([sx - 1.3, sy + 1.4, sx + 1.3, sy + 1.4, sx - 1.5, sy - ht + 0.6], SH, 0.9);
+        }
+      }
+      // ближние лапы
+      a.g = 6;
+      leg(11, 1, false, false);
+      a.g = 7;
+      leg(20, 3, false, true);
       // четыре глаза
       const ec = mode === 'hurt' ? '#5a4a8a' : EY;
-      const hot = mode === 'crouch' || mode === 'pounce' ? '#ffffff' : '#e8e0ff';
+      const hot = mode === 'crouch' || pounce ? '#ffffff' : '#e8e0ff';
       a.glow(hx + 1, hy - 1, hot);
       a.glow(hx, hy - 1, ec);
       a.glow(hx + 3, hy, ec);
       a.glow(hx - 2, hy - 1, ec);
       a.glow(hx + 1, hy + 1, ec);
       a.eye = [hx + 1, hy - 1];
-      if (mode === 'crouch' || mode === 'pounce') {
-        // оскал
-        a.px(hx + 3, hy + 1, BONE, 1, true);
-        a.px(hx + 5, hy + 1, BONE, 1, true);
-      }
     });
   return {
     f: {
@@ -1052,7 +1092,11 @@ function wolf(z: string): MobKit {
   const W = 32;
   const H = 17;
   const o = { rim: rimOf(z), rimA: 0.45 };
-  const fur = z === 'tugai' ? mat(['#3a1e10', '#6a3a1c', '#a8642e', '#d8944a'], { base: 2 }) : z === 'asht' ? DUST : FROST;
+  // Памир: снежный волк — серо-голубая шуба и тёмный чепрак, читается и на скале, и на снегу
+  const pam = z === 'pamir';
+  const B = pam ? WOLF_SNOW : SH;
+  const LEG = pam ? WOLF_LEG : SH;
+  const fur = pam ? WOLF_LEG : z === 'tugai' ? mat(['#3a1e10', '#6a3a1c', '#a8642e', '#d8944a'], { base: 2 }) : z === 'asht' ? DUST : FROST;
   const EY = z === 'tugai' ? '#ffb040' : '#9ad8ff';
   const HOT = z === 'tugai' ? '#fff0c0' : '#ffffff';
   const fr = (mode: 'run' | 'stand' | 'crouch' | 'leap' | 'hurt', ph = 0): MobFrame =>
@@ -1074,36 +1118,39 @@ function wolf(z: string): MobKit {
         else if (mode === 'stand' || mode === 'hurt') fx += far ? -0.6 : 0.6;
         const kx = (bx + fx) / 2 + (bx > 16 ? -0.8 : 0.8);
         const ky = (cy + 1 + fy) / 2;
-        a.taper(bx, cy + 1, kx, ky, 2.8, 2, SH, far ? -1.4 : -0.2);
-        a.taper(kx, ky, fx, fy, 2, 1.4, SH, far ? -1.4 : -0.2);
+        a.taper(bx, cy + 1, kx, ky, 2.8, 2, B, far ? -1.4 : -0.2);
+        a.taper(kx, ky, fx, fy, 2, 1.4, LEG, far ? -1.4 : -0.2);
       };
       legP(9, ph + Math.PI + 0.5, true);
       legP(21, ph + 0.5, true);
       // хвост
       const tw = mode === 'leap' ? 2 : mode === 'crouch' ? -1 : S(ph) * 1.2;
       a.g = 3;
-      a.taper(7, cy - 2, 1.5, cy - 4 - tw, 3.2, 1.6, SH, 0);
+      a.taper(7, cy - 2, 1.5, cy - 4 - tw, 3.2, 1.6, B, 0);
       a.over = true;
       a.line(4, cy - 3.5 - tw * 0.5, 1.5, cy - 4 - tw, fur, 0.6);
       a.over = false;
       // тело
       a.g = 1;
-      a.rell(15, cy - 1 - gal * 0.3, 9.4 + (mode === 'leap' ? 1.5 : 0), 3.4, (mode === 'leap' ? -0.12 : 0) + gal * 0.05, SH);
-      a.ell(21, cy - 0.5, 4, 3.8, SH, 0.2);
+      a.rell(15, cy - 1 - gal * 0.3, 9.4 + (mode === 'leap' ? 1.5 : 0), 3.4, (mode === 'leap' ? -0.12 : 0) + gal * 0.05, B);
+      a.ell(21, cy - 0.5, 4, 3.8, B, 0.2);
       // голова
       const hx = mode === 'leap' ? 27 : 25.5;
       const hy = cy - 4 + (mode === 'crouch' ? 2.5 : 0) + (mode === 'leap' ? -1 : 0);
       a.g = 2;
-      a.ell(hx, hy, 3.6, 3, SH, 0.4);
-      a.poly([hx + 1.5, hy - 0.8, hx + 6.5, hy + 0.6, hx + 6.5, hy + 2, hx + 1, hy + 2.6], SH, 0.2);
+      a.ell(hx, hy, 3.6, 3, B, 0.4);
+      a.poly([hx + 1.5, hy - 0.8, hx + 6.5, hy + 0.6, hx + 6.5, hy + 2, hx + 1, hy + 2.6], B, 0.2);
       // уши
-      a.poly([hx - 2.5, hy - 1.5, hx - 0.5, hy - 2, hx - 2.2, hy - 5 - (mode === 'crouch' ? -1 : 0)], SH, 0.6);
-      a.poly([hx - 0.5, hy - 1.8, hx + 1.2, hy - 1.8, hx + 0.2, hy - 4.6], SH, 0.9);
+      a.poly([hx - 2.5, hy - 1.5, hx - 0.5, hy - 2, hx - 2.2, hy - 5 - (mode === 'crouch' ? -1 : 0)], B, 0.6);
+      a.poly([hx - 0.5, hy - 1.8, hx + 1.2, hy - 1.8, hx + 0.2, hy - 4.6], B, 0.9);
       // иней по загривку и спине
       a.over = true;
       for (let x = 10; x <= 22; x++) {
         const top = cy - 1 - 3.4 * Math.sqrt(Math.max(0, 1 - ((x + 0.5 - 15) / 9.4) ** 2)) + (x > 19 ? -0.8 : 0);
-        if ((x + Math.round(ph * 2)) % 3 !== 0) a.px(x, Math.round(top + 0.6), fur, 0.4);
+        if (pam) {
+          a.px(x, Math.round(top + 0.6), fur, -0.3);
+          if (x > 11 && x < 21) a.px(x, Math.round(top + 1.6), fur, 0.4);
+        } else if ((x + Math.round(ph * 2)) % 3 !== 0) a.px(x, Math.round(top + 0.6), fur, 0.4);
       }
       if (mode === 'crouch') for (let k = 0; k < 4; k++) a.px(15 + k * 2, cy - 6 - (k % 2), fur, 1);
       a.px(hx - 1, hy - 2, fur, 0.6);
@@ -1140,69 +1187,103 @@ function wolf(z: string): MobKit {
 
 // ───────────────────────── 17. Тень-беркут ─────────────────────────
 function eagle(z: string): MobKit {
-  const W = 40;
-  const H = 34;
+  const W = 46;
+  const H = 42;
   const o = { rim: rimOf(z), rimA: 0.45 };
   const EY = '#ffd06a';
-  const B = mat(['#05030a', '#0f0812', '#1a101e', '#28182c', '#3a243e', '#523454']);
+  const B = mat(['#05030a', '#0f0812', '#1a101e', '#28182c', '#3a243e', '#523454', '#6e4a6a']);
   const tip = z === 'pamir' ? SNOW : z === 'asht' ? DUST : null;
-  /** u: 1 — крылья вверх, 0 — ребром, −1 — вниз. */
+  /** u: 1 — крылья вверх, 0 — ребром, −1 — вниз. Якорь на 4 px ниже центра тела, как прежде. */
   const fr = (u: number, mode: 'fly' | 'wind' | 'dive' | 'hurt'): MobFrame =>
-    mk(W, H, 20, 21, o, (a) => {
-      const cx = 19;
-      const cy = 17;
+    mk(W, H, 25, 27, o, (a) => {
+      const cx = 24;
+      const cy = 23;
       const dive = mode === 'dive';
-      const tilt = dive ? 0.7 : mode === 'wind' ? -0.3 : 0;
+      const tilt = dive ? 0.62 : mode === 'wind' ? -0.3 : 0;
+      /** Раскрытое крыло: плечо → запястье → кончик, «пальцы» маховых и зубчатый задний край. */
       const wing = (far: boolean): void => {
-        const k = far ? 0.8 : 1;
-        const sx = cx + (far ? 1 : 0);
-        const sy = cy - 1 - (far ? 1 : 0);
-        const flat = 1 - Math.abs(u);
-        const wx = sx - 3 - flat * 3;
-        const wy = sy - 8 * u * k;
-        const tx = sx - 9 - flat * 6;
-        const ty = sy - 15 * u * k;
-        const rx = sx - 6;
-        const ry = sy + 1;
+        const k = far ? 0.86 : 1;
+        const sx = cx + (far ? 2 : 0);
+        const sy = cy - 2 - (far ? 1 : 0);
+        const e1 = u * 1.2;
+        const e2 = u * 0.8 - (u < 0 ? 0.15 : 0);
+        const L1 = 8 * k;
+        const L2 = 8.5 * k;
+        const wx = sx - L1 * C(e1);
+        const wy = sy - L1 * S(e1);
+        const tx = wx - L2 * C(e2);
+        const ty = wy - L2 * S(e2);
         const lv = far ? -1.3 : 0.2;
-        a.poly([sx + 1, sy - 1, wx + 1, wy, tx, ty, rx - 2, ry - 2 * u, rx + 2, ry + 1, sx, sy + 2], B, lv);
-        // маховые перья-«пальцы» на конце
-        for (let f = 0; f < 4; f++) {
-          const t = 0.55 + f * 0.13;
-          const fx = tx + (rx - tx) * t;
-          const fy = ty + (ry - ty) * t;
-          const ex = fx - 3.5 - flat * 1.5;
-          const ey = fy - (u === 0 ? 0 : Math.sign(u) * (2 - f * 0.3)) + (flat > 0.6 ? f * 0.5 : 0);
-          a.taper(fx, fy, ex, ey, 2, 0.7, B, lv - 0.3);
-          if (tip && !far) a.px(Math.round(ex), Math.round(ey), tip, 0.5, true);
+        // хорда крыла — назад, к хвосту
+        const ch = 6 * k;
+        // кисть кончается у основания «пальцев» — между пальцами остаются просветы
+        const hx0 = wx + (tx - wx) * 0.55;
+        const hy0 = wy + (ty - wy) * 0.55;
+        const dy = u >= 0 ? 3 : -2.5;
+        a.poly([sx + 1, sy - 1, wx, wy, hx0, hy0, hx0 - 3, hy0 + dy * 0.8, wx - ch, wy + dy, cx - 6, cy + 1, sx, sy + 2], B, lv);
+        // «пальцы»: 5 маховых веером от кончика к хорде, с просветами
+        for (let f = 0; f < 5; f++) {
+          const t = f / 4;
+          const bx = hx0 - t * 3;
+          const by = hy0 + t * dy * 0.8;
+          const ang = e2 - t * (u >= 0 ? 0.85 : -0.75) + (u >= 0 ? 0.15 : -0.1);
+          const len = (7 - t * 2.4) * k;
+          const ex = bx - len * C(ang);
+          const ey = by - len * S(ang);
+          a.taper(bx, by, ex, ey, 1.9, 0.5, B, lv - 0.1 - t * 0.3);
+          if (tip && !far && f < 3) a.px(Math.round(ex), Math.round(ey), tip, 0.4, true);
         }
+        // зубчатый задний край второстепенных перьев
+        for (let f = 1; f < 4; f++) {
+          const t = f / 4;
+          const px0 = wx - ch + (cx - 6 - (wx - ch)) * t;
+          const py0 = wy + (u >= 0 ? 3 : -2.5) + (cy + 1 - (wy + (u >= 0 ? 3 : -2.5))) * t;
+          a.taper(px0, py0, px0 - 1.6, py0 + (u >= 0 ? 1.6 : -1.2), 1.4, 0.5, B, lv - 0.6);
+        }
+        // передняя кромка — светлее (кроющие перья)
         a.over = true;
-        a.line(sx + 1, sy - 1, wx + 1, wy, B, lv + 1.2);
-        a.line(wx + 1, wy, tx, ty, B, lv + 0.8);
+        a.line(sx + 1, sy - 1, wx, wy, B, lv + 1.6);
+        a.line(wx, wy, tx, ty, B, lv + 1.1);
         a.over = false;
       };
       // дальнее крыло
       a.g = 2;
       if (!dive) wing(true);
-      // хвост-веер
+      // хвост-веер (в пике — сложен узко)
       a.g = 3;
-      if (!dive) a.poly([cx - 5, cy - 1, cx - 12, cy - 3, cx - 12.5, cy + 2, cx - 5, cy + 1.5], B, -0.4);
-      else a.poly([cx - 5, cy - 4, cx - 9, cy - 10, cx - 7, cy - 10.5, cx - 3, cy - 4], B, -0.4);
+      if (!dive) a.poly([cx - 5, cy - 1, cx - 12, cy - 3, cx - 13, cy + 0.5, cx - 12, cy + 2.5, cx - 5, cy + 1.5], B, -0.4);
+      else a.poly([cx - 5, cy - 3, cx - 11, cy - 8.5, cx - 9.5, cy - 9.5, cx - 3.5, cy - 4], B, -0.4);
       // тело
       a.g = 1;
-      a.rell(cx, cy, 6.6, 3.2, tilt, B);
-      // сложенные крылья в пике
+      a.rell(cx, cy, dive ? 7.2 : 6.6, dive ? 2.9 : 3.2, tilt, B);
+      // светлая грудь-«штаны»
+      a.over = true;
+      a.rell(cx + 1.5 * C(tilt), cy + 1.6 + 1.5 * S(tilt), 3.6, 1.2, tilt, B, 1.2);
+      a.over = false;
+      // в пике крылья прижаты: запястья горбом над спиной, концы за хвостом
       if (dive) {
         a.g = 2;
-        a.rell(cx - 3, cy - 4, 8, 2.4, 0.9, B, 0.4);
+        a.taper(cx + 2, cy - 3, cx - 4, cy - 8, 4.4, 3.2, B, -0.8);
+        a.taper(cx - 4, cy - 8, cx - 12, cy - 13, 3.2, 1.2, B, -0.8);
+        a.g = 5;
+        a.taper(cx + 3, cy - 2, cx - 3, cy - 6, 4.6, 3.4, B, 0.4);
+        a.taper(cx - 3, cy - 6, cx - 11, cy - 11, 3.4, 1, B, 0.3);
+        a.over = true;
+        a.line(cx + 3, cy - 3.5, cx - 3, cy - 7.5, B, 2);
+        a.line(cx - 3, cy - 7.5, cx - 10, cy - 12, B, 1.4);
+        a.over = false;
       }
       // голова и клюв
-      const hx = cx + 6.4 * C(tilt);
-      const hy = cy - 2 + 6.4 * S(tilt);
+      const hx = cx + 6.6 * C(tilt);
+      const hy = cy - 2 + 6.6 * S(tilt);
       a.g = 4;
-      a.ell(hx, hy, 2.8, 2.4, B, 0.6);
+      a.ell(hx, hy, 2.9, 2.5, B, 0.7);
       a.poly([hx + 1.5, hy - 1, hx + 5, hy + 0.4, hx + 4.4, hy + 1.8, hx + 1.5, hy + 1.2], GOLD, 0.2);
       a.px(Math.round(hx + 4), Math.round(hy + 2), GOLD, -1, true);
+      // бровь — хищный взгляд
+      a.over = true;
+      a.line(hx - 1, hy - 2, hx + 2, hy - 1.6, B, -1.5);
+      a.over = false;
       const ec = mode === 'hurt' ? '#8a6a3a' : EY;
       a.glow(Math.round(hx + 1), Math.round(hy - 1), mode === 'wind' || dive ? '#ffffff' : ec);
       a.glow(Math.round(hx), Math.round(hy - 1), ec);
@@ -1210,17 +1291,21 @@ function eagle(z: string): MobKit {
       // ближнее крыло
       a.g = 5;
       if (!dive) wing(false);
-      // когти
+      // когти: в замахе и пике — выброшены вперёд-вниз, под телом, а не у клюва
       a.g = 6;
       if (mode === 'wind' || dive) {
-        a.line(cx - 1, cy + 2, cx + 1 + (dive ? 3 : 0), cy + 5 + (dive ? 1 : 0), GOLD, -0.4);
-        a.line(cx + 1, cy + 2, cx + 3 + (dive ? 3 : 0), cy + 5, GOLD, -0.4);
+        const fx = cx - 1 + (dive ? 1 : 0);
+        const fy = cy + 2 + (dive ? 1 : 0);
+        a.taper(fx, fy, fx + 2, fy + 3, 2, 1.4, B, -0.2);
+        a.line(fx + 2, fy + 3, fx + 4, fy + 5, GOLD, -0.2);
+        a.line(fx + 2, fy + 3, fx + 2.5, fy + 5.5, GOLD, -0.4);
+        a.line(fx + 2, fy + 3, fx + 4.5, fy + 3.5, GOLD, -0.2);
       } else a.line(cx - 2, cy + 2.5, cx - 4, cy + 3, GOLD, -0.6);
     });
   return {
     f: {
-      fly: [fr(1, 'fly'), fr(0.3, 'fly'), fr(-0.8, 'fly'), fr(-0.2, 'fly')],
-      wind: [fr(1.1, 'wind'), fr(0.85, 'wind')],
+      fly: [fr(1, 'fly'), fr(0.35, 'fly'), fr(-0.75, 'fly'), fr(-0.15, 'fly')],
+      wind: [fr(1.1, 'wind'), fr(0.9, 'wind')],
       dive: [fr(0, 'dive')],
       hurt: [fr(0.2, 'hurt')],
     },
@@ -1323,7 +1408,7 @@ function golem(z: string): MobKit {
 // ───────────────────────── 19. Теневой воин ─────────────────────────
 function knight(z: string): MobKit {
   const W = 40;
-  const H = 26;
+  const H = 28;
   const AX = 16;
   const o = { rim: rimOf(z), rimA: 0.5 };
   const EY = '#ff6a3a';
@@ -1332,7 +1417,7 @@ function knight(z: string): MobKit {
       const bob = (mode === 'walk' || mode === 'guard') && S(ph * 2) > 0.3 ? 1 : 0;
       const lean = mode === 'slash' ? 2.5 : mode === 'wind' ? -1 : 0;
       const cx = 15 + lean;
-      const top = 4 + bob;
+      const top = 6 + bob;
       // плащ
       a.g = 5;
       const flow = mode === 'slash' ? -3 : S(ph) * 1.2;
@@ -1340,25 +1425,42 @@ function knight(z: string): MobKit {
       // ноги
       const s = mode === 'walk' || mode === 'guard' ? S(ph) * 2.4 : mode === 'slash' ? 3 : mode === 'wind' ? -1 : 0;
       a.g = 3;
-      a.taper(cx - 1.5, top + 13, cx - 2 - s * 0.7 - (mode === 'slash' ? 2 : 0), H - 1, 3, 2.6, SH, -1.2);
-      a.taper(cx + 1.5, top + 13, cx + 2 + s * 0.7 + (mode === 'slash' ? 3 : 0), H - 1, 3, 2.6, SH, -0.2);
+      a.taper(cx - 1.5, top + 13, cx - 2 - s * 0.7 - (mode === 'slash' ? 2 : 0), H - 1, 3.2, 2.8, METAL, -1.4);
+      a.taper(cx + 1.5, top + 13, cx + 2 + s * 0.7 + (mode === 'slash' ? 3 : 0), H - 1, 3.2, 2.8, METAL, -0.2);
       // торс-доспех
       a.g = 1;
-      a.poly([cx - 4, top + 4, cx + 4, top + 4, cx + 3.5, top + 13, cx - 3.5, top + 13], SH, 0.3);
+      a.poly([cx - 5, top + 3.5, cx + 5, top + 3.5, cx + 4, top + 13, cx - 4, top + 13], METAL, 0.3);
       a.over = true;
-      a.line(cx - 3, top + 9, cx + 3, top + 9, BRONZE, -0.6);
-      a.px(cx, top + 9, BRONZE, 1.6);
-      a.line(cx - 3.5, top + 4, cx + 3.5, top + 4, SH, 1.4);
+      // грудная пластина: светлая грань, бронзовый пояс с пряжкой
+      a.line(cx + 1, top + 5, cx + 2.5, top + 10, METAL, 2);
+      a.line(cx - 4, top + 10, cx + 4, top + 10, BRONZE, -0.2);
+      a.px(cx, top + 10, BRONZE, 2.4);
+      a.line(cx - 4.5, top + 3.5, cx + 4.5, top + 3.5, METAL, 1.6);
       a.over = false;
-      // наплечник
-      a.ell(cx + 2.5, top + 4.5, 2.4, 1.8, SH, 1);
+      // наплечники с бронзовой каймой
+      a.g = 7;
+      a.ell(cx - 3.5, top + 4.2, 2.6, 2, METAL, -0.8);
+      a.g = 8;
+      a.ell(cx + 3, top + 4.2, 3, 2.2, METAL, 1);
+      a.over = true;
+      a.line(cx + 0.5, top + 5.8, cx + 5.5, top + 5.8, BRONZE, 0.6);
+      a.over = false;
       // шлем с рогами
       a.g = 2;
       const hx = cx + 0.5 + (mode === 'slash' ? 1 : 0);
       const hy = top + 1;
-      a.ell(hx, hy, 3, 3, SH, 0.8);
-      a.poly([hx - 2, hy - 2, hx - 1, hy - 1, hx - 4.5, hy - 5.5, hx - 3, hy - 2], BONE, 0);
-      a.poly([hx + 1, hy - 2.5, hx + 2, hy - 1.5, hx + 3, hy - 6, hx + 1.5, hy - 3], BONE, 0.3);
+      // гребень из конского волоса — красный, вьётся назад
+      a.g = 9;
+      const crest = mode === 'slash' ? -1.5 : S(ph) * 0.8;
+      a.taper(hx, hy - 3, hx - 4, hy - 3.5 + crest, 2.4, 1.6, CAPE, 1.4);
+      a.taper(hx - 4, hy - 3.5 + crest, hx - 7, hy - 1 + crest, 1.6, 0.6, CAPE, 1);
+      a.g = 2;
+      a.ell(hx, hy, 3.4, 3.2, METAL, 1);
+      a.poly([hx - 2, hy - 2, hx - 1, hy - 1, hx - 5, hy - 6.5, hx - 3.2, hy - 2], BONE, 0.3);
+      a.poly([hx + 1, hy - 2.5, hx + 2.2, hy - 1.5, hx + 3.6, hy - 7, hx + 1.5, hy - 3], BONE, 0.6);
+      a.over = true;
+      a.line(hx - 3, hy + 2, hx + 3, hy + 2, BRONZE, 0.4);
+      a.over = false;
       a.rect(hx - 0, hy - 0, 3, 1, SH, -3);
       a.glow(hx + 1, hy, EY);
       a.glow(hx + 2, hy, mode === 'wind' ? '#ffffff' : '#ffd0b0');

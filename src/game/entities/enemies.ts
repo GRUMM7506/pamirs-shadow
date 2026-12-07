@@ -4,7 +4,7 @@ import { animFrame, drawFrame, getAtlas, type Frame } from '../../gfx/atlas';
 import { PK } from '../../gfx/particles';
 import { cyc, mobKit, type MobKit } from '../../gfx/enemysprites';
 import type { MobFrame } from '../../gfx/mobpaint';
-import { drawDizzy, drawFlame, drawSlash, drawStreaks, drawZap, MOB_FX, halo, mixTell, mobDeath, mobHit, mobTell, type MobFx } from '../../gfx/mobfx';
+import { drawDizzy, drawFlame, drawSlash, drawStreaks, drawZap, MOB_FX, halo, mixTell, mobDeath, mobGlow, mobHit, mobTell, type MobFx } from '../../gfx/mobfx';
 import { sound } from '../../audio/sound';
 import { T } from '../../engine/tilemap';
 import { Entity, type HitKind } from '../entity';
@@ -320,6 +320,12 @@ export abstract class Enemy extends Entity {
     const hidden = this.hidden && !this.isLit(p);
     const tell = this.tellK();
     const dark = p.lightLayer.darkness;
+    if (!hidden && !this.mobWhite && p.map.at(this.cx, this.cy) === T.WATER) {
+      // под водой: тело просвечивает сквозь толщу, а не тонет в её цвете
+      ctx.globalAlpha = 0.55 - dark * 0.3;
+      drawFrame(ctx, f, axp, ayp, flip, false, sx, sy);
+      ctx.globalAlpha = 1;
+    }
     if (!hidden) {
       if (this.mobWhite) {
         // вспышка удара видна и в темноте
@@ -931,7 +937,14 @@ export class Gnat extends Enemy {
     this.y += (ty - this.y) * 0.2;
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 12, '#ffcf5a', 0.35);
+    p.lightLayer.add(this.cx, this.cy, 10, '#ffcf5a', 0.16);
+  }
+  /** Мошка — светлячок: своё светящееся брюшко и маленький ровный ореол (в стае их много, ореолы не копятся в белое пятно). */
+  override renderEmit(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if (this.dead || this.offscreen(x, y)) return;
+    const f = this.frame() as MobFrame;
+    if (f.glow) drawFrame(ctx, f.glow, x + this.w / 2, y + this.h, this.facing < 0, this.flashT > 2);
+    halo('#ffcf5a', x + this.w / 2, y + this.h / 2, 5, 0.3);
   }
 }
 
@@ -957,7 +970,39 @@ export class Swarm extends Enemy {
     }
     if (!p.ents.some((e) => e instanceof Gnat && e.swarm === this && !e.dead)) this.dead = true;
   }
-  override render(): void {}
+  /** Вся стая светит одним мягким пятном (а не шестью яркими, которые слипаются в белое). */
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 28, '#ffcf5a', this.angry ? 0.3 : 0.2);
+  }
+  /** Облачко пыли и мелкой мошкары вокруг стаи (только картинка, без случайных чисел). */
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.offscreen(x, y)) return;
+    const cx = x + this.w / 2;
+    const cy = y + this.h / 2;
+    ctx.globalAlpha = this.angry ? 0.3 : 0.2;
+    mobGlow(ctx, '#b8a070', cx, cy, 24);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#2a2018';
+    const t = p.time;
+    for (let k = 0; k < 10; k++) {
+      const a = t * (0.05 + (k % 3) * 0.02) * (this.angry ? 1.6 : 1) + k * 2.4;
+      const r = 5 + ((k * 37) % 13);
+      ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a * 1.3) * r * 0.6), 1, 1);
+    }
+  }
+  override renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.dead || this.offscreen(x, y)) return;
+    const cx = x + this.w / 2;
+    const cy = y + this.h / 2;
+    halo('#ffcf5a', cx, cy, 22, (this.angry ? 0.2 : 0.1) + p.lightLayer.darkness * 0.1);
+    ctx.fillStyle = '#ffe08a';
+    const t = p.time;
+    for (let k = 0; k < 10; k += 2) {
+      const a = t * (0.05 + (k % 3) * 0.02) * (this.angry ? 1.6 : 1) + k * 2.4;
+      const r = 5 + ((k * 37) % 13);
+      if ((t + k * 7) % 40 < 26) ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a * 1.3) * r * 0.6), 1, 1);
+    }
+  }
 }
 
 // 13. Засадник: невидим в темноте, выдают только глаза. Боится яркого света.

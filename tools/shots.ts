@@ -1221,9 +1221,31 @@ function MOB_SHOTS(): Shot[] {
     mobSheet('mob_sheet_d', 'caves', ['lurker', 'cbug', 'bat', 'wisp']),
     mobSheet('mob_sheet_e', 'pamir', ['wolf', 'eagle']),
     mobSheet('mob_sheet_f', 'hisor', ['golem', 'knight'], 2),
+    mobSheet('mob_sheet_g', 'pamir', ['eagle', 'wolf', 'lurker', 'knight'], 2),
     ...G,
     ...G.flatMap(zoomed),
+    swarmScene('mob_swarm_tugai', 't_reeds', 14, 14),
+    swarmScene('mob_swarm_caves', 'k_crystal', 14, 14),
   ];
+}
+
+/** Стая мошкары в движении: несколько секунд её собственного полёта, крупно. */
+function swarmScene(name: string, room: string, tx: number, ty: number): Shot {
+  return {
+    name,
+    clip: [120, 125, 240, 135],
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(async () => { const E = await import('/src/game/entities/enemies.ts');
+        __loop.stop(); __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null;
+        __dev.drive([['', 10]]);
+        p.ents = p.ents.filter((e) => !(e instanceof E.Enemy));
+        const a = new E.ENEMY_TYPES.swarm(p, ${tx} - 4, ${ty} - 3); const b = new E.ENEMY_TYPES.swarm(p, ${tx} + 5, ${ty} - 4); p.ents.push(a, b);
+        for (let i = 0; i < 80; i++) { p.time++; for (const e of p.ents) if (e instanceof E.Enemy) { e.update(p); e.px = e.x; e.py = e.y; } }
+        __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  };
 }
 
 
