@@ -763,15 +763,15 @@ export function buildHeroSprites(): void {
   add('hero_turn1', base({ hx: 0, hy: -10, lean: 16, legF: { x: 3, y: -3 }, legB: { x: -4, y: -3 }, armF: [30, 60], armB: [-40, 50], bagX: -0.6, hdx: 0.5 }));
 
   // ── прыжок ──
-  add('hero_takeoff', base({ hy: -12.2, lean: 6, legF: [6, -4], legB: [-14, -6], armF: [120, 40], armB: [-60, 30], ftF: 50, ftB: 50, bagY: -1, tuft: -1, head: 'up' }));
-  add('hero_rise0', base({ hy: -12, lean: 4, legF: [44, -86], legB: [-10, -24], armF: [140, 30], armB: [-40, 40], bagY: -0.8, tuft: -1, head: 'up' }));
-  add('hero_rise1', base({ hy: -12, lean: 4, legF: [50, -96], legB: [-4, -40], armF: [120, 40], armB: [-30, 50], bagY: -0.4, tuft: 0 }));
+  add('hero_takeoff', base({ hy: -12.2, lean: 6, legF: [6, -4], legB: [-14, -6], armF: [80, 50], armB: [-70, 30], ftF: 50, ftB: 50, bagY: -1, tuft: -1, head: 'up' }));
+  add('hero_rise0', base({ hy: -12, lean: 4, legF: [44, -86], legB: [-10, -24], armF: [94, 40], armB: [-50, 40], bagY: -0.8, tuft: -1, head: 'up' }));
+  add('hero_rise1', base({ hy: -12, lean: 4, legF: [50, -96], legB: [-4, -40], armF: [82, 50], armB: [-40, 50], bagY: -0.4, tuft: 0 }));
   add('hero_apex0', base({ hy: -12, lean: 5, legF: [56, -104], legB: [16, -70], armF: [80, 60], armB: [-20, 70], bagY: 0, tuft: 1 }));
   add('hero_apex1', base({ hy: -12, lean: 4, legF: [40, -76], legB: [8, -50], armF: [100, 30], armB: [40, 60], bagY: 0.6, tuft: 1 }));
-  add('hero_fall0', base({ hy: -12, lean: 2, legF: [24, -40], legB: [-6, -26], armF: [110, 10], armB: [130, -10], bagY: 1, tuft: 1, head: 'down' }));
-  add('hero_fall1', base({ hy: -12, lean: 2, legF: [20, -34], legB: [-10, -20], armF: [118, 0], armB: [124, 0], bagY: 1.2, tuft: 1, head: 'down' }));
-  add('hero_fall2', base({ hy: -12, lean: 1, legF: [26, -44], legB: [-4, -30], armF: [104, 14], armB: [136, -14], bagY: 1, tuft: 1, head: 'down' }));
-  add('hero_fastfall', base({ hy: -12.5, lean: 0, legF: [8, -14], legB: [-6, -8], armF: [170, 0], armB: [165, 10], bagY: 1.6, tuft: 1, head: 'down', ftF: 40, ftB: 40 }));
+  add('hero_fall0', base({ hy: -12, lean: 2, legF: [24, -40], legB: [-6, -26], armF: [92, -8], armB: [150, -20], bagY: 1, tuft: 1, head: 'down' }));
+  add('hero_fall1', base({ hy: -12, lean: 2, legF: [20, -34], legB: [-10, -20], armF: [98, -14], armB: [140, -10], bagY: 1.2, tuft: 1, head: 'down' }));
+  add('hero_fall2', base({ hy: -12, lean: 1, legF: [26, -44], legB: [-4, -30], armF: [86, -4], armB: [156, -24], bagY: 1, tuft: 1, head: 'down' }));
+  add('hero_fastfall', base({ hy: -12.5, lean: 0, legF: [8, -14], legB: [-6, -8], armF: [-140, -10], armB: [-152, 0], bagY: 1.6, tuft: 1, head: 'down', ftF: 40, ftB: 40 }));
   anim('hero_jump', ['hero_takeoff', 'hero_rise0', 'hero_rise1'], [3, 6, 100], false);
   anim('hero_apex', ['hero_apex0', 'hero_apex1'], [6, 100], false);
   anim('hero_fall', ['hero_fall0', 'hero_fall1', 'hero_fall2', 'hero_fall1'], 5);
@@ -802,7 +802,7 @@ export function buildHeroSprites(): void {
   add('hero_dash1', base({ hx: -1, hy: -9.5, lean: 52, legF: [-50, -30], legB: [-80, -6], armF: [110, -10], armB: [-120, 0], bagX: -1.6, tuft: 1, hdx: 2, hdy: 1, ftF: 70, ftB: 70 }));
   add('hero_dash2', base({ hx: 0, hy: -10, lean: 30, legF: [30, -40], legB: [-50, -20], armF: [80, 20], armB: [-80, 30], bagX: -0.8, tuft: 1, hdx: 1 }));
   anim('hero_dash', ['hero_dash0', 'hero_dash1', 'hero_dash2'], [2, 7, 100], false);
-  add('hero_updash', base({ hy: -12, lean: -2, legF: [6, -10], legB: [-8, -4], armF: [176, 0], armB: [160, 10], ftF: 60, ftB: 60, bagY: 2, tuft: 1, head: 'up' }));
+  add('hero_updash', base({ hy: -12, lean: -2, legF: [6, -10], legB: [-8, -4], armF: [-170, 0], armB: [170, 0], ftF: 60, ftB: 60, bagY: 2, tuft: 1, head: 'up' }));
 
   // ── стена: лицом к стене (стена спереди), руки цепляются, ноги упираются ──
   const wall = (i: number): Pose =>
