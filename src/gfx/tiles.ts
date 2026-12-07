@@ -337,6 +337,18 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const backTone = materialTone(z, W, H, mseed + 50);
   /** Глубина каймы задней породы вокруг твёрдого (px); 0 — зона без каймы. */
   const fringe = zid === 'caves' ? 46 : zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 20 : zid === 'pamir' ? 22 : 0;
+  // низ ближайшего твёрдого над клеткой (px). Кайма тает с высотой открытого воздуха над пикселем: у свода она
+  // есть, а под открытым небом не рисуется — на светлом фоне зоны она ложилась тёмными зубчатыми «крыльями»
+  // у столбов и читалась как шипы. В пещерах кайма остаётся везде — там она и даёт глубину.
+  const ceilY = new Int32Array(map.w * map.h);
+  for (let tx = 0; tx < map.w; tx++) {
+    let last = -100000;
+    for (let ty = 0; ty < map.h; ty++) {
+      const i = ty * map.w + tx;
+      if (solidish(map.data[i]!) || (backMask !== null && backMask[i] === 1)) last = (ty + 1) * TILE;
+      ceilY[i] = last;
+    }
+  }
   const rough = z.material === 'rock' || z.material === 'pebble' || z.material === 'granite' || z.material === 'crystal';
   const fImg = fc.createImageData(W, H);
   const fd = fImg.data;
@@ -365,8 +377,10 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
             if (!isBack) {
               // кайма породы за стенами и под сводами: неровная, тает в фон
               if (d > fringe * 1.4) continue;
+              const air = zid === 'caves' ? 1 : Math.min(1, (88 - (y - ceilY[ty * map.w + tx]!)) / 40);
+              if (air <= 0) continue;
               const fgy = dout[pi + PW]! - dout[pi - PW]!;
-              const thr = fringe * (0.45 + 0.95 * noise2(x / 23, y / 23, seed + 40)) * (fgy < -2 ? 0.3 : 1);
+              const thr = fringe * air * (0.45 + 0.95 * noise2(x / 23, y / 23, seed + 40)) * (fgy < -2 ? 0.3 : 1);
               if (d > thr || (d > thr - 4 && BAYER[(y & 3) * 4 + (x & 3)]! / 16 > (thr - d) / 4)) continue;
             }
             let tn = backTone(x, y);
@@ -552,6 +566,13 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
     if (zid !== 'asht') return false;
     for (let yy = ty - 1; yy <= ty + 1; yy++) for (let xx = tx - 3; xx <= tx + 3; xx++) if (map.raw(xx, yy, T.EMPTY) === T.WATER) return true;
     return false;
+  };
+
+  // под открытым небом: над клеткой до самого верха комнаты ни стены, ни задника помещения
+  const openSky = (tx: number, ty: number): boolean => {
+    if (backMask && ty > 0 && backMask[(ty - 1) * map.w + tx] === 1) return false;
+    for (let yy = ty - 1; yy >= 0; yy--) if (solidAt(tx, yy)) return false;
+    return true;
   };
 
   // ── кромки: трава, снег, карнизы; низ: корни, сосульки, натёки ──
@@ -759,7 +780,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         }
         // предметы на поверхности
         // предметы стоят позади героя — в заднем слое
-        if (above === T.EMPTY) topDecor(bc, z, zid, tx, ty, X, Y, seed, glows, solidAt, salty(tx, ty));
+        if (above === T.EMPTY) topDecor(bc, z, zid, tx, ty, X, Y, seed, glows, solidAt, salty(tx, ty), z.material === 'adobe' && openSky(tx, ty));
         if (z.material === 'brick' && tx % 5 === 2) glows.push({ x: X + 8, y: Y + 1, r: 34, color: top0, a: 0.17, flicker: 0 });
       }
       if (openBot && below === T.EMPTY) {
@@ -985,6 +1006,7 @@ function topDecor(
   glows: RoomGlow[],
   solidAt: (x: number, y: number) => boolean,
   salt: boolean,
+  sky: boolean,
 ): void {
   const h = hash2(tx, ty, seed + 11);
   const h2 = hash2(tx, ty, seed + 12);
@@ -1074,13 +1096,20 @@ function topDecor(
       }
       break;
     case 'adobe':
-      if (h < 0.3) {
-        // зубец стены
-        px(c, X + 3, Y - 6, z.rock[3], 10, 6);
-        px(c, X + 3, Y - 6, z.rock[4], 10, 1);
-        px(c, X + 3, Y - 5, z.rock[4], 1, 5);
-        px(c, X + 12, Y - 5, z.rock[1], 1, 5);
-        px(c, X + 7, Y - 4, z.rock[1], 2, 3);
+      if (sky && hash2(tx >> 2, ty, seed + 14) < 0.45) {
+        // зубцы крепостной стены — только под открытым небом и отрезками по четыре клетки:
+        // на чётной клетке зубец с бойницей, на нечётной — проём с низким парапетом
+        if (tx % 2 === 0) {
+          px(c, X + 2, Y - 7, z.rock[3], 12, 7);
+          px(c, X + 2, Y - 7, z.rock[4], 12, 1);
+          px(c, X + 2, Y - 6, z.rock[4], 1, 6);
+          px(c, X + 13, Y - 6, z.rock[1], 1, 6);
+          px(c, X + 7, Y - 5, z.rock[0], 2, 3);
+          px(c, X + 7, Y - 5, z.rock[1], 2, 1);
+        } else {
+          px(c, X, Y - 2, z.rock[3], 16, 2);
+          px(c, X, Y - 2, z.rock[4], 16, 1);
+        }
       } else if (h > 0.93) {
         // брошенный щит
         px(c, X + 5, Y - 6, '#3a1a12', 7, 6);

@@ -20,6 +20,7 @@ export class Cells {
   private px: Float32Array;
   private py: Float32Array;
   private tone: Float32Array;
+  private hot: Uint8Array | null = null;
   f1 = 0;
   f2 = 0;
   dx = 0;
@@ -32,8 +33,9 @@ export class Cells {
     seed: number,
     private angular: boolean,
   ) {
-    this.nx = Math.ceil(w / size) + 3;
-    this.ny = Math.ceil(h / size) + 3;
+    // запас в две ячейки по краям: запросу не нужны проверки границ (узор прежний — сдвинут только индекс)
+    this.nx = Math.ceil(w / size) + 4;
+    this.ny = Math.ceil(h / size) + 4;
     const n = this.nx * this.ny;
     this.px = new Float32Array(n);
     this.py = new Float32Array(n);
@@ -41,43 +43,99 @@ export class Cells {
     for (let j = 0; j < this.ny; j++)
       for (let i = 0; i < this.nx; i++) {
         const k = j * this.nx + i;
-        this.px[k] = (i - 1 + 0.12 + 0.76 * hash2(i, j, seed)) * size;
-        this.py[k] = (j - 1 + 0.12 + 0.76 * hash2(i, j, seed + 1)) * size;
-        this.tone[k] = hash2(i, j, seed + 2);
+        this.px[k] = (i - 2 + 0.12 + 0.76 * hash2(i - 1, j - 1, seed)) * size;
+        this.py[k] = (j - 2 + 0.12 + 0.76 * hash2(i - 1, j - 1, seed + 1)) * size;
+        this.tone[k] = hash2(i - 1, j - 1, seed + 2);
       }
   }
+  private cell(x: number, y: number): number {
+    let cx = Math.floor(x / this.size) + 2;
+    let cy = Math.floor(y / this.size) + 2;
+    if (cx < 1) cx = 1;
+    else if (cx > this.nx - 2) cx = this.nx - 2;
+    if (cy < 1) cy = 1;
+    else if (cy > this.ny - 2) cy = this.ny - 2;
+    return cy * this.nx + cx;
+  }
+  /**
+   * Пометить ячейки, у которых среди соседей 3×3 есть центр с тоном выше порога: `hot` дёшево отсекает
+   * пиксели, где редкая ячейка (друза, галька) не может оказаться ближайшей, — без полного запроса.
+   */
+  mark(thr: number): this {
+    const { nx, ny } = this;
+    const hot = new Uint8Array(nx * ny);
+    for (let j = 1; j < ny - 1; j++)
+      for (let i = 1; i < nx - 1; i++) {
+        let any = 0;
+        for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (this.tone[(j + v) * nx + i + u]! > thr) any = 1;
+        hot[j * nx + i] = any;
+      }
+    this.hot = hot;
+    return this;
+  }
+  hotAt(x: number, y: number): boolean {
+    return this.hot![this.cell(x, y)] === 1;
+  }
   query(x: number, y: number): void {
-    const cx = Math.floor(x / this.size) + 1;
-    const cy = Math.floor(y / this.size) + 1;
+    const c = this.cell(x, y);
+    const nx = this.nx;
+    const px = this.px;
+    const py = this.py;
     let f1 = 1e9;
     let f2 = 1e9;
-    for (let j = cy - 1; j <= cy + 1; j++) {
-      if (j < 0 || j >= this.ny) continue;
-      for (let i = cx - 1; i <= cx + 1; i++) {
-        if (i < 0 || i >= this.nx) continue;
-        const k = j * this.nx + i;
-        const dx = x - this.px[k]!;
-        const dy = y - this.py[k]!;
-        const d = this.angular ? Math.max(Math.abs(dx) + Math.abs(dy) * 0.5, Math.abs(dy)) : Math.sqrt(dx * dx + dy * dy);
-        if (d < f1) {
-          f2 = f1;
-          f1 = d;
-          this.dx = dx;
-          this.dy = dy;
-          this.rnd = this.tone[k]!;
-        } else if (d < f2) f2 = d;
+    let bk = c;
+    let bdx = 0;
+    let bdy = 0;
+    if (this.angular) {
+      for (let j = -1; j <= 1; j++) {
+        let k = c + j * nx - 1;
+        for (let i = 0; i < 3; i++, k++) {
+          const dx = x - px[k]!;
+          const dy = y - py[k]!;
+          const ay = dy < 0 ? -dy : dy;
+          const a = (dx < 0 ? -dx : dx) + ay * 0.5;
+          const d = a > ay ? a : ay;
+          if (d < f1) {
+            f2 = f1;
+            f1 = d;
+            bk = k;
+            bdx = dx;
+            bdy = dy;
+          } else if (d < f2) f2 = d;
+        }
       }
+    } else {
+      // сравниваем квадраты, корень — только для двух ближайших
+      for (let j = -1; j <= 1; j++) {
+        let k = c + j * nx - 1;
+        for (let i = 0; i < 3; i++, k++) {
+          const dx = x - px[k]!;
+          const dy = y - py[k]!;
+          const d = dx * dx + dy * dy;
+          if (d < f1) {
+            f2 = f1;
+            f1 = d;
+            bk = k;
+            bdx = dx;
+            bdy = dy;
+          } else if (d < f2) f2 = d;
+        }
+      }
+      f1 = Math.sqrt(f1);
+      f2 = Math.sqrt(f2);
     }
     this.f1 = f1;
     this.f2 = f2;
+    this.dx = bdx;
+    this.dy = bdy;
+    this.rnd = this.tone[bk]!;
   }
 }
-
 
 /** Тон материала в пикселе: 0 — шов/трещина … 4 — блик. */
 export function materialTone(z: ZoneDef, w: number, h: number, seed: number): ToneFn {
   // у трёх «каменных» зон своя порода: слоистый камень ущелья, суглинок тугаев, красный песчаник Ашта
-  if (z.id === 'varzob') return strataTone(seed);
+  if (z.id === 'varzob') return strataTone(w, h, seed);
   if (z.id === 'tugai') return loamTone(w, h, seed);
   if (z.id === 'asht') return redbedTone(w, h, seed);
   switch (z.material) {
@@ -181,22 +239,47 @@ export function materialTone(z: ZoneDef, w: number, h: number, seed: number): To
 }
 
 
+/**
+ * Значение по целому индексу, посчитанное один раз: столбцы комнаты, пласты, слои. Вне диапазона
+ * (и для дробного индекса) — просто считаем. Результат тот же, что без кэша, бит в бит.
+ */
+function memo(lo: number, hi: number, f: (i: number) => number): (i: number) => number {
+  const v = new Float64Array(hi - lo).fill(NaN);
+  return (i) => {
+    const k = i - lo;
+    if (k < 0 || k >= v.length || (i | 0) !== i) return f(i);
+    let r = v[k]!;
+    if (r !== r) {
+      r = f(i);
+      v[k] = r;
+    }
+    return r;
+  };
+}
+
 /** Слоистый камень ущелья: пласты разной толщины с наклоном, в пласте — блоки по трещинам отдельности. */
-function strataTone(seed: number): ToneFn {
+function strataTone(w: number, h: number, seed: number): ToneFn {
   const P = 13;
+  // то, что зависит только от столбца или пласта, считаем один раз на комнату
+  const wave = memo(-64, w + 64, (x) => (noise1(x / 46, seed) - 0.5) * 22);
+  const nb = Math.ceil((h + w * 0.07 + 64) / P) + 16;
+  const splitOf = memo(-16, nb, (band) => 4 + Math.floor(hash2(band, 1, seed) * 5));
+  const btOf = memo(-32, nb * 2, (b2) => hash2(b2, 3, seed));
+  const offOf = memo(-32, nb * 2, (b2) => hash2(b2, 4, seed));
+  const slantOf = memo(-32, nb * 2, (b2) => (hash2(b2, 7, seed) - 0.5) * 1.6);
   return (x, y) => {
-    const wy = y + (noise1(x / 46, seed) - 0.5) * 22 + x * 0.07;
+    const wy = y + wave(x) + x * 0.07;
     const band = Math.floor(wy / P);
     const fyP = wy - band * P;
-    const split = 4 + Math.floor(hash2(band, 1, seed) * 5);
+    const split = splitOf(band);
     const sub = fyP < split ? 0 : 1;
     const b2 = band * 2 + sub;
     const fy = sub ? fyP - split : fyP;
     const bh = sub ? P - split : split;
-    const bt = hash2(b2, 3, seed);
+    const bt = btOf(b2);
     const L = 12 + Math.floor(bt * 22);
     // трещины отдельности косые: наклон свой у каждого пласта
-    const xo = x + hash2(b2, 4, seed) * L + fy * (hash2(b2, 7, seed) - 0.5) * 1.6;
+    const xo = x + offOf(b2) * L + fy * slantOf(b2);
     const bx = Math.floor(xo / L);
     const fx = xo - bx * L;
     if (fy < 0.9) return hash2(Math.floor(x / 9), b2, seed + 8) > 0.2 ? 0.35 : 1.2;
@@ -214,11 +297,13 @@ function strataTone(seed: number): ToneFn {
 /** Суглинок тугаев: мягкие слои наносов, вмытая галька, сухие трещины. */
 function loamTone(w: number, h: number, seed: number): ToneFn {
   const c = new Cells(w, h, 9, seed + 1, false);
+  const wave = memo(-64, w + 64, (x) => (noise1(x / 34, seed) - 0.5) * 12);
+  const layerTone = memo(-16, Math.ceil(h / 7) + 16, (layer) => (hash2(layer, 1, seed) - 0.5) * 1.1);
   return (x, y) => {
-    const wy = y + (noise1(x / 34, seed) - 0.5) * 12;
+    const wy = y + wave(x);
     const layer = Math.floor(wy / 7);
     const fy = wy - layer * 7;
-    let s = 1.75 + (hash2(layer, 1, seed) - 0.5) * 1.1 + (noise2(x / 3.5, y / 2.5, seed + 2) - 0.5) * 1.0;
+    let s = 1.75 + layerTone(layer) + (noise2(x / 3.5, y / 2.5, seed + 2) - 0.5) * 1.0;
     if (fy < 0.8 && hash2(Math.floor(x / 11), layer, seed + 3) > 0.35) s -= 0.6;
     c.query(x, y);
     if (c.rnd > 0.62) {
@@ -234,9 +319,10 @@ function loamTone(w: number, h: number, seed: number): ToneFn {
 /** Красный песчаник Ашта: полосы разной толщины, косая слоистость, выветренные ямки. */
 function redbedTone(w: number, h: number, seed: number): ToneFn {
   const P = 15;
-  const pits = new Cells(w, h, 11, seed + 3, false);
+  const pits = new Cells(w, h, 11, seed + 3, false).mark(0.86);
+  const wave = memo(-64, w + 64, (x) => (noise1(x / 70, seed) - 0.5) * 18);
   return (x, y) => {
-    const wy = y + (noise1(x / 70, seed) - 0.5) * 18 + x * 0.03;
+    const wy = y + wave(x) + x * 0.03;
     const band = Math.floor(wy / P);
     const fyP = wy - band * P;
     const split = 5 + Math.floor(hash2(band, 1, seed) * 6);
@@ -256,8 +342,10 @@ function redbedTone(w: number, h: number, seed: number): ToneFn {
     }
     s += (noise2(x / 3, y / 2, seed + 7) - 0.5) * 0.8;
     // выветренные ямки: тень сверху, блик снизу
-    pits.query(x, y);
-    if (pits.rnd > 0.86 && pits.f1 < 2.6) s -= 0.9 - Math.max(0, pits.dy) * 0.25;
+    if (pits.hotAt(x, y)) {
+      pits.query(x, y);
+      if (pits.rnd > 0.86 && pits.f1 < 2.6) s -= 0.9 - Math.max(0, pits.dy) * 0.25;
+    }
     return s;
   };
 }
@@ -280,7 +368,11 @@ export function accentColors(zid: ZoneId, z: ZoneDef): { cols: string[]; glow: b
     case 'tugai':
       return { cols: ['#2a1c10', '#5a4024', '#8a5a3a', z.top[1]], glow: [false, false, false, false] };
     case 'asht':
-      return { cols: ['#e8dcd0', '#ffeef0', '#fff8ee', '#ffffff', '#c89a8a'], glow: [false, false, false, false, false] };
+      // 1–5: корка и блёстки; 6–10: грани друз от светлой к тёмной и ободок
+      return {
+        cols: ['#e8dcd0', '#ffeef0', '#fff8ee', '#ffffff', '#c89a8a', '#f4dcd8', '#c8969a', '#94606a', '#6a3a48', '#3e1e2a'],
+        glow: [false, false, false, false, false, false, false, false, false, false],
+      };
     default:
       return { cols: [], glow: [] };
   }
@@ -319,16 +411,19 @@ export function accentFn(zid: ZoneId, w: number, h: number, seed: number): Accen
       };
     case 'caves': {
       // светящиеся жилы по граням крупных «зёрен» породы и жеоды с кристаллами
-      const grains = new Cells(w, h, 38, seed + 72, true);
+      // запрос ячеек только там, где жила или жеода вообще возможны: иначе это самая дорогая часть запечки пещер
+      const grains = new Cells(w, h, 38, seed + 72, true).mark(0.93);
+      const teal = (x: number, y: number): number => (noise2(x / 90, y / 90, seed + 71) > 0.55 ? 2 : 0);
       return (x, y, d) => {
         if (d < 3 || d > 70) return 0;
+        const vein = noise2(x / 26, y / 26, seed + 70) > 0.52;
+        if (!vein && (d <= 6 || !grains.hotAt(x, y))) return 0;
         grains.query(x, y);
         const e = grains.f2 - grains.f1;
-        const teal = noise2(x / 90, y / 90, seed + 71) > 0.55 ? 2 : 0;
-        if (e < 1.6 && noise2(x / 26, y / 26, seed + 70) > 0.52) return (e < 0.6 ? 2 : 1) + teal;
+        if (vein && e < 1.6) return (e < 0.6 ? 2 : 1) + teal(x, y);
         if (grains.rnd > 0.93 && grains.f1 < 5 && d > 6) {
           const f = grains.dx * 0.5 - grains.dy * 0.8;
-          return (f > 0.8 ? 2 : 1) + teal;
+          return (f > 0.8 ? 2 : 1) + teal(x, y);
         }
         return 0;
       };
@@ -379,15 +474,28 @@ export function accentFn(zid: ZoneId, w: number, h: number, seed: number): Accen
       };
     case 'asht': {
       // соляная корка поверху и потёками по бокам, редкие друзы соли в толще, блёстки
-      const salt = new Cells(w, h, 26, seed + 104, true);
+      const salt = new Cells(w, h, 26, seed + 104, true).mark(0.9);
       return (x, y, d, _gx, gy) => {
         if (d < 3 && noise2(x / 9, y / 5, seed + 100) > (gy > 1 ? 0.42 : 0.72)) return d < 1.3 ? 3 : 2;
-        if (d > 3 && d < 50) {
+        if (d > 3 && d < 50 && salt.hotAt(x, y)) {
           salt.query(x, y);
           if (salt.rnd > 0.9) {
-            const r = 2 + (salt.rnd - 0.9) * 30;
-            if (salt.f1 < r) return salt.dx + salt.dy < 0 ? 4 : 1;
-            if (salt.f1 < r + 1) return 5;
+            // друза — огранённый кристалл: шестигранник (метрика ячеек), разбитый на грани-пирамиду;
+            // грань выбирается по тому, какая сторона шестигранника ближе, свет сверху-слева
+            const r = 3 + (salt.rnd - 0.9) * 40;
+            const f = salt.f1;
+            if (f < r) {
+              const dx = salt.dx;
+              const dy = salt.dy;
+              const ay = Math.abs(dy);
+              const side = Math.abs(dx) + ay * 0.5;
+              if (f < 0.8) return 4; // вершина
+              if (Math.abs(side - ay) < 0.5) return dy < 0 ? 4 : 7; // рёбра между гранями
+              if (ay >= side) return dy < 0 ? 6 : 9; // верхняя и нижняя грани
+              if (dy < 0) return dx < 0 ? 4 : 7; // верхние косые
+              return dx < 0 ? 7 : 8; // нижние косые
+            }
+            if (f < r + 1) return 10;
           }
         }
         if (d < 14 && hash2(x, y, seed + 102) > 0.994) return 4;

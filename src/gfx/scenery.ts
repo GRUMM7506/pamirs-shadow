@@ -48,14 +48,31 @@ function clump(c: C2, cx: number, cy: number, rad: number, leaf: [string, string
   const r2 = rad * rad;
   cx = Math.round(cx);
   cy = Math.round(cy);
-  for (let y = -rad - 1; y <= rad + 1; y++)
+  // пиксели одного цвета подряд — одним прямоугольником: по точке на fillRect крона дерева стоила миллисекунды
+  let run = -1;
+  let runX = 0;
+  const flush = (y: number, x: number): void => {
+    if (run < 0) return;
+    c.fillStyle = leaf[run]!;
+    c.fillRect(cx + runX, cy + y, x - runX, 1);
+    run = -1;
+  };
+  for (let y = -rad - 1; y <= rad + 1; y++) {
     for (let x = -rad - 1; x <= rad + 1; x++) {
       const n0 = r(i * 13 + x * 7 + y * 3);
-      if (x * x + y * y * 1.25 > r2 + (n0 - 0.5) * rad * 2.2) continue;
-      const n = (-0.55 * x - 0.83 * y) / rad + (n0 - 0.5) * 0.55;
-      c.fillStyle = n > 0.4 ? leaf[0] : n < -0.3 ? leaf[2] : leaf[1];
-      c.fillRect(cx + x, cy + y, 1, 1);
+      let col = -1;
+      if (x * x + y * y * 1.25 <= r2 + (n0 - 0.5) * rad * 2.2) {
+        const n = (-0.55 * x - 0.83 * y) / rad + (n0 - 0.5) * 0.55;
+        col = n > 0.4 ? 0 : n < -0.3 ? 2 : 1;
+      }
+      if (col !== run) {
+        flush(y, x);
+        run = col;
+        runX = x;
+      }
     }
+    flush(y, rad + 2);
+  }
 }
 
 function poplar(h: number, leaf: [string, string, string]): Stamp {
@@ -1466,7 +1483,7 @@ export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | nu
 export function paintScenery(bc: C2, plan: ScenePlan, glows: SceneGlow[]): void {
   const zs = zoneScenery(plan.zid);
   tmp ??= makeCanvas(TMP, TMP);
-  const tc = tmp.getContext('2d')!;
+  const tc = tmp.getContext('2d', { willReadFrequently: true })!;
   const order = [...plan.items].sort((a, b) => Number(b.far) - Number(a.far));
   for (const it of order) {
     const { st, x, gy, tx, ty } = it;
