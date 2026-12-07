@@ -901,7 +901,7 @@ export class Albasty extends Boss {
     out[1] = this.cy + lx * s + ly * c;
   }
   /** Поза рук (локоть и кисть, ближняя и дальняя) и рот — по состоянию. */
-  private pose(): void {
+  private albastyPose(): void {
     const t = this.animT;
     const st = this.state;
     const sT = this.stateT;
@@ -1036,7 +1036,7 @@ export class Albasty extends Boss {
       this.locks.step(i, R0[0]!, R0[1]!, gx, g, 0.86, this.floorY - 1);
     }
     // рукава висят с рук и полощутся
-    this.pose();
+    this.albastyPose();
     const A = this.arms;
     for (let i = 0; i < 4; i++) {
       const far = i >= 2;

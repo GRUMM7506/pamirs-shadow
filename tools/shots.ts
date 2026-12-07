@@ -23,6 +23,8 @@ interface Shot {
   run: (page: Page) => Promise<void>;
   /** Крупный план стража: кадр в HD×4 и вырезка вокруг него (логические px по ширине). */
   zoom?: number;
+  /** Крупный план: область кадра в логических пикселях (480×270), снимается в 4× (окно 1920×1080). */
+  clip?: [number, number, number, number];
 }
 
 const wait = (page: Page, ms: number): Promise<void> => page.waitForTimeout(ms);
@@ -965,7 +967,108 @@ const SHOTS: Shot[] = [
     query: `room=${room}&ab=all`,
     run: async (p) => (await p.evaluate(`(() => { __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null; })()`), await wait(p, 1200), p.evaluate(`(() => { const p = __dev.play(); p.banner = null; p.toast = null; })()`)),
   })),
+  // враги: галереи по зонам (покой, телеграф, атака, удар), гибель
+  ...MOB_SHOTS(),
 ];
+
+/**
+ * Галерея врагов: в комнату ставятся враги по списку [вид, dx, dy над полом, поза].
+ * Поза: i — покой, w — телеграф, a — атака, h — получил удар, d — гибель (несколько кадров спустя).
+ */
+function mobGallery(name: string, room: string, tx: number, ty: number, list: [string, number, number, string][], after = 0, clip?: [number, number, number, number]): Shot {
+  return {
+    name,
+    clip,
+    query: `room=${room}&ab=all`,
+    run: async (p) => {
+      await p.evaluate(`(async () => { const E = await import('/src/game/entities/enemies.ts'); await import('/src/game/entities/flock.ts'); const I = await import('/src/game/entities/items.ts');
+        __loop.stop(); __dev.tp('${room}', ${tx}, ${ty}); const p = __dev.play(); p.banner = null; p.toast = null; p.save.maxHp = 14; p.hp = 14;
+        __dev.drive([['', 10]]);
+        p.ents = p.ents.filter((e) => !(e instanceof E.Enemy) || e.constructor.name === 'Sheep');
+        const solid = (c, r) => p.map.solidRect(c * 16, r * 16, 16, 16);
+        const ground = (c) => { for (let r = ${ty} - 4; r < ${ty} + 8; r++) if (!solid(c, r) && solid(c, r + 1)) return r; return ${ty}; };
+        const list = ${JSON.stringify(list)}; const made = [];
+        for (const [k, dx, dy, pose] of list) {
+          const c = ${tx} + dx; const e = new E.ENEMY_TYPES[k](p, c, ground(c) - dy);
+          e.px = e.x; e.py = e.y; e.animT = (c * 7) % 30; e.t = e.animT; p.ents.push(e); made.push([e, pose]);
+        }
+        for (const [e, pose] of made) {
+          e.facing = e.cx < p.player.cx ? 1 : -1;
+          if (pose === 'w') { e.setState(1); e.windup = 12; e.stateT = 20; if (e.anim === 'bat_hang') e.anim = 'bat'; if (e.anim === 'spitter0') e.anim = 'spitter1'; }
+          if (pose === 'a') { e.setState(2); e.stateT = 4; if (e.anim === 'bat_hang') e.anim = 'bat'; if (e.anim === 'knight') e.anim = 'knight_atk'; if (e.anim === 'wolf') e.anim = 'wolf_leap'; if (e.anim === 'hopper0') e.anim = 'hopper1'; if (e.anim === 'shield') e.anim = 'shield1'; }
+          if (pose === 'h') { e.flashT = 4; e.squash = 0.7; }
+          if (pose === 'd') e.die(p);
+          if (pose === 'p') { const cols = ['#ff3d8b', '#c0a8ff', '#9ad8ff', '#ff6a2a', '#fff3c4']; cols.forEach((col, i) => { const s = new I.Shot(e.cx - 3 + e.facing * (14 + i * 14), e.y - 4 - (i % 2) * 8, e.facing * 2.5, i === 2 ? 1 : 0, 0, col); s.life = i * 3; s.friendly = i === 4; s.px = s.x; s.py = s.y; p.ents.push(s); }); }
+        }
+        for (let i = 0; i < ${after}; i++) { p.parts.update(); for (const c of p.corpses) { c.t++; c.x += c.vx; c.vx *= 0.86; } p.time++; }
+        __game.render(1); })()`);
+      await wait(p, 50);
+    },
+  };
+}
+
+/** Две половины галереи крупным планом (снизу кадра, где стоят враги). */
+function zoomed(g: Shot): Shot[] {
+  return [
+    { ...g, name: g.name.replace('mob_', 'mobz_') + '_l', clip: [0, 115, 240, 135] },
+    { ...g, name: g.name.replace('mob_', 'mobz_') + '_r', clip: [240, 115, 240, 135] },
+  ];
+}
+
+/** Лист кадров врагов крупно: каждый кадр на тёмном и на светлом фоне. */
+function mobSheet(name: string, zone: string, types: string[], sc = 3): Shot {
+  return {
+    name,
+    query: 'room=c_market',
+    run: async (p) => {
+      await p.evaluate(`(async () => { const M = await import('/src/gfx/enemysprites.ts'); __loop.stop();
+        const c = document.querySelector('#game'); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false;
+        g.fillStyle = '#2a2833'; g.fillRect(0, 0, c.width, c.height);
+        const sc = ${sc}; let y = 4;
+        for (const t of ${JSON.stringify(types)}) {
+          const k = M.mobKit(t, '${zone}'); const fr = Object.values(k.f).flat();
+          const rh = Math.max(...fr.map((f) => f.h)) * sc + 4;
+          let x = 4;
+          for (const f of fr) {
+            g.fillStyle = '#0a0712'; g.fillRect(x - 2, y - 2, f.w * sc + 4, rh);
+            g.drawImage(f.src, f.x, f.y, f.w, f.h, x, y, f.w * sc, f.h * sc);
+            g.fillStyle = '#b8b4c0'; g.fillRect(x - 2, y + rh, f.w * sc + 4, rh);
+            g.drawImage(f.src, f.x, f.y, f.w, f.h, x, y + rh + 2, f.w * sc, f.h * sc);
+            x += f.w * sc + 6;
+          }
+          y += rh * 2 + 6;
+        } })()`);
+      await wait(p, 50);
+    },
+  };
+}
+
+function MOB_SHOTS(): Shot[] {
+  const G: Shot[] = [
+    mobGallery('mob_city', 'c_market', 14, 14, [['crawler', -9, 0, 'i'], ['crawler', -6, 0, 'h'], ['drone', -3, 2, 'i'], ['drone', 3, 2, 'w'], ['bat', 6, 2, 'a'], ['hopper', 9, 0, 'w'], ['crawler', 12, 0, 'd']], 8),
+    mobGallery('mob_varzob', 'v_river', 17, 14, [['hopper', -9, 0, 'i'], ['hopper', -6, 0, 'w'], ['spitter', -3, 0, 'i'], ['spitter', 3, 0, 'w'], ['eagle', 6, 2, 'i'], ['eagle', 10, 3, 'w'], ['bat', 12, 2, 'a']]),
+    mobGallery('mob_ruins', 'r_hall1', 14, 14, [['crawler', -9, 0, 'i'], ['guardian', -6, 0, 'i'], ['guardian', -2, 0, 'w'], ['shield', 3, 0, 'i'], ['shield', 6, 0, 'a'], ['wisp', 9, 2, 'i'], ['turret', 12, 0, 'w']]),
+    mobGallery('mob_caves', 'k_crystal', 14, 14, [['cbug', -9, 0, 'i'], ['cbug', -6, 0, 'w'], ['lurker', -3, 0, 'i'], ['lurker', 3, 0, 'w'], ['wisp', 6, 2, 'i'], ['bat', 9, 3, 'i'], ['bat', 12, 2, 'a']]),
+    mobGallery('mob_pamir', 'p_road', 14, 14, [['wolf', -9, 0, 'i'], ['wolf', -5, 0, 'w'], ['wolf', 4, 1, 'a'], ['eagle', 8, 2, 'i'], ['eagle', 11, 3, 'w']]),
+    mobGallery('mob_hisor', 'h_hall', 14, 14, [['knight', -8, 0, 'i'], ['knight', -4, 0, 'a'], ['golem', 5, 0, 'i'], ['golem', 10, 0, 'w']]),
+    mobGallery('mob_tugai', 't_reeds', 14, 14, [['crawler', -9, 0, 'i'], ['hopper', -6, 0, 'i'], ['spitter', -3, 0, 'w'], ['swarm', 4, 2, 'i'], ['wolf', 8, 0, 'i'], ['bat', 11, 2, 'i']]),
+    mobGallery('mob_asht', 'a_orchard', 34, 14, [['ram', -8, 0, 'i'], ['ram', -3, 0, 'w'], ['wolf', 4, 0, 'i'], ['hopper', 7, 0, 'w'], ['eagle', 10, 2, 'i']]),
+    mobGallery('mob_lake', 'l_reeds', 13, 14, [['crab', -8, 0, 'i'], ['crab', -4, 0, 'w'], ['jelly', 4, 2, 'i'], ['jelly', 8, 2, 'a'], ['fish', 11, 1, 'i']]),
+    mobGallery('mob_shots', 'k_crystal', 14, 14, [['spitter', -9, 0, 'p'], ['turret', 3, 0, 'p']]),
+    mobGallery('mob_death', 'c_market', 14, 14, [['crawler', -8, 0, 'd'], ['drone', -4, 2, 'd'], ['guardian', 3, 0, 'd'], ['cbug', 7, 0, 'd'], ['wolf', 10, 0, 'd']], 6),
+  ];
+  return [
+    mobSheet('mob_sheet_a', 'city', ['crawler', 'drone', 'spitter', 'hopper', 'bat']),
+    mobSheet('mob_sheet_b', 'ruins', ['shield', 'guardian', 'turret', 'wisp', 'gnat']),
+    mobSheet('mob_sheet_c', 'lake', ['fish', 'jelly', 'crab']),
+    mobSheet('mob_sheet_d', 'caves', ['lurker', 'cbug', 'bat', 'wisp']),
+    mobSheet('mob_sheet_e', 'pamir', ['wolf', 'eagle']),
+    mobSheet('mob_sheet_f', 'hisor', ['golem', 'knight'], 2),
+    ...G,
+    ...G.flatMap(zoomed),
+  ];
+}
+
 
 /** Как сцена «крупный план» видит героя: участок вокруг него, растянутый без сглаживания. */
 const CROP = `(sheet, cx0, cy0, cw, ch, zw, zh) => { const c = document.querySelector('#game'); const p = __dev.play(); const s = c.width / 480;
@@ -1227,6 +1330,7 @@ const { server, url } = await startServer();
 const browser = await launch();
 try {
   const desk = await newPage(browser);
+  let big: Page | null = null;
   let phone: Page | null = null;
   for (const s of SHOTS) {
     if (filters.length && !filters.some((f) => s.name.includes(f))) continue;
@@ -1235,13 +1339,11 @@ try {
       phone = await ctx.newPage();
       phone.on('pageerror', (e) => console.error('PAGE ERROR:', e.message));
     }
-    const page = s.phone ? phone! : desk;
-    if (!s.phone) await page.setViewportSize(s.zoom ? { width: 1920, height: 1080 } : { width: 960, height: 540 });
+    // крупный план: zoom (вырезка вокруг стража) и clip (вырезка прямоугольника) снимаются в окне 1920×1080
+    const page = s.phone ? phone! : s.zoom || s.clip ? (big ??= await newPage(browser, 1920, 1080)) : desk;
     await page.goto(url + (s.query ? '?' + s.query : ''));
     await page.evaluate(() => localStorage.clear());
-    await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, {
-      timeout: 30000,
-    });
+    await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, { timeout: 30000 });
     await s.run(page);
     if (s.zoom) {
       // вырезка вокруг стража (или чабана с пиалой): s.zoom логических px по ширине
@@ -1253,6 +1355,11 @@ try {
       const x = Math.max(box.l, Math.min(box.l + box.w - w, box.x - w / 2));
       const y = Math.max(box.t, Math.min(box.t + box.h - h, box.y - h * 0.55));
       await page.screenshot({ path: `shots/${s.name}.png`, clip: { x, y, width: w, height: h } });
+    } else if (s.clip) {
+      const b = (await page.locator('#game').boundingBox())!;
+      const k = b.width / 480;
+      const [x, y, w, h] = s.clip;
+      await page.screenshot({ path: `shots/${s.name}.png`, clip: { x: b.x + x * k, y: b.y + y * k, width: w * k, height: h * k } });
     } else await page.locator('#game').screenshot({ path: `shots/${s.name}.png` });
     console.log('saved', s.name);
   }

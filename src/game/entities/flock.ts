@@ -6,6 +6,8 @@ import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { PK } from '../../gfx/particles';
 import { drawText } from '../../gfx/font';
+import { drawGlow } from '../../gfx/light';
+import { mobTell } from '../../gfx/mobfx';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import { LAMB_IDS, lambCount } from '../lore';
@@ -19,9 +21,10 @@ export interface SheepLook {
   shade: string;
   skin: string;
   horn?: string;
+  hornShade?: string;
 }
 export const WOOL: SheepLook = { wool: '#f4ecd8', shade: '#c8b89a', skin: '#4a3428' };
-const WOOL_RAM: SheepLook = { wool: '#b8a484', shade: '#8a7658', skin: '#2a1c16', horn: '#e8d8a0' };
+const WOOL_RAM: SheepLook = { wool: '#a8947a', shade: '#7a664e', skin: '#22160f', horn: '#e8d8a0', hornShade: '#9a8458' };
 
 /**
  * Гиссарская овца: облако шерсти, тёмная морда и курдюк.
@@ -79,10 +82,18 @@ export function drawSheep(
   P(6, -10 + hd, 2, 2, '#2a1c16');
   P(9, -9 + hd, 1, 1, '#fff6d8');
   if (L.horn) {
-    // рога кольцом
-    P(6, -13 + hd, 5, 2, L.horn);
-    P(5, -12 + hd, 2, 4, L.horn);
-    P(6, -9 + hd, 2, 1, L.horn);
+    // тяжёлые рога спиралью: виток назад и вниз, кончик вперёд
+    const hs = L.hornShade ?? L.horn;
+    P(5, -14 + hd, 6, 2, L.horn);
+    P(3, -13 + hd, 3, 2, L.horn);
+    P(2, -12 + hd, 2, 4, L.horn);
+    P(3, -9 + hd, 3, 2, L.horn);
+    P(6, -10 + hd, 1, 2, L.horn);
+    P(5, -11 + hd, 1, 1, L.horn);
+    P(4, -12 + hd, 1, 1, hs);
+    P(3, -10 + hd, 1, 1, hs);
+    P(5, -13 + hd, 1, 1, hs);
+    P(8, -13 + hd, 1, 1, hs);
   }
   if (o.alpha !== undefined) ctx.globalAlpha = 1;
 }
@@ -348,12 +359,44 @@ export class Ram extends Enemy {
     const white = this.flashT > 0 || (this.windup > 0 && this.windup % 8 < 3);
     const low = this.state === 1 || this.state === 2 ? 3 : this.state === 3 ? 5 : 0;
     const ox = this.windup > 0 ? (this.windup % 4 < 2 ? 1 : -1) : 0;
+    // тень у копыт
+    ctx.fillStyle = 'rgba(20,12,6,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(x + this.w / 2, y + this.h - 0.5, this.w * 0.6, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
     drawSheep(ctx, x + this.w / 2 + ox, y + this.h, this.facing, this.animT * (this.state === 2 ? 2 : 1), { k: 1.2, walk: this.state === 2 || (this.state === 0 && this.stateT % 120 < 40), white, squash: this.squash, head: low, look: WOOL_RAM });
-    if (this.windup > 0 && this.windup % 10 < 5) {
-      ctx.fillStyle = '#ff3d8b';
-      ctx.fillRect(Math.round(x + this.w / 2) - 1, Math.round(y) - 12, 2, 4);
-      ctx.fillRect(Math.round(x + this.w / 2) - 1, Math.round(y) - 7, 2, 1);
+    // фыркает паром, пока роет землю
+    if (this.state === 1) {
+      const nx = x + this.w / 2 + this.facing * 15;
+      const ny = y + this.h - 6;
+      for (let i = 0; i < 3; i++) {
+        const k = ((this.stateT + i * 7) % 21) / 21;
+        ctx.globalAlpha = 0.5 * (1 - k);
+        ctx.fillStyle = '#f4ecd8';
+        ctx.beginPath();
+        ctx.arc(nx + this.facing * k * 6, ny - k * 3, 1 + k * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
+  }
+  /** Злые глаза и знак удара светятся поверх темноты. */
+  override renderEmit(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if (this.dead) return;
+    const angry = this.state === 1 || this.state === 2;
+    if (angry) {
+      const low = 3;
+      const ex = x + this.w / 2 + this.facing * 10.5 * 1.2;
+      const ey = y + this.h + (-8.5 + low) * 1.2;
+      ctx.fillStyle = '#ff5a3a';
+      ctx.fillRect(Math.round(ex) - 1, Math.round(ey), 2, 1);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.7;
+      drawGlow(ctx, '#ff5a3a', ex, ey, 6);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (this.windup > 0) mobTell(ctx, x + this.w / 2, y - 4, this.windup, 1 - this.windup / 34);
   }
 }
 

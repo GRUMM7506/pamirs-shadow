@@ -6,6 +6,7 @@ import { textWidth, wrapText } from '../../gfx/font';
 import { promptLabel, signLabel } from '../../ui/labels';
 import { Pix } from '../../gfx/pixels';
 import { PK } from '../../gfx/particles';
+import { drawShot, shotCore } from '../../gfx/mobfx';
 import { sound } from '../../audio/sound';
 import { T } from '../../engine/tilemap';
 import { Entity, type HitKind } from '../entity';
@@ -805,7 +806,11 @@ export class Shot extends Entity {
     if (!this.friendly) this.dead = true;
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
-    drawFrame(ctx, animFrame(getAtlas().anims.get('shot')!, this.life), x + 3, y + 3, false, this.friendly);
+    drawShot(ctx, x + 3, y + 3, this.vx, this.vy, this.color, this.life, this.friendly);
+  }
+  /** Ядро светится и в темноте (проход свечения врагов). */
+  renderEmit(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    shotCore(ctx, x + 3, y + 3, this.color, this.life);
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, 24, this.color, 0.5);
