@@ -139,7 +139,12 @@ test('отдых у чайханы, карта, пауза, смерть и во
   await drive(page, [['pause', 1], ['', 5]]);
   // смерть на шипах → возрождение у последнего отдыха
   await tp(page, 'v_gorge', 18, 8);
-  await page.evaluate(() => ((window as unknown as { __game: { scene: { hp: number } } }).__game.scene.hp = 1));
+  // последнее сердце и шипы (тот же путь, что касание шипов) — без расчёта на случайный камень
+  await page.evaluate(() => {
+    const sc = (window as unknown as { __game: { scene: { hp: number; hazard(): void } } }).__game.scene;
+    sc.hp = 1;
+    sc.hazard();
+  });
   const die = await drive(page, [['', 400]]);
   expect(die.some((s) => s.state === 'dead' || s.hp === 0)).toBe(true);
   expect(die.at(-1)!.room).toBe('v_camp');
