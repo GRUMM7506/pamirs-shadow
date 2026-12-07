@@ -178,14 +178,14 @@ function geometry(f: FaceDef, L: Look): Geo {
   switch (L.build) {
     case 'kid':
       Object.assign(g, {
-        top: 10,
-        hair: 16,
-        eyeY: 25,
+        top: 12,
+        hair: 18,
+        eyeY: 26,
         mouthY: 33,
         chin: 37,
         hw: 10,
-        jaw: 5,
-        curve: 1.3,
+        jaw: 6,
+        curve: 2.4,
         sh: 15,
         shY: 41,
         big: true,
@@ -1064,7 +1064,7 @@ function headwear(p: Pix, f: FaceDef, L: Look, g: Geo, T: Record<string, string>
   switch (f.hat) {
     case 'tubeteika': {
       // чустская тюбетейка: чёрная, четыре белых «перчинки», вышитый околыш
-      const y0 = top - 4;
+      const y0 = top - 2;
       const y1 = g.hair + 1;
       for (let y = y0; y <= y1; y++) {
         const w = 9.5 + ((y - y0) / (y1 - y0)) * 1.2;
@@ -1081,7 +1081,7 @@ function headwear(p: Pix, f: FaceDef, L: Look, g: Geo, T: Record<string, string>
       // перчинки (миндалины с завитком)
       const pepper = (cx: number, w: number): void => {
         const yy = y0 + 2;
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 4; k++) {
           const ww = k === 0 ? 1 : k < 3 ? w : w - 1;
           for (let j = 0; j < ww; j++) p.set(cx - Math.floor(ww / 2) + j, yy + k, h2);
         }
@@ -1115,10 +1115,16 @@ function headwear(p: Pix, f: FaceDef, L: Look, g: Geo, T: Record<string, string>
         p.rect(Math.round(CX - 2), y1 - 3, 4, 3, '#140c1c');
         for (let x = Math.round(CX - 3); x <= Math.round(CX + 2); x++) p.set(x, y1, h2);
       } else {
-        for (let x = Math.ceil(CX - 11); x <= Math.floor(CX + 11); x++) {
-          const edge = Math.abs(x - CX) > 9;
-          p.set(x, y1 + 1, edge ? hd : hc);
-          p.set(x, y1 + 2, edge ? hd : shade(hc, 0.55));
+        // козырёк смотрит на нас: дуга шире тульи, светлый верх, тёмная кромка, тень на лбу
+        for (let x = Math.ceil(CX - 13); x <= Math.floor(CX + 13); x++) {
+          const rel = (x - CX) / 13;
+          const sag = Math.abs(rel) < 0.55 ? 1 : 0;
+          const yb = y1 + sag;
+          p.set(x, yb, rel > 0.45 ? hc : hl);
+          p.set(x, yb + 1, rel > 0.55 ? shade(hc, 0.6) : hc);
+          p.set(x, yb + 2, shade(hc, 0.42));
+          const [f0, f1] = span(g, yb + 3);
+          if (x >= f0 && x <= f1) p.set(x, yb + 3, T.shade!);
         }
         for (let x = Math.ceil(CX - 3); x <= Math.floor(CX + 2); x++) p.set(x, y0 + 4, h2);
         if (L.bg === 'reeds') p.rect(Math.round(CX - 1), y0 + 3, 3, 3, h2); // кокарда егеря

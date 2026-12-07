@@ -8,7 +8,7 @@ import type { Ability } from '../game/player';
 import { ABILITY_INFO } from '../game/entities/items';
 import { drawFrame, UI } from './frame';
 import type { Modal } from './modal';
-import { getPortrait } from '../gfx/portraits';
+import { getPortrait, moodOf } from '../gfx/portraits';
 
 export interface Line {
   who: string;
@@ -43,7 +43,8 @@ export class DialogModal implements Modal {
     if (this.shown < total) {
       this.shown += inp.down('jump') || inp.down('attack') ? 2 : 0.7;
       const sp = SPEAKERS[this.script[this.i]!.who];
-      if (Math.floor(this.shown) % 3 === 0 && this.t % 3 === 0) sound.voice(this.script[this.i]!.who.length * 7 + this.i, sp?.pitch ?? 1);
+      if (Math.floor(this.shown) % 3 === 0 && this.t % 3 === 0)
+        sound.voice(this.script[this.i]!.who.length * 7 + this.i, sp?.pitch ?? 1);
       if (adv && this.t > 8) this.shown = total;
       return;
     }
@@ -66,7 +67,8 @@ export class DialogModal implements Modal {
     const h = 70;
     const y = VIEW_H - h - 8;
     drawFrame(ctx, 8, y, VIEW_W - 16, h);
-    const portrait = getPortrait(line.who);
+    // портрет говорит, пока бегут буквы, и меняет лицо по настроению реплики
+    const portrait = getPortrait(line.who, this.t, this.shown < line.text.length, moodOf(line.text));
     if (portrait) {
       ctx.fillStyle = '#0a0612';
       ctx.fillRect(18, y + 11, 50, 50);

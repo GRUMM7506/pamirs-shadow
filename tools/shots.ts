@@ -777,6 +777,16 @@ const SHOTS: Shot[] = [
     query: 'room=r_frescoes',
     run: async (p) => (await gallery(p, 'frescoes'), wait(p, 300)),
   },
+  {
+    name: 'npc_frescoes2',
+    query: 'room=r_frescoes',
+    run: async (p) => (await gallery(p, 'frescoes2'), wait(p, 300)),
+  },
+  {
+    name: 'npc_frescoes3',
+    query: 'room=r_frescoes',
+    run: async (p) => (await gallery(p, 'frescoes3'), wait(p, 300)),
+  },
   npcRoom('npc_w_bazaar', 'c_bazaar', 14, 14),
   npcRoom('npc_w_teahouse', 'c_teahouse', 17, 14),
   npcRoom('npc_w_village', 'l_village', 11, 10),
@@ -835,7 +845,7 @@ function npcRoom(name: string, room: string, tx: number, ty: number): Shot {
  */
 async function gallery(
   page: Page,
-  kind: 'faces' | 'moods' | 'figures' | 'poses1' | 'poses2' | 'frescoes',
+  kind: 'faces' | 'moods' | 'figures' | 'poses1' | 'poses2' | 'frescoes' | 'frescoes2' | 'frescoes3',
 ): Promise<void> {
   await page.waitForTimeout(600);
   await page.evaluate(`(async () => {
@@ -858,7 +868,7 @@ async function gallery(
           if (c) ctx.drawImage(c, x, y, 48, 48);
           const c2 = P.getPortrait(id, 40, true, L.NPCS[id] ? 'wow' : 'happy');
           if (c2) ctx.drawImage(c2, x + 12, y + 50, 24, 24);
-          F.drawText(ctx, (L.NPCS[id]?.name ?? 'Курьер').split(/[ ,]/).pop(), x + 24, y + 76, { align: 'center', color: L.NPCS[id]?.color ?? '#3fe0d0' });
+          F.drawText(ctx, id === 'bobo' ? 'Бобо' : (L.NPCS[id]?.name ?? 'Курьер').split(/[ ,]/).pop(), x + 24, y + 76, { align: 'center', color: L.NPCS[id]?.color ?? '#3fe0d0' });
         });
       } else if (kind === 'moods') {
         const who = ['bobo', 'bolo', 'umed', 'guard'];
@@ -877,14 +887,14 @@ async function gallery(
         F.drawText(ctx, 'спокойно · рад · удивлён · грустит · спрашивает      моргнул · говорит', 240, 258, { align: 'center', color: '#8a7aa8' });
       } else if (kind === 'figures' || kind === 'poses1' || kind === 'poses2') {
         N.npcGallery(ctx, kind === 'figures' ? 0 : kind === 'poses1' ? 1 : 2);
-      } else if (kind === 'frescoes') {
+      } else {
+        // фрески: четыре крупно (как в окне), справа все девять в размере стены
         const fs = Object.keys(L.FRESCOES);
-        fs.forEach((id, i) => {
-          if (i < 2) ctx.drawImage(N.frescoArt(id), 4 + i * 164, 4);
-          else ctx.drawImage(N.frescoArt(id, 40, 30), 332 + ((i - 2) % 3) * 48, 4 + Math.floor((i - 2) / 3) * 40);
-        });
-        fs.slice(2, 4).forEach((id, i) => ctx.drawImage(N.frescoArt(id), 4 + i * 164, 128));
-        F.drawText(ctx, 'фрески: 160×120 в окне и журнале, 40×30 на стене', 410, 250, { align: 'center', color: '#8a7aa8' });
+        const off = kind === 'frescoes' ? 0 : kind === 'frescoes2' ? 4 : 8;
+        fs.slice(off, off + 4).forEach((id, i) => ctx.drawImage(N.frescoArt(id), 4 + (i % 2) * 164, 4 + Math.floor(i / 2) * 124));
+        fs.forEach((id, i) => ctx.drawImage(N.frescoArt(id, 40, 30), 336 + (i % 3) * 46, 8 + Math.floor(i / 3) * 36));
+        F.drawText(ctx, '160×120 в окне,', 404, 130, { align: 'center', color: '#8a7aa8' });
+        F.drawText(ctx, '40×30 на стене', 404, 142, { align: 'center', color: '#8a7aa8' });
       }
     } };
   })()`);

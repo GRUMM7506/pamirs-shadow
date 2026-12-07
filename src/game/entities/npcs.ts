@@ -1,6 +1,6 @@
 /** NPC, фрески и торговец. Фигурки и портреты собираются кодом из описаний в lore.ts. */
 import { TILE, VIEW_H, VIEW_W } from '../../config';
-import { Pix } from '../../gfx/pixels';
+import { frescoCanvas } from '../../gfx/frescoes';
 import { stallArt, STALL_CX, STALL_FY } from '../../gfx/stalls';
 import { frameIndex, NPC_CX, NPC_FY, NPC_H, NPC_W, npcSprite } from '../../gfx/npcsprites';
 import { registerFace } from '../../gfx/portraits';
@@ -360,66 +360,9 @@ export function newsMark(
 }
 
 // ─────────── Фрески ───────────
-const frescoCache = new Map<string, HTMLCanvasElement>();
-export function frescoArt(id: string, w = 40, h = 30): HTMLCanvasElement {
-  const key = `${id}:${w}`;
-  const hit = frescoCache.get(key);
-  if (hit) return hit;
-  const f = FRESCOES[id] ?? FRESCOES.varzob_river!;
-  const fade = (c: string): string => {
-    const a = parseInt(c.slice(1), 16);
-    const b = 0xc8a878;
-    const ch = (sh: number): number => Math.round(((a >> sh) & 255) * 0.6 + ((b >> sh) & 255) * 0.4);
-    return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
-  };
-  const [c1, c2, c3] = f.colors.map(fade) as [string, string, string];
-  const p = new Pix(w, h);
-  let seed = 0;
-  for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
-  const rnd = (): number => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  p.rect(0, 0, w, h, '#c8a878');
-  p.rect(1, 1, w - 2, h - 2, '#e0c898');
-  // выцветший фон
-  for (let i = 0; i < w * h * 0.12; i++) p.set(Math.floor(rnd() * w), Math.floor(rnd() * h), '#d0b080');
-  // горы/волны
-  for (let x = 2; x < w - 2; x++) {
-    const hy = Math.round(h * 0.62 + Math.sin(x * 0.3 + seed) * 3 + Math.sin(x * 0.11) * 2);
-    for (let y = hy; y < h - 2; y++) p.set(x, y, (x + y) % 5 === 0 ? c3 : c1);
-  }
-  // солнце/лампа
-  const sx = 6 + Math.floor(rnd() * (w - 12));
-  p.circle(sx, Math.round(h * 0.3), 3, c2);
-  // фигурки
-  const n = 2 + Math.floor(rnd() * 3);
-  for (let i = 0; i < n; i++) {
-    const fx = 4 + Math.floor(((i + 0.5) / n) * (w - 8));
-    const fy = Math.round(h * 0.62) - 7;
-    p.rect(fx, fy + 2, 2, 5, c3);
-    p.set(fx, fy, c3);
-    p.set(fx + 1, fy, c3);
-    p.set(fx + 2, fy + 3, c2);
-  }
-  // орнаментная рамка
-  for (let x = 0; x < w; x += 3) {
-    p.set(x, 0, '#7a3a1a');
-    p.set(x, h - 1, '#7a3a1a');
-  }
-  // трещины
-  for (let i = 0; i < 3; i++) {
-    let x = Math.floor(rnd() * w);
-    let y = 0;
-    while (y < h) {
-      p.set(x, y, '#8a6a4a');
-      y++;
-      x += Math.floor(rnd() * 3) - 1;
-    }
-  }
-  const c = p.toCanvas();
-  frescoCache.set(key, c);
-  return c;
+/** Фреска: 160×120 — в окне и журнале пиксель в пиксель, 40×30 — на стене комнаты. Рисует gfx/frescoes.ts. */
+export function frescoArt(id: string, w = 160, h = 120): HTMLCanvasElement {
+  return frescoCanvas(FRESCOES[id] ? id : 'varzob_river', w, h);
 }
 
 export class FrescoModal implements Modal {
@@ -452,14 +395,14 @@ export class FrescoModal implements Modal {
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     if (this.t < 8) return;
     const w = 300;
-    const h = 166 + this.lines.length * 11;
+    const h = 196 + this.lines.length * 11;
     const x = (VIEW_W - w) / 2;
     const y = (VIEW_H - h) / 2;
     drawFrame(ctx, x, y, w, h, this.fresh ? 'Найдена фреска' : 'Фреска');
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(frescoArt(this.id), VIEW_W / 2 - 60, y + 20, 120, 90);
-    drawText(ctx, this.f.title, VIEW_W / 2, y + 116, { align: 'center', color: UI.sel });
-    this.lines.forEach((l, i) => drawText(ctx, l, VIEW_W / 2, y + 130 + i * 11, { align: 'center' }));
+    ctx.drawImage(frescoArt(this.id), VIEW_W / 2 - 80, y + 20);
+    drawText(ctx, this.f.title, VIEW_W / 2, y + 146, { align: 'center', color: UI.sel });
+    this.lines.forEach((l, i) => drawText(ctx, l, VIEW_W / 2, y + 160 + i * 11, { align: 'center' }));
     drawText(
       ctx,
       `Фресок: ${p.save.frescoes.length} из ${Object.keys(FRESCOES).length}`,
@@ -523,7 +466,7 @@ export class Fresco extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const have = p.save.frescoes.includes(this.id);
     ctx.globalAlpha = have ? 1 : 0.8;
-    ctx.drawImage(frescoArt(this.id), x, y);
+    ctx.drawImage(frescoArt(this.id, 40, 30), x, y);
     ctx.globalAlpha = 1;
     if (this.near(p)) prompt(p, x + 20, y - 14, have ? 'Рассмотреть' : 'Изучить фреску');
   }
