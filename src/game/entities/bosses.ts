@@ -501,7 +501,7 @@ export class Phantom extends Entity {
     this.w = 12;
     this.h = 22;
     this.x = x - 6;
-    this.y = floor - 22;
+    this.y = floor - 22 - lift;
     this.z = 2;
     this.touchDamage = 0;
   }
