@@ -83,14 +83,14 @@ test('ссылка: скопировали на одном устройстве 
   await pick(page, 'transfer', 'Скопировать ссылку');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('#perenos=TP1');
   const link = await page.evaluate(() => navigator.clipboard.readText());
-  expect(link.startsWith('http://localhost:4173/#perenos=')).toBe(true);
+  expect(link.startsWith(new URL(page.url()).origin + '/#perenos=')).toBe(true);
   expect(await title(page, (t) => t.transfer!.note)).toContain('Ссылка скопирована');
 
   // второе устройство: чистая память, свой слот 2
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
   const other = await ctx.newPage();
   other.on('pageerror', (e) => errors.push(e.message));
-  await other.goto('http://localhost:4173/');
+  await other.goto(new URL(page.url()).origin + '/');
   await other.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('pamir_shadow_slot_1', JSON.stringify({ version: 3, coins: 5 }));

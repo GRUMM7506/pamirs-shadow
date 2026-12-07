@@ -39,6 +39,32 @@ const ICONS: Record<string, readonly string[]> = {
   back: ['...##', '..##.', '.##..', '##...', '.##..', '..##.', '...##'],
 };
 
+/** Цвета действий — общие для кнопок и окна новой способности. */
+export const ACTION_COLORS: Record<string, string> = {
+  jump: '#3fe0d0',
+  attack: '#ff7a5a',
+  dash: '#c8a0ff',
+  light: '#ffd46b',
+  cast: '#9ae8ff',
+  heal: '#ffb0c8',
+};
+
+/** Значок действия пикселями (как на тач-кнопке) с центром в (cx, cy). Возвращает false, если значка нет. */
+export function drawActionIcon(ctx: CanvasRenderingContext2D, id: string, cx: number, cy: number, color: string, q = 1): boolean {
+  const rows = ICONS[id];
+  if (!rows) return false;
+  const x0 = Math.round(cx - (rows[0]!.length * q) / 2);
+  const y0 = Math.round(cy - (rows.length * q) / 2);
+  for (const [ink, d] of [
+    ['rgba(5,2,10,0.7)', 1],
+    [color, 0],
+  ] as const) {
+    ctx.fillStyle = ink;
+    for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y]!.length; x++) if (rows[y]![x] === '#') ctx.fillRect(x0 + x * q + d, y0 + y * q + d, q, q);
+  }
+  return true;
+}
+
 /** Ярлык кнопки помещается внутрь диска только у крупных кнопок; у мелких — рядом, слева. */
 const INNER_LABEL = new Set(['jump', 'attack', 'dash', 'light']);
 
@@ -405,7 +431,9 @@ export class TouchControls {
 
   render(ctx: CanvasRenderingContext2D): void {
     if (!this.active || this.game.input.device !== 'touch') return;
-    const a = this.game.settings.touchOpacity;
+    // заставка стража — кино: кнопки почти гаснут, чтобы не спорить с именем
+    const intro = !!(this.game.scene as unknown as { bossIntro?: unknown }).bossIntro;
+    const a = this.game.settings.touchOpacity * (intro ? 0.35 : 1);
     const now = performance.now();
     ctx.save();
     ctx.imageSmoothingEnabled = true;

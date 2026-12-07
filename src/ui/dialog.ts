@@ -8,6 +8,9 @@ import type { Play } from '../game/play';
 import type { Ability } from '../game/player';
 import { ABILITY_INFO } from '../game/entities/items';
 import { drawFrame, UI } from './frame';
+import { drawRule } from './hud';
+import { ACTION_COLORS, drawActionIcon } from './touch';
+import { drawGlow } from '../gfx/light';
 import type { Modal } from './modal';
 import { getPortrait } from '../gfx/portraits';
 
@@ -195,9 +198,10 @@ const CORNERS: readonly (readonly [number, number])[] = [
   [1, 1],
 ];
 
-/** Окно новой способности: название, короткая подсказка, кнопка. */
+/** Окно новой способности: значок в сияющем медальоне, название, короткая подсказка, кнопка. */
 export function abilityModal(p: Play, a: Ability): Modal {
   const info = ABILITY_INFO[a];
+  const lines = wrapText(info.hint, 260);
   let t = 0;
   return {
     done: false,
@@ -210,20 +214,89 @@ export function abilityModal(p: Play, a: Ability): Modal {
     },
     render(ctx: CanvasRenderingContext2D, pl: Play): void {
       const k = Math.min(1, t / 20);
-      ctx.fillStyle = `rgba(7,4,13,${0.6 * k})`;
+      ctx.fillStyle = `rgba(7,4,13,${0.62 * k})`;
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      if (t < 10) return;
+      if (t < 8) return;
+      const o = Math.min(1, (t - 8) / 14);
+      const e = 1 - (1 - o) * (1 - o) * (1 - o);
       const w = 300;
-      const h = 92;
-      const x = (VIEW_W - w) / 2;
-      const y = 70;
+      const h = 104 + (lines.length - 1) * 11;
+      const x = Math.round((VIEW_W - w) / 2);
+      const y = Math.round((VIEW_H - h) / 2 - 8 + (1 - e) * 10);
+      const a0 = ctx.globalAlpha;
+      ctx.globalAlpha = o;
       drawFrame(ctx, x, y, w, h);
-      drawText(ctx, 'Новая способность', VIEW_W / 2, y + 10, { align: 'center', color: UI.dim });
-      drawText(ctx, info.name, VIEW_W / 2, y + 24, { align: 'center', scale: 2, color: UI.sel });
-      const lines = wrapText(info.hint, w - 30);
-      lines.forEach((l, i) => drawText(ctx, l, VIEW_W / 2, y + 50 + i * 11, { align: 'center' }));
+      const color = ACTION_COLORS[info.action] ?? UI.sel;
+      // медальон со значком, над верхней кромкой
+      const mx = VIEW_W / 2;
+      const my = y;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = o * (0.55 + 0.15 * Math.sin(t * 0.08));
+      drawGlow(ctx, color, mx, my, 26);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = o;
+      ctx.fillStyle = '#140c22';
+      ctx.beginPath();
+      ctx.arc(mx, my, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = UI.gold;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(mx, my, 12.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.arc(mx, my, 10.5, 0, Math.PI * 2);
+      ctx.stroke();
+      drawActionIcon(ctx, info.action, mx, my, color);
+      drawCached(ctx, 'Новая способность', mx, y + 17, { align: 'center', color: UI.dim, shadow: null });
+      drawCached(ctx, info.name, mx, y + 29, { align: 'center', scale: 2, color: UI.sel, outline: '#05020a' });
+      drawRule(ctx, y + 56, Math.round((textWidth(info.name, 2) / 2 + 20) * e), UI.gold, mx);
+      lines.forEach((l, i) => drawCached(ctx, l, mx, y + 63 + i * 11, { align: 'center' }));
+      // кнопка: на клавиатуре — клавиша, на таче — диск со значком
+      const ky = y + h - 22;
+      const touch = pl.input.device === 'touch';
       const key = actionLabel(pl.input, info.action as never);
-      drawText(ctx, `Кнопка: ${key}`, VIEW_W / 2, y + h - 16, { align: 'center', color: UI.teal });
+      const cap = touch ? 13 : Math.max(11, textWidth(key) + 6);
+      const label = 'Кнопка';
+      const total = textWidth(label) + 6 + cap;
+      const kx = Math.round(mx - total / 2);
+      drawCached(ctx, label, kx, ky + 1, { color: UI.teal, shadow: null });
+      const cx = kx + textWidth(label) + 6;
+      if (touch) {
+        ctx.fillStyle = 'rgba(10,6,20,0.9)';
+        ctx.beginPath();
+        ctx.arc(cx + 6.5, ky + 6, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.arc(cx + 6.5, ky + 6, 7, 0, Math.PI * 2);
+        ctx.stroke();
+        drawCached(ctx, key, cx + cap + 4, ky + 1, { color, shadow: null });
+        ctx.save();
+        ctx.translate(cx + 6.5, ky + 6);
+        ctx.scale(0.75, 0.75);
+        drawActionIcon(ctx, info.action, 0, 0, color);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = 'rgba(255,233,168,0.14)';
+        ctx.fillRect(cx + 1, ky - 1, cap - 2, 13);
+        ctx.fillStyle = '#ffe9a8';
+        ctx.fillRect(cx + 1, ky - 2, cap - 2, 1);
+        ctx.fillRect(cx + 1, ky + 12, cap - 2, 1);
+        ctx.fillRect(cx, ky - 1, 1, 13);
+        ctx.fillRect(cx + cap - 1, ky - 1, 1, 13);
+        ctx.fillStyle = '#7a5222';
+        ctx.fillRect(cx + 1, ky + 11, cap - 2, 1);
+        drawCached(ctx, key, cx + cap / 2, ky + 1, { align: 'center', color: '#ffe9a8', shadow: null });
+      }
+      // «дальше»
+      if (t > 40) {
+        const bob = Math.round(Math.sin(t * 0.15) * 1.5);
+        ctx.fillStyle = UI.sel;
+        for (let r = 0; r < 4; r++) ctx.fillRect(x + w - 20 + r, y + h - 14 + r + bob, 7 - r * 2, 1);
+      }
+      ctx.globalAlpha = a0;
     },
   } as Modal;
   void p;

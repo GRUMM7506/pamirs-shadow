@@ -7,7 +7,7 @@
  * (`p.time`): на экране 120 Гц они не ускоряются, а на снимках с остановленным циклом — предсказуемы.
  */
 import { VIEW_H, VIEW_W } from '../config';
-import { textWidth } from '../gfx/font';
+import { drawText, textWidth } from '../gfx/font';
 import { fitToast, type ToastFit } from './toastfit';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
@@ -433,14 +433,18 @@ export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
   quiet.k += Math.sign(target - quiet.k) * Math.min(Math.abs(target - quiet.k), dt / 160);
   if (quiet.k <= 0.01) return;
   const A = quiet.k;
-  ctx.globalAlpha = A;
   track(p);
-  drawStatus(ctx, p, A);
-  if (L.mapOn) drawMinimap(ctx, p);
+  // заставка стража — кино: блок здоровья и карта уходят вместе с появлением чёрных полос
+  const bi = p.bossIntro;
+  const S = A * (bi ? 1 - clamp01(bi.t < 20 ? bi.t / 20 : (150 - bi.t) / 20) : 1);
+  ctx.globalAlpha = S;
+  if (S > 0.01) drawStatus(ctx, p, S);
+  if (L.mapOn && S > 0.01) drawMinimap(ctx, p);
   if (L.timerOn) {
     const f = p.save.time;
     const cs = Math.floor(((f % 60) / 60) * 100);
-    drawCached(ctx, `${formatTime(f)}.${String(cs).padStart(2, '0')}`, L.timerX, L.timerY, { align: 'right', color: '#9aff9a', outline: '#05020a' });
+    // секундомер меняется каждый кадр — мимо кэша строк
+    drawText(ctx, `${formatTime(f)}.${String(cs).padStart(2, '0')}`, L.timerX, L.timerY, { align: 'right', color: '#9aff9a', outline: '#05020a' });
   }
   ctx.globalAlpha = A;
   drawBanner(ctx, p, A);

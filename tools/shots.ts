@@ -357,6 +357,22 @@ const SHOTS: Shot[] = [
   { name: 'hud_08_phone_sign_edge', query: 'room=a_orchard&ab=all', phone: true, run: async (p) => (await touchOn(p), await p.evaluate("(() => { __dev.tp('a_orchard', 5, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
   { name: 'hud_09_banner_hint_ach', query: 'room=l_village&ab=all', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.toastMsg('★ Достижение: Богач с базара', '#ffd46b'); })()"), await wait(p, 120), await p.evaluate("(() => { const p = __dev.play(); p.toastMsg('Держи Вниз на настиле — спрыгнешь. Держи Пробел дольше — прыгнешь выше.', '#9ae8ff'); })()"), wait(p, 500)) },
   { name: 'hud_10_dialog_pc', query: 'room=v_camp', run: async (p) => (await dev(p, (d) => d.open('npc:bobo')), wait(p, 2500)) },
+  { name: 'hud_11_ability', query: 'room=c_shrine&ab=dash', run: async (p) => (await p.evaluate("(async () => { const m = await import('/src/ui/dialog.ts'); const p = __dev.play(); p.banner = null; p.modal = m.abilityModal(p, 'dash'); })()"), wait(p, 1500)) },
+  { name: 'hud_12_dialog_hero', query: 'room=l_village&ab=all', run: async (p) => (await p.evaluate("(async () => { const m = await import('/src/ui/dialog.ts'); const p = __dev.play(); p.banner = null; __dev.tp('l_village', 20, 8); const d = new m.DialogModal([{ who: 'bobo', text: 'Ну что, курьер?' }, { who: 'hero', text: 'Посылка доставлена. Чай остыл, но я не жалуюсь — дорога была длинная, а Варзоб шумел громче мыслей.' }]); d.i = 1; d.shown = 999; p.modal = d; })()"), wait(p, 900)) },
+  { name: 'hud_13_phone_ability', query: 'room=c_shrine&ab=dash', phone: true, run: async (p) => (await touchOn(p), await p.evaluate("(async () => { const m = await import('/src/ui/dialog.ts'); const p = __dev.play(); p.banner = null; p.modal = m.abilityModal(p, 'dash'); })()"), wait(p, 1500)) },
+  { name: 'hud_14_phone_intro', query: 'room=c_boss&ab=all', phone: true, run: async (p) => (await touchOn(p), await dev(p, (d) => d.tp('c_boss', 20, 14)), wait(p, 1400)) },
+  { name: 'hud_15_low_hp_timer', query: 'room=v_foot&ab=all', phone: true, run: async (p) => (await touchOn(p), await p.evaluate("(() => { const p = __dev.play(); p.banner = null; __game.settings.minimap = false; __game.settings.speedrunTimer = true; p.hp = 1; p.light = 0.4; p.save.coins = 48; })()"), wait(p, 700)) },
+  {
+    // победа над стражем, а сверху в это время подсказка и достижение
+    name: 'hud_16_victory_stack',
+    query: 'room=c_roof&ab=all',
+    run: async (p) => {
+      await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.toastMsg('★ Достижение: Вывеска погасла', '#ffd46b'); })()");
+      await wait(p, 120);
+      await p.evaluate("(() => { const p = __dev.play(); p.toastMsg('Печать снята. Ворота на мосту открыты.', '#ffd46b'); p.victory = { title: 'Аждаҳо из вывесок', t: 40, color: '#ff4a8a' }; })()");
+      await wait(p, 700);
+    },
+  },
 ];
 
 /** Включить тач-кнопки, как будто игрок коснулся экрана. */
