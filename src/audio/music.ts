@@ -27,7 +27,12 @@ export type Inst =
   | 'kick'
   | 'snare'
   | 'hat'
-  | 'tom';
+  | 'tom'
+  | 'crash'
+  | 'clap'
+  | 'riff'
+  | 'brass'
+  | 'riser';
 export type Layer = 'calm' | 'action' | 'lead';
 
 export interface NoteEv {
@@ -53,6 +58,8 @@ export interface Song {
   echo: number;
   /** Доля реверберации. */
   space: number;
+  /** Драйв стража: сайдчейн от бочки в движке. */
+  drive: boolean;
   /** Что играть после полного прохода (вторая песня зоны). */
   next?: string;
 }
@@ -876,6 +883,13 @@ const ARP_HIGH: [number, number][][] = [
   [0, 2, 4, 2, 7, 4, 2, 4, 9, 7, 4, 2, 4, 2, 0, 2].map((d, i): [number, number] => [i, d]),
 ];
 
+/** Риффы стража: X — квинта с ударением, o — заглушённый корень, 5 — квинта, 8 — октава. */
+const RIFFS: Record<'A' | 'a' | 'B', string[]> = {
+  A: ['X..oX..oX.oX.o8.', 'X..oX..oX.oXo5o.'],
+  a: ['XooXooXoXooXoo5o', 'XooXooXoXoo8o5o.'],
+  B: ['X.ooX.ooX.oo8.5.', 'X.ooX.ooX.ooXo88'],
+};
+
 const cache = new Map<string, Song>();
 
 export function buildSong(id: string): Song | null {
@@ -887,7 +901,8 @@ export function buildSong(id: string): Song | null {
   const mode = MODES[t.mode]!;
   const progB = t.progB ?? [t.prog[2]!, t.prog[3]!, t.prog[0]!, t.prog[3]!];
   const motif = t.theme ?? id;
-  const themeDensity = t.theme ? 0.4 : t.density;
+  const drive = !!t.lead;
+  const themeDensity = t.theme ? 0.4 : drive ? Math.min(1, t.density + 0.2) : t.density;
   const themeA = makeTheme(rng(hash(motif)), themeDensity, (b) => t.prog[b % t.prog.length]!);
   const themeB = makeTheme(
     rng(hash(motif + ':b')),
@@ -916,6 +931,54 @@ export function buildSong(id: string): Song | null {
   let bar0 = 0;
   let counterD = 4;
 
+  /**
+   * Драйв стража: перегруженный рифф квинтами, бас за риффом, рок-барабаны поверх дойры,
+   * брасс-стабы, тарелка на первой доле части и нарастание шума перед следующей.
+   */
+  const driveBar = (base: number, b: number, bars: number, sec: string, chord: number): void => {
+    const busy = sec === 'a' || sec === 'B';
+    const lastBar = b === bars - 1;
+    if (b === 0) add(base, 'crash', 'action', 0, 1, sec === 'A' ? 0.7 : 0.9);
+    if (lastBar) add(base, 'riser', 'action', 0, 16, busy ? 0.7 : 0.5);
+    // рифф
+    let rr = degree(t.root - 12, mode, chord);
+    if (rr > 50) rr -= 12;
+    const pat = RIFFS[sec as 'A' | 'a' | 'B']?.[b % 2] ?? RIFFS.A[0]!;
+    for (let s = 0; s < 16; s++) {
+      const c = pat[s]!;
+      if (c === '.') continue;
+      let len = 1;
+      while (c === 'X' && len < 3 && s + len < 16 && pat[s + len] === '.') len++;
+      const accent = c !== 'o';
+      const note = c === '5' ? rr + 7 : c === '8' ? rr + 12 : rr;
+      add(base + s, 'riff', 'action', note, len, accent ? 0.9 : 0.55);
+      if (c === 'X') add(base + s, 'riff', 'action', rr + 7, len, 0.75);
+      add(base + s, 'bass', 'action', rr - 12 + (c === '8' ? 12 : 0), len, accent ? 0.85 : 0.6);
+    }
+    // брасс-стабы
+    if (busy) {
+      const hits = b % 2 === 1 ? [0, 3, 6] : sec === 'B' ? [0, 6, 12] : [];
+      for (const s of hits)
+        for (const k of [0, 2, 4])
+          add(base + s, 'brass', 'action', degree(t.root - 12, mode, chord + k), 2, 0.7);
+    }
+    // барабаны
+    if (busy && lastBar) {
+      for (const s of [0, 8]) add(base + s, 'kick', 'action', 0, 1, 0.85);
+      add(base + 4, 'snare', 'action', 0, 1, 0.8);
+      for (let s = 8; s < 16; s++)
+        add(base + s, s < 12 ? 'snare' : 'tom', 'action', 0, 1, 0.45 + (s - 8) * 0.07);
+      return;
+    }
+    const kicks = busy ? [0, 2, 3, 8, 10, 11] : [0, 8, 10];
+    for (const s of kicks) add(base + s, 'kick', 'action', 0, 1, s % 4 === 0 ? 0.8 : 0.55);
+    for (const s of [4, 12]) {
+      add(base + s, 'snare', 'action', 0, 1, 0.85);
+      if (sec === 'B') add(base + s, 'clap', 'action', 0, 1, 0.6);
+    }
+    for (let s = 0; s < 16; s += busy ? 1 : 2) add(base + s, 'hat', 'action', 0, 1, s % 2 === 0 ? 0.4 : 0.22);
+  };
+
   for (const sec of form) {
     const bars = SECTION_BARS[sec]!;
     const energy = ENERGY[sec]!;
@@ -940,7 +1003,7 @@ export function buildSong(id: string): Song | null {
 
       // пэд: трезвучие, в спокойных треках с септимой
       if (t.pad) {
-        const v = 0.35 + 0.25 * energy;
+        const v = (0.35 + 0.25 * energy) * (drive ? 0.6 : 1);
         for (const k of [0, 2, 4]) add(base, 'pad', 'calm', degree(t.root - 12, mode, chord + k), 16, v);
         if (!t.lead && t.bpm < 100)
           add(base, 'pad', 'calm', degree(t.root - 12, mode, chord + 6), 16, v * 0.5);
@@ -1007,7 +1070,9 @@ export function buildSong(id: string): Song | null {
       // бас
       const bassMidi = degree(t.root - 24, mode, chord);
       if (t.sub && sec !== 'i') add(base, 'sub', 'calm', bassMidi < 33 ? bassMidi + 12 : bassMidi, 16, 0.6);
-      if (t.bass === 'pump' && sec !== 'i' && sec !== 'b') {
+      if (drive) {
+        // бас идёт за риффом (ниже)
+      } else if (t.bass === 'pump' && sec !== 'i' && sec !== 'b') {
         for (let s = 0; s < 16; s += 2)
           add(base + s, 'bass', 'action', bassMidi + (s % 8 === 6 ? 12 : 0), 2, s % 4 === 0 ? 0.8 : 0.55);
       } else if (t.bass !== 'none' && sec !== 'i') {
@@ -1029,7 +1094,7 @@ export function buildSong(id: string): Song | null {
           if (b === 0) add(base, 'jingle', 'action', 0, 1, 0.35);
         } else if (sec !== 'i' || (t.lead && b >= 2)) {
           const u = t.usul ?? 'D..tD.t.D..tD.t.';
-          const soft = sec === 'A' || sec === 'i' ? 0.75 : 1;
+          const soft = (sec === 'A' || sec === 'i' ? 0.75 : 1) * (drive ? 0.7 : 1);
           for (let s = 0; s < 16; s++) {
             if (busy && lastBar && s >= 12) {
               add(base + s, 'tak', 'action', 0, 1, 0.45 + (s - 12) * 0.1);
@@ -1044,7 +1109,9 @@ export function buildSong(id: string): Song | null {
           }
         }
       }
-      if ((t.drums === 'electro' || t.drums === 'both') && sec !== 'i' && sec !== 'b') {
+      if (drive) {
+        driveBar(base, b, bars, sec, chord);
+      } else if ((t.drums === 'electro' || t.drums === 'both') && sec !== 'i' && sec !== 'b') {
         const full = busy || t.lead;
         for (let s = 0; s < 16; s++) {
           if (busy && lastBar && s >= 12) {
@@ -1058,9 +1125,10 @@ export function buildSong(id: string): Song | null {
         }
       }
       if (t.tom && busy) {
-        add(base, 'tom', 'action', 0, 1, 0.75);
-        if (b % 2 === 1) add(base + 10, 'tom', 'action', 0, 1, 0.6);
-        if (lastBar)
+        const tv = drive ? 0.55 : 1;
+        add(base, 'tom', 'action', 0, 1, 0.75 * tv);
+        if (b % 2 === 1) add(base + 10, 'tom', 'action', 0, 1, 0.6 * tv);
+        if (lastBar && !drive)
           for (const s of [12, 13, 14, 15]) add(base + s, 'tom', 'action', 0, 1, 0.5 + (s - 12) * 0.1);
       }
 
@@ -1082,6 +1150,7 @@ export function buildSong(id: string): Song | null {
                 ? degree(t.root + melOct, mode, n.d + (n.d >= 10 ? -1 : 1))
                 : undefined;
             add(at, t.melody, melLayer, midi, n.len, vel, grace);
+            if (drive && busy) add(at, t.melody, melLayer, midi - 12, n.len, vel * 0.55);
           }
         }
       }
@@ -1115,6 +1184,7 @@ export function buildSong(id: string): Song | null {
     byStep,
     echo: t.echo ?? 0.15,
     space: t.space ?? 0.3,
+    drive,
   };
   if (t.next) song.next = t.next;
   cache.set(id, song);

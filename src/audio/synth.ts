@@ -30,62 +30,152 @@ const N = (o: Partial<SfxLayer> & Pick<SfxLayer, 'wave' | 'f0' | 'dur'>): SfxLay
 /** Таблица звуков. Имена совпадают с вызовами sound.sfx(...). */
 export const SFX: Record<string, SfxDef> = {
   jump: [N({ wave: 'sq', f0: 260, f1: 560, dur: 0.12, duty: 0.25, vol: 0.35 })],
-  djump: [N({ wave: 'sq', f0: 380, f1: 820, dur: 0.14, duty: 0.25, vol: 0.3 }), N({ wave: 'tri', f0: 1300, f1: 2000, dur: 0.12, vol: 0.2, delay: 0.03 })],
+  djump: [
+    N({ wave: 'sq', f0: 380, f1: 820, dur: 0.14, duty: 0.25, vol: 0.3 }),
+    N({ wave: 'tri', f0: 1300, f1: 2000, dur: 0.12, vol: 0.2, delay: 0.03 }),
+  ],
   land: [N({ wave: 'noise', f0: 500, f1: 120, dur: 0.08, vol: 0.45, lp: 1400 })],
   step: [N({ wave: 'noise', f0: 900, f1: 300, dur: 0.03, vol: 0.18, lp: 2200 })],
-  dash: [N({ wave: 'noise', f0: 2400, f1: 400, dur: 0.2, vol: 0.4, lp: 3500 }), N({ wave: 'saw', f0: 320, f1: 140, dur: 0.15, vol: 0.15 })],
+  dash: [
+    N({ wave: 'noise', f0: 2400, f1: 400, dur: 0.2, vol: 0.4, lp: 3500 }),
+    N({ wave: 'saw', f0: 320, f1: 140, dur: 0.15, vol: 0.15 }),
+  ],
   swing: [N({ wave: 'noise', f0: 3200, f1: 900, dur: 0.1, vol: 0.32, lp: 4500 })],
-  hit: [N({ wave: 'sq', f0: 220, f1: 70, dur: 0.11, vol: 0.4, duty: 0.4 }), N({ wave: 'noise', f0: 1800, f1: 200, dur: 0.09, vol: 0.35, lp: 3000 })],
-  kill: [N({ wave: 'sq', f0: 420, f1: 50, dur: 0.32, vol: 0.38 }), N({ wave: 'noise', f0: 1200, f1: 80, dur: 0.3, vol: 0.4, lp: 2500 })],
-  hurt: [N({ wave: 'saw', f0: 340, f1: 90, dur: 0.26, vol: 0.4, vib: [30, 0.15] }), N({ wave: 'noise', f0: 900, f1: 200, dur: 0.12, vol: 0.3 })],
-  die: [N({ wave: 'saw', f0: 440, f1: 40, dur: 1.0, vol: 0.4, vib: [7, 0.08], lp: 2400 }), N({ wave: 'noise', f0: 600, f1: 60, dur: 0.8, vol: 0.2, lp: 900 })],
-  cast: [N({ wave: 'tri', f0: 600, f1: 1700, dur: 0.25, vol: 0.4 }), N({ wave: 'sq', f0: 1200, f1: 2600, dur: 0.2, vol: 0.12, duty: 0.2 })],
+  hit: [
+    N({ wave: 'sq', f0: 220, f1: 70, dur: 0.11, vol: 0.4, duty: 0.4 }),
+    N({ wave: 'noise', f0: 1800, f1: 200, dur: 0.09, vol: 0.35, lp: 3000 }),
+  ],
+  kill: [
+    N({ wave: 'sq', f0: 420, f1: 50, dur: 0.32, vol: 0.38 }),
+    N({ wave: 'noise', f0: 1200, f1: 80, dur: 0.3, vol: 0.4, lp: 2500 }),
+  ],
+  hurt: [
+    N({ wave: 'saw', f0: 340, f1: 90, dur: 0.26, vol: 0.4, vib: [30, 0.15] }),
+    N({ wave: 'noise', f0: 900, f1: 200, dur: 0.12, vol: 0.3 }),
+  ],
+  die: [
+    N({ wave: 'saw', f0: 440, f1: 40, dur: 1.0, vol: 0.4, vib: [7, 0.08], lp: 2400 }),
+    N({ wave: 'noise', f0: 600, f1: 60, dur: 0.8, vol: 0.2, lp: 900 }),
+  ],
+  cast: [
+    N({ wave: 'tri', f0: 600, f1: 1700, dur: 0.25, vol: 0.4 }),
+    N({ wave: 'sq', f0: 1200, f1: 2600, dur: 0.2, vol: 0.12, duty: 0.2 }),
+  ],
   zap: [N({ wave: 'saw', f0: 1900, f1: 220, dur: 0.16, vol: 0.3, lp: 5000 })],
   shoot: [N({ wave: 'sq', f0: 950, f1: 320, dur: 0.1, vol: 0.25, duty: 0.3 })],
   coin: [N({ wave: 'sq', f0: 988, dur: 0.18, vol: 0.25, duty: 0.5, arp: { t: 0.055, mul: [1, 1.335] } })],
   chest: [N({ wave: 'tri', f0: 523, dur: 0.45, vol: 0.45, arp: { t: 0.08, mul: [1, 1.26, 1.5, 2] } })],
-  upgrade: [N({ wave: 'tri', f0: 392, dur: 0.8, vol: 0.45, arp: { t: 0.1, mul: [1, 1.335, 1.68, 2, 2.67] } }), N({ wave: 'sq', f0: 784, dur: 0.6, vol: 0.08, duty: 0.25, delay: 0.3, vib: [6, 0.01] })],
+  upgrade: [
+    N({ wave: 'tri', f0: 392, dur: 0.8, vol: 0.45, arp: { t: 0.1, mul: [1, 1.335, 1.68, 2, 2.67] } }),
+    N({ wave: 'sq', f0: 784, dur: 0.6, vol: 0.08, duty: 0.25, delay: 0.3, vib: [6, 0.01] }),
+  ],
   ability: [
     N({ wave: 'tri', f0: 262, dur: 1.4, vol: 0.4, arp: { t: 0.12, mul: [1, 1.5, 2, 2.5, 3, 4] } }),
     N({ wave: 'saw', f0: 131, dur: 1.4, vol: 0.12, lp: 1200, vib: [5, 0.01] }),
   ],
-  secret: [N({ wave: 'tri', f0: 523, dur: 0.75, vol: 0.4, arp: { t: 0.09, mul: [1, 1.26, 1.5, 1.89, 2.24, 2.52] } })],
-  save: [N({ wave: 'sin', f0: 523, dur: 0.9, vol: 0.4 }), N({ wave: 'sin', f0: 784, dur: 0.8, vol: 0.25, delay: 0.12 }), N({ wave: 'tri', f0: 1046, dur: 0.6, vol: 0.12, delay: 0.24 })],
+  secret: [
+    N({ wave: 'tri', f0: 523, dur: 0.75, vol: 0.4, arp: { t: 0.09, mul: [1, 1.26, 1.5, 1.89, 2.24, 2.52] } }),
+  ],
+  save: [
+    N({ wave: 'sin', f0: 523, dur: 0.9, vol: 0.4 }),
+    N({ wave: 'sin', f0: 784, dur: 0.8, vol: 0.25, delay: 0.12 }),
+    N({ wave: 'tri', f0: 1046, dur: 0.6, vol: 0.12, delay: 0.24 }),
+  ],
   menu: [N({ wave: 'sq', f0: 660, f1: 700, dur: 0.06, vol: 0.2, duty: 0.25 })],
   blip: [N({ wave: 'sq', f0: 880, dur: 0.035, vol: 0.15, duty: 0.25 })],
   equip: [N({ wave: 'tri', f0: 440, f1: 900, dur: 0.12, vol: 0.35 })],
   deny: [N({ wave: 'sq', f0: 150, dur: 0.18, vol: 0.3, duty: 0.5, arp: { t: 0.06, mul: [1, 0.001, 1] } })],
-  gate: [N({ wave: 'noise', f0: 220, f1: 60, dur: 0.7, vol: 0.45, lp: 600 }), N({ wave: 'sq', f0: 70, f1: 55, dur: 0.6, vol: 0.15, duty: 0.5 })],
-  lever: [N({ wave: 'noise', f0: 3000, dur: 0.03, vol: 0.3 }), N({ wave: 'sq', f0: 320, f1: 200, dur: 0.1, vol: 0.25, delay: 0.02 })],
-  lamp: [N({ wave: 'tri', f0: 300, f1: 900, dur: 0.45, vol: 0.4 }), N({ wave: 'sin', f0: 1800, dur: 0.5, vol: 0.12, vib: [9, 0.03], delay: 0.1 })],
+  gate: [
+    N({ wave: 'noise', f0: 220, f1: 60, dur: 0.7, vol: 0.45, lp: 600 }),
+    N({ wave: 'sq', f0: 70, f1: 55, dur: 0.6, vol: 0.15, duty: 0.5 }),
+  ],
+  lever: [
+    N({ wave: 'noise', f0: 3000, dur: 0.03, vol: 0.3 }),
+    N({ wave: 'sq', f0: 320, f1: 200, dur: 0.1, vol: 0.25, delay: 0.02 }),
+  ],
+  lamp: [
+    N({ wave: 'tri', f0: 300, f1: 900, dur: 0.45, vol: 0.4 }),
+    N({ wave: 'sin', f0: 1800, dur: 0.5, vol: 0.12, vib: [9, 0.03], delay: 0.1 }),
+  ],
   neon_on: [N({ wave: 'saw', f0: 120, dur: 0.22, vol: 0.18, vib: [50, 0.05], lp: 2000 })],
   neon_off: [N({ wave: 'saw', f0: 120, f1: 60, dur: 0.22, vol: 0.18, lp: 1500 })],
   rock: [N({ wave: 'noise', f0: 320, f1: 80, dur: 0.28, vol: 0.45, lp: 900 })],
-  break: [N({ wave: 'noise', f0: 1400, f1: 100, dur: 0.38, vol: 0.45, lp: 3000 }), N({ wave: 'sq', f0: 160, f1: 60, dur: 0.2, vol: 0.2 })],
+  break: [
+    N({ wave: 'noise', f0: 1400, f1: 100, dur: 0.38, vol: 0.45, lp: 3000 }),
+    N({ wave: 'sq', f0: 160, f1: 60, dur: 0.2, vol: 0.2 }),
+  ],
   windup: [N({ wave: 'saw', f0: 100, f1: 420, dur: 0.42, vol: 0.25, lp: 1800 })],
   screech: [N({ wave: 'saw', f0: 900, f1: 1500, dur: 0.55, vol: 0.28, vib: [28, 0.12], lp: 4000 })],
-  bleat: [N({ wave: 'saw', f0: 520, f1: 430, dur: 0.42, vol: 0.26, vib: [22, 0.09], lp: 2600 }), N({ wave: 'sq', f0: 262, f1: 215, dur: 0.4, vol: 0.08, duty: 0.3, vib: [22, 0.09] })],
-  whistle: [N({ wave: 'sin', f0: 1500, f1: 2600, dur: 0.22, vol: 0.3 }), N({ wave: 'sin', f0: 2600, f1: 1900, dur: 0.3, vol: 0.3, delay: 0.2, vib: [14, 0.02] })],
-  boing: [N({ wave: 'tri', f0: 180, f1: 520, dur: 0.18, vol: 0.4 }), N({ wave: 'sin', f0: 360, f1: 900, dur: 0.14, vol: 0.15, delay: 0.02 })],
+  bleat: [
+    N({ wave: 'saw', f0: 520, f1: 430, dur: 0.42, vol: 0.26, vib: [22, 0.09], lp: 2600 }),
+    N({ wave: 'sq', f0: 262, f1: 215, dur: 0.4, vol: 0.08, duty: 0.3, vib: [22, 0.09] }),
+  ],
+  whistle: [
+    N({ wave: 'sin', f0: 1500, f1: 2600, dur: 0.22, vol: 0.3 }),
+    N({ wave: 'sin', f0: 2600, f1: 1900, dur: 0.3, vol: 0.3, delay: 0.2, vib: [14, 0.02] }),
+  ],
+  boing: [
+    N({ wave: 'tri', f0: 180, f1: 520, dur: 0.18, vol: 0.4 }),
+    N({ wave: 'sin', f0: 360, f1: 900, dur: 0.14, vol: 0.15, delay: 0.02 }),
+  ],
   growl: [N({ wave: 'saw', f0: 85, f1: 60, dur: 0.6, vol: 0.4, vib: [9, 0.12], lp: 800 })],
-  slam: [N({ wave: 'noise', f0: 160, f1: 40, dur: 0.5, vol: 0.55, lp: 500 }), N({ wave: 'sin', f0: 90, f1: 30, dur: 0.45, vol: 0.5 })],
+  slam: [
+    N({ wave: 'noise', f0: 160, f1: 40, dur: 0.5, vol: 0.55, lp: 500 }),
+    N({ wave: 'sin', f0: 90, f1: 30, dur: 0.45, vol: 0.5 }),
+  ],
   fire: [N({ wave: 'noise', f0: 700, f1: 200, dur: 0.32, vol: 0.35, lp: 1600 })],
   splash: [N({ wave: 'noise', f0: 2800, f1: 500, dur: 0.32, vol: 0.35, lp: 4000 })],
-  hook: [N({ wave: 'sq', f0: 1500, f1: 600, dur: 0.08, vol: 0.2, duty: 0.3 }), N({ wave: 'tri', f0: 2400, dur: 0.06, vol: 0.15, delay: 0.06 })],
-  clink: [N({ wave: 'sq', f0: 2000, f1: 1800, dur: 0.06, vol: 0.2, duty: 0.4 }), N({ wave: 'tri', f0: 3100, dur: 0.12, vol: 0.12 })],
-  crystal: [N({ wave: 'tri', f0: 1568, dur: 0.55, vol: 0.3 }), N({ wave: 'sin', f0: 2349, dur: 0.6, vol: 0.18, delay: 0.05 })],
-  focus: [N({ wave: 'sin', f0: 220, f1: 660, dur: 0.85, vol: 0.22, att: 0.3, vib: [11, 0.02] }), N({ wave: 'tri', f0: 440, f1: 1320, dur: 0.85, vol: 0.08, att: 0.4 })],
-  healed: [N({ wave: 'tri', f0: 784, dur: 0.5, vol: 0.38, arp: { t: 0.06, mul: [1, 1.5, 2] } }), N({ wave: 'sin', f0: 1568, dur: 0.6, vol: 0.16, delay: 0.08, vib: [6, 0.02] })],
-  heartbeat: [N({ wave: 'sin', f0: 70, f1: 40, dur: 0.12, vol: 0.5 }), N({ wave: 'sin', f0: 62, f1: 36, dur: 0.14, vol: 0.38, delay: 0.2 })],
-  shatter: [N({ wave: 'noise', f0: 4200, f1: 600, dur: 0.22, vol: 0.32, lp: 6000 }), N({ wave: 'sq', f0: 1400, f1: 300, dur: 0.12, vol: 0.12, duty: 0.3 })],
+  hook: [
+    N({ wave: 'sq', f0: 1500, f1: 600, dur: 0.08, vol: 0.2, duty: 0.3 }),
+    N({ wave: 'tri', f0: 2400, dur: 0.06, vol: 0.15, delay: 0.06 }),
+  ],
+  clink: [
+    N({ wave: 'sq', f0: 2000, f1: 1800, dur: 0.06, vol: 0.2, duty: 0.4 }),
+    N({ wave: 'tri', f0: 3100, dur: 0.12, vol: 0.12 }),
+  ],
+  crystal: [
+    N({ wave: 'tri', f0: 1568, dur: 0.55, vol: 0.3 }),
+    N({ wave: 'sin', f0: 2349, dur: 0.6, vol: 0.18, delay: 0.05 }),
+  ],
+  focus: [
+    N({ wave: 'sin', f0: 220, f1: 660, dur: 0.85, vol: 0.22, att: 0.3, vib: [11, 0.02] }),
+    N({ wave: 'tri', f0: 440, f1: 1320, dur: 0.85, vol: 0.08, att: 0.4 }),
+  ],
+  healed: [
+    N({ wave: 'tri', f0: 784, dur: 0.5, vol: 0.38, arp: { t: 0.06, mul: [1, 1.5, 2] } }),
+    N({ wave: 'sin', f0: 1568, dur: 0.6, vol: 0.16, delay: 0.08, vib: [6, 0.02] }),
+  ],
+  heartbeat: [
+    N({ wave: 'sin', f0: 70, f1: 40, dur: 0.12, vol: 0.5 }),
+    N({ wave: 'sin', f0: 62, f1: 36, dur: 0.14, vol: 0.38, delay: 0.2 }),
+  ],
+  shatter: [
+    N({ wave: 'noise', f0: 4200, f1: 600, dur: 0.22, vol: 0.32, lp: 6000 }),
+    N({ wave: 'sq', f0: 1400, f1: 300, dur: 0.12, vol: 0.12, duty: 0.3 }),
+  ],
   gem: [N({ wave: 'tri', f0: 1318, dur: 0.3, vol: 0.3, arp: { t: 0.05, mul: [1, 1.5] } })],
   // замах копится, созрел, тяжёлый удар, выпад, отбитый снаряд, разбитый горшок, срезанная трава
   charge: [N({ wave: 'sin', f0: 180, f1: 520, dur: 0.38, vol: 0.14, att: 0.2, vib: [14, 0.02] })],
-  charged: [N({ wave: 'tri', f0: 1175, dur: 0.22, vol: 0.3, arp: { t: 0.045, mul: [1, 1.5, 2] } }), N({ wave: 'sin', f0: 2350, dur: 0.25, vol: 0.1, delay: 0.05 })],
-  heavy: [N({ wave: 'noise', f0: 2600, f1: 300, dur: 0.24, vol: 0.45, lp: 3800 }), N({ wave: 'saw', f0: 260, f1: 70, dur: 0.22, vol: 0.28, lp: 1800 })],
-  thrust: [N({ wave: 'noise', f0: 4200, f1: 1400, dur: 0.14, vol: 0.34, lp: 6000 }), N({ wave: 'tri', f0: 900, f1: 1800, dur: 0.1, vol: 0.14 })],
-  deflect: [N({ wave: 'sq', f0: 1500, f1: 2600, dur: 0.09, vol: 0.24, duty: 0.3 }), N({ wave: 'tri', f0: 3300, dur: 0.2, vol: 0.14, delay: 0.02 })],
-  pot: [N({ wave: 'noise', f0: 3400, f1: 500, dur: 0.16, vol: 0.34, lp: 5200 }), N({ wave: 'tri', f0: 720, f1: 380, dur: 0.09, vol: 0.2 })],
+  charged: [
+    N({ wave: 'tri', f0: 1175, dur: 0.22, vol: 0.3, arp: { t: 0.045, mul: [1, 1.5, 2] } }),
+    N({ wave: 'sin', f0: 2350, dur: 0.25, vol: 0.1, delay: 0.05 }),
+  ],
+  heavy: [
+    N({ wave: 'noise', f0: 2600, f1: 300, dur: 0.24, vol: 0.45, lp: 3800 }),
+    N({ wave: 'saw', f0: 260, f1: 70, dur: 0.22, vol: 0.28, lp: 1800 }),
+  ],
+  thrust: [
+    N({ wave: 'noise', f0: 4200, f1: 1400, dur: 0.14, vol: 0.34, lp: 6000 }),
+    N({ wave: 'tri', f0: 900, f1: 1800, dur: 0.1, vol: 0.14 }),
+  ],
+  deflect: [
+    N({ wave: 'sq', f0: 1500, f1: 2600, dur: 0.09, vol: 0.24, duty: 0.3 }),
+    N({ wave: 'tri', f0: 3300, dur: 0.2, vol: 0.14, delay: 0.02 }),
+  ],
+  pot: [
+    N({ wave: 'noise', f0: 3400, f1: 500, dur: 0.16, vol: 0.34, lp: 5200 }),
+    N({ wave: 'tri', f0: 720, f1: 380, dur: 0.09, vol: 0.2 }),
+  ],
   cut: [N({ wave: 'noise', f0: 5200, f1: 2400, dur: 0.07, vol: 0.2, lp: 7000 })],
 };
 
@@ -183,7 +273,7 @@ export function ksPluck(freq: number, sr: number, dur: number, bright: number, s
   return out;
 }
 
-export type DrumKind = 'dum' | 'tak' | 'jingle' | 'kick' | 'snare' | 'hat' | 'tom';
+export type DrumKind = 'dum' | 'tak' | 'jingle' | 'kick' | 'snare' | 'hat' | 'tom' | 'crash' | 'clap';
 
 /** Дойра (dum, tak, бубенцы) и электронные барабаны для неонового города и боссов. */
 export function drum(kind: DrumKind, sr: number): Float32Array {
@@ -256,6 +346,38 @@ export function drum(kind: DrumKind, sr: number): Float32Array {
         ph += (62 + 40 * Math.exp(-t * 18)) / sr;
         lp += (rnd() - lp) * 0.08;
         o[i] = (Math.sin(ph * Math.PI * 2) * Math.exp(-t * 4.5) + lp * 0.6 * Math.exp(-t * 25)) * 0.95;
+      }
+      return o;
+    }
+    case 'crash': {
+      // тарелка: яркий шум с металлическим звоном и долгим хвостом
+      const o = mk(1.6);
+      let prev = 0;
+      let p1 = 0;
+      let p2 = 0;
+      for (let i = 0; i < o.length; i++) {
+        const t = i / sr;
+        const n = rnd();
+        const hp = n - prev;
+        prev = n;
+        p1 += 5270 / sr;
+        p2 += 7930 / sr;
+        const ring = Math.sign(Math.sin(p1 * Math.PI * 2)) * Math.sign(Math.sin(p2 * Math.PI * 2));
+        o[i] = (hp * 0.5 + ring * 0.08) * (Math.exp(-t * 2.6) * 0.8 + Math.exp(-t * 30) * 0.5);
+      }
+      return o;
+    }
+    case 'clap': {
+      // хлопок: три коротких всплеска и хвост
+      const o = mk(0.25);
+      let lp = 0;
+      for (let i = 0; i < o.length; i++) {
+        const t = i / sr;
+        const n = rnd();
+        lp += (n - lp) * 0.35;
+        const bp = n - lp;
+        const burst = [0, 0.011, 0.022].reduce((a, d) => a + (t >= d ? Math.exp(-(t - d) * 180) : 0), 0);
+        o[i] = bp * (burst * 0.6 + Math.exp(-t * 16) * 0.45);
       }
       return o;
     }

@@ -2,7 +2,8 @@
 import type { SoundApi } from './sound';
 import { renderSfx, SFX } from './synth';
 import { buildSong, type Layer, type NoteEv, type Song } from './music';
-import { makeImpulse, PAN, Voices } from './voices';
+import { makeImpulse, makeInsert, PAN, Voices } from './voices';
+import { loudness, RECIPES, renderRecipe, surfaceOf, type Surface } from './sfxlib';
 
 interface Playing {
   /** Запрошенный трек (зона); играть может его пара из цепочки `next`. */
@@ -12,6 +13,8 @@ interface Playing {
   layers: Record<Layer, GainNode>;
   /** Панорама по инструментам внутри слоя. */
   outs: Map<string, AudioNode>;
+  /** Сайдчейн: спокойный слой приседает от бочки стража. */
+  duck: GainNode;
   send: GainNode;
   rev: GainNode;
   step: number;
@@ -29,6 +32,19 @@ export class WebAudioSound implements SoundApi {
   private reverb!: ConvolverNode;
   private voices!: Voices;
   private sfxCache = new Map<string, AudioBuffer>();
+  /** Вариации синтезированных звуков: имя (или имя:поверхность) → буферы. */
+  private variants = new Map<string, AudioBuffer[]>();
+  private lastVariant = new Map<string, number>();
+  private warmQueue: [string, Surface][] = [];
+  private warming = false;
+  private surf: Surface = 'brick';
+  private zoneId = 'city';
+  private indoor = false;
+  private under = false;
+  private sfxRoom!: ConvolverNode;
+  private sfxRoomSend!: GainNode;
+  private sfxTone!: BiquadFilterNode;
+  private musicDuck!: GainNode;
   private playing: Playing | null = null;
   private want: string | null = null;
   analyser: AnalyserNode | null = null;
@@ -58,9 +74,20 @@ export class WebAudioSound implements SoundApi {
       this.tone = c.createBiquadFilter();
       this.tone.type = 'lowpass';
       this.tone.frequency.value = 18000;
-      this.musicBus.connect(this.tone).connect(this.master);
+      this.musicDuck = c.createGain();
+      this.musicBus.connect(this.musicDuck).connect(this.tone).connect(this.master);
+      // звуки: глушение под водой и эхо комнаты (короткая свёртка, доля по зоне)
       this.sfxBus = c.createGain();
-      this.sfxBus.connect(this.master);
+      this.sfxTone = c.createBiquadFilter();
+      this.sfxTone.type = 'lowpass';
+      this.sfxTone.frequency.value = 20000;
+      this.sfxBus.connect(this.sfxTone).connect(this.master);
+      this.sfxRoom = c.createConvolver();
+      setTimeout(() => (this.sfxRoom.buffer = makeImpulse(c, 1.3)), 60);
+      this.sfxRoomSend = c.createGain();
+      this.sfxBus.connect(this.sfxRoomSend).connect(this.sfxRoom).connect(this.sfxTone);
+      this.applyRoom();
+      this.queueWarm();
       this.delay = c.createDelay(1);
       this.feedback = c.createGain();
       this.feedback.gain.value = 0.35;
@@ -68,8 +95,9 @@ export class WebAudioSound implements SoundApi {
       wet.gain.value = 0.5;
       this.delay.connect(this.feedback).connect(this.delay);
       this.delay.connect(wet).connect(this.musicBus);
+      // буферы свёрток ставлю отдельными задачами: подготовка импульса в Chrome не мгновенная
       this.reverb = c.createConvolver();
-      this.reverb.buffer = makeImpulse(c, 2.6);
+      setTimeout(() => (this.reverb.buffer = makeImpulse(c, 2.6)), 0);
       this.reverb.connect(this.musicBus);
       this.voices = new Voices(c);
       this.applyVolumes();
@@ -122,15 +150,139 @@ export class WebAudioSound implements SoundApi {
     const last = this.lastSfx.get(name) ?? -1;
     if (now - last < 0.03) return;
     this.lastSfx.set(name, now);
-    const b = this.sfxBuffer(name);
+    const b = this.pickVariant(name) ?? this.sfxBuffer(name);
     if (!b) return;
     const src = c.createBufferSource();
     src.buffer = b;
-    src.playbackRate.value = pitch * (1 + (Math.random() - 0.5) * 0.06);
+    // вариация уже разная — высоту трогаем совсем чуть-чуть
+    src.playbackRate.value = pitch * (1 + (Math.random() - 0.5) * (RECIPES[name] ? 0.03 : 0.06));
     const g = c.createGain();
-    g.gain.value = vol;
-    src.connect(g).connect(this.sfxBus);
+    g.gain.value = vol * (RECIPES[name] ? 1 + (Math.random() - 0.5) * 0.12 : 1);
+    src.connect(g);
+    if (typeof c.createStereoPanner === 'function') {
+      const sp = c.createStereoPanner();
+      sp.pan.value = (Math.random() - 0.5) * 0.16;
+      g.connect(sp).connect(this.sfxBus);
+    } else g.connect(this.sfxBus);
     src.start();
+    const duck = DUCK[name];
+    if (duck) this.duckMusic(duck[0], duck[1]);
+  }
+
+  /** Музыка коротко «приседает», чтобы важный звук прозвучал. */
+  private duckMusic(depth: number, sec: number): void {
+    const t = this.ctx!.currentTime;
+    const p = this.musicDuck.gain;
+    p.cancelScheduledValues(t);
+    p.setValueAtTime(p.value, t);
+    p.linearRampToValueAtTime(1 - depth, t + 0.03);
+    p.setValueAtTime(1 - depth, t + sec * 0.4);
+    p.linearRampToValueAtTime(1, t + sec);
+  }
+
+  /** Вариация синтезированного звука, не та же, что в прошлый раз. */
+  private pickVariant(name: string): AudioBuffer | null {
+    const rec = RECIPES[name];
+    if (!rec) return null;
+    const key = rec.surface ? name + ':' + this.surf : name;
+    let arr = this.variants.get(key);
+    if (!arr || arr.length === 0) {
+      this.renderVariant(name, this.surf);
+      arr = this.variants.get(key)!;
+    }
+    let i = Math.floor(Math.random() * arr.length);
+    if (arr.length > 1 && i === this.lastVariant.get(key)) i = (i + 1) % arr.length;
+    this.lastVariant.set(key, i);
+    return arr[i]!;
+  }
+
+  /** Дорендерить следующую вариацию звука (если их ещё не хватает). */
+  private renderVariant(name: string, surf: Surface): void {
+    const c = this.ctx!;
+    const rec = RECIPES[name]!;
+    const key = rec.surface ? name + ':' + surf : name;
+    const arr = this.variants.get(key) ?? [];
+    if (arr.length >= rec.variants) return;
+    const legacy = SFX[name] ? loudness(renderSfx(SFX[name]!, c.sampleRate), c.sampleRate) : 0.08;
+    const d = renderRecipe(name, c.sampleRate, arr.length, surf, legacy);
+    if (!d) return;
+    const b = c.createBuffer(1, d.length, c.sampleRate);
+    b.copyToChannel(d as Float32Array<ArrayBuffer>, 0);
+    arr.push(b);
+    this.variants.set(key, arr);
+  }
+
+  /** Прогрев вариаций в простое: по одной за раз, частые звуки первыми. */
+  private queueWarm(): void {
+    const names = Object.keys(RECIPES).sort((a, b) => RECIPES[b]!.variants - RECIPES[a]!.variants);
+    for (const n of names) for (let v = 0; v < RECIPES[n]!.variants; v++) this.warmQueue.push([n, this.surf]);
+    this.pumpWarm();
+  }
+
+  private pumpWarm(): void {
+    if (this.warming) return;
+    this.warming = true;
+    type Deadline = { timeRemaining(): number; didTimeout: boolean };
+    const ric = (
+      window as unknown as {
+        requestIdleCallback?: (cb: (d: Deadline) => void, o?: { timeout: number }) => number;
+      }
+    ).requestIdleCallback;
+    const idle = (cb: (d: Deadline | null) => void, timeout: number): void => {
+      if (ric) ric.call(window, cb, { timeout });
+      else setTimeout(() => cb(null), 30);
+    };
+    let waitHeavy = 0;
+    const step = (d: Deadline | null): void => {
+      const job = this.warmQueue[0];
+      if (!job || !this.ctx) {
+        this.warming = false;
+        return;
+      }
+      // долгие звуки — только когда у браузера правда есть время (или ждём уже долго)
+      if (HEAVY.has(job[0]) && d && !d.didTimeout && d.timeRemaining() < 22 && waitHeavy++ < 40) {
+        idle(step, 3000);
+        return;
+      }
+      waitHeavy = 0;
+      this.warmQueue.shift();
+      this.renderVariant(job[0], job[1]);
+      idle(step, 600);
+    };
+    idle(step, 600);
+  }
+
+  env(zone: string, material: string, indoor: boolean): void {
+    const surf = surfaceOf(zone, material);
+    const changed = surf !== this.surf;
+    this.zoneId = zone;
+    this.indoor = indoor;
+    this.surf = surf;
+    if (!this.ctx) return;
+    this.applyRoom();
+    if (changed) {
+      // шаги новой поверхности — вперёд очереди
+      const jobs: [string, Surface][] = [];
+      for (const [n, rec] of Object.entries(RECIPES))
+        if (rec.surface) for (let v = 0; v < rec.variants; v++) jobs.push([n, surf]);
+      this.warmQueue.unshift(...jobs);
+      this.pumpWarm();
+    }
+  }
+
+  underwater(on: boolean): void {
+    if (on === this.under) return;
+    this.under = on;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.sfxTone.frequency.setTargetAtTime(on ? 900 : 20000, t, 0.08);
+    this.applyLevel(false);
+  }
+
+  /** Доля эха комнаты: пещеры и руины гулкие, горы и тугаи открытые. */
+  private applyRoom(): void {
+    const send = this.indoor ? 0.16 : (ROOM[this.zoneId] ?? 0.1);
+    this.sfxRoomSend.gain.setTargetAtTime(send, this.ctx!.currentTime, 0.2);
   }
 
   voice(seed: number, pitch: number): void {
@@ -184,12 +336,16 @@ export class WebAudioSound implements SoundApi {
       g.connect(bus);
       return g;
     };
-    const layers = { calm: mk(), action: mk(), lead: mk() };
+    const duck = c.createGain();
+    duck.connect(bus);
+    const calm = c.createGain();
+    calm.connect(duck);
+    const layers = { calm, action: mk(), lead: mk() };
     const send = c.createGain();
     send.connect(this.delay);
     const rev = c.createGain();
     bus.connect(rev).connect(this.reverb);
-    this.playing = { name, song, bus, layers, outs: new Map(), send, rev, step: 0, next: t + 0.15 };
+    this.playing = { name, song, bus, layers, outs: new Map(), duck, send, rev, step: 0, next: t + 0.15 };
     this.applySong(this.playing, t);
     this.applyLevel(true);
   }
@@ -220,7 +376,8 @@ export class WebAudioSound implements SoundApi {
     p.layers.action.gain.setTargetAtTime(action, t, tc);
     p.layers.lead.gain.setTargetAtTime(lead, t, tc);
     // в чайхане музыка «за стеной»: глуше
-    this.tone.frequency.setTargetAtTime(v < 0 ? 1400 : 18000, t, 0.4);
+    // под водой музыка тоже глохнет
+    this.tone.frequency.setTargetAtTime(v < 0 ? 1400 : this.under ? 700 : 18000, t, this.under ? 0.12 : 0.4);
   }
 
   private schedule(): void {
@@ -247,21 +404,72 @@ export class WebAudioSound implements SoundApi {
   }
 
   private note(p: Playing, e: NoteEv, t: number, stepDur: number): void {
-    const key = e.layer + e.inst;
+    const key = e.layer + e.inst + (p.song.drive ? '!' : '');
     let out = p.outs.get(key);
     if (!out) {
-      const layer = p.layers[e.layer];
-      const pan = PAN[e.inst] ?? 0;
-      if (pan !== 0 && typeof this.ctx!.createStereoPanner === 'function') {
-        const sp = this.ctx!.createStereoPanner();
-        sp.pan.value = pan;
-        sp.connect(layer);
-        out = sp;
-      } else out = layer;
+      out = routeInst(this.ctx!, e, p.layers[e.layer], p.song.drive);
       p.outs.set(key, out);
     }
+    if (e.inst === 'kick' && p.song.drive) pump(p.duck, t);
     this.voices.play(e, t, stepDur, out, p.send);
   }
+}
+
+/** Долгие в рендере звуки (≥ 8 мс): прогреваются только в настоящем простое. */
+const HEAVY = new Set([
+  'die',
+  'ability',
+  'upgrade',
+  'save',
+  'healed',
+  'focus',
+  'secret',
+  'chest',
+  'djump',
+  'kill',
+]);
+
+/** Сильные звуки, под которые музыка приседает: глубина, длительность. */
+const DUCK: Record<string, [number, number]> = {
+  hurt: [0.45, 0.7],
+  die: [0.7, 2.2],
+  ability: [0.55, 2.5],
+  upgrade: [0.4, 1.6],
+  secret: [0.3, 1.2],
+  kill: [0.15, 0.4],
+};
+
+/** Эхо комнат по зонам (доля посыла в короткую свёртку). */
+const ROOM: Record<string, number> = {
+  city: 0.1,
+  varzob: 0.14,
+  lake: 0.12,
+  ruins: 0.22,
+  caves: 0.34,
+  pamir: 0.07,
+  hisor: 0.2,
+  tugai: 0.06,
+  asht: 0.06,
+};
+
+/** Вход инструмента: цепочка эффектов (у стража) и/или панорама, дальше — слой. */
+function routeInst(c: BaseAudioContext, e: NoteEv, layer: AudioNode, drive: boolean): AudioNode {
+  const pan = PAN[e.inst] ?? 0;
+  let dest = layer;
+  if (pan !== 0 && typeof c.createStereoPanner === 'function') {
+    const sp = c.createStereoPanner();
+    sp.pan.value = pan;
+    sp.connect(layer);
+    dest = sp;
+  }
+  return (drive && makeInsert(c, e.inst, dest)) || dest;
+}
+
+/** Сайдчейн: короткое «приседание» под удар бочки, к следующему удару уже восстановилось. */
+function pump(g: GainNode, t: number): void {
+  g.gain.setValueAtTime(1, t);
+  g.gain.linearRampToValueAtTime(0.45, t + 0.008);
+  g.gain.linearRampToValueAtTime(1, t + 0.09);
 }
 
 /** Уровень сигнала на выходе (для тестов и отладки). */
@@ -308,6 +516,8 @@ export async function renderSong(id: string, sec: number, solo?: string[]): Prom
   send.connect(delay).connect(fb).connect(delay);
   delay.connect(wet).connect(bus);
   const outs = new Map<string, AudioNode>();
+  const duck = c.createGain();
+  duck.connect(bus);
   let song = first;
   let step = 0;
   let t = 0.05;
@@ -319,14 +529,13 @@ export async function renderSong(id: string, sec: number, solo?: string[]): Prom
     const sd = 60 / song.bpm / 4;
     for (const e of song.byStep[step]!) {
       if (solo && !solo.includes(e.inst)) continue;
-      let out = outs.get(e.inst);
+      const key = e.inst + (e.layer === 'calm' ? 'c' : '') + (song.drive ? '!' : '');
+      let out = outs.get(key);
       if (!out) {
-        const sp = c.createStereoPanner();
-        sp.pan.value = PAN[e.inst] ?? 0;
-        sp.connect(bus);
-        outs.set(e.inst, sp);
-        out = sp;
+        out = routeInst(c, e, e.layer === 'calm' ? duck : bus, song.drive);
+        outs.set(key, out);
       }
+      if (e.inst === 'kick' && song.drive) pump(duck, t);
       voices.play(e, t, sd, out, send);
     }
     step++;

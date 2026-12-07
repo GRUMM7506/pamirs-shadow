@@ -6,7 +6,7 @@
 import { drum, ksPluck, midiToFreq, type DrumKind } from './synth';
 import type { Inst, NoteEv } from './music';
 
-export const DRUMS = new Set<Inst>(['dum', 'tak', 'jingle', 'kick', 'snare', 'hat', 'tom']);
+export const DRUMS = new Set<Inst>(['dum', 'tak', 'jingle', 'kick', 'snare', 'hat', 'tom', 'crash', 'clap']);
 
 /** Стерео-расстановка инструментов: струны слева, сантур и колокольчики справа. */
 export const PAN: Partial<Record<Inst, number>> = {
@@ -23,10 +23,69 @@ export const PAN: Partial<Record<Inst, number>> = {
   hat: 0.3,
   snare: -0.05,
   tom: -0.1,
+  crash: 0.25,
+  clap: -0.1,
+  brass: -0.15,
 };
 
 /** Что уходит в эхо. */
 const ECHO = new Set<Inst>(['rubab', 'dutar', 'santur', 'arp', 'bell', 'nay']);
+
+/** Кривая перегруза (мягкое насыщение tanh). */
+function driveCurve(k: number): Float32Array<ArrayBuffer> {
+  const n = 1024;
+  const c = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    c[i] = Math.tanh(x * k) / Math.tanh(k);
+  }
+  return c;
+}
+
+/**
+ * Общая цепочка эффектов инструмента (одна на песню, а не на ноту): у риффа — перегруз,
+ * срез верхов и «двойная запись» по краям стерео; у баса стража — лёгкое насыщение.
+ * Возвращает вход цепочки или null, если инструменту она не нужна.
+ */
+export function makeInsert(c: BaseAudioContext, inst: Inst, out: AudioNode): AudioNode | null {
+  if (inst === 'riff') {
+    const pre = c.createBiquadFilter();
+    pre.type = 'highpass';
+    pre.frequency.value = 90;
+    const sh = c.createWaveShaper();
+    sh.curve = driveCurve(9);
+    sh.oversample = '2x';
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 3600;
+    lp.Q.value = 0.8;
+    const mid = c.createBiquadFilter();
+    mid.type = 'peaking';
+    mid.frequency.value = 450;
+    mid.gain.value = -5;
+    const lvl = c.createGain();
+    lvl.gain.value = 0.075;
+    pre.connect(sh).connect(lp).connect(mid).connect(lvl);
+    const panL = c.createStereoPanner();
+    panL.pan.value = -0.7;
+    const panR = c.createStereoPanner();
+    panR.pan.value = 0.7;
+    const haas = c.createDelay(0.05);
+    haas.delayTime.value = 0.013;
+    lvl.connect(panL).connect(out);
+    lvl.connect(haas).connect(panR).connect(out);
+    return pre;
+  }
+  if (inst === 'bass') {
+    const sh = c.createWaveShaper();
+    sh.curve = driveCurve(2.5);
+    const lvl = c.createGain();
+    lvl.gain.value = 0.55;
+    sh.connect(lvl).connect(out);
+    return sh;
+  }
+  return null;
+}
 
 /** Импульс реверберации: шум с экспоненциальным хвостом, который со временем темнеет. */
 export function makeImpulse(c: BaseAudioContext, sec: number): AudioBuffer {
@@ -135,7 +194,16 @@ export class Voices {
       return;
     }
     const f = midiToFreq(e.midi);
-    const tail = e.inst === 'drone' ? 3 : e.inst === 'choir' ? 1.2 : e.inst === 'bell' ? 2.3 : 0.4;
+    const tail =
+      e.inst === 'drone'
+        ? 3
+        : e.inst === 'choir'
+          ? 1.2
+          : e.inst === 'bell'
+            ? 2.3
+            : e.inst === 'riser'
+              ? 0.1
+              : 0.4;
     const end = t + dur + tail;
     const osc = (type: OscillatorType, freq: number, detune = 0): OscillatorNode => {
       const o = c.createOscillator();
@@ -338,6 +406,56 @@ export class Voices {
         g.gain.linearRampToValueAtTime(peak, t + Math.min(2.5, dur * 0.3));
         g.gain.setValueAtTime(peak, t + dur);
         g.gain.linearRampToValueAtTime(0, t + dur + 2.8);
+        break;
+      }
+      case 'riff': {
+        // струна под перегруз: пила и квадрат; заглушённые ноты — короче и темнее
+        const muted = e.len === 1 && e.vel < 0.7;
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(muted ? 1400 : 4200, t);
+        lp.frequency.exponentialRampToValueAtTime(muted ? 500 : 1800, t + Math.max(0.06, dur));
+        osc('sawtooth', f, -6).connect(lp);
+        osc('square', f, 6).connect(lp);
+        lp.connect(g);
+        const len = muted ? Math.min(dur, 0.09) : dur;
+        g.gain.setValueAtTime(e.vel, t);
+        g.gain.exponentialRampToValueAtTime(e.vel * 0.5, t + len * 0.9 + 0.01);
+        g.gain.linearRampToValueAtTime(0, t + len + 0.04);
+        break;
+      }
+      case 'brass': {
+        // медь: три пилы, фильтр раскрывается на атаке
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.Q.value = 2;
+        lp.frequency.setValueAtTime(500, t);
+        lp.frequency.linearRampToValueAtTime(3200, t + 0.04);
+        lp.frequency.exponentialRampToValueAtTime(1100, t + Math.max(0.1, dur));
+        for (const d of [-9, 0, 9]) osc('sawtooth', f, d).connect(lp);
+        lp.connect(g);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(e.vel * 0.075, t + 0.015);
+        g.gain.setValueAtTime(e.vel * 0.075, t + dur * 0.6);
+        g.gain.linearRampToValueAtTime(0, t + dur + 0.12);
+        break;
+      }
+      case 'riser': {
+        // нарастание: шум, полоса фильтра едет вверх, громкость растёт к следующей части
+        const src = c.createBufferSource();
+        src.buffer = this.noise();
+        src.loop = true;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 2.5;
+        bp.frequency.setValueAtTime(350, t);
+        bp.frequency.exponentialRampToValueAtTime(7000, t + dur);
+        src.connect(bp).connect(g);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(e.vel * 0.22, t + dur);
+        g.gain.linearRampToValueAtTime(0, t + dur + 0.05);
+        src.start(t, Math.random());
+        src.stop(end);
         break;
       }
       case 'arp': {
