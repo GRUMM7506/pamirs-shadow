@@ -1114,6 +1114,33 @@ const SHOTS: Shot[] = [
   barFill('boss_bar_fill_phone', true, 14),
   barFill('boss_bar_full_phone', true, 60),
   { ...intro('boss_intro_phone', 'h_throne', 110), phone: true, run: async (p) => (await touchOn(p), await intro('', 'h_throne', 110).run(p)) },
+  // гибель по шагам: начало, середина, перед вспышкой, карточка победы поверх следов
+  ...(
+    [
+      ['serpent', 'c_boss'],
+      ['dev', 'v_bridge'],
+      ['nahang', 'l_deep'],
+      ['bronze', 'r_boss'],
+      ['dark', 'k_boss'],
+      ['leopard', 'p_peak'],
+      ['shadow', 'h_throne'],
+    ] as const
+  ).flatMap(([b, room]) => [30, 70, 104, 150].map((n) => attack(`boss_${b}_die${String(n).padStart(3, '0')}`, room, 0, n, DIE + (b === 'shadow' ? ' b.rise = 1; b.phase = 3;' : '')))),
+  // первые кадры карточки «Победа»: не спорит ли она с хвостом эффектов гибели
+  ...([['serpent', 'c_boss'], ['dev', 'v_bridge'], ['nahang', 'l_deep'], ['bronze', 'r_boss'], ['dark', 'k_boss'], ['leopard', 'p_peak']] as const).map(([b, room]) =>
+    attack(`boss_${b}_won`, room, 0, 34, DIE + " for (let i = 0; i < 900 && !p.victory; i++) st('', 1);")),
+  // последние кадры замаха (windup ≈ 2): виден ли «вот сейчас» до удара
+  ...([
+    ['serpent', 'c_boss', [1, 5]],
+    ['dev', 'v_bridge', [1, 2, 3, 5]],
+    ['nahang', 'l_deep', [1, 2, 4]],
+    ['bronze', 'r_boss', [1, 2, 3, 4]],
+    ['dark', 'k_boss', [1, 2, 3, 4]],
+    ['leopard', 'p_peak', [1, 2, 3, 5]],
+    ['shadow', 'h_throne', [1, 2, 3, 6, 7]],
+  ] as const).flatMap(([b, room, states]) =>
+    states.map((s) => attack(`boss_${b}_cue${s}`, room, 0, 0, (b === 'shadow' ? 'b.rise = 1;' + (s === 6 ? ' ' + P3 + ' b.phase = 3;' : '') : '') +
+      ` b.setState(${s}); b.tell(30); for (let i = 0; i < 40 && b.windup > 2; i++) st('', 1);`))),
 ];
 
 /** Полоса стража наливается после интро: кадры гоняются с отрисовкой каждого, как в игре. */
