@@ -19,6 +19,8 @@ interface Shot {
   name: string;
   query?: string;
   run: (page: Page) => Promise<void>;
+  /** Телефон в ландшафте (844×390, тач): кнопки на экране. */
+  phone?: boolean;
 }
 
 const wait = (page: Page, ms: number): Promise<void> => page.waitForTimeout(ms);
@@ -344,7 +346,49 @@ const SHOTS: Shot[] = [
   { name: '103_transfer_warn', query: '', run: async (p) => (await p.evaluate("(async () => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); const tr = await import('/src/game/transfer.ts'); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'c_market', time: 60 * 60 * 9, visited: rooms(3) })); const b = tr.collectBundle(); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'r_court', time: 60 * 60 * 171, visited: rooms(17), abilities: ['dash', 'wall', 'hook'], bosses: ['serpent', 'dev'], maxHp: 7 })); window.__b = b; __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.mainPick('Перенос прогресса'); t.transfer.offer(window.__b); })()"), wait(p, 500)) },
   { name: '104_transfer_copy_fallback', query: '', run: async (p) => (await p.evaluate("(() => { const mk = (o) => JSON.stringify({ version: 3, ...o }); const rooms = (n) => ['c_start','c_alley','c_market','c_roof','c_sewer','c_depot','c_antenna','v_pass','v_gorge','v_eagle','v_camp','l_shore','l_reeds','l_village','l_ruinsub','r_court','r_market'].slice(0, n); localStorage.setItem('pamir_shadow_slot_0', mk({ room: 'l_shore', time: 60 * 60 * 95, visited: rooms(17), abilities: ['dash', 'wall'] })); __dev.open('title'); })()"), await wait(p, 300), await p.evaluate("__game.scene.mainPick('Перенос прогресса')"), await wait(p, 300), await p.evaluate("(() => { const tr = __game.scene.transfer; tr.openField('show', tr.link); })()"), wait(p, 500)) },
   { name: '21_achievements', query: '', run: async (p) => (await dev(p, (d) => d.open('achievements')), wait(p, 500)) },
+  // ── HUD, подсказки и подписи: обычные и худшие случаи, ПК и телефон ──
+  { name: 'hud_01_status', query: 'room=c_roof&ab=all&diff=hardcore', run: hudStatus },
+  { name: 'hud_02_worst_pc', query: 'room=c_boss&ab=all', run: worstCase },
+  { name: 'hud_03_worst_phone', query: 'room=c_boss&ab=all', phone: true, run: worstCase },
+  { name: 'hud_04_phone_roam', query: 'room=l_village&ab=all', phone: true, run: async (p) => (await touchOn(p), await p.evaluate(`(async () => { const { Sign } = await import('/src/game/entities/items.ts'); __dev.tp('l_village', 9, 10); const p = __dev.play(); p.ents.push(new Sign(12, 9, 'Чайхана за мостом. Чай горячий, лепёшки ещё горячее.', false)); p.save.flags['q:bread'] = 1; p.save.flags['qt:bread'] = p.save.time + 60 * 74; p.questNote = { head: 'Новое поручение', name: 'Пока горячие', t: 0, color: '#9ae8ff' }; p.toastMsg('Лепёшки горячие! Бегом в руины, на согдийский рынок.', '#ffb05a'); })()`), wait(p, 1100)) },
+  { name: 'hud_05_phone_dialog', query: 'room=c_teahouse', phone: true, run: async (p) => (await touchOn(p), await dev(p, (d) => d.open('npc:bobo')), wait(p, 2500)) },
+  { name: 'hud_06_phone_bigui', query: 'room=c_roof&ab=all', phone: true, run: async (p) => (await touchOn(p), await p.evaluate("(() => { const p = __dev.play(); p.banner = null; __game.settings.uiScale = 1.5; __game.settings.speedrunTimer = true; p.save.maxHp = 12; p.hp = 9; p.save.coins = 377; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()"), wait(p, 600)) },
+  { name: 'hud_07_phone_boss', query: 'room=c_boss&ab=all', phone: true, run: async (p) => (await touchOn(p), await dev(p, (d) => d.tp('c_boss', 20, 14)), wait(p, 5000)) },
+  { name: 'hud_08_phone_sign_edge', query: 'room=a_orchard&ab=all', phone: true, run: async (p) => (await touchOn(p), await p.evaluate("(() => { __dev.tp('a_orchard', 5, 14); __dev.play().banner = null; })()"), wait(p, 1200)) },
+  { name: 'hud_09_banner_hint_ach', query: 'room=l_village&ab=all', run: async (p) => (await p.evaluate("(() => { const p = __dev.play(); p.toastMsg('★ Достижение: Богач с базара', '#ffd46b'); })()"), await wait(p, 120), await p.evaluate("(() => { const p = __dev.play(); p.toastMsg('Держи Вниз на настиле — спрыгнешь. Держи Пробел дольше — прыгнешь выше.', '#9ae8ff'); })()"), wait(p, 500)) },
+  { name: 'hud_10_dialog_pc', query: 'room=v_camp', run: async (p) => (await dev(p, (d) => d.open('npc:bobo')), wait(p, 2500)) },
 ];
+
+/** Включить тач-кнопки, как будто игрок коснулся экрана. */
+async function touchOn(p: Page): Promise<void> {
+  await p.evaluate(() => {
+    const w = window as unknown as { __touch: { active: boolean }; __game: { input: { device: string } } };
+    w.__touch.active = true;
+    w.__game.input.device = 'touch';
+  });
+}
+
+/** Блок здоровья: хардкор, часть света, монеты прибывают, лепёшки остывают, одно сердце только что разбилось. */
+async function hudStatus(p: Page): Promise<void> {
+  await p.evaluate("(() => { const p = __dev.play(); p.banner = null; p.save.maxHp = 7; p.hp = 4; p.light = 1.5; p.save.coins = 120; p.save.flags['q:bread'] = 1; p.save.flags['qt:bread'] = p.save.time + 60 * 15; })()");
+  await wait(p, 200);
+  await p.evaluate('(() => { const p = __dev.play(); p.save.coins += 37; p.hp = 3; })()');
+  await wait(p, 150);
+}
+
+/** Худший случай: бой со стражем, подсказка, достижение, табличка, «↑ Действие», таймер поручения. */
+async function worstCase(p: Page): Promise<void> {
+  if (p.viewportSize()!.width < 900) await touchOn(p);
+  await dev(p, (d) => d.tp('c_boss', 20, 14));
+  await wait(p, 4200);
+  await p.evaluate(`(async () => { const { Sign } = await import('/src/game/entities/items.ts'); const p = __dev.play(); const tx = Math.floor(p.player.cx / 16);
+    p.ents.push(new Sign(tx + 1, Math.floor(p.player.bottom / 16) - 1, 'Вывески не кормить. Особенно с зубами.', false));
+    p.save.flags['q:bread'] = 1; p.save.flags['qt:bread'] = p.save.time + 60 * 15; p.hp = 2;
+    p.toastMsg('★ Достижение: Быстрее такси', '#ffd46b'); })()`);
+  await wait(p, 120);
+  await p.evaluate("(() => { const p = __dev.play(); p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()");
+  await wait(p, 500);
+}
 
 /** Сцена «бой со стражем вне песни»: войти с нужной стороны, разбудить, включить приём. */
 function duel(name: string, room: string, tx: number, ty: number, walk: string, state: number, frames: number): Shot {
@@ -387,13 +431,17 @@ const { server, url } = await startServer();
 const browser = await launch();
 try {
   const page = await newPage(browser);
+  let phone: Page | null = null;
   for (const s of SHOTS) {
-    if (filter && !s.name.includes(filter)) continue;
-    await page.goto(url + (s.query ? '?' + s.query : ''));
-    await page.evaluate(() => localStorage.clear());
-    await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, { timeout: 30000 });
-    await s.run(page);
-    await page.locator('#game').screenshot({ path: `shots/${s.name}.png` });
+    // фильтр: подстрока или несколько через запятую («05,13,hud_»)
+    if (filter && !filter.split(',').some((f) => s.name.includes(f))) continue;
+    if (s.phone && !phone) phone = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })).newPage();
+    const pg = s.phone ? phone! : page;
+    await pg.goto(url + (s.query ? '?' + s.query : ''));
+    await pg.evaluate(() => localStorage.clear());
+    await pg.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev, null, { timeout: 30000 });
+    await s.run(pg);
+    await pg.locator('#game').screenshot({ path: `shots/${s.name}.png` });
     console.log('saved', s.name);
   }
 } finally {

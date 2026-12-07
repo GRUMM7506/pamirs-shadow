@@ -13,14 +13,15 @@ export interface ToastFit {
 
 /**
  * Куда положить всплывающую подсказку: в верхнюю строку между сердцами (`left`) и мини-картой (`right`).
- * Длинный текст переносится, строки выравниваются по длине. Если между ними тесно — строкой ниже, во всю ширину.
+ * Длинный текст переносится, строки выравниваются по длине. Если между ними тесно — ниже (`below`:
+ * под блоком здоровья, мини-картой и секундомером), во всю ширину. `top` — верх полосы (ниже, если наверху полоса стража).
  */
-export function fitToast(text: string, left: number, right: number): ToastFit {
-  let y = 12;
+export function fitToast(text: string, left: number, right: number, top = 12, below = 58): ToastFit {
+  let y = top;
   if (right - left < 170) {
     left = 10;
     right = VIEW_W - 10;
-    y = 58;
+    y = below;
   }
   const maxW = Math.min(300, right - left);
   let lines = wrapText(text, maxW);

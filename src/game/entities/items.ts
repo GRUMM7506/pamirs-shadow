@@ -1,8 +1,9 @@
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
-import { TILE, VIEW_W } from '../../config';
+import { TILE } from '../../config';
 import { animFrame, drawFrame, drawSprite, getAtlas } from '../../gfx/atlas';
 import { rgba } from '../../gfx/canvas';
-import { drawText, textWidth, wrapText } from '../../gfx/font';
+import { textWidth, wrapText } from '../../gfx/font';
+import { promptLabel, signLabel } from '../../ui/labels';
 import { Pix } from '../../gfx/pixels';
 import { PK } from '../../gfx/particles';
 import { sound } from '../../audio/sound';
@@ -16,18 +17,9 @@ export function itemKey(p: Play, x: number, y: number, kind: string): string {
   return `${kind}:${p.def.id}:${x},${y}`;
 }
 
-/** Подпись «↑ Действие» над объектом. */
+/** Подпись «↑ Действие» над объектом: рисует и раскладывает её src/ui/labels.ts. */
 export function prompt(p: Play, x: number, y: number, text: string): void {
-  const label = p.game.input.device === 'touch' ? text : `↑ ${text}`;
-  const w = textWidth(label);
-  // поверх всего и целиком на экране
-  const cx = Math.max(Math.ceil(w / 2) + 6, Math.min(VIEW_W - Math.ceil(w / 2) - 6, Math.round(x)));
-  const cy = Math.max(6, Math.round(y));
-  p.label((ctx) => {
-    ctx.fillStyle = 'rgba(7,4,13,0.7)';
-    ctx.fillRect(Math.round(cx - w / 2 - 3), cy - 2, w + 6, 13);
-    drawText(ctx, label, cx, cy, { align: 'center', color: '#ffe9a8', shadow: null });
-  });
+  promptLabel(p, x, y, text, p.game.input.device === 'touch' ? null : '↑');
 }
 
 /** Стрелка-указатель 7×8, по умолчанию смотрит вниз. */
@@ -546,24 +538,8 @@ export class Sign extends Entity {
       drawArrow(ctx, ax, ay, this.dir);
       ctx.globalAlpha = 1;
     }
-    if (this.show > 0.05) {
-      const show = this.show;
-      const w = this.boxW;
-      const h = this.lines.length * 11 + 6;
-      // текст — поверх стен и темноты, и у края комнаты не уезжает за экран
-      const bx = Math.max(4, Math.min(VIEW_W - w - 4, Math.round(x + 7 - w / 2)));
-      const by = Math.max(4, Math.round(y - h - 6));
-      p.label((c) => {
-        c.globalAlpha = show;
-        c.fillStyle = 'rgba(12,6,22,0.88)';
-        c.fillRect(bx, by, w, h);
-        c.fillStyle = '#c8a040';
-        c.fillRect(bx, by, w, 1);
-        c.fillRect(bx, by + h - 1, w, 1);
-        this.lines.forEach((l, i) => drawText(c, l, bx + 5, by + 3 + i * 11, { color: '#f4ecd8' }));
-        c.globalAlpha = 1;
-      });
-    }
+    // текст — поверх стен и темноты, у края экрана не уезжает за край и уступает место HUD
+    if (this.show > 0.05) signLabel(p, x + 7, y - 6, this.lines, this.boxW, this.show);
   }
 }
 

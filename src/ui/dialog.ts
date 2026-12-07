@@ -1,6 +1,7 @@
 /** Диалоги: окно с портретом, побуквенный вывод, «голос». */
 import { VIEW_H, VIEW_W } from '../config';
-import { drawText, wrapText } from '../gfx/font';
+import { drawText, textWidth, wrapText } from '../gfx/font';
+import { drawCached } from './textcache';
 import { sound } from '../audio/sound';
 import { actionLabel } from '../engine/input';
 import type { Play } from '../game/play';
@@ -25,9 +26,16 @@ export function registerSpeaker(id: string, name: string, color: string, pitch: 
 
 export class DialogModal implements Modal {
   done = false;
+  /** HUD уходит, тач-кнопки прячутся: касание где угодно листает реплики. */
+  readonly quietHud = true;
+  readonly tapAdvance = true;
   i = 0;
   shown = 0;
   t = 0;
+  /** Кадров с начала разговора (появление окна). */
+  age = 0;
+  /** Окно наверху: внизу оно закрыло бы героя и собеседника. Решается один раз на разговор. */
+  private top: boolean | null = null;
   lines: string[][] = [];
   constructor(
     readonly script: Line[],
@@ -37,6 +45,7 @@ export class DialogModal implements Modal {
   }
   update(p: Play): void {
     this.t++;
+    this.age++;
     const total = this.lines[this.i]!.join(' ').length;
     const inp = p.input;
     const adv = inp.pressed('jump') || inp.pressed('attack') || inp.pressed('confirm') || inp.pressed('up');
@@ -63,33 +72,128 @@ export class DialogModal implements Modal {
     if (this.i >= this.script.length) return;
     const line = this.script[this.i]!;
     const sp = SPEAKERS[line.who] ?? { name: line.who, color: UI.text, pitch: 1 };
-    const h = 70;
-    const y = VIEW_H - h - 8;
-    drawFrame(ctx, 8, y, VIEW_W - 16, h);
+    const lines = this.lines[this.i]!;
+    const hero = line.who === 'hero';
+    // где говорящий: герой или тот, с кем он разговаривает
+    const pl = p.player;
+    const other = p.ents.find((e) => (e as unknown as { talking?: boolean }).talking);
+    const camX = p.cam.x;
+    const camY = p.cam.y;
+    const speakX = hero || !other ? pl.x + pl.body.w / 2 - camX : other.x + other.w / 2 - camX;
+    const h = Math.max(60, lines.length * 11 + 24);
+    const w = VIEW_W - 24;
+    const x = 12;
+    if (this.top === null) {
+      const top = Math.min(pl.y, other ? other.y : pl.y) - camY - 14;
+      const bottom = Math.max(pl.y + pl.body.h, other ? other.y + other.h : 0) - camY;
+      this.top = bottom > VIEW_H - h - 18 && top > h + 24;
+    }
+    const k = Math.min(1, this.age / 10);
+    const slide = Math.round((1 - k) * (1 - k) * 8) * (this.top ? -1 : 1);
+    const y = (this.top ? 14 : VIEW_H - h - 10) + slide;
+    const a0 = ctx.globalAlpha;
+    ctx.globalAlpha = k;
+    drawFrame(ctx, x, y, w, h);
+    // хвостик к говорящему: золотые стороны сходятся в точку, кромка окна под ним разомкнута
+    const tx = Math.max(x + 70, Math.min(x + w - 70, Math.round(speakX)));
+    const dir = this.top ? 1 : -1;
+    const edge = this.top ? y + h - 1 : y;
+    ctx.fillStyle = UI.bg;
+    ctx.fillRect(tx - 5, edge, 11, 1);
+    for (let i = 1; i < 6; i++) ctx.fillRect(tx - 5 + i, edge + dir * i, 11 - i * 2, 1);
+    ctx.fillStyle = UI.gold;
+    for (let i = 0; i < 6; i++) {
+      ctx.fillRect(tx - 6 + i, edge + dir * i, 1, 1);
+      ctx.fillRect(tx + 6 - i, edge + dir * i, 1, 1);
+    }
+    ctx.fillRect(tx, edge + dir * 6, 1, 1);
+    // портрет в медальоне: собеседник слева, герой справа
     const portrait = getPortrait(line.who);
+    const pw = 52;
+    const px = hero ? x + w - pw - 9 : x + 9;
+    const py = y + Math.round((h - pw) / 2);
     if (portrait) {
       ctx.fillStyle = '#0a0612';
-      ctx.fillRect(18, y + 11, 50, 50);
-      ctx.drawImage(portrait, 19, y + 12, 48, 48);
-      ctx.strokeStyle = UI.goldD;
-      ctx.strokeRect(17.5, y + 10.5, 51, 51);
+      ctx.fillRect(px, py, pw, pw);
+      ctx.fillStyle = sp.color;
+      ctx.globalAlpha = k * 0.16;
+      ctx.fillRect(px + 2, py + 2, pw - 4, pw - 4);
+      ctx.globalAlpha = k;
+      ctx.drawImage(portrait, px + 2, py + 2, 48, 48);
+      ctx.fillStyle = UI.goldD;
+      ctx.fillRect(px, py, pw, 1);
+      ctx.fillRect(px, py + pw - 1, pw, 1);
+      ctx.fillRect(px, py, 1, pw);
+      ctx.fillRect(px + pw - 1, py, 1, pw);
+      ctx.fillStyle = UI.gold;
+      for (const [cx, cy] of CORNERS) {
+        const qx = px + cx * (pw - 3);
+        const qy = py + cy * (pw - 3);
+        ctx.fillRect(qx, qy + 1, 3, 1);
+        ctx.fillRect(qx + 1, qy, 1, 3);
+      }
     }
-    const tx = portrait ? 80 : 20;
-    drawText(ctx, sp.name, tx, y + 9, { color: sp.color });
+    const tx0 = portrait && !hero ? px + pw + 10 : x + 14;
+    const txR = portrait && hero ? px - 10 : x + w - 14;
+    // имя — на ярлычке, приколотом к верхней кромке
+    const nw = textWidth(sp.name) + 14;
+    const nx = hero && portrait ? txR - nw + 4 : tx0 - 4;
+    const ny = y - 6;
+    ctx.fillStyle = '#140c22';
+    ctx.fillRect(nx, ny, nw, 13);
+    ctx.fillStyle = UI.gold;
+    ctx.fillRect(nx + 1, ny, nw - 2, 1);
+    ctx.fillRect(nx + 1, ny + 12, nw - 2, 1);
+    ctx.fillRect(nx, ny + 1, 1, 11);
+    ctx.fillRect(nx + nw - 1, ny + 1, 1, 11);
+    ctx.fillStyle = UI.red;
+    ctx.fillRect(nx + 2, ny + 2, 1, 1);
+    ctx.fillRect(nx + nw - 3, ny + 2, 1, 1);
+    ctx.fillRect(nx + 2, ny + 10, 1, 1);
+    ctx.fillRect(nx + nw - 3, ny + 10, 1, 1);
+    drawCached(ctx, sp.name, nx + nw / 2, ny + 1, { align: 'center', color: sp.color, shadow: null });
+    // текст печатается по буквам
+    const ty = y + Math.round((h - lines.length * 11) / 2) - 1;
     let left = Math.floor(this.shown);
-    this.lines[this.i]!.forEach((l, k) => {
-      if (left <= 0) return;
-      const part = l.slice(0, left);
+    for (let k2 = 0; k2 < lines.length && left > 0; k2++) {
+      const l = lines[k2]!;
+      if (left >= l.length) drawCached(ctx, l, tx0, ty + k2 * 11, { color: UI.text });
+      else drawText(ctx, l.slice(0, left), tx0, ty + k2 * 11, { color: UI.text });
       left -= l.length + 1;
-      drawText(ctx, part, tx, y + 23 + k * 11, { color: UI.text });
-    });
-    const total = this.lines[this.i]!.join(' ').length;
-    if (this.shown >= total && Math.floor(this.t / 20) % 2 === 0) {
-      drawText(ctx, '▼', VIEW_W - 26, y + h - 18, { color: UI.sel });
     }
-    void p;
+    const total = lines.join(' ').length;
+    // «дальше»: покачивающийся треугольник; на последней реплике — ромб
+    if (this.shown >= total) {
+      const last = this.i === this.script.length - 1;
+      const bob = Math.round(Math.sin(this.t * 0.15) * 1.5);
+      const ix = txR - 2;
+      const iy = y + h - 12;
+      ctx.fillStyle = UI.sel;
+      if (last) {
+        ctx.fillRect(ix - 2, iy - 2, 1, 5);
+        ctx.fillRect(ix - 3, iy - 1, 3, 3);
+        ctx.fillRect(ix - 4, iy, 5, 1);
+      } else for (let r = 0; r < 4; r++) ctx.fillRect(ix - 6 + r, iy - 2 + r + bob, 7 - r * 2, 1);
+    }
+    // страницы разговора: бусины над нижним орнаментом
+    if (this.script.length > 1) {
+      const n = this.script.length;
+      const bx = Math.round((tx0 + txR) / 2 - (n - 1) * 3);
+      for (let i = 0; i < n; i++) {
+        ctx.fillStyle = i === this.i ? UI.sel : i < this.i ? UI.gold : UI.goldD;
+        ctx.fillRect(bx + i * 6, y + h - 10, 2, 2);
+      }
+    }
+    ctx.globalAlpha = a0;
   }
 }
+
+const CORNERS: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [1, 1],
+];
 
 /** Окно новой способности: название, короткая подсказка, кнопка. */
 export function abilityModal(p: Play, a: Ability): Modal {

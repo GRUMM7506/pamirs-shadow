@@ -1,14 +1,19 @@
 /**
  * Тач-управление: плавающий стик слева (появляется там, где коснулся), кнопки справа,
  * пауза и карта сверху. Мультитач по pointerId. Размер, прозрачность и сдвиг — в настройках.
+ *
+ * Вид: полупрозрачные диски с золотой бусиной по кругу и нарисованными кодом значками действий
+ * (стрелка, клинок, двойной шеврон, солнце, молния, сердце). Каждая кнопка печётся один раз
+ * в разрешении экрана; нажатая — залита своим цветом, от неё расходится кольцо.
  */
 import { VIEW_H, VIEW_W } from '../config';
 import { BIT, type Action } from '../engine/input';
 import type { Game } from '../game/game';
-import { drawText } from '../gfx/font';
+import { drawText, textWidth } from '../gfx/font';
+import { makeCanvas } from '../gfx/canvas';
+import { HD } from '../gfx/hd';
 import { hitTap, tapItems, tapPlan } from './taps';
-
-
+import { reserve } from './layout';
 
 interface Btn {
   id: string;
@@ -20,18 +25,230 @@ interface Btn {
   color: string;
 }
 
+// ───────────── значки ─────────────
+
+const ICONS: Record<string, readonly string[]> = {
+  jump: ['.....#.....', '....###....', '...#####...', '..#######..', '.#########.', '....###....', '....###....', '....###....', '...........', '.#########.'],
+  attack: ['.........##', '........###', '.......###.', '......###..', '.....###...', '.#..###....', '..####.....', '...##......', '..#..#.....', '.#.........', '#..........'],
+  dash: ['##...##....', '.##...##...', '..##...##..', '...##...##.', '..##...##..', '.##...##...', '##...##....'],
+  light: ['.....#.....', '.#...#...#.', '..#.....#..', '....###....', '...#####...', '##.#####.##', '...#####...', '....###....', '..#.....#..', '.#...#...#.', '.....#.....'],
+  cast: ['......####.', '.....####..', '....####...', '...####....', '..########.', '.....####..', '....####...', '...###.....', '..##.......', '.#.........'],
+  heal: ['.###...###.', '###########', '#####.#####', '#####.#####', '###.....###', '.####.####.', '..###.###..', '...#####...', '....###....', '.....#.....'],
+  pause: ['##.##', '##.##', '##.##', '##.##', '##.##', '##.##', '##.##'],
+  map: ['#########', '#...#...#', '#.#.#...#', '#...#.#.#', '#...#...#', '#########'],
+  back: ['...##', '..##.', '.##..', '##...', '.##..', '..##.', '...##'],
+};
+
+/** Ярлык кнопки помещается внутрь диска только у крупных кнопок; у мелких — рядом, слева. */
+const INNER_LABEL = new Set(['jump', 'attack', 'dash', 'light']);
+
+const sprites = new Map<string, HTMLCanvasElement>();
+
+/** Испечь кнопку: диск, кромка, бусины, значок, ярлык. Размер — в настоящих пикселях экрана. */
+function bakeButton(b: Btn, pressed: boolean): HTMLCanvasElement {
+  const s = HD.s;
+  const key = `${b.id}|${pressed ? 1 : 0}|${b.r.toFixed(2)}|${s}|${b.color}`;
+  const hit = sprites.get(key);
+  if (hit) return hit;
+  if (sprites.size > 80) sprites.clear();
+  const R = b.r + 3;
+  const size = Math.ceil(R * 2 * s);
+  const cv = makeCanvas(size, size);
+  const c = cv.getContext('2d')!;
+  c.imageSmoothingEnabled = false;
+  c.scale(s, s);
+  const cx = R;
+  const cy = R;
+  // тень под диском
+  c.fillStyle = 'rgba(0,0,0,0.35)';
+  c.beginPath();
+  c.arc(cx, cy + 1, b.r + 1, 0, Math.PI * 2);
+  c.fill();
+  // диск
+  const g = c.createRadialGradient(cx, cy - b.r * 0.4, b.r * 0.1, cx, cy, b.r);
+  if (pressed) {
+    g.addColorStop(0, b.color);
+    g.addColorStop(1, mixDark(b.color));
+  } else {
+    g.addColorStop(0, 'rgba(34,22,52,0.72)');
+    g.addColorStop(1, 'rgba(10,6,20,0.82)');
+  }
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(cx, cy, b.r, 0, Math.PI * 2);
+  c.fill();
+  // кромка
+  c.strokeStyle = b.color;
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(cx, cy, b.r - 0.75, 0, Math.PI * 2);
+  c.stroke();
+  // бусины по кругу, как стежки сюзане
+  const beads = b.r >= 15 ? 12 : 8;
+  c.fillStyle = pressed ? 'rgba(13,7,22,0.55)' : b.color;
+  c.globalAlpha = pressed ? 1 : 0.45;
+  for (let i = 0; i < beads; i++) {
+    const a = (i / beads) * Math.PI * 2 + Math.PI / beads;
+    c.fillRect(Math.round((cx + Math.cos(a) * (b.r - 4)) * s) / s - 0.5, Math.round((cy + Math.sin(a) * (b.r - 4)) * s) / s - 0.5, 1, 1);
+  }
+  c.globalAlpha = 1;
+  // значок
+  const rows = ICONS[b.id];
+  const ink = pressed ? '#0d0716' : b.color;
+  const inner = INNER_LABEL.has(b.id) && b.r >= 15;
+  if (rows) {
+    const q = Math.max(1, Math.round((b.r / (inner ? 17 : 13)) * s) / s);
+    const iw = rows[0]!.length * q;
+    const ih = rows.length * q;
+    const ix = Math.round((cx - iw / 2) * s) / s;
+    const iy = Math.round((cy - ih / 2 - (inner ? 3.5 : 0)) * s) / s;
+    // тёмная подложка значка — чтобы читался на любом фоне
+    if (!pressed) {
+      c.fillStyle = 'rgba(5,2,10,0.6)';
+      for (let y = 0; y < rows.length; y++)
+        for (let x = 0; x < rows[y]!.length; x++) if (rows[y]![x] === '#') c.fillRect(ix + x * q + q * 0.5, iy + y * q + q * 0.5, q, q);
+    }
+    c.fillStyle = ink;
+    for (let y = 0; y < rows.length; y++)
+      for (let x = 0; x < rows[y]!.length; x++) if (rows[y]![x] === '#') c.fillRect(ix + x * q, iy + y * q, q, q);
+  } else {
+    drawText(c, b.label, cx, cy - 5, { align: 'center', color: ink, shadow: null });
+  }
+  if (inner) {
+    const ly = Math.round(cy + b.r * 0.3);
+    drawText(c, b.label, cx, ly, { align: 'center', color: pressed ? '#0d0716' : '#f4ecd8', shadow: pressed ? null : '#05020a' });
+  }
+  sprites.set(key, cv);
+  return cv;
+}
+
+/** Тёмный край залитой кнопки. */
+function mixDark(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const k = 0.55;
+  return `rgb(${Math.round(((n >> 16) & 255) * k)},${Math.round(((n >> 8) & 255) * k)},${Math.round((n & 255) * k)})`;
+}
+
+/** Основание стика: кольцо, бусины и четыре шеврона-направления. */
+function bakeStick(r: number, knob: boolean): HTMLCanvasElement {
+  const s = HD.s;
+  const key = `stick|${knob ? 1 : 0}|${r.toFixed(2)}|${s}`;
+  const hit = sprites.get(key);
+  if (hit) return hit;
+  const R = r + 3;
+  const size = Math.ceil(R * 2 * s);
+  const cv = makeCanvas(size, size);
+  const c = cv.getContext('2d')!;
+  c.scale(s, s);
+  if (knob) {
+    const g = c.createRadialGradient(R, R - r * 0.4, r * 0.1, R, R, r);
+    g.addColorStop(0, 'rgba(244,236,216,0.95)');
+    g.addColorStop(1, 'rgba(160,140,180,0.85)');
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    c.beginPath();
+    c.arc(R, R + 1, r, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(R, R, r, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#d8a84a';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(R, R, r - 2.5, 0, Math.PI * 2);
+    c.stroke();
+  } else {
+    c.fillStyle = 'rgba(10,6,20,0.35)';
+    c.beginPath();
+    c.arc(R, R, r, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#f4ecd8';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(R, R, r - 0.75, 0, Math.PI * 2);
+    c.stroke();
+    c.fillStyle = '#d8a84a';
+    for (let i = 0; i < 16; i++) {
+      if (i % 4 === 0) continue;
+      const a = (i / 16) * Math.PI * 2;
+      c.fillRect(R + Math.cos(a) * (r - 4) - 0.5, R + Math.sin(a) * (r - 4) - 0.5, 1, 1);
+    }
+    // шевроны вверх/вниз/влево/вправо
+    c.fillStyle = '#f4ecd8';
+    for (let d = 0; d < 4; d++) {
+      c.save();
+      c.translate(R, R);
+      c.rotate((d * Math.PI) / 2);
+      for (let k = 0; k < 3; k++) {
+        c.fillRect(-k - 0.5, -(r - 5) + k, 1, 1);
+        c.fillRect(k - 0.5, -(r - 5) + k, 1, 1);
+      }
+      c.restore();
+    }
+  }
+  sprites.set(key, cv);
+  return cv;
+}
+
+// ───────────── управление ─────────────
+
+let live: TouchControls | null = null;
+function setLive(t: TouchControls): void {
+  live = t;
+}
+
+/** Видны ли тач-кнопки (для раскладки HUD). */
+export function touchShown(): boolean {
+  return !!live && live.active && live.game.input.device === 'touch';
+}
+
+/** Занять под тач-кнопки место на экране: подписи и карточки HUD их обходят. */
+export function reserveTouch(): void {
+  if (!live) return;
+  const bs = live.buttons();
+  let x0 = VIEW_W;
+  let y0 = VIEW_H;
+  let any = false;
+  for (const b of bs) {
+    if (b.id === 'pause' || b.id === 'map' || b.id === 'back') {
+      reserve(b.x - b.r - 3, b.y - b.r - 3, b.r * 2 + 6, b.r * 2 + 6);
+      continue;
+    }
+    any = true;
+    x0 = Math.min(x0, b.x - b.r - (INNER_LABEL.has(b.id) ? 3 : 4 + textWidth(b.label)));
+    y0 = Math.min(y0, b.y - b.r - 3);
+  }
+  if (any) reserve(x0, y0, VIEW_W - x0, VIEW_H - y0);
+  // стик: там, где лежит в покое
+  const k = live.game.settings.touchSize;
+  const r = 28 * k + 4;
+  const sx = 60 - live.game.settings.touchOffsetX;
+  reserve(sx - r, VIEW_H - 50 - r, r * 2, r * 2);
+}
+
 export class TouchControls {
   private stick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private held = new Map<number, Btn>();
+  /** Когда кнопку нажали (для кольца-отклика) — по настоящему времени. */
+  private pressAt = new Map<string, number>();
+  private cache: Btn[] = [];
+  private cacheKey = '';
   active = false;
   constructor(
     readonly game: Game,
     readonly canvas: HTMLCanvasElement,
-  ) {}
+  ) {
+    setLive(this);
+  }
 
   /** Меню: пункты на экране или вообще не игра (титул, титры, концовка). */
   menuMode(): boolean {
     return tapItems().length > 0 || this.game.scene?.id !== 'Play';
+  }
+
+  /** Диалог: кнопок нет, касание где угодно — «дальше». */
+  advanceMode(): boolean {
+    return !!(this.game.scene as unknown as { modal?: { tapAdvance?: boolean } | null }).modal?.tapAdvance;
   }
 
   buttons(): Btn[] {
@@ -39,6 +256,16 @@ export class TouchControls {
     const k = s.touchSize;
     const ox = s.touchOffsetX;
     const oy = s.touchOffsetY;
+    const menu = this.menuMode();
+    const adv = !menu && this.advanceMode();
+    // кнопки способностей появляются, когда способность найдена
+    const sc = this.game.scene as unknown as { has?: (a: string) => boolean };
+    const has = (a: string): boolean => !sc.has || sc.has(a);
+    const dash = !menu && (has('dash') || has('hook'));
+    const light = !menu && has('light');
+    const key = `${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}`;
+    if (key === this.cacheKey) return this.cache;
+    this.cacheKey = key;
     const R = 19 * k;
     const bx = VIEW_W - 36 * k + ox;
     const by = VIEW_H - 34 * k + oy;
@@ -52,20 +279,20 @@ export class TouchControls {
       color,
     });
     // в меню — только «назад»: пункты нажимаются прямо пальцем
-    if (this.menuMode()) return [b('back', '‹', ['back'], VIEW_W - 14, 14, 10, '#8a7aa8')];
-    // кнопки способностей появляются, когда способность найдена
-    const sc = this.game.scene as unknown as { has?: (a: string) => boolean };
-    const has = (a: string): boolean => !sc.has || sc.has(a);
-    return [
-      b('jump', 'Прыжок', ['jump', 'confirm'], bx, by, R, '#3fe0d0'),
-      b('attack', 'Удар', ['attack'], bx - 50 * k, by + 4 * k, R, '#ff7a5a'),
-      ...(has('dash') || has('hook') ? [b('dash', 'Рывок', ['dash'], bx - 40 * k, by - 42 * k, R * 0.85, '#c8a0ff')] : []),
-      ...(has('light') ? [b('light', 'Свет', ['light'], bx + 2 * k, by - 46 * k, R * 0.85, '#ffd46b')] : []),
-      b('cast', 'Луч', ['cast'], bx - 82 * k, by - 22 * k, R * 0.7, '#9ae8ff'),
-      b('heal', 'Вдох', ['heal'], bx - 90 * k, by + 18 * k, R * 0.7, '#ffb0c8'),
-      b('pause', 'II', ['pause', 'back'], VIEW_W - 14, 14, 10, '#8a7aa8'),
-      b('map', '◆', ['map'], VIEW_W - 14, 40, 10, '#8a7aa8'),
-    ];
+    if (menu) this.cache = [b('back', '‹', ['back'], VIEW_W - 14, 14, 10, '#8a7aa8')];
+    else if (adv) this.cache = [];
+    else
+      this.cache = [
+        b('jump', 'Прыжок', ['jump', 'confirm'], bx, by, R, '#3fe0d0'),
+        b('attack', 'Удар', ['attack'], bx - 50 * k, by + 4 * k, R, '#ff7a5a'),
+        ...(dash ? [b('dash', 'Рывок', ['dash'], bx - 40 * k, by - 42 * k, R * 0.85, '#c8a0ff')] : []),
+        ...(light ? [b('light', 'Свет', ['light'], bx + 2 * k, by - 46 * k, R * 0.85, '#ffd46b')] : []),
+        b('cast', 'Луч', ['cast'], bx - 82 * k, by - 22 * k, R * 0.7, '#9ae8ff'),
+        b('heal', 'Вдох', ['heal'], bx - 90 * k, by + 18 * k, R * 0.7, '#ffb0c8'),
+        b('pause', 'II', ['pause', 'back'], VIEW_W - 14, 14, 10, '#a898c8'),
+        b('map', '◆', ['map'], VIEW_W - 14, 40, 10, '#a898c8'),
+      ];
+    return this.cache;
   }
 
   attach(): void {
@@ -96,9 +323,10 @@ export class TouchControls {
       const hit = this.buttons().find((b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (b.r + 6) ** 2);
       if (hit) {
         this.held.set(e.pointerId, hit);
+        this.pressAt.set(hit.id, performance.now());
         if (this.game.settings.vibrate) navigator.vibrate?.(8);
-      } else if (this.menuMode()) {
-        // мимо пунктов меню — ничего, чтобы случайно не выбрать; экран без пунктов — «дальше»
+      } else if (this.menuMode() || this.advanceMode()) {
+        // мимо пунктов меню — ничего, чтобы случайно не выбрать; экран без пунктов и диалог — «дальше»
         if (tapItems().length === 0) this.held.set(e.pointerId, { id: 'tap', label: '', bits: BIT.confirm, x: p.x, y: p.y, r: 0, color: '' });
       } else if (p.x < VIEW_W * 0.45 && !this.stick) {
         this.stick = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
@@ -128,7 +356,10 @@ export class TouchControls {
         // скольжение пальца между кнопками
         const hit = this.buttons().find((b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (b.r + 4) ** 2);
         const cur = this.held.get(e.pointerId)!;
-        if (hit && hit.id !== cur.id && cur.id !== 'tap') this.held.set(e.pointerId, hit);
+        if (hit && hit.id !== cur.id && cur.id !== 'tap') {
+          this.held.set(e.pointerId, hit);
+          this.pressAt.set(hit.id, performance.now());
+        }
       }
       this.sync();
     };
@@ -167,41 +398,72 @@ export class TouchControls {
     inp.touchMask = m;
   }
 
+  private isHeld(id: string): boolean {
+    for (const h of this.held.values()) if (h.id === id) return true;
+    return false;
+  }
+
   render(ctx: CanvasRenderingContext2D): void {
     if (!this.active || this.game.input.device !== 'touch') return;
     const a = this.game.settings.touchOpacity;
+    const now = performance.now();
     ctx.save();
+    ctx.imageSmoothingEnabled = true;
     for (const b of this.buttons()) {
-      const pressed = [...this.held.values()].some((h) => h.id === b.id);
-      ctx.globalAlpha = a * (pressed ? 1 : 0.6);
-      ctx.fillStyle = pressed ? b.color : 'rgba(20,12,36,0.8)';
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = b.color;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.globalAlpha = Math.min(1, a * 1.4);
-      drawText(ctx, b.label, b.x, b.y - 4, { align: 'center', color: pressed ? '#0d0716' : b.color, shadow: null });
+      const pressed = this.isHeld(b.id);
+      const cv = bakeButton(b, pressed);
+      const R = b.r + 3;
+      // нажатая — ярче и чуть меньше, будто утоплена
+      const k = pressed ? 0.94 : 1;
+      ctx.globalAlpha = pressed ? Math.min(1, 0.45 + a) : Math.min(1, 0.2 + a * 1.1);
+      ctx.drawImage(cv, b.x - R * k, b.y - R * k, R * 2 * k, R * 2 * k);
+      // кольцо-отклик расходится от кнопки
+      const since = now - (this.pressAt.get(b.id) ?? -1e9);
+      if (since < 260) {
+        const f = since / 260;
+        ctx.globalAlpha = (1 - f) * 0.7 * Math.min(1, a + 0.4);
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 1.5 * (1 - f) + 0.5;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 2 + f * 9, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (!INNER_LABEL.has(b.id) && ICONS[b.id] && b.id !== 'pause' && b.id !== 'map' && b.id !== 'back') {
+        // ярлык мелкой кнопки — слева от неё
+        ctx.globalAlpha = Math.min(1, 0.25 + a * 1.2);
+        ctx.imageSmoothingEnabled = false;
+        drawText(ctx, b.label, b.x - b.r - 3, b.y - 5, { align: 'right', color: b.color, shadow: '#05020a' });
+        ctx.imageSmoothingEnabled = true;
+      }
     }
-    const s = this.stick;
-    if (this.menuMode()) {
+    if (this.menuMode() || this.advanceMode()) {
       ctx.restore();
       return;
     }
     const k = this.game.settings.touchSize;
+    const s = this.stick;
     const sx = s ? s.ox : 60 + this.game.settings.touchOffsetX * -1;
     const sy = s ? s.oy : VIEW_H - 50;
-    ctx.globalAlpha = a * (s ? 0.8 : 0.35);
-    ctx.strokeStyle = '#f4ecd8';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 28 * k, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#f4ecd8';
-    ctx.beginPath();
-    ctx.arc(s ? Math.max(sx - 28 * k, Math.min(sx + 28 * k, s.x)) : sx, s ? Math.max(sy - 28 * k, Math.min(sy + 28 * k, s.y)) : sy, 11 * k, 0, Math.PI * 2);
-    ctx.fill();
+    const r = 28 * k;
+    const base = bakeStick(r, false);
+    ctx.globalAlpha = Math.min(1, a * (s ? 1.4 : 0.7));
+    ctx.drawImage(base, sx - r - 3, sy - r - 3, (r + 3) * 2, (r + 3) * 2);
+    const kr = 11 * k;
+    const knob = bakeStick(kr, true);
+    const kx = s ? Math.max(sx - r, Math.min(sx + r, s.x)) : sx;
+    const ky = s ? Math.max(sy - r, Math.min(sy + r, s.y)) : sy;
+    // направление: подсвеченная дуга в сторону пальца
+    if (s && Math.hypot(kx - sx, ky - sy) > 6) {
+      const ang = Math.atan2(ky - sy, kx - sx);
+      ctx.globalAlpha = Math.min(1, a * 1.6);
+      ctx.strokeStyle = '#3fe0d0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r - 0.75, ang - 0.5, ang + 0.5);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = Math.min(1, a * (s ? 1.8 : 0.9));
+    ctx.drawImage(knob, kx - kr - 3, ky - kr - 3, (kr + 3) * 2, (kr + 3) * 2);
     ctx.restore();
   }
 }

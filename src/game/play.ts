@@ -1389,7 +1389,7 @@ export class Play implements Scene, PlayerHost {
     ctx.restore();
 
     getPost().vignette(ctx);
-    if (this.labels.length && !this.modal?.hidesHud) {
+    if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
       ctx.translate(camX - fcx, camY - fcy);
       for (const draw of this.labels) draw(ctx);
