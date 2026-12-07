@@ -11,7 +11,7 @@ import { FRESCO_IDS, LAMB_IDS, NPCS } from '../game/lore';
 import { questsDone } from '../game/quests';
 import { allRooms } from '../world/world';
 import { navigate, UI } from './frame';
-import { drawBar, drawHints, drawPanel, drawScroll, drawSelBar, K } from './kit';
+import { drawBar, drawHints, drawPanel, drawScroll, K } from './kit';
 import { DIM, drawIcon } from './icons';
 import { drawMotes, updateMotes } from './titleart';
 
@@ -155,7 +155,19 @@ export class AchievementsScene implements Scene {
       ctx.fillStyle = has ? 'rgba(216,168,74,0.5)' : '#2a2038';
       ctx.fillRect(x, y + 25, 214, 1);
       if (on) {
-        drawSelBar(ctx, x - 4, x + 218, y + 7, false);
+        // выделение на всю карточку: обе строки остаются читаемыми
+        const g = ctx.createLinearGradient(x, 0, x + 214, 0);
+        g.addColorStop(0, 'rgba(63,224,208,0.22)');
+        g.addColorStop(0.6, 'rgba(63,224,208,0.1)');
+        g.addColorStop(1, 'rgba(63,224,208,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, 214, 25);
+        const l = ctx.createLinearGradient(x, 0, x + 214, 0);
+        l.addColorStop(0, 'rgba(255,212,107,0.6)');
+        l.addColorStop(1, 'rgba(255,212,107,0)');
+        ctx.fillStyle = l;
+        ctx.fillRect(x, y - 1, 214, 1);
+        ctx.fillRect(x, y + 25, 214, 1);
         ctx.fillStyle = UI.sel;
         ctx.fillRect(x, y, 1, 26);
       }
@@ -169,9 +181,9 @@ export class AchievementsScene implements Scene {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(x + 7, y + 7, 1, 1);
       }
-      drawText(ctx, veiled ? '???' : a.name, x + 28, y + 3, { color: has ? UI.text : UI.dim });
+      drawText(ctx, veiled ? '???' : a.name, x + 28, y + 3, { color: has ? UI.text : on ? '#d8cce8' : UI.dim });
       const d = veiled ? 'Тайное. Ищи, где не ждут.' : (wrapText(a.desc, 182)[0] ?? '');
-      drawText(ctx, d, x + 28, y + 13, { color: has ? UI.teal : '#4a3e5a', shadow: null });
+      drawText(ctx, d, x + 28, y + 13, { color: has ? UI.teal : on ? '#8a7aa8' : '#4a3e5a', shadow: null });
     });
     drawScroll(ctx, VIEW_W - 16, 40, rowsVis * 29 - 4, top, rowsVis, Math.ceil(n / 2));
     drawHints(ctx, this.game.input, [['back', 'назад']], VIEW_H - 26);
