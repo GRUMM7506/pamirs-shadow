@@ -16,6 +16,8 @@ export interface Frame {
   fy: number;
   wx: number;
   wy: number;
+  /** Свой лист (враги); без него — общий атлас. */
+  src?: CanvasImageSource;
 }
 
 export interface Anim {
@@ -137,7 +139,7 @@ export function drawFrame(
   sx = 1,
   sy = 1,
 ): void {
-  const at = getAtlas().canvas;
+  const at = f.src ?? getAtlas().canvas;
   let srcX: number;
   let srcY: number;
   if (white) {

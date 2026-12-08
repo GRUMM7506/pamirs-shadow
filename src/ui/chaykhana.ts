@@ -1,10 +1,12 @@
 /** Меню чайханы: амулеты, дорога к другой чайхане, встать. */
 import { VIEW_W } from '../config';
-import { drawText } from '../gfx/font';
+import { drawText, textWidth } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
 import type { SavePoint } from '../game/entities/items';
-import { drawFrame, drawItem, navigate, UI } from './frame';
+import { navigate } from './frame';
+import { drawPanel, K, menuItem } from './kit';
+import { drawIcon, type IconName } from './icons';
 import type { Modal } from './modal';
 import { TravelView } from './travel';
 import { travelStops } from './worldmap';
@@ -62,11 +64,22 @@ export class ChaykhanaMenu implements Modal {
   render(ctx: CanvasRenderingContext2D, p: Play): void {
     const items = this.items(p);
     const w = 150;
-    const h = 28 + items.length * 14;
-    const x = VIEW_W - w - 14;
-    const y = 50;
-    drawFrame(ctx, x, y, w, h, 'Чайхана');
-    items.forEach((it, i) => drawItem(ctx, it, x + 22, y + 22 + i * 14, i === this.sel));
-    drawText(ctx, `Монеты: ${p.save.coins}`, x + w / 2, y + h + 4, { align: 'center', color: UI.dim });
+    const h = 24 + items.length * 15;
+    const x = VIEW_W - w - 16;
+    const y = 52;
+    drawPanel(ctx, x, y, w, h, { title: 'Чайхана' });
+    items.forEach((it, i) => menuItem(ctx, it, x + 24, y + 16 + i * 15, i === this.sel, { icon: ICONS[it], barW: w - 12 }));
+    const cs = String(p.save.coins);
+    const cw = textWidth(cs) + 30;
+    drawPanel(ctx, x + w / 2 - cw / 2, y + h + 8, cw, 15, { style: 'glass', accent: K.gold, flat: true });
+    drawIcon(ctx, 'coin', x + w / 2 - cw / 2 + 10, y + h + 15);
+    drawText(ctx, cs, x + w / 2 - cw / 2 + 18, y + h + 11, { color: K.coin });
   }
 }
+
+const ICONS: Record<string, IconName> = {
+  Амулеты: 'amulet',
+  'Отдохнуть ещё': 'tea',
+  'В путь': 'map',
+  Встать: 'door',
+};

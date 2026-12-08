@@ -34,6 +34,7 @@ async function open(page: Page, q: string): Promise<void> {
           if (everything || onGpu(c)) {
             const w = c.width;
             c.width = w; // так браузер и оставляет холст после потери: пустым, с состоянием по умолчанию
+            c.dispatchEvent(new Event('contextrestored'));
             n++;
           }
         return n;
@@ -74,21 +75,24 @@ function changed(a: number[], b: number[]): number {
 for (const [name, q] of [
   ['Тигровая балка, светлая', 'room=t_oxbow&ab=all'],
   ['Фанские пещеры, тёмная, с огнями', 'room=k_chasm&ab=all'],
+  ['Неоновый рынок: ореолы фонарей запекаются по ходу', 'room=c_market&ab=all'],
 ] as const) {
   test(`потеря видеопамяти не стирает мир: ${name}`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await open(page, q);
     const before = await frame(page);
-    // на видеокарте остаются только холсты, которые рисуются заново каждый кадр (и сам экран)
+    // на видеокарте остаются только холсты, которые рисуются заново каждый кадр (и сам экран):
+    // карта освещения, буфер свечения, полоса переднего плана, отражение в воде, ореолы комнаты
     const counts = await page.evaluate(() => {
       const p = (window as unknown as { __probe: Probe }).__probe;
       return { all: p.all, gpu: p.gpu };
     });
     expect(counts.all).toBeGreaterThan(100);
-    expect(counts.gpu).toBeLessThanOrEqual(3);
+    expect(counts.gpu).toBeLessThanOrEqual(8);
 
     await wipe(page, false);
+    await frame(page); // первый кадр после потери: ореолы комнаты рисуются заново
     const after = await frame(page);
     expect(changed(before, after)).toBeLessThan(0.01);
 

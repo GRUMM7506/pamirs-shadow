@@ -11,6 +11,7 @@ import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import { hexRgb, makeCanvas, mix } from './canvas';
 import { Pix } from './pixels';
 import { paintScenery, type ScenePlan } from './scenery';
+import { accentColors, accentFn, lattice, materialTone } from './wallart';
 
 /** Светящаяся деталь комнаты (окно, кристалл, неоновая кромка): идёт в слой света. */
 export interface RoomGlow {
@@ -28,9 +29,64 @@ export interface RoomLayers {
   /** Фальшивые стены — отдельный слой поверх героя, тает при входе. */
   fake: HTMLCanvasElement | null;
   glows: RoomGlow[];
+  /** Кромки настилов (x, y, ширина подряд): в тёмных залах светятся сами — см. drawEdges. */
+  edges: number[];
+  edgeColor: string;
+}
+
+/** Цвет светлой кромки настила зоны (верхний ряд platformTile). */
+function platformEdge(zid: ZoneId): string {
+  const z = ZONES[zid];
+  switch (zid) {
+    case 'city':
+      return mix(z.top[0], '#ffffff', 0.35);
+    case 'hisor':
+      return '#e0a070';
+    case 'ruins':
+      return '#fff0c0';
+    case 'tugai':
+      return '#e8d088';
+    case 'pamir':
+      return '#ffffff';
+    case 'caves':
+      return '#e0c094';
+    case 'asht':
+      return '#f0c888';
+    default:
+      return '#e8b070';
+  }
+}
+
+/**
+ * Самосвечение кромок настилов в тёмных залах: темнота зоны их не гасит, платформу видно и вдали от
+ * фонаря. Рисуется после света, «осветлением», по отрезкам в кадре — пара fillRect, без слоя.
+ */
+export function drawEdges(ctx: CanvasRenderingContext2D, L: RoomLayers, camX: number, camY: number, dark: number, vw: number, vh: number): void {
+  const e = L.edges;
+  if (e.length === 0) return;
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = L.edgeColor;
+  for (let i = 0; i < e.length; i += 3) {
+    const x = e[i]! - camX;
+    const y = e[i + 1]! - camY;
+    const w = e[i + 2]!;
+    if (x > vw || x + w < 0 || y > vh || y < -2) continue;
+    ctx.globalAlpha = 0.6 * dark;
+    ctx.fillRect(x, y, w, 1);
+    ctx.globalAlpha = 0.22 * dark;
+    ctx.fillRect(x, y + 1, w, 1);
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 const PAD = TILE;
+/** Согдийские резные пояса 8×4 (H — выпуклое, h — полутон, d — желобок, b — фон углубления). */
+const FRIEZE = [
+  ['bbHHHbbb', 'bH.d.Hbh', 'bH.d.Hbd', 'bbdddbbb'],
+  ['Hbbbbbbh', 'bHbbbbhb', 'bbHbbhbb', 'bbbHhbbb'],
+  ['bbbHHbbb', 'bbHHHHbb', 'bHHddHHb', 'HHddddHH'],
+];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 /** Яркость по глубине: от поверхности к толще. */
 const DK = [1, 0.86, 0.72, 0.58, 0.45, 0.34, 0.25, 0.17];
@@ -65,204 +121,104 @@ function chamfer(d: Uint16Array, w: number, h: number): void {
     }
 }
 
-/** Ячеистый узор (камни, грани): заранее разбросанные центры, запрос — ближайший и второй. */
-class Cells {
-  private nx: number;
-  private ny: number;
-  private px: Float32Array;
-  private py: Float32Array;
-  private tone: Float32Array;
-  f1 = 0;
-  f2 = 0;
-  dx = 0;
-  dy = 0;
-  rnd = 0;
-  constructor(
-    w: number,
-    h: number,
-    private size: number,
-    seed: number,
-    private angular: boolean,
-  ) {
-    this.nx = Math.ceil(w / size) + 3;
-    this.ny = Math.ceil(h / size) + 3;
-    const n = this.nx * this.ny;
-    this.px = new Float32Array(n);
-    this.py = new Float32Array(n);
-    this.tone = new Float32Array(n);
-    for (let j = 0; j < this.ny; j++)
-      for (let i = 0; i < this.nx; i++) {
-        const k = j * this.nx + i;
-        this.px[k] = (i - 1 + 0.12 + 0.76 * hash2(i, j, seed)) * size;
-        this.py[k] = (j - 1 + 0.12 + 0.76 * hash2(i, j, seed + 1)) * size;
-        this.tone[k] = hash2(i, j, seed + 2);
-      }
-  }
-  query(x: number, y: number): void {
-    const cx = Math.floor(x / this.size) + 1;
-    const cy = Math.floor(y / this.size) + 1;
-    let f1 = 1e9;
-    let f2 = 1e9;
-    for (let j = cy - 1; j <= cy + 1; j++) {
-      if (j < 0 || j >= this.ny) continue;
-      for (let i = cx - 1; i <= cx + 1; i++) {
-        if (i < 0 || i >= this.nx) continue;
-        const k = j * this.nx + i;
-        const dx = x - this.px[k]!;
-        const dy = y - this.py[k]!;
-        const d = this.angular ? Math.max(Math.abs(dx) + Math.abs(dy) * 0.5, Math.abs(dy)) : Math.sqrt(dx * dx + dy * dy);
-        if (d < f1) {
-          f2 = f1;
-          f1 = d;
-          this.dx = dx;
-          this.dy = dy;
-          this.rnd = this.tone[k]!;
-        } else if (d < f2) f2 = d;
-      }
-    }
-    this.f1 = f1;
-    this.f2 = f2;
-  }
-}
-
-type ToneFn = (x: number, y: number) => number;
-
-/** Тон материала в пикселе: 0 — шов/трещина … 4 — блик. */
-function materialTone(z: ZoneDef, w: number, h: number, seed: number): ToneFn {
-  switch (z.material) {
-    case 'brick': {
-      // кирпич 8×4 со сдвигом рядов, у каждого кирпича свой оттенок; редкие бетонные пояса
-      return (x, y) => {
-        const row = Math.floor(y / 4);
-        const belt = ((row % 24) + 24) % 24 === 0;
-        if (belt) return y % 4 === 3 ? 0.6 : 2.7 + (hash2(x >> 2, row, seed) > 0.8 ? -0.5 : 0);
-        const off = row % 2 ? 4 : 0;
-        const bx = Math.floor((x + off) / 8);
-        if (((y % 4) + 4) % 4 === 3 || (((x + off) % 8) + 8) % 8 === 7) return 0.5;
-        const t = hash2(bx, row, seed);
-        let s = 1.5 + t * 1.6;
-        if (((y % 4) + 4) % 4 === 0) s += 0.5;
-        if (t > 0.93) s = 3.4;
-        return s;
-      };
-    }
-    case 'sandstone': {
-      // тёсаные блоки: ряды по 8, длина блока своя в каждом ряду, фаска сверху-слева
-      return (x, y) => {
-        const row = Math.floor(y / 8);
-        const ry = ((y % 8) + 8) % 8;
-        const len = 14 + Math.floor(hash2(row, 5, seed) * 3) * 4;
-        const off = Math.floor(hash2(row, 9, seed) * len);
-        const bx = Math.floor((x + off) / len);
-        const rx = (((x + off) % len) + len) % len;
-        if (ry === 7 || rx === len - 1) return 0.4;
-        const t = hash2(bx, row, seed + 3);
-        let s = 1.7 + t * 1.3 + (noise2(x / 3, y / 3, seed) - 0.5) * 0.9;
-        if (ry === 0 || rx === 0) s += 0.8;
-        if (ry === 6 || rx === len - 2) s -= 0.6;
-        // выщербины
-        if (noise2(x / 5 + 40, y / 5, seed + 7) > 0.8) s -= 1;
-        return s;
-      };
-    }
-    case 'adobe': {
-      // сырцовый кирпич 12×6: мягкие края, соломинки
-      return (x, y) => {
-        const row = Math.floor(y / 6);
-        const ry = ((y % 6) + 6) % 6;
-        const off = row % 2 ? 6 : 0;
-        const rx = (((x + off) % 12) + 12) % 12;
-        if (ry === 5 || rx === 11) return 0.5 + noise2(x / 2, y / 2, seed) * 0.6;
-        const t = hash2(Math.floor((x + off) / 12), row, seed);
-        let s = 1.6 + t * 1.2 + (noise2(x / 4, y / 4, seed + 2) - 0.5) * 1.2;
-        if (ry === 0) s += 0.6;
-        if (hash2(x, y, seed + 5) > 0.975) s = 3.8;
-        return s;
-      };
-    }
-    case 'pebble': {
-      const c = new Cells(w, h, 9, seed, false);
-      return (x, y) => {
-        c.query(x, y);
-        if (c.f2 - c.f1 < 1.3) return 0.3;
-        // окатыш: блик сверху-слева, тень снизу-справа
-        const bev = (-c.dx * 0.6 - c.dy * 0.8) / 4.5;
-        return 2 + (c.rnd - 0.5) * 1.3 + Math.max(-1.1, Math.min(1.3, bev));
-      };
-    }
-    case 'crystal': {
-      const c = new Cells(w, h, 17, seed, true);
-      return (x, y) => {
-        c.query(x, y);
-        if (c.f2 - c.f1 < 1) return 0.2;
-        const bev = (-c.dx * 0.5 - c.dy * 0.85) / 9;
-        let s = 1.6 + (c.rnd - 0.5) * 1.2 + Math.max(-0.9, Math.min(1.1, bev));
-        if (hash2(x, y, seed + 9) > 0.992) s = 4;
-        return s;
-      };
-    }
-    case 'granite': {
-      const c = new Cells(w, h, 19, seed, true);
-      return (x, y) => {
-        c.query(x, y);
-        if (c.f2 - c.f1 < 1.1) return 0.4;
-        const bev = (-c.dx * 0.6 - c.dy * 0.8) / 10;
-        let s = 2 + (c.rnd - 0.5) * 1.4 + Math.max(-1, Math.min(1.2, bev));
-        // слоистость и крапины
-        if ((((y + Math.floor(noise2(x / 14, y / 30, seed) * 9)) % 7) + 7) % 7 === 0) s -= 0.5;
-        const sp = hash2(x, y, seed + 4);
-        if (sp > 0.955) s += 1;
-        else if (sp < 0.04) s -= 0.8;
-        return s;
-      };
-    }
-    case 'rock':
-    default: {
-      const c = new Cells(w, h, 13, seed, false);
-      return (x, y) => {
-        c.query(x, y);
-        if (c.f2 - c.f1 < 1.2) return 0.3;
-        const bev = (-c.dx * 0.6 - c.dy * 0.8) / 6.5;
-        return 2 + (c.rnd - 0.5) * 1.5 + Math.max(-1.1, Math.min(1.3, bev)) + (noise2(x / 3, y / 3, seed) - 0.5) * 0.5;
-      };
-    }
-  }
-}
-
 const tileCache = new Map<string, HTMLCanvasElement>();
 
-function platformTile(zid: ZoneId, left: boolean, right: boolean): HTMLCanvasElement {
-  const key = `${zid}|plat|${left ? 1 : 0}${right ? 1 : 0}`;
+function platformTile(zid: ZoneId, left: boolean, right: boolean, v: number): HTMLCanvasElement {
+  const key = `${zid}|plat|${left ? 1 : 0}${right ? 1 : 0}|${v}`;
   let c = tileCache.get(key);
   if (c) return c;
   const z = ZONES[zid];
   const p = new Pix(TILE, TILE);
-  if (zid === 'city' || zid === 'hisor') {
-    // металлическая балка с заклёпками и раскосами
-    p.rect(0, 0, TILE, 1, z.top[0]);
-    p.rect(0, 1, TILE, 1, mix(z.rock[4], '#ffffff', 0.15));
-    p.rect(0, 2, TILE, 2, z.rock[3]);
-    for (let x = 0; x < TILE; x += 4) p.set(x + 1, 2, z.rock[0]);
-    p.rect(0, 4, TILE, 1, z.rock[1]);
-    p.rect(0, 5, TILE, 1, z.rock[0]);
+  if (zid === 'city') {
+    // стальная балка: светлая кромка, заклёпки, неоновая полоса снизу и раскосы
+    p.rect(0, 0, TILE, 1, mix(z.top[0], '#ffffff', 0.35));
+    p.rect(0, 1, TILE, 1, z.top[0]);
+    p.rect(0, 2, TILE, 2, '#4a4268');
+    for (let x = 1; x < TILE; x += 4) p.set(x + (v & 1), 2, '#8a82b0');
+    p.rect(0, 4, TILE, 1, '#2a2444');
+    p.rect(0, 5, TILE, 1, mix(z.top[2], '#000000', 0.35));
     if (left) {
-      p.line(1, 6, 6, 11, z.rock[2], 1);
-      p.line(1, 7, 5, 11, z.rock[0], 1);
+      p.line(1, 6, 6, 11, '#4a4268', 1);
+      p.line(1, 7, 5, 11, '#1a1430', 1);
     }
     if (right) {
-      p.line(14, 6, 9, 11, z.rock[2], 1);
-      p.line(14, 7, 10, 11, z.rock[0], 1);
+      p.line(14, 6, 9, 11, '#4a4268', 1);
+      p.line(14, 7, 10, 11, '#1a1430', 1);
+    }
+  } else if (zid === 'hisor') {
+    // дубовый брус, окованный железом
+    p.rect(0, 0, TILE, 1, '#e0a070');
+    p.rect(0, 1, TILE, 3, '#9a5a32');
+    p.rect(0, 2, TILE, 1, '#7a4426');
+    p.rect(0, 4, TILE, 1, '#4a2414');
+    p.rect(0, 5, TILE, 1, '#1e0c08');
+    const band = 3 + (v % 3) * 4;
+    p.rect(band, 0, 2, 6, '#3a3440');
+    p.rect(band, 0, 1, 6, '#8a8494');
+    p.set(band, 3, '#c8c0d0');
+    if (left) {
+      p.rect(2, 6, 2, 6, '#5a3018');
+      p.rect(2, 6, 1, 6, '#8a5028');
+      p.rect(1, 11, 4, 1, '#3a3440');
+    }
+    if (right) {
+      p.rect(12, 6, 2, 6, '#5a3018');
+      p.rect(12, 6, 1, 6, '#8a5028');
+      p.rect(11, 11, 4, 1, '#3a3440');
+    }
+  } else if (zid === 'ruins') {
+    // каменная плита-консоль с бронзовой кромкой
+    // кромка в два светлых ряда: в тёмных залах (склеп, глубина) плита читается и вдали от фонаря
+    p.rect(0, 0, TILE, 1, '#fff0c0');
+    p.rect(0, 1, TILE, 1, '#f0c070');
+    p.rect(0, 2, TILE, 3, z.rock[4]);
+    p.rect(0, 3, TILE, 1, z.rock[3]);
+    p.rect(0, 5, TILE, 1, z.rock[1]);
+    for (let x = (v & 3) + 1; x < TILE; x += 5) p.set(x, 3, z.rock[2]);
+    if (left) {
+      for (let k = 0; k < 6; k++) p.rect(0, 6 + k, Math.max(1, 6 - k), 1, k === 0 ? z.rock[3] : z.rock[2]);
+      p.rect(0, 6, 1, 6, z.rock[1]);
+    }
+    if (right) {
+      for (let k = 0; k < 6; k++) p.rect(TILE - Math.max(1, 6 - k), 6 + k, Math.max(1, 6 - k), 1, k === 0 ? z.rock[3] : z.rock[1]);
+    }
+  } else if (zid === 'tugai') {
+    // настил из жердей, перевязанных лыком
+    p.rect(0, 0, TILE, 1, '#e8d088');
+    p.rect(0, 1, TILE, 2, '#b8944a');
+    p.rect(0, 3, TILE, 1, '#6a4a22');
+    p.rect(0, 4, TILE, 1, '#a07a3a');
+    p.rect(0, 5, TILE, 1, '#3a2410');
+    p.rect(5 + (v % 3) * 3, 0, 1, 6, '#5a3a18');
+    p.rect(6 + (v % 3) * 3, 1, 1, 4, '#d8b870');
+    if (left) {
+      p.rect(2, 6, 2, 6, '#7a5a2a');
+      p.set(2, 6, '#b8944a');
+    }
+    if (right) {
+      p.rect(12, 6, 2, 6, '#7a5a2a');
+      p.set(12, 6, '#b8944a');
     }
   } else {
     // настил из досок: светлая кромка, щели, торцы, подпорки
-    const wood = zid === 'pamir' ? ['#b0a090', '#84705c', '#5a4838', '#33261c'] : zid === 'caves' ? ['#8a6a58', '#644a40', '#40302c', '#22181a'] : ['#d09a5e', '#a06c3a', '#6a4220', '#3a2010'];
+    const wood =
+      zid === 'pamir'
+        ? ['#c8b8a8', '#94806c', '#5a4838', '#33261c']
+        : zid === 'caves'
+          ? ['#e0c094', '#8a6a52', '#4a3830', '#22181a']
+          : zid === 'asht'
+            ? ['#f0c888', '#c08a4a', '#7a4a24', '#3a2010']
+            : ['#e8b070', '#a86e3a', '#6a4220', '#3a2010'];
     p.rect(0, 0, TILE, 1, wood[0]!);
     p.rect(0, 1, TILE, 3, wood[1]!);
     p.rect(0, 4, TILE, 1, wood[2]!);
     p.rect(0, 5, TILE, 1, wood[3]!);
-    for (let x = 5; x < TILE; x += 8) p.rect(x, 1, 1, 3, wood[2]!);
-    p.set(2, 2, wood[2]!);
-    p.set(10, 3, wood[0]!);
+    const seam = 5 + (v % 3);
+    for (let x = seam; x < TILE; x += 8) p.rect(x, 1, 1, 3, wood[2]!);
+    p.set(2 + (v & 3), 2, wood[2]!);
+    p.set(10 - (v & 1), 3, wood[0]!);
+    // шляпки гвоздей у стыков
+    p.set(seam - 1, 2, mix(wood[0]!, '#ffffff', 0.4));
     if (left) {
       p.rect(0, 0, 1, 5, wood[2]!);
       p.rect(2, 6, 2, 5, wood[2]!);
@@ -275,48 +231,78 @@ function platformTile(zid: ZoneId, left: boolean, right: boolean): HTMLCanvasEle
       p.rect(12, 6, 1, 5, wood[1]!);
       p.line(11, 9, 8, 6, wood[2]!, 1);
     }
+    if (zid === 'caves') {
+      // верёвочная обвязка
+      p.rect(7, 0, 2, 6, '#c8b088');
+      p.set(7, 2, '#8a7050');
+      p.set(8, 4, '#8a7050');
+    }
+  }
+  if (zid === 'pamir') {
+    // снег на настиле и наледь снизу
+    for (let x = 0; x < TILE; x++) {
+      const hh = hash2(x, v, 91) > 0.6 ? 2 : 1;
+      p.set(x, 0, '#ffffff');
+      if (hh > 1) p.set(x, 1, '#e0ecff');
+      if (hash2(x, v, 92) > 0.82) p.set(x, 6, '#b8dcff');
+    }
   }
   c = p.toCanvas();
   tileCache.set(key, c);
   return c;
 }
 
+/** Шипы: три клыка на тайл, свет слева, тень справа, яркие острия, тёмное основание — опасность видна сразу. */
 function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number): HTMLCanvasElement {
   const key = `${zid}|spike|${dir}|${v}`;
   let c = tileCache.get(key);
   if (c) return c;
-  const z = ZONES[zid];
   const p = new Pix(TILE, TILE);
-  // материал шипов по зоне: кристалл, лёд, бронза, сталь
+  // материал по зоне: кристалл, лёд, бронза, сталь, кость; [тень, тело, свет, остриё, основание]
   const pal =
     zid === 'caves'
-      ? ['#3a2a80', z.accent, '#e8dcff']
+      ? ['#1a6a78', '#4ad8d0', '#c8fff8', '#ffffff', '#0a1a28']
       : zid === 'pamir'
-        ? ['#5a88c0', '#b8e0ff', '#ffffff']
-        : zid === 'ruins' || zid === 'hisor'
-          ? ['#6a4418', '#d8a04a', '#fff0b0']
-          : zid === 'city'
-            ? ['#4a4468', '#b8b0d8', '#ffffff']
-            : ['#4a4a44', '#c8c8b8', '#ffffff'];
-  for (let i = 0; i < 4; i++) {
-    const bx = i * 4;
-    const len = 9 + Math.floor(hash2(i, v, 31) * 4);
+        ? ['#3a6aa8', '#8ac0f0', '#e0f4ff', '#ffffff', '#1a2a48']
+        : zid === 'ruins'
+          ? ['#6a3a10', '#c88a3a', '#f0c870', '#fff4c8', '#2a1608']
+          : zid === 'hisor'
+            ? ['#4a2a2a', '#9a8a8a', '#d8d0d0', '#ffffff', '#2a0a0a']
+            : zid === 'city'
+              ? ['#3a3458', '#9a94c0', '#e0dcf4', '#ffffff', '#120c22']
+              : zid === 'tugai' || zid === 'asht'
+                ? ['#5a4a3a', '#c8b8a0', '#f4ead8', '#ffffff', '#2a1a10']
+                : ['#3a3a40', '#a8a8b0', '#e8e8f0', '#ffffff', '#16141a'];
+  const put = (x: number, y: number, col: string): void => {
+    // рисуем как «вверх», поворачиваем по направлению
+    if (dir === 'up') p.set(x, y, col);
+    else if (dir === 'down') p.set(x, 15 - y, col);
+    else if (dir === 'right') p.set(15 - y, x, col);
+    else p.set(y, x, col);
+  };
+  const crystal = zid === 'caves' || zid === 'pamir';
+  for (let i = 0; i < 3; i++) {
+    const cx = 2.5 + i * 5.5;
+    const len = 9 + Math.floor(hash2(i, v, 31) * 3) + (i === 1 ? 1 : 0);
+    const half = crystal ? 2.4 : 2.6;
     for (let hh = 0; hh < len; hh++) {
-      const half = Math.floor(((len - hh) / len) * 1.9);
-      for (let dx = -half; dx <= half; dx++) {
-        const px = bx + 2 + dx;
-        const col = hh > len - 3 ? pal[2]! : dx < 0 || half === 0 ? pal[1]! : pal[0]!;
-        if (dir === 'up') p.set(px, 15 - hh - 1, col);
-        else if (dir === 'down') p.set(px, hh + 1, col);
-        else if (dir === 'right') p.set(hh + 1, px, col);
-        else p.set(15 - hh - 1, px, col);
+      const w = half * (1 - hh / len);
+      const y = 13 - hh;
+      for (let x = Math.floor(cx - w); x <= Math.ceil(cx + w - 1); x++) {
+        const t = (x + 0.5 - cx) / Math.max(0.5, w);
+        if (Math.abs(t) > 1.05) continue;
+        let col = t < -0.2 ? pal[2]! : t > 0.35 ? pal[0]! : pal[1]!;
+        if (hh >= len - 2) col = pal[3]!;
+        put(x, y, col);
       }
     }
   }
-  if (dir === 'up') p.rect(0, 15, 16, 1, z.rock[1]);
-  if (dir === 'down') p.rect(0, 0, 16, 1, z.rock[1]);
-  if (dir === 'right') p.rect(0, 0, 1, 16, z.rock[1]);
-  if (dir === 'left') p.rect(15, 0, 1, 16, z.rock[1]);
+  // основание: тёмная полоса с бликами заклёпок
+  for (let x = 0; x < TILE; x++) {
+    put(x, 14, pal[4]!);
+    put(x, 15, pal[4]!);
+    if (x % 5 === 2) put(x, 14, pal[0]!);
+  }
   p.outline('#07040c');
   c = p.toCanvas();
   tileCache.set(key, c);
@@ -341,6 +327,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const bc = back.getContext('2d')!;
   const fc = front.getContext('2d')!;
   const glows: RoomGlow[] = [];
+  const edges: number[] = [];
   const solidish = (t: number): boolean => t === T.SOLID || t === T.BREAK || t === T.ICE || t === T.FAKE;
   const tileAt = (x: number, y: number): number => map.data[Math.max(0, Math.min(map.h - 1, y)) * map.w + Math.max(0, Math.min(map.w - 1, x))]!;
   // за краем комнаты тайлы продолжаются — края не обводятся
@@ -386,10 +373,34 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
     }
   }
 
+  // вкрапления зоны: мох, наледь, жилы, штукатурка — своя таблица цвет × глубина
+  const accent = accentFn(zid, W, H, mseed + 7);
+  const ac = accentColors(zid, z);
+  const alut = new Uint8Array(Math.max(1, ac.cols.length) * 8 * 3);
+  ac.cols.forEach((col, i) => {
+    const rgb = hexRgb(col);
+    for (let dpt = 0; dpt < 8; dpt++) {
+      const k = ac.glow[i] ? Math.max(DK[dpt]!, 0.62) : DK[dpt]!;
+      for (let ch = 0; ch < 3; ch++) alut[(i * 8 + dpt) * 3 + ch] = rgb[ch]! * k;
+    }
+  });
   const tone = materialTone(z, W, H, mseed);
   const backTone = materialTone(z, W, H, mseed + 50);
   /** Глубина каймы задней породы вокруг твёрдого (px); 0 — зона без каймы. */
   const fringe = zid === 'caves' ? 46 : zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 20 : zid === 'pamir' ? 22 : 0;
+  // низ ближайшего твёрдого над клеткой (px). Кайма тает с высотой открытого воздуха над пикселем: у свода она
+  // есть, а под открытым небом не рисуется — на светлом фоне зоны она ложилась тёмными зубчатыми «крыльями»
+  // у столбов и читалась как шипы. В пещерах кайма остаётся везде — там она и даёт глубину.
+  const ceilY = new Int32Array(map.w * map.h);
+  for (let tx = 0; tx < map.w; tx++) {
+    let last = -100000;
+    for (let ty = 0; ty < map.h; ty++) {
+      const i = ty * map.w + tx;
+      if (solidish(map.data[i]!) || (backMask !== null && backMask[i] === 1)) last = (ty + 1) * TILE;
+      ceilY[i] = last;
+    }
+  }
+  const fringeN = lattice(seed + 40, W, H, 23, 23);
   const rough = z.material === 'rock' || z.material === 'pebble' || z.material === 'granite' || z.material === 'crystal';
   const fImg = fc.createImageData(W, H);
   const fd = fImg.data;
@@ -418,8 +429,18 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
             if (!isBack) {
               // кайма породы за стенами и под сводами: неровная, тает в фон
               if (d > fringe * 1.4) continue;
+              let air = 1;
+              if (zid !== 'caves') {
+                const k = ty * map.w + tx;
+                air = Math.min(1, (88 - (y - ceilY[k]!)) / 40);
+                // рядом столбец под открытым небом — кайма сходит на нет к нему, без резкого среза по клетке
+                const xx = x - tx * TILE;
+                if (tx + 1 < map.w && y - ceilY[k + 1]! > 88) air = Math.min(air, (TILE - xx) / 12);
+                if (tx > 0 && y - ceilY[k - 1]! > 88) air = Math.min(air, (xx + 1) / 12);
+              }
+              if (air <= 0) continue;
               const fgy = dout[pi + PW]! - dout[pi - PW]!;
-              const thr = fringe * (0.45 + 0.95 * noise2(x / 23, y / 23, seed + 40)) * (fgy < -2 ? 0.3 : 1);
+              const thr = fringe * air * (0.45 + 0.95 * fringeN(x / 23, y / 23)) * (fgy < -2 ? 0.3 : 1);
               if (d > thr || (d > thr - 4 && BAYER[(y & 3) * 4 + (x & 3)]! / 16 > (thr - d) / 4)) continue;
             }
             let tn = backTone(x, y);
@@ -439,6 +460,18 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           if (rough && d < 1.6 && gy <= 0 && hash2(x >> 1, y >> 1, seed + 3) > 0.62) continue;
           const dl = Math.min(7, Math.max(0, (d - 5) / 8) + BAYER[(y & 3) * 4 + (x & 3)]! / 16);
           const di = Math.floor(dl);
+          if (accent && di < 7) {
+            const a = accent(x, y, d, gx, gy);
+            if (a > 0) {
+              // свет граней ложится и на вкрапление
+              const ai = ((a - 1) * 8 + Math.min(7, d < 1.4 && gy + gx < 0 ? di + 1 : di)) * 3;
+              out[o] = alut[ai]!;
+              out[o + 1] = alut[ai + 1]!;
+              out[o + 2] = alut[ai + 2]!;
+              out[o + 3] = 255;
+              continue;
+            }
+          }
           let tn: number;
           if (di >= 7) tn = 1.5;
           else {
@@ -479,11 +512,31 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         const x = gx * 12 + 3;
         const y = gy * 14 + 4;
         const h1 = hash2(gx, gy, seed + 21);
-        if (h1 > 0.62) continue;
         const dmin = Math.min(depthAt(x - 1, y - 1), depthAt(x + 6, y - 1), depthAt(x - 1, y + 8), depthAt(x + 6, y + 8));
         const dmax = Math.max(depthAt(x + 2, y + 3), dmin);
         if (dmin < 5 || dmax > 46) continue;
         const k = Math.max(0.25, 1 - dmax / 60);
+        if (h1 > 0.62) {
+          // между окнами: кондиционер с потёком, решётка вентиляции, кашпо с геранью
+          const sh = (col: string, a = 1): string => mix('#000000', col, a * k);
+          if (h1 < 0.665) {
+            px(fc, x - 1, y + 2, sh('#0a0814'), 9, 7);
+            px(fc, x, y + 3, sh('#3e3c58', 0.9), 7, 5);
+            px(fc, x, y + 3, sh('#6a6888', 0.9), 7, 1);
+            px(fc, x + 1, y + 4, sh('#1a1a2a'), 3, 3);
+            px(fc, x + 1, y + 5, sh('#34344a'), 3, 1);
+            px(fc, x + 5, y + 5, sh('#3fe0d0', 0.6), 1, 1);
+            px(fc, x + 6, y + 8, sh('#1a1430'), 1, 2 + Math.floor(hash2(gx, gy, seed + 24) * 6));
+          } else if (h1 < 0.7) {
+            px(fc, x, y + 1, sh('#0a0814'), 5, 5);
+            for (let i = 0; i < 3; i++) px(fc, x + 1, y + 2 + i, sh(z.rock[4], 0.8), 3, 1);
+          } else if (h1 < 0.73 && dmin < 24) {
+            px(fc, x - 1, y + 6, sh('#3a2418'), 7, 2);
+            px(fc, x - 1, y + 6, sh('#6a4428'), 7, 1);
+            for (let i = 0; i < 3; i++) px(fc, x + i * 2, y + 4 + (i & 1), sh(i === 1 ? '#ff5a7a' : '#3a9a4a'), 1, 2);
+          }
+          continue;
+        }
         const isLit = h1 < 0.13;
         px(fc, x - 1, y - 1, mix('#000000', z.rock[4], 0.75 * k), 7, 9);
         if (isLit) {
@@ -499,6 +552,31 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           px(fc, x + 2, y, mix('#000000', z.rock[2], 0.6 * k), 1, 7);
         }
         px(fc, x - 1, y + 8, mix('#000000', z.rock[4], k), 7, 1);
+      }
+  }
+
+  facadePass(fc, map, zid, z, seed, depthAt, solidAt, glows);
+
+  // ── у кромки воды: мокрая полоса на берегу и бахрома водорослей ──
+  if (z.material !== 'brick') {
+    const algae = mix(z.top[1], z.water, 0.5);
+    const algaeL = mix(z.top[0], z.water, 0.35);
+    for (let ty = 1; ty < map.h; ty++)
+      for (let tx = 0; tx < map.w; tx++) {
+        if (map.data[ty * map.w + tx] !== T.WATER || map.raw(tx, ty - 1, T.EMPTY) === T.WATER) continue;
+        const sy = ty * TILE + 3;
+        for (const side of [-1, 1]) {
+          if (!solidAt(tx + side, ty)) continue;
+          const x0 = side < 0 ? tx * TILE - 5 : (tx + 1) * TILE;
+          for (let i = 0; i < 5; i++) {
+            const x = x0 + i;
+            const h1 = hash2(x, ty, seed + 131);
+            fc.fillStyle = 'rgba(0,0,0,0.28)';
+            fc.fillRect(x, sy - 2, 1, 10 + Math.floor(h1 * 4));
+            px(fc, x, sy - 3 - Math.floor(h1 * 2), algaeL);
+            px(fc, x, sy - 2, algae, 1, 2 + Math.floor(h1 * 3));
+          }
+        }
       }
   }
 
@@ -543,6 +621,23 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   // ── средний план: деревья, фонари, колонны позади героя ──
   if (scenery) paintScenery(bc, scenery, glows);
 
+  // солёный берег Ашта: поверхность в паре клеток от воды
+  const salty = (tx: number, ty: number): boolean => {
+    if (zid !== 'asht') return false;
+    for (let yy = ty - 1; yy <= ty + 1; yy++) for (let xx = tx - 3; xx <= tx + 3; xx++) if (map.raw(xx, yy, T.EMPTY) === T.WATER) return true;
+    return false;
+  };
+
+  // под открытым небом: над клеткой до самого верха комнаты ни стены, ни задника помещения
+  const openSky = (tx: number, ty: number): boolean => {
+    if (backMask && ty > 0 && backMask[(ty - 1) * map.w + tx] === 1) return false;
+    for (let yy = ty - 1; yy >= 0; yy--) if (solidAt(tx, yy)) return false;
+    return true;
+  };
+
+  /** Где уже горит свисающий кристалл (x, y): соседние в грозди своего огня не получают. */
+  const hangLit: number[][] = [];
+
   // ── кромки: трава, снег, карнизы; низ: корни, сосульки, натёки ──
   const top0 = z.top[0];
   const top1 = z.top[1];
@@ -556,7 +651,9 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         if (t === T.ONEWAY) {
           const l = map.raw(tx - 1, ty, T.EMPTY) !== T.ONEWAY;
           const r = map.raw(tx + 1, ty, T.EMPTY) !== T.ONEWAY;
-          fc.drawImage(platformTile(zid, l, r), X, Y);
+          if (l) edges.push(X, Y, TILE);
+          else edges[edges.length - 1]! += TILE;
+          fc.drawImage(platformTile(zid, l, r, Math.floor(hash2(tx, ty, seed + 3) * 6)), X, Y);
         } else if (t === T.SPIKE) {
           let dir: 'up' | 'down' | 'left' | 'right' = 'up';
           if (solidAt(tx, ty + 1)) dir = 'up';
@@ -564,6 +661,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           else if (solidAt(tx - 1, ty)) dir = 'right';
           else if (solidAt(tx + 1, ty)) dir = 'left';
           fc.drawImage(spikeTile(zid, dir, Math.floor(hash2(tx, ty, seed) * 3)), X, Y);
+          // в тёмных пещерах кристаллические шипы чуть светятся — их видно и без чароға
+          if (zid === 'caves' && (tx + ty) % 4 === 0) glows.push({ x: X + 8, y: Y + 8, r: 30, color: '#4ad8d0', a: 0.22, flicker: 0 });
         }
         continue;
       }
@@ -585,17 +684,24 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
       }
       if (t === T.BREAK) {
         // волосяная трещина: стену можно разбить, но в глаза она не бросается — заметит тот, кто смотрит
-        const P = new Pix(TILE, TILE);
+        // два рисунка на зону, печём один раз: холст на каждую клетку стоил больше всей остальной запечки
         const v = hash2(tx, ty, seed + 77) < 0.5;
-        if (v) {
-          P.line(6, 3, 8, 7, z.rock[0]);
-          P.line(8, 7, 7, 11, z.rock[0]);
-        } else {
-          P.line(9, 4, 7, 8, z.rock[0]);
-          P.line(7, 8, 9, 12, z.rock[0]);
+        const key = `${zid}|crack|${v ? 1 : 0}`;
+        let crack = tileCache.get(key);
+        if (!crack) {
+          const P = new Pix(TILE, TILE);
+          if (v) {
+            P.line(6, 3, 8, 7, z.rock[0]);
+            P.line(8, 7, 7, 11, z.rock[0]);
+          } else {
+            P.line(9, 4, 7, 8, z.rock[0]);
+            P.line(7, 8, 9, 12, z.rock[0]);
+          }
+          crack = P.toCanvas();
+          tileCache.set(key, crack);
         }
         fc.globalAlpha = 0.55;
-        fc.drawImage(P.toCanvas(), X, Y);
+        fc.drawImage(crack, X, Y);
         fc.globalAlpha = 1;
       }
       if (openTop && t !== T.ICE) {
@@ -613,17 +719,58 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
                 if (h1 > 0.86) px(dc, x, Y - 2 - Math.floor(h2 * 4), mix(top1, z.water, 0.3), 1, 2 + Math.floor(h2 * 4));
                 break;
               }
+              if (salty(tx, ty)) {
+                // соляная корка у солёной воды: белая, с торчащими кристалликами
+                const th = 2 + Math.floor(n * 2.2);
+                px(dc, x, Y, '#fffaf2', 1, 1);
+                px(dc, x, Y + 1, '#f0e4dc', 1, th - 1);
+                px(dc, x, Y + th, '#c8a8a0');
+                if (h2 > 0.7) px(dc, x, Y + th + 1, '#e8d8d0', 1, 1 + Math.floor(h1 * 3));
+                if (above === T.EMPTY && h1 > 0.78) {
+                  const bh = 1 + Math.floor(h2 * 2.5);
+                  px(fc, x, Y - bh, '#ffffff', 1, bh);
+                  if (bh > 1) px(fc, x, Y - bh + 1, '#e0d0d8');
+                }
+                break;
+              }
+              if (z.material === 'pebble') {
+                // берег: песок, галька, редкая осока
+                const th = 2 + Math.floor(n * 2);
+                px(dc, x, Y, h1 > 0.5 ? top0 : mix(top0, '#ffffff', 0.25));
+                px(dc, x, Y + 1, top0, 1, th - 1);
+                px(dc, x, Y + th, top1);
+                if (h2 > 0.75) px(dc, x, Y + th + 1, top1, 1, 1 + Math.floor(h1 * 2));
+                if (above === T.EMPTY) {
+                  const gx2 = (x / 3) | 0;
+                  const hp = hash2(gx2, ty, seed + 19);
+                  // галька: камешки по 2–3 пикселя, светлые сверху
+                  if (hp > 0.7 && x % 3 === 0) {
+                    const pc = hp > 0.9 ? z.rock[4] : hp > 0.8 ? '#8a9aa0' : '#c8b890';
+                    px(fc, x, Y - 1, pc, 3 - (hp > 0.85 ? 1 : 0), 1);
+                    px(fc, x, Y - 1, mix(pc, '#ffffff', 0.4));
+                  }
+                  if (h1 > 0.86) {
+                    const bh = 2 + Math.floor(h2 * 4);
+                    px(fc, x, Y - bh, mix(top2, '#2a6a5a', 0.4), 1, bh);
+                    px(fc, x, Y - bh, top2);
+                  }
+                }
+                break;
+              }
               const th = 2 + Math.floor(n * 2.6);
               px(dc, x, Y, h1 > 0.35 ? top2 : top0);
               px(dc, x, Y + 1, top0, 1, th - 1);
               px(dc, x, Y + th, top1);
               if (h2 > 0.78) px(dc, x, Y + th + 1, top1, 1, 1 + Math.floor(h1 * 3));
               if (above === T.EMPTY) {
-                if (h1 > 0.45) {
-                  const bh = 1 + Math.floor(h2 * 3);
-                  px(fc, x, Y - bh, top0, 1, bh);
-                  if (bh > 1) px(fc, x, Y - bh, top2);
+                if (h1 > (zid === 'tugai' ? 0.3 : 0.45)) {
+                  // в тугаях трава выше и наполовину сухая
+                  const bh = 1 + Math.floor(h2 * (zid === 'tugai' ? 4.6 : 3));
+                  const dry = zid === 'tugai' && hash2(x, ty, seed + 7) > 0.55;
+                  px(fc, x, Y - bh, dry ? top2 : top0, 1, bh);
+                  if (bh > 1) px(fc, x, Y - bh, dry ? mix(top2, '#ffffff', 0.3) : top2);
                 }
+                if (zid === 'asht' && h2 > 0.93) px(fc, x, Y - 1, h1 > 0.5 ? '#ffd0dc' : '#ffffff');
                 if (h1 > 0.972) {
                   // цветок
                   const fcol = h2 > 0.6 ? '#ffe9a8' : h2 > 0.3 ? '#ff8ab0' : '#b8a0ff';
@@ -657,9 +804,16 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
               px(dc, x, Y + 1, top0);
               px(dc, x, Y + 2, top1);
               px(dc, x, Y + 3, z.rock[0]);
-              if (!openBot && (x >> 1) % 4 !== 3) {
-                const m = (x >> 1) % 4;
-                px(dc, x, Y + 5 + (m === 1 ? 2 : 0), top1, 1, m === 1 ? 1 : 3);
+              if (!openBot) {
+                // резной пояс: жемчужник, зигзаг или ступенчатые зубцы — свой на каждом отрезке стены
+                const kind = Math.floor(hash2(X >> 6, ty, seed + 17) * FRIEZE.length);
+                const pat = FRIEZE[kind]!;
+                const cx = ((x % 8) + 8) % 8;
+                for (let r = 0; r < 8; r++) {
+                  const ch = r === 0 || r === 7 ? 'h' : r === 1 || r === 6 ? 'd' : pat[r - 2]![cx]!;
+                  if (ch === '.') continue;
+                  px(dc, x, Y + 4 + r, ch === 'H' ? z.rock[4] : ch === 'h' ? z.rock[3] : ch === 'd' ? z.rock[0] : z.rock[1]);
+                }
               }
               if (h1 > 0.93 && above === T.EMPTY) px(fc, x, Y - 1 - Math.floor(h2 * 3), '#8a9a4a', 1, 1 + Math.floor(h2 * 3));
               break;
@@ -697,7 +851,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           }
         }
         // предметы на поверхности
-        if (above === T.EMPTY) topDecor(fc, z, tx, ty, X, Y, seed, glows, solidAt);
+        // предметы стоят позади героя — в заднем слое
+        if (above === T.EMPTY) topDecor(bc, z, zid, tx, ty, X, Y, seed, glows, solidAt, salty(tx, ty), z.material === 'adobe' && openSky(tx, ty));
         if (z.material === 'brick' && tx % 5 === 2) glows.push({ x: X + 8, y: Y + 1, r: 34, color: top0, a: 0.17, flicker: 0 });
       }
       if (openBot && below === T.EMPTY) {
@@ -708,26 +863,63 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           const yb = Y + TILE;
           switch (z.material) {
             case 'rock':
-            case 'pebble':
-              // мох и висячие корни
-              if (h1 > 0.6) px(fc, x, yb - 1, mix(top1, z.rock[1], 0.4), 1, 1 + (h2 > 0.6 ? 1 : 0));
-              if (h1 > 0.93) {
-                const len = 4 + Math.floor(h2 * 12);
-                for (let k = 0; k < len; k++) px(fc, x + Math.round(Math.sin(k * 0.6 + h2 * 9) * 0.8), yb + k, k % 4 === 3 ? top0 : mix(top1, z.rock[1], 0.5));
+            case 'pebble': {
+              if (salty(tx, ty - 1) || (zid === 'asht' && h1 > 0.985)) {
+                // соляные сосульки: белые, короткие, с розоватым кончиком
+                if (h1 > 0.82) {
+                  const len = 2 + Math.floor(h2 * 5);
+                  px(fc, x, yb, '#f4ece8', 1, len);
+                  px(fc, x, yb + len - 1, '#e8c8d0');
+                }
+                break;
+              }
+              // мох и висячие корни; в тугаях корни длиннее и гуще
+              const moss = mix(top1, z.rock[1], 0.4);
+              if (h1 > 0.6) px(fc, x, yb - 1, moss, 1, 1 + (h2 > 0.6 ? 1 : 0));
+              const rootP = zid === 'tugai' ? 0.86 : 0.93;
+              if (h1 > rootP) {
+                const len = 4 + Math.floor(h2 * (zid === 'tugai' ? 18 : 12));
+                const root = zid === 'tugai' ? '#4a3420' : mix(top1, z.rock[1], 0.5);
+                for (let k = 0; k < len; k++) px(fc, x + Math.round(Math.sin(k * 0.6 + h2 * 9) * 0.8), yb + k, k % 4 === 3 && zid !== 'tugai' ? top0 : root);
+                if (zid === 'tugai' && len > 10) px(fc, x + Math.round(Math.sin(len * 0.6 + h2 * 9) * 0.8) - 1, yb + len, '#5a4228', 3, 1);
+              } else if (zid === 'varzob' && h1 > 0.9) {
+                // свисающий мох прядью
+                const len = 3 + Math.floor(h2 * 6);
+                px(fc, x, yb, moss, 1, len);
+                px(fc, x, yb, top1, 1, 1);
               }
               break;
+            }
             case 'granite':
-              // сосульки
-              if (h1 > 0.8) {
-                const len = 3 + Math.floor(h2 * 8);
-                px(fc, x, yb, '#9ac8f0', 1, len);
+              // сосульки: широкие у основания, с бликом; редкие — длинные
+              if (h1 > 0.78) {
+                const len = 3 + Math.floor(h2 * (h1 > 0.96 ? 14 : 8));
+                px(fc, x, yb, '#7aa8d8', 1, len);
                 px(fc, x, yb, '#e8f6ff', 1, Math.max(1, len - 3));
-                if (len > 6) px(fc, x + 1, yb, '#9ac8f0', 1, len - 4);
-              }
+                if (len > 5) {
+                  px(fc, x + 1, yb, '#5a88c0', 1, Math.round(len * 0.55));
+                  px(fc, x - 1, yb, '#b8dcff', 1, Math.round(len * 0.3));
+                }
+                px(fc, x, yb + len, '#c8e8ff');
+              } else if (h1 > 0.7) px(fc, x, yb, '#d8ecff', 1, 1);
               break;
             case 'crystal':
-              // натёки
-              if (h1 > 0.7) {
+              // натёки и свисающие кристаллы, крупные светятся
+              if (h1 > 0.965) {
+                const len = 5 + Math.floor(h2 * 8);
+                const col = h2 > 0.5 ? z.accent : '#5ef0e0';
+                for (let k = 0; k < len; k++) {
+                  const w = k < len - 3 ? 2 : 1;
+                  px(fc, x, yb + k, mix(col, '#000000', 0.3), w, 1);
+                  px(fc, x, yb + k, mix(col, '#ffffff', 0.4), 1, 1);
+                }
+                px(fc, x, yb + len, '#ffffff');
+                // огонь — один на гроздь: каждый огонь комнаты стоит в каждом кадре
+                if (!hangLit.some((q) => Math.abs(q[0]! - x) < 44 && Math.abs(q[1]! - yb) < 40)) {
+                  hangLit.push([x, yb]);
+                  glows.push({ x: x + 1, y: yb + len * 0.6, r: 26, color: col, a: 0.32, flicker: 0.1 });
+                }
+              } else if (h1 > 0.7) {
                 const len = 2 + Math.floor(h2 * 8);
                 px(fc, x, yb, z.rock[2], 1, len);
                 if (len > 4) {
@@ -737,7 +929,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
               }
               break;
             case 'brick':
-              // потёки под карнизом и свисающие кабели
+              // потёки под карнизом, свисающие кабели с лампочкой, петли проводов
               if (h1 > 0.95) {
                 const len = 4 + Math.floor(h2 * 9);
                 px(fc, x, yb, z.rock[0], 1, len);
@@ -746,27 +938,159 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
                   px(fc, x, yb + len + 1, '#ffd27a');
                   glows.push({ x: x + 0.5, y: yb + len + 2, r: 18, color: '#ffc060', a: 0.3, flicker: 0.2 });
                 }
-              }
+              } else if (h1 > 0.93 && c < 8) {
+                // петля провода до соседнего крепления
+                const span = 6 + Math.floor(h2 * 8);
+                for (let i = 0; i <= span; i++) px(fc, x + i, yb + Math.round(Math.sin((i / span) * Math.PI) * (2 + span * 0.25)), '#0a0612');
+              } else if (h1 > 0.75) px(fc, x, yb, z.rock[0], 1, 1 + (h2 > 0.7 ? 1 : 0));
               break;
             case 'sandstone':
             case 'adobe':
               if (h1 > 0.96) {
                 const len = 3 + Math.floor(h2 * 7);
                 for (let k = 0; k < len; k++) px(fc, x + Math.round(Math.sin(k * 0.8 + h2 * 5) * 0.7), yb + k, mix(z.rock[1], '#3a4a20', 0.4));
-              }
+              } else if (h1 > 0.9) px(fc, x, yb, z.rock[1], 1, 1 + Math.floor(h2 * 2));
               break;
           }
         }
       }
     }
   void openAt;
-  return { back, front, fake, glows };
+  return { back, front, fake, glows, edges, edgeColor: platformEdge(zid) };
+}
+
+/**
+ * Детали фасадов поверх кладки: водосточные трубы и провода в городе, бойницы в Хисоре,
+ * резные медальоны в руинах. Всё гаснет в толще вместе со стеной.
+ */
+function facadePass(
+  c: C2,
+  map: Tilemap,
+  zid: ZoneId,
+  z: ZoneDef,
+  seed: number,
+  depthAt: (x: number, y: number) => number,
+  solidAt: (x: number, y: number) => boolean,
+  glows: RoomGlow[],
+): void {
+  const fade = (col: string, d: number, k0 = 60): string => mix('#000000', col, Math.max(0.12, 1 - d / k0));
+  if (zid === 'city') {
+    // водосточные трубы: от парапета вниз, пока стена не уйдёт в черноту
+    for (let ty = 1; ty < map.h; ty++)
+      for (let tx = 1, last = -99; tx < map.w - 1; tx++) {
+        if (!solidAt(tx, ty) || solidAt(tx, ty - 1) || hash2(tx, ty, seed + 41) > 0.06 || tx - last < 7) continue;
+        last = tx;
+        const x = tx * TILE + 3 + Math.floor(hash2(tx, ty, seed + 42) * 9);
+        const y0 = ty * TILE + 5;
+        // только на высоком доме: под карнизом есть стена хотя бы на два тайла
+        if (depthAt(x, y0 + 26) < 12) continue;
+        // колено у парапета
+        px(c, x - 3, y0, fade('#6a6488', 0), 4, 2);
+        px(c, x - 3, y0, fade('#9a94b8', 0), 4, 1);
+        for (let y = y0 + 2; y < map.ph; y += 1) {
+          const d = depthAt(x, y);
+          if (d < 2 || d > 44 || depthAt(x + 2, y) < 2) break;
+          px(c, x - 1, y, fade('#0c0818', d, 44), 1, 1);
+          px(c, x, y, fade('#6a6490', d, 44), 1, 1);
+          px(c, x + 1, y, fade('#3a3458', d, 44), 1, 1);
+          px(c, x + 2, y, fade('#0c0818', d, 44), 1, 1);
+          if ((y - y0) % 14 === 7) px(c, x - 1, y, fade('#8a84a8', d, 44), 4, 1);
+        }
+      }
+    // провода между окнами: провисают по цепной линии
+    for (let gy = 0; gy * 40 < map.ph; gy++)
+      for (let gx = 0; gx * 56 < map.pw; gx++) {
+        if (hash2(gx, gy, seed + 43) > 0.4) continue;
+        const x0 = gx * 56 + Math.floor(hash2(gx, gy, seed + 44) * 20);
+        const len = 24 + Math.floor(hash2(gx, gy, seed + 45) * 30);
+        const y0 = gy * 40 + 10 + Math.floor(hash2(gx, gy, seed + 46) * 16);
+        const sag = 3 + len / 10;
+        const dA = depthAt(x0, y0);
+        const dB = depthAt(x0 + len, y0);
+        if (dA < 4 || dB < 4 || dA > 40 || dB > 40) continue;
+        for (let i = 0; i <= len; i++) {
+          const t = i / len;
+          const y = Math.round(y0 + 4 * sag * t * (1 - t));
+          const d = depthAt(x0 + i, y);
+          if (d < 2) break;
+          px(c, x0 + i, y, fade('#06040c', d * 0.5), 1, 1);
+        }
+      }
+  } else if (zid === 'hisor') {
+    // бойницы: узкая щель в обрамлении, за некоторыми — огонь
+    for (let gy = 0; gy * 48 < map.ph; gy++)
+      for (let gx = 0; gx * 40 < map.pw; gx++) {
+        const h1 = hash2(gx, gy, seed + 51);
+        if (h1 > 0.45) continue;
+        const x = gx * 40 + 10 + Math.floor(hash2(gx, gy, seed + 52) * 18);
+        const y = gy * 48 + 12 + Math.floor(hash2(gx, gy, seed + 53) * 16);
+        const dmin = Math.min(depthAt(x - 3, y - 3), depthAt(x + 5, y - 3), depthAt(x - 3, y + 14), depthAt(x + 5, y + 14));
+        const dmax = depthAt(x + 1, y + 5);
+        if (dmin < 6 || dmax > 34) continue;
+        const k = dmax;
+        px(c, x - 2, y - 2, fade(z.rock[4], k), 7, 15);
+        px(c, x - 1, y - 1, fade(z.rock[1], k), 5, 13);
+        const fire = h1 < 0.12;
+        px(c, x, y, fire ? fade('#ff8a3a', k * 0.4) : '#0a0204', 3, 11);
+        px(c, x + 1, y, fire ? fade('#ffd06a', k * 0.4) : '#160608', 1, 11);
+        px(c, x - 2, y + 11, fade(mix(z.rock[4], '#ffffff', 0.15), k), 7, 1);
+        if (fire) glows.push({ x: x + 1.5, y: y + 5, r: 26, color: '#ff8a3a', a: 0.35 * Math.max(0.3, 1 - k / 40), flicker: 0.3 });
+      }
+  } else if (zid === 'ruins') {
+    // резные медальоны: розетка в круглой раме
+    for (let gy = 0; gy * 52 < map.ph; gy++)
+      for (let gx = 0; gx * 60 < map.pw; gx++) {
+        if (hash2(gx, gy, seed + 61) > 0.5) continue;
+        const cx = gx * 60 + 14 + Math.floor(hash2(gx, gy, seed + 62) * 30);
+        const cy = gy * 52 + 14 + Math.floor(hash2(gx, gy, seed + 63) * 22);
+        const dmin = Math.min(depthAt(cx - 9, cy - 9), depthAt(cx + 9, cy - 9), depthAt(cx - 9, cy + 9), depthAt(cx + 9, cy + 9));
+        const dc = depthAt(cx, cy);
+        if (dmin < 5 || dc > 36) continue;
+        const kind = hash2(gx, gy, seed + 64);
+        for (let yy = -8; yy <= 8; yy++)
+          for (let xx = -8; xx <= 8; xx++) {
+            const r = Math.sqrt(xx * xx + yy * yy);
+            const a = Math.atan2(yy, xx);
+            let col: string | null = null;
+            if (r <= 8.4 && r > 7.4) col = z.rock[4];
+            else if (r <= 7.4 && r > 6.5) col = z.rock[0];
+            else if (r <= 6.5) {
+              // лепестки розетки (8 или 6) и серединка
+              const petals = kind > 0.5 ? 8 : 6;
+              const pr = 2.2 + 3.6 * Math.abs(Math.cos((a * petals) / 2));
+              if (r < 1.5) col = z.top[2];
+              else if (r < pr - 0.8) col = xx + yy < 0 ? z.rock[4] : z.rock[3];
+              else if (r < pr + 0.2) col = z.rock[0];
+              else col = z.rock[1];
+            }
+            if (col) px(c, cx + xx, cy + yy, fade(col, dc, 50), 1, 1);
+          }
+      }
+  }
 }
 
 /** Предметы на верхних поверхностях: кристаллы, кондиционеры, антенны, зубцы, камни. */
-function topDecor(c: C2, z: ZoneDef, tx: number, ty: number, X: number, Y: number, seed: number, glows: RoomGlow[], solidAt: (x: number, y: number) => boolean): void {
+function topDecor(
+  c: C2,
+  z: ZoneDef,
+  zid: ZoneId,
+  tx: number,
+  ty: number,
+  X: number,
+  Y: number,
+  seed: number,
+  glows: RoomGlow[],
+  solidAt: (x: number, y: number) => boolean,
+  salt: boolean,
+  sky: boolean,
+): void {
   const h = hash2(tx, ty, seed + 11);
   const h2 = hash2(tx, ty, seed + 12);
+  const h3 = hash2(tx, ty, seed + 13);
+  /** Тонкий стебель с наклоном от земли (x0 у земли) вверх на len. */
+  const stem = (x0: number, len: number, lean: number, col: string): void => {
+    for (let k = 0; k < len; k++) px(c, x0 + Math.round((lean * k * k) / (len * len)), Y - 1 - k, col);
+  };
   switch (z.material) {
     case 'crystal':
       if (h < 0.16) {
@@ -786,11 +1110,24 @@ function topDecor(c: C2, z: ZoneDef, tx: number, ty: number, X: number, Y: numbe
         shard(X + 3, 3 + Math.floor(h2 * 3), -2);
         glows.push({ x: X + 8, y: Y - 6, r: 44, color: col, a: 0.5, flicker: 0.12 });
       } else if (h > 0.9) {
-        // светящийся грибок
-        px(c, X + 7, Y - 3, '#3a2a5a', 1, 3);
-        px(c, X + 5, Y - 5, '#5ef0e0', 5, 2);
-        px(c, X + 6, Y - 6, '#b8fff4', 3, 1);
-        glows.push({ x: X + 7.5, y: Y - 4, r: 24, color: '#5ef0e0', a: 0.4, flicker: 0.1 });
+        // светящиеся грибы: шляпка с бликом, иногда пара
+        const cap = h2 > 0.5 ? '#5ef0e0' : '#c080ff';
+        const mush = (x: number, hh: number, w: number): void => {
+          px(c, x, Y - hh, '#3a2a5a', 1, hh);
+          px(c, x - (w >> 1), Y - hh - 2, cap, w, 2);
+          px(c, x - (w >> 1) + 1, Y - hh - 3, mix(cap, '#ffffff', 0.6), w - 2, 1);
+          px(c, x - (w >> 1), Y - hh - 1, mix(cap, '#000000', 0.35), w, 1);
+        };
+        mush(X + 7, 3 + Math.floor(h3 * 3), 5);
+        if (h3 > 0.4) mush(X + 11, 2, 3);
+        glows.push({ x: X + 7.5, y: Y - 4, r: 26, color: cap, a: 0.42, flicker: 0.1 });
+      } else if (h > 0.8) {
+        // россыпь мелких кристаллов
+        for (let i = 0; i < 4; i++) {
+          const x = X + 2 + Math.floor(hash2(tx, i, seed + 14) * 12);
+          const l = 1 + Math.floor(hash2(tx, i, seed + 15) * 3);
+          px(c, x, Y - l, i & 1 ? z.top[2] : z.accent, 1, l);
+        }
       }
       break;
     case 'brick':
@@ -802,6 +1139,19 @@ function topDecor(c: C2, z: ZoneDef, tx: number, ty: number, X: number, Y: numbe
         px(c, X + 4, Y - 5, '#3a3a4e', 5, 1);
         px(c, X + 4, Y - 3, '#3a3a4e', 5, 1);
         px(c, X + 11, Y - 6, '#3fe0d0', 1, 1);
+      } else if (h < 0.15) {
+        // спутниковая тарелка
+        px(c, X + 8, Y - 6, '#4a4266', 1, 6);
+        px(c, X + 6, Y - 1, '#4a4266', 5, 1);
+        for (let i = 0; i < 6; i++) px(c, X + 3 + i, Y - 12 + Math.round(Math.abs(i - 2.5) * 0.6), i < 3 ? '#b8b0d0' : '#8a82a8', 1, 5 - Math.round(Math.abs(i - 2.5)));
+        px(c, X + 11, Y - 11, '#4a4266', 1, 3);
+        px(c, X + 11, Y - 12, '#ff3d8b');
+      } else if (h < 0.18) {
+        // световой люк
+        px(c, X + 3, Y - 4, '#2a2440', 10, 4);
+        px(c, X + 4, Y - 3, '#7ad8ff', 8, 2);
+        px(c, X + 4, Y - 3, '#c8f4ff', 3, 1);
+        glows.push({ x: X + 8, y: Y - 3, r: 18, color: '#7ad8ff', a: 0.3, flicker: 0 });
       } else if (h > 0.9) {
         // антенна
         px(c, X + 8, Y - 14, '#4a4266', 1, 14);
@@ -814,16 +1164,33 @@ function topDecor(c: C2, z: ZoneDef, tx: number, ty: number, X: number, Y: numbe
         px(c, X + 6, Y - 4, '#4a4266', 4, 4);
         px(c, X + 4, Y - 6, '#6a6288', 8, 2);
         px(c, X + 4, Y - 6, '#8a82a8', 8, 1);
+      } else if (h > 0.78) {
+        // ведро-кашпо с фикусом
+        px(c, X + 5, Y - 4, '#a85a3a', 6, 4);
+        px(c, X + 5, Y - 4, '#d07a4a', 6, 1);
+        for (let i = 0; i < 5; i++) px(c, X + 4 + i * 2 - (i > 2 ? 1 : 0), Y - 6 - ((i * 3) % 4), i & 1 ? '#3a9a5a' : '#5ac87a', 2, 2);
       }
       break;
     case 'adobe':
-      if (h < 0.3) {
-        // зубец стены
-        px(c, X + 3, Y - 6, z.rock[3], 10, 6);
-        px(c, X + 3, Y - 6, z.rock[4], 10, 1);
-        px(c, X + 3, Y - 5, z.rock[4], 1, 5);
-        px(c, X + 12, Y - 5, z.rock[1], 1, 5);
-        px(c, X + 7, Y - 4, z.rock[1], 2, 3);
+      if (sky && hash2(tx >> 2, ty, seed + 14) < 0.45) {
+        // зубцы крепостной стены — только под открытым небом и отрезками по четыре клетки:
+        // на чётной клетке зубец с бойницей, на нечётной — проём с низким парапетом
+        if (tx % 2 === 0) {
+          px(c, X + 2, Y - 7, z.rock[3], 12, 7);
+          px(c, X + 2, Y - 7, z.rock[4], 12, 1);
+          px(c, X + 2, Y - 6, z.rock[4], 1, 6);
+          px(c, X + 13, Y - 6, z.rock[1], 1, 6);
+          px(c, X + 7, Y - 5, z.rock[0], 2, 3);
+          px(c, X + 7, Y - 5, z.rock[1], 2, 1);
+        } else {
+          px(c, X, Y - 2, z.rock[3], 16, 2);
+          px(c, X, Y - 2, z.rock[4], 16, 1);
+        }
+      } else if (h > 0.93) {
+        // брошенный щит
+        px(c, X + 5, Y - 6, '#3a1a12', 7, 6);
+        px(c, X + 6, Y - 5, '#8a3a2a', 5, 4);
+        px(c, X + 8, Y - 4, '#d8a84a', 1, 2);
       }
       break;
     case 'sandstone':
@@ -833,6 +1200,20 @@ function topDecor(c: C2, z: ZoneDef, tx: number, ty: number, X: number, Y: numbe
         px(c, X + 5, Y - 4, z.rock[4], 4, 1);
         px(c, X + 4, Y - 3, z.rock[4], 6, 1);
         px(c, X + 10, Y - 2, z.rock[1], 1, 2);
+      } else if (h < 0.11) {
+        // обломок капители
+        px(c, X + 3, Y - 5, z.rock[2], 10, 5);
+        px(c, X + 3, Y - 5, z.rock[4], 10, 1);
+        for (let i = 0; i < 3; i++) px(c, X + 4 + i * 3, Y - 3, z.rock[1], 2, 2);
+        px(c, X + 12, Y - 4, z.rock[1], 1, 4);
+      } else if (h > 0.93) {
+        // колючий куст
+        for (let i = 0; i < 5; i++) stem(X + 5 + i * 2, 3 + Math.floor(hash2(tx, i, seed + 16) * 4), i - 2, i & 1 ? '#7a6a3a' : '#9a8a4a');
+      } else if (h > 0.9) {
+        // черепки
+        px(c, X + 4, Y - 1, '#a85a2a', 3, 1);
+        px(c, X + 9, Y - 2, '#c8743a', 2, 2);
+        px(c, X + 12, Y - 1, '#8a4a22', 2, 1);
       }
       break;
     case 'granite':
@@ -843,10 +1224,40 @@ function topDecor(c: C2, z: ZoneDef, tx: number, ty: number, X: number, Y: numbe
         px(c, X + 4, Y - 6, '#ffffff', 7, 2);
         px(c, X + 5, Y - 7, '#ffffff', 4, 1);
         px(c, X + 11, Y - 3, z.rock[1], 1, 3);
+      } else if (h < 0.1) {
+        // рога архара на камне — памирская примета
+        px(c, X + 5, Y - 3, z.rock[3], 6, 3);
+        px(c, X + 5, Y - 4, '#ffffff', 6, 1);
+        for (let i = 0; i < 6; i++) {
+          const a = i * 0.55;
+          px(c, X + 8 - Math.round(Math.sin(a) * 4), Y - 5 - Math.round((1 - Math.cos(a)) * 3), '#e8dcc0', 1, 1);
+          px(c, X + 8 + Math.round(Math.sin(a) * 4), Y - 5 - Math.round((1 - Math.cos(a)) * 3), '#c8b898', 1, 1);
+        }
+      } else if (h > 0.92) {
+        // ледяные иглы
+        for (let i = 0; i < 4; i++) {
+          const x = X + 3 + i * 3;
+          const l = 2 + Math.floor(hash2(tx, i, seed + 17) * 5);
+          px(c, x, Y - l, '#9ac8f0', 1, l);
+          px(c, x, Y - l, '#ffffff', 1, 1);
+        }
       }
       break;
     case 'rock':
     case 'pebble':
+      if (salt) {
+        // соляные друзы на берегу
+        if (h < 0.18) {
+          for (let i = 0; i < 4; i++) {
+            const x = X + 3 + i * 3;
+            const l = 2 + Math.floor(hash2(tx, i, seed + 18) * 4);
+            px(c, x, Y - l, '#f4ece8', 2, l);
+            px(c, x, Y - l, '#ffffff', 1, l);
+            px(c, x + 1, Y - 1, '#c8a8a8', 1, 1);
+          }
+        }
+        break;
+      }
       if (h < 0.07) {
         // валун во мху
         px(c, X + 3, Y - 4, z.rock[2], 9, 4);
@@ -862,6 +1273,54 @@ function topDecor(c: C2, z: ZoneDef, tx: number, ty: number, X: number, Y: numbe
         px(c, X + 6, Y - 7, z.top[2], 2, 1);
         px(c, X + 9, Y - 4, z.top[0], 2, 2);
         if (h2 > 0.5) px(c, X + 7, Y - 5, '#ff8ab0');
+      } else if (h > 0.84) {
+        if (zid === 'tugai' || z.material === 'pebble') {
+          // рогоз: стебли с бархатными початками
+          const n = 3 + Math.floor(h2 * 3);
+          for (let i = 0; i < n; i++) {
+            const x = X + 2 + Math.floor(hash2(tx, i, seed + 19) * 12);
+            const l = 8 + Math.floor(hash2(tx, i, seed + 20) * 9);
+            const lean = (hash2(tx, i, seed + 21) - 0.5) * 4;
+            stem(x, l, lean, i & 1 ? '#6a7a3a' : '#8a9a4a');
+            if (hash2(tx, i, seed + 22) > 0.35) {
+              const tx2 = x + Math.round(lean * 0.8);
+              px(c, tx2, Y - l + 1, '#6a3a1e', 2, 4);
+              px(c, tx2, Y - l + 1, '#8a5a2e', 1, 3);
+              px(c, tx2, Y - l - 1, '#6a7a3a', 1, 2);
+            }
+          }
+        } else if (zid === 'asht') {
+          // тюльпаны в траве
+          for (let i = 0; i < 3; i++) {
+            const x = X + 3 + i * 4 + Math.floor(hash2(tx, i, seed + 23) * 2);
+            const l = 4 + Math.floor(hash2(tx, i, seed + 24) * 4);
+            stem(x, l, 0, '#6a8a3a');
+            px(c, x - 1, Y - l - 2, '#e8343a', 3, 2);
+            px(c, x, Y - l - 3, '#ff6a5a', 1, 1);
+            px(c, x - 1, Y - l - 3, '#b81a2a');
+            px(c, x + 1, Y - l - 3, '#b81a2a');
+          }
+        } else {
+          // папоротник: дуги вай с листочками
+          for (let i = 0; i < 4; i++) {
+            const dir = i & 1 ? 1 : -1;
+            const len = 6 + Math.floor(hash2(tx, i, seed + 25) * 5);
+            for (let k = 0; k < len; k++) {
+              const fx = X + 8 + dir * Math.round(k * 0.7);
+              const fy = Y - 1 - Math.round(Math.sin((k / len) * 2.2) * len * 0.7);
+              px(c, fx, fy, k < 2 ? z.top[1] : z.top[0]);
+              if (k > 1 && k % 2 === 0) px(c, fx, fy - 1, z.top[2]);
+            }
+          }
+        }
+      } else if (h < 0.1 && zid === 'varzob') {
+        // опята у камня
+        for (let i = 0; i < 3; i++) {
+          const x = X + 5 + i * 3;
+          px(c, x, Y - 2, '#e8dcc0', 1, 2);
+          px(c, x - 1, Y - 3, '#c87a3a', 3, 1);
+          px(c, x, Y - 4, '#e89a5a', 1, 1);
+        }
       }
       break;
   }

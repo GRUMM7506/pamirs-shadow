@@ -4,24 +4,27 @@ import { Camera } from '../engine/camera';
 import { overlapXYWH } from '../engine/math';
 import { hashStr, Rng } from '../engine/rng';
 import { isSolid, T, type Tilemap } from '../engine/tilemap';
-import { drawFrame, getAtlas, animFrame, type Frame } from '../gfx/atlas';
+import { drawFrame, type Frame } from '../gfx/atlas';
 import { drawBackground, getBackground, type Background } from '../gfx/backgrounds';
 import { mix } from '../gfx/canvas';
 import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
-import { bakeRoom, type RoomLayers } from '../gfx/tiles';
+import { flushHalos } from '../gfx/mobfx';
+import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { bakeScale, snap } from '../gfx/hd';
 import { Ribbon } from '../gfx/cloth';
 import { placeProps } from './entities/props';
-import { SCARF } from '../gfx/hero';
+import { GhostView, HeroView } from '../gfx/heroanim';
+import { drawSlash } from '../gfx/slash';
 import { Liquids } from '../gfx/water';
-import { drawFog, drawForeground, drawShafts, getAtmos, type Atmos } from '../gfx/atmos';
+import { drawFog, drawForeground, drawShafts, drawWeather, getAtmos, type Atmos } from '../gfx/atmos';
+import { weatherAt } from '../gfx/bgfx';
 import { sound } from '../audio/sound';
 import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
 import { getRoom, roomAtCell } from '../world/world';
-import { ZONES, type ZoneDef } from '../world/zones';
+import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import type { Entity } from './entity';
 import type { Game, Scene } from './game';
 import { Player, type Ability, type PlayerEvent, type PlayerHost } from './player';
@@ -29,6 +32,7 @@ import { deleteSlot, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
+import { drawRoomFade } from '../ui/transition';
 import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
 import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
@@ -40,6 +44,30 @@ import { SavePoint } from './entities/items';
 import { passKey, roomInfos } from '../ui/worldmap';
 import { amuletOn } from './amulets';
 import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from './ghost';
+
+/**
+ * Запечённые слои последних комнат. Вернуться в соседнюю комнату — без новой запечки:
+ * на слабом ноутбуке она стоит 40–70 мс и давала рывок на каждом переходе туда-обратно.
+ * Ключ — комната, тайлы (разбитые стены меняют карту) и маска задника: запечка от них и только от них.
+ */
+const BAKED: { key: string; layers: RoomLayers }[] = [];
+const BAKED_MAX = 3;
+function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | null, seed: number, scenery: ScenePlan | null): RoomLayers {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
+  if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
+  const key = `${id}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}`;
+  const i = BAKED.findIndex((b) => b.key === key);
+  if (i >= 0) {
+    const hit = BAKED.splice(i, 1)[0]!;
+    BAKED.unshift(hit);
+    return hit.layers;
+  }
+  const layers = bakeRoom(map, zone, back, seed, scenery);
+  BAKED.unshift({ key, layers });
+  if (BAKED.length > BAKED_MAX) BAKED.length = BAKED_MAX;
+  return layers;
+}
 
 export interface AttackState {
   t: number;
@@ -96,6 +124,9 @@ export class Play implements Scene, PlayerHost {
   private dashesN = 0;
   /** Шарф героя: лента с физикой, только картинка. */
   scarf = new Ribbon(8, 2.1, 3.2, 1.4);
+  /** Как выглядит герой: кадры, маятник чароға, послеобразы (только картинка). */
+  heroView = new HeroView();
+  private ghostView = new GhostView();
   hp = 5;
   light = 3;
   hitstop = 0;
@@ -147,9 +178,11 @@ export class Play implements Scene, PlayerHost {
   /** Расходящиеся кольца ударных волн (косметика): x, y, кадр, макс. кадр, радиус, цвет. */
   rings: { x: number; y: number; t: number; max: number; r: number; color: string }[] = [];
   /** Тающие силуэты убитых врагов (только картинка). */
-  corpses: { frame: Frame; x: number; y: number; flip: boolean; vx: number; t: number }[] = [];
+  corpses: { frame: Frame; x: number; y: number; flip: boolean; vx: number; t: number; smoke: string }[] = [];
   /** Затемнение после перехода между комнатами (только картинка). */
   roomFade = 0;
+  /** Куда ушёл герой при смене комнаты — только для рисунка шторки (ui/transition.ts). */
+  fadeDir = '';
   /** Карточка победы над стражем. */
   victory: { title: string; t: number; color: string; head?: string } | null = null;
   /** Подсказка про лечение уже показана в этой сессии. */
@@ -249,6 +282,7 @@ export class Play implements Scene, PlayerHost {
         break;
       case 'wallslide':
         this.parts.spawn(x, y + 12, -dir * 0.3, 0.6, 12, dust, 1, 0.02);
+        sound.sfx('slide', 1, 0.3);
         break;
       case 'hazard':
         this.hazard();
@@ -291,6 +325,7 @@ export class Play implements Scene, PlayerHost {
     this.room = parseRoom(def);
     this.map = this.room.map;
     this.zone = ZONES[def.zone];
+    sound.env(def.zone, this.zone.material, !!def.indoor);
     const autoBack = !!def.indoor;
     let back = this.room.back;
     if (autoBack) {
@@ -310,7 +345,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     this.scenery = this.planScene(back);
-    this.layers = bakeRoom(this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery);
+    this.layers = bakeCached(def.id, this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery);
     this.bg = getBackground(def.zone);
     this.atmos = getAtmos(def.zone);
     this.liquids = new Liquids(this.map, this.zone.water);
@@ -347,7 +382,7 @@ export class Play implements Scene, PlayerHost {
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
       const sv = this.room.ents.find((e) => e.type === 'save');
-      if (sv) this.ents.push(new Npc(this, sv.x - 5, sv.y, 'rafik'));
+      if (sv) this.ents.push(new Npc(this, Math.max(2, sv.x - 5), sv.y, 'rafik'));
     }
     // выпавшие монеты
     const dr = this.save.dropped;
@@ -476,6 +511,7 @@ export class Play implements Scene, PlayerHost {
     const vx = b.vx;
     const vy = b.vy;
     this.roomFade = 9;
+    this.fadeDir = dir;
     // прошёл тайным ходом — теперь он есть на карте
     const along = dir === 'l' || dir === 'r' ? (b.y + b.h / 2) / this.map.ph : (b.x + b.w / 2) / this.map.pw;
     const span = 3 / (dir === 'l' || dir === 'r' ? this.map.h : this.map.w);
@@ -899,6 +935,7 @@ export class Play implements Scene, PlayerHost {
     this.modal = null;
     this.loadRoom(id, 'save');
     this.roomFade = 26;
+    this.fadeDir = '';
     for (const e of this.ents) if (e instanceof SavePoint) e.arrive(this);
     this.toastMsg(`${this.def.name ?? this.zone.name}. Чай уже налит.`, '#ffd46b');
     unlockAchievement('traveller');
@@ -989,7 +1026,7 @@ export class Play implements Scene, PlayerHost {
       back = new Uint8Array(back.length);
       for (let i = 0; i < back.length; i++) back[i] = this.room.map.data[i] === T.SOLID ? 0 : 1;
     }
-    this.layers = bakeRoom(this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17, this.scenery);
+    this.layers = bakeCached(this.def.id, this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17, this.scenery);
   }
 
   // ───────────── Цикл ─────────────
@@ -1047,7 +1084,7 @@ export class Play implements Scene, PlayerHost {
         c.x += c.vx;
         c.vx *= 0.86;
         // тень уходит вверх струйками
-        if (c.t % 2 === 0) this.parts.spawn(c.x + this.vrng.range(-c.frame.w * 0.4, c.frame.w * 0.4), c.y - this.vrng.range(0, c.frame.h), this.vrng.range(-0.2, 0.2), this.vrng.range(-1.1, -0.4), 26, '#a88cff', 1, -0.01, PK.GLOW, 0.96);
+        if (c.t % 2 === 0) this.parts.spawn(c.x + this.vrng.range(-c.frame.w * 0.4, c.frame.w * 0.4), c.y - this.vrng.range(0, c.frame.h), this.vrng.range(-0.2, 0.2), this.vrng.range(-1.1, -0.4), 26, c.smoke, 1, -0.01, PK.GLOW, 0.96);
       }
       if (this.corpses[0]!.t > CORPSE_T) this.corpses = this.corpses.filter((c) => c.t <= CORPSE_T);
     }
@@ -1074,6 +1111,7 @@ export class Play implements Scene, PlayerHost {
     if (this.deathT > 0) {
       this.deathT++;
       p.animT++;
+      this.heroView.update(this);
       if (this.deathT === 70) {
         if (this.permadeath) this.game.fadeTo(50, () => this.endRun());
         else this.game.fadeTo(30, () => this.respawnAtSave());
@@ -1093,6 +1131,7 @@ export class Play implements Scene, PlayerHost {
         p.state = 'normal';
         p.invuln = 50;
       }
+      this.heroView.update(this);
       this.parts.update();
       return;
     }
@@ -1132,8 +1171,8 @@ export class Play implements Scene, PlayerHost {
       e.py = e.y;
     }
     p.update(this);
-    this.updateScarf();
     this.updateCombat();
+    this.heroView.update(this);
 
     this.enemiesNear = 0;
     for (let i = 0; i < this.ents.length; i++) {
@@ -1150,7 +1189,9 @@ export class Play implements Scene, PlayerHost {
       if (this.lighting && Math.hypot(e.cx - p.cx, e.cy - p.cy) < this.lightRadius()) e.onLit(this);
     }
     if (this.roomTime % 30 === 0) this.ents = this.ents.filter((e) => !e.dead);
-    sound.intensity(this.bossActive ? 1 : this.enemiesNear > 0 ? 0.6 : 0);
+    sound.intensity(this.player.state === 'sit' ? -1 : this.bossActive ? 1 : this.enemiesNear > 0 ? 0.6 : 0);
+    const pl = this.player;
+    sound.underwater(pl.inWater && this.map.at(pl.cx, pl.body.y + 2) === T.WATER);
     // последняя схватка: если песня собрана, за воротами её поют — один раз свет возвращает силы
     const boss = this.bossActive as unknown as { bossId?: string; hp: number; maxHp: number } | null;
     if (boss && boss.bossId === 'shadow' && !this.songSung && !this.rush && this.save.flags['song:all'] && boss.hp > 0 && boss.hp <= boss.maxHp / 2 && this.hp > 0) {
@@ -1183,6 +1224,9 @@ export class Play implements Scene, PlayerHost {
       if (this.input.down('up') && p.stateT > 30) this.cam.peek = -50;
     }
     if (p.onGround && Math.abs(p.body.vx) > 0.1) p.stateT = 0;
+    // на таче низ экрана заняли стик и кнопки — камера держит героя чуть выше (на игру не влияет:
+    // положение камеры читают только рисунок и косметика)
+    this.cam.bias = this.game.input.device === 'touch' ? 18 : 0;
     this.cam.update(p.cx, p.cy, p.facing, p.body.vx, this.rng);
     this.parts.update();
     this.weather();
@@ -1217,29 +1261,37 @@ export class Play implements Scene, PlayerHost {
     if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(0, VIEW_H), v.range(-0.12, 0.12), v.range(-0.1, 0.05), 320, this.moteColor, 1, 0, PK.GLOW, 1);
     if (this.def.indoor && w !== 'embers') return;
     const wind = this.wind();
+    // гроза и метель накатывают волнами (чистая функция времени, как и на фоне)
+    const storm = weatherAt(this.def.zone, this.time).k;
     switch (w) {
-      case 'rain':
-        // три плана: дальний мелкий и редкий ближний крупный; капля гаснет о первую же крышу и даёт брызги
-        for (let i = 0; i < 3; i++) {
+      case 'rain': {
+        // три плана: дальний мелкий и редкий ближний крупный; капля гаснет о первую же крышу и даёт брызги.
+        // В грозу капель больше и ветер косит их сильнее.
+        const n = 3 + Math.round(storm * 2);
+        for (let i = 0; i < n; i++) {
           const near = v.chance(0.22);
           const x = cx + v.range(-20, VIEW_W + 70);
           const vy = near ? v.range(8.5, 10) : v.range(5.5, 7.5);
-          const vx = -vy * 0.17 + wind;
+          const vx = -vy * (0.17 + storm * 0.13) + wind;
           const life = this.rainLife(x, cy - 12, vx, vy);
           if (life > 2) this.parts.spawn(x, cy - 12, vx, vy, life, near ? '#a8a8f0' : '#7474c4', near ? 2 : 1, 0, PK.RAIN, 1);
         }
         break;
+      }
       case 'snow':
-        if (v.chance(0.6)) {
+        // в метель хлопьев больше, их несёт ветром вбок, и живут они короче (быстро вылетают из кадра)
+        for (let rate = 0.6 + storm * 1.2; rate > 0; rate -= 1) {
+          if (!v.chance(Math.min(1, rate))) continue;
           const big = v.chance(0.16);
-          this.parts.spawn(cx + v.range(-80, VIEW_W + 80), cy - 5, v.range(-0.3, 0.3) + wind * 1.5, big ? v.range(0.9, 1.4) : v.range(0.35, 0.9), 340, '#f0f6ff', big ? 3 : v.chance(0.3) ? 2 : 1, 0, PK.SNOW, 1);
+          const gust = storm * v.range(1.6, 3.2);
+          this.parts.spawn(cx + v.range(-80, VIEW_W + 80 + gust * 60), cy - 5, v.range(-0.3, 0.3) + wind * 1.5 - gust, big ? v.range(0.9, 1.4) : v.range(0.35, 0.9), 340 - storm * 170, '#f0f6ff', big ? 3 : v.chance(0.3) ? 2 : 1, 0, PK.SNOW, 1);
         }
         break;
       case 'embers':
         if (v.chance(0.12)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + VIEW_H + 5, v.range(-0.3, 0.3), v.range(-0.8, -0.3), 260, this.zone.accent2, v.chance(0.25) ? 2 : 1, 0, PK.GLOW, 1);
         break;
       case 'fireflies':
-        if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(40, VIEW_H), v.range(-0.3, 0.3), v.range(-0.3, 0.1), 220, '#d8ff8a', 1, 0, PK.GLOW, 1);
+        if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(40, VIEW_H), v.range(-0.3, 0.3), v.range(-0.3, 0.1), 220, '#d8ff8a', 1, 0, PK.FLY, 1);
         break;
       case 'petals':
         // урюк цветёт: лепестки летят по ветру, редкая пыль с дороги
@@ -1329,12 +1381,17 @@ export class Play implements Scene, PlayerHost {
     if (this.def.indoor) {
       ctx.fillStyle = mix(this.zone.rock[0], '#000000', 0.3);
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    } else drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time);
+    } else drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time, true);
 
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
     blitLayer(ctx, this.layers.back, camX, camY);
+    // лучи света — воздух комнаты: за героем, жителями и врагами, чтобы не засвечивать их.
+    // Сверху их ещё приглушит темнота зоны, поэтому сила заранее поднята на столько же.
+    const dark = this.def.dark ?? this.zone.dark;
+    const shaft = dark > 0.6 ? 0 : (this.def.indoor ? 0.5 : 0.9) / (1 - dark * 0.85);
+    drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     for (const e of this.ents) {
       if (e.z >= 0) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
@@ -1371,25 +1428,33 @@ export class Play implements Scene, PlayerHost {
     // светящиеся детали комнаты: окна, кристаллы, неоновые кромки
     for (const g of this.layers.glows) {
       if (g.x < fcx - g.r || g.x > fcx + VIEW_W + g.r || g.y < fcy - g.r || g.y > fcy + VIEW_H + g.r) continue;
-      L.add(g.x, g.y, g.r, g.color, g.a, g.flicker, false, true);
+      L.add(g.x, g.y, g.r, g.color, g.a, g.flicker, false, true, true);
     }
     this.liquidLights();
-    L.render(ctx, fcx, fcy, this.time, this.map);
+    // виньетка и тон зоны вмешиваются в карту света: один проход умножения на экран вместо двух
+    const graded = L.render(ctx, fcx, fcy, this.time, this.map, getPost().lightGrade(this.def.zone));
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
+    this.heroView.renderGlow(ctx, this, a);
+    if (L.darkness >= 0.45) drawEdges(ctx, this.layers, camX, camY, L.darkness, VIEW_W, VIEW_H);
+    // свечение врагов поверх темноты: глаза, ядра, телеграф
+    for (const e of this.ents) (e as { renderEmit?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void }).renderEmit?.(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
+    flushHalos(ctx);
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);
-    const shaft = (this.def.dark ?? this.zone.dark) > 0.6 ? 0 : this.def.indoor ? 0.5 : 0.9;
-    drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
-    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time);
+    // герой за силуэтами переднего плана: вокруг него они становятся полупрозрачными
+    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY);
+    drawWeather(ctx, this.atmos, camX + roomWX, this.time, !!this.def.indoor);
     (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);
     this.renderRings(ctx, camX, camY);
     this.renderImpacts(ctx, camX, camY);
     this.renderFocus(ctx, camX, camY);
     ctx.restore();
 
-    getPost().vignette(ctx);
-    if (this.labels.length && !this.modal?.hidesHud) {
+    // свечение огней и тон зоны (вместе с виньеткой)
+    getPost().bloom(ctx, this.def.zone);
+    if (!graded) getPost().vignette(ctx, this.def.zone);
+    if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
       ctx.translate(camX - fcx, camY - fcy);
       for (const draw of this.labels) draw(ctx);
@@ -1410,12 +1475,7 @@ export class Play implements Scene, PlayerHost {
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.globalAlpha = 1;
     }
-    if (this.roomFade > 0) {
-      ctx.globalAlpha = Math.min(1, this.roomFade / 6);
-      ctx.fillStyle = '#05020a';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      ctx.globalAlpha = 1;
-    }
+    drawRoomFade(ctx, this, this.fadeDir);
     if (!this.modal?.hidesHud) drawHud(ctx, this);
     if (this.game.settings.crt) getPost().crt(ctx);
     this.modal?.render(ctx, this);
@@ -1426,154 +1486,45 @@ export class Play implements Scene, PlayerHost {
     if (!this.ghost || !this.game.settings.ghost) return;
     const g = this.ghost.at(this.save.time);
     if (!g || g.room !== this.def.id) return;
-    const at = getAtlas();
-    const anim = at.anims.get(g.anim) ?? at.anims.get('hero_idle');
-    const frame = anim ? animFrame(anim, this.time) : at.frames.get(g.anim);
-    if (!frame) return;
+    const frame = this.ghostView.frame(g.anim, g.x, g.y, this.save.time);
     ctx.globalAlpha = 0.4 + Math.sin(this.time * 0.08) * 0.06;
     drawFrame(ctx, frame, Math.round(g.x) - camX, Math.round(g.y) - camY, g.flip, true);
     ctx.globalAlpha = 1;
   }
 
-  /** Узел шарфа у шеи: чуть позади головы, с поправкой на позу. */
-  private updateScarf(): void {
-    const p = this.player;
-    const f = p.facing;
-    const an = p.anim;
-    let dx = -2.5;
-    let dy = -15.5;
-    if (an === 'hero_dash') {
-      dx = 0;
-      dy = -13.5;
-    } else if (an === 'hero_wall') dx = -3.5;
-    else if (an === 'hero_sit') dy = -10.5;
-    else if (an === 'hero_land') dy = -13.5;
-    else if (an === 'hero_swim' || an === 'hero_hook') dx = -1;
-    const ax = p.x + p.body.w / 2 + dx * f;
-    const ay = p.y + p.body.h + dy * p.squashY;
-    this.scarf.update(ax, ay, -f, this.wind() * 1.2, p.onGround ? p.y + p.body.h - 1 : 1e9);
-  }
-
   /** Убитый враг не исчезает разом: белый силуэт оседает и тает. */
-  corpse(frame: Frame, x: number, y: number, flip: boolean, dir: number): void {
-    this.corpses.push({ frame, x, y, flip, vx: dir * 1.6, t: 0 });
+  corpse(frame: Frame, x: number, y: number, flip: boolean, dir: number, smoke = '#a88cff'): void {
+    this.corpses.push({ frame, x, y, flip, vx: dir * 1.6, t: 0, smoke });
   }
 
   private renderCorpses(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
     for (const c of this.corpses) {
       const k = c.t / CORPSE_T;
-      ctx.globalAlpha = (1 - k) * (1 - k);
-      drawFrame(ctx, c.frame, snap(c.x - camX), c.y - camY, c.flip, true, 1 + k * 0.5, 1 - k * 0.55);
+      // короткая белая вспышка, дальше тело тает в своих цветах (сплошной белый силуэт bloom пересвечивал)
+      ctx.globalAlpha = (1 - k) * (1 - k) * (c.t < 4 ? 0.85 : 1);
+      drawFrame(ctx, c.frame, snap(c.x - camX), c.y - camY, c.flip, c.t < 4, 1 + k * 0.5, 1 - k * 0.55);
     }
     ctx.globalAlpha = 1;
   }
 
   private renderPlayer(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number): void {
     const p = this.player;
+    const hv = this.heroView;
+    hv.hidden = this.respawnT > 18;
+    if (hv.hidden) return;
     const x = snap(p.prevX + (p.x - p.prevX) * a) + p.body.w / 2 - camX;
     const y = snap(p.prevY + (p.y - p.prevY) * a) + p.body.h - camY;
-    if (this.respawnT > 18) return;
+    if (p.state === 'hook') hv.renderTether(ctx, p, x, y, camX, camY, this.time);
     const blink = p.invuln > 0 && p.state !== 'hurt' && Math.floor(p.invuln / 3) % 2 === 0;
-    const at = getAtlas();
-    const anim = at.anims.get(p.anim);
-    const frame = anim ? animFrame(anim, p.animT) : at.get(p.anim);
-    // след рывка
-    if (p.state === 'dash' || p.state === 'hook') {
-      ctx.globalAlpha = 0.35;
-      for (let i = 1; i <= 3; i++) {
-        if (p.state === 'dash' && p.dashUp) drawFrame(ctx, frame, x, y + i * 7, p.facing < 0, true);
-        else drawFrame(ctx, frame, x - (p.state === 'dash' ? p.dashDir : p.facing) * i * 7, y, p.facing < 0, true);
-      }
-      ctx.globalAlpha = 1;
-    }
-    if (p.state === 'hook' && p.hookTarget) {
-      ctx.strokeStyle = '#ffe9a8';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(x + 0.5, y - 14.5);
-      const k = Math.min(1, p.hookT / 5);
-      ctx.lineTo(x + (p.hookTarget.x - camX - x) * k + 0.5, y - 14 + (p.hookTarget.y - camY - y + 14) * k + 0.5);
-      ctx.stroke();
-    }
-    if (blink) ctx.globalAlpha = 0.45;
     const white = p.state === 'hurt' && p.stateT < 6;
-    this.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline);
-    drawFrame(ctx, frame, x, y, p.facing < 0, white, p.squashX, p.squashY);
-    ctx.globalAlpha = 1;
+    hv.render(ctx, this, x, y, camX, camY, a, white, blink ? 0.45 : 1);
     // слэш
     const atk = this.attack;
     if (atk && atk.t >= (atk.dir === 'down' ? 1 : 2) && atk.t < 10) this.renderSlash(ctx, atk, camX, camY);
   }
 
   private renderSlash(ctx: CanvasRenderingContext2D, atk: AttackState, camX: number, camY: number): void {
-    const box = this.attackBox(atk);
-    const k = Math.max(0, (atk.t - (atk.dir === 'down' ? 1 : 2)) / 8);
-    const cx = box.x + box.w / 2 - camX;
-    const cy = box.y + box.h / 2 - camY;
-    ctx.save();
-    if (atk.kind === 'thrust') {
-      // выпад: узкое остриё света по ходу рывка
-      const p = this.player;
-      ctx.translate(snap(p.cx - camX), snap(p.cy - camY) + 1);
-      if (atk.facing < 0) ctx.scale(-1, 1);
-      const len = (box.w + 6) * Math.min(1, 0.35 + k * 2);
-      const half = 5 * (1 - k * 0.8);
-      const spear = (l: number, h: number, back: number): void => {
-        ctx.beginPath();
-        ctx.moveTo(-back, 0);
-        ctx.quadraticCurveTo(l * 0.35, -h, l, 0);
-        ctx.quadraticCurveTo(l * 0.35, h, -back, 0);
-        ctx.fill();
-      };
-      ctx.globalAlpha = 0.5 * (1 - k * 0.7);
-      ctx.fillStyle = '#9ae8ff';
-      spear(len + 4, half + 3, 14);
-      ctx.globalAlpha = 1 - k * 0.6;
-      ctx.fillStyle = '#fff3c4';
-      spear(len, half, 8);
-      ctx.fillStyle = '#ffffff';
-      spear(len - 3, half * 0.4, 2);
-      ctx.restore();
-      ctx.globalAlpha = 1;
-      return;
-    }
-    ctx.translate(snap(cx), snap(cy));
-    if (atk.dir === 'up') ctx.rotate(-Math.PI / 2);
-    else if (atk.dir === 'down') ctx.rotate(Math.PI / 2);
-    else if (atk.facing < 0) ctx.scale(-1, 1);
-    if (atk.combo === 1) ctx.scale(1, -1);
-    const big = atk.kind === 'heavy';
-    const r = atk.dir === 'side' ? box.w * 0.6 : big ? 22 : 16;
-    // полумесяц: быстро раскрывается, потом истончается и гаснет
-    const open = Math.min(1, k * 2.6);
-    const a0 = big ? -1.75 : -1.35;
-    const a1 = a0 + (big ? 3.5 : 2.7) * open;
-    const thin = 1 - k * 0.75;
-    const ox = -r * 0.45;
-    const crescent = (rr: number, w: number, s0: number, s1: number): void => {
-      ctx.beginPath();
-      ctx.arc(ox, 0, rr, s0, s1);
-      ctx.arc(ox - w, 0, rr - w * 0.6, s1 - 0.05, s0 + 0.05, true);
-      ctx.closePath();
-      ctx.fill();
-    };
-    const heavy = atk.combo === 2;
-    if (big) {
-      // тяжёлый удар: широкий золотой след и второй, запаздывающий полумесяц
-      ctx.globalAlpha = 0.35 * (1 - k);
-      ctx.fillStyle = '#ffd46b';
-      crescent(r + 6, 18 * thin, a0 - 0.1, a1 - 0.5 * (1 - open));
-    }
-    ctx.globalAlpha = 0.55 * (1 - k * 0.7);
-    ctx.fillStyle = heavy ? '#ff9a3a' : '#9ae8ff';
-    crescent(r + 2, (big ? 14 : heavy ? 11 : 8) * thin, a0, a1);
-    ctx.globalAlpha = 1 - k * 0.6;
-    ctx.fillStyle = heavy ? '#ffe08a' : '#fff3c4';
-    crescent(r, (big ? 9 : heavy ? 7 : 5) * thin, a0 + 0.1, a1);
-    ctx.fillStyle = '#ffffff';
-    crescent(r - 1, (big ? 3.4 : 2.2) * thin, a0 + 0.35, a1 - 0.05);
-    ctx.restore();
-    ctx.globalAlpha = 1;
+    drawSlash(ctx, atk, this.attackBox(atk), this.player.cx, this.player.cy, camX, camY);
   }
 
   /** Замах: свет собирается у клинка; созрел — пульсирует. */

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { drum, ksPluck, renderSfx, SFX } from '../src/audio/synth';
-import { buildSong, TRACKS } from '../src/audio/music';
+import { buildSong, musicianBar, TRACKS } from '../src/audio/music';
+import { SCENES } from '../src/audio/ambience';
+import { ZONES } from '../src/world/zones';
+import { loudness, RECIPES, renderRecipe, surfaceOf, type Surface } from '../src/audio/sfxlib';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -18,7 +21,7 @@ describe('аудио', () => {
       for (const m of readFileSync(f, 'utf8').matchAll(/sound\.sfx\('([a-z_]+)'/g)) names.add(m[1]!);
     }
     expect(names.size).toBeGreaterThan(20);
-    for (const n of names) expect(SFX[n], n).toBeDefined();
+    for (const n of names) expect(SFX[n] ?? RECIPES[n], n).toBeDefined();
   });
   it('каждый трек из комнат и кода существует', () => {
     const names = new Set<string>();
@@ -43,12 +46,14 @@ describe('аудио', () => {
   });
   it('струна Karplus–Strong звучит и затухает', () => {
     const d = ksPluck(220, 22050, 1.5, 0.8);
-    const rms = (a: number, b: number): number => Math.sqrt(d.slice(a, b).reduce((s, v) => s + v * v, 0) / (b - a));
+    const rms = (a: number, b: number): number =>
+      Math.sqrt(d.slice(a, b).reduce((s, v) => s + v * v, 0) / (b - a));
     expect(rms(0, 2000)).toBeGreaterThan(rms(d.length - 4000, d.length - 2000));
     expect(rms(0, 2000)).toBeGreaterThan(0.01);
   });
   it('барабаны дойры рендерятся', () => {
-    for (const k of ['dum', 'tak', 'jingle', 'kick', 'snare', 'hat'] as const) expect(drum(k, 22050).length).toBeGreaterThan(100);
+    for (const k of ['dum', 'tak', 'jingle', 'kick', 'snare', 'hat', 'tom', 'crash', 'clap'] as const)
+      expect(drum(k, 22050).length).toBeGreaterThan(100);
   });
   it('все треки собираются, детерминированы и имеют слои', () => {
     for (const id of Object.keys(TRACKS)) {
@@ -59,5 +64,115 @@ describe('аудио', () => {
     }
     expect(buildSong('city')).toBe(buildSong('city'));
     expect(buildSong('boss1')!.events.some((e) => e.layer === 'lead')).toBe(true);
+  });
+  it('песни длинные, с формой и мелодией, ноты в слышимом диапазоне', () => {
+    for (const id of Object.keys(TRACKS)) {
+      const s = buildSong(id)!;
+      expect(s.steps / 16, id).toBeGreaterThanOrEqual(32);
+      const voices = new Set(s.events.map((e) => e.inst));
+      expect(
+        ['nay', 'ghijak', 'rubab', 'santur', 'lead'].some((v) => voices.has(v as never)),
+        id,
+      ).toBe(true);
+      for (const e of s.events) if (e.midi > 0) expect(e.midi, id).toBeGreaterThanOrEqual(24);
+      for (const e of s.events) expect(e.midi, id).toBeLessThanOrEqual(100);
+      expect(s.byStep.reduce((n, x) => n + x.length, 0)).toBe(s.events.length);
+    }
+  });
+  it('у каждой зоны две песни, цепочка замкнута', () => {
+    for (const z of ['city', 'varzob', 'lake', 'ruins', 'caves', 'pamir', 'hisor', 'tugai', 'asht']) {
+      const a = buildSong(z)!;
+      expect(a.next, z).toBeDefined();
+      const b = buildSong(a.next!)!;
+      expect(b.id).not.toBe(z);
+      expect(b.next).toBe(z);
+    }
+  });
+  it('лейтмотив: тема титула звучит в финале и концовках тем же ритмом', () => {
+    const onsets = (id: string): number[] => {
+      const s = buildSong(id)!;
+      const mel = s.events.filter(
+        (e) => e.inst === (id === 'final' ? 'lead' : TRACKS[id]!.melody) && e.layer !== 'action',
+      );
+      const first = mel[0]!.step;
+      return mel.filter((e) => e.step - first < 32).map((e) => e.step - first);
+    };
+    expect(onsets('final')).toEqual(onsets('title'));
+    expect(onsets('ending')).toEqual(onsets('title'));
+  });
+  it('у стражей драйв: рифф, брасс, рок-барабаны и нарастание перед частями', () => {
+    for (const id of Object.keys(TRACKS).filter((k) => TRACKS[k]!.lead)) {
+      const s = buildSong(id)!;
+      expect(s.drive, id).toBe(true);
+      const has = (i: string): boolean => s.events.some((e) => e.inst === i);
+      for (const i of ['riff', 'brass', 'kick', 'snare', 'crash', 'riser'])
+        expect(has(i), `${id} ${i}`).toBe(true);
+    }
+    expect(buildSong('city')!.drive).toBe(false);
+  });
+  it('синтезированные звуки: все вариации и поверхности, без NaN и клипа, вариации различаются', () => {
+    const surfs: Surface[] = ['brick', 'rock', 'pebble', 'sandstone', 'crystal', 'snow', 'adobe'];
+    for (const [name, rec] of Object.entries(RECIPES)) {
+      for (const surf of rec.surface ? surfs : (['rock'] as Surface[])) {
+        const a = renderRecipe(name, 22050, 0, surf, 0.1)!;
+        const b = renderRecipe(name, 22050, 1, surf, 0.1)!;
+        let pk = 0;
+        for (const v of a) {
+          expect(Number.isFinite(v), name).toBe(true);
+          pk = Math.max(pk, Math.abs(v));
+        }
+        expect(pk, name).toBeLessThanOrEqual(0.951);
+        expect(loudness(a, 22050), name).toBeGreaterThan(0.02);
+        if (rec.variants > 1)
+          expect(
+            a.some((v, i) => Math.abs(v - (b[i] ?? 0)) > 1e-3),
+            name,
+          ).toBe(true);
+      }
+    }
+    // шаги по снегу и по кирпичу звучат по-разному
+    const snow = renderRecipe('step', 22050, 0, 'snow', 0.1)!;
+    const brick = renderRecipe('step', 22050, 0, 'brick', 0.1)!;
+    expect(snow.some((v, i) => Math.abs(v - (brick[i] ?? 0)) > 1e-3)).toBe(true);
+    expect(surfaceOf('pamir', 'granite')).toBe('snow');
+    expect(surfaceOf('city', 'brick')).toBe('brick');
+  });
+  it('повтор песни звучит иначе, но с той же темой', () => {
+    for (const id of Object.keys(TRACKS)) {
+      const a = buildSong(id, 0)!;
+      const b = buildSong(id, 1)!;
+      expect(b.steps, id).toBe(a.steps);
+      const sig = (s: typeof a): string => s.events.map((e) => `${e.inst}${e.step}:${e.midi}`).join();
+      expect(sig(b), id).not.toBe(sig(a));
+      expect(buildSong(id, 2), id).toBe(a);
+    }
+  });
+  it('дутарист в чайхане играет в ладу песни и в такт', () => {
+    let seed = 7;
+    const r = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const id of ['city', 'lake', 'pamir', 'caves2', 'hisor']) {
+      const s = buildSong(id)!;
+      const basses = [...new Set(s.events.filter((e) => e.inst === 'bass').map((e) => e.midi))];
+      for (const chord of basses.length ? basses : [s.root - 24])
+        for (let bar = 0; bar < 8; bar++) {
+          const ev = musicianBar(bar, chord, s.root, s.scale, r);
+          expect(ev.length, id).toBeGreaterThan(2);
+          for (const e of ev) {
+            expect(e.step, id).toBeGreaterThanOrEqual(0);
+            expect(e.step, id).toBeLessThan(16);
+            expect(e.midi, id).toBeGreaterThanOrEqual(45);
+            expect(e.midi, id).toBeLessThanOrEqual(84);
+            expect(s.scale, `${id} ${e.midi}`).toContain((((e.midi - s.root) % 12) + 12) % 12);
+          }
+        }
+    }
+  });
+  it('у каждой зоны свой фон, события фона синтезируются', () => {
+    for (const z of Object.keys(ZONES)) {
+      const sc = SCENES[z];
+      expect(sc, z).toBeDefined();
+      expect(sc!.beds.length, z).toBeGreaterThan(0);
+      for (const e of sc!.events) expect(RECIPES[e.name], `${z} ${e.name}`).toBeDefined();
+    }
   });
 });

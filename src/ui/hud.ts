@@ -1,15 +1,27 @@
-/** HUD: сердца, свет, монеты, баннер зоны, подсказки. */
+/**
+ * HUD: сердца, свет, монеты, таймеры, мини-карта, баннер зоны, подсказки, достижения, поручения.
+ *
+ * Раскладка считается раз в кадр (`hudLayout`) по сетке из layout.ts: у каждого элемента своё место,
+ * плавающие карточки (баннер, победа, поручение) уступают HUD, тач-кнопкам и герою, а подсказка и
+ * достижение стоят в одной верхней полосе друг под другом. Анимации идут по игровому времени
+ * (`p.time`): на экране 120 Гц они не ускоряются, а на снимках с остановленным циклом — предсказуемы.
+ */
 import { VIEW_H, VIEW_W } from '../config';
-import { drawSprite } from '../gfx/atlas';
-import { drawText, textWidth } from '../gfx/font';
+import { charWidth, drawText, textWidth } from '../gfx/font';
 import { fitToast, type ToastFit } from './toastfit';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
 import { breadLeft } from '../game/quests';
 import { drawRooms } from './worldmap';
 import { makeCanvas } from '../gfx/canvas';
-import { bakeScale } from '../gfx/hd';
+import { bakeScale, HD } from '../gfx/hd';
 import { drawGlow } from '../gfx/light';
+import { drawCached } from './textcache';
+import { clearZones, fpsSpot, overlap, reserve, hitZone } from './layout';
+import { reserveTouch, touchShown } from './touch';
+import { drawBossUi } from './bosscard';
+
+// ───────────── общие украшения ─────────────
 
 let bandCv: HTMLCanvasElement | null = null;
 let bandK = 0;
@@ -44,10 +56,10 @@ export function drawBand(ctx: CanvasRenderingContext2D, y: number, h: number, al
   ctx.globalAlpha = a0;
 }
 
-/** Орнамент-линия: расходится от центра, ромб посередине, точки на концах. */
-export function drawRule(ctx: CanvasRenderingContext2D, y: number, half: number, color: string): void {
+/** Орнамент-линия: расходится от центра (cx), ромб посередине, точки на концах. */
+export function drawRule(ctx: CanvasRenderingContext2D, y: number, half: number, color: string, cx = VIEW_W / 2): void {
   if (half < 2) return;
-  const cx = VIEW_W / 2;
+  cx = Math.round(cx);
   ctx.fillStyle = color;
   const a0 = ctx.globalAlpha;
   ctx.fillRect(cx - half, y, half - 5, 1);
@@ -64,159 +76,681 @@ export function drawRule(ctx: CanvasRenderingContext2D, y: number, half: number,
   ctx.globalAlpha = a0;
 }
 
-/** Лепёшка: значок таймера поручения. */
-function drawBread(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-  ctx.fillStyle = '#7a4a1a';
-  ctx.fillRect(x + 1, y, 7, 7);
-  ctx.fillRect(x, y + 1, 9, 5);
-  ctx.fillStyle = '#e8a850';
-  ctx.fillRect(x + 1, y + 1, 7, 5);
-  ctx.fillStyle = '#ffd890';
-  ctx.fillRect(x + 2, y + 1, 4, 1);
-  ctx.fillStyle = '#a8682a';
-  ctx.fillRect(x + 4, y + 3, 1, 1);
-  ctx.fillRect(x + 2, y + 4, 1, 1);
-  ctx.fillRect(x + 6, y + 4, 1, 1);
+/** Ромбик 5×5 (концы подсказки, маркеры). */
+function diamond(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y - 2, 1, 5);
+  ctx.fillRect(x - 1, y - 1, 3, 3);
+  ctx.fillRect(x - 2, y, 5, 1);
+}
+
+// ───────────── значки ─────────────
+
+/** Картинка из строк: символ → цвет, точка — пусто. */
+function pix(rows: readonly string[], pal: Record<string, string>): HTMLCanvasElement {
+  const w = rows[0]!.length;
+  const c = makeCanvas(w, rows.length);
+  const g = c.getContext('2d')!;
+  rows.forEach((r, y) => {
+    for (let x = 0; x < w; x++) {
+      const col = pal[r[x]!];
+      if (!col) continue;
+      g.fillStyle = col;
+      g.fillRect(x, y, 1, 1);
+    }
+  });
+  return c;
+}
+
+const HEART = ['.ooo.ooo.', 'oWWrorrro', 'oWrrrrrro', 'orrrrrrdo', '.orrrrdo.', '..orrdo..', '...odo...', '....o....'];
+const ORB = ['..ooo..', '.oLLlo.', 'oLWLllo', 'oLLlllo', 'olllldo', '.olldo.', '..ooo..'];
+const COIN = ['..ooo..', '.oYYyo.', 'oYyyyyo', 'oyyoyho', 'oyyyyho', '.ohhho.', '..ooo..'];
+const STAR = ['....o....', '...oYo...', 'oooyYyooo', 'oYYYYYyyo', '.oyYYyyo.', '..oyyyo..', '.oyyoyyo.', '.oyo.oyo.', '.oo...oo.'];
+const BREAD = ['.ooooooo.', 'oHHhhhhho', 'ohbhhbhho', 'ohhhbhhbo', 'ohhhhhhdo', '.oddddddo', '..ooooooo'];
+const SKULL = ['.ooooo.', 'oWWWWWo', 'oWoWoWo', 'oWWWWWo', '.oWWWo.', '.oWoWo.', '..ooo..'];
+
+interface Icons {
+  heart: HTMLCanvasElement;
+  heartEmpty: HTMLCanvasElement;
+  heartFlash: HTMLCanvasElement;
+  orb: HTMLCanvasElement;
+  orbEmpty: HTMLCanvasElement;
+  coin: HTMLCanvasElement;
+  star: HTMLCanvasElement;
+  bread: HTMLCanvasElement;
+  skull: HTMLCanvasElement;
+}
+let icons: Icons | null = null;
+function getIcons(): Icons {
+  if (icons) return icons;
+  const o = '#14050c';
+  icons = {
+    heart: pix(HEART, { o, r: '#ff2a5a', W: '#ffd0dc', d: '#b3123e' }),
+    heartEmpty: pix(HEART, { o, r: '#3a1a2a', W: '#54303f', d: '#2a1020' }),
+    heartFlash: pix(HEART, { o: '#ffffff', r: '#ffffff', W: '#ffffff', d: '#ffffff' }),
+    orb: pix(ORB, { o: '#1a0f04', L: '#ffd46b', l: '#ffb02a', W: '#ffffff', d: '#c26a10' }),
+    orbEmpty: pix(ORB, { o: '#1a0f04', L: '#4a3a2a', l: '#3a2a1a', W: '#5a4a3a', d: '#2a1a10' }),
+    coin: pix(COIN, { o: '#1a1006', Y: '#fff3b0', y: '#e8b43a', h: '#9a6a1a' }),
+    star: pix(STAR, { o: '#2a1404', Y: '#fff3b0', y: '#ffc84a' }),
+    bread: pix(BREAD, { o: '#2a1406', H: '#ffd890', h: '#e8a850', b: '#a8682a', d: '#b8702a' }),
+    skull: pix(SKULL, { o: '#1a0408', W: '#ff6a7a' }),
+  };
+  return icons;
+}
+
+let plateCv: HTMLCanvasElement | null = null;
+/** Мягкое тёмное пятно под блоком здоровья: читается и на ярком небе Ашта, но не выглядит коробкой. */
+function statusPlate(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  if (!plateCv) {
+    plateCv = makeCanvas(96, 48);
+    const c = plateCv.getContext('2d')!;
+    const g = c.createRadialGradient(0, 0, 4, 0, 0, 96);
+    g.addColorStop(0, 'rgba(6,3,12,0.62)');
+    g.addColorStop(0.55, 'rgba(6,3,12,0.4)');
+    g.addColorStop(1, 'rgba(6,3,12,0)');
+    c.setTransform(1, 0, 0, 0.5, 0, 0);
+    c.fillStyle = g;
+    c.fillRect(0, 0, 96, 96);
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(plateCv, 0, 0, w, h);
+  ctx.imageSmoothingEnabled = false;
 }
 
 const ease = (k: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+const clamp01 = (k: number): number => Math.min(1, Math.max(0, k));
 
-/** Раскладка подсказки: считается раз на текст. */
-const toastMemo = { text: '', left: 0, right: 0, fit: null as ToastFit | null };
+// ───────────── раскладка ─────────────
 
-/** Память HUD: прошлые значения, чтобы сердце «лопалось», а не просто гасло. */
-const mem = { hp: -1, maxHp: 0, popI: -1, popT: 0, gain: false, light: 0, lightT: 0 };
+const ACH = '★ Достижение: ';
 
-export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
+/** Всё, что HUD знает о кадре: места элементов и состояние уведомлений. */
+const L = {
+  sc: 1,
+  touch: false,
+  /** Блок здоровья (в немасштабированных координатах). */
+  statusW: 0,
+  statusH: 0,
+  rowHard: 0,
+  rowBread: 0,
+  mapOn: false,
+  mapX: 0,
+  mapY: 6,
+  timerOn: false,
+  timerX: 0,
+  timerY: 0,
+  bossBarY: 0,
+  bossTop: false,
+  /** Полоса уведомлений. */
+  laneL: 0,
+  laneR: 0,
+  laneTop: 12,
+  below: 58,
+  hint: null as ToastFit | null,
+  hintTop: 0,
+  hintBottom: 0,
+  achX: 0,
+  achY: 0,
+  achW: 0,
+  bannerY: 44,
+  victoryY: 92,
+  questY: VIEW_H - 62,
+  /** Герой на экране. */
+  hx: 0,
+  hy: 0,
+  hw: 0,
+  hh: 0,
+};
+
+/** Подсказка: последняя из `p.toast` (не достижение); после ухода тоста гаснет сама. */
+const hint = { src: null as object | null, text: '', icon: '' as HintIcon, color: '', alpha: 0, t: 0, keep: false, dim: 1, left: -1, right: -1, top: -1, fit: null as ToastFit | null };
+/** Очередь достижений: по одному, каждое ~3,5 секунды. */
+const ach = { src: null as object | null, queue: [] as string[], cur: '', start: 0, dim: 1 };
+const ACH_T = 210;
+
+let frame = 0;
+let fresh = false;
+/** Номер кадра HUD (для подписей в мире). */
+export function hudFrame(): number {
+  return frame;
+}
+
+/** Плавное затухание HUD под диалогом — по настоящему времени: мир в это время стоит. */
+const quiet = { k: 1, last: 0 };
+
+function heroBox(p: Play): void {
+  const pl = p.player;
+  L.hx = Math.round(pl.x - p.cam.x) - 6;
+  L.hy = Math.round(pl.y - p.cam.y) - 12;
+  L.hw = pl.body.w + 12;
+  L.hh = pl.body.h + 16;
+}
+const onHero = (x: number, y: number, w: number, h: number): boolean => overlap(x, y, w, h, L.hx, L.hy, L.hw, L.hh);
+
+/** Первое место из кандидатов, где прямоугольник не задевает занятые зоны и героя. */
+function pickY(x: number, w: number, h: number, cands: readonly number[]): number {
+  for (const y of cands) if (y >= 2 && y + h <= VIEW_H - 2 && hitZone(x, y, w, h) < 0 && !onHero(x, y, w, h)) return y;
+  for (const y of cands) if (y >= 2 && y + h <= VIEW_H - 2 && hitZone(x, y, w, h) < 0) return y;
+  return cands[0]!;
+}
+
+/** Посчитать раскладку кадра (один раз; подписи в мире зовут это раньше самого HUD). */
+export function hudLayout(p: Play): void {
+  if (fresh) return;
+  fresh = true;
+  frame++;
+  clearZones();
   const s = p.save;
   const st = p.game.settings;
-  const sc = st.uiScale;
-  if (sc !== 1) {
-    ctx.save();
-    ctx.scale(sc, sc);
+  // размер интерфейса округляется до целого числа настоящих пикселей на пиксель значка — иначе 1,25 даёт рваные сердца
+  const sc = (L.sc = st.uiScale === 1 ? 1 : Math.max(1, Math.round(st.uiScale * HD.s)) / HD.s);
+  L.touch = touchShown();
+  heroBox(p);
+
+  // блок здоровья: сердца, свет, монеты и строки под ними
+  let row = 40;
+  L.rowHard = p.permadeath ? row : 0;
+  if (p.permadeath) row += 11;
+  L.rowBread = breadLeft(s) > 0 ? row : 0;
+  if (L.rowBread) row += 11;
+  L.statusW = Math.max(s.maxHp * 10, s.lightMax * 9, 40) + 8;
+  L.statusH = row;
+  reserve(0, 0, (L.statusW + 4) * sc, (L.statusH + 2) * sc);
+
+  // мини-карта, секундомер
+  L.mapOn = st.minimap && !p.bossActive;
+  L.mapX = VIEW_W - 78 - (L.touch ? 32 : 6);
+  if (L.mapOn) reserve(L.mapX - 2, L.mapY - 2, 82, 48);
+  L.timerOn = st.speedrunTimer || !!p.rush;
+  L.timerX = L.mapOn ? L.mapX + 78 : VIEW_W - (L.touch ? 32 : 8);
+  L.timerY = L.mapOn ? 52 : 8;
+  if (L.timerOn) reserve(L.timerX - 64, L.timerY - 1, 66, 12);
+  if (L.touch) reserveTouch();
+  // счётчик FPS: на таче внизу справа кнопки — он уходит вниз по центру
+  fpsSpot.x = L.touch ? VIEW_W / 2 : VIEW_W - 4;
+  fpsSpot.align = L.touch ? 'center' : 'right';
+  if (st.showFps) reserve(fpsSpot.x - (L.touch ? 45 : 90), fpsSpot.y - 1, 90, 12);
+
+  // полоса стража: на таче — наверху, внизу её закрыли бы кнопки
+  const boss = p.bossActive as unknown as BossLike | null;
+  const bossBar = !!boss && boss.awake && boss.introT <= 0 && !p.bossIntro;
+  L.bossTop = L.touch;
+  L.bossBarY = L.bossTop ? 20 : VIEW_H - 18;
+  // полоса стража с именем сверху и камнями фаз снизу
+  if (bossBar) reserve(VIEW_W / 2 - 114, L.bossBarY - 22, 228, 38);
+
+  // верхняя полоса уведомлений: между блоком здоровья и мини-картой
+  L.laneL = Math.round((L.statusW + 4) * sc) + 4;
+  L.laneR = (L.mapOn ? L.mapX - 2 : L.timerOn ? L.timerX - 66 : L.touch ? VIEW_W - 30 : VIEW_W - 4) - 6;
+  L.laneTop = bossBar && L.bossTop ? 42 : 12;
+  L.below = Math.max(Math.round((L.statusH + 2) * sc), L.mapOn ? 52 : 0, L.timerOn ? L.timerY + 12 : 0, L.laneTop) + 8;
+  updateNotes(p);
+  let laneBottom = 0;
+  L.hint = null;
+  if (hint.alpha > 0 && !p.bossIntro) {
+    if (hint.left !== L.laneL || hint.right !== L.laneR || hint.top !== L.laneTop || !hint.fit) {
+      hint.left = L.laneL;
+      hint.right = L.laneR;
+      hint.top = L.laneTop;
+      hint.fit = fitToast(hint.text, L.laneL, L.laneR, L.laneTop, L.below);
+    }
+    const f = (L.hint = hint.fit);
+    L.hintTop = f.y - 4;
+    L.hintBottom = f.y + f.lines.length * 11 + 2;
+    reserve(f.cx - f.w / 2 - 8, L.hintTop, f.w + 16, L.hintBottom - L.hintTop);
+    laneBottom = L.hintBottom;
   }
-  // сердца: потерянное вспыхивает и гаснет, вернувшееся — подпрыгивает
-  if (mem.hp < 0 || mem.maxHp !== s.maxHp) {
+  if (ach.cur && !p.bossIntro) {
+    L.achW = Math.max(textWidth(ach.cur), textWidth('Достижение')) + 34;
+    // под полосой стража наверху (телефон) — с зазором от камней фаз, а не вплотную
+    const top = laneBottom ? laneBottom + 3 : bossBar && L.bossTop ? L.laneTop + 4 : L.laneTop - 6;
+    const fits = L.laneR - L.laneL >= L.achW;
+    L.achX = Math.round(fits ? Math.max(L.laneL, Math.min(L.laneR - L.achW, VIEW_W / 2 - L.achW / 2)) : VIEW_W / 2 - L.achW / 2);
+    L.achY = fits || laneBottom ? top : L.below;
+    reserve(L.achX, L.achY, L.achW, 26);
+    laneBottom = L.achY + 26;
+  }
+
+  // баннер зоны: под полосой уведомлений и не на герое
+  if (p.banner && !p.bossIntro) {
+    const w = textWidth(p.banner.title, 2) + 60;
+    const x = VIEW_W / 2 - w / 2;
+    const y0 = Math.max(44, laneBottom - 6);
+    L.bannerY = pickY(x, w, 50, [y0 + 8, y0 + 56, VIEW_H - 120]) - 8;
+    reserve(x, L.bannerY + 8, w, 50);
+  }
+  // карточка победы
+  if (p.victory && p.victory.t >= 20) {
+    const x = VIEW_W / 2 - 110;
+    const y0 = Math.max(92, laneBottom + 16);
+    L.victoryY = pickY(x, 220, 58, [y0 - 12, y0 + 48, 40]) + 12;
+    reserve(x, L.victoryY - 12, 220, 58);
+  }
+  // карточка поручения: внизу по центру, а если там герой или кнопки — выше или под уведомлениями
+  if (p.questNote && !p.bossIntro && !p.bossActive) {
+    const n = p.questNote;
+    const w = Math.max(textWidth(n.name) + 12, textWidth(n.head)) + 40;
+    const x = VIEW_W / 2 - w / 2;
+    L.questY = pickY(x, w, 34, [VIEW_H - 70, VIEW_H - 104, Math.max(laneBottom + 4, 60)]) + 8;
+    reserve(x, L.questY - 8, w, 34);
+  }
+}
+
+function updateNotes(p: Play): void {
+  const t = p.toast;
+  const isAch = !!t && t.text.startsWith(ACH);
+  if (t && t !== (isAch ? ach.src : hint.src)) {
+    if (isAch) {
+      ach.src = t;
+      const name = t.text.slice(ACH.length);
+      if (ach.cur !== name && !ach.queue.includes(name)) ach.queue.push(name);
+    } else {
+      hint.src = t;
+      // тот же текст ещё на экране (повтор каждый кадр, «Нужен воздух!») — без мигания
+      hint.keep = hint.text === t.text && hint.alpha > 0.5;
+      if (hint.text !== t.text) {
+        hint.text = t.text;
+        hint.icon = hintIcon(t.text);
+        hint.fit = null;
+      }
+      hint.color = t.color;
+    }
+  }
+  if (t && !isAch && t === hint.src) {
+    hint.t = hint.keep ? 99 : t.t;
+    hint.alpha = clamp01(t.t < 10 && !hint.keep ? t.t / 10 : t.t > 150 ? (180 - t.t) / 30 : 1);
+  } else if (hint.alpha > 0) hint.alpha = Math.max(0, hint.alpha - 0.1);
+  // достижение: по одному, своим таймером
+  if (ach.cur && p.time - ach.start > ACH_T) ach.cur = '';
+  if (!ach.cur && ach.queue.length && !p.bossIntro) {
+    ach.cur = ach.queue.shift()!;
+    ach.start = p.time;
+  }
+}
+
+// ───────────── память для анимаций ─────────────
+
+const mem = {
+  save: null as object | null,
+  hp: -1,
+  maxHp: 0,
+  popI: -1,
+  popAt: -999,
+  gain: false,
+  growAt: -999,
+  light: 0,
+  lightAt: -999,
+  coins: 0,
+  shown: 0,
+  gainSum: 0,
+  gainAt: -999,
+  lossAt: -999,
+  tick: -1,
+};
+
+function track(p: Play): void {
+  const s = p.save;
+  if (mem.save !== s) {
+    mem.save = s;
     mem.hp = p.hp;
     mem.maxHp = s.maxHp;
+    mem.coins = mem.shown = s.coins;
+    mem.light = p.light;
+    mem.popAt = mem.gainAt = mem.lossAt = mem.lightAt = mem.growAt = -999;
+  }
+  if (s.maxHp > mem.maxHp) mem.growAt = p.time;
+  if (s.maxHp !== mem.maxHp) {
+    mem.maxHp = s.maxHp;
+    mem.hp = Math.min(mem.hp, p.hp);
   }
   if (p.hp !== mem.hp) {
     mem.gain = p.hp > mem.hp;
     mem.popI = mem.gain ? p.hp - 1 : p.hp;
-    mem.popT = 22;
+    mem.popAt = p.time;
     mem.hp = p.hp;
   }
-  if (mem.popT > 0) mem.popT--;
+  if (p.light > mem.light + 0.001) mem.lightAt = p.time;
+  mem.light = p.light;
+  if (s.coins !== mem.coins) {
+    if (s.coins > mem.coins) {
+      mem.gainSum = p.time - mem.gainAt < 60 ? mem.gainSum + (s.coins - mem.coins) : s.coins - mem.coins;
+      mem.gainAt = p.time;
+    } else mem.lossAt = p.time;
+    mem.coins = s.coins;
+  }
+  // счётчик монет докручивается, а не прыгает — по шагу на игровой кадр
+  if (mem.tick !== p.time) {
+    const steps = mem.tick < 0 ? 1 : Math.max(0, Math.min(4, p.time - mem.tick));
+    mem.tick = p.time;
+    for (let i = 0; i < steps && mem.shown !== s.coins; i++) {
+      const d = s.coins - mem.shown;
+      mem.shown += Math.sign(d) * Math.max(1, Math.ceil(Math.abs(d) * 0.12));
+    }
+  }
+}
+
+// ───────────── рисование ─────────────
+
+export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
+  hudLayout(p);
+  fresh = false;
+  // под диалогом HUD тихо уходит, после — возвращается
+  const now = performance.now();
+  const dt = quiet.last ? Math.min(100, now - quiet.last) : 16;
+  quiet.last = now;
+  const target = p.modal?.quietHud ? 0 : 1;
+  quiet.k += Math.sign(target - quiet.k) * Math.min(Math.abs(target - quiet.k), dt / 160);
+  if (quiet.k <= 0.01) return;
+  const A = quiet.k;
+  track(p);
+  // заставка стража — кино: блок здоровья и карта уходят вместе с появлением чёрных полос
+  const bi = p.bossIntro;
+  const S = A * (bi ? 1 - clamp01(bi.t < 20 ? bi.t / 20 : (150 - bi.t) / 20) : 1);
+  ctx.globalAlpha = S;
+  if (S > 0.01) drawStatus(ctx, p, S);
+  if (L.mapOn && S > 0.01) drawMinimap(ctx, p);
+  if (L.timerOn) {
+    const f = p.save.time;
+    const cs = Math.floor(((f % 60) / 60) * 100);
+    // секундомер меняется каждый кадр — мимо кэша строк
+    drawText(ctx, `${formatTime(f)}.${String(cs).padStart(2, '0')}`, L.timerX, L.timerY, { align: 'right', color: '#9aff9a', outline: '#05020a' });
+  }
+  ctx.globalAlpha = A;
+  drawBanner(ctx, p, A);
+  drawBossUi(ctx, p, { barY: L.bossBarY, victoryY: L.victoryY, lift: L.touch ? 44 : 0 });
+  ctx.globalAlpha = A;
+  drawQuest(ctx, p, A);
+  drawHint(ctx, A);
+  drawAchievement(ctx, p, A);
+  ctx.globalAlpha = 1;
+}
+
+function drawStatus(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
+  const s = p.save;
+  const sc = L.sc;
+  const ic = getIcons();
+  if (sc !== 1) {
+    ctx.save();
+    ctx.scale(sc, sc);
+  }
+  statusPlate(ctx, L.statusW + 30, L.statusH + 18);
+  // сердца: потерянное раскалывается, вернувшееся подпрыгивает, последнее бьётся
   const low = p.hp === 1 && s.maxHp > 1;
+  const popK = 1 - (p.time - mem.popAt) / 26;
+  const growK = 1 - (p.time - mem.growAt) / 60;
   for (let i = 0; i < s.maxHp; i++) {
     const full = p.hp >= i + 1;
-    const hx = 8 + i * 10;
-    let hy = 8;
-    const pop = mem.popT > 0 && i === mem.popI ? mem.popT / 22 : 0;
+    const hx = 7 + i * 10;
+    let hy = 6;
+    const pop = popK > 0 && i === mem.popI ? popK : 0;
     if (pop > 0 && mem.gain) hy -= Math.round(Math.sin(pop * Math.PI) * 3);
-    // последнее сердце бьётся
-    if (low && i === 0 && p.time % 72 < 8) hy -= 1;
-    drawSprite(ctx, full ? 'ui_heart' : 'ui_heart_empty', hx, hy);
-    if (pop > 0) {
+    const beat = low && i === 0 ? Math.max(0, 1 - (p.time % 72) / 10) : 0;
+    if (beat > 0) {
+      // удар сердца: на миг крупнее
+      const k = 1 + beat * 0.3;
+      ctx.drawImage(ic.heart, hx + 4.5 - 4.5 * k, hy + 4 - 4 * k, 9 * k, 8 * k);
+    } else ctx.drawImage(full ? ic.heart : ic.heartEmpty, hx, hy);
+    if (pop > 0 && !mem.gain) {
+      // осколки: половинки разлетаются и падают
+      const f = 1 - pop;
+      const dx = Math.round(f * 4);
+      const dy = Math.round(f * f * 10 - f * 3);
+      ctx.globalAlpha = A * pop;
+      ctx.drawImage(ic.heart, 0, 0, 5, 8, hx - dx, hy + dy, 5, 8);
+      ctx.drawImage(ic.heart, 4, 0, 5, 8, hx + 4 + dx, hy + dy + 1, 5, 8);
+      ctx.globalAlpha = A;
+    }
+    if (pop > 0 || (growK > 0 && i === s.maxHp - 1)) {
+      const k = Math.max(pop, growK);
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = pop;
-      drawGlow(ctx, mem.gain ? '#ffd0e0' : '#ff3d6b', hx + 4, hy + 4, 6 + (1 - pop) * (mem.gain ? 6 : 12));
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = A * k;
+      if (mem.gain || growK > 0) ctx.drawImage(ic.heartFlash, hx, hy);
+      drawGlow(ctx, mem.gain || growK > 0 ? '#ffd0e0' : '#ff3d6b', hx + 4.5, hy + 4, 6 + (1 - k) * (mem.gain ? 6 : 12));
+      ctx.globalAlpha = A;
       ctx.globalCompositeOperation = 'source-over';
     }
   }
-  // свет: полный заряд мягко светится
-  if (p.light > mem.light + 0.001) mem.lightT = 14;
-  mem.light = p.light;
-  if (mem.lightT > 0) mem.lightT--;
+  // свет: шарики наполняются снизу, полный заряд мягко светится
+  const lightK = clamp01(1 - (p.time - mem.lightAt) / 16);
   for (let i = 0; i < s.lightMax; i++) {
     const v = p.light - i;
-    const ox = 8 + i * 9;
+    const ox = 7 + i * 9;
+    const oy = 18;
     if (v >= 1) {
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.35 + 0.1 * Math.sin(p.time * 0.08 + i) + (mem.lightT / 14) * 0.4;
-      drawGlow(ctx, '#ffc24a', ox + 3.5, 23.5, 7);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = A * (0.3 + 0.08 * Math.sin(p.time * 0.08 + i) + lightK * 0.45);
+      drawGlow(ctx, '#ffc24a', ox + 3.5, oy + 3.5, 7);
+      ctx.globalAlpha = A;
       ctx.globalCompositeOperation = 'source-over';
     }
-    drawSprite(ctx, v >= 1 ? 'ui_orb' : 'ui_orb_empty', ox, 20);
+    ctx.drawImage(v >= 1 ? ic.orb : ic.orbEmpty, ox, oy);
     if (v > 0 && v < 1) {
-      ctx.globalAlpha = v;
-      drawSprite(ctx, 'ui_orb', ox, 20);
-      ctx.globalAlpha = 1;
+      // уровень: строки снизу вверх (внутри шарика — пять строк)
+      const rows = Math.max(1, Math.round(v * 5));
+      ctx.drawImage(ic.orb, 0, 6 - rows, 7, rows, ox, oy + 6 - rows, 7, rows);
+      ctx.globalAlpha = A * 0.5;
+      ctx.fillStyle = '#fff0c0';
+      ctx.fillRect(ox + 2, oy + 6 - rows, 3, 1);
+      ctx.globalAlpha = A;
     }
   }
-  // монеты
-  drawSprite(ctx, 'ui_coin', 8, 31);
-  drawText(ctx, String(s.coins), 17, 30, { color: '#ffe9a8' });
-  // хардкор: напоминание, что жизнь одна
-  if (p.permadeath) drawText(ctx, 'одна жизнь', 8, 42, { color: '#ff2a4a' });
+  // монеты: счётчик докручивается, сверху всплывает «+N», потеря мигает красным
+  const coinY = 29;
+  ctx.drawImage(ic.coin, 7, coinY);
+  const lost = p.time - mem.lossAt < 40 && Math.floor((p.time - mem.lossAt) / 5) % 2 === 0;
+  const rolling = mem.shown !== s.coins;
+  const cw = drawCached(ctx, String(mem.shown), 17, coinY - 2, { color: lost ? '#ff5a6a' : rolling ? '#fff6d0' : '#ffe9a8', outline: '#05020a' });
+  const ga = p.time - mem.gainAt;
+  if (ga < 70 && mem.gainSum > 0) {
+    ctx.globalAlpha = A * clamp01((70 - ga) / 25);
+    drawCached(ctx, `+${mem.gainSum}`, 21 + cw, coinY - 2 - Math.round(ease(ga / 30) * 3), { color: '#fff3b0', outline: '#05020a' });
+    ctx.globalAlpha = A;
+  }
+  if (rolling && p.time % 6 < 3) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = A * 0.6;
+    drawGlow(ctx, '#ffd46b', 10.5, coinY + 3.5, 6);
+    ctx.globalAlpha = A;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // хардкор: жизнь одна
+  if (L.rowHard) {
+    ctx.drawImage(ic.skull, 7, L.rowHard);
+    drawCached(ctx, 'одна жизнь', 17, L.rowHard - 2, { color: '#ff5a6a', outline: '#05020a' });
+  }
   // горячие лепёшки: сколько ещё нести
-  const hot = breadLeft(s);
-  if (hot > 0) {
-    const sec = Math.ceil(hot / 60);
-    const hurry = sec <= 20 && Math.floor(s.time / 15) % 2 === 0;
-    drawBread(ctx, 8, p.permadeath ? 54 : 43);
-    drawText(ctx, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 20, p.permadeath ? 53 : 42, { color: hurry ? '#ff5a3a' : '#ffb05a' });
+  if (L.rowBread) {
+    const sec = Math.ceil(breadLeft(s) / 60);
+    const hurry = sec <= 20;
+    const blink = hurry && Math.floor(s.time / 15) % 2 === 0;
+    const by = L.rowBread + (hurry ? Math.round(Math.sin(p.time * 0.5)) : 0);
+    ctx.drawImage(ic.bread, 6, by);
+    drawCached(ctx, `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, 18, L.rowBread - 2, { color: blink ? '#ff5a3a' : '#ffb05a', outline: '#05020a' });
   }
   if (sc !== 1) ctx.restore();
-  if (st.minimap && !p.bossActive) drawMinimap(ctx, p);
-  if (st.speedrunTimer || p.rush) {
-    const f = s.time;
-    const cs = Math.floor(((f % 60) / 60) * 100);
-    drawText(ctx, `${formatTime(f)}.${String(cs).padStart(2, '0')}`, VIEW_W - 8, st.minimap ? 50 : 8, { align: 'right', color: '#9aff9a' });
-  }
+}
 
-  // баннер зоны: полоса растворяется к краям, орнамент расходится от центра, название всплывает
-  if (p.banner && !p.bossIntro) {
-    const t = p.banner.t;
-    const a = t < 30 ? t / 30 : t > 200 ? (240 - t) / 40 : 1;
-    ctx.globalAlpha = Math.max(0, a);
-    const w = textWidth(p.banner.title, 2);
-    const half = (w / 2 + 26) * ease(t / 45);
-    drawBand(ctx, 44, 64, 0.9, Math.min(VIEW_W / 2, w / 2 + 110));
-    drawRule(ctx, 55, half, p.zone.accent);
-    drawRule(ctx, 97, half, p.zone.accent);
-    const rise = Math.round((1 - ease(t / 35)) * 5);
-    drawText(ctx, p.banner.title, VIEW_W / 2, 62 + rise, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
-    ctx.globalAlpha = Math.max(0, a) * ease((t - 20) / 30);
-    drawText(ctx, p.banner.sub, VIEW_W / 2, 84, { align: 'center', color: p.zone.accent });
-    ctx.globalAlpha = 1;
+/** Баннер зоны: полоса растворяется к краям, орнамент расходится от центра, название всплывает. */
+function drawBanner(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
+  if (!p.banner || p.bossIntro) return;
+  const t = p.banner.t;
+  const a = clamp01(t < 30 ? t / 30 : t > 200 ? (240 - t) / 40 : 1);
+  const y = L.bannerY;
+  const acc = p.zone.accent;
+  const title = p.banner.title;
+  ctx.globalAlpha = A * a;
+  const w = textWidth(title, 2);
+  // нити расходятся от центра на входе и сходятся обратно на выходе
+  const open = ease(t / 45) * (t > 200 ? ease((240 - t) / 40) : 1);
+  const half = (w / 2 + 26) * open;
+  drawBand(ctx, y, 64, 0.9, Math.min(VIEW_W / 2, w / 2 + 110));
+  drawRule(ctx, y + 11, half, acc);
+  drawRule(ctx, y + 53, half, acc);
+  // бусины-кайма вдоль нитей
+  ctx.globalAlpha = A * a * 0.45;
+  ctx.fillStyle = acc;
+  for (let d = 12; d < half - 6; d += 7) {
+    ctx.fillRect(VIEW_W / 2 - d, y + 8, 1, 1);
+    ctx.fillRect(VIEW_W / 2 + d, y + 8, 1, 1);
+    ctx.fillRect(VIEW_W / 2 - d, y + 56, 1, 1);
+    ctx.fillRect(VIEW_W / 2 + d, y + 56, 1, 1);
   }
-  drawBoss(ctx, p);
-  drawVictory(ctx, p);
-  // карточка поручения: внизу по центру, чтобы не спорить с подсказкой сверху
-  if (p.questNote && !p.bossIntro && !p.bossActive) {
-    const n = p.questNote;
-    const a = n.t < 14 ? n.t / 14 : n.t > 180 ? (210 - n.t) / 30 : 1;
-    ctx.globalAlpha = Math.max(0, a);
-    const w = Math.max(textWidth(n.name, 1), textWidth(n.head, 1));
-    const y = VIEW_H - 62;
-    drawBand(ctx, y - 12, 48, 0.92, w / 2 + 70);
-    drawRule(ctx, y - 3, (w / 2 + 18) * ease(n.t / 30), n.color);
-    drawText(ctx, n.head, VIEW_W / 2, y + 3, { align: 'center', color: n.color });
-    drawText(ctx, `«${n.name}»`, VIEW_W / 2, y + 15, { align: 'center', color: '#f4ecd8', outline: '#05020a' });
-    ctx.globalAlpha = 1;
-  }
-  if (p.toast && !p.bossIntro) {
-    const t = p.toast.t;
-    const a = t < 10 ? t / 10 : t > 150 ? (180 - t) / 30 : 1;
-    ctx.globalAlpha = Math.max(0, a);
-    // сверху, между сердцами и мини-картой: длинный текст переносится, а не уходит под карту и за экран
-    const left = (8 + s.maxHp * 10) * sc + 8;
-    const right = st.minimap && !p.bossActive ? VIEW_W - 78 - (p.game.input.device === 'touch' ? 56 : 6) - 8 : VIEW_W - 10;
-    if (toastMemo.text !== p.toast.text || toastMemo.left !== left || toastMemo.right !== right) {
-      toastMemo.text = p.toast.text;
-      toastMemo.left = left;
-      toastMemo.right = right;
-      toastMemo.fit = fitToast(p.toast.text, left, right);
+  ctx.globalAlpha = A * a;
+  rosette(ctx, VIEW_W / 2, y + 11, acc);
+  rosette(ctx, VIEW_W / 2, y + 53, acc);
+  // название проявляется по буквам, каждая чуть всплывает
+  const x0 = Math.round(VIEW_W / 2 - w / 2);
+  const ty = y + 18;
+  const n = title.length;
+  const done = t > 12 + n * 2 + 14;
+  if (done) drawCached(ctx, title, VIEW_W / 2, ty, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
+  else {
+    let cx = x0;
+    for (let i = 0; i < n; i++) {
+      const ch = title[i]!;
+      const k = clamp01((t - 6 - i * 2) / 14);
+      if (k > 0 && ch !== ' ') {
+        ctx.globalAlpha = A * a * k;
+        drawCached(ctx, ch, cx, ty + Math.round((1 - ease(k)) * 6), { scale: 2, color: '#f4ecd8', outline: '#05020a' });
+      }
+      cx += charWidth(ch) * 2;
     }
-    const fit = toastMemo.fit!;
-    drawBand(ctx, fit.y - 5, 27 + (fit.lines.length - 1) * 11, 1, fit.w / 2 + 46, fit.cx);
-    const color = p.toast.color;
-    fit.lines.forEach((l, i) => drawText(ctx, l, fit.cx, fit.y + 3 + i * 11, { align: 'center', color, outline: '#05020a' }));
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = A * a;
   }
+  // блик пробегает по названию
+  if (t > 46 && t < 86) {
+    const gx = x0 - 16 + ((t - 46) / 40) * (w + 32);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(gx, ty - 2);
+    ctx.lineTo(gx + 12, ty - 2);
+    ctx.lineTo(gx + 6, ty + 24);
+    ctx.lineTo(gx - 6, ty + 24);
+    ctx.closePath();
+    ctx.clip();
+    ctx.globalAlpha = A * a * 0.85;
+    drawCached(ctx, title, VIEW_W / 2, ty, { align: 'center', scale: 2, color: '#ffffff', shadow: null });
+    ctx.restore();
+  }
+  ctx.globalAlpha = A * a * ease((t - 20) / 30);
+  drawCached(ctx, p.banner.sub, VIEW_W / 2, y + 40 + Math.round((1 - ease((t - 20) / 30)) * 3), { align: 'center', color: acc });
+  ctx.globalAlpha = A;
+}
+
+const ROSETTE = ['...g...', '..gag..', '.gaRag.', 'gaRWRag', '.gaRag.', '..gag..', '...g...'];
+/** Розетка-медальон 7×7 в центре нити баннера. */
+function rosette(ctx: CanvasRenderingContext2D, cx: number, cy: number, accent: string): void {
+  const x0 = Math.round(cx) - 3;
+  const y0 = Math.round(cy) - 3;
+  for (let y = 0; y < 7; y++)
+    for (let x = 0; x < 7; x++) {
+      const c = ROSETTE[y]![x]!;
+      if (c === '.') continue;
+      ctx.fillStyle = c === 'g' ? '#ffd46b' : c === 'a' ? accent : c === 'R' ? '#b8283a' : '#fff0c0';
+      ctx.fillRect(x0 + x, y0 + y, 1, 1);
+    }
+}
+
+/** Карточка поручения. */
+function drawQuest(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
+  if (!p.questNote || p.bossIntro || p.bossActive) return;
+  const n = p.questNote;
+  const a = clamp01(n.t < 14 ? n.t / 14 : n.t > 180 ? (210 - n.t) / 30 : 1);
+  ctx.globalAlpha = A * a;
+  const w = Math.max(textWidth(n.name), textWidth(n.head));
+  const y = L.questY;
+  const slide = Math.round((1 - ease(n.t / 16)) * 6);
+  drawBand(ctx, y - 12 + slide, 48, 0.92, w / 2 + 70);
+  drawRule(ctx, y - 3 + slide, (w / 2 + 18) * ease(n.t / 30), n.color);
+  rosette(ctx, VIEW_W / 2, y - 3 + slide, n.color);
+  drawCached(ctx, n.head, VIEW_W / 2, y + 3 + slide, { align: 'center', color: n.color });
+  drawCached(ctx, `«${n.name}»`, VIEW_W / 2, y + 15 + slide, { align: 'center', color: '#f4ecd8', outline: '#05020a' });
+  ctx.globalAlpha = A;
+}
+
+type HintIcon = '' | 'heart' | 'bread' | 'coin' | 'orb' | 'star';
+/** О чём подсказка: сердце, лепёшки, монеты, свет, находка — тот же значок, что в блоке здоровья. Считается раз на текст. */
+function hintIcon(text: string): HintIcon {
+  const s = text.toLowerCase();
+  if (s.includes('сердц') || s.includes('здоров')) return 'heart';
+  if (s.includes('лепёш')) return 'bread';
+  if (s.includes('монет')) return 'coin';
+  if (s.includes('свет')) return 'orb';
+  if (s.includes('тайник') || s.includes('рекорд')) return 'star';
+  return '';
+}
+
+/** Подсказка в верхней полосе: тёмная полоса, слева значок темы (или ромбик), справа ромбик; на герое — бледнее. */
+function drawHint(ctx: CanvasRenderingContext2D, A: number): void {
+  const f = L.hint;
+  if (!f || hint.alpha <= 0) return;
+  const h = L.hintBottom - L.hintTop;
+  hint.dim += ((onHero(f.cx - f.w / 2 - 8, L.hintTop, f.w + 16, h) ? 0.4 : 1) - hint.dim) * 0.15;
+  ctx.globalAlpha = A * hint.alpha * hint.dim;
+  // новая подсказка чуть выезжает сверху, ромбики по краям сходятся к тексту
+  const dy = -Math.round((1 - ease(hint.t / 12)) * 4);
+  const spread = Math.round((1 - ease(hint.t / 16)) * 10);
+  drawBand(ctx, f.y - 5 + dy, 27 + (f.lines.length - 1) * 11, 1, f.w / 2 + 46, f.cx);
+  const mid = f.y + 4 + dy + ((f.lines.length - 1) * 11) / 2;
+  const lx = Math.round(f.cx - f.w / 2 - 9 - spread);
+  if (hint.icon) {
+    const ic = getIcons()[hint.icon];
+    ctx.drawImage(ic, lx - ((ic.width - 1) >> 1) - 1, Math.round(mid) - (ic.height >> 1));
+  } else diamond(ctx, lx, Math.round(mid), hint.color);
+  diamond(ctx, Math.round(f.cx + f.w / 2 + 8 + spread), Math.round(mid), hint.color);
+  for (let i = 0; i < f.lines.length; i++) drawCached(ctx, f.lines[i]!, f.cx, f.y + 3 + dy + i * 11, { align: 'center', color: hint.color, outline: '#05020a' });
+  ctx.globalAlpha = A;
+}
+
+/** Достижение: карточка со звездой выезжает сверху, по ней пробегает блик. */
+function drawAchievement(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
+  if (!ach.cur || p.bossIntro) return;
+  const t = p.time - ach.start;
+  const a = clamp01(Math.min(t / 12, (ACH_T - t) / 20));
+  if (a <= 0) return;
+  const x = L.achX;
+  const w = L.achW;
+  const h = 26;
+  const y = L.achY - Math.round((1 - ease(t / 16)) * 10);
+  ach.dim += ((onHero(x, y, w, h) ? 0.4 : 1) - ach.dim) * 0.15;
+  ctx.globalAlpha = A * a * ach.dim;
+  // плашка с двойной кромкой
+  ctx.fillStyle = 'rgba(14,8,26,0.92)';
+  ctx.fillRect(x + 1, y, w - 2, h);
+  ctx.fillRect(x, y + 1, w, h - 2);
+  ctx.fillStyle = '#d8a84a';
+  ctx.fillRect(x + 2, y, w - 4, 1);
+  ctx.fillRect(x + 2, y + h - 1, w - 4, 1);
+  ctx.fillRect(x, y + 2, 1, h - 4);
+  ctx.fillRect(x + w - 1, y + 2, 1, h - 4);
+  ctx.fillStyle = '#7a5222';
+  ctx.fillRect(x + 3, y + 2, w - 6, 1);
+  ctx.fillRect(x + 3, y + h - 3, w - 6, 1);
+  // медальон со звездой
+  ctx.fillStyle = '#3a2410';
+  ctx.fillRect(x + 4, y + 5, 17, 16);
+  ctx.fillRect(x + 5, y + 4, 15, 18);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = A * a * ach.dim * (0.5 + 0.2 * Math.sin(t * 0.15));
+  drawGlow(ctx, '#ffd46b', x + 12.5, y + 13, 10);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = A * a * ach.dim;
+  ctx.drawImage(getIcons().star, x + 8, y + 8);
+  drawCached(ctx, 'Достижение', x + 26, y + 3, { color: '#c8a040', shadow: null });
+  drawCached(ctx, ach.cur, x + 26, y + 13, { color: '#fff3d0', outline: '#05020a' });
+  // блик
+  if (t > 8 && t < 44) {
+    const sx = x - 20 + ((t - 8) / 36) * (w + 40);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.globalAlpha = A * a * 0.22;
+    ctx.fillStyle = '#fff6d8';
+    for (let i = 0; i < h; i++) ctx.fillRect(Math.round(sx - i * 0.5), y + i, 6, 1);
+    ctx.restore();
+  }
+  ctx.globalAlpha = A;
 }
 
 interface BossLike {
@@ -229,98 +763,38 @@ interface BossLike {
   dyingT: number;
 }
 
-/** Карточка победы: тонкие золотые линии расходятся, имя стража, «печать снята». */
-function drawVictory(ctx: CanvasRenderingContext2D, p: Play): void {
-  const v = p.victory;
-  if (!v || v.t < 20) return;
-  const t = v.t - 20;
-  const a = Math.min(1, t / 25) * Math.min(1, (240 - t) / 30);
-  if (a <= 0) return;
-  const y = 92;
-  const open = Math.min(1, t / 30);
-  const half = Math.round(150 * (1 - Math.pow(1 - open, 3)));
-  ctx.globalAlpha = a;
-  drawBand(ctx, y - 18, 76, 0.95);
-  drawRule(ctx, y - 6, half, '#ffd46b');
-  drawRule(ctx, y + 45, half, '#ffd46b');
-  drawText(ctx, v.head ?? 'Страж повержен', VIEW_W / 2, y, { align: 'center', color: '#ffd46b' });
-  drawText(ctx, v.title, VIEW_W / 2, y + 14, { align: 'center', scale: 2, color: '#f4ecd8', outline: '#05020a' });
-  ctx.globalAlpha = 1;
-}
-
-let shownHp = 0;
-function drawBoss(ctx: CanvasRenderingContext2D, p: Play): void {
-  const b = p.bossActive as unknown as BossLike | null;
-  // карточка-интро: кинематографичные полосы и имя
-  if (p.bossIntro) {
-    const t = p.bossIntro.t;
-    const k = t < 20 ? t / 20 : t > 130 ? (150 - t) / 20 : 1;
-    const bar = Math.round(28 * k);
-    ctx.fillStyle = '#05020a';
-    ctx.fillRect(0, 0, VIEW_W, bar);
-    ctx.fillRect(0, VIEW_H - bar, VIEW_W, bar);
-    if (t > 15) {
-      const a = Math.min(1, (t - 15) / 20) * Math.min(1, (150 - t) / 20);
-      ctx.globalAlpha = Math.max(0, a);
-      const slide = Math.round((1 - Math.min(1, (t - 15) / 25)) * 30);
-      drawBand(ctx, VIEW_H - 102, 66, 0.9, VIEW_W * 0.75);
-      ctx.fillStyle = p.bossIntro.color;
-      ctx.fillRect(40 - slide, VIEW_H - 50, 150 + slide * 2, 1);
-      ctx.fillRect(38 - slide, VIEW_H - 51, 3, 3);
-      drawText(ctx, p.bossIntro.sub, 40 - slide, VIEW_H - 86, { color: p.bossIntro.color });
-      drawText(ctx, p.bossIntro.title, 40 + slide, VIEW_H - 74, { scale: 2, color: '#f4ecd8', outline: '#05020a' });
-      ctx.globalAlpha = 1;
-    }
-  }
-  if (!b || !b.awake || b.introT > 0 || p.bossIntro) {
-    if (!b) shownHp = 0;
-    return;
-  }
-  const f = Math.max(0, b.hp / b.maxHp);
-  if (shownHp < f || shownHp === 0) shownHp = f;
-  shownHp += (f - shownHp) * 0.06;
-  const w = 220;
-  const x = Math.round(VIEW_W / 2 - w / 2);
-  const y = VIEW_H - 18;
-  const a = b.dyingT > 0 ? Math.max(0, 1 - b.dyingT / 60) : 1;
-  ctx.globalAlpha = a;
-  const tw = textWidth(b.title);
-  drawBand(ctx, y - 19, 22, 0.9, tw / 2 + 40);
-  drawText(ctx, b.title, VIEW_W / 2, y - 12, { align: 'center', color: '#f4ecd8', outline: '#05020a' });
-  ctx.fillStyle = '#0a0612';
-  ctx.fillRect(x - 2, y - 2, w + 4, 8);
-  ctx.fillStyle = '#3a1a2a';
-  ctx.fillRect(x, y, w, 4);
-  ctx.fillStyle = '#ffe9a8';
-  ctx.fillRect(x, y, Math.round(w * shownHp), 4);
-  ctx.fillStyle = b.color;
-  ctx.fillRect(x, y, Math.round(w * f), 4);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.fillRect(x, y, Math.round(w * f), 1);
-  ctx.globalAlpha = 1;
-}
-
 function drawMinimap(ctx: CanvasRenderingContext2D, p: Play): void {
   const w = 78;
   const h = 44;
-  const x = VIEW_W - w - (p.game.input.device === 'touch' ? 56 : 6);
-  const y = 6;
+  const x = L.mapX;
+  const y = L.mapY;
   const cw = 12;
   const ch = 8;
-  ctx.fillStyle = 'rgba(7,4,13,0.55)';
-  ctx.fillRect(x, y, w, h);
+  const a0 = ctx.globalAlpha;
+  ctx.fillStyle = 'rgba(7,4,13,0.6)';
+  ctx.fillRect(x + 1, y, w - 2, h);
+  ctx.fillRect(x, y + 1, w, h - 2);
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x + 1, y + 1, w - 2, h - 2);
+  ctx.rect(x + 2, y + 2, w - 4, h - 4);
   ctx.clip();
   const d = p.def;
   const pcx = d.x + (p.player.cx / p.map.pw) * d.w;
   const pcy = d.y + (p.player.cy / p.map.ph) * d.h;
   drawRooms(ctx, p, Math.round(x + w / 2 - pcx * cw), Math.round(y + h / 2 - pcy * ch), cw, ch, p.time, false);
   ctx.restore();
-  ctx.fillStyle = 'rgba(216,168,74,0.5)';
-  ctx.fillRect(x, y, w, 1);
-  ctx.fillRect(x, y + h - 1, w, 1);
-  ctx.fillRect(x, y, 1, h);
-  ctx.fillRect(x + w - 1, y, 1, h);
+  ctx.globalAlpha = a0;
+  // рамка: тонкая золотая кромка со скошенными углами и бусинами по углам
+  ctx.fillStyle = 'rgba(216,168,74,0.7)';
+  ctx.fillRect(x + 2, y, w - 4, 1);
+  ctx.fillRect(x + 2, y + h - 1, w - 4, 1);
+  ctx.fillRect(x, y + 2, 1, h - 4);
+  ctx.fillRect(x + w - 1, y + 2, 1, h - 4);
+  ctx.fillStyle = '#ffd46b';
+  ctx.fillRect(x + 1, y + 1, 1, 1);
+  ctx.fillRect(x + w - 2, y + 1, 1, 1);
+  ctx.fillRect(x + 1, y + h - 2, 1, 1);
+  ctx.fillRect(x + w - 2, y + h - 2, 1, 1);
+  // ромбик-застёжка снизу по центру
+  diamond(ctx, x + w / 2, y + h - 1, '#d8a84a');
 }

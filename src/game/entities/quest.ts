@@ -8,55 +8,89 @@ import type { Play } from '../play';
 import { FLAG_SPOTS, flagsPlanted, LETTERS, lettersFound } from '../quests';
 
 const art = new Map<string, HTMLCanvasElement>();
-function sprite(kind: 'letter' | 'float' | 'cairn' | 'flag'): HTMLCanvasElement {
-  const hit = art.get(kind);
+/** Вид предметов поручений; у флажка три кадра — полощется на ветру. */
+function sprite(kind: 'letter' | 'float' | 'cairn' | 'flag', frame = 0): HTMLCanvasElement {
+  const key = kind + frame;
+  const hit = art.get(key);
   if (hit) return hit;
   let p: Pix;
   if (kind === 'letter') {
-    // конверт с сургучом
-    p = new Pix(13, 10);
-    p.rect(1, 1, 11, 8, '#f4ecd8');
-    p.rect(1, 8, 11, 1, '#c8b89a');
+    // конверт: бечёвка крест-накрест, марка с горой, сургуч с оттиском
+    p = new Pix(14, 11);
+    p.rect(1, 1, 12, 9, '#f4ecd8');
+    p.rect(1, 9, 12, 1, '#c8b89a');
+    p.rect(12, 1, 1, 9, '#d8ccb0');
     for (let i = 0; i < 5; i++) {
-      p.set(2 + i, 2 + i, '#c8b89a');
-      p.set(10 - i, 2 + i, '#c8b89a');
+      p.set(2 + i, 2 + i, '#d0c0a0');
+      p.set(11 - i, 2 + i, '#d0c0a0');
     }
-    p.rect(5, 5, 3, 3, '#e8452a');
-    p.set(6, 6, '#ff9a7a');
+    for (let x = 1; x < 13; x++) p.set(x, 6, x % 2 ? '#a8784a' : '#8a5a2a');
+    for (let y = 1; y < 10; y++) p.set(4, y, y % 2 ? '#a8784a' : '#8a5a2a');
+    p.rect(9, 2, 3, 3, '#3a7ac8');
+    p.set(10, 2, '#f4ecd8');
+    p.set(9, 4, '#5a8a3a');
+    p.set(11, 4, '#5a8a3a');
+    p.rect(6, 5, 3, 3, '#c8321a');
+    p.set(5, 6, '#c8321a');
+    p.set(9, 6, '#c8321a');
+    p.set(6, 5, '#ff8a6a');
+    p.set(7, 6, '#8a1a0a');
     p.outline('#2a1a14');
   } else if (kind === 'float') {
-    // поплавок: красный верх, белый низ, зазубрина
-    p = new Pix(9, 14);
+    // поплавок: красный верх с бликом, белый низ, зазубрина, гусиное перо антенной
+    p = new Pix(9, 15);
     p.rect(4, 0, 1, 3, '#2a1a14');
-    p.rect(2, 3, 5, 4, '#e8452a');
-    p.rect(3, 2, 3, 1, '#e8452a');
+    p.set(4, 0, '#f4ecd8');
+    p.rect(3, 3, 3, 1, '#e8452a');
+    p.rect(2, 4, 5, 3, '#e8452a');
     p.set(3, 4, '#ff9a7a');
-    p.rect(2, 7, 5, 3, '#f4ecd8');
-    p.rect(3, 10, 3, 1, '#f4ecd8');
+    p.set(3, 5, '#ff9a7a');
+    p.rect(2, 7, 5, 1, '#1a1a2a');
+    p.rect(2, 8, 5, 2, '#f4ecd8');
+    p.rect(3, 10, 3, 1, '#d8d0c0');
     p.set(6, 5, '#7a1a14');
-    p.rect(4, 11, 1, 2, '#2a1a14');
+    p.set(5, 6, '#b8321a');
+    p.set(4, 11, '#d8d0c0');
+    p.rect(4, 12, 1, 2, '#2a1a14');
     p.outline('#0d0716');
   } else if (kind === 'cairn') {
-    // тур: горка плоских камней
-    p = new Pix(15, 11);
-    p.rect(1, 7, 13, 3, '#6a6478');
-    p.rect(3, 4, 9, 3, '#8a8498');
-    p.rect(5, 1, 5, 3, '#a8a2b4');
-    p.rect(2, 7, 4, 1, '#8a8498');
-    p.rect(4, 4, 3, 1, '#a8a2b4');
-    p.set(6, 1, '#c8c2d4');
+    // тур: плоские камни стопкой, лишайник, верхний — светлый
+    p = new Pix(15, 12);
+    const rows: [number, number, number, string][] = [
+      [1, 8, 13, '#6a6478'],
+      [2, 6, 11, '#7a7488'],
+      [4, 4, 8, '#8a8498'],
+      [3, 3, 4, '#9a94a8'],
+      [5, 1, 5, '#b0aabc'],
+    ];
+    for (const [x, y, w, c] of rows) {
+      p.rect(x, y, w, 2, c);
+      p.rect(x, y, w, 1, '#c8c2d4');
+      p.set(x + w - 1, y + 1, '#4a4458');
+    }
+    p.rect(1, 10, 13, 1, '#4a4458');
+    p.set(3, 8, '#8aa84a');
+    p.set(4, 9, '#6a8a3a');
+    p.set(9, 6, '#8aa84a');
+    p.set(11, 9, '#c8a85a');
     p.outline('#14101e');
   } else {
-    // флажок на древке
-    p = new Pix(11, 17);
+    // флажок на древке: волна бежит по полотнищу
+    p = new Pix(12, 17);
     p.rect(1, 1, 1, 15, '#c8b89a');
-    p.rect(2, 1, 7, 5, '#ff6a8a');
-    p.rect(2, 2, 5, 3, '#ff9ab8');
-    p.set(8, 3, '#ff6a8a');
+    p.set(1, 0, '#ffd46b');
+    for (let x = 0; x < 8; x++) {
+      const dy = Math.round(Math.sin((x + frame * 2.6) * 0.8) * (x / 8) * 1.4);
+      for (let y = 0; y < 5; y++) {
+        const edge = y === 0 || y === 4;
+        p.set(2 + x, 1 + y + dy, edge ? '#ff6a8a' : (x + frame) % 3 === 0 ? '#ff7aa0' : '#ff9ab8');
+      }
+    }
+    p.set(4, 3 + Math.round(Math.sin((2 + frame * 2.6) * 0.8) * 0.35), '#ffffff');
     p.outline('#14101e');
   }
   const c = p.toCanvas();
-  art.set(kind, c);
+  art.set(key, c);
   return c;
 }
 
@@ -76,7 +110,19 @@ export class QuestItem extends Entity {
     this.y = ty * TILE + 3;
   }
   override update(p: Play): void {
-    if (this.t % 26 === 0) p.parts.spawn(this.cx + p.vrng.range(-6, 6), this.cy + p.vrng.range(-5, 5), 0, -0.25, 34, this.kind === 'letter' ? '#fff4d8' : '#ff9a7a', 1, 0, PK.GLOW, 0.98);
+    if (this.t % 26 === 0)
+      p.parts.spawn(
+        this.cx + p.vrng.range(-6, 6),
+        this.cy + p.vrng.range(-5, 5),
+        0,
+        -0.25,
+        34,
+        this.kind === 'letter' ? '#fff4d8' : '#ff9a7a',
+        1,
+        0,
+        PK.GLOW,
+        0.98,
+      );
   }
   override onTouch(p: Play): void {
     if (this.dead) return;
@@ -84,17 +130,35 @@ export class QuestItem extends Entity {
     p.save.flags['qi:' + this.id] = 1;
     sound.sfx('chest');
     p.ring(this.cx, this.cy, 26, this.kind === 'letter' ? '#fff4d8' : '#ff9a7a', 20);
-    p.parts.burst(this.cx, this.cy, 14, this.kind === 'letter' ? '#fff4d8' : '#ff9a7a', 1.8, p.rng, 34, 0, 1, PK.GLOW);
+    p.parts.burst(
+      this.cx,
+      this.cy,
+      14,
+      this.kind === 'letter' ? '#fff4d8' : '#ff9a7a',
+      1.8,
+      p.rng,
+      34,
+      0,
+      1,
+      PK.GLOW,
+    );
     if (this.kind === 'letter') {
       const l = LETTERS.find((x) => 'let_' + x.to === this.id);
-      p.toastMsg(`Письмо (${lettersFound(p.save)} из ${LETTERS.length}): ${l?.who ?? '?'} — ${l?.from ?? ''}. Отнеси адресату.`, '#fff4d8');
+      p.toastMsg(
+        `Письмо (${lettersFound(p.save)} из ${LETTERS.length}): ${l?.who ?? '?'} — ${l?.from ?? ''}. Отнеси адресату.`,
+        '#fff4d8',
+      );
     } else p.toastMsg('Счастливый поплавок! Красный, с зазубриной. Отнеси рыбаку Ҳамиду.', '#ff9a7a');
     p.autosave();
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     const bob = Math.round(Math.sin(this.t * 0.07) * 2);
     const s = sprite(this.kind);
-    ctx.drawImage(s, Math.round(x + this.w / 2 - s.width / 2), Math.round(y + this.h / 2 - s.height / 2) + bob);
+    ctx.drawImage(
+      s,
+      Math.round(x + this.w / 2 - s.width / 2),
+      Math.round(y + this.h / 2 - s.height / 2) + bob,
+    );
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, 34, this.kind === 'letter' ? '#fff4d8' : '#ff7a5a', 0.45, 0.2);
@@ -135,7 +199,12 @@ export class FlagSpot extends Entity {
     sound.sfx('secret');
     p.ring(this.cx, this.cy, 34, '#ff9ab8', 24);
     p.parts.burst(this.cx, this.y, 16, '#ff9ab8', 2, p.rng, 40, 0, 1, PK.GLOW);
-    p.toastMsg(n >= FLAG_SPOTS.length ? 'Третий флажок! Мадина видит все три в бинокль.' : `Флажок поставлен: ${n} из ${FLAG_SPOTS.length}`, '#ff9ab8');
+    p.toastMsg(
+      n >= FLAG_SPOTS.length
+        ? 'Третий флажок! Мадина видит все три в бинокль.'
+        : `Флажок поставлен: ${n} из ${FLAG_SPOTS.length}`,
+      '#ff9ab8',
+    );
     p.autosave();
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
@@ -143,11 +212,10 @@ export class FlagSpot extends Entity {
     const bx = Math.round(x + 8 - c.width / 2);
     const by = Math.round(y + 16 - c.height);
     if (this.planted(p)) {
-      const f = sprite('flag');
+      const f = sprite('flag', Math.floor(this.t / 9) % 3);
       // флажок вырастает из тура и полощется
       const h = Math.round((f.height * this.raise) / 16);
-      const sway = Math.round(Math.sin(this.t * 0.12) * 1);
-      ctx.drawImage(f, 0, 0, f.width, h, bx + 6 + (h > 8 ? sway : 0), by - h + 3, f.width, h);
+      ctx.drawImage(f, 0, 0, f.width, h, bx + 6, by - h + 3, f.width, h);
     } else if (p.save.flags['q:flags'] === 1) {
       // «сюда»
       const b = Math.round(Math.sin(this.t * 0.1));

@@ -1,8 +1,8 @@
 /** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
-import { TILE, VIEW_W } from '../../config';
+import { TILE } from '../../config';
 import { T } from '../../engine/tilemap';
 import { drawSprite } from '../../gfx/atlas';
-import { rgba } from '../../gfx/canvas';
+import { mix, rgba } from '../../gfx/canvas';
 import { drawText, textWidth } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
 import { fillKeys } from '../../engine/input';
@@ -11,6 +11,7 @@ import type { Solid } from '../../engine/tilemap';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { FallingRock } from './items';
+import { markLabel, promptLabel } from '../../ui/labels';
 import { secretsFound } from '../completion';
 import { amuletOn } from '../amulets';
 
@@ -143,43 +144,96 @@ export class Gate extends Entity {
       // люк: решётка уезжает вбок
       const vw = Math.round(this.w * (1 - this.open));
       if (vw <= 0) return;
-      ctx.fillStyle = '#1a1426';
+      ctx.fillStyle = '#07040c';
+      ctx.fillRect(x - 1, y + 1, vw + 2, 14);
+      ctx.fillStyle = 'rgba(20,14,32,0.75)';
       ctx.fillRect(x, y + 3, vw, 10);
+      for (let i = 2; i < vw; i += 4) {
+        ctx.fillStyle = '#8a8aa8';
+        ctx.fillRect(x + i, y + 3, 1, 10);
+        ctx.fillStyle = '#4a4a66';
+        ctx.fillRect(x + i + 1, y + 3, 1, 10);
+      }
+      ctx.fillStyle = '#c8c8e0';
+      ctx.fillRect(x, y + 2, vw, 1);
+      ctx.fillRect(x, y + 12, vw, 1);
       ctx.fillStyle = '#6a6a88';
-      for (let i = 2; i < vw; i += 4) ctx.fillRect(x + i, y + 3, 2, 10);
-      ctx.fillStyle = '#b8b8d0';
-      ctx.fillRect(x, y + 2, vw, 2);
-      ctx.fillRect(x, y + 12, vw, 2);
+      ctx.fillRect(x, y + 3, vw, 1);
+      ctx.fillRect(x, y + 13, vw, 1);
       return;
     }
     const vis = Math.round(this.h * (1 - this.open));
     if (vis <= 0) return;
     const top = y;
+    ctx.fillStyle = '#07040c';
+    ctx.fillRect(x, top, 16, vis + 1);
     if (this.style === 'light') {
+      // золотая решётка-гирих со светящимся стержнем
       ctx.fillStyle = '#2a1e14';
-      ctx.fillRect(x + 2, top, 12, vis);
-      for (let yy = 0; yy < vis; yy += 8) {
-        ctx.fillStyle = '#c8a040';
-        ctx.fillRect(x + 2, top + yy, 12, 1);
-        ctx.fillStyle = '#7e5632';
-        ctx.fillRect(x + 6, top + yy + 3, 4, 2);
+      ctx.fillRect(x + 1, top, 14, vis);
+      for (let yy = 0; yy < vis; yy++) {
+        const k = yy % 8;
+        const d = k < 4 ? k : 8 - k;
+        ctx.fillStyle = '#a8741f';
+        ctx.fillRect(x + 4 - d, top + yy, 1, 1);
+        ctx.fillRect(x + 11 + d, top + yy, 1, 1);
+        if (k === 0) {
+          ctx.fillStyle = '#ffd46b';
+          ctx.fillRect(x + 1, top + yy, 14, 1);
+        }
       }
       ctx.fillStyle = rgba('#ffcf5a', 0.6 + 0.3 * Math.sin(this.t * 0.1));
       ctx.fillRect(x + 7, top + 2, 2, Math.max(0, vis - 4));
+      ctx.fillStyle = rgba('#ffffff', 0.5 + 0.3 * Math.sin(this.t * 0.1));
+      ctx.fillRect(x + 7, top + 2, 1, Math.max(0, vis - 4));
     } else if (this.style === 'stone') {
-      ctx.fillStyle = p.zone.rock[2];
-      ctx.fillRect(x, top, 16, vis);
-      ctx.fillStyle = p.zone.rock[0];
-      for (let yy = 0; yy < vis; yy += 8) ctx.fillRect(x, top + yy, 16, 1);
-      ctx.fillRect(x, top, 1, vis);
-      ctx.fillRect(x + 15, top, 1, vis);
-    } else {
-      ctx.fillStyle = '#1a1426';
+      // плита с фаской и резной розеткой на каждые два тайла
+      const z = p.zone;
+      ctx.fillStyle = z.rock[2];
       ctx.fillRect(x + 1, top, 14, vis);
-      ctx.fillStyle = '#6a6a88';
-      for (let i = 2; i < 15; i += 4) ctx.fillRect(x + i, top, 2, vis);
-      ctx.fillStyle = '#b8b8d0';
-      ctx.fillRect(x + 1, top + vis - 3, 14, 3);
+      ctx.fillStyle = z.rock[3];
+      ctx.fillRect(x + 1, top, 2, vis);
+      ctx.fillStyle = z.rock[1];
+      ctx.fillRect(x + 13, top, 2, vis);
+      for (let yy = 0; yy < vis; yy += 16) {
+        ctx.fillStyle = z.rock[0];
+        ctx.fillRect(x + 1, top + yy, 14, 1);
+        ctx.fillStyle = z.rock[4];
+        ctx.fillRect(x + 1, top + yy + 1, 14, 1);
+        if (yy + 12 < vis) {
+          ctx.fillStyle = z.rock[0];
+          ctx.fillRect(x + 6, top + yy + 5, 4, 6);
+          ctx.fillRect(x + 5, top + yy + 6, 6, 4);
+          ctx.fillStyle = z.accent;
+          ctx.fillRect(x + 7, top + yy + 7, 2, 2);
+        }
+      }
+    } else {
+      // кованая решётка: прутья с бликом, поперечины с заклёпками, острия внизу
+      ctx.fillStyle = 'rgba(20,14,32,0.6)';
+      ctx.fillRect(x + 1, top, 14, vis);
+      for (const bx of [2, 7, 12]) {
+        ctx.fillStyle = '#c8c8e0';
+        ctx.fillRect(x + bx, top, 1, vis);
+        ctx.fillStyle = '#5a5a78';
+        ctx.fillRect(x + bx + 1, top, 1, vis);
+      }
+      for (let yy = 6; yy < vis - 4; yy += 14) {
+        ctx.fillStyle = '#3a3a52';
+        ctx.fillRect(x + 1, top + yy, 14, 3);
+        ctx.fillStyle = '#8a8aa8';
+        ctx.fillRect(x + 1, top + yy, 14, 1);
+        ctx.fillStyle = '#e8e8ff';
+        for (const bx of [2, 7, 12]) ctx.fillRect(x + bx, top + yy + 1, 1, 1);
+      }
+      // острия
+      for (const bx of [2, 7, 12]) {
+        ctx.fillStyle = '#07040c';
+        ctx.fillRect(x + bx - 1, top + vis - 3, 4, 3);
+        ctx.fillStyle = '#e8e8ff';
+        ctx.fillRect(x + bx, top + vis - 3, 2, 2);
+        ctx.fillRect(x + bx, top + vis - 1, 1, 1);
+      }
     }
   }
 }
@@ -229,7 +283,7 @@ export class Lamp extends Entity {
       ctx.fillRect(x, y - 4, Math.round((this.charge / 60) * 10), 2);
     }
     if (!this.lit && !p.has('light') && Math.abs(p.player.cx - this.cx) < 40) {
-      p.label((c) => drawText(c, '?', x + 5, y - 12, { align: 'center', color: '#8a7aa8' }));
+      markLabel(p, x + 5, y - 14, '?', '#b8a8d8');
     }
   }
   override lights(p: Play): void {
@@ -264,19 +318,45 @@ export class Lever extends Entity {
     p.autosave();
     return true;
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    // основание на болтах
     ctx.fillStyle = '#0d0716';
-    ctx.fillRect(x, y + 9, 10, 5);
-    ctx.fillStyle = '#5a5a78';
-    ctx.fillRect(x + 1, y + 10, 8, 3);
-    ctx.strokeStyle = '#b8b8d0';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + 5, y + 10);
-    ctx.lineTo(x + (this.on ? 9 : 1), y + 1);
-    ctx.stroke();
-    ctx.fillStyle = this.on ? '#3fe0d0' : '#ff3d8b';
-    ctx.fillRect(x + (this.on ? 7 : -1), y - 1, 4, 4);
+    ctx.fillRect(x - 1, y + 9, 12, 6);
+    ctx.fillStyle = '#4a4a66';
+    ctx.fillRect(x, y + 10, 10, 4);
+    ctx.fillStyle = '#8a8aa8';
+    ctx.fillRect(x, y + 10, 10, 1);
+    ctx.fillStyle = '#d8d8f0';
+    ctx.fillRect(x + 1, y + 12, 1, 1);
+    ctx.fillRect(x + 8, y + 12, 1, 1);
+    // рукоять: тёмный контур и светлая сталь
+    const tx = x + (this.on ? 9 : 1);
+    for (const [col, w] of [
+      ['#0d0716', 4],
+      ['#b8b8d0', 2],
+    ] as const) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x + 5, y + 10);
+      ctx.lineTo(tx, y + 1);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#2a2a3e';
+    ctx.fillRect(x + 4, y + 9, 3, 2);
+    // набалдашник: пока рычаг не тронут — пульсирует
+    const pulse = this.on ? 0 : 0.5 + 0.5 * Math.sin(p.time * 0.12);
+    const kx = x + (this.on ? 7 : -1);
+    ctx.fillStyle = '#0d0716';
+    ctx.fillRect(kx - 1, y - 2, 6, 6);
+    ctx.fillStyle = this.on ? '#3fe0d0' : mix('#c8205a', '#ff7aa8', pulse);
+    ctx.fillRect(kx, y - 1, 4, 4);
+    ctx.fillStyle = this.on ? '#bff8ff' : '#ffd0e0';
+    ctx.fillRect(kx, y - 1, 2, 1);
+  }
+  override lights(p: Play): void {
+    if (!this.on) p.lightLayer.add(this.x + 1, this.y + 1, 22, '#ff3d8b', 0.3, 0.2);
+    else p.lightLayer.add(this.x + 9, this.y + 1, 16, '#3fe0d0', 0.25);
   }
 }
 
@@ -380,17 +460,45 @@ export class MovingPlatform extends Entity {
     } else pl.platformDx = 0;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    const z = p.zone;
+    // тёмный контур, светлая кромка сверху, тень снизу и заклёпки — платформа читается на любом фоне
     ctx.fillStyle = '#0d0716';
     ctx.fillRect(x - 1, y - 1, this.w + 2, this.h + 2);
-    ctx.fillStyle = p.zone.rock[3];
+    ctx.fillStyle = z.rock[3];
     ctx.fillRect(x, y, this.w, this.h);
-    ctx.fillStyle = p.zone.top[0];
-    ctx.fillRect(x, y, this.w, 2);
-    ctx.fillStyle = p.zone.rock[1];
-    for (let i = 4; i < this.w; i += 8) ctx.fillRect(x + i, y + 4, 3, 2);
+    ctx.fillStyle = z.rock[4];
+    ctx.fillRect(x, y + 2, this.w, 1);
+    ctx.fillStyle = z.rock[1];
+    ctx.fillRect(x, y + this.h - 2, this.w, 2);
+    ctx.fillStyle = mix(z.top[0], '#ffffff', 0.4);
+    ctx.fillRect(x, y, this.w, 1);
+    ctx.fillStyle = z.top[0];
+    ctx.fillRect(x, y + 1, this.w, 1);
+    ctx.fillStyle = z.rock[0];
+    ctx.fillRect(x, y + 2, 2, this.h - 2);
+    ctx.fillRect(x + this.w - 2, y + 2, 2, this.h - 2);
+    for (let i = 6; i < this.w - 4; i += 8) {
+      ctx.fillStyle = z.rock[1];
+      ctx.fillRect(x + i, y + 4, 3, 2);
+      ctx.fillStyle = z.rock[4];
+      ctx.fillRect(x + i, y + 4, 1, 1);
+    }
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.y, 30, p.zone.top[0], 0.25);
+  }
+  /** В тёмных залах кромка светится сама, как у настилов (drawEdges в tiles.ts). */
+  renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    const dark = p.lightLayer.darkness;
+    if (dark < 0.45) return;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = mix(p.zone.top[0], '#ffffff', 0.4);
+    ctx.globalAlpha = 0.6 * dark;
+    ctx.fillRect(x, y, this.w, 1);
+    ctx.globalAlpha = 0.22 * dark;
+    ctx.fillRect(x, y + 1, this.w, 1);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
   }
 }
 
@@ -487,18 +595,8 @@ export class ExitMark extends Entity {
         }
       }
     if (this.tip > 0.05) {
-      const label = fillKeys('Держи {down} — вниз', p.input);
-      const w = textWidth(label);
-      const ty = Math.max(6, Math.round(this.plank - p.cam.y - 44 + (y - (this.y - p.cam.y))));
-      const tx = Math.max(Math.ceil(w / 2) + 6, Math.min(VIEW_W - Math.ceil(w / 2) - 6, cx));
-      const tip = this.tip;
-      p.label((c) => {
-        c.globalAlpha = tip;
-        c.fillStyle = 'rgba(7,4,13,0.75)';
-        c.fillRect(tx - Math.ceil(w / 2) - 3, ty - 2, w + 6, 13);
-        drawText(c, label, tx, ty, { align: 'center', color: '#ffe9a8', shadow: null });
-        c.globalAlpha = 1;
-      });
+      const ty = Math.round(this.plank - p.cam.y - 44 + (y - (this.y - p.cam.y)));
+      promptLabel(p, cx, ty, fillKeys('Держи {down} — вниз', p.input), null, this.tip);
     }
   }
   override lights(p: Play): void {

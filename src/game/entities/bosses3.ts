@@ -5,181 +5,507 @@
  */
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
-import { rgba } from '../../gfx/canvas';
 import { PK } from '../../gfx/particles';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { Boss, BOSS_HP, BOSS_TYPES, Shockwave } from './bosses';
-import { drawSheep, Sheep, springOff, WOOL, type SheepLook } from './flock';
+import { Sheep, springOff } from './flock';
 import { prompt } from './items';
 import { Npc } from './npcs';
+import { D, drawFluffy, E, L, penAt, penWhite, R, star } from './wildart';
 
 const ROBE = '#2f7480';
 const ROBE2 = '#1c4a54';
+const ROBE3 = '#4a9aa2';
 const STRIPE = '#e8c85a';
-const SASH = '#c8343a';
-const SKIN = '#c8946a';
-const SKIN2 = '#a47250';
+const STRIPE2 = '#a8842e';
+const CRIMSON = '#b8303a';
+const SASH = '#d0383e';
+const SASH2 = '#8a1c24';
+const SKIN = '#d29c72';
+const SKIN2 = '#a87250';
+const CHEEK = '#e48472';
+const BEARD = '#4a4048';
+const BEARD2 = '#6e6268';
+const GREY = '#c0b8c0';
 const DARK = '#1a1420';
-const BOOT = '#2a1a14';
+const BOOT = '#3a2418';
+const BOOT2 = '#6a4228';
 const PANTS = '#3a3044';
+const PANTS2 = '#4e4258';
 const WOOD = '#8a6a3a';
+const WOOD2 = '#c8a060';
+const CAP = '#141018';
+const CAPW = '#f4ecd8';
 
 export type KPose = 'stand' | 'squat' | 'air' | 'flat' | 'ball' | 'sit' | 'throw' | 'bump';
+/** Лицо: улыбка, сжатые зубы, «о!», звёзды в глазах, щёки надуты (свист), зажмурился, блаженство. */
+export type KFace = 'smile' | 'grit' | 'o' | 'dizzy' | 'puff' | 'squeeze' | 'bliss';
 
-/** Чабан Хуршед. cx/base — середина и земля, f — куда смотрит. Один рисунок для стража и для собеседника. */
-/** Во сколько раз чабан крупнее своего рисунка: полтора — пиксели остаются ровными на чётных масштабах экрана. */
-export const KHURSHED_SCALE = 1.5;
+/** Чабан в полный рост — родной масштаб рисунка (раньше растягивался в полтора раза). */
+export const KHURSHED_SCALE = 1;
 
-type KOpts = { white?: boolean; crook?: boolean; spin?: number; dizzy?: boolean; tea?: boolean };
+type KOpts = {
+  white?: boolean;
+  crook?: boolean;
+  spin?: number;
+  dizzy?: boolean;
+  tea?: boolean;
+  face?: KFace;
+  /** Шагает: сапоги по очереди. */
+  walk?: boolean;
+  /** Свистит в два пальца. */
+  whistle?: boolean;
+  /** Держит барашка над головой. */
+  lamb?: boolean;
+  /** Посох занесён за голову (замах броска). */
+  cock?: boolean;
+  /** Машет белым платком: «хватит!» (0 — не машет). */
+  wave?: number;
+  /** Раскраснелся (третья фаза). */
+  red?: boolean;
+  /** Отхлёбывает из пиалы. */
+  sip?: boolean;
+  /** Моргнул. */
+  blink?: boolean;
+};
 
-/** Чабан в полный рост: рисунок растянут в KHURSHED_SCALE раз от точки под ногами. */
+/**
+ * Чабан Хуршед. cx/base — середина и земля, f — куда смотрит, t — время анимации.
+ * Один рисунок для стража и для собеседника с пиалой.
+ */
 export function drawKhurshed(ctx: CanvasRenderingContext2D, cx: number, base: number, f: number, pose: KPose, t: number, o: KOpts = {}): void {
-  ctx.save();
-  ctx.translate(Math.round(cx), Math.round(base));
-  ctx.scale(KHURSHED_SCALE, KHURSHED_SCALE);
-  drawKhurshed1(ctx, 0, 0, f, pose, t, o);
-  ctx.restore();
+  penAt(ctx, cx, base, f, !!o.white);
+  if (pose === 'ball') return kBall(o.spin ?? 0, t);
+  if (pose === 'flat') return kFlat(t, o);
+  if (pose === 'sit') return kSit(t, o);
+  kStand(pose, t, o);
 }
 
-function drawKhurshed1(ctx: CanvasRenderingContext2D, cx: number, base: number, f: number, pose: KPose, t: number, o: KOpts): void {
-  const X = Math.round(cx);
-  const B = Math.round(base);
-  const ky = pose === 'squat' ? 0.88 : 1;
-  const kx = pose === 'squat' ? 1.08 : pose === 'bump' ? 1.12 : 1;
-  const P = (x0: number, y0: number, w: number, h: number, col: string): void => {
-    const a = Math.round(x0 * kx);
-    const b = Math.round((x0 + w) * kx);
-    const ya = Math.round(y0 * ky);
-    const yb = Math.round((y0 + h) * ky);
-    ctx.fillStyle = o.white ? '#ffffff' : col;
-    ctx.fillRect(f > 0 ? X + a : X - b, B + ya, Math.max(1, b - a), Math.max(1, yb - ya));
-  };
-  /** Полосатое брюхо-эллипс: центр, полуширина, полувысота. */
-  const belly = (x0: number, y0: number, hw: number, hh: number): void => {
-    for (let yy = -hh; yy < hh; yy += 2) {
-      const w = Math.round(hw * Math.sqrt(Math.max(0, 1 - ((yy + 1) / hh) ** 2)));
-      if (w < 2) continue;
-      P(x0 - w - 1, y0 + yy, w * 2 + 2, 2, DARK);
-      P(x0 - w, y0 + yy, w * 2, 2, yy > hh * 0.45 ? ROBE2 : ROBE);
-      for (const sx of [-13, -6, 5, 12]) if (Math.abs(sx) < w - 1) P(x0 + sx, y0 + yy, 2, 2, STRIPE);
+/** Брюхо-халат: полосатый эллипс, полосы огибают пузо. dx — сдвиг вперёд. */
+function kBelly(bx: number, by: number, rx: number, ry: number, shade: boolean): void {
+  E(bx, by, rx + 1, ry + 1, DARK);
+  const n = Math.ceil(ry);
+  for (let j = -n; j < n; j += 2) {
+    const v = (j + 1) / ry;
+    if (v <= -1 || v >= 1) continue;
+    const w = rx * Math.sqrt(1 - v * v);
+    const hw = Math.round(w);
+    if (hw < 2) continue;
+    const y = Math.round(by) + j;
+    const x0 = Math.round(bx);
+    R(x0 - hw, y, hw * 2, 2, v > 0.55 ? ROBE2 : ROBE);
+    // полосы бегут по кругу пуза
+    for (let s = 0; s < STRIPES.length; s += 2) {
+      const sx = x0 + Math.round(STRIPES[s]! * w);
+      R(sx, y, STRIPES[s + 1]! > 1 ? 2 : 1, 2, STRIPES[s + 1]! > 1 ? (v > 0.55 ? STRIPE2 : STRIPE) : CRIMSON);
     }
-  };
-  /** Голова с усами и тюбетейкой; x0,y0 — середина и макушка. */
-  const head = (x0: number, y0: number): void => {
-    P(x0 - 9, y0 + 3, 18, 13, DARK);
-    P(x0 - 8, y0 + 4, 16, 11, SKIN);
-    P(x0 - 8, y0 + 13, 16, 2, SKIN2);
-    if (o.dizzy) {
-      P(x0, y0 + 8, 3, 1, DARK);
-      P(x0 + 1, y0 + 7, 1, 3, DARK);
-      P(x0 + 5, y0 + 8, 3, 1, DARK);
-      P(x0 + 6, y0 + 7, 1, 3, DARK);
-    } else {
-      P(x0, y0 + 6, 4, 1, DARK);
-      P(x0 + 5, y0 + 6, 4, 1, DARK);
-      P(x0 + 1, y0 + 8, 2, 2, DARK);
-      P(x0 + 6, y0 + 8, 2, 2, DARK);
-    }
-    P(x0 + 4, y0 + 10, 2, 2, SKIN2);
-    // усы
-    P(x0 - 2, y0 + 12, 11, 2, DARK);
-    P(x0 - 3, y0 + 13, 2, 3, DARK);
-    P(x0 + 8, y0 + 13, 2, 3, DARK);
-    // тюбетейка
-    P(x0 - 7, y0, 14, 4, DARK);
-    P(x0 - 5, y0 + 1, 2, 2, '#f4ecd8');
-    P(x0 - 1, y0 + 1, 2, 2, '#f4ecd8');
-    P(x0 + 3, y0 + 1, 2, 2, '#f4ecd8');
-  };
-  if (pose === 'ball') {
-    // свернулся и катится: полосы, шапка и сапоги бегут по кругу
-    const r = 18;
-    const a0 = o.spin ?? 0;
-    for (let yy = -r; yy < r; yy += 2) {
-      const w = Math.round(r * Math.sqrt(Math.max(0, 1 - ((yy + 1) / r) ** 2)));
-      P(-w - 1, -r + yy, w * 2 + 2, 2, DARK);
-      P(-w, -r + yy, w * 2, 2, ROBE);
-    }
-    const dot = (a: number, rad: number, s: number, col: string): void => P(Math.round(Math.cos(a) * rad - s / 2), Math.round(-r + Math.sin(a) * rad - s / 2), s, s, col);
-    for (let i = 0; i < 6; i++) dot(a0 + (i * Math.PI) / 3, 10, 3, STRIPE);
-    dot(a0, 15, 6, DARK);
-    dot(a0 + 0.5, 13, 5, SKIN);
-    dot(a0 + Math.PI, 15, 5, BOOT);
-    dot(a0 + Math.PI + 0.6, 15, 5, BOOT);
-    dot(a0 + Math.PI / 2, 14, 4, SASH);
-    return;
-  }
-  if (pose === 'flat') {
-    // плюхнулся на пузо
-    P(-32, -7, 9, 6, BOOT);
-    P(-26, -9, 8, 6, PANTS);
-    belly(-2, -12, 24, 11);
-    P(-22, -14, 40, 3, SASH);
-    P(18, -5, 10, 4, ROBE2);
-    P(27, -5, 4, 3, SKIN);
-    head(22, -22);
-    return;
-  }
-  if (pose === 'sit') {
-    // сидит, ноги вперёд; после боя — с пиалой
-    P(8, -7, 16, 6, PANTS);
-    P(22, -10, 6, 9, BOOT);
-    P(-6, -6, 14, 5, PANTS);
-    belly(0, -19, 21, 15);
-    P(-20, -14, 40, 3, SASH);
-    P(6, -13, 4, 6, SASH);
-    P(-21, -30, 5, 13, ROBE2);
-    P(12, -28, 8, 5, ROBE2);
-    P(19, -27, 3, 3, SKIN);
-    if (o.tea) {
-      P(21, -30, 6, 4, '#f4ecd8');
-      P(21, -30, 6, 1, '#3a7ac8');
-    }
-    head(1, -48);
-    if (o.crook) {
-      P(-26, -40, 2, 40, WOOD);
-      P(-26, -42, 6, 2, WOOD);
-      P(-22, -40, 2, 4, WOOD);
-    }
-    return;
-  }
-  // стоя: сапоги, шаровары, брюхо, руки, голова
-  const step = pose === 'stand' ? Math.round(Math.sin(t * 0.18) * 1.5) : 0;
-  if (pose === 'air') {
-    // в прыжке: ноги поджаты, руки в стороны
-    P(-13, -7, 9, 5, BOOT);
-    P(4, -7, 9, 5, BOOT);
-    P(-28, -32, 10, 5, ROBE2);
-    P(18, -32, 10, 5, ROBE2);
-    P(-30, -32, 3, 4, SKIN);
-    P(27, -32, 3, 4, SKIN);
-  } else {
-    P(-13 + step, -4, 10, 4, BOOT);
-    P(3 - step, -4, 10, 4, BOOT);
-    P(-12 + step, -10, 9, 6, PANTS);
-    P(3 - step, -10, 9, 6, PANTS);
-    P(-21, -34, 5, 13, ROBE2);
-  }
-  belly(0, -23, 20, 16);
-  P(-1, -38, 2, 18, ROBE2);
-  P(-19, -15, 38, 3, SASH);
-  P(6, -14, 4, 7, SASH);
-  if (pose === 'throw') {
-    P(13, -38, 13, 5, ROBE2);
-    P(25, -38, 4, 4, SKIN);
-  } else if (pose !== 'air') {
-    P(14, -34, 6, 13, ROBE2);
-    P(15, -22, 4, 3, SKIN);
-  }
-  P(-7, -41, 14, 3, SKIN2);
-  head(1, -55);
-  if (o.crook && pose !== 'throw') {
-    P(21, -52, 2, 52, WOOD);
-    P(17, -54, 6, 2, WOOD);
-    P(17, -52, 2, 4, WOOD);
+    // спина в тени, перёд — в блике
+    if (shade) R(x0 - hw, y, Math.max(1, Math.round(w * 0.22)), 2, ROBE2);
+    if (v < -0.2 && v > -0.75) R(x0 + Math.round(w * 0.45), y, 2, 2, ROBE3);
   }
 }
+/** Положения полос (доля полуширины) и толщина: 2 — золото, 1 — тонкая малиновая. */
+const STRIPES = [-0.78, 2, -0.55, 1, -0.3, 2, -0.05, 1, 0.2, 2, 0.5, 1, 0.72, 2];
+
+/** Голова: лицо, борода, усы, тюбетейка. hx,hy — середина лица. */
+/** Где глаз Хуршеда в осях кисти на последнем рисунке — для блика перед ударом. */
+const K_EYE = new Float32Array(2);
+function kHead(hx: number, hy: number, t: number, face: KFace, o: KOpts, beardSway: number): void {
+  K_EYE[0] = hx + 5;
+  K_EYE[1] = hy - 3;
+  // ухо
+  E(hx - 8, hy, 2.5, 3.2, DARK);
+  E(hx - 8, hy, 1.6, 2.4, SKIN2);
+  // лицо
+  E(hx, hy, 11.5, 12, DARK);
+  E(hx, hy, 10.6, 11.1, SKIN);
+  // лоб с бликом
+  R(hx - 3, hy - 9, 7, 2, '#e4b48a');
+  R(hx - 9, hy + 2, 3, 5, SKIN2);
+  // румянец: в третьей фазе — красный как помидор
+  const ch = o.red ? '#e65a4e' : CHEEK;
+  if (face === 'puff') {
+    E(hx + 6, hy + 3, 4.5, 3.5, ch);
+    E(hx - 3, hy + 3, 3, 3, ch);
+  } else {
+    E(hx + 6, hy + 3, o.red ? 3.4 : 2.6, o.red ? 2.4 : 1.8, ch);
+    if (o.red) E(hx - 3, hy + 3, 2.8, 2.2, ch);
+  }
+  // борода: окладистая, с проседью; качается
+  const b = beardSway;
+  E(hx + 3 + (b >> 1), hy + 13, 10, 7.4, DARK);
+  E(hx + 3 + (b >> 1), hy + 13, 9, 6.5, BEARD);
+  R(hx - 2 + b, hy + 18, 11, 2, BEARD);
+  R(hx + b, hy + 20, 7, 1, BEARD);
+  R(hx + 2 + b, hy + 21, 3, 1, BEARD2);
+  // пряди и седина
+  for (let i = 0; i < 6; i++) {
+    const sx = hx - 3 + i * 2 + (i > 2 ? b : 0);
+    R(sx, hy + 10 + (i & 1) * 2, 1, 5 + (i % 3), i % 3 === 1 ? GREY : BEARD2);
+  }
+  D(hx + 10, hy + 10, GREY);
+  // рот
+  if (face === 'o') {
+    E(hx + 6, hy + 9, 2, 2.4, '#3a1010');
+  } else if (face === 'grit') {
+    R(hx + 3, hy + 8, 6, 2, '#f4ecd8');
+    R(hx + 3, hy + 9, 6, 1, '#c8b8a0');
+  } else if (face === 'squeeze') {
+    R(hx + 3, hy + 8, 6, 1, '#3a1010');
+  } else if (face !== 'puff') {
+    // улыбка из-под усов
+    R(hx + 3, hy + 8, 5, 2, '#7a2a24');
+    R(hx + 4, hy + 9, 3, 1, '#c85a50');
+    D(hx + 8, hy + 7, '#7a2a24');
+  }
+  // усы: густые, концы вниз
+  R(hx + 1, hy + 5, 11, 3, DARK);
+  R(hx + 2, hy + 5, 9, 2, BEARD);
+  R(hx + 3, hy + 5, 3, 1, BEARD2);
+  R(hx, hy + 7, 2, 3, DARK);
+  R(hx + 11, hy + 7, 2, 3, DARK);
+  // нос картошкой
+  E(hx + 10, hy + 2, 3.4, 3.2, DARK);
+  E(hx + 10, hy + 2, 2.6, 2.4, SKIN);
+  R(hx + 9, hy + 3, 3, 1, SKIN2);
+  D(hx + 11, hy + 1, '#f0c8a4');
+  D(hx + 10, hy + 4, DARK);
+  // глаза и брови
+  const ey = hy - 3;
+  if (face === 'dizzy') {
+    for (let ei = 0; ei < 2; ei++) {
+      const ex = hx + 2 + ei * 6;
+      D(ex - 1, ey - 1, DARK);
+      D(ex + 1, ey - 1, DARK);
+      D(ex, ey, DARK);
+      D(ex - 1, ey + 1, DARK);
+      D(ex + 1, ey + 1, DARK);
+    }
+    R(hx, ey - 4, 4, 1, BEARD);
+    R(hx + 6, ey - 4, 4, 1, BEARD);
+  } else if (face === 'o') {
+    for (let ei = 0; ei < 2; ei++) {
+      const ex = hx + 2 + ei * 6;
+      R(ex - 1, ey - 1, 3, 3, '#f4ecd8');
+      D(ex, ey, DARK);
+    }
+    R(hx, ey - 5, 4, 2, BEARD);
+    R(hx + 6, ey - 5, 4, 2, BEARD);
+  } else if (face === 'grit') {
+    // сердитые: брови к носу
+    for (let ei = 0; ei < 2; ei++) {
+      const ex = hx + 2 + ei * 6;
+      R(ex - 1, ey, 3, 2, '#f4ecd8');
+      D(ex, ey, DARK);
+      D(ex, ey + 1, DARK);
+    }
+    R(hx, ey - 3, 2, 2, BEARD);
+    R(hx + 2, ey - 2, 2, 2, BEARD);
+    R(hx + 6, ey - 2, 2, 2, BEARD);
+    R(hx + 8, ey - 3, 3, 2, BEARD);
+  } else if (face === 'squeeze') {
+    // зажмурился: «> <»
+    for (const [ex, s] of SQUEEZE) {
+      D(hx + ex - s, ey - 1, DARK);
+      D(hx + ex, ey, DARK);
+      D(hx + ex - s, ey + 1, DARK);
+    }
+    R(hx, ey - 4, 4, 2, BEARD);
+    R(hx + 6, ey - 4, 4, 2, BEARD);
+  } else {
+    // добрые глаза-щёлочки: дуги смеха (или моргнул)
+    for (let ei = 0; ei < 2; ei++) {
+      const ex = hx + 2 + ei * 6;
+      if (o.blink || face === 'bliss' || face === 'puff') {
+        // блаженно зажмурился: дуга вниз
+        D(ex - 2, ey, DARK);
+        R(ex - 1, ey + 1, 3, 1, DARK);
+        D(ex + 2, ey, DARK);
+      } else {
+        // смеётся глазами: «^ ^»
+        D(ex - 2, ey + 1, DARK);
+        D(ex - 1, ey, DARK);
+        R(ex, ey - 1, 1, 1, DARK);
+        D(ex + 1, ey, DARK);
+        D(ex + 2, ey + 1, DARK);
+      }
+      // морщинки-лучики
+      D(ex + 3, ey + 2, SKIN2);
+    }
+    // брови: кустистые, с проседью
+    R(hx - 1, ey - 4, 5, 2, BEARD);
+    R(hx + 6, ey - 4, 5, 2, BEARD);
+    D(hx, ey - 4, GREY);
+    D(hx + 8, ey - 4, GREY);
+    D(hx - 2, ey - 3, BEARD);
+    D(hx + 11, ey - 3, BEARD);
+  }
+  // тюбетейка: чёрная, с белыми «перчинками»; в третьей фазе съехала набок
+  const tilt = o.red ? 1 : 0;
+  const cy = hy - 13 - tilt;
+  R(hx - 7, cy, 15, 5, DARK);
+  R(hx - 6, cy - 1 + tilt, 13, 5, CAP);
+  R(hx - 6, cy + 3, 13, 1, '#3a2a44');
+  for (let i = 0; i < 3; i++) {
+    const px = hx - 5 + i * 4;
+    D(px, cy + 1, CAPW);
+    D(px + 1, cy, CAPW);
+    D(px + 1, cy + 2, CAPW);
+  }
+  void t;
+}
+const SQUEEZE: readonly [number, number][] = [
+  [2, -1],
+  [8, 1],
+];
+
+/** Рукав с кистью: плечо → кисть; толстый, полосатый, ладонь — светлая. */
+function kArm(sx: number, sy: number, hx: number, hy: number, far: boolean): void {
+  L(sx - 3, sy - 3, hx - 3, hy - 3, DARK, 7);
+  L(sx - 2, sy - 2, hx - 2, hy - 2, far ? ROBE2 : ROBE, 5);
+  if (!far) L(sx - 1, sy - 1, hx - 1, hy - 1, STRIPE, 1);
+  // обшлаг и кисть
+  R(hx - 3, hy - 3, 6, 6, DARK);
+  R(hx - 2, hy - 2, 4, 4, far ? SKIN2 : SKIN);
+  D(hx + 1, hy - 2, '#e8b896');
+}
+
+/** Посох чабана: длинная палка с крюком наверху. x — где держит, y0 — низ, y1 — верх. */
+function kCrook(x: number, y0: number, y1: number): void {
+  R(x - 1, y1, 3, y0 - y1, DARK);
+  R(x, y1, 1, y0 - y1, WOOD);
+  // крюк
+  R(x - 5, y1 - 3, 7, 3, DARK);
+  R(x - 4, y1 - 2, 5, 1, WOOD2);
+  R(x - 6, y1 - 2, 3, 6, DARK);
+  R(x - 5, y1 - 2, 1, 5, WOOD2);
+}
+
+function kStand(pose: KPose, t: number, o: KOpts): void {
+  const squat = pose === 'squat';
+  const air = pose === 'air';
+  const bump = pose === 'bump';
+  const face: KFace = o.face ?? (air ? 'o' : bump ? 'squeeze' : squat ? 'grit' : 'smile');
+  // дыхание и шаг
+  const br = Math.round(Math.sin(t * 0.06) * 0.8);
+  const step = o.walk ? Math.round(Math.sin(t * 0.18) * 2) : 0;
+  const bob = o.walk ? Math.abs(step) >> 1 : 0;
+  const dy = (squat ? 7 : air ? -2 : 0) - bob; // насколько ниже обычного всё тело
+  const bfw = bump ? 7 : 0; // пузо вперёд
+  // ноги: сапоги с загнутыми носами, широкие шаровары
+  if (air) {
+    R(-14, -12, 10, 6, DARK);
+    R(-13, -11, 8, 4, BOOT);
+    R(4, -12, 10, 6, DARK);
+    R(5, -11, 8, 4, BOOT);
+    D(13, -13, BOOT2);
+  } else {
+    const k = squat ? 4 : 0;
+    // дальняя нога
+    R(-15 + step - k, -15 + k, 11, 10 - k, DARK);
+    R(-14 + step - k, -14 + k, 9, 9 - k, PANTS);
+    R(-16 + step - k, -6, 12, 6, DARK);
+    R(-15 + step - k, -5, 10, 5, BOOT);
+    D(-5 + step - k, -6, BOOT);
+    D(-4 + step - k, -7, DARK);
+    // ближняя
+    R(1 - step + k, -15 + k, 11, 10 - k, DARK);
+    R(2 - step + k, -14 + k, 9, 9 - k, PANTS2);
+    R(1 - step + k, -6, 13, 6, DARK);
+    R(2 - step + k, -5, 11, 5, BOOT);
+    R(3 - step + k, -5, 9, 1, BOOT2);
+    D(12 - step + k, -6, BOOT);
+    D(13 - step + k, -7, DARK);
+  }
+  // дальняя рука (за пузом)
+  const shY = -57 + dy;
+  if (o.lamb) kArm(-10, shY + 2, -4, shY - 30, true);
+  else if (air) kArm(-12, shY + 3, -27, shY - 6, true);
+  else if (bump) kArm(-12, shY + 3, -24, shY + 14, true);
+  else if (o.cock) kArm(-12, shY + 3, -20, shY - 8, true);
+  else kArm(-13, shY + 3, -23, shY + 22 + br, true);
+  // халат: подол колоколом и пузо
+  const hem = -12 + (air ? -4 : 0);
+  for (let x = -24; x <= 25; x += 2) {
+    const sw = Math.round(Math.sin(t * 0.09 + x * 0.3) * (air ? 2 : 1));
+    const yb = hem + sw + (air ? Math.abs(x) >> 3 : 0) + dy;
+    R(x + bfw, yb - 16, 2, 16, x < -14 ? ROBE2 : ROBE);
+    R(x + bfw, yb, 2, 1, DARK);
+  }
+  kBelly(3 + bfw, -36 + dy - br, 28 + (squat ? 3 : 0) + (bump ? 2 : 0), 24 + br, true);
+  // пояс-платок с узлом спереди, концы болтаются
+  {
+    const y = -31 + dy;
+    const rx = 28 + (squat ? 3 : 0) + (bump ? 2 : 0);
+    R(3 + bfw - rx + 1, y, rx * 2 - 2, 5, DARK);
+    R(3 + bfw - rx + 2, y + 1, rx * 2 - 4, 3, SASH);
+    R(3 + bfw - rx + 2, y + 3, rx * 2 - 4, 1, SASH2);
+    const kx = 3 + bfw + Math.round(rx * 0.55);
+    R(kx - 3, y - 1, 7, 7, DARK);
+    R(kx - 2, y, 5, 5, SASH);
+    const s1 = Math.round(Math.sin(t * 0.11) * 1.5);
+    const s2 = Math.round(Math.sin(t * 0.11 + 1.3) * 1.5);
+    L(kx, y + 5, kx + 1 + s1, y + 14, SASH, 2);
+    L(kx + 2, y + 5, kx + 4 + s2, y + 12, SASH2, 2);
+    D(kx + 1 + s1, y + 15, STRIPE);
+    D(kx + 4 + s2, y + 13, STRIPE);
+  }
+  // голова: над пузом, борода ложится на грудь
+  const hdx = bump ? -2 : air ? 1 : 0;
+  const hy = -70 + dy - (air ? 1 : 0) + (bump ? 2 : 0);
+  const beardSw = Math.round(Math.sin(t * 0.07) * 1) + (air ? -1 : 0);
+  kHead(5 + hdx, hy, t, face, o, beardSw);
+  // ближняя рука и посох
+  if (o.lamb) {
+    // барашек над головой — сейчас полетит
+    kArm(14, shY + 4, 10, shY - 30, false);
+    drawFluffy(4, shY - 30, 1, t, 0.8, 0, false, true);
+  } else if (o.whistle) {
+    // два пальца в рот — свист на всю кошару
+    kArm(16, shY + 6, 15, hy + 9, false);
+    R(14, hy + 7, 2, 4, SKIN);
+    D(16, hy + 9, SKIN);
+  } else if (pose === 'throw') {
+    kArm(16, shY + 5, 33, shY - 10, false);
+  } else if (air) {
+    kArm(15, shY + 3, 30, shY - 8, false);
+  } else if (bump) {
+    kArm(16, shY + 4, 5, shY + 20, false);
+  } else if (o.cock) {
+    // посох занесён за спину
+    kArm(14, shY + 4, 4, shY - 16, false);
+    if (o.crook) {
+      L(4, shY - 16, -22, shY - 4, DARK, 3);
+      L(4, shY - 15, -21, shY - 3, WOOD, 1);
+      R(3, shY - 22, 3, 7, DARK);
+      R(4, shY - 21, 1, 6, WOOD2);
+    }
+  } else {
+    const hx = squat ? 26 : 24;
+    const hyy = shY + 20 + br;
+    if (o.crook) kCrook(hx + 1, 0, -82 + dy);
+    kArm(16, shY + 5, hx, hyy, false);
+  }
+  if (o.wave) {
+    // белый платок: «хватит, сдаюсь»
+    const a = Math.sin(o.wave * 0.35);
+    const wx = 30;
+    const wy = -86 + dy;
+    kArm(16, shY + 5, wx - 2, wy + 6, false);
+    for (let i = 0; i < 6; i++) R(wx + i, wy - 2 + Math.round(a * i * 0.6), 2, 6 - (i >> 1), i === 5 ? '#c8c0b0' : '#ffffff');
+  }
+}
+
+function kBall(spin: number, t: number): void {
+  // свернулся клубком и катится: полосы бегут по кругу, мелькают шапка, борода и сапоги
+  const r = 22;
+  const cy = -r;
+  K_EYE[0] = 0;
+  K_EYE[1] = cy;
+  E(0, cy, r + 1, r + 1, DARK);
+  E(0, cy, r, r, ROBE);
+  E(-4, cy + 4, r - 6, r - 6, ROBE2);
+  E(3, cy - 4, r - 8, r - 9, ROBE);
+  for (let i = 0; i < 6; i++) {
+    const a = spin + (i * Math.PI) / 3;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    L(Math.round(c * 6), Math.round(cy + s * 6), Math.round(c * (r - 2)), Math.round(cy + s * (r - 2)), i & 1 ? CRIMSON : STRIPE, i & 1 ? 1 : 2);
+  }
+  // пояс — кольцом
+  const sa = spin + 0.5;
+  L(Math.round(Math.cos(sa) * -r * 0.9), Math.round(cy + Math.sin(sa) * -r * 0.9), Math.round(Math.cos(sa) * r * 0.9), Math.round(cy + Math.sin(sa) * r * 0.9), SASH, 3);
+  const dot = (a: number, rad: number, s: number, col: string): void => R(Math.round(Math.cos(a) * rad - s / 2), Math.round(cy + Math.sin(a) * rad - s / 2), s, s, col);
+  dot(spin, 16, 9, DARK);
+  dot(spin, 16, 7, SKIN);
+  dot(spin + 0.45, 15, 6, BEARD);
+  dot(spin - 0.4, 17, 5, CAP);
+  dot(spin + Math.PI, 17, 7, DARK);
+  dot(spin + Math.PI, 17, 5, BOOT);
+  dot(spin + Math.PI + 0.6, 17, 5, BOOT);
+  // блик сверху
+  R(-6, cy - r + 3, 10, 2, ROBE3);
+  R(-9, cy - r + 5, 4, 2, ROBE3);
+  void t;
+}
+
+function kFlat(t: number, o: KOpts): void {
+  // плюхнулся на пузо: ноги задраны, руки врозь, тюбетейка слетела
+  const br = Math.round(Math.sin(t * 0.08));
+  // сапоги кверху
+  L(-26, -14, -34, -26, DARK, 6);
+  L(-25, -13, -33, -25, PANTS, 4);
+  R(-38, -31, 9, 6, DARK);
+  R(-37, -30, 7, 4, BOOT);
+  L(-20, -12, -24, -24, DARK, 6);
+  L(-19, -11, -23, -23, PANTS2, 4);
+  R(-28, -29, 9, 6, DARK);
+  R(-27, -28, 7, 4, BOOT);
+  // руки врозь
+  kArm(-6, -12, -18, -3, true);
+  kBelly(-2, -13 - br, 27, 13 + br, false);
+  R(-27, -16, 50, 4, DARK);
+  R(-26, -15, 48, 2, SASH);
+  kArm(10, -12, 26, -3, false);
+  // голова на земле щекой
+  kHead(29, -12, t, 'dizzy', o, 2);
+  // слетевшая тюбетейка рядом
+  R(42, -5, 10, 5, DARK);
+  R(43, -4, 8, 4, CAP);
+  D(45, -3, CAPW);
+  D(48, -3, CAPW);
+}
+
+function kSit(t: number, o: KOpts): void {
+  // сидит, ноги вперёд; после боя — с пиалой и чайником
+  const br = Math.round(Math.sin(t * 0.05) * 0.8);
+  if (o.tea) {
+    // чайник-чойнак: белый с синим узором
+    E(-32, -6, 6, 5, DARK);
+    E(-32, -6, 5, 4, '#f4f0e8');
+    R(-35, -7, 6, 1, '#3a7ac8');
+    D(-33, -5, '#3a7ac8');
+    D(-30, -5, '#3a7ac8');
+    R(-33, -12, 3, 2, DARK);
+    L(-27, -7, -24, -10, DARK, 2);
+    L(-38, -8, -39, -4, DARK, 2);
+  }
+  // ноги вперёд
+  R(-6, -9, 30, 9, DARK);
+  R(-5, -8, 28, 7, PANTS);
+  R(6, -8, 16, 3, PANTS2);
+  // сапоги носками вверх
+  R(21, -13, 7, 13, DARK);
+  R(22, -12, 5, 12, BOOT);
+  R(22, -12, 1, 12, BOOT2);
+  R(25, -16, 4, 4, DARK);
+  R(26, -15, 2, 3, BOOT);
+  if (o.crook) kCrook(-26, 0, -60);
+  kArm(-12, -40, -24, -18, true);
+  kBelly(2, -27 - br, 25, 19 + br, true);
+  R(-21, -24, 46, 5, DARK);
+  R(-20, -23, 44, 3, SASH);
+  R(-20, -21, 44, 1, SASH2);
+  const face: KFace = o.dizzy ? 'dizzy' : o.sip ? 'bliss' : o.face ?? 'smile';
+  kHead(4, -55, t, face, o, Math.round(Math.sin(t * 0.05)));
+  if (o.tea) {
+    // пиала: у рта, когда отхлёбывает
+    const px = o.sip ? 17 : 22;
+    const py = o.sip ? -45 : -33;
+    kArm(14, -40, px - 2, py + 4, false);
+    R(px - 3, py - 1, 9, 5, DARK);
+    R(px - 2, py, 7, 3, '#f4f0e8');
+    R(px - 2, py, 7, 1, '#3a7ac8');
+    D(px, py + 2, '#3a7ac8');
+    D(px + 3, py + 2, '#3a7ac8');
+  } else if (o.wave) {
+    const a = Math.sin(o.wave * 0.35);
+    kArm(14, -40, 28, -66, false);
+    for (let i = 0; i < 6; i++) R(30 + i, -72 + Math.round(a * i * 0.6), 2, 6 - (i >> 1), i === 5 ? '#c8c0b0' : '#ffffff');
+  } else kArm(14, -40, 22, -24, false);
+}
+
 
 /** Посох-бумеранг: летит через кошару и возвращается в руку. Низкий — перепрыгнуть, высокий — не прыгать. */
 export class Crook extends Entity {
@@ -215,20 +541,33 @@ export class Crook extends Entity {
     const a = this.life * 0.42 * this.dir;
     const cx = x + this.w / 2;
     const cy = y + this.h / 2;
-    for (let i = -4; i <= 4; i++) {
-      ctx.fillStyle = i === 4 || i === -4 ? '#c8a060' : WOOD;
-      ctx.fillRect(Math.round(cx + Math.cos(a) * i * 2.6) - 1, Math.round(cy + Math.sin(a) * i * 2.6) - 1, 3, 3);
+    // след вращения: бледный веер из прошлых положений
+    ctx.fillStyle = '#ffe0a0';
+    for (let k = 1; k <= 3; k++) {
+      const b = a - this.dir * k * 0.16;
+      ctx.globalAlpha = 0.32 - k * 0.09;
+      for (let i = -5; i <= 5; i += 2) ctx.fillRect(Math.round(cx + Math.cos(b) * i * 2.2) - 1, Math.round(cy + Math.sin(b) * i * 2.2) - 1, 2, 2);
     }
-    // крюк на конце
-    ctx.fillStyle = '#c8a060';
-    ctx.fillRect(Math.round(cx + Math.cos(a) * 10.4 + Math.cos(a + 1.57) * 3) - 1, Math.round(cy + Math.sin(a) * 10.4 + Math.sin(a + 1.57) * 3) - 1, 3, 3);
+    ctx.globalAlpha = 1;
+    penAt(ctx, cx, cy, 1);
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    // палка с обводкой, на конце — крюк
+    L(Math.round(-c * 11) - 1, Math.round(-sn * 11) - 1, Math.round(c * 11) - 1, Math.round(sn * 11) - 1, DARK, 3);
+    L(Math.round(-c * 11), Math.round(-sn * 11), Math.round(c * 11), Math.round(sn * 11), WOOD, 1);
+    const hx = Math.round(c * 11);
+    const hy = Math.round(sn * 11);
+    const nx = Math.round(-sn * 4);
+    const ny = Math.round(c * 4);
+    L(hx - 1, hy - 1, hx + nx - 1, hy + ny - 1, DARK, 3);
+    L(hx, hy, hx + nx, hy + ny, WOOD2, 1);
+    D(Math.round(-c * 11), Math.round(-sn * 11), WOOD2);
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, 22, '#ffd8a0', 0.35);
   }
 }
 
-const HORNED: SheepLook = { wool: '#d8c8a8', shade: '#a89474', skin: '#2a1c16', horn: '#e8d8a0' };
 
 /** Овца из отары, что несётся на свист. Сбоку — сбивает; по спинам можно пробежать: каждая подбросит. */
 export class StampedeSheep extends Entity {
@@ -280,7 +619,12 @@ export class StampedeSheep extends Entity {
     return false;
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
-    drawSheep(ctx, x + this.w / 2, y + this.h - (Math.floor(this.life / 4) % 2), this.dir, this.life * 2, { walk: true, squash: this.squash, head: 2, look: this.horned ? HORNED : WOOL, alpha: this.out > 0 ? Math.max(0, 1 - this.out / 34) : undefined });
+    // несётся вскачь: подпрыгивает, ножки мелькают; шлёпнули — кувырком прочь
+    const hop = this.out > 0 ? 0 : (this.life >> 2) & 1;
+    if (this.out > 0) ctx.globalAlpha = Math.max(0, 1 - this.out / 34);
+    penAt(ctx, x + this.w / 2, y + this.h - hop, this.dir);
+    drawFluffy(0, 0, 1, this.life * 2, 1, this.squash, this.horned, this.out > 0, this.out === 0);
+    ctx.globalAlpha = 1;
   }
 }
 
@@ -317,6 +661,7 @@ export class TossedSheep extends Entity {
     s.y = this.floor - s.h;
     s.homeX = s.x;
     s.squash = 1;
+    s.fluffy = true;
     s.facing = this.vx > 0 ? 1 : -1;
     const flock = p.ents.filter((e) => e instanceof Sheep && !e.dead);
     if (flock.length >= 3) {
@@ -331,9 +676,19 @@ export class TossedSheep extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     // тень-метка на земле: куда упадёт
     const sy = Math.round(this.floor - p.cam.y);
-    ctx.fillStyle = rgba('#140a08', 0.35);
-    ctx.fillRect(Math.round(x), sy - 1, this.w, 2);
-    drawSheep(ctx, x + this.w / 2, y + this.h, Math.floor(this.life / 6) % 2 ? 1 : -1, this.life, { squash: 0.3 * Math.sin(this.life * 0.5) });
+    const near = Math.max(0, Math.min(1, 1 - (this.floor - (this.y + this.h)) / 120));
+    ctx.fillStyle = '#140a08';
+    ctx.globalAlpha = 0.2 + near * 0.3;
+    const sw = Math.round(this.w * (0.5 + near * 0.5));
+    ctx.fillRect(x + (this.w - sw) / 2, sy - 1, sw, 2);
+    ctx.globalAlpha = 1;
+    // кувыркается в полёте
+    ctx.save();
+    ctx.translate(x + this.w / 2, y + this.h / 2);
+    ctx.rotate(this.life * 0.22 * (this.vx >= 0 ? 1 : -1));
+    penAt(ctx, 0, 6, this.vx >= 0 ? 1 : -1);
+    drawFluffy(0, 0, 1, this.life * 3, 0.85, 0.3 * Math.sin(this.life * 0.5), false, false, true);
+    ctx.restore();
   }
 }
 
@@ -347,6 +702,9 @@ export class Khurshed extends Boss {
   /** Пузом сверху и клубком — тяжёлые удары. */
   protected override heavyStates: readonly number[] = [K.flop, K.roll];
   readonly title = 'Хуршед';
+  /** Только картинка: где на экране глаз в этом кадре (для блика «вот сейчас»). */
+  private eyeSx = 0;
+  private eyeSy = 0;
   readonly sub = 'Чабан. Тяжёлый на подъём — и на руку';
   override readonly color = '#ff8a5a';
   override victoryHead: string | undefined = 'Чабан сдаётся';
@@ -550,6 +908,7 @@ export class Khurshed extends Boss {
       return;
     }
     super.update(p);
+    this.dress(p);
   }
   override die(p: Play): void {
     if (this.dyingT > 0) return;
@@ -563,34 +922,145 @@ export class Khurshed extends Boss {
     npc.x = this.cx - npc.w / 2;
     p.ents.push(npc);
   }
+  override onHit(p: Play, dmg: number, dir: number, kind: Parameters<Boss['onHit']>[3]): boolean {
+    const fl = this.flashT;
+    const r = super.onHit(p, dmg, dir, kind);
+    if (this.flashT === 5 && fl !== 5) {
+      // пыль с халата и капля пота
+      const v = p.vrng;
+      for (let i = 0; i < 5; i++) p.parts.spawn(this.cx + v.range(-14, 14), this.cy + v.range(-14, 10), dir * v.range(0.3, 1.4), v.range(-1.2, -0.2), 26, i & 1 ? '#c8a878' : '#e8d8b8', 2, 0.03, PK.SQUARE, 0.93);
+      p.parts.spawn(this.cx - this.facing * 6, this.y - 6, -this.facing * v.range(0.6, 1.2), -1.6, 30, '#9ad8ff', 1, 0.14, PK.SQUARE);
+    }
+    return r;
+  }
+  /** Только картинка: пыль из-под сапог, пот, пар из ушей в третьей фазе. Визуальный RNG. */
+  private dress(p: Play): void {
+    const v = p.vrng;
+    const t = this.animT;
+    const floor = this.y + this.h;
+    if (this.dyingT > 0) return;
+    if (this.state === K.idle && this.awake && this.introT === 0 && Math.abs(p.player.cx - this.cx) > 84 && t % 9 === 0)
+      p.parts.spawn(this.cx - this.facing * v.range(4, 14), floor - 1, -this.facing * v.range(0.2, 0.6), -v.range(0.2, 0.6), 24, '#c8a878', 2, 0.02, PK.SQUARE, 0.94);
+    if (this.state === K.bump && this.stateT === 16) for (let i = 0; i < 8; i++) p.parts.spawn(this.cx + v.range(-20, 20), floor - 1, v.range(-1.2, 1.2), -v.range(0.4, 1.4), 28, '#c8a878', 2, 0.05, PK.SQUARE, 0.94);
+    // пот: со второй фазы, на замахе
+    if (this.phase >= 2 && this.windup > 0 && t % 10 === 0) p.parts.spawn(this.cx + this.facing * v.range(-4, 10), this.y - 14, this.facing * v.range(-0.8, 0.8), -1.2, 26, '#9ad8ff', 1, 0.14, PK.SQUARE);
+    // третья фаза: закипел, как чайник — пар из ушей
+    if (this.phase === 3 && this.state !== K.roll && this.state !== K.dazed && t % 7 === 0) {
+      const ex = this.cx - this.facing * 3;
+      p.parts.spawn(ex, this.y - 4, -this.facing * v.range(0.3, 0.8), -v.range(0.5, 1), 34, '#f4f0e8', 2, -0.01, PK.SQUARE, 0.94);
+    }
+  }
+  /** Блик «вот сейчас» перед ударом — на глазу (поза меняет, где голова). */
+  protected override glow(): void {
+    this.cue(this.eyeSx, this.eyeSy);
+  }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const cx = x + this.w / 2;
     const base = y + this.h;
+    const st = this.state;
+    const sT = this.stateT;
+    const ph = this.phase;
+    const dying = this.dyingT > 0;
+    const crook = !this.crookOut(p);
     let pose: KPose = 'stand';
-    if (this.dyingT > 0) pose = this.dyingT > 44 ? 'sit' : 'stand';
-    else if (this.state === K.flop) pose = this.stateT < 34 ? 'squat' : 'air';
-    else if (this.state === K.roll) pose = this.stateT < 36 ? 'squat' : 'ball';
-    else if (this.state === K.dazed) pose = this.fromFlop ? 'flat' : 'sit';
-    else if (this.state === K.bump) pose = this.stateT >= 16 && this.stateT < 30 ? 'bump' : 'squat';
-    else if (this.state === K.crook && this.stateT >= 28 && (this.stateT - 28) % 34 < 12 && (this.stateT - 28) / 34 < this.phase) pose = 'throw';
-    else if (this.state === K.toss && this.stateT >= 24 && (this.stateT - 24) % 26 < 12 && (this.stateT - 24) / 26 < this.phase) pose = 'throw';
-    else if (this.windup > 0) pose = 'squat';
-    const wob = this.dyingT > 0 && this.dyingT <= 44 ? Math.round(Math.sin(this.dyingT * 0.5) * 2) : 0;
-    drawKhurshed(ctx, cx + wob, base, this.facing, pose, this.animT, { white: this.white, crook: !this.crookOut(p), spin: this.spin, dizzy: this.state === K.dazed || this.dyingT > 0 });
-    if (this.dyingT <= 0) this.bang(ctx, Math.round(cx), Math.round(y) - 12);
+    let face: KFace | undefined;
+    let whistle = false;
+    let lamb = false;
+    let cock = false;
+    let wave = 0;
+    let walk = false;
+    if (dying) {
+      pose = this.dyingT > 44 ? 'sit' : 'stand';
+      face = this.dyingT > 44 && this.dyingT < 70 ? 'dizzy' : this.dyingT > 44 ? 'smile' : 'o';
+      if (this.dyingT > 60) wave = this.dyingT;
+    } else if (this.introT > 0) {
+      // гость в кошаре?! — удивился, потом засучил рукава
+      face = this.introT > 80 ? 'o' : 'grit';
+      cock = this.introT < 50;
+    } else if (st === K.flop) pose = sT < 34 ? 'squat' : 'air';
+    else if (st === K.roll) pose = sT < 36 ? 'squat' : 'ball';
+    else if (st === K.dazed) pose = this.fromFlop ? 'flat' : 'sit';
+    else if (st === K.bump) pose = sT >= 16 && sT < 30 ? 'bump' : 'squat';
+    else if (st === K.crook && sT >= 28 && (sT - 28) % 34 < 12 && (sT - 28) / 34 < ph) pose = 'throw';
+    else if (st === K.toss && sT >= 24 && (sT - 24) % 26 < 12 && (sT - 24) / 26 < ph) pose = 'throw';
+    else if (st === K.crook && sT < 28 + (ph - 1) * 34) {
+      cock = true;
+      face = 'grit';
+    } else if (st === K.toss && sT < 24 + (ph - 1) * 26 + 1) {
+      lamb = true;
+      face = 'grit';
+    } else if (st === K.whistle && sT >= 8 && sT < 48) {
+      whistle = true;
+      face = 'puff';
+    } else if (this.windup > 0) pose = 'squat';
+    else if (st === K.idle && this.awake && Math.abs(p.player.cx - this.cx) > 84) walk = true;
+    if (pose === 'throw') face = 'grit';
+    if (st === K.rest && !dying) face = 'bliss';
+    const wob = dying && this.dyingT <= 44 ? Math.round(Math.sin(this.dyingT * 0.5) * 2) : 0;
+    drawKhurshed(ctx, cx + wob, base, this.facing, pose, this.animT, {
+      white: this.white,
+      crook,
+      spin: this.spin,
+      dizzy: !dying && st === K.dazed,
+      face,
+      walk,
+      whistle,
+      lamb,
+      cock,
+      wave,
+      red: ph === 3 && !dying,
+    });
+    penWhite(false);
+    if (whistle && sT >= 18) {
+      // свист: дуги от губ — отара услышит
+      const c = (sT - 18) % 12;
+      ctx.globalAlpha = 1 - c / 12;
+      for (let i = 0; i < 3; i++) {
+        const r = 4 + c * 1.5 + i * 5;
+        for (let a = -0.9; a <= 0.5; a += 0.18) D(Math.round(20 + Math.cos(a) * r), Math.round(-60 + Math.sin(a) * r), '#ffffff');
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (!dying && st === K.dazed) {
+      // звёзды кружат над головой (или над лежачим)
+      const sx = this.fromFlop ? 29 : 4;
+      const sy = this.fromFlop ? -30 : -76;
+      for (let i = 0; i < 4; i++) {
+        const a = this.animT * 0.1 + i * 1.571;
+        star(Math.round(sx + Math.cos(a) * 13), Math.round(sy + Math.sin(a) * 3), i & 1 ? '#fff6dc' : '#ffd46b', Math.sin(a) > 0);
+      }
+    }
+    if (!dying && pose === 'ball') {
+      // клубок: пыльные дуги позади
+      ctx.globalAlpha = 0.5;
+      for (let i = 0; i < 3; i++) {
+        const a = 1.9 + i * 0.5;
+        for (let k = 0; k < 5; k++) D(Math.round(Math.cos(a + k * 0.12) * (25 + i * 3)), Math.round(-22 + Math.sin(a + k * 0.12) * (25 + i * 3)), '#e8d8b0');
+      }
+      ctx.globalAlpha = 1;
+    }
+    this.eyeSx = cx + wob + this.facing * K_EYE[0]!;
+    this.eyeSy = base + K_EYE[1]!;
+    this.mark(x, y);
+    if (!dying) this.bang(ctx, cx, y - 26);
   }
   override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
     if (this.dyingT > 0) return;
     super.renderFx(ctx, p, camX, camY);
     if (this.state === K.flop && this.stateT >= 34) {
-      // тень на земле: сюда он упадёт
+      // тень на земле: сюда он упадёт; ближе к земле — гуще и шире
       const fy = Math.round(p.map.ph - 2 * TILE - camY);
-      const fx = Math.round(this.cx - camX);
+      const fx = this.cx - camX;
       const k = Math.max(0.35, 1 - (p.map.ph - 2 * TILE - (this.y + this.h)) / 130);
-      ctx.fillStyle = rgba('#140a08', 0.45);
-      ctx.fillRect(fx - Math.round(32 * k), fy - 1, Math.round(64 * k), 3);
-      ctx.fillStyle = rgba(this.color, 0.7);
-      for (let i = -4; i <= 4; i++) ctx.fillRect(fx + i * 8 - 1, fy + 3, 3, 1);
+      ctx.fillStyle = '#140a08';
+      ctx.globalAlpha = 0.25 + k * 0.3;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 34 * k, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.7;
+      ctx.fillStyle = this.color;
+      for (let i = -4; i <= 4; i++) ctx.fillRect(Math.round(fx) + i * 8 - 1, fy + 4, 3, 1);
+      ctx.globalAlpha = 1;
     }
   }
 }
@@ -607,11 +1077,14 @@ export class KhurshedNpc extends Npc {
   }
   override update(p: Play): void {
     super.update(p);
-    if (this.t % 26 === 0) p.parts.spawn(this.cx + (p.player.cx < this.cx ? -36 : 36), this.y - 22, p.vrng.range(-0.1, 0.1), -0.35, 50, '#f4ecd8', 1, -0.002, PK.GLOW, 0.98);
+    const f = p.player.cx < this.cx ? -1 : 1;
+    const sip = this.t % 300 > 250;
+    if (this.t % 22 === 0) p.parts.spawn(this.cx + f * (sip ? 18 : 23), this.y + this.h - (sip ? 48 : 36), p.vrng.range(-0.1, 0.1), -0.32, 50, '#f4ecd8', 1, -0.002, PK.GLOW, 0.98);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const face = p.player.cx < this.cx ? -1 : 1;
-    drawKhurshed(ctx, x + this.w / 2, y + this.h, face, 'sit', this.t, { crook: true, tea: true });
+    const t = this.t;
+    drawKhurshed(ctx, x + this.w / 2, y + this.h, face, 'sit', t, { crook: true, tea: true, sip: t % 300 > 250, blink: t % 170 < 6 });
     if (!this.talking && this.near(p)) prompt(p, x + 8, y - 66, this.label);
     else if (!this.talking && this.d.talks.some((tk) => tk.when(p.save) && !p.save.flags['talk:' + tk.id])) {
       const b = Math.round(Math.sin(this.t * 0.1));

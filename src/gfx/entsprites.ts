@@ -13,12 +13,22 @@ function add(name: string, rows: string[], pal: Palette, ax?: number, ay?: numbe
 export function buildEntitySprites(): void {
   const at = getAtlas();
   // монета (вращение — 4 кадра)
-  const coinPal = { y: '#e8b43a', Y: '#fff0a0', o: '#9a6a1a' };
-  add('coin0', grid('.yyy.|yYoyy|yoYoy|yyoyy|.yyy.'.replace(/\|/g, '\n')), coinPal);
-  add('coin1', grid('.yy.|yYoy|yoYy|yyoy|.yy.'.replace(/\|/g, '\n')), coinPal);
-  add('coin2', grid('.y.|yYy|yoy|yYy|.y.'.replace(/\|/g, '\n')), coinPal);
-  add('coin3', grid('y|Y|o|y|y'.replace(/\|/g, '\n')), coinPal);
+  // медный обод, золотое поле, чеканная звёздочка и блик; ребро при повороте светлеет
+  const coinPal = { d: '#a8701a', y: '#f0c040', Y: '#fff0a0', W: '#ffffff', o: '#c07a18' };
+  const coin = (name: string, rows: string): void => add(name, grid(rows.replace(/\|/g, '\n')), coinPal);
+  coin('coin0', '.dddd.|dYYyyd|dYyoyd|dyoooy|dyyoyd|.dddd.');
+  coin('coin1', '.dd.|dYyd|dYod|dooy|dyod|.dd.');
+  coin('coin2', 'dd|Yd|Yd|yo|yd|dd');
+  coin('coin3', 'W|Y|Y|y|y|d');
   at.anim('coin', ['coin0', 'coin1', 'coin2', 'coin3', 'coin2', 'coin1'], 5);
+  // тилля — крупная монета на 5: шире, с гранатовым камешком в чекане
+  const tillaPal = { ...coinPal, r: '#d82a4a', R: '#ff9ab0' };
+  const tilla = (name: string, rows: string): void => add(name, grid(rows.replace(/\|/g, '\n')), tillaPal);
+  tilla('tilla0', '..dddd..|.dYYyyd.|dYWyyyyd|dYyoRoyd|dyyrryod|dyyoooyd|.dyyyyd.|..dddd..');
+  tilla('tilla1', '.dddd.|dYYyyd|dYoRod|dyrryd|dyoood|dyyyyd|dyyyyd|.dddd.');
+  tilla('tilla2', '.dd.|dYyd|dYRd|dyrd|dyod|dyyd|dyyd|.dd.');
+  tilla('tilla3', 'd|W|Y|Y|y|y|y|d');
+  at.anim('tilla', ['tilla0', 'tilla1', 'tilla2', 'tilla3', 'tilla2', 'tilla1'], 5);
 
   // осколок сердца
   add(
@@ -48,22 +58,24 @@ export function buildEntitySprites(): void {
     `),
     { g: '#a8741f', y: '#ffd46b', W: '#fff3c4' },
   );
-  // крюк-точка (светящееся кольцо)
+  // крюк-точка (светящееся кольцо): двойной обод, светлый сверху-слева
   add(
     'anchor',
     grid(`
-      ..cccc..
-      .cWWWWc.
-      cW....Wc
-      cW....Wc
-      cW....Wc
-      cW....Wc
-      .cWWWWc.
-      ..cccc..
+      ...cccc...
+      ..cWWWWc..
+      .cW....Wc.
+      cW..dd..Wc
+      cW.d..d.Wc
+      cW.d..d.wc
+      cW..dd..wc
+      .cW....wc.
+      ..cwwwwc..
+      ...cccc...
     `),
-    { c: '#3fe0d0', W: '#e0fff8' },
-    4,
-    4,
+    { c: '#1f8f96', W: '#e0fff8', w: '#7af0e8', d: '#3fe0d0' },
+    5,
+    5,
   );
   // кристалл
   add(
@@ -130,26 +142,26 @@ export function buildEntitySprites(): void {
     `),
     { o: '#c8a040', R: '#8a2a2a', b: '#3fa8a0', W: '#ffffff', g: '#e8c060', y: '#ffd46b', t: '#f0e0b0' },
   );
-  // святилище способности (пьедестал)
+  // святилище способности: золотое кольцо на резном постаменте с поясом
   add(
     'shrine',
     grid(`
       ...oooooo...
-      ..oyyyyyyo..
+      ..oyyWWyyo..
       .oyy....yyo.
-      .oy......yo.
+      .oW......yo.
       .oy......yo.
       .oyy....yyo.
       ..oyyyyyyo..
       ...oooooo...
       ....sSSs....
-      ...sSSSSs...
-      ..ssSSSSss..
-      .ssssssssss.
-      ssSSSSSSSSss
+      ...sSddSs...
+      ..sSSSSSSs..
+      .gGgGgGgGgg.
+      sSSSSSSSSSds
       ssssssssssss
     `),
-    { o: '#a8741f', y: '#ffd46b', s: '#5a4a6a', S: '#8a7aa0' },
+    { o: '#a8741f', y: '#ffd46b', W: '#fff3c4', s: '#4a3a5a', S: '#8a7aa0', d: '#2a2038', g: '#a8741f', G: '#ffd46b' },
   );
   // огонёк-сфера способности
   add('orb', grid('..ww..|.wWWw.|wWWWWw|wWWWWw|.wWWw.|..ww..'.replace(/\|/g, '\n')), { w: '#ffd46b', W: '#ffffff' }, 3, 3, null);
@@ -165,34 +177,46 @@ export function buildEntitySprites(): void {
   at.anim('shot', ['shot0', 'shot1'], 4);
   add('rock', grid('.rrr.|rRrrr|rrrrd|rrrdd|.ddd.'.replace(/\|/g, '\n')), { r: '#75625c', R: '#a8948a', d: '#3e3438' });
 
-  // механизм: светильник-замок (активируется светом)
+  // механизм: светильник-замок (активируется светом) — бронзовый фонарь на подставке
   add(
     'lamp_off',
     grid(`
-      ..oooo..
-      .o....o.
-      o.dddd.o
-      o.dddd.o
-      .o.dd.o.
-      ..oooo..
-      ...oo...
-      ..oooo..
+      ....hh....
+      ...h..h...
+      ..cccccc..
+      .cCCCCCCc.
+      ..gggggg..
+      ..gkkkkg..
+      ..gkddkg..
+      ..gkddkg..
+      ..gkkkkg..
+      ..gggggg..
+      .cCCCCCCc.
+      ...cCCc...
+      ....cc....
+      ..cccccc..
     `),
-    { o: '#8a6a3a', d: '#2a1e14' },
+    { h: '#6a5030', c: '#6a5030', C: '#9a7a4a', g: '#5a4a32', k: '#140e0a', d: '#2a1e14' },
   );
   add(
     'lamp_on',
     grid(`
-      ..oooo..
-      .oyyyyo.
-      oyWWWWyo
-      oyWWWWyo
-      .oyWWyo.
-      ..oooo..
-      ...oo...
-      ..oooo..
+      ....hh....
+      ...h..h...
+      ..cccccc..
+      .cCCCCCCc.
+      ..gggggg..
+      ..gyyyyg..
+      ..gyWWyg..
+      ..gyWWyg..
+      ..gyyyyg..
+      ..gggggg..
+      .cCCCCCCc.
+      ...cCCc...
+      ....cc....
+      ..cccccc..
     `),
-    { o: '#c8a040', y: '#ffd46b', W: '#ffffff' },
+    { h: '#c8a040', c: '#a8741f', C: '#ffe08a', g: '#c8a040', y: '#ffb84a', W: '#ffffff' },
   );
 
   // чайхана: самовар

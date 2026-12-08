@@ -10,7 +10,7 @@ import { BossBot, RouteBot, stateHash } from './bot';
 import { arenaEntry } from './ui/bossrush';
 import { Beam, BossShot, Bouncer, IcePatch, Phantom } from './game/entities/bosses';
 import { sound } from './audio/sound';
-import { audioLevel, WebAudioSound } from './audio/engine';
+import { audioLevel, renderSong, WebAudioSound } from './audio/engine';
 import { ABILITIES, type Ability } from './game/player';
 import { allRooms, getRoom } from './world/world';
 import { parseRoom } from './world/room';
@@ -137,6 +137,13 @@ export interface DevApi {
   checkUpdate(): Promise<string>;
   updateReady(): boolean;
   audio(): { rms: number; peak: number; state: string };
+  /** Офлайн-рендер трека: уровни и, по запросу, WAV (base64, 16 бит, стерео). */
+  renderMusic(
+    id: string,
+    sec: number,
+    solo?: string[],
+    wav?: boolean,
+  ): Promise<{ rms: number; peak: number; wav?: string }>;
   /** Бот: записать прохождение сценария; replay — воспроизвести записанное. */
   bot(kind: string, maxFrames: number): BotResult;
   /** Прохождение по сюжету одним сохранением: святилища по порядку, стражи ботом, финал и титры. */
@@ -413,6 +420,52 @@ ${e.stack ?? ''}` : String(e);
     },
     audio() {
       return sound instanceof WebAudioSound ? audioLevel(sound) : { rms: 0, peak: 0, state: 'none' };
+    },
+    async renderMusic(id, sec, solo, wav) {
+      const b = await renderSong(id, sec, solo);
+      if (!b) return { rms: 0, peak: 0 };
+      const L = b.getChannelData(0);
+      const R = b.getChannelData(1);
+      let s2 = 0;
+      let pk = 0;
+      for (let i = 0; i < L.length; i++) {
+        s2 += L[i]! * L[i]! + R[i]! * R[i]!;
+        pk = Math.max(pk, Math.abs(L[i]!), Math.abs(R[i]!));
+      }
+      const res: { rms: number; peak: number; wav?: string } = {
+        rms: Math.sqrt(s2 / (2 * L.length)),
+        peak: pk,
+      };
+      if (wav) {
+        const n = L.length;
+        const buf = new DataView(new ArrayBuffer(44 + n * 4));
+        const str = (o: number, t: string): void =>
+          [...t].forEach((ch, i) => buf.setUint8(o + i, ch.charCodeAt(0)));
+        str(0, 'RIFF');
+        buf.setUint32(4, 36 + n * 4, true);
+        str(8, 'WAVEfmt ');
+        buf.setUint32(16, 16, true);
+        buf.setUint16(20, 1, true);
+        buf.setUint16(22, 2, true);
+        buf.setUint32(24, b.sampleRate, true);
+        buf.setUint32(28, b.sampleRate * 4, true);
+        buf.setUint16(32, 4, true);
+        buf.setUint16(34, 16, true);
+        str(36, 'data');
+        buf.setUint32(40, n * 4, true);
+        // как в игре: мягкий лимитер вместо компрессора
+        const lim = (v: number): number => Math.round(Math.tanh(v * 3) * 31000);
+        for (let i = 0; i < n; i++) {
+          buf.setInt16(44 + i * 4, lim(L[i]!), true);
+          buf.setInt16(46 + i * 4, lim(R[i]!), true);
+        }
+        const bytes = new Uint8Array(buf.buffer);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000)
+          bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        res.wav = btoa(bin);
+      }
+      return res;
     },
     async story(slot = 0) {
       const out: StoryStep[] = [];

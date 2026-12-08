@@ -1,8 +1,10 @@
 /** Враги: 19 видов с разным поведением и читаемыми телеграфами атак. */
-import { TILE } from '../../config';
+import { TILE, VIEW_H, VIEW_W } from '../../config';
 import { animFrame, drawFrame, getAtlas, type Frame } from '../../gfx/atlas';
-import { rgba } from '../../gfx/canvas';
 import { PK } from '../../gfx/particles';
+import { cyc, mobKit, type MobKit } from '../../gfx/enemysprites';
+import type { MobFrame } from '../../gfx/mobpaint';
+import { coreOf, drawDizzy, drawFlame, drawSlash, drawStreaks, drawZap, MOB_FX, halo, mixTell, mobDeath, mobGlow, mobHit, mobTell, type MobFx } from '../../gfx/mobfx';
 import { sound } from '../../audio/sound';
 import { T } from '../../engine/tilemap';
 import { Entity, type HitKind } from '../entity';
@@ -36,6 +38,12 @@ export abstract class Enemy extends Entity {
   squash = 0;
   /** Лёгкий: тяжёлый удар подбрасывает. */
   light = false;
+  /** Вид (набор кадров в enemysprites.ts). Пусто — старая отрисовка (стражи). Только картинка. */
+  mobLook = '';
+  private kitC: MobKit | null = null;
+  private zoneId: string;
+  /** Самый длинный замах, замеченный рендером (доля телеграфа). Только картинка. */
+  private wmax = 1;
 
   constructor(p: Play, tx: number, ty: number, w: number, h: number, hp: number) {
     super();
@@ -51,6 +59,34 @@ export abstract class Enemy extends Entity {
     this.homeX = this.x;
     this.homeY = this.y;
     this.z = 0;
+    this.zoneId = p.def.zone;
+  }
+
+  /** Кадры вида (строятся при первом обращении). */
+  get lookKit(): MobKit {
+    return (this.kitC ??= mobKit(this.mobLook, this.zoneId));
+  }
+
+  /** Эффекты вида: цвета крови/искр/осколков. */
+  get lookFx(): MobFx | null {
+    return this.mobLook ? (MOB_FX[this.mobLook] ?? null) : null;
+  }
+
+  /** Поза «получил удар»: после белой вспышки, пока оглушён. */
+  get hurtPose(): boolean {
+    return this.stun > 0 && this.flashT <= 3 && this.vx !== 0;
+  }
+
+  /** Текущий кадр вида (переопределяют виды). */
+  pose(): MobFrame {
+    return Object.values(this.lookKit.f)[0]![0]!;
+  }
+
+  /** Доля телеграфа 0..1 (0 — замах только начался). */
+  tellK(): number {
+    if (this.windup <= 0) return 0;
+    if (this.windup > this.wmax) this.wmax = this.windup;
+    return 1 - this.windup / this.wmax;
   }
 
   setState(s: number): void {
@@ -75,6 +111,8 @@ export abstract class Enemy extends Entity {
     this.hp -= dmg;
     this.flashT = 6;
     this.squash = 1;
+    const fx = this.lookFx;
+    if (fx) mobHit(p, fx, this.cx, this.cy, dir, dmg >= 3);
     if (!this.flies || kind !== 'pogo') this.vx = dir * 2.2;
     if (this.flies) this.vy = kind === 'pogo' ? 2 : -0.5;
     this.stun = Math.max(this.stun, 8);
@@ -92,9 +130,13 @@ export abstract class Enemy extends Entity {
 
   die(p: Play): void {
     this.dead = true;
-    if (this.anim) p.corpse(this.frame(), this.cx, this.y + this.h, this.facing > 0, Math.sign(this.vx));
-    p.parts.burst(this.cx, this.cy, 18, '#140a22', 2.5, p.rng, 30, 0.02, 2);
-    p.parts.burst(this.cx, this.cy, 10, '#ff3d8b', 2, p.rng, 24, 0, 1, PK.GLOW);
+    const fx = this.lookFx;
+    if (fx) p.corpse(this.frame(), this.cx, this.y + this.h, this.facing < 0, Math.sign(this.vx), fx.smoke);
+    else if (this.anim) p.corpse(this.frame(), this.cx, this.y + this.h, this.facing > 0, Math.sign(this.vx));
+    // число и порядок вызовов p.rng не меняются: от вида зависят только цвета
+    p.parts.burst(this.cx, this.cy, 18, fx ? fx.dark : '#140a22', 2.5, p.rng, 30, 0.02, 2);
+    p.parts.burst(this.cx, this.cy, 10, fx ? coreOf(fx) : '#ff3d8b', 2, p.rng, 24, 0, 1, PK.GLOW);
+    if (fx) mobDeath(p, fx, this.cx, this.cy, this.w, this.h, Math.sign(this.vx));
     dropCoins(p, this.cx, this.cy, Math.ceil(this.coins * (amuletOn(p, 'purse') ? 1.5 : 1)));
     p.gainLight(0.25);
     p.questKill();
@@ -186,12 +228,17 @@ export abstract class Enemy extends Entity {
   }
 
   frame(): Frame {
+    if (this.mobLook) return this.pose();
     const at = getAtlas();
     const a = at.anims.get(this.anim);
     return a ? animFrame(a, this.animT) : at.get(this.anim);
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.mobLook) {
+      if (!this.offscreen(x, y)) this.renderMob(ctx, p, x, y);
+      return;
+    }
     if (this.hidden && !this.isLit(p)) {
       this.renderEyes(ctx, x, y);
       return;
@@ -208,6 +255,111 @@ export abstract class Enemy extends Entity {
       ctx.fillRect(x + this.w / 2 - 1, y - 8, 2, 4);
       ctx.fillRect(x + this.w / 2 - 1, y - 3, 2, 1);
     }
+  }
+
+  /** Вне экрана (с запасом на размах, след и ореол) — не рисуем. */
+  protected offscreen(x: number, y: number): boolean {
+    return x + this.w < -56 || x > VIEW_W + 56 || y + this.h < -24 || y > VIEW_H + 72;
+  }
+
+  /** Белая вспышка: удар (6 кадров) и мигание замаха. */
+  protected get mobWhite(): boolean {
+    return this.flashT > 2 || (this.windup > 0 && this.windup % 8 < 2);
+  }
+
+  /** Тень у ног (только для наземных). */
+  protected contactShadow(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    if (this.flies) return;
+    const r = this.w * 0.62;
+    ctx.fillStyle = 'rgba(4,2,10,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(x + this.w / 2, y + this.h - 0.5, r, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /** Отрисовка вида: кадр по позе, сквош от удара, дрожь замаха. */
+  protected renderMob(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.hidden && !this.isLit(p)) return;
+    this.contactShadow(ctx, x, y);
+    const f = this.frame();
+    const k = this.squash;
+    const puff = this.windup > 0 ? 0.03 + 0.03 * Math.sin(this.windup * 0.8) : 0;
+    const ox = this.windup > 0 ? (this.windup % 4 < 2 ? 0.5 : -0.5) : 0;
+    if (this.trailing()) {
+      // рывок: два тающих отпечатка позади
+      for (let i = 2; i >= 1; i--) {
+        ctx.globalAlpha = 0.34 - i * 0.12;
+        drawFrame(ctx, f, x + this.w / 2 - this.vx * i * 2.4, y + this.h - this.vy * i * 2.4, this.facing < 0, false);
+      }
+      ctx.globalAlpha = 1;
+    }
+    drawFrame(ctx, f, x + this.w / 2 + ox, y + this.h, this.facing < 0, this.mobWhite, 1 + k * 0.28 + puff, 1 - k * 0.24 + puff);
+  }
+
+  /** Сейчас рывок/бросок — рисовать след. */
+  protected trailing(): boolean {
+    return false;
+  }
+
+  /**
+   * Проход свечения — после света, поверх темноты: глаза и ядра, контровой свет, вспышка удара,
+   * телеграф атаки. Вызывается из Play.render.
+   */
+  renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (!this.mobLook || this.dead || this.offscreen(x, y)) return;
+    const f = this.frame() as MobFrame;
+    const kit = this.lookKit;
+    const k = this.squash;
+    const puff = this.windup > 0 ? 0.03 + 0.03 * Math.sin(this.windup * 0.8) : 0;
+    const sx = 1 + k * 0.28 + puff;
+    const sy = 1 - k * 0.24 + puff;
+    const ox = this.windup > 0 ? (this.windup % 4 < 2 ? 0.5 : -0.5) : 0;
+    const axp = x + this.w / 2 + ox;
+    const ayp = y + this.h;
+    const flip = this.facing < 0;
+    const hidden = this.hidden && !this.isLit(p);
+    const tell = this.tellK();
+    const dark = p.lightLayer.darkness;
+    if (!hidden && !this.mobWhite && p.map.at(this.cx, this.cy) === T.WATER) {
+      // под водой: тело просвечивает сквозь толщу, а не тонет в её цвете
+      ctx.globalAlpha = 0.55 - dark * 0.3;
+      drawFrame(ctx, f, axp, ayp, flip, false, sx, sy);
+      ctx.globalAlpha = 1;
+    }
+    if (!hidden) {
+      if (this.mobWhite) {
+        // вспышка удара видна и в темноте
+        ctx.globalAlpha = 0.25 + dark * 0.5;
+        drawFrame(ctx, f, axp, ayp, flip, true, sx, sy);
+        ctx.globalAlpha = 1;
+      } else if (f.glow) {
+        // в темноте контур и глаза горят в полную силу, на свету — мягче
+        ctx.globalAlpha = 0.55 + dark * 0.45;
+        drawFrame(ctx, f.glow, axp, ayp, flip, false, sx, sy);
+        ctx.globalAlpha = 1;
+      }
+    }
+    if (f.eye) {
+      const ex = axp + (flip ? -f.eye[0] : f.eye[0]) * sx;
+      const ey = ayp + f.eye[1] * sy;
+      if (hidden) {
+        // засадник в темноте: одни глаза
+        ctx.fillStyle = this.windup > 0 ? '#ff3d8b' : kit.eye;
+        ctx.fillRect(Math.round(ex) - 3, Math.round(ey), 2, 1);
+        ctx.fillRect(Math.round(ex) + 1, Math.round(ey), 2, 1);
+      }
+      halo(this.windup > 0 ? mixTell(kit.eye, tell) : kit.eye, ex, ey, 5 + dark * 6 + tell * 8, Math.min(1, 0.3 + dark * 0.6 + tell * 0.5));
+    }
+    if (this.windup > 0) mobTell(ctx, axp, Math.min(y, ayp - f.ay * sy) - 3, this.windup, tell);
+  }
+
+  /** Глаза и ядра чуть светят в тёмных комнатах; к удару — ярче. */
+  override lights(p: Play): void {
+    if (!this.mobLook || p.lightLayer.darkness < 0.3 || (this.hidden && !this.isLit(p))) return;
+    const f = this.frame() as MobFrame;
+    if (!f.eye) return;
+    const t = this.tellK();
+    p.lightLayer.add(this.cx + (this.facing < 0 ? -f.eye[0] : f.eye[0]), this.y + this.h + f.eye[1], 18 + t * 22, this.lookKit.eye, 0);
   }
 
   renderEyes(ctx: CanvasRenderingContext2D, x: number, y: number): void {
@@ -236,7 +388,12 @@ export class Crawler extends Enemy {
     super(p, tx, ty, 14, 9, 3);
     this.light = true;
     this.anim = 'crawler';
+    this.mobLook = 'crawler';
     this.coins = 2;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    return this.hurtPose ? f['hurt']![0]! : cyc(f['walk']!, this.animT, 5);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -254,10 +411,21 @@ export class Drone extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 9, 2);
     this.anim = 'drone';
+    this.mobLook = 'drone';
     this.flies = true;
     this.touchDamage = 1;
     this.y -= 4;
     this.homeY = this.y;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return cyc(f['wind']!, this.animT, 3);
+    if (this.state === 2) return cyc(f['dive']!, this.animT, 3);
+    return cyc(f['hover']!, this.animT, 3);
+  }
+  protected override trailing(): boolean {
+    return this.state === 2;
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -306,7 +474,15 @@ export class Spitter extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 10, 11, 3);
     this.anim = 'spitter0';
+    this.mobLook = 'spitter';
     this.y -= 2;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['wind']![this.windup > 16 ? 0 : 1]!;
+    if (this.stateT < 10) return f['recoil']![0]!;
+    return cyc(f['idle']!, this.animT, 10);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -332,7 +508,15 @@ export class Hopper extends Enemy {
     super(p, tx, ty, 13, 8, 4);
     this.light = true;
     this.anim = 'hopper0';
+    this.mobLook = 'hopper';
     this.coins = 4;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['crouch']![0]!;
+    if (this.state === 2) return this.vy < 0 ? f['rise']![0]! : f['fall']![0]!;
+    return cyc(f['idle']!, this.animT, 12);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -370,9 +554,17 @@ export class Bat extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 6, 2);
     this.anim = 'bat_hang';
+    this.mobLook = 'bat';
     this.flies = true;
     this.y = ty * TILE;
     this.homeY = this.y;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.state === 0) return cyc(f['hang']!, this.animT, 40);
+    if (this.state === 1) return f['wake']![this.stateT < 10 ? 0 : 1]!;
+    if (this.hurtPose) return f['hurt']![0]!;
+    return cyc(f['fly']!, this.animT, 4);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -411,12 +603,20 @@ export class ShieldBearer extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 18, 5);
     this.anim = 'shield';
+    this.mobLook = 'shield';
     this.coins = 6;
   }
   override shielded(dir: number, kind: HitKind): boolean {
     if (kind === 'pogo' || kind === 'light') return false;
     // удар спереди: направление удара противоположно взгляду
     return this.state !== 2 && dir === -this.facing;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['wind']![0]!;
+    if (this.state === 2) return f['thrust']![0]!;
+    return cyc(f['walk']!, this.animT, 9);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -452,12 +652,23 @@ export class Fish extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 14, 7, 3);
     this.anim = 'fish';
+    this.mobLook = 'fish';
     this.flies = true;
     this.y = ty * TILE + 4;
     this.homeY = this.y;
   }
   inWater(p: Play, x: number, y: number): boolean {
     return p.map.at(x, y) === T.WATER;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['wind']![this.windup > 11 ? 0 : 1]!;
+    if (this.state === 2) return cyc(f['lunge']!, this.animT, 3);
+    return cyc(f['swim']!, this.animT, 7);
+  }
+  protected override trailing(): boolean {
+    return this.state === 2;
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -494,8 +705,15 @@ export class Jelly extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 9, 3);
     this.anim = 'jelly';
+    this.mobLook = 'jelly';
     this.flies = true;
     this.homeY = this.y;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1 || this.state === 2) return cyc(f['charge']!, this.animT, 3);
+    return cyc(f['pulse']!, this.animT, 8);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -519,14 +737,27 @@ export class Jelly extends Enemy {
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, this.state === 2 ? 60 : 30, '#5ef0e0', this.state === 2 ? 0.7 : 0.3);
   }
-  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    super.render(ctx, p, x, y);
-    if (this.state === 2) {
-      ctx.strokeStyle = rgba('#9ae8ff', 0.6);
-      ctx.beginPath();
-      ctx.arc(x + this.w / 2, y + this.h / 2, 28, 0, Math.PI * 2);
-      ctx.stroke();
+  override renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    // светящиеся щупальца колышутся под куполом
+    const bx = x + this.w / 2;
+    const by = y + this.h - 3;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = this.flashT > 2 ? '#ffffff' : '#7ad8ec';
+    ctx.lineWidth = 0.7;
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const tx = bx + (i - 1.5) * 3.2;
+      ctx.moveTo(tx, by);
+      for (let k = 1; k <= 5; k++) ctx.lineTo(tx + Math.sin(this.t * 0.09 + i * 1.7 + k * 0.8) * (0.6 + k * 0.45), by + k * 3);
     }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    super.renderEmit(ctx, p, x, y);
+    // замах: искры у купола; удар — разряд по кольцу
+    if (this.state === 1 && this.stateT % 6 < 3) drawZap(ctx, bx, y + this.h / 2, 9, this.t, 0.5 * this.tellK());
+    if (this.state === 2) drawZap(ctx, bx, y + this.h / 2, 28, this.t, 1);
   }
 }
 
@@ -536,10 +767,21 @@ export class Crab extends Enemy {
     super(p, tx, ty, 16, 9, 5);
     this.light = true;
     this.anim = 'crab';
+    this.mobLook = 'crab';
     this.coins = 5;
   }
   override shielded(dir: number, kind: HitKind): boolean {
     return kind === 'melee' && this.state !== 2 && dir === -this.facing;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['wind']![0]!;
+    if (this.state === 2) return cyc(f['dash']!, this.animT, 3);
+    return cyc(f['walk']!, this.animT, 7);
+  }
+  protected override trailing(): boolean {
+    return this.state === 2;
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -569,7 +811,16 @@ export class Guardian extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 14, 13, 6);
     this.anim = 'guardian';
+    this.mobLook = 'guardian';
     this.coins = 8;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['wind']![0]!;
+    if (this.state === 2) return cyc(f['ram']!, this.animT, 4);
+    if (this.state === 3) return f['stun']![0]!;
+    return cyc(f['walk']!, this.animT, 9);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -602,12 +853,12 @@ export class Guardian extends Enemy {
     this.gravity(p);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.state === 2) drawStreaks(ctx, this.facing > 0 ? x : x + this.w, y, this.h, this.facing, this.t, '#e0a85a');
     super.render(ctx, p, x, y);
-    if (this.state === 3 && this.stateT % 20 < 10) {
-      ctx.fillStyle = '#ffd27a';
-      ctx.fillRect(x + 3, y - 6, 2, 2);
-      ctx.fillRect(x + 9, y - 8, 2, 2);
-    }
+  }
+  override renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    super.renderEmit(ctx, p, x, y);
+    if (this.state === 3) drawDizzy(ctx, x + this.w / 2, y - 4, this.stateT);
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.y + 3, 26, '#3fe0d0', this.state === 1 ? 0.8 : 0.25);
@@ -619,8 +870,18 @@ export class Turret extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 9, 4);
     this.anim = 'turret';
+    this.mobLook = 'turret';
     this.coins = 4;
     this.touchDamage = 1;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    return this.state === 1 ? f['hot']![0]! : f['idle']![0]!;
+  }
+  override renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    super.renderEmit(ctx, p, x, y);
+    drawFlame(ctx, x + this.w / 2, y + this.h - 12, this.state === 1 ? this.tellK() : 0, this.t);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -658,9 +919,13 @@ export class Gnat extends Enemy {
     this.x = x;
     this.y = y;
     this.anim = 'gnat';
+    this.mobLook = 'gnat';
     this.flies = true;
     this.coins = 1;
     this.ang = (i / 6) * Math.PI * 2;
+  }
+  override pose(): MobFrame {
+    return cyc(this.lookKit.f['fly']!, this.animT, 2);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -672,7 +937,14 @@ export class Gnat extends Enemy {
     this.y += (ty - this.y) * 0.2;
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 12, '#ffcf5a', 0.35);
+    p.lightLayer.add(this.cx, this.cy, 10, '#ffcf5a', 0.16);
+  }
+  /** Мошка — светлячок: своё светящееся брюшко и маленький ровный ореол (в стае их много, ореолы не копятся в белое пятно). */
+  override renderEmit(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if (this.dead || this.offscreen(x, y)) return;
+    const f = this.frame() as MobFrame;
+    if (f.glow) drawFrame(ctx, f.glow, x + this.w / 2, y + this.h, this.facing < 0, this.flashT > 2);
+    halo('#ffcf5a', x + this.w / 2, y + this.h / 2, 5, 0.3);
   }
 }
 
@@ -698,7 +970,39 @@ export class Swarm extends Enemy {
     }
     if (!p.ents.some((e) => e instanceof Gnat && e.swarm === this && !e.dead)) this.dead = true;
   }
-  override render(): void {}
+  /** Вся стая светит одним мягким пятном (а не шестью яркими, которые слипаются в белое). */
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 28, '#ffcf5a', this.angry ? 0.3 : 0.2);
+  }
+  /** Облачко пыли и мелкой мошкары вокруг стаи (только картинка, без случайных чисел). */
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.offscreen(x, y)) return;
+    const cx = x + this.w / 2;
+    const cy = y + this.h / 2;
+    ctx.globalAlpha = this.angry ? 0.3 : 0.2;
+    mobGlow(ctx, '#b8a070', cx, cy, 24);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#2a2018';
+    const t = p.time;
+    for (let k = 0; k < 10; k++) {
+      const a = t * (0.05 + (k % 3) * 0.02) * (this.angry ? 1.6 : 1) + k * 2.4;
+      const r = 5 + ((k * 37) % 13);
+      ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a * 1.3) * r * 0.6), 1, 1);
+    }
+  }
+  override renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.dead || this.offscreen(x, y)) return;
+    const cx = x + this.w / 2;
+    const cy = y + this.h / 2;
+    halo('#ffcf5a', cx, cy, 22, (this.angry ? 0.2 : 0.1) + p.lightLayer.darkness * 0.1);
+    ctx.fillStyle = '#ffe08a';
+    const t = p.time;
+    for (let k = 0; k < 10; k += 2) {
+      const a = t * (0.05 + (k % 3) * 0.02) * (this.angry ? 1.6 : 1) + k * 2.4;
+      const r = 5 + ((k * 37) % 13);
+      if ((t + k * 7) % 40 < 26) ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a * 1.3) * r * 0.6), 1, 1);
+    }
+  }
 }
 
 // 13. Засадник: невидим в темноте, выдают только глаза. Боится яркого света.
@@ -707,8 +1011,20 @@ export class Lurker extends Enemy {
     super(p, tx, ty, 16, 9, 4);
     this.light = true;
     this.anim = 'lurker';
+    this.mobLook = 'lurker';
     this.hidden = true;
     this.coins = 6;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['crouch']![0]!;
+    if (this.state === 2) return this.vx !== 0 ? f['pounce']![0]! : f['crouch']![0]!;
+    if (Math.abs(this.x - this.px) > 0.3) return cyc(f['run']!, this.animT, 4);
+    return cyc(f['idle']!, this.animT, 24);
+  }
+  protected override trailing(): boolean {
+    return this.state === 2 && this.vx !== 0;
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -747,7 +1063,14 @@ export class CrystalBug extends Enemy {
     super(p, tx, ty, 13, 7, 3);
     this.light = true;
     this.anim = 'cbug';
+    this.mobLook = 'cbug';
     this.coins = 4;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['wind']![0]!;
+    return cyc(f['walk']!, this.animT, 7);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -760,7 +1083,7 @@ export class CrystalBug extends Enemy {
         this.facing = p.player.cx > this.cx ? 1 : -1;
       }
     } else if (this.state === 1 && this.stateT >= 30) {
-      for (let i = -1; i <= 1; i++) this.shoot(p, 2.4, i * 0.3, 0, '#c0a8ff');
+      for (let i = -1; i <= 1; i++) this.shoot(p, 2.4, i * 0.3, 0, '#7ff0e0');
       this.setState(0);
     }
     this.gravity(p);
@@ -775,8 +1098,25 @@ export class Wisp extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 6, 6, 2);
     this.anim = 'wisp';
+    this.mobLook = 'wisp';
     this.flies = true;
     this.coins = 2;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    return this.hurtPose ? f['hurt']![0]! : cyc(f['fly']!, this.animT, 6);
+  }
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    // дымный хвост против движения
+    ctx.fillStyle = '#1e1232';
+    for (let i = 3; i >= 1; i--) {
+      ctx.globalAlpha = 0.5 - i * 0.12;
+      ctx.beginPath();
+      ctx.arc(x + this.w / 2 - this.vx * i * 4, y + this.h / 2 - this.vy * i * 4 + 1, 3.2 - i * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    super.render(ctx, p, x, y);
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -803,7 +1143,19 @@ export class Wolf extends Enemy {
     super(p, tx, ty, 18, 9, 5);
     this.light = true;
     this.anim = 'wolf';
+    this.mobLook = 'wolf';
     this.coins = 6;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['crouch']![0]!;
+    if (this.state === 2) return f['leap']![0]!;
+    if (Math.abs(this.x - this.px) > 0.3) return cyc(f['run']!, this.animT, 4);
+    return f['stand']![0]!;
+  }
+  protected override trailing(): boolean {
+    return this.state === 2 && this.vx !== 0;
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -845,9 +1197,20 @@ export class Eagle extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 18, 7, 3);
     this.anim = 'eagle';
+    this.mobLook = 'eagle';
     this.flies = true;
     this.coins = 4;
     this.homeY = this.y;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return cyc(f['wind']!, this.animT, 6);
+    if (this.state === 2) return f['dive']![0]!;
+    return cyc(f['fly']!, this.animT, 6);
+  }
+  protected override trailing(): boolean {
+    return this.state === 2;
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -884,8 +1247,18 @@ export class Golem extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 20, 26, 26);
     this.anim = 'golem';
+    this.mobLook = 'golem';
     this.coins = 30;
     this.touchDamage = 1;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['raise']![0]!;
+    if (this.state === 3) return f['throw']![0]!;
+    if (this.state === 2) return f['slam']![0]!;
+    if (Math.abs(this.x - this.px) > 0.2) return cyc(f['walk']!, this.animT, 10);
+    return f['walk']![0]!;
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
@@ -932,10 +1305,22 @@ export class Knight extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 15, 9);
     this.anim = 'knight';
+    this.mobLook = 'knight';
     this.coins = 12;
   }
   override shielded(dir: number, kind: HitKind): boolean {
     return kind === 'melee' && this.state === 0 && dir === -this.facing && this.stateT % 120 < 80;
+  }
+  override pose(): MobFrame {
+    const f = this.lookKit.f;
+    if (this.hurtPose) return f['hurt']![0]!;
+    if (this.state === 1) return f['wind']![0]!;
+    if (this.state === 2) return f['slash']![0]!;
+    return cyc(this.stateT % 120 < 80 ? f['guard']! : f['walk']!, this.animT, 8);
+  }
+  override renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    super.renderEmit(ctx, p, x, y);
+    if (this.state === 2 && this.stateT < 12) drawSlash(ctx, x + this.w / 2 + this.facing * 4, y + 7, this.facing, this.stateT / 12, '#ff6a3a');
   }
   override update(p: Play): void {
     if (!this.base(p)) return;

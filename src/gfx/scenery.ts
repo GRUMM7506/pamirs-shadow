@@ -48,14 +48,31 @@ function clump(c: C2, cx: number, cy: number, rad: number, leaf: [string, string
   const r2 = rad * rad;
   cx = Math.round(cx);
   cy = Math.round(cy);
-  for (let y = -rad - 1; y <= rad + 1; y++)
+  // пиксели одного цвета подряд — одним прямоугольником: по точке на fillRect крона дерева стоила миллисекунды
+  let run = -1;
+  let runX = 0;
+  const flush = (y: number, x: number): void => {
+    if (run < 0) return;
+    c.fillStyle = leaf[run]!;
+    c.fillRect(cx + runX, cy + y, x - runX, 1);
+    run = -1;
+  };
+  for (let y = -rad - 1; y <= rad + 1; y++) {
     for (let x = -rad - 1; x <= rad + 1; x++) {
       const n0 = r(i * 13 + x * 7 + y * 3);
-      if (x * x + y * y * 1.25 > r2 + (n0 - 0.5) * rad * 2.2) continue;
-      const n = (-0.55 * x - 0.83 * y) / rad + (n0 - 0.5) * 0.55;
-      c.fillStyle = n > 0.4 ? leaf[0] : n < -0.3 ? leaf[2] : leaf[1];
-      c.fillRect(cx + x, cy + y, 1, 1);
+      let col = -1;
+      if (x * x + y * y * 1.25 <= r2 + (n0 - 0.5) * rad * 2.2) {
+        const n = (-0.55 * x - 0.83 * y) / rad + (n0 - 0.5) * 0.55;
+        col = n > 0.4 ? 0 : n < -0.3 ? 2 : 1;
+      }
+      if (col !== run) {
+        flush(y, x);
+        run = col;
+        runX = x;
+      }
     }
+    flush(y, rad + 2);
+  }
 }
 
 function poplar(h: number, leaf: [string, string, string]): Stamp {
@@ -807,6 +824,439 @@ function threads(h: number, color: string): Stamp {
   };
 }
 
+// ───────────── новые предметы среднего плана ─────────────
+
+/** Мазар: горка камней, шест с рогами архара и лоскутами — святое место у дороги. */
+function mazar(stone: [string, string, string], snow: string | null): Stamp {
+  return {
+    h: 44,
+    hw: 13,
+    draw(c, r) {
+      for (let k = 0; k < 9; k++) {
+        const w = 12 - k * 0.9 + (r(k) - 0.5) * 2;
+        row(c, -9 + k, -w, w, stone[1], k < 2 && snow ? snow : stone[0], stone[2], r, k);
+      }
+      for (let i = 0; i < 6; i++) R(c, -10 + i * 4 + Math.floor(r(i + 9) * 2), -4 - Math.floor(r(i + 20) * 3), 2, 1, stone[2]);
+      R(c, -1, -40, 2, 32, '#5a4030');
+      R(c, 0, -40, 1, 32, '#2e2018');
+      // рога: две спирали наружу
+      for (const dir of [-1, 1]) {
+        for (let t = 0; t <= 22; t++) {
+          const a = Math.PI * 0.5 - t * 0.2;
+          const rr = 1.5 + t * 0.26;
+          const x = dir * (2 + Math.cos(a) * rr + t * 0.12);
+          const y = -38 - Math.sin(a) * rr * 0.9;
+          R(c, x, y, t < 12 ? 2 : 1, t < 8 ? 2 : 1, t % 3 === 0 ? '#a89878' : '#e8dcc0');
+        }
+      }
+      // лоскуты на шесте
+      const cloth = ['#d83a3a', '#f4ecd8', '#3a6ac8', '#e8c040'];
+      for (let i = 0; i < 4; i++) {
+        const y = -32 + i * 5;
+        const len = 3 + Math.floor(r(i + 40) * 3);
+        R(c, 1, y, len, 1, cloth[i]!);
+        R(c, 1 + len - 1, y + 1, 1, 2, cloth[i]!);
+      }
+    },
+  };
+}
+
+/** Каменный дом с плоской крышей: торчат балки, в окошке свет. */
+function stoneHut(stone: [string, string, string], roof: string): Stamp {
+  return {
+    h: 30,
+    hw: 22,
+    draw(c, r, glow) {
+      for (let y = -20; y < 0; y++) {
+        const course = Math.floor((y + 20) / 4);
+        for (let x = -18; x < 18; x += 1) {
+          const bx = Math.floor((x + 18 + (course & 1) * 3) / 6);
+          const seam = (y + 20) % 4 === 0 || (x + 18 + (course & 1) * 3) % 6 === 0;
+          R(c, x, y, 1, 1, seam ? stone[2] : r(bx * 7 + course * 13) > 0.5 ? stone[1] : x < -12 ? stone[0] : stone[1]);
+        }
+      }
+      R(c, 14, -20, 4, 20, stone[2]);
+      // крыша-настил с глиной и балками
+      R(c, -21, -23, 42, 3, '#5a4030');
+      R(c, -21, -23, 42, 1, '#8a6a48');
+      for (let x = -20; x < 21; x += 5) R(c, x, -20, 2, 1, '#3a2818');
+      R(c, -19, -26, 38, 3, roof);
+      R(c, -17, -27, 30, 1, roof);
+      // дверь и окно
+      R(c, -12, -12, 7, 12, '#2a1c14');
+      R(c, -12, -13, 7, 1, '#5a4030');
+      R(c, 4, -14, 6, 5, '#1a120c');
+      glow(7, -12, 34, '#ffb060', 0.4, 0.2);
+    },
+    lit(c) {
+      R(c, 5, -13, 4, 3, '#ffb060');
+      R(c, 5, -13, 2, 1, '#ffe0a0');
+    },
+  };
+}
+
+/** Согдийский алтарь огня: ступенчатый постамент и чаша с пламенем. */
+function fireAltar(stone: [string, string, string]): Stamp {
+  return {
+    h: 36,
+    hw: 10,
+    draw(c, _r, glow) {
+      R(c, -10, -5, 20, 5, stone[1]);
+      R(c, -10, -5, 20, 1, stone[0]);
+      R(c, -7, -9, 14, 4, stone[1]);
+      R(c, -7, -9, 14, 1, stone[0]);
+      R(c, -4, -22, 8, 13, stone[1]);
+      R(c, -4, -22, 2, 13, stone[0]);
+      R(c, 2, -22, 2, 13, stone[2]);
+      // резьба: ромбы
+      for (let y = -19; y < -11; y += 4) {
+        R(c, -1, y, 2, 1, stone[2]);
+        R(c, -2, y + 1, 4, 1, stone[2]);
+        R(c, -1, y + 2, 2, 1, stone[2]);
+      }
+      R(c, -8, -26, 16, 4, stone[1]);
+      R(c, -8, -26, 16, 1, stone[0]);
+      R(c, -7, -23, 14, 1, stone[2]);
+      R(c, 7, -9, 3, 4, stone[2]);
+      R(c, 4, -26, 4, 4, stone[2]);
+      glow(0, -30, 64, '#ff9a3a', 0.6, 0.45);
+    },
+    lit(c) {
+      R(c, -6, -28, 12, 2, '#ff6a1a');
+      R(c, -5, -30, 10, 2, '#ff8a2a');
+      R(c, -3, -33, 6, 3, '#ffb040');
+      R(c, -1, -36, 3, 3, '#ffe890');
+      R(c, 3, -32, 1, 2, '#ffc040');
+      R(c, -5, -31, 1, 1, '#ffc040');
+    },
+  };
+}
+
+/** Механизм: бронзовая шестерня в каменной раме, ось и противовес на цепи. */
+function cogwheel(stone: [string, string, string]): Stamp {
+  return {
+    h: 40,
+    hw: 17,
+    draw(c) {
+      // рама
+      R(c, -16, -36, 4, 36, stone[1]);
+      R(c, -16, -36, 1, 36, stone[0]);
+      R(c, 12, -36, 4, 36, stone[1]);
+      R(c, 15, -36, 1, 36, stone[2]);
+      R(c, -17, -38, 34, 3, stone[1]);
+      R(c, -17, -38, 34, 1, stone[0]);
+      // шестерня
+      const cx = 0;
+      const cy = -20;
+      for (let y = -13; y <= 13; y++)
+        for (let x = -13; x <= 13; x++) {
+          const d = Math.sqrt(x * x + y * y);
+          const a = Math.atan2(y, x);
+          const tooth = Math.cos(a * 10) > 0.3;
+          if (d > (tooth ? 12.5 : 10.5)) continue;
+          if (d < 3) {
+            R(c, cx + x, cy + y, 1, 1, d < 1.5 ? '#2a1808' : '#6a4418');
+            continue;
+          }
+          // спицы
+          const spoke = Math.abs(Math.sin(a * 3)) < 0.22 && d < 9;
+          if (d > 4.5 && d < 8.5 && !spoke) {
+            R(c, cx + x, cy + y, 1, 1, '#1e1208');
+            continue;
+          }
+          const lightK = (-x - y) / (d + 0.01);
+          R(c, cx + x, cy + y, 1, 1, lightK > 0.5 ? '#e8b85a' : lightK < -0.4 ? '#7a5020' : '#b8843a');
+        }
+      // противовес на цепи
+      for (let y = -34; y < -12; y += 2) R(c, 10, y, 1, 1, '#4a3a2a');
+      R(c, 8, -12, 5, 6, '#4a3a2a');
+      R(c, 8, -12, 5, 1, '#7a6a4a');
+    },
+  };
+}
+
+/** Обломок согдийской стены: ниша и резной пояс, верх обрушен. */
+function wallRuin(stone: [string, string, string]): Stamp {
+  return {
+    h: 46,
+    hw: 20,
+    draw(c, r) {
+      for (let y = -44; y < 0; y++) {
+        const cut = -44 + Math.floor(Math.abs(Math.sin(y * 0.3)) * 3);
+        for (let x = -20; x < 20; x++) {
+          const top = -44 + Math.floor((r(x + 100) * 0.6 + (x > 4 ? (x - 4) * 0.9 : 0)) * 1.2);
+          if (y < top || y < cut - 50) continue;
+          const course = Math.floor((y + 44) / 6);
+          const seam = (y + 44) % 6 === 5 || (x + 20 + (course & 1) * 5) % 10 === 9;
+          R(c, x, y, 1, 1, seam ? stone[2] : x < -17 ? stone[0] : x > 16 ? stone[2] : stone[1]);
+        }
+      }
+      // ниша со стрельчатым верхом
+      for (let i = 0; i < 20; i++) {
+        const half = i < 6 ? Math.round(Math.sqrt(Math.max(0, 36 - (6 - i) * (6 - i)))) : 6;
+        R(c, -12 - half + 6, -30 + i, half * 2, 1, stone[2]);
+      }
+      // пояс-жемчужник
+      R(c, -20, -12, 40, 1, stone[0]);
+      for (let x = -19; x < 20; x += 4) R(c, x, -10, 2, 2, stone[0]);
+      R(c, -20, -8, 40, 1, stone[2]);
+    },
+  };
+}
+
+/** Жеода: расколотый камень, внутри кристаллы светятся. */
+function geode(col: [string, string, string], glowCol: string): Stamp {
+  return {
+    h: 22,
+    hw: 14,
+    draw(c, r, glow) {
+      for (let k = 0; k < 20; k++) {
+        const t = (k + 1) / 20;
+        const w = 13 * Math.sqrt(1 - Math.pow(1 - t, 2)) + (r(k) - 0.5) * 1.5;
+        row(c, -20 + k, -w, w, '#28204c', '#3d3272', '#17132e', r, k);
+      }
+      glow(0, -10, 40, glowCol, 0.45, 0.15);
+      this.lit!(c, r);
+    },
+    lit(c, r) {
+      // полость: тёмный край и щётка кристаллов
+      for (let k = 0; k < 12; k++) {
+        const w = 7 * Math.sqrt(1 - Math.pow((k - 6) / 6.5, 2));
+        R(c, -w, -16 + k, w * 2, 1, '#0e0a1e');
+      }
+      for (let i = 0; i < 7; i++) {
+        const x = -6 + i * 2;
+        const l = 2 + Math.floor(r(i + 30) * 5);
+        R(c, x, -5 - l, 1, l, col[1]);
+        R(c, x, -5 - l, 1, 1, col[0]);
+        R(c, x + 1, -5 - Math.max(1, l - 2), 1, Math.max(1, l - 2), col[2]);
+      }
+    },
+  };
+}
+
+/** Лавовая отдушина: бугор с раскалённой трещиной. */
+function lavaVent(): Stamp {
+  return {
+    h: 14,
+    hw: 13,
+    draw(c, r, glow) {
+      for (let k = 0; k < 12; k++) {
+        const t = (k + 1) / 12;
+        const w = 12 * Math.pow(t, 0.6) + (r(k) - 0.5) * 1.5;
+        row(c, -12 + k, -w, w, '#2a1a24', '#4a2a2e', '#140a10', r, k);
+      }
+      glow(0, -8, 46, '#ff6a2a', 0.5, 0.35);
+      this.lit!(c, r);
+    },
+    lit(c, r) {
+      let x = -1;
+      for (let y = -12; y < -1; y++) {
+        x += Math.round((r(y + 60) - 0.5) * 2);
+        R(c, x, y, 2, 1, y < -9 ? '#ffd060' : '#ff6a1a');
+        if (r(y + 80) > 0.6) R(c, x + 2, y, 1, 1, '#c83a10');
+      }
+      R(c, -1, -13, 3, 1, '#ffe890');
+    },
+  };
+}
+
+/** Тандыр: глиняная печь, в горловине жар. */
+function tandoor(): Stamp {
+  return {
+    h: 16,
+    hw: 9,
+    draw(c, r, glow) {
+      for (let k = 0; k < 14; k++) {
+        const w = 8 - Math.pow(Math.max(0, 4 - k), 2) * 0.35 - (k > 10 ? 0 : 0);
+        row(c, -14 + k, -w, w, '#b87a4a', '#d89a68', '#7a4a2a', r, k);
+      }
+      R(c, -8, -2, 16, 2, '#6a3a1e');
+      R(c, -4, -15, 8, 2, '#5a3018');
+      glow(0, -15, 30, '#ff8a3a', 0.5, 0.4);
+    },
+    lit(c) {
+      R(c, -3, -15, 6, 1, '#ff8a3a');
+      R(c, -2, -15, 4, 1, '#ffd060');
+    },
+  };
+}
+
+/** Топчан с курпачой, подушками и чайником. */
+function topchan(rug: string): Stamp {
+  return {
+    h: 16,
+    hw: 20,
+    draw(c) {
+      for (const x of [-18, -1, 16]) R(c, x, -8, 2, 8, '#5a3418');
+      R(c, -19, -9, 38, 2, '#8a5a32');
+      R(c, -19, -9, 38, 1, '#c08a52');
+      R(c, -18, -11, 36, 2, rug);
+      for (let x = -17; x < 17; x += 4) R(c, x, -11, 2, 1, '#ffd27a');
+      R(c, -17, -15, 7, 4, '#e85a2a');
+      R(c, -16, -15, 5, 1, '#ffb05a');
+      R(c, 9, -14, 8, 3, '#3a8a6a');
+      R(c, -3, -14, 5, 3, '#e8e8f0');
+      R(c, -4, -13, 1, 2, '#e8e8f0');
+      R(c, -2, -13, 3, 1, '#3a6ac8');
+    },
+  };
+}
+
+/** Гребенщик: кустарник тугаев с розовыми метёлками. */
+function tamarisk(bloom: string): Stamp {
+  return {
+    h: 32,
+    hw: 15,
+    draw(c, r) {
+      for (let i = 0; i < 9; i++) {
+        const lean = (i - 4) * 1.4 + (r(i) - 0.5) * 2;
+        const len = 16 + Math.floor(r(i + 10) * 14);
+        for (let k = 0; k < len; k++) {
+          const t = k / len;
+          const x = lean * t * t * 1.6;
+          R(c, x, -k, 1, 1, k < len * 0.4 ? '#4a3a26' : '#6a7a4a');
+          if (k > len * 0.45 && r(i * 40 + k) > 0.45) R(c, x + (r(i * 50 + k) > 0.5 ? 1 : -1), -k, 1, 1, k > len * 0.7 ? bloom : mix(bloom, '#6a7a4a', 0.5));
+        }
+        R(c, lean * 1.6, -len, 1, 2, mix(bloom, '#ffffff', 0.3));
+      }
+    },
+  };
+}
+
+/** Густой камыш с початками. */
+function reedClump(h: number, leaf: [string, string, string]): Stamp {
+  return {
+    h,
+    hw: 10,
+    draw(c, r) {
+      for (let i = 0; i < 14; i++) {
+        const x0 = -8 + Math.floor(r(i) * 17);
+        const len = Math.round(h * (0.55 + r(i + 20) * 0.45));
+        const lean = (r(i + 40) - 0.5) * 6;
+        for (let k = 0; k < len; k++) {
+          const t = k / len;
+          R(c, x0 + lean * t * t, -k, 1, 1, t > 0.7 ? leaf[0] : r(i) > 0.5 ? leaf[1] : leaf[2]);
+        }
+        if (r(i + 60) > 0.6) {
+          R(c, x0 + lean - 0.5, -len + 1, 2, 5, '#6a3a1e');
+          R(c, x0 + lean - 0.5, -len + 1, 1, 4, '#8a5a2e');
+        }
+      }
+    },
+  };
+}
+
+/** Бронзовая пушка на лафете. */
+function cannon(): Stamp {
+  return {
+    h: 16,
+    hw: 17,
+    draw(c) {
+      // колёса
+      for (const wx of [-8, 6]) {
+        for (let y = -6; y <= 6; y++)
+          for (let x = -6; x <= 6; x++) {
+            const d = Math.sqrt(x * x + y * y);
+            if (d > 6.2) continue;
+            const spoke = Math.abs(x) < 1 || Math.abs(y) < 1;
+            if (d > 4.8 || spoke || d < 1.5) R(c, wx + x, -6 + y, 1, 1, d > 4.8 ? '#4a2a18' : '#6a3a20');
+          }
+      }
+      // ствол
+      for (let k = 0; k < 26; k++) {
+        const x = -14 + k;
+        const y = -10 - k * 0.28;
+        const w = k < 4 ? 5 : 4;
+        R(c, x, y - w / 2, 1, w, '#9a6a2a');
+        R(c, x, y - w / 2, 1, 1, '#e8b85a');
+        R(c, x, y + w / 2 - 1, 1, 1, '#5a3a14');
+      }
+      R(c, 11, -19, 2, 6, '#5a3a14');
+      R(c, -15, -12, 2, 5, '#5a3a14');
+    },
+  };
+}
+
+/** Сторожевая башня из сырца: зубцы, бойница с огнём. */
+function tower(): Stamp {
+  return {
+    h: 62,
+    hw: 12,
+    draw(c, r, glow) {
+      for (let y = -54; y < 0; y++) {
+        const w = 9 + Math.floor((y + 54) / 18);
+        for (let x = -w; x < w; x++) {
+          const course = Math.floor((y + 54) / 5);
+          const seam = (y + 54) % 5 === 4 || (x + 12 + (course & 1) * 4) % 8 === 7;
+          R(c, x, y, 1, 1, seam ? '#2e1416' : x < -w + 2 ? '#8a4632' : x > w - 3 ? '#2e1416' : r(course * 5 + ((x + 12) >> 3)) > 0.5 ? '#663028' : '#5a2a22');
+        }
+      }
+      // зубцы
+      for (let x = -10; x < 10; x += 5) {
+        R(c, x, -62, 3, 8, '#663028');
+        R(c, x, -62, 3, 1, '#8a4632');
+      }
+      R(c, -11, -55, 22, 2, '#48201e');
+      R(c, -1, -40, 3, 10, '#0a0204');
+      glow(0.5, -35, 30, '#ff8a3a', 0.4, 0.3);
+    },
+    lit(c) {
+      R(c, -1, -38, 3, 7, '#ff8a3a');
+      R(c, 0, -37, 1, 5, '#ffd06a');
+    },
+  };
+}
+
+/** Бельевая верёвка между двух столбов. */
+function laundry(): Stamp {
+  return {
+    h: 34,
+    hw: 26,
+    draw(c, r) {
+      R(c, -24, -32, 2, 32, '#2a2440');
+      R(c, 22, -30, 2, 30, '#2a2440');
+      const cols = ['#ff7ac0', '#7ad8ff', '#f4ecd8', '#ffb060', '#c8a0ff', '#3fe0d0'];
+      for (let x = -22; x < 22; x++) {
+        const t = (x + 22) / 44;
+        R(c, x, -31 + 2 * t + Math.sin(t * Math.PI) * 5, 1, 1, '#120c22');
+      }
+      let x = -19;
+      for (let i = 0; x < 18; i++) {
+        const w = 4 + Math.floor(r(i) * 4);
+        const t = (x + w / 2 + 22) / 44;
+        const y = -30 + 2 * t + Math.sin(t * Math.PI) * 5;
+        const col = mix(cols[Math.floor(r(i + 10) * cols.length)]!, '#1e1638', 0.35);
+        const hh = 5 + Math.floor(r(i + 20) * 6);
+        R(c, x, y, w, hh, col);
+        R(c, x, y, w, 1, mix(col, '#ffffff', 0.3));
+        if (r(i + 30) > 0.5) R(c, x + 1, y + hh, w - 2, 2, col);
+        x += w + 2;
+      }
+    },
+  };
+}
+
+/** Соляная горка с кристаллами. */
+function saltPile(): Stamp {
+  return {
+    h: 14,
+    hw: 13,
+    draw(c, r) {
+      for (let k = 0; k < 12; k++) {
+        const t = (k + 1) / 12;
+        const w = 12 * Math.pow(t, 0.7) + (r(k) - 0.5) * 1.6;
+        row(c, -12 + k, -w, w, '#e8dcd4', '#ffffff', '#b8a0a0', r, k);
+      }
+      for (let i = 0; i < 4; i++) {
+        const x = -7 + i * 5;
+        R(c, x, -14 + Math.floor(r(i + 5) * 4), 2, 3, '#ffffff');
+        R(c, x + 1, -13 + Math.floor(r(i + 5) * 4), 1, 2, '#c8b0b8');
+      }
+    },
+  };
+}
+
 // ───────────── зоны ─────────────
 
 interface ZoneScenery {
@@ -833,37 +1283,37 @@ function zoneScenery(zid: ZoneId): ZoneScenery {
     case 'city': {
       const l1 = lamp('#ffb060');
       const l2 = lamp('#7af0e8');
-      z = { haze: '#2a1650', hazeA: 0.26, out: [l1, tank(), billboard('#ff3d8b'), l2, billboard('#3fe0d0')], inn: [l1, l2], wet: [], hang: [chainLamp(28, '#ffb060'), chainLamp(40, '#7af0e8'), chainLamp(20, '#ff7ac0')], every: 7 };
+      z = { haze: '#2a1650', hazeA: 0.26, out: [l1, tank(), billboard('#ff3d8b'), laundry(), l2, billboard('#3fe0d0'), tandoor()], inn: [l1, l2], wet: [], hang: [chainLamp(28, '#ffb060'), chainLamp(40, '#7af0e8'), chainLamp(20, '#ff7ac0')], every: 7 };
       break;
     }
     case 'varzob': {
       const leaf: [string, string, string] = ['#5a8a5a', '#2e5a44', '#183830'];
       const gold: [string, string, string] = ['#e8b85a', '#b8843a', '#6a4a26'];
       const stone: [string, string, string] = ['#8a8a94', '#5a5a66', '#34343e'];
-      z = { haze: '#3a5a6c', hazeA: 0.3, out: [chinar(92, 34, leaf), poplar(88, leaf), pine(66, leaf, null), chinar(70, 27, gold), boulder('#5a8a4a', stone), pine(48, leaf, null), fence(), poplar(70, gold), chinar(56, 22, leaf), pine(38, leaf, null)], inn: [boulder(null, stone), stalagmite(30, stone), stalagmite(44, stone)], wet: [boulder(null, stone), kelp(22, ['#6aa86a', '#3a7a52', '#1e4a3a'])], hang: [vines(44, ['#8ac86a', '#3a7a44', '#1e4a30']), stalactite(22, stone), vines(28, ['#8ac86a', '#3a7a44', '#1e4a30']), stalactite(34, stone)], every: 4 };
+      z = { haze: '#3a5a6c', hazeA: 0.3, out: [chinar(92, 34, leaf), poplar(88, leaf), pine(66, leaf, null), chinar(70, 27, gold), boulder('#5a8a4a', stone), mazar(stone, null), pine(48, leaf, null), fence(), poplar(70, gold), stoneHut(stone, '#6a5a3a'), chinar(56, 22, leaf), pine(38, leaf, null)], inn: [boulder(null, stone), stalagmite(30, stone), stalagmite(44, stone)], wet: [boulder(null, stone), kelp(22, ['#6aa86a', '#3a7a52', '#1e4a3a'])], hang: [vines(44, ['#8ac86a', '#3a7a44', '#1e4a30']), stalactite(22, stone), vines(28, ['#8ac86a', '#3a7a44', '#1e4a30']), stalactite(34, stone)], every: 4 };
       break;
     }
     case 'lake': {
       const leaf: [string, string, string] = ['#4a9a8a', '#226a62', '#0e3c3c'];
       const stone: [string, string, string] = ['#6a8a94', '#3a5a66', '#1c343e'];
-      z = { haze: '#0e3a48', hazeA: 0.34, out: [willow(leaf, 78, 32), rack(), lantern('#7af0e8'), willow(leaf, 56, 24), boat(), poplar(70, leaf), lantern('#ffc070')], inn: [lantern('#7af0e8'), boulder(null, stone), stalagmite(28, stone), stalagmite(42, stone)], wet: [kelp(58, ['#5ad0b0', '#2a8a7a', '#145a58']), column(40, true, stone, 5), kelp(36, ['#8ae0a0', '#3a9a72', '#1a5a50']), boulder('#3a8a7a', stone), boat(), column(64, false, stone, 5), kelp(46, ['#5ad0b0', '#2a8a7a', '#145a58'])], hang: [vines(40, ['#7ad8c0', '#2a8a7a', '#145a58']), stalactite(26, stone), vines(26, ['#7ad8c0', '#2a8a7a', '#145a58'])], every: 4 };
+      z = { haze: '#0e3a48', hazeA: 0.34, out: [willow(leaf, 78, 32), rack(), lantern('#7af0e8'), stoneHut(stone, '#3a6a5a'), willow(leaf, 56, 24), boat(), reedClump(34, ['#8ad8b8', '#3a8a7a', '#1e5a52']), poplar(70, leaf), lantern('#ffc070')], inn: [lantern('#7af0e8'), boulder(null, stone), stalagmite(28, stone), stalagmite(42, stone)], wet: [kelp(58, ['#5ad0b0', '#2a8a7a', '#145a58']), column(40, true, stone, 5), kelp(36, ['#8ae0a0', '#3a9a72', '#1a5a50']), boulder('#3a8a7a', stone), boat(), column(64, false, stone, 5), kelp(46, ['#5ad0b0', '#2a8a7a', '#145a58'])], hang: [vines(40, ['#7ad8c0', '#2a8a7a', '#145a58']), stalactite(26, stone), vines(26, ['#7ad8c0', '#2a8a7a', '#145a58'])], every: 4 };
       break;
     }
     case 'ruins': {
       const stone: [string, string, string] = ['#e8c890', '#b08850', '#6a4a2c'];
-      z = { haze: '#7a3e2a', hazeA: 0.3, out: [column(74, false, stone, 5), arch(stone), column(30, true, stone, 5), statue(stone, '#ffd46b'), deadTree(56, ['#4a2e22', '#2a1810']), column(52, true, stone), column(46, false, stone)], inn: [column(60, false, stone, 5), statue(stone, '#ffd46b'), column(28, true, stone, 5), column(44, false, stone)], wet: [column(28, true, stone, 5)], hang: [chainLamp(34, '#ffd46b'), vines(30, ['#c8a05a', '#7a5a32', '#4a321e']), chainLamp(22, '#ffb060'), vines(44, ['#c8a05a', '#7a5a32', '#4a321e'])], every: 4 };
+      z = { haze: '#7a3e2a', hazeA: 0.3, out: [column(74, false, stone, 5), arch(stone), column(30, true, stone, 5), fireAltar(stone), statue(stone, '#ffd46b'), wallRuin(stone), deadTree(56, ['#4a2e22', '#2a1810']), cogwheel(stone), column(52, true, stone), column(46, false, stone)], inn: [column(60, false, stone, 5), statue(stone, '#ffd46b'), cogwheel(stone), column(28, true, stone, 5), fireAltar(stone), column(44, false, stone)], wet: [column(28, true, stone, 5)], hang: [chainLamp(34, '#ffd46b'), vines(30, ['#c8a05a', '#7a5a32', '#4a321e']), chainLamp(22, '#ffb060'), vines(44, ['#c8a05a', '#7a5a32', '#4a321e'])], every: 4 };
       break;
     }
     case 'caves': {
       const stone: [string, string, string] = ['#5a4a9e', '#32286a', '#181238'];
-      const things = [bigCrystal(['#e8dcff', '#a88cff', '#5a3ab8'], '#9a7aff', 1.5), stalagmite(52, stone), bigMushroom(['#9af8ec', '#3ac8c0', '#1a6a78'], '#5ef0e0', 1.7), bigCrystal(['#d8fff8', '#5ef0e0', '#1a8a90'], '#5ef0e0'), stalagmite(30, stone), bigMushroom(['#e0b0ff', '#a060d8', '#4a2a80'], '#c080ff'), bigCrystal(['#e8dcff', '#a88cff', '#5a3ab8'], '#9a7aff', 0.8)];
+      const things = [bigCrystal(['#e8dcff', '#a88cff', '#5a3ab8'], '#9a7aff', 1.5), stalagmite(52, stone), bigMushroom(['#9af8ec', '#3ac8c0', '#1a6a78'], '#5ef0e0', 1.7), bigCrystal(['#d8fff8', '#5ef0e0', '#1a8a90'], '#5ef0e0'), stalagmite(30, stone), bigMushroom(['#e0b0ff', '#a060d8', '#4a2a80'], '#c080ff'), bigCrystal(['#e8dcff', '#a88cff', '#5a3ab8'], '#9a7aff', 0.8), geode(['#ffffff', '#5ef0e0', '#1a8a90'], '#5ef0e0'), lavaVent(), geode(['#ffffff', '#c0a8ff', '#5a3ab8'], '#9a7aff')];
       z = { haze: '#140e34', hazeA: 0.34, out: things, inn: things, wet: [stalagmite(30, stone), bigCrystal(['#d8fff8', '#5ef0e0', '#1a8a90'], '#5ef0e0', 0.8)], hang: [stalactite(44, stone), threads(40, '#5ef0e0'), stalactite(28, stone), threads(28, '#c080ff'), stalactite(36, stone)], every: 4 };
       break;
     }
     case 'pamir': {
       const leaf: [string, string, string] = ['#4a6a8a', '#28405e', '#14223a'];
       const stone: [string, string, string] = ['#9aa4c0', '#5a6488', '#2e3654'];
-      z = { haze: '#28386c', hazeA: 0.3, out: [flags(), yurt(), pine(62, leaf, '#e8f0ff'), cairn(stone, '#f0f6ff'), pine(44, leaf, '#e8f0ff'), flags(), pine(34, leaf, '#e8f0ff')], inn: [cairn(stone, null), stalagmite(32, ['#c8e0ff', '#7a9ad8', '#3a4e8a']), stalagmite(46, ['#c8e0ff', '#7a9ad8', '#3a4e8a'])], wet: [], hang: [stalactite(36, ['#e8f4ff', '#9ac0f0', '#4a6ab0']), stalactite(22, ['#e8f4ff', '#9ac0f0', '#4a6ab0']), stalactite(28, stone)], every: 5 };
+      z = { haze: '#28386c', hazeA: 0.3, out: [flags(), yurt(), pine(62, leaf, '#e8f0ff'), mazar(stone, '#f0f6ff'), cairn(stone, '#f0f6ff'), stoneHut(stone, '#f0f6ff'), pine(44, leaf, '#e8f0ff'), flags(), pine(34, leaf, '#e8f0ff')], inn: [cairn(stone, null), stalagmite(32, ['#c8e0ff', '#7a9ad8', '#3a4e8a']), stalagmite(46, ['#c8e0ff', '#7a9ad8', '#3a4e8a'])], wet: [], hang: [stalactite(36, ['#e8f4ff', '#9ac0f0', '#4a6ab0']), stalactite(22, ['#e8f4ff', '#9ac0f0', '#4a6ab0']), stalactite(28, stone)], every: 5 };
       break;
     }
     case 'tugai': {
@@ -872,7 +1322,7 @@ function zoneScenery(zid: ZoneId): ZoneScenery {
       const gold: [string, string, string] = ['#e8c85a', '#b8903a', '#6a5226'];
       const stone: [string, string, string] = ['#8a8068', '#5a5240', '#343024'];
       const weed: [string, string, string] = ['#9ac86a', '#5a8a42', '#2e4a26'];
-      z = { haze: '#4a4a2a', hazeA: 0.28, out: [poplar(90, leaf), willow(leaf, 74, 30), deadTree(58, ['#4a3a26', '#2a2014']), poplar(72, gold), fence(), willow(gold, 54, 24), boulder('#8a9a4a', stone), poplar(60, leaf), lantern('#ffc070')], inn: [boulder(null, stone), lantern('#ffc070')], wet: [kelp(46, weed), boulder('#6a8a4a', stone), kelp(30, weed)], hang: [vines(40, ['#b8c86a', '#6a8a3a', '#3a4a22']), vines(26, ['#b8c86a', '#6a8a3a', '#3a4a22'])], every: 4 };
+      z = { haze: '#4a4a2a', hazeA: 0.28, out: [poplar(90, leaf), willow(leaf, 74, 30), tamarisk('#f0a0c8'), deadTree(58, ['#4a3a26', '#2a2014']), reedClump(40, ['#e8d890', '#8a9a4a', '#4a5a2a']), poplar(72, gold), fence(), willow(gold, 54, 24), tamarisk('#e890b8'), boulder('#8a9a4a', stone), poplar(60, leaf), topchan('#a83a2a'), lantern('#ffc070')], inn: [boulder(null, stone), lantern('#ffc070')], wet: [kelp(46, weed), boulder('#6a8a4a', stone), kelp(30, weed)], hang: [vines(40, ['#b8c86a', '#6a8a3a', '#3a4a22']), vines(26, ['#b8c86a', '#6a8a3a', '#3a4a22'])], every: 4 };
       break;
     }
     case 'asht': {
@@ -881,12 +1331,12 @@ function zoneScenery(zid: ZoneId): ZoneScenery {
       const bloom2: [string, string, string] = ['#ffffff', '#f8d0d8', '#c890a0'];
       const leaf: [string, string, string] = ['#b8c86a', '#7a8a3c', '#445022'];
       const stone: [string, string, string] = ['#c8a888', '#8a6a52', '#4a362c'];
-      z = { haze: '#8a5a4a', hazeA: 0.22, out: [chinar(58, 22, bloom), fence(), haystack(), chinar(46, 18, bloom2), yurt(), poplar(84, leaf), fence(), chinar(64, 24, bloom), rack(), boulder('#d8d890', stone), haystack()], inn: [boulder(null, stone), fence()], wet: [boulder('#fff4f0', stone)], hang: [vines(30, ['#f8c8d8', '#c88aa0', '#7a4a5a']), vines(20, ['#d8e08a', '#8a9a48', '#4a5a26'])], every: 4 };
+      z = { haze: '#8a5a4a', hazeA: 0.22, out: [chinar(58, 22, bloom), fence(), haystack(), tandoor(), chinar(46, 18, bloom2), yurt(), saltPile(), poplar(84, leaf), topchan('#c8283a'), fence(), chinar(64, 24, bloom), rack(), boulder('#d8d890', stone), haystack()], inn: [boulder(null, stone), fence()], wet: [boulder('#fff4f0', stone)], hang: [vines(30, ['#f8c8d8', '#c88aa0', '#7a4a5a']), vines(20, ['#d8e08a', '#8a9a48', '#4a5a26'])], every: 4 };
       break;
     }
     default: {
-      const things = [banner(['#8a1a24', '#4a0a12'], '#d8a84a'), brazier(), spears(), banner(['#2a1c2e', '#140c18'], '#c8343a'), brazier()];
-      z = { haze: '#3a0a12', hazeA: 0.2, out: [...things, deadTree(52, ['#2a1216', '#140608'])], inn: things, wet: [], hang: [hangBanner(44, ['#8a1a24', '#4a0a12'], '#d8a84a'), chainLamp(30, '#ff7a2a'), hangBanner(34, ['#2a1c2e', '#140c18'], '#c8343a'), chainLamp(44, '#ff7a2a')], every: 4 };
+      const things = [banner(['#8a1a24', '#4a0a12'], '#d8a84a'), brazier(), spears(), cannon(), banner(['#2a1c2e', '#140c18'], '#c8343a'), brazier()];
+      z = { haze: '#3a0a12', hazeA: 0.2, out: [...things, tower(), deadTree(52, ['#2a1216', '#140608'])], inn: things, wet: [], hang: [hangBanner(44, ['#8a1a24', '#4a0a12'], '#d8a84a'), chainLamp(30, '#ff7a2a'), hangBanner(34, ['#2a1c2e', '#140c18'], '#c8343a'), chainLamp(44, '#ff7a2a')], every: 4 };
     }
   }
   zoneCache[zid] = z;
@@ -1033,7 +1483,7 @@ export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | nu
 export function paintScenery(bc: C2, plan: ScenePlan, glows: SceneGlow[]): void {
   const zs = zoneScenery(plan.zid);
   tmp ??= makeCanvas(TMP, TMP);
-  const tc = tmp.getContext('2d')!;
+  const tc = tmp.getContext('2d', { willReadFrequently: true })!;
   const order = [...plan.items].sort((a, b) => Number(b.far) - Number(a.far));
   for (const it of order) {
     const { st, x, gy, tx, ty } = it;

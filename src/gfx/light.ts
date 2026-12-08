@@ -5,13 +5,25 @@
  * от стен: видимая область считается лучами по сетке тайлов.
  */
 import { TILE, VIEW_H, VIEW_W } from '../config';
+import { hash2 } from '../engine/rng';
 import { isSolid, T, type Tilemap } from '../engine/tilemap';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
-import { HD } from './hd';
+import { bakeScale, HD } from './hd';
 
-const LS = 2; // карта освещённости — в половинном логическом разрешении
-const BW = VIEW_W / LS + 2;
-const BH = VIEW_H / LS + 2;
+/**
+ * Шаг карты освещённости в логических пикселях. На 2× и выше (есть видеокарта) карта
+ * вдвое мельче и растягивается гладко — это почти бесплатно. На 1× (машина без видеокарты
+ * после авто-понижения) гладкое растяжение на весь экран — самое дорогое в кадре (~2 мс
+ * при CPU ×4), а умножение карты того же размера — 0.6 мс; поэтому там карта в полный размер.
+ */
+export function lightStep(): number {
+  return HD.s < 2 ? 1 : 2;
+}
+
+/** Размер карты освещённости (с рамкой в пиксель): по нему post.ts готовит виньетку для карты. */
+export function lightMapSize(step: number): { w: number; h: number } {
+  return { w: VIEW_W / step + 2, h: VIEW_H / step + 2 };
+}
 const RAYS = 240;
 /** На сколько пикселей свет заходит в толщу стены (видна её грань). */
 const BITE = 7;
@@ -28,15 +40,38 @@ export interface LightSrc {
   cast: boolean;
   /** Декоративный огонёк: в светлых комнатах не трогает карту освещённости, только светится. */
   soft: boolean;
+  /** Неподвижный огонёк комнаты: на 1× его ореол запекается в общий холст комнаты. */
+  fixed: boolean;
+}
+
+/** Самый большой холст запечённых ореолов (пикселей): больше — рисуем по одному. */
+const STATIC_MAX = 4_200_000;
+/** Запас холста за краями комнаты: ореолы у края вылезают наружу. */
+const STATIC_PAD = 96;
+
+/**
+ * Мерцание 0..1 для источника: несинхронные синусы (живое пламя) и редкие короткие провалы,
+ * как у старого неона или фонаря на ветру. Одно и то же значение — для карты света и ореола.
+ */
+export function flick(t: number, seed: number): number {
+  const v = 0.5 + 0.24 * Math.sin(t * 0.23 + seed) + 0.16 * Math.sin(t * 0.61 + seed * 1.7) + 0.1 * Math.sin(t * 1.37 + seed * 2.3);
+  const dip = hash2(Math.floor(t / 6), seed | 0, 41) > 0.975 ? 0.55 : 0;
+  return Math.min(1, v + dip);
 }
 
 /** Готовые спрайты нужного размера: в кадре кладутся пиксель в пиксель, без растяжения. */
-const sized = new Map<string, HTMLCanvasElement>();
+// цвет → размер → спрайт: поиск без склейки строк (сотни вызовов за кадр не мусорят в памяти)
+const sized = { c: new Map<string, Map<number, HTMLCanvasElement>>(), g: new Map<string, Map<number, HTMLCanvasElement>>() };
+const order: [Map<number, HTMLCanvasElement>, number][] = [];
 function sprite(kind: 'c' | 'g', color: string, size: number): HTMLCanvasElement {
-  const key = kind + color + size;
-  let c = sized.get(key);
+  let bySize = sized[kind].get(color);
+  if (!bySize) sized[kind].set(color, (bySize = new Map()));
+  let c = bySize.get(size);
   if (c) return c;
-  if (sized.size > 420) sized.clear();
+  if (order.length > 900) {
+    // вытесняем самые старые, а не всё разом: иначе при многих цветах кэш пересоздаётся каждый кадр
+    for (const [m, k] of order.splice(0, 300)) m.delete(k);
+  }
   c = makeCanvas(size, size);
   const ctx = c.getContext('2d')!;
   const h = size / 2;
@@ -58,7 +93,8 @@ function sprite(kind: 'c' | 'g', color: string, size: number): HTMLCanvasElement
   }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  sized.set(key, c);
+  bySize.set(size, c);
+  order.push([bySize, size]);
   return c;
 }
 
@@ -89,9 +125,10 @@ for (let i = 0; i < RAYS; i++) {
 const occludes = (t: number): boolean => isSolid(t) || t === T.FAKE;
 
 export class LightLayer {
-  /** Перерисовывается каждый кадр — может жить на видеокарте. */
-  canvas = makeCanvas(BW, BH, true);
+  /** Карта освещения перерисовывается каждый кадр — может жить на видеокарте. */
+  canvas = makeCanvas(VIEW_W / 2 + 2, VIEW_H / 2 + 2, true);
   ctx = this.canvas.getContext('2d')!;
+  private step = 2;
   lights: LightSrc[] = [];
   private n = 0;
   /** Темнота 0..1 и её цвет. */
@@ -101,15 +138,26 @@ export class LightLayer {
   private ambientKey = '';
   /** Дальности лучей главного источника (без аллокаций в кадре). */
   private ray = new Float32Array(RAYS);
+  /**
+   * Ореолы неподвижных огоньков комнаты: каждый рисуется в холст комнаты один раз, когда
+   * впервые попадает в кадр, а кадр берёт этот холст одним вызовом. В городе это 40–60
+   * спрайтов за кадр → один (плюс живая доля мерцающих). Холст — в масштабе запекания (≤2):
+   * ореолы мягкие, на 3–4× растяжение незаметно.
+   */
+  private stat: HTMLCanvasElement | null = null;
+  private statMap: Tilemap | null = null;
+  private statWant = 0;
+  private statK = 1;
+  private statKeys = new Set<number>();
 
   begin(): void {
     this.n = 0;
   }
 
-  add(x: number, y: number, r: number, color = '#ffffff', glow = 0, flicker = 0, cast = false, soft = false): void {
+  add(x: number, y: number, r: number, color = '#ffffff', glow = 0, flicker = 0, cast = false, soft = false, fixed = false): void {
     let l = this.lights[this.n];
     if (!l) {
-      l = { x: 0, y: 0, r: 0, color: '', glow: 0, flicker: 0, cast: false, soft: false };
+      l = { x: 0, y: 0, r: 0, color: '', glow: 0, flicker: 0, cast: false, soft: false, fixed: false };
       this.lights.push(l);
     }
     l.x = x;
@@ -120,6 +168,7 @@ export class LightLayer {
     l.flicker = flicker;
     l.cast = cast;
     l.soft = soft;
+    l.fixed = fixed;
     this.n++;
   }
 
@@ -162,8 +211,66 @@ export class LightLayer {
     }
   }
 
-  render(ctx: CanvasRenderingContext2D, camX: number, camY: number, time: number, map?: Tilemap): void {
+  /** Холст запечённых ореолов для этой комнаты (если комната не слишком велика). */
+  private staticCanvas(map?: Tilemap): HTMLCanvasElement | null {
+    if (!map) {
+      this.stat = null;
+      this.statMap = null;
+      return null;
+    }
+    const want = bakeScale();
+    if (this.statMap !== map || this.statWant !== want) {
+      this.statMap = map;
+      this.statWant = want;
+      this.statKeys.clear();
+      const w = map.pw + STATIC_PAD * 2;
+      const h = map.ph + STATIC_PAD * 2;
+      // большая комната на 2× — холст в 1×, огромная — без запекания
+      const k = w * h * want * want <= STATIC_MAX ? want : w * h <= STATIC_MAX ? 1 : 0;
+      this.statK = k;
+      if (!k) this.stat = null;
+      else {
+        const cw = Math.ceil(w * k);
+        const ch = Math.ceil(h * k);
+        if (this.stat && this.stat.width === cw && this.stat.height === ch) this.stat.getContext('2d')!.clearRect(0, 0, cw, ch);
+        else {
+          // дорисовывается понемногу, пока игрок идёт по комнате: в обычной памяти каждый новый ореол
+          // заново грузил бы на видеокарту весь холст. Пусть живёт там, а если видеопамять потеряется —
+          // ореолы просто нарисуются заново, когда попадут в кадр.
+          const c = (this.stat = makeCanvas(cw, ch, true));
+          c.addEventListener('contextrestored', () => {
+            if (this.stat !== c) return;
+            this.statKeys.clear();
+            c.getContext('2d')!.setTransform(this.statK, 0, 0, this.statK, 0, 0);
+          });
+        }
+        this.stat.getContext('2d')!.setTransform(k, 0, 0, k, 0, 0);
+      }
+    }
+    return this.stat;
+  }
+
+  /** Запечь ореол с данной яркостью (один раз на огонёк и яркость). */
+  private bakeStatic(st: HTMLCanvasElement, l: LightSrc, R: number, a: number): void {
+    const key = (Math.round(l.x * 2) * 73856093) ^ (Math.round(l.y * 2) * 19349663) ^ (Math.round(R * 4) * 83492791) ^ Math.round(a * 997) ^ (l.color.charCodeAt(1) << 20) ^ (l.color.charCodeAt(3) << 12) ^ (l.color.charCodeAt(5) << 4);
+    if (this.statKeys.has(key)) return;
+    this.statKeys.add(key);
+    const c = st.getContext('2d')!;
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = Math.min(1, a);
+    drawGlow(c, l.color, l.x + STATIC_PAD, l.y + STATIC_PAD, R);
+    c.globalAlpha = 1;
+  }
+
+  /**
+   * Наложить свет. grade — виньетка и тон зоны в размере карты освещённости: оба слоя
+   * умножаются на кадр, поэтому их можно перемножить заранее на маленькой карте и положить
+   * на экран одним проходом вместо двух (на машине без видеокарты каждый — 1–3 мс).
+   * Возвращает true, если виньетка уже легла вместе со светом.
+   */
+  render(ctx: CanvasRenderingContext2D, camX: number, camY: number, time: number, map?: Tilemap, grade?: HTMLCanvasElement | null): boolean {
     const dark = this.darkness;
+    let graded = false;
     if (dark > 0.01) {
       const key = this.tint + dark.toFixed(2);
       if (key !== this.ambientKey) {
@@ -173,6 +280,15 @@ export class LightLayer {
         const k = 1 - dark;
         this.ambient = `rgb(${Math.round(255 * k + r * dark)},${Math.round(255 * k + g * dark)},${Math.round(255 * k + b * dark)})`;
       }
+      const LS = lightStep();
+      if (LS !== this.step) {
+        this.step = LS;
+        const sz = lightMapSize(LS);
+        this.canvas = makeCanvas(sz.w, sz.h, true);
+        this.ctx = this.canvas.getContext('2d')!;
+      }
+      const BW = this.canvas.width;
+      const BH = this.canvas.height;
       const lc = this.ctx;
       lc.globalCompositeOperation = 'source-over';
       lc.globalAlpha = 1;
@@ -183,7 +299,7 @@ export class LightLayer {
       for (let i = 0; i < this.n; i++) {
         const l = this.lights[i]!;
         if (l.soft && dark < 0.5) continue;
-        const f = l.flicker ? 1 - l.flicker * 0.5 * (1 + Math.sin(time * 0.23 + l.x)) * 0.5 : 1;
+        const f = l.flicker ? 1 - l.flicker * 0.6 * flick(time, l.x * 0.37 + l.y * 0.11) : 1;
         const d = quant((l.r * f * 2) / LS);
         const rr = d / 2;
         const sx = Math.round((l.x - camX) / LS + 1);
@@ -214,9 +330,15 @@ export class LightLayer {
           lc.restore();
         } else lc.drawImage(c, sx - rr, sy - rr);
       }
+      if (grade && grade.width === BW) {
+        lc.globalCompositeOperation = 'multiply';
+        lc.globalAlpha = 1;
+        lc.drawImage(grade, 0, 0);
+        graded = true;
+      }
       lc.globalCompositeOperation = 'source-over';
       ctx.globalCompositeOperation = 'multiply';
-      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingEnabled = LS > 1;
       ctx.drawImage(this.canvas, 1, 1, BW - 2, BH - 2, 0, 0, VIEW_W, VIEW_H);
       ctx.globalCompositeOperation = 'source-over';
     }
@@ -224,6 +346,7 @@ export class LightLayer {
     // цветное свечение поверх (спрайты уже нужного размера — сглаживание не нужно)
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'lighter';
+    const st = this.staticCanvas(map);
     for (let i = 0; i < this.n; i++) {
       const l = this.lights[i]!;
       if (l.glow <= 0) continue;
@@ -231,12 +354,36 @@ export class LightLayer {
       const sy = l.y - camY;
       const R = l.r * 1.25;
       if (sx < -R || sy < -R || sx > VIEW_W + R || sy > VIEW_H + R) continue;
-      const f = l.flicker ? 1 - l.flicker * (0.5 + 0.5 * Math.sin(time * 0.31 + l.x * 0.7) * Math.sin(time * 0.17 + l.y)) : 1;
+      if (st && l.fixed) {
+        if (!l.flicker) {
+          this.bakeStatic(st, l, R, l.glow);
+          continue;
+        }
+        // мерцающий: у половины огней в холсте средняя яркость и всё; у другой половины
+        // в холсте — нижняя граница, а в кадре дорисовывается только живая добавка
+        if (hash2(Math.round(l.x), Math.round(l.y), 53) < 0.5) {
+          this.bakeStatic(st, l, R, l.glow * (1 - l.flicker * 0.5));
+          continue;
+        }
+        this.bakeStatic(st, l, R, l.glow * (1 - l.flicker));
+        const live = l.glow * l.flicker * (1 - flick(time, l.x * 0.37 + l.y * 0.11));
+        if (live < 0.01) continue;
+        ctx.globalAlpha = Math.min(1, live);
+        drawGlow(ctx, l.color, sx, sy, R);
+        continue;
+      }
+      const f = l.flicker ? 1 - l.flicker * flick(time, l.x * 0.37 + l.y * 0.11) : 1;
       ctx.globalAlpha = Math.min(1, l.glow * f);
       drawGlow(ctx, l.color, sx, sy, R);
     }
     ctx.globalAlpha = 1;
+    if (st && this.statKeys.size) {
+      const k = this.statK;
+      ctx.imageSmoothingEnabled = k < HD.s;
+      ctx.drawImage(st, (camX + STATIC_PAD) * k, (camY + STATIC_PAD) * k, VIEW_W * k, VIEW_H * k, 0, 0, VIEW_W, VIEW_H);
+    }
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = false;
+    return graded;
   }
 }

@@ -1,6 +1,6 @@
 /** Пауза: продолжить, карта, способности и амулеты, журнал, настройки, выход в меню. */
 import { VIEW_H, VIEW_W } from '../config';
-import { drawText, wrapText } from '../gfx/font';
+import { drawText, textWidth, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { actionLabel, fillKeys } from '../engine/input';
 import type { Play } from '../game/play';
@@ -12,10 +12,13 @@ import { BOSS_IDS, completion, formatTime, OPTIONAL_BOSSES, secretsFound } from 
 import { SONG, songCount } from '../game/lore';
 import { QUESTS, questsDone, questState, type QuestDef } from '../game/quests';
 import { getPortrait } from '../gfx/portraits';
-import { drawFrame, drawItem, navigate, UI } from './frame';
+import { navigate, UI } from './frame';
 import type { Modal } from './modal';
 import { SettingsPanel } from './settings';
-import { addTap } from './taps';
+import { whereNext } from './wherenext';
+import { drawBar, drawDivider, drawFramed, drawHints, drawPanel, drawScrim, drawTabs, K, menuItem, statRow } from './kit';
+import { DIM, drawIcon, type IconName } from './icons';
+import { zoneVignette } from './titleart';
 import { PhotoMode } from './photo';
 import { t } from './i18n';
 import { ZONES, type ZoneId } from '../world/zones';
@@ -42,6 +45,10 @@ export class PauseMenu implements Modal {
   sub = 0;
   tab = 0;
   t = 0;
+  /** Перелистывание вкладок журнала: какая вкладка была на экране, когда сменилась, в какую сторону. */
+  private shownTab = 0;
+  private flipAt = -99;
+  private flipDir = 1;
   settings: SettingsPanel | null = null;
   constructor() {
     void registerCast();
@@ -157,43 +164,12 @@ export class PauseMenu implements Modal {
     return Object.keys(NPCS).filter((id) => NPCS[id]!.talks.some((tk) => p.save.flags['talk:' + tk.id]));
   }
   render(ctx: CanvasRenderingContext2D, p: Play): void {
-    ctx.fillStyle = 'rgba(7,4,13,0.72)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    drawScrim(ctx, 0.8);
     switch (this.page) {
       case 'main':
-      case 'quit': {
-        const it = this.items();
-        const w = 170;
-        const h = 30 + it.length * 15;
-        const x = 36;
-        const y = (VIEW_H - h) / 2;
-        drawFrame(ctx, x, y, w, h, t('Пауза'));
-        it.forEach((s, i) => drawItem(ctx, t(s), x + 26, y + 22 + i * 15, i === this.sel));
-        // сводка справа
-        const s = p.save;
-        const rx = 240;
-        drawFrame(ctx, rx, y, 200, h);
-        drawText(ctx, `${t('Время')}: ${formatTime(s.time)}`, rx + 14, y + 12);
-        if (s.ngPlus > 0) drawText(ctx, `Новая игра+${s.ngPlus}`, rx + 186, y + 12, { color: UI.teal, align: 'right' });
-        drawText(ctx, `${t('Пройдено')}: ${completion(s)}%`, rx + 14, y + 24);
-        drawText(ctx, `Монеты: ${s.coins}`, rx + 14, y + 36, { color: '#ffe9a8' });
-        drawText(ctx, p.rules.name, rx + 186, y + 36, { color: p.rules.color, align: 'right' });
-        drawText(ctx, `Стражи: ${BOSS_IDS.filter((b) => s.flags['boss:' + b]).length} из 7`, rx + 14, y + 48);
-        drawText(ctx, `Фрески: ${s.frescoes.length} из 9 · Песня: ${songCount(s)} из ${SONG.length}`, rx + 14, y + 60);
-        drawText(ctx, `Тайники: ${secretsFound(s).join(' из ')} · Поручения: ${questsDone(s).join(' из ')}`, rx + 14, y + 72, { color: UI.dim });
-        // приёмы: то, чему не учит ни одно святилище
-        ctx.fillStyle = UI.goldD;
-        ctx.fillRect(rx + 14, y + 87, 172, 1);
-        drawText(ctx, fillKeys('Замах: держи {attack} и отпусти', p.input), rx + 14, y + 92, { color: UI.text });
-        drawText(ctx, p.has('dash') ? fillKeys('Выпад: {attack} в рывке', p.input) : 'Выпад: ???', rx + 14, y + 104, { color: p.has('dash') ? UI.text : UI.dim });
-        drawText(ctx, fillKeys('Удар вниз: в прыжке {down} + {attack}', p.input), rx + 14, y + 116, { color: UI.text });
-        if (this.page === 'quit') {
-          drawFrame(ctx, VIEW_W / 2 - 90, VIEW_H / 2 - 26, 180, 52, 'Выйти? Игра сохранится.');
-          drawItem(ctx, t('Да'), VIEW_W / 2 - 34, VIEW_H / 2 + 2, this.sub === 0, false, 'center');
-          drawItem(ctx, t('Нет'), VIEW_W / 2 + 34, VIEW_H / 2 + 2, this.sub === 1, false, 'center');
-        }
+      case 'quit':
+        this.renderMain(ctx, p);
         break;
-      }
       case 'gear':
         this.renderGear(ctx, p);
         break;
@@ -205,139 +181,358 @@ export class PauseMenu implements Modal {
         break;
     }
   }
+  renderMain(ctx: CanvasRenderingContext2D, p: Play): void {
+    const it = this.items();
+    const w = 158;
+    const h = 30 + it.length * 15;
+    const x = 30;
+    let y = Math.round((VIEW_H - h) / 2);
+    drawPanel(ctx, x, y, w, h, { title: t('Пауза') });
+    it.forEach((s, i) => menuItem(ctx, t(s), x + 26, y + 22 + i * 15, i === this.sel, { icon: PAUSE_ICONS[s], barW: w - 12 }));
+    // сводка справа: окошко зоны, цифры, приёмы
+    const s = p.save;
+    const rx = 202;
+    const rw = 248;
+    const rh = 150;
+    y = Math.round((VIEW_H - rh) / 2);
+    drawPanel(ctx, rx, y, rw, rh, { style: 'glass', accent: ZONES[p.def.zone].accent });
+    const z = ZONES[p.def.zone];
+    const vw = rw - 12;
+    ctx.fillStyle = K.ink;
+    ctx.fillRect(rx + 5, y + 5, vw + 2, 30);
+    ctx.drawImage(zoneVignette(p.def.zone, vw, 28), rx + 6, y + 6);
+    drawText(ctx, z.name, rx + 12, y + 9, { color: '#ffffff', outline: K.ink });
+    if (p.def.name) drawText(ctx, p.def.name, rx + 12, y + 20, { color: z.accent, outline: K.ink });
+    drawText(ctx, p.rules.name, rx + rw - 10, y + 9, { align: 'right', color: p.rules.color, outline: K.ink });
+    if (s.ngPlus > 0) drawText(ctx, `Новая игра+${s.ngPlus}`, rx + rw - 10, y + 20, { align: 'right', color: UI.teal, outline: K.ink });
+    // два столбца цифр
+    const c1 = rx + 10;
+    const c2 = rx + rw / 2 + 4;
+    const cw = rw / 2 - 16;
+    const sy = y + 40;
+    const pc = completion(s);
+    statRow(ctx, 'time', t('Время'), formatTime(s.time), c1, sy, cw);
+    statRow(ctx, 'coin', 'Монеты', String(s.coins), c2, sy, cw, K.coin);
+    statRow(ctx, 'star', t('Пройдено'), `${pc}%`, c1, sy + 12, cw, UI.sel);
+    drawBar(ctx, c2 + 2, sy + 16, cw - 2, pc / 100, z.accent, 2);
+    statRow(ctx, 'guard', 'Стражи', `${BOSS_IDS.filter((b) => s.flags['boss:' + b]).length}/7`, c1, sy + 24, cw);
+    statRow(ctx, 'fresco', 'Фрески', `${s.frescoes.length}/9`, c2, sy + 24, cw);
+    statRow(ctx, 'song', 'Песня', `${songCount(s)}/${SONG.length}`, c1, sy + 36, cw);
+    statRow(ctx, 'secret', 'Тайники', secretsFound(s).join('/'), c2, sy + 36, cw);
+    statRow(ctx, 'quest', 'Поручения', questsDone(s).join('/'), c1, sy + 48, cw);
+    statRow(ctx, 'heart', 'Сердца', String(s.maxHp), c2, sy + 48, cw, '#ff7a9a');
+    // приёмы: то, чему не учит ни одно святилище
+    drawDivider(ctx, rx + 10, sy + 63, rw - 20);
+    const my = sy + 69;
+    drawText(ctx, fillKeys('Замах: держи {attack} и отпусти', p.input), c1, my, { color: UI.text });
+    drawText(ctx, p.has('dash') ? fillKeys('Выпад: {attack} в рывке', p.input) : 'Выпад: ???', c1, my + 11, { color: p.has('dash') ? UI.text : UI.dim });
+    drawText(ctx, fillKeys('Удар вниз: в прыжке {down} + {attack}', p.input), c1, my + 22, { color: UI.text });
+    if (this.page === 'quit') {
+      drawScrim(ctx, 0.5);
+      drawPanel(ctx, VIEW_W / 2 - 96, VIEW_H / 2 - 22, 192, 50, { title: 'Выйти? Игра сохранится.' });
+      menuItem(ctx, t('Да'), VIEW_W / 2 - 34, VIEW_H / 2 + 2, this.sub === 0, { align: 'center' });
+      menuItem(ctx, t('Нет'), VIEW_W / 2 + 34, VIEW_H / 2 + 2, this.sub === 1, { align: 'center' });
+    }
+  }
   renderGear(ctx: CanvasRenderingContext2D, p: Play): void {
-    drawFrame(ctx, 14, 10, VIEW_W - 28, VIEW_H - 20, t('Способности'));
+    drawPanel(ctx, 14, 14, VIEW_W - 28, VIEW_H - 28, { title: t('Способности') });
+    // способности: семь строк с значком, кнопкой и подсказкой
     ABILITIES.forEach((a, i) => {
       const has = p.has(a);
-      const y = 32 + i * 30;
+      const y = 27 + i * 30;
       const info = ABILITY_INFO[a];
-      ctx.fillStyle = has ? '#ffd46b' : '#3a2e4a';
-      ctx.beginPath();
-      ctx.arc(34, y + 8, 5, 0, Math.PI * 2);
-      ctx.fill();
-      drawText(ctx, has ? info.name : '???', 46, y, { color: has ? UI.sel : UI.dim });
+      // гнездо
+      ctx.fillStyle = K.ink;
+      ctx.fillRect(26, y - 1, 15, 15);
+      ctx.fillStyle = has ? '#3a2a18' : '#1a1228';
+      ctx.fillRect(27, y, 13, 13);
+      ctx.fillStyle = has ? K.gold : '#2e2440';
+      ctx.fillRect(27, y, 13, 1);
+      drawIcon(ctx, ABILITY_ICON[a], 33, y + 6, has ? undefined : DIM);
+      drawText(ctx, has ? info.name : '???', 48, y, { color: has ? UI.sel : K.faint });
       if (has) {
-        wrapText(info.hint, 205).slice(0, 2).forEach((l, k) => drawText(ctx, l, 46, y + 10 + k * 10, { color: k ? UI.dim : UI.text }));
-        drawText(ctx, actionLabel(p.input, info.action as never), 254, y, { color: UI.teal, align: 'right' });
-      }
+        const key = actionLabel(p.input, info.action as never);
+        const kw = textWidth(key) + 6;
+        ctx.fillStyle = '#2a1f3a';
+        ctx.fillRect(250 - kw, y - 1, kw, 11);
+        drawText(ctx, key, 247, y, { color: UI.teal, align: 'right', shadow: null });
+        wrapText(info.hint, 212).slice(0, 2).forEach((l, k) => drawText(ctx, l, 48, y + 10 + k * 9, { color: k ? UI.dim : '#d8cce8', shadow: null }));
+      } else drawText(ctx, 'Святилище ещё ждёт.', 48, y + 10, { color: '#3a2e4a', shadow: null });
     });
-    const x = 272;
-    drawText(ctx, t('Амулеты'), x, 32, { color: UI.sel });
-    drawText(ctx, `ячейки ${usedSlots(p.save.equipped)}/${p.save.slotsMax}`, VIEW_W - 30, 32, { align: 'right', color: UI.dim });
+    // вертикальный разделитель
+    const g = ctx.createLinearGradient(0, 30, 0, VIEW_H - 40);
+    g.addColorStop(0, 'rgba(216,168,74,0)');
+    g.addColorStop(0.5, 'rgba(216,168,74,0.6)');
+    g.addColorStop(1, 'rgba(216,168,74,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(262, 30, 1, VIEW_H - 70);
+    // амулеты
+    const x = 274;
+    drawIcon(ctx, 'amulet', x + 5, 33);
+    drawText(ctx, t('Амулеты'), x + 14, 28, { color: UI.sel });
+    const used = usedSlots(p.save.equipped);
+    for (let i = 0; i < p.save.slotsMax; i++) drawIcon(ctx, i < used ? 'slotOn' : 'slotOff', VIEW_W - 34 - (p.save.slotsMax - 1 - i) * 11, 33);
     const own = AMULETS.filter((a) => p.save.amulets.includes(a.id));
-    if (own.length === 0) drawText(ctx, 'Пока пусто. Загляни к Мирзо на базар.', x, 44, { color: UI.dim });
+    if (own.length === 0) {
+      drawText(ctx, 'Пока пусто.', x, 48, { color: UI.dim });
+      drawText(ctx, 'Загляни к Мирзо на базар.', x, 59, { color: UI.dim });
+    }
+    const step = own.length > 9 ? 17 : 20;
     own.forEach((a, i) => {
       const on = p.save.equipped.includes(a.id);
-      ctx.fillStyle = a.color;
-      ctx.fillRect(x, 46 + i * 20, 6, 6);
-      drawText(ctx, (on ? '● ' : '') + a.name, x + 10, 43 + i * 20, { color: on ? UI.text : UI.dim });
-      drawText(ctx, a.desc, x + 10, 52 + i * 20, { color: '#6a5a8a', shadow: null });
+      const y = 46 + i * step;
+      drawIcon(ctx, 'amulet', x + 5, y + 6, amuletPal(a.color, on));
+      drawText(ctx, a.name, x + 14, y, { color: on ? UI.text : UI.dim });
+      if (on) drawIcon(ctx, 'check', VIEW_W - 30, y + 5);
+      drawText(ctx, a.desc, x + 14, y + 9, { color: '#6a5a8a', shadow: null });
     });
-    drawText(ctx, `Сердца ${p.save.maxHp} · свет ${p.save.lightMax} · осколки ${p.save.heartShards % 4}/4`, VIEW_W / 2, VIEW_H - 26, { align: 'center', color: UI.dim });
+    // сердца, свет, осколки
+    drawDivider(ctx, 30, VIEW_H - 36, VIEW_W - 60);
+    const by = VIEW_H - 30;
+    drawIcon(ctx, 'heart', 150, by + 5);
+    drawText(ctx, `${p.save.maxHp}`, 158, by, { color: '#ff9ab0' });
+    drawIcon(ctx, 'lamp', 200, by + 5);
+    drawText(ctx, `${p.save.lightMax}`, 208, by, { color: UI.sel });
+    const sx = 250 + drawText(ctx, 'осколки сердца', 250, by, { color: UI.dim }) + 6;
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = K.ink;
+      ctx.fillRect(sx + i * 8, by + 1, 7, 7);
+      ctx.fillStyle = i < p.save.heartShards % 4 ? '#ff3d6b' : '#2e2440';
+      ctx.fillRect(sx + 1 + i * 8, by + 2, 5, 5);
+    }
   }
   renderJournal(ctx: CanvasRenderingContext2D, p: Play): void {
-    drawFrame(ctx, 14, 10, VIEW_W - 28, VIEW_H - 20, t('Журнал'));
-    const tabs = [t('Фрески'), 'Поручения', 'Люди', 'Стражи', 'Итоги'];
-    tabs.forEach((s, i) => {
-      const tx = 62 + i * 89;
-      drawText(ctx, (i === this.tab ? '‹ ' : '') + s + (i === this.tab ? ' ›' : ''), tx, 32, { align: 'center', color: i === this.tab ? UI.sel : UI.dim });
-      addTap({ x0: tx - 40, x1: tx + 40, y0: 27, y1: 44, ax: tx, ay: 32, sel: i === this.tab, noConfirm: true });
-    });
-    ctx.fillStyle = UI.goldD;
-    ctx.fillRect(24, 44, VIEW_W - 48, 1);
+    drawPanel(ctx, 14, 14, VIEW_W - 28, VIEW_H - 28, { title: t('Журнал') });
+    drawTabs(ctx, [t('Фрески'), 'Поручения', 'Люди', 'Стражи', 'Итоги'], ['fresco', 'quest', 'people', 'guard', 'summary'], this.tab, 20, 28, 440);
+    drawDivider(ctx, 24, 46, VIEW_W - 48);
     const s = p.save;
+    const LX = 36;
+    // новая вкладка въезжает со стороны перелистывания и проявляется
+    if (this.tab !== this.shownTab) {
+      this.flipDir = (this.tab - this.shownTab + 5) % 5 <= 2 ? 1 : -1;
+      this.flipAt = this.t;
+      this.shownTab = this.tab;
+    }
+    const fk = Math.min(1, (this.t - this.flipAt) / 14);
+    const fe = 1 - (1 - fk) ** 3;
+    const sh = Math.round(this.flipDir * (1 - fe) * 30);
+    ctx.save();
+    if (fk < 1) {
+      ctx.beginPath();
+      ctx.rect(18, 48, VIEW_W - 36, VIEW_H - 48 - 34);
+      ctx.clip();
+      ctx.translate(sh, 0);
+    }
     if (this.tab === 0) {
       FRESCO_IDS.forEach((id, i) => {
         const has = s.frescoes.includes(id);
-        drawItem(ctx, has ? FRESCOES[id]!.title : '— не найдена —', 44, 50 + i * 14, i === this.sub, !has);
+        menuItem(ctx, has ? FRESCOES[id]!.title : '— не найдена —', LX, 54 + i * 19, i === this.sub, { disabled: !has, icon: 'fresco', barW: 196 });
       });
       const id = FRESCO_IDS[this.sub]!;
       if (s.frescoes.includes(id)) {
-        ctx.drawImage(frescoArt(id), 260, 50, 160, 120);
-        drawText(ctx, 'Выбор — прочитать', 340, 180, { align: 'center', color: UI.dim });
+        drawFramed(ctx, frescoArt(id), 262, 58, 160, 120);
+        drawText(ctx, FRESCOES[id]!.title, 342, 186, { align: 'center', color: UI.sel });
+        drawText(ctx, 'Выбор — прочитать', 342, 200, { align: 'center', color: UI.dim });
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        ctx.fillRect(262, 58, 160, 120);
+        drawIcon(ctx, 'fresco', 342, 112, DIM);
+        drawText(ctx, 'Ищи на стенах старых мест.', 342, 186, { align: 'center', color: K.faint });
       }
+      drawText(ctx, `Найдено ${s.frescoes.length} из ${FRESCO_IDS.length}`, LX - 8, VIEW_H - 44, { color: UI.dim });
     } else if (this.tab === 1) {
       const list = this.errands(p);
       if (list.length === 0) {
-        drawText(ctx, 'Пока никто ни о чём не просил.', VIEW_W / 2, 60, { align: 'center', color: UI.dim });
-        drawText(ctx, 'Говори с людьми: у курьера всегда найдётся работа.', VIEW_W / 2, 74, { align: 'center', color: UI.dim });
+        drawIcon(ctx, 'quest', VIEW_W / 2, 74, DIM);
+        drawText(ctx, 'Пока никто ни о чём не просил.', VIEW_W / 2, 88, { align: 'center', color: UI.dim });
+        drawText(ctx, 'Говори с людьми: у курьера всегда найдётся работа.', VIEW_W / 2, 102, { align: 'center', color: UI.dim });
       }
       list.forEach((q, i) => {
         const done = q.done(s);
-        drawItem(ctx, (done ? '★ ' : '') + q.name, 44, 50 + i * 14, i === this.sub, done && i !== this.sub);
+        menuItem(ctx, q.name, LX, 54 + i * 14, i === this.sub, { disabled: done && i !== this.sub, icon: done ? 'check' : 'quest', barW: 180 });
       });
       const q = list[this.sub];
       if (q) {
         const done = q.done(s);
-        const x = 236;
+        const x = 230;
+        drawPanel(ctx, x - 6, 52, 222, 178, { style: 'glass', accent: done ? K.teal : K.gold, flat: true });
         const face = getPortrait(q.giver);
-        if (face) ctx.drawImage(face, x, 50, 40, 40);
-        drawText(ctx, q.name, x + 48, 52, { color: UI.sel });
-        drawText(ctx, NPCS[q.giver]?.name ?? '', x + 48, 64, { color: NPCS[q.giver]?.color ?? UI.dim });
+        if (face) drawFramed(ctx, face, x + 2, 60, 48, 48);
+        drawText(ctx, q.name, x + 58, 60, { color: UI.sel });
+        drawText(ctx, NPCS[q.giver]?.name ?? '', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
         const pr = q.progress?.(s);
-        drawText(ctx, done ? 'выполнено' : pr ? `${pr[0]} из ${pr[1]}` : 'в пути', x + 48, 76, { color: done ? UI.teal : UI.text });
-        if (pr && !done) {
-          // полоска прогресса
-          ctx.fillStyle = '#2a2038';
-          ctx.fillRect(x + 100, 79, 96, 3);
-          ctx.fillStyle = UI.gold;
-          ctx.fillRect(x + 100, 79, Math.round((96 * pr[0]) / Math.max(1, pr[1])), 3);
-        }
-        ctx.fillStyle = UI.goldD;
-        ctx.fillRect(x, 96, 200, 1);
-        const body = wrapText(done ? q.after : q.hint(s), 200).slice(0, 6);
-        body.forEach((l, k) => drawText(ctx, l, x, 102 + k * 11, { color: UI.text }));
-        drawText(ctx, `Награда: ${q.reward}`, x, 108 + body.length * 11, { color: done ? UI.dim : '#ffe9a8' });
+        if (done) {
+          drawIcon(ctx, 'check', x + 63, 90);
+          drawText(ctx, 'выполнено', x + 70, 85, { color: UI.teal });
+        } else if (pr) {
+          drawText(ctx, `${pr[0]} из ${pr[1]}`, x + 58, 85, { color: UI.text });
+          drawBar(ctx, x + 100, 89, 100, pr[0] / Math.max(1, pr[1]));
+        } else drawText(ctx, 'в пути', x + 58, 85, { color: UI.text });
+        drawDivider(ctx, x, 116, 210);
+        const body = wrapText(done ? q.after : q.hint(s), 200).slice(0, 7);
+        body.forEach((l, k) => drawText(ctx, l, x + 2, 124 + k * 11, { color: UI.text }));
+        const ry = 130 + body.length * 11;
+        drawIcon(ctx, 'coin', x + 7, ry + 5, done ? DIM : undefined);
+        drawText(ctx, `Награда: ${q.reward}`, x + 16, ry, { color: done ? UI.dim : K.coin });
       }
       const [qd, qn] = questsDone(s);
-      drawText(ctx, `Выполнено ${qd} из ${qn}`, 44, VIEW_H - 38, { color: UI.dim });
+      drawText(ctx, `Выполнено ${qd} из ${qn}`, LX - 8, VIEW_H - 44, { color: UI.dim });
     } else if (this.tab === 2) {
       const ppl = this.people(p);
-      if (ppl.length === 0) drawText(ctx, 'Ты ещё ни с кем не говорил. Нажми вверх рядом с человеком.', VIEW_W / 2, 60, { align: 'center', color: UI.dim });
-      ppl.forEach((id, i) => drawItem(ctx, NPCS[id]!.name, 44, 50 + i * 14, i === this.sub));
+      if (ppl.length === 0) {
+        drawIcon(ctx, 'people', VIEW_W / 2, 74, DIM);
+        drawText(ctx, 'Ты ещё ни с кем не говорил. Нажми вверх рядом с человеком.', VIEW_W / 2, 88, { align: 'center', color: UI.dim });
+      }
+      ppl.forEach((id, i) => menuItem(ctx, NPCS[id]!.name, LX, 54 + i * 14, i === this.sub, { icon: 'npc', barW: 180, color: NPCS[id]!.color }));
       const id = ppl[this.sub];
       if (id) {
-        const face = getPortrait(id);
-        if (face) ctx.drawImage(face, 260, 50, 72, 72);
         const d = NPCS[id]!;
+        const face = getPortrait(id);
+        if (face) drawFramed(ctx, face, 300, 56, 72, 72, d.color);
+        drawText(ctx, d.name, 336, 136, { align: 'center', color: d.color });
         const last = [...d.talks].reverse().find((tk) => s.flags['talk:' + tk.id]);
         const line = last?.lines.find(([w]) => w === id)?.[1] ?? '';
-        wrapText(`«${line}»`, 180).slice(0, 6).forEach((l, k) => drawText(ctx, l, 260, 126 + k * 11, { color: d.color }));
+        const lines = wrapText(`«${line}»`, 196).slice(0, 6);
+        const bh = 10 + lines.length * 11;
+        drawPanel(ctx, 236, 150, 204, bh, { style: 'glass', accent: d.color, flat: true });
+        // хвостик реплики
+        ctx.fillStyle = 'rgba(30,18,54,0.95)';
+        ctx.fillRect(333, 147, 6, 3);
+        ctx.fillRect(335, 145, 2, 2);
+        lines.forEach((l, k) => drawText(ctx, l, 242, 155 + k * 11, { color: UI.text }));
       }
     } else if (this.tab === 3) {
-      BOSS_IDS.forEach((b, i) => {
-        const beat = !!s.flags['boss:' + b];
-        drawText(ctx, beat ? '★ ' + BOSS_NAMES[b] : '☆ ???', 44, 52 + i * 18, { color: beat ? UI.sel : UI.dim });
-      });
+      BOSS_IDS.forEach((b, i) => this.bossCard(ctx, s, b, 31 + (i % 4) * 106, 54 + Math.floor(i / 4) * 50));
       // стражи вне песни: каждого показываем, только когда герой добрался до его зоны (балка — t_, тайный Ашт — a_)
       const aside = OPTIONAL_BOSSES.filter((b) => s.visited.some((id) => id.startsWith(b === 'khurshed' ? 'a_' : 't_')));
       if (aside.length) {
-        drawText(ctx, 'Вне песни', 260, 52, { color: UI.dim });
-        aside.forEach((b, i) => {
-          const beat = !!s.flags['boss:' + b];
-          drawText(ctx, beat ? '★ ' + BOSS_NAMES[b] : '☆ ???', 260, 70 + i * 18, { color: beat ? UI.sel : UI.dim });
-        });
+        drawDivider(ctx, 30, 160, VIEW_W - 60);
+        drawText(ctx, 'Вне песни', VIEW_W / 2, 164, { align: 'center', color: UI.dim });
+        aside.forEach((b, i) => this.bossCard(ctx, s, b, 31 + i * 106, 178));
       }
     } else {
-      const lines = [
-        `${t('Время')}: ${formatTime(s.time)}`,
-        `${t('Пройдено')}: ${completion(s)}%`,
-        `Комнат: ${s.visited.length}`,
-        `Падений: ${s.deaths}`,
-        `Способностей: ${s.abilities.length} из 7`,
-        `Амулетов: ${s.amulets.length} из ${AMULETS.length}`,
-        `Фресок: ${s.frescoes.length} из 9`,
-        `Поручений: ${questsDone(s).join(' из ')}`,
-        `Тайников: ${secretsFound(s).join(' из ')}`,
+      const sx = 30;
+      const sw = 190;
+      const rows: [IconName, string, string, string?][] = [
+        ['time', t('Время'), formatTime(s.time)],
+        ['star', t('Пройдено'), `${completion(s)}%`, UI.sel],
+        ['map', 'Комнат', String(s.visited.length)],
+        ['heart', 'Падений', String(s.deaths), '#ff7a9a'],
+        ['bolt', 'Способностей', `${s.abilities.length} из 7`],
+        ['amulet', 'Амулетов', `${s.amulets.length} из ${AMULETS.length}`],
+        ['fresco', 'Фресок', `${s.frescoes.length} из 9`],
+        ['quest', 'Поручений', questsDone(s).join(' из ')],
+        ['secret', 'Тайников', secretsFound(s).join(' из ')],
       ];
-      lines.forEach((l, i) => drawText(ctx, l, 44, 52 + i * 15));
+      rows.forEach(([ic, l, v, c], i) => {
+        if (i % 2 === 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.03)';
+          ctx.fillRect(sx - 4, 52 + i * 18, sw + 8, 16);
+        }
+        statRow(ctx, ic, l, v, sx, 55 + i * 18, sw, c);
+      });
       const sp = Object.entries(s.splits).sort((a, b) => a[1] - b[1]);
-      drawText(ctx, 'Сплиты по зонам', 260, 52, { color: UI.sel });
-      sp.forEach(([z, f], i) => {
-        drawText(ctx, ZONES[z as ZoneId]?.name ?? z, 260, 66 + i * 12, { color: UI.dim });
-        drawText(ctx, formatTime(f), VIEW_W - 34, 66 + i * 12, { align: 'right', color: UI.text });
+      const tx = 250;
+      // куда идти дальше: следующий шаг песни
+      const nx = whereNext(s);
+      const nz = ZONES[nx.zone];
+      const body = wrapText(nx.text, 180).slice(0, 2);
+      const ch = 24 + body.length * 11;
+      drawPanel(ctx, tx - 6, 50, VIEW_W - tx - 20, ch, { style: 'glass', accent: nz.accent, flat: true });
+      drawIcon(ctx, 'map', tx + 5, 60);
+      drawText(ctx, 'Куда идти', tx + 14, 55, { color: UI.sel });
+      drawText(ctx, nz.name, VIEW_W - 34, 55, { align: 'right', color: nz.accent });
+      body.forEach((l, k) => drawText(ctx, l, tx, 68 + k * 11, { color: UI.text }));
+      const hy = 50 + ch + 8;
+      drawIcon(ctx, 'time', tx + 5, hy + 5);
+      drawText(ctx, 'Сплиты по зонам', tx + 14, hy, { color: UI.sel });
+      if (sp.length === 0) drawText(ctx, 'Пока ни одной новой зоны.', tx, hy + 15, { color: K.faint });
+      sp.forEach(([zz, f], i) => {
+        const zd = ZONES[zz as ZoneId];
+        const y = hy + 15 + i * 12;
+        ctx.fillStyle = zd?.accent ?? UI.dim;
+        ctx.fillRect(tx + 2, y + 3, 4, 4);
+        drawText(ctx, zd?.name ?? zz, tx + 12, y, { color: UI.dim });
+        drawText(ctx, formatTime(f), VIEW_W - 34, y, { align: 'right', color: UI.text });
       });
     }
-    drawText(ctx, '← → вкладки', VIEW_W / 2, VIEW_H - 24, { align: 'center', color: '#4a3e5a' });
+    if (fk < 1) {
+      // проявление: тёмная вуаль поверх въезжающей страницы тает
+      ctx.globalAlpha = 0.8 * (1 - fe);
+      ctx.fillStyle = '#120b20';
+      ctx.fillRect(18 - sh, 48, VIEW_W - 36, VIEW_H - 48 - 34);
+    }
+    ctx.restore();
+    drawHints(
+      ctx,
+      p.input,
+      [
+        ['left', ''],
+        ['right', 'вкладки'],
+        ['back', 'назад'],
+      ],
+      VIEW_H - 31,
+    );
   }
+  /** Карточка стража: окошко его зоны, имя, звезда. Непобеждённый — в тени. */
+  private bossCard(ctx: CanvasRenderingContext2D, s: Play['save'], b: string, x: number, y: number): void {
+    const beat = !!s.flags['boss:' + b];
+    const z = BOSS_ZONE[b] ?? 'city';
+    const w = 100;
+    const h = 42;
+    ctx.fillStyle = K.ink;
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.globalAlpha = beat ? 1 : 0.3;
+    ctx.drawImage(zoneVignette(z, w, h), x, y);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = beat ? ZONES[z].accent : '#3a2e4a';
+    ctx.fillRect(x - 1, y + h, w + 2, 1);
+    if (beat) {
+      drawIcon(ctx, 'star', x + w - 8, y + 8);
+      const lines = wrapText(BOSS_NAMES[b]!, w - 10);
+      lines.forEach((l, k) => drawText(ctx, l, x + w / 2, y + h - 12 - (lines.length - 1 - k) * 10, { align: 'center', color: '#ffffff', outline: K.ink }));
+    } else {
+      drawIcon(ctx, 'boss', x + w / 2, y + 16, DIM);
+      drawText(ctx, '???', x + w / 2, y + h - 12, { align: 'center', color: UI.dim, outline: K.ink });
+    }
+  }
+}
+
+const PAUSE_ICONS: Record<string, IconName> = {
+  Вернуться: 'play',
+  Карта: 'map',
+  Способности: 'bolt',
+  Журнал: 'book',
+  Фото: 'camera',
+  Настройки: 'gear',
+  'Выйти в меню': 'door',
+};
+
+const ABILITY_ICON: Record<string, IconName> = {
+  dash: 'bolt',
+  pogo: 'blade',
+  wall: 'hand',
+  swim: 'wave',
+  light: 'lamp',
+  double: 'wings',
+  hook: 'ring',
+};
+
+/** Где живёт страж — фон его карточки. */
+const BOSS_ZONE: Record<string, ZoneId> = {
+  serpent: 'city',
+  dev: 'varzob',
+  nahang: 'lake',
+  bronze: 'ruins',
+  dark: 'caves',
+  leopard: 'pamir',
+  shadow: 'hisor',
+  boar: 'tugai',
+  albasty: 'tugai',
+  khurshed: 'asht',
+};
+
+/** Амулет своего цвета; снятый — приглушённый. */
+function amuletPal(color: string, on: boolean): Record<string, string> {
+  return on ? { t: color, T: color, g: '#ffd46b' } : { t: color, T: color, g: '#7a6a8a', G: '#3a2e4a', w: color };
 }

@@ -6,8 +6,9 @@ import { VIEW_H, VIEW_W } from '../config';
 import { hash2, hashStr, Rng } from '../engine/rng';
 import { ZONES, type ZoneId } from '../world/zones';
 import { blurred, softNoise, stretched } from './backgrounds';
+import { bakeBlizzard, weatherAt, wrapImg } from './bgfx';
 import { makeCanvas, mix, rgba } from './canvas';
-import { bakeScale, snap } from './hd';
+import { bakeScale, HD, snap } from './hd';
 
 const FW = 960;
 const FH = 120;
@@ -24,6 +25,9 @@ export interface Atmos {
   fog: HTMLCanvasElement | null;
   /** Масштаб, в котором запечены слои. */
   k: number;
+  zid: ZoneId;
+  /** Струи метели (только там, где она бывает). */
+  blizzard: HTMLCanvasElement | null;
 }
 
 type Ctx = CanvasRenderingContext2D;
@@ -63,6 +67,39 @@ function spike(c: Ctx, cx: number, y0: number, w: number, h: number, down: boole
   c.fill();
 }
 
+/** Натёчный столб: бусины натёка друг на друге, сужаются кверху, макушка круглая — не остриё. */
+function dripstone(c: Ctx, cx: number, base: number, w: number, h: number, rng: Rng): void {
+  const n = 4 + Math.floor(h / 14);
+  let x = cx;
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    const rx = (w / 2) * (1 - t * 0.55) * rng.range(0.88, 1.1);
+    const ry = (h / n) * rng.range(0.7, 0.95);
+    x += rng.range(-1.2, 1.2);
+    c.beginPath();
+    c.ellipse(x, base - t * h - ry * 0.6, rx, ry, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.beginPath();
+  c.arc(x, base - h + w * 0.12, w * 0.24, 0, Math.PI * 2);
+  c.fill();
+}
+
+/** Пещерный гриб: тонкая ножка и шляпка-купол. */
+function mushroom(c: Ctx, x: number, base: number, h: number, cap: number, lean: number): void {
+  c.beginPath();
+  c.moveTo(x - 1.2, base);
+  c.quadraticCurveTo(x + lean * 0.5, base - h / 2, x + lean - 0.8, base - h);
+  c.lineTo(x + lean + 0.8, base - h);
+  c.quadraticCurveTo(x + lean * 0.5 + 1.4, base - h / 2, x + 1.2, base);
+  c.closePath();
+  c.fill();
+  c.beginPath();
+  c.ellipse(x + lean, base - h, cap, cap * 0.55, 0, Math.PI, Math.PI * 2);
+  c.closePath();
+  c.fill();
+}
+
 /** Провисающий провод или ветка. */
 function wire(c: Ctx, x0: number, y0: number, x1: number, y1: number, sag: number, w = 0.9): void {
   c.lineWidth = w;
@@ -85,6 +122,8 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
   c.strokeStyle = ink;
   c.lineCap = 'round';
   const B = FH; // нижний край
+  // огоньки вне фокуса (боке): кладутся поверх размытого силуэта, светятся сложением
+  const bokeh: [number, number, string, number][] = [];
   // кластеры: силуэты группами с пустыми промежутками, чтобы не закрывать игру
   let x = rng.range(20, 120);
   while (x < FW - 60) {
@@ -103,6 +142,7 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
             // антенна с перекладинами и вытяжная труба
             c.fillRect(x + 6, B - 84, 1.6, 84);
             for (let k = 0; k < 4; k++) c.fillRect(x - 3 + k, B - 78 + k * 7, 20 - k * 2, 1.4);
+            bokeh.push([x + 6.8, B - 86, '#ff3a5a', 5]);
             c.fillRect(x + 20, B - 30, 13, 30);
             c.fillRect(x + 18, B - 33, 17, 4);
           } else {
@@ -186,9 +226,16 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
           tuft(c, x + 26, B, 16, 5, rng, 0.3);
           break;
         case 'caves':
-          spike(c, x, B, rng.range(12, 20), rng.range(34, 58), false, rng.range(-3, 3));
-          spike(c, x + rng.range(10, 16), B, rng.range(7, 12), rng.range(20, 40), false, rng.range(-2, 2));
-          if (kind < 0.4) spike(c, x - rng.range(8, 14), B, 6, rng.range(12, 22), false);
+          // натёчные столбы на круглом основании и грибы со светящимися шляпками — явно декор,
+          // не шипы: ни одного острого конца
+          boulder(c, x + 4, B, rng.range(40, 60), rng.range(10, 16), rng);
+          dripstone(c, x, B - 4, rng.range(13, 19), rng.range(30, 50), rng);
+          if (kind < 0.6) dripstone(c, x + rng.range(14, 20), B - 3, rng.range(8, 12), rng.range(16, 28), rng);
+          if (kind < 0.5) {
+            const mx = x - rng.range(14, 22);
+            for (let i = 0; i < 3; i++) mushroom(c, mx + i * 6, B - 2, rng.range(8, 16), rng.range(3.5, 6), rng.range(-2, 2));
+            bokeh.push([mx + 6, B - rng.range(10, 16), rng.pick(['#a88cff', '#7ae8ff']), rng.range(6, 9)]);
+          }
           break;
         case 'pamir':
           boulder(c, x, B, rng.range(40, 70), rng.range(20, 30), rng);
@@ -236,6 +283,7 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
             c.beginPath();
             c.ellipse(x + 60.5, 20, 3.5, 4.5, 0, 0, 6.3);
             c.fill();
+            bokeh.push([x + 60.5, 21, rng.pick(['#ff3d8b', '#3fe0d0', '#ffd23f']), 7]);
           }
           break;
         case 'varzob':
@@ -281,13 +329,20 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
               c.lineTo(x + 3, len + 9);
               c.lineTo(x - 3, len + 9);
               c.fill();
+              bokeh.push([x, len + 6, '#ffb060', 8]);
             }
           } else c.fillRect(x - 10, 0, 44, 5);
           break;
-        case 'caves':
-          spike(c, x, 0, rng.range(10, 22), rng.range(22, 50), true, rng.range(-3, 3));
-          spike(c, x + rng.range(10, 16), 0, rng.range(6, 10), rng.range(10, 26), true);
+        case 'caves': {
+          // сосульки-сталактиты с каплей на конце
+          const h1 = rng.range(22, 46);
+          spike(c, x, 0, rng.range(12, 22), h1, true, rng.range(-3, 3));
+          c.beginPath();
+          c.arc(x, h1 + 3, 1.6, 0, Math.PI * 2);
+          c.fill();
+          spike(c, x + rng.range(10, 16), 0, rng.range(7, 11), rng.range(10, 24), true);
           break;
+        }
         case 'pamir':
           c.fillRect(x - 22, 0, 64, 3);
           for (let i = 0; i < 7; i++) spike(c, x - 18 + i * 9, 3, 4.5, rng.range(6, 20), true);
@@ -311,6 +366,26 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
   }
   sc.fillStyle = g;
   sc.fillRect(0, 0, FW * BAKE, FH * BAKE);
+  if (zid === 'caves' && which === 'bottom') {
+    // пещерная дымка по силуэтам снизу: они уходят в туман, а не стоят чёрными зубьями
+    const m = sc.createLinearGradient(0, FH * BAKE * 0.45, 0, FH * BAKE);
+    m.addColorStop(0, rgba(z.fog, 0));
+    m.addColorStop(1, rgba(z.fog, 0.32));
+    sc.fillStyle = m;
+    sc.fillRect(0, 0, FW * BAKE, FH * BAKE);
+  }
+  sc.globalCompositeOperation = 'lighter';
+  sc.setTransform(BAKE, 0, 0, BAKE, 0, 0);
+  for (const [bx, by, col, r] of bokeh) {
+    for (const off of [0, -FW, FW]) {
+      const gg = sc.createRadialGradient(bx + off, by, 0, bx + off, by, r);
+      gg.addColorStop(0, rgba(mix(col, '#ffffff', 0.5), 0.9));
+      gg.addColorStop(0.35, rgba(col, 0.55));
+      gg.addColorStop(1, rgba(col, 0));
+      sc.fillStyle = gg;
+      sc.fillRect(bx + off - r, by - r, r * 2, r * 2);
+    }
+  }
   return soft;
 }
 
@@ -355,15 +430,17 @@ export function getAtmos(zid: ZoneId): Atmos {
   const seed = hashStr(zid) & 0xffff;
   const z = ZONES[zid];
   const shafts = zid === 'varzob' || zid === 'lake' || zid === 'ruins' || zid === 'hisor' || zid === 'pamir' || zid === 'tugai' || zid === 'asht';
-  const fogs = zid === 'varzob' || zid === 'lake' || zid === 'caves' || zid === 'pamir' || zid === 'hisor' || zid === 'city' || zid === 'tugai';
+  const fogs = zid === 'varzob' || zid === 'lake' || zid === 'caves' || zid === 'pamir' || zid === 'hisor' || zid === 'city' || zid === 'tugai' || zid === 'ruins';
   const shaftColor = zid === 'ruins' ? '#ffcf8a' : zid === 'hisor' ? '#ff9a6a' : zid === 'pamir' ? '#cfe4ff' : zid === 'varzob' ? '#ffe8d0' : zid === 'tugai' ? '#ffe8a0' : zid === 'asht' ? '#fff0d8' : '#d8fff4';
   a = {
     bottom: bake(zid, seed, 'bottom'),
     top: bake(zid, seed, 'top'),
     sway: zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 1 : zid === 'pamir' || zid === 'ruins' ? 0.4 : 0,
     shaft: shafts ? bakeShaft(shaftColor) : null,
-    fog: fogs ? stretched(softNoise(240, 24, seed + 5, zid === 'city' ? '#b060c0' : z.fog, 26, 8, 0.28, 2.2, (t) => Math.pow(Math.sin(Math.min(1, t * 1.08) * Math.PI), 1.4) * (0.35 + 0.65 * t)), 720, 64) : null,
+    fog: fogs ? stretched(softNoise(240, 24, seed + 5, zid === 'city' ? '#b060c0' : zid === 'hisor' ? '#a8584e' : z.fog, 26, 8, 0.28, 2.2, (t) => Math.pow(Math.sin(Math.min(1, t * 1.08) * Math.PI), 1.4) * (0.35 + 0.65 * t)), 720, 64) : null,
     k: bakeScale(),
+    zid,
+    blizzard: zid === 'pamir' ? bakeBlizzard(seed + 9) : null,
   };
   cache.set(zid, a);
   return a;
@@ -379,32 +456,87 @@ function wrapX(c: Ctx, img: HTMLCanvasElement, ox: number, y: number, w: number,
  * Передний план. Силуэты у пола стоят на «линии пола» комнаты (floorY) и живут в ближнем
  * плане: смещаются быстрее камеры и по X, и по Y. Свисающие — от потолка, видны у верха комнаты.
  */
-export function drawForeground(c: Ctx, a: Atmos, worldX: number, camY: number, floorY: number, hasCeil: boolean, time = 0): void {
+/** Радиус «окна» в переднем плане вокруг героя и сколько силуэта там остаётся. */
+const HOLE_R = 34;
+const HOLE_KEEP = 0.45;
+let fgBuf: HTMLCanvasElement | null = null;
+let fgCtx: Ctx | null = null;
+let fgS = 0;
+let hole: HTMLCanvasElement | null = null;
+
+/** Мягкое пятно для выреза: полное в середине (~20 px), к краю сходит на нет. */
+function holeSprite(): HTMLCanvasElement {
+  if (hole) return hole;
+  const n = 64;
+  hole = makeCanvas(n, n);
+  const h = hole.getContext('2d')!;
+  const g = h.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  g.addColorStop(0, 'rgba(0,0,0,1)');
+  g.addColorStop(0.6, 'rgba(0,0,0,1)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  h.fillStyle = g;
+  h.fillRect(0, 0, n, n);
+  return hole;
+}
+
+/**
+ * Полоса силуэтов. Если герой за ней — полоса рисуется через запасной холст, и вокруг героя
+ * в ней вырезается мягкое окно: силуэт там полупрозрачный и не прячет голову. Холст один
+ * на всё время (пересоздаётся только при смене масштаба), в кадре ничего не создаётся.
+ */
+function band(c: Ctx, img: HTMLCanvasElement, ox: number, y: number, skew: number, pivot: number, hx: number, hy: number): void {
+  const yy = snap(y);
+  if (hx < -HOLE_R || hx > VIEW_W + HOLE_R || hy < yy - HOLE_R || hy > yy + FH + HOLE_R) {
+    if (skew) {
+      c.save();
+      c.transform(1, 0, skew, 1, -skew * (yy + pivot), 0);
+      wrapX(c, img, ox, yy, FW, FH);
+      c.restore();
+    } else wrapX(c, img, ox, yy, FW, FH);
+    return;
+  }
+  const S = HD.s;
+  if (!fgBuf || fgS !== S) {
+    fgS = S;
+    fgBuf = makeCanvas(VIEW_W * S, FH * S, true); // перерисовывается каждый кадр
+    fgCtx = fgBuf.getContext('2d')!;
+  }
+  const b = fgCtx!;
+  b.setTransform(1, 0, 0, 1, 0, 0);
+  b.clearRect(0, 0, fgBuf.width, fgBuf.height);
+  b.imageSmoothingEnabled = true;
+  b.setTransform(S, 0, S * skew, S, -S * skew * pivot, 0);
+  wrapX(b, img, ox, 0, FW, FH);
+  b.setTransform(S, 0, 0, S, 0, 0);
+  b.globalCompositeOperation = 'destination-out';
+  b.globalAlpha = 1 - HOLE_KEEP;
+  b.drawImage(holeSprite(), hx - HOLE_R, hy - yy - HOLE_R, HOLE_R * 2, HOLE_R * 2);
+  b.globalAlpha = 1;
+  b.globalCompositeOperation = 'source-over';
+  c.drawImage(fgBuf, 0, 0, fgBuf.width, fgBuf.height, 0, yy, VIEW_W, FH);
+}
+
+/**
+ * Передний план. Силуэты у пола стоят на «линии пола» комнаты (floorY) и живут в ближнем
+ * плане: смещаются быстрее камеры и по X, и по Y. Свисающие — от потолка, видны у верха комнаты.
+ * hx, hy — герой на экране: вокруг него силуэты становятся полупрозрачными.
+ */
+export function drawForeground(c: Ctx, a: Atmos, worldX: number, camY: number, floorY: number, hasCeil: boolean, time = 0, hx = -999, hy = -999): void {
   c.imageSmoothingEnabled = true;
   if (floorY > 0) {
     const sf = floorY - camY;
     const yb = sf + (sf - VIEW_H * 0.8) * (FG_PAR - 1) - FH + 22;
     if (yb < VIEW_H && yb + FH > 0) {
-      if (a.sway > 0) {
-        // растения качаются: сдвиг верха при неподвижном основании
-        const k = Math.sin(time * 0.021) * 0.035 * a.sway + Math.sin(time * 0.047 + 1) * 0.015 * a.sway;
-        c.save();
-        c.transform(1, 0, k, 1, -k * (yb + FH), 0);
-        wrapX(c, a.bottom, worldX * FG_PAR, snap(yb), FW, FH);
-        c.restore();
-      } else wrapX(c, a.bottom, worldX * FG_PAR, snap(yb), FW, FH);
+      // растения качаются: сдвиг верха при неподвижном основании
+      const k = a.sway > 0 ? Math.sin(time * 0.021) * 0.035 * a.sway + Math.sin(time * 0.047 + 1) * 0.015 * a.sway : 0;
+      band(c, a.bottom, worldX * FG_PAR, yb, k, FH, hx, hy);
     }
   }
   if (hasCeil) {
     const yt = -camY * FG_PAR - 6;
     if (yt + FH > 0) {
-      if (a.sway > 0) {
-        const k = Math.sin(time * 0.018 + 2) * 0.03 * a.sway;
-        c.save();
-        c.transform(1, 0, k, 1, -k * yt, 0);
-        wrapX(c, a.top, worldX * FG_PAR + 300, snap(yt), FW, FH);
-        c.restore();
-      } else wrapX(c, a.top, worldX * FG_PAR + 300, snap(yt), FW, FH);
+      const k = a.sway > 0 ? Math.sin(time * 0.018 + 2) * 0.03 * a.sway : 0;
+      band(c, a.top, worldX * FG_PAR + 300, yt, k, 0, hx, hy);
     }
   }
   c.imageSmoothingEnabled = false;
@@ -443,4 +575,31 @@ export function drawFog(c: Ctx, a: Atmos, worldX: number, camY: number, floorY: 
   wrapX(c, a.fog, -worldX * 0.9 - time * 0.1 + 400, y + 8, 720, H);
   c.globalAlpha = 1;
   c.imageSmoothingEnabled = false;
+}
+
+/**
+ * Погода-события поверх сцены: в грозу — короткий отсвет молнии на всём, в метель — белая
+ * мгла и косые снежные струи. Слабо, чтобы герой и враги читались; на крыше и в помещении — нет.
+ */
+export function drawWeather(c: Ctx, a: Atmos, worldX: number, time: number, indoor: boolean): void {
+  if (indoor) return;
+  const w = weatherAt(a.zid, time);
+  if (w.flash > 0) {
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = w.flash * 0.09;
+    c.fillStyle = '#8a7ad8';
+    c.fillRect(-2, -2, VIEW_W + 4, VIEW_H + 4);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+  }
+  if (a.blizzard && w.k > 0.02) {
+    c.globalAlpha = 0.1 * w.k;
+    c.fillStyle = '#dfe8f4';
+    c.fillRect(-2, -2, VIEW_W + 4, VIEW_H + 4);
+    // струи несутся быстрее камеры: ближний план
+    c.globalAlpha = 0.6 * w.k;
+    const oy = (time * 0.9) % 135;
+    for (let y = oy - 135, i = 0; y < VIEW_H; y += 135, i++) wrapImg(c, a.blizzard, worldX * 1.3 + time * (7 + i * 1.5) + i * 90, y, 256, 135);
+    c.globalAlpha = 1;
+  }
 }

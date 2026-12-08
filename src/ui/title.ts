@@ -1,12 +1,11 @@
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
-import { addTap } from './taps';
+import { addTap, beginTapFrame } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
 import { applyUpdate, BUILD, checkUpdate, justUpdated, updateReady, updateSupported } from './update';
 import { VIEW_H, VIEW_W } from '../config';
-import { drawText, wrapText } from '../gfx/font';
+import { makeCanvas } from '../gfx/canvas';
+import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawBackground, getBackground } from '../gfx/backgrounds';
-import { drawGlow } from '../gfx/light';
-import { snap } from '../gfx/hd';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
@@ -15,7 +14,12 @@ import { completion, formatTime } from '../game/completion';
 import { DIFFICULTIES, hardcoreUnlocked, RULES, type Difficulty } from '../game/difficulty';
 import { getRoom } from '../world/world';
 import { ZONE_ORDER, ZONES } from '../world/zones';
-import { drawFrame, drawItem, navigate, UI } from './frame';
+import { navigate, UI } from './frame';
+import { drawBar, drawDivider, drawHints, drawPanel, drawPlate, drawStar, K, menuItem, neonText, vignette } from './kit';
+import { drawIcon } from './icons';
+import { drawIcon as drawAppIcon } from '../gfx/icon';
+import { drawGlow } from '../gfx/light';
+import { drawLogo, drawMotes, drawOrnament, drawSun, logoSize, updateMotes, zoneVignette } from './titleart';
 import { SettingsPanel } from './settings';
 import { takeIncoming, takeIncomingError, TransferPanel } from './transfer';
 import { t } from './i18n';
@@ -23,6 +27,36 @@ import { t } from './i18n';
 const LAST_KEY = STORE.last;
 
 /** На телефоне кнопок нет — просим коснуться экрана. */
+let appIco: HTMLCanvasElement | null = null;
+/** Тёмная колонна под главным меню (запекается на высоту): плато в середине, мягкие края. */
+const columns = new Map<number, HTMLCanvasElement>();
+function menuColumn(h: number): HTMLCanvasElement {
+  let c = columns.get(h);
+  if (c) return c;
+  const w = 330;
+  c = makeCanvas(w, h);
+  const g = c.getContext('2d')!;
+  const hx = g.createLinearGradient(0, 0, w, 0);
+  hx.addColorStop(0, 'rgba(7,4,13,0)');
+  hx.addColorStop(0.22, 'rgba(7,4,13,0.7)');
+  hx.addColorStop(0.5, 'rgba(7,4,13,0.84)');
+  hx.addColorStop(0.78, 'rgba(7,4,13,0.7)');
+  hx.addColorStop(1, 'rgba(7,4,13,0)');
+  g.fillStyle = hx;
+  g.fillRect(0, 0, w, h);
+  // края сверху и снизу тают
+  g.globalCompositeOperation = 'destination-in';
+  const vy = g.createLinearGradient(0, 0, 0, h);
+  vy.addColorStop(0, 'rgba(0,0,0,0)');
+  vy.addColorStop(0.18, 'rgba(0,0,0,1)');
+  vy.addColorStop(0.82, 'rgba(0,0,0,1)');
+  vy.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = vy;
+  g.fillRect(0, 0, w, h);
+  columns.set(h, c);
+  return c;
+}
+const appIcon = (): HTMLCanvasElement => (appIco ??= drawAppIcon(16));
 const anyKey = (): string => (matchMedia('(pointer: coarse)').matches ? 'Коснись экрана' : 'Нажми любую кнопку');
 
 export function lastSlot(): number {
@@ -56,13 +90,23 @@ export class Title implements Scene {
   msg = '';
   msgT = 0;
   zoneI = 0;
-  sparks: { x: number; y: number; vy: number; l: number }[] = [];
+  /** Логотип: где он сейчас и насколько проявлен (плавно едет между страницами). */
+  logoY = 40;
+  logoA = 0;
+  /** Кадр, когда открылось главное меню: пункты проявляются лесенкой. */
+  menuT = 0;
+  /** С какого кадра проявляется логотип (при возврате из игры — сразу). */
+  private introT = 0;
   constructor(
     readonly game: Game,
     skipPress = false,
   ) {
     this.refresh();
-    if (skipPress) this.page = 'main';
+    if (skipPress) {
+      this.page = 'main';
+      this.introT = -200;
+      this.menuT = -200;
+    }
     const upd = justUpdated();
     if (upd) this.say(upd, 300);
   }
@@ -112,13 +156,7 @@ export class Title implements Scene {
       this.say('Вышла новая версия — «Обновить игру» в меню', 300);
     }
     if (this.t % 600 === 0) this.zoneI = (this.zoneI + 1) % ZONE_ORDER.length;
-    if (this.t % 5 === 0) this.sparks.push({ x: Math.random() * VIEW_W, y: VIEW_H + 4, vy: -0.3 - Math.random() * 0.5, l: 300 });
-    for (const s of this.sparks) {
-      s.y += s.vy;
-      s.x += Math.sin((s.y + s.l) * 0.03) * 0.2;
-      s.l--;
-    }
-    this.sparks = this.sparks.filter((s) => s.l > 0);
+    updateMotes(this.t);
     const inp = this.game.input;
     const ok = inp.pressed('confirm') || inp.pressed('jump');
     const back = inp.pressed('back') && !ok;
@@ -128,6 +166,7 @@ export class Title implements Scene {
           sound.unlock();
           sound.sfx('menu');
           this.page = 'main';
+          this.menuT = this.t;
           inp.consume();
         }
         break;
@@ -227,7 +266,7 @@ export class Title implements Scene {
     }
   }
   anyTouch = false;
-  installHelp: string[] = [];
+  installKind: 'ios' | 'menu' = 'menu';
   private nav(sel: number, n: number): number {
     const inp = this.game.input;
     const ns = navigate(sel, n, inp.pressed('up'), inp.pressed('down'));
@@ -285,7 +324,7 @@ export class Title implements Scene {
             this.msgT = 200;
           });
         else if (mode) {
-          this.installHelp = installHelp(mode);
+          this.installKind = mode;
           this.page = 'install';
         }
         break;
@@ -345,7 +384,43 @@ export class Title implements Scene {
         break;
     }
   }
+  /** Куда едет логотип и виден ли он на этой странице. */
+  private logoTarget(): [number, number] {
+    switch (this.page) {
+      case 'press':
+      case 'main':
+        return [36, 1];
+      case 'slots':
+      case 'slot':
+      case 'confirm':
+        return [8, 1];
+      default:
+        return [8, 0];
+    }
+  }
+  /** Что уже прогрето: бит 1 — меню на середине проявления, 2 — меню целиком, 4 — слоты. */
+  private warmed = 0;
+  /**
+   * Прогрев: пока на экране «нажми кнопку», меню и карточки слотов один раз рисуются под фоном.
+   * Кэши панелей, виньетки зон и шейдеры градиентов готовы заранее — первый показ меню не дёргается.
+   */
+  private warmUp(ctx: CanvasRenderingContext2D): void {
+    const bit = this.t < 23 ? 1 : this.t < 26 ? 2 : 4;
+    if (this.warmed & bit) return;
+    this.warmed |= bit;
+    const mt = this.menuT;
+    // середина проявления: полупрозрачные пункты на дробных y — у видеокарты это свои пути отрисовки
+    this.menuT = bit === 1 ? this.t - 14 : this.t - 200;
+    ctx.save();
+    if (bit !== 4) this.renderMain(ctx);
+    else this.renderSlots(ctx);
+    ctx.restore();
+    this.menuT = mt;
+    beginTapFrame();
+  }
   render(ctx: CanvasRenderingContext2D): void {
+    // прогрев — до фона: кадр затем рисуется поверх целиком, игрок прогрева не видит
+    if (this.page === 'press' && this.t >= 20 && this.warmed !== 7) this.warmUp(ctx);
     const z = ZONE_ORDER[this.zoneI]!;
     const bg = getBackground(z);
     drawBackground(ctx, bg, this.t * 0.6, 0, this.t);
@@ -357,44 +432,58 @@ export class Title implements Scene {
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = 'rgba(7,4,13,0.35)';
+    // цвет: края темнее
+    ctx.fillStyle = 'rgba(7,4,13,0.25)';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    for (const s of this.sparks) {
-      ctx.globalAlpha = Math.min(1, s.l / 60);
-      ctx.fillStyle = '#ffd46b';
-      ctx.fillRect(snap(s.x), snap(s.y), 1, 1);
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = vignette(ctx);
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.globalAlpha = 1;
+    drawMotes(ctx, this.t);
+
+    // логотип: проявляется при первом запуске, плавно переезжает между страницами
+    const [ty, ta] = this.logoTarget();
+    const intro = Math.max(0, Math.min(1, (this.t - this.introT - 8) / 70));
+    const ease = 1 - (1 - intro) ** 3;
+    this.logoY += (ty - this.logoY) * 0.18;
+    this.logoA += (ta - this.logoA) * 0.2;
+    const la = ease * this.logoA;
+    const L = logoSize();
+    const home = this.page === 'press' || this.page === 'main';
+    const ly = this.logoY + (1 - ease) * 10;
+    if (la > 0.01) {
+      drawSun(ctx, VIEW_W / 2, ly + L.h - 6, la * Math.max(0, Math.min(1, (this.logoY - 8) / 28)), this.t);
+      drawLogo(ctx, VIEW_W / 2, ly, la, this.t);
     }
-    ctx.globalAlpha = 1;
-    // логотип
-    const ly = this.page === 'press' || this.page === 'main' ? 44 : 14;
-    const glow = 0.6 + 0.4 * Math.sin(this.t * 0.05);
-    // неоновое зарево за логотипом
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.16 + 0.1 * glow;
-    for (let i = -2; i <= 2; i++) drawGlow(ctx, '#ff3d8b', VIEW_W / 2 + i * 44, ly + 11, 46);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    drawText(ctx, 'ТЕНЬ ПАМИРА', VIEW_W / 2, ly, { align: 'center', scale: 3, color: '#ff3d8b', outline: '#2a0a1a' });
-    ctx.globalAlpha = glow * 0.5;
-    drawText(ctx, 'ТЕНЬ ПАМИРА', VIEW_W / 2, ly - 1, { align: 'center', scale: 3, color: '#ffd0e0', shadow: null });
-    ctx.globalAlpha = 1;
-    if (this.page === 'press' || this.page === 'main')
-      drawText(ctx, 'свет, горы и один курьер', VIEW_W / 2, ly + 30, { align: 'center', color: '#3fe0d0' });
-    ctx.fillStyle = 'rgba(255,255,255,0.4)';
-    drawText(ctx, ZONES[z].name, VIEW_W - 6, VIEW_H - 12, { align: 'right', color: UI.dim });
+    if (home) {
+      const sa = Math.max(0, Math.min(1, (this.t - this.introT - 50) / 40)) * this.logoA;
+      drawOrnament(ctx, VIEW_W / 2, ly + L.h + 2, sa);
+      ctx.globalAlpha = sa;
+      neonText(ctx, 'свет, горы и один курьер', VIEW_W / 2, ly + L.h + 12, '#bffff6', K.teal, 0.3, 'center');
+      ctx.globalAlpha = 1;
+    }
 
     switch (this.page) {
-      case 'press':
-        if (Math.floor(this.t / 30) % 2 === 0) drawText(ctx, t(anyKey()), VIEW_W / 2, 190, { align: 'center', color: UI.sel });
-        break;
-      case 'main': {
-        const items = this.mainItems();
-        // длинное меню (обновление, установка, бой со стражами) ужимается, чтобы не наехать на строку внизу
-        const step = items.length > 8 ? 13 : 15;
-        const y0 = items.length > 9 ? 112 : 120;
-        items.forEach((it, i) => drawItem(ctx, t(it), VIEW_W / 2, y0 + i * step, i === this.sel, false, 'center'));
+      case 'press': {
+        const a = Math.max(0, Math.min(1, (this.t - this.introT - 90) / 30));
+        const pulse = 0.55 + 0.45 * Math.sin(this.t * 0.07);
+        // подложка: приглашение не спорит с неоновыми вывесками фона
+        ctx.globalAlpha = a;
+        const pc = menuColumn(34);
+        ctx.drawImage(pc, Math.round(VIEW_W / 2 - pc.width / 2), 174);
+        ctx.globalAlpha = a * pulse;
+        const s = t(anyKey());
+        neonText(ctx, s, VIEW_W / 2, 186, K.sel, '#ff9a5a', 0.25, 'center');
+        ctx.globalAlpha = a;
+        const hw = textWidth(s) / 2;
+        drawStar(ctx, VIEW_W / 2 - hw - 12, 191);
+        drawStar(ctx, VIEW_W / 2 + hw + 12, 191);
+        ctx.globalAlpha = 1;
         break;
       }
+      case 'main':
+        this.renderMain(ctx);
+        break;
       case 'slots':
       case 'slot':
       case 'confirm':
@@ -410,93 +499,335 @@ export class Title implements Scene {
         this.transfer!.render(ctx);
         break;
       case 'install':
-        drawFrame(ctx, 70, 60, VIEW_W - 140, 150, t('Установить игру'));
-        this.installHelp.forEach((l, i) => drawText(ctx, l, VIEW_W / 2, 84 + i * 15, { align: 'center', color: i >= 4 ? UI.teal : UI.text }));
-        drawText(ctx, t(anyKey()), VIEW_W / 2, 190, { align: 'center', color: UI.dim });
+        this.renderInstall(ctx);
         break;
       case 'credits':
-        drawFrame(ctx, 70, 50, VIEW_W - 140, 180, t('Титры'));
-        [
-          'Тень Памира',
-          'Всё — графика, музыка, звуки и шрифт —',
-          'сгенерировано кодом. Ни одного скачанного файла.',
-          '',
-          'Мир и персонажи придуманы с нуля.',
-          'Вдохновлено горами Таджикистана',
-          'и запахом чая в чайхане.',
-          '',
-          'Спасибо, что играешь.',
-        ].forEach((l, i) => drawText(ctx, l, VIEW_W / 2, 74 + i * 15, { align: 'center', color: i === 0 ? UI.sel : UI.text }));
+        this.renderCredits(ctx);
         break;
     }
+    // нижняя строка: версия, зона фона
+    const fg = ctx.createLinearGradient(0, VIEW_H - 22, 0, VIEW_H);
+    fg.addColorStop(0, 'rgba(7,4,13,0)');
+    fg.addColorStop(1, 'rgba(7,4,13,0.75)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, VIEW_H - 22, VIEW_W, 22);
     if (this.msgT > 0) {
       ctx.globalAlpha = Math.min(1, this.msgT / 20);
-      drawText(ctx, this.msg, VIEW_W / 2, VIEW_H - 24, { align: 'center', color: UI.teal });
+      const mw = textWidth(this.msg) + 24;
+      drawPanel(ctx, VIEW_W / 2 - mw / 2, VIEW_H - 30, mw, 15, { style: 'glass', flat: true });
+      drawText(ctx, this.msg, VIEW_W / 2, VIEW_H - 27, { align: 'center', color: UI.teal });
       ctx.globalAlpha = 1;
     }
-    drawText(ctx, BUILD, 6, VIEW_H - 12, { color: '#4a3e5a', shadow: null });
+    drawText(ctx, BUILD, 6, VIEW_H - 12, { color: K.faint, shadow: null });
+    const zn = ZONES[z].name;
+    drawText(ctx, zn, VIEW_W - 6, VIEW_H - 12, { align: 'right', color: UI.dim });
+    ctx.fillStyle = ZONES[z].accent;
+    const zx = VIEW_W - 12 - textWidth(zn);
+    ctx.fillRect(zx - 1, VIEW_H - 7, 3, 1);
+    ctx.fillRect(zx, VIEW_H - 8, 1, 3);
+  }
+  /** Главное меню: тёмная колонна под пунктами, пункты проявляются лесенкой. */
+  renderMain(ctx: CanvasRenderingContext2D): void {
+    const items = this.mainItems();
+    // длинное меню (обновление, установка, бой со стражами) ужимается, чтобы не наехать на строку внизу
+    const step = items.length > 8 ? 13 : 15;
+    const y0 = items.length > 9 ? 112 : 120;
+    const y1 = y0 + (items.length - 1) * step + 10;
+    const ma = Math.max(0, Math.min(1, (this.t - this.menuT) / 20));
+    ctx.globalAlpha = ma;
+    // колонна-подложка: широкая и мягкая со всех сторон — неон вывесок фона уходит под неё
+    const cv = menuColumn(y1 - y0 + 44);
+    ctx.drawImage(cv, Math.round(VIEW_W / 2 - cv.width / 2), y0 - 22);
+    drawDivider(ctx, VIEW_W / 2 - 70, y0 - 9, 140);
+    drawDivider(ctx, VIEW_W / 2 - 70, y1 + 6, 140);
+    ctx.globalAlpha = 1;
+    items.forEach((it, i) => {
+      const a = Math.max(0, Math.min(1, (this.t - this.menuT - 6 - i * 4) / 16));
+      const e = 1 - (1 - a) ** 2;
+      menuItem(ctx, t(it), VIEW_W / 2, y0 + i * step, i === this.sel, { align: 'center', alpha: e, dy: Math.round((1 - e) * 6), color: it === 'Обновить игру' ? K.teal : undefined });
+    });
+  }
+  /** Как поставить игру значком: телефон-подсказка слева, два шага справа, что это даёт — внизу. */
+  renderInstall(ctx: CanvasRenderingContext2D): void {
+    const ios = this.installKind === 'ios';
+    const steps = installHelp(this.installKind);
+    const w = 352;
+    const h = 176;
+    const x = Math.round((VIEW_W - w) / 2);
+    const y = Math.round((VIEW_H - h) / 2) - 4;
+    drawPanel(ctx, x, y, w, h, { title: t('Установить игру') });
+    const cyc = this.t % 300;
+    const phase = cyc < 150 ? 0 : 1;
+    const k = (cyc % 150) / 150;
+    // телефон
+    const px = x + 22;
+    const py = y + 20;
+    const pw = 58;
+    const ph = 104;
+    ctx.fillStyle = K.ink;
+    ctx.fillRect(px - 1, py + 2, pw + 2, ph - 4);
+    ctx.fillRect(px + 2, py - 1, pw - 4, ph + 2);
+    ctx.fillStyle = '#3a2e52';
+    ctx.fillRect(px, py + 2, pw, ph - 4);
+    ctx.fillRect(px + 2, py, pw - 4, ph);
+    ctx.fillStyle = '#5a4a7a';
+    ctx.fillRect(px + 2, py, pw - 4, 1);
+    const sx = px + 4;
+    const sy = py + 8;
+    const sw = pw - 8;
+    const sh = ph - 18;
+    ctx.fillStyle = K.ink;
+    ctx.fillRect(px + pw / 2 - 6, py + 3, 12, 2);
+    ctx.fillRect(px + pw / 2 - 5, py + ph - 6, 10, 2);
+    if (phase === 0) {
+      // страница игры в браузере: крошечный титул и строка браузера
+      const g = ctx.createLinearGradient(0, sy, 0, sy + sh);
+      g.addColorStop(0, '#1a0b3a');
+      g.addColorStop(1, '#4a1450');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.fillStyle = '#ffc14a';
+      ctx.fillRect(sx + sw / 2 - 8, sy + 30, 16, 6);
+      ctx.fillStyle = '#ff5a9a';
+      ctx.fillRect(sx + 8, sy + 24, sw - 16, 3);
+      ctx.fillStyle = '#c8b8e8';
+      for (let i = 0; i < 3; i++) ctx.fillRect(sx + sw / 2 - 9 + (i % 2) * 2, sy + 44 + i * 6, 18 - (i % 2) * 4, 2);
+      const barY = ios ? sy + sh - 9 : sy;
+      ctx.fillStyle = '#d8d0e8';
+      ctx.fillRect(sx, barY, sw, 9);
+      ctx.fillStyle = '#8a80a0';
+      ctx.fillRect(sx + 3, ios ? barY + 3 : barY + 3, sw - 16, 3);
+      // кнопка, на которую жать: «Поделиться» внизу или три точки вверху
+      const bx = ios ? sx + sw / 2 : sx + sw - 5;
+      const by = barY + 4;
+      ctx.fillStyle = '#2a6aff';
+      if (ios) {
+        ctx.fillRect(bx - 2, by - 2, 5, 5);
+        ctx.fillStyle = '#d8d0e8';
+        ctx.fillRect(bx - 1, by - 1, 3, 3);
+        ctx.fillStyle = '#2a6aff';
+        ctx.fillRect(bx, by - 4, 1, 5);
+        ctx.fillRect(bx - 1, by - 3, 3, 1);
+      } else for (let i = 0; i < 3; i++) ctx.fillRect(bx, by - 3 + i * 3, 1, 2);
+      const r = 3 + k * 10;
+      ctx.globalAlpha = 1 - k;
+      ctx.strokeStyle = UI.sel;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(bx + 0.5, by + 0.5, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.35 + 0.2 * Math.sin(this.t * 0.2);
+      drawGlow(ctx, '#ffd46b', bx, by, 10);
+      ctx.globalAlpha = 1;
+    } else {
+      // главный экран: сетка значков, наш появляется с подскоком
+      ctx.fillStyle = '#16223a';
+      ctx.fillRect(sx, sy, sw, sh);
+      const g = ctx.createLinearGradient(0, sy, 0, sy + sh);
+      g.addColorStop(0, 'rgba(90,60,160,0.5)');
+      g.addColorStop(1, 'rgba(40,140,170,0.25)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, sy, sw, sh);
+      const tiles = ['#3a8a5a', '#c85a3a', '#4a6ad8', '#d8a83a', '#8a4ac8', '#3aa0b8', '#b84a7a', '#5a5a6a'];
+      for (let i = 0; i < 9; i++) {
+        const tx = sx + 5 + (i % 3) * 14;
+        const ty = sy + 8 + Math.floor(i / 3) * 18;
+        if (i === 7) continue;
+        ctx.fillStyle = tiles[i % tiles.length]!;
+        ctx.fillRect(tx, ty, 10, 10);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(tx, ty, 10, 1);
+      }
+      const tx = sx + 5 + 14;
+      const ty = sy + 8 + 2 * 18;
+      const a = Math.min(1, k * 4);
+      const pop = k < 0.25 ? 0.4 + a * 0.75 : 1 + Math.max(0, 0.15 - (k - 0.25)) * 0.6;
+      const sz = Math.round(16 * pop);
+      ctx.globalAlpha = 0.5 * a;
+      drawGlow(ctx, '#ff9a4a', tx + 5, ty + 5, 16);
+      ctx.globalAlpha = a;
+      ctx.drawImage(appIcon(), tx + 5 - sz / 2, ty + 5 - sz / 2, sz, sz);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#e8e0f8';
+      ctx.fillRect(tx - 1, ty + 13, 12, 1);
+    }
+    // шаги
+    const cx = x + 98;
+    let ly = y + 26;
+    steps.forEach((s, i) => {
+      const on = i === phase;
+      ctx.fillStyle = K.ink;
+      ctx.fillRect(cx - 1, ly - 2, 13, 13);
+      ctx.fillStyle = on ? K.gold : '#3a2e52';
+      ctx.fillRect(cx, ly - 1, 11, 11);
+      drawText(ctx, String(i + 1), cx + 6, ly, { align: 'center', color: on ? K.ink : UI.dim, shadow: null });
+      const lines = wrapText(s, w - 130);
+      lines.forEach((l, j) => drawText(ctx, l, cx + 18, ly + j * 11, { color: on ? UI.text : UI.dim }));
+      if (on) drawStar(ctx, cx - 7, ly + 4);
+      ly += lines.length * 11 + 12;
+    });
+    // что это даёт
+    drawDivider(ctx, cx, y + 92, w - 120);
+    const perks: [Parameters<typeof drawIcon>[1], string][] = [
+      ['star', 'Свой значок на экране'],
+      ['door', 'Открывается во весь экран'],
+      ['check', 'Играет без сети'],
+    ];
+    perks.forEach(([ic, s], i) => {
+      drawIcon(ctx, ic, cx + 5, y + 106 + i * 12);
+      drawText(ctx, s, cx + 14, y + 101 + i * 12, { color: UI.teal });
+    });
+    drawText(ctx, t(anyKey()), VIEW_W / 2, y + h - 20, { align: 'center', color: UI.dim });
+  }
+  renderCredits(ctx: CanvasRenderingContext2D): void {
+    drawPanel(ctx, 70, 44, VIEW_W - 140, 188, { title: t('Титры') });
+    drawIcon(ctx, 'lamp', VIEW_W / 2, 62);
+    const lines: [string, string][] = [
+      ['Тень Памира', UI.sel],
+      ['Всё — графика, музыка, звуки и шрифт —', UI.text],
+      ['сгенерировано кодом. Ни одного скачанного файла.', UI.text],
+      ['', ''],
+      ['Мир и персонажи придуманы с нуля.', UI.text],
+      ['Вдохновлено горами Таджикистана', UI.text],
+      ['и запахом чая в чайхане.', UI.text],
+      ['', ''],
+      ['Спасибо, что играешь.', UI.teal],
+    ];
+    lines.forEach(([l, c], i) => {
+      if (i === 3 || i === 7) drawDivider(ctx, VIEW_W / 2 - 50, 78 + i * 15 + 5, 100, false);
+      else drawText(ctx, l, VIEW_W / 2, 74 + i * 15, { align: 'center', color: c });
+    });
   }
   renderDiff(ctx: CanvasRenderingContext2D): void {
     const open = hardcoreUnlocked(this.slots);
-    drawFrame(ctx, 60, 38, VIEW_W - 120, 212, t('Сложность'));
+    drawPanel(ctx, 60, 30, VIEW_W - 120, 214, { title: t('Сложность') });
     DIFFICULTIES.forEach((d, i) => {
       const r = RULES[d];
       const locked = d === 'hardcore' && !open;
-      const y = 60 + i * 40;
-      drawItem(ctx, locked ? `${r.name} — закрыто` : r.name, 96, y, i === this.diffSel, locked);
+      const y = 50 + i * 42;
+      const on = i === this.diffSel;
+      // камень цвета сложности
+      ctx.fillStyle = K.ink;
+      ctx.fillRect(77, y, 9, 9);
       ctx.fillStyle = locked ? '#3a2e4a' : r.color;
-      ctx.fillRect(80, y + 2, 5, 5);
+      ctx.fillRect(78, y + 1, 7, 7);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      if (!locked) ctx.fillRect(79, y + 2, 2, 1);
+      menuItem(ctx, locked ? `${r.name} — закрыто` : r.name, 96, y, on, { disabled: locked, barW: 300, noStar: true });
+      if (locked) drawIcon(ctx, 'lock', VIEW_W - 86, y + 5);
       const lines = locked ? ['Откроется после первого прохождения игры.'] : r.desc;
-      lines.forEach((l, k) => drawText(ctx, l, 96, y + 12 + k * 10, { color: i === this.diffSel ? UI.text : UI.dim }));
+      lines.forEach((l, k) => drawText(ctx, l, 96, y + 13 + k * 10, { color: on ? UI.text : UI.dim }));
     });
-    drawText(ctx, t('Сложность выбирается один раз — на всё прохождение.'), VIEW_W / 2, 226, { align: 'center', color: UI.teal });
+    drawDivider(ctx, 90, 218, VIEW_W - 180);
+    drawText(ctx, t('Сложность выбирается один раз — на всё прохождение.'), VIEW_W / 2, 224, { align: 'center', color: UI.teal });
+    drawHints(ctx, this.game.input, [
+      ['confirm', 'начать'],
+      ['back', 'назад'],
+    ]);
   }
   renderSlots(ctx: CanvasRenderingContext2D): void {
     const w = 128;
     const gap = 12;
     const x0 = (VIEW_W - (w * 3 + gap * 2)) / 2;
     const y = 60;
+    const h = 120;
     for (let i = 0; i < SLOTS; i++) {
       const s = this.slots[i];
       const x = x0 + i * (w + gap);
-      drawFrame(ctx, x, y, w, 120, `${t('Слот')} ${i + 1}`);
-      if (this.page === 'slots') addTap({ x0: x, x1: x + w, y0: y, y1: y + 120, ax: x, ay: y, sel: i === this.slotSel });
-      if (i === this.slotSel) {
-        ctx.strokeStyle = UI.teal;
-        ctx.strokeRect(x - 2.5, y - 2.5, w + 5, 125);
+      const on = i === this.slotSel;
+      const room = s ? getRoom(s.room) : undefined;
+      const zone = s ? (room ? ZONES[room.zone] : ZONES.city) : null;
+      if (on) {
+        // подсветка выбранной карточки
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.12 + 0.05 * Math.sin(this.t * 0.08);
+        ctx.fillStyle = zone?.accent ?? K.teal;
+        ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
       }
-      if (!s) {
-        drawText(ctx, t('Пусто'), x + w / 2, y + 50, { align: 'center', color: UI.dim });
+      drawPanel(ctx, x, y, w, h, { style: 'glass', accent: on ? (zone?.accent ?? K.teal) : '#6a5a8a' });
+      if (this.page === 'slots') addTap({ x0: x, x1: x + w, y0: y, y1: y + h, ax: x, ay: y, sel: on });
+      drawPlate(ctx, `${t('Слот')} ${i + 1}`, x + w / 2, y, on ? K.sel : UI.dim);
+      if (!s || !zone) {
+        drawIcon(ctx, 'lamp', x + w / 2, y + 44, on ? undefined : DIMLAMP);
+        drawText(ctx, t('Пусто'), x + w / 2, y + 58, { align: 'center', color: on ? UI.text : UI.dim });
+        drawText(ctx, 'Новая история', x + w / 2, y + 72, { align: 'center', color: K.faint, shadow: null });
         continue;
       }
-      const room = getRoom(s.room);
-      const zone = room ? ZONES[room.zone] : ZONES.city;
+      // окошко зоны
+      const vx = Math.round(x + 6);
+      const vy = y + 10;
+      const vw = w - 12;
+      ctx.fillStyle = K.ink;
+      ctx.fillRect(vx - 1, vy - 1, vw + 2, 36);
+      ctx.drawImage(zoneVignette(zone.id, vw, 34), vx, vy);
+      ctx.globalAlpha = on ? 0.9 : 0.4;
+      ctx.fillStyle = zone.accent;
+      ctx.fillRect(vx - 1, vy + 34, vw + 2, 1);
+      ctx.globalAlpha = 1;
       const lines = wrapText(zone.name, w - 16);
-      lines.forEach((l, k) => drawText(ctx, l, x + w / 2, y + 24 + k * 11, { align: 'center', color: zone.accent }));
-      drawText(ctx, `${t('Время')}: ${formatTime(s.time)}`, x + 10, y + 52);
-      drawText(ctx, `${t('Пройдено')}: ${completion(s)}%`, x + 10, y + 64);
+      lines.slice(0, 2).forEach((l, k) => drawText(ctx, l, x + w / 2, vy + 24 - (lines.length - 1) * 10 + k * 10, { align: 'center', color: on ? '#ffffff' : zone.accent, outline: K.ink }));
+      // время и процент
+      const ry = y + 50;
+      drawIcon(ctx, 'time', x + 14, ry + 5);
+      drawText(ctx, formatTime(s.time), x + 22, ry, { color: UI.text });
+      const pc = completion(s);
+      drawText(ctx, `${pc}%`, x + w - 10, ry, { align: 'right', color: UI.sel });
+      drawBar(ctx, x + 10, ry + 13, w - 20, pc / 100, zone.accent, 2);
       // сердца и способности
-      for (let k = 0; k < s.maxHp; k++) {
-        ctx.fillStyle = '#ff3d6b';
-        ctx.fillRect(x + 10 + k * 6, y + 80, 4, 4);
-      }
+      const hy = y + 72;
+      for (let k = 0; k < Math.min(s.maxHp, 14); k++) heart(ctx, x + 10 + k * 7, hy);
       for (let k = 0; k < s.abilities.length; k++) {
+        const ax = x + 10 + k * 7;
         ctx.fillStyle = '#ffd46b';
-        ctx.fillRect(x + 10 + k * 6, y + 88, 4, 4);
+        ctx.fillRect(ax + 2, hy + 9, 1, 5);
+        ctx.fillRect(ax, hy + 11, 5, 1);
+        ctx.fillRect(ax + 1, hy + 10, 3, 3);
       }
-      if (s.ngPlus > 0) drawText(ctx, `NG+${s.ngPlus}`, x + w - 10, y + 96, { align: 'right', color: UI.teal });
-      if (s.flags.cleared) drawText(ctx, '★', x + 10, y + 96, { color: UI.sel });
-      drawText(ctx, RULES[s.difficulty].name, x + w / 2, y + 106, { align: 'center', color: RULES[s.difficulty].color });
+      // сложность, прохождение, NG+
+      drawDivider(ctx, x + 8, y + 94, w - 16, false);
+      drawText(ctx, RULES[s.difficulty].name, x + w / 2, y + 100, { align: 'center', color: RULES[s.difficulty].color });
+      if (s.flags.cleared) drawIcon(ctx, 'star', x + 14, y + 105);
+      if (s.ngPlus > 0) drawText(ctx, `+${s.ngPlus}`, x + w - 10, y + 100, { align: 'right', color: UI.teal });
     }
     if (this.page === 'slot') {
       const items = this.slotItems();
       const bx = x0 + this.slotSel * (w + gap) + 14;
-      drawFrame(ctx, bx, 190, w - 28, 12 + items.length * 13);
-      items.forEach((it, i) => drawItem(ctx, t(it), bx + 20, 196 + i * 13, i === this.slotMenuSel));
+      const bw = w - 28;
+      const bh = 12 + items.length * 13;
+      // длинное меню слота (NG+, экспорт…) встаёт поверх низа карточки, но не уходит за экран
+      const by = Math.min(190, VIEW_H - 10 - bh);
+      drawPanel(ctx, bx, by, bw, bh);
+      items.forEach((it, i) => menuItem(ctx, t(it), bx + 20, by + 6 + i * 13, i === this.slotMenuSel, { color: it === 'Стереть' ? '#ff7aa0' : undefined, barW: bw - 8 }));
     } else if (this.page === 'confirm') {
-      drawFrame(ctx, VIEW_W / 2 - 70, 190, 140, 50, t('Точно стереть?'));
-      drawItem(ctx, t('Да'), VIEW_W / 2 - 30, 214, this.slotMenuSel === 0, false, 'center');
-      drawItem(ctx, t('Нет'), VIEW_W / 2 + 30, 214, this.slotMenuSel === 1, false, 'center');
+      drawPanel(ctx, VIEW_W / 2 - 80, 196, 160, 40, { title: t('Точно стереть?') });
+      menuItem(ctx, t('Да'), VIEW_W / 2 - 34, 214, this.slotMenuSel === 0, { align: 'center', color: '#ff7aa0' });
+      menuItem(ctx, t('Нет'), VIEW_W / 2 + 34, 214, this.slotMenuSel === 1, { align: 'center' });
+    } else {
+      if (this.game.input.device !== 'touch') {
+        const hc = menuColumn(26);
+        ctx.drawImage(hc, Math.round(VIEW_W / 2 - hc.width / 2), 190);
+      }
+      drawHints(ctx, this.game.input, [
+        ['confirm', 'выбрать'],
+        ['back', 'назад'],
+      ], 198);
     }
   }
 }
+
+/** Сердечко 5×5 для карточки слота. */
+function heart(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = '#ff3d6b';
+  ctx.fillRect(x, y + 1, 5, 2);
+  ctx.fillRect(x + 1, y, 1, 1);
+  ctx.fillRect(x + 3, y, 1, 1);
+  ctx.fillRect(x + 1, y + 3, 3, 1);
+  ctx.fillRect(x + 2, y + 4, 1, 1);
+  ctx.fillStyle = '#ffc0d0';
+  ctx.fillRect(x + 1, y + 1, 1, 1);
+}
+
+const DIMLAMP = { g: '#6a5a88', G: '#3a2e4a', w: '#8a7aa8' };

@@ -11,7 +11,9 @@ import { newSave, storage, STORE } from '../game/save';
 import { formatTime } from '../game/completion';
 import { getRoom } from '../world/world';
 import { parseRoom } from '../world/room';
-import { drawFrame, UI } from './frame';
+import { UI } from './frame';
+import { drawDivider, drawPanel, drawScrim, neonText } from './kit';
+import { DIM, drawIcon } from './icons';
 import type { Modal } from './modal';
 import { unlockAchievement } from './achievements';
 
@@ -103,16 +105,27 @@ class RushResult implements Modal {
     }
   }
   render(ctx: CanvasRenderingContext2D): void {
-    ctx.fillStyle = 'rgba(7,4,13,0.7)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    const w = 240;
-    const h = 110;
+    drawScrim(ctx, Math.min(0.8, this.t / 30));
+    const w = 260;
+    const h = 112;
     const x = (VIEW_W - w) / 2;
     const y = (VIEW_H - h) / 2;
-    drawFrame(ctx, x, y, w, h, this.win ? 'Все стражи повержены' : 'Бой окончен');
-    drawText(ctx, `Время: ${formatTime(this.time)}`, VIEW_W / 2, y + 30, { align: 'center', scale: 2, color: UI.sel });
-    if (!this.win) drawText(ctx, `Дошёл до стража ${this.reached + 1}`, VIEW_W / 2, y + 56, { align: 'center' });
-    drawText(ctx, this.best ? `Рекорд: ${formatTime(this.best)}` : 'Рекорда пока нет', VIEW_W / 2, y + 70, { align: 'center', color: this.record ? UI.teal : UI.dim });
-    if (this.record) drawText(ctx, 'Новый рекорд!', VIEW_W / 2, y + 84, { align: 'center', color: UI.teal });
+    const a = Math.min(1, this.t / 24);
+    ctx.globalAlpha = a;
+    drawPanel(ctx, x, y + (1 - a) * 8, w, h, { title: this.win ? 'Все стражи повержены' : 'Бой окончен' });
+    const yy = y + (1 - a) * 8;
+    // семь печатей: пройденные стражи
+    for (let i = 0; i < RUSH_ARENAS.length; i++) {
+      const done = this.win || i < this.reached;
+      const cx = VIEW_W / 2 - (RUSH_ARENAS.length - 1) * 8 + i * 16;
+      drawIcon(ctx, 'boss', cx, yy + 18, done ? undefined : DIM);
+    }
+    neonText(ctx, formatTime(this.time), VIEW_W / 2, yy + 32, UI.sel, '#ff9a5a', 0.3, 'center', 2);
+    if (!this.win) drawText(ctx, `Дошёл до стража ${this.reached + 1}`, VIEW_W / 2, yy + 58, { align: 'center' });
+    drawDivider(ctx, x + 20, yy + 70, w - 40);
+    drawIcon(ctx, 'trophy', VIEW_W / 2 - 60, yy + 81, this.record || this.best ? undefined : DIM);
+    drawText(ctx, this.best ? `Рекорд: ${formatTime(this.best)}` : 'Рекорда пока нет', VIEW_W / 2 + 6, yy + 76, { align: 'center', color: this.record ? UI.teal : UI.dim });
+    if (this.record && Math.floor(this.t / 20) % 2 === 0) drawText(ctx, 'Новый рекорд!', VIEW_W / 2, yy + 90, { align: 'center', color: UI.teal });
+    ctx.globalAlpha = 1;
   }
 }
