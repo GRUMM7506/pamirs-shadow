@@ -1762,7 +1762,7 @@ export class Dev extends Boss {
           p.shake(7, 24);
           sound.sfx('slam', 0.7);
           for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 16 - 5, this.y + this.h, s, 2.4 + this.phase * 0.3, this.color));
-          if (this.phase >= (p.rules.fierce ? 2 : 3)) p.ents.push(new FallingRock(pl.cx - 8, 0));
+          if (this.phase >= (p.rules.fierce ? 2 : 3)) p.ents.push(FallingRock.fromCeiling(p.map, pl.cx - 5, pl.y));
           this.setState(4);
         }
         break;
@@ -3625,8 +3625,8 @@ export class Leopard extends Boss {
       case 2:
         // ледяные иглы сверху
         if (this.stateT >= 30 && (this.stateT - 30) % 8 === 0 && this.stateT < 30 + 8 * (3 + this.phase * 2)) {
-          const x0 = pl.cx + p.rng.range(-90, 90);
-          p.ents.push(new BossShot(x0, 20, 0, 1, '#d8f8ff', 3, 0.15));
+          const x0 = p.map.clampX(pl.cx + p.rng.range(-90, 90), 8);
+          p.ents.push(new BossShot(x0, Math.max(20, p.map.ceilingAbove(x0, 8, pl.y) + 2), 0, 1, '#d8f8ff', 3, 0.15));
           sound.sfx('crystal', 1.5, 0.5);
         }
         if (this.stateT > 30 + 8 * (3 + this.phase * 2) + 10) this.setState(4);
@@ -4318,7 +4318,9 @@ export class Shadow extends Boss {
       case 6:
         // фаза 3: всё сразу — дождь искр
         if (this.stateT >= 40 && this.stateT % 5 === 0 && this.stateT < 130) {
-          p.ents.push(new BossShot(p.rng.range(30, p.map.pw - 30), 8, 0, 1, '#a88cff', 3, 0.12));
+          // искры — из-под свода зала, а не из толщи потолка: оттуда они гасли, не успев упасть
+          const sx = p.rng.range(30, p.map.pw - 30);
+          p.ents.push(new BossShot(sx, Math.max(8, p.map.ceilingAbove(sx, 8, pl.y) + 2), 0, 1, '#a88cff', 3, 0.12));
         }
         if (this.stateT > 140) this.setState(0);
         break;

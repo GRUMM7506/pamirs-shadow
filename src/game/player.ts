@@ -4,6 +4,12 @@ import type { Input } from '../engine/input';
 import { approach, sign } from '../engine/math';
 
 export type Ability = 'dash' | 'wall' | 'double' | 'light' | 'swim' | 'hook' | 'pogo';
+/** Ветер сносит героя на столько пикселей за кадр на единицу силы ветра комнаты (на земле держишься крепче). */
+export const WIND_GROUND = 0.8;
+export const WIND_AIR = 1.4;
+/** Порывы ветра: сила от 0.2 до WIND_PEAK, период ~5 с. */
+export const WIND_PEAK = 1;
+export const windGust = (time: number): number => 0.6 + 0.4 * Math.sin(time * 0.02);
 export const ABILITIES: Ability[] = ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'];
 
 export type PState = 'normal' | 'dash' | 'hook' | 'hurt' | 'dead' | 'swim' | 'sit' | 'frozen';
@@ -422,12 +428,10 @@ export class Player {
       this.recoil *= 0.5;
       if (Math.abs(this.recoil) < 0.1) this.recoil = 0;
     }
-    // ветер (только в воздухе) и течение
-    const wind = h.wind();
-    if (wind !== 0 && !this.onGround) b.vx += wind * 0.06;
-    else if (wind !== 0 && this.onGround) b.vx += wind * 0.02;
-    // течение несёт, а не разгоняет: стоишь — сносит, против него идти медленнее, по нему — быстрее
-    const carry = h.current(this.cx, this.bottom - 2) * (this.onGround ? 0.55 : 0.3) + this.pullX;
+    // течение и ветер несут, а не разгоняют: стоишь — сносит, против них идти медленнее, по ним — быстрее.
+    // (Раньше ветер прибавлялся к скорости, и управление гасило прибавку за тот же кадр — не сносило вовсе.)
+    const blow = h.wind() * (this.onGround ? WIND_GROUND : WIND_AIR);
+    const carry = h.current(this.cx, this.bottom - 2) * (this.onGround ? 0.55 : 0.3) + this.pullX + blow;
     this.pullX = this.pullY = 0;
     b.vx += carry;
     this.moveBody(h);

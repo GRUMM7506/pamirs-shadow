@@ -203,7 +203,7 @@ export class Boar extends Boss {
               this.tell(22, 0.6);
             } else {
               // врезался и оглушён; в третьей фазе от удара с обрыва сыплются камни
-              if (this.phase === 3) for (const o of [-44, 36]) p.ents.push(new FallingRock(pl.cx + o, 0));
+              if (this.phase === 3) for (const o of [-44, 36]) p.ents.push(FallingRock.fromCeiling(p.map, pl.cx + o, pl.y));
               this.setState(5);
             }
           } else if (this.stateT > 220) this.setState(5);

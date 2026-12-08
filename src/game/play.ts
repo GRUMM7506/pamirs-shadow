@@ -27,7 +27,7 @@ import { getRoom, roomAtCell } from '../world/world';
 import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import type { Entity } from './entity';
 import type { Game, Scene } from './game';
-import { Player, type Ability, type PlayerEvent, type PlayerHost } from './player';
+import { Player, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
 import { deleteSlot, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
@@ -216,9 +216,9 @@ export class Play implements Scene, PlayerHost {
   wind(): number {
     const w = this.def.wind ?? 0;
     if (w === 0) return 0;
-    // порывы
-    const gust = 0.6 + 0.4 * Math.sin(this.time * 0.02) + (amuletOn(this, 'anchor') ? -0.5 : 0);
-    return w * Math.max(0, gust);
+    // порывы: от 0.2 до 1 силы; тяжёлые ботинки оставляют четверть
+    const gust = windGust(this.time);
+    return w * gust * (amuletOn(this, 'anchor') ? 0.25 : 1);
   }
   current(x: number, y: number): number {
     for (const e of this.ents) {

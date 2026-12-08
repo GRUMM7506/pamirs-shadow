@@ -9,7 +9,7 @@
 import { MOVE, TILE } from '../config';
 import { Input, BIT, type Action } from '../engine/input';
 import { T, Tilemap } from '../engine/tilemap';
-import { Player, type Ability, type PlayerHost } from '../game/player';
+import { Player, WIND_PEAK, type Ability, type PlayerHost } from '../game/player';
 import { CELL_H, CELL_W, checkRoomShape, parseRoom, type EntDef, type RoomDef } from './room';
 
 type Key = string;
@@ -50,6 +50,8 @@ class SimHost implements PlayerHost {
   constructor(
     public map: Tilemap,
     public ab: Set<Ability>,
+    /** Постоянный ветер: в ветреных комнатах прыжки проверяются в самый сильный порыв. */
+    public blow = 0,
   ) {}
   has(a: Ability): boolean {
     return this.ab.has(a);
@@ -58,7 +60,7 @@ class SimHost implements PlayerHost {
     return [];
   }
   wind(): number {
-    return 0;
+    return this.blow;
   }
   current(): number {
     return 0;
@@ -69,7 +71,7 @@ class SimHost implements PlayerHost {
 type StartKind = 'ground' | 'wallL' | 'wallR' | 'air' | 'airup' | 'pop' | 'water';
 
 /** Снять траекторию с настоящей физики. */
-function record(ab: Set<Ability>, kind: StartKind, script: (f: number) => number, frames: number, name: string, popVx = 0): Template {
+function record(ab: Set<Ability>, kind: StartKind, script: (f: number) => number, frames: number, name: string, popVx = 0, wind = 0): Template {
   const W = 60;
   const H = 60;
   const map = new Tilemap(W, H);
@@ -78,7 +80,7 @@ function record(ab: Set<Ability>, kind: StartKind, script: (f: number) => number
   if (kind === 'ground') map.set(sx, sy + 1, T.SOLID);
   if (kind === 'wallL') for (let y = 0; y < H; y++) map.set(sx - 1, y, T.SOLID);
   if (kind === 'wallR') for (let y = 0; y < H; y++) map.set(sx + 1, y, T.SOLID);
-  const h = new SimHost(map, ab);
+  const h = new SimHost(map, ab, wind);
   const p = new Player();
   const x0 = kind === 'wallL' ? sx * TILE : kind === 'wallR' ? sx * TILE + TILE - HW : sx * TILE + OFFX;
   const y0 = (sy + 1) * TILE - HH;
@@ -146,11 +148,12 @@ function record(ab: Set<Ability>, kind: StartKind, script: (f: number) => number
 
 const templateCache = new Map<string, Record<StartKind, Template[]>>();
 
-export function templatesFor(ab: Set<Ability>): Record<StartKind, Template[]> {
-  const key = [...ab].sort().join(',');
+export function templatesFor(ab: Set<Ability>, wind = 0): Record<StartKind, Template[]> {
+  const key = [...ab].sort().join(',') + (wind ? `@${wind}` : '');
   const hit = templateCache.get(key);
   if (hit) return hit;
   const res: Record<StartKind, Template[]> = { ground: [], wallL: [], wallR: [], air: [], airup: [], pop: [], water: [] };
+  const rec = (kind: StartKind, script: (f: number) => number, frames: number, name: string, popVx = 0): Template => record(ab, kind, script, frames, name, popVx, wind);
   const dirs: [number, Action | null][] = [
     [-1, 'left'],
     [0, null],
@@ -161,49 +164,49 @@ export function templatesFor(ab: Set<Ability>): Record<StartKind, Template[]> {
     const m = act ? mask(act) : 0;
     const name = d < 0 ? 'L' : d > 0 ? 'R' : 'U';
     // падение/сход с края
-    if (d !== 0) res.ground.push(record(ab, 'ground', () => m, F, `walk${name}`));
+    if (d !== 0) res.ground.push(rec('ground', () => m, F, `walk${name}`));
     for (const hold of [3, 7, 12, 99]) {
-      res.ground.push(record(ab, 'ground', (f) => m | (f < hold ? mask('jump') : 0), F, `jump${name}${hold}`));
+      res.ground.push(rec('ground', (f) => m | (f < hold ? mask('jump') : 0), F, `jump${name}${hold}`));
     }
     if (d !== 0) {
       // прыжок вверх, потом в сторону
-      for (const late of [10, 18]) res.ground.push(record(ab, 'ground', (f) => mask('jump') | (f >= late ? m : 0), F, `jumpLate${name}${late}`));
+      for (const late of [10, 18]) res.ground.push(rec('ground', (f) => mask('jump') | (f >= late ? m : 0), F, `jumpLate${name}${late}`));
       // разбег на месте невозможен в шаблоне, но прыжок с разворотом полезен
-      res.ground.push(record(ab, 'ground', (f) => (f < 99 ? mask('jump') : 0) | (f < 8 ? (d > 0 ? mask('left') : mask('right')) : m), F, `jumpTurn${name}`));
+      res.ground.push(rec('ground', (f) => (f < 99 ? mask('jump') : 0) | (f < 8 ? (d > 0 ? mask('left') : mask('right')) : m), F, `jumpTurn${name}`));
     }
     if (ab.has('dash') && d !== 0) {
-      res.ground.push(record(ab, 'ground', (f) => m | (f === 0 ? mask('dash') : 0), F, `gdash${name}`));
-      for (const at of [6, 14, 22]) res.ground.push(record(ab, 'ground', (f) => m | mask('jump') | (f === at ? mask('dash') : 0), F, `jdash${name}${at}`));
-      res.ground.push(record(ab, 'ground', (f) => m | (f === 0 ? mask('dash') : 0) | (f >= 4 ? mask('jump') : 0), F, `dashjump${name}`));
+      res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('dash') : 0), F, `gdash${name}`));
+      for (const at of [6, 14, 22]) res.ground.push(rec('ground', (f) => m | mask('jump') | (f === at ? mask('dash') : 0), F, `jdash${name}${at}`));
+      res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('dash') : 0) | (f >= 4 ? mask('jump') : 0), F, `dashjump${name}`));
     }
     if (ab.has('double')) {
       for (const at of [10, 18, 26]) {
-        res.ground.push(record(ab, 'ground', (f) => m | (f < at - 2 || f >= at ? mask('jump') : 0), F, `dj${name}${at}`));
+        res.ground.push(rec('ground', (f) => m | (f < at - 2 || f >= at ? mask('jump') : 0), F, `dj${name}${at}`));
       }
       if (ab.has('dash') && d !== 0) {
-        res.ground.push(record(ab, 'ground', (f) => m | (f < 14 || f >= 16 ? mask('jump') : 0) | (f === 26 ? mask('dash') : 0), F, `djdash${name}`));
-        res.ground.push(record(ab, 'ground', (f) => m | (f < 10 || f >= 12 ? mask('jump') : 0) | (f === 8 ? mask('dash') : 0), F, `dashdj${name}`));
+        res.ground.push(rec('ground', (f) => m | (f < 14 || f >= 16 ? mask('jump') : 0) | (f === 26 ? mask('dash') : 0), F, `djdash${name}`));
+        res.ground.push(rec('ground', (f) => m | (f < 10 || f >= 12 ? mask('jump') : 0) | (f === 8 ? mask('dash') : 0), F, `dashdj${name}`));
       }
     }
     // воздушные старты (вход через край комнаты)
-    res.air.push(record(ab, 'air', () => m, F, `air${name}`));
-    res.airup.push(record(ab, 'airup', () => m | mask('jump'), F, `airup${name}`));
+    res.air.push(rec('air', () => m, F, `air${name}`));
+    res.airup.push(rec('airup', () => m | mask('jump'), F, `airup${name}`));
     if (ab.has('double')) {
-      res.air.push(record(ab, 'air', (f) => m | (f >= 2 ? mask('jump') : 0), F, `airdj${name}`));
-      res.airup.push(record(ab, 'airup', (f) => m | (f < 18 || f >= 20 ? mask('jump') : 0), F, `airupdj${name}`));
+      res.air.push(rec('air', (f) => m | (f >= 2 ? mask('jump') : 0), F, `airdj${name}`));
+      res.airup.push(rec('airup', (f) => m | (f < 18 || f >= 20 ? mask('jump') : 0), F, `airupdj${name}`));
     }
     if (ab.has('dash') && d !== 0) {
-      res.air.push(record(ab, 'air', (f) => m | (f === 1 ? mask('dash') : 0), F, `airdash${name}`));
-      res.airup.push(record(ab, 'airup', (f) => m | mask('jump') | (f === 14 ? mask('dash') : 0), F, `airupdash${name}`));
+      res.air.push(rec('air', (f) => m | (f === 1 ? mask('dash') : 0), F, `airdash${name}`));
+      res.airup.push(rec('airup', (f) => m | mask('jump') | (f === 14 ? mask('dash') : 0), F, `airupdash${name}`));
     }
     // выпрыгивание из воды
-    res.water.push(record(ab, 'water', () => m | mask('jump'), F, `water${name}`));
-    if (ab.has('double')) res.water.push(record(ab, 'water', (f) => m | (f < 16 || f >= 18 ? mask('jump') : 0), F, `waterdj${name}`));
+    res.water.push(rec('water', () => m | mask('jump'), F, `water${name}`));
+    if (ab.has('double')) res.water.push(rec('water', (f) => m | (f < 16 || f >= 18 ? mask('jump') : 0), F, `waterdj${name}`));
     // крюк: «подброс» после притяжения
     for (const v of [MOVE.hookPopVx]) {
-      res.pop.push(record(ab, 'pop', () => m, F, `pop${name}${v}`, d === 0 ? 0 : d * v));
-      if (ab.has('double')) res.pop.push(record(ab, 'pop', (f) => m | (f >= 9 ? mask('jump') : 0), F, `popdj${name}${v}`, d === 0 ? 0 : d * v));
-      if (ab.has('dash') && d !== 0) res.pop.push(record(ab, 'pop', (f) => m | (f === 8 ? mask('dash') : 0), F, `popdash${name}${v}`, d * v));
+      res.pop.push(rec('pop', () => m, F, `pop${name}${v}`, d === 0 ? 0 : d * v));
+      if (ab.has('double')) res.pop.push(rec('pop', (f) => m | (f >= 9 ? mask('jump') : 0), F, `popdj${name}${v}`, d === 0 ? 0 : d * v));
+      if (ab.has('dash') && d !== 0) res.pop.push(rec('pop', (f) => m | (f === 8 ? mask('dash') : 0), F, `popdash${name}${v}`, d * v));
     }
   }
   if (ab.has('wall')) {
@@ -213,22 +216,22 @@ export function templatesFor(ab: Set<Ability>): Record<StartKind, Template[]> {
       const away = side < 0 ? mask('right') : mask('left');
       const list = side < 0 ? res.wallL : res.wallR;
       // соскользнуть вниз
-      list.push(record(ab, kind, () => toward, 90, 'slide'));
+      list.push(rec(kind, () => toward, 90, 'slide'));
       // отпустить
-      list.push(record(ab, kind, () => away, 90, 'release'));
+      list.push(rec(kind, () => away, 90, 'release'));
       // «вдоль стены»: держим к стене и прыгаем — слабый отскок, возврат к той же стене
-      list.push(record(ab, kind, () => mask('jump') | toward, 90, 'hop'));
+      list.push(rec(kind, () => mask('jump') | toward, 90, 'hop'));
       // прыжки от стены: от стены, потом снова к стене через k кадров
       for (const k of [99, 5, 9, 14]) {
-        list.push(record(ab, kind, (f) => (f < 2 ? mask('jump') : f < 99 ? mask('jump') : 0) | (f < k ? away : toward), 90, `wj${k}`));
+        list.push(rec(kind, (f) => (f < 2 ? mask('jump') : f < 99 ? mask('jump') : 0) | (f < k ? away : toward), 90, `wj${k}`));
       }
       if (ab.has('double')) {
-        for (const at of [12, 20]) list.push(record(ab, kind, (f) => (f < at - 2 || f >= at ? mask('jump') : 0) | away, 90, `wjdj${at}`));
-        list.push(record(ab, kind, (f) => (f < 14 || f >= 16 ? mask('jump') : 0) | (f < 8 ? away : toward), 90, `wjdjback`));
+        for (const at of [12, 20]) list.push(rec(kind, (f) => (f < at - 2 || f >= at ? mask('jump') : 0) | away, 90, `wjdj${at}`));
+        list.push(rec(kind, (f) => (f < 14 || f >= 16 ? mask('jump') : 0) | (f < 8 ? away : toward), 90, `wjdjback`));
       }
       if (ab.has('dash')) {
-        list.push(record(ab, kind, (f) => mask('jump') | away | (f === 8 ? mask('dash') : 0), 90, `wjdash`));
-        list.push(record(ab, kind, (f) => away | (f === 1 ? mask('dash') : 0), 90, `walldash`));
+        list.push(rec(kind, (f) => mask('jump') | away | (f === 8 ? mask('dash') : 0), 90, `wjdash`));
+        list.push(rec(kind, (f) => away | (f === 1 ? mask('dash') : 0), 90, `walldash`));
       }
     }
   }
@@ -607,7 +610,9 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   ROOM_NAMES = vrooms.map((r) => r.def.id);
   const ab = new Set<Ability>();
   for (const k of keys) if (k.startsWith('ab:')) ab.add(k.slice(3) as Ability);
-  const tpl = templatesFor(new Set([...ab].filter((a) => ALL_MOVE.includes(a))));
+  const moves = new Set([...ab].filter((a) => ALL_MOVE.includes(a)));
+  // ветреная комната: шаблоны сняты в самый сильный порыв (без тяжёлых ботинок)
+  const tplOf = vrooms.map((r) => templatesFor(moves, (r.def.wind ?? 0) * WIND_PEAK));
   const g = new Graph();
   const grids = vrooms.map((r) => passGrid(r, keys));
 
@@ -864,6 +869,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   for (let n = 0; n < g.refs.length; n++) {
     const r = g.refs[n]!;
     const ri = r.room;
+    const tpl = tplOf[ri]!;
     switch (r.kind) {
       case 'g':
         for (const t of tpl.ground) play(n, ri, r.x, r.y, t);

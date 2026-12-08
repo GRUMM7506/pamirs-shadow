@@ -105,3 +105,33 @@ describe('Клавиатура', () => {
     expect(inp.down('confirm')).toBe(true);
   });
 });
+
+describe('Падающее с потолка', () => {
+  it('рождается под ближайшей скалой, а не в ней', () => {
+    const m = mapFrom(['##########', '##########', '##.....###', '#........#', '#........#', '##########']);
+    // под толстым потолком — нижняя грань скалы (строка 1 → y = 32)
+    expect(m.ceilingAbove(40, 10, 70)).toBe(32);
+    expect(m.solidRect(40, 32, 10, 10)).toBe(false);
+    // над открытым небом — чуть выше комнаты
+    const sky = mapFrom(['#........#', '#........#', '##########']);
+    expect(sky.ceilingAbove(40, 10, 20, -10)).toBe(-10);
+    // не в боковой стене
+    expect(m.clampX(-30, 10)).toBe(16);
+    expect(m.clampX(500, 10)).toBe(160 - 16 - 10);
+  });
+  it('в залах стражей камни и искры не застревают в потолке', async () => {
+    const { parseRoom } = await import('../src/world/room');
+    const { allRooms } = await import('../src/world/world');
+    for (const id of ['v_bridge', 't_den', 'h_throne', 'p_peak']) {
+      const map = parseRoom(allRooms().find((r) => r.id === id)!).map;
+      for (let x = 16; x < map.pw - 32; x += 8) {
+        // герой стоит на нижнем полу под x (сверху вниз: последняя пустая клетка над скалой)
+        let y = map.ph - 1;
+        while (y > 0 && map.solidRect(x, y, 10, 1)) y--;
+        if (y < 40 || map.solidRect(x, y - 24, 10, 24)) continue;
+        const top = map.ceilingAbove(map.clampX(x, 10), 10, y - 24, -10);
+        expect(map.solidRect(map.clampX(x, 10), Math.max(0, top), 10, 10), `${id} x=${x}`).toBe(false);
+      }
+    }
+  });
+});

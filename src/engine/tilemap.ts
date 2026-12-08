@@ -88,6 +88,22 @@ export class Tilemap {
   }
 
   /**
+   * Откуда может упасть что-то шириной w над точкой (x, fromY): нижняя грань ближайшей скалы над ней.
+   * Над открытым небом — `sky` (по умолчанию чуть выше комнаты, чтобы предмет влетал в кадр).
+   * Падающее нельзя рождать «с верха комнаты»: там часто толстый потолок, и снаряд гаснет в скале.
+   */
+  ceilingAbove(x: number, w: number, fromY: number, sky = -TILE): number {
+    for (let ty = Math.min(this.h - 1, Math.floor(fromY / TILE)); ty >= 0; ty--) {
+      if (this.solidRect(x, ty * TILE, w, TILE)) return (ty + 1) * TILE;
+    }
+    return sky;
+  }
+  /** x, при котором тело шириной w целиком внутри комнаты и не в крайних стенах. */
+  clampX(x: number, w: number): number {
+    return Math.max(TILE, Math.min(this.pw - TILE - w, x));
+  }
+
+  /**
    * Односторонняя опора прямо под ногами: нижняя грань тела на уровне верха платформы.
    * Возвращает true, если тело стоит на односторонней платформе (тайл или динамика).
    */

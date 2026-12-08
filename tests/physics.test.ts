@@ -329,3 +329,38 @@ describe('Рывок вверх', () => {
     expect(Math.abs(p.x - x0)).toBeGreaterThan(40);
   });
 });
+
+describe('Ветер', () => {
+  it('сносит стоящего и прыгающего, а не гаснет за кадр', () => {
+    const calm = setup();
+    const still = setup();
+    still.h.blow = -0.35;
+    run(calm.p, calm.h, 60, () => 0);
+    run(still.p, still.h, 60, () => 0);
+    expect(calm.p.x).toBe(200);
+    // на земле — заметно, но не сбивает с ног
+    expect(200 - still.p.x).toBeGreaterThan(10);
+    expect(200 - still.p.x).toBeLessThan(25);
+    // в прыжке сносит сильнее
+    const jump = setup();
+    jump.h.blow = -0.35;
+    const x0 = jump.p.x;
+    run(jump.p, jump.h, 40, () => mask('jump'));
+    expect(x0 - jump.p.x).toBeGreaterThan(15);
+  });
+  it('против ветра идти медленнее, по ветру — быстрее, но против всё равно можно', () => {
+    const go = (blow: number, dir: 'left' | 'right'): number => {
+      const s = setup();
+      s.h.blow = blow;
+      const x0 = s.p.x;
+      run(s.p, s.h, 60, () => mask(dir));
+      return Math.abs(s.p.x - x0);
+    };
+    const calm = go(0, 'right');
+    const against = go(-0.35, 'right');
+    const along = go(-0.35, 'left');
+    expect(against).toBeLessThan(calm - 10);
+    expect(along).toBeGreaterThan(calm + 10);
+    expect(against).toBeGreaterThan(calm * 0.75);
+  });
+});

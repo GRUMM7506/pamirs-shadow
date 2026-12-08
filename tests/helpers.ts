@@ -22,8 +22,10 @@ export class TestHost implements PlayerHost {
   anchors(): { x: number; y: number; active: boolean }[] {
     return [];
   }
+  /** Ветер комнаты (с учётом порыва), ±. */
+  blow = 0;
   wind(): number {
-    return 0;
+    return this.blow;
   }
   /** Надетые амулеты, влияющие на движение. */
   perks: string[] = [];

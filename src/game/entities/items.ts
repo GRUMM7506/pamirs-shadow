@@ -8,7 +8,7 @@ import { Pix } from '../../gfx/pixels';
 import { PK } from '../../gfx/particles';
 import { drawShot, shotCore } from '../../gfx/mobfx';
 import { sound } from '../../audio/sound';
-import { T } from '../../engine/tilemap';
+import { T, type Tilemap } from '../../engine/tilemap';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import type { Ability } from '../player';
@@ -1025,6 +1025,15 @@ export class FallingRock extends Entity {
     this.h = 10;
     this.z = 1;
   }
+  /**
+   * Камень с потолка над точкой (x, fromY): из-под ближайшей скалы над ней, а не с самого верха комнаты.
+   * Сверху комнаты часто толстый потолок — камень рождался внутри скалы, висел там за стенами
+   * и на первом же шаге падения «разбивался» о неё, до героя не долетая.
+   */
+  static fromCeiling(map: Tilemap, x: number, fromY: number): FallingRock {
+    const cx = map.clampX(x, 10);
+    return new FallingRock(cx, map.ceilingAbove(cx, 10, fromY, -10));
+  }
   override update(p: Play): void {
     if (this.warn > 0) {
       this.warn--;
@@ -1033,8 +1042,12 @@ export class FallingRock extends Entity {
     }
     this.touchDamage = 1;
     this.vy = Math.min(this.vy + 0.3, 7);
+    const bottom0 = this.y + this.h;
     this.y += this.vy;
-    if (p.map.solidRect(this.x, this.y, this.w, this.h) || this.y > p.map.ph) {
+    // о настил камень тоже разбивается: иначе он пролетает сквозь доски моста за ними
+    const plank = p.map.oneWayCross(this.x, bottom0, this.y + this.h, this.w);
+    if (plank !== null) this.y = plank - this.h;
+    if (plank !== null || p.map.solidRect(this.x, this.y, this.w, this.h) || this.y > p.map.ph) {
       this.dead = true;
       p.parts.burst(this.cx, this.cy, 8, '#75625c', 2, p.rng, 24, 0.15, 2);
       sound.sfx('rock', 1, 0.5);
