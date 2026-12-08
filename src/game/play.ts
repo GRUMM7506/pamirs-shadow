@@ -1159,7 +1159,7 @@ export class Play implements Scene, PlayerHost {
     // свет чароға
     this.lighting = this.has('light') && this.input.down('light') && p.state !== 'dead';
     if (this.lighting) {
-      this.light = Math.max(0, this.light - (amuletOn(this, 'wick') ? 0.0025 : 0.005));
+      this.light = Math.max(0, this.light - (amuletOn(this, 'wick') ? 0.0012 : 0.0025));
       if (this.light <= 0) this.lighting = false;
     }
 
@@ -1243,7 +1243,7 @@ export class Play implements Scene, PlayerHost {
   }
 
   lightRadius(): number {
-    return amuletOn(this, 'wick') ? 120 : 96;
+    return amuletOn(this, 'wick') ? 190 : 150;
   }
 
   /** Сколько кадров капле лететь до первой стены (0 — старт под крышей). */
@@ -1431,7 +1431,7 @@ export class Play implements Scene, PlayerHost {
     const pr = this.lighting ? this.lightRadius() : this.has('light') ? 62 : 52;
     const plx = p.prevX + (p.x - p.prevX) * a + p.body.w / 2;
     const ply = p.prevY + (p.y - p.prevY) * a + p.body.h / 2;
-    L.add(plx + p.facing * 3, ply + 2, (pr + Math.sin(this.time * 0.1) * 2) * 1.25, '#ffcf6a', this.lighting ? 0.55 : 0.28, 0.1, true);
+    L.add(plx + p.facing * 3, ply + 2, (pr + Math.sin(this.time * 0.1) * 2) * 1.25, '#ffcf6a', this.lighting ? 0.95 : 0.28, 0.1, true);
     if (this.focusT > 0) L.add(plx, ply, 30 + this.focusT * 0.6, '#ffe9a8', 0.5, 0.05);
     if (this.chargeT > 8) L.add(plx, ply, 26 + Math.min(CHARGE_T, this.chargeT) * 0.9, '#ffd46b', this.chargeT >= CHARGE_T ? 0.5 : 0.25, 0.1);
     for (const e of this.ents) e.lights(this);

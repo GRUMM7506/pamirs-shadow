@@ -8,7 +8,7 @@ import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
 import { drawText, type TextOpts } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
-import { makeCanvas } from '../../gfx/canvas';
+import { makeCanvas, mix } from '../../gfx/canvas';
 import { bakeScale, HD } from '../../gfx/hd';
 import { drawGlow } from '../../gfx/light';
 import { crack, dashed, disc, fr, halo, line, noise, ring, rim, rows } from '../../gfx/bossfx';
@@ -17,17 +17,19 @@ import type { HitKind } from '../entity';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { Enemy } from './enemies';
-import { dropCoins, FallingRock } from './items';
+import { deflectAim, deflectFx, deflectHit, dropCoins, FallingRock } from './items';
 
 /** Снаряд босса: может лететь сквозь воду, бывает крупным. */
 export class BossShot extends Entity {
   life = 0;
+  /** Отбит ударом: летит в стража и ранит его. */
+  friendly = false;
   constructor(
     x: number,
     y: number,
     public vx: number,
     public vy: number,
-    readonly color: string,
+    public color: string,
     readonly r = 3,
     readonly grav = 0,
     readonly water = false,
@@ -45,6 +47,16 @@ export class BossShot extends Entity {
   }
   override update(p: Play): void {
     this.life++;
+    if (this.friendly) {
+      this.x += this.vx;
+      this.y += this.vy;
+      if (this.life % 2 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#fff3c4', 1, 0, PK.GLOW);
+      if (deflectHit(p, this, this.r >= 5 ? 3 : 2, this.vx) || this.life > 120 || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2)) {
+        this.dead = true;
+        p.parts.burst(this.cx, this.cy, 6, this.color, 1.5, p.rng, 14);
+      }
+      return;
+    }
     this.vy += this.grav;
     if (this.homing > 0) {
       // мотылёк тьмы: неторопливо доворачивает к герою; сбить ударом или увести в стену
@@ -67,7 +79,20 @@ export class BossShot extends Entity {
       p.parts.burst(this.cx, this.cy, 6, this.color, 1.5, p.rng, 14);
     }
   }
-  override onHit(p: Play): boolean {
+  override onHit(p: Play, _dmg: number, dir: number, kind: HitKind): boolean {
+    if (this.friendly) return false;
+    if (kind === 'melee') {
+      // отбит: камни, иглы, искры, пузыри, мотыльки — всё летит обратно, в стража
+      this.friendly = true;
+      this.touchDamage = 0;
+      this.life = 0;
+      const v = deflectAim(p, this.cx, this.cy, dir, Math.max(5, Math.hypot(this.vx, this.vy) * 1.6));
+      this.vx = v.vx;
+      this.vy = v.vy;
+      this.color = mix(this.color, '#fff3c4', 0.5);
+      deflectFx(p, this.cx, this.cy);
+      return true;
+    }
     if (this.r > 5) return false;
     this.dead = true;
     p.parts.burst(this.cx, this.cy, 6, this.color, 2, p.rng, 14);
@@ -382,9 +407,35 @@ export class Bouncer extends Entity {
     this.y = y - r;
     this.touchDamage = 1;
     this.z = 2;
+    this.hittable = true;
+  }
+  /** Отбит ударом: летит в стража. */
+  friendly = false;
+  override onHit(p: Play, _dmg: number, dir: number, kind: HitKind): boolean {
+    if (this.friendly) return false;
+    if (kind !== 'melee') return false;
+    this.friendly = true;
+    this.touchDamage = 0;
+    this.life = 0;
+    const v = deflectAim(p, this.cx, this.cy, dir, 5.5);
+    this.vx = v.vx;
+    this.vy = v.vy;
+    deflectFx(p, this.cx, this.cy);
+    return true;
   }
   override update(p: Play): void {
     this.life++;
+    if (this.friendly) {
+      this.x += this.vx;
+      this.y += this.vy;
+      if (this.life % 2 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 12, '#fff3c4', 2, 0, PK.GLOW);
+      if (deflectHit(p, this, 3, this.vx) || this.life > 120 || p.map.solidRect(this.x + 2, this.y + 2, this.w - 4, this.h - 4)) {
+        this.dead = true;
+        p.parts.burst(this.cx, this.cy, 12, this.color, 2.2, p.rng, 24, 0.12, 2);
+        sound.sfx('break', 1.2, 0.5);
+      }
+      return;
+    }
     this.vy += 0.26;
     this.x += this.vx;
     this.y += this.vy;
@@ -598,6 +649,8 @@ export abstract class Boss extends Enemy {
   private tempoAcc = 0;
   /** Приёмы-«тяжёлые удары»: касание стража в этих состояниях снимает два сердца (кроме лёгкой сложности). */
   protected heavyStates: readonly number[] = [];
+  /** Стражей свет не слепит (у Тёмного сердца свой ответ на свет). */
+  override onLit(_p: Play): void {}
 
   constructor(p: Play, tx: number, ty: number, w: number, h: number, hp: number) {
     super(p, tx, ty, w, h, hp);

@@ -9,9 +9,16 @@ import { known, passKey, roomInfos, travelStops } from '../src/ui/worldmap';
 import { newSave } from '../src/game/save';
 import type { Play } from '../src/game/play';
 import { validateWorld } from '../src/world/validator';
+import { arenaReach } from '../src/world/arenareach';
 
 describe('Мир', () => {
-  const rep = validateWorld(allRooms(), { start: 'c_roof', final: 'h_throne' });
+  const arenas = arenaReach(allRooms());
+  const rep = validateWorld(allRooms(), { start: 'c_roof', final: 'h_throne', onReach: arenas.onReach });
+  it('на арене стража достижима каждая опора — с теми умениями, что есть к бою', () => {
+    const res = arenas.result();
+    expect(res.size).toBeGreaterThanOrEqual(9);
+    for (const [rid, segs] of res) expect(segs, rid).toEqual([]);
+  });
   it('валидатор проходимости: без ошибок', () => {
     expect(rep.errors).toEqual([]);
   });

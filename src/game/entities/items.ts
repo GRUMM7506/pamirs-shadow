@@ -655,7 +655,7 @@ export const ABILITY_INFO: Record<Ability, { name: string; hint: string; action:
   pogo: { name: 'Звонкий клинок', hint: 'Удар вниз теперь отскакивает и от шипов.', action: 'attack' },
   wall: { name: 'Цепкие руки', hint: 'Прижмись к стене — скользишь. Прыжок — отталкиваешься.', action: 'jump' },
   swim: { name: 'Дыхание озера', hint: 'Плавай и ныряй. Следи за воздухом.', action: 'jump' },
-  light: { name: 'Свет чароға', hint: 'Держи — чароғ светит ярко и будит механизмы.', action: 'light' },
+  light: { name: 'Свет чароға', hint: 'Держи — чароғ светит далеко, слепит врагов и будит механизмы.', action: 'light' },
   double: { name: 'Крылья симурга', hint: 'Второй прыжок прямо в воздухе.', action: 'jump' },
   hook: { name: 'Нить света', hint: 'Рывок рядом с кольцом — притянешься к нему.', action: 'dash' },
 };
@@ -926,6 +926,53 @@ export class LightBolt extends Entity {
   }
 }
 
+/**
+ * Отбитое ударом летит обратно. Если по ту сторону удара есть страж (или удар вверх/вниз) — прямо в него,
+ * иначе по направлению удара. Возвращает скорость.
+ */
+export function deflectAim(p: Play, x: number, y: number, dir: number, speed: number): { vx: number; vy: number } {
+  let best: Entity | null = null;
+  let bd = Infinity;
+  for (const e of p.ents) {
+    if (e.dead || !e.enemy || !('bossId' in e)) continue;
+    if (dir !== 0 && Math.sign(e.cx - x) !== dir) continue;
+    const d = Math.hypot(e.cx - x, e.cy - y);
+    if (d < bd) {
+      bd = d;
+      best = e;
+    }
+  }
+  if (best) {
+    const d = bd || 1;
+    return { vx: ((best.cx - x) / d) * speed, vy: ((best.cy - y) / d) * speed };
+  }
+  return { vx: (dir || 1) * speed, vy: -0.6 };
+}
+
+/** Отбитое задело врага или стража: урон ему. true — попало (снаряд гаснет). */
+export function deflectHit(p: Play, s: Entity, dmg: number, vx: number): boolean {
+  for (const e of p.ents) {
+    if (!e.enemy || e.dead || !e.hittable) continue;
+    if (s.x < e.x + e.w && s.x + s.w > e.x && s.y < e.y + e.h && s.y + s.h > e.y) {
+      if (e.onHit(p, dmg, Math.sign(vx), 'light')) {
+        p.impact(s.cx, s.cy, Math.sign(vx));
+        p.shake(3, 8);
+        p.parts.burst(s.cx, s.cy, 10, '#fff3c4', 2.4, p.rng, 16, 0, 1, PK.GLOW);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Общий отклик на отбитие: звук, кольцо, жест героя, подсказка. */
+export function deflectFx(p: Play, x: number, y: number): void {
+  p.ring(x, y, 16, '#fff3c4', 12);
+  sound.sfx('deflect');
+  p.heroView.deflect(p, x, y);
+  p.hintOnce('hint:deflect', 'Отбито! Снаряды и камни можно возвращать ударом — в стража тоже.', '#fff3c4');
+}
+
 export class Shot extends Entity {
   life = 0;
   /** Отбит ударом: летит обратно и бьёт врагов. */
@@ -1016,7 +1063,10 @@ export class Shot extends Entity {
 /** Падающий камень (ущелье Варзоб). */
 export class FallingRock extends Entity {
   vy = 0;
+  vx = 0;
   warn = 50;
+  /** Отбит ударом: летит в стража и бьёт его. */
+  friendly = false;
   constructor(x: number, y: number) {
     super();
     this.x = x;
@@ -1024,6 +1074,21 @@ export class FallingRock extends Entity {
     this.w = 10;
     this.h = 10;
     this.z = 1;
+    this.hittable = true;
+  }
+  override onHit(p: Play, _dmg: number, dir: number, kind: HitKind): boolean {
+    if (this.friendly || this.warn > 0) return false;
+    if (kind !== 'melee') {
+      this.vy = -2;
+      return true;
+    }
+    this.friendly = true;
+    this.touchDamage = 0;
+    const v = deflectAim(p, this.cx, this.cy, dir, 6);
+    this.vx = v.vx;
+    this.vy = v.vy;
+    deflectFx(p, this.cx, this.cy);
+    return true;
   }
   /**
    * Камень с потолка над точкой (x, fromY): из-под ближайшей скалы над ней, а не с самого верха комнаты.
@@ -1038,6 +1103,17 @@ export class FallingRock extends Entity {
     if (this.warn > 0) {
       this.warn--;
       if (this.warn % 8 === 0) p.parts.spawn(this.cx + p.rng.range(-4, 4), this.y + 10, 0, 1, 20, '#75625c', 1, 0.1);
+      return;
+    }
+    if (this.friendly) {
+      this.x += this.vx;
+      this.y += this.vy;
+      if (p.rng.chance(0.6)) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#fff3c4', 1, 0, PK.GLOW);
+      if (deflectHit(p, this, 3, this.vx) || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2) || this.y > p.map.ph || this.y < -40 || this.x < -40 || this.x > p.map.pw + 40) {
+        this.dead = true;
+        p.parts.burst(this.cx, this.cy, 8, '#75625c', 2, p.rng, 24, 0.15, 2);
+        sound.sfx('rock', 1, 0.5);
+      }
       return;
     }
     this.touchDamage = 1;

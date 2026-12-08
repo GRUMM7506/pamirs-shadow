@@ -390,7 +390,7 @@ export const LAKE: RoomDef[] = [
     ],
     ents: [
       { type: 'boss', x: 30, y: 12, boss: 'nahang' },
-      { type: 'gate', x: 1, y: 11, h: 4, flag: 'boss:nahang' },
+      { type: 'gate', x: 0, y: 11, h: 4, flag: 'boss:nahang' },
     ],
   },
 ];

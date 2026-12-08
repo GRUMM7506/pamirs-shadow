@@ -36,6 +36,8 @@ export abstract class Enemy extends Entity {
   ngMul = 1;
   /** Сплющивание от удара (только картинка): 1 сразу после удара, гаснет к 0. */
   squash = 0;
+  /** Сколько свет чароға уже слепит врага (копится в луче, гаснет вне его). */
+  dazzleT = 0;
   /** Лёгкий: тяжёлый удар подбрасывает. */
   light = false;
   /** Вид (набор кадров в enemysprites.ts). Пусто — старая отрисовка (стражи). Только картинка. */
@@ -215,6 +217,8 @@ export abstract class Enemy extends Entity {
     this.squash *= 0.78;
     if (this.flashT > 0) this.flashT--;
     if (this.windup > 0) this.windup--;
+    if (this.dazzleT > 0) this.dazzleT--;
+    else if (this.dazzleT < 0) this.dazzleT++;
     if (this.stun > 0) {
       this.stun--;
       this.move(p, this.vx, this.flies ? this.vy : 0);
@@ -367,6 +371,19 @@ export abstract class Enemy extends Entity {
     const ex = x + this.w / 2 + this.facing * 3;
     ctx.fillRect(ex - 3, y + 4, 2, 1);
     ctx.fillRect(ex + 2, y + 4, 2, 1);
+  }
+
+  /** Свет чароға слепит: постоял в луче ~0.6 с — враг замирает и сбивается с замаха. Стражи не слепнут. */
+  override onLit(p: Play): void {
+    this.dazzleT += 2;
+    if (this.dazzleT < 36) return;
+    this.dazzleT = -50;
+    this.stun = Math.max(this.stun, 45);
+    this.windup = 0;
+    this.vx = 0;
+    this.flashT = Math.max(this.flashT, 4);
+    p.parts.burst(this.cx, this.cy - 4, 8, '#ffe9a8', 1.6, p.rng, 18, 0.02);
+    sound.sfx('clink', 1.6, 0.4);
   }
 
   isLit(p: Play): boolean {

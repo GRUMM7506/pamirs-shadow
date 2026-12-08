@@ -341,7 +341,7 @@ export const CAVES: RoomDef[] = [
     ],
     ents: [
       { type: 'boss', x: 28, y: 14, boss: 'dark' },
-      { type: 'gate', x: 1, y: 11, h: 4, flag: 'boss:dark' },
+      { type: 'gate', x: 0, y: 11, h: 4, flag: 'boss:dark' },
     ],
   },
   {

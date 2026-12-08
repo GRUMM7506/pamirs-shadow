@@ -201,7 +201,7 @@ export const HISOR: RoomDef[] = [
     ents: [
       { type: 'lever', x: 15, y: 0, flag: 'h_hatch' },
       { type: 'boss', x: 10, y: 14, boss: 'shadow' },
-      { type: 'gate', x: 1, y: 11, h: 4, flag: 'boss:shadow' },
+      { type: 'gate', x: 0, y: 11, h: 4, flag: 'boss:shadow' },
     ],
   },
 ];

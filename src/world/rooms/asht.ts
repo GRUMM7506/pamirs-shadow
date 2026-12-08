@@ -219,7 +219,7 @@ export const ASHT: RoomDef[] = [
     ents: [
       { type: 'boss', x: 26, y: 14, boss: 'khurshed' },
       { type: 'npc', x: 24, y: 14, id: 'khurshed' },
-      { type: 'gate', x: 58, y: 11, h: 4, flag: 'boss:khurshed' },
+      { type: 'gate', x: 59, y: 11, h: 4, flag: 'boss:khurshed' },
       { type: 'gate', x: 8, y: 11, h: 4, flag: 'all:boss:khurshed', style: 'stone' },
       { type: 'lamb', x: 5, y: 14, id: 'fold' },
     ],

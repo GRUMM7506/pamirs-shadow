@@ -178,7 +178,7 @@ export const TUGAI: RoomDef[] = [
     ],
     ents: [
       { type: 'boss', x: 26, y: 14, boss: 'boar' },
-      { type: 'gate', x: 58, y: 11, h: 4, flag: 'boss:boar' },
+      { type: 'gate', x: 59, y: 11, h: 4, flag: 'boss:boar' },
       { type: 'gate', x: 8, y: 11, h: 4, flag: 'all:boss:boar', style: 'stone' },
     ],
   },
@@ -246,7 +246,7 @@ export const TUGAI: RoomDef[] = [
     ],
     ents: [
       { type: 'boss', x: 30, y: 9, boss: 'albasty' },
-      { type: 'gate', x: 1, y: 7, h: 4, flag: 'boss:albasty' },
+      { type: 'gate', x: 0, y: 7, h: 4, flag: 'boss:albasty' },
       { type: 'gate', x: 51, y: 11, h: 4, flag: 'all:boss:albasty', style: 'stone' },
     ],
   },

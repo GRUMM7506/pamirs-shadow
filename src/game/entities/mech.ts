@@ -209,9 +209,12 @@ export class Gate extends Entity {
         }
       }
     } else {
-      // кованая решётка: прутья с бликом, поперечины с заклёпками, острия внизу
-      ctx.fillStyle = 'rgba(20,14,32,0.6)';
+      // кованая решётка: прутья с бликом, поперечины с заклёпками, острия внизу.
+      // За прутьями — глухая тёмная ниша: фон зоны сквозь закрытые ворота не просвечивает
+      ctx.fillStyle = '#120c1c';
       ctx.fillRect(x + 1, top, 14, vis);
+      ctx.fillStyle = '#1c1428';
+      for (let yy = 3; yy < vis; yy += 8) ctx.fillRect(x + 4 + ((yy >> 3) % 2) * 5, top + yy, 3, 2);
       for (const bx of [2, 7, 12]) {
         ctx.fillStyle = '#c8c8e0';
         ctx.fillRect(x + bx, top, 1, vis);

@@ -9,6 +9,7 @@ import { workStats, type Loop } from './engine/loop';
 import { BossBot, RouteBot, stateHash } from './bot';
 import { arenaEntry } from './ui/bossrush';
 import { Beam, BossShot, Bouncer, IcePatch, Phantom } from './game/entities/bosses';
+import { FallingRock } from './game/entities/items';
 import { sound } from './audio/sound';
 import { audioLevel, renderSong, WebAudioSound } from './audio/engine';
 import { ABILITIES, type Ability } from './game/player';
@@ -116,6 +117,8 @@ export interface DevApi {
   arena(id: string): void;
   /** Сколько каких угроз стража сейчас на арене. */
   hazards(): Record<string, number>;
+  /** Бросить в героя угрозу стража (для теста отбития): shot — сгусток, rock — камень с потолка, boulder — валун. */
+  toss(kind: 'shot' | 'rock' | 'boulder', dx: number): void;
   give(...ab: string[]): void;
   flag(k: string, v?: number): void;
   rooms(): string[];
@@ -208,6 +211,19 @@ export function installDev(game: Game): DevApi {
       if (!p) return;
       p.modal = null;
       p.loadRoom(id, arenaEntry(id));
+    },
+    toss(kind, dx) {
+      const p = play();
+      if (!p) return;
+      const pl = p.player;
+      const x = pl.cx + dx;
+      if (kind === 'shot') p.ents.push(new BossShot(x, pl.cy, -Math.sign(dx) * 2.5, 0, '#ff3d8b', 3));
+      else if (kind === 'boulder') p.ents.push(new Bouncer(x, pl.cy - 4, -Math.sign(dx) * 2, 0, pl.y + pl.body.h, '#8a6a50', 8));
+      else {
+        const r = new FallingRock(pl.cx - 5 + dx, pl.y - 70);
+        r.warn = 0;
+        p.ents.push(r);
+      }
     },
     hazards() {
       const out: Record<string, number> = { beam: 0, bouncer: 0, ice: 0, phantom: 0, moth: 0 };

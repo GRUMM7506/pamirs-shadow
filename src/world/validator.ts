@@ -343,7 +343,17 @@ interface NodeRef {
 
 const ALL_MOVE: Ability[] = ['dash', 'wall', 'double', 'swim', 'hook'];
 
-export function validateWorld(rooms: readonly RoomDef[], opts: { start?: string; final?: string; debug?: boolean; debugNode?: RegExp } = {}): ValidationReport {
+export function validateWorld(
+  rooms: readonly RoomDef[],
+  opts: {
+    start?: string;
+    final?: string;
+    debug?: boolean;
+    debugNode?: RegExp;
+    /** Для инструментов: на каждом шаге — ключи и клетки, где герой может стоять (комната → «x,y»). */
+    onReach?: (keys: ReadonlySet<string>, stand: Map<string, Set<string>>) => void;
+  } = {},
+): ValidationReport {
   const errors: string[] = [];
   const warnings: string[] = [];
   // ── структура
@@ -461,6 +471,17 @@ export function validateWorld(rooms: readonly RoomDef[], opts: { start?: string;
   for (let iter = 0; iter < 40; iter++) {
     graph = buildGraph(vrooms, keys, roomAt);
     reach = graph.reachFrom(graph.startNodes(startIdx, startPos.x, startPos.y));
+    if (opts.onReach) {
+      const stand = new Map<string, Set<string>>();
+      for (const id of reach) {
+        const r = graph.refs[Number(id)]!;
+        if (r.kind !== 'g') continue;
+        const rid = rooms[r.room]!.id;
+        if (!stand.has(rid)) stand.set(rid, new Set());
+        stand.get(rid)!.add(`${r.x},${r.y}`);
+      }
+      opts.onReach(new Set(keys), stand);
+    }
     let gained = false;
     for (const ki of keyItems) {
       if (keys.has(ki.key)) continue;

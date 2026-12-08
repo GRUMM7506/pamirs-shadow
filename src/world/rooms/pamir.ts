@@ -291,7 +291,7 @@ export const PAMIR: RoomDef[] = [
     ],
     ents: [
       { type: 'boss', x: 30, y: 14, boss: 'leopard' },
-      { type: 'gate', x: 58, y: 11, h: 4, flag: 'boss:leopard' },
+      { type: 'gate', x: 59, y: 11, h: 4, flag: 'boss:leopard' },
     ],
   },
   {

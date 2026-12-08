@@ -449,3 +449,43 @@ test('Пиала Чашмы: вдох света дольше, но лечит �
   expect(k.w).toBeGreaterThan(k.hero * 4);
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
+
+test('отбитый снаряд, камень и валун летят в стража и ранят его', async ({ page }) => {
+  await go(page, 'room=v_bridge&ab=all');
+  await page.evaluate("(() => { const p = __game.scene; p.save.maxHp = 14; __dev.arena('v_bridge'); p.hp = 14; })()");
+  await drive(page, [['right', 60], ['', 170]]);
+  // страж далеко и смотрит в сторону: попадает только отбитое
+  const setup = `const p = __game.scene; const b = p.bossActive; b.setState(0); b.stateT = -9999; p.player.invuln = 999;
+    p.player.body.x = b.cx < p.map.pw / 2 ? b.cx + 110 : b.cx - 110; p.player.facing = b.cx < p.player.cx ? -1 : 1;`;
+  // настоящий удар по сгустку
+  const shot = (await page.evaluate(`(() => { ${setup}
+    const hp0 = b.hp; __dev.toss('shot', p.player.facing * 40);
+    __dev.drive([['', 6], ['attack', 2], ['', 60]]); return { hp0, hp: b.hp }; })()`)) as { hp0: number; hp: number };
+  expect(shot.hp, 'сгусток').toBeLessThanOrEqual(shot.hp0 - 2);
+  for (const kind of ['rock', 'boulder']) {
+    const r = (await page.evaluate(`(() => { ${setup}
+      const hp0 = b.hp; __dev.toss('${kind}', ${kind === 'rock' ? 0 : 'p.player.facing * 30'}); const e = p.ents.at(-1);
+      __dev.drive([['', ${kind === 'rock' ? 14 : 2}]]);
+      const ok = e.onHit(p, 1, ${kind === 'rock' ? 0 : 'p.player.facing'}, 'melee');
+      __dev.drive([['', 70]]); return { ok, hp0, hp: b.hp, heroHp: p.hp }; })()`)) as { ok: boolean; hp0: number; hp: number };
+    expect(r.ok, kind).toBe(true);
+    expect(r.hp, kind).toBeLessThanOrEqual(r.hp0 - 3);
+  }
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});
+
+test('свет чароға слепит врагов рядом: замирают', async ({ page }) => {
+  await go(page, 'room=k_maze&ab=all');
+  const r = (await page.evaluate(`(() => {
+    const p = __game.scene; p.player.invuln = 9999;
+    const e = p.ents.find((x) => x.enemy && !x.bossId && !x.dead && x.stun !== undefined);
+    if (!e) return { none: true };
+    e.x = p.player.x + 50; e.y = p.player.y; e.stun = 0; e.dazzleT = 0;
+    let maxStun = 0;
+    for (let i = 0; i < 60; i++) { __dev.drive([['light', 1]]); e.x = p.player.x + 50; maxStun = Math.max(maxStun, e.stun); }
+    return { maxStun };
+  })()`)) as { none?: boolean; maxStun: number };
+  expect(r.none).toBeUndefined();
+  expect(r.maxStun).toBeGreaterThan(20);
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});
