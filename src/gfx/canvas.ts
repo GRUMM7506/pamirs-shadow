@@ -1,11 +1,24 @@
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 
-/** Создать холст (DOM, если есть, иначе OffscreenCanvas). */
-export function makeCanvas(w: number, h: number): HTMLCanvasElement {
+/**
+ * Создать холст (DOM, если есть, иначе OffscreenCanvas).
+ *
+ * Запечённые холсты (стены комнаты, фоны, спрайты, шрифт) живут в обычной памяти, а не в видеопамяти.
+ * Видеопамять браузер может потерять: ноутбук уснул и проснулся, сбросился драйвер, система переключила
+ * видеокарту. Тогда все холсты на видеокарте молча стираются — и из игры пропадают стены, герой и текст,
+ * остаются только линии и частицы, которые рисуются заново каждый кадр. Из обычной памяти браузер
+ * сам загружает картинку на видеокарту снова, и ничего не теряется.
+ *
+ * `live` — холст, который перерисовывается каждый кадр (карта освещения): его потеря не страшна,
+ * а на видеокарте он быстрее.
+ */
+export function makeCanvas(w: number, h: number, live = false): HTMLCanvasElement {
   if (typeof document !== 'undefined') {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.ceil(w));
     c.height = Math.max(1, Math.ceil(h));
+    // первый вызов getContext закрепляет, где живёт холст; дальше getContext('2d') вернёт этот же контекст
+    if (!live) c.getContext('2d', { willReadFrequently: true });
     return c;
   }
   return new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))) as unknown as HTMLCanvasElement;

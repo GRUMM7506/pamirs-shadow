@@ -89,7 +89,8 @@ for (let i = 0; i < RAYS; i++) {
 const occludes = (t: number): boolean => isSolid(t) || t === T.FAKE;
 
 export class LightLayer {
-  canvas = makeCanvas(BW, BH);
+  /** Перерисовывается каждый кадр — может жить на видеокарте. */
+  canvas = makeCanvas(BW, BH, true);
   ctx = this.canvas.getContext('2d')!;
   lights: LightSrc[] = [];
   private n = 0;
