@@ -489,3 +489,25 @@ test('свет чароға слепит врагов рядом: замираю
   expect(r.maxStun).toBeGreaterThan(20);
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
+
+test('стража не забить прыжками по голове: два удара сверху подряд, потом страж стряхивает и бьёт', async ({ page }) => {
+  await go(page, 'room=v_bridge&ab=all');
+  await page.evaluate("(() => { const p = __game.scene; p.save.maxHp = 14; __dev.arena('v_bridge'); p.hp = 14; })()");
+  await drive(page, [['right', 60], ['', 170]]);
+  const r = (await page.evaluate(`(() => {
+    const p = __game.scene; const b = p.bossActive; b.setState(0); b.stateT = -99999; p.player.invuln = 0;
+    p.player.body.x = Math.round(b.cx - 5); p.player.body.y = Math.round(b.y - 50); p.player.body.vy = 0;
+    const hp0 = p.hp, bhp0 = b.hp; let retorts = 0;
+    for (let i = 0; i < 14; i++) {
+      __dev.drive([['down+attack', 2]]);
+      for (let k = 0; k < 18; k++) { __dev.drive([['down', 1]]); if (b.retortT === 1) retorts++; b.stateT = -99999; p.player.body.x = Math.round(b.cx - 5); }
+    }
+    return { hurt: hp0 - p.hp, dealt: bhp0 - b.hp, retorts };
+  })()`)) as { hurt: number; dealt: number; retorts: number };
+  // раньше: 6 урона стражу за 1 сердце героя; теперь страж терпит два удара сверху подряд, потом стряхивает и бьёт
+  expect(r.dealt, 'отскоки бьют').toBeGreaterThan(1);
+  expect(r.dealt, 'но не без конца').toBeLessThanOrEqual(4);
+  expect(r.retorts, 'страж отвечает').toBeGreaterThanOrEqual(2);
+  expect(r.hurt, 'отпор достаёт героя над головой').toBeGreaterThanOrEqual(2);
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});

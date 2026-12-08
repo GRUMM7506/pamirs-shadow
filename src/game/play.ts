@@ -1402,6 +1402,7 @@ export class Play implements Scene, PlayerHost {
     const dark = this.def.dark ?? this.zone.dark;
     const shaft = dark > 0.6 ? 0 : (this.def.indoor ? 0.5 : 0.9) / (1 - dark * 0.85);
     drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
+    this.liquids.renderBack(ctx, camX, camY);
     for (const e of this.ents) {
       if (e.z >= 0) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);

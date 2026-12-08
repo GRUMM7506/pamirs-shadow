@@ -15,6 +15,42 @@ const REFL = 30;
 /** Плитка каустики (логические px). */
 const CT = 48;
 
+/**
+ * Для каждого тайла воды — строка поверхности его водоёма (связной области воды):
+ * самая верхняя строка, где над водой воздух; если такой нет (затопленный грот) — самая верхняя строка области.
+ */
+export function waterTops(map: Tilemap): Int32Array {
+  const { w, h, data } = map;
+  const top = new Int32Array(w * h).fill(-1);
+  const stack: number[] = [];
+  const cells: number[] = [];
+  for (let i = 0; i < w * h; i++) {
+    if (data[i] !== T.WATER || top[i] !== -1) continue;
+    cells.length = 0;
+    stack.push(i);
+    top[i] = -2;
+    let surf = Infinity;
+    let high = Infinity;
+    while (stack.length) {
+      const c = stack.pop()!;
+      cells.push(c);
+      const x = c % w;
+      const y = (c / w) | 0;
+      high = Math.min(high, y);
+      const up = y > 0 ? data[c - w]! : T.SOLID;
+      if (y > 0 && up !== T.WATER && up !== T.SOLID && up !== T.BREAK && up !== T.ICE && up !== T.FAKE) surf = Math.min(surf, y);
+      for (const n of [x > 0 ? c - 1 : -1, x < w - 1 ? c + 1 : -1, y > 0 ? c - w : -1, y < h - 1 ? c + w : -1]) {
+        if (n < 0 || data[n] !== T.WATER || top[n] !== -1) continue;
+        top[n] = -2;
+        stack.push(n);
+      }
+    }
+    const s = surf === Infinity ? high : surf;
+    for (const c of cells) top[c] = s;
+  }
+  return top;
+}
+
 /** Каустика: светлые прожилки по краям ячеек Вороного, плитка бесшовная. */
 function bakeCaustic(color: string): HTMLCanvasElement {
   const k = bakeScale();
@@ -64,10 +100,11 @@ interface Span {
 
 export class Liquids {
   private body: HTMLCanvasElement | null = null;
+  /** Плотная подложка воды: рисуется до героя и врагов (renderBack). */
+  private back: HTMLCanvasElement | null = null;
   private spans: Span[] = [];
   private light: string;
   private foam: string;
-  private scratch: HTMLCanvasElement | null = null;
   private caustic: HTMLCanvasElement | null = null;
   private causticPat: CanvasPattern | null = null;
   private causticK = 0;
@@ -83,8 +120,13 @@ export class Liquids {
     const ctx = cv.getContext('2d')!;
     const img = ctx.createImageData(W, H);
     const d = img.data;
+    const backImg = ctx.createImageData(W, H);
+    const bd = backImg.data;
     const [wr, wg, wb] = hexRgb(water);
     const [dr, dg, db] = hexRgb(mix(water, '#020814', 0.72));
+    // глубина воды — от поверхности всего водоёма, а не от потолка над столбцом:
+    // иначе под островами и столбами вода «начиналась заново» светлыми прямоугольниками
+    const top = waterTops(map);
     for (let tx = 0; tx < w; tx++) {
       let surf = -1;
       let kind = 0;
@@ -101,7 +143,7 @@ export class Liquids {
         }
         for (let yy = 0; yy < TILE; yy++) {
           const y = ty * TILE + yy;
-          const dep = y - surf * TILE;
+          const dep = Math.max(0, y - (t === T.WATER ? top[ty * w + tx]! : surf) * TILE);
           for (let xx = 0; xx < TILE; xx++) {
             const x = tx * TILE + xx;
             const o = (y * W + x) * 4;
@@ -111,6 +153,11 @@ export class Liquids {
               d[o + 1] = wg + (dg - wg) * k;
               d[o + 2] = wb + (db - wb) * k;
               d[o + 3] = (0.4 + Math.min(0.42, dep / 190)) * 255;
+              // подложка за героем и врагами: плотнее, дальний фон (деревья, холмы) сквозь воду не проступает
+              bd[o] = d[o]!;
+              bd[o + 1] = d[o + 1]!;
+              bd[o + 2] = d[o + 2]!;
+              bd[o + 3] = (0.62 + Math.min(0.3, dep / 200)) * 255;
             } else {
               // лава: раскалённая у поверхности, темнеет вглубь
               const k = Math.min(1, dep / 60);
@@ -126,6 +173,11 @@ export class Liquids {
     }
     ctx.putImageData(img, 0, 0);
     this.body = cv;
+    if (data.includes(T.WATER)) {
+      const bc = makeCanvas(W, H);
+      bc.getContext('2d')!.putImageData(backImg, 0, 0);
+      this.back = bc;
+    }
     // пролёты поверхности: подряд идущие тайлы, над которыми воздух
     for (let ty = 0; ty < h; ty++) {
       let start = -1;
@@ -169,20 +221,35 @@ export class Liquids {
     return Math.sin(x * 0.075 + t * 0.045) * 1.1 + Math.sin(x * 0.19 - t * 0.07) * 0.55 + Math.sin(x * 0.031 + t * 0.021) * 0.8;
   }
 
+  /** Подложка: до героя и врагов. Глушит дальний фон под водой, а сами они остаются видны сквозь обычную толщу. */
+  renderBack(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+    const b = this.back;
+    if (!b) return;
+    const sx = Math.max(0, camX);
+    const sy = Math.max(0, camY);
+    const w = Math.min(b.width - sx, VIEW_W + 1 - (sx - camX));
+    const h = Math.min(b.height - sy, VIEW_H + 1 - (sy - camY));
+    if (w > 0 && h > 0) ctx.drawImage(b, sx, sy, w, h, sx - camX, sy - camY, w, h);
+  }
+
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
     if (!this.body) return;
     const b = this.body;
     // отражение: то, что уже нарисовано над водой, переворачивается полосами с рябью.
     // Для этого кадр читается посреди отрисовки — на 1× (слабая машина) это ~0.9 мс,
     // поэтому там только подделка: светлый отлив неба под поверхностью и бегущие полосы.
-    if (HD.s >= 2) this.reflect(ctx, camX, camY, t);
-    else this.sheen(ctx, camX, camY, t);
+    // Отражение снимается до толщи (иначе в нём была бы сама вода), а рисуется поверх неё:
+    // раньше толща ложилась сверху, и сквозь полупрозрачную воду проступал дальний фон —
+    // деревья и холмы «стояли» в воде, обрезанные поверхностью и дном.
+    const refl = HD.s >= 2 ? this.grabReflections(ctx, camX, camY) : 0;
     // толща
     const sx = Math.max(0, camX);
     const sy = Math.max(0, camY);
     const w = Math.min(b.width - sx, VIEW_W + 1 - (sx - camX));
     const h = Math.min(b.height - sy, VIEW_H + 1 - (sy - camY));
     if (w > 0 && h > 0) ctx.drawImage(b, sx, sy, w, h, sx - camX, sy - camY, w, h);
+    if (refl > 0) this.drawReflections(ctx, camX, t);
+    else if (HD.s < 2) this.sheen(ctx, camX, camY, t);
     for (const s of this.spans) {
       if (s.x1 < camX - 4 || s.x0 > camX + VIEW_W + 4 || s.y < camY - 60 || s.y > camY + VIEW_H + 8) continue;
       const x0 = Math.max(s.x0, camX - 2);
@@ -227,7 +294,7 @@ export class Liquids {
       ctx.lineTo(x1 - camX, y0 + 7);
       ctx.closePath();
       const g = ctx.createLinearGradient(0, y0 - 2, 0, y0 + 7);
-      g.addColorStop(0, rgba(this.light, 0.55));
+      g.addColorStop(0, rgba(this.light, 0.4));
       g.addColorStop(1, rgba(this.light, 0));
       ctx.fillStyle = g;
       ctx.fill();
@@ -257,10 +324,16 @@ export class Liquids {
     }
   }
 
-  /** Поверхности, у которых над водой воздух в пределах экрана. */
-  private reflect(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
+  /** Снятые полосы кадра над поверхностями (в этом кадре): холст и куда их класть. */
+  private grabs: { sc: HTMLCanvasElement; x0: number; x1: number; ys: number; R: number; dw: number; seed: number }[] = [];
+  private pool: HTMLCanvasElement[] = [];
+
+  /** Снять (перевёрнутыми) полосы кадра над поверхностями, у которых над водой воздух в пределах экрана. */
+  private grabReflections(ctx: CanvasRenderingContext2D, camX: number, camY: number): number {
     const m = ctx.getTransform();
     const S = m.a;
+    this.grabs.length = 0;
+    let n = 0;
     for (const s of this.spans) {
       if (s.lava) continue;
       if (s.x1 < camX || s.x0 > camX + VIEW_W || s.y < camY || s.y > camY + VIEW_H + 2) continue;
@@ -269,15 +342,14 @@ export class Liquids {
       const ys = s.y - camY + 2;
       const R = Math.floor(Math.min(REFL, s.depth - 2, ys));
       if (R < 4 || x1 - x0 < 4) continue;
-      // полоса кадра над поверхностью → в запасной холст
       const dx = Math.round(m.a * (x0 - camX) + m.e);
       const dy = Math.round(m.d * (ys - R) + m.f);
       const dw = Math.round((x1 - x0) * S);
       const dh = Math.round(R * S);
       if (dy < 0 || dw <= 0) continue;
-      let sc = this.scratch;
+      let sc = this.pool[n];
       if (!sc || sc.width < dw || sc.height < dh) {
-        sc = this.scratch = makeCanvas(Math.max(dw, sc?.width ?? 0), Math.max(dh, sc?.height ?? 0), true); // каждый кадр заново
+        sc = this.pool[n] = makeCanvas(Math.max(dw, sc?.width ?? 0), Math.max(dh, sc?.height ?? 0), true); // каждый кадр заново
       }
       // копия сразу переворачивается: дальше строки берутся из неё по порядку
       const c2 = sc.getContext('2d')!;
@@ -285,15 +357,24 @@ export class Liquids {
       c2.clearRect(0, 0, dw, dh);
       c2.drawImage(ctx.canvas, dx, dy, dw, dh, 0, 0, dw, dh);
       c2.setTransform(1, 0, 0, 1, 0, 0);
-      // строки ряби; чем глубже, тем слабее и сильнее качает
-      ctx.imageSmoothingEnabled = false;
-      for (let k = 0; k < R; k++) {
-        const wob = Math.sin(k * 0.55 + t * 0.09 + s.x0 * 0.01) * (0.25 + k * 0.05);
-        ctx.globalAlpha = 0.4 * Math.pow(1 - k / R, 1.3);
-        ctx.drawImage(sc, 0, k * S, dw, S, x0 - camX + wob, ys + k, x1 - x0, 1);
-      }
-      ctx.globalAlpha = 1;
+      this.grabs.push({ sc, x0, x1, ys, R, dw, seed: s.x0 * 0.01 });
+      n++;
     }
+    return n;
+  }
+
+  /** Отражение поверх толщи: строки качает плавная волна (соседние строки сдвинуты почти одинаково — без «гребёнки»), тает вглубь. */
+  private drawReflections(ctx: CanvasRenderingContext2D, camX: number, t: number): void {
+    const S = ctx.getTransform().a;
+    ctx.imageSmoothingEnabled = false;
+    for (const g of this.grabs) {
+      for (let k = 0; k < g.R; k++) {
+        const wob = Math.sin(k * 0.16 + t * 0.05 + g.seed) * (0.3 + k * 0.035);
+        ctx.globalAlpha = 0.26 * Math.pow(1 - k / g.R, 1.6);
+        ctx.drawImage(g.sc, 0, k * S, g.dw, S, g.x0 - camX + wob, g.ys + k, g.x1 - g.x0, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   /** Подделка отражения без чтения кадра: отлив света под поверхностью и полосы, бегущие по ряби. */

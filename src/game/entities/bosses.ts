@@ -624,6 +624,8 @@ export const RETORT_TELL = 36;
 const CUE_LEAD = 6;
 /** Отпор достаёт на столько пикселей от края стража. */
 export const RETORT_REACH = 40;
+/** Сколько ударов сверху подряд, не касаясь земли, страж терпит; дальше — стряхивает и бьёт отпором. */
+export const POGO_CHAIN = 2;
 
 export abstract class Boss extends Enemy {
   abstract readonly bossId: string;
@@ -644,6 +646,8 @@ export abstract class Boss extends Enemy {
   private pressT = 0;
   /** Замах отпора: > 0 — страж закрыт и вот-вот ударит вокруг себя. */
   retortT = 0;
+  /** Ударов сверху подряд, пока герой не коснулся земли. */
+  pogoChain = 0;
   /** Темп боя (от сложности): 1 — как задумано, больше — время стража идёт быстрее. */
   tempo = 1;
   private tempoAcc = 0;
@@ -758,6 +762,7 @@ export abstract class Boss extends Enemy {
 
   /** Напор остывает; созревший отпор бьёт вокруг стража. */
   private pressure(p: Play): void {
+    if (p.player.onGround || p.player.state === 'hurt') this.pogoChain = 0;
     if (this.pressT > 0) this.pressT--;
     else if (this.press > 0 && this.animT % 24 === 0) this.press--;
     if (this.retortT > 0 && --this.retortT === 0) this.retort(p);
@@ -777,8 +782,12 @@ export abstract class Boss extends Enemy {
     sound.sfx('slam', 1.3, 0.8);
     sound.sfx('zap', 0.6, 0.6);
     const pl = p.player;
-    if (pl.state === 'dead' || this.reach(pl.cx, pl.cy) >= RETORT_REACH) return;
+    // над стражем отпор бьёт вдвое выше: отскок по голове поднимает героя как раз за обычный радиус
+    const above = pl.cy < this.y ? this.y - (this.y - pl.cy) / 2 : pl.cy;
+    if (pl.state === 'dead' || this.reach(pl.cx, above) >= RETORT_REACH) return;
     const hp0 = p.hp;
+    // защита отскока (пара кадров после удара вниз) отпор не гасит — от него уходят, а не перепрыгивают
+    pl.pogoSafe = 0;
     p.damage(1, this.cx);
     if (p.hp < hp0) {
       pl.body.vx = Math.sign(pl.cx - this.cx || 1) * 3.6;
@@ -799,6 +808,17 @@ export abstract class Boss extends Enemy {
 
   override onHit(p: Play, dmg: number, dir: number, kind: HitKind): boolean {
     if (!this.awake || this.introT > 0 || this.dyingT > 0) return false;
+    // по голове можно ударить пару раз подряд, дальше страж стряхивает героя: удар звенит, следом отпор
+    if (kind === 'pogo' && ++this.pogoChain > POGO_CHAIN) {
+      this.flashT = 2;
+      p.parts.burst(this.cx, this.y, 6, '#ffffff', 2, p.rng, 10);
+      sound.sfx('clink');
+      if (this.retortT <= 0) {
+        this.retortT = RETORT_TELL;
+        sound.sfx('windup', 1.7, 0.9);
+      }
+      return true;
+    }
     if (this.retortT > 0 || this.shielded(dir, kind, p)) {
       this.flashT = 2;
       p.player.recoil = -dir * 2.5;
@@ -813,7 +833,8 @@ export abstract class Boss extends Enemy {
     if (this.hp <= 0) this.die(p);
     else if (kind !== 'light') {
       // удары в упор копят напор; луч издалека — нет: он и так стоит света
-      this.press += dmg >= 3 ? 2 : 1;
+      // удар сверху с отскоком копит вдвое: иначе стража безопасно «забивали» прыжками по голове
+      this.press += dmg >= 3 || kind === 'pogo' ? 2 : 1;
       this.pressT = 75;
       if (this.press >= Math.max(2, PRESS_LIMIT[this.phase - 1]! + p.rules.press)) {
         this.press = 0;
