@@ -1,7 +1,8 @@
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
 import { addTap, beginTapFrame } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
-import { applyUpdate, BUILD, checkUpdate, justUpdated, updateReady, updateSupported } from './update';
+import { applyUpdate, BUILD, checkUpdate, justUpdated, playedBefore, updateReady, updateSupported } from './update';
+import { NEWS, takeUnseenNews, type News } from './news';
 import { FRAME, UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { fillFrame, fillRow } from './viewframe';
 import { makeCanvas } from '../gfx/canvas';
@@ -74,7 +75,7 @@ export function startGame(game: Game, save: SaveData, slot: number): void {
   game.setScene(new Play(game, save, slot), 40);
 }
 
-type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'keys' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install';
+type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'keys' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install' | 'news';
 
 export class Title implements Scene {
   readonly id = 'Title';
@@ -113,7 +114,13 @@ export class Title implements Scene {
     }
     const upd = justUpdated();
     if (upd) this.say(upd, 300);
+    this.news = takeUnseenNews(playedBefore);
+    this.newsAuto = this.news.length > 0;
   }
+  /** Что показывает страница «Что нового»: после обновления — непрочитанное, из меню — последние версии. */
+  news: News[] = [];
+  /** После обновления страница откроется сама, как только покажется меню. */
+  private newsAuto = false;
   /** Короткая строка внизу экрана. */
   say(m: string, frames = 150): void {
     this.msg = m;
@@ -141,7 +148,7 @@ export class Title implements Scene {
     if (installMode()) out.push('Установить игру');
     out.push('Достижения', 'Настройки', 'Перенос прогресса');
     if (updateSupported() && !updateReady()) out.push('Проверить обновления');
-    out.push('Титры');
+    out.push('Что нового', 'Титры');
     return out;
   }
   slotItems(): string[] {
@@ -175,6 +182,11 @@ export class Title implements Scene {
         }
         break;
       case 'main': {
+        if (this.newsAuto) {
+          this.newsAuto = false;
+          this.page = 'news';
+          break;
+        }
         // открыли игру по ссылке переноса — сразу спросить, принимать ли
         const arrived = takeIncoming();
         if (arrived) {
@@ -287,6 +299,7 @@ export class Title implements Scene {
         break;
       case 'credits':
       case 'install':
+      case 'news':
         if (ok || back) this.page = 'main';
         break;
     }
@@ -325,6 +338,10 @@ export class Title implements Scene {
       case 'Перенос прогресса':
         this.transfer = new TransferPanel(this.game);
         this.page = 'transfer';
+        break;
+      case 'Что нового':
+        this.news = NEWS.slice(0, 2);
+        this.page = 'news';
         break;
       case 'Титры':
         this.page = 'credits';
@@ -536,6 +553,9 @@ export class Title implements Scene {
       case 'credits':
         this.renderCredits(ctx);
         break;
+      case 'news':
+        this.renderNews(ctx);
+        break;
     }
     // нижняя строка: версия, зона фона
     const fg = ctx.createLinearGradient(0, VIEW_H - 22, 0, VIEW_H);
@@ -736,6 +756,33 @@ export class Title implements Scene {
       if (i === 3 || i === 7) drawDivider(ctx, VIEW_W / 2 - 50, 78 + i * 15 + 5, 100, false);
       else drawText(ctx, l, VIEW_W / 2, 74 + i * 15, { align: 'center', color: c });
     });
+  }
+  /** «Что нового»: версия, заголовок и несколько строк — без прокрутки, сколько влезет. */
+  renderNews(ctx: CanvasRenderingContext2D): void {
+    const x = 56;
+    const y = 30;
+    const w = VIEW_W - 112;
+    const h = 212;
+    drawPanel(ctx, x, y, w, h, { title: t('Что нового') });
+    let ly = y + 26;
+    const bottom = y + h - 26;
+    for (const n of this.news) {
+      const rows = n.lines.map((l) => wrapText(l, w - 44));
+      const need = 14 + rows.reduce((s, r) => s + r.length * 11 + 3, 0);
+      if (ly + need > bottom) break;
+      if (ly > y + 26) drawDivider(ctx, VIEW_W / 2 - 50, ly - 6, 100, false);
+      drawText(ctx, `${n.v} — ${n.title}`, x + 16, ly, { color: UI.sel });
+      ly += 14;
+      for (const r of rows) {
+        // точка рисуется, а не печатается: такого знака в шрифте игры нет
+        ctx.fillStyle = UI.teal;
+        ctx.fillRect(x + 17, ly + 3, 3, 3);
+        r.forEach((s, i) => drawText(ctx, s, x + 26, ly + i * 11, { color: UI.text }));
+        ly += r.length * 11 + 3;
+      }
+      ly += 8;
+    }
+    drawText(ctx, t(anyKey()), VIEW_W / 2, y + h - 20, { align: 'center', color: UI.dim });
   }
   renderDiff(ctx: CanvasRenderingContext2D): void {
     const open = hardcoreUnlocked(this.slots);

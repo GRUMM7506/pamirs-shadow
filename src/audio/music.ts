@@ -119,6 +119,8 @@ interface TrackDef {
   form?: string;
   /** Лейтмотив: треки с одним мотивом делят ритм и контур темы. */
   theme?: string;
+  /** Свой рисунок боя вместо рок-драйва: 'broken' — ломаный бит с синкопами и половинным темпом в теме. */
+  beat?: 'broken';
   next?: string;
 }
 
@@ -534,6 +536,45 @@ export const TRACKS: Record<string, TrackDef> = {
     next: 'asht',
   },
 
+  // ── Изнанка: мир без красок. Медленно, пусто, один смычок и хор издалека ──
+  under: {
+    bpm: 62,
+    root: 50,
+    mode: 'phrygian',
+    prog: [0, 1, 0, 6],
+    progB: [3, 1, 6, 0],
+    melody: 'ghijak',
+    pluck: 'santur',
+    density: 0.28,
+    drums: 'none',
+    bass: 'roots',
+    pad: true,
+    drone: true,
+    choir: true,
+    echo: 0.45,
+    space: 0.6,
+    next: 'under2',
+  },
+  under2: {
+    bpm: 68,
+    root: 50,
+    mode: 'aeolian',
+    prog: [0, 5, 3, 0],
+    progB: [6, 3, 5, 4],
+    melody: 'nay',
+    counter: 'ghijak',
+    pluck: 'santur',
+    density: 0.32,
+    drums: 'none',
+    bass: 'roots',
+    pad: true,
+    drone: true,
+    bell: true,
+    echo: 0.4,
+    space: 0.6,
+    next: 'under',
+  },
+
   // ── стражи: без вступления, мелодия в слое боя ──
   boss1: {
     bpm: 140,
@@ -710,6 +751,30 @@ export const TRACKS: Record<string, TrackDef> = {
     space: 0.3,
     usul: 'D.D.t...D.D.t.tj',
     form: 'AaBa',
+  },
+  // Тигран: ломаный бит. Тема идёт вполовину темпа и давит, вариация срывается в частый прямой бой.
+  boss10: {
+    bpm: 142,
+    root: 48,
+    mode: 'phrygian',
+    prog: [0, 0, 1, 0],
+    progB: [5, 6, 1, 0],
+    melody: 'lead',
+    counter: 'ghijak',
+    pluck: 'santur',
+    density: 0.62,
+    drums: 'both',
+    bass: 'pump',
+    pad: true,
+    lead: true,
+    arp: true,
+    tom: true,
+    choir: true,
+    sub: true,
+    space: 0.25,
+    usul: 'D..t..D...t.D.tj',
+    form: 'AaBaAB',
+    beat: 'broken',
   },
   final: {
     bpm: 152,
@@ -896,6 +961,13 @@ const RIFFS: Record<'A' | 'a' | 'B', string[]> = {
   B: ['X.ooX.ooX.oo8.5.', 'X.ooX.ooX.ooXo88'],
 };
 
+/** Ломаный бит (трек Изнанки): рифф отрывистый, с дырами — в них бьют бочка и хлопок. */
+const BROKEN_RIFFS: Record<'A' | 'a' | 'B', string[]> = {
+  A: ['X..o..X...o.8...', 'X..o..X..5..8.5.'],
+  a: ['X.oX.o8.X.o5.o8.', 'X.oX.o8.5.8.X.o5'],
+  B: ['8.8.5.X...8.5.X.', 'X.X.8.5.X.8.5.o8'],
+};
+
 const cache = new Map<string, Song>();
 
 /**
@@ -955,7 +1027,9 @@ export function buildSong(id: string, pass = 0): Song | null {
     // рифф
     let rr = degree(t.root - 12, mode, chord);
     if (rr > 50) rr -= 12;
-    const pat = RIFFS[sec as 'A' | 'a' | 'B']?.[b % 2] ?? RIFFS.A[0]!;
+    const broken = t.beat === 'broken';
+    const riffs = broken ? BROKEN_RIFFS : RIFFS;
+    const pat = riffs[sec as 'A' | 'a' | 'B']?.[b % 2] ?? riffs.A[0]!;
     for (let s = 0; s < 16; s++) {
       const c = pat[s]!;
       if (c === '.') continue;
@@ -980,6 +1054,22 @@ export function buildSong(id: string, pass = 0): Song | null {
       add(base + 4, 'snare', 'action', 0, 1, 0.8);
       for (let s = 8; s < 16; s++)
         add(base + s, s < 12 ? 'snare' : 'tom', 'action', 0, 1, 0.45 + (s - 8) * 0.07);
+      return;
+    }
+    if (broken) {
+      // тема — в половинном темпе: бочка синкопами, хлопок один, на третью долю; в вариации бит выпрямляется и частит
+      for (const s of busy ? [0, 3, 6, 8, 11, 14] : [0, 3, 6, 10]) add(base + s, 'kick', 'action', 0, 1, s % 8 === 0 ? 0.9 : 0.65);
+      for (const s of busy ? [4, 12] : [8]) {
+        add(base + s, 'snare', 'action', 0, 1, 0.9);
+        add(base + s, 'clap', 'action', 0, 1, 0.65);
+      }
+      if (b % 2 === 1) add(base + 15, 'tom', 'action', 0, 1, 0.6);
+      // хэт: восьмые с дробью шестнадцатых в конце такта
+      for (let s = 0; s < 16; s++) {
+        const roll = s >= 12 && b % 2 === 1;
+        if (!busy && !roll && s % 2 === 1) continue;
+        add(base + s, 'hat', 'action', 0, 1, s % 4 === 2 ? 0.45 : roll ? 0.2 + (s - 12) * 0.07 : 0.24);
+      }
       return;
     }
     const kicks = busy ? [0, 2, 3, 8, 10, 11] : [0, 8, 10];

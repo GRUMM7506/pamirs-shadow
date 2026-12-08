@@ -10,4 +10,5 @@ export const BOSS_NAMES: Record<string, string> = {
   boar: 'Секач',
   albasty: 'Албасты',
   khurshed: 'Чабан Хуршед',
+  tigran: 'Тигран',
 };

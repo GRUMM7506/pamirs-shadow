@@ -295,6 +295,45 @@ test('стражи Тигровой балки: просыпаются, пров
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
 
+test('Изнанка: пол тайника проваливается; тот, кто внизу, проводит все приёмы и падает дважды', async ({ page }) => {
+  await go(page, 'room=k_root&ab=all');
+  await tp(page, 'k_root', 33, 14);
+  const fall = await drive(page, [['', 140]]);
+  expect(fall.at(-1)!.room).toBe('x_drop');
+  const r = (await page.evaluate(`(() => { const p = __game.scene; p.save.maxHp = 14; __dev.tp('x_stage', 4, 14); p.hp = 14;
+    const dark0 = p.lightLayer.darkness;
+    for (let i = 0; i < 600 && !p.bossActive; i++) __dev.drive([['right', 1]]);
+    __dev.drive([['', 170]]); const b = p.bossActive; const out = { id: b.bossId, hp: b.hp, locked: p.lockedDoors, moves: 0 };
+    for (let m = 1; m <= 13; m++) { p.hp = 14; b.begin(m);
+      for (let n = 0; n < 900 && b.state !== 0; n++) { __dev.drive([['', 1]]); if (p.hp < 6) p.hp = 14; }
+      if (b.state === 0) out.moves++; b.restT = 40; }
+    p.hp = 14; b.restT = 999; __dev.drive([['', 2]]); b.retortT = 0; b.hp = 1; b.onHit(p, 5, 1, 'melee');
+    out.fakeFlag = p.save.flags['boss:tigran'] || 0; out.fakeState = b.state;
+    let won = false;
+    for (let n = 0; n < 500 && b.state !== 0; n++) { p.hp = 14; __dev.drive([['', 1]]); won = won || !!p.victory; }
+    out.curtain = won; out.encoreHp = b.hp; out.stillLocked = p.lockedDoors; out.victoryGone = !p.victory;
+    p.hp = 14; b.restT = 999; __dev.drive([['', 2]]); b.retortT = 0; b.hp = 1; b.onHit(p, 5, 1, 'melee'); __dev.drive([['', 500]]);
+    out.flag = p.save.flags['boss:tigran']; out.unlocked = !p.lockedDoors; out.left = p.ents.filter((e) => e.touchDamage > 0 && !e.dead).length;
+    out.light = Math.abs(p.lightLayer.darkness - dark0) < 0.01;
+    return out; })()`)) as { id: string; hp: number; locked: boolean; moves: number; fakeFlag: number; fakeState: number; curtain: boolean; encoreHp: number; stillLocked: boolean; victoryGone: boolean; flag: number; unlocked: boolean; left: number; light: boolean };
+  expect(r.id).toBe('tigran');
+  expect(r.hp).toBeGreaterThan(100);
+  expect(r.locked).toBe(true);
+  expect(r.moves).toBe(13);
+  // первая победа — ложная: занавес показали, флага нет, двери заперты, здоровье вернулось
+  expect(r.fakeFlag).toBe(0);
+  expect(r.fakeState).toBe(14);
+  expect(r.curtain).toBe(true);
+  expect(r.victoryGone).toBe(true);
+  expect(r.encoreHp).toBeGreaterThan(40);
+  expect(r.stillLocked).toBe(true);
+  expect(r.flag).toBe(1);
+  expect(r.unlocked).toBe(true);
+  expect(r.left).toBe(0);
+  expect(r.light).toBe(true);
+  expect((page as unknown as { errs: string[] }).errs).toEqual([]);
+});
+
 test('Ашт: сквозь стену у пирса, овечья спина пружинит, ягнёнок бежит домой', async ({ page }) => {
   await go(page, 'room=l_pier&tx=4&ty=10&ab=all');
   // стена за пирсом — морок: идём в неё и выходим на овечью тропу

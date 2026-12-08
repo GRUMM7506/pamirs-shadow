@@ -114,6 +114,14 @@ export const SCENES: Record<string, Scene> = {
     ],
     events: [{ name: 'amb_bird', every: 3, vol: 0.12, pitch: [0.85, 1.2] }],
   },
+  under: {
+    beds: [
+      // гул пустоты и шорох помех
+      { type: 'lowpass', fc: 90, gain: 0.05, gLfo: [0.05, 0.5] },
+      { type: 'bandpass', fc: 5200, q: 1.4, gain: 0.008, gLfo: [0.31, 0.9] },
+    ],
+    events: [{ name: 'amb_drip', every: 6, vol: 0.08, pitch: [0.5, 0.8] }],
+  },
 };
 
 export interface AmbHost {

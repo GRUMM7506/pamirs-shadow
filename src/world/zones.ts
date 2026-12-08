@@ -1,6 +1,6 @@
 /** Зоны мира: палитры, материалы, фоны, музыка, фишки. */
 
-export type ZoneId = 'city' | 'varzob' | 'lake' | 'ruins' | 'caves' | 'pamir' | 'hisor' | 'tugai' | 'asht';
+export type ZoneId = 'city' | 'varzob' | 'lake' | 'ruins' | 'caves' | 'pamir' | 'hisor' | 'tugai' | 'asht' | 'under';
 
 export interface ZoneDef {
   id: ZoneId;
@@ -202,6 +202,26 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     music: 'asht',
     weather: 'petals',
     mapColor: '#f4e8c8',
+  },
+  // Изнанка: то, что под картой. Мир без красок — пепел, тишина и один красный огонь. В песне её нет.
+  under: {
+    id: 'under',
+    name: 'Изнанка',
+    sub: 'Сюда не ведут дороги. Сюда проваливаются.',
+    rock: ['#050506', '#0d0d11', '#17181e', '#24262e', '#363944'],
+    top: ['#c9c9d4', '#63646f', '#e23a4b'],
+    material: 'granite',
+    sky: ['#020203', '#09090d', '#1a1216'],
+    hills: ['#0c0c10', '#121217', '#18181e'],
+    fog: '#8d8d9a',
+    dark: 0.38,
+    darkTint: '#020204',
+    accent: '#e23a4b',
+    accent2: '#e9e9f2',
+    water: '#23232d',
+    music: 'under',
+    weather: 'snow',
+    mapColor: '#8d8d9a',
   },
 };
 

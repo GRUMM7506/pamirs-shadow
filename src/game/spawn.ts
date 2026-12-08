@@ -102,7 +102,7 @@ function ngKind(p: Play, kind: string, x: number, y: number): string {
 }
 
 /** Без этих врагов ремикс не дублирует: большие, настенные или привязанные к механике. */
-const NO_COPY = new Set(['golem', 'guardian', 'turret', 'lurker', 'swarm', 'knight']);
+const NO_COPY = new Set(['golem', 'guardian', 'turret', 'lurker', 'swarm', 'knight', 'pixel']);
 
 /**
  * В Новой игре+ часть врагов получает напарника в 2–3 клетках —

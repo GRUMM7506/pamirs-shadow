@@ -1,0 +1,1011 @@
+/**
+ * Тигран. Его нет в песне, о нём не знает ни один житель, и на карте его места нет.
+ * Он стоит под картой, на сцене, спиной к залу — и говорит по одному.
+ *
+ * Бой — три раунда и бис. Приёмы собраны в связки; связки берутся из колоды и не повторяются,
+ * пока колода не кончится. С каждым раундом приёмы растут (больше волн, проходов, колец),
+ * а передышки между связками — короче. Каждый удар объявлен заранее: замахом, меткой или светом.
+ * Когда кажется, что всё кончено, — ещё нет.
+ */
+import { VIEW_H, VIEW_W } from '../../config';
+import { sound } from '../../audio/sound';
+import { PK } from '../../gfx/particles';
+import { Entity } from '../entity';
+import type { Play } from '../play';
+import { Beam, Boss, BOSS_TYPES, BossShot, Shockwave } from './bosses';
+import { ASH, CYAN, noise2, RED, RED2 } from './under';
+
+/** Приёмы. 0 — передышка: он стоит, руки в карманах, и ждёт. */
+const M = { rest: 0, line: 1, rhyme: 2, dash: 3, slam: 4, rain: 5, ring: 6, spiral: 7, echo: 8, silence: 9, lag: 10, mines: 11, under: 12, pull: 13, fake: 14 } as const;
+
+/** Связки по раундам. Первая — знакомство по одному приёму, дальше — сцепки. */
+const COMBOS: readonly (readonly number[][])[] = [
+  [[M.line], [M.rhyme, M.dash], [M.slam, M.ring], [M.rain], [M.mines, M.dash], [M.under], [M.spiral]],
+  [[M.dash, M.slam, M.ring], [M.line, M.rhyme], [M.rain, M.under], [M.spiral, M.dash], [M.echo, M.slam], [M.pull, M.ring], [M.mines, M.line], [M.lag, M.rhyme]],
+  [[M.silence], [M.echo, M.slam, M.ring], [M.spiral, M.under], [M.rain, M.rhyme, M.dash], [M.pull, M.slam, M.line], [M.mines, M.spiral], [M.lag, M.line, M.dash], [M.under, M.echo]],
+  [[M.silence, M.echo], [M.lag, M.rain, M.ring, M.dash], [M.spiral, M.mines, M.slam], [M.line, M.under, M.rhyme, M.pull], [M.dash, M.slam, M.silence], [M.pull, M.spiral, M.line], [M.echo, M.rain, M.lag]],
+];
+/** Передышка после связки и пауза между приёмами внутри неё — по раундам. */
+const REST = [74, 58, 46, 34];
+const GAP = [16, 12, 9, 6];
+const ROUND_NAME = ['Раунд первый', 'Раунд второй', 'Раунд третий', 'На бис'];
+const ROUND_LINE = ['Свет гаснет не сразу. Сначала — в глазах.', 'Я строил из слов. Ты пришёл с фонарём.', 'Ниже карты нет дна. Есть только я.', 'Тишина — тоже строка. Дослушай.'];
+
+/** Разрез во тьме: сначала тлеет красным, потом бьёт. Его свет — единственное предупреждение. */
+export class Slash extends Entity {
+  life = 0;
+  constructor(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    readonly tell = 20,
+    readonly burn = 8,
+  ) {
+    super();
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+    this.z = 3;
+  }
+  override update(p: Play): void {
+    this.life++;
+    if (this.life === this.tell) {
+      sound.sfx('swing', 0.7, 0.8);
+      p.shake(3, 6);
+    }
+    this.touchDamage = this.life >= this.tell && this.life < this.tell + this.burn ? 1 : 0;
+    if (this.life > this.tell + this.burn + 5) this.dead = true;
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const X = Math.round(x);
+    const Y = Math.round(y);
+    if (this.life < this.tell) {
+      // тлеющая рамка: чем ближе удар, тем плотнее
+      const k = this.life / this.tell;
+      ctx.globalAlpha = 0.25 + k * 0.5;
+      ctx.fillStyle = RED;
+      ctx.fillRect(X, Y, this.w, 1);
+      ctx.fillRect(X, Y + this.h - 1, this.w, 1);
+      const m = Math.round((this.w / 2) * (1 - k));
+      ctx.fillRect(X + m, Y + (this.h >> 1), this.w - m * 2, 1);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    const k = Math.max(0, 1 - (this.life - this.tell) / (this.burn + 5));
+    ctx.globalAlpha = k;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(X, Y + Math.round((this.h * (1 - k)) / 2), this.w, Math.max(1, Math.round(this.h * k)));
+    ctx.fillStyle = RED;
+    ctx.fillRect(X, Y, this.w, 2);
+    ctx.fillRect(X, Y + this.h - 2, this.w, 2);
+    ctx.globalAlpha = 1;
+  }
+  override lights(p: Play): void {
+    const hot = this.life >= this.tell;
+    p.lightLayer.add(this.cx, this.cy, hot ? this.w * 0.7 : 26 + (this.life / this.tell) * 22, hot ? '#ffffff' : RED, hot ? 0.9 : 0.55);
+  }
+}
+
+/** Отзвук рывка: повторяет путь хозяина с опозданием. */
+export class Shade extends Entity {
+  life = 0;
+  constructor(
+    x: number,
+    y: number,
+    readonly vx: number,
+    readonly delay: number,
+    readonly dist: number,
+  ) {
+    super();
+    this.w = 14;
+    this.h = 28;
+    this.x = x;
+    this.y = y;
+    this.z = 2;
+  }
+  private gone = 0;
+  override update(p: Play): void {
+    this.life++;
+    if (this.life < this.delay) return;
+    this.touchDamage = 1;
+    this.x += this.vx;
+    this.gone += Math.abs(this.vx);
+    if (this.life % 2 === 0) p.parts.spawn(this.cx, this.y + p.vrng.range(2, this.h), -this.vx * 0.1, 0, 12, RED2, 2, 0, PK.SQUARE, 0.9);
+    if (this.gone >= this.dist) this.dead = true;
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const wait = this.life < this.delay;
+    // пока ждёт — мерцающий контур на старте: видно, сколько их и когда пойдут
+    ctx.globalAlpha = wait ? 0.2 + 0.25 * (this.life / this.delay) + (this.life % 4 < 2 ? 0.1 : 0) : 0.8;
+    figure(ctx, x + this.w / 2, y + this.h, Math.sign(this.vx) || 1, 2, this.life, false, wait ? RED2 : RED);
+    ctx.globalAlpha = 1;
+  }
+  override lights(p: Play): void {
+    if (this.life >= this.delay) p.lightLayer.add(this.cx, this.cy, 24, RED, 0.5);
+  }
+}
+
+/** Слово, брошенное под ноги: мигает, потом рвётся веером вверх. */
+export class Mine extends Entity {
+  life = 0;
+  private readonly x0: number;
+  private readonly y0: number;
+  constructor(
+    x: number,
+    y: number,
+    private readonly tx: number,
+    private readonly floor: number,
+    private readonly fuse: number,
+  ) {
+    super();
+    this.w = 8;
+    this.h = 8;
+    this.x = this.x0 = x - 4;
+    this.y = this.y0 = y - 4;
+    this.z = 2;
+  }
+  override update(p: Play): void {
+    this.life++;
+    const fly = 30;
+    if (this.life <= fly) {
+      const k = this.life / fly;
+      this.x = this.x0 + (this.tx - 4 - this.x0) * k;
+      this.y = this.y0 + (this.floor - 8 - this.y0) * k - Math.sin(k * Math.PI) * 46;
+      return;
+    }
+    const left = fly + this.fuse - this.life;
+    if (left === 12) sound.sfx('windup', 1.8, 0.3);
+    if (left > 0) return;
+    this.dead = true;
+    sound.sfx('fire', 1.1, 0.6);
+    p.shake(2, 6);
+    p.parts.burst(this.cx, this.cy, 10, RED, 2.4, p.vrng, 18, 0.05, 2, PK.GLOW);
+    for (let i = -2; i <= 2; i++) p.ents.push(new BossShot(this.cx, this.cy - 4, i * 0.85, -3.5 + Math.abs(i) * 0.35, i === 0 ? ASH[4] : RED, 3, 0.12, false, 150));
+    const pl = p.player;
+    if (Math.hypot(pl.cx - this.cx, pl.cy - this.cy) < 18) p.damage(1, this.cx);
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const X = Math.round(x);
+    const Y = Math.round(y);
+    const left = 30 + this.fuse - this.life;
+    const hot = this.life > 30 && this.life % (left < 16 ? 4 : 10) < 2;
+    ctx.fillStyle = ASH[0];
+    ctx.fillRect(X, Y, 8, 8);
+    ctx.fillStyle = hot ? ASH[4] : RED;
+    ctx.fillRect(X + 1, Y + 1, 6, 6);
+    ctx.fillStyle = ASH[0];
+    ctx.fillRect(X + 2, Y + 3, 4, 1);
+    ctx.fillRect(X + 2, Y + 5, 3, 1);
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 16, RED, 0.4);
+  }
+}
+
+/**
+ * Фигура: капюшон, длинное пальто, красный шарф по ветру. Лица нет — только один красный огонёк.
+ * pose: 0 — стоит, руки в карманах; 1 — рука поднята (замах); 2 — рывок; 3 — на колене; 4 — руки в стороны.
+ */
+function figure(ctx: CanvasRenderingContext2D, cx: number, foot: number, f: number, pose: number, t: number, white: boolean, tint?: string): void {
+  const X = Math.round(cx);
+  const F = Math.round(foot);
+  const c0 = white ? '#ffffff' : (tint ?? ASH[0]);
+  const c1 = white ? '#ffffff' : (tint ?? ASH[1]);
+  const rim = white ? '#ffffff' : (tint ?? ASH[2]);
+  const R = (x: number, y: number, w: number, h: number, c: string): void => {
+    ctx.fillStyle = c;
+    ctx.fillRect(X + x, F + y, w, h);
+  };
+  const kneel = pose === 3 ? 7 : 0;
+  const lean = pose === 2 ? f * 3 : 0;
+  // шарф: пять звеньев, каждое качается чуть позже предыдущего
+  if (!tint) {
+    for (let i = 0; i < 6; i++) {
+      const sx = -f * (4 + i * 3) + lean;
+      const sy = -22 + kneel + Math.round(Math.sin(t * 0.16 - i * 0.7) * (1 + i * 0.5)) + (pose === 2 ? -i : i >> 1);
+      R(sx - 1, sy, 3, 2, white ? '#ffffff' : i < 4 ? RED : RED2);
+    }
+  }
+  // ноги
+  if (pose === 3) {
+    R(-5, -5, 5, 5, c1);
+    R(1, -3, 6, 3, c1);
+  } else if (pose === 2) {
+    R(-f * 6 - 1, -5, 3, 5, c1);
+    R(f * 2 - 1, -4, 3, 4, c1);
+  } else {
+    R(-4, -6, 3, 6, c1);
+    R(1, -6, 3, 6, c1);
+  }
+  // пальто: плечи, корпус, расклешённый низ, пола по ветру
+  R(-6 + lean, -22 + kneel, 12, 15 - kneel, c0);
+  R(-7 + (lean >> 1), -9, 14, 4, c0);
+  const fl = Math.round(Math.sin(t * 0.13) * 1.5);
+  R(-f * 8 + fl, -8, 3, 3, c0);
+  R(f * 5 + lean, -21 + kneel, 1, 14 - kneel, rim);
+  // капюшон
+  R(-5 + lean, -31 + kneel, 10, 10, c0);
+  R(-4 + lean, -32 + kneel, 8, 1, c0);
+  R(-f * 6 + lean, -28 + kneel, 2, 6, c0);
+  R(f * 4 + lean, -30 + kneel, 1, 8, rim);
+  if (!white && !tint) {
+    // лицо — провал; в нём один огонёк и бледный отсвет второго глаза
+    R(-3 + f + lean, -28 + kneel, 6, 5, '#000000');
+    R(f * 2 + lean, -26 + kneel, 2, 1, RED);
+    R(-f + lean, -26 + kneel, 1, 1, ASH[2]);
+  }
+  // руки
+  if (pose === 1) {
+    R(f * 6 + lean, -22 + kneel, 2, 2, c0);
+    R(f * 7 + lean, -27 + kneel, 2, 6, c0);
+    R(f * 7 + lean, -29 + kneel, 2, 2, white ? '#ffffff' : ASH[3]);
+  } else if (pose === 4) {
+    R(-11, -22, 5, 2, c0);
+    R(6, -22, 5, 2, c0);
+    R(-12, -23, 2, 2, white ? '#ffffff' : ASH[3]);
+    R(10, -23, 2, 2, white ? '#ffffff' : ASH[3]);
+  } else if (pose === 2) {
+    R(f * 6 + lean, -20, 6, 2, c0);
+    R(f * 12 + lean, -21, 3, 3, white ? '#ffffff' : ASH[4]);
+  } else {
+    R(-7 + lean, -17 + kneel, 2, 6, c1);
+    R(5 + lean, -17 + kneel, 2, 6, c1);
+  }
+}
+
+export class Tigran extends Boss {
+  readonly bossId = 'tigran';
+  readonly title = 'Тигран';
+  readonly sub = 'Тише. Здесь говорят по одному';
+  override readonly color = RED;
+  override victoryHead: string | undefined = 'Занавес';
+  protected override heavyStates: readonly number[] = [M.dash, M.slam, M.echo];
+
+  /** Верх пола арены и её края (px). */
+  private readonly floor: number;
+  private readonly left = 30;
+  private readonly right: number;
+  /** Раунд 1–3 — по здоровью, 4 — бис. */
+  private encore = false;
+  private get round(): number {
+    return this.encore ? 4 : this.phase;
+  }
+  private queue: number[] = [];
+  private bag: number[][] = [];
+  private lastCombo = -1;
+  private restT = 50;
+  /** Кадры текущего приёма. */
+  private mt = 0;
+  private opened = false;
+  /** Проявленность фигуры после скачка 0..1 и «его нет» (тишина). */
+  private vis = 1;
+  private gone = false;
+  private stance = 0;
+  private jit = 0;
+  /** Темнота комнаты до его вмешательства. */
+  private dark0 = -1;
+  /** Где герой был раньше: 96 кадров истории для отката. */
+  private readonly hist = new Float32Array(192);
+  private hi = 0;
+  // рабочие переменные приёмов
+  private side = 1;
+  private ax = 0;
+  private ay = 0;
+  private bx = 0;
+  private n = 0;
+  private pass = 0;
+  private lastPick = -1;
+  private slowed: BossShot[] = [];
+  private eyeX = 0;
+  private eyeY = 0;
+
+  private readonly play: Play;
+  constructor(p: Play, tx: number, ty: number) {
+    super(p, tx, ty, 16, 30, 120);
+    this.play = p;
+    this.floor = this.y + this.h;
+    this.right = p.map.pw - 30;
+    this.facing = 1;
+  }
+
+  /** Тяжёл только сам удар — рывок и падение; пока он встаёт с колена, касание обычное. */
+  override get heavyNow(): boolean {
+    return super.heavyNow && this.stance === 2;
+  }
+
+  /** Он не начинает, пока к нему не подойдут. */
+  override shouldWake(p: Play): boolean {
+    return p.player.onGround && Math.abs(p.player.cx - this.cx) < 250;
+  }
+
+  override wake(p: Play): void {
+    super.wake(p);
+    this.dark0 = p.lightLayer.darkness;
+    p.glitch = Math.max(p.glitch, 0.7);
+  }
+
+  override idle(p: Play): void {
+    // до боя стоит спиной; на заставке медленно оборачивается
+    const away = p.player.cx < this.cx ? 1 : -1;
+    this.facing = this.introT > 0 && this.introT < 90 ? -away : away;
+    this.stance = 0;
+  }
+
+  // ─────────── помощники ───────────
+  private clampX(x: number): number {
+    return Math.max(this.left, Math.min(this.right, x));
+  }
+  private put(cx: number, foot: number): void {
+    this.x = cx - this.w / 2;
+    this.y = foot - this.h;
+  }
+  /** Скачок: был там — стал здесь. */
+  private blink(p: Play, cx: number, foot: number): void {
+    const v = p.vrng;
+    for (let i = 0; i < 8; i++) p.parts.spawn(this.cx + v.range(-6, 6), this.cy + v.range(-14, 14), v.range(-0.4, 0.4), v.range(-0.4, 0.4), 16, i & 1 ? ASH[3] : RED, 2, 0, PK.SQUARE, 0.9);
+    this.put(this.clampX(cx), Math.min(this.floor, foot));
+    this.vis = 0;
+    this.jit = 10;
+    sound.sfx('zap', 1.3, 0.35);
+    p.glitch = Math.max(p.glitch, 0.25);
+  }
+  private shot(p: Play, x: number, y: number, vx: number, vy: number, color: string = ASH[4], r = 3, grav = 0, life = 260): BossShot {
+    const s = new BossShot(x, y, vx, vy, color, r, grav, false, life);
+    p.ents.push(s);
+    return s;
+  }
+  private fireAt(p: Play, tx: number, ty: number, speed: number, color: string, r = 3): void {
+    const dx = tx - this.cx;
+    const dy = ty - (this.y + 8);
+    const d = Math.hypot(dx, dy) || 1;
+    this.shot(p, this.cx, this.y + 8, (dx / d) * speed, (dy / d) * speed, color, r);
+  }
+  /** Случайный вариант из n, не тот, что был в прошлый раз. */
+  private pick(p: Play, n: number): number {
+    let k = Math.floor(p.rng.next() * n);
+    if (k === this.lastPick) k = (k + 1 + Math.floor(p.rng.next() * (n - 1))) % n;
+    this.lastPick = k;
+    return k;
+  }
+  private setDark(p: Play, k: number): void {
+    if (this.dark0 < 0) return;
+    p.lightLayer.darkness = this.dark0 + (0.97 - this.dark0) * k;
+  }
+  private show(): void {
+    this.gone = false;
+    this.hittable = true;
+    this.touchDamage = 1;
+  }
+  private hide(): void {
+    this.gone = true;
+    this.hittable = false;
+    this.touchDamage = 0;
+  }
+  private announce(p: Play): void {
+    const r = this.round - 1;
+    p.banner = { title: ROUND_NAME[r]!, sub: ROUND_LINE[r]!, t: 0 };
+  }
+
+  // ─────────── колода ───────────
+  private next(p: Play): void {
+    if (this.queue.length === 0) {
+      const r = this.round - 1;
+      if (this.bag.length === 0) this.bag = COMBOS[r]!.map((c) => [...c]);
+      let i = Math.floor(p.rng.next() * this.bag.length);
+      // та же связка дважды подряд не идёт (на стыке колод)
+      if (this.bag.length > 1 && this.bag[i]![0] === this.lastCombo) i = (i + 1) % this.bag.length;
+      const combo = this.bag.splice(i, 1)[0]!;
+      this.lastCombo = combo[0]!;
+      this.queue = combo;
+    }
+    this.start(p, this.queue.shift()!);
+  }
+
+  /** Включить приём по номеру (для кадров и проверок). */
+  begin(m: number): void {
+    this.queue = [];
+    this.start(this.play, m);
+  }
+
+  /** Начать приём: встать куда нужно и объявить удар. */
+  private start(p: Play, m: number): void {
+    const pl = p.player;
+    const mid = p.map.pw / 2;
+    const k = this.round;
+    this.setState(m);
+    this.mt = 0;
+    this.n = 0;
+    this.pass = 0;
+    this.stance = 1;
+    this.show();
+    switch (m) {
+      case M.line:
+        // встаёт у дальнего края кадра: стене слов нужен разбег
+        this.side = pl.cx < mid ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 210, this.floor);
+        this.facing = -this.side;
+        this.tell(30, 0.9);
+        break;
+      case M.rhyme:
+        this.side = pl.cx < this.cx ? -1 : 1;
+        this.blink(p, pl.cx - this.side * 130, this.floor - 44);
+        this.tell(20, 1.3);
+        break;
+      case M.dash:
+      case M.echo:
+        this.side = pl.cx < mid ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 200, this.floor);
+        this.facing = -this.side;
+        this.ax = this.clampX(pl.cx - this.side * 200);
+        this.tell(26, 0.7);
+        if (m === M.echo) {
+          const delays = k >= 3 ? [12, 24, 44, 56, 76] : [12, 24, 36];
+          const dist = Math.abs(this.ax - this.cx);
+          for (const d of delays) p.ents.push(new Shade(this.x, this.y, -this.side * 8, 26 + d, dist));
+        }
+        break;
+      case M.slam:
+        this.blink(p, pl.cx, this.floor - 112);
+        this.tell(24, 0.6);
+        break;
+      case M.rain:
+        this.blink(p, pl.cx, this.floor - 122);
+        // сетка колонн привязана к месту, а не к герою: шаг в сторону — и ты в просвете
+        this.ax = Math.round((pl.cx - 224) / 32) * 32;
+        this.stance = 4;
+        this.tell(30, 0.8);
+        break;
+      case M.ring:
+        this.side = p.rng.next() < 0.5 ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 96, this.floor - 66);
+        this.ay = p.rng.range(0, Math.PI * 2);
+        this.stance = 4;
+        this.tell(24, 1);
+        break;
+      case M.spiral:
+        this.blink(p, pl.cx + p.rng.range(-50, 50), this.floor - 100);
+        this.side = p.rng.next() < 0.5 ? 1 : -1;
+        this.stance = 4;
+        this.tell(28, 1.1);
+        break;
+      case M.silence:
+        this.stance = 0;
+        this.tell(26, 0.5);
+        sound.sfx('neon_off', 0.6, 0.9);
+        break;
+      case M.lag: {
+        // куда вернёт: где герой стоял чуть больше секунды назад
+        const j = ((this.hi - 70 + 96) % 96) * 2;
+        this.ax = this.hist[j]!;
+        this.ay = this.hist[j + 1]!;
+        this.slowed = [];
+        for (const e of p.ents)
+          if (e instanceof BossShot && !e.friendly) {
+            e.vx *= 0.15;
+            e.vy *= 0.15;
+            this.slowed.push(e);
+          }
+        this.tell(36, 1.6);
+        sound.sfx('neon_off', 1.4, 0.7);
+        break;
+      }
+      case M.mines:
+        this.side = pl.cx < this.cx ? -1 : 1;
+        this.blink(p, pl.cx - this.side * 84, this.floor - 58);
+        this.bx = pl.cx;
+        this.tell(22, 1.2);
+        break;
+      case M.under:
+        this.side = pl.cx < mid ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 150, this.floor - 30);
+        this.facing = -this.side;
+        this.bx = pl.cx;
+        this.tell(24, 0.9);
+        break;
+      case M.pull:
+        this.side = pl.cx < mid ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 118, this.floor);
+        this.stance = 4;
+        this.tell(20, 0.5);
+        break;
+    }
+  }
+
+  /** Один кадр приёма. true — приём кончился. */
+  private run(p: Play, t: number): boolean {
+    const pl = p.player;
+    const k = this.round;
+    switch (this.state) {
+      case M.line: {
+        const walls = k >= 4 ? 3 : k >= 2 ? 2 : 1;
+        if (t >= 30 && (t - 30) % 36 === 0 && this.n < walls) {
+          this.n++;
+          // просвет в три слова: на полу, на прыжке или с настила
+          const g = [0, 1, 3, 4, 6][this.pick(p, 5)]!;
+          const dir = -this.side;
+          const sp = 2.3 + k * 0.2;
+          for (let j = 0; j < 9; j++) if (j < g || j > g + 2) this.shot(p, this.cx + dir * 10, this.floor - 8 - j * 13, dir * sp, 0, j & 1 ? RED : ASH[4], 4, 0, 320);
+          sound.sfx('shoot', 0.6, 0.8);
+          p.shake(2, 5);
+          if (this.n < walls) this.tell(22, 0.9);
+        }
+        this.stance = this.windup > 0 ? 1 : 0;
+        return t > 30 + walls * 36 + 6;
+      }
+      case M.rhyme: {
+        const pairs = k + 2;
+        this.facing = pl.cx > this.cx ? 1 : -1;
+        const u = t - 20;
+        if (u >= 0 && this.n < pairs * 2) {
+          const ph = u % 26;
+          if (ph === 0) {
+            // первая строка — в героя
+            this.fireAt(p, pl.cx, pl.cy, 3.2, ASH[4]);
+            sound.sfx('shoot', 1.2, 0.6);
+            this.n++;
+          } else if (ph === 9) {
+            // вторая, в рифму, — туда, куда он бежит
+            const d = Math.hypot(pl.cx - this.cx, pl.cy - this.cy) / 3.4;
+            this.fireAt(p, pl.cx + pl.body.vx * d, pl.cy + Math.max(-1.5, Math.min(1.5, pl.body.vy)) * d * 0.5, 3.4, RED);
+            sound.sfx('shoot', 0.9, 0.6);
+            this.n++;
+            if (k >= 3 && this.n < pairs * 2) this.blink(p, pl.cx - this.side * (this.n % 4 === 0 ? 130 : -130), this.floor - 44);
+          }
+        }
+        return u > pairs * 26;
+      }
+      case M.dash:
+      case M.echo: {
+        if (t < 26) return false;
+        this.stance = 2;
+        const passes = this.state === M.echo ? 1 : k >= 3 ? 3 : k >= 2 ? 2 : 1;
+        if (this.windup > 0) return false;
+        if (this.pass < 2) {
+          // проход: первый — по полу, второй — на высоте прыжка
+          const dir = Math.sign(this.ax - this.cx) || -this.side;
+          this.facing = dir;
+          this.x += dir * 8;
+          if (t % 2 === 0) p.parts.spawn(this.cx - dir * 6, this.y + p.vrng.range(4, this.h), -dir * 0.6, 0, 14, RED, 2, 0, PK.SQUARE, 0.9);
+          if (t % 6 === 0) sound.sfx('dash', 0.8, 0.4);
+          if ((this.ax - this.cx) * dir <= 0) {
+            this.pass++;
+            if (this.pass >= passes) return true;
+            if (this.pass === 1) {
+              this.put(this.cx, this.floor - 44);
+              this.ax = this.clampX(pl.cx - dir * 200);
+              this.tell(16, 1);
+            } else {
+              // третий — наискось, в то место, где герой сейчас
+              this.put(this.cx, this.floor - 96);
+              this.ax = pl.cx;
+              this.ay = pl.cy;
+              this.tell(16, 1.3);
+            }
+          }
+          return false;
+        }
+        const dx = this.ax - this.cx;
+        const dy = this.ay - this.cy;
+        const d = Math.hypot(dx, dy) || 1;
+        this.facing = dx > 0 ? 1 : -1;
+        this.x += (dx / d) * 8;
+        this.y = Math.min(this.floor - this.h, this.y + (dy / d) * 8);
+        if (d < 10 || this.y >= this.floor - this.h) {
+          p.shake(3, 8);
+          sound.sfx('slam', 1.2, 0.5);
+          return true;
+        }
+        return false;
+      }
+      case M.slam: {
+        if (t < 16) this.x += (pl.cx - this.cx) * 0.2;
+        if (t < 24) return false;
+        if (this.pass === 0) {
+          this.stance = 2;
+          this.facing = pl.cx > this.cx ? 1 : -1;
+          this.y += 9;
+          if (this.y + this.h >= this.floor) {
+            this.y = this.floor - this.h;
+            this.pass = 1;
+            this.n = t;
+            p.shake(6, 14);
+            sound.sfx('slam', 0.7, 0.9);
+            p.parts.burst(this.cx, this.floor - 2, 16, ASH[3], 2.6, p.vrng, 22, 0.1, 2);
+            p.ents.push(new Shockwave(this.cx + 6, this.floor, 1, 3.2, RED), new Shockwave(this.cx - 16, this.floor, -1, 3.2, RED));
+            if (k >= 2) for (let i = -2; i <= 2; i++) this.shot(p, this.cx, this.floor - 10, i * 1.1, -4.3 + Math.abs(i) * 0.4, i & 1 ? RED : ASH[4], 3, 0.14, 170);
+            if (k >= 4) p.ents.push(new Shockwave(this.cx + 6, this.floor, 1, 1.9, ASH[3]), new Shockwave(this.cx - 16, this.floor, -1, 1.9, ASH[3]));
+          }
+          return false;
+        }
+        // встаёт с колена: здесь его можно достать
+        this.stance = 3;
+        return t - this.n > 24;
+      }
+      case M.rain: {
+        const waves = k + 1;
+        const u = t - 30;
+        if (u >= 0 && u % 30 === 0 && this.n < waves) {
+          const w = this.n++;
+          const step = k >= 3 ? 3 : 2;
+          for (let j = 0; j < 15; j++) {
+            if ((j + w) % step === 0) continue;
+            const x = this.ax + j * 32;
+            if (x < 16 || x > p.map.pw - 32) continue;
+            p.ents.push(new Beam(x, 16, 16, this.floor - 16, j & 1 ? RED : ASH[3], 30, 12));
+          }
+          sound.sfx('charge', 1.2, 0.5);
+        }
+        return u > waves * 30 + 34;
+      }
+      case M.ring: {
+        const rings = 1 + (k >= 2 ? 1 : 0) + (k >= 4 ? 1 : 0);
+        const u = t - 24;
+        if (u >= 0 && u % 22 === 0 && this.n < rings) {
+          const i = this.n++;
+          const cnt = 14 + k * 2;
+          const sp = i % 2 ? 2.6 : 2;
+          for (let j = 0; j < cnt; j++) {
+            const a = this.ay + ((j + (i % 2) * 0.5) / cnt) * Math.PI * 2;
+            this.shot(p, this.cx, this.cy, Math.cos(a) * sp, Math.sin(a) * sp, i % 2 ? RED : ASH[4], 3, 0, 220);
+          }
+          p.ring(this.cx, this.cy, 40, RED, 16);
+          sound.sfx('fire', 0.8 + i * 0.15, 0.7);
+        }
+        return u > rings * 22 + 10;
+      }
+      case M.spiral: {
+        const dur = 100 + k * 20;
+        const u = t - 28;
+        if (u >= 0 && u < dur && u % 4 === 0) {
+          const arms = k >= 3 ? 3 : 2;
+          const a = u * 0.085 * this.side;
+          for (let j = 0; j < arms; j++) {
+            const b = a + (j * Math.PI * 2) / arms;
+            this.shot(p, this.cx, this.cy, Math.cos(b) * 1.8, Math.sin(b) * 1.8, j === 0 ? RED : ASH[4], 3, 0, 200);
+          }
+          if (u % 16 === 0) sound.sfx('shoot', 1.5, 0.3);
+        }
+        return u > dur + 8;
+      }
+      case M.silence: {
+        const strikes = k >= 4 ? 5 : 3;
+        const end = 40 + strikes * 34;
+        if (t <= 24) this.setDark(p, t / 24);
+        if (t === 24) this.hide();
+        const u = t - 36;
+        if (u >= 0 && u % 34 === 0 && this.n < strikes) {
+          this.n++;
+          // низом — перепрыгнуть, верхом — не прыгать. Подряд одно и то же не бывает.
+          const low = this.pick(p, 2) === 0;
+          p.ents.push(new Slash(pl.cx - 50, low ? this.floor - 20 : this.floor - 76, 100, low ? 20 : 32, 22, 8));
+          sound.sfx('windup', low ? 0.7 : 1.5, 0.5);
+        }
+        if (t > end) this.setDark(p, Math.max(0, 1 - (t - end) / 20));
+        if (t === end) {
+          this.show();
+          this.blink(p, pl.cx + (pl.cx < p.map.pw / 2 ? 120 : -120), this.floor);
+          this.stance = 0;
+        }
+        return t > end + 20;
+      }
+      case M.lag: {
+        p.glitch = Math.max(p.glitch, 0.35 + (Math.min(t, 36) / 36) * 0.5);
+        if (t === 36) {
+          // откат: героя возвращает туда, где он был. Снаряды «догоняют» пропущенное время.
+          const b = pl.body;
+          if (pl.state === 'normal' && !p.map.solidRect(this.ax, this.ay, b.w, b.h)) {
+            p.parts.burst(pl.cx, pl.cy, 10, CYAN, 2, p.vrng, 14, 0, 2);
+            b.x = this.ax;
+            b.y = this.ay;
+            b.vx = 0;
+            b.vy = 0;
+            p.parts.burst(pl.cx, pl.cy, 10, RED, 2, p.vrng, 14, 0, 2);
+          }
+          for (const e of this.slowed)
+            if (!e.dead && !e.friendly) {
+              e.vx *= 8;
+              e.vy *= 8;
+            }
+          this.slowed = [];
+          p.glitch = 1;
+          p.shake(4, 10);
+          sound.sfx('zap', 0.6, 0.8);
+        }
+        if (t === 52 || (k >= 3 && t === 60)) {
+          for (let i = -1; i <= 1; i++) {
+            const a = Math.atan2(pl.cy - this.cy, pl.cx - this.cx) + i * 0.22;
+            this.shot(p, this.cx, this.cy, Math.cos(a) * 3, Math.sin(a) * 3, i === 0 ? RED : ASH[4]);
+          }
+          sound.sfx('shoot', 1, 0.6);
+        }
+        return t > 66;
+      }
+      case M.mines: {
+        const cnt = 3 + k;
+        const u = t - 22;
+        if (u >= 0 && u % 8 === 0 && this.n < cnt) {
+          const i = this.n++;
+          const tx = Math.max(24, Math.min(p.map.pw - 24, this.bx + (i - (cnt - 1) / 2) * 44 + p.rng.range(-8, 8)));
+          p.ents.push(new Mine(this.cx, this.y + 6, tx, this.floor, 44 + i * 5));
+          sound.sfx('swing', 1.3, 0.4);
+        }
+        this.stance = u >= 0 && u < cnt * 8 ? 1 : 0;
+        return u > cnt * 8 + 16;
+      }
+      case M.under: {
+        const cnt = 2 + k;
+        const u = t - 24;
+        if (u >= 0 && u % 30 === 0 && this.n < cnt) {
+          this.n++;
+          // три линии: по полу, по пояс прыжку, по верхним настилам
+          const v = this.pick(p, 3);
+          const y = v === 0 ? this.floor - 16 : v === 1 ? this.floor - 68 : this.floor - 116;
+          const h = v === 0 ? 16 : 30;
+          const x0 = Math.max(16, this.bx - 270);
+          p.ents.push(new Beam(x0, y, Math.min(p.map.pw - 16, this.bx + 270) - x0, h, v === 0 ? RED : ASH[3], 28, 12));
+          sound.sfx('charge', 0.8 + v * 0.25, 0.5);
+        }
+        this.stance = 1;
+        return u > cnt * 30 + 30;
+      }
+      case M.pull: {
+        if (t < 20) return false;
+        if (t < 92) {
+          // тянет к себе: уйти можно рывком или просто не стоять
+          const d = this.cx - pl.cx;
+          if (Math.abs(d) < 320) pl.pullX = Math.sign(d) * (1.05 + k * 0.08);
+          if (t % 3 === 0) {
+            const a = p.vrng.range(0, Math.PI * 2);
+            p.parts.spawn(this.cx + Math.cos(a) * 80, this.cy + Math.sin(a) * 50, -Math.cos(a) * 2.6, -Math.sin(a) * 1.6, 26, t % 6 ? ASH[3] : RED, 2, 0, PK.SQUARE, 1);
+          }
+          if (t === 70) this.tell(22, 1.7);
+          return false;
+        }
+        if (t === 92) {
+          const reach = 62;
+          p.ring(this.cx, this.cy, reach + 12, '#ffffff', 14);
+          p.ring(this.cx, this.cy, reach, RED, 22);
+          p.shake(6, 14);
+          sound.sfx('slam', 1.1, 0.9);
+          if (pl.state !== 'dead' && this.reach(pl.cx, pl.cy) < reach) {
+            p.damage(this.hit(p), this.cx);
+            pl.body.vx = Math.sign(pl.cx - this.cx || 1) * 3.8;
+            pl.body.vy = Math.min(pl.body.vy, -2.6);
+          }
+          if (k >= 3) for (let j = 0; j < 12; j++) this.shot(p, this.cx, this.cy, Math.cos((j * Math.PI) / 6) * 2.2, Math.sin((j * Math.PI) / 6) * 2.2, j & 1 ? RED : ASH[4], 3, 0, 200);
+        }
+        // выдохся: стоит на колене
+        this.stance = 3;
+        return t > 92 + 44 - k * 4;
+      }
+      case M.fake:
+        return this.runFake(p, t);
+    }
+    return true;
+  }
+
+  /** Ложный финал: упал, занавес почти закрылся — и картинка рвётся. */
+  private runFake(p: Play, t: number): boolean {
+    this.stance = 3;
+    if (t === 76 && !p.rush) p.victory = { title: this.title, t: 0, color: this.color, head: 'Страж повержен' };
+    if (t > 120 && t < 170) p.glitch = Math.max(p.glitch, (t - 120) / 50);
+    if (t === 170) {
+      p.victory = null;
+      p.glitch = 1;
+      p.flash = 10;
+      p.flashColor = '#000000';
+      p.shake(8, 30);
+      sound.sfx('screech', 0.5, 1);
+      sound.sfx('neon_off', 0.5, 1);
+      sound.music(p.def.music ?? 'boss1');
+      // на бис он быстрее
+      this.tempo *= 1.1;
+      this.announce(p);
+      p.ring(this.cx, this.cy, 180, RED, 40);
+    }
+    if (t >= 170) {
+      this.stance = 4;
+      // здоровье возвращается на глазах
+      this.hp = Math.min(Math.round(this.maxHp * 0.42), this.hp + Math.ceil(this.maxHp * 0.011));
+      if (t % 4 === 0) p.parts.spawn(this.cx + p.vrng.range(-40, 40), this.floor, 0, -p.vrng.range(1, 2.4), 30, RED, 2, 0, PK.GLOW);
+    }
+    if (t < 214) return false;
+    this.show();
+    return true;
+  }
+
+  override fight(p: Play): void {
+    const pl = p.player;
+    if (!this.opened) {
+      this.opened = true;
+      this.announce(p);
+    }
+    // история положений героя (для отката)
+    this.hist[this.hi * 2] = pl.body.x;
+    this.hist[this.hi * 2 + 1] = pl.body.y;
+    this.hi = (this.hi + 1) % 96;
+    if (this.vis < 1) this.vis = Math.min(1, this.vis + 0.14);
+    if (this.jit > 0) this.jit--;
+    if (this.state === M.rest) {
+      this.stance = 0;
+      this.facing = pl.cx > this.cx ? 1 : -1;
+      // опускается на пол и ждёт
+      const want = this.floor - this.h;
+      this.y += (want - this.y) * 0.25;
+      if (--this.restT <= 0) this.next(p);
+      return;
+    }
+    this.mt++;
+    if (this.run(p, this.mt)) {
+      const r = this.round - 1;
+      this.setState(M.rest);
+      this.restT = this.queue.length ? GAP[r]! : REST[r]!;
+      this.windup = 0;
+    }
+  }
+
+  override onPhase(p: Play): void {
+    this.reset(p);
+    this.restT = 60;
+    this.announce(p);
+    p.glitch = 1;
+  }
+
+  /** Оборвать приём: свет вернуть, себя показать, колоду — заново. */
+  private reset(p: Play): void {
+    this.queue = [];
+    this.bag = [];
+    this.slowed = [];
+    this.setDark(p, 0);
+    this.show();
+    this.y = Math.min(this.y, this.floor - this.h);
+    for (const e of p.ents) if (e instanceof Slash || e instanceof Mine || e instanceof Shade) e.dead = true;
+  }
+
+  override onHit(p: Play, dmg: number, dir: number, kind: Parameters<Boss['onHit']>[3]): boolean {
+    if (this.gone || this.state === M.fake) return false;
+    return super.onHit(p, dmg, dir, kind);
+  }
+
+  override die(p: Play): void {
+    if (this.dyingT > 0 || this.state === M.fake) return;
+    if (!this.encore) {
+      // первый раз он падает не до конца
+      this.encore = true;
+      this.reset(p);
+      for (const e of p.ents) if (e instanceof BossShot || e instanceof Shockwave || e instanceof Beam) e.dead = true;
+      this.hp = 1;
+      this.phase = 3;
+      this.retortT = 0;
+      this.setState(M.fake);
+      this.mt = 0;
+      this.hittable = false;
+      this.touchDamage = 0;
+      this.y = this.floor - this.h;
+      p.hitstop = 22;
+      p.slowmo = 90;
+      p.flash = 12;
+      p.flashColor = '#ffffff';
+      p.ring(this.cx, this.cy, 120, '#ffffff', 26);
+      sound.sfx('kill', 0.5);
+      sound.sfx('shatter', 0.6);
+      sound.music(null);
+      return;
+    }
+    this.reset(p);
+    super.die(p);
+  }
+
+  override finish(p: Play): void {
+    this.setDark(p, 0);
+    super.finish(p);
+  }
+
+  protected override glow(): void {
+    if (!this.gone) this.cue(this.eyeX, this.eyeY);
+  }
+
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.gone) return;
+    const cx = x + this.w / 2;
+    const foot = y + this.h;
+    const t = this.animT;
+    const dying = this.dyingT > 0;
+    // свет софита: он всегда стоит в луче, даже если луча неоткуда взять
+    if (this.awake && this.state === M.rest && !dying) {
+      ctx.globalAlpha = 0.05 + 0.02 * Math.sin(t * 0.05);
+      ctx.fillStyle = ASH[4];
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, 0);
+      ctx.lineTo(cx + 5, 0);
+      ctx.lineTo(cx + 22, foot);
+      ctx.lineTo(cx - 22, foot);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    const pose = dying ? 3 : this.stance;
+    // рассинхрон: красный и бирюзовый силуэты отстают от фигуры
+    const j = this.jit > 0 ? 3 : this.round >= 3 && noise2(t >> 2, 3) > 0.86 ? 2 : 0;
+    if (j) {
+      ctx.globalAlpha = 0.5 * this.vis;
+      figure(ctx, cx - j, foot, this.facing, pose, t, false, RED);
+      figure(ctx, cx + j, foot, this.facing, pose, t, false, CYAN);
+    }
+    if (!this.white) {
+      // бледная кромка: чёрное пальто не тонет в чёрной комнате
+      ctx.globalAlpha = 0.55 * this.vis;
+      figure(ctx, cx - 1, foot, this.facing, pose, t, false, ASH[2]);
+      figure(ctx, cx + 1, foot, this.facing, pose, t, false, ASH[2]);
+      figure(ctx, cx, foot - 1, this.facing, pose, t, false, ASH[2]);
+    }
+    ctx.globalAlpha = this.vis;
+    figure(ctx, cx, foot, this.facing, pose, t, this.white);
+    ctx.globalAlpha = 1;
+    this.eyeX = Math.round(cx) + this.facing * 3;
+    this.eyeY = Math.round(foot) - 26 + (pose === 3 ? 7 : 0);
+    this.mark(x, y);
+    if (!dying) this.bang(ctx, cx, y - 10);
+    void p;
+  }
+
+  override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
+    super.renderFx(ctx, p, camX, camY);
+    ctx.globalCompositeOperation = 'source-over';
+    const t = this.animT;
+    if (this.state === M.lag && this.mt < 36) {
+      // куда вернёт: мерцающий контур героя на прежнем месте
+      const b = p.player.body;
+      const x = Math.round(this.ax - camX);
+      const y = Math.round(this.ay - camY);
+      ctx.globalAlpha = 0.4 + 0.4 * (this.mt / 36);
+      ctx.strokeStyle = t % 4 < 2 ? RED : CYAN;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x - 1.5, y - 1.5, b.w + 3, b.h + 3);
+      ctx.fillStyle = t % 4 < 2 ? CYAN : RED;
+      ctx.fillRect(x + (t % 6 < 3 ? -2 : 2), y + ((t * 3) % b.h), b.w, 2);
+      ctx.globalAlpha = 1;
+    }
+    if (this.state === M.slam && this.pass === 0) {
+      // метка на полу под ним
+      const x = Math.round(this.cx - camX);
+      const y = Math.round(this.floor - camY);
+      ctx.fillStyle = t % 4 < 2 ? RED : ASH[4];
+      ctx.fillRect(x - 12, y - 1, 24, 1);
+      ctx.fillRect(x - 6, y - 2, 12, 1);
+    }
+    if ((this.state === M.dash || this.state === M.echo) && this.windup > 0 && !this.gone) {
+      // линия рывка
+      const y = Math.round(this.cy - camY);
+      const x0 = Math.round(this.cx - camX);
+      const x1 = this.pass < 2 ? Math.round(this.ax - camX) : x0;
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = RED;
+      for (let x = Math.min(x0, x1); x < Math.max(x0, x1); x += 8) ctx.fillRect(x, y, 4, 1);
+      ctx.globalAlpha = 1;
+      if (this.pass >= 2) {
+        ctx.strokeStyle = RED;
+        ctx.beginPath();
+        ctx.moveTo(x0, y);
+        ctx.lineTo(Math.round(this.ax - camX), Math.round(this.ay - camY));
+        ctx.stroke();
+      }
+    }
+    if (this.state === M.silence && this.gone && this.mt % 34 > 6) {
+      // в темноте — только два огонька где-то у края
+      ctx.fillStyle = RED;
+      const ex = (noise2(this.mt >> 5, 1) * (VIEW_W - 40) + 20) | 0;
+      const ey = (noise2(this.mt >> 5, 2) * (VIEW_H * 0.4) + 30) | 0;
+      ctx.fillRect(ex, ey, 2, 1);
+      ctx.fillRect(ex + 5, ey, 1, 1);
+    }
+  }
+
+  override lights(p: Play): void {
+    if (this.gone) return;
+    p.lightLayer.add(this.cx, this.cy - 4, this.state === M.rest ? 54 : 40, this.windup > 0 ? RED : ASH[3], 0.5);
+  }
+}
+
+BOSS_TYPES.tigran = Tigran;

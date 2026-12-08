@@ -34,6 +34,9 @@ export const ENEMY_TUNE: Record<string, EnemyTune> = {
   eagle: t('Орёл'),
   golem: t('Голем'),
   knight: t('Бронзовый рыцарь'),
+  static: t('Помеха'),
+  echo: t('Эхо'),
+  pixel: t('Битый пиксель'),
 };
 
 /** Применить настройку вида к только что созданному врагу. */
@@ -49,4 +52,4 @@ export function tuneEnemy<E extends { hp: number; maxHp: number; coins: number }
  * Запас здоровья стражей с тех пор, как у героя есть вдох света (лечение):
  * без него бой кончался раньше, чем начинался. Подобран на боте прохождения.
  */
-export const BOSS_HP: Record<string, number> = { serpent: 1.3, dev: 1.7, nahang: 1.3, bronze: 1.7, dark: 1.7, leopard: 1.7, shadow: 1.35, boar: 1, albasty: 1, khurshed: 1 };
+export const BOSS_HP: Record<string, number> = { serpent: 1.3, dev: 1.7, nahang: 1.3, bronze: 1.7, dark: 1.7, leopard: 1.7, shadow: 1.35, boar: 1, albasty: 1, khurshed: 1, tigran: 1 };

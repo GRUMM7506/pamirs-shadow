@@ -104,10 +104,14 @@ export function watchUpdates(): void {
 /** Метка сборки: версия и короткий хэш коммита. */
 export const BUILD = `v${__VERSION__}${__COMMIT__ ? ' · ' + __COMMIT__ : ''}`;
 
+/** Игру на этом устройстве уже запускали (известно после `justUpdated`). */
+export let playedBefore = false;
+
 /** Если игра только что обновилась — вернуть строку для тоста (один раз). */
 export function justUpdated(): string | null {
   try {
     const prev = localStorage.getItem('pamir-build');
+    playedBefore = prev !== null;
     localStorage.setItem('pamir-build', BUILD);
     return prev && prev !== BUILD ? `Игра обновлена: ${BUILD}` : null;
   } catch {

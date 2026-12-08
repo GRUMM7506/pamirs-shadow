@@ -31,6 +31,8 @@ const GRADE: Record<ZoneId, Grade> = {
   hisor: { tint: '#f8f0f2', edge: '#1c0610', bloom: 0.34, pow: 3 },
   tugai: { tint: '#fff2d8', edge: '#221a08', bloom: 0.3, pow: 3 },
   asht: { tint: '#fffaf4', edge: '#3a2418', bloom: 0.2, pow: 3 },
+  // Изнанка бесцветна: чуть холодный тон, края — в черноту, светится только красное
+  under: { tint: '#f1f1f8', edge: '#000002', bloom: 0.5, pow: 2 },
 };
 
 /** Буфер свечения: несколько участков на одном холсте (крупный холст рисуется видеокартой). */

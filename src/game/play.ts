@@ -13,6 +13,7 @@ import { flushHalos } from '../gfx/mobfx';
 import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
+import { drawGlitch, grabGlitch } from '../gfx/glitch';
 import { bakeScale, snap } from '../gfx/hd';
 import { Ribbon } from '../gfx/cloth';
 import { placeProps } from './entities/props';
@@ -30,6 +31,7 @@ import type { Game, Scene } from './game';
 import { Player, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
 import { deleteSlot, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
+import { HIDDEN_ZONES } from './completion';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
 import { drawRoomFade } from '../ui/transition';
@@ -179,6 +181,10 @@ export class Play implements Scene, PlayerHost {
   private impactN = 0;
   /** Замедление времени (кадры): логика идёт через кадр-два, картинка — каждый кадр. */
   slowmo = 0;
+  /** «Сбой картинки» 0..1 (только рисунок): Изнанка и её хозяин рвут кадр. Гаснет сам. */
+  glitch = 0;
+  /** Где в полу комнаты «тонко» (px по x; −1 — нигде): фальшивый пол, под которым скрытая зона. */
+  private thin = -1;
   /** Расходящиеся кольца ударных волн (косметика): x, y, кадр, макс. кадр, радиус, цвет. */
   rings: { x: number; y: number; t: number; max: number; r: number; color: string }[] = [];
   /** Тающие силуэты убитых врагов (только картинка). */
@@ -329,6 +335,15 @@ export class Play implements Scene, PlayerHost {
     this.room = parseRoom(def);
     this.map = this.room.map;
     this.zone = ZONES[def.zone];
+    this.thin = -1;
+    for (let tx = 0; tx < this.map.w; tx++) {
+      if (this.map.raw(tx, this.map.h - 1) !== T.FAKE) continue;
+      const below = roomAtCell(def.x + Math.floor((tx * TILE) / ROOM_PX_W), def.y + def.h);
+      if (below && HIDDEN_ZONES.includes(below.zone)) {
+        this.thin = tx * TILE + TILE;
+        break;
+      }
+    }
     sound.env(def.zone, this.zone.material, !!def.indoor);
     const autoBack = !!def.indoor;
     let back = this.room.back;
@@ -1068,6 +1083,11 @@ export class Play implements Scene, PlayerHost {
     }
     if (this.save.time % 60 === 0) checkAchievements(this);
     this.time++;
+    // сбой гаснет; в Изнанке кадр иногда вздрагивает сам по себе (визуальный RNG — на игру не влияет)
+    this.glitch = this.glitch < 0.03 ? 0 : this.glitch * 0.9;
+    if (this.def.zone === 'under' && !this.bossActive && this.vrng.next() < 0.007) this.glitch = Math.max(this.glitch, 0.3 + this.vrng.next() * 0.35);
+    // над провалом в скрытую зону картинка изредка «рвётся»: намёк без слов
+    if (this.thin >= 0 && Math.abs(this.player.cx - this.thin) < 44 && this.player.y > this.map.ph - 80 && this.vrng.next() < 0.02) this.glitch = Math.max(this.glitch, 0.22 + this.vrng.next() * 0.2);
     if (this.banner) {
       this.banner.t++;
       if (this.banner.t > 240) this.banner = null;
@@ -1480,8 +1500,12 @@ export class Play implements Scene, PlayerHost {
     ctx.restore();
 
     // свечение огней и тон зоны (вместе с виньеткой)
+    const glitch = this.game.settings.flashes && !this.modal?.hidesHud ? this.glitch : 0;
+    // полосы сбоя снимаются с кадра здесь: следом кадр читает свечение, и второе чтение ничего не стоит
+    if (glitch > 0) grabGlitch(ctx, glitch, this.time);
     getPost().bloom(ctx, this.def.zone);
     if (!graded) getPost().vignette(ctx, this.def.zone);
+    if (glitch > 0 && glitch <= 0.75) drawGlitch(ctx, glitch, this.time);
     if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
       ctx.translate(camX - fcx + FRAME.il, camY - fcy + FRAME.it);
@@ -1505,6 +1529,8 @@ export class Play implements Scene, PlayerHost {
     }
     drawRoomFade(ctx, this, this.fadeDir);
     if (!this.modal?.hidesHud) drawHud(ctx, this);
+    // сильный сбой задевает и сердца с полосой стража
+    if (glitch > 0.75) drawGlitch(ctx, glitch, this.time);
     if (this.game.settings.crt) getPost().crt(ctx);
     const m = this.modal;
     if (m) {

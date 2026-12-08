@@ -51,6 +51,7 @@ const ZONE_PROPS: Record<ZoneId, string[]> = {
   hisor: ['urn', 'crate', 'urn'],
   tugai: ['reed', 'drygrass', 'reed', 'basket', 'reed'],
   asht: ['drygrass', 'grass', 'drygrass', 'basket', 'jug', 'drygrass'],
+  under: ['urn', 'cairn', 'urn'],
 };
 
 /** У каких спрайтов есть второй вариант (`имя_b`): выбирается по хэшу места, только для глаза. */

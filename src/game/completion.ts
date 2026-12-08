@@ -28,17 +28,32 @@ export function secretsFound(s: SaveData): [number, number] {
 export const BOSS_IDS = ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard', 'shadow'] as const;
 /** Стражи вне песни: для концовки не нужны, в проценты не входят. */
 export const OPTIONAL_BOSSES = ['boar', 'albasty', 'khurshed'] as const;
+/** Тот, о ком не говорят: в журнале появляется только после победы. */
+export const HIDDEN_BOSSES = ['tigran'] as const;
+/** И место, где он стоит: в проценты и в «все комнаты» оно не входит. */
+export const HIDDEN_ZONES: readonly string[] = ['under'];
 export const ABILITY_COUNT = 7;
+
+/** Комнаты, которые идут в счёт: то, чего нет на карте, не считается. */
+let counted: Set<string> | null = null;
+function countedRooms(): Set<string> {
+  return (counted ??= new Set(allRooms().filter((r) => !HIDDEN_ZONES.includes(r.zone)).map((r) => r.id)));
+}
+/** Сколько комнат в счёте и сколько из них герой видел. */
+export function roomsSeen(s: SaveData): [number, number] {
+  const all = countedRooms();
+  return [s.visited.filter((id) => all.has(id)).length, all.size];
+}
 
 export function completion(s: SaveData): number {
   const ups = s.collected.filter((k) => k.startsWith('heart:') || k.startsWith('vessel:')).length;
-  const rooms = allRooms().length;
+  const [seen, rooms] = roomsSeen(s);
   const parts: [number, number, number][] = [
     [s.abilities.length, ABILITY_COUNT, 20],
     [BOSS_IDS.filter((b) => s.flags['boss:' + b]).length, BOSS_IDS.length, 22],
     [ups, Math.max(1, countUpgrades()), 18],
     [s.frescoes.length, FRESCO_IDS.length, 15],
-    [Math.min(s.visited.length, rooms), rooms, 8],
+    [seen, rooms, 8],
     [s.amulets.length, AMULETS.length, 7],
     [secretsFound(s)[0], Math.max(1, secretsFound(s)[1]), 5],
     [questsDone(s)[0], questsDone(s)[1], 5],

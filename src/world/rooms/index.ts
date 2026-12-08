@@ -7,6 +7,7 @@ import { LAKE } from './lake';
 import { PAMIR } from './pamir';
 import { RUINS } from './ruins';
 import { TUGAI } from './tugai';
+import { UNDER } from './under';
 import { VARZOB } from './varzob';
 
-export const ALL_ROOMS: RoomDef[] = [...CITY, ...VARZOB, ...LAKE, ...RUINS, ...CAVES, ...PAMIR, ...HISOR, ...TUGAI, ...ASHT];
+export const ALL_ROOMS: RoomDef[] = [...CITY, ...VARZOB, ...LAKE, ...RUINS, ...CAVES, ...PAMIR, ...HISOR, ...TUGAI, ...ASHT, ...UNDER];

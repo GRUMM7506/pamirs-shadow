@@ -9,7 +9,7 @@ import { ABILITY_INFO } from '../game/entities/items';
 import { BOSS_NAMES } from '../story/bosses';
 import { AMULETS, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
-import { BOSS_IDS, completion, formatTime, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
+import { BOSS_IDS, completion, formatTime, HIDDEN_BOSSES, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
 import { SONG, songCount } from '../game/lore';
 import { QUESTS, questsDone, questState, type QuestDef } from '../game/quests';
 import { getPortrait } from '../gfx/portraits';
@@ -393,7 +393,8 @@ export class PauseMenu implements Modal {
     } else if (this.tab === 3) {
       BOSS_IDS.forEach((b, i) => this.bossCard(ctx, s, b, 31 + (i % 4) * 106, 54 + Math.floor(i / 4) * 50));
       // стражи вне песни: каждого показываем, только когда герой добрался до его зоны (балка — t_, тайный Ашт — a_)
-      const aside = OPTIONAL_BOSSES.filter((b) => s.visited.some((id) => id.startsWith(b === 'khurshed' ? 'a_' : 't_')));
+      // о скрытом страже журнал молчит, пока тот не повержен
+      const aside: string[] = [...OPTIONAL_BOSSES.filter((b) => s.visited.some((id) => id.startsWith(b === 'khurshed' ? 'a_' : 't_'))), ...HIDDEN_BOSSES.filter((b) => !!s.flags['boss:' + b])];
       if (aside.length) {
         drawDivider(ctx, 30, 160, VIEW_W - 60);
         drawText(ctx, 'Вне песни', VIEW_W / 2, 164, { align: 'center', color: UI.dim });
@@ -519,6 +520,7 @@ const BOSS_ZONE: Record<string, ZoneId> = {
   boar: 'tugai',
   albasty: 'tugai',
   khurshed: 'asht',
+  tigran: 'under',
 };
 
 /** Амулет своего цвета; снятый — приглушённый. */

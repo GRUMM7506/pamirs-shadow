@@ -4,6 +4,8 @@ import type { Entity } from './entity';
 import type { Play } from './play';
 import { spawnBoss } from './entities/bosses';
 import './entities/bosses2';
+import './entities/under';
+import './entities/tigran';
 import { KhurshedNpc } from './entities/bosses3';
 import { Lamb, LambPen, Sheep } from './entities/flock';
 import { Fresco, Merchant, Npc } from './entities/npcs';

@@ -120,7 +120,9 @@ describe('набор: значения', () => {
     for (const word of ['move.jumpVel: нужно число', 'zone.city.fog: цвет пишется', 'zone.city.weather: нет такого варианта', 'rules.easy.heavy: нужно да или нет', 'move.runMax: больше']) expect(e).toContain(word);
     expect(checkPack(p).find((i) => i.at === 'no.such')?.level).toBe('warn');
   });
-  it('враги: все виды игры есть в таблице настройки, множители работают', () => {
+  it('враги: все виды игры есть в таблице настройки, множители работают', async () => {
+    // виды Изнанки живут в своём файле и добавляют себя в общий список при загрузке
+    await import('../src/game/entities/under');
     expect(Object.keys(ENEMY_TUNE).sort()).toEqual(Object.keys(ENEMY_TYPES).sort());
     expect(Object.keys(BOSS_HP).sort()).toEqual(Object.keys(BOSS_NAMES).sort());
     const e = { hp: 4, maxHp: 4, coins: 3 };

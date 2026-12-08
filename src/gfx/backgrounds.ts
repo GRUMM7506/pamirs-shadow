@@ -1543,6 +1543,47 @@ function lavaBand(): HTMLCanvasElement {
 const cache = new Map<ZoneId, Background>();
 const order: ZoneId[] = [];
 
+/** Слой вверх ногами: хребты висят с потолка мира. */
+function flipped(src: HTMLCanvasElement): HTMLCanvasElement {
+  const c = makeCanvas(src.width, src.height);
+  const x = c.getContext('2d')!;
+  x.translate(0, src.height);
+  x.scale(1, -1);
+  x.drawImage(src, 0, 0);
+  return c;
+}
+
+/** Обломки карты, зависшие в пустоте: клетки «потерянной текстуры» и растянутые вверх грани. */
+function debrisLayer(seed: number, h: number, scale: number): HTMLCanvasElement {
+  const [c, ctx] = layerCanvas(h, scale);
+  const rng = new Rng(seed);
+  for (let i = 0; i < 16; i++) {
+    const x = Math.floor(rng.range(0, LW - 40));
+    const y = Math.floor(rng.range(40, h - 30));
+    const cw = rng.int(2, 7);
+    const ch = rng.int(1, 3);
+    const cell = rng.chance(0.3) ? 6 : 4;
+    // грань, утянутая в потолок
+    if (rng.chance(0.55)) {
+      const g = ctx.createLinearGradient(0, 0, 0, y);
+      g.addColorStop(0, rgba('#6a6c7a', 0));
+      g.addColorStop(1, rgba('#6a6c7a', 0.32));
+      ctx.fillStyle = g;
+      ctx.fillRect(x + rng.int(0, cw * cell - 1), 0, 1, y);
+    }
+    for (let cy = 0; cy < ch; cy++)
+      for (let cx = 0; cx < cw; cx++) {
+        if (rng.chance(0.12)) continue;
+        const odd = (cx + cy) % 2 === 0;
+        ctx.fillStyle = rng.chance(0.06) ? '#7a2230' : odd ? '#23242c' : '#0e0e13';
+        ctx.fillRect(x + cx * cell, y + cy * cell, cell, cell);
+      }
+    ctx.fillStyle = rgba('#8d8d9a', 0.5);
+    ctx.fillRect(x, y, cw * cell, 0.5);
+  }
+  return c;
+}
+
 function build(zid: ZoneId): Background {
   const BAKE = bakeScale();
   const seed = zid.length * 1337 + zid.charCodeAt(0);
@@ -1941,6 +1982,106 @@ function build(zid: ZoneId): Background {
       clouds = litClouds(seed + 8, '#c8d4e4', '#ffffff', 34, 9, 0.42, false);
       cloudY = 30;
       cloudAlpha = 0.75;
+      break;
+    }
+    case 'under': {
+      // изнанка карты: мир висит над головой вверх ногами, под ногами сетка уходит в пустоту
+      sky = bakeSky(
+        {
+          stops: [
+            [0, '#030304'],
+            [0.5, '#0b0b10'],
+            [0.68, '#1c1217'],
+            [1, '#060608'],
+          ],
+          stars: 34,
+          starsTo: 0.62,
+          starColor: '#8d8d9a',
+          glow: [{ color: '#e23a4b', y: 180, a: 0.2, rx: 440, ry: 40 }],
+        },
+        seed,
+      );
+      starColor = '#a8a8b6';
+      // затмение: чёрный диск в белой короне
+      F(-1, (ctx, t, _ox, _y, camX) => {
+        const x = VIEW_W * 0.6 - camX * 0.012;
+        const y = 108;
+        const k = 0.8 + 0.2 * Math.sin(t * 0.021);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.45 * k;
+        drawGlow(ctx, '#e23a4b', x, y, 64);
+        ctx.globalAlpha = 1;
+        drawGlow(ctx, '#f0f0f6', x, y, 34);
+        drawGlow(ctx, '#f0f0f6', x - 6, y - 5, 26);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#030304';
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.fill();
+        // корона: тонкое кольцо и яркая «бусина» на краю
+        ctx.strokeStyle = rgba('#f0f0f6', 0.55 + 0.25 * k);
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.arc(x, y, 18.4, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x - 14.5, y - 12.5, 1.5, 1.5);
+        ctx.fillStyle = '#030304';
+        // раз в несколько секунд диск «рвёт» по строке
+        const g = t % 430;
+        if (g < 6) {
+          const sy = y - 12 + ((t / 430) | 0) * 7 % 20;
+          ctx.fillRect(x - 18 + (g < 3 ? 7 : -5), sy, 36, 3);
+        }
+      });
+      const far = ridgeLayer({ seed, h: 130, scale: 1, base: 56, amp: 38, cells: 5, ridged: 0.7, top: '#24252e', bottom: '#101014', facet: { color: '#000000', a: 0.45, dir: -1 }, strata: { light: '#5a5c6a', dark: '#000000', a: 0.14, n: 1 } });
+      const l0 = L(flipped(far), 1, 0.04, 0.02, -34, null, 0);
+      F(l0, (ctx, _t, _ox, y) => {
+        ctx.fillStyle = '#101014';
+        ctx.fillRect(0, -FRAME.oy - 1, VIEW_W, y + FRAME.oy + 1.5);
+      });
+      // сетка пола: линии сходятся к горизонту и медленно едут на зрителя
+      F(l0, (ctx, t, _ox, _y, camX, camUp) => {
+        const hy = 180 + camUp * 0.05;
+        const bot = VIEW_H + 24;
+        const vx = VIEW_W / 2;
+        const g = ctx.createLinearGradient(0, hy, 0, bot);
+        g.addColorStop(0, rgba('#e23a4b', 0));
+        g.addColorStop(0.12, rgba('#b85a66', 0.3));
+        g.addColorStop(1, rgba('#8d8d9a', 0.42));
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        const D = bot - hy;
+        const f = 1 - ((t * 0.006) % 1);
+        for (let i = 0; i < 14; i++) {
+          const yy = hy + D / (i + f);
+          if (yy > bot) continue;
+          ctx.moveTo(0, yy);
+          ctx.lineTo(VIEW_W, yy);
+        }
+        const S = 64;
+        const off = (((camX * 0.3) / S) % 1 + 1) % 1;
+        const n = Math.ceil(VIEW_W / S) + 6;
+        for (let j = -n; j <= n; j++) {
+          ctx.moveTo(vx, hy);
+          ctx.lineTo(vx + (j - off) * S * 2.2, bot);
+        }
+        ctx.stroke();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = rgba('#e23a4b', 0.5);
+        ctx.fillRect(0, hy - 0.4, VIEW_W, 0.8);
+        ctx.globalCompositeOperation = 'source-over';
+      });
+      const near = ridgeLayer({ seed: seed + 4, h: 110, scale: BAKE, base: 52, amp: 30, cells: 7, ridged: 0.5, top: '#0c0c11', bottom: '#050507', rim: { color: '#c9c9d4', a: 0.16 } });
+      const l1 = L(flipped(near), BAKE, 0.12, 0.06, -52, null, 0.3);
+      F(l1, (ctx, _t, _ox, y) => {
+        ctx.fillStyle = '#050507';
+        ctx.fillRect(0, -FRAME.oy - 1, VIEW_W, y + FRAME.oy + 1.5);
+      });
+      const l2 = L(debrisLayer(seed + 7, 200, BAKE), BAKE, 0.22, 0.1, 0, null);
+      F(l2, motes({ seed: seed + 5, n: 40, colors: ['#e8e8f0', '#c9c9d4', '#e23a4b'], par: 0.14, rise: 0.2, glow: 6, a: 0.55 }));
+      mist = mistTex('#4a4a56');
       break;
     }
     case 'hisor':

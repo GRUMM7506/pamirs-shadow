@@ -125,9 +125,9 @@ describe('Тропа чайханщиков', () => {
     expect(travelStops(['c_market', 'v_foot'])).toEqual([]);
     expect(travelStops(['c_teahouse', 'c_market', 'v_camp', 'l_shore']).map((d) => d.id)).toEqual(['l_shore', 'v_camp', 'c_teahouse']);
   });
-  it('чайхан в мире десять, по одной на комнату', () => {
+  it('чайхан в мире одиннадцать (одна — под картой), по одной на комнату', () => {
     const all = travelStops(allRooms().map((r) => r.id));
-    expect(all.length).toBe(10);
+    expect(all.length).toBe(11);
     for (const d of all) expect(parseRoom(d).ents.filter((e) => e.type === 'save').length, d.id).toBe(1);
   });
 });
