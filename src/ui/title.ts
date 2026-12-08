@@ -17,6 +17,7 @@ import { getRoom } from '../world/world';
 import { ZONE_ORDER, ZONES } from '../world/zones';
 import { navigate, UI } from './frame';
 import { drawBar, drawDivider, drawHints, drawPanel, drawPlate, drawStar, K, menuItem, neonText, vignette } from './kit';
+import { keyLabel, type Action, type KeyStyle } from '../engine/input';
 import { drawIcon } from './icons';
 import { drawIcon as drawAppIcon } from '../gfx/icon';
 import { drawGlow } from '../gfx/light';
@@ -72,7 +73,7 @@ export function startGame(game: Game, save: SaveData, slot: number): void {
   game.setScene(new Play(game, save, slot), 40);
 }
 
-type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install';
+type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'keys' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install';
 
 export class Title implements Scene {
   readonly id = 'Title';
@@ -83,6 +84,7 @@ export class Title implements Scene {
   slotMenuSel = 0;
   /** Выбор сложности для новой игры. */
   diffSel = 1;
+  keysSel = 0;
   /** Сохранение, которое ждёт выбора сложности (новая игра или NG+). */
   private pending: SaveData | null = null;
   settings: SettingsPanel | null = null;
@@ -231,13 +233,35 @@ export class Title implements Scene {
           } else if (this.pending) {
             sound.sfx('menu');
             this.pending.difficulty = d;
-            startGame(this.game, this.pending, this.slotSel);
-            this.pending = null;
+            // первая игра с клавиатуры: спросить, как удобнее (стрелки, WASD + мышь, WASD + J K L)
+            const g = this.game;
+            if (!g.settings.keysAsked && g.input.device === 'kb' && !matchMedia('(pointer: coarse)').matches) {
+              this.keysSel = g.input.keyStyle;
+              this.page = 'keys';
+            } else {
+              startGame(g, this.pending, this.slotSel);
+              this.pending = null;
+            }
           }
         } else if (back) {
           this.page = 'slot';
           this.pending = null;
         }
+        break;
+      }
+      case 'keys': {
+        this.keysSel = this.nav(this.keysSel, 3);
+        if (ok && this.pending) {
+          sound.sfx('menu');
+          const g = this.game;
+          g.settings.keysAsked = true;
+          g.settings.keyStyle = this.keysSel as KeyStyle;
+          g.input.setKeyStyle(g.settings.keyStyle, g.settings.keyHints !== 0);
+          g.input.lastUsed = {};
+          g.saveSettings();
+          startGame(g, this.pending, this.slotSel);
+          this.pending = null;
+        } else if (back) this.page = 'diff';
         break;
       }
       case 'confirm':
@@ -496,6 +520,9 @@ export class Title implements Scene {
       case 'diff':
         this.renderDiff(ctx);
         break;
+      case 'keys':
+        this.renderKeys(ctx);
+        break;
       case 'settings':
         this.settings!.render(ctx);
         break;
@@ -726,6 +753,38 @@ export class Title implements Scene {
     drawDivider(ctx, 90, 218, VIEW_W - 180);
     drawText(ctx, t('Сложность выбирается один раз — на всё прохождение.'), VIEW_W / 2, 224, { align: 'center', color: UI.teal });
     drawHints(ctx, this.game.input, [
+      ['confirm', 'начать'],
+      ['back', 'назад'],
+    ]);
+  }
+  /** «Как удобнее играть?» — три набора клавиш; все работают сразу, выбор — для подсказок. */
+  renderKeys(ctx: CanvasRenderingContext2D): void {
+    const inp = this.game.input;
+    drawPanel(ctx, 60, 30, VIEW_W - 120, 214, { title: t('Как удобнее играть?') });
+    const names = ['Стрелки + Z X C', 'WASD + мышь', 'WASD + J K L'];
+    const colors = ['#ffd46b', '#9ae8ff', '#c8a0ff'];
+    names.forEach((name, i) => {
+      const st = i as KeyStyle;
+      const k = (a: Action): string => keyLabel(inp.codeFor(a, st) ?? inp.bindings[a][0] ?? '');
+      const y = 52 + i * 46;
+      const on = i === this.keysSel;
+      ctx.fillStyle = K.ink;
+      ctx.fillRect(77, y, 9, 9);
+      ctx.fillStyle = colors[i]!;
+      ctx.fillRect(78, y + 1, 7, 7);
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.fillRect(79, y + 2, 2, 1);
+      menuItem(ctx, t(name), 96, y, on, { barW: 300, noStar: true });
+      const lines = [
+        `${k('left')} ${k('right')} — ${t('идти')} · ${k('jump')} — ${t('прыжок')} · ${k('attack')} — ${t('удар')}`,
+        `${k('dash')} — ${t('рывок')} · ${k('up')} — ${t('говорить')} · ${k('heal')} — ${t('лечение')}`,
+      ];
+      lines.forEach((l, n) => drawText(ctx, l, 96, y + 13 + n * 10, { color: on ? UI.text : UI.dim }));
+    });
+    drawDivider(ctx, 90, 196, VIEW_W - 180);
+    drawText(ctx, t('Работают все три сразу — выбор нужен для подсказок.'), VIEW_W / 2, 203, { align: 'center', color: UI.teal });
+    drawText(ctx, t('Сменить клавиши: Настройки → Управление.'), VIEW_W / 2, 215, { align: 'center', color: UI.dim });
+    drawHints(ctx, inp, [
       ['confirm', 'начать'],
       ['back', 'назад'],
     ]);

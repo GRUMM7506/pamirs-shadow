@@ -31,8 +31,9 @@ test('меню → новая игра → пауза → сохранение �
   await enterTo('slots'); // «Играть»
   await enterTo('slot'); // слот 1
   await enterTo('diff'); // «Новая игра»
+  await enterTo('keys'); // сложность: курсор стоит на «Нормальном»; дальше — «Как удобнее играть?»
   await page.waitForTimeout(100);
-  await page.keyboard.press('Enter'); // сложность: курсор стоит на «Нормальном»
+  await page.keyboard.press('Enter'); // набор клавиш: стрелки
   await page.waitForFunction(() => (window as unknown as W).__dev.state().scene === 'Play', null, { timeout: 5000 });
   expect((await page.evaluate(() => (window as unknown as W).__dev.state())).room).toBe('c_roof');
   // слот записан

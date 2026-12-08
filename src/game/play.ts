@@ -145,7 +145,9 @@ export class Play implements Scene, PlayerHost {
   castCd = 0;
   modal: Modal | null = null;
   banner: { title: string; sub: string; t: number } | null = null;
-  toast: { text: string; t: number; color: string } | null = null;
+  /** `raw` — текст с {клавишами}: если игрок сменил клавиши, подсказка на экране перепишется. */
+  toast: { text: string; t: number; color: string; raw?: string } | null = null;
+  private toastRev = 0;
   /** Карточка поручения: «новое» или «выполнено». */
   questNote: { head: string; name: string; t: number; color: string } | null = null;
   bossIntro: { title: string; sub: string; t: number; color: string } | null = null;
@@ -264,7 +266,7 @@ export class Play implements Scene, PlayerHost {
       case 'dash':
         sound.sfx('dash');
         this.shake(1, 4);
-        if (++this.dashesN === 4 && !this.rush && !this.bossActive) this.hintOnce('hint:thrust', fillKeys('Удар в рывке ({attack}) — выпад сквозь врага.', this.input), '#9ae8ff');
+        if (++this.dashesN === 4 && !this.rush && !this.bossActive) this.hintOnce('hint:thrust', 'Удар в рывке ({attack}) — выпад сквозь врага.', '#9ae8ff');
         break;
       case 'hook':
         sound.sfx('hook');
@@ -615,8 +617,12 @@ export class Play implements Scene, PlayerHost {
     this.toastMsg(n >= HUNT_GOAL ? 'Дюжина! В балке тихо. Егерь ждёт на кордоне.' : `Балка тише: ${n} из ${HUNT_GOAL}`, '#c8d85a');
   }
 
+  /** Текст может содержать {действия} — подставятся клавиши, которыми игрок играет сейчас. */
   toastMsg(text: string, color = '#f4ecd8'): void {
-    this.toast = { text, t: 0, color };
+    if (text.includes('{')) {
+      this.toast = { text: fillKeys(text, this.input), t: 0, color, raw: text };
+      this.toastRev = this.input.labelRev;
+    } else this.toast = { text, t: 0, color };
   }
 
   /** Прервать вдох света (урон, отпустил кнопку, сбили с ног). */
@@ -806,7 +812,7 @@ export class Play implements Scene, PlayerHost {
       const ok = e.onHit(this, dmg, dir, a.dir === 'down' ? 'pogo' : 'melee');
       if (ok) {
         hitSomething = true;
-        if (++this.hitsN === 8 && !this.rush && !this.bossActive) this.hintOnce('hint:charge', fillKeys('Держи {attack} и отпусти — тяжёлый удар.', this.input));
+        if (++this.hitsN === 8 && !this.rush && !this.bossActive) this.hintOnce('hint:charge', 'Держи {attack} и отпусти — тяжёлый удар.');
         this.hitstop = Math.max(this.hitstop, a.kind === 'heavy' ? 9 : a.combo === 2 ? 6 : 4);
         if (a.kind === 'heavy') {
           this.shake(3, 9);
@@ -1077,6 +1083,12 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if (this.toast && !this.bossIntro) {
+      // игрок взялся за другие клавиши (или геймпад) — подсказка показывает уже их
+      if (this.toast.raw && this.toastRev !== this.input.labelRev) {
+        this.toastRev = this.input.labelRev;
+        const text = fillKeys(this.toast.raw, this.input);
+        if (text !== this.toast.text) this.toast = { ...this.toast, text };
+      }
       this.toast.t++;
       if (this.toast.t > 180) this.toast = null;
     }
@@ -1173,7 +1185,7 @@ export class Play implements Scene, PlayerHost {
       this.healHinted = true;
       if (!this.save.flags['hint:heal']) {
         this.save.flags['hint:heal'] = 1;
-        this.toastMsg(fillKeys('Держи {heal} на земле — свет затянет рану.', this.input), '#ffb0c8');
+        this.toastMsg('Держи {heal} на земле — свет затянет рану.', '#ffb0c8');
       }
     }
 

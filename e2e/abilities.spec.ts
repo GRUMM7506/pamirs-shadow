@@ -410,7 +410,8 @@ test('хардкор: гибель стирает сохранение и вед
 
 test('хардкор в меню закрыт до первого прохождения, после — начинает игру с одной жизнью', async ({ page }) => {
   await go(page, 'room=c_roof');
-  await page.evaluate("(() => { localStorage.clear(); __dev.open('title'); })()");
+  // набор клавиш уже выбран — экран «Как удобнее играть?» не мешает
+  await page.evaluate("(() => { localStorage.clear(); __game.settings.keysAsked = true; __dev.open('title'); })()");
   await expect.poll(() => page.evaluate('__game.scene.id')).toBe('Title');
   const pick = (i: number): Promise<{ page: string; id: string }> =>
     page.evaluate(`(() => { const t = __game.scene; t.refresh(); t.page = 'slot'; t.slotSel = 1; t.slotPick('Новая игра'); const was = t.page; t.diffSel = ${i};

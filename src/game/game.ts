@@ -1,7 +1,7 @@
 /** Корневой объект: холст, ввод, настройки, смена сцен, затемнения. */
 import { beginTapFrame } from '../ui/taps';
 import { FRAME, VIEW_H, VIEW_W } from '../config';
-import { Input } from '../engine/input';
+import { Input, type KeyStyle } from '../engine/input';
 import { Rng } from '../engine/rng';
 import { drawText } from '../gfx/font';
 import { sound } from '../audio/sound';
@@ -53,14 +53,25 @@ export class Game {
     ctx.imageSmoothingEnabled = false;
     this.settings = loadSettings();
     this.input.bindings = this.settings.bindings;
+    this.applyKeyHints();
     setLang(this.settings.lang);
   }
 
   saveSettings(): void {
     this.input.bindings = this.settings.bindings;
+    this.applyKeyHints();
     saveSettings(this.settings);
     setLang(this.settings.lang);
     sound.setVolumes(this.settings.music, this.settings.sfx);
+  }
+
+  /** Подсказки клавиш: набор из настроек или (авто) тот, которым игрок играл в прошлый раз. */
+  private applyKeyHints(): void {
+    const s = this.settings;
+    const fixed = s.keyHints >= 1 && s.keyHints <= 3;
+    if (fixed) this.input.setKeyStyle((s.keyHints - 1) as KeyStyle, true);
+    else if (this.input.styleLocked || this.frame === 0) this.input.setKeyStyle(s.keyStyle, false);
+    this.input.mouseEnabled = s.mouse;
   }
 
   setScene(s: Scene, fade = 0): void {
@@ -91,6 +102,11 @@ export class Game {
   update(): void {
     this.frame++;
     this.input.poll();
+    // авто-подсказки: запомнить, чем играет игрок, до следующего запуска
+    if (this.settings.keyHints === 0 && this.input.keyStyle !== this.settings.keyStyle) {
+      this.settings.keyStyle = this.input.keyStyle;
+      saveSettings(this.settings);
+    }
     if (this.fadeDur > 0) {
       this.fadeT++;
       if (!this.fadeIn && this.fadeT >= this.fadeDur) {

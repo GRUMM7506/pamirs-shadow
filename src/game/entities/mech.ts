@@ -522,11 +522,18 @@ export class HintZone extends Entity {
     this.w = tw * TILE;
     this.h = th * TILE;
   }
+  /** Сколько кадров подсказка уже висит, пока герой стоит в зоне. */
+  private held = 0;
   override onTouch(p: Play): void {
-    if (this.shown) return;
+    if (this.shown) {
+      // пока герой в зоне, подсказка не гаснет (новичку нужно время прочитать и попробовать) — но не вечно
+      const t = p.toast;
+      if (t && (t.raw ?? t.text) === this.text && t.t > 60 && ++this.held < 900) t.t = 60;
+      return;
+    }
     if (this.needAbility && !p.save.abilities.includes(this.needAbility as never)) return;
     this.shown = true;
-    p.toastMsg(fillKeys(this.text, p.input), '#9ae8ff');
+    p.toastMsg(this.text, '#9ae8ff');
   }
 }
 

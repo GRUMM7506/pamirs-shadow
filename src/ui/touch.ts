@@ -376,25 +376,67 @@ export class TouchControls {
       v.y -= FRAME.it;
       return v;
     };
+    // ── мышь: в игре кнопки — действия (удар, рывок…), в меню и диалогах — указатель ──
+    /** Кнопки мыши, что сейчас зажаты (как `PointerEvent.buttons`). */
+    let mouseMask = 0;
+    /** Бит `buttons` → номер кнопки (`MouseN`): левая, правая, колесо, боковые. */
+    const BTN = [0, 2, 1, 3, 4];
+    const mouse = (e: PointerEvent): void => {
+      const inp = this.game.input;
+      const now = e.type === 'pointerup' || e.type === 'pointercancel' ? e.buttons & ~(1 << BTN.indexOf(e.button)) : e.buttons;
+      const went = now & ~mouseMask;
+      const gone = mouseMask & ~now;
+      mouseMask = now;
+      for (let i = 0; i < 5; i++) if (gone & (1 << i)) inp.mouseUp(BTN[i]!);
+      if (!went) return;
+      e.preventDefault();
+      c.setPointerCapture?.(e.pointerId);
+      for (let i = 0; i < 5; i++) {
+        if (!(went & (1 << i))) continue;
+        const btn = BTN[i]!;
+        // настройка управления ждёт кнопку — отдать ей любую
+        if (inp.rebindCallback) {
+          inp.mouseDown(btn);
+          continue;
+        }
+        const menu = this.menuMode();
+        if (menu || this.advanceMode()) {
+          if (inp.queue.length) continue;
+          const p = pos(e);
+          const item = menu && btn === 0 ? hitTap(p.x + FRAME.il, p.y + FRAME.it) : undefined;
+          // левая: пункт под курсором — выбрать; экран без пунктов и диалог — «дальше». Правая — «назад»
+          if (item) for (const a of tapPlan(item, p.x + FRAME.il)) inp.queue.push(BIT[a], 0);
+          else if (btn === 0 && (!menu || tapItems().length === 0)) inp.queue.push(BIT.confirm, 0);
+          else if (btn === 2) inp.queue.push(BIT.back, 0);
+          continue;
+        }
+        if (inp.mouseDown(btn)) this.active = false;
+      }
+    };
+    const wheel = (e: WheelEvent): void => {
+      e.preventDefault();
+      // колесо листает меню
+      const inp = this.game.input;
+      if (!this.menuMode() || inp.queue.length || e.deltaY === 0) return;
+      inp.queue.push(e.deltaY < 0 ? BIT.up : BIT.down, 0);
+    };
     const down = (e: PointerEvent): void => {
+      if (e.pointerType === 'mouse') return mouse(e);
       const p = pos(e);
-      // меню: касание (или клик мышью) по пункту — перейти к нему и выбрать
+      // меню: касание по пункту — перейти к нему и выбрать
       const item = this.menuMode() ? hitTap(p.x + FRAME.il, p.y + FRAME.it) : undefined;
       if (item) {
         e.preventDefault();
         const inp = this.game.input;
         if (inp.queue.length === 0) for (const a of tapPlan(item, p.x + FRAME.il)) inp.queue.push(BIT[a], 0);
-        if (e.pointerType !== 'mouse') {
-          this.active = true;
-          inp.device = 'touch';
-          if (this.game.settings.vibrate) navigator.vibrate?.(8);
-        }
+        this.active = true;
+        inp.setDevice('touch');
+        if (this.game.settings.vibrate) navigator.vibrate?.(8);
         return;
       }
-      if (e.pointerType === 'mouse') return;
       e.preventDefault();
       this.active = true;
-      this.game.input.device = 'touch';
+      this.game.input.setDevice('touch');
       const hit = this.buttons().find((b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (b.r + 6) ** 2);
       if (hit) {
         this.held.set(e.pointerId, hit);
@@ -413,7 +455,8 @@ export class TouchControls {
       this.sync();
     };
     const move = (e: PointerEvent): void => {
-      if (e.pointerType === 'mouse') return;
+      // вторая кнопка мыши при зажатой первой приходит как pointermove
+      if (e.pointerType === 'mouse') return e.buttons !== mouseMask ? mouse(e) : undefined;
       const p = pos(e);
       if (this.stick && this.stick.id === e.pointerId) {
         this.stick.x = p.x;
@@ -439,6 +482,7 @@ export class TouchControls {
       this.sync();
     };
     const up = (e: PointerEvent): void => {
+      if (e.pointerType === 'mouse') return mouse(e);
       if (this.stick?.id === e.pointerId) this.stick = null;
       this.held.delete(e.pointerId);
       this.sync();
@@ -447,6 +491,19 @@ export class TouchControls {
     c.addEventListener('pointermove', move);
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', wheel, { passive: false });
+    // правая кнопка — рывок, а не меню браузера; боковые — не «назад по истории»
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
+    const noNav = (e: MouseEvent): void => {
+      if (e.button > 2) e.preventDefault();
+    };
+    c.addEventListener('mousedown', noNav);
+    c.addEventListener('mouseup', noNav);
+    c.addEventListener('auxclick', (e) => e.preventDefault());
+    window.addEventListener('blur', () => {
+      mouseMask = 0;
+      this.game.input.releaseMouse();
+    });
     window.addEventListener('keydown', () => {
       this.active = false;
     });

@@ -1,8 +1,8 @@
 /** Настройки: громкость, эффекты, интерфейс, управление (переназначение), тач. Общие для титульного экрана и паузы. */
-import { lastTap } from './taps';
-import { enterFullscreen, exitFullscreen, isFullscreen, isStandalone } from './install';
+import { addTap, lastTap } from './taps';
+import { canFullscreen, enterFullscreen, exitFullscreen, installHelp, isFullscreen, isIOS, isStandalone } from './install';
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
-import { drawText, textWidth } from '../gfx/font';
+import { drawText, textWidth, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { ACTIONS, DEFAULT_BINDINGS, keyLabel, structuredCloneBindings, type Action, type Input } from '../engine/input';
 import type { Game } from '../game/game';
@@ -15,7 +15,7 @@ type Row =
   | { kind: 'slider'; label: string; get: () => number; set: (v: number) => void; step: number; min: number; max: number }
   | { kind: 'toggle'; label: string; get: () => boolean; set: (v: boolean) => void }
   | { kind: 'choice'; label: string; get: () => string; next: (dir: number) => void }
-  | { kind: 'action'; label: string; run: () => void };
+  | { kind: 'action'; label: string; run: () => void; value?: string };
 
 const ACTION_NAMES: Record<Action, string> = {
   left: 'Влево',
@@ -34,12 +34,17 @@ const ACTION_NAMES: Record<Action, string> = {
   heal: 'Вдох света (лечение)',
 };
 
+/** Сколько клавиш помнит одно действие (стрелки, WASD + мышь, WASD + J K L и своя). */
+const MAX_KEYS = 4;
+
 /** Встраиваемое меню настроек (работает и из сцены, и из модалки). */
 export class SettingsPanel {
   sel = 0;
   scroll = 0;
   page: 'main' | 'controls' | 'touch' = 'main';
   waiting: Action | null = null;
+  /** Пояснение поверх настроек (как получить полный экран на iPhone). */
+  note: string[] | null = null;
   done = false;
   constructor(readonly game: Game) {}
   get s(): Settings {
@@ -52,7 +57,8 @@ export class SettingsPanel {
     if (this.page === 'controls') {
       const out: Row[] = ACTIONS.filter((a) => a !== 'confirm' && a !== 'back').map((a) => ({
         kind: 'action' as const,
-        label: `${ACTION_NAMES[a]}: ${s.bindings[a].slice(0, 2).map(keyLabel).join(' / ')}`,
+        label: ACTION_NAMES[a],
+        value: s.bindings[a].slice(0, MAX_KEYS).map(keyLabel).join(' / '),
         run: (): void => {
           this.waiting = a;
           g.input.rebindCallback = (code: string): void => {
@@ -60,13 +66,25 @@ export class SettingsPanel {
             if (code === 'Escape') return;
             // клавиша уходит с других действий (кроме служебных)
             for (const b of ACTIONS) if (b !== a && b !== 'confirm' && b !== 'back') s.bindings[b] = s.bindings[b].filter((c) => c !== code);
-            s.bindings[a] = [code, ...s.bindings[a].filter((c) => c !== code)].slice(0, 2);
+            s.bindings[a] = [code, ...s.bindings[a].filter((c) => c !== code)].slice(0, MAX_KEYS);
+            // подсказки сразу показывают новую клавишу
+            g.input.lastUsed[a] = code;
+            g.input.labelRev++;
             save();
             sound.sfx('equip');
           };
         },
       }));
-      out.push({ kind: 'action', label: t('Сбросить по умолчанию'), run: () => ((s.bindings = structuredCloneBindings(DEFAULT_BINDINGS)), save()) });
+      const hints = ['Авто', 'Стрелки + Z X C', 'WASD + мышь', 'WASD + J K L'];
+      out.unshift(
+        { kind: 'choice', label: t('Подсказки клавиш'), get: () => t(hints[s.keyHints] ?? 'Авто'), next: (d) => ((s.keyHints = (s.keyHints + d + 4) % 4), save()) },
+        { kind: 'toggle', label: t('Мышь в игре'), get: () => s.mouse, set: (v) => ((s.mouse = v), save()) },
+      );
+      out.push({
+        kind: 'action',
+        label: t('Сбросить по умолчанию'),
+        run: () => ((s.bindings = structuredCloneBindings(DEFAULT_BINDINGS)), (g.input.lastUsed = {}), g.input.labelRev++, save()),
+      });
       out.push({ kind: 'action', label: t('Назад'), run: () => this.go('main') });
       return out;
     }
@@ -102,12 +120,20 @@ export class SettingsPanel {
       { kind: 'toggle', label: t('Призрак рекорда'), get: () => s.ghost, set: (v) => ((s.ghost = v), save()) },
       { kind: 'action', label: t('Управление'), run: () => this.go('controls') },
       { kind: 'action', label: t('Тач-кнопки'), run: () => this.go('touch') },
-      {
-        kind: 'toggle',
-        label: t('Полный экран'),
-        get: () => isFullscreen() || isStandalone(),
-        set: (v) => ((s.fullscreen = v), save(), v ? enterFullscreen() : exitFullscreen()),
-      },
+      // iPhone: Safari не умеет разворачивать страницу — полный экран даёт только установка на главный экран
+      canFullscreen() || isStandalone()
+        ? {
+            kind: 'toggle',
+            label: t('Полный экран'),
+            get: () => isFullscreen() || isStandalone(),
+            set: (v) => ((s.fullscreen = v), save(), v ? enterFullscreen() : exitFullscreen()),
+          }
+        : {
+            kind: 'action',
+            label: t('Полный экран'),
+            value: t('как приложение'),
+            run: () => (this.note = [t('Этот браузер не разворачивает страницу.'), ...installHelp(isIOS() ? 'ios' : 'menu').map(t), t('Игра откроется во весь экран, без панелей.')]),
+          },
       { kind: 'toggle', label: t('Кадр под экран'), get: () => s.fitView, set: (v) => ((s.fitView = v), save(), this.game.onQuality?.()) },
       { kind: 'action', label: t('Готово'), run: () => (this.done = true) },
     ];
@@ -119,6 +145,10 @@ export class SettingsPanel {
   }
   update(input: Input): void {
     if (this.waiting) return;
+    if (this.note) {
+      if (input.pressed('confirm') || input.pressed('jump') || input.pressed('back')) this.note = null;
+      return;
+    }
     const rows = this.rows();
     const ns = navigate(this.sel, rows.length, input.pressed('up'), input.pressed('down'));
     if (ns !== this.sel) {
@@ -218,14 +248,25 @@ export class SettingsPanel {
         const lw = textWidth(v);
         drawText(ctx, '‹', vx - 14 - lw, yy, { align: 'right', color: sel ? UI.teal : UI.dim });
         drawText(ctx, '›', vx, yy, { align: 'right', color: sel ? UI.teal : UI.dim });
+      } else if (r.kind === 'action' && r.value !== undefined) {
+        drawText(ctx, r.value, vx, yy, { align: 'right', color: sel ? UI.sel : UI.text });
       } else if (sel) drawText(ctx, '›', vx, yy, { align: 'right', color: UI.teal });
     });
     drawScroll(ctx, x + w - 8, y + 12, vis * 14 - 4, this.scroll, vis, rows.length);
     if (this.waiting) {
       drawScrim(ctx, 0.6);
-      drawPanel(ctx, x + 20, VIEW_H / 2 - 22, w - 40, 44, { title: t('Нажми клавишу') });
+      drawPanel(ctx, x + 20, VIEW_H / 2 - 22, w - 40, 44, { title: t('Нажми клавишу или кнопку мыши') });
       drawText(ctx, ACTION_NAMES[this.waiting], VIEW_W / 2, VIEW_H / 2 - 8, { align: 'center', color: UI.sel });
       drawText(ctx, t('Esc — отмена'), VIEW_W / 2, VIEW_H / 2 + 5, { align: 'center', color: UI.dim });
+    } else if (this.note) {
+      drawScrim(ctx, 0.6);
+      const lines = this.note.flatMap((l) => wrapText(l, w - 80));
+      const ph = lines.length * 11 + 24;
+      const py = Math.round((VIEW_H - ph) / 2);
+      drawPanel(ctx, x + 20, py, w - 40, ph, { title: t('Полный экран') });
+      lines.forEach((l, i) => drawText(ctx, l, VIEW_W / 2, py + 13 + i * 11, { align: 'center', color: i === 0 ? UI.dim : UI.text }));
+      // коснуться панели — закрыть
+      addTap({ x0: x + 20, x1: x + w - 20, y0: py, y1: py + ph, ax: x + 20, ay: py, sel: true });
     } else if (this.page === 'controls') {
       drawText(ctx, t('Геймпад: раскладка стандартная'), VIEW_W / 2, y + h - 18, { align: 'center', color: UI.dim });
     }

@@ -600,6 +600,47 @@ const SHOTS: Shot[] = [
       wait(p, 400)
     ),
   },
+  // 3.3: выбор набора клавиш, управление с мышью, подсказки под WASD + мышь
+  {
+    name: 'ctl_01_keys',
+    query: '',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const t = __game.scene; t.page = 'slots'; t.slotSel = 0; t.pickDifficulty({ ...__dev.play?.()?.save, difficulty: 'normal' }, 'normal'); t.keysSel = 1; t.page = 'keys'; })()",
+      ),
+      wait(p, 400)
+    ),
+  },
+  {
+    name: 'ctl_02_controls',
+    query: '',
+    run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await p.evaluate("(() => { __game.scene.mainPick('Настройки'); __game.scene.settings.go('controls'); __game.scene.settings.sel = 8; })()"), wait(p, 500)),
+  },
+  {
+    name: 'ctl_03_rebind',
+    query: '',
+    run: async (p) => (
+      await dev(p, (d) => d.open('title')),
+      await wait(p, 300),
+      await p.evaluate("(() => { __game.scene.mainPick('Настройки'); const s = __game.scene.settings; s.go('controls'); s.sel = 8; s.waiting = 'dash'; })()"),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: 'ctl_04_hint_mouse',
+    query: 'room=c_roof',
+    run: async (p) => (
+      await p.evaluate(
+        "(() => { const p = __dev.play(); p.banner = null; __game.input.setKeyStyle(1, false); p.toastMsg('{attack} — удар. В прыжке {down} + {attack} — удар вниз, от врага отскочишь', '#9ae8ff'); })()",
+      ),
+      wait(p, 500)
+    ),
+  },
+  {
+    name: 'ctl_05_pause_mouse',
+    query: 'room=c_market&ab=dash',
+    run: async (p) => (await p.evaluate("(() => { __game.input.setKeyStyle(1, false); __dev.open('pause'); })()"), wait(p, 700)),
+  },
   {
     name: '90_heavy_tell',
     query: 'room=a_fold&ab=all',
