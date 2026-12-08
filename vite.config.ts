@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 /**
@@ -71,6 +71,58 @@ self.addEventListener('fetch', (e) => {
   };
 }
 
+/**
+ * Редактор игры — только у разработчика: страница `editor.html` живёт на сервере разработки
+ * (`npm run editor`) и в сборку не попадает. Этот же сервер сохраняет набор правок в `src/mod/game.json`.
+ * Писать можно только с этого компьютера и только со страницы самого редактора.
+ */
+function editorServer(): Plugin {
+  // PAMIR_PACK_FILE — другой файл набора (тесты пишут во временный, а не в игру)
+  const file = process.env.PAMIR_PACK_FILE ?? 'src/mod/game.json';
+  const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+  return {
+    name: 'pamir-editor',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/__editor/pack', (req, res) => {
+        const origin = req.headers.origin;
+        const own = !origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+        if (!LOCAL.has(req.socket.remoteAddress ?? '') || !own || req.headers['x-pamir-editor'] !== '1') {
+          res.statusCode = 403;
+          return res.end('Редактор работает только на этом компьютере.');
+        }
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        if (req.method === 'GET') {
+          try {
+            return res.end(readFileSync(file));
+          } catch {
+            return res.end('null');
+          }
+        }
+        if (req.method !== 'PUT') {
+          res.statusCode = 405;
+          return res.end('{}');
+        }
+        let body = '';
+        req.setEncoding('utf8');
+        req.on('data', (c: string) => (body += c));
+        req.on('end', () => {
+          try {
+            const pack = JSON.parse(body) as { format?: unknown };
+            if (typeof pack !== 'object' || pack === null || typeof pack.format !== 'number') throw new Error('не набор');
+            writeFileSync(file, JSON.stringify(pack, null, 2) + '\n');
+            res.end(JSON.stringify({ ok: true, file }));
+          } catch (e) {
+            res.statusCode = 400;
+            res.end(JSON.stringify({ ok: false, error: String(e) }));
+          }
+        });
+      });
+    },
+  };
+}
+
 function pkgVersion(): string {
   return (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
 }
@@ -86,13 +138,13 @@ function commit(): string {
 
 export default defineConfig({
   base: './',
-  plugins: [serviceWorker()],
+  plugins: [serviceWorker(), editorServer()],
   define: {
     __VERSION__: JSON.stringify(pkgVersion()),
     __COMMIT__: JSON.stringify(commit()),
   },
-  // две страницы: сама игра и редактор сюжета
-  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 3000, rollupOptions: { input: { main: 'index.html', editor: 'editor.html' } } },
+  // в сборку идёт только игра: редактор (`editor.html`) — страница сервера разработки
+  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 3000 },
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },
 });

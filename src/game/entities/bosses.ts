@@ -3,6 +3,7 @@
  * 2–3 фазы, читаемые телеграфы (вспышка + «!» + звук), своя музыка.
  */
 import { TILE } from '../../config';
+import { BOSS_HP } from '../tune';
 import { bossHpMul, bossPhases, bossTempo } from '../difficulty';
 import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
@@ -614,7 +615,7 @@ export class Phantom extends Entity {
  * Запас здоровья стражей с тех пор, как у героя есть вдох света (лечение):
  * без него бой кончался раньше, чем начинался. Подобран на боте прохождения.
  */
-export const BOSS_HP: Record<string, number> = { serpent: 1.3, dev: 1.7, nahang: 1.3, bronze: 1.7, dark: 1.7, leopard: 1.7, shadow: 1.35 };
+export { BOSS_HP };
 
 /** Сколько ударов в упор страж терпит подряд (по фазам), прежде чем ответить отпором. */
 export const PRESS_LIMIT = [5, 4, 4];

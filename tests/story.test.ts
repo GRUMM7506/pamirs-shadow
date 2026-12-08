@@ -5,8 +5,8 @@ import { QUEST_TALKS, QUESTS } from '../src/game/quests';
 import { newSave, type SaveData } from '../src/game/save';
 import { talkEntries, textEntries } from '../src/story/catalog';
 import { checkCond, condRefs, describeCond, test as cond } from '../src/story/cond';
-import { applyPack, checkPack, emptyPack, packSize, readPack, textIssues, type StoryPack } from '../src/story/pack';
-import shipped from '../src/story/story.json';
+import { applyPack, checkPack, emptyPack, packSize, readPack, textIssues, type StoryPack } from '../src/mod/pack';
+import shipped from '../src/mod/game.json';
 import { allRooms } from '../src/world/world';
 
 const save = (f: (s: SaveData) => void = () => undefined): SaveData => {
@@ -158,7 +158,7 @@ describe('набор сюжета', () => {
     return p;
   };
 
-  it('файл сюжета в сборке (`src/story/story.json`) — без ошибок: с ошибками игра его не примет', () => {
+  it('файл сюжета в сборке (`src/mod/game.json`) — без ошибок: с ошибками игра его не примет', () => {
     const p = readPack(shipped)!;
     expect(p).not.toBeNull();
     expect(checkPack(p).filter((i) => i.level === 'error')).toEqual([]);

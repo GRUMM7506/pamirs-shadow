@@ -6,7 +6,7 @@ import { sound } from '../../audio/sound';
 import { PK } from '../../gfx/particles';
 import { Entity } from '../entity';
 import type { Play } from '../play';
-import { Beam, Boss, BOSS_HP, BOSS_TYPES, BossShot, IcePatch } from './bosses';
+import { Beam, Boss, BOSS_TYPES, BossShot, IcePatch } from './bosses';
 import { FallingRock } from './items';
 import { clamp01, D, E, ease, hash, L, Locks, penAt, penWhite, R, star } from './wildart';
 
@@ -1547,5 +1547,3 @@ const AL_HAIRO = '#4a4420';
 
 BOSS_TYPES.boar = Boar;
 BOSS_TYPES.albasty = Albasty;
-BOSS_HP.boar = 1;
-BOSS_HP.albasty = 1;

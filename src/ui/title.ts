@@ -18,7 +18,7 @@ import { ZONE_ORDER, ZONES } from '../world/zones';
 import { navigate, UI } from './frame';
 import { drawBar, drawDivider, drawHints, drawPanel, drawPlate, drawStar, K, menuItem, neonText, vignette } from './kit';
 import { keyLabel, type Action, type KeyStyle } from '../engine/input';
-import { activeStories } from '../story/load';
+import { activeStories } from '../mod/load';
 import { drawIcon } from './icons';
 import { drawIcon as drawAppIcon } from '../gfx/icon';
 import { drawGlow } from '../gfx/light';
@@ -141,8 +141,6 @@ export class Title implements Scene {
     if (installMode()) out.push('Установить игру');
     out.push('Достижения', 'Настройки', 'Перенос прогресса');
     if (updateSupported() && !updateReady()) out.push('Проверить обновления');
-    // редактор сюжета — страница с клавиатурой и мышью, на телефоне ему тесно
-    if (!matchMedia('(pointer: coarse)').matches) out.push('Редактор сюжета');
     out.push('Титры');
     return out;
   }
@@ -330,10 +328,6 @@ export class Title implements Scene {
         break;
       case 'Титры':
         this.page = 'credits';
-        break;
-      case 'Редактор сюжета':
-        // новая вкладка; если браузер не дал её открыть — переходим в этой
-        if (!window.open('editor.html', '_blank')) location.href = 'editor.html';
         break;
       case 'Обновить игру':
         if (applyUpdate()) this.say('Обновляю…', 600);
@@ -557,8 +551,11 @@ export class Title implements Scene {
       ctx.globalAlpha = 1;
     }
     // чужой сюжет поверх встроенного — сказать об этом рядом с версией
+    // рядом с версией — название набора правок, если автор его дал (и пометка черновика при разработке)
     const story = activeStories[activeStories.length - 1];
-    const tag = story ? `${BUILD} · ${t('сюжет')}: ${story.title.length > 28 ? story.title.slice(0, 27) + '…' : story.title}${story.source === 'draft' ? ` (${t('черновик')})` : ''}` : BUILD;
+    const name = story?.title ? `${t('сюжет')}: ${story.title.length > 28 ? story.title.slice(0, 27) + '…' : story.title}` : '';
+    const draft = story?.source === 'draft' ? (name ? ` (${t('черновик')})` : t('черновик')) : '';
+    const tag = name || draft ? `${BUILD} · ${name}${draft}` : BUILD;
     drawText(ctx, tag, 6, VIEW_H - 12, { color: story ? K.dim : K.faint, shadow: null });
     const zn = ZONES[z].name;
     drawText(ctx, zn, VIEW_W - 6, VIEW_H - 12, { align: 'right', color: UI.dim });

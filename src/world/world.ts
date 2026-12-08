@@ -26,3 +26,15 @@ export function roomAtCell(cx: number, cy: number): RoomDef | undefined {
 export function allRooms(): readonly RoomDef[] {
   return ALL_ROOMS;
 }
+
+/**
+ * Заменить комнату с таким id или добавить новую (набор игры, до старта).
+ * Указатели пересобираются при следующем обращении.
+ */
+export function putRoom(def: RoomDef): void {
+  const i = ALL_ROOMS.findIndex((r) => r.id === def.id);
+  if (i >= 0) ALL_ROOMS[i] = def;
+  else ALL_ROOMS.push(def);
+  byId.clear();
+  byCell.clear();
+}

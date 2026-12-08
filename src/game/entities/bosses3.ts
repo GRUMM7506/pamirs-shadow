@@ -8,7 +8,7 @@ import { sound } from '../../audio/sound';
 import { PK } from '../../gfx/particles';
 import { Entity } from '../entity';
 import type { Play } from '../play';
-import { Boss, BOSS_HP, BOSS_TYPES, Shockwave } from './bosses';
+import { Boss, BOSS_TYPES, Shockwave } from './bosses';
 import { Sheep, springOff } from './flock';
 import { prompt } from './items';
 import { Npc } from './npcs';
@@ -1097,4 +1097,3 @@ export class KhurshedNpc extends Npc {
 }
 
 BOSS_TYPES.khurshed = Khurshed;
-BOSS_HP.khurshed = 1;

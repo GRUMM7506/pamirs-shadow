@@ -5,7 +5,7 @@ import { FRAME, setView, VIEW_H, VIEW_W } from './config';
 import { capFor, HD } from './gfx/hd';
 import { Loop } from './engine/loop';
 import { Game } from './game/game';
-import { loadStory } from './story/load';
+import { loadPack } from './mod/load';
 import { Play } from './game/play';
 import { newSave } from './game/save';
 import { buildSprites } from './gfx/sprites';
@@ -20,8 +20,8 @@ import { WebAudioSound } from './audio/engine';
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 setSound(new WebAudioSound());
 (window as unknown as { __sound: unknown }).__sound = sound;
-// сюжет: встроенный, поверх — набор из сборки и набор с этого устройства (до старта игры)
-loadStory();
+// встроенная игра, поверх — набор правок из сборки (до старта игры)
+loadPack();
 const game = new Game(canvas);
 game.input.attach(window);
 sound.setVolumes(game.settings.music, game.settings.sfx);

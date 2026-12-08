@@ -1,0 +1,58 @@
+/**
+ * Откуда игра берёт данные при запуске:
+ *   1. встроенная игра — код и данные в `src/`;
+ *   2. поверх — набор игры из сборки, `mod/game.json` (его пишет редактор; пустой — игра как есть).
+ *
+ * Только при разработке (`npm run dev`, `npm run editor`) работают два переключателя адресной строки:
+ *   `?pack=draft` — вместо набора из сборки взять черновик редактора (предпросмотр);
+ *   `?pack=off`   — без набора вообще: встроенная игра как есть.
+ * В опубликованной игре их нет: игрок видит только то, что лежит в сборке.
+ */
+import shipped from './game.json';
+import { DRAFT_KEY } from './keys';
+import { applyPack, packSize, readPack, type GamePack, type Issue } from './pack';
+
+export interface ActivePack {
+  title: string;
+  author: string;
+  /** build — из сборки, draft — черновик редактора. */
+  source: 'build' | 'draft';
+}
+/** Какой набор сейчас действует (для титульного экрана и отладки). */
+export const activeStories: ActivePack[] = [];
+/** Замечания последней загрузки (ошибочный набор не применяется — причина здесь). */
+export const storyIssues: Issue[] = [];
+
+function use(raw: unknown, source: ActivePack['source']): void {
+  const p: GamePack | null = readPack(raw);
+  if (!p || packSize(p) === 0) return;
+  const issues = applyPack(p);
+  storyIssues.push(...issues);
+  if (issues.some((i) => i.level === 'error')) {
+    console.warn(`Набор игры (${source}) не применён:`, issues.filter((i) => i.level === 'error'));
+    return;
+  }
+  activeStories.push({ title: p.title, author: p.author, source });
+}
+
+function stored(key: string): unknown {
+  try {
+    const t = localStorage.getItem(key);
+    return t ? (JSON.parse(t) as unknown) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Вызывается один раз, до создания игры: дальше данные уже не меняются.
+ * `dev` — только для тестов: в сборке `import.meta.env.DEV` ложно, и ветка с черновиком в неё не попадает.
+ */
+export function loadPack(search = typeof location === 'undefined' ? '' : location.search, dev = true): void {
+  if (import.meta.env.DEV && dev) {
+    const mode = new URLSearchParams(search).get('pack');
+    if (mode === 'off') return;
+    if (mode === 'draft') return use(stored(DRAFT_KEY), 'draft');
+  }
+  use(shipped, 'build');
+}

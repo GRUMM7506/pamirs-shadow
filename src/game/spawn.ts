@@ -9,6 +9,7 @@ import { Anchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, 
 import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, Bubbles, HotSpring, Whisper, SecretZone } from './entities/mech';
 import { spawnExtra } from './spawnextra';
 import { isSolid } from '../engine/tilemap';
+import { tuneEnemy } from './tune';
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
 const str = (v: unknown, d: string): string => (typeof v === 'string' ? v : d);
@@ -42,8 +43,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'sign':
       return new Sign(x, y, str(def.text, '...'), def.wall === true, (def.dir as 'down' | 'up' | 'left' | 'right' | undefined) ?? null);
     case 'enemy': {
-      const C = ENEMY_TYPES[ngKind(p, str(def.kind, 'crawler'), x, y)];
-      return C ? new C(p, x, y) : null;
+      const kind = ngKind(p, str(def.kind, 'crawler'), x, y);
+      const C = ENEMY_TYPES[kind];
+      return C ? tuneEnemy(kind, new C(p, x, y)) : null;
     }
     case 'neon':
       return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0), def.always === true);
@@ -127,7 +129,7 @@ export function ngExtras(p: Play): Entity[] {
         if (isSolid(m.get(i, def.y)) || isSolid(m.get(i, def.y - 1)) || isSolid(m.get(i, def.y + 1)) !== floor) free = false;
       }
       if (!free) continue;
-      out.push(new C(p, tx, def.y));
+      out.push(tuneEnemy(kind, new C(p, tx, def.y)));
       break;
     }
   }

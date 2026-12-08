@@ -45,6 +45,11 @@ export interface NpcSprite {
 
 const cache = new Map<string, NpcSprite>();
 
+/** Забыть запечённые кадры жителя: его облик поменяли (редактор). */
+export function forgetNpcSprite(id: string): void {
+  cache.delete(id);
+}
+
 export function npcSprite(id: string, f: FaceDef): NpcSprite {
   const hit = cache.get(id);
   if (hit) return hit;
