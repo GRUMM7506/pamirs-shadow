@@ -135,3 +135,31 @@ describe('Падающее с потолка', () => {
     }
   });
 });
+
+describe('Выход из ямы вверх', () => {
+  it('встаёт на край у проёма, в ту сторону, куда смотрит', async () => {
+    const { ledgeOnMap } = await import('../src/world/ledge');
+    const m = mapFrom(['#..........#', '#..........#', '#..........#', '#..........#', '####....####', '####....####']);
+    // влетел снизу в проём (столбец 5), низ хитбокса у нижнего края комнаты
+    const y = 6 * 16 - 20 - 2;
+    const r = ledgeOnMap(m, 5 * 16 + 3, y, 10, 20, 1)!;
+    expect(Math.floor((r.x + 5) / 16)).toBe(8);
+    expect(r.y).toBe(4 * 16 - 20);
+    const l = ledgeOnMap(m, 5 * 16 + 3, y, 10, 20, -1)!;
+    expect(Math.floor((l.x + 5) / 16)).toBe(3);
+  });
+  it('шахта без края и вода — летит как раньше', async () => {
+    const { ledgeOnMap } = await import('../src/world/ledge');
+    const shaft = mapFrom(['###..###', '###..###', '###..###', '###..###', '###..###', '###..###', '###..###', '###..###', '###..###', '###..###']);
+    expect(ledgeOnMap(shaft, 3 * 16 + 3, 10 * 16 - 22, 10, 20, 1)).toBeNull();
+    const water = mapFrom(['#......#', '#~~~~~~#', '#~~~~~~#', '###~~###', '###~~###']);
+    expect(ledgeOnMap(water, 3 * 16 + 3, 5 * 16 - 22, 10, 20, 1)).toBeNull();
+  });
+  it('над проёмом настил — встаёт на него', async () => {
+    const { ledgeOnMap } = await import('../src/world/ledge');
+    const m = mapFrom(['#......#', '#......#', '#......#', '###==###', '###..###', '###..###']);
+    const r = ledgeOnMap(m, 3 * 16 + 3, 6 * 16 - 22, 10, 20, 1)!;
+    expect(r.y).toBe(3 * 16 - 20);
+    expect(Math.floor((r.x + 5) / 16)).toBe(3);
+  });
+});

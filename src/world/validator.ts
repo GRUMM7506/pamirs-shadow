@@ -10,6 +10,7 @@ import { MOVE, TILE } from '../config';
 import { Input, BIT, type Action } from '../engine/input';
 import { T, Tilemap } from '../engine/tilemap';
 import { Player, WIND_PEAK, type Ability, type PlayerHost } from '../game/player';
+import { exitLedge } from './ledge';
 import { CELL_H, CELL_W, checkRoomShape, parseRoom, type EntDef, type RoomDef } from './room';
 
 type Key = string;
@@ -862,6 +863,18 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     }
     // вход перекрыт (закрытый люк) — как удар о потолок
     if (dir === 'u' && (cellAt(ni, tx, ty) === 1 || cellAt(ni, tx, ty - 1) === 1)) return;
+    // вылез из ямы — игра ставит на край у проёма (world/ledge.ts); сторона — куда смотрит герой, то есть любая
+    if (dir === 'u' && cellAt(ni, tx, ty) !== 3 && cellAt(ni, tx, ty - 1) !== 3) {
+      const room = vrooms[ni]!;
+      const open = (x: number, y: number): boolean => x >= 0 && x < room.w && y >= 0 && y < room.h && cellAt(ni, x, y) !== 1 && cellAt(ni, x, y) !== 2;
+      const empty = (x: number, y: number): boolean => open(x, y) && cellAt(ni, x, y) !== 4 && cellAt(ni, x, y) !== 3;
+      const stand = (x: number, y: number): boolean => y + 1 < room.h && empty(x, y) && empty(x, y - 1) && support(ni, x, y + 1);
+      const spots = ([-1, 1] as const).map((side) => exitLedge(tx, ty, side, open, stand));
+      if (spots.some((sp) => sp)) {
+        for (const sp of spots) if (sp) g.edge(from, g.node(ni, 'g', sp.tx, sp.ty));
+        return;
+      }
+    }
     g.edge(from, g.node(ni, dir === 'u' ? 'up' : 'air', tx, ty));
   };
 

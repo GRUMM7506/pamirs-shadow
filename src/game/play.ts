@@ -33,6 +33,7 @@ import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
 import { drawRoomFade } from '../ui/transition';
+import { ledgeOnMap } from '../world/ledge';
 import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
 import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
@@ -519,13 +520,22 @@ export class Play implements Scene, PlayerHost {
     this.loadRoom(next.id, { x: nx, y: ny }, true);
     b.vx = vx;
     b.vy = vy;
+    if (dir === 'u') {
+      // вылез из ямы — встаёт на край у проёма (туда, куда смотрит), а не зависает над ним и не падает обратно
+      const spot = p.state === 'swim' ? null : ledgeOnMap(this.map, b.x, b.y, b.w, b.h, p.facing);
+      if (spot) {
+        p.place(spot.x, spot.y);
+        if (p.state === 'dash' || p.state === 'hook') p.state = 'normal';
+        b.vx = 0;
+        b.vy = -1.5;
+      } else {
+        // края рядом нет (шахта, вода) — подталкиваем вбок, как раньше
+        b.vx = p.facing * 1.6;
+      }
+    }
     // по возможности сохраняем «безопасную точку» у входа
     p.safeX = b.x;
     p.safeY = b.y;
-    if (dir === 'u') {
-      // подталкиваем на край, чтобы выйти из люка
-      p.body.vx = p.facing * 1.6;
-    }
   }
 
   // ───────────── Урон ─────────────
