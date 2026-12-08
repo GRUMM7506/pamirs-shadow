@@ -24,7 +24,7 @@ import { weatherAt } from '../gfx/bgfx';
 import { sound } from '../audio/sound';
 import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
 import { getRoom, roomAtCell } from '../world/world';
-import { ZONES, type ZoneDef } from '../world/zones';
+import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import type { Entity } from './entity';
 import type { Game, Scene } from './game';
 import { Player, type Ability, type PlayerEvent, type PlayerHost } from './player';
@@ -44,6 +44,30 @@ import { SavePoint } from './entities/items';
 import { passKey, roomInfos } from '../ui/worldmap';
 import { amuletOn } from './amulets';
 import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from './ghost';
+
+/**
+ * Запечённые слои последних комнат. Вернуться в соседнюю комнату — без новой запечки:
+ * на слабом ноутбуке она стоит 40–70 мс и давала рывок на каждом переходе туда-обратно.
+ * Ключ — комната, тайлы (разбитые стены меняют карту) и маска задника: запечка от них и только от них.
+ */
+const BAKED: { key: string; layers: RoomLayers }[] = [];
+const BAKED_MAX = 3;
+function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | null, seed: number, scenery: ScenePlan | null): RoomLayers {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
+  if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
+  const key = `${id}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}`;
+  const i = BAKED.findIndex((b) => b.key === key);
+  if (i >= 0) {
+    const hit = BAKED.splice(i, 1)[0]!;
+    BAKED.unshift(hit);
+    return hit.layers;
+  }
+  const layers = bakeRoom(map, zone, back, seed, scenery);
+  BAKED.unshift({ key, layers });
+  if (BAKED.length > BAKED_MAX) BAKED.length = BAKED_MAX;
+  return layers;
+}
 
 export interface AttackState {
   t: number;
@@ -321,7 +345,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     this.scenery = this.planScene(back);
-    this.layers = bakeRoom(this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery);
+    this.layers = bakeCached(def.id, this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery);
     this.bg = getBackground(def.zone);
     this.atmos = getAtmos(def.zone);
     this.liquids = new Liquids(this.map, this.zone.water);
@@ -1002,7 +1026,7 @@ export class Play implements Scene, PlayerHost {
       back = new Uint8Array(back.length);
       for (let i = 0; i < back.length; i++) back[i] = this.room.map.data[i] === T.SOLID ? 0 : 1;
     }
-    this.layers = bakeRoom(this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17, this.scenery);
+    this.layers = bakeCached(this.def.id, this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17, this.scenery);
   }
 
   // ───────────── Цикл ─────────────
