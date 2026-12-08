@@ -1407,7 +1407,8 @@ export class Play implements Scene, PlayerHost {
       L.add(g.x, g.y, g.r, g.color, g.a, g.flicker, false, true, true);
     }
     this.liquidLights();
-    L.render(ctx, fcx, fcy, this.time, this.map);
+    // виньетка и тон зоны вмешиваются в карту света: один проход умножения на экран вместо двух
+    const graded = L.render(ctx, fcx, fcy, this.time, this.map, getPost().lightGrade(this.def.zone));
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     this.heroView.renderGlow(ctx, this, a);
@@ -1417,7 +1418,8 @@ export class Play implements Scene, PlayerHost {
     flushHalos(ctx);
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);
-    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time);
+    // герой за силуэтами переднего плана: вокруг него они становятся полупрозрачными
+    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY);
     drawWeather(ctx, this.atmos, camX + roomWX, this.time, !!this.def.indoor);
     (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);
     this.renderRings(ctx, camX, camY);
@@ -1427,7 +1429,7 @@ export class Play implements Scene, PlayerHost {
 
     // свечение огней и тон зоны (вместе с виньеткой)
     getPost().bloom(ctx, this.def.zone);
-    getPost().vignette(ctx, this.def.zone);
+    if (!graded) getPost().vignette(ctx, this.def.zone);
     if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
       ctx.translate(camX - fcx, camY - fcy);
