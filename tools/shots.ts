@@ -20,6 +20,8 @@ interface Shot {
   query?: string;
   /** Телефон в ландшафте (844×390, тач) вместо окна 960×540. */
   phone?: boolean;
+  /** Тач-экран своего размера (ширина, высота): кадр под пропорции экрана — телефон 20:9, планшет, портрет. */
+  view?: [number, number];
   run: (page: Page) => Promise<void>;
   /** Крупный план стража: кадр в HD×4 и вырезка вокруг него (логические px по ширине). */
   zoom?: number;
@@ -653,6 +655,20 @@ const SHOTS: Shot[] = [
   { name: 'hud_01_status', query: 'room=c_roof&ab=all&diff=hardcore', run: hudStatus },
   { name: 'hud_02_worst_pc', query: 'room=c_boss&ab=all', run: worstCase },
   { name: 'hud_03_worst_phone', query: 'room=c_boss&ab=all', phone: true, run: worstCase },
+  // ── кадр под экран: без чёрных полос на телефоне 20:9, планшете 4:3 и в портрете ──
+  { name: 'fit_01_phone_20x9_wide_room', query: 'room=c_roof', view: [900, 405], run: fitRoom },
+  { name: 'fit_02_phone_20x9_one_screen', query: 'room=c_antenna', view: [900, 405], run: fitRoom },
+  { name: 'fit_03_phone_21x9_lake', query: 'room=l_pier', view: [945, 405], run: fitRoom },
+  { name: 'fit_04_phone_notch', query: 'room=l_pier&safe=47,0,47,21', view: [900, 405], run: fitRoom },
+  { name: 'fit_05_tablet_4x3', query: 'room=l_pier', view: [1024, 768], run: fitRoom },
+  { name: 'fit_06_tablet_4x3_cave', query: 'room=k_drip', view: [1024, 768], run: fitRoom },
+  { name: 'fit_07_portrait_rotated', query: 'room=c_roof', view: [405, 900], run: fitRoom },
+  { name: 'fit_08_phone_title', view: [945, 405], run: async (p) => (await p.touchscreen.tap(470, 200), wait(p, 1200)) },
+  { name: 'fit_09_phone_pause', query: 'room=c_roof', view: [945, 405], run: async (p) => (await fitRoom(p), await dev(p, (d) => d.open('pause')), wait(p, 900)) },
+  { name: 'fit_10_phone_map', query: 'room=c_bazaar', view: [945, 405], run: async (p) => (await fitRoom(p), await dev(p, (d) => d.open('map')), wait(p, 900)) },
+  { name: 'fit_11_phone_ending', query: 'room=c_roof', view: [945, 405], run: async (p) => (await dev(p, (d) => d.open('ending:true')), wait(p, 2500)) },
+  { name: 'fit_12_tablet_dialog', query: 'room=c_teahouse', view: [1024, 768], run: async (p) => (await fitRoom(p), await dev(p, (d) => d.open('npc:bobo')), wait(p, 2500)) },
+  { name: 'fit_13_tablet_boss_intro', query: 'room=c_boss&ab=all', view: [1024, 768], run: async (p) => (await touchOn(p), wait(p, 1500)) },
   { name: 'hud_04_phone_roam', query: 'room=l_village&ab=all', phone: true, run: async (p) => (await touchOn(p), await p.evaluate(`(async () => { const { Sign } = await import('/src/game/entities/items.ts'); __dev.tp('l_village', 9, 10); const p = __dev.play(); p.ents.push(new Sign(10, 9, 'Чайхана за мостом. Чай горячий, лепёшки ещё горячее.', false)); p.save.flags['q:bread'] = 1; p.save.flags['qt:bread'] = p.save.time + 60 * 74; p.questNote = { head: 'Новое поручение', name: 'Пока горячие', t: 0, color: '#9ae8ff' }; p.toastMsg('Лепёшки горячие! Бегом в руины, на согдийский рынок.', '#ffb05a'); })()`), wait(p, 1100)) },
   { name: 'hud_05_phone_dialog', query: 'room=c_teahouse', phone: true, run: async (p) => (await touchOn(p), await dev(p, (d) => d.open('npc:bobo')), wait(p, 2500)) },
   { name: 'hud_06_phone_bigui', query: 'room=c_roof&ab=all', phone: true, run: async (p) => (await touchOn(p), await p.evaluate("(() => { const p = __dev.play(); p.banner = null; __game.settings.uiScale = 1.5; __game.settings.speedrunTimer = true; p.save.maxHp = 12; p.hp = 9; p.save.coins = 377; p.toastMsg('Пробел — удар. В прыжке Стрелка вниз + Пробел — удар вниз, от врага отскочишь', '#9ae8ff'); })()"), wait(p, 600)) },
@@ -1539,6 +1555,13 @@ async function heroSheet(p: Page, from: number): Promise<void> {
 
 
 /** Включить тач-кнопки, как будто игрок коснулся экрана. */
+/** Комната на тач-экране: кнопки видны, баннер зоны убран. */
+async function fitRoom(p: Page): Promise<void> {
+  await touchOn(p);
+  await p.evaluate('(() => { __dev.play().banner = null; })()');
+  await wait(p, 900);
+}
+
 async function touchOn(p: Page): Promise<void> {
   await p.evaluate(() => {
     const w = window as unknown as { __touch: { active: boolean }; __game: { input: { device: string } } };
@@ -1768,15 +1791,22 @@ try {
   const desk = await newPage(browser);
   let big: Page | null = null;
   let phone: Page | null = null;
+  const views = new Map<string, Page>();
   for (const s of SHOTS) {
     if (filters.length && !filters.some((f) => s.name.includes(f))) continue;
+    if (s.view && !views.has(s.view.join('x'))) {
+      const ctx = await browser.newContext({ viewport: { width: s.view[0], height: s.view[1] }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+      const vp = await ctx.newPage();
+      vp.on('pageerror', (e) => console.error('PAGE ERROR:', e.message));
+      views.set(s.view.join('x'), vp);
+    }
     if (s.phone && !phone) {
       const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
       phone = await ctx.newPage();
       phone.on('pageerror', (e) => console.error('PAGE ERROR:', e.message));
     }
     // крупный план: zoom (вырезка вокруг стража) и clip (вырезка прямоугольника) снимаются в окне 1920×1080
-    const page = s.phone ? phone! : s.zoom || s.clip ? (big ??= await newPage(browser, 1920, 1080)) : desk;
+    const page = s.view ? views.get(s.view.join('x'))! : s.phone ? phone! : s.zoom || s.clip ? (big ??= await newPage(browser, 1920, 1080)) : desk;
     await page.goto(url + (s.query ? '?' + s.query : ''));
     // «Быстрее такси» иначе всплывает в каждой сцене с ab=all (рывок выдан телепортом); сцены про достижения — без этого
     await page.evaluate((keep) => {

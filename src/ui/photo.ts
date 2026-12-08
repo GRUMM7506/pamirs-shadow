@@ -16,6 +16,7 @@ const FILTERS = ['Обычный', 'Сепия', 'Ночь', 'Ч/Б', 'Зака�
 export class PhotoMode implements Modal {
   done = false;
   hidesHud = true;
+  fullView = true;
   filter = 0;
   clean = false;
   t = 0;

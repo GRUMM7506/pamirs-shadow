@@ -7,7 +7,8 @@
 import { makeCanvas } from '../gfx/canvas';
 import { drawText, textWidth } from '../gfx/font';
 import { actionLabel, type Action, type Input } from '../engine/input';
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
+import { fillFrame } from './viewframe';
 import { addTap } from './taps';
 import { DIM, drawIcon, type IconName } from './icons';
 
@@ -245,10 +246,10 @@ export function drawDivider(ctx: CanvasRenderingContext2D, x: number, y: number,
 export function drawScrim(ctx: CanvasRenderingContext2D, a = 0.75): void {
   ctx.globalAlpha = a * 0.75;
   ctx.fillStyle = '#07040d';
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  fillFrame(ctx);
   ctx.globalAlpha = a;
   ctx.fillStyle = vignette(ctx);
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  fillFrame(ctx);
   ctx.globalAlpha = 1;
 }
 let vig: CanvasGradient | null = null;

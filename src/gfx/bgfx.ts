@@ -4,7 +4,7 @@
  * фона зоны, а в кадре остаются несколько drawImage и коротких контуров. Числа для «случайностей»
  * берутся из хэша времени: игровой генератор не трогается, реплеи не меняются.
  */
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_H, UI_W, VIEW_H, VIEW_W } from '../config';
 import { hash2, Rng } from '../engine/rng';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { drawText, textWidth } from './font';
@@ -98,10 +98,10 @@ export function birds(o: BirdOpts): FxDraw {
     oy.push(i === 0 ? 0 : (i % 2 ? -1 : 1) * Math.ceil(i / 2) * o.size * rng.range(0.4, 0.9) + rng.range(-o.dy, o.dy) * 0.4);
     ph.push(rng.range(0, 6.28));
   }
-  const span = VIEW_W + 200 + o.n * o.size * 4;
-  const period = span * (1 + o.gap);
   const flap = o.flap ?? 0.22;
   return (ctx, t, _ox, _y, camX, camUp) => {
+    const span = VIEW_W + 200 + o.n * o.size * 4;
+    const period = span * (1 + o.gap);
     const tt = t * o.speed + camX * o.par + o.seed * 977;
     const k = Math.floor(tt / period);
     const p = tt - k * period;
@@ -271,7 +271,7 @@ export function aurora(tex: HTMLCanvasElement, y: number, a: number): FxDraw {
 
 /** Лучи от низкого солнца (запекаются один раз, в кадре только «дышат»). */
 export function bakeRays(cx: number, cy: number, color: string, n: number, len: number, seed: number): HTMLCanvasElement {
-  const [c, ctx] = bakeCanvas(VIEW_W, VIEW_H);
+  const [c, ctx] = bakeCanvas(UI_W, UI_H);
   const rng = new Rng(seed);
   for (let i = 0; i < n; i++) {
     const an = (i / n) * Math.PI * 2 + rng.range(-0.12, 0.12);
@@ -500,8 +500,8 @@ export function traffic(lanes: Lane[], seed: number): FxDraw {
 export function flyers(o: { seed: number; n: number; y0: number; y1: number; par: number }): FxDraw {
   const rng = new Rng(o.seed);
   const list = Array.from({ length: o.n }, () => ({ y: rng.range(o.y0, o.y1), sp: rng.range(0.25, 0.8) * (rng.chance(0.5) ? 1 : -1), x: rng.range(0, 2000), s: rng.range(0.7, 1.15) }));
-  const span = VIEW_W + 160;
   return (ctx, t, _ox, _y, camX, camUp) => {
+    const span = VIEW_W + 160;
     for (const f of list) {
       let x = f.x + t * f.sp - camX * o.par * f.s;
       x = ((x % span) + span) % span - 80;
@@ -756,19 +756,22 @@ export function motes(o: { seed: number; n: number; colors: string[]; par: numbe
   const ys = new Float32Array(n);
   const sp = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    xs[i] = rng.range(0, VIEW_W + 40);
-    ys[i] = rng.range(0, VIEW_H + 20);
+    xs[i] = rng.range(0, UI_W + 40);
+    ys[i] = rng.range(0, UI_H + 20);
     sp[i] = rng.range(0.5, 1.5);
   }
-  const W = VIEW_W + 40;
-  const H = VIEW_H + 20;
   return (ctx, t, _ox, _y, camX, camUp) => {
+    // искры раскиданы по опорному кадру; в широком кадре их поле растягивается вместе с ним
+    const W = VIEW_W + 40;
+    const H = VIEW_H + 20;
+    const kx = W / (UI_W + 40);
+    const ky = H / (UI_H + 20);
     ctx.globalCompositeOperation = 'lighter';
     const step = HD.s < 2 ? 2 : 1;
     for (let i = 0; i < n; i += step) {
-      let x = xs[i]! + Math.sin(t * 0.009 * sp[i]! + i) * 14 - camX * o.par * sp[i]!;
+      let x = xs[i]! * kx + Math.sin(t * 0.009 * sp[i]! + i) * 14 - camX * o.par * sp[i]!;
       x = ((x % W) + W) % W - 20;
-      let y = ys[i]! - t * o.rise * sp[i]! + camUp * o.par;
+      let y = ys[i]! * ky - t * o.rise * sp[i]! + camUp * o.par;
       y = ((y % H) + H) % H - 10;
       const tw = 0.5 + 0.5 * Math.sin(t * 0.05 * sp[i]! + i * 1.9);
       ctx.globalAlpha = o.a * tw;

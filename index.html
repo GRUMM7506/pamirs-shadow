@@ -15,10 +15,12 @@
     <title>Тень Памира</title>
     <style>
       html, body { margin: 0; height: 100%; background: #07040d; overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-      #game { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
+      #safe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+      #game { position: fixed; transform-origin: 50% 50%; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
     </style>
   </head>
   <body>
+    <div id="safe"></div>
     <canvas id="game" width="480" height="270" tabindex="0"></canvas>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,6 +1,7 @@
-import { enterFullscreen, initInstall } from './ui/install';
+import { enterFullscreen, initFullscreen, initInstall } from './ui/install';
+import { fitScreen, screenFit } from './ui/screen';
 import { initUpdate, watchUpdates } from './ui/update';
-import { VIEW_H, VIEW_W } from './config';
+import { FRAME, setView, VIEW_H, VIEW_W } from './config';
 import { capFor, HD } from './gfx/hd';
 import { Loop } from './engine/loop';
 import { Game } from './game/game';
@@ -26,10 +27,16 @@ const unlock = (): void => sound.unlock();
 window.addEventListener('keydown', unlock);
 window.addEventListener('pointerdown', unlock);
 initInstall();
-// телефон: первое касание разворачивает игру на весь экран
-window.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'touch' && game.settings.fullscreen) enterFullscreen();
+// телефон: первое касание разворачивает игру на весь экран. Жестом браузер считает отпускание
+// пальца, а не нажатие — поэтому pointerup (и touchend для старых Safari)
+const coarse = matchMedia('(pointer: coarse)');
+const autoFullscreen = (): void => {
+  if (coarse.matches && game.settings.fullscreen) enterFullscreen(true);
+};
+window.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'mouse') autoFullscreen();
 });
+window.addEventListener('touchend', autoFullscreen, { passive: true });
 window.addEventListener('touchstart', unlock, { passive: true });
 
 const AUTO_KEY = 'pamir_shadow_hdcap';
@@ -44,28 +51,72 @@ if (hdQuery) {
   if (game.settings.quality === 0 && seen >= 1 && seen <= 4) HD.cap = seen;
 }
 
+/** Вырезы экрана (чёлка, скруглённые углы, полоска жестов) в CSS-пикселях: слева, сверху, справа, снизу. */
+const safeProbe = document.getElementById('safe');
+const safe = [0, 0, 0, 0];
+/** ?safe=слева,сверху,справа,снизу — вырезы вручную (проверка чёлки на обычном экране). */
+const safeQuery = /[?&]safe=([\d,]+)/.exec(location.search)?.[1]?.split(',').map(Number);
+function readSafe(): void {
+  if (safeQuery) {
+    for (let i = 0; i < 4; i++) safe[i] = safeQuery[i] ?? 0;
+    return;
+  }
+  if (!safeProbe) return;
+  const cs = getComputedStyle(safeProbe);
+  safe[0] = parseFloat(cs.paddingLeft) || 0;
+  safe[1] = parseFloat(cs.paddingTop) || 0;
+  safe[2] = parseFloat(cs.paddingRight) || 0;
+  safe[3] = parseFloat(cs.paddingBottom) || 0;
+}
+
+let seenW = 0;
+let seenH = 0;
+let seenDpr = 0;
+
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
-  const pw = window.innerWidth * dpr;
-  const ph = window.innerHeight * dpr;
-  const fit = Math.min(pw / VIEW_W, ph / VIEW_H);
+  const ww = window.innerWidth || document.documentElement.clientWidth;
+  const wh = window.innerHeight || document.documentElement.clientHeight;
+  seenW = ww;
+  seenH = wh;
+  seenDpr = dpr;
+  // телефон держат вертикально (поворот экрана выключен или браузер не дал его закрепить):
+  // игра сама поворачивает кадр на 90°, телефон остаётся положить на бок
+  const rot = wh > ww && coarse.matches;
+  const f = fitScreen(ww, wh, dpr, rot, game.settings.fitView);
+  Object.assign(screenFit, f, { ww, wh });
+  readSafe();
+  // отступы от вырезов — в логических пикселях; при повороте стороны экрана меняются местами
+  const k = dpr / f.fit;
+  const [sl, st, sr, sb] = safe as [number, number, number, number];
+  const over = (pad: number, free: number): number => Math.max(0, Math.ceil((pad - Math.max(0, free)) * k));
+  // поля по бокам (кадр упёрся в предел) уже отодвигают картинку от выреза
+  const freeX = ((rot ? wh : ww) - f.cw) / 2;
+  const freeY = ((rot ? ww : wh) - f.ch) / 2;
+  if (rot) setView(f.w, f.h, over(st, freeX), over(sr, freeY), over(sb, freeX), over(sl, freeY));
+  else setView(f.w, f.h, over(sl, freeX), over(st, freeY), over(sr, freeX), over(sb, freeY));
+  const fit = f.fit;
   // холст держит целое число настоящих пикселей на логический: пиксель-арт остаётся ровным,
   // а свет и фоны рисуются в полном разрешении. Лишнее браузер плавно ужимает до окна.
   const s = HD.forced ? HD.cap : Math.max(1, Math.min(HD.cap, Math.ceil(fit - 0.02)));
-  if (s !== HD.s || canvas.width !== VIEW_W * s) {
+  if (s !== HD.s || canvas.width !== VIEW_W * s || canvas.height !== VIEW_H * s) {
     HD.s = s;
     canvas.width = VIEW_W * s;
     canvas.height = VIEW_H * s;
   }
-  const cw = (VIEW_W * fit) / dpr;
-  const ch = (VIEW_H * fit) / dpr;
   const ratio = fit / s;
   canvas.style.imageRendering = Math.abs(ratio - Math.round(ratio)) < 0.01 ? 'pixelated' : 'auto';
-  canvas.style.width = `${cw}px`;
-  canvas.style.height = `${ch}px`;
-  canvas.style.left = `${(window.innerWidth - cw) / 2}px`;
-  canvas.style.top = `${(window.innerHeight - ch) / 2}px`;
-  game.portrait = window.innerHeight > window.innerWidth && matchMedia('(pointer: coarse)').matches;
+  canvas.style.width = `${f.cw}px`;
+  canvas.style.height = `${f.ch}px`;
+  canvas.style.left = `${(ww - f.cw) / 2}px`;
+  canvas.style.top = `${(wh - f.ch) / 2}px`;
+  canvas.style.transform = rot ? 'rotate(90deg)' : '';
+}
+/** Телефоны не всегда сообщают о новом размере окна (поворот, панели браузера): сверяемся сами. */
+function watchSize(): void {
+  const ww = window.innerWidth || document.documentElement.clientWidth;
+  const wh = window.innerHeight || document.documentElement.clientHeight;
+  if (ww !== seenW || wh !== seenH || (window.devicePixelRatio || 1) !== seenDpr) resize();
 }
 game.onQuality = (): void => {
   if (!HD.forced) HD.cap = capFor(game.settings.quality);
@@ -73,6 +124,17 @@ game.onQuality = (): void => {
   resize();
 };
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', resize);
+window.addEventListener('pageshow', resize);
+window.visualViewport?.addEventListener('resize', resize);
+coarse.addEventListener?.('change', resize);
+initFullscreen(() => {
+  resize();
+  // размер окна после входа в полный экран приходит с опозданием
+  setTimeout(resize, 120);
+  setTimeout(resize, 500);
+});
+setInterval(watchSize, 500);
 resize();
 
 buildSprites();
@@ -118,6 +180,8 @@ loop.start();
 (window as unknown as { __game: Game; __loop: Loop }).__game = game;
 (window as unknown as { __loop: Loop }).__loop = loop;
 
+// для тестов: размер видимого кадра и место опорного 480×270 в нём
+(window as unknown as { __view: () => object }).__view = () => ({ w: VIEW_W, h: VIEW_H, ...FRAME, rot: screenFit.rot });
 (window as unknown as { __icon: (n: number) => string }).__icon = (n: number): string => drawIcon(n).toDataURL('image/png');
 
 // офлайн и установка на телефон (только в сборке)

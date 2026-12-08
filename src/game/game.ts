@@ -1,6 +1,6 @@
 /** Корневой объект: холст, ввод, настройки, смена сцен, затемнения. */
 import { beginTapFrame } from '../ui/taps';
-import { VIEW_H, VIEW_W } from '../config';
+import { FRAME, VIEW_H, VIEW_W } from '../config';
 import { Input } from '../engine/input';
 import { Rng } from '../engine/rng';
 import { drawText } from '../gfx/font';
@@ -10,6 +10,7 @@ import { setLang } from '../ui/i18n';
 import { HD } from '../gfx/hd';
 import { fpsSpot } from '../ui/layout';
 import { drawSceneFade } from '../ui/transition';
+import { enterFrame, leaveFrame } from '../ui/viewframe';
 
 export interface Scene {
   /** Имя сцены (для тестов; имена классов минифицируются). */
@@ -35,8 +36,6 @@ export class Game {
   fadeColor = '#07040d';
   fps = 60;
   frameMs = 0;
-  /** Портретная ориентация на тач-устройстве. */
-  portrait = false;
   /** Для отладки/тестов. */
   dev = false;
   /** Оверлей (тач-кнопки) рисуется поверх сцены. */
@@ -113,29 +112,29 @@ export class Game {
     const ctx = this.ctx;
     ctx.setTransform(HD.s, 0, 0, HD.s, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    if (this.portrait) {
-      ctx.fillStyle = '#07040d';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      const t = this.frame * 0.05;
-      ctx.save();
-      ctx.translate(VIEW_W / 2, 110);
-      ctx.rotate(-Math.PI / 2 * Math.min(1, Math.max(0, Math.sin(t) * 1.4 + 0.4)));
-      ctx.strokeStyle = '#3fe0d0';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(-14, -24, 28, 48);
-      ctx.restore();
-      drawText(ctx, 'Поверни телефон', VIEW_W / 2, 170, { align: 'center', scale: 2, color: '#f4ecd8' });
-      drawText(ctx, 'Игра — в ландшафте', VIEW_W / 2, 200, { align: 'center', color: '#8a7aa8' });
-      return;
-    }
     beginTapFrame();
-    this.scene?.render(ctx, alpha);
+    const sc = this.scene;
+    if (sc) {
+      // игра занимает весь видимый кадр; меню свёрстаны под 480×270 и стоят по центру
+      if (sc.id === 'Play') sc.render(ctx, alpha);
+      else {
+        enterFrame(ctx);
+        sc.render(ctx, alpha);
+        leaveFrame(ctx);
+      }
+    }
     if (!this.hideOverlay) this.overlay?.(ctx);
     if (this.fadeDur > 0) {
       const k = this.fadeIn ? 1 - this.fadeT / this.fadeDur : this.fadeT / this.fadeDur;
       drawSceneFade(ctx, Math.max(0, Math.min(1, k)), this.fadeColor);
     }
     if (this.settings.showFps) {
+      if (this.scene?.id !== 'Play') {
+        // в меню HUD не работает — счётчик стоит в углу, мимо вырезов экрана
+        fpsSpot.x = VIEW_W - 4 - FRAME.ir;
+        fpsSpot.y = VIEW_H - 12 - FRAME.ib;
+        fpsSpot.align = 'right';
+      }
       drawText(ctx, `${this.fps} FPS ${this.frameMs.toFixed(1)}мс`, fpsSpot.x, fpsSpot.y, { align: fpsSpot.align, color: '#9aff9a' });
     }
   }

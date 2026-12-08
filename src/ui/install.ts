@@ -63,14 +63,105 @@ export function installHelp(mode: 'ios' | 'menu'): string[] {
     : ['Открой меню браузера — три точки вверху.', 'Выбери «Установить приложение» или «Добавить на главный экран».'];
 }
 
-/** Войти в полный экран и повернуть в альбомную ориентацию (только по жесту игрока). */
-export function enterFullscreen(): void {
-  if (document.fullscreenElement || isStandalone()) return;
-  const el = document.documentElement;
-  if (!el.requestFullscreen) return; // iPhone: только через установку на главный экран
-  el.requestFullscreen({ navigationUI: 'hide' })
-    .then(() => (screen.orientation as unknown as { lock?: (o: string) => Promise<void> }).lock?.('landscape'))
-    .catch(() => {
-      /* браузер не позволил — играем в окне */
+type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+
+/** Страница сейчас во весь экран (в старых Safari — с префиксом). */
+export function isFullscreen(): boolean {
+  const d = document as FsDoc;
+  return !!(d.fullscreenElement ?? d.webkitFullscreenElement);
+}
+
+/** Умеет ли браузер разворачивать страницу (iPhone — нет: там только установка на главный экран). */
+export function canFullscreen(): boolean {
+  const el = document.documentElement as FsEl;
+  return !!(el.requestFullscreen ?? el.webkitRequestFullscreen);
+}
+
+/** Игрок сам вышел из полного экрана — до конца сеанса не разворачиваем заново по касанию. */
+let userLeft = false;
+let wanted = false;
+/** Запрос не прошёл (вызван не из жеста) — повторить в ближайшем настоящем жесте. */
+let pending = false;
+
+function lockLandscape(): void {
+  try {
+    const p = (screen.orientation as unknown as { lock?: (o: string) => Promise<void> } | undefined)?.lock?.('landscape');
+    p?.catch(() => {
+      /* поворот не закрепить — игра сама повернёт кадр */
     });
+  } catch {
+    /* старый браузер */
+  }
+}
+
+/** Сам запрос. retry — если браузер отказал, повторить в следующем жесте. */
+/** Когда спрашивали в последний раз: одно касание приходит и как pointerup, и как touchend. */
+let askedAt = -1e9;
+
+function request(retry: boolean): void {
+  const now = performance.now();
+  if (now - askedAt < 400) return;
+  askedAt = now;
+  const el = document.documentElement as FsEl;
+  try {
+    if (el.requestFullscreen) {
+      const p = el.requestFullscreen({ navigationUI: 'hide' }) as Promise<void> | undefined;
+      p?.catch(() => {
+        pending = retry;
+      });
+    } else el.webkitRequestFullscreen?.();
+  } catch {
+    pending = retry;
+  }
+}
+
+/** Следить за входом и выходом: после входа закрепить альбомную ориентацию. */
+export function initFullscreen(onChange: () => void): void {
+  const on = (): void => {
+    if (isFullscreen()) lockLandscape();
+    else if (wanted) userLeft = true;
+    wanted = isFullscreen();
+    onChange();
+  };
+  document.addEventListener('fullscreenchange', on);
+  document.addEventListener('webkitfullscreenchange', on);
+  // меню выбирает пункт на тике игры, уже после события; если браузер из-за этого отказал,
+  // запрос повторяется прямо в обработчике следующего жеста
+  const again = (): void => {
+    if (!pending) return;
+    pending = false;
+    if (!isFullscreen()) request(false);
+  };
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, again, true);
+}
+
+/**
+ * Войти в полный экран и повернуть в альбомную ориентацию. Жестом браузер считает отпускание
+ * пальца (pointerup / touchend / click) и нажатие клавиши, но не касание.
+ * auto — вход «сам по касанию»: не повторяется, если игрок вышел из полного экрана сам.
+ */
+export function enterFullscreen(auto = false): void {
+  if (isFullscreen() || isStandalone() || !canFullscreen()) return;
+  if (auto && userLeft) return;
+  if (!auto) userLeft = false;
+  request(!auto);
+}
+
+export function exitFullscreen(): void {
+  pending = false;
+  if (!isFullscreen()) return;
+  wanted = false;
+  const d = document as FsDoc;
+  try {
+    if (d.exitFullscreen) void d.exitFullscreen().catch(() => undefined);
+    else d.webkitExitFullscreen?.();
+  } catch {
+    /* уже не в полном экране */
+  }
+}
+
+export function toggleFullscreen(): void {
+  if (isFullscreen()) exitFullscreen();
+  else enterFullscreen();
 }

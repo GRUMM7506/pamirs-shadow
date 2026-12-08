@@ -1,5 +1,5 @@
 /** Сцена игры: комната, герой, сущности, бой, переходы, свет, HUD. */
-import { MOVE, TILE, VIEW_H, VIEW_W } from '../config';
+import { FRAME, MOVE, TILE, VIEW_H, VIEW_W } from '../config';
 import { Camera } from '../engine/camera';
 import { overlapXYWH } from '../engine/math';
 import { hashStr, Rng } from '../engine/rng';
@@ -36,6 +36,7 @@ import { drawRoomFade } from '../ui/transition';
 import { ledgeOnMap } from '../world/ledge';
 import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
+import { enterFrame, leaveFrame } from '../ui/viewframe';
 import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
 import { checkAchievements, unlockAchievement } from '../ui/achievements';
 import { HUNT_GOAL } from './quests';
@@ -1397,6 +1398,9 @@ export class Play implements Scene, PlayerHost {
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
     blitLayer(ctx, this.layers.back, camX, camY);
+    // кадр шире или выше комнаты (вытянутый телефон, планшет): за её краем — зеркальное продолжение стен
+    const beyond = camX < 0 || camY < 0 || camX + VIEW_W > this.map.pw || camY + VIEW_H > this.map.ph;
+    if (beyond) this.renderBeyond(ctx, camX, camY, false);
     // лучи света — воздух комнаты: за героем, жителями и врагами, чтобы не засвечивать их.
     // Сверху их ещё приглушит темнота зоны, поэтому сила заранее поднята на столько же.
     const dark = this.def.dark ?? this.zone.dark;
@@ -1422,6 +1426,7 @@ export class Play implements Scene, PlayerHost {
       blitLayer(ctx, this.layers.fake, camX, camY);
       ctx.globalAlpha = 1;
     }
+    if (beyond) this.renderBeyond(ctx, camX, camY, true);
     this.parts.render(ctx, camX, camY, false);
     ctx.restore();
 
@@ -1467,7 +1472,7 @@ export class Play implements Scene, PlayerHost {
     if (!graded) getPost().vignette(ctx, this.def.zone);
     if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
-      ctx.translate(camX - fcx, camY - fcy);
+      ctx.translate(camX - fcx + FRAME.il, camY - fcy + FRAME.it);
       for (const draw of this.labels) draw(ctx);
       ctx.restore();
       ctx.globalAlpha = 1;
@@ -1489,7 +1494,63 @@ export class Play implements Scene, PlayerHost {
     drawRoomFade(ctx, this, this.fadeDir);
     if (!this.modal?.hidesHud) drawHud(ctx, this);
     if (this.game.settings.crt) getPost().crt(ctx);
-    this.modal?.render(ctx, this);
+    const m = this.modal;
+    if (m) {
+      // окна свёрстаны под 480×270: рисуются в опорном кадре по центру экрана
+      if (m.fullView) m.render(ctx, this);
+      else {
+        enterFrame(ctx);
+        m.render(ctx, this);
+        leaveFrame(ctx);
+      }
+    }
+  }
+
+  /**
+   * Поля за краем комнаты. Комната — один экран 16:9, а кадр на телефоне шире (на планшете выше):
+   * вместо чёрных полос за краем рисуется отражение стен, пола и воды у этого края. Проёмы
+   * продолжаются коридором, земля — землёй; жители и враги не отражаются.
+   */
+  private renderBeyond(ctx: CanvasRenderingContext2D, camX: number, camY: number, front: boolean): void {
+    const pw = this.map.pw;
+    const ph = this.map.ph;
+    // край комнаты на экране и ширина поля за ним: слева, справа, сверху, снизу
+    const left = -camX;
+    const right = pw - camX;
+    const top = -camY;
+    const bottom = ph - camY;
+    for (let side = 0; side < 4; side++) {
+      const size = side === 0 ? left : side === 1 ? VIEW_W - right : side === 2 ? top : VIEW_H - bottom;
+      if (size <= 0) continue;
+      ctx.save();
+      ctx.beginPath();
+      if (side === 0) ctx.rect(-1, -1, left + 1, VIEW_H + 2);
+      else if (side === 1) ctx.rect(right, -1, size + 1, VIEW_H + 2);
+      else if (side === 2) ctx.rect(-1, -1, VIEW_W + 2, top + 1);
+      else ctx.rect(-1, bottom, VIEW_W + 2, size + 1);
+      ctx.clip();
+      // отражение относительно края комнаты
+      if (side < 2) {
+        ctx.translate(2 * (side === 0 ? left : right), 0);
+        ctx.scale(-1, 1);
+      } else {
+        ctx.translate(0, 2 * (side === 2 ? top : bottom));
+        ctx.scale(1, -1);
+      }
+      if (!front) {
+        blitLayer(ctx, this.layers.back, camX, camY);
+        this.liquids.renderBack(ctx, camX, camY);
+      } else {
+        this.liquids.render(ctx, camX, camY, this.time);
+        blitLayer(ctx, this.layers.front, camX, camY);
+        if (this.layers.fake) {
+          ctx.globalAlpha = this.fakeAlpha;
+          blitLayer(ctx, this.layers.fake, camX, camY);
+          ctx.globalAlpha = 1;
+        }
+      }
+      ctx.restore();
+    }
   }
 
   /** Призрак лучшего забега: полупрозрачный силуэт там, где герой был в это же время. */

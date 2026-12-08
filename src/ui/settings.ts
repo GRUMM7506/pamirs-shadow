@@ -1,7 +1,7 @@
 /** Настройки: громкость, эффекты, интерфейс, управление (переназначение), тач. Общие для титульного экрана и паузы. */
 import { lastTap } from './taps';
-import { enterFullscreen, isStandalone } from './install';
-import { VIEW_H, VIEW_W } from '../config';
+import { enterFullscreen, exitFullscreen, isFullscreen, isStandalone } from './install';
+import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText, textWidth } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { ACTIONS, DEFAULT_BINDINGS, keyLabel, structuredCloneBindings, type Action, type Input } from '../engine/input';
@@ -105,9 +105,10 @@ export class SettingsPanel {
       {
         kind: 'toggle',
         label: t('Полный экран'),
-        get: () => !!document.fullscreenElement || isStandalone(),
+        get: () => isFullscreen() || isStandalone(),
         set: (v) => ((s.fullscreen = v), save(), v ? enterFullscreen() : exitFullscreen()),
       },
+      { kind: 'toggle', label: t('Кадр под экран'), get: () => s.fitView, set: (v) => ((s.fitView = v), save(), this.game.onQuality?.()) },
       { kind: 'action', label: t('Готово'), run: () => (this.done = true) },
     ];
   }
@@ -228,18 +229,5 @@ export class SettingsPanel {
     } else if (this.page === 'controls') {
       drawText(ctx, t('Геймпад: раскладка стандартная'), VIEW_W / 2, y + h - 18, { align: 'center', color: UI.dim });
     }
-  }
-}
-
-export function exitFullscreen(): void {
-  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-}
-
-export function toggleFullscreen(): void {
-  try {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
-  } catch {
-    /* браузер не позволил */
   }
 }

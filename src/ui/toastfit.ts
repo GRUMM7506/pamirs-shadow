@@ -1,4 +1,4 @@
-import { VIEW_W } from '../config';
+import { SAFE_W as VIEW_W } from '../config';
 import { textWidth, wrapText } from '../gfx/font';
 
 export interface ToastFit {

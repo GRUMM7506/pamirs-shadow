@@ -24,6 +24,8 @@ export interface Settings {
   ghost: boolean;
   /** На телефоне уходить в полный экран при касании. */
   fullscreen: boolean;
+  /** Кадр растёт под пропорции экрана (без чёрных полос); выключено — строго 16:9. */
+  fitView: boolean;
   /** Качество картинки: 0 авто, 1 низкое (1×), 2 среднее (2×), 3 высокое (до 4×). */
   quality: number;
 }
@@ -48,6 +50,7 @@ export function defaultSettings(): Settings {
     speedrunTimer: false,
     ghost: true,
     fullscreen: true,
+    fitView: true,
     quality: 0,
   };
 }

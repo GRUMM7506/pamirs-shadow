@@ -1,5 +1,6 @@
 /** Хардкор: герой погиб, сохранение стёрто. Итог пути — и назад, к титульному экрану. */
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_W as VIEW_W } from '../config';
+import { fillFrame } from './viewframe';
 import { sound } from '../audio/sound';
 import { drawText } from '../gfx/font';
 import { completion, formatTime } from '../game/completion';
@@ -43,13 +44,13 @@ export class GameOver implements Scene {
   render(ctx: CanvasRenderingContext2D): void {
     const t = this.t;
     ctx.fillStyle = '#05020a';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    fillFrame(ctx);
     // тлеющий красный снизу и виньетка
     const g = ctx.createRadialGradient(VIEW_W / 2, 60, 10, VIEW_W / 2, 60, 260);
     g.addColorStop(0, `rgba(120,10,30,${0.35 * Math.max(0, 1 - t / 260) + 0.08})`);
     g.addColorStop(1, 'rgba(5,2,10,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    fillFrame(ctx);
     const a = Math.min(1, t / 60);
     // огонёк лампы гаснет, вверх уходит дымок
     const k = Math.max(0, 1 - t / 200);

@@ -17,12 +17,26 @@ export interface TapItem {
   twoStep?: boolean;
   /** Только выделить (вкладки). */
   noConfirm?: boolean;
+  /** Сдвиг опорного кадра, в котором нарисован пункт (ставит addTap). */
+  dx?: number;
+  dy?: number;
 }
 
 let cur: TapItem[] = [];
 let last: TapItem[] = [];
 
+let offX = 0;
+let offY = 0;
+
+/** Меню рисуются в опорном кадре со сдвигом: пункт запоминает сдвиг, касание пересчитывается в его координаты. */
+export function setTapOffset(x: number, y: number): void {
+  offX = x;
+  offY = y;
+}
+
 export function addTap(it: TapItem): void {
+  it.dx = offX;
+  it.dy = offY;
   cur.push(it);
 }
 
@@ -42,7 +56,11 @@ export function tapItems(): readonly TapItem[] {
 }
 
 export function hitTap(x: number, y: number): TapItem | undefined {
-  return last.find((i) => x >= i.x0 - 6 && x <= i.x1 + 6 && y >= i.y0 - 3 && y <= i.y1 + 3);
+  return last.find((i) => {
+    const lx = x - (i.dx ?? 0);
+    const ly = y - (i.dy ?? 0);
+    return lx >= i.x0 - 6 && lx <= i.x1 + 6 && ly >= i.y0 - 3 && ly <= i.y1 + 3;
+  });
 }
 
 /**
@@ -50,6 +68,7 @@ export function hitTap(x: number, y: number): TapItem | undefined {
  * Сдвиг выделения к пункту и подтверждение.
  */
 export function tapPlan(hit: TapItem, x: number): ('up' | 'down' | 'left' | 'right' | 'confirm')[] {
+  x -= hit.dx ?? 0;
   if (hit.sel && hit.valueX !== undefined && x > hit.valueX) return [x < hit.x1 - 35 ? 'left' : 'right'];
   const v = last.filter((i) => i.ax === hit.ax).sort((a, b) => a.ay - b.ay);
   const h = last.filter((i) => i.ay === hit.ay).sort((a, b) => a.ax - b.ax);

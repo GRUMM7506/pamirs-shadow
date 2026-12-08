@@ -2,7 +2,7 @@
  * Атмосфера комнаты: силуэты переднего плана вне фокуса (ближе камеры, чуть размыты),
  * косые лучи света и туман у пола. Всё запекается один раз на зону — в кадре только drawImage.
  */
-import { VIEW_H, VIEW_W } from '../config';
+import { FRAME, UI_H, VIEW_H, VIEW_W } from '../config';
 import { hash2, hashStr, Rng } from '../engine/rng';
 import { ZONES, type ZoneId } from '../world/zones';
 import { blurred, softNoise, stretched } from './backgrounds';
@@ -389,13 +389,13 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
   return soft;
 }
 
-const SHAFT_H = VIEW_H + 60;
+const SHAFT_H = UI_H + 60;
 const SHAFT_W = 110 + SHAFT_H * 0.36;
 
 function bakeShaft(color: string): HTMLCanvasElement {
   // косой луч: мягкие края, затухание вниз, внутри — несколько тонких струй
   const w = 110;
-  const h = VIEW_H + 60;
+  const h = UI_H + 60;
   const lean = h * 0.36;
   const k = bakeScale();
   const cv = makeCanvas((w + lean) * k, h * k);
@@ -496,7 +496,7 @@ function band(c: Ctx, img: HTMLCanvasElement, ox: number, y: number, skew: numbe
     return;
   }
   const S = HD.s;
-  if (!fgBuf || fgS !== S) {
+  if (!fgBuf || fgS !== S || fgBuf.width !== VIEW_W * S) {
     fgS = S;
     fgBuf = makeCanvas(VIEW_W * S, FH * S, true); // перерисовывается каждый кадр
     fgCtx = fgBuf.getContext('2d')!;
@@ -525,7 +525,7 @@ export function drawForeground(c: Ctx, a: Atmos, worldX: number, camY: number, f
   c.imageSmoothingEnabled = true;
   if (floorY > 0) {
     const sf = floorY - camY;
-    const yb = sf + (sf - VIEW_H * 0.8) * (FG_PAR - 1) - FH + 22;
+    const yb = sf + (sf - FRAME.oy - UI_H * 0.8) * (FG_PAR - 1) - FH + 22;
     if (yb < VIEW_H && yb + FH > 0) {
       // растения качаются: сдвиг верха при неподвижном основании
       const k = a.sway > 0 ? Math.sin(time * 0.021) * 0.035 * a.sway + Math.sin(time * 0.047 + 1) * 0.015 * a.sway : 0;

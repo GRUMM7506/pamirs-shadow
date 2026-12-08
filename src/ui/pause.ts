@@ -1,5 +1,5 @@
 /** Пауза: продолжить, карта, способности и амулеты, журнал, настройки, выход в меню. */
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText, textWidth, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { actionLabel, fillKeys } from '../engine/input';

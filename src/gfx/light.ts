@@ -281,9 +281,10 @@ export class LightLayer {
         this.ambient = `rgb(${Math.round(255 * k + r * dark)},${Math.round(255 * k + g * dark)},${Math.round(255 * k + b * dark)})`;
       }
       const LS = lightStep();
-      if (LS !== this.step) {
+      const sz = lightMapSize(LS);
+      // сменился шаг карты или размер кадра (окно растянули, телефон повернули)
+      if (LS !== this.step || this.canvas.width !== sz.w || this.canvas.height !== sz.h) {
         this.step = LS;
-        const sz = lightMapSize(LS);
         this.canvas = makeCanvas(sz.w, sz.h, true);
         this.ctx = this.canvas.getContext('2d')!;
       }

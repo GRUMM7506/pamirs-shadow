@@ -7,7 +7,7 @@ import { makeCanvas } from '../gfx/canvas';
 import { drawText, textWidth } from '../gfx/font';
 import { blurred } from '../gfx/backgrounds';
 import { drawGlow } from '../gfx/light';
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { ZONES, type ZoneId } from '../world/zones';
 
 const LOGO_TEXT = 'ТЕНЬ ПАМИРА';

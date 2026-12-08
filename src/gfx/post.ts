@@ -4,7 +4,7 @@
  * свечение считается в крошечном буфере (кадр ужат в 8–16 раз, яркость возведена в 4-ю
  * степень — остаются только огни) и одним drawImage растягивается обратно.
  */
-import { VIEW_H, VIEW_W } from '../config';
+import { FRAME, VIEW_H, VIEW_W } from '../config';
 import type { ZoneId } from '../world/zones';
 import { makeCanvas, mix } from './canvas';
 import { bakeScale, HD } from './hd';
@@ -48,6 +48,8 @@ class Post {
   private bctx = this.buf.getContext('2d')!;
   /** Масштаб, в котором запечены виньетки. */
   readonly scale: number;
+  /** Размер кадра, под который они запечены. */
+  readonly epoch = FRAME.epoch;
   constructor() {
     const k = (this.scale = bakeScale());
     this.hurtVig = makeCanvas(VIEW_W * k, VIEW_H * k);
@@ -179,6 +181,6 @@ class Post {
 
 let post: Post | null = null;
 export function getPost(): Post {
-  if (!post || post.scale !== bakeScale()) post = new Post();
+  if (!post || post.scale !== bakeScale() || post.epoch !== FRAME.epoch) post = new Post();
   return post;
 }

@@ -2,7 +2,8 @@
 import { addTap, beginTapFrame } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
 import { applyUpdate, BUILD, checkUpdate, justUpdated, updateReady, updateSupported } from './update';
-import { VIEW_H, VIEW_W } from '../config';
+import { FRAME, UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
+import { fillFrame, fillRow } from './viewframe';
 import { makeCanvas } from '../gfx/canvas';
 import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawBackground, getBackground } from '../gfx/backgrounds';
@@ -423,21 +424,24 @@ export class Title implements Scene {
     if (this.page === 'press' && this.t >= 20 && this.warmed !== 7) this.warmUp(ctx);
     const z = ZONE_ORDER[this.zoneI]!;
     const bg = getBackground(z);
+    // фон — на весь видимый кадр, остальное меню — в опорном
+    ctx.translate(-FRAME.ox, -FRAME.oy);
     drawBackground(ctx, bg, this.t * 0.6, 0, this.t);
+    ctx.translate(FRAME.ox, FRAME.oy);
     // плавная смена зон
     const ph = this.t % 600;
     if (ph < 30 || ph > 570) {
       ctx.fillStyle = '#07040d';
       ctx.globalAlpha = ph < 30 ? 1 - ph / 30 : (ph - 570) / 30;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      fillFrame(ctx);
       ctx.globalAlpha = 1;
     }
     // цвет: края темнее
     ctx.fillStyle = 'rgba(7,4,13,0.25)';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    fillFrame(ctx);
     ctx.globalAlpha = 0.85;
     ctx.fillStyle = vignette(ctx);
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    fillFrame(ctx);
     ctx.globalAlpha = 1;
     drawMotes(ctx, this.t);
 
@@ -510,7 +514,7 @@ export class Title implements Scene {
     fg.addColorStop(0, 'rgba(7,4,13,0)');
     fg.addColorStop(1, 'rgba(7,4,13,0.75)');
     ctx.fillStyle = fg;
-    ctx.fillRect(0, VIEW_H - 22, VIEW_W, 22);
+    fillRow(ctx, VIEW_H - 22, 22 + FRAME.oy);
     if (this.msgT > 0) {
       ctx.globalAlpha = Math.min(1, this.msgT / 20);
       const mw = textWidth(this.msg) + 24;

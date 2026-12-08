@@ -1,6 +1,7 @@
 /** Финал: рассвет над Памиром, текст концовки, титры, итоги. Две версии — обычная и истинная. */
 import { markCleared } from '../game/difficulty';
-import { VIEW_H, VIEW_W } from '../config';
+import { FRAME, UI_H as VIEW_H, UI_W as VIEW_W, VIEW_MAX_W, VIEW_W as FULL_W } from '../config';
+import { fillFrame, fillRow } from './viewframe';
 import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawGlow } from '../gfx/light';
 import { UI } from './frame';
@@ -100,6 +101,9 @@ export class Ending implements Scene {
     void import('../game/entities/npcs').then((m) => m.registerCast());
     this.text = [...(this.isTrue ? TRUE : PLAIN), ...epilogue(save)].map((l) => wrapText(l, 360));
     for (let i = 0; i < 90; i++) this.stars.push({ x: Math.random() * VIEW_W, y: Math.random() * 150, s: Math.random() });
+    // звёзды для полей широкого кадра (слева и справа от опорного)
+    const side = (VIEW_MAX_W - VIEW_W) / 2;
+    for (let i = 0; i < 30; i++) this.stars.push({ x: i % 2 ? -Math.random() * side : VIEW_W + Math.random() * side, y: Math.random() * 150, s: Math.random() });
     if (!save.flags['ending:' + save.ending]) save.flags['ending:' + save.ending] = 1;
     save.flags.cleared = 1;
     // прохождение помнит устройство, а не слот: хардкор остаётся открытым, даже если слот сотрут
@@ -139,7 +143,7 @@ export class Ending implements Scene {
     sky.addColorStop(0.8, mix('#1a1030', this.isTrue ? '#ff9a7a' : '#a85a6a', dawn));
     sky.addColorStop(1, mix('#1a1030', this.isTrue ? '#ffd08a' : '#c87a6a', dawn));
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    fillFrame(ctx);
     // звёзды гаснут с рассветом; изредка падает одна
     for (const s of this.stars) {
       const tw = 0.5 + 0.5 * Math.sin(t * 0.05 + s.s * 10);
@@ -201,18 +205,18 @@ export class Ending implements Scene {
     mist.addColorStop(0.6, 'rgba(255,190,200,0.35)');
     mist.addColorStop(1, 'rgba(255,190,200,0)');
     ctx.fillStyle = mist;
-    ctx.fillRect(0, 160, VIEW_W, 40);
+    fillRow(ctx, 160, 40);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     mountains(ctx, 196, 46, mix('#120a20', this.isTrue ? '#4a2a4a' : '#3a2030', dawn), 7, t * 0.05, null);
     ctx.fillStyle = mix('#07040d', '#1a0e1a', dawn);
-    ctx.fillRect(0, 232, VIEW_W, VIEW_H - 232);
+    fillRow(ctx, 232, VIEW_H - 232 + FRAME.oy);
     // птицы на рассвете
     if (dawn > 0.35) {
       ctx.fillStyle = mix('#07040d', '#3a1a30', dawn);
       ctx.globalAlpha = Math.min(1, (dawn - 0.35) * 4);
       for (let i = 0; i < 5; i++) {
-        const bx = ((t * (0.25 + i * 0.03) + i * 90) % (VIEW_W + 60)) - 30;
+        const bx = ((t * (0.25 + i * 0.03) + i * 90) % (FULL_W + 60)) - 30 - FRAME.ox;
         const by = 92 + i * 7 + Math.sin(t * 0.02 + i) * 4;
         const flap = Math.floor(t / 10 + i) % 2;
         ctx.fillRect(Math.round(bx) - 2, Math.round(by) - flap, 2, 1);
@@ -264,8 +268,8 @@ export class Ending implements Scene {
     // кинорамка
     const bar = Math.round(18 * Math.min(1, t / 50));
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, VIEW_W, bar);
-    ctx.fillRect(0, VIEW_H - bar, VIEW_W, bar);
+    fillRow(ctx, -FRAME.oy, bar + FRAME.oy);
+    fillRow(ctx, VIEW_H - bar, bar + FRAME.oy);
 
     if (t < textEnd) {
       const i = Math.floor(t / this.per);
@@ -427,16 +431,20 @@ const NINE: [number, number][] = [
 function mountains(ctx: CanvasRenderingContext2D, base: number, amp: number, color: string, seed: number, off: number, rim: string | null): void {
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(0, VIEW_H);
+  // хребет идёт через весь видимый кадр, а не только через опорный
+  const x0 = -Math.ceil(FRAME.ox / 6) * 6;
+  const x1 = VIEW_W - x0;
+  const bottom = VIEW_H + FRAME.oy;
+  ctx.moveTo(x0, bottom);
   const ys: number[] = TMP;
   let k = 0;
-  for (let x = 0; x <= VIEW_W; x += 6) {
+  for (let x = x0; x <= x1; x += 6) {
     const xx = x + off;
     const y = base - Math.abs(Math.sin(xx * 0.011 + seed)) * amp - Math.sin(xx * 0.037 + seed * 2) * amp * 0.25;
     ys[k++] = y;
     ctx.lineTo(x, y);
   }
-  ctx.lineTo(VIEW_W, VIEW_H);
+  ctx.lineTo(x1, bottom);
   ctx.fill();
   if (!rim) return;
   // кромка гор подсвечена зарёй
@@ -445,8 +453,8 @@ function mountains(ctx: CanvasRenderingContext2D, base: number, amp: number, col
   ctx.globalAlpha = 0.6;
   ctx.beginPath();
   for (let i = 0; i < k; i++) {
-    if (i === 0) ctx.moveTo(0, ys[0]!);
-    else ctx.lineTo(i * 6, ys[i]!);
+    if (i === 0) ctx.moveTo(x0, ys[0]!);
+    else ctx.lineTo(x0 + i * 6, ys[i]!);
   }
   ctx.stroke();
   ctx.globalAlpha = 1;

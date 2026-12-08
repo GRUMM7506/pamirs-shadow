@@ -1,6 +1,6 @@
 /** «Бой со стражами»: все боссы подряд с полным набором способностей, таймер и рекорд. */
 import { offerBestGhost } from '../game/ghost';
-import { MOVE, TILE, VIEW_H, VIEW_W } from '../config';
+import { MOVE, TILE, UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { T } from '../engine/tilemap';
 import { drawText } from '../gfx/font';
 import { sound } from '../audio/sound';

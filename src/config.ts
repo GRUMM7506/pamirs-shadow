@@ -1,7 +1,58 @@
 // Глобальные константы игры. Все значения движения — в пикселях за кадр (60 Гц).
 
-export const VIEW_W = 480;
-export const VIEW_H = 270;
+/** Опорный кадр 16:9: под него свёрстаны меню и окна. Они всегда рисуются в нём, по центру экрана. */
+export const UI_W = 480;
+export const UI_H = 270;
+/** Предел, до которого кадр растёт под экран: 21:9 в ширину и 4:3 в высоту. */
+export const VIEW_MAX_W = 640;
+export const VIEW_MAX_H = 360;
+/**
+ * Видимый кадр в логических пикселях. На экране 16:9 это 480×270; на вытянутом телефоне кадр шире,
+ * на планшете — выше, чтобы не оставалось чёрных полос. Меняется только через setView().
+ */
+export let VIEW_W = UI_W;
+export let VIEW_H = UI_H;
+/**
+ * Кадр без вырезов экрана (чёлка, скруглённые углы, полоска жестов): в нём живут HUD и тач-кнопки.
+ * Его левый верхний угол — (FRAME.il, FRAME.it) видимого кадра. Без вырезов совпадает с видимым.
+ */
+export let SAFE_W = UI_W;
+export let SAFE_H = UI_H;
+/** Рамка: сдвиг опорного кадра внутри видимого, вырезы экрана (чёлка, скругления) и номер раскладки. */
+export const FRAME = {
+  /** Левый верхний угол опорного кадра 480×270 внутри видимого. */
+  ox: 0,
+  oy: 0,
+  /** Безопасные отступы от краёв видимого кадра (логические пиксели). */
+  il: 0,
+  it: 0,
+  ir: 0,
+  ib: 0,
+  /** Растёт при каждой смене размера кадра: по нему сбрасываются запечённые под кадр картинки. */
+  epoch: 0,
+};
+
+export function setView(w: number, h: number, il = 0, it = 0, ir = 0, ib = 0): void {
+  w = Math.max(UI_W, Math.min(VIEW_MAX_W, Math.round(w)));
+  h = Math.max(UI_H, Math.min(VIEW_MAX_H, Math.round(h)));
+  // вырез не съедает больше шестой части кадра с каждой стороны
+  il = Math.min(il, Math.floor(w / 6));
+  ir = Math.min(ir, Math.floor(w / 6));
+  it = Math.min(it, Math.floor(h / 6));
+  ib = Math.min(ib, Math.floor(h / 6));
+  FRAME.il = il;
+  FRAME.it = it;
+  FRAME.ir = ir;
+  FRAME.ib = ib;
+  SAFE_W = w - il - ir;
+  SAFE_H = h - it - ib;
+  if (w === VIEW_W && h === VIEW_H) return;
+  VIEW_W = w;
+  VIEW_H = h;
+  FRAME.ox = Math.floor((w - UI_W) / 2);
+  FRAME.oy = Math.floor((h - UI_H) / 2);
+  FRAME.epoch++;
+}
 export const TILE = 16;
 export const FPS = 60;
 export const DT = 1000 / FPS;

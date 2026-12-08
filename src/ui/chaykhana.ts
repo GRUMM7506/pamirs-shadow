@@ -1,5 +1,5 @@
 /** Меню чайханы: амулеты, дорога к другой чайхане, встать. */
-import { VIEW_W } from '../config';
+import { UI_W as VIEW_W } from '../config';
 import { drawText, textWidth } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';

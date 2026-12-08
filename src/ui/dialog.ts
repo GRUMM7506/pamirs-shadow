@@ -1,5 +1,6 @@
 /** Диалоги: окно с портретом, побуквенный вывод, «голос». */
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
+import { fillFrame } from './viewframe';
 import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawCached } from './textcache';
 import { sound } from '../audio/sound';
@@ -237,7 +238,7 @@ export function abilityModal(p: Play, a: Ability): Modal {
     render(ctx: CanvasRenderingContext2D, pl: Play): void {
       const k = Math.min(1, t / 20);
       ctx.fillStyle = `rgba(7,4,13,${0.62 * k})`;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      fillFrame(ctx);
       if (t < 8) return;
       const o = Math.min(1, (t - 8) / 14);
       const e = 1 - (1 - o) * (1 - o) * (1 - o);

@@ -1,6 +1,6 @@
 /** Лавка: амулеты и ячейки за монеты. У каждого торговца свой товар (SHOPS). */
 import { lastTap } from './taps';
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawGlow } from '../gfx/light';
 import { sound } from '../audio/sound';

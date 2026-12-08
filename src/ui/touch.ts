@@ -6,13 +6,14 @@
  * (стрелка, клинок, двойной шеврон, солнце, молния, сердце). Каждая кнопка печётся один раз
  * в разрешении экрана; нажатая — залита своим цветом, от неё расходится кольцо.
  */
-import { VIEW_H, VIEW_W } from '../config';
+import { FRAME, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { BIT, type Action } from '../engine/input';
 import type { Game } from '../game/game';
 import { drawText, textWidth } from '../gfx/font';
 import { makeCanvas } from '../gfx/canvas';
 import { HD } from '../gfx/hd';
 import { hitTap, tapItems, tapPlan } from './taps';
+import { toView } from './screen';
 import { reserve } from './layout';
 
 interface Btn {
@@ -295,8 +296,8 @@ export class TouchControls {
     for (let i = 0; i < ents.length; i++) {
       const e = ents[i]!;
       if (e.dead || !(e.enemy || e.talking !== undefined)) continue;
-      const x = e.x - cam.x;
-      const y = e.y - cam.y;
+      const x = e.x - cam.x - FRAME.il;
+      const y = e.y - cam.y - FRAME.it;
       const nx = cx < x ? x : cx > x + e.w ? x + e.w : cx;
       const ny = cy < y ? y : cy > y + e.h ? y + e.h : cy;
       if ((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy) < r * r) return true;
@@ -334,7 +335,7 @@ export class TouchControls {
     const has = (a: string): boolean => !sc.has || sc.has(a);
     const dash = !menu && (has('dash') || has('hook'));
     const light = !menu && has('light');
-    const key = `${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}`;
+    const key = `${VIEW_W}|${VIEW_H}|${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}`;
     if (key === this.cacheKey) return this.cache;
     this.cacheKey = key;
     const R = 19 * k;
@@ -369,17 +370,20 @@ export class TouchControls {
   attach(): void {
     const c = this.canvas;
     const pos = (e: PointerEvent): { x: number; y: number } => {
-      const r = c.getBoundingClientRect();
-      return { x: ((e.clientX - r.left) / r.width) * VIEW_W, y: ((e.clientY - r.top) / r.height) * VIEW_H };
+      // кнопки живут в кадре без вырезов экрана
+      const v = toView(e.clientX, e.clientY);
+      v.x -= FRAME.il;
+      v.y -= FRAME.it;
+      return v;
     };
     const down = (e: PointerEvent): void => {
       const p = pos(e);
       // меню: касание (или клик мышью) по пункту — перейти к нему и выбрать
-      const item = this.menuMode() ? hitTap(p.x, p.y) : undefined;
+      const item = this.menuMode() ? hitTap(p.x + FRAME.il, p.y + FRAME.it) : undefined;
       if (item) {
         e.preventDefault();
         const inp = this.game.input;
-        if (inp.queue.length === 0) for (const a of tapPlan(item, p.x)) inp.queue.push(BIT[a], 0);
+        if (inp.queue.length === 0) for (const a of tapPlan(item, p.x + FRAME.il)) inp.queue.push(BIT[a], 0);
         if (e.pointerType !== 'mouse') {
           this.active = true;
           inp.device = 'touch';
@@ -482,6 +486,7 @@ export class TouchControls {
     let a: number;
     const now = performance.now();
     ctx.save();
+    ctx.translate(FRAME.il, FRAME.it);
     ctx.imageSmoothingEnabled = true;
     const menu = this.menuMode();
     for (const b of this.buttons()) {

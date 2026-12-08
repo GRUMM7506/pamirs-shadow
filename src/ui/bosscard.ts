@@ -3,7 +3,7 @@
  * и карточка победы. Только читает состояние боя: ни логики, ни симуляционного RNG —
  * косметический шум берётся из хэша.
  */
-import { VIEW_H, VIEW_W } from '../config';
+import { FRAME, SAFE_H as VIEW_H, SAFE_W as VIEW_W, VIEW_W as FULL_W } from '../config';
 import { drawText, textWidth, type TextOpts } from '../gfx/font';
 import { drawGlow } from '../gfx/light';
 import { noise } from '../gfx/bossfx';
@@ -81,8 +81,9 @@ function drawIntro(ctx: CanvasRenderingContext2D, p: Play): void {
   const k = t < 20 ? ease(t / 20) : t > 130 ? clamp01((150 - t) / 20) : 1;
   const bar = Math.round(32 * k);
   ctx.fillStyle = '#05020a';
-  ctx.fillRect(0, 0, VIEW_W, bar);
-  ctx.fillRect(0, VIEW_H - bar, VIEW_W, bar);
+  // полосы — во весь экран, вместе с вырезами
+  ctx.fillRect(-FRAME.il, -FRAME.it, FULL_W, bar + FRAME.it);
+  ctx.fillRect(-FRAME.il, VIEW_H - bar, FULL_W, bar + FRAME.ib);
   // кромка шторок: линия цвета стража расходится от центра
   const edge = Math.round((VIEW_W / 2) * ease((t - 4) / 30));
   ctx.fillStyle = I.color;
@@ -103,9 +104,9 @@ function drawIntro(ctx: CanvasRenderingContext2D, p: Play): void {
   if (t < 30) {
     ctx.globalAlpha = (1 - (t - 12) / 18) * 0.8;
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, B - 54, VIEW_W, 1);
+    ctx.fillRect(-FRAME.il, B - 54, FULL_W, 1);
     ctx.fillStyle = I.color;
-    ctx.fillRect(0, B - 55, VIEW_W, 3);
+    ctx.fillRect(-FRAME.il, B - 55, FULL_W, 3);
   }
   // штрих под именем: бежит слева, на голове — искра
   const sw = ease((t - 12) / 24);

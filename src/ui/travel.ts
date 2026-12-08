@@ -1,5 +1,5 @@
 /** Тропа чайханщиков: быстрый путь между чайханами, где герой уже бывал. */
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';

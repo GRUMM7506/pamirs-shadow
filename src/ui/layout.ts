@@ -9,7 +9,7 @@
  * Каждый кадр HUD заносит свои прямоугольники в «занятые зоны»; подписи в мире и плавающие карточки
  * ищут ближайшее свободное место. Пул прямоугольников заведён заранее — в кадре ничего не создаётся.
  */
-import { VIEW_H, VIEW_W } from '../config';
+import { SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 
 export interface Box {
   x: number;

@@ -1,5 +1,6 @@
 /** Достижения: общие для всех слотов, проверяются раз в секунду и по событиям. */
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
+import { fillFrame } from './viewframe';
 import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
@@ -129,7 +130,7 @@ export class AchievementsScene implements Scene {
     bg.addColorStop(0, '#120a26');
     bg.addColorStop(1, '#07040d');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    fillFrame(ctx);
     drawMotes(ctx, this.t, 0.6);
     drawPanel(ctx, 10, 14, VIEW_W - 20, VIEW_H - 22, { title: 'Достижения' });
     // сколько открыто

@@ -5,7 +5,7 @@
  * перспектива). Поверх слоёв — живые детали (`bgfx.ts`): птицы, водопады, сияние, машины,
  * реклама, дым. Всё тяжёлое запекается один раз на зону, в кадре — drawImage и короткие контуры.
  */
-import { VIEW_H, VIEW_W } from '../config';
+import { FRAME, UI_H, VIEW_H, VIEW_W } from '../config';
 import { hash2, noise2, Rng } from '../engine/rng';
 import type { ZoneId } from '../world/zones';
 import {
@@ -87,6 +87,9 @@ export interface Background {
   fx: FxDraw[][];
   /** Масштаб, в котором запечены слои. */
   k: number;
+  /** Размер кадра, под который запечено небо, и как перепечь его под новый. */
+  epoch: number;
+  resky: (() => { canvas: HTMLCanvasElement; stars: Float32Array }) | null;
   /** Притушить фон под игровым слоем: цвет и сила (яркий неон не должен спорить с героем и врагами). */
   dim: [string, number];
 }
@@ -210,7 +213,11 @@ interface SkyOpts {
   bands?: { color: string; y: number; h: number; a: number; seed: number };
 }
 
+/** Чем запечено последнее небо: по этим данным оно перепекается, когда меняется размер кадра. */
+let lastSky: { o: SkyOpts; seed: number } | null = null;
+
 function bakeSky(o: SkyOpts, seed: number): { canvas: HTMLCanvasElement; stars: Float32Array } {
+  lastSky = { o, seed };
   const BAKE = bakeScale();
   const c = makeCanvas(VIEW_W * BAKE, VIEW_H * BAKE);
   const ctx = c.getContext('2d')!;
@@ -1272,7 +1279,7 @@ interface Cave {
 }
 
 function caveLayer(seed: number, scale: number, top: string, bottom: string, crystals: string[], amp: number, ceil: boolean, giants = 0, worms = 0): Cave {
-  const h = VIEW_H + 60;
+  const h = UI_H + 60;
   const [c, ctx] = layerCanvas(h, scale);
   const rng = new Rng(seed);
   const emit = makeCanvas(c.width, c.height);
@@ -1977,7 +1984,9 @@ function build(zid: ZoneId): Background {
       starColor = '#ffd8c8';
     }
   }
-  return { sky: sky.canvas, layers, mist, clouds, cloudY, cloudAlpha, stars: sky.stars, starColor, blinks, fx, k: BAKE, dim: DIM[zid] ?? ['#000000', 0] };
+  const made = lastSky;
+  const resky = made ? () => bakeSky(made.o, made.seed) : null;
+  return { sky: sky.canvas, layers, mist, clouds, cloudY, cloudAlpha, stars: sky.stars, starColor, blinks, fx, k: BAKE, epoch: FRAME.epoch, resky, dim: DIM[zid] ?? ['#000000', 0] };
 }
 
 export function getBackground(zid: ZoneId): Background {
@@ -2000,6 +2009,15 @@ export function getBackground(zid: ZoneId): Background {
  * inPlay — фон под игрой: он чуть притушен, чтобы герой и враги читались (в меню — во всю силу).
  */
 export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: number, time: number, inPlay = false): void {
+  if (bg.epoch !== FRAME.epoch) {
+    // кадр стал другого размера (окно, поворот телефона): небо перепекается, слои гор остаются
+    bg.epoch = FRAME.epoch;
+    const s = bg.resky?.();
+    if (s) {
+      bg.sky = s.canvas;
+      bg.stars = s.stars;
+    }
+  }
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(bg.sky, 0, 0, VIEW_W, VIEW_H);
   // мерцание крупных звёзд
@@ -2024,6 +2042,10 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
     }
     ctx.globalAlpha = 1;
   }
+  // слои свёрстаны под высоту 270: в высоком кадре они стоят напротив комнаты, сверху добавляется небо
+  const oy = FRAME.oy;
+  ctx.save();
+  ctx.translate(0, oy);
   if (bg.clouds) {
     ctx.globalAlpha = bg.cloudAlpha;
     wrapImg(ctx, bg.clouds, camX * 0.015 + time * 0.02, bg.cloudY + camUp * 0.015, 720, 56);
@@ -2039,9 +2061,9 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
     const h = l.canvas.height / l.scale;
     const ox = (((camX * l.fx) % LW) + LW) % LW;
     wrapImg(ctx, l.canvas, camX * l.fx, y, LW, h);
-    if (l.fill && y + h < VIEW_H) {
+    if (l.fill && y + h < VIEW_H - oy) {
       ctx.fillStyle = l.fill;
-      ctx.fillRect(0, y + h - 0.5, VIEW_W, VIEW_H - y - h + 1);
+      ctx.fillRect(0, y + h - 0.5, VIEW_W, VIEW_H - oy - y - h + 1);
     }
     // огоньки на мачтах и в бойницах
     for (const b of bg.blinks) {
@@ -2068,6 +2090,7 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
       ctx.globalAlpha = 1;
     }
   }
+  ctx.restore();
   if (inPlay && bg.dim[1] > 0) {
     ctx.globalAlpha = bg.dim[1];
     ctx.fillStyle = bg.dim[0];

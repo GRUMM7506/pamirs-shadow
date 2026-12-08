@@ -1,5 +1,6 @@
 /** NPC, фрески и торговец. Фигурки и портреты собираются кодом из описаний в lore.ts. */
-import { TILE, VIEW_H, VIEW_W } from '../../config';
+import { TILE, UI_H as VIEW_H, UI_W as VIEW_W } from '../../config';
+import { fillFrame } from '../../ui/viewframe';
 import { frescoCanvas } from '../../gfx/frescoes';
 import { stallArt, STALL_CX, STALL_FY } from '../../gfx/stalls';
 import { frameIndex, NPC_CX, NPC_FY, NPC_H, NPC_W, npcSprite } from '../../gfx/npcsprites';
@@ -363,7 +364,7 @@ export class FrescoModal implements Modal {
   render(ctx: CanvasRenderingContext2D, p: Play): void {
     const k = Math.min(1, this.t / 20);
     ctx.fillStyle = `rgba(7,4,13,${0.75 * k})`;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    fillFrame(ctx);
     if (this.t < 8) return;
     const w = 300;
     const h = 196 + this.lines.length * 11;

@@ -7,6 +7,7 @@ import type { Play } from '../game/play';
 import { drawCached } from './textcache';
 import { textWidth } from '../gfx/font';
 import { place, reserve } from './layout';
+import { FRAME } from '../config';
 import { hudFrame, hudLayout } from './hud';
 
 interface Track {
@@ -89,6 +90,9 @@ export function promptLabel(p: Play, cx: number, y: number, text: string, key: s
   if (alpha < 0.03) return;
   p.label((c) => {
     hudLayout(p);
+    // подписи рисуются в кадре HUD (без вырезов экрана)
+    cx -= FRAME.il;
+    y -= FRAME.it;
     const kw = key ? Math.max(9, textWidth(key) + 4) + 3 : 0;
     const w = textWidth(text) + kw + 8;
     const h = 13;
@@ -111,6 +115,9 @@ export function promptLabel(p: Play, cx: number, y: number, text: string, key: s
 export function markLabel(p: Play, cx: number, y: number, glyph: string, color: string): void {
   p.label((c) => {
     hudLayout(p);
+    // подписи рисуются в кадре HUD (без вырезов экрана)
+    cx -= FRAME.il;
+    y -= FRAME.it;
     const w = Math.max(11, textWidth(glyph) + 6);
     const h = 12;
     const pos = place(cx - w / 2, y - 1, w, h + 3);
@@ -133,6 +140,9 @@ export function signLabel(p: Play, cx: number, bottom: number, lines: readonly s
   if (alpha < 0.05) return;
   p.label((c) => {
     hudLayout(p);
+    // подписи рисуются в кадре HUD (без вырезов экрана)
+    cx -= FRAME.il;
+    bottom -= FRAME.it;
     const h = lines.length * 11 + 6;
     const pos = place(cx - w / 2, bottom - h, w, h + 3);
     const moved = pos.moved;

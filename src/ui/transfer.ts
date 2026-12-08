@@ -2,7 +2,8 @@
  * Экран «Перенос прогресса»: отдать всё, что помнит это устройство, ссылкой, кодом или файлом —
  * и принять то же самое на другом. Перед приёмом показываем, что придёт и что здесь заменится.
  */
-import { VIEW_W } from '../config';
+import { FRAME, UI_W as VIEW_W } from '../config';
+import { viewBoxStyle } from './screen';
 import { drawText, textWidth } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Game } from '../game/game';
@@ -167,16 +168,16 @@ class CodeField {
   }
   /** Держать поле на своём месте в кадре, как бы ни растянули окно. */
   place(): void {
-    const r = this.canvas.getBoundingClientRect();
-    const k = r.width / VIEW_W;
-    const box = `${Math.round(r.left + FIELD.x * k)}|${Math.round(r.top + FIELD.y * k)}|${Math.round(FIELD.w * k)}|${Math.round(FIELD.h * k)}`;
+    const b = viewBoxStyle(FIELD.x + FRAME.ox, FIELD.y + FRAME.oy, FIELD.w, FIELD.h);
+    const box = `${b.left}|${b.top}|${b.width}|${b.height}|${b.rot ? 1 : 0}`;
     if (box === this.box) return;
     this.box = box;
-    const [l, tp, w, h] = box.split('|');
+    const [l, tp, w, h, rot] = box.split('|');
     this.el.style.left = `${l}px`;
     this.el.style.top = `${tp}px`;
     this.el.style.width = `${w}px`;
     this.el.style.height = `${h}px`;
+    this.el.style.transform = rot === '1' ? 'rotate(90deg)' : '';
   }
   remove(): void {
     this.el.remove();

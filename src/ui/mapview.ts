@@ -3,7 +3,8 @@
  * подписи зон, значки (чайхана, страж, лавка, фреска, святилище, тайник, монеты), пульсирующий герой.
  * Выбор — приблизить/отдалить, стрелки — плавно двигать приближенную карту. Легенда — внизу.
  */
-import { VIEW_H, VIEW_W } from '../config';
+import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
+import { fillFrame } from './viewframe';
 import { drawText, textWidth } from '../gfx/font';
 import { makeCanvas } from '../gfx/canvas';
 import { drawGlow } from '../gfx/light';
@@ -459,6 +460,9 @@ export class MapView implements Modal {
     if (Math.abs(this.goal.z - this.cam.z) < 0.002) this.cam.z = this.goal.z;
   }
   render(ctx: CanvasRenderingContext2D, p: Play): void {
+    // за калькой — тёмное поле во весь экран (в широком кадре игра и HUD не просвечивают по бокам)
+    ctx.fillStyle = '#07040f';
+    fillFrame(ctx);
     ctx.drawImage(mapPaper(), 0, 0);
     drawPanel(ctx, 6, 12, VIEW_W - 12, VIEW_H - 18, { title: t('Карта'), flat: true, style: 'royal' });
     // калька внутри рамки

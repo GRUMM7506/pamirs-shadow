@@ -6,7 +6,7 @@
  * достижение стоят в одной верхней полосе друг под другом. Анимации идут по игровому времени
  * (`p.time`): на экране 120 Гц они не ускоряются, а на снимках с остановленным циклом — предсказуемы.
  */
-import { VIEW_H, VIEW_W } from '../config';
+import { FRAME, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { charWidth, drawText, textWidth } from '../gfx/font';
 import { fitToast, type ToastFit } from './toastfit';
 import type { Play } from '../game/play';
@@ -220,8 +220,9 @@ const quiet = { k: 1, last: 0 };
 
 function heroBox(p: Play): void {
   const pl = p.player;
-  L.hx = Math.round(pl.x - p.cam.x) - 6;
-  L.hy = Math.round(pl.y - p.cam.y) - 12;
+  // HUD живёт в кадре без вырезов экрана: герой пересчитывается в его координаты
+  L.hx = Math.round(pl.x - p.cam.x) - 6 - FRAME.il;
+  L.hy = Math.round(pl.y - p.cam.y) - 12 - FRAME.it;
   L.hw = pl.body.w + 12;
   L.hh = pl.body.h + 16;
 }
@@ -267,9 +268,13 @@ export function hudLayout(p: Play): void {
   if (L.timerOn) reserve(L.timerX - 64, L.timerY - 1, 66, 12);
   if (L.touch) reserveTouch();
   // счётчик FPS: на таче внизу справа кнопки — он уходит вниз по центру
-  fpsSpot.x = L.touch ? VIEW_W / 2 : VIEW_W - 4;
+  const fpsX = L.touch ? VIEW_W / 2 : VIEW_W - 4;
+  const fpsY = VIEW_H - 12;
+  // счётчик рисует Game в координатах всего кадра
+  fpsSpot.x = fpsX + FRAME.il;
+  fpsSpot.y = fpsY + FRAME.it;
   fpsSpot.align = L.touch ? 'center' : 'right';
-  if (st.showFps) reserve(fpsSpot.x - (L.touch ? 45 : 90), fpsSpot.y - 1, 90, 12);
+  if (st.showFps) reserve(fpsX - (L.touch ? 45 : 90), fpsY - 1, 90, 12);
 
   // полоса стража: на таче — наверху, внизу её закрыли бы кнопки
   const boss = p.bossActive as unknown as BossLike | null;
@@ -432,6 +437,14 @@ function track(p: Play): void {
 // ───────────── рисование ─────────────
 
 export function drawHud(ctx: CanvasRenderingContext2D, p: Play): void {
+  // HUD — в кадре без вырезов экрана (чёлка, скруглённые углы)
+  ctx.save();
+  ctx.translate(FRAME.il, FRAME.it);
+  drawHudSafe(ctx, p);
+  ctx.restore();
+}
+
+function drawHudSafe(ctx: CanvasRenderingContext2D, p: Play): void {
   hudLayout(p);
   fresh = false;
   // под диалогом HUD тихо уходит, после — возвращается
