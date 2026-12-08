@@ -6,6 +6,7 @@ import { actionLabel, fillKeys } from '../engine/input';
 import type { Play } from '../game/play';
 import { ABILITIES } from '../game/player';
 import { ABILITY_INFO } from '../game/entities/items';
+import { BOSS_NAMES } from '../story/bosses';
 import { AMULETS, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
 import { BOSS_IDS, completion, formatTime, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
@@ -25,18 +26,6 @@ import { ZONES, type ZoneId } from '../world/zones';
 import { frescoArt, FrescoModal, registerCast } from '../game/entities/npcs';
 
 type Page = 'main' | 'gear' | 'journal' | 'settings' | 'quit';
-const BOSS_NAMES: Record<string, string> = {
-  serpent: 'Аждаҳо из вывесок',
-  dev: 'Дев моста',
-  nahang: 'Наҳанг',
-  bronze: 'Бронзовый страж',
-  dark: 'Сердце тьмы',
-  leopard: 'Дух барса',
-  shadow: 'Тень Памира',
-  boar: 'Секач',
-  albasty: 'Албасты',
-  khurshed: 'Чабан Хуршед',
-};
 
 export class PauseMenu implements Modal {
   done = false;

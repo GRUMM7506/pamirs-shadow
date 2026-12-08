@@ -15,6 +15,7 @@ import { applyQuestGift, ITEM_NAMES, questById, questTalk } from '../quests';
 import { prompt } from './items';
 import { markLabel } from '../../ui/labels';
 import { SHOPS } from '../amulets';
+import { test } from '../../story/cond';
 import { drawFrame, UI } from '../../ui/frame';
 import type { Modal } from '../../ui/modal';
 
@@ -37,7 +38,7 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   // поручения — вперёд: с ними пришли по делу
   const q = questTalk(s, id);
   if (q) return { lines: q.lines, gift: q.gift, key: 'talk:' + q.id };
-  const ok = d.talks.filter((t) => t.when(s));
+  const ok = d.talks.filter((t) => test(t.when, s));
   const fresh = ok.find((t) => !s.flags['talk:' + t.id]);
   if (fresh) return { lines: fresh.lines, gift: fresh.gift, key: 'talk:' + fresh.id };
   const n = (s.flags['idle:' + id] ?? 0) + 1;
@@ -205,7 +206,7 @@ export class Npc extends Entity {
     if (this.t % 15 === 0)
       this.news = questTalk(p.save, this.id)
         ? 2
-        : this.d.talks.some((t) => t.when(p.save) && !p.save.flags['talk:' + t.id])
+        : this.d.talks.some((t) => test(t.when, p.save) && !p.save.flags['talk:' + t.id])
           ? 1
           : 0;
   }

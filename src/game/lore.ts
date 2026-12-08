@@ -1,5 +1,6 @@
 /** Лор: персонажи, их реплики по прогрессу, фрески. Только данные и выбор реплик. */
 import type { FaceDef } from '../gfx/portraits';
+import { registerCounter } from '../story/cond';
 import type { SaveData } from './save';
 
 export type Talk = [who: string, text: string][];
@@ -10,7 +11,7 @@ export interface NpcDef {
   pitch: number;
   face: FaceDef;
   /** Наборы реплик: берётся первый подходящий ещё не прочитанный, иначе — последний подходящий. */
-  talks: { id: string; when: (s: SaveData) => boolean; lines: Talk; gift?: Gift }[];
+  talks: { id: string; when: string; lines: Talk; gift?: Gift }[];
   /** Короткие повторные фразы. */
   idle: string[];
   /** Подарок при повторном разговоре (Бибигул кормит каждый раз). */
@@ -65,15 +66,13 @@ export const LAMB_IDS = ['trail', 'pasture', 'orchard', 'salt', 'fold'] as const
 export function lambCount(s: SaveData): number {
   return LAMB_IDS.filter((l) => s.flags['lamb:' + l]).length;
 }
-const sang = (s: SaveData, id: string): boolean => !!s.flags['song:' + id];
-const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
 const sixAsleep = (s: SaveData): boolean => ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard'].every((b) => !!s.flags['boss:' + b]);
-const secrets = (s: SaveData): number => s.collected.filter((k) => k.startsWith('secret:')).length;
 
-const bosses = (s: SaveData): number => s.bosses.length;
 const has = (s: SaveData, a: string): boolean => (s.abilities as string[]).includes(a);
 const beat = (s: SaveData, b: string): boolean => !!s.flags['boss:' + b];
-const always = (): boolean => true;
+// счётчики для условий реплик (язык условий — `story/cond.ts`)
+registerCounter('six', 'шестеро стражей уснули', (s) => (sixAsleep(s) ? 1 : 0));
+registerCounter('lambs', 'найдено ягнят', lambCount);
 
 export const NPCS: Record<string, NpcDef> = {
   rafik: {
@@ -84,7 +83,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'r1',
-        when: (s) => !has(s, 'dash'),
+        when: '!has:dash',
         lines: [
           ['rafik', 'О, коллега! Ты тоже с посылкой на Памир?'],
           ['hero', 'Я с лампой. Нашёл на крыше.'],
@@ -94,7 +93,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'r2',
-        when: (s) => has(s, 'dash') && !beat(s, 'dev'),
+        when: 'has:dash & !boss:dev',
         lines: [
           ['rafik', 'Я опять тут! Срезал через ущелье. Ну, как срезал — упал.'],
           ['rafik', 'На мосту сидит что-то огромное и каменное. Я туда не пойду. Ты иди.'],
@@ -102,7 +101,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'r3',
-        when: (s) => beat(s, 'dev') && !beat(s, 'nahang'),
+        when: 'boss:dev & !boss:nahang',
         lines: [
           ['rafik', 'Озеро! Рыба! Ни одного клиента!'],
           ['rafik', 'Местные шепчутся про большую рыбу в глубине. Я сделаю вид, что не слышал.'],
@@ -112,7 +111,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'r4',
-        when: (s) => beat(s, 'nahang') && !beat(s, 'dark'),
+        when: 'boss:nahang & !boss:dark',
         lines: [
           ['rafik', 'Тсс. Тут в пещерах кто-то дышит. Большой и тёмный.'],
           ['rafik', 'Держи лампу ближе. И меня тоже, если можно.'],
@@ -120,7 +119,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'r5',
-        when: (s) => beat(s, 'dark'),
+        when: 'boss:dark',
         lines: [
           ['rafik', 'Нашёл! Посылку! Она всё это время была у меня в рюкзаке.'],
           ['rafik', 'Адресат: «Хранителю вершины». Это, наверное, тебе. На, тут монеты на доставку.'],
@@ -131,7 +130,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'r6',
-        when: (s) => sixAsleep(s),
+        when: 'six',
         lines: [
           ['rafik', 'Доставка! Чай, лепёшки от Бибигул и... шапки нет. Шапку съела овца. Я всё объясню.'],
           ['rafik', 'Зато я обошёл всех. Рыбак чинит пирс, Мадина на вершине, Вадим варит чай. Все спрашивали, дошёл ли ты.'],
@@ -152,7 +151,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'b1',
-        when: (s) => bosses(s) === 0,
+        when: 'bosses = 0',
         lines: [
           ['bobo', 'Садись, сынок. Чай горячий, город холодный.'],
           ['bobo', 'Лампу твою я знаю. Чароғ. Её зажигали согдийцы, когда горы ещё умели говорить.'],
@@ -162,7 +161,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'b_past',
-        when: (s) => sang(s, 'water') && !sixAsleep(s),
+        when: 'song:water & !six',
         lines: [
           ['hero', 'Чашма сказала, до меня лампу нёс ты.'],
           ['bobo', 'Родники болтливы.'],
@@ -173,7 +172,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'b_gate',
-        when: (s) => sixAsleep(s) && !beat(s, 'shadow'),
+        when: 'six & !boss:shadow',
         lines: [
           ['guard', 'Сафар. Ты опоздал на сорок лет.'],
           ['bobo', 'Чай остыл?'],
@@ -186,7 +185,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'b_after',
-        when: (s) => beat(s, 'shadow'),
+        when: 'boss:shadow',
         lines: [
           ['bobo', 'Хуршед ушёл спать. Я посижу тут вместо него.'],
           ['bobo', 'С чаем это не страшно. Заходи. Теперь моя очередь ждать гостей.'],
@@ -194,7 +193,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'b2',
-        when: (s) => bosses(s) >= 1 && bosses(s) < 4,
+        when: 'bosses >= 1 & bosses < 4',
         lines: [
           ['bobo', 'Слышал, ты уже кое-кого разбудил. И кое-кого уложил.'],
           ['bobo', 'На стенах в горах — фрески. Старые картинки, старая правда. Собирай их.'],
@@ -203,7 +202,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'b3',
-        when: (s) => bosses(s) >= 4,
+        when: 'bosses >= 4',
         lines: [
           ['bobo', 'Ты уже почти наверху. Я в твои годы дальше Зелёного базара не ходил.'],
           ['bobo', 'В Хисоре, говорят, сидит Тень. Это не враг, сынок. Это то, что остаётся, когда свет забыли.'],
@@ -221,7 +220,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'f1',
-        when: (s) => !beat(s, 'dev'),
+        when: '!boss:dev',
         lines: [
           ['baliqchi', 'Рыба сегодня не клюёт. Рыба сегодня думает.'],
           ['baliqchi', 'Наверху мост, на мосту Дев. Камень кидает — будто рыбу прикармливает.'],
@@ -230,7 +229,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'f2',
-        when: (s) => beat(s, 'dev'),
+        when: 'boss:dev',
         lines: [
           ['baliqchi', 'Дев ушёл — река поёт громче. Спасибо.'],
           ['baliqchi', 'Держи, тут кое-что на дорогу. Не рыба, не бойся.'],
@@ -240,7 +239,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'f3',
-        when: (s) => beat(s, 'nahang'),
+        when: 'boss:nahang',
         lines: [
           ['baliqchi', 'Узнал? Я с реки. Дева нет, Наҳанга нет — отговорки кончились. Пришлось приехать.'],
           ['baliqchi', 'Чиню пирс. Рыбаки вернутся — им будет куда причалить.'],
@@ -259,7 +258,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'c1',
-        when: always,
+        when: 'always',
         lines: [
           ['chashma', 'Я — родник. Я была здесь до дорог, до города и до этой лампы.'],
           ['chashma', 'Свет чароға — моя вода, только сухая. Дай-ка я её наполню.'],
@@ -270,7 +269,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'c2',
-        when: (s) => read(s, 'c1'),
+        when: 'talk:c1',
         lines: [
           ['hero', 'Родник, а чья это лампа?'],
           ['chashma', 'До тебя её нёс Сафар. Дошёл до ворот Хисора — и повернул. Теперь заваривает чай и делает вид, что так и надо.'],
@@ -292,7 +291,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'k1',
-        when: (s) => !beat(s, 'nahang'),
+        when: '!boss:nahang',
         lines: [
           ['kampir', 'Ой, худой какой. Курьеров вообще кормят?'],
           ['kampir', 'В глубине озера Наҳанг. Сети рвёт, лодки бодает. Мой дед его ещё мальком помнил.'],
@@ -301,7 +300,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'k2',
-        when: (s) => beat(s, 'nahang'),
+        when: 'boss:nahang',
         lines: [
           ['kampir', 'Наҳанг ушёл! Дети снова купаются. Вот, держи лепёшку. И монетки.'],
           ['hero', 'Лепёшку я съем по дороге.'],
@@ -311,7 +310,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'k3',
-        when: (s) => read(s, 'k2'),
+        when: 'talk:k2',
         lines: [
           ['kampir', 'Сядь. Ешь. Не спорь.'],
           ['hero', 'Я не спорю.'],
@@ -333,7 +332,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'z1',
-        when: always,
+        when: 'always',
         lines: [
           ['bolo', 'Не наступи на карту! Ой. Уже.'],
           ['bolo', 'Я рисую эти горы десять лет. Горы каждый год чуть-чуть другие. Вредные.'],
@@ -343,7 +342,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'z2',
-        when: (s) => bosses(s) >= 4,
+        when: 'bosses >= 4',
         lines: [
           ['bolo', 'Ты был в пещерах и руинах? И вернулся? Рассказывай!'],
           ['bolo', 'Ладно, не рассказывай. Дай перерисую. Вот — руины, пещеры и Памир.'],
@@ -352,7 +351,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'z3',
-        when: (s) => secrets(s) >= 2,
+        when: 'secrets >= 2',
         lines: [
           ['bolo', 'Ты нашёл тайник? Два?! А я десять лет хожу мимо.'],
           ['bolo', 'Так. Я знаю, где стены звучат пусто, — просто боялась стучать. Отмечу на карте: зелёный вопросик — там что-то спрятано.'],
@@ -361,7 +360,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'z4',
-        when: (s) => beat(s, 'leopard'),
+        when: 'boss:leopard',
         lines: [
           ['bolo', 'Хисор. Последнее белое пятно на моей карте.'],
           ['bolo', 'Мадина дотащила меня до лагеря: отсюда крепость как на ладони. Держи, дорисовала.'],
@@ -380,7 +379,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 's1',
-        when: (s) => !beat(s, 'bronze'),
+        when: '!boss:bronze',
         lines: [
           ['sogdian', 'Покупатель! Тысячу лет ни одного покупателя.'],
           ['sogdian', 'Я торговал шёлком, а теперь торгую советами. Бесплатно — рынок упал.'],
@@ -389,7 +388,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 's2',
-        when: (s) => beat(s, 'bronze'),
+        when: 'boss:bronze',
         lines: [
           ['sogdian', 'Страж уснул? Пусть спит. Он охранял пустой зал триста лет. Устал.'],
           ['sogdian', 'Мы зажгли чароғ, чтобы горы нас слышали. А потом забыли, как его гасить. Отсюда и тени.'],
@@ -397,7 +396,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 's3',
-        when: (s) => read(s, 's2') || sang(s, 'water'),
+        when: 'talk:s2 | song:water',
         lines: [
           ['sogdian', 'Песня? Мастера ламп звали Вахшувар. Он был мне должен за шёлк.'],
           ['sogdian', 'Долг не отдал, зато пел. Одну строчку я запомнил — из жадности, думал продать:'],
@@ -408,7 +407,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 's4',
-        when: (s) => beat(s, 'dark'),
+        when: 'boss:dark',
         lines: [
           ['sogdian', 'Тени в горах редеют. Скоро и мне пора: я ведь тоже тень, только вежливая.'],
           ['sogdian', 'Досижу до твоей победы — и закрою лавку. Вот выручка за тысячу лет.'],
@@ -427,7 +426,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'v1',
-        when: (s) => !has(s, 'double'),
+        when: '!has:double',
         lines: [
           ['spelunker', 'Стой! Не свети в глаза. Я тут третью неделю, глаза привыкли к темноте.'],
           ['spelunker', 'Летучие мыши тут вежливые: кусают только по делу.'],
@@ -436,7 +435,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'v2',
-        when: always,
+        when: 'always',
         lines: [
           ['spelunker', 'Ниже, под сиянием, кто-то большой. Тёмное сердце пещер.'],
           ['spelunker', 'Оно прячется в темноте. Подсвети — и бей. Ну, ты понял. Я — нет, я туда не ходил.'],
@@ -444,7 +443,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'v3',
-        when: (s) => beat(s, 'dark'),
+        when: 'boss:dark',
         lines: [
           ['spelunker', 'Солнце! Я забыл, какое оно громкое.'],
           ['spelunker', 'Сердце внизу стихло — и я впервые за три недели услышал, как поёт капель. Честно, поёт:'],
@@ -464,7 +463,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'h1',
-        when: always,
+        when: 'always',
         lines: [
           ['chopon', 'Овцы ушли выше. Я за ними. Ты, видно, тоже.'],
           ['chopon', 'Ветер тут злой: дует в спину — летишь, дует в лицо — стоишь. Учитывай.'],
@@ -473,7 +472,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'h3',
-        when: (s) => read(s, 'h1'),
+        when: 'talk:h1',
         lines: [
           ['chopon', 'Ты поёшь? Нет? А я овцам пою. Они от этого жирнее.'],
           ['chopon', 'Дед учил: «Иди на ветер, если ночь длинна». Я думал — про пастбище. Теперь думаю — про тебя.'],
@@ -482,7 +481,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'h2',
-        when: (s) => beat(s, 'leopard'),
+        when: 'boss:leopard',
         lines: [
           ['chopon', 'Ирбис больше не ходит над кишлаком. Овцы спят спокойно.'],
           ['chopon', 'Он ведь не злой был. Тень в нём сидела. Ты её выгнал — он ушёл в снег.'],
@@ -501,7 +500,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'sf1',
-        when: always,
+        when: 'always',
         lines: [
           ['safar', 'Тише. Тут заповедник. Шуметь можно только кабанам.'],
           ['safar', 'Тигров в балке нет с пятидесятых. Имя осталось. Имя — оно живучее.'],
@@ -510,7 +509,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'sf2',
-        when: (s) => read(s, 'sf1') && !beat(s, 'albasty'),
+        when: 'talk:sf1 & !boss:albasty',
         lines: [
           ['safar', 'За старицей камыш выше крыши. Туда я не хожу и тебе не велю.'],
           ['safar', 'Бабка говорила: Албасты чешет космы у воды. Увидишь жёлтые волосы — не стой столбом.'],
@@ -519,7 +518,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'sf3',
-        when: (s) => beat(s, 'boar'),
+        when: 'boss:boar',
         lines: [
           ['safar', 'Секач ушёл с тропы? Видел: лежит в камышах, дуется.'],
           ['safar', 'Он не враг был. Просто тропа у нас одна, а характеров два.'],
@@ -527,7 +526,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'sf4',
-        when: (s) => beat(s, 'albasty'),
+        when: 'boss:albasty',
         lines: [
           ['safar', 'Ночью в камышах тихо. Первый раз за двадцать лет слышу, как река дышит.'],
           ['safar', 'Запишу в журнал: «Албасты — одна особь. Убыла». Начальство не поверит. И правильно.'],
@@ -545,7 +544,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'u1',
-        when: always,
+        when: 'always',
         lines: [
           ['umed', 'Ты кто? Сюда чужие не ходят. Сюда и свои не все доходят.'],
           ['umed', 'Я Умед. Пасу. То есть пас. Пять ягнят разбежались, пока я считал облака.'],
@@ -555,7 +554,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'u3',
-        when: (s) => lambCount(s) >= LAMB_IDS.length,
+        when: 'lambs >= 5',
         lines: [
           ['umed', 'Раз, два, три, четыре... пять! Все! Даже Кудряш, а он вообще-то вредный.'],
           ['umed', 'Держи. Мама велела отдать тому, кто поможет. Сказала: у кого сердце есть, тому второе не помешает.'],
@@ -564,7 +563,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'u2',
-        when: (s) => read(s, 'u1') && !beat(s, 'khurshed'),
+        when: 'talk:u1 & !boss:khurshed',
         lines: [
           ['umed', 'Дядя Хуршед в кошаре за садом. Он добрый. Но сначала дерётся, потом спрашивает.'],
           ['umed', 'Когда он катится — не стой. Когда лежит — не зевай.'],
@@ -573,7 +572,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'u4',
-        when: (s) => beat(s, 'khurshed'),
+        when: 'boss:khurshed',
         lines: [
           ['umed', 'Ты дядю Хуршеда усадил? Его даже тёща усадить не может!'],
           ['umed', 'Он теперь всем говорит, что поддался. Ты кивай.'],
@@ -590,8 +589,8 @@ export const NPCS: Record<string, NpcDef> = {
     face: { skin: '#c8946a', hair: '#1a1420', hat: 'tubeteika', hatColor: '#1a1420', hatColor2: '#f4ecd8', beard: 'mustache', beardColor: '#1a1420', cloth: '#2f7480', cloth2: '#e8c85a', smile: true },
     talks: [
       {
-        id: 'k1',
-        when: always,
+        id: 'kh1',
+        when: 'always',
         lines: [
           ['khurshed', 'Уф. Садись. Чай будешь? Вор бы не остался — значит, не вор.'],
           ['hero', 'Я не за барашками. Я с лампой.'],
@@ -600,16 +599,16 @@ export const NPCS: Record<string, NpcDef> = {
         ],
       },
       {
-        id: 'k2',
-        when: (s) => read(s, 'k1'),
+        id: 'kh2',
+        when: 'talk:kh1',
         lines: [
           ['khurshed', 'В закуте за камнем — сердце. Не моё, не пугайся. Нашёл на солончаке, берёг для честного человека.'],
           ['khurshed', 'Там же ягнёнок. Не крал: приблудился. Забери, Умед извёлся.'],
         ],
       },
       {
-        id: 'k3',
-        when: (s) => beat(s, 'shadow'),
+        id: 'kh3',
+        when: 'boss:shadow',
         lines: [
           ['khurshed', 'Говорят, тёзка мой в крепости наконец лёг спать. Давно пора.'],
           ['khurshed', 'Сорок лет на ногах — это ж никакого живота не нагуляешь.'],
@@ -626,7 +625,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'a1',
-        when: (s) => !has(s, 'hook'),
+        when: '!has:hook',
         lines: [
           ['alpinist', 'Я шла на вершину. Вершина не пускает. Обиделась, наверное.'],
           ['alpinist', 'Через пропасть видишь кольца? Без крюка туда не попасть. Святилище крюка — к востоку, за ветром.'],
@@ -634,7 +633,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'a2',
-        when: always,
+        when: 'always',
         lines: [
           ['alpinist', 'О, крюк! Теперь ты почти альпинист. Только без шапки.'],
           ['alpinist', 'Наверху Ирбис. Прыгает дальше, чем ты думаешь. Уходи вбок, а не назад.'],
@@ -642,7 +641,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'a3',
-        when: (s) => beat(s, 'leopard'),
+        when: 'boss:leopard',
         lines: [
           ['alpinist', 'Вершина пустила! Я поставила флажок. Он маленький, гора большая — но мы договорились.'],
           ['alpinist', 'Фарход говорит, отсюда видно Хисор. И что у ворот кто-то разводит костёр.'],
@@ -661,7 +660,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'o1',
-        when: (s) => s.frescoes.length < 9,
+        when: 'frescoes < 9',
         lines: [
           ['astronom', 'Тише, я считаю звёзды. Сбился. Начну снова.'],
           ['astronom', 'Согдийцы рисовали небо на стенах. Девять фресок — девять звёзд одной истории.'],
@@ -670,7 +669,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'o3',
-        when: (s) => read(s, 'o1') || s.frescoes.length >= 9,
+        when: 'talk:o1 | frescoes >= 9',
         lines: [
           ['astronom', 'Раз уж я всё равно сбился. Отец пел над телескопом:'],
           ['astronom', '«Считай не звёзды — рядом имена».'],
@@ -680,7 +679,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'o2',
-        when: (s) => s.frescoes.length >= 9,
+        when: 'frescoes >= 9',
         lines: [
           ['astronom', 'Все девять! Небо сошлось. Иди в Хисор — и не бей Тень сразу. Ну, бей, конечно. Но слушай.'],
         ],
@@ -697,7 +696,7 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [
       {
         id: 'g1',
-        when: always,
+        when: 'always',
         lines: [
           ['guard', 'Стой. Кто идёт? А, курьер с лампой. Проходи, тебя ждут. Не я.'],
           ['guard', 'Крепость стоит тысячу лет. Я — только триста. Молодой ещё.'],
@@ -706,7 +705,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'g2',
-        when: (s) => beat(s, 'shadow'),
+        when: 'boss:shadow',
         lines: [
           ['guard', 'Смена пришла. Триста лет ждал этих слов.'],
           ['guard', 'Устав разрешает чай после смены. Я проверил. Дважды.'],
@@ -806,3 +805,29 @@ export const FRESCO_IDS = Object.keys(FRESCOES);
 export function trueEnding(s: SaveData): boolean {
   return FRESCO_IDS.every((id) => s.frescoes.includes(id));
 }
+
+/**
+ * Тексты концовок. `plain` — обычная, `true` — истинная (все девять фресок),
+ * дальше эпилог: первая строка зависит от того, собрана ли песня (`song` / `noSong`), остальные общие.
+ */
+export const ENDING = {
+  plain: [
+    'Тень рассыпалась искрами, и горы вздохнули.',
+    'Чароғ светит ровно. Шесть стражей спят. Город внизу снова видит звёзды.',
+    'Но лампа всё ещё зовёт тени. Однажды кто-то снова поднимется сюда.',
+    'Может, ты. Может, Рафик. Скорее ты.',
+  ],
+  true: [
+    'Тень не рассыпалась. Она выпрямилась и стала старым хранителем в бронзе и шёлке.',
+    '«Ты назвал все девять звёзд», — сказал он. — «Песня вернулась. Можно больше не стеречь».',
+    'Курьер запел — не очень умело, но горы подхватили.',
+    'Свет перестал звать тени. Тени ушли домой. Рассвет над Памиром был розовый, как вывеска на рынке.',
+    'В посылке «Хранителю вершины» был чай. Хранитель выпил пиалу и сказал, что сорок лет выдержки пошли ему на пользу.',
+  ],
+  song: 'У ворот Хисора пели семеро: родник, пекарша, купец, спелеолог, пастух, астроном и чайханщик. Фальшивили все, кроме родника.',
+  noSong: 'У ворот ждал Сафар с чайником. Песню до конца так никто и не вспомнил: не хватило строчек. Их знают люди по дороге.',
+  epilogue: [
+    'Ҳамид дочинил пирс. Мадина оставила на вершине флажок. Зухра закрасила последнее белое пятно на карте. Вадим так и варит чай.',
+    'Бобо Сафар остался в крепости — стеречь, но уже не один: Рафик носит ему почту. Вовремя. Почти. Шапку от Бибигул так и не нашли.',
+  ],
+};

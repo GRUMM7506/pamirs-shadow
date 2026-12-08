@@ -270,6 +270,13 @@ export function installDev(game: Game): DevApi {
       else if (kind === 'fresco')
         void import('./game/entities/npcs').then((m) => import('./game/lore').then((l) => (p.modal = new m.FrescoModal(arg!, l.FRESCOES[arg!]!, true))));
       else if (kind === 'npc') void import('./game/entities/npcs').then((m) => new m.Npc(p, 0, 0, arg!).talk(p));
+      else if (kind === 'talk')
+        // конкретный разговор, каким бы ни было его условие (предпросмотр из редактора сюжета): ничего не отмечает и не дарит
+        void Promise.all([import('./game/entities/npcs'), import('./ui/dialog'), import('./story/catalog')]).then(async ([n, d, c]) => {
+          await n.registerCast();
+          const t = c.talkEntries().find((e) => e.id === arg);
+          if (t) p.modal = new d.DialogModal(t.def.lines.map(([who, text]) => ({ who, text })));
+        });
       else if (kind === 'travel') void import('./ui/travel').then((m) => (p.modal = new m.TravelView(p, () => (p.modal = null))));
       else if (kind === 'pause') p.openPause();
       else if (kind === 'map') p.openMap();
@@ -621,4 +628,7 @@ export function applyQuery(api: DevApi): void {
     const ty = q.get('ty');
     api.tp(room, tx ? Number(tx) : undefined, ty ? Number(ty) : undefined);
   }
+  // ?open=talk:r1 — сразу показать разговор, фреску, концовку (предпросмотр из редактора сюжета)
+  const open = q.get('open');
+  if (open) setTimeout(() => api.open(open), 700);
 }

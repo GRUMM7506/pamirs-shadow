@@ -91,7 +91,8 @@ export default defineConfig({
     __VERSION__: JSON.stringify(pkgVersion()),
     __COMMIT__: JSON.stringify(commit()),
   },
-  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 3000 },
+  // две страницы: сама игра и редактор сюжета
+  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 3000, rollupOptions: { input: { main: 'index.html', editor: 'editor.html' } } },
   server: { host: true, port: 5173 },
   preview: { host: true, port: 4173 },
 });

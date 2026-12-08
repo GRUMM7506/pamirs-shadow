@@ -12,32 +12,11 @@ import { drawLogo, drawOrnament, logoSize } from './titleart';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import type { SaveData } from '../game/save';
+import { ENDING } from '../game/lore';
 import { writeSlot } from '../game/save';
 import { completion, formatTime } from '../game/completion';
 
-const PLAIN = [
-  'Тень рассыпалась искрами, и горы вздохнули.',
-  'Чароғ светит ровно. Шесть стражей спят. Город внизу снова видит звёзды.',
-  'Но лампа всё ещё зовёт тени. Однажды кто-то снова поднимется сюда.',
-  'Может, ты. Может, Рафик. Скорее ты.',
-];
-const TRUE = [
-  'Тень не рассыпалась. Она выпрямилась и стала старым хранителем в бронзе и шёлке.',
-  '«Ты назвал все девять звёзд», — сказал он. — «Песня вернулась. Можно больше не стеречь».',
-  'Курьер запел — не очень умело, но горы подхватили.',
-  'Свет перестал звать тени. Тени ушли домой. Рассвет над Памиром был розовый, как вывеска на рынке.',
-  'В посылке «Хранителю вершины» был чай. Хранитель выпил пиалу и сказал, что сорок лет выдержки пошли ему на пользу.',
-];
-/** Эпилог: что стало с теми, кто шёл рядом. Зависит от того, собрана ли песня. */
-function epilogue(s: SaveData): string[] {
-  return [
-    s.flags['song:all']
-      ? 'У ворот Хисора пели семеро: родник, пекарша, купец, спелеолог, пастух, астроном и чайханщик. Фальшивили все, кроме родника.'
-      : 'У ворот ждал Сафар с чайником. Песню до конца так никто и не вспомнил: не хватило строчек. Их знают люди по дороге.',
-    'Ҳамид дочинил пирс. Мадина оставила на вершине флажок. Зухра закрасила последнее белое пятно на карте. Вадим так и варит чай.',
-    'Бобо Сафар остался в крепости — стеречь, но уже не один: Рафик носит ему почту. Вовремя. Почти. Шапку от Бибигул так и не нашли.',
-  ];
-}
+const epilogue = (s: SaveData): string[] => [s.flags['song:all'] ? ENDING.song : ENDING.noSong, ...ENDING.epilogue];
 /** Титры: заголовок и строка, или ряд портретов (id жителя и короткое имя), или стражи. */
 type Credit = { h: string; sub: string } | { h: string; cast: [string, string][] } | { h: string; guards: true };
 const CREDITS: Credit[] = [
@@ -99,7 +78,7 @@ export class Ending implements Scene {
     this.isTrue = save.ending === 'true';
     // портреты жителей для титров: в концовку могли прийти, не встретив никого в этой сессии
     void import('../game/entities/npcs').then((m) => m.registerCast());
-    this.text = [...(this.isTrue ? TRUE : PLAIN), ...epilogue(save)].map((l) => wrapText(l, 360));
+    this.text = [...(this.isTrue ? ENDING.true : ENDING.plain), ...epilogue(save)].map((l) => wrapText(l, 360));
     for (let i = 0; i < 90; i++) this.stars.push({ x: Math.random() * VIEW_W, y: Math.random() * 150, s: Math.random() });
     // звёзды для полей широкого кадра (слева и справа от опорного)
     const side = (VIEW_MAX_W - VIEW_W) / 2;

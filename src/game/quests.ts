@@ -4,12 +4,12 @@
  * `qk:hunt` (счётчик охоты), `qt:bread` (кадр, к которому лепёшки остынут).
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
+import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
 
 const flag = (s: SaveData, k: string): number => s.flags[k] ?? 0;
 const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
 const item = (s: SaveData, id: string): boolean => !!s.flags['qi:' + id];
-const active = (s: SaveData, id: string): boolean => flag(s, 'q:' + id) === 1;
 const finished = (s: SaveData, id: string): boolean => flag(s, 'q:' + id) === 2;
 
 // ─────────── Письма Рафика ───────────
@@ -217,12 +217,19 @@ export function questState(s: SaveData, q: QuestDef): QuestState {
 export function questsDone(s: SaveData): [number, number] {
   return [QUESTS.filter((q) => q.done(s)).length, QUESTS.length];
 }
+registerCounter('letters', 'доставлено писем', lettersDelivered);
+registerCounter('hunt', 'счёт охоты в балке', huntCount);
+registerCounter('flags', 'поставлено флажков', flagsPlanted);
+registerCounter('bread', 'кадров до остывания лепёшек', breadLeft);
+registerCounter('edge', 'найден край света', (s) => (edgeFound(s) ? 1 : 0));
+
 export const questById = (id: string): QuestDef | undefined => QUESTS.find((q) => q.id === id);
 
 // ─────────── Реплики поручений ───────────
 export interface QuestTalk {
   id: string;
-  when: (s: SaveData) => boolean;
+  /** Условие на языке `story/cond.ts`. */
+  when: string;
   lines: Talk;
   gift?: Gift;
   /** Можно услышать снова (Бибигул печёт новую партию). */
@@ -231,7 +238,7 @@ export interface QuestTalk {
 
 const letterTalk = (to: string, lines: Talk): QuestTalk => ({
   id: 'q_let_' + to,
-  when: (s) => item(s, letterItem(to)),
+  when: 'item:let_' + to,
   lines,
   gift: { coins: 25 },
 });
@@ -240,7 +247,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
   rafik: [
     {
       id: 'q_letters_done',
-      when: (s) => lettersDelivered(s) >= LETTERS.length && !finished(s, 'letters'),
+      when: 'letters >= 8 & !quest:letters=done',
       lines: [
         ['rafik', 'Все восемь?! Доставлены?! Ты за неделю сделал мою годовую норму.'],
         ['rafik', 'Начальство прислало премию. Мне. Но носил-то ты.'],
@@ -251,7 +258,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     },
     {
       id: 'q_letters',
-      when: (s) => read(s, 'r1') && !finished(s, 'letters'),
+      when: 'talk:r1 & !quest:letters=done',
       lines: [
         ['rafik', 'Слушай, коллега. Посылку я потерял одну. А писем — восемь.'],
         ['rafik', 'Сумка порвалась где-то между базаром и небом. Письма ветром разнесло по щелям. Ищи за стенами — там, где пусто звучит.'],
@@ -269,7 +276,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     ]),
     {
       id: 'q_bread',
-      when: (s) => read(s, 'k2') && flag(s, 'q:bread') === 0,
+      when: 'talk:k2 & quest:bread=none',
       lines: [
         ['kampir', 'Курьер, говоришь? Тогда вот тебе работа по специальности.'],
         ['kampir', 'На согдийском рынке сидит Нанай-вандак. Тысячу лет не ел горячего.'],
@@ -281,7 +288,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     {
       id: 'q_bread_again',
       repeat: true,
-      when: (s) => active(s, 'bread') && breadLeft(s) <= 0,
+      when: 'quest:bread=active & !bread',
       lines: [['kampir', 'Остыли? Так и знала. Держи свежие. И не стой — беги!']],
       gift: { timer: 'bread' },
     },
@@ -289,7 +296,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
   sogdian: [
     {
       id: 'q_bread_done',
-      when: (s) => active(s, 'bread') && breadLeft(s) > 0,
+      when: 'quest:bread=active & bread',
       lines: [
         ['hero', 'Доставка. Лепёшки от Бибигул. Горячие.'],
         ['sogdian', 'Горячие... Дай подержу. Тысячу лет руки мёрзли.'],
@@ -306,7 +313,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
   baliqchi: [
     {
       id: 'q_float_done',
-      when: (s) => item(s, 'float') && !finished(s, 'float'),
+      when: 'item:float & !quest:float=done',
       lines: [
         ['hero', 'Этот поплавок?'],
         ['baliqchi', 'Он! Красный, с зазубриной. Дед им сома на сорок кило брал. Или на четыре. Сом рос с каждым рассказом.'],
@@ -321,7 +328,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     ]),
     {
       id: 'q_float',
-      when: (s) => read(s, 'f1') && flag(s, 'q:float') === 0 && !item(s, 'float'),
+      when: 'talk:f1 & quest:float=none & !item:float',
       lines: [
         ['baliqchi', 'Беда. Щука утащила поплавок. Счастливый. Дедов.'],
         ['baliqchi', 'Щуки тут озёрные: наелась — и домой, в Камыши на Искандеркуле. На дно, под корягу.'],
@@ -333,7 +340,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
   safar: [
     {
       id: 'q_hunt_done',
-      when: (s) => active(s, 'hunt') && huntCount(s) >= HUNT_GOAL,
+      when: 'quest:hunt=active & hunt >= 12',
       lines: [
         ['safar', 'Двенадцать. Я считал. На рассвете олени пришли: семь голов и один телёнок.'],
         ['safar', 'Запишу в журнал: «Курьер. Одна особь. Полезен». Держи, это с кордона.'],
@@ -342,7 +349,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     },
     {
       id: 'q_hunt',
-      when: (s) => read(s, 'sf1') && flag(s, 'q:hunt') === 0,
+      when: 'talk:sf1 & quest:hunt=none',
       lines: [
         ['safar', 'Олени третью ночь не идут на водопой. Тени распугали.'],
         ['safar', 'Мне стрелять нельзя: заповедник. А ты не егерь, тебе можно. Лампой.'],
@@ -354,7 +361,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
   alpinist: [
     {
       id: 'q_flags_done',
-      when: (s) => active(s, 'flags') && flagsPlanted(s) >= FLAG_SPOTS.length,
+      when: 'quest:flags=active & flags >= 3',
       lines: [
         ['alpinist', 'Все три? Я видела в бинокль: стоят!'],
         ['alpinist', 'Теперь это не просто горы. Это наши горы.'],
@@ -369,7 +376,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     ]),
     {
       id: 'q_flags',
-      when: (s) => read(s, 'a2') && flag(s, 'q:flags') === 0,
+      when: 'talk:a2 & quest:flags=none',
       lines: [
         ['alpinist', 'Я ставлю флажки там, куда долезла. Долезла не везде.'],
         ['alpinist', 'Три места остались: карниз телебашни, Орлиное гнездо над Варзобом и стена Хисора. Там сложены каменные туры.'],
@@ -381,7 +388,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
   bobo: [
     {
       id: 'q_chain_done',
-      when: (s) => item(s, 'path') && !finished(s, 'chain'),
+      when: 'item:path & !quest:chain=done',
       lines: [
         ['hero', 'От Зухры. Тропа до ворот Хисора.'],
         ['bobo', 'Короче, чем я помнил. Страх всегда рисует дорогу длиннее.'],
@@ -396,7 +403,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     ]),
     {
       id: 'q_chain',
-      when: (s) => s.bosses.length >= 1 && read(s, 'b1') && flag(s, 'q:chain') === 0,
+      when: 'bosses >= 1 & talk:b1 & quest:chain=none',
       lines: [
         ['bobo', 'Вадим, спелеолог, третью неделю сидит в пещерах. Без чая человек дичает.'],
         ['bobo', 'Вот термос. Отнеси. А что он даст взамен — неси дальше.'],
@@ -408,7 +415,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
   spelunker: [
     {
       id: 'q_chain_1',
-      when: (s) => item(s, 'thermos'),
+      when: 'item:thermos',
       lines: [
         ['hero', 'Чай от Бобо Сафара.'],
         ['spelunker', 'Горячий! Я уже забыл, что вода бывает не со стен.'],
@@ -425,7 +432,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
   astronom: [
     {
       id: 'q_chain_2',
-      when: (s) => item(s, 'crystal'),
+      when: 'item:crystal',
       lines: [
         ['hero', 'Кристалл от Вадима. Вместо линзы.'],
         ['astronom', 'Сквозь него звёзд вдвое больше! Или у меня двоится. Неважно: красиво.'],
@@ -442,7 +449,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
   bolo: [
     {
       id: 'q_chain_3',
-      when: (s) => item(s, 'starmap'),
+      when: 'item:starmap',
       lines: [
         ['hero', 'Карта неба. От Фархода.'],
         ['bolo', 'Небо! А я думала, сверху просто поля карты.'],
@@ -452,7 +459,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     },
     {
       id: 'q_edge_done',
-      when: (s) => read(s, 'z1') && edgeFound(s) && !finished(s, 'edge'),
+      when: 'talk:z1 & edge & !quest:edge=done',
       lines: [
         ['hero', 'Нашёл край света. Там табличка.'],
         ['bolo', 'Табличка?! Значит, кто-то дошёл раньше меня. И даже раньше общества.'],
@@ -467,7 +474,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     ]),
     {
       id: 'q_edge',
-      when: (s) => read(s, 'z1') && flag(s, 'q:edge') === 0 && !edgeFound(s),
+      when: 'talk:z1 & quest:edge=none & !edge',
       lines: [
         ['bolo', 'Географическое общество десять лет спрашивает, где край света.'],
         ['bolo', 'Горы кончаются на востоке, за Ветреным уступом Памира. Дальше у меня белый лист.'],
@@ -480,7 +487,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
 
 /** Реплика поручения, которую этот человек готов сказать сейчас. */
 export function questTalk(s: SaveData, npc: string): QuestTalk | undefined {
-  return QUEST_TALKS[npc]?.find((t) => t.when(s) && (t.repeat || !s.flags['talk:' + t.id]));
+  return QUEST_TALKS[npc]?.find((t) => test(t.when, s) && (t.repeat || !s.flags['talk:' + t.id]));
 }
 
 /** Та часть подарка, что меняет только флаги поручений (звук и надписи — в applyGift). */

@@ -10,6 +10,7 @@ import { newSave } from '../src/game/save';
 import type { Play } from '../src/game/play';
 import { validateWorld } from '../src/world/validator';
 import { arenaReach } from '../src/world/arenareach';
+import { test as testCond } from '../src/story/cond';
 
 describe('Мир', () => {
   const arenas = arenaReach(allRooms());
@@ -207,9 +208,9 @@ describe('Ашт — тайная зона', () => {
     expect(lambCount(s)).toBe(5);
     // награда за отару — сердце, и только когда дома все пятеро
     const gift = NPCS.umed!.talks.find((t) => t.gift?.heart)!;
-    expect(gift.when(s)).toBe(true);
+    expect(testCond(gift.when, s)).toBe(true);
     delete s.flags['lamb:salt'];
-    expect(gift.when(s)).toBe(false);
+    expect(testCond(gift.when, s)).toBe(false);
   });
   it('овцы пасутся во всех комнатах под открытым небом, бараны — на пастбище и в саду', () => {
     for (const id of ['a_trail', 'a_pasture', 'a_orchard', 'a_salt']) expect(ents(id).some((e) => e.type === 'sheep'), id).toBe(true);

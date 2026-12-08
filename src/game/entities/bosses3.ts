@@ -12,6 +12,7 @@ import { Boss, BOSS_HP, BOSS_TYPES, Shockwave } from './bosses';
 import { Sheep, springOff } from './flock';
 import { prompt } from './items';
 import { Npc } from './npcs';
+import { test } from '../../story/cond';
 import { D, drawFluffy, E, L, penAt, penWhite, R, star } from './wildart';
 
 const ROBE = '#2f7480';
@@ -1086,7 +1087,7 @@ export class KhurshedNpc extends Npc {
     const t = this.t;
     drawKhurshed(ctx, x + this.w / 2, y + this.h, face, 'sit', t, { crook: true, tea: true, sip: t % 300 > 250, blink: t % 170 < 6 });
     if (!this.talking && this.near(p)) prompt(p, x + 8, y - 66, this.label);
-    else if (!this.talking && this.d.talks.some((tk) => tk.when(p.save) && !p.save.flags['talk:' + tk.id])) {
+    else if (!this.talking && this.d.talks.some((tk) => test(tk.when, p.save) && !p.save.flags['talk:' + tk.id])) {
       const b = Math.round(Math.sin(this.t * 0.1));
       ctx.fillStyle = this.d.color;
       ctx.fillRect(Math.round(x) + 7, Math.round(y) - 58 + b, 2, 4);

@@ -4,6 +4,7 @@ import { parseRoom } from '../src/world/room';
 import { FRESCO_IDS, FRESCOES, MOVERS, NPCS, npcPlace, rafikRoom, SONG, songCount, trueEnding } from '../src/game/lore';
 import { T } from '../src/engine/tilemap';
 import { newSave } from '../src/game/save';
+import { test } from '../src/story/cond';
 import { BOSS_IDS, completion, secretsFound } from '../src/game/completion';
 import { ABILITIES } from '../src/game/player';
 import { AMULETS, SHOPS } from '../src/game/amulets';
@@ -31,7 +32,7 @@ describe('лор', () => {
     const s = newSave();
     for (const [id, d] of Object.entries(NPCS)) {
       if (Object.values(SHOPS).some((sh) => sh.keeper === id)) continue; // продавцы говорят в лавке
-      expect(d.talks.some((t) => t.when(s)) || d.idle.length > 0, id).toBe(true);
+      expect(d.talks.some((t) => test(t.when, s)) || d.idle.length > 0, id).toBe(true);
     }
   });
   it('Рафик ходит по чайханам по мере прогресса', () => {
@@ -86,7 +87,7 @@ describe('лор', () => {
   });
   it('реплики «после победы» не звучат до победы', () => {
     const s = newSave();
-    const fits = (id: string, talk: string): boolean => NPCS[id]!.talks.find((t) => t.id === talk)!.when(s);
+    const fits = (id: string, talk: string): boolean => test(NPCS[id]!.talks.find((t) => t.id === talk)!.when, s);
     expect(fits('baliqchi', 'f2')).toBe(false);
     expect(fits('kampir', 'k2')).toBe(false);
     expect(fits('sogdian', 's2')).toBe(false);

@@ -18,6 +18,7 @@ import { ZONE_ORDER, ZONES } from '../world/zones';
 import { navigate, UI } from './frame';
 import { drawBar, drawDivider, drawHints, drawPanel, drawPlate, drawStar, K, menuItem, neonText, vignette } from './kit';
 import { keyLabel, type Action, type KeyStyle } from '../engine/input';
+import { activeStories } from '../story/load';
 import { drawIcon } from './icons';
 import { drawIcon as drawAppIcon } from '../gfx/icon';
 import { drawGlow } from '../gfx/light';
@@ -140,6 +141,8 @@ export class Title implements Scene {
     if (installMode()) out.push('Установить игру');
     out.push('Достижения', 'Настройки', 'Перенос прогресса');
     if (updateSupported() && !updateReady()) out.push('Проверить обновления');
+    // редактор сюжета — страница с клавиатурой и мышью, на телефоне ему тесно
+    if (!matchMedia('(pointer: coarse)').matches) out.push('Редактор сюжета');
     out.push('Титры');
     return out;
   }
@@ -327,6 +330,10 @@ export class Title implements Scene {
         break;
       case 'Титры':
         this.page = 'credits';
+        break;
+      case 'Редактор сюжета':
+        // новая вкладка; если браузер не дал её открыть — переходим в этой
+        if (!window.open('editor.html', '_blank')) location.href = 'editor.html';
         break;
       case 'Обновить игру':
         if (applyUpdate()) this.say('Обновляю…', 600);
@@ -549,7 +556,10 @@ export class Title implements Scene {
       drawText(ctx, this.msg, VIEW_W / 2, VIEW_H - 27, { align: 'center', color: UI.teal });
       ctx.globalAlpha = 1;
     }
-    drawText(ctx, BUILD, 6, VIEW_H - 12, { color: K.faint, shadow: null });
+    // чужой сюжет поверх встроенного — сказать об этом рядом с версией
+    const story = activeStories[activeStories.length - 1];
+    const tag = story ? `${BUILD} · ${t('сюжет')}: ${story.title.length > 28 ? story.title.slice(0, 27) + '…' : story.title}${story.source === 'draft' ? ` (${t('черновик')})` : ''}` : BUILD;
+    drawText(ctx, tag, 6, VIEW_H - 12, { color: story ? K.dim : K.faint, shadow: null });
     const zn = ZONES[z].name;
     drawText(ctx, zn, VIEW_W - 6, VIEW_H - 12, { align: 'right', color: UI.dim });
     ctx.fillStyle = ZONES[z].accent;
