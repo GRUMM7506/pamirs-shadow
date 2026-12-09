@@ -649,6 +649,8 @@ export abstract class Boss extends Enemy {
   retortT = 0;
   /** Ударов сверху подряд, пока герой не коснулся земли. */
   pogoChain = 0;
+  /** Пауза после отбитого снаряда: пока > 0, следующее отбитое не ранит (см. deflectHit). */
+  deflectT = 0;
   /** Темп боя (от сложности): 1 — как задумано, больше — время стража идёт быстрее. */
   tempo = 1;
   private tempoAcc = 0;
@@ -766,6 +768,7 @@ export abstract class Boss extends Enemy {
     if (p.player.onGround || p.player.state === 'hurt') this.pogoChain = 0;
     if (this.pressT > 0) this.pressT--;
     else if (this.press > 0 && this.animT % 24 === 0) this.press--;
+    if (this.deflectT > 0) this.deflectT--;
     if (this.retortT > 0 && --this.retortT === 0) this.retort(p);
   }
 

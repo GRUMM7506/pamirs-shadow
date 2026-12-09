@@ -335,10 +335,16 @@ test('Изнанка: пол тайника проваливается; тот, 
     out.hit = !!ball && ball.onHit(p, 1, Math.sign(b.cx - ball.cx), 'melee');
     for (let k = 0; k < 90; k++) { __dev.drive([['', 1]]); if (p.hp < 6) p.hp = 14; }
     out.returned = hp0 - b.hp;
+    // второй мяч сразу следом не ранит: залп, отбитый одним взмахом, — один удар
+    p.hp = 14; const hp1 = b.hp; b.begin(15); ball = null;
+    for (let k = 0; k < 120 && !ball; k++) { __dev.drive([['', 1]]); ball = p.ents.find((e) => 'bounces' in e && !e.dead && !e.friendly); }
+    b.deflectT = 300; if (ball) ball.onHit(p, 1, Math.sign(b.cx - ball.cx), 'melee');
+    for (let k = 0; k < 90; k++) { __dev.drive([['', 1]]); if (p.hp < 6) p.hp = 14; }
+    out.gap = hp1 - b.hp; b.deflectT = 0;
     p.hp = 14; b.begin(0); b.restT = 999; __dev.drive([['', 2]]); b.retortT = 0; b.hp = 1; b.onHit(p, 5, 1, 'melee'); __dev.drive([['', 500]]);
     out.endFlag = p.save.flags['boss:tigran']; out.unlocked = !p.lockedDoors; out.left = p.ents.filter((e) => e.touchDamage > 0 && !e.dead).length;
     out.light = Math.abs(p.lightLayer.darkness - window.__dark0) < 0.01;
-    return out; })()`)) as { curtain: boolean; talk: number; speakers: string[]; moves: number; balls: number; state: number; overtimeHp: number; maxHp: number; stillLocked: boolean; victoryGone: boolean; flag: number; heard: number; returned: number; hit: boolean; endFlag: number; unlocked: boolean; left: number; light: boolean };
+    return out; })()`)) as { curtain: boolean; talk: number; speakers: string[]; moves: number; balls: number; state: number; overtimeHp: number; maxHp: number; stillLocked: boolean; victoryGone: boolean; flag: number; heard: number; returned: number; gap: number; hit: boolean; endFlag: number; unlocked: boolean; left: number; light: boolean };
   // занавес показали и убрали, он встал и сказал своё, курьер ответил
   expect(b.curtain).toBe(true);
   expect(b.victoryGone).toBe(true);
@@ -346,15 +352,16 @@ test('Изнанка: пол тайника проваливается; тот, 
   expect(b.speakers).toEqual(['tigran', 'hero', 'tigran']);
   // во второй раз он скажет короче
   expect(b.heard).toBe(1);
-  // овертайм: здоровье вернулось наполовину, двери всё ещё заперты, флага всё ещё нет
+  // овертайм: здоровье вернулось целиком, двери всё ещё заперты, флага всё ещё нет
   expect(b.state).toBe(0);
-  expect(b.overtimeHp).toBe(Math.round(b.maxHp / 2));
+  expect(b.overtimeHp).toBe(b.maxHp);
   expect(b.stillLocked).toBe(true);
   expect(b.flag).toBe(0);
   expect(b.moves).toBe(6);
   expect(b.balls).toBeGreaterThan(2);
   expect(b.hit).toBe(true);
-  expect(b.returned).toBeGreaterThan(2);
+  expect(b.returned).toBe(2);
+  expect(b.gap).toBe(0);
   // настоящий конец
   expect(b.endFlag).toBe(1);
   expect(b.unlocked).toBe(true);
@@ -530,7 +537,8 @@ test('отбитый снаряд, камень и валун летят в ст
   const shot = (await page.evaluate(`(() => { ${setup}
     const hp0 = b.hp; __dev.toss('shot', p.player.facing * 40);
     __dev.drive([['', 6], ['attack', 2], ['', 60]]); return { hp0, hp: b.hp }; })()`)) as { hp0: number; hp: number };
-  expect(shot.hp, 'сгусток').toBeLessThanOrEqual(shot.hp0 - 2);
+  // стражу отбитое стоит как удар клинка: обычное — 1, тяжёлое — 2
+  expect(shot.hp, 'сгусток').toBe(shot.hp0 - 1);
   for (const kind of ['rock', 'boulder']) {
     const r = (await page.evaluate(`(() => { ${setup}
       const hp0 = b.hp; __dev.toss('${kind}', ${kind === 'rock' ? 0 : 'p.player.facing * 30'}); const e = p.ents.at(-1);
@@ -538,7 +546,7 @@ test('отбитый снаряд, камень и валун летят в ст
       const ok = e.onHit(p, 1, ${kind === 'rock' ? 0 : 'p.player.facing'}, 'melee');
       __dev.drive([['', 70]]); return { ok, hp0, hp: b.hp, heroHp: p.hp }; })()`)) as { ok: boolean; hp0: number; hp: number };
     expect(r.ok, kind).toBe(true);
-    expect(r.hp, kind).toBeLessThanOrEqual(r.hp0 - 3);
+    expect(r.hp, kind).toBe(r.hp0 - 2);
   }
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });

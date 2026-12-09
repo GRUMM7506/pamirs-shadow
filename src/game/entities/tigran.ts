@@ -153,7 +153,7 @@ export class Ball extends Entity {
       this.y += this.vy;
       this.spin += 0.5;
       if (this.life % 2 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#fff3c4', 1, 0, PK.GLOW);
-      if (deflectHit(p, this, 4, this.vx) || this.life > 120 || this.x < this.lo - 20 || this.x > this.hi + 8 || this.y < 0 || this.y > this.floor) this.pop(p);
+      if (deflectHit(p, this, 3, this.vx) || this.life > 120 || this.x < this.lo - 20 || this.x > this.hi + 8 || this.y < 0 || this.y > this.floor) this.pop(p);
       return;
     }
     if (this.life > this.maxLife) {
@@ -1272,7 +1272,7 @@ export class Tigran extends Boss {
     if (t > 200) {
       this.stance = 5;
       // здоровье возвращается на глазах
-      this.hp = Math.min(Math.round(this.maxHp * 0.5), this.hp + Math.ceil(this.maxHp * 0.012));
+      this.hp = Math.min(this.maxHp, this.hp + Math.ceil(this.maxHp * 0.024));
       if (t % 4 === 0) p.parts.spawn(this.cx + p.vrng.range(-40, 40), this.floor, 0, -p.vrng.range(1, 2.4), 30, RED, 2, 0, PK.GLOW);
     }
     if (t < 248) return false;

@@ -941,12 +941,27 @@ export function deflectAim(p: Play, x: number, y: number, dir: number, speed: nu
   return { vx: (dir || 1) * speed, vy: -0.6 };
 }
 
-/** Отбитое задело врага или стража: урон ему. true — попало (снаряд гаснет). */
+/** Сколько кадров страж не принимает второе отбитое подряд: залп, отбитый одним взмахом, считается одним ударом. */
+export const DEFLECT_GAP = 36;
+
+/**
+ * Отбитое задело врага или стража: урон ему. true — попало (снаряд гаснет).
+ * Стражу отбитое стоит на единицу меньше, чем врагу (обычное — как удар клинка, тяжёлое — как удар с замахом),
+ * и чаще, чем раз в DEFLECT_GAP кадров, не ранит: иначе густые залпы превращались в оружие героя.
+ */
 export function deflectHit(p: Play, s: Entity, dmg: number, vx: number): boolean {
   for (const e of p.ents) {
     if (!e.enemy || e.dead || !e.hittable) continue;
     if (s.x < e.x + e.w && s.x + s.w > e.x && s.y < e.y + e.h && s.y + s.h > e.y) {
-      if (e.onHit(p, dmg, Math.sign(vx), 'light')) {
+      const boss = 'deflectT' in e ? (e as Entity & { deflectT: number }) : null;
+      if (boss && boss.deflectT > 0) {
+        // слишком часто: звенит и гаснет
+        p.parts.burst(s.cx, s.cy, 5, '#ffffff', 1.8, p.rng, 10);
+        sound.sfx('clink', 1.3, 0.5);
+        return true;
+      }
+      if (e.onHit(p, boss ? Math.max(1, dmg - 1) : dmg, Math.sign(vx), 'light')) {
+        if (boss) boss.deflectT = DEFLECT_GAP;
         p.impact(s.cx, s.cy, Math.sign(vx));
         p.shake(3, 8);
         p.parts.burst(s.cx, s.cy, 10, '#fff3c4', 2.4, p.rng, 16, 0, 1, PK.GLOW);
@@ -993,16 +1008,9 @@ export class Shot extends Entity {
     this.y += this.vy;
     if (this.friendly) {
       if (this.life % 2 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#fff3c4', 1, 0, PK.GLOW);
-      for (const e of p.ents) {
-        if (!e.enemy || e.dead || !e.hittable) continue;
-        if (this.x < e.x + e.w && this.x + this.w > e.x && this.y < e.y + e.h && this.y + this.h > e.y) {
-          if (e.onHit(p, 2, Math.sign(this.vx), 'light')) {
-            this.dead = true;
-            p.impact(this.cx, this.cy, Math.sign(this.vx));
-            p.parts.burst(this.cx, this.cy, 8, '#fff3c4', 2, p.rng, 14, 0, 1, PK.GLOW);
-            return;
-          }
-        }
+      if (deflectHit(p, this, 2, this.vx)) {
+        this.dead = true;
+        return;
       }
     }
     if (this.life > 240 || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2) || p.map.at(this.cx, this.cy) === T.WATER) {
