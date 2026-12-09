@@ -295,13 +295,14 @@ test('стражи Тигровой балки: просыпаются, пров
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
 
-test('Изнанка: пол тайника проваливается; тот, кто внизу, проводит все приёмы и падает дважды', async ({ page }) => {
+test('Изнанка: пол тайника проваливается; тот, кто внизу, проводит все приёмы, встаёт, говорит и падает дважды', async ({ page }) => {
   await go(page, 'room=k_root&ab=all');
   await tp(page, 'k_root', 33, 14);
   const fall = await drive(page, [['', 140]]);
   expect(fall.at(-1)!.room).toBe('x_drop');
-  const r = (await page.evaluate(`(() => { const p = __game.scene; p.save.maxHp = 14; __dev.tp('x_stage', 4, 14); p.hp = 14;
-    const dark0 = p.lightLayer.darkness;
+  // три раунда: все тринадцать приёмов, потом первый «конец»
+  const a = (await page.evaluate(`(() => { const p = __game.scene; p.save.maxHp = 14; __dev.tp('x_stage', 4, 14); p.hp = 14;
+    window.__dark0 = p.lightLayer.darkness;
     for (let i = 0; i < 600 && !p.bossActive; i++) __dev.drive([['right', 1]]);
     __dev.drive([['', 170]]); const b = p.bossActive; const out = { id: b.bossId, hp: b.hp, locked: p.lockedDoors, moves: 0 };
     for (let m = 1; m <= 13; m++) { p.hp = 14; b.begin(m);
@@ -309,28 +310,56 @@ test('Изнанка: пол тайника проваливается; тот, 
       if (b.state === 0) out.moves++; b.restT = 40; }
     p.hp = 14; b.restT = 999; __dev.drive([['', 2]]); b.retortT = 0; b.hp = 1; b.onHit(p, 5, 1, 'melee');
     out.fakeFlag = p.save.flags['boss:tigran'] || 0; out.fakeState = b.state;
-    let won = false;
-    for (let n = 0; n < 500 && b.state !== 0; n++) { p.hp = 14; __dev.drive([['', 1]]); won = won || !!p.victory; }
-    out.curtain = won; out.encoreHp = b.hp; out.stillLocked = p.lockedDoors; out.victoryGone = !p.victory;
-    p.hp = 14; b.restT = 999; __dev.drive([['', 2]]); b.retortT = 0; b.hp = 1; b.onHit(p, 5, 1, 'melee'); __dev.drive([['', 500]]);
-    out.flag = p.save.flags['boss:tigran']; out.unlocked = !p.lockedDoors; out.left = p.ents.filter((e) => e.touchDamage > 0 && !e.dead).length;
-    out.light = Math.abs(p.lightLayer.darkness - dark0) < 0.01;
-    return out; })()`)) as { id: string; hp: number; locked: boolean; moves: number; fakeFlag: number; fakeState: number; curtain: boolean; encoreHp: number; stillLocked: boolean; victoryGone: boolean; flag: number; unlocked: boolean; left: number; light: boolean };
-  expect(r.id).toBe('tigran');
-  expect(r.hp).toBeGreaterThan(100);
-  expect(r.locked).toBe(true);
-  expect(r.moves).toBe(13);
-  // первая победа — ложная: занавес показали, флага нет, двери заперты, здоровье вернулось
-  expect(r.fakeFlag).toBe(0);
-  expect(r.fakeState).toBe(14);
-  expect(r.curtain).toBe(true);
-  expect(r.victoryGone).toBe(true);
-  expect(r.encoreHp).toBeGreaterThan(40);
-  expect(r.stillLocked).toBe(true);
-  expect(r.flag).toBe(1);
-  expect(r.unlocked).toBe(true);
-  expect(r.left).toBe(0);
-  expect(r.light).toBe(true);
+    return out; })()`)) as { id: string; hp: number; locked: boolean; moves: number; fakeFlag: number; fakeState: number };
+  expect(a.id).toBe('tigran');
+  expect(a.hp).toBeGreaterThan(100);
+  expect(a.locked).toBe(true);
+  expect(a.moves).toBe(13);
+  // первая победа — ложная: флага нет
+  expect(a.fakeFlag).toBe(0);
+  expect(a.fakeState).toBe(14);
+  // окно разговора подгружается отдельно — даём странице вдохнуть
+  await page.waitForTimeout(300);
+  const b = (await page.evaluate(`(() => { const p = __game.scene; const b = p.bossActive; const out = { curtain: false, talk: 0, speakers: [], moves: 0, balls: 0 };
+    for (let n = 0; n < 1500 && b.state === 14; n++) { p.hp = 14;
+      if (p.modal) { out.talk++; const w = p.modal.script[p.modal.i]; if (w && out.speakers.at(-1) !== w.who) out.speakers.push(w.who); }
+      __dev.drive([[p.modal && n % 6 === 0 ? 'jump' : '', 1]]); out.curtain = out.curtain || !!p.victory; }
+    out.state = b.state; out.overtimeHp = b.hp; out.maxHp = b.maxHp; out.stillLocked = p.lockedDoors; out.victoryGone = !p.victory; out.flag = p.save.flags['boss:tigran'] || 0; out.heard = p.save.flags['seen:overtime'] || 0;
+    // овертайм: шесть приёмов с мячом
+    for (let m = 15; m <= 20; m++) { p.hp = 14; b.begin(m);
+      for (let n = 0; n < 900 && b.state !== 0; n++) { __dev.drive([['', 1]]); out.balls = Math.max(out.balls, p.ents.filter((e) => 'bounces' in e).length); if (p.hp < 6) p.hp = 14; }
+      if (b.state === 0) out.moves++; b.restT = 40; }
+    // мяч можно отбить: он летит в хозяина
+    p.hp = 14; const hp0 = b.hp; b.begin(15); let ball = null;
+    for (let k = 0; k < 120 && !ball; k++) { __dev.drive([['', 1]]); ball = p.ents.find((e) => 'bounces' in e && !e.dead); }
+    out.hit = !!ball && ball.onHit(p, 1, Math.sign(b.cx - ball.cx), 'melee');
+    for (let k = 0; k < 90; k++) { __dev.drive([['', 1]]); if (p.hp < 6) p.hp = 14; }
+    out.returned = hp0 - b.hp;
+    p.hp = 14; b.begin(0); b.restT = 999; __dev.drive([['', 2]]); b.retortT = 0; b.hp = 1; b.onHit(p, 5, 1, 'melee'); __dev.drive([['', 500]]);
+    out.endFlag = p.save.flags['boss:tigran']; out.unlocked = !p.lockedDoors; out.left = p.ents.filter((e) => e.touchDamage > 0 && !e.dead).length;
+    out.light = Math.abs(p.lightLayer.darkness - window.__dark0) < 0.01;
+    return out; })()`)) as { curtain: boolean; talk: number; speakers: string[]; moves: number; balls: number; state: number; overtimeHp: number; maxHp: number; stillLocked: boolean; victoryGone: boolean; flag: number; heard: number; returned: number; hit: boolean; endFlag: number; unlocked: boolean; left: number; light: boolean };
+  // занавес показали и убрали, он встал и сказал своё, курьер ответил
+  expect(b.curtain).toBe(true);
+  expect(b.victoryGone).toBe(true);
+  expect(b.talk).toBeGreaterThan(30);
+  expect(b.speakers).toEqual(['tigran', 'hero', 'tigran']);
+  // во второй раз он скажет короче
+  expect(b.heard).toBe(1);
+  // овертайм: здоровье вернулось наполовину, двери всё ещё заперты, флага всё ещё нет
+  expect(b.state).toBe(0);
+  expect(b.overtimeHp).toBe(Math.round(b.maxHp / 2));
+  expect(b.stillLocked).toBe(true);
+  expect(b.flag).toBe(0);
+  expect(b.moves).toBe(6);
+  expect(b.balls).toBeGreaterThan(2);
+  expect(b.hit).toBe(true);
+  expect(b.returned).toBeGreaterThan(2);
+  // настоящий конец
+  expect(b.endFlag).toBe(1);
+  expect(b.unlocked).toBe(true);
+  expect(b.left).toBe(0);
+  expect(b.light).toBe(true);
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
 

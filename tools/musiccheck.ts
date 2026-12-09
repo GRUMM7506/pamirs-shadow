@@ -16,7 +16,7 @@ const wi = args.indexOf('--wav');
 const wavDir = wi >= 0 ? args[wi + 1]! : null;
 const si = args.indexOf('--sec');
 const sec = si >= 0 ? Number(args[si + 1]) : 40;
-const ids = args.filter((a, i) => !a.startsWith('--') && i !== wi + 1 && i !== si + 1);
+const ids = args.filter((a, i) => !a.startsWith('--') && (wi < 0 || i !== wi + 1) && (si < 0 || i !== si + 1));
 const list = ids.length ? ids : Object.keys(TRACKS);
 
 type Dev = {

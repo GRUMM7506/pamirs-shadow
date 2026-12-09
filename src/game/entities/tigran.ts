@@ -2,34 +2,220 @@
  * Тигран. Его нет в песне, о нём не знает ни один житель, и на карте его места нет.
  * Он стоит под картой, на сцене, спиной к залу — и говорит по одному.
  *
- * Бой — три раунда и бис. Приёмы собраны в связки; связки берутся из колоды и не повторяются,
+ * Бой — три раунда и овертайм. Приёмы собраны в связки; связки берутся из колоды и не повторяются,
  * пока колода не кончится. С каждым раундом приёмы растут (больше волн, проходов, колец),
  * а передышки между связками — короче. Каждый удар объявлен заранее: замахом, меткой или светом.
- * Когда кажется, что всё кончено, — ещё нет.
+ * Когда кажется, что всё кончено, — ещё нет: он встаёт, говорит и достаёт мяч.
+ * В овертайме к прежним приёмам добавляются шесть новых — с мячом. Мяч можно отбить ударом: он летит в хозяина.
  */
 import { VIEW_H, VIEW_W } from '../../config';
 import { sound } from '../../audio/sound';
 import { PK } from '../../gfx/particles';
-import { Entity } from '../entity';
+import { LOOKS } from '../../gfx/looks';
+import { registerFace } from '../../gfx/portraits';
+import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import { Beam, Boss, BOSS_TYPES, BossShot, Shockwave } from './bosses';
+import { deflectAim, deflectFx, deflectHit } from './items';
 import { ASH, CYAN, noise2, RED, RED2 } from './under';
 
 /** Приёмы. 0 — передышка: он стоит, руки в карманах, и ждёт. */
-const M = { rest: 0, line: 1, rhyme: 2, dash: 3, slam: 4, rain: 5, ring: 6, spiral: 7, echo: 8, silence: 9, lag: 10, mines: 11, under: 12, pull: 13, fake: 14 } as const;
+const M = { rest: 0, line: 1, rhyme: 2, dash: 3, slam: 4, rain: 5, ring: 6, spiral: 7, echo: 8, silence: 9, lag: 10, mines: 11, under: 12, pull: 13, fake: 14, dribble: 15, three: 16, dunk: 17, spin: 18, pass: 19, halo: 20 } as const;
 
 /** Связки по раундам. Первая — знакомство по одному приёму, дальше — сцепки. */
 const COMBOS: readonly (readonly number[][])[] = [
   [[M.line], [M.rhyme, M.dash], [M.slam, M.ring], [M.rain], [M.mines, M.dash], [M.under], [M.spiral]],
   [[M.dash, M.slam, M.ring], [M.line, M.rhyme], [M.rain, M.under], [M.spiral, M.dash], [M.echo, M.slam], [M.pull, M.ring], [M.mines, M.line], [M.lag, M.rhyme]],
   [[M.silence], [M.echo, M.slam, M.ring], [M.spiral, M.under], [M.rain, M.rhyme, M.dash], [M.pull, M.slam, M.line], [M.mines, M.spiral], [M.lag, M.line, M.dash], [M.under, M.echo]],
-  [[M.silence, M.echo], [M.lag, M.rain, M.ring, M.dash], [M.spiral, M.mines, M.slam], [M.line, M.under, M.rhyme, M.pull], [M.dash, M.slam, M.silence], [M.pull, M.spiral, M.line], [M.echo, M.rain, M.lag]],
+  // овертайм: мяч в каждой связке, старые приёмы — между бросками
+  [
+    [M.dribble, M.dash, M.three],
+    [M.spin, M.rhyme, M.dunk],
+    [M.pass, M.silence],
+    [M.halo, M.dribble, M.slam],
+    [M.three, M.under, M.spin],
+    [M.dunk, M.echo, M.pass],
+    [M.lag, M.halo, M.three, M.dash],
+    [M.spiral, M.dribble, M.pull],
+    [M.line, M.dunk, M.rain],
+  ],
 ];
 /** Передышка после связки и пауза между приёмами внутри неё — по раундам. */
 const REST = [74, 58, 46, 34];
 const GAP = [16, 12, 9, 6];
-const ROUND_NAME = ['Раунд первый', 'Раунд второй', 'Раунд третий', 'На бис'];
-const ROUND_LINE = ['Свет гаснет не сразу. Сначала — в глазах.', 'Я строил из слов. Ты пришёл с фонарём.', 'Ниже карты нет дна. Есть только я.', 'Тишина — тоже строка. Дослушай.'];
+const ROUND_NAME = ['Раунд первый', 'Раунд второй', 'Раунд третий', 'Овертайм'];
+const ROUND_LINE = ['Свет гаснет не сразу. Сначала — в глазах.', 'Я строил из слов. Ты пришёл с фонарём.', 'Ниже карты нет дна. Есть только я.', 'Слова кончились. Остался счёт.'];
+/** Что он говорит, когда встаёт. Курьер отвечает один раз. */
+const TALK: readonly (readonly [string, string])[] = [
+  ['tigran', 'Три раунда. Ты слушал лучше, чем те, кто хлопал.'],
+  ['tigran', 'Думаешь, я упал? Я поклонился. Это разные вещи.'],
+  ['hero', 'Мне нечего тебе доставить. Я просто провалился.'],
+  ['tigran', 'Сюда все просто проваливаются. Остаются — не все.'],
+  ['tigran', 'Слова я потратил. Остался мяч. Он не рифмуется — он попадает.'],
+  ['tigran', 'Овертайм.'],
+];
+/** Второй раз он не повторяется: кто вернулся после поражения, слышит две строки. */
+const TALK_AGAIN: readonly (readonly [string, string])[] = [
+  ['tigran', 'Снова ты. Тогда без предисловий.'],
+  ['tigran', 'Овертайм.'],
+];
+const HEARD = 'seen:overtime';
+/** Дриблинг: скорость по полу и высота отскока (скорость вверх) — у каждого мяча свои. */
+const DRIBBLE: readonly (readonly [number, number])[] = [
+  [2.7, 4.4],
+  [2.0, 6.2],
+  [3.3, 3.8],
+  [2.4, 5.3],
+];
+/** Мяч: шов, тень, тело, блик. Серо-зелёный, тёртый. */
+const BALL = ['#23281c', '#58623f', '#7c8760', '#aab58c'] as const;
+const BALL_HW = [3, 4, 5, 6, 6, 6, 6, 6, 6, 5, 4, 3];
+
+// лицо под капюшоном видно только в разговоре
+registerFace('tigran', { skin: '#c89a76', hair: '#17131c', eyes: '#2a160e', hat: 'hood', hatColor: '#0d0d11', hatColor2: '#2a2c36', beard: 'none', cloth: '#0d0d11', cloth2: RED }, RED);
+LOOKS.tigran = { build: 'man', garment: 'coat', prop: 'none', scarf: RED, brows: 'thick', face: 'long', bg: 'stars' };
+
+/** Мяч 12×12 с центром в (cx, cy): швы вращаются вместе с ним. */
+export function drawBall(ctx: CanvasRenderingContext2D, cx: number, cy: number, spin: number, hot = false, lit = false): void {
+  const X = Math.round(cx);
+  const Y = Math.round(cy);
+  for (let i = 0; i < 12; i++) {
+    const hw = BALL_HW[i]!;
+    ctx.fillStyle = lit ? '#fff3c4' : i < 6 ? BALL[2] : BALL[1];
+    ctx.fillRect(X - hw, Y - 6 + i, hw * 2, 1);
+  }
+  ctx.fillStyle = lit ? '#ffffff' : BALL[3];
+  ctx.fillRect(X - 3, Y - 5, 3, 1);
+  ctx.fillRect(X - 4, Y - 4, 2, 2);
+  ctx.fillStyle = hot ? RED : BALL[0];
+  for (let k = 0; k < 2; k++) {
+    const a = spin + (k * Math.PI) / 2;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    for (let d = -5; d <= 5; d++) ctx.fillRect(X + Math.floor(c * d), Y + Math.floor(sn * d), 1, 1);
+  }
+}
+
+/**
+ * Мяч. Летит по дуге или по прямой, скачет по полу, отскакивает от стен арены.
+ * Удар героя отбивает его: мяч летит в хозяина и ранит его сильнее, чем удар.
+ */
+export class Ball extends Entity {
+  life = 0;
+  friendly = false;
+  private spin = 0;
+  /** Куда упадёт (px) — метка на полу, пока мяч в первом полёте. */
+  markX = -1;
+  /** При первом ударе о пол пускает волны по полу. */
+  wave = false;
+  /** Раскалён: швы красные. */
+  hot = false;
+  constructor(
+    x: number,
+    y: number,
+    public vx: number,
+    public vy: number,
+    private readonly floor: number,
+    /** Сколько раз отскочит от пола; потом лопается. */
+    public bounces = 0,
+    /** Скорость вверх после отскока (0 — упругий: теряет немного). */
+    public rebound = 0,
+    private readonly grav = 0.24,
+    /** Сколько раз отскочит от стен арены. */
+    private walls = 0,
+    private readonly lo = 16,
+    private readonly hi = 944,
+    private readonly maxLife = 480,
+  ) {
+    super();
+    this.w = this.h = 12;
+    this.x = x - 6;
+    this.y = y - 6;
+    this.touchDamage = 1;
+    this.z = 2;
+    this.hittable = true;
+  }
+  /** Навесной бросок: через T кадров мяч ляжет на пол в точке tx. */
+  static lob(x: number, y: number, tx: number, floor: number, T: number, g: number, lo: number, hi: number): Ball {
+    const b = new Ball(x, y, (tx - x) / T, (floor - 6 - y) / T - (g * (T + 1)) / 2, floor, 0, 0, g, 0, lo, hi);
+    b.markX = tx;
+    return b;
+  }
+  private pop(p: Play): void {
+    this.dead = true;
+    p.parts.burst(this.cx, this.cy, 8, BALL[2], 2, p.vrng, 16);
+    sound.sfx('slam', 2, 0.2);
+  }
+  override update(p: Play): void {
+    this.life++;
+    if (this.friendly) {
+      this.x += this.vx;
+      this.y += this.vy;
+      this.spin += 0.5;
+      if (this.life % 2 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#fff3c4', 1, 0, PK.GLOW);
+      if (deflectHit(p, this, 4, this.vx) || this.life > 120 || this.x < this.lo - 20 || this.x > this.hi + 8 || this.y < 0 || this.y > this.floor) this.pop(p);
+      return;
+    }
+    if (this.life > this.maxLife) {
+      // долетел (пас пойман) или выдохся
+      this.dead = true;
+      return;
+    }
+    this.vy += this.grav;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.spin += this.vx * 0.11 + 0.05;
+    if (this.x < this.lo || this.x + this.w > this.hi) {
+      if (this.walls-- <= 0) return this.pop(p);
+      this.x = this.x < this.lo ? this.lo : this.hi - this.w;
+      this.vx = -this.vx;
+      sound.sfx('slam', 1.7, 0.3);
+    }
+    if (this.vy > 0 && this.y + this.h >= this.floor) {
+      this.y = this.floor - this.h;
+      this.markX = -1;
+      if (this.wave) {
+        this.wave = false;
+        p.shake(3, 8);
+        p.ents.push(new Shockwave(this.cx + 2, this.floor, 1, 2.6, RED), new Shockwave(this.cx - 12, this.floor, -1, 2.6, RED));
+      }
+      if (this.bounces-- <= 0) return this.pop(p);
+      this.vy = -(this.rebound || this.vy * 0.86);
+      sound.sfx('slam', 1.5, 0.3);
+      p.parts.burst(this.cx, this.floor - 1, 3, ASH[3], 1.2, p.vrng, 10, 0.05, 1);
+    }
+  }
+  override onHit(p: Play, _dmg: number, dir: number, kind: HitKind): boolean {
+    if (this.friendly || kind !== 'melee') return false;
+    // отбит: летит в хозяина
+    this.friendly = true;
+    this.touchDamage = 0;
+    this.life = 0;
+    this.markX = -1;
+    const v = deflectAim(p, this.cx, this.cy, dir, 7);
+    this.vx = v.vx;
+    this.vy = v.vy;
+    deflectFx(p, this.cx, this.cy);
+    return true;
+  }
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if (this.markX >= 0 && !this.friendly) {
+      // куда ляжет: скобки на полу сходятся, пока мяч летит
+      const mx = Math.round(x + 6 + this.markX - this.cx);
+      const my = Math.round(y + this.floor - this.y);
+      const g = 6 + ((this.life >> 1) % 4);
+      ctx.fillStyle = this.life % 6 < 3 ? RED : ASH[4];
+      ctx.fillRect(mx - g - 3, my - 1, 4, 1);
+      ctx.fillRect(mx + g, my - 1, 4, 1);
+      ctx.fillRect(mx - g - 3, my - 4, 1, 3);
+      ctx.fillRect(mx + g + 3, my - 4, 1, 3);
+    }
+    drawBall(ctx, x + 6, y + 6, this.spin, this.hot, this.friendly);
+  }
+  override lights(p: Play): void {
+    p.lightLayer.add(this.cx, this.cy, 18, this.friendly ? '#fff3c4' : this.hot ? RED : ASH[3], 0.45);
+  }
+}
 
 /** Разрез во тьме: сначала тлеет красным, потом бьёт. Его свет — единственное предупреждение. */
 export class Slash extends Entity {
@@ -186,7 +372,8 @@ export class Mine extends Entity {
 
 /**
  * Фигура: капюшон, длинное пальто, красный шарф по ветру. Лица нет — только один красный огонёк.
- * pose: 0 — стоит, руки в карманах; 1 — рука поднята (замах); 2 — рывок; 3 — на колене; 4 — руки в стороны.
+ * pose: 0 — стоит, руки в карманах; 1 — рука поднята (замах); 2 — рывок; 3 — на колене; 4 — руки в стороны;
+ * 5 — рука вперёд-вверх, палец выставлен: на нём крутится мяч (сам мяч рисует хозяин).
  */
 function figure(ctx: CanvasRenderingContext2D, cx: number, foot: number, f: number, pose: number, t: number, white: boolean, tint?: string): void {
   const X = Math.round(cx);
@@ -206,6 +393,14 @@ function figure(ctx: CanvasRenderingContext2D, cx: number, foot: number, f: numb
       const sx = -f * (4 + i * 3) + lean;
       const sy = -22 + kneel + Math.round(Math.sin(t * 0.16 - i * 0.7) * (1 + i * 0.5)) + (pose === 2 ? -i : i >> 1);
       R(sx - 1, sy, 3, 2, white ? '#ffffff' : i < 4 ? RED : RED2);
+    }
+  }
+  // плащ за спиной: полотнища отстают одно от другого; в рывке вытягиваются в струну
+  if (pose !== 3) {
+    for (let i = 0; i < 4; i++) {
+      const sx = pose === 2 ? -f * (7 + i * 3) : -f * (5 + i * 2) + (lean >> 1);
+      const sy = pose === 2 ? -19 + i : -15 + i * 3 + Math.round(Math.sin(t * 0.11 - i * 0.8) * (0.5 + i * 0.4));
+      R(sx - 1, sy, 3, pose === 2 ? 3 : 5, c0);
     }
   }
   // ноги
@@ -249,6 +444,12 @@ function figure(ctx: CanvasRenderingContext2D, cx: number, foot: number, f: numb
   } else if (pose === 2) {
     R(f * 6 + lean, -20, 6, 2, c0);
     R(f * 12 + lean, -21, 3, 3, white ? '#ffffff' : ASH[4]);
+  } else if (pose === 5) {
+    // вторая рука в кармане, первая держит мяч на пальце
+    R(-f * 6 - 1, -17, 2, 6, c1);
+    R(f * 6, -22, 2, 2, c0);
+    R(f * 7, -27, 2, 6, c0);
+    R(f * 8, -30, 1, 3, white ? '#ffffff' : ASH[3]);
   } else {
     R(-7 + lean, -17 + kneel, 2, 6, c1);
     R(5 + lean, -17 + kneel, 2, 6, c1);
@@ -261,13 +462,16 @@ export class Tigran extends Boss {
   readonly sub = 'Тише. Здесь говорят по одному';
   override readonly color = RED;
   override victoryHead: string | undefined = 'Занавес';
-  protected override heavyStates: readonly number[] = [M.dash, M.slam, M.echo];
+  protected override heavyStates: readonly number[] = [M.dash, M.slam, M.echo, M.dunk];
+  /** Для окна разговора: кто говорит и где он стоит. */
+  readonly id = 'tigran';
+  talking = false;
 
   /** Верх пола арены и её края (px). */
   private readonly floor: number;
   private readonly left = 30;
   private readonly right: number;
-  /** Раунд 1–3 — по здоровью, 4 — бис. */
+  /** Раунд 1–3 — по здоровью, 4 — овертайм. */
   private encore = false;
   private get round(): number {
     return this.encore ? 4 : this.phase;
@@ -300,6 +504,13 @@ export class Tigran extends Boss {
   private slowed: BossShot[] = [];
   private eyeX = 0;
   private eyeY = 0;
+  private by = 0;
+  private t0 = 0;
+  private t1 = 0;
+  private low = false;
+  /** Разговор после ложного финала: 0 — не было, 1 — идёт, 2 — сказано. */
+  private talkS = 0;
+  private dlg: typeof import('../../ui/dialog') | null = null;
 
   private readonly play: Play;
   constructor(p: Play, tx: number, ty: number) {
@@ -324,6 +535,11 @@ export class Tigran extends Boss {
     super.wake(p);
     this.dark0 = p.lightLayer.darkness;
     p.glitch = Math.max(p.glitch, 0.7);
+    // окно разговора понадобится нескоро — подгружаем заранее
+    void import('../../ui/dialog').then((m) => {
+      m.registerSpeaker('tigran', this.title, RED, 0.55);
+      this.dlg = m;
+    });
   }
 
   override idle(p: Play): void {
@@ -334,6 +550,13 @@ export class Tigran extends Boss {
   }
 
   // ─────────── помощники ───────────
+  /** Стены арены для мяча. */
+  private get wallL(): number {
+    return 16;
+  }
+  private get wallR(): number {
+    return this.right + 14;
+  }
   private clampX(x: number): number {
     return Math.max(this.left, Math.min(this.right, x));
   }
@@ -406,6 +629,11 @@ export class Tigran extends Boss {
   /** Включить приём по номеру (для кадров и проверок). */
   begin(m: number): void {
     this.queue = [];
+    if (m >= M.fake) {
+      this.encore = true;
+      this.phase = 3;
+    }
+    if (m === M.fake) this.y = this.floor - this.h;
     this.start(this.play, m);
   }
 
@@ -509,6 +737,47 @@ export class Tigran extends Boss {
         this.blink(p, pl.cx + this.side * 118, this.floor);
         this.stance = 4;
         this.tell(20, 0.5);
+        break;
+      case M.dribble:
+        this.side = pl.cx < mid ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 190, this.floor);
+        this.facing = -this.side;
+        this.ay = Math.floor(p.rng.next() * 4);
+        this.stance = 5;
+        this.tell(24, 1.4);
+        break;
+      case M.three:
+        this.side = pl.cx < mid ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 200, this.floor - 96);
+        this.facing = -this.side;
+        this.stance = 5;
+        this.tell(26, 1.1);
+        break;
+      case M.dunk:
+        this.blink(p, pl.cx, this.floor - 126);
+        this.tell(22, 0.55);
+        break;
+      case M.spin:
+        this.side = pl.cx < mid ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 160, this.floor);
+        this.facing = -this.side;
+        this.stance = 5;
+        this.t0 = 18;
+        this.tell(18, 1.6);
+        break;
+      case M.pass:
+        this.side = pl.cx < mid ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 170, this.floor - 60);
+        this.facing = -this.side;
+        this.stance = 5;
+        this.t0 = 20;
+        this.tell(20, 1.2);
+        break;
+      case M.halo:
+        this.side = pl.cx < mid ? 1 : -1;
+        this.blink(p, pl.cx + this.side * 120, this.floor - 112);
+        this.stance = 4;
+        this.tell(26, 0.45);
         break;
     }
   }
@@ -782,13 +1051,189 @@ export class Tigran extends Boss {
       }
       case M.fake:
         return this.runFake(p, t);
+      case M.dribble: {
+        // четыре мяча скачут по полу — у каждого своя скорость и своя высота: низкий перепрыгни, под высоким пробеги
+        const cnt = 4;
+        const u = t - 24;
+        if (u >= 0 && u % 22 === 0 && this.n < cnt) {
+          const i = this.n++;
+          const dir = -this.side;
+          const [sp, rb] = DRIBBLE[(i + this.ay) % 4]!;
+          p.ents.push(new Ball(this.cx + dir * 10, this.floor - 22, dir * sp, 2, this.floor, 12, rb, 0.24, 0, this.wallL, this.wallR));
+          sound.sfx('swing', 0.9, 0.5);
+        }
+        this.stance = 5;
+        return u > cnt * 22 + 6;
+      }
+      case M.three: {
+        // три навесных: в героя, на упреждение и рядом. Где мяч ляжет — по полу идут волны.
+        const u = t - 26;
+        if (u >= 0 && u % 24 === 0 && this.n < 3) {
+          const i = this.n++;
+          const T = 60;
+          const tx = Math.max(this.wallL + 12, Math.min(this.wallR - 12, i === 0 ? pl.cx : i === 1 ? pl.cx + pl.body.vx * T * 0.7 : pl.cx + p.rng.range(-36, 36)));
+          const b = Ball.lob(this.cx + this.facing * 9, this.y - 2, tx, this.floor, T, 0.2, this.wallL, this.wallR);
+          b.wave = true;
+          p.ents.push(b);
+          sound.sfx('swing', 0.7, 0.6);
+        }
+        this.facing = pl.cx > this.cx ? 1 : -1;
+        this.stance = 5;
+        return u > 3 * 24 + 8;
+      }
+      case M.dunk: {
+        if (t < 14) this.x += (pl.cx - this.cx) * 0.22;
+        if (t < 22) return false;
+        if (this.pass === 0) {
+          this.stance = 2;
+          this.facing = pl.cx > this.cx ? 1 : -1;
+          this.y += 10;
+          if (this.y + this.h >= this.floor) {
+            this.y = this.floor - this.h;
+            this.pass = 1;
+            this.n = t;
+            p.shake(7, 16);
+            sound.sfx('slam', 0.6, 1);
+            p.parts.burst(this.cx, this.floor - 2, 18, ASH[3], 2.8, p.vrng, 22, 0.1, 2);
+            p.ents.push(new Shockwave(this.cx + 6, this.floor, 1, 3.4, RED), new Shockwave(this.cx - 16, this.floor, -1, 3.4, RED));
+            // мяч отлетает от пола и идёт за героем: ещё два скачка
+            const T = 54;
+            const b = Ball.lob(this.cx, this.floor - 12, Math.max(this.wallL + 12, Math.min(this.wallR - 12, pl.cx + pl.body.vx * T * 0.6)), this.floor, T, 0.22, this.wallL, this.wallR);
+            b.hot = true;
+            b.bounces = 2;
+            b.rebound = 4.6;
+            b.vx = b.vx || this.facing * 0.8;
+            p.ents.push(b);
+          }
+          return false;
+        }
+        // встаёт с колена: здесь его можно достать
+        this.stance = 3;
+        return t - this.n > 22;
+      }
+      case M.spin: {
+        // крутит мяч на пальце и бросает, когда захочет: по полу — прыгай, на высоте прыжка — стой
+        const total = 3;
+        this.facing = -this.side;
+        this.stance = 5;
+        if (this.pass === 0 && t >= this.t0) {
+          const wait = [14, 30, 46][this.pick(p, 3)]!;
+          this.low = this.n === 0 ? p.rng.next() < 0.5 : p.rng.next() < 0.65 ? !this.low : this.low;
+          this.t1 = t + wait;
+          this.pass = 1;
+        } else if (this.pass === 1) {
+          if (t === this.t1 - 12) this.tell(12, this.low ? 0.8 : 1.5);
+          if (t >= this.t1) {
+            const y = this.low ? this.floor - 9 : this.floor - 42;
+            // от дальней стены мяч вернётся: увернуться надо дважды
+            p.ents.push(new Ball(this.cx + this.facing * 10, y, this.facing * 5.4, 0, this.floor + 999, 0, 0, 0, 1, this.wallL, this.wallR, 300));
+            sound.sfx('shoot', 0.7, 0.7);
+            this.n++;
+            this.pass = 0;
+            this.t0 = t + 8;
+            if (this.n >= total) {
+              this.pass = 2;
+              this.t1 = t + 18;
+            }
+          }
+        }
+        if (this.pass !== 1 && t < this.t0) this.stance = 1;
+        return this.pass === 2 && t >= this.t1;
+      }
+      case M.pass: {
+        // пас самому себе: линия идёт через героя, на том конце он же и ловит
+        const total = 5;
+        if (this.pass === 0 && t >= this.t0) {
+          const sx = this.cx + this.facing * 8;
+          const sy = this.y - 6;
+          let dx = pl.cx - sx;
+          let dy = pl.cy - sy;
+          const d = Math.hypot(dx, dy) || 1;
+          dx /= d;
+          dy /= d;
+          const len = Math.max(150, d + 100);
+          this.ax = sx;
+          this.ay = sy;
+          this.bx = this.clampX(sx + dx * len);
+          this.by = Math.max(this.floor - 150, Math.min(this.floor - 14, sy + dy * len));
+          this.pass = 1;
+          this.t0 = t + 16;
+          this.tell(16, 1.2 + this.n * 0.1);
+        } else if (this.pass === 1 && t >= this.t0) {
+          const dx = this.bx - this.ax;
+          const dy = this.by - this.ay;
+          const F = Math.max(4, Math.ceil(Math.hypot(dx, dy) / 9));
+          p.ents.push(new Ball(this.ax, this.ay, dx / F, dy / F, this.floor + 999, 0, 0, 0, 0, this.wallL, this.wallR, F));
+          sound.sfx('swing', 1.4, 0.5);
+          this.pass = 2;
+          this.t1 = t + F;
+        } else if (this.pass === 2 && t >= this.t1) {
+          this.blink(p, this.bx, this.by + 30);
+          this.facing = pl.cx > this.cx ? 1 : -1;
+          this.n++;
+          this.pass = 0;
+          this.t0 = t + 10;
+          if (this.n >= total) {
+            this.pass = 3;
+            this.t1 = t + 14;
+          }
+        }
+        this.stance = this.pass === 2 ? 1 : 5;
+        return this.pass === 3 && t >= this.t1;
+      }
+      case M.halo: {
+        // ореол: кольцо сжимается вокруг героя, просвет — сбоку, каждый раз с другой стороны
+        const rings = 3;
+        const u = t - 26;
+        if (u >= 0 && u % 38 === 0 && this.n < rings) {
+          const i = this.n++;
+          const cx = pl.cx;
+          const cy = Math.min(pl.cy, this.floor - 12);
+          const R = 132;
+          const cnt = 18;
+          const sp = 1.9;
+          const gap = (i % 2 === 0) === this.side > 0 ? -0.12 : Math.PI + 0.12;
+          for (let j = 0; j < cnt; j++) {
+            const a = (j / cnt) * Math.PI * 2;
+            let da = Math.abs(a - gap) % (Math.PI * 2);
+            if (da > Math.PI) da = Math.PI * 2 - da;
+            if (da < 0.44) continue;
+            const x = cx + Math.cos(a) * R;
+            const y = cy + Math.sin(a) * R;
+            if (y > this.floor - 4 || y < 20 || x < this.wallL || x > this.wallR) continue;
+            this.shot(p, x, y, -Math.cos(a) * sp, -Math.sin(a) * sp, j & 1 ? RED : ASH[4], 3, 0, Math.ceil(R / sp) + 8);
+          }
+          p.ring(cx, cy, R, ASH[3], 18);
+          sound.sfx('charge', 0.6 + i * 0.2, 0.6);
+        }
+        this.stance = 4;
+        return u > rings * 38 + 20;
+      }
     }
     return true;
   }
 
-  /** Ложный финал: упал, занавес почти закрылся — и картинка рвётся. */
+  /** Сказать своё: окно разговора. Пока оно открыто, игра стоит. */
+  private speak(p: Play): void {
+    const m = this.dlg;
+    if (!m) return;
+    this.talkS = 1;
+    this.talking = true;
+    p.input.consume();
+    p.modal = new m.DialogModal(
+      (p.save.flags[HEARD] ? TALK_AGAIN : TALK).map(([who, text]) => ({ who, text })),
+      () => {
+        p.save.flags[HEARD] = 1;
+        this.talkS = 2;
+        this.talking = false;
+      },
+    );
+  }
+
+  /** Ложный финал: упал, занавес почти закрылся — картинка рвётся, он встаёт, говорит и достаёт мяч. */
   private runFake(p: Play, t: number): boolean {
-    this.stance = 3;
+    const pl = p.player;
+    if (t < 170) this.stance = 3;
     if (t === 76 && !p.rush) p.victory = { title: this.title, t: 0, color: this.color, head: 'Страж повержен' };
     if (t > 120 && t < 170) p.glitch = Math.max(p.glitch, (t - 120) / 50);
     if (t === 170) {
@@ -796,22 +1241,41 @@ export class Tigran extends Boss {
       p.glitch = 1;
       p.flash = 10;
       p.flashColor = '#000000';
+      p.shake(6, 20);
+      sound.sfx('neon_off', 0.5, 1);
+    }
+    if (t >= 170 && t <= 200) {
+      // встаёт молча и поворачивается к залу
+      this.stance = 0;
+      this.facing = pl.cx > this.cx ? 1 : -1;
+    }
+    if (t >= 200 && this.talkS !== 2) {
+      if (p.rush) this.talkS = 2;
+      else if (this.talkS === 0) this.speak(p);
+      // ждём, пока договорит (и пока окно подгрузится)
+      this.mt = 200;
+      return false;
+    }
+    if (t === 201) {
+      p.glitch = 1;
+      p.flash = 10;
+      p.flashColor = '#000000';
       p.shake(8, 30);
       sound.sfx('screech', 0.5, 1);
-      sound.sfx('neon_off', 0.5, 1);
-      sound.music(p.def.music ?? 'boss1');
-      // на бис он быстрее
+      sound.music('boss11');
+      // в овертайме он быстрее
       this.tempo *= 1.1;
       this.announce(p);
       p.ring(this.cx, this.cy, 180, RED, 40);
+      p.parts.burst(this.cx + this.facing * 8, this.y - 6, 14, BALL[3], 2.2, p.vrng, 20, 0, 2, PK.GLOW);
     }
-    if (t >= 170) {
-      this.stance = 4;
+    if (t > 200) {
+      this.stance = 5;
       // здоровье возвращается на глазах
-      this.hp = Math.min(Math.round(this.maxHp * 0.42), this.hp + Math.ceil(this.maxHp * 0.011));
+      this.hp = Math.min(Math.round(this.maxHp * 0.5), this.hp + Math.ceil(this.maxHp * 0.012));
       if (t % 4 === 0) p.parts.spawn(this.cx + p.vrng.range(-40, 40), this.floor, 0, -p.vrng.range(1, 2.4), 30, RED, 2, 0, PK.GLOW);
     }
-    if (t < 214) return false;
+    if (t < 248) return false;
     this.show();
     return true;
   }
@@ -829,7 +1293,8 @@ export class Tigran extends Boss {
     if (this.vis < 1) this.vis = Math.min(1, this.vis + 0.14);
     if (this.jit > 0) this.jit--;
     if (this.state === M.rest) {
-      this.stance = 0;
+      // в овертайме он ждёт с мячом на пальце
+      this.stance = this.encore ? 5 : 0;
       this.facing = pl.cx > this.cx ? 1 : -1;
       // опускается на пол и ждёт
       const want = this.floor - this.h;
@@ -861,7 +1326,7 @@ export class Tigran extends Boss {
     this.setDark(p, 0);
     this.show();
     this.y = Math.min(this.y, this.floor - this.h);
-    for (const e of p.ents) if (e instanceof Slash || e instanceof Mine || e instanceof Shade) e.dead = true;
+    for (const e of p.ents) if (e instanceof Slash || e instanceof Mine || e instanceof Shade || e instanceof Ball) e.dead = true;
   }
 
   override onHit(p: Play, dmg: number, dir: number, kind: Parameters<Boss['onHit']>[3]): boolean {
@@ -926,6 +1391,28 @@ export class Tigran extends Boss {
       ctx.globalAlpha = 1;
     }
     const pose = dying ? 3 : this.stance;
+    const over = this.encore && !dying && (this.state !== M.fake || this.mt > 200);
+    if (over) {
+      // ореол за головой: чёрный диск в тонком белом кольце и наклонное красное
+      const hy = foot - 26 + (pose === 3 ? 7 : 0);
+      ctx.globalAlpha = 0.55 * this.vis;
+      ctx.fillStyle = '#000000';
+      ctx.beginPath();
+      ctx.arc(cx, hy, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = (0.6 + 0.25 * Math.sin(t * 0.07)) * this.vis;
+      ctx.strokeStyle = ASH[4];
+      ctx.beginPath();
+      ctx.arc(cx, hy, 12.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.7 * this.vis;
+      ctx.strokeStyle = RED;
+      ctx.beginPath();
+      ctx.ellipse(cx, hy, 20, 4.5, -0.22 + Math.sin(t * 0.03) * 0.06, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     // рассинхрон: красный и бирюзовый силуэты отстают от фигуры
     const j = this.jit > 0 ? 3 : this.round >= 3 && noise2(t >> 2, 3) > 0.86 ? 2 : 0;
     if (j) {
@@ -942,6 +1429,9 @@ export class Tigran extends Boss {
     }
     ctx.globalAlpha = this.vis;
     figure(ctx, cx, foot, this.facing, pose, t, this.white);
+    // мяч: на пальце — крутится; перед данком — над головой, в падении — в вытянутой руке
+    if (over && pose === 5) drawBall(ctx, cx + this.facing * 8, foot - 37, t * 0.45, false, this.white);
+    else if (this.state === M.dunk && this.pass === 0 && !dying) drawBall(ctx, cx + this.facing * (pose === 2 ? 13 : 8), foot - (pose === 2 ? 20 : 36), t * 0.2, true, this.white);
     ctx.globalAlpha = 1;
     this.eyeX = Math.round(cx) + this.facing * 3;
     this.eyeY = Math.round(foot) - 26 + (pose === 3 ? 7 : 0);
@@ -967,7 +1457,7 @@ export class Tigran extends Boss {
       ctx.fillRect(x + (t % 6 < 3 ? -2 : 2), y + ((t * 3) % b.h), b.w, 2);
       ctx.globalAlpha = 1;
     }
-    if (this.state === M.slam && this.pass === 0) {
+    if ((this.state === M.slam || this.state === M.dunk) && this.pass === 0) {
       // метка на полу под ним
       const x = Math.round(this.cx - camX);
       const y = Math.round(this.floor - camY);
@@ -991,6 +1481,29 @@ export class Tigran extends Boss {
         ctx.lineTo(Math.round(this.ax - camX), Math.round(this.ay - camY));
         ctx.stroke();
       }
+    }
+    if (this.state === M.spin && this.pass === 1 && this.t1 - this.mt <= 12) {
+      // куда пойдёт мяч: линия на высоте броска
+      const y = Math.round((this.low ? this.floor - 9 : this.floor - 42) - camY);
+      const x0 = Math.round(this.cx - camX);
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = t % 4 < 2 ? RED : ASH[4];
+      for (let i = 1; i < 40; i++) ctx.fillRect(x0 + this.facing * i * 10, y, 5, 1);
+      ctx.globalAlpha = 1;
+    }
+    if (this.state === M.pass && this.pass === 1) {
+      // линия паса и место, где он его поймает
+      const x0 = this.ax - camX;
+      const y0 = this.ay - camY;
+      const x1 = this.bx - camX;
+      const y1 = this.by - camY;
+      const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 9));
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = t % 4 < 2 ? RED : ASH[4];
+      for (let i = 0; i <= n; i += 2) ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 2, 2);
+      ctx.globalAlpha = 0.35;
+      figure(ctx, x1, y1 + 30, x0 > x1 ? 1 : -1, 1, t, false, RED2);
+      ctx.globalAlpha = 1;
     }
     if (this.state === M.silence && this.gone && this.mt % 34 > 6) {
       // в темноте — только два огонька где-то у края

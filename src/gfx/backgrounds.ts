@@ -2002,30 +2002,55 @@ function build(zid: ZoneId): Background {
         seed,
       );
       starColor = '#a8a8b6';
-      // затмение: чёрный диск в белой короне
+      // чёрная дыра: диск в белой короне и наклонные кольца — дальняя половина за диском, ближняя поверх
+      const RINGS: readonly (readonly [number, number, number, number, string])[] = [
+        [33, 5, 0.95, 1.6, '#fff4e8'],
+        [43, 6.5, 0.7, 1.2, '#ffc9b0'],
+        [55, 8.5, 0.5, 1, '#e23a4b'],
+        [70, 11, 0.3, 0.8, '#e23a4b'],
+        [88, 14, 0.14, 0.8, '#8d8d9a'],
+      ];
       F(-1, (ctx, t, _ox, _y, camX) => {
         const x = VIEW_W * 0.6 - camX * 0.012;
         const y = 108;
         const k = 0.8 + 0.2 * Math.sin(t * 0.021);
+        const tilt = -0.2;
+        const half = (near: boolean): void => {
+          for (let i = 0; i < RINGS.length; i++) {
+            const [rx, ry, a, w, col] = RINGS[i]!;
+            ctx.strokeStyle = rgba(col, a * (0.82 + 0.18 * Math.sin(t * 0.033 + i * 1.7)));
+            ctx.lineWidth = w;
+            ctx.beginPath();
+            ctx.ellipse(x, y, rx, ry, tilt, near ? 0 : Math.PI, near ? Math.PI : Math.PI * 2);
+            ctx.stroke();
+          }
+        };
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.45 * k;
-        drawGlow(ctx, '#e23a4b', x, y, 64);
+        drawGlow(ctx, '#e23a4b', x, y, 70);
         ctx.globalAlpha = 1;
         drawGlow(ctx, '#f0f0f6', x, y, 34);
         drawGlow(ctx, '#f0f0f6', x - 6, y - 5, 26);
+        half(false);
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = '#030304';
         ctx.beginPath();
         ctx.arc(x, y, 18, 0, Math.PI * 2);
         ctx.fill();
-        // корона: тонкое кольцо и яркая «бусина» на краю
+        // корона: тонкое кольцо, сверху ярче — свет дальней стороны, загнутый над диском
         ctx.strokeStyle = rgba('#f0f0f6', 0.55 + 0.25 * k);
         ctx.lineWidth = 0.7;
         ctx.beginPath();
         ctx.arc(x, y, 18.4, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - 14.5, y - 12.5, 1.5, 1.5);
+        ctx.strokeStyle = rgba('#ffe9d8', 0.75);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(x, y, 20, Math.PI * 1.08, Math.PI * 1.92);
+        ctx.stroke();
+        ctx.globalCompositeOperation = 'lighter';
+        half(true);
+        ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = '#030304';
         // раз в несколько секунд диск «рвёт» по строке
         const g = t % 430;
