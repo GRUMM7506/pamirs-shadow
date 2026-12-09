@@ -29,7 +29,7 @@ import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import type { Entity } from './entity';
 import type { Game, Scene } from './game';
 import { Player, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
-import { blinkOn } from './skins';
+import { skinPerk } from './skins';
 import { deleteSlot, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
@@ -92,6 +92,9 @@ export const CHARGE_T = 30;
 const CORPSE_T = 20;
 const ROOM_PX_W = CELL_W * TILE;
 const ROOM_PX_H = CELL_H * TILE;
+
+/** Сколько кадров погоды прокрутить при входе в комнату: дольше всех живут лепестки (460). */
+const AIR_SETTLE = 460;
 
 export class Play implements Scene, PlayerHost {
   readonly id = 'Play';
@@ -216,9 +219,8 @@ export class Play implements Scene, PlayerHost {
     return this.save.abilities.includes(a);
   }
   perk(id: string): boolean {
-    // перенос вместо рывка — не амулет, а облик
-    if (id === 'blink') return blinkOn();
-    return amuletOn(this, id);
+    // перенос, быстрый бег и высокий прыжок — не амулеты, а облики
+    return skinPerk(id) ?? amuletOn(this, id);
   }
   anchors(): { x: number; y: number; active: boolean }[] {
     const out: { x: number; y: number; active: boolean }[] = [];
@@ -429,6 +431,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     this.cam.snap(p.cx, p.cy);
+    this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
     if (prevZone !== def.zone) {
       this.banner = { title: this.zone.name, sub: this.zone.sub, t: 0 };
@@ -1299,6 +1302,17 @@ export class Play implements Scene, PlayerHost {
       if (isSolid(tile) || tile === T.ONEWAY || tile === T.WATER) return t;
     }
     return maxT;
+  }
+
+  /**
+   * Воздух комнаты «уже идёт»: снег, дождь, листья и пылинки не начинаются с порога.
+   * Прокручиваем погоду вперёд на срок жизни самой долгой частицы — к первому кадру воздух полон.
+   */
+  private settleAir(): void {
+    for (let i = 0; i < AIR_SETTLE; i++) {
+      this.parts.update();
+      this.weather();
+    }
   }
 
   /** Погода и воздух. Всё на косметическом генераторе: на игру и реплеи не влияет. */

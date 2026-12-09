@@ -38,7 +38,8 @@ export interface RushConfig {
   hp: number;
   amulets: string[];
 }
-export const RUSH_SLOTS = 4;
+/** Надеть можно что угодно и сколько угодно. В зачёт — не больше ячеек, чем бывает в самой игре (3 и четыре шнурка). */
+export const RUSH_FAIR_SLOTS = 7;
 export const RUSH_HP = [3, 12] as const;
 /** Амулеты, от которых на арене есть толк (монет и тайников там нет). */
 export const RUSH_AMULETS = AMULETS.filter((a) => !['magnet', 'purse', 'sense'].includes(a.id));
@@ -65,7 +66,7 @@ export function cleanRush(c: Partial<RushConfig> | null): RushConfig {
   const hp = Math.max(RUSH_HP[0], Math.min(RUSH_HP[1], Math.round(Number(c.hp) || d.hp)));
   const amulets: string[] = [];
   for (const id of Array.isArray(c.amulets) ? c.amulets : d.amulets)
-    if (RUSH_AMULETS.some((a) => a.id === id) && !amulets.includes(id) && usedSlots([...amulets, id]) <= RUSH_SLOTS) amulets.push(id);
+    if (RUSH_AMULETS.some((a) => a.id === id) && !amulets.includes(id)) amulets.push(id);
   return { foe, diff, hp, amulets };
 }
 export function loadRush(): RushConfig {
@@ -83,8 +84,8 @@ export function saveRush(c: RushConfig): void {
   }
 }
 
-/** Зачёт (рекорд и «Семь печатей»): все семеро, не легче нормальной сложности и не больше семи сердец. */
+/** Зачёт (рекорд и «Семь печатей»): все семеро, не легче нормальной сложности, не больше семи сердец и семи ячеек. */
 export function rushOfficial(c: RushConfig): boolean {
-  return c.foe === 'all' && c.diff !== 'easy' && c.hp <= 7;
+  return c.foe === 'all' && c.diff !== 'easy' && c.hp <= 7 && usedSlots(c.amulets) <= RUSH_FAIR_SLOTS;
 }
 

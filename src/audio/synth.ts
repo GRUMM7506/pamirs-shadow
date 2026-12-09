@@ -267,6 +267,16 @@ export function ksPluck(freq: number, sr: number, dur: number, bright: number, s
     out[i] = a;
     idx = (idx + 1) % period;
   }
+  // корпус инструмента: верх струны срезан плавно (два звена по 6 дБ/окт) — щипок остаётся, «песок» уходит
+  const fc = Math.min(3400, Math.max(900, freq * (3 + bright * 5)));
+  const k = 1 - Math.exp((-2 * Math.PI * fc) / sr);
+  let y1 = 0;
+  let y2 = 0;
+  for (let i = 0; i < n; i++) {
+    y1 += (out[i]! - y1) * k;
+    y2 += (y1 - y2) * k;
+    out[i] = y2;
+  }
   // быстрый «щелчок» медиатора и мягкий хвост
   const fade = Math.floor(sr * 0.02);
   for (let i = 0; i < fade; i++) out[n - 1 - i]! *= i / fade;

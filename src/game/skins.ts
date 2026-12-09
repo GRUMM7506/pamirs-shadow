@@ -1,6 +1,6 @@
 /**
  * Облики героя: открываются достижениями и общие для всех слотов (как и сами достижения).
- * Только чёрное худи меняет игру: вместо рывка — перенос, чуть дальше обычного рывка.
+ * У каждого, кроме рабочей куртки, своя плюшка: бег, прыжок, монеты или перенос вместо рывка.
  */
 import { heroSkin, setHeroSkin, type SkinId } from '../gfx/hero';
 import { storage, STORE } from './save';
@@ -9,6 +9,8 @@ export interface SkinDef {
   id: SkinId;
   name: string;
   desc: string;
+  /** Плюшка одной строкой: что облик меняет в игре. */
+  perk?: string;
   /** Как получить (видно, пока облик закрыт). */
   how: string;
   /** Достижение, которое открывает облик. */
@@ -21,10 +23,10 @@ export interface SkinDef {
 
 export const SKINS: SkinDef[] = [
   { id: 'courier', name: 'Курьер', desc: 'Куртка, кепка и короб. Как в первый рабочий день.', how: '', ach: null },
-  { id: 'postman', name: 'Почтальон', desc: 'Форма с кантом и сумка, из которой торчит письмо.', how: 'Разнеси все письма из сумки Рафика.', ach: 'postman' },
-  { id: 'lamb', name: 'Чабан', desc: 'Чапан, тюбетейка и барашек за спиной. Барашек не против.', how: '', ach: 'khurshed', hidden: true },
-  { id: 'gold', name: 'Золотой', desc: 'Весь из золота. Даже шнурки.', how: 'Пройди игру на 100%.', ach: 'hundred' },
-  { id: 'hoodie', name: 'Чёрное худи', desc: 'Капюшон, тишина и шаг сквозь пустоту: вместо рывка — перенос, и чуть дальше.', how: '', ach: 'tigran', secret: true },
+  { id: 'postman', name: 'Почтальон', desc: 'Форма с кантом и сумка, из которой торчит письмо.', perk: 'Бег ×1,5', how: 'Разнеси все письма из сумки Рафика.', ach: 'postman' },
+  { id: 'lamb', name: 'Чабан', desc: 'Чапан, тюбетейка и барашек за спиной. Барашек не против.', perk: 'Прыжок ×1,5', how: '', ach: 'khurshed', hidden: true },
+  { id: 'gold', name: 'Золотой', desc: 'Весь из золота. Даже шнурки.', perk: 'Монеты ×2', how: 'Пройди игру на 100%.', ach: 'hundred' },
+  { id: 'hoodie', name: 'Чёрное худи', desc: 'Капюшон, тишина и шаг сквозь пустоту. Чуть дальше обычного рывка.', perk: 'Перенос вместо рывка', how: '', ach: 'tigran', secret: true },
 ];
 
 function achSet(): Set<string> {
@@ -67,7 +69,31 @@ export function chooseSkin(id: SkinId): void {
   setHeroSkin(id);
 }
 
+/** Плюшки обликов в числах. */
+export const SKIN_PERK = {
+  /** Почтальон: во столько раз быстрее бег. */
+  speed: 1.5,
+  /** Чабан: во столько раз выше прыжок. */
+  jump: 1.5,
+  /** Золотой: во столько раз больше монет выпадает. */
+  coins: 2,
+} as const;
+
+/** Плюшки, которые даёт не амулет, а облик: id для Player.perk → облик. */
+const PERK_SKIN: Record<string, SkinId> = { blink: 'hoodie', swift: 'postman', leap: 'lamb' };
+
+/** Плюшка облика сейчас в деле? null — такой плюшки у обликов нет (спрашивай амулеты). */
+export function skinPerk(id: string): boolean | null {
+  const skin = PERK_SKIN[id];
+  return skin ? heroSkin() === skin : null;
+}
+
 /** Сейчас надето худи: рывок заменён переносом. */
 export function blinkOn(): boolean {
   return heroSkin() === 'hoodie';
+}
+
+/** Множитель выпадающих монет: золотому везёт вдвое. */
+export function coinLuck(): number {
+  return heroSkin() === 'gold' ? SKIN_PERK.coins : 1;
 }

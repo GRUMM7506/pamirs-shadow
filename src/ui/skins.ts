@@ -1,7 +1,7 @@
 /** «Облик»: выбор костюма героя. Открытые — общие для всех слотов, как достижения. */
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { fillFrame } from './viewframe';
-import { drawText, wrapText } from '../gfx/font';
+import { drawText, textWidth, wrapText } from '../gfx/font';
 import { animFrame, drawFrame, getAtlas } from '../gfx/atlas';
 import { setHeroSkin, type SkinId } from '../gfx/hero';
 import { sound } from '../audio/sound';
@@ -63,7 +63,7 @@ export class SkinsScene implements Scene {
     const px = 34;
     const py = 34;
     const pw = VIEW_W - 68;
-    const ph = 176;
+    const ph = 196;
     drawPanel(ctx, px, py, pw, ph, { title: 'Облик' });
     // список слева
     const lx = px + 30;
@@ -81,7 +81,7 @@ export class SkinsScene implements Scene {
     const bx = px + 196;
     const bw = pw - 212;
     const by = py + 20;
-    const bh = 104;
+    const bh = 98;
     ctx.fillStyle = K.ink;
     ctx.fillRect(bx, by, bw, bh);
     const g = ctx.createLinearGradient(0, by, 0, by + bh);
@@ -116,7 +116,16 @@ export class SkinsScene implements Scene {
     drawText(ctx, has || !s.hidden ? s.name : '???', bx + bw / 2, ty, { align: 'center', color: has ? UI.sel : UI.dim });
     drawDivider(ctx, bx + 10, ty + 13, bw - 20, false);
     const text = has ? s.desc : s.hidden ? 'Тайный облик. Ищи, где не ждут.' : s.how;
-    wrapText(text, bw - 8).slice(0, 4).forEach((l, i) => drawText(ctx, l, bx + bw / 2, ty + 19 + i * 10, { align: 'center', color: has ? UI.text : UI.dim, shadow: null }));
+    // плюшка — первой строкой: закрытому (но не тайному) облику она ещё и повод его добыть
+    const perk = has || !s.hidden ? s.perk : undefined;
+    let dy = ty + 19;
+    if (perk) {
+      const w = textWidth(perk);
+      drawIcon(ctx, 'star', bx + bw / 2 - w / 2 - 7, dy + 5);
+      drawText(ctx, perk, bx + bw / 2 + 4, dy, { align: 'center', color: has ? UI.teal : '#5a9a94', shadow: null });
+      dy += 12;
+    }
+    wrapText(text, bw - 8).slice(0, 3).forEach((l, i) => drawText(ctx, l, bx + bw / 2, dy + i * 10, { align: 'center', color: has ? UI.text : UI.dim, shadow: null }));
     drawHints(ctx, this.game.input, has ? [['confirm', s.id === this.worn ? 'надето' : 'надеть'], ['back', 'назад']] : [['back', 'назад']], VIEW_H - 26);
   }
 }

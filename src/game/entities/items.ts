@@ -13,6 +13,7 @@ import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import type { Ability } from '../player';
 import { amuletOn } from '../amulets';
+import { coinLuck } from '../skins';
 
 export function itemKey(p: Play, x: number, y: number, kind: string): string {
   return `${kind}:${p.def.id}:${x},${y}`;
@@ -519,7 +520,7 @@ export function twinkle(ctx: CanvasRenderingContext2D, x: number, y: number, k: 
 }
 
 export function dropCoins(p: Play, x: number, y: number, total: number): void {
-  let left = total;
+  let left = Math.round(total * coinLuck());
   while (left > 0) {
     const v = left >= 10 ? 5 : 1;
     left -= v;

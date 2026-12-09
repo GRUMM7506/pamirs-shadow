@@ -335,14 +335,18 @@ export class Player {
     const ix = this.state === 'hurt' && this.stateT < 12 ? 0 : inp.axisX();
     if (this.state === 'hurt' && this.stateT > 14) this.state = 'normal';
 
-    // горизонталь
-    const target = ix * MOVE.runMax;
+    // горизонталь (почтальон бежит быстрее и так же резво разгоняется)
+    const swift = h.perk?.('swift') ? MOVE.swiftRun : 1;
+    const runMax = MOVE.runMax * swift;
+    const leap = h.perk?.('leap') ? MOVE.leapVel : 1;
+    const target = ix * runMax;
     let accel: number;
     if (this.onIce) accel = ix !== 0 ? MOVE.iceAccel : MOVE.iceDecel;
     else if (this.onGround) accel = ix !== 0 ? MOVE.runAccel : MOVE.runDecel;
     else accel = ix !== 0 ? MOVE.airAccel : MOVE.airDecel;
+    accel *= swift;
     if (this.wallLock > 0) accel *= 0.25;
-    if (Math.abs(b.vx) > MOVE.runMax && sign(b.vx) === ix) accel *= 0.3; // сохраняем инерцию
+    if (Math.abs(b.vx) > runMax && sign(b.vx) === ix) accel *= 0.3; // сохраняем инерцию
     b.vx = approach(b.vx, target, accel);
     if (ix !== 0 && this.wallLock <= 0 && this.attackLock <= 0) this.facing = ix;
 
@@ -378,7 +382,7 @@ export class Player {
     // прыжки
     if (this.jumpBuf > 0 && !(inp.down('down') && this.onGround && this.standingOnOneWay(h))) {
       if (this.coyote > 0) {
-        b.vy = -MOVE.jumpVel;
+        b.vy = -MOVE.jumpVel * leap;
         this.jumpBuf = 0;
         this.coyote = 0;
         this.jumpHeld = true;
@@ -391,7 +395,7 @@ export class Player {
         const wd = this.wallDir !== 0 ? this.wallDir : this.wallLast;
         // держишь к стене — лезешь вдоль неё: слабый отскок, герой сам вернётся к той же стене
         const hop = ix === wd;
-        b.vy = -MOVE.wallJumpVy;
+        b.vy = -MOVE.wallJumpVy * leap;
         b.vx = -wd * (hop ? MOVE.wallHopVx : MOVE.wallJumpVx);
         this.facing = -wd;
         this.wallLock = hop ? MOVE.wallHopLock : MOVE.wallJumpLock;
@@ -405,7 +409,7 @@ export class Player {
         this.squashY = 1.25;
         h.event('walljump', wd > 0 ? b.x + b.w : b.x, this.cy, -wd);
       } else if (h.has('double') && this.doubleAvail) {
-        b.vy = -MOVE.doubleJumpVel;
+        b.vy = -MOVE.doubleJumpVel * leap;
         this.doubleAvail = false;
         this.jumpBuf = 0;
         this.jumpHeld = true;
@@ -559,8 +563,8 @@ export class Player {
       this.state = 'normal';
       this.jumpBuf = 0;
       this.coyote = 0;
-      b.vy = -MOVE.jumpVel;
-      b.vx = this.dashDir * MOVE.runMax * 1.25;
+      b.vy = -MOVE.jumpVel * (h.perk?.('leap') ? MOVE.leapVel : 1);
+      b.vx = this.dashDir * MOVE.runMax * 1.25 * (h.perk?.('swift') ? MOVE.swiftRun : 1);
       this.jumpHeld = true;
       h.event('jump', this.cx, this.bottom);
     }
@@ -629,7 +633,7 @@ export class Player {
     else b.vy = approach(b.vy, surface ? 0 : -0.35, 0.05);
     // выпрыгнуть из воды у поверхности
     if (this.jumpBuf > 0 && surface) {
-      b.vy = -MOVE.jumpVel * 0.95;
+      b.vy = -MOVE.jumpVel * 0.95 * (h.perk?.('leap') ? MOVE.leapVel : 1);
       this.jumpBuf = 0;
       this.jumpHeld = true;
       h.event('jump', this.cx, this.bottom);

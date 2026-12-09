@@ -279,15 +279,21 @@ export class PauseMenu implements Modal {
     // амулеты этого боя
     drawDivider(ctx, rx + 10, sy + 27, rw - 20);
     if (s.equipped.length === 0) drawText(ctx, 'Амулеты: налегке.', c1, sy + 33, { color: UI.dim });
-    s.equipped.slice(0, 4).forEach((id, i) => {
-      const a = AMULETS.find((x) => x.id === id);
-      if (!a) return;
-      const ax = i % 2 ? c2 : c1;
-      const ay = sy + 33 + (i >> 1) * 11;
-      ctx.fillStyle = a.color;
-      ctx.fillRect(ax + 1, ay + 3, 3, 3);
-      drawText(ctx, a.name, ax + 8, ay, { color: UI.text });
-    });
+    const worn = AMULETS.filter((a) => s.equipped.includes(a.id));
+    if (worn.length <= 4)
+      worn.forEach((a, i) => {
+        const ax = i % 2 ? c2 : c1;
+        const ay = sy + 33 + (i >> 1) * 11;
+        ctx.fillStyle = a.color;
+        ctx.fillRect(ax + 1, ay + 3, 3, 3);
+        drawText(ctx, a.name, ax + 8, ay, { color: UI.text });
+      });
+    else {
+      // много — значками в ряд, как на экране правил
+      drawText(ctx, `Амулетов: ${worn.length}`, c1, sy + 33, { color: UI.text });
+      drawText(ctx, `ячеек ${usedSlots(s.equipped)}`, rx + rw - 10, sy + 33, { align: 'right', color: UI.teal });
+      worn.forEach((a, i) => drawIcon(ctx, 'amulet', c1 + 5 + i * 15, sy + 50, amuletPal(a.color, true)));
+    }
     // приёмы
     drawDivider(ctx, rx + 10, sy + 59, rw - 20);
     const my = sy + 65;

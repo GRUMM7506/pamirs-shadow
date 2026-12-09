@@ -17,9 +17,9 @@ import { DIM, drawIcon } from './icons';
 import { dropTaps, lastTap } from './taps';
 import type { Modal } from './modal';
 import { unlockAchievement } from './achievements';
-import { AMULETS, usedSlots } from '../game/amulets';
+import { usedSlots } from '../game/amulets';
 import { RULES } from '../game/difficulty';
-import { cleanRush, FOES, foesOpen, loadRush, RUSH_AMULETS, RUSH_DIFFS as DIFFS, RUSH_HP, RUSH_SLOTS, rushOfficial, saveRush, SEVEN, type RushConfig } from '../game/rushrules';
+import { cleanRush, FOES, foesOpen, loadRush, RUSH_AMULETS, RUSH_DIFFS as DIFFS, RUSH_FAIR_SLOTS, RUSH_HP, rushOfficial, saveRush, SEVEN, type RushConfig } from '../game/rushrules';
 
 export * from '../game/rushrules';
 import { BOSS_NAMES } from '../story/bosses';
@@ -57,7 +57,7 @@ export function startBossRush(game: Game, cfg: RushConfig = loadRush()): void {
   s.lightMax = 5;
   s.amulets = [...c.amulets];
   s.equipped = [...c.amulets];
-  s.slotsMax = RUSH_SLOTS;
+  s.slotsMax = Math.max(RUSH_FAIR_SLOTS, usedSlots(c.amulets));
   s.flags = { rush: 1 };
   const p = new Play(game, s, -1);
   p.rush = { i: 0, time: 0, done: false, arenas, cfg: c, official: rushOfficial(c) };
@@ -152,22 +152,24 @@ export class RushSetup implements Scene {
     const ok = inp.pressed('confirm') || inp.pressed('jump');
     const back = (inp.pressed('back') || inp.pressed('pause')) && !ok;
     if (this.picking) {
-      const n = RUSH_AMULETS.length + 1;
+      // строки: амулеты, «всё сразу» и «готово»
+      const all = RUSH_AMULETS.length;
+      const n = all + 2;
       const ns = navigate(this.pick, n, inp.pressed('up'), inp.pressed('down'));
       if (ns !== this.pick) sound.sfx('blip', 1.2, 0.3);
       this.pick = ns;
       if (back || (ok && this.pick === n - 1)) {
         this.picking = false;
         sound.sfx('menu');
+      } else if (ok && this.pick === all) {
+        const full = this.cfg.amulets.length === all;
+        this.cfg.amulets = full ? [] : RUSH_AMULETS.map((a) => a.id);
+        sound.sfx('equip', full ? 0.8 : 1);
       } else if (ok) {
         const id = RUSH_AMULETS[this.pick]!.id;
         const on = this.cfg.amulets.includes(id);
         if (on) this.cfg.amulets = this.cfg.amulets.filter((a) => a !== id);
-        else if (usedSlots([...this.cfg.amulets, id]) <= RUSH_SLOTS) this.cfg.amulets.push(id);
-        else {
-          sound.sfx('deny');
-          return;
-        }
+        else this.cfg.amulets.push(id);
         sound.sfx('equip', on ? 0.8 : 1);
       }
       return;
@@ -216,7 +218,7 @@ export class RushSetup implements Scene {
       ['Противник', c.foe === 'all' ? 'Все семеро подряд' : (BOSS_NAMES[c.foe] ?? c.foe)],
       ['Сложность', rules.name, rules.color],
       ['Сердца', String(c.hp), '#ff7a9a'],
-      ['Амулеты', c.amulets.length ? `${c.amulets.length} · ячеек ${usedSlots(c.amulets)}/${RUSH_SLOTS}` : 'без амулетов'],
+      ['Амулеты', c.amulets.length === 0 ? 'без амулетов' : c.amulets.length === RUSH_AMULETS.length ? 'все сразу' : `${c.amulets.length} · ячеек ${usedSlots(c.amulets)}`],
     ];
     rows.forEach(([name, val, col], i) => {
       const y = ly + i * 20;
@@ -259,12 +261,20 @@ export class RushSetup implements Scene {
     y += 3;
     // надетые амулеты
     if (c.amulets.length === 0) drawText(ctx, 'Амулеты: налегке.', rx + 10, y, { color: UI.dim, shadow: null });
-    c.amulets.forEach((id, i) => {
-      const a = AMULETS.find((x) => x.id === id)!;
-      ctx.fillStyle = a.color;
-      ctx.fillRect(rx + 11, y + i * 10 + 3, 3, 3);
-      drawText(ctx, a.name, rx + 18, y + i * 10, { color: UI.text, shadow: null });
-    });
+    const worn = RUSH_AMULETS.filter((a) => c.amulets.includes(a.id));
+    if (worn.length <= 4)
+      worn.forEach((a, i) => {
+        ctx.fillStyle = a.color;
+        ctx.fillRect(rx + 11, y + i * 10 + 3, 3, 3);
+        drawText(ctx, a.name, rx + 18, y + i * 10, { color: UI.text, shadow: null });
+      });
+    else {
+      // много — значками в ряд: названия уже не влезут, а цвета знакомы по лавкам
+      const used = usedSlots(c.amulets);
+      drawText(ctx, worn.length === RUSH_AMULETS.length ? 'Амулеты: все сразу' : `Амулетов: ${worn.length}`, rx + 10, y, { color: UI.text, shadow: null });
+      drawText(ctx, `ячеек ${used}`, rx + rw - 10, y, { align: 'right', color: used > RUSH_FAIR_SLOTS ? '#ff9a5a' : UI.teal, shadow: null });
+      worn.forEach((a, i) => drawIcon(ctx, 'amulet', rx + 15 + i * 15, y + 19, { t: a.color, T: a.color, g: '#ffd46b' }));
+    }
     // зачёт и рекорд — внизу
     const by = ry + ph - 34 - 42;
     drawDivider(ctx, rx + 8, by - 5, rw - 16, false);
@@ -272,7 +282,7 @@ export class RushSetup implements Scene {
     const off = rushOfficial(c);
     drawIcon(ctx, 'trophy', rx + 14, by + 5, off ? undefined : DIM);
     drawText(ctx, best ? `Рекорд: ${formatTime(best)}` : 'Рекорда пока нет', rx + 24, by, { color: off ? UI.sel : UI.dim });
-    wrapText(off ? 'Бой идёт в зачёт.' : 'Свои правила — без рекорда. В зачёт: все семеро, от нормального, до 7 сердец.', rw - 20)
+    wrapText(off ? 'Бой идёт в зачёт.' : `Свои правила — без рекорда. В зачёт: все семеро, от нормального, до 7 сердец и ${RUSH_FAIR_SLOTS} ячеек.`, rw - 20)
       .slice(0, 3)
       .forEach((l, i) => drawText(ctx, l, rx + 10, by + 11 + i * 9, { color: off ? UI.teal : UI.dim, shadow: null }));
     if (this.picking) this.renderPick(ctx);
@@ -285,16 +295,17 @@ export class RushSetup implements Scene {
     dropTaps();
     const n = RUSH_AMULETS.length;
     const w = 444;
-    const h = 40 + (n + 1) * 14;
+    const h = 40 + (n + 2) * 14;
     const x = Math.round((VIEW_W - w) / 2);
     const y = Math.round((VIEW_H - h) / 2) - 4;
     drawPanel(ctx, x, y, w, h, { title: 'Амулеты' });
     const used = usedSlots(this.cfg.amulets);
-    drawText(ctx, `Ячейки: ${used} из ${RUSH_SLOTS}`, x + w - 14, y + 10, { align: 'right', color: used >= RUSH_SLOTS ? '#ff9a5a' : UI.teal });
+    const fair = used <= RUSH_FAIR_SLOTS;
+    drawText(ctx, fair ? `Ячеек занято: ${used} · в зачёт до ${RUSH_FAIR_SLOTS}` : `Ячеек занято: ${used} · без зачёта`, x + w - 14, y + 10, { align: 'right', color: fair ? UI.teal : '#ff9a5a' });
     RUSH_AMULETS.forEach((a, i) => {
       const yy = y + 24 + i * 14;
       const on = this.cfg.amulets.includes(a.id);
-      const fits = on || used + a.slots <= RUSH_SLOTS;
+      const fits = on || used + a.slots <= RUSH_FAIR_SLOTS;
       const sel = i === this.pick;
       menuItem(ctx, a.name, x + 44, yy, sel, { barW: w - 24, key: 'rushpick', color: on ? UI.text : fits ? '#b8acc8' : K.faint });
       const tap = lastTap();
@@ -320,7 +331,14 @@ export class RushSetup implements Scene {
       }
       drawText(ctx, wrapText(a.desc, w - 196)[0] ?? '', x + 182, yy, { color: sel ? UI.text : UI.dim, shadow: null });
     });
-    menuItem(ctx, 'Готово', x + 44, y + 24 + n * 14 + 4, this.pick === n, { barW: w - 24, key: 'rushpick', color: UI.teal });
+    const full = this.cfg.amulets.length === n;
+    menuItem(ctx, full ? 'Снять все' : 'Надеть все', x + 44, y + 24 + n * 14 + 4, this.pick === n, { barW: w - 24, key: 'rushpick', color: UI.sel });
+    const tapAll = lastTap();
+    if (tapAll) {
+      tapAll.x0 = x + 12;
+      tapAll.x1 = x + w - 12;
+    }
+    menuItem(ctx, 'Готово', x + 44, y + 24 + (n + 1) * 14 + 4, this.pick === n + 1, { barW: w - 24, key: 'rushpick', color: UI.teal });
     drawHints(ctx, this.game.input, [['confirm', 'надеть / снять'], ['back', 'готово']], VIEW_H - 14);
   }
 }

@@ -96,7 +96,7 @@ export class WebAudioSound implements SoundApi {
       this.tone.type = 'lowpass';
       this.tone.frequency.value = 18000;
       this.musicDuck = c.createGain();
-      this.musicBus.connect(this.musicDuck).connect(this.tone).connect(this.master);
+      this.musicBus.connect(this.musicDuck).connect(softTop(c)).connect(this.tone).connect(this.master);
       // звуки: глушение под водой и эхо комнаты (короткая свёртка, доля по зоне)
       this.sfxBus = c.createGain();
       this.sfxTone = c.createBiquadFilter();
@@ -690,6 +690,15 @@ export function audioLevel(e: WebAudioSound): { rms: number; peak: number; state
   return { rms: Math.sqrt(s / d.length), peak: pk, state: e.ctx.state };
 }
 
+/** Мягкий верх музыки: полка −4 дБ от 3 кГц. Блеск остаётся, резь уходит. */
+function softTop(c: BaseAudioContext): BiquadFilterNode {
+  const f = c.createBiquadFilter();
+  f.type = 'highshelf';
+  f.frequency.value = 3000;
+  f.gain.value = -4;
+  return f;
+}
+
 /**
  * Офлайн-рендер трека (для проверки уровней и превью): тот же синтез, все слои на полную.
  * solo — оставить только эти инструменты.
@@ -702,12 +711,14 @@ export async function renderSong(id: string, sec: number, solo?: string[]): Prom
   const voices = new Voices(c);
   const bus = c.createGain();
   bus.gain.value = 0.55;
-  bus.connect(c.destination);
+  const top = softTop(c);
+  top.connect(c.destination);
+  bus.connect(top);
   const rev = c.createConvolver();
   rev.buffer = makeImpulse(c, 2.6);
   const revSend = c.createGain();
   revSend.gain.value = first.space;
-  bus.connect(revSend).connect(rev).connect(c.destination);
+  bus.connect(revSend).connect(rev).connect(top);
   const delay = c.createDelay(1);
   delay.delayTime.value = (60 / first.bpm / 4) * 3;
   const fb = c.createGain();

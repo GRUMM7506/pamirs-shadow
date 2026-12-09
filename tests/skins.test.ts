@@ -1,9 +1,15 @@
 /** Облики: открываются достижениями, тайный не виден, пока не открыт; бой со стражами — свои правила и зачёт. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { loadSkin, skinOfAchievement, skinOwned, SKINS, skinsShown } from '../src/game/skins';
+import { coinLuck, loadSkin, skinOfAchievement, skinOwned, skinPerk, SKIN_PERK, SKINS, skinsShown } from '../src/game/skins';
+import { setHeroSkin } from '../src/gfx/hero';
+import { Coin, dropCoins } from '../src/game/entities/items';
+import { Player } from '../src/game/player';
+import type { Play } from '../src/game/play';
+import { newSave } from '../src/game/save';
+import { mapFrom, mask, run, TestHost } from './helpers';
 import { STORE } from '../src/game/save';
 import { MOVE } from '../src/config';
-import { cleanRush, defaultRush, foesOpen, FOES, RUSH_AMULETS, RUSH_SLOTS, rushOfficial } from '../src/game/rushrules';
+import { cleanRush, defaultRush, foesOpen, FOES, RUSH_AMULETS, RUSH_FAIR_SLOTS, rushOfficial } from '../src/game/rushrules';
 import { usedSlots } from '../src/game/amulets';
 import { NEWS } from '../src/ui/news';
 
@@ -65,12 +71,98 @@ describe('облики', () => {
   });
 });
 
+/** Герой на длинном ровном полу; perks — плюшки, которые сейчас в деле. */
+function onFloor(perks: string[]): { p: Player; h: TestHost; top: number } {
+  const rows: string[] = [];
+  for (let y = 0; y < 40; y++) rows.push(y >= 38 ? '#'.repeat(120) : '.'.repeat(120));
+  const h = new TestHost(mapFrom(rows));
+  h.perks = perks;
+  const p = new Player();
+  const top = 38 * 16 - MOVE.hitboxH;
+  p.place(200, top);
+  run(p, h, 5, () => 0);
+  return { p, h, top };
+}
+function jumpHeight(perks: string[]): number {
+  const { p, h, top } = onFloor(perks);
+  let min = p.y;
+  for (let f = 0; f < 90; f++) {
+    h.input.feed(mask('jump'));
+    p.update(h);
+    min = Math.min(min, p.y);
+  }
+  return top - min;
+}
+function runDist(perks: string[]): number {
+  const { p, h } = onFloor(perks);
+  const x0 = p.x;
+  run(p, h, 120, () => mask('right'));
+  return p.x - x0;
+}
+
+describe('плюшки обликов', () => {
+  afterEach(() => setHeroSkin('courier'));
+  it('у каждого облика, кроме рабочей куртки, своя плюшка — и подпись к ней', () => {
+    for (const s of SKINS) expect(!!s.perk, s.id).toBe(s.id !== 'courier');
+  });
+  it('плюшка работает, только пока облик надет', () => {
+    const on = (): string[] => ['swift', 'leap', 'blink'].filter((id) => skinPerk(id));
+    expect(on()).toEqual([]);
+    expect(coinLuck()).toBe(1);
+    setHeroSkin('postman');
+    expect(on()).toEqual(['swift']);
+    setHeroSkin('lamb');
+    expect(on()).toEqual(['leap']);
+    setHeroSkin('hoodie');
+    expect(on()).toEqual(['blink']);
+    setHeroSkin('gold');
+    expect(on()).toEqual([]);
+    expect(coinLuck()).toBe(SKIN_PERK.coins);
+    // про амулеты облики не знают
+    expect(skinPerk('updash')).toBeNull();
+  });
+  it('почтальон бежит в полтора раза быстрее', () => {
+    expect(MOVE.swiftRun).toBe(SKIN_PERK.speed);
+    const k = runDist(['swift']) / runDist([]);
+    expect(k).toBeGreaterThan(1.45);
+    expect(k).toBeLessThan(1.55);
+  });
+  it('чабан прыгает в полтора раза выше', () => {
+    const k = jumpHeight(['leap']) / jumpHeight([]);
+    expect(k).toBeGreaterThan(SKIN_PERK.jump - 0.05);
+    expect(k).toBeLessThan(SKIN_PERK.jump + 0.05);
+  });
+  it('золотому выпадает вдвое больше монет', () => {
+    const sum = (): number => {
+      const p = { ents: [] as Coin[], rng: { range: () => 0 } } as unknown as Play;
+      dropCoins(p, 0, 0, 13);
+      return (p.ents as unknown as Coin[]).reduce((n, c) => n + c.value, 0);
+    };
+    expect(sum()).toBe(13);
+    setHeroSkin('gold');
+    expect(sum()).toBe(26);
+  });
+});
+
 describe('бой со стражами: свои правила', () => {
   it('по умолчанию — все семеро, зачётные правила', () => {
     const d = defaultRush();
     expect(d.foe).toBe('all');
     expect(rushOfficial(d)).toBe(true);
-    expect(usedSlots(d.amulets)).toBeLessThanOrEqual(RUSH_SLOTS);
+    expect(usedSlots(d.amulets)).toBeLessThanOrEqual(RUSH_FAIR_SLOTS);
+  });
+  it('амулетов можно надеть сколько угодно, но в зачёт — не больше, чем ячеек в самой игре', () => {
+    const d = defaultRush();
+    const all = RUSH_AMULETS.map((a) => a.id);
+    expect(cleanRush({ ...d, amulets: all }).amulets).toEqual(all);
+    expect(usedSlots(all)).toBeGreaterThan(RUSH_FAIR_SLOTS);
+    expect(rushOfficial({ ...d, amulets: all })).toBe(false);
+    // ровно семь ячеек — ещё зачёт, восьмая — уже свои правила
+    expect(usedSlots(['blade', 'pomegranate', 'bowl'])).toBe(7);
+    expect(rushOfficial({ ...d, amulets: ['blade', 'pomegranate', 'bowl'] })).toBe(true);
+    expect(rushOfficial({ ...d, amulets: ['blade', 'pomegranate', 'bowl', 'quick'] })).toBe(false);
+    // столько же ячеек, сколько можно собрать в игре: три свои и четыре шнурка
+    expect(RUSH_FAIR_SLOTS).toBe(newSave().slotsMax + 4);
   });
   it('зачёт: только все семеро, не легче нормального и не больше семи сердец', () => {
     const d = defaultRush();
@@ -93,8 +185,7 @@ describe('бой со стражами: свои правила', () => {
     expect(c.foe).toBe('all');
     expect(c.diff).toBe('normal');
     expect(c.hp).toBe(12);
-    expect(c.amulets).toEqual(['blade', 'pomegranate']);
-    expect(usedSlots(c.amulets)).toBeLessThanOrEqual(RUSH_SLOTS);
+    expect(c.amulets).toEqual(['blade', 'pomegranate', 'bowl']);
     expect(cleanRush({ hp: 1 }).hp).toBe(3);
     expect(cleanRush(null)).toEqual(defaultRush());
   });

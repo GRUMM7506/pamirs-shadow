@@ -951,8 +951,17 @@ function makeTheme(r: () => number, density: number, chordOf: (bar: number) => n
 
 const SECTION_BARS: Record<string, number> = { i: 4, A: 8, a: 8, B: 8, b: 4 };
 const ENERGY: Record<string, number> = { i: 0.15, A: 0.6, a: 0.85, B: 0.75, b: 0.3 };
-/** Октава голоса относительно тоники трека. */
-const VOICE_OCT: Record<Voice, number> = { nay: 12, santur: 12, ghijak: 0, rubab: 0, dutar: 0, lead: 0 };
+/**
+ * Октава голоса относительно тоники трека. Най и сантур раньше всегда шли октавой выше — и на высоких
+ * тониках най свистел чистым тоном на 1–1,5 кГц («пискляво»). Теперь октава вверх — только если тоника
+ * низкая: мелодия держится около первой октавы.
+ */
+const HIGH_VOICE = new Set<Inst>(['nay', 'santur']);
+function voiceOct(v: Inst, root: number): number {
+  return HIGH_VOICE.has(v) && root + 12 <= 67 ? 12 : 0;
+}
+/** Потолок голоса (MIDI): нота выше уходит октавой вниз — редкий случай, когда тема забралась на самый верх. */
+const CEIL: Partial<Record<Inst, number>> = { nay: 79, santur: 79, bell: 81, ghijak: 77, lead: 77, arp: 77, rubab: 76, dutar: 74 };
 const PLUCKS = new Set<Inst>(['rubab', 'dutar', 'santur']);
 
 /** Узоры аккомпанемента: [шаг, тон аккорда в ступенях]. */
@@ -1027,6 +1036,12 @@ export function buildSong(id: string, pass = 0): Song | null {
     vel: number,
     grace?: number,
   ): void => {
+    const top = CEIL[inst];
+    if (top !== undefined)
+      while (midi > top) {
+        midi -= 12;
+        if (grace !== undefined) grace -= 12;
+      }
     ev.push(
       grace === undefined
         ? { step, inst, layer, midi, len, vel }
@@ -1181,7 +1196,7 @@ export function buildSong(id: string, pass = 0): Song | null {
           base + Math.floor(r() * 4) * 4,
           'bell',
           'calm',
-          degree(t.root + 12, mode, chord + [0, 2, 4][Math.floor(r() * 3)]!),
+          degree(t.root + (t.root <= 57 ? 12 : 0), mode, chord + [0, 2, 4][Math.floor(r() * 3)]!),
           8,
           0.35,
         );
@@ -1190,7 +1205,7 @@ export function buildSong(id: string, pass = 0): Song | null {
       if (t.bell && sec === 'b' && b < 2) {
         for (const n of themeA)
           if (n.s >= b * 16 && n.s < b * 16 + 16 && n.len >= 2)
-            add(base + n.s - b * 16, 'bell', 'calm', degree(t.root + 12, mode, n.d), n.len, 0.3);
+            add(base + n.s - b * 16, 'bell', 'calm', degree(t.root + (t.root <= 57 ? 12 : 0), mode, n.d), n.len, 0.3);
       }
 
       // бас
@@ -1264,7 +1279,7 @@ export function buildSong(id: string, pass = 0): Song | null {
         const mInst: Voice = second && sec === 'A' ? t.counter! : t.melody;
         for (const n of inBar) {
           const at = base + n.s - (b % 8) * 16;
-          const midi = degree(t.root + VOICE_OCT[mInst], mode, n.d);
+          const midi = degree(t.root + voiceOct(mInst, t.root), mode, n.d);
           const shape = 0.62 + 0.18 * Math.sin((n.s / 128) * Math.PI);
           const vel = shape + (n.s % 4 === 0 ? 0.08 : 0);
           if (PLUCKS.has(mInst) && busy && n.len >= 4) {
@@ -1274,7 +1289,7 @@ export function buildSong(id: string, pass = 0): Song | null {
           } else {
             const grace =
               !PLUCKS.has(mInst) && busy && n.len >= 2 && r() < 0.35
-                ? degree(t.root + VOICE_OCT[mInst], mode, n.d + (n.d >= 10 ? -1 : 1))
+                ? degree(t.root + voiceOct(mInst, t.root), mode, n.d + (n.d >= 10 ? -1 : 1))
                 : undefined;
             add(at, mInst, melLayer, midi, n.len, mInst === t.melody ? vel : vel * 0.9, grace);
             if (drive && busy) add(at, t.melody, melLayer, midi - 12, n.len, vel * 0.55);
@@ -1290,7 +1305,7 @@ export function buildSong(id: string, pass = 0): Song | null {
             .map((k) => counterD + k)
             .filter((d) => d >= 0 && d <= 9 && isChordTone(d, chord));
           counterD = cands.length ? cands[Math.floor(r() * cands.length)]! : counterD;
-          const oct = t.counter === 'nay' ? 12 : t.counter === 'ghijak' ? -12 : 0;
+          const oct = t.counter === 'ghijak' ? -12 : voiceOct(t.counter, t.root);
           held = half === 0 && r() < 0.5;
           add(base + half, t.counter, melLayer, degree(t.root + oct, mode, counterD), held ? 16 : 8, 0.45);
         }

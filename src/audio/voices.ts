@@ -123,10 +123,10 @@ export class Voices {
     const sr = this.c.sampleRate;
     const data =
       inst === 'rubab'
-        ? ksPluck(f, sr, 1.4, 0.85)
+        ? ksPluck(f, sr, 1.4, 0.6)
         : inst === 'dutar'
-          ? ksPluck(f, sr, 2.0, 0.45)
-          : ksPluck(f, sr, 2.4, 0.97, 11);
+          ? ksPluck(f, sr, 2.0, 0.42)
+          : ksPluck(f, sr, 2.4, 0.78, 11);
     const b = this.c.createBuffer(1, data.length, sr);
     b.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
     this.plucks.set(k, b);
@@ -282,7 +282,7 @@ export class Voices {
         glide([o1, o2], 1);
         const lp = c.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = 2600;
+        lp.frequency.value = 1900;
         vibrato([o1, o2], 5.5, 20, 0.15);
         o1.connect(lp);
         o2.connect(lp);
@@ -302,16 +302,20 @@ export class Voices {
         const mix = c.createGain();
         mix.gain.value = 1;
         const g2 = c.createGain();
-        g2.gain.value = 0.35;
+        g2.gain.value = 0.3;
         o1.connect(mix);
         o2.connect(g2).connect(mix);
-        mix.connect(g);
+        // тёплая трубка: верхние призвуки срезаны, остаётся тон и дыхание
+        const warm = c.createBiquadFilter();
+        warm.type = 'lowpass';
+        warm.frequency.value = Math.min(2400, f * 3.2);
+        mix.connect(warm).connect(g);
         const br = c.createBufferSource();
         br.buffer = this.noise();
         br.loop = true;
         const bp = c.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = Math.min(6000, f * 1.6);
+        bp.frequency.value = Math.min(2600, f * 1.6);
         bp.Q.value = 1.4;
         const ng = c.createGain();
         ng.gain.setValueAtTime(0, t);
@@ -322,7 +326,7 @@ export class Voices {
         br.connect(bp).connect(ng).connect(g);
         br.start(t, Math.random() * 1.5);
         br.stop(end);
-        const peak = e.vel * 0.12;
+        const peak = e.vel * 0.14;
         g.gain.setValueAtTime(0, t);
         g.gain.linearRampToValueAtTime(peak, t + 0.07);
         g.gain.setValueAtTime(peak, t + Math.max(0.08, dur * 0.85));
@@ -337,7 +341,7 @@ export class Voices {
         vibrato([o1, o2], 5.8, 22, 0.2);
         const lp = c.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = Math.min(3400, f * 6);
+        lp.frequency.value = Math.min(2600, f * 5);
         lp.Q.value = 1.5;
         const body = c.createBiquadFilter();
         body.type = 'peaking';
@@ -461,7 +465,7 @@ export class Voices {
       case 'arp': {
         const lp = c.createBiquadFilter();
         lp.type = 'lowpass';
-        lp.frequency.value = 2200;
+        lp.frequency.value = 1600;
         osc('square', f).connect(lp);
         lp.connect(g);
         g.gain.setValueAtTime(e.vel * 0.12, t);
@@ -472,9 +476,9 @@ export class Voices {
         osc('sine', f).connect(g);
         const o2 = osc('sine', f * 2.76);
         const g2 = c.createGain();
-        g2.gain.value = 0.3;
+        g2.gain.value = 0.2;
         o2.connect(g2).connect(g);
-        g.gain.setValueAtTime(e.vel * 0.16, t);
+        g.gain.setValueAtTime(e.vel * 0.14, t);
         g.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
         break;
       }
