@@ -131,19 +131,25 @@ test('магнитофон: открывается из меню, играет �
   await page.waitForTimeout(500); // первые кадры магнитофон нажатий не берёт
   // новая игра: только заставка и чайхана, о прочем магнитофон молчит
   expect(await page.evaluate('__game.scene.list.map((c) => c.id)')).toEqual(['title', 'chay']);
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
+  // между нажатиями — пауза: два нажатия одной кнопки в соседних кадрах игра считает одним
+  const key = async (k: string): Promise<void> => {
+    await page.keyboard.press(k);
+    await page.waitForTimeout(220);
+  };
+  await key('ArrowDown');
+  await key('Enter');
   await expect.poll(() => page.evaluate('__game.scene.now')).toBe('chay');
   await page.waitForTimeout(600);
-  await page.keyboard.press('Enter');
+  await key('Enter');
   await expect.poll(() => page.evaluate('__game.scene.now')).toBe(null);
   // своя кассета: окно открывается и закрывается, без файла слушать нечего
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
+  await key('ArrowDown');
+  expect(await page.evaluate('__game.scene.sel')).toBe(2);
+  await key('Enter');
   await expect.poll(() => page.evaluate('__game.scene.own')).toBe(true);
-  await page.keyboard.press('Escape');
+  await key('Escape');
   await expect.poll(() => page.evaluate('__game.scene.own')).toBe(false);
-  await page.keyboard.press('Escape');
+  await key('Escape');
   await expect.poll(() => scene(page), { timeout: 5000 }).toBe('Title');
   expect(errors).toEqual([]);
 });
