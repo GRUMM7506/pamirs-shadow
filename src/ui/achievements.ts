@@ -10,6 +10,7 @@ import { AMULETS } from '../game/amulets';
 import { completion, roomsSeen, secretsFound } from '../game/completion';
 import { FRESCO_IDS, LAMB_IDS, NPCS } from '../game/lore';
 import { questsDone } from '../game/quests';
+import { skinOfAchievement, SKINS } from '../game/skins';
 import { navigate, UI } from './frame';
 import { drawBar, drawHints, drawPanel, drawScroll, K } from './kit';
 import { DIM, drawIcon } from './icons';
@@ -81,6 +82,9 @@ export function unlockAchievement(id: string): boolean {
   set.add(id);
   storage()?.setItem(KEY, JSON.stringify([...set]));
   pending.push(id);
+  // достижение открыло облик — следом скажем и о нём
+  const skin = skinOfAchievement(id);
+  if (skin) pending.push('skin:' + skin.id);
   return true;
 }
 
@@ -91,6 +95,12 @@ export function checkAchievements(p: Play): void {
   for (const a of ACHIEVEMENTS) if (a.check && !set.has(a.id) && a.check(p.save)) unlockAchievement(a.id);
   if (pending.length && !p.toast) {
     const id = pending.shift()!;
+    if (id.startsWith('skin:')) {
+      const sk = SKINS.find((x) => 'skin:' + x.id === id);
+      if (sk) p.toastMsg(`Новый облик «${sk.name}» — в меню «Облик».`, '#7dffb0');
+      sound.sfx('upgrade', 1.2, 0.5);
+      return;
+    }
     const a = ACHIEVEMENTS.find((x) => x.id === id);
     if (a) {
       p.toastMsg(`★ Достижение: ${a.name}`, '#ffd46b');

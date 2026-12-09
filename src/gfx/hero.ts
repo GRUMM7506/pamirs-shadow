@@ -49,18 +49,23 @@ const RAMP: Record<number, [string, string, string]> = {
 const FAR_TINT: RGB = [20, 12, 40];
 const RAMP_RGB: Record<number, RGB[]> = {};
 const RAMP_FAR: Record<number, RGB[]> = {};
-for (const k of Object.keys(RAMP)) {
-  const m = Number(k);
-  const r = RAMP[m]!.map(hex);
-  RAMP_RGB[m] = r;
-  RAMP_FAR[m] = r.map((c) => c.map((v, i) => Math.round(v * 0.66 + FAR_TINT[i]! * 0.34)) as RGB);
+function bakeRamps(): void {
+  for (const k of Object.keys(RAMP)) {
+    const m = Number(k);
+    const r = RAMP[m]!.map(hex);
+    RAMP_RGB[m] = r;
+    RAMP_FAR[m] = r.map((c) => c.map((v, i) => Math.round(v * 0.66 + FAR_TINT[i]! * 0.34)) as RGB);
+  }
 }
+bakeRamps();
 
 const OUTLINE = '#0b0615';
-const C = {
+const C: Record<string, string> = {
   eye: '#120a1e',
   cuff: '#7ff6ff',
   sole: '#ff3d8b',
+  soleFar: '#a82a62',
+  strapLine: '#1a1230',
   scarf: '#ff3d8b',
   scarfD: '#b0225e',
   scarfL: '#ffd34d',
@@ -77,7 +82,7 @@ const C = {
 };
 
 /** Цвета шарфа — для ленты, которая рисуется поверх спрайта (gfx/cloth.ts). */
-export const SCARF = { color: C.scarf, shade: C.scarfD, accent: C.scarfL, outline: OUTLINE };
+export const SCARF = { color: C.scarf!, shade: C.scarfD!, accent: C.scarfL!, outline: OUTLINE };
 
 // ── буфер материалов ──
 class Rig {
@@ -196,7 +201,7 @@ class Rig {
       const row = rows[y]!;
       for (let x = 0; x < row.length; x++) {
         const v = pal[row[x]!];
-        if (v === undefined) continue;
+        if (v === undefined || v === '') continue;
         const px = ox + (mirror ? row.length - 1 - x : x);
         if (typeof v === 'string') this.dot(px, oy + y, v);
         else {
@@ -369,7 +374,7 @@ const HEAD_PAL: Record<string, number | string> = {
   s: '#d8987a',
   S: '#f6c9a4',
   d: '#a35f45',
-  e: C.eye,
+  e: C.eye!,
   w: '#ffffff',
   m: '#7a3a3a',
   p: '#2a1d3a',
@@ -402,6 +407,8 @@ const NECK_Y = 7;
 const BAG_ROWS = ['bbbbbb', 'llllll', 'bbbbbb', 'ssssss', 'bbbbbb', 'bbLbbb', 'bbbbbb'];
 const BAG_LYING = ['bbbbbbb', 'blbsbbb', 'blbsbLb', 'blbsbbb', 'bbbbbbb', 'bbbbbbb'];
 const BAG_PAL: Record<string, number | string> = { b: BAG, l: '#b4521a', s: '#8ff8ff', L: '#fff3c4' };
+/** Сдвиг ноши у обликов, где она другого размера (барашек выше короба). */
+const BAG_OFF = { x: 0, y: 0, lx: 0, ly: 0 };
 
 function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
   const r = new Rig();
@@ -454,7 +461,7 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     r.poly([top[0], top[1], top2[0], top2[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1], p0[0], p0[1]]);
     const s0 = q(-1.2, 2.0);
     const s1 = q(2.6, 2.0);
-    r.stroke(s0[0], s0[1], s1[0], s1[1], 1, far ? '#a82a62' : C.sole);
+    r.stroke(s0[0], s0[1], s1[0], s1[1], 1, far ? C.soleFar : C.sole);
   };
 
   const arm = (sx: number, sy: number, ex: number, ey: number, hx: number, hy: number, far: boolean, hand: string): void => {
@@ -481,7 +488,7 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     r.begin(SHOE, far);
     const fx0 = hipX + (far ? 4 : -1);
     r.stroke(fx0, AY - 2, fx0 + 2, AY - 2, 2);
-    r.stroke(fx0 - 1, AY - 1, fx0 + 2, AY - 1, 1, far ? '#a82a62' : C.sole);
+    r.stroke(fx0 - 1, AY - 1, fx0 + 2, AY - 1, 1, far ? C.soleFar : C.sole);
   };
   // 1. дальняя нога и рука
   if (pose.cross) crossLeg(true);
@@ -495,8 +502,8 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     const lying = pose.lean >= 45;
     const top = at(tl - 1.4, -2.0);
     r.begin(BAG);
-    if (lying) r.blit(BAG_LYING, BAG_PAL, Math.round(top[0] - 6 + bx), Math.round(top[1] - 5 + by));
-    else r.blit(BAG_ROWS, BAG_PAL, Math.round(top[0] - 5 + bx), Math.round(top[1] + by));
+    if (lying) r.blit(BAG_LYING, BAG_PAL, Math.round(top[0] - 6 + bx) + BAG_OFF.lx, Math.round(top[1] - 5 + by) + BAG_OFF.ly);
+    else r.blit(BAG_ROWS, BAG_PAL, Math.round(top[0] - 5 + bx) + BAG_OFF.x, Math.round(top[1] + by) + BAG_OFF.y);
   }
 
   // смаз удара лежит за корпусом и головой: виден только хвост вокруг них
@@ -523,7 +530,7 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
   if (!pose.noBag) {
     const st0 = at(tl - 0.2, -1.6);
     const st1 = at(tl - 3.6, 1.2);
-    r.stroke(st0[0], st0[1], st1[0], st1[1], 1, '#1a1230');
+    r.stroke(st0[0], st0[1], st1[0], st1[1], 1, C.strapLine);
   }
   // светоотражающая полоса поперёк груди — видна в любой темноте
   const sp0 = at(tl - 2.6, -2.2);
@@ -548,9 +555,9 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
   r.begin(FIXED);
   const kn = at(tl + 0.2, 0);
   r.stroke(kn[0] - 2, kn[1], kn[0] + 2, kn[1], 1, C.scarf);
-  r.dot(kn[0] - 2, kn[1] + 1, C.scarfD);
-  r.dot(kn[0] - 1, kn[1] + 1, C.scarfD);
-  r.dot(kn[0], kn[1] - 1, C.scarfL);
+  r.dot(kn[0] - 2, kn[1] + 1, C.scarfD!);
+  r.dot(kn[0] - 1, kn[1] + 1, C.scarfD!);
+  r.dot(kn[0], kn[1] - 1, C.scarfL!);
 
   // 5. ближняя нога, ближняя рука
   if (pose.cross) crossLeg(false);
@@ -584,7 +591,7 @@ function blitHeadTurned(r: Rig, rows: readonly string[], hx0: number, hy0: numbe
   for (let y = 0; y < rows.length; y++)
     for (let x = 0; x < rows[y]!.length; x++) {
       const v = HEAD_PAL[rows[y]![x]!];
-      if (typeof v === 'string') src.set(x + P, y + P, v);
+      if (typeof v === 'string' && v) src.set(x + P, y + P, v);
     }
   const rot = rotSprite(src, deg, P + NECK_X + 0.5, P + NECK_Y + 0.5);
   for (let y = 0; y < rot.h; y++)
@@ -713,21 +720,286 @@ export function heroTint(): Tint | null {
   return tint;
 }
 
+// ── облики ──
+export type SkinId = 'courier' | 'gold' | 'lamb' | 'hoodie' | 'postman';
+
+interface SkinLook {
+  ramp?: Record<number, [string, string, string]>;
+  c?: Record<string, string>;
+  /** Цвета головы; пустая строка — пиксель не рисуется (например, козырёк). */
+  head?: Record<string, string>;
+  bag?: { rows: string[]; lying: string[]; pal: Record<string, number | string>; off?: [number, number, number, number] };
+  /** Цвета послеобразов рывка. */
+  tint: [string, string];
+}
+
+const GOLD: [string, string, string] = ['#9a6410', '#e2a82a', '#ffe98a'];
+const LOOKS: Record<Exclude<SkinId, 'courier'>, SkinLook> = {
+  // золотой: весь из золота, шарф белый
+  gold: {
+    ramp: {
+      [SKIN]: ['#b07a22', '#eec060', '#fff2b8'],
+      [HAIR]: ['#7a4c0c', '#b8801c', '#e8b84a'],
+      [JACKET]: GOLD,
+      [SLEEVE]: ['#b07818', '#f0bc3c', '#fff4a8'],
+      [PANTS]: ['#7a4e10', '#c08a20', '#f0c858'],
+      [SHOE]: ['#c8982c', '#ffe27a', '#ffffff'],
+      [BAG]: ['#a86c10', '#f4b62e', '#fff6b0'],
+      [STRAP]: ['#5a3808', '#8a5a12', '#c08a20'],
+    },
+    c: { cuff: '#ffffff', sole: '#fff6b0', soleFar: '#c8982c', strapLine: '#7a4c0c', scarf: '#fff8dc', scarfD: '#e2a82a', scarfL: '#ffffff', stripe: '#ffffff', eye: '#5a3408' },
+    head: { k: '#e2a82a', j: '#9a6410', K: '#fff6b0', v: '#b07818', h: '#b8801c', H: '#e8b84a', s: '#eec060', S: '#fff2b8', d: '#b07a22', e: '#5a3408', m: '#9a6410' },
+    bag: { rows: ['bbbbbb', 'llllll', 'bbbbbb', 'ssssss', 'bbbbbb', 'bbLbbb', 'bbbbbb'], lying: ['bbbbbbb', 'blbsbbb', 'blbsbLb', 'blbsbbb', 'bbbbbbb', 'bbbbbbb'], pal: { b: BAG, l: '#9a6410', s: '#ffffff', L: '#ffffff' } },
+    tint: ['#ffe98a', '#ffb03d'],
+  },
+  // чабан: полосатый чапан, тюбетейка, сапоги; за спиной вместо короба — барашек
+  lamb: {
+    ramp: {
+      [JACKET]: ['#1c4a54', '#2f7480', '#4a9aa2'],
+      [SLEEVE]: ['#235a66', '#3a8a96', '#62b4bc'],
+      [PANTS]: ['#241c2c', '#3a3044', '#4e4258'],
+      [SHOE]: ['#3a2418', '#6a4228', '#94663e'],
+      [BAG]: ['#b8a890', '#efe6d4', '#ffffff'],
+      [STRAP]: ['#8a1c24', '#d0383e', '#f06a62'],
+    },
+    c: { cuff: '#e8c85a', sole: '#3a2418', soleFar: '#241810', strapLine: '#8a6a3a', scarf: '#d0383e', scarfD: '#8a1c24', scarfL: '#e8c85a', stripe: '#e8c85a' },
+    head: { k: '#141018', j: '#0a0810', K: '#f4ecd8', v: '' },
+    bag: {
+      rows: ['.pH.....', 'HEHHbb..', '.HHbbbbb', '..bbBbbb', '.bbbbbbb', '.bBbbbBb', '..bbbbb.', '..f..f..'],
+      lying: ['.pH.....', 'HEHHbbb.', '.HHbbbbb', '.bbBbbBb', '.bbbbbbb', '..f..f..'],
+      pal: { b: BAG, B: '#cfc2a8', H: '#3a2c30', p: '#e8a0a0', E: '#ffffff', f: '#3a2c30' },
+      off: [-2, -2, -1, -1],
+    },
+    tint: ['#f4ecd8', '#e8c85a'],
+  },
+  // чёрное худи: капюшон поднят, всё чёрное, красный шарф и подошвы
+  hoodie: {
+    ramp: {
+      [HAIR]: ['#050507', '#0d0d11', '#1c1d25'],
+      [JACKET]: ['#07070b', '#14141b', '#2a2c36'],
+      [SLEEVE]: ['#0a0a0f', '#191a22', '#32343f'],
+      [PANTS]: ['#060609', '#101016', '#22232c'],
+      [SHOE]: ['#0a0a0f', '#1c1d25', '#3a3c48'],
+      [BAG]: ['#08080c', '#15161d', '#2c2e38'],
+      [STRAP]: ['#040406', '#0c0c10', '#1c1d25'],
+    },
+    c: { cuff: '#ff2d4a', sole: '#ff2d4a', soleFar: '#8a1428', strapLine: '#2a2c36', scarf: '#ff2d4a', scarfD: '#a0182e', scarfL: '#ff8a9a', stripe: '#2a2c36' },
+    head: { k: '#14141b', j: '#07070b', K: '#2a2c36', v: '', h: '#0d0d11', H: '#1c1d25' },
+    bag: { rows: ['bbbbbb', 'llllll', 'bbbbbb', 'bbbbbb', 'bbbbbb', 'bbLbbb', 'bbbbbb'], lying: ['bbbbbbb', 'blbbbbb', 'blbbbLb', 'blbbbbb', 'bbbbbbb', 'bbbbbbb'], pal: { b: BAG, l: '#2a2c36', L: '#ff2d4a' } },
+    tint: ['#ff2d4a', '#3a3c48'],
+  },
+  // почтальон: синяя форма с золотым кантом, фуражка с кокардой, кожаная сумка с письмом
+  postman: {
+    ramp: {
+      [JACKET]: ['#16264e', '#24407e', '#3c62b0'],
+      [SLEEVE]: ['#1a2e5c', '#2c4c92', '#4a74c8'],
+      [PANTS]: ['#141c34', '#222e50', '#34446e'],
+      [SHOE]: ['#0c0c14', '#22222e', '#44445a'],
+      [BAG]: ['#5a3418', '#96602c', '#c88a4a'],
+      [STRAP]: ['#3a2010', '#5a3418', '#7a4a24'],
+    },
+    c: { cuff: '#ffd46b', sole: '#0c0c14', soleFar: '#08080e', strapLine: '#5a3418', scarf: '#ffd46b', scarfD: '#b8862a', scarfL: '#fff3c4', stripe: '#ffd46b' },
+    head: { k: '#24407e', j: '#16264e', K: '#ffd46b', v: '#0c0c14' },
+    bag: {
+      rows: ['bbbbbb', 'llllll', 'bwwwwb', 'bwRwwb', 'bwwwwb', 'bbbbbb', 'bbbbbb'],
+      lying: ['bbbbbbb', 'blwwwbb', 'blwRwbb', 'blwwwbb', 'bbbbbbb', 'bbbbbbb'],
+      pal: { b: BAG, l: '#3a2010', w: '#fff8e8', R: '#d0383e' },
+    },
+    tint: ['#ffd46b', '#4a74c8'],
+  },
+};
+
+/** На время сборки кадров подменить краски обликом, потом вернуть как было. */
+function withLook<T>(look: SkinLook | null, fn: () => T): T {
+  if (!look) return fn();
+  const keep = { ramp: { ...RAMP }, c: { ...C }, head: { ...HEAD_PAL }, bag: { ...BAG_PAL }, rows: [...BAG_ROWS], lying: [...BAG_LYING] };
+  // лишние ключи не удаляются, а гасятся пустой строкой — такой пиксель не рисуется
+  const setObj = (o: Record<string, unknown>, v: Record<string, unknown>): void => {
+    for (const k of Object.keys(o)) if (!(k in v)) o[k] = '';
+    Object.assign(o, v);
+  };
+  Object.assign(RAMP, look.ramp ?? {});
+  Object.assign(C, look.c ?? {});
+  Object.assign(HEAD_PAL, look.head ?? {});
+  if (look.bag) {
+    const o = look.bag.off ?? [0, 0, 0, 0];
+    Object.assign(BAG_OFF, { x: o[0], y: o[1], lx: o[2], ly: o[3] });
+    setObj(BAG_PAL, look.bag.pal);
+    BAG_ROWS.splice(0, BAG_ROWS.length, ...look.bag.rows);
+    BAG_LYING.splice(0, BAG_LYING.length, ...look.bag.lying);
+  }
+  bakeRamps();
+  try {
+    return fn();
+  } finally {
+    setObj(RAMP as unknown as Record<string, unknown>, keep.ramp);
+    setObj(C, keep.c);
+    setObj(HEAD_PAL, keep.head);
+    setObj(BAG_PAL, keep.bag);
+    BAG_ROWS.splice(0, BAG_ROWS.length, ...keep.rows);
+    BAG_LYING.splice(0, BAG_LYING.length, ...keep.lying);
+    Object.assign(BAG_OFF, { x: 0, y: 0, lx: 0, ly: 0 });
+    bakeRamps();
+  }
+}
+
+type FrameData = Omit<Frame, 'src'> & { src: CanvasImageSource | undefined };
+interface SkinSheet {
+  frames: Map<string, FrameData>;
+  metas: Map<string, HeroMeta>;
+  tint: Tint;
+  tintH: number;
+  scarf: { color: string; shade: string; accent: string };
+}
+const SHEETS = new Map<SkinId, SkinSheet>();
+let skinNow: SkinId = 'courier';
+let skinWant: SkinId = 'courier';
+export function heroSkin(): SkinId {
+  return skinWant;
+}
+
+const relMeta = (meta: HeroMeta): HeroMeta => ({ ...meta, nx: meta.nx - AX, ny: meta.ny - AY, lx: meta.lx - AX, ly: meta.ly - AY, hx: meta.hx - AX, hy: meta.hy - AY });
+
+/** Собрать лист облика: все кадры героя в его красках (прямые, зеркальные и белые копии). */
+function buildSkin(id: Exclude<SkinId, 'courier'>): SkinSheet {
+  const look = LOOKS[id];
+  const at = getAtlas();
+  return withLook(look, () => {
+    const list: { name: string; pix: Pix; ax: number; ay: number; meta: HeroMeta }[] = [];
+    definePoses(
+      (name, pose) => {
+        const { pix, meta } = drawPose(pose);
+        const t = trim(pix);
+        list.push({ name, pix: t.pix, ax: AX - t.x0, ay: AY - t.y0, meta: relMeta(meta) });
+      },
+      () => {},
+      (name, pix, ax, ay, meta) => list.push({ name, pix, ax, ay, meta }),
+    );
+    // полки: кадр, зеркало, белая пара — в ряд
+    const W = 2048;
+    let x = 0;
+    let y = 0;
+    let rowH = 0;
+    const spots: [number, number][] = [];
+    for (const e of list) {
+      const w = e.pix.w * 4 + 4;
+      if (x + w > W) {
+        x = 0;
+        y += rowH + 1;
+        rowH = 0;
+      }
+      spots.push([x, y]);
+      x += w;
+      rowH = Math.max(rowH, e.pix.h);
+    }
+    const cv = makeCanvas(W, y + rowH + 1);
+    const g = cv.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    const frames = new Map<string, FrameData>();
+    const metas = new Map<string, HeroMeta>();
+    const forTint: { pix: Pix; frame?: Frame }[] = [];
+    list.forEach((e, i) => {
+      const [sx, sy] = spots[i]!;
+      const w = e.pix.w;
+      const src = e.pix.toCanvas();
+      const mirror = (dx: number): void => {
+        g.save();
+        g.translate(dx + w, sy);
+        g.scale(-1, 1);
+        g.drawImage(src, 0, 0);
+        g.restore();
+      };
+      g.drawImage(src, sx, sy);
+      mirror(sx + w + 1);
+      // белая пара: прямой и зеркальный силуэты
+      const tmp = makeCanvas(w * 2 + 1, e.pix.h);
+      const t = tmp.getContext('2d')!;
+      t.drawImage(src, 0, 0);
+      t.save();
+      t.translate(w * 2 + 1, 0);
+      t.scale(-1, 1);
+      t.drawImage(src, 0, 0);
+      t.restore();
+      t.globalCompositeOperation = 'source-in';
+      t.fillStyle = '#fff';
+      t.fillRect(0, 0, tmp.width, tmp.height);
+      g.drawImage(tmp, sx + (w + 1) * 2, sy);
+      frames.set(e.name, { x: sx, y: sy, w, h: e.pix.h, ax: e.ax, ay: e.ay, fx: sx + w + 1, fy: sy, wx: sx + (w + 1) * 2, wy: sy, src: cv });
+      metas.set(e.name, e.meta);
+      forTint.push({ pix: e.pix, frame: at.frames.get(e.name) });
+    });
+    const tn = buildTint(forTint, look.tint);
+    return { frames, metas, tint: tn.tint, tintH: tn.h, scarf: { color: C.scarf!, shade: C.scarfD!, accent: C.scarfL! } };
+  });
+}
+
+/**
+ * Надеть облик: кадры героя в атласе переводятся на лист облика (сами объекты кадров те же —
+ * анимации, послеобразы и привязки ничего не замечают). Лист печётся при первом надевании.
+ */
+export function setHeroSkin(id: SkinId): void {
+  skinWant = id;
+  if (id === skinNow || !SHEETS.has('courier')) return;
+  let sh = SHEETS.get(id);
+  if (!sh) {
+    sh = buildSkin(id as Exclude<SkinId, 'courier'>);
+    SHEETS.set(id, sh);
+  }
+  const at = getAtlas();
+  for (const [name, d] of sh.frames) {
+    const f = at.frames.get(name);
+    if (!f) continue;
+    Object.assign(f, d);
+    META.set(f, sh.metas.get(name)!);
+  }
+  tint = sh.tint;
+  tintH = sh.tintH;
+  Object.assign(SCARF, sh.scarf);
+  skinNow = id;
+}
+
+type AddFn = (name: string, pose: Pose) => void;
+type AnimFn = (name: string, frames: string[], durs: number | number[], loop?: boolean) => void;
+/** Готовый кадр (уже обрезан, привязки от точки опоры). */
+type RawFn = (name: string, pix: Pix, ax: number, ay: number, meta: HeroMeta) => void;
+
 /** Построить все кадры героя в атласе. */
 export function buildHeroSprites(): void {
   const at = getAtlas();
   const pixes: { name: string; pix: Pix; frame?: Frame }[] = [];
-  const add = (name: string, pose: Pose): void => {
-    const { pix, meta } = drawPose(pose);
-    const t = trim(pix);
-    const f = at.add(name, t.pix, AX - t.x0, AY - t.y0, { white: true });
-    META.set(f, { ...meta, nx: meta.nx - AX, ny: meta.ny - AY, lx: meta.lx - AX, ly: meta.ly - AY, hx: meta.hx - AX, hy: meta.hy - AY });
-    pixes.push({ name, pix: t.pix, frame: f });
+  const frames = new Map<string, FrameData>();
+  const metas = new Map<string, HeroMeta>();
+  const raw: RawFn = (name, pix, ax, ay, meta) => {
+    const f = at.add(name, pix, ax, ay, { white: true });
+    META.set(f, meta);
+    frames.set(name, { ...f, src: undefined });
+    metas.set(name, meta);
+    pixes.push({ name, pix, frame: f });
   };
-  const anim = (name: string, frames: string[], durs: number | number[], loop = true): void => {
-    at.anim(name, frames, durs, loop);
-    HERO_ANIMS.push(name);
-  };
+  definePoses(
+    (name, pose) => {
+      const { pix, meta } = drawPose(pose);
+      const t = trim(pix);
+      raw(name, t.pix, AX - t.x0, AY - t.y0, relMeta(meta));
+    },
+    (name, fr, durs, loop = true) => {
+      at.anim(name, fr, durs, loop);
+      HERO_ANIMS.push(name);
+    },
+    raw,
+  );
+  // ── силуэты для послеобразов ──
+  const tn = buildTint(pixes, ['#5ff2ff', '#ff4fa0']);
+  tint = tn.tint;
+  tintH = tn.h;
+  SHEETS.set('courier', { frames, metas, tint: tn.tint, tintH: tn.h, scarf: { color: SCARF.color, shade: SCARF.shade, accent: SCARF.accent } });
+  buildLamp();
+  // облик выбрали раньше, чем испеклись кадры
+  if (skinWant !== 'courier') setHeroSkin(skinWant);
+}
+
+/** Все позы героя: имя кадра и скелет. Облики проходят этот же список со своими красками. */
+function definePoses(add: AddFn, anim: AnimFn, raw: RawFn): void {
 
   // ── покой: дыхание (6 кадров), моргание, жесты ──
   const idle = (i: number, o: Partial<Pose> = {}): Pose => {
@@ -827,9 +1099,7 @@ export function buildHeroSprites(): void {
     const rot = rotSprite(tuck.pix, i * 45, AX - 0.5, AY - 9);
     const t = trim(rot);
     const name = `hero_flip${i}`;
-    const f = at.add(name, t.pix, AX - t.x0, AY - t.y0, { white: true });
-    META.set(f, { nx: -2, ny: -9, lamp: 1, lx: 0, ly: -8, hx: 0, hy: -9 });
-    pixes.push({ name, pix: t.pix, frame: f });
+    raw(name, t.pix, AX - t.x0, AY - t.y0, { nx: -2, ny: -9, lamp: 1, lx: 0, ly: -8, hx: 0, hy: -9 });
     flipNames.push(name);
   }
   anim('hero_flip', flipNames, 2);
@@ -1110,14 +1380,9 @@ export function buildHeroSprites(): void {
   anim('hero_look', ['hero_look0', 'hero_look1'], [10, 100], false);
   anim('hero_strap', ['hero_strap0', 'hero_strap1', 'hero_strap0'], [10, 14, 10], false);
   anim('hero_lampcheck', ['hero_lampchk0', 'hero_lampchk1'], [12, 100], false);
-
-  // ── силуэты для послеобразов ──
-  buildTint(pixes);
-  buildLamp();
 }
 
-function buildTint(list: { pix: Pix; frame?: Frame }[]): void {
-  const cols = ['#5ff2ff', '#ff4fa0'];
+function buildTint(list: { pix: Pix; frame?: Frame }[], cols: [string, string]): { tint: Tint; h: number } {
   let w = 0;
   let h = 0;
   for (const e of list) {
@@ -1158,8 +1423,7 @@ function buildTint(list: { pix: Pix; frame?: Frame }[]): void {
     if (e.frame) pos.set(e.frame, { x, y });
     x += pw * 2 + 2;
   }
-  tint = { canvas: c, pos };
-  tintH = h + 1;
+  return { tint: { canvas: c, pos }, h: h + 1 };
 }
 /** Высота ряда листа силуэтов: зеркальные копии лежат ниже на столько. */
 export let tintH = 0;

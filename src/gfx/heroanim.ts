@@ -13,7 +13,7 @@ import { animFrame, drawFrame, getAtlas, type Anim, type Frame } from './atlas';
 import { mix } from './canvas';
 import type { Ribbon } from './cloth';
 import { snap } from './hd';
-import { heroMeta, heroTint, LAMP_ANGLES, lampFlame, SCARF, tintH, type HeroMeta } from './hero';
+import { heroMeta, heroSkin, heroTint, LAMP_ANGLES, lampFlame, SCARF, tintH, type HeroMeta } from './hero';
 import { drawGlow } from './light';
 import { PK, type Particles } from './particles';
 import { slashTip } from './slash';
@@ -71,6 +71,7 @@ export class HeroView {
   private prevGround = true;
   private prevDouble = true;
   private prevState = 'normal';
+  private prevBlink = 0;
   private flipT = 0;
   private flipDir = 1;
   private kickT = 0;
@@ -175,6 +176,8 @@ export class HeroView {
     if (this.seen === 'hero_sit' && an !== 'hero_sit') this.standT = 27;
     if (this.standT > 0 && (!ground || Math.abs(vx) > 0.6 || atk || p.state !== 'normal')) this.standT = 0;
     if (p.state === 'dash' && this.prevState !== 'dash') this.dashBurst(h);
+    if (p.blinkT > this.prevBlink) this.blinkBurst(h);
+    this.prevBlink = p.blinkT;
     if (!this.prevGround && ground && this.prevVy > 4.6 && p.state !== 'dead') this.landPuff(h);
 
     // выбор кадра
@@ -416,6 +419,11 @@ export class HeroView {
     if (this.trailOn > 0) this.trailLive = TRAIL;
     else if (this.trailLive > 0) this.trailLive--;
     this.gflip[this.gi] = this.flip ? 1 : 0;
+    // золотой облик искрит
+    if (heroSkin() === 'gold' && h.time % 7 === 0 && p.state !== 'dead') {
+      const r = this.rng;
+      h.parts.spawn(p.cx + r.range(-6, 6), p.y + r.range(0, p.body.h), r.range(-0.15, 0.15), r.range(-0.5, -0.1), r.range(14, 24), r.chance(0.5) ? '#fff6b0' : '#ffd46b', 1, 0, PK.GLOW, 0.96);
+    }
     // скоростные штрихи за спиной в рывке
     if (p.state === 'dash' && !p.dashUp) {
       const r = this.rng;
@@ -430,6 +438,30 @@ export class HeroView {
     const d = p.dashUp ? 0 : p.dashDir;
     for (let i = 0; i < 6; i++) h.parts.spawn(p.cx - d * 4, p.bottom - 1 - r.range(0, 3), -d * r.range(0.6, 1.8) + r.range(-0.3, 0.3), r.range(-0.6, 0), r.range(12, 20), this.dust, 2, 0.01);
     for (let i = 0; i < 3; i++) h.parts.spawn(p.cx - d * 6, p.y + 4 + i * 5, -d * r.range(3, 4.5), 0, r.range(6, 9), '#ffffff', 1, 0, PK.STREAK, 0.8);
+  }
+  /** Перенос: искры там, где исчез, и там, где возник; между ними — цепочка силуэтов. */
+  private blinkBurst(h: HeroHost): void {
+    const p = h.player;
+    const r = this.rng;
+    const my = p.body.h / 2;
+    for (let i = 0; i < 9; i++) {
+      h.parts.spawn(p.blinkX + r.range(-4, 4), p.blinkY - r.range(1, p.body.h), r.range(-0.5, 0.5), r.range(-1.1, 0.2), r.range(12, 22), i % 3 ? '#ff2d4a' : '#2a2c36', i & 1 ? 2 : 1, -0.01, PK.GLOW, 0.92);
+      const a = r.range(0, 6.2832);
+      h.parts.spawn(p.cx + Math.cos(a) * 9, p.bottom - my + Math.sin(a) * 11, -Math.cos(a) * 0.9, -Math.sin(a) * 1.1, r.range(8, 13), i % 3 ? '#ff8a9a' : '#ffffff', 1, 0, PK.GLOW, 0.9);
+    }
+    const f = this.frame;
+    if (!f) return;
+    // последние шаги кольца — точки между «было» и «стало»: обычный след рывка дорисует их и погасит
+    for (let k = 1; k <= 8; k++) {
+      const i = (this.gi - k + 1 + TRAIL * 2) % TRAIL;
+      const t = (k - 1) / 8;
+      this.gx[i] = p.cx + (p.blinkX - p.cx) * t;
+      this.gy[i] = p.bottom + (p.blinkY - p.bottom) * t;
+      this.gf[i] = f;
+      this.gflip[i] = this.flip ? 1 : 0;
+    }
+    this.trailOn = 7;
+    this.trailLive = TRAIL;
   }
   private landPuff(h: HeroHost): void {
     const p = h.player;

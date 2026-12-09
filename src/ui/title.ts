@@ -146,7 +146,7 @@ export class Title implements Scene {
     out.push('Играть');
     if (this.slots.some((s) => s?.flags.cleared)) out.push('Бой со стражами');
     if (installMode()) out.push('Установить игру');
-    out.push('Достижения', 'Настройки', 'Перенос прогресса');
+    out.push('Достижения', 'Облик', 'Настройки', 'Перенос прогресса');
     if (updateSupported() && !updateReady()) out.push('Проверить обновления');
     out.push('Что нового', 'Титры');
     return out;
@@ -330,6 +330,9 @@ export class Title implements Scene {
         break;
       case 'Достижения':
         void import('./achievements').then((m) => this.game.setScene(new m.AchievementsScene(this.game), 20));
+        break;
+      case 'Облик':
+        void import('./skins').then((m) => this.game.setScene(new m.SkinsScene(this.game), 20));
         break;
       case 'Настройки':
         this.settings = new SettingsPanel(this.game);
@@ -588,7 +591,7 @@ export class Title implements Scene {
   renderMain(ctx: CanvasRenderingContext2D): void {
     const items = this.mainItems();
     // длинное меню (обновление, установка, бой со стражами) ужимается, чтобы не наехать на строку внизу
-    const step = items.length > 8 ? 13 : 15;
+    const step = items.length > 10 ? 12 : items.length > 8 ? 13 : 15;
     const y0 = items.length > 9 ? 112 : 120;
     const y1 = y0 + (items.length - 1) * step + 10;
     const ma = Math.max(0, Math.min(1, (this.t - this.menuT) / 20));

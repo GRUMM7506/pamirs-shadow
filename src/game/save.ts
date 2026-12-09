@@ -14,6 +14,8 @@ export const STORE = {
   rush: 'pamir_shadow_rush_best',
   /** Слот, в который играли последним. */
   last: 'pamir_shadow_last',
+  /** Выбранный облик героя. */
+  skin: 'pamir_shadow_skin',
 } as const;
 
 export interface DroppedCoins {

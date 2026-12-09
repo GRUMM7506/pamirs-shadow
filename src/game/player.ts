@@ -37,6 +37,7 @@ export type PlayerEvent =
   | 'land'
   | 'hardland'
   | 'dash'
+  | 'blink'
   | 'step'
   | 'hook'
   | 'splash'
@@ -69,6 +70,10 @@ export class Player {
   hookT = 0;
   /** Текущий рывок — вверх (амулет «Восходящий поток»). */
   dashUp = false;
+  /** Перенос вместо рывка: кадры неуязвимости после него и точка, откуда исчез (центр, подошвы). */
+  blinkT = 0;
+  blinkX = 0;
+  blinkY = 0;
   /** Точки, пройденные в этой цепочке: пока идёт отсчёт, следующий бросок их пропускает (иначе цепочка топчется на месте). */
   private hookUsed: { x: number; y: number }[] = [];
   private hookLastT = 0;
@@ -149,6 +154,7 @@ export class Player {
     this.animT++;
     if (this.invuln > 0) this.invuln--;
     if (this.dashCd > 0) this.dashCd--;
+    if (this.blinkT > 0) this.blinkT--;
     if (this.wallLock > 0) this.wallLock--;
     if (this.wallRise > 0) this.wallRise--;
     if (this.hookLastT > 0 && --this.hookLastT === 0) this.hookUsed.length = 0;
@@ -220,17 +226,20 @@ export class Player {
         this.dashDir = ix !== 0 ? ix : this.facing;
         if (this.wallDir !== 0 && !this.onGround && ix === 0) this.dashDir = -this.wallDir;
         this.facing = this.dashDir;
-        this.state = 'dash';
         // «вверх» + рывок с амулетом — рывок вверх; он всегда тратится до приземления
         this.dashUp = inp.down('up') && !!h.perk?.('updash');
-        this.dashT = this.dashUp ? MOVE.upDashFrames : MOVE.dashFrames;
-        this.stateT = 0;
         this.dashAvail = this.onGround && !this.dashUp;
         this.dashCd = MOVE.dashCooldown;
         b.vy = 0;
-        this.squashX = 1.3;
-        this.squashY = 0.8;
-        h.event('dash', this.cx, this.cy, this.dashDir);
+        if (h.perk?.('blink')) this.blink(h);
+        else {
+          this.state = 'dash';
+          this.dashT = this.dashUp ? MOVE.upDashFrames : MOVE.dashFrames;
+          this.stateT = 0;
+          this.squashX = 1.3;
+          this.squashY = 0.8;
+          h.event('dash', this.cx, this.cy, this.dashDir);
+        }
       }
     }
 
@@ -493,6 +502,30 @@ export class Player {
       }
     }
     return false;
+  }
+
+  /** Перенос: исчезнуть и появиться впереди (или выше). Стены останавливают, как и рывок; всё, что между, — мимо. */
+  private blink(h: PlayerHost): void {
+    const b = this.body;
+    this.blinkX = this.cx;
+    this.blinkY = this.bottom;
+    if (this.dashUp) {
+      const hit = b.moveY(h.map, -MOVE.blinkUp);
+      b.vx = 0;
+      b.vy = hit ? 0 : -MOVE.upDashEnd;
+      this.jumpHeld = false;
+      this.dashUp = false;
+    } else {
+      const hit = b.moveX(h.map, this.dashDir * MOVE.blinkDist);
+      b.vx = hit ? 0 : this.dashDir * MOVE.dashEndSpeed;
+    }
+    // без сглаживания между кадрами: герой не «едет» через зал, а возникает на месте
+    this.prevX = b.x;
+    this.prevY = b.y;
+    this.blinkT = MOVE.blinkFrames;
+    this.squashX = 0.7;
+    this.squashY = 1.3;
+    h.event('blink', this.cx, this.cy, this.dashDir);
   }
 
   private updateDash(h: PlayerHost): void {

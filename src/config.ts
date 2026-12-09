@@ -90,6 +90,11 @@ export const MOVE = {
   upDashSpeed: 5.2,
   upDashFrames: 8,
   upDashEnd: 2.2,
+  /** Перенос (облик «худи») вместо рывка: мгновенно и чуть дальше (рывок — 61.6 px), сквозь стены не ходит. */
+  blinkDist: 78,
+  blinkUp: 52,
+  /** Столько кадров после переноса герой ещё неуязвим — как в рывке, только короче. */
+  blinkFrames: 8,
 
   wallSlideMax: 1.4,
   wallJumpVx: 2.3,

@@ -11,6 +11,7 @@ import { arenaEntry } from './ui/bossrush';
 import { Beam, BossShot, Bouncer, IcePatch, Phantom } from './game/entities/bosses';
 import { FallingRock } from './game/entities/items';
 import { sound } from './audio/sound';
+import { setHeroSkin, type SkinId } from './gfx/hero';
 import { audioLevel, renderSong, WebAudioSound } from './audio/engine';
 import { ABILITIES, type Ability } from './game/player';
 import { allRooms, getRoom } from './world/world';
@@ -265,6 +266,8 @@ export function installDev(game: Game): DevApi {
         void import('./ui/ending').then((m) => game.setScene(new m.Ending(game, s, -1)));
       } else if (kind === 'achievements') {
         void import('./ui/achievements').then((m) => game.setScene(new m.AchievementsScene(game)));
+      } else if (kind === 'skins') {
+        void import('./ui/skins').then((m) => game.setScene(new m.SkinsScene(game)));
       } else if (!p) return;
       else if (kind === 'shop') void import('./ui/shop').then((m) => (p.modal = new m.ShopModal(arg ?? 'city')));
       else if (kind === 'fresco')
@@ -622,6 +625,9 @@ export function applyQuery(api: DevApi): void {
   if (sv && (diff === 'easy' || diff === 'normal' || diff === 'hard' || diff === 'hardcore')) sv.difficulty = diff;
   const ab = q.get('ab');
   if (ab) api.give(...ab.split(','));
+  // ?skin=hoodie — облик без проверки, открыт ли он (для снимков и тестов)
+  const skin = q.get('skin');
+  if (skin) setHeroSkin(skin as SkinId);
   const room = q.get('room');
   if (room) {
     const tx = q.get('tx');

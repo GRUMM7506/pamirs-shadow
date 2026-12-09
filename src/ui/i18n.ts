@@ -20,6 +20,7 @@ const DICT: Record<string, [tg: string, en: string]> = {
   Титры: ['Эҷодкорон', 'Credits'],
   'Бой со стражами': ['Ҷанг бо посбонон', 'Boss rush'],
   Достижения: ['Дастовардҳо', 'Achievements'],
+  Облик: ['Либос', 'Outfit'],
   Слот: ['Ҷой', 'Slot'],
   Пусто: ['Холӣ', 'Empty'],
   Экспорт: ['Содирот', 'Export'],

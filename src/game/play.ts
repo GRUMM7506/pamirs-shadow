@@ -29,6 +29,7 @@ import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import type { Entity } from './entity';
 import type { Game, Scene } from './game';
 import { Player, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
+import { blinkOn } from './skins';
 import { deleteSlot, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
@@ -213,6 +214,8 @@ export class Play implements Scene, PlayerHost {
     return this.save.abilities.includes(a);
   }
   perk(id: string): boolean {
+    // перенос вместо рывка — не амулет, а облик
+    if (id === 'blink') return blinkOn();
     return amuletOn(this, id);
   }
   anchors(): { x: number; y: number; active: boolean }[] {
@@ -270,6 +273,11 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('dash');
         this.shake(1, 4);
         if (++this.dashesN === 4 && !this.rush && !this.bossActive) this.hintOnce('hint:thrust', 'Удар в рывке ({attack}) — выпад сквозь врага.', '#9ae8ff');
+        break;
+      case 'blink':
+        sound.sfx('dash', 0.6, 0.8);
+        sound.sfx('zap', 1.7, 0.35);
+        this.dashesN++;
         break;
       case 'hook':
         sound.sfx('hook');
@@ -548,7 +556,7 @@ export class Play implements Scene, PlayerHost {
   damage(n: number, fromX: number, ignoreInvuln = false): void {
     const p = this.player;
     if (this.deathT > 0 || this.respawnT > 0) return;
-    if (!ignoreInvuln && (p.invuln > 0 || p.state === 'dash' || p.pogoSafe > 0)) return;
+    if (!ignoreInvuln && (p.invuln > 0 || p.state === 'dash' || p.blinkT > 0 || p.pogoSafe > 0)) return;
     if (amuletOn(this, 'shell') && this.rng.chance(0.15)) n = 0;
     if (n > 0) this.hitsTaken++;
     this.cancelFocus();

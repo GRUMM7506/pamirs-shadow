@@ -9,6 +9,8 @@ import { loadPack } from './mod/load';
 import { Play } from './game/play';
 import { newSave } from './game/save';
 import { buildSprites } from './gfx/sprites';
+import { setHeroSkin } from './gfx/hero';
+import { loadSkin } from './game/skins';
 import { drawIcon } from './gfx/icon';
 import { applyQuery, installDev } from './dev';
 import { Title } from './ui/title';
@@ -141,6 +143,7 @@ setInterval(watchSize, 500);
 resize();
 
 buildSprites();
+setHeroSkin(loadSkin());
 const touch = new TouchControls(game, canvas);
 touch.attach();
 (window as unknown as { __touch: TouchControls }).__touch = touch;
