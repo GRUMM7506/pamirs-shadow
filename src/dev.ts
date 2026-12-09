@@ -141,7 +141,9 @@ export interface DevApi {
   /** Проверка обновления PWA (как пункт меню). */
   checkUpdate(): Promise<string>;
   updateReady(): boolean;
-  audio(): { rms: number; peak: number; state: string };
+  audio(): { rms: number; peak: number; state: string; notes: number };
+  /** Включить запись как в бою (все слои) или выключить музыку. */
+  music(id: string | null): void;
   /** Офлайн-рендер трека: уровни и, по запросу, WAV (base64, 16 бит, стерео). */
   renderMusic(
     id: string,
@@ -454,7 +456,11 @@ ${e.stack ?? ''}` : String(e);
       return { ...workStats(l, n), ents: p?.ents.length ?? 0, parts: p?.parts.count ?? 0 };
     },
     audio() {
-      return sound instanceof WebAudioSound ? audioLevel(sound) : { rms: 0, peak: 0, state: 'none' };
+      return sound instanceof WebAudioSound ? audioLevel(sound) : { rms: 0, peak: 0, state: 'none', notes: 0 };
+    },
+    music(id) {
+      sound.intensity(id ? 1 : 0);
+      sound.music(id);
     },
     async renderMusic(id, sec, solo, wav) {
       const b = await renderSong(id, sec, solo);

@@ -153,3 +153,22 @@ test('магнитофон: открывается из меню, играет �
   await expect.poll(() => scene(page), { timeout: 5000 }).toBe('Title');
   expect(errors).toEqual([]);
 });
+
+test('музыка боя не копит отыгравшие ноты: иначе через минуту звук рвётся', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev);
+  await page.keyboard.press('Enter'); // звук включается по первому нажатию
+  await page.waitForTimeout(500);
+  await page.evaluate("__dev.music('boss1')");
+  const notes = (): Promise<number> => page.evaluate('__dev.audio().notes') as Promise<number>;
+  await page.waitForTimeout(3000);
+  const early = await notes();
+  await page.waitForTimeout(5000);
+  const late = await notes();
+  // за 8 секунд сыграно три сотни нот; в графе должны оставаться только звучащие
+  expect(early).toBeGreaterThan(0);
+  expect(late).toBeLessThan(110);
+  expect(errors).toEqual([]);
+});

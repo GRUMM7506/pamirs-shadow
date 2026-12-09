@@ -100,32 +100,49 @@ describe('аудио', () => {
     expect(onsets('final')).toEqual(onsets('title'));
     expect(onsets('ending')).toEqual(onsets('title'));
   });
-  it('у стражей рок: тему ведёт соло-гитара, рифф квинтаккордами, сбивки томами; у разных стражей риффы разные', () => {
-    const rockers = Object.keys(TRACKS).filter((k) => TRACKS[k]!.lead && TRACKS[k]!.beat !== 'broken');
-    expect(rockers.length).toBeGreaterThan(8);
+  it('у стражей три стиля боя: рок, фонк и народный бой — у каждого свои голоса', () => {
+    const bosses = Object.keys(TRACKS).filter((k) => TRACKS[k]!.lead && TRACKS[k]!.beat !== 'broken');
+    expect(bosses.length).toBeGreaterThan(8);
+    const by = (st: string): string[] => bosses.filter((k) => (TRACKS[k]!.style ?? 'rock') === st);
+    // ни один стиль не занимает больше половины боёв — иначе все бои звучат одинаково
+    for (const st of ['rock', 'phonk', 'folk']) {
+      expect(by(st).length, st).toBeGreaterThanOrEqual(3);
+      expect(by(st).length, st).toBeLessThanOrEqual(bosses.length / 2);
+    }
+    const insts = (id: string): Set<string> => new Set(buildSong(id)!.events.map((e) => e.inst));
+    const WANT: Record<string, { has: string[]; no: string[]; melody: string }> = {
+      rock: { has: ['solo', 'riff', 'bass', 'kick', 'snare', 'hat', 'tom', 'brass'], no: ['lead', 'cowbell', 'b808'], melody: 'solo' },
+      phonk: { has: ['cowbell', 'b808', 'kick', 'clap', 'hat'], no: ['riff', 'solo', 'lead', 'dum', 'tak', 'rubab', 'dutar'], melody: 'cowbell' },
+      folk: { has: ['ghijak', 'dutar', 'rubab', 'dum', 'tak', 'tom', 'brass', 'bass', 'kick'], no: ['riff', 'solo', 'lead', 'cowbell', 'b808', 'snare'], melody: 'ghijak' },
+    };
+    for (const [st, w] of Object.entries(WANT))
+      for (const id of by(st)) {
+        const set = insts(id);
+        for (const i of w.has) expect(set.has(i), `${id} (${st}): нужен ${i}`).toBe(true);
+        for (const i of w.no) expect(set.has(i), `${id} (${st}): лишний ${i}`).toBe(false);
+        const s = buildSong(id)!;
+        // тема — в слое боя, своим голосом
+        expect(s.events.some((e) => e.inst === w.melody && e.layer === 'lead'), id).toBe(true);
+        // ничего не забирается в писк
+        for (const e of s.events) if (e.inst === 'solo' || e.inst === 'ghijak') expect(e.midi, id).toBeLessThanOrEqual(79);
+        for (const e of s.events) if (e.inst === 'cowbell') expect(e.midi >= 60 && e.midi <= 81, `${id} ковбелл ${e.midi}`).toBe(true);
+        // бас 808 — внизу, но не ниже слышимого
+        for (const e of s.events) if (e.inst === 'b808') expect(e.midi >= 31 && e.midi <= 55, `${id} 808 ${e.midi}`).toBe(true);
+      }
+    // у рокеров и рисунки риффов разные
     const riffOf = (id: string): string =>
       buildSong(id)!
         .events.filter((e) => e.inst === 'riff' && e.step < 32)
         .map((e) => e.step)
         .join(',');
-    for (const id of rockers) {
-      const s = buildSong(id)!;
-      const has = (i: string): boolean => s.events.some((e) => e.inst === i);
-      for (const i of ['solo', 'riff', 'bass', 'kick', 'snare', 'hat', 'tom']) expect(has(i), `${id} ${i}`).toBe(true);
-      // синтезаторного лида в роке нет
-      expect(has('lead'), id).toBe(false);
-      // гитара не забирается в писк
-      for (const e of s.events) if (e.inst === 'solo') expect(e.midi, id).toBeLessThanOrEqual(79);
-    }
-    expect(new Set(rockers.map(riffOf)).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(by('rock').map(riffOf)).size).toBeGreaterThanOrEqual(2);
   });
-  it('у стражей драйв: рифф, брасс, рок-барабаны и нарастание перед частями', () => {
+  it('у стражей драйв: бочка, тарелка на первой доле части и нарастание перед следующей', () => {
     for (const id of Object.keys(TRACKS).filter((k) => TRACKS[k]!.lead)) {
       const s = buildSong(id)!;
       expect(s.drive, id).toBe(true);
       const has = (i: string): boolean => s.events.some((e) => e.inst === i);
-      for (const i of ['riff', 'brass', 'kick', 'snare', 'crash', 'riser'])
-        expect(has(i), `${id} ${i}`).toBe(true);
+      for (const i of ['kick', 'crash', 'riser']) expect(has(i), `${id} ${i}`).toBe(true);
     }
     expect(buildSong('city')!.drive).toBe(false);
   });

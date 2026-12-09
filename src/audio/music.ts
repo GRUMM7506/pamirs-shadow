@@ -32,6 +32,8 @@ export type Inst =
   | 'clap'
   | 'riff'
   | 'solo'
+  | 'cowbell'
+  | 'b808'
   | 'brass'
   | 'riser';
 export type Layer = 'calm' | 'action' | 'lead';
@@ -82,7 +84,9 @@ const MODES: Record<string, number[]> = {
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
 };
 
-type Voice = 'nay' | 'ghijak' | 'rubab' | 'dutar' | 'santur' | 'lead' | 'solo';
+type Voice = 'nay' | 'ghijak' | 'rubab' | 'dutar' | 'santur' | 'lead' | 'solo' | 'cowbell';
+/** Как звучит бой со стражем: рок (гитары), фонк (ковбелл и бас 808), народный бой (дойра, карнай, гиджак). */
+export type Style = 'rock' | 'phonk' | 'folk';
 
 interface TrackDef {
   bpm: number;
@@ -122,6 +126,8 @@ interface TrackDef {
   theme?: string;
   /** Свой рисунок боя вместо рок-драйва: 'broken' — ломаный бит с синкопами и половинным темпом в теме. */
   beat?: 'broken';
+  /** Стиль боя (у треков стражей); по умолчанию рок. */
+  style?: Style;
   next?: string;
 }
 
@@ -616,6 +622,7 @@ export const TRACKS: Record<string, TrackDef> = {
 
   // ── стражи: без вступления, мелодия в слое боя ──
   boss1: {
+    style: 'phonk',
     bpm: 140,
     root: 57,
     mode: 'aeolian',
@@ -634,6 +641,7 @@ export const TRACKS: Record<string, TrackDef> = {
     form: 'AaBa',
   },
   boss2: {
+    style: 'rock',
     bpm: 132,
     root: 50,
     mode: 'dorian',
@@ -652,6 +660,7 @@ export const TRACKS: Record<string, TrackDef> = {
     form: 'AaBa',
   },
   boss3: {
+    style: 'folk',
     bpm: 126,
     root: 52,
     mode: 'phrygian',
@@ -672,6 +681,7 @@ export const TRACKS: Record<string, TrackDef> = {
     form: 'AaBa',
   },
   boss4: {
+    style: 'folk',
     bpm: 138,
     root: 50,
     mode: 'hijaz',
@@ -691,6 +701,7 @@ export const TRACKS: Record<string, TrackDef> = {
     form: 'AaBa',
   },
   boss5: {
+    style: 'phonk',
     bpm: 120,
     root: 48,
     mode: 'phrygian',
@@ -713,6 +724,7 @@ export const TRACKS: Record<string, TrackDef> = {
     form: 'AaBa',
   },
   boss6: {
+    style: 'rock',
     bpm: 146,
     root: 59,
     mode: 'aeolian',
@@ -733,6 +745,7 @@ export const TRACKS: Record<string, TrackDef> = {
     form: 'AaBa',
   },
   boss7: {
+    style: 'rock',
     bpm: 150,
     root: 52,
     mode: 'dorian',
@@ -752,6 +765,7 @@ export const TRACKS: Record<string, TrackDef> = {
     form: 'AaBa',
   },
   boss8: {
+    style: 'phonk',
     bpm: 118,
     root: 53,
     mode: 'hijaz',
@@ -774,6 +788,7 @@ export const TRACKS: Record<string, TrackDef> = {
     form: 'AaBa',
   },
   boss9: {
+    style: 'folk',
     bpm: 124,
     root: 48,
     mode: 'dorian',
@@ -840,6 +855,7 @@ export const TRACKS: Record<string, TrackDef> = {
     beat: 'broken',
   },
   final: {
+    style: 'rock',
     bpm: 152,
     root: 55,
     mode: 'harmonic',
@@ -997,10 +1013,12 @@ const ENERGY: Record<string, number> = { i: 0.15, A: 0.6, a: 0.85, B: 0.75, b: 0
  */
 const HIGH_VOICE = new Set<Inst>(['nay', 'santur']);
 function voiceOct(v: Inst, root: number): number {
+  // ковбелл звенит в первой октаве и выше: ниже он превращается в гул
+  if (v === 'cowbell') return root < 48 ? 24 : root < 60 ? 12 : 0;
   return HIGH_VOICE.has(v) && root + 12 <= 67 ? 12 : 0;
 }
 /** Потолок голоса (MIDI): нота выше уходит октавой вниз — редкий случай, когда тема забралась на самый верх. */
-const CEIL: Partial<Record<Inst, number>> = { nay: 79, santur: 79, bell: 81, ghijak: 77, lead: 77, solo: 79, arp: 77, rubab: 76, dutar: 74 };
+const CEIL: Partial<Record<Inst, number>> = { nay: 79, santur: 79, bell: 81, ghijak: 77, lead: 77, solo: 79, cowbell: 81, arp: 77, rubab: 76, dutar: 74 };
 const PLUCKS = new Set<Inst>(['rubab', 'dutar', 'santur']);
 
 /** Узоры аккомпанемента: [шаг, тон аккорда в ступенях]. */
@@ -1046,6 +1064,19 @@ const STOMP_RIFFS: Record<'A' | 'a' | 'B', string[]> = {
   B: ['X.o.o.X.o.o.8.5.', 'X.o.o.8.o.5.Xo8o'],
 };
 const RIFF_SETS = [RIFFS, GALLOP_RIFFS, STOMP_RIFFS];
+
+/** Фонк: бас 808. X — тоника (долгая), 5 и 8 — квинта и октава с подъездом от прошлой ноты. */
+const BASS_808: Record<'A' | 'a' | 'B', string[]> = {
+  A: ['X.....X...5.....', 'X.....X...8...5.'],
+  a: ['X..X..X.X..X..8.', 'X..X..X.X..5..8.'],
+  B: ['X.X...8.X.X...5.', 'X.X...8.X.5.8.X.'],
+};
+/** Народный бой: нагора (большие барабаны) — сила ударов по шагам, 0 — пауза. */
+const NAGORA: Record<'A' | 'a' | 'B', number[]> = {
+  A: [9, 0, 0, 0, 0, 0, 5, 0, 8, 0, 0, 0, 0, 0, 6, 0],
+  a: [9, 0, 0, 6, 0, 0, 7, 0, 9, 0, 0, 6, 0, 5, 7, 0],
+  B: [9, 0, 5, 0, 7, 0, 5, 0, 9, 0, 5, 6, 0, 7, 0, 6],
+};
 
 /** Ломаный бит (трек Изнанки): рифф отрывистый, с дырами — в них бьют бочка и хлопок. */
 const BROKEN_RIFFS: Record<'A' | 'a' | 'B', string[]> = {
@@ -1102,9 +1133,14 @@ export function buildSong(id: string, pass = 0): Song | null {
     );
   };
   const melLayer: Layer = t.lead ? 'lead' : 'calm';
-  // рок стража: тему ведёт соло-гитара; у ломаного бита Изнанки остаётся синтезатор
-  const rock = drive && t.beat !== 'broken';
-  const melody: Voice = rock && t.melody === 'lead' ? 'solo' : t.melody;
+  // стиль боя: у рока тему ведёт соло-гитара, у фонка — ковбелл, у народного боя — гиджак;
+  // у ломаного бита Изнанки остаётся синтезатор
+  const style: Style | null = drive && t.beat !== 'broken' ? (t.style ?? 'rock') : null;
+  const rock = style === 'rock';
+  const phonk = style === 'phonk';
+  const folk = style === 'folk';
+  const melody: Voice =
+    t.melody !== 'lead' || !style ? t.melody : rock ? 'solo' : phonk ? 'cowbell' : 'ghijak';
   // второй проигрыш песни зоны: первое проведение темы отдаём второму голосу — другой тембр
   const second = pass % 2 === 1 && !drive && !!t.counter && t.counter !== t.melody;
   let bar0 = 0;
@@ -1123,6 +1159,86 @@ export function buildSong(id: string, pass = 0): Song | null {
     let rr = degree(t.root - 12, mode, chord);
     if (rr > 50) rr -= 12;
     const broken = t.beat === 'broken';
+    const part = (sec === 'a' || sec === 'B' ? sec : 'A') as 'A' | 'a' | 'B';
+    if (phonk) {
+      // фонк: ни гитар, ни дойры — бочка, хлопок, частый хэт и бас 808, который «подъезжает» к ноте
+      let low = rr - 12;
+      while (low > 43) low -= 12;
+      while (low < 31) low += 12;
+      const fillBar = busy && lastBar;
+      const pat = BASS_808[part][b % 2]!;
+      let prev = low;
+      for (let s = 0; s < (fillBar ? 8 : 16); s++) {
+        const c = pat[s]!;
+        if (c === '.') continue;
+        let len = 1;
+        while (len < 6 && s + len < 16 && pat[s + len] === '.') len++;
+        const note = c === '5' ? low + 7 : c === '8' ? low + 12 : low;
+        add(base + s, 'b808', 'action', note, len, c === 'X' ? 0.95 : 0.8, note !== prev ? prev : undefined);
+        prev = note;
+        // в теме бочка бьёт вместе с басом — половинный темп, тяжело
+        if (!busy && c === 'X') add(base + s, 'kick', 'action', 0, 1, 0.95);
+      }
+      if (fillBar) {
+        add(base, 'kick', 'action', 0, 1, 0.95);
+        add(base + 4, 'clap', 'action', 0, 1, 0.8);
+        for (let s = 8; s < 16; s++) {
+          add(base + s, 'snare', 'action', 0, 1, 0.35 + (s - 8) * 0.07);
+          add(base + s, 'hat', 'action', 0, 1, 0.2 + (s - 8) * 0.04);
+        }
+        return;
+      }
+      if (busy) {
+        // вариация и контраст: прямая бочка в каждую долю, хлопок на вторую и четвёртую
+        for (const k of [0, 4, 8, 12]) add(base + k, 'kick', 'action', 0, 1, 0.95);
+        if (b % 2 === 1) add(base + 14, 'kick', 'action', 0, 1, 0.6);
+        for (const k of [4, 12]) {
+          add(base + k, 'clap', 'action', 0, 1, 0.85);
+          add(base + k, 'snare', 'action', 0, 1, 0.5);
+        }
+      } else {
+        add(base + 8, 'clap', 'action', 0, 1, 0.9);
+        add(base + 8, 'snare', 'action', 0, 1, 0.6);
+      }
+      // хэт: восьмые с ударением на слабую долю, в конце каждого второго такта — дробь
+      for (let s = 0; s < 16; s++) {
+        const roll = b % 2 === 1 && s >= 12;
+        if (!busy && !roll && s % 2 === 1) continue;
+        add(base + s, 'hat', 'action', 0, 1, roll ? 0.22 + (s - 12) * 0.08 : s % 4 === 2 ? 0.46 : s % 2 === 0 ? 0.3 : 0.16);
+      }
+      return;
+    }
+    if (folk) {
+      // народный бой: дутар рубит остинато, нагора держит шаг, карнай зовёт; дойра — как в зоне, в полную силу
+      const hi = rr + 12;
+      const pat = RIFF_SETS[hash(id) % RIFF_SETS.length]![part][b % 2]!;
+      for (let s = 0; s < 16; s++) {
+        const c = pat[s]!;
+        if (c === '.') continue;
+        const note = c === '5' ? hi + 7 : c === '8' ? hi + 12 : hi;
+        add(base + s, 'dutar', 'action', note, 2, c === 'o' ? 0.4 : 0.8);
+        if (c === 'X') add(base + s, 'dutar', 'action', hi + 7, 2, 0.55);
+      }
+      for (const [k, len] of busy ? [[0, 4], [6, 2], [8, 4], [14, 2]] : [[0, 6], [8, 6]])
+        add(base + k!, 'bass', 'action', rr - 12, len!, k! % 8 === 0 ? 0.85 : 0.6);
+      // карнай: долгий зов в начале части и каждые четыре такта, в насыщенных частях — ответы
+      if (b % 4 === 0) for (const k of [0, 4]) add(base, 'brass', 'action', degree(t.root - 12, mode, chord + k), 12, 1.7);
+      if (busy && b % 2 === 1)
+        for (const k of [0, 6, 10])
+          for (const d of [0, 4]) add(base + k, 'brass', 'action', degree(t.root - 12, mode, chord + d), 2, 1.2);
+      if (busy && lastBar) {
+        // сбивка: нагора разгоняется к следующей части
+        add(base, 'kick', 'action', 0, 1, 0.8);
+        for (let s = 0; s < 16; s++) if (s < 8 ? s % 4 === 0 : true) add(base + s, 'tom', 'action', 0, 1, s < 8 ? 0.8 : 0.45 + (s - 8) * 0.07);
+        return;
+      }
+      const nag = NAGORA[part];
+      for (let s = 0; s < 16; s++) if (nag[s]) add(base + s, 'tom', 'action', 0, 1, nag[s]! / 13);
+      // бочка под нагорой — только вес на сильных долях; хлопки ладоней во второй половине
+      for (const k of [0, 8]) add(base + k, 'kick', 'action', 0, 1, 0.7);
+      if (busy) for (const k of [4, 12]) add(base + k, 'clap', 'action', 0, 1, sec === 'B' ? 0.7 : 0.5);
+      return;
+    }
     // у каждого стража свой рисунок риффа (по имени трека)
     const riffs = broken ? BROKEN_RIFFS : RIFF_SETS[hash(id) % RIFF_SETS.length]!;
     const pat = riffs[sec as 'A' | 'a' | 'B']?.[b % 2] ?? riffs.A[0]!;
@@ -1227,7 +1343,7 @@ export function buildSong(id: string, pass = 0): Song | null {
           );
       }
       // струна аккомпанемента
-      if (t.pluck) {
+      if (t.pluck && !phonk) {
         const set = energy < 0.4 ? ARP_LOW : energy < 0.7 || t.density < 0.35 ? ARP_MID : ARP_HIGH;
         const pat = set[(b + (sec === 'B' ? 1 : 0)) % set.length]!;
         const reg = t.pluck === 'santur' ? t.root : t.root - 12;
@@ -1292,7 +1408,7 @@ export function buildSong(id: string, pass = 0): Song | null {
       }
 
       // барабаны
-      if (t.drums === 'doira' || t.drums === 'both') {
+      if ((t.drums === 'doira' || t.drums === 'both') && !phonk) {
         if (sec === 'b' && lastBar) {
           for (const s of [0, 4, 8, 10, 12, 13, 14, 15])
             add(base + s, s < 12 ? 'dum' : 'tak', 'action', 0, 1, 0.4 + s * 0.025);
@@ -1300,7 +1416,7 @@ export function buildSong(id: string, pass = 0): Song | null {
           if (b === 0) add(base, 'jingle', 'action', 0, 1, 0.35);
         } else if (sec !== 'i' || (t.lead && b >= 2)) {
           const u = t.usul ?? 'D..tD.t.D..tD.t.';
-          const soft = (sec === 'A' || sec === 'i' ? 0.75 : 1) * (drive ? (rock ? 0.5 : 0.7) : 1);
+          const soft = (sec === 'A' || sec === 'i' ? 0.75 : 1) * (drive ? (rock ? 0.5 : folk ? 1 : 0.7) : 1);
           for (let s = 0; s < 16; s++) {
             if (busy && lastBar && s >= 12) {
               add(base + s, 'tak', 'action', 0, 1, 0.45 + (s - 12) * 0.1);
@@ -1356,9 +1472,15 @@ export function buildSong(id: string, pass = 0): Song | null {
               !PLUCKS.has(mInst) && busy && n.len >= 2 && r() < 0.35
                 ? degree(t.root + voiceOct(mInst, t.root), mode, n.d + (n.d >= 10 ? -1 : 1))
                 : undefined;
-            add(at, mInst, melLayer, midi, n.len, mInst === melody ? vel : vel * 0.9, grace);
-            // у синтезатора — октавное удвоение; соло-гитаре оно не нужно: перегруз и так плотный
-            if (drive && busy && !rock) add(at, melody, melLayer, midi - 12, n.len, vel * 0.55);
+            // гиджак в бою без усилителя — играет громче, чтобы не тонуть под барабанами
+            add(at, mInst, melLayer, midi, n.len, (mInst === melody ? vel : vel * 0.9) * (folk ? 1.9 : 1), grace);
+            // у синтезатора — октавное удвоение; соло-гитаре и ковбеллу оно не нужно
+            if (drive && busy && !style) add(at, melody, melLayer, midi - 12, n.len, vel * 0.55);
+            // народный бой: тему гиджака октавой ниже подхватывает рубаб — тремоло на долгих нотах
+            if (folk && busy)
+              for (let k = 0; k < n.len; k += n.len >= 4 ? 1 : n.len) add(at + k, 'rubab', melLayer, midi - 12, 1, vel * (k % 2 ? 0.7 : 1.05));
+            // фонк: долгая нота ковбелла повторяется восьмыми — так он и играет
+            if (phonk) for (let k = 2; k < n.len; k += 2) add(at + k, 'cowbell', melLayer, midi, 2, vel * 0.7);
           }
         }
       }

@@ -12,6 +12,7 @@ import { PK } from '../../gfx/particles';
 import { makeCanvas, mix } from '../../gfx/canvas';
 import { bakeScale, HD } from '../../gfx/hd';
 import { drawGlow } from '../../gfx/light';
+import { drawLeo, gallopPose, LEO, mixPose, walkPose, type LeoAnchors, type LeoPose } from '../../gfx/leopardart';
 import { crack, dashed, disc, fr, halo, line, noise, ring, rim, rows } from '../../gfx/bossfx';
 import { T } from '../../engine/tilemap';
 import type { HitKind } from '../entity';
@@ -1217,11 +1218,6 @@ function drawShade(ctx: CanvasRenderingContext2D, cx: number, foot: number, f: n
 }
 
 /** Прямоугольник-пиксель с учётом вспышки. */
-function px(ctx: CanvasRenderingContext2D, white: boolean, color: string, x: number, y: number, w: number, h: number): void {
-  ctx.fillStyle = white ? '#ffffff' : color;
-  ctx.fillRect(Math.round(x), Math.round(y), w, h);
-}
-
 /** Решётка змея: шаг столбов, их ширина и пауза между залпами (кадры). */
 export const GRID_STEP = 64;
 export const GRID_W = 24;
@@ -3715,19 +3711,6 @@ export class DarkHeart extends Boss {
   }
 }
 
-/** Голова барса: строки [dy, x0, x1] от темени. */
-const LEO_HEAD = [0, 2, 8, 1, 1, 10, 2, 0, 11, 3, 0, 12, 4, 0, 13, 5, 0, 14, 6, 0, 14, 7, 0, 14, 8, 1, 13, 9, 2, 12, 10, 3, 10];
-/** Розетки на шкуре барса: [dx, dy] от спины. */
-const LEOPARD_SPOTS = [
-  [-13, 2],
-  [-6, 1],
-  [1, 3],
-  [8, 2],
-  [-10, 6],
-  [-2, 6],
-  [6, 6],
-] as const;
-
 // ─────────────────────────────────────────────────────────────
 // 6. Дух барса — прыжки-атаки, ледяные иглы, двойники.
 export class Leopard extends Boss {
@@ -3736,8 +3719,18 @@ export class Leopard extends Boss {
   readonly title = 'Дух барса';
   readonly sub = 'Снег помнит его следы';
   override readonly color = '#9ae8ff';
-  ghosts: { x: number; y: number; f: number; t: number }[] = [];
+  ghosts: { x: number; y: number; f: number; t: number; pose: LeoPose }[] = [];
   private iced = false;
+  /** Поза рисунка: каждый кадр перетекает к той, что нужна сейчас. */
+  private leo: LeoPose | null = null;
+  private poseT = -1;
+  /** Куда шагнул за прошлый кадр относительно взгляда: +1 вперёд, −1 пятится, 0 стоит. */
+  private stepDir = 0;
+  private prevX = 0;
+  /** Кадры после приземления: распластался на снегу. */
+  private landT = 0;
+  /** Опорные точки последнего рисунка — для света, дыхания и следов когтей. */
+  private an: LeoAnchors | null = null;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 40, 22, 46);
   }
@@ -3746,13 +3739,24 @@ export class Leopard extends Boss {
     const dx = pl.cx - this.cx;
     for (const g of this.ghosts) g.t++;
     this.ghosts = this.ghosts.filter((g) => g.t < 16);
+    const moved = this.x - this.prevX;
+    this.stepDir = Math.abs(moved) > 0.3 ? Math.sign(moved) * this.facing : 0;
+    this.prevX = this.x;
+    if (this.landT > 0) this.landT--;
+    const f = this.facing;
+    const floor = this.y + this.h;
+    /** Снег из-под лап: n хлопьев от точки dx (в системе «вперёд = f»), летят назад и вверх. */
+    const snow = (dx: number, n: number, back: number, up: number): void => {
+      for (let i = 0; i < n; i++)
+        p.parts.spawn(this.cx + f * dx + p.vrng.range(-3, 3), floor - 1, -f * p.vrng.range(0.2, back), -p.vrng.range(0.3, up), p.vrng.range(14, 26), i % 3 ? '#ffffff' : '#bfefff', 1, 0.12, PK.SQUARE);
+    };
     if (!this.onGround(p) || this.vy !== 0) {
       const [hx, hy] = this.move(p, this.vx, this.vy);
       this.vy = Math.min(this.vy + 0.32, 7);
       if (hy) this.vy = 0;
       if (hx) this.vx = 0;
     }
-    if (this.animT % 3 === 0 && (Math.abs(this.vx) > 2 || this.vy < 0)) this.ghosts.push({ x: this.x, y: this.y, f: this.facing, t: 0 });
+    if (this.animT % 3 === 0 && (Math.abs(this.vx) > 2 || this.vy < 0) && this.leo) this.ghosts.push({ x: this.x, y: this.y, f: this.facing, t: 0, pose: this.leo });
     switch (this.state) {
       case 0:
         this.facing = dx > 0 ? 1 : -1;
@@ -3778,8 +3782,13 @@ export class Leopard extends Boss {
           const [hx] = this.move(p, this.facing * 5.2, 0);
           if ((this.stateT - 30) % 8 === 4 && this.onGround(p)) p.ents.push(new IcePatch(this.cx - this.facing * 22, this.y + this.h, '#bfefff', this.phase === 3 ? 230 : 180));
           if (hx) this.stateT = 60;
+          if (this.stateT % 4 === 0) snow(-18, 2, 1.6, 1.4);
         }
-        if (this.stateT === 30) sound.sfx('dash', 1.1);
+        if (this.stateT === 30) {
+          sound.sfx('dash', 1.1);
+          snow(-14, 8, 2.4, 2);
+        }
+        if (this.stateT === 60) this.landT = 12;
         if (this.stateT > 74) this.setState(4);
         break;
       case 1:
@@ -3788,9 +3797,14 @@ export class Leopard extends Boss {
           this.vx = Math.max(-5, Math.min(5, (pl.cx - this.cx) / 30));
           this.vy = -6.2;
           sound.sfx('growl', 1.2);
+          snow(-14, 9, 2.2, 2.4);
         }
         if (this.stateT > 30 && this.onGround(p) && this.vy === 0) {
           p.shake(3, 8);
+          // приземление: снег веером в обе стороны
+          this.landT = 14;
+          snow(16, 8, -2.4, 2.2);
+          snow(-16, 8, 2.4, 2.2);
           if (this.phase >= 2) for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 12 - 5, this.y + this.h, s, 2.6, this.color));
           this.setState(4);
         }
@@ -3802,6 +3816,9 @@ export class Leopard extends Boss {
           p.ents.push(new BossShot(x0, Math.max(20, p.map.ceilingAbove(x0, 8, pl.y) + 2), 0, 1, '#d8f8ff', 3, 0.15));
           sound.sfx('crystal', 1.5, 0.5);
         }
+        // рёв: морозный выдох столбом вверх
+        if (this.stateT >= 30 && this.stateT < 30 + 8 * (3 + this.phase * 2) && this.stateT % 2 === 0)
+          p.parts.spawn(this.cx + f * 12 + p.vrng.range(-2, 2), this.y - 14, f * p.vrng.range(-0.2, 0.7), -p.vrng.range(1, 2.4), p.vrng.range(18, 30), this.stateT % 4 ? '#d8f8ff' : '#ffffff', 1, -0.01, PK.GLOW, 0.8);
         if (this.stateT > 30 + 8 * (3 + this.phase * 2) + 10) this.setState(4);
         break;
       case 3:
@@ -3809,180 +3826,108 @@ export class Leopard extends Boss {
         if (this.stateT >= 30 && this.stateT < 56) {
           const [hx] = this.move(p, this.facing * 5.5, 0);
           if (hx) this.stateT = 56;
+          if (this.stateT % 4 === 0) snow(-18, 2, 1.8, 1.6);
         }
-        if (this.stateT === 30) sound.sfx('dash', 0.8);
+        if (this.stateT === 30) {
+          sound.sfx('dash', 0.8);
+          snow(-14, 8, 2.6, 2);
+        }
+        if (this.stateT === 56) this.landT = 12;
         if (this.stateT > 70) this.setState(4);
         break;
       case 4:
+        // переводит дух: пар из пасти
+        if (this.stateT % 12 === 6) p.parts.spawn(this.cx + f * 22, floor - 12, f * 0.4, -0.3, 22, '#d8f8ff', 1, -0.005, PK.GLOW, 0.5);
         if (this.stateT > 30 - this.phase * 5) this.setState(0);
         break;
     }
   }
+  /** Какая поза нужна сейчас. */
+  private want(): LeoPose {
+    const t = this.animT;
+    const bump = (P: LeoPose, i: number, d: number): void => void (P[i] = P[i]! + d);
+    if (this.dyingT > 0) return LEO.tired;
+    if (this.vy !== 0) {
+      // в воздухе тело следует за дугой прыжка: вверх — вытянут — вниз
+      const k = Math.max(-1, Math.min(1, this.vy / 4.5));
+      return k < 0 ? mixPose(LEO.apex, LEO.leapUp, -k) : mixPose(LEO.apex, LEO.leapDown, k);
+    }
+    if (this.windup > 0) {
+      if (this.state === 1) {
+        // перед прыжком круп ходит из стороны в сторону — как у кошки
+        const P = LEO.crouch.slice();
+        bump(P, 0, Math.sin(t * 0.9) * 1.3);
+        bump(P, 1, Math.abs(Math.sin(t * 0.9)) * -0.8);
+        return P;
+      }
+      if (this.state === 2) return LEO.inhale;
+      if (this.state === 3) {
+        // скребёт снег передней лапой
+        const P = LEO.scrape.slice();
+        const k = (t % 12) / 12;
+        bump(P, 16, 3 - k * 7);
+        bump(P, 17, k < 0.3 ? -3 : 2);
+        return P;
+      }
+      if (this.state === 5) return LEO.sniff;
+    }
+    switch (this.state) {
+      case 1:
+        return LEO.crouch;
+      case 2: {
+        const P = LEO.roar.slice();
+        bump(P, 7, Math.sin(t * 0.8) * 0.06);
+        bump(P, 3, Math.sin(t * 0.8) * 0.5);
+        return P;
+      }
+      case 3:
+        return this.stateT < 30 ? LEO.scrape : this.stateT < 56 ? gallopPose(t) : LEO.land;
+      case 5:
+        return this.stateT < 30 ? LEO.sniff : this.stateT < 60 ? gallopPose(t) : LEO.land;
+      case 4: {
+        if (this.landT > 0) return LEO.land;
+        const P = LEO.tired.slice();
+        bump(P, 1, Math.sin(t * 0.16) * 0.8);
+        bump(P, 3, Math.sin(t * 0.16) * 1.2);
+        return P;
+      }
+    }
+    if (this.stepDir !== 0) return walkPose(t, this.stepDir);
+    const P = LEO.idle.slice();
+    bump(P, 1, Math.sin(t * 0.08) * 0.5);
+    bump(P, 3, Math.sin(t * 0.08 + 0.6) * 0.7);
+    bump(P, 6, Math.sin(t * 0.05) * 0.7);
+    return P;
+  }
+  /** Текущая поза: раз в кадр подтягивается к нужной — движения перетекают, а не щёлкают. */
+  private posed(): LeoPose {
+    if (this.poseT !== this.animT || !this.leo) {
+      const w = this.want();
+      this.leo = this.leo ? mixPose(this.leo, w, 0.38) : w;
+      this.poseT = this.animT;
+    }
+    return this.leo;
+  }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     const ox = x - this.x;
     const oy = y - this.y;
+    const t = this.animT;
     for (const g of this.ghosts) {
       ctx.globalAlpha = (1 - g.t / 16) * 0.4;
-      this.body(ctx, g.x + ox, g.y + oy, g.f, false, true);
+      drawLeo(ctx, Math.round(g.x + ox + this.w / 2), Math.round(g.y + oy + this.h), g.f, g.pose, { white: false, ghost: true, phase: this.phase, t, hot: false });
     }
     // при гибели дух тает: тело прозрачнеет, остаётся снежная пыль
     ctx.globalAlpha = this.dyingT > 0 ? Math.max(0.08, 1 - this.dyingT / 100) : 1;
     this.mark(x, y);
-    this.body(ctx, x + this.quake, y, this.facing, this.white, false);
+    this.an = drawLeo(ctx, Math.round(x + this.w / 2) + this.quake, Math.round(y + this.h), this.facing, this.posed(), {
+      white: this.white,
+      ghost: false,
+      phase: this.phase,
+      t,
+      hot: this.windup > 0,
+    });
     ctx.globalAlpha = 1;
     this.bang(ctx, x + this.w / 2, y - 10);
-  }
-  body(ctx: CanvasRenderingContext2D, x: number, y: number, f: number, w: boolean, ghost: boolean): void {
-    // крупный снежный барс: контур, светлое брюхо, розетки, длинный толстый хвост
-    const fur = ghost ? '#9ae8ff' : '#c4d2e0';
-    const shade = ghost ? '#5ab0d0' : '#8494aa';
-    const belly = ghost ? '#c8f4ff' : '#eaf2fa';
-    const ink = ghost ? '#2a6a8a' : '#0c121e';
-    const spot = ghost ? '#3a88a8' : '#2a3242';
-    const cx = Math.round(x + this.w / 2);
-    const base = Math.round(y + this.h);
-    const air = this.vy !== 0 || !this.grounded;
-    const t = this.animT;
-    const speed = Math.abs(this.vx);
-    const run = air ? 0 : Math.sin(t * (speed > 2 ? 0.45 : 0.22)) * (speed > 0.5 ? 1 : 0.3);
-    const breathe = Math.round(Math.sin(t * 0.08));
-    const crouch = this.windup > 0 && !air ? 3 : 0;
-    // span — горизонтальная полоса в системе «вперёд = f»
-    const span = (dx0: number, dx1: number, yy: number, col: string): void => {
-      const a0 = f > 0 ? cx + dx0 : cx - dx1;
-      px(ctx, w, col, a0, yy, dx1 - dx0 + 1, 1);
-    };
-    const blk = (dx: number, yy: number, ww: number, hh: number, col: string): void => {
-      px(ctx, w, col, f > 0 ? cx + dx : cx - dx - ww + 1, yy, ww, hh);
-    };
-    const top = base - 22 + crouch + breathe;
-    // хвост: толстая дуга назад и вверх, качается
-    const sway = Math.sin(t * 0.07) * 4;
-    for (let pass = 0; pass < 2; pass++)
-      for (let i = 0; i <= 14; i++) {
-        const k = i / 14;
-        const tx = -16 - k * 18;
-        const ty = top + 6 - Math.sin(k * 2.2) * 12 + k * k * sway;
-        const r = pass === 0 ? 6 : 4;
-        blk(Math.round(tx) - (r >> 1), Math.round(ty) - (r >> 1), r, r, pass === 0 ? ink : i > 11 ? spot : i % 4 === 0 ? spot : fur);
-      }
-    // ноги: задние и передние, бег — ножницы
-    const leg = (dx: number, ph: number, back: boolean): void => {
-      const sw = Math.round(Math.sin(t * 0.45 + ph) * 3 * Math.min(1, speed) + run);
-      const lx = dx + sw;
-      const ly = top + 13;
-      const lh = base - ly;
-      const c = back ? shade : fur;
-      // бедро/плечо — мощное, сужается к лапе
-      const th = Math.round(sw * 0.4);
-      blk(dx - 2 + th, top + 6, 9, 9, ink);
-      blk(lx - 1, ly, 6, lh + 1, ink);
-      blk(lx - 2, base - 3, 9, 3, ink);
-      blk(dx - 1 + th, top + 7, 7, 7, c);
-      blk(lx, ly, 4, lh - 1, c);
-      blk(lx - 1, base - 3, 7, 2, c);
-      blk(lx - 1, base - 1, 7, 1, back ? shade : belly);
-      if (!back) blk(dx + th, top + 7, 2, 5, mix2(fur, '#ffffff'));
-    };
-    leg(-15, 0, true);
-    leg(10, 2.6, true);
-    // туловище: скруглённый силуэт по строкам
-    const torso = [
-      [-16, 12],
-      [-18, 15],
-      [-19, 16],
-      [-19, 17],
-      [-19, 17],
-      [-19, 17],
-      [-18, 16],
-      [-17, 16],
-      [-16, 15],
-      [-14, 14],
-      [-12, 12],
-    ];
-    for (let r = 0; r < torso.length; r++) {
-      const [a0, a1] = torso[r]!;
-      span(a0 - 1, a1 + 1, top + r, ink);
-    }
-    span(-15, 11, top - 1, ink);
-    for (let r = 0; r < torso.length; r++) {
-      const [a0, a1] = torso[r]!;
-      span(a0, a1, top + r, r < 2 ? fur : r > 7 ? belly : r > 5 ? fur : fur);
-      if (r === 0 || r === 1) span(a0 + 2, a1 - 4, top + r, mix2(fur, '#ffffff'));
-    }
-    // розетки
-    if (!ghost)
-      for (const [sx, sy] of LEOPARD_SPOTS) {
-        blk(sx, top + sy, 3, 1, spot);
-        blk(sx - 1, top + sy + 1, 1, 1, spot);
-        blk(sx + 3, top + sy + 1, 1, 1, spot);
-        blk(sx, top + sy + 2, 3, 1, spot);
-      }
-    leg(-11, 1.3, false);
-    leg(13, 3.9, false);
-    // голова: круглый лоб, короткая морда, пушистые щёки
-    const hy = top - 6 + (crouch ? 2 : 0);
-    const hx = 15;
-    const hc = cx + f * hx;
-    ctx.fillStyle = w ? '#ffffff' : ink;
-    rows(ctx, f, hc, hy, LEO_HEAD, 1);
-    // уши
-    blk(hx + 1, hy - 3, 4, 4, ink);
-    blk(hx + 7, hy - 3, 4, 4, ink);
-    blk(hx + 2, hy - 2, 2, 3, fur);
-    blk(hx + 8, hy - 2, 2, 3, fur);
-    ctx.fillStyle = w ? '#ffffff' : fur;
-    rows(ctx, f, hc, hy, LEO_HEAD);
-    blk(hx + 2, hy, 7, 2, mix2(fur, '#ffffff'));
-    blk(hx + 8, hy + 6, 6, 4, belly); // морда
-    blk(hx - 1, hy + 7, 4, 3, belly); // щека
-    if (!ghost) {
-      blk(hx + 3, hy + 3, 1, 1, spot);
-      blk(hx + 1, hy + 5, 1, 1, spot);
-      blk(hx + 4, hy + 1, 1, 1, spot);
-    }
-    blk(hx + 12, hy + 5, 2, 2, ink); // нос
-    blk(hx + 9, hy + 9, 4, 1, ink);
-    // глаз духа: светится, в телеграфе — ярче
-    const eye = this.windup > 0 ? '#ffffff' : '#9ae8ff';
-    blk(hx + 7, hy + 3, 4, 2, ink);
-    blk(hx + 8, hy + 3, 2, 1, eye);
-    if (!ghost && !w && t % 4 < 2) blk(hx + 10, hy + 3, 1, 1, eye);
-    // пасть: оскал в прыжке и рывке, рёв (иглы с неба) — широко
-    const roar = this.state === 2 && this.stateT < 30 + 8 * (3 + this.phase * 2);
-    if (this.state === 1 || this.state === 3 || roar) {
-      const o = roar ? 3 : 2;
-      blk(hx + 7, hy + 9, 7, o, '#5a1a2a');
-      blk(hx + 9, hy + 9, 1, 1, '#ffffff');
-      blk(hx + 12, hy + 9, 1, 1, '#ffffff');
-      if (roar) blk(hx + 10, hy + 8 + o, 1, 1, '#ffffff');
-    }
-    // когти-льдинки на передних лапах в атаке
-    if (!ghost && (this.state === 1 || this.state === 3 || this.windup > 0)) {
-      blk(17, base - 1, 1, 1, w ? '#ffffff' : '#bfefff');
-      blk(19, base - 1, 1, 1, w ? '#ffffff' : '#bfefff');
-      blk(-2, base - 1, 1, 1, w ? '#ffffff' : '#bfefff');
-    }
-    // в третьей фазе по хребту прорастают ледяные кристаллы
-    if (!ghost && this.phase === 3) {
-      for (let i = 0; i < 5; i++) {
-        const sx = -12 + i * 6;
-        const hh = 3 + ((i * 3) % 4);
-        blk(sx, top - hh, 2, hh, w ? '#ffffff' : '#9ae8ff');
-        blk(sx, top - hh, 1, hh - 1, '#ffffff');
-      }
-    }
-    // искры духа отрываются от спины
-    if (!ghost && !w) {
-      ctx.fillStyle = '#9ae8ff';
-      ctx.globalAlpha = 0.7;
-      for (let i = 0; i < 6; i++) {
-        const k = ((t * 0.6 + i * 23) % 40) / 40;
-        const sx = cx + (-16 + i * 6) * f;
-        ctx.fillRect(Math.round(sx + Math.sin(t * 0.1 + i) * 2), Math.round(top - 2 - k * 18), 1, 1);
-      }
-      ctx.globalAlpha = 1;
-    }
   }
   /** Гибель: дух рассыпается снегом — хлопья срываются с тела и уходят по ветру вверх. */
   protected override deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
@@ -4006,38 +3951,58 @@ export class Leopard extends Boss {
     const f = this.facing;
     const cx = Math.round(x + this.w / 2) + this.quake;
     const base = Math.round(y + this.h);
-    const air = this.vy !== 0;
     const t = this.animT;
-    const crouch = this.windup > 0 && !air ? 3 : 0;
-    const top = base - 22 + crouch + Math.round(Math.sin(t * 0.08));
-    const hy = top - 6 + (crouch ? 2 : 0);
+    const a = this.an;
     const spirit = this.phase === 3 ? '#e8faff' : '#9ae8ff';
-    // пламя духа вдоль спины: языки тянутся вверх и назад
-    for (let i = 0; i < 9; i++) {
-      const dx = -18 + i * 4;
-      const h = 3 + Math.round((Math.sin(t * 0.21 + i * 1.3) + 1) * 2.5) + (this.phase - 1) * 2;
-      for (let j = 0; j < h; j++) {
-        ctx.globalAlpha = 0.45 * (1 - j / h);
-        ctx.fillStyle = j < 2 ? '#ffffff' : spirit;
-        fr(ctx, f, cx, dx - Math.round(j * 0.5), top - 1 - j, 1, 1);
+    if (a) {
+      // дыхание духа над хребтом: редкие пряди тянутся назад и тают; с каждой фазой их больше и они выше
+      a.back.forEach(([bx, by], i) => {
+        if (this.phase === 1 && i % 2) return;
+        const live = (t * 0.07 + i * 0.37) % 1;
+        const len = 4 + this.phase * 2;
+        for (let j = 0; j < len; j++) {
+          const k = j / len;
+          ctx.globalAlpha = (0.2 + 0.1 * this.phase) * (1 - k) * (1 - live * 0.6);
+          ctx.fillStyle = j < 1 ? '#ffffff' : spirit;
+          ctx.fillRect(bx - f * Math.round(j * 1.1 + live * 4 + Math.sin(t * 0.13 + i + j * 0.6) * 0.8), by - 1 - Math.round(j * 0.55 + live * 2), 1, 1);
+        }
+      });
+      if (this.phase >= 2) {
+        const mid = a.back[3] ?? a.eye;
+        halo(ctx, spirit, mid[0], mid[1] + 6, 24, 0.03 * this.phase);
+      }
+      // иней на кончике хвоста
+      halo(ctx, spirit, a.tailTip[0], a.tailTip[1], 5 + Math.sin(t * 0.3), 0.3 + 0.1 * this.phase);
+      // розетки разгораются со второй фазы
+      if (this.phase >= 2) {
+        ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 0.1);
+        ctx.fillStyle = spirit;
+        for (const [sx, sy] of a.spots) ctx.fillRect(sx - 1, sy, 3, 1);
+      }
+      // глаз
+      halo(ctx, '#9ae8ff', a.eye[0], a.eye[1], this.windup > 0 ? 7 : 3.5, this.windup > 0 ? 0.8 : 0.55);
+      this.cue(a.eye[0], a.eye[1]);
+      if (this.windup > 0) halo(ctx, '#ffffff', a.eye[0], a.eye[1], 2, 0.9);
+      // рёв: из пасти бьёт свет
+      if (this.state === 2 && this.windup === 0) halo(ctx, '#d8f8ff', a.mouth[0], a.mouth[1] - 3, 9 + Math.sin(t * 0.7) * 2, 0.5);
+      // рывок-когти: перед мордой вспыхивают ледяные росчерки — три дуги, то сверху вниз, то снизу вверх
+      if (this.state === 3 && this.stateT >= 30 && this.stateT < 58) {
+        const k = ((this.stateT - 30) % 9) / 9;
+        const flip = Math.floor((this.stateT - 30) / 9) % 2 ? -1 : 1;
+        const ox = cx + f * 30;
+        const oy = base - 11;
+        for (let arc = 0; arc < 3; arc++) {
+          const R = 9 + arc * 3;
+          const a0 = -1.15 + k * 0.5;
+          const a1 = -1.15 + Math.min(1, k * 2.2) * 2.3;
+          for (let an = a0; an <= a1; an += 0.09) {
+            ctx.globalAlpha = (1 - k) * (0.9 - arc * 0.2) * (0.4 + 0.6 * ((an - a0) / Math.max(0.01, a1 - a0)));
+            ctx.fillStyle = arc === 0 ? '#ffffff' : '#bfefff';
+            ctx.fillRect(Math.round(ox + f * (Math.cos(an) * R - 6)), Math.round(oy + flip * Math.sin(an) * R), arc === 0 ? 2 : 1, 1);
+          }
+        }
       }
     }
-    halo(ctx, spirit, cx - f * 2, top + 4, 26, 0.04 + 0.04 * this.phase);
-    // огонь на кончике хвоста
-    const sway = Math.sin(t * 0.07) * 4;
-    const tx = cx - f * 34;
-    const ty = top + 6 - Math.sin(2.2) * 12 + sway;
-    halo(ctx, spirit, tx, ty, 7 + Math.sin(t * 0.3), 0.6);
-    // розетки разгораются со второй фазы
-    if (this.phase >= 2) {
-      ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 0.1);
-      ctx.fillStyle = spirit;
-      for (const [sx, sy] of LEOPARD_SPOTS) fr(ctx, f, cx, sx, top + sy, 3, 1);
-    }
-    // глаз
-    halo(ctx, '#9ae8ff', cx + f * 24, hy + 3.5, this.windup > 0 ? 8 : 5, 0.8);
-    this.cue(cx + f * 24, hy + 3.5);
-    halo(ctx, '#ffffff', cx + f * 24, hy + 3.5, 2, 0.9);
     // прыжок: пунктирная дуга до места приземления
     if (this.state === 1 && this.windup > 0) {
       const k = 1 - this.windup / 28;

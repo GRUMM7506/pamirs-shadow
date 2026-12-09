@@ -34,6 +34,10 @@ export class WebAudioSound implements SoundApi {
   private feedback!: GainNode;
   private reverb!: ConvolverNode;
   private voices!: Voices;
+  /** Сколько нот музыки сейчас в графе (для проверки, что отзвучавшие убираются). */
+  get liveNotes(): number {
+    return this.voices?.count ?? 0;
+  }
   private sfxCache = new Map<string, AudioBuffer>();
   /** Вариации синтезированных звуков: имя (или имя:поверхность) → буферы. */
   private variants = new Map<string, AudioBuffer[]>();
@@ -228,7 +232,11 @@ export class WebAudioSound implements SoundApi {
       const sp = c.createStereoPanner();
       sp.pan.value = pan;
       g.connect(sp).connect(this.sfxBus);
-    } else g.connect(this.sfxBus);
+      dropWhenDone(src, g, sp);
+    } else {
+      g.connect(this.sfxBus);
+      dropWhenDone(src, g);
+    }
     src.start();
   }
 
@@ -267,7 +275,11 @@ export class WebAudioSound implements SoundApi {
       const sp = c.createStereoPanner();
       sp.pan.value = (Math.random() - 0.5) * 0.16;
       g.connect(sp).connect(this.sfxBus);
-    } else g.connect(this.sfxBus);
+      dropWhenDone(src, g, sp);
+    } else {
+      g.connect(this.sfxBus);
+      dropWhenDone(src, g);
+    }
     src.start();
     const duck = DUCK[name];
     if (duck) this.duckMusic(duck[0], duck[1]);
@@ -423,6 +435,7 @@ export class WebAudioSound implements SoundApi {
     src.buffer = b;
     src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.15;
     src.connect(this.sfxBus);
+    dropWhenDone(src, src);
     src.start();
   }
 
@@ -675,6 +688,8 @@ export class WebAudioSound implements SoundApi {
       }
       return;
     }
+    // отзвучавшие ноты — вон из графа: иначе они копятся до сборки мусора и звук начинает рваться
+    this.voices.sweep(c.currentTime);
     if (!p) return;
     // защита после сна вкладки
     if (p.next < c.currentTime - 0.5) p.next = c.currentTime + 0.05;
@@ -802,10 +817,17 @@ function pump(g: GainNode, t: number): void {
   g.gain.linearRampToValueAtTime(1, t + 0.09);
 }
 
+/** Разовый звук доиграл — отцепить его узлы: браузер сам делает это только при сборке мусора. */
+function dropWhenDone(src: AudioBufferSourceNode, ...nodes: AudioNode[]): void {
+  src.onended = (): void => {
+    for (const n of nodes) n.disconnect();
+  };
+}
+
 /** Уровень сигнала на выходе (для тестов и отладки). */
-export function audioLevel(e: WebAudioSound): { rms: number; peak: number; state: string } {
+export function audioLevel(e: WebAudioSound): { rms: number; peak: number; state: string; notes: number } {
   const a = e.analyser;
-  if (!a || !e.ctx) return { rms: 0, peak: 0, state: 'none' };
+  if (!a || !e.ctx) return { rms: 0, peak: 0, state: 'none', notes: 0 };
   const d = new Float32Array(a.fftSize);
   a.getFloatTimeDomainData(d);
   let s = 0;
@@ -814,7 +836,7 @@ export function audioLevel(e: WebAudioSound): { rms: number; peak: number; state
     s += v * v;
     pk = Math.max(pk, Math.abs(v));
   }
-  return { rms: Math.sqrt(s / d.length), peak: pk, state: e.ctx.state };
+  return { rms: Math.sqrt(s / d.length), peak: pk, state: e.ctx.state, notes: e.liveNotes };
 }
 
 /** Мягкий верх музыки: полка −4 дБ от 3 кГц. Блеск остаётся, резь уходит. */
@@ -862,25 +884,39 @@ export async function renderSong(id: string, sec: number, solo?: string[]): Prom
   let song = first;
   let step = 0;
   let t = 0.05;
-  while (t < sec - 0.2) {
-    if (step >= song.steps) {
-      step = 0;
-      song = (song.next ? buildSong(song.next) : null) ?? song;
-    }
-    const sd = 60 / song.bpm / 4;
-    for (const e of song.byStep[step]!) {
-      if (solo && !solo.includes(e.inst)) continue;
-      const key = e.inst + (e.layer === 'calm' ? 'c' : '') + (song.drive ? '!' : '');
-      let out = outs.get(key);
-      if (!out) {
-        out = routeInst(c, e, e.layer === 'calm' ? duck : bus, song.drive);
-        outs.set(key, out);
+  /** Поставить ноты до момента until — как планировщик в игре: понемногу, а отзвучавшее убирать. */
+  const fill = (until: number): void => {
+    while (t < until && t < sec - 0.2) {
+      if (step >= song.steps) {
+        step = 0;
+        song = (song.next ? buildSong(song.next) : null) ?? song;
       }
-      if (e.inst === 'kick' && song.drive) pump(duck, t);
-      voices.play(e, t + (step % 2 === 1 ? sd * song.swing : 0), sd, out, send);
+      const sd = 60 / song.bpm / 4;
+      for (const e of song.byStep[step]!) {
+        if (solo && !solo.includes(e.inst)) continue;
+        const key = e.inst + (e.layer === 'calm' ? 'c' : '') + (song.drive ? '!' : '');
+        let out = outs.get(key);
+        if (!out) {
+          out = routeInst(c, e, e.layer === 'calm' ? duck : bus, song.drive);
+          outs.set(key, out);
+        }
+        if (e.inst === 'kick' && song.drive) pump(duck, t);
+        voices.play(e, t + (step % 2 === 1 ? sd * song.swing : 0), sd, out, send);
+      }
+      step++;
+      t += sd;
     }
-    step++;
-    t += sd;
-  }
+  };
+  // все ноты сразу ставить нельзя: тысячи ждущих узлов обсчитываются каждый блок, и рендер идёт дольше самой музыки
+  const TICK = 0.25;
+  if (typeof c.suspend === 'function') {
+    for (let at = TICK; at < sec; at += TICK)
+      void c.suspend(at).then(() => {
+        voices.sweep(at);
+        fill(at + TICK + 0.15);
+        void c.resume();
+      });
+    fill(TICK + 0.15);
+  } else fill(sec);
   return c.startRendering();
 }

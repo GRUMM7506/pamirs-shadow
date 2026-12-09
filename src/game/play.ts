@@ -1464,6 +1464,9 @@ export class Play implements Scene, PlayerHost {
     const shaft = dark > 0.6 ? 0 : (this.def.indoor ? 0.5 : 0.9) / (1 - dark * 0.85);
     if (!HD.lite) drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     this.liquids.renderBack(ctx, camX, camY);
+    // на арене стража дымка стелется за бойцами: поверх она выбеливала их контур, и удар читался хуже
+    const fogBack = !!this.def.boss;
+    if (fogBack && !HD.lite) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     for (const e of this.ents) {
       if (e.z >= 0) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
@@ -1477,7 +1480,7 @@ export class Play implements Scene, PlayerHost {
     }
     this.liquids.render(ctx, camX, camY, this.time);
     blitLayer(ctx, this.layers.front, camX, camY);
-    if (!HD.lite) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
+    if (!fogBack && !HD.lite) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     if (this.layers.fake) {
       ctx.globalAlpha = this.fakeAlpha;
       blitLayer(ctx, this.layers.fake, camX, camY);

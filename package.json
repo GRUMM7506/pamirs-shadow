@@ -1,6 +1,6 @@
 {
   "name": "pamirs-shadow",
-  "version": "3.11.0",
+  "version": "3.12.0",
   "description": "«Тень Памира» — 2D-метроидвания, где вся графика, музыка и звуки генерируются кодом",
   "private": true,
   "type": "module",

@@ -29,7 +29,36 @@ export const PAN: Partial<Record<Inst, number>> = {
 };
 
 /** Что уходит в эхо. */
-const ECHO = new Set<Inst>(['rubab', 'dutar', 'santur', 'arp', 'bell', 'nay', 'solo']);
+const ECHO = new Set<Inst>(['rubab', 'dutar', 'santur', 'arp', 'bell', 'nay', 'solo', 'cowbell']);
+
+/** Сколько голос звучит после конца ноты (затухание), с. */
+const TAIL: Partial<Record<Inst, number>> = {
+  drone: 3,
+  choir: 1.2,
+  riser: 0.1,
+  pad: 0.45,
+  bass: 0.08,
+  sub: 0.32,
+  lead: 0.08,
+  solo: 0.1,
+  nay: 0.22,
+  ghijak: 0.27,
+  riff: 0.06,
+  brass: 0.14,
+  b808: 0.14,
+};
+
+/** Ковбелл звенит коротко, сколько бы ни длилась нота. */
+const cowbellLen = (dur: number): number => Math.max(0.16, Math.min(dur + 0.1, 0.42));
+
+/** Параметр считается раз в блок (128 отсчётов), а не на каждом отсчёте: на слух то же, процессору — в разы легче. */
+function slow(p: AudioParam): void {
+  try {
+    p.automationRate = 'k-rate';
+  } catch {
+    /* старый браузер: остаётся как было */
+  }
+}
 
 /** Кривая перегруза (мягкое насыщение tanh). */
 function driveCurve(k: number): Float32Array<ArrayBuffer> {
@@ -98,6 +127,30 @@ export function makeInsert(c: BaseAudioContext, inst: Inst, out: AudioNode): Aud
     pre.connect(sh).connect(lp).connect(mid).connect(lvl).connect(out);
     return pre;
   }
+  if (inst === 'cowbell') {
+    // ковбелл фонка: лёгкий перегруз и срез — звенит, но не режет
+    const sh = c.createWaveShaper();
+    sh.curve = driveCurve(3);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 3600;
+    const lvl = c.createGain();
+    lvl.gain.value = 0.48;
+    sh.connect(lp).connect(lvl).connect(out);
+    return sh;
+  }
+  if (inst === 'b808') {
+    // бас 808: синус через перегруз — появляются обертоны, и бас слышен даже в динамике телефона
+    const sh = c.createWaveShaper();
+    sh.curve = driveCurve(6);
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1100;
+    const lvl = c.createGain();
+    lvl.gain.value = 0.15;
+    sh.connect(lp).connect(lvl).connect(out);
+    return sh;
+  }
   if (inst === 'bass') {
     const sh = c.createWaveShaper();
     sh.curve = driveCurve(3.5);
@@ -134,8 +187,29 @@ export class Voices {
   private plucks = new Map<string, AudioBuffer>();
   private drums = new Map<DrumKind, AudioBuffer>();
   private noiseBuf: AudioBuffer | null = null;
+  /** Звучащие ноты: выход ноты и время, когда она смолкнет. */
+  private live: { g: GainNode; end: number }[] = [];
 
   constructor(readonly c: BaseAudioContext) {}
+
+  /**
+   * Убрать отзвучавшие ноты из графа. Сам браузер делает это только при сборке мусора, а до неё
+   * каждая отыгравшая нота продолжает обсчитываться: за минуту боя их набегает под тысячу,
+   * и звук начинает рваться. Зовётся планировщиком музыки.
+   */
+  sweep(now: number): void {
+    const l = this.live;
+    let k = 0;
+    for (const v of l) {
+      if (v.end < now) v.g.disconnect();
+      else l[k++] = v;
+    }
+    l.length = k;
+  }
+  /** Сколько нот сейчас в графе (для проверки). */
+  get count(): number {
+    return this.live.length;
+  }
 
   private pluck(inst: 'rubab' | 'dutar' | 'santur', midi: number): AudioBuffer {
     const k = inst + midi;
@@ -192,6 +266,7 @@ export class Voices {
       g.gain.value = e.vel * (e.inst === 'tom' ? 0.8 : 0.7);
       src.connect(g);
       src.start(t);
+      this.live.push({ g, end: t + src.buffer.duration + 0.05 });
       return;
     }
     if (e.inst === 'rubab' || e.inst === 'dutar') {
@@ -200,6 +275,7 @@ export class Voices {
       g.gain.value = e.vel * 0.55;
       src.connect(g);
       src.start(t);
+      this.live.push({ g, end: t + src.buffer.duration + 0.05 });
       return;
     }
     if (e.inst === 'santur') {
@@ -213,25 +289,32 @@ export class Voices {
         src.start(t);
       }
       g.gain.value = e.vel * 0.32;
+      this.live.push({ g, end: t + buf.duration + 0.05 });
       return;
     }
     const f = midiToFreq(e.midi);
-    const tail =
-      e.inst === 'drone'
-        ? 3
-        : e.inst === 'choir'
-          ? 1.2
-          : e.inst === 'bell'
-            ? 2.3
-            : e.inst === 'riser'
-              ? 0.1
-              : 0.4;
-    const end = t + dur + tail;
+    // Голос живёт ровно столько, сколько звучит: лишние доли секунды на каждой ноте — это десятки
+    // работающих вхолостую осцилляторов, и на слабом устройстве звук начинает рваться.
+    const muted = e.inst === 'riff' && e.len === 1 && e.vel < 0.7;
+    const end =
+      e.inst === 'bell'
+        ? t + 2.25
+        : e.inst === 'arp'
+          ? t + Math.max(0.08, dur) + 0.02
+          : e.inst === 'cowbell'
+            ? t + cowbellLen(dur) + 0.02
+          : muted
+            ? t + Math.min(dur, 0.09) + 0.06
+            : t + dur + (TAIL[e.inst] ?? 0.4);
+    this.live.push({ g, end: end + 0.05 });
     const osc = (type: OscillatorType, freq: number, detune = 0): OscillatorNode => {
       const o = c.createOscillator();
       o.type = type;
       o.frequency.value = freq;
       o.detune.value = detune;
+      // высота меняется плавно (вибрато, подтяжка): хватит пересчёта раз в блок, а не на каждом отсчёте
+      slow(o.frequency);
+      slow(o.detune);
       o.start(t);
       o.stop(end);
       return o;
@@ -261,6 +344,7 @@ export class Voices {
       case 'pad': {
         const lp = c.createBiquadFilter();
         lp.type = 'lowpass';
+        slow(lp.frequency);
         lp.frequency.setValueAtTime(600, t);
         lp.frequency.linearRampToValueAtTime(1100, t + dur * 0.5);
         lp.frequency.linearRampToValueAtTime(700, t + dur);
@@ -277,6 +361,7 @@ export class Voices {
       case 'bass': {
         const lp = c.createBiquadFilter();
         lp.type = 'lowpass';
+        slow(lp.frequency);
         lp.frequency.setValueAtTime(1400, t);
         lp.frequency.exponentialRampToValueAtTime(260, t + Math.max(0.05, dur * 0.8));
         osc('sawtooth', f).connect(lp);
@@ -324,6 +409,7 @@ export class Voices {
         vibrato([o1, o2], 5.8, 26, 0.12);
         const lp = c.createBiquadFilter();
         lp.type = 'lowpass';
+        slow(lp.frequency);
         lp.frequency.setValueAtTime(3200, t);
         lp.frequency.exponentialRampToValueAtTime(1500, t + Math.max(0.1, dur));
         const sub = c.createGain();
@@ -336,6 +422,40 @@ export class Voices {
         g.gain.linearRampToValueAtTime(e.vel * 0.9, t + 0.012);
         g.gain.setValueAtTime(e.vel * 0.8, t + dur * 0.8);
         g.gain.linearRampToValueAtTime(0, t + dur + 0.08);
+        break;
+      }
+      case 'cowbell': {
+        // ковбелл: два меандра в «кривую» квинту через полосу — металл с высотой, острый удар и быстрый спад
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = Math.min(2800, f * 2.1);
+        bp.Q.value = 1.4;
+        const o2g = c.createGain();
+        o2g.gain.value = 0.7;
+        osc('square', f).connect(bp);
+        osc('square', f * 1.48).connect(o2g).connect(bp);
+        bp.connect(g);
+        const len = cowbellLen(dur);
+        g.gain.setValueAtTime(e.vel * 0.9, t);
+        g.gain.exponentialRampToValueAtTime(e.vel * 0.25, t + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, t + len);
+        break;
+      }
+      case 'b808': {
+        // бас 808: синус; удар — высота падает за сотые секунды, слайд — подъезд от прошлой ноты
+        const o = osc('sine', f);
+        if (e.grace !== undefined) {
+          o.frequency.setValueAtTime(midiToFreq(e.grace), t);
+          o.frequency.exponentialRampToValueAtTime(f, t + 0.1);
+        } else {
+          o.frequency.setValueAtTime(f * 2.4, t);
+          o.frequency.exponentialRampToValueAtTime(f, t + 0.04);
+        }
+        o.connect(g);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(e.vel, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(e.vel * 0.55, t + dur * 0.8 + 0.03);
+        g.gain.linearRampToValueAtTime(0, t + dur + 0.12);
         break;
       }
       case 'nay': {
@@ -438,6 +558,7 @@ export class Voices {
         lp.type = 'lowpass';
         lp.frequency.value = 420;
         lp.Q.value = 3;
+        slow(lp.frequency);
         const lfo = osc('sine', 0.09);
         const lg = c.createGain();
         lg.gain.value = 240;
@@ -459,9 +580,9 @@ export class Voices {
       }
       case 'riff': {
         // струна под перегруз: пила и квадрат; заглушённые ноты — короче и темнее
-        const muted = e.len === 1 && e.vel < 0.7;
         const lp = c.createBiquadFilter();
         lp.type = 'lowpass';
+        slow(lp.frequency);
         lp.frequency.setValueAtTime(muted ? 1400 : 4200, t);
         lp.frequency.exponentialRampToValueAtTime(muted ? 500 : 1800, t + Math.max(0.06, dur));
         osc('sawtooth', f, -6).connect(lp);
@@ -478,6 +599,7 @@ export class Voices {
         const lp = c.createBiquadFilter();
         lp.type = 'lowpass';
         lp.Q.value = 2;
+        slow(lp.frequency);
         lp.frequency.setValueAtTime(500, t);
         lp.frequency.linearRampToValueAtTime(3200, t + 0.04);
         lp.frequency.exponentialRampToValueAtTime(1100, t + Math.max(0.1, dur));
@@ -497,6 +619,7 @@ export class Voices {
         const bp = c.createBiquadFilter();
         bp.type = 'bandpass';
         bp.Q.value = 2.5;
+        slow(bp.frequency);
         bp.frequency.setValueAtTime(350, t);
         bp.frequency.exponentialRampToValueAtTime(7000, t + dur);
         src.connect(bp).connect(g);
