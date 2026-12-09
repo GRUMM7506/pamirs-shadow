@@ -140,3 +140,64 @@ test('чёрное худи: вместо рывка — мгновенный п
   expect(blink.d).toBeGreaterThan(60);
   expect(blink.d).toBeGreaterThan(dash.d + 30);
 });
+
+test('Хуршед при случае пьёт чай и лечится, а удар чай проливает', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pamir_shadow_ach', JSON.stringify(['khurshed'])));
+  await boot(page);
+  await fight(page, 'khurshed,normal,12,');
+  await page.evaluate(() => (window as unknown as W).__loop.stop());
+  const r = await page.evaluate(() => {
+    const d = (window as unknown as W).__dev;
+    const p = d.play()! as unknown as { hp: number; player: { x: number }; bossActive: { hp: number; maxHp: number; state: number; stateT: number; x: number; awake: boolean; onHit(p: unknown, dmg: number, dir: number, kind: string): void } | null; ents: { bossId?: string; wake?(p: unknown): void }[] };
+    // разбудить и ранить стража: чай он пьёт, только когда есть что лечить и герой далеко
+    d.drive([['right', 30]]);
+    const b = p.bossActive!;
+    b.hp = Math.round(b.maxHp * 0.5);
+    const hp0 = b.hp;
+    let best = hp0;
+    let tea = -1;
+    for (let i = 0; i < 1800 && tea < 0; i++) {
+      p.hp = 12;
+      // держимся подальше от стража
+      d.drive([[b.x > p.player.x ? 'left' : 'right', 1]]);
+      if (b.hp > best) {
+        best = b.hp;
+        tea = b.state;
+      }
+    }
+    // дождаться ещё глотка и пролить
+    const mid = b.hp;
+    b.onHit(p, 1, 1, 'slash');
+    const after = b.state;
+    return { hp0, best, tea, mid, after };
+  });
+  expect(r.best).toBeGreaterThan(r.hp0);
+  expect(r.tea).toBe(9);
+  expect(r.after).not.toBe(9);
+});
+
+test('телефон: правила боя меняются касанием, «В бой!» запускает бой', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  const errors = await boot(page);
+  const tap = async (vx: number, vy: number): Promise<void> => {
+    const r = (await page.locator('#game').boundingBox())!;
+    await page.touchscreen.tap(r.x + (vx / 480) * r.width, r.y + (vy / 270) * r.height);
+    await page.waitForTimeout(250);
+  };
+  await page.evaluate(() => (window as unknown as W).__dev.open('rush'));
+  await page.waitForFunction(() => (window as unknown as W).__game.scene.id === 'RushSetup');
+  await page.waitForTimeout(500);
+  type Setup = { cfg: { foe: string; diff: string; hp: number }; sel: number };
+  const cfg = (): Promise<Setup['cfg']> => page.evaluate(() => ({ ...((window as unknown as W).__game.scene as unknown as Setup).cfg }));
+  const before = await cfg();
+  await tap(130, 80); // строка «Сложность»
+  const after = await cfg();
+  expect(after.diff).not.toBe(before.diff);
+  await tap(130, 100); // «Сердца»
+  expect((await cfg()).hp).not.toBe(after.hp);
+  await tap(90, 153); // «В бой!»
+  await page.waitForFunction(() => !!(window as unknown as W).__dev.play()?.rush, undefined, { timeout: 6000 });
+  expect(errors).toEqual([]);
+  await ctx.close();
+});

@@ -45,6 +45,11 @@ export function lastTap(): TapItem | undefined {
   return cur[cur.length - 1];
 }
 
+/** Забыть пункты, нарисованные в этом кадре до сих пор: поверх них открылось окно со своим списком. */
+export function dropTaps(): void {
+  cur = [];
+}
+
 /** Вызывается в начале каждого кадра рендера. */
 export function beginTapFrame(): void {
   last = cur;

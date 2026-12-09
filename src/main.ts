@@ -45,15 +45,29 @@ window.addEventListener('touchend', autoFullscreen, { passive: true });
 window.addEventListener('touchstart', unlock, { passive: true });
 
 const AUTO_KEY = 'pamir_shadow_hdcap';
+/**
+ * Предел масштаба холста. В «авто» на телефоне и планшете — не больше 3×: на маленьком экране
+ * 4× от 3× не отличить, а пикселей на каждый проход света и фона — почти вдвое больше.
+ * «Высокое» в настройках по-прежнему даёт 4×.
+ */
+function autoCap(): number {
+  const cap = capFor(game.settings.quality);
+  return game.settings.quality === 0 && coarse.matches ? Math.min(cap, 3) : cap;
+}
 const hdQuery = /[?&]hd=(\d)/.exec(location.search);
 if (hdQuery) {
   HD.forced = true;
   HD.cap = Math.max(1, Math.min(4, Number(hdQuery[1])));
+  HD.lite = /[?&]lite=1/.test(location.search);
 } else {
-  HD.cap = capFor(game.settings.quality);
-  // в режиме «авто» помним, до какого масштаба эта машина уже опускалась
-  const seen = Number(localStorage.getItem(AUTO_KEY) ?? 0);
-  if (game.settings.quality === 0 && seen >= 1 && seen <= 4) HD.cap = seen;
+  HD.cap = autoCap();
+  HD.lite = game.settings.quality === 4;
+  // в режиме «авто» помним, до какого масштаба эта машина уже опускалась (0 — до «эконома»)
+  const seen = localStorage.getItem(AUTO_KEY);
+  if (game.settings.quality === 0 && seen !== null && Number(seen) >= 0 && Number(seen) <= 4) {
+    HD.cap = Math.max(1, Number(seen));
+    HD.lite = Number(seen) === 0;
+  }
 }
 
 /** Вырезы экрана (чёлка, скруглённые углы, полоска жестов) в CSS-пикселях: слева, сверху, справа, снизу. */
@@ -124,7 +138,10 @@ function watchSize(): void {
   if (ww !== seenW || wh !== seenH || (window.devicePixelRatio || 1) !== seenDpr) resize();
 }
 game.onQuality = (): void => {
-  if (!HD.forced) HD.cap = capFor(game.settings.quality);
+  if (!HD.forced) {
+    HD.cap = autoCap();
+    HD.lite = game.settings.quality === 4;
+  }
   localStorage.removeItem(AUTO_KEY);
   resize();
 };
@@ -168,17 +185,24 @@ const loop = new Loop(
 
 // слабая машина: если кадры стабильно не успевают, холст становится меньше (только в режиме «авто»)
 let slowFor = 0;
+let verySlowFor = 0;
 let lastFpsCheck = 0;
 function autoQuality(): void {
-  if (HD.forced || game.settings.quality !== 0 || HD.s <= 1 || document.hidden) return;
+  // под управлением тестов и съёмки кадров качество не плавает: там важна одинаковая картинка, а не скорость
+  if (HD.forced || game.settings.quality !== 0 || (HD.s <= 1 && HD.lite) || document.hidden || navigator.webdriver) return;
   const now = performance.now();
   if (now - lastFpsCheck < 500) return;
   lastFpsCheck = now;
   slowFor = loop.fps < 50 ? slowFor + 1 : 0;
-  if (slowFor >= 6) {
-    slowFor = 0;
-    HD.cap = HD.s - 1;
-    localStorage.setItem(AUTO_KEY, String(HD.cap));
+  // совсем плохо (меньше 38 кадров) — ждём вдвое меньше и опускаемся сразу на две ступени
+  verySlowFor = loop.fps < 38 ? verySlowFor + 1 : 0;
+  if (slowFor >= 6 || verySlowFor >= 3) {
+    const drop = verySlowFor >= 3 ? 2 : 1;
+    slowFor = verySlowFor = 0;
+    // ниже 1× опускаться некуда: остаётся «эконом» — кадр без полноэкранных украшений
+    if (HD.s <= 1) HD.lite = true;
+    else HD.cap = Math.max(1, HD.s - drop);
+    localStorage.setItem(AUTO_KEY, String(HD.lite ? 0 : HD.cap));
     resize();
   }
 }

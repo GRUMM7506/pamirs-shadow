@@ -42,6 +42,7 @@ const DICT: Record<string, [tg: string, en: string]> = {
   Авто: ['Худкор', 'Auto'],
   Низкое: ['Паст', 'Low'],
   Среднее: ['Миёна', 'Medium'],
+  Эконом: ['Сарфа', 'Saver'],
   Высокое: ['Баланд', 'High'],
   'Счётчик FPS': ['Ҳисобгари FPS', 'FPS counter'],
   'Мини-карта': ['Харитача', 'Minimap'],

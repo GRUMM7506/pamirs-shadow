@@ -3,6 +3,10 @@
  * 1) быстрый проход по всем комнатам без замедления — находим 5 самых тяжёлых;
  * 2) эти 5 комнат с замедлением CPU ×4 (CDP Emulation.setCPUThrottlingRate) — среднее и p95 времени кадра.
  * Результат дописывается в PROGRESS.md (раздел «Бенчмарк»).
+ *
+ * «Среднее» — время тика (логика + вызовы отрисовки). Chrome откладывает растеризацию холста и
+ * сбрасывает её то внутри тика, то после него, поэтому рядом считается «занято» — вся работа
+ * главного потока на кадр по профайлеру (без замедления): по ней и сравниваются версии.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
@@ -12,6 +16,24 @@ type Perf = { avg: number; p95: number; max: number; frames: number; ents: numbe
 type Dev = { tp(id: string): void; arena(id: string): void; give(...a: string[]): void; autoplay(s: number | null): void; perf(n: number): Perf; rooms(): string[] };
 
 const ev = <T>(page: Page, fn: string): Promise<T> => page.evaluate(fn) as Promise<T>;
+
+type Cdp = { send(m: string, p?: object): Promise<unknown> };
+type Profile = { nodes: { id: number; callFrame: { functionName: string } }[]; samples: number[]; timeDeltas: number[] };
+/** Сколько миллисекунд из 16.7 главный поток занят (всё, кроме простоя) за время ms. */
+async function busy(cdp: Cdp, page: Page, ms: number): Promise<number> {
+  await cdp.send('Profiler.start');
+  await page.waitForTimeout(ms);
+  const { profile } = (await cdp.send('Profiler.stop')) as { profile: Profile };
+  const idle = new Set(profile.nodes.filter((n) => n.callFrame.functionName === '(idle)').map((n) => n.id));
+  let total = 0;
+  let rest = 0;
+  profile.samples.forEach((id, i) => {
+    const t = profile.timeDeltas[i] ?? 0;
+    total += t;
+    if (idle.has(id)) rest += t;
+  });
+  return total ? ((total - rest) / total) * (1000 / 60) : 0;
+}
 
 async function measure(page: Page, id: string, warm: number, ms: number): Promise<Perf> {
   await ev(page, `window.__dev.tp(${JSON.stringify(id)}); window.__dev.autoplay(${id.length * 7 + 1}); 0`);
@@ -58,18 +80,26 @@ try {
   await page.goto(url + '?ab=all&hd=1');
   await page.waitForFunction(() => (window as unknown as { __dev?: Dev }).__dev);
   const rooms = await ev<string[]>(page, 'window.__dev.rooms()');
-  const scan: { id: string; p: Perf }[] = [];
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
+  const scan: { id: string; p: Perf; busy: number }[] = [];
   for (const id of quick ? rooms.slice(0, 10) : rooms) {
-    const p = await measure(page, id, 400, 1200);
-    scan.push({ id, p });
+    await ev(page, `window.__dev.tp(${JSON.stringify(id)}); window.__dev.autoplay(${id.length * 7 + 1}); 0`);
+    await page.waitForTimeout(400);
+    const b = await busy(cdp as Cdp, page, 1200);
+    const p = await ev<Perf>(page, 'window.__dev.perf(72)');
+    scan.push({ id, p, busy: b });
     process.stdout.write('.');
   }
   console.log();
+  const byBusy = [...scan].sort((a, b) => b.busy - a.busy);
+  const busyMed = byBusy[Math.floor(byBusy.length / 2)]!.busy;
+  console.log(`Занятость кадра без замедления: медиана ${busyMed.toFixed(2)} мс, худшие — ${byBusy.slice(0, 3).map((s) => `${s.id} ${s.busy.toFixed(2)}`).join(', ')}`);
   scan.sort((a, b) => b.p.avg - a.p.avg);
   const top = scan.slice(0, 5).map((s) => s.id);
   console.log('Самые тяжёлые без замедления:', scan.slice(0, 5).map((s) => `${s.id} ${s.p.avg.toFixed(2)}мс`).join(', '));
 
-  const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const res: { id: string; p: Perf }[] = [];
   for (const id of top) {
@@ -93,6 +123,13 @@ try {
   lines.push('', 'Бои со стражами (CPU ×4):', '', '| Арена | Среднее, мс | p95, мс | Частиц |', '|---|---|---|---|');
   for (const r of bossRes) lines.push(`| ${r.id} | ${r.p.avg.toFixed(2)} | ${r.p.p95.toFixed(2)} | ${r.p.parts} |`);
   lines.push('', ok ? 'Итог: все 5 самых тяжёлых комнат и бои укладываются в 12 мс.' : 'Итог: есть комнаты тяжелее 12 мс — см. таблицу.', '');
+  lines.push(
+    `Полная занятость главного потока на кадр без замедления (логика, отрисовка и растеризация, по профайлеру): медиана по всем комнатам ${busyMed.toFixed(2)} мс, худшие — ${byBusy
+      .slice(0, 3)
+      .map((s) => `${s.id} ${s.busy.toFixed(2)} мс`)
+      .join(', ')}. Версии сравниваются по ней: время тика зависит от того, где Chrome сбросит отложенную отрисовку.`,
+    '',
+  );
   console.log(ok ? 'OK: < 12 мс' : 'ВНИМАНИЕ: > 12 мс');
 } finally {
   await browser.close();

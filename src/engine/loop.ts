@@ -1,7 +1,58 @@
 import { DT } from '../config';
 
+/**
+ * Темп отрисовки. Логика всегда идёт 60 раз в секунду; на экранах 90–144 Гц кадр рисуется чаще,
+ * чем меняется мир (между шагами — интерполяция). Это плавнее, но вдвое дороже, а отрисовка —
+ * почти вся работа кадра. Пока машине легко, рисуем каждый кадр экрана; если работа занимает
+ * заметную долю интервала или кадры начинают опаздывать — рисуем только после шага логики (60 в секунду).
+ */
+export class Pace {
+  /** Рисовать только кадры, в которых мир сделал шаг. */
+  half = false;
+  /** Оценка интервала экрана, мс (тянется к коротким кадрам: опоздавшие её почти не сдвигают). */
+  interval = 16.7;
+  /** Доля интервала, занятая работой кадра, и доля опоздавших кадров (сглаженные). */
+  load = 0;
+  late = 0;
+  private hot = 0;
+  private cool = 0;
+  /** Сколько спокойных кадров нужно, чтобы снова попробовать полную частоту; растёт с каждой неудачей. */
+  private coolNeed = 240;
+
+  /** dt — время с прошлого кадра экрана, work — работа этого кадра (если он рисовался), мс. */
+  feed(dt: number, work: number, drawn: boolean): void {
+    const d = Math.max(4, Math.min(50, dt));
+    this.interval += (d - this.interval) * (d < this.interval ? 0.2 : 0.01);
+    // обычный экран (до ~77 Гц): шаг логики есть почти в каждом кадре, пропускать нечего
+    if (this.interval > 13) {
+      this.half = false;
+      this.hot = this.cool = 0;
+      return;
+    }
+    this.late += ((d > this.interval * 1.45 ? 1 : 0) - this.late) * 0.03;
+    if (drawn) this.load += (work / this.interval - this.load) * 0.05;
+    if (!this.half) {
+      this.hot = this.load > 0.5 || this.late > 0.3 ? this.hot + 1 : 0;
+      if (this.hot > 60) {
+        this.half = true;
+        this.hot = this.cool = 0;
+        this.late = 0;
+      }
+    } else {
+      // работа кадра та же, а интервалов на неё теперь два: возвращаемся, только когда запас большой
+      this.cool = this.load < 0.28 && this.late < 0.05 ? this.cool + 1 : 0;
+      if (this.cool > this.coolNeed) {
+        this.half = false;
+        this.cool = this.hot = 0;
+        this.coolNeed = Math.min(this.coolNeed * 2, 60 * 120 * 10);
+      }
+    }
+  }
+}
+
 /** Игровой цикл: фиксированный шаг 60 Гц + интерполяция рендера. */
 export class Loop {
+  readonly pace = new Pace();
   private acc = 0;
   private last = 0;
   private raf = 0;
@@ -39,13 +90,17 @@ export class Loop {
         steps++;
       }
       if (steps === 5) this.acc = 0;
+      const drawn = steps > 0 || !this.pace.half;
       const t0 = performance.now();
-      this.render(this.acc / DT);
+      if (drawn) this.render(this.acc / DT);
       const t1 = performance.now();
-      this.frameMs = t1 - t0;
-      this.work[this.workN++ & 1023] = t1 - w0;
+      this.pace.feed(dt, t1 - w0, drawn);
       this.fpsAcc += dt;
-      this.fpsFrames++;
+      if (drawn) {
+        this.frameMs = t1 - t0;
+        this.work[this.workN++ & 1023] = t1 - w0;
+        this.fpsFrames++;
+      }
       if (this.fpsAcc >= 500) {
         this.fps = Math.round((this.fpsFrames * 1000) / this.fpsAcc);
         this.fpsAcc = 0;

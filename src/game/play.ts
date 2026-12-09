@@ -14,7 +14,7 @@ import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
-import { bakeScale, snap } from '../gfx/hd';
+import { bakeScale, HD, snap } from '../gfx/hd';
 import { Ribbon } from '../gfx/cloth';
 import { placeProps } from './entities/props';
 import { GhostView, HeroView } from '../gfx/heroanim';
@@ -1449,7 +1449,7 @@ export class Play implements Scene, PlayerHost {
     // Сверху их ещё приглушит темнота зоны, поэтому сила заранее поднята на столько же.
     const dark = this.def.dark ?? this.zone.dark;
     const shaft = dark > 0.6 ? 0 : (this.def.indoor ? 0.5 : 0.9) / (1 - dark * 0.85);
-    drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
+    if (!HD.lite) drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     this.liquids.renderBack(ctx, camX, camY);
     for (const e of this.ents) {
       if (e.z >= 0) continue;
@@ -1464,7 +1464,7 @@ export class Play implements Scene, PlayerHost {
     }
     this.liquids.render(ctx, camX, camY, this.time);
     blitLayer(ctx, this.layers.front, camX, camY);
-    drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
+    if (!HD.lite) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     if (this.layers.fake) {
       ctx.globalAlpha = this.fakeAlpha;
       blitLayer(ctx, this.layers.fake, camX, camY);
@@ -1503,7 +1503,7 @@ export class Play implements Scene, PlayerHost {
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);
     // герой за силуэтами переднего плана: вокруг него они становятся полупрозрачными
-    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY);
+    if (!HD.lite) drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY);
     drawWeather(ctx, this.atmos, camX + roomWX, this.time, !!this.def.indoor);
     (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);
     this.renderRings(ctx, camX, camY);
@@ -1515,7 +1515,7 @@ export class Play implements Scene, PlayerHost {
     const glitch = this.game.settings.flashes && !this.modal?.hidesHud ? this.glitch : 0;
     // полосы сбоя снимаются с кадра здесь: следом кадр читает свечение, и второе чтение ничего не стоит
     if (glitch > 0) grabGlitch(ctx, glitch, this.time);
-    getPost().bloom(ctx, this.def.zone);
+    if (!HD.lite) getPost().bloom(ctx, this.def.zone);
     if (!graded) getPost().vignette(ctx, this.def.zone);
     if (glitch > 0 && glitch <= 0.75) drawGlitch(ctx, glitch, this.time);
     if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {

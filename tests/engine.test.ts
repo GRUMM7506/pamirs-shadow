@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Input } from '../src/engine/input';
+import { Pace } from '../src/engine/loop';
 import { Rng } from '../src/engine/rng';
 import { Body, T } from '../src/engine/tilemap';
 import { mapFrom } from './helpers';
@@ -161,5 +162,42 @@ describe('Выход из ямы вверх', () => {
     const r = ledgeOnMap(m, 3 * 16 + 3, 6 * 16 - 22, 10, 20, 1)!;
     expect(r.y).toBe(3 * 16 - 20);
     expect(Math.floor((r.x + 5) / 16)).toBe(3);
+  });
+});
+
+describe('темп отрисовки на быстрых экранах', () => {
+  const run = (pace: Pace, frames: number, dt: number, work: number): void => {
+    for (let i = 0; i < frames; i++) pace.feed(dt, work, !pace.half || i % 2 === 0);
+  };
+  it('обычный экран 60 Гц: рисуем каждый кадр, как бы тяжело ни было', () => {
+    const p = new Pace();
+    run(p, 600, 16.7, 15);
+    expect(p.half).toBe(false);
+  });
+  it('120 Гц и лёгкий кадр: полная частота', () => {
+    const p = new Pace();
+    run(p, 600, 8.33, 2);
+    expect(p.half).toBe(false);
+    expect(p.interval).toBeLessThan(9);
+  });
+  it('120 Гц и тяжёлый кадр: рисуем только после шага логики', () => {
+    const p = new Pace();
+    run(p, 600, 8.33, 6);
+    expect(p.half).toBe(true);
+  });
+  it('120 Гц, работа мала, но кадры опаздывают (упёрлись в видеокарту): тоже вдвое реже', () => {
+    const p = new Pace();
+    run(p, 120, 8.33, 1);
+    for (let i = 0; i < 600; i++) p.feed(i % 2 ? 16.7 : 8.33, 1, true);
+    expect(p.half).toBe(true);
+  });
+  it('стало легко — возвращаемся к полной частоте, но не сразу', () => {
+    const p = new Pace();
+    run(p, 600, 8.33, 6);
+    expect(p.half).toBe(true);
+    run(p, 120, 8.33, 1);
+    expect(p.half).toBe(true);
+    run(p, 900, 8.33, 1);
+    expect(p.half).toBe(false);
   });
 });

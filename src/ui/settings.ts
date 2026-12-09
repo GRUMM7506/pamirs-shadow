@@ -38,6 +38,9 @@ const ACTION_NAMES: Record<Action, string> = {
 const MAX_KEYS = 4;
 
 /** Встраиваемое меню настроек (работает и из сцены, и из модалки). */
+/** Порядок качества в списке: авто, эконом, низкое, среднее, высокое. */
+const QUALITY_ORDER = [0, 4, 1, 2, 3];
+
 export class SettingsPanel {
   sel = 0;
   scroll = 0;
@@ -110,8 +113,9 @@ export class SettingsPanel {
       {
         kind: 'choice',
         label: t('Качество картинки'),
-        get: () => t(['Авто', 'Низкое', 'Среднее', 'Высокое'][s.quality] ?? 'Авто'),
-        next: (d) => ((s.quality = (s.quality + d + 4) % 4), save(), this.game.onQuality?.()),
+        get: () => t(['Авто', 'Низкое', 'Среднее', 'Высокое', 'Эконом'][s.quality] ?? 'Авто'),
+        // по кругу — от лёгкого к тяжёлому; номера в сохранённых настройках прежние, «эконом» добавлен пятым
+        next: (d) => ((s.quality = QUALITY_ORDER[(Math.max(0, QUALITY_ORDER.indexOf(s.quality)) + d + QUALITY_ORDER.length) % QUALITY_ORDER.length]!), save(), this.game.onQuality?.()),
       },
       { kind: 'toggle', label: t('CRT-фильтр'), get: () => s.crt, set: (v) => ((s.crt = v), save()) },
       { kind: 'toggle', label: t('Счётчик FPS'), get: () => s.showFps, set: (v) => ((s.showFps = v), save()) },

@@ -774,7 +774,7 @@ const SHOTS: Shot[] = [
   { name: 'ui_title_slot_menu', query: '', run: async (p) => (await p.evaluate(UI_SLOTS), await wait(p, 300), await p.evaluate("(() => { const t = __game.scene; t.page = 'slot'; t.slotSel = 0; t.slotMenuSel = 1; })()"), wait(p, 700)) },
   { name: 'ui_title_credits', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await p.evaluate("__game.scene.mainPick('Титры')"), wait(p, 600)) },
   { name: 'ui_title_news', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await p.evaluate("__game.scene.mainPick('Что нового')"), wait(p, 600)) },
-  { name: 'ui_title_news_menu', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']), wait(p, 600)) },
+  { name: 'ui_title_news_menu', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']), wait(p, 600)) },
   { name: 'ui_title_settings', query: '', run: async (p) => (await dev(p, (d) => d.open('title')), await wait(p, 300), await p.evaluate("__game.scene.mainPick('Настройки')"), await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']), wait(p, 500)) },
   { name: 'ui_pause_quit', query: 'room=l_village&ab=dash,wall', run: async (p) => (await dev(p, (d) => d.open('pause')), await wait(p, 300), await p.evaluate("(() => { const m = __dev.play().modal; m.page = 'quit'; m.sub = 1; })()"), wait(p, 400)) },
   { name: 'ui_map_zoom', query: 'room=v_camp&ab=all', run: async (p) => (await p.evaluate(UI_MAP), await wait(p, 500), await p.keyboard.press('Enter'), wait(p, 900)) },
