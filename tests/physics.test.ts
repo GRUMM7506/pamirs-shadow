@@ -339,14 +339,14 @@ describe('Ветер', () => {
     run(still.p, still.h, 60, () => 0);
     expect(calm.p.x).toBe(200);
     // на земле — заметно, но не сбивает с ног
-    expect(200 - still.p.x).toBeGreaterThan(10);
-    expect(200 - still.p.x).toBeLessThan(25);
+    expect(200 - still.p.x).toBeGreaterThan(35);
+    expect(200 - still.p.x).toBeLessThan(60);
     // в прыжке сносит сильнее
     const jump = setup();
     jump.h.blow = -0.35;
     const x0 = jump.p.x;
     run(jump.p, jump.h, 40, () => mask('jump'));
-    expect(x0 - jump.p.x).toBeGreaterThan(15);
+    expect(x0 - jump.p.x).toBeGreaterThan(45);
   });
   it('против ветра идти медленнее, по ветру — быстрее, но против всё равно можно', () => {
     const go = (blow: number, dir: 'left' | 'right'): number => {
@@ -361,6 +361,6 @@ describe('Ветер', () => {
     const along = go(-0.35, 'left');
     expect(against).toBeLessThan(calm - 10);
     expect(along).toBeGreaterThan(calm + 10);
-    expect(against).toBeGreaterThan(calm * 0.75);
+    expect(against).toBeGreaterThan(calm * 0.55);
   });
 });

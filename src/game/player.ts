@@ -5,11 +5,11 @@ import { approach, sign } from '../engine/math';
 
 export type Ability = 'dash' | 'wall' | 'double' | 'light' | 'swim' | 'hook' | 'pogo';
 /** Ветер сносит героя на столько пикселей за кадр на единицу силы ветра комнаты (на земле держишься крепче). */
-export const WIND_GROUND = 0.8;
-export const WIND_AIR = 1.4;
-/** Порывы ветра: сила от 0.2 до WIND_PEAK, период ~5 с. */
+export const WIND_GROUND = 2.2;
+export const WIND_AIR = 4;
+/** Порывы ветра: сила от 0.5 до WIND_PEAK, период ~5 с. Ниже половины не падает — иначе в затишье ветра «нет вообще». */
 export const WIND_PEAK = 1;
-export const windGust = (time: number): number => 0.6 + 0.4 * Math.sin(time * 0.02);
+export const windGust = (time: number): number => 0.75 + 0.25 * Math.sin(time * 0.02);
 export const ABILITIES: Ability[] = ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'];
 
 export type PState = 'normal' | 'dash' | 'hook' | 'hurt' | 'dead' | 'swim' | 'sit' | 'frozen';

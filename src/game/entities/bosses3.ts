@@ -694,7 +694,11 @@ export class TossedSheep extends Entity {
 }
 
 /** Каким приёмам какой номер состояния (нужно тестам и снимкам). */
-export const K = { idle: 0, flop: 1, crook: 2, whistle: 3, roll: 4, dazed: 5, rest: 6, toss: 7, bump: 8 } as const;
+export const K = { idle: 0, flop: 1, crook: 2, whistle: 3, roll: 4, dazed: 5, rest: 6, toss: 7, bump: 8, tea: 9 } as const;
+/** Чаепитие: сколько кадров он пьёт и на какую долю здоровья поправляется, если не помешать. */
+export const TEA_FRAMES = 150;
+export const TEA_HEAL = 0.12;
+const TEA_SIPS = 8;
 
 // ─────────────────────────────────────────────────────────────
 // 10. Хуршед — чабан Ашта.
@@ -719,6 +723,10 @@ export class Khurshed extends Boss {
   private fromFlop = false;
   private n = 0;
   private spin = 0;
+  /** Пиал в запасе: одна на фазу. */
+  teaLeft = 1;
+  /** Пиалу выбили из рук — чай разлит. */
+  private spilled = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 60, 68, 78);
   }
@@ -749,6 +757,7 @@ export class Khurshed extends Boss {
           // вплотную — толчок пузом; иначе что-нибудь из запаса, не повторяясь
           let pick: number;
           if (Math.abs(dx) < 64 && Math.abs(pl.cy - this.cy) < 46 && this.last !== K.bump) pick = K.bump;
+          else if (this.teaLeft > 0 && this.hp < this.maxHp * 0.85 && Math.abs(dx) > 96 && this.last !== K.tea) pick = K.tea;
           else {
             const opts = ([K.flop, K.crook, K.whistle, K.roll, K.toss] as number[]).filter((o) => o !== this.last);
             pick = opts[Math.floor(p.rng.next() * opts.length)] ?? K.flop;
@@ -849,6 +858,21 @@ export class Khurshed extends Boss {
         if (this.stateT > 24 + n * 26 + 26) this.setState(K.rest);
         break;
       }
+      case K.tea: {
+        // перерыв на чай: садится, наливает и пьёт — с каждым глотком поправляется. Ударишь — пиала вдребезги.
+        if (this.stateT === 30) {
+          this.teaLeft--;
+          sound.sfx('clink', 0.5, 0.6);
+        }
+        const sipT = TEA_FRAMES / TEA_SIPS;
+        if (this.stateT > 30 && (this.stateT - 30) % sipT < 1 && this.hp < this.maxHp) {
+          this.hp = Math.min(this.maxHp, this.hp + Math.max(1, Math.round((this.maxHp * TEA_HEAL) / TEA_SIPS)));
+          sound.sfx('heal', 0.45, 1.2);
+          for (let i = 0; i < 6; i++) p.parts.spawn(this.cx + p.vrng.range(-22, 22), this.y + this.h - p.vrng.range(4, 50), p.vrng.range(-0.2, 0.2), -p.vrng.range(0.5, 1.1), 34, i & 1 ? '#7dffb0' : '#d8ffe4', i % 3 ? 1 : 2, -0.01, PK.GLOW, 0.97);
+        }
+        if (this.stateT > 30 + TEA_FRAMES + 10) this.setState(K.idle);
+        break;
+      }
       case K.bump:
         // толчок пузом: короткий шаг вперёд — отбрасывает далеко
         if (this.stateT === 16) {
@@ -874,6 +898,7 @@ export class Khurshed extends Boss {
   /** Начать приём: замах и счётчики. */
   begin(pick: number): void {
     this.last = pick;
+    this.spilled = false;
     this.n = 0;
     this.setState(pick);
     if (pick === K.flop) {
@@ -885,10 +910,11 @@ export class Khurshed extends Boss {
       this.passes = this.phase;
       this.tell(36, 0.5);
     } else if (pick === K.toss) this.tell(24, 0.9);
-    else this.tell(16, 0.9);
+    else if (pick !== K.tea) this.tell(16, 0.9);
   }
   override onPhase(p: Play): void {
     this.curl(false);
+    this.teaLeft = 1;
     sound.sfx('bleat', 0.7, 0.8);
     void p;
   }
@@ -926,6 +952,16 @@ export class Khurshed extends Boss {
   override onHit(p: Play, dmg: number, dir: number, kind: Parameters<Boss['onHit']>[3]): boolean {
     const fl = this.flashT;
     const r = super.onHit(p, dmg, dir, kind);
+    if (this.state === K.tea && this.stateT >= 12 && this.dyingT === 0 && this.hp > 0) {
+      // чай разлит: черепки, пар и обида — лечение сорвано
+      this.spilled = true;
+      const v = p.vrng;
+      for (let i = 0; i < 8; i++) p.parts.spawn(this.cx + this.facing * 20, this.y + this.h - 34, v.range(-1.8, 1.8), v.range(-2.4, -0.4), 30, i % 3 === 0 ? '#3a7ac8' : '#f4f0e8', i & 1 ? 2 : 1, 0.16, PK.SQUARE, 0.96);
+      for (let i = 0; i < 5; i++) p.parts.spawn(this.cx + this.facing * 20, this.y + this.h - 30, v.range(-1.2, 1.2), v.range(-1.6, -0.2), 26, '#c8823a', 1, 0.14, PK.SQUARE);
+      sound.sfx('break', 0.6, 1.5);
+      sound.sfx('bleat', 0.6, 0.7);
+      this.setState(K.rest);
+    }
     if (this.flashT === 5 && fl !== 5) {
       // пыль с халата и капля пота
       const v = p.vrng;
@@ -970,6 +1006,8 @@ export class Khurshed extends Boss {
     let cock = false;
     let wave = 0;
     let walk = false;
+    let tea = false;
+    let sip = false;
     if (dying) {
       pose = this.dyingT > 44 ? 'sit' : 'stand';
       face = this.dyingT > 44 && this.dyingT < 70 ? 'dizzy' : this.dyingT > 44 ? 'smile' : 'o';
@@ -981,6 +1019,11 @@ export class Khurshed extends Boss {
     } else if (st === K.flop) pose = sT < 34 ? 'squat' : 'air';
     else if (st === K.roll) pose = sT < 36 ? 'squat' : 'ball';
     else if (st === K.dazed) pose = this.fromFlop ? 'flat' : 'sit';
+    else if (st === K.tea) {
+      pose = sT < 12 ? 'squat' : 'sit';
+      tea = sT >= 12;
+      sip = sT > 30 && (sT - 30) % (TEA_FRAMES / TEA_SIPS) < 9;
+    }
     else if (st === K.bump) pose = sT >= 16 && sT < 30 ? 'bump' : 'squat';
     else if (st === K.crook && sT >= 28 && (sT - 28) % 34 < 12 && (sT - 28) / 34 < ph) pose = 'throw';
     else if (st === K.toss && sT >= 24 && (sT - 24) % 26 < 12 && (sT - 24) / 26 < ph) pose = 'throw';
@@ -996,7 +1039,7 @@ export class Khurshed extends Boss {
     } else if (this.windup > 0) pose = 'squat';
     else if (st === K.idle && this.awake && Math.abs(p.player.cx - this.cx) > 84) walk = true;
     if (pose === 'throw') face = 'grit';
-    if (st === K.rest && !dying) face = 'bliss';
+    if (st === K.rest && !dying) face = this.spilled ? 'grit' : 'bliss';
     const wob = dying && this.dyingT <= 44 ? Math.round(Math.sin(this.dyingT * 0.5) * 2) : 0;
     drawKhurshed(ctx, cx + wob, base, this.facing, pose, this.animT, {
       white: this.white,
@@ -1009,6 +1052,8 @@ export class Khurshed extends Boss {
       lamb,
       cock,
       wave,
+      tea,
+      sip,
       red: ph === 3 && !dying,
     });
     penWhite(false);
@@ -1019,6 +1064,18 @@ export class Khurshed extends Boss {
       for (let i = 0; i < 3; i++) {
         const r = 4 + c * 1.5 + i * 5;
         for (let a = -0.9; a <= 0.5; a += 0.18) D(Math.round(20 + Math.cos(a) * r), Math.round(-60 + Math.sin(a) * r), '#ffffff');
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (!dying && tea && sT > 30) {
+      // поправляется: зелёные плюсики всплывают над головой
+      for (let i = 0; i < 3; i++) {
+        const c = (this.animT + i * 14) % 42;
+        ctx.globalAlpha = Math.min(1, (42 - c) / 20);
+        const px = -22 + i * 22;
+        const py = -80 - Math.round(c * 0.5) - (i & 1) * 5;
+        R(px - 2, py, 5, 1, '#7dffb0');
+        R(px, py - 2, 1, 5, '#7dffb0');
       }
       ctx.globalAlpha = 1;
     }

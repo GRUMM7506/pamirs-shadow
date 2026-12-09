@@ -223,7 +223,7 @@ export class Play implements Scene, PlayerHost {
   wind(): number {
     const w = this.def.wind ?? 0;
     if (w === 0) return 0;
-    // порывы: от 0.2 до 1 силы; тяжёлые ботинки оставляют четверть
+    // порывы: от 0.5 до 1 силы; тяжёлые ботинки оставляют четверть
     const gust = windGust(this.time);
     return w * gust * (amuletOn(this, 'anchor') ? 0.25 : 1);
   }
@@ -1290,6 +1290,11 @@ export class Play implements Scene, PlayerHost {
     if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(0, VIEW_H), v.range(-0.12, 0.12), v.range(-0.1, 0.05), 320, this.moteColor, 1, 0, PK.GLOW, 1);
     if (this.def.indoor && w !== 'embers') return;
     const wind = this.wind();
+    if (wind !== 0) {
+      // порыв видно глазами: белые штрихи несутся по ветру, в пик их больше и они быстрее
+      const k = Math.abs(wind / (this.def.wind ?? 1));
+      if (v.chance(k * k * 0.55)) this.parts.spawn(cx + v.range(-10, VIEW_W + 10), cy + v.range(6, VIEW_H - 20), Math.sign(wind) * v.range(5, 8) * (0.6 + k * 0.6), v.range(-0.15, 0.15), v.range(9, 16), v.chance(0.5) ? '#ffffff' : '#cfe4ff', 1, 0, PK.STREAK, 1);
+    }
     // гроза и метель накатывают волнами (чистая функция времени, как и на фоне)
     const storm = weatherAt(this.def.zone, this.time).k;
     switch (w) {
@@ -1313,7 +1318,7 @@ export class Play implements Scene, PlayerHost {
           if (!v.chance(Math.min(1, rate))) continue;
           const big = v.chance(0.16);
           const gust = storm * v.range(1.6, 3.2);
-          this.parts.spawn(cx + v.range(-80, VIEW_W + 80 + gust * 60), cy - 5, v.range(-0.3, 0.3) + wind * 1.5 - gust, big ? v.range(0.9, 1.4) : v.range(0.35, 0.9), 340 - storm * 170, '#f0f6ff', big ? 3 : v.chance(0.3) ? 2 : 1, 0, PK.SNOW, 1);
+          this.parts.spawn(cx + v.range(-80, VIEW_W + 80 + gust * 60), cy - 5, v.range(-0.3, 0.3) + wind * 6 - gust, big ? v.range(0.9, 1.4) : v.range(0.35, 0.9), 340 - storm * 170, '#f0f6ff', big ? 3 : v.chance(0.3) ? 2 : 1, 0, PK.SNOW, 1);
         }
         break;
       case 'embers':

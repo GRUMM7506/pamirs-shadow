@@ -2743,14 +2743,21 @@ const BRONZE_SWORD = { hx: 0, hy: 0, tx: 0, ty: 0, slash: false };
 // 4. Бронзовый страж — уязвим, только когда сердце освещено чирогом.
 export class Bronze extends Boss {
   readonly bossId = 'bronze';
-  protected override heavyStates: readonly number[] = [1, 3];
+  /** Меч, щит о землю, таран и прыжок — тяжёлые удары. */
+  protected override heavyStates: readonly number[] = [1, 3, 5, 7];
   readonly title = 'Бронзовый страж';
   readonly sub = 'Его сердце видно только в свете';
   override readonly color = '#ffb03d';
   litT = 0;
   private gazed = false;
+  private last = -1;
+  /** Второй взмах связки уже был. */
+  private second = false;
+  private airVx = 0;
+  /** За щитом он пригнулся: таран можно перепрыгнуть. */
+  private low = false;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 28, 48, 46);
+    super(p, tx, ty, 28, 48, 52);
   }
   override onLit(_p: Play): void {
     this.litT = 90;
@@ -2758,25 +2765,47 @@ export class Bronze extends Boss {
   override shielded(_dir: number, kind: HitKind): boolean {
     return this.litT <= 0 && kind !== 'light';
   }
+  private crouch(on: boolean): void {
+    if (on === this.low) return;
+    this.low = on;
+    this.y += on ? 10 : -10;
+    this.h = on ? 38 : 48;
+  }
+  override onPhase(_p: Play): void {
+    this.crouch(false);
+  }
+  override die(p: Play): void {
+    this.crouch(false);
+    super.die(p);
+  }
   override fight(p: Play): void {
     const pl = p.player;
     const dx = pl.cx - this.cx;
     if (this.litT > 0) this.litT--;
     this.gravity(p);
+    const ground = this.onGround(p);
     switch (this.state) {
       case 0:
         this.facing = dx > 0 ? 1 : -1;
-        if (Math.abs(dx) > 40) this.move(p, this.facing * (0.35 + this.phase * 0.1), 0);
-        if (this.stateT > 80 - this.phase * 12) {
+        if (Math.abs(dx) > 40) this.move(p, this.facing * (0.55 + this.phase * 0.15), 0);
+        if (this.stateT > 66 - this.phase * 10) {
           const r = p.rng.next();
-          if (!this.gazed && p.rng.chance(0.28)) {
+          if (!this.gazed && p.rng.chance(0.24)) {
             this.gazed = true;
+            this.last = 4;
             this.setState(4);
             this.tell(30, 0.9);
           } else {
             this.gazed = false;
-            this.setState(Math.abs(dx) < 70 && r < 0.6 ? 1 : r < 0.8 ? 2 : 3);
-            this.tell((this.state as number) === 1 ? 38 : 30, 0.6);
+            // вблизи — меч и щит, издали — таран, болты и прыжок; один приём дважды подряд не идёт
+            const near = Math.abs(dx) < 70;
+            const leap = this.phase >= 2 ? 7 : near ? 3 : 5;
+            let pick = near ? (r < 0.5 ? 1 : r < 0.72 ? 3 : r < 0.88 ? leap : 2) : r < 0.36 ? 5 : r < 0.6 ? 2 : r < 0.84 ? leap : 3;
+            if (pick === this.last) pick = near ? (pick === 1 ? 3 : 1) : pick === 5 ? 2 : 5;
+            this.last = pick;
+            this.second = false;
+            this.setState(pick);
+            this.tell(pick === 1 ? 38 : pick === 5 ? 34 : 30, pick === 5 ? 0.5 : 0.6);
           }
         }
         break;
@@ -2789,7 +2818,7 @@ export class Bronze extends Boss {
         break;
       }
       case 1: {
-        // взмах мечом: низкий или высокий
+        // взмах мечом; со второй фазы — связка: шаг вперёд и второй взмах
         if (this.stateT === 38) {
           sound.sfx('swing', 0.5);
           p.shake(3, 10);
@@ -2799,22 +2828,84 @@ export class Bronze extends Boss {
           const by = this.y + 20;
           if (pl.x < bx + 44 && pl.x + pl.body.w > bx && pl.y < by + 16 && pl.y + pl.body.h > by) p.damage(this.hit(p), this.cx);
         }
+        if (this.stateT === 56 && this.phase >= 2 && !this.second) {
+          this.second = true;
+          this.facing = dx > 0 ? 1 : -1;
+          this.move(p, this.facing * 14, 0);
+          this.stateT = 20;
+          this.tell(18, 0.8);
+        }
         if (this.stateT > 70) this.setState(0);
         break;
       }
-      case 2:
-        // огненные болты из глаз
-        if (this.stateT >= 30 && (this.stateT - 30) % 10 === 0 && this.stateT < 30 + this.phase * 10) this.shotAt(p, this.cx + this.facing * 6, this.y + 8, 2.6, 0, 3);
-        if (this.stateT > 70) this.setState(0);
+      case 2: {
+        // огненные болты из глаз: очередь в героя, в третьей фазе — ещё и веером
+        const n = this.phase + 1;
+        if (this.stateT >= 30 && (this.stateT - 30) % 10 === 0 && this.stateT < 30 + n * 10) {
+          this.shotAt(p, this.cx + this.facing * 6, this.y + 8, 2.8, 0, 3);
+          if (this.phase === 3 && (this.stateT - 30) % 20 === 0) for (const a of [-0.32, 0.32]) this.shotAt(p, this.cx + this.facing * 6, this.y + 8, 2.5, a, 3);
+        }
+        if (this.stateT > 40 + n * 10) this.setState(0);
         break;
+      }
       case 3:
         // удар щитом о землю — волны
         if (this.stateT === 30) {
           p.shake(6, 20);
           sound.sfx('slam', 0.6);
-          for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 14 - 5, this.y + this.h, s, 2.2 + this.phase * 0.3, this.color));
+          for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 14 - 5, this.y + this.h, s, 2.4 + this.phase * 0.3, this.color));
         }
-        if (this.stateT > 60) this.setState(0);
+        if (this.stateT > 56) this.setState(0);
+        break;
+      case 5: {
+        // таран: пригнулся за щит и несётся через весь зал — перепрыгнуть или уйти на настил. В стену — и на миг оглушён
+        if (this.stateT === 34) {
+          this.crouch(true);
+          sound.sfx('dash', 0.5);
+        }
+        if (this.stateT >= 34) {
+          const sp = 4 + this.phase * 0.45;
+          const [hx] = this.move(p, this.facing * sp, 0);
+          if (this.stateT % 3 === 0) p.parts.spawn(this.cx - this.facing * 12, this.y + this.h - 1, -this.facing * 0.9, -0.7, 16, '#c8a878', 2, 0.08, PK.SQUARE);
+          const edge = this.facing > 0 ? this.x + this.w > p.map.pw - 20 : this.x < 20;
+          if (hx || edge || this.stateT > 300) {
+            this.crouch(false);
+            p.shake(7, 16);
+            sound.sfx('slam', 0.9);
+            p.parts.burst(this.cx + this.facing * 14, this.cy, 14, '#ffd890', 2.6, p.rng, 22, 0.08, 2);
+            this.setState(6);
+          }
+        }
+        break;
+      }
+      case 6:
+        // оглушён ударом о стену — окно для света и меча
+        if (this.stateT % 9 === 0) p.parts.spawn(this.cx + p.vrng.range(-10, 10), this.y - 2, p.vrng.range(-0.4, 0.4), -0.8, 22, '#ffd46b', 1, 0.04, PK.GLOW);
+        if (this.stateT > 62 - this.phase * 10) this.setState(0);
+        break;
+      case 7:
+        // прыжок: взлетает и падает туда, где стоял герой (достанет и на настиле); от удара бегут две волны
+        if (this.stateT === 30) {
+          const aim = Math.max(40, Math.min(p.map.pw - 40, pl.cx));
+          this.airVx = Math.max(-4.4, Math.min(4.4, (aim - this.cx) / 46));
+          this.vy = -8.4;
+          sound.sfx('jump', 0.4, 0.9);
+          p.parts.burst(this.cx, this.y + this.h - 2, 8, '#c8a878', 2, p.rng, 18, 0.1, 2);
+        } else if (this.stateT > 30) {
+          this.move(p, this.airVx, 0);
+          if (ground && this.vy >= 0 && this.stateT > 40) {
+            p.shake(8, 20);
+            sound.sfx('slam', 0.65);
+            const sp = 2.3 + this.phase * 0.3;
+            p.ents.push(new Shockwave(this.x - 10, this.y + this.h, -1, sp, this.color), new Shockwave(this.x + this.w, this.y + this.h, 1, sp, this.color));
+            p.parts.burst(this.cx, this.y + this.h - 2, 16, '#c8a878', 2.6, p.rng, 24, 0.1, 2);
+            this.setState(8);
+          }
+        }
+        break;
+      case 8:
+        // встаёт после прыжка
+        if (this.stateT > 34 - this.phase * 6) this.setState(0);
         break;
     }
   }
@@ -2927,14 +3018,17 @@ export class Bronze extends Boss {
     const step = this.state === 0 ? Math.round(Math.sin(t * 0.1) * 2) : 0;
     const slam = this.state === 3;
     const shieldUp = slam && this.windup > 0;
+    // таран: щит выставлен вперёд; после прыжка и удара о стену — опущен
+    const ram = this.state === 5;
+    const down = this.state === 6 || this.state === 8;
     // тень
     ctx.globalAlpha = 0.5;
     ctx.fillStyle = '#05020a';
     ctx.fillRect(cx - 17, base - 1, 34, 2);
     ctx.globalAlpha = 1;
     // ── щит на дальней руке (за телом)
-    const shx = shieldUp ? -6 : slam && this.stateT >= 30 && this.stateT < 50 ? -18 : -16;
-    const shy = shieldUp ? T - 14 : slam && this.stateT >= 30 && this.stateT < 50 ? base - 10 : T + 12;
+    const shx = ram ? 19 : shieldUp ? -6 : slam && this.stateT >= 30 && this.stateT < 50 ? -18 : -16;
+    const shy = ram ? T + 16 : down ? T + 20 : shieldUp ? T - 14 : slam && this.stateT >= 30 && this.stateT < 50 ? base - 10 : T + 12;
     ctx.fillStyle = ink;
     disc(ctx, wx(shx), shy, 10);
     ctx.fillStyle = col(b1);
