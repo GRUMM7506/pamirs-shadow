@@ -867,7 +867,7 @@ export class Khurshed extends Boss {
         const sipT = TEA_FRAMES / TEA_SIPS;
         if (this.stateT > 30 && (this.stateT - 30) % sipT < 1 && this.hp < this.maxHp) {
           this.hp = Math.min(this.maxHp, this.hp + Math.max(1, Math.round((this.maxHp * TEA_HEAL) / TEA_SIPS)));
-          sound.sfx('heal', 0.45, 1.2);
+          sound.sfx('healed', 1.2, 0.45);
           for (let i = 0; i < 6; i++) p.parts.spawn(this.cx + p.vrng.range(-22, 22), this.y + this.h - p.vrng.range(4, 50), p.vrng.range(-0.2, 0.2), -p.vrng.range(0.5, 1.1), 34, i & 1 ? '#7dffb0' : '#d8ffe4', i % 3 ? 1 : 2, -0.01, PK.GLOW, 0.97);
         }
         if (this.stateT > 30 + TEA_FRAMES + 10) this.setState(K.idle);
@@ -958,7 +958,7 @@ export class Khurshed extends Boss {
       const v = p.vrng;
       for (let i = 0; i < 8; i++) p.parts.spawn(this.cx + this.facing * 20, this.y + this.h - 34, v.range(-1.8, 1.8), v.range(-2.4, -0.4), 30, i % 3 === 0 ? '#3a7ac8' : '#f4f0e8', i & 1 ? 2 : 1, 0.16, PK.SQUARE, 0.96);
       for (let i = 0; i < 5; i++) p.parts.spawn(this.cx + this.facing * 20, this.y + this.h - 30, v.range(-1.2, 1.2), v.range(-1.6, -0.2), 26, '#c8823a', 1, 0.14, PK.SQUARE);
-      sound.sfx('break', 0.6, 1.5);
+      sound.sfx('break', 1.5, 0.6);
       sound.sfx('bleat', 0.6, 0.7);
       this.setState(K.rest);
     }
