@@ -18,6 +18,10 @@ export const STORE = {
   skin: 'pamir_shadow_skin',
   /** Правила «Боя со стражами», выбранные в прошлый раз. */
   rushCfg: 'pamir_shadow_rush_cfg',
+  /** Какие записи игрок уже слышал (JSON-массив id треков) — для магнитофона. */
+  heard: 'pamir_shadow_heard',
+  /** Своя кассета: имя файла, вместо какой записи играть, «без голоса» (сам файл — в IndexedDB). */
+  tape: 'pamir_shadow_tape',
 } as const;
 
 export interface DroppedCoins {

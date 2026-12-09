@@ -267,6 +267,7 @@ export const CITY: RoomDef[] = [
     id: 'c_teahouse',
     zone: 'city',
     name: 'Чайхана «Сомон»',
+    music: 'chay',
     x: 5,
     y: 5,
     w: 1,

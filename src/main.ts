@@ -18,9 +18,15 @@ import { watchTransferLinks } from './ui/transfer';
 import { TouchControls } from './ui/touch';
 import { setSound, sound } from './audio/sound';
 import { WebAudioSound } from './audio/engine';
+import { markHeard } from './game/heard';
+import { loadTape } from './game/tape';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
-setSound(new WebAudioSound());
+const engine = new WebAudioSound();
+// магнитофон запоминает, какие записи уже звучали; своя кассета игрока — из его же браузера
+engine.onMusic = markHeard;
+setSound(engine);
+void loadTape();
 (window as unknown as { __sound: unknown }).__sound = sound;
 // встроенная игра, поверх — набор правок из сборки (до старта игры)
 loadPack();

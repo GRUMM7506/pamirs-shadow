@@ -29,7 +29,7 @@ export const PAN: Partial<Record<Inst, number>> = {
 };
 
 /** Что уходит в эхо. */
-const ECHO = new Set<Inst>(['rubab', 'dutar', 'santur', 'arp', 'bell', 'nay']);
+const ECHO = new Set<Inst>(['rubab', 'dutar', 'santur', 'arp', 'bell', 'nay', 'solo']);
 
 /** Кривая перегруза (мягкое насыщение tanh). */
 function driveCurve(k: number): Float32Array<ArrayBuffer> {
@@ -53,18 +53,19 @@ export function makeInsert(c: BaseAudioContext, inst: Inst, out: AudioNode): Aud
     pre.type = 'highpass';
     pre.frequency.value = 90;
     const sh = c.createWaveShaper();
-    sh.curve = driveCurve(9);
+    sh.curve = driveCurve(14);
     sh.oversample = '2x';
+    // «кабинет»: верх срезан круто, середина чуть выбрана — плотно, но не жужжит
     const lp = c.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = 3600;
-    lp.Q.value = 0.8;
+    lp.frequency.value = 3200;
+    lp.Q.value = 0.9;
     const mid = c.createBiquadFilter();
     mid.type = 'peaking';
     mid.frequency.value = 450;
-    mid.gain.value = -5;
+    mid.gain.value = -4;
     const lvl = c.createGain();
-    lvl.gain.value = 0.075;
+    lvl.gain.value = 0.17;
     pre.connect(sh).connect(lp).connect(mid).connect(lvl);
     const panL = c.createStereoPanner();
     panL.pan.value = -0.7;
@@ -76,9 +77,30 @@ export function makeInsert(c: BaseAudioContext, inst: Inst, out: AudioNode): Aud
     lvl.connect(haas).connect(panR).connect(out);
     return pre;
   }
+  if (inst === 'solo') {
+    // соло-гитара: перегруз помягче риффа, середина вперёд, по центру
+    const pre = c.createBiquadFilter();
+    pre.type = 'highpass';
+    pre.frequency.value = 180;
+    const sh = c.createWaveShaper();
+    sh.curve = driveCurve(7);
+    sh.oversample = '2x';
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2900;
+    lp.Q.value = 0.8;
+    const mid = c.createBiquadFilter();
+    mid.type = 'peaking';
+    mid.frequency.value = 1100;
+    mid.gain.value = 3;
+    const lvl = c.createGain();
+    lvl.gain.value = 0.14;
+    pre.connect(sh).connect(lp).connect(mid).connect(lvl).connect(out);
+    return pre;
+  }
   if (inst === 'bass') {
     const sh = c.createWaveShaper();
-    sh.curve = driveCurve(2.5);
+    sh.curve = driveCurve(3.5);
     const lvl = c.createGain();
     lvl.gain.value = 0.55;
     sh.connect(lvl).connect(out);
@@ -291,6 +313,29 @@ export class Voices {
         g.gain.linearRampToValueAtTime(e.vel * 0.1, t + 0.02);
         g.gain.setValueAtTime(e.vel * 0.1, t + dur * 0.7);
         g.gain.linearRampToValueAtTime(0, t + dur + 0.05);
+        break;
+      }
+      case 'solo': {
+        // соло-гитара: пила с лёгкой расстройкой, подтяжка к ноте и певучее вибрато; перегруз — в цепочке трека
+        const o1 = osc('sawtooth', f, -4);
+        const o2 = osc('sawtooth', f, 5);
+        const o3 = osc('square', f / 2);
+        glide([o1, o2], 1);
+        vibrato([o1, o2], 5.8, 26, 0.12);
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(3200, t);
+        lp.frequency.exponentialRampToValueAtTime(1500, t + Math.max(0.1, dur));
+        const sub = c.createGain();
+        sub.gain.value = 0.35;
+        o1.connect(lp);
+        o2.connect(lp);
+        o3.connect(sub).connect(lp);
+        lp.connect(g);
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(e.vel * 0.9, t + 0.012);
+        g.gain.setValueAtTime(e.vel * 0.8, t + dur * 0.8);
+        g.gain.linearRampToValueAtTime(0, t + dur + 0.08);
         break;
       }
       case 'nay': {

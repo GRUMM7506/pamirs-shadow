@@ -12,6 +12,8 @@ import { MOVE } from '../src/config';
 import { cleanRush, defaultRush, foesOpen, FOES, RUSH_AMULETS, RUSH_FAIR_SLOTS, rushOfficial } from '../src/game/rushrules';
 import { usedSlots } from '../src/game/amulets';
 import { NEWS } from '../src/ui/news';
+import { readFileSync } from 'node:fs';
+import { fullSky } from '../src/game/completion';
 
 const mem = new Map<string, string>();
 const fake = {
@@ -36,6 +38,7 @@ describe('облики', () => {
       ['postman', 'postman'],
       ['lamb', 'khurshed'],
       ['gold', 'hundred'],
+      ['star', 'allstars'],
       ['hoodie', 'tigran'],
     ]);
     expect(skinOwned('courier')).toBe(true);
@@ -45,7 +48,7 @@ describe('облики', () => {
     expect(skinOfAchievement('postman')?.id).toBe('postman');
   });
   it('тайного облика нет в списке, пока он не открыт, и подсказки к нему нет', () => {
-    expect(skinsShown().map((s) => s.id)).toEqual(['courier', 'postman', 'lamb', 'gold']);
+    expect(skinsShown().map((s) => s.id)).toEqual(['courier', 'postman', 'lamb', 'gold', 'star']);
     const secret = SKINS.filter((s) => s.secret);
     expect(secret.map((s) => s.id)).toEqual(['hoodie']);
     for (const s of secret) expect(s.how).toBe('');
@@ -106,7 +109,7 @@ describe('плюшки обликов', () => {
     for (const s of SKINS) expect(!!s.perk, s.id).toBe(s.id !== 'courier');
   });
   it('плюшка работает, только пока облик надет', () => {
-    const on = (): string[] => ['swift', 'leap', 'blink'].filter((id) => skinPerk(id));
+    const on = (): string[] => ['swift', 'leap', 'blink', 'starjump'].filter((id) => skinPerk(id));
     expect(on()).toEqual([]);
     expect(coinLuck()).toBe(1);
     setHeroSkin('postman');
@@ -115,6 +118,8 @@ describe('плюшки обликов', () => {
     expect(on()).toEqual(['leap']);
     setHeroSkin('hoodie');
     expect(on()).toEqual(['blink']);
+    setHeroSkin('star');
+    expect(on()).toEqual(['starjump']);
     setHeroSkin('gold');
     expect(on()).toEqual([]);
     expect(coinLuck()).toBe(SKIN_PERK.coins);
@@ -131,6 +136,47 @@ describe('плюшки обликов', () => {
     const k = jumpHeight(['leap']) / jumpHeight([]);
     expect(k).toBeGreaterThan(SKIN_PERK.jump - 0.05);
     expect(k).toBeLessThan(SKIN_PERK.jump + 0.05);
+  });
+  it('звёздный прыгает в воздухе ещё раз — и только раз до приземления', () => {
+    // сколько раз удаётся оттолкнуться от воздуха за один полёт
+    const airJumps = (perks: string[], abilities: ('double')[] = []): number => {
+      const { p, h } = onFloor(perks);
+      h.abilities = abilities;
+      h.events.length = 0;
+      for (let k = 0; k < 4; k++) {
+        // кнопку держим (иначе прыжок срежется и герой успеет приземлиться), отпускаем на кадр
+        run(p, h, 5, () => mask('jump'));
+        expect(p.onGround, `кадр ${k * 6}`).toBe(false);
+        run(p, h, 1, () => 0);
+      }
+      return h.events.filter((e) => e === 'djump').length;
+    };
+    expect(airJumps([])).toBe(0);
+    expect(airJumps(['starjump'])).toBe(1);
+    expect(airJumps([], ['double'])).toBe(1);
+    expect(airJumps(['starjump'], ['double'])).toBe(2);
+    // после приземления прыжок возвращается
+    const { p, h } = onFloor(['starjump']);
+    for (let round = 0; round < 2; round++) {
+      h.events.length = 0;
+      for (let k = 0; k < 3; k++) {
+        run(p, h, 5, () => mask('jump'));
+        run(p, h, 1, () => 0);
+      }
+      expect(h.events.filter((e) => e === 'djump').length, `круг ${round}`).toBe(1);
+      run(p, h, 200, () => 0);
+      expect(p.onGround).toBe(true);
+    }
+  });
+  it('звёздный облик открывает «Полное небо» — все остальные достижения', () => {
+    expect(skinOfAchievement('allstars')?.id).toBe('star');
+    const ids = [...readFileSync('src/ui/achievements.ts', 'utf8').matchAll(/^ {2}\{ id: '(\w+)'/gm)].map((m) => m[1]!);
+    expect(ids.length).toBeGreaterThan(20);
+    expect(ids).toContain('allstars');
+    const open = ids.filter((id) => id !== 'allstars' && id !== 'tigran');
+    expect(fullSky(ids, new Set(open.slice(1)))).toBe(false);
+    // то, что под картой, для «всего» не нужно: награда не должна на него указывать
+    expect(fullSky(ids, new Set(open))).toBe(true);
   });
   it('золотому выпадает вдвое больше монет', () => {
     const sum = (): number => {

@@ -146,7 +146,7 @@ export class Title implements Scene {
     out.push('Играть');
     if (this.slots.some((s) => s?.flags.cleared)) out.push('Бой со стражами');
     if (installMode()) out.push('Установить игру');
-    out.push('Достижения', 'Облик', 'Настройки', 'Перенос прогресса');
+    out.push('Достижения', 'Облик', 'Магнитофон', 'Настройки', 'Перенос прогресса');
     if (updateSupported() && !updateReady()) out.push('Проверить обновления');
     out.push('Что нового', 'Титры');
     return out;
@@ -333,6 +333,9 @@ export class Title implements Scene {
         break;
       case 'Облик':
         void import('./skins').then((m) => this.game.setScene(new m.SkinsScene(this.game), 20));
+        break;
+      case 'Магнитофон':
+        void import('./tape').then((m) => this.game.setScene(new m.TapeScene(this.game), 20));
         break;
       case 'Настройки':
         this.settings = new SettingsPanel(this.game);
@@ -590,7 +593,8 @@ export class Title implements Scene {
   /** Где стоит i-й пункт главного меню. Длинное меню (обновление, установка, бой со стражами) ужимается, чтобы не наехать на строку внизу. */
   mainY(i: number): number {
     const n = this.mainItems().length;
-    const step = n > 10 ? 12 : n > 8 ? 13 : 15;
+    // с «Магнитофоном» пунктов стало больше: ряд не ниже, чем был при том же наборе до него
+    const step = n > 11 ? 12 : n > 10 ? 13 : n > 8 ? 14 : 15;
     return (n > 9 ? 112 : 120) + i * step;
   }
   /** Главное меню: тёмная колонна под пунктами, пункты проявляются лесенкой. */

@@ -31,6 +31,7 @@ export type Inst =
   | 'crash'
   | 'clap'
   | 'riff'
+  | 'solo'
   | 'brass'
   | 'riser';
 export type Layer = 'calm' | 'action' | 'lead';
@@ -81,7 +82,7 @@ const MODES: Record<string, number[]> = {
   mixolydian: [0, 2, 4, 5, 7, 9, 10],
 };
 
-type Voice = 'nay' | 'ghijak' | 'rubab' | 'dutar' | 'santur' | 'lead';
+type Voice = 'nay' | 'ghijak' | 'rubab' | 'dutar' | 'santur' | 'lead' | 'solo';
 
 interface TrackDef {
   bpm: number;
@@ -536,6 +537,44 @@ export const TRACKS: Record<string, TrackDef> = {
     next: 'asht',
   },
 
+  // ── чайхана: своя застольная — дойра с бубенцами, рубаб ведёт, най отвечает. Звучит в магнитофоне ──
+  chay: {
+    bpm: 112,
+    root: 62,
+    mode: 'dorian',
+    prog: [0, 3, 6, 0],
+    progB: [5, 3, 4, 0],
+    melody: 'rubab',
+    counter: 'nay',
+    pluck: 'dutar',
+    density: 0.62,
+    drums: 'doira',
+    bass: 'roots',
+    pad: false,
+    space: 0.22,
+    usul: 'D.tjD.ttD.tjDtt.',
+    form: 'iAaBaA',
+    next: 'chay2',
+  },
+  chay2: {
+    bpm: 100,
+    root: 57,
+    mode: 'mixolydian',
+    prog: [0, 6, 3, 0],
+    progB: [3, 4, 6, 0],
+    melody: 'nay',
+    counter: 'ghijak',
+    pluck: 'rubab',
+    density: 0.5,
+    drums: 'doira',
+    bass: 'roots',
+    pad: true,
+    space: 0.28,
+    usul: 'D..tD.t.D.ttD.tj',
+    form: 'iAaBA',
+    next: 'chay',
+  },
+
   // ── Изнанка: мир без красок. Медленно, пусто, один смычок и хор издалека ──
   under: {
     bpm: 62,
@@ -961,7 +1000,7 @@ function voiceOct(v: Inst, root: number): number {
   return HIGH_VOICE.has(v) && root + 12 <= 67 ? 12 : 0;
 }
 /** Потолок голоса (MIDI): нота выше уходит октавой вниз — редкий случай, когда тема забралась на самый верх. */
-const CEIL: Partial<Record<Inst, number>> = { nay: 79, santur: 79, bell: 81, ghijak: 77, lead: 77, arp: 77, rubab: 76, dutar: 74 };
+const CEIL: Partial<Record<Inst, number>> = { nay: 79, santur: 79, bell: 81, ghijak: 77, lead: 77, solo: 79, arp: 77, rubab: 76, dutar: 74 };
 const PLUCKS = new Set<Inst>(['rubab', 'dutar', 'santur']);
 
 /** Узоры аккомпанемента: [шаг, тон аккорда в ступенях]. */
@@ -993,6 +1032,20 @@ const RIFFS: Record<'A' | 'a' | 'B', string[]> = {
   a: ['XooXooXoXooXoo5o', 'XooXooXoXoo8o5o.'],
   B: ['X.ooX.ooX.oo8.5.', 'X.ooX.ooX.ooXo88'],
 };
+
+/** Галоп: восьмая и две шестнадцатых — рифф скачет. */
+const GALLOP_RIFFS: Record<'A' | 'a' | 'B', string[]> = {
+  A: ['X.ooX.ooX.oo5.8.', 'X.ooX.ooX.o58.5.'],
+  a: ['XoooXoooXooo8o5o', 'XoooXooo8o5oXo88'],
+  B: ['X...X.o.5...8.o.', 'X...X.o.8.5.Xo5o'],
+};
+/** Тяжёлый шаг: долгие квинты с паузами, на вторую половину такта — ответ. */
+const STOMP_RIFFS: Record<'A' | 'a' | 'B', string[]> = {
+  A: ['X.....o.X...o.5.', 'X.....o.8...5.o.'],
+  a: ['X..o..X.X..o8.5.', 'X..o..X.8.5.X.o.'],
+  B: ['X.o.o.X.o.o.8.5.', 'X.o.o.8.o.5.Xo8o'],
+};
+const RIFF_SETS = [RIFFS, GALLOP_RIFFS, STOMP_RIFFS];
 
 /** Ломаный бит (трек Изнанки): рифф отрывистый, с дырами — в них бьют бочка и хлопок. */
 const BROKEN_RIFFS: Record<'A' | 'a' | 'B', string[]> = {
@@ -1049,6 +1102,9 @@ export function buildSong(id: string, pass = 0): Song | null {
     );
   };
   const melLayer: Layer = t.lead ? 'lead' : 'calm';
+  // рок стража: тему ведёт соло-гитара; у ломаного бита Изнанки остаётся синтезатор
+  const rock = drive && t.beat !== 'broken';
+  const melody: Voice = rock && t.melody === 'lead' ? 'solo' : t.melody;
   // второй проигрыш песни зоны: первое проведение темы отдаём второму голосу — другой тембр
   const second = pass % 2 === 1 && !drive && !!t.counter && t.counter !== t.melody;
   let bar0 = 0;
@@ -1067,7 +1123,8 @@ export function buildSong(id: string, pass = 0): Song | null {
     let rr = degree(t.root - 12, mode, chord);
     if (rr > 50) rr -= 12;
     const broken = t.beat === 'broken';
-    const riffs = broken ? BROKEN_RIFFS : RIFFS;
+    // у каждого стража свой рисунок риффа (по имени трека)
+    const riffs = broken ? BROKEN_RIFFS : RIFF_SETS[hash(id) % RIFF_SETS.length]!;
     const pat = riffs[sec as 'A' | 'a' | 'B']?.[b % 2] ?? riffs.A[0]!;
     for (let s = 0; s < 16; s++) {
       const c = pat[s]!;
@@ -1078,14 +1135,16 @@ export function buildSong(id: string, pass = 0): Song | null {
       const note = c === '5' ? rr + 7 : c === '8' ? rr + 12 : rr;
       add(base + s, 'riff', 'action', note, len, accent ? 0.9 : 0.55);
       if (c === 'X') add(base + s, 'riff', 'action', rr + 7, len, 0.75);
+      // рок: квинтаккорд с октавой — плотнее
+      if (c === 'X' && !broken) add(base + s, 'riff', 'action', rr + 12, len, 0.6);
       add(base + s, 'bass', 'action', rr - 12 + (c === '8' ? 12 : 0), len, accent ? 0.85 : 0.6);
     }
-    // брасс-стабы
+    // брасс-стабы: в роке их меньше — место занято гитарой
     if (busy) {
       const hits = b % 2 === 1 ? [0, 3, 6] : sec === 'B' ? [0, 6, 12] : [];
       for (const s of hits)
         for (const k of [0, 2, 4])
-          add(base + s, 'brass', 'action', degree(t.root - 12, mode, chord + k), 2, 0.7);
+          add(base + s, 'brass', 'action', degree(t.root - 12, mode, chord + k), 2, broken ? 0.7 : 0.45);
     }
     // барабаны
     if (busy && lastBar) {
@@ -1111,13 +1170,19 @@ export function buildSong(id: string, pass = 0): Song | null {
       }
       return;
     }
-    const kicks = busy ? [0, 2, 3, 8, 10, 11] : [0, 8, 10];
-    for (const s of kicks) add(base + s, 'kick', 'action', 0, 1, s % 4 === 0 ? 0.8 : 0.55);
+    // рок-установка: бочка под рифф, малый на вторую и четвёртую, хэт восьмыми, раз в четыре такта — сбивка томами
+    const fill = !lastBar && b % 4 === 3;
+    const kicks = busy ? [0, 2, 3, 6, 8, 10, 11] : [0, 6, 8, 10];
+    for (const s of kicks) if (!(fill && s >= 12)) add(base + s, 'kick', 'action', 0, 1, s % 4 === 0 ? 0.95 : 0.65);
     for (const s of [4, 12]) {
-      add(base + s, 'snare', 'action', 0, 1, 0.85);
-      if (sec === 'B') add(base + s, 'clap', 'action', 0, 1, 0.6);
+      if (fill && s === 12) continue;
+      add(base + s, 'snare', 'action', 0, 1, 1);
+      if (sec === 'B') add(base + s, 'clap', 'action', 0, 1, 0.5);
     }
-    for (let s = 0; s < 16; s += busy ? 1 : 2) add(base + s, 'hat', 'action', 0, 1, s % 2 === 0 ? 0.4 : 0.22);
+    // тихий «призрак» малого перед сильной долей
+    if (busy && b % 2 === 0) add(base + 15, 'snare', 'action', 0, 1, 0.3);
+    if (fill) for (let s = 12; s < 16; s++) add(base + s, 'tom', 'action', 0, 1, 0.5 + (s - 12) * 0.1);
+    for (let s = 0; s < (fill ? 12 : 16); s += busy ? 1 : 2) add(base + s, 'hat', 'action', 0, 1, s % 4 === 2 ? 0.5 : s % 2 === 0 ? 0.36 : 0.2);
   };
 
   for (const sec of form) {
@@ -1144,7 +1209,7 @@ export function buildSong(id: string, pass = 0): Song | null {
 
       // пэд: трезвучие, в спокойных треках с септимой
       if (t.pad) {
-        const v = (0.35 + 0.25 * energy) * (drive ? 0.6 : 1);
+        const v = (0.35 + 0.25 * energy) * (drive ? (rock ? 0.35 : 0.6) : 1);
         for (const k of [0, 2, 4]) add(base, 'pad', 'calm', degree(t.root - 12, mode, chord + k), 16, v);
         if (!t.lead && t.bpm < 100)
           add(base, 'pad', 'calm', degree(t.root - 12, mode, chord + 6), 16, v * 0.5);
@@ -1174,7 +1239,7 @@ export function buildSong(id: string, pass = 0): Song | null {
             'calm',
             degree(reg, mode, chord + k),
             s % 4 === 0 ? 3 : 1,
-            (s % 4 === 0 ? 0.44 : 0.3) + r() * 0.1,
+            ((s % 4 === 0 ? 0.44 : 0.3) + r() * 0.1) * (rock ? 0.6 : 1),
           );
         }
         // «дробь» рубаба на последней доле
@@ -1183,7 +1248,7 @@ export function buildSong(id: string, pass = 0): Song | null {
             add(base + 12 + k, 'rubab', 'calm', degree(reg + 12, mode, chord + 4 - k), 1, 0.35);
       }
       // неоновое арпеджио
-      if (t.arp && sec !== 'b') {
+      if (t.arp && sec !== 'b' && !rock) {
         for (let s = 0; s < 16; s += 2) {
           if (sec === 'i' && s >= 8) break;
           const k = [0, 2, 4, 7][(s / 2) % 4]!;
@@ -1235,7 +1300,7 @@ export function buildSong(id: string, pass = 0): Song | null {
           if (b === 0) add(base, 'jingle', 'action', 0, 1, 0.35);
         } else if (sec !== 'i' || (t.lead && b >= 2)) {
           const u = t.usul ?? 'D..tD.t.D..tD.t.';
-          const soft = (sec === 'A' || sec === 'i' ? 0.75 : 1) * (drive ? 0.7 : 1);
+          const soft = (sec === 'A' || sec === 'i' ? 0.75 : 1) * (drive ? (rock ? 0.5 : 0.7) : 1);
           for (let s = 0; s < 16; s++) {
             if (busy && lastBar && s >= 12) {
               add(base + s, 'tak', 'action', 0, 1, 0.45 + (s - 12) * 0.1);
@@ -1276,7 +1341,7 @@ export function buildSong(id: string, pass = 0): Song | null {
       // мелодия
       if (sec === 'A' || busy) {
         const inBar = theme.filter((n) => n.s >= (b % 8) * 16 && n.s < (b % 8) * 16 + 16);
-        const mInst: Voice = second && sec === 'A' ? t.counter! : t.melody;
+        const mInst: Voice = second && sec === 'A' ? t.counter! : melody;
         for (const n of inBar) {
           const at = base + n.s - (b % 8) * 16;
           const midi = degree(t.root + voiceOct(mInst, t.root), mode, n.d);
@@ -1291,8 +1356,9 @@ export function buildSong(id: string, pass = 0): Song | null {
               !PLUCKS.has(mInst) && busy && n.len >= 2 && r() < 0.35
                 ? degree(t.root + voiceOct(mInst, t.root), mode, n.d + (n.d >= 10 ? -1 : 1))
                 : undefined;
-            add(at, mInst, melLayer, midi, n.len, mInst === t.melody ? vel : vel * 0.9, grace);
-            if (drive && busy) add(at, t.melody, melLayer, midi - 12, n.len, vel * 0.55);
+            add(at, mInst, melLayer, midi, n.len, mInst === melody ? vel : vel * 0.9, grace);
+            // у синтезатора — октавное удвоение; соло-гитаре оно не нужно: перегруз и так плотный
+            if (drive && busy && !rock) add(at, melody, melLayer, midi - 12, n.len, vel * 0.55);
           }
         }
       }

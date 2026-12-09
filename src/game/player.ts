@@ -60,6 +60,8 @@ export class Player {
   jumpHeld = false;
   dashAvail = true;
   doubleAvail = true;
+  /** Облик «Звёздный»: ещё один прыжок в воздухе (после двойного, если он есть). */
+  starAvail = true;
   dashT = 0;
   dashCd = 0;
   dashDir = 1;
@@ -188,6 +190,7 @@ export class Player {
       this.coyote = MOVE.coyoteFrames;
       this.dashAvail = true;
       this.doubleAvail = true;
+      this.starAvail = true;
       if (!this.wasGround) {
         const hard = this.fallPeak > 4.5;
         h.event(hard ? 'hardland' : 'land', this.cx, this.bottom);
@@ -403,6 +406,7 @@ export class Player {
         this.wallGrace = 0;
         this.wallStick = 0;
         this.doubleAvail = true;
+        this.starAvail = true;
         this.jumpBuf = 0;
         this.jumpHeld = true;
         this.squashX = 0.8;
@@ -411,6 +415,14 @@ export class Player {
       } else if (h.has('double') && this.doubleAvail) {
         b.vy = -MOVE.doubleJumpVel * leap;
         this.doubleAvail = false;
+        this.jumpBuf = 0;
+        this.jumpHeld = true;
+        this.squashX = 0.75;
+        this.squashY = 1.3;
+        h.event('djump', this.cx, this.bottom);
+      } else if (this.starAvail && h.perk?.('starjump')) {
+        b.vy = -MOVE.doubleJumpVel * leap;
+        this.starAvail = false;
         this.jumpBuf = 0;
         this.jumpHeld = true;
         this.squashX = 0.75;
@@ -600,6 +612,7 @@ export class Player {
       b.vy = -MOVE.hookPop;
       this.dashAvail = true;
       this.doubleAvail = true;
+      this.starAvail = true;
       this.jumpHeld = false;
       this.hookUsed.push({ x: t.x, y: t.y });
       this.hookLastT = MOVE.hookSkip;
@@ -646,6 +659,7 @@ export class Player {
     if (cur !== 0) b.vx += cur * 0.05;
     this.dashAvail = true;
     this.doubleAvail = true;
+    this.starAvail = true;
     const px = this.pullX;
     const py = this.pullY;
     this.pullX = this.pullY = 0;
@@ -672,6 +686,7 @@ export class Player {
     this.body.vy = -MOVE.pogoVel;
     this.dashAvail = true;
     this.doubleAvail = true;
+    this.starAvail = true;
     this.jumpHeld = false;
     this.state = 'normal';
   }

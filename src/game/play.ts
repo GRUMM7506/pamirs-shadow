@@ -584,7 +584,6 @@ export class Play implements Scene, PlayerHost {
     this.hurtFx = 40;
     this.shake(5, 16);
     sound.sfx('hurt');
-    sound.sfx('shatter', 0.8, 0.6);
     if (this.game.settings.vibrate && typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(60);
     this.parts.burst(p.cx, p.cy, 14, '#ff3d6b', 2.5, this.rng, 24, 0.08);
     // осколки тени: тёмные клинья разлетаются в стороны

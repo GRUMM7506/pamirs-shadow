@@ -72,3 +72,11 @@ export function formatTime(frames: number): string {
   const ss = String(s).padStart(2, '0');
   return h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}`;
 }
+
+/**
+ * «Полное небо»: открыты все достижения, кроме него самого и тех, что лежат за скрытыми стражами, —
+ * иначе награда за «всё» указывала бы на то, о чём игра молчит.
+ */
+export function fullSky(all: readonly string[], have: ReadonlySet<string>): boolean {
+  return all.every((id) => id === 'allstars' || (HIDDEN_BOSSES as readonly string[]).includes(id) || have.has(id));
+}

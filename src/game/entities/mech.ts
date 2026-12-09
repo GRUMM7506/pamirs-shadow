@@ -272,6 +272,7 @@ export class Lamp extends Entity {
       // флаг «открыто» — когда зажжено нужное число светильников
       if ((p.save.flags[this.flag] ?? 0) >= this.need) p.save.flags[this.flag + ':open'] = 1;
       sound.sfx('lamp');
+      sound.sfx('ignite', 1, 0.8);
       p.parts.burst(this.cx, this.cy, 20, '#ffd46b', 2.5, p.rng, 30, 0, 1, PK.GLOW);
       p.shake(1.5, 10);
     }

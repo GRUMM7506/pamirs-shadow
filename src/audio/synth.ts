@@ -332,7 +332,8 @@ export function drum(kind: DrumKind, sr: number): Float32Array {
       for (let i = 0; i < o.length; i++) {
         const t = i / sr;
         ph += (45 + 120 * Math.exp(-t * 40)) / sr;
-        o[i] = Math.sin(ph * Math.PI * 2) * Math.exp(-t * 10);
+        // щелчок колотушки в первые миллисекунды — бочку слышно и сквозь гитару
+        o[i] = Math.sin(ph * Math.PI * 2) * Math.exp(-t * 10) + rnd() * 0.25 * Math.exp(-t * 320);
       }
       return o;
     }
@@ -341,8 +342,8 @@ export function drum(kind: DrumKind, sr: number): Float32Array {
       let ph = 0;
       for (let i = 0; i < o.length; i++) {
         const t = i / sr;
-        ph += 190 / sr;
-        o[i] = (rnd() * 0.6 * Math.exp(-t * 18) + Math.sin(ph * Math.PI * 2) * 0.4 * Math.exp(-t * 30)) * 0.9;
+        ph += (175 + 60 * Math.exp(-t * 60)) / sr;
+        o[i] = (rnd() * 0.6 * Math.exp(-t * 16) + Math.sin(ph * Math.PI * 2) * 0.55 * Math.exp(-t * 26)) * 0.9;
       }
       return o;
     }

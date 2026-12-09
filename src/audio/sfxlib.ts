@@ -308,10 +308,10 @@ interface SurfaceSpec {
 
 const SURF: Record<Surface, SurfaceSpec> = {
   brick: {
-    scuff: 1500,
-    scuffQ: 1.2,
-    grains: 3,
-    grainFc: [2500, 5000],
+    scuff: 950,
+    scuffQ: 0.9,
+    grains: 1,
+    grainFc: [1400, 2600],
     thump: 120,
     ring: 0,
     color: 'white',
@@ -414,7 +414,7 @@ function footContact(out: Float32Array, g: Gen, at: number, w: number): void {
       gain: w,
     });
   if (s.wet)
-    addNoise(out, g, { at: at + 0.004, dur: 0.07, tau: 0.02, fc: 5200, type: 'hp', q: 0.7, gain: 0.12 * w });
+    addNoise(out, g, { at: at + 0.004, dur: 0.07, tau: 0.02, fc: [2600, 1500], q: 0.8, gain: 0.1 * w });
 }
 
 // ───────────── рецепты ─────────────
@@ -506,7 +506,7 @@ export const RECIPES: Record<string, Recipe> = {
     make(g) {
       const o = mk(g, 0.75);
       // взмах «крыльев» света: два порыва воздуха и россыпь звона
-      whoosh(o, g, 0, 0.26, [700, 3800, 1800], 0.7, 1.4);
+      whoosh(o, g, 0, 0.26, [500, 2200, 1100], 0.7, 1.4);
       addNoise(o, g, {
         at: 0.02,
         dur: 0.2,
@@ -518,19 +518,19 @@ export const RECIPES: Record<string, Recipe> = {
         gain: 0.35,
         am: [22, 0.7],
       });
-      const base = [1318, 1568, 1976, 2637];
+      const base = [659, 784, 988, 1318];
       const shift = rnd(g, 0.97, 1.03);
       base.forEach((f, i) =>
-        addModal(o, g, { at: 0.03 + i * 0.035, f0: f * shift, modes: GLASS, gain: 0.08 * (1 - i * 0.12) }),
+        addModal(o, g, { at: 0.03 + i * 0.035, f0: f * shift, modes: GLASS, gain: 0.06 * (1 - i * 0.12) }),
       );
       addGrains(o, g, {
         at: 0.05,
         dur: 0.35,
-        count: 14,
-        fc: [5000, 10000],
-        q: 6,
+        count: 10,
+        fc: [2600, 5200],
+        q: 4,
         tau: [0.002, 0.008],
-        gain: 0.12,
+        gain: 0.07,
         fall: 0.2,
       });
       return o;
@@ -569,12 +569,12 @@ export const RECIPES: Record<string, Recipe> = {
         dur: 0.13,
         att: 0.03,
         tau: 0.06,
-        fc: s.scuff * 1.3,
+        fc: s.scuff * 0.9,
         q: 0.8,
         color: s.color,
         gain: 0.4,
       });
-      addGrains(o, g, { dur: 0.1, count: 6, fc: s.grainFc, q: 3, tau: [0.001, 0.004], gain: 0.2 });
+      addGrains(o, g, { dur: 0.1, count: 4, fc: s.grainFc, q: 3, tau: [0.001, 0.004], gain: 0.12 });
       return o;
     },
   },
@@ -640,10 +640,9 @@ export const RECIPES: Record<string, Recipe> = {
         dur: 0.4,
         att: 0.02,
         tau: 0.12,
-        fc: [4500, 2500],
-        type: 'hp',
+        fc: [2600, 1300],
         q: 0.7,
-        gain: 0.35,
+        gain: 0.4,
       });
       const bubbles = 6 + Math.floor(g.r() * 6);
       for (let i = 0; i < bubbles; i++) {
@@ -669,18 +668,11 @@ export const RECIPES: Record<string, Recipe> = {
     trim: 1.05,
     make(g) {
       const o = mk(g, 0.26);
-      // поющий клинок: узкая полоса едет вверх и вниз, под ней широкий шорох
-      const top = rnd(g, 3000, 3900);
-      addNoise(o, g, { dur: 0.2, att: 0.05, tau: 0.045, fc: [1400, top, 1100], q: 6, gain: 0.9 });
-      whoosh(o, g, 0, 0.18, [1500, 3200, 900], 0.45, 0.8);
-      addModal(o, g, {
-        f0: rnd(g, 3900, 4600),
-        modes: [
-          [1, 1, 0.04],
-          [1.5, 0.4, 0.03],
-        ],
-        gain: 0.035,
-      });
+      // взмах: широкая полоса воздуха едет вверх и вниз — шорох, а не свист
+      const top = rnd(g, 1700, 2200);
+      addNoise(o, g, { dur: 0.2, att: 0.05, tau: 0.045, fc: [800, top, 650], q: 2.2, gain: 0.9 });
+      whoosh(o, g, 0, 0.18, [700, 1700, 500], 0.5, 0.8);
+      addTone(o, g, { dur: 0.12, att: 0.01, tau: 0.04, f0: 190, f1: 110, glide: 0.4, gain: 0.25 });
       return o;
     },
   },
@@ -688,9 +680,10 @@ export const RECIPES: Record<string, Recipe> = {
     variants: 4,
     make(g) {
       const o = mk(g, 0.3);
-      addNoise(o, g, { dur: 0.13, att: 0.008, tau: 0.035, fc: [4800, 1500], q: 4, gain: 1 });
-      whoosh(o, g, 0, 0.12, [3000, 900], 0.4, 0.9);
-      addModal(o, g, { at: 0.02, f0: rnd(g, 2900, 3300), modes: METAL, gain: 0.07 });
+      addNoise(o, g, { dur: 0.13, att: 0.008, tau: 0.035, fc: [2400, 800], q: 2, gain: 1 });
+      whoosh(o, g, 0, 0.12, [1700, 550], 0.5, 0.9);
+      addTone(o, g, { dur: 0.14, att: 0.005, tau: 0.045, f0: 240, f1: 120, glide: 0.35, gain: 0.3 });
+      addModal(o, g, { at: 0.02, f0: rnd(g, 1300, 1500), modes: METAL, gain: 0.04 });
       return o;
     },
   },
@@ -772,10 +765,11 @@ export const RECIPES: Record<string, Recipe> = {
     variants: 4,
     make(g) {
       const o = mk(g, 0.9);
-      addClick(o, g, 0, 1, 5000);
-      addModal(o, g, { f0: rnd(g, 1350, 1650), modes: METAL, gain: 0.35 });
-      addModal(o, g, { at: 0.004, f0: rnd(g, 2600, 3000), modes: BELL, gain: 0.12 });
-      addNoise(o, g, { dur: 0.08, tau: 0.015, fc: 3500, q: 1, gain: 0.5 });
+      addClick(o, g, 0, 1, 2800);
+      addModal(o, g, { f0: rnd(g, 820, 980), modes: METAL, gain: 0.35 });
+      addModal(o, g, { at: 0.004, f0: rnd(g, 1500, 1750), modes: BELL, gain: 0.07 });
+      addNoise(o, g, { dur: 0.08, tau: 0.015, fc: 1900, q: 1, gain: 0.5 });
+      addTone(o, g, { dur: 0.1, tau: 0.03, f0: 210, f1: 120, glide: 0.3, gain: 0.3 });
       return o;
     },
   },
@@ -783,8 +777,8 @@ export const RECIPES: Record<string, Recipe> = {
     variants: 5,
     make(g) {
       const o = mk(g, 0.5);
-      addClick(o, g, 0, 0.6, 5000);
-      addModal(o, g, { f0: rnd(g, 1800, 2400), modes: METAL, gain: 0.22 });
+      addClick(o, g, 0, 0.6, 2800);
+      addModal(o, g, { f0: rnd(g, 1000, 1300), modes: METAL, gain: 0.2 });
       return o;
     },
   },
@@ -810,9 +804,9 @@ export const RECIPES: Record<string, Recipe> = {
     variants: 2,
     make(g) {
       const o = mk(g, 0.9);
-      addClick(o, g, 0, 0.4, 6000);
-      [1175, 1760, 2349].forEach((f, i) => addModal(o, g, { at: i * 0.03, f0: f, modes: BELL, gain: 0.1 }));
-      addGrains(o, g, { dur: 0.3, count: 10, fc: [6000, 11000], q: 6, tau: [0.002, 0.006], gain: 0.1 });
+      addClick(o, g, 0, 0.4, 3000);
+      [587, 880, 1175].forEach((f, i) => addModal(o, g, { at: i * 0.03, f0: f, modes: BELL, gain: 0.1 }));
+      addGrains(o, g, { dur: 0.3, count: 8, fc: [2800, 5500], q: 5, tau: [0.002, 0.006], gain: 0.06 });
       return o;
     },
   },
@@ -820,12 +814,14 @@ export const RECIPES: Record<string, Recipe> = {
     variants: 3,
     make(g) {
       const o = mk(g, 0.7);
-      whoosh(o, g, 0, 0.3, [800, 3500], 0.5, 1.5);
+      // луч лампы: выдох пламени, под ним — тёплый тон
+      whoosh(o, g, 0, 0.3, [500, 2000], 0.6, 1.5);
+      addNoise(o, g, { dur: 0.45, att: 0.03, tau: 0.13, fc: [350, 1100, 300], type: 'lp', color: 'pink', gain: 0.55, am: [31, 0.35] });
       for (const [f, d] of [
-        [880, -0.004],
-        [880, 0.004],
-        [1320, 0],
-        [1760, 0.003],
+        [440, -0.004],
+        [440, 0.004],
+        [660, 0],
+        [880, 0.003],
       ] as const)
         addTone(o, g, {
           at: 0.02,
@@ -835,15 +831,15 @@ export const RECIPES: Record<string, Recipe> = {
           f0: f * (1 + d) * 0.7,
           f1: f * (1 + d),
           glide: 0.6,
-          gain: 0.1,
+          gain: 0.09,
         });
       addGrains(o, g, {
         at: 0.05,
         dur: 0.4,
-        count: 12,
-        fc: [5000, 10000],
-        q: 6,
-        tau: [0.002, 0.008],
+        count: 9,
+        fc: [1800, 4200],
+        q: 4,
+        tau: [0.001, 0.004],
         gain: 0.1,
         fall: 0.25,
       });
@@ -857,12 +853,15 @@ export const RECIPES: Record<string, Recipe> = {
     trim: 1.1,
     make(g) {
       const o = mk(g, 0.75);
-      // глухой удар по телу, треск и короткий звон в ушах
-      addTone(o, g, { dur: 0.3, tau: 0.09, f0: 160, f1: 52, glide: 0.3, gain: 1 });
-      addClick(o, g, 0, 0.8, 2500);
-      addNoise(o, g, { dur: 0.16, att: 0.001, tau: 0.035, fc: 1900, q: 0.8, gain: 0.8 });
-      addNoise(o, g, { dur: 0.3, tau: 0.08, fc: 400, type: 'lp', color: 'brown', gain: 0.4 });
-      addTone(o, g, { at: 0.03, dur: 0.7, att: 0.02, tau: 0.22, f0: 3150, gain: 0.05 });
+      // удар по телу: глухой толчок, шлепок по куртке и сбитое дыхание — никакого звона
+      addTone(o, g, { dur: 0.32, tau: 0.09, f0: 190, f1: 62, glide: 0.3, gain: 0.32 });
+      addClick(o, g, 0, 0.5, 1200);
+      // шлепок — в середине спектра: динамик телефона низ не отдаёт, а удар должен быть слышен и там
+      addNoise(o, g, { dur: 0.16, att: 0.001, tau: 0.035, fc: [820, 380], q: 0.9, gain: 2.2 });
+      addNoise(o, g, { dur: 0.3, tau: 0.08, fc: 520, type: 'lp', color: 'pink', gain: 0.7 });
+      // выдох: полоса «а-х» съезжает вниз
+      addNoise(o, g, { at: 0.05, dur: 0.3, att: 0.03, tau: 0.09, fc: [900, 520], q: 3.5, color: 'pink', gain: 1.5 });
+      addTone(o, g, { at: 0.04, dur: 0.26, att: 0.02, tau: 0.08, f0: rnd(g, 300, 340), f1: 180, glide: 0.5, wave: 'tri', gain: 0.3 });
       return saturate(o, 1.5);
     },
   },
@@ -979,13 +978,13 @@ export const RECIPES: Record<string, Recipe> = {
     trim: 0.9,
     make(g) {
       const o = mk(g, 0.7);
-      const f = rnd(g, 1850, 2050);
+      const f = rnd(g, 1150, 1280);
       const coin: [number, number, number][] = [
         [1, 1, 0.25],
         [2.31, 0.5, 0.15],
         [3.85, 0.25, 0.08],
       ];
-      addClick(o, g, 0, 0.3, 6000);
+      addClick(o, g, 0, 0.3, 3200);
       addModal(o, g, { f0: f, modes: coin, gain: 0.25 });
       addModal(o, g, { at: 0.06, f0: f * 1.335, modes: coin, gain: 0.3 });
       return o;
@@ -995,16 +994,16 @@ export const RECIPES: Record<string, Recipe> = {
     variants: 3,
     make(g) {
       const o = mk(g, 1);
-      addModal(o, g, { f0: rnd(g, 1280, 1350), modes: GLASS, gain: 0.25 });
-      addModal(o, g, { at: 0.05, f0: rnd(g, 1950, 2000), modes: GLASS, gain: 0.2 });
+      addModal(o, g, { f0: rnd(g, 860, 900), modes: GLASS, gain: 0.25 });
+      addModal(o, g, { at: 0.05, f0: rnd(g, 1290, 1330), modes: GLASS, gain: 0.2 });
       addGrains(o, g, {
         at: 0.04,
         dur: 0.4,
-        count: 10,
-        fc: [6000, 11000],
-        q: 6,
+        count: 8,
+        fc: [2800, 5500],
+        q: 5,
         tau: [0.002, 0.006],
-        gain: 0.1,
+        gain: 0.06,
         fall: 0.2,
       });
       return o;
@@ -1014,8 +1013,8 @@ export const RECIPES: Record<string, Recipe> = {
     variants: 3,
     make(g) {
       const o = mk(g, 1.2);
-      addModal(o, g, { f0: rnd(g, 1520, 1600), modes: GLASS, gain: 0.25 });
-      addModal(o, g, { at: 0.05, f0: rnd(g, 2300, 2400), modes: GLASS, gain: 0.15 });
+      addModal(o, g, { f0: rnd(g, 1010, 1070), modes: GLASS, gain: 0.25 });
+      addModal(o, g, { at: 0.05, f0: rnd(g, 1520, 1600), modes: GLASS, gain: 0.13 });
       return o;
     },
   },
@@ -1204,8 +1203,33 @@ export const RECIPES: Record<string, Recipe> = {
         color: 'pink',
         gain: 0.8,
       });
-      addNoise(o, g, { dur: 0.4, att: 0.03, tau: 0.1, fc: 3500, type: 'hp', q: 0.7, gain: 0.15 });
-      addGrains(o, g, { dur: 0.45, count: 14, fc: [1500, 5000], q: 4, tau: [0.0008, 0.003], gain: 0.4 });
+      addNoise(o, g, { dur: 0.4, att: 0.03, tau: 0.1, fc: 2200, q: 0.7, gain: 0.15 });
+      addGrains(o, g, { dur: 0.45, count: 14, fc: [1100, 3600], q: 4, tau: [0.0008, 0.003], gain: 0.4 });
+      addTone(o, g, { dur: 0.3, att: 0.01, tau: 0.09, f0: 150, f1: 70, glide: 0.4, gain: 0.35 });
+      return o;
+    },
+  },
+  // пламя: рёв огня с трепетом — струи, шары, вспышки
+  flame: {
+    variants: 4,
+    make(g) {
+      const o = mk(g, 0.9);
+      addNoise(o, g, { dur: 0.8, att: 0.05, tau: 0.25, fc: [420, 1500, 380], type: 'lp', q: 0.8, color: 'pink', gain: 1, am: [rnd(g, 17, 27), 0.45] });
+      addNoise(o, g, { dur: 0.6, att: 0.04, tau: 0.16, fc: [900, 2200, 700], q: 0.9, color: 'pink', gain: 0.7, am: [rnd(g, 9, 13), 0.5] });
+      addTone(o, g, { dur: 0.4, att: 0.02, tau: 0.12, f0: 120, f1: 62, glide: 0.5, gain: 0.2 });
+      addGrains(o, g, { at: 0.05, dur: 0.7, count: 10, fc: [1000, 3200], q: 3, tau: [0.0008, 0.003], gain: 0.5 });
+      return o;
+    },
+  },
+  // огонь занялся: хлопок воздуха, язык пламени и первые искры
+  ignite: {
+    variants: 3,
+    make(g) {
+      const o = mk(g, 1.1);
+      addTone(o, g, { dur: 0.25, att: 0.004, tau: 0.07, f0: 140, f1: 58, glide: 0.4, gain: 0.3 });
+      addNoise(o, g, { dur: 0.5, att: 0.01, tau: 0.14, fc: [1600, 420], type: 'lp', color: 'pink', gain: 0.7 });
+      addNoise(o, g, { at: 0.12, dur: 0.9, att: 0.15, tau: 0.3, fc: [700, 1200, 600], type: 'lp', color: 'pink', gain: 0.6, am: [rnd(g, 14, 22), 0.5] });
+      addGrains(o, g, { at: 0.1, dur: 0.9, count: 12, fc: [1000, 3400], q: 3, tau: [0.0008, 0.003], gain: 0.6, fall: 0.3 });
       return o;
     },
   },
@@ -1299,8 +1323,9 @@ export const RECIPES: Record<string, Recipe> = {
         color: 'pink',
         gain: 0.6,
       });
-      addModal(o, g, { at: 0.08, f0: 1800, modes: GLASS, gain: 0.15 });
-      addModal(o, g, { at: 0.12, f0: 2700, modes: GLASS, gain: 0.08 });
+      addModal(o, g, { at: 0.08, f0: 990, modes: GLASS, gain: 0.12 });
+      addModal(o, g, { at: 0.12, f0: 1480, modes: GLASS, gain: 0.06 });
+      addGrains(o, g, { at: 0.1, dur: 0.6, count: 9, fc: [1200, 3200], q: 3, tau: [0.0008, 0.003], gain: 0.25 });
       return o;
     },
   },
@@ -1404,7 +1429,8 @@ export const RECIPES: Record<string, Recipe> = {
     variants: 4,
     make(g) {
       const o = mk(g, 0.4);
-      addGrains(o, g, { dur: 0.35, count: 6, fc: [1500, 6000], q: 3, tau: [0.0006, 0.002], gain: 0.6 });
+      addGrains(o, g, { dur: 0.35, count: 6, fc: [900, 3200], q: 3, tau: [0.0008, 0.003], gain: 0.6 });
+      addNoise(o, g, { dur: 0.3, att: 0.05, tau: 0.1, fc: 500, type: 'lp', color: 'pink', gain: 0.05 });
       return o;
     },
   },
@@ -1432,8 +1458,8 @@ export const RECIPES: Record<string, Recipe> = {
     trim: 0.9,
     make(g) {
       const o = mk(g, 0.18);
-      addModal(o, g, { f0: rnd(g, 1150, 1250), modes: WOOD, gain: 0.5 });
-      addClick(o, g, 0, 0.15, 5000);
+      addModal(o, g, { f0: rnd(g, 620, 680), modes: WOOD, gain: 0.5 });
+      addClick(o, g, 0, 0.12, 2600);
       return o;
     },
   },
@@ -1442,7 +1468,7 @@ export const RECIPES: Record<string, Recipe> = {
     trim: 0.9,
     make(g) {
       const o = mk(g, 0.12);
-      addModal(o, g, { f0: rnd(g, 1750, 1850), modes: WOOD, gain: 0.4 });
+      addModal(o, g, { f0: rnd(g, 820, 880), modes: WOOD, gain: 0.4 });
       return o;
     },
   },
@@ -1450,9 +1476,9 @@ export const RECIPES: Record<string, Recipe> = {
     variants: 2,
     make(g) {
       const o = mk(g, 0.4);
-      addModal(o, g, { f0: 1100, modes: WOOD, gain: 0.4 });
-      addModal(o, g, { at: 0.06, f0: 1650, modes: METAL, gain: 0.08 });
-      whoosh(o, g, 0, 0.12, [1200, 3000], 0.2);
+      addModal(o, g, { f0: 660, modes: WOOD, gain: 0.4 });
+      addModal(o, g, { at: 0.06, f0: 990, modes: METAL, gain: 0.07 });
+      whoosh(o, g, 0, 0.12, [800, 1900], 0.2);
       return o;
     },
   },

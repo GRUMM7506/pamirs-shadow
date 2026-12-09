@@ -92,13 +92,32 @@ describe('аудио', () => {
     const onsets = (id: string): number[] => {
       const s = buildSong(id)!;
       const mel = s.events.filter(
-        (e) => e.inst === (id === 'final' ? 'lead' : TRACKS[id]!.melody) && e.layer !== 'action',
+        (e) => e.inst === (id === 'final' ? 'solo' : TRACKS[id]!.melody) && e.layer !== 'action',
       );
       const first = mel[0]!.step;
       return mel.filter((e) => e.step - first < 32).map((e) => e.step - first);
     };
     expect(onsets('final')).toEqual(onsets('title'));
     expect(onsets('ending')).toEqual(onsets('title'));
+  });
+  it('у стражей рок: тему ведёт соло-гитара, рифф квинтаккордами, сбивки томами; у разных стражей риффы разные', () => {
+    const rockers = Object.keys(TRACKS).filter((k) => TRACKS[k]!.lead && TRACKS[k]!.beat !== 'broken');
+    expect(rockers.length).toBeGreaterThan(8);
+    const riffOf = (id: string): string =>
+      buildSong(id)!
+        .events.filter((e) => e.inst === 'riff' && e.step < 32)
+        .map((e) => e.step)
+        .join(',');
+    for (const id of rockers) {
+      const s = buildSong(id)!;
+      const has = (i: string): boolean => s.events.some((e) => e.inst === i);
+      for (const i of ['solo', 'riff', 'bass', 'kick', 'snare', 'hat', 'tom']) expect(has(i), `${id} ${i}`).toBe(true);
+      // синтезаторного лида в роке нет
+      expect(has('lead'), id).toBe(false);
+      // гитара не забирается в писк
+      for (const e of s.events) if (e.inst === 'solo') expect(e.midi, id).toBeLessThanOrEqual(79);
+    }
+    expect(new Set(rockers.map(riffOf)).size).toBeGreaterThanOrEqual(3);
   });
   it('у стражей драйв: рифф, брасс, рок-барабаны и нарастание перед частями', () => {
     for (const id of Object.keys(TRACKS).filter((k) => TRACKS[k]!.lead)) {

@@ -275,6 +275,8 @@ export function installDev(game: Game): DevApi {
         void import('./ui/bossrush').then((m) => m.startBossRush(game, { foe, diff: diff as Difficulty, hp: Number(hp), amulets: am ? am.split('+') : [] }));
       } else if (kind === 'skins') {
         void import('./ui/skins').then((m) => game.setScene(new m.SkinsScene(game)));
+      } else if (kind === 'tape') {
+        void import('./ui/tape').then((m) => game.setScene(new m.TapeScene(game)));
       } else if (!p) return;
       else if (kind === 'shop') void import('./ui/shop').then((m) => (p.modal = new m.ShopModal(arg ?? 'city')));
       else if (kind === 'fresco')

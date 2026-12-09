@@ -721,7 +721,7 @@ export function heroTint(): Tint | null {
 }
 
 // ── облики ──
-export type SkinId = 'courier' | 'gold' | 'lamb' | 'hoodie' | 'postman';
+export type SkinId = 'courier' | 'gold' | 'lamb' | 'hoodie' | 'postman' | 'star';
 
 interface SkinLook {
   ramp?: Record<number, [string, string, string]>;
@@ -787,6 +787,26 @@ const LOOKS: Record<Exclude<SkinId, 'courier'>, SkinLook> = {
     head: { k: '#14141b', j: '#07070b', K: '#2a2c36', v: '', h: '#0d0d11', H: '#1c1d25' },
     bag: { rows: ['bbbbbb', 'llllll', 'bbbbbb', 'bbbbbb', 'bbbbbb', 'bbLbbb', 'bbbbbb'], lying: ['bbbbbbb', 'blbbbbb', 'blbbbLb', 'blbbbbb', 'bbbbbbb', 'bbbbbbb'], pal: { b: BAG, l: '#2a2c36', L: '#ff2d4a' } },
     tint: ['#ff2d4a', '#3a3c48'],
+  },
+  // звёздный: куртка из ночного неба, на коробе созвездие, подошвы и шарф светятся
+  star: {
+    ramp: {
+      [HAIR]: ['#141a44', '#26307a', '#5a6ad0'],
+      [JACKET]: ['#0c1030', '#1a2260', '#3a48a8'],
+      [SLEEVE]: ['#101640', '#222c78', '#4a5ac0'],
+      [PANTS]: ['#080a20', '#121840', '#262e6c'],
+      [SHOE]: ['#8a9cff', '#e8f0ff', '#ffffff'],
+      [BAG]: ['#0c1030', '#1a2260', '#3a48a8'],
+      [STRAP]: ['#5a6ad0', '#aebcff', '#ffffff'],
+    },
+    c: { cuff: '#fff6b0', sole: '#fff6b0', soleFar: '#8a9cff', strapLine: '#aebcff', scarf: '#fff6b0', scarfD: '#e2a82a', scarfL: '#ffffff', stripe: '#fff6b0' },
+    head: { k: '#1a2260', j: '#0c1030', K: '#fff6b0', v: '#0c1030' },
+    bag: {
+      rows: ['bbbbbb', 'bSbbbb', 'bbbbsb', 'bbSbbb', 'bbbbbb', 'bsbbSb', 'bbbbbb'],
+      lying: ['bbbbbbb', 'bSbbbsb', 'bbbSbbb', 'bsbbbSb', 'bbbbbbb', 'bbbbbbb'],
+      pal: { b: BAG, S: '#fff6b0', s: '#aebcff' },
+    },
+    tint: ['#fff6b0', '#8a9cff'],
   },
   // почтальон: синяя форма с золотым кантом, фуражка с кокардой, кожаная сумка с письмом
   postman: {

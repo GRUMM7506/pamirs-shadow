@@ -11,7 +11,23 @@ export interface SoundApi {
   env(zone: string, material: string, indoor: boolean): void;
   /** Голова под водой: всё глуше. */
   underwater(on: boolean): void;
+  /**
+   * Своя кассета: файл игрока (url — ссылка на него в памяти браузера), вместо какой записи играть
+   * (null — только в магнитофоне) и «без голоса». null — кассеты нет. Имя записи '@tape' играет саму кассету.
+   */
+  tape(t: OwnTape | null): void;
 }
+
+export interface OwnTape {
+  url: string;
+  as: string | null;
+  novoice: boolean;
+}
+
+/** Имя записи «своя кассета» для sound.music. */
+export const TAPE = '@tape';
+/** Записи-продолжения: для своей кассеты это тот же бой, что и запись справа. */
+export const TAPE_SAME: Readonly<Record<string, string>> = { boss11: 'boss10' };
 
 const noop: SoundApi = {
   unlock() {},
@@ -22,6 +38,7 @@ const noop: SoundApi = {
   voice() {},
   env() {},
   underwater() {},
+  tape() {},
 };
 
 export let sound: SoundApi = noop;

@@ -154,6 +154,8 @@ export abstract class Enemy extends Entity {
       p.parts.spawn(this.cx + p.rng.range(-4, 4), this.cy + p.rng.range(-4, 4), dx / life, dy / life - 0.6, life, '#ffd46b', i % 2 ? 2 : 1, 0.03, PK.GLOW, 1);
     }
     sound.sfx('kill');
+    // огненные гаснут с выдохом пламени
+    if (this.mobLook && MOB_FX[this.mobLook]?.stuff === 'fire') sound.sfx('flame', 1.2, 0.5);
   }
 
   /** Движение с коллизиями (по пикселю). Возвращает [ударился по X, по Y]. */

@@ -7,7 +7,7 @@ import type { Game, Scene } from '../game/game';
 import type { Play } from '../game/play';
 import { storage, STORE, type SaveData } from '../game/save';
 import { AMULETS } from '../game/amulets';
-import { completion, roomsSeen, secretsFound } from '../game/completion';
+import { completion, fullSky, roomsSeen, secretsFound } from '../game/completion';
 import { FRESCO_IDS, LAMB_IDS, NPCS } from '../game/lore';
 import { questsDone } from '../game/quests';
 import { skinOfAchievement, SKINS } from '../game/skins';
@@ -62,7 +62,12 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'edge', name: 'Дальше — поля карты', desc: 'Найти край света.', check: (s) => s.flags['q:edge'] === 2, hidden: true },
   { id: 'errands', name: 'Безотказный', desc: 'Выполнить все поручения.', check: (s) => questsDone(s)[0] >= questsDone(s)[1] },
   { id: 'ngplus', name: 'Ещё круг', desc: 'Начать Новую игру+.', check: (s) => s.ngPlus > 0 },
+  { id: 'allstars', name: 'Полное небо', desc: 'Получить все остальные достижения.', check: () => allOthers() },
 ];
+
+function allOthers(): boolean {
+  return fullSky(ACHIEVEMENTS.map((a) => a.id), unlockedSet());
+}
 
 const KEY = STORE.ach;
 

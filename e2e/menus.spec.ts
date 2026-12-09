@@ -93,7 +93,7 @@ test('телефон: меню нажимаются пальцем, кнопки
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('settings');
   await tap(466, 14); // ‹ назад
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('main');
-  await tap(240, 125); // Играть
+  await tap(240, (await page.evaluate("(() => { const t = window.__game.scene; return t.mainY(t.mainItems().indexOf('Играть')) + 5; })()")) as number); // Играть — где бы ни стояла
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('slots');
   await tap(240, 110); // слот 2
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('slot');
@@ -117,4 +117,33 @@ test('телефон: меню нажимаются пальцем, кнопки
   await expect.poll(() => g((w) => w.__game.scene.modal ?? null)).toBe(null);
   expect(errors).toEqual([]);
   await ctx.close();
+});
+
+test('магнитофон: открывается из меню, играет запись, у новичка лишнего в списке нет', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev);
+  await page.evaluate(() => (window as unknown as { __dev: { open(w: string): void } }).__dev.open('title'));
+  await page.waitForTimeout(400);
+  await page.evaluate("__game.scene.mainPick('Магнитофон')");
+  await expect.poll(() => scene(page)).toBe('TapeScene');
+  await page.waitForTimeout(500); // первые кадры магнитофон нажатий не берёт
+  // новая игра: только заставка и чайхана, о прочем магнитофон молчит
+  expect(await page.evaluate('__game.scene.list.map((c) => c.id)')).toEqual(['title', 'chay']);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate('__game.scene.now')).toBe('chay');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate('__game.scene.now')).toBe(null);
+  // своя кассета: окно открывается и закрывается, без файла слушать нечего
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate('__game.scene.own')).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate('__game.scene.own')).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => scene(page), { timeout: 5000 }).toBe('Title');
+  expect(errors).toEqual([]);
 });

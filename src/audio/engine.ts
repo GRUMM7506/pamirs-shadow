@@ -1,5 +1,5 @@
 /** WebAudio-реализация звука: SFX из буферов, трекер-секвенсор с упреждающим планированием, слои по интенсивности. */
-import type { SoundApi } from './sound';
+import { TAPE, TAPE_SAME, type OwnTape, type SoundApi } from './sound';
 import { renderSfx, SFX } from './synth';
 import { buildSong, musicianBar, type Layer, type NoteEv, type Song } from './music';
 import { makeImpulse, makeInsert, PAN, Voices } from './voices';
@@ -56,12 +56,21 @@ export class WebAudioSound implements SoundApi {
   analyser: AnalyserNode | null = null;
   private lastSfx = new Map<string, number>();
   private lastDie = -99;
+  /** Когда последний раз будили уснувший звук (мс). */
+  private lastWake = 0;
   private level = 0;
   private vol = { music: 0.7, sfx: 0.8 };
   /** Дутарист в чайхане: своя шина мимо «стены» (фильтра музыки). */
   private chayBus: GainNode | null = null;
   private chayOut: AudioNode | null = null;
   private chay = { end: 0, bar: 0, chord: 0 };
+  /** Своя кассета игрока: что вставлено и собранная под неё цепочка. */
+  private own: OwnTape | null = null;
+  private deck: { url: string; novoice: boolean; el: HTMLAudioElement; src: MediaElementAudioSourceNode; out: GainNode } | null = null;
+  /** Имя записи, вместо которой сейчас играет кассета (или '@tape'). */
+  private tapeOn: string | null = null;
+  /** Сообщить игре, что запись зазвучала (магнитофон запоминает услышанное). */
+  onMusic: ((name: string) => void) | null = null;
 
   unlock(): void {
     if (typeof window === 'undefined') return;
@@ -158,7 +167,7 @@ export class WebAudioSound implements SoundApi {
         this.music(w);
       }
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
   }
 
   setVolumes(music: number, sfx: number): void {
@@ -403,11 +412,9 @@ export class WebAudioSound implements SoundApi {
     const k = `v${seed % 5}:${pitch.toFixed(2)}`;
     let b = this.sfxCache.get(k);
     if (!b) {
-      const f = 210 * pitch * (1 + (seed % 5) * 0.07);
-      const data = renderSfx(
-        [{ wave: 'sq', f0: f, f1: f * 0.85, dur: 0.055, vol: 0.18, duty: 0.3, lp: 2600 }],
-        c.sampleRate,
-      );
+      // мягкий слог: треугольник с падающим тоном и срезом — «бу-бу», а не треск
+      const f = 190 * pitch * (1 + (seed % 5) * 0.06);
+      const data = renderSfx([{ wave: 'tri', f0: f * 1.12, f1: f * 0.9, dur: 0.07, vol: 0.2, lp: 1100 }], c.sampleRate);
       b = c.createBuffer(1, data.length, c.sampleRate);
       b.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
       this.sfxCache.set(k, b);
@@ -427,9 +434,16 @@ export class WebAudioSound implements SoundApi {
       this.want = name;
       return;
     }
-    if ((this.playing?.name ?? null) === name) return;
+    if ((this.playing?.name ?? this.tapeOn ?? null) === name) return;
     const c = this.ctx;
     const t = c.currentTime;
+    if (name && name !== TAPE) this.onMusic?.(name);
+    // вторая половина того же боя: своя кассета играет дальше, не с начала
+    if (name && this.tapeOn && this.own?.as && tapeKey(name) === this.own.as && tapeKey(this.tapeOn) === this.own.as) {
+      this.tapeOn = name;
+      return;
+    }
+    if (this.tapeOn) this.stopDeck();
     if (this.playing && !name && this.playing.song.drive && t - this.lastDie > 3) {
       // страж повержен: трек не затухает, а кончается аккордом на сильной доле
       this.cadence(this.playing);
@@ -443,6 +457,8 @@ export class WebAudioSound implements SoundApi {
       this.playing = null;
     }
     if (!name) return;
+    // своя кассета: в магнитофоне или вместо выбранной записи
+    if (this.own && (name === TAPE || this.own.as === tapeKey(name)) && this.startDeck(name)) return;
     const song = buildSong(name);
     if (!song) return;
     const bus = c.createGain();
@@ -478,6 +494,99 @@ export class WebAudioSound implements SoundApi {
     };
     this.applySong(this.playing, t);
     this.applyLevel(true);
+  }
+
+  // ─────────── Своя кассета ───────────
+  tape(t: OwnTape | null): void {
+    const was = this.tapeOn;
+    if (was) this.stopDeck();
+    this.own = t;
+    // играла кассета — продолжаем тем, что теперь положено на её место
+    if (was && this.ctx) this.music(was === TAPE && !t ? null : was);
+  }
+
+  /**
+   * Собрать деку под вставленную кассету. «Без голоса»: голос обычно сведён в середину стерео —
+   * вычитаем правый канал из левого, а низ (бас и бочка тоже в середине) возвращаем отдельно.
+   */
+  private buildDeck(): boolean {
+    const c = this.ctx;
+    const o = this.own;
+    if (!c || !o) return false;
+    if (this.deck && this.deck.url === o.url && this.deck.novoice === o.novoice) return true;
+    this.dropDeck();
+    try {
+      const el = new Audio(o.url);
+      el.loop = true;
+      el.preload = 'auto';
+      const src = c.createMediaElementSource(el);
+      const out = c.createGain();
+      out.gain.value = 0;
+      out.connect(this.musicBus);
+      if (o.novoice && typeof c.createChannelSplitter === 'function') {
+        const sp = c.createChannelSplitter(2);
+        const neg = c.createGain();
+        neg.gain.value = -1;
+        const side = c.createBiquadFilter();
+        side.type = 'highpass';
+        side.frequency.value = 160;
+        src.connect(sp);
+        sp.connect(side, 0);
+        sp.connect(neg, 1);
+        neg.connect(side);
+        const mono = c.createGain();
+        mono.channelCount = 1;
+        mono.channelCountMode = 'explicit';
+        mono.gain.value = 0.9;
+        const low = c.createBiquadFilter();
+        low.type = 'lowpass';
+        low.frequency.value = 160;
+        src.connect(mono).connect(low);
+        side.connect(out);
+        low.connect(out);
+      } else src.connect(out);
+      this.deck = { url: o.url, novoice: o.novoice, el, src, out };
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private dropDeck(): void {
+    const d = this.deck;
+    if (!d) return;
+    d.el.pause();
+    d.src.disconnect();
+    d.out.disconnect();
+    this.deck = null;
+  }
+
+  private startDeck(name: string): boolean {
+    if (!this.buildDeck() || !this.deck || !this.ctx) return false;
+    const d = this.deck;
+    const t = this.ctx.currentTime;
+    d.el.currentTime = 0;
+    void d.el.play().catch(() => undefined);
+    d.out.gain.cancelScheduledValues(t);
+    d.out.gain.setValueAtTime(0, t);
+    d.out.gain.linearRampToValueAtTime(TAPE_LEVEL, t + 0.8);
+    this.tapeOn = name;
+    this.tone.frequency.setTargetAtTime(this.under ? 700 : 18000, t, 0.2);
+    return true;
+  }
+
+  private stopDeck(): void {
+    const d = this.deck;
+    this.tapeOn = null;
+    if (!d || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    d.out.gain.cancelScheduledValues(t);
+    d.out.gain.setValueAtTime(d.out.gain.value, t);
+    d.out.gain.linearRampToValueAtTime(0, t + 0.6);
+    const el = d.el;
+    setTimeout(() => {
+      if (this.tapeOn === null || this.deck?.el !== el) el.pause();
+    }, 700);
   }
 
   /** Финальный аккорд стража: тарелка, большой барабан, медь и хор в мажорной терции. */
@@ -556,7 +665,17 @@ export class WebAudioSound implements SoundApi {
   private schedule(): void {
     const c = this.ctx;
     const p = this.playing;
-    if (!c || !p || c.state !== 'running') return;
+    if (!c) return;
+    // звук усыпили не мы (звонок, другая вкладка со звуком, смена устройства) — будим, пока страница на виду
+    if (c.state !== 'running') {
+      const now = Date.now();
+      if (!document.hidden && now - this.lastWake > 1000) {
+        this.lastWake = now;
+        void c.resume().catch(() => undefined);
+      }
+      return;
+    }
+    if (!p) return;
     // защита после сна вкладки
     if (p.next < c.currentTime - 0.5) p.next = c.currentTime + 0.05;
     while (p.next < c.currentTime + 0.12) {
@@ -569,9 +688,9 @@ export class WebAudioSound implements SoundApi {
           p.song = n;
           this.applySong(p, p.next);
         }
-        // у песен зоны — передышка: звучит только фон, музыка вернётся сама
+        // у песен зоны — короткий вдох между темами (раньше молчала до полуминуты — казалось, что музыка слетела)
         if (!p.song.drive && p.song.next) {
-          p.next += 14 + Math.random() * 16;
+          p.next += SONG_GAP[0] + Math.random() * (SONG_GAP[1] - SONG_GAP[0]);
           continue;
         }
       }
@@ -633,6 +752,14 @@ function humanize(e: NoteEv): NoteEv {
 }
 
 /** Сильные звуки, под которые музыка приседает: глубина, длительность. */
+/** Пауза между темами зоны, с: от и до. */
+export const SONG_GAP: readonly [number, number] = [2.5, 5];
+
+const tapeKey = (name: string): string => TAPE_SAME[name] ?? name;
+
+/** Громкость своей кассеты относительно музыки игры: сведённая запись громче синтезатора. */
+const TAPE_LEVEL = 0.5;
+
 const DUCK: Record<string, [number, number]> = {
   hurt: [0.45, 0.7],
   die: [0.7, 2.2],
