@@ -43,4 +43,12 @@ describe('изнанка', () => {
     const text = said.join('\n').toLowerCase();
     for (const word of ['тигран', 'изнанк']) expect(text).not.toContain(word);
   });
+  it('«Что нового» не намекает: ни места, ни того, кто там, ни его приёмов', () => {
+    const text = NEWS.flatMap((n) => [n.title, ...n.lines])
+      .join('\n')
+      .toLowerCase();
+    // автор: «никаких упоминаний о секретной локации — игрок должен попасть совершенно случайно»
+    const hints = ['карт', 'пещер', 'глубин', 'провал', 'тайн', 'секрет', 'скрыт', 'неспокойн', 'молчит', 'овертайм', 'мяч', 'раунд', 'ничего не скажем', 'найд'];
+    for (const word of hints) expect(text, word).not.toContain(word);
+  });
 });

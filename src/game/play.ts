@@ -31,7 +31,6 @@ import type { Game, Scene } from './game';
 import { Player, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
 import { deleteSlot, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
-import { HIDDEN_ZONES } from './completion';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
 import { drawRoomFade } from '../ui/transition';
@@ -183,8 +182,6 @@ export class Play implements Scene, PlayerHost {
   slowmo = 0;
   /** «Сбой картинки» 0..1 (только рисунок): Изнанка и её хозяин рвут кадр. Гаснет сам. */
   glitch = 0;
-  /** Где в полу комнаты «тонко» (px по x; −1 — нигде): фальшивый пол, под которым скрытая зона. */
-  private thin = -1;
   /** Расходящиеся кольца ударных волн (косметика): x, y, кадр, макс. кадр, радиус, цвет. */
   rings: { x: number; y: number; t: number; max: number; r: number; color: string }[] = [];
   /** Тающие силуэты убитых врагов (только картинка). */
@@ -335,15 +332,6 @@ export class Play implements Scene, PlayerHost {
     this.room = parseRoom(def);
     this.map = this.room.map;
     this.zone = ZONES[def.zone];
-    this.thin = -1;
-    for (let tx = 0; tx < this.map.w; tx++) {
-      if (this.map.raw(tx, this.map.h - 1) !== T.FAKE) continue;
-      const below = roomAtCell(def.x + Math.floor((tx * TILE) / ROOM_PX_W), def.y + def.h);
-      if (below && HIDDEN_ZONES.includes(below.zone)) {
-        this.thin = tx * TILE + TILE;
-        break;
-      }
-    }
     sound.env(def.zone, this.zone.material, !!def.indoor);
     const autoBack = !!def.indoor;
     let back = this.room.back;
@@ -1086,8 +1074,6 @@ export class Play implements Scene, PlayerHost {
     // сбой гаснет; в Изнанке кадр иногда вздрагивает сам по себе (визуальный RNG — на игру не влияет)
     this.glitch = this.glitch < 0.03 ? 0 : this.glitch * 0.9;
     if (this.def.zone === 'under' && !this.bossActive && this.vrng.next() < 0.007) this.glitch = Math.max(this.glitch, 0.3 + this.vrng.next() * 0.35);
-    // над провалом в скрытую зону картинка изредка «рвётся»: намёк без слов
-    if (this.thin >= 0 && Math.abs(this.player.cx - this.thin) < 44 && this.player.y > this.map.ph - 80 && this.vrng.next() < 0.02) this.glitch = Math.max(this.glitch, 0.22 + this.vrng.next() * 0.2);
     if (this.banner) {
       this.banner.t++;
       if (this.banner.t > 240) this.banner = null;
