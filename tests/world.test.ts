@@ -8,13 +8,15 @@ import { allRooms, getRoom } from '../src/world/world';
 import { known, passKey, roomInfos, travelStops } from '../src/ui/worldmap';
 import { newSave } from '../src/game/save';
 import type { Play } from '../src/game/play';
-import { validateWorld } from '../src/world/validator';
+import { validateWinds } from '../src/world/validator';
 import { arenaReach } from '../src/world/arenareach';
 import { test as testCond } from '../src/story/cond';
 
+// один отчёт на весь файл: мир проверяется при каждой силе ветра (сильный порыв, затишье, тяжёлые ботинки)
+const arenas = arenaReach(allRooms());
+const rep = validateWinds(allRooms(), { start: 'c_roof', final: 'h_throne', onReach: arenas.onReach });
+
 describe('Мир', () => {
-  const arenas = arenaReach(allRooms());
-  const rep = validateWorld(allRooms(), { start: 'c_roof', final: 'h_throne', onReach: arenas.onReach });
   it('на арене стража достижима каждая опора — с теми умениями, что есть к бою', () => {
     const res = arenas.result();
     // арены названы поимённо: комната, выпавшая из проверки, не должна пройти её молча
@@ -63,7 +65,6 @@ describe('Вода в комнатах', () => {
 });
 
 describe('Тайные ходы', () => {
-  const rep = validateWorld(allRooms(), { start: 'c_roof', final: 'h_throne' });
   const seals = allRooms().flatMap((def) => parseRoom(def).ents.filter((e) => e.type === 'seal').map((e) => ({ def, e })));
   it('печатей три, под каждой — ломкая стена, а со стороны удара свободно', () => {
     expect(seals.length).toBe(3);

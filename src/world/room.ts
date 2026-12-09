@@ -65,7 +65,6 @@ export const DEFAULT_LEGEND: Record<string, Omit<EntDef, 'x' | 'y'>> = {
   '*': { type: 'heart' },
   '+': { type: 'vessel' },
   o: { type: 'anchor' },
-  b: { type: 'bench' },
   C: { type: 'crystal' },
   // враги
   c: { type: 'enemy', kind: 'crawler' },

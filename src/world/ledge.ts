@@ -5,7 +5,7 @@ import { T, isSolid, type Tilemap } from '../engine/tilemap';
  * Выход из ямы вверх: куда поставить героя в верхней комнате.
  * Герой влетает снизу в проём пола; раньше он оказывался в воздухе над проёмом и часто падал обратно.
  * Теперь ищем ближайший край пола у проёма — на нём герой и встаёт.
- * Одна функция для игры и для проверки мира, чтобы они не разошлись.
+ * Одни правила для игры и для проверки мира (ledgeCell и ledgeSpot), чтобы они не разошлись.
  */
 
 /** Насколько далеко вбок от проёма искать край (тайлы). */
@@ -42,6 +42,51 @@ export function exitLedge(
 }
 
 /**
+ * Клетка глазами героя, вылезающего из ямы — одна раскладка для игры и для проверки мира:
+ * 0 — пусто (и брод: вода в один тайл, по ней ходят), 1 — скала, 2 — шипы или лава,
+ * 3 — глубокая вода, 4 — односторонняя площадка.
+ */
+export type LedgeCell = 0 | 1 | 2 | 3 | 4;
+
+/** Тайл → клетка. above и below — тайлы над и под ним: по ним брод отличается от глубокой воды. */
+export function ledgeCell(t: number, above: number | undefined, below: number | undefined): LedgeCell {
+  if (isSolid(t)) return 1;
+  if (t === T.SPIKE || t === T.LAVA) return 2;
+  if (t === T.WATER) return above === T.WATER || below === T.WATER ? 3 : 0;
+  return t === T.ONEWAY ? 4 : 0;
+}
+
+/**
+ * Край у проёма по раскладке клеток. Правила одни на игру и на проверку мира:
+ * пройти можно сквозь всё, кроме скалы и шипов; стоять — в пустой клетке с пустой клеткой над головой,
+ * на скале, на односторонней площадке или на «насесте» (вывеска, подвижная платформа).
+ * Влетел в глубокую воду — края нет: дальше герой плывёт.
+ * @param rows — высота комнаты в тайлах: в нижней строке стоять не на чем.
+ * @param cell — клетка тайла; за пределами комнаты — скала (1).
+ * @param perch — в этом тайле сверху лежит опора, которой нет среди тайлов.
+ */
+export function ledgeSpot(
+  tx0: number,
+  ty0: number,
+  side: -1 | 1,
+  rows: number,
+  cell: (tx: number, ty: number) => LedgeCell,
+  perch: (tx: number, ty: number) => boolean,
+): { tx: number; ty: number } | null {
+  if (cell(tx0, ty0) === 3 || cell(tx0, ty0 - 1) === 3) return null;
+  const open = (tx: number, ty: number): boolean => {
+    const c = cell(tx, ty);
+    return c !== 1 && c !== 2;
+  };
+  const standable = (tx: number, ty: number): boolean => {
+    if (ty + 1 >= rows || cell(tx, ty) !== 0 || cell(tx, ty - 1) !== 0) return false;
+    const under = cell(tx, ty + 1);
+    return under === 1 || under === 4 || perch(tx, ty + 1);
+  };
+  return exitLedge(tx0, ty0, side, open, standable);
+}
+
+/**
  * Край у проёма на настоящей карте комнаты (с воротами и прочей динамикой).
  * (x, y, w, h) — хитбокс героя, только что влетевшего снизу; prefer — сторона, куда он смотрит.
  * Возвращает позицию хитбокса стоя на краю или null (вплыл в воду, края рядом нет — летит как раньше).
@@ -49,19 +94,16 @@ export function exitLedge(
 export function ledgeOnMap(map: Tilemap, x: number, y: number, w: number, h: number, prefer: number): { x: number; y: number } | null {
   const tx0 = Math.floor((x + w / 2) / TILE);
   const ty0 = Math.min(map.h - 1, Math.floor((y + h - 1) / TILE));
-  if (map.raw(tx0, ty0) === T.WATER || map.raw(tx0, ty0 - 1) === T.WATER) return null;
-  const rock = (tx: number, ty: number): boolean => isSolid(map.raw(tx, ty)) || map.solidRect(tx * TILE, ty * TILE, TILE, TILE);
-  const open = (tx: number, ty: number): boolean => {
-    const t = map.raw(tx, ty);
-    return !rock(tx, ty) && t !== T.SPIKE && t !== T.LAVA;
+  const cell = (tx: number, ty: number): LedgeCell => {
+    if (tx < 0 || tx >= map.w || ty < 0 || ty >= map.h) return 1;
+    const c = ledgeCell(map.raw(tx, ty), map.raw(tx, ty - 1), map.raw(tx, ty + 1));
+    // закрытые ворота и прочая динамика — та же скала
+    return c !== 1 && map.solidRect(tx * TILE, ty * TILE, TILE, TILE) ? 1 : c;
   };
-  const empty = (tx: number, ty: number): boolean => open(tx, ty) && map.raw(tx, ty) !== T.ONEWAY && map.raw(tx, ty) !== T.WATER;
-  const standable = (tx: number, ty: number): boolean => {
-    if (ty + 1 >= map.h || !empty(tx, ty) || !empty(tx, ty - 1)) return false;
-    return rock(tx, ty + 1) || map.raw(tx, ty + 1) === T.ONEWAY;
-  };
+  // горящая вывеска или платформа: её верх лежит ровно по верху тайла
+  const perch = (tx: number, ty: number): boolean => map.oneWayBelow(tx * TILE, ty * TILE, TILE);
   const first: -1 | 1 = prefer < 0 ? -1 : 1;
-  const spot = exitLedge(tx0, ty0, first, open, standable) ?? exitLedge(tx0, ty0, -first as -1 | 1, open, standable);
+  const spot = ledgeSpot(tx0, ty0, first, map.h, cell, perch) ?? ledgeSpot(tx0, ty0, -first as -1 | 1, map.h, cell, perch);
   if (!spot) return null;
   return { x: spot.tx * TILE + Math.floor((TILE - w) / 2), y: (spot.ty + 1) * TILE - h };
 }

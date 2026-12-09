@@ -75,7 +75,7 @@ export function packSize(p: GamePack): number {
 
 /** Типы сущностей, которые умеет ставить игра (`game/spawn.ts`, `game/spawnextra.ts`). */
 export const ENT_TYPES = new Set([
-  'start', 'save', 'coins', 'heart', 'vessel', 'shrine', 'anchor', 'bench', 'crystal', 'sign', 'enemy', 'neon', 'gate', 'lamp', 'lever', 'current', 'rocks', 'platform',
+  'start', 'save', 'coins', 'heart', 'vessel', 'shrine', 'anchor', 'crystal', 'sign', 'enemy', 'neon', 'gate', 'lamp', 'lever', 'current', 'rocks', 'platform',
   'spring', 'bubbles', 'seal', 'whisper', 'secret', 'hint', 'lightbolt', 'shade', 'boss', 'npc', 'fresco', 'merchant', 'sheep', 'lamb', 'qitem', 'flagspot', 'pen',
 ]);
 /** Самая большая комната — столько клеток карты в ширину и высоту. */
@@ -97,43 +97,90 @@ const own = (table: object, k: string): boolean => Object.hasOwn(table, k);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isTalk = (v: unknown): v is Talk => Array.isArray(v) && v.every((l) => Array.isArray(l) && l.length === 2 && typeof l[0] === 'string' && typeof l[1] === 'string');
 
-/** Привести что угодно (разобранный JSON) к набору; null — это вообще не набор сюжета. */
+/** Что readPack отбросил при чтении: по набору (объекту), чтобы не попасть в сам файл набора. */
+const READ_NOTES = new WeakMap<GamePack, Issue[]>();
+/** Замечания чтения: куски файла, записанные не так, как ждёт игра, — в набор они не попали. */
+export const readNotes = (p: GamePack): readonly Issue[] => READ_NOTES.get(p) ?? [];
+const shape = (v: unknown): string => (v === null ? 'пусто (null)' : Array.isArray(v) ? 'список' : typeof v === 'object' ? 'запись' : typeof v === 'string' ? 'строка' : typeof v === 'number' ? 'число' : typeof v === 'boolean' ? 'да/нет' : typeof v);
+
+/**
+ * Привести что угодно (разобранный JSON) к набору; null — это вообще не набор сюжета.
+ * Испорченные куски в набор не попадают, но и не пропадают молча: о каждом — замечание (readNotes, checkPack).
+ */
 export function readPack(raw: unknown): GamePack | null {
   if (!isObj(raw) || typeof raw.format !== 'number') return null;
   const p = emptyPack();
+  const notes: Issue[] = [];
+  const drop = (at: string, text: string): void => void notes.push({ level: 'warn', at, text: `в файле набора ${text} — пропущено` });
+  /** Раздел набора: запись «ключ → значение»; чего-то другого в нём быть не должно. */
+  const section = (name: string): [string, unknown][] => {
+    const v = raw[name];
+    if (v === undefined) return [];
+    if (!isObj(v)) {
+      drop(name, `раздел записан не так (${shape(v)} вместо записи)`);
+      return [];
+    }
+    return Object.entries(v);
+  };
   p.format = raw.format;
   if (typeof raw.title === 'string') p.title = raw.title;
   if (typeof raw.author === 'string') p.author = raw.author;
   if (typeof raw.note === 'string') p.note = raw.note;
-  if (isObj(raw.texts)) for (const [k, v] of Object.entries(raw.texts)) if (typeof v === 'string') p.texts[k] = v;
-  if (isObj(raw.talks)) {
-    for (const [k, v] of Object.entries(raw.talks)) {
-      if (!isObj(v)) continue;
-      const t: { when?: string; lines?: Talk } = {};
-      if (typeof v.when === 'string') t.when = v.when;
-      if (isTalk(v.lines)) t.lines = v.lines.map(([w, x]) => [w, x]);
-      p.talks[k] = t;
-    }
+  for (const [k, v] of section('texts')) {
+    if (typeof v === 'string') p.texts[k] = v;
+    else drop('texts.' + k, `текст — не строка (${shape(v)})`);
   }
-  if (isObj(raw.idle)) for (const [k, v] of Object.entries(raw.idle)) if (Array.isArray(v)) p.idle[k] = v.filter((x): x is string => typeof x === 'string');
+  for (const [k, v] of section('talks')) {
+    const at = 'talks.' + k;
+    if (!isObj(v)) {
+      drop(at, `разговор — не запись (${shape(v)})`);
+      continue;
+    }
+    const t: { when?: string; lines?: Talk } = {};
+    if (typeof v.when === 'string') t.when = v.when;
+    else if (v.when !== undefined) drop(at, `условие — не строка (${shape(v.when)})`);
+    if (isTalk(v.lines)) t.lines = v.lines.map(([w, x]) => [w, x]);
+    else if (v.lines !== undefined) drop(at, 'реплики записаны не так (нужен список пар «кто, что»)');
+    p.talks[k] = t;
+  }
+  for (const [k, v] of section('idle')) {
+    const at = 'idle.' + k;
+    if (!Array.isArray(v)) {
+      drop(at, `фразы — не список (${shape(v)})`);
+      continue;
+    }
+    p.idle[k] = v.filter((x): x is string => typeof x === 'string');
+    if (p.idle[k]!.length !== v.length) drop(at, `не все фразы — строки (лишних ${v.length - p.idle[k]!.length})`);
+  }
   if (Array.isArray(raw.extra)) {
-    for (const v of raw.extra) {
-      if (!isObj(v) || typeof v.npc !== 'string' || typeof v.id !== 'string' || !isTalk(v.lines)) continue;
+    raw.extra.forEach((v: unknown, i) => {
+      if (!isObj(v) || typeof v.npc !== 'string' || typeof v.id !== 'string' || !isTalk(v.lines)) {
+        const id = isObj(v) && typeof v.id === 'string' ? ` «${v.id}»` : '';
+        return drop(`extra.${i}`, `новый разговор${id} записан не так (нужны npc, id и реплики парами «кто, что»)`);
+      }
       const e: ExtraTalk = { npc: v.npc, id: v.id, when: typeof v.when === 'string' ? v.when : 'always', lines: v.lines.map(([w, x]) => [w, x]) };
       if (typeof v.before === 'string' && v.before) e.before = v.before;
       if (typeof v.coins === 'number' && v.coins > 0) e.coins = Math.floor(v.coins);
       if (typeof v.flag === 'string' && v.flag) e.flag = v.flag;
       p.extra.push(e);
-    }
+    });
+  } else if (raw.extra !== undefined) drop('extra', `раздел записан не так (${shape(raw.extra)} вместо списка)`);
+  for (const [k, v] of section('cast')) {
+    if (isObj(v) && typeof v.like === 'string') p.cast[k] = { like: v.like };
+    else drop('cast.' + k, 'у жителя не сказано, с кого списан облик (like)');
   }
-  if (isObj(raw.cast)) for (const [k, v] of Object.entries(raw.cast)) if (isObj(v) && typeof v.like === 'string') p.cast[k] = { like: v.like };
-  if (isObj(raw.rooms)) {
-    for (const [k, v] of Object.entries(raw.rooms)) {
-      const r = readRoom(v);
-      if (r) p.rooms[k] = r;
-    }
+  for (const [k, v] of section('rooms')) {
+    const lost: string[] = [];
+    const r = readRoom(v, lost);
+    if (r) p.rooms[k] = r;
+    else drop('rooms.' + k, 'комната записана не так (нужны id, zone, x, y, w, h и строки rows)');
+    for (const what of lost) drop('rooms.' + k, what);
   }
-  if (isObj(raw.values)) for (const [k, v] of Object.entries(raw.values)) if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') p.values[k] = v;
+  for (const [k, v] of section('values')) {
+    if (typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') p.values[k] = v;
+    else drop('values.' + k, `значение — не число, не строка и не да/нет (${shape(v)})`);
+  }
+  if (notes.length) READ_NOTES.set(p, notes);
   return p;
 }
 
@@ -146,18 +193,22 @@ function readEnt(v: unknown, placed: boolean): EntDef | null {
   return e as EntDef;
 }
 
-/** Комната из JSON: только известные поля нужных типов; null — это не комната. */
-export function readRoom(v: unknown): RoomDef | null {
+/** Комната из JSON: только известные поля нужных типов; null — это не комната. В lost — что из неё выпало. */
+export function readRoom(v: unknown, lost: string[] = []): RoomDef | null {
   if (!isObj(v) || typeof v.id !== 'string' || typeof v.zone !== 'string') return null;
   if (typeof v.x !== 'number' || typeof v.y !== 'number' || typeof v.w !== 'number' || typeof v.h !== 'number') return null;
   if (!Array.isArray(v.rows) || !v.rows.every((r) => typeof r === 'string')) return null;
   const r: RoomDef = { id: v.id, zone: v.zone as ZoneId, x: Math.round(v.x), y: Math.round(v.y), w: Math.round(v.w), h: Math.round(v.h), rows: [...(v.rows as string[])] };
-  if (Array.isArray(v.ents)) r.ents = v.ents.map((e) => readEnt(e, true)).filter((e): e is EntDef => !!e);
+  if (Array.isArray(v.ents)) {
+    r.ents = v.ents.map((e) => readEnt(e, true)).filter((e): e is EntDef => !!e);
+    if (r.ents.length !== v.ents.length) lost.push(`сущности без типа или без места (${v.ents.length - r.ents.length})`);
+  }
   if (isObj(v.legend)) {
     r.legend = {};
     for (const [ch, e] of Object.entries(v.legend)) {
       const d = readEnt(e, false);
       if (d && ch.length === 1) r.legend[ch] = d;
+      else lost.push(`знак легенды «${ch}» (нужен один знак и сущность с типом)`);
     }
   }
   if (typeof v.name === 'string') r.name = v.name;
@@ -210,6 +261,8 @@ export function checkPack(p: GamePack): Issue[] {
   const err = (at: string, text: string): void => void out.push({ level: 'error', at, text });
   const warn = (at: string, text: string): void => void out.push({ level: 'warn', at, text });
   if (p.format !== PACK_FORMAT) err('format', `набор формата ${p.format}, а игра понимает формат ${PACK_FORMAT}`);
+  // что не прочиталось из файла — в набор не попало; автор должен об этом знать
+  out.push(...readNotes(p));
 
   // ── новые жители ──
   const hasNpc = (id: string): boolean => own(NPCS, id) || own(p.cast, id);

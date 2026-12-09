@@ -45,6 +45,14 @@ const LAMP = Array.from({ length: 7 }, (_, i) => `chirog${i}`);
 const ATK = [1, 2, 3].map((n) => [0, 1, 2, 3].map((k) => [`hero_atk${n}_${k}`, `hero_atk${n}_${k}_air`, `hero_atk${n}_${k}_swim`]));
 const PARRY = [0, 1].map((k) => [`hero_parry${k}`, `hero_parry${k}_air`, `hero_parry${k}_swim`]);
 const TAU = Math.PI * 2;
+/**
+ * Набор поз для удара и парирования: 0 — стоя, 1 — в воздухе, 2 — вплавь.
+ * Тот же порядок, что у обычных поз героя: плывёт (глубокая вода и умение плавать) — вплавь, даже касаясь дна;
+ * без умения он под водой ходит по дну и падает как на суше.
+ */
+export function poseEnv(p: { swimming: boolean; onGround: boolean }): 0 | 1 | 2 {
+  return p.swimming ? 2 : p.onGround ? 0 : 1;
+}
 /** Путь за полный цикл бега (два шага), px. */
 const STRIDE = 50;
 
@@ -196,13 +204,13 @@ export class HeroView {
     }
     else if (p.state === 'hurt' && p.stateT < 14) f = this.play('hero_hurt', p.stateT);
     else if (this.parryT > 0 && p.state !== 'hurt') {
-      f = this.fr(PARRY[this.parryT > 7 ? 0 : 1]![p.inWater && !p.wading ? 2 : ground ? 0 : 1]!);
+      f = this.fr(PARRY[this.parryT > 7 ? 0 : 1]![poseEnv(p)]!);
       if (atk) flip = atk.facing < 0;
     } else if (this.flipT > 0 && !(atk && atk.dir !== 'down')) {
       f = this.play('hero_flip', 16 - this.flipT);
       flip = this.flipDir < 0;
     } else if (atk && atkPose) {
-      f = this.attackFrame(atk, ground ? 0 : p.inWater && !p.wading ? 2 : 1);
+      f = this.attackFrame(atk, poseEnv(p));
       flip = atk.facing < 0;
     } else if (an === 'hero_cast') f = this.play('hero_cast', p.animT);
     else if (p.state === 'dash') {

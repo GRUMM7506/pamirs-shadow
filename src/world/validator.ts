@@ -9,8 +9,8 @@
 import { MOVE, TILE } from '../config';
 import { Input, BIT, type Action } from '../engine/input';
 import { T, Tilemap } from '../engine/tilemap';
-import { Player, WIND_PEAK, type Ability, type PlayerHost } from '../game/player';
-import { exitLedge } from './ledge';
+import { Player, WIND_ANCHOR, WIND_LULL, WIND_PEAK, type Ability, type PlayerHost } from '../game/player';
+import { ledgeCell, ledgeSpot, type LedgeCell } from './ledge';
 import { CELL_H, CELL_W, checkRoomShape, parseRoom, type EntDef, type RoomDef } from './room';
 
 type Key = string;
@@ -53,7 +53,7 @@ class SimHost implements PlayerHost {
   constructor(
     public map: Tilemap,
     public ab: Set<Ability>,
-    /** Постоянный ветер: в ветреных комнатах прыжки проверяются в самый сильный порыв. */
+    /** Постоянный ветер: в ветреных комнатах прыжки проверяются при одной силе порыва (см. WIND_CHECKS). */
     public blow = 0,
   ) {}
   has(a: Ability): boolean {
@@ -269,6 +269,8 @@ interface VRoom {
   /** Доп. опоры (вывески, платформы): ключи "x,y". */
   extraSupport: Set<string>;
   anchors: { x: number; y: number }[];
+  /** Есть ли в комнате ломкие стены. */
+  breaks: boolean;
 }
 
 function sealKey(room: string, e: EntDef): Key {
@@ -308,7 +310,7 @@ function buildVRoom(def: RoomDef): VRoom {
     }
     if (e.type === 'anchor') anchors.push({ x: e.x, y: e.y });
   }
-  return { def, w: pr.map.w, h: pr.map.h, tiles: pr.map.data, ents: pr.ents, gates, extraSupport, anchors };
+  return { def, w: pr.map.w, h: pr.map.h, tiles: pr.map.data, ents: pr.ents, gates, extraSupport, anchors, breaks: pr.map.data.includes(T.BREAK) };
 }
 
 /** Сетка проходимости для набора ключей: 0 — свободно, 1 — твёрдо, 2 — опасно, 3 — вода. */
@@ -316,9 +318,9 @@ function passGrid(r: VRoom, keys: Set<Key>): Uint8Array {
   const g = new Uint8Array(r.w * r.h);
   for (let i = 0; i < g.length; i++) {
     const t = r.tiles[i]!;
-    // мелководье (вода в один тайл) — брод: герой по нему ходит и прыгает как по земле
-    const ford = t === T.WATER && r.tiles[i - r.w] !== T.WATER && r.tiles[i + r.w] !== T.WATER;
-    g[i] = t === T.SOLID || t === T.ICE ? 1 : t === T.SPIKE || t === T.LAVA ? 2 : t === T.WATER ? (ford ? 0 : 3) : t === T.ONEWAY ? 4 : 0;
+    // мелководье (вода в один тайл) — брод: герой по нему ходит и прыгает как по земле (см. ledgeCell).
+    // Ломкая стена для путей открыта: её разбивают с любой стороны
+    g[i] = t === T.BREAK ? 0 : ledgeCell(t, r.tiles[i - r.w], r.tiles[i + r.w]);
   }
   for (const gt of r.gates) {
     if (gt.need.some((k) => !keys.has(k)))
@@ -340,6 +342,33 @@ export interface ValidationReport {
   stats: Record<string, number>;
 }
 
+/**
+ * При какой силе ветра проверяется мир: самый сильный порыв, затишье и затишье в тяжёлых ботинках.
+ * Попутный ветер помогает прыжку, встречный мешает — поэтому одного сильного порыва мало.
+ */
+export const WIND_CHECKS: readonly { gust: number; name: string }[] = [
+  { gust: WIND_PEAK, name: 'сильный порыв' },
+  { gust: WIND_LULL, name: 'затишье' },
+  { gust: WIND_LULL * WIND_ANCHOR, name: 'затишье в тяжёлых ботинках' },
+];
+
+/**
+ * Проверка мира при каждой силе ветра из WIND_CHECKS. Отчёт — от сильного порыва; ошибки остальных прогонов
+ * добавлены к нему с пометкой. Порядок ключей должен совпасть: иначе путь зависит от того, дует ли в спину.
+ * В мире без ветра прогон один.
+ */
+export function validateWinds(rooms: readonly RoomDef[], opts: Omit<NonNullable<Parameters<typeof validateWorld>[1]>, 'gust'> = {}): ValidationReport {
+  const rep = validateWorld(rooms, opts);
+  if (!rooms.some((r) => r.wind)) return rep;
+  for (const c of WIND_CHECKS.slice(1)) {
+    const { start, final } = opts;
+    const weak = validateWorld(rooms, { start, final, gust: c.gust });
+    for (const e of weak.errors) if (!rep.errors.includes(e)) rep.errors.push(`Ветер, ${c.name}: ${e}`);
+    if (!weak.errors.length && weak.order.join('|') !== rep.order.join('|')) rep.warnings.push(`Ветер, ${c.name}: ключи находятся в другом порядке — ${weak.order.filter((k, i) => k !== rep.order[i]).join(', ')}`);
+  }
+  return rep;
+}
+
 interface NodeRef {
   room: number;
   kind: 'g' | 'w' | 'a' | 's' | 'air' | 'up';
@@ -359,6 +388,8 @@ export function validateWorld(
     debugNode?: RegExp;
     /** Для инструментов: на каждом шаге — ключи и клетки, где герой может стоять (комната → «x,y»). */
     onReach?: (keys: ReadonlySet<string>, stand: Map<string, Set<string>>) => void;
+    /** Сила порыва в ветреных комнатах, доля от ветра комнаты. По умолчанию самый сильный порыв. */
+    gust?: number;
   } = {},
 ): ValidationReport {
   const errors: string[] = [];
@@ -485,7 +516,7 @@ export function validateWorld(
   let reach = new Set<string>();
   let graph: Graph | null = null;
   for (let iter = 0; iter < 40; iter++) {
-    graph = buildGraph(vrooms, keys, roomAt);
+    graph = buildGraph(vrooms, keys, roomAt, opts.gust ?? WIND_PEAK);
     const starts = graph.startNodes(startIdx, startPos.x, startPos.y);
     if (!starts.length) {
       errors.push(`Стартовая точка (${startPos.x},${startPos.y}) в комнате ${startId} не стоит на полу`);
@@ -695,13 +726,13 @@ class Graph {
 
 let ROOM_NAMES: string[] = [];
 
-function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: number) => number): Graph {
+function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: number) => number, gust: number): Graph {
   ROOM_NAMES = vrooms.map((r) => r.def.id);
   const ab = new Set<Ability>();
   for (const k of keys) if (k.startsWith('ab:')) ab.add(k.slice(3) as Ability);
   const moves = new Set([...ab].filter((a) => ALL_MOVE.includes(a)));
-  // ветреная комната: шаблоны сняты в самый сильный порыв (без тяжёлых ботинок)
-  const tplOf = vrooms.map((r) => templatesFor(moves, (r.def.wind ?? 0) * WIND_PEAK));
+  // ветреная комната: шаблоны сняты при одной силе порыва; остальные — отдельными прогонами (validateWinds)
+  const tplOf = vrooms.map((r) => templatesFor(moves, (r.def.wind ?? 0) * gust));
   const g = new Graph();
   const grids = vrooms.map((r) => passGrid(r, keys));
   const HH = heroH();
@@ -953,16 +984,26 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     // вход перекрыт (закрытый люк, ворота или печать в крайнем столбце соседа) — как удар о потолок или стену
     if (cellAt(ni, tx, ty) === 1 || cellAt(ni, tx, ty - 1) === 1) return;
     // вылез из ямы — игра ставит на край у проёма (world/ledge.ts); сторона — куда смотрит герой, то есть любая
-    if (dir === 'u' && cellAt(ni, tx, ty) !== 3 && cellAt(ni, tx, ty - 1) !== 3) {
+    if (dir === 'u') {
       const room = vrooms[ni]!;
-      const open = (x: number, y: number): boolean => x >= 0 && x < room.w && y >= 0 && y < room.h && cellAt(ni, x, y) !== 1 && cellAt(ni, x, y) !== 2;
-      const empty = (x: number, y: number): boolean => open(x, y) && cellAt(ni, x, y) !== 4 && cellAt(ni, x, y) !== 3;
-      const stand = (x: number, y: number): boolean => y + 1 < room.h && empty(x, y) && empty(x, y - 1) && support(ni, x, y + 1);
-      const spots = ([-1, 1] as const).map((side) => exitLedge(tx, ty, side, open, stand));
-      if (spots.some((sp) => sp)) {
-        for (const sp of spots) if (sp) g.edge(from, g.node(ni, 'g', sp.tx, sp.ty));
-        return;
+      const perch = (x: number, y: number): boolean => room.extraSupport.has(`${x},${y}`);
+      // ломкая стена у проёма бывает целой (тогда она скала, как в игре) и уже разбитой: считаем оба случая
+      const cases = room.breaks ? [true, false] : [false];
+      let found = false;
+      for (const whole of cases) {
+        const cell = (x: number, y: number): LedgeCell => {
+          if (x < 0 || x >= room.w || y < 0 || y >= room.h) return 1;
+          return whole && room.tiles[y * room.w + x] === T.BREAK ? 1 : (cellAt(ni, x, y) as LedgeCell);
+        };
+        for (const side of [-1, 1] as const) {
+          const sp = ledgeSpot(tx, ty, side, room.h, cell, perch);
+          if (!sp) continue;
+          found = true;
+          // край на целой ломкой стене: для путей она открыта, так что отсюда герой уже летит
+          g.edge(from, g.node(ni, standable(ni, sp.tx, sp.ty) ? 'g' : 'air', sp.tx, sp.ty));
+        }
       }
+      if (found) return;
     }
     g.edge(from, g.node(ni, dir === 'u' ? 'up' : 'air', tx, ty));
   };

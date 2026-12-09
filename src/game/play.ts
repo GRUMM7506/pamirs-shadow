@@ -28,7 +28,7 @@ import { getRoom, roomAtCell } from '../world/world';
 import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import type { Entity } from './entity';
 import type { Game, Scene } from './game';
-import { Player, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
+import { Player, WIND_ANCHOR, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
 import { skinPerk } from './skins';
 import { deleteSlot, maxHearts, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
@@ -237,7 +237,7 @@ export class Play implements Scene, PlayerHost {
     if (w === 0) return 0;
     // порывы: от 0.5 до 1 силы; тяжёлые ботинки оставляют четверть
     const gust = windGust(this.time);
-    return w * gust * (amuletOn(this, 'anchor') ? 0.25 : 1);
+    return w * gust * (amuletOn(this, 'anchor') ? WIND_ANCHOR : 1);
   }
   current(x: number, y: number): number {
     for (const e of this.ents) {

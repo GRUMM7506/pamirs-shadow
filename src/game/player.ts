@@ -9,7 +9,11 @@ export const WIND_GROUND = 2.2;
 export const WIND_AIR = 4;
 /** Порывы ветра: сила от 0.5 до WIND_PEAK, период ~5 с. Ниже половины не падает — иначе в затишье ветра «нет вообще». */
 export const WIND_PEAK = 1;
-export const windGust = (time: number): number => 0.75 + 0.25 * Math.sin(time * 0.02);
+/** Затишье: самая слабая доля порыва. */
+export const WIND_LULL = 0.5;
+/** Тяжёлые ботинки оставляют от ветра эту долю. */
+export const WIND_ANCHOR = 0.25;
+export const windGust = (time: number): number => (WIND_PEAK + WIND_LULL) / 2 + ((WIND_PEAK - WIND_LULL) / 2) * Math.sin(time * 0.02);
 export const ABILITIES: Ability[] = ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'];
 
 export type PState = 'normal' | 'dash' | 'hook' | 'hurt' | 'dead' | 'swim' | 'sit' | 'frozen';
@@ -85,6 +89,8 @@ export class Player {
   invuln = 0;
   air: number = MOVE.airMax;
   inWater = false;
+  /** Плывёт: в глубокой воде и умеет плавать. Без умения по дну ходят — позы и управление обычные. */
+  swimming = false;
   /** Мелководье (вода в один тайл): по нему ходят, а не плавают. */
   wading = false;
   onIce = false;
@@ -185,6 +191,7 @@ export class Player {
     }
     this.inWater = waterNow;
     this.wading = waterNow && this.shallow(map);
+    this.swimming = waterNow && !this.wading && h.has('swim');
 
     if (this.onGround) {
       this.coyote = MOVE.coyoteFrames;
@@ -250,7 +257,7 @@ export class Player {
     if (this.state === 'hurt' && this.stateT > 14) this.state = 'normal';
     if (this.state === 'dash') this.updateDash(h);
     else if (this.state === 'hook') this.updateHook(h);
-    else if (this.inWater && !this.wading && h.has('swim')) this.updateSwim(h);
+    else if (this.swimming) this.updateSwim(h);
     else this.updateNormal(h);
 
     if (!this.onGround && b.vy > this.fallPeak) this.fallPeak = b.vy;
@@ -699,7 +706,7 @@ export class Player {
     if (this.state === 'dash') a = this.dashUp ? 'hero_jump' : 'hero_dash';
     else if (this.state === 'hook') a = 'hero_hook';
     else if (this.state === 'hurt' && this.stateT < 14) a = 'hero_hurt';
-    else if (this.inWater && !this.wading && h.has('swim')) a = 'hero_swim';
+    else if (this.swimming) a = 'hero_swim';
     else if (this.wallDir !== 0 && b.vy > 0 && this.wallStick > 0) a = 'hero_wall';
     else if (!this.onGround) a = b.vy < -1.2 ? 'hero_jump' : b.vy < 1.2 ? 'hero_apex' : 'hero_fall';
     else if (Math.abs(b.vx) > 0.4 && h.input.axisX() !== 0) a = 'hero_run';

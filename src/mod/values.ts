@@ -42,6 +42,8 @@ export interface ValueEntry {
   min?: number;
   max?: number;
   step?: number;
+  /** Только целые: кадры, пиксели, монеты, ячейки. Дробь здесь ломает счётчики и столкновения. */
+  whole?: boolean;
   /** Для выбора из списка; пустая строка — «нет». */
   options?: readonly string[];
   /** Цвет можно не задавать (пустая строка). */
@@ -55,6 +57,7 @@ export function valueIssue(e: ValueEntry, v: unknown): string {
   switch (e.kind) {
     case 'number':
       if (typeof v !== 'number' || !Number.isFinite(v)) return 'нужно число';
+      if (e.whole && !Number.isInteger(v)) return 'нужно целое число';
       if (e.min !== undefined && v < e.min) return `меньше ${e.min} нельзя`;
       if (e.max !== undefined && v > e.max) return `больше ${e.max} нельзя`;
       return '';
@@ -123,6 +126,44 @@ const MOVE_LABELS: Record<string, [label: string, max: number, step: number]> = 
   hitboxW: ['Ширина героя, пиксели', 16, 1],
   hitboxH: ['Высота героя, пиксели', 30, 1],
 };
+
+/**
+ * Ниже этого игра ломается, а не становится труднее: герой не падает, не прыгает, не сходит с места,
+ * зависает в верхней точке или на нити, тонет сразу или не помещается в проход. Чего здесь нет — можно обнулить.
+ */
+const MOVE_MIN: Record<string, number> = {
+  runMax: 0.1,
+  runAccel: 0.02,
+  airAccel: 0.02,
+  iceAccel: 0.005,
+  gravity: 0.02,
+  fallGravity: 0.02,
+  apexGravityMul: 0.05,
+  maxFall: 0.1,
+  fastFall: 0.1,
+  jumpVel: 0.1,
+  doubleJumpVel: 0.1,
+  swiftRun: 0.1,
+  leapVel: 0.1,
+  jumpBufferFrames: 1,
+  dashSpeed: 0.1,
+  dashFrames: 1,
+  upDashSpeed: 0.1,
+  upDashFrames: 1,
+  wallJumpVx: 0.1,
+  wallJumpVy: 0.1,
+  swimSpeed: 0.1,
+  swimAccel: 0.01,
+  waterGravity: 0.01,
+  waterMaxFall: 0.1,
+  airMax: 10,
+  grappleSpeed: 0.1,
+  grappleRange: 1,
+  hitboxW: 4,
+  hitboxH: 8,
+};
+/** Целые числа движения без своей подписи: кадры и пиксели. */
+const MOVE_WHOLE = new Set(['blinkDist', 'blinkUp', 'blinkFrames']);
 
 const HATS = ['none', 'cap', 'tubeteika', 'turban', 'hood', 'scarf', 'helmet', 'crown'] as const;
 const BEARDS = ['none', 'short', 'long', 'mustache'] as const;
@@ -235,7 +276,8 @@ type Bag = Record<string, unknown>;
 export function valueEntries(): ValueEntry[] {
   const out: ValueEntry[] = [];
   const num = (key: string, group: VGroup, sub: string, label: string, o: Bag, k: string, min: number, max: number, step: number, of?: string): void => {
-    out.push({ key, group, sub, of, label, kind: 'number', get: () => o[k] as number, set: (v) => (o[k] = v), min, max, step });
+    // шаг в целых (кадры, пиксели, монеты, ячейки) — значит, и само число целое
+    out.push({ key, group, sub, of, label, kind: 'number', get: () => o[k] as number, set: (v) => (o[k] = v), min, max, step, whole: Number.isInteger(step) || undefined });
   };
   const color = (key: string, group: VGroup, sub: string, label: string, o: Bag, k: string | number, of?: string, optional = false): void => {
     out.push({
@@ -261,7 +303,7 @@ export function valueEntries(): ValueEntry[] {
   const move = MOVE as unknown as Bag;
   for (const k of Object.keys(MOVE)) {
     const [label, max, step] = MOVE_LABELS[k] ?? [k, 1000, 0.01];
-    num(`move.${k}`, 'move', '', label, move, k, 0, max, step);
+    num(`move.${k}`, 'move', '', label, move, k, MOVE_MIN[k] ?? 0, max, MOVE_WHOLE.has(k) ? 1 : step);
   }
 
   // ── сложность ──
