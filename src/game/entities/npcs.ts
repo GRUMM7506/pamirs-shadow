@@ -236,23 +236,53 @@ export class Npc extends Entity {
   override update(p: Play): void {
     this.animate(p);
     if (this.talking) {
-      if (!p.modal) this.talking = false;
+      // окно разговора ещё грузится — ждём его, а не начинаем разговор заново
+      if (!this.opening && !p.modal) this.talking = false;
       return;
     }
     if (this.near(p) && p.player.onGround && p.input.pressed('up') && p.player.state === 'normal')
       this.talk(p);
   }
-  talk(p: Play): void {
+  /** Окно разговора (или лавки) подгружается. */
+  protected opening = false;
+  /**
+   * Открыть подгружаемое окно. Пока оно грузится, второй разговор не начинается; если за это время
+   * открылось другое окно (пауза, карта), его не затираем — `shown` не вызывается, разговора не было.
+   */
+  protected openLazy(p: Play, load: Promise<Modal>, shown?: () => void): void {
     this.talking = true;
-    const t = pickTalk(p, this.id);
-    if (t.key) p.save.flags[t.key] = 1;
+    this.opening = true;
     p.input.consume();
-    void Promise.all([registerCast(), import('../../ui/dialog')]).then(([, m]) => {
-      p.modal = new m.DialogModal(
-        t.lines.map(([who, text]) => ({ who, text })),
-        (pl) => applyGift(pl, t.gift, this.cx, this.y),
-      );
-    });
+    load.then(
+      (m) => {
+        this.opening = false;
+        if (p.modal) return;
+        shown?.();
+        p.modal = m;
+      },
+      () => {
+        this.opening = false;
+      },
+    );
+  }
+  talk(p: Play): void {
+    if (this.opening || p.modal) return;
+    const t = pickTalk(p, this.id);
+    this.openLazy(
+      p,
+      Promise.all([registerCast(), import('../../ui/dialog')]).then(
+        ([, m]) =>
+          new m.DialogModal(
+            t.lines.map(([who, text]) => ({ who, text })),
+            (pl) => applyGift(pl, t.gift, this.cx, this.y),
+          ),
+      ),
+      // прочитанным разговор становится, когда окно открылось: подарок и шаг поручения
+      // из несостоявшегося разговора не теряются — его можно начать снова
+      () => {
+        if (t.key) p.save.flags[t.key] = 1;
+      },
+    );
   }
   /** Нарисовать фигурку: опора — середина ступней. */
   protected drawFigure(ctx: CanvasRenderingContext2D, x: number, y: number): void {
@@ -461,12 +491,12 @@ export class Merchant extends Npc {
     this.lift = 3;
   }
   override talk(p: Play): void {
-    this.talking = true;
-    p.input.consume();
+    if (this.opening || p.modal) return;
     sound.sfx('menu');
-    void Promise.all([registerCast(), import('../../ui/shop')]).then(([, m]) => {
-      p.modal = new m.ShopModal(this.shop);
-    });
+    this.openLazy(
+      p,
+      Promise.all([registerCast(), import('../../ui/shop')]).then(([, m]) => new m.ShopModal(this.shop)),
+    );
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const sd = SHOPS[this.shop] ?? SHOPS.city!;

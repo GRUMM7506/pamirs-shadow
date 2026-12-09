@@ -6,12 +6,12 @@ import { NPCS } from '../src/game/lore';
 import { BOSS_HP, ENEMY_TUNE, tuneEnemy } from '../src/game/tune';
 import { LOOKS } from '../src/gfx/looks';
 import { DRAFT_KEY } from '../src/mod/keys';
-import { activeStories, loadPack } from '../src/mod/load';
-import { applyPack, checkPack, emptyPack, packSize, readRoom, type GamePack } from '../src/mod/pack';
+import { activeStories, loadPack, storyIssues } from '../src/mod/load';
+import { applyPack, checkPack, emptyPack, packSize, readPack, readRoom, type GamePack } from '../src/mod/pack';
 import { blankRoom, canon, toDef, toModel } from '../src/mod/roommodel';
 import { valueEntries, valueIssue } from '../src/mod/values';
 import { BOSS_NAMES } from '../src/story/bosses';
-import { textEntries } from '../src/story/catalog';
+import { talkEntries, textEntries } from '../src/story/catalog';
 import { parseRoom, type RoomDef } from '../src/world/room';
 import { allRooms, getRoom, roomAtCell } from '../src/world/world';
 import { ZONES } from '../src/world/zones';
@@ -91,6 +91,86 @@ describe('набор: комнаты', () => {
     expect(warns).toContain('игра не знает такой сущности');
     expect(warns).toContain('за краем комнаты');
   });
+  it('встроенные комнаты с любым врагом игры принимаются как есть (баран Ашта тоже)', () => {
+    const p = emptyPack();
+    for (const id of ['a_pasture', 'a_orchard']) p.rooms[id] = toDef(toModel(getRoom(id)!));
+    expect(Object.values(p.rooms).some((r) => r.ents!.some((e) => e.type === 'enemy' && e.kind === 'ram'))).toBe(true);
+    expect(errors(p)).toEqual([]);
+    // и весь мир целиком: набор, пересобравший каждую комнату, не должен спотыкаться о данные самой игры
+    const all = emptyPack();
+    for (const r of allRooms()) all.rooms[r.id] = toDef(toModel(r));
+    expect(errors(all)).toEqual([]);
+  });
+  it('враг без вида — ползун, как его ставит игра; вид не строкой — ошибка', () => {
+    const p = emptyPack();
+    const r = room();
+    r.ents = [{ type: 'enemy', x: 4, y: 14 }];
+    p.rooms.x_test = r;
+    expect(errors(p)).toEqual([]);
+    r.ents = [{ type: 'enemy', x: 4, y: 14, kind: 5 }];
+    expect(errors(p).join(' ')).toContain('нет врага «5»');
+  });
+  it('музыка, страж и темнота комнаты сверяются с игрой', () => {
+    const p = emptyPack();
+    p.rooms.x_test = { ...room(), music: 'boss1', boss: 'serpent', dark: 0.9 };
+    expect(errors(p)).toEqual([]);
+    p.rooms.x_test = { ...room(), music: 'dombra', boss: 'dragon', dark: 1.5 };
+    const e = errors(p).join(' | ');
+    for (const word of ['нет музыки «dombra»', 'стража «dragon»', 'темнота комнаты']) expect(e).toContain(word);
+    p.rooms.x_test = { ...room(), dark: -0.1 };
+    expect(errors(p).join(' ')).toContain('темнота комнаты');
+    p.rooms.x_test = { ...room(), dark: 0 };
+    expect(errors(p)).toEqual([]);
+  });
+  it('имена, которые есть у любого объекта (constructor, toString…), — не жители, не враги и не зоны', () => {
+    const p = emptyPack();
+    const r = room();
+    r.zone = 'constructor' as never;
+    r.music = 'toString';
+    r.boss = 'valueOf';
+    r.ents = [
+      { type: 'npc', x: 3, y: 14, id: 'toString' },
+      { type: 'enemy', x: 4, y: 14, kind: 'constructor' },
+      { type: 'boss', x: 5, y: 14, boss: 'valueOf' },
+      { type: 'shrine', x: 6, y: 14, ability: 'hasOwnProperty' },
+      { type: 'fresco', x: 7, y: 14, id: 'toString' },
+    ];
+    p.rooms.x_test = r;
+    // имена — переменными: для TypeScript `p.cast.constructor` — это функция-конструктор, а не запись набора
+    const [ctor, str]: string[] = ['constructor', 'toString'];
+    p.cast[ctor!] = { like: 'bobo' };
+    p.cast.usto_x = { like: 'constructor' };
+    p.idle[str!] = ['Привет.'];
+    p.extra = [
+      { npc: 'toString', id: 'x_proto', when: 'has:constructor & boss:toString & fresco:valueOf', lines: [['constructor', 'Меня нет.']] },
+      { npc: 'bobo', id: 'x_count', when: 'constructor > 0', lines: [['bobo', 'Считаю.']] },
+    ];
+    const e = errors(p).join(' | ');
+    for (const word of [
+      'нет зоны «constructor»',
+      'нет музыки «toString»',
+      'стража «valueOf»',
+      'нет жителя «toString»',
+      'нет врага «constructor»',
+      'нет стража «valueOf»',
+      'нет способности «hasOwnProperty»',
+      'нет фрески «toString»',
+      'cast.constructor: такой id занят',
+      'нет жителя «constructor»',
+      'нет персонажа «toString»',
+      '«has:constructor»',
+      '«boss:toString»',
+      '«fresco:valueOf»',
+      // несуществующий счётчик теперь отвергает сам разборщик условий: «не знаю «constructor» (счётчики: …)»
+      'не знаю «constructor»',
+    ])
+      expect(e, word).toContain(word);
+    expect(checkPack(p).find((i) => i.at === 'idle.toString')?.level).toBe('warn');
+    // и применение такого набора игру не роняет: он просто не применяется
+    expect(() => applyPack(clone(p))).not.toThrow();
+    expect(NPCS.usto_x).toBeUndefined();
+    expect(Object.hasOwn(NPCS, 'constructor')).toBe(false);
+  });
   it('первая комната без старта — ошибка', () => {
     const p = emptyPack();
     const m = toModel(getRoom('c_roof')!);
@@ -121,8 +201,9 @@ describe('набор: значения', () => {
     expect(checkPack(p).find((i) => i.at === 'no.such')?.level).toBe('warn');
   });
   it('враги: все виды игры есть в таблице настройки, множители работают', async () => {
-    // виды Изнанки живут в своём файле и добавляют себя в общий список при загрузке
+    // виды Изнанки и баран Ашта живут в своих файлах и добавляют себя в общий список при загрузке
     await import('../src/game/entities/under');
+    await import('../src/game/entities/flock');
     expect(Object.keys(ENEMY_TUNE).sort()).toEqual(Object.keys(ENEMY_TYPES).sort());
     expect(Object.keys(BOSS_HP).sort()).toEqual(Object.keys(BOSS_NAMES).sort());
     const e = { hp: 4, maxHp: 4, coins: 3 };
@@ -199,6 +280,73 @@ describe('набор применяется целиком: житель, ком
   });
 });
 
+describe('набор: условия и новые разговоры', () => {
+  const talk = (id: string, when: string, npc = 'bobo', before?: string): GamePack['extra'][number] => ({ npc, id, when, lines: [[npc, 'Чай стынет.']], ...(before ? { before } : {}) });
+  const warns = (p: GamePack): string[] => checkPack(p).filter((i) => i.level === 'warn').map((i) => `${i.at}: ${i.text}`);
+
+  it('условия встроенной игры проверку проходят все до одного', () => {
+    const p = emptyPack();
+    for (const t of talkEntries()) p.talks[t.id] = { when: t.def.when };
+    expect(errors(p)).toEqual([]);
+  });
+  it('фреска, строка песни и предмет в условии сверяются с игрой: опечатка — ошибка', () => {
+    const ok = emptyPack();
+    ok.extra = ['fresco:varzob_river', 'song:water', 'song:all', 'item:float', 'item:thermos', 'item:let_bobo', 'item:flag_antenna', '!item:path | frescoes >= 2'].map((w, i) => talk('x_ok' + i, w));
+    expect(errors(ok)).toEqual([]);
+    const bad = emptyPack();
+    bad.extra = ['fresco:varzob_rivr', 'song:watter', 'item:flaot', 'item:let_nobody', 'item:flag_moon'].map((w, i) => talk('x_bad' + i, w));
+    const e = errors(bad);
+    expect(e.length).toBe(5);
+    for (const word of ['«fresco:varzob_rivr»', '«song:watter»', '«item:flaot»', '«item:let_nobody»', '«item:flag_moon»']) expect(e.join(' | ')).toContain(word);
+  });
+  it('предмет из комнаты набора в условии тоже известен', () => {
+    const p = emptyPack();
+    const r = toDef(toModel(blankRoom('x_item', 'city', 210, 210, 1, 1)));
+    r.ents = [
+      { type: 'qitem', x: 5, y: 14, id: 'teapot' },
+      { type: 'flagspot', x: 8, y: 14, id: 'roof' },
+    ];
+    p.rooms.x_item = r;
+    p.extra = [talk('x_teapot', 'item:teapot & item:flag_roof')];
+    expect(errors(p)).toEqual([]);
+  });
+  it('«перед разговором»: годится сюжетный разговор жителя или новый, что стоит в наборе раньше', () => {
+    const p = emptyPack();
+    p.extra = [talk('x_a', 'always', 'bobo', 'b2'), talk('x_b', 'always', 'bobo', 'x_a')];
+    expect(warns(p)).toEqual([]);
+    // реплика поручения в очереди сюжета не стоит; чужой разговор и разговор, что в наборе ниже, — тоже
+    const off = emptyPack();
+    off.extra = [talk('x_q', 'always', 'bobo', 'q_let_bobo'), talk('x_k', 'always', 'bobo', 'k1'), talk('x_late', 'always', 'bobo', 'x_last'), talk('x_last', 'always')];
+    expect(warns(off).filter((w) => w.includes('встанет в конец')).map((w) => w.split(':')[0])).toEqual(['x_q', 'x_k', 'x_late']);
+  });
+  it('повторное применение: прежние новые разговоры снимаются, порядок — как обещала проверка', () => {
+    const story = NPCS.bobo!.talks.map((t) => t.id);
+    const kampir = NPCS.kampir!.talks.map((t) => t.id);
+    const a = emptyPack();
+    a.extra = [talk('x_a', 'always', 'bobo', 'b2'), talk('x_b', 'always', 'bobo', 'x_a'), talk('x_c', 'always')];
+    expect(applyPack(clone(a)).filter((i) => i.level === 'error')).toEqual([]);
+    const withA = [...story];
+    withA.splice(withA.indexOf('b2'), 0, 'x_b', 'x_a');
+    expect(NPCS.bobo!.talks.map((t) => t.id)).toEqual([...withA, 'x_c']);
+    // тот же набор ещё раз — ничего не двоится
+    expect(errors(a)).toEqual([]);
+    applyPack(clone(a));
+    expect(NPCS.bobo!.talks.map((t) => t.id)).toEqual([...withA, 'x_c']);
+    // x_a переехал к Бибигул, x_b и x_c из набора убраны
+    const b = emptyPack();
+    b.extra = [talk('x_a', 'always', 'kampir')];
+    expect(applyPack(clone(b)).filter((i) => i.level === 'error')).toEqual([]);
+    expect(NPCS.bobo!.talks.map((t) => t.id)).toEqual(story);
+    expect(NPCS.kampir!.talks.map((t) => t.id)).toEqual([...kampir, 'x_a']);
+    // набор без новых разговоров возвращает очереди как были
+    const none = emptyPack();
+    none.title = 'Пусто';
+    applyPack(none);
+    expect(NPCS.kampir!.talks.map((t) => t.id)).toEqual(kampir);
+    expect(talkEntries().some((t) => t.id.startsWith('x_'))).toBe(false);
+  });
+});
+
 describe('редактор закрыт от игроков', () => {
   const store = new Map<string, string>();
   beforeAll(() => {
@@ -221,5 +369,24 @@ describe('редактор закрыт от игроков', () => {
     loadPack('?pack=draft', true);
     expect(activeStories.map((s) => s.source)).toEqual(['draft']);
     expect(ZONES.city.sub).toBe('Черновик виден.');
+  });
+  it('набор, на котором применение споткнулось, игру не роняет: запуск продолжается, причина записана', () => {
+    const draft = emptyPack();
+    draft.title = 'Сбой';
+    draft.idle.bobo = ['Чай?'];
+    store.set(DRAFT_KEY, JSON.stringify(draft));
+    expect(errors(readPack(JSON.parse(store.get(DRAFT_KEY)!))!)).toEqual([]);
+    // проверку набор прошёл, а данные игры на нём ломаются — как при несовпадении версий
+    const idle = NPCS.bobo!.idle;
+    Object.defineProperty(NPCS.bobo, 'idle', { configurable: true, get: () => idle, set: () => { throw new Error('бум'); } });
+    try {
+      activeStories.length = 0;
+      storyIssues.length = 0;
+      expect(() => loadPack('?pack=draft', true)).not.toThrow();
+      expect(activeStories).toEqual([]);
+      expect(storyIssues.map((i) => `${i.level}: ${i.text}`)).toEqual(['error: сбой при применении: бум']);
+    } finally {
+      Object.defineProperty(NPCS.bobo, 'idle', { configurable: true, writable: true, enumerable: true, value: idle });
+    }
   });
 });

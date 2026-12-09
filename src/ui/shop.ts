@@ -5,11 +5,12 @@ import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawGlow } from '../gfx/light';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
+import { newSave } from '../game/save';
 import { AMULETS, SHOPS, type ShopDef } from '../game/amulets';
 import { navigate, UI } from './frame';
 import { drawDivider, drawFramed, drawHints, drawPanel, drawScrim, drawScroll, drawStar, K, menuItem } from './kit';
 import { DIM, drawIcon, icon } from './icons';
-import type { Modal } from './modal';
+import { okOrBack, type Modal } from './modal';
 import { getPortrait, moodOf } from '../gfx/portraits';
 
 interface Ware {
@@ -24,6 +25,8 @@ interface Ware {
 
 /** Шнурки-ячейки: по одному в каждой лавке, каждый следующий дороже. */
 const SLOT_NAMES = ['Шёлковый шнурок', 'Золотой шнурок', 'Бирюзовый шнурок', 'Шнурок из ячьей шерсти'];
+/** Больше ячеек не бывает: свои и по шнурку из каждой лавки. В Новой игре+ ячейки переходят, а лавки открыты заново. */
+export const SLOTS_CAP = newSave().slotsMax + SLOT_NAMES.length;
 
 export function wares(shop = 'city'): Ware[] {
   const out: Ware[] = [];
@@ -49,10 +52,11 @@ export function wares(shop = 'city'): Ware[] {
         desc: 'Ещё одна ячейка для амулетов.',
         cost: 140 + i * 120,
         color: '#ffd46b',
-        sold: (p: Play) => !!p.save.flags['shop:slot' + i],
+        // ячеек уже предел — шнурок не продаётся: платить было бы не за что
+        sold: (p: Play) => !!p.save.flags['shop:slot' + i] || p.save.slotsMax >= SLOTS_CAP,
         buy: (p: Play) => {
           p.save.flags['shop:slot' + i] = 1;
-          p.save.slotsMax++;
+          p.save.slotsMax = Math.min(SLOTS_CAP, p.save.slotsMax + 1);
         },
       });
     }
@@ -93,7 +97,8 @@ export class ShopModal implements Modal {
     if (this.sel < this.scroll) this.scroll = this.sel;
     if (this.sel >= this.scroll + 8) this.scroll = this.sel - 7;
     if (this.t < 10) return;
-    if (inp.pressed('confirm') || inp.pressed('jump') || inp.pressed('attack')) {
+    const act = okOrBack(inp, true);
+    if (act === 'ok') {
       const w = this.list[this.sel]!;
       if (w.sold(p)) {
         sound.sfx('deny');
@@ -108,7 +113,7 @@ export class ShopModal implements Modal {
         this.speak(this.def.thanks);
         p.autosave();
       }
-    } else if (inp.pressed('back') || inp.pressed('pause')) {
+    } else if (act === 'back') {
       this.done = true;
       p.input.consume();
     }

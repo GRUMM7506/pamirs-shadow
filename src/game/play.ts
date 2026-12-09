@@ -30,7 +30,7 @@ import type { Entity } from './entity';
 import type { Game, Scene } from './game';
 import { Player, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
 import { skinPerk } from './skins';
-import { deleteSlot, writeSlot, type SaveData } from './save';
+import { deleteSlot, maxHearts, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
@@ -209,9 +209,14 @@ export class Play implements Scene, PlayerHost {
     this.game = game;
     this.save = save;
     this.slot = slot;
-    this.hp = save.maxHp;
+    this.hp = maxHearts(save);
     this.light = save.lightMax;
     this.cam.shakeEnabled = game.settings.shake;
+  }
+
+  /** Сколько сердец у героя сейчас: свои и зерно граната, пока оно надето. Лечение и HUD считают от него. */
+  get maxHearts(): number {
+    return maxHearts(this.save);
   }
 
   // ───────────── PlayerHost ─────────────
@@ -439,8 +444,11 @@ export class Play implements Scene, PlayerHost {
       if (prevZone) this.autosave();
     }
     if (this.rush) this.sealArena();
-    // арена непобеждённого стража — тишина до пробуждения
-    if (def.boss && !this.save.flags['boss:' + def.boss]) sound.music(null);
+    // платформа прошлой комнаты героя больше не везёт
+    this.player.platformDx = 0;
+    // арена непобеждённого стража — тишина до пробуждения. Тихо: победный аккорд — только когда страж
+    // и правда повержен, а не при входе на арену или повторе боя
+    if (def.boss && !this.save.flags['boss:' + def.boss]) sound.music(null, true);
     else sound.music(def.boss ? this.zone.music : (def.music ?? this.zone.music));
   }
 
@@ -487,6 +495,23 @@ export class Play implements Scene, PlayerHost {
   /** Следующая арена в бою со стражами. */
   rushNext(): void {
     void import('../ui/bossrush').then((m) => m.rushNext(this));
+  }
+
+  /**
+   * Бой со стражами: отложенный шаг (следующая арена, итог). Считает игровые кадры, а не часы:
+   * под паузой и любым окном счёт стоит, а пока герой гибнет или возвращается из пропасти — ждёт.
+   */
+  rushWait: { t: number; run: () => void } | null = null;
+  rushLater(frames: number, run: () => void): void {
+    this.rushWait = { t: frames, run };
+  }
+  /** Выполнить отложенный шаг сейчас. false — ждать было нечего. */
+  rushFlush(): boolean {
+    const w = this.rushWait;
+    if (!w) return false;
+    this.rushWait = null;
+    w.run();
+    return true;
   }
 
   autosave(): void {
@@ -693,7 +718,7 @@ export class Play implements Scene, PlayerHost {
         this.parts.burst(p.cx, p.cy - 2, 18, '#fff3c4', 2.4, this.rng, 26, 0.02, 1, PK.GLOW);
         for (let i = 0; i < 6; i++) this.parts.spawn(p.cx + this.rng.range(-6, 6), p.cy, 0, this.rng.range(-1.4, -0.6), 30, '#ff7aa0', 2, -0.01, PK.GLOW, 0.97);
         // держишь дальше — следующий вдох, если есть свет и рана
-        if (this.light >= 1 && this.hp < this.save.maxHp) {
+        if (this.light >= 1 && this.hp < this.maxHearts) {
           this.focusT = 1;
           sound.sfx('focus');
         } else this.cancelFocus();
@@ -703,7 +728,7 @@ export class Play implements Scene, PlayerHost {
     if (!want) return;
     const pressed = this.input.pressed('heal');
     if (p.state !== 'normal' || !p.onGround || this.attack) return;
-    if (this.hp >= this.save.maxHp) {
+    if (this.hp >= this.maxHearts) {
       if (pressed) this.toastMsg('Ран нет — свет побережём.', '#ffd46b');
       return;
     }
@@ -719,7 +744,7 @@ export class Play implements Scene, PlayerHost {
   }
 
   heal(n: number): void {
-    this.hp = Math.min(this.save.maxHp, this.hp + n);
+    this.hp = Math.min(this.maxHearts, this.hp + n);
   }
 
   gainLight(n: number): void {
@@ -916,6 +941,7 @@ export class Play implements Scene, PlayerHost {
 
   private renderRings(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
     for (const g of this.rings) {
+      if (g.t >= g.max) continue;
       const k = g.t / g.max;
       const rad = g.r * (1 - Math.pow(1 - k, 3));
       ctx.globalAlpha = (1 - k) * 0.9;
@@ -1079,6 +1105,11 @@ export class Play implements Scene, PlayerHost {
       if (this.modal?.done) this.modal = null;
       return;
     }
+    if (this.opening > 0) {
+      // окно ещё грузится — игра уже на паузе
+      if (++this.opening > Play.OPEN_WAIT) this.opening = 0;
+      return;
+    }
     if (this.input.pressed('pause') && this.deathT === 0) {
       this.openPause();
       return;
@@ -1140,8 +1171,10 @@ export class Play implements Scene, PlayerHost {
       }
       if (this.corpses[0]!.t > CORPSE_T) this.corpses = this.corpses.filter((c) => c.t <= CORPSE_T);
     }
-    if (this.rings.length && this.rings[0]!.t > this.rings[0]!.max) this.rings = this.rings.filter((r) => r.t <= r.max);
+    // кольца живут разный срок: короткое за длинным гаснет раньше первого в списке
+    if (this.rings.some((r) => r.t > r.max)) this.rings = this.rings.filter((r) => r.t <= r.max);
     if (this.victory && ++this.victory.t > 260) this.victory = null;
+    if (this.rushWait && this.deathT === 0 && this.respawnT === 0 && --this.rushWait.t <= 0) this.rushFlush();
     if (this.slowmo > 0) {
       this.slowmo--;
       if (this.slowmo % 3 !== 0) {
@@ -1210,7 +1243,7 @@ export class Play implements Scene, PlayerHost {
     // одно сердце: сердце стучит, края экрана краснеют
     if (this.hp === 1 && this.save.maxHp > 1 && this.time % 72 === 0) sound.sfx('heartbeat', 1, 0.8);
     // подсказка про вдох, когда впервые есть и рана, и свет
-    if (!this.healHinted && !this.rush && this.hp < this.save.maxHp && this.light >= 1 && !this.bossActive && !this.toast) {
+    if (!this.healHinted && !this.rush && this.hp < this.maxHearts && this.light >= 1 && !this.bossActive && !this.toast) {
       this.healHinted = true;
       if (!this.save.flags['hint:heal']) {
         this.save.flags['hint:heal'] = 1;
@@ -1408,7 +1441,7 @@ export class Play implements Scene, PlayerHost {
       return;
     }
     this.deathT = 0;
-    this.hp = this.save.maxHp;
+    this.hp = this.maxHearts;
     this.light = this.save.lightMax;
     this.player.state = 'normal';
     this.player.invuln = 60;
@@ -1416,23 +1449,40 @@ export class Play implements Scene, PlayerHost {
     this.autosave();
   }
 
-  openPause(): void {
-    void import('../ui/pause').then((m) => {
-      this.modal = new m.PauseMenu();
-    });
+  /**
+   * Окно паузы или карты подгружается: сколько кадров его ждём (0 — не ждём). Игра встаёт сразу,
+   * а не когда окно догрузится; если оно не пришло за три секунды (нет сети) — игра идёт дальше.
+   */
+  private opening = 0;
+  private static readonly OPEN_WAIT = 180;
+
+  /** Открыть подгружаемое окно: игра замирает сразу; чужое окно, успевшее открыться раньше, не затирается. */
+  private openLazy(load: Promise<Modal>): void {
+    if (this.opening > 0) return;
+    this.opening = 1;
+    load.then(
+      (m) => {
+        this.opening = 0;
+        if (!this.modal) this.modal = m;
+      },
+      () => {
+        this.opening = 0;
+      },
+    );
     sound.sfx('menu');
   }
 
+  openPause(): void {
+    this.openLazy(import('../ui/pause').then((m) => new m.PauseMenu()));
+  }
+
   openMap(): void {
-    void import('../ui/mapview').then((m) => {
-      this.modal = new m.MapView(this);
-    });
-    sound.sfx('menu');
+    this.openLazy(import('../ui/mapview').then((m) => new m.MapView(this)));
   }
 
   // ───────────── Рендер ─────────────
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
-    const a = this.hitstop > 0 || this.modal ? 1 : alpha;
+    const a = this.hitstop > 0 || this.modal || this.opening > 0 ? 1 : alpha;
     this.labels.length = 0;
     if (this.bg.k !== bakeScale()) {
       // сменилось качество картинки — гладкие слои перепекаются под новый масштаб
@@ -1467,15 +1517,16 @@ export class Play implements Scene, PlayerHost {
     // на арене стража дымка стелется за бойцами: поверх она выбеливала их контур, и удар читался хуже
     const fogBack = !!this.def.boss;
     if (fogBack && !HD.lite) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
+    // убитые и подобранные уходят из списка раз в полсекунды, а с экрана — сразу
     for (const e of this.ents) {
-      if (e.z >= 0) continue;
+      if (e.z >= 0 || e.dead) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
     this.renderGhost(ctx, camX, camY);
     this.renderCorpses(ctx, camX, camY);
     this.renderPlayer(ctx, camX, camY, a);
     for (const e of this.ents) {
-      if (e.z < 0) continue;
+      if (e.z < 0 || e.dead) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
     this.liquids.render(ctx, camX, camY, this.time);
@@ -1500,7 +1551,7 @@ export class Play implements Scene, PlayerHost {
     L.add(plx + p.facing * 3, ply + 2, (pr + Math.sin(this.time * 0.1) * 2) * 1.25, '#ffcf6a', this.lighting ? 0.95 : 0.28, 0.1, true);
     if (this.focusT > 0) L.add(plx, ply, 30 + this.focusT * 0.6, '#ffe9a8', 0.5, 0.05);
     if (this.chargeT > 8) L.add(plx, ply, 26 + Math.min(CHARGE_T, this.chargeT) * 0.9, '#ffd46b', this.chargeT >= CHARGE_T ? 0.5 : 0.25, 0.1);
-    for (const e of this.ents) e.lights(this);
+    for (const e of this.ents) if (!e.dead) e.lights(this);
     // светящиеся детали комнаты: окна, кристаллы, неоновые кромки
     for (const g of this.layers.glows) {
       if (g.x < fcx - g.r || g.x > fcx + VIEW_W + g.r || g.y < fcy - g.r || g.y > fcy + VIEW_H + g.r) continue;
@@ -1514,7 +1565,9 @@ export class Play implements Scene, PlayerHost {
     this.heroView.renderGlow(ctx, this, a);
     if (L.darkness >= 0.45) drawEdges(ctx, this.layers, camX, camY, L.darkness, VIEW_W, VIEW_H);
     // свечение врагов поверх темноты: глаза, ядра, телеграф
-    for (const e of this.ents) (e as { renderEmit?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void }).renderEmit?.(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
+    for (const e of this.ents)
+      if (!e.dead)
+        (e as { renderEmit?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void }).renderEmit?.(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     flushHalos(ctx);
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);

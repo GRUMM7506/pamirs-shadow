@@ -6,7 +6,7 @@
  */
 import { getRoom } from '../world/world';
 import { completion } from './completion';
-import { deleteSlot, deserialize, loadSlot, serialize, SLOTS, storage, STORE, writeSlot, type SaveData, type Storage } from './save';
+import { deleteSlot, deserialize, loadSlot, migrate, SAVE_VERSION, serialize, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData, type Storage } from './save';
 
 export interface Bundle {
   v: 1;
@@ -136,7 +136,7 @@ export function extractCode(text: string): string | null {
 }
 
 /** Сохранение из чужих рук: типы на месте, комната существует — иначе игра упадёт уже после приёма. */
-function sane(s: SaveData): boolean {
+export function sane(s: SaveData): boolean {
   const nums = [s.maxHp, s.heartShards, s.lightMax, s.coins, s.slotsMax, s.time, s.deaths, s.ngPlus];
   const lists = [s.abilities, s.visited, s.collected, s.bosses, s.amulets, s.equipped, s.frescoes];
   return (
@@ -150,6 +150,25 @@ function sane(s: SaveData): boolean {
     s.splits !== null &&
     (s.dropped === null || (typeof s.dropped === 'object' && typeof s.dropped.room === 'string' && Number.isFinite(s.dropped.amount)))
   );
+}
+
+/**
+ * Сохранение из файла (пункт «Импорт»). null — это не сохранение игры: чужой JSON, файл от более
+ * новой версии, битые данные. Миграция сама достроит любой объект до «новой игры», поэтому версия
+ * и комната проверяются в самом файле, до неё.
+ */
+export function readSaveFile(text: string): SaveData | null {
+  try {
+    const raw = JSON.parse(text) as Record<string, unknown> | null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const v = raw.version;
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > SAVE_VERSION) return null;
+    if (typeof raw.room !== 'string' || !getRoom(raw.room)) return null;
+    const s = migrate(raw);
+    return sane(s) ? s : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function decodeBundle(text: string): Promise<Bundle> {
@@ -252,19 +271,18 @@ export function applyBundle(b: Bundle, st: Storage | null = storage()): { slots:
   b.slots.forEach((s, i) => {
     if (!s) return;
     deleteSlot(i, st); // вместе со здешним призраком: он от другого пути
-    writeSlot(i, s, st);
-    slots++;
+    if (writeSlot(i, s, st)) slots++;
   });
   const mine = readJson<unknown>(st, STORE.ach, []);
   const set = new Set(Array.isArray(mine) ? (mine as string[]) : []);
   const before = set.size;
   for (const a of b.ach) set.add(a);
-  if (set.size > before) st.setItem(STORE.ach, JSON.stringify([...set]));
-  if (b.cleared || b.slots.some((s) => !!s?.flags.cleared)) st.setItem(STORE.cleared, '1');
+  if (set.size > before) storeSet(STORE.ach, JSON.stringify([...set]), st);
+  if (b.cleared || b.slots.some((s) => !!s?.flags.cleared)) storeSet(STORE.cleared, '1', st);
   const best = Number(st.getItem(STORE.rush) ?? 0) || 0;
-  if (b.rush > 0 && (!best || b.rush < best)) st.setItem(STORE.rush, String(b.rush));
+  if (b.rush > 0 && (!best || b.rush < best)) storeSet(STORE.rush, String(b.rush), st);
   // «Продолжить» на новом устройстве ведёт в перенесённое: в тот же слот, что и там, иначе — в первый пришедший
   const cont = b.last >= 0 && b.slots[b.last] ? b.last : b.slots.findIndex((s) => !!s);
-  if (cont >= 0) st.setItem(STORE.last, String(cont));
+  if (cont >= 0) storeSet(STORE.last, String(cont), st);
   return { slots, ach: set.size - before };
 }

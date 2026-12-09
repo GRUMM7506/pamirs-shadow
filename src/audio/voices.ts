@@ -96,6 +96,11 @@ export function makeInsert(c: BaseAudioContext, inst: Inst, out: AudioNode): Aud
     const lvl = c.createGain();
     lvl.gain.value = 0.17;
     pre.connect(sh).connect(lp).connect(mid).connect(lvl);
+    // старый Safari панорамы не умеет: рифф без «двойной записи», по центру (иначе первая же нота роняет планировщик)
+    if (typeof c.createStereoPanner !== 'function') {
+      lvl.connect(out);
+      return pre;
+    }
     const panL = c.createStereoPanner();
     panL.pan.value = -0.7;
     const panR = c.createStereoPanner();

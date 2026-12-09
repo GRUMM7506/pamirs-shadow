@@ -599,7 +599,13 @@ export function drawWeather(c: Ctx, a: Atmos, worldX: number, time: number, indo
     // струи несутся быстрее камеры: ближний план
     c.globalAlpha = 0.6 * w.k;
     const oy = (time * 0.9) % 135;
-    for (let y = oy - 135, i = 0; y < VIEW_H; y += 135, i++) wrapImg(c, a.blizzard, worldX * 1.3 + time * (7 + i * 1.5) + i * 90, y, 256, 135);
+    // у каждой полосы свой сдвиг и скорость — и они едут вместе с ней, а не остаются на месте экрана:
+    // иначе раз в 150 тиков все струи разом прыгали вбок
+    const turn = Math.floor((time * 0.9) / 135);
+    for (let y = oy - 135, i = 0; y < VIEW_H; y += 135, i++) {
+      const id = i - turn;
+      wrapImg(c, a.blizzard, worldX * 1.3 + time * (7 + (((id % 3) + 3) % 3) * 1.5) + id * 90, y, 256, 135);
+    }
     c.globalAlpha = 1;
   }
 }

@@ -505,13 +505,14 @@ export function drawHints(ctx: CanvasRenderingContext2D, input: Input, hints: re
   }
 }
 
-/** Неоновая надпись: мягкое свечение пикселями вокруг букв. */
+/** Неоновая надпись: мягкое свечение пикселями вокруг букв. Прозрачность, заданная снаружи (появление, мерцание), сохраняется. */
 export function neonText(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, color: string, glowColor: string, glow = 0.35, align: 'left' | 'center' | 'right' = 'left', scale = 1): void {
   const prev = ctx.globalCompositeOperation;
+  const a0 = ctx.globalAlpha;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = glow;
+  ctx.globalAlpha = a0 * glow;
   for (const [dx, dy] of GLOW_OFF) drawText(ctx, s, x + dx * scale, y + dy * scale, { color: glowColor, shadow: null, align, scale });
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = a0;
   ctx.globalCompositeOperation = prev;
   drawText(ctx, s, x, y, { color, align, scale });
 }

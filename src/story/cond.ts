@@ -126,7 +126,7 @@ class Parser {
     if (head === 'quest' && c >= 0) {
       if (!this.eat('=')) return { k: 'quest', id, state: 'known' };
       const st = this.word();
-      if (!(st in QUEST_STATES)) throw this.err(`состояние поручения — none, active или done, а не «${st}»`);
+      if (!Object.hasOwn(QUEST_STATES, st)) throw this.err(`состояние поручения — none, active или done, а не «${st}»`);
       return { k: 'quest', id, state: st as 'none' | 'active' | 'done' };
     }
     if (head === 'flag' && c >= 0) {
@@ -137,7 +137,7 @@ class Parser {
       if (!(PREFIXES as readonly string[]).includes(head)) throw this.err(`не знаю «${head}:» (есть has, boss, talk, item, song, fresco, room, quest, flag)`);
       return { k: head as (typeof PREFIXES)[number], id };
     }
-    if (!(w in COUNTERS)) throw this.err(`не знаю «${w}» (счётчики: ${Object.keys(COUNTERS).join(', ')})`);
+    if (!Object.hasOwn(COUNTERS, w)) throw this.err(`не знаю «${w}» (счётчики: ${Object.keys(COUNTERS).join(', ')})`);
     const op = this.op();
     return op ? { k: 'num', src: 'counter', id: w, op, n: this.number() } : { k: 'num', src: 'counter', id: w, op: '>', n: 0 };
   }

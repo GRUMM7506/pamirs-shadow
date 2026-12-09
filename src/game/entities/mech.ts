@@ -419,6 +419,12 @@ export class RockSpawner extends Entity {
   }
 }
 
+/**
+ * Кадр, в который героя вёз какой-нибудь настил. Остальные настилы в этот кадр его разгон не трогают:
+ * иначе тот, что стоит в списке позже, обнулял разгон, и прыжок с движущегося настила терял скорость.
+ */
+const carried = new WeakMap<Play, number>();
+
 /** Движущаяся платформа (туда-обратно), переносит героя. */
 export class MovingPlatform extends Entity {
   solid: Solid;
@@ -461,7 +467,8 @@ export class MovingPlatform extends Entity {
       if (dx !== 0) pl.body.moveX(p.map, dx);
       if (dy < 0) pl.body.y = this.y - pl.body.h;
       pl.platformDx = dx;
-    } else pl.platformDx = 0;
+      carried.set(p, p.time);
+    } else if (carried.get(p) !== p.time) pl.platformDx = 0;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const z = p.zone;
@@ -707,7 +714,7 @@ export class HotSpring extends Entity {
     }
     const pl = p.player;
     const inside = pl.inWater && pl.cx >= this.x && pl.cx < this.x + this.w && pl.bottom > this.y && pl.bottom <= this.y + this.h + 2;
-    if (!inside || p.hp >= p.save.maxHp) {
+    if (!inside || p.hp >= p.maxHearts) {
       this.soak = 0;
       return;
     }

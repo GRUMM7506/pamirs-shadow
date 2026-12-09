@@ -44,11 +44,13 @@ export class PhotoMode implements Modal {
         return;
       }
     } else {
-      if (this.t > 3 && (inp.pressed('back') || inp.pressed('pause'))) {
+      // на клавиатуре X — и «удар», и «назад»: здесь это фильтр, а выход — пауза или «назад» без удара
+      const flt = inp.pressed('attack');
+      if (this.t > 3 && (inp.pressed('pause') || (inp.pressed('back') && !flt))) {
         this.exit(p);
         return;
       }
-      if (inp.pressed('attack')) {
+      if (flt) {
         this.filter = (this.filter + 1) % FILTERS.length;
         sound.sfx('blip', 1 + this.filter * 0.1, 0.4);
       }

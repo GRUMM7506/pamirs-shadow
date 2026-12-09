@@ -734,7 +734,7 @@ export class Khurshed extends Boss {
     return p.ents.some((e) => e instanceof Crook && !e.dead);
   }
   /** Клубком он ниже: одиночный прыжок через него успевает. */
-  private curl(on: boolean): void {
+  private curl(p: Play, on: boolean): void {
     if (on === this.rolling) return;
     this.rolling = on;
     // хитбокс клубка меньше рисунка: одиночный прыжок берёт 54 px, клубок — 44
@@ -742,6 +742,15 @@ export class Khurshed extends Boss {
     this.w = on ? 48 : 60;
     this.y += on ? 24 : -24;
     this.h = on ? 44 : 68;
+    if (on || !p.map.solidRect(this.x, this.y, this.w, this.h)) return;
+    // клубок докатился вплотную к стене или воротам, а встал он шире: отодвинуть, иначе вязнет в них до конца боя
+    for (let d = 1; d <= 12; d++) {
+      for (const s of [d, -d]) {
+        if (p.map.solidRect(this.x + s, this.y, this.w, this.h)) continue;
+        this.x += s;
+        return;
+      }
+    }
   }
   override fight(p: Play): void {
     const pl = p.player;
@@ -819,7 +828,7 @@ export class Khurshed extends Boss {
       }
       case K.roll:
         // клубком через всю кошару; от стены — обратно (по разу на фазу), потом кружится голова
-        if (this.stateT === 36) this.curl(true);
+        if (this.stateT === 36) this.curl(p, true);
         if (this.stateT >= 36) {
           const sp = 3.5 + this.phase * 0.4;
           const [hx] = this.move(p, this.facing * sp, 0);
@@ -830,7 +839,7 @@ export class Khurshed extends Boss {
             sound.sfx('slam', 0.9);
             if (--this.passes > 0) this.facing = -this.facing;
             else {
-              this.curl(false);
+              this.curl(p, false);
               this.fromFlop = false;
               this.setState(K.dazed);
             }
@@ -913,10 +922,9 @@ export class Khurshed extends Boss {
     else if (pick !== K.tea) this.tell(16, 0.9);
   }
   override onPhase(p: Play): void {
-    this.curl(false);
+    this.curl(p, false);
     this.teaLeft = 1;
     sound.sfx('bleat', 0.7, 0.8);
-    void p;
   }
   override update(p: Play): void {
     if (this.dyingT > 0) {
@@ -939,7 +947,7 @@ export class Khurshed extends Boss {
   }
   override die(p: Play): void {
     if (this.dyingT > 0) return;
-    this.curl(false);
+    this.curl(p, false);
     super.die(p);
     for (const e of p.ents) if (e instanceof Crook || e instanceof StampedeSheep || e instanceof TossedSheep) e.dead = true;
   }

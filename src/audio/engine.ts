@@ -24,6 +24,16 @@ interface Playing {
   pass: number;
 }
 
+/** Дека своей кассеты: плеер файла, его вход в граф и узлы «без голоса». */
+interface Deck {
+  url: string;
+  novoice: boolean;
+  el: HTMLAudioElement;
+  src: MediaElementAudioSourceNode;
+  out: GainNode;
+  fx: AudioNode[];
+}
+
 export class WebAudioSound implements SoundApi {
   ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -70,7 +80,9 @@ export class WebAudioSound implements SoundApi {
   private chay = { end: 0, bar: 0, chord: 0 };
   /** Своя кассета игрока: что вставлено и собранная под неё цепочка. */
   private own: OwnTape | null = null;
-  private deck: { url: string; novoice: boolean; el: HTMLAudioElement; src: MediaElementAudioSourceNode; out: GainNode } | null = null;
+  private deck: Deck | null = null;
+  /** Кассета, которую плеер не смог прочитать: вместо неё играют записи игры, пока не вставят другую. */
+  private badTape: string | null = null;
   /** Имя записи, вместо которой сейчас играет кассета (или '@tape'). */
   private tapeOn: string | null = null;
   /** Сообщить игре, что запись зазвучала (магнитофон запоминает услышанное). */
@@ -162,8 +174,14 @@ export class WebAudioSound implements SoundApi {
       comp.connect(this.analyser);
       document.addEventListener('visibilitychange', () => {
         if (!this.ctx) return;
-        if (document.hidden) void this.ctx.suspend();
-        else void this.ctx.resume();
+        if (document.hidden) {
+          void this.ctx.suspend();
+          // своя кассета — отдельный плеер: без паузы лента мотается дальше в тишине
+          if (this.tapeOn) this.deck?.el.pause();
+        } else {
+          void this.ctx.resume();
+          this.wakeDeck();
+        }
       });
       if (this.want) {
         const w = this.want;
@@ -171,7 +189,11 @@ export class WebAudioSound implements SoundApi {
         this.music(w);
       }
     }
-    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+    if (this.ctx.state !== 'running') {
+      void this.ctx.resume().catch(() => undefined);
+      // звук усыпляли (звонок) — лента кассеты тоже встала; пускаем её прямо из нажатия игрока
+      if (!document.hidden) this.wakeDeck();
+    }
   }
 
   setVolumes(music: number, sfx: number): void {
@@ -292,7 +314,7 @@ export class WebAudioSound implements SoundApi {
     const f = this.tone.frequency;
     f.cancelScheduledValues(t);
     f.setTargetAtTime(1800, t, 0.04);
-    f.setTargetAtTime(18000, t + 0.3, 0.45);
+    f.setTargetAtTime(toneHz(this.level, this.under, !!this.tapeOn), t + 0.3, 0.45);
   }
 
   /** Музыка коротко «приседает», чтобы важный звук прозвучал. */
@@ -354,9 +376,9 @@ export class WebAudioSound implements SoundApi {
         requestIdleCallback?: (cb: (d: Deadline) => void, o?: { timeout: number }) => number;
       }
     ).requestIdleCallback;
-    const idle = (cb: (d: Deadline | null) => void, timeout: number): void => {
+    const idle = (cb: (d: Deadline | null) => void, timeout: number, late = 30): void => {
       if (ric) ric.call(window, cb, { timeout });
-      else setTimeout(() => cb(null), 30);
+      else setTimeout(() => cb(null), late);
     };
     let waitHeavy = 0;
     const step = (d: Deadline | null): void => {
@@ -371,9 +393,10 @@ export class WebAudioSound implements SoundApi {
         return;
       }
       waitHeavy = 0;
-      this.warmQueue.shift();
-      this.renderVariant(job[0], job[1]);
-      idle(step, 600);
+      // нет requestIdleCallback (Safari, iPhone) — простоя не узнать: сначала всё лёгкое, долгие потом и вразрядку
+      const [pick] = this.warmQueue.splice(ric ? 0 : warmPick(this.warmQueue), 1);
+      this.renderVariant(pick![0], pick![1]);
+      idle(step, 600, HEAVY.has(pick![0]) ? HEAVY_GAP : 30);
     };
     idle(step, 600);
   }
@@ -440,9 +463,14 @@ export class WebAudioSound implements SoundApi {
   }
 
   // ─────────── Музыка ───────────
-  music(name: string | null): void {
-    // меню и титры — без фона зоны
-    if (name && (name === 'title' || name.startsWith('ending'))) this.setAmb(null);
+  music(name: string | null, quiet = false): void {
+    if (name && (name === 'title' || name.startsWith('ending'))) {
+      // меню и титры — без фона зоны
+      this.setAmb(null);
+      // из игры могли выйти под водой или сидя в чайхане: в меню глушить уже нечего
+      this.underwater(false);
+      if (this.level < 0) this.intensity(0);
+    }
     if (!this.ctx) {
       this.want = name;
       return;
@@ -457,7 +485,7 @@ export class WebAudioSound implements SoundApi {
       return;
     }
     if (this.tapeOn) this.stopDeck();
-    if (this.playing && !name && this.playing.song.drive && t - this.lastDie > 3) {
+    if (this.playing && !name && !quiet && this.playing.song.drive && t - this.lastDie > 3) {
       // страж повержен: трек не затухает, а кончается аккордом на сильной доле
       this.cadence(this.playing);
       this.playing = null;
@@ -471,9 +499,24 @@ export class WebAudioSound implements SoundApi {
     }
     if (!name) return;
     // своя кассета: в магнитофоне или вместо выбранной записи
-    if (this.own && (name === TAPE || this.own.as === tapeKey(name)) && this.startDeck(name)) return;
+    if (
+      this.own &&
+      this.own.url !== this.badTape &&
+      (name === TAPE || this.own.as === tapeKey(name)) &&
+      this.startDeck(name)
+    )
+      return;
+    this.startSong(name);
+  }
+
+  /** Собрать и запустить запись игры (синтезатор). */
+  private startSong(name: string): void {
+    const c = this.ctx;
     const song = buildSong(name);
-    if (!song) return;
+    if (!c || !song) return;
+    const t = c.currentTime;
+    // дутарист начинает с тоники новой песни, а не с баса прежней
+    this.chay.chord = 0;
     const bus = c.createGain();
     bus.gain.setValueAtTime(0, t);
     bus.gain.linearRampToValueAtTime(1, t + 1.2);
@@ -512,6 +555,11 @@ export class WebAudioSound implements SoundApi {
   // ─────────── Своя кассета ───────────
   tape(t: OwnTape | null): void {
     const was = this.tapeOn;
+    // та же кассета играет и остаётся на своём месте — лента идёт дальше, не с начала
+    if (was && t && this.deck?.url === t.url && (was === TAPE || t.as === tapeKey(was))) {
+      this.own = t;
+      if (this.buildDeck()) return;
+    }
     if (was) this.stopDeck();
     this.own = t;
     // играла кассета — продолжаем тем, что теперь положено на её место
@@ -526,9 +574,13 @@ export class WebAudioSound implements SoundApi {
     const c = this.ctx;
     const o = this.own;
     if (!c || !o) return false;
-    if (this.deck && this.deck.url === o.url && this.deck.novoice === o.novoice) return true;
-    this.dropDeck();
     try {
+      // та же лента: плеер не трогаем (играет дальше), «без голоса» — только перецепить узлы
+      if (this.deck && this.deck.url === o.url) {
+        if (this.deck.novoice !== o.novoice) this.wireDeck(this.deck, o.novoice);
+        return true;
+      }
+      this.dropDeck();
       const el = new Audio(o.url);
       el.loop = true;
       el.preload = 'auto';
@@ -536,33 +588,50 @@ export class WebAudioSound implements SoundApi {
       const out = c.createGain();
       out.gain.value = 0;
       out.connect(this.musicBus);
-      if (o.novoice && typeof c.createChannelSplitter === 'function') {
-        const sp = c.createChannelSplitter(2);
-        const neg = c.createGain();
-        neg.gain.value = -1;
-        const side = c.createBiquadFilter();
-        side.type = 'highpass';
-        side.frequency.value = 160;
-        src.connect(sp);
-        sp.connect(side, 0);
-        sp.connect(neg, 1);
-        neg.connect(side);
-        const mono = c.createGain();
-        mono.channelCount = 1;
-        mono.channelCountMode = 'explicit';
-        mono.gain.value = 0.9;
-        const low = c.createBiquadFilter();
-        low.type = 'lowpass';
-        low.frequency.value = 160;
-        src.connect(mono).connect(low);
-        side.connect(out);
-        low.connect(out);
-      } else src.connect(out);
-      this.deck = { url: o.url, novoice: o.novoice, el, src, out };
+      const d: Deck = { url: o.url, novoice: o.novoice, el, src, out, fx: [] };
+      this.wireDeck(d, o.novoice);
+      // файл не читается — не молчим, а играем запись игры
+      el.addEventListener('error', () => this.deckFailed(el, true));
+      this.deck = d;
       return true;
     } catch {
+      // недособранную деку не оставляем: в следующий раз соберётся заново (или сыграет запись игры)
+      this.dropDeck();
       return false;
     }
+  }
+
+  /** Путь от плеера до выхода деки: напрямую или через вычитание голоса. */
+  private wireDeck(d: Deck, novoice: boolean): void {
+    const c = this.ctx!;
+    const { src, out } = d;
+    src.disconnect();
+    for (const n of d.fx) n.disconnect();
+    d.fx = [];
+    d.novoice = novoice;
+    if (novoice && typeof c.createChannelSplitter === 'function') {
+      const sp = c.createChannelSplitter(2);
+      const neg = c.createGain();
+      neg.gain.value = -1;
+      const side = c.createBiquadFilter();
+      side.type = 'highpass';
+      side.frequency.value = 160;
+      src.connect(sp);
+      sp.connect(side, 0);
+      sp.connect(neg, 1);
+      neg.connect(side);
+      const mono = c.createGain();
+      mono.channelCount = 1;
+      mono.channelCountMode = 'explicit';
+      mono.gain.value = 0.9;
+      const low = c.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 160;
+      src.connect(mono).connect(low);
+      side.connect(out);
+      low.connect(out);
+      d.fx = [sp, neg, side, mono, low];
+    } else src.connect(out);
   }
 
   private dropDeck(): void {
@@ -579,13 +648,46 @@ export class WebAudioSound implements SoundApi {
     const d = this.deck;
     const t = this.ctx.currentTime;
     d.el.currentTime = 0;
-    void d.el.play().catch(() => undefined);
+    this.tapeOn = name;
+    this.playDeck(d);
     d.out.gain.cancelScheduledValues(t);
     d.out.gain.setValueAtTime(0, t);
     d.out.gain.linearRampToValueAtTime(TAPE_LEVEL, t + 0.8);
-    this.tapeOn = name;
-    this.tone.frequency.setTargetAtTime(this.under ? 700 : 18000, t, 0.2);
+    this.setTone(t, 0.2);
     return true;
+  }
+
+  /** Пустить ленту. Не пошла (браузер не дал, файл не читается) — вместо тишины играет запись игры. */
+  private playDeck(d: Deck): void {
+    const el = d.el;
+    void el.play().catch((err: unknown) => {
+      const why = (err as { name?: string } | null)?.name;
+      // прервали сами (пауза, вкладку спрятали, сменили кассету) — это не отказ
+      if (why !== 'AbortError') this.deckFailed(el, why === 'NotSupportedError');
+    });
+  }
+
+  /** Кассета должна играть, а лента стоит (вкладку прятали, звук усыпляли) — дальше с того же места. */
+  private wakeDeck(): void {
+    const d = this.deck;
+    if (d && this.tapeOn && d.el.paused) this.playDeck(d);
+  }
+
+  /**
+   * Плеер не смог играть кассету. forGood — файл не читается вовсе: к нему больше не обращаемся
+   * (иначе каждая смена музыки — новая попытка и тишина). Запись, которую кассета подменяла, играет синтезатор.
+   */
+  private deckFailed(el: HTMLAudioElement, forGood: boolean): void {
+    const d = this.deck;
+    if (!d || d.el !== el) return;
+    const name = this.tapeOn;
+    if (forGood) {
+      this.badTape = d.url;
+      this.tapeOn = null;
+      this.dropDeck();
+    } else if (name) this.stopDeck();
+    // у самой кассеты в магнитофоне замены нет — там остаётся тишина
+    if (name && name !== TAPE && !this.playing) this.startSong(name);
   }
 
   private stopDeck(): void {
@@ -658,10 +760,23 @@ export class WebAudioSound implements SoundApi {
     this.amb?.setLevel((this.indoor ? 0.5 : 1) * (v < 0 ? 0.6 : v >= 1 ? 0.35 : v > 0 ? 0.8 : 1));
   }
 
+  /**
+   * Общий срез музыки — к значению под текущее место героя. Прежние планы (возврат после удара сердца)
+   * отменяются: иначе они сработают позже и перебьют новое значение.
+   */
+  private setTone(t: number, tc: number): void {
+    const f = this.tone.frequency;
+    f.cancelScheduledValues(t);
+    f.setTargetAtTime(toneHz(this.level, this.under, !!this.tapeOn), t, tc);
+  }
+
   private applyLevel(now: boolean): void {
-    const p = this.playing;
-    if (!p || !this.ctx) return;
+    if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    // срез общий и для своей кассеты — двигаем его, даже когда синтезатор молчит
+    this.setTone(t, this.under ? 0.12 : 0.4);
+    const p = this.playing;
+    if (!p) return;
     const v = this.level;
     const tc = now ? 0.01 : 0.6;
     const calm = v < 0 ? 0.7 : 1;
@@ -670,9 +785,6 @@ export class WebAudioSound implements SoundApi {
     p.layers.calm.gain.setTargetAtTime(calm, t, tc);
     p.layers.action.gain.setTargetAtTime(action, t, tc);
     p.layers.lead.gain.setTargetAtTime(lead, t, tc);
-    // в чайхане музыка «за стеной»: глуше
-    // под водой музыка тоже глохнет
-    this.tone.frequency.setTargetAtTime(v < 0 ? 1400 : this.under ? 700 : 18000, t, this.under ? 0.12 : 0.4);
   }
 
   private schedule(): void {
@@ -684,7 +796,10 @@ export class WebAudioSound implements SoundApi {
       const now = Date.now();
       if (!document.hidden && now - this.lastWake > 1000) {
         this.lastWake = now;
-        void c.resume().catch(() => undefined);
+        void c
+          .resume()
+          .then(() => this.wakeDeck())
+          .catch(() => undefined);
       }
       return;
     }
@@ -702,6 +817,8 @@ export class WebAudioSound implements SoundApi {
         if (n) {
           p.song = n;
           this.applySong(p, p.next);
+          // аккорд дутариста — заново от тоники: бас прежней песни к новой не подходит
+          this.chay.chord = 0;
         }
         // у песен зоны — короткий вдох между темами (раньше молчала до полуминуты — казалось, что музыка слетела)
         if (!p.song.drive && p.song.next) {
@@ -759,6 +876,23 @@ const HEAVY = new Set([
   'slam',
   'gate',
 ]);
+
+/** Пауза после долгого звука там, где простоя браузера не узнать (нет requestIdleCallback), мс. */
+const HEAVY_GAP = 400;
+
+/** Что прогревать следующим без requestIdleCallback: первый лёгкий звук очереди; остались одни долгие — первый. */
+export function warmPick(queue: readonly (readonly [string, unknown])[]): number {
+  const i = queue.findIndex((j) => !HEAVY.has(j[0]));
+  return i < 0 ? 0 : i;
+}
+
+/**
+ * Срез общего фильтра музыки, Гц. В чайхане музыка зоны «за стеной» (своя кассета играет в самой комнате —
+ * её стена не глушит), под водой глохнет всё, иначе фильтр открыт.
+ */
+export function toneHz(level: number, under: boolean, tape: boolean): number {
+  return level < 0 && !tape ? 1400 : under ? 700 : 18000;
+}
 
 /** Живые инструменты: чуть «плавают» во времени и силе удара. */
 const HUMAN = new Set(['rubab', 'dutar', 'santur', 'nay', 'ghijak', 'tak', 'dum', 'jingle']);

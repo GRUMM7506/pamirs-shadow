@@ -123,3 +123,12 @@ export function place(x: number, y: number, w: number, h: number): typeof placed
   placed.moved = bx !== x0 || by !== y0;
   return placed;
 }
+
+/**
+ * Шаг строк списка в меню: от первой строки до последней — не больше span px.
+ * Обычный шаг — max; длинный список сжимается, но не плотнее min (строки не должны слипаться).
+ */
+export function listStep(n: number, span: number, max: number, min = 1): number {
+  if (n <= 1) return max;
+  return Math.max(min, Math.min(max, Math.floor(span / (n - 1))));
+}

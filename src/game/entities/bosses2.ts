@@ -919,6 +919,17 @@ export class Albasty extends Boss {
     this.sx = this.cx;
     this.sy = this.cy;
   }
+  /** Смена фазы обрывает приём: проявиться целиком, а огни, что ещё кружили рядом, погасить — иначе они так и висят на месте. */
+  override onPhase(p: Play): void {
+    this.sunk = false;
+    this.alpha = 1;
+    for (const { e } of this.wisps) {
+      if (e.dead || e.friendly || e.vx !== 0 || e.vy !== 0) continue;
+      e.dead = true;
+      p.parts.burst(e.cx, e.cy, 5, e.color, 1.4, p.vrng, 14);
+    }
+    this.wisps = [];
+  }
   override die(p: Play): void {
     this.sunk = false;
     this.alpha = 1;

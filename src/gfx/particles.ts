@@ -1,6 +1,7 @@
 /** Пул частиц без аллокаций в горячем цикле. */
 import type { Rng } from '../engine/rng';
 import { makeCanvas, mix, rgba } from './canvas';
+import { VIEW_H, VIEW_W } from '../config';
 import { snap } from './hd';
 
 const N = 900;
@@ -132,7 +133,8 @@ export class Particles {
       if (isGlow !== additive || k === PK.RAIN) continue;
       const px = snap(this.x[i]! - camX);
       const py = snap(this.y[i]! - camY);
-      if (px < -12 || py < -12 || px > 492 || py > 282) continue;
+      // кадр бывает шире и выше 480×270 (телефон 21:9, планшет 4:3) — отсекаем по настоящему размеру
+      if (px < -12 || py < -12 || px > VIEW_W + 12 || py > VIEW_H + 12) continue;
       const ci = this.col[i]!;
       const t = this.life[i]! / this.max[i]!;
       let s = this.size[i]!;
@@ -204,7 +206,7 @@ export class Particles {
         if (this.life[i]! <= 0 || this.kind[i] !== PK.RAIN || this.size[i] !== plane) continue;
         const px = this.x[i]! - camX;
         const py = this.y[i]! - camY;
-        if (px < -12 || py < -12 || px > 492 || py > 290) continue;
+        if (px < -12 || py < -12 || px > VIEW_W + 12 || py > VIEW_H + 20) continue;
         if (!any) {
           any = true;
           ctx.beginPath();

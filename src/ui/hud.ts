@@ -207,6 +207,8 @@ const hint = { src: null as object | null, text: '', icon: '' as HintIcon, color
 /** Очередь достижений: по одному, каждое ~3,5 секунды. */
 const ach = { src: null as object | null, queue: [] as string[], cur: '', start: 0, dim: 1 };
 const ACH_T = 210;
+/** Чьи это уведомления: сохранение игры, для которой они копились. */
+let notesOf: object | null = null;
 
 let frame = 0;
 let fresh = false;
@@ -254,7 +256,7 @@ export function hudLayout(p: Play): void {
   if (p.permadeath) row += 11;
   L.rowBread = breadLeft(s) > 0 ? row : 0;
   if (L.rowBread) row += 11;
-  L.statusW = Math.max(s.maxHp * 10, s.lightMax * 9, 40) + 8;
+  L.statusW = Math.max(p.maxHearts * 10, s.lightMax * 9, 40) + 8;
   L.statusH = row;
   reserve(0, 0, (L.statusW + 4) * sc, (L.statusH + 2) * sc);
 
@@ -342,6 +344,17 @@ export function hudLayout(p: Play): void {
 }
 
 function updateNotes(p: Play): void {
+  // началась другая игра: её время идёт с нуля, и карточка прошлой игры «висела» бы невидимой,
+  // не пуская следующие. Подсказку и очередь достижений прошлой игры с собой не берём
+  if (notesOf !== p.save || p.time < ach.start) {
+    notesOf = p.save;
+    ach.src = null;
+    ach.queue.length = 0;
+    ach.cur = '';
+    ach.start = 0;
+    hint.src = null;
+    hint.alpha = 0;
+  }
   const t = p.toast;
   const isAch = !!t && t.text.startsWith(ACH);
   if (t && t !== (isAch ? ach.src : hint.src)) {
@@ -398,14 +411,16 @@ function track(p: Play): void {
   if (mem.save !== s) {
     mem.save = s;
     mem.hp = p.hp;
-    mem.maxHp = s.maxHp;
+    mem.maxHp = p.maxHearts;
     mem.coins = mem.shown = s.coins;
     mem.light = p.light;
     mem.popAt = mem.gainAt = mem.lossAt = mem.lightAt = mem.growAt = -999;
   }
-  if (s.maxHp > mem.maxHp) mem.growAt = p.time;
-  if (s.maxHp !== mem.maxHp) {
-    mem.maxHp = s.maxHp;
+  // сердец стало больше или меньше: нашёл новое, надел или снял зерно граната
+  const hearts = p.maxHearts;
+  if (hearts > mem.maxHp) mem.growAt = p.time;
+  if (hearts !== mem.maxHp) {
+    mem.maxHp = hearts;
     mem.hp = Math.min(mem.hp, p.hp);
   }
   if (p.hp !== mem.hp) {
@@ -491,7 +506,8 @@ function drawStatus(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
   const low = p.hp === 1 && s.maxHp > 1;
   const popK = 1 - (p.time - mem.popAt) / 26;
   const growK = 1 - (p.time - mem.growAt) / 60;
-  for (let i = 0; i < s.maxHp; i++) {
+  const hearts = p.maxHearts;
+  for (let i = 0; i < hearts; i++) {
     const full = p.hp >= i + 1;
     const hx = 7 + i * 10;
     let hy = 6;
@@ -513,7 +529,7 @@ function drawStatus(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
       ctx.drawImage(ic.heart, 4, 0, 5, 8, hx + 4 + dx, hy + dy + 1, 5, 8);
       ctx.globalAlpha = A;
     }
-    if (pop > 0 || (growK > 0 && i === s.maxHp - 1)) {
+    if (pop > 0 || (growK > 0 && i === hearts - 1)) {
       const k = Math.max(pop, growK);
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = A * k;

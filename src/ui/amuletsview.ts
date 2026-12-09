@@ -23,20 +23,28 @@ export class AmuletView implements Modal {
     }
     const inp = p.input;
     this.sel = navigate(this.sel, owned.length, inp.pressed('up'), inp.pressed('down'));
-    if (inp.pressed('confirm') || inp.pressed('jump') || inp.pressed('attack')) {
+    // «назад» и «удар» по умолчанию на одной клавише (X): здесь она уводит назад, а не снимает амулет
+    const back = inp.pressed('back') || inp.pressed('pause');
+    const ok = inp.pressed('confirm') || inp.pressed('jump') || (inp.pressed('attack') && !back);
+    if (ok) {
       const a = owned[this.sel]!;
       const eq = p.save.equipped;
+      // сердца считаются вместе с зерном граната: надел у самовара, будучи целым, — оно сразу полное
+      const whole = p.hp >= p.maxHearts;
       if (eq.includes(a.id)) {
         eq.splice(eq.indexOf(a.id), 1);
+        // сняли зерно граната — лишнее сердце уходит вместе с ним
+        p.hp = Math.min(p.hp, p.maxHearts);
         sound.sfx('blip', 0.8);
       } else if (usedSlots(eq) + a.slots <= p.save.slotsMax) {
         eq.push(a.id);
+        if (whole) p.hp = p.maxHearts;
         sound.sfx('equip');
       } else {
         sound.sfx('deny');
         p.toastMsg('Не хватает ячеек. Сними что-нибудь.', '#ff7aa0');
       }
-    } else if (inp.pressed('back') || inp.pressed('pause')) {
+    } else if (back) {
       p.input.consume();
       this.back();
     }

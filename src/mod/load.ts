@@ -24,11 +24,18 @@ export const activeStories: ActivePack[] = [];
 export const storyIssues: Issue[] = [];
 
 function use(raw: unknown, source: ActivePack['source']): void {
-  const p: GamePack | null = readPack(raw);
-  if (!p || packSize(p) === 0) return;
-  const issues = applyPack(p);
+  let p: GamePack | null = null;
+  let issues: Issue[];
+  try {
+    p = readPack(raw);
+    if (!p || packSize(p) === 0) return;
+    issues = applyPack(p);
+  } catch (e) {
+    // кривой набор не должен помешать игре запуститься: что успело примениться — осталось, остальное пропущено
+    issues = [{ level: 'error', at: 'набор', text: `сбой при применении: ${e instanceof Error ? e.message : String(e)}` }];
+  }
   storyIssues.push(...issues);
-  if (issues.some((i) => i.level === 'error')) {
+  if (!p || issues.some((i) => i.level === 'error')) {
     console.warn(`Набор игры (${source}) не применён:`, issues.filter((i) => i.level === 'error'));
     return;
   }

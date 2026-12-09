@@ -460,7 +460,7 @@ ${e.stack ?? ''}` : String(e);
     },
     music(id) {
       sound.intensity(id ? 1 : 0);
-      sound.music(id);
+      sound.music(id, true);
     },
     async renderMusic(id, sec, solo, wav) {
       const b = await renderSong(id, sec, solo);

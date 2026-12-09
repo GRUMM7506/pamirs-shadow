@@ -6,7 +6,7 @@ import type { Play } from '../game/play';
 import type { RoomDef } from '../world/room';
 import { ZONES } from '../world/zones';
 import { navigate, UI } from './frame';
-import type { Modal } from './modal';
+import { okOrBack, type Modal } from './modal';
 import { travelStops } from './worldmap';
 import { drawWorldMap, fitCam, type MapRect } from './mapview';
 import { drawDivider, drawHints, drawPanel, drawScrim, K, menuItem } from './kit';
@@ -38,7 +38,8 @@ export class TravelView implements Modal {
       sound.sfx('blip', 1.2, 0.3);
     }
     if (this.t < 10) return;
-    if (inp.pressed('confirm') || inp.pressed('jump') || inp.pressed('attack')) {
+    const act = okOrBack(inp);
+    if (act === 'ok') {
       const to = this.stops[this.sel]!;
       if (to.id === p.def.id) {
         sound.sfx('deny');
@@ -47,7 +48,7 @@ export class TravelView implements Modal {
       this.done = true;
       p.input.consume();
       p.travel(to.id);
-    } else if (inp.pressed('back')) {
+    } else if (act === 'back') {
       p.input.consume();
       this.back();
     }

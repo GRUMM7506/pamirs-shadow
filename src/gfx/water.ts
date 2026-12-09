@@ -316,6 +316,8 @@ export class Liquids {
       ctx.beginPath();
       ctx.moveTo(x0 - camX, y0 + 7);
       for (let x = x0; x <= x1; x += ws) ctx.lineTo(x - camX, y0 + this.wave(x, t));
+      // последняя точка — ровно у берега: иначе край волны мигал, пока камера едет
+      ctx.lineTo(x1 - camX, y0 + this.wave(x1, t));
       ctx.lineTo(x1 - camX, y0 + 7);
       ctx.closePath();
       const g = ctx.createLinearGradient(0, y0 - 2, 0, y0 + 7);
@@ -329,6 +331,7 @@ export class Liquids {
         if (x === x0) ctx.moveTo(x - camX, y);
         else ctx.lineTo(x - camX, y);
       }
+      ctx.lineTo(x1 - camX, y0 + this.wave(x1, t));
       ctx.strokeStyle = rgba(this.foam, 0.9);
       ctx.lineWidth = 0.9;
       ctx.stroke();

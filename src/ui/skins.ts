@@ -7,6 +7,7 @@ import { setHeroSkin, type SkinId } from '../gfx/hero';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { chooseSkin, loadSkin, skinOwned, skinsShown, type SkinDef } from '../game/skins';
+import { settleFullSky } from './achievements';
 import { navigate, UI } from './frame';
 import { drawDivider, drawHints, drawPanel, K, menuItem } from './kit';
 import { drawIcon } from './icons';
@@ -21,7 +22,13 @@ export class SkinsScene implements Scene {
   sel = Math.max(0, this.list.findIndex((s) => s.id === this.worn));
   /** Вспышка «надето». */
   private okT = 0;
-  constructor(readonly game: Game) {}
+  constructor(readonly game: Game) {
+    // последнее достижение могло прийти вне сюжета — «Полное небо» и его облик открываются здесь
+    if (settleFullSky()) {
+      this.list = skinsShown();
+      this.sel = Math.max(0, this.list.findIndex((s) => s.id === this.worn));
+    }
+  }
   private owned(i: number): boolean {
     return skinOwned(this.list[i]!.id);
   }

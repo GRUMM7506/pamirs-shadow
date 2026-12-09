@@ -37,10 +37,12 @@ interface Template {
   name: string;
 }
 
-const HW = MOVE.hitboxW;
-const HH = MOVE.hitboxH;
-/** Стандартное положение героя в тайле: x = tx*16+3, низ хитбокса на нижней границе тайла ty. */
-const OFFX = 3;
+/**
+ * Размеры героя — значения набора игры (`move.hitboxW/H`), поэтому читаются при каждой проверке,
+ * а не один раз при загрузке модуля: набор применяется позже.
+ */
+const heroW = (): number => MOVE.hitboxW;
+const heroH = (): number => MOVE.hitboxH;
 
 function mask(...a: Action[]): number {
   return a.reduce((m, x) => m | BIT[x], 0);
@@ -75,6 +77,10 @@ type StartKind = 'ground' | 'wallL' | 'wallR' | 'air' | 'airup' | 'pop' | 'water
 function record(ab: Set<Ability>, kind: StartKind, script: (f: number) => number, frames: number, name: string, popVx = 0, wind = 0): Template {
   const W = 60;
   const H = 60;
+  const HW = heroW();
+  const HH = heroH();
+  /** Стандартное положение героя в тайле: по центру (x = tx*16+3 при ширине 10), низ хитбокса на нижней границе тайла ty. */
+  const OFFX = Math.floor((TILE - HW) / 2);
   const map = new Tilemap(W, H);
   const sx = 30;
   const sy = 30; // стартовый тайл (ноги)
@@ -150,7 +156,8 @@ function record(ab: Set<Ability>, kind: StartKind, script: (f: number) => number
 const templateCache = new Map<string, Record<StartKind, Template[]>>();
 
 export function templatesFor(ab: Set<Ability>, wind = 0): Record<StartKind, Template[]> {
-  const key = [...ab].sort().join(',') + (wind ? `@${wind}` : '');
+  // шаблоны сняты с физики героя: другие числа движения (набор игры) — другие шаблоны
+  const key = [...ab].sort().join(',') + (wind ? `@${wind}` : '') + '|' + Object.values(MOVE).join(',');
   const hit = templateCache.get(key);
   if (hit) return hit;
   const res: Record<StartKind, Template[]> = { ground: [], wallL: [], wallR: [], air: [], airup: [], pop: [], water: [] };
@@ -424,6 +431,10 @@ export function validateWorld(
   });
 
   // ── ключи
+  if (!rooms.length) {
+    errors.push('В мире нет ни одной комнаты');
+    return { errors, warnings, order: [], reachableRooms: 0, totalRooms: 0, stats: {} };
+  }
   const startId = opts.start ?? rooms[0]!.id;
   const startIdx = rooms.findIndex((r) => r.id === startId);
   if (startIdx < 0) {
@@ -441,13 +452,18 @@ export function validateWorld(
     need?: Key;
   }
   const keyItems: KeyItem[] = [];
+  /**
+   * Светильники: замок «<флаг>:open» открывает не первый зажжённый, а тот, что зажжён `need`-м по счёту
+   * (как Lamp.onLit в игре: общий счётчик флага сравнивается с `need` зажигаемого светильника).
+   */
+  const lamps: { room: number; x: number; y: number; key: Key; need: number; lit: boolean }[] = [];
   const collectibles: { room: number; x: number; y: number; what: string }[] = [];
   const saves: { room: number; x: number; y: number }[] = [];
   vrooms.forEach((r, ri) => {
     for (const e of r.ents) {
       if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
-      if (e.type === 'lamp') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) + ':open', need: 'ab:light' });
+      if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), lit: false });
       if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
       if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss) });
       if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc' || e.type === 'lamb' || e.type === 'qitem' || e.type === 'flagspot')
@@ -470,7 +486,12 @@ export function validateWorld(
   let graph: Graph | null = null;
   for (let iter = 0; iter < 40; iter++) {
     graph = buildGraph(vrooms, keys, roomAt);
-    reach = graph.reachFrom(graph.startNodes(startIdx, startPos.x, startPos.y));
+    const starts = graph.startNodes(startIdx, startPos.x, startPos.y);
+    if (!starts.length) {
+      errors.push(`Стартовая точка (${startPos.x},${startPos.y}) в комнате ${startId} не стоит на полу`);
+      return { errors, warnings, order, reachableRooms: 0, totalRooms: rooms.length, stats: { nodes: graph.count } };
+    }
+    reach = graph.reachFrom(starts);
     if (opts.onReach) {
       const stand = new Map<string, Set<string>>();
       for (const id of reach) {
@@ -482,6 +503,8 @@ export function validateWorld(
       }
       opts.onReach(new Set(keys), stand);
     }
+    // граф построен с этими ключами: их и называем в сообщении о софтлоке, без найденного на этом шаге
+    const had = [...keys].join(', ') || 'нет';
     let gained = false;
     for (const ki of keyItems) {
       if (keys.has(ki.key)) continue;
@@ -492,19 +515,33 @@ export function validateWorld(
         gained = true;
       }
     }
+    if (keys.has('ab:light')) {
+      for (const l of lamps) if (!l.lit && graph.touches(reach, l.room, l.x, l.y)) l.lit = true;
+      for (const l of lamps) {
+        if (!l.lit || keys.has(l.key)) continue;
+        // зажигать можно в любом порядке: этот светильник — последним
+        if (lamps.filter((o) => o.lit && o.key === l.key).length < l.need) continue;
+        keys.add(l.key);
+        order.push(`${l.key} (${rooms[l.room]!.id})`);
+        gained = true;
+      }
+    }
     // софтлоки на этом этапе
-    const saveNodes = saves.length ? graph.saveNodes(saves) : graph.startNodes(startIdx, startPos.x, startPos.y);
+    const saveNodes = saves.length ? graph.saveNodes(saves) : starts;
     const back = graph.reachTo(saveNodes);
+    // Общий узел без пути к чайхане — не софтлок, если из него (или дальше по пути) можно получить урон:
+    // урон вернёт на опору, с которой герой пришёл, а она проверяется сама. Опору такой возврат не спасает.
+    const rescued = graph.reachTo(graph.hurtShared());
     const softBy = new Map<number, string[]>();
     for (const n of reach) {
-      if (!back.has(n)) {
+      if (!back.has(n) && !(graph.shared(n) && rescued.has(n))) {
         const rid = graph.roomOf(n);
         const l = softBy.get(rid) ?? [];
         l.push(graph.describe(n));
         softBy.set(rid, l);
       }
     }
-    for (const [, l] of softBy) errors.push(`Софтлок [итерация ${iter}] (${l.length} точек): ${l.slice(0, 3).join("; ")} (ключи: ${[...keys].join(", ") || "нет"})`);
+    for (const [, l] of softBy) errors.push(`Софтлок [итерация ${iter}] (${l.length} точек): ${l.slice(0, 3).join('; ')} (ключи: ${had})`);
     if (!gained) break;
   }
   const g = graph!;
@@ -524,6 +561,12 @@ export function validateWorld(
   }
   for (const c of collectibles) if (!g.touches(reach, c.room, c.x, c.y)) warnings.push(`Предмет недостижим: ${c.what} (${c.x},${c.y})`);
   for (const ki of keyItems) if (!keys.has(ki.key)) errors.push(`Ключ недостижим: ${ki.key} в ${rooms[ki.room]!.id}`);
+  for (const key of new Set(lamps.map((l) => l.key))) {
+    if (keys.has(key)) continue;
+    const mine = lamps.filter((l) => l.key === key);
+    const lit = mine.filter((l) => l.lit).length;
+    errors.push(`Ключ недостижим: ${key} в ${rooms[mine[0]!.room]!.id} (светильников достижимо ${lit} из ${mine.length}, нужно ${Math.min(...mine.map((l) => l.need))})`);
+  }
   if (finalId) {
     const fi = rooms.findIndex((r) => r.id === finalId);
     if (fi < 0 || !reachedRooms.has(fi)) errors.push(`Финальная комната ${finalId} недостижима`);
@@ -537,8 +580,14 @@ class Graph {
   ids = new Map<string, number>();
   refs: NodeRef[] = [];
   adj: number[][] = [];
-  /** Куда вернёт урон от шипов/пропасти (последняя твёрдая опора). */
+  /**
+   * Последняя твёрдая опора, на которую вернёт урон от шипов/пропасти: у опоры и точки входа — она сама,
+   * у общих узлов (стена, вода, якорь) — опора того пути, что нашёл узел первым. У других путей она своя,
+   * поэтому рёбер «урон → опора» в графе нет: см. `harm` и проверку софтлоков.
+   */
   home: number[] = [];
+  /** Из узла можно получить урон с возвратом на опору (шипы, пропасть, глубина без умения плавать). */
+  hurt: boolean[] = [];
   /** Узел-источник для назначения home новым узлам. */
   ctx = -1;
   /** Какие тайлы «задеты» траекториями из узла (для предметов): room → Set("x,y") по узлам. */
@@ -553,6 +602,7 @@ class Graph {
       this.ids.set(k, id);
       this.refs.push({ room, kind, x, y, side });
       this.home.push(kind === 'g' || kind === 'air' || kind === 'up' || this.ctx < 0 ? id : this.home[this.ctx]!);
+      this.hurt.push(false);
       this.adj.push([]);
       this.touched.push(new Map());
       this.count++;
@@ -561,6 +611,23 @@ class Graph {
   }
   edge(a: number, b: number): void {
     if (a !== b) this.adj[a]!.push(b);
+  }
+  /**
+   * Урон с возвратом. Герой возвращается туда, откуда пришёл, — нового в достижимости это не даёт,
+   * а ребро к «первой нашедшей» опоре спасало бы чужие пути (берег в яме → вода → шипы → уступ с чайханой).
+   */
+  harm(n: number): void {
+    this.hurt[n] = true;
+  }
+  /** Общий узел: своей опоры для возврата у него нет (стена, вода, якорь, воздух под настилом). */
+  shared(n: string | number): boolean {
+    return this.home[Number(n)] !== Number(n);
+  }
+  /** Общие узлы, из которых можно получить урон с возвратом. */
+  hurtShared(): number[] {
+    const out: number[] = [];
+    for (let n = 0; n < this.count; n++) if (this.hurt[n] && this.shared(n)) out.push(n);
+    return out;
   }
   touch(n: number, room: number, x: number, y: number): void {
     let s = this.touched[n]!.get(room);
@@ -605,8 +672,8 @@ class Graph {
   }
   startNodes(room: number, x: number, y: number): number[] {
     const id = this.ids.get(`${room}|g|${x},${y},0`);
-    if (id === undefined) throw new Error(`Стартовая точка (${x},${y}) не стоит на полу`);
-    return [id];
+    // не на полу — пусто: об этом скажет validateWorld (ошибкой в отчёте, а не исключением)
+    return id === undefined ? [] : [id];
   }
   saveNodes(saves: { room: number; x: number; y: number }[]): number[] {
     const out: number[] = [];
@@ -637,6 +704,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   const tplOf = vrooms.map((r) => templatesFor(moves, (r.def.wind ?? 0) * WIND_PEAK));
   const g = new Graph();
   const grids = vrooms.map((r) => passGrid(r, keys));
+  const HH = heroH();
 
   const cellAt = (ri: number, x: number, y: number): number => {
     const r = vrooms[ri]!;
@@ -777,7 +845,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         }
         if (!ok) {
           // шипы — урон и возврат на последнюю опору
-          if (isHazard(ax0, ax1, ay0, ay1)) g.edge(from, g.home[from]!);
+          if (isHazard(ax0, ax1, ay0, ay1)) g.harm(from);
           return;
         }
       }
@@ -807,7 +875,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         }
         if (topWater) {
           // глубоко без умения плавать — утонул, возврат на опору
-          g.edge(from, g.home[from]!);
+          g.harm(from);
           return;
         }
       }
@@ -859,7 +927,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const ni = roomAt(cx, cy);
     if (ni < 0) {
       // пропасть без комнаты снизу — урон и возврат
-      if (dir === 'd') g.edge(from, g.home[from]!);
+      if (dir === 'd') g.harm(from);
       return;
     }
     const n = vrooms[ni]!.def;
@@ -882,8 +950,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         }
       }
     }
-    // вход перекрыт (закрытый люк) — как удар о потолок
-    if (dir === 'u' && (cellAt(ni, tx, ty) === 1 || cellAt(ni, tx, ty - 1) === 1)) return;
+    // вход перекрыт (закрытый люк, ворота или печать в крайнем столбце соседа) — как удар о потолок или стену
+    if (cellAt(ni, tx, ty) === 1 || cellAt(ni, tx, ty - 1) === 1) return;
     // вылез из ямы — игра ставит на край у проёма (world/ledge.ts); сторона — куда смотрит герой, то есть любая
     if (dir === 'u' && cellAt(ni, tx, ty) !== 3 && cellAt(ni, tx, ty - 1) !== 3) {
       const room = vrooms[ni]!;

@@ -17,7 +17,9 @@ describe('Мир', () => {
   const rep = validateWorld(allRooms(), { start: 'c_roof', final: 'h_throne', onReach: arenas.onReach });
   it('на арене стража достижима каждая опора — с теми умениями, что есть к бою', () => {
     const res = arenas.result();
-    expect(res.size).toBeGreaterThanOrEqual(9);
+    // арены названы поимённо: комната, выпавшая из проверки, не должна пройти её молча
+    expect([...res.keys()].sort()).toEqual(['a_fold', 'c_boss', 'h_throne', 'k_boss', 'l_deep', 'p_peak', 'r_boss', 't_den', 't_heart', 'v_bridge', 'x_stage']);
+    expect(allRooms().filter((r) => r.boss).map((r) => r.id).sort()).toEqual([...res.keys()].sort());
     for (const [rid, segs] of res) expect(segs, rid).toEqual([]);
   });
   it('валидатор проходимости: без ошибок', () => {

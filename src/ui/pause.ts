@@ -22,6 +22,8 @@ import { DIM, drawIcon, type IconName } from './icons';
 import { zoneVignette } from './titleart';
 import { PhotoMode } from './photo';
 import { t } from './i18n';
+import { dropTaps } from './taps';
+import { listStep } from './layout';
 import { ZONES, type ZoneId } from '../world/zones';
 import { frescoArt, FrescoModal, registerCast } from '../game/entities/npcs';
 
@@ -244,6 +246,8 @@ export class PauseMenu implements Modal {
     const title = !this.rush ? 'Выйти? Игра сохранится.' : this.ask === 'again' ? 'Начать бой заново?' : this.ask === 'setup' ? 'Бросить бой и сменить правила?' : 'Выйти? Бой не сохранится.';
     const w = Math.max(192, textWidth(title) + 44);
     drawScrim(ctx, 0.5);
+    // пункты паузы под окном больше не нажимаются: касание по ним листало бы «Да / Нет» и могло ответить «Да»
+    dropTaps();
     drawPanel(ctx, VIEW_W / 2 - w / 2, VIEW_H / 2 - 22, w, 50, { title });
     menuItem(ctx, t('Да'), VIEW_W / 2 - 34, VIEW_H / 2 + 2, this.sub === 0, { align: 'center' });
     menuItem(ctx, t('Нет'), VIEW_W / 2 + 34, VIEW_H / 2 + 2, this.sub === 1, { align: 'center' });
@@ -272,7 +276,7 @@ export class PauseMenu implements Modal {
     const cw = rw / 2 - 16;
     const sy = y + 40;
     statRow(ctx, 'time', t('Время'), formatTime(s.time), c1, sy, cw);
-    statRow(ctx, 'heart', 'Сердца', `${p.hp}/${s.maxHp}`, c2, sy, cw, '#ff7a9a');
+    statRow(ctx, 'heart', 'Сердца', `${p.hp}/${p.maxHearts}`, c2, sy, cw, '#ff7a9a');
     const b = p.bossActive as unknown as { hp: number; maxHp: number } | null;
     statRow(ctx, 'guard', 'Страж', b ? `${Math.max(0, Math.ceil((b.hp / b.maxHp) * 100))}%` : '—', c1, sy + 12, cw, b ? p.rules.color : UI.dim);
     statRow(ctx, 'trophy', 'Зачёт', r.official ? 'да' : 'свои правила', c2, sy + 12, cw, r.official ? UI.teal : UI.dim);
@@ -338,26 +342,30 @@ export class PauseMenu implements Modal {
     drawIcon(ctx, 'amulet', x + 5, 33);
     drawText(ctx, t('Амулеты'), x + 14, 28, { color: UI.sel });
     const used = usedSlots(p.save.equipped);
-    for (let i = 0; i < p.save.slotsMax; i++) drawIcon(ctx, i < used ? 'slotOn' : 'slotOff', VIEW_W - 34 - (p.save.slotsMax - 1 - i) * 11, 33);
+    // в бою со стражами ячеек бывает больше, чем влезает значков, — тогда числом
+    if (p.save.slotsMax > GEAR_SLOT_ICONS) drawText(ctx, `${used}/${p.save.slotsMax}`, VIEW_W - 30, 28, { align: 'right', color: UI.teal });
+    else for (let i = 0; i < p.save.slotsMax; i++) drawIcon(ctx, i < used ? 'slotOn' : 'slotOff', VIEW_W - 34 - (p.save.slotsMax - 1 - i) * 11, 33);
     const own = AMULETS.filter((a) => p.save.amulets.includes(a.id));
     if (own.length === 0) {
       drawText(ctx, 'Пока пусто.', x, 48, { color: UI.dim });
       drawText(ctx, 'Загляни к Мирзо на базар.', x, 59, { color: UI.dim });
     }
-    const step = own.length > 9 ? 17 : 20;
+    // длинный список сжимается, чтобы не лечь на нижнюю строку: с описаниями влезает GEAR_FULL амулетов, дальше — одни названия
+    const full = own.length <= GEAR_FULL;
+    const step = full ? (own.length > 9 ? 17 : 20) : listStep(own.length, GEAR_SPAN, 15, 10);
     own.forEach((a, i) => {
       const on = p.save.equipped.includes(a.id);
       const y = 46 + i * step;
-      drawIcon(ctx, 'amulet', x + 5, y + 6, amuletPal(a.color, on));
+      drawIcon(ctx, 'amulet', x + 5, y + (full ? 6 : 5), amuletPal(a.color, on));
       drawText(ctx, a.name, x + 14, y, { color: on ? UI.text : UI.dim });
       if (on) drawIcon(ctx, 'check', VIEW_W - 30, y + 5);
-      drawText(ctx, a.desc, x + 14, y + 9, { color: '#6a5a8a', shadow: null });
+      if (full) drawText(ctx, a.desc, x + 14, y + 9, { color: '#6a5a8a', shadow: null });
     });
     // сердца, свет, осколки
     drawDivider(ctx, 30, VIEW_H - 36, VIEW_W - 60);
     const by = VIEW_H - 30;
     drawIcon(ctx, 'heart', 150, by + 5);
-    drawText(ctx, `${p.save.maxHp}`, 158, by, { color: '#ff9ab0' });
+    drawText(ctx, `${p.maxHearts}`, 158, by, { color: '#ff9ab0' });
     drawIcon(ctx, 'lamp', 200, by + 5);
     drawText(ctx, `${p.save.lightMax}`, 208, by, { color: UI.sel });
     const sx = 250 + drawText(ctx, 'осколки сердца', 250, by, { color: UI.dim }) + 6;
@@ -414,9 +422,11 @@ export class PauseMenu implements Modal {
         drawText(ctx, 'Пока никто ни о чём не просил.', VIEW_W / 2, 88, { align: 'center', color: UI.dim });
         drawText(ctx, 'Говори с людьми: у курьера всегда найдётся работа.', VIEW_W / 2, 102, { align: 'center', color: UI.dim });
       }
+      // длинный список сжимается: под ним строка «Выполнено»
+      const step = listStep(list.length, JOURNAL_SPAN - 12, 14, 11);
       list.forEach((q, i) => {
         const done = q.done(s);
-        menuItem(ctx, q.name, LX, 54 + i * 14, i === this.sub, { disabled: done && i !== this.sub, icon: done ? 'check' : 'quest', barW: 180 });
+        menuItem(ctx, q.name, LX, 54 + i * step, i === this.sub, { disabled: done && i !== this.sub, icon: done ? 'check' : 'quest', barW: 180 });
       });
       const q = list[this.sub];
       if (q) {
@@ -450,7 +460,9 @@ export class PauseMenu implements Modal {
         drawIcon(ctx, 'people', VIEW_W / 2, 74, DIM);
         drawText(ctx, 'Ты ещё ни с кем не говорил. Нажми вверх рядом с человеком.', VIEW_W / 2, 88, { align: 'center', color: UI.dim });
       }
-      ppl.forEach((id, i) => menuItem(ctx, NPCS[id]!.name, LX, 54 + i * 14, i === this.sub, { icon: 'npc', barW: 180, color: NPCS[id]!.color }));
+      // длинный список сжимается, чтобы не лечь на строку подсказок
+      const step = listStep(ppl.length, JOURNAL_SPAN, 14, 11);
+      ppl.forEach((id, i) => menuItem(ctx, NPCS[id]!.name, LX, 54 + i * step, i === this.sub, { icon: 'npc', barW: 180, color: NPCS[id]!.color }));
       const id = ppl[this.sub];
       if (id) {
         const d = NPCS[id]!;
@@ -565,6 +577,13 @@ export class PauseMenu implements Modal {
     }
   }
 }
+
+/** «Способности»: сколько амулетов влезает с описаниями, высота списка названий (до разделителя) и сколько значков ячеек встаёт в ряд. */
+const GEAR_FULL = 11;
+const GEAR_SPAN = 177;
+const GEAR_SLOT_ICONS = 9;
+/** Журнал: от первой строки списка (y = 54) до последней, чтобы та не легла на подсказки (y = 239). */
+const JOURNAL_SPAN = 171;
 
 const PAUSE_ICONS: Record<string, IconName> = {
   'Начать заново': 'boss',

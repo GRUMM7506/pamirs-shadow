@@ -657,6 +657,11 @@ export abstract class Boss extends Enemy {
   private tempoAcc = 0;
   /** Приёмы-«тяжёлые удары»: касание стража в этих состояниях снимает два сердца (кроме лёгкой сложности). */
   protected heavyStates: readonly number[] = [];
+  /**
+   * Приёмы, где два сердца снимает сам удар (укус, взрыв), а касание стража остаётся обычным:
+   * замах у них тоже красный, «!!» — как обещает подсказка про тяжёлый удар.
+   */
+  protected heavyTells: readonly number[] = [];
   /** Стражей свет не слепит (у Тёмного сердца свой ответ на свет). */
   override onLit(_p: Play): void {}
 
@@ -755,6 +760,10 @@ export abstract class Boss extends Enemy {
   /** Сейчас идёт тяжёлый удар (замах уже кончился). */
   get heavyNow(): boolean {
     return this.windup === 0 && this.dyingT === 0 && this.heavyStates.includes(this.state);
+  }
+  /** Замах текущего приёма красный: «!!» и красный блик. Только картинка. */
+  private get heavyTell(): boolean {
+    return this.heavyStates.includes(this.state) || this.heavyTells.includes(this.state);
   }
   /** Урон приёма, который задуман тяжёлым: два сердца, на лёгкой сложности — одно. */
   hit(p: Play): number {
@@ -866,7 +875,8 @@ export abstract class Boss extends Enemy {
     // снаряды исчезают
     this.retortT = 0;
     for (const e of p.ents)
-      if (e instanceof BossShot || e instanceof Shockwave || e instanceof GiantHand || e instanceof Beam || e instanceof Bouncer || e instanceof IcePatch || e instanceof Phantom) e.dead = true;
+      if (e instanceof BossShot || e instanceof Shockwave || e instanceof GiantHand || e instanceof Beam || e instanceof Bouncer || e instanceof IcePatch || e instanceof Phantom || e instanceof FallingRock)
+        e.dead = true;
   }
 
   finish(p: Play): void {
@@ -935,7 +945,7 @@ export abstract class Boss extends Enemy {
     this.bangT = 2;
     // пластинка не мигает, мигает знак: так метка видна весь замах
     const on = this.windup <= CUE_LEAD || this.windup % 10 < 6;
-    if (this.heavyStates.includes(this.state)) {
+    if (this.heavyTell) {
       // тяжёлый удар: красное «!!» — два сердца
       ctx.fillStyle = '#05020a';
       ctx.fillRect(x - 6, y - 14, 13, 17);
@@ -996,7 +1006,7 @@ export abstract class Boss extends Enemy {
     const k = 1 - (this.windup - 1) / CUE_LEAD;
     const x = Math.round(this.cueX);
     const y = Math.round(this.cueY);
-    const c = this.heavyStates.includes(this.state) ? '#ff2a4a' : this.color;
+    const c = this.heavyTell ? '#ff2a4a' : this.color;
     halo(ctx, c, x + 0.5, y + 0.5, 8 + k * 10, 0.5 + 0.4 * k);
     // лучи кладутся поверх, а не прибавляются: на белом от замаха теле блик иначе пропадает
     ctx.globalCompositeOperation = 'source-over';
@@ -1065,7 +1075,7 @@ export abstract class Boss extends Enemy {
     this.strikeCue(ctx);
     if (this.bangT > 0) {
       this.bangT--;
-      if (this.windup > 0) halo(ctx, this.heavyStates.includes(this.state) ? '#ff2a4a' : this.color, this.bangX + 0.5, this.bangY - 6, 12, 0.5 + 0.3 * Math.sin(this.windup * 0.6));
+      if (this.windup > 0) halo(ctx, this.heavyTell ? '#ff2a4a' : this.color, this.bangX + 0.5, this.bangY - 6, 12, 0.5 + 0.3 * Math.sin(this.windup * 0.6));
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -2259,6 +2269,8 @@ const TAIL_SIDES = [-1, 1] as const;
 export class Nahang extends Boss {
   readonly bossId = 'nahang';
   protected override heavyStates: readonly number[] = [1];
+  /** Укус в конце водоворота — два сердца. */
+  protected override heavyTells: readonly number[] = [4];
   readonly title = 'Наҳанг';
   readonly sub = 'Помнит, кто кормил его с пирса';
   override readonly color = '#5ef0e0';
@@ -3437,6 +3449,10 @@ export class DarkHeart extends Boss {
         }
         break;
     }
+  }
+  /** Смена фазы обрывает приём — и телепорт тоже: проявиться, иначе он бьёт невидимым до следующего скачка. */
+  override onPhase(_p: Play): void {
+    this.alpha = 1;
   }
   /** Виден ли он: в свете героя, когда замахивается (тьма вспыхивает) и в агонии — гибель видна целиком. */
   private seen(p: Play): boolean {

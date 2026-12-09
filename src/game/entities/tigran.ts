@@ -22,6 +22,9 @@ import { ASH, CYAN, noise2, RED, RED2 } from './under';
 /** Приёмы. 0 — передышка: он стоит, руки в карманах, и ждёт. */
 const M = { rest: 0, line: 1, rhyme: 2, dash: 3, slam: 4, rain: 5, ring: 6, spiral: 7, echo: 8, silence: 9, lag: 10, mines: 11, under: 12, pull: 13, fake: 14, dribble: 15, three: 16, dunk: 17, spin: 18, pass: 19, halo: 20 } as const;
 
+/** Откат: во сколько раз замедляются снаряды, пока картинка «висит». */
+const LAG_SLOW = 0.15;
+
 /** Связки по раундам. Первая — знакомство по одному приёму, дальше — сцепки. */
 const COMBOS: readonly (readonly number[][])[] = [
   [[M.line], [M.rhyme, M.dash], [M.slam, M.ring], [M.rain], [M.mines, M.dash], [M.under], [M.spiral]],
@@ -463,6 +466,8 @@ export class Tigran extends Boss {
   override readonly color = RED;
   override victoryHead: string | undefined = 'Занавес';
   protected override heavyStates: readonly number[] = [M.dash, M.slam, M.echo, M.dunk];
+  /** Взрыв в конце притяжения — два сердца. */
+  protected override heavyTells: readonly number[] = [M.pull];
   /** Для окна разговора: кто говорит и где он стоит. */
   readonly id = 'tigran';
   talking = false;
@@ -711,8 +716,8 @@ export class Tigran extends Boss {
         this.slowed = [];
         for (const e of p.ents)
           if (e instanceof BossShot && !e.friendly) {
-            e.vx *= 0.15;
-            e.vy *= 0.15;
+            e.vx *= LAG_SLOW;
+            e.vy *= LAG_SLOW;
             this.slowed.push(e);
           }
         this.tell(36, 1.6);
@@ -1322,6 +1327,12 @@ export class Tigran extends Boss {
   private reset(p: Play): void {
     this.queue = [];
     this.bag = [];
+    // откат оборван на полпути: замедленные снаряды летят дальше как летели, а не ползут
+    for (const e of this.slowed)
+      if (!e.dead && !e.friendly) {
+        e.vx /= LAG_SLOW;
+        e.vy /= LAG_SLOW;
+      }
     this.slowed = [];
     this.setDark(p, 0);
     this.show();

@@ -91,6 +91,18 @@ export function newSave(): SaveData {
   };
 }
 
+/** «Новая игра+»: новый круг с амулетами и ячейками прошлого. */
+export function ngPlusSave(s: SaveData): SaveData {
+  const n = newSave();
+  n.ngPlus = s.ngPlus + 1;
+  n.amulets = [...s.amulets];
+  n.slotsMax = s.slotsMax;
+  n.flags = { cleared: 1 };
+  // купленные шнурки остаются купленными: их ячейки уже перешли в новый круг, второй раз лавка их не продаст
+  for (const [k, v] of Object.entries(s.flags)) if (k.startsWith('shop:slot')) n.flags[k] = v;
+  return n;
+}
+
 /** Миграция старых версий сохранений. */
 export function migrate(raw: unknown): SaveData {
   if (!raw || typeof raw !== 'object') throw new Error('Пустое сохранение');
@@ -149,8 +161,44 @@ export function storage(): Storage | null {
   }
 }
 
+/**
+ * Записать в хранилище. false — не вышло: хранилище закрыто (приватный режим, запрет в настройках)
+ * или переполнено. Игра от этого не падает — просто не запомнит.
+ */
+export function storeSet(key: string, value: string, st = storage()): boolean {
+  if (!st) return false;
+  try {
+    st.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Прочитать из хранилища; закрытое хранилище — то же, что пустое. */
+export function storeGet(key: string, st = storage()): string | null {
+  try {
+    return st?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeRemove(key: string, st = storage()): void {
+  try {
+    st?.removeItem(key);
+  } catch {
+    /* нечего убирать */
+  }
+}
+
+/** Сколько сердец у героя сейчас: свои и ещё одно от зерна граната, пока оно надето. */
+export function maxHearts(s: Pick<SaveData, 'maxHp' | 'equipped'>): number {
+  return s.maxHp + (s.equipped.includes('pomegranate') ? 1 : 0);
+}
+
 export function loadSlot(slot: number, st = storage()): SaveData | null {
-  const t = st?.getItem(KEY(slot));
+  const t = storeGet(KEY(slot), st);
   if (!t) return null;
   try {
     return deserialize(t);
@@ -159,13 +207,14 @@ export function loadSlot(slot: number, st = storage()): SaveData | null {
   }
 }
 
-export function writeSlot(slot: number, s: SaveData, st = storage()): void {
-  st?.setItem(KEY(slot), serialize(s));
+/** Записать слот. false — сохранить не удалось (см. storeSet). */
+export function writeSlot(slot: number, s: SaveData, st = storage()): boolean {
+  return storeSet(KEY(slot), serialize(s), st);
 }
 
 export function deleteSlot(slot: number, st = storage()): void {
-  st?.removeItem(KEY(slot));
-  st?.removeItem('pamir_shadow_trail_' + slot);
+  storeRemove(KEY(slot), st);
+  storeRemove('pamir_shadow_trail_' + slot, st);
 }
 
 /** Экспорт сохранения в файл (браузер). */
@@ -178,8 +227,11 @@ export function exportSave(s: SaveData, slot: number): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Импорт из файла: открывает диалог, возвращает данные. */
-export function importSave(): Promise<SaveData | null> {
+/**
+ * Импорт из файла: открывает диалог и отдаёт текст выбранного файла. null — файл не выбрали;
+ * пустая строка — файл не прочитался. Что в файле — проверяет readSaveFile (game/transfer.ts).
+ */
+export function pickSaveFile(): Promise<string | null> {
   return new Promise((resolve) => {
     const inp = document.createElement('input');
     inp.type = 'file';
@@ -188,9 +240,11 @@ export function importSave(): Promise<SaveData | null> {
       const f = inp.files?.[0];
       if (!f) return resolve(null);
       f.text()
-        .then((t) => resolve(deserialize(t)))
-        .catch(() => resolve(null));
+        .then((t) => resolve(t))
+        .catch(() => resolve(''));
     };
+    // окно выбора закрыли, ничего не выбрав
+    inp.addEventListener('cancel', () => resolve(null));
     inp.click();
   });
 }

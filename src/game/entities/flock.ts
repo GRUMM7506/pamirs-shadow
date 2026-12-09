@@ -189,6 +189,8 @@ export class Sheep extends Enemy {
     return false;
   }
   override die(): void {}
+  /** Свет овцу не слепит: она не враг, и в луче ей незачем вспыхивать, искрить и звенеть. */
+  override onLit(_p: Play): void {}
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     if (this.fluffy) {
       penAt(ctx, x + this.w / 2, y + this.h, this.facing, this.flashT > 0);

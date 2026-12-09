@@ -65,18 +65,27 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'allstars', name: 'Полное небо', desc: 'Получить все остальные достижения.', check: () => allOthers() },
 ];
 
-function allOthers(): boolean {
-  return fullSky(ACHIEVEMENTS.map((a) => a.id), unlockedSet());
+function allOthers(have: ReadonlySet<string> = unlockedSet()): boolean {
+  return fullSky(ACHIEVEMENTS.map((a) => a.id), have);
 }
 
 const KEY = STORE.ach;
 
+/**
+ * Открытое, но не записанное: хранилище закрыто или переполнено. До конца сеанса достижение считается
+ * открытым — иначе проверка объявляла бы о нём каждую секунду.
+ */
+const unsaved = new Set<string>();
+
 export function unlockedSet(): Set<string> {
+  let set: Set<string>;
   try {
-    return new Set(JSON.parse(storage()?.getItem(KEY) ?? '[]') as string[]);
+    set = new Set(JSON.parse(storage()?.getItem(KEY) ?? '[]') as string[]);
   } catch {
-    return new Set();
+    set = new Set();
   }
+  for (const id of unsaved) set.add(id);
+  return set;
 }
 
 let pending: string[] = [];
@@ -84,13 +93,40 @@ let pending: string[] = [];
 export function unlockAchievement(id: string): boolean {
   const set = unlockedSet();
   if (set.has(id)) return false;
+  const fresh = [id];
   set.add(id);
-  storage()?.setItem(KEY, JSON.stringify([...set]));
-  pending.push(id);
-  // достижение открыло облик — следом скажем и о нём
-  const skin = skinOfAchievement(id);
-  if (skin) pending.push('skin:' + skin.id);
+  // последнее недостающее могло прийти не из сюжета (бой со стражами, где проверка по сохранению молчит):
+  // «Полное небо» открывается тут же, а не ждёт следующего захода в сюжет
+  if (!set.has('allstars') && allOthers(set)) {
+    set.add('allstars');
+    fresh.push('allstars');
+  }
+  let saved = false;
+  try {
+    const st = storage();
+    st?.setItem(KEY, JSON.stringify([...set]));
+    saved = !!st;
+  } catch {
+    /* хранилище переполнено или закрыто: игра идёт дальше, достижение живёт до конца сеанса */
+  }
+  if (saved) unsaved.clear();
+  else for (const f of fresh) unsaved.add(f);
+  for (const f of fresh) {
+    pending.push(f);
+    // достижение открыло облик — следом скажем и о нём
+    const skin = skinOfAchievement(f);
+    if (skin) pending.push('skin:' + skin.id);
+  }
   return true;
+}
+
+/**
+ * «Полное небо» для тех, у кого остальные достижения уже собраны (последнее пришло вне сюжета ещё до того,
+ * как игра научилась проверять это сразу). Зовут экраны достижений и обликов. true — открылось сейчас.
+ */
+export function settleFullSky(): boolean {
+  const set = unlockedSet();
+  return !set.has('allstars') && allOthers(set) && unlockAchievement('allstars');
 }
 
 /** Проверка по сохранению (в игре — раз в секунду) и показ новых. */
@@ -122,8 +158,11 @@ export class AchievementsScene implements Scene {
   readonly id = 'AchievementsScene';
   sel = 0;
   t = 0;
-  set = unlockedSet();
-  constructor(readonly game: Game) {}
+  set: Set<string>;
+  constructor(readonly game: Game) {
+    settleFullSky();
+    this.set = unlockedSet();
+  }
   update(): void {
     this.t++;
     updateMotes(this.t);

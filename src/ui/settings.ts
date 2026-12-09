@@ -1,10 +1,10 @@
 /** Настройки: громкость, эффекты, интерфейс, управление (переназначение), тач. Общие для титульного экрана и паузы. */
-import { addTap, lastTap } from './taps';
+import { addTap, dropTaps, lastTap } from './taps';
 import { canFullscreen, enterFullscreen, exitFullscreen, installHelp, isFullscreen, isIOS, isStandalone } from './install';
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText, textWidth, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
-import { ACTIONS, DEFAULT_BINDINGS, keyLabel, structuredCloneBindings, type Action, type Input } from '../engine/input';
+import { actionLabel, ACTIONS, DEFAULT_BINDINGS, keyLabel, structuredCloneBindings, type Action, type Input } from '../engine/input';
 import type { Game } from '../game/game';
 import type { Settings } from '../game/settings';
 import { navigate, UI } from './frame';
@@ -148,7 +148,16 @@ export class SettingsPanel {
     this.scroll = 0;
   }
   update(input: Input): void {
-    if (this.waiting) return;
+    if (this.waiting) {
+      // Клавиша и кнопка мыши уходят прямо в назначение (rebindCallback) и сюда не доходят. Доходят тач и геймпад:
+      // им назначать нечего, и без отмены экран ждал бы клавишу вечно. «Назад», «выбор» или касание — отмена.
+      if (input.pressed('back') || input.pressed('pause') || input.pressed('confirm') || input.pressed('jump')) {
+        this.waiting = null;
+        input.rebindCallback = null;
+        input.queue.length = 0;
+      }
+      return;
+    }
     if (this.note) {
       if (input.pressed('confirm') || input.pressed('jump') || input.pressed('back')) this.note = null;
       return;
@@ -261,7 +270,13 @@ export class SettingsPanel {
       drawScrim(ctx, 0.6);
       drawPanel(ctx, x + 20, VIEW_H / 2 - 22, w - 40, 44, { title: t('Нажми клавишу или кнопку мыши') });
       drawText(ctx, ACTION_NAMES[this.waiting], VIEW_W / 2, VIEW_H / 2 - 8, { align: 'center', color: UI.sel });
-      drawText(ctx, t('Esc — отмена'), VIEW_W / 2, VIEW_H / 2 + 5, { align: 'center', color: UI.dim });
+      // чем отменить — зависит от того, что в руках: клавиатуры может и не быть
+      const inp = this.game.input;
+      const how = inp.device === 'touch' ? t('Коснись — отмена') : inp.device === 'kb' ? t('Esc — отмена') : t('Esc — отмена').replace('Esc', actionLabel(inp, 'back'));
+      drawText(ctx, how, VIEW_W / 2, VIEW_H / 2 + 5, { align: 'center', color: UI.dim });
+      // строки под окном не нажимаются; касание где угодно — отмена
+      dropTaps();
+      addTap({ x0: -VIEW_W, x1: VIEW_W * 2, y0: -VIEW_H, y1: VIEW_H * 2, ax: 0, ay: 0, sel: true });
     } else if (this.note) {
       drawScrim(ctx, 0.6);
       const lines = this.note.flatMap((l) => wrapText(l, w - 80));

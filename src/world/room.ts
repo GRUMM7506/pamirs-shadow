@@ -117,8 +117,12 @@ export function parseRoom(def: RoomDef): ParsedRoom {
       } else {
         const e = legend[ch];
         if (e) ents.push({ ...e, x, y } as EntDef);
-        // под сущностью — пусто; но рыба в воде не должна оставлять в ней квадратную дыру
-        const wet = (x > 0 && map.data[y * tw + x - 1] === T.WATER) || TILE_CHARS[row[x + 1] ?? '#'] === T.WATER;
+        // под сущностью — пусто; но рыба в воде не должна оставлять в ней квадратную дыру:
+        // вода слева, вода сверху или вода справа — сразу или за соседними буквами-сущностями.
+        // Вода только снизу не считается: буква над поверхностью стоит в воздухе.
+        let rx = x + 1;
+        while (rx < tw && TILE_CHARS[row[rx] ?? '#'] === undefined) rx++;
+        const wet = (x > 0 && map.data[y * tw + x - 1] === T.WATER) || (y > 0 && map.data[(y - 1) * tw + x] === T.WATER) || TILE_CHARS[row[rx] ?? '#'] === T.WATER;
         map.data[y * tw + x] = wet ? T.WATER : T.EMPTY;
         if (x > 0 && back[y * tw + x - 1]) back[y * tw + x] = 1;
       }

@@ -11,7 +11,8 @@ import { drawBackground, getBackground } from '../gfx/backgrounds';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
-import { deleteSlot, exportSave, importSave, loadSlot, newSave, SLOTS, storage, STORE, writeSlot, type SaveData } from '../game/save';
+import { deleteSlot, exportSave, loadSlot, newSave, ngPlusSave, pickSaveFile, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData } from '../game/save';
+import { readSaveFile } from '../game/transfer';
 import { completion, formatTime } from '../game/completion';
 import { DIFFICULTIES, hardcoreUnlocked, RULES, type Difficulty } from '../game/difficulty';
 import { getRoom } from '../world/world';
@@ -69,7 +70,7 @@ export function lastSlot(): number {
 }
 
 export function startGame(game: Game, save: SaveData, slot: number): void {
-  storage()?.setItem(LAST_KEY, String(slot));
+  storeSet(LAST_KEY, String(slot));
   writeSlot(slot, save);
   sound.unlock();
   game.setScene(new Play(game, save, slot), 40);
@@ -89,6 +90,8 @@ export class Title implements Scene {
   keysSel = 0;
   /** Сохранение, которое ждёт выбора сложности (новая игра или NG+). */
   private pending: SaveData | null = null;
+  /** Сохранение из файла, которое ждёт ответа «заменить слот?» (страница confirm). */
+  private incoming: SaveData | null = null;
   settings: SettingsPanel | null = null;
   transfer: TransferPanel | null = null;
   slots: (SaveData | null)[] = [];
@@ -280,14 +283,19 @@ export class Title implements Scene {
       case 'confirm':
         this.slotMenuSel = this.nav(this.slotMenuSel, 2);
         if (ok) {
-          if (this.slotMenuSel === 0) {
+          if (this.slotMenuSel === 0 && this.incoming) this.putImported(this.slotSel, this.incoming);
+          else if (this.slotMenuSel === 0) {
             deleteSlot(this.slotSel);
             sound.sfx('break');
             this.refresh();
             this.say('Слот стёрт.');
           }
+          this.incoming = null;
           this.page = 'slots';
-        } else if (back) this.page = 'slot';
+        } else if (back) {
+          this.incoming = null;
+          this.page = 'slot';
+        }
         break;
       case 'settings':
         this.settings!.update(inp);
@@ -399,13 +407,7 @@ export class Title implements Scene {
         break;
       case 'Новая игра+': {
         if (!s) break;
-        const n = newSave();
-        n.ngPlus = s.ngPlus + 1;
-        n.amulets = [...s.amulets];
-        n.slotsMax = s.slotsMax;
-        n.frescoes = [];
-        n.flags = { cleared: 1 };
-        this.pickDifficulty(n, s.difficulty);
+        this.pickDifficulty(ngPlusSave(s), s.difficulty);
         break;
       }
       case 'Экспорт':
@@ -415,13 +417,23 @@ export class Title implements Scene {
         }
         break;
       case 'Импорт':
-        void importSave().then((d) => {
-          if (d) {
-            writeSlot(i, d);
-            this.refresh();
-            this.say('Сохранение загружено.');
-            sound.sfx('chest');
-          } else this.say('Файл не подошёл.');
+        void pickSaveFile().then((text) => {
+          // окно выбора закрыли без файла или меню за это время ушло — ничего не трогаем
+          if (text === null || this.game.scene !== this || (this.page !== 'slot' && this.page !== 'slots')) return;
+          const d = readSaveFile(text);
+          if (!d) {
+            sound.sfx('deny');
+            this.say('Файл не подошёл: это не сохранение игры.', 240);
+            return;
+          }
+          this.refresh();
+          this.slotSel = i;
+          if (this.slots[i]) {
+            // слот занят — сначала спросить: чужой файл не должен молча стереть игру
+            this.incoming = d;
+            this.page = 'confirm';
+            this.slotMenuSel = 1;
+          } else this.putImported(i, d);
         });
         break;
       case 'Стереть':
@@ -432,6 +444,17 @@ export class Title implements Scene {
         this.page = 'slots';
         break;
     }
+  }
+  /** Записать сохранение из файла в слот. */
+  private putImported(slot: number, d: SaveData): void {
+    if (writeSlot(slot, d)) {
+      this.say('Сохранение загружено.');
+      sound.sfx('chest');
+    } else {
+      this.say('Не удалось записать: браузер не даёт места.', 240);
+      sound.sfx('deny');
+    }
+    this.refresh();
   }
   /** Куда едет логотип и виден ли он на этой странице. */
   private logoTarget(): [number, number] {
@@ -931,7 +954,7 @@ export class Title implements Scene {
       drawPanel(ctx, bx, by, bw, bh);
       items.forEach((it, i) => menuItem(ctx, t(it), bx + 20, by + 6 + i * 13, i === this.slotMenuSel, { color: it === 'Стереть' ? '#ff7aa0' : undefined, barW: bw - 8 }));
     } else if (this.page === 'confirm') {
-      drawPanel(ctx, VIEW_W / 2 - 80, 196, 160, 40, { title: t('Точно стереть?') });
+      drawPanel(ctx, VIEW_W / 2 - 80, 196, 160, 40, { title: t(this.incoming ? 'Заменить слот?' : 'Точно стереть?') });
       menuItem(ctx, t('Да'), VIEW_W / 2 - 34, 214, this.slotMenuSel === 0, { align: 'center', color: '#ff7aa0' });
       menuItem(ctx, t('Нет'), VIEW_W / 2 + 34, 214, this.slotMenuSel === 1, { align: 'center' });
     } else {

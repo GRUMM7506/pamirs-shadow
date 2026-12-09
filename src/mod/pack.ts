@@ -13,15 +13,16 @@
  * Набор ничего не ломает: неизвестные ключи и разговоры пропускаются с предупреждением,
  * а ошибки (кривое условие, незнакомый говорящий, комнаты внахлёст) не дают набору примениться вообще.
  */
+import { TRACKS } from '../audio/music';
 import { hasGlyph, wrapText } from '../gfx/font';
-import { FRESCOES, NPCS, type Talk } from '../game/lore';
-import { QUESTS } from '../game/quests';
+import { FRESCOES, NPCS, SONG, type Talk } from '../game/lore';
+import { ITEM_NAMES, letterItem, LETTERS, QUESTS } from '../game/quests';
 import { ENEMY_TUNE } from '../game/tune';
 import { LOOKS, lookOf } from '../gfx/looks';
 import { ABILITY_INFO } from '../story/abilities';
 import { BOSS_NAMES } from '../story/bosses';
 import { FIT_TALK, roomTextEntries, speakerIds, talkEntries, textEntries, type Fit, type TalkEntry } from '../story/catalog';
-import { checkCond, condRefs } from '../story/cond';
+import { checkCond, condRefs, COUNTERS, parseCond, type Node } from '../story/cond';
 import { CELL_H, CELL_W, checkRoomShape, DEFAULT_LEGEND, TILE_CHARS, type EntDef, type RoomDef } from '../world/room';
 import { allRooms, putRoom } from '../world/world';
 import { ZONES, type ZoneId } from '../world/zones';
@@ -88,6 +89,11 @@ export interface Issue {
   text: string;
 }
 
+/**
+ * Есть ли в таблице СВОЙ ключ. Не `k in table` и не `table[k]`: у любого объекта есть унаследованные
+ * `constructor`, `toString`… — набор с таким «id» проходил проверку и ронял игру при применении.
+ */
+const own = (table: object, k: string): boolean => Object.hasOwn(table, k);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isTalk = (v: unknown): v is Talk => Array.isArray(v) && v.every((l) => Array.isArray(l) && l.length === 2 && typeof l[0] === 'string' && typeof l[1] === 'string');
 
@@ -181,6 +187,15 @@ export function textIssues(text: string, fit: Fit | undefined, keys = false): st
 }
 
 const ID_RE = /^[a-z][a-z0-9_]*$/;
+
+/** Счётчики, с которыми условие что-то сравнивает (`bosses >= 4`). */
+function condCounters(n: Node, out: string[] = []): string[] {
+  if ('a' in n) {
+    condCounters(n.a, out);
+    if ('b' in n) condCounters(n.b, out);
+  } else if (n.k === 'num' && n.src === 'counter') out.push(n.id);
+  return out;
+}
 /** Комната, с которой начинается игра. */
 export const START_ROOM = 'c_roof';
 const NAME_FIT: Fit = { w: 110, lines: 1 };
@@ -197,12 +212,13 @@ export function checkPack(p: GamePack): Issue[] {
   if (p.format !== PACK_FORMAT) err('format', `набор формата ${p.format}, а игра понимает формат ${PACK_FORMAT}`);
 
   // ── новые жители ──
-  const hasNpc = (id: string): boolean => !!NPCS[id] || id in p.cast;
+  const hasNpc = (id: string): boolean => own(NPCS, id) || own(p.cast, id);
   for (const [id, c] of Object.entries(p.cast)) {
     const at = 'cast.' + id;
     if (!ID_RE.test(id)) err(at, 'id жителя — латинские буквы, цифры и подчёркивание, с буквы: например, usto_karim');
-    else if (id === 'hero' || (NPCS[id] && !added.has(id))) err(at, 'такой id уже занят встроенным персонажем');
-    if (!NPCS[c.like] || c.like in p.cast) err(at, `не с кого списать облик: нет жителя «${c.like}»`);
+    else if (id === 'hero' || (own(NPCS, id) && !added.has(id))) err(at, 'такой id уже занят встроенным персонажем');
+    else if (id in NPCS && !own(NPCS, id)) err(at, 'такой id занят самой игрой — возьми другой');
+    if (!own(NPCS, c.like) || own(p.cast, c.like)) err(at, `не с кого списать облик: нет жителя «${c.like}»`);
   }
 
   // ── комнаты ──
@@ -211,7 +227,11 @@ export function checkPack(p: GamePack): Issue[] {
     const at = 'rooms.' + id;
     if (r.id !== id) err(at, `комната записана под ключом «${id}», а её id — «${r.id}»`);
     if (!ID_RE.test(id)) err(at, 'id комнаты — латинские буквы, цифры и подчёркивание, с буквы: например, c_yard');
-    if (!(r.zone in ZONES)) err(at, `нет зоны «${r.zone}»`);
+    if (!own(ZONES, r.zone)) err(at, `нет зоны «${r.zone}»`);
+    // музыка и страж комнаты: с незнакомой музыкой в комнате тишина, с незнакомым стражем музыка не включится никогда
+    if (r.music !== undefined && !own(TRACKS, r.music)) err(at, `нет музыки «${r.music}»`);
+    if (r.boss !== undefined && !own(BOSS_NAMES, r.boss)) err(at, `комната названа ареной стража «${r.boss}», а такого нет`);
+    if (r.dark !== undefined && !(r.dark >= 0 && r.dark <= 1)) err(at, 'темнота комнаты — число от 0 (светло) до 1 (тьма)');
     const sized = Number.isInteger(r.w) && Number.isInteger(r.h) && r.w >= 1 && r.h >= 1 && r.w <= ROOM_MAX && r.h <= ROOM_MAX;
     if (!sized) err(at, `размер комнаты — от 1×1 до ${ROOM_MAX}×${ROOM_MAX} клеток карты`);
     else for (const e of checkRoomShape(r)) err(at, e.replace(`${r.id}: `, ''));
@@ -233,10 +253,12 @@ export function checkPack(p: GamePack): Issue[] {
         if (typeof v !== 'string' || !ok(v)) err(at, `${here}: нет ${what} «${String(v)}»`);
       };
       if (e.type === 'npc') ref(e.id, hasNpc, 'жителя');
-      else if (e.type === 'enemy') ref(e.kind, (k) => k in ENEMY_TUNE, 'врага');
-      else if (e.type === 'boss') ref(e.boss, (k) => k in BOSS_NAMES, 'стража');
-      else if (e.type === 'shrine') ref(e.ability, (k) => k in ABILITY_INFO, 'способности');
-      else if (e.type === 'fresco') ref(e.id, (k) => k in FRESCOES, 'фрески');
+      else if (e.type === 'enemy') {
+        // враг без вида — ползун: так его ставит игра (`game/spawn.ts`)
+        if (e.kind !== undefined) ref(e.kind, (k) => own(ENEMY_TUNE, k), 'врага');
+      } else if (e.type === 'boss') ref(e.boss, (k) => own(BOSS_NAMES, k), 'стража');
+      else if (e.type === 'shrine') ref(e.ability, (k) => own(ABILITY_INFO, k), 'способности');
+      else if (e.type === 'fresco') ref(e.id, (k) => own(FRESCOES, k), 'фрески');
     }
     if (id === START_ROOM && !ents.some((e) => e.type === 'start')) err(at, 'в первой комнате игры нет места старта (P)');
   }
@@ -248,7 +270,7 @@ export function checkPack(p: GamePack): Issue[] {
         const k = `${r.x + x},${r.y + y}`;
         const other = cells.get(k);
         if (other === undefined) cells.set(k, r.id);
-        else if (other !== r.id && (r.id in p.rooms || other in p.rooms)) err('rooms.' + (r.id in p.rooms ? r.id : other), `на карте мира наложилась на комнату «${r.id in p.rooms ? other : r.id}» (клетка ${k})`);
+        else if (other !== r.id && (own(p.rooms, r.id) || own(p.rooms, other))) err('rooms.' + (own(p.rooms, r.id) ? r.id : other), `на карте мира наложилась на комнату «${own(p.rooms, r.id) ? other : r.id}» (клетка ${k})`);
       }
     }
   }
@@ -260,7 +282,7 @@ export function checkPack(p: GamePack): Issue[] {
     if (!e) {
       // значение нового жителя сверяется с тем же значением того, с кого он списан
       const m = /^npc\.([a-z][a-z0-9_]*)\.(.+)$/.exec(key);
-      const c = m ? p.cast[m[1]!] : undefined;
+      const c = m && own(p.cast, m[1]!) ? p.cast[m[1]!] : undefined;
       if (c) e = values.get(`npc.${c.like}.${m![2]!}`);
     }
     if (!e) {
@@ -273,7 +295,7 @@ export function checkPack(p: GamePack): Issue[] {
 
   // ── тексты ──
   const texts = new Map<string, { fit?: Fit; keys?: boolean }>();
-  for (const e of textEntries()) if (!(e.room && e.room in p.rooms)) texts.set(e.key, e);
+  for (const e of textEntries()) if (!(e.room && own(p.rooms, e.room))) texts.set(e.key, e);
   for (const r of Object.values(p.rooms)) for (const e of roomTextEntries(r)) texts.set(e.key, e);
   for (const id of Object.keys(p.cast)) texts.set(`npc.${id}.name`, { fit: NAME_FIT });
   const talks = new Map(talkEntries().map((t) => [t.id, t]));
@@ -296,18 +318,34 @@ export function checkPack(p: GamePack): Issue[] {
       for (const t of textIssues(text, FIT_TALK)) warn(at, `реплика ${i + 1}: ${t}`);
     });
   };
+  // предметы поручений: письма, названные вещи, подарки разговоров, находки и флажки в комнатах (с учётом комнат набора)
+  const items = new Set<string>([...Object.keys(ITEM_NAMES), ...LETTERS.map((l) => letterItem(l.to))]);
+  for (const t of talks.values()) if (t.def.gift?.give) items.add(t.def.gift.give);
+  for (const r of world.values()) {
+    for (const e of [...(r.ents ?? []), ...Object.values(r.legend ?? {})]) {
+      if (e.type === 'qitem') items.add(String(e.id));
+      else if (e.type === 'flagspot') items.add('flag_' + String(e.id));
+    }
+  }
   const known = (kind: string, id: string): boolean => {
     switch (kind) {
       case 'has':
-        return id in ABILITY_INFO;
+        return own(ABILITY_INFO, id);
       case 'boss':
-        return id in BOSS_NAMES;
+        return own(BOSS_NAMES, id);
       case 'talk':
         return talks.has(id) || extraIds.has(id);
       case 'quest':
         return QUESTS.some((q) => q.id === id);
       case 'room':
         return world.has(id);
+      case 'fresco':
+        return own(FRESCOES, id);
+      case 'song':
+        // строка песни или «all» — песня собрана целиком
+        return id === 'all' || SONG.some((l) => l.id === id);
+      case 'item':
+        return items.has(id);
       default:
         return true;
     }
@@ -316,6 +354,7 @@ export function checkPack(p: GamePack): Issue[] {
     const bad = checkCond(when);
     if (bad) return err(at, bad);
     for (const r of condRefs(when)) if (!known(r.kind, r.id)) err(at, `условие ссылается на «${r.kind}:${r.id}», а такого в игре нет`);
+    for (const c of condCounters(parseCond(when))) if (!own(COUNTERS, c)) err(at, `условие считает «${c}», а такого счётчика в игре нет`);
   };
 
   for (const e of p.extra) extraIds.add(e.id);
@@ -339,6 +378,17 @@ export function checkPack(p: GamePack): Issue[] {
     list.forEach((t, i) => textIssues(t, FIT_TALK).forEach((x) => warn('idle.' + npc, `фраза ${i + 1}: ${x}`)));
   }
   const seen = new Set<string>();
+  // очередь разговоров жителя, как её увидит applyPack: сюжетные (без реплик поручений и без того,
+  // что добавил прошлый набор — оно снимается) и новые разговоры этого набора, что стоят в нём раньше
+  const queues = new Map<string, Set<string>>();
+  const queue = (npc: string): Set<string> => {
+    let q = queues.get(npc);
+    if (!q) {
+      q = new Set((own(NPCS, npc) ? NPCS[npc]!.talks : []).filter((t) => !added.has('talk:' + t.id)).map((t) => t.id));
+      queues.set(npc, q);
+    }
+    return q;
+  };
   for (const e of p.extra) {
     const at = e.id || '(новый разговор)';
     if (!ID_RE.test(e.id)) err(at, 'id разговора — латинские буквы, цифры и подчёркивание, с буквы: например, bobo_teapot');
@@ -346,7 +396,8 @@ export function checkPack(p: GamePack): Issue[] {
     else if (seen.has(e.id)) err(at, 'два новых разговора с одним id');
     seen.add(e.id);
     if (!hasNpc(e.npc)) err(at, `нет персонажа «${e.npc}»`);
-    if (e.before && talks.get(e.before)?.npc !== e.npc) warn(at, `«перед разговором ${e.before}» — у этого персонажа такого нет, встанет в конец`);
+    if (e.before && !queue(e.npc).has(e.before)) warn(at, `«перед разговором ${e.before}» — у этого персонажа такого нет, встанет в конец`);
+    queue(e.npc).add(e.id);
     if (e.flag && !e.flag.startsWith('story:')) err(at, 'отметка должна начинаться со «story:» — чтобы не задеть отметки самой игры');
     checkWhen(at, e.when);
     checkLines(at, e.lines);
@@ -359,7 +410,7 @@ const added = new Set<string>();
 
 /** Завести жителя: облик и голос — копия образца; в «поговорить со всеми» он не считается. */
 export function applyCast(id: string, like: string): void {
-  const src = NPCS[like];
+  const src = own(NPCS, like) ? NPCS[like] : undefined;
   if (!src) return;
   NPCS[id] = { name: id, color: src.color, pitch: src.pitch, face: { ...src.face }, talks: [], idle: ['…'], aside: true };
   LOOKS[id] = { ...lookOf(like) };
@@ -394,12 +445,16 @@ export function applyPack(p: GamePack): Issue[] {
     if (t.lines) base.def.lines = t.lines.map(([w, x]) => [w, x]);
     if (t.when !== undefined) base.def.when = t.when;
   }
-  for (const [npc, list] of Object.entries(p.idle)) if (NPCS[npc] && list.length) NPCS[npc].idle = [...list];
+  for (const [npc, list] of Object.entries(p.idle)) if (own(NPCS, npc) && list.length) NPCS[npc]!.idle = [...list];
+  // новые разговоры прошлого набора снимаются все и у всех: иначе остаётся и тот, что из набора убрали,
+  // и старая копия того, что переехал к другому жителю
+  for (const d of Object.values(NPCS)) {
+    for (let i = d.talks.length - 1; i >= 0; i--) if (added.has('talk:' + d.talks[i]!.id)) d.talks.splice(i, 1);
+  }
+  for (const k of [...added]) if (k.startsWith('talk:')) added.delete(k);
   for (const e of p.extra) {
     const list = NPCS[e.npc]!.talks;
     const def = { id: e.id, when: e.when, lines: e.lines.map(([w, x]) => [w, x] as [string, string]), gift: e.coins || e.flag ? { coins: e.coins, flag: e.flag } : undefined };
-    const old = list.findIndex((t) => t.id === e.id);
-    if (old >= 0) list.splice(old, 1);
     const at = e.before ? list.findIndex((t) => t.id === e.before) : -1;
     if (at >= 0) list.splice(at, 0, def);
     else list.push(def);

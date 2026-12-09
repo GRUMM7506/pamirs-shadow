@@ -420,12 +420,12 @@ export class HeroView {
     else if (this.trailLive > 0) this.trailLive--;
     this.gflip[this.gi] = this.flip ? 1 : 0;
     // золотой облик искрит
-    if (heroSkin() === 'gold' && h.time % 7 === 0 && p.state !== 'dead') {
+    if (heroSkin() === 'gold' && h.time % 7 === 0 && p.state !== 'dead' && !this.hidden) {
       const r = this.rng;
       h.parts.spawn(p.cx + r.range(-6, 6), p.y + r.range(0, p.body.h), r.range(-0.15, 0.15), r.range(-0.5, -0.1), r.range(14, 24), r.chance(0.5) ? '#fff6b0' : '#ffd46b', 1, 0, PK.GLOW, 0.96);
     }
     // за звёздным тянется россыпь звёзд: редкие, медленно гаснут на месте
-    if (heroSkin() === 'star' && h.time % 5 === 0 && p.state !== 'dead') {
+    if (heroSkin() === 'star' && h.time % 5 === 0 && p.state !== 'dead' && !this.hidden) {
       const r = this.rng;
       h.parts.spawn(p.cx + r.range(-7, 7), p.y + r.range(-2, p.body.h), r.range(-0.08, 0.08), r.range(-0.12, 0.05), r.range(26, 44), r.chance(0.3) ? '#fff6b0' : r.chance(0.5) ? '#aebcff' : '#ffffff', r.chance(0.2) ? 2 : 1, 0, PK.GLOW, 0.97);
     }

@@ -1,5 +1,5 @@
 /** Сложность: выбирается при новой игре и живёт в сохранении. */
-import { storage, STORE, type SaveData } from './save';
+import { storage, STORE, storeSet, type SaveData } from './save';
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'hardcore';
 export const DIFFICULTIES: Difficulty[] = ['easy', 'normal', 'hard', 'hardcore'];
@@ -124,7 +124,7 @@ const CLEARED_KEY = STORE.cleared;
 
 /** Игра пройдена хотя бы раз (на этом устройстве): открывает хардкор. Переживает стирание слотов. */
 export function markCleared(st = storage()): void {
-  st?.setItem(CLEARED_KEY, '1');
+  storeSet(CLEARED_KEY, '1', st);
 }
 export function hardcoreUnlocked(slots: readonly (SaveData | null)[], st = storage()): boolean {
   return st?.getItem(CLEARED_KEY) === '1' || slots.some((s) => !!s?.flags.cleared);

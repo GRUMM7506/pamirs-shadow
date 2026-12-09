@@ -7,7 +7,7 @@ import type { SavePoint } from '../game/entities/items';
 import { navigate } from './frame';
 import { drawPanel, K, menuItem } from './kit';
 import { drawIcon, type IconName } from './icons';
-import type { Modal } from './modal';
+import { okOrBack, type Modal } from './modal';
 import { TravelView } from './travel';
 import { travelStops } from './worldmap';
 
@@ -34,7 +34,8 @@ export class ChaykhanaMenu implements Modal {
       sound.sfx('blip', 1.2, 0.3);
     }
     if (this.t < 10) return;
-    if (inp.pressed('confirm') || inp.pressed('jump') || inp.pressed('attack')) {
+    const act = okOrBack(inp);
+    if (act === 'ok') {
       const it = items[this.sel];
       sound.sfx('menu');
       if (it === 'Амулеты') {
@@ -55,7 +56,7 @@ export class ChaykhanaMenu implements Modal {
         this.done = true;
         p.input.consume();
       }
-    } else if (inp.pressed('back')) {
+    } else if (act === 'back') {
       this.done = true;
       this.sp.standUp(p);
       p.input.consume();

@@ -7,7 +7,7 @@ import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
 import { ABILITIES } from '../game/player';
-import { newSave, storage, STORE } from '../game/save';
+import { newSave, storage, STORE, storeSet } from '../game/save';
 import { formatTime } from '../game/completion';
 import { getRoom } from '../world/world';
 import { parseRoom } from '../world/room';
@@ -69,38 +69,52 @@ export function startBossRush(game: Game, cfg: RushConfig = loadRush()): void {
 function enterArena(p: Play, i: number): void {
   const a = p.rush!.arenas[i]!;
   p.loadRoom(a.room, arenaEntry(a.room, a.minX));
-  p.hp = p.save.maxHp;
+  p.hp = p.maxHearts;
   p.light = p.save.lightMax;
   p.toastMsg(`Страж ${i + 1} из ${p.rush!.arenas.length}`, '#ffd46b');
 }
 
+/** Пауза после победы над стражем: до следующей арены и до итоговой карточки (кадры). */
+const NEXT_T = 90;
+const CARD_T = 84;
+
 export function rushNext(p: Play): void {
   const r = p.rush;
-  if (!r) return;
+  if (!r || r.done) return;
   r.i++;
   if (r.i >= r.arenas.length) {
     r.done = true;
+    // время боя — на момент последнего удара: в рекорд и на карточку идёт одно и то же число
+    const time = p.save.time;
     const best = Number(storage()?.getItem(BEST_KEY) ?? 0);
-    const rec = r.official && (!best || p.save.time < best);
-    if (rec) storage()?.setItem(BEST_KEY, String(p.save.time));
-    if (r.official && p.trail) offerBestGhost('rush', p.trail, p.save.time);
+    const rec = r.official && (!best || time < best);
+    if (rec) storeSet(BEST_KEY, String(time));
+    if (r.official && p.trail) offerBestGhost('rush', p.trail, time);
     if (r.official) unlockAchievement('rush');
-    // победная карточка — после вспышки и фанфар
-    setTimeout(() => {
-      if (p.rush === r && p.game.scene === p) p.modal = new RushResult(true, p.save.time, rec ? p.save.time : best, rec, r.arenas.length, r.arenas.length, r.official);
-    }, 1400);
+    // победная карточка — после вспышки и фанфар. Ждём игровые кадры, а не часы: под паузой счёт стоит
+    p.rushLater(CARD_T, () => {
+      if (p.game.scene === p) p.modal = new RushResult(true, time, rec ? time : best, rec, r.arenas.length, r.arenas.length, r.official);
+    });
     return;
   }
-  // небольшая пауза после победы — и дальше
-  setTimeout(() => {
-    if (p.rush === r && p.game.scene === p) p.game.fadeTo(40, () => enterArena(p, r.i));
-  }, 1500);
+  // небольшая пауза после победы — и дальше. Погибшему в эту паузу герою следующая арена не достанется:
+  // счёт идёт только пока он жив (см. Play.rushLater)
+  p.rushLater(NEXT_T, () => {
+    if (p.game.scene !== p) return;
+    p.game.fadeTo(40, () => {
+      // погибшего героя на новую арену не переносим: его гибель доиграется здесь и закончит бой
+      if (p.game.scene === p && !r.done && p.deathT === 0) enterArena(p, r.i);
+    });
+  });
 }
 
 export function rushFail(p: Play): void {
-  const best = Number(storage()?.getItem(BEST_KEY) ?? 0);
-  p.deathT = 0;
   const r = p.rush;
+  p.deathT = 0;
+  // последний страж уже пал — бой выигран, даже если героя догнал шальной снаряд: итог победный
+  if (r?.done && p.rushFlush()) return;
+  p.rushWait = null;
+  const best = Number(storage()?.getItem(BEST_KEY) ?? 0);
   p.modal = new RushResult(false, p.save.time, best, false, r?.i ?? 0, r?.arenas.length ?? 7, !!r?.official);
 }
 
@@ -108,6 +122,7 @@ export function rushFail(p: Play): void {
 export function rushLeave(p: Play, to: 'again' | 'setup' | 'title'): void {
   const cfg = (p.rush?.cfg ?? loadRush()) as RushConfig;
   if (p.rush) p.rush.done = true;
+  p.rushWait = null;
   if (to === 'again') startBossRush(p.game, cfg);
   else if (to === 'setup') p.game.setScene(new RushSetup(p.game), 30);
   else void import('./title').then((m) => p.game.setScene(new m.Title(p.game, true), 40));

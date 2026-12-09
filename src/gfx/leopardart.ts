@@ -396,7 +396,7 @@ export function drawLeo(ctx: CanvasRenderingContext2D, cx: number, base: number,
       list.forEach((s, i) => {
         const [x, y] = spine(s);
         const top = Math.round(y - rad(s));
-        const h = (look.phase === 3 ? 4 : 2) + ((i * 3) % 3);
+        const h = (look.phase === 3 ? 4 : 3) + ((i * 2) % 3);
         dot(Math.round(x), top - h + 1, 2, h, '#9ae8ff');
         dot(Math.round(x) - 1, top - h + 2, 1, h - 2, '#6ac8e8');
         dot(Math.round(x), top - h, 1, h, '#ffffff');

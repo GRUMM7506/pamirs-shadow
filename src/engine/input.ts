@@ -168,6 +168,8 @@ export class Input {
     target.addEventListener('keydown', (e) => {
       if (this.rebindCallback) {
         e.preventDefault();
+        // автоповтор клавиши, которой выбрали строку (держали Enter), — не новое нажатие
+        if (e.repeat) return;
         const cb = this.rebindCallback;
         this.rebindCallback = null;
         cb(e.code);

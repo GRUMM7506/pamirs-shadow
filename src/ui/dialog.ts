@@ -1,5 +1,5 @@
 /** Диалоги: окно с портретом, побуквенный вывод, «голос». */
-import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
+import { FRAME, UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { fillFrame } from './viewframe';
 import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawCached } from './textcache';
@@ -82,8 +82,9 @@ export class DialogModal implements Modal {
     // где говорящий: герой, собеседник с этим именем в комнате или тот, с кем герой разговаривает
     const pl = p.player;
     const other = hero ? null : speakerIn(p, line.who);
-    const camX = p.cam.x;
-    const camY = p.cam.y;
+    // окно рисуется в опорном кадре 480×270, а камера считает от края видимого: на широком или высоком экране — со сдвигом
+    const camX = p.cam.x + FRAME.ox;
+    const camY = p.cam.y + FRAME.oy;
     const speakX = other ? other.x + other.w / 2 - camX : pl.x + pl.body.w / 2 - camX;
     const h = Math.max(60, lines.length * 11 + 24);
     const w = VIEW_W - 24;

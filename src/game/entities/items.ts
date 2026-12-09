@@ -368,7 +368,7 @@ export class SavePoint extends Entity {
     pl.body.vx = 0;
     pl.body.x = Math.round(this.cx - pl.body.w / 2 - 10);
     pl.facing = 1;
-    p.hp = p.save.maxHp + (amuletOn(p, 'pomegranate') ? 1 : 0);
+    p.hp = p.maxHearts;
     p.light = p.save.lightMax;
     p.save.room = p.def.id;
     p.save.saveId = this.saveId;
@@ -378,7 +378,8 @@ export class SavePoint extends Entity {
     sound.intensity(-1);
     p.parts.burst(this.cx, this.y + 20, 20, '#ffd46b', 1.5, p.rng, 40, -0.02, 1, PK.GLOW);
     void import('../../ui/chaykhana').then((m) => {
-      if (this.sitting) p.modal = new m.ChaykhanaMenu(this);
+      // пока меню грузилось, могло открыться другое окно (пауза) — его не затираем
+      if (this.sitting && !p.modal) p.modal = new m.ChaykhanaMenu(this);
     });
   }
   standUp(p: Play): void {
@@ -387,7 +388,7 @@ export class SavePoint extends Entity {
   }
   /** Приехал тропой чайханщиков: отдохнувший, игра сохранена здесь, но садиться заново не нужно. */
   arrive(p: Play): void {
-    p.hp = p.save.maxHp + (amuletOn(p, 'pomegranate') ? 1 : 0);
+    p.hp = p.maxHearts;
     p.light = p.save.lightMax;
     p.save.room = p.def.id;
     p.save.saveId = this.saveId;
@@ -631,7 +632,7 @@ export class Upgrade extends Entity {
       p.save.heartShards++;
       if (p.save.heartShards % 2 === 0) {
         p.save.maxHp++;
-        p.hp = p.save.maxHp;
+        p.hp = p.maxHearts;
         p.toastMsg('Сердце стало крепче! +1 к здоровью', '#ff7aa0');
       } else p.toastMsg('Осколок сердца (1/2). Найди ещё один.', '#ff7aa0');
     } else {

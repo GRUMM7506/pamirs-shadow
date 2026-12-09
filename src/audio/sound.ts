@@ -2,7 +2,11 @@
 export interface SoundApi {
   unlock(): void;
   sfx(name: string, pitch?: number, vol?: number): void;
-  music(name: string | null): void;
+  /**
+   * Сменить запись; null — тишина. Остановка музыки боя по умолчанию — победа: трек кончается финальным
+   * аккордом. quiet — просто затихнуть, без аккорда (бой бросили или начали заново, магнитофон выключили).
+   */
+  music(name: string | null, quiet?: boolean): void;
   /** Интенсивность (0 — спокойно, 1 — бой, -1 — чайхана). */
   intensity(v: number): void;
   setVolumes(music: number, sfx: number): void;

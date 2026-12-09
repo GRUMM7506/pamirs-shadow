@@ -7,7 +7,7 @@ import { Loop } from './engine/loop';
 import { Game } from './game/game';
 import { loadPack } from './mod/load';
 import { Play } from './game/play';
-import { newSave } from './game/save';
+import { newSave, storeGet, storeRemove, storeSet } from './game/save';
 import { buildSprites } from './gfx/sprites';
 import { setHeroSkin } from './gfx/hero';
 import { loadSkin } from './game/skins';
@@ -69,7 +69,7 @@ if (hdQuery) {
   HD.cap = autoCap();
   HD.lite = game.settings.quality === 4;
   // в режиме «авто» помним, до какого масштаба эта машина уже опускалась (0 — до «эконома»)
-  const seen = localStorage.getItem(AUTO_KEY);
+  const seen = storeGet(AUTO_KEY);
   if (game.settings.quality === 0 && seen !== null && Number(seen) >= 0 && Number(seen) <= 4) {
     HD.cap = Math.max(1, Number(seen));
     HD.lite = Number(seen) === 0;
@@ -148,7 +148,7 @@ game.onQuality = (): void => {
     HD.cap = autoCap();
     HD.lite = game.settings.quality === 4;
   }
-  localStorage.removeItem(AUTO_KEY);
+  storeRemove(AUTO_KEY);
   resize();
 };
 window.addEventListener('resize', resize);
@@ -208,7 +208,7 @@ function autoQuality(): void {
     // ниже 1× опускаться некуда: остаётся «эконом» — кадр без полноэкранных украшений
     if (HD.s <= 1) HD.lite = true;
     else HD.cap = Math.max(1, HD.s - drop);
-    localStorage.setItem(AUTO_KEY, String(HD.lite ? 0 : HD.cap));
+    storeSet(AUTO_KEY, String(HD.lite ? 0 : HD.cap));
     resize();
   }
 }

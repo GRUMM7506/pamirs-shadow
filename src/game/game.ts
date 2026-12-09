@@ -32,6 +32,8 @@ export class Game {
   private fadeT = 0;
   private fadeDur = 0;
   private fadeNext: (() => void) | null = null;
+  /** Ожидающее затемнение — смена сцены, а не действие внутри игры. */
+  private fadeScene = false;
   private fadeIn = false;
   fadeColor = '#07040d';
   fps = 60;
@@ -76,7 +78,10 @@ export class Game {
 
   setScene(s: Scene, fade = 0): void {
     if (fade > 0) {
+      // две смены сцены подряд (два нажатия в меню, пока грузился экран): нужна только последняя
+      if (this.fadeScene) this.fadeNext = null;
       this.fadeTo(fade, () => this.switchTo(s));
+      this.fadeScene = true;
     } else this.switchTo(s);
   }
 
@@ -87,12 +92,25 @@ export class Game {
     this.input.consume();
   }
 
-  /** Затемнение: темнеет за dur кадров, вызывает cb, светлеет. */
+  /**
+   * Затемнение: темнеет за dur кадров, вызывает cb, светлеет.
+   * Если прежнее затемнение ещё не дошло до своего действия, оно выполняется сразу: потерянный
+   * колбэк оставил бы игру в полусостоянии (герой погиб, а возрождения уже не будет).
+   * Исключение — смена сцены поверх смены сцены (см. setScene): там прежняя сцена не нужна.
+   */
   fadeTo(dur: number, cb: () => void): void {
+    // экран уже частично тёмный — новое затемнение продолжает с той же густоты, без вспышки
+    const k = this.fadeNext && this.fadeDur > 0 ? Math.min(1, this.fadeT / this.fadeDur) : 0;
+    for (let n = 0; this.fadeNext && n < 4; n++) {
+      const prev = this.fadeNext;
+      this.fadeNext = null;
+      prev();
+    }
     this.fadeDur = dur;
-    this.fadeT = 0;
+    this.fadeT = Math.floor(k * dur);
     this.fadeIn = false;
     this.fadeNext = cb;
+    this.fadeScene = false;
   }
 
   get fading(): boolean {

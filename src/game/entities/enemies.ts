@@ -377,15 +377,26 @@ export abstract class Enemy extends Entity {
 
   /** Свет чароға слепит: постоял в луче ~0.6 с — враг замирает и сбивается с замаха. Стражи не слепнут. */
   override onLit(p: Play): void {
+    // откат после ослепления идёт своим ходом (base): в луче он не должен сгорать втрое быстрее
+    if (this.dazzleT < 0) return;
     this.dazzleT += 2;
     if (this.dazzleT < 36) return;
     this.dazzleT = -50;
     this.stun = Math.max(this.stun, 45);
     this.windup = 0;
+    this.dazzled();
     this.vx = 0;
     this.flashT = Math.max(this.flashT, 4);
     p.parts.burst(this.cx, this.cy - 4, 8, '#ffe9a8', 1.6, p.rng, 18, 0.02);
     sound.sfx('clink', 1.6, 0.4);
+  }
+
+  /**
+   * Ослеплён посреди приёма: приём сорван. Иначе замах гаснет, а счётчик состояния идёт и под оглушением —
+   * и враг бьёт в первый же кадр после него, уже без предупреждения.
+   */
+  protected dazzled(): void {
+    if (this.state !== 0) this.setState(0);
   }
 
   isLit(p: Play): boolean {
@@ -585,6 +596,8 @@ export class Bat extends Enemy {
     if (this.hurtPose) return f['hurt']![0]!;
     return cyc(f['fly']!, this.animT, 4);
   }
+  /** У летучей тени состояние 0 — «висит»: ослеплённая на лету, она не засыпает в воздухе. */
+  protected override dazzled(): void {}
   override update(p: Play): void {
     if (!this.base(p)) return;
     const pl = p.player;
@@ -694,6 +707,13 @@ export class Fish extends Enemy {
     const pl = p.player;
     const plInWater = this.inWater(p, pl.cx, pl.cy);
     if (this.state === 0) {
+      if (!this.inWater(p, this.cx, this.cy)) {
+        // выбило из воды: падает обратно и тянется к своему месту, а не висит в воздухе, вертясь на месте
+        this.vy = Math.min(this.vy + 0.3, 4);
+        const [, hy] = this.move(p, Math.sign(this.homeX - this.x) * 0.5, this.vy);
+        if (hy || this.inWater(p, this.cx, this.cy)) this.vy = 0;
+        return;
+      }
       const nx = this.cx + this.facing * 8;
       if (!this.inWater(p, nx, this.cy) || p.map.solidRect(this.x + this.facing * 2, this.y, this.w, this.h)) this.facing *= -1;
       this.move(p, this.facing * 0.7, Math.sin(this.t * 0.05) * 0.2);
@@ -989,6 +1009,8 @@ export class Swarm extends Enemy {
     }
     if (!p.ents.some((e) => e instanceof Gnat && e.swarm === this && !e.dead)) this.dead = true;
   }
+  /** Сердцевина роя невидима и не оглушается: слепнут сами мошки, а она не искрит и не звенит в луче. */
+  override onLit(_p: Play): void {}
   /** Вся стая светит одним мягким пятном (а не шестью яркими, которые слипаются в белое). */
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.cy, 28, '#ffcf5a', this.angry ? 0.3 : 0.2);

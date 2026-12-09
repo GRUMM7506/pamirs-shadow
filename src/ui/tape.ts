@@ -32,9 +32,15 @@ export class TapeScene implements Scene {
   /** Сообщение после выбора файла. */
   note = '';
   private noteT = 0;
-  private busy = false;
+  /** Открыто окно выбора файла (номер выбора) или 0. */
+  private picking = 0;
+  private pickN = 0;
+  /** Выбранный файл читается и вставляется. */
+  private loading = false;
+  /** Игрок ушёл из магнитофона (пока файл читался — кассета уже не заиграет сама). */
+  private gone = false;
   constructor(readonly game: Game) {
-    sound.music(null);
+    sound.music(null, true);
   }
   /** Записи и последняя строка — своя кассета. */
   private rows(): number {
@@ -44,16 +50,21 @@ export class TapeScene implements Scene {
     this.now = id;
     this.spin = 0;
     sound.intensity(1);
-    sound.music(id);
+    // тихо: остановка записи боя — не победа, финальный аккорд не нужен
+    sound.music(id, true);
   }
   private say(s: string): void {
     this.note = s;
     this.noteT = 240;
   }
+  leave(): void {
+    this.gone = true;
+  }
   private exit(): void {
+    this.gone = true;
     sound.sfx('menu');
     sound.intensity(0);
-    sound.music(null);
+    sound.music(null, true);
     void import('./title').then((m) => this.game.setScene(new m.Title(this.game, true), 20));
   }
   /** На что кассета может встать: всё услышанное. Вторая половина боя идёт вместе с первой — отдельно её не выбирают. */
@@ -66,12 +77,34 @@ export class TapeScene implements Scene {
     return c ? c.name : 'только здесь';
   }
   private async choose(): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
+    if (this.picking || this.loading) return;
+    const my = (this.picking = ++this.pickN);
+    // Окно выбора можно закрыть так, что браузер промолчит (старые не шлют cancel) — тогда ответа не будет
+    // никогда. Поэтому кнопку держит не ответ: игрок снова в игре (фокус, касание, клавиша) — окно закрыто.
+    const evs = ['focus', 'pointerdown', 'keydown'] as const;
+    const free = (): void => {
+      if (this.picking === my) this.picking = 0;
+    };
+    const back = (): void => {
+      for (const e of evs) window.removeEventListener(e, back);
+      // небольшая пауза: ответ с файлом приходит сразу после фокуса и должен успеть первым
+      setTimeout(free, 300);
+    };
+    for (const e of evs) window.addEventListener(e, back);
+    let f: File | null;
     try {
-      const f = await pickTape();
-      if (!f) return;
+      f = await pickTape();
+    } finally {
+      for (const e of evs) window.removeEventListener(e, back);
+      free();
+    }
+    // ответ от прежнего окна (после него открывали ещё одно) — не в счёт
+    if (!f || my !== this.pickN || this.loading) return;
+    this.loading = true;
+    try {
       const err = await insertTape(f);
+      // пока файл читался, игрок мог уйти в меню: там кассета сама не заиграет и ничего не скажет
+      if (this.gone || this.game.scene !== this) return;
       if (err) {
         sound.sfx('deny');
         this.say(err);
@@ -81,7 +114,7 @@ export class TapeScene implements Scene {
         this.play(TAPE);
       }
     } finally {
-      this.busy = false;
+      this.loading = false;
     }
   }
   update(): void {

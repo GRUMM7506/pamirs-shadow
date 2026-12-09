@@ -37,6 +37,7 @@ export const ENEMY_TUNE: Record<string, EnemyTune> = {
   static: t('Помеха'),
   echo: t('Эхо'),
   pixel: t('Битый пиксель'),
+  ram: t('Кочкор'),
 };
 
 /** Применить настройку вида к только что созданному врагу. */

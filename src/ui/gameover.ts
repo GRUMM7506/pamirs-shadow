@@ -31,7 +31,7 @@ export class GameOver implements Scene {
     ];
   }
   enter(): void {
-    sound.music(null);
+    sound.music(null, true);
   }
   update(): void {
     this.t++;
@@ -76,7 +76,7 @@ export class GameOver implements Scene {
     ctx.globalAlpha = Math.max(0.35, a);
     drawIcon(ctx, 'lamp', lx, 52, DIM);
     ctx.globalAlpha = a;
-    neonText(ctx, 'СВЕТ ПОГАС', VIEW_W / 2, 70, '#ff2a4a', '#ff0030', 0.35 * a, 'center', 3);
+    neonText(ctx, 'СВЕТ ПОГАС', VIEW_W / 2, 70, '#ff2a4a', '#ff0030', 0.35, 'center', 3);
     drawText(ctx, 'Хардкор: жизнь была одна. Этот путь стёрт.', VIEW_W / 2, 104, { align: 'center', color: UI.dim });
     ctx.globalAlpha = Math.max(0, Math.min(1, (t - 40) / 30));
     drawPanel(ctx, VIEW_W / 2 - 130, 124, 260, 72, { style: 'glass', accent: '#ff2a4a', flat: true });

@@ -4,7 +4,7 @@
  * фона зоны, а в кадре остаются несколько drawImage и коротких контуров. Числа для «случайностей»
  * берутся из хэша времени: игровой генератор не трогается, реплеи не меняются.
  */
-import { UI_H, UI_W, VIEW_H, VIEW_W } from '../config';
+import { FRAME, UI_H, UI_W, VIEW_H, VIEW_W } from '../config';
 import { hash2, Rng } from '../engine/rng';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { drawText, textWidth } from './font';
@@ -269,9 +269,15 @@ export function aurora(tex: HTMLCanvasElement, y: number, a: number): FxDraw {
   };
 }
 
-/** Лучи от низкого солнца (запекаются один раз, в кадре только «дышат»). */
-export function bakeRays(cx: number, cy: number, color: string, n: number, len: number, seed: number): HTMLCanvasElement {
-  const [c, ctx] = bakeCanvas(UI_W, UI_H);
+/**
+ * Лучи от низкого солнца (запекаются под размер кадра, в кадре только «дышат»). Солнце на небе стоит
+ * в координатах кадра, поэтому и лучи пекутся во весь кадр — иначе на широком экране они уезжали от диска.
+ */
+export function bakeRays(cx: number, cy: number, color: string, n: number, len: number, seed: number): () => HTMLCanvasElement {
+  return () => bakeRaysNow(cx, cy, color, n, len, seed);
+}
+function bakeRaysNow(cx: number, cy: number, color: string, n: number, len: number, seed: number): HTMLCanvasElement {
+  const [c, ctx] = bakeCanvas(VIEW_W, VIEW_H);
   const rng = new Rng(seed);
   for (let i = 0; i < n; i++) {
     const an = (i / n) * Math.PI * 2 + rng.range(-0.12, 0.12);
@@ -292,11 +298,19 @@ export function bakeRays(cx: number, cy: number, color: string, n: number, len: 
   return softened(c, 3);
 }
 
-export function rays(tex: HTMLCanvasElement, a: number, speed = 0.008): FxDraw {
+export function rays(bake: () => HTMLCanvasElement, a: number, speed = 0.008): FxDraw {
+  let tex = bake();
+  let epoch = FRAME.epoch;
   return (ctx, t, _ox, _y, _camX, camUp) => {
+    if (epoch !== FRAME.epoch) {
+      // кадр стал другого размера — лучи перепекаются вместе с небом
+      epoch = FRAME.epoch;
+      tex = bake();
+    }
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = a * (0.65 + 0.35 * Math.sin(t * speed));
-    ctx.drawImage(tex, 0, camUp * 0.01, VIEW_W, VIEW_H);
+    // слои сдвинуты на FRAME.oy, а солнце — нет: возвращаем лучи к нему
+    ctx.drawImage(tex, 0, camUp * 0.01 - FRAME.oy, VIEW_W, VIEW_H);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   };
@@ -922,7 +936,8 @@ export function storm(zid: string, glow: string, bolt: string): FxDraw {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = w.flash * 0.42;
     ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    // слои сдвинуты вниз на FRAME.oy: вспышка должна накрыть и небо над ними
+    ctx.fillRect(0, -FRAME.oy, VIEW_W, VIEW_H);
     if (w.flash > 0.5) {
       const top = 14 + camUp * 0.015;
       ctx.globalAlpha = Math.min(1, w.flash);
@@ -966,7 +981,7 @@ export function whiteout(zid: string, color: string, a: number): FxDraw {
     if (k < 0.02) return;
     ctx.globalAlpha = a * k;
     ctx.fillStyle = color;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, -FRAME.oy, VIEW_W, VIEW_H);
     ctx.globalAlpha = 1;
   };
 }

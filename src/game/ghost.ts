@@ -160,8 +160,15 @@ export function loadBestGhost(kind: GhostKind): GhostTrail | null {
 
 /** Сохранить забег как лучший, если он быстрее прежнего. Возвращает true, если рекорд. */
 export function offerBestGhost(kind: GhostKind, trail: GhostTrail, total: number): boolean {
-  const best = storage()?.getItem(bestKey(kind));
-  const prev = best ? (JSON.parse(best) as { total: number }).total : Infinity;
+  // испорченная запись прежнего рекорда — всё равно что его нет: финал из-за неё не срывается
+  let prev = Infinity;
+  try {
+    const best = storage()?.getItem(bestKey(kind));
+    const was = best ? (JSON.parse(best) as { total?: unknown } | null)?.total : undefined;
+    if (typeof was === 'number' && was > 0) prev = was;
+  } catch {
+    prev = Infinity;
+  }
   if (total >= prev) return false;
   trail.total = total;
   put(bestKey(kind), trail.serialize());
