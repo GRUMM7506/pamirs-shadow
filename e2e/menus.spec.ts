@@ -89,7 +89,7 @@ test('телефон: меню нажимаются пальцем, кнопки
   await page.waitForTimeout(900);
   await tap(240, 60); // «нажми любую кнопку»
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('main');
-  await tap(240, 170); // Настройки (Играть, Установить игру, Достижения, Настройки)
+  await tap(240, (await page.evaluate("(() => { const t = window.__game.scene; return t.mainY(t.mainItems().indexOf('Настройки')) + 5; })()")) as number); // Настройки — где бы они ни стояли в списке
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('settings');
   await tap(466, 14); // ‹ назад
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('main');

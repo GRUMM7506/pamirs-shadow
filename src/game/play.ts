@@ -43,7 +43,8 @@ import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
 import { checkAchievements, unlockAchievement } from '../ui/achievements';
 import { HUNT_GOAL } from './quests';
 import { Npc } from './entities/npcs';
-import { ExitMark } from './entities/mech';
+import { ExitMark, Lever } from './entities/mech';
+import { Lamb } from './entities/flock';
 import { SavePoint } from './entities/items';
 import { passKey, roomInfos } from '../ui/worldmap';
 import { amuletOn } from './amulets';
@@ -159,7 +160,8 @@ export class Play implements Scene, PlayerHost {
   /** Сколько раз героя ранили (для достижений). */
   hitsTaken = 0;
   /** Режим «Бой со стражами»: номер арены и время. */
-  rush: { i: number; time: number; done: boolean } | null = null;
+  /** Бой со стражами: какие арены, какая сейчас и по каким правилам (см. ui/bossrush). */
+  rush: { i: number; time: number; done: boolean; arenas: readonly { id: string; room: string; minX: number }[]; cfg: { foe: string; diff: string; hp: number; amulets: string[] }; official: boolean } | null = null;
   respawnT = 0;
   deathT = 0;
   enemiesNear = 0;
@@ -329,7 +331,7 @@ export class Play implements Scene, PlayerHost {
     }
     if (this.startAt) this.loadRoom(this.startAt.id, { x: this.startAt.x, y: this.startAt.y });
     else this.loadRoom(this.save.room, this.save.saveId || this.save.room !== 'c_roof' ? 'save' : 'start');
-    if (this.rush) this.toastMsg(`Страж 1 из 7`, '#ffd46b');
+    if (this.rush && this.rush.arenas.length > 1) this.toastMsg(`Страж 1 из ${this.rush.arenas.length}`, '#ffd46b');
   }
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
@@ -433,9 +435,20 @@ export class Play implements Scene, PlayerHost {
       if (!this.save.splits[def.zone]) this.save.splits[def.zone] = this.save.time;
       if (prevZone) this.autosave();
     }
+    if (this.rush) this.sealArena();
     // арена непобеждённого стража — тишина до пробуждения
     if (def.boss && !this.save.flags['boss:' + def.boss]) sound.music(null);
     else sound.music(def.boss ? this.zone.music : (def.music ?? this.zone.music));
+  }
+
+  /**
+   * Бой со стражами: арена запечатана с первой секунды (выходы закрыты, ворота опущены),
+   * в ней нет ни рычагов, ни жителей, ни ягнят — только страж. Заставки зоны тоже нет.
+   */
+  private sealArena(): void {
+    this.lockedDoors = true;
+    this.banner = null;
+    this.ents = this.ents.filter((e) => !(e instanceof Lever || e instanceof Npc || e instanceof Lamb || e instanceof ExitMark));
   }
 
   /** Потолок и линия пола: нижняя поверхность в каждом столбце, берём самую частую. */

@@ -14,6 +14,7 @@ import { sound } from './audio/sound';
 import { setHeroSkin, type SkinId } from './gfx/hero';
 import { audioLevel, renderSong, WebAudioSound } from './audio/engine';
 import { ABILITIES, type Ability } from './game/player';
+import type { Difficulty } from './game/difficulty';
 import { allRooms, getRoom } from './world/world';
 import { parseRoom } from './world/room';
 import { checkUpdate, updateReady } from './ui/update';
@@ -266,6 +267,12 @@ export function installDev(game: Game): DevApi {
         void import('./ui/ending').then((m) => game.setScene(new m.Ending(game, s, -1)));
       } else if (kind === 'achievements') {
         void import('./ui/achievements').then((m) => game.setScene(new m.AchievementsScene(game)));
+      } else if (kind === 'rush') {
+        void import('./ui/bossrush').then((m) => game.setScene(new m.RushSetup(game)));
+      } else if (kind === 'fight') {
+        // сразу в бой: fight:bronze,hard,5,blade+quick
+        const [foe = 'all', diff = 'normal', hp = '7', am = ''] = (arg ?? '').split(',');
+        void import('./ui/bossrush').then((m) => m.startBossRush(game, { foe, diff: diff as Difficulty, hp: Number(hp), amulets: am ? am.split('+') : [] }));
       } else if (kind === 'skins') {
         void import('./ui/skins').then((m) => game.setScene(new m.SkinsScene(game)));
       } else if (!p) return;

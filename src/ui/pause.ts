@@ -42,11 +42,17 @@ export class PauseMenu implements Modal {
   constructor() {
     void registerCast();
   }
+  /** Идёт бой со стражами: ни карты, ни журнала — только сам бой. */
+  private rush = false;
+  /** Что подтверждаем в окне «точно?»: выход в меню, бой заново или смену правил. */
+  private ask: 'title' | 'again' | 'setup' = 'title';
   items(): string[] {
+    if (this.rush) return ['Вернуться', 'Начать заново', 'Изменить бой', 'Способности', 'Настройки', 'Выйти в меню'];
     return ['Вернуться', 'Карта', 'Способности', 'Журнал', 'Фото', 'Настройки', 'Выйти в меню'];
   }
   update(p: Play): void {
     this.t++;
+    this.rush = !!p.rush;
     const inp = p.input;
     const ok = inp.pressed('confirm') || inp.pressed('jump');
     const back = (inp.pressed('back') || inp.pressed('pause')) && !ok;
@@ -88,7 +94,10 @@ export class PauseMenu implements Modal {
             this.settings = new SettingsPanel(p.game);
             this.page = 'settings';
             break;
+          case 'Начать заново':
+          case 'Изменить бой':
           case 'Выйти в меню':
+            this.ask = it[this.sel] === 'Начать заново' ? 'again' : it[this.sel] === 'Изменить бой' ? 'setup' : 'title';
             this.page = 'quit';
             this.sub = 1;
             break;
@@ -136,9 +145,15 @@ export class PauseMenu implements Modal {
         this.sub = navigate(this.sub, 2, inp.pressed('left') || inp.pressed('up'), inp.pressed('right') || inp.pressed('down'));
         if (ok) {
           if (this.sub === 0) {
-            p.autosave();
             this.done = true;
-            void import('./title').then((m) => p.game.setScene(new m.Title(p.game, true), 30));
+            if (p.rush) {
+              const to = this.ask;
+              inp.consume();
+              void import('./bossrush').then((m) => m.rushLeave(p, to));
+            } else {
+              p.autosave();
+              void import('./title').then((m) => p.game.setScene(new m.Title(p.game, true), 30));
+            }
           } else this.page = 'main';
         } else if (back) this.page = 'main';
         break;
@@ -171,6 +186,7 @@ export class PauseMenu implements Modal {
     }
   }
   renderMain(ctx: CanvasRenderingContext2D, p: Play): void {
+    this.rush = !!p.rush;
     const it = this.items();
     const w = 158;
     const h = 30 + it.length * 15;
@@ -178,6 +194,11 @@ export class PauseMenu implements Modal {
     let y = Math.round((VIEW_H - h) / 2);
     drawPanel(ctx, x, y, w, h, { title: t('Пауза') });
     it.forEach((s, i) => menuItem(ctx, t(s), x + 26, y + 22 + i * 15, i === this.sel, { icon: PAUSE_ICONS[s], barW: w - 12 }));
+    if (p.rush) {
+      this.renderRush(ctx, p);
+      this.renderAsk(ctx);
+      return;
+    }
     // сводка справа: окошко зоны, цифры, приёмы
     const s = p.save;
     const rx = 202;
@@ -216,12 +237,63 @@ export class PauseMenu implements Modal {
     drawText(ctx, fillKeys('Замах: держи {attack} и отпусти', p.input), c1, my, { color: UI.text });
     drawText(ctx, p.has('dash') ? fillKeys('Выпад: {attack} в рывке', p.input) : 'Выпад: ???', c1, my + 11, { color: p.has('dash') ? UI.text : UI.dim });
     drawText(ctx, fillKeys('Удар вниз: в прыжке {down} + {attack}', p.input), c1, my + 22, { color: UI.text });
-    if (this.page === 'quit') {
-      drawScrim(ctx, 0.5);
-      drawPanel(ctx, VIEW_W / 2 - 96, VIEW_H / 2 - 22, 192, 50, { title: 'Выйти? Игра сохранится.' });
-      menuItem(ctx, t('Да'), VIEW_W / 2 - 34, VIEW_H / 2 + 2, this.sub === 0, { align: 'center' });
-      menuItem(ctx, t('Нет'), VIEW_W / 2 + 34, VIEW_H / 2 + 2, this.sub === 1, { align: 'center' });
-    }
+    this.renderAsk(ctx);
+  }
+  private renderAsk(ctx: CanvasRenderingContext2D): void {
+    if (this.page !== 'quit') return;
+    const title = !this.rush ? 'Выйти? Игра сохранится.' : this.ask === 'again' ? 'Начать бой заново?' : this.ask === 'setup' ? 'Бросить бой и сменить правила?' : 'Выйти? Бой не сохранится.';
+    const w = Math.max(192, textWidth(title) + 44);
+    drawScrim(ctx, 0.5);
+    drawPanel(ctx, VIEW_W / 2 - w / 2, VIEW_H / 2 - 22, w, 50, { title });
+    menuItem(ctx, t('Да'), VIEW_W / 2 - 34, VIEW_H / 2 + 2, this.sub === 0, { align: 'center' });
+    menuItem(ctx, t('Нет'), VIEW_W / 2 + 34, VIEW_H / 2 + 2, this.sub === 1, { align: 'center' });
+  }
+  /** Сводка боя со стражами: кто перед тобой, какой по счёту, время и правила — и ничего про мир. */
+  private renderRush(ctx: CanvasRenderingContext2D, p: Play): void {
+    const r = p.rush!;
+    const s = p.save;
+    const rx = 202;
+    const rw = 248;
+    const rh = 150;
+    const y = Math.round((VIEW_H - rh) / 2);
+    const z = ZONES[p.def.zone];
+    drawPanel(ctx, rx, y, rw, rh, { style: 'glass', accent: p.rules.color });
+    const vw = rw - 12;
+    ctx.fillStyle = K.ink;
+    ctx.fillRect(rx + 5, y + 5, vw + 2, 30);
+    ctx.drawImage(zoneVignette(p.def.zone, vw, 28), rx + 6, y + 6);
+    const foe = r.arenas[Math.min(r.i, r.arenas.length - 1)]!;
+    drawText(ctx, BOSS_NAMES[foe.id] ?? '', rx + 12, y + 9, { color: '#ffffff', outline: K.ink });
+    drawText(ctx, p.def.name ?? z.name, rx + 12, y + 20, { color: z.accent, outline: K.ink });
+    drawText(ctx, p.rules.name, rx + rw - 10, y + 9, { align: 'right', color: p.rules.color, outline: K.ink });
+    if (r.arenas.length > 1) drawText(ctx, `Страж ${Math.min(r.i + 1, r.arenas.length)} из ${r.arenas.length}`, rx + rw - 10, y + 20, { align: 'right', color: UI.sel, outline: K.ink });
+    const c1 = rx + 10;
+    const c2 = rx + rw / 2 + 4;
+    const cw = rw / 2 - 16;
+    const sy = y + 40;
+    statRow(ctx, 'time', t('Время'), formatTime(s.time), c1, sy, cw);
+    statRow(ctx, 'heart', 'Сердца', `${p.hp}/${s.maxHp}`, c2, sy, cw, '#ff7a9a');
+    const b = p.bossActive as unknown as { hp: number; maxHp: number } | null;
+    statRow(ctx, 'guard', 'Страж', b ? `${Math.max(0, Math.ceil((b.hp / b.maxHp) * 100))}%` : '—', c1, sy + 12, cw, b ? p.rules.color : UI.dim);
+    statRow(ctx, 'trophy', 'Зачёт', r.official ? 'да' : 'свои правила', c2, sy + 12, cw, r.official ? UI.teal : UI.dim);
+    // амулеты этого боя
+    drawDivider(ctx, rx + 10, sy + 27, rw - 20);
+    if (s.equipped.length === 0) drawText(ctx, 'Амулеты: налегке.', c1, sy + 33, { color: UI.dim });
+    s.equipped.slice(0, 4).forEach((id, i) => {
+      const a = AMULETS.find((x) => x.id === id);
+      if (!a) return;
+      const ax = i % 2 ? c2 : c1;
+      const ay = sy + 33 + (i >> 1) * 11;
+      ctx.fillStyle = a.color;
+      ctx.fillRect(ax + 1, ay + 3, 3, 3);
+      drawText(ctx, a.name, ax + 8, ay, { color: UI.text });
+    });
+    // приёмы
+    drawDivider(ctx, rx + 10, sy + 59, rw - 20);
+    const my = sy + 65;
+    drawText(ctx, fillKeys('Замах: держи {attack} и отпусти', p.input), c1, my, { color: UI.text });
+    drawText(ctx, fillKeys('Выпад: {attack} в рывке', p.input), c1, my + 11, { color: UI.text });
+    drawText(ctx, fillKeys('Удар вниз: в прыжке {down} + {attack}', p.input), c1, my + 22, { color: UI.text });
   }
   renderGear(ctx: CanvasRenderingContext2D, p: Play): void {
     drawPanel(ctx, 14, 14, VIEW_W - 28, VIEW_H - 28, { title: t('Способности') });
@@ -489,6 +561,8 @@ export class PauseMenu implements Modal {
 }
 
 const PAUSE_ICONS: Record<string, IconName> = {
+  'Начать заново': 'boss',
+  'Изменить бой': 'amulet',
   Вернуться: 'play',
   Карта: 'map',
   Способности: 'bolt',

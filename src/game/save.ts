@@ -16,6 +16,8 @@ export const STORE = {
   last: 'pamir_shadow_last',
   /** Выбранный облик героя. */
   skin: 'pamir_shadow_skin',
+  /** Правила «Боя со стражами», выбранные в прошлый раз. */
+  rushCfg: 'pamir_shadow_rush_cfg',
 } as const;
 
 export interface DroppedCoins {

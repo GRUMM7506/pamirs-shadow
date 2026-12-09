@@ -259,7 +259,7 @@ export function hudLayout(p: Play): void {
   reserve(0, 0, (L.statusW + 4) * sc, (L.statusH + 2) * sc);
 
   // мини-карта, секундомер
-  L.mapOn = st.minimap && !p.bossActive;
+  L.mapOn = st.minimap && !p.bossActive && !p.rush;
   L.mapX = VIEW_W - 78 - (L.touch ? 32 : 6);
   if (L.mapOn) reserve(L.mapX - 2, L.mapY - 2, 82, 48);
   L.timerOn = st.speedrunTimer || !!p.rush;
@@ -547,24 +547,26 @@ function drawStatus(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
       ctx.globalAlpha = A;
     }
   }
-  // монеты: счётчик докручивается, сверху всплывает «+N», потеря мигает красным
-  const coinY = 29;
-  ctx.drawImage(ic.coin, 7, coinY);
-  const lost = p.time - mem.lossAt < 40 && Math.floor((p.time - mem.lossAt) / 5) % 2 === 0;
-  const rolling = mem.shown !== s.coins;
-  const cw = drawCached(ctx, String(mem.shown), 17, coinY - 2, { color: lost ? '#ff5a6a' : rolling ? '#fff6d0' : '#ffe9a8', outline: '#05020a' });
-  const ga = p.time - mem.gainAt;
-  if (ga < 70 && mem.gainSum > 0) {
-    ctx.globalAlpha = A * clamp01((70 - ga) / 25);
-    drawCached(ctx, `+${mem.gainSum}`, 21 + cw, coinY - 2 - Math.round(ease(ga / 30) * 3), { color: '#fff3b0', outline: '#05020a' });
-    ctx.globalAlpha = A;
-  }
-  if (rolling && p.time % 6 < 3) {
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = A * 0.6;
-    drawGlow(ctx, '#ffd46b', 10.5, coinY + 3.5, 6);
-    ctx.globalAlpha = A;
-    ctx.globalCompositeOperation = 'source-over';
+  // монеты: счётчик докручивается, сверху всплывает «+N», потеря мигает красным (в бою со стражами монет нет)
+  if (!p.rush) {
+    const coinY = 29;
+    ctx.drawImage(ic.coin, 7, coinY);
+    const lost = p.time - mem.lossAt < 40 && Math.floor((p.time - mem.lossAt) / 5) % 2 === 0;
+    const rolling = mem.shown !== s.coins;
+    const cw = drawCached(ctx, String(mem.shown), 17, coinY - 2, { color: lost ? '#ff5a6a' : rolling ? '#fff6d0' : '#ffe9a8', outline: '#05020a' });
+    const ga = p.time - mem.gainAt;
+    if (ga < 70 && mem.gainSum > 0) {
+      ctx.globalAlpha = A * clamp01((70 - ga) / 25);
+      drawCached(ctx, `+${mem.gainSum}`, 21 + cw, coinY - 2 - Math.round(ease(ga / 30) * 3), { color: '#fff3b0', outline: '#05020a' });
+      ctx.globalAlpha = A;
+    }
+    if (rolling && p.time % 6 < 3) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = A * 0.6;
+      drawGlow(ctx, '#ffd46b', 10.5, coinY + 3.5, 6);
+      ctx.globalAlpha = A;
+      ctx.globalCompositeOperation = 'source-over';
+    }
   }
   // хардкор: жизнь одна
   if (L.rowHard) {

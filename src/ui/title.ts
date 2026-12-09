@@ -326,7 +326,7 @@ export class Title implements Scene {
         this.slotSel = Math.max(0, lastSlot());
         break;
       case 'Бой со стражами':
-        void import('./bossrush').then((m) => m.startBossRush(this.game));
+        void import('./bossrush').then((m) => this.game.setScene(new m.RushSetup(this.game), 20));
         break;
       case 'Достижения':
         void import('./achievements').then((m) => this.game.setScene(new m.AchievementsScene(this.game), 20));
@@ -587,12 +587,17 @@ export class Title implements Scene {
     ctx.fillRect(zx - 1, VIEW_H - 7, 3, 1);
     ctx.fillRect(zx, VIEW_H - 8, 1, 3);
   }
+  /** Где стоит i-й пункт главного меню. Длинное меню (обновление, установка, бой со стражами) ужимается, чтобы не наехать на строку внизу. */
+  mainY(i: number): number {
+    const n = this.mainItems().length;
+    const step = n > 10 ? 12 : n > 8 ? 13 : 15;
+    return (n > 9 ? 112 : 120) + i * step;
+  }
   /** Главное меню: тёмная колонна под пунктами, пункты проявляются лесенкой. */
   renderMain(ctx: CanvasRenderingContext2D): void {
     const items = this.mainItems();
-    // длинное меню (обновление, установка, бой со стражами) ужимается, чтобы не наехать на строку внизу
-    const step = items.length > 10 ? 12 : items.length > 8 ? 13 : 15;
-    const y0 = items.length > 9 ? 112 : 120;
+    const y0 = this.mainY(0);
+    const step = this.mainY(1) - y0;
     const y1 = y0 + (items.length - 1) * step + 10;
     const ma = Math.max(0, Math.min(1, (this.t - this.menuT) / 20));
     ctx.globalAlpha = ma;

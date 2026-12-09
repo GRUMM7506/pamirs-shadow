@@ -874,7 +874,8 @@ export abstract class Boss extends Enemy {
     p.save.flags['boss:' + this.bossId] = 1;
     if (!p.save.bosses.includes(this.bossId)) p.save.bosses.push(this.bossId);
     p.bossActive = null;
-    p.lockedDoors = false;
+    // в бою со стражами арена остаётся запечатанной: уйти из неё в мир нельзя
+    p.lockedDoors = !!p.rush;
     p.parts.burst(this.cx, this.cy, 40, this.color, 3.5, p.rng, 50, 0, 2, PK.GLOW);
     p.parts.burst(this.cx, this.cy, 30, '#ffffff', 2.5, p.rng, 40, 0.02, 1, PK.GLOW);
     p.ring(this.cx, this.cy, 260, '#ffffff', 40);
@@ -882,7 +883,7 @@ export abstract class Boss extends Enemy {
     p.flash = 14;
     p.flashColor = '#ffffff';
     p.shake(8, 40);
-    dropCoins(p, this.cx, this.cy, 40);
+    if (!p.rush) dropCoins(p, this.cx, this.cy, 40);
     p.heal(99);
     p.light = p.save.lightMax;
     sound.sfx('upgrade');

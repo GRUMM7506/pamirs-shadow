@@ -89,7 +89,7 @@ test('телефон вертикально: кадр повёрнут и зан
   expect(box.height).toBeGreaterThanOrEqual(899.5);
   await tapUi(page, 240, 60);
   await expect.poll(() => scenePage(page)).toBe('main');
-  await tapUi(page, 240, 170); // Настройки
+  await tapUi(page, 240, (await page.evaluate("(() => { const t = window.__game.scene; return t.mainY(t.mainItems().indexOf('Настройки')) + 5; })()")) as number); // Настройки
   await expect.poll(() => scenePage(page)).toBe('settings');
   expect(errors).toEqual([]);
   await ctx.close();
