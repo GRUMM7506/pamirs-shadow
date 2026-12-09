@@ -127,7 +127,7 @@ export const RUINS: RoomDef[] = [
     ],
     ents: [
       { type: 'shrine', x: 6, y: 11, ability: 'light' },
-      { type: 'sign', x: 22, y: 14, text: 'Свет чирога будит старые лампы.' },
+      { type: 'sign', x: 22, y: 14, text: 'Свет чароға будит старые лампы.' },
     ],
   },
   {

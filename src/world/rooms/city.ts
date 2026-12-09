@@ -98,7 +98,7 @@ export const CITY: RoomDef[] = [
       '#############....###########################################',
     ],
     ents: [
-      { type: 'sign', x: 11, y: 14, dir: 'down', text: 'Вниз — подземный базар. Не пропасть: прыгай смело.' },
+      { type: 'sign', x: 11, y: 14, dir: 'down', text: 'Подземный базар — вниз. Лестницу украли. Прыгай.' },
       { type: 'neon', x: 31, y: 9, w: 4, word: 'ОШ', color: '#3fe0d0', period: 240 },
       { type: 'neon', x: 48, y: 10, w: 3, word: 'НОН', color: '#ffd23f', period: 180, offset: 60 },
     ],
@@ -165,7 +165,7 @@ export const CITY: RoomDef[] = [
     ],
     ents: [
       { type: 'gate', x: 1, y: 11, h: 4, flag: 'all:boss:serpent,boss:dev,boss:nahang,boss:bronze,boss:dark,boss:leopard', style: 'light' },
-      { type: 'sign', x: 4, y: 14, text: 'Ворота Хисора. Шесть печатей. Шесть стражей.' },
+      { type: 'sign', x: 4, y: 14, text: 'Ворота Хисора. Шесть печатей. За каждой кто-то не спит.' },
     ],
   },
   {
@@ -292,7 +292,7 @@ export const CITY: RoomDef[] = [
       '#############....#############',
     ],
     ents: [
-      { type: 'sign', x: 11, y: 14, dir: 'down', text: 'Вниз — переход к площади вывесок.' },
+      { type: 'sign', x: 11, y: 14, dir: 'down', text: 'Вниз — площадь вывесок. Свет не выключать: сам не гаснет.' },
       { type: 'save', x: 6, y: 14 },
       { type: 'npc', x: 22, y: 14, id: 'bobo' },
     ],

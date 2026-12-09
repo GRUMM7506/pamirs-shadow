@@ -40,7 +40,7 @@ const CREDITS: Credit[] = [
       ['sogdian', 'Нанай-вандак'],
       ['spelunker', 'Вадим'],
       ['chopon', 'Давлат'],
-      ['safar', 'Сафар'],
+      ['safar', 'Назар'],
       ['umed', 'Умед'],
       ['alpinist', 'Мадина'],
     ],

@@ -183,6 +183,10 @@ describe('поручения', () => {
     expect(spots.map((e) => String(e.id)).sort()).toEqual(FLAG_SPOTS.map((f) => f.id).sort());
     expect(new Set(spots.map((e) => e.room)).size).toBe(3);
     const s = newSave();
+    // кто пришёл к Мадине уже после барса и первый разговор пропустил — флажки всё равно получит
+    const late = newSave();
+    late.flags['talk:a3'] = 1;
+    expect(talk(late, 'alpinist')).toBe('q_flags');
     s.flags['talk:a2'] = 1;
     expect(talk(s, 'alpinist')).toBe('q_flags');
     for (const f of FLAG_SPOTS.slice(0, 2)) s.flags['qi:flag_' + f.id] = 1;

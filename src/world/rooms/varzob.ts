@@ -326,7 +326,7 @@ export const VARZOB: RoomDef[] = [
     ents: [
       { type: 'secret', x: 21, y: 13, w: 4, h: 2 },
       { type: 'qitem', x: 23, y: 14, id: 'let_baliqchi' },
-      { type: 'sign', x: 6, y: 11, text: 'Озеро Искандеркуль — на запад.' },
+      { type: 'sign', x: 6, y: 11, text: 'Искандеркуль — на запад. Купаться — на свой страх.' },
     ],
   },
   {

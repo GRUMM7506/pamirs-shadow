@@ -2264,7 +2264,7 @@ export class Nahang extends Boss {
   readonly bossId = 'nahang';
   protected override heavyStates: readonly number[] = [1];
   readonly title = 'Наҳанг';
-  readonly sub = 'Хозяин холодной глубины';
+  readonly sub = 'Помнит, кто кормил его с пирса';
   override readonly color = '#5ef0e0';
   vx2 = 0;
   vy2 = 0;
@@ -3355,7 +3355,7 @@ export class DarkHeart extends Boss {
   readonly bossId = 'dark';
   protected override heavyStates: readonly number[] = [3];
   readonly title = 'Сердце тьмы';
-  readonly sub = 'То, что живёт там, где нет света';
+  readonly sub = 'Те, кого никто не ждал';
   override readonly color = '#a88cff';
   tentacles: { x: number; t: number }[] = [];
   alpha = 1;

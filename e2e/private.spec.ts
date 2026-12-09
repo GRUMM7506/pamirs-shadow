@@ -31,7 +31,8 @@ test('игра не показывает редактор в меню и не б
     await page.goto('/' + q + (q ? '&' : '?') + 'room=c_bazaar&open=talk:r1');
     await page.waitForFunction(() => (window as unknown as { __game?: unknown }).__game);
     const line = (): Promise<string | undefined> => page.evaluate(() => (window as unknown as { __game?: { scene?: { modal?: { script?: { text: string }[] } } } }).__game?.scene?.modal?.script?.[0]?.text);
-    await expect.poll(line, { timeout: 15000 }).toBe('О, коллега! Ты тоже с посылкой на Памир?');
+    // встроенная реплика Рафика, а не подложенная (сам текст может меняться — сверяем начало)
+    await expect.poll(line, { timeout: 15000 }).toMatch(/^О, коллега!/);
   }
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: { scene?: { mainItems?: unknown } } }).__game?.scene?.mainItems);

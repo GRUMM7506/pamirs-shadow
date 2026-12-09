@@ -9,6 +9,7 @@ import { BOSS_IDS, completion, secretsFound } from '../src/game/completion';
 import { ABILITIES } from '../src/game/player';
 import { AMULETS, SHOPS } from '../src/game/amulets';
 import { QUESTS, questsDone } from '../src/game/quests';
+import { wrapText } from '../src/gfx/font';
 
 const ents = allRooms().flatMap((r) => parseRoom(r).ents.map((e) => ({ ...e, room: r.id }) as { type: string; x: number; y: number; room: string; id?: unknown }));
 
@@ -94,6 +95,17 @@ describe('лор', () => {
     expect(fits('astronom', 'o2')).toBe(false);
     s.flags['boss:dev'] = 1;
     expect(fits('baliqchi', 'f2')).toBe(true);
+  });
+  it('реплики «до победы» не звучат после неё, даже если их не успели услышать', () => {
+    const s = newSave();
+    const fits = (id: string, talk: string): boolean => test(NPCS[id]!.talks.find((t) => t.id === talk)!.when, s);
+    s.flags['talk:h1'] = 1;
+    for (const [id, talk] of [['spelunker', 'v2'], ['alpinist', 'a2'], ['chopon', 'h4'], ['baliqchi', 'f1'], ['kampir', 'k1'], ['sogdian', 's1']] as const) expect(fits(id, talk), talk).toBe(true);
+    for (const b of BOSS_IDS) s.flags['boss:' + b] = 1;
+    for (const [id, talk] of [['spelunker', 'v2'], ['alpinist', 'a2'], ['chopon', 'h4'], ['baliqchi', 'f1'], ['kampir', 'k1'], ['sogdian', 's1']] as const) expect(fits(id, talk), talk).toBe(false);
+  });
+  it('в разговоре не больше трёх рядов текста на реплику: коротко и живо', () => {
+    for (const d of Object.values(NPCS)) for (const t of d.talks) for (const [, text] of t.lines) expect(wrapText(text, 360).length, text).toBeLessThanOrEqual(3);
   });
   it('герои переезжают по сюжету — и встают на твёрдый пол', () => {
     const s = newSave();

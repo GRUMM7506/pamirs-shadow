@@ -32,7 +32,7 @@ export const HISOR: RoomDef[] = [
       { type: 'gate', x: 13, y: 15, w: 4, h: 1, flag: 'h_hatch', style: 'bars' },
       { type: 'save', x: 22, y: 14 },
       { type: 'npc', x: 6, y: 14, id: 'guard' },
-      { type: 'sign', x: 25, y: 14, text: 'Хисор. Здесь тень ждёт хозяина.' },
+      { type: 'sign', x: 25, y: 14, text: 'Хисор. Пост у огня. Смена — по прибытии.' },
     ],
   },
   {
