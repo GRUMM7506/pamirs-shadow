@@ -83,6 +83,12 @@ describe('Мир', () => {
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
   });
+  it('обсерватория: нить света предшествует ставне и сигнальному огню', () => {
+    const keys = ['ab:hook', 'flag:q:observatory', 'flag:p_observatory_shutter', 'flag:p_observatory_beacon'];
+    const order = keys.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
+    expect(order[0]).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
+  });
   it('Фанский обход открывается после чароға через обе метки', () => {
     const route = ['ab:light', 'flag:q:fann_trail', 'flag:k_trail_chalk', 'flag:k_trail_rim', 'flag:k_trail_aligned', 'flag:k_trail_rope'];
     const at = (key: string) => rep.order.findIndex((o) => o.startsWith(key + ' '));

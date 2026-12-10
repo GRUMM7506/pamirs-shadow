@@ -4,6 +4,7 @@
  * `qk:hunt` (счётчик охоты), `qt:bread` (кадр, к которому лепёшки остынут).
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
+import { OBSERVATORY as O, OBSERVATORY_REWARD } from '../world/observatory';
 import { FANN_TRAIL as F, FANN_TRAIL_REWARD } from '../world/fann-trail';
 import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
 import { HOME as H, HOME_REWARD } from '../world/flooded-home';
@@ -89,6 +90,19 @@ export interface QuestDef {
 }
 
 export const QUESTS: QuestDef[] = [
+  {
+    id: 'observatory', name: 'Огонь для тех, кто внизу', giver: 'astronom',
+    known: (s) => flag(s, O.quest) > 0,
+    done: (s) => finished(s, 'observatory'),
+    progress: (s) => [flag(s, O.shutter) + flag(s, O.beacon), 2],
+    hint: (s) => {
+      if (flag(s, O.beacon)) return 'Сигнальный огонь горит. Вернись к Фарходу в обсерваторию.';
+      if (flag(s, O.shutter)) return 'Поднимись к линзе за ставней и удерживай чароғ, стоя на площадке.';
+      return 'Пройди карниз по двум кольцам. В галерее закрепи ставню, когда стрелка войдёт в бирюзовый сектор.';
+    },
+    after: 'Фарход вписал сигнальный огонь в журнал наблюдений. Теперь фонарь показывает людям тропу.',
+    reward: OBSERVATORY_REWARD + ' монет и горящие фонари на карнизе',
+  },
   {
     id: 'fann_trail', name: 'Две насечки', giver: 'spelunker',
     known: (s) => flag(s, F.quest) > 0,
@@ -653,6 +667,26 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
       ['astronom', '«В анкете, в графе о близких, у вас прочерк. Просим уточнить до четверга».'],
       ['astronom', 'Сорок лет прочерк. А теперь, пожалуй, уточню. Тебя как записать, курьер?'],
     ]),
+    {
+      id: 'q_observatory_done',
+      when: 'quest:observatory=active & flag:' + O.beacon,
+      lines: [
+        ['hero', 'Снизу ответили дважды. Вы это отметите?'],
+        ['astronom', 'Я тут сорок лет пишу, что видел в небе. Сегодня запишу, что кто-то внизу увидел меня.'],
+        ['astronom', 'Оставим гореть. Про звёзды можно поговорить, когда они доберутся и снимут мокрые сапоги.'],
+      ],
+      gift: { coins: OBSERVATORY_REWARD, done: 'observatory' },
+    },
+    {
+      id: 'q_observatory_start',
+      when: 'has:hook & has:light & quest:observatory=none',
+      lines: [
+        ['astronom', 'Я попросил Мадину закрыть нижний фонарь. Его дым шёл прямо в трубу. Она спросила, как теперь искать тропу в снегу. Я ей не ответил.'],
+        ['astronom', 'За куполом есть старая сигнальная лампа. До неё два кольца. Только не борись со ставней: пережди порыв и зафиксируй её.'],
+        ['astronom', 'У линзы подержи чароғ. Один тёплый огонь сверху. Если кто-то ещё идёт, внизу ответят два раза.'],
+      ],
+      gift: { quest: 'observatory' },
+    },
   ],
   bolo: [
     {

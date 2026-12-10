@@ -236,6 +236,11 @@ export class Play implements Scene, PlayerHost {
     return out;
   }
   wind(): number {
+    // Под каменным свесом можно стоять у флюгера, пока на галерее гуляет ветер.
+    if (this.def.id === 'p_star_shutter' && this.player.cx >= 15 * TILE && this.player.cx < 21 * TILE && this.player.cy > 9 * TILE) return 0;
+    return this.ambientWind();
+  }
+  private ambientWind(): number {
     const w = this.def.wind ?? 0;
     if (w === 0) return 0;
     // порывы: от 0.5 до 1 силы; тяжёлые ботинки оставляют четверть
@@ -1391,7 +1396,7 @@ export class Play implements Scene, PlayerHost {
     // пылинки в воздухе: медленно плывут и мерцают — пространство кажется глубже
     if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(0, VIEW_H), v.range(-0.12, 0.12), v.range(-0.1, 0.05), 320, this.moteColor, 1, 0, PK.GLOW, 1);
     if (this.def.indoor && w !== 'embers') return;
-    const wind = this.wind();
+    const wind = this.ambientWind();
     if (wind !== 0) {
       // порыв видно глазами: белые штрихи несутся по ветру, в пик их больше и они быстрее
       const k = Math.abs(wind / (this.def.wind ?? 1));

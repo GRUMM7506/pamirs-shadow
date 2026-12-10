@@ -1,3 +1,4 @@
+import { OBSERVATORY as O } from './observatory';
 import { FANN_TRAIL as F } from './fann-trail';
 import { CLIFF, CLIFF_STEP_WIDTH } from './varzob-cliff';
 import { ROAD as D, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from './road-to-varzob';
@@ -542,6 +543,12 @@ export function validateWorld(
       }
       if (r.def.id === 'k_bats' && e.type === 'npc' && e.id === 'spelunker')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.quest, need: 'ab:light' });
+      if (r.def.id === 'p_star' && e.type === 'npc' && e.id === 'astronom')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.quest, need: ['ab:hook', 'ab:light'] });
+      if (e.type === 'observatory' && e.part === 'shutter')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.shutter, need: 'flag:' + O.quest });
+      if (e.type === 'observatory' && e.part === 'beacon')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.beacon, need: ['ab:light', 'flag:' + O.shutter] });
       if (e.type === 'fannTrail') {
         if (e.part === 'chalk' || e.part === 'rim')
           keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F[e.part], need: ['ab:light', 'flag:' + F.quest] });

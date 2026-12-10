@@ -20,6 +20,7 @@ import { RafikRating } from './entities/rafik-rating';
 import { TugaiSurvey } from './entities/tugai-survey';
 import { MarketMeasure } from './entities/market-measure';
 import { SogdMemory } from './entities/sogd-memory';
+import { Observatory } from './entities/observatory';
 import { Anchor } from './entities/items';
 import { RescueAnchor, RescueShelter, RescueWinch } from './entities/pamir-relief';
 import { SealTrial, WatchRelief } from './entities/hisor-seal';
@@ -101,6 +102,9 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return def.part === 'start' || def.part === 'switch' || def.part === 'end' ? new DispatchBoard(def.x, def.y, def.part) : null;
     case 'dispatchPad': return new DispatchPad(def.x, def.y);
     case 'dispatchSprint': return new DispatchSprint(def.x, def.y);
+    case 'observatory':
+      return def.part === 'shutter' || def.part === 'beacon' || def.part === 'marker'
+        ? new Observatory(def.x, def.y, def.part) : null;
     case 'fannTrail':
       return def.part === 'chalk' || def.part === 'rim' || def.part === 'mirror' || def.part === 'rope' || def.part === 'ledger'
         ? new FannTrail(def.x, def.y, def.part) : null;
