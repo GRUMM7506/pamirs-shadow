@@ -50,7 +50,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'talker', name: 'Душа компании', desc: 'Поговорить со всеми.', check: (s) => Object.keys(NPCS).filter((n) => NPCS[n]!.talks.length > 0 && !NPCS[n]!.aside).every((n) => Object.keys(s.flags).some((k) => k.startsWith('talk:') && NPCS[n]!.talks.some((t) => 'talk:' + t.id === k))) },
   { id: 'package', name: 'Посылка доставлена', desc: 'Помочь Рафику найти посылку.', check: (s) => !!s.flags['talk:r5'] },
   { id: 'explorer', name: 'Картограф', desc: 'Побывать во всех комнатах.', check: (s) => roomsSeen(s)[0] >= roomsSeen(s)[1] },
-  { id: 'hundred', name: 'Всё и сразу', desc: 'Пройти игру на 100%.', check: (s) => completion(s) >= 100 },
+  { id: 'hundred', name: 'Всё и сразу', desc: 'Пройти игру на 100%.', check: (s) => completion(s) === 100 },
   { id: 'deathless', name: 'Ни царапины', desc: 'Победить Тень, ни разу не упав.', check: (s) => beat('shadow')(s) && s.deaths === 0 },
   { id: 'fast', name: 'Курьерская доставка', desc: 'Победить Тень быстрее двух часов.', check: (s) => beat('shadow')(s) && s.time < 2 * 3600 * 60 },
   { id: 'flawless', name: 'Танец со стражем', desc: 'Победить стража без урона.' },

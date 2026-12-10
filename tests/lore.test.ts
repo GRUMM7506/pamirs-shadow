@@ -5,7 +5,7 @@ import { FRESCO_IDS, FRESCOES, MOVERS, NPCS, npcPlace, rafikRoom, SONG, songCoun
 import { T } from '../src/engine/tilemap';
 import { newSave } from '../src/game/save';
 import { test } from '../src/story/cond';
-import { BOSS_IDS, completion, secretsFound } from '../src/game/completion';
+import { BOSS_IDS, completion, HIDDEN_ZONES, secretsFound } from '../src/game/completion';
 import { ABILITIES } from '../src/game/player';
 import { AMULETS, SHOPS } from '../src/game/amulets';
 import { QUESTS, questsDone } from '../src/game/quests';
@@ -56,13 +56,13 @@ describe('лор', () => {
     s.frescoes = [...FRESCO_IDS];
     expect(trueEnding(s)).toBe(true);
   });
-  it('процент прохождения: 0 в начале, 100 при полном сборе', () => {
+  it('100% требуют последнюю учитываемую комнату и последнее поручение', () => {
     const s = newSave();
     expect(completion(s)).toBe(0);
     s.abilities = [...ABILITIES];
     for (const b of BOSS_IDS) s.flags['boss:' + b] = 1;
     s.frescoes = [...FRESCO_IDS];
-    s.visited = allRooms().map((r) => r.id);
+    s.visited = allRooms().filter((r) => !HIDDEN_ZONES.includes(r.zone)).map((r) => r.id);
     s.amulets = AMULETS.map((a) => a.id);
     s.collected = ents.filter((e) => e.type === 'heart' || e.type === 'vessel' || e.type === 'secret').map((e) => `${e.type}:${e.room}:${e.x},${e.y}`);
     expect(s.collected.length).toBeGreaterThan(0);
@@ -71,6 +71,15 @@ describe('лор', () => {
     for (const q of ['letters', 'bread', 'float', 'hunt', 'flags', 'chain', 'edge', 'yard_address', 'flood_record', 'mill_flour', 'market_measure']) s.flags['q:' + q] = 2;
     for (const f of ['talk:r5', 'talk:o2', 'song:all', 'lambs:reward']) s.flags[f] = 1;
     expect(questsDone(s)).toEqual([QUESTS.length, QUESTS.length]);
+    expect(completion(s)).toBe(100);
+
+    s.flags['q:market_measure'] = 1;
+    expect(completion(s)).toBe(99);
+    s.flags['q:market_measure'] = 2;
+
+    s.visited = s.visited.filter((id) => id !== 'r_measure_workshop');
+    expect(completion(s)).toBe(99);
+    s.visited.push('r_measure_workshop');
     expect(completion(s)).toBe(100);
   });
   it('песня: семь строк, каждую дарит свой персонаж', () => {

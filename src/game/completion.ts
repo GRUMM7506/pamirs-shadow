@@ -58,9 +58,11 @@ export function completion(s: SaveData): number {
     [secretsFound(s)[0], Math.max(1, secretsFound(s)[1]), 5],
     [questsDone(s)[0], questsDone(s)[1], 5],
   ];
+  // До 100% нельзя округлять: последнее поручение или комната могут весить меньше половины процента.
+  if (parts.every(([done, total]) => done >= total)) return 100;
   let v = 0;
   for (const [a, b, w] of parts) v += (Math.min(a, b) / b) * w;
-  return Math.round(v);
+  return Math.min(99, Math.round(v));
 }
 
 export function formatTime(frames: number): string {
