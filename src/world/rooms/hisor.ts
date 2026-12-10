@@ -37,6 +37,8 @@ export const HISOR: RoomDef[] = [
       { type: 'npc', x: 6, y: 14, id: 'guard' },
       { type: 'sign', x: 25, y: 14, text: 'Хисор. Пост у огня. Смена — по прибытии.' },
       { type: 'returnWindow', x: 26, y: 10, hisor: true },
+      { type: 'hisorAfterwatch', x: 19, y: 14 },
+      { type: 'hisorAfterwatch', x: 14, y: 8, frame: true },
     ],
   },
   {

@@ -1,3 +1,4 @@
+import { afterwatchGoal } from '../game/afterwatch';
 import { HISOR_LEDGER as HL, HISOR_LEDGER_LEGACY } from '../world/hisor-ledger';
 import { PAMIR_RETURN as R, PAMIR_RETURN_LEGACY } from '../world/pamir-return';
 /** «Куда идти»: следующий шаг песни — святилище или страж — без спойлеров. Для журнала и карты. */
@@ -44,6 +45,8 @@ export interface NextGoal {
 }
 
 export function whereNext(s: SaveData): NextGoal {
+  const coda = afterwatchGoal(s);
+  if (coda) return { zone: 'hisor', room: 'h_gate', text: coda };
   for (const st of SONG_STEPS) {
     if (st.ability) {
       if (st.ability === 'pogo' && !s.abilities.includes('pogo') && !s.flags[ROAD.done] && !ROAD_LEGACY.some((id) => s.visited.includes(id))) {

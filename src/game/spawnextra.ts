@@ -1,3 +1,5 @@
+import { HisorAfterwatch } from './entities/hisor-afterwatch';
+import { canSeeAfterwatch } from './afterwatch';
 import { HisorLedger } from './entities/hisor-ledger';
 import { ReturnVane, ReturnWindow } from './entities/pamir-return';
 /** Дополнительные сущности: стражи, NPC, фрески, торговец. */
@@ -104,6 +106,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
         ? new HisorLedger(def.x, def.y, def.part) : null;
     case 'sealTrial': return new SealTrial(def.x, def.y);
     case 'watchRelief': return new WatchRelief(def.x, def.y);
+    case 'hisorAfterwatch':
+      return !p.rush && canSeeAfterwatch(p.save) ? new HisorAfterwatch(def.x, def.y, def.frame === true) : null;
     case 'finaleKeeper':
       return !p.rush && (priceEndingPending(p.save) || (!!p.save.flags['boss:shadow'] && isPriceEnding(p.save.ending))) ? new FinaleKeeper(def.x, def.y) : null;
     case 'dispatchBoard':
