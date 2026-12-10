@@ -4,6 +4,8 @@
  * В перенос входят три слота, достижения, открытый хардкор и рекорд «Боя со стражами».
  * Настройки (клавиши, тач, качество) и призраки остаются на устройстве: они про него, а не про игрока.
  */
+import { MOVE, TILE } from '../config';
+import { CELL_H, CELL_W } from '../world/room';
 import { getRoom } from '../world/world';
 import { completion } from './completion';
 import { deleteSlot, deserialize, loadSlot, migrate, SAVE_VERSION, serialize, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData, type Storage } from './save';
@@ -25,6 +27,9 @@ export interface Bundle {
 export class TransferError extends Error {}
 
 const PREFIX = 'TP1';
+/** Защита от чрезмерно больших кодов и распаковки недоверенных данных. */
+const MAX_TRANSFER_TEXT = 1_000_000;
+const MAX_TRANSFER_BYTES = 4 * 1024 * 1024;
 /** Параметр ссылки: …/#perenos=<код>. */
 export const LINK_PARAM = 'perenos';
 
@@ -99,9 +104,32 @@ function check(text: string): string {
 }
 
 type StreamCtor = new (format: 'deflate-raw') => { readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> };
-async function pump(bytes: Uint8Array, Ctor: StreamCtor): Promise<Uint8Array> {
+async function pump(bytes: Uint8Array, Ctor: StreamCtor, maxOutputBytes = Number.POSITIVE_INFINITY): Promise<Uint8Array> {
   const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new Ctor('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxOutputBytes) {
+        await reader.cancel();
+        throw new TransferError('Код переноса слишком большой — проверь его источник.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 const zipper = (): StreamCtor | null => (typeof CompressionStream !== 'undefined' ? (CompressionStream as unknown as StreamCtor) : null);
 const unzipper = (): StreamCtor | null => (typeof DecompressionStream !== 'undefined' ? (DecompressionStream as unknown as StreamCtor) : null);
@@ -137,6 +165,15 @@ export function extractCode(text: string): string | null {
 
 /** Сохранение из чужих рук: типы на месте, комната существует — иначе игра упадёт уже после приёма. */
 export function sane(s: SaveData): boolean {
+  const dropped = s.dropped;
+  const droppedRoom = dropped && typeof dropped === 'object' && !Array.isArray(dropped) && typeof dropped.room === 'string' ? getRoom(dropped.room) : undefined;
+  const droppedOk = dropped === null || (
+    !!dropped && typeof dropped === 'object' && !Array.isArray(dropped) && !!droppedRoom &&
+    // Переход проверяет центр героя, а тень сохраняет левый край его хитбокса.
+    Number.isFinite(dropped.x) && dropped.x >= -MOVE.hitboxW / 2 && dropped.x < droppedRoom.w * CELL_W * TILE &&
+    Number.isFinite(dropped.y) && dropped.y >= 0 && dropped.y < droppedRoom.h * CELL_H * TILE &&
+    Number.isSafeInteger(dropped.amount) && dropped.amount > 0
+  );
   const nums = [s.maxHp, s.heartShards, s.lightMax, s.coins, s.slotsMax, s.time, s.deaths, s.ngPlus];
   const lists = [s.abilities, s.visited, s.collected, s.bosses, s.amulets, s.equipped, s.frescoes];
   return (
@@ -148,7 +185,7 @@ export function sane(s: SaveData): boolean {
     Object.values(s.flags).every((v) => typeof v === 'number') &&
     typeof s.splits === 'object' &&
     s.splits !== null &&
-    (s.dropped === null || (typeof s.dropped === 'object' && typeof s.dropped.room === 'string' && Number.isFinite(s.dropped.amount)))
+    droppedOk
   );
 }
 
@@ -172,6 +209,7 @@ export function readSaveFile(text: string): SaveData | null {
 }
 
 export async function decodeBundle(text: string): Promise<Bundle> {
+  if (text.length > MAX_TRANSFER_TEXT) throw new TransferError('Код переноса слишком большой — проверь его источник.');
   const code = extractCode(text);
   if (!code) throw new TransferError(/TP\d[a-z]\./.test(text) ? 'Код обрезан — скопируй его целиком.' : 'Это не код переноса.');
   const [head, body, sum] = code.split('.') as [string, string, string];
@@ -182,10 +220,13 @@ export async function decodeBundle(text: string): Promise<Bundle> {
     const U = unzipper();
     if (!U) throw new TransferError('Браузер не умеет распаковать код — обнови его.');
     try {
-      bytes = await pump(bytes, U);
-    } catch {
+      bytes = await pump(bytes, U, MAX_TRANSFER_BYTES);
+    } catch (error) {
+      if (error instanceof TransferError) throw error;
       throw new TransferError('Код испорчен — скопируй его заново.');
     }
+  } else if (bytes.byteLength > MAX_TRANSFER_BYTES) {
+    throw new TransferError('Код переноса слишком большой — проверь его источник.');
   }
   let raw: Record<string, unknown>;
   try {

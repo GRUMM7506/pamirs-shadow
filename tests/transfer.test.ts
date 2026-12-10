@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { VIEW_W } from '../src/config';
+import { MOVE, VIEW_W } from '../src/config';
 import { hasGlyph, textWidth } from '../src/gfx/font';
 import { loadSlot, newSave, serialize, STORE, writeSlot, type SaveData, type Storage } from '../src/game/save';
 import {
@@ -14,6 +14,7 @@ import {
   linkFor,
   onlySlot,
   payloadFromHash,
+  readSaveFile,
   TransferError,
   type Bundle,
 } from '../src/game/transfer';
@@ -97,10 +98,21 @@ describe('перенос: код', () => {
       Object.assign(raw.slots[0]!, over);
       return encodeBundle(raw as unknown as Bundle, false);
     };
-    for (const over of [{ room: 'no_such_room' }, { coins: 'много' }, { time: -5 }, { visited: [1, 2] }, { flags: { a: 'x' } }, { maxHp: null }]) {
+    for (const over of [
+      { room: 'no_such_room' }, { coins: 'много' }, { time: -5 }, { visited: [1, 2] }, { flags: { a: 'x' } }, { maxHp: null },
+      { dropped: { room: 'c_roof', x: Number.NaN, y: 10, amount: 5 } },
+      { dropped: { room: 'c_roof', x: 10, y: Number.POSITIVE_INFINITY, amount: 5 } },
+      { dropped: { room: 'no_such_room', x: 10, y: 10, amount: 5 } },
+      { dropped: { room: 'c_roof', x: 10, y: 10, amount: 0 } },
+      { dropped: { room: 'c_roof', x: 10, y: 10, amount: 1.5 } },
+      { dropped: { room: 'c_roof', x: -MOVE.hitboxW / 2 - 1, y: 10, amount: 5 } },
+    ]) {
       await expect(decodeBundle(await forge(over)), JSON.stringify(over)).rejects.toThrow('не понимает');
     }
     expect((await decodeBundle(await forge({ coins: 3 }))).slots[0]?.coins).toBe(3);
+  });
+  it('отклоняет чрезмерно длинный код до декодирования и распаковки', async () => {
+    await expect(decodeBundle('x'.repeat(1_000_001))).rejects.toThrow('слишком большой');
   });
   it('все строки экрана переноса есть в шрифте и влезают в кадр', () => {
     const src = readFileSync(new URL('../src/ui/transfer.ts', import.meta.url), 'utf8') + readFileSync(new URL('../src/game/transfer.ts', import.meta.url), 'utf8');
@@ -109,6 +121,14 @@ describe('перенос: код', () => {
     for (const text of texts) {
       for (const ch of text) if (ch !== ' ') expect(hasGlyph(ch), `«${ch}» в «${text}»`).toBe(true);
       expect(textWidth(text), text).toBeLessThanOrEqual(VIEW_W - 24);
+    }
+  });
+  it('сохраняет тень у левого края комнаты из старого слота', async () => {
+    const legacy = save({ room: 'c_market', dropped: { room: 'c_market', x: -MOVE.hitboxW / 2, y: 220, amount: 5 } });
+    expect(readSaveFile(serialize(legacy))).toEqual(legacy);
+    const b = bundle({ slots: [legacy, null, null] });
+    for (const compress of [true, false]) {
+      expect((await decodeBundle(await encodeBundle(b, compress))).slots[0]).toEqual(legacy);
     }
   });
   it('старые сохранения внутри переноса проходят миграцию', async () => {
