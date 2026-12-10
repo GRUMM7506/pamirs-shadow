@@ -367,6 +367,7 @@ export class Lever extends Entity {
 
 /** Течение реки: сносит героя. */
 export class Current extends Entity {
+  private readonly initialFlow: number;
   constructor(
     tx: number,
     ty: number,
@@ -374,8 +375,10 @@ export class Current extends Entity {
     th: number,
     public flow: number,
     readonly stopFlag: string | null = null,
+    readonly reverseFlag: string | null = null,
   ) {
     super();
+    this.initialFlow = flow;
     this.x = tx * TILE;
     this.y = ty * TILE;
     this.w = tw * TILE;
@@ -383,6 +386,7 @@ export class Current extends Entity {
   }
   override update(p: Play): void {
     if (this.stopFlag && p.save.flags[this.stopFlag]) this.flow = 0;
+    else if (this.reverseFlag) this.flow = (p.save.flags[this.reverseFlag] ? -1 : 1) * this.initialFlow;
     if (this.flow === 0) return;
     if (this.t % 3 === 0) {
       p.parts.spawn(this.x + p.rng.range(0, this.w), this.y + this.h - p.rng.range(2, 10), this.flow * 1.5, 0, 30, '#e0f8ff', 1, 0, PK.STREAK, 1);

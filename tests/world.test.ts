@@ -88,6 +88,12 @@ describe('Мир', () => {
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
   });
+  it('плавание и проводник предшествуют выходу к Наҳангу', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
+    const route = ['ab:swim', 'flag:l_guide_line', 'flag:l_guide_bell', 'flag:l_guide_done', 'flag:boss:nahang'];
+    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));
