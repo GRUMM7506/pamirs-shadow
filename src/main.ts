@@ -8,7 +8,7 @@ import { Game } from './game/game';
 import { loadPack } from './mod/load';
 import { Play } from './game/play';
 import { newSave, storeGet, storeRemove, storeSet } from './game/save';
-import { buildSprites } from './gfx/sprites';
+import { prepareSprites } from './gfx/prebaked';
 import { setHeroSkin } from './gfx/hero';
 import { loadSkin } from './game/skins';
 import { drawIcon } from './gfx/icon';
@@ -165,7 +165,7 @@ initFullscreen(() => {
 setInterval(watchSize, 500);
 resize();
 
-buildSprites();
+await prepareSprites();
 setHeroSkin(loadSkin());
 const touch = new TouchControls(game, canvas);
 touch.attach();
@@ -222,7 +222,7 @@ loop.start();
 
 // офлайн и установка на телефон (только в сборке)
 if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => {
+  const registerWorker = (): void => {
     navigator.serviceWorker
       .register('./sw.js')
       .then((r) => {
@@ -232,5 +232,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !=
       .catch(() => {
         /* без офлайна тоже можно играть */
       });
-  });
+  };
+  // Загрузка PNG асинхронная: событие load могло произойти до завершения подготовки.
+  if (document.readyState === 'complete') registerWorker();
+  else window.addEventListener('load', registerWorker, { once: true });
 }

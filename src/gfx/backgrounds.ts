@@ -42,11 +42,13 @@ import {
   type Board,
   type Fall,
   type FxDraw,
+  withTextures,
 } from './bgfx';
 import { makeCanvas, mix, rgba } from './canvas';
 import { drawText } from './font';
 import { bakeScale, HD, snap } from './hd';
 import { drawGlow } from './light';
+import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from './resource-cache';
 
 export interface BgLayer {
   canvas: HTMLCanvasElement;
@@ -73,6 +75,7 @@ interface Blink {
 }
 
 export interface Background {
+  zid: ZoneId;
   sky: HTMLCanvasElement;
   layers: BgLayer[];
   mist: HTMLCanvasElement | null;
@@ -1540,8 +1543,14 @@ function lavaBand(): HTMLCanvasElement {
 
 // ───────────── сборка зон ─────────────
 
-const cache = new Map<ZoneId, Background>();
-const order: ZoneId[] = [];
+const cache = new ByteBudgetCache<ZoneId, Background>('backgrounds', RENDER_CACHE_BUDGET.backgrounds, { maxEntries: 2, track: true });
+/** Только числа, без холстов: оценка повторной запечки после вытеснения. */
+const knownBytes = new Map<string, number>();
+
+function backgroundBytes(bg: Background): number {
+  const textures = bg.fx.flatMap((layer) => layer.flatMap((draw) => draw.textures ?? []));
+  return canvasBytes(bg.sky, bg.mist, bg.clouds, ...bg.layers.map((layer) => layer.canvas), ...textures);
+}
 
 /** Слой вверх ногами: хребты висят с потолка мира. */
 function flipped(src: HTMLCanvasElement): HTMLCanvasElement {
@@ -1605,8 +1614,8 @@ function build(zid: ZoneId): Background {
     return layers.length - 1;
   };
   /** Живая деталь поверх слоя (after = -1 — на небе). */
-  const F = (after: number, d: FxDraw): void => {
-    fx[after + 1]!.push(d);
+  const F = (after: number, d: FxDraw, ...textures: HTMLCanvasElement[]): void => {
+    fx[after + 1]!.push(textures.length ? withTextures(d, ...textures) : d);
   };
   const mistTex = (color: string): HTMLCanvasElement => stretched(softNoise(240, 20, seed + 3, color, 30, 7, 0.3, 2.4, (t) => Math.sin(Math.min(1, t * 1.15) * Math.PI) ** 1.5), 720, 74);
   switch (zid) {
@@ -1839,7 +1848,7 @@ function build(zid: ZoneId): Background {
         wrapImg(ctx, lava, ox * 0.5 + t * 0.03, y + VIEW_H - 30, LW, 80);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
-      });
+      }, lava);
       const crystals1 = ['#c0a8ff', '#5ef0e0'];
       const c1 = caveLayer(seed + 5, 1, '#281e5a', '#322066', crystals1, 44, true, 3, 10);
       const l1 = L(c1.c, 1, 0.14, 0.08, -24, null, 0.45);
@@ -1897,7 +1906,7 @@ function build(zid: ZoneId): Background {
           ctx.drawImage(plume, sx - 2, y + peaks[i + 1]! - 6, 50 + k * 30, 12);
         }
         ctx.globalAlpha = 1;
-      });
+      }, plume);
       // в метель дальние хребты тонут в белой мгле, ближние — меньше
       F(l0, whiteout('pamir', '#b8c8e4', 0.55));
       const l1p = L(ridgeLayer({ seed: seed + 1, h: 200, scale: BAKE, base: 92, amp: 66, cells: 5, ridged: 0.9, top: '#28366a', bottom: '#5068a0', facet: { color: '#0c1236', a: 0.6 }, snow: { color: '#e8f0ff', line: 0.2, shade: '#7a90d0' }, strata: { light: '#b8c8f0', dark: '#0c1236', a: 0.16, n: 2 }, haze: { color: '#6880b8', a: 0.4, from: 110 } }), BAKE, 0.08, 0.04, 72, '#5068a0', 0.5);
@@ -2152,21 +2161,21 @@ function build(zid: ZoneId): Background {
   }
   const made = lastSky;
   const resky = made ? () => bakeSky(made.o, made.seed) : null;
-  return { sky: sky.canvas, layers, mist, clouds, cloudY, cloudAlpha, stars: sky.stars, starColor, blinks, fx, k: BAKE, epoch: FRAME.epoch, resky, dim: DIM[zid] ?? ['#000000', 0] };
+  return { zid, sky: sky.canvas, layers, mist, clouds, cloudY, cloudAlpha, stars: sky.stars, starColor, blinks, fx, k: BAKE, epoch: FRAME.epoch, resky, dim: DIM[zid] ?? ['#000000', 0] };
 }
 
 export function getBackground(zid: ZoneId): Background {
+  const k = bakeScale();
+  if (cache.peek(zid)?.k !== k) cache.delete(zid);
   const hit = cache.get(zid);
-  if (hit && hit.k === bakeScale()) return hit;
-  if (hit) {
-    cache.delete(zid);
-    order.splice(order.indexOf(zid), 1);
-  }
-  // держим в памяти только две последние зоны: слои большие
-  while (order.length >= 2) cache.delete(order.shift()!);
+  if (hit) return hit;
+  const sizeKey = `${zid}:${k}`;
+  const estimated = knownBytes.get(sizeKey) ?? rgbaBytes(VIEW_W * k, VIEW_H * k) + rgbaBytes(LW * k, 240 * k) * 4 + rgbaBytes(720 * k, 130 * k);
+  cache.prepare(estimated);
   const bg = build(zid);
-  cache.set(zid, bg);
-  order.push(zid);
+  const bytes = backgroundBytes(bg);
+  knownBytes.set(sizeKey, bytes);
+  cache.set(zid, bg, bytes);
   return bg;
 }
 
@@ -2175,7 +2184,8 @@ export function getBackground(zid: ZoneId): Background {
  * inPlay — фон под игрой: он чуть притушен, чтобы герой и враги читались (в меню — во всю силу).
  */
 export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: number, time: number, inPlay = false): void {
-  if (bg.epoch !== FRAME.epoch) {
+  const resized = bg.epoch !== FRAME.epoch;
+  if (resized) {
     // кадр стал другого размера (окно, поворот телефона): небо перепекается, слои гор остаются
     bg.epoch = FRAME.epoch;
     const s = bg.resky?.();
@@ -2264,4 +2274,10 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
     ctx.globalAlpha = 1;
   }
   ctx.imageSmoothingEnabled = false;
+  // Лучи в FxDraw тоже обновляются при смене epoch, поэтому считаем после их отрисовки.
+  if (resized && cache.peek(bg.zid) === bg) {
+    const bytes = backgroundBytes(bg);
+    knownBytes.set(`${bg.zid}:${bg.k}`, bytes);
+    cache.resize(bg.zid, bytes);
+  }
 }

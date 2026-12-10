@@ -4,7 +4,8 @@
  * а у теней — контровой свет цвета зоны, чтобы силуэт читался и в темноте, и на ярком закате.
  * Нарисованы «лицом вправо»; влево — зеркальная копия.
  */
-import { Art, mat, mobSheet, type BuildOpts, type Mat, type MobFrame } from './mobpaint';
+import { Art, mat, mobSheet, Sheet, withMobSheet, type BuildOpts, type Mat, type MobFrame } from './mobpaint';
+import { ByteBudgetCache, MiB } from './resource-cache';
 
 export interface MobKit {
   f: Record<string, MobFrame[]>;
@@ -1537,16 +1538,26 @@ const MAKERS: Record<string, (z: string) => MobKit> = {
   knight,
 };
 
-const kits = new Map<string, MobKit>();
-/** Набор кадров вида для зоны (строится при первом появлении и живёт до конца игры). */
+interface MobZone {
+  sheet: Sheet;
+  kits: Map<string, MobKit>;
+}
+const zones = new ByteBudgetCache<string, MobZone>('enemy-sprites', 32 * MiB, { maxEntries: 2, track: true });
+/** Набор кадров вида для зоны. Живые враги держат свои кадры; кеш владеет лишь последними пакетами. */
 export function mobKit(type: string, zone: string): MobKit {
-  const key = type + '@' + (RIM[zone] ? zone : 'city');
-  let k = kits.get(key);
+  const zid = RIM[zone] ? zone : 'city';
+  const make = MAKERS[type];
+  if (!make) throw new Error('Нет врага ' + type);
+  let pack = zones.get(zid);
+  if (!pack) {
+    zones.prepare(4 * MiB);
+    pack = { sheet: new Sheet(), kits: new Map() };
+  }
+  let k = pack.kits.get(type);
   if (!k) {
-    const make = MAKERS[type];
-    if (!make) throw new Error('Нет врага ' + type);
-    k = make(RIM[zone] ? zone : 'city');
-    kits.set(key, k);
+    k = withMobSheet(pack.sheet, () => make(zid));
+    pack.kits.set(type, k);
+    zones.set(zid, pack, pack.sheet.bytes);
   }
   return k;
 }

@@ -11,6 +11,7 @@ import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
 import { flushHalos } from '../gfx/mobfx';
 import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
+import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
@@ -57,22 +58,21 @@ import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from 
  * на слабом ноутбуке она стоит 40–70 мс и давала рывок на каждом переходе туда-обратно.
  * Ключ — комната, тайлы (разбитые стены меняют карту) и маска задника: запечка от них и только от них.
  */
-const BAKED: { key: string; layers: RoomLayers }[] = [];
-const BAKED_MAX = 3;
+const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers', RENDER_CACHE_BUDGET.rooms, { maxEntries: 3, track: true });
 function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | null, seed: number, scenery: ScenePlan | null): RoomLayers {
   let h = 0x811c9dc5;
   for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
   if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
   const key = `${id}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}`;
-  const i = BAKED.findIndex((b) => b.key === key);
-  if (i >= 0) {
-    const hit = BAKED.splice(i, 1)[0]!;
-    BAKED.unshift(hit);
-    return hit.layers;
-  }
+  const hit = BAKED.get(key);
+  if (hit) return hit;
+  // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
+  // Снимаем лишние ссылки до запечки; this.layers может ещё держать текущую сцену.
+  const pixels = rgbaBytes(map.pw, map.ph) * (map.data.includes(T.FAKE) ? 3 : 2);
+  const distances = (map.pw + TILE * 2) * (map.ph + TILE * 2) * 4;
+  BAKED.prepare(pixels * 2 + distances);
   const layers = bakeRoom(map, zone, back, seed, scenery);
-  BAKED.unshift({ key, layers });
-  if (BAKED.length > BAKED_MAX) BAKED.length = BAKED_MAX;
+  BAKED.set(key, layers, canvasBytes(layers.back, layers.front, layers.fake));
   return layers;
 }
 

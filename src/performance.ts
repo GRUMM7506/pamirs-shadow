@@ -1,0 +1,104 @@
+/** Измерения для проверки на настоящем устройстве. Не читает сохранения игрока. */
+import { frameStats, intervalStats, workStats, type FrameStats, type Loop } from './engine/loop';
+import type { Game } from './game/game';
+import { Play } from './game/play';
+import { canvasMemorySnapshot, trackCanvas, type CanvasMemorySnapshot } from './gfx/canvas-memory';
+import { HD } from './gfx/hd';
+import { assetStatus, type AssetStatus } from './gfx/prebaked';
+import { renderCacheSnapshot } from './gfx/resource-cache';
+import type { Liquids } from './gfx/water';
+
+export interface PerformanceSnapshot {
+  elapsedMs: number;
+  scene: string;
+  room: string | null;
+  hd: { scale: number; cap: number; lite: boolean; forced: boolean };
+  timing: { fps: number; work: FrameStats; interval: FrameStats };
+  canvases: CanvasMemorySnapshot;
+  caches: ReturnType<typeof renderCacheSnapshot>;
+  liquids: ReturnType<Liquids['memoryStats']> | null;
+  assets: AssetStatus;
+  heap: { usedBytes: number; totalBytes: number; limitBytes: number } | null;
+}
+
+const EMPTY = new Float32Array(0);
+
+/** Последние 120 кадров; интервал rAF не выдаётся за измерение времени GPU. */
+export function capturePerformance(game: Game): PerformanceSnapshot {
+  const loop = (window as unknown as { __loop?: Loop }).__loop;
+  const play = game.scene instanceof Play ? game.scene : null;
+  const memory = (
+    performance as Performance & {
+      memory?: { usedJSHeapSize: number; totalJSHeapSize: number; jsHeapSizeLimit: number };
+    }
+  ).memory;
+  trackCanvas(game.canvas);
+  return {
+    elapsedMs: performance.now(),
+    scene: game.scene?.id ?? 'loading',
+    room: play?.def?.id ?? null,
+    hd: { scale: HD.s, cap: HD.cap, lite: HD.lite, forced: HD.forced },
+    timing: {
+      fps: loop?.fps ?? 0,
+      work: loop ? workStats(loop, 120) : frameStats(EMPTY, 0, 0),
+      interval: loop ? intervalStats(loop, 120) : frameStats(EMPTY, 0, 0),
+    },
+    canvases: canvasMemorySnapshot(),
+    caches: renderCacheSnapshot(),
+    liquids: play?.liquids?.memoryStats() ?? null,
+    assets: assetStatus(),
+    heap: memory
+      ? {
+          usedBytes: memory.usedJSHeapSize,
+          totalBytes: memory.totalJSHeapSize,
+          limitBytes: memory.jsHeapSizeLimit,
+        }
+      : null,
+  };
+}
+
+/** Только технические сведения; ни localStorage, ни содержимое сохранений не экспортируются. */
+export function createPerformanceReport(samples: readonly PerformanceSnapshot[]): {
+  schema: number;
+  capturedAt: string;
+  build: { version: string; commit: string };
+  environment: {
+    userAgent: string;
+    viewport: { width: number; height: number; dpr: number };
+    hardwareConcurrency: number;
+    deviceMemoryGiB: number | null;
+    parameters: Record<string, string>;
+  };
+  notes: string[];
+  samples: PerformanceSnapshot[];
+} {
+  const query = new URLSearchParams(location.search);
+  const parameters: Record<string, string> = {};
+  for (const key of ['assets', 'perf', 'hd', 'lite', 'room']) {
+    const value = query.get(key);
+    if (value !== null) parameters[key] = value;
+  }
+  return {
+    schema: 1,
+    capturedAt: new Date().toISOString(),
+    build: { version: __VERSION__, commit: __COMMIT__ },
+    environment: {
+      userAgent: navigator.userAgent,
+      viewport: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio },
+      hardwareConcurrency: navigator.hardwareConcurrency,
+      deviceMemoryGiB: (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null,
+      parameters,
+    },
+    notes: [
+      'timing.work — CPU-время вызовов логики и Canvas; отложенная растеризация браузера может выполняться вне него.',
+      'timing.interval — интервалы rAF между нарисованными кадрами. Это не GPU-таймер и не измерение момента вывода на экран.',
+      'canvases.bytes — оценка RGBA8-пикселей живых WeakRef canvas, включая ещё не собранные GC; не вся RAM/VRAM и не все копии браузера.',
+      'caches.bytes — ресурсы, удерживаемые кешами. Они входят в canvas estimate; эти числа нельзя складывать. Активная сцена может держать вытесненный ресурс.',
+      'heap — необязательная приблизительная метрика Chromium, в других браузерах null.',
+      'liquids.previous* — расчёт объёма старых полноразмерных буферов той же комнаты, не отдельный замер старой версии.',
+      'assets=procedural переключает только путь загрузки спрайтов. Новые кеши и компактные текстуры воды остаются включены в обоих режимах.',
+      'Панель снимает данные раз в секунду и хранит последние 600 снимков. Само измерение создаёт небольшую дополнительную нагрузку.',
+    ],
+    samples: samples.slice(-600),
+  };
+}

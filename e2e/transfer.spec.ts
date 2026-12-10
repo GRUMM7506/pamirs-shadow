@@ -238,6 +238,8 @@ test('телефон: перенос открывается пальцем, по
     await page.waitForTimeout(250);
   };
   await page.goto('/');
+  // PNG теперь загружаются асинхронно: load ещё не означает, что сцена уже создана.
+  await page.waitForFunction(() => (window as unknown as W).__dev);
   // титул принимает нажатие только после первых кадров (на медленной машине сборка музыки их задерживает)
   await expect.poll(() => title(page, (t) => t.t)).toBeGreaterThan(20);
   await tap(240, 60); // «нажми любую кнопку»

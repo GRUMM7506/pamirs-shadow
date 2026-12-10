@@ -1,3 +1,5 @@
+import { trackCanvas } from './canvas-memory';
+
 export type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
 
 /**
@@ -19,9 +21,11 @@ export function makeCanvas(w: number, h: number, live = false): HTMLCanvasElemen
     c.height = Math.max(1, Math.ceil(h));
     // первый вызов getContext закрепляет, где живёт холст; дальше getContext('2d') вернёт этот же контекст
     if (!live) c.getContext('2d', { willReadFrequently: true });
-    return c;
+    return trackCanvas(c);
   }
-  return new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))) as unknown as HTMLCanvasElement;
+  return trackCanvas(
+    new OffscreenCanvas(Math.max(1, Math.ceil(w)), Math.max(1, Math.ceil(h))),
+  ) as unknown as HTMLCanvasElement;
 }
 
 export function ctx2d(c: HTMLCanvasElement): CanvasRenderingContext2D {
@@ -37,7 +41,10 @@ export function hexRgb(hex: string): [number, number, number] {
 }
 
 export function rgbHex(r: number, g: number, b: number): string {
-  const c = (v: number): string => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  const c = (v: number): string =>
+    Math.max(0, Math.min(255, Math.round(v)))
+      .toString(16)
+      .padStart(2, '0');
   return '#' + c(r) + c(g) + c(b);
 }
 
