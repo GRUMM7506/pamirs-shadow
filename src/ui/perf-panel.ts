@@ -1,9 +1,26 @@
 /** Диагностика по явному ?perf=1. Не меняет качество, игровой цикл или кэши. */
 import { createPerformanceReport, type PerformanceSnapshot } from '../performance';
+import type { RenderStage } from '../gfx/render-profile';
+import type { FrameStats } from '../engine/loop';
 
 const MAX_SAMPLES = 600;
 const SAMPLE_MS = 1000;
 const PANEL_ID = 'performance-panel';
+const STAGE_LABELS: Record<RenderStage, string> = {
+  prepare: 'подготовка',
+  background: 'фон',
+  'world-back': 'задний план мира',
+  actors: 'персонажи',
+  liquids: 'жидкости',
+  'world-front': 'передний план мира',
+  lighting: 'освещение',
+  emissive: 'свечение',
+  'foreground-weather': 'погода и передний план',
+  'combat-effects': 'эффекты боя',
+  post: 'постэффекты',
+  ui: 'интерфейс',
+};
+const QUALITY_NAMES = ['авто', 'низкое', 'среднее', 'высокое', 'эконом'];
 
 const mib = (bytes: number): string => (bytes / 1024 / 1024).toFixed(1);
 const ms = (value: number, frames: number): string => (frames > 0 && Number.isFinite(value) ? value.toFixed(1) : '—');
@@ -23,7 +40,7 @@ export function installPerfPanel(read: () => PerformanceSnapshot): void {
     right: 'max(8px, env(safe-area-inset-right))',
     width: '360px',
     maxWidth: 'calc(100vw - max(8px, env(safe-area-inset-left)) - max(8px, env(safe-area-inset-right)))',
-    maxHeight: 'calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)))',
+    maxHeight: 'min(400px, calc(100dvh - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom))))',
     overflow: 'auto',
     boxSizing: 'border-box',
     border: '1px solid #637383',
@@ -89,13 +106,13 @@ export function installPerfPanel(read: () => PerformanceSnapshot): void {
   body.id = PANEL_ID + '-body';
   toggle.setAttribute('aria-controls', body.id);
   panel.append(body);
-  const lines = Array.from({ length: 5 }, () => {
+  const lines = Array.from({ length: 7 }, () => {
     const line = document.createElement('div');
     Object.assign(line.style, { marginTop: '5px', overflowWrap: 'anywhere' });
     body.append(line);
     return line;
   });
-  lines[4]!.setAttribute('data-testid', 'performance-samples');
+  lines[6]!.setAttribute('data-testid', 'performance-samples');
   const controls = document.createElement('div');
   Object.assign(controls.style, { display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' });
   const download = button('Скачать отчёт');
@@ -111,7 +128,7 @@ export function installPerfPanel(read: () => PerformanceSnapshot): void {
   });
 
   const showCount = (): void => {
-    lines[4]!.textContent = `Снимки: ${samples.length}/${MAX_SAMPLES} · раз в секунду`;
+    lines[6]!.textContent = `Снимки: ${samples.length}/${MAX_SAMPLES} · раз в секунду`;
   };
   reset.addEventListener('click', () => {
     samples.length = 0;
@@ -141,7 +158,12 @@ export function installPerfPanel(read: () => PerformanceSnapshot): void {
     if (samples.length > MAX_SAMPLES) samples.shift();
     const { work, interval } = s.timing;
     const averageFps = interval.frames > 0 && Number.isFinite(interval.avg) && interval.avg > 0 ? Math.round(1000 / interval.avg) : '—';
-    lines[0]!.textContent = `${s.room ?? s.scene} · HD ${s.hd.scale}×${s.hd.lite ? ' · эконом' : ''}`;
+    const quality = s.quality;
+    const qualityLabel = quality.mode === 'forced' ? 'задано URL' : quality.mode === 'auto' ? 'авто' : `${QUALITY_NAMES[quality.setting] ?? 'качество'} вручную`;
+    const blocked = quality.blockedReason === 'forced-url' ? 'масштаб задан в URL' : quality.blockedReason === 'manual-setting' ? 'выбрано ручное качество' : quality.blockedReason === 'webdriver' ? 'качество фиксировано для автотеста' : quality.blockedReason === 'hidden' ? 'вкладка скрыта' : 'адаптация разрешена';
+    const decision = quality.lastDecision;
+    lines[0]!.textContent = `${s.room ?? s.scene} · HD ${s.hd.scale}×${s.hd.lite ? ' · эконом' : ''} · ${qualityLabel}`;
+    lines[0]!.title = `${blocked}. ${decision ? `Последнее решение авто: ${decision.from.scale}×${decision.from.lite ? ', эконом' : ''} → ${decision.to.cap}×${decision.to.lite ? ', эконом' : ''}.` : 'Решений авто ещё не было.'} Подробности — в JSON.`;
     lines[1]!.textContent = `Работа кадра: ${ms(work.avg, work.frames)} / ${ms(work.p95, work.frames)} мс (среднее / p95)`;
     lines[1]!.title = 'Время работы JS/Canvas на главном потоке. Это не интервал между кадрами и не отдельный замер GPU.';
     lines[2]!.textContent = `Интервал кадров: ${ms(interval.avg, interval.frames)} / ${ms(interval.p95, interval.frames)} мс · ≈${averageFps} FPS`;
@@ -150,6 +172,17 @@ export function installPerfPanel(read: () => PerformanceSnapshot): void {
       ? `Пиксели canvas ≈ ${mib(s.canvases.bytes)} МиБ · ${s.canvases.count} шт. (не вся RAM)`
       : 'Память canvas: оценка выключена (не вся RAM)';
     lines[3]!.title = 'Приблизительная сумма ширина × высота × 4. Не включает все копии GPU, JS heap и остальную память браузера. Подробности — в JSON.';
+    const stages = s.renderStages;
+    const currentStages = stages.enabled && s.room !== null && stages.room === s.room && stages.scale === s.hd.scale && stages.frames > 0;
+    const hottest = currentStages
+      ? (Object.entries(stages.stages) as [RenderStage, FrameStats][]).reduce<[RenderStage, FrameStats] | null>((best, stage) => stage[1].frames > 0 && Number.isFinite(stage[1].avg) && (!best || stage[1].avg > best[1].avg) ? stage : best, null)
+      : null;
+    lines[4]!.textContent = hottest ? `Этап CPU: ${STAGE_LABELS[hottest[0]]} · ${hottest[1].avg.toFixed(1)} мс ср.` : 'Этап CPU: нет кадров этой сцены';
+    lines[4]!.title = 'Этап с наибольшим средним временем вызовов на главном потоке за последние 120 кадров текущей комнаты/масштаба. Это не GPU-таймер: ожидание браузера или GPU может попасть в любой Canvas-вызов.';
+    const water = s.waterGpu;
+    const waterState = { idle: 'ожидание', warming: 'прогрев', ready: 'готово', lost: 'контекст потерян', fallback: 'резервный режим', disabled: 'отключён' } as const;
+    lines[5]!.textContent = water ? `Вода: ${water.active && water.backend === 'webgl2' ? 'WebGL 2' : 'Canvas 2D'} · ${waterState[water.state]}` : 'Вода: состояние ещё не получено';
+    lines[5]!.title = `Статус пути отрисовки воды; не замер времени GPU. WebGL может выполняться программно.${water?.reason ? ' Причина: ' + water.reason : ''}`;
     showCount();
   };
 

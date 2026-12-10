@@ -10,6 +10,8 @@ import { T, type Tilemap } from '../engine/tilemap';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { bakeScale, HD } from './hd';
 import { liquidRects, paintLiquidPixels, type LiquidRect } from './liquid-textures';
+import { drawTiledImage, reserveTiledImage, tiledImageBytes } from './tiled-image';
+import { renderGpuCaustics } from './water-gpu';
 
 /** Глубина отражения под поверхностью (логические px). */
 const REFL = 30;
@@ -120,7 +122,6 @@ export class Liquids {
   /** Искры в толще по строкам тайлов: [x, y, фаза, длина]. */
   private glints: number[][] = [];
   private caustic: HTMLCanvasElement | null = null;
-  private causticPat: CanvasPattern | null = null;
   private causticK = 0;
 
   constructor(map: Tilemap, water: string) {
@@ -254,7 +255,9 @@ export class Liquids {
       canvases,
       staticBytes,
       reflectionBytes: this.pool.reduce((n, c) => n + c.width * c.height * 4, 0),
-      causticBytes: this.caustic ? this.caustic.width * this.caustic.height * 4 : 0,
+      causticBytes: this.caustic
+        ? this.caustic.width * this.caustic.height * 4 + tiledImageBytes(this.caustic)
+        : 0,
       scratchPeakBytes: this.scratchBytes,
       previousStaticBytes: full * (hasWater ? 2 : 1),
       previousScratchBytes: full * 2,
@@ -538,32 +541,42 @@ export class Liquids {
     if (!this.caustic || this.causticK !== k) {
       this.causticK = k;
       this.caustic = bakeCaustic(this.light);
-      this.causticPat = ctx.createPattern(this.caustic, 'repeat');
     }
-    const pat = this.causticPat;
-    if (!pat) return;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = pat;
-    // на 1× — один слой (дешевле), выше — два, они плывут навстречу и дают дрожь
-    const layers = HD.s < 2 ? 1 : 2;
-    const m = this.mat;
-    for (let i = 0; i < layers; i++) {
-      m.a = (1 / k) * (i ? 1.3 : 1);
-      m.d = (1 / k) * (i ? 0.8 : 1);
-      m.e = -camX + (i ? -t * 0.11 : t * 0.07) + i * 17;
-      m.f = -camY + (i ? t * 0.05 : -t * 0.03);
-      pat.setTransform(m);
-      for (let r = r0; r <= r1; r++) {
-        const row = this.rows[r]!;
-        for (let j = 0; j < row.length; j += 3) {
-          const x0 = Math.max(row[j]!, camX - 1);
-          const x1 = Math.min(row[j + 1]!, camX + VIEW_W + 1);
-          if (x1 <= x0) continue;
-          const dep = row[j + 2]!;
-          // свет слабеет вглубь, но не гаснет: на дне прожилки ещё видны
-          ctx.globalAlpha = 0.05 * Math.max(0.4, 1 - dep / 260);
-          const top = dep === 0 ? 3 : 0;
-          ctx.fillRect(x0 - camX, r * TILE - camY + top, x1 - x0, TILE - top);
+    if (!renderGpuCaustics(ctx, this.caustic, this.rows, camX, camY, t, k, VIEW_W, VIEW_H, HD.s)) {
+      ctx.globalCompositeOperation = 'lighter';
+      // Вся видимая полоса одним drawImage, запас плитки — для любой фазы движения.
+      // При максимальном кадре 640 px и bakeScale 2 это 15×2 плитки: около 1 MiB.
+      reserveTiledImage(this.caustic, Math.ceil((VIEW_W + 2) / CT) + 1, 2);
+      // на 1× — один слой (дешевле), выше — два, они плывут навстречу и дают дрожь
+      const layers = HD.s < 2 ? 1 : 2;
+      for (let i = 0; i < layers; i++) {
+        const tileWidth = (this.caustic.width / k) * (i ? 1.3 : 1);
+        const tileHeight = (this.caustic.height / k) * (i ? 0.8 : 1);
+        const originX = -camX + (i ? -t * 0.11 : t * 0.07) + i * 17;
+        const originY = -camY + (i ? t * 0.05 : -t * 0.03);
+        for (let r = r0; r <= r1; r++) {
+          const row = this.rows[r]!;
+          for (let j = 0; j < row.length; j += 3) {
+            const x0 = Math.max(row[j]!, camX - 1);
+            const x1 = Math.min(row[j + 1]!, camX + VIEW_W + 1);
+            if (x1 <= x0) continue;
+            const dep = row[j + 2]!;
+            // свет слабеет вглубь, но не гаснет: на дне прожилки ещё видны
+            ctx.globalAlpha = 0.05 * Math.max(0.4, 1 - dep / 260);
+            const top = dep === 0 ? 3 : 0;
+            drawTiledImage(
+              ctx,
+              this.caustic,
+              x0 - camX,
+              r * TILE - camY + top,
+              x1 - x0,
+              TILE - top,
+              originX,
+              originY,
+              tileWidth,
+              tileHeight,
+            );
+          }
         }
       }
     }
@@ -585,7 +598,6 @@ export class Liquids {
     }
     ctx.globalAlpha = 1;
   }
-  private mat = new DOMMatrix();
 
   private lavaSurface(
     ctx: CanvasRenderingContext2D,

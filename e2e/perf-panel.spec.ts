@@ -30,6 +30,8 @@ test('диагностика появляется только по явному
   await expect(panel(page)).toContainText('Работа кадра:');
   await expect(panel(page)).toContainText('Интервал кадров:');
   await expect(panel(page)).toContainText('не вся RAM');
+  await expect(panel(page)).toContainText('Этап CPU:');
+  await expect(panel(page)).toContainText('Вода:');
 });
 
 test('панель помещается на узком экране и не отдаёт свои нажатия игре', async ({ page }) => {
@@ -38,6 +40,7 @@ test('панель помещается на узком экране и не о�
   const box = (await panel(page).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(320);
+  expect(box.height).toBeLessThanOrEqual(400);
 
   await page.evaluate(() => {
     const w = window as unknown as { __perfInput: string[] };
@@ -55,6 +58,8 @@ test('панель помещается на узком экране и не о�
   await expect(panel(page).getByRole('button', { name: 'Скачать отчёт' })).toBeVisible();
   const propagated = await page.evaluate(() => (window as unknown as { __perfInput: string[] }).__perfInput);
   expect(propagated).toEqual([]);
+  await expect(panel(page)).toContainText('c_antenna');
+  await page.screenshot({ path: '.cache/perf-panel-stage2-narrow.png' });
 });
 
 test('отчёт ограничен 600 снимками, сброс очищает историю без сброса ресурсов', async ({ page }) => {

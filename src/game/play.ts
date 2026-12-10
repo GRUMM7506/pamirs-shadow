@@ -12,6 +12,7 @@ import { Particles, PK } from '../gfx/particles';
 import { flushHalos } from '../gfx/mobfx';
 import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
+import { renderProfile } from '../gfx/render-profile';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
@@ -1517,6 +1518,7 @@ export class Play implements Scene, PlayerHost {
 
   // ───────────── Рендер ─────────────
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
+    renderProfile.begin(this.def.id, HD.s);
     const a = this.hitstop > 0 || this.modal || this.opening > 0 ? 1 : alpha;
     this.labels.length = 0;
     if (this.bg.k !== bakeScale()) {
@@ -1531,11 +1533,13 @@ export class Play implements Scene, PlayerHost {
     const camY = Math.floor(fcy);
     const roomWX = this.def.x * ROOM_PX_W;
     const camUp = this.map.ph - VIEW_H - fcy;
+    renderProfile.mark('background');
     if (this.def.indoor) {
       ctx.fillStyle = mix(this.zone.rock[0], '#000000', 0.3);
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     } else drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time, true);
 
+    renderProfile.mark('world-back');
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
@@ -1557,6 +1561,7 @@ export class Play implements Scene, PlayerHost {
       if (e.z >= 0 || e.dead) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
+    renderProfile.mark('actors');
     this.renderGhost(ctx, camX, camY);
     this.renderCorpses(ctx, camX, camY);
     this.renderPlayer(ctx, camX, camY, a);
@@ -1564,7 +1569,9 @@ export class Play implements Scene, PlayerHost {
       if (e.z < 0 || e.dead) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
+    renderProfile.mark('liquids');
     this.liquids.render(ctx, camX, camY, this.time);
+    renderProfile.mark('world-front');
     blitLayer(ctx, this.layers.front, camX, camY);
     if (!fogBack && !HD.lite) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     if (this.layers.fake) {
@@ -1577,6 +1584,7 @@ export class Play implements Scene, PlayerHost {
     ctx.restore();
 
     // свет
+    renderProfile.mark('lighting');
     const L = this.lightLayer;
     L.begin();
     const p = this.player;
@@ -1595,6 +1603,7 @@ export class Play implements Scene, PlayerHost {
     this.liquidLights();
     // виньетка и тон зоны вмешиваются в карту света: один проход умножения на экран вместо двух
     const graded = L.render(ctx, fcx, fcy, this.time, this.map, getPost().lightGrade(this.def.zone));
+    renderProfile.mark('emissive');
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     this.heroView.renderGlow(ctx, this, a);
@@ -1607,8 +1616,10 @@ export class Play implements Scene, PlayerHost {
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);
     // герой за силуэтами переднего плана: вокруг него они становятся полупрозрачными
+    renderProfile.mark('foreground-weather');
     if (!HD.lite) drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY);
     drawWeather(ctx, this.atmos, camX + roomWX, this.time, !!this.def.indoor);
+    renderProfile.mark('combat-effects');
     (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);
     this.renderRings(ctx, camX, camY);
     this.renderImpacts(ctx, camX, camY);
@@ -1616,12 +1627,14 @@ export class Play implements Scene, PlayerHost {
     ctx.restore();
 
     // свечение огней и тон зоны (вместе с виньеткой)
+    renderProfile.mark('post');
     const glitch = this.game.settings.flashes && !this.modal?.hidesHud ? this.glitch : 0;
     // полосы сбоя снимаются с кадра здесь: следом кадр читает свечение, и второе чтение ничего не стоит
     if (glitch > 0) grabGlitch(ctx, glitch, this.time);
     if (!HD.lite) getPost().bloom(ctx, this.def.zone);
     if (!graded) getPost().vignette(ctx, this.def.zone);
     if (glitch > 0 && glitch <= 0.75) drawGlitch(ctx, glitch, this.time);
+    renderProfile.mark('ui');
     if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
       ctx.translate(camX - fcx + FRAME.il, camY - fcy + FRAME.it);
@@ -1658,6 +1671,7 @@ export class Play implements Scene, PlayerHost {
         leaveFrame(ctx);
       }
     }
+    renderProfile.end();
   }
 
   /**

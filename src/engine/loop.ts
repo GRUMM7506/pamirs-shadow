@@ -62,6 +62,8 @@ export class Loop {
   frameMs = 0;
   /** Полное время работы кадра (логика + рендер), кольцевой буфер для бенчмарка. */
   readonly work = new Float32Array(1024);
+  readonly updateWork = new Float32Array(1024);
+  readonly renderWork = new Float32Array(1024);
   workN = 0;
   /** Интервалы между началом нарисованных кадров (rAF), отдельно от CPU-работы. */
   readonly intervals = new Float32Array(1024);
@@ -107,7 +109,10 @@ export class Loop {
       this.fpsAcc += dt;
       if (drawn) {
         this.frameMs = t1 - t0;
-        this.work[this.workN++ & 1023] = t1 - w0;
+        const slot = this.workN++ & 1023;
+        this.work[slot] = t1 - w0;
+        this.updateWork[slot] = t0 - w0;
+        this.renderWork[slot] = t1 - t0;
         if (!document.hidden) {
           if (this.lastDraw > 0) this.intervals[this.intervalN++ & 1023] = now - this.lastDraw;
           this.lastDraw = now;

@@ -4,6 +4,11 @@ import type { Game } from './game/game';
 import { Play } from './game/play';
 import { canvasMemorySnapshot, trackCanvas, type CanvasMemorySnapshot } from './gfx/canvas-memory';
 import { HD } from './gfx/hd';
+import { VIEW_W, VIEW_H } from './config';
+import { canvasContextStatus } from './gfx/context-status';
+import { renderProfile } from './gfx/render-profile';
+import { qualityPolicySnapshot } from './gfx/quality-policy';
+import { waterGpuStatus } from './gfx/water-gpu';
 import { assetStatus, type AssetStatus } from './gfx/prebaked';
 import { renderCacheSnapshot } from './gfx/resource-cache';
 import type { Liquids } from './gfx/water';
@@ -13,7 +18,12 @@ export interface PerformanceSnapshot {
   scene: string;
   room: string | null;
   hd: { scale: number; cap: number; lite: boolean; forced: boolean };
-  timing: { fps: number; work: FrameStats; interval: FrameStats };
+  timing: { fps: number; work: FrameStats; update: FrameStats; render: FrameStats; interval: FrameStats };
+  renderStages: ReturnType<typeof renderProfile.snapshot>;
+  quality: ReturnType<typeof qualityPolicySnapshot>;
+  waterGpu: ReturnType<typeof waterGpuStatus>;
+  canvasContext: ReturnType<typeof canvasContextStatus>;
+  workload: { entities: number; particles: number; logicalWidth: number; logicalHeight: number };
   canvases: CanvasMemorySnapshot;
   caches: ReturnType<typeof renderCacheSnapshot>;
   liquids: ReturnType<Liquids['memoryStats']> | null;
@@ -41,7 +51,19 @@ export function capturePerformance(game: Game): PerformanceSnapshot {
     timing: {
       fps: loop?.fps ?? 0,
       work: loop ? workStats(loop, 120) : frameStats(EMPTY, 0, 0),
+      update: loop ? frameStats(loop.updateWork, loop.workN, 120) : frameStats(EMPTY, 0, 0),
+      render: loop ? frameStats(loop.renderWork, loop.workN, 120) : frameStats(EMPTY, 0, 0),
       interval: loop ? intervalStats(loop, 120) : frameStats(EMPTY, 0, 0),
+    },
+    renderStages: renderProfile.snapshot(),
+    quality: qualityPolicySnapshot(),
+    waterGpu: waterGpuStatus(),
+    canvasContext: canvasContextStatus(game.canvas, game.ctx),
+    workload: {
+      entities: play?.ents.length ?? 0,
+      particles: play?.parts.count ?? 0,
+      logicalWidth: VIEW_W,
+      logicalHeight: VIEW_H,
     },
     canvases: canvasMemorySnapshot(),
     caches: renderCacheSnapshot(),
@@ -74,12 +96,12 @@ export function createPerformanceReport(samples: readonly PerformanceSnapshot[])
 } {
   const query = new URLSearchParams(location.search);
   const parameters: Record<string, string> = {};
-  for (const key of ['assets', 'perf', 'hd', 'lite', 'room']) {
+  for (const key of ['assets', 'perf', 'hd', 'lite', 'room', 'water']) {
     const value = query.get(key);
     if (value !== null) parameters[key] = value;
   }
   return {
-    schema: 1,
+    schema: 2,
     capturedAt: new Date().toISOString(),
     build: { version: __VERSION__, commit: __COMMIT__ },
     environment: {
@@ -92,6 +114,11 @@ export function createPerformanceReport(samples: readonly PerformanceSnapshot[])
     notes: [
       'timing.work — CPU-время вызовов логики и Canvas; отложенная растеризация браузера может выполняться вне него.',
       'timing.interval — интервалы rAF между нарисованными кадрами. Это не GPU-таймер и не измерение момента вывода на экран.',
+      'timing.update/render разделяют JS-логику и вызовы отрисовки. renderStages — последние 120 отрисовок текущей комнаты/масштаба; при их смене окно очищается.',
+      'renderStages охватывает Play.render; внешние overlay/fade/FPS входят только в timing.render. Изменение lite/размера окна при прежнем HD не очищает окно этапов.',
+      'Синхронизация с браузером/GPU может попасть во время любого Canvas-вызова: название дорогого этапа само по себе не доказывает источник задержки.',
+      'quality.setting хранит выбранное качество; hd.forced означает только параметр URL. canvasContext.attributes не подтверждают аппаратное ускорение конкретного 2D canvas.',
+      'waterGpu описывает отдельный WebGL2-проход каустики. Его renderer не определяет GPU/CPU backend основного Canvas 2D. targetBytes и textureBytes — оценки ресурсов GL без копий драйвера.',
       'canvases.bytes — оценка RGBA8-пикселей живых WeakRef canvas, включая ещё не собранные GC; не вся RAM/VRAM и не все копии браузера.',
       'caches.bytes — ресурсы, удерживаемые кешами. Они входят в canvas estimate; эти числа нельзя складывать. Активная сцена может держать вытесненный ресурс.',
       'heap — необязательная приблизительная метрика Chromium, в других браузерах null.',

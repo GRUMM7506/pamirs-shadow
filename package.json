@@ -1,6 +1,6 @@
 {
   "name": "pamirs-shadow",
-  "version": "3.13.0-perf.1",
+  "version": "3.13.0-perf.2",
   "description": "«Тень Памира» — 2D-метроидвания, где вся графика, музыка и звуки генерируются кодом",
   "private": true,
   "type": "module",
@@ -22,7 +22,8 @@
     "bench:render": "node --import tsx tools/render-bench.ts",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e",
     "bot": "tsx tools/bot.ts",
-    "music": "tsx tools/musiccheck.ts"
+    "music": "tsx tools/musiccheck.ts",
+    "bench:transition": "node --import tsx tools/render-transition-bench.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
