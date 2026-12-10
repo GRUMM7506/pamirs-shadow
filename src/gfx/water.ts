@@ -247,15 +247,43 @@ export class Liquids {
     return Math.sin(x * 0.075 + t * 0.045) * 1.1 + Math.sin(x * 0.19 - t * 0.07) * 0.55 + Math.sin(x * 0.031 + t * 0.021) * 0.8;
   }
 
-  /** Подложка: до героя и врагов. Глушит дальний фон под водой, а сами они остаются видны сквозь обычную толщу. */
-  renderBack(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
-    const b = this.back;
-    if (!b) return;
+  /** Рисуем запечённый слой, исключая полосу воздуха над живой поверхностью. */
+  private drawBody(ctx: CanvasRenderingContext2D, b: HTMLCanvasElement, camX: number, camY: number, t: number): void {
     const sx = Math.max(0, camX);
     const sy = Math.max(0, camY);
     const w = Math.min(b.width - sx, VIEW_W + 1 - (sx - camX));
     const h = Math.min(b.height - sy, VIEW_H + 1 - (sy - camY));
-    if (w > 0 && h > 0) ctx.drawImage(b, sx, sy, w, h, sx - camX, sy - camY, w, h);
+    if (w <= 0 || h <= 0) return;
+    const left = sx - camX;
+    const top = sy - camY;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, w, h);
+    const ws = HD.s < 2 ? 4 : 2;
+    for (const s of this.spans) {
+      if (s.lava || s.y + 5 <= sy || s.y >= sy + h) continue;
+      const x0 = Math.max(s.x0, sx);
+      const x1 = Math.min(s.x1, sx + w);
+      if (x1 <= x0) continue;
+      const y = Math.max(s.y, sy) - camY;
+      const waveY = (x: number): number => Math.max(y, Math.min(sy + h - camY, s.y - camY + 2.5 + this.wave(x, t)));
+      ctx.moveTo(x0 - camX, y);
+      ctx.lineTo(x0 - camX, waveY(x0));
+      for (let x = x0 + ws; x < x1; x += ws) ctx.lineTo(x - camX, waveY(x));
+      ctx.lineTo(x1 - camX, waveY(x1));
+      ctx.lineTo(x1 - camX, y);
+      ctx.closePath();
+    }
+    ctx.clip('evenodd');
+    ctx.drawImage(b, sx, sy, w, h, left, top, w, h);
+    ctx.restore();
+  }
+
+  /** Подложка: до героя и врагов. Глушит дальний фон под водой, а сами они остаются видны сквозь обычную толщу. */
+  renderBack(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
+    const b = this.back;
+    if (!b) return;
+    this.drawBody(ctx, b, camX, camY, t);
   }
 
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
@@ -269,11 +297,7 @@ export class Liquids {
     // деревья и холмы «стояли» в воде, обрезанные поверхностью и дном.
     const refl = HD.s >= 2 ? this.grabReflections(ctx, camX, camY) : 0;
     // толща
-    const sx = Math.max(0, camX);
-    const sy = Math.max(0, camY);
-    const w = Math.min(b.width - sx, VIEW_W + 1 - (sx - camX));
-    const h = Math.min(b.height - sy, VIEW_H + 1 - (sy - camY));
-    if (w > 0 && h > 0) ctx.drawImage(b, sx, sy, w, h, sx - camX, sy - camY, w, h);
+    this.drawBody(ctx, b, camX, camY, t);
     if (refl > 0) this.drawReflections(ctx, camX, t);
     else if (HD.s < 2) this.sheen(ctx, camX, camY, t);
     this.caustics(ctx, camX, camY, t);
