@@ -46,6 +46,9 @@ test('Памир: от Ледяного желоба через дежурный
       fail('Площадка ' + x + '/' + height);
     };
 
+    d.tp('p_glacier', 57, 14);
+    const westClosed = p.map.solidRect(59 * 16, 13 * 16, 8, 8);
+    d.tp('p_wind', 23, 14);
     const closed = p.map.solidRect(14 * 16, 0, 8, 8);
     enter('right', 'p_watch_gully');
     const hp = p.hp;
@@ -98,6 +101,7 @@ test('Памир: от Ледяного желоба через дежурный
     if (p.def.id !== 'p_shrine') enter('jump', 'p_shrine');
     const flags = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}').flags;
     return {
+      westClosed,
       closed,
       sideGate,
       sideHit,
@@ -109,6 +113,7 @@ test('Памир: от Ледяного желоба через дежурный
     };
   });
   expect(result).toEqual({
+    westClosed: true,
     closed: true,
     sideGate: true,
     sideHit: false,

@@ -268,6 +268,10 @@ export const PAMIR: RoomDef[] = [
       '###########################################====#############',
       '###########################################....#############',
     ],
+    ents: [
+      { type: 'gate', x: 59, y: 11, h: 4, flag: W.ready, unlessAbility: 'hook', unlessBoss: 'leopard', unlessVisited: WATCH_ROUTE_LEGACY },
+      { type: 'sign', x: 55, y: 14, dir: 'down', text: 'Пока пост закрыт, спустись на Ледяной склон и иди вправо на Ветреный уступ.' },
+    ],
   },
   {
     id: 'p_camp',
