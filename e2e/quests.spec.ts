@@ -114,6 +114,8 @@ test('охота считает тени только в балке, тур жд
 
   // край света: с настила — прыжок в скалу справа, она пропускает
   await tp(page, 'p_wind', 18, 8);
+  // Одна фаза порыва независимо от того, сколько кадров прошло до остановки цикла.
+  await page.evaluate('__game.scene.time = 120');
   // ветер здесь встречный и сильный: одного прыжка не хватает, нужен второй
   await drive(page, [settle, ['right', 6], ['right+jump', 16], ['right', 2], ['right+jump', 12], ['right', 60]]);
   const edge = (await page.evaluate("(() => { const p = __game.scene; return { sec: p.save.collected.includes('secret:p_wind:24,6'), x: Math.floor(p.player.cx / 16), y: Math.floor(p.player.body.y / 16) }; })()")) as { sec: boolean; x: number; y: number };
