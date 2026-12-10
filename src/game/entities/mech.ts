@@ -523,6 +523,7 @@ export class HintZone extends Entity {
     th: number,
     readonly text: string,
     readonly needAbility: string | null,
+    readonly afterBoss: string | null = null,
   ) {
     super();
     this.x = tx * TILE;
@@ -540,6 +541,7 @@ export class HintZone extends Entity {
       return;
     }
     if (this.needAbility && !p.save.abilities.includes(this.needAbility as never)) return;
+    if (this.afterBoss && (p.rush || (!p.save.bosses.includes(this.afterBoss) && !p.save.flags['boss:' + this.afterBoss]))) return;
     this.shown = true;
     p.toastMsg(this.text, '#9ae8ff');
   }
