@@ -1,3 +1,4 @@
+import { HisorLedger } from './entities/hisor-ledger';
 import { ReturnVane, ReturnWindow } from './entities/pamir-return';
 /** Дополнительные сущности: стражи, NPC, фрески, торговец. */
 import type { EntDef } from '../world/room';
@@ -98,6 +99,9 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'rescueAnchor': return new RescueAnchor(def.x, def.y);
     case 'rescueWinch': return new RescueWinch(def.x, def.y);
     case 'rescueShelter': return new RescueShelter(def.x, def.y);
+    case 'hisorLedger':
+      return def.part === 'duty' || def.part === 'receipt' || def.part === 'desk'
+        ? new HisorLedger(def.x, def.y, def.part) : null;
     case 'sealTrial': return new SealTrial(def.x, def.y);
     case 'watchRelief': return new WatchRelief(def.x, def.y);
     case 'finaleKeeper':

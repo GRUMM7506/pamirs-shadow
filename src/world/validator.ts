@@ -1,3 +1,4 @@
+import { HISOR_LEDGER as HL } from './hisor-ledger';
 import { PAMIR_RETURN as PR } from './pamir-return';
 import { WATCH_ROUTE as W } from './pamir-watch-route';
 import { OBSERVATORY as O } from './observatory';
@@ -526,6 +527,12 @@ export function validateWorld(
       if (e.type === 'returnWindow' && !e.hisor) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + PR.sent, need: 'flag:' + PR.raised });
       if (e.type === 'rescueAnchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_rope_set', need: 'ab:hook' });
       if (e.type === 'rescueWinch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_relief_done', need: 'flag:pamir_rope_set' });
+      if (e.type === 'hisorLedger') {
+        if (e.part === 'duty' || e.part === 'receipt')
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HL[e.part] });
+        if (e.part === 'desk')
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HL.done, need: ['flag:' + HL.duty, 'flag:' + HL.receipt, 'flag:hisor_watch_kept'] });
+      }
       if (e.type === 'sealTrial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_trace_read', need: 'ab:light' });
       if (e.type === 'watchRelief') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_watch_kept', need: 'flag:hisor_trace_read' });
       if (e.type === 'dispatchPad') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_dash', need: 'ab:dash' });

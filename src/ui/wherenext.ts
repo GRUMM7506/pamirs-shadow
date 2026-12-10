@@ -1,3 +1,4 @@
+import { HISOR_LEDGER as HL, HISOR_LEDGER_LEGACY } from '../world/hisor-ledger';
 import { PAMIR_RETURN as R, PAMIR_RETURN_LEGACY } from '../world/pamir-return';
 /** «Куда идти»: следующий шаг песни — святилище или страж — без спойлеров. Для журнала и карты. */
 import type { Ability } from '../game/player';
@@ -70,6 +71,12 @@ export function whereNext(s: SaveData): NextGoal {
       return { zone: 'pamir', room: 'p_return_vane', text: s.flags[R.raised]
         ? 'Полотно поднято. Прочти ответ в верхнем оконце Сигнального выступа.'
         : 'Справа от Канатной станции потяни красное кольцо нитью света.' };
+    if (st.boss === 'shadow' && s.flags[R.sent] && !s.bosses.includes('shadow') &&
+        !s.flags[HL.done] && !HISOR_LEDGER_LEGACY.some((id) => s.visited.includes(id))) {
+      if (!s.flags.hisor_watch_kept)
+        return { zone: 'hisor', room: 'h_seal_test', text: 'От Ворот Хисора поднимись к пробному затвору. Сафар ждёт дальше у поста.' };
+      return { zone: 'hisor', room: 'h_open_ledger', text: 'Из Тёмного зала иди влево в Архив открытой смены. Сверь обе книги у стола.' };
+    }
     return {
       zone: st.zone,
       room: st.room,

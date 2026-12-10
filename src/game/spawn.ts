@@ -49,11 +49,15 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     }
     case 'neon':
       return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0), def.always === true);
-    case 'gate':
-      if (typeof def.unlessAbility === 'string' && p.save.abilities.some((a) => a === def.unlessAbility)) return null;
-      if (Array.isArray(def.unlessVisited) && def.unlessVisited.some((id) => typeof id === 'string' && p.save.visited.includes(id))) return null;
-      if (typeof def.unlessBoss === 'string' && (p.save.flags['boss:' + def.unlessBoss] || p.save.bosses.includes(def.unlessBoss))) return null;
-      return new Gate(p, x, y, num(def.h, 3), str(def.flag, 'gate'), (def.style as 'bars' | 'stone' | 'light') ?? 'bars', num(def.w, 1));
+    case 'gate': {
+      const legacy =
+        (typeof def.onlyWithFlag === 'string' && !p.save.flags[def.onlyWithFlag]) ||
+        (typeof def.unlessAbility === 'string' && p.save.abilities.some((a) => a === def.unlessAbility)) ||
+        (Array.isArray(def.unlessVisited) && def.unlessVisited.some((id) => typeof id === 'string' && p.save.visited.includes(id))) ||
+        (typeof def.unlessBoss === 'string' && (p.save.flags['boss:' + def.unlessBoss] || p.save.bosses.includes(def.unlessBoss)));
+      const flag = legacy ? str(def.fallbackFlag, '') : str(def.flag, 'gate');
+      return flag ? new Gate(p, x, y, num(def.h, 3), flag, (def.style as 'bars' | 'stone' | 'light') ?? 'bars', num(def.w, 1)) : null;
+    }
     case 'lamp':
       return new Lamp(p, x, y, str(def.flag, 'lamp'), num(def.need, 1), Array.isArray(def.requires) ? def.requires.filter((f): f is string => typeof f === 'string') : []);
     case 'lever':

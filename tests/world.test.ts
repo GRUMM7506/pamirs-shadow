@@ -79,7 +79,11 @@ describe('Мир', () => {
     expect(light).toBeGreaterThanOrEqual(0);
     expect(trial).toBeGreaterThan(light);
     expect(watch).toBeGreaterThan(trial);
-    expect(at('flag:boss:shadow')).toBeGreaterThan(watch);
+    const order = at('flag:h_ledger_order_read');
+    const receipt = at('flag:h_ledger_receipt_read');
+    const witness = at('flag:h_ledger_witnessed');
+    expect(witness).toBeGreaterThan(Math.max(watch, order, receipt));
+    expect(at('flag:boss:shadow')).toBeGreaterThan(witness);
   });
   it('вызов с Площади — обязательный участок от обучения рывку до Змея', () => {
     const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
