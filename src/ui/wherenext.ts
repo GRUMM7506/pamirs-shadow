@@ -1,3 +1,4 @@
+import { PAMIR_RETURN as R, PAMIR_RETURN_LEGACY } from '../world/pamir-return';
 /** «Куда идти»: следующий шаг песни — святилище или страж — без спойлеров. Для журнала и карты. */
 import type { Ability } from '../game/player';
 import type { SaveData } from '../game/save';
@@ -64,6 +65,11 @@ export function whereNext(s: SaveData): NextGoal {
       return { zone: st.zone, room: st.room, text: 'Здесь ждёт святилище и новый дар. На карте цель мерцает золотом.' };
     }
     if (st.boss && s.flags['boss:' + st.boss]) continue;
+    if (st.boss === 'leopard' && s.flags.pamir_relief_done && !s.flags[R.sent] &&
+        !s.bosses.includes('leopard') && !PAMIR_RETURN_LEGACY.some((id) => s.visited.includes(id)))
+      return { zone: 'pamir', room: 'p_return_vane', text: s.flags[R.raised]
+        ? 'Полотно поднято. Прочти ответ в верхнем оконце Сигнального выступа.'
+        : 'Справа от Канатной станции потяни красное кольцо нитью света.' };
     return {
       zone: st.zone,
       room: st.room,

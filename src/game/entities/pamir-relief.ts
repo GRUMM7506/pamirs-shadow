@@ -55,7 +55,7 @@ export class RescueWinch extends Entity {
       p.save.flags[RELIEF] = 1;
       p.autosave();
       sound.sfx('gate');
-      p.toastMsg('Дозорный на площадке. Он дойдёт до печки. Западная лестница открыта.', '#f5d3a1');
+      p.toastMsg('Дозорный на площадке. Он дойдёт до печки. Извести Хисор с выступа справа.', '#f5d3a1');
       return;
     }
     if (p.modal || !this.near(p) || !p.input.pressed('up')) return;

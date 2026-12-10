@@ -1,3 +1,4 @@
+import { ReturnVane, ReturnWindow } from './entities/pamir-return';
 /** Дополнительные сущности: стражи, NPC, фрески, торговец. */
 import type { EntDef } from '../world/room';
 import type { Entity } from './entity';
@@ -92,6 +93,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       if (def.panel === 'edict' || def.panel === 'cloth' || def.panel === 'names') return new SogdMemory(p, def.x, def.y, def.panel);
       return null;
     case 'reliefReturnAnchor': return p.save.flags.pamir_relief_done ? new Anchor(def.x, def.y) : null;
+    case 'returnVane': return new ReturnVane(def.x, def.y);
+    case 'returnWindow': return new ReturnWindow(def.x, def.y, def.hisor === true);
     case 'rescueAnchor': return new RescueAnchor(def.x, def.y);
     case 'rescueWinch': return new RescueWinch(def.x, def.y);
     case 'rescueShelter': return new RescueShelter(def.x, def.y);

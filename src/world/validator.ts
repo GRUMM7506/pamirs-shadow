@@ -1,3 +1,4 @@
+import { PAMIR_RETURN as PR } from './pamir-return';
 import { WATCH_ROUTE as W } from './pamir-watch-route';
 import { OBSERVATORY as O } from './observatory';
 import { FANN_TRAIL as F } from './fann-trail';
@@ -327,7 +328,7 @@ function buildVRoom(def: RoomDef): VRoom {
       for (let i = 0; i < CLIFF_STEP_WIDTH; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CLIFF.braced);
     if (e.type === 'homeRaft')
       for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${HOME_RAFT_Y}`, 'flag:' + H.raised);
-    if (e.type === 'anchor' || e.type === 'rescueAnchor') anchors.push({ x: e.x, y: e.y });
+    if (e.type === 'anchor' || e.type === 'rescueAnchor' || e.type === 'returnVane') anchors.push({ x: e.x, y: e.y });
     if (e.type === 'reliefReturnAnchor') anchors.push({ x: e.x, y: e.y, requires: 'flag:pamir_relief_done' });
   }
   return { def, w: pr.map.w, h: pr.map.h, tiles: pr.map.data, ents: pr.ents, gates, extraSupport, anchors, breaks: pr.map.data.includes(T.BREAK) };
@@ -521,6 +522,8 @@ export function validateWorld(
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.call, need: 'flag:' + W.clear });
       if (e.type === 'pamirWatchRoute' && e.part === 'handle')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.ready, need: 'flag:' + W.call });
+      if (e.type === 'returnVane') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + PR.raised, need: ['ab:hook', 'flag:pamir_relief_done'] });
+      if (e.type === 'returnWindow' && !e.hisor) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + PR.sent, need: 'flag:' + PR.raised });
       if (e.type === 'rescueAnchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_rope_set', need: 'ab:hook' });
       if (e.type === 'rescueWinch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_relief_done', need: 'flag:pamir_rope_set' });
       if (e.type === 'sealTrial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_trace_read', need: 'ab:light' });

@@ -65,7 +65,11 @@ describe('Мир', () => {
     expect(hook).toBeGreaterThanOrEqual(0);
     expect(rope).toBeGreaterThan(hook);
     expect(rescue).toBeGreaterThan(rope);
-    expect(at('flag:boss:leopard')).toBeGreaterThan(rescue);
+    const raised = at('flag:p_return_vane_raised');
+    const report = at('flag:p_return_report_sent');
+    expect(raised).toBeGreaterThan(rescue);
+    expect(report).toBeGreaterThan(raised);
+    expect(at('flag:boss:leopard')).toBeGreaterThan(report);
   });
   it('пробный затвор и смена Сафара предшествуют финальному бою', () => {
     const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
