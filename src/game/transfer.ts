@@ -4,7 +4,7 @@
  * В перенос входят три слота, достижения, открытый хардкор и рекорд «Боя со стражами».
  * Настройки (клавиши, тач, качество) и призраки остаются на устройстве: они про него, а не про игрока.
  */
-import { TILE } from '../config';
+import { MOVE, TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
 import { getRoom } from '../world/world';
 import { completion } from './completion';
@@ -169,7 +169,8 @@ export function sane(s: SaveData): boolean {
   const droppedRoom = dropped && typeof dropped === 'object' && !Array.isArray(dropped) && typeof dropped.room === 'string' ? getRoom(dropped.room) : undefined;
   const droppedOk = dropped === null || (
     !!dropped && typeof dropped === 'object' && !Array.isArray(dropped) && !!droppedRoom &&
-    Number.isFinite(dropped.x) && dropped.x >= 0 && dropped.x < droppedRoom.w * CELL_W * TILE &&
+    // Переход проверяет центр героя, а тень сохраняет левый край его хитбокса.
+    Number.isFinite(dropped.x) && dropped.x >= -MOVE.hitboxW / 2 && dropped.x < droppedRoom.w * CELL_W * TILE &&
     Number.isFinite(dropped.y) && dropped.y >= 0 && dropped.y < droppedRoom.h * CELL_H * TILE &&
     Number.isSafeInteger(dropped.amount) && dropped.amount > 0
   );
