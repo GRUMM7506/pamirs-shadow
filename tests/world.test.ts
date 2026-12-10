@@ -100,6 +100,17 @@ describe('Мир', () => {
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
   });
+  it('Согдийский рынок: обе пробы доступны после эталона, повторная проверка — после ремонта', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k + ' '));
+    const quest = at('flag:q:market_measure');
+    const left = at('flag:r_measure_left');
+    const right = at('flag:r_measure_right');
+    const pin = at('flag:r_measure_pin');
+    expect(quest).toBeGreaterThanOrEqual(0);
+    expect(Math.min(left, right)).toBeGreaterThan(quest);
+    expect(pin).toBeGreaterThan(Math.max(left, right));
+    expect(at('flag:r_measure_verified')).toBeGreaterThan(pin);
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));

@@ -1,3 +1,4 @@
+import { MEASURE as M } from './market-measure';
 import { RAIL_STEPS, SOGD_RAIL, SOGD_SHUTTERS } from './sogd-shutters';
 /**
  * Валидатор проходимости.
@@ -513,6 +514,14 @@ export function validateWorld(
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_done', need: 'flag:l_guide_bell' });
       }
       if (e.type === 'lakeGuide' && e.part === 'bell') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_bell', need: 'flag:l_guide_line' });
+      if (e.type === 'marketMeasure') {
+        if (e.part === 'zarrina') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.quest });
+        if (e.part === 'left' || e.part === 'right') {
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M[e.part], need: 'flag:' + M.quest });
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.verified, need: 'flag:' + M.pin });
+        }
+        if (e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.pin, need: ['flag:' + M.left, 'flag:' + M.right, 'ab:pogo'] });
+      }
       if (e.type === 'sogdRail') keyItems.push({ room: ri, x: e.x - RAIL_STEPS, y: e.y, key: 'flag:' + SOGD_RAIL, need: 'ab:light' });
       if (e.type === 'sogdDaylight') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + SOGD_SHUTTERS, need: 'flag:' + SOGD_RAIL });
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });

@@ -4,6 +4,8 @@
  * `qk:hunt` (счётчик охоты), `qt:bread` (кадр, к которому лепёшки остынут).
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
+import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
+import { SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
 
@@ -83,6 +85,21 @@ export interface QuestDef {
 }
 
 export const QUESTS: QuestDef[] = [
+  {
+    id: 'market_measure', name: 'Вес слова', giver: 'zarrina',
+    known: (s) => flag(s, M.quest) > 0,
+    done: (s) => finished(s, 'market_measure'),
+    progress: (s) => [flag(s, M.left) + flag(s, M.right), 2],
+    hint: (s) => {
+      if (flag(s, M.verified)) return 'Отнеси эталон Заррине на Согдийский рынок.';
+      if (flag(s, M.pin)) return 'Вернись в Мастерскую мер и ещё раз проверь любую чашу.';
+      if (flag(s, M.left) && flag(s, M.right)) return 'За западной решёткой найди клин под балкой и выбей его ударом сверху.';
+      if (!flag(s, SOGD_SHUTTERS) && !flag(s, 'boss:bronze')) return 'До мастерской можно добраться через Храм огня и Шахту дневного окна. Оба замера сделай одним эталоном.';
+      return 'Мастерская мер слева от дневного окна. Проверь каждую чашу одним и тем же эталоном.';
+    },
+    after: 'Заррина признала ошибку и вывесила правило: теперь вес у прилавка может проверить каждый.',
+    reward: MEASURE_REWARD + ' монет, открытая проверка веса на рынке',
+  },
   {
     id: 'mill_flour', name: 'Последний помол', giver: 'halim',
     known: (s) => flag(s, 'q:mill_flour') > 0 || item(s, 'mill_flour'),

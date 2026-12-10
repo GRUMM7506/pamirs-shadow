@@ -37,8 +37,8 @@ function talk(s: SaveData, npc: string): string | null {
 const quest = (id: string) => questById(id)!;
 
 describe('поручения', () => {
-  it('четырнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
-    expect(QUESTS.length).toBe(14);
+  it('пятнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
+    expect(QUESTS.length).toBe(15);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     const s = newSave();
     for (const q of QUESTS) {
@@ -46,7 +46,7 @@ describe('поручения', () => {
       expect(questState(s, q), q.id).toBe('unknown');
       expect(q.hint(s).length, q.id).toBeGreaterThan(10);
     }
-    expect(questsDone(s)).toEqual([0, 14]);
+    expect(questsDone(s)).toEqual([0, 15]);
   });
 
   it('реплики: говорят только знакомые лица, id не повторяются, все буквы есть в шрифте', () => {
@@ -75,6 +75,23 @@ describe('поручения', () => {
     for (const d of Object.values(NPCS)) for (const t of d.talks) expect(ids.has(t.id), t.id).toBe(false);
   });
 
+  it('Вес слова: отдельное поручение, журнал различает взвешивания, ремонт и проверку', () => {
+    const s = newSave();
+    const q = quest('market_measure');
+    s.flags['q:market_measure'] = 1;
+    expect(q.progress?.(s)).toEqual([0, 2]);
+    s.flags.r_measure_right = 1;
+    expect(q.progress?.(s)).toEqual([1, 2]);
+    s.flags.r_measure_left = 1;
+    expect(q.hint(s)).toContain('клин');
+    s.flags.r_measure_pin = 1;
+    expect(q.hint(s)).toContain('ещё раз');
+    s.flags.r_measure_verified = 1;
+    expect(q.hint(s)).toContain('Заррине');
+    expect(questState(s, q)).toBe('active');
+    s.flags['q:market_measure'] = 2;
+    expect(questState(s, q)).toBe('done');
+  });
   it('последний помол: журнал ведёт через муфту и стопор, мешок можно найти до просьбы', () => {
     const s = newSave();
     const q = quest('mill_flour');
