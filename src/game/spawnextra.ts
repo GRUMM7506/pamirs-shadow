@@ -11,6 +11,7 @@ import { Lamb, LambPen, Sheep } from './entities/flock';
 import { Fresco, Merchant, Npc } from './entities/npcs';
 import { FlagSpot, QuestItem } from './entities/quest';
 import { rafikRoom } from './lore';
+import { AddressPlate } from './entities/address';
 
 export function spawnExtra(def: EntDef, p: Play): Entity | null {
   switch (def.type) {
@@ -33,6 +34,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
     case 'qitem':
       return p.save.flags['qi:' + String(def.id)] ? null : new QuestItem(def.x, def.y, String(def.id));
+    case 'addressPlate':
+      return new AddressPlate(def.x, def.y, typeof def.number === 'number' ? def.number : null);
     case 'flagspot':
       return new FlagSpot(def.x, def.y, String(def.id));
     case 'pen':
