@@ -1,12 +1,11 @@
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
+import { CLIFF as C } from '../../world/varzob-cliff';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import { prompt } from './items';
 
-const SLUICE = 'v_river_sluice';
-const CROSSING = 'v_river_crossing';
 const BEACON = 'v_upper_lantern';
 
 function set(p: Play, flag: string, line: string): void {
@@ -33,12 +32,12 @@ export class RiverBrake extends Entity {
       p.toastMsg('Камень держит заслонку. Нужен удар сверху: {down} + {attack}.', '#e3d0a6');
       return false;
     }
-    if (!p.save.flags[SLUICE]) set(p, SLUICE, 'Заслонка села. Вода пошла мимо нижнего настила. Проверь мерку на Обрыве.');
+    if (!p.save.flags[C.sluice]) set(p, C.sluice, 'Заслонка села. Вода пошла мимо нижнего настила. Проверь мерку на Обрыве.');
     return true;
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    const closed = !!p.save.flags[SLUICE];
+    const closed = !!p.save.flags[C.sluice];
     ctx.fillStyle = '#41333c';
     ctx.fillRect(x - 5, y + 4, 34, 9);
     ctx.fillStyle = '#786257';
@@ -65,12 +64,14 @@ export class RiverSignal extends Entity {
     p.input.consume();
     const f = p.save.flags;
     if (this.part === 'gauge') {
-      if (!f[SLUICE]) {
-        p.toastMsg('Вода закрывает нижнюю метку. Вернись к заслонке в Камнепаде.', '#e3d0a6');
-      } else if (!f[CROSSING]) {
-        set(p, CROSSING, 'Нижняя метка видна. Рыбак тянет за верёвку: подход к Деву открыт, люди остаются на берегу.');
-      } else {
+      if (f['boss:dev'] || f[C.crossing]) {
         p.toastMsg('Нижняя метка сухая. Верёвку через мост не снимай.', '#e3d0a6');
+      } else if (!f[C.sluice]) {
+        p.toastMsg('Вода закрывает нижнюю метку. Вернись к заслонке в Камнепаде.', '#e3d0a6');
+      } else if (!f[C.braced]) {
+        p.toastMsg('Нижняя метка видна, но настил не закреплён. Начни с левого устоя и догони скобу.', '#e3d0a6');
+      } else {
+        set(p, C.crossing, 'Мерка сухая, настил держится. Ҳамид идёт отводить людей от моста. К Деву — один.');
       }
       return;
     }
@@ -97,9 +98,9 @@ export class RiverSignal extends Entity {
         ctx.fillRect(x - 13, y - 22 + 7 * i, 13 + (i % 2) * 7, 1);
       }
       ctx.fillStyle = '#67aebf';
-      const h = f[SLUICE] ? 6 : 23;
+      const h = f[C.sluice] || f['boss:dev'] || f[C.crossing] ? 6 : 23;
       ctx.fillRect(x - 2, y + 9 - h, 24, h);
-      drawText(ctx, f[CROSSING] ? 'МОЖНО' : 'МЕРКА', x + 8, y - 41, { align: 'center', color: '#e9c6a4', shadow: null });
+      drawText(ctx, f[C.crossing] || f['boss:dev'] ? 'МОЖНО' : 'МЕРКА', x + 8, y - 41, { align: 'center', color: '#e9c6a4', shadow: null });
     } else {
       ctx.fillStyle = '#503640';
       ctx.fillRect(x + 2, y - 35, 13, 50);

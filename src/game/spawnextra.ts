@@ -26,6 +26,7 @@ import { SealTrial, WatchRelief } from './entities/hisor-seal';
 import { FinaleKeeper } from './entities/finale-keeper';
 import { isPriceEnding, priceEndingPending } from './price-ending';
 import { DispatchBoard, DispatchPad, DispatchSprint } from './entities/dispatch';
+import { CliffBrace, CliffStep } from './entities/cliff-brace';
 import { RiverBrake, RiverSignal } from './entities/riverbank';
 import { LakeGuide } from './entities/lake-guide';
 import { EchoDial } from './entities/echo-dial';
@@ -99,6 +100,9 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return def.part === 'start' || def.part === 'switch' || def.part === 'end' ? new DispatchBoard(def.x, def.y, def.part) : null;
     case 'dispatchPad': return new DispatchPad(def.x, def.y);
     case 'dispatchSprint': return new DispatchSprint(def.x, def.y);
+    case 'cliffStep': return new CliffStep(p, def.x, def.y);
+    case 'cliffBrace':
+      return def.part === 'anchor' || def.part === 'catch' ? new CliffBrace(def.x, def.y, def.part) : null;
     case 'riverBrake': return new RiverBrake(def.x, def.y);
     case 'riverSignal': return def.part === 'gauge' || def.part === 'beacon' ? new RiverSignal(def.x, def.y, def.part) : null;
     case 'lakeGuide': return def.part === 'bank' || def.part === 'bell' ? new LakeGuide(def.x, def.y, def.part) : null;

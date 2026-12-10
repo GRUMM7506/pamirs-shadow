@@ -1,3 +1,4 @@
+import { CLIFF, CLIFF_STEP_WIDTH } from './varzob-cliff';
 import { ROAD as D, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from './road-to-varzob';
 import { HOME as H, HOME_RAFT_W, HOME_RAFT_Y } from './flooded-home';
 import { RATING as R, WHEEL_END_TILE } from './rafik-rating';
@@ -319,6 +320,8 @@ function buildVRoom(def: RoomDef): VRoom {
         extraSupport.set(`${ROAD_CARRIAGE_FIRST + i},${e.y}`, '!flag:' + D.crossed);
         extraSupport.set(`${ROAD_CARRIAGE_LAST + i},${e.y}`, 'flag:' + D.crossed);
       }
+    if (e.type === 'cliffStep')
+      for (let i = 0; i < CLIFF_STEP_WIDTH; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CLIFF.braced);
     if (e.type === 'homeRaft')
       for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${HOME_RAFT_Y}`, 'flag:' + H.raised);
     if (e.type === 'anchor' || e.type === 'rescueAnchor') anchors.push({ x: e.x, y: e.y });
@@ -518,7 +521,10 @@ export function validateWorld(
       if (e.type === 'dispatchBoard' && e.part === 'switch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_called', need: 'flag:c_dispatch_signal' });
       if (e.type === 'dispatchBoard' && e.part === 'end') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_done', need: 'flag:c_dispatch_called' });
       if (e.type === 'riverBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:v_river_sluice', need: 'ab:pogo' });
-      if (e.type === 'riverSignal' && e.part === 'gauge') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:v_river_crossing', need: 'flag:v_river_sluice' });
+      // Время отскока и подвижная скоба отдельно проверяются через управление в браузере.
+      if (e.type === 'cliffBrace' && e.part === 'anchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:v_cliff_tension', need: ['ab:pogo', 'flag:' + CLIFF.sluice] });
+      if (e.type === 'cliffBrace' && e.part === 'catch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CLIFF.braced, need: 'flag:v_cliff_tension' });
+      if (e.type === 'riverSignal' && e.part === 'gauge') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CLIFF.crossing, need: ['flag:' + CLIFF.sluice, 'flag:' + CLIFF.braced] });
       if (e.type === 'riverSignal' && e.part === 'beacon') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:v_upper_lantern', need: 'ab:wall' });
       if (e.type === 'lakeGuide' && e.part === 'bank') {
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_line', need: 'ab:swim' });

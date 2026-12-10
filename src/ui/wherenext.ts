@@ -4,6 +4,7 @@ import type { SaveData } from '../game/save';
 import type { BOSS_IDS } from '../game/completion';
 import { FRESCO_IDS } from '../game/lore';
 import { ROAD, ROAD_LEGACY } from '../world/road-to-varzob';
+import { CLIFF } from '../world/varzob-cliff';
 import type { ZoneId } from '../world/zones';
 
 interface Step {
@@ -46,6 +47,11 @@ export function whereNext(s: SaveData): NextGoal {
         if (!s.flags[ROAD.brief]) return { zone: 'varzob', room: 'v_foot', text: 'Насиба ждёт на остановке над Телебашней. Дорогу пока не открыли.' };
         if (!s.flags[ROAD.signal]) return { zone: 'varzob', room: 'v_road_transfer', text: 'Под навесами налево. Переедь на канатной площадке и подними дорожный флажок.' };
         return { zone: 'varzob', room: 'v_foot', text: 'Вернись к Насибе на Подножие: дневной флажок уже виден.' };
+      }
+      if (st.ability === 'wall' && !s.abilities.includes('wall') && !s.flags['boss:dev'] && !s.flags[CLIFF.crossing]) {
+        if (!s.flags[CLIFF.sluice]) return { zone: 'varzob', room: 'v_gorge', text: 'Отведи воду ударом сверху по заслонке в Камнепаде.' };
+        if (!s.flags[CLIFF.braced]) return { zone: 'varzob', room: 'v_cliff', text: 'На Обрыве ударь сверху сначала по левому устою, затем по бегущей скобе.' };
+        return { zone: 'varzob', room: 'v_cliff', text: 'Настил закреплён. Проверь мерку на правом уступе Обрыва.' };
       }
       if (s.abilities.includes(st.ability)) continue;
       return { zone: st.zone, room: st.room, text: 'Здесь ждёт святилище и новый дар. На карте цель мерцает золотом.' };

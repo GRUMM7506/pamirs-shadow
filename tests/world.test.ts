@@ -85,7 +85,7 @@ describe('Мир', () => {
   });
   it('Варзоб: отскок открывает подход к Деву, цепкие руки открывают дорогу к озеру', () => {
     const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const route = ['ab:pogo', 'flag:v_river_sluice', 'flag:v_river_crossing', 'flag:boss:dev', 'ab:wall', 'flag:v_upper_lantern', 'ab:swim'];
+    const route = ['ab:pogo', 'flag:v_river_sluice', 'flag:v_cliff_tension', 'flag:v_cliff_braced', 'flag:v_river_crossing', 'flag:boss:dev', 'ab:wall', 'flag:v_upper_lantern', 'ab:swim'];
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
   });
@@ -153,6 +153,19 @@ describe('Мир', () => {
     delete s.flags.v_road_done;
     s.visited.push('v_river');
     expect(whereNext(s).room).toBe('v_gorge');
+  });
+  it('навигация Варзоба ведёт к заслонке, устоям и мерке, старой дорогой можно идти сразу', () => {
+    const s = newSave();
+    s.abilities.push('dash', 'pogo');
+    s.flags['boss:serpent'] = 1;
+    expect(whereNext(s)).toMatchObject({ room: 'v_gorge', text: expect.stringContaining('заслонке') });
+    s.flags.v_river_sluice = 1;
+    expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('скобе') });
+    s.flags.v_cliff_braced = 1;
+    expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('мерку') });
+    delete s.flags.v_cliff_braced;
+    s.flags.v_river_crossing = 1;
+    expect(whereNext(s).room).toBe('v_wall');
   });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
