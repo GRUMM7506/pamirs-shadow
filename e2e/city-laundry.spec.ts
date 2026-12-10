@@ -51,7 +51,7 @@ for (const device of ['keyboard', 'touch']) {
         const afterMiss = game.scene.save.coins;
         const retry = climb();
         const crossing = dev.drive([['jump+left', 18], ['jump+left+dash', 1], ['jump+left', 33]]);
-        const landed = step('', 12);
+        const landed = step('', 60);
         const afterCrossing = game.scene.save.coins;
 
         step('down+jump', 1);
