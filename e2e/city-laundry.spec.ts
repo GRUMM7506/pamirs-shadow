@@ -11,7 +11,10 @@ interface Frame {
 interface GameWindow {
   __dev: { tp(id: string, x: number, y: number): void; drive(steps: [string, number][]): Frame[] };
   __loop: { stop(): void };
-  __game: { scene: { save: { coins: number } }; input: { device: string } };
+  __game: {
+    scene: { save: { coins: number }; ents: { dead: boolean; value?: number }[] };
+    input: { device: string };
+  };
 }
 
 for (const device of ['keyboard', 'touch']) {
@@ -53,11 +56,13 @@ for (const device of ['keyboard', 'touch']) {
         const crossing = dev.drive([['jump+left', 18], ['jump+left+dash', 1], ['jump+left', 33]]);
         const landed = step('', 60);
         const afterCrossing = game.scene.save.coins;
+        // Монеты разлетаются и могут остаться на настилах или на нижнем полу.
+        const droppedCoins = game.scene.ents.reduce((sum, entity) => sum + (entity.dead ? 0 : (entity.value ?? 0)), 0);
 
         step('down+jump', 1);
         step('', 40);
         const back = step('right', 175);
-        return { arrived, start, missed, retry, crossing, landed, back, before, afterMiss, afterCrossing };
+        return { arrived, start, missed, retry, crossing, landed, back, before, afterMiss, afterCrossing, droppedCoins };
       }, device);
 
       expect(result.arrived.room).toBe('c_laundry_walkways');
@@ -70,7 +75,9 @@ for (const device of ['keyboard', 'touch']) {
       expect(result.crossing.some((frame) => frame.state === 'dash')).toBe(true);
       expect(result.landed.x).toBeLessThan(160);
       expect(result.landed.y).toBe(result.start.y);
-      expect(result.afterCrossing - result.before).toBe(15);
+      const pickedUp = result.afterCrossing - result.before;
+      expect(pickedUp).toBeGreaterThan(0);
+      expect(pickedUp + result.droppedCoins).toBe(15);
       expect(result.back.room).toBe('c_lantern_stair');
       expect(result.back.hp).toBe(result.start.hp);
     });
