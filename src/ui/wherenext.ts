@@ -4,6 +4,7 @@ import type { SaveData } from '../game/save';
 import type { BOSS_IDS } from '../game/completion';
 import { FRESCO_IDS } from '../game/lore';
 import { ROAD, ROAD_LEGACY } from '../world/road-to-varzob';
+import { WATCH_ROUTE as W, WATCH_ROUTE_LEGACY } from '../world/pamir-watch-route';
 import { CLIFF } from '../world/varzob-cliff';
 import type { ZoneId } from '../world/zones';
 
@@ -52,6 +53,12 @@ export function whereNext(s: SaveData): NextGoal {
         if (!s.flags[CLIFF.sluice]) return { zone: 'varzob', room: 'v_gorge', text: 'Отведи воду ударом сверху по заслонке в Камнепаде.' };
         if (!s.flags[CLIFF.braced]) return { zone: 'varzob', room: 'v_cliff', text: 'На Обрыве ударь сверху сначала по левому устою, затем по бегущей скобе.' };
         return { zone: 'varzob', room: 'v_cliff', text: 'Настил закреплён. Проверь мерку на правом уступе Обрыва.' };
+      }
+      if (st.ability === 'hook' && !s.abilities.includes('hook') && !s.flags[W.ready] && !s.flags['boss:leopard']
+          && !s.bosses.includes('leopard') && !WATCH_ROUTE_LEGACY.some((id) => s.visited.includes(id))) {
+        if (!s.flags[W.clear]) return { zone: 'pamir', room: 'p_watch_gully', text: 'С Ветреного уступа иди вправо. Сбей лёд со стопора ударом сверху.' };
+        if (!s.flags[W.call]) return { zone: 'pamir', room: 'p_watch_board', text: 'Вызови Мадину по трубе у журнала дежурных.' };
+        return { zone: 'pamir', room: 'p_watch_board', text: 'Поднимись к ручке заслонки. Потом вернись на Ветреный уступ и поднимись к святилищу.' };
       }
       if (s.abilities.includes(st.ability)) continue;
       return { zone: st.zone, room: st.room, text: 'Здесь ждёт святилище и новый дар. На карте цель мерцает золотом.' };

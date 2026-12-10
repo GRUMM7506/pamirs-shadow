@@ -325,9 +325,9 @@ describe('поручения', () => {
     expect(sec).toBeDefined();
     const edge = allRooms().find((r) => r.id === sec!.room)!;
     expect(edge.id).toBe('p_wind');
-    // Севернее верхней тропы могут быть служебные карнизы, к тайнику они не относятся.
-    const trail = allRooms().filter((r) => r.zone === 'pamir' && r.y <= edge.y && edge.y < r.y + r.h);
-    expect(edge.x + edge.w - 1).toBe(Math.max(...trail.map((r) => r.x + r.w - 1)));
+    // Служебные комнаты идут на восток по нижней тропе, но не с уступа тайника.
+    expect(edge.rows.slice(4, 9).every((row) => row.endsWith('#'))).toBe(true);
+    expect(edge.rows[14]?.endsWith('.')).toBe(true);
     const s = newSave();
     s.flags['talk:z1'] = 1;
     expect(talk(s, 'bolo')).toBe('q_edge');

@@ -1,3 +1,4 @@
+import { WATCH_ROUTE as W } from './pamir-watch-route';
 import { OBSERVATORY as O } from './observatory';
 import { FANN_TRAIL as F } from './fann-trail';
 import { CLIFF, CLIFF_STEP_WIDTH } from './varzob-cliff';
@@ -514,6 +515,12 @@ export function validateWorld(
       if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
+      if (e.type === 'pamirWatchRoute' && e.part === 'pin')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.clear, need: 'ab:pogo' });
+      if (e.type === 'pamirWatchRoute' && e.part === 'ledger')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.call, need: 'flag:' + W.clear });
+      if (e.type === 'pamirWatchRoute' && e.part === 'handle')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.ready, need: 'flag:' + W.call });
       if (e.type === 'rescueAnchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_rope_set', need: 'ab:hook' });
       if (e.type === 'rescueWinch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_relief_done', need: 'flag:pamir_rope_set' });
       if (e.type === 'sealTrial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_trace_read', need: 'ab:light' });

@@ -83,6 +83,12 @@ describe('Мир', () => {
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
   });
+  it('Ледяной желоб и пост дежурных предшествуют получению нити света', () => {
+    const keys = ['ab:pogo', 'flag:p_watch_route_clear', 'flag:p_watch_route_call', 'flag:p_watch_route_ready', 'ab:hook'];
+    const order = keys.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
+    expect(order[0]).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
+  });
   it('обсерватория: нить света предшествует ставне и сигнальному огню', () => {
     const keys = ['ab:hook', 'flag:q:observatory', 'flag:p_observatory_shutter', 'flag:p_observatory_beacon'];
     const order = keys.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
