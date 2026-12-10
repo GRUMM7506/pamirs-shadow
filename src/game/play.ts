@@ -43,7 +43,7 @@ import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
 import { checkAchievements, unlockAchievement } from '../ui/achievements';
 import { HUNT_GOAL } from './quests';
 import { Npc } from './entities/npcs';
-import { ExitMark, Lever } from './entities/mech';
+import { ExitMark, HintZone, Lever } from './entities/mech';
 import { Lamb } from './entities/flock';
 import { SavePoint } from './entities/items';
 import { passKey, roomInfos } from '../ui/worldmap';
@@ -116,6 +116,7 @@ export class Play implements Scene, PlayerHost {
   /** Самая частая высота пола (px) — для тумана и силуэтов; 0 — пола нет. */
   floorY = 0;
   ents: Entity[] = [];
+  private storyHints: HintZone[] = [];
   player = new Player();
   cam = new Camera();
   parts = new Particles();
@@ -376,6 +377,7 @@ export class Play implements Scene, PlayerHost {
     this.moteColor = mix(this.zone.accent, '#ffffff', 0.5);
     this.measureRoom();
     this.ents = [];
+    this.storyHints = [];
     this.corpses = [];
     this.attack = null;
     this.bossActive = null;
@@ -389,6 +391,10 @@ export class Play implements Scene, PlayerHost {
       // персонаж перебрался в другое место — тут его уже нет
       if (e.type === 'npc' && npcPlace(this.save, String(e.id))) continue;
       const ent = spawnEntity(e, this);
+      if (ent instanceof HintZone && ent.afterBoss) {
+        if (!this.rush) this.storyHints.push(ent);
+        continue;
+      }
       if (ent) {
         this.toughen(ent);
         this.ents.push(ent);
@@ -1272,6 +1278,10 @@ export class Play implements Scene, PlayerHost {
         if (e.touchDamage > 0) this.damage(e.touchHit(this), e.cx);
       }
       if (this.lighting && Math.hypot(e.cx - p.cx, e.cy - p.cy) < this.lightRadius()) e.onLit(this);
+    }
+    // Сюжетные надписи реагируют на игрока, но не участвуют в симуляции боя.
+    for (const hint of this.storyHints) {
+      if (overlapXYWH(p.x, p.y, p.body.w, p.body.h, hint.x, hint.y, hint.w, hint.h)) hint.onTouch(this);
     }
     if (this.roomTime % 30 === 0) this.ents = this.ents.filter((e) => !e.dead);
     sound.intensity(this.player.state === 'sit' ? -1 : this.bossActive ? 1 : this.enemiesNear > 0 ? 0.6 : 0);
