@@ -119,6 +119,12 @@ describe('Мир', () => {
     expect(Math.min(...observations)).toBeGreaterThan(start);
     expect(at('flag:t_survey_route')).toBeGreaterThan(Math.max(...observations));
   });
+  it('Ночной двор: проверка Рафика предшествует замеру пандуса', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k + ' '));
+    const route = ['ab:dash', 'flag:q:rafik_rating', 'flag:c_rating_report', 'flag:c_rating_gate', 'flag:c_rating_wheel'];
+    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));

@@ -37,8 +37,8 @@ function talk(s: SaveData, npc: string): string | null {
 const quest = (id: string) => questById(id)!;
 
 describe('поручения', () => {
-  it('шестнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
-    expect(QUESTS.length).toBe(16);
+  it('семнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
+    expect(QUESTS.length).toBe(17);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     const s = newSave();
     for (const q of QUESTS) {
@@ -46,7 +46,7 @@ describe('поручения', () => {
       expect(questState(s, q), q.id).toBe('unknown');
       expect(q.hint(s).length, q.id).toBeGreaterThan(10);
     }
-    expect(questsDone(s)).toEqual([0, 16]);
+    expect(questsDone(s)).toEqual([0, 17]);
   });
 
   it('реплики: говорят только знакомые лица, id не повторяются, все буквы есть в шрифте', () => {
@@ -75,6 +75,23 @@ describe('поручения', () => {
     for (const d of Object.values(NPCS)) for (const t of d.talks) expect(ids.has(t.id), t.id).toBe(false);
   });
 
+  it('Пятый рейтинг: журнал ведёт к турникету, рычагу, колесу и обратно', () => {
+    const s = newSave();
+    const q = quest('rafik_rating');
+    s.flags['q:rafik_rating'] = 1;
+    expect(q.progress?.(s)).toEqual([0, 2]);
+    expect(q.hint(s)).toContain('турникета');
+    s.flags.c_rating_report = 1;
+    expect(q.hint(s)).toContain('Рычаг');
+    s.flags.c_rating_gate = 1;
+    expect(q.hint(s)).toContain('толкай');
+    s.flags.c_rating_wheel = 1;
+    expect(q.progress?.(s)).toEqual([2, 2]);
+    expect(q.hint(s)).toContain('переговорнику');
+    expect(questState(s, q)).toBe('active');
+    s.flags['q:rafik_rating'] = 2;
+    expect(questState(s, q)).toBe('done');
+  });
   it('Белое пятно: журнал не теряет наблюдения, сделанные в любом порядке', () => {
     const s = newSave();
     const q = quest('tugai_survey');

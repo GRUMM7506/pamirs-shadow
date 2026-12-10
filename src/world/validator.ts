@@ -1,3 +1,4 @@
+import { RATING as R, WHEEL_END_TILE } from './rafik-rating';
 import { SURVEY as Q } from './tugai-survey';
 import { MEASURE as M } from './market-measure';
 import { RAIL_STEPS, SOGD_RAIL, SOGD_SHUTTERS } from './sogd-shutters';
@@ -515,6 +516,11 @@ export function validateWorld(
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_done', need: 'flag:l_guide_bell' });
       }
       if (e.type === 'lakeGuide' && e.part === 'bell') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_bell', need: 'flag:l_guide_line' });
+      if (e.type === 'rafikRating') {
+        if (e.part === 'phone') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + R.quest });
+        if (e.part === 'receipt') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + R.report, need: 'flag:' + R.quest });
+        if (e.part === 'wheel') keyItems.push({ room: ri, x: WHEEL_END_TILE, y: e.y, key: 'flag:' + R.wheel, need: ['flag:' + R.report, 'flag:' + R.gate] });
+      }
       if (e.type === 'tugaiSurvey') {
         if (e.part === 'arzu') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q.quest });
         if (e.part === 'bridge' || e.part === 'reeds') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q[e.part], need: 'flag:' + Q.quest });

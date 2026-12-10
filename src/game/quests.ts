@@ -5,6 +5,7 @@
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
 import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
+import { RATING as R, RATING_REWARD } from '../world/rafik-rating';
 import { SURVEY as Q, SURVEY_REWARD } from '../world/tugai-survey';
 import { SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { registerCounter, test } from '../story/cond';
@@ -86,6 +87,20 @@ export interface QuestDef {
 }
 
 export const QUESTS: QuestDef[] = [
+  {
+    id: 'rafik_rating', name: 'Пятый рейтинг', giver: 'rafik',
+    known: (s) => flag(s, R.quest) > 0,
+    done: (s) => finished(s, 'rafik_rating'),
+    progress: (s) => [flag(s, R.report) + flag(s, R.wheel), 2],
+    hint: (s) => {
+      if (flag(s, R.wheel)) return 'Через люк к Служебному мосту и обратно к переговорнику в Ночном дворе.';
+      if (!flag(s, R.report)) return 'Спустись через настил в Ночном дворе. У Старого турникета сверяй маршрут с отметкой на верхней полке.';
+      if (!flag(s, R.gate)) return 'К востоку за турникетом Нижний пандус. Рычаг решётки над дорожкой; сначала доберись до него.';
+      return 'Вернись к измерительному колесу и толкай его вправо по полу, не перепрыгивая.';
+    },
+    after: 'Рафик подписал поправку своим именем. В Ночном дворе отмечен обход без ступеней, срок больше не считают по лестнице.',
+    reward: RATING_REWARD + ' монет, нижний обход с выходом на мост',
+  },
   {
     id: 'tugai_survey', name: 'Белое пятно', giver: 'arzu',
     known: (s) => flag(s, Q.quest) > 0,
