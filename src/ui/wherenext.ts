@@ -3,6 +3,7 @@ import type { Ability } from '../game/player';
 import type { SaveData } from '../game/save';
 import type { BOSS_IDS } from '../game/completion';
 import { FRESCO_IDS } from '../game/lore';
+import { ROAD, ROAD_LEGACY } from '../world/road-to-varzob';
 import type { ZoneId } from '../world/zones';
 
 interface Step {
@@ -41,6 +42,11 @@ export interface NextGoal {
 export function whereNext(s: SaveData): NextGoal {
   for (const st of SONG_STEPS) {
     if (st.ability) {
+      if (st.ability === 'pogo' && !s.abilities.includes('pogo') && !s.flags[ROAD.done] && !ROAD_LEGACY.some((id) => s.visited.includes(id))) {
+        if (!s.flags[ROAD.brief]) return { zone: 'varzob', room: 'v_foot', text: 'Насиба ждёт на остановке над Телебашней. Дорогу пока не открыли.' };
+        if (!s.flags[ROAD.signal]) return { zone: 'varzob', room: 'v_road_transfer', text: 'Под навесами налево. Переедь на канатной площадке и подними дорожный флажок.' };
+        return { zone: 'varzob', room: 'v_foot', text: 'Вернись к Насибе на Подножие: дневной флажок уже виден.' };
+      }
       if (s.abilities.includes(st.ability)) continue;
       return { zone: st.zone, room: st.room, text: 'Здесь ждёт святилище и новый дар. На карте цель мерцает золотом.' };
     }

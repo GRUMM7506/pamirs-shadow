@@ -1,0 +1,164 @@
+import { sound } from '../../audio/sound';
+import { TILE } from '../../config';
+import type { Solid } from '../../engine/tilemap';
+import { drawText } from '../../gfx/font';
+import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { DialogModal } from '../../ui/dialog';
+import { ROAD as R, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from '../../world/road-to-varzob';
+import { Entity } from '../entity';
+import { NPCS } from '../lore';
+import type { Play } from '../play';
+import { prompt } from './items';
+import { registerCast } from './npcs';
+
+const PALE = '#ffdf9f';
+const GREEN = '#a9dfba';
+function latch(p: Play, key: string, line: string): void {
+  p.save.flags[key] = 1;
+  p.autosave();
+  sound.sfx('lever');
+  p.toastMsg(line, PALE);
+}
+
+export class RoadCarriage extends Entity {
+  private solid: Solid;
+  readonly first = ROAD_CARRIAGE_FIRST * TILE;
+  readonly last = ROAD_CARRIAGE_LAST * TILE;
+
+  constructor(p: Play, ty: number) {
+    super();
+    this.x = p.save.flags[R.crossed] ? this.last : this.first;
+    this.y = ty * TILE;
+    this.w = ROAD_CARRIAGE_W * TILE;
+    this.h = 8;
+    this.solid = { x: this.x, y: this.y, w: this.w, h: this.h, active: true, oneWay: true, dx: 0, dy: 0 };
+    p.map.solids.push(this.solid);
+  }
+
+  private riding(p: Play): boolean {
+    const pl = p.player;
+    return Math.abs(pl.bottom - this.y) < 1 && pl.x + pl.body.w > this.x && pl.x < this.x + this.w && pl.body.vy >= 0;
+  }
+
+  reset(p: Play): boolean {
+    if (this.riding(p) || p.save.flags[R.crossed]) return false;
+    this.x = this.px = this.solid.x = this.first;
+    this.solid.dx = 0;
+    return true;
+  }
+
+  override update(p: Play): void {
+    this.solid.dx = 0;
+    if (p.save.flags[R.crossed] || !p.save.flags[R.brief] || !this.riding(p)) return;
+    const x = Math.max(this.last, this.x - 2);
+    const dx = x - this.x;
+    this.x = this.solid.x = x;
+    this.solid.dx = dx;
+    p.player.body.moveX(p.map, dx);
+    if (x === this.last) latch(p, R.crossed, 'Площадка дошла до западного упора. Будка открыта.');
+  }
+
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    ctx.fillStyle = '#3f4247';
+    ctx.fillRect(x + this.last - this.x, y - 2, this.first - this.last + this.w, 2);
+    ctx.fillStyle = '#543d3f';
+    ctx.fillRect(x - 1, y - 1, this.w + 2, this.h + 2);
+    ctx.fillStyle = '#996f51';
+    ctx.fillRect(x, y + 1, this.w, 7);
+    ctx.fillStyle = p.save.flags[R.crossed] ? GREEN : PALE;
+    ctx.fillRect(x, y, this.w, 2);
+    for (let i = 4; i < this.w; i += 8) ctx.fillRect(x + i, y + 4, 3, 2);
+  }
+}
+
+export type RoadPart = 'nasiba' | 'reset' | 'flag' | 'post';
+
+export class RoadToVarzob extends Entity {
+  readonly id: string;
+  constructor(tx: number, ty: number, readonly part: RoadPart) {
+    super();
+    this.x = tx * TILE;
+    this.y = ty * TILE;
+    this.id = part === 'nasiba' ? 'nasiba' : 'road_' + part;
+    if (part === 'nasiba') void registerCast();
+  }
+
+  get talking(): boolean | undefined {
+    return this.part === 'nasiba' ? false : undefined;
+  }
+
+  private near(p: Play): boolean {
+    return Math.hypot(p.player.cx - this.cx, p.player.cy - this.cy) < 31;
+  }
+
+  override update(p: Play): void {
+    if (this.part === 'post' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
+    p.input.consume();
+    const f = p.save.flags;
+    if (this.part === 'reset') {
+      const c = p.ents.find((e) => e instanceof RoadCarriage);
+      if (c?.reset(p)) {
+        sound.sfx('lever');
+        p.toastMsg('Площадку подтянули к правому настилу. На ней стой, пока не доедет.', PALE);
+      } else p.toastMsg('Каретка уже у западного упора.', GREEN);
+      return;
+    }
+    if (this.part === 'flag') {
+      if (f[R.crossed] && !f[R.signal]) latch(p, R.signal, 'Дневной флажок поднят. Насиба увидит его с дороги.');
+      return;
+    }
+    if (!f['boss:serpent'] && !p.save.bosses.includes('serpent')) {
+      p.toastMsg('Насиба: «Над городом ещё Змей. Пока пассажиры ждут здесь».', PALE);
+    } else if (f[R.done]) {
+      p.modal = new DialogModal([{ who: 'nasiba', text: 'Первые уже свернули к реке. Только теперь и вправду видно, куда ведёт эта дорога.' }]);
+    } else if (f[R.signal]) {
+      p.modal = new DialogModal([
+        { who: 'hero', text: 'Днём флажок виден с поворота. Знак на электронном табло больше не нужен.' },
+        { who: 'nasiba', text: 'Я хотела первым рейсом всех увезти. А мальчик спросил: «А из ущелья домой теперь тоже можно?»' },
+        { who: 'nasiba', text: 'Оставлю проход в обе стороны. Город не закрывается, когда из него кто-то уезжает.' },
+      ], (scene) => latch(scene, R.done, 'Дорога открыта в обе стороны. К реке наверх, к Камнепаду направо.'));
+    } else if (f[R.brief]) {
+      p.toastMsg('Насиба: «Под навесами налево. На каретке стой до упора, потом подними флажок у будки».', PALE);
+    } else {
+      p.modal = new DialogModal([
+        { who: 'nasiba', text: 'За ночь выучила дорогу по вывескам. Теперь Змей уснул, часть букв вернулась, а стрелка на Варзоб пропала совсем.' },
+        { who: 'nasiba', text: 'Помоги поднять дневной флаг в старой путевой будке. Людям надо видеть поворот и без электричества. Вход под навесы слева.' },
+      ], (scene) => latch(scene, R.brief, 'Открыт вход под навесы. Иди на запад к путевой будке.'));
+    }
+  }
+
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    const f = p.save.flags;
+    if (this.part === 'nasiba') {
+      ctx.fillStyle = '#544043';
+      ctx.fillRect(x + 22, y - 35, 53, 31);
+      ctx.fillStyle = f[R.done] ? '#4f775b' : '#814f49';
+      ctx.fillRect(x + 24, y - 33, 49, 25);
+      drawText(ctx, 'ВАРЗОБ', x + 49, y - 28, { align: 'center', color: PALE, shadow: null });
+      drawText(ctx, f[R.done] ? 'ОТКРЫТО' : 'ЖДЁМ', x + 49, y - 18, { align: 'center', color: f[R.done] ? GREEN : PALE, shadow: null });
+      const npc = npcSprite(this.id, NPCS.nasiba!.face);
+      ctx.save();
+      ctx.translate(x + 8, y + 16);
+      if (p.player.cx < this.cx) ctx.scale(-1, 1);
+      ctx.drawImage(npc.frames[0]!, -NPC_CX, -NPC_FY);
+      ctx.restore();
+      if (this.near(p)) prompt(p, x + 8, y - 41, 'Насиба');
+    } else if (this.part === 'reset') {
+      ctx.fillStyle = '#74584b';
+      ctx.fillRect(x - 4, y + 1, 22, 15);
+      ctx.fillStyle = PALE;
+      ctx.fillRect(x + 2, y + 4, 12, 4);
+      if (!f[R.crossed] && this.near(p)) prompt(p, x + 8, y - 16, 'Вернуть каретку');
+    } else {
+      const up = !!f[R.signal];
+      ctx.fillStyle = '#59454b';
+      ctx.fillRect(x + 6, y - 52, 4, 68);
+      ctx.fillStyle = up ? '#df6c65' : '#9c7974';
+      const fy = up ? y - 49 : y - 13;
+      ctx.fillRect(x + 9, fy, 29, 14);
+      ctx.fillStyle = PALE;
+      ctx.fillRect(x + 12, fy + 5, 20 + Math.round(Math.sin(this.t * 0.07) * 3), 2);
+      if (this.part === 'flag' && !up && this.near(p)) prompt(p, x + 10, y - 60, 'Поднять дневной флаг');
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { ROAD as D, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from './road-to-varzob';
 import { HOME as H, HOME_RAFT_W, HOME_RAFT_Y } from './flooded-home';
 import { RATING as R, WHEEL_END_TILE } from './rafik-rating';
 import { SURVEY as Q } from './tugai-survey';
@@ -313,6 +314,11 @@ function buildVRoom(def: RoomDef): VRoom {
       const w = Number(e.w ?? 3);
       for (let i = 0; i < w; i++) extraSupport.set(`${e.x + i},${e.y}`, null);
     }
+    if (e.type === 'roadCarriage')
+      for (let i = 0; i < ROAD_CARRIAGE_W; i++) {
+        extraSupport.set(`${ROAD_CARRIAGE_FIRST + i},${e.y}`, '!flag:' + D.crossed);
+        extraSupport.set(`${ROAD_CARRIAGE_LAST + i},${e.y}`, 'flag:' + D.crossed);
+      }
     if (e.type === 'homeRaft')
       for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${HOME_RAFT_Y}`, 'flag:' + H.raised);
     if (e.type === 'anchor' || e.type === 'rescueAnchor') anchors.push({ x: e.x, y: e.y });
@@ -519,6 +525,14 @@ export function validateWorld(
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_done', need: 'flag:l_guide_bell' });
       }
       if (e.type === 'lakeGuide' && e.part === 'bell') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_bell', need: 'flag:l_guide_line' });
+      if (e.type === 'roadCarriage') keyItems.push({ room: ri, x: ROAD_CARRIAGE_FIRST + 1, y: e.y - 1, key: 'flag:' + D.crossed, need: 'flag:' + D.brief });
+      if (e.type === 'roadToVarzob') {
+        if (e.part === 'nasiba') {
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + D.brief, need: 'flag:boss:serpent' });
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + D.done, need: 'flag:' + D.signal });
+        }
+        if (e.part === 'flag') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + D.signal, need: 'flag:' + D.crossed });
+      }
       if (e.type === 'floodedHome') {
         if (e.part === 'gulchehra') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.quest, need: 'ab:swim' });
         if (e.part === 'kitchen') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.kitchen, need: 'flag:' + H.quest });
@@ -798,7 +812,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   };
   const extra = (ri: number, x: number, y: number): boolean => {
     const key = vrooms[ri]!.extraSupport.get(`${x},${y}`);
-    return key === null || (key !== undefined && keys.has(key));
+    return key === null || (key !== undefined && (key.startsWith('!') ? !keys.has(key.slice(1)) : keys.has(key)));
   };
   const support = (ri: number, x: number, y: number): boolean => {
     const c = cellAt(ri, x, y);

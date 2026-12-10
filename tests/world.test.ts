@@ -9,6 +9,7 @@ import { known, passKey, roomInfos, travelStops } from '../src/ui/worldmap';
 import { newSave } from '../src/game/save';
 import type { Play } from '../src/game/play';
 import { validateWinds } from '../src/world/validator';
+import { whereNext } from '../src/ui/wherenext';
 import { arenaReach } from '../src/world/arenareach';
 import { test as testCond } from '../src/story/cond';
 
@@ -130,6 +131,28 @@ describe('Мир', () => {
     const route = ['ab:swim', 'flag:q:flooded_home', 'flag:l_home_kitchen_seen', 'flag:l_home_raft_raised', 'flag:l_home_rubbing'];
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
+  });
+  it('дневной путь за Змеем предшествует получению удара вниз в Варзобе', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k + ' '));
+    const route = ['flag:boss:serpent', 'flag:v_road_brief', 'flag:v_road_crossed', 'flag:v_road_signal', 'flag:v_road_done', 'ab:pogo'];
+    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
+  });
+  it('навигация ведёт к Насибе и флажку, но не задерживает старого игрока', () => {
+    const s = newSave();
+    s.abilities.push('dash');
+    expect(whereNext(s).room).toBe('c_boss');
+    s.flags['boss:serpent'] = 1;
+    expect(whereNext(s).room).toBe('v_foot');
+    s.flags.v_road_brief = 1;
+    expect(whereNext(s).room).toBe('v_road_transfer');
+    s.flags.v_road_signal = 1;
+    expect(whereNext(s).room).toBe('v_foot');
+    s.flags.v_road_done = 1;
+    expect(whereNext(s).room).toBe('v_gorge');
+    delete s.flags.v_road_done;
+    s.visited.push('v_river');
+    expect(whereNext(s).room).toBe('v_gorge');
   });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));

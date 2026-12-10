@@ -76,6 +76,12 @@ registerCounter('six', 'шестеро стражей уснули', (s) => (six
 registerCounter('lambs', 'найдено ягнят', lambCount);
 
 export const NPCS: Record<string, NpcDef> = {
+  nasiba: {
+    name: 'Насиба', color: '#ffd6a0', pitch: 1.03,
+    face: { skin: '#cc9370', hair: '#453543', hat: 'cap', hatColor: '#798965', cloth: '#673e55', cloth2: '#d8b385' },
+    talks: [],
+    idle: ['Водитель отвечает не только за тех, кого повёз.'],
+  },
   gulchehra: {
     name: 'Гулчехра', color: '#efd09e', pitch: 0.92,
     face: { skin: '#c49779', hair: '#968690', hat: 'scarf', hatColor: '#9b526e', cloth: '#5b6864', old: true },
