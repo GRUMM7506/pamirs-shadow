@@ -363,6 +363,7 @@ export const CITY: RoomDef[] = [
       { type: 'boss', x: 30, y: 14, boss: 'serpent' },
       { type: 'gate', x: 59, y: 11, h: 4, flag: 'boss:serpent' },
       { type: 'gate', x: 1, y: 11, h: 4, flag: 'c_depot_gate' },
+      { type: 'hint', x: 2, y: 3, w: 9, h: 12, afterBoss: 'serpent', text: 'Вывеска гаснет. На стекле проступает имя: Манижа.' },
       { type: 'lever', x: 4, y: 14, flag: 'c_depot_gate' },
     ],
   },
