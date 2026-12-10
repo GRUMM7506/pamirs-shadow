@@ -35,6 +35,19 @@ describe('Мир', () => {
     const ab = rep.order.filter((o) => o.startsWith('ab:')).map((o) => o.split(' ')[0]);
     expect(ab).toEqual(['ab:dash', 'ab:pogo', 'ab:wall', 'ab:swim', 'ab:light', 'ab:double', 'ab:hook']);
   });
+  it('в основном маршруте свет и оба свидетельства предшествуют выходу из Зала имён', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
+    const light = at('ab:light');
+    const bronze = at('flag:boss:bronze');
+    const edict = at('flag:sogd_edict:open');
+    const cloth = at('flag:sogd_cloth:open');
+    const names = at('flag:sogd_public:open');
+    expect(light).toBeGreaterThanOrEqual(0);
+    expect(bronze).toBeGreaterThan(light);
+    expect(Math.min(edict, cloth)).toBeGreaterThan(bronze);
+    expect(names).toBeGreaterThan(Math.max(edict, cloth));
+    expect(at('ab:double')).toBeGreaterThan(names);
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));

@@ -52,7 +52,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'gate':
       return new Gate(p, x, y, num(def.h, 3), str(def.flag, 'gate'), (def.style as 'bars' | 'stone' | 'light') ?? 'bars', num(def.w, 1));
     case 'lamp':
-      return new Lamp(p, x, y, str(def.flag, 'lamp'), num(def.need, 1));
+      return new Lamp(p, x, y, str(def.flag, 'lamp'), num(def.need, 1), Array.isArray(def.requires) ? def.requires.filter((f): f is string => typeof f === 'string') : []);
     case 'lever':
       return new Lever(p, x, y, str(def.flag, 'lever'));
     case 'current':

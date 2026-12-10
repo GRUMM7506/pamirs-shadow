@@ -487,7 +487,7 @@ export function validateWorld(
    * Светильники: замок «<флаг>:open» открывает не первый зажжённый, а тот, что зажжён `need`-м по счёту
    * (как Lamp.onLit в игре: общий счётчик флага сравнивается с `need` зажигаемого светильника).
    */
-  const lamps: { room: number; x: number; y: number; key: Key; need: number; lit: boolean }[] = [];
+  const lamps: { room: number; x: number; y: number; key: Key; need: number; requires: Key[]; lit: boolean }[] = [];
   const collectibles: { room: number; x: number; y: number; what: string }[] = [];
   const saves: { room: number; x: number; y: number }[] = [];
   vrooms.forEach((r, ri) => {
@@ -496,7 +496,7 @@ export function validateWorld(
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
-      if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), lit: false });
+      if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map((f) => 'flag:' + f) : [], lit: false });
       if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
       if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss) });
       if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc' || (e.type === 'millCargo' && !e.display) || e.type === 'lamb' || e.type === 'qitem' || e.type === 'flagspot')
@@ -549,7 +549,7 @@ export function validateWorld(
       }
     }
     if (keys.has('ab:light')) {
-      for (const l of lamps) if (!l.lit && graph.touches(reach, l.room, l.x, l.y)) l.lit = true;
+      for (const l of lamps) if (!l.lit && l.requires.every((key) => keys.has(key)) && graph.touches(reach, l.room, l.x, l.y)) l.lit = true;
       for (const l of lamps) {
         if (!l.lit || keys.has(l.key)) continue;
         // зажигать можно в любом порядке: этот светильник — последним

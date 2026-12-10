@@ -251,6 +251,7 @@ export class Lamp extends Entity {
     ty: number,
     readonly flag: string,
     readonly need: number,
+    readonly requires: readonly string[] = [],
   ) {
     super();
     this.x = tx * TILE + 3;
@@ -262,7 +263,7 @@ export class Lamp extends Entity {
   }
   key: string;
   override onLit(p: Play): void {
-    if (this.lit) return;
+    if (this.lit || !this.requires.every((flag) => (p.save.flags[flag] ?? 0) > 0)) return;
     this.charge += 2;
     if (this.t % 6 === 0) p.parts.spawn(this.cx + p.rng.range(-3, 3), this.cy, 0, -0.6, 20, '#ffd46b', 1, 0, PK.GLOW);
     if (this.charge > 60) {
