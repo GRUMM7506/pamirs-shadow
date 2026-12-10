@@ -40,12 +40,14 @@ import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
 import { enterFrame, leaveFrame } from '../ui/viewframe';
 import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
+import { canChoosePriceEnding, isPriceEnding, priceEndingPending, type PriceEnding } from './price-ending';
 import { checkAchievements, unlockAchievement } from '../ui/achievements';
 import { HUNT_GOAL } from './quests';
 import { Npc } from './entities/npcs';
 import { ExitMark, HintZone, Lever } from './entities/mech';
 import { Lamb } from './entities/flock';
 import { SavePoint } from './entities/items';
+import { FinaleKeeper } from './entities/finale-keeper';
 import { passKey, roomInfos } from '../ui/worldmap';
 import { amuletOn } from './amulets';
 import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from './ghost';
@@ -489,13 +491,36 @@ export class Play implements Scene, PlayerHost {
     this.floorY = bestN > m.w * 0.3 ? best * TILE : 0;
   }
 
-  /** Финал: после победы над Тенью — титры и концовка. */
-  startEnding(): void {
-    if (this.rush) return;
+  /** Финал допускает подтверждённое решение или старую развязку без нового поста. */
+  startEnding(choice?: PriceEnding): void {
+    if (this.rush || this.endingT > 0) return;
+    if (choice !== undefined) {
+      if (!canChoosePriceEnding(this.save, choice)) return;
+      this.save.ending = choice;
+      this.save.flags['ending:' + choice] = 1;
+      this.save.flags.hisor_finale_chosen = 1;
+    } else if (priceEndingPending(this.save)) {
+      if (!this.ents.some((e) => e instanceof FinaleKeeper)) {
+        const def = this.room.ents.find((e) => e.type === 'finaleKeeper');
+        const keeper = def ? spawnEntity(def, this) : null;
+        if (keeper) this.ents.push(keeper);
+      }
+      this.save.flags.hisor_finale_ready = 1;
+      // Возврат за песней или после перезапуска не заставляет повторять бой.
+      this.save.flags.h_hatch = 1;
+      this.toastMsg('Сафар и Хуршед ждут у обода. Можешь подойти к ним или вернуться за свидетельствами.', '#eed8aa');
+      this.autosave();
+      return;
+    } else {
+      this.save.ending ??= trueEnding(this.save) ? 'true' : 'plain';
+    }
     this.endingT = 1;
-    this.save.ending = trueEnding(this.save) ? 'true' : 'plain';
     if (this.trail && offerBestGhost('main', this.trail, this.save.time)) this.toastMsg('Рекорд! Призрак запомнил путь', '#9ae8ff');
     this.autosave();
+  }
+
+  replayPriceEnding(): void {
+    if (!this.rush && this.endingT === 0 && isPriceEnding(this.save.ending)) this.endingT = 1;
   }
 
   /** Следующая арена в бою со стражами. */

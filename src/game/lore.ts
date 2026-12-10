@@ -207,8 +207,32 @@ export const NPCS: Record<string, NpcDef> = {
         gift: { song: 'last' },
       },
       {
+        id: 'b_late_song',
+        when: 'boss:shadow & flag:hisor_finale_ready & !flag:hisor_finale_chosen & !song:last',
+        lines: [
+          ['bobo', 'Я оставил тебе дорогу к ободу. Если надо, возвращайся за остальными строками. Сегодня я с поста не уйду.'],
+          ['bobo', 'Мою ты, кажется, не слышал. «Ты долго ждал. Иди домой. Я тут».'],
+        ],
+        gift: { song: 'last' },
+      },
+      {
+        id: 'b_wait_at_seal',
+        when: 'boss:shadow & flag:hisor_finale_ready & !flag:hisor_finale_chosen',
+        lines: [['bobo', 'Хуршед ждёт у обода. Не советую спешить. Если соберёшься петь, сначала вспомни, кому.']],
+      },
+      {
+        id: 'b_end_defer',
+        when: 'flag:hisor_finale_chosen & flag:ending:defer',
+        lines: [['bobo', 'Пиала осталась у него. Печать тоже. Если скажу «завтра», напомни мне, сколько лет это слово стоило.']],
+      },
+      {
+        id: 'b_end_return',
+        when: 'flag:hisor_finale_chosen & (flag:ending:duty | flag:ending:dawn)',
+        lines: [['bobo', 'Хуршед оставил мне место у огня. Но сидим мы теперь по очереди. Так и надо было.']],
+      },
+      {
         id: 'b_after',
-        when: 'boss:shadow',
+        when: 'boss:shadow & !flag:hisor_finale_ready',
         lines: [
           ['bobo', 'Хуршед отдыхает. Первый раз за сорок лет — не стоя.'],
           ['bobo', 'А я посижу у огня. Сидеть я умею, долго учился. Заходи: теперь моя очередь ждать гостей. Чай, кстати, я наконец допил.'],
@@ -757,8 +781,18 @@ export const NPCS: Record<string, NpcDef> = {
         ],
       },
       {
+        id: 'g_new_defer',
+        when: 'flag:ending:defer',
+        lines: [['guard', 'Створка закрыта, смены нет. Я записал дату, чтобы в следующий раз не вышло ещё сорок лет.']],
+      },
+      {
+        id: 'g_new_relief',
+        when: 'flag:ending:duty | flag:ending:dawn',
+        lines: [['guard', 'Чай после смены. Раньше это была приписка в уставе. Сейчас я впервые понял, что это значит.']],
+      },
+      {
         id: 'g2',
-        when: 'boss:shadow',
+        when: 'boss:shadow & !flag:hisor_finale_ready',
         lines: [
           ['guard', 'Смена пришла. Триста лет ждал этих слов. Думал, заплачу. Не положено.'],
           ['guard', 'Устав разрешает чай после смены. Я проверил. Дважды. Сафар уже наливает.'],

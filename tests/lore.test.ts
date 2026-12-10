@@ -77,9 +77,11 @@ describe('лор', () => {
     expect(SONG.length).toBe(7);
     for (const l of SONG) {
       const gifts = NPCS[l.who]!.talks.filter((t) => t.gift?.song === l.id);
-      expect(gifts.length, l.id).toBe(1);
-      // строка звучит в самой реплике
-      expect(gifts[0]!.lines.some(([, text]) => text.includes(l.line.replace(/\.$/, ''))), l.id).toBe(true);
+      // У последней строки есть запасной диалог после боя, но даритель тот же.
+      expect(gifts.map((t) => t.id).includes('b_late_song')).toBe(l.id === 'last');
+      expect(gifts.length, l.id).toBe(l.id === 'last' ? 2 : 1);
+      for (const gift of gifts) expect(gift.lines.some(([, text]) => text.includes(l.line.replace(/\.$/, ''))), l.id).toBe(true);
+      expect(Object.entries(NPCS).flatMap(([id, npc]) => npc.talks.filter((t) => t.gift?.song === l.id).map(() => id)).every((id) => id === l.who), l.id).toBe(true);
     }
     const s = newSave();
     expect(songCount(s)).toBe(0);

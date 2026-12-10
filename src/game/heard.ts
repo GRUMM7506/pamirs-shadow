@@ -6,6 +6,7 @@ import { TRACKS } from '../audio/music';
 import { BOSS_NAMES } from '../story/bosses';
 import { ZONES } from '../world/zones';
 import { allRooms, getRoom } from '../world/world';
+import { isBrightEnding } from './price-ending';
 import { loadSlot, SLOTS, storage, STORE } from './save';
 
 export interface Cassette {
@@ -69,7 +70,7 @@ export function heardSet(): Set<string> {
       const def = getRoom(id);
       if (def) set.add(ZONES[def.zone].music);
     }
-    if (s.ending) set.add(s.ending === 'true' ? 'ending_true' : 'ending');
+    if (s.ending) set.add(isBrightEnding(s) ? 'ending_true' : 'ending');
   }
   return set;
 }

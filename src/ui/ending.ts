@@ -12,6 +12,7 @@ import { drawLogo, drawOrnament, logoSize } from './titleart';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import type { SaveData } from '../game/save';
+import { isBrightEnding, isPriceEnding, PRICE_FINALE, type PriceEnding } from '../game/price-ending';
 import { ENDING } from '../game/lore';
 import { writeSlot } from '../game/save';
 import { completion, formatTime } from '../game/completion';
@@ -70,15 +71,20 @@ export class Ending implements Scene {
   stars: { x: number; y: number; s: number }[] = [];
   readonly text: string[][];
   readonly isTrue: boolean;
+  readonly variant: PriceEnding | null;
   constructor(
     readonly game: Game,
     readonly save: SaveData,
     readonly slot: number,
   ) {
-    this.isTrue = save.ending === 'true';
+    this.variant = isPriceEnding(save.ending) ? save.ending : null;
+    this.isTrue = isBrightEnding(save);
     // портреты жителей для титров: в концовку могли прийти, не встретив никого в этой сессии
     void import('../game/entities/npcs').then((m) => m.registerCast());
-    this.text = [...(this.isTrue ? ENDING.true : ENDING.plain), ...epilogue(save)].map((l) => wrapText(l, 360));
+    const lines = this.variant
+      ? [PRICE_FINALE[this.variant].name, ...PRICE_FINALE[this.variant].lines]
+      : [...(this.isTrue ? ENDING.true : ENDING.plain), ...epilogue(save)];
+    this.text = lines.map((l) => wrapText(l, 360));
     for (let i = 0; i < 90; i++) this.stars.push({ x: Math.random() * VIEW_W, y: Math.random() * 150, s: Math.random() });
     // звёзды для полей широкого кадра (слева и справа от опорного)
     const side = (VIEW_MAX_W - VIEW_W) / 2;
@@ -115,7 +121,7 @@ export class Ending implements Scene {
     const textEnd = this.text.length * this.per;
     const t = this.t;
     // рассвет: от ночи к розовому
-    const dawn = Math.min(1, t / (textEnd + 200));
+    const dawn = Math.min(1, t / (textEnd + 200)) * (this.variant === 'defer' ? 0.48 : 1);
     const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
     sky.addColorStop(0, mix('#07040d', this.isTrue ? '#2a2060' : '#1a1440', dawn));
     sky.addColorStop(0.55, mix('#120a24', this.isTrue ? '#a04a8a' : '#5a3a6a', dawn));

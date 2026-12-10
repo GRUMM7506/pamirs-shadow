@@ -8,7 +8,7 @@ import type { Play } from '../game/play';
 import { storage, STORE, type SaveData } from '../game/save';
 import { AMULETS } from '../game/amulets';
 import { completion, fullSky, roomsSeen, secretsFound } from '../game/completion';
-import { FRESCO_IDS, LAMB_IDS, NPCS } from '../game/lore';
+import { FRESCO_IDS, LAMB_IDS, NPCS, trueEnding } from '../game/lore';
 import { questsDone } from '../game/quests';
 import { skinOfAchievement, SKINS } from '../game/skins';
 import { navigate, UI } from './frame';
@@ -43,7 +43,7 @@ export const ACHIEVEMENTS: AchDef[] = [
   { id: 'tigran', name: 'Последняя строка', desc: 'Дослушать того, кто стоит под картой.', check: beat('tigran'), hidden: true },
   { id: 'lambs', name: 'Все дома', desc: 'Вернуть в загон всех ягнят Ашта.', check: (s) => LAMB_IDS.every((l) => !!s.flags['lamb:' + l]), hidden: true },
   { id: 'sheep', name: 'Батут', desc: 'Запрыгнуть на овечью спину.', check: (s) => !!s.flags['sheep:bounce'], hidden: true },
-  { id: 'true', name: 'Девять звёзд', desc: 'Увидеть истинную концовку.', check: (s) => s.ending === 'true' },
+  { id: 'true', name: 'Девять звёзд', desc: 'Увидеть истинный финал или Рассвет с девятью фресками.', check: (s) => s.ending === 'true' || (s.ending === 'dawn' && trueEnding(s)) },
   { id: 'frescoes', name: 'Искусствовед', desc: 'Найти все фрески.', check: (s) => FRESCO_IDS.every((f) => s.frescoes.includes(f)) },
   { id: 'amulets', name: 'Лучший клиент', desc: 'Купить все амулеты во всех лавках.', check: (s) => AMULETS.every((a) => s.amulets.includes(a.id)) },
   { id: 'rich', name: 'Богач с базара', desc: 'Накопить 500 монет.', check: (s) => s.coins >= 500 },
