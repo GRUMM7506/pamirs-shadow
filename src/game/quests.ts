@@ -84,6 +84,19 @@ export interface QuestDef {
 
 export const QUESTS: QuestDef[] = [
   {
+    id: 'mill_flour', name: 'Последний помол', giver: 'halim',
+    known: (s) => flag(s, 'q:mill_flour') > 0 || item(s, 'mill_flour'),
+    done: (s) => finished(s, 'mill_flour'),
+    hint: (s) => {
+      if (item(s, 'mill_flour')) return 'Верни мешок Халиму на Мельничный склад. Из привода можно открыть короткий спуск в лоток.';
+      if (!flag(s, 'mill_clutch')) return 'Через Зубчатый лоток поднимись в Шахту противовеса. У верхней полки включи муфту ударом по рычагу.';
+      if (!flag(s, 'mill_brake')) return 'Иди на восток из Шахты противовеса. В Приводе колеса сними стопор ударом вниз.';
+      return 'В Сушильной галерее отскочи от решётки и поднимись по стене к последнему мешку.';
+    },
+    after: 'Халим отправил муку людям у моста и позвал сына обратно к мельнице. На складе лежит первая лепёшка нового помола.',
+    reward: '70 монет, хлеб на складе',
+  },
+  {
     id: 'flood_record', name: 'Девятая строка', giver: 'sitora',
     known: (s) => flag(s, 'q:flood_record') > 0 || item(s, 'flood_record'),
     done: (s) => finished(s, 'flood_record'),
@@ -268,6 +281,41 @@ const letterTalk = (to: string, lines: Talk): QuestTalk => ({
 });
 
 export const QUEST_TALKS: Record<string, QuestTalk[]> = {
+  halim: [
+    {
+      id: 'q_mill_return', when: 'item:mill_flour & !quest:mill_flour=done',
+      lines: [
+        ['hero', 'Зерно сухое. На мешке два имени. На ручке для второго человека краска совсем стёрлась.'],
+        ['halim', 'Юсуф. Сын. В Душанбе учится. А я велел вернуться: мельница всё равно твоя. Даже не спросил, нужна ли ему.'],
+        ['hero', 'А имя оставил?'],
+        ['halim', 'Думал, приедет, увидит — останется. Пока работал за двоих. Вот колесо и решило, что с него хватит.'],
+        ['hero', 'Куда отнести муку?'],
+        ['halim', 'Тем, кто у моста. Без платы. А сыну я сам позвоню. Спрошу, как он. Не когда вернётся.'],
+        ['halim', 'Первую лепёшку оставлю здесь. Вдруг заедет. Просто так.'],
+      ],
+      gift: { done: 'mill_flour', coins: 70, heal: true },
+    },
+    {
+      id: 'q_mill_after', when: 'quest:mill_flour=done', repeat: true,
+      lines: [
+        ['halim', 'Дозвонился. Сначала про мотор спорили. Потом он спросил, ел ли я.'],
+        ['halim', 'Завтра заедет. Мотор привезёт. Ну и ладно, пусть привозит.'],
+      ],
+      gift: { heal: true },
+    },
+    {
+      id: 'q_mill_start', when: '!quest:mill_flour=done', repeat: true,
+      lines: [
+        ['halim', 'Слышишь? Нет? Вот и я. Колесо третий день молчит. А люди у моста хлеб ждут.'],
+        ['hero', 'Что заклинило?'],
+        ['halim', 'Муфта в Шахте противовеса. Включи рычаг наверху. За шахтой привод: стопор выбивается только сверху.'],
+        ['halim', 'Ремень поднимет решётку сушильни. Там последний сухой мешок, высоко над зубьями. Сними, пока не отсырел.'],
+        ['hero', 'А сам туда как ходил?'],
+        ['halim', 'Не сам. Раньше вдвоём ходили.'],
+      ],
+      gift: { quest: 'mill_flour' },
+    },
+  ],
   sitora: [
     {
       id: 'q_flood_return', when: 'item:flood_record & !quest:flood_record=done',
@@ -560,6 +608,7 @@ export function applyQuestGift(s: SaveData, g: Gift): void {
 
 /** Названия предметов, которые переходят из рук в руки. */
 export const ITEM_NAMES: Record<string, string> = {
+  mill_flour: 'Мешок сухого зерна',
   flood_record: 'Журнал разлива',
   thermos: 'Термос чая',
   crystal: 'Кристалл',

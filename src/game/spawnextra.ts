@@ -12,6 +12,8 @@ import { Fresco, Merchant, Npc } from './entities/npcs';
 import { FlagSpot, QuestItem } from './entities/quest';
 import { rafikRoom } from './lore';
 import { AddressPlate } from './entities/address';
+import { MillBrake, MillCargo, MillDrive, MillScenery } from './entities/mill';
+import { SongEcho } from './entities/song-echo';
 import { LakeEcho } from './entities/lake-echo';
 import { FloodRecord } from './entities/flood-record';
 import { FloodMachinery } from './entities/flood-machinery';
@@ -43,6 +45,11 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return new FloodRecord(def.x, def.y, def.display === true);
     case 'floodMachinery':
       return new FloodMachinery(def.x, def.y, String(def.flag));
+    case 'millBrake': return new MillBrake(def.x, def.y);
+    case 'millCargo': return new MillCargo(def.x, def.y, def.display === true);
+    case 'millScenery': return new MillScenery(p.def.id);
+    case 'millDrive': return new MillDrive(def.x, def.y);
+    case 'songEcho': return new SongEcho(def.x, def.y);
     case 'lakeEcho':
       return new LakeEcho(def.x, def.y);
     case 'flagspot':

@@ -10,7 +10,7 @@ export async function startServer(port = 5199): Promise<{ server: ViteDevServer;
 }
 
 export async function launch(): Promise<Browser> {
-  return chromium.launch({ channel: 'chrome', args: ['--autoplay-policy=no-user-gesture-required'] });
+  return chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' }), args: ['--autoplay-policy=no-user-gesture-required'] });
 }
 
 export async function newPage(browser: Browser, w = 960, h = 540): Promise<Page> {

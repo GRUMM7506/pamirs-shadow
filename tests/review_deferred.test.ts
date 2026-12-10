@@ -197,7 +197,7 @@ describe('Буква b и «скамья»: сущности, которой н�
   });
   it('список типов набора совпадает с фабрикой игры', () => {
     const made = new Set<string>();
-    for (const f of ['src/game/spawn.ts', 'src/game/spawnextra.ts']) for (const m of readFileSync(f, 'utf8').matchAll(/^\s*case '([a-z]+)':/gm)) made.add(m[1]!);
+    for (const f of ['src/game/spawn.ts', 'src/game/spawnextra.ts']) for (const m of readFileSync(f, 'utf8').matchAll(/^\s*case '([a-zA-Z]+)':/gm)) made.add(m[1]!);
     expect([...ENT_TYPES].sort()).toEqual([...made].sort());
   });
   it('набор с буквой b или типом bench получает замечание, а не молчание', () => {

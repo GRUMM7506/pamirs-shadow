@@ -494,10 +494,12 @@ export function validateWorld(
     for (const e of r.ents) {
       if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
+      // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
+      if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
       if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), lit: false });
       if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
       if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss) });
-      if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc' || e.type === 'lamb' || e.type === 'qitem' || e.type === 'flagspot')
+      if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc' || (e.type === 'millCargo' && !e.display) || e.type === 'lamb' || e.type === 'qitem' || e.type === 'flagspot')
         collectibles.push({ room: ri, x: e.x, y: e.y, what: `${e.type}@${r.def.id}` });
       // тайник должен быть достижим: проверяем середину его пола
       if (e.type === 'secret') collectibles.push({ room: ri, x: e.x + Math.floor(Number(e.w ?? 2) / 2), y: e.y + Number(e.h ?? 2) - 1, what: `secret@${r.def.id}` });

@@ -69,6 +69,12 @@ const P3 = 'b.hp = Math.floor(b.maxHp * 0.2);';
 const DIE = 'b.die(p);';
 
 const SHOTS: Shot[] = [
+  { name: 'price_mill_drive', query: 'room=v_mill_drive&ab=dash,pogo,wall&hd=1', run: async (p) => heroAt(p, 'v_mill_drive', 18, 14) },
+  { name: 'price_mill_drying', query: 'room=v_mill_drying&ab=dash,pogo,wall&hd=1', run: async (p) => heroAt(p, 'v_mill_drying', 17, 10) },
+  { name: 'price_mill_phone', query: 'room=v_mill_drying&ab=dash,pogo,wall&hd=1', phone: true, run: async (p) => { await touchOn(p); await heroAt(p, 'v_mill_drying', 17, 10); } },
+  { name: 'price_mill_chute', query: 'room=v_mill_bag_chute&ab=dash,pogo,wall&hd=1', run: async (p) => heroAt(p, 'v_mill_bag_chute', 16, 6) },
+  { name: 'price_mill_bread', query: 'room=v_mill_store&ab=dash,pogo,wall&hd=1', run: async (p) => { await dev(p, (d) => d.flag('q:mill_flour', 2)); await heroAt(p, 'v_mill_store', 5, 14); } },
+  { name: 'price_song_echo', query: 'room=k_root&ab=light,double&hd=1', run: async (p) => { await dev(p, (d) => d.flag('boss:dark')); await heroAt(p, 'k_root', 48, 14); } },
   { name: '01_title', query: '', run: async (p) => wait(p, 1500) },
   {
     name: '02_title_menu',

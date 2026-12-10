@@ -50,6 +50,16 @@ describe('набор: комнаты', () => {
     expect(errors(p)).toEqual([]);
     expect(packSize(p)).toBe(1);
   });
+  it('комнаты 4.0 сохраняют новые механизмы в наборе без предупреждений о неизвестных сущностях', () => {
+    const p = emptyPack();
+    for (const id of ['c_address_storehouse', 'l_pier', 'l_pier_caissons', 'l_pier_spillway', 'v_mill_store', 'v_mill_drive', 'v_mill_drying', 'v_mill_bag_chute', 'k_root']) {
+      const r = getRoom(id)!;
+      expect(r, id).toBeDefined();
+      p.rooms[id] = clone(r);
+    }
+    expect(checkPack(p).filter((i) => i.text.includes('игра не знает такой сущности'))).toEqual([]);
+    expect(errors(p)).toEqual([]);
+  });
   it('наложение на другую комнату, кривой размер и незнакомая зона — ошибки', () => {
     const over = emptyPack();
     const start = getRoom('c_roof')!;

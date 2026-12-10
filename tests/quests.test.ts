@@ -37,8 +37,8 @@ function talk(s: SaveData, npc: string): string | null {
 const quest = (id: string) => questById(id)!;
 
 describe('поручения', () => {
-  it('тринадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
-    expect(QUESTS.length).toBe(13);
+  it('четырнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
+    expect(QUESTS.length).toBe(14);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     const s = newSave();
     for (const q of QUESTS) {
@@ -46,7 +46,7 @@ describe('поручения', () => {
       expect(questState(s, q), q.id).toBe('unknown');
       expect(q.hint(s).length, q.id).toBeGreaterThan(10);
     }
-    expect(questsDone(s)).toEqual([0, 13]);
+    expect(questsDone(s)).toEqual([0, 14]);
   });
 
   it('реплики: говорят только знакомые лица, id не повторяются, все буквы есть в шрифте', () => {
@@ -73,6 +73,29 @@ describe('поручения', () => {
     for (const text of texts) for (const ch of text) if (ch !== ' ') expect(hasGlyph(ch), `«${ch}» в «${text}»`).toBe(true);
     // ни одна реплика истории не носит id поручения
     for (const d of Object.values(NPCS)) for (const t of d.talks) expect(ids.has(t.id), t.id).toBe(false);
+  });
+
+  it('последний помол: журнал ведёт через муфту и стопор, мешок можно найти до просьбы', () => {
+    const s = newSave();
+    const q = quest('mill_flour');
+    expect(talk(s, 'halim')).toBe('q_mill_start');
+    expect(questState(s, q)).toBe('active');
+    expect(q.hint(s)).toContain('Шахту противовеса');
+    s.flags.mill_clutch = 1;
+    expect(q.hint(s)).toContain('стопор');
+    s.flags.mill_brake = 1;
+    expect(q.hint(s)).toContain('Сушильной галерее');
+    s.flags['qi:mill_flour'] = 1;
+    expect(q.hint(s)).toContain('Халиму');
+    expect(talk(s, 'halim')).toBe('q_mill_return');
+    expect(questState(s, q)).toBe('done');
+    expect(talk(s, 'halim')).toBe('q_mill_after');
+    expect(questTalk(s, 'halim')?.gift?.coins).toBeUndefined();
+    const early = newSave();
+    early.flags['qi:mill_flour'] = 1;
+    expect(questState(early, q)).toBe('active');
+    expect(talk(early, 'halim')).toBe('q_mill_return');
+    expect(questState(early, q)).toBe('done');
   });
 
   it('письма: восемь конвертов, каждый в своём тайнике и для своего адресата', () => {

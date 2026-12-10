@@ -35,6 +35,12 @@ describe('Мир', () => {
     const ab = rep.order.filter((o) => o.startsWith('ab:')).map((o) => o.split(' ')[0]);
     expect(ab).toEqual(['ab:dash', 'ab:pogo', 'ab:wall', 'ab:swim', 'ab:light', 'ab:double', 'ab:hook']);
   });
+  it('мельничный стопор находится после освоения отскока', () => {
+    const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
+    const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));
+    expect(brake).toBeGreaterThan(pogo);
+    expect(rep.warnings.filter((w) => w.includes('millCargo'))).toEqual([]);
+  });
   it('все шесть стражей побеждаются до финала', () => {
     for (const b of ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard', 'shadow']) expect(rep.order.some((o) => o.startsWith('flag:boss:' + b))).toBe(true);
   });

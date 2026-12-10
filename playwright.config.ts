@@ -10,9 +10,9 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   reporter: 'list',
-  use: { channel: 'chrome', baseURL: BASE, viewport: { width: 960, height: 540 } },
+  use: { ...(process.env.CHROME_PATH ? { launchOptions: { executablePath: process.env.CHROME_PATH } } : { channel: 'chrome' }), baseURL: BASE, viewport: { width: 960, height: 540 } },
   webServer: {
-    command: `npx vite preview --port ${PORT} --strictPort`,
+    command: `npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     port: PORT,
     reuseExistingServer: true,
   },
