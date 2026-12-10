@@ -1,7 +1,7 @@
 name: pull request checks
 'on':
   pull_request:
-    branches: [main]
+    branches: [main, release/4.0-price-of-light]
 
 permissions:
   contents: read
