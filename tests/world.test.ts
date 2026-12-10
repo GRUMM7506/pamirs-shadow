@@ -48,6 +48,14 @@ describe('Мир', () => {
     expect(names).toBeGreaterThan(Math.max(edict, cloth));
     expect(at('ab:double')).toBeGreaterThan(names);
   });
+  it('адресат пещерного отзвука обязателен между двойным прыжком и Стражем', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
+    const double = at('ab:double');
+    const echo = at('flag:fann_echo_addressed');
+    expect(double).toBeGreaterThanOrEqual(0);
+    expect(echo).toBeGreaterThan(double);
+    expect(at('flag:boss:dark')).toBeGreaterThan(echo);
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));

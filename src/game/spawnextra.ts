@@ -14,6 +14,7 @@ import { rafikRoom } from './lore';
 import { AddressPlate } from './entities/address';
 import { MillBrake, MillCargo, MillDrive, MillScenery } from './entities/mill';
 import { SogdMemory } from './entities/sogd-memory';
+import { EchoDial } from './entities/echo-dial';
 import { SongEcho } from './entities/song-echo';
 import { LakeEcho } from './entities/lake-echo';
 import { FloodRecord } from './entities/flood-record';
@@ -53,6 +54,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'sogdMemory':
       if (def.panel === 'edict' || def.panel === 'cloth' || def.panel === 'names') return new SogdMemory(p, def.x, def.y, def.panel);
       return null;
+    case 'echoDial': return new EchoDial(def.x, def.y);
     case 'songEcho': return new SongEcho(def.x, def.y);
     case 'lakeEcho':
       return new LakeEcho(def.x, def.y);

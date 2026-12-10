@@ -480,7 +480,7 @@ export function validateWorld(
     x: number;
     y: number;
     key: Key;
-    need?: Key;
+    need?: Key | Key[];
   }
   const keyItems: KeyItem[] = [];
   /**
@@ -495,6 +495,7 @@ export function validateWorld(
       if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
+      if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
       if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map((f) => 'flag:' + f) : [], lit: false });
       if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
@@ -541,7 +542,7 @@ export function validateWorld(
     let gained = false;
     for (const ki of keyItems) {
       if (keys.has(ki.key)) continue;
-      if (ki.need && !keys.has(ki.need)) continue;
+      if (ki.need && !(Array.isArray(ki.need) ? ki.need : [ki.need]).every((key) => keys.has(key))) continue;
       if (graph.touches(reach, ki.room, ki.x, ki.y)) {
         keys.add(ki.key);
         order.push(`${ki.key} (${rooms[ki.room]!.id})`);
