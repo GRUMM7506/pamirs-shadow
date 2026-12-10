@@ -19,6 +19,7 @@ import { RescueAnchor, RescueShelter, RescueWinch } from './entities/pamir-relie
 import { SealTrial, WatchRelief } from './entities/hisor-seal';
 import { FinaleKeeper } from './entities/finale-keeper';
 import { isPriceEnding, priceEndingPending } from './price-ending';
+import { DispatchBoard, DispatchPad, DispatchSprint } from './entities/dispatch';
 import { EchoDial } from './entities/echo-dial';
 import { SongEcho } from './entities/song-echo';
 import { LakeEcho } from './entities/lake-echo';
@@ -67,6 +68,10 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'watchRelief': return new WatchRelief(def.x, def.y);
     case 'finaleKeeper':
       return !p.rush && (priceEndingPending(p.save) || (!!p.save.flags['boss:shadow'] && isPriceEnding(p.save.ending))) ? new FinaleKeeper(def.x, def.y) : null;
+    case 'dispatchBoard':
+      return def.part === 'start' || def.part === 'switch' || def.part === 'end' ? new DispatchBoard(def.x, def.y, def.part) : null;
+    case 'dispatchPad': return new DispatchPad(def.x, def.y);
+    case 'dispatchSprint': return new DispatchSprint(def.x, def.y);
     case 'echoDial': return new EchoDial(def.x, def.y);
     case 'songEcho': return new SongEcho(def.x, def.y);
     case 'lakeEcho':
