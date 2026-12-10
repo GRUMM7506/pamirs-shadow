@@ -5,6 +5,7 @@
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
 import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
+import { SURVEY as Q, SURVEY_REWARD } from '../world/tugai-survey';
 import { SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
@@ -85,6 +86,23 @@ export interface QuestDef {
 }
 
 export const QUESTS: QuestDef[] = [
+  {
+    id: 'tugai_survey', name: 'Белое пятно', giver: 'arzu',
+    known: (s) => flag(s, Q.quest) > 0,
+    done: (s) => finished(s, 'tugai_survey'),
+    progress: (s) => [flag(s, Q.bridge) + flag(s, Q.reeds), 2],
+    hint: (s) => {
+      if (flag(s, Q.route)) return 'Верни полевую карту Арзу на Кордон егеря. Слева открыта калитка в Трясину.';
+      const bridge = flag(s, Q.bridge);
+      const reeds = flag(s, Q.reeds);
+      if (bridge && reeds) return 'Мост без средней опоры; в камышовом лазу гнёзда. В Иловой развилке отметь безопасный путь.';
+      if (bridge) return 'Мост без средней опоры. Осмотри лаз с верхней полки восточной вышки.';
+      if (reeds) return 'Камышовый лаз занят гнёздами. С нижней площадки проверь старый мост.';
+      return 'На восточной вышке у кордона осмотри мост и камышовый лаз.';
+    },
+    after: 'Арзу нанесла сухой вал на карту кордона. Дорога отмечена, места гнёзд остались за полями листа.',
+    reward: SURVEY_REWARD + ' монет и короткая дорога к Трясине',
+  },
   {
     id: 'market_measure', name: 'Вес слова', giver: 'zarrina',
     known: (s) => flag(s, M.quest) > 0,

@@ -37,8 +37,8 @@ function talk(s: SaveData, npc: string): string | null {
 const quest = (id: string) => questById(id)!;
 
 describe('поручения', () => {
-  it('пятнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
-    expect(QUESTS.length).toBe(15);
+  it('шестнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
+    expect(QUESTS.length).toBe(16);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     const s = newSave();
     for (const q of QUESTS) {
@@ -46,7 +46,7 @@ describe('поручения', () => {
       expect(questState(s, q), q.id).toBe('unknown');
       expect(q.hint(s).length, q.id).toBeGreaterThan(10);
     }
-    expect(questsDone(s)).toEqual([0, 15]);
+    expect(questsDone(s)).toEqual([0, 16]);
   });
 
   it('реплики: говорят только знакомые лица, id не повторяются, все буквы есть в шрифте', () => {
@@ -75,6 +75,23 @@ describe('поручения', () => {
     for (const d of Object.values(NPCS)) for (const t of d.talks) expect(ids.has(t.id), t.id).toBe(false);
   });
 
+  it('Белое пятно: журнал не теряет наблюдения, сделанные в любом порядке', () => {
+    const s = newSave();
+    const q = quest('tugai_survey');
+    s.flags['q:tugai_survey'] = 1;
+    expect(q.progress?.(s)).toEqual([0, 2]);
+    s.flags.t_survey_reeds = 1;
+    expect(q.hint(s)).toContain('гнёзда');
+    s.flags.t_survey_bridge = 1;
+    expect(q.progress?.(s)).toEqual([2, 2]);
+    expect(q.hint(s)).toContain('без средней опоры');
+    expect(q.hint(s)).toContain('гнёзда');
+    s.flags.t_survey_route = 1;
+    expect(q.hint(s)).toContain('Арзу');
+    expect(questState(s, q)).toBe('active');
+    s.flags['q:tugai_survey'] = 2;
+    expect(questState(s, q)).toBe('done');
+  });
   it('Вес слова: отдельное поручение, журнал различает взвешивания, ремонт и проверку', () => {
     const s = newSave();
     const q = quest('market_measure');

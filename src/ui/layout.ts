@@ -132,3 +132,11 @@ export function listStep(n: number, span: number, max: number, min = 1): number 
   if (n <= 1) return max;
   return Math.max(min, Math.min(max, Math.floor(span / (n - 1))));
 }
+
+/** В журнале строки не мельчают, даже когда поручений станет 35. */
+export function questPage(selected: number, total: number): { start: number; end: number; number: number; count: number } {
+  const size = 8;
+  const index = Math.max(0, Math.min(total - 1, selected));
+  const start = Math.floor(index / size) * size;
+  return { start, end: Math.min(total, start + size), number: start / size + 1, count: Math.max(1, Math.ceil(total / size)) };
+}

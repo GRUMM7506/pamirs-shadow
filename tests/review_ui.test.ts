@@ -7,9 +7,9 @@ import { NPCS } from '../src/game/lore';
 import type { Play } from '../src/game/play';
 import { QUESTS } from '../src/game/quests';
 import { newSave, STORE } from '../src/game/save';
-import { listStep } from '../src/ui/layout';
+import { listStep, questPage } from '../src/ui/layout';
 import { okOrBack } from '../src/ui/modal';
-import { beginTapFrame, tapItems } from '../src/ui/taps';
+import { beginTapFrame, hitTap, tapItems, tapPlan } from '../src/ui/taps';
 
 /** Нажать действия на один тик (и отпустить перед этим, чтобы было именно нажатие). */
 function press(inp: Input, ...acts: Action[]): void {
@@ -133,14 +133,53 @@ describe('длинные списки в паузе', () => {
     expect(listStep(15, 171, 14, 11)).toBe(12);
     expect(listStep(99, 171, 14, 11)).toBe(11);
   });
-  it('все люди и все поручения помещаются в журнал', () => {
+  it('все люди помещаются в журнал', () => {
     // строка занимает y−3…y+10; люди — до подсказок (y = 239), поручения — до строки «Выполнено» (y = 226)
     const people = Object.keys(NPCS).filter((id) => NPCS[id]!.talks.length > 0).length;
     expect(people).toBeGreaterThan(13);
     for (let n = 1; n <= people; n++)
       expect(54 + (n - 1) * listStep(n, 171, 14, 11) + 11, `людей ${n}`).toBeLessThanOrEqual(238);
-    for (let n = 1; n <= QUESTS.length; n++)
-      expect(54 + (n - 1) * listStep(n, 159, 14, 11) + 11, `поручений ${n}`).toBeLessThanOrEqual(225);
+  });
+  it('поручения не перекрывают итог; каждый из 35 пунктов выбирается на своей странице', () => {
+    for (const total of [0, 1, QUESTS.length, 35]) {
+      for (let i = 0; i < total; i++) {
+        const page = questPage(i, total);
+        expect(i).toBeGreaterThanOrEqual(page.start);
+        expect(i).toBeLessThan(page.end);
+        expect(70 + (page.end - page.start - 1) * 16 + 13).toBeLessThan(204);
+      }
+    }
+    expect(questPage(7, 35)).toEqual({ start: 0, end: 8, number: 1, count: 5 });
+    expect(questPage(8, 35)).toEqual({ start: 8, end: 16, number: 2, count: 5 });
+    expect(questPage(34, 35)).toEqual({ start: 32, end: 35, number: 5, count: 5 });
+  });
+  it('касание следующей и предыдущей страницы журнала переносит выделение через край', async () => {
+    const { PauseMenu } = await import('../src/ui/pause');
+    const input = new Input();
+    const p = { save: newSave(), input, rush: null } as unknown as Play;
+    const menu = new PauseMenu();
+    menu.page = 'journal';
+    menu.tab = 1;
+    menu.errands = () => QUESTS;
+    const ctx = blank as CanvasRenderingContext2D;
+    const turn = (y: number) => {
+      beginTapFrame();
+      menu.renderJournal(ctx, p);
+      beginTapFrame();
+      const item = hitTap(39, y)!;
+      expect(item.ay).toBe(y);
+      for (const key of tapPlan(item, 39)) {
+        press(input, key);
+        menu.update(p);
+      }
+    };
+    turn(204);
+    expect(menu.sub).toBe(8);
+    turn(51);
+    expect(menu.sub).toBe(7);
+    press(input, 'down');
+    menu.update(p);
+    expect(menu.sub).toBe(8);
   });
   it('все амулеты помещаются на странице способностей (названия — над разделителем)', () => {
     for (let n = 12; n <= AMULETS.length; n++)

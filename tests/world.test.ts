@@ -111,6 +111,14 @@ describe('Мир', () => {
     expect(pin).toBeGreaterThan(Math.max(left, right));
     expect(at('flag:r_measure_verified')).toBeGreaterThan(pin);
   });
+  it('Тигровая балка: наблюдения предшествуют метке и не заменяют друг друга', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k + ' '));
+    const start = at('flag:q:tugai_survey');
+    const observations = ['flag:t_survey_bridge', 'flag:t_survey_reeds'].map(at);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(Math.min(...observations)).toBeGreaterThan(start);
+    expect(at('flag:t_survey_route')).toBeGreaterThan(Math.max(...observations));
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));
@@ -220,8 +228,8 @@ describe('Тропа чайханщиков', () => {
 describe('Тигровая балка', () => {
   const rooms = allRooms().filter((r) => r.zone === 'tugai');
   const ents = (id: string): ReturnType<typeof parseRoom>['ents'] => parseRoom(rooms.find((r) => r.id === id)!).ents;
-  it('восемь комнат, вход — из подземного перехода', () => {
-    expect(rooms.length).toBe(8);
+  it('десять комнат, вход — из подземного перехода', () => {
+    expect(rooms.length).toBe(10);
     const edge = rooms.find((r) => r.id === 't_edge')!;
     const under = allRooms().find((r) => r.id === 'c_underpass')!;
     expect(edge.x).toBe(under.x + under.w);

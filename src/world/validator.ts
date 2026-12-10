@@ -1,3 +1,4 @@
+import { SURVEY as Q } from './tugai-survey';
 import { MEASURE as M } from './market-measure';
 import { RAIL_STEPS, SOGD_RAIL, SOGD_SHUTTERS } from './sogd-shutters';
 /**
@@ -514,6 +515,11 @@ export function validateWorld(
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_done', need: 'flag:l_guide_bell' });
       }
       if (e.type === 'lakeGuide' && e.part === 'bell') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_bell', need: 'flag:l_guide_line' });
+      if (e.type === 'tugaiSurvey') {
+        if (e.part === 'arzu') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q.quest });
+        if (e.part === 'bridge' || e.part === 'reeds') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q[e.part], need: 'flag:' + Q.quest });
+        if (e.part === 'bank') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q.route, need: ['flag:' + Q.bridge, 'flag:' + Q.reeds] });
+      }
       if (e.type === 'marketMeasure') {
         if (e.part === 'zarrina') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.quest });
         if (e.part === 'left' || e.part === 'right') {

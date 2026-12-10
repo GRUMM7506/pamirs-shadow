@@ -23,7 +23,7 @@ import { zoneVignette } from './titleart';
 import { PhotoMode } from './photo';
 import { t } from './i18n';
 import { dropTaps } from './taps';
-import { listStep } from './layout';
+import { listStep, questPage } from './layout';
 import { ZONES, type ZoneId } from '../world/zones';
 import { frescoArt, FrescoModal, registerCast } from '../game/entities/npcs';
 
@@ -422,12 +422,17 @@ export class PauseMenu implements Modal {
         drawText(ctx, 'Пока никто ни о чём не просил.', VIEW_W / 2, 88, { align: 'center', color: UI.dim });
         drawText(ctx, 'Говори с людьми: у курьера всегда найдётся работа.', VIEW_W / 2, 102, { align: 'center', color: UI.dim });
       }
-      // длинный список сжимается: под ним строка «Выполнено»
-      const step = listStep(list.length, JOURNAL_SPAN - 12, 14, 11);
-      list.forEach((q, i) => {
+      // Соседняя страница — соседняя строка для тача: касание стрелки
+      // переводит выделение через край, не заводя отдельного режима управления.
+      const qp = questPage(this.sub, list.length);
+      if (qp.start > 0) menuItem(ctx, '↑ Предыдущие', LX, 51, false, { barW: 180, color: UI.dim });
+      list.slice(qp.start, qp.end).forEach((q, row) => {
+        const selected = qp.start + row === this.sub;
         const done = q.done(s);
-        menuItem(ctx, q.name, LX, 54 + i * step, i === this.sub, { disabled: done && i !== this.sub, icon: done ? 'check' : 'quest', barW: 180 });
+        menuItem(ctx, q.name, LX, 70 + row * 16, selected, { disabled: done && !selected, icon: done ? 'check' : 'quest', barW: 180 });
       });
+      if (qp.end < list.length) menuItem(ctx, '↓ Следующие', LX, 204, false, { barW: 180, color: UI.dim });
+      if (qp.count > 1) drawText(ctx, `${qp.number}/${qp.count}`, 207, VIEW_H - 44, { align: 'right', color: UI.dim });
       const q = list[this.sub];
       if (q) {
         const done = q.done(s);
