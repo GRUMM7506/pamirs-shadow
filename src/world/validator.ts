@@ -1,3 +1,4 @@
+import { FANN_TRAIL as F } from './fann-trail';
 import { CLIFF, CLIFF_STEP_WIDTH } from './varzob-cliff';
 import { ROAD as D, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from './road-to-varzob';
 import { HOME as H, HOME_RAFT_W, HOME_RAFT_Y } from './flooded-home';
@@ -538,6 +539,14 @@ export function validateWorld(
           keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + D.done, need: 'flag:' + D.signal });
         }
         if (e.part === 'flag') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + D.signal, need: 'flag:' + D.crossed });
+      }
+      if (r.def.id === 'k_bats' && e.type === 'npc' && e.id === 'spelunker')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.quest, need: 'ab:light' });
+      if (e.type === 'fannTrail') {
+        if (e.part === 'chalk' || e.part === 'rim')
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F[e.part], need: ['ab:light', 'flag:' + F.quest] });
+        if (e.part === 'mirror') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.aligned, need: ['ab:light', 'flag:' + F.chalk, 'flag:' + F.rim] });
+        if (e.part === 'rope') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rope, need: 'flag:' + F.aligned });
       }
       if (e.type === 'floodedHome') {
         if (e.part === 'gulchehra') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.quest, need: 'ab:swim' });

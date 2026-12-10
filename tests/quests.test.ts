@@ -37,8 +37,8 @@ function talk(s: SaveData, npc: string): string | null {
 const quest = (id: string) => questById(id)!;
 
 describe('поручения', () => {
-  it('восемнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
-    expect(QUESTS.length).toBe(18);
+  it('девятнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
+    expect(QUESTS.length).toBe(19);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     const s = newSave();
     for (const q of QUESTS) {
@@ -46,7 +46,7 @@ describe('поручения', () => {
       expect(questState(s, q), q.id).toBe('unknown');
       expect(q.hint(s).length, q.id).toBeGreaterThan(10);
     }
-    expect(questsDone(s)).toEqual([0, 18]);
+    expect(questsDone(s)).toEqual([0, 19]);
   });
 
   it('реплики: говорят только знакомые лица, id не повторяются, все буквы есть в шрифте', () => {
@@ -75,6 +75,22 @@ describe('поручения', () => {
     for (const d of Object.values(NPCS)) for (const t of d.talks) expect(ids.has(t.id), t.id).toBe(false);
   });
 
+  it('Две насечки: только с чароғом, завершение доступно и после переезда Вадима', () => {
+    const s = newSave();
+    const q = quest('fann_trail');
+    expect(talk(s, 'spelunker')).toBeNull();
+    s.abilities.push('light');
+    expect(talk(s, 'spelunker')).toBe('q_fann_trail_start');
+    expect(q.progress?.(s)).toEqual([0, 4]);
+    s.flags.k_trail_chalk = s.flags.k_trail_rim = 1;
+    expect(q.hint(s)).toContain('двойной насечке');
+    s.flags.k_trail_aligned = s.flags.k_trail_rope = 1;
+    s.flags['boss:dark'] = 1;
+    expect(q.hint(s)).toContain('в Душанбе');
+    expect(talk(s, 'spelunker')).toBe('q_fann_trail_done');
+    expect(questState(s, q)).toBe('done');
+    expect(talk(s, 'spelunker')).toBeNull();
+  });
   it('Затопленный дом: воздушная ниша, створка, отметки и оттиск', () => {
     const s = newSave();
     const q = quest('flooded_home');

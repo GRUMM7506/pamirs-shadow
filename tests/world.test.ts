@@ -83,6 +83,12 @@ describe('Мир', () => {
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
   });
+  it('Фанский обход открывается после чароға через обе метки', () => {
+    const route = ['ab:light', 'flag:q:fann_trail', 'flag:k_trail_chalk', 'flag:k_trail_rim', 'flag:k_trail_aligned', 'flag:k_trail_rope'];
+    const at = (key: string) => rep.order.findIndex((o) => o.startsWith(key + ' '));
+    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
+  });
   it('Варзоб: отскок открывает подход к Деву, цепкие руки открывают дорогу к озеру', () => {
     const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
     const route = ['ab:pogo', 'flag:v_river_sluice', 'flag:v_cliff_tension', 'flag:v_cliff_braced', 'flag:v_river_crossing', 'flag:boss:dev', 'ab:wall', 'flag:v_upper_lantern', 'ab:swim'];

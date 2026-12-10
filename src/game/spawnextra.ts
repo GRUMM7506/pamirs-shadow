@@ -26,6 +26,7 @@ import { SealTrial, WatchRelief } from './entities/hisor-seal';
 import { FinaleKeeper } from './entities/finale-keeper';
 import { isPriceEnding, priceEndingPending } from './price-ending';
 import { DispatchBoard, DispatchPad, DispatchSprint } from './entities/dispatch';
+import { FannTrail } from './entities/fann-trail';
 import { CliffBrace, CliffStep } from './entities/cliff-brace';
 import { RiverBrake, RiverSignal } from './entities/riverbank';
 import { LakeGuide } from './entities/lake-guide';
@@ -100,6 +101,9 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return def.part === 'start' || def.part === 'switch' || def.part === 'end' ? new DispatchBoard(def.x, def.y, def.part) : null;
     case 'dispatchPad': return new DispatchPad(def.x, def.y);
     case 'dispatchSprint': return new DispatchSprint(def.x, def.y);
+    case 'fannTrail':
+      return def.part === 'chalk' || def.part === 'rim' || def.part === 'mirror' || def.part === 'rope' || def.part === 'ledger'
+        ? new FannTrail(def.x, def.y, def.part) : null;
     case 'cliffStep': return new CliffStep(p, def.x, def.y);
     case 'cliffBrace':
       return def.part === 'anchor' || def.part === 'catch' ? new CliffBrace(def.x, def.y, def.part) : null;

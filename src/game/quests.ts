@@ -4,6 +4,7 @@
  * `qk:hunt` (счётчик охоты), `qt:bread` (кадр, к которому лепёшки остынут).
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
+import { FANN_TRAIL as F, FANN_TRAIL_REWARD } from '../world/fann-trail';
 import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
 import { HOME as H, HOME_REWARD } from '../world/flooded-home';
 import { RATING as R, RATING_REWARD } from '../world/rafik-rating';
@@ -88,6 +89,23 @@ export interface QuestDef {
 }
 
 export const QUESTS: QuestDef[] = [
+  {
+    id: 'fann_trail', name: 'Две насечки', giver: 'spelunker',
+    known: (s) => flag(s, F.quest) > 0,
+    done: (s) => finished(s, 'fann_trail'),
+    progress: (s) => [flag(s, F.chalk) + flag(s, F.rim) + flag(s, F.aligned) + flag(s, F.rope), 4],
+    hint: (s) => {
+      if (flag(s, F.rope)) return s.flags['boss:dark']
+        ? 'Запасной лаз открыт. Вадим у самовара в Душанбе.'
+        : 'Запасной лаз открыт. Вернись по верхней решётке к Вадиму в Мышиный зал.';
+      if (flag(s, F.aligned)) return 'Закрепи верёвку наверху соседней шахты.';
+      if (flag(s, F.rim)) return 'Спустись к зеркалу. Поверни его и чароғом проверь отражение на двойной насечке.';
+      if (flag(s, F.chalk)) return 'Найди обвал дальше на западе. Чароғ проявит вторую метку у сухого спуска.';
+      return 'Иди налево из Мышиного зала. Подержи чароғ у камня со старой стрелкой.';
+    },
+    after: 'Вадим исправил карту и подписал имя первой проводницы. Запасной лаз отмечен двумя насечками.',
+    reward: FANN_TRAIL_REWARD + ' монет и открытый запасной лаз',
+  },
   {
     id: 'flooded_home', name: 'Затопленный дом', giver: 'gulchehra',
     known: (s) => flag(s, H.quest) > 0,
@@ -598,6 +616,26 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
       ['spelunker', '«Вадик, в пещере сыро. Ты надел шапку?»'],
       ['spelunker', 'Не надел. Не говори ей. Три недели под землёй, тьма, обвалы — а страшно всё равно маму.'],
     ]),
+    {
+      id: 'q_fann_trail_done',
+      when: 'quest:fann_trail=active & flag:' + F.rope,
+      lines: [
+        ['hero', 'Обход сухой, верёвка держится. У всех креплений по две насечки.'],
+        ['spelunker', 'Так метила Мавлуда. Я в отчёте написал «нашёл запасной лаз». Она ведь вела, просто шла позади и мел подавала.'],
+        ['spelunker', 'В новой копии будет «маршрут Мавлуды». А мой старый доклад пусть полежит без обложки.'],
+      ],
+      gift: { coins: FANN_TRAIL_REWARD, done: 'fann_trail' },
+    },
+    {
+      id: 'q_fann_trail_start',
+      when: 'has:light & quest:fann_trail=none & (!boss:dark | talk:v3)',
+      lines: [
+        ['spelunker', 'Пропустил людей к короткому выходу по своей схеме. Их окликнули уже у воды: после обвала моя стрелка вела в тупик.'],
+        ['spelunker', 'Мавлуда оставляла метки мелом. Я переписал крупные стрелки, а мелкие насечки пропустил. С твоим чароғом их ещё можно прочесть.'],
+        ['spelunker', 'Налево из Мышиного зала. Сверь путь и закрепи верёвку там, где под ногами сухо. На моей схеме больше ничего не рисуй на веру.'],
+      ],
+      gift: { quest: 'fann_trail' },
+    },
   ],
   astronom: [
     {
