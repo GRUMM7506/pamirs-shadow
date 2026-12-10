@@ -12,6 +12,10 @@ const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
 const item = (s: SaveData, id: string): boolean => !!s.flags['qi:' + id];
 const finished = (s: SaveData, id: string): boolean => flag(s, 'q:' + id) === 2;
 
+/** Номер двора: 1 — табличка у курьера, 2 — установлена. */
+export const YARD_ADDRESS_FLAG = 'q:yard_address';
+export const YARD_ADDRESS_REWARD = 20;
+
 // ─────────── Письма Рафика ───────────
 /** Восемь писем из порванной сумки: кому, от кого и где лежит (комната — для подсказки в журнале). */
 export const LETTERS: { to: string; who: string; from: string }[] = [
@@ -205,6 +209,16 @@ export const QUESTS: QuestDef[] = [
     hint: (s) => (lambCount(s) >= LAMB_IDS.length ? 'Вся отара дома. Загляни в кош к Умеду.' : 'Пять ягнят разбежались по Ашту. Найдёшь — просто тронь.'),
     after: 'Все пятеро в загоне. Даже Кудряш.',
     reward: '+1 сердце',
+  },
+  {
+    id: 'yard_address',
+    name: 'Двор без номера',
+    giver: 'rafik',
+    known: (s) => flag(s, YARD_ADDRESS_FLAG) > 0 || s.visited.includes('c_address_storehouse') || s.visited.includes('c_night_yard'),
+    done: (s) => finished(s, 'yard_address'),
+    hint: (s) => (flag(s, YARD_ADDRESS_FLAG) === 1 ? 'Табличка у тебя. Закрепи её у ворот Ночного двора.' : 'Сверь квитанцию фонарщиков и запись маляра на Складе табличек.'),
+    after: 'У двора снова есть адрес. Письма можно носить прямо к воротам.',
+    reward: `${YARD_ADDRESS_REWARD} монет`,
   },
 ];
 
