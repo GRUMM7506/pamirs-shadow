@@ -371,7 +371,8 @@ export class Current extends Entity {
     ty: number,
     tw: number,
     th: number,
-    readonly flow: number,
+    public flow: number,
+    readonly stopFlag: string | null = null,
   ) {
     super();
     this.x = tx * TILE;
@@ -380,11 +381,14 @@ export class Current extends Entity {
     this.h = th * TILE;
   }
   override update(p: Play): void {
+    if (this.stopFlag && p.save.flags[this.stopFlag]) this.flow = 0;
+    if (this.flow === 0) return;
     if (this.t % 3 === 0) {
       p.parts.spawn(this.x + p.rng.range(0, this.w), this.y + this.h - p.rng.range(2, 10), this.flow * 1.5, 0, 30, '#e0f8ff', 1, 0, PK.STREAK, 1);
     }
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if (this.flow === 0) return;
     // сама вода — тайлы; здесь только бегущие по ней штрихи
     for (let i = 0; i < this.w; i += 6) {
       const o = Math.round(((this.t * this.flow * 2 + i) % this.w) + this.w) % this.w;

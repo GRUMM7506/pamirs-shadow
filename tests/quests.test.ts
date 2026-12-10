@@ -37,8 +37,8 @@ function talk(s: SaveData, npc: string): string | null {
 const quest = (id: string) => questById(id)!;
 
 describe('поручения', () => {
-  it('двенадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
-    expect(QUESTS.length).toBe(12);
+  it('тринадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
+    expect(QUESTS.length).toBe(13);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     const s = newSave();
     for (const q of QUESTS) {
@@ -46,7 +46,7 @@ describe('поручения', () => {
       expect(questState(s, q), q.id).toBe('unknown');
       expect(q.hint(s).length, q.id).toBeGreaterThan(10);
     }
-    expect(questsDone(s)).toEqual([0, 12]);
+    expect(questsDone(s)).toEqual([0, 13]);
   });
 
   it('реплики: говорят только знакомые лица, id не повторяются, все буквы есть в шрифте', () => {

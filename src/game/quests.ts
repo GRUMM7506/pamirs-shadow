@@ -84,6 +84,16 @@ export interface QuestDef {
 
 export const QUESTS: QuestDef[] = [
   {
+    id: 'flood_record', name: 'Девятая строка', giver: 'sitora',
+    known: (s) => flag(s, 'q:flood_record') > 0 || item(s, 'flood_record'),
+    done: (s) => finished(s, 'flood_record'),
+    hint: (s) => item(s, 'flood_record')
+      ? 'Отнеси журнал Ситоре на Пирс. Она ждёт страницу с красной ниткой.'
+      : 'Освободи оба затвора в Кессонах и западной нише водосброса. Журнал лежит за решёткой на аварийной полке отстойника.',
+    after: 'Ситора вернула вычеркнутое имя в список спасённых. На Пирсе открыт стенд памяти.',
+    reward: '60 монет, стенд памяти на Пирсе',
+  },
+  {
     id: 'letters',
     name: 'Сумка Рафика',
     giver: 'rafik',
@@ -258,6 +268,39 @@ const letterTalk = (to: string, lines: Talk): QuestTalk => ({
 });
 
 export const QUEST_TALKS: Record<string, QuestTalk[]> = {
+  sitora: [
+    {
+      id: 'q_flood_return', when: 'item:flood_record & !quest:flood_record=done',
+      lines: [
+        ['sitora', 'Ты нашёл журнал. Дай посмотрю страницу с красной ниткой.'],
+        ['hero', 'В списке спасённых восемь человек. Девятая строка зачёркнута. Ситора, семь лет.'],
+        ['sitora', 'Я. Меня вынесли последней. Мать осталась у окна.'],
+        ['hero', 'Почему твоё имя вычеркнули?'],
+        ['sitora', 'Я сама попросила. Каждый раз, когда называли спасённых, мне казалось, что её оставили вместо меня. Потом перестала помнить, кого жду.'],
+        ['hero', 'Вернуть строку?'],
+        ['sitora', 'Верни. Ей было бы больно увидеть, что я всю жизнь вычёркиваю её дочь.'],
+        ['sitora', 'Помоги прикрепить страницу к стенду. Лампу положи рядом. Сама прочитаю.'],
+      ],
+      gift: { done: 'flood_record', coins: 60, flag: 'lake_names_restored' },
+    },
+    {
+      id: 'q_flood_after', when: 'quest:flood_record=done', repeat: true,
+      lines: [
+        ['sitora', 'Ситора, семь лет. Спасена. Мать — Меҳринисо. Теперь дочитываю до конца.'],
+        ['sitora', 'Свет вернул имя. А произнести его мне пришлось самой.'],
+      ],
+    },
+    {
+      id: 'q_flood_start', when: '!quest:flood_record=done', repeat: true,
+      lines: [
+        ['sitora', 'Я опять слышу стук в окно. Под водой ведь некому стучать.'],
+        ['hero', 'Это может быть затвор?'],
+        ['sitora', 'В Кессонах и западной нише водосброса стоят засовы. Сбей их, поток отпустит решётку аварийной полки.'],
+        ['sitora', 'Там остался журнал разлива. Принеси. Я не прошу никого искать на дне. Только бумагу.'],
+      ],
+      gift: { quest: 'flood_record' },
+    },
+  ],
   rafik: [
     {
       id: 'q_letters_done',
@@ -517,6 +560,7 @@ export function applyQuestGift(s: SaveData, g: Gift): void {
 
 /** Названия предметов, которые переходят из рук в руки. */
 export const ITEM_NAMES: Record<string, string> = {
+  flood_record: 'Журнал разлива',
   thermos: 'Термос чая',
   crystal: 'Кристалл',
   starmap: 'Звёздная карта',

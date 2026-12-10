@@ -13,6 +13,8 @@ import { FlagSpot, QuestItem } from './entities/quest';
 import { rafikRoom } from './lore';
 import { AddressPlate } from './entities/address';
 import { LakeEcho } from './entities/lake-echo';
+import { FloodRecord } from './entities/flood-record';
+import { FloodMachinery } from './entities/flood-machinery';
 
 export function spawnExtra(def: EntDef, p: Play): Entity | null {
   switch (def.type) {
@@ -37,6 +39,10 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return p.save.flags['qi:' + String(def.id)] ? null : new QuestItem(def.x, def.y, String(def.id));
     case 'addressPlate':
       return new AddressPlate(def.x, def.y, typeof def.number === 'number' ? def.number : null);
+    case 'floodRecord':
+      return new FloodRecord(def.x, def.y, def.display === true);
+    case 'floodMachinery':
+      return new FloodMachinery(def.x, def.y, String(def.flag));
     case 'lakeEcho':
       return new LakeEcho(def.x, def.y);
     case 'flagspot':

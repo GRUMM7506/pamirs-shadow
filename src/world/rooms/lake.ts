@@ -126,6 +126,8 @@ export const LAKE: RoomDef[] = [
       '#############....#############',
     ],
     ents: [
+      { type: 'npc', x: 8, y: 10, id: 'sitora' },
+      { type: 'floodRecord', x: 3, y: 10, display: true },
       { type: 'sign', x: 10, y: 10, text: 'Под пирсом — старый грот.' },
       { type: 'whisper', x: 1, y: 9, w: 2, h: 2, key: 'secret:a_trail:23,9' },
     ],
@@ -296,7 +298,10 @@ export const LAKE: RoomDef[] = [
       '############################################################',
     ],
     ents: [
-      { type: 'current', x: 10, y: 9, w: 45, h: 2, flow: 0.7 },
+      { type: 'lever', x: 15, y: 5, flag: 'lake_caisson_latch' },
+      { type: 'floodMachinery', x: 27, y: 8, flag: 'lake_caisson_latch' },
+      { type: 'hint', x: 12, y: 3, w: 8, h: 3, text: 'Затвор Кессонов. Удар по засову отпустит часть потока и решётку в отстойнике.' },
+      { type: 'current', x: 10, y: 9, w: 45, h: 2, flow: 0.7, stopFlag: 'lake_caisson_latch' },
       { type: 'current', x: 10, y: 11, w: 40, h: 2, flow: -0.8 },
       { type: 'bubbles', x: 27, y: 12, w: 3 },
       { type: 'hint', x: 11, y: 7, w: 8, h: 4, text: 'Выше течение несёт к дальнему устою, ниже — обратно. В нишах можно вдохнуть.', need: 'swim' },
@@ -335,7 +340,10 @@ export const LAKE: RoomDef[] = [
       '###~~~~#######################',
     ],
     ents: [
-      { type: 'current', x: 5, y: 7, w: 20, h: 4, flow: -3 },
+      { type: 'lever', x: 4, y: 5, flag: 'lake_spillway_latch' },
+      { type: 'floodMachinery', x: 10, y: 7, flag: 'lake_spillway_latch' },
+      { type: 'hint', x: 2, y: 2, w: 5, h: 5, text: 'Второй засов. Сбей его, чтобы уравнять давление на аварийной полке.' },
+      { type: 'current', x: 5, y: 7, w: 20, h: 4, flow: -3, stopFlag: 'lake_spillway_latch' },
       { type: 'current', x: 5, y: 12, w: 20, h: 3, flow: 3 },
       { type: 'bubbles', x: 25, y: 9, w: 3 },
       { type: 'bubbles', x: 3, y: 9, w: 3 },
@@ -378,7 +386,8 @@ export const LAKE: RoomDef[] = [
       { type: 'bubbles', x: 22, y: 10, w: 3 },
       { type: 'hint', x: 3, y: 8, w: 8, h: 4, text: 'Ищи пузырьки у ниш. Прежде чем нырнуть под перегородку, поднимись за воздухом.', need: 'swim' },
       { type: 'sign', x: 25, y: 6, text: 'Аварийная полка. Сюда выносили журнал, когда вода доходила до отметки на двери.' },
-      { type: 'coins', x: 27, y: 6, amount: 55 },
+      { type: 'gate', x: 26, y: 3, w: 1, h: 4, flag: 'all:lake_caisson_latch,lake_spillway_latch', style: 'bars' },
+      { type: 'floodRecord', x: 27, y: 6 },
     ],
   },
   {

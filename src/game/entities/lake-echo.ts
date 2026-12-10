@@ -21,7 +21,12 @@ export class LakeEcho extends Entity {
     const { cx, cy } = p.player;
     if (cx < this.x - 80 || cx > this.x + 45 || cy > this.y + 12) return;
     this.turned = true;
-    p.toastMsg('Смотрительница отворачивается. «Наше окно. Я ведь сама просила его заколотить».', '#b4dded');
+    p.toastMsg(
+      p.save.flags.lake_names_restored
+        ? 'Смотрительница смотрит на воду. «Меҳринисо. Теперь могу произнести. Спасибо за журнал».'
+        : 'Смотрительница отворачивается. «Наше окно. Я ведь сама просила его заколотить».',
+      '#b4dded',
+    );
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {

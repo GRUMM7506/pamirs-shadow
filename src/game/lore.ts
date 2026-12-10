@@ -76,6 +76,13 @@ registerCounter('six', 'шестеро стражей уснули', (s) => (six
 registerCounter('lambs', 'найдено ягнят', lambCount);
 
 export const NPCS: Record<string, NpcDef> = {
+  sitora: {
+    name: 'Ситора, смотрительница пристани',
+    color: '#99d7df', pitch: 0.95,
+    face: { skin: '#bc8b70', hair: '#79737c', hat: 'scarf', hatColor: '#85516b', cloth: '#474d69', old: true },
+    talks: [],
+    idle: ['Здесь раньше считали лодки. Теперь считаю, кто вернулся с воды.'],
+  },
   rafik: {
     name: 'Рафик',
     color: '#ff8a5a',
