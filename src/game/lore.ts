@@ -76,6 +76,12 @@ registerCounter('six', 'шестеро стражей уснули', (s) => (six
 registerCounter('lambs', 'найдено ягнят', lambCount);
 
 export const NPCS: Record<string, NpcDef> = {
+  gulchehra: {
+    name: 'Гулчехра', color: '#efd09e', pitch: 0.92,
+    face: { skin: '#c49779', hair: '#968690', hat: 'scarf', hatColor: '#9b526e', cloth: '#5b6864', old: true },
+    talks: [],
+    idle: ['Чёрточки на косяке мерили не годы, а летние дни.'],
+  },
   arzu: {
     name: 'Арзу', color: '#c7d391', pitch: 1.09,
     face: { skin: '#c88f6d', hair: '#28242a', hat: 'scarf', hatColor: '#80945c', cloth: '#62676d', cloth2: '#cfaa72' },

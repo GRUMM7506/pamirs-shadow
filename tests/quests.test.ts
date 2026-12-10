@@ -37,8 +37,8 @@ function talk(s: SaveData, npc: string): string | null {
 const quest = (id: string) => questById(id)!;
 
 describe('поручения', () => {
-  it('семнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
-    expect(QUESTS.length).toBe(17);
+  it('восемнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
+    expect(QUESTS.length).toBe(18);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     const s = newSave();
     for (const q of QUESTS) {
@@ -46,7 +46,7 @@ describe('поручения', () => {
       expect(questState(s, q), q.id).toBe('unknown');
       expect(q.hint(s).length, q.id).toBeGreaterThan(10);
     }
-    expect(questsDone(s)).toEqual([0, 17]);
+    expect(questsDone(s)).toEqual([0, 18]);
   });
 
   it('реплики: говорят только знакомые лица, id не повторяются, все буквы есть в шрифте', () => {
@@ -75,6 +75,23 @@ describe('поручения', () => {
     for (const d of Object.values(NPCS)) for (const t of d.talks) expect(ids.has(t.id), t.id).toBe(false);
   });
 
+  it('Затопленный дом: воздушная ниша, створка, отметки и оттиск', () => {
+    const s = newSave();
+    const q = quest('flooded_home');
+    s.flags['q:flooded_home'] = 1;
+    expect(q.progress?.(s)).toEqual([0, 3]);
+    expect(q.hint(s)).toContain('воздушной нише');
+    s.flags.l_home_kitchen_seen = 1;
+    expect(q.hint(s)).toContain('скобу');
+    s.flags.l_home_raft_raised = 1;
+    expect(q.hint(s)).toContain('сухой полке');
+    s.flags.l_home_rubbing = 1;
+    expect(q.progress?.(s)).toEqual([3, 3]);
+    expect(q.hint(s)).toContain('Гулчехре');
+    expect(questState(s, q)).toBe('active');
+    s.flags['q:flooded_home'] = 2;
+    expect(questState(s, q)).toBe('done');
+  });
   it('Пятый рейтинг: журнал ведёт к турникету, рычагу, колесу и обратно', () => {
     const s = newSave();
     const q = quest('rafik_rating');

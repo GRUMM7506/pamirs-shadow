@@ -14,6 +14,7 @@ import { rafikRoom } from './lore';
 import { AddressPlate } from './entities/address';
 import { MillBrake, MillCargo, MillDrive, MillScenery } from './entities/mill';
 import { SogdDaylight, SogdRail } from './entities/sogd-shutters';
+import { FloodedHome, HomeRaft } from './entities/flooded-home';
 import { RafikRating } from './entities/rafik-rating';
 import { TugaiSurvey } from './entities/tugai-survey';
 import { MarketMeasure } from './entities/market-measure';
@@ -63,6 +64,10 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'millCargo': return new MillCargo(def.x, def.y, def.display === true);
     case 'millScenery': return new MillScenery(p.def.id);
     case 'millDrive': return new MillDrive(def.x, def.y);
+    case 'floodedHome':
+      return def.part === 'gulchehra' || def.part === 'kitchen' || def.part === 'pin' || def.part === 'rubbing'
+        ? new FloodedHome(def.x, def.y, def.part) : null;
+    case 'homeRaft': return new HomeRaft(p, def.x, def.y);
     case 'rafikRating':
       return def.part === 'phone' || def.part === 'receipt' || def.part === 'wheel' || def.part === 'route'
         ? new RafikRating(def.x, def.y, def.part, p) : null;

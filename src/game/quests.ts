@@ -5,6 +5,7 @@
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
 import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
+import { HOME as H, HOME_REWARD } from '../world/flooded-home';
 import { RATING as R, RATING_REWARD } from '../world/rafik-rating';
 import { SURVEY as Q, SURVEY_REWARD } from '../world/tugai-survey';
 import { SOGD_SHUTTERS } from '../world/sogd-shutters';
@@ -87,6 +88,20 @@ export interface QuestDef {
 }
 
 export const QUESTS: QuestDef[] = [
+  {
+    id: 'flooded_home', name: 'Затопленный дом', giver: 'gulchehra',
+    known: (s) => flag(s, H.quest) > 0,
+    done: (s) => finished(s, 'flooded_home'),
+    progress: (s) => [flag(s, H.kitchen) + flag(s, H.raised) + flag(s, H.rubbing), 3],
+    hint: (s) => {
+      if (flag(s, H.rubbing)) return 'Верни оттиск Гулчехре на площадку у звонка. Косяк остаётся на месте.';
+      if (flag(s, H.raised)) return 'Всплыви у створки. Выпрыгни на неё, затем поднимись к отметкам на сухой полке.';
+      if (flag(s, H.kitchen)) return 'Слева от кухни нырни под лестницу и отпусти скобу, которая удерживает створку.';
+      return 'Вход слева от площадки со звонком. В кухне всплыви в воздушной нише и осмотри полку.';
+    },
+    after: 'Оттиск у Гулчехры, косяк остался под водой. На новой доске уже есть отметка внучки.',
+    reward: HOME_REWARD + ' монет и новая доска у воды',
+  },
   {
     id: 'rafik_rating', name: 'Пятый рейтинг', giver: 'rafik',
     known: (s) => flag(s, R.quest) > 0,

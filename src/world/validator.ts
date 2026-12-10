@@ -1,3 +1,4 @@
+import { HOME as H, HOME_RAFT_W, HOME_RAFT_Y } from './flooded-home';
 import { RATING as R, WHEEL_END_TILE } from './rafik-rating';
 import { SURVEY as Q } from './tugai-survey';
 import { MEASURE as M } from './market-measure';
@@ -271,7 +272,7 @@ interface VRoom {
   ents: EntDef[];
   gates: GateInfo[];
   /** Доп. опоры (вывески, платформы): ключи "x,y". */
-  extraSupport: Set<string>;
+  extraSupport: Map<string, Key | null>;
   anchors: { x: number; y: number; requires?: Key }[];
   /** Есть ли в комнате ломкие стены. */
   breaks: boolean;
@@ -294,7 +295,7 @@ function sealSpot(e: EntDef): { x: number; y: number } {
 function buildVRoom(def: RoomDef): VRoom {
   const pr = parseRoom(def);
   const gates: GateInfo[] = [];
-  const extraSupport = new Set<string>();
+  const extraSupport = new Map<string, Key | null>();
   const anchors: VRoom['anchors'] = [];
   for (const e of pr.ents) {
     if (e.type === 'gate') {
@@ -310,8 +311,10 @@ function buildVRoom(def: RoomDef): VRoom {
     if (e.type === 'seal') gates.push({ x: e.x, y: e.y, h: Number(e.h ?? 2), w: Number(e.w ?? 1), need: [sealKey(def.id, e)] });
     if (e.type === 'neon' || e.type === 'platform') {
       const w = Number(e.w ?? 3);
-      for (let i = 0; i < w; i++) extraSupport.add(`${e.x + i},${e.y}`);
+      for (let i = 0; i < w; i++) extraSupport.set(`${e.x + i},${e.y}`, null);
     }
+    if (e.type === 'homeRaft')
+      for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${HOME_RAFT_Y}`, 'flag:' + H.raised);
     if (e.type === 'anchor' || e.type === 'rescueAnchor') anchors.push({ x: e.x, y: e.y });
     if (e.type === 'reliefReturnAnchor') anchors.push({ x: e.x, y: e.y, requires: 'flag:pamir_relief_done' });
   }
@@ -516,6 +519,12 @@ export function validateWorld(
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_done', need: 'flag:l_guide_bell' });
       }
       if (e.type === 'lakeGuide' && e.part === 'bell') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_bell', need: 'flag:l_guide_line' });
+      if (e.type === 'floodedHome') {
+        if (e.part === 'gulchehra') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.quest, need: 'ab:swim' });
+        if (e.part === 'kitchen') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.kitchen, need: 'flag:' + H.quest });
+        if (e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.raised, need: 'flag:' + H.kitchen });
+        if (e.part === 'rubbing') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.rubbing, need: 'flag:' + H.raised });
+      }
       if (e.type === 'rafikRating') {
         if (e.part === 'phone') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + R.quest });
         if (e.part === 'receipt') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + R.report, need: 'flag:' + R.quest });
@@ -787,11 +796,15 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const cy = y < 0 ? 0 : y >= r.h ? r.h - 1 : y;
     return grids[ri]![cy * r.w + cx]!;
   };
+  const extra = (ri: number, x: number, y: number): boolean => {
+    const key = vrooms[ri]!.extraSupport.get(`${x},${y}`);
+    return key === null || (key !== undefined && keys.has(key));
+  };
   const support = (ri: number, x: number, y: number): boolean => {
     const c = cellAt(ri, x, y);
     if (c === 1 || c === 4) return true;
     if (y >= vrooms[ri]!.h) return false;
-    return vrooms[ri]!.extraSupport.has(`${x},${y}`);
+    return extra(ri, x, y);
   };
   const free = (ri: number, x: number, y: number, swim: boolean): boolean => {
     const c = cellAt(ri, x, y);
@@ -1031,7 +1044,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     // вылез из ямы — игра ставит на край у проёма (world/ledge.ts); сторона — куда смотрит герой, то есть любая
     if (dir === 'u') {
       const room = vrooms[ni]!;
-      const perch = (x: number, y: number): boolean => room.extraSupport.has(`${x},${y}`);
+      const perch = (x: number, y: number): boolean => extra(ni, x, y);
       // ломкая стена у проёма бывает целой (тогда она скала, как в игре) и уже разбитой: считаем оба случая
       const cases = room.breaks ? [true, false] : [false];
       let found = false;
