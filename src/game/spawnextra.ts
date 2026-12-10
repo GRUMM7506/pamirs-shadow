@@ -20,6 +20,7 @@ import { SealTrial, WatchRelief } from './entities/hisor-seal';
 import { FinaleKeeper } from './entities/finale-keeper';
 import { isPriceEnding, priceEndingPending } from './price-ending';
 import { DispatchBoard, DispatchPad, DispatchSprint } from './entities/dispatch';
+import { RiverBrake, RiverSignal } from './entities/riverbank';
 import { EchoDial } from './entities/echo-dial';
 import { SongEcho } from './entities/song-echo';
 import { LakeEcho } from './entities/lake-echo';
@@ -72,6 +73,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return def.part === 'start' || def.part === 'switch' || def.part === 'end' ? new DispatchBoard(def.x, def.y, def.part) : null;
     case 'dispatchPad': return new DispatchPad(def.x, def.y);
     case 'dispatchSprint': return new DispatchSprint(def.x, def.y);
+    case 'riverBrake': return new RiverBrake(def.x, def.y);
+    case 'riverSignal': return def.part === 'gauge' || def.part === 'beacon' ? new RiverSignal(def.x, def.y, def.part) : null;
     case 'echoDial': return new EchoDial(def.x, def.y);
     case 'songEcho': return new SongEcho(def.x, def.y);
     case 'lakeEcho':

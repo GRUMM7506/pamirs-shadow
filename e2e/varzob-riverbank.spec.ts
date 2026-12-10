@@ -1,0 +1,141 @@
+import { expect, test } from '@playwright/test';
+import type { DevApi } from '../src/dev';
+import type { Loop } from '../src/engine/loop';
+
+interface GameWindow { __dev: DevApi; __loop: Loop }
+
+test('Варзоб перед Девом: отскок закрывает заслонку, мерка открывает мост', async ({ page }) => {
+  await page.goto('/?room=v_gorge&ab=dash,pogo&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const result = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    const p = d.play()!;
+    const step = (keys: string, n = 1) => d.drive([[keys, n]]);
+    const enter = (keys: string, room: string) => {
+      for (let i = 0; i < 280 && p.def.id !== room; i++) step(keys);
+      if (p.def.id !== room) throw new Error(room + ': ' + JSON.stringify(d.state()));
+    };
+    d.tp('v_cliff', 24, 12);
+    step('up');
+    const early = !!p.save.flags.v_river_crossing;
+    const denied = p.toast?.text;
+    d.tp('v_gorge', 27, 14);
+    const hp = p.hp;
+    step('attack');
+    step('', 24);
+    const wrong = !!p.save.flags.v_river_sluice;
+    step('jump', 21);
+    step('down+attack');
+    step('', 33);
+    const sluice = p.save.flags.v_river_sluice;
+    const safe = p.hp === hp;
+    enter('right', 'v_camp');
+    d.tp('v_falls', 15, 14);
+    step('', 5);
+    const flow = p.ents.find((e) => 'flow' in e) as { flow: number } | undefined;
+    if (!flow) throw new Error('В комнате нет течения');
+    d.tp('v_cliff', 24, 12);
+    step('up');
+    const gauge = p.toast?.text;
+    const crossing = p.save.flags.v_river_crossing;
+    d.tp('v_ledge', 12, 14);
+    const gateOpen = !p.map.solidRect(16, 10 * 16, 8, 8);
+    if (!sluice || !crossing || !gateOpen) throw new Error(JSON.stringify({ sluice, crossing, gateOpen, gauge }));
+    step('', 78);
+    step('jump+left', 14);
+    step('left+dash');
+    enter('left', 'v_bridge');
+    return { early, denied, wrong, sluice, safe, flow: flow.flow, gauge, crossing, gateOpen, room: p.def.id };
+  });
+  expect(result).toMatchObject({
+    early: false, denied: expect.stringContaining('Вода закрывает'), wrong: false, sluice: 1, safe: true,
+    flow: 0, gauge: expect.stringContaining('Нижняя метка'), crossing: 1, gateOpen: true, room: 'v_bridge',
+  });
+});
+
+test('Варзоб после Дева: цепкие руки, верхний фонарь, короткий спуск и загрузка', async ({ page }) => {
+  await page.goto('/?room=v_spring&ab=dash,pogo,wall&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const result = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    const p = d.play()!;
+    const step = (keys: string, n = 1) => d.drive([[keys, n]]);
+    const until = (keys: string, done: () => boolean, label: string) => {
+      for (let i = 0; i < 300 && !done(); i++) step(keys);
+      if (!done()) throw new Error(label + ': ' + JSON.stringify(d.state()));
+    };
+    const at = (x: number) => {
+      const dir = p.player.x < x ? 'right' : 'left';
+      until(dir, () => dir === 'right' ? p.player.x >= x : p.player.x <= x, 'x=' + x);
+      step('', 7);
+    };
+    const climb = (room: string, next: () => boolean) => {
+      for (let i = 0; i < 9 && p.def.id === room && !next(); i++) {
+        step('right+jump', 17);
+        step('right', 3);
+      }
+    };
+    d.tp('v_pass', 6, 11);
+    const closed = p.map.solidRect(2 * 16, 9 * 16, 8, 8);
+    d.tp('v_spring', 14, 9);
+    climb('v_spring', () => false);
+    const channel = p.def.id;
+    until('right', () => p.def.id === 'v_upper_beacon', 'фонарь');
+    at(273);
+    climb('v_upper_beacon', () => p.player.x >= 336);
+    at(365);
+    step('up');
+    const lit = p.save.flags.v_upper_lantern;
+    if (!lit) throw new Error('Фонарь не зажжён: ' + JSON.stringify(d.state()));
+    for (let i = 0; i < 4 && p.def.id === 'v_upper_beacon'; i++) {
+      at(240);
+      step('', 22);
+      step('down+jump');
+      step('', 38);
+    }
+    until('', () => p.def.id === 'v_top', 'короткий спуск');
+    d.tp('v_pass', 6, 11);
+    const open = !p.map.solidRect(2 * 16, 9 * 16, 8, 8);
+    localStorage.setItem('pamir_shadow_last', '0');
+    return { closed, channel, lit, open };
+  });
+  expect(result).toEqual({ closed: true, channel: 'v_upper_channel', lit: 1, open: true });
+  await page.goto('/?hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const persisted = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
+    const p = d.play()!;
+    d.tp('v_pass', 5, 11);
+    d.drive([['left', 68]]);
+    return { lit: p.save.flags.v_upper_lantern, room: p.def.id };
+  });
+  expect(persisted).toEqual({ lit: 1, room: 'l_shore' });
+});
+
+test('Старый слот с побеждённым Девом и плаванием не закрывается на обратном пути', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+      version: 3, room: 'v_camp', abilities: ['dash', 'pogo', 'wall', 'swim'],
+      coins: 62, flags: { 'boss:dev': 1 }, bosses: ['dev'],
+    }));
+    localStorage.setItem('pamir_shadow_last', '0');
+  });
+  await page.goto('/?hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const state = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
+    const p = d.play()!;
+    d.tp('v_ledge', 12, 14);
+    const bridge = !p.map.solidRect(16, 10 * 16, 8, 8);
+    d.tp('v_pass', 5, 11);
+    const lake = !p.map.solidRect(32, 9 * 16, 8, 8);
+    return { bridge, lake, coins: p.save.coins, solved: !!p.save.flags.v_upper_lantern };
+  });
+  expect(state).toEqual({ bridge: true, lake: true, coins: 62, solved: false });
+});

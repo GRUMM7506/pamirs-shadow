@@ -504,6 +504,9 @@ export function validateWorld(
       if (e.type === 'dispatchSprint') keyItems.push({ room: ri, x: e.x + 12, y: e.y, key: 'flag:c_dispatch_signal', need: 'flag:c_dispatch_dash' });
       if (e.type === 'dispatchBoard' && e.part === 'switch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_called', need: 'flag:c_dispatch_signal' });
       if (e.type === 'dispatchBoard' && e.part === 'end') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_done', need: 'flag:c_dispatch_called' });
+      if (e.type === 'riverBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:v_river_sluice', need: 'ab:pogo' });
+      if (e.type === 'riverSignal' && e.part === 'gauge') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:v_river_crossing', need: 'flag:v_river_sluice' });
+      if (e.type === 'riverSignal' && e.part === 'beacon') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:v_upper_lantern', need: 'ab:wall' });
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
       if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map((f) => 'flag:' + f) : [], lit: false });

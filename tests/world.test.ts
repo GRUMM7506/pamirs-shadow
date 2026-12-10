@@ -82,6 +82,12 @@ describe('Мир', () => {
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
   });
+  it('Варзоб: отскок открывает подход к Деву, цепкие руки открывают дорогу к озеру', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
+    const route = ['ab:pogo', 'flag:v_river_sluice', 'flag:v_river_crossing', 'flag:boss:dev', 'ab:wall', 'flag:v_upper_lantern', 'ab:swim'];
+    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));

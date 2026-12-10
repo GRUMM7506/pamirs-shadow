@@ -76,7 +76,7 @@ export function packSize(p: GamePack): number {
 /** Типы сущностей, которые умеет ставить игра (`game/spawn.ts`, `game/spawnextra.ts`). */
 export const ENT_TYPES = new Set([
   'start', 'save', 'coins', 'heart', 'vessel', 'shrine', 'anchor', 'crystal', 'sign', 'enemy', 'neon', 'gate', 'lamp', 'lever', 'current', 'rocks', 'platform',
-  'addressPlate', 'lakeEcho', 'floodRecord', 'floodMachinery', 'millBrake', 'millCargo', 'millDrive', 'millScenery', 'songEcho', 'sogdMemory', 'echoDial', 'rescueAnchor', 'reliefReturnAnchor', 'rescueWinch', 'rescueShelter', 'sealTrial', 'watchRelief', 'finaleKeeper', 'dispatchBoard', 'dispatchPad', 'dispatchSprint',
+  'addressPlate', 'lakeEcho', 'floodRecord', 'floodMachinery', 'millBrake', 'millCargo', 'millDrive', 'millScenery', 'songEcho', 'sogdMemory', 'echoDial', 'rescueAnchor', 'reliefReturnAnchor', 'rescueWinch', 'rescueShelter', 'sealTrial', 'watchRelief', 'finaleKeeper', 'dispatchBoard', 'dispatchPad', 'dispatchSprint', 'riverBrake', 'riverSignal',
   'spring', 'bubbles', 'seal', 'whisper', 'secret', 'hint', 'lightbolt', 'shade', 'boss', 'npc', 'fresco', 'merchant', 'sheep', 'lamb', 'qitem', 'flagspot', 'pen',
 ]);
 /** Самая большая комната — столько клеток карты в ширину и высоту. */
