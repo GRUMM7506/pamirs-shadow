@@ -56,6 +56,16 @@ describe('Мир', () => {
     expect(echo).toBeGreaterThan(double);
     expect(at('flag:boss:dark')).toBeGreaterThan(echo);
   });
+  it('страховка и подъём дозорного предшествуют выходу на Пик', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
+    const hook = at('ab:hook');
+    const rope = at('flag:pamir_rope_set');
+    const rescue = at('flag:pamir_relief_done');
+    expect(hook).toBeGreaterThanOrEqual(0);
+    expect(rope).toBeGreaterThan(hook);
+    expect(rescue).toBeGreaterThan(rope);
+    expect(at('flag:boss:leopard')).toBeGreaterThan(rescue);
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));

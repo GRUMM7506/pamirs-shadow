@@ -219,11 +219,14 @@ describe('поручения', () => {
     expect(talk(s, 'alpinist')).toBe('q_flags_done');
   });
 
-  it('край света — настоящий тайник на востоке Памира', () => {
+  it('край света — настоящий тайник на востоке верхней тропы Памира', () => {
     const sec = ents.find((e) => e.type === 'secret' && `secret:${e.room}:${e.x},${e.y}` === EDGE_KEY);
     expect(sec).toBeDefined();
-    const east = Math.max(...allRooms().filter((r) => r.zone === 'pamir').map((r) => r.x + r.w - 1));
-    expect(allRooms().find((r) => r.id === sec!.room)!.x).toBe(east);
+    const edge = allRooms().find((r) => r.id === sec!.room)!;
+    expect(edge.id).toBe('p_wind');
+    // Севернее верхней тропы могут быть служебные карнизы, к тайнику они не относятся.
+    const trail = allRooms().filter((r) => r.zone === 'pamir' && r.y <= edge.y && edge.y < r.y + r.h);
+    expect(edge.x + edge.w - 1).toBe(Math.max(...trail.map((r) => r.x + r.w - 1)));
     const s = newSave();
     s.flags['talk:z1'] = 1;
     expect(talk(s, 'bolo')).toBe('q_edge');

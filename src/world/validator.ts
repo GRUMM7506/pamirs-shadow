@@ -268,7 +268,7 @@ interface VRoom {
   gates: GateInfo[];
   /** Доп. опоры (вывески, платформы): ключи "x,y". */
   extraSupport: Set<string>;
-  anchors: { x: number; y: number }[];
+  anchors: { x: number; y: number; requires?: Key }[];
   /** Есть ли в комнате ломкие стены. */
   breaks: boolean;
 }
@@ -291,7 +291,7 @@ function buildVRoom(def: RoomDef): VRoom {
   const pr = parseRoom(def);
   const gates: GateInfo[] = [];
   const extraSupport = new Set<string>();
-  const anchors: { x: number; y: number }[] = [];
+  const anchors: VRoom['anchors'] = [];
   for (const e of pr.ents) {
     if (e.type === 'gate') {
       const flag = String(e.flag ?? '');
@@ -308,7 +308,8 @@ function buildVRoom(def: RoomDef): VRoom {
       const w = Number(e.w ?? 3);
       for (let i = 0; i < w; i++) extraSupport.add(`${e.x + i},${e.y}`);
     }
-    if (e.type === 'anchor') anchors.push({ x: e.x, y: e.y });
+    if (e.type === 'anchor' || e.type === 'rescueAnchor') anchors.push({ x: e.x, y: e.y });
+    if (e.type === 'reliefReturnAnchor') anchors.push({ x: e.x, y: e.y, requires: 'flag:pamir_relief_done' });
   }
   return { def, w: pr.map.w, h: pr.map.h, tiles: pr.map.data, ents: pr.ents, gates, extraSupport, anchors, breaks: pr.map.data.includes(T.BREAK) };
 }
@@ -495,6 +496,8 @@ export function validateWorld(
       if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
+      if (e.type === 'rescueAnchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_rope_set', need: 'ab:hook' });
+      if (e.type === 'rescueWinch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_relief_done', need: 'flag:pamir_rope_set' });
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
       if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map((f) => 'flag:' + f) : [], lit: false });
@@ -928,6 +931,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       // крюк в полёте
       if (ab.has('hook')) {
         for (const a of r.anchors) {
+          if (a.requires && !keys.has(a.requires)) continue;
           if (Math.hypot(a.x * TILE + 8 - pcx, a.y * TILE + 8 - pcy) < MOVE.grappleRange - 8 && los(ri, pcx, pcy, a.x * TILE + 8, a.y * TILE + 8)) {
             g.edge(from, g.node(ri, 'a', a.x, a.y));
           }
@@ -1036,6 +1040,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         const room = vrooms[ri]!;
         for (const t of tpl.pop) play(n, ri, r.x, r.y + 1, t);
         for (const a of room.anchors) {
+          if (a.requires && !keys.has(a.requires)) continue;
           if (a.x === r.x && a.y === r.y) continue;
           if (Math.hypot(a.x - r.x, a.y - r.y) * TILE < MOVE.grappleRange && los(ri, r.x * TILE + 8, r.y * TILE + 8, a.x * TILE + 8, a.y * TILE + 8)) g.edge(n, g.node(ri, 'a', a.x, a.y));
         }
