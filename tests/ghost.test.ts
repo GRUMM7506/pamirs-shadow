@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { GHOST_STEP, GhostTrail } from '../src/game/ghost';
 import { Rng } from '../src/engine/rng';
 
@@ -58,6 +58,36 @@ describe('призрак рекорда', () => {
     g.record(800, 'z', 2, 2, 'idle', 1); // пропуск вперёд — дополняем последним отсчётом
     expect(g.n).toBe(800 / GHOST_STEP + 1);
     expect(g.at(700)!.room).toBe('z');
+  });
+
+  it('повторная запись старого длинного слота не кодирует готовые блоки', () => {
+    // Тот же v1, в том числе старые записи: d содержит 4 символа на отсчёт.
+    const g = walk(42_000);
+    const saved = g.serialize();
+    expect(JSON.parse(saved).v).toBe(1);
+    expect(JSON.parse(saved).d).toHaveLength(g.n * 4);
+    const loaded = GhostTrail.parse(saved)!;
+    const encode = vi.spyOn(globalThis, 'btoa');
+    try {
+      expect(loaded.serialize()).toBe(saved);
+      expect(encode).toHaveBeenCalledTimes(1);
+      expect(encode.mock.calls[0]![0].length).toBe(3 * (g.n % 1024));
+    } finally {
+      encode.mockRestore();
+    }
+  });
+
+  it('перемотка и продолжение пересобирают только изменённые блоки', () => {
+    const g = GhostTrail.parse(walk(42_000).serialize())!;
+    const at = 2500 * GHOST_STEP;
+    const prefix = g.at(at - GHOST_STEP);
+    g.record(at, 'rewound', 160, 172, 'idle', -1);
+    g.record(4300 * GHOST_STEP, 'next', 69, 80, 'jump', 1);
+    const restored = GhostTrail.parse(g.serialize())!;
+    expect(restored.at(at - GHOST_STEP)).toEqual(prefix);
+    expect(restored.at(at)).toEqual({ room: 'rewound', x: 160, y: 172, anim: 'idle', flip: true });
+    expect(restored.at(3500 * GHOST_STEP)).toEqual(restored.at(at));
+    expect(restored.at(4300 * GHOST_STEP)?.room).toBe('next');
   });
 
   it('битые данные не роняют игру', () => {
