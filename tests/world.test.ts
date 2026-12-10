@@ -66,6 +66,16 @@ describe('Мир', () => {
     expect(rescue).toBeGreaterThan(rope);
     expect(at('flag:boss:leopard')).toBeGreaterThan(rescue);
   });
+  it('пробный затвор и смена Сафара предшествуют финальному бою', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
+    const light = at('ab:light');
+    const trial = at('flag:hisor_trace_read');
+    const watch = at('flag:hisor_watch_kept');
+    expect(light).toBeGreaterThanOrEqual(0);
+    expect(trial).toBeGreaterThan(light);
+    expect(watch).toBeGreaterThan(trial);
+    expect(at('flag:boss:shadow')).toBeGreaterThan(watch);
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));

@@ -16,6 +16,7 @@ import { MillBrake, MillCargo, MillDrive, MillScenery } from './entities/mill';
 import { SogdMemory } from './entities/sogd-memory';
 import { Anchor } from './entities/items';
 import { RescueAnchor, RescueShelter, RescueWinch } from './entities/pamir-relief';
+import { SealTrial, WatchRelief } from './entities/hisor-seal';
 import { EchoDial } from './entities/echo-dial';
 import { SongEcho } from './entities/song-echo';
 import { LakeEcho } from './entities/lake-echo';
@@ -60,6 +61,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'rescueAnchor': return new RescueAnchor(def.x, def.y);
     case 'rescueWinch': return new RescueWinch(def.x, def.y);
     case 'rescueShelter': return new RescueShelter(def.x, def.y);
+    case 'sealTrial': return new SealTrial(def.x, def.y);
+    case 'watchRelief': return new WatchRelief(def.x, def.y);
     case 'echoDial': return new EchoDial(def.x, def.y);
     case 'songEcho': return new SongEcho(def.x, def.y);
     case 'lakeEcho':

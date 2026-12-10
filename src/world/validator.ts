@@ -498,6 +498,8 @@ export function validateWorld(
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
       if (e.type === 'rescueAnchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_rope_set', need: 'ab:hook' });
       if (e.type === 'rescueWinch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_relief_done', need: 'flag:pamir_rope_set' });
+      if (e.type === 'sealTrial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_trace_read', need: 'ab:light' });
+      if (e.type === 'watchRelief') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_watch_kept', need: 'flag:hisor_trace_read' });
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
       if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map((f) => 'flag:' + f) : [], lit: false });

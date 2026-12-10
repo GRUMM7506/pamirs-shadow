@@ -1,0 +1,111 @@
+import { expect, test } from '@playwright/test';
+import type { DevApi } from '../src/dev';
+import type { Loop } from '../src/engine/loop';
+
+interface GameWindow { __dev: DevApi; __loop: Loop }
+
+test('Хисор: пробная щель, узкий луч, смена Сафара и дорога к финальной арене', async ({ page }) => {
+  await page.goto('/?room=h_gate&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const route = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    const p = d.play()!;
+    const step = (keys: string, n = 1) => d.drive([[keys, n]]);
+    const until = (keys: string, cond: () => boolean, label: string) => {
+      for (let i = 0; i < 280 && !cond(); i++) step(keys);
+      if (!cond()) throw new Error(label + ': ' + JSON.stringify(d.state()));
+    };
+    const enter = (keys: string, room: string) => until(keys, () => p.def.id === room, room);
+    const at = (x: number) => {
+      const dir = p.player.x < x ? 'right' : 'left';
+      until(dir, () => dir === 'right' ? p.player.x >= x : p.player.x <= x, 'x=' + x);
+      step('', 8);
+    };
+    const seen = (name: string) => !!p.save.flags['hisor_' + name];
+    d.tp('h_gate', 14, 14);
+    for (let n = 0; n < 7 && p.def.id === 'h_gate'; n++) { step('jump', 43); step('', 6); }
+    const upstairs = p.def.id;
+    at(320);
+    const hp = p.hp;
+    step('light', 65);
+    const beforeTrial = seen('trace_read');
+    step('up');
+    const trial = p.toast?.text;
+    step('light', 85);
+    const duringHeld = seen('trace_read');
+    const pressure = seen('pressure_seen');
+    step('', 4);
+    step('light', 55);
+    const controlled = seen('trace_read');
+    const name = p.toast?.text;
+    enter('left', 'h_watch_change');
+    at(303);
+    step('up');
+    const decision = p.toast?.text;
+    step('', 35);
+    const early = seen('watch_kept');
+    step('', 57);
+    at(229);
+    step('down+jump');
+    enter('', 'h_wall');
+    const open = seen('watch_kept');
+    const safe = p.hp === hp;
+    localStorage.setItem('pamir_shadow_last', '0');
+    return { upstairs, beforeTrial, trial, duringHeld, pressure, controlled, name, decision, early, open, safe, ending: p.save.ending };
+  });
+  expect(route).toMatchObject({
+    upstairs: 'h_seal_test', beforeTrial: false, trial: expect.stringContaining('хлынули голоса'),
+    duringHeld: false, pressure: true, controlled: true, name: expect.stringContaining('Хуршеда'),
+    decision: expect.stringContaining('Теперь сам подержу'), early: false, open: true, safe: true, ending: null,
+  });
+
+  await page.goto('/?hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const loaded = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
+    const p = d.play()!;
+    d.tp('h_dungeon', 26, 14);
+    d.drive([['right', 35]]);
+    return { room: p.def.id, pressure: p.save.flags.hisor_pressure_seen, kept: p.save.flags.hisor_watch_kept, ending: p.save.ending };
+  });
+  expect(loaded).toEqual({ room: 'h_throne', pressure: 1, kept: 1, ending: null });
+});
+
+test('Без опыта с пробным затвором Сафар не оставляет пост открытым', async ({ page }) => {
+  await page.goto('/?room=h_watch_change&ab=light&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const state = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    d.tp('h_watch_change', 19, 14);
+    d.drive([['up', 1], ['', 100]]);
+    const p = d.play()!;
+    return { closed: p.map.solidRect(14 * 16, 15 * 16, 8, 8), line: p.toast?.text, kept: !!p.save.flags.hisor_watch_kept };
+  });
+  expect(state).toEqual({ closed: true, line: expect.stringContaining('Сначала посмотри'), kept: false });
+});
+
+test('Старый пройденный слот сохраняет финал и доступ к Тронному залу', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+      version: 3, room: 'h_gate', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'],
+      coins: 84, flags: { 'boss:shadow': 1, h_hatch: 1 }, bosses: ['shadow'], ending: 'true',
+    }));
+    localStorage.setItem('pamir_shadow_last', '0');
+  });
+  await page.goto('/?hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const state = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
+    const p = d.play()!;
+    d.tp('h_dungeon', 26, 14);
+    d.drive([['right', 35]]);
+    return { room: p.def.id, ending: p.save.ending, coins: p.save.coins, kept: !!p.save.flags.hisor_watch_kept };
+  });
+  expect(state).toEqual({ room: 'h_throne', ending: 'true', coins: 84, kept: false });
+});
