@@ -13,6 +13,7 @@ import { FlagSpot, QuestItem } from './entities/quest';
 import { rafikRoom } from './lore';
 import { AddressPlate } from './entities/address';
 import { MillBrake, MillCargo, MillDrive, MillScenery } from './entities/mill';
+import { SogdDaylight, SogdRail } from './entities/sogd-shutters';
 import { SogdMemory } from './entities/sogd-memory';
 import { Anchor } from './entities/items';
 import { RescueAnchor, RescueShelter, RescueWinch } from './entities/pamir-relief';
@@ -59,6 +60,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'millCargo': return new MillCargo(def.x, def.y, def.display === true);
     case 'millScenery': return new MillScenery(p.def.id);
     case 'millDrive': return new MillDrive(def.x, def.y);
+    case 'sogdRail': return new SogdRail(def.x, def.y);
+    case 'sogdDaylight': return new SogdDaylight(def.x, def.y);
     case 'sogdMemory':
       if (def.panel === 'edict' || def.panel === 'cloth' || def.panel === 'names') return new SogdMemory(p, def.x, def.y, def.panel);
       return null;

@@ -94,6 +94,12 @@ describe('Мир', () => {
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
   });
+  it('руины: чароғ, жила и противовес предшествуют Бронзовому стражу и свидетельствам', () => {
+    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
+    const route = ['ab:light', 'flag:r_sogd_rail', 'flag:r_sogd_shutters', 'flag:boss:bronze', 'flag:sogd_public:open'];
+    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
+  });
   it('мельничный стопор находится после освоения отскока', () => {
     const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
     const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));
