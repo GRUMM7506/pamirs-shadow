@@ -97,10 +97,21 @@ describe('перенос: код', () => {
       Object.assign(raw.slots[0]!, over);
       return encodeBundle(raw as unknown as Bundle, false);
     };
-    for (const over of [{ room: 'no_such_room' }, { coins: 'много' }, { time: -5 }, { visited: [1, 2] }, { flags: { a: 'x' } }, { maxHp: null }]) {
+    for (const over of [
+      { room: 'no_such_room' }, { coins: 'много' }, { time: -5 }, { visited: [1, 2] }, { flags: { a: 'x' } }, { maxHp: null },
+      { dropped: { room: 'c_roof', x: Number.NaN, y: 10, amount: 5 } },
+      { dropped: { room: 'c_roof', x: 10, y: Number.POSITIVE_INFINITY, amount: 5 } },
+      { dropped: { room: 'no_such_room', x: 10, y: 10, amount: 5 } },
+      { dropped: { room: 'c_roof', x: 10, y: 10, amount: 0 } },
+      { dropped: { room: 'c_roof', x: 10, y: 10, amount: 1.5 } },
+      { dropped: { room: 'c_roof', x: -1, y: 10, amount: 5 } },
+    ]) {
       await expect(decodeBundle(await forge(over)), JSON.stringify(over)).rejects.toThrow('не понимает');
     }
     expect((await decodeBundle(await forge({ coins: 3 }))).slots[0]?.coins).toBe(3);
+  });
+  it('отклоняет чрезмерно длинный код до декодирования и распаковки', async () => {
+    await expect(decodeBundle('x'.repeat(1_000_001))).rejects.toThrow('слишком большой');
   });
   it('все строки экрана переноса есть в шрифте и влезают в кадр', () => {
     const src = readFileSync(new URL('../src/ui/transfer.ts', import.meta.url), 'utf8') + readFileSync(new URL('../src/game/transfer.ts', import.meta.url), 'utf8');
