@@ -422,26 +422,44 @@ function bakeShaft(color: string): HTMLCanvasElement {
   return blurred(cv, 6 * k);
 }
 
+// Каждый регион держит несколько полноразмерных холстов. Оставляем текущий и
+// два последних: ближний обратный путь не перезапекается, весь мир в памяти не висит.
+const ATMOS_CACHE_MAX = 3;
 const cache = new Map<ZoneId, Atmos>();
+let cacheScale = 0;
 
 export function getAtmos(zid: ZoneId): Atmos {
-  let a = cache.get(zid);
-  if (a && a.k === bakeScale()) return a;
+  const k = bakeScale();
+  if (cacheScale !== k) {
+    // После авто-понижения качества старые HD-слои больше не нужны.
+    cache.clear();
+    cacheScale = k;
+  }
+  const hit = cache.get(zid);
+  if (hit) {
+    cache.delete(zid);
+    cache.set(zid, hit);
+    return hit;
+  }
   const seed = hashStr(zid) & 0xffff;
   const z = ZONES[zid];
   const shafts = zid === 'varzob' || zid === 'lake' || zid === 'ruins' || zid === 'hisor' || zid === 'pamir' || zid === 'tugai' || zid === 'asht';
   const fogs = zid === 'varzob' || zid === 'lake' || zid === 'caves' || zid === 'pamir' || zid === 'hisor' || zid === 'city' || zid === 'tugai' || zid === 'ruins';
   const shaftColor = zid === 'ruins' ? '#ffcf8a' : zid === 'hisor' ? '#ff9a6a' : zid === 'pamir' ? '#cfe4ff' : zid === 'varzob' ? '#ffe8d0' : zid === 'tugai' ? '#ffe8a0' : zid === 'asht' ? '#fff0d8' : '#d8fff4';
-  a = {
+  const a: Atmos = {
     bottom: bake(zid, seed, 'bottom'),
     top: bake(zid, seed, 'top'),
     sway: zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 1 : zid === 'pamir' || zid === 'ruins' ? 0.4 : 0,
     shaft: shafts ? bakeShaft(shaftColor) : null,
     fog: fogs ? stretched(softNoise(240, 24, seed + 5, zid === 'city' ? '#b060c0' : zid === 'hisor' ? '#a8584e' : z.fog, 26, 8, 0.28, 2.2, (t) => Math.pow(Math.sin(Math.min(1, t * 1.08) * Math.PI), 1.4) * (0.35 + 0.65 * t)), 720, 64) : null,
-    k: bakeScale(),
+    k,
     zid,
     blizzard: zid === 'pamir' ? bakeBlizzard(seed + 9) : null,
   };
+  if (cache.size >= ATMOS_CACHE_MAX) {
+    const oldest = cache.keys().next();
+    if (!oldest.done) cache.delete(oldest.value);
+  }
   cache.set(zid, a);
   return a;
 }
