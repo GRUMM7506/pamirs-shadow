@@ -6,7 +6,7 @@ import type { Play } from './play';
 import type { Ability } from './player';
 import { ENEMY_TYPES } from './entities/enemies';
 import { Anchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
-import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, Bubbles, HotSpring, Whisper, SecretZone } from './entities/mech';
+import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, Bubbles, HotSpring, Whisper, SecretZone, type GateStyle } from './entities/mech';
 import { spawnExtra } from './spawnextra';
 import { isSolid } from '../engine/tilemap';
 import { tuneEnemy } from './tune';
@@ -56,7 +56,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
         (Array.isArray(def.unlessVisited) && def.unlessVisited.some((id) => typeof id === 'string' && p.save.visited.includes(id))) ||
         (typeof def.unlessBoss === 'string' && (p.save.flags['boss:' + def.unlessBoss] || p.save.bosses.includes(def.unlessBoss)));
       const flag = legacy ? str(def.fallbackFlag, '') : str(def.flag, 'gate');
-      return flag ? new Gate(p, x, y, num(def.h, 3), flag, (def.style as 'bars' | 'stone' | 'light') ?? 'bars', num(def.w, 1)) : null;
+      return flag ? new Gate(p, x, y, num(def.h, 3), flag, (def.style as GateStyle) ?? 'bars', num(def.w, 1)) : null;
     }
     case 'lamp':
       return new Lamp(p, x, y, str(def.flag, 'lamp'), num(def.need, 1), Array.isArray(def.requires) ? def.requires.filter((f): f is string => typeof f === 'string') : []);

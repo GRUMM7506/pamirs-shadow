@@ -1,4 +1,6 @@
 /** Средний план девяти помещений. Размеры опор привязаны к настилам и проёмам комнаты. */
+import { TILE } from '../config';
+import { CELL_H, CELL_W } from '../world/room';
 import { hash2 } from '../engine/rng';
 import { Pix } from './pixels';
 import type { RoomGlow } from './tiles';
@@ -14,7 +16,7 @@ type Material = readonly [shadow: string, face: string, edge: string];
 type RoomArt = (art: Architecture) => void;
 
 class Architecture {
-  readonly p = new Pix(480, 272);
+  readonly p = new Pix(CELL_W * TILE, CELL_H * TILE);
   constructor(private readonly glows: RoomGlow[]) {}
 
   glow(x: number, y: number, r: number, color: string, a: number, flicker = 0): void {
@@ -290,6 +292,137 @@ function returnVane(a: Architecture): void {
   a.lamp(367, 59);
 }
 
+function starEaves(a: Architecture): void {
+  const p = a.p;
+  // Купол со стоячими фальцами и усиленным пазом заслонки.
+  const cx = 174;
+  const base = 147;
+  const radius = 131;
+  const height = 116;
+  for (let y = base - height; y < base; y++) {
+    const k = (base - y) / height;
+    const width = Math.floor(radius * Math.sqrt(1 - k * k));
+    for (let x = -width; x <= width; x++) {
+      const light = (x + width) / (2 * width + 1);
+      const grit = hash2(cx + x, y, 384);
+      const tone = light < 0.19 ? '#5b6b7b' : light < 0.56 ? '#4b5d70' : light < 0.82 ? '#3c4e62' : '#344357';
+      p.set(cx + x, y, grit < 0.08 ? '#546277' : tone);
+    }
+    if (y < base - 11) {
+      p.set(cx - width, y, '#a5b4bd');
+      p.set(cx - width + 1, y, '#899daa');
+      p.set(cx + width, y, '#657887');
+    }
+    for (const groove of [-0.78, -0.44, 0.04, 0.54, 0.83]) {
+      const x = cx + Math.round(width * groove);
+      p.set(x, y, '#344354');
+      p.set(x - 1, y, '#677887');
+    }
+    const track = cx + Math.round(width * 0.35);
+    for (let x = track - 10; x <= track + 11 && Math.abs(x - cx) < width; x++) p.set(x, y, '#303b4e');
+    if (width > 22) p.set(track + 12, y, '#81909c');
+  }
+  p.rect(44, base, 262, 37, '#384353');
+  p.rect(43, base - 3, 263, 5, '#718193');
+  p.rect(43, base + 2, 263, 3, '#2a3448');
+  for (let x = 59; x < 299; x += 30) {
+    p.rect(x, 158, 13, 10, '#303c51');
+    p.rect(x + 1, 158, 11, 1, '#677885');
+  }
+  // Vents and dome supports carry the galleries back into rock. Gold sleeves identify the two belays.
+  a.beam(202, 51, 200, 67, 4, copper);
+  a.beam(200, 51, 271, 43, 6, iron);
+  a.beam(268, 43, 296, 48, 5, iron);
+  a.beam(296, 49, 296, 54, 4, copper);
+  a.beam(274, 67, 296, 49, 4, iron);
+  a.bolt(202, 52);
+  a.bolt(270, 43);
+  a.bolt(296, 48);
+  a.beam(123, 145, 123, 240, 9, iron);
+  a.trestle(108, 190, 196, 240, iron);
+  a.trestle(261, 309, 196, 240, iron);
+  a.trestle(292, 341, 164, 240, iron);
+  a.beam(357, 116, 367, 166, 7, iron);
+  a.beam(333, 114, 366, 163, 5, iron);
+  a.rail(326, 365, 112);
+  a.lamp(79, 126, '#c4b89c');
+}
+
+function starShutter(a: Architecture): void {
+  const p = a.p;
+  // Панели ветрового экрана у нижней дорожки; слева открыт обзор назад к куполу.
+  a.poly('#3c4c63', [[23, 115], [67, 80], [154, 71], [214, 85], [287, 54], [366, 56], [455, 87], [452, 110], [377, 85], [292, 82], [216, 113], [77, 102], [23, 136]]);
+  p.line(35, 111, 69, 83, '#8498a9');
+  p.line(69, 83, 154, 74, '#8194a8');
+  p.line(154, 74, 215, 89, '#687f94');
+  p.line(215, 88, 285, 57, '#adbac6');
+  p.line(285, 57, 367, 59, '#8c9eab');
+  p.line(367, 59, 449, 88, '#677e91');
+  for (const x of [40, 222, 340, 425]) {
+    a.beam(x, x < 100 ? 113 : x < 300 ? 108 : 96, x, 192, 7, iron);
+    a.footing(x, 192, iron);
+  }
+  a.trestle(119, 164, 132, 192, iron);
+  a.trestle(180, 228, 163, 192, iron);
+  a.beam(244, 142, 325, 142, 8, iron);
+  a.beam(246, 145, 241, 192, 7, iron);
+  a.beam(325, 145, 335, 192, 7, iron);
+  a.beam(245, 185, 262, 143, 5, iron);
+  a.beam(331, 183, 312, 143, 5, iron);
+  a.footing(241, 192, iron);
+  a.footing(335, 192, iron);
+  a.planks(343, 107, 78, 85);
+  a.beam(342, 107, 342, 192, 6, iron);
+  a.beam(420, 101, 420, 192, 6, iron);
+  // Кожух троса и пружинный барабан над проёмом.
+  a.beam(290, 148, 290, 122, 4, copper);
+  a.beam(290, 122, 439, 122, 4, copper);
+  a.beam(440, 122, 451, 147, 4, copper);
+  for (const x of [310, 363, 406, 439]) a.bolt(x, 122);
+  a.beam(438, 151, 467, 151, 10, iron);
+  a.beam(443, 157, 443, 192, 5, iron);
+  a.beam(466, 157, 466, 192, 5, iron);
+  p.circle(452, 151, 7, '#303747');
+  p.circle(452, 151, 5, '#a59587', false);
+  a.lamp(448, 140);
+}
+
+function starBeacon(a: Architecture): void {
+  const p = a.p;
+  // Окно в перевал режет тёмную камеру на два объёма: механика линзы и лестница к ней.
+  a.poly('#36465e', [[304, 108], [304, 63], [334, 35], [434, 35], [464, 62], [464, 108]]);
+  a.poly('#445671', [[310, 104], [310, 65], [338, 41], [434, 41], [457, 66], [457, 104]]);
+  a.poly('#566982', [[310, 92], [331, 81], [344, 86], [367, 61], [392, 86], [403, 77], [432, 89], [457, 83], [457, 105], [309, 105]]);
+  a.poly('#93a2b0', [[350, 78], [367, 61], [385, 81], [373, 75], [370, 79], [364, 69], [359, 76]]);
+  for (const [x, y] of [[337, 47], [352, 58], [389, 52], [413, 48], [443, 67], [331, 65], [420, 71]] as const) p.set(x, y, '#bac0c0');
+  for (const x of [320, 449]) a.beam(x, 61, x, 112, 7, copper);
+  a.beam(328, 39, 440, 39, 7, copper);
+  a.beam(306, 62, 329, 39, 7, copper);
+  a.beam(439, 39, 462, 60, 7, copper);
+  a.beam(306, 106, 463, 106, 8, iron);
+  a.beam(388, 41, 388, 107, 5, iron);
+  a.beam(423, 42, 423, 105, 3, iron);
+  a.trestle(168, 214, 181, 224);
+  a.trestle(230, 306, 149, 224, iron);
+  a.rail(234, 304, 144);
+  a.beam(321, 118, 321, 222, 9, iron);
+  a.beam(321, 176, 352, 120, 6, iron);
+  a.planks(66, 123, 71, 65);
+  a.beam(62, 130, 62, 192, 7);
+  a.beam(141, 125, 141, 192, 7);
+  a.beam(62, 124, 141, 124, 7);
+  // Отметки в журнале наблюдений: один большой огонь наверху, два малых в долине.
+  p.rect(76, 143, 43, 24, '#82716d');
+  p.rect(78, 144, 39, 21, '#b2a292');
+  p.line(81, 160, 97, 149, '#686172');
+  p.line(97, 149, 112, 162, '#686172');
+  p.rect(95, 147, 4, 3, '#c98350');
+  p.rect(107, 159, 2, 2, '#895947');
+  p.rect(112, 161, 2, 2, '#895947');
+  a.lamp(126, 157, '#e4b88e');
+  a.lamp(292, 119, '#bab6a9');
+}
+
 const rooms: Record<string, RoomArt> = {
   p_watch_gully: watchGully,
   p_watch_board: watchBoard,
@@ -297,6 +430,9 @@ const rooms: Record<string, RoomArt> = {
   p_relief_winch: reliefWinch,
   p_relief_shelter: reliefShelter,
   p_return_vane: returnVane,
+  p_star_eaves: starEaves,
+  p_star_shutter: starShutter,
+  p_star_beacon: starBeacon,
 };
 
 export function pamirArchitecture(id: string): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {

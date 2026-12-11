@@ -1,3 +1,4 @@
+import { mix } from '../../gfx/canvas';
 import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
@@ -56,6 +57,64 @@ export class Observatory extends Entity {
     if (this.warm >= CHARGE) this.set(p, O.beacon, 'За перевалом появился тёплый огонь. Внизу ответили двумя вспышками.');
   }
 
+  private vane(ctx: CanvasRenderingContext2D, x: number, y: number, gust: number, time: number): void {
+    const strength = Math.max(0, Math.min(1, (gust - 0.5) * 2));
+    const width = 13 + Math.round(strength * 26);
+    const drop = Math.round((1 - strength) * 16);
+    const calm = gust <= CALM;
+    ctx.fillStyle = '#465369';
+    ctx.fillRect(x, y, 3, 40);
+    ctx.fillStyle = '#c1bba9';
+    ctx.fillRect(x, y, 1, 38);
+    for (let i = 0; i < width; i++) {
+      const bend = Math.round(drop * (i / width) ** 2 + Math.sin(time / 5 + i / 6) * i / 16);
+      const h = 8 - Math.floor(i * 5 / width);
+      ctx.fillStyle = i % 13 < 5 ? '#d1bf9c' : '#ac6661';
+      ctx.fillRect(x - i, y + 4 + bend, 1, h);
+    }
+    ctx.fillStyle = calm ? '#9dd9bc' : '#e7ac74';
+    ctx.fillRect(x - 2, y - 2, 7, 4);
+  }
+
+  private lens(ctx: CanvasRenderingContext2D, x: number, floor: number, heat: number, lit: boolean): void {
+    const y = floor - 47;
+    const pane = mix('#3d586d', '#ffd990', heat);
+    if (lit) {
+      // The narrow beam stays behind the light source and falls across the view to the pass.
+      const beam = ctx.createLinearGradient(x, y, x + 60, y);
+      beam.addColorStop(0, 'rgba(255,214,137,0.47)');
+      beam.addColorStop(1, 'rgba(255,214,137,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, y - 5);
+      ctx.lineTo(x + 60, y - 15);
+      ctx.lineTo(x + 60, y + 15);
+      ctx.lineTo(x + 12, y + 5);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#302a36';
+    ctx.fillRect(x - 12, y + 4, 24, floor - y - 4);
+    ctx.fillStyle = '#645662';
+    ctx.fillRect(x - 10, y + 9, 5, floor - y - 11);
+    ctx.fillRect(x + 6, y + 9, 5, floor - y - 11);
+    ctx.fillStyle = '#ab8d70';
+    ctx.fillRect(x - 17, floor - 6, 34, 4);
+    for (let i = -15; i <= 15; i++) {
+      const rise = Math.floor(Math.sqrt(256 - i * i) * 0.92);
+      ctx.fillStyle = '#262738';
+      ctx.fillRect(x + i, y - rise - 1, 1, 2 * rise + 3);
+      ctx.fillStyle = Math.abs(i) > 12 ? '#9e8270' : pane;
+      ctx.fillRect(x + i, y - rise + 2, 1, Math.max(1, 2 * rise - 2));
+      if (i % 4 === 0 && Math.abs(i) < 13) {
+        ctx.fillStyle = mix('#6b8290', '#fff1c1', heat);
+        ctx.fillRect(x + i, y - rise + 4, 1, 2 * rise - 7);
+      }
+    }
+    ctx.fillStyle = mix('#b2c3cf', '#fff6cc', heat);
+    ctx.fillRect(x - 9, y - 7, 5, 2);
+    if (lit) ctx.fillRect(x - 2, y - 3, 5, 7);
+  }
+
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     const cx = x + 8;
@@ -63,31 +122,35 @@ export class Observatory extends Entity {
       const gust = windGust(p.time);
       const fixed = !!f[O.shutter];
       drawStoryProp(ctx, 'winch', cx, y + 16, +fixed);
-      // The wind scale is an enamel dial in a brass housing; only its needle moves.
+      this.vane(ctx, x + 112, y - 90, gust, p.time);
+      // Левая окрашенная секция точно соответствует порогу затишья.
       const needle = cx - 8 + Math.round(Math.max(0, Math.min(1, (gust - 0.5) * 2)) * 16);
+      ctx.fillStyle = '#8ebbaf';
+      ctx.fillRect(cx - 8, y - 10, 5, 4);
+      ctx.fillStyle = '#b78072';
+      ctx.fillRect(cx - 3, y - 10, 12, 4);
       ctx.fillStyle = '#352e36';
-      ctx.fillRect(needle, y - 10, 1, 8);
+      ctx.fillRect(needle, y - 11, 1, 8);
       ctx.fillStyle = WARM;
       ctx.fillRect(needle, y - 10, 1, 2);
       if (!fixed && this.near(p)) prompt(p, cx, y - 26, gust <= CALM ? 'Зафиксировать ставню' : 'Подождать затишья');
       return;
     }
     const lit = !!f[O.beacon];
-    const tall = this.part === 'beacon';
-    drawStoryProp(ctx, 'lantern', cx, y + 16, +lit + (tall ? 0 : 2));
-    if (tall) {
-      if (!lit && this.warm > 0) {
-        ctx.fillStyle = '#574a43';
-        ctx.fillRect(cx - 7, y + 5, 14, 3);
-        ctx.fillStyle = WARM;
-        ctx.fillRect(cx - 6, y + 6, Math.floor(12 * this.warm / CHARGE), 1);
-      }
-      if (this.near(p)) drawText(ctx, lit ? 'ДВА ОТВЕТНЫХ ОГНЯ' : 'ДЕРЖИ ЧАРОҒ', cx, y - 44, { align: 'center', color: WARM });
+    if (this.part === 'marker') {
+      drawStoryProp(ctx, 'lantern', cx, y + 16, lit ? 3 : 2);
+      return;
     }
+    this.lens(ctx, cx, y + 16, lit ? 1 : this.warm / CHARGE, lit);
+    if (this.near(p) && !lit) drawText(ctx, 'ДЕРЖИ ЧАРОҒ', cx - 61, y - 27, { align: 'center', color: WARM });
   }
 
   override lights(p: Play): void {
-    if (this.part !== 'shutter' && p.save.flags[O.beacon])
-      p.lightLayer.add(this.cx, this.cy - 22, this.part === 'beacon' ? 114 : 68, WARM, 0.72);
+    const lit = !!p.save.flags[O.beacon];
+    if (this.part === 'beacon' && (lit || this.warm > 0)) {
+      const heat = lit ? 1 : this.warm / CHARGE;
+      p.lightLayer.add(this.cx + 3, this.cy - 38, 33 + heat * 83, WARM, 0.22 + heat * 0.54);
+    }
+    if (this.part === 'marker' && lit) p.lightLayer.add(this.cx, this.cy - 22, 68, WARM, 0.72);
   }
 }
