@@ -130,7 +130,7 @@ export class RiverSignal extends Entity {
         ctx.fillStyle = pass ? '#94cfbb' : '#d0a175';
         ctx.fillRect(x + 31, y - 30, 4, 8);
       }
-      drawText(ctx, pass ? 'К МОСТУ ↑' : 'УРОВЕНЬ ВОДЫ', x + 8, y - 51, {
+      drawText(ctx, pass ? 'К МОСТУ НАВЕРХ' : 'УРОВЕНЬ ВОДЫ', x + 8, y - 51, {
         align: 'center', color: pass ? '#b5e6c9' : '#efd5b1',
       });
     } else {

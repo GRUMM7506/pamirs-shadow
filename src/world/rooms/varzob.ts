@@ -308,7 +308,7 @@ export const VARZOB: RoomDef[] = [
     ],
     ents: [
       { type: 'gate', x: 1, y: 9, h: 4, flag: 'v_river_crossing', unlessBoss: 'dev', style: 'bars' },
-      { type: 'sign', x: 9, y: 14, dir: 'down', text: 'К мосту Дева — влево. Если решётка закрыта, спустись на Обрыв и подойди к рейке на правом уступе.' },
+      { type: 'sign', x: 9, y: 14, text: 'К мосту Дева: прыгни на левый уступ и иди влево. Если решётка закрыта, спустись на Обрыв к рейке уровня воды.' },
       { type: 'seal', x: 28, y: 13, w: 1, h: 2, side: 'right' },
       { type: 'secret', x: 28, y: 13, w: 2, h: 2 },
       { type: 'sign', x: 24, y: 14, text: 'Скала гладкая. Нужны цепкие руки.' },
