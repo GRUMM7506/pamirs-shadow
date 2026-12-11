@@ -43,6 +43,7 @@ interface State {
   wind: number;
   ground: boolean;
   hp: number;
+  hasHook: boolean;
   modal: boolean;
   flags: Record<string, number>;
   hookX: number | null;
@@ -68,6 +69,7 @@ const state = (page: Page): Promise<State> =>
       wind: p.wind(),
       ground: p.player.onGround,
       hp: p.hp,
+      hasHook: p.has('hook'),
       modal: !!p.modal,
       flags: { ...p.save.flags },
       hookX: p.player.hookTarget?.x ?? null,
@@ -265,6 +267,8 @@ async function jumpTo(
     await controls.set([]);
     await frames(controls.page, 3);
     let airborne = false;
+    let doublePhase = 0;
+    let releaseFrame = -1;
     const landed = await until(
       controls,
       (s, t) => {
@@ -274,12 +278,24 @@ async function jumpTo(
         const carry = exposed ? s.wind * (s.ground ? 2.2 : 4) : 0;
         const predicted = s.x + (s.vx + carry) * (exposed ? 8 : 6);
         const actions: Action[] = Math.abs(predicted - x) > 9 ? [predicted < x ? 'right' : 'left'] : [];
-        if (!twice || t < 18 || t >= 24) actions.push('jump');
+        if (!twice || (doublePhase === 0 && t < 18)) actions.push('jump');
+        else if (doublePhase === 0) {
+          // The release must really be sent. A slow protocol round-trip can
+          // skip a small elapsed-time window entirely.
+          doublePhase = 1;
+          releaseFrame = s.frame;
+        } else if (doublePhase === 2 || s.frame - releaseFrame >= 6) {
+          doublePhase = 2;
+          actions.push('jump');
+        }
         return actions;
       },
       (s, t) => {
         airborne ||= !s.ground;
-        return (room !== undefined && s.room === room) || (airborne && t > 14 && s.ground);
+        return (
+          (room !== undefined && s.room === room) ||
+          (airborne && t > 14 && s.ground && s.vy >= 0 && (!twice || doublePhase === 2))
+        );
       },
       `jump x=${x} feet=${feet}`,
       110,
@@ -408,10 +424,25 @@ for (const device of DEVICES)
         await jumpTo(controls, 190, 96);
         await walkTo(controls, 196);
         await jumpTo(controls, 244, 48, true, 'p_shrine');
-        if ((await state(page)).room !== 'p_shrine') await enter(controls, 'jump', 'p_shrine');
+        if ((await state(page)).room !== 'p_shrine') {
+          // Let Input observe the release before the next jump press.
+          await frames(page, 3);
+          await enter(controls, 'jump', 'p_shrine');
+        }
+        await until(controls, [], (s) => s.ground && s.vy >= 0, 'land inside the hook shrine');
+        await walkTo(controls, 309);
+        await jumpTo(controls, 336, 192);
+        await until(controls, ['right'], (s) => s.hasHook, 'take the thread of light', 120);
+        await frames(page, 35);
+        for (let n = 0; n < 45 && (await state(page)).modal; n++) {
+          await frames(page, 12);
+          await hold(controls, ['confirm'], 2);
+        }
         expect(await state(page)).toMatchObject({
           room: 'p_shrine',
           hp: startHp,
+          hasHook: true,
+          modal: false,
           device: device === 'touch' ? 'touch' : 'kb',
           running: true,
         });
@@ -422,6 +453,13 @@ for (const device of DEVICES)
         expect([saved.p_watch_route_clear, saved.p_watch_route_call, saved.p_watch_route_ready]).toEqual([
           1, 1, 1,
         ]);
+        expect(
+          await page.evaluate(() =>
+            (JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}').abilities as string[]).includes(
+              'hook',
+            ),
+          ),
+        ).toBe(true);
         expect(errors).toEqual([]);
       } catch (error) {
         await failure(page, device + '-watch');
@@ -474,9 +512,21 @@ for (const device of DEVICES)
         expect((await state(page)).flags.p_return_vane_raised ?? 0).toBe(0);
         await until(controls, ['up', 'dash'], (s) => s.hookX === 216, 'grapple the red signal ring', 45);
         await until(controls, [], (s) => !!s.flags.p_return_vane_raised, 'hook raises the cloth', 80);
-        await walkTo(controls, 226);
-        await hold(controls, ['up', 'right', 'dash'], 2);
-        await frames(page, 16);
+        await until(controls, ['right'], (s) => s.aimX === 328, 'aim at the return-window ring', 100);
+        await until(
+          controls,
+          ['right', 'dash'],
+          (s) => s.hookX === 328,
+          'grapple the return-window ring',
+          60,
+        );
+        await until(
+          controls,
+          ['right'],
+          (s) => s.ground && s.vy >= 0 && s.feet <= 80 && s.x >= 360,
+          'land on the return-window deck',
+          150,
+        );
         await walkTo(controls, 392);
         await until(controls, [], (s) => s.ground, 'land at the return window');
         expect((await state(page)).flags.p_return_report_sent ?? 0).toBe(0);

@@ -1,0 +1,109 @@
+{
+  "base": "b0569fb37f7239cb02ea604fbb24c7dae8a982c2",
+  "checks": [
+    {
+      "name": "Pamir room IDs and order unchanged",
+      "ok": true,
+      "details": {
+        "rooms": 19
+      }
+    },
+    {
+      "name": "original room p_road",
+      "ok": true
+    },
+    {
+      "name": "original room p_kishlak",
+      "ok": true
+    },
+    {
+      "name": "original room p_ice",
+      "ok": true
+    },
+    {
+      "name": "original room p_wind",
+      "ok": true
+    },
+    {
+      "name": "target contract p_watch_gully",
+      "ok": true
+    },
+    {
+      "name": "target contract p_watch_board",
+      "ok": true
+    },
+    {
+      "name": "original room p_shrine",
+      "ok": true
+    },
+    {
+      "name": "original room p_glacier",
+      "ok": true
+    },
+    {
+      "name": "original room p_camp",
+      "ok": true
+    },
+    {
+      "name": "original room p_bridge",
+      "ok": true
+    },
+    {
+      "name": "original room p_peak",
+      "ok": true
+    },
+    {
+      "name": "original room p_star",
+      "ok": true
+    },
+    {
+      "name": "target contract p_star_eaves",
+      "ok": true
+    },
+    {
+      "name": "target contract p_star_shutter",
+      "ok": true
+    },
+    {
+      "name": "target contract p_star_beacon",
+      "ok": true
+    },
+    {
+      "name": "target contract p_relief_ledge",
+      "ok": true
+    },
+    {
+      "name": "target contract p_relief_winch",
+      "ok": true
+    },
+    {
+      "name": "target contract p_relief_shelter",
+      "ok": true
+    },
+    {
+      "name": "target contract p_return_vane",
+      "ok": true
+    },
+    {
+      "name": "gameplay AST pamir-watch-route",
+      "ok": true
+    },
+    {
+      "name": "gameplay AST pamir-relief",
+      "ok": true
+    },
+    {
+      "name": "gameplay AST pamir-return",
+      "ok": true
+    },
+    {
+      "name": "gameplay AST observatory",
+      "ok": true
+    },
+    {
+      "name": "other mechanisms gameplay AST",
+      "ok": true
+    }
+  ],
+  "failures": []
+}

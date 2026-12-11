@@ -1,0 +1,2795 @@
+{
+  "date": "2026-12-11",
+  "timezone": "Asia/Dushanbe",
+  "baseCommit": "b0569fb37f7239cb02ea604fbb24c7dae8a982c2",
+  "codeCommit": "b6b95375c0ba74ef0fb89134f99bc4a07755819e",
+  "resultBranch": "redesign/4.0-pamir-complete",
+  "browser": "Chromium 158.0.8127.0",
+  "sourceSHA256": {
+    "src/world/rooms/pamir.ts": "3eabaac50f69ca5e833bb06411143e0a9f6870e57795193d9aba241b38fe4568",
+    "src/game/play.ts": "d86b22b11d1ef999bcdd796f427951648d28afa028896ea238dc1eb2eaa3ab14",
+    "src/game/entities/mech.ts": "453410418eb30e75e5a3839cb11c8009946ab44516935e2adb60d1cf20b1518d",
+    "src/game/entities/pamir-watch-route.ts": "e11fce11e9a76da3d4a903681280bb1f36118c62b7c8ae501e4756efe83d1dbb",
+    "src/game/entities/pamir-return.ts": "4f4621927ff0eaff10b86bfb9d3524fd832cc11c92e3bddd97387e909a4e43c7",
+    "src/game/entities/observatory.ts": "d93ac60be88056b9b7d9c918310edeaf9d45f8a276ed85a573cf534e7ca5d331",
+    "src/game/entities/pamir-relief.ts": "c15360b59b051f31df4f21b9c6e13a8e4aebea2b56fb6cb86ac9a34c861f5b2c",
+    "src/gfx/pamir-architecture.ts": "e56d1413f85d6d145641512332562607c215b710ef910987120e09e15980a814",
+    "e2e/pamir-input-journeys.spec.ts": "d6e38da6f8f2571c2efc4149a4b2f67d9969b3659e8e08793ec998d4f0b5febb"
+  },
+  "staticChecks": {
+    "typecheck": "PASS",
+    "lint": "PASS",
+    "build": "PASS",
+    "unit": {
+      "filesPassed": 49,
+      "testsPassed": 513,
+      "durationSeconds": 328.18
+    },
+    "validator": {
+      "rooms": 159,
+      "reachable": 159,
+      "errors": 0,
+      "windScenarios": 3,
+      "warning": "In calm wind with heavy boots, independent pamir_relief_done / t_survey_route / k_trail_rope branches can be visited in a different order. The required Pamir sequence remains reachable."
+    }
+  },
+  "playwright": {
+    "ordinary": {
+      "stats": {
+        "startTime": "2026-12-11T15:06:12.080Z",
+        "duration": 515215.907,
+        "expected": 200,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "sourceReportSHA256": "84380756d2560e18c6a35e2f59faa5923e9bd01273733961ebe533efcc7b0284",
+      "cases": [
+        {
+          "file": "abilities.spec.ts",
+          "title": "ходьба, прыжок, двойной прыжок",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1419,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "рывок: без способности — подсказка, со способностью — резкий бросок",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1352,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "цепкие руки: скольжение по стене и прыжок от неё",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1176,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "удар вниз: отскок от шипов",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1962,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "дыхание озера: плаваем вверх и вниз",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1138,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "свет и луч",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1116,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "нить света: рывок у кольца притягивает",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1129,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "отдых у чайханы, карта, пауза, смерть и возрождение",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1510,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "тайный ход: стена глуха снаружи и ломается изнутри, ложное дно озера ведёт в водовод",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1873,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "тропа чайханщиков: из чайханы в чайхану, игра сохраняется на новом месте",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1569,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "шевроны у проёма не горят с порога: появляются, если помяться рядом, и гаснут, когда путь известен",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1220,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "стража не закликать: после серии ударов он закрывается и бьёт вокруг себя",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1320,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "у каждого стража есть новый приём, и он выпускает свою угрозу",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2281,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "стражи Тигровой балки: просыпаются, проводят все приёмы, победа открывает награду",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1594,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "Изнанка: пол тайника проваливается; тот, кто внизу, проводит все приёмы, встаёт, говорит и падает дважды",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1934,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "Ашт: сквозь стену у пирса, овечья спина пружинит, ягнёнок бежит домой",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1317,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "Хуршед: просыпается, проводит все приёмы, сдаётся и остаётся пить чай",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1294,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "подписи рисуются отдельным слоем поверх мира: табличка и «↑ Отдохнуть»",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1246,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "сложность: на лёгком страж как раньше, выше — крепче, быстрее и бьёт тяжёлым ударом на два сердца",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 959,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "хардкор: гибель стирает сохранение и ведёт на экран «Свет погас», оттуда — в меню",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3041,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "хардкор в меню закрыт до первого прохождения, после — начинает игру с одной жизнью",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1249,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "Пиала Чашмы: вдох света дольше, но лечит три сердца; Хуршед крупнее героя вчетверо",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1105,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "отбитый снаряд, камень и валун летят в стража и ранят его",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1254,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "свет чароға слепит врагов рядом: замирают",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1221,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "abilities.spec.ts",
+          "title": "стража не забить прыжками по голове: два удара сверху подряд, потом страж стряхивает и бьёт",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1221,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "atmos-cache.spec.ts",
+          "title": "Кэш атмосферы соблюдает бюджет и сохраняет пиксели после возврата (HD 1×)",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1001,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "atmos-cache.spec.ts",
+          "title": "Кэш атмосферы соблюдает бюджет и сохраняет пиксели после возврата (HD 2×)",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1664,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-assets.spec.ts",
+          "title": "готовая сборка загружает запечённый атлас; процедурный путь остаётся доступен",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1092,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-assets.spec.ts",
+          "title": "недоступный PNG возвращает процедурную графику без частично загруженных кадров",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 827,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-assets.spec.ts",
+          "title": "устаревший манифест не подменяет текущие генераторы",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 622,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-assets.spec.ts",
+          "title": "PWA загружает PNG и манифест офлайн",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1771,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-atmos.spec.ts",
+          "title": "PWA хранит все 20 манифестов и PNG Atmos и открывает другую зону офлайн",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 4736,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-atmos.spec.ts",
+          "title": "задержанный манифест атмосферы не блокирует титульный экран и игровой цикл",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 546,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-atmos.spec.ts",
+          "title": "готовая сборка использует PNG; procedural и production pack соблюдают свои режимы",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1351,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-atmos.spec.ts",
+          "title": "соседняя зона подготовлена до перехода и принимается без синхронной генерации",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 890,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-atmos.spec.ts",
+          "title": "missing: ошибочный пакет оставляет целую процедурную атмосферу",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1206,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-atmos.spec.ts",
+          "title": "corrupt: ошибочный пакет оставляет целую процедурную атмосферу",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1465,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-atmos.spec.ts",
+          "title": "revision: ошибочный пакет оставляет целую процедурную атмосферу",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1253,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "baked-atmos.spec.ts",
+          "title": "PNG с подменённым огромным IHDR не передаётся декодеру",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 889,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-address-storehouse.spec.ts",
+          "title": "Двор без номера: ошибки обратимы, табличку можно доставить только один раз",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1193,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-courtyard-loop.spec.ts",
+          "title": "Дворы под вывесками: старый слот проходит кольцо и сохраняет открытый люк",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1593,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-courtyard-loop.spec.ts",
+          "title": "Ниша ремонтников награждает прыжок с рывком, промах оставляет путь для повтора",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 863,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-dispatch.spec.ts",
+          "title": "Дежурная: учёба, безопасный тайм-аут, доставка голоса и проход на Площадь",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2274,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-dispatch.spec.ts",
+          "title": "Доступ к Змею закрыт с обеих сторон до вызова, но старому слоту его не запирают",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1030,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-dispatch.spec.ts",
+          "title": "Старый слот после Змея загружается и сохраняет доступ к Площади",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1319,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-dispatch.spec.ts",
+          "title": "Принятый звонок не заменяет встречу; старый слот с посещённой ареной не блокируется",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 996,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-dispatch.spec.ts",
+          "title": "Промах над тягой не запирает курьера справа от закрытой заслонки",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 811,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-lamplighters-yard.spec.ts",
+          "title": "Двор фонарщиков: вывеска мигает перед падением, повтор доступен без потери здоровья",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1202,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-laundry.spec.ts",
+          "title": "Бельевые мостки: безопасный промах, повторная попытка и награда",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1426,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-laundry.spec.ts",
+          "title": "Бельевые мостки: безопасный промах, повторная попытка и награда",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1510,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-memory.spec.ts",
+          "title": "память вывески появляется на выходе после победы над Змеем",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1038,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-stair.spec.ts",
+          "title": "лестница фонарщиков: настил держит, спуск и обратный прыжок работают без новых умений",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1310,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-stair.spec.ts",
+          "title": "верхние мостки: есть безопасная награда за прыжок с рывком",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 939,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "city-stair.spec.ts",
+          "title": "промах без рывка не отнимает здоровье и не даёт награду",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1049,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "controls.spec.ts",
+          "title": "первая игра: спросить набор клавиш; подсказка показывает то, чем игрок играет",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 8448,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "controls.spec.ts",
+          "title": "мышь: левая кнопка — удар, правая — рывок, в паузе правая — назад",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 4385,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "controls.spec.ts",
+          "title": "управление: действие можно посадить на кнопку мыши",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 7161,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "custom-quality.spec.ts",
+          "title": "клавиатура: отдельный эффект включает custom, пресеты помнят его после перезагрузки",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 6005,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "custom-quality.spec.ts",
+          "title": "сброс своего набора и возврат к входу имеют разные, явные области действия",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 4965,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "custom-quality.spec.ts",
+          "title": "телефон landscape: категории, выбор эффекта и обе стрелки нажимаются пальцем",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 12427,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "custom-quality.spec.ts",
+          "title": "телефон portrait: категории, выбор эффекта и обе стрелки нажимаются пальцем",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 10302,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "custom-quality.spec.ts",
+          "title": "геймпад: категории, изменение качества и возврат на один уровень",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3397,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "fann-echo.spec.ts",
+          "title": "Пещеры: два неверных адресата, путник, возврат и открытый путь к Стражу",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1990,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "fann-echo.spec.ts",
+          "title": "Старый слот после Сердца тьмы сохраняет оба старых выхода",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1273,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "fann-echo.spec.ts",
+          "title": "До обретения второго прыжка рычаг не открывает ворота, но можно выбраться назад",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1291,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "fann-echo.spec.ts",
+          "title": "тач: стик выбирает адресата, удержание «Свет» заряжает выбранную дорожку",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2732,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "fann-trail.spec.ts",
+          "title": "Две насечки: настоящий круг из Мышиного зала через обвал и зеркало",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2138,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "fann-trail.spec.ts",
+          "title": "Две насечки: загруженный слот сдаёт поручение у самовара после Стража",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 937,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "flooded-home.spec.ts",
+          "title": "Затопленный дом: вдох, всплывающая створка, оттиск и возвращение со старым слотом",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1420,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "flooded-home.spec.ts",
+          "title": "Без плавания поручение не начинается и подводная калитка остаётся закрыта",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 646,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "gpuloss.spec.ts",
+          "title": "потеря видеопамяти не стирает мир: Тигровая балка, светлая",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2076,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "gpuloss.spec.ts",
+          "title": "потеря видеопамяти не стирает мир: Фанские пещеры, тёмная, с огнями",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2061,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "gpuloss.spec.ts",
+          "title": "потеря видеопамяти не стирает мир: Неоновый рынок: ореолы фонарей запекаются по ходу",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1816,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "graphics-render.spec.ts",
+          "title": "пользовательское разрешение меняет настоящий canvas и сохраняет ручной режим",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1559,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "graphics-render.spec.ts",
+          "title": "HD1 в Play сохраняет независимые свет, тени, bloom, цвет и виньетку при переключении",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1057,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "graphics-render.spec.ts",
+          "title": "полные отражения, каустика и волны включаются отдельно в реальной воде на HD1",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 866,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "graphics-render.spec.ts",
+          "title": "Play переключает туман, силуэты, лучи и уже существующие частицы без загрузки комнаты",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1348,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-afterwatch.spec.ts",
+          "title": "Хисор: игровой эпилог сохраняет исход duty",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 927,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-afterwatch.spec.ts",
+          "title": "Хисор: игровой эпилог сохраняет исход defer",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1208,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-afterwatch.spec.ts",
+          "title": "Хисор: игровой эпилог сохраняет исход dawn",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1124,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-afterwatch.spec.ts",
+          "title": "До выбора и после старого финала игровой эпилог не подменяет мир",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 841,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-ledger.spec.ts",
+          "title": "Хисор: две книги, достижение верхней полки и возвращение в Тёмный зал",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2395,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-ledger.spec.ts",
+          "title": "Хисор: старый слот без донесения не отправляется в архив",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1615,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-ledger.spec.ts",
+          "title": "Хисор: прежний переход в подземелье не блокируется даже с донесением",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 840,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-seal.spec.ts",
+          "title": "Хисор: пробная щель, узкий луч, смена Сафара и дорога к финальной арене",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2684,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-seal.spec.ts",
+          "title": "Без опыта с пробным затвором Сафар не оставляет пост открытым",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1369,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "hisor-seal.spec.ts",
+          "title": "Старый пройденный слот сохраняет финал и доступ к Тронному залу",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1155,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "lake-caissons.spec.ts",
+          "title": "Кессоны: вдохнуть в нише, забрать награду и вернуться по обратному течению",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1996,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "lake-current-route.spec.ts",
+          "title": "Пристань: смена течений, вдох в воздушных карманах и возврат с аварийной полки",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2806,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "lake-current-route.spec.ts",
+          "title": "Решётка журнала требует оба засова, открытые затворы сохраняют остановленные потоки",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1660,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "lake-guide.spec.ts",
+          "title": "Проводник: верхняя ниша на пути к звонку, нижнее течение на обратном пути",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2706,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "lake-guide.spec.ts",
+          "title": "Старый слот после Наҳанга сохраняет оба спуска в Глубину",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1260,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "lake-guide.spec.ts",
+          "title": "Оба пути к Наҳангу закрыты до ответного сигнала, без проводника звонок не срабатывает",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1580,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "lake-memory.spec.ts",
+          "title": "память озера появляется на пути в руины после Наҳанга и не останавливает игрока",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1368,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "long-session-save.spec.ts",
+          "title": "Автосохранение длинной сессии сохраняет прогресс и старые отсчёты призрака",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2235,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "market-measure.spec.ts",
+          "title": "Вес слова: две пробы, удар сверху, повторное взвешивание и открытый прилавок после загрузки",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 4072,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "market-measure.spec.ts",
+          "title": "Проба слева сохраняется отдельно, порядок проб не важен",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3541,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "menus.spec.ts",
+          "title": "меню → новая игра → пауза → сохранение → продолжить",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 9288,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "menus.spec.ts",
+          "title": "бой со стражами и концовка открываются без ошибок",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2607,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "menus.spec.ts",
+          "title": "телефон: меню нажимаются пальцем, кнопки способностей — только когда найдены",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 21508,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "menus.spec.ts",
+          "title": "магнитофон: открывается из меню, играет запись, у новичка лишнего в списке нет",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 5921,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "menus.spec.ts",
+          "title": "музыка боя не копит отыгравшие ноты: иначе через минуту звук рвётся",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 9761,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "mill-story.spec.ts",
+          "title": "Последний помол: привод, сушильня, короткий спуск и доставка Халиму",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2639,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "mill-story.spec.ts",
+          "title": "Стопор требует удар сверху, решётка — обе части привода; прогресс переживает загрузку",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2858,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-observatory.spec.ts",
+          "title": "Обсерватория: два крюка, затишье, сигнальный огонь и безопасный возврат",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2932,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-observatory.spec.ts",
+          "title": "Старый слот открывает обсерваторию без сброса фресок и прогресса Памира",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1138,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-relief.spec.ts",
+          "title": "Памир: подцепить страховку, вытянуть дозорного, прочесть записку, известить Хисор и открыть Пик",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3022,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-relief.spec.ts",
+          "title": "Слот после победы над Барсом не требует повторной спасательной главы",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1255,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-relief.spec.ts",
+          "title": "Ненатянутый канат не поднимает салазки и не открывает выход",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1388,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-relief.spec.ts",
+          "title": "Старый слот, уже побывавший на Пике, не обязан отправлять донесение",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1505,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-relief.spec.ts",
+          "title": "Новый слот: восточный выход закрыт до спасения, Пик закрыт до донесения",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1525,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-watch-route.spec.ts",
+          "title": "Памир: от Ледяного желоба через дежурный пост до святилища",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1860,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-watch-route.spec.ts",
+          "title": "Сохранение из святилища перед получением нити света не запирает старый проход",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1087,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-watch-route.spec.ts",
+          "title": "Ручка не открывает верхний проход до разговора с Мадиной",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1150,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "panjakent-threshold.spec.ts",
+          "title": "Панджакент: педаль отпускается, защёлкивается и сохраняет проход",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1447,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "panjakent-threshold.spec.ts",
+          "title": "Панджакент: старое посещение Колонного зала сохраняет прежний спуск без чароға",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1262,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "perf-panel.spec.ts",
+          "title": "диагностика появляется только по явному perf=1",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3846,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "perf-panel.spec.ts",
+          "title": "панель помещается на узком экране и не отдаёт свои нажатия игре",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1988,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "perf-panel.spec.ts",
+          "title": "отчёт ограничен 600 снимками, сброс очищает историю без сброса ресурсов",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1901,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pitexit.spec.ts",
+          "title": "выход из ямы вверх: смотрит вправо → край 17",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 999,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pitexit.spec.ts",
+          "title": "выход из ямы вверх: смотрит влево → край 12",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1241,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pitexit.spec.ts",
+          "title": "выход из ямы вверх: left → край 12",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1276,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "price-finales.spec.ts",
+          "title": "Развязка: Выполненный долг",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2150,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "price-finales.spec.ts",
+          "title": "Развязка: Ещё одно «потом»",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2293,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "price-finales.spec.ts",
+          "title": "Развязка: Рассвет",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2300,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "price-finales.spec.ts",
+          "title": "Ожидающий выбор переживает загрузку, но старый завершённый финал не переписывается",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2173,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "price-finales.spec.ts",
+          "title": "пальцем можно выбрать другой вариант и подтвердить отдельным касанием",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 5711,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "private.spec.ts",
+          "title": "в сборке нет страницы редактора и его кода",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 180,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "private.spec.ts",
+          "title": "игра не показывает редактор в меню и не берёт черновик из браузера",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 7945,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pwa.spec.ts",
+          "title": "PWA: после первого визита игра открывается офлайн",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2245,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "quality-policy.spec.ts",
+          "title": "ручное «Высокое» остаётся HD4 и явно отличается от авто без URL-фиксации",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1349,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "quality-policy.spec.ts",
+          "title": "URL-масштаб имеет приоритет и диагностика отмечает его отдельно",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 778,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "quality-policy.spec.ts",
+          "title": "автоматизация явно блокирует авто, не выдавая стабильное качество за ручную настройку",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1142,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "quality-policy.spec.ts",
+          "title": "старый desktop cap4 не поднимает телефон выше автоматического cap3",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1055,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "quests.spec.ts",
+          "title": "сумка Рафика: письмо за ложной стеной коллектора, Бибигул платит чаевые, журнал ведёт счёт",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1971,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "quests.spec.ts",
+          "title": "пока горячие: таймер идёт, остыли — Бибигул печёт снова, тень на рынке платит за запах",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2302,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "quests.spec.ts",
+          "title": "охота считает тени только в балке, тур ждёт флажка, край света — за стеной на востоке",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3292,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "quests.spec.ts",
+          "title": "поплавок под корягой на дне Камышей; письмо в башне Хисора — под уступом",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2579,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rafik-rating.spec.ts",
+          "title": "Пятый рейтинг: отчёт, ход без рывка, возврат на мост и одна награда в старом слоте",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1683,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rafik-rating.spec.ts",
+          "title": "До замера люк не даёт пройти под Служебный мост с обратной стороны",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 876,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "render-memory.spec.ts",
+          "title": "повторные переходы удерживают кеши в бюджете, вода использует малый временный буфер",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 5813,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "replay.spec.ts",
+          "title": "реплей zone1",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2504,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "replay.spec.ts",
+          "title": "реплей boss1",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 5425,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "replay.spec.ts",
+          "title": "реплей с тач-камерой совпадает",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3049,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "road-to-varzob.spec.ts",
+          "title": "Дорога в Варзоб: Навесы, каретка под весом, возврат и открытие обоих подходов",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1190,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "road-to-varzob.spec.ts",
+          "title": "До Змея дорога закрыта, старый слот с посещённым Варзобом открывает оба подхода",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1234,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "room-cache.spec.ts",
+          "title": "четыре небольшие комнаты повторно используют запечённые слои в бюджете памяти",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1294,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "room-cache.spec.ts",
+          "title": "помещение не запекает дальний фон, а его атмосфера обновляется при смене качества",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1404,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rooms.spec.ts",
+          "title": "смоук комнат зоны c_*",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 48191,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rooms.spec.ts",
+          "title": "смоук комнат зоны v_*",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 43484,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rooms.spec.ts",
+          "title": "смоук комнат зоны l_*",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 52538,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rooms.spec.ts",
+          "title": "смоук комнат зоны r_*",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 39193,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rooms.spec.ts",
+          "title": "смоук комнат зоны k_*",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 42629,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rooms.spec.ts",
+          "title": "смоук комнат зоны p_*",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 49513,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rooms.spec.ts",
+          "title": "смоук комнат зоны h_*",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 20286,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rooms.spec.ts",
+          "title": "Новая игра+: ремикс врагов не ломает ни одну комнату",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 146551,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rush.spec.ts",
+          "title": "свои правила: один страж, сердца, сложность и амулеты — как выбрано",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2905,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rush.spec.ts",
+          "title": "площадь с Аждаҳо: герой не у ворот, рычага нет, выходы закрыты с первой секунды",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2671,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rush.spec.ts",
+          "title": "после победы над одним стражем — итог с «Сразиться заново», и он начинает тот же бой",
+          "status": "unexpected",
+          "results": [
+            {
+              "status": "failed",
+              "durationMs": 10937,
+              "retry": 0,
+              "error": "TimeoutError: page.waitForFunction: Timeout 6000ms exceeded."
+            }
+          ]
+        },
+        {
+          "file": "rush.spec.ts",
+          "title": "пауза в бою: свои пункты, «Начать заново» спрашивает и перезапускает",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3827,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rush.spec.ts",
+          "title": "экран правил открывается и уходит в бой по «В бой!»",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2906,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rush.spec.ts",
+          "title": "чёрное худи: вместо рывка — мгновенный перенос, и дальше рывка",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2365,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rush.spec.ts",
+          "title": "Хуршед при случае пьёт чай и лечится, а удар чай проливает",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2753,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "rush.spec.ts",
+          "title": "телефон: правила боя меняются касанием, «В бой!» запускает бой",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 4769,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "screen.spec.ts",
+          "title": "телефон 20:9: кадр шире 16:9 и закрывает экран, меню нажимаются",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 4954,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "screen.spec.ts",
+          "title": "планшет 4:3: кадр выше 16:9 и закрывает экран; игра идёт",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3533,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "screen.spec.ts",
+          "title": "телефон вертикально: кадр повёрнут и занимает весь экран, касания попадают",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 5540,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "screen.spec.ts",
+          "title": "настройка «Кадр под экран» выключена — строго 16:9",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1926,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "screen.spec.ts",
+          "title": "полный экран запрашивается в жесте: по отпусканию пальца, один раз, не с мыши",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3477,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "secret-fog.spec.ts",
+          "title": "туман одинаково покрывает обычную и тайную стену до и после её проявления",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1754,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "secret-fog.spec.ts",
+          "title": "разрушение перекрытия пересчитывает высоту тумана в текущей комнате",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1428,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "smoke.spec.ts",
+          "title": "игра загружается без ошибок в консоли",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2481,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "sogdian-shutters.spec.ts",
+          "title": "Чароғ ведёт свет до шахты: обрыв, повтор, противовес и оба подхода к Стражу",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3473,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "sogdian-shutters.spec.ts",
+          "title": "Обычные лампы не дают обойти главу, а старый слот после Стража сохраняет доступ",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1979,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "sogdian-testimony.spec.ts",
+          "title": "Руины: два световых свидетельства, Зал имён, выход и загрузка",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 4431,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "sogdian-testimony.spec.ts",
+          "title": "Старое сохранение в пещерах не требует новой главы; свет с обратной стороны не открывает решётку",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1952,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "sogdian-testimony.spec.ts",
+          "title": "Можно вернуться за полотном, если приказ уже проявлен, а Зал имён ещё закрыт",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1222,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "song-echo.spec.ts",
+          "title": "Корни гор: после Сердца тьмы песня меняет имя, не меняя собранные строки",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1328,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "star-skin.spec.ts",
+          "title": "звёздный скрыт до открытия: сохранённый id не даёт ни облик, ни пассивки",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 768,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "star-skin.spec.ts",
+          "title": "звёздный восстанавливает свет с нуля, будит лампы до святилища и сохраняет получение способности",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1439,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "star-skin.spec.ts",
+          "title": "постоянный звёздный чароғ не блокирует повторное направление света в пробном затворе",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1517,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "star-skin.spec.ts",
+          "title": "звёздный читает меловые метки ореолом, поворачивает зеркало и направляет луч на две насечки",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 1541,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "story.spec.ts",
+          "title": "сюжет целиком: 7 святилищ, 7 стражей, титры",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 62274,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "transfer.spec.ts",
+          "title": "ссылка: скопировали на одном устройстве — открыли на другом",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 6734,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "transfer.spec.ts",
+          "title": "код: поле для вставки, мусор, предупреждение о потере",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 9017,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "transfer.spec.ts",
+          "title": "Esc в поле возвращает в меню; битая ссылка — понятная строка, а не тишина",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 4991,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "transfer.spec.ts",
+          "title": "телефон: перенос открывается пальцем, поле не заставляет экран приближаться",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 7775,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "tugai-survey.spec.ts",
+          "title": "Белое пятно: два створа, ошибочные метки, безопасный путь и повторная загрузка",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2328,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "tugai-survey.spec.ts",
+          "title": "Новый обход не запирает прежний спуск с кордона и не пропускает в развилку с обратной стороны",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 750,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "update.spec.ts",
+          "title": "новая версия: проверка, пункт «Обновить игру», перезапуск",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3420,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "varzob-mill.spec.ts",
+          "title": "Мельничный склад: отскок выводит на полку с наградой, настил возвращает на Перевал",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 704,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "varzob-millworks.spec.ts",
+          "title": "Мельница: два отскока, подъём по стене и обратный путь без потери здоровья",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 973,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "varzob-riverbank.spec.ts",
+          "title": "Варзоб перед Девом: заслонка, два отскока по устоям, мерка и настоящий вход на мост",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2095,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "varzob-riverbank.spec.ts",
+          "title": "Варзоб после Дева: цепкие руки, верхний фонарь, короткий спуск и загрузка",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2576,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "varzob-riverbank.spec.ts",
+          "title": "Старый слот с побеждённым Девом и плаванием не закрывается на обратном пути",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 920,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "varzob-riverbank.spec.ts",
+          "title": "Слот с ранее открытым мостом загружается без обязательного повторного ремонта",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 847,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "water-gpu.spec.ts",
+          "title": "шейдер прогревается до игры, статическая плитка не загружается снова в горячем кадре",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 2935,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "water-gpu.spec.ts",
+          "title": "GPU сохраняет рисунок, глубину, берега и движение каустики на 1×, 2× и 4×",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 10517,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "water-gpu.spec.ts",
+          "title": "потеря WebGL включает Canvas; восстановление пересобирает шейдер и загружает плитку",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 12108,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "water-gpu.spec.ts",
+          "title": "потеря контекста во время прогрева не позволяет старому await удалить новые ресурсы",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 3231,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "water-gpu.spec.ts",
+          "title": "отсутствующий WebGL и water=canvas сохраняют рабочий Canvas renderer",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 7334,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    "rushRecheck": {
+      "stats": {
+        "startTime": "2026-12-11T15:30:37.420Z",
+        "duration": 6913.491,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sourceReportSHA256": "110cd8f19ae12119c2ddf690ca4da33c89d599c092eb8e23b14a9e81162e361a",
+      "cases": [
+        {
+          "file": "rush.spec.ts",
+          "title": "после победы над одним стражем — итог с «Сразиться заново», и он начинает тот же бой",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 5223,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    "input": {
+      "stats": {
+        "startTime": "2026-12-11T15:25:29.424Z",
+        "duration": 207795.032,
+        "expected": 7,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "sourceReportSHA256": "ad656725ea8fc67b6824f26590eba1e69b9242159cc0b905a980f7022291e4bc",
+      "cases": [
+        {
+          "file": "pamir-input-journeys.spec.ts",
+          "title": "клавиатура: пост Мадины, стопор и подъём к крюку без телепортов",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 26113,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-input-journeys.spec.ts",
+          "title": "тач: пост Мадины, стопор и подъём к крюку без телепортов",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 29915,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-input-journeys.spec.ts",
+          "title": "клавиатура: промах на страховке, повтор, лебёдка и исправленное донесение",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 28708,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-input-journeys.spec.ts",
+          "title": "тач: промах на страховке, повтор, лебёдка и исправленное донесение",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 33301,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-input-journeys.spec.ts",
+          "title": "клавиатура: два кольца Фархода, ставня в затишье и непрерывный свет у линзы",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 35937,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-input-journeys.spec.ts",
+          "title": "тач: два кольца Фархода, ставня в затишье и непрерывный свет у линзы",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 44899,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        },
+        {
+          "file": "pamir-input-journeys.spec.ts",
+          "title": "клавиатура: старые слоты загружаются без добавления новых флагов Памира",
+          "status": "expected",
+          "results": [
+            {
+              "status": "passed",
+              "durationMs": 6676,
+              "retry": 0,
+              "error": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "qualification": "Input routes use the ordinary loop and keyboard / CDP multitouch through the real handlers after their initial fixture. Physical phones and Safari were not tested. Ordinary suite passed200 initially; one Rush timeout passed an isolated unchanged-code recheck. New input suite passed7 in one run with no retries."
+}

@@ -1,0 +1,706 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/GRUMM7506/pamirs-shadow",
+  "branch": "redesign/4.0-pamir",
+  "baseCommit": "b0569fb37f7239cb02ea604fbb24c7dae8a982c2",
+  "encoding": "Mixed WebP: nine room comparisons and five live checkpoints remain lossless with exact RGBA verification against composed/source PNGs. Two contact overviews and the mechanism overview use quality-92 lossy WebP at unchanged dimensions; reference PNG SHA256 is retained.",
+  "neutralFixture": "newGame(-1), give('all'), tp(room), 50 neutral frames, flags={}, banner=null, toast=null, render(1).",
+  "originalRoomPixelChecks": [
+    {
+      "room": "p_wind",
+      "differentPixels": 0,
+      "beforePNGSHA256": "407e706a59a2ee61d50d1d0a38ba78494fbae67e952bf8bbf23a10bcba76162a",
+      "afterPNGSHA256": "407e706a59a2ee61d50d1d0a38ba78494fbae67e952bf8bbf23a10bcba76162a",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "room": "p_shrine",
+      "differentPixels": 0,
+      "beforePNGSHA256": "5f7ecc19dd3fbde8c62437909d4be3d677e1d6d805a33404f2dd67bd3089e0bd",
+      "afterPNGSHA256": "5f7ecc19dd3fbde8c62437909d4be3d677e1d6d805a33404f2dd67bd3089e0bd",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "room": "p_bridge",
+      "differentPixels": 0,
+      "beforePNGSHA256": "fd71f4fc516a41d537af80867623d5795a68f851b7762c1934a9b450b2eeb6ee",
+      "afterPNGSHA256": "fd71f4fc516a41d537af80867623d5795a68f851b7762c1934a9b450b2eeb6ee",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "room": "p_star",
+      "differentPixels": 0,
+      "beforePNGSHA256": "668c34284e3b4fd5b7fe5c7ae95c4f0de8a8c1dc02733ab57409c5db68330d07",
+      "afterPNGSHA256": "668c34284e3b4fd5b7fe5c7ae95c4f0de8a8c1dc02733ab57409c5db68330d07",
+      "size": [
+        1280,
+        720
+      ]
+    }
+  ],
+  "complete": true,
+  "expectedImageCount": 17,
+  "images": [
+    {
+      "path": "comparison/p_watch_gully.webp",
+      "mimeType": "image/webp",
+      "width": 1280,
+      "height": 390,
+      "bytes": 348276,
+      "sha256": "52044dd093af836c91ab3637bcdcfe15a768e5b6949782dec58a575cef1baddc",
+      "origin": {
+        "kind": "neutral-room-comparison",
+        "room": "p_watch_gully",
+        "name": "Ледяной желоб",
+        "sources": [
+          {
+            "version": "before",
+            "sourcePNGName": "p_watch_gully.png",
+            "sourcePNGSHA256": "20a06767463db141e043fa48e0448af96f556d3eefb318063753ec05dbf533a6",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          },
+          {
+            "version": "after",
+            "sourcePNGName": "p_watch_gully.png",
+            "sourcePNGSHA256": "f0645ea363f969b4027cb648f2b1b140a9d32a83e06db73b6c5c67e0442a19e7",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          }
+        ],
+        "panelSize": [
+          640,
+          360
+        ],
+        "resampling": "Each panel is reduced from 1280×720 to 640×360 with Pillow LANCZOS; labels are added above the images.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "p_watch_gully.png",
+        "referencePNGSHA256": "1a649ea837e00d4e2beba06f4d96a02f62f860e3aaed1edc4ea9ab2eb351dae9"
+      }
+    },
+    {
+      "path": "comparison/p_watch_board.webp",
+      "mimeType": "image/webp",
+      "width": 1280,
+      "height": 390,
+      "bytes": 304734,
+      "sha256": "0eac2d5ca89cca2855d6c83ac5a3c169af25f6fe73d06bd6ea37ce0970cbc300",
+      "origin": {
+        "kind": "neutral-room-comparison",
+        "room": "p_watch_board",
+        "name": "Пост дежурных",
+        "sources": [
+          {
+            "version": "before",
+            "sourcePNGName": "p_watch_board.png",
+            "sourcePNGSHA256": "d6728f5d2e15716727daeb51606b994317f8cb3870ff4bf86d62d3d1b63c1ec6",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          },
+          {
+            "version": "after",
+            "sourcePNGName": "p_watch_board.png",
+            "sourcePNGSHA256": "08fa19903592c1e2e95d7e54752fc5af9b65664f0d1305f71168a5ffaa6bfc3e",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          }
+        ],
+        "panelSize": [
+          640,
+          360
+        ],
+        "resampling": "Each panel is reduced from 1280×720 to 640×360 with Pillow LANCZOS; labels are added above the images.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "p_watch_board.png",
+        "referencePNGSHA256": "157c2855563a3312fbae6796db3698d16abe7b8984c4da43ebdc483c53c6b0c2"
+      }
+    },
+    {
+      "path": "comparison/p_relief_ledge.webp",
+      "mimeType": "image/webp",
+      "width": 1280,
+      "height": 390,
+      "bytes": 308718,
+      "sha256": "45e5a1eaeb2eaabf86d29008715f903d580f94345c43c4b17820cb37853fe7db",
+      "origin": {
+        "kind": "neutral-room-comparison",
+        "room": "p_relief_ledge",
+        "name": "Карниз страховки",
+        "sources": [
+          {
+            "version": "before",
+            "sourcePNGName": "p_relief_ledge.png",
+            "sourcePNGSHA256": "40e819e0fce6109506925d6be893e6bfcf11a92602fbd541323d0fd817c351f1",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          },
+          {
+            "version": "after",
+            "sourcePNGName": "p_relief_ledge.png",
+            "sourcePNGSHA256": "168e3583b59475a91d94b0e0f46e5a667fe61ac83adbb7abf02e7104a89008f8",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          }
+        ],
+        "panelSize": [
+          640,
+          360
+        ],
+        "resampling": "Each panel is reduced from 1280×720 to 640×360 with Pillow LANCZOS; labels are added above the images.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "p_relief_ledge.png",
+        "referencePNGSHA256": "6eb32962a6139d7f75e9ceab15909434bc258606ed28e1ef03715cce705719f7"
+      }
+    },
+    {
+      "path": "comparison/p_relief_winch.webp",
+      "mimeType": "image/webp",
+      "width": 1280,
+      "height": 390,
+      "bytes": 320624,
+      "sha256": "e807a89e38e0ecf97234d709a0bb340fe2f774597da255d756c4d28c10dc4414",
+      "origin": {
+        "kind": "neutral-room-comparison",
+        "room": "p_relief_winch",
+        "name": "Канатная станция",
+        "sources": [
+          {
+            "version": "before",
+            "sourcePNGName": "p_relief_winch.png",
+            "sourcePNGSHA256": "e8401e7eec0d1c910435899bdf39c7d4503fd4531eb78e909ce102522d1fe072",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          },
+          {
+            "version": "after",
+            "sourcePNGName": "p_relief_winch.png",
+            "sourcePNGSHA256": "e07560472950a118050576bfb6d775b07024c24caaf9a0688871fa742336e742",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          }
+        ],
+        "panelSize": [
+          640,
+          360
+        ],
+        "resampling": "Each panel is reduced from 1280×720 to 640×360 with Pillow LANCZOS; labels are added above the images.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "p_relief_winch.png",
+        "referencePNGSHA256": "35f586d3a786351100c9dd9a45cd62bdb39b10a9a23522e583f2949e0ca9cd5d"
+      }
+    },
+    {
+      "path": "comparison/p_relief_shelter.webp",
+      "mimeType": "image/webp",
+      "width": 1280,
+      "height": 390,
+      "bytes": 252028,
+      "sha256": "20d17d6b87ff353861f29dd48594f7c3db1afd7c78053e770b2bdcb3c7e2c5c3",
+      "origin": {
+        "kind": "neutral-room-comparison",
+        "room": "p_relief_shelter",
+        "name": "Укрытие смены",
+        "sources": [
+          {
+            "version": "before",
+            "sourcePNGName": "p_relief_shelter.png",
+            "sourcePNGSHA256": "b44e383d8003e6a4f7b3a68c0686947eb69ac11bbc17e6e7aa8addee918f8524",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          },
+          {
+            "version": "after",
+            "sourcePNGName": "p_relief_shelter.png",
+            "sourcePNGSHA256": "007b0dfd1fa0551e066514365d0b2499b8945594bfdf40a2837c517fae351f9f",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          }
+        ],
+        "panelSize": [
+          640,
+          360
+        ],
+        "resampling": "Each panel is reduced from 1280×720 to 640×360 with Pillow LANCZOS; labels are added above the images.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "p_relief_shelter.png",
+        "referencePNGSHA256": "0b5d9238131116e7ec25efc458df128b25eb2c4a5a9b42466fe0fae061c4f293"
+      }
+    },
+    {
+      "path": "comparison/p_return_vane.webp",
+      "mimeType": "image/webp",
+      "width": 1280,
+      "height": 390,
+      "bytes": 331362,
+      "sha256": "efc27e6e1c18000e2368bb2adc321033642de2fe417d378afd0295a35ea5a1a5",
+      "origin": {
+        "kind": "neutral-room-comparison",
+        "room": "p_return_vane",
+        "name": "Сигнальный выступ",
+        "sources": [
+          {
+            "version": "before",
+            "sourcePNGName": "p_return_vane.png",
+            "sourcePNGSHA256": "7092f8c9b8c7e835a67904efde33e577a7b96053512af74d822553a989ff3a10",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          },
+          {
+            "version": "after",
+            "sourcePNGName": "p_return_vane.png",
+            "sourcePNGSHA256": "f2b1b8f4ed66c678087ef90a762aa2ef74ceab14c9391d6d13a51d587f99b4c3",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          }
+        ],
+        "panelSize": [
+          640,
+          360
+        ],
+        "resampling": "Each panel is reduced from 1280×720 to 640×360 with Pillow LANCZOS; labels are added above the images.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "p_return_vane.png",
+        "referencePNGSHA256": "3e3b8028ede0c45578e6a0d793b23b786adebdcae7e5caa02c42c0ffbb0604c2"
+      }
+    },
+    {
+      "path": "comparison/p_star_eaves.webp",
+      "mimeType": "image/webp",
+      "width": 1280,
+      "height": 390,
+      "bytes": 380018,
+      "sha256": "83ef40b7789301f135c93319bf82aadc9f2854b78ac064fa948512fff5fb4e95",
+      "origin": {
+        "kind": "neutral-room-comparison",
+        "room": "p_star_eaves",
+        "name": "Карниз купола",
+        "sources": [
+          {
+            "version": "before",
+            "sourcePNGName": "p_star_eaves.png",
+            "sourcePNGSHA256": "5ee014f644b5e2e52c93c9491011e224108bceb7af6f220e6f28e11cc7c91a68",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          },
+          {
+            "version": "after",
+            "sourcePNGName": "p_star_eaves.png",
+            "sourcePNGSHA256": "ad6bdaa3a6addeb88f84a78ebf53651792a0e76c9a5741f9afb3bf220950ece2",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          }
+        ],
+        "panelSize": [
+          640,
+          360
+        ],
+        "resampling": "Each panel is reduced from 1280×720 to 640×360 with Pillow LANCZOS; labels are added above the images.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "p_star_eaves.png",
+        "referencePNGSHA256": "98bf5ec56c93a56b565b0d5bfe937aa20b4b0636003a0f225f4d0d5d92d68603"
+      }
+    },
+    {
+      "path": "comparison/p_star_shutter.webp",
+      "mimeType": "image/webp",
+      "width": 1280,
+      "height": 390,
+      "bytes": 440670,
+      "sha256": "1551a407ddfb6acd1f41784cd8041ed6cab2c7983d56fdba6d2f5252d54ab77d",
+      "origin": {
+        "kind": "neutral-room-comparison",
+        "room": "p_star_shutter",
+        "name": "Галерея ставни",
+        "sources": [
+          {
+            "version": "before",
+            "sourcePNGName": "p_star_shutter.png",
+            "sourcePNGSHA256": "dfc0fb7ba7f827d212339d74f2887e7f2579d7a45fcf9dbb643b3c7013cf9251",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          },
+          {
+            "version": "after",
+            "sourcePNGName": "p_star_shutter.png",
+            "sourcePNGSHA256": "d0c4b0aa5aaf03898c534d81231c26f1edacfb62792fee3512cb0d4035440ab5",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          }
+        ],
+        "panelSize": [
+          640,
+          360
+        ],
+        "resampling": "Each panel is reduced from 1280×720 to 640×360 with Pillow LANCZOS; labels are added above the images.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "p_star_shutter.png",
+        "referencePNGSHA256": "f496cc574608b00e6f86fa52bda46acbe9735e32e0dd483c27fafec81d254bf4"
+      }
+    },
+    {
+      "path": "comparison/p_star_beacon.webp",
+      "mimeType": "image/webp",
+      "width": 1280,
+      "height": 390,
+      "bytes": 318100,
+      "sha256": "e0f97c73f3ec716420f5c0d4bed949332069c1e9e4eff056befd611c9d19d80e",
+      "origin": {
+        "kind": "neutral-room-comparison",
+        "room": "p_star_beacon",
+        "name": "Фонарь над перевалом",
+        "sources": [
+          {
+            "version": "before",
+            "sourcePNGName": "p_star_beacon.png",
+            "sourcePNGSHA256": "4d898fbb8652b8ef3bcfbad6fe72b3e6b426e73011d826e822fbc68a15775229",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          },
+          {
+            "version": "after",
+            "sourcePNGName": "p_star_beacon.png",
+            "sourcePNGSHA256": "dd44def5818ba6f2735237e52531f949ae48e4d6bdb9d53f65f7c78be80edbf1",
+            "sourceSize": [
+              1280,
+              720
+            ]
+          }
+        ],
+        "panelSize": [
+          640,
+          360
+        ],
+        "resampling": "Each panel is reduced from 1280×720 to 640×360 with Pillow LANCZOS; labels are added above the images.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "p_star_beacon.png",
+        "referencePNGSHA256": "1fc8d7d2426bf60be6b23f0274e945efb6e1e9598d101bf766d7036b9fcb7eab"
+      }
+    },
+    {
+      "path": "contact-before.webp",
+      "mimeType": "image/webp",
+      "width": 1488,
+      "height": 994,
+      "bytes": 294666,
+      "sha256": "7127c95e1189b424b951e73ced65b774d48fe3b42558293caec25c6492770c20",
+      "origin": {
+        "kind": "neutral-room-contact-sheet",
+        "version": "before",
+        "rooms": [
+          "p_watch_gully",
+          "p_watch_board",
+          "p_relief_ledge",
+          "p_relief_winch",
+          "p_relief_shelter",
+          "p_return_vane",
+          "p_star_eaves",
+          "p_star_shutter",
+          "p_star_beacon"
+        ],
+        "sourceFrameSize": [
+          1280,
+          720
+        ],
+        "panelSize": [
+          480,
+          270
+        ],
+        "resampling": "Nine real canvas captures reduced to 480×270 with Pillow LANCZOS and arranged 3×3 with captions.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion.",
+        "reviewEncoding": "High-quality lossy WebP at quality 92, preserving the composed PNG dimensions. Reference PNG SHA256 is retained in verification."
+      },
+      "verification": {
+        "lossless": false,
+        "exactDecodedRGBAMatchToPNG": false,
+        "referencePNGName": "pamir-before-contact.png",
+        "referencePNGSHA256": "077e91979db3393204b74b4f24fff17a59a7bd1d5d95943b0ea4dcc43d3ac0f7",
+        "dimensionsPreserved": true,
+        "encoding": "WebP lossy",
+        "quality": 92,
+        "method": 6
+      }
+    },
+    {
+      "path": "contact-after.webp",
+      "mimeType": "image/webp",
+      "width": 1488,
+      "height": 994,
+      "bytes": 274996,
+      "sha256": "8316871ab6b454dec36c88166162074ac3ede2f06082d23b1bbb46e1d0088477",
+      "origin": {
+        "kind": "neutral-room-contact-sheet",
+        "version": "after",
+        "rooms": [
+          "p_watch_gully",
+          "p_watch_board",
+          "p_relief_ledge",
+          "p_relief_winch",
+          "p_relief_shelter",
+          "p_return_vane",
+          "p_star_eaves",
+          "p_star_shutter",
+          "p_star_beacon"
+        ],
+        "sourceFrameSize": [
+          1280,
+          720
+        ],
+        "panelSize": [
+          480,
+          270
+        ],
+        "resampling": "Nine real canvas captures reduced to 480×270 with Pillow LANCZOS and arranged 3×3 with captions.",
+        "qualification": "Staged neutral visual fixtures; not evidence of route completion.",
+        "reviewEncoding": "High-quality lossy WebP at quality 92, preserving the composed PNG dimensions. Reference PNG SHA256 is retained in verification."
+      },
+      "verification": {
+        "lossless": false,
+        "exactDecodedRGBAMatchToPNG": false,
+        "referencePNGName": "pamir-after-contact.png",
+        "referencePNGSHA256": "16cd7a1ada67ff4dc8acf91f8bebba9c921c751c45e7426d9f88b986edde8456",
+        "dimensionsPreserved": true,
+        "encoding": "WebP lossy",
+        "quality": 92,
+        "method": 6
+      }
+    },
+    {
+      "path": "states/mechanism-comparison.webp",
+      "mimeType": "image/webp",
+      "width": 1316,
+      "height": 1704,
+      "bytes": 364494,
+      "sha256": "5c1ea609fb501948b456754dfd331ebd15ff13184c17f3c1bcf653e026c92e90",
+      "origin": {
+        "kind": "mechanism-state-sheet",
+        "sourceMetadata": "states/metadata.json",
+        "qualification": "Explicit render-state fixtures with glow/particles/fog/bloom=0; no route-completion claim.",
+        "reviewEncoding": "High-quality lossy WebP at quality 92, preserving the composed PNG dimensions. Reference PNG SHA256 is retained in verification."
+      },
+      "verification": {
+        "lossless": false,
+        "exactDecodedRGBAMatchToPNG": false,
+        "referencePNGName": "mechanism-comparison.png",
+        "referencePNGSHA256": "21b43fd7620f404750840059bd3e713bf569580edf4a55ab8e1f52314c2548f5",
+        "dimensionsPreserved": true,
+        "encoding": "WebP lossy",
+        "quality": 92,
+        "method": 6
+      }
+    },
+    {
+      "path": "live/keyboard-pin-cleared.webp",
+      "mimeType": "image/webp",
+      "width": 960,
+      "height": 540,
+      "bytes": 171976,
+      "sha256": "0a4ca29168f868a6a33cde8361284327bfa097e90e7d265852e6297085fd2c8f",
+      "origin": {
+        "kind": "live-input-checkpoint",
+        "checkpoint": "keyboard-pin-cleared",
+        "sourceMetadata": "live/metadata.json",
+        "sourceFrameName": "keyboard-pin-cleared.png",
+        "resampling": "None; the original checkpoint PNG dimensions are preserved.",
+        "qualification": "Checkpoint from a fresh keyboard/touch input journey; see fixture setup and exact provenance in metadata."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "keyboard-pin-cleared.png",
+        "referencePNGSHA256": "38e70493136f085b3771074eec091b934e5cab5a161feb6dfd117e06e633f1b3"
+      }
+    },
+    {
+      "path": "live/keyboard-watch-open.webp",
+      "mimeType": "image/webp",
+      "width": 960,
+      "height": 540,
+      "bytes": 137210,
+      "sha256": "97c9648621003158829ca027b00e9e0a131ce7240535eddb923d0f88c1a02d96",
+      "origin": {
+        "kind": "live-input-checkpoint",
+        "checkpoint": "keyboard-watch-open",
+        "sourceMetadata": "live/metadata.json",
+        "sourceFrameName": "keyboard-watch-open.png",
+        "resampling": "None; the original checkpoint PNG dimensions are preserved.",
+        "qualification": "Checkpoint from a fresh keyboard/touch input journey; see fixture setup and exact provenance in metadata."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "keyboard-watch-open.png",
+        "referencePNGSHA256": "d393f8cd50c390c1fcddd906bc65399ef7313a293fe28525f4388ebf358936e0"
+      }
+    },
+    {
+      "path": "live/touch-rescued-watchman.webp",
+      "mimeType": "image/webp",
+      "width": 844,
+      "height": 390,
+      "bytes": 288436,
+      "sha256": "55b74e7be629ad2ffe7cc312eb96550543b76ae9706bdda94a336cbcca1bc0be",
+      "origin": {
+        "kind": "live-input-checkpoint",
+        "checkpoint": "touch-rescued-watchman",
+        "sourceMetadata": "live/metadata.json",
+        "sourceFrameName": "touch-rescued-watchman.png",
+        "resampling": "None; the original checkpoint PNG dimensions are preserved.",
+        "qualification": "Checkpoint from a fresh keyboard/touch input journey; see fixture setup and exact provenance in metadata."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "touch-rescued-watchman.png",
+        "referencePNGSHA256": "32e5c680cae22c5c2fd3f2024406f881abaaa4b989ad95a57ab2f933d2ddabde"
+      }
+    },
+    {
+      "path": "live/touch-shutter-open.webp",
+      "mimeType": "image/webp",
+      "width": 844,
+      "height": 390,
+      "bytes": 283910,
+      "sha256": "697df568f22680223ef2d2d8283775ee0f8cd0e3e99fa0324a0b508dbaf656b8",
+      "origin": {
+        "kind": "live-input-checkpoint",
+        "checkpoint": "touch-shutter-open",
+        "sourceMetadata": "live/metadata.json",
+        "sourceFrameName": "touch-shutter-open.png",
+        "resampling": "None; the original checkpoint PNG dimensions are preserved.",
+        "qualification": "Checkpoint from a fresh keyboard/touch input journey; see fixture setup and exact provenance in metadata."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "touch-shutter-open.png",
+        "referencePNGSHA256": "e2026e103d4294450f9ffd579793ad1f5fb6b628354f20d12e1bda77383af497"
+      }
+    },
+    {
+      "path": "live/touch-beacon-lit.webp",
+      "mimeType": "image/webp",
+      "width": 844,
+      "height": 390,
+      "bytes": 225728,
+      "sha256": "6f67efbfbff39d28f9b8154e7aa24cf75e1c8583e90ae1160f93ab3208c235d5",
+      "origin": {
+        "kind": "live-input-checkpoint",
+        "checkpoint": "touch-beacon-lit",
+        "sourceMetadata": "live/metadata.json",
+        "sourceFrameName": "touch-beacon-lit.png",
+        "resampling": "None; the original checkpoint PNG dimensions are preserved.",
+        "qualification": "Checkpoint from a fresh keyboard/touch input journey; see fixture setup and exact provenance in metadata."
+      },
+      "verification": {
+        "lossless": true,
+        "exactDecodedRGBAMatchToPNG": true,
+        "referencePNGName": "touch-beacon-lit.png",
+        "referencePNGSHA256": "6c9650c831a468e6f0327e12ce17088a3da179041fd5d14b0c6b8f27c903c2da"
+      }
+    }
+  ],
+  "imageBytes": 5045946,
+  "metadata": [
+    {
+      "path": "live/metadata.json",
+      "bytes": 5790,
+      "sha256": "08f2653f7b0f9ad63941df1dbd16bcee96dff3892cbf50f96d75d3c9191917a5"
+    },
+    {
+      "path": "metadata-after.json",
+      "bytes": 12013,
+      "sha256": "d70df5a1c062bb57c97123941dc76a5b6e3d94f24e6e810f9437db0b5ced5c04"
+    },
+    {
+      "path": "metadata-before.json",
+      "bytes": 11905,
+      "sha256": "2f0d6c13c685b1cb25e433ac36ad275c9d8ac0f1db4267e470b2a72ac76ed738"
+    },
+    {
+      "path": "states/metadata.json",
+      "bytes": 14268,
+      "sha256": "ca0c4dd0f814ade43eea93282d849fd88982c750a0d02177810e0a6a88c47ddd"
+    }
+  ],
+  "resultBranch": "redesign/4.0-pamir-complete",
+  "branchNote": "The captures were made in a local redesign/4.0-pamir checkout. The verified full version is published separately because another session changed the requested remote branch."
+}

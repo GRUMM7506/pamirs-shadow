@@ -1,0 +1,355 @@
+{
+  "source": "Actual game canvas in local Chromium; staged room screenshots, not route completion.",
+  "sourceCommit": "b0569fb37f7239cb02ea604fbb24c7dae8a982c2",
+  "browser": "158.0.8127.0",
+  "capturedAtUTC": "2026-12-11T15:01:23.496Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720,
+    "deviceScaleFactor": 1
+  },
+  "query": "?play=1&ab=all&hd=2&assets=procedural&atmos=procedural",
+  "fixture": "For every room: stop loop, newGame(-1), give('all'), tp(room), 50 neutral frames, clear toast/banner, render(1).",
+  "neutralFrames": 50,
+  "rooms": [
+    {
+      "room": "p_watch_gully",
+      "name": "Ледяной желоб",
+      "x": 219,
+      "y": 177,
+      "flags": {},
+      "png": {
+        "file": "p_watch_gully.png",
+        "bytes": 817832,
+        "sha256": "20a06767463db141e043fa48e0448af96f556d3eefb318063753ec05dbf533a6"
+      },
+      "webp": {
+        "file": "p_watch_gully.webp",
+        "bytes": 592684,
+        "sha256": "a8e743029f777a639d6c6ec2b08c6ff562c97071b03fa4e19dbaaea732c030ae",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "20a06767463db141e043fa48e0448af96f556d3eefb318063753ec05dbf533a6",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_watch_board",
+      "name": "Пост дежурных",
+      "x": 259,
+      "y": 156,
+      "flags": {},
+      "png": {
+        "file": "p_watch_board.png",
+        "bytes": 617393,
+        "sha256": "d6728f5d2e15716727daeb51606b994317f8cb3870ff4bf86d62d3d1b63c1ec6"
+      },
+      "webp": {
+        "file": "p_watch_board.webp",
+        "bytes": 451130,
+        "sha256": "d61c87a43b4c27f9d375bece14a59323d1442e6252b9699e37ca71af2e48fb17",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "d6728f5d2e15716727daeb51606b994317f8cb3870ff4bf86d62d3d1b63c1ec6",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_relief_ledge",
+      "name": "Карниз страховки",
+      "x": 220,
+      "y": 124,
+      "flags": {},
+      "png": {
+        "file": "p_relief_ledge.png",
+        "bytes": 840223,
+        "sha256": "40e819e0fce6109506925d6be893e6bfcf11a92602fbd541323d0fd817c351f1"
+      },
+      "webp": {
+        "file": "p_relief_ledge.webp",
+        "bytes": 608500,
+        "sha256": "0b2036506ddb3e703d511fd60e86c5abd508604e448f3e82ce3b4855e93e820e",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "40e819e0fce6109506925d6be893e6bfcf11a92602fbd541323d0fd817c351f1",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_relief_winch",
+      "name": "Канатная станция",
+      "x": 257,
+      "y": 220,
+      "flags": {},
+      "png": {
+        "file": "p_relief_winch.png",
+        "bytes": 827238,
+        "sha256": "e8401e7eec0d1c910435899bdf39c7d4503fd4531eb78e909ce102522d1fe072"
+      },
+      "webp": {
+        "file": "p_relief_winch.webp",
+        "bytes": 598462,
+        "sha256": "9b9cad6ff126d4d63616f69e1519bb935047491d3efd491c0ceadb1b425577b7",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "e8401e7eec0d1c910435899bdf39c7d4503fd4531eb78e909ce102522d1fe072",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_relief_shelter",
+      "name": "Укрытие смены",
+      "x": 243,
+      "y": 220,
+      "flags": {},
+      "png": {
+        "file": "p_relief_shelter.png",
+        "bytes": 585707,
+        "sha256": "b44e383d8003e6a4f7b3a68c0686947eb69ac11bbc17e6e7aa8addee918f8524"
+      },
+      "webp": {
+        "file": "p_relief_shelter.webp",
+        "bytes": 428232,
+        "sha256": "599dacd5db789b67728ace19439e9eff2b4e7367c6e31a7f3452eb6f0ecca2de",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "b44e383d8003e6a4f7b3a68c0686947eb69ac11bbc17e6e7aa8addee918f8524",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_return_vane",
+      "name": "Сигнальный выступ",
+      "x": 248,
+      "y": 134,
+      "flags": {},
+      "png": {
+        "file": "p_return_vane.png",
+        "bytes": 872895,
+        "sha256": "7092f8c9b8c7e835a67904efde33e577a7b96053512af74d822553a989ff3a10"
+      },
+      "webp": {
+        "file": "p_return_vane.webp",
+        "bytes": 630944,
+        "sha256": "4e6a65e9037c244ac68962321c3fbf0d017801055b88e34b9bfba90c85388041",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "7092f8c9b8c7e835a67904efde33e577a7b96053512af74d822553a989ff3a10",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_star_eaves",
+      "name": "Карниз купола",
+      "x": 238,
+      "y": 190,
+      "flags": {},
+      "png": {
+        "file": "p_star_eaves.png",
+        "bytes": 875213,
+        "sha256": "5ee014f644b5e2e52c93c9491011e224108bceb7af6f220e6f28e11cc7c91a68"
+      },
+      "webp": {
+        "file": "p_star_eaves.webp",
+        "bytes": 635796,
+        "sha256": "a7dc290ad172f37f5d2ccfeea51cda886602d7f62eebd5938f52a83b23141750",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "5ee014f644b5e2e52c93c9491011e224108bceb7af6f220e6f28e11cc7c91a68",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_star_shutter",
+      "name": "Галерея ставни",
+      "x": 194,
+      "y": 140,
+      "flags": {},
+      "png": {
+        "file": "p_star_shutter.png",
+        "bytes": 798509,
+        "sha256": "dfc0fb7ba7f827d212339d74f2887e7f2579d7a45fcf9dbb643b3c7013cf9251"
+      },
+      "webp": {
+        "file": "p_star_shutter.webp",
+        "bytes": 582672,
+        "sha256": "0d6cbdc513b60222a1642b1e43c693e10788251df0b379a47f7dfe7d6a8b63b2",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "dfc0fb7ba7f827d212339d74f2887e7f2579d7a45fcf9dbb643b3c7013cf9251",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_star_beacon",
+      "name": "Фонарь над перевалом",
+      "x": 243,
+      "y": 124,
+      "flags": {},
+      "png": {
+        "file": "p_star_beacon.png",
+        "bytes": 635999,
+        "sha256": "4d898fbb8652b8ef3bcfbad6fe72b3e6b426e73011d826e822fbc68a15775229"
+      },
+      "webp": {
+        "file": "p_star_beacon.webp",
+        "bytes": 465652,
+        "sha256": "e28f3dbf3249309cac69564ed15aab64de252874434c776e03e09b87367c732d",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "4d898fbb8652b8ef3bcfbad6fe72b3e6b426e73011d826e822fbc68a15775229",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_wind",
+      "name": "Ветреный уступ",
+      "x": 197,
+      "y": 220,
+      "flags": {},
+      "png": {
+        "file": "p_wind.png",
+        "bytes": 850079,
+        "sha256": "407e706a59a2ee61d50d1d0a38ba78494fbae67e952bf8bbf23a10bcba76162a"
+      },
+      "webp": {
+        "file": "p_wind.webp",
+        "bytes": 615410,
+        "sha256": "a52f67214773eb1f6a38b60682a9e7454635e402759e1c5d7b288c40bbd3a26c",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "407e706a59a2ee61d50d1d0a38ba78494fbae67e952bf8bbf23a10bcba76162a",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_shrine",
+      "name": "Святилище крюка",
+      "x": 243,
+      "y": 220,
+      "flags": {},
+      "png": {
+        "file": "p_shrine.png",
+        "bytes": 859101,
+        "sha256": "5f7ecc19dd3fbde8c62437909d4be3d677e1d6d805a33404f2dd67bd3089e0bd"
+      },
+      "webp": {
+        "file": "p_shrine.webp",
+        "bytes": 618158,
+        "sha256": "5e77e6a544ac4652d7fff3faaeaf9189d49f4e60f361d4a82a4be5cd8dae4609",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "5f7ecc19dd3fbde8c62437909d4be3d677e1d6d805a33404f2dd67bd3089e0bd",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_bridge",
+      "name": "Пропасть",
+      "x": 243,
+      "y": 44,
+      "flags": {},
+      "png": {
+        "file": "p_bridge.png",
+        "bytes": 855967,
+        "sha256": "fd71f4fc516a41d537af80867623d5795a68f851b7762c1934a9b450b2eeb6ee"
+      },
+      "webp": {
+        "file": "p_bridge.webp",
+        "bytes": 621620,
+        "sha256": "cd789bfc442af62676b29d33e98fa7b858e8fb768dda761238d7a49a7a11c4e9",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "fd71f4fc516a41d537af80867623d5795a68f851b7762c1934a9b450b2eeb6ee",
+      "sourceImageIncluded": false
+    },
+    {
+      "room": "p_star",
+      "name": "Обсерватория",
+      "x": 211,
+      "y": 156,
+      "flags": {},
+      "png": {
+        "file": "p_star.png",
+        "bytes": 835640,
+        "sha256": "668c34284e3b4fd5b7fe5c7ae95c4f0de8a8c1dc02733ab57409c5db68330d07"
+      },
+      "webp": {
+        "file": "p_star.webp",
+        "bytes": 596628,
+        "sha256": "ded2e84bbbd983e62f752a86d3c35c9fbcd9a7d4cef2cbfa142fed92aac86e9c",
+        "losslessPixelMatch": true
+      },
+      "sourcePNGSHA256": "668c34284e3b4fd5b7fe5c7ae95c4f0de8a8c1dc02733ab57409c5db68330d07",
+      "sourceImageIncluded": false
+    }
+  ],
+  "errors": [],
+  "imageEncoding": "PNG originals and lossless WebP, verified for identical decoded RGBA pixels.",
+  "sourceAnnotation": {
+    "repository": "https://github.com/GRUMM7506/pamirs-shadow",
+    "baseCommit": "b0569fb37f7239cb02ea604fbb24c7dae8a982c2",
+    "revision": "b0569fb37f7239cb02ea604fbb24c7dae8a982c2",
+    "sourceSHA256": {
+      "src/game/entities/mech.ts": "dbb01c8e0efec2d57d6c9862defdce30bcf6e5bb507f0fdb78ff92685f2fbb65",
+      "src/game/entities/observatory.ts": "54bf05980fa5c6080db213bc68efccc72f8df27605ce518d4737952ebcefd76d",
+      "src/game/entities/pamir-relief.ts": "56dedbb3dc198ac49ffa3c8ac17583ae15e950a3638d8afeca6f32c3b45654b4",
+      "src/game/entities/pamir-return.ts": "7c445568cd4dde7f722b3ba675c159459dc4cee213fab70c24901228a560a7f4",
+      "src/game/entities/pamir-watch-route.ts": "76c56e0fd07a6070206bcea728632df289224f8e38311afc80d32f6ef6e61c86",
+      "src/game/play.ts": "04722dd89e42f591e6c440e74c834927dd5d5cd0ed2f659e260219d421958ccd",
+      "src/world/rooms/pamir.ts": "51af663969ddfe847f61d4ae99ac7e50bfc5d26e5cb8000e586db4a77b1c53f3"
+    }
+  },
+  "reviewAnnotation": "Full 1280×720 PNG and lossless WebP originals remain in local evidence. Room comparisons are reduced to 640×360 panels and stored losslessly. The contact overview is quality-92 lossy WebP at unchanged dimensions.",
+  "unchangedOriginalRooms": [
+    {
+      "room": "p_wind",
+      "differentPixels": 0,
+      "beforePNGSHA256": "407e706a59a2ee61d50d1d0a38ba78494fbae67e952bf8bbf23a10bcba76162a",
+      "afterPNGSHA256": "407e706a59a2ee61d50d1d0a38ba78494fbae67e952bf8bbf23a10bcba76162a",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "room": "p_shrine",
+      "differentPixels": 0,
+      "beforePNGSHA256": "5f7ecc19dd3fbde8c62437909d4be3d677e1d6d805a33404f2dd67bd3089e0bd",
+      "afterPNGSHA256": "5f7ecc19dd3fbde8c62437909d4be3d677e1d6d805a33404f2dd67bd3089e0bd",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "room": "p_bridge",
+      "differentPixels": 0,
+      "beforePNGSHA256": "fd71f4fc516a41d537af80867623d5795a68f851b7762c1934a9b450b2eeb6ee",
+      "afterPNGSHA256": "fd71f4fc516a41d537af80867623d5795a68f851b7762c1934a9b450b2eeb6ee",
+      "size": [
+        1280,
+        720
+      ]
+    },
+    {
+      "room": "p_star",
+      "differentPixels": 0,
+      "beforePNGSHA256": "668c34284e3b4fd5b7fe5c7ae95c4f0de8a8c1dc02733ab57409c5db68330d07",
+      "afterPNGSHA256": "668c34284e3b4fd5b7fe5c7ae95c4f0de8a8c1dc02733ab57409c5db68330d07",
+      "size": [
+        1280,
+        720
+      ]
+    }
+  ],
+  "reviewEncoding": {
+    "contact": {
+      "file": "contact-before.webp",
+      "lossless": false,
+      "quality": 92,
+      "dimensionsPreserved": true
+    },
+    "comparisons": {
+      "lossless": true,
+      "exactDecodedRGBAMatchToComposedPNG": true,
+      "panelSize": [
+        640,
+        360
+      ],
+      "originalFrameSize": [
+        1280,
+        720
+      ]
+    }
+  }
+}

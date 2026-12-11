@@ -1,0 +1,536 @@
+{
+  "source": "Actual local Chromium game canvas. Staged render-only fixtures; NOT evidence of route completion.",
+  "staging": "Flags, RescueWinch.travel and Observatory.warm are deliberately assigned to inspect rendering only. Controls and progression are verified by separate gameplay tests.",
+  "sourceCommit": "b0569fb37f7239cb02ea604fbb24c7dae8a982c2",
+  "sourceHashes": {
+    "src/gfx/pamir-architecture.ts": "e56d1413f85d6d145641512332562607c215b710ef910987120e09e15980a814",
+    "src/game/play.ts": "d86b22b11d1ef999bcdd796f427951648d28afa028896ea238dc1eb2eaa3ab14",
+    "src/game/entities/mech.ts": "453410418eb30e75e5a3839cb11c8009946ab44516935e2adb60d1cf20b1518d",
+    "src/game/entities/pamir-watch-route.ts": "e11fce11e9a76da3d4a903681280bb1f36118c62b7c8ae501e4756efe83d1dbb",
+    "src/game/entities/pamir-relief.ts": "c15360b59b051f31df4f21b9c6e13a8e4aebea2b56fb6cb86ac9a34c861f5b2c",
+    "src/game/entities/pamir-return.ts": "4f4621927ff0eaff10b86bfb9d3524fd832cc11c92e3bddd97387e909a4e43c7",
+    "src/game/entities/observatory.ts": "d93ac60be88056b9b7d9c918310edeaf9d45f8a276ed85a573cf534e7ca5d331",
+    "src/world/rooms/pamir.ts": "3eabaac50f69ca5e833bb06411143e0a9f6870e57795193d9aba241b38fe4568"
+  },
+  "browser": "158.0.8127.0",
+  "capturedAtUTC": "2026-12-11T15:05:48.813Z",
+  "viewport": {
+    "width": 1280,
+    "height": 720,
+    "deviceScaleFactor": 1
+  },
+  "query": "?play=1&ab=all&hd=2&assets=procedural&atmos=procedural",
+  "frames": 45,
+  "time": 163,
+  "states": [
+    {
+      "name": "station-slack",
+      "room": "p_relief_winch",
+      "at": [
+        6,
+        14
+      ],
+      "flags": {},
+      "player": {
+        "x": 112,
+        "y": 220
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "station-slack.png",
+        "bytes": 768968,
+        "sha256": "4af5b3579595c819123937e50ed904fdab3e3486a1eb22690eddc6de853a3387"
+      },
+      "webp": {
+        "file": "station-slack.webp",
+        "bytes": 558286,
+        "sha256": "6b5c2ac433aab14e401a803a3038121b70d0c901521a82545806129d9da6ad52",
+        "losslessPixelMatch": true
+      }
+    },
+    {
+      "name": "station-taut",
+      "room": "p_relief_winch",
+      "at": [
+        6,
+        14
+      ],
+      "flags": {
+        "pamir_rope_set": 1
+      },
+      "player": {
+        "x": 112,
+        "y": 220
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "station-taut.png",
+        "bytes": 770879,
+        "sha256": "aa8c3eec590f0c5c47e672a14171da1cb7dbc706f01107d7a72cb71ab95c2f8e"
+      },
+      "webp": {
+        "file": "station-taut.webp",
+        "bytes": 559650,
+        "sha256": "ce31348e3409dd9bd5381eb4e3520a00ef8581e4d00bcdf736ff4e95cce0d458",
+        "losslessPixelMatch": true
+      }
+    },
+    {
+      "name": "station-raising",
+      "room": "p_relief_winch",
+      "at": [
+        6,
+        14
+      ],
+      "flags": {
+        "pamir_rope_set": 1
+      },
+      "travel": 42,
+      "player": {
+        "x": 112,
+        "y": 220
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "station-raising.png",
+        "bytes": 777197,
+        "sha256": "7d47c5cbc2b12c5215cde0e635b13fb47ba2655e91bc9dc8f87ae7d93e869cc6"
+      },
+      "webp": {
+        "file": "station-raising.webp",
+        "bytes": 564126,
+        "sha256": "5ff5436a9c3afb19db09ffa0b4b1f42ad1cfadfc96338552e48139af7ad791c0",
+        "losslessPixelMatch": true
+      }
+    },
+    {
+      "name": "station-rescued",
+      "room": "p_relief_winch",
+      "at": [
+        6,
+        14
+      ],
+      "flags": {
+        "pamir_rope_set": 1,
+        "pamir_relief_done": 1
+      },
+      "player": {
+        "x": 112,
+        "y": 220
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "station-rescued.png",
+        "bytes": 784187,
+        "sha256": "a52e4d613f9e3d655e480946a580744d59c10e09a950d73b7b4bfdc91eda068d"
+      },
+      "webp": {
+        "file": "station-rescued.webp",
+        "bytes": 567866,
+        "sha256": "235095028e6b6c783afa8ed5368e7ec2b4a9923b98c7ac7a15fcae7b7e63a8e9",
+        "losslessPixelMatch": true
+      }
+    },
+    {
+      "name": "shutter-closed",
+      "room": "p_star_shutter",
+      "at": [
+        10,
+        11
+      ],
+      "flags": {},
+      "player": {
+        "x": 127,
+        "y": 172
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "shutter-closed.png",
+        "bytes": 743342,
+        "sha256": "98c9461b8240b1acd1384e4a9ab8cdd5c88eb26aeaf29a079747ed6ebaafef9a"
+      },
+      "webp": {
+        "file": "shutter-closed.webp",
+        "bytes": 544378,
+        "sha256": "e9c1168e836d2bf33c8621b6bc0dfb44189d685b1ae7d998fe92987f96fd9654",
+        "losslessPixelMatch": true
+      }
+    },
+    {
+      "name": "shutter-open",
+      "room": "p_star_shutter",
+      "at": [
+        10,
+        11
+      ],
+      "flags": {
+        "p_observatory_shutter": 1
+      },
+      "player": {
+        "x": 127,
+        "y": 172
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "shutter-open.png",
+        "bytes": 749858,
+        "sha256": "5b66a2cb170e3905717cc55ed1018deff2fbaf4f0083b1a49c373126a3f1cdfc"
+      },
+      "webp": {
+        "file": "shutter-open.webp",
+        "bytes": 548824,
+        "sha256": "19e9cdcc029165b837fe35f374279ddec47763dbb273fce0a152907f67f4ed8f",
+        "losslessPixelMatch": true
+      }
+    },
+    {
+      "name": "lens-cold",
+      "room": "p_star_beacon",
+      "at": [
+        22,
+        6
+      ],
+      "flags": {
+        "p_observatory_shutter": 1
+      },
+      "player": {
+        "x": 355,
+        "y": 92
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "lens-cold.png",
+        "bytes": 441650,
+        "sha256": "5da391df54be0c2294b079b5b8e57a34fffcaae7cbdc7fad656461b67077a4f0"
+      },
+      "webp": {
+        "file": "lens-cold.webp",
+        "bytes": 314364,
+        "sha256": "a2133377553d532a42be2cb27ca8bd3e0a62a13bec26a30b8cb8f8ccee639380",
+        "losslessPixelMatch": true
+      }
+    },
+    {
+      "name": "lens-warming",
+      "room": "p_star_beacon",
+      "at": [
+        22,
+        6
+      ],
+      "flags": {
+        "p_observatory_shutter": 1
+      },
+      "warm": 18,
+      "player": {
+        "x": 355,
+        "y": 92
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "lens-warming.png",
+        "bytes": 445243,
+        "sha256": "a76db705f6a853fe294ea00b0129a2335e1f6fa711d08f553028107f55a7aaf3"
+      },
+      "webp": {
+        "file": "lens-warming.webp",
+        "bytes": 317124,
+        "sha256": "ad5fc3d8f77a25545275fb901e42ba7b712f87611d5511aa6558afe589cf1a4c",
+        "losslessPixelMatch": true
+      }
+    },
+    {
+      "name": "lens-lit",
+      "room": "p_star_beacon",
+      "at": [
+        22,
+        6
+      ],
+      "flags": {
+        "p_observatory_shutter": 1,
+        "p_observatory_beacon": 1
+      },
+      "player": {
+        "x": 355,
+        "y": 92
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "lens-lit.png",
+        "bytes": 453118,
+        "sha256": "f233d795bf18b69aff6f5478d44ff4cceda90caec8057463e23b5d41cc867590"
+      },
+      "webp": {
+        "file": "lens-lit.webp",
+        "bytes": 322134,
+        "sha256": "658d2935ed78104a570b4bd920b69675c564a16ad88d6fb6c777830518b10a2f",
+        "losslessPixelMatch": true
+      }
+    },
+    {
+      "name": "shelter-warm",
+      "room": "p_relief_shelter",
+      "at": [
+        10,
+        14
+      ],
+      "flags": {
+        "pamir_rope_set": 1,
+        "pamir_relief_done": 1
+      },
+      "player": {
+        "x": 163,
+        "y": 220
+      },
+      "effectiveGraphics": {
+        "resolution": 2,
+        "background": 2,
+        "parallax": true,
+        "lightDetail": 1,
+        "shadows": 2,
+        "glow": 0,
+        "bloom": 0,
+        "fog": 0,
+        "shafts": true,
+        "foreground": true,
+        "weather": 2,
+        "particles": 0,
+        "reflections": 2,
+        "caustics": true,
+        "waterWaves": true,
+        "colorGrade": true,
+        "vignette": true,
+        "flashes": true,
+        "rainVeil": true
+      },
+      "png": {
+        "file": "shelter-warm.png",
+        "bytes": 531574,
+        "sha256": "f3851f750be592d09c3872d2707fe00cb5ecf2a4bd71a9819615d7cab824143d"
+      },
+      "webp": {
+        "file": "shelter-warm.webp",
+        "bytes": 385506,
+        "sha256": "005bdc7ae0cc6b5b6d1f8a1d8d929772f41f9aea097b2db5d346e5b94fe35aaf",
+        "losslessPixelMatch": true
+      }
+    }
+  ],
+  "errors": [],
+  "comparison": {
+    "png": {
+      "file": "mechanism-comparison.png",
+      "bytes": 1343170,
+      "sha256": "21b43fd7620f404750840059bd3e713bf569580edf4a55ab8e1f52314c2548f5"
+    },
+    "webp": {
+      "file": "mechanism-comparison.webp",
+      "bytes": 364494,
+      "sha256": "5c1ea609fb501948b456754dfd331ebd15ff13184c17f3c1bcf653e026c92e90",
+      "losslessPixelMatch": false,
+      "quality": 92,
+      "encoding": "WebP lossy",
+      "dimensionsPreserved": true
+    },
+    "panels": [
+      "station-slack",
+      "station-taut",
+      "shutter-closed",
+      "shutter-open",
+      "lens-cold",
+      "lens-lit",
+      "station-rescued",
+      "shelter-warm"
+    ],
+    "previewScaling": "Original canvas captures reduced from 1280×720 to 640×360 with nearest-neighbour sampling. Full source PNGs retained.",
+    "sourceLosslessWebP": {
+      "file": "mechanism-comparison.webp",
+      "bytes": 1259890,
+      "sha256": "67ca44e2b6d55627cd4b9340aa8373198301952eafb3e6f290f808fcb0cd8873",
+      "losslessPixelMatch": true,
+      "includedInReview": false
+    }
+  },
+  "imageEncoding": "Original PNGs and lossless WebP fixture frames remain in local evidence. The repository comparison overview is quality-92 lossy WebP at unchanged dimensions; its PNG reference hash is retained.",
+  "reviewSheet": "mechanism-comparison.webp",
+  "reviewAnnotation": "Only the quality-92 lossy comparison overview is included. Individual source fixtures and the source lossless overview remain in local evidence."
+}

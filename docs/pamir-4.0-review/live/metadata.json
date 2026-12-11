@@ -1,0 +1,143 @@
+{
+  "kind": "live-input evidence",
+  "base_commit": "b0569fb37f7239cb02ea604fbb24c7dae8a982c2",
+  "source": "Locally built Pamir working tree; exact source hashes below",
+  "test_file": "e2e/pamir-input-journeys.spec.ts",
+  "test_file_sha256": "d6e38da6f8f2571c2efc4149a4b2f67d9969b3659e8e08793ec998d4f0b5febb",
+  "chromium": "158.0.8127.0",
+  "keyboard": "Automated browser keyboard input via Playwright page.keyboard and existing Input handlers",
+  "touch": "Chromium CDP multitouch emulation through existing Input and TouchControls; physical phone and Safari not tested",
+  "setup": "Initial room and earned abilities selected by URL; version-3 save fixtures installed before menu boot",
+  "journey_constraints": [
+    "ordinary animation loop running",
+    "no DevApi.drive",
+    "no teleport after setup",
+    "no movement or physics writes",
+    "no flag writes",
+    "no manual loop updates"
+  ],
+  "stats": {
+    "startTime": "2026-12-11T15:25:29.424Z",
+    "duration": 207795.032,
+    "expected": 7,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "cases": [
+    {
+      "title": "клавиатура: пост Мадины, стопор и подъём к крюку без телепортов",
+      "status": "passed",
+      "duration_ms": 26113
+    },
+    {
+      "title": "тач: пост Мадины, стопор и подъём к крюку без телепортов",
+      "status": "passed",
+      "duration_ms": 29915
+    },
+    {
+      "title": "клавиатура: промах на страховке, повтор, лебёдка и исправленное донесение",
+      "status": "passed",
+      "duration_ms": 28708
+    },
+    {
+      "title": "тач: промах на страховке, повтор, лебёдка и исправленное донесение",
+      "status": "passed",
+      "duration_ms": 33301
+    },
+    {
+      "title": "клавиатура: два кольца Фархода, ставня в затишье и непрерывный свет у линзы",
+      "status": "passed",
+      "duration_ms": 35937
+    },
+    {
+      "title": "тач: два кольца Фархода, ставня в затишье и непрерывный свет у линзы",
+      "status": "passed",
+      "duration_ms": 44899
+    },
+    {
+      "title": "клавиатура: старые слоты загружаются без добавления новых флагов Памира",
+      "status": "passed",
+      "duration_ms": 6676
+    }
+  ],
+  "game_source_sha256": {
+    "src/game/entities/mech.ts": "453410418eb30e75e5a3839cb11c8009946ab44516935e2adb60d1cf20b1518d",
+    "src/game/entities/observatory.ts": "d93ac60be88056b9b7d9c918310edeaf9d45f8a276ed85a573cf534e7ca5d331",
+    "src/game/entities/pamir-relief.ts": "c15360b59b051f31df4f21b9c6e13a8e4aebea2b56fb6cb86ac9a34c861f5b2c",
+    "src/game/entities/pamir-return.ts": "4f4621927ff0eaff10b86bfb9d3524fd832cc11c92e3bddd97387e909a4e43c7",
+    "src/game/entities/pamir-watch-route.ts": "e11fce11e9a76da3d4a903681280bb1f36118c62b7c8ae501e4756efe83d1dbb",
+    "src/game/play.ts": "d86b22b11d1ef999bcdd796f427951648d28afa028896ea238dc1eb2eaa3ab14",
+    "src/gfx/pamir-architecture.ts": "e56d1413f85d6d145641512332562607c215b710ef910987120e09e15980a814",
+    "src/world/rooms/pamir.ts": "3eabaac50f69ca5e833bb06411143e0a9f6870e57795193d9aba241b38fe4568"
+  },
+  "images": [
+    {
+      "file": "keyboard-pin-cleared.png",
+      "device": "keyboard",
+      "room": "p_watch_gully",
+      "asserted_checkpoint_flags": {
+        "p_watch_route_clear": 1
+      },
+      "width": 960,
+      "height": 540,
+      "sha256": "38e70493136f085b3771074eec091b934e5cab5a161feb6dfd117e06e633f1b3",
+      "source": "live ordinary loop; checkpoint reached by input; flags not staged"
+    },
+    {
+      "file": "keyboard-watch-open.png",
+      "device": "keyboard",
+      "room": "p_watch_board",
+      "asserted_checkpoint_flags": {
+        "p_watch_route_clear": 1,
+        "p_watch_route_call": 1,
+        "p_watch_route_ready": 1
+      },
+      "width": 960,
+      "height": 540,
+      "sha256": "d393f8cd50c390c1fcddd906bc65399ef7313a293fe28525f4388ebf358936e0",
+      "source": "live ordinary loop; checkpoint reached by input; flags not staged"
+    },
+    {
+      "file": "touch-rescued-watchman.png",
+      "device": "touch",
+      "room": "p_relief_winch",
+      "asserted_checkpoint_flags": {
+        "pamir_rope_set": 1,
+        "pamir_relief_done": 1
+      },
+      "width": 844,
+      "height": 390,
+      "sha256": "32e5c680cae22c5c2fd3f2024406f881abaaa4b989ad95a57ab2f933d2ddabde",
+      "source": "live ordinary loop; checkpoint reached by input; flags not staged"
+    },
+    {
+      "file": "touch-shutter-open.png",
+      "device": "touch",
+      "room": "p_star_shutter",
+      "asserted_checkpoint_flags": {
+        "q:observatory": 1,
+        "p_observatory_shutter": 1
+      },
+      "width": 844,
+      "height": 390,
+      "sha256": "e2026e103d4294450f9ffd579793ad1f5fb6b628354f20d12e1bda77383af497",
+      "source": "live ordinary loop; checkpoint reached by input; flags not staged"
+    },
+    {
+      "file": "touch-beacon-lit.png",
+      "device": "touch",
+      "room": "p_star_beacon",
+      "asserted_checkpoint_flags": {
+        "q:observatory": 1,
+        "p_observatory_shutter": 1,
+        "p_observatory_beacon": 1
+      },
+      "width": 844,
+      "height": 390,
+      "sha256": "6c9650c831a468e6f0327e12ce17088a3da179041fd5d14b0c6b8f27c903c2da",
+      "source": "live ordinary loop; checkpoint reached by input; flags not staged"
+    }
+  ],
+  "reviewAnnotation": "The five checkpoint PNGs are reproduced as lossless WebP with their original dimensions. Full originals and test report remain in local evidence."
+}
