@@ -9,92 +9,115 @@ export interface SwWorker {
   state: string;
   postMessage(m: unknown): void;
   addEventListener(t: 'statechange', f: () => void): void;
+  removeEventListener(t: 'statechange', f: () => void): void;
 }
 export interface SwRegistration {
   installing: SwWorker | null;
   waiting: SwWorker | null;
   update(): Promise<unknown>;
-  addEventListener(t: 'updatefound', f: () => void): void;
 }
 export interface SwContainer {
   controller: unknown;
   addEventListener(t: 'controllerchange', f: () => void): void;
 }
 
-export type CheckResult = 'ready' | 'none' | 'offline' | 'unsupported';
+export type CheckResult = 'ready' | 'none' | 'offline' | 'retry' | 'unsupported';
 
 let reg: SwRegistration | null = null;
 let sw: SwContainer | null = null;
-let waiting: SwWorker | null = null;
-let applying = false;
+let initialController: unknown = null;
+let checking: Promise<CheckResult> | null = null;
+let applyTimer: ReturnType<typeof setTimeout> | null = null;
 let reload: () => void = () => location.reload();
 
-/** Свежая сборка скачана и ждёт включения. */
-export const updateReady = (): boolean => waiting !== null;
-/** Игра работает через service worker (проверять обновления есть смысл). */
+/** Совпадает с регистрацией даже после обновления из соседней вкладки. */
+const readyWorker = (): SwWorker | null => sw?.controller && reg?.waiting?.state === 'installed' ? reg.waiting : null;
+const alreadyActivated = (): boolean => Boolean(initialController && sw?.controller && sw.controller !== initialController);
+export const updateReady = (): boolean => readyWorker() !== null || alreadyActivated();
 export const updateSupported = (): boolean => reg !== null;
 
-function track(w: SwWorker | null): void {
-  if (!w) return;
-  const done = (): void => {
-    // первая установка (контроллера ещё нет) — это не обновление
-    if (w.state === 'installed' && sw?.controller) waiting = w;
-  };
-  done();
-  w.addEventListener('statechange', done);
-}
-
-export function initUpdate(r: SwRegistration, c: SwContainer, onReload?: () => void): void {
+export function initUpdate(r: SwRegistration, c: SwContainer, onReload: () => void = () => location.reload()): void {
   reg = r;
   sw = c;
-  waiting = null;
-  applying = false;
-  if (onReload) reload = onReload;
-  track(r.waiting);
-  track(r.installing);
-  r.addEventListener('updatefound', () => track(r.installing));
+  initialController = c.controller;
+  checking = null;
+  if (applyTimer !== null) clearTimeout(applyTimer);
+  applyTimer = null;
+  reload = onReload;
   c.addEventListener('controllerchange', () => {
-    if (applying) reload();
+    if (sw !== c) return;
+    // Первая установка не должна считаться обновлением.
+    if (!initialController) initialController = c.controller;
+    if (applyTimer !== null && alreadyActivated()) {
+      clearTimeout(applyTimer);
+      applyTimer = null;
+      initialController = c.controller;
+      reload();
+    }
   });
 }
 
-/** Спросить сервер о новой версии и дождаться, пока она скачается. */
-export async function checkUpdate(timeoutMs = 20000): Promise<CheckResult> {
-  if (!reg) return 'unsupported';
-  if (waiting) return 'ready';
-  try {
-    await reg.update();
-  } catch {
-    return 'offline';
+/** Один запрос на вкладку; дедлайн охватывает и поиск, и скачивание. */
+export function checkUpdate(timeoutMs = 20000): Promise<CheckResult> {
+  const r = reg;
+  if (!r) return Promise.resolve('unsupported');
+  if (updateReady()) return Promise.resolve('ready');
+  if (checking) return checking;
+  let worker: SwWorker | null = null;
+  let onState = (): void => {};
+  const result = new Promise<CheckResult>((resolve) => {
+    let done = false;
+    const finish = (value: CheckResult): void => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      worker?.removeEventListener('statechange', onState);
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(updateReady() ? 'ready' : 'retry'), timeoutMs);
+    // Запоминаем уже скачиваемый worker на случай, если он завершится до ответа update().
+    const pending = r.installing;
+    void r.update().then(() => {
+      if (done) return;
+      if (updateReady()) { finish('ready'); return; }
+      worker = r.installing ?? pending;
+      if (!worker) { finish('none'); return; }
+      onState = () => {
+        if (updateReady()) finish('ready');
+        else if (worker?.state === 'redundant') finish('retry');
+        else if (worker?.state === 'installed' || worker?.state === 'activated') finish('none');
+      };
+      worker.addEventListener('statechange', onState);
+      onState();
+    }, () => finish(updateReady() ? 'ready' : typeof navigator !== 'undefined' && navigator.onLine ? 'retry' : 'offline'));
+  });
+  checking = result;
+  void result.then(() => { if (checking === result) checking = null; });
+  return result;
+}
+
+/** Перезагружаемся только после действительной активации. */
+export function applyUpdate(onRetry?: () => void): boolean {
+  if (applyTimer !== null) return true;
+  if (alreadyActivated()) {
+    reload();
+    return true;
   }
-  const w = reg.installing ?? reg.waiting;
-  if (!w) return 'none';
-  track(w);
-  if (w.state === 'installed') return waiting ? 'ready' : 'none';
-  return new Promise((res) => {
-    const t = setTimeout(() => res(waiting ? 'ready' : 'none'), timeoutMs);
-    w.addEventListener('statechange', () => {
-      if (w.state === 'installed' || w.state === 'redundant') {
-        clearTimeout(t);
-        res(waiting ? 'ready' : 'none');
-      }
-    });
-  });
-}
-
-/** Включить скачанную версию и перезапустить игру. */
-export function applyUpdate(): boolean {
-  if (!waiting) return false;
-  applying = true;
-  waiting.postMessage('skip');
-  // если событие смены контроллера потеряется — всё равно перезапустимся
-  setTimeout(() => reload(), 4000);
+  const w = readyWorker();
+  if (!w) return false;
+  applyTimer = setTimeout(() => {
+    applyTimer = null;
+    onRetry?.();
+  }, 15000);
+  w.postMessage('skip');
   return true;
 }
 
-/** Фоновая проверка: при запуске, при возврате в игру и раз в полчаса. */
+/** Фоновая проверка при запуске, возврате в игру и после восстановления сети. */
 export function watchUpdates(): void {
-  const poke = (): void => void checkUpdate().catch(() => undefined);
+  const poke = (): void => void checkUpdate();
+  poke();
+  window.addEventListener('online', poke);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') poke();
   });

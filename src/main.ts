@@ -251,7 +251,7 @@ loop.start();
 if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   const registerWorker = (): void => {
     navigator.serviceWorker
-      .register('./sw.js')
+      .register('./sw.js', { updateViaCache: 'none' })
       .then((r) => {
         initUpdate(r, navigator.serviceWorker);
         watchUpdates();

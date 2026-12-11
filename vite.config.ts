@@ -18,10 +18,11 @@ function serviceWorker(): Plugin {
     name: 'pamir-sw',
     apply: 'build',
     generateBundle(_opts, bundle) {
-      const files = new Set<string>(['./', './index.html']);
+      const files = new Set<string>();
       for (const f of Object.keys(bundle)) files.add('./' + f);
       for (const f of publicFiles()) files.add('./' + f);
       files.delete('./sw.js');
+      files.delete('./index.html');
       const h = createHash('sha1');
       for (const [name, chunk] of Object.entries(bundle)) {
         h.update(name);
@@ -34,47 +35,57 @@ function serviceWorker(): Plugin {
       }
       const version = h.digest('hex').slice(0, 10);
       const list = JSON.stringify([...files]);
+      const entry = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry)?.fileName;
+      if (!entry) throw new Error('Не найден входной скрипт игры');
       const code = `/* Тень Памира — офлайн-кэш, версия ${version} */
 const CACHE = 'pamir-${version}';
+const BUILD_CACHE = /^pamir-[0-9a-f]{10}$/;
 const FILES = ${list};
+const ENTRY = ${JSON.stringify('./' + entry)};
 // Новая версия скачивается и ждёт: включает её кнопка «Обновить игру» (сообщение 'skip').
 // Исключение — смена самой первой сборки, где кнопки ещё не было (нет метки MARK): там включаемся сразу.
 const MARK = 'pamir-updates-v1';
-self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => caches.has(MARK)).then((has) => {
-      if (!has) return self.skipWaiting();
-    }),
-  );
-});
+async function install() {
+  // На Pages свежий worker может прийти раньше окончания кэша старой HTML-страницы.
+  // Скачиваем оболочку именно для этой сборки, иначе установка должна остаться повторяемой.
+  const shell = await fetch('./index.html?build=' + CACHE, { cache: 'reload' });
+  if (!shell.ok || !(await shell.clone().text()).includes('src="' + ENTRY + '"')) {
+    throw new Error('Game shell does not match the worker');
+  }
+  const cache = await caches.open(CACHE);
+  await cache.addAll(FILES.map((url) => new Request(url, { cache: 'reload' })));
+  await Promise.all([cache.put('./', shell.clone()), cache.put('./index.html', shell)]);
+  if (!(await caches.has(MARK))) await self.skipWaiting();
+}
+self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('message', (e) => {
-  if (e.data === 'skip') self.skipWaiting();
+  if (e.data === 'skip') e.waitUntil(self.skipWaiting());
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.open(MARK)
       .then(() => caches.keys())
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== MARK).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && BUILD_CACHE.test(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  if (url.origin !== location.origin) return;
-  e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(
-      (hit) =>
-        hit ||
-        fetch(e.request).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return res;
-        }).catch(() => caches.match('./index.html')),
-    ),
-  );
+  // Cache Storage общий для всего origin, а не только для области этого worker.
+  if (!url.href.startsWith(self.registration.scope)) return;
+  e.respondWith(caches.open(CACHE).then(async (cache) => {
+    const hit = await cache.match(e.request, { ignoreSearch: true });
+    if (hit) return hit;
+    try {
+      const response = await fetch(e.request);
+      if (response.ok) await cache.put(e.request, response.clone()).catch(() => {});
+      return response;
+    } catch {
+      if (e.request.mode === 'navigate') return (await cache.match('./index.html')) || Response.error();
+      return Response.error();
+    }
+  }));
 });
 `;
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: code });

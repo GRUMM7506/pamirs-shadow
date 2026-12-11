@@ -377,14 +377,15 @@ export class Title implements Scene {
         this.page = 'credits';
         break;
       case 'Обновить игру':
-        if (applyUpdate()) this.say('Обновляю…', 600);
+        if (applyUpdate(() => this.say('Не удалось обновить. Попробуй ещё раз.', 300))) this.say('Обновляю…', 900);
+        else this.say('Нажми «Проверить обновления».', 300);
         break;
       case 'Проверить обновления':
         this.say('Проверяю…', 1200);
         void checkUpdate().then((res) => {
           if (res === 'ready') this.updateNoticed = true;
           this.say(
-            res === 'ready' ? 'Новая версия скачана — выбери «Обновить игру»' : res === 'offline' ? 'Нет сети — проверю позже' : `У тебя последняя версия (${BUILD})`,
+            res === 'ready' ? 'Новая версия скачана — выбери «Обновить игру»' : res === 'offline' ? 'Нет сети — проверю позже' : res === 'retry' ? 'Не удалось проверить. Попробуй ещё раз.' : `У тебя последняя версия (${BUILD})`,
             300,
           );
         });

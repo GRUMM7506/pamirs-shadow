@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { applyUpdate, checkUpdate, initUpdate, updateReady, updateSupported, type SwContainer, type SwRegistration, type SwWorker } from '../src/ui/update';
 
 class FakeWorker implements SwWorker {
@@ -10,6 +10,9 @@ class FakeWorker implements SwWorker {
   }
   addEventListener(_t: 'statechange', f: () => void): void {
     this.fs.push(f);
+  }
+  removeEventListener(_t: 'statechange', f: () => void): void {
+    this.fs = this.fs.filter((v) => v !== f);
   }
   go(s: string): void {
     this.state = s;
@@ -59,14 +62,15 @@ describe('обновление PWA', () => {
     const w = new FakeWorker('installing');
     reg.next = w;
     const p = checkUpdate(1000);
+    reg.waiting = w;
     w.go('installed');
     expect(await p).toBe('ready');
     expect(updateReady()).toBe(true);
-    // чужая смена контроллера не перезапускает игру посреди забега
-    c.change();
     expect(reloads).toBe(0);
     expect(applyUpdate()).toBe(true);
     expect(w.sent).toEqual(['skip']);
+    c.controller = {};
+    c.change();
     c.change();
     expect(reloads).toBe(1);
   });
@@ -78,6 +82,53 @@ describe('обновление PWA', () => {
     expect(applyUpdate()).toBe(false);
     reg.fail = true;
     expect(await checkUpdate(100)).toBe('offline');
+  });
+
+  it('не сообщает о последней версии, если скачивание сорвалось', async () => {
+    const reg = new FakeReg();
+    initUpdate(reg, new FakeContainer());
+    const w = new FakeWorker('installing');
+    reg.next = w;
+    const p = checkUpdate(1000);
+    expect(checkUpdate(1000)).toBe(p);
+    w.go('redundant');
+    expect(await p).toBe('retry');
+  });
+
+  it('ограничивает зависший поиск и не перезагружает старую сборку при зависшей установке', async () => {
+    vi.useFakeTimers();
+    try {
+      const reg = new FakeReg();
+      reg.update = () => new Promise(() => {});
+      const reload = vi.fn();
+      const retry = vi.fn();
+      initUpdate(reg, new FakeContainer(), reload);
+      const p = checkUpdate(50);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await p).toBe('retry');
+      reg.waiting = new FakeWorker('installed');
+      expect(applyUpdate(retry)).toBe(true);
+      expect(applyUpdate(retry)).toBe(true);
+      expect(reg.waiting.sent).toEqual(['skip']);
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(reload).not.toHaveBeenCalled();
+      expect(retry).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('показывает активированное в другой вкладке обновление без самовольного рестарта', () => {
+    const reg = new FakeReg();
+    const c = new FakeContainer();
+    const reload = vi.fn();
+    initUpdate(reg, c, reload);
+    c.controller = {};
+    c.change();
+    expect(updateReady()).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+    expect(applyUpdate()).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('первая установка (контроллера ещё нет) — не обновление', async () => {
