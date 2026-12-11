@@ -3,7 +3,7 @@ import { snap } from './hd';
 import { drawGlow } from './light';
 
 const TAU = Math.PI * 2;
-const COLORS = ['#8eeafa', '#c29af1', '#dfc18e'] as const;
+const COLORS = ['#8eeafa', '#c29af1', '#f5add9'] as const;
 
 /** A four-point star stays readable at the game's native scale. */
 function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {

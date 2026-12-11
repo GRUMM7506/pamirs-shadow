@@ -823,27 +823,27 @@ const LOOKS: Record<Exclude<SkinId, 'courier'>, SkinLook> = {
     bag: { rows: ['bbbbbb', 'llllll', 'bbbbbb', 'bbbbbb', 'bbbbbb', 'bbLbbb', 'bbbbbb'], lying: ['bbbbbbb', 'blbbbbb', 'blbbbLb', 'blbbbbb', 'bbbbbbb', 'bbbbbbb'], pal: { b: BAG, l: '#2a2c36', L: '#ff2d4a' } },
     tint: ['#ff2d4a', '#3a3c48'],
   },
-  // звёздный курьер: та же одежда и силуэт, тёмный хром, бирюзовые блики и звёзды на сумке.
+  // Звёздный курьер: тёмный хром с бирюзовым светом и розово-сиреневым перламутром по кромкам.
   star: {
     ramp: {
-      [SKIN]: ['#080d25', '#142d46', '#4ab6c8'],
+      [SKIN]: ['#080d25', '#142d46', '#b4dce8'],
       [HAIR]: ['#080a20', '#19344b', '#6ee7f4'],
-      [JACKET]: ['#080b20', '#122637', '#347c95'],
-      [SLEEVE]: ['#0c112b', '#17364a', '#5ebed0'],
-      [PANTS]: ['#070b1c', '#13273f', '#376b8e'],
-      [SHOE]: ['#080c22', '#19364d', '#53b4c4'],
-      [BAG]: ['#101127', '#282240', '#62518c'],
-      [STRAP]: ['#080b20', '#123549', '#9bf6ff'],
+      [JACKET]: ['#080b20', '#122637', '#39899f'],
+      [SLEEVE]: ['#0c112b', '#214052', '#dfb2d9'],
+      [PANTS]: ['#070b1c', '#182940', '#6b6da0'],
+      [SHOE]: ['#080c22', '#25374d', '#d6b8df'],
+      [BAG]: ['#151229', '#30263f', '#a575a5'],
+      [STRAP]: ['#080b20', '#173149', '#c5eef6'],
     },
-    c: { cuff: '#b4f8ff', sole: '#60c9dc', soleFar: '#514782', strapLine: '#7e5ba8', scarf: '#63d7ec', scarfD: '#654591', scarfL: '#e0fcff', stripe: '#77d6e7', glow: '#87eaf7', glowCore: '#f0ffff' },
-    head: { k: '#14283e', j: '#0c152e', K: '#79e7f2', v: '#7653a5', h: '#17152c', H: '#624781', s: '#17394e', S: '#72cddf', d: '#0d192f', e: '#efffff', m: '#7f5e91' },
+    c: { cuff: '#f5d6ec', sole: '#8ad3e4', soleFar: '#a36aab', strapLine: '#aa77af', scarf: '#77d9e7', scarfD: '#966593', scarfL: '#f3c9e7', stripe: '#88d7e7', glow: '#87eaf7', glowCore: '#f0ffff' },
+    head: { k: '#1c2b44', j: '#0c152e', K: '#92e6ed', v: '#cf95c2', h: '#17152c', H: '#b183b8', s: '#224359', S: '#e6c3e5', d: '#302543', e: '#efffff', m: '#a47098' },
     // Звезда целиком внутри прежнего короба; его контур и положение остаются курьерскими.
     bag: {
       rows: ['bbbbbb', 'llllll', 'bbbbbb', 'ssGsss', 'bGLGbb', 'bbGbbb', 'bbbbbb'],
       lying: ['bbbbbbb', 'blbGbbb', 'blGLGbb', 'blbGbbb', 'bbbbbbb', 'bbbbbbb'],
-      pal: { b: BAG, l: '#423b68', s: '#6b6096', G: '#8edbed', L: '#f0ffff' },
+      pal: { b: BAG, l: '#aa72a1', s: '#7474a4', G: '#a1dcec', L: '#fff2fc' },
     },
-    tint: ['#66e2fa', '#ad73e8'],
+    tint: ['#66e2fa', '#df9ed7'],
   },
   // почтальон: синяя форма с золотым кантом, фуражка с кокардой, кожаная сумка с письмом
   postman: {

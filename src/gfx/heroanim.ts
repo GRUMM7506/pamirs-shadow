@@ -444,7 +444,7 @@ export class HeroView {
     // поэтому здесь не нужны широкие аддитивные пятна поверх лица и груди.
     if (heroSkin() === 'star' && h.time % 10 === 0 && p.state !== 'dead' && !this.hidden) {
       const r = this.rng;
-      h.parts.spawn(p.cx + r.range(-7, 7), p.y + r.range(-2, p.body.h), r.range(-0.08, 0.08), r.range(-0.12, 0.05), r.range(20, 32), r.chance(0.15) ? '#d2b88c' : r.chance(0.5) ? '#8fcbdc' : '#a58bcc', 1, 0, PK.SQUARE, 0.97);
+      h.parts.spawn(p.cx + r.range(-7, 7), p.y + r.range(-2, p.body.h), r.range(-0.08, 0.08), r.range(-0.12, 0.05), r.range(20, 32), r.chance(0.15) ? '#e9a2d5' : r.chance(0.5) ? '#8fcbdc' : '#a58bcc', 1, 0, PK.SQUARE, 0.97);
     }
     // скоростные штрихи за спиной в рывке
     if (p.state === 'dash' && !p.dashUp) {
@@ -665,7 +665,7 @@ export class HeroView {
       this.glowOuter = red ? '#ff6a3c' : '#ffb347';
       this.glowCore = red ? '#ffd2b0' : '#fff3c4';
     }
-    drawGlow(ctx, cosmic ? '#8c67d3' : this.glowOuter, fx, fy, (h.lighting ? 13 : 6 + 4 * dk) * fl);
+    drawGlow(ctx, cosmic ? '#a36acb' : this.glowOuter, fx, fy, (h.lighting ? 13 : 6 + 4 * dk) * fl);
     ctx.globalAlpha = (0.45 + 0.4 * dk) * fl * dying;
     drawGlow(ctx, cosmic ? '#baf5ff' : this.glowCore, fx, fy, 2.2);
     ctx.globalAlpha = 1;
