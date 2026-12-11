@@ -1,15 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import type { Npc } from '../src/game/entities/npcs';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
-async function speak(page: Page): Promise<void> {
-  await page.evaluate(() => {
+async function speak(page: Page, phase: string): Promise<void> {
+  const approach = await page.evaluate(() => {
     const dev = (window as unknown as GameWindow).__dev;
-    dev.drive([['', 20], ['up', 1], ['', 2]]);
+    dev.drive([['', 20]]);
+    const p = dev.play()!;
+    const halim = p.ents.find((entity): entity is Npc => 'id' in entity && entity.id === 'halim' && 'near' in entity);
+    return { ...dev.state(), grounded: p.player.onGround, nearHalim: halim?.near(p) ?? false, playerState: p.player.state };
   });
-  expect(await page.evaluate(() => !!(window as unknown as GameWindow).__dev.play()?.modal)).toBe(true);
+  expect(approach, phase).toMatchObject({ room: 'v_mill_store', nearHalim: true, grounded: true, playerState: 'normal' });
+  await page.evaluate(() => (window as unknown as GameWindow).__dev.drive([['up', 1], ['', 2]]));
+  // Окно разговора подгружается асинхронно и может появиться после возврата из dev.drive.
+  await expect.poll(() => page.evaluate(() => !!(window as unknown as GameWindow).__dev.play()?.modal), { message: phase }).toBe(true);
   for (let n = 0; n < 22; n++) {
     const open = await page.evaluate(() => {
       const dev = (window as unknown as GameWindow).__dev;
@@ -29,7 +36,7 @@ test('Последний помол: привод, сушильня, корот�
     loop.stop();
     dev.tp('v_mill_store', 4, 14);
   });
-  await speak(page);
+  await speak(page, 'начальный разговор с Халимом');
   expect(await page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.save.flags['q:mill_flour'])).toBe(1);
   const result = await page.evaluate(() => {
     const dev = (window as unknown as GameWindow).__dev;
@@ -97,7 +104,7 @@ test('Последний помол: привод, сушильня, корот�
   expect(result.store.room).toBe('v_mill_store');
   expect(result.returned.hp).toBe(result.hp);
   const before = await page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.save.coins);
-  await speak(page);
+  await speak(page, 'доставка мешка после обратного маршрута');
   const done = await page.evaluate(() => {
     const p = (window as unknown as GameWindow).__dev.play()!;
     return { coins: p.save.coins, flags: p.save.flags, stored: JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}') };
@@ -105,7 +112,7 @@ test('Последний помол: привод, сушильня, корот�
   expect(done.flags['q:mill_flour']).toBe(2);
   expect(done.coins - before).toBe(70);
   expect(done.stored.flags['q:mill_flour']).toBe(2);
-  await speak(page);
+  await speak(page, 'повторный разговор после награды');
   expect(await page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.save.coins)).toBe(done.coins);
 });
 

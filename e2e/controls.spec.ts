@@ -26,19 +26,34 @@ const press = async (page: Page, key: string, n = 1): Promise<void> => {
 
 test('первая игра: спросить набор клавиш; подсказка показывает то, чем игрок играет', async ({ page }) => {
   const errors = await open(page);
-  await press(page, 'Enter'); // любая кнопка
-  await press(page, 'Enter'); // Играть
-  await expect.poll(() => g<string>(page, 'g.scene.page')).toBe('slots');
-  await press(page, 'Enter'); // слот
-  await press(page, 'Enter'); // Новая игра
-  await expect.poll(() => g<string>(page, 'g.scene.page')).toBe('diff');
+  const phase = () => g<string>(page, 'g.scene.page');
+  // Не полагаемся на миллисекунды: каждый keydown и keyup должен увидеть хотя бы один тик.
+  const tick = () => g<number>(page, 'g.input.frame');
+  const nextTick = async () => {
+    const current = await tick();
+    await expect.poll(tick, { intervals: [20] }).toBeGreaterThan(current);
+  };
+  const key = async (code: string) => {
+    await page.keyboard.down(code);
+    try { await nextTick(); }
+    finally { await page.keyboard.up(code); }
+    await nextTick();
+  };
+  const enter = async (next: string) => {
+    await key('Enter');
+    await expect.poll(phase).toBe(next);
+  };
+  await expect.poll(() => g<number>(page, 'g.scene.t')).toBeGreaterThan(10);
+  await enter('main'); // любая кнопка
+  await enter('slots'); // Играть
+  await enter('slot'); // слот
+  await enter('diff'); // Новая игра
   // игрок листает на W/S — значит, WASD: этот набор и предложен
-  await press(page, 'KeyS');
-  await press(page, 'KeyW');
-  await press(page, 'Enter');
-  await expect.poll(() => g<string>(page, 'g.scene.page')).toBe('keys');
+  await key('KeyS');
+  await key('KeyW');
+  await enter('keys');
   expect(await g<number>(page, 'g.scene.keysSel')).toBe(1);
-  await press(page, 'Enter');
+  await key('Enter');
   await expect.poll(() => g<string>(page, 'g.scene.id'), { timeout: 10000 }).toBe('Play');
   expect(await g<boolean>(page, 'g.settings.keysAsked')).toBe(true);
   expect(await g<number>(page, 'g.settings.keyStyle')).toBe(1);
@@ -48,7 +63,7 @@ test('первая игра: спросить набор клавиш; подс�
   await expect.poll(() => g<string>(page, 'g.scene.toast?.text ?? ""'), { timeout: 10000 }).toContain('A D — идти');
   await page.keyboard.up('KeyD');
   expect(await g<string>(page, 'g.scene.toast.text')).toContain('Пробел — прыжок');
-  await press(page, 'ArrowLeft');
+  await key('ArrowLeft');
   await expect.poll(() => g<string>(page, 'g.scene.toast?.text ?? ""')).toContain('← → — идти, Z — прыжок');
   // пока герой стоит в зоне подсказки, она не гаснет
   await page.waitForTimeout(4000);
