@@ -283,8 +283,7 @@ export class LambPen extends Entity {
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     const X = Math.round(x);
     const B = Math.round(y + this.h);
-    // ягнята за плетнём
-    for (let i = 0; i < this.n; i++) {
+    const lamb = (i: number) => {
       const slot = (i + 0.5) / LAMB_IDS.length;
       const hop = Math.max(0, Math.sin(this.t * 0.11 + i * 1.9)) * (i % 2 ? 2 : 3);
       const x0 = X + 10 + slot * (this.w - 20);
@@ -293,7 +292,10 @@ export class LambPen extends Entity {
       drawSheep(ctx, x0 + (atTrough - x0) * drinking, B - hop * (1 - drinking), drinking > 0.2 ? (i === 0 ? 1 : -1) : i % 2 ? 1 : -1, this.t + i * 9, {
         k: 0.62, head: drinking > 0.9 ? 3 + Math.sin(this.t * 0.1 + i) * 0.7 : 0,
       });
-    }
+    };
+    // Остальные пасутся за плетнём; у поилки две морды видны перед жердью.
+    const drinking = this.watering > 0.3 ? Math.min(2, this.n) : 0;
+    for (let i = drinking; i < this.n; i++) lamb(i);
     // плетень: колья и две жерди
     for (let px = 0; px <= this.w; px += 12) {
       const hh = 13 + ((px * 7) % 4);
@@ -307,6 +309,7 @@ export class LambPen extends Entity {
     ctx.fillRect(X - 2, B - 5, this.w + 6, 2);
     ctx.fillStyle = '#3a2a22';
     ctx.fillRect(X - 2, B - 8, this.w + 6, 1);
+    for (let i = 0; i < drinking; i++) lamb(i);
     // счёт на дощечке
     const tag = `${this.n}/${LAMB_IDS.length}`;
     ctx.fillStyle = '#2a1c16';

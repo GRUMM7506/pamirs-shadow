@@ -112,8 +112,8 @@ export const ASHT: RoomDef[] = [
     ents: [
       { type: 'save', x: 7, y: 14 },
       { type: 'npc', x: 13, y: 14, id: 'umed' },
-      { type: 'pen', x: 18, y: 14, w: 9 },
       { type: 'ashtWater', x: 24, y: 14, part: 'trough' },
+      { type: 'pen', x: 18, y: 14, w: 9 },
     ],
   },
   {
