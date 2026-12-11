@@ -2,6 +2,7 @@
 import { createPerformanceReport, type PerformanceSnapshot } from '../performance';
 import type { RenderStage } from '../gfx/render-profile';
 import type { FrameStats } from '../engine/loop';
+import { BUILD } from './update';
 
 const MAX_SAMPLES = 600;
 const SAMPLE_MS = 1000;
@@ -76,9 +77,16 @@ export function installPerfPanel(read: () => PerformanceSnapshot): void {
 
   const header = document.createElement('div');
   Object.assign(header.style, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' });
+  const headingGroup = document.createElement('div');
+  Object.assign(headingGroup.style, { minWidth: '0', overflowWrap: 'anywhere' });
   const heading = document.createElement('strong');
   heading.textContent = 'Производительность';
-  header.append(heading);
+  const build = document.createElement('div');
+  build.setAttribute('data-testid', 'performance-build');
+  build.textContent = BUILD;
+  Object.assign(build.style, { marginTop: '2px', color: '#c0d2e7', fontSize: '11px', lineHeight: '1.3' });
+  headingGroup.append(heading, build);
+  header.append(headingGroup);
   panel.append(header);
 
   const button = (label: string): HTMLButtonElement => {
@@ -100,6 +108,7 @@ export function installPerfPanel(read: () => PerformanceSnapshot): void {
   };
   const toggle = button('Свернуть');
   toggle.setAttribute('aria-expanded', 'true');
+  toggle.style.flexShrink = '0';
   header.append(toggle);
 
   const body = document.createElement('div');
@@ -140,7 +149,9 @@ export function installPerfPanel(read: () => PerformanceSnapshot): void {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `pamirs-shadow-performance-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    const version = report.build.version.replace(/[^a-zA-Z0-9._+-]/g, '-');
+    const commit = (report.build.commit || 'unknown').replace(/[^a-zA-Z0-9._+-]/g, '-');
+    a.download = `pamirs-shadow-performance-v${version}-${commit}-${report.capturedAt.replace(/[:.]/g, '-')}.json`;
     a.hidden = true;
     panel.append(a);
     try {

@@ -10,6 +10,7 @@ import { renderProfile } from './gfx/render-profile';
 import { qualityPolicySnapshot } from './gfx/quality-policy';
 import { waterGpuStatus } from './gfx/water-gpu';
 import { assetStatus, type AssetStatus } from './gfx/prebaked';
+import { atmosAssetStatus } from './gfx/atmos-prebaked';
 import { renderCacheSnapshot } from './gfx/resource-cache';
 import type { Liquids } from './gfx/water';
 
@@ -28,6 +29,7 @@ export interface PerformanceSnapshot {
   caches: ReturnType<typeof renderCacheSnapshot>;
   liquids: ReturnType<Liquids['memoryStats']> | null;
   assets: AssetStatus;
+  atmosphereAssets: ReturnType<typeof atmosAssetStatus>;
   heap: { usedBytes: number; totalBytes: number; limitBytes: number } | null;
 }
 
@@ -69,6 +71,7 @@ export function capturePerformance(game: Game): PerformanceSnapshot {
     caches: renderCacheSnapshot(),
     liquids: play?.liquids?.memoryStats() ?? null,
     assets: assetStatus(),
+    atmosphereAssets: atmosAssetStatus(),
     heap: memory
       ? {
           usedBytes: memory.usedJSHeapSize,
@@ -85,6 +88,9 @@ export function createPerformanceReport(samples: readonly PerformanceSnapshot[])
   capturedAt: string;
   build: { version: string; commit: string };
   environment: {
+    origin: string;
+    pathname: string;
+    mode: 'development' | 'production';
     userAgent: string;
     viewport: { width: number; height: number; dpr: number };
     hardwareConcurrency: number;
@@ -96,7 +102,7 @@ export function createPerformanceReport(samples: readonly PerformanceSnapshot[])
 } {
   const query = new URLSearchParams(location.search);
   const parameters: Record<string, string> = {};
-  for (const key of ['assets', 'perf', 'hd', 'lite', 'room', 'water']) {
+  for (const key of ['assets', 'atmos', 'perf', 'hd', 'lite', 'room', 'water']) {
     const value = query.get(key);
     if (value !== null) parameters[key] = value;
   }
@@ -105,6 +111,9 @@ export function createPerformanceReport(samples: readonly PerformanceSnapshot[])
     capturedAt: new Date().toISOString(),
     build: { version: __VERSION__, commit: __COMMIT__ },
     environment: {
+      origin: location.origin,
+      pathname: location.pathname,
+      mode: import.meta.env.DEV ? 'development' : 'production',
       userAgent: navigator.userAgent,
       viewport: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio },
       hardwareConcurrency: navigator.hardwareConcurrency,
@@ -112,6 +121,7 @@ export function createPerformanceReport(samples: readonly PerformanceSnapshot[])
       parameters,
     },
     notes: [
+      'environment.origin/pathname показывают источник страницы; parameters содержит только разрешённые параметры. Полный URL и fragment не экспортируются.',
       'timing.work — CPU-время вызовов логики и Canvas; отложенная растеризация браузера может выполняться вне него.',
       'timing.interval — интервалы rAF между нарисованными кадрами. Это не GPU-таймер и не измерение момента вывода на экран.',
       'timing.update/render разделяют JS-логику и вызовы отрисовки. renderStages — последние 120 отрисовок текущей комнаты/масштаба; при их смене окно очищается.',
@@ -124,6 +134,7 @@ export function createPerformanceReport(samples: readonly PerformanceSnapshot[])
       'heap — необязательная приблизительная метрика Chromium, в других браузерах null.',
       'liquids.previous* — расчёт объёма старых полноразмерных буферов той же комнаты, не отдельный замер старой версии.',
       'assets=procedural переключает только путь загрузки спрайтов. Новые кеши и компактные текстуры воды остаются включены в обоих режимах.',
+      'atmos=procedural переключает только статическую атмосферу. atmosphereAssets описывает одну асинхронную подготовку; pendingBytes не равны полной RAM. Активная сцена может держать прежний набор вне кеша.',
       'Панель снимает данные раз в секунду и хранит последние 600 снимков. Само измерение создаёт небольшую дополнительную нагрузку.',
     ],
     samples: samples.slice(-600),

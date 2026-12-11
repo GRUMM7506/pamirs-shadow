@@ -10,7 +10,9 @@ import { loadPack } from './mod/load';
 import { Play } from './game/play';
 import { newSave, storeGet, storeRemove, storeSet } from './game/save';
 import { prepareSprites } from './gfx/prebaked';
+import { prepareAtmos } from './gfx/atmos-prebaked';
 import { prepareWaterGpu } from './gfx/water-gpu';
+import { getRoom } from './world/world';
 import { setHeroSkin } from './gfx/hero';
 import { loadSkin } from './game/skins';
 import { drawIcon } from './gfx/icon';
@@ -172,16 +174,24 @@ initFullscreen(() => {
 setInterval(watchSize, 500);
 resize();
 
+// Атмосфера готовится параллельно; медленная сеть не задерживает появление титула.
+const initialAtmos = prepareAtmos('city');
 await Promise.all([prepareSprites(), prepareWaterGpu()]);
 setHeroSkin(loadSkin());
 const touch = new TouchControls(game, canvas);
 touch.attach();
 (window as unknown as { __touch: TouchControls }).__touch = touch;
-const api = installDev(game);
-if (/[?&](room|ab|play)=/.test(location.search)) {
+const directPlay = /[?&](room|ab|play)=/.test(location.search);
+if (directPlay) {
+  // Dev-переход ждёт свою графику до публикации __dev: проверяющий видит уже готовую сцену.
+  await initialAtmos;
   game.setScene(new Play(game, newSave(), 0));
-  applyQuery(api);
-} else {
+  const queryRoom = getRoom(new URLSearchParams(location.search).get('room') ?? 'c_roof');
+  if (queryRoom) await prepareAtmos(queryRoom.zone);
+}
+const api = installDev(game);
+if (directPlay) applyQuery(api);
+else {
   watchTransferLinks();
   game.setScene(new Title(game));
 }

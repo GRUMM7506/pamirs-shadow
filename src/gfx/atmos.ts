@@ -10,9 +10,8 @@ import { bakeBlizzard, weatherAt, wrapImg } from './bgfx';
 import { makeCanvas, mix, rgba } from './canvas';
 import { bakeScale, HD, snap } from './hd';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from './resource-cache';
+import { ATMOS_HEIGHT as FH, ATMOS_WIDTH as FW, ATMOS_SHAFT_HEIGHT as SHAFT_H, ATMOS_SHAFT_WIDTH as SHAFT_W } from './atmos-baked-format';
 
-const FW = 960;
-const FH = 120;
 /** Во сколько раз передний план быстрее камеры. */
 export const FG_PAR = 1.35;
 
@@ -27,6 +26,8 @@ export interface Atmos {
   /** Масштаб, в котором запечены слои. */
   k: number;
   zid: ZoneId;
+  /** Палитра при создании: запечённый набор не подменяет изменённый модом. */
+  palette: string;
   /** Струи метели (только там, где она бывает). */
   blizzard: HTMLCanvasElement | null;
 }
@@ -390,9 +391,6 @@ function bake(zid: ZoneId, seed: number, which: 'bottom' | 'top'): HTMLCanvasEle
   return soft;
 }
 
-const SHAFT_H = UI_H + 60;
-const SHAFT_W = 110 + SHAFT_H * 0.36;
-
 function bakeShaft(color: string): HTMLCanvasElement {
   // косой луч: мягкие края, затухание вниз, внутри — несколько тонких струй
   const w = 110;
@@ -425,9 +423,26 @@ function bakeShaft(color: string): HTMLCanvasElement {
 
 const cache = new ByteBudgetCache<ZoneId, Atmos>('atmosphere', RENDER_CACHE_BUDGET.atmosphere, { maxEntries: 2, track: true });
 
+export function atmosPalette(zid: ZoneId): string {
+  const z = ZONES[zid];
+  return `${z.darkTint}|${z.accent}|${z.fog}`;
+}
+
+/** Проверка не меняет LRU/статистику и никогда не вызывает генератор. */
+export function peekAtmos(zid: ZoneId, k = bakeScale()): Atmos | null {
+  const a = cache.peek(zid);
+  return a?.k === k && a.palette === atmosPalette(zid) ? a : null;
+}
+
+/** Только полностью загруженный набор; не заменяем синхронный fallback активной сцены. */
+export function installBakedAtmos(a: Atmos): boolean {
+  if (peekAtmos(a.zid, a.k)) return false;
+  return cache.set(a.zid, a, canvasBytes(a.bottom, a.top, a.shaft, a.fog, a.blizzard));
+}
+
 export function getAtmos(zid: ZoneId): Atmos {
   const k = bakeScale();
-  if (cache.peek(zid)?.k !== k) cache.delete(zid);
+  if (!peekAtmos(zid, k)) cache.delete(zid);
   const hit = cache.get(zid);
   if (hit) return hit;
   const seed = hashStr(zid) & 0xffff;
@@ -445,6 +460,7 @@ export function getAtmos(zid: ZoneId): Atmos {
     fog: fogs ? stretched(softNoise(240, 24, seed + 5, zid === 'city' ? '#b060c0' : zid === 'hisor' ? '#a8584e' : z.fog, 26, 8, 0.28, 2.2, (t) => Math.pow(Math.sin(Math.min(1, t * 1.08) * Math.PI), 1.4) * (0.35 + 0.65 * t)), 720, 64) : null,
     k,
     zid,
+    palette: atmosPalette(zid),
     blizzard: zid === 'pamir' ? bakeBlizzard(seed + 9) : null,
   };
   cache.set(zid, a, canvasBytes(a.bottom, a.top, a.shaft, a.fog, a.blizzard));

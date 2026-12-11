@@ -23,6 +23,7 @@ import { GhostView, HeroView } from '../gfx/heroanim';
 import { drawSlash } from '../gfx/slash';
 import { Liquids } from '../gfx/water';
 import { drawFog, drawForeground, drawShafts, drawWeather, getAtmos, type Atmos } from '../gfx/atmos';
+import { cancelAtmosPreparation, prepareAtmos } from '../gfx/atmos-prebaked';
 import { weatherAt } from '../gfx/bgfx';
 import { sound } from '../audio/sound';
 import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
@@ -57,9 +58,10 @@ import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from 
 /**
  * Запечённые слои последних комнат. Вернуться в соседнюю комнату — без новой запечки:
  * на слабом ноутбуке она стоит 40–70 мс и давала рывок на каждом переходе туда-обратно.
+ * Число комнат ограничивает их размер: несколько небольших комнат помещаются в тот же бюджет.
  * Ключ — комната, тайлы (разбитые стены меняют карту) и маска задника: запечка от них и только от них.
  */
-const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers', RENDER_CACHE_BUDGET.rooms, { maxEntries: 3, track: true });
+const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers', RENDER_CACHE_BUDGET.rooms, { track: true });
 function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | null, seed: number, scenery: ScenePlan | null): RoomLayers {
   let h = 0x811c9dc5;
   for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
@@ -110,7 +112,7 @@ export class Play implements Scene, PlayerHost {
   map!: Tilemap;
   layers!: RoomLayers;
   private scenery: ScenePlan | null = null;
-  bg!: Background;
+  bg: Background | null = null;
   atmos!: Atmos;
   liquids!: Liquids;
   /** Есть ли у комнаты потолок/пол — для силуэтов переднего плана. */
@@ -345,6 +347,10 @@ export class Play implements Scene, PlayerHost {
     if (this.rush && this.rush.arenas.length > 1) this.toastMsg(`Страж 1 из ${this.rush.arenas.length}`, '#ffd46b');
   }
 
+  leave(): void {
+    cancelAtmosPreparation();
+  }
+
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
     const def = getRoom(id);
     if (!def) throw new Error('Нет комнаты ' + id);
@@ -374,8 +380,10 @@ export class Play implements Scene, PlayerHost {
     }
     this.scenery = this.planScene(back);
     this.layers = bakeCached(def.id, this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery);
-    this.bg = getBackground(def.zone);
-    this.atmos = getAtmos(def.zone);
+    // В помещении дальний фон закрыт стенами; его запечка и удержание здесь не нужны.
+    this.bg = def.indoor ? null : getBackground(def.zone);
+    // Подготовка соседней зоны могла вытеснить запись из кеша, но активный слой ещё у сцены.
+    if (this.atmos?.zid !== def.zone || this.atmos.k !== bakeScale()) this.atmos = getAtmos(def.zone);
     this.liquids = new Liquids(this.map, this.zone.water);
     this.moteColor = mix(this.zone.accent, '#ffffff', 0.5);
     this.measureRoom();
@@ -459,6 +467,25 @@ export class Play implements Scene, PlayerHost {
     // и правда повержен, а не при входе на арену или повторе боя
     if (def.boss && !this.save.flags['boss:' + def.boss]) sound.music(null, true);
     else sound.music(def.boss ? this.zone.music : (def.music ?? this.zone.music));
+    this.prepareNextAtmos();
+  }
+
+  /** Только одна соседняя зона, только при входе/смене масштаба — без перебора мира в кадре. */
+  private prepareNextAtmos(): void {
+    let next: ZoneId | null = null;
+    let best = Infinity;
+    for (const door of roomInfos().get(this.def.id)?.doors ?? []) {
+      const room = getRoom(door.to);
+      if (!room || room.zone === this.def.zone) continue;
+      const x = door.side === 'l' ? 0 : door.side === 'r' ? this.map.pw : door.pos * this.map.pw;
+      const y = door.side === 'u' ? 0 : door.side === 'd' ? this.map.ph : door.pos * this.map.ph;
+      // При нескольких направлениях в первую очередь готовим ещё не посещённое.
+      const distance = Math.abs(this.player.cx - x) + Math.abs(this.player.cy - y);
+      const score = distance + (this.save.visited.includes(room.id) ? this.map.pw + this.map.ph : 0);
+      if (score < best) { best = score; next = room.zone; }
+    }
+    if (next) void prepareAtmos(next);
+    else cancelAtmosPreparation();
   }
 
   /**
@@ -1521,10 +1548,12 @@ export class Play implements Scene, PlayerHost {
     renderProfile.begin(this.def.id, HD.s);
     const a = this.hitstop > 0 || this.modal || this.opening > 0 ? 1 : alpha;
     this.labels.length = 0;
-    if (this.bg.k !== bakeScale()) {
-      // сменилось качество картинки — гладкие слои перепекаются под новый масштаб
-      this.bg = getBackground(this.def.zone);
+    // Передний план есть и в помещении, где дальний фон не создаётся.
+    const k = bakeScale();
+    if (this.bg && this.bg.k !== k) this.bg = getBackground(this.def.zone);
+    if (this.atmos.k !== k) {
       this.atmos = getAtmos(this.def.zone);
+      this.prepareNextAtmos();
     }
     // камера дробная: целая часть идёт в координаты, остаток — общим сдвигом мира
     const fcx = snap(this.cam.rx(a));
@@ -1537,7 +1566,7 @@ export class Play implements Scene, PlayerHost {
     if (this.def.indoor) {
       ctx.fillStyle = mix(this.zone.rock[0], '#000000', 0.3);
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    } else drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time, true);
+    } else if (this.bg) drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time, true);
 
     renderProfile.mark('world-back');
     ctx.save();

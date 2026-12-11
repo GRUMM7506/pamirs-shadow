@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { PerformanceSnapshot } from '../src/performance';
+import type { createPerformanceReport, PerformanceSnapshot } from '../src/performance';
+
+type PerformanceReport = ReturnType<typeof createPerformanceReport>;
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Диагностика производительности' });
 
@@ -8,7 +10,7 @@ async function ready(page: Page, query: string): Promise<void> {
   await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev);
 }
 
-async function report(page: Page): Promise<{ samples: PerformanceSnapshot[] }> {
+async function report(page: Page): Promise<PerformanceReport> {
   const downloading = page.waitForEvent('download');
   await panel(page).getByRole('button', { name: 'Скачать отчёт' }).click();
   const download = await downloading;
@@ -17,7 +19,10 @@ async function report(page: Page): Promise<{ samples: PerformanceSnapshot[] }> {
   if (!stream) throw new Error('Браузер не отдал отчёт');
   const chunks: Buffer[] = [];
   for await (const chunk of stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as { samples: PerformanceSnapshot[] };
+  const data = JSON.parse(Buffer.concat(chunks).toString('utf8')) as PerformanceReport;
+  expect(download.suggestedFilename()).toContain(`v${data.build.version}-`);
+  expect(download.suggestedFilename()).toContain(`-${data.build.commit || 'unknown'}-`);
+  return data;
 }
 
 test('диагностика появляется только по явному perf=1', async ({ page }) => {
@@ -32,6 +37,7 @@ test('диагностика появляется только по явному
   await expect(panel(page)).toContainText('не вся RAM');
   await expect(panel(page)).toContainText('Этап CPU:');
   await expect(panel(page)).toContainText('Вода:');
+  await expect(page.getByTestId('performance-build')).toBeVisible();
 });
 
 test('панель помещается на узком экране и не отдаёт свои нажатия игре', async ({ page }) => {
@@ -50,8 +56,14 @@ test('панель помещается на узком экране и не о�
     }
   });
   const collapse = panel(page).getByRole('button', { name: 'Свернуть' });
+  const build = page.getByTestId('performance-build');
+  const buildText = await build.innerText();
+  expect(buildText).toMatch(/^v\d+\.\d+\.\d+/);
   await collapse.click();
   await expect(panel(page).getByRole('button', { name: 'Скачать отчёт' })).toBeHidden();
+  await expect(build).toBeVisible();
+  await expect(build).toHaveText(buildText);
+  await page.screenshot({ path: '.cache/perf-panel-stage3-collapsed.png' });
   const expand = panel(page).getByRole('button', { name: 'Развернуть' });
   await expand.focus();
   await page.keyboard.press('Enter');
@@ -59,19 +71,25 @@ test('панель помещается на узком экране и не о�
   const propagated = await page.evaluate(() => (window as unknown as { __perfInput: string[] }).__perfInput);
   expect(propagated).toEqual([]);
   await expect(panel(page)).toContainText('c_antenna');
-  await page.screenshot({ path: '.cache/perf-panel-stage2-narrow.png' });
+  await page.screenshot({ path: '.cache/perf-panel-stage3-narrow.png' });
 });
 
 test('отчёт ограничен 600 снимками, сброс очищает историю без сброса ресурсов', async ({ page }) => {
   const start = new Date('2026-12-10T00:00:00Z');
   await page.clock.install({ time: start });
-  await ready(page, 'room=c_antenna&perf=1');
+  await ready(page, 'room=c_antenna&perf=1&privateKey=omit-query-6baf8f#omit-fragment-8c742a');
   // Останавливаем игровой rAF: проверяем десятиминутный лимит, а не ускоренное прохождение.
   await page.evaluate(() => (window as unknown as { __loop: { stop(): void } }).__loop.stop());
   await page.clock.pauseAt(new Date(start.getTime() + 60_000));
   await page.clock.runFor(601_000);
   await expect(page.getByTestId('performance-samples')).toContainText('600/600');
   const first = await report(page);
+  const address = new URL(page.url());
+  expect(first.environment).toMatchObject({ origin: address.origin, pathname: address.pathname, mode: 'production' });
+  expect(first.environment.parameters).toEqual({ room: 'c_antenna', perf: '1' });
+  expect(JSON.stringify(first)).not.toContain('omit-query-6baf8f');
+  expect(JSON.stringify(first)).not.toContain('omit-fragment-8c742a');
+  await expect(page.getByTestId('performance-build')).toHaveText(`v${first.build.version}${first.build.commit ? ' · ' + first.build.commit : ''}`);
   expect(first.samples).toHaveLength(600);
   expect(first.samples.every((s) => Number.isFinite(s.elapsedMs))).toBe(true);
   expect(first.samples[0]!.elapsedMs).toBeGreaterThan(0);
