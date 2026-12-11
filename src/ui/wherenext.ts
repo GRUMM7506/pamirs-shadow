@@ -10,6 +10,7 @@ import { FRESCO_IDS } from '../game/lore';
 import { ROAD, ROAD_LEGACY } from '../world/road-to-varzob';
 import { WATCH_ROUTE as W, WATCH_ROUTE_LEGACY } from '../world/pamir-watch-route';
 import { CLIFF } from '../world/varzob-cliff';
+import { LAKE_GUIDE as GUIDE } from '../world/lake-guide';
 import type { ZoneId } from '../world/zones';
 
 interface Step {
@@ -84,6 +85,13 @@ export function whereNext(s: SaveData): NextGoal {
       if (!s.flags.hisor_watch_kept)
         return { zone: 'hisor', room: 'h_seal_test', text: 'От Ворот Хисора поднимись к пробному затвору. Сафар ждёт дальше у поста.' };
       return { zone: 'hisor', room: 'h_open_ledger', text: 'Из Тёмного зала иди влево в Архив открытой смены. Сверь обе книги у стола.' };
+    }
+    if (st.boss === 'nahang') {
+      if (s.bosses.includes('nahang')) continue;
+      if (s.flags[GUIDE.done]) return { zone: 'lake', room: 'l_deep', text: 'Белый флажок поднят. Оба спуска в Глубину открыты.' };
+      if (!s.flags[GUIDE.line]) return { zone: 'lake', room: 'l_guide_inlet', text: 'Зебо ждёт в Бухте, слева от Пещеры пловца.' };
+      if (!s.flags[GUIDE.bell]) return { zone: 'lake', room: 'l_guide_bell', text: 'Нырни слева от Зебо. Звонок за Раздвоенным потоком.' };
+      return { zone: 'lake', room: 'l_guide_inlet', text: 'К Зебо за флажком. Нижний поток несёт в Бухту.' };
     }
     return {
       zone: st.zone,

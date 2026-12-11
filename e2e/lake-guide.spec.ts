@@ -46,6 +46,7 @@ test('Проводник: верхняя ниша на пути к звонку,
     dive(202);
     swimEnter('left', 'l_guide_current', 202);
     along('left', 411, 199);
+    const forkCue = p.toast?.text;
     surface(151);
     along('left', 243, 151);
     const usedAir = h.air;
@@ -54,6 +55,8 @@ test('Проводник: верхняя ниша на пути к звонку,
     dive(152);
     along('left', 64, 151);
     swimEnter('left', 'l_guide_bell', 163);
+    step('', 8);
+    const bellCue = p.toast?.text;
     along('left', 340, 163);
     surface(114);
     at(324);
@@ -78,9 +81,11 @@ test('Проводник: верхняя ниша на пути к звонку,
     const sitoraUntouched = !p.save.flags.lake_names_restored;
     const safe = p.hp === hp;
     localStorage.setItem('pamir_shadow_last', '0');
-    return { spoke, line, usedAir, air, bell, returning, reply, done, sitoraUntouched, safe };
+    return { spoke, line, forkCue, usedAir, air, bellCue, bell, returning, reply, done, sitoraUntouched, safe };
   });
   expect(route).toMatchObject({ spoke: true, line: true, bell: true, reply: true, done: true, sitoraUntouched: true, safe: true });
+  expect(route.forkCue).toContain('Верхом есть воздух');
+  expect(route.bellCue).toContain('Всплыви справа');
   expect(route.usedAir).toBeLessThan(route.air);
   expect(route.returning).toBeGreaterThan(0);
 
@@ -95,10 +100,14 @@ test('Проводник: верхняя ниша на пути к звонку,
     const westOpen = !p.map.solidRect(28 * 16, 12 * 16, 8, 8);
     d.tp('l_shallows', 14, 13);
     const topOpen = !p.map.solidRect(14 * 16, 15 * 16, 8, 8);
+    const clearCue = () => { p.toast = null; };
+    clearCue();
+    d.drive([['', 1]]);
+    const shallowsCue = p.toast?.text;
     for (let i = 0; i < 100 && p.def.id === 'l_shallows'; i++) d.drive([['down', 1]]);
-    return { bell: p.save.flags.l_guide_bell, done: p.save.flags.l_guide_done, westOpen, topOpen, room: p.def.id };
+    return { bell: p.save.flags.l_guide_bell, done: p.save.flags.l_guide_done, westOpen, topOpen, shallowsCue, room: p.def.id };
   });
-  expect(saved).toEqual({ bell: 1, done: 1, westOpen: true, topOpen: true, room: 'l_deep' });
+  expect(saved).toEqual({ bell: 1, done: 1, westOpen: true, topOpen: true, shallowsCue: expect.stringContaining('Если решётка закрыта'), room: 'l_deep' });
 });
 
 test('Старый слот после Наҳанга сохраняет оба спуска в Глубину', async ({ page }) => {

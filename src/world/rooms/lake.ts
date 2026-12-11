@@ -1,5 +1,6 @@
 import type { RoomDef } from '../room';
 import { HOME as H } from '../flooded-home';
+import { LAKE_GUIDE as GUIDE } from '../lake-guide';
 
 export const LAKE: RoomDef[] = [
   {
@@ -267,7 +268,7 @@ export const LAKE: RoomDef[] = [
       '######~~~~####################',
     ],
     ents: [
-      { type: 'gate', x: 28, y: 1, h: 14, flag: 'l_guide_done', unlessBoss: 'nahang' },
+      { type: 'gate', x: 28, y: 1, h: 14, flag: GUIDE.done, unlessBoss: 'nahang' },
       { type: 'hint', x: 5, y: 11, w: 6, h: 4, text: 'Под катером есть ход в старую пристань. В её верхних нишах остался воздух.', need: 'swim' },
     ],
   },
@@ -453,8 +454,8 @@ export const LAKE: RoomDef[] = [
       '#############~~~~######################################????#',
     ],
     ents: [
-      { type: 'gate', x: 13, y: 15, w: 4, h: 1, flag: 'l_guide_done', unlessBoss: 'nahang' },
-      { type: 'hint', x: 12, y: 11, w: 5, h: 4, text: 'Спуск закрыт. Найди проводник западнее Пещеры пловца.', need: 'swim' },
+      { type: 'gate', x: 13, y: 15, w: 4, h: 1, flag: GUIDE.done, unlessBoss: 'nahang' },
+      { type: 'hint', x: 12, y: 11, w: 5, h: 4, text: 'Спуск в Глубину. Если решётка закрыта, поговори с Зебо в Бухте.', need: 'swim' },
       { type: 'whisper', x: 55, y: 15, w: 4, h: 2, key: 'secret:l_aqueduct:4,3' },
       { type: 'bubbles', x: 55, y: 14, w: 4 },
     ],
@@ -593,9 +594,9 @@ export const LAKE: RoomDef[] = [
     ],
     ents: [
       { type: 'current', x: 5, y: 7, w: 19, h: 3, flow: -0.30 },
-      { type: 'current', x: 5, y: 12, w: 20, h: 3, flow: -0.85, reverseFlag: 'l_guide_bell' },
+      { type: 'current', x: 5, y: 12, w: 20, h: 3, flow: -0.85, reverseFlag: GUIDE.bell },
       { type: 'bubbles', x: 11, y: 8, w: 8 },
-      { type: 'hint', x: 10, y: 3, w: 9, h: 5, text: 'Верхняя ниша: поднимись за воздухом. Внизу быстрее, но без остановки.', need: 'swim' },
+      { type: 'hint', x: 24, y: 6, w: 6, h: 9, text: 'Верхом есть воздух. Внизу быстрее, но без остановки.', need: 'swim' },
     ],
   },
   {
@@ -632,7 +633,7 @@ export const LAKE: RoomDef[] = [
       { type: 'floodedHome', x: 10, y: 6, part: 'gulchehra' },
       { type: 'gate', x: 0, y: 8, h: 6, flag: H.quest, style: 'bars' },
       { type: 'bubbles', x: 20, y: 9, w: 4 },
-      { type: 'hint', x: 17, y: 5, w: 9, h: 5, text: 'Всплыви справа от уступа. С поверхности прыгни влево к звонку.', need: 'swim' },
+      { type: 'hint', x: 19, y: 7, w: 11, h: 8, text: 'Всплыви справа от уступа. С поверхности прыгни влево к звонку.', need: 'swim' },
     ],
   },
   {
