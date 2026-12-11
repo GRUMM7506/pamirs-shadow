@@ -32,6 +32,8 @@ const SLEEVE = 8;
 const FIXED = 15;
 /** Только при запечке звёздного листа; остальные облики используют прежнюю геометрию. */
 let cosmicBody = false;
+/** Капюшон — отдельная форма головы, а не затемнённая кепка. */
+let hoodedHead = false;
 
 type RGB = [number, number, number];
 const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -402,6 +404,22 @@ const HEADS: Record<HeadKind, string[]> = {
   hurt: ['...kkkk..', '..kKKKkk.', '.jkkkkkkvv', '.hhhssss.', 'hhhdsSdd.', '.hhsSsms.', '..hdsss..', '...dd....'],
   shout: ['...kkkk..', '..kKKKkk.', '.jkkkkkkvv', '.hhhssss.', 'hhhdsSes.', '.hhsSsmm.', '..hdssm..', '...dd....'],
 };
+/**
+ * Поднятый капюшон: округлый купол, глубокий проём и тканевый край вокруг лица.
+ * На один ряд выше обычной головы и на два ниже — низ ложится на плечи.
+ * q/Q — ткань и её складка, R — передний кант, I — тёмная изнанка, r — красная подкладка.
+ */
+const HOOD_HEADS: Record<HeadKind, string[]> = {
+  n: ['...QQqq...', '..QqqQQq..', '.QqqqIRRq.', '.QqqIdssR.', '.oqIdSssR.', '.oqIdSseR.', '.oqIdSssR.', '..oqIssR..', '..oqIrRq..', '...qqrq...'],
+  blink: ['...QQqq...', '..QqqQQq..', '.QqqqIRRq.', '.QqqIdssR.', '.oqIdSssR.', '.oqIdSdsR.', '.oqIdSssR.', '..oqIssR..', '..oqIrRq..', '...qqrq...'],
+  calm: ['...QQqq...', '..QqqQQq..', '.QqqqIRRq.', '.QqqIdssR.', '.oqIdSssR.', '.oqIdSdsR.', '.oqIdSmsR.', '..oqIssR..', '..oqIrRq..', '...qqrq...'],
+  up: ['....QQqq..', '...QqqQQq.', '..QqqIRRRq', '.QqqIdSssR', '.oqIdSseSR', '.oqIdSssR.', '.oqIdSssR.', '..oqIssR..', '..oqIrRq..', '...qqrq...'],
+  down: ['..QQqq....', '.QqqQQqq..', '.QqqqIRRq.', '.oqqqIddRq', '.oqIqIdssR', '.oqIIdSseR', '..oqIdssR.', '..oqIssR..', '..oqIrRq..', '...qqrq...'],
+  back: ['...qqQQ...', '..qQQqqQ..', '.qRRIqqqQ.', '.RssdIqqQ.', '.RssSdIqo.', '.ResSdIqo.', '.RssSdIqo.', '..RssIqo..', '..qRrIqo..', '...qrqq...'],
+  hurt: ['...QQqq...', '..QqqQQq..', '.QqqqIRRq.', '.QqqIdssR.', '.oqIdSssR.', '.oqIdSddR.', '.oqIdSmsR.', '..oqIssR..', '..oqIrRq..', '...qqrq...'],
+  shout: ['...QQqq...', '..QqqQQq..', '.QqqqIRRq.', '.QqqIdssR.', '.oqIdSssR.', '.oqIdSseR.', '.oqIdSmmR.', '..oqIsmR..', '..oqIrRq..', '...qqrq...'],
+};
+
 /** Гладкая голова в три четверти: тёмное зеркало, светящиеся глаза, без козырька. */
 const STAR_HEADS: Record<HeadKind, string[]> = {
   n: ['...vccc..', '..vbCCcc.', '.vbbCnncc', '.vbndnnc.', '.vbeEEec.', '.vbdnGnc.', '..vdccP..', '...vn....'],
@@ -587,18 +605,30 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
 
   }
 
+  // Нижняя складка капюшона соединяет затылок с плечами и перекрывает лямку.
+  if (hoodedHead) {
+    const a = at(tl + 0.7, -2.5);
+    const b = at(tl - 2.1, -2.8);
+    const c = at(tl - 1.4, 1.5);
+    const d = at(tl + 0.8, 0.2);
+    r.begin(JACKET);
+    r.poly([a[0], a[1], b[0], b[1], c[0], c[1], d[0], d[1]], '#191d28');
+    r.stroke(a[0], a[1], b[0], b[1], 1, '#343c4a');
+    r.stroke(b[0], b[1], c[0], c[1], 1, '#0a0d15');
+  }
+
   // 4. голова
   const head = pose.head ?? 'n';
   const neck = at(tl + 0.4, 0.4);
   const hx0 = Math.round(neck[0] + (pose.hdx ?? 0)) - NECK_X;
-  const hy0 = Math.round(neck[1] + (pose.hdy ?? 0)) - NECK_Y;
+  const hy0 = Math.round(neck[1] + (pose.hdy ?? 0)) - NECK_Y - (hoodedHead ? 1 : 0);
   r.begin(HAIR);
-  const rows = cosmicBody ? STAR_HEADS[head] : HEADS[head];
+  const rows = cosmicBody ? STAR_HEADS[head] : hoodedHead ? HOOD_HEADS[head] : HEADS[head];
   if (pose.hrot) blitHeadTurned(r, rows, hx0, hy0, pose.hrot);
   else r.blit(rows, HEAD_PAL, hx0, hy0);
   // прядь из-под кепки — отстаёт от движения
   const tf = pose.tuft ?? 0;
-  if (!cosmicBody && head !== 'back' && !pose.hrot) {
+  if (!cosmicBody && !hoodedHead && head !== 'back' && !pose.hrot) {
     r.dot(hx0 - 1, hy0 + 3 + (tf > 0.5 ? -1 : tf < -0.5 ? 1 : 0), HEAD_PAL.h as string);
     if (tf > 0.5) r.dot(hx0 - 2, hy0 + 2, HEAD_PAL.H as string);
   }
@@ -640,13 +670,13 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
 /** Голова, повёрнутая вокруг шеи (RotSprite): цвета у неё готовые, свет не нужен. */
 function blitHeadTurned(r: Rig, rows: readonly string[], hx0: number, hy0: number, deg: number): void {
   const P = 6;
-  const src = new Pix(10 + P * 2, 8 + P * 2);
+  const src = new Pix(10 + P * 2, Math.max(8, rows.length) + P * 2);
   for (let y = 0; y < rows.length; y++)
     for (let x = 0; x < rows[y]!.length; x++) {
       const v = HEAD_PAL[rows[y]![x]!];
       if (typeof v === 'string' && v) src.set(x + P, y + P, v);
     }
-  const rot = rotSprite(src, deg, P + NECK_X + 0.5, P + NECK_Y + 0.5);
+  const rot = rotSprite(src, deg, P + NECK_X + 0.5, P + NECK_Y + (hoodedHead ? 1 : 0) + 0.5);
   for (let y = 0; y < rot.h; y++)
     for (let x = 0; x < rot.w; x++) {
       if (!rot.get(x, y)) continue;
@@ -783,6 +813,8 @@ interface SkinLook {
   head?: Record<string, string>;
   /** Отдельный силуэт: гладкая голова и тело без одежды, сумки и шарфа. */
   cosmic?: boolean;
+  /** Объёмный капюшон с отдельными выражениями/поворотами головы. */
+  hood?: boolean;
   bag?: { rows: string[]; lying: string[]; pal: Record<string, number | string>; off?: [number, number, number, number] };
   /** Цвета послеобразов рывка. */
   tint: [string, string];
@@ -829,6 +861,7 @@ const LOOKS: Record<Exclude<SkinId, 'courier'>, SkinLook> = {
   },
   // чёрное худи: капюшон поднят, всё чёрное, красный шарф и подошвы
   hoodie: {
+    hood: true,
     ramp: {
       [HAIR]: ['#050507', '#0d0d11', '#1c1d25'],
       [JACKET]: ['#07070b', '#14141b', '#2a2c36'],
@@ -839,7 +872,7 @@ const LOOKS: Record<Exclude<SkinId, 'courier'>, SkinLook> = {
       [STRAP]: ['#040406', '#0c0c10', '#1c1d25'],
     },
     c: { cuff: '#ff2d4a', sole: '#ff2d4a', soleFar: '#8a1428', strapLine: '#2a2c36', scarf: '#ff2d4a', scarfD: '#a0182e', scarfL: '#ff8a9a', stripe: '#2a2c36' },
-    head: { k: '#14141b', j: '#07070b', K: '#2a2c36', v: '', h: '#0d0d11', H: '#1c1d25' },
+    head: { q: '#171b25', Q: '#303641', R: '#4b5360', o: '#0b0d15', I: '#090a10', r: '#8b263c' },
     bag: { rows: ['bbbbbb', 'llllll', 'bbbbbb', 'bbbbbb', 'bbbbbb', 'bbLbbb', 'bbbbbb'], lying: ['bbbbbbb', 'blbbbbb', 'blbbbLb', 'blbbbbb', 'bbbbbbb', 'bbbbbbb'], pal: { b: BAG, l: '#2a2c36', L: '#ff2d4a' } },
     tint: ['#ff2d4a', '#3a3c48'],
   },
@@ -886,13 +919,14 @@ const LOOKS: Record<Exclude<SkinId, 'courier'>, SkinLook> = {
 /** На время сборки кадров подменить краски обликом, потом вернуть как было. */
 function withLook<T>(look: SkinLook | null, fn: () => T): T {
   if (!look) return fn();
-  const keep = { cosmic: cosmicBody, ramp: { ...RAMP }, c: { ...C }, head: { ...HEAD_PAL }, bag: { ...BAG_PAL }, rows: [...BAG_ROWS], lying: [...BAG_LYING] };
+  const keep = { cosmic: cosmicBody, hood: hoodedHead, ramp: { ...RAMP }, c: { ...C }, head: { ...HEAD_PAL }, bag: { ...BAG_PAL }, rows: [...BAG_ROWS], lying: [...BAG_LYING] };
   // лишние ключи не удаляются, а гасятся пустой строкой — такой пиксель не рисуется
   const setObj = (o: Record<string, unknown>, v: Record<string, unknown>): void => {
     for (const k of Object.keys(o)) if (!(k in v)) o[k] = '';
     Object.assign(o, v);
   };
   cosmicBody = look.cosmic ?? false;
+  hoodedHead = look.hood ?? false;
   Object.assign(RAMP, look.ramp ?? {});
   Object.assign(C, look.c ?? {});
   Object.assign(HEAD_PAL, look.head ?? {});
@@ -908,6 +942,7 @@ function withLook<T>(look: SkinLook | null, fn: () => T): T {
     return fn();
   } finally {
     cosmicBody = keep.cosmic;
+    hoodedHead = keep.hood;
     setObj(RAMP as unknown as Record<string, unknown>, keep.ramp);
     setObj(C, keep.c);
     setObj(HEAD_PAL, keep.head);

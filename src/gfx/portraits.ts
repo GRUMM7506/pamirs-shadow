@@ -8,6 +8,8 @@ import { lookOf, type Backdrop, type Look } from './looks';
 import { Pix } from './pixels';
 
 export interface FaceDef {
+  /** Авторский диалоговый портрет; общая геометрия остальных жителей не меняется. */
+  portrait?: 'tigran';
   skin: string;
   hair: string;
   eyes?: string;
@@ -462,6 +464,7 @@ export function drawFace(
   st: FaceState = { mood: f.smile ? 'happy' : 'calm', blink: false, mouth: 0 },
   rim?: string,
 ): Pix {
+  if (f.portrait === 'tigran') return tigranPortrait(f, L, st, rim);
   const N = PORTRAIT;
   const seed = (parseInt(f.cloth.slice(1), 16) ^ parseInt(f.skin.slice(1), 16)) >>> 0;
   const out = new Pix(N, N);
@@ -676,6 +679,165 @@ export function drawFace(
     glaze(out, k, N - 1, '#000000', 0.4);
     glaze(out, 0, k, '#000000', 0.4);
     glaze(out, N - 1, k, '#000000', 0.4);
+  }
+  return out;
+}
+
+/** Тигран говорит с открытым лицом. Боевая фигура с тёмным лицом рисуется отдельно. */
+function tigranPortrait(f: FaceDef, L: Look, st: FaceState, rim?: string): Pix {
+  const out = new Pix(PORTRAIT, PORTRAIT);
+  const seed = (parseInt(f.cloth.slice(1), 16) ^ parseInt(f.skin.slice(1), 16)) >>> 0;
+  backdrop(out, L.bg, f.cloth2 ?? '#c73b4e', seed);
+  const p = new Pix(PORTRAIT, PORTRAIT);
+  const red = f.cloth2 ?? '#c73b4e';
+  const skin = f.skin;
+  const skinL = warm(skin, 0.15);
+  const skinH = warm(skin, 0.26);
+  const skinS = cool(skin, 0.16);
+  const skinD = cool(skin, 0.29);
+
+  // Separate sloping shoulders and a softly rounded hood: this is a sweatshirt,
+  // not a straight cap joined to a triangular cloak.
+  for (let y = 33; y < PORTRAIT; y++) {
+    const width = Math.min(21, 11 + (y - 33) * 0.9);
+    for (let x = Math.ceil(CX - width); x <= Math.floor(CX + width); x++) {
+      const edge = Math.abs(x - CX) / width;
+      const c = x > 31 ? '#11121a' : edge > 0.9 ? '#1d1d27' : x < 19 ? '#24232d' : '#181922';
+      p.set(x, y, c);
+    }
+  }
+  for (let y = 4; y <= 37; y++) {
+    const width = y < 18
+      ? 14.5 * Math.sqrt(Math.max(0, 1 - ((y - 18) / 15) ** 2))
+      : y < 29 ? 14.5 - (y - 18) * 0.08 : 13.6 - (y - 29) * 0.48;
+    for (let x = Math.ceil(CX - width); x <= Math.floor(CX + width); x++) {
+      const rel = (x - CX) / width;
+      const c = rel < -0.8 ? '#44404a' : rel < -0.5 ? '#2d2c36' : rel > 0.6 ? '#0b0c12' : '#191a23';
+      p.set(x, y, c);
+    }
+  }
+  // Deep lining around the face, with its own curved opening and warm left edge.
+  for (let y = 9; y <= 36; y++) {
+    const w = 11.5 * Math.sqrt(Math.max(0, 1 - ((y - 22) / 14) ** 2));
+    for (let x = Math.ceil(CX - w); x <= Math.floor(CX + w); x++) p.set(x, y, '#090b12');
+  }
+  p.line(13, 14, 17, 9, '#56505a');
+  p.line(17, 9, 23, 7, '#494650');
+  p.line(23, 7, 29, 10, '#32323e');
+  p.line(29, 10, 34, 18, '#252733');
+  p.line(12, 17, 11, 26, '#34343e');
+  p.line(11, 26, 15, 34, '#3e3b45');
+  p.line(35, 18, 36, 28, '#252330');
+  p.line(36, 28, 32, 35, '#35232e');
+  p.line(14, 17, 13, 27, '#38282e');
+  p.line(33, 19, 34, 27, '#49272f');
+
+  // Short neck, ears within the hood opening, and a young adult's jaw.
+  p.rect(20, 29, 9, 10, skinS);
+  p.rect(22, 34, 4, 4, skin);
+  p.line(20, 34, 27, 36, skinD);
+  p.ellipse(15, 22, 2, 3, skinS);
+  p.ellipse(32, 22, 2, 3, skinD);
+  p.line(14, 21, 14, 23, skinD);
+  const widths = [3, 6, 8, 9, 9, 9, 9, 9, 9, 9, 9, 8.5, 8.5, 8, 7.5, 7, 6.5, 6, 5, 4, 3];
+  for (let row = 0; row < widths.length; row++) {
+    const y = 12 + row;
+    const w = widths[row]!;
+    for (let x = Math.ceil(CX - w); x <= Math.floor(CX + w); x++) {
+      const side = (x - CX) / w;
+      let c = side > 0.64 ? skinD : side > 0.22 ? skinS : side < -0.82 ? skinS : skin;
+      if (y >= 14 && y <= 17 && x >= 19 && x <= 23) c = skinL;
+      if (y >= 23 && y <= 25 && x >= 17 && x <= 19) c = skinL;
+      if (y >= 30 && Math.abs(x - CX) < 3) c = y === 32 ? skinS : skinL;
+      p.set(x, y, c);
+    }
+  }
+  // A little hair shows under the fabric; the forehead no longer ends at a flat black bar.
+  p.line(18, 12, 22, 10, '#14141c', 2);
+  p.line(22, 10, 28, 12, '#14141c', 2);
+  p.line(17, 13, 16, 18, '#23202a');
+  p.line(30, 14, 31, 20, '#181820');
+  p.line(19, 13, 22, 12, '#403239');
+  p.set(19, 14, skinS); p.set(28, 14, skinD);
+
+  const eyeY = st.mood === 'wow' ? 19 : 20;
+  const brow = '#392a2b';
+  const eyelid = '#523a37';
+  for (const [side, x0] of [[0, 17], [1, 26]] as const) {
+    const browY = st.mood === 'wow' ? 16 : st.mood === 'ask' && side === 0 ? 16 : 17;
+    for (let i = 0; i < 5; i++) {
+      const inner = side === 0 ? i >= 3 : i < 2;
+      const rise = st.mood === 'sad' && inner ? -1 : st.mood === 'happy' && i === 2 ? -1 : 0;
+      p.set(x0 + i, browY + rise, brow);
+      if (inner && st.mood !== 'wow') p.set(x0 + i, browY + rise + 1, '#684b3d');
+    }
+    if (st.blink) {
+      p.line(x0, 21, x0 + 3, 21, eyelid);
+      p.set(x0 + (side ? 4 : -1), 20, skinD);
+      continue;
+    }
+    const rows = st.mood === 'wow' ? 3 : st.mood === 'happy' ? 1 : 2;
+    for (let y = eyeY; y < eyeY + rows; y++) {
+      p.rect(x0, y, 4, 1, '#ddcbb3');
+      p.set(x0 + 1, y, '#624d3b');
+      p.set(x0 + 2, y, '#302c2e');
+    }
+    p.line(x0, eyeY - 1, x0 + 3, eyeY - 1, eyelid);
+    p.set(x0, eyeY, skinH);
+    if (rows > 1) p.set(x0 + 1, eyeY, '#baa985');
+    p.line(x0 + 1, eyeY + rows, x0 + 3, eyeY + rows, skinS);
+  }
+
+  // Nose and lips use skin-coloured shadows rather than black schematic outlines.
+  p.line(23, 20, 23, 24, skinL);
+  p.line(25, 22, 25, 25, skinS);
+  p.set(23, 25, skinH); p.set(24, 25, skinL);
+  p.set(22, 26, '#93634e'); p.set(25, 26, '#875a4b');
+  p.line(23, 26, 24, 26, skinS);
+  p.set(24, 28, '#a77359');
+  const lip = '#87574e';
+  const lipL = mix(skin, '#bd7766', 0.25);
+  const smile = st.mood === 'happy';
+  if (st.mouth === 0 && st.mood !== 'wow') {
+    p.line(21, 29, 27, 29, lip);
+    p.line(23, 30, 26, 30, lipL);
+    if (smile) { p.set(21, 28, lip); p.set(28, 28, lip); }
+    if (st.mood === 'sad') { p.set(21, 30, lip); p.set(28, 30, lip); }
+    if (st.mood === 'ask') p.set(27, 28, lip);
+  } else {
+    const h = st.mouth === 2 ? 3 : 2;
+    p.rect(smile ? 21 : 22, 29, smile ? 7 : 5, h, '#4b3032');
+    if (st.mouth === 2) p.rect(smile ? 22 : 23, 29, smile ? 5 : 3, 1, '#d8c9b4');
+    p.line(23, 29 + h, 26, 29 + h, lipL);
+    if (smile) { p.set(21, 28, lip); p.set(28, 28, lip); }
+  }
+
+  // The front rolls overlap at the neckline, then drawstrings fall onto the hoodie.
+  p.line(14, 29, 18, 36, '#25232d', 3);
+  p.line(18, 36, 23, 40, '#34313b', 3);
+  p.line(32, 30, 29, 36, '#13161f', 3);
+  p.line(29, 36, 24, 40, '#24232e', 3);
+  p.line(15, 30, 19, 36, '#51414a');
+  p.line(19, 36, 23, 39, '#453640');
+  p.line(31, 31, 28, 36, shade(red, 0.5));
+  p.line(28, 36, 25, 39, shade(red, 0.63));
+  p.line(10, 38, 16, 40, '#3a3641');
+  p.line(16, 40, 18, 46, '#2c2934');
+  p.line(33, 39, 38, 43, '#292630');
+  p.line(38, 43, 40, 47, '#20212b');
+  p.line(20, 39, 19, 44, '#a39590');
+  p.line(28, 39, 29, 45, '#766770');
+  p.rect(18, 44, 2, 2, '#b5414c');
+  p.rect(29, 45, 2, 2, '#ab3b4d');
+  p.line(24, 42, 24, 47, '#11131b');
+  p.rect(32, 44, 4, 1, shade(red, 0.75));
+
+  rimLight(p, rim ?? red);
+  p.outline(OUT);
+  paste(out, p);
+  for (let k = 0; k < PORTRAIT; k++) {
+    glaze(out, k, 0, '#000000', 0.4); glaze(out, k, PORTRAIT - 1, '#000000', 0.4);
+    glaze(out, 0, k, '#000000', 0.4); glaze(out, PORTRAIT - 1, k, '#000000', 0.4);
   }
   return out;
 }

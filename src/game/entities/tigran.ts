@@ -75,7 +75,7 @@ const BALL = ['#23281c', '#58623f', '#7c8760', '#aab58c'] as const;
 const BALL_HW = [3, 4, 5, 6, 6, 6, 6, 6, 6, 5, 4, 3];
 
 // лицо под капюшоном видно только в разговоре
-registerFace('tigran', { skin: '#c89a76', hair: '#17131c', eyes: '#2a160e', hat: 'hood', hatColor: '#0d0d11', hatColor2: '#2a2c36', beard: 'none', cloth: '#0d0d11', cloth2: RED }, RED);
+registerFace('tigran', { portrait: 'tigran', skin: '#c89a76', hair: '#17131c', eyes: '#2a160e', hat: 'hood', hatColor: '#0d0d11', hatColor2: '#2a2c36', beard: 'none', cloth: '#0d0d11', cloth2: RED }, RED);
 LOOKS.tigran = { build: 'guard', garment: 'coat', prop: 'none', scarf: RED, brows: 'thick', face: 'soft', bg: 'stars' };
 
 /** Мяч 12×12 с центром в (cx, cy): швы вращаются вместе с ним. */
