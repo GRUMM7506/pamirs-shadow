@@ -442,6 +442,7 @@ export class RockSpawner extends Entity {
     ty: number,
     tw: number,
     readonly every: number,
+    readonly stopFlag: string | null = null,
   ) {
     super();
     this.x = tx * TILE;
@@ -450,7 +451,7 @@ export class RockSpawner extends Entity {
     this.h = 8;
   }
   override update(p: Play): void {
-    if (this.t % this.every === 0) {
+    if ((!this.stopFlag || !p.save.flags[this.stopFlag]) && this.t % this.every === 0) {
       // целимся примерно в героя, если он под зоной
       const pl = p.player;
       let rx = this.x + p.rng.range(0, this.w - 10);

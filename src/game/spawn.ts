@@ -65,7 +65,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'current':
       return new Current(x, y, num(def.w, 4), num(def.h, 2), num(def.flow, 1), str(def.stopFlag, '') || null, str(def.reverseFlag, '') || null);
     case 'rocks':
-      return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90));
+      return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90), str(def.stopFlag, '') || null);
     case 'platform':
       return new MovingPlatform(p, x, y, num(def.w, 3), num(def.dx, 0), num(def.dy, 0), num(def.period, 240));
     case 'spring':

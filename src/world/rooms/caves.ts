@@ -1,3 +1,4 @@
+import { CAVE_BRACE, CAVE_BRACE_X, CAVE_BRACE_Y } from '../cave-brace';
 import { FANN_TRAIL as F } from '../fann-trail';
 import type { RoomDef } from '../room';
 
@@ -90,7 +91,10 @@ export const CAVES: RoomDef[] = [
       '##############################',
     ],
     ents: [
-      { type: 'rocks', x: 11, y: 1, w: 8, every: 95 },
+      { type: 'caveBrace', x: 8, y: 14 },
+      { type: 'caveBrace', x: 22, y: 13 },
+      { type: 'caveBrace', x: CAVE_BRACE_X, y: CAVE_BRACE_Y, span: true },
+      { type: 'rocks', x: 11, y: 1, w: 8, every: 95, stopFlag: CAVE_BRACE },
     ],
   },
   {

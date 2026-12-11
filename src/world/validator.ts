@@ -1,3 +1,4 @@
+import { CAVE_BRACE, CAVE_BRACE_W } from './cave-brace';
 import { ASHT_WATER as AW } from './asht-water';
 import { THRESHOLD } from './panjakent-threshold';
 import { LAST_CALL } from './last-call';
@@ -328,6 +329,8 @@ function buildVRoom(def: RoomDef): VRoom {
         extraSupport.set(`${ROAD_CARRIAGE_FIRST + i},${e.y}`, '!flag:' + D.crossed);
         extraSupport.set(`${ROAD_CARRIAGE_LAST + i},${e.y}`, 'flag:' + D.crossed);
       }
+    if (e.type === 'caveBrace' && e.span === true)
+      for (let i = 0; i < CAVE_BRACE_W; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CAVE_BRACE);
     if (e.type === 'cliffStep')
       for (let i = 0; i < CLIFF_STEP_WIDTH; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CLIFF.braced);
     if (e.type === 'homeRaft')
@@ -520,6 +523,7 @@ export function validateWorld(
   vrooms.forEach((r, ri) => {
     for (const e of r.ents) {
       if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
+      if (e.type === 'caveBrace' && e.span !== true) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CAVE_BRACE });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
       if (e.type === 'pamirWatchRoute' && e.part === 'pin')

@@ -1,3 +1,4 @@
+import { CaveBrace } from './entities/cave-brace';
 import { AshtWater } from './entities/asht-water';
 import { PanjakentThreshold } from './entities/panjakent-threshold';
 import { LastCall } from './entities/last-call';
@@ -66,6 +67,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
     case 'qitem':
       return p.save.flags['qi:' + String(def.id)] ? null : new QuestItem(def.x, def.y, String(def.id));
+    case 'caveBrace':
+      return new CaveBrace(p, def.x, def.y, def.span === true);
     case 'ashtWater':
       return def.part === 'pin' || def.part === 'valve' || def.part === 'trough' ? new AshtWater(def.x, def.y, def.part, p) : null;
     case 'addressPlate':
