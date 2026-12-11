@@ -2,10 +2,12 @@ import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
+import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { HISOR_LEDGER as H } from '../../world/hisor-ledger';
 import { PAMIR_RETURN } from '../../world/pamir-return';
 import { Entity } from '../entity';
+import { NPCS } from '../lore';
 import type { Play } from '../play';
 import { prompt } from './items';
 
@@ -14,6 +16,8 @@ const PAPER = '#efd1a2';
 const TEAL = '#9cddc4';
 
 export class HisorLedger extends Entity {
+  get id(): string | undefined { return this.part === 'desk' ? 'guard' : undefined; }
+  get talking(): boolean | undefined { return this.part === 'desk' ? false : undefined; }
   constructor(tx: number, ty: number, private readonly part: LedgerPart) {
     super();
     this.x = tx * TILE;
@@ -71,10 +75,36 @@ export class HisorLedger extends Entity {
     const f = p.save.flags;
     const desk = this.part === 'desk';
     const complete = !!f[desk ? H.done : this.part === 'duty' ? H.duty : H.receipt];
+    if (desk) {
+      const guard = npcSprite('guard', NPCS.guard!.face);
+      const frame = frameIndex(0, Math.floor(p.time / 25) % 2, Number(p.time % 131 >= 125), 0);
+      ctx.save();
+      ctx.translate(x - 10, y + 16);
+      if (p.player.cx < this.x - 10) ctx.scale(-1, 1);
+      ctx.drawImage(guard.frames[frame]!, -NPC_CX, -NPC_FY);
+      ctx.restore();
+    }
     drawStoryProp(ctx, 'ledger', x + 8, y + 16, +complete + (desk ? 4 : this.part === 'receipt' ? 2 : 0));
-    if (desk && complete) drawText(ctx, 'ОГОНЬ ПРИНЯТ', x + 8, y - 29, { color: TEAL, align: 'center' });
+    if (desk) {
+      // Две копии лежат рядом с открытой линией передачи; нет отметки прибытия за другого.
+      const papers = [f[H.duty], f[H.receipt]];
+      papers.forEach((copied, i) => {
+        if (!copied) return;
+        const px = x + (i === 0 ? -13 : 23);
+        ctx.fillStyle = '#80605a';
+        ctx.fillRect(px - 1, y - 3, 9, 7);
+        ctx.fillStyle = complete ? TEAL : PAPER;
+        ctx.fillRect(px, y - 2, 7, 4);
+        ctx.fillStyle = '#8c605a';
+        ctx.fillRect(px + 2, y, 4, 1);
+      });
+      if (complete) drawText(ctx, 'ОГОНЬ ПРИНЯТ', x + 8, y - 38, { color: TEAL, align: 'center' });
+    } else {
+      drawText(ctx, this.part === 'duty' ? 'ПРИКАЗЫ' : 'ПРИБЫВШИЕ', x + 8, y - 43,
+        { color: complete ? TEAL : PAPER, align: 'center' });
+    }
     if (this.near(p)) prompt(p, x + 8, y - (desk && complete ? 48 : 30),
-      desk ? 'Сверить две книги' : this.part === 'duty' ? 'Прочитать приказ' : 'Прочитать свидетельство');
+      desk ? complete ? 'Открытая строка' : 'Сверить две книги' : this.part === 'duty' ? 'Прочитать приказ' : 'Прочитать свидетельство');
   }
 
   override lights(p: Play): void {

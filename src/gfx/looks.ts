@@ -53,6 +53,7 @@ export interface Look {
   pants?: string;
   boots?: string;
   prop: Prop;
+  stance?: 'brace';
   back?: Back;
   helmet?: 'miner' | 'guard';
   brows?: 'thin' | 'thick' | 'bushy';
@@ -382,5 +383,6 @@ export const LOOKS: Record<string, Look> = {
 };
 
 export function lookOf(id: string): Look {
+  if (id === 'hisor_bobo') return { ...LOOKS.bobo!, prop: 'none', stance: 'brace', bg: 'gate' };
   return LOOKS[id] ?? { build: 'man', garment: 'chapan', prop: 'none', bg: 'city' };
 }

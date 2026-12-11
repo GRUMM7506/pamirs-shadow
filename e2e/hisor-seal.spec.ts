@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import type { TouchControls } from '../src/ui/touch';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
@@ -108,4 +109,41 @@ test('Старый пройденный слот сохраняет финал �
     return { room: p.def.id, ending: p.save.ending, coins: p.save.coins, kept: !!p.save.flags.hisor_watch_kept };
   });
   expect(state).toEqual({ room: 'h_throne', ending: 'true', coins: 84, kept: false });
+});
+
+test('Тач: затвор не принимает прежнее удержание света после закрытия щели', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL('/?room=h_seal_test&tx=20&ty=14&ab=light&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play()?.player.onGround);
+    const light = await page.evaluate(() => {
+      const touch = (window as unknown as { __touch: TouchControls }).__touch;
+      const canvas = document.querySelector('canvas')!, r = canvas.getBoundingClientRect();
+      const b = touch.buttons().find((item) => item.id === 'light')!;
+      return { x: r.left + b.x * r.width / canvas.width, y: r.top + b.y * r.height / canvas.height, id: 1 };
+    });
+    const state = () => page.evaluate(() => {
+      const p = (window as unknown as GameWindow).__dev.play()!;
+      return { pulseDone: !!p.save.flags.hisor_pressure_seen, read: !!p.save.flags.hisor_trace_read, hint: p.toast?.raw ?? p.toast?.text };
+    });
+    const cdp = await context.newCDPSession(page);
+    const stick = { x: 130, y: 285, id: 2 }, up = { ...stick, y: 224 };
+    const act = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: typeof light[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await act('touchStart', [light, stick]);
+    await act('touchMove', [light, up]);
+    await expect.poll(async () => (await state()).pulseDone).toBe(true);
+    const first = await state();
+    expect(first.read).toBe(false);
+    expect(first.hint).toContain('Отпусти свет');
+    await act('touchEnd', []);
+    // У экрана должен пройти отдельный кадр с отпущенными пальцами.
+    await expect.poll(() => page.evaluate(() => !(window as unknown as GameWindow).__dev.play()!.lighting)).toBe(true);
+    await act('touchStart', [light]);
+    await expect.poll(async () => (await state()).read).toBe(true);
+    await act('touchEnd', []);
+  } finally {
+    await context.close();
+  }
 });

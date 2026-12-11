@@ -83,6 +83,11 @@ export function frameIndex(act: number, breath: number, blink: number, turn: num
 function posesFor(L: Look): Pose[] {
   const greet: Pose = { front: 'chest', back: 'down', k: 0 };
   const rest = (front: Arm, back: Arm = 'down'): Pose => ({ front, back, k: 0 });
+  if (L.stance === 'brace') return [
+    rest('down', 'back'),
+    { front: 'forward', back: 'forward', k: 0, nod: true },
+    greet,
+  ];
   switch (L.prop) {
     case 'piala':
       return [
