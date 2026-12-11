@@ -2,6 +2,7 @@
 import { TILE } from '../../config';
 import { T } from '../../engine/tilemap';
 import { drawSprite } from '../../gfx/atlas';
+import { drawStoryProp } from '../../gfx/story-props';
 import { mix, rgba } from '../../gfx/canvas';
 import { drawText, textWidth } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
@@ -319,11 +320,26 @@ export class Lever extends Entity {
     this.on = true;
     p.save.flags[this.flag] = 1;
     sound.sfx('lever');
-    p.toastMsg('Где-то открылся проход.', '#9ae8ff');
+    const line = this.flag === 'mill_clutch'
+      ? p.save.flags.mill_brake ? 'Ремень натянулся. Колесо пошло.' : 'Ремень натянулся. Под колесом ещё держит стопор.'
+      : this.flag === 'mill_return' ? 'Засов мешочного спуска открыт.' : 'Где-то открылся проход.';
+    p.toastMsg(line, '#9ae8ff');
     p.autosave();
     return true;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.flag === 'mill_clutch' || this.flag === 'mill_return') {
+      if (this.flag === 'mill_clutch') {
+        const rope = x + 5 - 121, top = y - 20, lower = y + (this.on ? 123 : 82);
+        ctx.fillStyle = '#3d3037';
+        ctx.fillRect(rope - 1, top, 4, lower - 31 - top);
+        ctx.fillStyle = '#a28362';
+        ctx.fillRect(rope, top, 1, lower - 31 - top);
+        drawStoryProp(ctx, 'millCounterweight', rope, lower);
+      }
+      drawStoryProp(ctx, this.flag === 'mill_clutch' ? 'millCoupler' : 'lever', x + 5, y + 14, +this.on);
+      return;
+    }
     // основание на болтах
     ctx.fillStyle = '#0d0716';
     ctx.fillRect(x - 1, y + 9, 12, 6);
@@ -360,6 +376,10 @@ export class Lever extends Entity {
     ctx.fillRect(kx, y - 1, 2, 1);
   }
   override lights(p: Play): void {
+    if (this.flag === 'mill_clutch' || this.flag === 'mill_return') {
+      p.lightLayer.add(this.cx, this.y - 2, 26, this.on ? '#a2caa0' : '#dab379', 0.35, 0.04);
+      return;
+    }
     if (!this.on) p.lightLayer.add(this.x + 1, this.y + 1, 22, '#ff3d8b', 0.3, 0.2);
     else p.lightLayer.add(this.x + 9, this.y + 1, 16, '#3fe0d0', 0.25);
   }

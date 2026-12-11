@@ -2,12 +2,10 @@ import { drawStoryProp } from '../../gfx/story-props';
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
-import { CLIFF as C } from '../../world/varzob-cliff';
+import { CLIFF as C, UPPER_BEACON as BEACON } from '../../world/varzob-cliff';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import { prompt } from './items';
-
-const BEACON = 'v_upper_lantern';
 
 function set(p: Play, flag: string, line: string): void {
   p.save.flags[flag] = 1;
@@ -102,7 +100,7 @@ export class RiverSignal extends Entity {
         align: 'center', color: pass ? '#b5e6c9' : '#efd5b1',
       });
     } else {
-      drawStoryProp(ctx, 'lantern', x + 8, y + 16, +!!f[BEACON]);
+      drawStoryProp(ctx, 'mountainBeacon', x + 8, y + 16, +!!f[BEACON]);
     }
     if (this.near(p) && this.part === 'beacon') prompt(p, x + 8, y - 54, 'Зажечь верхний фонарь');
   }

@@ -1,6 +1,7 @@
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
+import { drawStoryProp } from '../../gfx/story-props';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 
@@ -32,13 +33,8 @@ export class MillBrake extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const on = !!p.save.flags.mill_brake;
-    ctx.fillStyle = '#292534';
-    ctx.fillRect(x - 2, y + 5, 28, 6);
-    ctx.fillStyle = on ? '#80c5ae' : '#c99361';
-    ctx.fillRect(x, y + (on ? 6 : 0), 24, on ? 3 : 8);
-    ctx.fillStyle = '#f3db9b';
-    for (let i = 2; i < 22; i += 6) ctx.fillRect(x + i, y + (on ? 6 : 0), 3, 2);
-    if (!on) drawText(ctx, '↓', x + 9, y - 15, { color: '#ffd46b' });
+    drawStoryProp(ctx, 'millChock', x + 12, y + 11, +on);
+    if (!on) drawText(ctx, '↓', x + 9, y - 20, { color: '#ffd46b' });
   }
 }
 
@@ -63,23 +59,7 @@ export class MillCargo extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     if (this.display ? p.save.flags['q:mill_flour'] !== 2 : !!p.save.flags['qi:mill_flour']) return;
-    ctx.fillStyle = '#6a4a39';
-    ctx.fillRect(x, y + 3, 23, 13);
-    ctx.fillStyle = '#c8ab79';
-    ctx.fillRect(x + 1, y + 4, 21, 11);
-    ctx.fillRect(x + 5, y, 14, 4);
-    ctx.fillStyle = '#684d3d';
-    ctx.fillRect(x + 4, y + 3, 16, 1);
-    ctx.fillStyle = '#8d4d52';
-    ctx.fillRect(x + 7, y + 7, 9, 5);
-    ctx.fillStyle = '#e5d8aa';
-    ctx.fillRect(x + 9, y + 8, 5, 1);
-    if (this.display) {
-      ctx.fillStyle = '#c38350';
-      ctx.fillRect(x - 5, y + 11, 9, 4);
-      ctx.fillStyle = '#f6d998';
-      ctx.fillRect(x - 4, y + 10, 7, 2);
-    }
+    drawStoryProp(ctx, 'millSack', x + 12, y + 16, +this.display);
   }
 
   override lights(p: Play): void {
@@ -97,92 +77,55 @@ export class MillDrive extends Entity {
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    const running = !!p.save.flags.mill_clutch && !!p.save.flags.mill_brake;
-    ctx.strokeStyle = '#786950';
-    ctx.lineWidth = 3;
-    for (const dy of [-30, 30]) {
+    const coupled = !!p.save.flags.mill_clutch;
+    const unblocked = !!p.save.flags.mill_brake;
+    const running = coupled && unblocked;
+    const axleY = y + 40;
+    const stroke = (color: string, ax: number, ay: number, bx: number, by: number, w: number) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
       ctx.beginPath();
-      ctx.moveTo(x + 40, y + 40 + dy);
-      ctx.lineTo(x + 160, y + 40 + dy / 2);
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
       ctx.stroke();
-    }
-    for (const [dx, radius] of [[40, 34], [160, 18]] as const) {
-      ctx.save();
-      ctx.translate(x + dx, y + 40);
-      ctx.rotate(running ? p.roomTime * 0.035 : 0.2);
-      ctx.strokeStyle = '#b99a6b';
-      ctx.beginPath();
-      ctx.arc(0, 0, radius, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let n = 0; n < 6; n++) {
-        ctx.rotate(Math.PI / 3);
-        ctx.fillStyle = '#827365';
-        ctx.fillRect(-2, -radius, 4, radius * 2);
+    };
+    // The brown leather belt is slack until the clutch pulls in. The chock's linkage is separate.
+    for (const dir of [-1, 1]) {
+      const ay = axleY + 31 * dir, by = axleY + 16 * dir;
+      const sag = ay + (by - ay) / 2 + (coupled ? 0 : 9);
+      for (const [color, w] of [['#28212b', 6], ['#997253', 3]] as const) {
+        stroke(color, x + 41, ay, x + 101, sag, w);
+        stroke(color, x + 101, sag, x + 160, by, w);
       }
-      ctx.restore();
     }
-    ctx.fillStyle = running ? '#94d0a5' : '#d19969';
-    ctx.fillRect(x + 36, y + 36, 8, 8);
+    stroke('#57434b', x + 39, axleY + 29, x + 39, axleY + 52, 3);
+    stroke('#a48667', x + 39, axleY + 50, x - 4, axleY + (unblocked ? 146 : 138), 2);
+    for (const [offset, r, isSmall] of [[40, 32, 0], [160, 16, 2]] as const) {
+      const ax = x + offset;
+      drawStoryProp(ctx, 'millPulley', ax, axleY, isSmall + Number(running));
+      const motion = running ? p.roomTime * (1 + isSmall * 0.55) * 0.026 : 0.2;
+      for (let i = 0; i < 6; i++) {
+        const t = motion + (i * Math.PI) / 3;
+        const bx = Math.round(ax + Math.cos(t) * (r - 4));
+        const by = Math.round(axleY + Math.sin(t) * (r - 4));
+        stroke('#775542', ax, axleY, bx, by, r > 16 ? 4 : 3);
+        stroke('#b0845d', ax, axleY - 1, bx, by - 1, 1);
+      }
+      ctx.fillStyle = '#4b4244';
+      ctx.fillRect(ax - 5, axleY - 5, 10, 10);
+      ctx.fillStyle = running ? '#b9ce94' : '#b6926d';
+      ctx.fillRect(ax - 3, axleY - 3, 6, 6);
+      ctx.fillStyle = '#f0cd97';
+      ctx.fillRect(ax - 2, axleY - 2, 2, 1);
+    }
+    // Warm reflected grains continue toward the drying room only with both mechanisms free.
+    if (running) for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = i % 3 ? '#b09262' : '#e4c68b';
+      ctx.fillRect(x + 174 + (i * 15) % 64, axleY + 24 + (p.roomTime + i * 19) % 84, 1, 2);
+    }
   }
-}
 
-/** Сушильные связки, балки и подъёмные канаты — следы работы, отдельные от коллизий. */
-export class MillScenery extends Entity {
-  constructor(readonly room: string) {
-    super();
-    this.w = 480;
-    this.h = 272;
-    this.z = -2;
-  }
-
-  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    ctx.fillStyle = '#4c4140';
-    ctx.fillRect(x + 17, y + 22, 446, 5);
-    ctx.fillStyle = '#7e6750';
-    ctx.fillRect(x + 17, y + 22, 446, 1);
-    if (this.room === 'v_mill_drying') {
-      for (let n = 0; n < 6; n++) {
-        const bx = x + 50 + n * 39;
-        const by = y + 43 + (n % 2) * 10;
-        ctx.fillStyle = '#8c795a';
-        ctx.fillRect(bx, y + 27, 1, by - y - 27);
-        ctx.fillStyle = '#86724d';
-        for (let stalk = -3; stalk <= 3; stalk += 2) {
-          ctx.fillRect(bx + stalk, by, 1, 18 - Math.abs(stalk));
-          for (let grain = 0; grain < 5; grain++) {
-            ctx.fillStyle = grain % 2 ? '#c3a86a' : '#a88d59';
-            ctx.fillRect(bx + stalk - (grain % 2), by + 2 + grain * 2, 2, 1);
-          }
-        }
-        ctx.fillStyle = '#695344';
-        ctx.fillRect(bx - 3, by + 12, 7, 1);
-      }
-      for (let n = 0; n < 4; n++) {
-        ctx.fillStyle = '#5d4d41';
-        ctx.fillRect(x + 354, y + 100 + n * 23, 91, 3);
-        ctx.fillStyle = '#b19a70';
-        for (let i = 0; i < 8; i++) ctx.fillRect(x + 358 + i * 11, y + 95 + n * 23, 7, 4);
-      }
-    } else if (this.room === 'v_mill_bag_chute') {
-      for (const dx of [218, 282]) {
-        ctx.fillStyle = '#8c7658';
-        ctx.fillRect(x + dx, y, 2, 220);
-        for (let i = 0; i < 220; i += 7) {
-          ctx.fillStyle = '#b39b6e';
-          ctx.fillRect(x + dx, y + i, 2, 2);
-        }
-      }
-      ctx.fillStyle = '#614c42';
-      ctx.fillRect(x + 214, y + 221, 72, 6);
-    } else {
-      ctx.fillStyle = '#554846';
-      for (const dx of [136, 417]) ctx.fillRect(x + dx, y + 27, 5, 201);
-      ctx.fillStyle = '#837057';
-      for (let n = 0; n < 8; n++) ctx.fillRect(x + 65 + n * 3, y + 50, 1, 60);
-      if (p.save.flags.mill_brake && p.save.flags.mill_clutch) {
-        ctx.fillStyle = '#bda77a';
-        for (let n = 0; n < 8; n++) ctx.fillRect(x + 355 + n * 3, y + 125 + ((p.roomTime + n * 11) % 38), 1, 2);
-      }
-    }
+  override lights(p: Play): void {
+    if (p.save.flags.mill_clutch && p.save.flags.mill_brake) p.lightLayer.add(this.cx, this.cy, 65, '#dab174', 0.32, 0.04);
   }
 }

@@ -14,6 +14,8 @@ import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
 import { renderProfile } from '../gfx/render-profile';
 import { cityArchitecture } from '../gfx/city-architecture';
+import { millArchitecture } from '../gfx/mill-architecture';
+import { varzobArchitecture } from '../gfx/varzob-architecture';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
@@ -1141,8 +1143,9 @@ export class Play implements Scene, PlayerHost {
     }
     const scene = planScenery(this.map, this.def.zone, back, hashStr(this.def.id) & 0xffff, avoid);
     const architecture = cityArchitecture(this.def.id, this.map);
-    if (architecture) {
-      scene.architecture = architecture;
+    const mill = millArchitecture(this.def.id);
+    scene.architecture = architecture ?? mill ?? varzobArchitecture(this.def.id);
+    if (architecture || mill) {
       // Use deliberate city architecture here, not randomly placed trees and stalls.
       scene.items = [];
     }

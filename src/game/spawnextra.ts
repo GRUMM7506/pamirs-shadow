@@ -18,7 +18,7 @@ import { Fresco, Merchant, Npc } from './entities/npcs';
 import { FlagSpot, QuestItem } from './entities/quest';
 import { rafikRoom } from './lore';
 import { AddressPlate } from './entities/address';
-import { MillBrake, MillCargo, MillDrive, MillScenery } from './entities/mill';
+import { MillBrake, MillCargo, MillDrive } from './entities/mill';
 import { SogdDaylight, SogdRail } from './entities/sogd-shutters';
 import { RoadCarriage, RoadToVarzob } from './entities/road-to-varzob';
 import { FloodedHome, HomeRaft } from './entities/flooded-home';
@@ -73,7 +73,6 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return new FloodMachinery(def.x, def.y, String(def.flag));
     case 'millBrake': return new MillBrake(def.x, def.y);
     case 'millCargo': return new MillCargo(def.x, def.y, def.display === true);
-    case 'millScenery': return new MillScenery(p.def.id);
     case 'millDrive': return new MillDrive(def.x, def.y);
     case 'roadToVarzob':
       return def.part === 'nasiba' || def.part === 'reset' || def.part === 'flag' || def.part === 'post'

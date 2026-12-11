@@ -45,16 +45,16 @@
 
 ### Варзоб (10 новых)
 
-- [ ] Навесы старой дороги (`v_road_canopies`)
-- [ ] Канатная площадка (`v_road_transfer`)
-- [ ] Мельничный склад (`v_mill_store`)
-- [ ] Зубчатый лоток (`v_mill_sluice`)
-- [ ] Шахта противовеса (`v_mill_counterweight`)
-- [ ] Привод колеса (`v_mill_drive`)
-- [ ] Сушильная галерея (`v_mill_drying`)
-- [ ] Мешочный спуск (`v_mill_bag_chute`)
-- [ ] Канал верхнего стока (`v_upper_channel`)
-- [ ] Фонарь над ущельем (`v_upper_beacon`)
+- [x] Навесы старой дороги (`v_road_canopies`)
+- [x] Канатная площадка (`v_road_transfer`)
+- [x] Мельничный склад (`v_mill_store`)
+- [x] Зубчатый лоток (`v_mill_sluice`)
+- [x] Шахта противовеса (`v_mill_counterweight`)
+- [x] Привод колеса (`v_mill_drive`)
+- [x] Сушильная галерея (`v_mill_drying`)
+- [x] Мешочный спуск (`v_mill_bag_chute`)
+- [x] Канал верхнего стока (`v_upper_channel`)
+- [x] Фонарь над ущельем (`v_upper_beacon`)
 
 Стыки и изменённые прежние комнаты: Подножие (`v_foot`), Стоянка у реки (`v_camp`), Камнепад (`v_gorge`), Водопад (`v_falls`), Обрыв (`v_cliff`), Карниз (`v_ledge`), Перевал (`v_pass`), Горячий ключ (`v_spring`), Орлиные скалы (`v_top`).
 

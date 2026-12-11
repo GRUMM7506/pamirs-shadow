@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import type { TouchControls } from '../src/ui/touch';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
@@ -241,4 +242,50 @@ test('Слот с ранее открытым мостом загружаетс�
     return { loaded, room: p.def.id, coins: p.save.coins, renewed: !!p.save.flags.v_cliff_braced };
   });
   expect(result).toEqual({ loaded: 'v_ledge', room: 'v_bridge', coins: 56, renewed: false });
+});
+
+test('Тач: цепкие руки проводят от подножия стены до верхнего фонаря', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    const url = new URL('/?room=v_upper_beacon&tx=17&ty=14&ab=dash,pogo,wall&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    await page.goto(url.href);
+    await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
+    const jump = await page.evaluate(() => {
+      const btn = (window as unknown as { __touch: TouchControls }).__touch.buttons().find((b) => b.id === 'jump')!;
+      const canvas = document.querySelector('canvas')!;
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left + btn.x * r.width / canvas.width, y: r.top + btn.y * r.height / canvas.height, id: 2 };
+    });
+    const cdp = await context.newCDPSession(page);
+    const start = { x: 90, y: 315, id: 1 };
+    const right = { x: 141, y: 315, id: 1 };
+    const up = { x: 90, y: 272, id: 1 };
+    const input = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: typeof start[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const state = () => page.evaluate(() => {
+      const p = (window as unknown as GameWindow).__dev.play()!;
+      return { x: p.player.cx, feet: p.player.bottom, hp: p.hp, lit: p.save.flags.v_upper_lantern ?? 0 };
+    });
+    const hp = (await state()).hp;
+    for (let i = 0; i < 20; i++) {
+      await input('touchStart', [start]);
+      await input('touchMove', [right]);
+      const pos = await state();
+      if (pos.feet <= 128 && pos.x >= 300) break;
+      await input('touchStart', [right, jump]);
+      await page.waitForTimeout(270);
+      await input('touchEnd', []);
+      await page.waitForTimeout(28);
+    }
+    await expect.poll(async () => (await state()).x, { intervals: [25, 30, 35] }).toBeGreaterThanOrEqual(356);
+    await input('touchEnd', []);
+    await input('touchStart', [start]);
+    await input('touchMove', [up]);
+    await expect.poll(async () => (await state()).lit).toBe(1);
+    await input('touchEnd', []);
+    expect((await state()).hp).toBe(hp);
+  } finally {
+    await context.close();
+  }
 });

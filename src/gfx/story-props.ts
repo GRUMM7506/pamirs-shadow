@@ -14,7 +14,8 @@ const IDS = {
   diverStation: 20, signalBell: 21, diveLines: 22, drownedKitchen: 23,
   shutterLatch: 24, shutterRaft: 25, markedJamb: 26,
   spillWheel: 27, floodStand: 28, floodBook: 29, addressEntry: 30, enamelPlate: 31,
-  courierPhone: 32, routeRegister: 33, wheelFrame: 34,
+  courierPhone: 32, routeRegister: 33, wheelFrame: 34, mountainBeacon: 35,
+  millSack: 36, millChock: 37, millPulley: 38, millCoupler: 39, millCounterweight: 40,
 } as const;
 export type StoryProp = keyof typeof IDS;
 
@@ -551,6 +552,104 @@ function paint(kind: StoryProp, state: number): Art {
       a.circle(0, -10, 9, on ? '#7eb5a4' : '#c09b69', false);
       a.ellipse(0, -10, 2, 2, IRON_L);
       a.dot(0, -2, '#a87858');
+      break;
+    }
+    case 'mountainBeacon': {
+      a.shadow(0, 0, 57);
+      a.stone(-19, -8, 38, 8);
+      a.stone(-12, -28, 24, 22);
+      a.stone(-15, -31, 30, 5);
+      for (const x of [-13, 10]) a.metal(x, -54, 3, 25);
+      a.metal(-15, -55, 30, 4, true);
+      a.metal(-10, -60, 20, 5);
+      a.metal(-6, -63, 12, 3, true);
+      a.rect(-9, -50, 18, 18, on ? '#765e51' : '#383345');
+      a.ellipse(0, -38, 8, 4, on ? '#cb985d' : '#726052');
+      if (on) {
+        a.ellipse(0, -44, 5, 7, '#dc925a');
+        a.ellipse(0, -43, 3, 5, '#f3c47a');
+        a.ellipse(0, -42, 1, 3, '#ffe4aa');
+      }
+      a.metal(-10, -33, 20, 3, true);
+      a.bolt(-10, -52); a.bolt(10, -52);
+      a.line(-9, -48, -9, -34, '#856b5e');
+      break;
+    }
+    case 'millSack': {
+      a.shadow(0, 0, 31);
+      const seam = on ? '#bd9c6c' : '#795c50';
+      a.ellipse(0, -8, 12, 9, OUT);
+      a.ellipse(-1, -9, 10, 8, '#b38f68');
+      a.ellipse(-3, -10, 7, 6, '#cfac7b');
+      a.line(-8, -6, -5, -3, '#76564d');
+      a.line(5, -14, 8, -11, seam);
+      a.line(8, -10, 8, -5, seam);
+      a.wood(-4, -21, 8, 5);
+      a.line(-5, -17, 5, -17, '#6d4b41', 2);
+      a.line(-3, -19, 2, -20, '#dfba8c');
+      a.rect(-4, -12, 9, 6, '#8b5553');
+      a.line(-2, -10, 0, -8, PAPER);
+      a.line(1, -9, 3, -10, PAPER);
+      if (on) {
+        a.ellipse(-12, -2, 8, 3, '#4a3435');
+        a.ellipse(-12, -3, 7, 3, '#b07852');
+        a.line(-15, -4, -10, -5, '#e0b782');
+      }
+      break;
+    }
+    case 'millChock': {
+      a.stone(-16, -4, 32, 4);
+      a.metal(-14, -6, 28, 5);
+      a.bolt(-11, -4); a.bolt(10, -4);
+      if (on) {
+        a.wood(3, -9, 10, 4);
+        a.line(-12, -6, 0, -6, TEAL);
+      } else {
+        a.line(-11, -6, 8, -14, OUT, 5);
+        a.line(-10, -6, 8, -13, '#a27c56', 3);
+        a.line(-7, -8, 8, -14, '#dfb17b');
+        a.metal(7, -18, 7, 8, true);
+      }
+      break;
+    }
+    case 'millPulley': {
+      const r = state & 2 ? 17 : 33;
+      a.circle(0, 0, r + 2, OUT);
+      a.circle(0, 0, r, on ? '#946b51' : '#78584c');
+      a.circle(0, 0, r - 4, '#31292f');
+      a.circle(0, 0, r - 2, on ? '#c79b6a' : '#ab8262', false);
+      a.circle(0, 0, r - 5, '#75564c', false);
+      for (let i = 0; i < 12; i++) {
+        const angle = i * Math.PI / 6;
+        const dx = Math.round((r - 1) * Math.cos(angle)), dy = Math.round((r - 1) * Math.sin(angle));
+        a.dot(dx, dy, '#d2a67d');
+      }
+      break;
+    }
+    case 'millCounterweight': {
+      a.metal(-9, -31, 18, 31);
+      a.stone(-7, -28, 14, 8);
+      a.stone(-7, -19, 14, 8);
+      a.stone(-7, -10, 14, 8);
+      a.metal(-11, -29, 4, 28);
+      a.metal(7, -29, 4, 28);
+      a.metal(-11, -4, 22, 4);
+      a.bolt(-9, -25); a.bolt(8, -9);
+      a.circle(0, -32, 3, BRASS, false);
+      break;
+    }
+    case 'millCoupler': {
+      a.shadow(0, 0, 42);
+      a.wood(-15, -20, 30, 19, true);
+      a.metal(-19, -24, 38, 17);
+      a.circle(-7, -16, 5, '#302530');
+      a.circle(8, -16, 5, '#302530');
+      a.circle(-7, -16, 3, BRASS);
+      a.circle(8, -16, 3, BRASS);
+      a.line(-5, -15, on ? 8 : 1, on ? -15 : -26, '#b69a7a', 3);
+      a.wood(on ? 7 : -1, on ? -18 : -29, 7, 4);
+      if (on) a.dot(14, -20, TEAL);
+      a.bolt(-16, -21); a.bolt(15, -10);
       break;
     }
     case 'riverBrake': {

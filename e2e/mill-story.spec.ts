@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import type { TouchControls } from '../src/ui/touch';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
@@ -155,4 +156,44 @@ test('Стопор требует удар сверху, решётка — об
     return p.map.solidRect(28 * 16, 12 * 16, 8, 8);
   });
   expect(reopened).toBe(false);
+});
+
+test('Тач: удар вниз снимает стопор, но не заменяет муфту', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    const url = new URL('/?room=v_mill_drive&tx=10&ty=14&ab=pogo&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    await page.goto(url.href);
+    await page.waitForFunction(() => {
+      const p = (window as unknown as GameWindow).__dev?.play();
+      return p && p.player.onGround && !p.opening;
+    });
+    const points = await page.evaluate(() => {
+      const touch = (window as unknown as { __touch: TouchControls }).__touch;
+      const canvas = document.querySelector('canvas')!, r = canvas.getBoundingClientRect();
+      return ['jump', 'attack'].map((id, i) => {
+        const btn = touch.buttons().find((b) => b.id === id)!;
+        return { x: r.left + btn.x * r.width / canvas.width, y: r.top + btn.y * r.height / canvas.height, id: i + 2 };
+      });
+    });
+    const cdp = await context.newCDPSession(page);
+    const act = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: typeof points) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await act('touchStart', [points[0]!]);
+    await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.player.bottom),
+      { intervals: [20, 25, 30] }).toBeLessThan(207);
+    await act('touchEnd', []);
+    const stick = { x: 94, y: 295, id: 1 };
+    const below = { ...stick, y: 345 };
+    await act('touchStart', [stick]);
+    await act('touchMove', [below]);
+    await act('touchStart', [below, points[1]!]);
+    await expect.poll(() => page.evaluate(() => {
+      const p = (window as unknown as GameWindow).__dev.play()!;
+      return { brake: p.save.flags.mill_brake ?? 0, gate: p.map.solidRect(28 * 16, 12 * 16, 8, 8) };
+    })).toEqual({ brake: 1, gate: true });
+    await act('touchEnd', []);
+  } finally {
+    await context.close();
+  }
 });

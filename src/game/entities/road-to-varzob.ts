@@ -2,6 +2,7 @@ import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import type { Solid } from '../../engine/tilemap';
 import { drawText } from '../../gfx/font';
+import { drawStoryProp } from '../../gfx/story-props';
 import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { ROAD as R, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from '../../world/road-to-varzob';
@@ -59,15 +60,37 @@ export class RoadCarriage extends Entity {
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    ctx.fillStyle = '#3f4247';
-    ctx.fillRect(x + this.last - this.x, y - 2, this.first - this.last + this.w, 2);
-    ctx.fillStyle = '#543d3f';
+    const leftEnd = x + this.last - this.x;
+    const mid = x + this.w / 2;
+    ctx.fillStyle = '#2d2b39';
+    ctx.fillRect(leftEnd, y - 57, this.first - this.last + this.w, 3);
+    ctx.fillStyle = '#a28a72';
+    ctx.fillRect(leftEnd, y - 57, this.first - this.last + this.w, 1);
+    ctx.strokeStyle = '#9d8067';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + 10, y);
+    ctx.lineTo(mid, y - 54);
+    ctx.lineTo(x + this.w - 10, y);
+    ctx.stroke();
+    for (const dx of [-5, 3]) {
+      ctx.fillStyle = '#362d36';
+      ctx.fillRect(mid + dx - 2, y - 59, 6, 6);
+      ctx.fillStyle = '#a98e70';
+      ctx.fillRect(mid + dx, y - 58, 2, 2);
+    }
+    ctx.fillStyle = '#4b343b';
     ctx.fillRect(x - 1, y - 1, this.w + 2, this.h + 2);
-    ctx.fillStyle = '#996f51';
-    ctx.fillRect(x, y + 1, this.w, 7);
-    ctx.fillStyle = p.save.flags[R.crossed] ? GREEN : PALE;
-    ctx.fillRect(x, y, this.w, 2);
-    for (let i = 4; i < this.w; i += 8) ctx.fillRect(x + i, y + 4, 3, 2);
+    ctx.fillStyle = '#987055';
+    ctx.fillRect(x, y + 1, this.w, this.h - 1);
+    ctx.fillStyle = p.save.flags[R.crossed] ? GREEN : '#d2aa76';
+    ctx.fillRect(x, y, this.w, 1);
+    for (let i = 5; i < this.w; i += 8) {
+      ctx.fillStyle = i % 3 ? '#735244' : '#a77f5a';
+      ctx.fillRect(x + i, y + 3, 4, 1);
+      ctx.fillStyle = '#48363e';
+      ctx.fillRect(x + i, y + 7, 2, 1);
+    }
   }
 }
 
@@ -144,21 +167,21 @@ export class RoadToVarzob extends Entity {
       ctx.restore();
       if (this.near(p)) prompt(p, x + 8, y - 41, 'Насиба');
     } else if (this.part === 'reset') {
-      ctx.fillStyle = '#74584b';
-      ctx.fillRect(x - 4, y + 1, 22, 15);
-      ctx.fillStyle = PALE;
-      ctx.fillRect(x + 2, y + 4, 12, 4);
-      if (!f[R.crossed] && this.near(p)) prompt(p, x + 8, y - 16, 'Вернуть каретку');
+      drawStoryProp(ctx, 'winch', x + 8, y + 16, +!!f[R.crossed]);
+      if (!f[R.crossed] && this.near(p)) prompt(p, x + 8, y - 38, 'Вернуть каретку');
     } else {
       const up = !!f[R.signal];
-      ctx.fillStyle = '#59454b';
-      ctx.fillRect(x + 6, y - 52, 4, 68);
-      ctx.fillStyle = up ? '#df6c65' : '#9c7974';
-      const fy = up ? y - 49 : y - 13;
-      ctx.fillRect(x + 9, fy, 29, 14);
-      ctx.fillStyle = PALE;
-      ctx.fillRect(x + 12, fy + 5, 20 + Math.round(Math.sin(this.t * 0.07) * 3), 2);
-      if (this.part === 'flag' && !up && this.near(p)) prompt(p, x + 10, y - 60, 'Поднять дневной флаг');
+      drawStoryProp(ctx, 'mast', x + 13, y + 16, +up);
+      const fy = up ? y - 61 : y - 22;
+      for (let i = 0; i < 27; i++) {
+        const dy = i < 6 ? 0 : Math.round(2 * Math.sin(i / 4 - p.time / 13) * (i / 26));
+        const tip = i > 22 ? i - 22 : 0;
+        ctx.fillStyle = up ? '#b95552' : '#875b60';
+        ctx.fillRect(x + 13 + i, fy + dy + tip, 1, 12 - tip * 2);
+        ctx.fillStyle = up ? '#efbe82' : '#b4906f';
+        ctx.fillRect(x + 13 + i, fy + dy + 5, 1, 2);
+      }
+      if (this.part === 'flag' && !up && this.near(p)) prompt(p, x + 10, y - 69, 'Поднять дневной флаг');
     }
   }
 }

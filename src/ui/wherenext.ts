@@ -9,7 +9,7 @@ import type { BOSS_IDS } from '../game/completion';
 import { FRESCO_IDS } from '../game/lore';
 import { ROAD, ROAD_LEGACY } from '../world/road-to-varzob';
 import { WATCH_ROUTE as W, WATCH_ROUTE_LEGACY } from '../world/pamir-watch-route';
-import { CLIFF } from '../world/varzob-cliff';
+import { CLIFF, UPPER_BEACON } from '../world/varzob-cliff';
 import { LAKE_GUIDE as GUIDE } from '../world/lake-guide';
 import type { ZoneId } from '../world/zones';
 
@@ -60,6 +60,12 @@ export function whereNext(s: SaveData): NextGoal {
         if (!s.flags[CLIFF.sluice]) return { zone: 'varzob', room: 'v_gorge', text: 'Отведи воду ударом сверху по заслонке в Камнепаде.' };
         if (!s.flags[CLIFF.braced]) return { zone: 'varzob', room: 'v_cliff', text: 'На Обрыве ударь сверху сначала по левому устою, затем по бегущей скобе.' };
         return { zone: 'varzob', room: 'v_cliff', text: 'Настил закреплён. Поднимись на правый уступ Обрыва к рейке уровня воды.' };
+      }
+      if (st.ability === 'swim' && !s.abilities.includes('swim') && !s.flags[UPPER_BEACON] &&
+          !s.flags['boss:nahang'] && !s.bosses.includes('nahang')) {
+        if (s.visited.includes('v_upper_channel') || s.visited.includes('v_upper_beacon'))
+          return { zone: 'varzob', room: 'v_upper_beacon', text: 'От Горячего ключа вверх и вправо по Каналу стока. Зажги фонарь над ущельем: он откроет дорогу к озеру.' };
+        return { zone: 'varzob', room: 'v_spring', text: 'Дорога к озеру пока закрыта. У Горячего ключа взберись по стене к верхнему фонарю.' };
       }
       if (st.ability === 'hook' && !s.abilities.includes('hook') && !s.flags[W.ready] && !s.flags['boss:leopard']
           && !s.bosses.includes('leopard') && !WATCH_ROUTE_LEGACY.some((id) => s.visited.includes(id))) {
