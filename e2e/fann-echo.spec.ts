@@ -131,3 +131,44 @@ test('До обретения второго прыжка рычаг не отк
   });
   expect(state).toEqual({ solved: false, closed: true, room: 'k_fann_gallery' });
 });
+
+test('тач: стик выбирает адресата, удержание «Свет» заряжает выбранную дорожку', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL('/?room=k_fann_echo&tx=15&ty=14&ab=dash,pogo,wall,swim,light,double&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play());
+    const cdp = await context.newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    const dial = () => page.evaluate(() => {
+      const p = (window as unknown as GameWindow).__dev.play()!;
+      const e = p.ents.find((ent) => 'selected' in ent && 'charge' in ent) as { selected: number; charge: number } | undefined;
+      return { selected: e?.selected, charge: e?.charge, solved: !!p.save.flags.fann_echo_addressed };
+    });
+    for (const target of [1, 2]) {
+      await touch('touchStart', 90, 315);
+      await touch('touchMove', 90, 272);
+      await expect.poll(async () => (await dial()).selected).toBe(target);
+      await touch('touchEnd');
+      await page.waitForFunction(() => {
+        const input = (window as unknown as GameWindow).__dev.play()!.input;
+        return input.touchMask === 0 && !input.down('up');
+      });
+      expect(await dial()).toEqual({ selected: target, charge: 0, solved: false });
+    }
+    const light = await page.evaluate(() => {
+      const w = window as unknown as { __touch: { buttons(): { id: string; x: number; y: number }[] }; __view(): { w: number; h: number } };
+      const button = w.__touch.buttons().find((b) => b.id === 'light')!;
+      const view = w.__view();
+      const box = document.getElementById('game')!.getBoundingClientRect();
+      return { x: box.left + button.x / view.w * box.width, y: box.top + button.y / view.h * box.height };
+    });
+    await touch('touchStart', light.x, light.y);
+    await expect.poll(async () => (await dial()).solved).toBe(true);
+    await touch('touchEnd');
+    expect(await dial()).toEqual({ selected: 2, charge: 38, solved: true });
+  } finally {
+    await context.close();
+  }
+});

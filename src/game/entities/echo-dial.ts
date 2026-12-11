@@ -3,7 +3,8 @@ import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
 import { Entity } from '../entity';
 import type { Play } from '../play';
-import { prompt } from './items';
+import { actionLabel } from '../../engine/input';
+import { promptLabel } from '../../ui/labels';
 
 export const ECHO_FLAG = 'fann_echo_addressed';
 const CHARGE = 38;
@@ -104,7 +105,13 @@ export class EchoDial extends Entity {
       for (let i = 0; i < 8; i++) ctx.fillRect(x + 28 + i * 17, y + 10 - (i % 2) * 3, 4, 2);
     }
     ctx.restore();
-    if (!solved && this.near(p) && !p.modal) prompt(p, x + 8, y - 94, p.has('double') ? 'Выбрать адресата' : 'Сначала освой второй прыжок');
+    if (!solved && this.near(p) && !p.modal) {
+      const input = p.input;
+      const up = input.device === 'touch' ? 'Стик ↑' : actionLabel(input, 'up');
+      const charge = p.perk('starjump') ? 'стой рядом' : `держи ${actionLabel(input, 'light')}`;
+      const text = p.has('double') ? `${up}: выбор · ${charge}` : 'Сначала освой второй прыжок';
+      promptLabel(p, x + 8, y - 94, text, null);
+    }
   }
 
   override lights(p: Play): void {

@@ -91,6 +91,7 @@ test('Памир: от Ледяного желоба через дежурный
     enter('left', 'p_watch_gully');
     enter('left', 'p_wind');
     const open = !p.map.solidRect(14 * 16, 0, 8, 8);
+    const junctionSign = p.ents.find((e): e is typeof e & { text: string } => 'text' in e && typeof e.text === 'string' && e.x === 26 * 16 + 1 && e.y === 14 * 16)?.text;
     at(359);
     jumpTo(346, 192);
     jumpTo(277, 144);
@@ -107,6 +108,7 @@ test('Памир: от Ледяного желоба через дежурный
       sideHit,
       calls,
       open,
+      junctionSign,
       safe: p.hp === hp,
       room: p.def.id,
       saved: [flags?.p_watch_route_clear, flags?.p_watch_route_call, flags?.p_watch_route_ready],
@@ -119,6 +121,7 @@ test('Памир: от Ледяного желоба через дежурный
     sideHit: false,
     calls: 1,
     open: true,
+    junctionSign: 'Пост дежурных — вправо. Святилище — наверху.',
     safe: true,
     room: 'p_shrine',
     saved: [1, 1, 1],

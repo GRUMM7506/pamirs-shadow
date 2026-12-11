@@ -131,7 +131,7 @@ export const PAMIR: RoomDef[] = [
     ],
     ents: [
       { type: 'gate', x: 13, y: 0, w: 4, h: 1, flag: W.ready, unlessAbility: 'hook', unlessBoss: 'leopard', unlessVisited: WATCH_ROUTE_LEGACY },
-      { type: 'sign', x: 26, y: 14, dir: 'right', text: 'Верхний проход заперт. Вправо по настилу к посту дежурных.' },
+      { type: 'sign', x: 26, y: 14, text: 'Пост дежурных — вправо. Святилище — наверху.' },
       { type: 'secret', x: 24, y: 6, w: 4, h: 2 },
       { type: 'sign', x: 26, y: 7, text: 'Край света. С этого уступа дальше только небо. Служебная тропа ниже.' },
       { type: 'coins', x: 27, y: 7, amount: 25 },

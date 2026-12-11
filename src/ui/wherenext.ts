@@ -71,14 +71,23 @@ export function whereNext(s: SaveData): NextGoal {
       if (s.abilities.includes(st.ability)) continue;
       return { zone: st.zone, room: st.room, text: 'Здесь ждёт святилище и новый дар. На карте цель мерцает золотом.' };
     }
-    if (st.boss && s.flags['boss:' + st.boss]) continue;
+    if (st.boss && (s.flags['boss:' + st.boss] || s.bosses.includes(st.boss))) continue;
     if (st.boss === 'serpent' && s.flags.c_dispatch_done && !s.flags.c_caller_met && !s.visited.includes('c_boss'))
       return { zone: 'city', room: 'c_last_call', text: 'От Окна диспетчерской иди вправо через Коммутатор. Мастер ещё в будке.' };
-    if (st.boss === 'leopard' && s.flags.pamir_relief_done && !s.flags[R.sent] &&
-        !s.bosses.includes('leopard') && !PAMIR_RETURN_LEGACY.some((id) => s.visited.includes(id)))
-      return { zone: 'pamir', room: 'p_return_vane', text: s.flags[R.raised]
-        ? 'Полотно поднято. Прочти ответ в верхнем оконце Сигнального выступа.'
-        : 'Справа от Канатной станции потяни красное кольцо нитью света.' };
+    if (st.boss === 'dark' && !s.flags.fann_echo_addressed)
+      return { zone: 'caves', room: 'k_fann_echo', text: 'Камера отзвука — слева от Корней гор.' };
+    if (st.boss === 'leopard') {
+      if (!s.flags.pamir_relief_done) {
+        return s.flags.pamir_rope_set
+          ? { zone: 'pamir', room: 'p_relief_winch', text: 'На Канатной станции подними дозорного лебёдкой.' }
+          : { zone: 'pamir', room: 'p_relief_ledge', text: 'На Карнизе страховки зацепи золотое кольцо.' };
+      }
+      // Старый визит обходит только ворота донесения, не ворота спасения.
+      if (!s.flags[R.sent] && !PAMIR_RETURN_LEGACY.some((id) => s.visited.includes(id)))
+        return { zone: 'pamir', room: 'p_return_vane', text: s.flags[R.raised]
+          ? 'На Сигнальном выступе прочти ответ в верхнем оконце.'
+          : 'Потяни красное кольцо нитью света. Оно за станцией.' };
+    }
     if (st.boss === 'shadow' && s.flags[R.sent] && !s.bosses.includes('shadow') &&
         !s.flags[HL.done] && !HISOR_LEDGER_LEGACY.some((id) => s.visited.includes(id))) {
       if (!s.flags.hisor_watch_kept)
