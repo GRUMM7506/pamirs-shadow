@@ -14,6 +14,7 @@ import { FallingRock } from './items';
 import { markLabel, promptLabel } from '../../ui/labels';
 import { secretsFound } from '../completion';
 import { amuletOn } from '../amulets';
+import { paintPamirGate } from '../../gfx/pamir-architecture';
 
 function addSolid(p: Play, x: number, y: number, w: number, h: number, oneWay: boolean): Solid {
   const s: Solid = { x, y, w, h, active: true, oneWay, dx: 0, dy: 0 };
@@ -140,6 +141,7 @@ export class Gate extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (paintPamirGate(ctx, p.def.id, this.flag, this.open, x, y, this.w, this.h)) return;
     if (this.w > TILE) {
       // люк: решётка уезжает вбок
       const vw = Math.round(this.w * (1 - this.open));

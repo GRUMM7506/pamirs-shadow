@@ -1,10 +1,10 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
-import { drawText } from '../../gfx/font';
 import { DialogModal } from '../../ui/dialog';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { Anchor, prompt } from './items';
+import { drawPamirWatchman, pamirCable, pamirPulley } from '../../gfx/pamir-architecture';
 
 const ROPE = 'pamir_rope_set';
 const RELIEF = 'pamir_relief_done';
@@ -24,12 +24,19 @@ export class RescueAnchor extends Anchor {
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    ctx.strokeStyle = p.save.flags[ROPE] ? '#8dcbb6' : '#f4c370';
-    ctx.strokeRect(x - 4, y - 4, 16, 16);
-    if (p.save.flags[ROPE]) {
-      ctx.fillStyle = '#caab77';
-      ctx.fillRect(x + 3, 0, 2, Math.max(0, y));
-    }
+    const set = !!p.save.flags[ROPE];
+    const ox = x - this.x;
+    const oy = y - this.y;
+    pamirCable(ctx, ox + 248, oy + 31, x + 4, y + 4, set ? 0 : 13, set);
+    pamirCable(ctx, x + 4, y + 4, set ? ox + 248 : ox + 296, set ? oy + 5 : oy + 201, set ? 0 : 24, set);
+    pamirPulley(ctx, ox + 248, oy + 31);
+    ctx.fillStyle = '#17202f';
+    ctx.fillRect(x - 6, y - 6, 20, 20);
+    ctx.strokeStyle = set ? '#9bbcaf' : '#d3b97d';
+    ctx.strokeRect(x - 5, y - 5, 18, 18);
+    // The latch closes around the ring, independently of halo quality.
+    ctx.fillStyle = set ? '#b4c9bf' : '#bfa476';
+    ctx.fillRect(x + (set ? 4 : 12), y - 6, 4, 7);
     super.render(ctx, p, x, y);
   }
 }
@@ -72,30 +79,42 @@ export class RescueWinch extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const done = !!p.save.flags[RELIEF];
     const progress = done ? 1 : this.travel / PULL_FRAMES;
-    const cartX = x + Math.round(181 - progress * 140);
-    const cartY = y + Math.round(-3 + (1 - progress) * 15);
-    ctx.strokeStyle = p.save.flags[ROPE] ? '#cbb784' : '#777086';
-    ctx.beginPath();
-    ctx.moveTo(x + 6, y - 16);
-    ctx.lineTo(cartX + 4, cartY + 4);
-    ctx.stroke();
-    ctx.fillStyle = '#443347';
-    ctx.fillRect(x - 4, y - 16, 24, 30);
-    ctx.fillStyle = '#8c7485';
-    ctx.fillRect(x - 1, y - 13, 18, 18);
-    ctx.fillStyle = '#cfab77';
-    ctx.fillRect(x + 4, y - 8, 8, 8);
-    const hand = this.travel && !done ? Math.floor(this.travel / 5) % 3 : 0;
-    ctx.fillStyle = '#343047';
-    ctx.fillRect(x + 6 + hand * 3, y - 12 + hand * 3, 2, 11);
-    ctx.fillStyle = '#92756b';
-    ctx.fillRect(cartX - 4, cartY + 9, 28, 4);
-    ctx.fillStyle = '#5a516b';
-    ctx.fillRect(cartX + 2, cartY + 3, 16, 7);
-    ctx.fillStyle = '#b05b62';
-    ctx.fillRect(cartX + 6, cartY - 5, 8, 10);
-    ctx.fillStyle = '#e3ad8a';
-    ctx.fillRect(cartX + 9, cartY - 7, 4, 5);
+    const taut = !!p.save.flags[ROPE];
+    const ox = x - this.x;
+    const oy = y - this.y;
+    // The sled rises from the actual shaft, then comes onto the left landing.
+    const cartX = x + Math.round(104 - progress * 62);
+    const cartY = y + Math.round(37 - progress * 23);
+    pamirCable(ctx, x + 8, y - 13, ox + 248, oy + 98, taut ? 0 : 24, taut);
+    pamirCable(ctx, ox + 248, oy + 98, cartX, cartY - 29, taut ? 0 : 30, taut);
+    pamirPulley(ctx, ox + 248, oy + 98, progress * Math.PI * 6);
+    ctx.fillStyle = '#17202e';
+    ctx.fillRect(x - 10, y - 22, 37, 37);
+    ctx.fillStyle = '#586275';
+    ctx.fillRect(x - 8, y - 20, 33, 30);
+    ctx.fillStyle = '#8896a4';
+    ctx.fillRect(x - 8, y - 20, 33, 2);
+    ctx.fillStyle = '#263348';
+    ctx.fillRect(x - 4, y - 16, 25, 24);
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i % 2 ? '#aaac97' : '#727e7b';
+      ctx.fillRect(x - 2 + i * 4, y - 10, 3, 14);
+    }
+    pamirPulley(ctx, x + 8, y - 5, progress * Math.PI * 8);
+    ctx.fillStyle = '#d4b981';
+    const turn = progress * Math.PI * 8;
+    ctx.fillRect(x + 7 + Math.round(Math.cos(turn) * 10), y - 7 + Math.round(Math.sin(turn) * 10), 4, 5);
+    ctx.fillStyle = '#343d50';
+    ctx.fillRect(cartX - 17, cartY - 1, 34, 4);
+    ctx.fillStyle = '#ac9a81';
+    ctx.fillRect(cartX - 16, cartY - 2, 32, 2);
+    ctx.fillStyle = '#606b7a';
+    ctx.fillRect(cartX - 15, cartY + 3, 30, 2);
+    drawPamirWatchman(ctx, cartX, cartY - 2, p.time, done);
+    pamirCable(ctx, cartX, cartY - 29, cartX - 14, cartY - 1);
+    pamirCable(ctx, cartX, cartY - 29, cartX + 14, cartY - 1);
+    ctx.fillStyle = done ? '#a8c8b7' : taut ? '#e1c28e' : '#6a6a79';
+    ctx.fillRect(x + 19, y + 4, 4, 4);
     if (!done && this.travel === 0 && this.near(p)) prompt(p, x + 8, y - 35, 'Поднять дозорного');
   }
 }
@@ -131,22 +150,47 @@ export class RescueShelter extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const warm = !!p.save.flags[RELIEF];
-    ctx.fillStyle = '#4f3b4e';
-    ctx.fillRect(x - 53, y - 32, 102, 45);
-    ctx.fillStyle = '#272535';
-    ctx.fillRect(x - 48, y - 27, 92, 37);
-    drawText(ctx, 'СМЕНА', x - 2, y - 26, { align: 'center', color: warm ? '#f4d2a6' : '#aaa3b7', shadow: null });
-    ctx.fillStyle = '#68565b';
-    ctx.fillRect(x + 16, y - 11, 20, 26);
-    ctx.fillStyle = warm ? '#fdb56b' : '#3c374b';
-    ctx.fillRect(x + 21, y - 5, 10, 12);
+    ctx.fillStyle = '#202936';
+    ctx.fillRect(x + 20, y - 93, 11, 72);
+    ctx.fillStyle = '#566171';
+    ctx.fillRect(x + 22, y - 92, 6, 70);
+    ctx.fillStyle = '#8a939f';
+    ctx.fillRect(x + 22, y - 92, 1, 69);
+    for (const yy of [-79, -52]) {
+      ctx.fillStyle = '#a39e92';
+      ctx.fillRect(x + 20, y + yy, 10, 3);
+    }
+    ctx.fillStyle = '#171e2c';
+    ctx.fillRect(x + 12, y - 29, 29, 43);
+    ctx.fillStyle = '#5a5862';
+    ctx.fillRect(x + 14, y - 27, 25, 35);
+    ctx.fillStyle = '#9a8d80';
+    ctx.fillRect(x + 12, y - 29, 29, 3);
+    ctx.fillStyle = '#242936';
+    ctx.fillRect(x + 18, y - 20, 17, 23);
+    ctx.fillStyle = warm ? '#a95f43' : '#34394a';
+    ctx.fillRect(x + 20, y - 18, 13, 16);
+    if (warm) {
+      ctx.fillStyle = '#d59959';
+      ctx.fillRect(x + 22, y - 12, 9, 9);
+      ctx.fillStyle = '#efd19b';
+      ctx.fillRect(x + 25, y - 10 - Math.floor(p.time / 7) % 3, 3, 7);
+    }
+    ctx.fillStyle = '#aba390';
+    ctx.fillRect(x + 34, y - 13, 3, 2);
+    ctx.fillStyle = '#454957';
+    ctx.fillRect(x + 15, y + 8, 4, 8);
+    ctx.fillRect(x + 34, y + 8, 4, 8);
+    // The dry paper and empty gloves remain, without giving away the written admission.
+    ctx.fillStyle = '#c4b598';
+    ctx.fillRect(x - 38, y - 7, 10, 5);
+    ctx.fillStyle = '#75695b';
+    ctx.fillRect(x - 36, y - 5, 5, 1);
     if (!warm) return;
-    ctx.fillStyle = '#924c62';
-    ctx.fillRect(x - 24, y - 3, 12, 18);
-    ctx.fillStyle = '#d8ad8e';
-    ctx.fillRect(x - 25, y - 10, 10, 9);
-    ctx.fillStyle = '#645471';
-    ctx.fillRect(x - 26, y - 13, 11, 5);
+    drawPamirWatchman(ctx, x - 17, y + 16, p.time, true);
+    ctx.fillStyle = '#b9c4c6';
+    const breath = Math.floor(p.time / 8) % 9;
+    ctx.fillRect(x - 10 + Math.floor(breath / 3), y - 11 - Math.floor(breath / 3), 2, 1);
     if (this.near(p)) prompt(p, x + 8, y - 50, 'Прочитать записку Сафара');
   }
 

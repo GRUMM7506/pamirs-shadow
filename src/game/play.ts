@@ -14,6 +14,7 @@ import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
 import { renderProfile } from '../gfx/render-profile';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
+import { hasPamirArchitecture, paintPamirArchitecture } from '../gfx/pamir-architecture';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
 import { bakeScale, HD, snap } from '../gfx/hd';
@@ -77,6 +78,7 @@ function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | n
   const distances = (map.pw + TILE * 2) * (map.ph + TILE * 2) * 4;
   BAKED.prepare(pixels * 2 + distances);
   const layers = bakeRoom(map, zone, back, seed, scenery);
+  if (hasPamirArchitecture(id)) paintPamirArchitecture(layers.back.getContext('2d')!, id, map);
   BAKED.set(key, layers, canvasBytes(layers.back, layers.front, layers.fake));
   return layers;
 }
@@ -1130,6 +1132,7 @@ export class Play implements Scene, PlayerHost {
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
     const ents = this.room.ents;
+    if (hasPamirArchitecture(this.def.id)) return null;
     if (ents.some((e) => e.type.startsWith('boss'))) return null;
     const avoid: SceneAvoid[] = [];
     for (const e of ents) {
