@@ -153,3 +153,28 @@ test('Оба пути к Наҳангу закрыты до ответного �
   });
   expect(state).toEqual({ refused: expect.stringContaining('Возьми проводник'), bell: false, west: true, top: true });
 });
+
+test('Тач: у сушилки на берегу можно поговорить с Зебо через стик', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    const url = new URL('/?room=l_guide_inlet&tx=25&ty=10&ab=swim&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    await page.goto(url.href);
+    await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 90, y: 315, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 90, y: 272, id: 1 }] });
+    await expect.poll(() => page.evaluate(() => {
+      const p = (window as unknown as GameWindow).__dev.play()!;
+      return (p.modal as { script?: { who: string }[] } | null)?.script?.[0]?.who;
+    })).toBe('zebo');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    for (let i = 0; i < 6; i++) {
+      await page.waitForTimeout(190);
+      await page.touchscreen.tap(425, 185);
+    }
+    await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.save.flags.l_guide_line)).toBe(1);
+  } finally {
+    await context.close();
+  }
+});

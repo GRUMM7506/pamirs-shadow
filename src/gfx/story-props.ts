@@ -11,6 +11,9 @@ const IDS = {
   window: 6, ledger: 7, clothBench: 8, afterWindow: 9, pedal: 10,
   threshold: 11, crank: 12, booth: 13, dispatchArch: 14, relay: 15,
   switchboard: 16, riverBrake: 17, gauge: 18, brace: 19,
+  diverStation: 20, signalBell: 21, diveLines: 22, drownedKitchen: 23,
+  shutterLatch: 24, shutterRaft: 25, markedJamb: 26,
+  spillWheel: 27, floodStand: 28, floodBook: 29,
 } as const;
 export type StoryProp = keyof typeof IDS;
 
@@ -447,6 +450,165 @@ function paint(kind: StoryProp, state: number): Art {
         a.line(21, -42, 21, -48, PAPER, 2);
         a.line(21, -48, 17, -44, PAPER); a.line(21, -48, 25, -44, PAPER);
       }
+      break;
+    }
+    case 'diverStation': {
+      // Рыбацкая сушилка: стойки на берегу, сеть и деревянные поплавки вместо сплошной стенки.
+      a.shadow(4, 0, 48);
+      a.wood(-17, -42, 5, 42, true); a.wood(18, -46, 5, 46, true);
+      a.line(-19, -44, 21, -49, OUT, 4); a.line(-18, -45, 21, -50, WOOD_L, 2);
+      a.line(-15, -35, 19, -40, '#b79e75');
+      for (let i = 0; i < 6; i++) {
+        const x = -14 + i * 5;
+        a.line(x, -35 - (i >> 1), x + 9, -16, '#716b59');
+        a.line(x + 5, -36 - (i >> 1), x - 2, -18, '#8c8162');
+        a.ellipse(x, -36 - (i >> 1), 2, 1, '#c18b5d');
+      }
+      a.wood(-22, -12, 21, 12);
+      a.ellipse(-13, -14, 10, 4, '#302c3b');
+      for (let i = 0; i < 3; i++) a.ellipse(-13, -13 + i * 2, 8 - i, 2, i === 1 ? '#8d6d55' : '#b79b6e');
+      a.lamp(18, -18, true, true);
+      if (on) {
+        a.line(28, -47, 28, -2, OUT, 3); a.line(29, -47, 29, -4, WOOD_L);
+        for (let i = 0; i < 17; i++) a.line(29 + i, -45 + (i >> 2), 29 + i, -36 + (i >> 2), i % 5 ? '#d1d6c6' : '#e7e1ce');
+        a.line(30, -44, 44, -40, '#f6edd5');
+      }
+      break;
+    }
+    case 'signalBell': {
+      a.shadow(0, 0, 49);
+      a.wood(-23, -43, 5, 43, true); a.wood(18, -43, 5, 43, true);
+      a.line(-23, -31, -13, -43, '#4b3630', 3);
+      a.line(22, -31, 12, -43, '#4b3630', 3);
+      a.wood(-26, -48, 52, 7);
+      a.bolt(-20, -44, true); a.bolt(20, -44, true);
+      a.circle(0, -38, 3, IRON_L, false);
+      a.line(0, -36, 0, -32, OUT, 3);
+      for (let v = 0; v < 17; v++) {
+        const half = 4 + Math.floor(v * v / 47);
+        a.line(-half - 1, v - 32, half + 1, v - 32, OUT);
+        a.line(-half, v - 32, half, v - 32, v > 13 ? '#886145' : BRASS);
+        a.dot(-half + 2, v - 32, v < 14 ? GOLD : '#c69a61');
+      }
+      a.ellipse(0, -15, 12, 3, '#4e3c34');
+      a.line(-10, -16, 10, -16, '#bd935e');
+      a.circle(1, -14, 2, GOLD);
+      a.line(1, -12, 1, -2, on ? '#90bdaa' : '#aa8d67', 2);
+      if (on) {
+        a.line(1, -4, 23, -5, TEAL, 2);
+        a.line(23, -5, 42, 2, '#7a9c91', 2);
+        a.circle(19, -5, 3, '#acdad0', false);
+      } else a.ellipse(2, -2, 5, 2, '#927351');
+      break;
+    }
+    case 'diveLines': {
+      // Тросы задают направление без новых табличек. У верхнего остаются светлые поплавки.
+      a.line(16, -6, 3, -12, '#343c42', 3);
+      a.line(3, -12, -9, -31, '#4b5b54', 3);
+      a.line(-9, -31, -30, -41, '#859a79', 2);
+      a.line(-30, -41, -54, -44, '#89a18a', 2);
+      for (const [x, y] of [[4, -13], [-12, -33], [-30, -41], [-48, -43]] as const) {
+        a.ellipse(x, y, 4, 3, '#405c62'); a.ellipse(x - 1, y - 1, 3, 2, '#e1c893');
+        a.dot(x - 2, y - 2, '#fff0c8');
+      }
+      a.line(16, -5, 0, 1, '#716552', 2);
+      a.line(0, 1, -8, 16, '#776a53', 2);
+      a.line(-8, 16, -28, 23, '#76604c', 2);
+      a.line(-28, 23, -53, 23, '#71634e', 2);
+      a.circle(15, -5, 4, OUT, false); a.circle(14, -6, 3, IRON_L, false);
+      const tip = on ? -19 : -40, sign = on ? 1 : -1;
+      a.line(tip - sign * 7, 19, tip, 23, '#a29272', 2);
+      a.line(tip, 23, tip - sign * 7, 27, '#a29272', 2);
+      break;
+    }
+    case 'drownedKitchen': {
+      a.wood(-34, -7, 68, 7); a.wood(-32, -38, 4, 36, true); a.wood(28, -38, 4, 36, true);
+      a.wood(-32, -38, 64, 4);
+      a.line(-28, -28, 28, -29, '#705b53');
+      a.line(-28, -25, 28, -26, '#443c43');
+      a.ellipse(-20, -12, 9, 8, '#3b3334'); a.ellipse(-20, -13, 8, 7, '#9b6651');
+      a.ellipse(-20, -19, 6, 2, '#bb906b'); a.ellipse(-20, -20, 4, 1, '#56413b');
+      a.line(-24, -10, -15, -10, '#d3a47d');
+      a.ellipse(16, -15, 10, 10, '#402d32'); a.ellipse(16, -16, 9, 9, '#ad8f6f');
+      a.ellipse(16, -16, 6, 6, '#586962'); a.ellipse(16, -16, 3, 3, '#cbab7e');
+      a.dot(14, -19, '#dacca0');
+      a.line(-3, -34, 1, -26, '#9b8463'); a.line(1, -26, 1, -14, '#9b8463');
+      a.circle(2, -13, 3, '#b39974', false);
+      a.line(-1, -5, 5, -5, on ? TEAL : '#a67d64');
+      break;
+    }
+    case 'shutterLatch': {
+      a.wood(-16, -8, 33, 12);
+      a.metal(-12, -12, 25, 12);
+      a.circle(0, -10, 6, '#252737', false);
+      a.circle(on ? 3 : 0, on ? -15 : -10, 5, on ? TEAL : BRASS, false);
+      a.line(-3, on ? -15 : -9, 2, on ? -17 : -11, GOLD);
+      a.bolt(-10, -6); a.bolt(10, -6);
+      break;
+    }
+    case 'shutterRaft': {
+      a.wood(-40, 0, 80, 8);
+      for (const x of [-33, 29]) {
+        a.metal(x, 1, 5, 6);
+        a.bolt(x + 2, 3, true);
+      }
+      a.line(-35, 2, 34, 2, on ? '#acaa87' : '#8e6d55');
+      a.line(-32, 5, 31, 5, '#4e3b3d');
+      break;
+    }
+    case 'markedJamb': {
+      a.wood(-18, -45, 9, 45, true); a.wood(10, -45, 7, 45, true);
+      a.wood(-20, -48, 39, 6);
+      a.rect(-9, -40, 19, 40, '#352b36');
+      a.line(-9, -39, -9, -2, '#947052');
+      a.line(8, -39, 8, -2, '#605047');
+      a.wood(-11, -39, 7, 39, true);
+      for (let i = 0; i < 9; i++) a.line(-10, -35 + i * 4, i % 2 ? -5 : -6, -35 + i * 4, on && i === 2 ? TEAL : PAPER);
+      a.bolt(-13, -44); a.bolt(13, -44);
+      break;
+    }
+    case 'spillWheel': {
+      // Подводный привод в клёпаной раме. Вращение запекается в восемь пиксельных фаз.
+      a.wood(-25, -11, 50, 18);
+      a.metal(-27, -14, 7, 23); a.metal(20, -14, 7, 23);
+      a.metal(-23, -62, 46, 5);
+      a.metal(-20, -60, 4, 62); a.metal(16, -60, 4, 62);
+      a.circle(0, -18, 22, OUT);
+      a.circle(0, -18, 20, '#54666b');
+      a.circle(0, -18, 17, '#293842');
+      a.circle(0, -18, 19, '#788984', false);
+      for (let i = 0; i < 6; i++) {
+        const ang = i * Math.PI / 3 + (state & 7) * Math.PI / 24;
+        const x = Math.round(Math.cos(ang) * 15), y = Math.round(Math.sin(ang) * 15);
+        a.line(0, -18, x, y - 18, '#858d80', 3);
+        a.line(x, y - 18, Math.round(x * .88 - y * .25), Math.round(y * .88 + x * .25) - 18, BRASS, 3);
+      }
+      a.bolt(0, -18, true); a.bolt(-17, -55); a.bolt(17, -55);
+      a.metal(-7, -66, 14, 10);
+      a.rect(-4, -63, 8, 4, state & 8 ? TEAL : '#a97c52');
+      break;
+    }
+    case 'floodStand': {
+      a.desk(-18, -22, 43, 22);
+      a.wood(-19, -46, 42, 25);
+      a.circle(-14, -43, 1, IRON_L); a.circle(17, -43, 1, IRON_L);
+      if (on) a.book(2, -31, true, true);
+      else {
+        a.line(-11, -41, 11, -41, '#b59671');
+        a.line(-12, -29, 13, -29, '#9e805f');
+        a.line(15, -41, 15, -29, '#866b58');
+      }
+      break;
+    }
+    case 'floodBook': {
+      a.wood(-13, -4, 25, 4);
+      a.metal(-11, -8, 20, 5);
+      a.rect(-12, -16, 23, 9, '#553746');
+      a.line(-11, -16, 8, -16, '#9a6052');
+      a.line(-10, -13, 9, -13, '#ddc999', 2);
+      a.line(-7, -12, 7, -12, '#aa896f');
+      a.line(2, -17, 4, -5, '#b65361', 2);
+      a.dot(3, -11, '#e99a90');
       break;
     }
     case 'brace': {

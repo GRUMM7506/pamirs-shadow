@@ -1,18 +1,26 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
-import { drawText } from '../../gfx/font';
+import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { drawStoryProp } from '../../gfx/story-props';
 import { DialogModal } from '../../ui/dialog';
 import { LAKE_GUIDE as GUIDE } from '../../world/lake-guide';
 import { Entity } from '../entity';
+import { NPCS } from '../lore';
+import { registerCast } from './npcs';
 import type { Play } from '../play';
 import { prompt } from './items';
 
 /** Проводник соединяет живого человека на берегу со звонком, не подменяя голос воспоминанием. */
 export class LakeGuide extends Entity {
-  constructor(tx: number, ty: number, readonly part: 'bank' | 'bell') {
+  readonly id: string;
+  get talking(): boolean | undefined { return this.part === 'bank' ? false : undefined; }
+
+  constructor(tx: number, ty: number, readonly part: 'bank' | 'bell' | 'fork') {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
+    this.id = part === 'bank' ? 'zebo' : 'lake_guide_' + part;
+    if (part === 'bank') void registerCast();
   }
 
   private near(p: Play): boolean {
@@ -20,7 +28,7 @@ export class LakeGuide extends Entity {
   }
 
   override update(p: Play): void {
-    if (p.modal || !this.near(p) || !p.input.pressed('up')) return;
+    if (this.part === 'fork' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
     p.input.consume();
     if (!p.has('swim')) {
       p.toastMsg('Сначала освой плавание в соседней Пещере пловца.', '#c3dce4');
@@ -40,7 +48,7 @@ export class LakeGuide extends Entity {
         flags[GUIDE.bell] = 1;
         p.autosave();
         sound.sfx('lamp');
-        p.toastMsg('Два удара ушли на берег. Трос поднял обратную заслонку: нижний поток несёт к Бухте.', '#bde8de');
+        p.toastMsg('Нижнее течение развернулось. По нему можно вернуться к Зебо.', '#bde8de');
       } else {
         p.toastMsg('Один удар в ответ. Возвращайся по нижнему течению или передохни в верхней нише.', '#bde8de');
       }
@@ -52,13 +60,14 @@ export class LakeGuide extends Entity {
     }
     if (!flags[GUIDE.line]) {
       p.modal = new DialogModal([
-        { who: 'Зебо', text: 'Из Глубины кажется, что зовут с берега. Иногда это только эхо. Вот проводник. На сухом уступе привяжи его к звонку: он прозвучит дважды. Я отвечу один раз.' },
-        { who: 'hero', text: 'Пойду по нити. Если над ней два пути, выберу по дыханию.' },
+        { who: 'zebo', text: 'Возьми трос. За потоком есть звонок: всплыви на уступ и привяжи его. Услышу два удара и отвечу одним.' },
+        { who: 'hero', text: 'А как не спутать твой ответ с эхом?' },
+        { who: 'zebo', text: 'Возвращайся ко мне. Пока не увижу тебя на берегу, никого в Глубину не пущу.' },
       ], (scene) => {
         scene.save.flags[GUIDE.line] = 1;
         scene.autosave();
         sound.sfx('lever');
-        scene.toastMsg('Проводник с тобой. Над тихим потоком есть воздух, внизу течение быстрее.', '#bde8de');
+        scene.toastMsg('Трос у тебя. Нырни слева от Зебо.', '#bde8de');
       });
       return;
     }
@@ -67,9 +76,9 @@ export class LakeGuide extends Entity {
       return;
     }
     p.modal = new DialogModal([
-      { who: 'Зебо', text: 'Услышала два. А третий звук, который ты мог слышать, это эхо. Оно не знает, кто ждёт на берегу.' },
+      { who: 'zebo', text: 'Услышала два. А третий звук, который ты мог слышать, это эхо. Оно не знает, кто ждёт на берегу.' },
       { who: 'hero', text: 'Я думал, если зовут, надо сразу идти. Оказывается, важно знать, кто ответит.' },
-      { who: 'Зебо', text: 'Верно. Поднимаю белый флажок. Теперь и у Глубины есть обратная нитка.' },
+      { who: 'zebo', text: 'Верно. Поднимаю белый флажок. Теперь и у Глубины есть обратная нитка.' },
     ], (scene) => {
       scene.save.flags[GUIDE.done] = 1;
       scene.autosave();
@@ -81,32 +90,21 @@ export class LakeGuide extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     const fixed = !!f[GUIDE.bell];
-    if (this.part === 'bank') {
-      ctx.fillStyle = '#493d58';
-      ctx.fillRect(x - 37, y - 20, 73, 33);
-      ctx.fillStyle = '#855578';
-      ctx.fillRect(x + 16, y - 3, 11, 18);
-      ctx.fillStyle = '#c99883';
-      ctx.fillRect(x + 18, y - 12, 7, 9);
-      ctx.fillStyle = '#b5a2b7';
-      ctx.fillRect(x + 15, y - 14, 12, 5);
-      ctx.fillStyle = '#bca78b';
-      ctx.fillRect(x - 28, y - 6, 14, 14);
-      drawText(ctx, f[GUIDE.done] ? 'БЕРЕГ НА СВЯЗИ' : 'БУХТА', x - 1, y - 31, { align: 'center', color: f[GUIDE.done] ? '#c6f1e1' : '#e2c1ba', shadow: null });
-      if (f[GUIDE.done]) {
-        ctx.fillStyle = '#efe9dc';
-        ctx.fillRect(x + 34, y - 35, 2, 45);
-        ctx.fillRect(x + 22, y - 35, 12, 7);
-      }
-    } else {
-      ctx.fillStyle = '#574052';
-      ctx.fillRect(x + 6, y - 22, 3, 38);
-      ctx.fillStyle = fixed ? '#ebcc86' : '#b79b8a';
-      ctx.fillRect(x + 1, y - 12, 13, 8);
-      ctx.fillRect(x - 1, y - 5, 17, 2);
-      if (fixed) ctx.fillRect(x + 7, y, 45, 2);
-      drawText(ctx, fixed ? 'ДВА УДАРА' : 'ЗВОНОК', x + 8, y - 36, { align: 'center', color: '#e2c3ad', shadow: null });
+    if (this.part === 'fork') {
+      drawStoryProp(ctx, 'diveLines', x + 8, y + 8, Number(fixed));
+      return;
     }
+    if (this.part === 'bank') {
+      drawStoryProp(ctx, 'diverStation', x - 12, y + 16, Number(!!f[GUIDE.done]));
+      const sprite = npcSprite('zebo', NPCS.zebo!.face);
+      const time = p.save.time;
+      const frame = frameIndex(0, Math.floor(time / 37) % 2, Number(time % 173 > 167), 0);
+      ctx.save();
+      ctx.translate(Math.round(x + 8), Math.round(y + 15));
+      if (p.player.cx < this.cx) ctx.scale(-1, 1);
+      ctx.drawImage(sprite.frames[frame]!, -NPC_CX, -NPC_FY);
+      ctx.restore();
+    } else drawStoryProp(ctx, 'signalBell', x + 8, y + 16, Number(fixed));
     if (!this.near(p)) return;
     if (this.part === 'bank') prompt(p, x + 8, y - 49, 'Поговорить с Зебо');
     else if (!f[GUIDE.line]) prompt(p, x + 8, y - 49, 'Нужен проводник Зебо');
@@ -114,7 +112,7 @@ export class LakeGuide extends Entity {
   }
 
   override lights(p: Play): void {
-    if (this.part === 'bank' ? p.save.flags[GUIDE.done] : p.save.flags[GUIDE.bell])
+    if (this.part !== 'fork' && (this.part === 'bank' || p.save.flags[GUIDE.bell]))
       p.lightLayer.add(this.cx, this.y - 8, 46, this.part === 'bank' ? '#b5e3e4' : '#eccf91', 0.46);
   }
 }

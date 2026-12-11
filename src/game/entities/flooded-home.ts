@@ -1,7 +1,7 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { T, type Solid } from '../../engine/tilemap';
-import { drawText } from '../../gfx/font';
+import { drawStoryProp } from '../../gfx/story-props';
 import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { HOME as H, HOME_RAFT_W, HOME_RAFT_Y, HOME_REWARD } from '../../world/flooded-home';
@@ -45,17 +45,7 @@ export class HomeRaft extends Entity {
   }
 
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
-    ctx.fillStyle = '#302d3c';
-    ctx.fillRect(x - 1, y - 1, this.w + 2, this.h + 2);
-    ctx.fillStyle = '#805747';
-    ctx.fillRect(x, y, this.w, this.h);
-    ctx.fillStyle = '#ba9874';
-    ctx.fillRect(x, y, this.w, 2);
-    for (let i = 4; i < this.w - 3; i += 9) ctx.fillRect(x + i, y + 3, 2, 3);
-    if (this.solid.active) {
-      ctx.fillStyle = WATERLIGHT;
-      ctx.fillRect(x + 2, y - 1, this.w - 4, 1);
-    }
+    drawStoryProp(ctx, 'shutterRaft', x + this.w / 2, y, Number(this.solid.active));
   }
 }
 
@@ -79,9 +69,17 @@ export class FloodedHome extends Entity {
   }
 
   override update(p: Play): void {
-    if (p.modal || !this.near(p) || !p.input.pressed('up')) return;
-    p.input.consume();
+    if (p.modal || !this.near(p)) return;
     const f = p.save.flags;
+    const headWet = p.map.at(p.player.cx, p.player.y + 4) === T.WATER;
+    // Осмотр ниши следует из самого всплытия, а не из повторного нажатия той же кнопки.
+    if (this.part === 'kitchen') {
+      if (p.has('swim') && f[H.quest] && !f[H.kitchen] && !headWet)
+        record(p, H.kitchen, 'В нише сухо. Под кухней виден проход к лестнице, слева.');
+      return;
+    }
+    if (!p.input.pressed('up')) return;
+    p.input.consume();
     if (this.part === 'gulchehra') {
       if (f[H.quest] === 2) {
         p.modal = new DialogModal([{ who: 'gulchehra', text: 'Вот, гляди: отметила внучку выше моей старой черты. Эта доска на берегу, а ту пусть хранит дом.' }]);
@@ -112,12 +110,6 @@ export class FloodedHome extends Entity {
       }
       return;
     }
-    const headWet = p.map.at(p.player.cx, p.player.y + 4) === T.WATER;
-    if (this.part === 'kitchen') {
-      if (headWet) p.toastMsg('Подними голову над водой, чтобы разглядеть нишу.', PAPER);
-      else if (!f[H.kitchen] && f[H.quest]) record(p, H.kitchen, 'В нише сухо. На полке царапины от лодочного крюка: отсюда и правда уходили по одному. Под лестницу проход слева.');
-      return;
-    }
     if (this.part === 'pin') {
       if (!headWet || !p.has('swim')) {
         p.toastMsg('Створку удерживает скоба внизу. Нырни прямо к ней.', PAPER);
@@ -144,47 +136,20 @@ export class FloodedHome extends Entity {
       if (p.player.cx < this.cx) ctx.scale(-1, 1);
       ctx.drawImage(sprite.frames[0]!, -NPC_CX, -NPC_FY);
       ctx.restore();
-      if (done) {
-        ctx.fillStyle = '#6d484f';
-        ctx.fillRect(x - 21, y - 37, 14, 53);
-        for (let i = 0; i < 8; i++) {
-          ctx.fillStyle = i === 1 ? WATERLIGHT : PAPER;
-          ctx.fillRect(x - 19, y - 31 + i * 5, i % 2 ? 9 : 6, 1);
-        }
-        drawText(ctx, 'РОСТ', x - 15, y - 48, { align: 'center', color: PAPER, shadow: null });
-      }
+      if (done) drawStoryProp(ctx, 'markedJamb', x - 22, y + 16, 1);
       if (this.near(p)) prompt(p, x + 8, y - 40, 'Гулчехра');
       return;
     }
 
     if (this.part === 'pin') {
-      ctx.fillStyle = '#5a5454';
-      ctx.fillRect(x - 3, y + 4, 23, 11);
-      ctx.strokeStyle = f[H.raised] ? WATERLIGHT : '#d79a76';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, 15, 12);
+      drawStoryProp(ctx, 'shutterLatch', x + 8, y + 16, Number(!!f[H.raised]));
+      if (this.near(p) && !f[H.raised]) prompt(p, x + 8, y - 20, 'Отцепить створку');
     } else if (this.part === 'kitchen') {
-      ctx.fillStyle = '#624e54';
-      ctx.fillRect(x - 37, y - 31, 89, 44);
-      ctx.fillStyle = '#9e7162';
-      ctx.fillRect(x - 39, y + 9, 94, 6);
-      ctx.fillStyle = '#bd9b7d';
-      ctx.fillRect(x - 21, y - 3, 17, 11);
-      ctx.fillRect(x + 13, y - 15, 25, 23);
-      ctx.fillStyle = '#69545c';
-      ctx.fillRect(x + 17, y - 11, 16, 8);
-      ctx.fillStyle = f[H.kitchen] ? WATERLIGHT : PAPER;
-      for (let i = 0; i < 4; i++) ctx.fillRect(x - 2 + i * 3, y + i - 8, 2, 10);
+      drawStoryProp(ctx, 'drownedKitchen', x + 8, y + 15, Number(!!f[H.kitchen]));
     } else {
-      ctx.fillStyle = '#74504c';
-      ctx.fillRect(x - 15, y - 28, 34, 44);
-      ctx.fillStyle = '#a37a5f';
-      ctx.fillRect(x - 6, y - 27, 19, 43);
-      ctx.fillStyle = f[H.rubbing] ? WATERLIGHT : PAPER;
-      for (let i = 0; i < 9; i++) ctx.fillRect(x - 3, y - 23 + i * 4, i % 2 ? 11 : 7, 1);
+      drawStoryProp(ctx, 'markedJamb', x + 8, y + 16, Number(!!f[H.rubbing]));
+      if (this.near(p) && f[H.raised] && !f[H.rubbing]) prompt(p, x + 8, y - 39, 'Снять оттиск');
     }
-    if (this.near(p)) prompt(p, x + 8, y - 42,
-      this.part === 'kitchen' ? 'Осмотреть нишу' : this.part === 'pin' ? 'Отпустить скобу' : 'Снять оттиск');
   }
 
   override lights(p: Play): void {

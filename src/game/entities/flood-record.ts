@@ -1,6 +1,6 @@
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
-import { drawText } from '../../gfx/font';
+import { drawStoryProp } from '../../gfx/story-props';
 import { DialogModal } from '../../ui/dialog';
 import { Entity } from '../entity';
 import type { Play } from '../play';
@@ -39,30 +39,11 @@ export class FloodRecord extends Entity {
     if (!this.display && p.save.flags['qi:flood_record']) return;
     const restored = !!p.save.flags.lake_names_restored;
     if (this.display) {
-      ctx.fillStyle = '#362a37';
-      ctx.fillRect(x - 12, y - 17, 40, 30);
-      ctx.fillStyle = restored ? '#d8c99e' : '#66576a';
-      ctx.fillRect(x - 9, y - 14, 34, 24);
-      drawText(ctx, restored ? '9' : '?', x + 2, y - 12, { color: '#3e3342', shadow: null });
-      if (restored) {
-        for (let row = 0; row < 4; row++) {
-          ctx.fillStyle = '#72635b';
-          ctx.fillRect(x - 5, y + row * 3, 23 - row * 2, 1);
-        }
-        ctx.fillStyle = '#c87171';
-        ctx.fillRect(x + 23, y - 5, 2, 18);
-      }
+      drawStoryProp(ctx, 'floodStand', x + 8, y + 16, Number(restored));
       if (restored && Math.abs(p.player.cx - this.cx) < 28) prompt(p, x + 3, y - 23, 'Прочитать имена');
       return;
     }
-    ctx.fillStyle = '#473c50';
-    ctx.fillRect(x - 1, y + 1, 18, 15);
-    ctx.fillStyle = '#e4d2a8';
-    ctx.fillRect(x + 1, y, 14, 13);
-    ctx.fillStyle = '#786351';
-    for (let row = 0; row < 4; row++) ctx.fillRect(x + 3, y + 2 + row * 3, 10, 1);
-    ctx.fillStyle = '#be525c';
-    ctx.fillRect(x + 9, y - 1, 2, 16);
+    drawStoryProp(ctx, 'floodBook', x + 8, y + 16);
   }
 
   override lights(p: Play): void {

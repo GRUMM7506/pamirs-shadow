@@ -82,6 +82,12 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [],
     idle: ['Водитель отвечает не только за тех, кого повёз.'],
   },
+  zebo: {
+    name: 'Зебо', color: '#a4ded2', pitch: 1.07,
+    face: { skin: '#c69273', hair: '#342b39', hat: 'scarf', hatColor: '#4c8c83', hatColor2: '#dab079', cloth: '#663f53', cloth2: '#af8570' },
+    talks: [],
+    idle: ['У каждой лодки свой узел. На ощупь не спутаешь.'],
+  },
   gulchehra: {
     name: 'Гулчехра', color: '#efd09e', pitch: 0.92,
     face: { skin: '#c49779', hair: '#968690', hat: 'scarf', hatColor: '#9b526e', cloth: '#5b6864', old: true },

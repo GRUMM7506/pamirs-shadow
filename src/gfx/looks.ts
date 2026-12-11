@@ -125,6 +125,11 @@ export const LOOKS: Record<string, Look> = {
     dir: -1,
     idle: 'подёргивает удочку',
   },
+  zebo: {
+    build: 'woman', garment: 'vest', stripe: '#b98267', sash: '#caa077',
+    pants: '#39454e', boots: '#292d39', prop: 'none', back: 'rope',
+    earrings: '#d5ab73', hairLong: true, bg: 'lake', face: 'long', dir: 1,
+  },
   chashma: {
     build: 'spirit',
     garment: 'dress',
