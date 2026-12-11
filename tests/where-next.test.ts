@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { wrapText } from '../src/gfx/font';
+import { newSave, type SaveData } from '../src/game/save';
+import { whereNext } from '../src/ui/wherenext';
+import { PAMIR_RETURN as R } from '../src/world/pamir-return';
+
+const fan = (): SaveData => {
+  const s = newSave();
+  s.abilities = ['dash', 'pogo', 'wall', 'swim', 'light', 'double'];
+  for (const boss of ['serpent', 'dev', 'nahang', 'bronze']) s.flags['boss:' + boss] = 1;
+  return s;
+};
+const pamir = (): SaveData => {
+  const s = fan();
+  s.flags['boss:dark'] = 1;
+  s.abilities.push('hook');
+  return s;
+};
+
+function shows(s: SaveData, room: string, localText?: string): void {
+  const goal = whereNext(s);
+  expect(goal.room).toBe(room);
+  if (localText) {
+    expect(goal.text).toContain(localText);
+    expect(wrapText(goal.text, 180).length).toBeLessThanOrEqual(2);
+  }
+}
+
+describe('журнал и карта ведут к текущему действию', () => {
+  it('в Фанах сначала Камера отзвука, затем Страж', () => {
+    const s = fan();
+    shows(s, 'k_fann_echo', 'Камера отзвука');
+    s.flags.fann_echo_addressed = 1;
+    shows(s, 'k_boss');
+  });
+
+  it('старый завершённый бой в Фанах не отправляет к циферблату', () => {
+    const s = fan();
+    s.bosses.push('dark');
+    shows(s, 'p_watch_gully');
+  });
+
+  it('на Памире страховка, лебёдка, донесение и Пик идут по порядку', () => {
+    const s = pamir();
+    shows(s, 'p_relief_ledge', 'золотое кольцо');
+    s.flags.pamir_rope_set = 1;
+    shows(s, 'p_relief_winch', 'лебёдкой');
+    s.flags.pamir_relief_done = 1;
+    shows(s, 'p_return_vane', 'красное кольцо');
+    s.flags[R.raised] = 1;
+    shows(s, 'p_return_vane', 'верхнем оконце');
+    s.flags[R.sent] = 1;
+    shows(s, 'p_peak');
+  });
+
+  it('старый визит на Пик освобождает от донесения, но не от ворот спасения', () => {
+    const s = pamir();
+    s.visited.push('p_peak');
+    shows(s, 'p_relief_ledge');
+    s.flags.pamir_relief_done = 1;
+    shows(s, 'p_peak');
+  });
+
+  it('старый пройденный Барс не требует повторять спасение', () => {
+    const s = pamir();
+    s.bosses.push('leopard');
+    shows(s, 'h_throne');
+  });
+});

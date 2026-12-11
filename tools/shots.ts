@@ -69,6 +69,14 @@ const P3 = 'b.hp = Math.floor(b.maxHp * 0.2);';
 const DIE = 'b.die(p);';
 
 const SHOTS: Shot[] = [
+  { name: 'fann_40_marks', query: 'room=k_trail_marks&ab=all&hd=1&assets=procedural&atmos=procedural', run: async (p) => heroAt(p, 'k_trail_marks', 19, 14) },
+  { name: 'fann_40_fault', query: 'room=k_trail_fault&ab=all&hd=1&assets=procedural&atmos=procedural', run: async (p) => heroAt(p, 'k_trail_fault', 12, 14) },
+  { name: 'fann_40_mirror', query: 'room=k_trail_mirror&ab=all&hd=1&assets=procedural&atmos=procedural', run: async (p) => heroAt(p, 'k_trail_mirror', 20, 14) },
+  { name: 'fann_40_rope', query: 'room=k_trail_rope&ab=all&hd=1&assets=procedural&atmos=procedural', run: async (p) => heroAt(p, 'k_trail_rope', 4, 14) },
+  { name: 'fann_40_ascent', query: 'room=k_fann_ascent&ab=all&hd=1&assets=procedural&atmos=procedural', run: async (p) => heroAt(p, 'k_fann_ascent', 26, 14) },
+  { name: 'fann_40_gallery', query: 'room=k_fann_gallery&ab=all&hd=1&assets=procedural&atmos=procedural', run: async (p) => heroAt(p, 'k_fann_gallery', 28, 7) },
+  { name: 'fann_40_echo', query: 'room=k_fann_echo&ab=all&hd=1&assets=procedural&atmos=procedural', run: async (p) => heroAt(p, 'k_fann_echo', 15, 14) },
+  { name: 'fann_40_return', query: 'room=k_fann_return&ab=all&hd=1&assets=procedural&atmos=procedural', run: async (p) => heroAt(p, 'k_fann_return', 12, 14) },
   { name: 'price_mill_drive', query: 'room=v_mill_drive&ab=dash,pogo,wall&hd=1', run: async (p) => heroAt(p, 'v_mill_drive', 18, 14) },
   { name: 'price_mill_drying', query: 'room=v_mill_drying&ab=dash,pogo,wall&hd=1', run: async (p) => heroAt(p, 'v_mill_drying', 17, 10) },
   { name: 'price_mill_phone', query: 'room=v_mill_drying&ab=dash,pogo,wall&hd=1', phone: true, run: async (p) => { await touchOn(p); await heroAt(p, 'v_mill_drying', 17, 10); } },

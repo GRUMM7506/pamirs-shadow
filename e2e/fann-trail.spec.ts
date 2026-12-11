@@ -59,12 +59,15 @@ test('Две насечки: настоящий круг из Мышиного �
     const chalk = flag('k_trail_chalk');
     const returnClosed = p.map.solidRect(23 * 16, 15 * 16, 8, 8);
     at(222);
-    jumpTo(186, 192);
+    jumpTo(186, 208);
     enter('left', 'k_trail_fault');
     at(369);
     jumpTo(328, 208);
     at(199);
     step('light', 27);
+    const surveyOnly = !flag('k_trail_rim');
+    // Свет показывает оба края; только шаг на сухую опору освобождает люк.
+    at(283);
     const rim = flag('k_trail_rim');
     const descend = () => {
       at(240);
@@ -76,11 +79,11 @@ test('Две насечки: настоящий круг из Мышиного �
     };
     descend();
     at(180);
-    jumpTo(145, 208);
-    jumpTo(208, 176);
-    jumpTo(222, 128);
-    jumpTo(241, 80);
-    jumpTo(240, 48);
+    jumpTo(136, 208);
+    jumpTo(112, 192);
+    jumpTo(112, 144);
+    jumpTo(152, 96);
+    jumpTo(200, 48);
     at(241);
     enter('jump', 'k_trail_fault');
     const dryRetreat = p.hp === p.maxHearts && !flag('k_trail_aligned');
@@ -103,10 +106,10 @@ test('Две насечки: настоящий круг из Мышиного �
 
     enter('right', 'k_trail_rope');
     at(94);
-    jumpTo(96, 192);
-    jumpTo(151, 144);
-    jumpTo(218, 96);
-    jumpTo(284, 48);
+    jumpTo(144, 192);
+    jumpTo(208, 144);
+    jumpTo(272, 96);
+    jumpTo(336, 48);
     at(320);
     step('up');
     const rope = flag('k_trail_rope');
@@ -122,11 +125,11 @@ test('Две насечки: настоящий круг из Мышиного �
     await talk();
     const noRepeat = p.save.coins - coins === reward;
     const saved = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}').flags;
-    return { closedStart, accepted, notMarkedInDark, interrupted, chalk, returnClosed, rim, dryRetreat, wrongRoof, wrongOne,
+    return { closedStart, accepted, notMarkedInDark, interrupted, chalk, returnClosed, surveyOnly, rim, dryRetreat, wrongRoof, wrongOne,
       stillClosed, aligned, rope, returnOpen, done, reward, noRepeat, saved: [saved?.k_trail_aligned, saved?.k_trail_rope, saved?.['q:fann_trail']], room: p.def.id };
   });
   expect(result).toEqual({
-    closedStart: true, accepted: 1, notMarkedInDark: true, interrupted: true, chalk: 1, returnClosed: true, rim: 1, dryRetreat: true,
+    closedStart: true, accepted: 1, notMarkedInDark: true, interrupted: true, chalk: 1, returnClosed: true, surveyOnly: true, rim: 1, dryRetreat: true,
     wrongRoof: expect.stringContaining('мокрый свод'), wrongOne: expect.stringContaining('одинарной насечке'),
     stillClosed: true, aligned: 1, rope: 1, returnOpen: true, done: 2, reward: 65, noRepeat: true, saved: [1, 1, 2], room: 'k_bats',
   });

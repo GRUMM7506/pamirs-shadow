@@ -1,7 +1,11 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
+import { actionLabel } from '../../engine/input';
+import { T } from '../../engine/tilemap';
+import { disc, line, ring } from '../../gfx/bossfx';
 import { drawText } from '../../gfx/font';
-import { FANN_TRAIL as F } from '../../world/fann-trail';
+import { promptLabel } from '../../ui/labels';
+import { FANN_RIM_DRY_DX, FANN_RIM_DRY_W, FANN_TRAIL as F } from '../../world/fann-trail';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { prompt } from './items';
@@ -9,12 +13,88 @@ import { prompt } from './items';
 export type FannTrailPart = 'chalk' | 'rim' | 'mirror' | 'rope' | 'ledger';
 const AMBER = '#ffd99a';
 const BLUE = '#a8dfdd';
+const INK = '#181724';
+const STONE = '#39334a';
+const STONE_L = '#706678';
+const CHALK = '#c6d2bd';
 const MARK_FRAMES = 20;
+const SURVEY_FRAMES = 8;
+// Центры вырубленных углублений, относительно основания зеркала.
+const MIRROR_X = [-41, 12, 63];
+const MIRROR_Y = [-56, -70, -43];
+
+/** Обломок выходит из пола: рваные грани, тёмная щель и светлая кромка породы. */
+function rock(ctx: CanvasRenderingContext2D, x: number, y: number, wide = false): void {
+  const w = wide ? 5 : 0;
+  ctx.fillStyle = INK;
+  ctx.fillRect(x - 13 - w, y - 18, 39 + w * 2, 29);
+  ctx.fillRect(x - 7 - w, y - 29, 28 + w, 42);
+  ctx.fillRect(x - 17 - w, y + 8, 48 + w * 2, 8);
+  ctx.fillStyle = STONE;
+  ctx.fillRect(x - 10 - w, y - 17, 35 + w * 2, 25);
+  ctx.fillRect(x - 5 - w, y - 26, 25 + w, 37);
+  ctx.fillRect(x - 14 - w, y + 9, 44 + w * 2, 6);
+  ctx.fillStyle = '#494056';
+  line(ctx, x - 5 - w, y - 26, x + 14, y - 26, 2);
+  line(ctx, x - 11 - w, y - 14, x - 5 - w, y - 24, 2);
+  ctx.fillStyle = STONE_L;
+  line(ctx, x - 4 - w, y - 26, x + 9, y - 27);
+  line(ctx, x - 12 - w, y + 9, x - 4, y + 7);
+  ctx.fillStyle = '#24202f';
+  line(ctx, x + 16, y - 23, x + 12, y - 14);
+  line(ctx, x + 12, y - 14, x + 18, y - 6);
+  line(ctx, x + 18, y - 6, x + 12, y + 10);
+  line(ctx, x - 11 - w, y + 3, x - 1, y + 1);
+  ctx.fillRect(x + 25, y + 11, 2, 4);
+  ctx.fillStyle = '#5c5267';
+  ctx.fillRect(x - 7, y - 21, 3, 1);
+  ctx.fillRect(x + 2, y + 10, 4, 1);
+}
+
+/** Насечки лежат в породе; края неодинаковые, как у настоящего мела и сколов. */
+function cuts(ctx: CanvasRenderingContext2D, x: number, y: number, count: number, color: string): void {
+  for (let i = 0; i < count; i++) {
+    ctx.fillStyle = '#171623';
+    line(ctx, x + i * 6 + 1, y + 1, x + i * 6 - 1, y + 7, 2);
+    ctx.fillStyle = color;
+    line(ctx, x + i * 6, y, x + i * 6 - 2, y + 6);
+    ctx.fillRect(x + i * 6 - 1, y + 2, 2, 2);
+  }
+}
+
+/** Тёмная ниша в общей стене, не отдельная табличка. */
+function mirrorNiche(ctx: CanvasRenderingContext2D, x: number, y: number, n: number, lit: boolean): void {
+  ctx.fillStyle = '#2b263c';
+  ctx.fillRect(x - 12, y - 7, 23, 15);
+  ctx.fillRect(x - 8, y - 11, 16, 23);
+  ctx.fillStyle = INK;
+  ctx.fillRect(x - 8, y - 5, 16, 14);
+  ctx.fillRect(x - 5, y - 8, 11, 19);
+  ctx.fillStyle = '#61556e';
+  line(ctx, x - 11, y - 6, x - 6, y - 10);
+  line(ctx, x - 6, y - 10, x + 3, y - 9);
+  ctx.fillStyle = '#494355';
+  line(ctx, x + 8, y - 3, x + 10, y + 7);
+  if (n === 0) {
+    ctx.fillStyle = lit ? '#90b9c7' : '#425669';
+    line(ctx, x - 1, y - 6, x - 3, y + 1);
+    line(ctx, x - 3, y + 1, x + 1, y + 6);
+    ctx.fillRect(x + 2, y + 9, 1, 4);
+  } else {
+    cuts(ctx, x - (n === 2 ? 2 : 0), y - 4, n, lit ? CHALK : '#777484');
+  }
+  ctx.fillStyle = lit ? '#b2c9bf' : '#575164';
+  ctx.fillRect(x - 8, y + 10, 7, 1);
+}
 
 export class FannTrail extends Entity {
   private warm = 0;
+  /** Разведка обвала живёт только в комнате; в слот пишется уже проверенная опора. */
+  private surveyed = false;
+  private wetNotice = false;
   /** Поворот между попытками. Подтверждённый поворот восстанавливается из флага. */
   private angle = 0;
+  private reflectionT = 0;
 
   constructor(tx: number, ty: number, readonly part: FannTrailPart) {
     super();
@@ -31,15 +111,28 @@ export class FannTrail extends Entity {
     return p.lighting && (!p.perk('starjump') || p.input.down('light'));
   }
 
-  private set(p: Play, flag: string, line: string): void {
+  private set(p: Play, flag: string, text: string): void {
     p.save.flags[flag] = 1;
     p.autosave();
     sound.sfx('lever');
-    p.toastMsg(line, BLUE);
+    p.toastMsg(text, BLUE);
+  }
+
+  private onDryRim(p: Play): boolean {
+    const pl = p.player;
+    const left = this.x + FANN_RIM_DRY_DX * TILE;
+    const floor = this.y + TILE;
+    // Достаточно широкая полка для шага со стиком. Люк, пролёт над ним и вода не подходят.
+    if (!pl.onGround || pl.inWater || Math.abs(pl.bottom - floor) > 1 ||
+      pl.body.x < left || pl.body.x + pl.body.w > left + FANN_RIM_DRY_W * TILE) return false;
+    for (let i = 0; i < FANN_RIM_DRY_W; i++)
+      if (p.map.get(Math.floor(left / TILE) + i, Math.floor(floor / TILE)) !== T.SOLID) return false;
+    return true;
   }
 
   override update(p: Play): void {
     if (this.part === 'ledger') return;
+    if (this.reflectionT > 0) this.reflectionT--;
     const f = p.save.flags;
     const near = this.near(p);
     const light = p.lighting && near;
@@ -61,25 +154,39 @@ export class FannTrail extends Entity {
         p.toastMsg('Сначала прочти обе старые метки. Без них не ясно, куда посылать луч.', AMBER);
       } else if (!checking) {
         this.angle = (this.angle + 1) % 3;
+        this.reflectionT = 0;
         sound.sfx('blip');
         p.toastMsg(p.perk('starjump')
           ? 'Зеркало повёрнуто. Держи {light} и нажми {up}, чтобы проверить луч.'
           : 'Зеркало повёрнуто. Подсвети его чароғом и проверь отражение.', AMBER);
       } else if (this.angle !== 2) {
+        this.reflectionT = 54;
         p.toastMsg(this.angle === 1 ? 'Луч на одинарной насечке. Это слепая штольня.' : 'Луч уходит в мокрый свод. На нём нет метки.', AMBER);
       } else {
         this.set(p, F.aligned, 'Луч лёг на две насечки. Сухой обход открыт. Закрепи верёвку в соседней шахте.');
       }
       return;
     }
-
     if (f[F[this.part]] || !f[F.quest]) return;
-    this.warm = light ? this.warm + 1 : 0;
-    if (this.warm >= MARK_FRAMES) {
-      this.set(p, F[this.part], this.part === 'chalk'
-        ? 'Под стрелкой проступила приписка: «К выходу две насечки». У обвала проверь вторую метку.'
-        : 'Одинарная насечка ведёт к воде. Двойная указывает на сухой край. Теперь спустись к зеркалу.');
+    if (this.part === 'rim') {
+      if (!this.surveyed) {
+        this.warm = light ? this.warm + 1 : 0;
+        if (this.warm < SURVEY_FRAMES) return;
+        this.surveyed = true;
+        sound.sfx('blip', 0.8, 0.6);
+        p.toastMsg('Блик выдаёт мокрую трещину. Проверь ногами сухой край с двумя насечками.', AMBER);
+      }
+      if (this.onDryRim(p)) {
+        this.set(p, F.rim, 'Сухой каменный край держит. Две насечки ведут к спуску: теперь можно к зеркалу.');
+      } else if (!this.wetNotice && p.player.inWater && p.player.cx < this.x - TILE && p.player.cx > this.x - 8 * TILE) {
+        this.wetNotice = true;
+        p.toastMsg('Мокрая грань уходит в воду. Сухой край с двумя насечками — по другую сторону спуска.', AMBER);
+      }
+      return;
     }
+    this.warm = light ? this.warm + 1 : 0;
+    if (this.warm >= MARK_FRAMES)
+      this.set(p, F.chalk, 'Под стрелкой проступила приписка: «К выходу две насечки». У обвала проверь вторую метку.');
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
@@ -98,68 +205,128 @@ export class FannTrail extends Entity {
     }
     if (this.part === 'rope') {
       const fixed = !!f[F.rope];
-      ctx.fillStyle = '#554456';
-      ctx.fillRect(x - 7, y - 18, 30, 20);
-      ctx.strokeStyle = fixed ? BLUE : AMBER;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
+      // Скоба забита в старую крепь, бухта лежит на полке; ни один конец не висит сам по себе.
+      ctx.fillStyle = INK;
+      ctx.fillRect(x + 3, y - 10, 11, 8);
+      ctx.fillStyle = '#76757b';
+      ctx.fillRect(x + 5, y - 9, 7, 6);
+      ctx.fillStyle = '#b6aa8a';
+      ctx.fillRect(x + 6, y - 9, 5, 1);
+      cuts(ctx, x + 17, y - 5, 2, CHALK);
       if (fixed) {
-        ctx.moveTo(x + 8, y - 8);
-        ctx.lineTo(x + 63, y - 32);
-        ctx.lineTo(x + 63, y + 74);
+        ctx.fillStyle = INK;
+        line(ctx, x + 8, y - 5, x + 36, y - 1, 3);
+        line(ctx, x + 36, y - 1, x + 63, y - 8, 3);
+        line(ctx, x + 63, y - 8, x + 63, y + 74, 3);
+        ctx.fillStyle = '#b8aa88';
+        line(ctx, x + 8, y - 5, x + 36, y - 1);
+        line(ctx, x + 36, y - 1, x + 63, y - 8);
+        line(ctx, x + 63, y - 8, x + 63, y + 74);
+        ctx.fillStyle = '#6d6257';
+        for (let n = 0; n < 13; n++) ctx.fillRect(x + 63, y - 3 + n * 6, 2, 2);
+        ctx.fillStyle = '#b6b3a1';
+        ctx.fillRect(x + 59, y - 10, 9, 3);
+        ctx.fillStyle = BLUE;
+        ctx.fillRect(x + 6, y - 5, 5, 2);
+        ctx.fillRect(x + 61, y - 8, 5, 2);
       } else {
-        ctx.arc(x + 8, y - 8, 8, 0, Math.PI * 2);
+        ctx.fillStyle = INK;
+        disc(ctx, x + 8, y + 5, 9);
+        ctx.fillStyle = '#a89777';
+        ring(ctx, x + 8, y + 5, 7);
+        ring(ctx, x + 8, y + 5, 4);
+        line(ctx, x + 8, y - 5, x + 14, y + 9);
+        line(ctx, x + 14, y + 9, x + 23, y + 13);
+        if (this.near(p)) prompt(p, x + 8, y - 24, 'Закрепить верёвку');
       }
-      ctx.stroke();
-      if (!fixed && this.near(p)) prompt(p, x + 8, y - 26, 'Закрепить верёвку');
       return;
     }
     if (this.part === 'mirror') {
-      const angle = f[F.aligned] ? 2 : this.angle;
-      const beam = !!f[F.aligned] || (this.near(p) && this.directedLight(p));
-      for (let i = 0; i < 3; i++) {
-        const tx = x + [-48, 5, 56][i]!;
-        const ty = y + [-64, -78, -51][i]!;
-        if (angle === i && beam) {
-          ctx.strokeStyle = i === 2 ? '#b8ece1b0' : '#ffd99a8c';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(x + 8, y - 9);
-          ctx.lineTo(tx + 7, ty + 8);
-          ctx.stroke();
-        }
-        ctx.fillStyle = '#3d3f58';
-        ctx.fillRect(tx, ty, 16, 15);
-        ctx.fillStyle = angle === i && beam ? BLUE : '#646b81';
-        for (let j = 0; j < i; j++) ctx.fillRect(tx + 4 + j * 6, ty + 4, 2, 7);
+      const solved = !!f[F.aligned];
+      const angle = solved ? 2 : this.angle;
+      const beam = solved || this.reflectionT > 0 || (this.near(p) && this.directedLight(p));
+      for (let i = 0; i < 3; i++) mirrorNiche(ctx, x + MIRROR_X[i]!, y + MIRROR_Y[i]!, i, angle === i && beam);
+      if (beam) {
+        ctx.save();
+        ctx.globalAlpha = solved ? 0.75 : 0.6;
+        ctx.fillStyle = angle === 2 ? '#b8ece1' : '#d7bd8e';
+        line(ctx, x + 8, y - 9, x + MIRROR_X[angle]!, y + MIRROR_Y[angle]!);
+        ctx.globalAlpha *= 0.2;
+        line(ctx, x + 9, y - 9, x + MIRROR_X[angle]! + 1, y + MIRROR_Y[angle]!, 2);
+        ctx.restore();
       }
-      ctx.fillStyle = '#554456';
-      ctx.fillRect(x - 4, y + 2, 24, 13);
-      ctx.fillStyle = '#83a4ab';
-      ctx.fillRect(x + 1 + angle * 3, y - 12, 10, 13);
-      if (!f[F.aligned] && this.near(p)) prompt(p, x + 8, y - 26, this.directedLight(p) ? 'Проверить луч' : 'Повернуть зеркало');
+      // Отражающая пластина на железной оси, вбитой в низкий каменный выступ.
+      ctx.fillStyle = INK;
+      ctx.fillRect(x - 11, y + 9, 39, 7);
+      ctx.fillRect(x - 6, y + 3, 30, 9);
+      ctx.fillStyle = STONE;
+      ctx.fillRect(x - 7, y + 9, 33, 5);
+      ctx.fillRect(x - 4, y + 5, 25, 6);
+      ctx.fillStyle = STONE_L;
+      line(ctx, x - 5, y + 4, x + 16, y + 4);
+      ctx.fillStyle = '#34343e';
+      ctx.fillRect(x + 6, y - 4, 4, 14);
+      ctx.fillStyle = INK;
+      disc(ctx, x + 8, y - 9, 10);
+      ctx.fillStyle = '#929d9d';
+      disc(ctx, x + 8, y - 9, 8);
+      ctx.fillStyle = '#455364';
+      disc(ctx, x + 8, y - 8, 6);
+      ctx.fillStyle = beam ? '#e2f4df' : '#b1c8bd';
+      line(ctx, x + 2 + angle * 2, y - 14, x + 12 - angle * 2, y - 4, 2);
+      ctx.fillStyle = '#a48e6b';
+      ctx.fillRect(x - 4, y - 10, 3, 3);
+      ctx.fillRect(x + 18, y - 10, 3, 3);
+      if (!solved && this.near(p)) prompt(p, x + 8, y - 27, this.directedLight(p) ? 'Проверить луч' : 'Повернуть зеркало');
       return;
     }
 
+    const rim = this.part === 'rim';
     const seen = !!f[F[this.part]];
-    const reveal = seen ? 1 : this.near(p) && p.lighting ? 0.35 + 0.65 * this.warm / MARK_FRAMES : 0;
-    ctx.fillStyle = '#424254';
-    ctx.fillRect(x - 7, y - 30, 30, 45);
-    ctx.fillStyle = '#6c6475';
-    ctx.fillRect(x - 4, y - 26, 24, 2);
-    if (reveal) {
+    const revealed = seen || (rim && this.surveyed);
+    const lighting = this.near(p) && p.lighting;
+    rock(ctx, x, y, rim);
+    // Крупная старая стрелка видна и в темноте. Под ней — мелкая, до света почти стёртая запись.
+    ctx.fillStyle = '#96876e';
+    line(ctx, x + 6, y - 14, x - 6, y - 11, 2);
+    line(ctx, x - 6, y - 11, x - 1, y - 17);
+    line(ctx, x - 6, y - 11, x, y - 6);
+    if (rim) {
+      ctx.fillStyle = lighting || revealed ? '#8faab5' : '#414d65';
+      line(ctx, x + 19, y - 21, x + 14, y - 13);
+      line(ctx, x + 14, y - 13, x + 20, y - 5);
+      line(ctx, x + 20, y - 5, x + 14, y + 11);
+      const drop = Math.floor(this.t / 5) % 13;
+      ctx.fillRect(x + 16, y + 1 + drop, 1, 2);
+      cuts(ctx, x - 8, y + 2, 1, revealed ? '#a8b6bc' : '#5c596c');
+      const dry = x + FANN_RIM_DRY_DX * TILE;
+      const dryCenter = dry + FANN_RIM_DRY_W * TILE / 2;
+      ctx.fillStyle = seen ? '#a8c6b5' : '#5c596c';
+      ctx.fillRect(dry + 1, y + 15, FANN_RIM_DRY_W * TILE - 2, 1);
+      cuts(ctx, dryCenter - 3, y + 10, 2, revealed ? CHALK : '#656174');
+      if (revealed) {
+        // Две отметки на самом несущем камне, а не над люком. Свет только показывает выбор.
+        ctx.fillStyle = seen ? BLUE : '#a2b4ad';
+        ctx.fillRect(dryCenter - 5, y + 20, 3, 2);
+        ctx.fillRect(dryCenter + 1, y + 22, 3, 2);
+      }
+    } else {
+      const alpha = revealed ? 1 : lighting ? 0.35 + 0.65 * this.warm / MARK_FRAMES : 0.15;
       ctx.save();
-      ctx.globalAlpha = reveal;
-      ctx.fillStyle = BLUE;
-      ctx.fillRect(x + 3, y - 19, 2, 10);
-      ctx.fillRect(x + 12, y - 19, 2, 10);
-      drawText(ctx, this.part === 'chalk' ? '←' : '↓', x + 8, y - 7, { align: 'center', color: BLUE });
+      ctx.globalAlpha = alpha;
+      cuts(ctx, x + 1, y - 3, 2, CHALK);
+      ctx.fillStyle = '#a9b8a5';
+      ctx.fillRect(x - 5, y + 8, 2, 1);
+      ctx.fillRect(x + 11, y + 6, 1, 1);
       ctx.restore();
     }
-    if (!seen && this.near(p)) drawText(ctx, 'МЕЛ', x + 8, y - 42, { align: 'center', color: AMBER });
+    if (!revealed && this.near(p) && !p.lighting)
+      promptLabel(p, x + 8, y - 40, `Держи ${actionLabel(p.input, 'light')}`, null);
   }
 
   override lights(p: Play): void {
-    if (this.part === 'mirror' && p.save.flags[F.aligned]) p.lightLayer.add(this.cx + 55, this.cy - 57, 97, BLUE, 0.55);
+    if (this.part === 'mirror' && p.save.flags[F.aligned]) p.lightLayer.add(this.x + 63, this.y - 43, 73, BLUE, 0.4);
+    if (this.part === 'rim' && (this.surveyed || p.save.flags[F.rim]))
+      p.lightLayer.add(this.x + (FANN_RIM_DRY_DX + FANN_RIM_DRY_W / 2) * TILE, this.y + 13, 27, BLUE, 0.18);
   }
 }

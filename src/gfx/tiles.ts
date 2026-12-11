@@ -12,6 +12,7 @@ import { hexRgb, makeCanvas, mix } from './canvas';
 import { Pix } from './pixels';
 import { paintScenery, type ScenePlan } from './scenery';
 import { accentColors, accentFn, lattice, materialTone } from './wallart';
+import { fannBackAlpha } from './fann-visual';
 
 /** Светящаяся деталь комнаты (окно, кристалл, неоновая кромка): идёт в слой света. */
 export interface RoomGlow {
@@ -316,7 +317,7 @@ const px = (c: C2, x: number, y: number, col: string, w = 1, h = 1): void => {
 };
 
 /** Запечь слои комнаты: задний (стены-фон) и передний (твёрдая масса, платформы, шипы, декор). */
-export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null): RoomLayers {
+export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null, softenBack = false): RoomLayers {
   const z = ZONES[zid];
   const W = map.pw;
   const H = map.ph;
@@ -400,6 +401,21 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
       ceilY[i] = last;
     }
   }
+  // Only the eight mine rooms: extend the authored background mask in pixel space.
+  // A tile-sized hole is covered, larger openings merge smoothly into the grotto.
+  const backDistance = softenBack && backMask ? new Uint16Array(W * H) : null;
+  if (backDistance && backMask) {
+    backDistance.fill(60000);
+    for (let ty = 0; ty < map.h; ty++)
+      for (let tx = 0; tx < map.w; tx++) {
+        if (backMask[ty * map.w + tx] !== 1) continue;
+        for (let yy = 0; yy < TILE; yy++) {
+          const start = (ty * TILE + yy) * W + tx * TILE;
+          backDistance.fill(0, start, start + TILE);
+        }
+      }
+    chamfer(backDistance, W, H);
+  }
   const fringeN = lattice(seed + 40, W, H, 23, 23);
   const rough = z.material === 'rock' || z.material === 'pebble' || z.material === 'granite' || z.material === 'crystal';
   const fImg = fc.createImageData(W, H);
@@ -426,7 +442,14 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           if (!sol) {
             // задняя стена: тот же материал, но приглушённый; у твёрдого — тень
             const d = dout[pi]! / 3;
-            if (!isBack) {
+            let alpha = 255;
+            if (!isBack && backDistance) {
+              const n = fringeN(x / 23, y / 23);
+              const fgy = dout[pi + PW]! - dout[pi - PW]!;
+              const rim = fringe * (0.45 + 0.95 * n) * (fgy < -2 ? 0.3 : 1);
+              alpha = fannBackAlpha(backDistance[y * W + x]! / 3, d, rim, n);
+              if (alpha === 0) continue;
+            } else if (!isBack) {
               // кайма породы за стенами и под сводами: неровная, тает в фон
               if (d > fringe * 1.4) continue;
               let air = 1;
@@ -450,7 +473,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
             out[o] = blut[li]!;
             out[o + 1] = blut[li + 1]!;
             out[o + 2] = blut[li + 2]!;
-            out[o + 3] = 255;
+            out[o + 3] = alpha;
             continue;
           }
           const d = din[pi]! / 3;

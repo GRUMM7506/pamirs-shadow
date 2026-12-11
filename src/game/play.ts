@@ -11,6 +11,7 @@ import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
 import { flushHalos } from '../gfx/mobfx';
 import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
+import { isFannMine, paintFannMine } from '../gfx/fann-mine';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
 import { renderProfile } from '../gfx/render-profile';
 import { cityArchitecture } from '../gfx/city-architecture';
@@ -80,9 +81,11 @@ function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | n
   // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
   // Снимаем лишние ссылки до запечки; this.layers может ещё держать текущую сцену.
   const pixels = rgbaBytes(map.pw, map.ph) * (map.data.includes(T.FAKE) ? 3 : 2);
-  const distances = (map.pw + TILE * 2) * (map.ph + TILE * 2) * 4;
+  const mine = isFannMine(id);
+  const distances = (map.pw + TILE * 2) * (map.ph + TILE * 2) * 4 + (mine ? map.pw * map.ph * 2 : 0);
   BAKED.prepare(pixels * 2 + distances);
-  const layers = bakeRoom(map, zone, back, seed, scenery);
+  const layers = bakeRoom(map, zone, back, seed, scenery, mine);
+  paintFannMine(layers, id, map);
   BAKED.set(key, layers, canvasBytes(layers.back, layers.front, layers.fake));
   return layers;
 }
@@ -1141,7 +1144,7 @@ export class Play implements Scene, PlayerHost {
     for (const e of ents) {
       // чайхану, таблички, святилища и фрески ничем не заслоняем; жители и сундуки на фоне дерева смотрятся хорошо
       const t = e.type;
-      const n = t === 'save' || t === 'merchant' ? 6 : t === 'sign' || t === 'shrine' || t === 'fresco' || t === 'lever' ? 2 : t === 'gate' || t === 'lamp' || t === 'neon' || t === 'start' ? 1 : -1;
+      const n = isFannMine(this.def.id) && (t === 'echoDial' || t === 'fannTrail') ? 5 : t === 'save' || t === 'merchant' ? 6 : t === 'sign' || t === 'shrine' || t === 'fresco' || t === 'lever' ? 2 : t === 'gate' || t === 'lamp' || t === 'neon' || t === 'start' ? 1 : -1;
       if (n >= 0) avoid.push({ x: e.x, y: e.y, l: n, r: n === 6 ? 5 : n });
     }
     const scene = planScenery(this.map, this.def.zone, back, hashStr(this.def.id) & 0xffff, avoid);
@@ -1671,7 +1674,7 @@ export class Play implements Scene, PlayerHost {
     this.renderCharge(ctx, camX, camY);
     // герой за силуэтами переднего плана: вокруг него они становятся полупрозрачными
     renderProfile.mark('foreground-weather');
-    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY);
+    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY, isFannMine(this.def.id));
     drawWeather(ctx, this.atmos, camX + roomWX, this.time, !!this.def.indoor);
     renderProfile.mark('combat-effects');
     (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);

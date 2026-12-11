@@ -112,6 +112,9 @@ test('звёздный читает меловые метки ореолом, п
     const chalk = !!p.save.flags.k_trail_chalk;
     d.tp('k_trail_fault', 12, 14);
     step('', 25);
+    const surveyedOnly = !p.save.flags.k_trail_rim;
+    for (let n = 0; n < 90 && p.player.cx < 283; n++) step('right');
+    step('', 7);
     const rim = !!p.save.flags.k_trail_rim;
     d.tp('k_trail_mirror', 19, 14);
     step('', 10);
@@ -133,10 +136,10 @@ test('звёздный читает меловые метки ореолом, п
     d.tp('k_trail_rope', 20, 2);
     step('', 1);
     step('up');
-    return { chalk, rim, roof, rotationHint, one, needsCheck, aligned, remainsLit, rope: !!p.save.flags.k_trail_rope, learned: p.has('light'), lightButton: touch.buttons().some((b) => b.id === 'light') };
+    return { chalk, surveyedOnly, rim, roof, rotationHint, one, needsCheck, aligned, remainsLit, rope: !!p.save.flags.k_trail_rope, learned: p.has('light'), lightButton: touch.buttons().some((b) => b.id === 'light') };
   });
   expect(result).toEqual({
-    chalk: true, rim: true, roof: expect.stringContaining('мокрый свод'),
+    chalk: true, surveyedOnly: true, rim: true, roof: expect.stringContaining('мокрый свод'),
     rotationHint: expect.stringContaining('чтобы проверить луч'), one: expect.stringContaining('одинарной насечке'),
     needsCheck: true, aligned: true, remainsLit: true, rope: true, learned: false, lightButton: true,
   });
