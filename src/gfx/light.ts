@@ -9,15 +9,16 @@ import { hash2 } from '../engine/rng';
 import { isSolid, T, type Tilemap } from '../engine/tilemap';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { bakeScale, HD } from './hd';
+import { graphics } from './graphics';
+import { ByteBudgetCache, RENDER_CACHE_BUDGET, rgbaBytes } from './resource-cache';
 
 /**
- * Шаг карты освещённости в логических пикселях. На 2× и выше (есть видеокарта) карта
- * вдвое мельче и растягивается гладко — это почти бесплатно. На 1× (машина без видеокарты
- * после авто-понижения) гладкое растяжение на весь экран — самое дорогое в кадре (~2 мс
- * при CPU ×4), а умножение карты того же размера — 0.6 мс; поэтому там карта в полный размер.
+ * Шаг карты освещённости в логических пикселях. Мягкая карта вдвое мельче; точная —
+ * в полный логический размер. Пресеты выбирают прежний режим по HD, пользовательский
+ * выбор независим от него. На CPU сглаженное растяжение иногда дороже точной карты.
  */
 export function lightStep(): number {
-  return HD.s < 2 ? 1 : 2;
+  return graphics().lightDetail === 2 ? 1 : 2;
 }
 
 /** Размер карты освещённости (с рамкой в пиксель): по нему post.ts готовит виньетку для карты. */
@@ -59,20 +60,25 @@ export function flick(t: number, seed: number): number {
   return Math.min(1, v + dip);
 }
 
-/** Готовые спрайты нужного размера: в кадре кладутся пиксель в пиксель, без растяжения. */
+/** Готовые спрайты: обычно кладутся пиксель в пиксель; самые большие ореолы растягиваются. */
 // цвет → размер → спрайт: поиск без склейки строк (сотни вызовов за кадр не мусорят в памяти)
 const sized = { c: new Map<string, Map<number, HTMLCanvasElement>>(), g: new Map<string, Map<number, HTMLCanvasElement>>() };
-const order: [Map<number, HTMLCanvasElement>, number][] = [];
+const sprites = new ByteBudgetCache<HTMLCanvasElement, { canvas: HTMLCanvasElement; kind: 'c' | 'g'; color: string; size: number }>('light-sprites', RENDER_CACHE_BUDGET.lights, {
+  maxEntries: 900,
+  track: true,
+  onRemove: (entry, canvas) => {
+    const bySize = sized[entry.kind].get(entry.color);
+    if (bySize?.get(entry.size) !== canvas) return;
+    bySize.delete(entry.size);
+    if (!bySize.size) sized[entry.kind].delete(entry.color);
+  },
+});
 function sprite(kind: 'c' | 'g', color: string, size: number): HTMLCanvasElement {
-  let bySize = sized[kind].get(color);
-  if (!bySize) sized[kind].set(color, (bySize = new Map()));
-  let c = bySize.get(size);
-  if (c) return c;
-  if (order.length > 900) {
-    // вытесняем самые старые, а не всё разом: иначе при многих цветах кэш пересоздаётся каждый кадр
-    for (const [m, k] of order.splice(0, 300)) m.delete(k);
-  }
-  c = makeCanvas(size, size);
+  const hit = sprites.get(sized[kind].get(color)?.get(size));
+  if (hit) return hit.canvas;
+  const bytes = rgbaBytes(size, size);
+  sprites.prepare(bytes);
+  const c = makeCanvas(size, size);
   const ctx = c.getContext('2d')!;
   const h = size / 2;
   const g = ctx.createRadialGradient(h, h, 0, h, h, h);
@@ -93,8 +99,11 @@ function sprite(kind: 'c' | 'g', color: string, size: number): HTMLCanvasElement
   }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  bySize.set(size, c);
-  order.push([bySize, size]);
+  if (sprites.set(c, { canvas: c, kind, color, size }, bytes)) {
+    let bySize = sized[kind].get(color);
+    if (!bySize) sized[kind].set(color, (bySize = new Map()));
+    bySize.set(size, c);
+  }
   return c;
 }
 
@@ -104,15 +113,24 @@ function quant(d: number): number {
   return Math.max(4, Math.round(d / step) * step);
 }
 
+// Большой ореол — гладкий градиент. На 4× лампа с фитилём доходила до 2400×2400
+// (22 MiB на почти одинаковый размер); одного исходника 1024×1024 достаточно.
+const MAX_GLOW_SIZE = 1024;
+
 /**
- * Нарисовать гладкий цветной ореол радиуса r с центром в (x, y) — готовым спрайтом без растяжения.
+ * Нарисовать гладкий цветной ореол радиуса r с центром в (x, y) готовым спрайтом.
+ * Для ореолов больше 1024 настоящих пикселей исходник растягивается со сглаживанием.
  * Режим наложения и прозрачность задаёт вызывающий.
  */
 export function drawGlow(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number): void {
   const S = HD.s;
   const d = quant(r * 2 * S);
   const l = d / S;
-  ctx.drawImage(sprite('g', color, d), Math.round((x - l / 2) * S) / S, Math.round((y - l / 2) * S) / S, l, l);
+  const size = Math.min(d, MAX_GLOW_SIZE);
+  const smooth = ctx.imageSmoothingEnabled;
+  if (size < d) ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(sprite('g', color, size), Math.round((x - l / 2) * S) / S, Math.round((y - l / 2) * S) / S, l, l);
+  if (size < d) ctx.imageSmoothingEnabled = smooth;
 }
 
 const COS = new Float32Array(RAYS);
@@ -173,11 +191,11 @@ export class LightLayer {
   }
 
   /** Лучи по сетке тайлов (DDA): до стены или до радиуса. */
-  private castRays(map: Tilemap, ox: number, oy: number, r: number): void {
+  private castRays(map: Tilemap, ox: number, oy: number, r: number, stride: number): void {
     const ray = this.ray;
     const tx0 = Math.floor(ox / TILE);
     const ty0 = Math.floor(oy / TILE);
-    for (let i = 0; i < RAYS; i++) {
+    for (let i = 0; i < RAYS; i += stride) {
       const dx = COS[i]!;
       const dy = SIN[i]!;
       let tx = tx0;
@@ -269,6 +287,7 @@ export class LightLayer {
    * Возвращает true, если виньетка уже легла вместе со светом.
    */
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, time: number, map?: Tilemap, grade?: HTMLCanvasElement | null): boolean {
+    const detail = graphics();
     const dark = this.darkness;
     let graded = false;
     if (dark > 0.01) {
@@ -296,7 +315,8 @@ export class LightLayer {
       lc.fillStyle = this.ambient;
       lc.fillRect(0, 0, BW, BH);
       lc.globalCompositeOperation = 'lighter';
-      const shadows = map !== undefined && dark >= 0.4;
+      const shadows = map !== undefined && dark >= 0.4 && detail.shadows > 0;
+      const rayStride = detail.shadows === 1 ? 2 : 1;
       for (let i = 0; i < this.n; i++) {
         const l = this.lights[i]!;
         if (l.soft && dark < 0.5) continue;
@@ -312,13 +332,13 @@ export class LightLayer {
           lc.globalAlpha = 0.22;
           lc.drawImage(c, sx - rr, sy - rr);
           lc.globalAlpha = 1;
-          this.castRays(map, l.x, l.y, l.r * f);
+          this.castRays(map, l.x, l.y, l.r * f, rayStride);
           const ray = this.ray;
           const fx = (l.x - camX) / LS + 1;
           const fy = (l.y - camY) / LS + 1;
           lc.save();
           lc.beginPath();
-          for (let k = 0; k < RAYS; k++) {
+          for (let k = 0; k < RAYS; k += rayStride) {
             const d2 = ray[k]! / LS;
             const px = fx + COS[k]! * d2;
             const py = fy + SIN[k]! * d2;
@@ -344,6 +364,12 @@ export class LightLayer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
+    // Видимость и радиусы света остаются прежними; настройка меняет только ореолы поверх.
+    if (detail.glow === 0) {
+      ctx.imageSmoothingEnabled = false;
+      return graded;
+    }
+    const glowAlpha = detail.glow / 2;
     // цветное свечение поверх (спрайты уже нужного размера — сглаживание не нужно)
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'lighter';
@@ -369,19 +395,21 @@ export class LightLayer {
         this.bakeStatic(st, l, R, l.glow * (1 - l.flicker));
         const live = l.glow * l.flicker * (1 - flick(time, l.x * 0.37 + l.y * 0.11));
         if (live < 0.01) continue;
-        ctx.globalAlpha = Math.min(1, live);
+        ctx.globalAlpha = Math.min(1, live) * glowAlpha;
         drawGlow(ctx, l.color, sx, sy, R);
         continue;
       }
       const f = l.flicker ? 1 - l.flicker * flick(time, l.x * 0.37 + l.y * 0.11) : 1;
-      ctx.globalAlpha = Math.min(1, l.glow * f);
+      ctx.globalAlpha = Math.min(1, l.glow * f) * glowAlpha;
       drawGlow(ctx, l.color, sx, sy, R);
     }
     ctx.globalAlpha = 1;
     if (st && this.statKeys.size) {
       const k = this.statK;
+      ctx.globalAlpha = glowAlpha;
       ctx.imageSmoothingEnabled = k < HD.s;
       ctx.drawImage(st, (camX + STATIC_PAD) * k, (camY + STATIC_PAD) * k, VIEW_W * k, VIEW_H * k, 0, 0, VIEW_W, VIEW_H);
+      ctx.globalAlpha = 1;
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = false;

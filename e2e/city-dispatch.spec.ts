@@ -69,6 +69,32 @@ test('Дежурная: учёба, безопасный тайм-аут, дос
     at(304);
     const reply = talk();
     const lap = p.save.flags.c_dispatch_lap_frames;
+    enter('right', 'c_dispatch_switch');
+    enter('right', 'c_last_call');
+    at(220);
+    const blocked = p.map.solidRect(18 * 16, 13 * 16, 8, 8);
+    const aim = (x: number) => {
+      for (let i = 0; i < 70 && Math.abs(p.player.cx - x) > 6; i++) step(p.player.cx < x ? 'right' : 'left');
+    };
+    aim(233);
+    for (let i = 0; i < 4 && p.player.bottom > 96; i++) jump();
+    if (p.player.bottom !== 96) throw new Error('Левый настил: ' + JSON.stringify(d.state()));
+    aim(272);
+    step('jump+right', 13);
+    until('right', () => p.player.cx >= 401, 'Тяга');
+    step('', 10);
+    aim(408);
+    if (p.player.bottom < 156) { step('down+jump'); step('', 32); aim(408); }
+    step('up');
+    const shutter = p.save.flags.c_caller_shutter;
+    if (!shutter) throw new Error('Тяга не поднята: ' + JSON.stringify({ ...d.state(), feet: p.player.bottom }));
+    for (let i = 0; i < 2 && p.player.bottom < 240; i++) { step('down+jump'); step('', 37); }
+    at(112);
+    aim(120);
+    const met = talk();
+    const caller = p.save.flags.c_caller_met;
+    enter('left', 'c_dispatch_switch');
+    enter('left', 'c_dispatch_window');
     at(232);
     step('down+jump');
     enter('', 'c_dispatch_yard');
@@ -79,12 +105,12 @@ test('Дежурная: учёба, безопасный тайм-аут, дос
     enter('', 'c_underpass');
     enter('left', 'c_boss');
     localStorage.setItem('pamir_shadow_last', '0');
-    return { started, spoke, walked, ran, timeout, late, signalled, safe, switchRoom, called, beforeReply, reply, lap, room: p.def.id };
+    return { started, spoke, walked, ran, timeout, late, signalled, safe, switchRoom, called, beforeReply, reply, blocked, shutter, met, caller, lap, room: p.def.id };
   });
   expect(result).toMatchObject({
     started: true, spoke: true, walked: false, ran: true, timeout: expect.stringContaining('Сигнал погас'),
     late: false, signalled: true, safe: true, switchRoom: 'c_dispatch_switch', called: true, beforeReply: false,
-    reply: true, room: 'c_boss',
+    reply: true, blocked: true, shutter: 1, met: true, caller: 1, room: 'c_boss',
   });
   expect(result.lap).toBeGreaterThan(100);
 
@@ -141,4 +167,45 @@ test('Старый слот после Змея загружается и сох
     return { room: p.def.id, coins: p.save.coins, done: p.save.flags.c_dispatch_done ?? 0 };
   });
   expect(state).toEqual({ room: 'c_boss', coins: 73, done: 0 });
+});
+
+test('Принятый звонок не заменяет встречу; старый слот с посещённой ареной не блокируется', async ({ page }) => {
+  await page.goto('/?room=c_teahouse&ab=dash&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
+  const check = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    const p = d.play()!;
+    p.save.flags.c_dispatch_done = 1;
+    const routes = () => {
+      d.tp('c_underpass', 7, 14);
+      const east = p.map.solidRect(2 * 16 + 3, 10 * 16, 8, 8);
+      d.tp('c_depot', 23, 14);
+      const west = p.map.solidRect(28 * 16 + 3, 10 * 16, 8, 8);
+      return [east, west];
+    };
+    const fresh = routes();
+    p.save.visited.push('c_boss');
+    return { fresh, previous: routes(), caller: !!p.save.flags.c_caller_met };
+  });
+  expect(check).toEqual({ fresh: [true, true], previous: [false, false], caller: false });
+});
+
+
+test('Промах над тягой не запирает курьера справа от закрытой заслонки', async ({ page }) => {
+  await page.goto('/?room=c_last_call&ab=dash&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
+  const recovered = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    const p = d.play()!;
+    p.save.flags.c_dispatch_done = 1;
+    d.tp('c_last_call', 25, 14);
+    const hp = p.hp;
+    const step = (keys: string, n = 1) => d.drive([[keys, n]]);
+    for (let i = 0; i < 2; i++) { step('jump', 43); step('', 7); }
+    step('up');
+    return { raised: p.save.flags.c_caller_shutter, safe: hp === p.hp };
+  });
+  expect(recovered).toEqual({ raised: 1, safe: true });
 });

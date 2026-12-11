@@ -2,6 +2,7 @@
 import { makeCanvas } from './canvas';
 import type { Pix } from './pixels';
 import { snap } from './hd';
+import type { BakedManifest } from './baked-format';
 
 export interface Frame {
   x: number;
@@ -29,7 +30,7 @@ export interface Anim {
 
 const SIZE = 2048;
 
-class Atlas {
+export class Atlas {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   frames = new Map<string, Frame>();
@@ -37,8 +38,8 @@ class Atlas {
   private sx = 0;
   private sy = 0;
   private shelfH = 0;
-  constructor() {
-    this.canvas = makeCanvas(SIZE, SIZE);
+  constructor(w = SIZE, h = SIZE, canvas?: HTMLCanvasElement) {
+    this.canvas = canvas ?? makeCanvas(w, h);
     this.ctx = this.canvas.getContext('2d')!;
     this.ctx.imageSmoothingEnabled = false;
   }
@@ -57,6 +58,16 @@ class Atlas {
   }
 
   add(name: string, pix: Pix, ax = Math.floor(pix.w / 2), ay = pix.h, opts: { flip?: boolean; white?: boolean } = {}): Frame {
+    // Загруженный лист обрезан по занятым строкам. Редкое расширение в инструментах
+    // возвращает полную ёмкость; обычная игра новых кадров в общий лист не дописывает.
+    if (this.canvas.height < SIZE) {
+      const next = makeCanvas(SIZE, SIZE);
+      const g = next.getContext('2d')!;
+      g.imageSmoothingEnabled = false;
+      g.drawImage(this.canvas, 0, 0);
+      this.canvas = next;
+      this.ctx = g;
+    }
     const src = pix.toCanvas();
     const [x, y] = this.alloc(pix.w, pix.h);
     this.ctx.drawImage(src, x, y);
@@ -108,11 +119,38 @@ class Atlas {
     if (!f) throw new Error('Нет спрайта ' + name);
     return f;
   }
+
+  /** Только для сборщика: обрезка пустого низа сохраняет все координаты кадров. */
+  baked(): { canvas: HTMLCanvasElement; frames: BakedManifest['frames']; animations: BakedManifest['animations'] } {
+    const canvas = makeCanvas(SIZE, Math.max(1, this.sy + this.shelfH));
+    canvas.getContext('2d')!.drawImage(this.canvas, 0, 0);
+    const names = new Map<Frame, string>();
+    for (const [name, frame] of this.frames) names.set(frame, name);
+    return {
+      canvas,
+      frames: [...this.frames].map(([name, f]) => [name, { x: f.x, y: f.y, w: f.w, h: f.h, ax: f.ax, ay: f.ay, fx: f.fx, fy: f.fy, wx: f.wx, wy: f.wy }]),
+      animations: [...this.anims].map(([name, a]) => [name, { frames: a.frames.map((f) => names.get(f)!), durs: [...a.durs], loop: a.loop }]),
+    };
+  }
+
+  /** Подготавливает целый новый атлас; глобальная ссылка меняется отдельно, после загрузки героя. */
+  static fromBaked(data: BakedManifest, image: HTMLCanvasElement): Atlas {
+    const at = new Atlas(data.atlas.width, data.atlas.height, image);
+    at.frames = new Map(data.frames.map(([name, f]) => [name, { ...f }]));
+    for (const [name, a] of data.animations) at.anim(name, a.frames, a.durs, a.loop);
+    at.sx = SIZE;
+    at.sy = data.atlas.height;
+    return at;
+  }
 }
 
 let atlas: Atlas | null = null;
 export function getAtlas(): Atlas {
   return (atlas ??= new Atlas());
+}
+
+export function installBakedAtlas(ready: Atlas): void {
+  atlas = ready;
 }
 
 /** Кадр анимации по времени (в тиках). */

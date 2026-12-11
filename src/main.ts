@@ -3,12 +3,17 @@ import { fitScreen, screenFit } from './ui/screen';
 import { initUpdate, watchUpdates } from './ui/update';
 import { FRAME, setView, VIEW_H, VIEW_W } from './config';
 import { capFor, HD } from './gfx/hd';
+import { configureGraphics } from './gfx/graphics';
+import { qualityPolicy, restoreAdaptiveQuality, type QualityContext } from './gfx/quality-policy';
 import { Loop } from './engine/loop';
 import { Game } from './game/game';
 import { loadPack } from './mod/load';
 import { Play } from './game/play';
 import { newSave, storeGet, storeRemove, storeSet } from './game/save';
-import { buildSprites } from './gfx/sprites';
+import { prepareSprites } from './gfx/prebaked';
+import { prepareAtmos } from './gfx/atmos-prebaked';
+import { prepareWaterGpu } from './gfx/water-gpu';
+import { getRoom } from './world/world';
 import { setHeroSkin } from './gfx/hero';
 import { loadSkin } from './game/skins';
 import { drawIcon } from './gfx/icon';
@@ -57,7 +62,7 @@ const AUTO_KEY = 'pamir_shadow_hdcap';
  * «Высокое» в настройках по-прежнему даёт 4×.
  */
 function autoCap(): number {
-  const cap = capFor(game.settings.quality);
+  const cap = capFor(game.settings.quality, game.settings.customGraphics.resolution);
   return game.settings.quality === 0 && coarse.matches ? Math.min(cap, 3) : cap;
 }
 const hdQuery = /[?&]hd=(\d)/.exec(location.search);
@@ -69,11 +74,7 @@ if (hdQuery) {
   HD.cap = autoCap();
   HD.lite = game.settings.quality === 4;
   // в режиме «авто» помним, до какого масштаба эта машина уже опускалась (0 — до «эконома»)
-  const seen = storeGet(AUTO_KEY);
-  if (game.settings.quality === 0 && seen !== null && Number(seen) >= 0 && Number(seen) <= 4) {
-    HD.cap = Math.max(1, Number(seen));
-    HD.lite = Number(seen) === 0;
-  }
+  if (game.settings.quality === 0) Object.assign(HD, restoreAdaptiveQuality(storeGet(AUTO_KEY), autoCap()));
 }
 
 /** Вырезы экрана (чёлка, скруглённые углы, полоска жестов) в CSS-пикселях: слева, сверху, справа, снизу. */
@@ -123,6 +124,7 @@ function resize(): void {
   const fit = f.fit;
   // холст держит целое число настоящих пикселей на логический: пиксель-арт остаётся ровным,
   // а свет и фоны рисуются в полном разрешении. Лишнее браузер плавно ужимает до окна.
+  if (!HD.forced && game.settings.quality === 0) HD.cap = Math.min(HD.cap, autoCap());
   const s = HD.forced ? HD.cap : Math.max(1, Math.min(HD.cap, Math.ceil(fit - 0.02)));
   if (s !== HD.s || canvas.width !== VIEW_W * s || canvas.height !== VIEW_H * s) {
     HD.s = s;
@@ -136,6 +138,14 @@ function resize(): void {
   canvas.style.left = `${(ww - f.cw) / 2}px`;
   canvas.style.top = `${(wh - f.ch) / 2}px`;
   canvas.style.transform = rot ? 'rotate(90deg)' : '';
+  qualityPolicy.configure(qualityContext(), performance.now());
+}
+function qualityContext(): QualityContext {
+  return {
+    setting: game.settings.quality, forced: HD.forced, webdriver: navigator.webdriver, hidden: document.hidden,
+    scale: HD.s, cap: HD.cap, lite: HD.lite, baseCap: autoCap(),
+    maxScale: Math.max(1, Math.min(autoCap(), Math.ceil(screenFit.fit - 0.02))),
+  };
 }
 /** Телефоны не всегда сообщают о новом размере окна (поворот, панели браузера): сверяемся сами. */
 function watchSize(): void {
@@ -144,6 +154,7 @@ function watchSize(): void {
   if (ww !== seenW || wh !== seenH || (window.devicePixelRatio || 1) !== seenDpr) resize();
 }
 game.onQuality = (): void => {
+  configureGraphics(game.settings.quality, game.settings.customGraphics, game.settings.flashes);
   if (!HD.forced) {
     HD.cap = autoCap();
     HD.lite = game.settings.quality === 4;
@@ -165,16 +176,24 @@ initFullscreen(() => {
 setInterval(watchSize, 500);
 resize();
 
-buildSprites();
+// Атмосфера готовится параллельно; медленная сеть не задерживает появление титула.
+const initialAtmos = prepareAtmos('city');
+await Promise.all([prepareSprites(), prepareWaterGpu()]);
 setHeroSkin(loadSkin());
 const touch = new TouchControls(game, canvas);
 touch.attach();
 (window as unknown as { __touch: TouchControls }).__touch = touch;
-const api = installDev(game);
-if (/[?&](room|ab|play)=/.test(location.search)) {
+const directPlay = /[?&](room|ab|play)=/.test(location.search);
+if (directPlay) {
+  // Dev-переход ждёт свою графику до публикации __dev: проверяющий видит уже готовую сцену.
+  await initialAtmos;
   game.setScene(new Play(game, newSave(), 0));
-  applyQuery(api);
-} else {
+  const queryRoom = getRoom(new URLSearchParams(location.search).get('room') ?? 'c_roof');
+  if (queryRoom) await prepareAtmos(queryRoom.zone);
+}
+const api = installDev(game);
+if (directPlay) applyQuery(api);
+else {
   watchTransferLinks();
   game.setScene(new Title(game));
 }
@@ -189,29 +208,37 @@ const loop = new Loop(
   },
 );
 
-// слабая машина: если кадры стабильно не успевают, холст становится меньше (только в режиме «авто»)
-let slowFor = 0;
-let verySlowFor = 0;
-let lastFpsCheck = 0;
+// Авто получает новые измерения, а не счётчик FPS с другим окном. Ручной/URL-режим не меняется.
+let lastQualityCheck = 0;
+let seenWork = 0;
+let seenIntervals = 0;
+function newAverage(values: Float32Array, count: number, previous: number): { avg: number; frames: number } {
+  const frames = Math.max(0, Math.min(values.length, count - previous));
+  let total = 0;
+  for (let i = 1; i <= frames; i++) total += values[(count - i) % values.length]!;
+  return { avg: frames ? total / frames : 0, frames };
+}
 function autoQuality(): void {
-  // под управлением тестов и съёмки кадров качество не плавает: там важна одинаковая картинка, а не скорость
-  if (HD.forced || game.settings.quality !== 0 || (HD.s <= 1 && HD.lite) || document.hidden || navigator.webdriver) return;
   const now = performance.now();
-  if (now - lastFpsCheck < 500) return;
-  lastFpsCheck = now;
-  slowFor = loop.fps < 50 ? slowFor + 1 : 0;
-  // совсем плохо (меньше 38 кадров) — ждём вдвое меньше и опускаемся сразу на две ступени
-  verySlowFor = loop.fps < 38 ? verySlowFor + 1 : 0;
-  if (slowFor >= 6 || verySlowFor >= 3) {
-    const drop = verySlowFor >= 3 ? 2 : 1;
-    slowFor = verySlowFor = 0;
-    // ниже 1× опускаться некуда: остаётся «эконом» — кадр без полноэкранных украшений
-    if (HD.s <= 1) HD.lite = true;
-    else HD.cap = Math.max(1, HD.s - drop);
+  if (now - lastQualityCheck < 500) return;
+  lastQualityCheck = now;
+  const work = newAverage(loop.work, loop.workN, seenWork);
+  const interval = newAverage(loop.intervals, loop.intervalN, seenIntervals);
+  seenWork = loop.workN;
+  seenIntervals = loop.intervalN;
+  const decision = qualityPolicy.sample(qualityContext(), { workAvgMs: work.avg, intervalAvgMs: interval.avg, workFrames: work.frames, intervalFrames: interval.frames }, now);
+  if (decision) {
+    HD.cap = decision.to.cap;
+    HD.lite = decision.to.lite;
     storeSet(AUTO_KEY, String(HD.lite ? 0 : HD.cap));
     resize();
   }
 }
+document.addEventListener('visibilitychange', () => {
+  seenWork = loop.workN;
+  seenIntervals = loop.intervalN;
+  qualityPolicy.configure(qualityContext(), performance.now());
+});
 loop.start();
 (window as unknown as { __game: Game; __loop: Loop }).__game = game;
 (window as unknown as { __loop: Loop }).__loop = loop;
@@ -222,7 +249,7 @@ loop.start();
 
 // офлайн и установка на телефон (только в сборке)
 if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !== 'file:') {
-  window.addEventListener('load', () => {
+  const registerWorker = (): void => {
     navigator.serviceWorker
       .register('./sw.js')
       .then((r) => {
@@ -232,5 +259,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol !=
       .catch(() => {
         /* без офлайна тоже можно играть */
       });
-  });
+  };
+  // Загрузка PNG асинхронная: событие load могло произойти до завершения подготовки.
+  if (document.readyState === 'complete') registerWorker();
+  else window.addEventListener('load', registerWorker, { once: true });
 }

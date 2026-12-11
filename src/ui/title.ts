@@ -8,6 +8,7 @@ import { fillFrame, fillRow } from './viewframe';
 import { makeCanvas } from '../gfx/canvas';
 import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawBackground, getBackground } from '../gfx/backgrounds';
+import { cancelAtmosPreparation, prepareAtmos } from '../gfx/atmos-prebaked';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
@@ -73,7 +74,14 @@ export function startGame(game: Game, save: SaveData, slot: number): void {
   storeSet(LAST_KEY, String(slot));
   writeSlot(slot, save);
   sound.unlock();
+  // Подготовка идёт во время прежнего затемнения; медленная сеть не блокирует вход.
+  warmSaveAtmos(save);
   game.setScene(new Play(game, save, slot), 40);
+}
+
+/** Выбранная зона готовится, пока игрок ещё находится в меню. */
+function warmSaveAtmos(save: SaveData | null | undefined): void {
+  void prepareAtmos(getRoom(save?.room ?? 'c_roof')?.zone ?? 'city');
 }
 
 type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'keys' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install' | 'news';
@@ -133,9 +141,11 @@ export class Title implements Scene {
   updateNoticed = false;
   enter(): void {
     sound.music('title');
+    warmSaveAtmos(this.slots[lastSlot()]);
   }
   leave(): void {
     this.transfer?.dispose();
+    cancelAtmosPreparation();
   }
   refresh(): void {
     this.slots = [];
@@ -215,6 +225,7 @@ export class Title implements Scene {
           if (tr.applied) {
             this.page = 'slots';
             this.slotSel = Math.max(0, lastSlot());
+            warmSaveAtmos(this.slots[this.slotSel]);
           } else this.page = 'main';
         }
         break;
@@ -223,7 +234,10 @@ export class Title implements Scene {
         {
           const inp = this.game.input;
           const ns = navigate(this.slotSel, SLOTS, inp.pressed('up') || inp.pressed('left'), inp.pressed('down') || inp.pressed('right'));
-          if (ns !== this.slotSel) sound.sfx('blip', 1.2, 0.3);
+          if (ns !== this.slotSel) {
+            sound.sfx('blip', 1.2, 0.3);
+            warmSaveAtmos(this.slots[ns]);
+          }
           this.slotSel = ns;
         }
         if (ok) {
@@ -303,6 +317,7 @@ export class Title implements Scene {
           this.page = 'main';
           this.settings = null;
           sound.setVolumes(this.game.settings.music, this.game.settings.sfx);
+          warmSaveAtmos(this.slots[lastSlot()]);
         }
         break;
       case 'credits':
@@ -332,6 +347,7 @@ export class Title implements Scene {
       case 'Играть':
         this.page = 'slots';
         this.slotSel = Math.max(0, lastSlot());
+        warmSaveAtmos(this.slots[this.slotSel]);
         break;
       case 'Бой со стражами':
         void import('./bossrush').then((m) => this.game.setScene(new m.RushSetup(this.game), 20));
@@ -391,6 +407,7 @@ export class Title implements Scene {
   /** Перед новой игрой — экран сложности; курсор на предложенной. */
   pickDifficulty(save: SaveData, suggest: Difficulty): void {
     this.pending = save;
+    warmSaveAtmos(save);
     this.diffSel = Math.max(0, DIFFICULTIES.indexOf(suggest));
     this.page = 'diff';
   }

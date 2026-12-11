@@ -62,7 +62,16 @@ export class Loop {
   frameMs = 0;
   /** Полное время работы кадра (логика + рендер), кольцевой буфер для бенчмарка. */
   readonly work = new Float32Array(1024);
+  readonly updateWork = new Float32Array(1024);
+  readonly renderWork = new Float32Array(1024);
   workN = 0;
+  /** Интервалы между началом нарисованных кадров (rAF), отдельно от CPU-работы. */
+  readonly intervals = new Float32Array(1024);
+  intervalN = 0;
+  private lastDraw = 0;
+  private readonly resetDrawClock = (): void => {
+    this.lastDraw = 0;
+  };
   private fpsAcc = 0;
   private fpsFrames = 0;
 
@@ -75,6 +84,8 @@ export class Loop {
     if (this.running) return;
     this.running = true;
     this.last = performance.now();
+    this.lastDraw = 0;
+    document.addEventListener('visibilitychange', this.resetDrawClock);
     const tick = (now: number): void => {
       if (!this.running) return;
       this.raf = requestAnimationFrame(tick);
@@ -98,7 +109,14 @@ export class Loop {
       this.fpsAcc += dt;
       if (drawn) {
         this.frameMs = t1 - t0;
-        this.work[this.workN++ & 1023] = t1 - w0;
+        const slot = this.workN++ & 1023;
+        this.work[slot] = t1 - w0;
+        this.updateWork[slot] = t0 - w0;
+        this.renderWork[slot] = t1 - t0;
+        if (!document.hidden) {
+          if (this.lastDraw > 0) this.intervals[this.intervalN++ & 1023] = now - this.lastDraw;
+          this.lastDraw = now;
+        } else this.lastDraw = 0;
         this.fpsFrames++;
       }
       if (this.fpsAcc >= 500) {
@@ -113,16 +131,42 @@ export class Loop {
   stop(): void {
     this.running = false;
     cancelAnimationFrame(this.raf);
+    document.removeEventListener('visibilitychange', this.resetDrawClock);
+    this.lastDraw = 0;
   }
 }
 
-/** Статистика по последним n кадрам: среднее, 95-й перцентиль, максимум. */
-export function workStats(l: Loop, n: number): { avg: number; p95: number; max: number; frames: number } {
-  const k = Math.min(n, l.workN, 1024);
-  if (k === 0) return { avg: 0, p95: 0, max: 0, frames: 0 };
+export interface FrameStats {
+  avg: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  max: number;
+  frames: number;
+}
+
+/** Статистика кольцевого буфера; вызов по запросу, без сортировки в каждом кадре. */
+export function frameStats(values: Float32Array, count: number, n: number): FrameStats {
+  const k = Math.min(Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0, count, values.length);
+  if (k === 0) return { avg: 0, p50: 0, p95: 0, p99: 0, max: 0, frames: 0 };
   const arr: number[] = [];
-  for (let i = 1; i <= k; i++) arr.push(l.work[(l.workN - i) & 1023]!);
+  for (let i = 1; i <= k; i++) arr.push(values[(count - i) % values.length]!);
   arr.sort((a, b) => a - b);
   const avg = arr.reduce((a, b) => a + b, 0) / k;
-  return { avg, p95: arr[Math.floor(k * 0.95)]!, max: arr[k - 1]!, frames: k };
+  return {
+    avg,
+    p50: arr[Math.floor(k * 0.5)]!,
+    p95: arr[Math.floor(k * 0.95)]!,
+    p99: arr[Math.floor(k * 0.99)]!,
+    max: arr[k - 1]!,
+    frames: k,
+  };
+}
+
+export function workStats(l: Loop, n: number): FrameStats {
+  return frameStats(l.work, l.workN, n);
+}
+
+export function intervalStats(l: Loop, n: number): FrameStats {
+  return frameStats(l.intervals, l.intervalN, n);
 }

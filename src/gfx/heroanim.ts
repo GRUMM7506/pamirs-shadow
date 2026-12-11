@@ -13,6 +13,7 @@ import { animFrame, drawFrame, getAtlas, type Anim, type Frame } from './atlas';
 import { mix } from './canvas';
 import type { Ribbon } from './cloth';
 import { snap } from './hd';
+import { graphics } from './graphics';
 import { heroMeta, heroSkin, heroTint, LAMP_ANGLES, lampFlame, SCARF, tintH, type HeroMeta } from './hero';
 import { drawGlow } from './light';
 import { PK, type Particles } from './particles';
@@ -541,7 +542,8 @@ export class HeroView {
     const f = this.frame;
     if (!f || this.rwhite || p.inWater || p.state === 'dead') return;
     let k = h.lightLayer.darkness * 0.22;
-    if (h.atmos.fog && h.floorY > 0) k = Math.max(k, Math.min(1, Math.max(0, (p.bottom - h.floorY + 60) / 18)) * 0.58);
+    const fog = graphics().fog;
+    if (fog && h.atmos.fog && h.floorY > 0) k = Math.max(k, Math.min(1, Math.max(0, (p.bottom - h.floorY + 60) / 18)) * (fog === 1 ? 0.25 : 0.58));
     if (k < 0.04) return;
     ctx.globalAlpha = k * this.ralpha;
     // шарф тоже: иначе розовая лента остаётся в тумане, а тело уже проступило

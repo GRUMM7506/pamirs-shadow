@@ -8,9 +8,10 @@
  * приглушены, у ближней части на дальней ложится тень в 1 px. Голова и мелочи рисуются вручную.
  * Всё запекается в атлас при загрузке: в кадре героя рисуется одна картинка.
  */
-import { getAtlas, type Frame } from './atlas';
+import { getAtlas, type Atlas, type Frame } from './atlas';
 import { makeCanvas } from './canvas';
 import { Pix } from './pixels';
+import type { BakedHero } from './baked-format';
 
 /** Рабочий холст кадра; потом кадр обрезается по непрозрачным пикселям. */
 const FW = 48;
@@ -876,6 +877,44 @@ let skinNow: SkinId = 'courier';
 let skinWant: SkinId = 'courier';
 export function heroSkin(): SkinId {
   return skinWant;
+}
+
+/** Метаданные courier для сборщика: послеобразы и привязки не потеряются при загрузке PNG. */
+export function bakedHero(): { data: BakedHero; canvas: HTMLCanvasElement } {
+  const sheet = SHEETS.get('courier');
+  if (!sheet) throw new Error('Спрайты героя ещё не созданы');
+  const at = getAtlas();
+  const positions: BakedHero['positions'] = [];
+  for (const name of sheet.frames.keys()) {
+    const p = sheet.tint.pos.get(at.get(name));
+    if (!p) throw new Error('Нет послеобраза ' + name);
+    positions.push([name, { ...p }]);
+  }
+  return {
+    canvas: sheet.tint.canvas,
+    data: { frames: [...sheet.metas].map(([name, m]) => [name, { ...m }]), animations: [...HERO_ANIMS], tintHeight: sheet.tintH, positions, scarf: { ...sheet.scarf } },
+  };
+}
+
+/** Создаёт данные без изменения живого героя. Возвращённая функция выполняет только установку. */
+export function prepareBakedHero(at: Atlas, data: BakedHero, canvas: HTMLCanvasElement): () => void {
+  const metas = new Map(data.frames);
+  const frames = new Map<string, FrameData>();
+  const pos = new Map<Frame, { x: number; y: number }>();
+  for (const [name] of data.frames) frames.set(name, { ...at.get(name), src: undefined });
+  for (const [name, p] of data.positions) pos.set(at.get(name), { ...p });
+  const sh: SkinSheet = { frames, metas, tint: { canvas, pos }, tintH: data.tintHeight, scarf: { ...data.scarf } };
+  return () => {
+    META.clear();
+    SHEETS.clear();
+    for (const [name, meta] of metas) META.set(at.get(name), meta);
+    SHEETS.set('courier', sh);
+    HERO_ANIMS.splice(0, HERO_ANIMS.length, ...data.animations);
+    tint = sh.tint;
+    tintH = sh.tintH;
+    Object.assign(SCARF, sh.scarf);
+    skinNow = skinWant = 'courier';
+  };
 }
 
 const relMeta = (meta: HeroMeta): HeroMeta => ({ ...meta, nx: meta.nx - AX, ny: meta.ny - AY, lx: meta.lx - AX, ly: meta.ly - AY, hx: meta.hx - AX, hy: meta.hy - AY });

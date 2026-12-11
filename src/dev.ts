@@ -5,7 +5,9 @@ import { T } from './engine/tilemap';
 import type { Game } from './game/game';
 import { Play } from './game/play';
 import { newSave, type SaveData } from './game/save';
-import { workStats, type Loop } from './engine/loop';
+import { workStats, type FrameStats, type Loop } from './engine/loop';
+import { capturePerformance, type PerformanceSnapshot } from './performance';
+import { installPerfPanel } from './ui/perf-panel';
 import { BossBot, RouteBot, stateHash } from './bot';
 import { arenaEntry } from './ui/bossrush';
 import { Beam, BossShot, Bouncer, IcePatch, Phantom } from './game/entities/bosses';
@@ -64,7 +66,10 @@ function botSave(): SaveData {
 }
 
 /** Сценарии бота: стартовое состояние, контроллер, условие успеха. */
-const SCENARIOS: Record<string, { setup(game: Game): Play; ctl(): { step(p: Play): number }; done(p: Play): boolean }> = {
+const SCENARIOS: Record<
+  string,
+  { setup(game: Game): Play; ctl(): { step(p: Play): number }; done(p: Play): boolean }
+> = {
   zone1: {
     setup(game) {
       const p = new Play(game, botSave(), -1);
@@ -158,9 +163,15 @@ export interface DevApi {
   replay(kind: string, masks: number[]): BotResult;
   /** Бесконечный случайный ввод в реальном времени (бенчмарк). */
   autoplay(seed: number | null): void;
-  perf(n: number): { avg: number; p95: number; max: number; frames: number; ents: number; parts: number };
+  perf(n: number): FrameStats & { ents: number; parts: number };
+  /** Графические ресурсы и интервалы кадров; подробный учёт canvas включается через ?perf=1. */
+  renderStats(): PerformanceSnapshot;
   /** Случайный ввод в комнате: кадры игровой логики без ожидания реального времени. */
-  fuzz(id: string, frames: number, seed: number): { ok: boolean; error: string; room: string; nan: boolean; frames: number };
+  fuzz(
+    id: string,
+    frames: number,
+    seed: number,
+  ): { ok: boolean; error: string; room: string; nan: boolean; frames: number };
 }
 
 export interface StoryStep {
@@ -222,7 +233,8 @@ export function installDev(game: Game): DevApi {
       const pl = p.player;
       const x = pl.cx + dx;
       if (kind === 'shot') p.ents.push(new BossShot(x, pl.cy, -Math.sign(dx) * 2.5, 0, '#ff3d8b', 3));
-      else if (kind === 'boulder') p.ents.push(new Bouncer(x, pl.cy - 4, -Math.sign(dx) * 2, 0, pl.y + pl.body.h, '#8a6a50', 8));
+      else if (kind === 'boulder')
+        p.ents.push(new Bouncer(x, pl.cy - 4, -Math.sign(dx) * 2, 0, pl.y + pl.body.h, '#8a6a50', 8));
       else {
         const r = new FallingRock(pl.cx - 5 + dx, pl.y - 70);
         r.warn = 0;
@@ -254,8 +266,17 @@ export function installDev(game: Game): DevApi {
     rooms: () => allRooms().map((r) => r.id),
     state() {
       const p = play();
-      if (!p) return { room: '', x: 0, y: 0, hp: 0, dead: false, scene: game.scene?.id ?? '', fading: game.fading };
-      return { room: p.def.id, x: p.player.x, y: p.player.y, hp: p.hp, dead: p.deathT > 0, scene: 'Play', fading: game.fading };
+      if (!p)
+        return { room: '', x: 0, y: 0, hp: 0, dead: false, scene: game.scene?.id ?? '', fading: game.fading };
+      return {
+        room: p.def.id,
+        x: p.player.x,
+        y: p.player.y,
+        hp: p.hp,
+        dead: p.deathT > 0,
+        scene: 'Play',
+        fading: game.fading,
+      };
     },
     play,
     open(what) {
@@ -274,24 +295,40 @@ export function installDev(game: Game): DevApi {
       } else if (kind === 'fight') {
         // сразу в бой: fight:bronze,hard,5,blade+quick
         const [foe = 'all', diff = 'normal', hp = '7', am = ''] = (arg ?? '').split(',');
-        void import('./ui/bossrush').then((m) => m.startBossRush(game, { foe, diff: diff as Difficulty, hp: Number(hp), amulets: am ? am.split('+') : [] }));
+        void import('./ui/bossrush').then((m) =>
+          m.startBossRush(game, {
+            foe,
+            diff: diff as Difficulty,
+            hp: Number(hp),
+            amulets: am ? am.split('+') : [],
+          }),
+        );
       } else if (kind === 'skins') {
         void import('./ui/skins').then((m) => game.setScene(new m.SkinsScene(game)));
       } else if (kind === 'tape') {
         void import('./ui/tape').then((m) => game.setScene(new m.TapeScene(game)));
       } else if (!p) return;
-      else if (kind === 'shop') void import('./ui/shop').then((m) => (p.modal = new m.ShopModal(arg ?? 'city')));
+      else if (kind === 'shop')
+        void import('./ui/shop').then((m) => (p.modal = new m.ShopModal(arg ?? 'city')));
       else if (kind === 'fresco')
-        void import('./game/entities/npcs').then((m) => import('./game/lore').then((l) => (p.modal = new m.FrescoModal(arg!, l.FRESCOES[arg!]!, true))));
-      else if (kind === 'npc') void import('./game/entities/npcs').then((m) => new m.Npc(p, 0, 0, arg!).talk(p));
+        void import('./game/entities/npcs').then((m) =>
+          import('./game/lore').then((l) => (p.modal = new m.FrescoModal(arg!, l.FRESCOES[arg!]!, true))),
+        );
+      else if (kind === 'npc')
+        void import('./game/entities/npcs').then((m) => new m.Npc(p, 0, 0, arg!).talk(p));
       else if (kind === 'talk')
         // конкретный разговор, каким бы ни было его условие (предпросмотр из редактора сюжета): ничего не отмечает и не дарит
-        void Promise.all([import('./game/entities/npcs'), import('./ui/dialog'), import('./story/catalog')]).then(async ([n, d, c]) => {
+        void Promise.all([
+          import('./game/entities/npcs'),
+          import('./ui/dialog'),
+          import('./story/catalog'),
+        ]).then(async ([n, d, c]) => {
           await n.registerCast();
           const t = c.talkEntries().find((e) => e.id === arg);
           if (t) p.modal = new d.DialogModal(t.def.lines.map(([who, text]) => ({ who, text })));
         });
-      else if (kind === 'travel') void import('./ui/travel').then((m) => (p.modal = new m.TravelView(p, () => (p.modal = null))));
+      else if (kind === 'travel')
+        void import('./ui/travel').then((m) => (p.modal = new m.TravelView(p, () => (p.modal = null))));
       else if (kind === 'pause') p.openPause();
       else if (kind === 'map') p.openMap();
       else if (kind === 'photo')
@@ -309,7 +346,8 @@ export function installDev(game: Game): DevApi {
         const g = new m.GhostTrail();
         const pl = p.player;
         const t0 = p.save.time;
-        for (let t = t0; t < t0 + 3000; t++) g.record(t, p.def.id, pl.x - 50 + ((t - t0) % 600) * 0.3, pl.y + pl.body.h, 'hero_run', 1);
+        for (let t = t0; t < t0 + 3000; t++)
+          g.record(t, p.def.id, pl.x - 50 + ((t - t0) % 600) * 0.3, pl.y + pl.body.h, 'hero_run', 1);
         p.ghost = g;
         p.game.settings.ghost = true;
       });
@@ -370,8 +408,11 @@ export function installDev(game: Game): DevApi {
           }
         }
       } catch (e) {
-        error = e instanceof Error ? `${e.message}
-${e.stack ?? ''}` : String(e);
+        error =
+          e instanceof Error
+            ? `${e.message}
+${e.stack ?? ''}`
+            : String(e);
       }
       inp.playback = null;
       const cur = play();
@@ -389,8 +430,15 @@ ${e.stack ?? ''}` : String(e);
         for (let i = 0; i < maxFrames; i++) {
           const cur = play() ?? p;
           if (i % 60 === 0) {
-            const b = cur.bossActive as unknown as { hp: number; state: number; cx: number; cy: number } | null;
-            trace.push(`${i / 60}s ${cur.def.id} hp${cur.hp} x${Math.round(cur.player.cx)} boss${b ? b.hp + '/st' + b.state + ' d' + Math.round(b.cx - cur.player.cx) + ',' + Math.round(b.cy - cur.player.cy) : '-'}`);
+            const b = cur.bossActive as unknown as {
+              hp: number;
+              state: number;
+              cx: number;
+              cy: number;
+            } | null;
+            trace.push(
+              `${i / 60}s ${cur.def.id} hp${cur.hp} x${Math.round(cur.player.cx)} boss${b ? b.hp + '/st' + b.state + ' d' + Math.round(b.cx - cur.player.cx) + ',' + Math.round(b.cy - cur.player.cy) : '-'}`,
+            );
           }
           const m = ctl.step(cur);
           masks.push(m);
@@ -407,7 +455,16 @@ ${e.stack ?? ''}` : String(e);
       }
       inp.playback = null;
       const cur = play() ?? p;
-      return { frames: masks.length, hash: stateHash(cur), room: cur.def.id, done: sc.done(cur), hp: cur.hp, masks, error, trace };
+      return {
+        frames: masks.length,
+        hash: stateHash(cur),
+        room: cur.def.id,
+        done: sc.done(cur),
+        hp: cur.hp,
+        masks,
+        error,
+        trace,
+      };
     },
     replay(kind, masks) {
       const sc = SCENARIOS[kind] ?? bossScenario(kind);
@@ -427,7 +484,15 @@ ${e.stack ?? ''}` : String(e);
       }
       inp.playback = null;
       const cur = play() ?? p;
-      return { frames: i, hash: stateHash(cur), room: cur.def.id, done: sc.done(cur), hp: cur.hp, masks: [], error };
+      return {
+        frames: i,
+        hash: stateHash(cur),
+        room: cur.def.id,
+        done: sc.done(cur),
+        hp: cur.hp,
+        masks: [],
+        error,
+      };
     },
     autoplay(seed) {
       const inp = game.input;
@@ -455,8 +520,13 @@ ${e.stack ?? ''}` : String(e);
       const p = play();
       return { ...workStats(l, n), ents: p?.ents.length ?? 0, parts: p?.parts.count ?? 0 };
     },
+    renderStats() {
+      return capturePerformance(game);
+    },
     audio() {
-      return sound instanceof WebAudioSound ? audioLevel(sound) : { rms: 0, peak: 0, state: 'none', notes: 0 };
+      return sound instanceof WebAudioSound
+        ? audioLevel(sound)
+        : { rms: 0, peak: 0, state: 'none', notes: 0 };
     },
     music(id) {
       sound.intensity(id ? 1 : 0);
@@ -545,7 +615,14 @@ ${e.stack ?? ''}` : String(e);
           for (let i = 0; i < 90; i++) tick(0, frame++); // закрыть карточку способности
           await yieldNow();
           for (let i = 0; i < 30; i++) tick(0, frame++);
-          out.push({ step: `святилище ${ch.shrine}: ${ch.ability}`, ok: p.has(ch.ability), attempts: 1, seconds: Math.round((frame - t0) / 60), hpLeft: p.hp, note: '' });
+          out.push({
+            step: `святилище ${ch.shrine}: ${ch.ability}`,
+            ok: p.has(ch.ability),
+            attempts: 1,
+            seconds: Math.round((frame - t0) / 60),
+            hpLeft: p.hp,
+            note: '',
+          });
         }
         if (ch.boss) {
           const def = getRoom(ch.boss)!;
@@ -574,7 +651,14 @@ ${e.stack ?? ''}` : String(e);
             for (let i = 0; i < 240 && (play()?.deathT ?? 0) > 0; i++) tick(0, frame++);
             await yieldNow();
           }
-          out.push({ step: `страж ${ch.boss}`, ok: !!s.flags[flag], attempts, seconds: Math.round((frame - t0) / 60), hpLeft, note: `сердец ${s.maxHp}` });
+          out.push({
+            step: `страж ${ch.boss}`,
+            ok: !!s.flags[flag],
+            attempts,
+            seconds: Math.round((frame - t0) / 60),
+            hpLeft,
+            note: `сердец ${s.maxHp}`,
+          });
         }
       }
       // финал: титры
@@ -583,7 +667,14 @@ ${e.stack ?? ''}` : String(e);
         tick(0, frame++);
         if (i % 30 === 0) await yieldNow();
       }
-      out.push({ step: 'титры', ok: game.scene?.id === 'Ending', attempts: 1, seconds: Math.round((frame - t0) / 60), hpLeft: 0, note: s.ending ?? '' });
+      out.push({
+        step: 'титры',
+        ok: game.scene?.id === 'Ending',
+        attempts: 1,
+        seconds: Math.round((frame - t0) / 60),
+        hpLeft: 0,
+        note: s.ending ?? '',
+      });
       inp.playback = null;
       loop?.start();
       return out;
@@ -629,6 +720,7 @@ ${e.stack ?? ''}` : String(e);
   };
   (window as unknown as { __dev: DevApi }).__dev = api;
   (window as unknown as { __BossBot: typeof BossBot }).__BossBot = BossBot;
+  installPerfPanel(() => api.renderStats());
   return api;
 }
 
@@ -637,7 +729,8 @@ export function applyQuery(api: DevApi): void {
   const q = new URLSearchParams(location.search);
   const diff = q.get('diff');
   const sv = (api.play() as { save: SaveData } | null)?.save;
-  if (sv && (diff === 'easy' || diff === 'normal' || diff === 'hard' || diff === 'hardcore')) sv.difficulty = diff;
+  if (sv && (diff === 'easy' || diff === 'normal' || diff === 'hard' || diff === 'hardcore'))
+    sv.difficulty = diff;
   const ab = q.get('ab');
   if (ab) api.give(...ab.split(','));
   // ?skin=hoodie — облик без проверки, открыт ли он (для снимков и тестов)

@@ -2,6 +2,12 @@ import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
+import { assetRevision } from './tools/asset-revision';
+
+/** Вложенные build-time PNG тоже нужны офлайн; директории в precache не добавляются. */
+function publicFiles(dir = 'public', prefix = ''): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => entry.isDirectory() ? publicFiles(`${dir}/${entry.name}`, `${prefix}${entry.name}/`) : [prefix + entry.name]).sort();
+}
 
 /**
  * Service worker для офлайна: после сборки генерируется sw.js со списком всех файлов
@@ -14,12 +20,17 @@ function serviceWorker(): Plugin {
     generateBundle(_opts, bundle) {
       const files = new Set<string>(['./', './index.html']);
       for (const f of Object.keys(bundle)) files.add('./' + f);
-      for (const f of readdirSync('public')) files.add('./' + f);
+      for (const f of publicFiles()) files.add('./' + f);
       files.delete('./sw.js');
       const h = createHash('sha1');
       for (const [name, chunk] of Object.entries(bundle)) {
         h.update(name);
         h.update(chunk.type === 'chunk' ? chunk.code : typeof chunk.source === 'string' ? chunk.source : Buffer.from(chunk.source));
+      }
+      for (const name of publicFiles()) {
+        if (name === 'sw.js') continue;
+        h.update(name);
+        h.update(readFileSync(`public/${name}`));
       }
       const version = h.digest('hex').slice(0, 10);
       const list = JSON.stringify([...files]);
@@ -90,8 +101,9 @@ export default defineConfig({
   define: {
     __VERSION__: JSON.stringify(pkgVersion()),
     __COMMIT__: JSON.stringify(commit()),
+    __GFX_REVISION__: JSON.stringify(assetRevision()),
   },
   build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 3000 },
   server: { host: true, port: 5173 },
-  preview: { host: true, port: 4173 },
+  preview: { host: true, port: 4173, strictPort: true },
 });

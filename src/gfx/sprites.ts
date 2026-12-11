@@ -9,11 +9,16 @@ let built = false;
 
 export function buildSprites(): void {
   if (built) return;
-  built = true;
   buildHeroSprites();
   buildUiSprites();
   buildEntitySprites();
   buildPropSprites();
+  built = true;
+}
+
+/** Запечённый атлас и все данные героя установлены одной операцией до первого кадра. */
+export function spritesReady(): void {
+  built = true;
 }
 
 function buildUiSprites(): void {

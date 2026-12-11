@@ -18,7 +18,10 @@ test('меню → новая игра → пауза → сохранение �
   expect(await scene(page)).toBe('Title');
   // каждое нажатие ждёт, пока титул перейдёт на следующую страницу (под нагрузкой кадры приходят неровно)
   const tpage = (): Promise<string> => page.evaluate(() => (window as unknown as { __game: { scene: { page: string } } }).__game.scene.page);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __game: { scene: { t: number } } }).__game.scene.t)).toBeGreaterThan(20);
+  const titleReady = async () => {
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __game: { scene: { t: number } } }).__game.scene.t)).toBeGreaterThan(20);
+  };
+  await titleReady();
   // Enter, пока титул не перейдёт на нужную страницу: под нагрузкой нажатие может прийти между кадрами появления
   const enterTo = async (want: string): Promise<void> => {
     for (let i = 0; i < 10 && (await tpage()) !== want; i++) {
@@ -27,14 +30,19 @@ test('меню → новая игра → пауза → сохранение �
     }
     expect(await tpage()).toBe(want);
   };
+  const enterPlay = async () => {
+    for (let i = 0; i < 10 && (await scene(page)) === 'Title'; i++) {
+      await page.keyboard.press('Enter', { delay: 100 });
+      await expect.poll(() => scene(page), { timeout: 2000 }).toBe('Play').catch(() => undefined);
+    }
+    await settled(page);
+  };
   await enterTo('main'); // «нажми любую кнопку»
   await enterTo('slots'); // «Играть»
   await enterTo('slot'); // слот 1
   await enterTo('diff'); // «Новая игра»
   await enterTo('keys'); // сложность: курсор стоит на «Нормальном»; дальше — «Как удобнее играть?»
-  await page.waitForTimeout(100);
-  await page.keyboard.press('Enter'); // набор клавиш: стрелки
-  await page.waitForFunction(() => (window as unknown as W).__dev.state().scene === 'Play', null, { timeout: 5000 });
+  await enterPlay(); // набор клавиш: стрелки
   expect((await page.evaluate(() => (window as unknown as W).__dev.state())).room).toBe('c_roof');
   // слот записан
   expect(await page.evaluate(() => localStorage.getItem('pamir_shadow_slot_0'))).not.toBeNull();
@@ -50,11 +58,10 @@ test('меню → новая игра → пауза → сохранение �
   // перезагрузка → «Продолжить» ведёт в игру
   await page.reload();
   await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev);
-  await page.waitForTimeout(400);
-  await page.keyboard.press('Enter');
-  await page.waitForTimeout(200);
-  await page.keyboard.press('Enter'); // «Продолжить»
-  await page.waitForFunction(() => (window as unknown as W).__dev.state().scene === 'Play', null, { timeout: 5000 });
+  await titleReady();
+  await enterTo('main');
+  await enterPlay(); // «Продолжить»
+  expect((await page.evaluate(() => (window as unknown as W).__dev.state())).room).toBe('c_roof');
   expect(errors).toEqual([]);
 });
 

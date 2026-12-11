@@ -1,4 +1,5 @@
 node_modules/
+.cache/
 dist/
 test-results/
 playwright-report/
@@ -15,3 +16,4 @@ shots/tour/
 shots/act/
 music-preview/
 /editor/
+public/generated/

@@ -9,6 +9,7 @@ import { hash2, Rng } from '../engine/rng';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { drawText, textWidth } from './font';
 import { bakeScale, HD, snap } from './hd';
+import { graphics } from './graphics';
 import { drawGlow } from './light';
 
 /** Ширина слоя фона в логических пикселях (слой повторяется по X). */
@@ -20,7 +21,15 @@ type Ctx = CanvasRenderingContext2D;
  * Живая деталь фона. ox — сдвиг слоя по X (0..LW), y — верх слоя на экране; для деталей неба
  * (до первого слоя) ox = 0, y = 0. camX/camUp — камера, как у drawBackground.
  */
-export type FxDraw = (ctx: Ctx, t: number, ox: number, y: number, camX: number, camUp: number) => void;
+export type FxDraw = ((ctx: Ctx, t: number, ox: number, y: number, camX: number, camUp: number) => void) & {
+  /** Холсты, удерживаемые замыканием: для учёта памяти фона, без новых копий. */
+  textures?: readonly HTMLCanvasElement[];
+};
+
+export function withTextures(draw: FxDraw, ...textures: HTMLCanvasElement[]): FxDraw {
+  draw.textures = textures;
+  return draw;
+}
 
 /** Периодический по x шум: x01 ∈ [0,1), cells — число узлов решётки на период. */
 export function pfbm(x01: number, cells: number, seed: number, oct: number, ridged = 0): number {
@@ -197,6 +206,9 @@ export function meteors(o: { seed: number; period: number; yMax: number; color: 
 /** Зарница в облаках: двойная вспышка где-то над горизонтом раз в несколько секунд. */
 export function lightning(o: { seed: number; period: number; y: number; color: string; a: number }): FxDraw {
   return (ctx, t, _ox, _y, _camX, camUp) => {
+    const detail = graphics();
+    if (detail.weather === 0 || !detail.flashes) return;
+    const strength = detail.weather === 1 ? 0.5 : 1;
     const k = Math.floor(t / o.period);
     if (hash2(k, 1, o.seed) < 0.35) return;
     const start = hash2(k, 2, o.seed) * (o.period - 50);
@@ -206,9 +218,9 @@ export function lightning(o: { seed: number; period: number; y: number; color: s
     const x = 50 + hash2(k, 3, o.seed) * (VIEW_W - 100);
     const y = o.y + hash2(k, 4, o.seed) * 30 + camUp * 0.015;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = i * o.a;
+    ctx.globalAlpha = i * o.a * strength;
     drawGlow(ctx, o.color, x, y, 120);
-    ctx.globalAlpha = i * o.a * 0.7;
+    ctx.globalAlpha = i * o.a * 0.7 * strength;
     drawGlow(ctx, '#ffffff', x, y, 36);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -257,7 +269,7 @@ export function bakeAurora(seed: number, w = 960, h = 150): HTMLCanvasElement {
 /** Сияние в кадре: два занавеса плывут навстречу и «дышат» яркостью. */
 export function aurora(tex: HTMLCanvasElement, y: number, a: number): FxDraw {
   const h = tex.height / bakeScale();
-  return (ctx, t, _ox, _y, camX, camUp) => {
+  const draw: FxDraw = (ctx, t, _ox, _y, camX, camUp) => {
     const yy = y + camUp * 0.02;
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = a * (0.7 + 0.3 * Math.sin(t * 0.009));
@@ -267,6 +279,7 @@ export function aurora(tex: HTMLCanvasElement, y: number, a: number): FxDraw {
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   };
+  return withTextures(draw, tex);
 }
 
 /**
@@ -301,11 +314,12 @@ function bakeRaysNow(cx: number, cy: number, color: string, n: number, len: numb
 export function rays(bake: () => HTMLCanvasElement, a: number, speed = 0.008): FxDraw {
   let tex = bake();
   let epoch = FRAME.epoch;
-  return (ctx, t, _ox, _y, _camX, camUp) => {
+  const draw: FxDraw = (ctx, t, _ox, _y, _camX, camUp) => {
     if (epoch !== FRAME.epoch) {
       // кадр стал другого размера — лучи перепекаются вместе с небом
       epoch = FRAME.epoch;
       tex = bake();
+      draw.textures = [tex];
     }
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = a * (0.65 + 0.35 * Math.sin(t * speed));
@@ -314,6 +328,7 @@ export function rays(bake: () => HTMLCanvasElement, a: number, speed = 0.008): F
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   };
+  return withTextures(draw, tex);
 }
 
 /** Размыть холст (уменьшить и растянуть) — без ctx.filter. */
@@ -374,7 +389,7 @@ export interface Fall {
 export function falls(list: Fall[], tex: HTMLCanvasElement, speed: number, mist: string, a: number): FxDraw {
   const th = tex.height / bakeScale();
   const tw = tex.width / bakeScale();
-  return (ctx, t, ox, ly) => {
+  const draw: FxDraw = (ctx, t, ox, ly) => {
     for (const f of list) {
       const sx = lsx(f.x, ox, f.w + 30);
       if (sx < -f.w - 30) continue;
@@ -401,6 +416,7 @@ export function falls(list: Fall[], tex: HTMLCanvasElement, speed: number, mist:
       ctx.globalCompositeOperation = 'source-over';
     }
   };
+  return withTextures(draw, tex);
 }
 
 /** Блёстки на воде (лунная дорожка, река): короткие штрихи вспыхивают по очереди. */
@@ -446,7 +462,7 @@ export function bakeBeam(color: string): HTMLCanvasElement {
 
 /** Прожекторы над городом: качаются из стороны в сторону. */
 export function beams(list: { x: number; y: number; ph: number; sp: number }[], tex: HTMLCanvasElement, a: number): FxDraw {
-  return (ctx, t, ox, ly) => {
+  const draw: FxDraw = (ctx, t, ox, ly) => {
     ctx.globalCompositeOperation = 'lighter';
     const m = ctx.getTransform();
     for (const b of list) {
@@ -465,6 +481,7 @@ export function beams(list: { x: number; y: number; ph: number; sp: number }[], 
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   };
+  return withTextures(draw, tex);
 }
 
 export interface Lane {
@@ -666,7 +683,7 @@ export function bakeBoard(w: number, h: number, color: string, word: string, ico
 
 /** Голографическая реклама: кадры сменяются со сбоем развёртки, вокруг — цветной ореол. */
 export function boards(list: Board[]): FxDraw {
-  return (ctx, t, ox, ly) => {
+  const draw: FxDraw = (ctx, t, ox, ly) => {
     for (const b of list) {
       const sx = lsx(b.x, ox, b.w + 20);
       if (sx < -b.w - 20) continue;
@@ -686,6 +703,7 @@ export function boards(list: Board[]): FxDraw {
       ctx.globalCompositeOperation = 'source-over';
     }
   };
+  return withTextures(draw, ...list.flatMap((board) => board.frames));
 }
 
 /** Мигающие огоньки (мачты, бойницы, кристаллы): мягкий ореол с пульсом. */
@@ -743,7 +761,7 @@ export function bakePlume(color: string, seed: number): HTMLCanvasElement {
 
 /** Дым над огнями: столбы гнёт ветром, они медленно колышутся. */
 export function smoke(list: Float32Array, tex: HTMLCanvasElement, a: number): FxDraw {
-  return (ctx, t, ox, ly) => {
+  const draw: FxDraw = (ctx, t, ox, ly) => {
     const n = list.length / 3;
     const m = ctx.getTransform();
     for (let i = 0; i < n; i++) {
@@ -760,6 +778,7 @@ export function smoke(list: Float32Array, tex: HTMLCanvasElement, a: number): Fx
     ctx.setTransform(m);
     ctx.globalAlpha = 1;
   };
+  return withTextures(draw, tex);
 }
 
 /** Светящиеся споры и искры: медленно всплывают, мерцают. */
@@ -852,15 +871,16 @@ export function bakeRainVeil(color: string, seed: number): HTMLCanvasElement {
 }
 
 export function rainVeil(tex: HTMLCanvasElement, a: number, speed: number, zid = ''): FxDraw {
-  return (ctx, t, _ox, _y, camX) => {
-    // пелена — это полноэкранное наложение; на 1× (слабая машина) хватает дождя частицами
-    if (HD.s < 2) return;
+  const draw: FxDraw = (ctx, t, _ox, _y, camX) => {
+    const detail = graphics().weather;
+    if (detail === 0 || !graphics().rainVeil) return;
     const off = (t * speed) % 135;
     // в грозу пелена гуще
-    ctx.globalAlpha = Math.min(1, a * (1 + 1.4 * weatherAt(zid, t).k));
+    ctx.globalAlpha = Math.min(1, a * (1 + 1.4 * weatherAt(zid, t).k)) * (detail === 1 ? 0.5 : 1);
     for (let y = -135 + off; y < VIEW_H; y += 135) wrapImg(ctx, tex, camX * 0.3 + t * speed * 0.17, y, 240, 135);
     ctx.globalAlpha = 1;
   };
+  return withTextures(draw, tex);
 }
 
 // ───────────── погода-события ─────────────
@@ -931,16 +951,19 @@ export function weatherAt(zid: string, t: number): Wx {
 /** Молния в грозу: небо вспыхивает за силуэтами, ломаный разряд с ветвью бьёт за горизонт. */
 export function storm(zid: string, glow: string, bolt: string): FxDraw {
   return (ctx, t, _ox, _y, _camX, camUp) => {
+    const detail = graphics();
+    if (detail.weather === 0 || !detail.flashes) return;
+    const strength = detail.weather === 1 ? 0.5 : 1;
     const w = weatherAt(zid, t);
     if (w.flash <= 0) return;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = w.flash * 0.42;
+    ctx.globalAlpha = w.flash * 0.42 * strength;
     ctx.fillStyle = glow;
     // слои сдвинуты вниз на FRAME.oy: вспышка должна накрыть и небо над ними
     ctx.fillRect(0, -FRAME.oy, VIEW_W, VIEW_H);
     if (w.flash > 0.5) {
       const top = 14 + camUp * 0.015;
-      ctx.globalAlpha = Math.min(1, w.flash);
+      ctx.globalAlpha = Math.min(1, w.flash) * strength;
       drawGlow(ctx, glow, w.x, top + 10, 70);
       ctx.strokeStyle = bolt;
       ctx.lineWidth = 1.1;
@@ -977,9 +1000,11 @@ export function storm(zid: string, glow: string, bolt: string): FxDraw {
 /** Белая мгла в метель: прячет дальние хребты, ближние проступают. */
 export function whiteout(zid: string, color: string, a: number): FxDraw {
   return (ctx, t) => {
+    const detail = graphics().weather;
+    if (detail === 0) return;
     const k = weatherAt(zid, t).k;
     if (k < 0.02) return;
-    ctx.globalAlpha = a * k;
+    ctx.globalAlpha = a * k * (detail === 1 ? 0.5 : 1);
     ctx.fillStyle = color;
     ctx.fillRect(0, -FRAME.oy, VIEW_W, VIEW_H);
     ctx.globalAlpha = 1;

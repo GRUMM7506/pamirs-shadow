@@ -36,7 +36,7 @@ for (const z of ZONES) {
 }
 
 test('Новая игра+: ремикс врагов не ломает ни одну комнату', async ({ page }) => {
-  test.setTimeout(120_000);
+  // Как и проверки по зонам, полный обход использует общий таймаут Playwright.
   const errors: string[] = [];
   await boot(page, errors);
   const res = await page.evaluate(() => {

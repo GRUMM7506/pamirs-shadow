@@ -47,9 +47,7 @@ async function boot(page: Page, store: Record<string, unknown>, url = '/'): Prom
   // тот же путь с другим «#…» страницу не перезагружает — игра ловит ссылку на лету
   await page.goto(url);
   await page.waitForFunction(() => (window as unknown as W).__dev);
-  await page.waitForTimeout(400);
-  await press(page, 'Enter'); // «нажми любую кнопку»
-  await expect.poll(() => title(page, (t) => t.page)).not.toBe('press');
+  await dismissTitle(page);
 }
 /**
  * Подождать несколько тиков игры. Два нажатия одной клавиши в соседних тиках игра считает одним удержанием,
@@ -63,7 +61,15 @@ async function ticks(page: Page, n = 3): Promise<void> {
 }
 async function press(page: Page, key: string): Promise<void> {
   await ticks(page);
-  await page.keyboard.press(key);
+  await page.keyboard.down(key);
+  try { await ticks(page, 1); }
+  finally { await page.keyboard.up(key); }
+}
+/** Титул начинает принимать ввод только после первых тиков. */
+async function dismissTitle(page: Page): Promise<void> {
+  await expect.poll(() => title(page, (t) => t.page !== 'press' || t.t > 20)).toBe(true);
+  if ((await title(page, (t) => t.page)) === 'press') await press(page, 'Enter');
+  await expect.poll(() => title(page, (t) => t.page)).not.toBe('press');
 }
 /** Дойти стрелками до пункта и нажать его. */
 async function pick(page: Page, list: 'main' | 'transfer', name: string): Promise<void> {
@@ -125,8 +131,7 @@ test('ссылка: скопировали на одном устройстве 
   await other.waitForFunction(() => (window as unknown as W).__dev);
   // код из адреса убран сразу: обновление страницы не предложит перенос второй раз
   await expect.poll(() => other.evaluate(() => location.hash)).toBe('');
-  await other.waitForTimeout(400);
-  await press(other, 'Enter');
+  await dismissTitle(other);
   await expect.poll(() => title(other, (t) => t.transfer?.page ?? t.page)).toBe('accept');
   expect(await slot(other, 0)).toBeNull(); // до «Принять» ничего не меняется
   expect(await title(other, (t) => t.transfer!.acceptSel)).toBe(0);
@@ -238,6 +243,8 @@ test('телефон: перенос открывается пальцем, по
     await page.waitForTimeout(250);
   };
   await page.goto('/');
+  // PNG теперь загружаются асинхронно: load ещё не означает, что сцена уже создана.
+  await page.waitForFunction(() => (window as unknown as W).__dev);
   // титул принимает нажатие только после первых кадров (на медленной машине сборка музыки их задерживает)
   await expect.poll(() => title(page, (t) => t.t)).toBeGreaterThan(20);
   await tap(240, 60); // «нажми любую кнопку»

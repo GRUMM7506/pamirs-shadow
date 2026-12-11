@@ -372,11 +372,15 @@ export interface MobFrame extends Frame {
 const PAGE = 1024;
 
 /** Свои листы спрайтов врагов (общий атлас не трогаем: в него рисуют и герой, и мир). */
-class Sheet {
+export class Sheet {
   private pages: { c: HTMLCanvasElement; g: CanvasRenderingContext2D }[] = [];
   private sx = PAGE;
   private sy = 0;
   private shelf = 0;
+
+  get bytes(): number {
+    return this.pages.length * PAGE * PAGE * 4;
+  }
 
   private alloc(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D, number, number] {
     if (this.sx + w + 1 > PAGE) {
@@ -443,6 +447,14 @@ class Sheet {
 let sheet: Sheet | null = null;
 export function mobSheet(): Sheet {
   return (sheet ??= new Sheet());
+}
+
+/** Генератор пишет в пакет своей зоны. После выхода глобальная ссылка не удерживает его страницы. */
+export function withMobSheet<T>(target: Sheet, build: () => T): T {
+  const previous = sheet;
+  sheet = target;
+  try { return build(); }
+  finally { sheet = previous; }
 }
 
 /** Цвет #rrggbb темнее/светлее на k (−1..1). */

@@ -11,16 +11,21 @@ import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
 import { flushHalos } from '../gfx/mobfx';
 import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
+import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
+import { renderProfile } from '../gfx/render-profile';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
 import { bakeScale, HD, snap } from '../gfx/hd';
+import { graphics } from '../gfx/graphics';
 import { Ribbon } from '../gfx/cloth';
 import { placeProps } from './entities/props';
 import { GhostView, HeroView } from '../gfx/heroanim';
 import { drawSlash } from '../gfx/slash';
 import { Liquids } from '../gfx/water';
 import { drawFog, drawForeground, drawShafts, drawWeather, getAtmos, type Atmos } from '../gfx/atmos';
+import { measureRoomGeometry } from '../gfx/room-geometry';
+import { cancelAtmosPreparation, prepareAtmos } from '../gfx/atmos-prebaked';
 import { weatherAt } from '../gfx/bgfx';
 import { sound } from '../audio/sound';
 import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
@@ -55,24 +60,24 @@ import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from 
 /**
  * Запечённые слои последних комнат. Вернуться в соседнюю комнату — без новой запечки:
  * на слабом ноутбуке она стоит 40–70 мс и давала рывок на каждом переходе туда-обратно.
+ * Число комнат ограничивает их размер: несколько небольших комнат помещаются в тот же бюджет.
  * Ключ — комната, тайлы (разбитые стены меняют карту) и маска задника: запечка от них и только от них.
  */
-const BAKED: { key: string; layers: RoomLayers }[] = [];
-const BAKED_MAX = 3;
+const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers', RENDER_CACHE_BUDGET.rooms, { track: true });
 function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | null, seed: number, scenery: ScenePlan | null): RoomLayers {
   let h = 0x811c9dc5;
   for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
   if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
   const key = `${id}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}`;
-  const i = BAKED.findIndex((b) => b.key === key);
-  if (i >= 0) {
-    const hit = BAKED.splice(i, 1)[0]!;
-    BAKED.unshift(hit);
-    return hit.layers;
-  }
+  const hit = BAKED.get(key);
+  if (hit) return hit;
+  // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
+  // Снимаем лишние ссылки до запечки; this.layers может ещё держать текущую сцену.
+  const pixels = rgbaBytes(map.pw, map.ph) * (map.data.includes(T.FAKE) ? 3 : 2);
+  const distances = (map.pw + TILE * 2) * (map.ph + TILE * 2) * 4;
+  BAKED.prepare(pixels * 2 + distances);
   const layers = bakeRoom(map, zone, back, seed, scenery);
-  BAKED.unshift({ key, layers });
-  if (BAKED.length > BAKED_MAX) BAKED.length = BAKED_MAX;
+  BAKED.set(key, layers, canvasBytes(layers.back, layers.front, layers.fake));
   return layers;
 }
 
@@ -109,7 +114,7 @@ export class Play implements Scene, PlayerHost {
   map!: Tilemap;
   layers!: RoomLayers;
   private scenery: ScenePlan | null = null;
-  bg!: Background;
+  bg: Background | null = null;
   atmos!: Atmos;
   liquids!: Liquids;
   /** Есть ли у комнаты потолок/пол — для силуэтов переднего плана. */
@@ -236,6 +241,11 @@ export class Play implements Scene, PlayerHost {
     return out;
   }
   wind(): number {
+    // Под каменным свесом можно стоять у флюгера, пока на галерее гуляет ветер.
+    if (this.def.id === 'p_star_shutter' && this.player.cx >= 15 * TILE && this.player.cx < 21 * TILE && this.player.cy > 9 * TILE) return 0;
+    return this.ambientWind();
+  }
+  private ambientWind(): number {
     const w = this.def.wind ?? 0;
     if (w === 0) return 0;
     // порывы: от 0.5 до 1 силы; тяжёлые ботинки оставляют четверть
@@ -344,6 +354,10 @@ export class Play implements Scene, PlayerHost {
     if (this.rush && this.rush.arenas.length > 1) this.toastMsg(`Страж 1 из ${this.rush.arenas.length}`, '#ffd46b');
   }
 
+  leave(): void {
+    cancelAtmosPreparation();
+  }
+
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
     const def = getRoom(id);
     if (!def) throw new Error('Нет комнаты ' + id);
@@ -373,8 +387,10 @@ export class Play implements Scene, PlayerHost {
     }
     this.scenery = this.planScene(back);
     this.layers = bakeCached(def.id, this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery);
-    this.bg = getBackground(def.zone);
-    this.atmos = getAtmos(def.zone);
+    // В помещении дальний фон закрыт стенами; его запечка и удержание здесь не нужны.
+    this.bg = def.indoor ? null : getBackground(def.zone);
+    // Подготовка соседней зоны могла вытеснить запись из кеша, но активный слой ещё у сцены.
+    if (this.atmos?.zid !== def.zone || this.atmos.k !== bakeScale()) this.atmos = getAtmos(def.zone);
     this.liquids = new Liquids(this.map, this.zone.water);
     this.moteColor = mix(this.zone.accent, '#ffffff', 0.5);
     this.measureRoom();
@@ -458,6 +474,25 @@ export class Play implements Scene, PlayerHost {
     // и правда повержен, а не при входе на арену или повторе боя
     if (def.boss && !this.save.flags['boss:' + def.boss]) sound.music(null, true);
     else sound.music(def.boss ? this.zone.music : (def.music ?? this.zone.music));
+    this.prepareNextAtmos();
+  }
+
+  /** Только одна соседняя зона, только при входе/смене масштаба — без перебора мира в кадре. */
+  private prepareNextAtmos(): void {
+    let next: ZoneId | null = null;
+    let best = Infinity;
+    for (const door of roomInfos().get(this.def.id)?.doors ?? []) {
+      const room = getRoom(door.to);
+      if (!room || room.zone === this.def.zone) continue;
+      const x = door.side === 'l' ? 0 : door.side === 'r' ? this.map.pw : door.pos * this.map.pw;
+      const y = door.side === 'u' ? 0 : door.side === 'd' ? this.map.ph : door.pos * this.map.ph;
+      // При нескольких направлениях в первую очередь готовим ещё не посещённое.
+      const distance = Math.abs(this.player.cx - x) + Math.abs(this.player.cy - y);
+      const score = distance + (this.save.visited.includes(room.id) ? this.map.pw + this.map.ph : 0);
+      if (score < best) { best = score; next = room.zone; }
+    }
+    if (next) void prepareAtmos(next);
+    else cancelAtmosPreparation();
   }
 
   /**
@@ -470,25 +505,11 @@ export class Play implements Scene, PlayerHost {
     this.ents = this.ents.filter((e) => !(e instanceof Lever || e instanceof Npc || e instanceof Lamb || e instanceof ExitMark));
   }
 
-  /** Потолок и линия пола: нижняя поверхность в каждом столбце, берём самую частую. */
+  /** Туман опирается на видимую породу: закрытые тайные стены не выдают внутреннюю нишу. */
   private measureRoom(): void {
-    const m = this.map;
-    let top = 0;
-    const votes = new Map<number, number>();
-    for (let x = 0; x < m.w; x++) {
-      if (m.data[x] === T.SOLID) top++;
-      for (let y = m.h - 1; y > 0; y--) {
-        if (m.data[y * m.w + x] === T.SOLID && m.data[(y - 1) * m.w + x] !== T.SOLID) {
-          votes.set(y, (votes.get(y) ?? 0) + 1);
-          break;
-        }
-      }
-    }
-    this.hasCeil = top > m.w * 0.5;
-    let best = 0;
-    let bestN = 0;
-    for (const [y, n] of votes) if (n > bestN || (n === bestN && y > best)) [best, bestN] = [y, n];
-    this.floorY = bestN > m.w * 0.3 ? best * TILE : 0;
+    const geometry = measureRoomGeometry(this.map);
+    this.hasCeil = geometry.hasCeil;
+    this.floorY = geometry.floorY;
   }
 
   /** Финал допускает подтверждённое решение или старую развязку без нового поста. */
@@ -1127,6 +1148,7 @@ export class Play implements Scene, PlayerHost {
       for (let i = 0; i < back.length; i++) back[i] = this.room.map.data[i] === T.SOLID ? 0 : 1;
     }
     this.layers = bakeCached(this.def.id, this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17, this.scenery);
+    this.measureRoom();
   }
 
   // ───────────── Цикл ─────────────
@@ -1376,6 +1398,7 @@ export class Play implements Scene, PlayerHost {
    * Прокручиваем погоду вперёд на срок жизни самой долгой частицы — к первому кадру воздух полон.
    */
   private settleAir(): void {
+    if (graphics().weather === 0 && !this.def.wind) return;
     for (let i = 0; i < AIR_SETTLE; i++) {
       this.parts.update();
       this.weather();
@@ -1384,6 +1407,13 @@ export class Play implements Scene, PlayerHost {
 
   /** Погода и воздух. Всё на косметическом генераторе: на игру и реплеи не влияет. */
   private weather(): void {
+    const previous = this.parts.channel;
+    this.parts.channel = 1;
+    try { this.weatherParticles(); }
+    finally { this.parts.channel = previous; }
+  }
+
+  private weatherParticles(): void {
     const w = this.zone.weather;
     const cx = this.cam.x;
     const cy = this.cam.y;
@@ -1391,11 +1421,12 @@ export class Play implements Scene, PlayerHost {
     // пылинки в воздухе: медленно плывут и мерцают — пространство кажется глубже
     if (v.chance(0.05)) this.parts.spawn(cx + v.range(0, VIEW_W), cy + v.range(0, VIEW_H), v.range(-0.12, 0.12), v.range(-0.1, 0.05), 320, this.moteColor, 1, 0, PK.GLOW, 1);
     if (this.def.indoor && w !== 'embers') return;
-    const wind = this.wind();
+    const wind = this.ambientWind();
     if (wind !== 0) {
       // порыв видно глазами: белые штрихи несутся по ветру, в пик их больше и они быстрее
       const k = Math.abs(wind / (this.def.wind ?? 1));
-      if (v.chance(k * k * 0.55)) this.parts.spawn(cx + v.range(-10, VIEW_W + 10), cy + v.range(6, VIEW_H - 20), Math.sign(wind) * v.range(5, 8) * (0.6 + k * 0.6), v.range(-0.15, 0.15), v.range(9, 16), v.chance(0.5) ? '#ffffff' : '#cfe4ff', 1, 0, PK.STREAK, 1);
+      // Порыв влияет на прыжок: эта подсказка остаётся при отключённой декоративной погоде.
+      if (v.chance(k * k * 0.55)) this.parts.spawn(cx + v.range(-10, VIEW_W + 10), cy + v.range(6, VIEW_H - 20), Math.sign(wind) * v.range(5, 8) * (0.6 + k * 0.6), v.range(-0.15, 0.15), v.range(9, 16), v.chance(0.5) ? '#ffffff' : '#cfe4ff', 1, 0, PK.STREAK, 1, 2);
     }
     // гроза и метель накатывают волнами (чистая функция времени, как и на фоне)
     const storm = weatherAt(this.def.zone, this.time).k;
@@ -1517,12 +1548,15 @@ export class Play implements Scene, PlayerHost {
 
   // ───────────── Рендер ─────────────
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
+    renderProfile.begin(this.def.id, HD.s);
     const a = this.hitstop > 0 || this.modal || this.opening > 0 ? 1 : alpha;
     this.labels.length = 0;
-    if (this.bg.k !== bakeScale()) {
-      // сменилось качество картинки — гладкие слои перепекаются под новый масштаб
-      this.bg = getBackground(this.def.zone);
+    // Передний план есть и в помещении, где дальний фон не создаётся.
+    const k = bakeScale();
+    if (this.bg && this.bg.k !== k) this.bg = getBackground(this.def.zone);
+    if (this.atmos.k !== k) {
       this.atmos = getAtmos(this.def.zone);
+      this.prepareNextAtmos();
     }
     // камера дробная: целая часть идёт в координаты, остаток — общим сдвигом мира
     const fcx = snap(this.cam.rx(a));
@@ -1531,11 +1565,13 @@ export class Play implements Scene, PlayerHost {
     const camY = Math.floor(fcy);
     const roomWX = this.def.x * ROOM_PX_W;
     const camUp = this.map.ph - VIEW_H - fcy;
+    renderProfile.mark('background');
     if (this.def.indoor) {
       ctx.fillStyle = mix(this.zone.rock[0], '#000000', 0.3);
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    } else drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time, true);
+    } else if (this.bg) drawBackground(ctx, this.bg, fcx + roomWX, Math.max(0, camUp), this.time, true);
 
+    renderProfile.mark('world-back');
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
@@ -1547,16 +1583,17 @@ export class Play implements Scene, PlayerHost {
     // Сверху их ещё приглушит темнота зоны, поэтому сила заранее поднята на столько же.
     const dark = this.def.dark ?? this.zone.dark;
     const shaft = dark > 0.6 ? 0 : (this.def.indoor ? 0.5 : 0.9) / (1 - dark * 0.85);
-    if (!HD.lite) drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
+    drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     this.liquids.renderBack(ctx, camX, camY, this.time);
     // на арене стража дымка стелется за бойцами: поверх она выбеливала их контур, и удар читался хуже
     const fogBack = !!this.def.boss;
-    if (fogBack && !HD.lite) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
+    if (fogBack) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     // убитые и подобранные уходят из списка раз в полсекунды, а с экрана — сразу
     for (const e of this.ents) {
       if (e.z >= 0 || e.dead) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
+    renderProfile.mark('actors');
     this.renderGhost(ctx, camX, camY);
     this.renderCorpses(ctx, camX, camY);
     this.renderPlayer(ctx, camX, camY, a);
@@ -1564,19 +1601,23 @@ export class Play implements Scene, PlayerHost {
       if (e.z < 0 || e.dead) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
+    renderProfile.mark('liquids');
     this.liquids.render(ctx, camX, camY, this.time);
+    renderProfile.mark('world-front');
     blitLayer(ctx, this.layers.front, camX, camY);
-    if (!fogBack && !HD.lite) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     if (this.layers.fake) {
       ctx.globalAlpha = this.fakeAlpha;
       blitLayer(ctx, this.layers.fake, camX, camY);
       ctx.globalAlpha = 1;
     }
+    // Маскировка тайника получает тот же туман, что обычная стена: проём не выдаёт себя пятном.
+    if (!fogBack) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     if (beyond) this.renderBeyond(ctx, camX, camY, true);
     this.parts.render(ctx, camX, camY, false);
     ctx.restore();
 
     // свет
+    renderProfile.mark('lighting');
     const L = this.lightLayer;
     L.begin();
     const p = this.player;
@@ -1595,6 +1636,7 @@ export class Play implements Scene, PlayerHost {
     this.liquidLights();
     // виньетка и тон зоны вмешиваются в карту света: один проход умножения на экран вместо двух
     const graded = L.render(ctx, fcx, fcy, this.time, this.map, getPost().lightGrade(this.def.zone));
+    renderProfile.mark('emissive');
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     this.heroView.renderGlow(ctx, this, a);
@@ -1607,8 +1649,10 @@ export class Play implements Scene, PlayerHost {
     this.parts.render(ctx, camX, camY, true);
     this.renderCharge(ctx, camX, camY);
     // герой за силуэтами переднего плана: вокруг него они становятся полупрозрачными
-    if (!HD.lite) drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY);
+    renderProfile.mark('foreground-weather');
+    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY);
     drawWeather(ctx, this.atmos, camX + roomWX, this.time, !!this.def.indoor);
+    renderProfile.mark('combat-effects');
     (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);
     this.renderRings(ctx, camX, camY);
     this.renderImpacts(ctx, camX, camY);
@@ -1616,12 +1660,14 @@ export class Play implements Scene, PlayerHost {
     ctx.restore();
 
     // свечение огней и тон зоны (вместе с виньеткой)
+    renderProfile.mark('post');
     const glitch = this.game.settings.flashes && !this.modal?.hidesHud ? this.glitch : 0;
     // полосы сбоя снимаются с кадра здесь: следом кадр читает свечение, и второе чтение ничего не стоит
     if (glitch > 0) grabGlitch(ctx, glitch, this.time);
-    if (!HD.lite) getPost().bloom(ctx, this.def.zone);
+    getPost().bloom(ctx, this.def.zone);
     if (!graded) getPost().vignette(ctx, this.def.zone);
     if (glitch > 0 && glitch <= 0.75) drawGlitch(ctx, glitch, this.time);
+    renderProfile.mark('ui');
     if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
       ctx.translate(camX - fcx + FRAME.il, camY - fcy + FRAME.it);
@@ -1658,6 +1704,7 @@ export class Play implements Scene, PlayerHost {
         leaveFrame(ctx);
       }
     }
+    renderProfile.end();
   }
 
   /**

@@ -1,3 +1,9 @@
+import { PanjakentThreshold } from './entities/panjakent-threshold';
+import { LastCall } from './entities/last-call';
+import { HisorAfterwatch } from './entities/hisor-afterwatch';
+import { canSeeAfterwatch } from './afterwatch';
+import { HisorLedger } from './entities/hisor-ledger';
+import { ReturnVane, ReturnWindow } from './entities/pamir-return';
 /** Дополнительные сущности: стражи, NPC, фрески, торговец. */
 import type { EntDef } from '../world/room';
 import type { Entity } from './entity';
@@ -20,6 +26,8 @@ import { RafikRating } from './entities/rafik-rating';
 import { TugaiSurvey } from './entities/tugai-survey';
 import { MarketMeasure } from './entities/market-measure';
 import { SogdMemory } from './entities/sogd-memory';
+import { PamirWatchRoute } from './entities/pamir-watch-route';
+import { Observatory } from './entities/observatory';
 import { Anchor } from './entities/items';
 import { RescueAnchor, RescueShelter, RescueWinch } from './entities/pamir-relief';
 import { SealTrial, WatchRelief } from './entities/hisor-seal';
@@ -84,23 +92,38 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'marketMeasure':
       return def.part === 'zarrina' || def.part === 'left' || def.part === 'right' || def.part === 'pin' || def.part === 'beam'
         ? new MarketMeasure(def.x, def.y, def.part) : null;
+    case 'threshold': return new PanjakentThreshold(def.x, def.y, def.weight === true);
     case 'sogdRail': return new SogdRail(def.x, def.y);
     case 'sogdDaylight': return new SogdDaylight(def.x, def.y);
     case 'sogdMemory':
       if (def.panel === 'edict' || def.panel === 'cloth' || def.panel === 'names') return new SogdMemory(p, def.x, def.y, def.panel);
       return null;
     case 'reliefReturnAnchor': return p.save.flags.pamir_relief_done ? new Anchor(def.x, def.y) : null;
+    case 'returnVane': return new ReturnVane(def.x, def.y);
+    case 'returnWindow': return new ReturnWindow(def.x, def.y, def.hisor === true);
     case 'rescueAnchor': return new RescueAnchor(def.x, def.y);
     case 'rescueWinch': return new RescueWinch(def.x, def.y);
     case 'rescueShelter': return new RescueShelter(def.x, def.y);
+    case 'hisorLedger':
+      return def.part === 'duty' || def.part === 'receipt' || def.part === 'desk'
+        ? new HisorLedger(def.x, def.y, def.part) : null;
     case 'sealTrial': return new SealTrial(def.x, def.y);
     case 'watchRelief': return new WatchRelief(def.x, def.y);
+    case 'hisorAfterwatch':
+      return !p.rush && canSeeAfterwatch(p.save) ? new HisorAfterwatch(def.x, def.y, def.frame === true) : null;
     case 'finaleKeeper':
       return !p.rush && (priceEndingPending(p.save) || (!!p.save.flags['boss:shadow'] && isPriceEnding(p.save.ending))) ? new FinaleKeeper(def.x, def.y) : null;
+    case 'lastCall': return new LastCall(def.x, def.y, def.crank === true);
     case 'dispatchBoard':
       return def.part === 'start' || def.part === 'switch' || def.part === 'end' ? new DispatchBoard(def.x, def.y, def.part) : null;
     case 'dispatchPad': return new DispatchPad(def.x, def.y);
     case 'dispatchSprint': return new DispatchSprint(def.x, def.y);
+    case 'pamirWatchRoute':
+      return def.part === 'pin' || def.part === 'ledger' || def.part === 'handle'
+        ? new PamirWatchRoute(def.x, def.y, def.part) : null;
+    case 'observatory':
+      return def.part === 'shutter' || def.part === 'beacon' || def.part === 'marker'
+        ? new Observatory(def.x, def.y, def.part) : null;
     case 'fannTrail':
       return def.part === 'chalk' || def.part === 'rim' || def.part === 'mirror' || def.part === 'rope' || def.part === 'ledger'
         ? new FannTrail(def.x, def.y, def.part) : null;

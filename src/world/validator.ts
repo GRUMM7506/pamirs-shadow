@@ -1,3 +1,9 @@
+import { THRESHOLD } from './panjakent-threshold';
+import { LAST_CALL } from './last-call';
+import { HISOR_LEDGER as HL } from './hisor-ledger';
+import { PAMIR_RETURN as PR } from './pamir-return';
+import { WATCH_ROUTE as W } from './pamir-watch-route';
+import { OBSERVATORY as O } from './observatory';
 import { FANN_TRAIL as F } from './fann-trail';
 import { CLIFF, CLIFF_STEP_WIDTH } from './varzob-cliff';
 import { ROAD as D, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from './road-to-varzob';
@@ -325,7 +331,7 @@ function buildVRoom(def: RoomDef): VRoom {
       for (let i = 0; i < CLIFF_STEP_WIDTH; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CLIFF.braced);
     if (e.type === 'homeRaft')
       for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${HOME_RAFT_Y}`, 'flag:' + H.raised);
-    if (e.type === 'anchor' || e.type === 'rescueAnchor') anchors.push({ x: e.x, y: e.y });
+    if (e.type === 'anchor' || e.type === 'rescueAnchor' || e.type === 'returnVane') anchors.push({ x: e.x, y: e.y });
     if (e.type === 'reliefReturnAnchor') anchors.push({ x: e.x, y: e.y, requires: 'flag:pamir_relief_done' });
   }
   return { def, w: pr.map.w, h: pr.map.h, tiles: pr.map.data, ents: pr.ents, gates, extraSupport, anchors, breaks: pr.map.data.includes(T.BREAK) };
@@ -513,10 +519,26 @@ export function validateWorld(
       if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
+      if (e.type === 'pamirWatchRoute' && e.part === 'pin')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.clear, need: 'ab:pogo' });
+      if (e.type === 'pamirWatchRoute' && e.part === 'ledger')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.call, need: 'flag:' + W.clear });
+      if (e.type === 'pamirWatchRoute' && e.part === 'handle')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.ready, need: 'flag:' + W.call });
+      if (e.type === 'returnVane') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + PR.raised, need: ['ab:hook', 'flag:pamir_relief_done'] });
+      if (e.type === 'returnWindow' && !e.hisor) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + PR.sent, need: 'flag:' + PR.raised });
       if (e.type === 'rescueAnchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_rope_set', need: 'ab:hook' });
       if (e.type === 'rescueWinch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_relief_done', need: 'flag:pamir_rope_set' });
+      if (e.type === 'hisorLedger') {
+        if (e.part === 'duty' || e.part === 'receipt')
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HL[e.part] });
+        if (e.part === 'desk')
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HL.done, need: ['flag:' + HL.duty, 'flag:' + HL.receipt, 'flag:hisor_watch_kept'] });
+      }
       if (e.type === 'sealTrial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_trace_read', need: 'ab:light' });
       if (e.type === 'watchRelief') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_watch_kept', need: 'flag:hisor_trace_read' });
+      if (e.type === 'threshold') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + (e.weight ? THRESHOLD.lifted : THRESHOLD.witnessed), need: 'flag:' + (e.weight ? 'boss:nahang' : THRESHOLD.lifted) });
+      if (e.type === 'lastCall') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + (e.crank ? LAST_CALL.open : LAST_CALL.met), need: 'flag:' + (e.crank ? 'c_dispatch_done' : LAST_CALL.open) });
       if (e.type === 'dispatchPad') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_dash', need: 'ab:dash' });
       if (e.type === 'dispatchSprint') keyItems.push({ room: ri, x: e.x + 12, y: e.y, key: 'flag:c_dispatch_signal', need: 'flag:c_dispatch_dash' });
       if (e.type === 'dispatchBoard' && e.part === 'switch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_called', need: 'flag:c_dispatch_signal' });
@@ -542,6 +564,12 @@ export function validateWorld(
       }
       if (r.def.id === 'k_bats' && e.type === 'npc' && e.id === 'spelunker')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.quest, need: 'ab:light' });
+      if (r.def.id === 'p_star' && e.type === 'npc' && e.id === 'astronom')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.quest, need: ['ab:hook', 'ab:light'] });
+      if (e.type === 'observatory' && e.part === 'shutter')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.shutter, need: 'flag:' + O.quest });
+      if (e.type === 'observatory' && e.part === 'beacon')
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.beacon, need: ['ab:light', 'flag:' + O.shutter] });
       if (e.type === 'fannTrail') {
         if (e.part === 'chalk' || e.part === 'rim')
           keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F[e.part], need: ['ab:light', 'flag:' + F.quest] });

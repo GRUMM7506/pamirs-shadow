@@ -1,13 +1,17 @@
 {
   "name": "pamirs-shadow",
-  "version": "3.13.0",
+  "version": "3.13.1",
   "description": "«Тень Памира» — 2D-метроидвания, где вся графика, музыка и звуки генерируются кодом",
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "vite build && vite preview --host",
+    "start": "npm run build && vite preview --host",
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run bake && vite build",
+    "bake": "node --import tsx tools/bake-assets.ts",
+    "check:baked": "node --import tsx tools/check-baked.ts",
+    "check:atmos": "node --import tsx tools/check-atmos-baked.ts",
+    "check:graphics": "node --import tsx tools/check-graphics-effects.ts",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -17,9 +21,11 @@
     "e2e": "playwright test",
     "shots": "tsx tools/shots.ts",
     "bench": "tsx tools/bench.ts",
+    "bench:render": "node --import tsx tools/render-bench.ts",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e",
     "bot": "tsx tools/bot.ts",
-    "music": "tsx tools/musiccheck.ts"
+    "music": "tsx tools/musiccheck.ts",
+    "bench:transition": "node --import tsx tools/render-transition-bench.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

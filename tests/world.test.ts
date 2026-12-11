@@ -57,6 +57,12 @@ describe('Мир', () => {
     expect(echo).toBeGreaterThan(double);
     expect(at('flag:boss:dark')).toBeGreaterThan(echo);
   });
+  it('путь от Наҳанга к чароғу проходит через двор и помощь смотрителю', () => {
+    const route = ['flag:boss:nahang', 'flag:r_threshold_lifted', 'flag:r_threshold_witnessed', 'ab:light'];
+    const order = route.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
+    expect(order[0]).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
+  });
   it('страховка и подъём дозорного предшествуют выходу на Пик', () => {
     const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
     const hook = at('ab:hook');
@@ -65,7 +71,11 @@ describe('Мир', () => {
     expect(hook).toBeGreaterThanOrEqual(0);
     expect(rope).toBeGreaterThan(hook);
     expect(rescue).toBeGreaterThan(rope);
-    expect(at('flag:boss:leopard')).toBeGreaterThan(rescue);
+    const raised = at('flag:p_return_vane_raised');
+    const report = at('flag:p_return_report_sent');
+    expect(raised).toBeGreaterThan(rescue);
+    expect(report).toBeGreaterThan(raised);
+    expect(at('flag:boss:leopard')).toBeGreaterThan(report);
   });
   it('пробный затвор и смена Сафара предшествуют финальному бою', () => {
     const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
@@ -75,13 +85,29 @@ describe('Мир', () => {
     expect(light).toBeGreaterThanOrEqual(0);
     expect(trial).toBeGreaterThan(light);
     expect(watch).toBeGreaterThan(trial);
-    expect(at('flag:boss:shadow')).toBeGreaterThan(watch);
+    const order = at('flag:h_ledger_order_read');
+    const receipt = at('flag:h_ledger_receipt_read');
+    const witness = at('flag:h_ledger_witnessed');
+    expect(witness).toBeGreaterThan(Math.max(watch, order, receipt));
+    expect(at('flag:boss:shadow')).toBeGreaterThan(witness);
   });
   it('вызов с Площади — обязательный участок от обучения рывку до Змея', () => {
     const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const route = ['ab:dash', 'flag:c_dispatch_dash', 'flag:c_dispatch_signal', 'flag:c_dispatch_called', 'flag:c_dispatch_done', 'flag:boss:serpent'];
+    const route = ['ab:dash', 'flag:c_dispatch_dash', 'flag:c_dispatch_signal', 'flag:c_dispatch_called', 'flag:c_dispatch_done', 'flag:c_caller_shutter', 'flag:c_caller_met', 'flag:boss:serpent'];
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
+  });
+  it('Ледяной желоб и пост дежурных предшествуют получению нити света', () => {
+    const keys = ['ab:pogo', 'flag:p_watch_route_clear', 'flag:p_watch_route_call', 'flag:p_watch_route_ready', 'ab:hook'];
+    const order = keys.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
+    expect(order[0]).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
+  });
+  it('обсерватория: нить света предшествует ставне и сигнальному огню', () => {
+    const keys = ['ab:hook', 'flag:q:observatory', 'flag:p_observatory_shutter', 'flag:p_observatory_beacon'];
+    const order = keys.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
+    expect(order[0]).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
   });
   it('Фанский обход открывается после чароға через обе метки', () => {
     const route = ['ab:light', 'flag:q:fann_trail', 'flag:k_trail_chalk', 'flag:k_trail_rim', 'flag:k_trail_aligned', 'flag:k_trail_rope'];
@@ -160,7 +186,7 @@ describe('Мир', () => {
     s.visited.push('v_river');
     expect(whereNext(s).room).toBe('v_gorge');
   });
-  it('навигация Варзоба ведёт к заслонке, устоям и мерке, старой дорогой можно идти сразу', () => {
+  it('навигация Варзоба ведёт к заслонке, устоям и рейке уровня воды, старой дорогой можно идти сразу', () => {
     const s = newSave();
     s.abilities.push('dash', 'pogo');
     s.flags['boss:serpent'] = 1;
@@ -168,7 +194,7 @@ describe('Мир', () => {
     s.flags.v_river_sluice = 1;
     expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('скобе') });
     s.flags.v_cliff_braced = 1;
-    expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('мерку') });
+    expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('рейке') });
     delete s.flags.v_cliff_braced;
     s.flags.v_river_crossing = 1;
     expect(whereNext(s).room).toBe('v_wall');

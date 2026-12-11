@@ -37,8 +37,8 @@ function talk(s: SaveData, npc: string): string | null {
 const quest = (id: string) => questById(id)!;
 
 describe('поручения', () => {
-  it('девятнадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
-    expect(QUESTS.length).toBe(19);
+  it('двадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
+    expect(QUESTS.length).toBe(20);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     const s = newSave();
     for (const q of QUESTS) {
@@ -46,7 +46,7 @@ describe('поручения', () => {
       expect(questState(s, q), q.id).toBe('unknown');
       expect(q.hint(s).length, q.id).toBeGreaterThan(10);
     }
-    expect(questsDone(s)).toEqual([0, 19]);
+    expect(questsDone(s)).toEqual([0, 20]);
   });
 
   it('реплики: говорят только знакомые лица, id не повторяются, все буквы есть в шрифте', () => {
@@ -75,6 +75,23 @@ describe('поручения', () => {
     for (const d of Object.values(NPCS)) for (const t of d.talks) expect(ids.has(t.id), t.id).toBe(false);
   });
 
+  it('Огонь для тех, кто внизу: нужен чароғ и нить света, награда выдаётся один раз', () => {
+    const s = newSave();
+    const q = quest('observatory');
+    s.abilities.push('light');
+    expect(talk(s, 'astronom')).toBeNull();
+    s.abilities.push('hook');
+    expect(talk(s, 'astronom')).toBe('q_observatory_start');
+    expect(q.progress?.(s)).toEqual([0, 2]);
+    expect(talk(s, 'astronom')).toBeNull();
+    s.flags.p_observatory_shutter = 1;
+    expect(q.hint(s)).toContain('линзе');
+    s.flags.p_observatory_beacon = 1;
+    expect(q.progress?.(s)).toEqual([2, 2]);
+    expect(talk(s, 'astronom')).toBe('q_observatory_done');
+    expect(questState(s, q)).toBe('done');
+    expect(talk(s, 'astronom')).toBeNull();
+  });
   it('Две насечки: только с чароғом, завершение доступно и после переезда Вадима', () => {
     const s = newSave();
     const q = quest('fann_trail');
@@ -308,9 +325,9 @@ describe('поручения', () => {
     expect(sec).toBeDefined();
     const edge = allRooms().find((r) => r.id === sec!.room)!;
     expect(edge.id).toBe('p_wind');
-    // Севернее верхней тропы могут быть служебные карнизы, к тайнику они не относятся.
-    const trail = allRooms().filter((r) => r.zone === 'pamir' && r.y <= edge.y && edge.y < r.y + r.h);
-    expect(edge.x + edge.w - 1).toBe(Math.max(...trail.map((r) => r.x + r.w - 1)));
+    // Служебные комнаты идут на восток по нижней тропе, но не с уступа тайника.
+    expect(edge.rows.slice(4, 9).every((row) => row.endsWith('#'))).toBe(true);
+    expect(edge.rows[14]?.endsWith('.')).toBe(true);
     const s = newSave();
     s.flags['talk:z1'] = 1;
     expect(talk(s, 'bolo')).toBe('q_edge');

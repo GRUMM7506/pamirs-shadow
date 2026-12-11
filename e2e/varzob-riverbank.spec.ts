@@ -107,7 +107,8 @@ test('Варзоб перед Девом: заслонка, два отскок�
     step('', 40);
     at(305);
     jumpTo(372, 208);
-    step('up');
+    // Standing beside the dry rack confirms it without asking for another button.
+    go('', () => !!p.save.flags.v_river_crossing, 'автоматическая проверка уровня');
     const gauge = p.toast?.text;
     const crossing = p.save.flags.v_river_crossing;
     const safeCliff = p.hp === hp;
