@@ -57,6 +57,12 @@ describe('Мир', () => {
     expect(echo).toBeGreaterThan(double);
     expect(at('flag:boss:dark')).toBeGreaterThan(echo);
   });
+  it('путь от Наҳанга к чароғу проходит через двор и помощь смотрителю', () => {
+    const route = ['flag:boss:nahang', 'flag:r_threshold_lifted', 'flag:r_threshold_witnessed', 'ab:light'];
+    const order = route.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
+    expect(order[0]).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
+  });
   it('страховка и подъём дозорного предшествуют выходу на Пик', () => {
     const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
     const hook = at('ab:hook');

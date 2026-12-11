@@ -1,3 +1,4 @@
+import { PanjakentThreshold } from './entities/panjakent-threshold';
 import { LastCall } from './entities/last-call';
 import { HisorAfterwatch } from './entities/hisor-afterwatch';
 import { canSeeAfterwatch } from './afterwatch';
@@ -91,6 +92,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'marketMeasure':
       return def.part === 'zarrina' || def.part === 'left' || def.part === 'right' || def.part === 'pin' || def.part === 'beam'
         ? new MarketMeasure(def.x, def.y, def.part) : null;
+    case 'threshold': return new PanjakentThreshold(def.x, def.y, def.weight === true);
     case 'sogdRail': return new SogdRail(def.x, def.y);
     case 'sogdDaylight': return new SogdDaylight(def.x, def.y);
     case 'sogdMemory':
