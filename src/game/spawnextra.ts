@@ -1,3 +1,4 @@
+import { LastCall } from './entities/last-call';
 import { HisorAfterwatch } from './entities/hisor-afterwatch';
 import { canSeeAfterwatch } from './afterwatch';
 import { HisorLedger } from './entities/hisor-ledger';
@@ -110,6 +111,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return !p.rush && canSeeAfterwatch(p.save) ? new HisorAfterwatch(def.x, def.y, def.frame === true) : null;
     case 'finaleKeeper':
       return !p.rush && (priceEndingPending(p.save) || (!!p.save.flags['boss:shadow'] && isPriceEnding(p.save.ending))) ? new FinaleKeeper(def.x, def.y) : null;
+    case 'lastCall': return new LastCall(def.x, def.y, def.crank === true);
     case 'dispatchBoard':
       return def.part === 'start' || def.part === 'switch' || def.part === 'end' ? new DispatchBoard(def.x, def.y, def.part) : null;
     case 'dispatchPad': return new DispatchPad(def.x, def.y);

@@ -167,7 +167,7 @@ export class DispatchBoard extends Entity {
     ], (scene) => {
       const flags = scene.save.flags;
       if (flags[START]) flags[LAP] = Math.max(0, scene.save.time - (flags[START]! - 1));
-      latch(scene, DONE, 'Вызов принят. Открыты спуск во двор и проход на Площадь вывесок.');
+      latch(scene, DONE, 'Вызов принят. Будка мастера справа, за Коммутатором.');
     });
   }
 

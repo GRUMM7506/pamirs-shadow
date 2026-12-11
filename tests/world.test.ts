@@ -87,7 +87,7 @@ describe('Мир', () => {
   });
   it('вызов с Площади — обязательный участок от обучения рывку до Змея', () => {
     const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const route = ['ab:dash', 'flag:c_dispatch_dash', 'flag:c_dispatch_signal', 'flag:c_dispatch_called', 'flag:c_dispatch_done', 'flag:boss:serpent'];
+    const route = ['ab:dash', 'flag:c_dispatch_dash', 'flag:c_dispatch_signal', 'flag:c_dispatch_called', 'flag:c_dispatch_done', 'flag:c_caller_shutter', 'flag:c_caller_met', 'flag:boss:serpent'];
     expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
     for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
   });

@@ -1,3 +1,4 @@
+import { LAST_CALL } from './last-call';
 import { HISOR_LEDGER as HL } from './hisor-ledger';
 import { PAMIR_RETURN as PR } from './pamir-return';
 import { WATCH_ROUTE as W } from './pamir-watch-route';
@@ -535,6 +536,7 @@ export function validateWorld(
       }
       if (e.type === 'sealTrial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_trace_read', need: 'ab:light' });
       if (e.type === 'watchRelief') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_watch_kept', need: 'flag:hisor_trace_read' });
+      if (e.type === 'lastCall') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + (e.crank ? LAST_CALL.open : LAST_CALL.met), need: 'flag:' + (e.crank ? 'c_dispatch_done' : LAST_CALL.open) });
       if (e.type === 'dispatchPad') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_dash', need: 'ab:dash' });
       if (e.type === 'dispatchSprint') keyItems.push({ room: ri, x: e.x + 12, y: e.y, key: 'flag:c_dispatch_signal', need: 'flag:c_dispatch_dash' });
       if (e.type === 'dispatchBoard' && e.part === 'switch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_called', need: 'flag:c_dispatch_signal' });

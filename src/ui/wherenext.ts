@@ -69,6 +69,8 @@ export function whereNext(s: SaveData): NextGoal {
       return { zone: st.zone, room: st.room, text: 'Здесь ждёт святилище и новый дар. На карте цель мерцает золотом.' };
     }
     if (st.boss && s.flags['boss:' + st.boss]) continue;
+    if (st.boss === 'serpent' && s.flags.c_dispatch_done && !s.flags.c_caller_met && !s.visited.includes('c_boss'))
+      return { zone: 'city', room: 'c_last_call', text: 'От Окна диспетчерской иди вправо через Коммутатор. Мастер ещё в будке.' };
     if (st.boss === 'leopard' && s.flags.pamir_relief_done && !s.flags[R.sent] &&
         !s.bosses.includes('leopard') && !PAMIR_RETURN_LEGACY.some((id) => s.visited.includes(id)))
       return { zone: 'pamir', room: 'p_return_vane', text: s.flags[R.raised]
