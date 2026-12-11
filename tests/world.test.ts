@@ -186,7 +186,7 @@ describe('Мир', () => {
     s.visited.push('v_river');
     expect(whereNext(s).room).toBe('v_gorge');
   });
-  it('навигация Варзоба ведёт к заслонке, устоям и мерке, старой дорогой можно идти сразу', () => {
+  it('навигация Варзоба ведёт к заслонке, устоям и рейке уровня воды, старой дорогой можно идти сразу', () => {
     const s = newSave();
     s.abilities.push('dash', 'pogo');
     s.flags['boss:serpent'] = 1;
@@ -194,7 +194,7 @@ describe('Мир', () => {
     s.flags.v_river_sluice = 1;
     expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('скобе') });
     s.flags.v_cliff_braced = 1;
-    expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('мерку') });
+    expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('рейке') });
     delete s.flags.v_cliff_braced;
     s.flags.v_river_crossing = 1;
     expect(whereNext(s).room).toBe('v_wall');

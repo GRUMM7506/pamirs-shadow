@@ -57,7 +57,7 @@ export class CliffBrace extends Entity {
       p.save.flags[C.braced] = 1;
       p.autosave();
       sound.sfx('lever');
-      p.toastMsg('Скоба защёлкнулась. Настил больше не бьётся о камень. Проверь мерку справа.', '#a9dfba');
+      p.toastMsg('Скоба защёлкнулась. Настил больше не бьётся о камень. Поднимись на правый уступ к рейке уровня воды.', '#a9dfba');
     } else {
       p.toastMsg('Без натяжения скоба не держит. Начни с левого устоя.', '#e3d0a6');
     }
@@ -82,12 +82,18 @@ export class CliffBrace extends Entity {
         ctx.stroke();
       }
     }
-    ctx.fillStyle = '#49383e';
-    ctx.fillRect(x - 2, y + 3, this.w + 4, 9);
-    ctx.fillStyle = '#8d6f62';
-    ctx.fillRect(x + 3, y + 1, this.w - 6, 7);
+    ctx.fillStyle = '#35343f';
+    ctx.fillRect(x - 2, y + 7, this.w + 4, 6);
+    ctx.fillStyle = '#68584f';
+    ctx.fillRect(x + 1, y + 2, this.w - 2, 9);
+    ctx.fillStyle = '#ac8c68';
+    ctx.fillRect(x + 3, y + 1, this.w - 6, 2);
+    ctx.fillStyle = '#453d42';
+    ctx.fillRect(x + 7, y + 4, this.w - 14, 5);
     ctx.fillStyle = lit;
-    for (let i = 4; i < this.w - 2; i += 5) ctx.fillRect(x + i, y + 3, 2, 2);
+    for (const dx of [3, this.w - 5]) ctx.fillRect(x + dx, y + 5, 2, 2);
+    ctx.fillStyle = '#856e61';
+    ctx.fillRect(x + 9, y + 4, this.w - 18, 1);
     if (!locked) {
       drawText(ctx, this.part === 'anchor' ? '1' : '2', x + this.w / 2, y - 13, { align: 'center', color: lit, shadow: null });
       if (this.part === 'catch' && t > 0) {
@@ -127,8 +133,18 @@ export class CliffStep extends Entity {
       return;
     }
     ctx.fillRect(x, y, this.w, this.h);
-    ctx.fillStyle = '#be956c';
-    ctx.fillRect(x, y, this.w, 2);
-    for (let i = 4; i < this.w - 2; i += 8) ctx.fillRect(x + i, y + 4, 3, 2);
+    ctx.fillStyle = '#896347';
+    ctx.fillRect(x, y + 1, this.w, 3);
+    ctx.fillStyle = '#b28c5d';
+    ctx.fillRect(x, y, this.w, 1);
+    for (let i = 4; i < this.w - 2; i += 8) {
+      ctx.fillStyle = '#4c3b41';
+      ctx.fillRect(x + i, y + 1, 1, 6);
+      ctx.fillStyle = '#d4a872';
+      ctx.fillRect(x + i + 2, y + 2, 2, 1);
+    }
+    ctx.fillStyle = '#70544c';
+    ctx.fillRect(x + 5, y + 8, 3, 8);
+    ctx.fillRect(x + this.w - 8, y + 8, 3, 8);
   }
 }

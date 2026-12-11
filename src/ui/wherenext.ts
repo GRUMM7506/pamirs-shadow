@@ -58,7 +58,7 @@ export function whereNext(s: SaveData): NextGoal {
       if (st.ability === 'wall' && !s.abilities.includes('wall') && !s.flags['boss:dev'] && !s.flags[CLIFF.crossing]) {
         if (!s.flags[CLIFF.sluice]) return { zone: 'varzob', room: 'v_gorge', text: 'Отведи воду ударом сверху по заслонке в Камнепаде.' };
         if (!s.flags[CLIFF.braced]) return { zone: 'varzob', room: 'v_cliff', text: 'На Обрыве ударь сверху сначала по левому устою, затем по бегущей скобе.' };
-        return { zone: 'varzob', room: 'v_cliff', text: 'Настил закреплён. Проверь мерку на правом уступе Обрыва.' };
+        return { zone: 'varzob', room: 'v_cliff', text: 'Настил закреплён. Поднимись на правый уступ Обрыва к рейке уровня воды.' };
       }
       if (st.ability === 'hook' && !s.abilities.includes('hook') && !s.flags[W.ready] && !s.flags['boss:leopard']
           && !s.bosses.includes('leopard') && !WATCH_ROUTE_LEGACY.some((id) => s.visited.includes(id))) {

@@ -32,7 +32,7 @@ export class RiverBrake extends Entity {
       p.toastMsg('Камень держит заслонку. Нужен удар сверху: {down} + {attack}.', '#e3d0a6');
       return false;
     }
-    if (!p.save.flags[C.sluice]) set(p, C.sluice, 'Заслонка села. Вода пошла мимо нижнего настила. Проверь мерку на Обрыве.');
+    if (!p.save.flags[C.sluice]) set(p, C.sluice, 'Заслонка села. Вода пошла мимо нижнего настила. На Обрыве закрепи настил и подойди к рейке уровня воды.');
     return true;
   }
 
@@ -60,21 +60,31 @@ export class RiverSignal extends Entity {
   }
 
   override update(p: Play): void {
-    if (p.modal || !this.near(p) || !p.input.pressed('up')) return;
-    p.input.consume();
+    if (p.modal || !this.near(p)) return;
     const f = p.save.flags;
     if (this.part === 'gauge') {
+      // The rack is an indicator, not a hidden switch. Walk up to it on the shelf.
+      const dry = !!f[C.sluice] || !!f[C.crossing] || !!f['boss:dev'];
+      const ready = dry && !!f[C.braced];
+      if (ready && !f[C.crossing] && !f['boss:dev'] && p.player.onGround) {
+        set(p, C.crossing, 'Вода ниже красной черты, настил держится. Прыгай по настилам наверх, к мосту Дева.');
+        return;
+      }
+      if (!p.input.pressed('up')) return;
+      p.input.consume();
       if (f['boss:dev'] || f[C.crossing]) {
-        p.toastMsg('Нижняя метка сухая. Верёвку через мост не снимай.', '#e3d0a6');
-      } else if (!f[C.sluice]) {
-        p.toastMsg('Вода закрывает нижнюю метку. Вернись к заслонке в Камнепаде.', '#e3d0a6');
-      } else if (!f[C.braced]) {
-        p.toastMsg('Нижняя метка видна, но настил не закреплён. Начни с левого устоя и догони скобу.', '#e3d0a6');
+        p.toastMsg('Вода ниже красной черты, настил держится. К мосту — по настилам наверх.', '#e3d0a6');
+      } else if (!dry) {
+        p.toastMsg('Вода закрывает красную черту. Вернись к заслонке в Камнепаде.', '#e3d0a6');
+      } else if (!ready) {
+        p.toastMsg('Вода ушла, но настил не закреплён. Ударь сверху по левому устою, затем по правой скобе.', '#e3d0a6');
       } else {
-        set(p, C.crossing, 'Мерка сухая, настил держится. Ҳамид идёт отводить людей от моста. К Деву — один.');
+        p.toastMsg('Приземлись на уступ рядом с рейкой. Отсюда видно, ниже ли вода красной черты.', '#e3d0a6');
       }
       return;
     }
+    if (!p.input.pressed('up')) return;
+    p.input.consume();
     if (!p.has('wall')) {
       p.toastMsg('Сюда ведут цепкие руки. Святилище за мостом.', '#e3d0a6');
       return;
@@ -89,18 +99,40 @@ export class RiverSignal extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     if (this.part === 'gauge') {
-      ctx.fillStyle = '#4d3a3d';
-      ctx.fillRect(x - 23, y - 27, 63, 44);
-      ctx.fillStyle = '#c8a487';
-      ctx.fillRect(x - 16, y - 24, 40, 34);
-      for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = '#624e51';
-        ctx.fillRect(x - 13, y - 22 + 7 * i, 13 + (i % 2) * 7, 1);
+      const dry = !!f[C.sluice] || !!f[C.crossing] || !!f['boss:dev'];
+      const pass = !!f[C.crossing] || !!f['boss:dev'];
+      const timber = '#594340';
+      // A narrow measuring rack, not a billboard. Wood, iron and water have separate silhouettes.
+      ctx.fillStyle = '#272936';
+      ctx.fillRect(x - 11, y - 37, 38, 53);
+      ctx.fillStyle = timber;
+      ctx.fillRect(x - 11, y - 37, 5, 53);
+      ctx.fillRect(x + 22, y - 37, 5, 53);
+      ctx.fillStyle = '#997459';
+      ctx.fillRect(x - 9, y - 36, 1, 50);
+      ctx.fillRect(x + 23, y - 36, 1, 50);
+      ctx.fillStyle = '#8a8270';
+      ctx.fillRect(x - 4, y - 34, 24, 45);
+      ctx.fillStyle = '#ab9676';
+      ctx.fillRect(x - 2, y - 33, 21, 43);
+      ctx.fillStyle = '#413f45';
+      for (let i = 0; i < 6; i++) ctx.fillRect(x, y - 27 + 6 * i, i % 2 === 0 ? 11 : 6, 1);
+      const level = dry ? y + 5 : y - 20;
+      ctx.fillStyle = '#557f8c';
+      ctx.fillRect(x + 14, level, 5, y + 10 - level);
+      ctx.fillStyle = '#9ac8cc';
+      ctx.fillRect(x + 14, level, 5, 1);
+      ctx.fillStyle = '#b95c49';
+      ctx.fillRect(x - 2, y - 11, 21, 2);
+      ctx.fillStyle = '#3e343a';
+      for (const dx of [-9, 24]) for (const dy of [-34, 9]) ctx.fillRect(x + dx, y + dy, 2, 2);
+      if (f[C.sluice] || pass) {
+        ctx.fillStyle = pass ? '#94cfbb' : '#d0a175';
+        ctx.fillRect(x + 31, y - 30, 4, 8);
       }
-      ctx.fillStyle = '#67aebf';
-      const h = f[C.sluice] || f['boss:dev'] || f[C.crossing] ? 6 : 23;
-      ctx.fillRect(x - 2, y + 9 - h, 24, h);
-      drawText(ctx, f[C.crossing] || f['boss:dev'] ? 'МОЖНО' : 'МЕРКА', x + 8, y - 41, { align: 'center', color: '#e9c6a4', shadow: null });
+      drawText(ctx, pass ? 'К МОСТУ ↑' : 'УРОВЕНЬ ВОДЫ', x + 8, y - 51, {
+        align: 'center', color: pass ? '#b5e6c9' : '#efd5b1',
+      });
     } else {
       ctx.fillStyle = '#503640';
       ctx.fillRect(x + 2, y - 35, 13, 50);
@@ -116,7 +148,7 @@ export class RiverSignal extends Entity {
         ctx.fillRect(x - 20, y - 20, 14, 1);
       }
     }
-    if (this.near(p)) prompt(p, x + 8, y - 54, this.part === 'gauge' ? 'Проверить мерку' : 'Зажечь верхний фонарь');
+    if (this.near(p) && this.part === 'beacon') prompt(p, x + 8, y - 54, 'Зажечь верхний фонарь');
   }
 
   override lights(p: Play): void {
