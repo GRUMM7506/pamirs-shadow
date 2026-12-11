@@ -36,6 +36,7 @@ function serviceWorker(): Plugin {
       const list = JSON.stringify([...files]);
       const code = `/* Тень Памира — офлайн-кэш, версия ${version} */
 const CACHE = 'pamir-${version}';
+const BUILD_CACHE = /^pamir-[0-9a-f]{10}$/;
 const FILES = ${list};
 // Новая версия скачивается и ждёт: включает её кнопка «Обновить игру» (сообщение 'skip').
 // Исключение — смена самой первой сборки, где кнопки ещё не было (нет метки MARK): там включаемся сразу.
@@ -54,27 +55,26 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.open(MARK)
       .then(() => caches.keys())
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== MARK).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && BUILD_CACHE.test(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  if (url.origin !== location.origin) return;
-  e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(
-      (hit) =>
-        hit ||
-        fetch(e.request).then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(e.request, copy));
-          }
-          return res;
-        }).catch(() => caches.match('./index.html')),
-    ),
-  );
+  // Cache Storage общий для всего origin, а не только для области этого worker.
+  if (!url.href.startsWith(self.registration.scope)) return;
+  e.respondWith(caches.open(CACHE).then(async (cache) => {
+    const hit = await cache.match(e.request, { ignoreSearch: true });
+    if (hit) return hit;
+    try {
+      const response = await fetch(e.request);
+      if (response.ok) await cache.put(e.request, response.clone()).catch(() => {});
+      return response;
+    } catch {
+      return cache.match('./index.html');
+    }
+  }));
 });
 `;
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: code });

@@ -1,66 +1,120 @@
-import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { extname, join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-/**
- * Обновление установленной игры: своя копия сайта, «выпуск» новой версии (меняется sw.js),
- * игра замечает её, показывает «Обновить игру» и после нажатия перезапускается на новой версии.
- */
-const DIR = 'test-results/update-site';
 const PORT = Number(process.env.E2E_PORT ?? 4173) + 17;
+const GAME = '/pamirs-shadow/';
+const OLD_CACHE = 'pamir-0000000010';
+const NEIGHBOR = '/developer-site/offline.txt';
+const COLLISION = GAME + 'collision.txt';
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
 let server: Server;
+let released = false;
+let entry = '';
+let oldEntry = '';
+let currentCache = '';
 
 test.beforeAll(async () => {
-  rmSync(DIR, { recursive: true, force: true });
-  cpSync('dist', DIR, { recursive: true });
+  const html = readFileSync('dist/index.html', 'utf8');
+  const sw = readFileSync('dist/sw.js', 'utf8');
+  entry = html.match(/src="\.\/(assets\/[^"]+\.js)"/)?.[1] ?? '';
+  currentCache = sw.match(/const CACHE = '(pamir-[0-9a-f]{10})'/)?.[1] ?? '';
+  if (!entry || !currentCache || currentCache === OLD_CACHE) throw new Error('Нет разных версий сборки для проверки обновления');
+  oldEntry = 'assets/index-old-fixture.js';
+  const oldMarkup = html.replace(entry, oldEntry).replace('<head>', '<head data-old-fixture>');
+  const oldWorker = sw.replace(currentCache, OLD_CACHE).replace(entry, oldEntry);
+  const oldJs = readFileSync(join('dist', entry), 'utf8') + '\nwindow.__oldUpdateFixture = true;';
+
+  const fixture = (path: string): string | Buffer | null => {
+    if (path === NEIGHBOR) return 'developer site online';
+    if (path === COLLISION) return 'game network';
+    if (!path.startsWith(GAME)) return null;
+    const file = path.slice(GAME.length) || 'index.html';
+    if (file.includes('\\') || file.split('/').includes('..')) return null;
+    if (file === oldEntry) return released ? null : oldJs;
+    if (!released && file === 'index.html') return oldMarkup;
+    if (!released && file === 'sw.js') return oldWorker;
+    return readFileSync(join('dist', file));
+  };
   server = createServer((req, res) => {
-    let p = decodeURIComponent((req.url ?? '/').split('?')[0]!);
-    if (p.endsWith('/')) p += 'index.html';
     try {
-      const body = readFileSync(join(DIR, p));
-      res.writeHead(200, { 'content-type': TYPES[extname(p)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
-      res.end(body);
+      const path = decodeURIComponent((req.url ?? '/').split('?')[0]!);
+      const body = fixture(path);
+      if (body === null) { res.writeHead(404).end(); return; }
+      res.writeHead(200, {
+        'content-type': TYPES[path === GAME ? '.html' : extname(path)] ?? 'text/plain',
+        'cache-control': 'no-store',
+      }).end(body);
     } catch {
-      res.writeHead(404);
-      res.end();
+      res.writeHead(404).end();
     }
   });
-  await new Promise<void>((r) => server.listen(PORT, r));
+  await new Promise<void>((r) => server.listen(PORT, 'localhost', r));
 });
 test.afterAll(async () => {
   await new Promise<void>((r) => server.close(() => r()));
 });
 
-type W = { __dev: { checkUpdate(): Promise<string>; updateReady(): boolean }; __game: { scene: { id: string; mainItems(): string[]; mainPick(s: string): void; msg: string } } };
+type W = { __oldUpdateFixture?: boolean; __dev: { checkUpdate(): Promise<string>; updateReady(): boolean }; __game: { scene: { mainItems(): string[]; mainPick(s: string): void } } };
 
-test('новая версия: проверка, пункт «Обновить игру», перезапуск', async ({ page }) => {
+test('обновление меняет HTML и JS, сохраняет сейв и кэш соседнего сайта', async ({ page, context }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`http://localhost:${PORT}/`);
-  // первая установка: SW сразу берёт страницу под контроль
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
+  await page.goto(`http://localhost:${PORT}${GAME}`);
+  await page.waitForFunction(() => navigator.serviceWorker.controller && (window as unknown as Partial<W>).__dev, null, { timeout: 20000 });
   expect(await page.evaluate(() => (window as unknown as W).__dev.checkUpdate())).toBe('none');
+  const save = JSON.stringify({ version: 3, room: 'v_camp', coins: 47, abilities: ['dash'] });
+  await page.evaluate(async ({ save, neighbor, collision }) => {
+    localStorage.setItem('pamir_shadow_slot_0', save);
+    const flutter = await caches.open('flutter-app-cache');
+    await flutter.put(neighbor, new Response('flutter offline'));
+    await flutter.put(collision, new Response('wrong game response'));
+    await caches.open('pamir-tools'); // Нерелизное имя, даже если похожий префикс.
+  }, { save, neighbor: NEIGHBOR, collision: COLLISION });
+  const old = () => page.evaluate(() => (window as unknown as W).__oldUpdateFixture === true);
+  expect(await old()).toBe(true);
 
-  // «выпуск» новой версии
-  writeFileSync(join(DIR, 'sw.js'), readFileSync(join(DIR, 'sw.js'), 'utf8') + '\n// новая версия\n');
+  released = true;
   expect(await page.evaluate(() => (window as unknown as W).__dev.checkUpdate())).toBe('ready');
-  // новая версия не включилась сама — ждёт кнопку
   expect(await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => !!r?.waiting))).toBe(true);
+  expect(await old()).toBe(true);
+  await expect(page.locator('head[data-old-fixture]')).toHaveCount(1);
   const items = await page.evaluate(() => (window as unknown as W).__game.scene.mainItems());
   expect(items[0]).toBe('Обновить игру');
-  expect(items).not.toContain('Проверить обновления');
 
-  const reload = page.waitForEvent('load', { timeout: 15000 });
+  const reload = page.waitForEvent('load', { timeout: 20000 });
   await page.evaluate(() => (window as unknown as W).__game.scene.mainPick('Обновить игру'));
   await reload;
   await page.waitForFunction(() => (window as unknown as Partial<W>).__dev);
-  const after = await page.evaluate(async () => {
-    const r = await navigator.serviceWorker.getRegistration();
-    const sw = await fetch('./sw.js').then((x) => x.text());
-    return { waiting: !!r?.waiting, active: !!r?.active, ready: (window as unknown as W).__dev.updateReady(), fresh: sw.includes('новая версия') };
+  expect(await old()).toBe(false);
+  await expect(page.locator('head[data-old-fixture]')).toHaveCount(0);
+  await expect(page.locator('script[type=module]')).toHaveAttribute('src', './' + entry);
+  const after = await page.evaluate(async ({ neighbor, collision, cacheName }) => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const keys = (await caches.keys()).sort();
+    const game = await caches.open(cacheName);
+    const sibling = await caches.open('flutter-app-cache');
+    const stored = await sibling.match(neighbor);
+    return {
+      waiting: !!reg?.waiting, active: !!reg?.active, ready: (window as unknown as W).__dev.updateReady(),
+      keys, neighbor: await stored?.text(), neighborNetwork: await fetch(neighbor).then((r) => r.text()),
+      collisionNetwork: await fetch(collision).then((r) => r.text()),
+      neighborInGameCache: !!(await game.match(neighbor)), save: localStorage.getItem('pamir_shadow_slot_0'),
+    };
+  }, { neighbor: NEIGHBOR, collision: COLLISION, cacheName: currentCache });
+  expect(after).toEqual({
+    waiting: false, active: true, ready: false,
+    keys: [currentCache, 'pamir-updates-v1', 'flutter-app-cache', 'pamir-tools'].sort(),
+    neighbor: 'flutter offline', neighborNetwork: 'developer site online',
+    collisionNetwork: 'game network', neighborInGameCache: false, save,
   });
-  expect(after).toEqual({ waiting: false, active: true, ready: false, fresh: true });
+
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(() => (window as unknown as Partial<W>).__dev);
+  expect(await old()).toBe(false);
+  await expect(page.locator('script[type=module]')).toHaveAttribute('src', './' + entry);
+  expect(await page.evaluate(() => localStorage.getItem('pamir_shadow_slot_0'))).toBe(save);
   expect(errors).toEqual([]);
 });
