@@ -89,20 +89,24 @@ export class ReturnWindow extends Entity {
     });
   }
 
+  private replyFlash(p: Play): boolean {
+    const phase = p.time % 115;
+    return phase < 17 || (phase >= 29 && phase < 46);
+  }
+
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     if (this.hisor && !f[R.sent]) return;
     drawStoryProp(ctx, 'window', x + 8, y + 16, +!!f[R.sent] + (this.hisor ? 2 : 0));
     if (!this.hisor && f[R.raised]) {
-      const phase = p.time % 115;
-      const flash = f[R.sent] || phase < 17 || (phase >= 29 && phase < 46);
+      const flash = f[R.sent] || this.replyFlash(p);
       // A distant lantern is seen through the observation slit.
       ctx.fillStyle = '#263244';
       ctx.fillRect(x - 7, y - 13, 12, 9);
       ctx.fillStyle = '#49566a';
       ctx.fillRect(x - 3, y - 15, 4, 4);
       ctx.fillStyle = f[R.sent] ? '#a8e4c5' : flash ? '#fff1b6' : '#a17765';
-      ctx.fillRect(x - 3, y - 12, 5, 4);
+      ctx.fillRect(x - 4, y - 13, 7, 6);
       if (flash) {
         ctx.fillStyle = 'rgba(247,192,107,0.35)';
         ctx.fillRect(x - 6, y - 14, 11, 8);
@@ -111,7 +115,11 @@ export class ReturnWindow extends Entity {
     if (this.hisor) {
       drawText(ctx, 'ПАМИР: ПРИНЯТО', x + 8, y - 38, { align: 'center', color: GREEN });
     } else if (!f[R.sent] && this.near(p)) {
-      prompt(p, x + 8, y - 36, 'Посмотреть в оконце');
+      prompt(p, x - 69, y - 25, 'Посмотреть в оконце');
     }
+  }
+  override lights(p: Play): void {
+    if (!this.hisor && p.save.flags[R.raised] && !p.save.flags[R.sent] && this.replyFlash(p))
+      p.lightLayer.add(this.x - 2, this.y - 10, 23, '#ffd096', 0.48);
   }
 }

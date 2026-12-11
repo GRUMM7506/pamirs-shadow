@@ -100,6 +100,8 @@ test('Памир: от Ледяного желоба через дежурный
     jumpTo(244, 48, true);
     step('', 6);
     if (p.def.id !== 'p_shrine') enter('jump', 'p_shrine');
+    at(282);
+    go('right+jump', () => p.has('hook'), 'Взять нить света', 42);
     const flags = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}').flags;
     return {
       westClosed,
@@ -111,6 +113,7 @@ test('Памир: от Ледяного желоба через дежурный
       junctionSign,
       safe: p.hp === hp,
       room: p.def.id,
+      hook: p.has('hook'),
       saved: [flags?.p_watch_route_clear, flags?.p_watch_route_call, flags?.p_watch_route_ready],
     };
   });
@@ -124,6 +127,7 @@ test('Памир: от Ледяного желоба через дежурный
     junctionSign: 'Пост дежурных — вправо. Святилище — наверху.',
     safe: true,
     room: 'p_shrine',
+    hook: true,
     saved: [1, 1, 1],
   });
 });
