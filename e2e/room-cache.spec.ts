@@ -42,30 +42,31 @@ test('помещение не запекает дальний фон, а его 
     w.__loop.stop();
     const backgrounds = () => w.__dev.renderStats().caches.caches.find((c) => c.name === 'backgrounds')!;
     const before = backgrounds();
-    w.__dev.tp('k_trail_marks');
+    w.__dev.tp('r_measure_workshop');
     const p = w.__dev.play()!;
-    const indoor = { bg: p.bg === null, zid: p.atmos.zid, cache: backgrounds() };
+    const indoor = { isIndoor: p.def.indoor === true, bg: p.bg === null, zid: p.atmos.zid, cache: backgrounds() };
     const scales = [1, 3].map((quality) => {
       w.__game.settings.quality = quality;
       w.__game.onQuality!();
       w.__game.render(1);
       return { bg: p.bg === null, k: p.atmos.k, zid: p.atmos.zid, cache: backgrounds() };
     });
-    w.__dev.tp('k_entry');
+    w.__dev.tp('r_stair');
     w.__game.render(1);
     const outside = { bg: p.bg !== null, k: p.bg?.k, zid: p.atmos.zid, cache: backgrounds() };
     return { before, indoor, scales, outside };
   });
+  expect(result.indoor.isIndoor).toBe(true);
   for (const s of [result.indoor, ...result.scales]) {
     expect(s.bg).toBe(true);
-    expect(s.zid).toBe('caves');
+    expect(s.zid).toBe('ruins');
     expect(s.cache.misses).toBe(result.before.misses);
     expect(s.cache.bytes).toBe(result.before.bytes);
   }
   expect(result.scales.map((s) => s.k)).toEqual([1, 2]);
   expect(result.outside.bg).toBe(true);
   expect(result.outside.k).toBe(2);
-  expect(result.outside.zid).toBe('caves');
+  expect(result.outside.zid).toBe('ruins');
   expect(result.outside.cache.misses).toBe(result.before.misses + 1);
   expect(errors).toEqual([]);
 });

@@ -4,7 +4,7 @@ import { HISOR_LEDGER as HL } from './hisor-ledger';
 import { PAMIR_RETURN as PR } from './pamir-return';
 import { WATCH_ROUTE as W } from './pamir-watch-route';
 import { OBSERVATORY as O } from './observatory';
-import { FANN_TRAIL as F } from './fann-trail';
+import { FANN_TRAIL as F, FANN_RIM_DRY_DX, FANN_RIM_DRY_W } from './fann-trail';
 import { CLIFF, CLIFF_STEP_WIDTH } from './varzob-cliff';
 import { ROAD as D, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from './road-to-varzob';
 import { HOME as H, HOME_RAFT_W, HOME_RAFT_Y } from './flooded-home';
@@ -505,6 +505,8 @@ export function validateWorld(
     y: number;
     key: Key;
     need?: Key | Key[];
+    /** Некоторые действия завершаются только на опоре, а не при пролёте рядом. */
+    stand?: { x: number; y: number; w?: number };
   }
   const keyItems: KeyItem[] = [];
   /**
@@ -571,8 +573,14 @@ export function validateWorld(
       if (e.type === 'observatory' && e.part === 'beacon')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.beacon, need: ['ab:light', 'flag:' + O.shutter] });
       if (e.type === 'fannTrail') {
-        if (e.part === 'chalk' || e.part === 'rim')
-          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F[e.part], need: ['ab:light', 'flag:' + F.quest] });
+        if (e.part === 'chalk')
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.chalk, need: ['ab:light', 'flag:' + F.quest] });
+        if (e.part === 'rim') {
+          const dry = { x: e.x + FANN_RIM_DRY_DX, y: e.y, w: FANN_RIM_DRY_W };
+          for (let i = 0; i < dry.w; i++)
+            if (r.tiles[(dry.y + 1) * r.w + dry.x + i] !== T.SOLID) errors.push(`Нет сухой опоры у обвала (${r.def.id})`);
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rim, need: ['ab:light', 'flag:' + F.quest], stand: dry });
+        }
         if (e.part === 'mirror') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.aligned, need: ['ab:light', 'flag:' + F.chalk, 'flag:' + F.rim] });
         if (e.part === 'rope') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rope, need: 'flag:' + F.aligned });
       }
@@ -650,6 +658,7 @@ export function validateWorld(
     for (const ki of keyItems) {
       if (keys.has(ki.key)) continue;
       if (ki.need && !(Array.isArray(ki.need) ? ki.need : [ki.need]).every((key) => keys.has(key))) continue;
+      if (ki.stand && !graph.stands(reach, ki.room, ki.stand.x, ki.stand.y, ki.stand.w)) continue;
       if (graph.touches(reach, ki.room, ki.x, ki.y)) {
         keys.add(ki.key);
         order.push(`${ki.key} (${rooms[ki.room]!.id})`);
@@ -829,6 +838,14 @@ class Graph {
     for (const n of reach) {
       const s = this.touched[Number(n)]!.get(room);
       if (s && (s.has(`${x},${y}`) || s.has(`${x},${y - 1}`) || s.has(`${x},${y + 1}`))) return true;
+    }
+    return false;
+  }
+
+  stands(reach: Set<string>, room: number, x: number, y: number, width = 1): boolean {
+    for (let i = 0; i < width; i++) {
+      const node = this.ids.get(`${room}|g|${x + i},${y},0`);
+      if (node !== undefined && reach.has(String(node))) return true;
     }
     return false;
   }

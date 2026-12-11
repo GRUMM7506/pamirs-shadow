@@ -7,3 +7,7 @@ export const FANN_TRAIL = {
   rope: 'k_trail_rope',
 } as const;
 export const FANN_TRAIL_REWARD = 65;
+/** Сухое ребро рядом с люком: общий ориентир механизма и валидатора, не ключ сохранения. */
+export const FANN_RIM_DRY_DX = 5;
+/** Два камня дают достаточно места для шага с инерцией и экранным стиком. */
+export const FANN_RIM_DRY_W = 2;
