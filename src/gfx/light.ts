@@ -9,16 +9,16 @@ import { hash2 } from '../engine/rng';
 import { isSolid, T, type Tilemap } from '../engine/tilemap';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { bakeScale, HD } from './hd';
+import { graphics } from './graphics';
 import { ByteBudgetCache, RENDER_CACHE_BUDGET, rgbaBytes } from './resource-cache';
 
 /**
- * Шаг карты освещённости в логических пикселях. На 2× и выше (есть видеокарта) карта
- * вдвое мельче и растягивается гладко — это почти бесплатно. На 1× (машина без видеокарты
- * после авто-понижения) гладкое растяжение на весь экран — самое дорогое в кадре (~2 мс
- * при CPU ×4), а умножение карты того же размера — 0.6 мс; поэтому там карта в полный размер.
+ * Шаг карты освещённости в логических пикселях. Мягкая карта вдвое мельче; точная —
+ * в полный логический размер. Пресеты выбирают прежний режим по HD, пользовательский
+ * выбор независим от него. На CPU сглаженное растяжение иногда дороже точной карты.
  */
 export function lightStep(): number {
-  return HD.s < 2 ? 1 : 2;
+  return graphics().lightDetail === 2 ? 1 : 2;
 }
 
 /** Размер карты освещённости (с рамкой в пиксель): по нему post.ts готовит виньетку для карты. */
@@ -191,11 +191,11 @@ export class LightLayer {
   }
 
   /** Лучи по сетке тайлов (DDA): до стены или до радиуса. */
-  private castRays(map: Tilemap, ox: number, oy: number, r: number): void {
+  private castRays(map: Tilemap, ox: number, oy: number, r: number, stride: number): void {
     const ray = this.ray;
     const tx0 = Math.floor(ox / TILE);
     const ty0 = Math.floor(oy / TILE);
-    for (let i = 0; i < RAYS; i++) {
+    for (let i = 0; i < RAYS; i += stride) {
       const dx = COS[i]!;
       const dy = SIN[i]!;
       let tx = tx0;
@@ -287,6 +287,7 @@ export class LightLayer {
    * Возвращает true, если виньетка уже легла вместе со светом.
    */
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, time: number, map?: Tilemap, grade?: HTMLCanvasElement | null): boolean {
+    const detail = graphics();
     const dark = this.darkness;
     let graded = false;
     if (dark > 0.01) {
@@ -314,7 +315,8 @@ export class LightLayer {
       lc.fillStyle = this.ambient;
       lc.fillRect(0, 0, BW, BH);
       lc.globalCompositeOperation = 'lighter';
-      const shadows = map !== undefined && dark >= 0.4;
+      const shadows = map !== undefined && dark >= 0.4 && detail.shadows > 0;
+      const rayStride = detail.shadows === 1 ? 2 : 1;
       for (let i = 0; i < this.n; i++) {
         const l = this.lights[i]!;
         if (l.soft && dark < 0.5) continue;
@@ -330,13 +332,13 @@ export class LightLayer {
           lc.globalAlpha = 0.22;
           lc.drawImage(c, sx - rr, sy - rr);
           lc.globalAlpha = 1;
-          this.castRays(map, l.x, l.y, l.r * f);
+          this.castRays(map, l.x, l.y, l.r * f, rayStride);
           const ray = this.ray;
           const fx = (l.x - camX) / LS + 1;
           const fy = (l.y - camY) / LS + 1;
           lc.save();
           lc.beginPath();
-          for (let k = 0; k < RAYS; k++) {
+          for (let k = 0; k < RAYS; k += rayStride) {
             const d2 = ray[k]! / LS;
             const px = fx + COS[k]! * d2;
             const py = fy + SIN[k]! * d2;
@@ -362,6 +364,12 @@ export class LightLayer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
+    // Видимость и радиусы света остаются прежними; настройка меняет только ореолы поверх.
+    if (detail.glow === 0) {
+      ctx.imageSmoothingEnabled = false;
+      return graded;
+    }
+    const glowAlpha = detail.glow / 2;
     // цветное свечение поверх (спрайты уже нужного размера — сглаживание не нужно)
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'lighter';
@@ -387,19 +395,21 @@ export class LightLayer {
         this.bakeStatic(st, l, R, l.glow * (1 - l.flicker));
         const live = l.glow * l.flicker * (1 - flick(time, l.x * 0.37 + l.y * 0.11));
         if (live < 0.01) continue;
-        ctx.globalAlpha = Math.min(1, live);
+        ctx.globalAlpha = Math.min(1, live) * glowAlpha;
         drawGlow(ctx, l.color, sx, sy, R);
         continue;
       }
       const f = l.flicker ? 1 - l.flicker * flick(time, l.x * 0.37 + l.y * 0.11) : 1;
-      ctx.globalAlpha = Math.min(1, l.glow * f);
+      ctx.globalAlpha = Math.min(1, l.glow * f) * glowAlpha;
       drawGlow(ctx, l.color, sx, sy, R);
     }
     ctx.globalAlpha = 1;
     if (st && this.statKeys.size) {
       const k = this.statK;
+      ctx.globalAlpha = glowAlpha;
       ctx.imageSmoothingEnabled = k < HD.s;
       ctx.drawImage(st, (camX + STATIC_PAD) * k, (camY + STATIC_PAD) * k, VIEW_W * k, VIEW_H * k, 0, 0, VIEW_W, VIEW_H);
+      ctx.globalAlpha = 1;
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = false;

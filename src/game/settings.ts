@@ -1,6 +1,7 @@
 /** Настройки игрока (сохраняются отдельно от слотов). */
 import { ACTIONS, BINDINGS_VERSION, DEFAULT_BINDINGS, structuredCloneBindings, upgradeBindings, type Bindings, type KeyStyle } from '../engine/input';
 import { storage } from './save';
+import { defaultGraphics, normalizeGraphics, type GraphicsSettings } from '../gfx/graphics';
 
 export type Lang = 'ru' | 'tg' | 'en';
 
@@ -36,8 +37,10 @@ export interface Settings {
   fullscreen: boolean;
   /** Кадр растёт под пропорции экрана (без чёрных полос); выключено — строго 16:9. */
   fitView: boolean;
-  /** Качество картинки: 0 авто, 1 низкое (1×), 2 среднее (2×), 3 высокое (до 4×). */
+  /** Качество картинки: 0 авто, 1 низкое, 2 среднее, 3 высокое, 4 эконом, 5 пользовательское. */
   quality: number;
+  /** Собственный набор хранится независимо от выбранного готового качества. */
+  customGraphics: GraphicsSettings;
 }
 
 export function defaultSettings(): Settings {
@@ -67,6 +70,7 @@ export function defaultSettings(): Settings {
     fullscreen: true,
     fitView: true,
     quality: 0,
+    customGraphics: defaultGraphics(),
   };
 }
 
@@ -77,8 +81,12 @@ export function loadSettings(): Settings {
   try {
     const t = storage()?.getItem(KEY);
     if (!t) return d;
-    const s = JSON.parse(t) as Partial<Settings>;
+    const raw: unknown = JSON.parse(t);
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return d;
+    const s = raw as Partial<Settings>;
     const out = { ...d, ...s };
+    out.quality = typeof s.quality === 'number' && Number.isInteger(s.quality) && s.quality >= 0 && s.quality <= 5 ? s.quality : d.quality;
+    out.customGraphics = normalizeGraphics(Object.hasOwn(s, 'customGraphics') ? s.customGraphics : undefined);
     out.bindings = { ...d.bindings, ...(s.bindings ?? {}) };
     for (const a of ACTIONS) if (!Array.isArray(out.bindings[a])) out.bindings[a] = d.bindings[a];
     // старые настройки: добавить клавиши, появившиеся позже (мышь, E, Q); кто уже играл — того не спрашиваем

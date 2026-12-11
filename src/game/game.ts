@@ -8,6 +8,7 @@ import { sound } from '../audio/sound';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { setLang } from '../ui/i18n';
 import { HD } from '../gfx/hd';
+import { configureGraphics } from '../gfx/graphics';
 import { fpsSpot } from '../ui/layout';
 import { drawSceneFade } from '../ui/transition';
 import { enterFrame, leaveFrame } from '../ui/viewframe';
@@ -54,12 +55,14 @@ export class Game {
     this.ctx = ctx;
     ctx.imageSmoothingEnabled = false;
     this.settings = loadSettings();
+    configureGraphics(this.settings.quality, this.settings.customGraphics, this.settings.flashes);
     this.input.bindings = this.settings.bindings;
     this.applyKeyHints();
     setLang(this.settings.lang);
   }
 
   saveSettings(): void {
+    configureGraphics(this.settings.quality, this.settings.customGraphics, this.settings.flashes);
     this.input.bindings = this.settings.bindings;
     this.applyKeyHints();
     saveSettings(this.settings);

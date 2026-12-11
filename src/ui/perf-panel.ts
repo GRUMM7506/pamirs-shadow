@@ -21,7 +21,7 @@ const STAGE_LABELS: Record<RenderStage, string> = {
   post: 'постэффекты',
   ui: 'интерфейс',
 };
-const QUALITY_NAMES = ['авто', 'низкое', 'среднее', 'высокое', 'эконом'];
+const QUALITY_NAMES = ['авто', 'низкое', 'среднее', 'высокое', 'эконом', 'пользовательское'];
 
 const mib = (bytes: number): string => (bytes / 1024 / 1024).toFixed(1);
 const ms = (value: number, frames: number): string => (frames > 0 && Number.isFinite(value) ? value.toFixed(1) : '—');

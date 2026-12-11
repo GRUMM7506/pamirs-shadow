@@ -30,7 +30,8 @@ export function snap(v: number): number {
   return Math.round(v * HD.s) / HD.s;
 }
 
-/** Потолок масштаба для настройки качества: 0 авто, 1 низкое, 2 среднее, 3 высокое, 4 эконом. */
-export function capFor(quality: number): number {
+/** Потолок масштаба: 0 авто, 1 низкое, 2 среднее, 3 высокое, 4 эконом, 5 свой набор. */
+export function capFor(quality: number, customScale = 4): number {
+  if (quality === 5) return Number.isFinite(customScale) ? Math.max(1, Math.min(4, Math.floor(customScale))) : 4;
   return quality === 1 || quality === 4 ? 1 : quality === 2 ? 2 : 4;
 }

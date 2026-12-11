@@ -9,6 +9,7 @@ import { hash2 } from '../engine/rng';
 import { T, type Tilemap } from '../engine/tilemap';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { bakeScale, HD } from './hd';
+import { graphics } from './graphics';
 import { liquidRects, paintLiquidPixels, type LiquidRect } from './liquid-textures';
 import { drawTiledImage, reserveTiledImage, tiledImageBytes } from './tiled-image';
 import { renderGpuCaustics } from './water-gpu';
@@ -267,6 +268,7 @@ export class Liquids {
 
   /** Высота волны в точке (px, отрицательная — вверх). */
   private wave(x: number, t: number): number {
+    if (!graphics().waterWaves) return 0;
     return (
       Math.sin(x * 0.075 + t * 0.045) * 1.1 +
       Math.sin(x * 0.19 - t * 0.07) * 0.55 +
@@ -332,16 +334,17 @@ export class Liquids {
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
     if (this.empty) return;
     // отражение: то, что уже нарисовано над водой, переворачивается полосами с рябью.
-    // Для этого кадр читается посреди отрисовки — на 1× (слабая машина) это ~0.9 мс,
-    // поэтому там только подделка: светлый отлив неба под поверхностью и бегущие полосы.
+    // Для этого кадр читается посреди отрисовки. Пресет на 1× выбирает лёгкий отлив
+    // неба с бегущими полосами, в пользовательском режиме выбор независим от HD.
     // Отражение снимается до толщи (иначе в нём была бы сама вода), а рисуется поверх неё:
     // раньше толща ложилась сверху, и сквозь полупрозрачную воду проступал дальний фон —
     // деревья и холмы «стояли» в воде, обрезанные поверхностью и дном.
-    const refl = HD.s >= 2 ? this.grabReflections(ctx, camX, camY) : 0;
+    const reflections = graphics().reflections;
+    const refl = reflections === 2 ? this.grabReflections(ctx, camX, camY) : 0;
     // толща
     this.drawBody(ctx, 'body', camX, camY, t);
     if (refl > 0) this.drawReflections(ctx, camX, t);
-    else if (HD.s < 2) this.sheen(ctx, camX, camY, t);
+    else if (reflections === 1) this.sheen(ctx, camX, camY, t);
     this.caustics(ctx, camX, camY, t);
     for (const s of this.spans) {
       if (s.x1 < camX - 4 || s.x0 > camX + VIEW_W + 4 || s.y < camY - 60 || s.y > camY + VIEW_H + 8) continue;
@@ -473,10 +476,11 @@ export class Liquids {
   /** Отражение поверх толщи: строки качает плавная волна (соседние строки сдвинуты почти одинаково — без «гребёнки»), тает вглубь. */
   private drawReflections(ctx: CanvasRenderingContext2D, camX: number, t: number): void {
     const S = ctx.getTransform().a;
+    const waves = graphics().waterWaves;
     ctx.imageSmoothingEnabled = false;
     for (const g of this.grabs) {
       for (let k = 0; k < g.R; k++) {
-        const wob = Math.sin(k * 0.16 + t * 0.05 + g.seed) * (0.3 + k * 0.035);
+        const wob = waves ? Math.sin(k * 0.16 + t * 0.05 + g.seed) * (0.3 + k * 0.035) : 0;
         ctx.globalAlpha = 0.26 * Math.pow(1 - k / g.R, 1.6);
         ctx.drawImage(g.sc, 0, k * S, g.dw, S, g.x0 - camX + wob, g.ys + k, g.x1 - g.x0, 1);
       }
@@ -534,6 +538,7 @@ export class Liquids {
    * (Раньше прожилки рисовались только прямоугольником под открытой поверхностью — рядом вода была плоской.)
    */
   private caustics(ctx: CanvasRenderingContext2D, camX: number, camY: number, t: number): void {
+    if (!graphics().caustics) return;
     const r0 = Math.max(0, Math.floor(camY / TILE));
     const r1 = Math.min(this.rows.length - 1, Math.floor((camY + VIEW_H) / TILE));
     if (r1 < r0) return;

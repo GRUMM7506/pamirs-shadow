@@ -675,7 +675,7 @@ function senseSpark(p: Play, e: Entity, key: string): void {
   const d = Math.hypot(dx, dy);
   if (d > SENSE_R) return;
   const k = d > 1 ? 1 / d : 0;
-  p.parts.spawn(pl.cx + p.rng.range(-3, 3), pl.y + 4 + p.rng.range(-2, 2), dx * k * 1.1 + p.rng.range(-0.25, 0.25), dy * k * 1.1 - 0.2, 26, '#7dffb0', 1, 0, PK.GLOW, 0.96);
+  p.parts.spawn(pl.cx + p.rng.range(-3, 3), pl.y + 4 + p.rng.range(-2, 2), dx * k * 1.1 + p.rng.range(-0.25, 0.25), dy * k * 1.1 - 0.2, 26, '#7dffb0', 1, 0, PK.GLOW, 0.96, 2);
   if (e.t % 80 === 0) sound.sfx('coin', 1.5 + (1 - d / SENSE_R) * 0.7, 0.16);
 }
 
@@ -705,7 +705,7 @@ export class Bubbles extends Entity {
   override update(p: Play): void {
     if (this.t % 11 !== 0) return;
     const cx = this.x + this.w / 2;
-    p.parts.spawn(cx + p.rng.range(-9, 9), this.y + TILE - 2, p.rng.range(-0.06, 0.06), p.rng.range(-0.55, -0.35), 90, '#e4f6ff', this.t % 44 === 0 ? 2 : 1, -0.001, PK.SQUARE, 0.995);
+    p.parts.spawn(cx + p.rng.range(-9, 9), this.y + TILE - 2, p.rng.range(-0.06, 0.06), p.rng.range(-0.55, -0.35), 90, '#e4f6ff', this.t % 44 === 0 ? 2 : 1, -0.001, PK.SQUARE, 0.995, 2);
   }
 }
 
@@ -721,7 +721,7 @@ export class HotSpring extends Entity {
   }
   override update(p: Play): void {
     if (this.t % 4 === 0) {
-      p.parts.spawn(this.x + p.rng.range(3, this.w - 3), this.y + 5, p.rng.range(-0.12, 0.12), p.rng.range(-0.55, -0.25), 70, '#e8f6ff', 1, -0.002, PK.GLOW);
+      p.parts.spawn(this.x + p.rng.range(3, this.w - 3), this.y + 5, p.rng.range(-0.12, 0.12), p.rng.range(-0.55, -0.25), 70, '#e8f6ff', 1, -0.002, PK.GLOW, 0.98, 2);
     }
     const pl = p.player;
     const inside = pl.inWater && pl.cx >= this.x && pl.cx < this.x + this.w && pl.bottom > this.y && pl.bottom <= this.y + this.h + 2;

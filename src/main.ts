@@ -3,6 +3,7 @@ import { fitScreen, screenFit } from './ui/screen';
 import { initUpdate, watchUpdates } from './ui/update';
 import { FRAME, setView, VIEW_H, VIEW_W } from './config';
 import { capFor, HD } from './gfx/hd';
+import { configureGraphics } from './gfx/graphics';
 import { qualityPolicy, restoreAdaptiveQuality, type QualityContext } from './gfx/quality-policy';
 import { Loop } from './engine/loop';
 import { Game } from './game/game';
@@ -61,7 +62,7 @@ const AUTO_KEY = 'pamir_shadow_hdcap';
  * «Высокое» в настройках по-прежнему даёт 4×.
  */
 function autoCap(): number {
-  const cap = capFor(game.settings.quality);
+  const cap = capFor(game.settings.quality, game.settings.customGraphics.resolution);
   return game.settings.quality === 0 && coarse.matches ? Math.min(cap, 3) : cap;
 }
 const hdQuery = /[?&]hd=(\d)/.exec(location.search);
@@ -153,6 +154,7 @@ function watchSize(): void {
   if (ww !== seenW || wh !== seenH || (window.devicePixelRatio || 1) !== seenDpr) resize();
 }
 game.onQuality = (): void => {
+  configureGraphics(game.settings.quality, game.settings.customGraphics, game.settings.flashes);
   if (!HD.forced) {
     HD.cap = autoCap();
     HD.lite = game.settings.quality === 4;

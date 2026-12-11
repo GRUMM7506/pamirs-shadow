@@ -47,6 +47,7 @@ import {
 import { makeCanvas, mix, rgba } from './canvas';
 import { drawText } from './font';
 import { bakeScale, HD, snap } from './hd';
+import { graphics } from './graphics';
 import { drawGlow } from './light';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from './resource-cache';
 
@@ -92,6 +93,8 @@ export interface Background {
   k: number;
   /** Размер кадра, под который запечено небо, и как перепечь его под новый. */
   epoch: number;
+  /** Детали могли пропустить resize, пока выбран упрощённый фон. */
+  effectsEpoch: number;
   resky: (() => { canvas: HTMLCanvasElement; stars: Float32Array }) | null;
   /** Притушить фон под игровым слоем: цвет и сила (яркий неон не должен спорить с героем и врагами). */
   dim: [string, number];
@@ -2161,7 +2164,7 @@ function build(zid: ZoneId): Background {
   }
   const made = lastSky;
   const resky = made ? () => bakeSky(made.o, made.seed) : null;
-  return { zid, sky: sky.canvas, layers, mist, clouds, cloudY, cloudAlpha, stars: sky.stars, starColor, blinks, fx, k: BAKE, epoch: FRAME.epoch, resky, dim: DIM[zid] ?? ['#000000', 0] };
+  return { zid, sky: sky.canvas, layers, mist, clouds, cloudY, cloudAlpha, stars: sky.stars, starColor, blinks, fx, k: BAKE, epoch: FRAME.epoch, effectsEpoch: FRAME.epoch, resky, dim: DIM[zid] ?? ['#000000', 0] };
 }
 
 export function getBackground(zid: ZoneId): Background {
@@ -2184,7 +2187,11 @@ export function getBackground(zid: ZoneId): Background {
  * inPlay — фон под игрой: он чуть притушен, чтобы герой и враги читались (в меню — во всю силу).
  */
 export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: number, time: number, inPlay = false): void {
+  const detail = graphics();
+  const full = detail.background === 2;
+  if (!detail.parallax) camX = camUp = 0;
   const resized = bg.epoch !== FRAME.epoch;
+  const effectsResized = full && bg.effectsEpoch !== FRAME.epoch;
   if (resized) {
     // кадр стал другого размера (окно, поворот телефона): небо перепекается, слои гор остаются
     bg.epoch = FRAME.epoch;
@@ -2198,7 +2205,7 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
   ctx.drawImage(bg.sky, 0, 0, VIEW_W, VIEW_H);
   // мерцание крупных звёзд
   const st = bg.stars;
-  if (st.length) {
+  if (full && st.length) {
     ctx.fillStyle = bg.starColor;
     // лучики в полпикселя на 1× почти не видны — там их не рисуем
     const rays = HD.s >= 2;
@@ -2222,15 +2229,15 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
   const oy = FRAME.oy;
   ctx.save();
   ctx.translate(0, oy);
-  if (bg.clouds) {
+  if (full && bg.clouds) {
     ctx.globalAlpha = bg.cloudAlpha;
     wrapImg(ctx, bg.clouds, camX * 0.015 + time * 0.02, bg.cloudY + camUp * 0.015, 720, 56);
     ctx.globalAlpha = bg.cloudAlpha * 0.6;
     wrapImg(ctx, bg.clouds, camX * 0.025 - time * 0.012 + 300, bg.cloudY + 26 + camUp * 0.02, 720, 56);
     ctx.globalAlpha = 1;
   }
-  for (const d of bg.fx[0]!) d(ctx, time, 0, 0, camX, camUp);
-  const n = bg.layers.length;
+  if (full) for (const d of bg.fx[0]!) d(ctx, time, 0, 0, camX, camUp);
+  const n = detail.background === 0 ? 0 : bg.layers.length;
   for (let i = 0; i < n; i++) {
     const l = bg.layers[i]!;
     const y = snap(l.y + camUp * l.fy);
@@ -2241,6 +2248,7 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
       ctx.fillStyle = l.fill;
       ctx.fillRect(0, y + h - 0.5, VIEW_W, VIEW_H - oy - y - h + 1);
     }
+    if (!full) continue;
     // огоньки на мачтах и в бойницах
     for (const b of bg.blinks) {
       if (b.layer !== i) continue;
@@ -2274,8 +2282,9 @@ export function drawBackground(ctx: Ctx, bg: Background, camX: number, camUp: nu
     ctx.globalAlpha = 1;
   }
   ctx.imageSmoothingEnabled = false;
+  if (full) bg.effectsEpoch = FRAME.epoch;
   // Лучи в FxDraw тоже обновляются при смене epoch, поэтому считаем после их отрисовки.
-  if (resized && cache.peek(bg.zid) === bg) {
+  if ((resized || effectsResized) && cache.peek(bg.zid) === bg) {
     const bytes = backgroundBytes(bg);
     knownBytes.set(`${bg.zid}:${bg.k}`, bytes);
     cache.resize(bg.zid, bytes);

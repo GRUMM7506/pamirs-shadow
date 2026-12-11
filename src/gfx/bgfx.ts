@@ -9,6 +9,7 @@ import { hash2, Rng } from '../engine/rng';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { drawText, textWidth } from './font';
 import { bakeScale, HD, snap } from './hd';
+import { graphics } from './graphics';
 import { drawGlow } from './light';
 
 /** Ширина слоя фона в логических пикселях (слой повторяется по X). */
@@ -205,6 +206,9 @@ export function meteors(o: { seed: number; period: number; yMax: number; color: 
 /** Зарница в облаках: двойная вспышка где-то над горизонтом раз в несколько секунд. */
 export function lightning(o: { seed: number; period: number; y: number; color: string; a: number }): FxDraw {
   return (ctx, t, _ox, _y, _camX, camUp) => {
+    const detail = graphics();
+    if (detail.weather === 0 || !detail.flashes) return;
+    const strength = detail.weather === 1 ? 0.5 : 1;
     const k = Math.floor(t / o.period);
     if (hash2(k, 1, o.seed) < 0.35) return;
     const start = hash2(k, 2, o.seed) * (o.period - 50);
@@ -214,9 +218,9 @@ export function lightning(o: { seed: number; period: number; y: number; color: s
     const x = 50 + hash2(k, 3, o.seed) * (VIEW_W - 100);
     const y = o.y + hash2(k, 4, o.seed) * 30 + camUp * 0.015;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = i * o.a;
+    ctx.globalAlpha = i * o.a * strength;
     drawGlow(ctx, o.color, x, y, 120);
-    ctx.globalAlpha = i * o.a * 0.7;
+    ctx.globalAlpha = i * o.a * 0.7 * strength;
     drawGlow(ctx, '#ffffff', x, y, 36);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -868,11 +872,11 @@ export function bakeRainVeil(color: string, seed: number): HTMLCanvasElement {
 
 export function rainVeil(tex: HTMLCanvasElement, a: number, speed: number, zid = ''): FxDraw {
   const draw: FxDraw = (ctx, t, _ox, _y, camX) => {
-    // пелена — это полноэкранное наложение; на 1× (слабая машина) хватает дождя частицами
-    if (HD.s < 2) return;
+    const detail = graphics().weather;
+    if (detail === 0 || !graphics().rainVeil) return;
     const off = (t * speed) % 135;
     // в грозу пелена гуще
-    ctx.globalAlpha = Math.min(1, a * (1 + 1.4 * weatherAt(zid, t).k));
+    ctx.globalAlpha = Math.min(1, a * (1 + 1.4 * weatherAt(zid, t).k)) * (detail === 1 ? 0.5 : 1);
     for (let y = -135 + off; y < VIEW_H; y += 135) wrapImg(ctx, tex, camX * 0.3 + t * speed * 0.17, y, 240, 135);
     ctx.globalAlpha = 1;
   };
@@ -947,16 +951,19 @@ export function weatherAt(zid: string, t: number): Wx {
 /** Молния в грозу: небо вспыхивает за силуэтами, ломаный разряд с ветвью бьёт за горизонт. */
 export function storm(zid: string, glow: string, bolt: string): FxDraw {
   return (ctx, t, _ox, _y, _camX, camUp) => {
+    const detail = graphics();
+    if (detail.weather === 0 || !detail.flashes) return;
+    const strength = detail.weather === 1 ? 0.5 : 1;
     const w = weatherAt(zid, t);
     if (w.flash <= 0) return;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = w.flash * 0.42;
+    ctx.globalAlpha = w.flash * 0.42 * strength;
     ctx.fillStyle = glow;
     // слои сдвинуты вниз на FRAME.oy: вспышка должна накрыть и небо над ними
     ctx.fillRect(0, -FRAME.oy, VIEW_W, VIEW_H);
     if (w.flash > 0.5) {
       const top = 14 + camUp * 0.015;
-      ctx.globalAlpha = Math.min(1, w.flash);
+      ctx.globalAlpha = Math.min(1, w.flash) * strength;
       drawGlow(ctx, glow, w.x, top + 10, 70);
       ctx.strokeStyle = bolt;
       ctx.lineWidth = 1.1;
@@ -993,9 +1000,11 @@ export function storm(zid: string, glow: string, bolt: string): FxDraw {
 /** Белая мгла в метель: прячет дальние хребты, ближние проступают. */
 export function whiteout(zid: string, color: string, a: number): FxDraw {
   return (ctx, t) => {
+    const detail = graphics().weather;
+    if (detail === 0) return;
     const k = weatherAt(zid, t).k;
     if (k < 0.02) return;
-    ctx.globalAlpha = a * k;
+    ctx.globalAlpha = a * k * (detail === 1 ? 0.5 : 1);
     ctx.fillStyle = color;
     ctx.fillRect(0, -FRAME.oy, VIEW_W, VIEW_H);
     ctx.globalAlpha = 1;

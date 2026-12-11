@@ -9,6 +9,7 @@ import { blurred, softNoise, stretched } from './backgrounds';
 import { bakeBlizzard, weatherAt, wrapImg } from './bgfx';
 import { makeCanvas, mix, rgba } from './canvas';
 import { bakeScale, HD, snap } from './hd';
+import { graphics } from './graphics';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from './resource-cache';
 import { ATMOS_HEIGHT as FH, ATMOS_WIDTH as FW, ATMOS_SHAFT_HEIGHT as SHAFT_H, ATMOS_SHAFT_WIDTH as SHAFT_W } from './atmos-baked-format';
 
@@ -543,6 +544,7 @@ function band(c: Ctx, img: HTMLCanvasElement, ox: number, y: number, skew: numbe
  * hx, hy — герой на экране: вокруг него силуэты становятся полупрозрачными.
  */
 export function drawForeground(c: Ctx, a: Atmos, worldX: number, camY: number, floorY: number, hasCeil: boolean, time = 0, hx = -999, hy = -999): void {
+  if (!graphics().foreground) return;
   c.imageSmoothingEnabled = true;
   if (floorY > 0) {
     const sf = floorY - camY;
@@ -565,7 +567,7 @@ export function drawForeground(c: Ctx, a: Atmos, worldX: number, camY: number, f
 
 /** Лучи света: 2–3 на комнату, место от хэша комнаты, лёгкое дыхание яркости. */
 export function drawShafts(c: Ctx, a: Atmos, roomId: string, roomW: number, camX: number, camY: number, time: number, strength: number): void {
-  if (!a.shaft || strength <= 0) return;
+  if (!graphics().shafts || !a.shaft || strength <= 0) return;
   const h = hashStr(roomId);
   const n = 2 + (h % 2);
   c.globalCompositeOperation = 'lighter';
@@ -585,15 +587,18 @@ export function drawShafts(c: Ctx, a: Atmos, roomId: string, roomW: number, camX
 
 /** Туман у пола комнаты, медленно плывёт двумя слоями навстречу. */
 export function drawFog(c: Ctx, a: Atmos, worldX: number, camY: number, floorY: number, time: number): void {
-  if (!a.fog || floorY <= 0) return;
+  const detail = graphics().fog;
+  if (detail === 0 || !a.fog || floorY <= 0) return;
   const H = 64;
   const y = floorY - camY - H + 9;
   if (y > VIEW_H || y + H < 0) return;
   c.imageSmoothingEnabled = true;
-  c.globalAlpha = 0.5;
+  c.globalAlpha = detail === 1 ? 0.35 : 0.5;
   wrapX(c, a.fog, worldX * 1.1 + time * 0.15, y, 720, H);
-  c.globalAlpha = 0.35;
-  wrapX(c, a.fog, -worldX * 0.9 - time * 0.1 + 400, y + 8, 720, H);
+  if (detail === 2) {
+    c.globalAlpha = 0.35;
+    wrapX(c, a.fog, -worldX * 0.9 - time * 0.1 + 400, y + 8, 720, H);
+  }
   c.globalAlpha = 1;
   c.imageSmoothingEnabled = false;
 }
@@ -603,22 +608,24 @@ export function drawFog(c: Ctx, a: Atmos, worldX: number, camY: number, floorY: 
  * мгла и косые снежные струи. Слабо, чтобы герой и враги читались; на крыше и в помещении — нет.
  */
 export function drawWeather(c: Ctx, a: Atmos, worldX: number, time: number, indoor: boolean): void {
-  if (indoor) return;
+  const detail = graphics();
+  if (indoor || detail.weather === 0) return;
+  const strength = detail.weather === 1 ? 0.5 : 1;
   const w = weatherAt(a.zid, time);
-  if (w.flash > 0) {
+  if (w.flash > 0 && detail.flashes) {
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = w.flash * 0.09;
+    c.globalAlpha = w.flash * 0.09 * strength;
     c.fillStyle = '#8a7ad8';
     c.fillRect(-2, -2, VIEW_W + 4, VIEW_H + 4);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
   }
   if (a.blizzard && w.k > 0.02) {
-    c.globalAlpha = 0.1 * w.k;
+    c.globalAlpha = 0.1 * w.k * strength;
     c.fillStyle = '#dfe8f4';
     c.fillRect(-2, -2, VIEW_W + 4, VIEW_H + 4);
     // струи несутся быстрее камеры: ближний план
-    c.globalAlpha = 0.6 * w.k;
+    c.globalAlpha = 0.6 * w.k * strength;
     const oy = (time * 0.9) % 135;
     // у каждой полосы свой сдвиг и скорость — и они едут вместе с ней, а не остаются на месте экрана:
     // иначе раз в 150 тиков все струи разом прыгали вбок

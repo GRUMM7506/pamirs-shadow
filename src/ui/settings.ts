@@ -3,6 +3,8 @@ import { addTap, dropTaps, lastTap } from './taps';
 import { canFullscreen, enterFullscreen, exitFullscreen, installHelp, isFullscreen, isIOS, isStandalone } from './install';
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText, textWidth, wrapText } from '../gfx/font';
+import { defaultGraphics, normalizeGraphics, resolveGraphics, type GraphicsSettings } from '../gfx/graphics';
+import { HD } from '../gfx/hd';
 import { sound } from '../audio/sound';
 import { actionLabel, ACTIONS, DEFAULT_BINDINGS, keyLabel, structuredCloneBindings, type Action, type Input } from '../engine/input';
 import type { Game } from '../game/game';
@@ -11,11 +13,16 @@ import { navigate, UI } from './frame';
 import { drawPanel, drawScrim, drawScroll, K, menuItem } from './kit';
 import { t } from './i18n';
 
-type Row =
+type Row = (
   | { kind: 'slider'; label: string; get: () => number; set: (v: number) => void; step: number; min: number; max: number }
   | { kind: 'toggle'; label: string; get: () => boolean; set: (v: boolean) => void }
   | { kind: 'choice'; label: string; get: () => string; next: (dir: number) => void }
-  | { kind: 'action'; label: string; run: () => void; value?: string };
+  | { kind: 'action'; label: string; run: () => void; value?: string }
+) & { help?: string };
+
+type SettingsPage = 'main' | 'controls' | 'touch' | 'graphics' | 'image' | 'light' | 'world';
+type GraphicsSnapshot = Pick<Settings, 'quality' | 'customGraphics' | 'crt' | 'showFps' | 'shake' | 'flashes'>;
+type GraphicsToggle = { [K in keyof GraphicsSettings]: GraphicsSettings[K] extends boolean ? K : never }[keyof GraphicsSettings];
 
 const ACTION_NAMES: Record<Action, string> = {
   left: 'Влево',
@@ -38,25 +45,130 @@ const ACTION_NAMES: Record<Action, string> = {
 const MAX_KEYS = 4;
 
 /** Встраиваемое меню настроек (работает и из сцены, и из модалки). */
-/** Порядок качества в списке: авто, эконом, низкое, среднее, высокое. */
-const QUALITY_ORDER = [0, 4, 1, 2, 3];
+/** Старые номера качества сохранены; собственный набор переключается отдельно от готовых. */
+const QUALITY_ORDER = [0, 4, 1, 2, 3, 5];
+const QUALITY_NAMES = ['Авто', 'Низкое', 'Среднее', 'Высокое', 'Эконом', 'Пользовательское'];
 
 export class SettingsPanel {
   sel = 0;
   scroll = 0;
-  page: 'main' | 'controls' | 'touch' = 'main';
+  page: SettingsPage = 'main';
   waiting: Action | null = null;
   /** Пояснение поверх настроек (как получить полный экран на iPhone). */
   note: string[] | null = null;
   done = false;
+  private positions = new Map<SettingsPage, { sel: number; scroll: number }>();
+  private graphicsBefore: GraphicsSnapshot | null = null;
+  private graphicsNotice: string | null = null;
   constructor(readonly game: Game) {}
   get s(): Settings {
     return this.game.settings;
+  }
+  private isGraphicsPage(page = this.page): boolean {
+    return page === 'graphics' || page === 'image' || page === 'light' || page === 'world';
+  }
+  private parentPage(): SettingsPage {
+    return this.page === 'image' || this.page === 'light' || this.page === 'world' ? 'graphics' : 'main';
+  }
+  private currentGraphics(): GraphicsSettings {
+    return resolveGraphics(this.s.quality, this.s.customGraphics, HD.s, HD.lite, HD.cap);
+  }
+  private changeGraphic<K extends keyof GraphicsSettings>(key: K, value: GraphicsSettings[K]): void {
+    // Начинаем с видимого набора: изменение одного эффекта не включает старые несвязанные значения.
+    this.s.customGraphics = normalizeGraphics({ ...this.currentGraphics(), [key]: value });
+    this.s.quality = 5;
+    this.graphicsNotice = null;
+    this.game.saveSettings();
+    this.game.onQuality?.();
+  }
+  private graphicsSnapshot(): GraphicsSnapshot {
+    const { quality, customGraphics, crt, showFps, shake, flashes } = this.s;
+    return { quality, customGraphics: { ...customGraphics }, crt, showFps, shake, flashes };
+  }
+  private resetGraphics(): void {
+    this.s.customGraphics = defaultGraphics();
+    this.s.quality = 5;
+    this.graphicsNotice = t('Свой набор сброшен и включён.');
+    this.game.saveSettings();
+    this.game.onQuality?.();
+  }
+  private restoreGraphics(): void {
+    if (!this.graphicsBefore) return;
+    Object.assign(this.s, this.graphicsBefore, { customGraphics: { ...this.graphicsBefore.customGraphics } });
+    this.graphicsNotice = t('Графика возвращена к значениям при входе.');
+    this.game.saveSettings();
+    this.game.onQuality?.();
+  }
+  private graphicChoice<K extends keyof GraphicsSettings>(label: string, key: K, values: readonly GraphicsSettings[K][], names: readonly string[], help: string): Row {
+    return {
+      kind: 'choice', label: t(label), help: t(help),
+      get: () => t(names[Math.max(0, values.indexOf(this.currentGraphics()[key]))]!),
+      next: (dir) => {
+        const at = Math.max(0, values.indexOf(this.currentGraphics()[key]));
+        this.changeGraphic(key, values[(at + dir + values.length) % values.length]!);
+      },
+    };
+  }
+  private graphicToggle(label: string, key: GraphicsToggle, help: string): Row {
+    return { kind: 'toggle', label: t(label), help: t(help), get: () => this.currentGraphics()[key], set: (value) => this.changeGraphic(key, value) };
+  }
+  private commonGraphic(label: string, key: 'crt' | 'showFps' | 'shake' | 'flashes', help: string): Row {
+    return {
+      kind: 'toggle', label: t(label), help: t(help), get: () => this.s[key],
+      set: (value) => { this.s[key] = value; this.graphicsNotice = null; this.game.saveSettings(); },
+    };
   }
   rows(): Row[] {
     const s = this.s;
     const g = this.game;
     const save = (): void => g.saveSettings();
+    if (this.page === 'graphics') return [
+      {
+        kind: 'choice', label: t('Набор'), get: () => t(QUALITY_NAMES[s.quality] ?? 'Авто'),
+        help: t('Готовые наборы сохраняют ваш собственный. Изменение эффекта создаёт свой набор.'),
+        next: (dir) => {
+          s.quality = QUALITY_ORDER[(Math.max(0, QUALITY_ORDER.indexOf(s.quality)) + dir + QUALITY_ORDER.length) % QUALITY_ORDER.length]!;
+          this.graphicsNotice = null;
+          save();
+          g.onQuality?.();
+        },
+      },
+      { kind: 'action', label: t('Изображение'), help: t('Чёткость, дальний фон и оформление экрана.'), run: () => this.go('image') },
+      { kind: 'action', label: t('Свет'), help: t('Детали света, тени, свечение и яркие вспышки.'), run: () => this.go('light') },
+      { kind: 'action', label: t('Мир и вода'), help: t('Туман, силуэты, погода, частицы и рисунок воды.'), run: () => this.go('world') },
+      { kind: 'action', label: t('Сбросить свой набор'), help: t('Сбросить только свой набор эффектов и включить его. Остальные настройки сохранятся.'), run: () => this.resetGraphics() },
+      { kind: 'action', label: t('Вернуть как было'), help: t('Вернуть графику, фильтр, счётчик кадров, тряску и вспышки к значениям при входе сюда.'), run: () => this.restoreGraphics() },
+      { kind: 'action', label: t('Назад'), help: t('Изменения уже сохранены.'), run: () => this.go('main') },
+    ];
+    if (this.page === 'image' || this.page === 'light' || this.page === 'world') {
+      const out = this.page === 'image' ? [
+        this.graphicChoice('Чёткость', 'resolution', [1, 2, 3, 4], ['Низкая', 'Средняя', 'Высокая', 'Максимум'], 'Чётче свет и фон. Высокая чёткость сильнее нагружает устройство.'),
+        this.graphicChoice('Дальний фон', 'background', [0, 1, 2], ['Небо', 'Слои', 'Все эффекты'], 'Небо, слои пейзажа или живые детали вроде облаков.'),
+        this.graphicToggle('Движение фона', 'parallax', 'Дальние слои движутся вместе с камерой с разной скоростью и создают глубину.'),
+        this.graphicToggle('Цвет зоны', 'colorGrade', 'Лёгкий цветной оттенок всего кадра под настроение места.'),
+        this.graphicToggle('Затемнение краёв', 'vignette', 'Мягкое затемнение по краям экрана.'),
+        this.commonGraphic('Старый экран', 'crt', 'Горизонтальные полосы, как у старого телевизора.'),
+        this.commonGraphic('Счётчик кадров', 'showFps', 'Показывает число кадров в секунду.'),
+      ] : this.page === 'light' ? [
+        this.graphicChoice('Детали света', 'lightDetail', [1, 2], ['Мягкие', 'Точные'], 'Точность света у стен. Радиус чароға и расход заряда сохраняются.'),
+        this.graphicChoice('Тени', 'shadows', [0, 1, 2], ['Выкл', 'Простые', 'Подробные'], 'Визуальные тени от стен. Механика чароға сохраняется.'),
+        this.graphicChoice('Ореолы огней', 'glow', [0, 1, 2], ['Выкл', 'Слабые', 'Полные'], 'Мягкое свечение вокруг ламп и ярких деталей.'),
+        this.graphicChoice('Свечение кадра', 'bloom', [0, 1, 2], ['Выкл', 'Слабое', 'Полное'], 'Размытый свет вокруг самых ярких участков изображения.'),
+        this.graphicToggle('Лучи в воздухе', 'shafts', 'Декоративные полосы света в воздухе комнаты.'),
+        this.commonGraphic('Тряска экрана', 'shake', 'Движение камеры при ударах и сильных событиях.'),
+        this.commonGraphic('Вспышки', 'flashes', 'Яркие краткие вспышки во время событий.'),
+      ] : [
+        this.graphicChoice('Туман у земли', 'fog', [0, 1, 2], ['Выкл', 'Слабый', 'Полный'], 'Декоративная дымка у пола комнаты.'),
+        this.graphicToggle('Ближние силуэты', 'foreground', 'Растения, камни и провода перед камерой.'),
+        this.graphicChoice('Погода', 'weather', [0, 1, 2], ['Выкл', 'Слабая', 'Полная'], 'Дождь, снег и другие погодные украшения.'),
+        this.graphicChoice('Частицы', 'particles', [0, 1, 2], ['Минимум', 'Обычно', 'Полно'], 'Количество искр, пыли и следов. Важные сигналы боя сохраняются.'),
+        this.graphicChoice('Отражения в воде', 'reflections', [0, 1, 2], ['Выкл', 'Блики', 'Отражения'], 'Лёгкий блеск или отражение окружения на воде.'),
+        this.graphicToggle('Свет под водой', 'caustics', 'Подводные светлые прожилки и искры.'),
+        this.graphicToggle('Волны на воде', 'waterWaves', 'Рябь на поверхности воды.'),
+      ];
+      out.push({ kind: 'action', label: t('Назад'), help: t('Вернуться к выбору раздела графики.'), run: () => this.go('graphics') });
+      return out;
+    }
     if (this.page === 'controls') {
       const out: Row[] = ACTIONS.filter((a) => a !== 'confirm' && a !== 'back').map((a) => ({
         kind: 'action' as const,
@@ -110,13 +222,7 @@ export class SettingsPanel {
       { kind: 'toggle', label: t('Вспышки'), get: () => s.flashes, set: (v) => ((s.flashes = v), save()) },
       { kind: 'slider', label: t('Размер интерфейса'), get: () => s.uiScale, set: (v) => ((s.uiScale = v), save()), step: 0.25, min: 1, max: 1.5 },
       { kind: 'choice', label: t('Язык'), get: () => langName[s.lang], next: (d) => ((s.lang = langs[(langs.indexOf(s.lang) + d + 3) % 3]!), save()) },
-      {
-        kind: 'choice',
-        label: t('Качество картинки'),
-        get: () => t(['Авто', 'Низкое', 'Среднее', 'Высокое', 'Эконом'][s.quality] ?? 'Авто'),
-        // по кругу — от лёгкого к тяжёлому; номера в сохранённых настройках прежние, «эконом» добавлен пятым
-        next: (d) => ((s.quality = QUALITY_ORDER[(Math.max(0, QUALITY_ORDER.indexOf(s.quality)) + d + QUALITY_ORDER.length) % QUALITY_ORDER.length]!), save(), this.game.onQuality?.()),
-      },
+      { kind: 'action', label: t('Графика'), value: t(QUALITY_NAMES[s.quality] ?? 'Авто'), run: () => this.go('graphics') },
       { kind: 'toggle', label: t('CRT-фильтр'), get: () => s.crt, set: (v) => ((s.crt = v), save()) },
       { kind: 'toggle', label: t('Счётчик FPS'), get: () => s.showFps, set: (v) => ((s.showFps = v), save()) },
       { kind: 'toggle', label: t('Мини-карта'), get: () => s.minimap, set: (v) => ((s.minimap = v), save()) },
@@ -142,10 +248,15 @@ export class SettingsPanel {
       { kind: 'action', label: t('Готово'), run: () => (this.done = true) },
     ];
   }
-  go(page: 'main' | 'controls' | 'touch'): void {
+  go(page: SettingsPage): void {
+    this.positions.set(this.page, { sel: this.sel, scroll: this.scroll });
+    const returning = page === this.parentPage();
+    if (!this.isGraphicsPage() && this.isGraphicsPage(page)) this.graphicsBefore = this.graphicsSnapshot();
+    this.graphicsNotice = null;
     this.page = page;
-    this.sel = 0;
-    this.scroll = 0;
+    const saved = returning ? this.positions.get(page) : undefined;
+    this.sel = saved?.sel ?? 0;
+    this.scroll = saved?.scroll ?? 0;
   }
   update(input: Input): void {
     if (this.waiting) {
@@ -166,10 +277,12 @@ export class SettingsPanel {
     const ns = navigate(this.sel, rows.length, input.pressed('up'), input.pressed('down'));
     if (ns !== this.sel) {
       this.sel = ns;
+      this.graphicsNotice = null;
       sound.sfx('blip', 1.2, 0.3);
     }
     if (this.sel < this.scroll) this.scroll = this.sel;
-    if (this.sel >= this.scroll + 15) this.scroll = this.sel - 14;
+    const visible = this.isGraphicsPage() ? 8 : 15;
+    if (this.sel >= this.scroll + visible) this.scroll = this.sel - visible + 1;
     const r = rows[this.sel]!;
     const dx = (input.pressed('right') ? 1 : 0) - (input.pressed('left') ? 1 : 0);
     const ok = input.pressed('confirm') || input.pressed('jump');
@@ -187,23 +300,26 @@ export class SettingsPanel {
       sound.sfx('menu');
       r.run();
     } else if (input.pressed('back') && !ok) {
-      if (this.page !== 'main') this.go('main');
+      if (this.page !== 'main') this.go(this.parentPage());
       else this.done = true;
     }
   }
   render(ctx: CanvasRenderingContext2D): void {
     drawScrim(ctx, 0.55);
-    const x = 70;
+    const graphics = this.isGraphicsPage();
+    const x = graphics ? 24 : 70;
     const y = 18;
-    const w = VIEW_W - 140;
+    const w = VIEW_W - x * 2;
     const h = VIEW_H - 34;
-    const title = this.page === 'controls' ? t('Управление') : this.page === 'touch' ? t('Тач-кнопки') : t('Настройки');
+    const titles: Record<SettingsPage, string> = { main: 'Настройки', controls: 'Управление', touch: 'Тач-кнопки', graphics: 'Графика', image: 'Изображение', light: 'Свет', world: 'Мир и вода' };
+    const title = t(titles[this.page]) + (graphics && this.page !== 'graphics' ? ': ' + t(QUALITY_NAMES[this.s.quality] ?? 'Авто') : '');
     drawPanel(ctx, x, y, w, h, { title });
     const rows = this.rows();
-    const vis = 15;
+    const vis = graphics ? 8 : 15;
+    const step = graphics ? 20 : 14;
     rows.slice(this.scroll, this.scroll + vis).forEach((r, i) => {
       const idx = i + this.scroll;
-      const yy = y + 12 + i * 14;
+      const yy = y + 12 + i * step;
       const sel = idx === this.sel;
       // полосы через строку — легче вести глазом до значения
       if (idx % 2 === 0) {
@@ -215,7 +331,12 @@ export class SettingsPanel {
       const tap = lastTap();
       if (tap) {
         tap.x1 = vx;
-        if (r.kind !== 'action') tap.valueX = vx - 80;
+        if (graphics) tap.x0 = x + 10;
+        if (r.kind !== 'action') {
+          tap.valueX = vx - Math.max(80, r.kind === 'choice' ? textWidth(r.get()) + 32 : 0);
+          // Сначала выбрать эффект и прочитать его смысл; затем менять стрелками значения.
+          if (graphics) tap.noConfirm = !sel;
+        }
       }
       if (r.kind === 'slider') {
         const k = (r.get() - r.min) / (r.max - r.min);
@@ -265,7 +386,14 @@ export class SettingsPanel {
         drawText(ctx, r.value, vx, yy, { align: 'right', color: sel ? UI.sel : UI.text });
       } else if (sel) drawText(ctx, '›', vx, yy, { align: 'right', color: UI.teal });
     });
-    drawScroll(ctx, x + w - 8, y + 12, vis * 14 - 4, this.scroll, vis, rows.length);
+    drawScroll(ctx, x + w - 8, y + 12, vis * step - 4, this.scroll, vis, rows.length);
+    if (graphics) {
+      const lineY = y + h - 44;
+      ctx.fillStyle = 'rgba(138,122,168,0.28)';
+      ctx.fillRect(x + 14, lineY, w - 28, 1);
+      const help = this.graphicsNotice ?? rows[this.sel]?.help ?? '';
+      wrapText(help, w - 36).slice(0, 2).forEach((line, i) => drawText(ctx, line, x + 18, lineY + 8 + i * 11, { color: UI.dim }));
+    }
     if (this.waiting) {
       drawScrim(ctx, 0.6);
       drawPanel(ctx, x + 20, VIEW_H / 2 - 22, w - 40, 44, { title: t('Нажми клавишу или кнопку мыши') });

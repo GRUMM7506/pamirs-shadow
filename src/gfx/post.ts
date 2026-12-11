@@ -8,6 +8,7 @@ import { FRAME, VIEW_H, VIEW_W } from '../config';
 import type { ZoneId } from '../world/zones';
 import { makeCanvas, mix } from './canvas';
 import { bakeScale, HD } from './hd';
+import { graphics } from './graphics';
 import { lightMapSize, lightStep } from './light';
 
 interface Grade {
@@ -43,6 +44,8 @@ class Post {
   private vig: HTMLCanvasElement;
   private zoneVig = new Map<ZoneId, HTMLCanvasElement>();
   private lightVig = [new Map<ZoneId, HTMLCanvasElement>(), new Map<ZoneId, HTMLCanvasElement>(), new Map<ZoneId, HTMLCanvasElement>()];
+  /** Смена двух флагов заменяет кеш, а не копит комбинации на каждую зону. */
+  private gradeMode = -1;
   private scan: HTMLCanvasElement;
   private hurtVig: HTMLCanvasElement;
   /** Перерисовывается каждый кадр — может жить на видеокарте. */
@@ -80,7 +83,19 @@ class Post {
   }
 
   /** Виньетка и тон зоны одним слоем: умножение на светлую середину и тёмные цветные края. */
-  private gradeVig(zid: ZoneId): HTMLCanvasElement {
+  private updateGradeMode(): number {
+    const detail = graphics();
+    const mode = (detail.colorGrade ? 1 : 0) | (detail.vignette ? 2 : 0);
+    if (mode !== this.gradeMode) {
+      this.gradeMode = mode;
+      this.zoneVig.clear();
+      for (const cache of this.lightVig) cache.clear();
+    }
+    return mode;
+  }
+
+  private gradeVig(zid: ZoneId): HTMLCanvasElement | null {
+    if (this.updateGradeMode() === 0) return null;
     let c = this.zoneVig.get(zid);
     if (c) return c;
     const k = this.scale;
@@ -96,7 +111,8 @@ class Post {
    * Та же виньетка в размере карты освещённости (пиксель карты = шаг логических пикселей,
    * рамка в 1 пиксель): свет вмешивает её в себя и кладёт на экран одним проходом.
    */
-  lightGrade(zid: ZoneId, step = lightStep()): HTMLCanvasElement {
+  lightGrade(zid: ZoneId, step = lightStep()): HTMLCanvasElement | null {
+    if (this.updateGradeMode() === 0) return null;
     const cache = this.lightVig[step]!;
     let c = cache.get(zid);
     if (c) return c;
@@ -111,24 +127,35 @@ class Post {
 
   private paintGrade(v: CanvasRenderingContext2D, zid: ZoneId): void {
     const g = GRADE[zid];
+    const detail = graphics();
+    const tint = detail.colorGrade ? g.tint : '#ffffff';
+    const edge = detail.colorGrade ? g.edge : '#000000';
+    if (!detail.vignette) {
+      v.fillStyle = tint;
+      // В том числе рамка карты освещения с отрицательными логическими координатами.
+      v.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 3, VIEW_H * 3);
+      return;
+    }
     // эллипс по кадру: сверху и снизу края ближе, чем по бокам
     v.translate(VIEW_W / 2, VIEW_H / 2);
     v.scale(1, 0.78);
     const r0 = VIEW_H * 0.5;
     const r1 = VIEW_W * 0.66;
     const gr = v.createRadialGradient(0, 0, r0, 0, 0, r1);
-    gr.addColorStop(0, g.tint);
-    gr.addColorStop(0.5, mix(g.tint, g.edge, 0.22));
-    gr.addColorStop(1, mix(g.tint, g.edge, 0.62));
+    gr.addColorStop(0, tint);
+    gr.addColorStop(0.5, mix(tint, edge, 0.22));
+    gr.addColorStop(1, mix(tint, edge, 0.62));
     v.fillStyle = gr;
     v.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 2, VIEW_H * 2);
   }
 
   vignette(ctx: CanvasRenderingContext2D, zid?: ZoneId): void {
+    const grade = zid ? this.gradeVig(zid) : null;
+    if (zid ? !grade : !graphics().vignette) return;
     ctx.imageSmoothingEnabled = true;
-    if (zid) {
+    if (grade) {
       ctx.globalCompositeOperation = 'multiply';
-      ctx.drawImage(this.gradeVig(zid), 0, 0, VIEW_W, VIEW_H);
+      ctx.drawImage(grade, 0, 0, VIEW_W, VIEW_H);
       ctx.globalCompositeOperation = 'source-over';
     } else ctx.drawImage(this.vig, 0, 0, VIEW_W, VIEW_H);
     ctx.imageSmoothingEnabled = false;
@@ -140,8 +167,8 @@ class Post {
    */
   bloom(ctx: CanvasRenderingContext2D, zid: ZoneId): void {
     const g = GRADE[zid];
-    // на 1× (слабая машина после авто-понижения) свечения нет: чтение кадра процессором дорого
-    if (g.bloom <= 0 || HD.s < 2) return;
+    const detail = graphics().bloom;
+    if (g.bloom <= 0 || detail === 0) return;
     const src = ctx.canvas;
     const b = this.bctx;
     b.globalAlpha = 1;
@@ -149,21 +176,30 @@ class Post {
     b.imageSmoothingEnabled = true;
     b.imageSmoothingQuality = HD.s > 2 ? 'medium' : 'low';
     b.clearRect(0, 0, BW, BH);
-    b.drawImage(src, 0, 0, src.width, src.height, 0, 0, 240, 135);
+    const w = detail === 1 ? 120 : 240;
+    const h = detail === 1 ? 68 : 135;
+    const sw = detail === 1 ? 60 : 120;
+    const sh = detail === 1 ? 34 : 68;
+    b.drawImage(src, 0, 0, src.width, src.height, 0, 0, w, h);
     b.imageSmoothingQuality = 'low';
-    b.drawImage(this.buf, 0, 0, 240, 135, 0, 136, 120, 68);
+    b.drawImage(this.buf, 0, 0, w, h, 0, 136, sw, sh);
     b.globalCompositeOperation = 'multiply';
-    for (let i = 0; i < g.pow; i++) b.drawImage(this.buf, 0, 136, 120, 68, 0, 136, 120, 68);
+    for (let i = 0; i < g.pow; i++) b.drawImage(this.buf, 0, 136, sw, sh, 0, 136, sw, sh);
     b.globalCompositeOperation = 'source-over';
-    b.drawImage(this.buf, 0, 136, 120, 68, 128, 136, 60, 34);
+    if (detail === 2) b.drawImage(this.buf, 0, 136, 120, 68, 128, 136, 60, 34);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = g.bloom * 0.55;
-    ctx.drawImage(this.buf, 0, 136, 120, 68, 0, 0, src.width, src.height);
-    ctx.globalAlpha = g.bloom;
-    ctx.drawImage(this.buf, 128, 136, 60, 34, 0, 0, src.width, src.height);
+    if (detail === 2) {
+      ctx.globalAlpha = g.bloom * 0.55;
+      ctx.drawImage(this.buf, 0, 136, 120, 68, 0, 0, src.width, src.height);
+      ctx.globalAlpha = g.bloom;
+      ctx.drawImage(this.buf, 128, 136, 60, 34, 0, 0, src.width, src.height);
+    } else {
+      ctx.globalAlpha = g.bloom;
+      ctx.drawImage(this.buf, 0, 136, sw, sh, 0, 0, src.width, src.height);
+    }
     ctx.restore();
   }
 

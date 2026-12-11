@@ -3,6 +3,7 @@ import type { Rng } from '../engine/rng';
 import { makeCanvas, mix, rgba } from './canvas';
 import { VIEW_H, VIEW_W } from '../config';
 import { snap } from './hd';
+import { graphics, type EffectLevel, type RenderGraphics } from './graphics';
 
 const N = 900;
 
@@ -10,6 +11,11 @@ const N = 900;
 export const PK = { SQUARE: 0, GLOW: 1, STREAK: 2, LEAF: 3, RAIN: 4, SNOW: 5, FLY: 6 } as const;
 
 export class Particles {
+  /** 0 — искры/обломки; 1 — погода; 2 — обязательная подсказка (например, порыв ветра). */
+  channel: 0 | 1 | 2 = 0;
+  private channels = new Uint8Array(N);
+  private samples = new Uint8Array(N);
+  private emissions = new Uint32Array(3);
   x = new Float32Array(N);
   y = new Float32Array(N);
   vx = new Float32Array(N);
@@ -48,7 +54,14 @@ export class Particles {
     grav = 0,
     kind: number = PK.SQUARE,
     drag = 0.98,
+    channel: 0 | 1 | 2 = this.channel,
   ): void {
+    const fx = graphics();
+    const level = channel === 2 ? 2 : channel === 1 ? fx.weather : fx.particles;
+    const sample = this.emissions[channel]! & 1;
+    this.emissions[channel] = this.emissions[channel]! + 1;
+    // Все аргументы и RNG в burst уже вычислены; качество не меняет игровую случайность.
+    if (level === 0 || (level === 1 && sample !== 0)) return;
     // ищем свободный слот циклически
     let i = this.next;
     for (let k = 0; k < N; k++) {
@@ -67,6 +80,8 @@ export class Particles {
     this.size[i] = size;
     this.kind[i] = kind;
     this.col[i] = this.color(color);
+    this.channels[i] = channel;
+    this.samples[i] = sample;
   }
 
   burst(x: number, y: number, n: number, color: string, speed: number, rng: Rng, life = 24, grav = 0.1, size = 1, kind: number = PK.SQUARE): void {
@@ -122,12 +137,14 @@ export class Particles {
    * (мягкие ореолы, сложение). Координаты привязаны к сетке настоящих пикселей.
    */
   render(ctx: CanvasRenderingContext2D, camX: number, camY: number, additive: boolean): void {
+    const fx = graphics();
     let lastCol = -1;
     ctx.imageSmoothingEnabled = true;
     if (additive) ctx.globalCompositeOperation = 'lighter';
-    else this.renderRain(ctx, camX, camY);
+    else this.renderRain(ctx, camX, camY, fx);
     for (let i = 0; i < N; i++) {
       if (this.life[i]! <= 0) continue;
+      if (!this.visible(i, fx)) continue;
       const k = this.kind[i]!;
       const isGlow = k === PK.GLOW || k === PK.FLY;
       if (isGlow !== additive || k === PK.RAIN) continue;
@@ -198,12 +215,20 @@ export class Particles {
     ctx.imageSmoothingEnabled = false;
   }
 
+  /** Настройка действует сразу и на частицы, созданные до открытия меню. */
+  private visible(i: number, fx: Readonly<RenderGraphics>): boolean {
+    const channel = this.channels[i];
+    const level: EffectLevel = channel === 2 ? 2 : channel === 1 ? fx.weather : fx.particles;
+    return level === 2 || (level === 1 && this.samples[i] === 0);
+  }
+
   /** Дождь — двумя общими контурами (дальний и ближний план): один stroke на план, а не на каплю. */
-  private renderRain(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
+  private renderRain(ctx: CanvasRenderingContext2D, camX: number, camY: number, fx: Readonly<RenderGraphics>): void {
     for (let plane = 1; plane <= 2; plane++) {
       let any = false;
       for (let i = 0; i < N; i++) {
         if (this.life[i]! <= 0 || this.kind[i] !== PK.RAIN || this.size[i] !== plane) continue;
+        if (!this.visible(i, fx)) continue;
         const px = this.x[i]! - camX;
         const py = this.y[i]! - camY;
         if (px < -12 || py < -12 || px > VIEW_W + 12 || py > VIEW_H + 20) continue;

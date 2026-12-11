@@ -4,6 +4,7 @@ import type { Game } from './game/game';
 import { Play } from './game/play';
 import { canvasMemorySnapshot, trackCanvas, type CanvasMemorySnapshot } from './gfx/canvas-memory';
 import { HD } from './gfx/hd';
+import { graphics, type GraphicsSettings, type RenderGraphics } from './gfx/graphics';
 import { VIEW_W, VIEW_H } from './config';
 import { canvasContextStatus } from './gfx/context-status';
 import { renderProfile } from './gfx/render-profile';
@@ -22,6 +23,7 @@ export interface PerformanceSnapshot {
   timing: { fps: number; work: FrameStats; update: FrameStats; render: FrameStats; interval: FrameStats };
   renderStages: ReturnType<typeof renderProfile.snapshot>;
   quality: ReturnType<typeof qualityPolicySnapshot>;
+  graphics: { custom: GraphicsSettings; effective: RenderGraphics };
   waterGpu: ReturnType<typeof waterGpuStatus>;
   canvasContext: ReturnType<typeof canvasContextStatus>;
   workload: { entities: number; particles: number; logicalWidth: number; logicalHeight: number };
@@ -59,6 +61,7 @@ export function capturePerformance(game: Game): PerformanceSnapshot {
     },
     renderStages: renderProfile.snapshot(),
     quality: qualityPolicySnapshot(),
+    graphics: { custom: { ...game.settings.customGraphics }, effective: { ...graphics() } },
     waterGpu: waterGpuStatus(),
     canvasContext: canvasContextStatus(game.canvas, game.ctx),
     workload: {
@@ -128,6 +131,7 @@ export function createPerformanceReport(samples: readonly PerformanceSnapshot[])
       'renderStages охватывает Play.render; внешние overlay/fade/FPS входят только в timing.render. Изменение lite/размера окна при прежнем HD не очищает окно этапов.',
       'Синхронизация с браузером/GPU может попасть во время любого Canvas-вызова: название дорогого этапа само по себе не доказывает источник задержки.',
       'quality.setting хранит выбранное качество; hd.forced означает только параметр URL. canvasContext.attributes не подтверждают аппаратное ускорение конкретного 2D canvas.',
+      'quality.setting=5 — пользовательское качество. graphics.custom сохраняет свой набор, graphics.effective — действующие отдельные эффекты с учётом пресета/масштаба. Эти настройки не меняют физику и радиус чароға.',
       'waterGpu описывает отдельный WebGL2-проход каустики. Его renderer не определяет GPU/CPU backend основного Canvas 2D. targetBytes и textureBytes — оценки ресурсов GL без копий драйвера.',
       'canvases.bytes — оценка RGBA8-пикселей живых WeakRef canvas, включая ещё не собранные GC; не вся RAM/VRAM и не все копии браузера.',
       'caches.bytes — ресурсы, удерживаемые кешами. Они входят в canvas estimate; эти числа нельзя складывать. Активная сцена может держать вытесненный ресурс.',
