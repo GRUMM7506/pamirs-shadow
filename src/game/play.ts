@@ -16,6 +16,7 @@ import { renderProfile } from '../gfx/render-profile';
 import { cityArchitecture } from '../gfx/city-architecture';
 import { sogdArchitecture } from '../gfx/sogd-architecture';
 import { hisorArchitecture } from '../gfx/hisor-architecture';
+import { tugaiSurveyArchitecture } from '../gfx/tugai-architecture';
 import { millArchitecture } from '../gfx/mill-architecture';
 import { varzobArchitecture } from '../gfx/varzob-architecture';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
@@ -1144,7 +1145,7 @@ export class Play implements Scene, PlayerHost {
       if (n >= 0) avoid.push({ x: e.x, y: e.y, l: n, r: n === 6 ? 5 : n });
     }
     const scene = planScenery(this.map, this.def.zone, back, hashStr(this.def.id) & 0xffff, avoid);
-    const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogdArchitecture(this.def.id) ?? hisorArchitecture(this.def.id);
+    const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogdArchitecture(this.def.id) ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
     scene.architecture = architecture ?? varzobArchitecture(this.def.id);
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.

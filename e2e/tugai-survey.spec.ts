@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import { SURVEY as SURVEY_FLAGS } from '../src/world/tugai-survey';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
@@ -136,4 +137,43 @@ test('Новый обход не запирает прежний спуск с �
     return { oldDown, fromSwamp, gate, quest: p.save.flags['q:tugai_survey'] ?? 0 };
   });
   expect(beforeQuest).toEqual({ oldDown: 't_swamp', fromSwamp: 't_swamp', gate: true, quest: 0 });
+});
+
+test('Тач: ошибочный лаз не закрывает попытку, вал открывает выход', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL('/?room=t_survey_fork&tx=14&ty=14&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play()?.player.onGround);
+    await page.evaluate((keys) => {
+      const p = (window as unknown as GameWindow).__dev.play()!;
+      for (const key of keys) p.save.flags[key] = 1;
+    }, [SURVEY_FLAGS.quest, SURVEY_FLAGS.bridge, SURVEY_FLAGS.reeds]);
+    const read = () => page.evaluate((route) => {
+      const p = (window as unknown as GameWindow).__dev.play()!;
+      return { x: p.player.cx, hint: p.toast?.text, marked: !!p.save.flags[route], locked: p.map.solidRect(4, 13 * 16, 8, 8) };
+    }, SURVEY_FLAGS.route);
+    const cdp = await context.newCDPSession(page);
+    const base = { x: 132, y: 288, id: 1 };
+    const act = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: typeof base[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const up = async () => {
+      await act('touchStart', [base]);
+      await act('touchMove', [{ ...base, y: 229 }]);
+    };
+    await up();
+    await expect.poll(async () => (await read()).hint).toContain('в лазу гнёзда');
+    expect(await read()).toMatchObject({ marked: false, locked: true });
+    await act('touchEnd', []);
+    await act('touchStart', [base]);
+    await act('touchMove', [{ ...base, x: 190 }]);
+    await expect.poll(async () => (await read()).x, { intervals: [15, 20, 20] }).toBeGreaterThan(361);
+    await act('touchEnd', []);
+    await up();
+    await expect.poll(async () => (await read()).marked).toBe(true);
+    await act('touchEnd', []);
+    await expect.poll(async () => (await read()).locked).toBe(false);
+  } finally {
+    await context.close();
+  }
 });

@@ -147,26 +147,101 @@ export class TugaiSurvey extends Entity {
     }
     if (this.part === 'trail' && !done) return;
     const observation = this.part === 'bridge' || this.part === 'reeds';
-    const marked = this.part === 'trail' || (this.part === 'bank' && done) || (observation && !!f[Q[this.part]]);
-    ctx.fillStyle = BARK;
-    ctx.fillRect(x + 6, y - 12, 4, 28);
-    ctx.fillRect(x - 12, y - 25, 40, 17);
-    ctx.fillStyle = marked ? '#355b4b' : '#674d42';
-    ctx.fillRect(x - 10, y - 23, 36, 13);
-    ctx.fillStyle = marked ? JADE : OCHRE;
-    const bridge = this.part === 'bridge' || this.part === 'ford';
-    const reeds = this.part === 'brush' || this.part === 'reeds';
-    if (bridge) {
-      ctx.fillRect(x - 2, y - 20, 20, 3);
-      ctx.fillRect(x, y - 17, 2, 5);
-      ctx.fillRect(x + 14, y - 17, 2, 5);
-    } else if (reeds) {
-      for (let i = 0; i < 4; i++) ctx.fillRect(x + 1 + i * 4, y - 22 + (i % 2) * 3, 2, 8);
-    } else {
-      const direction = this.part === 'trail' ? 1 : -1;
-      ctx.fillRect(x - 1, y - 17, 18, 2);
-      for (let i = 0; i < 4; i++) ctx.fillRect(x + 8 + direction * (8 - i), y - 17 - i, 2, 2 + i * 2);
+    if (observation) {
+      renderSight(ctx, x, y, this.part === 'bridge', !!f[Q[this.part]], p.time);
+      if (this.near(p)) prompt(p, x + 8, y - 64, LABELS[this.part]);
+      return;
     }
+    const marked = this.part === 'trail' || (this.part === 'bank' && done);
+    const px: Px = (ink, ax, ay, w, h) => {
+      ctx.fillStyle = ink;
+      ctx.fillRect(ax, ay, w, h);
+    };
+    px('#443636', x + 5, y - 9, 6, 25);
+    px('#8f7054', x + 6, y - 8, 1, 23);
+    const ink = marked ? JADE : '#d7b385';
+    // У каждой метки своя резьба; после выбора только у вала появляется новая стрелка.
+    for (let row = 0; row < 19; row++) {
+      const trim = row < 4 ? 4 - row : row > 15 ? row - 15 : 0;
+      px('#3b3235', x - 9 + trim, y - 24 + row, 34 - trim * 2, 1);
+      px(marked ? '#426151' : BARK, x - 8 + trim, y - 23 + row, 32 - trim * 2, 1);
+    }
+    px('#a48467', x - 7, y - 19, 30, 1);
+    px('#9a775d', x - 7, y - 13, 30, 1);
+    if (this.part === 'ford') {
+      px(ink, x - 1, y - 18, 7, 1);
+      px(ink, x + 12, y - 18, 7, 1);
+      px(ink, x + 1, y - 17, 1, 5);
+      px(ink, x + 16, y - 17, 1, 5);
+      px('#8aab96', x + 4, y - 12, 11, 1);
+    } else if (this.part === 'brush') {
+      for (let i = 0; i < 5; i++) {
+        px(ink, x - 1 + i * 4, y - 21 + (i % 3), 1, 9 - i % 3);
+        px(ink, x + i * 4, y - 19 + (i % 3), 2, 1);
+      }
+    } else if (marked) {
+      const d = this.part === 'trail' ? 1 : -1;
+      px(ink, x - 1, y - 16, 18, 2);
+      for (let i = 0; i < 4; i++) px(ink, x + 8 + d * (8 - i), y - 16 - i, 2, 2 + i * 2);
+    } else {
+      for (let i = 0; i < 7; i++) px(ink, x - 1 + i * 3, y - 16 - (i % 3), 3, 2);
+    }
+    px('#c0a07a', x - 6, y - 17, 2, 2);
+    px('#c0a07a', x + 21, y - 17, 2, 2);
     if (this.part !== 'trail' && this.near(p)) prompt(p, x + 8, y - 33, LABELS[this.part]);
   }
+}
+
+
+type Px = (ink: string, x: number, y: number, w: number, h: number) => void;
+
+function renderSight(c: CanvasRenderingContext2D, x: number, y: number, bridge: boolean, seen: boolean, t: number): void {
+  const px: Px = (ink, ax, ay, w, h) => {
+    c.fillStyle = ink;
+    c.fillRect(ax, ay, w, h);
+  };
+  const cx = x + 8, top = y - 40;
+  if (bridge) {
+    // Вид за створом: следы воды на опорах и пролом именно в середине мостка.
+    for (let j = 0; j < 4; j++) {
+      px('#475d52', cx - 50 + j * 5, top + 24 + j * 4, 90 - j * 9, 2);
+      px('#6d8070', cx - 44 + j * 6, top + 25 + j * 4, 20 + j * 5, 1);
+    }
+    for (const [left, w] of [[cx - 51, 40], [cx + 16, 29]]) {
+      px('#5d4b41', left, top + 11, w, 4);
+      px('#b59a70', left + 1, top + 10, w - 2, 1);
+      for (let j = 3; j < w; j += 7) px('#806744', left + j, top + 11, 1, 3);
+      px('#695745', left + Math.floor(w / 3), top + 14, 4, 15);
+    }
+    px('#655249', cx - 3, top + 22, 4, 6);
+    px('#c0a181', cx - 3, top + 21, 3, 1);
+  } else {
+    // Светлая галька отмечает именно камышовый лаз, а за ней прячется гнездо.
+    const rockX = cx + 41;
+    px('#939485', rockX - 5, top + 14, 13, 6);
+    px('#d1ccb6', rockX - 3, top + 13, 8, 2);
+    for (let i = 0; i < 19; i++) {
+      const ax = cx + 25 - i * 3;
+      const h = (i * 7) % 18 + 9;
+      px(i % 3 === 0 ? '#8b8056' : '#657247', ax, top + 18 - h, 1, h + 3);
+      if (i % 4 === 0) px('#af8d62', ax - 1, top + 17 - h, 3, 3);
+    }
+    px('#846746', cx - 16, top + 16, 15, 3);
+    px('#a1815a', cx - 13, top + 19, 9, 1);
+    for (let i = 0; i < 3; i++) px('#dbd7b9', cx - 13 + i * 4, top + 13 - (i % 2), 3, 3);
+    const wing = Math.round(Math.sin(t / 9) * 3);
+    px('#bfa786', cx + 7, top - 6, 2, 2);
+    px('#bfa786', cx + 3, top - 6 + wing, 4, 1);
+    px('#bfa786', cx + 9, top - 6 + wing, 4, 1);
+  }
+  for (const dir of [-1, 1]) {
+    const ax = cx + dir * 26;
+    px('#514039', ax - 3, top - 2, 6, 57);
+    px('#9c7e58', ax - 2, top - 1, 1, 51);
+    px('#b99870', ax - 3, top + 4, 6, 2);
+  }
+  px('#7c644d', cx - 29, top + 26, 58, 4);
+  px('#ab8a63', cx - 28, top + 26, 56, 1);
+  px('#a8825b', cx - 11, top + 24, 22, 2);
+  px(seen ? JADE : '#aa8c60', cx - 9, top + 23, 18, 1);
 }
