@@ -15,7 +15,7 @@ const IDS = {
   shutterLatch: 24, shutterRaft: 25, markedJamb: 26,
   spillWheel: 27, floodStand: 28, floodBook: 29, addressEntry: 30, enamelPlate: 31,
   courierPhone: 32, routeRegister: 33, wheelFrame: 34, mountainBeacon: 35,
-  millSack: 36, millChock: 37, millPulley: 38, millCoupler: 39, millCounterweight: 40,
+  millSack: 36, millChock: 37, millPulley: 38, millCoupler: 39, millCounterweight: 40, daylightFrame: 41,
 } as const;
 export type StoryProp = keyof typeof IDS;
 
@@ -650,6 +650,42 @@ function paint(kind: StoryProp, state: number): Art {
       a.wood(on ? 7 : -1, on ? -18 : -29, 7, 4);
       if (on) a.dot(14, -20, TEAL);
       a.bolt(-16, -21); a.bolt(15, -10);
+      break;
+    }
+    case 'daylightFrame': {
+      a.shadow(0, 0, 77);
+      a.stone(-36, -51, 12, 51);
+      a.stone(24, -51, 12, 51);
+      for (let y = -83; y < -44; y++) {
+        const half = Math.round(29 * Math.sqrt(1 - ((Math.max(0, -56 - y)) / 29) ** 2));
+        if (half < 1) continue;
+        a.line(-half - 7, y, half + 7, y, y % 6 === 0 ? '#857062' : '#6a5751');
+        a.line(-half, y, half, y, on ? (y < -67 ? '#f5dd9a' : '#d8aa72') : '#3c2e3d');
+      }
+      a.stone(-36, -46, 72, 7);
+      if (!on) {
+        a.wood(-24, -72, 48, 31, true);
+        a.metal(-23, -58, 46, 5, true);
+        for (const x of [-18, -3, 13]) a.bolt(x, -57, true);
+      } else {
+        a.wood(-24, -87, 48, 11, true);
+        a.metal(-23, -79, 46, 4, true);
+        a.line(-21, -44, 21, -44, '#f3ca8b', 2);
+      }
+      a.line(0, on ? -76 : -42, 0, -91, '#ab8d66');
+      a.line(0, -91, 43, -91, '#b29a70');
+      a.circle(43, -91, 3, BRASS, false);
+      a.line(43, -89, 43, on ? -54 : -74, '#9c875e');
+      a.stone(37, on ? -54 : -74, 12, 15);
+      a.line(43, on ? -39 : -59, 43, -15, '#9b785c');
+      a.metal(-13, -23, 27, 23);
+      a.circle(0, -17, 12, OUT);
+      a.circle(0, -17, 10, BRASS, false);
+      a.line(-6, -24, 6, -10, '#a8977d', 2);
+      a.line(-6, -10, 6, -24, '#a8977d', 2);
+      a.bolt(0, -17);
+      a.line(2, -19, on ? 14 : 10, on ? -28 : -14, '#ceaa77', 2);
+      a.metal(on ? 11 : 8, on ? -30 : -16, 7, 4, true);
       break;
     }
     case 'riverBrake': {

@@ -336,7 +336,7 @@ export const QUESTS: QuestDef[] = [
     giver: 'rafik',
     known: (s) => flag(s, YARD_ADDRESS_FLAG) > 0 || s.visited.includes('c_address_storehouse') || s.visited.includes('c_night_yard'),
     done: (s) => finished(s, 'yard_address'),
-    hint: (s) => (flag(s, YARD_ADDRESS_FLAG) === 1 ? 'Табличка у тебя. Закрепи её у ворот Ночного двора.' : 'Сверь квитанцию фонарщиков и запись маляра на Складе табличек.'),
+    hint: (s) => (flag(s, YARD_ADDRESS_FLAG) === 1 ? 'Табличка у тебя. Закрепи её у ворот Ночного двора.' : 'Осмотри ворота Ночного двора. На Складе табличек найди ту же синюю эмаль и знак граната.'),
     after: 'У двора снова есть адрес. Письма можно носить прямо к воротам.',
     reward: `${YARD_ADDRESS_REWARD} монет`,
   },

@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { Entity } from '../entity';
@@ -52,29 +53,42 @@ export class SogdRail extends Entity {
       return;
     }
     this.reached = Math.max(this.reached, Math.floor((offset + 4) / TILE));
-    if (this.reached >= RAIL_STEPS) latch(p, SOGD_RAIL, 'Свет дошёл до конца. Открылась шахта противовесов.');
+    if (this.reached >= RAIL_STEPS) latch(p, SOGD_RAIL, 'Свет дошёл до конца. Открылась шахта дневного окна.');
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const done = !!p.save.flags[SOGD_RAIL];
     const reached = done ? RAIL_STEPS : this.reached;
-    const railY = y + 13;
-    ctx.fillStyle = '#47303a';
-    ctx.fillRect(x + 8 - RAIL_STEPS * TILE, railY - 2, RAIL_STEPS * TILE, 5);
-    for (let i = 0; i <= RAIL_STEPS; i++) {
-      const sx = x + 8 - i * TILE;
-      ctx.fillStyle = done || (this.live && i <= reached) ? GOLD : BRASS;
-      ctx.fillRect(sx - 3, railY - 2, 6, 4);
-      ctx.fillRect(sx, railY, 14, 1);
+    const lit = this.live || done;
+    const railY = y + 13, root = x + 8, end = root - RAIL_STEPS * TILE;
+    const px = (color: string, x: number, y: number, w: number, h: number) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+    };
+    // Канавка утоплена в полу; поперечные скобы отмечают пройденный светом участок.
+    px('#3c2930', end - 9, railY - 2, root - end + 13, 5);
+    px('#ad8061', end - 5, railY + 2, root - end + 10, 1);
+    px('#744a3d', end, railY, root - end, 2);
+    for (let i = 1; i <= RAIL_STEPS; i++) {
+      const sx = root - i * TILE;
+      px('#815749', sx - 2, railY - 2, 4, 4);
+      px('#c48b60', sx - 1, railY - 1, 2, 1);
+      if (lit && i <= reached) px(GOLD, sx, railY, TILE + 1, 1);
     }
-    ctx.fillStyle = '#493044';
-    ctx.fillRect(x + 2, y - 6, 12, 15);
-    ctx.fillStyle = done || this.live ? GOLD : BRASS;
-    ctx.fillRect(x - 1, y - 9, 18, 4);
-    ctx.fillRect(x + 2, y - 5, 12, 2);
-    if (this.warm > 0 && !this.live && !done) {
-      ctx.fillStyle = PALE;
-      ctx.fillRect(x + 1, y - 14, Math.ceil(14 * this.warm / IGNITE_FRAMES), 2);
+    px(done ? GOLD : '#725046', end - 56, railY, 56, 1);
+    px(done ? GOLD : '#926344', end - 8, railY - 3, 8, 4);
+    px('#49313a', root - 6, y + 7, 12, 6);
+    px('#765445', root - 8, y + 11, 16, 3);
+    px('#875746', root - 3, y + 1, 6, 10);
+    px('#9c6448', root - 8, y - 4, 16, 4);
+    px('#bb8c60', root - 11, y - 7, 22, 3);
+    px('#54313a', root - 8, y - 7, 16, 1);
+    if (this.warm > 0 || lit) {
+      const rise = lit ? 8 : Math.ceil(6 * this.warm / IGNITE_FRAMES);
+      const flicker = (Math.floor(p.time / 4) % 3) - 1;
+      px('#e67743', root - 4, y - 7 - Math.max(2, rise - 2), 8, Math.max(2, rise - 2));
+      px(PALE, root - 2 + flicker, y - 7 - rise, 3, rise);
+      px(GOLD, root - 6, y - 7, 12, 1);
     }
   }
 
@@ -102,7 +116,7 @@ export class SogdDaylight extends Entity {
     if (p.modal || !this.near(p) || !p.input.pressed('up') || p.save.flags[SOGD_SHUTTERS]) return;
     p.input.consume();
     if (!p.save.flags[SOGD_RAIL]) {
-      p.toastMsg('Противовес не поднят. Желоб начинается у Храма огня.', '#dcad82');
+      p.toastMsg('Противовес не поднят. Зажги медную жилку у Храма огня.', '#dcad82');
       return;
     }
     latch(p, SOGD_SHUTTERS, 'Дневная щель открыта. У Стража теперь светятся оба прохода.');
@@ -111,31 +125,20 @@ export class SogdDaylight extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const done = !!p.save.flags[SOGD_SHUTTERS];
-    ctx.fillStyle = '#362c43';
-    ctx.fillRect(x - 27, y - 86, 69, 86);
-    ctx.fillStyle = done ? PALE : '#514052';
-    ctx.fillRect(x - 18, y - 79, 51, 19);
-    ctx.fillStyle = BRASS;
-    for (let i = -16; i <= 32; i += 12) ctx.fillRect(x + i, y - 79, 2, 19);
     if (done) {
-      ctx.fillStyle = '#ffcf6842';
+      const beam = ctx.createLinearGradient(x + 8, y - 60, x + 36, y + 13);
+      beam.addColorStop(0, 'rgba(247,188,105,0.39)');
+      beam.addColorStop(1, 'rgba(247,188,105,0.02)');
+      ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(x - 18, y - 59);
-      ctx.lineTo(x + 33, y - 59);
-      ctx.lineTo(x + 70, y + 15);
-      ctx.lineTo(x - 16, y + 15);
+      ctx.moveTo(x - 13, y - 49);
+      ctx.lineTo(x + 20, y - 49);
+      ctx.lineTo(x + 75, y + 16);
+      ctx.lineTo(x + 6, y + 16);
       ctx.fill();
     }
-    ctx.fillStyle = '#392637';
-    ctx.fillRect(x - 8, y - 10, 31, 26);
-    ctx.strokeStyle = done ? GOLD : BRASS;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(x + 8, y, 10, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = done ? PALE : BRASS;
-    ctx.fillRect(x + 6, y - 8, 4, 16);
-    if (!done && this.near(p)) prompt(p, x + 8, y - 24, 'Закрепить противовес');
+    drawStoryProp(ctx, 'daylightFrame', x + 8, y + 16, +done);
+    if (!done && this.near(p)) prompt(p, x + 8, y - 32, 'Закрепить противовес');
   }
 
   override lights(p: Play): void {

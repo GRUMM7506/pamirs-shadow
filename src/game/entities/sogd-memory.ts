@@ -1,20 +1,28 @@
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
+import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import type { FaceDef } from '../../gfx/portraits';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 
 const PANELS = {
-  edict: { flag: 'sogd_edict:open', title: 'ПРИКАЗ', mark: 'ВСЕ ВЫШЛИ', line: 'Под печатью проступает приказ: «Западные ворота закрыть. Записать: все вышли».' },
-  cloth: { flag: 'sogd_cloth:open', title: 'ПОЛОТНО', mark: 'МЫ ОСТАЛИСЬ', line: 'На полотне: «Нас заперли с этой стороны». Под строкой — имена, вышитые разными руками.' },
-  names: { flag: 'sogd_public:open', title: 'ЗАЛ ИМЁН', mark: 'ИМЕНА ВЕРНУЛИСЬ', line: 'В зале проступают имена. Дарья: «Вот имя матери. Ворота открой. А её дверь оставь закрытой».' },
+  edict: { flag: 'sogd_edict:open', line: 'Под печатью проступает приказ: «Западные ворота закрыть. Записать: все вышли».' },
+  cloth: { flag: 'sogd_cloth:open', line: 'На полотне: «Нас заперли с этой стороны». Под строкой — имена, вышитые разными руками.' },
+  names: { flag: 'sogd_public:open', line: 'В зале проступают имена. Дарья: «Вот имя матери. Ворота открой. А её дверь оставь закрытой».' },
 } as const;
+const DARYA: FaceDef = {
+  skin: '#cc947b', hair: '#302332', hat: 'scarf', hatColor: '#a4566c',
+  hatColor2: '#cd917b', cloth: '#514661', cloth2: '#bd7a72',
+};
 
-export type SogdPanel = keyof typeof PANELS;
+export type SogdPanel = keyof typeof PANELS | 'witnessGate';
+type Px = (color: string, x: number, y: number, w: number, h: number) => void;
 
 /** Свет возвращает изображение на стену; уже открытая память видна после загрузки. */
 export class SogdMemory extends Entity {
   private revealed: boolean;
   private heard = false;
+  private lastClue = '';
 
   constructor(p: Play, tx: number, ty: number, readonly panel: SogdPanel) {
     super();
@@ -24,10 +32,22 @@ export class SogdMemory extends Entity {
   }
 
   private isRevealed(p: Play): boolean {
-    return !!p.save.flags[PANELS[this.panel].flag];
+    return this.panel !== 'witnessGate' && !!p.save.flags[PANELS[this.panel].flag];
   }
 
   override update(p: Play): void {
+    if (this.panel === 'witnessGate') {
+      const edict = !!p.save.flags[PANELS.edict.flag], cloth = !!p.save.flags[PANELS.cloth.flag];
+      if (edict && cloth || p.modal || Math.abs(p.player.cx - this.cx) > 85) return;
+      const clue = edict ? 'Полотно осталось в Красильных сводах. Вернись во двор и поднимись наверх.'
+        : cloth ? 'Не хватает приказа. Он в Палате печатей, справа от Красильных сводов.'
+          : 'Нужны приказ из Палаты печатей и полотно из Красильных сводов.';
+      if (this.lastClue !== clue) {
+        this.lastClue = clue;
+        p.toastMsg(clue, '#f3d19c');
+      }
+      return;
+    }
     if (!this.isRevealed(p)) return;
     if (!this.revealed) {
       this.revealed = true;
@@ -40,43 +60,113 @@ export class SogdMemory extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const lit = this.isRevealed(p);
-    if (this.panel === 'cloth') y += 64;
-    const frame = this.panel === 'cloth' ? '#854661' : '#784e47';
-    const gold = lit ? '#f1ce91' : '#8e7378';
-    ctx.fillStyle = '#242038';
-    ctx.fillRect(x - 39, y - 41, 94, 35);
-    ctx.fillStyle = frame;
-    ctx.fillRect(x - 37, y - 39, 90, 31);
-    ctx.fillStyle = '#3a2639';
-    ctx.fillRect(x - 33, y - 36, 82, 24);
-    ctx.fillStyle = gold;
-    for (let i = -33; i < 49; i += 8) {
-      ctx.fillRect(x + i, y - 39, 3, 2);
-      ctx.fillRect(x + i + 3, y - 11, 3, 2);
+    const px: Px = (col, a, b, w, h) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(a, b, w, h);
+    };
+    if (this.panel === 'edict') {
+      renderEdict(ctx, px, lit, x + 8, y - 15);
+    } else if (this.panel === 'cloth') {
+      renderCloth(ctx, px, lit, x + 8, y + 22);
+    } else if (this.panel === 'witnessGate') {
+      renderWitnessGate(p, px, x + 8, y - 23);
+    } else {
+      this.renderNames(ctx, p, px, lit, x + 8, y + 16);
     }
-    const data = PANELS[this.panel];
-    drawText(ctx, data.title, x + 8, y - 34, { align: 'center', color: '#d2aaa2', shadow: null });
-    drawText(ctx, lit ? data.mark : '···', x + 8, y - 23, { align: 'center', color: gold, shadow: null });
-    if (this.panel !== 'names') return;
-    // Дверь, у которой Дарья остаётся после оглашения, не открывается вместе с решёткой.
-    ctx.fillStyle = '#372735';
-    ctx.fillRect(x - 83, y - 19, 27, 35);
-    ctx.fillStyle = '#573541';
-    ctx.fillRect(x - 79, y - 15, 19, 31);
-    ctx.fillStyle = '#2a202e';
-    ctx.fillRect(x - 82, y + 3, 25, 4);
-    ctx.fillStyle = '#c9a277';
-    ctx.fillRect(x - 64, y - 1, 2, 3);
-    const dx = x + (lit ? -55 : -99);
-    ctx.fillStyle = '#8c5369';
-    ctx.fillRect(dx, y, 8, 16);
-    ctx.fillStyle = '#c78280';
-    ctx.fillRect(dx + 1, y - 8, 7, 9);
-    ctx.fillStyle = '#e9bb8f';
-    ctx.fillRect(dx + (lit ? 1 : 4), y - 4, 3, 5);
+  }
+
+  private renderNames(ctx: CanvasRenderingContext2D, p: Play, px: Px, lit: boolean, cx: number, floor: number): void {
+    const left = cx - 42;
+    for (let i = 0; i < 3; i++) {
+      const bx = left + i * 28;
+      const top = floor - (i === 1 ? 58 : 53);
+      px('#3a2a38', bx, top + 3, 27, 47);
+      px('#7e5d59', bx + 3, top, 21, 2);
+      px('#644850', bx + 2, top + 2, 23, 40);
+      px('#4a3443', bx + 4, top + 9, 19, 30);
+      for (let j = 0; j < 5; j++) {
+        const ink = lit ? (j === 1 && i === 1 ? '#ffe4ab' : '#c79172') : '#73545c';
+        px(ink, bx + 7, top + 14 + j * 4, 4 + ((i + j) % 4), 1);
+        px(ink, bx + 14, top + 14 + j * 4, 6, 1);
+      }
+    }
+    px('#855e55', left - 3, floor - 10, 90, 2);
+    if (lit) drawText(ctx, 'ИМЕНА', cx, floor - 73, { align: 'center', color: '#f1cc97' });
+    // Не выход, а дверь дома, мимо которой можно пройти. Дарья не отходит от неё после оглашения.
+    const door = cx - 90;
+    for (let row = 0; row < 40; row++) {
+      const cut = Math.max(0, 9 - row);
+      px('#7d554f', door - 14 + cut, floor - 40 + row, 28 - 2 * cut, 1);
+      px('#2c202d', door - 10 + cut, floor - 40 + row, 20 - 2 * cut, 1);
+    }
+    px('#69434a', door - 9, floor - 20, 18, 1);
+    px('#755048', door + 7, floor - 24, 2, 19);
+    px('#c2a073', door + 3, floor - 15, 2, 2);
+    const npcX = door + (lit ? 20 : -23);
+    const sprite = npcSprite('darya', DARYA);
+    const frame = frameIndex(0, Math.floor(p.time / 30) % 2, +(p.time % 137 >= 131), 0);
+    ctx.save();
+    ctx.translate(npcX, floor);
+    if (p.player.cx < this.x + npcX - cx + 8) ctx.scale(-1, 1);
+    ctx.drawImage(sprite.frames[frame]!, -NPC_CX, -NPC_FY);
+    ctx.restore();
   }
 
   override lights(p: Play): void {
-    if (this.isRevealed(p)) p.lightLayer.add(this.cx, this.y + (this.panel === 'cloth' ? 37 : -27), 49, '#e0a477', 0.47, 0.06);
+    if (!this.isRevealed(p)) return;
+    const y = this.y + (this.panel === 'cloth' ? 30 : -22);
+    p.lightLayer.add(this.cx, y, this.panel === 'names' ? 74 : 51, '#efb278', 0.56, 0.04);
+  }
+}
+
+function renderEdict(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: number, y: number): void {
+  px('#342634', cx - 37, y - 16, 74, 25);
+  px('#7a5045', cx - 35, y - 18, 70, 25);
+  px('#c38d62', cx - 33, y - 16, 66, 1);
+  for (let row = 0; row < 16; row++) {
+    const taper = row < 4 ? 4 - row : row > 11 ? row - 11 : 0;
+    px(lit ? '#bd986a' : '#806653', cx - 29 + taper, y - 12 + row, 58 - 2 * taper, 1);
+  }
+  px('#d1a97a', cx - 15, y - 12, 35, 1);
+  px('#653841', cx + 25, y - 3, 9, 7);
+  px('#b0675b', cx + 26, y - 4, 7, 4);
+  px('#dda17b', cx + 29, y - 3, 2, 2);
+  if (lit) drawText(c, 'ВСЕ ВЫШЛИ', cx - 3, y - 9, { align: 'center', color: '#4b2938', shadow: null });
+  else for (let i = 0; i < 2; i++) px('#73584d', cx - 21 + i * 6, y - 7 + i * 5, 30 - i * 6, 1);
+}
+
+function renderCloth(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: number, y: number): void {
+  px('#45323b', cx - 37, y - 34, 75, 6);
+  px('#a57859', cx - 39, y - 33, 79, 2);
+  for (let i = -33; i <= 32; i++) {
+    const sag = Math.round((1 - (i / 34) ** 2) * 6);
+    const crease = Math.abs(i % 11);
+    px(crease < 2 ? '#623848' : '#794557', cx + i, y - 29, 1, 32 + sag);
+    px('#a97168', cx + i, y + sag - 1, 1, 1);
+    if (i % 3 === 0) px('#c99070', cx + i, y + sag + 3, 1, 3);
+  }
+  for (let i = -29; i < 29; i += 8) {
+    px('#a86e68', cx + i, y - 23, 3, 1);
+    px('#a86e68', cx + i + 1, y - 24, 1, 3);
+  }
+  if (lit) drawText(c, 'МЫ ОСТАЛИСЬ', cx, y - 13, { align: 'center', color: '#ffe1a2', shadow: null });
+  else px('#9c6471', cx - 11, y - 8, 23, 1);
+}
+
+function renderWitnessGate(p: Play, px: Px, cx: number, y: number): void {
+  for (const [dx, key] of [[-11, 'edict'], [11, 'cloth']] as const) {
+    const lit = !!p.save.flags[PANELS[key].flag], x = cx + dx;
+    px('#3b2c36', x - 9, y - 8, 18, 14);
+    px(lit ? '#ce9a61' : '#75615d', x - 7, y - 6, 14, 10);
+    px('#624854', x - 5, y - 5, 10, 7);
+    const ink = lit ? '#fddd99' : '#a17e71';
+    if (key === 'edict') {
+      px(ink, x - 4, y - 4, 8, 1);
+      px(ink, x - 4, y - 2, 8, 1);
+      px(ink, x + 1, y, 3, 2);
+    } else {
+      px(ink, x - 4, y - 4, 8, 1);
+      for (let j = -3; j <= 3; j += 2) px(ink, x + j, y - 2, 1, 4);
+    }
   }
 }

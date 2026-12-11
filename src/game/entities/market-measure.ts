@@ -52,10 +52,16 @@ export class MarketMeasure extends Entity {
   override update(p: Play): void {
     const f = p.save.flags;
     if (this.part === 'beam') {
-      const target = f[M.pin] ? 0 : f[M.left] || f[M.right] ? 16 : 0;
+      // Без клина балка свободна; пока он на месте, даже проба слева не меняет сторону перекоса.
+      const target = f[M.pin] ? 0 : f[M.sample] === 1 ? 12 : f[M.sample] === 2 ? 18 : f[M.left] || f[M.right] ? 15 : 0;
       this.tilt += (target - this.tilt) * 0.16;
     }
-    if (this.part === 'pin' || this.part === 'beam' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
+    if (this.part === 'pin') {
+      this.hittable = !f[M.pin];
+      this.solidHit = this.hittable;
+      return;
+    }
+    if (this.part === 'beam' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
     p.input.consume();
     if (this.part === 'zarrina') {
       if (f[M.quest] === 2) {
@@ -114,6 +120,8 @@ export class MarketMeasure extends Entity {
     }
     remember(p, M.pin);
     this.hittable = false;
+    this.solidHit = false;
+    p.ring(this.cx, this.cy, 27, LIGHT, 16);
     p.toastMsg('Клин выскочил, ось встала в гнездо. Вернись к любой из чаш и проверь вес ещё раз.', TEAL);
     return true;
   }
@@ -121,13 +129,37 @@ export class MarketMeasure extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     if (this.part === 'pin') {
-      ctx.fillStyle = '#36293b';
-      ctx.fillRect(x - 11, y + 4, 46, 7);
-      ctx.fillStyle = '#826052';
-      ctx.fillRect(x - 6, y + 2, 36, 5);
-      ctx.fillStyle = f[M.pin] ? TEAL : GOLD;
-      ctx.fillRect(x + (f[M.pin] ? 18 : 6), y + (f[M.pin] ? 5 : -2), 12, 5);
-      if (!f[M.pin]) drawText(ctx, '↓', x + 12, y - 14, { align: 'center', color: LIGHT, shadow: null });
+      const repaired = !!f[M.pin];
+      const cx = x + 12;
+      const px = (col: string, x: number, y: number, w: number, h: number) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(x, y, w, h);
+      };
+      const seatY = repaired ? y - 9 : y - 14;
+      px('#392e3b', cx - 24, y + 3, 48, 8);
+      px('#6b504a', cx - 22, y + 4, 44, 5);
+      px('#a78264', cx - 22, y + 3, 44, 1);
+      for (const side of [-1, 1]) {
+        const jaw = cx + side * 15;
+        px('#513843', jaw - 5, y - 26, 10, 30);
+        px('#866151', jaw - 4, y - 25, 2, 26);
+        px('#a48066', jaw - 6, y - 19, 12, 2);
+        px('#c09b72', jaw - 1, y - 18, 2, 2);
+      }
+      px('#53403e', cx - 6, y - 78, 12, seatY - y + 73);
+      px('#a17e5e', cx - 5, y - 77, 2, seatY - y + 70);
+      px('#292633', cx - 10, seatY - 1, 20, 10);
+      px(repaired ? TEAL : '#a47958', cx - 8, seatY, 16, 7);
+      px('#51474a', cx - 3, seatY + 1, 6, 5);
+      if (repaired) {
+        px('#987054', cx + 20, y + 6, 11, 3);
+      } else {
+        // Клин забит под шейку оси; широкая светлая грань совпадает с точкой удара.
+        px('#684546', cx - 11, y - 2, 21, 6);
+        px(GOLD, cx - 10, y - 2, 18, 2);
+        px(LIGHT, cx - 5, y - 3, 10, 1);
+        drawText(ctx, '↓', cx, y - 28, { align: 'center', color: LIGHT, shadow: null });
+      }
       return;
     }
     if (this.part === 'zarrina') {
@@ -165,35 +197,67 @@ export class MarketMeasure extends Entity {
       const by = y - 76;
       const offset = Math.round(this.tilt);
       const balanced = !!f[M.pin];
-      ctx.fillStyle = '#634551';
-      ctx.fillRect(bx - 6, by - 30, 12, 101);
+      ctx.fillStyle = '#5d4645';
+      ctx.fillRect(bx - 6, by - 31, 12, 100);
+      ctx.fillStyle = '#9c795c';
+      ctx.fillRect(bx - 5, by - 29, 1, 90);
+      for (let tick = -2; tick <= 2; tick++) {
+        ctx.fillStyle = tick === 0 ? LIGHT : '#a38165';
+        ctx.fillRect(bx + 14, by - 24 + tick * 4, tick === 0 ? 8 : 4, 1);
+      }
       ctx.fillStyle = balanced ? TEAL : GOLD;
-      ctx.fillRect(bx - 9, by - 7, 18, 14);
+      ctx.fillRect(bx + 8, by - 24 + Math.round(offset / 2), 8, 2);
+      ctx.strokeStyle = '#533848';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 113, by - offset + 1);
+      ctx.lineTo(bx + 113, by + offset + 1);
+      ctx.stroke();
       ctx.strokeStyle = balanced ? TEAL : GOLD;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(bx - 114, by - offset);
       ctx.lineTo(bx + 114, by + offset);
       ctx.stroke();
+      ctx.fillStyle = '#ac8462';
+      ctx.fillRect(bx - 6, by - 5, 12, 10);
+      ctx.fillStyle = '#58404b';
+      ctx.fillRect(bx - 2, by - 2, 4, 4);
       for (const sign of [-1, 1]) {
         const px = bx + sign * 112;
         const py = by + sign * offset + 25;
-        ctx.fillStyle = '#b0826f';
-        ctx.fillRect(px - 9, py - 25, 1, 26);
-        ctx.fillRect(px + 9, py - 25, 1, 26);
-        ctx.fillRect(px - 12, py, 25, 3);
-        if (p.save.flags[M.sample] === (sign < 0 ? 1 : 2)) {
+        ctx.strokeStyle = '#b0826f';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px - 1, py - 25);
+        ctx.lineTo(px - 11, py);
+        ctx.moveTo(px + 1, py - 25);
+        ctx.lineTo(px + 11, py);
+        ctx.stroke();
+        ctx.fillStyle = '#a87558';
+        ctx.fillRect(px - 12, py, 25, 2);
+        ctx.fillRect(px - 9, py + 2, 19, 2);
+        ctx.fillStyle = '#d7a46e';
+        ctx.fillRect(px - 10, py, 21, 1);
+        if (f[M.sample] === (sign < 0 ? 1 : 2)) {
+          ctx.fillStyle = '#60444b';
+          ctx.fillRect(px - 6, py - 5, 13, 5);
           ctx.fillStyle = balanced ? TEAL : LIGHT;
-          ctx.fillRect(px - 5, py - 6, 11, 5);
+          ctx.fillRect(px - 5, py - 6, 11, 3);
+          ctx.fillRect(px - 2, py - 9, 5, 2);
         }
       }
       return;
     }
     const lit = !!f[M[this.part]];
-    ctx.fillStyle = '#513748';
-    ctx.fillRect(bx - 14, y + 3, 28, 13);
+    ctx.fillStyle = '#5f4746';
+    ctx.fillRect(bx - 9, y + 5, 18, 4);
+    ctx.fillRect(bx - 8, y + 8, 2, 8);
+    ctx.fillRect(bx + 6, y + 8, 2, 8);
+    ctx.fillStyle = '#977559';
+    ctx.fillRect(bx - 11, y + 4, 22, 2);
     ctx.fillStyle = lit ? TEAL : GOLD;
-    ctx.fillRect(bx - 8, y + 1, 16, 3);
+    ctx.fillRect(bx - 5, y + 3, 10, 1);
     if (this.near(p)) prompt(p, bx, y - 19, f[M.pin] ? 'Проверить вес' : this.part === 'left' ? 'Подать эталон слева' : 'Подать эталон справа');
   }
 

@@ -104,7 +104,7 @@ test('Старое сохранение в пещерах не требует н
 });
 
 test('Можно вернуться за полотном, если приказ уже проявлен, а Зал имён ещё закрыт', async ({ page }) => {
-  await page.goto('/?room=r_sogd_names&ab=dash,pogo,wall,swim,light&hd=1');
+  await page.goto('/?room=r_sogd_names&ab=light&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -114,6 +114,9 @@ test('Можно вернуться за полотном, если приказ
     d.tp('r_sogd_names', 6, 14);
     d.drive([['light', 70]]);
     const closed = p.map.solidRect(10 * 16, 12 * 16, 8, 8);
+    const missing = p.toast?.text;
+    for (let i = 0; i < 5; i++) d.drive([['right+jump', 28], ['right', 5]]);
+    const stopped = p.def.id === 'r_sogd_names' && p.player.cx < 170 && !p.save.flags['sogd_public:open'];
     const repeat = (keys: string, n: number, done: () => boolean) => {
       for (let i = 0; i < n && !done(); i++) d.drive([[keys, 1]]);
       if (!done()) throw new Error(JSON.stringify(d.state()));
@@ -122,7 +125,7 @@ test('Можно вернуться за полотном, если приказ
     repeat('left', 150, () => p.player.x <= 238);
     d.drive([['', 10]]);
     for (let i = 0; i < 7 && p.def.id === 'r_sogd_cistern'; i++) d.drive([['jump', 43], ['', 6]]);
-    return { closed, room: p.def.id, names: !!p.save.flags['sogd_public:open'] };
+    return { closed, missing, stopped, room: p.def.id, names: !!p.save.flags['sogd_public:open'] };
   });
-  expect(result).toEqual({ closed: true, room: 'r_sogd_cloth', names: false });
+  expect(result).toEqual({ closed: true, stopped: true, missing: expect.stringContaining('Полотно осталось в Красильных сводах'), room: 'r_sogd_cloth', names: false });
 });

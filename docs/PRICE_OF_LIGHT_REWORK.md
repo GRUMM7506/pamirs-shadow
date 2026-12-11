@@ -60,15 +60,15 @@
 
 ### Панджакент (9 новых)
 
-- [ ] Галерея медной жилки (`r_sogd_rail`)
-- [ ] Шахта дневного окна (`r_sogd_daylight`)
-- [ ] Мастерская мер (`r_measure_workshop`)
-- [ ] Колодец противовеса (`r_measure_pivot`)
-- [ ] Палата печатей (`r_sogd_edict`)
-- [ ] Красильные своды (`r_sogd_cloth`)
-- [ ] Двор водоносов (`r_sogd_cistern`)
-- [ ] Зал имён (`r_sogd_names`)
-- [ ] Двор порога (`r_threshold_yard`)
+- [x] Галерея медной жилки (`r_sogd_rail`)
+- [x] Шахта дневного окна (`r_sogd_daylight`)
+- [x] Мастерская мер (`r_measure_workshop`)
+- [x] Колодец противовеса (`r_measure_pivot`)
+- [x] Палата печатей (`r_sogd_edict`)
+- [x] Красильные своды (`r_sogd_cloth`)
+- [x] Двор водоносов (`r_sogd_cistern`)
+- [x] Зал имён (`r_sogd_names`)
+- [x] Двор порога (`r_threshold_yard`)
 
 Стыки и изменённые прежние комнаты: Ступени (`r_stair`), Дозорная башня (`r_watch`), Колонный зал (`r_hall1`), Святилище огня (`r_shrine`), Колодец (`r_well`), Двор (`r_court`), Храм огня (`r_temple`), Согдийский рынок (`r_market`), Склеп (`r_crypt`), Провал (`r_deep`).
 

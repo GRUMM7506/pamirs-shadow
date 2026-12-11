@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import type { TouchControls } from '../src/ui/touch';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
@@ -121,4 +122,79 @@ test('Обычные лампы не дают обойти главу, а ста
     return { old, oldWell, oldCrypt, freshWell, freshCrypt };
   });
   expect(state).toEqual({ old: { coins: 83, bronze: 1, shutters: 0 }, oldWell: 'r_boss', oldCrypt: 'r_boss', freshWell: 'r_well', freshCrypt: 'r_crypt' });
+});
+
+test('Шахта: четыре уступа возвращают к Храму обычными прыжками', async ({ page }) => {
+  await page.goto('/?room=r_sogd_daylight&tx=21&ty=14&ab=light&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
+  const path = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    const p = d.play()!, h = p.player;
+    p.slot = -1;
+    const hp = p.hp;
+    const step = (keys = '', count = 1) => d.drive([[keys ? keys + '+light' : 'light', count]]);
+    const fail = (label: string) => { throw Error(label + ': ' + JSON.stringify({ ...d.state(), bottom: h.bottom })); };
+    const move = (x: number, floor: number) => {
+      for (let i = 0; i < 150 && Math.abs(h.cx - x) >= 2; i++) step(h.cx < x ? 'right' : 'left');
+      step('', 8);
+      if (h.bottom !== floor || Math.abs(h.cx - x) > 7) fail('Не достиг края ступени');
+    };
+    const treads: number[] = [];
+    const jump = (x: number, floor: number) => {
+      step('', 6);
+      for (let i = 0; i < 80; i++) {
+        step(Math.abs(h.cx - x) < 4 ? 'jump' : h.cx < x ? 'right+jump' : 'left+jump');
+        if (h.onGround && h.bottom === floor) break;
+      }
+      if (!h.onGround || h.bottom !== floor) fail('Не взял ступень');
+      treads.push(h.bottom);
+    };
+    step('', 8);
+    jump(348, 192); move(313, 192);
+    jump(310, 144); move(233, 144);
+    jump(233, 96); move(169, 96);
+    jump(169, 48); move(129, 48);
+    step('', 4);
+    for (let i = 0; i < 90 && p.def.id === 'r_sogd_daylight'; i++) step('jump');
+    return { treads, room: p.def.id, safe: p.hp === hp };
+  });
+  expect(path).toEqual({ treads: [192, 144, 96, 48], room: 'r_sogd_rail', safe: true });
+});
+
+test('Тач: от чаши до шахты с двумя пальцами, без потери здоровья', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    await page.goto(new URL('/?room=r_sogd_rail&tx=24&ty=14&ab=light&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.waitForFunction(() => {
+      const p = (window as unknown as GameWindow).__dev?.play();
+      return p && p.player.onGround;
+    });
+    const light = await page.evaluate(() => {
+      const touch = (window as unknown as { __touch: TouchControls }).__touch;
+      const canvas = document.querySelector('canvas')!, r = canvas.getBoundingClientRect();
+      const btn = touch.buttons().find((b) => b.id === 'light')!;
+      return { x: r.left + btn.x * r.width / canvas.width, y: r.top + btn.y * r.height / canvas.height, id: 1 };
+    });
+    const state = () => page.evaluate(() => {
+      const p = (window as unknown as GameWindow).__dev.play()!;
+      return { room: p.def.id, hp: p.hp, rail: p.save.flags.r_sogd_rail ?? 0, hint: p.toast?.raw ?? p.toast?.text };
+    });
+    const original = await state();
+    const stick = { x: 157, y: 292, id: 2 };
+    const cdp = await context.newCDPSession(page);
+    const act = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: typeof light[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await act('touchStart', [light]);
+    await expect.poll(async () => (await state()).hint).toContain('влево');
+    await act('touchStart', [light, stick]);
+    await act('touchMove', [light, { ...stick, x: 95 }]);
+    await expect.poll(async () => (await state()).rail).toBe(1);
+    await expect.poll(async () => (await state()).room).toBe('r_sogd_daylight');
+    await act('touchEnd', []);
+    expect((await state()).hp).toBe(original.hp);
+  } finally {
+    await context.close();
+  }
 });

@@ -79,6 +79,8 @@ export interface Look {
 }
 
 export const LOOKS: Record<string, Look> = {
+  darya: { build: 'woman', garment: 'dress', prop: 'none', sash: '#db9979', stripe: '#a36371', bg: 'arch', face: 'soft' },
+  panjakent_keeper: { build: 'old', garment: 'chapan', prop: 'stick', sash: '#b77b51', stripe: '#896641', bg: 'arch', wrinkles: 2 },
   hero: { build: 'man', garment: 'jacket', prop: 'none', bg: 'city', face: 'soft', blush: false },
   rafik: {
     build: 'man',
