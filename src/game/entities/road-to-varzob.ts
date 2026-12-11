@@ -42,7 +42,7 @@ export class RoadCarriage extends Entity {
   }
 
   reset(p: Play): boolean {
-    if (this.riding(p) || p.save.flags[R.crossed]) return false;
+    if (this.riding(p) || p.save.flags[R.signal] || this.x === this.first) return false;
     this.x = this.px = this.solid.x = this.first;
     this.solid.dx = 0;
     return true;
@@ -50,13 +50,13 @@ export class RoadCarriage extends Entity {
 
   override update(p: Play): void {
     this.solid.dx = 0;
-    if (p.save.flags[R.crossed] || !p.save.flags[R.brief] || !this.riding(p)) return;
+    if (this.x === this.last || p.save.flags[R.signal] || !p.save.flags[R.brief] || !this.riding(p)) return;
     const x = Math.max(this.last, this.x - 2);
     const dx = x - this.x;
     this.x = this.solid.x = x;
     this.solid.dx = dx;
     p.player.body.moveX(p.map, dx);
-    if (x === this.last) latch(p, R.crossed, 'Площадка дошла до западного упора. Будка открыта.');
+    if (x === this.last && !p.save.flags[R.crossed]) latch(p, R.crossed, 'Каретка у настила. Шагни влево и подними флаг.');
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
@@ -114,6 +114,10 @@ export class RoadToVarzob extends Entity {
     return Math.hypot(p.player.cx - this.cx, p.player.cy - this.cy) < 31;
   }
 
+  private atFlagDeck(p: Play): boolean {
+    return this.near(p) && p.player.onGround && Math.abs(p.player.bottom - (this.y + TILE)) < 1;
+  }
+
   override update(p: Play): void {
     if (this.part === 'post' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
     p.input.consume();
@@ -123,11 +127,11 @@ export class RoadToVarzob extends Entity {
       if (c?.reset(p)) {
         sound.sfx('lever');
         p.toastMsg('Площадку подтянули к правому настилу. На ней стой, пока не доедет.', PALE);
-      } else p.toastMsg('Каретка уже у западного упора.', GREEN);
+      } else p.toastMsg(f[R.signal] ? 'Флаг поднят. Обратно можно пройти понизу.' : 'Каретка у правого настила. Запрыгни на неё.', GREEN);
       return;
     }
     if (this.part === 'flag') {
-      if (f[R.crossed] && !f[R.signal]) latch(p, R.signal, 'Дневной флажок поднят. Насиба увидит его с дороги.');
+      if (f[R.crossed] && !f[R.signal] && this.atFlagDeck(p)) latch(p, R.signal, 'Дневной флаг поднят. Возвращайся к Насибе по нижней дороге.');
       return;
     }
     if (!f['boss:serpent'] && !p.save.bosses.includes('serpent')) {
@@ -168,7 +172,7 @@ export class RoadToVarzob extends Entity {
       if (this.near(p)) prompt(p, x + 8, y - 41, 'Насиба');
     } else if (this.part === 'reset') {
       drawStoryProp(ctx, 'winch', x + 8, y + 16, +!!f[R.crossed]);
-      if (!f[R.crossed] && this.near(p)) prompt(p, x + 8, y - 38, 'Вернуть каретку');
+      if (!f[R.signal] && this.near(p)) prompt(p, x + 8, y - 38, 'Вернуть каретку');
     } else {
       const up = !!f[R.signal];
       drawStoryProp(ctx, 'mast', x + 13, y + 16, +up);
@@ -181,7 +185,7 @@ export class RoadToVarzob extends Entity {
         ctx.fillStyle = up ? '#efbe82' : '#b4906f';
         ctx.fillRect(x + 13 + i, fy + dy + 5, 1, 2);
       }
-      if (this.part === 'flag' && !up && this.near(p)) prompt(p, x + 10, y - 69, 'Поднять дневной флаг');
+      if (this.part === 'flag' && f[R.crossed] && !up && this.atFlagDeck(p)) prompt(p, x + 10, y - 69, 'Поднять дневной флаг');
     }
   }
 }

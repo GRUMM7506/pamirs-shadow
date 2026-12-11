@@ -35,6 +35,12 @@ export class CliffBrace extends Entity {
 
   override update(p: Play): void {
     if (this.part === 'catch') {
+      // A 3.13.5 slot may have the latch fixed but not the old proximity check.
+      const f = p.save.flags;
+      if (f[C.braced] && f[C.sluice] && !f[C.crossing]) {
+        f[C.crossing] = 1;
+        p.autosave();
+      }
       const t = this.remaining(p);
       const travel = cliffLocked(p) ? 1 : t ? 1 - t / CLIFF_BRACE_FRAMES : 0;
       this.x = this.startX + Math.round(travel * CLIFF_RING_TRAVEL * TILE);
@@ -56,9 +62,10 @@ export class CliffBrace extends Entity {
       p.toastMsg('Трос натянут. Догони скобу справа и ударь её сверху!', '#ffe09b');
     } else if (this.remaining(p) > 0) {
       p.save.flags[C.braced] = 1;
+      p.save.flags[C.crossing] = 1;
       p.autosave();
       sound.sfx('lever');
-      p.toastMsg('Скоба защёлкнулась. Настил больше не бьётся о камень. Поднимись на правый уступ к рейке уровня воды.', '#a9dfba');
+      p.toastMsg('Скоба подняла настил. Путь к мосту открыт: поднимайся по правому уступу.', '#a9dfba');
     } else {
       p.toastMsg('Без натяжения скоба не держит. Начни с левого устоя.', '#e3d0a6');
     }
@@ -118,8 +125,17 @@ export class CliffStep extends Entity {
     ctx.fillStyle = '#583e43';
     ctx.fillRect(x + this.w - 7, y - 5, 7, 18);
     if (!this.solid.active) {
-      ctx.fillStyle = '#8c6a55';
-      ctx.fillRect(x + this.w - 10, y + 10, 5, 25);
+      // The folded deck stays attached to its axle; the gap shows what the brace will lift.
+      ctx.save();
+      ctx.translate(x + this.w - 6, y + 4);
+      ctx.rotate(-0.56);
+      ctx.fillStyle = '#503b42';
+      ctx.fillRect(-(this.w - 4), -3, this.w - 4, 9);
+      ctx.fillStyle = '#9c7655';
+      ctx.fillRect(-(this.w - 4), -2, this.w - 4, 2);
+      ctx.fillStyle = '#75533f';
+      for (let i = 9; i < this.w - 4; i += 12) ctx.fillRect(-i, 0, 1, 5);
+      ctx.restore();
       return;
     }
     ctx.fillRect(x, y, this.w, this.h);

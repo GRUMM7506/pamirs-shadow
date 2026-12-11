@@ -2,7 +2,8 @@
 export function varzobArchitecture(id: string): ((ctx: CanvasRenderingContext2D) => void) | undefined {
   const canopies = id === 'v_road_canopies';
   const tram = id === 'v_road_transfer';
-  if (id !== 'v_upper_channel' && id !== 'v_upper_beacon' && !canopies && !tram) return;
+  const cliff = id === 'v_cliff';
+  if (id !== 'v_upper_channel' && id !== 'v_upper_beacon' && !canopies && !tram && !cliff) return;
   return (ctx) => {
     const fill = (c: string, x: number, y: number, w: number, h: number) => {
       ctx.fillStyle = c;
@@ -37,6 +38,25 @@ export function varzobArchitecture(id: string): ((ctx: CanvasRenderingContext2D)
       fill('#7e5a4e', 346, 114, 77, 5);
       fill('#3e3442', 60, 119, 325, 2);
       fill('#85716a', 60, 119, 325, 1);
+    } else if (cliff) {
+      // The two fixed climbs are the landings of one timber frame anchored in the right bank.
+      const beam = (x: number, y: number, x2: number, y2: number) => {
+        ctx.strokeStyle = '#4a3940';
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+        ctx.strokeStyle = '#997359';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x - 1, y); ctx.lineTo(x2 - 1, y2); ctx.stroke();
+      };
+      beam(297, 64, 355, 207);
+      beam(367, 112, 367, 208);
+      beam(255, 66, 309, 111);
+      beam(303, 115, 366, 157);
+      beam(357, 161, 386, 207);
+      for (const [x, y] of [[300, 66], [317, 112], [364, 112], [354, 160], [365, 202]]) {
+        fill('#382c36', x - 4, y - 3, 9, 7);
+        fill('#9d8270', x, y, 2, 2);
+      }
     } else if (id === 'v_upper_channel') {
       // Stone flume built into the slope below the foot of the mountainside.
       for (let x = 93; x < 466; x += 23) {

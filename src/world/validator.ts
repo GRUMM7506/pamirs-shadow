@@ -548,8 +548,10 @@ export function validateWorld(
       if (e.type === 'riverBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:v_river_sluice', need: 'ab:pogo' });
       // Время отскока и подвижная скоба отдельно проверяются через управление в браузере.
       if (e.type === 'cliffBrace' && e.part === 'anchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:v_cliff_tension', need: ['ab:pogo', 'flag:' + CLIFF.sluice] });
-      if (e.type === 'cliffBrace' && e.part === 'catch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CLIFF.braced, need: 'flag:v_cliff_tension' });
-      if (e.type === 'riverSignal' && e.part === 'gauge') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CLIFF.crossing, need: ['flag:' + CLIFF.sluice, 'flag:' + CLIFF.braced] });
+      if (e.type === 'cliffBrace' && e.part === 'catch') {
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CLIFF.braced, need: 'flag:v_cliff_tension' });
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CLIFF.crossing, need: 'flag:' + CLIFF.braced });
+      }
       if (e.type === 'riverSignal' && e.part === 'beacon') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:v_upper_lantern', need: 'ab:wall' });
       if (e.type === 'lakeGuide' && e.part === 'bank') {
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_line', need: 'ab:swim' });

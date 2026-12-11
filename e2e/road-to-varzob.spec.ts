@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import { BIT } from '../src/engine/input';
+import { auditTouches, FannTouch, type FannWindow } from './fann-input';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
@@ -74,6 +76,12 @@ test('Дорога в Варзоб: Навесы, каретка под весо
       jumpTo(420, 208);
       jumpTo(345, 176);
     };
+    at(56);
+    step('up');
+    step('jump', 25);
+    step('up');
+    step('', 35);
+    const groundDoesNotWork = !flag('v_road_signal') && !flag('v_road_crossed') && car.x === 320;
     board();
     step('', 25);
     const movedWithWeight = car.x < 290;
@@ -87,6 +95,16 @@ test('Дорога в Варзоб: Навесы, каретка под весо
     const reset = car.x === 320;
     board();
     go('', () => flag('v_road_crossed') > 0, 'доехать до упора');
+    step('down+jump');
+    step('', 35);
+    at(56);
+    step('up');
+    const floorStillNoFlag = !flag('v_road_signal') && p.player.bottom === 240;
+    at(424);
+    step('up');
+    const recallFromWest = car.x === 320 && flag('v_road_crossed') === 1;
+    board();
+    go('', () => car.x === 96, 'доехать после вызова');
 
     go('left', () => p.player.cx < 61, 'перейти к флажку');
     step('', 9);
@@ -110,9 +128,9 @@ test('Дорога в Варзоб: Навесы, каретка под весо
     const north = p.def.id;
     d.tp('v_foot', 57, 14);
     go('right', () => p.def.id === 'v_gorge', 'выйти к Камнепаду');
-    return { started, blocked, movedWithWeight, stopsWithoutWeight, reset, signal, opened, north, finish: p.def.id, done: flag('v_road_done'), dispatch: flag('c_dispatch_done') };
+    return { started, blocked, groundDoesNotWork, movedWithWeight, stopsWithoutWeight, reset, floorStillNoFlag, recallFromWest, signal, opened, north, finish: p.def.id, done: flag('v_road_done'), dispatch: flag('c_dispatch_done') };
   });
-  expect(state).toEqual({ started: 1, blocked: [true, true], movedWithWeight: true, stopsWithoutWeight: true, reset: true, signal: 1, opened: [false, false], north: 'v_river', finish: 'v_gorge', done: 1, dispatch: 1 });
+  expect(state).toEqual({ started: 1, blocked: [true, true], groundDoesNotWork: true, movedWithWeight: true, stopsWithoutWeight: true, reset: true, floorStillNoFlag: true, recallFromWest: true, signal: 1, opened: [false, false], north: 'v_river', finish: 'v_gorge', done: 1, dispatch: 1 });
 });
 
 test('До Змея дорога закрыта, старый слот с посещённым Варзобом открывает оба подхода', async ({ page }) => {
@@ -144,4 +162,42 @@ test('До Змея дорога закрыта, старый слот с пос
     const escaped = p.def.id === 'v_foot' && p.player.cx <= 792;
     return { old, fresh, started: p.save.flags.v_road_brief ?? 0, hint, escaped };
   })).toMatchObject({ old: [false, false], fresh: [true, true], started: 0, escaped: true, hint: expect.stringContaining('ещё Змей') });
+});
+
+test('Тач: с верхнего настила на каретку, затем к флагу', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await auditTouches(page);
+    await page.goto(new URL('/?room=v_road_transfer&tx=26&ty=10&ab=dash&hd=1', baseURL).href);
+    const state = () => page.evaluate(() => {
+      const p = (window as unknown as FannWindow).__dev.play()!;
+      return { cx: p.player.cx, feet: p.player.bottom, onGround: p.player.onGround, crossed: p.save.flags.v_road_crossed ?? 0, raised: p.save.flags.v_road_signal ?? 0 };
+    });
+    await page.waitForFunction(() => (window as unknown as FannWindow).__dev?.play()?.player.onGround);
+    // Checkpoint: Nasiba has already asked for the signal.
+    await page.evaluate(() => { (window as unknown as FannWindow).__dev.play()!.save.flags.v_road_brief = 1; });
+    expect(await state()).toMatchObject({ feet: 176, crossed: 0, raised: 0 });
+    const touch = new FannTouch(page, await context.newCDPSession(page));
+    await touch.button('jump');
+    await touch.stick(-24, 0);
+    await touch.mask(BIT.left | BIT.jump);
+    await expect.poll(async () => (await state()).cx, { intervals: [16, 25, 35] }).toBeLessThanOrEqual(365);
+    await touch.release();
+    await expect.poll(async () => (await state()).crossed).toBe(1);
+    expect(await state()).toMatchObject({ feet: 176, raised: 0 });
+    await touch.stick(-24, 0);
+    await touch.mask(BIT.left);
+    await expect.poll(async () => (await state()).cx, { intervals: [16, 25, 35] }).toBeLessThanOrEqual(63);
+    await touch.release();
+    await touch.stick(0, -24);
+    await touch.mask(BIT.up);
+    await expect.poll(async () => (await state()).raised).toBe(1);
+    await touch.release();
+    const audit = await page.evaluate(() => (window as unknown as FannWindow).__fannTouchAudit);
+    expect(audit).toMatchObject({ synthetic: 0, keyboard: 0 });
+    expect(audit.maxActive).toBeGreaterThanOrEqual(2);
+  } finally {
+    await context.close();
+  }
 });

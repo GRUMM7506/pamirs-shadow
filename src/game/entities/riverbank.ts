@@ -31,7 +31,7 @@ export class RiverBrake extends Entity {
       p.toastMsg('Камень держит заслонку. Нужен удар сверху: {down} + {attack}.', '#e3d0a6');
       return false;
     }
-    if (!p.save.flags[C.sluice]) set(p, C.sluice, 'Заслонка села. Вода пошла мимо нижнего настила. На Обрыве закрепи настил и подойди к рейке уровня воды.');
+    if (!p.save.flags[C.sluice]) set(p, C.sluice, 'Вода спала. На Обрыве закрепи трос, чтобы поднять настил к мосту.');
     return true;
   }
 
@@ -57,23 +57,16 @@ export class RiverSignal extends Entity {
     if (p.modal || !this.near(p)) return;
     const f = p.save.flags;
     if (this.part === 'gauge') {
-      // The rack is an indicator, not a hidden switch. Walk up to it on the shelf.
+      // The gauge reports the state of the crossing; approaching it changes nothing.
       const dry = !!f[C.sluice] || !!f[C.crossing] || !!f['boss:dev'];
-      const ready = dry && !!f[C.braced];
-      if (ready && !f[C.crossing] && !f['boss:dev'] && p.player.onGround) {
-        set(p, C.crossing, 'Вода ниже красной черты, настил держится. Прыгай по настилам наверх, к мосту Дева.');
-        return;
-      }
       if (!p.input.pressed('up')) return;
       p.input.consume();
       if (f['boss:dev'] || f[C.crossing]) {
         p.toastMsg('Вода ниже красной черты, настил держится. К мосту — по настилам наверх.', '#e3d0a6');
       } else if (!dry) {
         p.toastMsg('Вода закрывает красную черту. Вернись к заслонке в Камнепаде.', '#e3d0a6');
-      } else if (!ready) {
-        p.toastMsg('Вода ушла, но настил не закреплён. Ударь сверху по левому устою, затем по правой скобе.', '#e3d0a6');
       } else {
-        p.toastMsg('Приземлись на уступ рядом с рейкой. Отсюда видно, ниже ли вода красной черты.', '#e3d0a6');
+        p.toastMsg('Вода ушла, но настил не закреплён. Ударь сверху по левому устою, затем по правой скобе.', '#e3d0a6');
       }
       return;
     }
@@ -96,7 +89,7 @@ export class RiverSignal extends Entity {
       const dry = !!f[C.sluice] || !!f[C.crossing] || !!f['boss:dev'];
       const pass = !!f[C.crossing] || !!f['boss:dev'];
       drawStoryProp(ctx, 'gauge', x + 8, y + 16, +dry + (pass ? 2 : 0));
-      drawText(ctx, pass ? 'К МОСТУ НАВЕРХ' : 'УРОВЕНЬ ВОДЫ', x + 8, y - 51, {
+      drawText(ctx, pass ? 'К МОСТУ НАВЕРХ' : dry ? 'НАСТИЛ ОПУЩЕН' : 'ВОДА ВЫШЕ МЕТКИ', x + 8, y - 51, {
         align: 'center', color: pass ? '#b5e6c9' : '#efd5b1',
       });
     } else {

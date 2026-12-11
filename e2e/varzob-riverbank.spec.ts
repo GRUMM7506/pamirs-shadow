@@ -5,7 +5,7 @@ import type { TouchControls } from '../src/ui/touch';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
-test('Варзоб перед Девом: заслонка, два отскока по устоям, мерка и настоящий вход на мост', async ({ page }) => {
+test('Варзоб перед Девом: заслонка, два отскока открывают настоящий вход на мост без проверки у рейки', async ({ page }) => {
   await page.goto('/?room=v_gorge&ab=dash,pogo&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
@@ -105,18 +105,16 @@ test('Варзоб перед Девом: заслонка, два отскок�
     const braced = p.save.flags.v_cliff_braced;
     const savedBrace = stored().v_cliff_braced;
     if (!braced) throw new Error('Не защёлкнулась скоба: ' + JSON.stringify({ ...d.state(), feet: p.player.bottom, ring: catchRing.cx, toast: p.toast?.text }));
+    const crossing = p.save.flags.v_river_crossing;
+    const gauge = p.toast?.text;
     step('', 40);
     at(305);
     jumpTo(372, 208);
-    // Standing beside the dry rack confirms it without asking for another button.
-    go('', () => !!p.save.flags.v_river_crossing, 'автоматическая проверка уровня');
-    const gauge = p.toast?.text;
-    const crossing = p.save.flags.v_river_crossing;
     const safeCliff = p.hp === hp;
     jumpTo(376, 160);
-    jumpTo(344, 128);
-    jumpTo(340, 96);
-    jumpTo(281, 48);
+    jumpTo(340, 112);
+    jumpTo(275, 64);
+    jumpTo(243, 16);
     at(240);
     enter('jump', 'v_ledge');
     const gateOpen = !p.map.solidRect(16, 10 * 16, 8, 8);
@@ -132,7 +130,7 @@ test('Варзоб перед Девом: заслонка, два отскок�
     early: false, denied: expect.stringContaining('Вода закрывает'), wrong: false, sluice: 1, safe: true,
     flow: 0, deniedAfterSluice: expect.stringContaining('настил не закреплён'),
     reversed: true, side: true, moved: true, reset: true, notSavedHalfway: true, braced: 1, savedBrace: 1, safeCliff: true,
-    gauge: expect.stringContaining('настил держится'), crossing: 1, gateOpen: true, room: 'v_bridge',
+    gauge: expect.stringContaining('Путь к мосту открыт'), crossing: 1, gateOpen: true, room: 'v_bridge',
   });
 });
 
@@ -242,6 +240,25 @@ test('Слот с ранее открытым мостом загружаетс�
     return { loaded, room: p.def.id, coins: p.save.coins, renewed: !!p.save.flags.v_cliff_braced };
   });
   expect(result).toEqual({ loaded: 'v_ledge', room: 'v_bridge', coins: 56, renewed: false });
+});
+
+test('Слот 3.13.5 с закреплённой скобой не требует подходить к рейке', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+      version: 3, room: 'v_cliff', abilities: ['dash', 'pogo'], coins: 61,
+      flags: { v_river_sluice: 1, v_cliff_braced: 1 },
+    }));
+    localStorage.setItem('pamir_shadow_last', '0');
+  });
+  await page.goto('/?hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  expect(await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
+    const p = d.play()!;
+    return { room: p.def.id, coins: p.save.coins, opened: p.save.flags.v_river_crossing };
+  })).toEqual({ room: 'v_cliff', coins: 61, opened: 1 });
 });
 
 test('Тач: цепкие руки проводят от подножия стены до верхнего фонаря', async ({ browser }) => {
