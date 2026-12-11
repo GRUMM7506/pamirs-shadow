@@ -13,6 +13,7 @@ import { flushHalos } from '../gfx/mobfx';
 import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
 import { renderProfile } from '../gfx/render-profile';
+import { pamirArchitecture } from '../gfx/pamir-architecture';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
@@ -1129,6 +1130,8 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
+    const architecture = pamirArchitecture(this.def.id);
+    if (architecture) return { zid: this.def.zone, seed: 0, items: [], architecture };
     const ents = this.room.ents;
     if (ents.some((e) => e.type.startsWith('boss'))) return null;
     const avoid: SceneAvoid[] = [];
