@@ -11,6 +11,7 @@ const IDS = {
   window: 6, ledger: 7, clothBench: 8, afterWindow: 9, pedal: 10,
   threshold: 11, crank: 12, booth: 13, dispatchArch: 14, relay: 15,
   switchboard: 16, riverBrake: 17, gauge: 18, brace: 19,
+  rescueDrum: 20, rescueSled: 21, shelterStove: 22, shelterGuard: 23,
 } as const;
 export type StoryProp = keyof typeof IDS;
 
@@ -154,6 +155,79 @@ function paint(kind: StoryProp, state: number): Art {
       a.line(0, -7, on ? 9 : -8, on ? -12 : -2, BRASS, 3);
       a.circle(on ? 9 : -8, on ? -12 : -2, 2, '#d1b17a');
       a.bolt(-12, -27); a.bolt(12, -27); a.bolt(-12, -6); a.bolt(12, -6);
+      break;
+    }
+    case 'rescueDrum': {
+      a.wood(-20, -8, 40, 9);
+      a.metal(-18, -44, 7, 36);
+      a.metal(12, -44, 7, 36);
+      a.metal(-12, -35, 25, 17);
+      for (let i = -9; i < 12; i += 3) a.line(i, -33, i - 4, -20, '#b19c80');
+      a.circle(-12, -27, 10, OUT);
+      a.circle(-12, -27, 8, IRON_L, false);
+      a.circle(-12, -27, 3, GOLD);
+      a.bolt(15, -32);
+      a.bolt(-14, -5);
+      a.bolt(13, -5);
+      break;
+    }
+    case 'rescueSled': {
+      a.line(-19, -1, 19, -1, OUT, 3);
+      a.line(-19, -2, -23, -7, IRON_L, 2);
+      a.line(19, -2, 23, -7, IRON_L, 2);
+      a.line(-19, -2, 19, -2, IRON_L);
+      a.wood(-17, -7, 34, 5);
+      if (on) {
+        a.ellipse(9, -19, 5, 6, '#ce9b83');
+        a.ellipse(8, -23, 6, 4, '#52677a');
+        a.rect(7, -23, 7, 1, '#8d9ba5');
+        a.dot(12, -19, OUT);
+        a.line(4, -17, 8, -14, '#bd8a80', 3);
+        a.ellipse(-3, -11, 10, 5, '#8b5364');
+        a.line(-10, -13, 3, -15, '#b77579', 2);
+        a.line(-13, -9, 5, -9, '#654258', 2);
+        a.rect(6, -13, 5, 3, '#d0a08c');
+      }
+      a.line(-16, -6, -2, -25, '#c3a879');
+      a.line(16, -6, 2, -25, '#c3a879');
+      a.metal(-3, -28, 7, 5, true);
+      break;
+    }
+    case 'shelterStove': {
+      a.shadow(0, 0, 36);
+      a.metal(-14, -33, 28, 27);
+      a.metal(-16, -34, 32, 5);
+      a.metal(-11, -7, 4, 7);
+      a.metal(7, -7, 4, 7);
+      a.rect(-10, -24, 19, 12, OUT);
+      a.rect(-8, -22, 15, 8, on ? '#ad5b3c' : '#393441');
+      if (on) {
+        a.ellipse(0, -17, 6, 3, '#ea9955');
+        a.rect(-2, -21, 4, 6, '#f4c484');
+        a.rect(0, -19, 2, 4, '#ffe5ad');
+      }
+      a.line(-5, -22, -5, -15, IRON);
+      a.line(4, -22, 4, -15, IRON);
+      a.bolt(10, -19);
+      a.metal(-3, -45, 8, 11);
+      break;
+    }
+    case 'shelterGuard': {
+      a.shadow(0, 0, 26);
+      a.wood(-12, -10, 23, 5);
+      a.line(-9, -6, -9, 0, IRON, 2);
+      a.line(8, -6, 8, 0, IRON, 2);
+      a.line(2, -11, 9, -8, '#74516b', 5);
+      a.line(9, -8, 8, -2, '#604859', 4);
+      a.line(8, -1, 13, -1, '#342b38', 3);
+      a.ellipse(-3, -17, 7, 9, '#865064');
+      a.line(-7, -21, -6, -13, '#b07179', 3);
+      a.ellipse(-1, -29, 5, 6, '#c2917f');
+      a.rect(2, -28, 4, 3, '#d5a58a');
+      a.ellipse(-2, -33, 6, 4, '#5e516f');
+      a.line(-7, -32, 3, -32, '#8c7c94');
+      a.line(-4, -19, 3, -14, '#ad737a', 3);
+      a.line(3, -14, 9, -17, '#c39482', 2);
       break;
     }
     case 'lantern': {

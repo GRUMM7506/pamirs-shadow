@@ -1,6 +1,6 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
-import { drawText } from '../../gfx/font';
+import { drawStoryProp } from '../../gfx/story-props';
 import { DialogModal } from '../../ui/dialog';
 import { Entity } from '../entity';
 import type { Play } from '../play';
@@ -9,6 +9,16 @@ import { Anchor, prompt } from './items';
 const ROPE = 'pamir_rope_set';
 const RELIEF = 'pamir_relief_done';
 const PULL_FRAMES = 84;
+
+function cable(ctx: CanvasRenderingContext2D, x: number, y: number, toX: number, toY: number, sag: number): void {
+  ctx.strokeStyle = sag ? '#99867d' : '#e6c596';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo((x + toX) / 2, (y + toY) / 2 + sag, toX, toY);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+}
 
 /** Защёлка срабатывает именно на подходе крюком, не от удара или касания. */
 export class RescueAnchor extends Anchor {
@@ -24,12 +34,11 @@ export class RescueAnchor extends Anchor {
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    ctx.strokeStyle = p.save.flags[ROPE] ? '#8dcbb6' : '#f4c370';
-    ctx.strokeRect(x - 4, y - 4, 16, 16);
-    if (p.save.flags[ROPE]) {
-      ctx.fillStyle = '#caab77';
-      ctx.fillRect(x + 3, 0, 2, Math.max(0, y));
-    }
+    const fixed = !!p.save.flags[ROPE];
+    cable(ctx, x + 4, y + 4, x + 118, y - 23, fixed ? 0 : 64);
+    cable(ctx, x + 4, y + 4, x - 9, y - 48, fixed ? 0 : 25);
+    ctx.strokeStyle = fixed ? '#9fd4b8' : '#e0b46e';
+    ctx.strokeRect(x - 3, y - 3, 14, 14);
     super.render(ctx, p, x, y);
   }
 }
@@ -71,32 +80,25 @@ export class RescueWinch extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const done = !!p.save.flags[RELIEF];
-    const progress = done ? 1 : this.travel / PULL_FRAMES;
-    const cartX = x + Math.round(181 - progress * 140);
-    const cartY = y + Math.round(-3 + (1 - progress) * 15);
-    ctx.strokeStyle = p.save.flags[ROPE] ? '#cbb784' : '#777086';
+    const travel = done ? 1 : this.travel / PULL_FRAMES;
+    const progress = travel * travel * (3 - 2 * travel);
+    const drumX = x + 8;
+    const floor = y + 16;
+    const pulleyX = x + 103;
+    const pulleyY = y - 134;
+    const cartFloor = floor - 7 - Math.round(progress * 89);
+    const fixed = !!p.save.flags[ROPE];
+    cable(ctx, drumX + 11, floor - 32, pulleyX, pulleyY, fixed ? 0 : 38);
+    cable(ctx, pulleyX, pulleyY, pulleyX - 3, cartFloor - 27, fixed ? 0 : 34);
+    drawStoryProp(ctx, 'rescueDrum', drumX, floor);
+    const arm = this.travel / 3;
+    ctx.strokeStyle = '#d7b78a';
     ctx.beginPath();
-    ctx.moveTo(x + 6, y - 16);
-    ctx.lineTo(cartX + 4, cartY + 4);
+    ctx.moveTo(drumX - 12, floor - 27);
+    ctx.lineTo(drumX - 12 + Math.round(Math.cos(arm) * 9), floor - 27 + Math.round(Math.sin(arm) * 9));
     ctx.stroke();
-    ctx.fillStyle = '#443347';
-    ctx.fillRect(x - 4, y - 16, 24, 30);
-    ctx.fillStyle = '#8c7485';
-    ctx.fillRect(x - 1, y - 13, 18, 18);
-    ctx.fillStyle = '#cfab77';
-    ctx.fillRect(x + 4, y - 8, 8, 8);
-    const hand = this.travel && !done ? Math.floor(this.travel / 5) % 3 : 0;
-    ctx.fillStyle = '#343047';
-    ctx.fillRect(x + 6 + hand * 3, y - 12 + hand * 3, 2, 11);
-    ctx.fillStyle = '#92756b';
-    ctx.fillRect(cartX - 4, cartY + 9, 28, 4);
-    ctx.fillStyle = '#5a516b';
-    ctx.fillRect(cartX + 2, cartY + 3, 16, 7);
-    ctx.fillStyle = '#b05b62';
-    ctx.fillRect(cartX + 6, cartY - 5, 8, 10);
-    ctx.fillStyle = '#e3ad8a';
-    ctx.fillRect(cartX + 9, cartY - 7, 4, 5);
-    if (!done && this.travel === 0 && this.near(p)) prompt(p, x + 8, y - 35, 'Поднять дозорного');
+    drawStoryProp(ctx, 'rescueSled', pulleyX - 3, cartFloor, done ? 0 : 1);
+    if (!done && this.travel === 0 && this.near(p)) prompt(p, drumX, y - 44, 'Поднять дозорного');
   }
 }
 
@@ -131,26 +133,14 @@ export class RescueShelter extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const warm = !!p.save.flags[RELIEF];
-    ctx.fillStyle = '#4f3b4e';
-    ctx.fillRect(x - 53, y - 32, 102, 45);
-    ctx.fillStyle = '#272535';
-    ctx.fillRect(x - 48, y - 27, 92, 37);
-    drawText(ctx, 'СМЕНА', x - 2, y - 26, { align: 'center', color: warm ? '#f4d2a6' : '#aaa3b7', shadow: null });
-    ctx.fillStyle = '#68565b';
-    ctx.fillRect(x + 16, y - 11, 20, 26);
-    ctx.fillStyle = warm ? '#fdb56b' : '#3c374b';
-    ctx.fillRect(x + 21, y - 5, 10, 12);
+    const floor = y + 16;
+    drawStoryProp(ctx, 'shelterStove', x + 34, floor, +warm);
     if (!warm) return;
-    ctx.fillStyle = '#924c62';
-    ctx.fillRect(x - 24, y - 3, 12, 18);
-    ctx.fillStyle = '#d8ad8e';
-    ctx.fillRect(x - 25, y - 10, 10, 9);
-    ctx.fillStyle = '#645471';
-    ctx.fillRect(x - 26, y - 13, 11, 5);
-    if (this.near(p)) prompt(p, x + 8, y - 50, 'Прочитать записку Сафара');
+    drawStoryProp(ctx, 'shelterGuard', x - 10, floor);
+    if (this.near(p)) prompt(p, x + 8, y - 52, 'Прочитать записку Сафара');
   }
 
   override lights(p: Play): void {
-    if (p.save.flags[RELIEF]) p.lightLayer.add(this.x + 25, this.y, 72, '#ffb066', 0.58, 0.09);
+    if (p.save.flags[RELIEF]) p.lightLayer.add(this.x + 34, this.y - 3, 95, '#ffb066', 0.66, 0.09);
   }
 }

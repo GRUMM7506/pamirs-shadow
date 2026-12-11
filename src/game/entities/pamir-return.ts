@@ -2,6 +2,7 @@ import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
+import { windGust } from '../player';
 import { DialogModal } from '../../ui/dialog';
 import { PAMIR_RETURN as R } from '../../world/pamir-return';
 import { Entity } from '../entity';
@@ -12,11 +13,14 @@ const LINEN = '#ffe2aa';
 const GREEN = '#9fe1d0';
 
 export class ReturnVane extends Anchor {
+  private hoistedAt: number | null = null;
+
   override update(p: Play): void {
     const pl = p.player;
     if (p.save.flags[R.raised] || !p.save.flags.pamir_relief_done || pl.state !== 'hook' ||
         pl.hookTarget?.x !== this.cx || pl.hookTarget.y !== this.cy ||
         Math.hypot(pl.cx - this.cx, pl.cy - this.cy) >= 27) return;
+    this.hoistedAt = p.time;
     p.save.flags[R.raised] = 1;
     p.autosave();
     sound.sfx('lever');
@@ -26,12 +30,16 @@ export class ReturnVane extends Anchor {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     drawStoryProp(ctx, 'mast', x + 1, y + 13);
     const raised = !!p.save.flags[R.raised];
-    const top = y - (raised ? 58 : 19);
-    const width = raised ? 32 : 10;
+    const lift = raised ? this.hoistedAt === null ? 1 : Math.min(1, (p.time - this.hoistedAt) / 30) : 0;
+    const top = y - 9 - Math.round(lift * 56);
+    const width = 9 + Math.round(lift * 35);
+    const wind = windGust(p.time);
+    ctx.fillStyle = '#c9b595';
+    ctx.fillRect(x - 3, y - 70, 1, 73);
     const sent = !!p.save.flags[R.sent];
     // Woven cloth bends in narrow strips; the hem and pale stitched stripe follow the wind.
     for (let i = 0; i < width; i++) {
-      const bend = raised ? Math.round(Math.sin(p.time / 9 - i * 0.15) * i / 14) : Math.floor(i / 4);
+      const bend = raised ? Math.round(Math.sin(p.time / 9 - i * 0.15) * i * lift * wind / 9) : Math.floor(i / 4);
       const fold = i % 11;
       ctx.fillStyle = sent ? fold < 3 ? '#4e776f' : '#85a798' : fold < 3 ? '#7c443d' : '#b86d53';
       ctx.fillRect(x - 2 + i, top + bend, 1, 14);
@@ -85,6 +93,21 @@ export class ReturnWindow extends Entity {
     const f = p.save.flags;
     if (this.hisor && !f[R.sent]) return;
     drawStoryProp(ctx, 'window', x + 8, y + 16, +!!f[R.sent] + (this.hisor ? 2 : 0));
+    if (!this.hisor && f[R.raised]) {
+      const phase = p.time % 115;
+      const flash = f[R.sent] || phase < 17 || (phase >= 29 && phase < 46);
+      // A distant lantern is seen through the observation slit.
+      ctx.fillStyle = '#263244';
+      ctx.fillRect(x - 7, y - 13, 12, 9);
+      ctx.fillStyle = '#49566a';
+      ctx.fillRect(x - 3, y - 15, 4, 4);
+      ctx.fillStyle = f[R.sent] ? '#a8e4c5' : flash ? '#fff1b6' : '#a17765';
+      ctx.fillRect(x - 3, y - 12, 5, 4);
+      if (flash) {
+        ctx.fillStyle = 'rgba(247,192,107,0.35)';
+        ctx.fillRect(x - 6, y - 14, 11, 8);
+      }
+    }
     if (this.hisor) {
       drawText(ctx, 'ПАМИР: ПРИНЯТО', x + 8, y - 38, { align: 'center', color: GREEN });
     } else if (!f[R.sent] && this.near(p)) {

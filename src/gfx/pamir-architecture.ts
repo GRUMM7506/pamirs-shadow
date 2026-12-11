@@ -164,9 +164,139 @@ function watchBoard(a: Architecture): void {
   a.lamp(428, 93);
 }
 
+function reliefLedge(a: Architecture): void {
+  const p = a.p;
+  // Галереи прижаты к склону. Посты нижних настилов несут ферму верхнего люка.
+  a.poly('#414b61', [[313, 0], [374, 21], [409, 18], [461, 56], [464, 240], [316, 240], [335, 184], [313, 139], [324, 111], [297, 65]]);
+  a.poly('#546479', [[366, 33], [414, 23], [463, 55], [462, 66], [415, 45], [390, 70], [357, 91], [335, 141], [347, 176], [325, 228], [313, 239], [332, 183], [313, 139], [324, 109]]);
+  a.trestle(110, 219, 197, 240);
+  a.trestle(172, 285, 149, 240);
+  a.trestle(183, 307, 85, 144, iron);
+  a.trestle(183, 307, 35, 85, iron);
+  a.rail(116, 208, 192);
+  a.rail(176, 227, 144);
+  a.beam(179, 30, 314, 30, 7, iron);
+  a.beam(219, 28, 219, 6, 5, iron);
+  a.beam(269, 28, 269, 6, 5, iron);
+  a.beam(308, 74, 362, 62, 7, iron);
+  a.beam(307, 122, 361, 66, 5, iron);
+  p.circle(235, 36, 5, '#383240');
+  p.circle(235, 36, 3, '#9c8977', false);
+  p.circle(362, 61, 7, '#283044');
+  p.circle(362, 61, 4, '#978379', false);
+  a.lamp(166, 124);
+}
+
+function reliefWinch(a: Architecture): void {
+  const p = a.p;
+  // Портал над шахтой и ролик на консоли; крыша прикрывает барабан и выпуск троса.
+  a.planks(62, 123, 158, 98);
+  a.poly('#374355', [[45, 129], [88, 101], [279, 77], [329, 81], [361, 112], [36, 142]]);
+  a.poly('#4f6274', [[43, 128], [85, 100], [279, 75], [330, 80], [351, 100], [313, 93], [107, 119]]);
+  p.line(44, 127, 86, 100, snow, 2);
+  p.line(86, 100, 279, 75, snow, 2);
+  p.line(279, 75, 330, 80, '#829ab0', 2);
+  for (let x = 91; x < 325; x += 24) {
+    const ridge = x < 279 ? 100 - Math.floor((x - 86) * 25 / 193) : 75 + Math.floor((x - 279) / 10);
+    p.line(x, ridge + 3, x - 19, ridge + 27, '#475569');
+    p.line(x + 1, ridge + 4, x - 17, ridge + 27, '#5e6e80');
+  }
+  a.beam(63, 136, 63, 240, 10);
+  a.beam(204, 122, 204, 240, 10, iron);
+  a.beam(306, 108, 306, 240, 10, iron);
+  a.beam(205, 117, 308, 107, 8, iron);
+  a.beam(208, 150, 239, 114, 6, iron);
+  a.beam(304, 143, 274, 109, 6, iron);
+  a.footing(63, 240);
+  a.footing(204, 240, iron);
+  a.footing(306, 240, iron);
+  p.circle(247, 90, 10, '#252938');
+  p.circle(247, 90, 8, '#7f7880', false);
+  p.circle(247, 90, 2, '#c1a38b');
+  a.beam(268, 111, 268, 240, 4, iron);
+  for (const y of [135, 165, 196, 224]) a.bolt(268, y);
+  a.trestle(279, 330, 149, 240, iron);
+  a.rail(280, 332, 144);
+  a.lamp(119, 167);
+  a.lamp(323, 126);
+  for (const x of [46, 446]) {
+    a.beam(x, 169, x, 240, 7, iron);
+    a.beam(x - 18, 173, x + 17, 173, 9, iron);
+    a.bolt(x, 173);
+  }
+}
+
+function reliefShelter(a: Architecture): void {
+  const p = a.p;
+  // Тамбур слева, печь в середине и нары у дальней стены.
+  a.planks(64, 129, 351, 111);
+  a.poly('#4d4250', [[33, 136], [87, 101], [414, 104], [450, 140], [416, 142], [397, 122], [93, 123], [61, 145]]);
+  a.beam(86, 107, 409, 108, 9);
+  a.beam(51, 137, 89, 107, 7);
+  a.beam(410, 108, 442, 138, 7);
+  for (const x of [64, 161, 310, 414]) {
+    a.beam(x, 133, x, 240, 10);
+    a.beam(x, 153, x + (x === 414 ? -19 : 19), 130, 5);
+    a.footing(x, 240);
+  }
+  a.beam(63, 130, 416, 130, 8);
+  p.rect(177, 149, 124, 91, '#464456');
+  for (let row = 0; row < 6; row++) {
+    const y = 150 + row * 15;
+    p.rect(178, y, 122, 1, '#262835');
+    p.rect(178, y + 1, 122, 1, '#645767');
+    for (let x = 184 + (row % 2) * 11; x < 298; x += 22) p.rect(x, y, 1, 15, '#353342');
+  }
+  a.beam(275, 195, 275, 92, 8, iron);
+  a.beam(275, 93, 297, 71, 8, iron);
+  a.beam(297, 71, 297, 17, 8, iron);
+  for (const y of [127, 151, 180]) p.rect(269, y, 13, 3, '#6a6470');
+  a.beam(327, 167, 327, 237, 6);
+  a.beam(398, 167, 398, 237, 6);
+  for (const y of [184, 218]) {
+    a.beam(324, y, 401, y, 7);
+    p.rect(331, y - 8, 63, 5, '#645568');
+    p.rect(339, y - 10, 33, 6, '#7b5667');
+    p.rect(379, y - 9, 15, 5, '#a49497');
+  }
+  a.beam(79, 187, 143, 187, 7);
+  for (const x of [91, 117, 134]) {
+    p.rect(x, 192, 2, 17, '#a38e83');
+    p.rect(x - 3, 196, 7, 10, '#65566a');
+  }
+  a.lamp(82, 167, '#c5b0a4');
+}
+
+function returnVane(a: Architecture): void {
+  const p = a.p;
+  a.poly('#424963', [[463, 23], [434, 60], [446, 102], [399, 130], [376, 170], [344, 189], [320, 237], [464, 241]]);
+  a.poly('#555e75', [[462, 65], [454, 113], [416, 140], [388, 185], [352, 204], [341, 240], [315, 240], [338, 194], [367, 172], [391, 131], [431, 106]]);
+  a.trestle(113, 167, 197, 240);
+  a.trestle(267, 315, 197, 240, iron);
+  a.trestle(173, 228, 117, 240);
+  a.beam(173, 142, 228, 142, 6);
+  a.beam(225, 175, 174, 235, 5);
+  a.trestle(299, 342, 149, 240, iron);
+  a.beam(335, 80, 430, 80, 7, iron);
+  a.beam(337, 84, 385, 146, 7, iron);
+  a.beam(377, 83, 377, 150, 7, iron);
+  a.rail(324, 359, 80);
+  a.rail(301, 349, 144);
+  // Контровые ванты заканчиваются на соседних опорах, ниже полотна остаётся проход.
+  p.line(201, 44, 171, 111, '#7b6e76');
+  p.line(201, 44, 227, 112, '#7b6e76');
+  a.bolt(171, 111);
+  a.bolt(227, 112);
+  a.lamp(367, 59);
+}
+
 const rooms: Record<string, RoomArt> = {
   p_watch_gully: watchGully,
   p_watch_board: watchBoard,
+  p_relief_ledge: reliefLedge,
+  p_relief_winch: reliefWinch,
+  p_relief_shelter: reliefShelter,
+  p_return_vane: returnVane,
 };
 
 export function pamirArchitecture(id: string): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
