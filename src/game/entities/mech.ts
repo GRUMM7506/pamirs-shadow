@@ -92,6 +92,8 @@ export class NeonSign extends Entity {
 }
 
 /** Ворота: твёрдые, пока не выставлен флаг. */
+export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
+
 export class Gate extends Entity {
   solid: Solid;
   open = 0;
@@ -101,7 +103,7 @@ export class Gate extends Entity {
     ty: number,
     th: number,
     readonly flag: string,
-    readonly style: 'bars' | 'stone' | 'light',
+    readonly style: GateStyle,
     tw = 1,
   ) {
     super();
@@ -187,6 +189,16 @@ export class Gate extends Entity {
       ctx.fillRect(x + 7, top + 2, 2, Math.max(0, vis - 4));
       ctx.fillStyle = rgba('#ffffff', 0.5 + 0.3 * Math.sin(this.t * 0.1));
       ctx.fillRect(x + 7, top + 2, 1, Math.max(0, vis - 4));
+    } else if (this.style === 'shutter') {
+      // Surfaces run across the throat of the gallery; the linked slats retract into its lintel.
+      ctx.fillStyle = '#415367';
+      ctx.fillRect(x + 1, top, 14, vis);
+      ctx.fillStyle = '#8e9da8';
+      for (let yy = 2; yy < vis; yy += 5) ctx.fillRect(x + 1, top + yy, 14, 1);
+      ctx.fillStyle = '#2c3546';
+      ctx.fillRect(x + 12, top, 3, vis);
+      ctx.fillStyle = '#a38665';
+      ctx.fillRect(x, top + vis - 2, 16, 2);
     } else if (this.style === 'stone') {
       // плита с фаской и резной розеткой на каждые два тайла
       const z = p.zone;

@@ -1371,9 +1371,9 @@ export interface SceneAvoid {
 
 /** Что и где стоит в комнате. Считается один раз при входе: пробитая стена картину не меняет. */
 export interface ScenePlan {
+  architecture?: (ctx: C2, glows: SceneGlow[]) => void;
   zid: ZoneId;
   seed: number;
-  architecture?: (ctx: C2) => void;
   /** far — дальний ряд: гуще дымка, рисуется первым и может выглядывать из-за ближнего. */
   items: { st: Stamp; x: number; gy: number; tx: number; ty: number; far: boolean }[];
   /** gy у висящих — нижняя грань потолка. */
@@ -1482,8 +1482,9 @@ export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | nu
 
 /** Нарисовать средний план в задний слой комнаты и добавить его огни. */
 export function paintScenery(bc: C2, plan: ScenePlan, glows: SceneGlow[]): void {
+  plan.architecture?.(bc, glows);
+  if (plan.items.length === 0) return;
   const zs = zoneScenery(plan.zid);
-  plan.architecture?.(bc);
   tmp ??= makeCanvas(TMP, TMP);
   const tc = tmp.getContext('2d', { willReadFrequently: true })!;
   const order = [...plan.items].sort((a, b) => Number(b.far) - Number(a.far));

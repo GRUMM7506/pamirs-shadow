@@ -20,6 +20,7 @@ import { hisorArchitecture } from '../gfx/hisor-architecture';
 import { tugaiSurveyArchitecture } from '../gfx/tugai-architecture';
 import { millArchitecture } from '../gfx/mill-architecture';
 import { varzobArchitecture } from '../gfx/varzob-architecture';
+import { pamirArchitecture } from '../gfx/pamir-architecture';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
@@ -1138,6 +1139,8 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
+    const pamir = pamirArchitecture(this.def.id);
+    if (pamir) return { zid: this.def.zone, seed: 0, items: [], architecture: pamir };
     const ents = this.room.ents;
     if (ents.some((e) => e.type.startsWith('boss'))) return null;
     const avoid: SceneAvoid[] = [];
