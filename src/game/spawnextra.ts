@@ -74,6 +74,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'millBrake': return new MillBrake(def.x, def.y);
     case 'millCargo': return new MillCargo(def.x, def.y, def.display === true);
     case 'millDrive': return new MillDrive(def.x, def.y);
+    case 'millScenery': return null; // Legacy packs: the mill architecture is now baked with the room.
     case 'roadToVarzob':
       return def.part === 'nasiba' || def.part === 'reset' || def.part === 'flag' || def.part === 'post'
         ? new RoadToVarzob(def.x, def.y, def.part) : null;

@@ -166,7 +166,7 @@ test('Тач: удар вниз снимает стопор, но не заме�
     await page.goto(url.href);
     await page.waitForFunction(() => {
       const p = (window as unknown as GameWindow).__dev?.play();
-      return p && p.player.onGround && !p.opening;
+      return p && p.player.onGround && !(p as unknown as { opening: number }).opening;
     });
     const points = await page.evaluate(() => {
       const touch = (window as unknown as { __touch: TouchControls }).__touch;
