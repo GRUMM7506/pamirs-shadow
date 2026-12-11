@@ -1,6 +1,7 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
+import { drawStoryProp } from '../../gfx/story-props';
 import { DialogModal } from '../../ui/dialog';
 import { RATING as Q, RATING_REWARD, WHEEL_END_TILE } from '../../world/rafik-rating';
 import { Entity } from '../entity';
@@ -53,7 +54,7 @@ export class RafikRating extends Entity {
       if (!f[Q.quest]) {
         p.toastMsg('Журнал проверок ищи у переговорника в Ночном дворе.', GOLD);
       } else if (!f[Q.report]) {
-        record(p, Q.report, 'В отчёте: «быстрый проход», а на месте лестница через разрыв. Теперь проверь нижнюю дорожку измерительным колесом.');
+        record(p, Q.report, 'Отчёт рисует прямой путь. Здесь ступени через разрыв. Измерительное колесо ждёт справа.');
       } else p.toastMsg('Прыжок через разрыв не делает лестницу обычным проходом.', GOLD);
       return;
     }
@@ -86,21 +87,9 @@ export class RafikRating extends Entity {
     const f = p.save.flags;
     const done = f[Q.quest] === 2;
     if (this.part === 'wheel') {
-      const rim = '#95a6b0';
-      ctx.fillStyle = '#402a3f';
-      ctx.fillRect(x - 15, y - 13, 22, 3);
-      ctx.strokeStyle = rim;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(x - 12, y - 12);
-      ctx.lineTo(x + 8, y + 6);
-      ctx.stroke();
-      ctx.fillStyle = '#2a2838';
-      ctx.beginPath();
-      ctx.arc(x + 8, y + 6, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = f[Q.wheel] ? TEAL : GOLD;
-      ctx.stroke();
+      drawStoryProp(ctx, 'wheelFrame', x + 8, y + 16, +!!f[Q.wheel]);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = f[Q.wheel] ? '#85bba9' : '#b5976a';
       for (let i = 0; i < 4; i++) {
         const a = this.x / 10 + i * Math.PI / 2;
         ctx.beginPath();
@@ -108,22 +97,13 @@ export class RafikRating extends Entity {
         ctx.lineTo(x + 8 + Math.cos(a) * 8, y + 6 + Math.sin(a) * 8);
         ctx.stroke();
       }
-      if (!f[Q.wheel] && this.near(p)) drawText(ctx, 'ТОЛКАЙ ШАГОМ →', x + 8, y - 27, { align: 'center', color: GOLD });
+      if (!f[Q.wheel] && this.near(p)) drawText(ctx, 'ТОЛКАЙ ШАГОМ', x + 8, y - 31, { align: 'center', color: GOLD });
       return;
     }
     if (this.part === 'route' && !done) return;
-    ctx.fillStyle = '#4d3449';
-    ctx.fillRect(x - 20, y - 28, 56, 40);
-    ctx.fillStyle = this.part === 'phone' ? '#20343e' : '#31263b';
-    ctx.fillRect(x - 17, y - 24, 50, 19);
-    const text = this.part === 'receipt' ? f[Q.report] ? 'РАЗРЫВ' : '4 МИН' : this.part === 'route' || done ? 'ОБХОД' : 'РАФИК';
-    drawText(ctx, text, x + 7, y - 18, { align: 'center', color: done || this.part === 'receipt' && f[Q.report] ? TEAL : GOLD, shadow: null });
-    if (this.part === 'phone') {
-      ctx.fillStyle = '#e2af78';
-      for (let i = 0; i < 5; i++) if (!done) ctx.fillRect(x - 13 + i * 8, y + 1, 5, 3);
-      if (done) drawText(ctx, 'БЕЗ СТУПЕНЕЙ ↓', x + 7, y + 1, { align: 'center', color: TEAL, shadow: null });
-    }
-    if (this.part !== 'route' && this.near(p)) prompt(p, x + 7, y - 42, this.part === 'phone' ? 'Позвать Рафика' : 'Сверить с отчётом');
+    if (this.part === 'phone') drawStoryProp(ctx, 'courierPhone', x + 8, y + 16, +done);
+    else drawStoryProp(ctx, 'routeRegister', x + 8, y + 16, this.part === 'route' ? 2 : +!!f[Q.report]);
+    if (this.part !== 'route' && this.near(p)) prompt(p, x + 7, y - 54, this.part === 'phone' ? 'Позвать Рафика' : 'Сверить с отчётом');
   }
 
   override lights(p: Play): void {

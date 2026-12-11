@@ -13,7 +13,8 @@ const IDS = {
   switchboard: 16, riverBrake: 17, gauge: 18, brace: 19,
   diverStation: 20, signalBell: 21, diveLines: 22, drownedKitchen: 23,
   shutterLatch: 24, shutterRaft: 25, markedJamb: 26,
-  spillWheel: 27, floodStand: 28, floodBook: 29,
+  spillWheel: 27, floodStand: 28, floodBook: 29, addressEntry: 30, enamelPlate: 31,
+  courierPhone: 32, routeRegister: 33, wheelFrame: 34,
 } as const;
 export type StoryProp = keyof typeof IDS;
 
@@ -442,6 +443,114 @@ function paint(kind: StoryProp, state: number): Art {
       a.rect(24, -47, 4, 9, '#35353d'); a.rect(35, -47, 4, 9, '#35353d');
       a.line(36, -38, 33, -23, '#7f776a');
 
+      break;
+    }
+    case 'addressEntry': {
+      a.shadow(0, 0, 68);
+      // A real courtyard gate, with traces of the missing enamel on its jamb.
+      a.stone(-33, -46, 9, 46); a.stone(24, -46, 9, 46);
+      a.stone(-32, -53, 65, 9);
+      a.wood(-24, -43, 48, 43, true);
+      a.line(0, -42, 0, -1, '#302633');
+      for (const y of [-35, -12]) {
+        a.metal(-23, y, 21, 4); a.metal(3, y, 21, 4);
+        a.bolt(-18, y + 1); a.bolt(18, y + 1);
+      }
+      a.circle(-5, -20, 2, BRASS);
+      a.circle(5, -20, 2, BRASS);
+      a.metal(-34, -49, 10, 7, true);
+      a.metal(25, -49, 9, 7, true);
+      // The paint chips and carved pomegranate remain when the number is gone.
+      a.wood(-16, -43, 32, 14, true);
+      a.rect(-14, -40, 7, 2, '#6598ae');
+      a.rect(-14, -38, 3, 3, '#3a6089');
+      a.ellipse(8, -35, 3, 3, '#cf9f74');
+      a.line(6, -40, 8, -38, '#cf9f74');
+      a.line(10, -40, 8, -38, '#cf9f74');
+      a.bolt(-13, -33); a.bolt(13, -33);
+      break;
+    }
+    case 'enamelPlate': {
+      const blue = state !== 1;
+      const fruit = state !== 0;
+      a.shadow(0, 0, 38);
+      a.wood(-14, -22, 29, 18, true);
+      a.metal(-17, -24, 34, 16, true);
+      a.rect(-14, -22, 28, 12, blue ? '#356992' : '#713b51');
+      a.line(-13, -21, 13, -21, blue ? '#83b2bf' : '#b98787');
+      if (blue) a.line(-10, -11, 11, -11, '#83b2bf');
+      a.bolt(-14, -19); a.bolt(14, -19);
+      if (fruit) {
+        a.ellipse(8, -16, 3, 3, GOLD);
+        a.line(6, -21, 8, -19, GOLD); a.line(10, -21, 8, -19, GOLD);
+        a.dot(8, -15, '#9d735f');
+      } else {
+        for (const [x, y] of [[6, -16], [10, -16], [8, -18], [8, -14]] as const) a.dot(x, y, PAPER);
+        a.dot(8, -16, '#e7ae71');
+      }
+      a.wood(-13, -8, 5, 8, true); a.wood(9, -8, 5, 8, true);
+      break;
+    }
+    case 'courierPhone': {
+      a.shadow(0, 0, 41);
+      a.stone(-15, -7, 31, 7);
+      a.wood(-6, -46, 12, 39, true);
+      a.metal(-18, -59, 36, 9);
+      a.wood(-16, -52, 32, 28, true);
+      a.metal(-13, -48, 26, 20);
+      a.metal(-11, -48, 7, 13, true);
+      a.ellipse(-8, -47, 4, 2, IRON_L);
+      a.ellipse(-8, -36, 4, 2, IRON_L);
+      a.line(-7, -36, -5, -30, '#9a7c62');
+      a.line(-5, -30, -1, -31, '#9a7c62');
+      a.rect(0, -46, 9, 12, '#242638');
+      a.rect(1, -45, 7, 3, on ? TEAL : '#b69064');
+      for (let y = -39; y <= -36; y += 3) for (let x = 2; x <= 7; x += 3) a.dot(x, y, '#a28c7d');
+      a.metal(8, -27, 6, 4, true);
+      if (on) {
+        a.rect(-12, -23, 13, 9, PAPER);
+        a.line(-10, -20, -2, -20, '#626c68');
+        a.line(-10, -17, -4, -17, '#626c68');
+      }
+      break;
+    }
+    case 'routeRegister': {
+      a.shadow(0, 0, 58);
+      a.stone(-28, -6, 15, 6);
+      a.metal(-24, -29, 9, 23);
+      a.metal(-28, -34, 17, 7, true);
+      a.line(-21, -27, -4, -15, '#7d6d70', 3);
+      a.line(-21, -27, -31, -19, IRON_L, 2);
+      a.bolt(-21, -27, true);
+      a.wood(5, -29, 6, 29, true);
+      a.wood(-8, -51, 39, 25, true);
+      a.rect(-5, -48, 33, 19, PAPER);
+      a.line(-3, -45, 22, -45, '#857265');
+      a.line(-1, -34, 7, -34, '#527c79', 2);
+      if (state === 1) {
+        a.line(7, -34, 13, -37, '#9b575b', 1);
+        a.line(13, -41, 26, -41, '#527c79', 2);
+      } else {
+        a.line(7, -34, 26, -34, '#527c79', 2);
+      }
+      if (state === 2) {
+        a.line(-1, -32, 25, -32, '#538b85', 1);
+        a.line(21, -35, 25, -32, '#538b85', 1);
+      }
+      a.bolt(-5, -47); a.bolt(28, -47);
+      break;
+    }
+    case 'wheelFrame': {
+      a.shadow(0, 0, 34);
+      a.line(0, -10, -19, -27, OUT, 4);
+      a.line(0, -11, -19, -27, '#ada285', 2);
+      a.wood(-25, -30, 13, 4);
+      a.circle(0, -10, 11, OUT);
+      a.circle(0, -10, 10, '#64544d');
+      a.circle(0, -10, 8, '#282735');
+      a.circle(0, -10, 9, on ? '#7eb5a4' : '#c09b69', false);
+      a.ellipse(0, -10, 2, 2, IRON_L);
+      a.dot(0, -2, '#a87858');
       break;
     }
     case 'riverBrake': {
