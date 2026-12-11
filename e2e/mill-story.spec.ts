@@ -9,6 +9,9 @@ async function speak(page: Page): Promise<void> {
     const dev = (window as unknown as GameWindow).__dev;
     dev.drive([['', 20], ['up', 1], ['', 2]]);
   });
+  // Npc.openLazy waits for registerCast/import even on a repeated conversation.
+  // Synchronous game ticks do not advance that promise; wait for the actual window.
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev.play()?.modal);
   expect(await page.evaluate(() => !!(window as unknown as GameWindow).__dev.play()?.modal)).toBe(true);
   for (let n = 0; n < 22; n++) {
     const open = await page.evaluate(() => {

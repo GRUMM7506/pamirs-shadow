@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 interface G {
   scene: { id: string; page?: string; keysSel?: number; toast?: { text: string } | null; modal?: unknown; attack?: { t?: number } | null };
-  input: { keyStyle: number; down(a: string): boolean; bindings: Record<string, string[]> };
+  input: { keyStyle: number; frame: number; cur: number; queue: number[]; down(a: string): boolean; bindings: Record<string, string[]> };
   settings: { keysAsked: boolean; keyStyle: number; bindings: Record<string, string[]>; mouse: boolean };
 }
 const g = <T>(page: Page, f: string): Promise<T> => page.evaluate(`(() => { const g = window.__game; return ${f}; })()`) as Promise<T>;
@@ -20,16 +20,25 @@ async function open(page: Page, url = '/'): Promise<string[]> {
 const press = async (page: Page, key: string, n = 1): Promise<void> => {
   for (let i = 0; i < n; i++) {
     await page.keyboard.press(key);
-    await page.waitForTimeout(220);
+    const after = await g<number>(page, 'g.input.frame');
+    // Следующее нажатие — после обработки и отпускания предыдущего, независимо от FPS CI.
+    await page.waitForFunction((frame) => {
+      const input = (window as unknown as { __game: G }).__game.input;
+      return input.frame >= frame + 2 && input.cur === 0 && input.queue.length === 0;
+    }, after);
   }
 };
 
 test('первая игра: спросить набор клавиш; подсказка показывает то, чем игрок играет', async ({ page }) => {
   const errors = await open(page);
+  // На медленном раннере 700 мс загрузки ещё не означают готовность титула принимать ввод.
+  await expect.poll(() => g<boolean>(page, 'g.scene?.id === "Title" && g.scene.t > 20'), { timeout: 10000 }).toBe(true);
   await press(page, 'Enter'); // любая кнопка
+  await expect.poll(() => g<string>(page, 'g.scene.page')).toBe('main');
   await press(page, 'Enter'); // Играть
   await expect.poll(() => g<string>(page, 'g.scene.page')).toBe('slots');
   await press(page, 'Enter'); // слот
+  await expect.poll(() => g<string>(page, 'g.scene.page')).toBe('slot');
   await press(page, 'Enter'); // Новая игра
   await expect.poll(() => g<string>(page, 'g.scene.page')).toBe('diff');
   // игрок листает на W/S — значит, WASD: этот набор и предложен

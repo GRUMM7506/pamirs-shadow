@@ -572,8 +572,15 @@ test('стража не забить прыжками по голове: два 
   await page.evaluate("(() => { const p = __game.scene; p.save.maxHp = 14; __dev.arena('v_bridge'); p.hp = 14; })()");
   await drive(page, [['right', 60], ['', 170]]);
   const r = (await page.evaluate(`(() => {
-    const p = __game.scene; const b = p.bossActive; b.setState(0); b.stateT = -99999; p.player.invuln = 0;
-    p.player.body.x = Math.round(b.cx - 5); p.player.body.y = Math.round(b.y - 50); p.player.body.vy = 0;
+    const p = __game.scene; const b = p.bossActive;
+    // После вступления Дев мог уже уйти рывком под боковую платформу: там герой приземлялся
+    // на настил и бил вбок. Начинаем отскоки над исходной точкой стража на нижнем мосту.
+    b.setState(0); b.stateT = -99999; b.x = b.homeX; b.y = b.homeY;
+    b.vx = b.vy = b.rx = b.ry = 0; b.windup = 0;
+    p.attack = null; p.attackBuf = p.attackCd = p.chargeT = p.hitstop = 0;
+    p.player.state = 'normal'; p.player.stateT = 0; p.player.invuln = 0;
+    p.player.body.vx = p.player.body.vy = 0; p.player.recoil = p.player.pogoSafe = 0;
+    p.player.place(Math.round(b.cx - 5), Math.round(b.y - 50)); p.player.onGround = false;
     const hp0 = p.hp, bhp0 = b.hp; let retorts = 0;
     for (let i = 0; i < 14; i++) {
       __dev.drive([['down+attack', 2]]);

@@ -817,7 +817,17 @@ const SHOTS: Shot[] = [
   { name: 'ui_skins_all', query: '', run: async (p) => (await p.evaluate("(() => { localStorage.setItem('pamir_shadow_ach', JSON.stringify(['postman', 'khurshed', 'hundred', 'tigran'])); __dev.open('skins'); })()"), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']), wait(p, 400)) },
   { name: 'ui_skins_postman_locked', query: '', run: async (p) => (await p.evaluate("(() => { localStorage.setItem('pamir_shadow_ach', '[]'); localStorage.removeItem('pamir_shadow_skin'); __dev.open('skins'); })()"), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown']), wait(p, 400)) },
   { name: 'ui_skins_postman', query: '', run: async (p) => (await p.evaluate("(() => { localStorage.setItem('pamir_shadow_ach', JSON.stringify(['postman', 'khurshed', 'hundred'])); __dev.open('skins'); })()"), await wait(p, 300), await keys(p, ['ArrowDown']), wait(p, 400)) },
-  { name: 'ui_skins_star', query: '', run: async (p) => (await p.evaluate("(() => { localStorage.setItem('pamir_shadow_ach', JSON.stringify(['postman', 'khurshed', 'hundred', 'allstars'])); __dev.open('skins'); })()"), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown']), wait(p, 400)) },
+  { name: 'ui_skins_star', query: '', run: async (p) => (await p.evaluate("(() => { localStorage.setItem('pamir_shadow_ach', JSON.stringify(['postman', 'khurshed', 'hundred', 'allstars', 'tigran'])); localStorage.setItem('pamir_shadow_skin', 'star'); __dev.open('skins'); })()"), await p.waitForFunction("window.__game?.scene?.id === 'SkinsScene' && __game.scene.t > 20"), wait(p, 100)) },
+  {
+    name: 'star_courier',
+    query: 'room=c_market&tx=34&ty=14&skin=star&hd=4',
+    zoom: 96,
+    run: async (p) => {
+      await heroAt(p, 'c_market', 34, 14);
+      await p.evaluate("(() => { __loop.stop(); const p = __dev.play(); p.player.facing = 1; __dev.drive([['', 60]]); p.banner = null; p.toast = null; p.parts.clear(); __game.render(1); })()");
+      await wait(p, 50);
+    },
+  },
   { name: 'ui_skins_lamb', query: '', run: async (p) => (await p.evaluate("(() => { localStorage.setItem('pamir_shadow_ach', JSON.stringify(['postman', 'khurshed', 'hundred'])); __dev.open('skins'); })()"), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowDown', 'Enter']), await p.evaluate("localStorage.removeItem('pamir_shadow_skin')"), wait(p, 400)) },
   { name: 'ui_achievements_some', query: '', run: async (p) => (await p.evaluate("(() => { localStorage.setItem('pamir_shadow_ach', JSON.stringify(['tea', 'dash', 'serpent', 'dev', 'rich', 'khurshed', 'flawless'])); __dev.open('achievements'); })()"), await wait(p, 300), await keys(p, ['ArrowDown', 'ArrowRight']), wait(p, 400)) },
   { name: 'ui_phone_title', query: '', phone: true, run: async (p) => (await wait(p, 600), await p.keyboard.press('Enter'), wait(p, 900)) },

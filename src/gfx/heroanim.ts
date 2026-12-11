@@ -531,7 +531,7 @@ export class HeroView {
     this.ry = y;
     this.renderTrail(ctx, camX, camY);
     if (alpha < 1) ctx.globalAlpha = alpha;
-    if (heroSkin() !== 'star') h.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline, white ? '#ffffff' : SCARF.accent);
+    h.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline, white ? '#ffffff' : SCARF.accent);
     this.rsx = p.squashX * this.sx;
     this.rsy = p.squashY * this.sy;
     this.ralpha = alpha;
@@ -555,7 +555,7 @@ export class HeroView {
     if (k < 0.04) return;
     ctx.globalAlpha = k * this.ralpha;
     // шарф тоже: иначе розовая лента остаётся в тумане, а тело уже проступило
-    if (heroSkin() !== 'star') h.scarf.renderFlat(ctx, SCARF.color);
+    h.scarf.renderFlat(ctx, SCARF.color);
     drawFrame(ctx, f, this.rx, this.ry, this.flip, false, this.rsx, this.rsy);
     this.renderLamp(ctx, this.rx, this.ry, a, false, this.rsy);
     ctx.globalAlpha = 1;
