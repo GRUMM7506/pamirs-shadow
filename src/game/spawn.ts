@@ -79,7 +79,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'secret':
       return new SecretZone(p, x, y, num(def.w, 2), num(def.h, 2));
     case 'hint':
-      return new HintZone(x, y, num(def.w, 2), num(def.h, 3), str(def.text, ''), str(def.need, '') || null, str(def.afterBoss, '') || null);
+      return new HintZone(x, y, num(def.w, 2), num(def.h, 3), str(def.text, ''), str(def.need, '') || null, str(def.afterBoss, '') || null, str(def.unlessFlag, '') || null);
     case 'lightbolt':
       return new LightBolt(num(def.px, 0), num(def.py, 0), num(def.dir, 1));
     case 'shade':

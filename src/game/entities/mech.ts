@@ -553,6 +553,7 @@ export class HintZone extends Entity {
     readonly text: string,
     readonly needAbility: string | null,
     readonly afterBoss: string | null = null,
+    readonly unlessFlag: string | null = null,
   ) {
     super();
     this.x = tx * TILE;
@@ -563,6 +564,7 @@ export class HintZone extends Entity {
   /** Сколько кадров подсказка уже висит, пока герой стоит в зоне. */
   private held = 0;
   override onTouch(p: Play): void {
+    if (this.unlessFlag && p.save.flags[this.unlessFlag]) return;
     if (this.shown) {
       // пока герой в зоне, подсказка не гаснет (новичку нужно время прочитать и попробовать) — но не вечно
       const t = p.toast;

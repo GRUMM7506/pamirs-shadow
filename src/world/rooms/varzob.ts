@@ -518,7 +518,7 @@ export const VARZOB: RoomDef[] = [
     ents: [
       { type: 'lever', x: 18, y: 3, flag: 'mill_clutch' },
       { type: 'hint', x: 8, y: 11, w: 5, h: 4, text: 'Держись у стены и жми {jump}.', need: 'wall' },
-      { type: 'hint', x: 15, y: 1, w: 4, h: 3, text: 'Ударь по рукояти муфты: {attack}.' },
+      { type: 'hint', x: 15, y: 1, w: 4, h: 3, text: 'Ударь по рукояти муфты: {attack}.', unlessFlag: 'mill_clutch' },
       { type: 'coins', x: 25, y: 3, amount: 45 },
     ],
   },
@@ -551,7 +551,7 @@ export const VARZOB: RoomDef[] = [
       { type: 'lever', x: 18, y: 14, flag: 'mill_return' },
       { type: 'sign', x: 5, y: 3, text: 'Стопор под большим колесом' },
       { type: 'sign', x: 16, y: 14, dir: 'down', text: 'Мешочный спуск' },
-      { type: 'hint', x: 7, y: 11, w: 6, h: 4, text: 'Прыгни над стопором: {down} + {attack}.', need: 'pogo' },
+      { type: 'hint', x: 7, y: 11, w: 6, h: 4, text: 'Прыгни над стопором: {down} + {attack}.', need: 'pogo', unlessFlag: 'mill_brake' },
     ],
   },
   {
