@@ -4,6 +4,7 @@
  * `qk:hunt` (счётчик охоты), `qt:bread` (кадр, к которому лепёшки остынут).
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
+import { ASHT_WATER as A, ASHT_WATER_ID, ASHT_WATER_REWARD } from '../world/asht-water';
 import { OBSERVATORY as O, OBSERVATORY_REWARD } from '../world/observatory';
 import { FANN_TRAIL as F, FANN_TRAIL_REWARD } from '../world/fann-trail';
 import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
@@ -90,6 +91,17 @@ export interface QuestDef {
 }
 
 export const QUESTS: QuestDef[] = [
+  {
+    id: ASHT_WATER_ID, name: 'Вода для тех, кто вернулся', giver: 'umed',
+    known: (s) => flag(s, A.quest) > 0,
+    done: (s) => finished(s, ASHT_WATER_ID),
+    progress: (s) => [flag(s, A.pin) + flag(s, A.flowing), 2],
+    hint: (s) => flag(s, A.flowing) ? 'Вода уже у загона. Вернись к Умеду в Кош.'
+      : flag(s, A.pin) ? 'Всплыви и открой кран цистерны на настиле правого берега.'
+      : 'Из Коша иди налево, к Оқсукону. Нырни у правого края солёной чаши и достань медное кольцо с дна.',
+    after: 'Умед снова поит ягнят. Он попросил мать научить его чинить кран.',
+    reward: ASHT_WATER_REWARD + ' монет и чистая вода в поилке',
+  },
   {
     id: 'observatory', name: 'Огонь для тех, кто внизу', giver: 'astronom',
     known: (s) => flag(s, O.quest) > 0,
@@ -378,6 +390,28 @@ const letterTalk = (to: string, lines: Talk): QuestTalk => ({
 });
 
 export const QUEST_TALKS: Record<string, QuestTalk[]> = {
+  umed: [
+    {
+      id: 'q_asht_water_done', repeat: true, when: 'flag:' + A.flowing + ' & quest:asht_water=active',
+      lines: [
+        ['hero', 'Потекло. Рассол остался в озере, чистая вода идёт из цистерны.'],
+        ['umed', 'Я думал, если молча починю, мама не узнает, что я забыл чеку.'],
+        ['hero', 'Кран теперь держится. А маме что скажешь?'],
+        ['umed', 'Спрошу, как она сама его чинит. Странно: я целый день ждал, чтобы она не пришла. А теперь жду, чтобы показать.'],
+      ],
+      gift: { done: ASHT_WATER_ID, coins: ASHT_WATER_REWARD },
+    },
+    {
+      id: 'q_asht_water_start', repeat: true, when: 'talk:u1 & has:swim & quest:asht_water=none & (lambs < 5 | flag:lambs:reward)',
+      lines: [
+        ['umed', 'Слышишь у загона? Ни капли. Мама доверила мне открыть воду. А я уронил чеку от крана. Без неё рукоять соскальзывает.'],
+        ['hero', 'Далеко упала?'],
+        ['umed', 'На дно солёной чаши, ближе к правому краю. Выглядит как медное колечко. Кран на настиле правого берега, у глиняного бака. Там вода чистая, с гор.'],
+        ['umed', 'Можешь достать? Пока никто не видит, что я не справился.'],
+      ],
+      gift: { quest: ASHT_WATER_ID },
+    },
+  ],
   halim: [
     {
       id: 'q_mill_return', when: 'item:mill_flour & !quest:mill_flour=done',

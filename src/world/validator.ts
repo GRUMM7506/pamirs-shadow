@@ -1,3 +1,4 @@
+import { ASHT_WATER as AW } from './asht-water';
 import { THRESHOLD } from './panjakent-threshold';
 import { LAST_CALL } from './last-call';
 import { HISOR_LEDGER as HL } from './hisor-ledger';
@@ -586,6 +587,9 @@ export function validateWorld(
         if (e.part === 'mirror') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.aligned, need: ['ab:light', 'flag:' + F.chalk, 'flag:' + F.rim] });
         if (e.part === 'rope') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rope, need: 'flag:' + F.aligned });
       }
+      if (e.type === 'npc' && e.id === 'umed') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.quest, need: 'ab:swim' });
+      if (e.type === 'ashtWater' && e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.pin, need: ['ab:swim', 'flag:' + AW.quest] });
+      if (e.type === 'ashtWater' && e.part === 'valve') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.flowing, need: 'flag:' + AW.pin });
       if (e.type === 'floodedHome') {
         if (e.part === 'gulchehra') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.quest, need: 'ab:swim' });
         if (e.part === 'kitchen') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.kitchen, need: 'flag:' + H.quest });

@@ -37,8 +37,8 @@ function talk(s: SaveData, npc: string): string | null {
 const quest = (id: string) => questById(id)!;
 
 describe('поручения', () => {
-  it('двадцать поручений, у каждого есть заказчик, и в начале о них не знают', () => {
-    expect(QUESTS.length).toBe(20);
+  it('двадцать одно поручение, у каждого есть заказчик, и в начале о них не знают', () => {
+    expect(QUESTS.length).toBe(21);
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
     const s = newSave();
     for (const q of QUESTS) {
@@ -46,7 +46,7 @@ describe('поручения', () => {
       expect(questState(s, q), q.id).toBe('unknown');
       expect(q.hint(s).length, q.id).toBeGreaterThan(10);
     }
-    expect(questsDone(s)).toEqual([0, 20]);
+    expect(questsDone(s)).toEqual([0, 21]);
   });
 
   it('реплики: говорят только знакомые лица, id не повторяются, все буквы есть в шрифте', () => {
@@ -73,6 +73,27 @@ describe('поручения', () => {
     for (const text of texts) for (const ch of text) if (ch !== ' ') expect(hasGlyph(ch), `«${ch}» в «${text}»`).toBe(true);
     // ни одна реплика истории не носит id поручения
     for (const d of Object.values(NPCS)) for (const t of d.talks) expect(ids.has(t.id), t.id).toBe(false);
+  });
+
+  it('воду для загона Умед просит после знакомства и не вместо награды за ягнят', () => {
+    const s = newSave();
+    const q = quest('asht_water');
+    s.flags['talk:u1'] = 1;
+    expect(questTalk(s, 'umed')).toBeUndefined();
+    s.abilities.push('swim');
+    for (const id of ['trail', 'pasture', 'orchard', 'salt', 'fold']) s.flags['lamb:' + id] = 1;
+    expect(questTalk(s, 'umed')).toBeUndefined();
+    s.flags['lambs:reward'] = 1;
+    expect(talk(s, 'umed')).toBe('q_asht_water_start');
+    expect(q.progress?.(s)).toEqual([0, 2]);
+    expect(q.hint(s)).toContain('дно');
+    s.flags.a_water_pin = 1;
+    expect(q.hint(s)).toContain('кран');
+    expect(talk(s, 'umed')).toBeNull();
+    s.flags.a_water_flowing = 1;
+    expect(talk(s, 'umed')).toBe('q_asht_water_done');
+    expect(talk(s, 'umed')).toBeNull();
+    expect(questState(s, q)).toBe('done');
   });
 
   it('Огонь для тех, кто внизу: нужен чароғ и нить света, награда выдаётся один раз', () => {

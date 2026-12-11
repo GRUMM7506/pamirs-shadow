@@ -68,7 +68,7 @@ describe('лор', () => {
     expect(s.collected.length).toBeGreaterThan(0);
     // без поручений — не сто
     expect(completion(s)).toBe(95);
-    for (const q of ['letters', 'bread', 'float', 'hunt', 'flags', 'chain', 'edge', 'yard_address', 'flood_record', 'mill_flour', 'market_measure', 'tugai_survey', 'rafik_rating', 'flooded_home', 'fann_trail', 'observatory']) s.flags['q:' + q] = 2;
+    for (const q of ['letters', 'bread', 'float', 'hunt', 'flags', 'chain', 'edge', 'yard_address', 'flood_record', 'mill_flour', 'market_measure', 'tugai_survey', 'rafik_rating', 'flooded_home', 'fann_trail', 'observatory', 'asht_water']) s.flags['q:' + q] = 2;
     for (const f of ['talk:r5', 'talk:o2', 'song:all', 'lambs:reward']) s.flags[f] = 1;
     expect(questsDone(s)).toEqual([QUESTS.length, QUESTS.length]);
     expect(completion(s)).toBe(100);

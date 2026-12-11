@@ -4,6 +4,7 @@
  */
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
+import { ASHT_WATER } from '../../world/asht-water';
 import { PK } from '../../gfx/particles';
 import { drawText } from '../../gfx/font';
 import { halo, mobTell } from '../../gfx/mobfx';
@@ -265,6 +266,7 @@ export class Lamb extends Entity {
 /** Загон у коша: плетень и найденные ягнята. Чем больше нашёл — тем теснее. */
 export class LambPen extends Entity {
   private n = 0;
+  private watering = 0;
   constructor(tx: number, ty: number, tw: number) {
     super();
     this.x = tx * TILE;
@@ -274,6 +276,7 @@ export class LambPen extends Entity {
     this.z = -2;
   }
   override update(p: Play): void {
+    if (p.save.flags[ASHT_WATER.flowing] && this.watering < 1) this.watering = Math.min(1, this.watering + 0.014);
     if (this.t % 30 === 1) this.n = lambCount(p.save);
     if (this.n > 0 && this.t % 240 === 120 && Math.abs(p.player.cx - this.cx) < 140) sound.sfx('bleat', 1.5 + (this.t % 7) * 0.05, 0.35);
   }
@@ -284,7 +287,12 @@ export class LambPen extends Entity {
     for (let i = 0; i < this.n; i++) {
       const slot = (i + 0.5) / LAMB_IDS.length;
       const hop = Math.max(0, Math.sin(this.t * 0.11 + i * 1.9)) * (i % 2 ? 2 : 3);
-      drawSheep(ctx, X + 10 + slot * (this.w - 20), B - hop, i % 2 ? 1 : -1, this.t + i * 9, { k: 0.62 });
+      const x0 = X + 10 + slot * (this.w - 20);
+      const drinking = i < 2 ? this.watering : 0;
+      const atTrough = X + this.w - (i === 0 ? 65 : 12);
+      drawSheep(ctx, x0 + (atTrough - x0) * drinking, B - hop * (1 - drinking), drinking > 0.2 ? (i === 0 ? 1 : -1) : i % 2 ? 1 : -1, this.t + i * 9, {
+        k: 0.62, head: drinking > 0.9 ? 3 + Math.sin(this.t * 0.1 + i) * 0.7 : 0,
+      });
     }
     // плетень: колья и две жерди
     for (let px = 0; px <= this.w; px += 12) {
