@@ -82,6 +82,18 @@ export const NPCS: Record<string, NpcDef> = {
     talks: [],
     idle: ['Водитель отвечает не только за тех, кого повёз.'],
   },
+  seda: {
+    name: 'Седа', color: '#cfc4ee', pitch: 1.04,
+    face: { skin: '#bd866d', hair: '#342a42', hat: 'scarf', hatColor: '#655680', hatColor2: '#c18e91', cloth: '#4d506c', cloth2: '#a79ac1', glasses: true },
+    talks: [],
+    idle: ['Пока человек не ответил, строку не закрываю.'],
+  },
+  signmaker: {
+    name: 'Мастер вывесок', color: '#e4bd92', pitch: 0.88,
+    face: { skin: '#bb856d', hair: '#66505c', hat: 'cap', hatColor: '#735657', cloth: '#596c71', cloth2: '#bf9765', beard: 'short', beardColor: '#7c6461', old: true },
+    talks: [],
+    idle: ['На стрелках не видно, сколько людей ушло не туда.'],
+  },
   zebo: {
     name: 'Зебо', color: '#a4ded2', pitch: 1.07,
     face: { skin: '#c69273', hair: '#342b39', hat: 'scarf', hatColor: '#4c8c83', hatColor2: '#dab079', cloth: '#663f53', cloth2: '#af8570' },

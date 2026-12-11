@@ -9,7 +9,7 @@ import { ByteBudgetCache, canvasBytes, MiB } from './resource-cache';
 const IDS = {
   winch: 0, lantern: 1, icePin: 2, watchDesk: 3, lever: 4, mast: 5,
   window: 6, ledger: 7, clothBench: 8, afterWindow: 9, pedal: 10,
-  threshold: 11, crank: 12, booth: 13, dispatchArch: 14, relay: 15,
+  threshold: 11, crank: 12, booth: 13, relayReceiver: 14, relay: 15,
   switchboard: 16, riverBrake: 17, gauge: 18, brace: 19,
   diverStation: 20, signalBell: 21, diveLines: 22, drownedKitchen: 23,
   shutterLatch: 24, shutterRaft: 25, markedJamb: 26,
@@ -353,11 +353,7 @@ function paint(kind: StoryProp, state: number): Art {
         a.line(4, -30, 18, -30, '#698d8b', 3);
         a.line(18, -30, 14, -26, '#698d8b', 2);
         a.metal(-1, -33, 3, 17);
-        if (!(state & 2)) {
-          a.ellipse(11, -24, 4, 5, '#c6997d');
-          a.rect(6, -21, 11, 10, '#64736e');
-          a.line(8, -30, 14, -29, '#6b5143', 2);
-        }
+
       }
       a.wood(-32, -13, 64, 6);
       a.metal(-25, -8, 8, 8); a.metal(18, -8, 8, 8);
@@ -365,34 +361,63 @@ function paint(kind: StoryProp, state: number): Art {
       a.circle(22, -50, 2, state & 2 ? TEAL : GOLD);
       break;
     }
-    case 'dispatchArch': {
-      a.shadow(0, 0, 38);
-      a.metal(-16, -38, 5, 38); a.metal(11, -38, 5, 38);
-      a.metal(-16, -40, 32, 7);
-      a.metal(-19, -5, 11, 5); a.metal(8, -5, 11, 5);
-      a.rect(-10, -36, 20, 2, '#958477');
-      for (const xx of [-14, 14]) {
-        a.metal(xx - 2, -24, 5, 8, true);
-        a.dot(xx, -21, on ? '#b8e0c5' : '#c7a366');
-        a.bolt(xx, -32); a.bolt(xx, -9);
-      }
-      a.line(-10, -1, 10, -1, '#6d5b54');
-      a.rect(-2, -37, 4, 2, on ? TEAL : RED);
+    case 'relayReceiver': {
+      a.shadow(0, 0, 36);
+      a.stone(-14, -6, 28, 6);
+      a.wood(-9, -22, 18, 16, true);
+      a.metal(-15, -37, 30, 17);
+      a.bolt(-13, -34); a.bolt(12, -23);
+      a.circle(5, -29, 8, OUT);
+      a.ellipse(5, -30, 6, 5, state ? '#a4bb8a' : '#6d634f');
+      a.line(-1, -27, 11, -27, BRASS);
+      a.dot(5, -25, GOLD);
+      a.line(-7, -27, state === 2 ? 0 : -13, state === 2 ? -23 : -20, '#cc9967', 2);
+      if (state) a.dot(3, -32, '#eddfa4');
       break;
     }
     case 'relay': {
       a.wood(-14, -31, 28, 31, true);
       a.metal(-11, -28, 22, 23);
       a.metal(-8, -25, 16, 9, true);
-      a.rect(-5, -23, 10, 5, on ? '#94b6a0' : '#5b6970');
-      a.line(-4, -22, 3, -22, on ? '#dcdbad' : '#9aaca9');
+      a.rect(-5, -23, 10, 5, state ? '#94b6a0' : '#5b6970');
+      a.line(-4, -22, 3, -22, state ? '#dcdbad' : '#9aaca9');
       a.circle(0, -10, 4, OUT); a.circle(0, -10, 3, on ? '#a7734e' : '#96584e');
+      a.line(0, -10, state ? 6 : -5, state ? -20 : -14, '#aa9985', 2);
+      a.metal(state ? 4 : -8, state ? -22 : -16, 5, 3, true);
       a.dot(-1, -12, GOLD);
       a.bolt(-9, -26); a.bolt(9, -7);
       break;
     }
     case 'switchboard': {
-      const operator = !!(state & 2);
+      if (state & 6) {
+        const duty = !!(state & 2);
+        a.shadow(0, 0, 64);
+        a.wood(-34, -26, 68, 7, true);
+        a.wood(-30, -19, 7, 19, true); a.wood(25, -19, 7, 19, true);
+        a.wood(-24, -10, 49, 3, true);
+        a.rect(-20, -30, 21, 4, PAPER);
+        a.line(-18, -29, -5, -29, '#a47863');
+        if (duty) {
+          a.wood(-27, -52, 36, 21, true);
+          a.rect(-23, -49, 28, 14, '#35303d');
+          for (let i = 0; i < 3; i++) {
+            a.line(-21, -46 + 4 * i, 2, -46 + 4 * i, '#735e52');
+            a.dot(-3 + i * 2, -46 + 4 * i, on ? TEAL : '#b68867');
+          }
+        } else {
+          a.wood(-22, -58, 57, 31, true);
+          a.rect(-18, -54, 49, 24, '#706272');
+          a.rect(-17, -52, 47, 19, '#533f52');
+          a.line(-11, -36, 1, -42, '#926978', 3);
+          a.line(2, -42, 12, -37, '#775c71', 2);
+          a.wood(4, -54, 3, 24);
+          a.wood(-25, -30, 63, 5);
+          a.circle(24, -35, 2, on ? TEAL : GOLD);
+        }
+        a.metal(11, -34, 12, 8);
+        a.line(13, -34, 22, -34, '#b08971', 2);
+        break;
+      }
       a.shadow(0, 0, 101);
       a.wood(-49, -57, 98, 48, true);
       a.metal(-50, -59, 100, 5);
@@ -416,13 +441,7 @@ function paint(kind: StoryProp, state: number): Art {
       a.line(26, -48, 36, -48, '#aa9b83', 3);
       a.rect(24, -47, 4, 9, '#35353d'); a.rect(35, -47, 4, 9, '#35353d');
       a.line(36, -38, 33, -23, '#7f776a');
-      if (operator) {
-        a.rect(29, -21, 16, 8, '#8b5a5e');
-        a.ellipse(36, -24, 5, 6, '#b98970');
-        a.ellipse(36, -28, 6, 3, '#4f3839');
-        a.dot(33, -24, '#342b32');
-        a.line(28, -17, 23, -18, '#d4b089', 2);
-      }
+
       break;
     }
     case 'riverBrake': {

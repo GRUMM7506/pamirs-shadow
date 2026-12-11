@@ -33,13 +33,13 @@
 - [ ] Служебный мост (`c_service_bridge`)
 - [ ] Старый турникет (`c_rating_scan`)
 - [ ] Нижний пандус (`c_rating_ramp`)
-- [ ] Дежурная курьеров (`c_dispatch_room`)
-- [ ] Учебная заслонка (`c_dispatch_practice`)
-- [ ] Двор сигнального реле (`c_dispatch_yard`)
-- [ ] Шахта депеш (`c_dispatch_shaft`)
-- [ ] Коммутатор (`c_dispatch_switch`)
-- [ ] Окно диспетчерской (`c_dispatch_window`)
-- [ ] Будка вывесок (`c_last_call`)
+- [x] Дежурная курьеров (`c_dispatch_room`)
+- [x] Заслонка курьерской (`c_dispatch_practice`)
+- [x] Двор сигнального реле (`c_dispatch_yard`)
+- [x] Шахта депеш (`c_dispatch_shaft`)
+- [x] Коммутатор (`c_dispatch_switch`)
+- [x] Окно диспетчерской (`c_dispatch_window`)
+- [x] Будка вывесок (`c_last_call`)
 
 Стыки и изменённые прежние комнаты: Крыши (`c_roof`), Телебашня (`c_antenna`), Чайхана «Сомон» (`c_teahouse`), Подземный переход (`c_underpass`), Площадь вывесок (`c_boss`), Депо (`c_depot`).
 

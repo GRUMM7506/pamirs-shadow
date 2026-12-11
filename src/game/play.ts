@@ -13,6 +13,7 @@ import { flushHalos } from '../gfx/mobfx';
 import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
 import { renderProfile } from '../gfx/render-profile';
+import { dispatchScenery } from '../gfx/dispatch-scenery';
 import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
@@ -1138,7 +1139,14 @@ export class Play implements Scene, PlayerHost {
       const n = t === 'save' || t === 'merchant' ? 6 : t === 'sign' || t === 'shrine' || t === 'fresco' || t === 'lever' ? 2 : t === 'gate' || t === 'lamp' || t === 'neon' || t === 'start' ? 1 : -1;
       if (n >= 0) avoid.push({ x: e.x, y: e.y, l: n, r: n === 6 ? 5 : n });
     }
-    return planScenery(this.map, this.def.zone, back, hashStr(this.def.id) & 0xffff, avoid);
+    const scene = planScenery(this.map, this.def.zone, back, hashStr(this.def.id) & 0xffff, avoid);
+    const architecture = dispatchScenery(this.def.id, this.map);
+    if (architecture) {
+      scene.architecture = architecture;
+      // Use deliberate city architecture here, not randomly placed trees and stalls.
+      scene.items = [];
+    }
+    return scene;
   }
 
   rebake(): void {

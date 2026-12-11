@@ -4,7 +4,7 @@ import type { Loop } from '../src/engine/loop';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
-test('Дежурная: учёба, безопасный тайм-аут, доставка голоса и проход на Площадь', async ({ page }) => {
+test('Дежурная: заслонка, безопасный тайм-аут, доставка голоса и проход на Площадь', async ({ page }) => {
   await page.goto('/?room=c_teahouse&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
@@ -46,15 +46,16 @@ test('Дежурная: учёба, безопасный тайм-аут, дос
     at(97);
     const hp = p.hp;
     step('up');
-    step('', 133);
+    step('', 194);
     const timeout = p.toast?.text;
-    at(257);
-    step('right+dash', 14);
+    at(287);
+    step('up');
     const late = flag('signal');
     at(97);
     step('up');
-    until('right', () => p.player.x >= 255, 'бежать к рамке');
-    step('right+dash', 16);
+    until('right', () => p.player.x >= 280, 'бежать к приёмнику');
+    const ranPast = flag('signal');
+    step('up');
     const signalled = flag('signal');
     const safe = p.hp === hp;
     enter('right', 'c_dispatch_shaft');
@@ -105,11 +106,11 @@ test('Дежурная: учёба, безопасный тайм-аут, дос
     enter('', 'c_underpass');
     enter('left', 'c_boss');
     localStorage.setItem('pamir_shadow_last', '0');
-    return { started, spoke, walked, ran, timeout, late, signalled, safe, switchRoom, called, beforeReply, reply, blocked, shutter, met, caller, lap, room: p.def.id };
+    return { started, spoke, walked, ran, timeout, late, ranPast, signalled, safe, switchRoom, called, beforeReply, reply, blocked, shutter, met, caller, lap, room: p.def.id };
   });
   expect(result).toMatchObject({
     started: true, spoke: true, walked: false, ran: true, timeout: expect.stringContaining('Сигнал погас'),
-    late: false, signalled: true, safe: true, switchRoom: 'c_dispatch_switch', called: true, beforeReply: false,
+    late: false, ranPast: false, signalled: true, safe: true, switchRoom: 'c_dispatch_switch', called: true, beforeReply: false,
     reply: true, blocked: true, shutter: 1, met: true, caller: 1, room: 'c_boss',
   });
   expect(result.lap).toBeGreaterThan(100);
@@ -208,4 +209,56 @@ test('Промах над тягой не запирает курьера спр
     return { raised: p.save.flags.c_caller_shutter, safe: hp === p.hp };
   });
   expect(recovered).toEqual({ raised: 1, safe: true });
+});
+
+test('Тач: рычаг и приёмник двора работают одним стиком, без второго рывка', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    const url = new URL('/?room=c_dispatch_yard&tx=6&ty=14&ab=dash&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    await page.goto(url.href);
+    await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
+    await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.player.bottom)).toBe(240);
+    const cdp = await context.newCDPSession(page);
+    const down = () => cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 90, y: 315, id: 1 }] });
+    const move = (x: number, y: number) => cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y, id: 1 }] });
+    const end = () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await down();
+    await move(90, 272);
+    await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.ents.some(
+      (e) => 'remaining' in e && Number(e.remaining) > 0,
+    )), { intervals: [25, 50, 80] }).toBe(true);
+    await move(140, 315);
+    await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.player.cx),
+      { intervals: [25, 30, 35] }).toBeGreaterThanOrEqual(278);
+    await end();
+    await down();
+    await move(90, 272);
+    await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.save.flags.c_dispatch_signal)).toBe(1);
+    await end();
+  } finally {
+    await context.close();
+  }
+});
+
+test('Старый слот с замкнутой линией не требует тянуть рычаг заново', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+      version: 3, room: 'c_dispatch_yard', x: 17 * 16, y: 14 * 16, abilities: ['dash'], coins: 41,
+      flags: { c_dispatch_dash: 1, c_dispatch_signal: 1 },
+    }));
+    localStorage.setItem('pamir_shadow_last', '0');
+  });
+  await page.goto('/?hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const state = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
+    const p = d.play()!;
+    const before = p.def.id;
+    d.drive([['right', 200]]);
+    return { before, after: p.def.id, coins: p.save.coins, signal: p.save.flags.c_dispatch_signal };
+  });
+  expect(state).toEqual({ before: 'c_dispatch_yard', after: 'c_dispatch_shaft', coins: 41, signal: 1 });
 });

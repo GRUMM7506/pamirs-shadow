@@ -125,6 +125,14 @@ export const LOOKS: Record<string, Look> = {
     dir: -1,
     idle: 'подёргивает удочку',
   },
+  seda: {
+    build: 'woman', garment: 'jacket', stripe: '#c0a5ca', pants: '#443956',
+    boots: '#2f283d', prop: 'none', pencil: true, bg: 'grid', face: 'square', dir: 1,
+  },
+  signmaker: {
+    build: 'man', garment: 'vest', stripe: '#b89466', pants: '#423848',
+    boots: '#312831', prop: 'none', pencil: true, bg: 'city', face: 'square', dir: 1,
+  },
   zebo: {
     build: 'woman', garment: 'vest', stripe: '#b98267', sash: '#caa077',
     pants: '#39454e', boots: '#292d39', prop: 'none', back: 'rope',

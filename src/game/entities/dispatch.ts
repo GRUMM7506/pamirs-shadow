@@ -1,10 +1,12 @@
 import { drawStoryProp } from '../../gfx/story-props';
+import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
-import { drawText } from '../../gfx/font';
 import { DialogModal } from '../../ui/dialog';
 import { formatTime } from '../completion';
 import { Entity } from '../entity';
+import { NPCS } from '../lore';
+import { registerCast } from './npcs';
 import type { Play } from '../play';
 import { prompt } from './items';
 
@@ -14,7 +16,7 @@ const CALLED = 'c_dispatch_called';
 const DONE = 'c_dispatch_done';
 const START = 'c_dispatch_start_frame';
 const LAP = 'c_dispatch_lap_frames';
-const WINDOW = 121;
+const WINDOW = 184;
 const RECEIVER_TILES = 12;
 
 function closeTo(e: Entity, p: Play, radius: number): boolean {
@@ -29,7 +31,7 @@ function latch(p: Play, flag: string, line: string): void {
 }
 
 
-/** Первая рамка не бьёт и не закрывается. Она учит именно рывку, а не прыжку над опасностью. */
+/** Тугая педаль отпускает противовес заслонки при рывке вдоль пола. */
 export class DispatchPad extends Entity {
   constructor(tx: number, ty: number) {
     super();
@@ -39,13 +41,28 @@ export class DispatchPad extends Entity {
 
   override update(p: Play): void {
     if (!p.save.flags[DASH] && p.player.state === 'dash' && closeTo(this, p, 17))
-      latch(p, DASH, 'Рамка запомнила рывок. Заслонка открыта.');
+      latch(p, DASH, 'Педаль утоплена. Противовес поднял заслонку.');
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const ok = !!p.save.flags[DASH];
-    drawStoryProp(ctx, 'dispatchArch', x + 8, y + 16, +ok);
-    drawText(ctx, ok ? 'ПРОЙДЕНО' : 'РЫВОК', x + 8, y - 33, { align: 'center', color: ok ? '#b5edde' : '#f1cc96', shadow: null });
+    const floor = y + TILE;
+    const gateX = x + 9 * TILE + 7;
+    ctx.strokeStyle = ok ? '#917d68' : '#af8865';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + 22, floor - 5);
+    ctx.lineTo(gateX + 9, floor - 5);
+    ctx.lineTo(gateX + 9, floor - 70);
+    ctx.lineTo(gateX, floor - 70);
+    ctx.lineTo(gateX, floor - (ok ? 59 : 50));
+    ctx.stroke();
+    drawStoryProp(ctx, 'pedal', x + 8, floor, ok ? 4 : 0);
+    if (!ok && closeTo(this, p, 24)) {
+      // Gold edge stays visible above the floor light from either approach.
+      ctx.fillStyle = '#cfaa72';
+      ctx.fillRect(x - 5, floor - 10, 26, 1);
+    }
   }
 }
 
@@ -67,21 +84,24 @@ export class DispatchSprint extends Entity {
       sound.sfx('neon_on');
     }
     if (this.remaining <= 0) return;
-    const cx = this.cx + RECEIVER_TILES * TILE;
-    const pl = p.player;
-    if (pl.state === 'dash' && Math.hypot(pl.cx - cx, pl.cy - this.cy) < 19) {
+    if (this.atReceiver(p) && p.input.pressed('up')) {
+      p.input.consume();
       this.remaining = 0;
-      latch(p, SIGNAL, 'Приёмник ответил. Провода к коммутатору ожили.');
+      latch(p, SIGNAL, 'Линия замкнулась. Из шахты ответил звонок.');
       return;
     }
-    if (--this.remaining === 0) p.toastMsg('Сигнал погас. Вернись к пускателю, чтобы попробовать снова.', '#ddbc9b');
+    if (--this.remaining === 0) p.toastMsg('Сигнал погас. Вернись к рычагу.', '#ddbc9b');
+  }
+
+  private atReceiver(p: Play): boolean {
+    return Math.hypot(p.player.cx - this.cx - RECEIVER_TILES * TILE, p.player.cy - this.cy) < 27;
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const ok = !!p.save.flags[SIGNAL];
     const live = this.remaining > 0;
     const dx = RECEIVER_TILES * TILE;
-    drawStoryProp(ctx, 'dispatchArch', x + dx + 8, y + 16, +(ok || live));
+    drawStoryProp(ctx, 'relayReceiver', x + dx + 8, y + 16, ok ? 2 : +live);
     // Twin weathered wires follow the wall instead of forming a luminous UI rectangle.
     for (let line = 0; line < 2; line++) {
       ctx.strokeStyle = line ? '#9b8061' : '#393342';
@@ -91,10 +111,10 @@ export class DispatchSprint extends Entity {
       ctx.lineTo(x + 8, y - 43);
       ctx.lineTo(x + 8 + dx / 2, y - 39);
       ctx.lineTo(x + 8 + dx, y - 43);
-      ctx.lineTo(x + 8 + dx, y - 24);
+      ctx.lineTo(x + 8 + dx, y - 12);
       ctx.stroke();
     }
-    drawStoryProp(ctx, 'relay', x + 8, y + 16, +(ok || live));
+    drawStoryProp(ctx, 'relay', x + 8, y + 16, (ok ? 2 : +live));
     if (live) {
       const t = 1 - this.remaining / WINDOW;
       ctx.fillStyle = '#e6c48a';
@@ -102,7 +122,8 @@ export class DispatchSprint extends Entity {
       ctx.fillStyle = '#bd9765';
       ctx.fillRect(x - 3, y - 25, Math.round(22 * this.remaining / WINDOW), 1);
     }
-    if (!ok && closeTo(this, p, 29)) prompt(p, x + 7, y - 59, live ? 'Перезапустить сигнал' : 'Запустить сигнал');
+    if (!ok && closeTo(this, p, 29)) prompt(p, x + 8, y - 56, live ? 'Запустить снова' : 'Поднять рычаг');
+    if (!ok && live && this.atReceiver(p)) prompt(p, x + dx + 8, y - 56, 'Замкнуть линию');
   }
 
   override lights(p: Play): void {
@@ -114,10 +135,15 @@ export type DispatchPart = 'start' | 'switch' | 'end';
 
 /** Разговор не заменяет действие, а связывает найденный голос, доступ к площади и решение курьера. */
 export class DispatchBoard extends Entity {
+  readonly id: string;
+  get talking(): boolean | undefined { return this.part === 'switch' ? undefined : false; }
+
   constructor(tx: number, ty: number, readonly part: DispatchPart) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
+    this.id = part === 'switch' ? 'dispatch_switch' : 'seda';
+    if (part !== 'switch') void registerCast();
   }
 
   override update(p: Play): void {
@@ -132,7 +158,7 @@ export class DispatchBoard extends Entity {
     p.input.consume();
     if (this.part === 'start') {
       p.modal = new DialogModal([
-        { who: 'Седа', text: f[DONE] ? 'Выход на площадь снова принимает вызовы. Там тебя услышат.' : 'Звонок с площади пропал. Из подземной будки стучат в трубу, а табло пишет, что там никого.' },
+        { who: 'seda', text: f[DONE] ? 'Выход на площадь снова принимает вызовы. Там тебя услышат.' : 'Звонок с площади пропал. Из подземной будки стучат в трубу, а табло пишет, что там никого.' },
         { who: 'hero', text: f[DONE] ? 'Не выключайте, пока я спускаюсь.' : 'Я найду коммутатор. Не вычёркивайте вызов, пока я не вернусь.' },
       ]);
       return;
@@ -149,7 +175,7 @@ export class DispatchBoard extends Entity {
     if (f[DONE]) {
       const lap = f[LAP];
       const duration = lap === undefined ? '' : ' Игровое время на маршруте: ' + formatTime(lap) + '.';
-      p.toastMsg('Седа: «Площадь снова на связи. Тебя ждут внизу».' + duration, '#ace4d3');
+      p.toastMsg('Седа: «Площадь снова на связи. Мастер ждёт за коммутатором».' + duration, '#ace4d3');
       return;
     }
     if (!f[CALLED]) {
@@ -157,9 +183,9 @@ export class DispatchBoard extends Entity {
       return;
     }
     p.modal = new DialogModal([
-      { who: 'Седа', text: 'Теперь и я его слышу. В ведомости строка пустая. Кому записывать вызов?' },
+      { who: 'seda', text: 'Теперь и я его слышу. В ведомости строка пустая. Кому записывать вызов?' },
       { who: 'hero', text: 'Запиши, что я иду. Я сам сидел у закрытого подъезда: знал, что меня ждут, а в приложении уже стояло «не найден».' },
-      { who: 'Седа', text: 'Тогда не ставлю точку. Зажигаю вход на площадь, и в будке поймут, что ты идёшь.' },
+      { who: 'seda', text: 'Тогда не ставлю точку. Зажигаю вход на площадь, и в будке поймут, что ты идёшь.' },
     ], (scene) => {
       const flags = scene.save.flags;
       if (flags[START]) flags[LAP] = Math.max(0, scene.save.time - (flags[START]! - 1));
@@ -170,8 +196,16 @@ export class DispatchBoard extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const done = !!p.save.flags[DONE];
     const lit = this.part === 'switch' ? !!p.save.flags[CALLED] : done;
-    drawStoryProp(ctx, 'switchboard', x + 8, y + 16, +lit + (this.part === 'switch' ? 0 : 2));
-    drawText(ctx, lit ? 'НА СВЯЗИ' : this.part === 'switch' ? 'ВЫЗОВ' : 'ДЕЖУРНАЯ', x + 4, y - 55, { align: 'center', color: lit ? '#ade8d4' : '#d9ae9c', shadow: null });
+    drawStoryProp(ctx, 'switchboard', x + (this.part === 'switch' ? 8 : -22), y + 16, Number(lit) + (this.part === 'switch' ? 0 : this.part === 'start' ? 2 : 4));
+    if (this.part !== 'switch') {
+      const seda = npcSprite('seda', NPCS.seda!.face);
+      const frame = frameIndex(0, Math.floor(p.time / 37) % 2, Number(p.time % 173 > 167), 0);
+      ctx.save();
+      ctx.translate(Math.round(x + 23), Math.round(y + 16));
+      if (p.player.cx < this.cx + 15) ctx.scale(-1, 1);
+      ctx.drawImage(seda.frames[frame]!, -NPC_CX, -NPC_FY);
+      ctx.restore();
+    }
     if (closeTo(this, p, 38)) prompt(p, x + 7, y - 73, this.part === 'switch' ? 'Принять вызов' : 'Поговорить с Седой');
   }
 
