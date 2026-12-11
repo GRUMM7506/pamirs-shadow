@@ -1,0 +1,488 @@
+/**
+ * Сюжетные предметы пользуются теми же пикселями, материалами и контуром, что лавки
+ * и старая обстановка. На кадр — один drawImage; состояние выбирает готовый вариант.
+ * Подвижные стрелки, тросы и пламя добавляются поверх в своих сущностях.
+ */
+import { Pix } from './pixels';
+import { ByteBudgetCache, canvasBytes, MiB } from './resource-cache';
+
+const IDS = {
+  winch: 0, lantern: 1, icePin: 2, watchDesk: 3, lever: 4, mast: 5,
+  window: 6, ledger: 7, clothBench: 8, afterWindow: 9, pedal: 10,
+  threshold: 11, crank: 12, booth: 13, dispatchArch: 14, relay: 15,
+  switchboard: 16, riverBrake: 17, gauge: 18, brace: 19,
+} as const;
+export type StoryProp = keyof typeof IDS;
+
+const OUT = '#171320';
+const IRON = '#41424d';
+const IRON_L = '#838693';
+const WOOD = '#694b39';
+const WOOD_L = '#a58155';
+const BRASS = '#b78b51';
+const GOLD = '#e5c585';
+const PAPER = '#ddc69b';
+const TEAL = '#8cbaa8';
+const RED = '#ae6552';
+const X = 64;
+const Y = 96;
+
+interface Art { canvas: HTMLCanvasElement; x: number; y: number }
+// Cropped surfaces, finite prop/state keys, and a hard byte bound. No room-specific keys.
+const cache = new ByteBudgetCache<number, Art>('story-props', MiB, { maxEntries: 48, track: true });
+
+class Paint {
+  readonly p = new Pix(128, 112);
+  dot(x: number, y: number, c: string): void { this.p.set(X + x, Y + y, c); }
+  rect(x: number, y: number, w: number, h: number, c: string): void { this.p.rect(X + x, Y + y, w, h, c); }
+  line(x: number, y: number, u: number, v: number, c: string, th = 1): void { this.p.line(X + x, Y + y, X + u, Y + v, c, th); }
+  ellipse(x: number, y: number, rx: number, ry: number, c: string): void { this.p.ellipse(X + x, Y + y, rx, ry, c); }
+  circle(x: number, y: number, r: number, c: string, fill = true): void { this.p.circle(X + x, Y + y, r, c, fill); }
+
+  shadow(x: number, y: number, w: number): void { this.ellipse(x, y, w / 2, 2, '#201c29'); }
+
+  wood(x: number, y: number, w: number, h: number, vertical = false): void {
+    this.rect(x, y, w, h, OUT);
+    this.rect(x + 1, y + 1, w - 2, h - 2, WOOD);
+    this.line(x + 1, y + 1, x + w - 2, y + 1, WOOD_L);
+    this.line(x + 1, y + 2, x + 1, y + h - 2, '#8b6746');
+    this.line(x + 2, y + h - 2, x + w - 2, y + h - 2, '#412f2e');
+    if (vertical) {
+      for (let i = 4; i < w - 2; i += 5) {
+        this.line(x + i, y + 3, x + i, y + h - 4, '#4c382f');
+        this.line(x + i + 1, y + 5, x + i + 1, y + Math.min(h - 4, 18), '#98734c');
+      }
+    } else {
+      for (let j = 4; j < h - 2; j += 4) {
+        this.line(x + 3, y + j, x + w - 4, y + j, '#4b3630');
+        this.line(x + 5 + j % 5, y + j + 1, x + Math.min(w - 4, 17 + j), y + j + 1, '#8d6847');
+      }
+    }
+  }
+
+  metal(x: number, y: number, w: number, h: number, brass = false): void {
+    this.rect(x, y, w, h, OUT);
+    this.rect(x + 1, y + 1, w - 2, h - 2, brass ? '#886943' : IRON);
+    this.rect(x + 1, y + 1, w - 2, 1, brass ? GOLD : IRON_L);
+    this.rect(x + 1, y + 2, 1, h - 3, brass ? BRASS : '#676c7d');
+    this.rect(x + 2, y + h - 2, w - 3, 1, brass ? '#5d4233' : '#2b2a37');
+  }
+
+  bolt(x: number, y: number, brass = false): void {
+    this.rect(x - 1, y - 1, 3, 3, OUT);
+    this.dot(x, y - 1, brass ? GOLD : '#b1afb3');
+    this.dot(x, y, brass ? BRASS : '#747681');
+  }
+
+  lamp(x: number, bottom: number, lit: boolean, small = false): void {
+    const w = small ? 12 : 18;
+    const h = small ? 17 : 26;
+    const top = bottom - h;
+    this.circle(x, top - 4, 3, '#7b777c', false);
+    this.metal(x - w / 2 - 2, top, w + 4, 4, true);
+    this.metal(x - w / 2, top + 3, w, h - 6);
+    this.rect(x - w / 2 + 2, top + 5, w - 4, h - 11, lit ? '#b98246' : '#334757');
+    this.rect(x - w / 2 + 3, top + 6, 2, h - 14, lit ? '#f3d58b' : '#647f8c');
+    this.line(x - w / 2 + 4, top + 6, x - 1, top + 8, lit ? '#ffeeb7' : '#a0b0af');
+    if (lit) {
+      this.ellipse(x + 1, bottom - 10, 3, small ? 4 : 6, '#edac54');
+      this.ellipse(x + 1, bottom - 9, 1, small ? 2 : 4, '#fff1b5');
+    } else this.rect(x - 2, bottom - 9, 5, 2, '#27303c');
+    this.rect(x - 1, top + 3, 2, h - 5, '#3f3c45');
+    this.dot(x - 1, top + 4, '#b29b70');
+    this.metal(x - w / 2 - 2, bottom - 4, w + 4, 4, true);
+  }
+
+  desk(x: number, y: number, w: number, h: number): void {
+    this.shadow(x + w / 2, y + h, w + 6);
+    this.wood(x + 4, y + 3, 5, h - 3, true);
+    this.wood(x + w - 9, y + 3, 5, h - 3, true);
+    this.wood(x + 7, y + h - 7, w - 14, 3);
+    this.wood(x, y, w, 6);
+    this.bolt(x + 5, y + 3);
+    this.bolt(x + w - 6, y + 3);
+  }
+
+  book(x: number, y: number, complete: boolean, receipt = false): void {
+    this.rect(x - 17, y - 2, 34, 9, '#472c32');
+    this.rect(x - 16, y - 1, 32, 7, '#a28a64');
+    this.line(x - 15, y + 4, x - 1, y + 6, '#f3ddb0');
+    this.line(x + 1, y + 6, x + 15, y + 4, '#bca47e');
+    for (let i = -15; i <= 15; i++) {
+      const rise = Math.abs(i) < 3 ? 2 : Math.abs(i) > 12 ? -1 : 0;
+      this.rect(x + i, y - 5 + rise, 1, 8, i < 0 ? '#e9d3a7' : PAPER);
+    }
+    this.line(x, y - 3, x, y + 5, '#816c58');
+    this.line(x + 1, y - 3, x + 1, y + 4, '#f8e3b6');
+    for (let i = 0; i < 3; i++) {
+      this.line(x - 12, y - 2 + i * 2, x - 5 - i % 2, y - 2 + i * 2, '#8d7d68');
+      this.line(x + 5, y - 2 + i * 2, x + 11 - i % 2, y - 2 + i * 2, '#978066');
+    }
+    if (receipt) this.line(x + 4, y - 3, x + 4, y + 4, '#b16d57');
+    this.circle(x + 12, y + 2, 2, complete ? '#6c9481' : '#94483f');
+    this.dot(x + 11, y + 1, complete ? '#b6c4a0' : '#d78d68');
+    this.rect(x - 9, y + 5, 2, 4, RED);
+  }
+
+  stone(x: number, y: number, w: number, h: number): void {
+    this.rect(x, y, w, h, '#302934');
+    this.rect(x + 1, y + 1, w - 2, h - 2, '#776756');
+    this.line(x + 2, y + 1, x + w - 3, y + 1, '#b1a083');
+    this.line(x + 1, y + 2, x + 1, y + h - 3, '#948369');
+    this.rect(x + w - 3, y + 3, 2, h - 4, '#514643');
+    for (let j = 7; j < h - 3; j += 8) {
+      this.line(x + 2, y + j, x + w - 4, y + j, '#5c5149');
+      this.dot(x + 3 + j % Math.max(1, w - 6), y + j - 3, '#a29176');
+    }
+  }
+}
+
+function paint(kind: StoryProp, state: number): Art {
+  const a = new Paint();
+  const on = !!(state & 1);
+  switch (kind) {
+    case 'winch': {
+      a.shadow(0, 0, 35);
+      a.wood(-16, -31, 32, 29, true);
+      a.metal(-12, -29, 24, 17, true);
+      a.rect(-9, -26, 18, 10, '#d6c9a5');
+      for (let i = 0; i < 6; i++) a.line(-7 + i * 3, -24, -7 + i * 3, -22 + i % 2, '#82715c');
+      a.rect(-8, -19, 5, 2, '#639487');
+      a.rect(-2, -19, 10, 2, '#a56050');
+      a.circle(0, -7, 5, '#262733');
+      a.circle(0, -7, 4, IRON_L, false);
+      a.line(0, -7, on ? 9 : -8, on ? -12 : -2, BRASS, 3);
+      a.circle(on ? 9 : -8, on ? -12 : -2, 2, '#d1b17a');
+      a.bolt(-12, -27); a.bolt(12, -27); a.bolt(-12, -6); a.bolt(12, -6);
+      break;
+    }
+    case 'lantern': {
+      const small = !!(state & 2);
+      a.shadow(0, 0, small ? 17 : 30);
+      a.wood(-3, -23, 6, 24, true);
+      a.metal(-7, -4, 14, 4);
+      a.lamp(0, -17, on, small);
+      if (!small) { a.line(-11, -19, -6, -4, IRON, 2); a.line(11, -19, 6, -4, IRON, 2); }
+      break;
+    }
+    case 'icePin': {
+      a.shadow(0, 0, 32);
+      a.wood(-15, -5, 30, 6);
+      a.metal(-12, -9, 24, 7);
+      a.bolt(-10, -5); a.bolt(10, -5);
+      if (!on) {
+        for (let i = -9; i <= 8; i++) {
+          const top = -13 + Math.floor(Math.abs(i + 2) / 3);
+          a.line(i, top, i, -6, i < 0 ? '#9db7cc' : '#68849f');
+          if (i % 3 === 0) a.dot(i, top, '#d8e8ea');
+        }
+        a.line(-5, -12, 2, -7, '#e1f4ef');
+        a.line(2, -10, 5, -7, '#43647c');
+      } else {
+        a.metal(-4, -5, 8, 3, true);
+        a.rect(-13, -3, 3, 2, '#91b6c5'); a.dot(10, -2, '#cae0e3');
+      }
+      break;
+    }
+    case 'watchDesk': {
+      // A speaking tube, flanged joints and an open watch book, not an abstract L.
+      a.line(9, -26, 17, -39, OUT, 6);
+      a.line(17, -39, 17, -83, OUT, 6);
+      a.line(-40, -83, 17, -83, OUT, 6);
+      a.line(9, -26, 17, -39, '#90654b', 4);
+      a.line(17, -39, 17, -83, '#90654b', 4);
+      a.line(-40, -83, 17, -83, '#90654b', 4);
+      a.line(-39, -85, 15, -85, '#c29963');
+      a.line(15, -82, 15, -40, '#bd9363');
+      for (const yy of [-72, -51]) { a.metal(13, yy, 9, 4, true); a.bolt(17, yy + 1); }
+      a.ellipse(8, -26, 6, 3, BRASS); a.ellipse(8, -27, 4, 2, '#342932');
+      a.desk(-21, -12, 42, 13);
+      a.book(-1, -14, on);
+      a.metal(13, -20, 5, 7, true);
+      break;
+    }
+    case 'lever': {
+      a.wood(-15, -28, 30, 28, true);
+      a.metal(-11, -24, 22, 20);
+      for (const xx of [-9, 9]) { a.bolt(xx, -21); a.bolt(xx, -7); }
+      a.circle(0, -8, 5, '#212330');
+      a.circle(0, -8, 3, '#8c7757');
+      a.line(0, -8, on ? 8 : -8, -22, IRON_L, 3);
+      a.metal(on ? 4 : -12, -24, 8, 5, true);
+      a.rect(6, -7, 3, 2, on ? TEAL : '#b68d61');
+      break;
+    }
+    case 'mast': {
+      a.shadow(-4, 0, 20);
+      a.wood(-8, -82, 5, 82, true);
+      a.metal(-11, -4, 11, 5);
+      a.circle(-6, -82, 3, BRASS);
+      a.line(-2, -78, -2, -18, '#b3a388');
+      a.line(-9, -75, -9, -20, '#544547');
+      a.metal(-11, -18, 10, 4);
+      break;
+    }
+    case 'window': {
+      const warm = !!(state & 2);
+      a.shadow(0, 0, 45);
+      a.wood(-23, -40, 46, 36, true);
+      a.rect(-18, -35, 36, 27, '#202638');
+      a.rect(-16, -33, 32, 21, warm ? '#504535' : '#37556b');
+      a.line(-15, -32, -6, -32, warm ? '#8e7754' : '#8fa8b6');
+      a.line(-15, -31, -10, -26, warm ? '#756345' : '#698898');
+      a.wood(-22, -37, 7, 30, true); a.wood(15, -37, 7, 30, true);
+      for (const yy of [-31, -15]) { a.metal(-22, yy, 9, 3); a.metal(13, yy, 9, 3); }
+      a.wood(-26, -8, 52, 6);
+      a.rect(-9, -7, 18, 3, on ? PAPER : '#a58d68');
+      a.line(-7, -6, 5, -6, '#7f7866');
+      a.circle(8, -6, 1, on ? '#648c79' : RED);
+      a.metal(-2, -34, 4, 26);
+      break;
+    }
+    case 'ledger': {
+      const desk = state >= 4;
+      const receipt = !!(state & 2);
+      a.desk(desk ? -28 : -23, -12, desk ? 56 : 46, 13);
+      if (desk) {
+        a.wood(-19, -2, 38, 3);
+        a.metal(-26, -16, 7, 4, true);
+        a.rect(-24, -23, 3, 7, '#c3b181');
+        if (on) { a.ellipse(-23, -25, 2, 4, '#e8a65c'); a.dot(-23, -27, '#fff0b2'); }
+        a.circle(21, -14, 3, '#27303a');
+        a.line(21, -16, 25, -25, '#b1a88c');
+      }
+      a.book(desk ? -1 : 0, -14, on, receipt);
+      break;
+    }
+    case 'clothBench': {
+      a.desk(-23, -12, 46, 13);
+      if (!on) {
+        a.rect(-14, -18, 28, 6, '#aa8b6b');
+        a.rect(-13, -20, 25, 7, '#e0c79e');
+        a.line(-12, -19, 10, -19, '#f1dcb1');
+        a.line(-10, -17, 11, -17, '#bb9e77');
+        a.rect(-12, -15, 25, 2, '#9b5547');
+        a.rect(-8, -19, 2, 6, '#bca17b');
+        for (let i = -10; i < 13; i += 3) a.dot(i, -12, '#d9bd92');
+      }
+      break;
+    }
+    case 'afterWindow': {
+      a.stone(-26, -43, 52, 40);
+      a.rect(-19, -37, 38, 28, '#221f2b');
+      a.wood(-20, -39, 5, 32, true); a.wood(15, -39, 5, 32, true);
+      a.wood(-24, -10, 48, 6);
+      if (state === 2) { // Closed shutter, deliberately no light for defer.
+        a.wood(-16, -36, 32, 26, true);
+        a.metal(-16, -29, 32, 3); a.metal(-16, -17, 32, 3);
+        a.rect(-12, -33, 11, 17, '#948276');
+        a.line(-10, -29, -4, -29, '#5b5056');
+      } else if (state > 0) {
+        a.wood(-17, -36, 11, 26, true);
+        a.rect(-16, -34, 9, 18, '#9a5a4b');
+        a.line(-15, -32, -9, -32, '#e4bc84');
+        a.line(-15, -22, -9, -22, '#c49266');
+        const n = state === 3 ? 3 : 1;
+        for (let i = 0; i < n; i++) {
+          a.metal(i * 6 - 1, -17, 5, 7, true);
+          a.ellipse(i * 6 + 1, -20, 1, 3, '#e4a653');
+          a.dot(i * 6 + 1, -21, '#ffe6a2');
+        }
+      }
+      break;
+    }
+    case 'pedal': {
+      a.shadow(0, 0, 38);
+      a.stone(-19, -5, 38, 6);
+      a.metal(-17, -9 + state, 34, 5, true);
+      for (let i = -12; i <= 12; i += 4) a.line(i, -8 + state, i, -6 + state, '#8d6b42');
+      a.bolt(-14, -7 + state, true); a.bolt(14, -7 + state, true);
+      a.line(-13, -3, -10, -7 + state, IRON_L);
+      a.line(13, -3, 10, -7 + state, IRON_L);
+      break;
+    }
+    case 'threshold': {
+      a.shadow(0, 0, 58);
+      a.stone(-27, -57, 9, 56); a.stone(18, -57, 9, 56);
+      a.stone(-26, -62, 52, 10);
+      a.rect(-18, -53, 36, 50, '#211e28');
+      // Counterweight and rope explain what the upper pedal actually lifts.
+      a.line(30, -55, 30, -18, '#a18c6a');
+      a.circle(26, -56, 4, IRON_L, false);
+      a.stone(26, on ? -22 : -40, 10, 15);
+      a.wood(-17, on ? -53 : -52, 34, on ? 20 : 48, true);
+      for (const yy of on ? [-49, -38] : [-44, -15]) a.metal(-17, yy, 34, 4);
+      for (const xx of [-12, 12]) { a.bolt(xx, on ? -47 : -42); a.bolt(xx, on ? -36 : -13); }
+      a.circle(8, on ? -40 : -25, 3, BRASS, false);
+      if (on) {
+        a.metal(-20, -34, 9, 4, true);
+        a.line(-15, -31, -11, -28, '#c6a66f', 2);
+      }
+      if (state & 2) { a.rect(-8, -45, 10, 8, PAPER); a.line(-6, -42, -1, -42, '#65584d'); }
+      break;
+    }
+    case 'crank': {
+      a.wood(-6, -49, 12, 49, true);
+      a.metal(-7, -29, 14, 14);
+      a.circle(0, -22, 9, OUT, false);
+      a.circle(0, -22, 8, BRASS, false);
+      a.line(-6, -28, 6, -16, '#d3b07a');
+      a.line(-6, -16, 6, -28, '#7d624a');
+      a.bolt(0, -22, true);
+      a.line(0, -22, on ? 12 : -10, on ? -33 : -12, '#b5a28b', 2);
+      a.metal(on ? 9 : -13, on ? -36 : -14, 7, 5, true);
+      a.line(3, -48, 3, -30, '#a48c6b');
+      break;
+    }
+    case 'booth': {
+      a.shadow(0, 0, 63);
+      a.wood(-29, -54, 58, 50, true);
+      a.metal(-32, -57, 64, 5);
+      a.rect(-23, -47, 46, 34, '#211e2e');
+      if (!on) {
+        a.wood(-21, -45, 42, 30);
+        for (let j = -41; j < -16; j += 5) a.line(-20, j, 19, j, '#342e39');
+      } else {
+        a.wood(-21, -45, 42, 8);
+        // Sign maker's finished arrows and hanging stencils give the booth a trade.
+        a.line(-17, -24, -1, -24, '#a9875d', 3);
+        a.line(-17, -24, -13, -28, '#a9875d', 2);
+        a.line(4, -30, 18, -30, '#698d8b', 3);
+        a.line(18, -30, 14, -26, '#698d8b', 2);
+        a.metal(-1, -33, 3, 17);
+        if (!(state & 2)) {
+          a.ellipse(11, -24, 4, 5, '#c6997d');
+          a.rect(6, -21, 11, 10, '#64736e');
+          a.line(8, -30, 14, -29, '#6b5143', 2);
+        }
+      }
+      a.wood(-32, -13, 64, 6);
+      a.metal(-25, -8, 8, 8); a.metal(18, -8, 8, 8);
+      a.rect(-22, -12, 12, 2, PAPER);
+      a.circle(22, -50, 2, state & 2 ? TEAL : GOLD);
+      break;
+    }
+    case 'dispatchArch': {
+      a.shadow(0, 0, 38);
+      a.metal(-16, -38, 5, 38); a.metal(11, -38, 5, 38);
+      a.metal(-16, -40, 32, 7);
+      a.metal(-19, -5, 11, 5); a.metal(8, -5, 11, 5);
+      a.rect(-10, -36, 20, 2, '#958477');
+      for (const xx of [-14, 14]) {
+        a.metal(xx - 2, -24, 5, 8, true);
+        a.dot(xx, -21, on ? '#b8e0c5' : '#c7a366');
+        a.bolt(xx, -32); a.bolt(xx, -9);
+      }
+      a.line(-10, -1, 10, -1, '#6d5b54');
+      a.rect(-2, -37, 4, 2, on ? TEAL : RED);
+      break;
+    }
+    case 'relay': {
+      a.wood(-14, -31, 28, 31, true);
+      a.metal(-11, -28, 22, 23);
+      a.metal(-8, -25, 16, 9, true);
+      a.rect(-5, -23, 10, 5, on ? '#94b6a0' : '#5b6970');
+      a.line(-4, -22, 3, -22, on ? '#dcdbad' : '#9aaca9');
+      a.circle(0, -10, 4, OUT); a.circle(0, -10, 3, on ? '#a7734e' : '#96584e');
+      a.dot(-1, -12, GOLD);
+      a.bolt(-9, -26); a.bolt(9, -7);
+      break;
+    }
+    case 'switchboard': {
+      const operator = !!(state & 2);
+      a.shadow(0, 0, 101);
+      a.wood(-49, -57, 98, 48, true);
+      a.metal(-50, -59, 100, 5);
+      a.rect(-43, -51, 86, 31, '#262433');
+      a.rect(-41, -49, 62, 27, '#48433e');
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 8; i++) {
+        const xx = -37 + i * 7, yy = -45 + j * 8;
+        a.circle(xx, yy, 2, '#1b1d28');
+        a.dot(xx - 1, yy - 1, '#a38b63');
+        if ((i + j * 3) % 7 === 0) a.dot(xx, yy, on ? '#a9d4b4' : '#70564b');
+      }
+      for (let i = 0; i < 4; i++) {
+        a.line(-31 + i * 12, -28, -27 + i * 12, -19, i % 2 ? '#8a7350' : '#774f42');
+        a.line(-27 + i * 12, -19, -19 + i * 12, -27, i % 2 ? '#8a7350' : '#774f42');
+      }
+      a.wood(-51, -20, 102, 7);
+      for (let i = 0; i < 7; i++) a.metal(-39 + i * 11, -18, 6, 3, true);
+      a.wood(-45, -13, 7, 13, true); a.wood(38, -13, 7, 13, true);
+      a.wood(-38, -7, 76, 4);
+      a.rect(25, -47, 14, 20, '#19212c');
+      a.line(26, -48, 36, -48, '#aa9b83', 3);
+      a.rect(24, -47, 4, 9, '#35353d'); a.rect(35, -47, 4, 9, '#35353d');
+      a.line(36, -38, 33, -23, '#7f776a');
+      if (operator) {
+        a.rect(29, -21, 16, 8, '#8b5a5e');
+        a.ellipse(36, -24, 5, 6, '#b98970');
+        a.ellipse(36, -28, 6, 3, '#4f3839');
+        a.dot(33, -24, '#342b32');
+        a.line(28, -17, 23, -18, '#d4b089', 2);
+      }
+      break;
+    }
+    case 'riverBrake': {
+      a.shadow(0, 0, 36);
+      a.wood(-17, -11, 34, 12);
+      a.metal(-13, on ? -8 : -15, 26, 8);
+      for (let i = -9; i <= 9; i += 6) a.bolt(i, on ? -5 : -12, true);
+      a.metal(-5, on ? -8 : -18, 10, 5, true);
+      break;
+    }
+    case 'gauge': {
+      a.shadow(0, 0, 37);
+      a.wood(-15, -52, 5, 53, true); a.wood(10, -52, 5, 53, true);
+      a.wood(-16, -54, 32, 5);
+      a.rect(-9, -49, 18, 44, '#d2ba8d');
+      a.rect(-8, -48, 2, 42, '#e7cea1');
+      a.rect(5, -48, 3, 42, '#5a757b');
+      a.rect(5, on ? -9 : -33, 3, on ? 3 : 27, '#77a7af');
+      for (let i = 0; i < 7; i++) a.line(-4, -44 + i * 6, i % 2 ? -1 : 2, -44 + i * 6, '#6b5e50');
+      a.line(-7, -27, 8, -27, '#a44f41', 2);
+      a.metal(-17, -5, 34, 5);
+      for (const xx of [-13, 12]) { a.bolt(xx, -48); a.bolt(xx, -3); }
+      if (state & 2) {
+        a.wood(19, -43, 5, 43, true);
+        a.line(21, -42, 21, -48, PAPER, 2);
+        a.line(21, -48, 17, -44, PAPER); a.line(21, -48, 25, -44, PAPER);
+      }
+      break;
+    }
+    case 'brace': {
+      a.shadow(0, 0, 32);
+      a.wood(-15, -9, 30, 10);
+      a.metal(-12, -12, 24, 8);
+      a.metal(-5, -14, 10, 7, true);
+      a.rect(-2, -12, 4, 5, '#34313b');
+      for (const xx of [-10, 10]) a.bolt(xx, -8, true);
+      a.rect(-2, -4, 4, 2, on ? TEAL : BRASS);
+      break;
+    }
+  }
+  // Trim transparent padding; a whole set of room props costs far less than one room canvas.
+  const p = a.p;
+  let left = p.w, top = p.h, right = 0, bottom = 0;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if (p.get(x, y)) {
+    left = Math.min(left, x); top = Math.min(top, y);
+    right = Math.max(right, x); bottom = Math.max(bottom, y);
+  }
+  const cropped = new Pix(right - left + 1, bottom - top + 1);
+  for (let y = top; y <= bottom; y++) {
+    const row = p.data.subarray((y * p.w + left) * 4, (y * p.w + right + 1) * 4);
+    cropped.data.set(row, (y - top) * cropped.w * 4);
+  }
+  return { canvas: cropped.toCanvas(), x: left - X, y: top - Y };
+}
+
+/** x/y are the object's centre at the floor; state is a small discrete visual variant. */
+export function drawStoryProp(ctx: CanvasRenderingContext2D, kind: StoryProp, x: number, y: number, state = 0): void {
+  state = Math.max(0, Math.min(15, Math.trunc(state)));
+  const key = IDS[kind] * 16 + state;
+  let art = cache.get(key);
+  if (!art) {
+    art = paint(kind, state);
+    cache.set(key, art, canvasBytes(art.canvas));
+  }
+  ctx.drawImage(art.canvas, Math.round(x + art.x), Math.round(y + art.y));
+}

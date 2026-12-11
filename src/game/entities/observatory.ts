@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -61,41 +62,27 @@ export class Observatory extends Entity {
     if (this.part === 'shutter') {
       const gust = windGust(p.time);
       const fixed = !!f[O.shutter];
-      ctx.fillStyle = '#323b4d';
-      ctx.fillRect(x - 9, y - 13, 34, 29);
-      ctx.fillStyle = '#758598';
-      ctx.fillRect(x - 6, y - 10, 28, 2);
-      ctx.fillStyle = CLEAR;
-      ctx.fillRect(x - 6, y - 6, 8, 4);
-      ctx.fillStyle = '#a46355';
-      ctx.fillRect(x + 2, y - 6, 20, 4);
+      drawStoryProp(ctx, 'winch', cx, y + 16, +fixed);
+      // The wind scale is an enamel dial in a brass housing; only its needle moves.
+      const needle = cx - 8 + Math.round(Math.max(0, Math.min(1, (gust - 0.5) * 2)) * 16);
+      ctx.fillStyle = '#352e36';
+      ctx.fillRect(needle, y - 10, 1, 8);
       ctx.fillStyle = WARM;
-      ctx.fillRect(x - 7 + Math.round((gust - 0.5) * 52), y - 8, 2, 8);
-      ctx.strokeStyle = fixed ? CLEAR : WARM;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx, y + 11);
-      ctx.lineTo(cx + (fixed ? 9 : -8), y + 2);
-      ctx.stroke();
-      if (!fixed && this.near(p)) prompt(p, cx, y - 24, gust <= CALM ? 'Зафиксировать ставню' : 'Подождать затишья');
+      ctx.fillRect(needle, y - 10, 1, 2);
+      if (!fixed && this.near(p)) prompt(p, cx, y - 26, gust <= CALM ? 'Зафиксировать ставню' : 'Подождать затишья');
       return;
     }
-
     const lit = !!f[O.beacon];
     const tall = this.part === 'beacon';
-    ctx.fillStyle = '#394353';
-    ctx.fillRect(cx - 2, y - 6, 4, 22);
-    ctx.fillRect(cx - 10, y - 24, 20, 19);
-    ctx.fillStyle = lit ? WARM : '#666f87';
-    ctx.fillRect(cx - 7, y - 20, 14, 11);
-    ctx.fillStyle = '#394353';
-    ctx.fillRect(cx - 1, y - 22, 2, 15);
+    drawStoryProp(ctx, 'lantern', cx, y + 16, +lit + (tall ? 0 : 2));
     if (tall) {
-      ctx.fillStyle = '#252b3e';
-      ctx.fillRect(cx - 16, y + 2, 32, 5);
-      ctx.fillStyle = lit ? WARM : CLEAR;
-      ctx.fillRect(cx - 15, y + 3, lit ? 30 : Math.floor(30 * this.warm / CHARGE), 3);
-      if (this.near(p)) drawText(ctx, lit ? 'ДВА ОТВЕТНЫХ ОГНЯ' : 'ДЕРЖИ ЧАРОҒ', cx, y - 35, { align: 'center', color: WARM });
+      if (!lit && this.warm > 0) {
+        ctx.fillStyle = '#574a43';
+        ctx.fillRect(cx - 7, y + 5, 14, 3);
+        ctx.fillStyle = WARM;
+        ctx.fillRect(cx - 6, y + 6, Math.floor(12 * this.warm / CHARGE), 1);
+      }
+      if (this.near(p)) drawText(ctx, lit ? 'ДВА ОТВЕТНЫХ ОГНЯ' : 'ДЕРЖИ ЧАРОҒ', cx, y - 44, { align: 'center', color: WARM });
     }
   }
 

@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -59,23 +60,18 @@ export class PanjakentThreshold extends Entity {
     const f = p.save.flags;
     const ready = !!f[T.lifted];
     if (this.weight) {
-      ctx.fillStyle = '#5e414b';
-      ctx.fillRect(x - 11, y + 8, 37, 8);
-      ctx.fillStyle = ready ? OPEN : BRASS;
       const fill = ready ? 1 : this.charge / FRAMES;
-      ctx.fillRect(x - 10, y + 8 + Math.round(fill * 5), 34, 3);
+      drawStoryProp(ctx, 'pedal', x + 8, y + 16, Math.round(fill * 4));
       if (!ready && Math.abs(p.player.cx - this.cx) < 36 && Math.abs(p.player.cy - this.cy) < 37) {
         drawText(ctx, 'УДЕРЖИ ВЕСОМ', x + 8, y - 20, { align: 'center', color: BRASS });
-        ctx.fillRect(x - 10, y - 8, Math.round(fill * 34), 2);
+        if (this.charge > 0) {
+          ctx.fillStyle = '#e2bd7c';
+          ctx.fillRect(x - 8, y - 8, Math.round(fill * 30), 1);
+        }
       }
       return;
     }
-    ctx.fillStyle = '#3d303e';
-    ctx.fillRect(x - 16, y - 43, 49, 57);
-    ctx.fillStyle = '#80614c';
-    ctx.fillRect(x - 13, y - 38 + (ready ? -12 : 0), 43, ready ? 23 : 48);
-    ctx.fillStyle = f[T.witnessed] ? OPEN : BRASS;
-    ctx.fillRect(x + 6, y - 26 + (ready ? -12 : 0), 5, 6);
+    drawStoryProp(ctx, 'threshold', x + 8, y + 16, +ready + (f[T.witnessed] ? 2 : 0));
     if (f[T.witnessed]) drawText(ctx, 'НЕ ЗАКРЫВАТЬ', x + 6, y - 58, { align: 'center', color: OPEN });
     else if (Math.abs(p.player.cx - this.cx) < 28 && Math.abs(p.player.cy - this.cy) < 25)
       prompt(p, x + 8, y - 57, 'Поговорить со смотрителем');

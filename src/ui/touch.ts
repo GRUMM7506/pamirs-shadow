@@ -330,11 +330,11 @@ export class TouchControls {
     const oy = s.touchOffsetY;
     const menu = this.menuMode();
     const adv = !menu && this.advanceMode();
-    // кнопки способностей появляются, когда способность найдена
-    const sc = this.game.scene as unknown as { has?: (a: string) => boolean };
+    // Звёздный ореол даёт свет до святилища; кнопка нужна, чтобы направить его в зеркало.
+    const sc = this.game.scene as unknown as { has?: (a: string) => boolean; perk?: (id: string) => boolean };
     const has = (a: string): boolean => !sc.has || sc.has(a);
     const dash = !menu && (has('dash') || has('hook'));
-    const light = !menu && has('light');
+    const light = !menu && (has('light') || !!sc.perk?.('starjump'));
     const key = `${VIEW_W}|${VIEW_H}|${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}`;
     if (key === this.cacheKey) return this.cache;
     this.cacheKey = key;

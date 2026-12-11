@@ -26,6 +26,11 @@ export class FannTrail extends Entity {
     return Math.abs(this.cx - p.player.cx) < 38 && Math.abs(this.cy - p.player.cy) < 26;
   }
 
+  /** Постоянный ореол освещает метки; проверка зеркала требует направить свет рукой. */
+  private directedLight(p: Play): boolean {
+    return p.lighting && (!p.perk('starjump') || p.input.down('light'));
+  }
+
   private set(p: Play, flag: string, line: string): void {
     p.save.flags[flag] = 1;
     p.autosave();
@@ -50,13 +55,16 @@ export class FannTrail extends Entity {
     }
     if (this.part === 'mirror') {
       if (!near || !p.input.pressed('up') || f[F.aligned]) return;
+      const checking = this.directedLight(p);
       p.input.consume();
       if (!f[F.chalk] || !f[F.rim]) {
         p.toastMsg('Сначала прочти обе старые метки. Без них не ясно, куда посылать луч.', AMBER);
-      } else if (!light) {
+      } else if (!checking) {
         this.angle = (this.angle + 1) % 3;
         sound.sfx('blip');
-        p.toastMsg('Зеркало повёрнуто. Подсвети его чароғом и проверь отражение.', AMBER);
+        p.toastMsg(p.perk('starjump')
+          ? 'Зеркало повёрнуто. Держи {light} и нажми {up}, чтобы проверить луч.'
+          : 'Зеркало повёрнуто. Подсвети его чароғом и проверь отражение.', AMBER);
       } else if (this.angle !== 2) {
         p.toastMsg(this.angle === 1 ? 'Луч на одинарной насечке. Это слепая штольня.' : 'Луч уходит в мокрый свод. На нём нет метки.', AMBER);
       } else {
@@ -108,7 +116,7 @@ export class FannTrail extends Entity {
     }
     if (this.part === 'mirror') {
       const angle = f[F.aligned] ? 2 : this.angle;
-      const beam = !!f[F.aligned] || (this.near(p) && p.lighting);
+      const beam = !!f[F.aligned] || (this.near(p) && this.directedLight(p));
       for (let i = 0; i < 3; i++) {
         const tx = x + [-48, 5, 56][i]!;
         const ty = y + [-64, -78, -51][i]!;
@@ -129,7 +137,7 @@ export class FannTrail extends Entity {
       ctx.fillRect(x - 4, y + 2, 24, 13);
       ctx.fillStyle = '#83a4ab';
       ctx.fillRect(x + 1 + angle * 3, y - 12, 10, 13);
-      if (!f[F.aligned] && this.near(p)) prompt(p, x + 8, y - 26, p.lighting ? 'Проверить луч' : 'Повернуть зеркало');
+      if (!f[F.aligned] && this.near(p)) prompt(p, x + 8, y - 26, this.directedLight(p) ? 'Проверить луч' : 'Повернуть зеркало');
       return;
     }
 

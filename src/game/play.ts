@@ -1,5 +1,5 @@
 /** Сцена игры: комната, герой, сущности, бой, переходы, свет, HUD. */
-import { FRAME, MOVE, TILE, VIEW_H, VIEW_W } from '../config';
+import { FPS, FRAME, MOVE, STAR_PERK, TILE, VIEW_H, VIEW_W } from '../config';
 import { Camera } from '../engine/camera';
 import { overlapXYWH } from '../engine/math';
 import { hashStr, Rng } from '../engine/rng';
@@ -688,6 +688,7 @@ export class Play implements Scene, PlayerHost {
     const p = this.player;
     this.deathT = 1;
     p.state = 'dead';
+    this.lighting = false;
     p.anim = 'hero_die';
     p.animT = 0;
     sound.sfx('die');
@@ -1279,14 +1280,18 @@ export class Play implements Scene, PlayerHost {
     else if (!this.rush && this.input.pressed('dash') && !this.has('dash') && !this.has('hook')) {
       this.toastMsg('Рывка пока нет. Он ждёт в святилище города.', '#c8a0ff');
       this.lockedHintT = 240;
-    } else if (!this.rush && this.input.pressed('light') && !this.has('light')) {
+    } else if (!this.rush && this.input.pressed('light') && !this.has('light') && !this.perk('starjump')) {
       this.toastMsg('Свет ещё впереди — он спит в руинах.', '#ffd46b');
       this.lockedHintT = 240;
     }
 
-    // свет чароға
-    this.lighting = this.has('light') && this.input.down('light') && p.state !== 'dead';
-    if (this.lighting) {
+    // Облик даёт свет сам по себе, но не записывает найденную способность в сохранение.
+    // Поэтому святилище чароға по-прежнему можно открыть и сохранить для других обликов.
+    const star = this.perk('starjump');
+    this.lighting = (star || (this.has('light') && this.input.down('light'))) && p.state !== 'dead';
+    if (star && p.state !== 'dead') this.gainLight(STAR_PERK.lightRegen / FPS);
+    // Звёздный ореол не расходует запас: луч и вдох света оплачиваются как обычно.
+    if (this.lighting && !star) {
       this.light = Math.max(0, this.light - (amuletOn(this, 'wick') ? 0.0012 : 0.0025));
       if (this.light <= 0) this.lighting = false;
     }
@@ -1624,7 +1629,10 @@ export class Play implements Scene, PlayerHost {
     const pr = this.lighting ? this.lightRadius() : this.has('light') ? 62 : 52;
     const plx = p.prevX + (p.x - p.prevX) * a + p.body.w / 2;
     const ply = p.prevY + (p.y - p.prevY) * a + p.body.h / 2;
-    L.add(plx + p.facing * 3, ply + 2, (pr + Math.sin(this.time * 0.1) * 2) * 1.25, '#ffcf6a', this.lighting ? 0.95 : 0.28, 0.1, true);
+    // У Звёздного холодный мягкий ореол: рисунок тела и отдельные звёзды остаются видны.
+    // Цвет и glow декоративные; радиус карты света и отбрасывание теней прежние.
+    const cosmic = this.perk('starjump');
+    L.add(plx + p.facing * 3, ply + 2, (pr + Math.sin(this.time * 0.1) * 2) * 1.25, cosmic ? '#92dff2' : '#ffcf6a', cosmic ? 0.42 : this.lighting ? 0.95 : 0.28, 0.1, true);
     if (this.focusT > 0) L.add(plx, ply, 30 + this.focusT * 0.6, '#ffe9a8', 0.5, 0.05);
     if (this.chargeT > 8) L.add(plx, ply, 26 + Math.min(CHARGE_T, this.chargeT) * 0.9, '#ffd46b', this.chargeT >= CHARGE_T ? 0.5 : 0.25, 0.1);
     for (const e of this.ents) if (!e.dead) e.lights(this);

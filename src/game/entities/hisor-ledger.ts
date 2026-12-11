@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -10,7 +11,6 @@ import { prompt } from './items';
 
 export type LedgerPart = 'duty' | 'receipt' | 'desk';
 const PAPER = '#efd1a2';
-const INK = '#473748';
 const TEAL = '#9cddc4';
 
 export class HisorLedger extends Entity {
@@ -71,21 +71,8 @@ export class HisorLedger extends Entity {
     const f = p.save.flags;
     const desk = this.part === 'desk';
     const complete = !!f[desk ? H.done : this.part === 'duty' ? H.duty : H.receipt];
-    ctx.fillStyle = desk ? '#4d333b' : '#5e4650';
-    ctx.fillRect(x - 17, y + 3, 51, 14);
-    ctx.fillStyle = PAPER;
-    ctx.fillRect(x - 10, y - 5, 34, 10);
-    ctx.fillRect(x + 6, y - 9, 18, 4);
-    ctx.fillStyle = INK;
-    ctx.fillRect(x + 6, y - 4, 2, 9);
-    ctx.fillRect(x - 6, y - 2, 9, 1);
-    ctx.fillStyle = complete ? TEAL : '#aa604c';
-    ctx.fillRect(x + 12, y - 3, 8, 2);
-    if (desk) {
-      ctx.fillStyle = complete ? '#ffd183' : '#996248';
-      ctx.fillRect(x - 17, y - 14, 4, 8);
-      if (complete) drawText(ctx, 'ОГОНЬ ПРИНЯТ', x + 8, y - 29, { color: TEAL, align: 'center' });
-    }
+    drawStoryProp(ctx, 'ledger', x + 8, y + 16, +complete + (desk ? 4 : this.part === 'receipt' ? 2 : 0));
+    if (desk && complete) drawText(ctx, 'ОГОНЬ ПРИНЯТ', x + 8, y - 29, { color: TEAL, align: 'center' });
     if (this.near(p)) prompt(p, x + 8, y - (desk && complete ? 48 : 30),
       desk ? 'Сверить две книги' : this.part === 'duty' ? 'Прочитать приказ' : 'Прочитать свидетельство');
   }

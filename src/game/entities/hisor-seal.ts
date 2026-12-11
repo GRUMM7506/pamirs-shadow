@@ -30,10 +30,13 @@ export class SealTrial extends Entity {
   override update(p: Play): void {
     if (p.save.flags[READ] || p.modal) return;
     const near = this.near(p);
+    // Постоянный ореол нельзя погасить. Для него отпускание кнопки тоже завершает
+    // намеренное удержание луча, а сама демонстрация затвора остаётся обязательной.
+    const heldLight = p.lighting && (!p.perk('starjump') || p.input.down('light'));
     if (this.pulse > 0) {
       if (++this.pulse < PULSE) return;
       this.pulse = 0;
-      this.requireRelease = p.lighting;
+      this.requireRelease = heldLight;
       p.save.flags[RAW] = 1;
       p.autosave();
       p.toastMsg('Щель закрылась. Чёрный обод удерживал поток, а не людей. Теперь направь свет в узкую борозду.', '#e5c891');
@@ -41,8 +44,8 @@ export class SealTrial extends Entity {
     }
     if (!near || !p.lighting) {
       this.charge = Math.max(0, this.charge - 2);
-      if (!p.lighting) this.requireRelease = false;
     }
+    if (!heldLight) this.requireRelease = false;
     if (!near) return;
     if (p.input.pressed('up') && !p.save.flags[RAW]) {
       p.input.consume();

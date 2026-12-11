@@ -12,6 +12,7 @@ import { navigate, UI } from './frame';
 import { drawDivider, drawHints, drawPanel, K, menuItem } from './kit';
 import { drawIcon } from './icons';
 import { drawMotes, updateMotes } from './titleart';
+import { t as tr } from './i18n';
 
 export class SkinsScene implements Scene {
   readonly id = 'SkinsScene';
@@ -77,7 +78,7 @@ export class SkinsScene implements Scene {
     const ly = py + 26;
     this.list.forEach((s, i) => {
       const has = this.owned(i);
-      const name = has || !s.hidden ? s.name : '???';
+      const name = has || !s.hidden ? tr(s.name) : '???';
       menuItem(ctx, name, lx, ly + i * 17, i === this.sel, { color: has ? undefined : K.faint, barW: 150, key: 'skins' });
       if (s.id === this.worn) drawIcon(ctx, 'star', lx + 126, ly + i * 17 + 5);
       else if (!has) drawIcon(ctx, 'secret', lx + 126, ly + i * 17 + 5);
@@ -120,11 +121,11 @@ export class SkinsScene implements Scene {
     }
     // подпись
     const ty = by + bh + 8;
-    drawText(ctx, has || !s.hidden ? s.name : '???', bx + bw / 2, ty, { align: 'center', color: has ? UI.sel : UI.dim });
+    drawText(ctx, has || !s.hidden ? tr(s.name) : '???', bx + bw / 2, ty, { align: 'center', color: has ? UI.sel : UI.dim });
     drawDivider(ctx, bx + 10, ty + 13, bw - 20, false);
-    const text = has ? s.desc : s.hidden ? 'Тайный облик. Ищи, где не ждут.' : s.how;
+    const text = tr(has ? s.desc : s.hidden ? 'Тайный облик. Ищи, где не ждут.' : s.how);
     // плюшка — первой строкой: закрытому (но не тайному) облику она ещё и повод его добыть
-    const perk = has || !s.hidden ? s.perk : undefined;
+    const perk = (has || !s.hidden) && s.perk ? tr(s.perk) : undefined;
     let dy = ty + 19;
     if (perk) {
       const w = textWidth(perk);

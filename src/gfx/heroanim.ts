@@ -16,6 +16,7 @@ import { snap } from './hd';
 import { graphics } from './graphics';
 import { heroMeta, heroSkin, heroTint, LAMP_ANGLES, lampFlame, SCARF, tintH, type HeroMeta } from './hero';
 import { drawGlow } from './light';
+import { drawStarHalo } from './star-halo';
 import { PK, type Particles } from './particles';
 import { slashTip } from './slash';
 
@@ -79,6 +80,7 @@ export class HeroView {
   private prevVy = 0;
   private prevGround = true;
   private prevDouble = true;
+  private prevStar = true;
   private prevState = 'normal';
   private prevBlink = 0;
   private flipT = 0;
@@ -161,7 +163,7 @@ export class HeroView {
     }
 
     // события, которые логика не помечает отдельно
-    if (!ground && this.prevDouble && !p.doubleAvail && p.state === 'normal') {
+    if (!ground && ((this.prevDouble && !p.doubleAvail) || (this.prevStar && !p.starAvail)) && p.state === 'normal') {
       this.flipT = 16;
       this.flipDir = p.facing;
     }
@@ -313,16 +315,21 @@ export class HeroView {
     }
     this.recordTrail(h, atk !== null && atk.kind === 'thrust');
 
-    // тлеющие искры чароға: изредка, чаще, когда он горит в полную силу
-    if (m && m.lamp && p.state !== 'dead' && (h.lighting ? h.time % 5 === 0 : h.time % 37 === 0)) {
+    // У постоянно горящего Звёздного мелкие холодные искры: суммирующиеся
+    // золотые GLOW закрывали хромированное тело сплошной белой полосой.
+    const cosmic = heroSkin() === 'star';
+    const emberTick = cosmic ? h.time % 15 === 0 : h.lighting ? h.time % 5 === 0 : h.time % 37 === 0;
+    if (m && m.lamp && p.state !== 'dead' && emberTick) {
       const [fx, fy] = this.flamePos(p.cx, p.bottom, dir);
-      h.parts.spawn(fx, fy - 1, r.range(-0.15, 0.15), r.range(-0.6, -0.25), r.range(20, 34), h.lighting ? '#ffd46b' : '#ffb347', 1, -0.004, PK.GLOW, 0.97);
+      if (cosmic) h.parts.spawn(fx, fy - 1, r.range(-0.1, 0.1), r.range(-0.3, -0.12), r.range(12, 22), '#8ac9d7', 1, -0.002, PK.SQUARE, 0.96);
+      else h.parts.spawn(fx, fy - 1, r.range(-0.15, 0.15), r.range(-0.6, -0.25), r.range(20, 34), h.lighting ? '#ffd46b' : '#ffb347', 1, -0.004, PK.GLOW, 0.97);
     }
 
     this.prevVy = vy;
     this.seen = an;
     this.prevGround = ground;
     this.prevDouble = p.doubleAvail || ground;
+    this.prevStar = p.starAvail || ground;
     this.prevState = p.state;
   }
 
@@ -433,10 +440,11 @@ export class HeroView {
       const r = this.rng;
       h.parts.spawn(p.cx + r.range(-6, 6), p.y + r.range(0, p.body.h), r.range(-0.15, 0.15), r.range(-0.5, -0.1), r.range(14, 24), r.chance(0.5) ? '#fff6b0' : '#ffd46b', 1, 0, PK.GLOW, 0.96);
     }
-    // за звёздным тянется россыпь звёзд: редкие, медленно гаснут на месте
-    if (heroSkin() === 'star' && h.time % 5 === 0 && p.state !== 'dead' && !this.hidden) {
+    // След — отдельные пиксели звёздной пыли. Основной ореол рисуется звёздами,
+    // поэтому здесь не нужны широкие аддитивные пятна поверх лица и груди.
+    if (heroSkin() === 'star' && h.time % 10 === 0 && p.state !== 'dead' && !this.hidden) {
       const r = this.rng;
-      h.parts.spawn(p.cx + r.range(-7, 7), p.y + r.range(-2, p.body.h), r.range(-0.08, 0.08), r.range(-0.12, 0.05), r.range(26, 44), r.chance(0.3) ? '#fff6b0' : r.chance(0.5) ? '#aebcff' : '#ffffff', r.chance(0.2) ? 2 : 1, 0, PK.GLOW, 0.97);
+      h.parts.spawn(p.cx + r.range(-7, 7), p.y + r.range(-2, p.body.h), r.range(-0.08, 0.08), r.range(-0.12, 0.05), r.range(20, 32), r.chance(0.15) ? '#d2b88c' : r.chance(0.5) ? '#8fcbdc' : '#a58bcc', 1, 0, PK.SQUARE, 0.97);
     }
     // скоростные штрихи за спиной в рывке
     if (p.state === 'dash' && !p.dashUp) {
@@ -523,7 +531,7 @@ export class HeroView {
     this.ry = y;
     this.renderTrail(ctx, camX, camY);
     if (alpha < 1) ctx.globalAlpha = alpha;
-    h.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline, white ? '#ffffff' : SCARF.accent);
+    if (heroSkin() !== 'star') h.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline, white ? '#ffffff' : SCARF.accent);
     this.rsx = p.squashX * this.sx;
     this.rsy = p.squashY * this.sy;
     this.ralpha = alpha;
@@ -547,7 +555,7 @@ export class HeroView {
     if (k < 0.04) return;
     ctx.globalAlpha = k * this.ralpha;
     // шарф тоже: иначе розовая лента остаётся в тумане, а тело уже проступило
-    h.scarf.renderFlat(ctx, SCARF.color);
+    if (heroSkin() !== 'star') h.scarf.renderFlat(ctx, SCARF.color);
     drawFrame(ctx, f, this.rx, this.ry, this.flip, false, this.rsx, this.rsy);
     this.renderLamp(ctx, this.rx, this.ry, a, false, this.rsy);
     ctx.globalAlpha = 1;
@@ -629,6 +637,11 @@ export class HeroView {
   renderGlow(ctx: CanvasRenderingContext2D, h: HeroHost, a: number): void {
     if (this.hidden) return;
     this.renderLift(ctx, h, a);
+    const cosmic = heroSkin() === 'star';
+    if (cosmic) {
+      const fade = h.player.state === 'dead' ? Math.max(0, 1 - h.player.animT / 50) : 1;
+      drawStarHalo(ctx, this.rx, this.ry, h.time + a, this.ralpha * fade, graphics().glow > 0);
+    }
     const m = this.meta;
     if (!m || !m.lamp) return;
     const x = this.rx;
@@ -652,9 +665,9 @@ export class HeroView {
       this.glowOuter = red ? '#ff6a3c' : '#ffb347';
       this.glowCore = red ? '#ffd2b0' : '#fff3c4';
     }
-    drawGlow(ctx, this.glowOuter, fx, fy, (h.lighting ? 13 : 6 + 4 * dk) * fl);
+    drawGlow(ctx, cosmic ? '#8c67d3' : this.glowOuter, fx, fy, (h.lighting ? 13 : 6 + 4 * dk) * fl);
     ctx.globalAlpha = (0.45 + 0.4 * dk) * fl * dying;
-    drawGlow(ctx, this.glowCore, fx, fy, 2.2);
+    drawGlow(ctx, cosmic ? '#baf5ff' : this.glowCore, fx, fy, 2.2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   }

@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -81,27 +82,15 @@ export class HisorAfterwatch extends Entity {
     const f = p.save.flags;
     const v = VIEWS[end];
     if (!this.frame) {
-      ctx.fillStyle = '#5d3c45';
-      ctx.fillRect(x - 14, y + 4, 43, 5);
-      ctx.fillRect(x - 9, y + 8, 4, 7);
-      ctx.fillRect(x + 20, y + 8, 4, 7);
-      if (!f[A.cloth]) {
-        ctx.fillStyle = PALE;
-        ctx.fillRect(x - 5, y - 4, 25, 8);
-        ctx.fillStyle = '#9e514a';
-        ctx.fillRect(x - 3, y, 21, 2);
-      }
+      drawStoryProp(ctx, 'clothBench', x + 8, y + 16, +!!f[A.cloth]);
     } else {
-      ctx.fillStyle = '#624a54';
-      ctx.fillRect(x - 14, y - 25, 44, 29);
-      ctx.fillStyle = '#2b2238';
-      ctx.fillRect(x - 10, y - 21, 36, 22);
+      const state = !f[A.done] ? 0 : end === 'duty' ? 1 : end === 'defer' ? 2 : 3;
+      drawStoryProp(ctx, 'afterWindow', x + 8, y + 16, state);
       if (f[A.done]) {
-        ctx.fillStyle = end === 'defer' ? '#877184' : '#925a52';
-        ctx.fillRect(x - 8, y - 18, end === 'defer' ? 32 : 13, 16);
-        ctx.fillStyle = v.color;
-        for (let i = 0; i < v.lit; i++)
-          ctx.fillRect(x + 9 + i * 5, y - 12 - Math.round(Math.sin(p.roomTime / 9 + i)), 3, 6);
+        if (v.lit && Math.sin(p.roomTime / 9) > 0.3) {
+          ctx.fillStyle = '#fff0bc';
+          for (let i = 0; i < v.lit; i++) ctx.fillRect(x + 9 + i * 6, y - 5, 1, 1);
+        }
         drawText(ctx, v.mark, x + 7, y - 36, { align: 'center', color: v.color });
       }
     }

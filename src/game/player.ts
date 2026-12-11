@@ -1,4 +1,4 @@
-import { MOVE, TILE } from '../config';
+import { MOVE, STAR_PERK, TILE } from '../config';
 import { Body, T, type Tilemap } from '../engine/tilemap';
 import type { Input } from '../engine/input';
 import { approach, sign } from '../engine/math';
@@ -15,6 +15,8 @@ export const WIND_LULL = 0.5;
 export const WIND_ANCHOR = 0.25;
 export const windGust = (time: number): number => (WIND_PEAK + WIND_LULL) / 2 + ((WIND_PEAK - WIND_LULL) / 2) * Math.sin(time * 0.02);
 export const ABILITIES: Ability[] = ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'];
+/** Высота пропорциональна квадрату начальной скорости: +20% высоты, а не +44%. */
+const STAR_JUMP_VEL = Math.sqrt(STAR_PERK.jump);
 
 export type PState = 'normal' | 'dash' | 'hook' | 'hurt' | 'dead' | 'swim' | 'sit' | 'frozen';
 
@@ -64,7 +66,7 @@ export class Player {
   jumpHeld = false;
   dashAvail = true;
   doubleAvail = true;
-  /** Облик «Звёздный»: ещё один прыжок в воздухе (после двойного, если он есть). */
+  /** «Звёздный»: свой второй прыжок; со способностью двойного — третий. */
   starAvail = true;
   dashT = 0;
   dashCd = 0;
@@ -338,6 +340,14 @@ export class Player {
     return best;
   }
 
+  private runScale(h: PlayerHost): number {
+    return h.perk?.('starjump') ? STAR_PERK.speed : h.perk?.('swift') ? MOVE.swiftRun : 1;
+  }
+
+  private jumpScale(h: PlayerHost): number {
+    return h.perk?.('starjump') ? STAR_JUMP_VEL : h.perk?.('leap') ? MOVE.leapVel : 1;
+  }
+
   private updateNormal(h: PlayerHost): void {
     const b = this.body;
     const inp = h.input;
@@ -346,9 +356,9 @@ export class Player {
     if (this.state === 'hurt' && this.stateT > 14) this.state = 'normal';
 
     // горизонталь (почтальон бежит быстрее и так же резво разгоняется)
-    const swift = h.perk?.('swift') ? MOVE.swiftRun : 1;
+    const swift = this.runScale(h);
     const runMax = MOVE.runMax * swift;
-    const leap = h.perk?.('leap') ? MOVE.leapVel : 1;
+    const leap = this.jumpScale(h);
     const target = ix * runMax;
     let accel: number;
     if (this.onIce) accel = ix !== 0 ? MOVE.iceAccel : MOVE.iceDecel;
@@ -582,8 +592,8 @@ export class Player {
       this.state = 'normal';
       this.jumpBuf = 0;
       this.coyote = 0;
-      b.vy = -MOVE.jumpVel * (h.perk?.('leap') ? MOVE.leapVel : 1);
-      b.vx = this.dashDir * MOVE.runMax * 1.25 * (h.perk?.('swift') ? MOVE.swiftRun : 1);
+      b.vy = -MOVE.jumpVel * this.jumpScale(h);
+      b.vx = this.dashDir * MOVE.runMax * 1.25 * this.runScale(h);
       this.jumpHeld = true;
       h.event('jump', this.cx, this.bottom);
     }
@@ -653,7 +663,7 @@ export class Player {
     else b.vy = approach(b.vy, surface ? 0 : -0.35, 0.05);
     // выпрыгнуть из воды у поверхности
     if (this.jumpBuf > 0 && surface) {
-      b.vy = -MOVE.jumpVel * 0.95 * (h.perk?.('leap') ? MOVE.leapVel : 1);
+      b.vy = -MOVE.jumpVel * 0.95 * this.jumpScale(h);
       this.jumpBuf = 0;
       this.jumpHeld = true;
       h.event('jump', this.cx, this.bottom);

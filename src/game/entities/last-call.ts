@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -55,20 +56,12 @@ export class LastCall extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     if (this.crank) {
-      ctx.fillStyle = '#77535b';
-      ctx.fillRect(x, y - 28, 4, 37);
-      ctx.fillStyle = f[C.open] ? GREEN : AMBER;
-      ctx.fillRect(x - (f[C.open] ? 1 : 8), y - (f[C.open] ? 21 : 4), 22, 4);
+      drawStoryProp(ctx, 'crank', x + 2, y + 14, +!!f[C.open]);
     } else {
-      ctx.fillStyle = '#51364c';
-      ctx.fillRect(x - 20, y - 41, 56, 56);
-      ctx.fillStyle = f[C.open] ? '#876c68' : '#392837';
-      ctx.fillRect(x - 15, y - 35, 47, 37);
-      ctx.fillStyle = f[C.met] ? GREEN : AMBER;
-      ctx.fillRect(x + 3, y - 23, 10, 8);
+      drawStoryProp(ctx, 'booth', x + 8, y + 16, +!!f[C.open] + (f[C.met] ? 2 : 0));
       if (f[C.met]) drawText(ctx, 'МАСТЕР ВЫШЕЛ', x + 8, y - 54, { align: 'center', color: GREEN });
     }
-    if (this.near(p)) prompt(p, x + 8, y - (this.crank ? 39 : 62),
+    if (this.near(p)) prompt(p, x + 8, y - (this.crank ? 43 : 62),
       this.crank ? 'Поднять тягу' : 'Ответить на стук');
   }
 }

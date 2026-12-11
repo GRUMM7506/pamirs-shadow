@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -86,50 +87,20 @@ export class PamirWatchRoute extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     if (this.part === 'pin') {
-      ctx.fillStyle = '#55464b';
-      ctx.fillRect(x - 3, y + 5, 30, 5);
-      ctx.fillStyle = f[W.clear] ? TEAL : '#95c5eb';
-      ctx.fillRect(x + 1, y + (f[W.clear] ? 6 : 0), 23, f[W.clear] ? 2 : 7);
-      if (!f[W.clear]) {
-        ctx.fillStyle = '#d7f6ff';
-        ctx.fillRect(x + 4, y - 2, 13, 2);
-        if (this.near(p)) drawText(ctx, '↓', x + 12, y - 27, { align: 'center', color: PAPER });
-      }
+      drawStoryProp(ctx, 'icePin', x + 12, y + 10, +!!f[W.clear]);
+      if (!f[W.clear] && this.near(p)) drawText(ctx, '↓', x + 12, y - 27, { align: 'center', color: PAPER });
       return;
     }
     if (this.part === 'ledger') {
-      ctx.strokeStyle = '#a77557';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(x + 10, y - 13);
-      ctx.lineTo(x + 18, y - 26);
-      ctx.lineTo(x + 18, y - 68);
-      ctx.lineTo(x - 37, y - 68);
-      ctx.stroke();
-      ctx.fillStyle = '#d19e65';
-      ctx.fillRect(x + 5, y - 15, 11, 5);
-      ctx.fillStyle = '#4a3843';
-      ctx.fillRect(x - 10, y + 5, 36, 11);
-      ctx.fillStyle = '#b7997c';
-      ctx.fillRect(x - 3, y + 2, 25, 6);
-      ctx.fillStyle = f[W.call] ? TEAL : PAPER;
-      ctx.fillRect(x + (f[W.call] ? 3 : -3), y + 1, f[W.call] ? 12 : 24, 3);
+      drawStoryProp(ctx, 'watchDesk', x + 8, y + 16, +!!f[W.call]);
       if (f[W.call])
         drawText(ctx, p.save.flags.pamir_relief_done ? 'СМЕНА В СБОРЕ' : 'ЖДЁМ', x + 8, y - 32, {
-          align: 'center',
-          color: TEAL,
+          align: 'center', color: TEAL,
         });
       if (!f[W.call] && this.near(p)) prompt(p, x + 9, y - 24, 'Вызвать Мадину по трубе');
       return;
     }
-    ctx.fillStyle = '#3b4350';
-    ctx.fillRect(x - 7, y - 12, 29, 24);
-    ctx.strokeStyle = f[W.ready] ? TEAL : PAPER;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + 8, y + 7);
-    ctx.lineTo(x + (f[W.ready] ? 15 : 0), y - 7);
-    ctx.stroke();
+    drawStoryProp(ctx, 'lever', x + 8, y + 16, +!!f[W.ready]);
     if (!f[W.ready] && this.near(p)) prompt(p, x + 8, y - 22, 'Открыть верхний проход');
   }
 }

@@ -30,6 +30,8 @@ const BAG = 6;
 const STRAP = 7;
 const SLEEVE = 8;
 const FIXED = 15;
+/** Только при запечке звёздного листа; остальные облики используют прежнюю геометрию. */
+let cosmicBody = false;
 
 type RGB = [number, number, number];
 const hex = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -400,6 +402,18 @@ const HEADS: Record<HeadKind, string[]> = {
   hurt: ['...kkkk..', '..kKKKkk.', '.jkkkkkkvv', '.hhhssss.', 'hhhdsSdd.', '.hhsSsms.', '..hdsss..', '...dd....'],
   shout: ['...kkkk..', '..kKKKkk.', '.jkkkkkkvv', '.hhhssss.', 'hhhdsSes.', '.hhsSsmm.', '..hdssm..', '...dd....'],
 };
+/** Гладкая голова в три четверти: тёмное зеркало, светящиеся глаза, без козырька. */
+const STAR_HEADS: Record<HeadKind, string[]> = {
+  n: ['...vccc..', '..vbCCcc.', '.vbbCnncc', '.vbndnnc.', '.vbeEEec.', '.vbdnGnc.', '..vdccP..', '...vn....'],
+  blink: ['...vccc..', '..vbCCcc.', '.vbbCnncc', '.vbndnnc.', '.vbccecc.', '.vbdnGnc.', '..vdccP..', '...vn....'],
+  calm: ['...vccc..', '..vbCCcc.', '.vbbCnncc', '.vbndnnc.', '.vbccecc.', '.vbdnGnc.', '..vdccP..', '...vn....'],
+  up: ['....vccc.', '...vbCCcc', '..vbbCncc', '.vbneEEec', '.vbdnnnc.', '.vbdnGcc.', '..vdccP..', '...vn....'],
+  down: ['..vvccc..', '.vbCCCCc.', '.vbbnnncc', '.vbndnncc', '.vbnnEec.', '..bdnGnc.', '..vdccP..', '...vn....'],
+  back: ['..cccv...', '.ccCCbv..', 'ccnnCbbv.', '.cnndbv..', '.ceEEebv.', '.cnGndbv.', '..Pccdv..', '....nv...'],
+  hurt: ['...vccc..', '..vbCCcc.', '.vbbCnncc', '.vbndnnc.', '.vbccecc.', '.vbdnGnc.', '..vdccP..', '...vn....'],
+  shout: ['...vccc..', '..vbCCcc.', '.vbbCnncc', '.vbndnnc.', '.vbeEEec.', '.vbdnGnc.', '..vdcbP..', '...vn....'],
+};
+
 /** Шея в координатах головы: сюда ставится голова над плечами. */
 const NECK_X = 4;
 const NECK_Y = 7;
@@ -448,6 +462,12 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     r.begin(PANTS, far);
     r.stroke(hx, hy, kx, ky, 3);
     r.stroke(kx, ky, ax, ay - 0.5, 2);
+    if (cosmicBody) {
+      // Отражение идёт вдоль мышцы, а не полосой одежды.
+      r.stroke(hx + 0.5, hy, kx + 0.5, ky - 0.5, 1, far ? '#4f3a76' : '#3d8fa8');
+      r.stroke(kx + 0.5, ky, ax, ay - 0.5, 1, far ? '#3c456d' : '#70c7d8');
+      if (!far) r.dot(kx, ky - 0.5, '#bbeff4');
+    }
     // кроссовок: корпус и розовая подошва, носок вперёд
     r.begin(SHOE, far);
     const c = Math.cos(rad(ft));
@@ -462,12 +482,13 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     r.poly([top[0], top[1], top2[0], top2[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1], p0[0], p0[1]]);
     const s0 = q(-1.2, 2.0);
     const s1 = q(2.6, 2.0);
-    r.stroke(s0[0], s0[1], s1[0], s1[1], 1, far ? C.soleFar : C.sole);
+    if (!cosmicBody) r.stroke(s0[0], s0[1], s1[0], s1[1], 1, far ? C.soleFar : C.sole);
+    else r.dot(top2[0], top2[1], far ? '#55437c' : '#96dce7');
   };
 
   const arm = (sx: number, sy: number, ex: number, ey: number, hx: number, hy: number, far: boolean, hand: string): void => {
     r.begin(far ? JACKET : SLEEVE, far);
-    r.stroke(sx, sy, ex, ey, 2);
+    r.stroke(sx, sy, ex, ey, cosmicBody ? 3 : 2);
     r.stroke(ex, ey, hx, hy, 2);
     // манжета-светоотражайка — один яркий пиксель у кисти
     const cx = hx + (ex - hx) * 0.35;
@@ -477,7 +498,11 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
       r.stroke(hx, hy, hx + 0.5, hy + 0.5, 2, C.glow);
       r.dot(hx, hy, C.glowCore);
     } else r.stroke(hx, hy, hx + (hand === 'open' ? 1 : 0.4), hy + 0.4, 2);
-    if (!far) r.dot(cx, cy, C.cuff);
+    if (cosmicBody) {
+      r.stroke(sx + 0.4, sy - 0.5, ex + 0.3, ey - 0.5, 1, far ? '#70508e' : '#7ecedc');
+      r.dot(cx, cy, far ? '#4e587c' : '#e6bd7e');
+      if (!far) r.dot(hx, hy, '#bcf6f7');
+    } else if (!far) r.dot(cx, cy, C.cuff);
   };
 
   // скрещённые ноги: колени в стороны-вперёд, стопы подобраны под себя
@@ -489,7 +514,7 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     r.begin(SHOE, far);
     const fx0 = hipX + (far ? 4 : -1);
     r.stroke(fx0, AY - 2, fx0 + 2, AY - 2, 2);
-    r.stroke(fx0 - 1, AY - 1, fx0 + 2, AY - 1, 1, far ? C.soleFar : C.sole);
+    if (!cosmicBody) r.stroke(fx0 - 1, AY - 1, fx0 + 2, AY - 1, 1, far ? C.soleFar : C.sole);
   };
   // 1. дальняя нога и рука
   if (pose.cross) crossLeg(true);
@@ -497,7 +522,7 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
   arm(shB[0], shB[1], ebx, eby, hbx, hby, true, pose.handB ?? 'fist');
 
   // 2. термосумка за спиной: короб стоит ровно (повёрнутый пиксель-арт рябит), лёжа — при сильном наклоне
-  if (!pose.noBag) {
+  if (!pose.noBag && !cosmicBody) {
     const bx = pose.bagX ?? 0;
     const by = pose.bagY ?? 0;
     const lying = pose.lean >= 45;
@@ -510,33 +535,57 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
   // смаз удара лежит за корпусом и головой: виден только хвост вокруг них
   if (pose.smear !== undefined && !('x' in pose.armF)) drawSmear(r, shF[0], shF[1], pose.smear, pose.armF[0]);
 
-  // 3. корпус: куртка, ремень
-  r.begin(JACKET);
-  // куртка-пуховик: в плечах шире, к поясу уже
-  const t0 = at(tl, -3.1);
-  const t1 = at(tl, 2.9);
-  const t2 = at(0.5, 2.5);
-  const t3 = at(0.5, -2.7);
-  r.poly([t0[0], t0[1], t1[0], t1[1], t2[0], t2[1], t3[0], t3[1]]);
-  // подол куртки чуть шире
-  const hm0 = at(-0.2, -2.8);
-  const hm1 = at(-0.2, 2.6);
-  r.stroke(hm0[0], hm0[1], hm1[0], hm1[1], 1);
-  // ремень
-  r.begin(STRAP);
-  const bl0 = at(0.6, -2.4);
-  const bl1 = at(0.6, 2.2);
-  r.stroke(bl0[0], bl0[1], bl1[0], bl1[1], 1);
-  // лямка рюкзака через плечо
-  if (!pose.noBag) {
-    const st0 = at(tl - 0.2, -1.6);
-    const st1 = at(tl - 3.6, 1.2);
-    r.stroke(st0[0], st0[1], st1[0], st1[1], 1, C.strapLine);
+  // 3. Космическое тело с узкой талией; остальные облики сохраняют куртку.
+  if (cosmicBody) {
+    r.begin(JACKET);
+    const t0 = at(tl, -2.9);
+    const t1 = at(tl, 3.0);
+    const t2 = at(tl * 0.55, 2.5);
+    const t3 = at(0.5, 1.7);
+    const t4 = at(-0.5, -2.0);
+    const t5 = at(tl * 0.55, -2.4);
+    r.poly([t0[0], t0[1], t1[0], t1[1], t2[0], t2[1], t3[0], t3[1], t4[0], t4[1], t5[0], t5[1]]);
+    const collar = at(tl - 0.5, 0.8);
+    const chest = at(tl - 2, 1.4);
+    const waist = at(1.4, 0.7);
+    const back = at(tl - 1, -2.3);
+    r.stroke(back[0], back[1], t5[0], t5[1], 1, '#75549c');
+    r.stroke(collar[0], collar[1], chest[0], chest[1], 1, '#a1eef5');
+    r.stroke(chest[0], chest[1], waist[0], waist[1], 1, '#4598ba');
+    const gold = at(tl - 2.8, -0.9);
+    r.dot(gold[0], gold[1], '#d9a873');
+    const star = at(tl * 0.42, -0.8);
+    r.dot(star[0], star[1], '#cfe8fa');
+  } else {
+    // 3. корпус: куртка, ремень
+    r.begin(JACKET);
+    // куртка-пуховик: в плечах шире, к поясу уже
+    const t0 = at(tl, -3.1);
+    const t1 = at(tl, 2.9);
+    const t2 = at(0.5, 2.5);
+    const t3 = at(0.5, -2.7);
+    r.poly([t0[0], t0[1], t1[0], t1[1], t2[0], t2[1], t3[0], t3[1]]);
+    // подол куртки чуть шире
+    const hm0 = at(-0.2, -2.8);
+    const hm1 = at(-0.2, 2.6);
+    r.stroke(hm0[0], hm0[1], hm1[0], hm1[1], 1);
+    // ремень
+    r.begin(STRAP);
+    const bl0 = at(0.6, -2.4);
+    const bl1 = at(0.6, 2.2);
+    r.stroke(bl0[0], bl0[1], bl1[0], bl1[1], 1);
+    // лямка рюкзака через плечо
+    if (!pose.noBag && !cosmicBody) {
+      const st0 = at(tl - 0.2, -1.6);
+      const st1 = at(tl - 3.6, 1.2);
+      r.stroke(st0[0], st0[1], st1[0], st1[1], 1, C.strapLine);
+    }
+    // светоотражающая полоса поперёк груди — видна в любой темноте
+    const sp0 = at(tl - 2.6, -2.2);
+    const sp1 = at(tl - 2.6, 2.2);
+    r.stroke(sp0[0], sp0[1], sp1[0], sp1[1], 1, C.stripe);
+
   }
-  // светоотражающая полоса поперёк груди — видна в любой темноте
-  const sp0 = at(tl - 2.6, -2.2);
-  const sp1 = at(tl - 2.6, 2.2);
-  r.stroke(sp0[0], sp0[1], sp1[0], sp1[1], 1, C.stripe);
 
   // 4. голова
   const head = pose.head ?? 'n';
@@ -544,21 +593,24 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
   const hx0 = Math.round(neck[0] + (pose.hdx ?? 0)) - NECK_X;
   const hy0 = Math.round(neck[1] + (pose.hdy ?? 0)) - NECK_Y;
   r.begin(HAIR);
-  if (pose.hrot) blitHeadTurned(r, HEADS[head], hx0, hy0, pose.hrot);
-  else r.blit(HEADS[head], HEAD_PAL, hx0, hy0);
+  const rows = cosmicBody ? STAR_HEADS[head] : HEADS[head];
+  if (pose.hrot) blitHeadTurned(r, rows, hx0, hy0, pose.hrot);
+  else r.blit(rows, HEAD_PAL, hx0, hy0);
   // прядь из-под кепки — отстаёт от движения
   const tf = pose.tuft ?? 0;
-  if (head !== 'back' && !pose.hrot) {
+  if (!cosmicBody && head !== 'back' && !pose.hrot) {
     r.dot(hx0 - 1, hy0 + 3 + (tf > 0.5 ? -1 : tf < -0.5 ? 1 : 0), HEAD_PAL.h as string);
     if (tf > 0.5) r.dot(hx0 - 2, hy0 + 2, HEAD_PAL.H as string);
   }
-  // узел шарфа у шеи
-  r.begin(FIXED);
   const kn = at(tl + 0.2, 0);
-  r.stroke(kn[0] - 2, kn[1], kn[0] + 2, kn[1], 1, C.scarf);
-  r.dot(kn[0] - 2, kn[1] + 1, C.scarfD!);
-  r.dot(kn[0] - 1, kn[1] + 1, C.scarfD!);
-  r.dot(kn[0], kn[1] - 1, C.scarfL!);
+  if (!cosmicBody) {
+    // Узел шарфа у шеи обычных обликов.
+    r.begin(FIXED);
+    r.stroke(kn[0] - 2, kn[1], kn[0] + 2, kn[1], 1, C.scarf);
+    r.dot(kn[0] - 2, kn[1] + 1, C.scarfD!);
+    r.dot(kn[0] - 1, kn[1] + 1, C.scarfD!);
+    r.dot(kn[0], kn[1] - 1, C.scarfL!);
+  }
 
   // 5. ближняя нога, ближняя рука
   if (pose.cross) crossLeg(false);
@@ -729,6 +781,8 @@ interface SkinLook {
   c?: Record<string, string>;
   /** Цвета головы; пустая строка — пиксель не рисуется (например, козырёк). */
   head?: Record<string, string>;
+  /** Отдельный силуэт: гладкая голова и тело без одежды, сумки и шарфа. */
+  cosmic?: boolean;
   bag?: { rows: string[]; lying: string[]; pal: Record<string, number | string>; off?: [number, number, number, number] };
   /** Цвета послеобразов рывка. */
   tint: [string, string];
@@ -789,25 +843,24 @@ const LOOKS: Record<Exclude<SkinId, 'courier'>, SkinLook> = {
     bag: { rows: ['bbbbbb', 'llllll', 'bbbbbb', 'bbbbbb', 'bbbbbb', 'bbLbbb', 'bbbbbb'], lying: ['bbbbbbb', 'blbbbbb', 'blbbbLb', 'blbbbbb', 'bbbbbbb', 'bbbbbbb'], pal: { b: BAG, l: '#2a2c36', L: '#ff2d4a' } },
     tint: ['#ff2d4a', '#3a3c48'],
   },
-  // звёздный: куртка из ночного неба, на коробе созвездие, подошвы и шарф светятся
+  // звёздный: обсидиановое тело, холодный хром и редкие тёплые отражения.
   star: {
+    cosmic: true,
     ramp: {
-      [HAIR]: ['#141a44', '#26307a', '#5a6ad0'],
-      [JACKET]: ['#0c1030', '#1a2260', '#3a48a8'],
-      [SLEEVE]: ['#101640', '#222c78', '#4a5ac0'],
-      [PANTS]: ['#080a20', '#121840', '#262e6c'],
-      [SHOE]: ['#8a9cff', '#e8f0ff', '#ffffff'],
-      [BAG]: ['#0c1030', '#1a2260', '#3a48a8'],
-      [STRAP]: ['#5a6ad0', '#aebcff', '#ffffff'],
+      [SKIN]: ['#080d25', '#142d46', '#4ab6c8'],
+      [HAIR]: ['#080a20', '#19344b', '#6ee7f4'],
+      [JACKET]: ['#080b20', '#122637', '#347c95'],
+      [SLEEVE]: ['#0c112b', '#17364a', '#5ebed0'],
+      [PANTS]: ['#070b1c', '#13273f', '#376b8e'],
+      [SHOE]: ['#080c22', '#19364d', '#53b4c4'],
+      [BAG]: ['#080b20', '#122637', '#347c95'],
+      [STRAP]: ['#080b20', '#123549', '#9bf6ff'],
     },
-    c: { cuff: '#fff6b0', sole: '#fff6b0', soleFar: '#8a9cff', strapLine: '#aebcff', scarf: '#fff6b0', scarfD: '#e2a82a', scarfL: '#ffffff', stripe: '#fff6b0' },
-    head: { k: '#1a2260', j: '#0c1030', K: '#fff6b0', v: '#0c1030' },
-    bag: {
-      rows: ['bbbbbb', 'bSbbbb', 'bbbbsb', 'bbSbbb', 'bbbbbb', 'bsbbSb', 'bbbbbb'],
-      lying: ['bbbbbbb', 'bSbbbsb', 'bbbSbbb', 'bsbbbSb', 'bbbbbbb', 'bbbbbbb'],
-      pal: { b: BAG, S: '#fff6b0', s: '#aebcff' },
-    },
-    tint: ['#fff6b0', '#8a9cff'],
+    c: { cuff: '#b4f8ff', sole: '#60c9dc', soleFar: '#514782', strapLine: '#7e5ba8', scarf: '#63d7ec', scarfD: '#654591', scarfL: '#e0fcff', stripe: '#77d6e7', glow: '#87eaf7', glowCore: '#f0ffff' },
+    head: { b: '#080c23', n: '#163349', d: '#11152d', v: '#7653a5', c: '#318aab', C: '#79e7f2', E: '#efffff', e: '#8beaff', G: '#e3aa69', P: '#c47ca9' },
+    // Пустая ноша важна и для кадров чайханы, где короб рисуется отдельно.
+    bag: { rows: [], lying: [], pal: {} },
+    tint: ['#66e2fa', '#ad73e8'],
   },
   // почтальон: синяя форма с золотым кантом, фуражка с кокардой, кожаная сумка с письмом
   postman: {
@@ -833,12 +886,13 @@ const LOOKS: Record<Exclude<SkinId, 'courier'>, SkinLook> = {
 /** На время сборки кадров подменить краски обликом, потом вернуть как было. */
 function withLook<T>(look: SkinLook | null, fn: () => T): T {
   if (!look) return fn();
-  const keep = { ramp: { ...RAMP }, c: { ...C }, head: { ...HEAD_PAL }, bag: { ...BAG_PAL }, rows: [...BAG_ROWS], lying: [...BAG_LYING] };
+  const keep = { cosmic: cosmicBody, ramp: { ...RAMP }, c: { ...C }, head: { ...HEAD_PAL }, bag: { ...BAG_PAL }, rows: [...BAG_ROWS], lying: [...BAG_LYING] };
   // лишние ключи не удаляются, а гасятся пустой строкой — такой пиксель не рисуется
   const setObj = (o: Record<string, unknown>, v: Record<string, unknown>): void => {
     for (const k of Object.keys(o)) if (!(k in v)) o[k] = '';
     Object.assign(o, v);
   };
+  cosmicBody = look.cosmic ?? false;
   Object.assign(RAMP, look.ramp ?? {});
   Object.assign(C, look.c ?? {});
   Object.assign(HEAD_PAL, look.head ?? {});
@@ -853,6 +907,7 @@ function withLook<T>(look: SkinLook | null, fn: () => T): T {
   try {
     return fn();
   } finally {
+    cosmicBody = keep.cosmic;
     setObj(RAMP as unknown as Record<string, unknown>, keep.ramp);
     setObj(C, keep.c);
     setObj(HEAD_PAL, keep.head);

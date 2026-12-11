@@ -1,14 +1,14 @@
 /** Облики: открываются достижениями, тайный не виден, пока не открыт; бой со стражами — свои правила и зачёт. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { coinLuck, loadSkin, skinOfAchievement, skinOwned, skinPerk, SKIN_PERK, SKINS, skinsShown } from '../src/game/skins';
-import { setHeroSkin } from '../src/gfx/hero';
+import { chooseSkin, coinLuck, loadSkin, skinOfAchievement, skinOwned, skinPerk, SKIN_PERK, SKINS, skinsShown } from '../src/game/skins';
+import { heroSkin, setHeroSkin } from '../src/gfx/hero';
 import { Coin, dropCoins } from '../src/game/entities/items';
 import { Player } from '../src/game/player';
 import type { Play } from '../src/game/play';
 import { newSave } from '../src/game/save';
 import { mapFrom, mask, run, TestHost } from './helpers';
 import { STORE } from '../src/game/save';
-import { MOVE } from '../src/config';
+import { MOVE, STAR_PERK } from '../src/config';
 import { cleanRush, defaultRush, foesOpen, FOES, RUSH_AMULETS, RUSH_FAIR_SLOTS, rushOfficial } from '../src/game/rushrules';
 import { usedSlots } from '../src/game/amulets';
 import { NEWS } from '../src/ui/news';
@@ -29,6 +29,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   delete (globalThis as unknown as { localStorage?: typeof fake }).localStorage;
+  setHeroSkin('courier');
 });
 
 describe('облики', () => {
@@ -48,12 +49,26 @@ describe('облики', () => {
     expect(skinOfAchievement('postman')?.id).toBe('postman');
   });
   it('тайного облика нет в списке, пока он не открыт, и подсказки к нему нет', () => {
-    expect(skinsShown().map((s) => s.id)).toEqual(['courier', 'postman', 'lamb', 'gold', 'star']);
+    expect(skinsShown().map((s) => s.id)).toEqual(['courier', 'postman', 'lamb', 'gold']);
     const secret = SKINS.filter((s) => s.secret);
-    expect(secret.map((s) => s.id)).toEqual(['hoodie']);
+    expect(secret.map((s) => s.id)).toEqual(['star', 'hoodie']);
     for (const s of secret) expect(s.how).toBe('');
     have('tigran');
     expect(skinsShown().map((s) => s.id)).toContain('hoodie');
+    expect(skinsShown().map((s) => s.id)).not.toContain('star');
+    have('allstars');
+    expect(skinsShown().map((s) => s.id)).toContain('star');
+    expect(skinsShown().map((s) => s.id)).not.toContain('hoodie');
+  });
+  it('запись выбранного звёздного не открывает его без достижения', () => {
+    mem.set(STORE.skin, 'star');
+    expect(loadSkin()).toBe('courier');
+    chooseSkin('star');
+    expect(heroSkin()).toBe('courier');
+    have('allstars');
+    expect(loadSkin()).toBe('star');
+    chooseSkin('star');
+    expect(heroSkin()).toBe('star');
   });
   it('«Что нового» не называет тайный облик', () => {
     const text = NEWS.map((n) => JSON.stringify(n)).join(' ').toLowerCase();
@@ -136,6 +151,34 @@ describe('плюшки обликов', () => {
     const k = jumpHeight(['leap']) / jumpHeight([]);
     expect(k).toBeGreaterThan(SKIN_PERK.jump - 0.05);
     expect(k).toBeLessThan(SKIN_PERK.jump + 0.05);
+  });
+  it('звёздный: бег и высота прыжка ×1,2, без усиления до ×1,44', () => {
+    const speed = runDist(['starjump']) / runDist([]);
+    const height = jumpHeight(['starjump']) / jumpHeight([]);
+    expect(speed).toBeCloseTo(STAR_PERK.speed, 2);
+    expect(height).toBeGreaterThan(STAR_PERK.jump - 0.04);
+    expect(height).toBeLessThan(STAR_PERK.jump + 0.04);
+  });
+  it('смена звёздного на обычный снимает ускорение и не возвращает потраченный воздушный прыжок', () => {
+    const { p, h } = onFloor([]);
+    h.perk = (id) => skinPerk(id) ?? false;
+    setHeroSkin('star');
+    run(p, h, 20, () => mask('right'));
+    expect(p.body.vx).toBeCloseTo(MOVE.runMax * STAR_PERK.speed);
+    run(p, h, 5, () => mask('jump'));
+    run(p, h, 1, () => 0);
+    run(p, h, 5, () => mask('jump'));
+    expect(p.starAvail).toBe(false);
+    expect(h.events.filter((e) => e === 'djump')).toHaveLength(1);
+    setHeroSkin('courier');
+    run(p, h, 1, () => 0);
+    setHeroSkin('star');
+    run(p, h, 1, () => mask('jump'));
+    expect(h.events.filter((e) => e === 'djump')).toHaveLength(1);
+    setHeroSkin('courier');
+    run(p, h, 200, () => 0);
+    run(p, h, 20, () => mask('right'));
+    expect(p.body.vx).toBeCloseTo(MOVE.runMax);
   });
   it('звёздный прыгает в воздухе ещё раз — и только раз до приземления', () => {
     // сколько раз удаётся оттолкнуться от воздуха за один полёт

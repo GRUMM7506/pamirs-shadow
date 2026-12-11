@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -8,7 +9,6 @@ import type { Play } from '../play';
 import { Anchor, prompt } from './items';
 
 const LINEN = '#ffe2aa';
-const RED = '#de775f';
 const GREEN = '#9fe1d0';
 
 export class ReturnVane extends Anchor {
@@ -24,20 +24,26 @@ export class ReturnVane extends Anchor {
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    ctx.fillStyle = '#653c34';
-    ctx.fillRect(x - 5, y - 60, 3, 70);
+    drawStoryProp(ctx, 'mast', x + 1, y + 13);
     const raised = !!p.save.flags[R.raised];
     const top = y - (raised ? 58 : 19);
-    const tail = raised ? Math.floor(Math.sin(p.time / 9) * 3) : 0;
-    ctx.fillStyle = p.save.flags[R.sent] ? GREEN : RED;
-    ctx.beginPath();
-    ctx.moveTo(x - 2, top);
-    ctx.lineTo(x + (raised ? 33 : 10), top + tail);
-    ctx.lineTo(x + (raised ? 28 : 8), top + 13);
-    ctx.lineTo(x - 2, top + 15);
-    ctx.fill();
-    ctx.fillStyle = LINEN;
-    ctx.fillRect(x - 2, top + 5, raised ? 22 : 7, 2);
+    const width = raised ? 32 : 10;
+    const sent = !!p.save.flags[R.sent];
+    // Woven cloth bends in narrow strips; the hem and pale stitched stripe follow the wind.
+    for (let i = 0; i < width; i++) {
+      const bend = raised ? Math.round(Math.sin(p.time / 9 - i * 0.15) * i / 14) : Math.floor(i / 4);
+      const fold = i % 11;
+      ctx.fillStyle = sent ? fold < 3 ? '#4e776f' : '#85a798' : fold < 3 ? '#7c443d' : '#b86d53';
+      ctx.fillRect(x - 2 + i, top + bend, 1, 14);
+      ctx.fillStyle = sent ? '#a7c5ac' : '#dda979';
+      ctx.fillRect(x - 2 + i, top + bend, 1, 1);
+      ctx.fillStyle = '#dfc99b';
+      ctx.fillRect(x - 2 + i, top + bend + 5, 1, 2);
+      if (i % 3 === 0) {
+        ctx.fillStyle = '#816455';
+        ctx.fillRect(x - 2 + i, top + bend + 13, 1, 1);
+      }
+    }
     super.render(ctx, p, x, y);
   }
 }
@@ -78,12 +84,7 @@ export class ReturnWindow extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     if (this.hisor && !f[R.sent]) return;
-    ctx.fillStyle = '#453a44';
-    ctx.fillRect(x - 14, y - 25, 43, 39);
-    ctx.fillStyle = this.hisor ? '#856244' : '#7597ad';
-    ctx.fillRect(x - 10, y - 21, 35, 25);
-    ctx.fillStyle = f[R.sent] ? GREEN : LINEN;
-    ctx.fillRect(x - 5, y - 2, 25, 3);
+    drawStoryProp(ctx, 'window', x + 8, y + 16, +!!f[R.sent] + (this.hisor ? 2 : 0));
     if (this.hisor) {
       drawText(ctx, 'ПАМИР: ПРИНЯТО', x + 8, y - 38, { align: 'center', color: GREEN });
     } else if (!f[R.sent] && this.near(p)) {

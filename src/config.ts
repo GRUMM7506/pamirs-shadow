@@ -57,6 +57,9 @@ export const TILE = 16;
 export const FPS = 60;
 export const DT = 1000 / FPS;
 
+/** «Звёздный»: скорость бега, высота прыжка и восстановление зарядов света в секунду. */
+export const STAR_PERK = { speed: 1.2, jump: 1.2, lightRegen: 0.2 } as const;
+
 /** Константы движения героя. Подобраны по ощущению, итог записан в DECISIONS.md. */
 export const MOVE = {
   runMax: 2.3,

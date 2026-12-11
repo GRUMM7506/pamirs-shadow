@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -27,15 +28,6 @@ function latch(p: Play, flag: string, line: string): void {
   p.toastMsg(line, '#ace4d3');
 }
 
-function frame(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
-  ctx.fillStyle = '#272337';
-  ctx.fillRect(x - 7, y - 22, 31, 38);
-  ctx.fillStyle = color;
-  ctx.fillRect(x - 5, y - 19, 3, 33);
-  ctx.fillRect(x + 19, y - 19, 3, 33);
-  ctx.fillRect(x - 5, y - 19, 27, 2);
-  ctx.fillRect(x + 2, y + 12, 13, 2);
-}
 
 /** Первая рамка не бьёт и не закрывается. Она учит именно рывку, а не прыжку над опасностью. */
 export class DispatchPad extends Entity {
@@ -52,7 +44,7 @@ export class DispatchPad extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const ok = !!p.save.flags[DASH];
-    frame(ctx, x, y, ok ? '#6dd7bc' : '#d4aa81');
+    drawStoryProp(ctx, 'dispatchArch', x + 8, y + 16, +ok);
     drawText(ctx, ok ? 'ПРОЙДЕНО' : 'РЫВОК', x + 8, y - 33, { align: 'center', color: ok ? '#b5edde' : '#f1cc96', shadow: null });
   }
 }
@@ -89,22 +81,26 @@ export class DispatchSprint extends Entity {
     const ok = !!p.save.flags[SIGNAL];
     const live = this.remaining > 0;
     const dx = RECEIVER_TILES * TILE;
-    const col = ok || live ? '#78e1c4' : '#80687a';
-    frame(ctx, x + dx, y, col);
-    ctx.fillStyle = '#332739';
-    ctx.fillRect(x - 5, y - 11, 25, 24);
-    ctx.fillStyle = col;
-    ctx.fillRect(x, y - 6, 14, 5);
-    ctx.fillRect(x + 8, y - 43, dx, 1);
-    ctx.fillRect(x + 8, y - 43, 1, 30);
-    ctx.fillRect(x + 8 + dx, y - 43, 1, 23);
+    drawStoryProp(ctx, 'dispatchArch', x + dx + 8, y + 16, +(ok || live));
+    // Twin weathered wires follow the wall instead of forming a luminous UI rectangle.
+    for (let line = 0; line < 2; line++) {
+      ctx.strokeStyle = line ? '#9b8061' : '#393342';
+      ctx.lineWidth = line ? 1 : 3;
+      ctx.beginPath();
+      ctx.moveTo(x + 8, y - 12);
+      ctx.lineTo(x + 8, y - 43);
+      ctx.lineTo(x + 8 + dx / 2, y - 39);
+      ctx.lineTo(x + 8 + dx, y - 43);
+      ctx.lineTo(x + 8 + dx, y - 24);
+      ctx.stroke();
+    }
+    drawStoryProp(ctx, 'relay', x + 8, y + 16, +(ok || live));
     if (live) {
-      ctx.fillStyle = '#f2c389';
-      ctx.fillRect(x + 8 + dx - Math.round(dx * this.remaining / WINDOW), y - 44, 6, 3);
-      ctx.fillStyle = '#934f5d';
-      ctx.fillRect(x - 3, y - 25, 22, 3);
-      ctx.fillStyle = '#9ce6d2';
-      ctx.fillRect(x - 3, y - 25, Math.round(22 * this.remaining / WINDOW), 3);
+      const t = 1 - this.remaining / WINDOW;
+      ctx.fillStyle = '#e6c48a';
+      ctx.fillRect(x + 6 + Math.round(dx * t), y - 44 + Math.round((1 - Math.abs(2 * t - 1)) * 4), 4, 2);
+      ctx.fillStyle = '#bd9765';
+      ctx.fillRect(x - 3, y - 25, Math.round(22 * this.remaining / WINDOW), 1);
     }
     if (!ok && closeTo(this, p, 29)) prompt(p, x + 7, y - 59, live ? 'Перезапустить сигнал' : 'Запустить сигнал');
   }
@@ -174,22 +170,9 @@ export class DispatchBoard extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const done = !!p.save.flags[DONE];
     const lit = this.part === 'switch' ? !!p.save.flags[CALLED] : done;
-    ctx.fillStyle = '#2f293b';
-    ctx.fillRect(x - 41, y - 39, 99, 52);
-    ctx.fillStyle = '#67485c';
-    ctx.fillRect(x - 37, y - 35, 91, 40);
-    ctx.fillStyle = '#312239';
-    ctx.fillRect(x - 33, y - 31, 83, 25);
-    ctx.fillStyle = '#d6ae94';
-    for (let i = 0; i < 6; i++) ctx.fillRect(x - 31 + 13 * i, y - 5, 5, 2);
-    if (this.part !== 'switch') {
-      ctx.fillStyle = '#925f78';
-      ctx.fillRect(x + 39, y - 17, 12, 22);
-      ctx.fillStyle = '#eac5a2';
-      ctx.fillRect(x + 41, y - 24, 8, 10);
-    }
-    drawText(ctx, lit ? 'НА СВЯЗИ' : this.part === 'switch' ? 'ВЫЗОВ' : 'ДЕЖУРНАЯ', x + 4, y - 23, { align: 'center', color: lit ? '#ade8d4' : '#d9ae9c', shadow: null });
-    if (closeTo(this, p, 38)) prompt(p, x + 7, y - 54, this.part === 'switch' ? 'Принять вызов' : 'Поговорить с Седой');
+    drawStoryProp(ctx, 'switchboard', x + 8, y + 16, +lit + (this.part === 'switch' ? 0 : 2));
+    drawText(ctx, lit ? 'НА СВЯЗИ' : this.part === 'switch' ? 'ВЫЗОВ' : 'ДЕЖУРНАЯ', x + 4, y - 55, { align: 'center', color: lit ? '#ade8d4' : '#d9ae9c', shadow: null });
+    if (closeTo(this, p, 38)) prompt(p, x + 7, y - 73, this.part === 'switch' ? 'Принять вызов' : 'Поговорить с Седой');
   }
 
   override lights(p: Play): void {

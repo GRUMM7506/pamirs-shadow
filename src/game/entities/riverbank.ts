@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
@@ -38,12 +39,7 @@ export class RiverBrake extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const closed = !!p.save.flags[C.sluice];
-    ctx.fillStyle = '#41333c';
-    ctx.fillRect(x - 5, y + 4, 34, 9);
-    ctx.fillStyle = '#786257';
-    ctx.fillRect(x + 1, y + (closed ? 4 : 0), 23, closed ? 4 : 8);
-    ctx.fillStyle = closed ? '#8cddcf' : '#ddb361';
-    for (let i = 3; i < 22; i += 5) ctx.fillRect(x + i, y + 5, 2, 2);
+    drawStoryProp(ctx, 'riverBrake', x + 12, y + 13, +closed);
     if (!closed) drawText(ctx, '↓', x + 12, y - 14, { align: 'center', color: '#e4bf79', shadow: null });
   }
 }
@@ -101,52 +97,12 @@ export class RiverSignal extends Entity {
     if (this.part === 'gauge') {
       const dry = !!f[C.sluice] || !!f[C.crossing] || !!f['boss:dev'];
       const pass = !!f[C.crossing] || !!f['boss:dev'];
-      const timber = '#594340';
-      // A narrow measuring rack, not a billboard. Wood, iron and water have separate silhouettes.
-      ctx.fillStyle = '#272936';
-      ctx.fillRect(x - 11, y - 37, 38, 53);
-      ctx.fillStyle = timber;
-      ctx.fillRect(x - 11, y - 37, 5, 53);
-      ctx.fillRect(x + 22, y - 37, 5, 53);
-      ctx.fillStyle = '#997459';
-      ctx.fillRect(x - 9, y - 36, 1, 50);
-      ctx.fillRect(x + 23, y - 36, 1, 50);
-      ctx.fillStyle = '#8a8270';
-      ctx.fillRect(x - 4, y - 34, 24, 45);
-      ctx.fillStyle = '#ab9676';
-      ctx.fillRect(x - 2, y - 33, 21, 43);
-      ctx.fillStyle = '#413f45';
-      for (let i = 0; i < 6; i++) ctx.fillRect(x, y - 27 + 6 * i, i % 2 === 0 ? 11 : 6, 1);
-      const level = dry ? y + 5 : y - 20;
-      ctx.fillStyle = '#557f8c';
-      ctx.fillRect(x + 14, level, 5, y + 10 - level);
-      ctx.fillStyle = '#9ac8cc';
-      ctx.fillRect(x + 14, level, 5, 1);
-      ctx.fillStyle = '#b95c49';
-      ctx.fillRect(x - 2, y - 11, 21, 2);
-      ctx.fillStyle = '#3e343a';
-      for (const dx of [-9, 24]) for (const dy of [-34, 9]) ctx.fillRect(x + dx, y + dy, 2, 2);
-      if (f[C.sluice] || pass) {
-        ctx.fillStyle = pass ? '#94cfbb' : '#d0a175';
-        ctx.fillRect(x + 31, y - 30, 4, 8);
-      }
+      drawStoryProp(ctx, 'gauge', x + 8, y + 16, +dry + (pass ? 2 : 0));
       drawText(ctx, pass ? 'К МОСТУ НАВЕРХ' : 'УРОВЕНЬ ВОДЫ', x + 8, y - 51, {
         align: 'center', color: pass ? '#b5e6c9' : '#efd5b1',
       });
     } else {
-      ctx.fillStyle = '#503640';
-      ctx.fillRect(x + 2, y - 35, 13, 50);
-      ctx.fillStyle = '#a47763';
-      ctx.fillRect(x - 6, y - 29, 29, 21);
-      ctx.fillStyle = f[BEACON] ? '#ffe29b' : '#453547';
-      ctx.fillRect(x - 3, y - 26, 23, 15);
-      ctx.fillStyle = '#624549';
-      ctx.fillRect(x + 6, y - 27, 2, 17);
-      if (f[BEACON]) {
-        ctx.fillStyle = '#f3aa6d';
-        ctx.fillRect(x + 23, y - 20, 15, 1);
-        ctx.fillRect(x - 20, y - 20, 14, 1);
-      }
+      drawStoryProp(ctx, 'lantern', x + 8, y + 16, +!!f[BEACON]);
     }
     if (this.near(p) && this.part === 'beacon') prompt(p, x + 8, y - 54, 'Зажечь верхний фонарь');
   }

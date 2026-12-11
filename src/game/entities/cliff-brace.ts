@@ -1,3 +1,4 @@
+import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import type { Solid } from '../../engine/tilemap';
@@ -82,18 +83,7 @@ export class CliffBrace extends Entity {
         ctx.stroke();
       }
     }
-    ctx.fillStyle = '#35343f';
-    ctx.fillRect(x - 2, y + 7, this.w + 4, 6);
-    ctx.fillStyle = '#68584f';
-    ctx.fillRect(x + 1, y + 2, this.w - 2, 9);
-    ctx.fillStyle = '#ac8c68';
-    ctx.fillRect(x + 3, y + 1, this.w - 6, 2);
-    ctx.fillStyle = '#453d42';
-    ctx.fillRect(x + 7, y + 4, this.w - 14, 5);
-    ctx.fillStyle = lit;
-    for (const dx of [3, this.w - 5]) ctx.fillRect(x + dx, y + 5, 2, 2);
-    ctx.fillStyle = '#856e61';
-    ctx.fillRect(x + 9, y + 4, this.w - 18, 1);
+    drawStoryProp(ctx, 'brace', x + this.w / 2, y + 13, +locked);
     if (!locked) {
       drawText(ctx, this.part === 'anchor' ? '1' : '2', x + this.w / 2, y - 13, { align: 'center', color: lit, shadow: null });
       if (this.part === 'catch' && t > 0) {

@@ -287,7 +287,7 @@ export class Lamp extends Entity {
       ctx.fillStyle = '#ffd46b';
       ctx.fillRect(x, y - 4, Math.round((this.charge / 60) * 10), 2);
     }
-    if (!this.lit && !p.has('light') && Math.abs(p.player.cx - this.cx) < 40) {
+    if (!this.lit && !p.has('light') && !p.lighting && Math.abs(p.player.cx - this.cx) < 40) {
       markLabel(p, x + 5, y - 14, '?', '#b8a8d8');
     }
   }
