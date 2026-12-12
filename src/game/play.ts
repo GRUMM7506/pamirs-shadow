@@ -43,7 +43,7 @@ import type { Entity } from './entity';
 import type { Game, Scene } from './game';
 import { Player, WIND_ANCHOR, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
 import { skinPerk } from './skins';
-import { deleteSlot, maxHearts, writeSlot, type SaveData } from './save';
+import { deleteSlot, maxHearts, restoreGuardianFlags, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
@@ -226,6 +226,7 @@ export class Play implements Scene, PlayerHost {
   constructor(game: Game, save: SaveData, slot: number) {
     this.game = game;
     this.save = save;
+    restoreGuardianFlags(this.save);
     this.slot = slot;
     this.hp = maxHearts(save);
     this.light = save.lightMax;

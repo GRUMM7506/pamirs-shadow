@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
 import { BIT } from '../src/engine/input';
@@ -7,6 +7,50 @@ import { auditTouches, FannTouch, liveFrames, type FannWindow } from './fann-inp
 interface GameWindow { __dev: DevApi; __loop: Loop }
 const before = ['serpent', 'dev', 'nahang', 'bronze', 'dark'];
 const peak = '/?room=p_peak&tx=10&ty=14&ab=dash,pogo,wall,swim,light,double,hook&hd=1';
+
+async function continueSlot(page: Page, room: string, bar: boolean, version = 2): Promise<void> {
+  await page.addInitScript(({ room, bar, before, version }) => {
+    const save = {
+      version, room, saveId: room, coins: 47,
+      abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'],
+      visited: ['c_roof', 'p_camp', 'p_peak', room],
+      flags: Object.fromEntries(before.map((b) => ['boss:' + b, 1])),
+      bosses: bar ? ['leopard'] : [],
+    };
+    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify(save));
+    localStorage.setItem('pamir_shadow_last', '0');
+  }, { room, bar, before, version });
+  await page.goto('/?hd=1');
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __game?: { scene?: { page: string; t: number } } };
+    return w.__game?.scene?.page === 'press' && w.__game.scene.t > 22;
+  });
+  await page.keyboard.press('Enter', { delay: 75 });
+  await page.waitForFunction(() => (window as unknown as { __game: { scene: { page: string } } }).__game.scene.page === 'main');
+  await liveFrames(page, 5);
+  await page.keyboard.press('Enter', { delay: 75 });
+  await page.waitForFunction((room) => {
+    const d = (window as unknown as GameWindow).__dev;
+    const s = d?.state();
+    return s?.room === room && s.scene === 'Play' && !s.fading;
+  }, room);
+}
+
+for (const hasSix of [true, false]) {
+  test(`Из старого слота: Переулок ${hasSix ? 'открыт после шести побед' : 'закрыт после пяти побед'}`, async ({ page }) => {
+    await continueSlot(page, 'c_alley', hasSix, 3);
+    const result = await page.evaluate(() => {
+      const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+      loop.stop();
+      const p = d.play()!;
+      d.drive([['left', 110], ['', 24]]);
+      return { room: p.def.id, coins: p.save.coins, people: p.ents.map((e) => 'id' in e ? e.id : null) };
+    });
+    expect(result.coins).toBe(47);
+    expect(result.room).toBe(hasSix ? 'h_gate' : 'c_alley');
+    if (hasSix) expect(result.people).toEqual(expect.arrayContaining(['bobo', 'rafik']));
+  });
+}
 
 test('До победы решётка Пика не пускает в короткий спуск', async ({ page }) => {
   await page.goto(peak);
@@ -28,19 +72,8 @@ test('До победы решётка Пика не пускает в коро�
 });
 
 test('После Барса: спуск, «В путь», Крыши, Переулок и встреча у Ворот', async ({ page }, info) => {
-  await page.goto(peak);
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
-  await page.evaluate((bosses) => {
-    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
-    loop.stop();
-    const p = d.play()!;
-    // Состояние старого сохранения после боя: дополнительных флагов для спуска нет.
-    p.save.visited = ['c_roof', 'p_camp', 'p_peak'];
-    p.slot = 0;
-    for (const b of bosses) p.save.flags['boss:' + b] = 1;
-    d.tp('p_peak', 26, 14);
-    d.drive([['left', 74], ['', 8]]);
-  }, [...before, 'leopard']);
+  await continueSlot(page, 'p_peak', true);
+  await page.evaluate(() => (window as unknown as GameWindow).__loop.stop());
   const state = await page.evaluate(async () => {
     const { __dev: d } = window as unknown as GameWindow;
     const p = d.play()!;

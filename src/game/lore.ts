@@ -1,7 +1,7 @@
 /** Лор: персонажи, их реплики по прогрессу, фрески. Только данные и выбор реплик. */
 import type { FaceDef } from '../gfx/portraits';
 import { registerCounter } from '../story/cond';
-import type { SaveData } from './save';
+import { HISOR_GUARDIANS, type SaveData } from './save';
 
 export type Talk = [who: string, text: string][];
 
@@ -67,7 +67,7 @@ export const LAMB_IDS = ['trail', 'pasture', 'orchard', 'salt', 'fold'] as const
 export function lambCount(s: SaveData): number {
   return LAMB_IDS.filter((l) => s.flags['lamb:' + l]).length;
 }
-const sixAsleep = (s: SaveData): boolean => ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard'].every((b) => !!s.flags['boss:' + b]);
+const sixAsleep = (s: SaveData): boolean => HISOR_GUARDIANS.every((b) => !!s.flags['boss:' + b]);
 
 const has = (s: SaveData, a: string): boolean => (s.abilities as string[]).includes(a);
 const beat = (s: SaveData, b: string): boolean => !!s.flags['boss:' + b];

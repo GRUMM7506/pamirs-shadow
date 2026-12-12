@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { wrapText } from '../src/gfx/font';
-import { newSave, type SaveData } from '../src/game/save';
+import { newSave, restoreGuardianFlags, type SaveData } from '../src/game/save';
 import { whereNext } from '../src/ui/wherenext';
 import { PAMIR_RETURN as R } from '../src/world/pamir-return';
 
@@ -98,4 +98,19 @@ it('у печати журнал показывает недостающую с�
   expect(s.ending).toBeNull();
   s.ending = 'dawn';
   expect(whereNext(s).room).not.toBe('h_throne');
+});
+
+
+it('восстанавливает известные победы для печатей, но не меняет исход и посторонние флаги', () => {
+  const s = pamir();
+  s.bosses = ['dev', 'leopard', 'shadow', 'tigran', 'unknown'];
+  s.flags['boss:dev'] = 2;
+  s.flags['song:wind'] = 1;
+  restoreGuardianFlags(s);
+  restoreGuardianFlags(s); // повторная загрузка идемпотентна
+  expect(s.flags['boss:dev']).toBe(2);
+  expect(s.flags['boss:leopard']).toBe(1);
+  expect(s.flags['song:wind']).toBe(1);
+  for (const id of ['shadow', 'tigran', 'unknown']) expect(s.flags['boss:' + id]).toBeUndefined();
+  expect(s.ending).toBeNull();
 });
