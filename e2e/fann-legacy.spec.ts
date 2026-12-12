@@ -56,6 +56,7 @@ async function progress(page: Page) {
       songs: Object.fromEntries(Object.entries(p.save.flags).filter(([key]) => key.startsWith('song:'))),
       echo: p.save.flags.fann_echo_addressed ?? 0,
       vadim: p.save.flags['q:fann_trail'] ?? 0,
+      drain: p.save.flags.k_fann_drain_latch ?? 0,
       trail: Object.fromEntries(Object.entries(p.save.flags).filter(([key]) => key.startsWith('k_trail_'))),
       bossFlag: p.save.flags['boss:dark'] ?? 0,
       bosses: p.save.bosses,
@@ -71,8 +72,9 @@ for (const marker of ['flag', 'array'] as const) {
         bosses: marker === 'array' ? ['dark'] : [],
       });
       const expected = {
-        coins: 73, songs: { 'song:dark': 1 }, echo: 0, vadim: 0, trail: {},
-        bossFlag: marker === 'flag' ? 1 : 0, bosses: marker === 'array' ? ['dark'] : [],
+        coins: 73, songs: { 'song:dark': 1 }, echo: 0, vadim: 0, drain: 0, trail: {},
+        // При входе в мир обе прежние записи победы дают один и тот же флаг.
+        bossFlag: 1, bosses: marker === 'array' ? ['dark'] : [],
       };
       expect(await progress(page)).toEqual(expected);
       await place(page, gate, gate === 'k_root' ? 53 : 41, 14);

@@ -15,6 +15,7 @@ import { FallingRock } from './items';
 import { markLabel, promptLabel } from '../../ui/labels';
 import { secretsFound } from '../completion';
 import { amuletOn } from '../amulets';
+import { FANN_DRAIN_LATCH } from '../../world/fann-drain';
 
 function addSolid(p: Play, x: number, y: number, w: number, h: number, oneWay: boolean): Solid {
   const s: Solid = { x, y, w, h, active: true, oneWay, dx: 0, dy: 0 };
@@ -334,7 +335,8 @@ export class Lever extends Entity {
     sound.sfx('lever');
     const line = this.flag === 'mill_clutch'
       ? p.save.flags.mill_brake ? 'Ремень натянулся. Колесо пошло.' : 'Ремень натянулся. Под колесом ещё держит стопор.'
-      : this.flag === 'mill_return' ? 'Засов мешочного спуска открыт.' : 'Где-то открылся проход.';
+      : this.flag === 'mill_return' ? 'Засов мешочного спуска открыт.'
+      : this.flag === FANN_DRAIN_LATCH ? 'Люк наверху и сухая дверь внизу открылись.' : 'Где-то открылся проход.';
     p.toastMsg(line, '#9ae8ff');
     p.autosave();
     return true;
