@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { writeFile } from 'node:fs/promises';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
 import type { Play } from '../src/game/play';
@@ -7,29 +8,43 @@ import { SONG } from '../src/game/lore';
 interface GameWindow {
   __dev: DevApi;
   __loop: Loop;
-  __game: { scene: { id: string; variant?: string; text?: string[][] } };
+  __game: { render(alpha: number): void; scene: { id: string; variant?: string; text?: string[][] } };
 }
+test.use({ viewport: { width: 844, height: 390 } });
 const titles = { duty: 'Выполненный долг', defer: 'Ещё одно «потом»', dawn: 'Рассвет' } as const;
 
 for (const [index, outcome] of (['duty', 'defer', 'dawn'] as const).entries()) {
-  test('Развязка: ' + titles[outcome], async ({ page }) => {
+  test('Развязка: ' + titles[outcome], async ({ page }, info) => {
     await page.goto('/?room=h_throne&ab=dash,light,double,hook&hd=1');
     await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
-    const before = await page.evaluate(({ index, ready, songs }) => {
-      const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    const before = await page.evaluate(({ index, ready, songs, capture }) => {
+      const { __dev: d, __loop: loop, __game: game } = window as unknown as GameWindow;
       loop.stop();
       const p = d.play()!;
       d.tp('h_throne', 21, 14);
       p.save.flags.hisor_watch_kept = 1;
       p.save.flags['sogd_public:open'] = 1;
-      if (ready) {
-        p.save.flags.lake_names_restored = 1;
-        for (const id of songs) p.save.flags['song:' + id] = 1;
-      }
+      p.save.flags.lake_names_restored = 1;
+      for (const id of ready ? songs : songs.slice(0, -1)) p.save.flags['song:' + id] = 1;
+      const sceneFrame = () => {
+        const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+        const ctx = canvas.getContext('2d')!;
+        const draw = ctx.drawImage as (...args: unknown[]) => void;
+        const villagers: HTMLCanvasElement[] = [];
+        ctx.drawImage = ((source: CanvasImageSource, ...args: unknown[]) => {
+          if (source instanceof HTMLCanvasElement && source.width === 44 && source.height === 40) villagers.push(source);
+          draw.call(ctx, source, ...args);
+        }) as typeof ctx.drawImage;
+        try { game.render(1); } finally { delete (ctx as Partial<CanvasRenderingContext2D>).drawImage; }
+        return { actors: new Set(villagers).size, image: capture ? canvas.toDataURL().split(',')[1] : undefined };
+      };
       const shadow = p.ents.find((e) => 'bossId' in e && e.bossId === 'shadow') as unknown as { finish(p: Play): void };
       shadow.finish(p);
       const afterBattle = p.save.ending;
-      d.drive([['', 40], ['up', 1], ['', 11]]);
+      d.drive([['', 40]]);
+      const pending = sceneFrame();
+      if (capture) d.drive([['', 250]]); // титры победы не заслоняют обод на контрольном кадре
+      d.drive([['up', 1], ['', 11]]);
       const open = !!p.modal && 'confirming' in p.modal;
       const navigate = (n: number) => {
         for (let i = 0; i < n; i++) d.drive([['down', 1], ['', 3]]);
@@ -46,11 +61,18 @@ for (const [index, outcome] of (['duty', 'defer', 'dawn'] as const).entries()) {
       const afterPreview = p.save.ending;
       d.drive([['back', 1], ['', 12]]);
       const afterBack = p.save.ending;
-      d.drive([['confirm', 1], ['', 12], ['confirm', 1], ['', 179]]);
+      d.drive([['confirm', 1], ['', 12], ['confirm', 1]]);
+      const chosen = sceneFrame();
+      d.drive([['', 179]]);
       loop.start();
-      return { afterBattle, open, afterPreview, afterBack, id: p.save.ending, hatch: p.save.flags.h_hatch };
-    }, { index, ready: outcome === 'dawn', songs: SONG.map((s) => s.id) });
-    expect(before).toEqual({ afterBattle: null, open: true, afterPreview: null, afterBack: null, id: outcome, hatch: 1 });
+      return { afterBattle, open, afterPreview, afterBack, id: p.save.ending, hatch: p.save.flags.h_hatch, pending, chosen };
+    }, { index, ready: outcome === 'dawn', songs: SONG.map((s) => s.id), capture: !!process.env.FINALE_REVIEW });
+    for (const [key, shot] of Object.entries({ pending: before.pending, [outcome]: before.chosen })) {
+      if (shot.image) await writeFile(info.outputPath(key + '.png'), Buffer.from(shot.image, 'base64'));
+    }
+    expect(before.pending.actors).toBe(2);
+    expect(before.chosen.actors).toBe(2);
+    expect(before).toMatchObject({ afterBattle: null, open: true, afterPreview: null, afterBack: null, id: outcome, hatch: 1 });
     await page.waitForFunction(() => (window as unknown as GameWindow).__game.scene.id === 'Ending');
     const reading = await page.evaluate(() => {
       const { __game: { scene } } = window as unknown as GameWindow;

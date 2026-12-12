@@ -80,6 +80,11 @@ export interface Look {
 }
 
 export const LOOKS: Record<string, Look> = {
+  hisor_final_keeper: {
+    build: 'guard', garment: 'coat', stripe: '#bf9e78', sash: '#805144', scarf: '#765168',
+    pants: '#383044', boots: '#30242b', prop: 'none', stance: 'brace',
+    brows: 'thick', wrinkles: 2, bg: 'gate', face: 'square',
+  },
   darya: { build: 'woman', garment: 'dress', prop: 'none', sash: '#db9979', stripe: '#a36371', bg: 'arch', face: 'soft' },
   panjakent_keeper: { build: 'old', garment: 'chapan', prop: 'stick', sash: '#b77b51', stripe: '#896641', bg: 'arch', wrinkles: 2 },
   hero: { build: 'man', garment: 'jacket', prop: 'none', bg: 'city', face: 'soft', blush: false },

@@ -67,3 +67,20 @@ describe('журнал и карта ведут к текущему действ
     shows(s, 'h_throne');
   });
 });
+
+it('у печати журнал показывает недостающую строку, а не пройденный финал', () => {
+  const s = pamir();
+  s.flags['boss:leopard'] = 1;
+  s.flags['boss:shadow'] = 1;
+  s.flags.hisor_watch_kept = 1;
+  s.flags['sogd_public:open'] = 1;
+  s.flags.lake_names_restored = 1;
+  for (const id of ['water', 'bread', 'fire', 'dark', 'wind', 'stars']) s.flags['song:' + id] = 1;
+  shows(s, 'h_throne', '6/7');
+  expect(whereNext(s).text).toContain('вернуться');
+  s.flags['song:last'] = 1;
+  shows(s, 'h_throne', '7/7');
+  expect(s.ending).toBeNull();
+  s.ending = 'dawn';
+  expect(whereNext(s).room).not.toBe('h_throne');
+});

@@ -1,10 +1,30 @@
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
+import { frameIndex, NPC_CX, NPC_FY, npcSprite, type NpcSprite } from '../../gfx/npcsprites';
+import type { FaceDef } from '../../gfx/portraits';
 import { FinaleChoice } from '../../ui/finale-choice';
 import { Entity } from '../entity';
+import { NPCS } from '../lore';
 import type { Play } from '../play';
 import { isPriceEnding, priceEndingPending, PRICE_FINALE } from '../price-ending';
 import { prompt } from './items';
+
+// Хранитель Хисора, не его тёзка из Ашта. Лицо появляется только после боя.
+const KEEPER_FACE: FaceDef = {
+  skin: '#bc886b', hair: '#9ea3b5', eyes: '#333044', hat: 'hood',
+  hatColor: '#514657', hatColor2: '#b89980', beard: 'short', beardColor: '#c0b7b4',
+  cloth: '#665267', cloth2: '#bb986d', old: true,
+};
+
+function actor(ctx: CanvasRenderingContext2D, sprite: NpcSprite, x: number, y: number,
+  direction: 1 | -1, tick: number, leaning: boolean): void {
+  const frame = frameIndex(+leaning, Math.floor(tick / 23) % 2, Number(tick % 143 >= 137), 0);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(direction, 1);
+  ctx.drawImage(sprite.frames[frame]!, -NPC_CX, -NPC_FY);
+  ctx.restore();
+}
 
 /** После боя Сафар и Хуршед остаются у обода; сохранённый исход меняет эту сцену. */
 export class FinaleKeeper extends Entity {
@@ -30,34 +50,58 @@ export class FinaleKeeper extends Entity {
     const bright = end === 'dawn';
     const closed = end === 'defer';
     const accent = bright ? '#f9d698' : closed ? '#977783' : '#c9ac83';
-    ctx.fillStyle = '#302638';
-    ctx.fillRect(x - 21, y - 68, 58, 83);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 5;
+    const cx = x + 8, cy = y - 40, base = y + 16;
+    ctx.save();
+    // Обод врезан в нишу, два каменных устоя опираются на тот же пол, что и герои.
     ctx.beginPath();
-    ctx.arc(x + 8, y - 40, 19, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.lineWidth = 1;
+    ctx.moveTo(cx - 29, base); ctx.lineTo(cx - 29, cy - 13);
+    ctx.lineTo(cx - 22, cy - 24); ctx.lineTo(cx - 11, cy - 31);
+    ctx.lineTo(cx + 11, cy - 31); ctx.lineTo(cx + 22, cy - 24);
+    ctx.lineTo(cx + 29, cy - 13); ctx.lineTo(cx + 29, base);
+    ctx.closePath();
+    ctx.fillStyle = '#282132'; ctx.fill();
+    ctx.strokeStyle = '#64505a'; ctx.lineWidth = 2; ctx.stroke();
+    for (const side of [-1, 1]) {
+      const pier = cx + side * 24;
+      ctx.fillStyle = '#45313d';
+      ctx.fillRect(pier - 3, cy - 9, 6, base - cy + 5);
+      ctx.fillStyle = '#89645c';
+      ctx.fillRect(pier - 1, cy + 7, 2, 30);
+      ctx.fillRect(pier - 4, base - 5, 8, 3);
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.strokeStyle = '#79616c'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 19, 0, Math.PI * 2);
+    ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
     if (closed) {
-      ctx.fillStyle = '#4f4059';
-      ctx.fillRect(x - 8, y - 55, 32, 31);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+      ctx.fillStyle = '#514159'; ctx.fill();
+      ctx.strokeStyle = '#755b71'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#98778a';
+      ctx.fillRect(cx - 1, cy - 11, 2, 22);
+      ctx.fillRect(cx - 9, cy - 1, 18, 2);
     } else {
-      ctx.fillStyle = accent;
-      const flames = bright ? 4 : 1;
-      for (let i = 0; i < flames; i++) {
-        const dx = bright ? [-15, -5, 6, 16][i]! : 0;
-        ctx.fillRect(x + 6 + dx, y - 42 - Math.round(Math.sin(p.roomTime * 0.12 + i) * 3), 4, 9);
+      const flames = bright ? [-15, -5, 6, 16] : [0];
+      for (let i = 0; i < flames.length; i++) {
+        const fx = cx + flames[i]!, fy = cy + 5;
+        const h = 9 + Math.round(Math.sin(p.roomTime * 0.12 + i) * 3);
+        ctx.beginPath();
+        ctx.moveTo(fx, fy - h); ctx.lineTo(fx + 3, fy - 3);
+        ctx.lineTo(fx + 1, fy + 1); ctx.lineTo(fx - 2, fy);
+        ctx.lineTo(fx - 3, fy - 3); ctx.closePath();
+        ctx.fillStyle = accent; ctx.fill();
+        ctx.fillStyle = '#fff0d0';
+        ctx.fillRect(fx, fy - 4, 1, 4);
       }
     }
-    for (const [dx, color, height] of [
-      [end === 'duty' ? 18 : -48, '#4b7250', 23],
-      [bright ? 59 : 45, '#765870', closed || bright ? 19 : 25],
-    ] as const) {
-      ctx.fillStyle = color;
-      ctx.fillRect(x + dx, y + 16 - height, 12, height);
-      ctx.fillStyle = '#e5c49f';
-      ctx.fillRect(x + dx + 2, y + 9 - height, 8, 8);
-    }
+    ctx.restore();
+    actor(ctx, npcSprite('hisor_bobo', NPCS.bobo!.face), x + (end === 'duty' ? 24 : -42),
+      base, end === 'duty' ? -1 : 1, p.roomTime, end === 'duty');
+    actor(ctx, npcSprite('hisor_final_keeper', KEEPER_FACE), x + (bright ? 65 : 51),
+      base, -1, p.roomTime + 37, closed || !end);
     if (isPriceEnding(end)) drawText(ctx, PRICE_FINALE[end].name, x + 8, y - 85, { align: 'center', color: accent, shadow: null });
     if (!p.endingT && !p.modal && this.near(p)) prompt(p, x + 8, y - 103, isPriceEnding(end) ? 'Повторить эпилог' : 'Подойти к Сафару');
   }

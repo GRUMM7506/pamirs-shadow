@@ -6,7 +6,8 @@ import { PAMIR_RETURN as R, PAMIR_RETURN_LEGACY } from '../world/pamir-return';
 import type { Ability } from '../game/player';
 import type { SaveData } from '../game/save';
 import type { BOSS_IDS } from '../game/completion';
-import { FRESCO_IDS } from '../game/lore';
+import { FRESCO_IDS, SONG, songCount } from '../game/lore';
+import { priceEndingPending, priceEndingReadiness } from '../game/price-ending';
 import { ROAD, ROAD_LEGACY } from '../world/road-to-varzob';
 import { WATCH_ROUTE as W, WATCH_ROUTE_LEGACY } from '../world/pamir-watch-route';
 import { CLIFF, UPPER_BEACON } from '../world/varzob-cliff';
@@ -49,6 +50,10 @@ export interface NextGoal {
 export function whereNext(s: SaveData): NextGoal {
   const coda = afterwatchGoal(s);
   if (coda) return { zone: 'hisor', room: 'h_gate', text: coda };
+  if (priceEndingPending(s)) {
+    const { lines, total } = priceEndingReadiness(s);
+    return { zone: 'hisor', room: 'h_throne', text: `Решение у печати. Песня: ${lines}/${total}. Можно вернуться.` };
+  }
   for (const st of SONG_STEPS) {
     if (st.ability) {
       if (st.ability === 'pogo' && !s.abilities.includes('pogo') && !s.flags[ROAD.done] && !ROAD_LEGACY.some((id) => s.visited.includes(id))) {
@@ -117,7 +122,8 @@ export function whereNext(s: SaveData): NextGoal {
       text: st.boss === 'shadow' ? 'Шесть стражей спят. Тень ждёт на троне крепости.' : 'Страж этой зоны ещё не спит. За ним — дорога дальше.',
     };
   }
-  if (s.frescoes.length < FRESCO_IDS.length)
-    return { zone: 'city', room: null, text: `Песня допета. Фрески: ${s.frescoes.length} из ${FRESCO_IDS.length} — с ними финал будет другим.` };
+  const verses = songCount(s);
+  if (verses < SONG.length || s.frescoes.length < FRESCO_IDS.length)
+    return { zone: 'city', room: null, text: `Песня: ${verses}/${SONG.length}. Фрески: ${s.frescoes.length}/${FRESCO_IDS.length}. Можно вернуться.` };
   return { zone: 'tugai', room: null, text: 'Всё главное найдено. Остались тайники, поручения и стражи вне песни.' };
 }
