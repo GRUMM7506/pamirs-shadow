@@ -1,3 +1,4 @@
+import { CityName } from './entities/city-name';
 import { CaveBrace } from './entities/cave-brace';
 import { AshtWater } from './entities/asht-water';
 import { PanjakentThreshold } from './entities/panjakent-threshold';
@@ -81,6 +82,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'millCargo': return new MillCargo(def.x, def.y, def.display === true);
     case 'millDrive': return new MillDrive(def.x, def.y);
     case 'millScenery': return null; // Legacy packs: the mill architecture is now baked with the room.
+    case 'cityName':
+      return def.part === 'square' || def.part === 'press' || def.part === 'wall' ? new CityName(def.x, def.y, def.part) : null;
     case 'roadToVarzob':
       return def.part === 'nasiba' || def.part === 'reset' || def.part === 'flag' || def.part === 'post'
         ? new RoadToVarzob(def.x, def.y, def.part) : null;

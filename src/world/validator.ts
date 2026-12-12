@@ -200,6 +200,8 @@ export function templatesFor(ab: Set<Ability>, wind = 0): Record<StartKind, Temp
     }
     if (ab.has('dash') && d !== 0) {
       res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('dash') : 0), F, `gdash${name}`));
+      // Короткий прыжок под балкой: отпустить прыжок до рывка, не задевая потолок.
+      res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('jump') : f === 2 ? mask('dash') : 0), F, `tapdash${name}`));
       for (const at of [6, 14, 22]) res.ground.push(rec('ground', (f) => m | mask('jump') | (f === at ? mask('dash') : 0), F, `jdash${name}${at}`));
       res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('dash') : 0) | (f >= 4 ? mask('jump') : 0), F, `dashjump${name}`));
     }

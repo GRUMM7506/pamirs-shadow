@@ -43,6 +43,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'sign':
       return new Sign(x, y, str(def.text, '...'), def.wall === true, (def.dir as 'down' | 'up' | 'left' | 'right' | undefined) ?? null);
     case 'enemy': {
+      if (typeof def.unlessBoss === 'string' && (p.save.flags['boss:' + def.unlessBoss] || p.save.bosses.includes(def.unlessBoss))) return null;
       const kind = ngKind(p, str(def.kind, 'crawler'), x, y);
       const C = ENEMY_TYPES[kind];
       return C ? tuneEnemy(kind, new C(p, x, y)) : null;
