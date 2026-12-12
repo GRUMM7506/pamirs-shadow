@@ -103,6 +103,10 @@ export function whereNext(s: SaveData): NextGoal {
           ? 'На Сигнальном выступе прочти ответ в верхнем оконце.'
           : 'Потяни красное кольцо нитью света. Оно за станцией.' };
     }
+    if (st.boss === 'shadow' && !s.visited.some((id) => id.startsWith('h_'))) {
+      const route = s.visited.includes('c_roof') ? '«В путь»: Крыши. Вниз в Переулок и налево.' : 'В Душанбе: с Крыш вниз, затем налево.';
+      return { zone: 'city', room: 'c_alley', text: route };
+    }
     if (st.boss === 'shadow' && s.flags[R.sent] && !s.bosses.includes('shadow') &&
         !s.flags[HL.done] && !HISOR_LEDGER_LEGACY.some((id) => s.visited.includes(id))) {
       if (!s.flags.hisor_watch_kept)

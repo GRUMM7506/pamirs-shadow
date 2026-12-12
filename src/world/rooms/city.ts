@@ -37,7 +37,8 @@ export const CITY: RoomDef[] = [
       { type: 'neon', x: 46, y: 11, w: 3, word: 'ЧОЙ', color: '#ff3d8b', period: 200 },
       { type: 'hint', x: 4, y: 10, w: 4, h: 3, text: '{left} {right} — идти, {jump} — прыжок' },
       { type: 'hint', x: 24, y: 7, w: 3, h: 4, text: '{attack} — удар. В прыжке {down} + {attack} — удар вниз, от врага отскочишь' },
-      { type: 'sign', x: 10, y: 12, text: 'Чайхана «Крыша». Самовар не остывает.' },
+      { type: 'sign', x: 10, y: 12, unlessBoss: 'leopard', text: 'Чайхана «Крыша». Самовар не остывает.' },
+      { type: 'sign', x: 12, y: 12, dir: 'down', afterBoss: 'leopard', text: 'Вниз в Переулок, там налево к Хисору. Если не успеешь вернуться, чай подогреем.' },
     ],
   },
   {

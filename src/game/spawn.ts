@@ -40,8 +40,15 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new Anchor(x, y);
     case 'crystal':
       return new Crystal(x, y);
-    case 'sign':
-      return new Sign(x, y, str(def.text, '...'), def.wall === true, (def.dir as 'down' | 'up' | 'left' | 'right' | undefined) ?? null);
+    case 'sign': {
+      const after = def.afterBoss, unless = def.unlessBoss;
+      const beaten = (p: Play, boss: string) => !!p.save.flags['boss:' + boss] || p.save.bosses.some((b) => b === boss);
+      const visible = (typeof after === 'string' || typeof unless === 'string')
+        ? (p: Play) => (typeof after !== 'string' || beaten(p, after)) && (typeof unless !== 'string' || !beaten(p, unless))
+        : undefined;
+      return new Sign(x, y, str(def.text, '...'), def.wall === true,
+        (def.dir as 'down' | 'up' | 'left' | 'right' | undefined) ?? null, visible);
+    }
     case 'enemy': {
       if (typeof def.unlessBoss === 'string' && (p.save.flags['boss:' + def.unlessBoss] || p.save.bosses.includes(def.unlessBoss))) return null;
       const kind = ngKind(p, str(def.kind, 'crawler'), x, y);

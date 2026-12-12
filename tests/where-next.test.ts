@@ -61,9 +61,24 @@ describe('журнал и карта ведут к текущему действ
     shows(s, 'p_peak');
   });
 
+  it('ведёт к затвору только после первого визита в Хисор', () => {
+    const s = pamir();
+    s.flags['boss:leopard'] = 1;
+    s.flags[R.sent] = 1;
+    shows(s, 'c_alley');
+    s.visited.push('h_gate');
+    shows(s, 'h_seal_test');
+    s.visited = ['h_throne'];
+    shows(s, 'h_throne');
+  });
+
   it('старый пройденный Барс не требует повторять спасение', () => {
     const s = pamir();
     s.bosses.push('leopard');
+    shows(s, 'c_alley', 'с Крыш');
+    s.visited.push('c_roof');
+    shows(s, 'c_alley', '«В путь»');
+    s.visited.push('h_gate');
     shows(s, 'h_throne');
   });
 });
