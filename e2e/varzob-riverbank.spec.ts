@@ -1,18 +1,21 @@
 import { expect, test } from '@playwright/test';
+import { writeFile } from 'node:fs/promises';
+import type { MapView } from '../src/ui/mapview';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
 import type { TouchControls } from '../src/ui/touch';
 
-interface GameWindow { __dev: DevApi; __loop: Loop }
+interface GameWindow { __dev: DevApi; __loop: Loop; __game: { render(alpha: number): void } }
 
-test('Варзоб перед Девом: заслонка, два отскока открывают настоящий вход на мост без проверки у рейки', async ({ page }) => {
+test('Варзоб перед Девом: заслонка, два отскока открывают настоящий вход на мост без проверки у рейки', async ({ page }, info) => {
   await page.goto('/?room=v_gorge&ab=dash,pogo&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
-  const result = await page.evaluate(() => {
-    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+  const result = await page.evaluate(async (capture) => {
+    const { __dev: d, __loop: loop, __game: game } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
     p.slot = 0;
+    d.flag('boss:serpent');
     const step = (keys: string, n = 1) => d.drive([[keys, n]]);
     const enter = (keys: string, room: string) => {
       for (let i = 0; i < 280 && p.def.id !== room; i++) step(keys);
@@ -107,6 +110,27 @@ test('Варзоб перед Девом: заслонка, два отскок�
     if (!braced) throw new Error('Не защёлкнулась скоба: ' + JSON.stringify({ ...d.state(), feet: p.player.bottom, ring: catchRing.cx, toast: p.toast?.text }));
     const crossing = p.save.flags.v_river_crossing;
     const gauge = p.toast?.text;
+    step('map');
+    for (let i = 0; i < 80 && !p.modal; i++) await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    const map = p.modal as unknown as (Pick<MapView, 'cam'> & { cw: number; ch: number }) | null;
+    if (!map?.cam) throw new Error('Карта не открылась');
+    const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+    const ctx = canvas.getContext('2d')!;
+    let ring: { x: number; y: number } | undefined;
+    const arc = ctx.arc;
+    ctx.arc = (x, y, radius, start, end, ccw) => {
+      if (ctx.strokeStyle === '#ffd46b' && ctx.lineWidth === 1 && radius >= 5 && radius <= 10) ring = { x, y };
+      arc.call(ctx, x, y, radius, start, end, ccw);
+    };
+    try { game.render(1); } finally { delete (ctx as Partial<CanvasRenderingContext2D>).arc; }
+    const goal = ring && {
+      x: (ring.x - 240) / (map.cw * map.cam.z) + map.cam.cx,
+      y: (ring.y - 113) / (map.ch * map.cam.z) + map.cam.cy,
+    };
+    const mapImage = capture ? canvas.toDataURL().split(',')[1] : undefined;
+    step('', 6);
+    step('map');
+    if (p.modal) throw new Error('Карта не закрылась');
     step('', 40);
     at(305);
     jumpTo(372, 208);
@@ -124,8 +148,11 @@ test('Варзоб перед Девом: заслонка, два отскок�
     step('jump+left', 14);
     step('left+dash');
     enter('left', 'v_bridge');
-    return { early, denied, wrong, sluice, safe, flow: flow.flow, deniedAfterSluice, reversed, side, moved, reset, notSavedHalfway, braced, savedBrace, safeCliff, gauge, crossing, gateOpen, room: p.def.id };
-  });
+    return { early, denied, wrong, sluice, safe, flow: flow.flow, deniedAfterSluice, reversed, side, moved, reset, notSavedHalfway, braced, savedBrace, safeCliff, gauge, crossing, gateOpen, goal, mapImage, room: p.def.id };
+  }, !!process.env.VARZOB_MAP_SHOT);
+  if (result.mapImage) await writeFile(info.outputPath('varzob-goal.png'), Buffer.from(result.mapImage, 'base64'));
+  expect(result.goal?.x).toBeCloseTo(4, 3);
+  expect(result.goal?.y).toBeCloseTo(1.5, 3);
   expect(result).toMatchObject({
     early: false, denied: expect.stringContaining('Вода закрывает'), wrong: false, sluice: 1, safe: true,
     flow: 0, deniedAfterSluice: expect.stringContaining('настил не закреплён'),

@@ -26,8 +26,8 @@ const SONG_STEPS: Step[] = [
   { zone: 'city', room: 'c_shrine', ability: 'dash' },
   { zone: 'city', room: 'c_boss', boss: 'serpent' },
   { zone: 'varzob', room: 'v_gorge', ability: 'pogo' },
-  { zone: 'varzob', room: 'v_wall', ability: 'wall' },
   { zone: 'varzob', room: 'v_bridge', boss: 'dev' },
+  { zone: 'varzob', room: 'v_wall', ability: 'wall' },
   { zone: 'lake', room: 'l_cave', ability: 'swim' },
   { zone: 'lake', room: 'l_deep', boss: 'nahang' },
   { zone: 'ruins', room: 'r_shrine', ability: 'light' },
@@ -56,11 +56,6 @@ export function whereNext(s: SaveData): NextGoal {
         if (!s.flags[ROAD.signal]) return { zone: 'varzob', room: 'v_road_transfer', text: 'Под навесами налево. Переедь на канатной площадке и подними дорожный флажок.' };
         return { zone: 'varzob', room: 'v_foot', text: 'Вернись к Насибе на Подножие: дневной флажок уже виден.' };
       }
-      if (st.ability === 'wall' && !s.abilities.includes('wall') && !s.flags['boss:dev'] && !s.flags[CLIFF.crossing]) {
-        if (!s.flags[CLIFF.sluice]) return { zone: 'varzob', room: 'v_gorge', text: 'Отведи воду ударом сверху по заслонке в Камнепаде.' };
-        if (!s.flags[CLIFF.braced]) return { zone: 'varzob', room: 'v_cliff', text: 'На Обрыве ударь сверху сначала по левому устою, затем по бегущей скобе.' };
-        return { zone: 'varzob', room: 'v_cliff', text: 'Настил закреплён. С правого уступа Обрыва поднимайся к мосту.' };
-      }
       if (st.ability === 'swim' && !s.abilities.includes('swim') && !s.flags[UPPER_BEACON] &&
           !s.flags['boss:nahang'] && !s.bosses.includes('nahang')) {
         if (s.visited.includes('v_upper_channel') || s.visited.includes('v_upper_beacon'))
@@ -79,6 +74,14 @@ export function whereNext(s: SaveData): NextGoal {
       return { zone: st.zone, room: st.room, text: 'Здесь ждёт святилище и новый дар. На карте цель мерцает золотом.' };
     }
     if (st.boss && (s.flags['boss:' + st.boss] || s.bosses.includes(st.boss))) continue;
+    if (st.boss === 'dev') {
+      if (!s.flags[CLIFF.crossing]) {
+        if (!s.flags[CLIFF.sluice]) return { zone: 'varzob', room: 'v_gorge', text: 'Отведи воду ударом сверху по заслонке в Камнепаде.' };
+        if (!s.flags[CLIFF.braced]) return { zone: 'varzob', room: 'v_cliff', text: 'На Обрыве ударь сверху сначала по левому устою, затем по бегущей скобе.' };
+        return { zone: 'varzob', room: 'v_cliff', text: 'Настил закреплён. С правого уступа Обрыва поднимайся к мосту.' };
+      }
+      return { zone: 'varzob', room: 'v_bridge', text: 'С Обрыва поднимись справа на Карниз. С Карниза прыгни на левый уступ и иди влево к Мосту Дева.' };
+    }
     if (st.boss === 'serpent' && s.flags.c_dispatch_done && !s.flags.c_caller_met && !s.visited.includes('c_boss'))
       return { zone: 'city', room: 'c_last_call', text: 'От Окна диспетчерской иди вправо через Коммутатор. Мастер ещё в будке.' };
     if (st.boss === 'dark' && !s.flags.fann_echo_addressed)
