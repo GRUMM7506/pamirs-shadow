@@ -16,6 +16,29 @@ const KEEPER_FACE: FaceDef = {
   cloth: '#665267', cloth2: '#bb986d', old: true,
 };
 
+/** Как у малого затвора: поток виден, но наружу через обод не проходит. */
+function heldVoices(ctx: CanvasRenderingContext2D, cx: number, cy: number, tick: number): void {
+  ctx.fillStyle = '#292239';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 17.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4 + 0.15 * Math.sin(tick / 22 + i);
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const t = ((tick + i * 7) % 46) / 46;
+    // Едва коснувшись кромки, голоса поворачивают назад, а не вылетают наружу.
+    const radius = 4 + 12 * Math.sin(t * Math.PI);
+    ctx.strokeStyle = t > 0.38 && t < 0.63 ? '#f0c3db' : '#af7da8';
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * (radius - 5) - dy * 2, cy + dy * (radius - 5) + dx * 2);
+    ctx.quadraticCurveTo(cx + dx * (radius - 1), cy + dy * (radius - 1),
+      cx + dx * radius + dy, cy + dy * radius - dx);
+    ctx.stroke();
+  }
+}
+
 function actor(ctx: CanvasRenderingContext2D, sprite: NpcSprite, x: number, y: number,
   direction: 1 | -1, tick: number, leaning: boolean): void {
   const frame = frameIndex(+leaning, Math.floor(tick / 23) % 2, Number(tick % 143 >= 137), 0);
@@ -75,7 +98,9 @@ export class FinaleKeeper extends Entity {
     ctx.beginPath();
     ctx.arc(cx, cy, 19, 0, Math.PI * 2);
     ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
-    if (closed) {
+    if (priceEndingPending(p.save)) {
+      heldVoices(ctx, cx, cy, p.roomTime);
+    } else if (closed) {
       ctx.beginPath();
       ctx.arc(cx, cy, 16, 0, Math.PI * 2);
       ctx.fillStyle = '#514159'; ctx.fill();

@@ -23,9 +23,12 @@ for (const [index, outcome] of (['duty', 'defer', 'dawn'] as const).entries()) {
       const p = d.play()!;
       d.tp('h_throne', 21, 14);
       p.save.flags.hisor_watch_kept = 1;
-      p.save.flags['sogd_public:open'] = 1;
-      p.save.flags.lake_names_restored = 1;
-      for (const id of ready ? songs : songs.slice(0, -1)) p.save.flags['song:' + id] = 1;
+      if (index !== 0) {
+        p.save.flags['sogd_public:open'] = 1;
+        p.save.flags.lake_names_restored = 1;
+      }
+      // Первый вариант должен быть понятен даже без песен и необязательных разговоров.
+      for (const id of ready ? songs : index === 0 ? [] : songs.slice(0, -1)) p.save.flags['song:' + id] = 1;
       const sceneFrame = () => {
         const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
         const ctx = canvas.getContext('2d')!;
@@ -42,10 +45,11 @@ for (const [index, outcome] of (['duty', 'defer', 'dawn'] as const).entries()) {
       shadow.finish(p);
       const afterBattle = p.save.ending;
       d.drive([['', 40]]);
-      const pending = sceneFrame();
       if (capture) d.drive([['', 250]]); // титры победы не заслоняют обод на контрольном кадре
+      const pending = sceneFrame();
       d.drive([['up', 1], ['', 11]]);
       const open = !!p.modal && 'confirming' in p.modal;
+      const decision = capture ? sceneFrame() : undefined;
       const navigate = (n: number) => {
         for (let i = 0; i < n; i++) d.drive([['down', 1], ['', 3]]);
       };
@@ -65,10 +69,10 @@ for (const [index, outcome] of (['duty', 'defer', 'dawn'] as const).entries()) {
       const chosen = sceneFrame();
       d.drive([['', 179]]);
       loop.start();
-      return { afterBattle, open, afterPreview, afterBack, id: p.save.ending, hatch: p.save.flags.h_hatch, pending, chosen };
+      return { afterBattle, open, afterPreview, afterBack, id: p.save.ending, hatch: p.save.flags.h_hatch, pending, chosen, decision };
     }, { index, ready: outcome === 'dawn', songs: SONG.map((s) => s.id), capture: !!process.env.FINALE_REVIEW });
-    for (const [key, shot] of Object.entries({ pending: before.pending, [outcome]: before.chosen })) {
-      if (shot.image) await writeFile(info.outputPath(key + '.png'), Buffer.from(shot.image, 'base64'));
+    for (const [key, shot] of Object.entries({ pending: before.pending, decision: before.decision, [outcome]: before.chosen })) {
+      if (shot?.image) await writeFile(info.outputPath(key + '.png'), Buffer.from(shot.image, 'base64'));
     }
     expect(before.pending.actors).toBe(2);
     expect(before.chosen.actors).toBe(2);

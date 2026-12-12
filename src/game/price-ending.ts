@@ -29,6 +29,12 @@ export function isBrightEnding(s: Pick<SaveData, 'ending'>): boolean {
   return s.ending === 'true' || s.ending === 'dawn';
 }
 
+/** У главного обода, только после боя. Это объяснение не требует ни одной строки песни. */
+export const PRICE_REVEAL = [
+  'Сафар: Я думал, ты не хотел отдавать свет.',
+  'Хуршед: Без песни свет ломится в каждый дом. Я держал обод.',
+] as const;
+
 export const PRICE_FINALE = {
   duty: {
     name: 'Выполненный долг',
