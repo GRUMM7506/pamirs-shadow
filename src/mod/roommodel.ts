@@ -55,6 +55,10 @@ export function toDef(m: Model): RoomDef {
   const out: RoomDef = { id: d.id, zone: d.zone, x: d.x, y: d.y, w: d.w, h: d.h, rows: m.tiles.map((r) => r.join('')), ents: m.ents.map((e) => ({ ...e })) };
   if (d.name !== undefined) out.name = d.name;
   if (typeof d.dark === 'number') out.dark = d.dark;
+  if (d.scenerySeed !== undefined) out.scenerySeed = d.scenerySeed;
+  if (d.sceneryDensity !== undefined) out.sceneryDensity = d.sceneryDensity;
+  if (d.foreground !== undefined) out.foreground = d.foreground;
+  if (d.foregroundOffset !== undefined) out.foregroundOffset = d.foregroundOffset;
   if (d.music) out.music = d.music;
   if (d.boss) out.boss = d.boss;
   if (d.indoor) out.indoor = true;

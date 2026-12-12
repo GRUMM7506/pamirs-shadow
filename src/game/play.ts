@@ -72,11 +72,11 @@ import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from 
  * Ключ — комната, тайлы (разбитые стены меняют карту) и маска задника: запечка от них и только от них.
  */
 const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers', RENDER_CACHE_BUDGET.rooms, { track: true });
-function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | null, seed: number, scenery: ScenePlan | null): RoomLayers {
+function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | null, seed: number, scenery: ScenePlan | null, sceneryDensity: number | undefined): RoomLayers {
   let h = 0x811c9dc5;
   for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
   if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
-  const key = `${id}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}`;
+  const key = `${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}`;
   const hit = BAKED.get(key);
   if (hit) return hit;
   // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
@@ -396,7 +396,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     this.scenery = this.planScene(back);
-    this.layers = bakeCached(def.id, this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery);
+    this.layers = bakeCached(def.id, this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery, def.sceneryDensity);
     // В помещении дальний фон закрыт стенами; его запечка и удержание здесь не нужны.
     this.bg = def.indoor ? null : getBackground(def.zone);
     // Подготовка соседней зоны могла вытеснить запись из кеша, но активный слой ещё у сцены.
@@ -1150,7 +1150,7 @@ export class Play implements Scene, PlayerHost {
       const n = isFannMine(this.def.id) && (t === 'echoDial' || t === 'fannTrail') ? 5 : t === 'save' || t === 'merchant' ? 6 : t === 'sign' || t === 'shrine' || t === 'fresco' || t === 'lever' ? 2 : t === 'gate' || t === 'lamp' || t === 'neon' || t === 'start' ? 1 : -1;
       if (n >= 0) avoid.push({ x: e.x, y: e.y, l: n, r: n === 6 ? 5 : n });
     }
-    const scene = planScenery(this.map, this.def.zone, back, hashStr(this.def.id) & 0xffff, avoid);
+    const scene = planScenery(this.map, this.def.zone, back, this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff), avoid, this.def.sceneryDensity);
     const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogdArchitecture(this.def.id) ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
     scene.architecture = architecture ?? varzobArchitecture(this.def.id);
     if (architecture) {
@@ -1167,7 +1167,7 @@ export class Play implements Scene, PlayerHost {
       back = new Uint8Array(back.length);
       for (let i = 0; i < back.length; i++) back[i] = this.room.map.data[i] === T.SOLID ? 0 : 1;
     }
-    this.layers = bakeCached(this.def.id, this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17, this.scenery);
+    this.layers = bakeCached(this.def.id, this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17, this.scenery, this.def.sceneryDensity);
     this.measureRoom();
   }
 
@@ -1677,7 +1677,7 @@ export class Play implements Scene, PlayerHost {
     this.renderCharge(ctx, camX, camY);
     // герой за силуэтами переднего плана: вокруг него они становятся полупрозрачными
     renderProfile.mark('foreground-weather');
-    drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY, isFannMine(this.def.id));
+    if (this.def.foreground !== false) drawForeground(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.hasCeil, this.time, plx - camX, ply - camY, isFannMine(this.def.id), this.def.foregroundOffset);
     drawWeather(ctx, this.atmos, camX + roomWX, this.time, !!this.def.indoor);
     renderProfile.mark('combat-effects');
     (this.bossActive as unknown as { renderFx?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderFx?.(ctx, this, camX, camY);

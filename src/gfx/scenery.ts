@@ -1380,9 +1380,10 @@ export interface ScenePlan {
 }
 
 /** Выбрать места и предметы среднего плана. */
-export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, avoid: SceneAvoid[]): ScenePlan {
-  const zs = zoneScenery(zid);
+export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, avoid: SceneAvoid[], density = 1): ScenePlan {
   const plan: ScenePlan = { zid, seed, items: [] };
+  if (density === 0) return plan;
+  const zs = zoneScenery(zid);
   const open = (tx: number, ty: number): boolean => {
     if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return false;
     const t = map.data[ty * map.w + tx]!;
@@ -1404,7 +1405,7 @@ export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | nu
       cand.push({ tx, ty, h: hash2(tx, ty, seed + 301) });
     }
   cand.sort((a, b) => a.h - b.h);
-  const want = Math.max(1, Math.round(cand.length / zs.every));
+  const want = Math.max(1, Math.round((cand.length / zs.every) * density));
   for (const cnd of cand) {
     if (plan.items.length >= want) break;
     const { tx, ty } = cnd;
@@ -1451,7 +1452,7 @@ export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | nu
       ceil.push({ tx, ty, h: hash2(tx, ty, seed + 321) });
     }
   ceil.sort((a, b) => a.h - b.h);
-  const wantC = Math.round(ceil.length / (zs.every * 2));
+  const wantC = Math.round((ceil.length / (zs.every * 2)) * density);
   let nC = 0;
   for (const cnd of ceil) {
     if (nC >= wantC) break;

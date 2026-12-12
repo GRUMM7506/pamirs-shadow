@@ -214,6 +214,13 @@ export function readRoom(v: unknown, lost: string[] = []): RoomDef | null {
   }
   if (typeof v.name === 'string') r.name = v.name;
   if (typeof v.dark === 'number') r.dark = v.dark;
+  for (const k of ['scenerySeed', 'sceneryDensity', 'foregroundOffset'] as const) {
+    const n = v[k];
+    if (typeof n === 'number') r[k] = n;
+    else if (n !== undefined) lost.push(`${k}: нужно число`);
+  }
+  if (typeof v.foreground === 'boolean') r.foreground = v.foreground;
+  else if (v.foreground !== undefined) lost.push('foreground: нужно да или нет');
   if (typeof v.music === 'string' && v.music) r.music = v.music;
   if (typeof v.boss === 'string' && v.boss) r.boss = v.boss;
   if (v.indoor === true) r.indoor = true;
@@ -286,6 +293,10 @@ export function checkPack(p: GamePack): Issue[] {
     if (r.music !== undefined && !own(TRACKS, r.music)) err(at, `нет музыки «${r.music}»`);
     if (r.boss !== undefined && !own(BOSS_NAMES, r.boss)) err(at, `комната названа ареной стража «${r.boss}», а такого нет`);
     if (r.dark !== undefined && !(r.dark >= 0 && r.dark <= 1)) err(at, 'темнота комнаты — число от 0 (светло) до 1 (тьма)');
+    if (r.scenerySeed !== undefined && !(Number.isInteger(r.scenerySeed) && r.scenerySeed >= 0 && r.scenerySeed <= 65535)) err(at, 'scenerySeed: целое число от 0 до 65535');
+    if (r.sceneryDensity !== undefined && !(r.sceneryDensity >= 0 && r.sceneryDensity <= 2)) err(at, 'sceneryDensity: число от 0 до 2');
+    if (r.foreground !== undefined && typeof r.foreground !== 'boolean') err(at, 'foreground: нужно да или нет');
+    if (r.foregroundOffset !== undefined && !(Number.isInteger(r.foregroundOffset) && r.foregroundOffset >= -64 && r.foregroundOffset <= 64)) err(at, 'foregroundOffset: целое число от -64 до 64');
     const sized = Number.isInteger(r.w) && Number.isInteger(r.h) && r.w >= 1 && r.h >= 1 && r.w <= ROOM_MAX && r.h <= ROOM_MAX;
     if (!sized) err(at, `размер комнаты — от 1×1 до ${ROOM_MAX}×${ROOM_MAX} клеток карты`);
     else for (const e of checkRoomShape(r)) err(at, e.replace(`${r.id}: `, ''));

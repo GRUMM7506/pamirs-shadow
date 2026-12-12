@@ -5,6 +5,7 @@ import { ENEMY_TYPES } from '../src/game/entities/enemies';
 import { NPCS } from '../src/game/lore';
 import { BOSS_HP, ENEMY_TUNE, tuneEnemy } from '../src/game/tune';
 import { LOOKS } from '../src/gfx/looks';
+import { planScenery } from '../src/gfx/scenery';
 import { DRAFT_KEY } from '../src/mod/keys';
 import { activeStories, loadPack, storyIssues } from '../src/mod/load';
 import { applyPack, checkPack, emptyPack, packSize, readPack, readRoom, type GamePack } from '../src/mod/pack';
@@ -34,7 +35,7 @@ describe('комната в редакторе: сетка и список су�
       const d = toDef(toModel(r));
       expect(d.rows.length).toBe(r.h * 17);
       expect(d.rows.every((row) => row.length === r.w * 30)).toBe(true);
-      for (const k of ['id', 'zone', 'x', 'y', 'w', 'h', 'name', 'dark', 'music', 'boss', 'indoor', 'wind', 'note', 'secret'] as const) expect(d[k], `${r.id}.${k}`).toEqual(r[k]);
+      for (const k of ['id', 'zone', 'x', 'y', 'w', 'h', 'name', 'dark', 'music', 'boss', 'indoor', 'wind', 'note', 'secret', 'scenerySeed', 'sceneryDensity', 'foreground', 'foregroundOffset'] as const) expect(d[k], `${r.id}.${k}`).toEqual(r[k]);
       // вторая нормализация ничего не меняет: по этому редактор узнаёт «комната как встроенная»
       expect(canon(d)).toBe(canon(r));
     }
@@ -44,6 +45,24 @@ describe('комната в редакторе: сетка и список су�
 describe('набор: комнаты', () => {
   const room = (): RoomDef => toDef(toModel(blankRoom('x_test', 'city', 200, 200, 1, 1)));
 
+  it('визуальные параметры комнаты переживают JSON и редактор, включая нули и false', () => {
+    const p = emptyPack();
+    const r = { ...room(), scenerySeed: 0, sceneryDensity: 0, foreground: false, foregroundOffset: -12 };
+    p.rooms.x_test = toDef(toModel(readRoom(JSON.parse(JSON.stringify(r)))!));
+    expect(p.rooms.x_test).toEqual(r);
+    expect(errors(p)).toEqual([]);
+    p.rooms.x_test = { ...r, scenerySeed: -1, sceneryDensity: 3, foregroundOffset: 65 };
+    expect(errors(p).join(' ')).toMatch(/scenerySeed.*sceneryDensity.*foregroundOffset/);
+  });
+  it('средний план воспроизводим, обычная плотность не меняется, нулевая отключает предметы', () => {
+    const r = parseRoom(room());
+    const a = planScenery(r.map, 'city', r.back, 42, []);
+    const b = planScenery(r.map, 'city', r.back, 42, [], 1);
+    const c = planScenery(r.map, 'city', r.back, 42, [], 0);
+    expect(a.items.length).toBeGreaterThan(0);
+    expect(b.items).toEqual(a.items);
+    expect(c.items).toEqual([]);
+  });
   it('новая комната в свободной клетке принимается', () => {
     const p = emptyPack();
     p.rooms.x_test = room();

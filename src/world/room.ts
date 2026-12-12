@@ -28,6 +28,14 @@ export interface RoomDef {
   legend?: Record<string, Omit<EntDef, 'x' | 'y'>>;
   name?: string;
   dark?: number;
+  /** Seed автоматического среднего плана; без значения — хэш id комнаты. */
+  scenerySeed?: number;
+  /** Плотность автоматического среднего плана: 0 — нет, 1 — обычная, 2 — повышенная. */
+  sceneryDensity?: number;
+  /** false отключает только декоративные силуэты переднего плана комнаты. */
+  foreground?: boolean;
+  /** Смещение нижнего переднего плана в пикселях; положительное — вниз. */
+  foregroundOffset?: number;
   music?: string;
   /** Комната-арена босса. */
   boss?: string;
