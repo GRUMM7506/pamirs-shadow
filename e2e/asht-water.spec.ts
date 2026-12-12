@@ -169,3 +169,62 @@ test('Тач: на настиле можно открыть кран найде�
     await context.close();
   }
 });
+
+test('Тач: Умед у поилки подсказывает, где продолжить историю', async ({ browser }, info) => {
+  const context = await browser.newContext({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+        version: 3, room: 'a_camp', coins: 72, maxHp: 10, hp: 10,
+        abilities: ['dash', 'pogo', 'wall', 'swim'], visited: ['a_camp', 'a_salt'],
+        flags: { 'talk:u1': 1, 'talk:u2': 1, 'q:asht_water': 1, a_water_pin: 1, a_water_flowing: 1 },
+      }));
+      localStorage.setItem('pamir_shadow_last', '0');
+    });
+    await page.goto(new URL('/?hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.waitForFunction(() => (window as unknown as Partial<W>).__dev);
+    await page.evaluate(() => {
+      const { __dev: d, __loop: loop } = window as unknown as W;
+      loop.stop();
+      d.drive([['', 70], ['confirm', 1], ['', 28], ['confirm', 1], ['', 55]]);
+      const p = d.play()!;
+      for (let i = 0; i < 90 && p.player.cx < 213; i++) d.drive([['right', 1]]);
+      d.drive([['', 8]]);
+      loop.start();
+    });
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 90, y: 300, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 90, y: 257, id: 1 }] });
+    await page.waitForFunction(() => (window as unknown as W).__dev.play()?.modal);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const readLine = () => page.evaluate(() => {
+      const m = (window as unknown as W).__dev.play()?.modal as import('../src/ui/dialog').DialogModal | null;
+      return m?.script[m.i] ? { text: m.script[m.i]!.text, full: m.shown >= m.lines[m.i]!.join(' ').length } : null;
+    });
+    const seen = new Set<string>();
+    let captured = false;
+    for (let i = 0; i < 24; i++) {
+      const line = await readLine();
+      if (!line) break;
+      seen.add(line.text);
+      if (process.env.ASHT_SHOTS && !captured && line.full && line.text.includes('урюковым садом')) {
+        await page.evaluate(() => {
+          const w = window as unknown as W & { __game: { render(alpha: number): void } };
+          w.__loop.stop();
+          w.__game.render(1);
+        });
+        await page.locator('canvas').first().screenshot({ path: info.outputPath('asht-handoff.png') });
+        await page.evaluate(() => (window as unknown as W).__loop.start());
+        captured = true;
+      }
+      await page.waitForTimeout(170);
+      await page.touchscreen.tap(330, 170);
+    }
+    expect([...seen]).toEqual(expect.arrayContaining([expect.stringMatching(/Хуршед.*в кошаре за урюковым садом/)]));
+    await expect.poll(() => page.evaluate((key) => (window as unknown as W).__dev.play()!.save.flags[key], ASHT_WATER.quest)).toBe(2);
+    expect(await page.evaluate(() => (window as unknown as W).__dev.play()!.save.flags.asht_brother_invited)).toBeUndefined();
+  } finally {
+    await context.close();
+  }
+});
