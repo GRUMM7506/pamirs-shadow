@@ -5,7 +5,7 @@ import { ENEMY_TYPES } from '../src/game/entities/enemies';
 import { NPCS } from '../src/game/lore';
 import { BOSS_HP, ENEMY_TUNE, tuneEnemy } from '../src/game/tune';
 import { LOOKS } from '../src/gfx/looks';
-import { planScenery } from '../src/gfx/scenery';
+import { addManualScenery, decorationCatalog, decorationIssues, planScenery } from '../src/gfx/scenery';
 import { DRAFT_KEY } from '../src/mod/keys';
 import { activeStories, loadPack, storyIssues } from '../src/mod/load';
 import { applyPack, checkPack, emptyPack, packSize, readPack, readRoom, type GamePack } from '../src/mod/pack';
@@ -62,6 +62,23 @@ describe('набор: комнаты', () => {
     expect(a.items.length).toBeGreaterThan(0);
     expect(b.items).toEqual(a.items);
     expect(c.items).toEqual([]);
+  });
+  it('ручной декор сохраняется, не меняет тайлы, поддерживает каталог и проверку опоры', () => {
+    const r = { ...room(), sceneryDensity: 0, decorations: [{ kind: 'rock', x: 5, y: 15 }, { kind: 'chain_lamp', x: 10, y: 0, far: true }] };
+    const decoded = toDef(toModel(readRoom(JSON.parse(JSON.stringify(r)))!));
+    expect(decoded.decorations).toEqual(r.decorations);
+    expect(decorationIssues(decoded)).toEqual([]);
+    const a = parseRoom(room());
+    const b = parseRoom(decoded);
+    expect([...a.map.data]).toEqual([...b.map.data]);
+    const scene = addManualScenery(planScenery(b.map, 'city', b.back, 42, [], 0), decoded.decorations);
+    expect(scene.items).toHaveLength(2);
+    expect(scene.items[1]?.st.hang).toBe(true);
+    expect(decorationCatalog('city').some((d) => d.kind === 'chain_lamp')).toBe(true);
+    expect(decorationIssues({ ...r, decorations: [{ kind: 'rock', x: 5, y: 8 }] })).toContainEqual(expect.objectContaining({ level: 'warn' }));
+    const p = emptyPack();
+    p.rooms.x_test = { ...r, decorations: [{ kind: 'no_such', x: 5, y: 15 }] };
+    expect(errors(p).join(' ')).toContain('decorations[0]');
   });
   it('новая комната в свободной клетке принимается', () => {
     const p = emptyPack();

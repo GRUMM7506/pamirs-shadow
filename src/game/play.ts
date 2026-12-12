@@ -21,7 +21,7 @@ import { tugaiSurveyArchitecture } from '../gfx/tugai-architecture';
 import { millArchitecture } from '../gfx/mill-architecture';
 import { varzobArchitecture } from '../gfx/varzob-architecture';
 import { pamirArchitecture } from '../gfx/pamir-architecture';
-import { planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
+import { addManualScenery, planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
 import { bakeScale, HD, snap } from '../gfx/hd';
@@ -76,7 +76,7 @@ function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | n
   let h = 0x811c9dc5;
   for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
   if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
-  const key = `${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}`;
+  const key = `${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}`;
   const hit = BAKED.get(key);
   if (hit) return hit;
   // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
@@ -1140,9 +1140,9 @@ export class Play implements Scene, PlayerHost {
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
     const pamir = pamirArchitecture(this.def.id);
-    if (pamir) return { zid: this.def.zone, seed: 0, items: [], architecture: pamir };
+    if (pamir) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: pamir }, this.def.decorations);
     const ents = this.room.ents;
-    if (ents.some((e) => e.type.startsWith('boss'))) return null;
+    if (ents.some((e) => e.type.startsWith('boss'))) return this.def.decorations?.length ? addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff), items: [] }, this.def.decorations) : null;
     const avoid: SceneAvoid[] = [];
     for (const e of ents) {
       // чайхану, таблички, святилища и фрески ничем не заслоняем; жители и сундуки на фоне дерева смотрятся хорошо
@@ -1157,7 +1157,7 @@ export class Play implements Scene, PlayerHost {
       // Deliberately staged interiors omit randomly placed scenery.
       scene.items = [];
     }
-    return scene;
+    return addManualScenery(scene, this.def.decorations);
   }
 
   rebake(): void {

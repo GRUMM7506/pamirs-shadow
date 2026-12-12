@@ -57,6 +57,7 @@ export function toDef(m: Model): RoomDef {
   if (typeof d.dark === 'number') out.dark = d.dark;
   if (d.scenerySeed !== undefined) out.scenerySeed = d.scenerySeed;
   if (d.sceneryDensity !== undefined) out.sceneryDensity = d.sceneryDensity;
+  if (d.decorations?.length) out.decorations = d.decorations.map((v) => ({ ...v }));
   if (d.foreground !== undefined) out.foreground = d.foreground;
   if (d.foregroundOffset !== undefined) out.foregroundOffset = d.foregroundOffset;
   if (d.music) out.music = d.music;

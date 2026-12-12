@@ -13,6 +13,14 @@ export interface EntDef {
   [k: string]: unknown;
 }
 
+/** Ручной декоративный объект, без коллизий. x/y — тайл опоры (пол или потолок). */
+export interface DecorationDef {
+  kind: string;
+  x: number;
+  y: number;
+  far?: boolean;
+}
+
 export interface RoomDef {
   id: string;
   zone: ZoneId;
@@ -32,6 +40,8 @@ export interface RoomDef {
   scenerySeed?: number;
   /** Плотность автоматического среднего плана: 0 — нет, 1 — обычная, 2 — повышенная. */
   sceneryDensity?: number;
+  /** Дополнительный ручной средний план. Плотность 0 оставляет только его и архитектуру. */
+  decorations?: DecorationDef[];
   /** false отключает только декоративные силуэты переднего плана комнаты. */
   foreground?: boolean;
   /** Смещение нижнего переднего плана в пикселях; положительное — вниз. */

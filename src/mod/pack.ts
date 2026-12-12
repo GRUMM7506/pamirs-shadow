@@ -19,6 +19,7 @@ import { FRESCOES, NPCS, SONG, type Talk } from '../game/lore';
 import { ITEM_NAMES, letterItem, LETTERS, QUESTS } from '../game/quests';
 import { ENEMY_TUNE } from '../game/tune';
 import { LOOKS, lookOf } from '../gfx/looks';
+import { decorationIssues } from '../gfx/scenery';
 import { ABILITY_INFO } from '../story/abilities';
 import { BOSS_NAMES } from '../story/bosses';
 import { FIT_TALK, roomTextEntries, speakerIds, talkEntries, textEntries, type Fit, type TalkEntry } from '../story/catalog';
@@ -219,6 +220,14 @@ export function readRoom(v: unknown, lost: string[] = []): RoomDef | null {
     if (typeof n === 'number') r[k] = n;
     else if (n !== undefined) lost.push(`${k}: нужно число`);
   }
+  if (Array.isArray(v.decorations)) {
+    r.decorations = [];
+    for (const d of v.decorations) {
+      if (isObj(d) && typeof d.kind === 'string' && typeof d.x === 'number' && typeof d.y === 'number' && (d.far === undefined || typeof d.far === 'boolean')) {
+        r.decorations.push({ kind: d.kind, x: d.x, y: d.y, ...(d.far ? { far: true } : {}) });
+      } else lost.push('decorations: нужна запись kind, x, y и необязательное far');
+    }
+  } else if (v.decorations !== undefined) lost.push('decorations: нужен список');
   if (typeof v.foreground === 'boolean') r.foreground = v.foreground;
   else if (v.foreground !== undefined) lost.push('foreground: нужно да или нет');
   if (typeof v.music === 'string' && v.music) r.music = v.music;
@@ -302,6 +311,10 @@ export function checkPack(p: GamePack): Issue[] {
     else for (const e of checkRoomShape(r)) err(at, e.replace(`${r.id}: `, ''));
     world.set(id, r);
     if (!sized) continue;
+    if (own(ZONES, r.zone)) for (const issue of decorationIssues(r)) {
+      if (issue.level === 'error') err(at, issue.text);
+      else warn(at, issue.text);
+    }
     const legend = { ...DEFAULT_LEGEND, ...(r.legend ?? {}) };
     const odd = new Set<string>();
     for (const row of r.rows) for (const ch of row) if (TILE_CHARS[ch] === undefined && !legend[ch]) odd.add(ch);
