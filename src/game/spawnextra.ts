@@ -1,3 +1,4 @@
+import { SogdEvacuation } from './entities/sogd-evacuation';
 import { CityName } from './entities/city-name';
 import { CaveBrace } from './entities/cave-brace';
 import { AshtWater } from './entities/asht-water';
@@ -104,6 +105,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'threshold': return new PanjakentThreshold(def.x, def.y, def.weight === true);
     case 'sogdRail': return new SogdRail(def.x, def.y);
     case 'sogdDaylight': return new SogdDaylight(def.x, def.y);
+    case 'sogdEvacuation':
+      return def.part === 'inside' || def.part === 'outside' ? new SogdEvacuation(def.x, def.y, def.part === 'inside') : null;
     case 'sogdMemory':
       if (def.panel === 'edict' || def.panel === 'cloth' || def.panel === 'names' || def.panel === 'witnessGate') return new SogdMemory(p, def.x, def.y, def.panel);
       return null;

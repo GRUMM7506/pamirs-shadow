@@ -1,19 +1,25 @@
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
 import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
-import type { FaceDef } from '../../gfx/portraits';
+import { registerFace, type FaceDef } from '../../gfx/portraits';
+import { DialogModal, registerSpeaker } from '../../ui/dialog';
+import { SOGD_PUBLIC } from '../../world/sogd-evacuation';
 import { Entity } from '../entity';
 import type { Play } from '../play';
+import { prompt } from './items';
 
 const PANELS = {
   edict: { flag: 'sogd_edict:open', line: 'Под печатью проступает приказ: «Западные ворота закрыть. Записать: все вышли».' },
   cloth: { flag: 'sogd_cloth:open', line: 'На полотне: «Нас заперли с этой стороны». Под строкой — имена, вышитые разными руками.' },
-  names: { flag: 'sogd_public:open', line: 'В зале проступают имена. Дарья: «Вот имя матери. Ворота открой. А её дверь оставь закрытой».' },
+  names: { flag: SOGD_PUBLIC, line: 'В зале проступают имена. Дарья: «Вот имя матери. Ворота открой. А её дверь оставь закрытой».' },
 } as const;
 const DARYA: FaceDef = {
   skin: '#cc947b', hair: '#302332', hat: 'scarf', hatColor: '#a4566c',
   hatColor2: '#cd917b', cloth: '#514661', cloth2: '#bd7a72',
 };
+
+registerFace('darya', DARYA, '#e8bd95');
+registerSpeaker('darya', 'Дарья', '#e8bd95', 1.01);
 
 export type SogdPanel = keyof typeof PANELS | 'witnessGate';
 type Px = (color: string, x: number, y: number, w: number, h: number) => void;
@@ -39,7 +45,7 @@ export class SogdMemory extends Entity {
     if (this.panel === 'witnessGate') {
       const edict = !!p.save.flags[PANELS.edict.flag], cloth = !!p.save.flags[PANELS.cloth.flag];
       if (edict && cloth || p.modal || Math.abs(p.player.cx - this.cx) > 85) return;
-      const clue = edict ? 'Полотно осталось в Красильных сводах. Вернись во двор и поднимись наверх.'
+      const clue = edict ? 'Полотно осталось в Красильных сводах. Иди налево: двор, ход водоносов, подъём к воротам.'
         : cloth ? 'Не хватает приказа. Он в Палате печатей, справа от Красильных сводов.'
           : 'Нужны приказ из Палаты печатей и полотно из Красильных сводов.';
       if (this.lastClue !== clue) {
@@ -52,6 +58,14 @@ export class SogdMemory extends Entity {
     if (!this.revealed) {
       this.revealed = true;
       p.autosave();
+    }
+    if (this.panel === 'names' && !p.modal && this.nearDarya(p) && p.input.pressed('up')) {
+      p.input.consume();
+      p.modal = new DialogModal([
+        { who: 'hero', text: 'В приказе было «все вышли». А за воротами остались люди.' },
+        { who: 'darya', text: 'Ворота должны быть открыты для всех. А это дверь матери. Если она захочет выйти, то откроет сама.' },
+      ]);
+      return;
     }
     if (this.heard || p.modal || Math.hypot(p.player.cx - this.cx, p.player.cy - this.cy) > 112) return;
     this.heard = true;
@@ -73,6 +87,10 @@ export class SogdMemory extends Entity {
     } else {
       this.renderNames(ctx, p, px, lit, x + 8, y + 16);
     }
+  }
+
+  private nearDarya(p: Play): boolean {
+    return p.player.onGround && Math.abs(p.player.cx - (this.cx - 70)) < 26 && Math.abs(p.player.bottom - (this.y + TILE)) < 8;
   }
 
   private renderNames(ctx: CanvasRenderingContext2D, p: Play, px: Px, lit: boolean, cx: number, floor: number): void {
@@ -110,6 +128,7 @@ export class SogdMemory extends Entity {
     if (p.player.cx < this.x + npcX - cx + 8) ctx.scale(-1, 1);
     ctx.drawImage(sprite.frames[frame]!, -NPC_CX, -NPC_FY);
     ctx.restore();
+    if (lit && !p.modal && this.nearDarya(p)) prompt(p, npcX, floor - 35, 'Дарья');
   }
 
   override lights(p: Play): void {
