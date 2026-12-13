@@ -1,4 +1,4 @@
-/** Средний план девяти помещений. Размеры опор привязаны к настилам и проёмам комнаты. */
+/** Средний план памирских помещений. Размеры опор привязаны к настилам и проёмам комнаты. */
 import { TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
 import { hash2 } from '../engine/rng';
@@ -423,6 +423,32 @@ function starBeacon(a: Architecture): void {
   a.lamp(292, 119, '#bab6a9');
 }
 
+function watchSaddle(a: Architecture): void {
+  const p = a.p;
+  // The station is built into a lee cleft, not across the sky gap.
+  a.poly('#47546e', [[479, 34], [451, 65], [458, 100], [424, 137], [437, 185], [407, 214], [386, 240], [479, 240]]);
+  a.poly('#626f88', [[479, 52], [469, 87], [452, 116], [434, 152], [435, 181], [416, 211], [399, 240], [388, 240], [418, 197], [424, 139], [458, 101]]);
+  a.poly('#485369', [[0, 99], [49, 137], [67, 168], [52, 208], [70, 240], [0, 240]]);
+  a.poly('#a7b8cd', [[0, 99], [49, 137], [67, 168], [45, 156], [33, 134], [0, 117]]);
+  a.trestle(136, 224, 192, 240, timber);
+  a.rail(134, 228, 192, timber);
+  a.trestle(330, 432, 144, 240, iron);
+  a.rail(330, 437, 144, iron);
+  a.beam(430, 120, 374, 92, 5, iron);
+  a.beam(374, 92, 313, 101, 4, iron);
+  a.bolt(374, 92);
+  a.bolt(313, 101);
+  a.beam(200, 220, 200, 240, 5);
+  a.beam(376, 119, 376, 144, 5, iron);
+  a.lamp(51, 217, '#cab291');
+  // A short woven wind ribbon wraps around the upper reflector's support.
+  for (let j = 0; j < 24; j++) {
+    const y = 128 + Math.round(Math.sin(j * 0.18) * 3) + (j >> 3);
+    p.line(377 + j, y, 377 + j, y + 6, j % 7 < 3 ? '#884f56' : '#ae6864');
+    if (j < 20) p.set(377 + j, y + 1, '#d1a795');
+  }
+}
+
 const rooms: Record<string, RoomArt> = {
   p_watch_gully: watchGully,
   p_watch_board: watchBoard,
@@ -430,6 +456,7 @@ const rooms: Record<string, RoomArt> = {
   p_relief_winch: reliefWinch,
   p_relief_shelter: reliefShelter,
   p_return_vane: returnVane,
+  p_watch_saddle: watchSaddle,
   p_star_eaves: starEaves,
   p_star_shutter: starShutter,
   p_star_beacon: starBeacon,

@@ -22,6 +22,8 @@ export abstract class Enemy extends Entity {
   stun = 0;
   windup = 0;
   coins = 3;
+  /** Local encounters can award progress just once, instead of farmable kills. */
+  challengeOnly = false;
   anim = '';
   animT = 0;
   state = 0;
@@ -139,9 +141,11 @@ export abstract class Enemy extends Entity {
     p.parts.burst(this.cx, this.cy, 18, fx ? fx.dark : '#140a22', 2.5, p.rng, 30, 0.02, 2);
     p.parts.burst(this.cx, this.cy, 10, fx ? coreOf(fx) : '#ff3d8b', 2, p.rng, 24, 0, 1, PK.GLOW);
     if (fx) mobDeath(p, fx, this.cx, this.cy, this.w, this.h, Math.sign(this.vx));
-    dropCoins(p, this.cx, this.cy, Math.ceil(this.coins * (amuletOn(p, 'purse') ? 1.5 : 1)));
-    p.gainLight(0.25);
-    p.questKill();
+    if (!this.challengeOnly) {
+      dropCoins(p, this.cx, this.cy, Math.ceil(this.coins * (amuletOn(p, 'purse') ? 1.5 : 1)));
+      p.gainLight(0.25);
+      p.questKill();
+    }
     p.shake(2, 8);
     p.hitstop = Math.max(p.hitstop, 5);
     p.impact(this.cx, this.cy, 0);
