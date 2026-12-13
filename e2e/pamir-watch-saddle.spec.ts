@@ -131,13 +131,24 @@ test('Дозорное седло: живой тач запускает и бр�
       b.x = 231; b.y = 172; b.vx = 0; b.vy = 0;
     });
     await expect.poll(async () => (await state()).text).toContain('верхнее кольцо');
-    // From the lip the ring is already in range; this is a real touch grapple
-    // without making the CDP round-trip part of the airborne timing window.
-    await touch.stick(0, -26);
-    await touch.mask(BIT.up);
+    await page.evaluate(() => {
+      const { __dev, __loop } = window as unknown as FannWindow & { __loop: Loop };
+      __loop.stop();
+      const pl = __dev.play()!.player;
+      // Fix only the launch point; the runtime still reads real CDP touch input.
+      pl.place(223, 135);
+    });
+    await touch.stick(26, -27);
     await touch.button('dash', 1);
     await touch.mask(BIT.up | BIT.dash);
-    await liveFrames(page, 3);
+    const aim = await page.evaluate(() => {
+      const { __game, __dev, __loop } = window as unknown as FannWindow & { __loop: Loop };
+      __game.update();
+      const x = __dev.play()!.player.hookTarget?.x;
+      __loop.start();
+      return x;
+    });
+    expect(aim).toBe(312);
     await touch.release();
     await expect.poll(async () => (await state()).foes).toBe(2);
 
