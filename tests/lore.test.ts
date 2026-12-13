@@ -138,13 +138,14 @@ describe('лор', () => {
       taken.set(at.room, [...(taken.get(at.room) ?? []), at.x]);
     }
   });
-  it('тайники: двадцать пять, у каждого своя комната', () => {
+  it('тайники: старые ключи сохранены, новые три находятся в Душанбе', () => {
     const list = ents.filter((e) => e.type === 'secret');
-    expect(list.length).toBe(25);
-    expect(new Set(list.map((e) => e.room)).size).toBe(25);
+    expect(list.length).toBe(28);
+    for (const room of ['c_metro', 'c_laundry_walkways', 'c_rating_ramp']) expect(list.some((e) => e.room === room)).toBe(true);
+    expect(new Set(list.map((e) => e.room)).size).toBe(28);
     const s = newSave();
-    expect(secretsFound(s)).toEqual([0, 25]);
+    expect(secretsFound(s)).toEqual([0, 28]);
     s.collected.push(`secret:${list[0]!.room}:${list[0]!.x},${list[0]!.y}`);
-    expect(secretsFound(s)).toEqual([1, 25]);
+    expect(secretsFound(s)).toEqual([1, 28]);
   });
 });
