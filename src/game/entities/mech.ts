@@ -410,6 +410,7 @@ export class Current extends Entity {
     public flow: number,
     readonly stopFlag: string | null = null,
     readonly reverseFlag: string | null = null,
+    readonly readable = false,
   ) {
     super();
     this.initialFlow = flow;
@@ -427,12 +428,28 @@ export class Current extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
-    if (this.flow === 0) return;
+    if (this.flow === 0 || this.readable) return;
     // сама вода — тайлы; здесь только бегущие по ней штрихи
     for (let i = 0; i < this.w; i += 6) {
       const o = Math.round(((this.t * this.flow * 2 + i) % this.w) + this.w) % this.w;
       ctx.fillStyle = rgba('#dffcff', 0.35 + 0.4 * (((i * 7) % 5) / 4));
       ctx.fillRect(x + o, y + 5 + ((i * 3) % 9), i % 12 === 0 ? 5 : 3, 1);
+    }
+  }
+
+  // В Подводном ходе важно видеть оба встречных течения сквозь толщу воды.
+  renderEmit(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if (!this.readable || this.flow === 0) return;
+    const dir = Math.sign(this.flow);
+    const span = this.w - 18;
+    if (span <= 0) return;
+    for (let i = 0; i < span; i += 24) {
+      const px = x + 9 + Math.round(((this.t * this.flow * 1.5 + i) % span + span) % span);
+      const py = y + 7 + (i % 7);
+      ctx.fillStyle = 'rgba(181,220,226,0.34)';
+      ctx.fillRect(px - (dir > 0 ? 8 : 0), py + 1, 8, 1);
+      ctx.fillStyle = 'rgba(213,239,242,0.64)';
+      ctx.fillRect(px - (dir > 0 ? 3 : 0), py, 4, 1);
     }
   }
 }

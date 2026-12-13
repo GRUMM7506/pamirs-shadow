@@ -74,8 +74,11 @@ export function whereNext(s: SaveData): NextGoal {
         if (!s.flags[W.call]) return { zone: 'pamir', room: 'p_watch_board', text: 'Вызови Мадину по трубе у журнала дежурных.' };
         return { zone: 'pamir', room: 'p_watch_board', text: 'Поднимись к ручке заслонки. Потом вернись на Ветреный уступ и поднимись к святилищу.' };
       }
-      if (st.ability === 'light' && !s.abilities.includes('light') && !s.flags[THRESHOLD.witnessed] && !THRESHOLD_LEGACY.some((id) => s.visited.includes(id)))
-        return { zone: 'ruins', room: 'r_threshold_yard', text: 'На Ступенях Панджакента иди влево мимо Дозорной башни: смотритель ждёт во Дворе порога.' };
+      if (st.ability === 'light' && !s.abilities.includes('light') && !s.flags[THRESHOLD.witnessed] && !THRESHOLD_LEGACY.some((id) => s.visited.includes(id))) {
+        if (!['r_stair', 'r_watch', 'r_threshold_yard'].some((id) => s.visited.includes(id)))
+          return { zone: 'lake', room: 'l_tunnel', text: 'Из Катера в Подводный ход. Верхний поток влево, к Ступеням.' };
+        return { zone: 'ruins', room: 'r_threshold_yard', text: 'Со Ступеней налево мимо башни. Смотритель ждёт во Дворе порога.' };
+      }
       // Бронзовый страж ещё не открывает восточный выход из Зала имён.
       if (st.ability === 'double' && !s.flags[SOGD_PUBLIC]
           && !(s.flags['boss:dark'] || s.bosses.includes('dark'))
