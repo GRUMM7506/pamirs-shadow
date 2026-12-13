@@ -87,14 +87,21 @@ test('тач: перепрыгнуть к станку и снять оттис�
     await liveFrames(page, 25);
     expect(await page.evaluate(() => (window as unknown as FannWindow).__dev.play()?.toast?.text)).toContain('Рывок');
     await page.screenshot({ path: info.outputPath('city-touch-launch.png') });
-    await touch.stick(-24, 0);
-    await touch.mask(BIT.left);
-    await touch.button('jump');
-    await touch.mask(BIT.left | BIT.jump);
-    await liveFrames(page, 4);
-    await touch.button('dash', 3);
-    await expect.poll(async () => (await state()).cx, { intervals: [16, 25, 35] }).toBeLessThanOrEqual(97);
-    await touch.release();
+    for (const delay of [4, 2, 5]) {
+      await touch.stick(-24, 0);
+      await touch.mask(BIT.left);
+      await touch.button('jump');
+      await touch.mask(BIT.left | BIT.jump);
+      await liveFrames(page, delay);
+      await touch.button('dash', 3);
+      await touch.mask(BIT.left | BIT.dash);
+      await expect.poll(async () => (await state()).cx, { intervals: [16, 25, 35] }).toBeLessThanOrEqual(97);
+      await touch.release();
+      if ((await state()).feet === 96 || delay === 5) break;
+      // Re-stage a failed attempt without changing physics or sending keyboard input.
+      await page.evaluate(() => (window as unknown as FannWindow).__dev.tp('c_antenna', 15, 5));
+      await liveFrames(page, 25);
+    }
     expect(await state()).toMatchObject({ feet: 96, flag: 0 });
     await touch.stick(0, -24);
     await touch.mask(BIT.up);

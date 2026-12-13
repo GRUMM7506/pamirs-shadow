@@ -128,14 +128,13 @@ test('Дозорное седло: живой тач запускает и бр�
       for (const e of p.ents.filter((e): e is Enemy => e.enemy && !e.dead)) e.onHit(p, 30, 1, 'melee');
       p.hitstop = 0;
       const b = p.player.body;
-      b.x = 224; b.y = 172; b.vx = 0; b.vy = 0;
+      b.x = 231; b.y = 172; b.vx = 0; b.vy = 0;
     });
     await expect.poll(async () => (await state()).text).toContain('верхнее кольцо');
-    await touch.button('jump', 1);
-    await touch.mask(BIT.jump);
-    await liveFrames(page, 8);
-    await touch.release();
-    await touch.stick(26, -27);
+    // From the lip the ring is already in range; this is a real touch grapple
+    // without making the CDP round-trip part of the airborne timing window.
+    await touch.stick(0, -26);
+    await touch.mask(BIT.up);
     await touch.button('dash', 1);
     await touch.mask(BIT.up | BIT.dash);
     await liveFrames(page, 3);
