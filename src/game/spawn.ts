@@ -40,9 +40,17 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new Anchor(x, y);
     case 'crystal':
       return new Crystal(x, y);
-    case 'sign':
-      return new Sign(x, y, str(def.text, '...'), def.wall === true, (def.dir as 'down' | 'up' | 'left' | 'right' | undefined) ?? null);
+    case 'sign': {
+      const after = def.afterBoss, unless = def.unlessBoss;
+      const beaten = (p: Play, boss: string) => !!p.save.flags['boss:' + boss] || p.save.bosses.some((b) => b === boss);
+      const visible = (typeof after === 'string' || typeof unless === 'string')
+        ? (p: Play) => (typeof after !== 'string' || beaten(p, after)) && (typeof unless !== 'string' || !beaten(p, unless))
+        : undefined;
+      return new Sign(x, y, str(def.text, '...'), def.wall === true,
+        (def.dir as 'down' | 'up' | 'left' | 'right' | undefined) ?? null, visible);
+    }
     case 'enemy': {
+      if (typeof def.unlessBoss === 'string' && (p.save.flags['boss:' + def.unlessBoss] || p.save.bosses.includes(def.unlessBoss))) return null;
       const kind = ngKind(p, str(def.kind, 'crawler'), x, y);
       const C = ENEMY_TYPES[kind];
       return C ? tuneEnemy(kind, new C(p, x, y)) : null;
@@ -63,9 +71,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'lever':
       return new Lever(p, x, y, str(def.flag, 'lever'));
     case 'current':
-      return new Current(x, y, num(def.w, 4), num(def.h, 2), num(def.flow, 1), str(def.stopFlag, '') || null, str(def.reverseFlag, '') || null);
+      return new Current(x, y, num(def.w, 4), num(def.h, 2), num(def.flow, 1), str(def.stopFlag, '') || null, str(def.reverseFlag, '') || null, def.readable === true);
     case 'rocks':
-      return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90));
+      return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90), str(def.stopFlag, '') || null);
     case 'platform':
       return new MovingPlatform(p, x, y, num(def.w, 3), num(def.dx, 0), num(def.dy, 0), num(def.period, 240));
     case 'spring':

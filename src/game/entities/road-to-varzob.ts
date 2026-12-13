@@ -5,6 +5,7 @@ import { drawText } from '../../gfx/font';
 import { drawStoryProp } from '../../gfx/story-props';
 import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
+import { CITY_NAME } from '../../world/city-name';
 import { ROAD as R, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from '../../world/road-to-varzob';
 import { Entity } from '../entity';
 import { NPCS } from '../lore';
@@ -148,7 +149,10 @@ export class RoadToVarzob extends Entity {
       p.toastMsg('Насиба: «Под навесами налево. На каретке стой до упора, потом подними флажок у будки».', PALE);
     } else {
       p.modal = new DialogModal([
-        { who: 'nasiba', text: 'За ночь выучила дорогу по вывескам. Теперь Змей уснул, часть букв вернулась, а стрелка на Варзоб пропала совсем.' },
+        { who: 'nasiba', text: f[CITY_NAME]
+          ? 'Ты вернул ленту. «Манижа. Первый рейс». Я всю неделю открывала двери у пустого фонаря. Теперь вспомнила: там садилась Манижа.'
+          : 'На площади проступило имя: Манижа. Я всю неделю открывала двери у пустого фонаря. Только сегодня вспомнила: там садилась Манижа.' },
+        { who: 'nasiba', text: 'Странно. Имя вернулось, а стрелка на Варзоб пропала. Уже двое пассажиров спрашивали, куда теперь идти.' },
         { who: 'nasiba', text: 'Помоги поднять дневной флаг в старой путевой будке. Людям надо видеть поворот и без электричества. Вход под навесы слева.' },
       ], (scene) => latch(scene, R.brief, 'Открыт вход под навесы. Иди на запад к путевой будке.'));
     }
@@ -162,7 +166,7 @@ export class RoadToVarzob extends Entity {
       ctx.fillStyle = f[R.done] ? '#4f775b' : '#814f49';
       ctx.fillRect(x + 24, y - 33, 49, 25);
       drawText(ctx, 'ВАРЗОБ', x + 49, y - 28, { align: 'center', color: PALE, shadow: null });
-      drawText(ctx, f[R.done] ? 'ОТКРЫТО' : 'ЖДЁМ', x + 49, y - 18, { align: 'center', color: f[R.done] ? GREEN : PALE, shadow: null });
+      drawText(ctx, f[R.done] ? 'ОТКРЫТО' : f[CITY_NAME] ? 'МАНИЖА' : 'ЖДЁМ', x + 49, y - 18, { align: 'center', color: f[R.done] ? GREEN : PALE, shadow: null });
       const npc = npcSprite(this.id, NPCS.nasiba!.face);
       ctx.save();
       ctx.translate(x + 8, y + 16);

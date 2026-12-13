@@ -19,6 +19,7 @@ import { FRESCOES, NPCS, SONG, type Talk } from '../game/lore';
 import { ITEM_NAMES, letterItem, LETTERS, QUESTS } from '../game/quests';
 import { ENEMY_TUNE } from '../game/tune';
 import { LOOKS, lookOf } from '../gfx/looks';
+import { decorationIssues } from '../gfx/scenery';
 import { ABILITY_INFO } from '../story/abilities';
 import { BOSS_NAMES } from '../story/bosses';
 import { FIT_TALK, roomTextEntries, speakerIds, talkEntries, textEntries, type Fit, type TalkEntry } from '../story/catalog';
@@ -76,7 +77,7 @@ export function packSize(p: GamePack): number {
 /** Типы сущностей, которые умеет ставить игра (`game/spawn.ts`, `game/spawnextra.ts`). */
 export const ENT_TYPES = new Set([
   'start', 'save', 'coins', 'heart', 'vessel', 'shrine', 'anchor', 'crystal', 'sign', 'enemy', 'neon', 'gate', 'lamp', 'lever', 'current', 'rocks', 'platform',
-  'addressPlate', 'lakeEcho', 'floodRecord', 'floodMachinery', 'millBrake', 'millCargo', 'millDrive', 'millScenery', 'songEcho', 'sogdMemory', 'sogdRail', 'threshold', 'sogdDaylight', 'marketMeasure', 'tugaiSurvey', 'rafikRating', 'floodedHome', 'homeRaft', 'roadToVarzob', 'roadCarriage', 'echoDial', 'rescueAnchor', 'reliefReturnAnchor', 'rescueWinch', 'rescueShelter', 'sealTrial', 'hisorLedger', 'hisorAfterwatch', 'watchRelief', 'finaleKeeper', 'dispatchBoard', 'lastCall', 'dispatchPad', 'dispatchSprint', 'riverBrake', 'riverSignal', 'cliffBrace', 'cliffStep', 'fannTrail', 'observatory', 'pamirWatchRoute', 'returnVane', 'returnWindow', 'lakeGuide',
+  'addressPlate', 'ashtWater', 'caveBrace', 'lakeEcho', 'floodRecord', 'floodMachinery', 'millBrake', 'millCargo', 'millDrive', 'millScenery', 'songEcho', 'sogdEvacuation', 'sogdMemory', 'sogdRail', 'threshold', 'sogdDaylight', 'marketMeasure', 'tugaiSurvey', 'rafikRating', 'floodedHome', 'homeRaft', 'cityName', 'roadToVarzob', 'roadCarriage', 'echoDial', 'rescueAnchor', 'reliefReturnAnchor', 'rescueWinch', 'rescueShelter', 'sealTrial', 'hisorLedger', 'hisorAfterwatch', 'watchRelief', 'finaleKeeper', 'dispatchBoard', 'lastCall', 'dispatchPad', 'dispatchSprint', 'riverBrake', 'riverSignal', 'cliffBrace', 'cliffStep', 'fannTrail', 'observatory', 'pamirWatchRoute', 'returnVane', 'returnWindow', 'lakeGuide',
   'spring', 'bubbles', 'seal', 'whisper', 'secret', 'hint', 'lightbolt', 'shade', 'boss', 'npc', 'fresco', 'merchant', 'sheep', 'lamb', 'qitem', 'flagspot', 'pen',
 ]);
 /** Самая большая комната — столько клеток карты в ширину и высоту. */
@@ -214,6 +215,21 @@ export function readRoom(v: unknown, lost: string[] = []): RoomDef | null {
   }
   if (typeof v.name === 'string') r.name = v.name;
   if (typeof v.dark === 'number') r.dark = v.dark;
+  for (const k of ['scenerySeed', 'sceneryDensity', 'foregroundOffset'] as const) {
+    const n = v[k];
+    if (typeof n === 'number') r[k] = n;
+    else if (n !== undefined) lost.push(`${k}: нужно число`);
+  }
+  if (Array.isArray(v.decorations)) {
+    r.decorations = [];
+    for (const d of v.decorations) {
+      if (isObj(d) && typeof d.kind === 'string' && typeof d.x === 'number' && typeof d.y === 'number' && (d.far === undefined || typeof d.far === 'boolean')) {
+        r.decorations.push({ kind: d.kind, x: d.x, y: d.y, ...(d.far ? { far: true } : {}) });
+      } else lost.push('decorations: нужна запись kind, x, y и необязательное far');
+    }
+  } else if (v.decorations !== undefined) lost.push('decorations: нужен список');
+  if (typeof v.foreground === 'boolean') r.foreground = v.foreground;
+  else if (v.foreground !== undefined) lost.push('foreground: нужно да или нет');
   if (typeof v.music === 'string' && v.music) r.music = v.music;
   if (typeof v.boss === 'string' && v.boss) r.boss = v.boss;
   if (v.indoor === true) r.indoor = true;
@@ -286,11 +302,19 @@ export function checkPack(p: GamePack): Issue[] {
     if (r.music !== undefined && !own(TRACKS, r.music)) err(at, `нет музыки «${r.music}»`);
     if (r.boss !== undefined && !own(BOSS_NAMES, r.boss)) err(at, `комната названа ареной стража «${r.boss}», а такого нет`);
     if (r.dark !== undefined && !(r.dark >= 0 && r.dark <= 1)) err(at, 'темнота комнаты — число от 0 (светло) до 1 (тьма)');
+    if (r.scenerySeed !== undefined && !(Number.isInteger(r.scenerySeed) && r.scenerySeed >= 0 && r.scenerySeed <= 65535)) err(at, 'scenerySeed: целое число от 0 до 65535');
+    if (r.sceneryDensity !== undefined && !(r.sceneryDensity >= 0 && r.sceneryDensity <= 2)) err(at, 'sceneryDensity: число от 0 до 2');
+    if (r.foreground !== undefined && typeof r.foreground !== 'boolean') err(at, 'foreground: нужно да или нет');
+    if (r.foregroundOffset !== undefined && !(Number.isInteger(r.foregroundOffset) && r.foregroundOffset >= -64 && r.foregroundOffset <= 64)) err(at, 'foregroundOffset: целое число от -64 до 64');
     const sized = Number.isInteger(r.w) && Number.isInteger(r.h) && r.w >= 1 && r.h >= 1 && r.w <= ROOM_MAX && r.h <= ROOM_MAX;
     if (!sized) err(at, `размер комнаты — от 1×1 до ${ROOM_MAX}×${ROOM_MAX} клеток карты`);
     else for (const e of checkRoomShape(r)) err(at, e.replace(`${r.id}: `, ''));
     world.set(id, r);
     if (!sized) continue;
+    if (own(ZONES, r.zone)) for (const issue of decorationIssues(r)) {
+      if (issue.level === 'error') err(at, issue.text);
+      else warn(at, issue.text);
+    }
     const legend = { ...DEFAULT_LEGEND, ...(r.legend ?? {}) };
     const odd = new Set<string>();
     for (const row of r.rows) for (const ch of row) if (TILE_CHARS[ch] === undefined && !legend[ch]) odd.add(ch);

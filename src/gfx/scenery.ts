@@ -7,7 +7,8 @@
 import { TILE } from '../config';
 import { hash2 } from '../engine/rng';
 import { T, type Tilemap } from '../engine/tilemap';
-import type { ZoneId } from '../world/zones';
+import { ZONES, type ZoneId } from '../world/zones';
+import { parseRoom, type DecorationDef, type RoomDef } from '../world/room';
 import { makeCanvas, mix, rgba } from './canvas';
 
 type C2 = CanvasRenderingContext2D;
@@ -1372,6 +1373,7 @@ export interface SceneAvoid {
 /** Что и где стоит в комнате. Считается один раз при входе: пробитая стена картину не меняет. */
 export interface ScenePlan {
   architecture?: (ctx: C2, glows: SceneGlow[]) => void;
+  manualKey?: string;
   zid: ZoneId;
   seed: number;
   /** far — дальний ряд: гуще дымка, рисуется первым и может выглядывать из-за ближнего. */
@@ -1379,10 +1381,92 @@ export interface ScenePlan {
   /** gy у висящих — нижняя грань потолка. */
 }
 
+/** Стабильные именованные виды ручного оформления; не зависят от порядка случайных списков. */
+function manualStamps(zid: ZoneId): Record<string, { name: string; st: Stamp }> {
+  const z = ZONES[zid];
+  const stone: [string, string, string] = [z.rock[4], z.rock[3], z.rock[1]];
+  const leaf: [string, string, string] = [z.top[0], z.top[1], z.rock[1]];
+  const snow = zid === 'pamir' ? '#e8f0ff' : null;
+  return {
+    rock: { name: 'Камень', st: boulder(snow, stone) },
+    cairn: { name: 'Каменная пирамида', st: cairn(stone, snow) },
+    pine: { name: 'Ель', st: pine(44, leaf, snow) },
+    column: { name: 'Колонна', st: column(44, false, stone) },
+    broken_column: { name: 'Сломанная колонна', st: column(28, true, stone) },
+    hut: { name: 'Каменное укрытие', st: stoneHut(stone, snow ?? z.rock[4]) },
+    flags: { name: 'Флажки', st: flags() },
+    fence: { name: 'Ограда', st: fence() },
+    lantern: { name: 'Фонарь', st: lantern(z.accent2) },
+    crystal: { name: 'Кристалл', st: bigCrystal([z.accent2, z.accent, z.rock[3]], z.accent) },
+    stalagmite: { name: 'Сталагмит', st: stalagmite(30, stone) },
+    stalactite: { name: 'Сталактит', st: stalactite(28, stone) },
+    chain_lamp: { name: 'Фонарь на цепи', st: chainLamp(28, z.accent2) },
+    vines: { name: 'Свисающие лианы', st: vines(28, leaf) },
+  };
+}
+
+export const MAX_DECORATIONS = 128;
+
+export function decorationCatalog(zid: ZoneId): { kind: string; name: string; h: number; hw: number; hang: boolean }[] {
+  return Object.entries(manualStamps(zid)).map(([kind, { name, st }]) => ({ kind, name, h: st.h, hw: st.hw, hang: !!st.hang }));
+}
+
+function manualItem(d: DecorationDef, st: Stamp): ScenePlan['items'][number] {
+  return { st, x: d.x * TILE + TILE / 2, gy: (d.y + (st.hang ? 1 : 0)) * TILE, tx: d.x, ty: d.y, far: !!d.far };
+}
+
+/** Проверки только оформления: опора и перекрытия — предупреждения, ошибочные координаты — отказ. */
+export function decorationIssues(def: RoomDef): { level: 'error' | 'warn'; text: string }[] {
+  const result: { level: 'error' | 'warn'; text: string }[] = [];
+  if (!def.decorations?.length) return result;
+  if (def.decorations.length > MAX_DECORATIONS) return [{ level: 'error', text: `decorations: не больше ${MAX_DECORATIONS} объектов` }];
+  const { map } = parseRoom(def);
+  const catalog = manualStamps(def.zone);
+  for (const [i, d] of def.decorations.entries()) {
+    const at = `decorations[${i}]`;
+    const st = Object.hasOwn(catalog, d.kind) ? catalog[d.kind]!.st : undefined;
+    if (!st || !Number.isInteger(d.x) || !Number.isInteger(d.y) || d.x < 0 || d.x >= map.w || d.y < 0 || d.y >= map.h || (d.far !== undefined && typeof d.far !== 'boolean')) {
+      result.push({ level: 'error', text: `${at}: неизвестный вид или неверные координаты/слой` });
+      continue;
+    }
+    const item = manualItem(d, st);
+    const left = Math.floor((item.x - st.hw) / TILE);
+    const right = Math.floor((item.x + st.hw - 1) / TILE);
+    const top = st.hang ? d.y + 1 : Math.floor((item.gy - st.h) / TILE);
+    const bottom = st.hang ? Math.ceil((item.gy + st.h) / TILE) - 1 : d.y - 1;
+    if (left < 0 || right >= map.w || top < 0 || bottom >= map.h) {
+      result.push({ level: 'error', text: `${at}: объект выходит за границу комнаты` });
+      continue;
+    }
+    const support = map.get(d.x, d.y);
+    if (support !== T.SOLID && support !== T.ICE && (st.hang || support !== T.ONEWAY)) result.push({ level: 'warn', text: `${at}: нет опоры для декорации` });
+    let blocked = false;
+    for (let y = top; y <= bottom; y++) for (let x = left; x <= right; x++) {
+      const t = map.get(x, y);
+      if (t === T.SOLID || t === T.ICE || t === T.BREAK || t === T.FAKE) blocked = true;
+    }
+    if (blocked) result.push({ level: 'warn', text: `${at}: декорация пересекает стену или скрытый проход` });
+  }
+  return result;
+}
+
+/** Ручной слой добавляется даже в авторские комнаты; коллизии и карта не меняются. */
+export function addManualScenery(plan: ScenePlan, decorations: readonly DecorationDef[] | undefined): ScenePlan {
+  if (!decorations?.length) return plan;
+  const catalog = manualStamps(plan.zid);
+  plan.manualKey = JSON.stringify(decorations);
+  for (const d of decorations.slice(0, MAX_DECORATIONS)) {
+    if (!Object.hasOwn(catalog, d.kind)) continue;
+    plan.items.push(manualItem(d, catalog[d.kind]!.st));
+  }
+  return plan;
+}
+
 /** Выбрать места и предметы среднего плана. */
-export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, avoid: SceneAvoid[]): ScenePlan {
-  const zs = zoneScenery(zid);
+export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, avoid: SceneAvoid[], density = 1): ScenePlan {
   const plan: ScenePlan = { zid, seed, items: [] };
+  if (density === 0) return plan;
+  const zs = zoneScenery(zid);
   const open = (tx: number, ty: number): boolean => {
     if (tx < 0 || ty < 0 || tx >= map.w || ty >= map.h) return false;
     const t = map.data[ty * map.w + tx]!;
@@ -1404,7 +1488,7 @@ export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | nu
       cand.push({ tx, ty, h: hash2(tx, ty, seed + 301) });
     }
   cand.sort((a, b) => a.h - b.h);
-  const want = Math.max(1, Math.round(cand.length / zs.every));
+  const want = Math.max(1, Math.round((cand.length / zs.every) * density));
   for (const cnd of cand) {
     if (plan.items.length >= want) break;
     const { tx, ty } = cnd;
@@ -1451,7 +1535,7 @@ export function planScenery(map: Tilemap, zid: ZoneId, backMask: Uint8Array | nu
       ceil.push({ tx, ty, h: hash2(tx, ty, seed + 321) });
     }
   ceil.sort((a, b) => a.h - b.h);
-  const wantC = Math.round(ceil.length / (zs.every * 2));
+  const wantC = Math.round((ceil.length / (zs.every * 2)) * density);
   let nC = 0;
   for (const cnd of ceil) {
     if (nC >= wantC) break;

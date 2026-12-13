@@ -15,6 +15,7 @@ import { FallingRock } from './items';
 import { markLabel, promptLabel } from '../../ui/labels';
 import { secretsFound } from '../completion';
 import { amuletOn } from '../amulets';
+import { FANN_DRAIN_LATCH } from '../../world/fann-drain';
 
 function addSolid(p: Play, x: number, y: number, w: number, h: number, oneWay: boolean): Solid {
   const s: Solid = { x, y, w, h, active: true, oneWay, dx: 0, dy: 0 };
@@ -334,7 +335,8 @@ export class Lever extends Entity {
     sound.sfx('lever');
     const line = this.flag === 'mill_clutch'
       ? p.save.flags.mill_brake ? 'Ремень натянулся. Колесо пошло.' : 'Ремень натянулся. Под колесом ещё держит стопор.'
-      : this.flag === 'mill_return' ? 'Засов мешочного спуска открыт.' : 'Где-то открылся проход.';
+      : this.flag === 'mill_return' ? 'Засов мешочного спуска открыт.'
+      : this.flag === FANN_DRAIN_LATCH ? 'Люк наверху и сухая дверь внизу открылись.' : 'Где-то открылся проход.';
     p.toastMsg(line, '#9ae8ff');
     p.autosave();
     return true;
@@ -408,6 +410,7 @@ export class Current extends Entity {
     public flow: number,
     readonly stopFlag: string | null = null,
     readonly reverseFlag: string | null = null,
+    readonly readable = false,
   ) {
     super();
     this.initialFlow = flow;
@@ -425,12 +428,28 @@ export class Current extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
-    if (this.flow === 0) return;
+    if (this.flow === 0 || this.readable) return;
     // сама вода — тайлы; здесь только бегущие по ней штрихи
     for (let i = 0; i < this.w; i += 6) {
       const o = Math.round(((this.t * this.flow * 2 + i) % this.w) + this.w) % this.w;
       ctx.fillStyle = rgba('#dffcff', 0.35 + 0.4 * (((i * 7) % 5) / 4));
       ctx.fillRect(x + o, y + 5 + ((i * 3) % 9), i % 12 === 0 ? 5 : 3, 1);
+    }
+  }
+
+  // В Подводном ходе важно видеть оба встречных течения сквозь толщу воды.
+  renderEmit(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if (!this.readable || this.flow === 0) return;
+    const dir = Math.sign(this.flow);
+    const span = this.w - 18;
+    if (span <= 0) return;
+    for (let i = 0; i < span; i += 24) {
+      const px = x + 9 + Math.round(((this.t * this.flow * 1.5 + i) % span + span) % span);
+      const py = y + 7 + (i % 7);
+      ctx.fillStyle = 'rgba(181,220,226,0.34)';
+      ctx.fillRect(px - (dir > 0 ? 8 : 0), py + 1, 8, 1);
+      ctx.fillStyle = 'rgba(213,239,242,0.64)';
+      ctx.fillRect(px - (dir > 0 ? 3 : 0), py, 4, 1);
     }
   }
 }
@@ -442,6 +461,7 @@ export class RockSpawner extends Entity {
     ty: number,
     tw: number,
     readonly every: number,
+    readonly stopFlag: string | null = null,
   ) {
     super();
     this.x = tx * TILE;
@@ -450,7 +470,7 @@ export class RockSpawner extends Entity {
     this.h = 8;
   }
   override update(p: Play): void {
-    if (this.t % this.every === 0) {
+    if ((!this.stopFlag || !p.save.flags[this.stopFlag]) && this.t % this.every === 0) {
       // целимся примерно в героя, если он под зоной
       const pl = p.player;
       let rx = this.x + p.rng.range(0, this.w - 10);

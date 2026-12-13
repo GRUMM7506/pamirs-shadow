@@ -237,7 +237,16 @@ export const LAKE: RoomDef[] = [
     ],
     ents: [
       { type: 'gate', x: 2, y: 1, h: 3, flag: 'all:boss:nahang', style: 'stone' },
-      { type: 'lakeEcho', x: 8, y: 5 },
+      // Нижний поток выносит обратно к отстойной нише. Под её пузырьками можно
+      // всплыть, затем плыть влево на глубине верхнего потока. Стыки и берег прежние.
+      { type: 'current', x: 8, y: 6, w: 15, h: 4, flow: -1.45, readable: true },
+      { type: 'current', x: 8, y: 10, w: 15, h: 3, flow: 3.2, readable: true },
+      { type: 'bubbles', x: 23, y: 11, w: 1 },
+      {
+        type: 'hint', x: 23, y: 8, w: 7, h: 7, need: 'swim', afterBoss: 'nahang',
+        text: 'У пузырьков — воздух. Чуть ниже поверхности вода несёт влево, к Ступеням.',
+      },
+      { type: 'lakeEcho', x: 3, y: 3 },
     ],
   },
   {

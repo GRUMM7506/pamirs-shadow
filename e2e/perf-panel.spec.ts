@@ -15,11 +15,10 @@ async function report(page: Page): Promise<PerformanceReport> {
   await panel(page).getByRole('button', { name: 'Скачать отчёт' }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toMatch(/^pamirs-shadow-performance-.*\.json$/);
-  const stream = await download.createReadStream();
-  if (!stream) throw new Error('Браузер не отдал отчёт');
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  const data = JSON.parse(Buffer.concat(chunks).toString('utf8')) as PerformanceReport;
+  // Игровые часы в этом сценарии остановлены. Проверяем данные по адресу самого
+  // скачивания, не завися от менеджера загрузок headless Chromium.
+  expect(download.url()).toMatch(/^blob:/);
+  const data = await page.evaluate(async (url) => (await fetch(url)).json(), download.url()) as PerformanceReport;
   expect(download.suggestedFilename()).toContain(`v${data.build.version}-`);
   expect(download.suggestedFilename()).toContain(`-${data.build.commit || 'unknown'}-`);
   return data;

@@ -1,3 +1,5 @@
+import { CAVE_BRACE, CAVE_BRACE_W } from './cave-brace';
+import { ASHT_WATER as AW } from './asht-water';
 import { THRESHOLD } from './panjakent-threshold';
 import { LAST_CALL } from './last-call';
 import { HISOR_LEDGER as HL } from './hisor-ledger';
@@ -198,6 +200,8 @@ export function templatesFor(ab: Set<Ability>, wind = 0): Record<StartKind, Temp
     }
     if (ab.has('dash') && d !== 0) {
       res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('dash') : 0), F, `gdash${name}`));
+      // Короткий прыжок под балкой: отпустить прыжок до рывка, не задевая потолок.
+      res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('jump') : f === 2 ? mask('dash') : 0), F, `tapdash${name}`));
       for (const at of [6, 14, 22]) res.ground.push(rec('ground', (f) => m | mask('jump') | (f === at ? mask('dash') : 0), F, `jdash${name}${at}`));
       res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('dash') : 0) | (f >= 4 ? mask('jump') : 0), F, `dashjump${name}`));
     }
@@ -327,6 +331,8 @@ function buildVRoom(def: RoomDef): VRoom {
         extraSupport.set(`${ROAD_CARRIAGE_FIRST + i},${e.y}`, '!flag:' + D.crossed);
         extraSupport.set(`${ROAD_CARRIAGE_LAST + i},${e.y}`, 'flag:' + D.crossed);
       }
+    if (e.type === 'caveBrace' && e.span === true)
+      for (let i = 0; i < CAVE_BRACE_W; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CAVE_BRACE);
     if (e.type === 'cliffStep')
       for (let i = 0; i < CLIFF_STEP_WIDTH; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CLIFF.braced);
     if (e.type === 'homeRaft')
@@ -519,6 +525,7 @@ export function validateWorld(
   vrooms.forEach((r, ri) => {
     for (const e of r.ents) {
       if (e.type === 'shrine') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability) });
+      if (e.type === 'caveBrace' && e.span !== true) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CAVE_BRACE });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
       if (e.type === 'pamirWatchRoute' && e.part === 'pin')
@@ -586,6 +593,9 @@ export function validateWorld(
         if (e.part === 'mirror') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.aligned, need: ['ab:light', 'flag:' + F.chalk, 'flag:' + F.rim] });
         if (e.part === 'rope') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rope, need: 'flag:' + F.aligned });
       }
+      if (e.type === 'npc' && e.id === 'umed') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.quest, need: 'ab:swim' });
+      if (e.type === 'ashtWater' && e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.pin, need: ['ab:swim', 'flag:' + AW.quest] });
+      if (e.type === 'ashtWater' && e.part === 'valve') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.flowing, need: 'flag:' + AW.pin });
       if (e.type === 'floodedHome') {
         if (e.part === 'gulchehra') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.quest, need: 'ab:swim' });
         if (e.part === 'kitchen') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.kitchen, need: 'flag:' + H.quest });

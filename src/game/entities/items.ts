@@ -793,6 +793,7 @@ export class Sign extends Entity {
     readonly wall: boolean,
     /** Указатель: стрелка над табличкой видна издалека. */
     readonly dir: 'down' | 'up' | 'left' | 'right' | null = null,
+    readonly isVisible: (p: Play) => boolean = () => true,
   ) {
     super();
     this.w = 14;
@@ -803,10 +804,11 @@ export class Sign extends Entity {
     this.boxW = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
   }
   override update(p: Play): void {
-    const near = Math.abs(p.player.cx - this.cx) < 30 && Math.abs(p.player.cy - this.cy) < 30;
+    const near = this.isVisible(p) && Math.abs(p.player.cx - this.cx) < 30 && Math.abs(p.player.cy - this.cy) < 30;
     this.show += ((near ? 1 : 0) - this.show) * 0.15;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (!this.isVisible(p)) return;
     if (this.wall) {
       // процарапанная надпись
       ctx.fillStyle = rgba('#f4ecd8', 0.35);

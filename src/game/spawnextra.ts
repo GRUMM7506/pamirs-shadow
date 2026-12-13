@@ -1,3 +1,7 @@
+import { SogdEvacuation } from './entities/sogd-evacuation';
+import { CityName } from './entities/city-name';
+import { CaveBrace } from './entities/cave-brace';
+import { AshtWater } from './entities/asht-water';
 import { PanjakentThreshold } from './entities/panjakent-threshold';
 import { LastCall } from './entities/last-call';
 import { HisorAfterwatch } from './entities/hisor-afterwatch';
@@ -65,6 +69,10 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
     case 'qitem':
       return p.save.flags['qi:' + String(def.id)] ? null : new QuestItem(def.x, def.y, String(def.id));
+    case 'caveBrace':
+      return new CaveBrace(p, def.x, def.y, def.span === true);
+    case 'ashtWater':
+      return def.part === 'pin' || def.part === 'valve' || def.part === 'trough' ? new AshtWater(def.x, def.y, def.part, p) : null;
     case 'addressPlate':
       return new AddressPlate(def.x, def.y, typeof def.number === 'number' ? def.number : null);
     case 'floodRecord':
@@ -75,6 +83,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'millCargo': return new MillCargo(def.x, def.y, def.display === true);
     case 'millDrive': return new MillDrive(def.x, def.y);
     case 'millScenery': return null; // Legacy packs: the mill architecture is now baked with the room.
+    case 'cityName':
+      return def.part === 'square' || def.part === 'press' || def.part === 'wall' ? new CityName(def.x, def.y, def.part) : null;
     case 'roadToVarzob':
       return def.part === 'nasiba' || def.part === 'reset' || def.part === 'flag' || def.part === 'post'
         ? new RoadToVarzob(def.x, def.y, def.part) : null;
@@ -95,6 +105,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'threshold': return new PanjakentThreshold(def.x, def.y, def.weight === true);
     case 'sogdRail': return new SogdRail(def.x, def.y);
     case 'sogdDaylight': return new SogdDaylight(def.x, def.y);
+    case 'sogdEvacuation':
+      return def.part === 'inside' || def.part === 'outside' ? new SogdEvacuation(def.x, def.y, def.part === 'inside') : null;
     case 'sogdMemory':
       if (def.panel === 'edict' || def.panel === 'cloth' || def.panel === 'names' || def.panel === 'witnessGate') return new SogdMemory(p, def.x, def.y, def.panel);
       return null;

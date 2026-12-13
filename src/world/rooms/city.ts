@@ -1,3 +1,4 @@
+import { CITY_NAME } from '../city-name';
 import { LAST_CALL as C } from '../last-call';
 import type { RoomDef } from '../room';
 import { RATING as Q } from '../rafik-rating';
@@ -36,7 +37,8 @@ export const CITY: RoomDef[] = [
       { type: 'neon', x: 46, y: 11, w: 3, word: 'ЧОЙ', color: '#ff3d8b', period: 200 },
       { type: 'hint', x: 4, y: 10, w: 4, h: 3, text: '{left} {right} — идти, {jump} — прыжок' },
       { type: 'hint', x: 24, y: 7, w: 3, h: 4, text: '{attack} — удар. В прыжке {down} + {attack} — удар вниз, от врага отскочишь' },
-      { type: 'sign', x: 10, y: 12, text: 'Чайхана «Крыша». Самовар не остывает.' },
+      { type: 'sign', x: 10, y: 12, unlessBoss: 'leopard', text: 'Чайхана «Крыша». Самовар не остывает.' },
+      { type: 'sign', x: 12, y: 12, dir: 'down', afterBoss: 'leopard', text: 'Вниз в Переулок, там налево к Хисору. Если не успеешь вернуться, чай подогреем.' },
     ],
   },
   {
@@ -52,14 +54,14 @@ export const CITY: RoomDef[] = [
       '#############....#############',
       '#............====............#',
       '#............................#',
-      '#.........=====..............#',
+      '#######################......#',
       '#............................#',
       '#......$.....................#',
-      '#.....##########.......=====.#',
+      '###########....=============.#',
       '#............................#',
       '#............................#',
       '#.....................=====..#',
-      '#.........d..................#',
+      '#............................#',
       '..............................',
       '.........................====.',
       '..............................',
@@ -68,6 +70,11 @@ export const CITY: RoomDef[] = [
       '##############################',
     ],
     ents: [
+      { type: 'enemy', x: 10, y: 10, kind: 'drone', unlessBoss: 'serpent' },
+      { type: 'cityName', x: 5, y: 5, part: 'press' },
+      { type: 'cityName', x: 25, y: 5, part: 'wall' },
+      { type: 'hint', x: 15, y: 4, w: 6, h: 2, afterBoss: 'serpent', unlessFlag: CITY_NAME,
+        text: 'Закрепи имя на ленте. К станку слева: с края {jump}, затем {dash} влево. Промах не страшен.' },
       { type: 'flagspot', x: 25, y: 5, id: 'antenna' },
       { type: 'sign', x: 20, y: 14, text: 'Телебашня. Сверху остановка на Варзоб; после Змея спроси Насибу.' },
     ],
@@ -369,6 +376,9 @@ export const CITY: RoomDef[] = [
       { type: 'boss', x: 30, y: 14, boss: 'serpent' },
       { type: 'gate', x: 59, y: 11, h: 4, flag: 'boss:serpent' },
       { type: 'gate', x: 1, y: 11, h: 4, flag: 'c_depot_gate' },
+      { type: 'cityName', x: 7, y: 13, part: 'square' },
+      { type: 'cityName', x: 54, y: 13, part: 'square' },
+      { type: 'hint', x: 49, y: 3, w: 10, h: 12, afterBoss: 'serpent', text: 'Вывеска гаснет. На стекле проступает имя: Манижа.' },
       { type: 'hint', x: 2, y: 3, w: 9, h: 12, afterBoss: 'serpent', text: 'Вывеска гаснет. На стекле проступает имя: Манижа.' },
       { type: 'lever', x: 4, y: 14, flag: 'c_depot_gate' },
     ],

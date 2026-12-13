@@ -191,12 +191,23 @@ describe('Мир', () => {
     s.abilities.push('dash', 'pogo');
     s.flags['boss:serpent'] = 1;
     expect(whereNext(s)).toMatchObject({ room: 'v_gorge', text: expect.stringContaining('заслонке') });
+    s.abilities.push('wall'); // NG+: дар не открывает решётку
+    expect(whereNext(s).room).toBe('v_gorge');
+    s.abilities.pop();
     s.flags.v_river_sluice = 1;
     expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('скобе') });
     s.flags.v_cliff_braced = 1;
     expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('поднимайся') });
-    delete s.flags.v_cliff_braced;
     s.flags.v_river_crossing = 1;
+    expect(whereNext(s)).toMatchObject({ room: 'v_bridge', text: expect.stringContaining('Карниз') });
+    delete s.flags.v_cliff_braced;
+    delete s.flags.v_river_sluice;
+    expect(whereNext(s).room).toBe('v_bridge');
+    s.flags['boss:dev'] = 1;
+    expect(whereNext(s).room).toBe('v_wall');
+    delete s.flags['boss:dev'];
+    delete s.flags.v_river_crossing;
+    s.bosses.push('dev');
     expect(whereNext(s).room).toBe('v_wall');
   });
   it('мельничный стопор находится после освоения отскока', () => {

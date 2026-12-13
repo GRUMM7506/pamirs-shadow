@@ -544,13 +544,13 @@ function band(c: Ctx, img: HTMLCanvasElement, ox: number, y: number, skew: numbe
  * плане: смещаются быстрее камеры и по X, и по Y. Свисающие — от потолка, видны у верха комнаты.
  * hx, hy — герой на экране: вокруг него силуэты становятся полупрозрачными.
  */
-export function drawForeground(c: Ctx, a: Atmos, worldX: number, camY: number, floorY: number, hasCeil: boolean, time = 0, hx = -999, hy = -999, anchorBottom = false): void {
+export function drawForeground(c: Ctx, a: Atmos, worldX: number, camY: number, floorY: number, hasCeil: boolean, time = 0, hx = -999, hy = -999, anchorBottom = false, bottomOffset = 0): void {
   if (!graphics().foreground) return;
   c.imageSmoothingEnabled = true;
   if (floorY > 0) {
     const sf = floorY - camY;
     const base = sf + (sf - FRAME.oy - UI_H * 0.8) * (FG_PAR - 1) - FH + 22;
-    const yb = anchorBottom ? fannForegroundTop(base, FH, VIEW_H) : base;
+    const yb = (anchorBottom ? fannForegroundTop(base, FH, VIEW_H) : base) + bottomOffset;
     if (yb < VIEW_H && yb + FH > 0) {
       // растения качаются: сдвиг верха при неподвижном основании
       const k = a.sway > 0 ? Math.sin(time * 0.021) * 0.035 * a.sway + Math.sin(time * 0.047 + 1) * 0.015 * a.sway : 0;

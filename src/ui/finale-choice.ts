@@ -1,7 +1,7 @@
 import { UI_W as VIEW_W } from '../config';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
-import { canChoosePriceEnding, PRICE_ENDINGS, PRICE_FINALE, priceEndingReadiness } from '../game/price-ending';
+import { canChoosePriceEnding, PRICE_ENDINGS, PRICE_FINALE, PRICE_REVEAL, priceEndingReadiness } from '../game/price-ending';
 import { drawText, wrapText } from '../gfx/font';
 import { navigate } from './frame';
 import { drawHints, drawPanel, drawScrim, K, menuItem } from './kit';
@@ -63,6 +63,9 @@ export class FinaleChoice implements Modal {
     const ready = priceEndingReadiness(p.save);
     drawPanel(ctx, 24, 20, VIEW_W - 48, 220, { title: this.confirming ? option.action + '?' : 'У главной печати' });
     if (!this.confirming) {
+      PRICE_REVEAL.forEach((line, i) => drawText(ctx, line, 47, 34 + 12 * i, {
+        color: i === 0 ? '#c6b3c9' : '#efe0cf',
+      }));
       PRICE_ENDINGS.forEach((key, i) =>
         menuItem(ctx, PRICE_FINALE[key].action, 47, 61 + i * 23, i === this.selected, { barW: VIEW_W - 94, disabled: !canChoosePriceEnding(p.save, key) }),
       );

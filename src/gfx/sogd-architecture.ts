@@ -3,7 +3,7 @@ import { hash2 } from '../engine/rng';
 /** Background masonry supports the actual treads and ties them to the old gate chamber. */
 const INTERIORS = new Set([
   'r_sogd_rail', 'r_measure_workshop', 'r_measure_pivot', 'r_sogd_edict',
-  'r_sogd_cloth', 'r_sogd_cistern', 'r_sogd_names', 'r_threshold_yard',
+  'r_sogd_cloth', 'r_sogd_gate_top', 'r_sogd_gate_inside', 'r_sogd_cistern', 'r_sogd_names', 'r_threshold_yard',
 ]);
 
 export function sogdArchitecture(id: string): ((ctx: CanvasRenderingContext2D) => void) | undefined {
@@ -136,6 +136,32 @@ function drawInterior(c: CanvasRenderingContext2D, id: string): void {
       px('#997169', x - 2, 218, 22, 3);
       px('#513748', x + 2, 219, 13, 2);
       px('#8a605f', x + 5, 224, 2, 10);
+    }
+  } else if (id === 'r_sogd_gate_top') {
+    arch(359, 136, 74, 239);
+    arch(226, 162, 39, 238);
+    arch(75, 165, 39, 233);
+    // Buttresses stay in the background; the broken masonry funnels toward the service shaft.
+    for (const [x, w, y] of [[32, 28, 127], [185, 24, 115], [421, 22, 143]]) {
+      stoneFoot(x, y, w, 239 - y);
+      px('#947160', x - 3, y - 2, w + 6, 2);
+    }
+    for (let x = 131; x < 189; x += 9) {
+      px('#77594f', x, 233, 6, 2);
+      px('#a27d67', x + 2, 232, 3, 1);
+    }
+  } else if (id === 'r_sogd_gate_inside') {
+    arch(359, 131, 77, 239);
+    arch(218, 128, 63, 239);
+    // Real landing supports etched into the water channel, not floating decoys.
+    stoneFoot(119, 22, 13, 206);
+    for (const [x,y,w] of [[129, 18, 62], [130, 66, 61], [130, 114, 61], [130, 162, 61], [130, 210, 61]]) {
+      stoneFoot(x, y + 1, w, 5);
+      for (let k = 0; k < 13; k++) px('#72564d', x + 4 + Math.floor(k / 2), y + 5 + k, 4, 1);
+    }
+    for (const x of [213, 235, 266]) {
+      stoneFoot(x, 229, 11, 8);
+      px('#725d61', x + 1, 227, 7, 2);
     }
   } else if (id === 'r_sogd_cistern') {
     arch(245, 16, 84, 224);

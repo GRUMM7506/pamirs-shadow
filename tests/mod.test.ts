@@ -5,6 +5,7 @@ import { ENEMY_TYPES } from '../src/game/entities/enemies';
 import { NPCS } from '../src/game/lore';
 import { BOSS_HP, ENEMY_TUNE, tuneEnemy } from '../src/game/tune';
 import { LOOKS } from '../src/gfx/looks';
+import { addManualScenery, decorationCatalog, decorationIssues, planScenery } from '../src/gfx/scenery';
 import { DRAFT_KEY } from '../src/mod/keys';
 import { activeStories, loadPack, storyIssues } from '../src/mod/load';
 import { applyPack, checkPack, emptyPack, packSize, readPack, readRoom, type GamePack } from '../src/mod/pack';
@@ -34,7 +35,7 @@ describe('комната в редакторе: сетка и список су�
       const d = toDef(toModel(r));
       expect(d.rows.length).toBe(r.h * 17);
       expect(d.rows.every((row) => row.length === r.w * 30)).toBe(true);
-      for (const k of ['id', 'zone', 'x', 'y', 'w', 'h', 'name', 'dark', 'music', 'boss', 'indoor', 'wind', 'note', 'secret'] as const) expect(d[k], `${r.id}.${k}`).toEqual(r[k]);
+      for (const k of ['id', 'zone', 'x', 'y', 'w', 'h', 'name', 'dark', 'music', 'boss', 'indoor', 'wind', 'note', 'secret', 'scenerySeed', 'sceneryDensity', 'foreground', 'foregroundOffset'] as const) expect(d[k], `${r.id}.${k}`).toEqual(r[k]);
       // вторая нормализация ничего не меняет: по этому редактор узнаёт «комната как встроенная»
       expect(canon(d)).toBe(canon(r));
     }
@@ -44,6 +45,59 @@ describe('комната в редакторе: сетка и список су�
 describe('набор: комнаты', () => {
   const room = (): RoomDef => toDef(toModel(blankRoom('x_test', 'city', 200, 200, 1, 1)));
 
+  it('визуальные параметры комнаты переживают JSON и редактор, включая нули и false', () => {
+    const p = emptyPack();
+    const r = { ...room(), scenerySeed: 0, sceneryDensity: 0, foreground: false, foregroundOffset: -12 };
+    p.rooms.x_test = toDef(toModel(readRoom(JSON.parse(JSON.stringify(r)))!));
+    expect(p.rooms.x_test).toEqual(r);
+    expect(errors(p)).toEqual([]);
+    p.rooms.x_test = { ...r, scenerySeed: -1, sceneryDensity: 3, foregroundOffset: 65 };
+    expect(errors(p).join(' ')).toMatch(/scenerySeed.*sceneryDensity.*foregroundOffset/);
+  });
+  it('визуальная правка Под западными воротами сохраняет кладку и сцену свидетельства', () => {
+    const room = getRoom('r_sogd_gate_inside')!;
+    const draft = toModel(room);
+    draft.def = { ...draft.def, scenerySeed: 103, sceneryDensity: 0.5 };
+    const pack = emptyPack();
+    pack.rooms[room.id] = toDef(draft);
+    const decoded = readPack(clone(pack))!;
+    const edited = decoded.rooms[room.id]!;
+    expect(errors(decoded)).toEqual([]);
+    expect(edited.scenerySeed).toBe(103);
+    expect(edited.sceneryDensity).toBe(0.5);
+    const before = parseRoom(room);
+    const after = parseRoom(edited);
+    expect(after.map.data).toEqual(before.map.data);
+    expect(after.back).toEqual(before.back);
+    expect(after.ents).toEqual(before.ents);
+    expect(after.ents.some((e) => e.type === 'sogdEvacuation')).toBe(true);
+  });
+  it('средний план воспроизводим, обычная плотность не меняется, нулевая отключает предметы', () => {
+    const r = parseRoom(room());
+    const a = planScenery(r.map, 'city', r.back, 42, []);
+    const b = planScenery(r.map, 'city', r.back, 42, [], 1);
+    const c = planScenery(r.map, 'city', r.back, 42, [], 0);
+    expect(a.items.length).toBeGreaterThan(0);
+    expect(b.items).toEqual(a.items);
+    expect(c.items).toEqual([]);
+  });
+  it('ручной декор сохраняется, не меняет тайлы, поддерживает каталог и проверку опоры', () => {
+    const r = { ...room(), sceneryDensity: 0, decorations: [{ kind: 'rock', x: 5, y: 15 }, { kind: 'chain_lamp', x: 10, y: 0, far: true }] };
+    const decoded = toDef(toModel(readRoom(JSON.parse(JSON.stringify(r)))!));
+    expect(decoded.decorations).toEqual(r.decorations);
+    expect(decorationIssues(decoded)).toEqual([]);
+    const a = parseRoom(room());
+    const b = parseRoom(decoded);
+    expect([...a.map.data]).toEqual([...b.map.data]);
+    const scene = addManualScenery(planScenery(b.map, 'city', b.back, 42, [], 0), decoded.decorations);
+    expect(scene.items).toHaveLength(2);
+    expect(scene.items[1]?.st.hang).toBe(true);
+    expect(decorationCatalog('city').some((d) => d.kind === 'chain_lamp')).toBe(true);
+    expect(decorationIssues({ ...r, decorations: [{ kind: 'rock', x: 5, y: 8 }] })).toContainEqual(expect.objectContaining({ level: 'warn' }));
+    const p = emptyPack();
+    p.rooms.x_test = { ...r, decorations: [{ kind: 'no_such', x: 5, y: 15 }] };
+    expect(errors(p).join(' ')).toContain('decorations[0]');
+  });
   it('новая комната в свободной клетке принимается', () => {
     const p = emptyPack();
     p.rooms.x_test = room();

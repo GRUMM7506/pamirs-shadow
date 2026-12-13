@@ -2,7 +2,7 @@
 import { addTap, beginTapFrame } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
 import { applyUpdate, BUILD, checkUpdate, justUpdated, playedBefore, updateReady, updateSupported } from './update';
-import { NEWS, takeUnseenNews, type News } from './news';
+import { takeUnseenNews, visibleNews, type News } from './news';
 import { FRAME, UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { fillFrame, fillRow } from './viewframe';
 import { makeCanvas } from '../gfx/canvas';
@@ -15,6 +15,7 @@ import { Play } from '../game/play';
 import { deleteSlot, exportSave, loadSlot, newSave, ngPlusSave, pickSaveFile, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData } from '../game/save';
 import { readSaveFile } from '../game/transfer';
 import { completion, formatTime } from '../game/completion';
+import { skinOwned } from '../game/skins';
 import { DIFFICULTIES, hardcoreUnlocked, RULES, type Difficulty } from '../game/difficulty';
 import { getRoom } from '../world/world';
 import { ZONE_ORDER, ZONES } from '../world/zones';
@@ -125,7 +126,7 @@ export class Title implements Scene {
     }
     const upd = justUpdated();
     if (upd) this.say(upd, 300);
-    this.news = takeUnseenNews(playedBefore);
+    this.news = takeUnseenNews(playedBefore, __VERSION__, visibleNews(skinOwned('star')));
     this.newsAuto = this.news.length > 0;
   }
   /** Что показывает страница «Что нового»: после обновления — непрочитанное, из меню — последние версии. */
@@ -370,7 +371,7 @@ export class Title implements Scene {
         this.page = 'transfer';
         break;
       case 'Что нового':
-        this.news = NEWS.slice(0, 2);
+        this.news = visibleNews(skinOwned('star')).slice(0, 2);
         this.page = 'news';
         break;
       case 'Титры':

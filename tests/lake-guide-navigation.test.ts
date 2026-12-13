@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { wrapText } from '../src/gfx/font';
 import { newSave } from '../src/game/save';
 import { whereNext } from '../src/ui/wherenext';
 import { LAKE_GUIDE as GUIDE } from '../src/world/lake-guide';
@@ -30,4 +31,18 @@ describe('Маршрут проводника Искандеркуля на ка
     else s.bosses.push('nahang');
     expect(whereNext(s)).toMatchObject({ zone: 'ruins', room: 'r_shrine' });
   });
+});
+
+it('после Наҳанга ведёт к верхнему потоку, а со Ступеней к смотрителю', () => {
+  const s = lakeSave();
+  s.bosses.push('nahang');
+  const outlet = whereNext(s);
+  expect(outlet).toMatchObject({ zone: 'lake', room: 'l_tunnel', text: expect.stringContaining('Верхний поток') });
+  expect(wrapText(outlet.text, 180)).toHaveLength(2);
+  for (const room of ['r_stair', 'r_watch', 'r_threshold_yard']) {
+    s.visited = [room];
+    const ruins = whereNext(s);
+    expect(ruins).toMatchObject({ zone: 'ruins', room: 'r_threshold_yard' });
+    expect(wrapText(ruins.text, 180)).toHaveLength(2);
+  }
 });

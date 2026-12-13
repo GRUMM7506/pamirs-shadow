@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { wrapText } from '../src/gfx/font';
-import { cmpVersion, NEWS, newsSince } from '../src/ui/news';
+import { cmpVersion, NEWS, newsSince, visibleNews } from '../src/ui/news';
 
 describe('что нового', () => {
   it('версии сравниваются по числам, а не по буквам', () => {
@@ -20,8 +20,18 @@ describe('что нового', () => {
     expect(newsSince(NEWS[1]!.v).map((n) => n.v)).toEqual([NEWS[0]!.v]);
     expect(newsSince('0.0.0').length).toBe(NEWS.length);
   });
+  it('детали скрытого облика видны только владельцу, порядок и версии те же', () => {
+    const publicView = visibleNews(false);
+    const ownerView = visibleNews(true);
+    expect(ownerView.map((n) => n.v)).toEqual(publicView.map((n) => n.v));
+    expect(JSON.stringify(publicView)).not.toMatch(/зв[её]здн|мыльный пузырь|ореолом из зв[её]зд/i);
+    for (const v of ['3.13.4', '3.13.3', '3.11.0']) {
+      expect(JSON.stringify(ownerView.find((n) => n.v === v))).toMatch(/зв[её]здн/i);
+    }
+    expect(newsSince('3.13.2', ownerView).map((n) => n.v)).toEqual(newsSince('3.13.2', publicView).map((n) => n.v));
+  });
   it('строки короткие: не больше двух рядов в окне, заголовок — в один', () => {
-    for (const n of NEWS) {
+    for (const n of [...visibleNews(false), ...visibleNews(true)]) {
       expect(wrapText(`${n.v} — ${n.title}`, 336).length, n.title).toBe(1);
       expect(n.lines.length).toBeLessThanOrEqual(4);
       for (const l of n.lines) expect(wrapText(l, 324).length, l).toBeLessThanOrEqual(2);

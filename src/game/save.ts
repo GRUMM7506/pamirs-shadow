@@ -3,6 +3,7 @@ import type { Ability } from './player';
 
 export const SAVE_VERSION = 3;
 export const SLOTS = 3;
+export const HISOR_GUARDIANS = ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard'] as const;
 
 /** Ключи того, что живёт в localStorage помимо слотов: общее для устройства. */
 export const STORE = {
@@ -135,6 +136,13 @@ export function migrate(raw: unknown): SaveData {
   if (!['easy', 'normal', 'hard', 'hardcore'].includes(out.difficulty as string)) out.difficulty = 'normal';
   out = { ...out };
   return out as unknown as SaveData;
+}
+
+/** Старый слот мог записать победу только в списке. До входа в мир восстановим её
+ * для шести печатей Хисора. Финал и необязательные бои этим не пересчитываются. */
+export function restoreGuardianFlags(s: Pick<SaveData, 'flags' | 'bosses'>): void {
+  for (const id of HISOR_GUARDIANS)
+    if (s.bosses.includes(id) && !s.flags['boss:' + id]) s.flags['boss:' + id] = 1;
 }
 
 export function serialize(s: SaveData): string {

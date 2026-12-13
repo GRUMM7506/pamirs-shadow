@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FRESCO_IDS, NPCS, SONG } from '../src/game/lore';
-import { canChoosePriceEnding, isBrightEnding, isPriceEnding, priceEndingPending, priceEndingReadiness } from '../src/game/price-ending';
+import { textWidth } from '../src/gfx/font';
+import { PRICE_REVEAL, canChoosePriceEnding, isBrightEnding, isPriceEnding, priceEndingPending, priceEndingReadiness } from '../src/game/price-ending';
 import { deserialize, newSave, serialize } from '../src/game/save';
 import { test as holds } from '../src/story/cond';
 
@@ -15,6 +16,20 @@ describe('Развязки «Цены света»', () => {
     expect(canChoosePriceEnding(s, 'defer')).toBe(true);
     s.ending = 'duty';
     expect(canChoosePriceEnding(s, 'defer')).toBe(false);
+  });
+
+  it('пояснение помещается над кнопками, не заменяя ранние разговоры и подарки', () => {
+    for (const line of PRICE_REVEAL) expect(textWidth(line)).toBeLessThanOrEqual(384);
+    const spring = NPCS.chashma!.talks.find((t) => t.id === 'c2')!;
+    const confession = NPCS.bobo!.talks.find((t) => t.id === 'b_past')!;
+    const atGate = NPCS.bobo!.talks.find((t) => t.id === 'b_gate')!;
+    const save = newSave();
+    save.flags['talk:c1'] = 1;
+    expect(holds(spring.when, save)).toBe(true);
+    expect(spring.gift?.song).toBe('water');
+    save.flags['song:water'] = 1;
+    expect(holds(confession.when, save)).toBe(true);
+    expect(atGate.gift?.song).toBe('last');
   });
 
   it('Рассвет требует настоящих семи строк и любого полного набора свидетельств', () => {
