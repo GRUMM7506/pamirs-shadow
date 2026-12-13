@@ -7,6 +7,7 @@ import { PAMIR_RETURN as R } from '../src/world/pamir-return';
 const fan = (): SaveData => {
   const s = newSave();
   s.abilities = ['dash', 'pogo', 'wall', 'swim', 'light', 'double'];
+  s.visited.push('k_entry');
   for (const boss of ['serpent', 'dev', 'nahang', 'bronze']) s.flags['boss:' + boss] = 1;
   return s;
 };
@@ -27,6 +28,32 @@ function shows(s: SaveData, room: string, localText?: string): void {
 }
 
 describe('журнал и карта ведут к текущему действию', () => {
+  it('после Бронзового стража показывает местное действие до выхода в Фаны', () => {
+    const s = fan();
+    s.visited = ['r_boss', 'r_deep'];
+    s.abilities = s.abilities.filter((a) => a !== 'double');
+    shows(s, 'r_sogd_edict', 'приказ');
+    s.flags['sogd_edict:open'] = 1;
+    shows(s, 'r_sogd_cloth', 'полотну');
+    s.flags['sogd_cloth:open'] = 1;
+    shows(s, 'r_sogd_gate_top', 'Западные ворота');
+    s.visited.push('r_sogd_gate_inside');
+    shows(s, 'r_sogd_names', 'обе записи');
+    s.flags['sogd_public:open'] = 1;
+    shows(s, 'k_shrine');
+  });
+
+  it('не отправляет старый слот обратно из Фан и не обходит Панджакент с даром в Новой игре+', () => {
+    const s = fan();
+    s.abilities = s.abilities.filter((a) => a !== 'double');
+    shows(s, 'k_shrine');
+    s.visited = [];
+    s.abilities.push('double');
+    shows(s, 'r_sogd_edict');
+    s.bosses.push('dark');
+    shows(s, 'p_watch_gully');
+  });
+
   it('в Фанах сначала Камера отзвука, затем Страж', () => {
     const s = fan();
     shows(s, 'k_fann_echo', 'Камера отзвука');

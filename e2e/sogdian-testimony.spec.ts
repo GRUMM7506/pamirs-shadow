@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import type { Game } from '../src/game/game';
 import { BIT } from '../src/engine/input';
-import { auditTouches, FannTouch, type FannWindow } from './fann-input';
+import { auditTouches, FannTouch, liveFrames, type FannWindow } from './fann-input';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
 
@@ -206,9 +206,8 @@ test('Тач: через ход водоносов снаружи внутрь �
     expect(start.grounded).toBe(true);
     expect(start.feet).toBeLessThanOrEqual(64);
     const touch = new FannTouch(page, await context.newCDPSession(page));
-    await touch.stick(18, 24);
-    await touch.mask(BIT.right | BIT.down);
-    await touch.button('jump');
+    await touch.stick(0, 24);
+    await touch.mask(BIT.down);
     await expect.poll(async () => (await state()).feet, { intervals: [20, 30, 45] }).toBeGreaterThan(100);
     await touch.release();
     await touch.stick(24, 0);
@@ -219,7 +218,32 @@ test('Тач: через ход водоносов снаружи внутрь �
     await page.screenshot({ path: info.outputPath('inside-touch.png') });
     const audit = await page.evaluate(() => (window as unknown as FannWindow).__fannTouchAudit);
     expect(audit).toMatchObject({ synthetic: 0, keyboard: 0 });
-    expect(audit.maxActive).toBeGreaterThanOrEqual(2);
+    expect(audit.maxActive).toBe(1);
+  } finally {
+    await context.close();
+  }
+});
+
+
+test('Двор водоносов: старый верхний люк проходим одним пальцем', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true,
+    hasTouch: true, deviceScaleFactor: 1, serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    await auditTouches(page);
+    await page.goto(new URL('/?room=r_sogd_cistern&tx=14&ty=0&ab=light&hd=1', baseURL).href);
+    await page.waitForFunction(() => !!(window as unknown as FannWindow).__dev?.play()?.player.onGround);
+    await liveFrames(page, 165);
+    const touch = new FannTouch(page, await context.newCDPSession(page));
+    await touch.stick(0, 24);
+    await touch.mask(BIT.down);
+    await page.waitForFunction(() => {
+      const p = (window as unknown as FannWindow).__dev.play()!;
+      return p.def.id === 'r_sogd_cistern' && p.player.bottom > 16;
+    });
+    await touch.release();
+    const audit = await page.evaluate(() => (window as unknown as FannWindow).__fannTouchAudit);
+    expect(audit).toMatchObject({ synthetic: 0, keyboard: 0, maxActive: 1 });
   } finally {
     await context.close();
   }

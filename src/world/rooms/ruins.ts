@@ -700,7 +700,7 @@ export const RUINS: RoomDef[] = [
       '##############################',
     ],
     ents: [
-      { type: 'hint', x: 8, y: 0, w: 6, h: 3, text: 'Под настилом ход. Спустись: {down} + {jump}.' },
+      { type: 'hint', x: 8, y: 0, w: 6, h: 3, text: 'На настиле подержи {down}, чтобы спуститься.' },
       { type: 'sogdEvacuation', x: 22, y: 14, part: 'inside' },
       { type: 'sign', x: 26, y: 14, dir: 'right', text: 'Двор водоносов. За ним Зал имён.' },
     ],
@@ -735,7 +735,7 @@ export const RUINS: RoomDef[] = [
       '##############################',
     ],
     ents: [
-      { type: 'hint', x: 10, y: 0, w: 8, h: 3, text: 'Спустись сквозь настил: {down} + {jump}.' },
+      { type: 'hint', x: 10, y: 0, w: 8, h: 3, text: 'На настиле подержи {down}, чтобы спуститься.' },
       { type: 'sign', x: 22, y: 14, dir: 'right', text: 'Зал имён' },
       { type: 'heart', x: 24, y: 11 },
     ],

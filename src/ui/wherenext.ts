@@ -1,3 +1,4 @@
+import { SOGD_EVACUATION_LEGACY, SOGD_PUBLIC } from '../world/sogd-evacuation';
 import { THRESHOLD, THRESHOLD_LEGACY } from '../world/panjakent-threshold';
 import { afterwatchGoal } from '../game/afterwatch';
 import { HISOR_LEDGER as HL, HISOR_LEDGER_LEGACY } from '../world/hisor-ledger';
@@ -75,6 +76,18 @@ export function whereNext(s: SaveData): NextGoal {
       }
       if (st.ability === 'light' && !s.abilities.includes('light') && !s.flags[THRESHOLD.witnessed] && !THRESHOLD_LEGACY.some((id) => s.visited.includes(id)))
         return { zone: 'ruins', room: 'r_threshold_yard', text: 'На Ступенях Панджакента иди влево мимо Дозорной башни: смотритель ждёт во Дворе порога.' };
+      // Бронзовый страж ещё не открывает восточный выход из Зала имён.
+      if (st.ability === 'double' && !s.flags[SOGD_PUBLIC]
+          && !(s.flags['boss:dark'] || s.bosses.includes('dark'))
+          && !SOGD_EVACUATION_LEGACY.some((id) => s.visited.includes(id))) {
+        if (!s.flags['sogd_edict:open'])
+          return { zone: 'ruins', room: 'r_sogd_edict', text: 'С Провала налево. Посвети на приказ в Палате печатей.' };
+        if (!s.flags['sogd_cloth:open'])
+          return { zone: 'ruins', room: 'r_sogd_cloth', text: 'В Красильных сводах поднимись к полотну и посвети на него.' };
+        if (!s.visited.some((id) => id === 'r_sogd_gate_inside' || id === 'r_sogd_cistern' || id === 'r_sogd_names'))
+          return { zone: 'ruins', room: 'r_sogd_gate_top', text: 'Из Красильных сводов налево, под Западные ворота.' };
+        return { zone: 'ruins', room: 'r_sogd_names', text: 'В Зале имён посвети на обе записи у дальней решётки.' };
+      }
       if (s.abilities.includes(st.ability)) continue;
       return { zone: st.zone, room: st.room, text: 'Здесь ждёт святилище и новый дар. На карте цель мерцает золотом.' };
     }
