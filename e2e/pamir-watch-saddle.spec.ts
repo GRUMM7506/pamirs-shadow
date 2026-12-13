@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { BIT } from '../src/engine/input';
-import { auditTouches, FannTouch, liveFrames, type FannWindow } from './fann-input';
+import { auditTouches, FannTouch, type FannWindow } from './fann-input';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
 import type { Enemy } from '../src/game/entities/enemies';
