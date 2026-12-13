@@ -154,3 +154,23 @@ test('Тач: спуск в ручей и подводный ход одним �
     await context.close();
   }
 });
+
+test('с прежней точки у правого берега можно выплыть к воздушному карману', async ({ page }) => {
+  await page.goto('/?room=k_fann_air&tx=26&ty=13&ab=swim&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as W).__dev?.play());
+  const returned = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as W;
+    loop.stop();
+    const p = d.play()!;
+    const { player: h, hp } = p;
+    // Держимся ниже уступа, пока не окажемся под открытой левой стороной.
+    for (let n = 0; n < 300 && h.cx > 140; n++) {
+      d.drive([['left' + (h.cy < 214 ? '+down' : h.cy > 222 ? '+up' : ''), 1]]);
+    }
+    const reached = h.cx <= 140;
+    const before = h.air;
+    d.drive([['up', 54]]);
+    return { reached, airRestored: h.air > before, intact: p.hp === hp, room: p.def.id };
+  });
+  expect(returned).toEqual({ reached: true, airRestored: true, intact: true, room: 'k_fann_air' });
+});
