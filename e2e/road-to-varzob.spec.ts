@@ -178,12 +178,25 @@ test('Тач: с верхнего настила на каретку, затем
     // Checkpoint: Nasiba has already asked for the signal.
     await page.evaluate(() => { (window as unknown as FannWindow).__dev.play()!.save.flags.v_road_brief = 1; });
     expect(await state()).toMatchObject({ feet: 176, crossed: 0, raised: 0 });
-    const touch = new FannTouch(page, await context.newCDPSession(page));
-    await touch.button('jump');
-    await touch.stick(-24, 0);
-    await touch.mask(BIT.left | BIT.jump);
-    await expect.poll(async () => (await state()).cx, { intervals: [16, 25, 35] }).toBeLessThanOrEqual(365);
-    await touch.release();
+    const cdp = await context.newCDPSession(page);
+    // Keep the takeoff and release on exact physics ticks even if CI stalls the
+    // page or CDP during a gesture. Input still comes from trusted touch events.
+    await page.evaluate(() => (window as unknown as GameWindow).__loop.stop());
+    const jump = new FannTouch(page, cdp);
+    await jump.button('jump');
+    await jump.stick(-24, 0);
+    await jump.mask(BIT.left | BIT.jump);
+    const x = await page.evaluate(() => {
+      const { __game, __dev } = window as unknown as FannWindow;
+      const player = __dev.play()!.player;
+      for (let i = 0; i < 60 && player.cx > 365; i++) __game.update();
+      return player.cx;
+    });
+    expect(x).toBeLessThanOrEqual(365);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForFunction(() => (window as unknown as FannWindow).__game.input.touchMask === 0);
+    await page.evaluate(() => (window as unknown as GameWindow).__loop.start());
+    const touch = new FannTouch(page, cdp);
     await expect.poll(async () => (await state()).crossed).toBe(1);
     expect(await state()).toMatchObject({ feet: 176, raised: 0 });
     await touch.stick(-24, 0);
