@@ -454,9 +454,16 @@ export class TransferPanel {
   private accept(): void {
     if (!this.bundle) return;
     const res = applyBundle(this.bundle);
-    sound.sfx('chest');
-    this.result = res.slots > 0 ? `Прогресс перенесён: ${res.slots === 1 ? 'один слот' : `слотов — ${res.slots}`}.` : 'Достижения и рекорды перенесены.';
-    this.applied = true;
+    const changed = res.slots > 0 || res.ach > 0 || res.cleared || res.rush;
+    const failed = res.failedSlots.length > 0 || res.otherFailed;
+    sound.sfx(changed ? 'chest' : failed ? 'deny' : 'menu');
+    const parts: string[] = [];
+    if (res.slots) parts.push(`Прогресс перенесён: слотов — ${res.slots}.`);
+    else if (changed) parts.push('Общий прогресс обновлён.');
+    if (res.failedSlots.length) parts.push(`Не записаны слоты: ${res.failedSlots.map((i) => i + 1).join(', ')}.`);
+    if (res.otherFailed) parts.push('Не все данные записаны.');
+    this.result = parts.join(' ') || 'Нет новых данных для записи.';
+    this.applied = res.slots > 0;
     this.bundle = null;
     this.done = true;
   }

@@ -220,6 +220,13 @@ export function writeSlot(slot: number, s: SaveData, st = storage()): boolean {
   return storeSet(KEY(slot), serialize(s), st);
 }
 
+/** Импорт заменяет запись в один шаг; при отказе старый слот и его призрак остаются. */
+export function replaceSlot(slot: number, s: SaveData, st = storage()): boolean {
+  if (!writeSlot(slot, s, st)) return false;
+  storeRemove('pamir_shadow_trail_' + slot, st);
+  return true;
+}
+
 export function deleteSlot(slot: number, st = storage()): void {
   storeRemove(KEY(slot), st);
   storeRemove('pamir_shadow_trail_' + slot, st);

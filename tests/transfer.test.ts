@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MOVE, VIEW_W } from '../src/config';
 import { hasGlyph, textWidth } from '../src/gfx/font';
-import { loadSlot, newSave, serialize, STORE, writeSlot, type SaveData, type Storage } from '../src/game/save';
+import { loadSlot, newSave, replaceSlot, serialize, STORE, writeSlot, type SaveData, type Storage } from '../src/game/save';
 import {
   applyBundle,
   bundleEmpty,
@@ -22,10 +22,12 @@ import { allRooms } from '../src/world/world';
 
 class Mem implements Storage {
   m = new Map<string, string>();
+  rejects = new Set<string>();
   getItem(k: string): string | null {
     return this.m.get(k) ?? null;
   }
   setItem(k: string, v: string): void {
+    if (this.rejects.has(k)) throw new Error('Quota exceeded');
     this.m.set(k, v);
   }
   removeItem(k: string): void {
@@ -175,6 +177,49 @@ describe('перенос: сбор и приём', () => {
     expect(st.getItem('pamir_shadow_trail_0')).toBeNull();
     expect(st.getItem('pamir_shadow_trail_1')).toBe('призрак');
     expect(st.getItem(STORE.last)).toBe('0');
+  });
+  it('отказ записи сохраняет старый слот и призрак; продолжение ведёт к принятому слоту', () => {
+    const st = new Mem();
+    const old = save({ coins: 18 });
+    writeSlot(0, old, st);
+    st.setItem('pamir_shadow_trail_0', 'старый призрак');
+    st.setItem('pamir_shadow_trail_2', 'другой старый призрак');
+    st.setItem(STORE.last, '0');
+    st.rejects.add('pamir_shadow_slot_0');
+
+    const res = applyBundle(bundle(), st);
+    expect(res.slots).toBe(1);
+    expect(res.failedSlots).toEqual([0]);
+    expect(st.getItem('pamir_shadow_slot_0')).toBe(serialize(old));
+    expect(st.getItem('pamir_shadow_trail_0')).toBe('старый призрак');
+    expect(loadSlot(2, st)?.coins).toBe(7);
+    expect(st.getItem('pamir_shadow_trail_2')).toBeNull();
+    expect(st.getItem(STORE.last)).toBe('2');
+  });
+  it('если все записи отклонены, продолжение и исходные данные не меняются', () => {
+    const st = new Mem();
+    writeSlot(0, save({ coins: 18 }), st);
+    st.setItem(STORE.last, '1');
+    st.setItem('pamir_shadow_trail_0', 'призрак');
+    const before = [...st.m];
+    st.rejects = new Set(['pamir_shadow_slot_0', 'pamir_shadow_slot_2', STORE.ach, STORE.cleared, STORE.rush]);
+    expect(applyBundle(bundle(), st)).toEqual({ slots: 0, failedSlots: [0, 2], ach: 0, cleared: false, rush: false, otherFailed: true });
+    expect([...st.m]).toEqual(before);
+  });
+  it('импорт одного файла убирает призрак только при успешной замене слота', () => {
+    const st = new Mem();
+    writeSlot(1, save({ coins: 9 }), st);
+    st.setItem('pamir_shadow_trail_1', 'старый');
+    st.setItem('pamir_shadow_trail_2', 'соседний');
+    st.rejects.add('pamir_shadow_slot_1');
+    expect(replaceSlot(1, save({ coins: 20 }), st)).toBe(false);
+    expect(loadSlot(1, st)?.coins).toBe(9);
+    expect(st.getItem('pamir_shadow_trail_1')).toBe('старый');
+    st.rejects.clear();
+    expect(replaceSlot(1, save({ coins: 20 }), st)).toBe(true);
+    expect(loadSlot(1, st)?.coins).toBe(20);
+    expect(st.getItem('pamir_shadow_trail_1')).toBeNull();
+    expect(st.getItem('pamir_shadow_trail_2')).toBe('соседний');
   });
   it('достижения складываются, хардкор не закрывается, рекорд — лучший', () => {
     const st = new Mem();

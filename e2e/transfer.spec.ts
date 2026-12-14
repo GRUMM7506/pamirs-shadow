@@ -268,3 +268,48 @@ test('телефон: перенос открывается пальцем, по
   await ctx.close();
   expect(errors).toEqual([]);
 });
+
+test('перенос при отказе записи сохраняет существующие слот и призрак', async ({ page, browser }) => {
+  await boot(page, {
+    pamir_shadow_slot_0: SAVE_A,
+    pamir_shadow_slot_2: { version: 3, coins: 222 },
+    pamir_shadow_last: '0',
+  });
+  await openTransfer(page);
+  await expect.poll(() => title(page, (t) => t.transfer!.link)).toContain('#perenos=TP1');
+  const link = await title(page, (t) => t.transfer!.link);
+  const ctx = await browser.newContext();
+  try {
+    const other = await ctx.newPage();
+    await other.goto(BASE);
+    const old = JSON.stringify({ version: 3, coins: 47 });
+    await other.evaluate((original) => {
+      localStorage.setItem('pamir_shadow_slot_0', original);
+      localStorage.setItem('pamir_shadow_trail_0', 'старый призрак');
+      localStorage.setItem('pamir_shadow_last', '0');
+    }, old);
+    await other.addInitScript(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'pamir_shadow_slot_0') throw new DOMException('test failure', 'QuotaExceededError');
+        set.call(this, key, value);
+      };
+    });
+    await other.goto('about:blank');
+    await other.goto(link);
+    await other.waitForFunction(() => (window as unknown as W).__dev);
+    await dismissTitle(other);
+    await expect.poll(() => title(other, (t) => t.transfer?.page ?? t.page)).toBe('accept');
+    await press(other, 'Enter');
+    await expect.poll(() => title(other, (t) => t.page)).toBe('slots');
+    expect(await other.evaluate(() => [
+      localStorage.getItem('pamir_shadow_slot_0'),
+      localStorage.getItem('pamir_shadow_trail_0'),
+      localStorage.getItem('pamir_shadow_last'),
+    ])).toEqual([old, 'старый призрак', '2']);
+    expect((await slot(other, 2))?.coins).toBe(222);
+    expect(await title(other, (t) => t.msg)).toContain('Не записаны слоты: 1.');
+  } finally {
+    await ctx.close();
+  }
+});

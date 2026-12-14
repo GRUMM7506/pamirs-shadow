@@ -12,7 +12,7 @@ import { cancelAtmosPreparation, prepareAtmos } from '../gfx/atmos-prebaked';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
-import { deleteSlot, exportSave, loadSlot, newSave, ngPlusSave, pickSaveFile, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData } from '../game/save';
+import { deleteSlot, exportSave, loadSlot, newSave, ngPlusSave, pickSaveFile, replaceSlot, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData } from '../game/save';
 import { readSaveFile } from '../game/transfer';
 import { completion, formatTime } from '../game/completion';
 import { skinOwned } from '../game/skins';
@@ -466,7 +466,7 @@ export class Title implements Scene {
   }
   /** Записать сохранение из файла в слот. */
   private putImported(slot: number, d: SaveData): void {
-    if (writeSlot(slot, d)) {
+    if (replaceSlot(slot, d)) {
       this.say('Сохранение загружено.');
       sound.sfx('chest');
     } else {

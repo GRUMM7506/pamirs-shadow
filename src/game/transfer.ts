@@ -8,7 +8,7 @@ import { MOVE, TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
 import { getRoom } from '../world/world';
 import { completion } from './completion';
-import { deleteSlot, deserialize, loadSlot, migrate, SAVE_VERSION, serialize, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData, type Storage } from './save';
+import { deserialize, loadSlot, migrate, replaceSlot, SAVE_VERSION, serialize, SLOTS, storage, STORE, storeGet, storeSet, type SaveData, type Storage } from './save';
 
 export interface Bundle {
   v: 1;
@@ -302,28 +302,43 @@ export function diffBundle(b: Bundle, st: Storage | null = storage()): SlotDiff[
   });
 }
 
+export interface BundleResult {
+  slots: number;
+  failedSlots: number[];
+  ach: number;
+  cleared: boolean;
+  rush: boolean;
+  otherFailed: boolean;
+}
+
 /**
- * Принять перенос. Непустые слоты из переноса заменяют здешние (пустые ничего не стирают),
- * достижения складываются, открытый хардкор остаётся открытым, из двух рекордов берётся лучший.
+ * Принять перенос. Непустые слоты заменяют здешние только при успешной записи.
+ * Достижения складываются, открытый хардкор остаётся открытым, из двух рекордов берётся лучший.
  */
-export function applyBundle(b: Bundle, st: Storage | null = storage()): { slots: number; ach: number } {
-  if (!st) return { slots: 0, ach: 0 };
-  let slots = 0;
+export function applyBundle(b: Bundle, st: Storage | null = storage()): BundleResult {
+  const res: BundleResult = { slots: 0, failedSlots: [], ach: 0, cleared: false, rush: false, otherFailed: false };
+  const written: number[] = [];
   b.slots.forEach((s, i) => {
     if (!s) return;
-    deleteSlot(i, st); // вместе со здешним призраком: он от другого пути
-    if (writeSlot(i, s, st)) slots++;
+    if (replaceSlot(i, s, st)) written.push(i);
+    else res.failedSlots.push(i);
   });
+  res.slots = written.length;
+  const update = (key: string, value: string): boolean => {
+    if (storeSet(key, value, st)) return true;
+    res.otherFailed = true;
+    return false;
+  };
   const mine = readJson<unknown>(st, STORE.ach, []);
   const set = new Set(Array.isArray(mine) ? (mine as string[]) : []);
   const before = set.size;
   for (const a of b.ach) set.add(a);
-  if (set.size > before) storeSet(STORE.ach, JSON.stringify([...set]), st);
-  if (b.cleared || b.slots.some((s) => !!s?.flags.cleared)) storeSet(STORE.cleared, '1', st);
-  const best = Number(st.getItem(STORE.rush) ?? 0) || 0;
-  if (b.rush > 0 && (!best || b.rush < best)) storeSet(STORE.rush, String(b.rush), st);
-  // «Продолжить» на новом устройстве ведёт в перенесённое: в тот же слот, что и там, иначе — в первый пришедший
-  const cont = b.last >= 0 && b.slots[b.last] ? b.last : b.slots.findIndex((s) => !!s);
-  if (cont >= 0) storeSet(STORE.last, String(cont), st);
-  return { slots, ach: set.size - before };
+  if (set.size > before && update(STORE.ach, JSON.stringify([...set]))) res.ach = set.size - before;
+  if ((b.cleared || b.slots.some((s) => !!s?.flags.cleared)) && storeGet(STORE.cleared, st) !== '1') res.cleared = update(STORE.cleared, '1');
+  const best = Number(storeGet(STORE.rush, st) ?? 0) || 0;
+  if (b.rush > 0 && (!best || b.rush < best)) res.rush = update(STORE.rush, String(b.rush));
+  // «Продолжить» ведёт только в успешно перенесённый слот. Если таких нет, ничего не менять.
+  const cont = written.includes(b.last) ? b.last : written[0];
+  if (cont !== undefined && storeGet(STORE.last, st) !== String(cont)) update(STORE.last, String(cont));
+  return res;
 }
