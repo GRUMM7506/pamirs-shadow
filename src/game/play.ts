@@ -457,8 +457,11 @@ export class Play implements Scene, PlayerHost {
     if (entry === 'save' || entry === 'start') {
       const want = entry === 'save' ? 'save' : 'start';
       const sp = this.room.ents.find((e) => e.type === want) ?? this.room.ents.find((e) => e.type === 'save' || e.type === 'start');
-      const sx = sp ? sp.x * TILE + TILE / 2 - MOVE.hitboxW / 2 : 40;
-      const sy = sp ? (sp.y + 1) * TILE - MOVE.hitboxH : 40;
+      // Старые слоты Переулка без точки: прежняя запасная позиция
+      // попадает в стену авторской карты. Границы комнаты не меняем.
+      const alleyFallback = !sp && id === 'c_alley' && this.map.solidRect(40, 40, MOVE.hitboxW, MOVE.hitboxH);
+      const sx = sp ? sp.x * TILE + TILE / 2 - MOVE.hitboxW / 2 : alleyFallback ? 3 * TILE : 40;
+      const sy = sp ? (sp.y + 1) * TILE - MOVE.hitboxH : alleyFallback ? 15 * TILE - MOVE.hitboxH : 40;
       p.place(sx, sy);
       p.body.vx = 0;
       p.body.vy = 0;
