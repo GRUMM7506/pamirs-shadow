@@ -1,0 +1,204 @@
+{
+  "room": "l_shore",
+  "entry": "isk.begin",
+  "blocks": {
+    "isk.begin": [
+      [
+        "traveller",
+        "Ты умеешь свистеть?",
+        "Ҳуштак зада метавонӣ?",
+        "Can you whistle?"
+      ],
+      [
+        "hero",
+        "Умею.",
+        "Метавонам.",
+        "I can."
+      ],
+      [
+        "traveller",
+        "Только потише. Он уже старый. Громко свистнешь, думает, опять куда-то ехать.",
+        "Фақат оҳиста. Вай пир шудааст. Баланд ҳуштак занӣ, гумон мекунад, ки боз ба роҳ мебароем.",
+        "Softly, though. He's old. If you whistle too loud, he'll think we're off again."
+      ]
+    ],
+    "isk.whistle": [
+      [
+        "hero",
+        "Как его зовут?",
+        "Номаш чист?",
+        "What's his name?"
+      ],
+      [
+        "traveller",
+        "Буцефал.",
+        "Бусефал.",
+        "Bucephalus."
+      ],
+      [
+        "hero",
+        "Подождите. Вы что, Искандар?",
+        "Истед. Шумо Искандар ҳастед?",
+        "Wait. Are you Alexander?"
+      ],
+      [
+        "iskandar",
+        "Тише, я же просил.",
+        "Оҳиста, гуфтам-ку.",
+        "Softly, remember?"
+      ]
+    ],
+    "isk.sit": [
+      [
+        "hero",
+        "Он вас ждёт?",
+        "Вай шуморо интизор аст?",
+        "Is he waiting for you?"
+      ],
+      [
+        "traveller",
+        "В этот раз я его.",
+        "Ин дафъа ман ӯро интизорам.",
+        "This time I'm waiting for him."
+      ],
+      [
+        "hero",
+        "Говорят, тут Искандар коня потерял.",
+        "Мегӯянд, Искандар аспашро ҳамин ҷо гум кардааст.",
+        "They say Alexander lost his horse here."
+      ],
+      [
+        "iskandar",
+        "Бибигул ему яблоко приносит. Я видел.",
+        "Бибигул барояш себ меорад. Худам дидам.",
+        "Bibigul brings him an apple. I've seen her."
+      ]
+    ],
+    "isk.touch": [
+      [
+        "iskandar",
+        "Это — милость от моего Господа!",
+        "Ин раҳмате буд аз ҷониби Парвардигори ман.",
+        "This is a mercy from my Lord."
+      ]
+    ],
+    "isk.leave": [
+      [
+        "hero",
+        "А седло?",
+        "Зин чӣ?",
+        "What about the saddle?"
+      ],
+      [
+        "iskandar",
+        "Сегодня пешком пойдём.",
+        "Имрӯз пиёда меравем.",
+        "Today we'll walk."
+      ]
+    ],
+    "isk.rumor": [
+      [
+        "kampir",
+        "Услышишь на мостках подковы, ты сперва вниз погляди. А то в прошлый раз один до самой деревни за пустой лошадью бежал.",
+        "Агар дар рӯи тахтаҳо тақ-тақи наълро шунавӣ, аввал ба поён нигар. Дафъаи гузашта як кас то деҳа аз паси аспи бесавор давид.",
+        "If you hear hooves on the boards, look down first. Last time a fellow chased a riderless horse all the way to the village."
+      ]
+    ],
+    "isk.apple": [
+      [
+        "hero",
+        "Бибигул, а вы верите, что здесь конь из воды выходит?",
+        "Бибигул, шумо бовар мекунед, ки ин ҷо асп аз об мебарояд?",
+        "Bibigul, do you believe a horse comes out of the lake?"
+      ],
+      [
+        "kampir",
+        "Ты ему яблоко дал?",
+        "Ба ӯ себ додӣ?",
+        "Did you give him an apple?"
+      ],
+      [
+        "hero",
+        "У меня не было.",
+        "Себ надоштам.",
+        "I didn't have one."
+      ],
+      [
+        "kampir",
+        "А я, по-твоему, зачем их там оставляю?",
+        "Пас ба фикрат, ман барои чӣ он ҷо себ мемонам?",
+        "What do you think I leave them there for?"
+      ]
+    ]
+  },
+  "labels": {
+    "traveller": [
+      "Путник",
+      "Роҳгузар",
+      "Traveller"
+    ],
+    "iskandar": [
+      "Искандар",
+      "Искандар",
+      "Iskandar"
+    ],
+    "talk": [
+      "Заговорить",
+      "Суҳбат кардан",
+      "Talk"
+    ],
+    "whistle": [
+      "Свистнуть",
+      "Ҳуштак задан",
+      "Whistle"
+    ],
+    "sit": [
+      "Сесть рядом",
+      "Канораш нишастан",
+      "Sit beside him"
+    ],
+    "foot": [
+      "По пустым доскам стучат копыта.",
+      "Рӯи тахтаҳои холӣ садои сум меояд.",
+      "Hooves on the empty boards."
+    ],
+    "breath": [
+      "Конь тихо выдыхает.",
+      "Асп оҳиста нафас мебарорад.",
+      "The horse breathes out softly."
+    ],
+    "album": [
+      "Я тоже там шёл.",
+      "Ман ҳам аз он ҷо гузаштам.",
+      "I walked there too."
+    ],
+    "shore": [
+      "Две дорожки у воды",
+      "Ду пайроҳа лаби об",
+      "Two trails by the water"
+    ]
+  },
+  "routes": {
+    "whistle": [
+      "isk.begin",
+      "isk.whistle",
+      "isk.touch",
+      "isk.leave"
+    ],
+    "sit": [
+      "isk.begin",
+      "isk.sit",
+      "isk.touch",
+      "isk.leave"
+    ]
+  },
+  "anchor": {
+    "x": 17,
+    "y": 11,
+    "radiusPx": 22
+  },
+  "otherRooms": {
+    "isk.rumor": "l_village",
+    "isk.apple": "l_village"
+  }
+}
