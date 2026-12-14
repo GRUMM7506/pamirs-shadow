@@ -262,3 +262,41 @@ test('Старый слот с замкнутой линией не требуе
   });
   expect(state).toEqual({ before: 'c_dispatch_yard', after: 'c_dispatch_shaft', coins: 41, signal: 1 });
 });
+
+test('Авторский Последний звонок: тяга доступна с обычным рывком', async ({ page }) => {
+  await page.goto('/?room=c_last_call&tx=14&ty=14&ab=dash&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
+  const route = await page.evaluate(() => {
+    const { __dev: d, __loop: loop } = window as unknown as GameWindow;
+    loop.stop();
+    const p = d.play()!;
+    // Сигнал уже доставлен. Дальше только обычные игровые команды.
+    p.save.flags.c_dispatch_done = 1;
+    const z = p.player;
+    const step = (keys: string, n = 1) => d.drive([[keys, n]]);
+    const at = (x: number) => {
+      for (let i = 0; i < 110 && Math.abs(z.cx - x) > 1; i++) step(z.cx < x ? 'right' : 'left');
+      step('', 10);
+    };
+    const leap = (dir: string, approach: number, dashAt: number, duration: number) => {
+      if (approach) step(dir, approach);
+      for (let i = 0; i <= duration; i++) step(dir + '+jump' + (i === dashAt ? '+dash' : ''));
+      step('', 19);
+      return z.bottom;
+    };
+    const hp = p.hp;
+    step('jump', 43); step('', 14); at(215);
+    const lower = z.bottom;
+    const left = leap('left', 6, 27, 46);
+    at(59);
+    const upper = leap('right', 5, 27, 46);
+    at(243);
+    const roof = leap('right', 0, 0, 28);
+    for (let i = 0; i < 110 && z.cx < 452; i++) step('right');
+    for (let i = 0; i < 15 && z.bottom < 122; i++) step('right');
+    for (let i = 0; i < 80 && z.cx > 409; i++) step('left');
+    step('jump', 43); step('', 12); step('up');
+    return { lower, left, upper, roof, room: p.def.id, safe: p.hp === hp, open: p.save.flags.c_caller_shutter };
+  });
+  expect(route).toEqual({ lower: 192, left: 144, upper: 96, roof: 48, room: 'c_last_call', safe: true, open: 1 });
+});
