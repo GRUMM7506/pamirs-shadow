@@ -32,6 +32,8 @@ export interface RoomDef {
   h: number;
   /** Missing = full rectangle. Each 1 owns a 30 × 17 tile cell. */
   footprint?: string[];
+  platformRating?: number;
+  puzzleRating?: number;
   rows: string[];
   ents?: EntDef[];
   /** Буквы в сетке → сущности (локально для комнаты). */
@@ -163,6 +165,10 @@ export function checkRoomShape(def: RoomDef): string[] {
   def.rows.forEach((r, i) => {
     if (r.length !== tw) errs.push(`${def.id}: строка ${i} длиной ${r.length}, нужно ${tw}`);
   });
+  for (const [v, min, max] of [[def.platformRating, 1, 10], [def.puzzleRating, 0, 5]] as const) {
+    if (v !== undefined && (!Number.isInteger(v) || v < min || v > max))
+      errs.push(def.id + ': оценка должна быть целым числом ' + min + '…' + max);
+  }
   const mask = def.footprint;
   if (!mask) return errs;
   const fail = (message: string) => errs.push(def.id + ': ' + message);

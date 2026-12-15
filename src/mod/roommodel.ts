@@ -53,6 +53,8 @@ export function toModel(def: RoomDef): Model {
 export function toDef(m: Model): RoomDef {
   const d = m.def;
   const out: RoomDef = { id: d.id, zone: d.zone, x: d.x, y: d.y, w: d.w, h: d.h, rows: m.tiles.map((r) => r.join('')), ents: m.ents.map((e) => ({ ...e })) };
+  if (d.platformRating !== undefined) out.platformRating = d.platformRating;
+  if (d.puzzleRating !== undefined) out.puzzleRating = d.puzzleRating;
   if (d.footprint) out.footprint = [...d.footprint];
   if (d.name !== undefined) out.name = d.name;
   if (typeof d.dark === 'number') out.dark = d.dark;

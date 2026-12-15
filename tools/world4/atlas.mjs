@@ -5,6 +5,7 @@ const { allRooms } = await import("../../src/world/world.ts");
 const { ZONES } = await import("../../src/world/zones.ts");
 const { roomInfos } = await import("../../src/ui/worldmap.ts");
 const { parseRoom } = await import("../../src/world/room.ts");
+const { challenge } = await import("../../src/world/difficulty.ts");
 const live = allRooms().map((r) => {
   const m = roomInfos().get(r.id),
     ents = parseRoom(r).ents,
@@ -24,14 +25,7 @@ const live = allRooms().map((r) => {
   ])
     if (yes) tags.push(name);
   const pilot = r.id.startsWith("k_sharif") || r.id === "k_resonance_01" || r.id === "k_sill_01";
-  const skill = {
-    c_roof: 4,
-    c_last_call: 8,
-    k_resonance_01: 3, k_sharif_arch: 6,
-    k_sharif_shop: 1,
-    k_sill_01: 7,
-  }[r.id];
-  const puzzle = { k_resonance_01: 1, k_sharif_arch: 1, k_sharif_shop: 0, k_sill_01: 3 }[r.id];
+  const { skill, puzzle } = challenge(r);
   const info = [
     r.boss,
     ({k_sharif_arch: "Двойной прыжок • срез из мастерской", k_sill_01: "Двойной прыжок + рывок • три отзвука", k_sharif_shop: "Усто Шариф • ремонт ботинка", k_resonance_01: "Подъёмник • вниз + прыжок"})[r.id],

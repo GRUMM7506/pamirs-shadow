@@ -201,6 +201,10 @@ export function readRoom(v: unknown, lost: string[] = []): RoomDef | null {
   if (typeof v.x !== 'number' || typeof v.y !== 'number' || typeof v.w !== 'number' || typeof v.h !== 'number') return null;
   if (!Array.isArray(v.rows) || !v.rows.every((r) => typeof r === 'string')) return null;
   const r: RoomDef = { id: v.id, zone: v.zone as ZoneId, x: Math.round(v.x), y: Math.round(v.y), w: Math.round(v.w), h: Math.round(v.h), rows: [...(v.rows as string[])] };
+  for (const k of ['platformRating', 'puzzleRating'] as const) {
+    if (v[k] !== undefined && typeof v[k] !== 'number') return null;
+    if (typeof v[k] === 'number') r[k] = v[k];
+  }
   if (v.footprint !== undefined) {
     if (!Array.isArray(v.footprint) || !v.footprint.every(row => typeof row === 'string')) return null;
     r.footprint = [...v.footprint];

@@ -57,3 +57,9 @@ describe('Маски комнат', () => {
     }
   });
 });
+
+it('keeps an explicit zero puzzle rating and rejects estimates outside the design scale', () => {
+  const r = { ...sample(['11','10']), platformRating: 10, puzzleRating: 0 };
+  expect(toDef(toModel(r))).toMatchObject({platformRating:10,puzzleRating:0});
+  expect(checkRoomShape({...r,platformRating:0,puzzleRating:6})).toHaveLength(2);
+});

@@ -92,6 +92,8 @@ sill.span(13, 23, 28, "#");
 export const SHARIF: RoomDef[] = [
   {
     id: "k_resonance_01",
+    platformRating: 3,
+    puzzleRating: 1,
     zone: "caves",
     name: "Каблук проводника",
     x: -10,
@@ -121,6 +123,8 @@ export const SHARIF: RoomDef[] = [
   },
   {
     id: "k_sharif_arch",
+    platformRating: 6,
+    puzzleRating: 1,
     zone: "caves",
     name: "Над сапожной",
     x: -9,
@@ -158,6 +162,8 @@ export const SHARIF: RoomDef[] = [
   },
   {
     id: "k_sharif_shop",
+    platformRating: 1,
+    puzzleRating: 0,
     zone: "caves",
     name: "Сапожная Шарифа",
     x: -8,
@@ -172,6 +178,8 @@ export const SHARIF: RoomDef[] = [
   },
   {
     id: "k_sill_01",
+    platformRating: 7,
+    puzzleRating: 3,
     zone: "caves",
     name: "Порог водомера",
     x: -6,
