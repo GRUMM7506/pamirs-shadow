@@ -24,7 +24,7 @@ import { ABILITY_INFO } from '../story/abilities';
 import { BOSS_NAMES } from '../story/bosses';
 import { FIT_TALK, roomTextEntries, speakerIds, talkEntries, textEntries, type Fit, type TalkEntry } from '../story/catalog';
 import { checkCond, condRefs, COUNTERS, parseCond, type Node } from '../story/cond';
-import { CELL_H, CELL_W, checkRoomShape, DEFAULT_LEGEND, TILE_CHARS, type EntDef, type RoomDef } from '../world/room';
+import { CELL_H, CELL_W, ownsCell, checkRoomShape, DEFAULT_LEGEND, TILE_CHARS, type EntDef, type RoomDef } from '../world/room';
 import { allRooms, putRoom } from '../world/world';
 import { ZONES, type ZoneId } from '../world/zones';
 import { valueEntries, valueIssue, type Value } from './values';
@@ -201,6 +201,10 @@ export function readRoom(v: unknown, lost: string[] = []): RoomDef | null {
   if (typeof v.x !== 'number' || typeof v.y !== 'number' || typeof v.w !== 'number' || typeof v.h !== 'number') return null;
   if (!Array.isArray(v.rows) || !v.rows.every((r) => typeof r === 'string')) return null;
   const r: RoomDef = { id: v.id, zone: v.zone as ZoneId, x: Math.round(v.x), y: Math.round(v.y), w: Math.round(v.w), h: Math.round(v.h), rows: [...(v.rows as string[])] };
+  if (v.footprint !== undefined) {
+    if (!Array.isArray(v.footprint) || !v.footprint.every(row => typeof row === 'string')) return null;
+    r.footprint = [...v.footprint];
+  }
   if (Array.isArray(v.ents)) {
     r.ents = v.ents.map((e) => readEnt(e, true)).filter((e): e is EntDef => !!e);
     if (r.ents.length !== v.ents.length) lost.push(`сущности без типа или без места (${v.ents.length - r.ents.length})`);
@@ -345,6 +349,7 @@ export function checkPack(p: GamePack): Issue[] {
     if (!Number.isInteger(r.w) || !Number.isInteger(r.h) || r.w > ROOM_MAX || r.h > ROOM_MAX) continue;
     for (let y = 0; y < r.h; y++) {
       for (let x = 0; x < r.w; x++) {
+        if (!ownsCell(r,x,y)) continue;
         const k = `${r.x + x},${r.y + y}`;
         const other = cells.get(k);
         if (other === undefined) cells.set(k, r.id);

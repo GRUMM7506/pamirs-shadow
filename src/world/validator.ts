@@ -27,7 +27,7 @@ import { Input, BIT, type Action } from '../engine/input';
 import { T, Tilemap } from '../engine/tilemap';
 import { Player, WIND_ANCHOR, WIND_LULL, WIND_PEAK, type Ability, type PlayerHost } from '../game/player';
 import { ledgeCell, ledgeSpot, type LedgeCell } from './ledge';
-import { CELL_H, CELL_W, checkRoomShape, parseRoom, type EntDef, type RoomDef } from './room';
+import { CELL_H, CELL_W, ownsCell, ownsTile, boundaries, checkRoomShape, parseRoom, type EntDef, type RoomDef } from './room';
 
 type Key = string;
 
@@ -433,6 +433,7 @@ export function validateWorld(
     errors.push(...checkRoomShape(r));
     for (let y = 0; y < r.h; y++)
       for (let x = 0; x < r.w; x++) {
+        if (!ownsCell(r,x,y)) continue;
         const k = `${r.x + x},${r.y + y}`;
         if (cell.has(k)) errors.push(`Наложение комнат ${r.id} и ${rooms[cell.get(k)!]!.id} в клетке ${k}`);
         cell.set(k, i);
@@ -449,44 +450,19 @@ export function validateWorld(
   };
   vrooms.forEach((r) => {
     const d = r.def;
-    for (let ty = 0; ty < r.h; ty++) {
-      for (const side of [-1, 1]) {
-        const x = side < 0 ? 0 : r.w - 1;
-        if (!open(r, x, ty)) continue;
-        const wy = d.y * CELL_H + ty;
-        const ncx = side < 0 ? d.x - 1 : d.x + d.w;
-        const ni = roomAt(ncx, Math.floor(wy / CELL_H));
-        if (ni < 0) {
-          errors.push(`${d.id}: проход ${side < 0 ? 'слева' : 'справа'} (строка ${ty}) ведёт в никуда`);
-          break;
-        }
-        const n = vrooms[ni]!;
-        const nx = side < 0 ? n.w - 1 : 0;
-        const nty = wy - n.def.y * CELL_H;
-        if (!open(n, nx, nty)) {
-          errors.push(`${d.id} → ${n.def.id}: несогласованный проход (строка мира ${wy})`);
-          break;
-        }
-      }
-    }
-    for (let tx = 0; tx < r.w; tx++) {
-      for (const side of [-1, 1]) {
-        const y = side < 0 ? 0 : r.h - 1;
-        if (!open(r, tx, y)) continue;
-        const wx = d.x * CELL_W + tx;
-        const ncy = side < 0 ? d.y - 1 : d.y + d.h;
-        const ni = roomAt(Math.floor(wx / CELL_W), ncy);
-        if (ni < 0) {
-          // вверх — небо, вниз — пропасть: допустимо (пропасть = урон и возврат)
+    for (const b of boundaries(d)) {
+      const ni=roomAt(d.x+b.i+b.dx,d.y+b.j+b.dy);
+      for(let t=0;t<b.length;t++) {
+        const x=b.x+(b.dx?0:t),y=b.y+(b.dy?0:t);
+        if (!open(r,x,y)) continue;
+        if (ni<0) {
+          if (b.dx || ownsTile(d,x,y) && x+b.dx>=0 && x+b.dx<r.w && y+b.dy>=0 && y+b.dy<r.h)
+            errors.push(d.id+' проход в пустоту '+x+','+y);
           continue;
         }
-        const n = vrooms[ni]!;
-        const ny = side < 0 ? n.h - 1 : 0;
-        const ntx = wx - n.def.x * CELL_W;
-        if (!open(n, ntx, ny)) {
-          errors.push(`${d.id} → ${n.def.id}: несогласованный проход по вертикали (столбец мира ${wx})`);
-          break;
-        }
+        const n=vrooms[ni]!;
+        const u=x+b.dx+(d.x-n.def.x)*CELL_W,v=y+b.dy+(d.y-n.def.y)*CELL_H;
+        if(!open(n,u,v)) errors.push(d.id+' → '+n.def.id+' несогласованный проход '+x+','+y);
       }
     }
   });
@@ -1108,12 +1084,12 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const n = vrooms[ni]!.def;
     let lx = wx - n.x * CELL_W * TILE;
     let ly = wy - n.y * CELL_H * TILE;
-    const nw = n.w * CELL_W * TILE;
-    const nh = n.h * CELL_H * TILE;
+    const nw = (cx-n.x+1) * CELL_W * TILE;
+    const nh = (cy-n.y+1) * CELL_H * TILE;
     if (dir === 'l') lx = nw - 8;
-    if (dir === 'r') lx = 8;
+    if (dir === 'r') lx = nw - CELL_W*TILE + 8;
     if (dir === 'u') ly = nh - HH / 2 - 2;
-    if (dir === 'd') ly = HH / 2 + 1;
+    if (dir === 'd') ly = nh - CELL_H*TILE + HH / 2 + 1;
     const tx = Math.max(0, Math.min(vrooms[ni]!.w - 1, Math.floor(lx / TILE)));
     const ty = Math.max(1, Math.min(vrooms[ni]!.h - 1, Math.floor((ly + HH / 2 - 1) / TILE)));
     // вплыли в воду соседней комнаты
@@ -1160,6 +1136,15 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     switch (r.kind) {
       case 'g':
         for (const t of tpl.ground) play(n, ri, r.x, r.y, t);
+        // Walkable horizontal doors on a cut-out. Outer doors use the normal trajectory path.
+        if (vrooms[ri]!.def.footprint) for (const dx of [-1,1]) {
+          const d=vrooms[ri]!.def, x=r.x+dx;
+          if(x<0||x>=d.w*CELL_W||ownsTile(d,x,r.y)) continue;
+          const ni=roomAt(d.x+Math.floor(x/CELL_W),d.y+Math.floor(r.y/CELL_H));
+          if(ni<0)continue;
+          const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
+          if(standable(ni,tx,ty))g.edge(n,g.node(ni,'g',tx,ty));
+        }
         break;
       case 'w': {
         const list = r.side < 0 ? tpl.wallL : tpl.wallR;

@@ -1,5 +1,5 @@
 /** Реестр комнат мира и поиск по клеткам карты. */
-import type { RoomDef } from './room';
+import { ownsCell, type RoomDef } from './room';
 import { ALL_ROOMS } from './rooms';
 
 const byId = new Map<string, RoomDef>();
@@ -9,7 +9,7 @@ function index(): void {
   if (byId.size) return;
   for (const r of ALL_ROOMS) {
     byId.set(r.id, r);
-    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) byCell.set(`${r.x + x},${r.y + y}`, r);
+    for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (ownsCell(r,x,y)) byCell.set(`${r.x + x},${r.y + y}`, r);
   }
 }
 

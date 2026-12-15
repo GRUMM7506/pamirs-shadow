@@ -1,7 +1,7 @@
 /** Отрисовка карты мира: комнаты, проходы, маркеры. Общая для экрана карты и мини-карты. */
 import { T } from '../engine/tilemap';
 import type { Play } from '../game/play';
-import { CELL_H, CELL_W, parseRoom, type RoomDef } from '../world/room';
+import { boundaries, mapAnchor, CELL_H, CELL_W, parseRoom, type RoomDef } from '../world/room';
 import { allRooms, roomAtCell } from '../world/world';
 import { ZONES } from '../world/zones';
 
@@ -11,6 +11,8 @@ export interface Door {
   pos: number;
   /** Комната за проходом. */
   to: string;
+  edge?: number;
+  key?: string;
 }
 
 export interface RoomInfo {
@@ -57,26 +59,21 @@ export function roomInfos(): Map<string, RoomInfo> {
         }
       }
     };
-    const side = (sd: Door['side']): void => {
-      const horiz = sd === 'l' || sd === 'r';
-      const run = (test: (x: number, y: number) => boolean, into: Door[]): void =>
-        scan(
-          horiz ? m.h : m.w,
-          (i) => (horiz ? test(sd === 'l' ? 0 : m.w - 1, i) : test(i, sd === 'u' ? 0 : m.h - 1)),
-          (mid) => {
-            const n = horiz
-              ? roomAtCell(sd === 'l' ? def.x - 1 : def.x + def.w, def.y + Math.floor(mid / CELL_H))
-              : roomAtCell(def.x + Math.floor(mid / CELL_W), sd === 'u' ? def.y - 1 : def.y + def.h);
-            if (n) into.push({ side: sd, pos: mid / (horiz ? m.h : m.w), to: n.id });
-          },
-        );
-      run(open, doors);
-      run(veiled, hidden);
-    };
-    side('l');
-    side('r');
-    side('u');
-    side('d');
+    for (const b of boundaries(def)) {
+      const n=roomAtCell(def.x+b.i+b.dx,def.y+b.j+b.dy);
+      if (!n) continue;
+      const edge=b.dx ? b.i+Number(b.dx>0) : b.j+Number(b.dy>0);
+      const offset=b.dx ? b.y : b.x;
+      const run=(test:typeof open,into:Door[])=>scan(b.length,
+        t=>test(b.x+(b.dx?0:t),b.y+(b.dy?0:t)),mid=>{
+          const pos=(offset+mid)/(b.dx?m.h:m.w);
+          const key=def.footprint||n.footprint ? passKey(def.id,n.id)+'@'+(b.dx?'x':'y')+
+            ((b.dx?def.x:def.y)+edge)+','+((b.dx?def.y*CELL_H:def.x*CELL_W)+offset+mid) : undefined;
+          into.push({side:b.side,pos,to:n.id,edge,key});
+        });
+      run(open,doors);
+      run(veiled,hidden);
+    }
     infos.set(def.id, {
       def,
       doors,
@@ -150,6 +147,15 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     const w = d.w * cw - 2;
     const h = d.h * ch - 2;
     ctx.fillStyle = k === 'visited' ? mixA(z.accent, cur === d.id ? 0.42 : 0.28) : 'rgba(120,100,150,0.12)';
+    if (d.footprint) {
+      for (let j=0;j<d.h;j++) for(let i=0;i<d.w;i++) if(d.footprint[j]?.[i]==='1') ctx.fillRect(x+i*cw-1,y+j*ch-1,cw,ch);
+      ctx.fillStyle=k==='visited'?(cur===d.id?'#ffffff':z.accent):'rgba(160,140,190,0.4)';
+      for(const b of boundaries(d)) {
+        const u=x+b.i*cw,v=y+b.j*ch;
+        ctx.fillRect(u+(b.dx>0?cw-3:0),v+(b.dy>0?ch-3:0),b.dx?1:cw-2,b.dy?1:ch-2);
+      }
+      continue;
+    }
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = k === 'visited' ? (cur === d.id ? '#ffffff' : z.accent) : 'rgba(160,140,190,0.4)';
     // рамка
@@ -169,17 +175,17 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       const horiz = dr.side === 'l' || dr.side === 'r';
       if (horiz) {
         const yy = Math.round(oy + (d.y + dr.pos * d.h) * ch - th / 2);
-        const xe = Math.round(ox + (dr.side === 'l' ? d.x : d.x + d.w) * cw);
+        const xe = Math.round(ox + (d.x + (dr.edge ?? (dr.side === 'l' ? 0 : d.w))) * cw);
         ctx.fillRect(xe - 2, yy, 4, th);
       } else {
         const xx = Math.round(ox + (d.x + dr.pos * d.w) * cw - th / 2);
-        const ye = Math.round(oy + (dr.side === 'u' ? d.y : d.y + d.h) * ch);
+        const ye = Math.round(oy + (d.y + (dr.edge ?? (dr.side === 'u' ? 0 : d.h))) * ch);
         ctx.fillRect(xx, ye - 2, th, 4);
       }
     };
     // тайные ходы — рыжие перемычки, и только те, которыми уже ходили
     for (const dr of info.hidden) {
-      if (!p.save.flags[passKey(d.id, dr.to)]) continue;
+      if (!p.save.flags[dr.key ?? passKey(d.id, dr.to)]) continue;
       ctx.fillStyle = MAP_SECRET;
       bridge(dr);
     }
@@ -208,8 +214,9 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     const w = d.w * cw - 2;
     const h = d.h * ch - 2;
     if (!markers || k !== 'visited') continue;
-    const cx = x + Math.floor(w / 2);
-    const cy = y + Math.floor(h / 2);
+    const [ax,ay]=mapAnchor(d);
+    const cx=x+Math.floor(d.footprint?ax*cw-1:w/2);
+    const cy=y+Math.floor(d.footprint?ay*ch-1:h/2);
     if (d.boss) {
       const beaten = !!p.save.flags['boss:' + d.boss];
       ctx.fillStyle = beaten ? '#6a5a7a' : '#ff3d6b';

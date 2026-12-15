@@ -37,6 +37,7 @@ import { cancelAtmosPreparation, prepareAtmos } from '../gfx/atmos-prebaked';
 import { weatherAt } from '../gfx/bgfx';
 import { sound } from '../audio/sound';
 import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
+import { crossing, openSeams } from '../world/threshold';
 import { getRoom, roomAtCell } from '../world/world';
 import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import type { Entity } from './entity';
@@ -376,6 +377,7 @@ export class Play implements Scene, PlayerHost {
     this.def = def;
     this.room = parseRoom(def);
     this.map = this.room.map;
+    openSeams(def,this.map);
     this.zone = ZONES[def.zone];
     sound.env(def.zone, this.zone.material, !!def.indoor);
     const autoBack = !!def.indoor;
@@ -587,7 +589,7 @@ export class Play implements Scene, PlayerHost {
   }
 
   /** Переход в соседнюю комнату через край. */
-  private checkExit(): void {
+  private checkExit(oldX:number,oldY:number): void {
     const p = this.player;
     const b = p.body;
     let dir: 'l' | 'r' | 'u' | 'd' | null = null;
@@ -595,6 +597,8 @@ export class Play implements Scene, PlayerHost {
     else if (b.x + b.w / 2 > this.map.pw) dir = 'r';
     else if (b.y + b.h < 0) dir = 'u';
     else if (b.y > this.map.ph) dir = 'd';
+    const seam = crossing(this.def,oldX,oldY,p.cx,p.cy);
+    if (seam) dir=seam.side;
     if (!dir) return;
     const wx = this.def.x * ROOM_PX_W + b.x;
     const wy = this.def.y * ROOM_PX_H + b.y;
@@ -604,8 +608,10 @@ export class Play implements Scene, PlayerHost {
     if (dir === 'r') cx = this.def.x + this.def.w;
     if (dir === 'u') cy = this.def.y - 1;
     if (dir === 'd') cy = this.def.y + this.def.h;
+    if(seam){cx=seam.cx;cy=seam.cy;}
     const next = this.lockedDoors ? null : roomAtCell(cx, cy);
     if (!next) {
+      if(seam){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if (dir === 'd') {
         this.hazard();
         return;
@@ -621,15 +627,15 @@ export class Play implements Scene, PlayerHost {
     }
     let nx = wx - next.x * ROOM_PX_W;
     let ny = wy - next.y * ROOM_PX_H;
-    const nw = next.w * ROOM_PX_W;
-    const nh = next.h * ROOM_PX_H;
+    const nw = (cx-next.x+1) * ROOM_PX_W;
+    const nh = (cy-next.y+1) * ROOM_PX_H;
     if (dir === 'l') nx = nw - b.w - 1;
-    if (dir === 'r') nx = 1;
+    if (dir === 'r') nx = nw - ROOM_PX_W + 1;
     if (dir === 'u') {
       ny = nh - b.h - 2;
       b.vy = Math.min(b.vy, -MOVE.jumpVel * 1.25);
     }
-    if (dir === 'd') ny = 1;
+    if (dir === 'd') ny = nh - ROOM_PX_H + 1;
     const vx = b.vx;
     const vy = b.vy;
     this.roomFade = 9;
@@ -637,7 +643,10 @@ export class Play implements Scene, PlayerHost {
     // прошёл тайным ходом — теперь он есть на карте
     const along = dir === 'l' || dir === 'r' ? (b.y + b.h / 2) / this.map.ph : (b.x + b.w / 2) / this.map.pw;
     const span = 3 / (dir === 'l' || dir === 'r' ? this.map.h : this.map.w);
-    if (roomInfos().get(this.def.id)?.hidden.some((h) => h.side === dir && h.to === next.id && Math.abs(h.pos - along) < span)) this.save.flags[passKey(this.def.id, next.id)] = 1;
+    const hidden=roomInfos().get(this.def.id)?.hidden.find(h=>h.side===dir&&h.to===next.id&&Math.abs(h.pos-along)<span &&
+      (h.edge===undefined||h.edge===(dir==='l'?cx+1-this.def.x:dir==='r'?cx-this.def.x:dir==='u'?cy+1-this.def.y:cy-this.def.y)));
+    if(hidden)this.save.flags[hidden.key??passKey(this.def.id,next.id)]=1;
+    if (p.state==='hook') {p.state='normal';p.hookTarget=null;}
     this.loadRoom(next.id, { x: nx, y: ny }, true);
     b.vx = vx;
     b.vy = vy;
@@ -646,7 +655,7 @@ export class Play implements Scene, PlayerHost {
       const spot = p.state === 'swim' ? null : ledgeOnMap(this.map, b.x, b.y, b.w, b.h, p.facing);
       if (spot) {
         p.place(spot.x, spot.y);
-        if (p.state === 'dash' || p.state === 'hook') p.state = 'normal';
+        if (p.state === 'dash') p.state = 'normal';
         b.vx = 0;
         b.vy = -1.5;
       } else {
@@ -1336,6 +1345,7 @@ export class Play implements Scene, PlayerHost {
       e.px = e.x;
       e.py = e.y;
     }
+    const oldX=p.cx,oldY=p.cy;
     p.update(this);
     this.updateCombat();
     this.heroView.update(this);
@@ -1386,9 +1396,9 @@ export class Play implements Scene, PlayerHost {
       if (inside) this.fakeAlpha = Math.min(this.fakeAlpha, 0.99);
     }
 
-    this.checkExit();
+    this.checkExit(oldX,oldY);
     // камера
-    this.cam.peek = 0;
+    this.cam.peek = this.def.footprint && !p.onGround && this.game.settings.shake ? Math.max(-34, Math.min(52, p.body.vy*10)) : 0;
     if (p.onGround && Math.abs(p.body.vx) < 0.1 && p.state === 'normal') {
       if (this.input.down('down') && p.stateT > 30) this.cam.peek = 50;
       if (this.input.down('up') && p.stateT > 30) this.cam.peek = -50;

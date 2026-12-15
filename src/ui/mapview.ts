@@ -3,6 +3,7 @@
  * подписи зон, значки (чайхана, страж, лавка, фреска, святилище, тайник, монеты), пульсирующий герой.
  * Выбор — приблизить/отдалить, стрелки — плавно двигать приближенную карту. Легенда — внизу.
  */
+import { mapAnchor } from '../world/room';
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { fillFrame } from './viewframe';
 import { drawText, textWidth } from '../gfx/font';
@@ -140,8 +141,8 @@ export function drawGoal(
   if (!g.room) return;
   const d = roomInfos().get(g.room)?.def;
   if (!d) return;
-  const gx = v.ox + (d.x + d.w / 2) * v.cw;
-  const gy = v.oy + (d.y + d.h / 2) * v.ch;
+  const gx = v.ox + (d.x + mapAnchor(d)[0]) * v.cw;
+  const gy = v.oy + (d.y + mapAnchor(d)[1]) * v.ch;
   const pulse = 0.5 + 0.5 * Math.sin(time * 0.12);
   const m = 12;
   const cx = r.x + r.w / 2;
@@ -245,6 +246,10 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, p: Play, r: MapRect,
     const z = ZONES[d.zone];
     ctx.globalAlpha = 0.09;
     ctx.fillStyle = z.accent;
+    if (d.footprint) {
+      d.footprint.forEach((row,j)=>[...row].forEach((v,i)=>{if(v==='1')ctx.fillRect(ox+(d.x+i)*cw,oy+(d.y+j)*ch,cw,ch);}));
+      continue;
+    }
     ctx.fillRect(ox + d.x * cw - 2, oy + d.y * ch - 2, d.w * cw + 4, d.h * ch + 4);
   }
   ctx.globalAlpha = 1;
@@ -259,9 +264,9 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, p: Play, r: MapRect,
     const x = ox + d.x * cw;
     const y = oy + d.y * ch;
     const w = d.w * cw;
-    const h = d.h * ch;
-    const cx = x + w / 2;
-    const cy = y + h / 2;
+    const [ax,ay]=mapAnchor(d);
+    const cx = x + ax*cw;
+    const cy = y + ay*ch;
     let main: IconName | null = null;
     let dim = false;
     if (d.boss) {
