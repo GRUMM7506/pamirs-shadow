@@ -12,8 +12,10 @@ import { hexRgb, makeCanvas, mix } from './canvas';
 import { Pix } from './pixels';
 import { paintScenery, type ScenePlan } from './scenery';
 import { accentColors, accentFn, backMaterialTone, frontMaterialTone, lattice } from './wallart';
-import { PLATFORM_VARIANTS, platformEdge, platformTile } from './platform-art';
+import { platformVariant, platformEdge, platformTile } from './platform-art';
 import { fannBackAlpha } from './fann-visual';
+import { sculptWalls } from './terrain-relief';
+import { fractureTile, FRACTURE_VARIANTS } from './fracture-art';
 
 /** Светящаяся деталь комнаты (окно, кристалл, неоновая кромка): идёт в слой света. */
 export interface RoomGlow {
@@ -68,7 +70,7 @@ const FRIEZE = [
 ];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 /** Яркость по глубине: от поверхности к толще. */
-const DK = [1, 0.86, 0.72, 0.58, 0.45, 0.34, 0.25, 0.17];
+const DK = [1, .94, .81, .68, .54, .40, .29, .18];
 
 /** Расстояние до ближайшей нулевой клетки (chamfer 3–4, единицы — трети пикселя). */
 function chamfer(d: Uint16Array, w: number, h: number): void {
@@ -218,7 +220,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
     const i0 = Math.min(3, Math.floor(f));
     const k = f - i0;
     for (let ao = 0; ao < 8; ao++) {
-      const br = (zid === 'caves' ? 0.34 : 0.2) + (zid === 'caves' ? 0.36 : 0.26) * (ao / 7);
+      const br = (zid === 'caves' ? .38 : .24) + (zid === 'caves' ? .39 : .30) * (ao / 7);
       for (let ch = 0; ch < 3; ch++) blut[(t * 8 + ao) * 3 + ch] = (pal[i0]![ch]! * (1 - k) + pal[i0 + 1]![ch]! * k) * br + tintRgb[ch]! * 0.25;
     }
   }
@@ -364,6 +366,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         }
       }
     }
+  // Relief spans many tiles; the fake-wall buffer is included without exposing its borders.
+  sculptWalls(W,H,z,seed,fd,bd,kd);
   bc.putImageData(bImg, 0, 0);
   fc.putImageData(fImg, 0, 0);
   let fake: HTMLCanvasElement | null = null;
@@ -509,6 +513,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
 
   /** Где уже горит свисающий кристалл (x, y): соседние в грозди своего огня не получают. */
   const hangLit: number[][] = [];
+  const breakHints: [number,number][] = [];
 
   // ── кромки: трава, снег, карнизы; низ: корни, сосульки, натёки ──
   const top0 = z.top[0];
@@ -525,7 +530,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           const r = map.raw(tx + 1, ty, T.EMPTY) !== T.ONEWAY;
           if (l) edges.push(X, Y, TILE);
           else edges[edges.length - 1]! += TILE;
-          fc.drawImage(platformTile(zid, l, r, Math.floor(hash2(tx, ty, seed + 3) * PLATFORM_VARIANTS)), X, Y);
+          const start = edges[edges.length - 3]! / TILE;
+          fc.drawImage(platformTile(zid, l, r, platformVariant(start, ty, tx-start, seed+3)), X, Y);
         } else if (t === T.SPIKE) {
           let dir: 'up' | 'down' | 'left' | 'right' = 'up';
           if (solidAt(tx, ty + 1)) dir = 'up';
@@ -555,26 +561,14 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         if (openTop) px(fc, X, Y, '#f4fcff', TILE, 1);
       }
       if (t === T.BREAK) {
-        // волосяная трещина: стену можно разбить, но в глаза она не бросается — заметит тот, кто смотрит
-        // два рисунка на зону, печём один раз: холст на каждую клетку стоил больше всей остальной запечки
-        const v = hash2(tx, ty, seed + 77) < 0.5;
-        const key = `${zid}|crack|${v ? 1 : 0}`;
-        let crack = tileCache.get(key);
-        if (!crack) {
-          const P = new Pix(TILE, TILE);
-          if (v) {
-            P.line(6, 3, 8, 7, z.rock[0]);
-            P.line(8, 7, 7, 11, z.rock[0]);
-          } else {
-            P.line(9, 4, 7, 8, z.rock[0]);
-            P.line(7, 8, 9, 12, z.rock[0]);
-          }
-          crack = P.toCanvas();
-          tileCache.set(key, crack);
+        // Strong split with a bright chipped edge, not the ordinary material's grain.
+        fc.drawImage(fractureTile(zid,Math.floor(hash2(tx,ty,seed+77)*FRACTURE_VARIANTS)),X,Y);
+        // One subdued local light per visible cluster in very dark areas. No fake-wall hints.
+        if(z.dark>.45 && (openTop||openBot||openL||openR) && breakHints.length<10 &&
+          !breakHints.some(([u,v])=>Math.abs(u-X)<40&&Math.abs(v-Y)<40)){
+          breakHints.push([X,Y]);
+          glows.push({x:X+8,y:Y+8,r:25,color:'#d4efff',a:.24,flicker:0});
         }
-        fc.globalAlpha = 0.55;
-        fc.drawImage(crack, X, Y);
-        fc.globalAlpha = 1;
       }
       if (openTop && t !== T.ICE) {
         for (let c = 0; c < TILE; c++) {

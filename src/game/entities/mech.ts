@@ -3,8 +3,7 @@ import { TILE } from '../../config';
 import { T } from '../../engine/tilemap';
 import { drawSprite } from '../../gfx/atlas';
 import { drawStoryProp } from '../../gfx/story-props';
-import { hash2 } from '../../engine/rng';
-import { PLATFORM_VARIANTS, platformTile } from '../../gfx/platform-art';
+import { platformVariant, platformTile } from '../../gfx/platform-art';
 import { mix, rgba } from '../../gfx/canvas';
 import { drawText, textWidth } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
@@ -538,7 +537,7 @@ export class MovingPlatform extends Entity {
     ctx.fillRect(x-1,y-1,this.w+2,this.h+2);
     const count=Math.ceil(this.w/TILE);
     for(let i=0;i<count;i++){
-      const v=Math.floor(hash2(this.ox/TILE+i,this.oy/TILE,137)*PLATFORM_VARIANTS);
+      const v=platformVariant(this.ox/TILE,this.oy/TILE,i,137);
       ctx.drawImage(platformTile(p.zone.id,i===0,i===count-1,v,true),x+i*TILE,y);
     }
   }
