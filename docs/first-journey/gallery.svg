@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 636" width="1080" height="636" role="img" aria-labelledby="t d">
+<title id="t">Над сапожной. Фанские горы</title>
+<desc id="d">Пять синих клеток занимают левый и правый стволы и галерею над мастерской. В первый раз идём из нижнего левого входа наверх и направо, затем вниз к выходу. Назад можно пройти прямо через мастерскую.</desc>
+<rect width="1080" height="636" fill="#0c1925"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f3eee0">
+<text x="90" y="48" font-size="16" letter-spacing="3" fill="#94c6c8">ТЕНЬ ПАМИРА   /   ФАНСКИЕ ГОРЫ</text>
+<text x="88" y="105" font-size="46" font-weight="bold">Над сапожной</text>
+<text x="990" y="101" text-anchor="end" font-size="19" fill="#b7ced3">3 × 2 клетки  ·  2 комнаты</text>
+<path d="M90 150H990V490H690V320H390V490H90Z" fill="#1d4455" stroke="#80c2c6" stroke-width="3"/>
+<path d="M90 320H390V150M690 150V320H990" fill="none" stroke="#79b5bd" stroke-dasharray="5 6" opacity=".55" stroke-width="2"/>
+<rect x="398" y="328" width="284" height="154" fill="#513931" stroke="#edb36b" stroke-width="2"/>
+<g font-size="21" text-anchor="middle" font-weight="bold">
+<text x="240" y="198">Мокрый уступ</text>
+<text x="540" y="198">Полый настил</text>
+<text x="840" y="198">Сухой спуск</text>
+<text x="540" y="379" fill="#ffda97">Усто Шариф</text>
+</g>
+<g fill="none" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+<path d="M48 434H171L227 380 190 332 262 249H795Q870 249 870 320V363Q870 434 936 434H1032" stroke="#82efdc"/>
+<path d="M856 434H242" stroke="#ffbf70" stroke-dasharray="12 13"/>
+<path d="M215 335L190 332 185 359M514 233L537 249 514 265M853 340L870 363 887 340M1009 418L1032 434 1009 450" stroke="#82efdc"/>
+<path d="M267 418L242 434 267 450M552 418L527 434 552 450" stroke="#ffbf70"/>
+</g>
+<g stroke="#ffca82" stroke-width="4" fill="#0c1925"><rect x="383" y="409" width="22" height="50"/><rect x="675" y="409" width="22" height="50"/></g>
+<g fill="#b7ced3" font-size="18">
+<text x="113" y="396">Вход</text><text x="964" y="396" text-anchor="end">Выход</text>
+<text x="540" y="294" text-anchor="middle">«Ещё раз правой!»</text>
+</g>
+<path d="M90 546H151" stroke="#82efdc" stroke-width="6"/>
+<path d="M527 546H594" stroke="#ffbf70" stroke-width="6" stroke-dasharray="12 9"/>
+<g font-size="20"><text x="170" y="553">Первый путь по своду</text><text x="612" y="553">Назад через сапожную</text></g>
+<text x="90" y="601" font-size="17" fill="#afc6cb">Клетка 30 × 17 тайлов. Штрихи на скале — границы клеток без смены комнаты.</text>
+</g></svg>
