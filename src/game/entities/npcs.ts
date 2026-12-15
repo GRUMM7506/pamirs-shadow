@@ -1,3 +1,4 @@
+import shoreStory from '../../../docs/first-journey/production/lake.json';
 /** NPC, фрески и торговец. Фигурки и портреты собираются кодом из описаний в lore.ts. */
 import { TILE, UI_H as VIEW_H, UI_W as VIEW_W } from '../../config';
 import { fillFrame } from '../../ui/viewframe';
@@ -268,13 +269,29 @@ export class Npc extends Entity {
   talk(p: Play): void {
     if (this.opening || p.modal) return;
     const t = pickTalk(p, this.id);
+    // Only replace an idle line. Main conversations, quests and gifts keep priority.
+    const f = p.save.flags;
+    const lake = this.id === 'kampir' && p.def.id === 'l_village' && !t.key;
+    const echo = !lake ? null : f.fj_rare_isk === 4
+      ? !f.fj_isk_apple ? 'isk.apple' : null
+      : f['boss:nahang'] && f.fj_rare_isk !== 3 && !f.fj_isk_rumor ? 'isk.rumor' : null;
+    const lang = echo ? p.game.settings.lang : null;
+    const lines = echo
+      ? shoreStory.blocks[echo].map((row) => ({ who: row[0]!, text: row[lang === 'tg' ? 2 : lang === 'en' ? 3 : 1]! }))
+      : t.lines.map(([who, text]) => ({ who, text }));
     this.openLazy(
       p,
       Promise.all([registerCast(), import('../../ui/dialog')]).then(
         ([, m]) =>
           new m.DialogModal(
-            t.lines.map(([who, text]) => ({ who, text })),
-            (pl) => applyGift(pl, t.gift, this.cx, this.y),
+            lines,
+            (pl) => {
+              applyGift(pl, t.gift, this.cx, this.y);
+              if (echo) {
+                pl.save.flags[echo === 'isk.apple' ? 'fj_isk_apple' : 'fj_isk_rumor'] = 1;
+                pl.autosave();
+              }
+            },
           ),
       ),
       // прочитанным разговор становится, когда окно открылось: подарок и шаг поручения

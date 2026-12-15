@@ -76,3 +76,61 @@ for (const branch of ["sit", "whistle"])
       true,
     ]);
   });
+
+test("Бибигул · яблоко после подарков и песни", async ({ page }) => {
+  await page.goto("/?room=l_village&tx=7&ty=10&hd=1");
+  await page.waitForFunction(() => !!(window as unknown as W).__dev?.play());
+  const start = await page.evaluate(() => {
+    const { __dev: d, __loop: l } = window as unknown as W;
+    l.stop();
+    const p = d.play()!;
+    d.flag("boss:nahang");
+    d.flag("fj_rare_isk", 4);
+    d.drive([["", 50]]);
+    return p.save.coins;
+  });
+  const talk = async () => {
+    await page.evaluate(() => {
+      const d = (window as unknown as W).__dev;
+      d.drive([
+        ["", 3],
+        ["up", 1],
+      ]);
+    });
+    await page.waitForFunction(
+      () => !!(window as unknown as W).__dev.play()?.modal,
+    );
+    return page.evaluate(() => {
+      const d = (window as unknown as W).__dev,
+        p = d.play()!;
+      const line = (p.modal as Modal & { script: { text: string }[] })
+        .script[0]!.text;
+      for (let i = 0; i < 30 && p.modal; i++)
+        d.drive([
+          ["", 16],
+          ["confirm", 1],
+        ]);
+      const f = p.save.flags;
+      return [
+        line,
+        p.save.coins,
+        f["song:bread"] ?? 0,
+        f.fj_isk_apple ?? 0,
+      ] as const;
+    });
+  };
+  const first = await talk();
+  expect(first[1]).toBe(start + 40);
+  const delivery = await talk();
+  expect(delivery[0]).toContain("Курьер");
+  expect(delivery.slice(2)).toEqual([0, 0]);
+  expect(await page.evaluate(() => (window as unknown as W).__dev.play()!.save.flags["q:bread"])).toBe(1);
+  const bread = await talk();
+  expect(bread.slice(2)).toEqual([1, 0]);
+  let after = await talk();
+  for (let n = 0; n < 5 && !after[3]; n++) after = await talk();
+  expect(after[0]).toContain("конь");
+  expect(after[3]).toBe(1);
+  const idle = await talk();
+  expect(idle[0]).not.toBe(after[0]);
+});

@@ -284,3 +284,21 @@ export class LakeLegend extends Entity {
       prompt(p, x + 280, y + 148, data.labels.talk[lang(p)]!);
   }
 }
+
+/** Local, noncollectible reminder on the dry edge of the jetty. */
+export class ShoreApple extends Entity {
+  override render(c: C, _p: Play, x: number, y: number) {
+    c.fillStyle = "#3c1830";
+    c.fillRect(x + 232, y + 174, 12, 2);
+    c.fillStyle = "#d53a38";
+    c.fillRect(x + 234, y + 168, 6, 7);
+    c.fillRect(x + 233, y + 169, 3, 4);
+    c.fillRect(x + 239, y + 172, 2, 2);
+    c.fillStyle = "#ffe3a1";
+    c.fillRect(x + 238, y + 169, 2, 3);
+    c.fillRect(x + 237, y + 170, 2, 1);
+    c.fillStyle = "#aee599";
+    c.fillRect(x + 236, y + 166, 3, 2);
+    c.fillRect(x + 233, y + 165, 4, 2);
+  }
+}

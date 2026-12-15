@@ -1,4 +1,4 @@
-import { LakeLegend } from './entities/lake-legend';
+import { LakeLegend, ShoreApple } from './entities/lake-legend';
 import { shoreVisit } from './shore-visit';
 /** Сцена игры: комната, герой, сущности, бой, переходы, свет, HUD. */
 import { FPS, FRAME, MOVE, STAR_PERK, TILE, VIEW_H, VIEW_W } from '../config';
@@ -501,6 +501,7 @@ export class Play implements Scene, PlayerHost {
         if (prevZone === def.zone || !prevZone) this.autosave();
       }
       if (id === 'l_shore' && state === 3) this.ents.push(new LakeLegend());
+      if (id === 'l_shore' && state === 4 && this.save.flags.fj_isk_apple) this.ents.push(new ShoreApple());
     }
     if (prevZone !== def.zone) {
       this.banner = { title: this.zone.name, sub: this.zone.sub, t: 0 };
