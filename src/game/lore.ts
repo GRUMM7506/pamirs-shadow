@@ -78,7 +78,7 @@ registerCounter('lambs', 'найдено ягнят', lambCount);
 export const NPCS: Record<string, NpcDef> = {
   nasiba: {
     name: 'Насиба', color: '#ffd6a0', pitch: 1.03,
-    face: { skin: '#cc9370', hair: '#453543', hat: 'cap', hatColor: '#798965', cloth: '#673e55', cloth2: '#d8b385' },
+    face: { skin: '#cc9370', hair: '#392936', eyes: '#52322b', hat: 'cap', hatColor: '#798965', hatColor2: '#d8b385', cloth: '#673e55', cloth2: '#d8b385', smile: true },
     talks: [],
     idle: ['Водитель отвечает не только за тех, кого повёз.'],
   },

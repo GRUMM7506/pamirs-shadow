@@ -80,10 +80,10 @@ export function frameIndex(act: number, breath: number, blink: number, turn: num
   return ((act * 2 + breath) * 2 + blink) * 2 + turn;
 }
 
-// World-scale character artwork is unchanged. These five pilot costumes receive
+// World-scale character artwork is unchanged. These pilot costumes receive
 // individually placed details on a 4x transparent canvas, not a filtered upscale.
 // Only frames actually seen in Play are cached; the editor can still use 44x40 frames.
-const HD_CAST = new Set(['kampir', 'bobo', 'rafik', 'zebo', 'alpinist']);
+const HD_CAST = new Set(['kampir', 'bobo', 'rafik', 'zebo', 'alpinist', 'nasiba']);
 const detailFrames = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 const DETAIL_LIMIT = 48;
 
@@ -162,6 +162,14 @@ export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: nu
     stroke(pale, [left+.7,R.shY+1,left+1.5,R.shY+2.6,left+1.1,R.waist-.3], .55);
     stroke(dark, [right-1.6,R.shY+1.7,right-2.3,R.waist-1,right-1.1,R.hem], .55);
     switch (id) {
+      case 'nasiba':
+        // A practical plum driving jacket, lapels, zipper and welt pocket.
+        stroke('#d8b385', [left+1,R.shY+.9,NPC_CX-.4,R.shY+3,NPC_CX+2,R.shY+.9], .65);
+        stroke('#b58b99', [NPC_CX-.4,R.shY+3,NPC_CX-.4,R.waist+.5], .52);
+        stroke('#3a283b', [left+.9,R.waist-1.5,left+3,R.waist-1.2], .65);
+        stroke('#d8b385', [left+1,R.waist-1.8,left+3,R.waist-1.5], .3);
+        dot('#e6c49b',NPC_CX-.4,R.shY+4.1,.42);
+        break;
       case 'bobo':
         for (let u = left+1; u < right; u += 2.6)
           stroke(lit(fabric,.34), [u,R.shY+2,u-.2,R.waist-.5,u-.9,R.hem-.5], .4);
@@ -201,8 +209,8 @@ export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: nu
     stroke(lit(hat,.5),[X(.9),band-.5,X(3),band-.8,X(6.2),band-.45],.48);
     if (id==='bobo' || id==='kampir' || id==='zebo') {
       for(let u=1.5;u<6;u+=1.6) diamond(trim,X(u),band,.5,.55);
-    } else if (id==='rafik') {
-      stroke('#f9c46c',[X(2.3),hy-.55,X(4.5),hy-.55],.6);
+    } else if (id==='rafik' || id==='nasiba') {
+      stroke(id==='nasiba' ? '#e5d3a6' : '#f9c46c',[X(2.3),hy-.55,X(4.5),hy-.55],.6);
     } else {
       stroke('#ffe4ed',[X(2),hy+.3,X(4.5),hy+.45,X(6.4),hy+.25],.7);
     }
@@ -216,6 +224,18 @@ export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: nu
       stroke(shade(f.skin,.74),[X(5.15),hy+4.5,X(5.65),hy+4.95],.35);
     }
   });
+  if (id==='nasiba') {
+    // The long hair is drawn in the original low-res silhouette too.
+    mask([f.hair,shade(f.hair,.8),lit(f.hair,.3)],hx-2,hy+1,hx+9,hy+12,() => {
+      stroke('#795766',[X(.35),hy+2.1,X(.05),hy+5.4,X(-.35),hy+8.7,X(.1),hy+10.5],.42);
+      stroke('#b08491',[X(.6),hy+3.5,X(.3),hy+5.6],.28);
+    });
+    mask([f.skin,shade(f.skin,.78),lit(f.skin,.15)],hx-1,hy+1,hx+9,hy+7,() => {
+      stroke('#774c50',[X(4.75),hy+5.65,X(5.55),hy+5.85,X(6.35),hy+5.45],.32);
+      stroke('#edbd92',[X(3.2),hy+4.4,X(4.2),hy+4.6],.34);
+    });
+    dot('#e6b982',X(2.1),hy+4.75,.38);
+  }
   if (!blink && !f.glasses) {
     dot('#f8e4bb',X(4.28),hy+3.26,.22);
     dot('#f8e4bb',X(6.26),hy+3.25,.22);

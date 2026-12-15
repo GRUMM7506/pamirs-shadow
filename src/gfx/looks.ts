@@ -80,6 +80,22 @@ export interface Look {
 }
 
 export const LOOKS: Record<string, Look> = {
+  // Nasiba is a city driver, not the generic male/chapan fallback.
+  nasiba: {
+    build: 'woman',
+    garment: 'jacket',
+    stripe: '#d8b385',
+    scarf: '#b6c49a',
+    pants: '#343746',
+    boots: '#342b34',
+    prop: 'none',
+    hairLong: true,
+    brows: 'thin',
+    face: 'soft',
+    earrings: '#e6b982',
+    bg: 'city',
+    dir: 1,
+  },
   sharif: { build: 'old', garment: 'vest', stripe: '#e7b879', sash: '#95613f', scarf: '#713e3b', prop: 'phone', wrinkles: 2, brows: 'bushy', bg: 'cave', face: 'square' },
   hisor_final_keeper: {
     build: 'guard', garment: 'coat', stripe: '#bf9e78', sash: '#805144', scarf: '#765168',
