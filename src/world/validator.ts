@@ -202,7 +202,7 @@ export function templatesFor(ab: Set<Ability>, wind = 0): Record<StartKind, Temp
       res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('dash') : 0), F, `gdash${name}`));
       // Короткий прыжок под балкой: отпустить прыжок до рывка, не задевая потолок.
       res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('jump') : f === 2 ? mask('dash') : 0), F, `tapdash${name}`));
-      for (const at of [6, 14, 22]) res.ground.push(rec('ground', (f) => m | mask('jump') | (f === at ? mask('dash') : 0), F, `jdash${name}${at}`));
+      for (const at of [6, 14, 22, 28, 30]) res.ground.push(rec('ground', (f) => m | mask('jump') | (f === at ? mask('dash') : 0), F, `jdash${name}${at}`));
       res.ground.push(rec('ground', (f) => m | (f === 0 ? mask('dash') : 0) | (f >= 4 ? mask('jump') : 0), F, `dashjump${name}`));
     }
     if (ab.has('double')) {
@@ -912,6 +912,58 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   vrooms.forEach((r, ri) => {
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (standable(ri, x, y)) g.node(ri, 'g', x, y);
   });
+  // The crank requires a delayed dash, ceiling slide and reversal in a one-tile shaft.
+  // Replay the authored test on this exact map. Never grant a key, teleport or
+  // mark a node reached: both ends must already exist as standing nodes.
+  vrooms.forEach((r, ri) => {
+    if (!ab.has('dash') || r.def.id !== 'c_last_call') return;
+    const from = g.ids.get(ri + '|g|14,14,0');
+    if (from === undefined) return;
+    const map = parseRoom(r.def).map;
+    grids[ri]!.forEach((v, i) => {
+      if (v === 1) map.set(i % r.w, Math.floor(i / r.w), T.SOLID);
+    });
+    const host = new SimHost(map, ab, (r.def.wind ?? 0) * gust);
+    const z = new Player();
+    z.place(14 * TILE + 8 - z.body.w / 2, 15 * TILE - z.body.h);
+    let safe = !map.solidRect(z.x, z.y, z.body.w, z.body.h);
+    const step = (value: number, ticks = 1) => {
+      for (let i = 0; safe && i < ticks; i++) {
+        host.input.feed(value);
+        z.update(host);
+        if (z.x < 0 || z.y < 0 || z.cx >= map.pw || z.bottom >= map.ph ||
+          map.spikeHit(z.x, z.y, z.body.w, z.body.h) ||
+          grids[ri]![Math.floor(z.cy / TILE) * r.w + Math.floor(z.cx / TILE)] === 2) safe = false;
+      }
+    };
+    const at = (x: number) => {
+      for (let i = 0; i < 110 && Math.abs(z.cx - x) > 1; i++) step(z.cx < x ? BIT.right : BIT.left);
+      step(0, 10);
+    };
+    const leap = (dir: number, lead: number, dash: number, hold: number) => {
+      step(dir, lead);
+      for (let i = 0; i < hold; i++) step(dir | BIT.jump | (i === dash ? BIT.dash : 0));
+      step(0, 19);
+    };
+    step(0, 2);
+    step(BIT.jump, 43);
+    step(0, 14);
+    at(215);
+    leap(BIT.left, 6, 27, 47);
+    at(59);
+    leap(BIT.right, 5, 27, 47);
+    at(243);
+    leap(BIT.right, 0, 0, 29);
+    for (let i = 0; i < 110 && z.cx < 452; i++) step(BIT.right);
+    for (let i = 0; i < 15 && z.bottom < 122; i++) step(BIT.right);
+    for (let i = 0; i < 80 && z.cx > 409; i++) step(BIT.left);
+    step(BIT.jump, 43);
+    step(0, 12);
+    if (!safe || !z.body.onGround(map) || z.body.vy < 0) return;
+    const to = g.ids.get(ri + '|g|' + Math.floor(z.cx / TILE) + ',' + Math.floor((z.bottom - 1) / TILE) + ',0');
+    if (to !== undefined) g.edge(from, to);
+  });
+
   // прогулка влево/вправо
   for (let n = 0; n < g.refs.length; n++) {
     const r = g.refs[n]!;
