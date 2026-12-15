@@ -11,6 +11,7 @@ import { drawBackground, getBackground } from '../gfx/backgrounds';
 import { cancelAtmosPreparation, prepareAtmos } from '../gfx/atmos-prebaked';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
+import { Prologue } from './prologue';
 import { Play } from '../game/play';
 import { deleteSlot, exportSave, loadSlot, newSave, ngPlusSave, pickSaveFile, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData } from '../game/save';
 import { readSaveFile } from '../game/transfer';
@@ -71,13 +72,15 @@ export function lastSlot(): number {
   return Number.isFinite(v) ? v : -1;
 }
 
-export function startGame(game: Game, save: SaveData, slot: number): void {
+export function startGame(game: Game, save: SaveData, slot: number, fresh = false): void {
   storeSet(LAST_KEY, String(slot));
   writeSlot(slot, save);
   sound.unlock();
   // Подготовка идёт во время прежнего затемнения; медленная сеть не блокирует вход.
   warmSaveAtmos(save);
-  game.setScene(new Play(game, save, slot), 40);
+  const play=new Play(game, save, slot);
+  if (fresh && save.room==='c_roof') game.setScene(new Prologue(game,()=>game.setScene(play)),40);
+  else game.setScene(play,40);
 }
 
 /** Выбранная зона готовится, пока игрок ещё находится в меню. */
@@ -162,7 +165,7 @@ export class Title implements Scene {
     if (installMode()) out.push('Установить игру');
     out.push('Достижения', 'Облик', 'Магнитофон', 'Настройки', 'Перенос прогресса');
     if (updateSupported() && !updateReady()) out.push('Проверить обновления');
-    out.push('Что нового', 'Титры');
+    out.push('Вступление', 'Что нового', 'Титры');
     return out;
   }
   slotItems(): string[] {
@@ -270,7 +273,7 @@ export class Title implements Scene {
               this.keysSel = g.input.keyStyle;
               this.page = 'keys';
             } else {
-              startGame(g, this.pending, this.slotSel);
+              startGame(g, this.pending, this.slotSel, true);
               this.pending = null;
             }
           }
@@ -290,7 +293,7 @@ export class Title implements Scene {
           g.input.setKeyStyle(g.settings.keyStyle, g.settings.keyHints !== 0);
           g.input.lastUsed = {};
           g.saveSettings();
-          startGame(g, this.pending, this.slotSel);
+          startGame(g, this.pending, this.slotSel, true);
           this.pending = null;
         } else if (back) this.page = 'diff';
         break;
@@ -373,6 +376,10 @@ export class Title implements Scene {
       case 'Что нового':
         this.news = visibleNews(skinOwned('star')).slice(0, 2);
         this.page = 'news';
+        break;
+      case 'Вступление':
+        sound.unlock();
+        this.game.setScene(new Prologue(this.game,()=>this.game.setScene(this)),18);
         break;
       case 'Титры':
         this.page = 'credits';
@@ -637,7 +644,7 @@ export class Title implements Scene {
     const n = this.mainItems().length;
     // с «Магнитофоном» пунктов стало больше: ряд не ниже, чем был при том же наборе до него
     const step = n > 11 ? 12 : n > 10 ? 13 : n > 8 ? 14 : 15;
-    return (n > 9 ? 112 : 120) + i * step;
+    return (n > 9 ? 112 : 120) + i * Math.min(step, Math.floor(130 / (n - 1)));
   }
   /** Главное меню: тёмная колонна под пунктами, пункты проявляются лесенкой. */
   renderMain(ctx: CanvasRenderingContext2D): void {

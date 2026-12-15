@@ -159,6 +159,7 @@ export class Play implements Scene, PlayerHost {
   hitstop = 0;
   flash = 0;
   flashColor = '#ffffff';
+  cinematic = false;
   time = 0;
   roomTime = 0;
   attack: AttackState | null = null;
@@ -488,6 +489,7 @@ export class Play implements Scene, PlayerHost {
     this.player.platformDx = 0;
     // арена непобеждённого стража — тишина до пробуждения. Тихо: победный аккорд — только когда страж
     // и правда повержен, а не при входе на арену или повторе боя
+    if (this.cinematic) return;
     if (def.boss && !this.save.flags['boss:' + def.boss]) sound.music(null, true);
     else sound.music(def.boss ? this.zone.music : (def.music ?? this.zone.music));
     this.prepareNextAtmos();
@@ -1731,7 +1733,7 @@ export class Play implements Scene, PlayerHost {
       ctx.globalAlpha = 1;
     }
     drawRoomFade(ctx, this, this.fadeDir);
-    if (!this.modal?.hidesHud) drawHud(ctx, this);
+    if (!this.cinematic && !this.modal?.hidesHud) drawHud(ctx, this);
     // сильный сбой задевает и сердца с полосой стража
     if (glitch > 0.75) drawGlitch(ctx, glitch, this.time);
     if (this.game.settings.crt) getPost().crt(ctx);

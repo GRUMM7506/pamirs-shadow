@@ -41,7 +41,7 @@ function stored(): Set<string> {
 
 /** Запомнить, что запись прозвучала. */
 export function markHeard(id: string): void {
-  if (!TRACKS[id]) return;
+  if (id === 'title' || !TRACKS[id]) return;
   const set = stored();
   if (set.has(id)) return;
   set.add(id);

@@ -1,4 +1,5 @@
 /** WebAudio-реализация звука: SFX из буферов, трекер-секвенсор с упреждающим планированием, слои по интенсивности. */
+import { prologueScore } from './prologue';
 import { TAPE, TAPE_SAME, type OwnTape, type SoundApi } from './sound';
 import { renderSfx, SFX } from './synth';
 import { buildSong, musicianBar, type Layer, type NoteEv, type Song } from './music';
@@ -196,6 +197,9 @@ export class WebAudioSound implements SoundApi {
     }
   }
 
+  score() {
+    return this.ctx ? prologueScore(this.ctx,this.musicBus,this.sfxBus) : undefined;
+  }
   setVolumes(music: number, sfx: number): void {
     this.vol = { music, sfx };
     this.applyVolumes();
