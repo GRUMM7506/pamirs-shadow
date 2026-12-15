@@ -7,13 +7,12 @@ import { BOSS_HP } from '../tune';
 import { bossHpMul, bossPhases, bossTempo } from '../difficulty';
 import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
-import { drawText, type TextOpts } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
 import { makeCanvas, mix } from '../../gfx/canvas';
 import { bakeScale, HD } from '../../gfx/hd';
-import { drawGlow } from '../../gfx/light';
 import { drawLeo, gallopPose, LEO, mixPose, walkPose, type LeoAnchors, type LeoPose } from '../../gfx/leopardart';
-import { crack, dashed, disc, fr, halo, line, noise, ring, rim, rows } from '../../gfx/bossfx';
+import { drawSerpentHead, drawSerpentSign, drawSerpentClaws, drawSerpentSignGlow, drawSerpentHeadGlow } from '../../gfx/serpentart';
+import { crack, dashed, disc, fr, halo, line, noise, ring, rows } from '../../gfx/bossfx';
 import { T } from '../../engine/tilemap';
 import type { HitKind } from '../entity';
 import { Entity } from '../entity';
@@ -1233,52 +1232,6 @@ export const GRID_STEP = 64;
 export const GRID_W = 24;
 const GRID_GAP = 52;
 
-/** Череп Аждаҳо: строки [dy, x0, x1], «вперёд» — +x. */
-const SERPENT_HEAD = [
-  -14, -12, -4, -13, -15, 0, -12, -17, 3, -11, -18, 5, -10, -19, 7, -9, -20, 9, -8, -20, 10, -7, -20, 12, -6, -20, 14, -5, -20, 17, -4, -20, 19, -3, -20, 20, -2, -20, 20, -1, -19,
-  20, 0, -19, 20, 1, -18, 19, 2, -18, 18, 3, -17, 17,
-];
-/** Буква на вывеске: общий объект настроек, без нового на каждый сегмент. */
-const SEG_TXT: TextOpts = { align: 'center', color: '#ffffff', shadow: null };
-/** Ореол вывески Аждаҳо: радиус спрайта (целый) для стороны сегмента sz. */
-const SEG_GLOW_R = (sz: number): number => Math.ceil(sz * 1.15);
-const segGlowCache = new Map<string, HTMLCanvasElement[]>();
-let segGlowS = 0;
-/** Спрайт свечения вывески: мягкий ореол и повторная неоновая трубка, в полном разрешении экрана. */
-function segGlow(color: string, sz: number): HTMLCanvasElement {
-  if (segGlowS !== HD.s) {
-    segGlowS = HD.s;
-    segGlowCache.clear();
-  }
-  let arr = segGlowCache.get(color);
-  if (!arr) {
-    arr = [];
-    segGlowCache.set(color, arr);
-  }
-  const hit = arr[sz];
-  if (hit) return hit;
-  const k = HD.s;
-  const R = SEG_GLOW_R(sz);
-  const cv = makeCanvas(R * 2 * k, R * 2 * k);
-  const c = cv.getContext('2d')!;
-  c.setTransform(k, 0, 0, k, 0, 0);
-  c.globalCompositeOperation = 'lighter';
-  c.globalAlpha = 0.32;
-  drawGlow(c, color, R, R, sz * 1.15);
-  c.globalAlpha = 0.45;
-  c.fillStyle = color;
-  const L = R - (sz >> 1);
-  c.fillRect(L + 1, L, sz - 2, 1);
-  c.fillRect(L + 1, L + sz - 1, sz - 2, 1);
-  c.fillRect(L, L + 1, 1, sz - 2);
-  c.fillRect(L + sz - 1, L + 1, 1, sz - 2);
-  arr[sz] = cv;
-  return cv;
-}
-
-/** Нижняя челюсть Аждаҳо. */
-const SERPENT_JAW = [4, -16, 16, 5, -16, 16, 6, -15, 15, 7, -14, 13, 8, -13, 10, 9, -11, 5];
-
 // ─────────────────────────────────────────────────────────────
 // 1. Аждаҳо из вывесок — неоновый змей из букв. Бить в голову.
 export class Serpent extends Boss {
@@ -1492,252 +1445,76 @@ export class Serpent extends Boss {
   private segSize(i: number): number {
     return 17 - (i >> 1);
   }
+  /** Render-space position shared by artwork and its light pass. */
+  private signX(i: number, ox: number): number {
+    const glitch = this.phase === 3 && noise(i, this.animT >> 2) < 0.18 ? (noise(i, this.animT) < 0.5 ? -2 : 2) : 0;
+    return this.segs[i]!.x + ox + glitch + (this.dyingT > 0 ? Math.round((noise(i, this.dyingT) - 0.5) * 3) : 0);
+  }
+  private signY(i: number, oy: number): number {
+    return this.segs[i]!.y + oy + this.segDrop(i);
+  }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     this.mark(x, y);
-    const ox = x - this.x;
-    const oy = y - this.y;
-    const W = this.white;
-    const q = this.quake;
-    const hx0 = Math.round(x + this.w / 2) + q;
-    const hy0 = Math.round(y + this.h / 2);
-    // провода между вывесками: провисают и качаются
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#120a1e';
+    const ox=x-this.x,oy=y-this.y,W=this.white;
+    const hx=x+this.w/2+this.quake,hy=y+this.h/2+(this.state===4?2:0);
+    const f=this.vx2>=0?1:-1;
+    const pink=this.phase===3?'#ff2a5a':'#ff3d8b',cyan=this.phase===3?'#ffd23f':'#3fe0d0';
+    // Continuous curved articulated cable, with no pixel stepping.
+    ctx.save();
     ctx.beginPath();
-    let px0 = hx0 - (this.vx2 >= 0 ? 10 : -10);
-    let py0 = hy0 + 2;
-    for (let i = 0; i < this.segs.length; i++) {
-      const s = this.segs[i]!;
-      const sx = s.x + ox;
-      const sy = s.y + oy;
-      ctx.moveTo(px0, py0);
-      ctx.quadraticCurveTo((px0 + sx) / 2, (py0 + sy) / 2 + 5 + Math.sin(this.animT * 0.08 + i) * 1.5, sx, sy);
-      px0 = sx;
-      py0 = sy;
+    let px0=hx-f*10,py0=hy+2;
+    ctx.moveTo(px0,py0);
+    for(let i=0;i<this.segs.length;i++){
+      const sx=this.signX(i,ox),sy=this.signY(i,oy);
+      ctx.quadraticCurveTo((px0+sx)/2,(py0+sy)/2+5+Math.sin(this.animT*.08+i)*1.5,sx,sy);
+      px0=sx;py0=sy;
     }
-    ctx.stroke();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#4a3a66';
-    ctx.stroke();
-    // сегменты — вывески с буквами, от хвоста к голове
-    for (let i = this.segs.length - 1; i >= 0; i--) {
-      const s = this.segs[i]!;
-      const glitch = this.phase === 3 && noise(i, this.animT >> 2) < 0.18 ? (noise(i, this.animT) < 0.5 ? -2 : 2) : 0;
-      const sx = Math.round(s.x + ox) + glitch + (this.dyingT > 0 ? Math.round((noise(i, this.dyingT) - 0.5) * 3) : 0);
-      const sy = Math.round(s.y + oy) + this.segDrop(i);
-      const on = this.tubeOn(i);
-      const c = this.tubeColor(i);
-      const sz = this.segSize(i);
-      const h2 = sz >> 1;
-      const L = sx - h2;
-      const T = sy - h2;
-      // две пары лап — гнутые трубки с когтями-лампочками, загребают воздух
-      if (i === 1 || i === 6) {
-        for (let k = -1; k <= 1; k += 2) {
-          const sw = Math.round(Math.sin(this.animT * 0.12 + i + k) * 2);
-          const lx = sx + k * 4;
-          ctx.fillStyle = '#0b0616';
-          ctx.fillRect(lx - 1, T + sz - 1, 3, 7);
-          ctx.fillRect(lx - 1 + sw - 2, T + sz + 5, 7, 3);
-          ctx.fillStyle = W ? '#ffffff' : on ? c : '#4a3050';
-          ctx.fillRect(lx, T + sz, 1, 6);
-          ctx.fillRect(lx + sw - 2, T + sz + 6, 5, 1);
-          ctx.fillStyle = W ? '#ffffff' : '#f4ecd8';
-          ctx.fillRect(lx + sw - 2, T + sz + 7, 1, 1);
-          ctx.fillRect(lx + sw, T + sz + 7, 1, 1);
-          ctx.fillRect(lx + sw + 2, T + sz + 7, 1, 1);
-        }
-      }
-      // спинной гребень — неоновый плавник
-      ctx.fillStyle = '#0b0616';
-      ctx.fillRect(sx - 3, T - 4, 7, 4);
-      ctx.fillRect(sx - 1, T - 6, 3, 2);
-      ctx.fillStyle = W ? '#ffffff' : on ? c : '#3a2a4a';
-      ctx.fillRect(sx - 2, T - 3, 5, 1);
-      ctx.fillRect(sx - 1, T - 4, 3, 1);
-      ctx.fillRect(sx, T - 5, 1, 1);
-      // короб вывески: тёмная рамка, стекло со светлой верхней кромкой
-      ctx.fillStyle = '#0b0616';
-      ctx.fillRect(L - 1, T - 1, sz + 2, sz + 2);
-      ctx.fillStyle = '#1c1030';
-      ctx.fillRect(L, T, sz, sz);
-      ctx.fillStyle = '#2a1846';
-      ctx.fillRect(L + 1, T + 1, sz - 2, 2);
-      // неоновая трубка со скруглёнными углами
-      ctx.fillStyle = W ? '#ffffff' : on ? c : '#4a3050';
-      ctx.fillRect(L + 1, T, sz - 2, 1);
-      ctx.fillRect(L + 1, T + sz - 1, sz - 2, 1);
-      ctx.fillRect(L, T + 1, 1, sz - 2);
-      ctx.fillRect(L + sz - 1, T + 1, 1, sz - 2);
-      // разбитое стекло со второй фазы
-      if (this.phase >= 2 && noise(i, 3) < 0.45) {
-        ctx.fillStyle = '#8a7aa8';
-        const cx0 = L + 2 + Math.floor(noise(i, 4) * (sz - 6));
-        line(ctx, cx0, T + 2, cx0 + 3, T + 6);
-        line(ctx, cx0 + 3, T + 6, cx0 + 1, T + sz - 3);
-      }
-      const letter = this.letters[(this.letters.length - 1 - i + this.letters.length * 4) % this.letters.length]!;
-      SEG_TXT.color = W ? '#ffffff' : on ? c : '#4a3050';
-      drawText(ctx, letter, sx, sy - 5, SEG_TXT);
-      // кронштейн снизу
-      ctx.fillStyle = '#4a3a60';
-      ctx.fillRect(sx - 1, T + sz + 1, 3, 1);
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.lineWidth=3.1;ctx.strokeStyle='#0b0718';ctx.stroke();
+    ctx.lineWidth=1.6;ctx.strokeStyle='#675281';ctx.stroke();
+    ctx.lineWidth=.45;ctx.strokeStyle=cyan;ctx.stroke();
+    ctx.restore();
+    for(let i=this.segs.length-1;i>=0;i--){
+      const sx=this.signX(i,ox),sy=this.signY(i,oy),on=this.tubeOn(i),c=this.tubeColor(i),sz=this.segSize(i);
+      if(i===1||i===6)drawSerpentClaws(ctx,sx,sy,sz,on?c:'#4a3050',this.animT,i,W);
+      const letter=this.letters[(this.letters.length-1-i+this.letters.length*4)%this.letters.length]!;
+      drawSerpentSign(ctx,sx,sy,sz,letter,c,on,W,this.phase>=2&&noise(i,3)<.45);
     }
-    // ───── голова: череп-вывеска с неоновой трубкой по контуру
-    const f = this.vx2 >= 0 ? 1 : -1;
-    const stun = this.state === 4;
-    const hx = hx0;
-    const hy = hy0 + (stun ? 2 : 0);
-    const open = this.state === 2 ? 7 : this.windup > 0 || this.state === 1 ? 5 + (this.animT % 6 < 3 ? 1 : 0) : stun ? 3 : 1 + (Math.sin(this.animT * 0.1) > 0.6 ? 1 : 0);
-    const pink = this.phase === 3 ? '#ff2a5a' : '#ff3d8b';
-    const cyan = this.phase === 3 ? '#ffd23f' : '#3fe0d0';
-    const t = this.animT;
-    // тёмная подложка: неоновая голова не тонет в неоновом городе
-    halo(ctx, '#05020a', hx, hy - 2, 40, 1);
-    ctx.globalAlpha = 1;
-    // усы-провода тянутся назад
-    for (let i = 0; i < 14; i++) {
-      const wx = 18 - i * 2.4;
-      const wy = 2 + i * 0.9 + Math.sin(t * 0.15 - i * 0.5) * i * 0.25;
-      ctx.fillStyle = W ? '#ffffff' : i % 3 === 0 ? '#ffffff' : cyan;
-      fr(ctx, f, hx, Math.round(wx), Math.round(hy + wy + open * 0.5), 1, 1);
-    }
-    // рога-антенны с лампочками
-    for (let k = 0; k < 2; k++) {
-      const bx = k ? -2 : -8;
-      const tipX = bx - 9 + Math.round(Math.sin(t * 0.06 + k) * 1);
-      const tipY = hy - 26 + k * 2;
-      ctx.fillStyle = '#0b0616';
-      for (let j = 0; j <= 10; j++) fr(ctx, f, hx, Math.round(bx + ((tipX - bx) * j * j) / 100) - 1, Math.round(hy - 12 + ((tipY - hy + 12) * j) / 10) - 1, 3, 3);
-      ctx.fillStyle = W ? '#ffffff' : k ? cyan : mix2(cyan, '#1c1030');
-      for (let j = 0; j <= 10; j++) fr(ctx, f, hx, Math.round(bx + ((tipX - bx) * j * j) / 100), Math.round(hy - 12 + ((tipY - hy + 12) * j) / 10), 1, 1);
-      const lit = (t >> 4) % 2 === k || this.windup > 0;
-      ctx.fillStyle = '#0b0616';
-      fr(ctx, f, hx, tipX - 2, tipY - 2, 5, 5);
-      ctx.fillStyle = W ? '#ffffff' : lit ? '#ffffff' : pink;
-      fr(ctx, f, hx, tipX - 1, tipY - 1, 3, 3);
-    }
-    // гребень на затылке — три неоновых шипа
-    for (let k = 0; k < 3; k++) {
-      const sy0 = hy - 10 + k * 6 + Math.round(Math.sin(t * 0.1 + k) * 0.6);
-      for (let j = 0; j < 7; j++) {
-        const hh = Math.max(1, 6 - j);
-        ctx.fillStyle = '#0b0616';
-        fr(ctx, f, hx, -21 - j, sy0 - (hh >> 1) - 1, 1, hh + 2);
-        ctx.fillStyle = W ? '#ffffff' : j === 6 || j === 0 ? pink : '#2a1846';
-        fr(ctx, f, hx, -21 - j, sy0 - (hh >> 1), 1, hh);
-      }
-    }
-    // нижняя челюсть (позади черепа, отходит вниз)
-    ctx.fillStyle = '#0b0616';
-    rows(ctx, f, hx, hy + open, SERPENT_JAW, 1);
-    fr(ctx, f, hx, -17, hy + 2, 5, open + 4);
-    ctx.fillStyle = W ? '#ffffff' : '#1c1030';
-    rows(ctx, f, hx, hy + open, SERPENT_JAW);
-    ctx.fillStyle = W ? '#ffffff' : pink;
-    rim(ctx, f, hx, hy + open, SERPENT_JAW);
-    // пасть изнутри светится
-    if (open > 2 && !W) {
-      ctx.fillStyle = '#3a0a24';
-      fr(ctx, f, hx, -13, hy + 4, 28, open);
-      ctx.fillStyle = this.state === 2 ? '#ffd23f' : '#ff3d8b';
-      fr(ctx, f, hx, -11, hy + 4 + (open >> 1), 10, 1);
-    }
-    // зубы-лампочки: сверху вниз и снизу вверх
-    ctx.fillStyle = W ? '#ffffff' : '#f4ecd8';
-    for (let i = -10; i <= 12; i += 4) {
-      fr(ctx, f, hx, i, hy + 4, 2, 2);
-      fr(ctx, f, hx, i + 2, hy + 2 + open, 2, 2);
-    }
-    ctx.fillStyle = '#ffffff';
-    fr(ctx, f, hx, 15, hy + 4, 1, 4);
-    fr(ctx, f, hx, 1, hy + 4, 1, 3);
-    // череп
-    ctx.fillStyle = '#0b0616';
-    rows(ctx, f, hx, hy, SERPENT_HEAD, 1);
-    ctx.fillStyle = W ? '#ffffff' : '#120824';
-    rows(ctx, f, hx, hy, SERPENT_HEAD);
-    if (!W) {
-      ctx.fillStyle = '#1e1038';
-      for (let dy = -12; dy <= 2; dy += 3) rows(ctx, f, hx, hy, SERPENT_HEAD, 0, dy, dy);
-      ctx.fillStyle = '#2a1846';
-      rows(ctx, f, hx, hy, SERPENT_HEAD, 0, -13, -12);
-      // панель-вывеска на щеке с заклёпками
-      ctx.fillStyle = '#140a24';
-      fr(ctx, f, hx, -17, hy - 6, 12, 8);
-      ctx.fillStyle = '#4a3a66';
-      fr(ctx, f, hx, -17, hy - 6, 1, 1);
-      fr(ctx, f, hx, -6, hy - 6, 1, 1);
-      fr(ctx, f, hx, -17, hy + 1, 1, 1);
-      fr(ctx, f, hx, -6, hy + 1, 1, 1);
-      // молния-зигзаг на панели
-      ctx.fillStyle = cyan;
-      fr(ctx, f, hx, -15, hy - 4, 4, 1);
-      fr(ctx, f, hx, -12, hy - 3, 2, 1);
-      fr(ctx, f, hx, -11, hy - 2, 4, 1);
-      fr(ctx, f, hx, -8, hy - 1, 1, 1);
-    }
-    ctx.fillStyle = W ? '#ffffff' : pink;
-    rim(ctx, f, hx, hy, SERPENT_HEAD);
-    // бровь и ноздря
-    ctx.fillStyle = W ? '#ffffff' : cyan;
-    for (let i = 0; i < 16; i++) fr(ctx, f, hx, -4 + i, hy - 11 + (i >> 2), 1, 1);
-    fr(ctx, f, hx, 16, hy - 4, 2, 1);
-    // глаз: в оглушении — крестик, в ярости — белый
-    ctx.fillStyle = '#05020a';
-    fr(ctx, f, hx, 1, hy - 8, 9, 6);
-    if (stun) {
-      ctx.fillStyle = W ? '#ffffff' : '#ffd23f';
-      for (let i = 0; i < 5; i++) {
-        fr(ctx, f, hx, 3 + i, hy - 8 + i + 1, 1, 1);
-        fr(ctx, f, hx, 7 - i, hy - 8 + i + 1, 1, 1);
-      }
-    } else {
-      ctx.fillStyle = W ? '#ffffff' : this.phase === 3 ? '#ffffff' : '#ffd23f';
-      fr(ctx, f, hx, 2, hy - 7, 7, 4);
-      ctx.fillStyle = W ? '#ffffff' : '#ff8a3d';
-      fr(ctx, f, hx, 2, hy - 4, 7, 1);
-      ctx.fillStyle = this.phase === 3 ? '#ff2a5a' : '#05020a';
-      fr(ctx, f, hx, 6, hy - 7, 1, 4);
-      ctx.fillStyle = '#ffffff';
-      fr(ctx, f, hx, 3, hy - 7, 1, 1);
-    }
-    // искры из пасти при таране
-    if (this.state === 2 && this.animT % 2 === 0) p.parts.spawn(hx - f * 10, hy + 8, -f * p.rng.range(0.5, 1.5), p.rng.range(-0.4, 0.8), 14, '#ffd23f', 1, 0.05, PK.GLOW);
-    this.bang(ctx, hx - f * 4, hy - 30);
+    const stun=this.state===4;
+    const open=this.state===2?7:this.windup>0||this.state===1?5.5+.5*Math.sin(this.animT*Math.PI/3):stun?3:1+.5*(1+Math.sin(this.animT*.1));
+    halo(ctx,'#05020a',hx,hy-2,40,1);
+    ctx.globalAlpha=1;
+    drawSerpentHead(ctx,hx,hy,f,pink,cyan,open,this.animT,stun,W,this.state===2);
+    if(this.state===2&&this.animT%2===0)p.parts.spawn(hx-f*10,hy+8,-f*p.rng.range(.5,1.5),p.rng.range(-.4,.8),14,'#ffd23f',1,.05,PK.GLOW);
+    this.bang(ctx,hx-f*4,hy-30);
   }
   protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const ox = x - this.x;
     const oy = y - this.y;
     const f = this.vx2 >= 0 ? 1 : -1;
-    const hx = Math.round(x + this.w / 2) + this.quake;
-    const hy = Math.round(y + this.h / 2) + (this.state === 4 ? 2 : 0);
+    const hx = x + this.w / 2 + this.quake;
+    const hy = y + this.h / 2 + (this.state === 4 ? 2 : 0);
     // вывески: ореол и повторная трубка — неон горит и в темноте
     for (let i = 0; i < this.segs.length; i++) {
       if (!this.tubeOn(i)) continue;
-      const s = this.segs[i]!;
       const c = this.tubeColor(i);
-      const sx = Math.round(s.x + ox);
-      const sy = Math.round(s.y + oy);
+      const sx = this.signX(i, ox);
+      const sy = this.signY(i, oy);
       const sz = this.segSize(i);
       // под головой вывеска не светится сквозь неё
       if (Math.abs(sx - hx) < 26 && Math.abs(sy - hy) < 20) continue;
-      // ореол и повторная трубка — один готовый спрайт на цвет и размер
-      const R = SEG_GLOW_R(sz);
       ctx.globalAlpha = 1;
-      ctx.drawImage(segGlow(c, sz), sx - R, sy - R, R * 2, R * 2);
+      drawSerpentSignGlow(ctx, sx, sy, sz, c);
     }
     const pink = this.phase === 3 ? '#ff2a5a' : '#ff3d8b';
     const W = this.white;
     halo(ctx, pink, hx, hy, 30, W ? 0.05 : 0.12);
-    ctx.globalAlpha = W ? 0.1 : 0.45;
-    ctx.fillStyle = '#ffb0d8';
-    rim(ctx, f, hx, hy, SERPENT_HEAD);
+    drawSerpentHeadGlow(ctx, hx, hy, f, pink, this.phase === 3 ? '#ffd23f' : '#3fe0d0', W);
     // глаз
     halo(ctx, this.phase === 3 ? '#ffffff' : '#ffd23f', hx + f * 5, hy - 5, 6 + (this.windup > 0 ? 4 : 0), 0.8);
     this.cue(hx + f * 5, hy - 5);
     // лампочки антенн
-    halo(ctx, '#3fe0d0', hx - f * 17, hy - 25, 5, 0.55);
+    halo(ctx, '#3fe0d0', hx - f * 19, hy - 27, 5, 0.55);
     // пасть
     const open = this.state === 2 ? 7 : this.windup > 0 || this.state === 1 ? 5 : 0;
     if (open) halo(ctx, this.state === 2 ? '#ffd23f' : '#ff3d8b', hx + f * 2, hy + 5 + (open >> 1), 12, 0.55);
