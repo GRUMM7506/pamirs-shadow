@@ -627,16 +627,17 @@ export class ExitMark extends Entity {
     readonly dir: 1 | -1,
     /** Комната за проёмом. */
     readonly to = '',
+    private readonly edgeY = dir > 0 ? p.map.ph : 0,
   ) {
     super();
     this.w = 4 * TILE;
     this.h = 3 * TILE;
     this.x = cx - this.w / 2;
-    this.y = dir > 0 ? p.map.ph - this.h : 0;
+    this.y = edgeY - (dir > 0 ? this.h : 0);
     this.z = -1;
     if (dir > 0) {
       const tx = Math.floor(cx / TILE);
-      for (let ty = p.map.h - 1; ty >= p.map.h - 6; ty--) if (p.map.get(tx, ty) === T.ONEWAY) this.plank = ty * TILE;
+      for (let ty = edgeY / TILE - 1; ty >= edgeY / TILE - 6; ty--) if (p.map.get(tx, ty) === T.ONEWAY) this.plank = ty * TILE;
     }
   }
   /**
@@ -647,7 +648,8 @@ export class ExitMark extends Entity {
     this.t++;
     const pl = p.player;
     const known = p.save.visited.includes(this.to);
-    const edge = this.dir > 0 ? pl.bottom > p.map.ph - 7 * TILE : pl.y < 7 * TILE;
+    const inward = this.dir * (this.edgeY - (this.dir > 0 ? pl.bottom : pl.y));
+    const edge = inward >= -2 * TILE && inward < 7 * TILE;
     const near = Math.abs(pl.cx - this.cx) < EXIT_NEAR && edge;
     this.nearT = near ? this.nearT + 1 : 0;
     const show = !known && (p.roomTime > EXIT_PATIENCE || this.nearT > EXIT_LINGER);
