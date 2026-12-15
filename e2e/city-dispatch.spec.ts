@@ -22,7 +22,17 @@ test('Дежурная: заслонка, безопасный тайм-аут, 
       until(dir, () => dir === 'right' ? p.player.x >= x : p.player.x <= x, 'x=' + x);
       step('', 10);
     };
-    const jump = () => { step('jump', 43); step('', 6); };
+    const aim = (x: number, tolerance=2) => {
+      for(let i=0;i<140&&Math.abs(p.player.cx-x)>tolerance;i++)step(p.player.cx<x?'right':'left');
+      step('',9);
+    };
+    const leap = (dir:string,t:number,n:number,wait:number) => {
+      step(dir+'+jump',t);step(dir+'+jump+dash');step(dir+'+jump',n);step('',wait);
+    };
+    const cross = () => {
+      step('right',8);leap('right',26,15,20);
+      step('right+jump',14);step('jump',31);step('',18);
+    };
     const flag = (name: string) => !!p.save.flags['c_dispatch_' + name];
     const talk = () => {
       step('up');
@@ -37,30 +47,36 @@ test('Дежурная: заслонка, безопасный тайм-аут, 
     const started = flag('start_frame');
     const spoke = talk();
     enter('right', 'c_dispatch_practice');
+    step('right',7); step('right+jump',38);step('right',28);step('',8);
     at(226);
     const walked = flag('dash');
     at(194);
     step('right+dash', 14);
     const ran = flag('dash');
     enter('right', 'c_dispatch_yard');
-    at(97);
+    aim(104);
     const hp = p.hp;
     step('up');
     step('', 194);
     const timeout = p.toast?.text;
-    at(287);
+    cross();
     step('up');
     const late = flag('signal');
-    at(97);
+    step('left+jump',14);step('jump',32);step('',12);
+    leap('left',25,14,24);
+    aim(104);
     step('up');
-    until('right', () => p.player.x >= 280, 'бежать к приёмнику');
+    cross();
     const ranPast = flag('signal');
     step('up');
     const signalled = flag('signal');
-    const safe = p.hp === hp;
-    enter('right', 'c_dispatch_shaft');
-    at(224);
-    for (let i = 0; i < 7 && p.def.id === 'c_dispatch_shaft'; i++) jump();
+    const safe = p.hp === hp; if(!safe)throw Error('потеря здоровья в реле');
+    step('',26);leap('right',16,22,18);
+    enter('right', 'c_dispatch_shaft');step('',4);
+    aim(198);step('jump',45);step('',9);
+    leap('right',23,13,24);leap('left',25,14,24);leap('left',27,20,26);
+    aim(48);leap('right',27,21,25);
+    step('right',6);step('right+jump',11);step('jump',33);step('',10);step('jump',40);step('',20);
     const switchRoom = p.def.id;
     at(166);
     step('up');
@@ -72,24 +88,20 @@ test('Дежурная: заслонка, безопасный тайм-аут, 
     const lap = p.save.flags.c_dispatch_lap_frames;
     enter('right', 'c_dispatch_switch');
     enter('right', 'c_last_call');
-    at(220);
+    aim(232);
     const blocked = p.map.solidRect(18 * 16, 13 * 16, 8, 8);
-    const aim = (x: number) => {
-      for (let i = 0; i < 70 && Math.abs(p.player.cx - x) > 6; i++) step(p.player.cx < x ? 'right' : 'left');
-    };
-    aim(233);
-    for (let i = 0; i < 4 && p.player.bottom > 96; i++) jump();
-    if (p.player.bottom !== 96) throw new Error('Левый настил: ' + JSON.stringify(d.state()));
-    aim(272);
-    step('jump+right', 13);
-    until('right', () => p.player.cx >= 401, 'Тяга');
-    step('', 10);
-    aim(408);
-    if (p.player.bottom < 156) { step('down+jump'); step('', 32); aim(408); }
-    step('up');
+    step('jump',43);step('',14);aim(215,1);
+    step('left',6);leap('left',27,19,19);
+    aim(59,1);step('right',5);leap('right',27,19,19);
+    aim(243,1);step('right+jump+dash');step('right+jump',28);step('',19);
+    until('right',()=>p.player.cx>=452,'балка');
+    until('right',()=>p.player.bottom>=122,'спуск');
+    until('left',()=>p.player.cx<=409,'тяга');
+    step('jump',43);step('',12);step('up');
     const shutter = p.save.flags.c_caller_shutter;
     if (!shutter) throw new Error('Тяга не поднята: ' + JSON.stringify({ ...d.state(), feet: p.player.bottom }));
-    for (let i = 0; i < 2 && p.player.bottom < 240; i++) { step('down+jump'); step('', 37); }
+    step('',30);step('left+jump',22);step('left+jump+dash');step('left+jump',27);step('',18);
+    if(p.player.bottom<240){step('down+jump',6);step('',38)}
     at(112);
     aim(120);
     const met = talk();
@@ -99,7 +111,11 @@ test('Дежурная: заслонка, безопасный тайм-аут, 
     at(232);
     step('down+jump');
     enter('', 'c_dispatch_yard');
+    step('',46); // land below the upper seam before moving sideways
+    step('left',52);step('',55);
+    if(p.player.bottom<240){step('down+jump',6);step('',48)}
     enter('left', 'c_dispatch_practice');
+    aim(165);step('left+jump',38);step('left',10);
     enter('left', 'c_dispatch_room');
     enter('left', 'c_teahouse');
     at(232);
@@ -123,7 +139,7 @@ test('Дежурная: заслонка, безопасный тайм-аут, 
     d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     d.tp('c_underpass', 14, 14);
-    return { open: !p.map.solidRect(2 * 16, 9 * 16, 8, 8), lap: p.save.flags.c_dispatch_lap_frames };
+    return { open: !p.map.solidRect(3, 12 * 16, 8, 8), lap: p.save.flags.c_dispatch_lap_frames };
   });
   expect(loaded).toEqual({ open: true, lap: result.lap });
 });
@@ -135,14 +151,14 @@ test('Доступ к Змею закрыт с обеих сторон до вы
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
-    const east = p.map.solidRect(2 * 16, 9 * 16, 8, 8);
+    const east = p.map.solidRect(3, 12 * 16, 8, 8);
     d.tp('c_depot', 24, 14);
-    const west = p.map.solidRect(28 * 16, 9 * 16, 8, 8);
+    const west = p.map.solidRect(29 * 16 + 3, 12 * 16, 8, 8);
     d.flag('boss:serpent');
     d.tp('c_underpass', 14, 14);
-    const oldEast = p.map.solidRect(2 * 16, 9 * 16, 8, 8);
+    const oldEast = p.map.solidRect(3, 12 * 16, 8, 8);
     d.tp('c_depot', 24, 14);
-    const oldWest = p.map.solidRect(28 * 16, 9 * 16, 8, 8);
+    const oldWest = p.map.solidRect(29 * 16 + 3, 12 * 16, 8, 8);
     return { east, west, oldEast, oldWest, done: !!p.save.flags.c_dispatch_done };
   });
   expect(doors).toEqual({ east: true, west: true, oldEast: false, oldWest: false, done: false });
@@ -180,9 +196,9 @@ test('Принятый звонок не заменяет встречу; ста
     p.save.flags.c_dispatch_done = 1;
     const routes = () => {
       d.tp('c_underpass', 7, 14);
-      const east = p.map.solidRect(2 * 16 + 3, 10 * 16, 8, 8);
+      const east = p.map.solidRect(3, 12 * 16, 8, 8);
       d.tp('c_depot', 23, 14);
-      const west = p.map.solidRect(28 * 16 + 3, 10 * 16, 8, 8);
+      const west = p.map.solidRect(29 * 16 + 3, 12 * 16, 8, 8);
       return [east, west];
     };
     const fresh = routes();
@@ -211,11 +227,11 @@ test('Промах над тягой не запирает курьера спр
   expect(recovered).toEqual({ raised: 1, safe: true });
 });
 
-test('Тач: рычаг и приёмник двора работают одним стиком, без второго рывка', async ({ browser }) => {
+test('Тач: стик и скольжение с прыжка на рывок через реле', async ({ browser,baseURL }) => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    const url = new URL('/?room=c_dispatch_yard&tx=6&ty=14&ab=dash&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    const url = new URL('/?room=c_dispatch_yard&tx=6&ty=14&ab=dash&hd=1', baseURL ?? `http://localhost:${process.env.E2E_PORT ?? 4173}`);
     await page.goto(url.href);
     await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
     await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.player.bottom)).toBe(240);
@@ -228,13 +244,27 @@ test('Тач: рычаг и приёмник двора работают одн�
     await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.ents.some(
       (e) => 'remaining' in e && Number(e.remaining) > 0,
     )), { intervals: [25, 50, 80] }).toBe(true);
-    await move(140, 315);
-    await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.player.cx),
-      { intervals: [25, 30, 35] }).toBeGreaterThanOrEqual(278);
-    await end();
-    await down();
-    await move(90, 272);
-    await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.save.flags.c_dispatch_signal)).toBe(1);
+    const tick = (n:number) => page.evaluate((frames)=>{
+      const w=window as unknown as GameWindow & {__game: {update():void}};w.__loop.stop();
+      for(let i=0;i<frames;i++)w.__game.update();
+      const p=w.__dev.play()!;return [p.player.cx,p.player.bottom,p.hp,p.save.flags.c_dispatch_signal];
+    },n);
+    const initial=await tick(0);
+    const both=async(type:'touchStart'|'touchMove',x:number,y:number)=>{
+      await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:140,y:315,id:1},{x,y,id:2}]});
+      await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    };
+    const flush=()=>page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    await move(140,315);await flush();await tick(2);
+    await both('touchStart',792,341);await tick(28);
+    await both('touchMove',734,280);await tick(15);
+    await end();const perch=await tick(20);
+    expect(perch[1]).toBe(208);
+    await down();await move(140,315);await both('touchStart',792,341);await tick(14);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:90,y:315,id:1},{x:792,y:341,id:2}]});await flush();await tick(40);await end();const receiver=await tick(7);
+    expect(receiver[0]).toBeGreaterThanOrEqual(278);
+    expect(receiver[2]).toBe(initial[2]);
+    await down();await move(90,272);await flush();expect((await tick(2))[3]).toBe(1);
     await end();
   } finally {
     await context.close();
@@ -257,7 +287,10 @@ test('Старый слот с замкнутой линией не требуе
     d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     const before = p.def.id;
-    d.drive([['right', 200]]);
+    // The relay now has two spike pits after the receiver.
+    for(let i=0;i<60&&p.player.cx<100;i++) d.drive([['right',1]]);
+    d.drive([['',10],['right',8],['right+jump',26],['right+jump+dash',1],['right+jump',15],['',20],
+      ['right+jump',14],['jump',31],['',18],['right+jump',16],['right+jump+dash',1],['right+jump',22],['right',55]]);
     return { before, after: p.def.id, coins: p.save.coins, signal: p.save.flags.c_dispatch_signal };
   });
   expect(state).toEqual({ before: 'c_dispatch_yard', after: 'c_dispatch_shaft', coins: 41, signal: 1 });

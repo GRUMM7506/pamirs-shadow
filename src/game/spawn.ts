@@ -59,6 +59,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0), def.always === true);
     case 'gate': {
       const legacy =
+        // Saves predating the final call can already have reached the square.
+        (def.flag === 'all:c_dispatch_done,c_caller_met' && p.save.visited.includes('c_boss')) ||
         (typeof def.onlyWithFlag === 'string' && !p.save.flags[def.onlyWithFlag]) ||
         (typeof def.unlessAbility === 'string' && p.save.abilities.some((a) => a === def.unlessAbility)) ||
         (Array.isArray(def.unlessVisited) && def.unlessVisited.some((id) => typeof id === 'string' && p.save.visited.includes(id))) ||
