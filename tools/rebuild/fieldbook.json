@@ -1,0 +1,471 @@
+{
+  "secrets": [
+    [
+      34,
+      37,
+      "v_spray",
+      "Луковица водопада",
+      "boss:dev ab:wall",
+      "Две струи бьют вниз, а горсть брызг летит вверх.",
+      "Оттолкнуться от мокрой стены за второй струёй и ударить по медному сливу.",
+      "Старая табличка с ценой проезда. Выход на мост мимо двух устоев."
+    ],
+    [
+      44,
+      186,
+      "v_linen",
+      "Крыша на прищепках",
+      "mill_clutch mill_brake ab:double",
+      "Все полотнища отвисли, одно всё ещё надувается.",
+      "Сложить груз на ближней ткани, переждать хлопок и прыгнуть с изнанки дальней.",
+      "Сушильня выводит прямо на хребет. На крыше сохнет карта Насибы."
+    ],
+    [
+      54,
+      62,
+      "l_reflect",
+      "Вторая луна",
+      "ab:swim",
+      "Луна есть в отражении даже днём. Рядом мелкие круги идут против течения.",
+      "Нырнуть под диск света. Подышать в перевёрнутой лодке, дёрнуть оба шнура.",
+      "Чертёж лодки с нарисованной ребёнком комнатой. Обход Грота к камышам."
+    ],
+    [
+      70,
+      159,
+      "a_closet",
+      "Антресоль над водой",
+      "l_home_kitchen_seen ab:light",
+      "Над верхней риской на косяке нет ила. Пахнет солью.",
+      "Подсветить петли на сухой половине двери, проплыть к пузырю под сундуком.",
+      "Платок из сундука можно показать Умеду. Соляной выход в Ашт."
+    ],
+    [
+      74,
+      83,
+      "r_palm",
+      "Ладонь под охрой",
+      "ab:light",
+      "Отпечаток на стене отстаёт от тени Курьера на палец.",
+      "Уйти из луча. На тёмном фоне совместить тень ладони с краем чаши.",
+      "Эскиз реставратора с шестым пальцем. В зал фресок можно попасть снизу."
+    ],
+    [
+      82,
+      174,
+      "r_coin",
+      "Гирька без числа",
+      "sogd_public:open design:lift r_measure_left r_measure_right",
+      "При пустой чаше весов из стены доносится стук клети.",
+      "Снять обе меры, положить гирьку на цепь. Прыгнуть к белой метке в миг совпадения.",
+      "Середина шахты становится остановкой у мастерской мер."
+    ],
+    [
+      97,
+      106,
+      "k_glass",
+      "Потолок из воды",
+      "ab:double ab:swim",
+      "Один светлячок внизу плывёт быстрее своего отражения.",
+      "Вынырнуть из кармана под ним и задержать второй прыжок до просвета.",
+      "В грот можно пройти из озера, минуя край Расщелины. Оттиск крыла на кальке."
+    ],
+    [
+      115,
+      224,
+      "x_negative",
+      "Негатив смены",
+      "ab:double k_fann_drain_latch",
+      "В воздушном кармане пузыри на мгновение отбрасывают квадратную тень.",
+      "Погасить свет под квадратом, дождаться обратного звука капли. Шагнуть на проявившийся негатив.",
+      "Второй вход в Изнанку. На обратной стороне кадра записан голос оператора."
+    ],
+    [
+      130,
+      135,
+      "p_copper",
+      "Северное стекло",
+      "boss:leopard p_observatory_shutter",
+      "Иней над ставней тает полосой при каждом повороте флюгера.",
+      "Поймать нижнее кольцо на обратном порыве и открыть наружную раму.",
+      "От купола к сигналу без ледника. Надпись Мадины на медной рамке."
+    ],
+    [
+      122,
+      198,
+      "p_mailbag",
+      "Посылка без веса",
+      "boss:leopard ab:hook",
+      "Опустевший мешок на посту тянет верёвку вниз.",
+      "Подвеситься под почтовым блоком и в полёте выщелкнуть кольцо из паза.",
+      "Выход с поста на осыпь к почтовому спуску. Промокшая бирка с адресом в городе."
+    ],
+    [
+      147,
+      150,
+      "t_whisper",
+      "Веер зимородка",
+      "ab:double ab:swim",
+      "Один стебель качается поперёк ветра. Под ним синие перья.",
+      "Замереть на корне, поднырнуть с обратной стороны и отвести плетень.",
+      "Наблюдательное окно над водой, тропа к трясине в обход кордона."
+    ],
+    [
+      94,
+      145,
+      "k_paper",
+      "Шов переписчика",
+      "boss:leopard hisor_watch_kept h_ledger_witnessed",
+      "За печатью в книгах лежит такая же крошка, как у входа в Фаны.",
+      "Направить огонь вдоль шва. Поднять лист за чистый край и отжать нижний засов.",
+      "Личный путь в архив из Устья после свидетельства. В подшивке виден почерк двух смен."
+    ]
+  ],
+  "cuts": [
+    [
+      31,
+      118,
+      "v_river_crossing",
+      "Ночлег у Давлата",
+      "После ремонта настила пастух спускает ступень. Кишлак доступен для ночлега задолго до тракта. Выход на тракт требует крыльев."
+    ],
+    [
+      32,
+      33,
+      "ab:pogo",
+      "Под заслонкой",
+      "После удара под заслонкой видна сухая ступень. К водопаду можно идти по реке, оставив стоянку на возвращение."
+    ],
+    [
+      41,
+      49,
+      "mill_return ab:double",
+      "Клапан возврата",
+      "После пуска привода поднять поплавок. С канала можно вернуться за мешком."
+    ],
+    [
+      51,
+      185,
+      "ab:swim v_upper_lantern",
+      "Над озером",
+      "Обойти плёс под корнями и всплыть внутри холостого лотка. От Берега раньше открывается высокая разведка без возвращения к Перевалу."
+    ],
+    [
+      67,
+      72,
+      "boss:nahang",
+      "Причал смотрителя",
+      "С поднятым белым флагом пригнуться под засовом. Лодку подтягивает к низу дозорной башни. Дальше идти пешком."
+    ],
+    [
+      73,
+      93,
+      "r_threshold_witnessed",
+      "Крытая арка",
+      "Из двора пустить тень порога под арку. Пройти к колоннам, пропустив улицу у храма."
+    ],
+    [
+      90,
+      101,
+      "sogd_public:open k_trail_rope ab:double",
+      "Меловой лаз",
+      "После возвращения верёвки через проём под воротами видна меловая тропа. Дальше сразу к зеркалу и Шарифу."
+    ],
+    [
+      95,
+      105,
+      "sogd_public:open",
+      "Скат из кристалла",
+      "По дрожащему отражению выбрать левую полость, пройти к крыльям сверху. На обратном пути выйти к мышам через Развилку."
+    ],
+    [
+      111,
+      168,
+      "ab:light ab:double",
+      "Стук сапожника",
+      "По удару каблука отвести фонарь. От старых светильников к водомеру и мастерской без Обвала."
+    ],
+    [
+      121,
+      132,
+      "ab:hook pamir_rope_set",
+      "Съёмная скоба",
+      "Из желоба протянуться к оставленной скобе. При повторном заходе на станцию можно миновать святилище."
+    ],
+    [
+      129,
+      135,
+      "boss:leopard ab:hook",
+      "Подпись на внешней раме",
+      "Дёрнуть флажок с карниза купола. После боя спуститься от звёзд к Мадине и сверить запись."
+    ],
+    [
+      135,
+      197,
+      "p_return_report_sent ab:hook",
+      "Под ветром",
+      "Поймать ветром наружную петлю. После доклада открывается верхний выход на поворот и спуск к почте после Пика."
+    ],
+    [
+      139,
+      145,
+      "hisor_watch_kept",
+      "Голос из бойницы",
+      "После передачи смены открыть решётку из башни. Свидетеля можно найти до зажигания зала."
+    ],
+    [
+      204,
+      205,
+      "ab:double",
+      "Отбой загонщиков",
+      "Пройти по следу из-под сухой изгороди. Уйти с добровольной арены через невод, в обход прежних следов."
+    ]
+  ],
+  "field": [
+    {
+      "room": "c_roof",
+      "local": "Душанбе",
+      "en": "Dushanbe",
+      "title": "Последнее окно",
+      "titleEn": "The last window",
+      "word": "Чой · чай",
+      "wordEn": "Choy · tea",
+      "see": "Дождись, когда над крышей мигнёт «ЧОЙ». Дальняя лампа гаснет на долю секунды позже. Кто ещё не лёг?",
+      "seeEn": "Wait for the tea sign to flicker. One distant light stays on a heartbeat longer. Who is still awake?",
+      "returnText": "У Сомона две пиалы. Вторую каждый вечер накрывают блюдцем. Запомни этот маленький круг света.",
+      "returnEn": "At Somon’s, a saucer covers the second bowl every evening. Remember that little circle of light.",
+      "next": "c_teahouse",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "c_roof",
+        "c_alley",
+        "c_metro",
+        "c_bazaar",
+        "c_shrine",
+        "c_teahouse"
+      ]
+    },
+    {
+      "room": "v_cliff",
+      "local": "Варзоб",
+      "en": "Varzob",
+      "title": "Пока слышно реку",
+      "titleEn": "Before the roar fades",
+      "word": "Об · вода",
+      "wordEn": "Ob · water",
+      "see": "На повороте сделай паузу. Первым пропадает гул дороги, потом голос Насибы. Вода останется слышна ещё в трёх комнатах.",
+      "seeEn": "Pause at the bend. The road fades first, then Nasiba’s voice. You can still hear the water three rooms away.",
+      "returnText": "Смотри на мокрую полосу у устоя. После второй скобы вода опадёт до старых насечек. Спустись к стоянке по сухому следу.",
+      "returnEn": "Watch the wet line on the pier. After the second brace the water falls to the old cuts. Follow the drying trace to camp.",
+      "next": "v_camp",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "v_cliff",
+        "v_camp"
+      ]
+    },
+    {
+      "room": "p_kishlak",
+      "local": "Памирский тракт",
+      "en": "Pamir road",
+      "title": "Место у печки",
+      "titleEn": "A place by the stove",
+      "word": "Роҳ · дорога",
+      "wordEn": "Roh · road",
+      "see": "Давлат держит у двери один тёплый валенок. Второй он отдал человеку, у которого в пути промокла только левая нога.",
+      "seeEn": "Davlat keeps one warm felt boot by the door. The other went to a traveller who only got his left foot wet.",
+      "returnText": "Сейчас выйди обратно к реке. Когда доберёшься до тракта сверху, у печки будут сушиться два левых валенка.",
+      "returnEn": "Go back to the river for now. When you reach the road from above, two left boots will be drying by the stove.",
+      "next": "v_camp",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "p_kishlak",
+        "v_camp"
+      ]
+    },
+    {
+      "room": "l_pier",
+      "local": "Искандеркуль",
+      "en": "Iskanderkul",
+      "title": "Лестница в небе",
+      "titleEn": "A ladder in the sky",
+      "word": "Кӯл · озеро",
+      "wordEn": "Kul · lake",
+      "see": "Отойди от края Пирса. В воде видно продолжение оборванной лестницы. Ситора помнит, сколько ступенек уходило под воду раньше.",
+      "seeEn": "Step back from the pier. The broken ladder continues in the reflection. Sitora remembers how many steps used to be underwater.",
+      "returnText": "Сверь тёмную риску на свае с косяком внизу. Дом стоял у дороги раньше, чем здесь стали швартовать лодки.",
+      "returnEn": "Match the stain on the piling with the door frame below. A house stood by this road long before the boats came.",
+      "next": "l_ruinsub",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "l_pier",
+        "l_ruinsub"
+      ]
+    },
+    {
+      "room": "r_threshold_yard",
+      "local": "Панҷакент",
+      "en": "Panjakent",
+      "title": "Кто держит дверь",
+      "titleEn": "Who holds the door",
+      "word": "Дар · дверь",
+      "wordEn": "Dar · door",
+      "see": "Смотритель придерживает груз для того, кто придёт после тебя. Уйди на шаг в тень и посмотри, где останавливается противовес.",
+      "seeEn": "The keeper holds the weight for whoever comes next. Step into the shade and watch where the counterweight stops.",
+      "returnText": "Верх фрески рассказывает о приказе. Внизу, на уровне детской руки, углём дописано имя. К линии вернёшься с огнём.",
+      "returnEn": "The top of the painting tells of an order. At a child’s height a name was added in charcoal. Bring light back to that line.",
+      "next": "r_hall1",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "r_threshold_yard",
+        "r_hall1"
+      ]
+    },
+    {
+      "room": "k_root",
+      "local": "Фанские горы",
+      "en": "Fann Mountains",
+      "title": "Второй каблук",
+      "titleEn": "A second heel",
+      "word": "Садо · звук",
+      "wordEn": "Sado · sound",
+      "see": "На развилке три раза стукни подошвой. Камень отвечает точно. Шаг за стеной один раз сбивается с ритма.",
+      "seeEn": "Tap your sole three times at the fork. Stone keeps perfect time. A footstep beyond the wall misses one beat.",
+      "returnText": "В галерее остановись там, где молчит один фонарь. Чтобы найти человека, оставь в ответе место для его шага.",
+      "returnEn": "Stop beside the silent lantern in the gallery. Leave a gap in your answer for the other person’s step.",
+      "next": "k_fann_gallery",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "k_root",
+        "k_fann_ascent",
+        "k_fann_gallery"
+      ]
+    },
+    {
+      "room": "l_crown",
+      "local": "Искандеркуль",
+      "en": "Iskanderkul",
+      "title": "Тот же берег",
+      "titleEn": "The same shore",
+      "word": "Хона · дом",
+      "wordEn": "Khona · home",
+      "see": "Здесь ветер сушит сети. Подойди к правой опоре и посмотри сквозь настил. Прямая полоса на дне соединяет дверь с дорогой.",
+      "seeEn": "Nets dry in the wind. Look through the planks by the right support. A straight line on the bed joins a door to the road.",
+      "returnText": "Спусти лестницу. С воды сначала видно то, что исчезло. Сверху — как близко был соседний дом.",
+      "returnEn": "Lower the ladder. From the water you noticed what vanished. From above you can see how close the next house was.",
+      "next": "l_ladder",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "l_crown",
+        "l_ladder"
+      ]
+    },
+    {
+      "room": "p_star",
+      "local": "Помир",
+      "en": "Pamir",
+      "title": "Время дежурного",
+      "titleEn": "The watchkeeper’s hour",
+      "word": "Ситора · звезда",
+      "wordEn": "Sitora · star",
+      "see": "Здесь железо звенит раньше, чем приходит порыв. Посмотри на тонкую ленту у купола, затем на флюгер ниже.",
+      "seeEn": "Here the metal sings before the gust arrives. Look at the thin strip on the dome, then at the vane below.",
+      "returnText": "На обратном пути Мадина оставит в журнале два времени. В одно смена должна была вернуться. В другое её услышали.",
+      "returnEn": "On your way back Madina leaves two times in the ledger. One for the expected return. Another for the moment the watch was heard.",
+      "next": "p_star_eaves",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "p_star",
+        "p_star_eaves"
+      ]
+    },
+    {
+      "room": "t_camp",
+      "local": "Бешаи палангон",
+      "en": "Tigrovaya Balka",
+      "title": "Не шевелись",
+      "titleEn": "Hold still",
+      "word": "Паранда · птица",
+      "wordEn": "Paranda · bird",
+      "see": "По дороге с ледника сначала возвращается запах мокрой земли. У кордона сбавь шаг. Тень над камышом повторится в воде.",
+      "seeEn": "Coming down from the ice you first notice the smell of wet earth. Slow down at the ranger post. A shadow over the reeds repeats in the water.",
+      "returnText": "Если бежать, птица вспорхнёт до поворота. Остановись у настила и дай ей самой показать направление течения.",
+      "returnEn": "Run and the bird takes off too soon. Stand by the planks and let it show you which way the current runs.",
+      "next": "t_reeds",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "t_camp",
+        "t_reeds"
+      ]
+    },
+    {
+      "room": "h_gate",
+      "local": "Ҳисор",
+      "en": "Hisor",
+      "title": "Пустая строка",
+      "titleEn": "The blank line",
+      "word": "Ном · имя",
+      "wordEn": "Nom · name",
+      "see": "От ворот видно кухонное окно на Крышах. Положи рядом первые два оттиска. Чёрточка на блюдце похожа на метку на устое.",
+      "seeEn": "From the gate you can see a kitchen window on the rooftops. Put the first two prints together. The notch on the saucer matches the mark on the pier.",
+      "returnText": "В архиве есть место для ещё одного имени. Теперь понятно, для кого в городе каждый вечер ставили вторую пиалу.",
+      "returnEn": "The archive has room for one more name. Now you know why someone in the city always set out a second bowl.",
+      "next": "h_seal_test",
+      "optional": false,
+      "fiction": true,
+      "trail": [
+        "h_gate",
+        "h_seal_test"
+      ]
+    },
+    {
+      "room": "a_camp",
+      "local": "Ашт",
+      "en": "Asht",
+      "title": "Где звенит соль",
+      "titleEn": "Where salt rings",
+      "word": "Намак · соль",
+      "wordEn": "Namak · salt",
+      "see": "За кошем две тропы одинаково белые. На одной хрустит соль, на другой застряла шерсть. Выбери по звуку подошвы.",
+      "seeEn": "Two white tracks leave the folds. Salt crunches on one. Wool catches on the other. Choose by the sound beneath your boots.",
+      "returnText": "Потом Умед узнает твою дорогу по краю ботинка. Проверь, как меняется рассказ, если зайти к нему через сад.",
+      "returnEn": "Later Umed reads your route from the rim of your boot. Try approaching him from the orchard for a different account.",
+      "next": "a_salt",
+      "optional": true,
+      "fiction": true,
+      "trail": [
+        "a_camp",
+        "a_salt"
+      ]
+    },
+    {
+      "room": "x_hall",
+      "local": "Изнанка",
+      "en": "The Reverse",
+      "title": "Поле за рамой",
+      "titleEn": "Outside the frame",
+      "word": "Соя · тень",
+      "wordEn": "Soya · shadow",
+      "see": "У этой страницы нет места на карте страны. Здесь записана та же ночь, только со стороны окна, которое ты видел в начале.",
+      "seeEn": "This page has no place on a map of the country. It records the same night, seen from the window you noticed at the start.",
+      "returnText": "Встань у края съёмочной рамы. На мгновение курьер выходит из кадра, а его тень придерживает кому-то дверь.",
+      "returnEn": "Stand at the edge of the frame. For a moment the courier walks out of view while his shadow holds the door for someone.",
+      "next": "x_frame",
+      "optional": true,
+      "fiction": true,
+      "trail": [
+        "x_hall",
+        "x_frame"
+      ]
+    }
+  ]
+}
