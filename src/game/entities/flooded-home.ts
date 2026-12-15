@@ -2,7 +2,7 @@ import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { T, type Solid } from '../../engine/tilemap';
 import { drawStoryProp } from '../../gfx/story-props';
-import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { HOME as H, HOME_RAFT_W, HOME_RAFT_Y, HOME_REWARD } from '../../world/flooded-home';
 import { Entity } from '../entity';
@@ -134,7 +134,7 @@ export class FloodedHome extends Entity {
       ctx.save();
       ctx.translate(x + 8, y + 16);
       if (p.player.cx < this.cx) ctx.scale(-1, 1);
-      ctx.drawImage(sprite.frames[0]!, -NPC_CX, -NPC_FY);
+      ctx.drawImage(npcDetailFrame(this.id, NPCS.gulchehra!.face, sprite, 0), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
       if (done) drawStoryProp(ctx, 'markedJamb', x - 22, y + 16, 1);
       if (this.near(p)) prompt(p, x + 8, y - 40, 'Гулчехра');

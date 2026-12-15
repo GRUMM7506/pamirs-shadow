@@ -1,7 +1,7 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
-import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { SURVEY as Q, SURVEY_REWARD } from '../../world/tugai-survey';
 import { Entity } from '../entity';
@@ -140,7 +140,7 @@ export class TugaiSurvey extends Entity {
       ctx.save();
       ctx.translate(x + 8, y + 16);
       if (p.player.cx < this.cx) ctx.scale(-1, 1);
-      ctx.drawImage(sprite.frames[0]!, -NPC_CX, -NPC_FY);
+      ctx.drawImage(npcDetailFrame(this.id, NPCS.arzu!.face, sprite, 0), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
       if (this.near(p)) prompt(p, x + 7, y - 39, 'Арзу');
       return;

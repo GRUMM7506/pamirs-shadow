@@ -3,7 +3,7 @@ import { TILE } from '../../config';
 import type { Solid } from '../../engine/tilemap';
 import { drawText } from '../../gfx/font';
 import { drawStoryProp } from '../../gfx/story-props';
-import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { CITY_NAME } from '../../world/city-name';
 import { ROAD as R, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from '../../world/road-to-varzob';
@@ -171,7 +171,7 @@ export class RoadToVarzob extends Entity {
       ctx.save();
       ctx.translate(x + 8, y + 16);
       if (p.player.cx < this.cx) ctx.scale(-1, 1);
-      ctx.drawImage(npc.frames[0]!, -NPC_CX, -NPC_FY);
+      ctx.drawImage(npcDetailFrame(this.id, NPCS.nasiba!.face, npc, 0), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
       if (this.near(p)) prompt(p, x + 8, y - 41, 'Насиба');
     } else if (this.part === 'reset') {

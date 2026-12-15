@@ -5,7 +5,7 @@
  */
 import { makeCanvas, mix } from './canvas';
 import { HD } from './hd';
-import { lookOf, type Look } from './looks';
+import { LOOKS, lookOf, type Look } from './looks';
 import { Pix } from './pixels';
 import type { FaceDef } from './portraits';
 
@@ -80,16 +80,18 @@ export function frameIndex(act: number, breath: number, blink: number, turn: num
   return ((act * 2 + breath) * 2 + blink) * 2 + turn;
 }
 
-// World-scale character artwork is unchanged. These pilot costumes receive
+// World-scale character artwork is unchanged. Registered costumes receive
 // individually placed details on a 4x transparent canvas, not a filtered upscale.
-// Only frames actually seen in Play are cached; the editor can still use 44x40 frames.
-const HD_CAST = new Set(['kampir', 'bobo', 'rafik', 'zebo', 'alpinist', 'nasiba']);
+// Only requested frames are cached; editor/legacy consumers retain 44x40 frames.
+export function hasNpcDetail(id: string): boolean {
+  return id === 'hisor_bobo' || Object.hasOwn(LOOKS, id);
+}
 const detailFrames = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 const DETAIL_LIMIT = 48;
 
 export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: number): HTMLCanvasElement {
   const base = spr.frames[index]!;
-  if (HD.s < 2 || !HD_CAST.has(id)) return base;
+  if (HD.s < 2 || !hasNpcDetail(id)) return base;
   const hit = detailFrames.get(base);
   if (hit) {
     detailFrames.delete(base);
@@ -162,6 +164,23 @@ export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: nu
     stroke(pale, [left+.7,R.shY+1,left+1.5,R.shY+2.6,left+1.1,R.waist-.3], .55);
     stroke(dark, [right-1.6,R.shY+1.7,right-2.3,R.waist-1,right-1.1,R.hem], .55);
     switch (id) {
+      case 'gulchehra':
+      case 'zarrina':
+        for(let y=R.waist+1.8;y<R.hem;y+=2.5)
+          for(let u=left+.9;u<right;u+=2.6) diamond(lit(fabric,.46),u,y,.6,.75);
+        stroke(spr.look.sash ?? trim,[left+.6,R.waist+.3,right-.6,R.waist+.3],.6);
+        break;
+      case 'arzu':
+      case 'sitora':
+        stroke(trim,[left+1,R.shY+1,NPC_CX,R.shY+3.2,NPC_CX+.2,R.waist],.55);
+        stroke(dark,[left+.7,R.waist-1.8,left+2.8,R.waist-1.8],.55);
+        for(let y=R.shY+4;y<R.waist;y+=2.2) dot(trim,NPC_CX+.8,y,.32);
+        break;
+      case 'halim':
+        stroke('#c4ab82',[left+.8,R.shY+1,left+2,R.shY+4,left+2,R.waist],.65);
+        stroke('#c4ab82',[right-1,R.shY+1,right-2,R.shY+4,right-2,R.waist],.65);
+        stroke('#4b5052',[NPC_CX-1.8,R.waist-3,NPC_CX+1.8,R.waist-3,NPC_CX+1.4,R.waist-1],.48);
+        break;
       case 'nasiba':
         // A practical plum driving jacket, lapels, zipper and welt pocket.
         stroke('#d8b385', [left+1,R.shY+.9,NPC_CX-.4,R.shY+3,NPC_CX+2,R.shY+.9], .65);
@@ -211,8 +230,10 @@ export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: nu
       for(let u=1.5;u<6;u+=1.6) diamond(trim,X(u),band,.5,.55);
     } else if (id==='rafik' || id==='nasiba') {
       stroke(id==='nasiba' ? '#e5d3a6' : '#f9c46c',[X(2.3),hy-.55,X(4.5),hy-.55],.6);
-    } else {
+    } else if (id==='alpinist') {
       stroke('#ffe4ed',[X(2),hy+.3,X(4.5),hy+.45,X(6.4),hy+.25],.7);
+    } else {
+      stroke(lit(hat,.42),[X(2),hy+.3,X(4.5),hy+.45,X(6.4),hy+.25],.45);
     }
   });
   // Cheek light and eye glint are small independent details, not pixel smoothing.
@@ -235,6 +256,14 @@ export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: nu
       stroke('#edbd92',[X(3.2),hy+4.4,X(4.2),hy+4.6],.34);
     });
     dot('#e6b982',X(2.1),hy+4.75,.38);
+  }
+  if (spr.look.build === 'woman' || spr.look.build === 'oldwoman') {
+    mask([f.skin,shade(f.skin,.78),lit(f.skin,.15)],hx-1,hy+1,hx+9,hy+7,() => {
+      stroke(shade(f.skin,.69),[X(4.9),hy+5.55,X(5.55),hy+5.76,X(6.15),hy+5.5],.32);
+      if(!blink && !f.glasses) stroke(f.hair,[X(5.8),hy+3.04,X(6.65),hy+3.08],.32);
+    });
+    if(spr.look.earrings && f.hat !== 'scarf' && f.hat !== 'hood')
+      dot(spr.look.earrings,X(2.1),hy+4.75,.37);
   }
   if (!blink && !f.glasses) {
     dot('#f8e4bb',X(4.28),hy+3.26,.22);
@@ -629,8 +658,12 @@ function drawNpc(
   const belly = L.build === 'stout' ? 1 : 0;
   for (let y = sx; y <= R.hem; y++) {
     const flare = y > R.waist ? Math.min(2, Math.floor((y - R.waist) / 3)) : 0;
-    const l = x0 - flare - (y > R.waist - 4 && y <= R.waist + 1 ? 0 : 0);
-    const r = x1 + flare + (belly && y > sx + 2 && y < R.waist + 1 ? 1 : 0);
+    // Distinguish the adult woman's cut from the straight male rig.
+    // Shoulders and arm anchors stay unchanged; only the waist is tailored.
+    const fitted = L.build === 'woman' && L.garment !== 'puffer' &&
+      y >= R.waist - 3 && y <= R.waist + 1 ? 1 : 0;
+    const l = x0 - flare + fitted;
+    const r = x1 + flare - fitted + (belly && y > sx + 2 && y < R.waist + 1 ? 1 : 0);
     for (let x = l; x <= r; x++) {
       if (y === sx && (x === l || x === r)) continue;
       let c = c1;
@@ -724,7 +757,7 @@ function drawNpc(
     for (let x = x0 - 1; x <= x1 + 1; x++) p.set(x, R.waist, L.sash ?? '#8a2a2a');
   }
   // фартук у Бибигул
-  if (L.build === 'oldwoman')
+  if (L.apron)
     for (let y = R.waist; y < FY - 2; y++)
       for (let x = x1 - 3; x <= x1 + 1; x++)
         p.set(x, y, x === x1 + 1 ? '#c8c0b0' : y === R.waist ? '#c8a040' : '#e8e0d0');
@@ -790,7 +823,7 @@ function head(
       S(dx, dy, dx <= 2 ? skD : dy === 2 && dx > 3 ? skL : skin);
     }
   S(7, 4, skin); // нос
-  S(7, 3, skD);
+  if (L.build !== 'woman' && L.build !== 'oldwoman' && L.build !== 'spirit') S(7, 3, skD);
   // ухо
   S(2, 3, shade(skin, 0.68));
   S(2, 4, skD);

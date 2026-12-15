@@ -1,6 +1,6 @@
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
-import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { frameIndex, NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { registerFace, type FaceDef } from '../../gfx/portraits';
 import { DialogModal, registerSpeaker } from '../../ui/dialog';
 import { SOGD_PUBLIC } from '../../world/sogd-evacuation';
@@ -126,7 +126,7 @@ export class SogdMemory extends Entity {
     ctx.save();
     ctx.translate(npcX, floor);
     if (p.player.cx < this.x + npcX - cx + 8) ctx.scale(-1, 1);
-    ctx.drawImage(sprite.frames[frame]!, -NPC_CX, -NPC_FY);
+    ctx.drawImage(npcDetailFrame('darya', DARYA, sprite, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
     ctx.restore();
     if (lit && !p.modal && this.nearDarya(p)) prompt(p, npcX, floor - 35, 'Дарья');
   }

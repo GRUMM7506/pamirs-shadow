@@ -1,7 +1,7 @@
 import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
-import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { frameIndex, NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { NPCS } from '../lore';
 import { registerCast } from './npcs';
 import { DialogModal } from '../../ui/dialog';
@@ -83,7 +83,7 @@ export class LastCall extends Entity {
         ctx.save();
         ctx.translate(Math.round(x + 36), Math.round(y + 16));
         if (p.player.cx < this.cx + 27) ctx.scale(-1, 1);
-        ctx.drawImage(maker.frames[frame]!, -NPC_CX, -NPC_FY);
+        ctx.drawImage(npcDetailFrame('signmaker', NPCS.signmaker!.face, maker, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
         ctx.restore();
       }
     }

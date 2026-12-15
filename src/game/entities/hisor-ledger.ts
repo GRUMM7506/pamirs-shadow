@@ -2,7 +2,7 @@ import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
-import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { frameIndex, NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { HISOR_LEDGER as H } from '../../world/hisor-ledger';
 import { PAMIR_RETURN } from '../../world/pamir-return';
@@ -81,7 +81,7 @@ export class HisorLedger extends Entity {
       ctx.save();
       ctx.translate(x - 10, y + 16);
       if (p.player.cx < this.x - 10) ctx.scale(-1, 1);
-      ctx.drawImage(guard.frames[frame]!, -NPC_CX, -NPC_FY);
+      ctx.drawImage(npcDetailFrame('guard', NPCS.guard!.face, guard, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
     }
     drawStoryProp(ctx, 'ledger', x + 8, y + 16, +complete + (desk ? 4 : this.part === 'receipt' ? 2 : 0));

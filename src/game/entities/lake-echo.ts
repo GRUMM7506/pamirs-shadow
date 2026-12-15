@@ -1,6 +1,6 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
-import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { LAKE_WINDOW } from '../../world/lake-window';
 import { Entity } from '../entity';
@@ -121,7 +121,7 @@ export class LakeEcho extends Entity {
     ctx.translate(X + 5, Y + this.h);
     if (this.turned && !this.talking && this.wants(p) === SHUT) ctx.scale(-1, 1);
     const sprite = npcSprite(this.id, NPCS.sitora!.face);
-    ctx.drawImage(sprite.frames[0]!, -NPC_CX, -NPC_FY);
+    ctx.drawImage(npcDetailFrame(this.id, NPCS.sitora!.face, sprite, 0), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
     ctx.restore();
 
     // Ворот на каменной кромке, верёвка натягивается к отражённому окну.

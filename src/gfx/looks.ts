@@ -57,6 +57,8 @@ export interface Look {
   back?: Back;
   helmet?: 'miner' | 'guard';
   brows?: 'thin' | 'thick' | 'bushy';
+  /** Фартук — часть костюма, а не признак возраста. */
+  apron?: boolean;
   /** Длинные волосы (видны из-под платка/за спиной). */
   hairLong?: boolean;
   earrings?: string;
@@ -95,6 +97,32 @@ export const LOOKS: Record<string, Look> = {
     earrings: '#e6b982',
     bg: 'city',
     dir: 1,
+  },
+  // Each story resident needs an explicit costume; never inherit the male fallback.
+  gulchehra: {
+    build: 'oldwoman', garment: 'dress', stripe: '#93a394', sash: '#7f505e',
+    pants: '#49404a', boots: '#453631', prop: 'none', brows: 'thin',
+    wrinkles: 2, face: 'round', bg: 'river', dir: 1,
+  },
+  arzu: {
+    build: 'woman', garment: 'jacket', stripe: '#cfaa72', scarf: '#9d875c',
+    pants: '#3e4b46', boots: '#48392f', prop: 'none', brows: 'thin',
+    face: 'long', bg: 'reeds', dir: 1,
+  },
+  zarrina: {
+    build: 'woman', garment: 'dress', stripe: '#4da795', sash: '#c6a779',
+    pants: '#293544', boots: '#332b38', prop: 'none',
+    brows: 'thin', face: 'soft', bg: 'bazaar', dir: -1,
+  },
+  halim: {
+    build: 'old', garment: 'overalls', stripe: '#c4ab82',
+    pants: '#4d4940', boots: '#41382e', prop: 'none',
+    brows: 'bushy', wrinkles: 2, face: 'square', bg: 'river', dir: 1,
+  },
+  sitora: {
+    build: 'oldwoman', garment: 'coat', stripe: '#b9a0af', sash: '#71627e',
+    pants: '#34374d', boots: '#332f3d', prop: 'none',
+    brows: 'thin', wrinkles: 2, face: 'long', bg: 'lake', dir: -1,
   },
   sharif: { build: 'old', garment: 'vest', stripe: '#e7b879', sash: '#95613f', scarf: '#713e3b', prop: 'phone', wrinkles: 2, brows: 'bushy', bg: 'cave', face: 'square' },
   hisor_final_keeper: {
@@ -179,6 +207,7 @@ export const LOOKS: Record<string, Look> = {
   kampir: {
     build: 'oldwoman',
     garment: 'dress',
+    apron: true,
     stripe: '#ffd46b',
     pants: '#3a1a3a',
     boots: '#2a1a14',

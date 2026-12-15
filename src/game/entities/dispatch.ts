@@ -1,5 +1,5 @@
 import { drawStoryProp } from '../../gfx/story-props';
-import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { frameIndex, NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { DialogModal } from '../../ui/dialog';
@@ -203,7 +203,7 @@ export class DispatchBoard extends Entity {
       ctx.save();
       ctx.translate(Math.round(x + 23), Math.round(y + 16));
       if (p.player.cx < this.cx + 15) ctx.scale(-1, 1);
-      ctx.drawImage(seda.frames[frame]!, -NPC_CX, -NPC_FY);
+      ctx.drawImage(npcDetailFrame('seda', NPCS.seda!.face, seda, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
     }
     if (closeTo(this, p, 38)) prompt(p, x + 7, y - 73, this.part === 'switch' ? 'Принять вызов' : 'Поговорить с Седой');

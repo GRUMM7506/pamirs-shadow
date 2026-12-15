@@ -1,7 +1,7 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
-import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { MEASURE as M, MEASURE_REWARD } from '../../world/market-measure';
 import { Entity, type HitKind } from '../entity';
@@ -175,7 +175,7 @@ export class MarketMeasure extends Entity {
       ctx.save();
       ctx.translate(x + 8, y + 16);
       if (faceLeft) ctx.scale(-1, 1);
-      ctx.drawImage(sprite.frames[0]!, -NPC_CX, -NPC_FY);
+      ctx.drawImage(npcDetailFrame(this.id, NPCS.zarrina!.face, sprite, 0), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
       ctx.fillStyle = '#734850';
       ctx.fillRect(x + 21, y + 6, 18, 10);

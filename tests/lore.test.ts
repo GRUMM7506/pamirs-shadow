@@ -10,10 +10,23 @@ import { ABILITIES } from '../src/game/player';
 import { AMULETS, SHOPS } from '../src/game/amulets';
 import { QUESTS, questsDone } from '../src/game/quests';
 import { wrapText } from '../src/gfx/font';
+import { LOOKS, lookOf } from '../src/gfx/looks';
 
 const ents = allRooms().flatMap((r) => parseRoom(r).ents.map((e) => ({ ...e, room: r.id }) as { type: string; x: number; y: number; room: string; id?: unknown }));
 
 describe('лор', () => {
+  it('у всех зарегистрированных жителей есть собственный облик, без мужского fallback', () => {
+    for (const id of Object.keys(NPCS)) expect(Object.hasOwn(LOOKS, id), id).toBe(true);
+  });
+  it('женские персонажи и мельник используют подходящие модели', () => {
+    for (const id of ['nasiba', 'seda', 'zebo', 'arzu', 'zarrina', 'bolo', 'alpinist', 'm_lake', 'm_pamir'])
+      expect(lookOf(id).build, id).toBe('woman');
+    for (const id of ['gulchehra', 'sitora', 'kampir']) expect(lookOf(id).build, id).toBe('oldwoman');
+    expect(lookOf('halim').build).toBe('old');
+    expect(lookOf('chashma').build).toBe('spirit');
+    expect(lookOf('kampir').apron).toBe(true);
+    expect(lookOf('sitora').apron).toBeUndefined();
+  });
   it('у каждого NPC в мире есть описание и реплики', () => {
     const ids = ents.filter((e) => e.type === 'npc').map((e) => String(e.id));
     expect(ids.length).toBeGreaterThanOrEqual(10);
