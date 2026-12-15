@@ -29,7 +29,7 @@ function choose(r,focus=false){
  else{
  add('small',zones[r.zone][0]+' · '+r.status);add('h2',r.name);add('small',r.id+' · '+r.w+'×'+r.h+' · ('+r.x+', '+r.y+')');
  add('p','Прыжки '+(r.skill??'—')+' / 10   ·   Загадка '+(r.puzzle??'—')+' / 5');
- if(!safe()){add('p',[...r.tags,...(r.info||[])].join(' · '));if(r.id==='l_shore')add('p','Проект встречи с Искандаром · 0,5% за подходящий визит')}
+ if(!safe()){add('p',[...r.tags,...(r.info||[])].join(' · '));if(r.id==='l_shore')add('p','Встреча с Искандаром · пробная сцена · 0,5% за подходящий визит')}
  for(const d of r.links){const n=byId.get(d.to);if(!allowed(n)||safe()&&d.kind!=='Переход')continue;
  let b=add('button',({l:'←',r:'→',d:'↓',u:'↑'})[d.side]||'↗');b.textContent+=' '+n.name+' · '+d.kind;b.onclick=()=>{clear();choose(n,true)}}
  if(focus){let [x,y]=center(r);k=Math.max(98,k);X=W/2-x*k;Y=H/2-y*k/1.35}

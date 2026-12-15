@@ -1,3 +1,4 @@
+import { shoreVisit } from '../shore-visit';
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
 import { TILE } from '../../config';
 import { animFrame, drawFrame, drawSprite, getAtlas } from '../../gfx/atlas';
@@ -360,6 +361,8 @@ export class SavePoint extends Entity {
     }
   }
   rest(p: Play): void {
+    if (!p.rush && p.def.zone !== 'lake' && p.save.flags.fj_rare_isk)
+      p.save.flags.fj_rare_isk = shoreVisit(p.save.flags.fj_rare_isk, 'rest');
     const pl = p.player;
     this.sitting = true;
     pl.state = 'sit';

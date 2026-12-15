@@ -16,6 +16,7 @@ import type { Modal } from './modal';
 import { getPortrait, moodOf } from '../gfx/portraits';
 
 export interface Line {
+  silent?: boolean;
   who: string;
   text: string;
 }
@@ -56,7 +57,7 @@ export class DialogModal implements Modal {
     if (this.shown < total) {
       this.shown += inp.down('jump') || inp.down('attack') ? 2 : 0.7;
       const sp = SPEAKERS[this.script[this.i]!.who];
-      if (Math.floor(this.shown) % 3 === 0 && this.t % 3 === 0)
+      if (!this.script[this.i]!.silent && Math.floor(this.shown) % 3 === 0 && this.t % 3 === 0)
         sound.voice(this.script[this.i]!.who.length * 7 + this.i, sp?.pitch ?? 1);
       if (adv && this.t > 8) this.shown = total;
       return;

@@ -1,3 +1,5 @@
+import { LakeLegend } from './entities/lake-legend';
+import { shoreVisit } from './shore-visit';
 /** Сцена игры: комната, герой, сущности, бой, переходы, свет, HUD. */
 import { FPS, FRAME, MOVE, STAR_PERK, TILE, VIEW_H, VIEW_W } from '../config';
 import { Camera } from '../engine/camera';
@@ -485,6 +487,20 @@ export class Play implements Scene, PlayerHost {
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
+    }
+    if (!this.rush) {
+      const old = this.save.flags.fj_rare_isk ?? 0;
+      let state = old;
+      // keepVel is set only on physical room crossings, never by fast travel or reload.
+      if (def.zone === 'lake') {
+        state = shoreVisit(state, 'return');
+        if (id === 'l_shore' && keepVel) state = shoreVisit(state, 'enter');
+      } else if (keepVel) state = shoreVisit(state, prevZone === 'lake' ? 'away' : 'outside');
+      if (state !== old) {
+        this.save.flags.fj_rare_isk = state;
+        if (prevZone === def.zone || !prevZone) this.autosave();
+      }
+      if (id === 'l_shore' && state === 3) this.ents.push(new LakeLegend());
     }
     if (prevZone !== def.zone) {
       this.banner = { title: this.zone.name, sub: this.zone.sub, t: 0 };
