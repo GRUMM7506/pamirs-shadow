@@ -6,6 +6,7 @@ import { drawGlow } from "../../gfx/light";
 import { drawText } from "../../gfx/font";
 import { sound } from "../../audio/sound";
 import { T } from "../../engine/tilemap";
+import { makeCanvas } from "../../gfx/canvas";
 
 const warm = "#ffbf70",
   cold = "#8bddce",
@@ -30,6 +31,119 @@ function lamp(c: C, x: number, y: number, len: number) {
   rect(c, x, y + len + 4, 2, 6, "#fff6b4");
   drawGlow(c, warm, x, y + len + 6, 25);
 }
+// A small, independently drawn 4x sprite. Cache the finite idle frames;
+// the world-space footprint, interaction distance and save flags stay unchanged.
+const sharifFrames = new Map<number, HTMLCanvasElement>();
+function sharifFrame(nod: boolean, blink: boolean, fixed: boolean, calling: boolean): HTMLCanvasElement {
+  const key = Number(nod) | (Number(blink) << 1) | (Number(fixed) << 2) | (Number(calling) << 3);
+  const cached = sharifFrames.get(key);
+  if (cached) return cached;
+  const image = makeCanvas(144, 176);
+  const g = image.getContext("2d")!;
+  g.scale(4, 4);
+  const outline = "#302330", skin = "#ca946a", skinLight = "#efbe88", shadow = "#936044";
+  const cloth = "#386467", clothLight = "#65918a", clothDark = "#26454b";
+  const leather = "#95613f", leatherDark = "#64402e", brass = "#e7b879";
+  const poly = (col: string, points: number[]) => {
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(points[0]!, points[1]!);
+    for (let i = 2; i < points.length; i += 2) g.lineTo(points[i]!, points[i + 1]!);
+    g.closePath();
+    g.fill();
+  };
+  const box = (col: string, x: number, y: number, w: number, h: number) => {
+    g.fillStyle = col;
+    g.fillRect(x, y, w, h);
+  };
+  // Body, work shirt and leather apron.
+  poly(outline, [14,19,24,17,31,20,35,27,35,43,10,43,9,31,10,24]);
+  poly(cloth, [15,20,24,19,30,22,33,28,33,42,12,42,12,29]);
+  poly(clothDark, [26,21,30,23,33,29,33,42,26,42,28,32]);
+  poly(clothLight, [15,21,20,20,16,25,14,31,12,29]);
+  poly(leatherDark, [16,26,25,25,30,42,13,42]);
+  poly(leather, [17,27,24,27,28,41,15,41]);
+  poly("#b17a50", [17,27,19,27,17,39,15,41]);
+  box(leatherDark, 20, 35, 6.5, 5.5);
+  box("#b67e52", 20.5, 35.5, 5.5, 1);
+  for (let i = 0; i < 5; i++) box(brass, 16 + i * 2.4, 40, 0.7, 0.5);
+  // Apron straps, tool pocket and narrow scarf.
+  poly("#d3a476", [15,22,17,21,21,28,19,29]);
+  poly(leatherDark, [26,20,28,21,24,28,22,28]);
+  box(brass, 19, 27, 1.5, 1.5);
+  box("#655b59", 23, 32, 1.2, 6);
+  box(brass, 22.75, 32, 1.7, 2.2);
+  poly("#713e3b", [14,19,21,20,27,19,28,23,21,25,14,23]);
+  poly("#bc7259", [14,20,21,21,27,20,26,21.4,20,23]);
+  // Head moves separately from the shoulders.
+  g.save();
+  g.translate(0, nod ? 0.75 : 0);
+  poly(outline, [12,6,25,4,30,8,30,17,26,22,18,23,13,20,11,15,9,14,10,12,11,8]);
+  poly(shadow, [12,8,25,6,28,9,28,17,25,20,18,21,13,18,12,15,10,13]);
+  poly(skin, [13,8,23,7,26,10,25,17,22,19,15,17,13,14,10.5,13,13,11]);
+  poly(skinLight, [13,9,20,8,23,10,20,11,14,11,12,13,11,13]);
+  poly("#e0ad7b", [14,14,18,13,21,14,21,16,18,17,14,16]);
+  // Ear, eyebrow, expressive eye, nose and age lines.
+  poly(skin, [25,11,28,11,28,15,25,16,24,14]);
+  box(shadow, 26, 12, 0.75, 2.5);
+  poly("#59423e", [12.5,10.8,17.2,10.1,19,11,17,11.5,13,11.8]);
+  if (blink) box("#412d32", 13.5, 12.5, 3, 0.65);
+  else {
+    box("#f5d4a1", 13.5, 12, 3.4, 1.6);
+    box(outline, 13.8, 12, 1.2, 1.8);
+    box("#fff0cc", 14, 12, 0.5, 0.5);
+  }
+  poly(shadow, [12,12,10,13.5,12.5,14.2,13.8,13.7]);
+  box("#b7795a", 18, 13.7, 2, 0.55);
+  // Salt-and-pepper beard, moustache and a small smile.
+  poly("#53454a", [12,15,15,15.5,17,17,22,16.5,25,13.5,26,17.5,24,21,20,22.5,15,21,12,18]);
+  poly("#a99b8c", [13,17.5,16,18.5,18,18,21,19,24,17,23,20,20,21.3,15,20]);
+  poly("#766962", [13,18,16,20,17,19,19,21,21,19,23,18,22,21,19,22,15,21]);
+  box("#432e30", 14.5, 16.5, 3, 0.65);
+  box("#e4b88d", 15.25, 17.25, 2.1, 0.6);
+  // Embroidered local skullcap; preserve the original teal identity.
+  poly(outline, [11,6,12,3,17,1.5,24,2,29,4.5,30,8.5,24,9,17,8.5,11,8]);
+  poly(clothDark, [12,6,13,3.5,18,2.5,24,3,28,5,28.5,7.5,12,7.5]);
+  poly(clothLight, [13,4.2,18,2.8,24,3.3,27,4.8,23,5,17,4.2]);
+  box(brass, 12, 6.75, 16.5, 0.75);
+  for (let i = 0; i < 4; i++) {
+    const x = 14.5 + 3.4 * i;
+    poly("#e4c7a0", [x,4.6,x+1,3.9,x+2,4.6,x+1,5.7]);
+  }
+  g.restore();
+  // Rolled sleeve and hand; the original repair/call state remains visible.
+  poly(outline, [11,24,15,26,14,31,9,35,5,34,4,30,7,27]);
+  poly("#bdb79e", [11,25,14,27,12,31,8,33,5,31,8,28]);
+  poly("#eee1bd", [10,26,12,27,10,29,7,30,7,28]);
+  poly(skin, [6,29,9,30,7,34,3,34.5,2,32,3,30]);
+  box(skinLight, 3, 30, 3.4, 1);
+  const phoneY = nod ? 26.75 : 26;
+  if (calling) {
+    poly(leatherDark, [1,38,10,38,13,43,0,43]);
+    box(leather, 1, 39, 10, 2);
+  }
+  if (fixed) {
+    box(outline, 0.5, phoneY + 4, 13.5, 7.5);
+    box("#428a89", 1.5, phoneY + 5, 11.5, 5.25);
+    box("#b9ebe0", 2, phoneY + 5.5, 10.5, 1);
+    if (calling) {
+      box("#d6ae87", 6, phoneY + 6.5, 3, 2.5);
+      box("#54454e", 6.5, phoneY + 6, 2.5, 0.9);
+    }
+  } else {
+    box(outline, 2, phoneY, 7, 13);
+    box("#5b9291", 2.8, phoneY + 1.4, 5.4, 9.8);
+    box("#a2d9d0", 3.4, phoneY + 2, 4.1, 1);
+    box("#b1c3b6", 4.7, phoneY + 11.7, 1.7, 0.5);
+  }
+  sharifFrames.set(key, image);
+  return image;
+}
+function drawSharif(c: C, t: number, fixed: boolean, calling: boolean): void {
+  const frame = sharifFrame(t % 56 >= 28, t % 173 < 5, fixed, calling);
+  c.drawImage(frame, 281, 163, 36, 44);
+}
+
 const parts = ["Дуб", "Сланец", "Медь"];
 const tones = [0.85, 0.61, 1.4];
 // One verst of round-trip delay per notch in the ledger above the shop.
@@ -255,23 +369,7 @@ export class Workshop extends Entity {
       for (const u of [235, 351]) rect(c, u, 217, 8, 23, "#5a372b");
       boot(c, 260, 206);
       boot(c, 334, 206);
-      const nod = Math.round(Math.sin(this.t * 0.09));
-      rect(c, 294, 183, 18, 23, "#325858");
-      rect(c, 297, 169 + nod, 13, 15, "#d99867");
-      rect(c, 295, 167 + nod, 17, 5, "#417274");
-      rect(c, 295, 170 + nod, 17, 1, warm);
-      rect(c, 298, 174 + nod, 2, 2, ink);
-      rect(c, 296, 179 + nod, 11, 7, "#ebe0bf");
-      rect(c, 288, 190 + nod, 14, 5, "#c4875b");
-      if (f.fj_sharif_call) rect(c, 282, 200, 15, 6, "#7c422c");
-      rect(
-        c,
-        282,
-        188 + nod,
-        f.fj_sharif_fixed ? 14 : 7,
-        f.fj_sharif_fixed ? 8 : 14,
-        "#8df3eb",
-      );
+      drawSharif(c, this.t, !!f.fj_sharif_fixed, !!f.fj_sharif_call);
       for (let i = 0; i < 4; i++)
         rect(
           c,
