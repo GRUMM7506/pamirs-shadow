@@ -119,7 +119,7 @@ for i,r in R.items():
   r['reward']=' · '.join(prizes) or ('Отдых и обратный рейс' if r['save'] else ' · '.join(a[-1:]) or 'Связь с локацией «'+R[out[i][-1]['b']]['name']+'»')
  r['obstacle']=' · '.join(dict.fromkeys([e['flag'] for e in r['ents']if e['type']=='gate'])) or r['task']
  if i.startswith('p_track_'):r.update(retry='Ловчий настил под всей серией, рычаг повтора на своей стороне. В обход препятствия ведёт только назад',trial='Тропа без следов')
- if i.endswith('_waves') or i=='p_watch_saddle':r['trial']='Волны · по согласию'
+ if i.endswith('_waves') or i in ('r_kiln','p_watch_saddle'):r['trial']='Волны · по согласию'
  if i in ('x_stage','t_den','a_fold','t_heart'):r['optionalBoss']=True
  r['exitIds']=[e['id'] for e in out[i]]
 J=[]
@@ -306,7 +306,7 @@ for a,b,*info in B['links']:
 for r in R.values():
  r['hub']=r['id'] in ('l_crown','c_teahouse','k_entry','p_turn')
  r['chapter']=next((s['chapter'] for s in path if s['room']==r['id']),None)
- if r.get('trial') and r['id']!='p_watch_saddle':r['optional']=True
+ if r.get('trial'):r['optional']=True
  if r['status']=='new':
   r['retry']=r.get('retry') or ('Показать опору с разбега. Срыв на страховку, возврат до 4 с, обход по полу исключить в прототипе' if r['skill']>=5 else 'Дать повтор от ближней опоры, без перезагрузки')
   r['condition']=[e['id']for e in E if e['b']==r['id']]
