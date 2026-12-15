@@ -32,7 +32,10 @@ function lamp(c: C, x: number, y: number, len: number) {
 }
 const parts = ["Дуб", "Сланец", "Медь"];
 const tones = [0.85, 0.61, 1.4];
-export const ECHO_ORDER = [2, 0, 1];
+// One verst of round-trip delay per notch in the ledger above the shop.
+const distance = [2, 3, 1];
+const echoDelay = (index: number) => distance[index]! * 14;
+export const ECHO_ORDER = [0, 1, 2].sort((a, b) => echoDelay(a) - echoDelay(b));
 export function strike(notes: number[], value: number) {
   notes.push(value);
   if (notes.length < 3) return "wait";
@@ -46,8 +49,7 @@ export class Workshop extends Entity {
   private wasOn = false;
   private clap = 0;
   private notes: number[] = [];
-  private pulse = -1;
-  private at = 0;
+  private echoes: { index: number; start: number }[] = [];
   private returned = false;
   constructor(private firstVisit: boolean) {
     super();
@@ -176,13 +178,18 @@ export class Workshop extends Entity {
         for (let i = 9; i <= 22; i++) p.map.set(i, 14, T.ONEWAY);
         sound.sfx("lever");
       }
+      for (let i = this.echoes.length - 1; i >= 0; i--) {
+        const e = this.echoes[i]!;
+        const dt = this.t - e.start - echoDelay(e.index);
+        if (dt === 0) sound.sfx("clink", tones[e.index], 0.32);
+        if (dt >= 10) this.echoes.splice(i, 1);
+      }
       if (!f.fj_watermark && p.input.pressed("up") && !p.modal) {
         const index = parts.findIndex((_, i) =>
           this.near(p, 56 + i * 32, 240, 15),
         );
         if (index >= 0) {
-          this.pulse = index;
-          this.at = this.t;
+          this.echoes.push({ index, start: this.t });
           sound.sfx("clink", tones[index], 0.7);
           p.input.consume();
           const result = strike(this.notes, index);
@@ -266,7 +273,14 @@ export class Workshop extends Entity {
         "#8df3eb",
       );
       for (let i = 0; i < 4; i++)
-        rect(c, 80 + i * 3, 233 - i - (this.t % 30 < 5 ? 2 : 0), 21, 4, "#efdaaf");
+        rect(
+          c,
+          80 + i * 3,
+          233 - i - (this.t % 30 < 5 ? 2 : 0),
+          21,
+          4,
+          "#efdaaf",
+        );
       const move = this.firstVisit ? Math.min(40, this.t) : 40;
       const bench = 85 - move * 2;
       rect(c, 14, 222, bench, 4, "#794c33");
@@ -328,8 +342,19 @@ export class Workshop extends Entity {
         rect(c, u - 9, 211, 18, 29, ink);
         rect(c, u - 7, 215, 14, 22, col);
         for (let j = 0; j <= i; j++) rect(c, u - 5 + 4 * j, 220, 2, 9, ink);
-        if (i === this.pulse && this.t - this.at < 28)
-          drawGlow(c, col, u, 220, 35);
+        for (const e of this.echoes) {
+          if (e.index !== i) continue;
+          const age = this.t - e.start,
+            delay = echoDelay(i);
+          if (age < 6 || age >= delay) {
+            drawGlow(c, col, u, 220, 35);
+            rect(c, u - 7, 211, 14, 2, age < 6 ? warm : cold);
+          } else {
+            // Out and back on the same track. A second flash matches the quieter return.
+            const h = Math.min(age, delay - age);
+            rect(c, u - 5, 210 - h, 10, 2, age * 2 < delay ? warm : cold);
+          }
+        }
         if (!f.fj_watermark) hint(u, 240, parts[i]!, 15);
       }
       if (this.returned)

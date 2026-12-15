@@ -60,27 +60,33 @@ for (const [width, height] of [
       step("right", 70);
       go("right", arch);
       at(188);
-      const start = tick;
-      step("jump", 43);
-      step("", 9);
-      for (const [dir, end, wait] of [
-        ["right", 24, 26],
-        ["left", 13, 25],
-        ["right", 28, 24],
-      ] as const) {
-        step(dir + "+jump", 19);
-        step(dir);
-        step(dir + "+jump", end);
-        step("", wait);
-      }
-      if (z.bottom !== 256) fail("настил");
-      at(1220);
-      step("", 90);
-      at(1137, 14);
-      step("down+jump", 7);
-      step("", 36);
+      const crossBoards = () => {
+        const start = tick;
+        step("jump", 43);
+        step("", 9);
+        for (const [dir, end, wait] of [
+          ["right", 24, 26],
+          ["left", 13, 25],
+          ["right", 28, 24],
+        ] as const) {
+          step(dir + "+jump", 19);
+          step(dir);
+          step(dir + "+jump", end);
+          step("", wait);
+        }
+        if (z.bottom !== 256) fail("настил");
+        at(1220);
+        step("", 90);
+        at(1137, 14);
+        step("down+jump", 7);
+        step("", 36);
+        at(1120);
+        if (Number(z.bottom) !== 512) fail("восточная дверь");
+        return tick - start;
+      };
+      const top = crossBoards();
       go("left", shop);
-      const top = tick - start;
+
       if (!f.fj_sharif_open || !f.fj_sharif_heard) fail("флаги");
       at(282);
       talk();
@@ -88,9 +94,17 @@ for (const [width, height] of [
       talk();
       go("left", arch);
       at(188);
+      crossBoards();
+      go("left", shop);
+      at(282);
+      talk();
+      if (!f.fj_sharif_tested || !f.fj_sharif_call) fail("внучка");
+      go("left", arch);
+      at(188);
       const cut = tick;
       go("right", shop);
       go("right", arch);
+      at(1120);
       const short = tick - cut;
       for (let i = 0; i < 10; i++) {
         go("left", shop);
@@ -141,6 +155,8 @@ for (const [width, height] of [
       };
     });
     console.log(outcome);
+    expect(outcome.short).toBeLessThan(outcome.top);
+    expect(outcome.door).toBe(54);
     expect(outcome).toMatchObject({
       hp: 0,
       room: "k_trail_mirror",
