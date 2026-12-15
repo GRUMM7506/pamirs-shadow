@@ -1,0 +1,90 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Тень Памира · Атлас 4.0</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09131e;color:#e4eff6;font:14px system-ui;display:flex;flex-direction:column;height:100dvh}header,nav,footer{display:flex;gap:9px;align-items:center;padding:12px 18px;flex-wrap:wrap}header{border-bottom:1px solid #273442}strong{letter-spacing:3px;color:#ffdc8d}small,footer{color:#91a6b9}header label{margin-left:auto}button,input,select{min-width:0;color:inherit;background:#132331;border:1px solid #354856;padding:9px;border-radius:6px;font:inherit}button,select{cursor:pointer}button:hover{background:#284255}main{display:flex;min-height:0;flex:1}section{position:relative;flex:1;min-width:0;background:radial-gradient(ellipse at 45% 45%,#172c3e,#080f19)}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}aside{width:275px;overflow:auto;background:#101e2b;padding:18px;line-height:1.6;overflow-wrap:anywhere}aside button{display:block;text-align:left;width:100%;margin:5px 0;padding:6px}h2{font-size:21px;line-height:1.15;margin:9px 0}p{margin:12px 0}footer{font-size:12px}article{position:absolute;left:12px;bottom:12px}article button{min-width:38px}#q{width:175px}#stats{font-variant-numeric:tabular-nums}
+@media(max-width:760px){main{flex-direction:column}aside{width:100%;height:27%;padding:10px}nav,header,footer{gap:4px;padding:6px;font-size:12px}select,input,#q{max-width:45%;padding:6px}h2{font-size:17px}footer{font-size:10px}strong{letter-spacing:1px}}
+</style>
+<header><strong>ТЕНЬ ПАМИРА</strong> Атлас 4.0 <small id="stats"></small><label><input type="checkbox" id="safe" checked> Без спойлеров</label></header>
+<nav><input type="search" id="q" placeholder="Название или ID" aria-label="Поиск"><select id="zone"><option value="">Все регионы</option></select><select id="state"><option value="">Все этапы</option></select><select id="tag"><option value="">Все типы</option></select><select id="skill"><option value="">Прыжки</option></select><select id="puzzle"><option value="">Загадки</option></select><select id="path"><option value="">Переходы</option><option>Путь к стражам</option><option>Проект</option><option>Тайник</option></select></nav>
+<main><section><canvas></canvas><article><button id="plus">+</button> <button id="minus">−</button> <button id="reset">Весь мир</button></article></section><aside></aside></main>
+<footer>Сплошной контур — в игре · пунктир — проект · золото — выбор · увеличьте карту для названий · оценки предварительные</footer>
+<script>
+const {rooms,zones}=/*DATA*/;
+const $=s=>document.querySelector(s),canvas=$('canvas'),g=canvas.getContext('2d'),panel=$('aside'),byId=new Map(rooms.map(r=>[r.id,r]));
+let W,H,k=40,X,Y,selected=null,visible=[],points=new Map(),drag=0;
+const safe=()=>$('#safe').checked,allowed=r=>r&&(!safe()||(!r.secret&&r.status!=='План'));
+function options(id,values){const s=$(id);s.length=1;for(const [v,l] of values)s.add(new Option(l,v))}
+function menus(){
+ const a=rooms.filter(allowed);
+ options('#zone',Object.entries(zones).filter(([z])=>a.some(r=>r.zone===z)).map(([z,[n]])=>[z,n]));
+ for(const [id,values] of [['#state',a.map(r=>r.status)],['#tag',safe()?['Вода','Ветер','Самовар']:a.flatMap(r=>r.tags)],['#skill',a.map(r=>r.skill)],['#puzzle',a.map(r=>r.puzzle)]])options(id,[...new Set(values.filter(v=>v!=null))].sort((a,b)=>typeof a==='number'?a-b:a.localeCompare(b)).map(v=>[v,id==='#skill'?'Прыжки '+v:id==='#puzzle'?'Загадки '+v:v]));
+ $('#path').value='';$('#path').disabled=safe();
+}
+function cells(r,fn){r.shape.forEach((row,y)=>[...row].forEach((s,x)=>{if(s==='1')fn(r.x+x,r.y+y,x,y)}))}
+function center(r){let a=[];cells(r,(x,y)=>a.push([x+.5,y+.5]));return a[Math.floor((a.length-1)/2)]}
+function fit(a=visible){if(!a.length)return;let l=Math.min(...a.map(r=>r.x)),t=Math.min(...a.map(r=>r.y)),w=Math.max(...a.map(r=>r.x+r.w))-l,h=Math.max(...a.map(r=>r.y+r.h))-t;k=Math.max(3,Math.min((W-32)/w,(H-32)/h*1.35,170));X=(W-w*k)/2-l*k;Y=(H-h*k/1.35)/2-t*k/1.35;draw()}
+function choose(r,focus=false){
+ selected=r;panel.replaceChildren();
+ function add(tag,s){let e=document.createElement(tag);e.textContent=s;panel.append(e);return e}
+ if(!r){add('h2',visible.length?'Выберите комнату':'Ничего не найдено');add('p','Перемещайте карту пальцем или мышью. Масштаб меняется колесом или двумя пальцами.');for(const [z,[n,c]]of Object.entries(zones)){const a=visible.filter(r=>r.zone===z);if(a.length){let b=add('button',n+' · '+a.length);b.style.color=c;b.onclick=()=>{$('#zone').value=z;filter()}}}}
+ else{
+ add('small',zones[r.zone][0]+' · '+r.status);add('h2',r.name);add('small',r.id+' · '+r.w+'×'+r.h+' · ('+r.x+', '+r.y+')');
+ add('p','Прыжки '+(r.skill??'—')+' / 10   ·   Загадка '+(r.puzzle??'—')+' / 5');
+ if(!safe()){add('p',[...r.tags,...(r.info||[])].join(' · '));if(r.id==='l_shore')add('p','Проект встречи с Искандаром · 0,5% за подходящий визит')}
+ for(const d of r.links){const n=byId.get(d.to);if(!allowed(n)||safe()&&d.kind!=='Переход')continue;
+ let b=add('button',({l:'←',r:'→',d:'↓',u:'↑'})[d.side]||'↗');b.textContent+=' '+n.name+' · '+d.kind;b.onclick=()=>{clear();choose(n,true)}}
+ if(focus){let [x,y]=center(r);k=Math.max(98,k);X=W/2-x*k;Y=H/2-y*k/1.35}
+ }
+ draw();
+}
+function filter(){const v=id=>$(id).value,s=v('#q').trim().toLowerCase();
+ visible=rooms.filter(r=>allowed(r)&&(r.id+' '+r.name).toLowerCase().includes(s)&&(!v('#zone')||r.zone===v('#zone'))&&(!v('#state')||r.status===v('#state'))&&(!v('#tag')||r.tags.includes(v('#tag')))&&(!v('#skill')||String(r.skill)===v('#skill'))&&(!v('#puzzle')||String(r.puzzle)===v('#puzzle')));
+ $('#stats').textContent=visible.length+' комнат';fit();choose(visible.length===1?visible[0]:null)}
+function clear(){for(const e of document.querySelectorAll('nav input,nav select'))e.value='';filter()}
+function story(){
+ const result=[];let from='c_roof';
+ for(const to of ['c_shrine','c_boss','v_bridge','l_deep','r_boss','k_boss','p_peak','h_throne']){
+ const q=[from],prev=new Map([[from,null]]);
+ for(const id of q){if(id===to)break;for(const d of byId.get(id).links)if(d.kind==='Переход'&&!prev.has(d.to)){prev.set(d.to,id);q.push(d.to)}}
+ if(prev.has(to))for(let id=to;prev.get(id);id=prev.get(id))result.push([id,prev.get(id)]);
+ from=to;
+ }return result
+}
+const trail=story();
+function draw(){
+ g.clearRect(0,0,W,H);const h=k/1.35,a=new Set(visible),mode=$('#path').value;
+ const sx=x=>X+x*k,sy=y=>Y+y*h;
+ g.lineWidth=1;g.strokeStyle='#233545';g.beginPath();for(let i=X%k;i<W;i+=k){g.moveTo(i,0);g.lineTo(i,H)}for(let j=Y%h;j<H;j+=h){g.moveTo(0,j);g.lineTo(W,j)}g.stroke();
+ for(const r of visible){
+ const color=r===selected?'#ffda80':zones[r.zone][1],draft=r.status==='План';
+ g.fillStyle=color;g.globalAlpha=r===selected?.6:draft?.12:.3;cells(r,(x,y)=>g.fillRect(sx(x),sy(y),k,h));g.globalAlpha=1;
+ g.strokeStyle=color;g.setLineDash(draft?[3,3]:[]);g.lineWidth=r===selected?3:1;g.beginPath();
+ cells(r,(x,y,i,j)=>{const l=sx(x)+1,t=sy(y)+1,b=t+h-2,u=l+k-2;
+ function edge(dx,dy,x,y,z,w){if(r.shape[j+dy]?.[i+dx]!=='1'){g.moveTo(x,y);g.lineTo(z,w)}}
+ edge(0,-1,l,t,u,t);edge(0,1,l,b,u,b);edge(-1,0,l,t,l,b);edge(1,0,u,t,u,b)});g.stroke();g.setLineDash([]);
+ const [cx,cy]=center(r),x=sx(cx),y=sy(cy);
+ g.fillStyle='#edf7ff';g.textAlign='center';g.font='bold 11px system-ui';
+ if(k>=62){g.fillText(r.name,x,y-2,k-6);g.font='10px monospace';g.fillText(r.id,x,y+11,k-7)}
+ else if(k>17)g.fillText(r.tags.includes('Самовар')?'◆':safe()?'':r.tags.includes('Босс')?'★':r.tags.includes('Святилище')?'✦':r.tags.includes('Житель')?'•':'',x,y+4);
+ }
+ function link(aId,bId,color){const l=byId.get(aId),r=byId.get(bId);if(!a.has(l)||!a.has(r))return;
+ const [x,y]=center(l),[u,v]=center(r);g.strokeStyle=color;g.lineWidth=mode?2:1.5;g.beginPath();g.moveTo(sx(x),sy(y));g.lineTo(sx(u),sy(v));g.stroke()}
+ if(mode==='Путь к стражам')trail.forEach(([a,b])=>link(a,b,'#ffda80'));
+ else for(const r of visible)for(const d of r.links){if(safe()&&d.kind!=='Переход'||mode&&d.kind!==mode||!a.has(byId.get(d.to)))continue;
+ if(mode||selected===r){link(r.id,d.to,'#ffd07d');continue}
+ if(d.side&&d.kind==='Переход'){const hor='lr'.includes(d.side);g.fillStyle='#c7e2eb';g.fillRect(sx(r.x+(hor?d.edge??(d.side==='l'?0:r.w):d.pos*r.w))-1.5,sy(r.y+(hor?d.pos*r.h:d.edge??(d.side==='u'?0:r.h)))-1.5,3,3)}
+ }
+}
+function zoom(f,x=W/2,y=H/2){const n=Math.max(4,Math.min(330,k*f));X=x+(X-x)*n/k;Y=y+(Y-y)*n/k;k=n;draw()}
+canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.offsetX,e.offsetY]);drag=points.size>1?10:0};
+canvas.onpointermove=e=>{let p=points.get(e.pointerId);if(!p)return;let x=e.offsetX,y=e.offsetY,dx=x-p[0],dy=y-p[1];drag+=Math.hypot(dx,dy);
+ if(points.size===2){let [a,b]=[...points.values()].find(t=>t!==p);zoom(Math.hypot(a-x,b-y)/Math.max(1,Math.hypot(a-p[0],b-p[1])),a,b)}
+ else{X+=dx;Y+=dy;draw()}points.set(e.pointerId,[x,y])};
+canvas.onpointercancel=e=>points.delete(e.pointerId);
+canvas.onpointerup=e=>{points.delete(e.pointerId);if(drag>5)return;const x=Math.floor((e.offsetX-X)/k),y=Math.floor((e.offsetY-Y)*1.35/k);choose(visible.find(r=>r.shape[y-r.y]?.[x-r.x]==='1'))};
+$('#plus').onclick=()=>zoom(1.45);$('#minus').onclick=()=>zoom(1/1.45);$('#reset').onclick=clear;
+$('#safe').onchange=()=>{menus();clear()};$('#path').onchange=()=>{draw();if($('#path').value==='Путь к стражам')panel.textContent='Кратчайшие связи между сюжетными точками. Условия ворот и порядок получения умений проверьте в карточках.'};
+for(const e of document.querySelectorAll('nav input,nav select:not(#path)'))e.oninput=filter;
+function resize(){const d=devicePixelRatio;W=canvas.clientWidth;H=canvas.clientHeight;canvas.width=W*d;canvas.height=H*d;g.setTransform(d,0,0,d,0,0);fit()}
+menus();resize();filter();window.onresize=resize;
+</script></html>
