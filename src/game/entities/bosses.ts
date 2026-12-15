@@ -12,6 +12,7 @@ import { makeCanvas, mix } from '../../gfx/canvas';
 import { bakeScale, HD } from '../../gfx/hd';
 import { drawLeo, gallopPose, LEO, mixPose, walkPose, type LeoAnchors, type LeoPose } from '../../gfx/leopardart';
 import { drawSerpentHead, drawSerpentSign, drawSerpentClaws, drawSerpentSignGlow, drawSerpentHeadGlow } from '../../gfx/serpentart';
+import { drawDevArt, drawDevVeins } from '../../gfx/devart';
 import { crack, dashed, disc, fr, halo, line, noise, ring, rows } from '../../gfx/bossfx';
 import { T } from '../../engine/tilemap';
 import type { HitKind } from '../entity';
@@ -1545,18 +1546,6 @@ export class Serpent extends Boss {
   }
 }
 
-/** Торс Дева: строки [dy, x0, x1] от верха плеч. */
-const DEV_TORSO = [
-  0, -9, 5, 1, -12, 8, 2, -14, 10, 3, -15, 12, 4, -16, 13, 5, -16, 13, 6, -16, 13, 7, -16, 13, 8, -16, 12, 9, -16, 12, 10, -16, 12, 11, -16, 12, 12, -16, 12, 13, -15, 12, 14, -15, 12, 15,
-  -15, 12, 16, -15, 12, 17, -15, 12, 18, -14, 11, 19, -14, 11, 20, -14, 11, 21, -14, 11, 22, -13, 10, 23, -13, 10, 24, -13, 10, 25, -13, 10,
-];
-/** Голова Дева: от темени. */
-const DEV_HEAD = [0, 3, 12, 1, 1, 15, 2, 0, 17, 3, 0, 17, 4, 0, 17, 5, 0, 19, 6, 0, 19, 7, 0, 19, 8, 0, 19, 9, 1, 19, 10, 1, 19, 11, 1, 19, 12, 2, 18, 13, 2, 18, 14, 4, 15];
-/** Рога: точки [dx, dy] от основания к острию — передний загнут вперёд, задний назад. */
-const DEV_HORN = [7, 1, 7, -1, 7, -3, 8, -5, 9, -7, 11, -9, 13, -10, 15, -11, 17, -11, 19, -10, 20, -9];
-const DEV_HORN_B = [4, 1, 3, -1, 2, -3, 0, -5, -2, -7, -4, -8, -6, -9, -8, -9, -10, -8, -11, -7, -12, -5];
-/** Жилы-трещины: [dx, dy, угол]. */
-const DEV_VEIN = [-6, 6, 0.8, 4, 12, 2.2, -10, 14, -0.6, 0, 4, 1.6, -3, 18, 0.3, 6, 8, 2.8];
 /** Поза Дева — общий объект, чтобы не создавать новый каждый кадр. */
 const DEV_POSE = { c: 0, lean: 0, fx: 0, fy: 0, bx: 0, by: 0, rock: false, rx: 0, ry: 0, head: 0 };
 
@@ -1736,204 +1725,28 @@ export class Dev extends Boss {
     }
     return P;
   }
-  private devArm(ctx: CanvasRenderingContext2D, f: number, cx: number, yT: number, P: typeof DEV_POSE, ink: string, skin: string, dark: string, light: string): void {
-    const L = P.lean;
-    limbF(ctx, f, cx, 5 + L, yT + 9, P.fx + L, yT + P.fy, 8, ink);
-    limbF(ctx, f, cx, 5 + L, yT + 9, P.fx + L, yT + P.fy, 6, skin);
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, P.fx + L - 5, yT + P.fy - 4, 11, 10);
-    ctx.fillStyle = dark;
-    fr(ctx, f, cx, P.fx + L - 4, yT + P.fy - 3, 9, 8);
-    ctx.fillStyle = light;
-    fr(ctx, f, cx, P.fx + L - 3, yT + P.fy - 3, 7, 2);
-    // костяшки
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, P.fx + L + 3, yT + P.fy - 1, 1, 1);
-    fr(ctx, f, cx, P.fx + L + 3, yT + P.fy + 2, 1, 1);
-  }
   /** Сколько трещин-жил горит: со второй фазы тело раскалывается. */
   private get veins(): number {
     return this.phase === 1 ? 0 : this.phase === 2 ? 3 : 6;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     this.mark(x, y);
-    const W = this.white;
-    const f = this.facing;
-    const P = this.devPose(p);
-    const cx = Math.round(x + this.w / 2) + this.quake;
-    const base = Math.round(y + this.h);
-    const t = this.animT;
-    const air = this.state === 1 && this.stateT > 36;
-    const breathe = this.state === 0 || this.state === 4 ? Math.round(Math.sin(t * 0.07)) : 0;
-    const yT = base - 36 + P.c - breathe;
-    const L = P.lean;
-    const skin = '#6a3424';
-    const skinL = '#9a5236';
-    const skinD = '#3e1c14';
-    const ink = '#140806';
-    const col = (c: string): string => (W ? '#ffffff' : c);
-    // тень на мосту
-    if (!air) {
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = '#05020a';
-      ctx.fillRect(cx - 18, base - 1, 36, 2);
-      ctx.globalAlpha = 1;
+    const P=this.devPose(p),f=this.facing,t=this.animT;
+    const cx=x+this.w/2+this.quake,base=y+this.h;
+    const air=this.state===1&&this.stateT>36;
+    const breathe=this.state===0||this.state===4?Math.sin(t*.07):0;
+    const yT=base-36+P.c-breathe;
+    if(!air){
+      ctx.save();ctx.globalAlpha=.45;ctx.fillStyle='#05020a';
+      ctx.beginPath();ctx.ellipse(cx,base,18,1.25,0,0,Math.PI*2);ctx.fill();ctx.restore();
     }
-    // ── дальняя рука
-    limbF(ctx, f, cx, -11 + L, yT + 5, P.bx + L, yT + P.by, 7, ink);
-    limbF(ctx, f, cx, -11 + L, yT + 5, P.bx + L, yT + P.by, 5, col(skinD));
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, P.bx + L - 4, yT + P.by - 3, 9, 8);
-    ctx.fillStyle = col('#2e140e');
-    fr(ctx, f, cx, P.bx + L - 3, yT + P.by - 2, 7, 6);
-    // ── ноги: шаг ножницами, в прыжке поджаты
-    const step = this.state === 0 ? Math.round(Math.sin(t * 0.15) * 3) : 0;
-    const tuck = air ? 5 : 0;
-    for (let k = 0; k < 2; k++) {
-      const lx = (k ? 2 : -10) + (k ? -step : step);
-      const top = yT + 24;
-      const hgt = base - top - tuck;
-      ctx.fillStyle = ink;
-      fr(ctx, f, cx, lx - 1, top, 10, hgt + 1);
-      ctx.fillStyle = col(k ? skin : skinD);
-      fr(ctx, f, cx, lx, top, 8, hgt - 3);
-      // каменный наколенник на верёвке
-      ctx.fillStyle = col('#6a6058');
-      fr(ctx, f, cx, lx + 1, top + 4, 6, 4);
-      ctx.fillStyle = col('#8a8078');
-      fr(ctx, f, cx, lx + 1, top + 4, 6, 1);
-      // ступня с когтями
-      ctx.fillStyle = col('#2a1410');
-      fr(ctx, f, cx, lx - 1, base - 3 - tuck, 11, 3);
-      ctx.fillStyle = col('#e8dcc0');
-      fr(ctx, f, cx, lx + 9, base - 2 - tuck, 1, 1);
-      fr(ctx, f, cx, lx + 7, base - 1 - tuck, 1, 1);
-    }
-    // ── грива по спине
-    for (let i = 0; i < 9; i++) {
-      const sw = Math.round(Math.sin(t * 0.09 - i * 0.6) * (1 + i * 0.2));
-      ctx.fillStyle = ink;
-      fr(ctx, f, cx, -14 + L - i + sw, yT - 3 + i * 2, 4, 4);
-      ctx.fillStyle = col(i % 2 ? '#2a140e' : '#1a0c08');
-      fr(ctx, f, cx, -13 + L - i + sw, yT - 2 + i * 2, 3, 3);
-    }
-    // ── торс: контур, тело, светлая грудь, тень снизу
-    ctx.fillStyle = ink;
-    rows(ctx, f, cx + f * L, yT, DEV_TORSO, 1);
-    ctx.fillStyle = col(skin);
-    rows(ctx, f, cx + f * L, yT, DEV_TORSO);
-    if (!W) {
-      ctx.fillStyle = skinL;
-      fr(ctx, f, cx + f * L, -2, yT + 4, 11, 6);
-      fr(ctx, f, cx + f * L, -6, yT + 2, 6, 3);
-      ctx.fillStyle = '#b8683e';
-      fr(ctx, f, cx + f * L, 1, yT + 4, 7, 2);
-      ctx.fillStyle = skinD;
-      fr(ctx, f, cx + f * L, -2, yT + 11, 11, 1);
-      fr(ctx, f, cx + f * L, -14, yT + 17, 24, 3);
-      fr(ctx, f, cx + f * L, 3, yT + 13, 1, 4);
-      // шрамы и трещины-жилы
-      ctx.fillStyle = '#2a0a04';
-      for (let i = 0; i < this.veins; i++) crack(ctx, cx + f * (L + DEV_VEIN[i * 3]!), yT + DEV_VEIN[i * 3 + 1]!, DEV_VEIN[i * 3 + 2]!, 10, 30 + i);
-    }
-    // каменные наплечники на верёвках: «плата камнями»
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx + f * L, -17, yT - 1, 11, 8);
-    ctx.fillStyle = col('#7a7068');
-    fr(ctx, f, cx + f * L, -16, yT, 9, 6);
-    ctx.fillStyle = col('#9a9088');
-    fr(ctx, f, cx + f * L, -15, yT, 6, 2);
-    ctx.fillStyle = col('#c8a040');
-    fr(ctx, f, cx + f * L, -12, yT + 6, 2, 3);
-    if (P.fy < 0) this.devArm(ctx, f, cx, yT, P, ink, col(skin), col(skinD), col(skinL));
-    // ── пояс с монетами и набедренная повязка
-    const by = yT + 20;
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, -15, by - 1, 29, 5);
-    ctx.fillStyle = col('#8a6a28');
-    fr(ctx, f, cx, -14, by, 27, 3);
-    ctx.fillStyle = col('#e8c050');
-    fr(ctx, f, cx, -14, by, 27, 1);
-    const flap = Math.round(Math.sin(t * 0.11) * 1.5 + (this.state === 3 && this.windup === 0 ? -2 : 0));
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, -1, by + 3, 10, 9);
-    ctx.fillStyle = col('#5a1a1a');
-    fr(ctx, f, cx, 0, by + 3, 8, 7);
-    fr(ctx, f, cx, 1 + flap, by + 10, 6, 1);
-    ctx.fillStyle = col('#8a3a2a');
-    fr(ctx, f, cx, 0, by + 5, 8, 1);
-    fr(ctx, f, cx, 0, by + 8, 8, 1);
-    // монеты-плата
-    for (let i = 0; i < 4; i++) {
-      const sw = Math.round(Math.sin(t * 0.13 + i) * 0.8);
-      ctx.fillStyle = col(i % 2 ? '#ffd46b' : '#c8a040');
-      fr(ctx, f, cx, -12 + i * 3 + sw, by + 3 + (i % 2), 2, 2);
-    }
-    // ── голова: склонена вперёд, тяжёлая бровь, бивни снизу
-    const hy = yT - 8 + P.head;
-    const hx = cx + f * (L - 3);
-    // рога: толстые у основания, светлеют к острию; в третьей фазе передний отколот
-    for (let k = 0; k < 2; k++) {
-      const H = k ? DEV_HORN_B : DEV_HORN;
-      const n = this.phase === 3 && k === 0 ? 6 : H.length / 2;
-      for (let pass = 0; pass < 2; pass++)
-        for (let i = 0; i < n; i++) {
-          const w = i < 3 ? 4 : i < 6 ? 3 : i < 9 ? 2 : 1;
-          const g = pass ? 0 : 1;
-          ctx.fillStyle = pass ? col(i < 2 ? '#8a7a60' : i % 3 === 0 ? '#c8b898' : i > 7 ? '#fff8e8' : '#e8dcc0') : ink;
-          fr(ctx, f, hx, H[i * 2]! - g, hy + H[i * 2 + 1]! - g, w + g * 2, w + g * 2);
-        }
-    }
-    ctx.fillStyle = ink;
-    rows(ctx, f, hx, hy, DEV_HEAD, 1);
-    ctx.fillStyle = col(skin);
-    rows(ctx, f, hx, hy, DEV_HEAD);
-    if (!W) {
-      ctx.fillStyle = skinL;
-      fr(ctx, f, hx, 3, hy + 1, 10, 2);
-      fr(ctx, f, hx, 16, hy + 7, 3, 2);
-      ctx.fillStyle = skinD;
-      fr(ctx, f, hx, 1, hy + 13, 16, 1);
-      fr(ctx, f, hx, 0, hy + 6, 3, 6);
-    }
-    // тяжёлая бровь и глаза под ней
-    const eye = this.windup > 0 ? '#ffffff' : this.phase === 3 ? '#ff5a2a' : '#ffb03d';
-    ctx.fillStyle = W ? '#ffffff' : ink;
-    fr(ctx, f, hx, 7, hy + 4, 13, 2);
-    fr(ctx, f, hx, 8, hy + 6, 11, 2);
-    ctx.fillStyle = col(eye);
-    fr(ctx, f, hx, 9, hy + 6, 3, 2);
-    fr(ctx, f, hx, 15, hy + 6, 3, 2);
-    ctx.fillStyle = col('#ffffff');
-    fr(ctx, f, hx, 10 + (f > 0 ? 1 : 0), hy + 6, 1, 1);
-    fr(ctx, f, hx, 16 + (f > 0 ? 1 : 0), hy + 6, 1, 1);
-    // ноздри, пасть с нижней челюстью вперёд, бивни
-    ctx.fillStyle = col('#2a0a04');
-    fr(ctx, f, hx, 17, hy + 9, 2, 1);
-    fr(ctx, f, hx, 7, hy + 11, 12, 1);
-    ctx.fillStyle = col('#f4ecd8');
-    fr(ctx, f, hx, 8, hy + 8, 2, 4);
-    fr(ctx, f, hx, 16, hy + 8, 2, 4);
-    ctx.fillStyle = col('#fff8e8');
-    fr(ctx, f, hx, 8, hy + 8, 1, 1);
-    fr(ctx, f, hx, 16, hy + 8, 1, 1);
-    // ── ближняя рука и кулак (поднятая над головой — позади головы)
-    if (P.fy >= 0) this.devArm(ctx, f, cx, yT, P, ink, col(skin), col(skinD), col(skinL));
-    if (P.rock) {
-      const rx = f > 0 ? cx + P.rx + L : cx - P.rx - L;
-      drawRock(ctx, rx, yT + P.ry, this.state === 5 ? 8 : 6, t * 0.05, '#c08a5a', 0, 0);
-    }
-    // пар из ноздрей
-    if (!W && (this.state === 4 || this.phase === 3 || t % 90 < 24)) {
-      ctx.fillStyle = '#d8d0c8';
-      for (let i = 0; i < 3; i++) {
-        const k = ((t + i * 8) % 24) / 24;
-        ctx.globalAlpha = 0.5 * (1 - k);
-        fr(ctx, f, hx, 19 + Math.round(k * 6), hy + 9 - Math.round(k * 7) - i, 2, 2);
-      }
-      ctx.globalAlpha = 1;
-    }
-    this.bang(ctx, hx + f * 6, hy - 14);
+    drawDevArt(ctx,cx,yT,f,{
+      pose:P,phase:this.phase,white:this.white,charge:this.windup>0,time:t,
+      feet:base-yT,step:this.state===0?Math.sin(t*.15)*3:0,tuck:air?5:0,
+      flap:Math.sin(t*.11)*1.5+(this.state===3&&this.windup===0?-2:0),
+      rolling:this.state===5,steam:this.state===4||this.phase===3||t%90<24,
+    });
+    this.bang(ctx,cx+f*(P.lean+3),yT-8+P.head-14);
   }
   /** Гибель: жилы раскаляются, по камню ползут трещины, куски откалываются и падают, пыль у ног. */
   protected override deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
@@ -1970,9 +1783,9 @@ export class Dev extends Boss {
   protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
     const P = this.devPose(p);
-    const cx = Math.round(x + this.w / 2) + this.quake;
-    const base = Math.round(y + this.h);
-    const breathe = this.state === 0 || this.state === 4 ? Math.round(Math.sin(this.animT * 0.07)) : 0;
+    const cx = x + this.w / 2 + this.quake;
+    const base = y + this.h;
+    const breathe = this.state === 0 || this.state === 4 ? Math.sin(this.animT * 0.07) : 0;
     const yT = base - 36 + P.c - breathe;
     const L = P.lean;
     const hy = yT - 8 + P.head;
@@ -1986,7 +1799,7 @@ export class Dev extends Boss {
     if (this.veins) {
       ctx.globalAlpha = 0.55 + 0.35 * heat;
       ctx.fillStyle = this.phase === 3 ? '#ffd23f' : '#ff8a3d';
-      for (let i = 0; i < this.veins; i++) crack(ctx, cx + f * (L + DEV_VEIN[i * 3]!), yT + DEV_VEIN[i * 3 + 1]!, DEV_VEIN[i * 3 + 2]!, 10, 30 + i);
+      drawDevVeins(ctx, cx + f * L, yT, f, this.phase, heat);
       halo(ctx, '#ff6a2a', cx + f * L, yT + 10, 26, 0.12 * this.phase * heat);
     }
     const tellK = this.windup > 0 ? 1 - this.windup / 36 : 0;
