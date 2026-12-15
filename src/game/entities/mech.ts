@@ -3,6 +3,8 @@ import { TILE } from '../../config';
 import { T } from '../../engine/tilemap';
 import { drawSprite } from '../../gfx/atlas';
 import { drawStoryProp } from '../../gfx/story-props';
+import { hash2 } from '../../engine/rng';
+import { PLATFORM_VARIANTS, platformTile } from '../../gfx/platform-art';
 import { mix, rgba } from '../../gfx/canvas';
 import { drawText, textWidth } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
@@ -532,28 +534,12 @@ export class MovingPlatform extends Entity {
     } else if (carried.get(p) !== p.time) pl.platformDx = 0;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    const z = p.zone;
-    // тёмный контур, светлая кромка сверху, тень снизу и заклёпки — платформа читается на любом фоне
-    ctx.fillStyle = '#0d0716';
-    ctx.fillRect(x - 1, y - 1, this.w + 2, this.h + 2);
-    ctx.fillStyle = z.rock[3];
-    ctx.fillRect(x, y, this.w, this.h);
-    ctx.fillStyle = z.rock[4];
-    ctx.fillRect(x, y + 2, this.w, 1);
-    ctx.fillStyle = z.rock[1];
-    ctx.fillRect(x, y + this.h - 2, this.w, 2);
-    ctx.fillStyle = mix(z.top[0], '#ffffff', 0.4);
-    ctx.fillRect(x, y, this.w, 1);
-    ctx.fillStyle = z.top[0];
-    ctx.fillRect(x, y + 1, this.w, 1);
-    ctx.fillStyle = z.rock[0];
-    ctx.fillRect(x, y + 2, 2, this.h - 2);
-    ctx.fillRect(x + this.w - 2, y + 2, 2, this.h - 2);
-    for (let i = 6; i < this.w - 4; i += 8) {
-      ctx.fillStyle = z.rock[1];
-      ctx.fillRect(x + i, y + 4, 3, 2);
-      ctx.fillStyle = z.rock[4];
-      ctx.fillRect(x + i, y + 4, 1, 1);
+    ctx.fillStyle='#0d0716';
+    ctx.fillRect(x-1,y-1,this.w+2,this.h+2);
+    const count=Math.ceil(this.w/TILE);
+    for(let i=0;i<count;i++){
+      const v=Math.floor(hash2(this.ox/TILE+i,this.oy/TILE,137)*PLATFORM_VARIANTS);
+      ctx.drawImage(platformTile(p.zone.id,i===0,i===count-1,v,true),x+i*TILE,y);
     }
   }
   override lights(p: Play): void {

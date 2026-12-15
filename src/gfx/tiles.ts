@@ -11,7 +11,8 @@ import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import { hexRgb, makeCanvas, mix } from './canvas';
 import { Pix } from './pixels';
 import { paintScenery, type ScenePlan } from './scenery';
-import { accentColors, accentFn, backMaterialTone, lattice, materialTone } from './wallart';
+import { accentColors, accentFn, backMaterialTone, frontMaterialTone, lattice } from './wallart';
+import { PLATFORM_VARIANTS, platformEdge, platformTile } from './platform-art';
 import { fannBackAlpha } from './fann-visual';
 
 /** Светящаяся деталь комнаты (окно, кристалл, неоновая кромка): идёт в слой света. */
@@ -33,29 +34,6 @@ export interface RoomLayers {
   /** Кромки настилов (x, y, ширина подряд): в тёмных залах светятся сами — см. drawEdges. */
   edges: number[];
   edgeColor: string;
-}
-
-/** Цвет светлой кромки настила зоны (верхний ряд platformTile). */
-function platformEdge(zid: ZoneId): string {
-  const z = ZONES[zid];
-  switch (zid) {
-    case 'city':
-      return mix(z.top[0], '#ffffff', 0.35);
-    case 'hisor':
-      return '#e0a070';
-    case 'ruins':
-      return '#fff0c0';
-    case 'tugai':
-      return '#e8d088';
-    case 'pamir':
-      return '#ffffff';
-    case 'caves':
-      return '#e0c094';
-    case 'asht':
-      return '#f0c888';
-    default:
-      return '#e8b070';
-  }
 }
 
 /**
@@ -123,135 +101,6 @@ function chamfer(d: Uint16Array, w: number, h: number): void {
 }
 
 const tileCache = new Map<string, HTMLCanvasElement>();
-
-function platformTile(zid: ZoneId, left: boolean, right: boolean, v: number): HTMLCanvasElement {
-  const key = `${zid}|plat|${left ? 1 : 0}${right ? 1 : 0}|${v}`;
-  let c = tileCache.get(key);
-  if (c) return c;
-  const z = ZONES[zid];
-  const p = new Pix(TILE, TILE);
-  if (zid === 'city') {
-    // стальная балка: светлая кромка, заклёпки, неоновая полоса снизу и раскосы
-    p.rect(0, 0, TILE, 1, mix(z.top[0], '#ffffff', 0.35));
-    p.rect(0, 1, TILE, 1, z.top[0]);
-    p.rect(0, 2, TILE, 2, '#4a4268');
-    for (let x = 1; x < TILE; x += 4) p.set(x + (v & 1), 2, '#8a82b0');
-    p.rect(0, 4, TILE, 1, '#2a2444');
-    p.rect(0, 5, TILE, 1, mix(z.top[2], '#000000', 0.35));
-    if (left) {
-      p.line(1, 6, 6, 11, '#4a4268', 1);
-      p.line(1, 7, 5, 11, '#1a1430', 1);
-    }
-    if (right) {
-      p.line(14, 6, 9, 11, '#4a4268', 1);
-      p.line(14, 7, 10, 11, '#1a1430', 1);
-    }
-  } else if (zid === 'hisor') {
-    // дубовый брус, окованный железом
-    p.rect(0, 0, TILE, 1, '#e0a070');
-    p.rect(0, 1, TILE, 3, '#9a5a32');
-    p.rect(0, 2, TILE, 1, '#7a4426');
-    p.rect(0, 4, TILE, 1, '#4a2414');
-    p.rect(0, 5, TILE, 1, '#1e0c08');
-    const band = 3 + (v % 3) * 4;
-    p.rect(band, 0, 2, 6, '#3a3440');
-    p.rect(band, 0, 1, 6, '#8a8494');
-    p.set(band, 3, '#c8c0d0');
-    if (left) {
-      p.rect(2, 6, 2, 6, '#5a3018');
-      p.rect(2, 6, 1, 6, '#8a5028');
-      p.rect(1, 11, 4, 1, '#3a3440');
-    }
-    if (right) {
-      p.rect(12, 6, 2, 6, '#5a3018');
-      p.rect(12, 6, 1, 6, '#8a5028');
-      p.rect(11, 11, 4, 1, '#3a3440');
-    }
-  } else if (zid === 'ruins') {
-    // каменная плита-консоль с бронзовой кромкой
-    // кромка в два светлых ряда: в тёмных залах (склеп, глубина) плита читается и вдали от фонаря
-    p.rect(0, 0, TILE, 1, '#fff0c0');
-    p.rect(0, 1, TILE, 1, '#f0c070');
-    p.rect(0, 2, TILE, 3, z.rock[4]);
-    p.rect(0, 3, TILE, 1, z.rock[3]);
-    p.rect(0, 5, TILE, 1, z.rock[1]);
-    for (let x = (v & 3) + 1; x < TILE; x += 5) p.set(x, 3, z.rock[2]);
-    if (left) {
-      for (let k = 0; k < 6; k++) p.rect(0, 6 + k, Math.max(1, 6 - k), 1, k === 0 ? z.rock[3] : z.rock[2]);
-      p.rect(0, 6, 1, 6, z.rock[1]);
-    }
-    if (right) {
-      for (let k = 0; k < 6; k++) p.rect(TILE - Math.max(1, 6 - k), 6 + k, Math.max(1, 6 - k), 1, k === 0 ? z.rock[3] : z.rock[1]);
-    }
-  } else if (zid === 'tugai') {
-    // настил из жердей, перевязанных лыком
-    p.rect(0, 0, TILE, 1, '#e8d088');
-    p.rect(0, 1, TILE, 2, '#b8944a');
-    p.rect(0, 3, TILE, 1, '#6a4a22');
-    p.rect(0, 4, TILE, 1, '#a07a3a');
-    p.rect(0, 5, TILE, 1, '#3a2410');
-    p.rect(5 + (v % 3) * 3, 0, 1, 6, '#5a3a18');
-    p.rect(6 + (v % 3) * 3, 1, 1, 4, '#d8b870');
-    if (left) {
-      p.rect(2, 6, 2, 6, '#7a5a2a');
-      p.set(2, 6, '#b8944a');
-    }
-    if (right) {
-      p.rect(12, 6, 2, 6, '#7a5a2a');
-      p.set(12, 6, '#b8944a');
-    }
-  } else {
-    // настил из досок: светлая кромка, щели, торцы, подпорки
-    const wood =
-      zid === 'pamir'
-        ? ['#c8b8a8', '#94806c', '#5a4838', '#33261c']
-        : zid === 'caves'
-          ? ['#e0c094', '#8a6a52', '#4a3830', '#22181a']
-          : zid === 'asht'
-            ? ['#f0c888', '#c08a4a', '#7a4a24', '#3a2010']
-            : ['#e8b070', '#a86e3a', '#6a4220', '#3a2010'];
-    p.rect(0, 0, TILE, 1, wood[0]!);
-    p.rect(0, 1, TILE, 3, wood[1]!);
-    p.rect(0, 4, TILE, 1, wood[2]!);
-    p.rect(0, 5, TILE, 1, wood[3]!);
-    const seam = 5 + (v % 3);
-    for (let x = seam; x < TILE; x += 8) p.rect(x, 1, 1, 3, wood[2]!);
-    p.set(2 + (v & 3), 2, wood[2]!);
-    p.set(10 - (v & 1), 3, wood[0]!);
-    // шляпки гвоздей у стыков
-    p.set(seam - 1, 2, mix(wood[0]!, '#ffffff', 0.4));
-    if (left) {
-      p.rect(0, 0, 1, 5, wood[2]!);
-      p.rect(2, 6, 2, 5, wood[2]!);
-      p.rect(2, 6, 1, 5, wood[1]!);
-      p.line(4, 9, 7, 6, wood[2]!, 1);
-    }
-    if (right) {
-      p.rect(15, 0, 1, 5, wood[2]!);
-      p.rect(12, 6, 2, 5, wood[2]!);
-      p.rect(12, 6, 1, 5, wood[1]!);
-      p.line(11, 9, 8, 6, wood[2]!, 1);
-    }
-    if (zid === 'caves') {
-      // верёвочная обвязка
-      p.rect(7, 0, 2, 6, '#c8b088');
-      p.set(7, 2, '#8a7050');
-      p.set(8, 4, '#8a7050');
-    }
-  }
-  if (zid === 'pamir') {
-    // снег на настиле и наледь снизу
-    for (let x = 0; x < TILE; x++) {
-      const hh = hash2(x, v, 91) > 0.6 ? 2 : 1;
-      p.set(x, 0, '#ffffff');
-      if (hh > 1) p.set(x, 1, '#e0ecff');
-      if (hash2(x, v, 92) > 0.82) p.set(x, 6, '#b8dcff');
-    }
-  }
-  c = p.toCanvas();
-  tileCache.set(key, c);
-  return c;
-}
 
 /** Шипы: три клыка на тайл, свет слева, тень справа, яркие острия, тёмное основание — опасность видна сразу. */
 function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number): HTMLCanvasElement {
@@ -354,18 +203,18 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
 
   // ── палитры: тон × глубина ──
   const pal = z.rock.map(hexRgb);
-  const lut = new Uint8Array(9 * 8 * 3);
-  for (let t = 0; t < 9; t++) {
-    const f = t / 2;
+  const lut = new Uint8Array(17 * 8 * 3);
+  for (let t = 0; t < 17; t++) {
+    const f = t / 4;
     const i0 = Math.min(3, Math.floor(f));
     const k = f - i0;
     for (let dpt = 0; dpt < 8; dpt++)
       for (let ch = 0; ch < 3; ch++) lut[(t * 8 + dpt) * 3 + ch] = (pal[i0]![ch]! * (1 - k) + pal[i0 + 1]![ch]! * k) * DK[dpt]!;
   }
   const tintRgb = hexRgb(z.darkTint);
-  const blut = new Uint8Array(9 * 8 * 3);
-  for (let t = 0; t < 9; t++) {
-    const f = 0.6 + (t / 2) * 0.55;
+  const blut = new Uint8Array(17 * 8 * 3);
+  for (let t = 0; t < 17; t++) {
+    const f = 0.45 + (t / 4) * 0.71;
     const i0 = Math.min(3, Math.floor(f));
     const k = f - i0;
     for (let ao = 0; ao < 8; ao++) {
@@ -385,7 +234,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
       for (let ch = 0; ch < 3; ch++) alut[(i * 8 + dpt) * 3 + ch] = rgb[ch]! * k;
     }
   });
-  const tone = materialTone(z, W, H, mseed);
+  const tone = frontMaterialTone(z, W, H, mseed, seed);
   const backTone = backMaterialTone(z, W, H, mseed + 50, seed);
   /** Глубина каймы задней породы вокруг твёрдого (px); 0 — зона без каймы. */
   const fringe = zid === 'caves' ? 46 : zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 20 : zid === 'pamir' ? 22 : 0;
@@ -467,7 +316,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
               if (d > thr || (d > thr - 4 && BAYER[(y & 3) * 4 + (x & 3)]! / 16 > (thr - d) / 4)) continue;
             }
             let tn = backTone(x, y);
-            tn = Math.max(0, Math.min(8, Math.round(tn * 2)));
+            tn = Math.max(0, Math.min(16, Math.round(tn * 4)));
             const aoF = Math.min(7, (d / 22) * 7 + BAYER[(y & 3) * 4 + (x & 3)]! / 16);
             const li = (tn * 8 + Math.floor(aoF)) * 3;
             out[o] = blut[li]!;
@@ -496,7 +345,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
             }
           }
           let tn: number;
-          if (di >= 7) tn = 1.5;
+          if (di >= 7) tn = 1.35 + (fringeN(x / 23, y / 23) - .5) * .7;
           else {
             tn = tone(x, y);
             if (d < 4.5) {
@@ -506,7 +355,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
               if (d < 1.4) tn = bev > 0.25 ? tn + 0.7 : 0.2;
             }
           }
-          const ti = Math.max(0, Math.min(8, Math.round(tn * 2)));
+          const ti = Math.max(0, Math.min(16, Math.round(tn * 4)));
           const li = (ti * 8 + di) * 3;
           out[o] = lut[li]!;
           out[o + 1] = lut[li + 1]!;
@@ -676,7 +525,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           const r = map.raw(tx + 1, ty, T.EMPTY) !== T.ONEWAY;
           if (l) edges.push(X, Y, TILE);
           else edges[edges.length - 1]! += TILE;
-          fc.drawImage(platformTile(zid, l, r, Math.floor(hash2(tx, ty, seed + 3) * 6)), X, Y);
+          fc.drawImage(platformTile(zid, l, r, Math.floor(hash2(tx, ty, seed + 3) * PLATFORM_VARIANTS)), X, Y);
         } else if (t === T.SPIKE) {
           let dir: 'up' | 'down' | 'left' | 'right' = 'up';
           if (solidAt(tx, ty + 1)) dir = 'up';

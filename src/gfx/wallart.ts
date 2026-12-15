@@ -184,13 +184,16 @@ export function materialTone(z: ZoneDef, w: number, h: number, seed: number): To
         const row = Math.floor(y / 4);
         const belt = ((row % 24) + 24) % 24 === 0;
         if (belt) return y % 4 === 3 ? 0.6 : 2.7 + (hash2(x >> 2, row, seed) > 0.8 ? -0.5 : 0);
-        const off = row % 2 ? 4 : 0;
-        const bx = Math.floor((x + off) / 8);
-        if (((y % 4) + 4) % 4 === 3 || (((x + off) % 8) + 8) % 8 === 7) return 0.5;
-        const t = hash2(bx, row, seed);
-        let s = 1.5 + t * 1.6;
-        if (((y % 4) + 4) % 4 === 0) s += 0.5;
-        if (t > 0.93) s = 3.4;
+        const len=6+Math.floor(hash2(row,11,seed)*4)*2;
+        const off=Math.floor(hash2(row,13,seed)*len);
+        const bx=Math.floor((x+off)/len);
+        const rx=((x+off)%len+len)%len, ry=(y%4+4)%4;
+        if(ry===3||rx===len-1)return .48;
+        const t=hash2(bx,row,seed);
+        let s=1.45+t*1.55+(n3(x/3,y/3)-.5)*.48;
+        if(ry===0)s+=.5;
+        if(rx===0)s+=.18;
+        if(ry===2&&t>.8)s-=.28;
         return s;
       };
     }
@@ -218,10 +221,11 @@ export function materialTone(z: ZoneDef, w: number, h: number, seed: number): To
       return (x, y) => {
         const row = Math.floor(y / 6);
         const ry = ((y % 6) + 6) % 6;
-        const off = row % 2 ? 6 : 0;
-        const rx = (((x + off) % 12) + 12) % 12;
-        if (ry === 5 || rx === 11) return 0.5 + n2(x / 2, y / 2) * 0.6;
-        const t = hash2(Math.floor((x + off) / 12), row, seed);
+        const len=10+Math.floor(hash2(row,17,seed)*4)*2;
+        const off=Math.floor(hash2(row,19,seed)*len);
+        const rx=((x+off)%len+len)%len;
+        if (ry === 5 || rx === len-1) return 0.5 + n2(x / 2, y / 2) * 0.6;
+        const t = hash2(Math.floor((x + off) / len), row, seed);
         let s = 1.6 + t * 1.2 + (n4(x / 4, y / 4) - 0.5) * 1.2;
         if (ry === 0) s += 0.6;
         if (hash2(x, y, seed + 5) > 0.975) s = 3.8;
@@ -284,11 +288,52 @@ export function materialTone(z: ZoneDef, w: number, h: number, seed: number): To
  * It is evaluated during the existing bake only, without changing collision or the
  * front wall palette. Room seed varies the deposits while keeping the layout stable.
  */
+export function frontMaterialTone(z: ZoneDef, w: number, h: number, seed: number, roomSeed: number): ToneFn {
+  const base=materialTone(z,w,h,seed);
+  const salt=seed+roomSeed*37;
+  const large=lattice(salt+301,w,h,83,61);
+  const fold=lattice(salt+307,w,h,27,19);
+  const grain=lattice(salt+311,w,h,3,3);
+  const joint=lattice(salt+313,w,h,43,25);
+  const natural=z.material==='rock'||z.material==='granite'||z.material==='pebble'||z.material==='crystal';
+  return (x,y) => {
+    const a=large(x/83,y/61), b=fold(x/27,y/19);
+    const u=natural?x+Math.round((b-.5)*8):x;
+    const v=natural?y+Math.round((a-.5)*8):y;
+    const original=base(u,v);
+    if(original<.55)return Math.max(0,original+(a-.5)*.18);
+    const fine=grain(x/3,y/3), fault=joint(x/43,y/25);
+    let d=(a-.5)*1.32+(b-.5)*.9+(fine-.5)*.62;
+    if(a>.44&&b>.25){
+      if(Math.abs(fault-.52)<.018)d-=.92;
+      else if(fault>.538&&fault<.565)d+=.48;
+    }
+    switch(z.id){
+      case 'city': case 'hisor': case 'ruins':
+        if(b>.78)d+=.5;
+        if(a<.28&&fine>.6)d-=.45;
+        break;
+      case 'lake': d+=fault<.25?-.38:fault>.72?.32:0; break;
+      case 'caves': case 'pamir':
+        if(b>.57&&Math.abs(fault-.69)<.033)d+=.67;
+        break;
+      case 'varzob': case 'tugai': case 'asht':
+        if(fault<.26&&fine<.4)d-=.38;
+        else if(b>.7)d+=.24;
+        break;
+      case 'under': if(a<.3)d-=.3; break;
+    }
+    return Math.max(0,Math.min(4,original+d));
+  };
+}
+
 export function backMaterialTone(z: ZoneDef, w: number, h: number, seed: number, roomSeed: number): ToneFn {
   const base = materialTone(z,w,h,seed);
   const salt = seed + roomSeed * 37;
   const large = lattice(salt+101,w,h,67,53);
   const middle = lattice(salt+109,w,h,19,13);
+  const grain = lattice(salt+113,w,h,4,3);
+  const relief = lattice(salt+117,w,h,41,31);
   const scale = z.id === 'city' ? [8,57] : z.id === 'lake' ? [48,9] :
     z.id === 'pamir' ? [39,17] : z.id === 'varzob' ? [47,10] :
     z.id === 'caves' ? [24,32] : z.id === 'tugai' || z.id === 'asht' ? [37,12] : [29,22];
@@ -301,7 +346,12 @@ export function backMaterialTone(z: ZoneDef, w: number, h: number, seed: number,
     if(original<.55)return Math.max(0,original+(a-.5)*.16);
     const b=middle(x/19,y/13);
     const c=weather(x/sx,y/sy);
-    let detail=(a-.5)*1.16+(b-.5)*.66;
+    const ridge=relief(x/41,y/31);
+    let detail=(a-.5)*1.52+(b-.5)*.86+(grain(x/4,y/3)-.5)*.44;
+    if(a>.46&&b>.35){
+      if(Math.abs(ridge-.48)<.021)detail-=.64;
+      else if(ridge>.501&&ridge<.535)detail+=.32;
+    }
     switch(z.id) {
       case 'city': // broad worn plaster patches and vertical damp streaks
         detail += c<.22 ? -.42 : c>.79 ? .32 : 0;
