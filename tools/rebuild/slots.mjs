@@ -1,0 +1,28 @@
+// In-memory fixtures only. Never read application storage.
+import '../world4/runtime.mjs'
+import assert from 'node:assert/strict'
+const {migrate,newSave,restoreGuardianFlags,HISOR_GUARDIANS}=await import('../../src/game/save.ts')
+const {getRoom}=await import('../../src/world/world.ts')
+const {canChoosePriceEnding,priceEndingPending}=await import('../../src/game/price-ending.ts')
+const {travelStops}=await import('../../src/ui/worldmap.ts')
+const a=migrate({version:1,gold:48,abilities:{dash:true,hook:false}})
+assert.deepEqual(a.abilities,['dash'])
+assert.equal(a.coins,48)
+const old={version:2,room:'p_camp',saveId:'p_camp',visited:['c_roof','p_camp','p_peak'],bosses:[...HISOR_GUARDIANS],flags:{},collected:['secret:p_wind:24,6'],ending:'plain'}
+const raw=JSON.stringify(old)
+const b=migrate(JSON.parse(raw))
+restoreGuardianFlags(b)
+assert(HISOR_GUARDIANS.every(id=>b.flags['boss:'+id]))
+assert.equal(b.version,3)
+assert(getRoom(b.room)&&b.saveId===b.room)
+assert.equal(b.ending,'plain')
+assert(!priceEndingPending(b))
+assert.equal(travelStops(b.visited).length,2)
+assert.deepEqual(old.collected,b.collected)
+assert.equal(JSON.stringify(old),raw)
+const c=newSave()
+assert.deepEqual(c.abilities,[])
+Object.assign(c.flags,{'boss:shadow':1,hisor_watch_kept:1})
+assert(priceEndingPending(c))
+assert(canChoosePriceEnding(c,'duty')&&canChoosePriceEnding(c,'defer')&&!canChoosePriceEnding(c,'dawn'))
+console.log('v1, v2, v3 fixtures and ordinary endings OK')
