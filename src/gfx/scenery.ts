@@ -10,6 +10,7 @@ import { T, type Tilemap } from '../engine/tilemap';
 import { ZONES, type ZoneId } from '../world/zones';
 import { parseRoom, type DecorationDef, type RoomDef } from '../world/room';
 import { makeCanvas, mix, rgba } from './canvas';
+import { caveCrystal, caveRock } from './cave-scenery';
 
 type C2 = CanvasRenderingContext2D;
 type Rnd = (i: number) => number;
@@ -1307,8 +1308,8 @@ function zoneScenery(zid: ZoneId): ZoneScenery {
     }
     case 'caves': {
       const stone: [string, string, string] = ['#5a4a9e', '#32286a', '#181238'];
-      const things = [bigCrystal(['#e8dcff', '#a88cff', '#5a3ab8'], '#9a7aff', 1.5), stalagmite(52, stone), bigMushroom(['#9af8ec', '#3ac8c0', '#1a6a78'], '#5ef0e0', 1.7), bigCrystal(['#d8fff8', '#5ef0e0', '#1a8a90'], '#5ef0e0'), stalagmite(30, stone), bigMushroom(['#e0b0ff', '#a060d8', '#4a2a80'], '#c080ff'), bigCrystal(['#e8dcff', '#a88cff', '#5a3ab8'], '#9a7aff', 0.8), geode(['#ffffff', '#5ef0e0', '#1a8a90'], '#5ef0e0'), lavaVent(), geode(['#ffffff', '#c0a8ff', '#5a3ab8'], '#9a7aff')];
-      z = { haze: '#140e34', hazeA: 0.34, out: things, inn: things, wet: [stalagmite(30, stone), bigCrystal(['#d8fff8', '#5ef0e0', '#1a8a90'], '#5ef0e0', 0.8)], hang: [stalactite(44, stone), threads(40, '#5ef0e0'), stalactite(28, stone), threads(28, '#c080ff'), stalactite(36, stone)], every: 4 };
+      const things = [caveCrystal(['#e8dcff', '#a88cff', '#5a3ab8'], '#9a7aff', 1.5), caveRock(52, stone), bigMushroom(['#9af8ec', '#3ac8c0', '#1a6a78'], '#5ef0e0', 1.7), caveCrystal(['#d8fff8', '#5ef0e0', '#1a8a90'], '#5ef0e0'), caveRock(30, stone), bigMushroom(['#e0b0ff', '#a060d8', '#4a2a80'], '#c080ff'), caveCrystal(['#e8dcff', '#a88cff', '#5a3ab8'], '#9a7aff', 0.8), geode(['#ffffff', '#5ef0e0', '#1a8a90'], '#5ef0e0'), lavaVent(), geode(['#ffffff', '#c0a8ff', '#5a3ab8'], '#9a7aff')];
+      z = { haze: '#140e34', hazeA: 0.34, out: things, inn: things, wet: [caveRock(30, stone), caveCrystal(['#d8fff8', '#5ef0e0', '#1a8a90'], '#5ef0e0', 0.8)], hang: [caveRock(44, stone, true), threads(40, '#5ef0e0'), caveRock(28, stone, true), threads(28, '#c080ff'), caveRock(36, stone, true)], every: 4 };
       break;
     }
     case 'pamir': {
@@ -1397,9 +1398,9 @@ function manualStamps(zid: ZoneId): Record<string, { name: string; st: Stamp }> 
     flags: { name: 'Флажки', st: flags() },
     fence: { name: 'Ограда', st: fence() },
     lantern: { name: 'Фонарь', st: lantern(z.accent2) },
-    crystal: { name: 'Кристалл', st: bigCrystal([z.accent2, z.accent, z.rock[3]], z.accent) },
-    stalagmite: { name: 'Сталагмит', st: stalagmite(30, stone) },
-    stalactite: { name: 'Сталактит', st: stalactite(28, stone) },
+    crystal: { name: 'Кристалл', st: zid === 'caves' ? caveCrystal([z.accent2, z.accent, z.rock[3]], z.accent) : bigCrystal([z.accent2, z.accent, z.rock[3]], z.accent) },
+    stalagmite: { name: 'Сталагмит', st: zid === 'caves' ? caveRock(30, stone) : stalagmite(30, stone) },
+    stalactite: { name: 'Сталактит', st: zid === 'caves' ? caveRock(28, stone, true) : stalactite(28, stone) },
     chain_lamp: { name: 'Фонарь на цепи', st: chainLamp(28, z.accent2) },
     vines: { name: 'Свисающие лианы', st: vines(28, leaf) },
   };
