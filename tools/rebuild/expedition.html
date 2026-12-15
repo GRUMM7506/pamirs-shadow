@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Слышно до города · Тень Памира · Экспедиция 4.0</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--ink:#e9ebe5;--mut:#9aadb3;--edge:#2c3e46;--gold:#efca87;--night:#0c171d;--ser:Georgia,"Times New Roman",serif}
+body{margin:0;color:var(--ink);background:var(--night);font:14px/1.48 "Segoe UI",Arial,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button,select,input{font:inherit;color:inherit;border:1px solid var(--edge);border-radius:7px;background:#11222a;cursor:pointer;max-width:100%;min-height:35px;padding:6px 11px;transition:background .15s}
+input{cursor:text}button:hover,select:hover,.active,button:focus-visible{background:#223943;border-color:#526673;color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold)}button:disabled{opacity:.4;cursor:default}
+header,nav,.row,.flex,.toggle{display:flex;align-items:center;gap:9px}header,nav{padding:12px 21px;border-bottom:1px solid var(--edge)}
+header{gap:14px;background:#101e25}.mark{width:47px;height:47px;flex-shrink:0}.brand{margin-right:auto}
+.brand b{font:25px var(--ser);letter-spacing:.4px}.eyebrow,.brand small{display:block;text-transform:uppercase;letter-spacing:2px;color:var(--gold);font-size:10px;font-weight:600}
+.toggle{gap:0;border-radius:9px;padding:3px;border:1px solid #35454a;background:#091419}.toggle button{border:0;background:none;min-height:31px;font-size:13px;color:#b3c3c7}.toggle .active,.primary{background:var(--gold);color:#182128;border-color:var(--gold);font-weight:600}.primary:hover,.toggle .active:hover{color:#151c25;background:#ffe0a5}
+#safe.active,#reach.active,.layers button.active{background:#243b39;color:#a9edce;border-color:#5a9e88}
+nav{gap:8px;padding-block:10px;font-size:13px}.search{position:relative;min-width:170px;width:22%;max-width:360px}#q{width:100%;padding-left:32px}.search>svg{position:absolute;left:10px;top:10px;pointer-events:none}#hits{position:absolute;top:43px;left:0;z-index:12;min-width:295px;width:100%;box-shadow:0 10px 40px #000b;border-radius:8px;overflow:auto;max-height:55dvh;background:#12232b}#hits button{width:100%;border-radius:0;text-align:left}
+#zone{max-width:205px}.layers{display:flex;gap:5px;margin-left:auto;overflow:auto;scrollbar-width:none;white-space:nowrap}.layers button{background:transparent;border:1px solid transparent;font-size:13px;padding:6px 8px}.layers button:hover{border-color:#5d7778}.layers span{margin-right:6px;font-size:15px}
+main,#surface{min-height:0;min-width:0;flex:1;display:flex;position:relative}#surface{background:#08141b;overflow:hidden}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#crumbs,#zoom,#readout,#tip,#tour,#mobileOpen{position:absolute;z-index:2}#crumbs{top:14px;left:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:95%;font-size:12px}#crumbs button,#zoom button,#mobileOpen{background:#102129ed;box-shadow:0 2px 8px #0004}
+#zoom{right:15px;bottom:17px;display:grid;gap:5px}#zoom button{font-size:20px;line-height:24px;padding:6px;width:39px}
+#readout{bottom:18px;left:18px;color:#a0b5be;font-size:11px;pointer-events:none;background:#09151cce;border-radius:4px;padding:4px 7px}#tip{z-index:4;background:#09161af5;pointer-events:none;padding:8px 13px;border-radius:6px;box-shadow:0 6px 20px #0006;border:1px solid #50616b;max-width:270px}
+aside{width:325px;flex-shrink:0;overflow:auto;border-left:1px solid var(--edge);padding:21px 20px 35px;background:linear-gradient(160deg,#14262e,#0c171e 65%);scrollbar-width:thin;scrollbar-color:#415860 transparent;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0 0 10px}h2{font:27px/1.12 var(--ser);margin:9px 0 8px;color:#fff4dd}h3{font-size:14px;color:var(--gold);margin:18px 0 7px}p{color:#c4d1d4}small,.muted{color:var(--mut);font-size:12px}code{font:12px/1.5 ui-monospace,monospace;color:#a9d3d0;word-break:break-word}
+hr{border:0;border-top:1px solid var(--edge);margin:17px 0}.flex{justify-content:space-between}.grow{flex:1}
+.full{width:100%;display:block;text-align:left;margin:6px 0}.item{display:flex;align-items:center;width:100%;text-align:left;gap:11px;padding:9px 3px;border:0;border-bottom:1px solid var(--edge);background:none;border-radius:0}.item b{font-weight:500}.item small,.full small{display:block}.num{font:italic 21px var(--ser);color:var(--gold);min-width:25px}.item .arrow{margin-left:auto;color:#a5bdc3}
+#asideTop{display:flex;align-items:center;gap:6px;margin-bottom:14px}#asideTop button{font-size:12px;flex:1;padding:5px}.swatch{display:inline-block;width:16px;height:11px;background:#388078;border:1.5px solid #83c6be;border-radius:2px;margin-right:7px}.swatch.rev{border-color:var(--gold);background:linear-gradient(135deg,var(--gold) 30%,#366c66 30%)}.swatch.fresh{border-style:dashed;background:repeating-linear-gradient(125deg,#21515c,#21515c 4px,#3e6872 4px,#3e6872 5px)}.swatch.origin{background:#2c414b;border-color:#839aa3}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.legend{color:#bfd0d3;font-size:12px;margin:9px 0}.legend>div{display:flex;align-items:center}.flag{font-size:11px;color:#eed18c;background:#372f20;border-radius:4px;padding:3px 6px}.pin{color:var(--gold);margin-right:4px}
+#tour{bottom:19px;left:50%;transform:translateX(-50%);width:min(560px,78%);display:flex;align-items:center;gap:8px;padding:9px;border-radius:10px;border:1px solid #596363;background:#112029f7;box-shadow:0 6px 30px #0009}#tour .grow{min-width:0}#tour b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tour button{padding:7px 11px;font-size:16px}#tour small{display:block;color:var(--gold)}
+#access{padding:12px 20px;background:#152a31;border-bottom:1px solid #39545a;font-size:13px}#choices{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#choices .active{color:#f7d285;border-color:#d8b471}
+details{border-top:1px solid var(--edge);margin:12px 0;padding-top:10px}summary{cursor:pointer;color:#ecd2a0}.tag{border:0;background:#1a323b;font:12px ui-monospace,monospace;min-height:27px;margin:3px 2px 2px 0;padding:4px 7px}.blue{color:#8cdcd9}.row{flex-wrap:wrap}
+#mobileOpen,#shrink{display:none}[hidden]{display:none!important}
+@media(max-width:1120px){aside{width:296px;padding:16px}.layers button{padding:6px 4px}.layers span{margin-right:3px}nav{padding-inline:10px}.search{min-width:145px}#zone{max-width:165px}}
+@media(max-width:880px){header{gap:6px;padding:9px 10px;flex-wrap:wrap}.brand b{font-size:20px}.brand small{font-size:8px;letter-spacing:1px}.mark{width:32px;height:34px}header button,.toggle button{font-size:12px;padding:5px 8px}nav{flex-wrap:wrap;gap:5px;padding:7px 10px}.search{flex:1;max-width:none;min-width:115px}#q{font-size:14px;min-height:36px}.layers{order:3;width:100%;gap:3px}.layers button{font-size:12px;padding-inline:7px}.layers button:last-child{padding-right:14px}#zone{max-width:41%}#safe,#reach{flex:1;min-height:30px}#access{padding:7px 10px;max-height:28dvh;overflow:auto}#choices button{font-size:12px;min-height:30px}#choices{gap:4px}
+aside{position:absolute;bottom:0;right:0;left:0;width:100%;z-index:5;border-radius:16px 16px 0 0;border:1px solid #4d6269;max-height:51%;padding:0 15px 26px;box-shadow:0 -12px 30px #0005;display:none}
+main.open aside{display:block}main.open #surface{height:49%}#asideTop{position:sticky;z-index:3;top:0;background:#14262e;padding:8px 0;margin-bottom:6px}#shrink,#mobileOpen{display:block}#shrink{max-width:42px}#mobileOpen{bottom:14px;left:10px}main.open #mobileOpen,#readout{display:none}#crumbs{top:8px;left:8px}#zoom{bottom:10px;right:8px}#tour{left:7px;bottom:8px;transform:none;width:calc(100% - 62px);padding:6px;gap:4px}#tour button{padding:6px 8px}#tour b{font-size:13px}.eyebrow{letter-spacing:1.2px}h2{font-size:23px}
+}
+@media(max-width:520px){.brand{width:calc(100% - 195px);margin-right:0}header{display:grid;grid-template-columns:33px auto auto;gap:4px 6px}.brand{width:auto}.toggle{justify-self:end}#safe{grid-column:3}#reach{grid-column:1/3}.toggle button{padding-inline:6px}#safe,#reach{font-size:12px}#hits{max-width:89vw}.brand b{font-size:19px}}
+@media(max-height:510px) and (max-width:880px){header{padding:4px 8px}.mark,.brand small,.layers{display:none}nav{flex-wrap:nowrap;padding:3px 8px}main.open aside{left:auto;top:0;max-height:100%;width:43%}main.open #surface{height:100%;margin-right:43%}}
+#bar{flex-shrink:0;display:flex;align-items:center;gap:6px;background:#102329;border-bottom:1px solid #405262;overflow:auto;padding:7px 16px;scrollbar-width:none}#bar button{white-space:nowrap;min-height:30px;font-size:13px;color:#b6ece1}#bar #traces,#bar #old,.ink{color:#f0b5ff}#bar #free{background:#ffe0a1;color:#122029}#bar #journal{color:#ffda90}#bar #print{margin-left:auto}#bar button.active{border-color:#e9b36f}.phrase{border-left:2px solid #edc384;color:#f2cf96;padding-left:12px;margin:14px 0;font:italic 18px Georgia,serif}.locked{border-left:2px solid #db8d78;padding-left:10px;color:#f5b097}.locked small,.ink small{display:block}.flips{justify-content:space-between;gap:4px;margin:8px 0}.flips button{font-size:13px;padding:5px 9px}@media(max-width:880px){#bar{padding:4px 5px;gap:3px}#bar button{font-size:11px;padding:3px 5px}#bar span{display:none}.brand b{font-size:17px}.brand small{letter-spacing:.3px}.toggle button{font-size:11px}}</style></head><body>
+<header>
+<svg class="mark" viewBox="0 0 52 52" fill="none" stroke="#edca8a" stroke-width="1.5"><path d="M26 2 50 26 26 50 2 26Z M9 28 20 18 26 25 33 15 44 29 26 43Z M15 34 26 32 37 34 M26 13v7m-3-4h6"/><path d="m17 23 3-3 4 5-4-1-4 3m12-2 5-8 5 7-5-2-3 5" fill="#ebc886" stroke="none"/></svg>
+<div class="brand"><b>Тень Памира</b><small>Экспедиция · 4.0</small></div>
+<div class="toggle"><button id="base">Игра</button><button id="plan" class="active">Экспедиция</button></div>
+<button id="reach">◉ Доступность</button><button id="safe">◌ Без спойлеров</button></header>
+<nav><div class="search"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="#bbced2" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input type="search" id="q" placeholder="Комната или ID" autocomplete="off" aria-label="Найти комнату"><div id="hits" hidden></div></div>
+<select id="zone" aria-label="Регион"></select><div class="layers" id="layers"></div></nav><div id="bar"><button id="free">Разведка<span> · Explore</span></button><button id="journal">Дневник · EN</button><button id="traces">◇ Тайники<span> · 12</span></button><button id="old">Проходы<span> · 6</span></button><button id="paths">Тропы<span> · 14</span></button><button id="print">PNG</button></div>
+<div id="access" hidden><div id="choices"></div><small id="scope"></small></div>
+<main id="main"><section id="surface"><canvas id="map" aria-label="Карта. Выберите комнату или воспользуйтесь поиском"></canvas>
+<div id="crumbs"></div><div id="readout"></div><div id="tip" hidden></div>
+<div id="zoom"><button id="plus" title="Приблизить">+</button><button id="minus" title="Отдалить">−</button><button id="fit" title="Вписать в окно">⌖</button></div>
+<button id="mobileOpen">Указатель и походы ↑</button><div id="tour" hidden></div></section>
+<aside id="side"><div id="asideTop"><button id="overview">Обзор</button><button id="index">Указатель</button><button id="guide">Легенда</button><button id="shrink">↓</button></div><div id="body"></div></aside></main>
+<script>
+const D=/*ATLAS*/;
+const $=id=>document.getElementById(id),C=$('map'),g=C.getContext('2d'),R=Object.fromEntries(D.rooms.map(r=>[r.id,r])),A=Object.fromEntries(D.actions.map(a=>[a.key,a])),E=Object.fromEntries(D.edges.map(e=>[e.id,e])),Q=Object.fromEntries(D.quests.map(q=>[q.id,q]));
+const colors={city:'#62ded1',varzob:'#9ac879',lake:'#61b7f2',ruins:'#e6b072',caves:'#ac94df',pamir:'#a4cadd',hisor:'#f08c78',tugai:'#68bf92',asht:'#e2cb78',under:'#d27aac'};
+const names={city:'Душанбе',varzob:'Варзоб',lake:'Искандеркуль',ruins:'Панджакент',caves:'Фанские пещеры',pamir:'Памир',hisor:'Хисор',tugai:'Тигровая балка',asht:'Ашт',under:'Изнанка'};
+const keys=Object.keys(D.skills),sideName={l:'Запад',r:'Восток',d:'Низ',u:'Верх'},dir={l:'←',r:'→',u:'↑',d:'↓'};
+const layers={skills:['✧','Способности','#ffdf90'],boss:['♛','Боссы','#ff9689'],save:['♦','Самовары','#a0f8f2'],quests:['⚑','Побочки','#b9e986'],secret:['◈','Секреты','#d6aafa'],views:['◎','Панорамы','#a9d2ff'],npc:['●','Жители','#f2e9dd'],trial:['⚔','Испытания','#f6b66e']};
+let project=true,safe=false,access=false,chosen=new Set(),layersOn=new Set(),zone='',selected='',mode='world',tab='overview',step=-1,chapter=-1,routeView=false,hover='',W,H,X,Y,K,ratio=.84,available=new Set(),flags=new Set(),poster=false,marks=[],hoverId='',screen={},scopeRooms=[],byCell={},worldLabels=[],tourPoints=[];
+const mobile=()=>innerWidth<=880,esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),active=b=>b?'active':'',btn=(t,act,c='')=>'<button class="'+c+'" onclick="'+act+'">'+t+'</button>',link=(i,t)=>btn(esc(t||R[i].name),"go('"+i+"')",'tag'),pts=a=>a.map(v=>+v.toFixed(2)).join(', '),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+D.topologies[1].cost='Высокая. Первый вариант сохранял исходное положение комнат. Экспедиция меняет 141 контур за границами города.';
+const anchors2={city:[4.2,6],varzob:[4,-11],pamir:[19,-12],lake:[-13,-12],ruins:[-23,4],caves:[-23,21],asht:[-25,-17],tugai:[14,12],under:[-7,24],hisor:[-9,6]};
+const fields={journal:D.field,traces:D.finds,paths:D.cuts,old:D.oldRoutes};
+const violet='#efabff',gold='#ffdb90',mint='#7deacd',two=i=>String(i+1).padStart(2,'0');
+let book='',pg=0,en=false,prints=new Set(),pins=[],trip,wide=false;
+for(let r of D.rooms)r.draft={x:r.x,y:r.y,w:r.w,h:r.h,floor:r.floor,shape:r.shape};
+for(let e of D.edges)if(e.previous)e.draft=Object.fromEntries(Object.keys(e.previous).map(k=>[k,e[k]]));
+function geom(p){
+ for(let r of D.rooms)if(r.previous){let o=p?r.draft:r.previous;for(let k in r.draft)r[k]=o[k];if(r.archiveRows)r.rows=p?null:r.archiveRows}
+ for(let e of D.edges)if(e.previous)Object.assign(e,p?e.draft:e.previous)
+}
+function shut(){book='';pins=[];for(let t of ['free',...Object.keys(fields)])$(t).className=''}
+function openBook(k,i=0){
+ if(safe)return;
+ endWalk();if(!project){geom(true);project=true}
+ if(k=='free'){access=false;if(!trip)trip={at:'c_roof',seen:new Set(['c_roof']),keys:new Set(),trail:['c_roof'],look:false}}
+ book=k;pg=i;tab='book';selected=zone='';mode='world';layersOn.clear();$(k).className='active';
+ $('tip').hidden=$('hits').hidden=true;$('q').value='';drawer(true);refresh(true);$('side').scrollTop=0
+}
+function tri(f){return f.trail||[f.from,f.key,f.to].filter(Boolean)}
+function focusArea(ids,pad=1.45){let [x,y,u,v]=bounds(ids.map(i=>R[i]));fit([{x:x-pad,y:y-pad,w:u-x+pad*2,h:v-y+pad*2}])}
+function switchEn(){en=!en;panel();draw()}
+function stampIt(){prints.has(pg)?prints.delete(pg):prints.add(pg);panel();draw()}
+function fieldPage(){
+ if(book=='free')return pilotPage();
+ let list=fields[book],o=list[pg],j=book=='journal',eng=j&&en,n=book=='traces',r=R[o.key||o.room||o.from],title=v=>eng?v.titleEn:n?R[v.key].name:v.title;
+ let h='<div class="flex"><div class="eyebrow" style="color:'+colors[r.zone]+'">'+(j?o.local+' · '+o.en:n?'Тайное место':book=='paths'?'Новая тропа':'Исходная тайна')+'</div>'+(j?btn(en?'РУС':'EN','switchEn()'):'')+'</div>';
+ h+='<h2>'+two(pg)+' · '+esc(title(o))+'</h2><div class="row flips">'+btn('←','openBook(book,'+((pg+list.length-1)%list.length)+')')+btn(eng?'Map':'Мир','fit(scopeRooms);drawer(false)')+btn(eng?'Locate':'Ближе','focusArea(tri(fields[book][pg]))')+btn('→','openBook(book,'+((pg+1)%list.length)+')')+'</div>';
+ if(j)h+='<div class="phrase">'+esc(eng?o.wordEn:o.word)+'</div><p>'+esc(eng?o.seeEn:o.see)+'</p><p class="blue">'+esc(eng?o.returnEn:o.returnText)+'</p>'+btn((prints.has(pg)?'✓ ':'◇ ')+(en?'Field stamp':'Оттиск')+' · '+prints.size+'/12','stampIt()','full')+'<small>'+(en?'Fictional field notes. Prints last until reload. The room files are in Russian.':'Сценки экспедиции. Оттиски хранятся до перезагрузки страницы.')+'</small>';
+ else if(n)h+='<div class="phrase">'+esc(o.clue)+'</div>'+line('Как открыть',esc(o.puzzle))+'<code>'+o.need.join(' + ')+'</code>'+line('Что за створкой',esc(o.reward))+'<small>Вход по следу. Снять засов изнутри, чтобы открыть вторую дверь. Можно отступить через первую.</small>';
+ else h+='<p>'+esc(o.note)+'</p><code>'+esc(D.edges.find(e=>e.a==o.from&&e.b==o.to).need.join(' + ')||'Свободно')+'</code>';
+ h+='<h3>'+(eng?'Path':'След на карте')+'</h3>'+tri(o).map((k,i)=>link(k,(i+1)+' · '+(eng?k:R[k].name))).join(' ')+'<hr>';
+ return h+list.map((v,i)=>btn((j&&prints.has(i)?'✓ ':two(i)+' · ')+esc(title(v)),'openBook(book,'+i+')','full '+active(i===pg))).join('')
+}
+function brief(r){
+ if(!project||safe)return '';
+ let h=r.spatial?'<p class="blue">'+esc(r.spatial)+'</p>':'';
+ if(r.cache)h+='<small>◈ '+(r.cache.draft?'Новое место тайника. Исходный тайл ':'Тайник · тайл ')+pts(r.cache.archive)+'</small>';
+ for(let [k,list] of Object.entries(fields))list.forEach((o,i)=>{
+ if(o.room==r.id||[o.from,o.key,o.to].includes(r.id))
+ h+=btn((o.key?'◇ '+R[o.key].name:o.title)+'<small>'+esc(o.key?(o.from==r.id?o.clue:o.to==r.id?'Открывается с обратной стороны':o.puzzle):o.note||o.word)+'</small>',"openBook('"+k+"',"+i+")",'full ink')});
+ return h
+}
+function exits(){
+ let s=trip.keys;
+ return edges(R[trip.at]).filter(e=>!e.blocked&&!e.cost).map(e=>({e,ok:(e.need.every(k=>s.has(k))||e.orProject?.some(k=>s.has(k)))&&(e.additionalProject||[]).every(k=>s.has(k)),visible:!e.hidden||trip.look||trip.seen.has(e.b)}))
+}
+function prospects(){return D.actions.filter(a=>a.room===trip.at&&!trip.keys.has(a.key)&&actKeys(a).every(k=>trip.keys.has(k)))}
+function camp(t,v){
+ if(book!='free')return;
+ if(t=='reset'){trip=null;wide=false;openBook('free');return}
+ if(t=='get'&&prospects().some(a=>a.key==v))trip.keys.add(v);
+ if(t=='look')trip.look=!trip.look;
+ if(t=='wide')wide=!wide;
+ if(t=='go'){let a=exits().find(o=>o.ok&&o.visible&&o.e.id==v);if(!a)return;trip.at=a.e.b;trip.trail.push(trip.at);trip.seen.add(trip.at);trip.look=wide=false}
+ panel();drawer(true);fit();$('side').scrollTop=0
+}
+function pilotPage(){
+ const p=trip,r=R[p.at],f=D.field.find(o=>o.room==r.id),tr=(a,b)=>en?b:a,ex=exits(),ab={dash:'Dash',pogo:'Downstrike',wall:'Wall grip',swim:'Swim',light:'Lantern',double:'Double jump',hook:'Hook'};
+ const explain=k=>en?(k.startsWith('ab:')?ab[k.slice(3)]:k.startsWith('boss:')?'Defeat '+k.slice(5):k=='ending:duty'?'Pass the lamp':k.replace(/[:_]/g,' ')):A[k]?.text||k;
+ let h=head((en?'EXPLORE':names[r.zone])+' · '+p.seen.size+'/262',en?r.id:r.name);
+ h+='<div class="row flips">'+btn(en?'RU':'EN',"switchEn()")+btn(en?(wide?'Near':'Tracks'):(wide?'Рядом':'Все следы'),"camp('wide')")+btn(tr('В атлас','Atlas'),"region('')")+'</div>';
+ if(p.keys.has('ending:duty'))h+='<p class="phrase">'+tr('Лампа передана. Вернись к воротам.','The lamp has changed hands. Return to the gate.')+'</p>';
+ if(f)h+='<p class="phrase">'+esc(en?f.wordEn:f.word)+'</p><p>'+esc(en?f.seeEn:f.see)+'</p><small>'+esc(en?f.returnEn:f.returnText)+'</small>';
+ else if(!en)h+='<p>'+esc(r.task)+'</p>';
+ for(let a of prospects())h+=btn('+ '+esc(explain(a.key)),"camp('get','"+a.key+"')",'full primary');
+ h+='<h3>'+tr('Выходы','Exits')+'</h3>';
+ for(let {e,ok,visible} of ex){
+ if(!visible)continue;
+ let need=e.need.concat(e.additionalProject||[]).filter(k=>!p.keys.has(k)),title=(e.hidden?'◇ ':'')+dir[e.side]+' '+esc(en?e.b:R[e.b].name)+(p.seen.has(e.b)?' ✓':'');
+ h+=ok?btn(title,"camp('go','"+e.id+"')",'full'):'<p class="locked">× '+title+'<small>'+need.map(k=>esc(explain(k))).join(' + ')+'</small></p>'
+ }
+ if(ex.some(a=>!a.visible)){let clue=D.finds.find(t=>t.from===p.at);h+='<p class="blue">'+(en?'A seam in the wall. Look closer.':esc(clue?.clue||'На стене виден шов.'))+'</p>'+btn(tr('Осмотреть шов','Inspect seam'),"camp('look')",'full ink')}
+ h+='<hr><small>'+tr('Проба маршрута. Действия успешны по нажатию, без физики и боя. Прогресс сбросится при перезагрузке.','Route rehearsal. Actions succeed on tap. No physics or combat. Progress resets on reload.')+'</small>';
+ return h+fold(tr('Получено','Collected')+' · '+p.keys.size,[...p.keys].map(k=>'<code>'+esc(k)+'</code>').join(' '))+fold(tr('Начать заново','Start over'),btn(tr('Сбросить разведку','Reset this run'),"camp('reset')",'full'))
+}
+function trailDraw(seq,c){
+ for(let i=1;i<seq.length;i++){
+ const a=R[seq[i-1]],b=R[seq[i]],e=edges(a).find(t=>t.b===b.id&&!t.blocked);if(!e)continue;
+ function path(r,p,s){
+ let target=[Math.floor(r.x+p[0]+(s=='r'?-.01:s=='l'?.01:0))+.5,Math.floor(r.y+p[1]+(s=='d'?-.01:s=='u'?.01:0))+.5],q=[[center(r)]],seen=new Set;
+ for(let t of q){let [x,y]=t.at(-1);if(seen.has(x+','+y))continue;seen.add(x+','+y);if(x==target[0]&&y==target[1])return t;
+ for(let [u,v] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]])if(byCell[(u-.5)+','+(v-.5)]===r)q.push([...t,[u,v]])}
+ return []}
+ let line=[...path(a,e.at,e.side),[a.x+e.at[0],a.y+e.at[1]],...path(b,e.landing,e.entry).reverse()].map(([x,y])=>[sx(x),sy(y)]);
+ stroke(line,'#08141f',4.7);stroke(line,access&&!unlocked(e)?'#ff866a':c,2.4,e.hidden?[4,4]:[7,3])
+ }}
+function pilotDraw(){
+ const p=trip,seen=exits().filter(t=>t.visible),map=new Set([...p.seen,...seen.map(t=>t.e.b)]);
+ for(let k of map)room(R[k]);for(let e of D.edges)if(p.seen.has(e.a)&&p.seen.has(e.b)&&!e.blocked)seam(e);trailDraw(p.trail.slice(-6),gold);
+ for(let {e,ok} of seen){
+ let r=R[e.b],v=R[p.at],x=sx(v.x+e.at[0]),y=sy(v.y+e.at[1]),c=ok?e.hidden?violet:mint:'#ff9287';
+ circle(x,y,9,'#0c1822',c);label(ok?dir[e.side]:'×',x,y,14,c,'bold');
+ let [a,b]=center(r);if(!wide||K>=22)label(en?r.id:r.name,sx(a),sy(b),clamp(K*.3,10,15),c,'bold','center',3)
+ }
+ let r=R[p.at],[x,y]=center(r);x=sx(x);y=sy(y);circle(x,y,13,'#1a1f24',gold,2);circle(x,y,5,gold);label(en?r.id:r.name,x,y-22,13,gold,'bold','center',4);
+ worldLabels=[];pins=[];$('readout').textContent=(en?'Explored ':'Открыто ')+p.seen.size+' / 262';$('readout').hidden=false
+}
+function mapMarks(){
+ pins=[];if(safe)return;let sc=layersOn.has('secret');
+ if(!book){
+ if(!routeView)for(let f of [...D.oldRoutes,...(project?D.finds:[])]){
+ let arr=tri(f);if(zone&&!arr.some(i=>R[i].zone==zone)||mode=='room'&&!arr.includes(selected))continue;
+ if(sc||K>20&&mode!='room')trailDraw(arr,'#f7b3ff');
+ if(!f.key||mode=='room'&&selected==f.key)continue;
+ let [x,y]=center(R[f.key]);x=sx(x);y=sy(y);let d=clamp(K*.19,3,9);
+ stroke([[x,y-d],[x+d,y],[x,y+d],[x-d,y],[x,y-d]],violet,2);circle(x,y,1.6,violet);
+ }
+ for(let r of scopeRooms){
+ if(!r.cache||zone&&r.zone!=zone||mode=='room'&&r.id!=selected||!sc&&mode!='room'&&K<22)continue;
+ let e=r.ents.find(v=>v.type=='secret'),[a,b]=project?r.cache.at:[(e.x+(e.w||1)/2)/30,(e.y+(e.h||1)/2)/17];
+ let x=sx(r.x+a),y=sy(r.y+b);circle(x,y,clamp(K*.1,3,7),'#08141e',violet);circle(x,y,clamp(K*.04,1,3),violet)}
+ return}
+ let list=fields[book],col=book=='journal'?gold:book=='paths'?mint:violet;
+ for(let [i,o] of list.entries()){
+ if(i===pg)continue;if(book!='journal')trailDraw(tri(o),col+'9f');
+ let [x,y]=center(R[o.key||o.room||o.from]);x=sx(x);y=sy(y);let d=mobile()?8.5:11;
+ circle(x,y,d,'#091520',col,1.3);label(book=='journal'&&prints.has(i)?'✓':two(i),x,y+.5,d+1,col,'bold');pins.push({x,y,d:d+4,i})
+ }
+ let local=tri(list[pg]);trailDraw(local,col);
+ for(let [i,k] of local.entries()){
+ let [x,y]=center(R[k]);x=sx(x);y=sy(y);let d=mobile()?9:12;
+ circle(x,y,d+2,'#081725',col);circle(x,y,d,col);label(i+1+'',x,y,d,'#101a22','bold');pins.push({x,y,d:d+3,r:k});
+ if(K>28||!mobile()&&i===0)label(en&&book=='journal'?R[k].id:R[k].name,clamp(x,70,W-70),y-d-12,12,'#ffeecc','bold','center',4)
+ }}
+for(let k of ['free',...Object.keys(fields)])$(k).onclick=()=>openBook(k);
+$('print').onclick=()=>{let w=C.width,h=C.height,z=Math.min(3,5400/Math.max(W,H));try{C.width=Math.round(W*z);C.height=Math.round(H*z);g.setTransform(z,0,0,z,0,0);draw();let a=document.createElement('a');a.download='PAMIR-'+(selected||zone||book||'world')+'.png';a.href=C.toDataURL('image/png');a.click()}finally{C.width=w;C.height=h;g.setTransform(w/W,0,0,h/H,0,0);draw()}}
+
+
+const canSee=r=>r&&(project||r.status!='new')&&(!safe||(!r.secret&&!['under','asht'].includes(r.zone)&&!r.trial));
+const valid=e=>e&&(project||e.source!=='project')&&canSee(R[e.a])&&canSee(R[e.b])&&(!safe||!e.hidden&&!e.blocked);
+const edges=r=>r.exitIds.map(i=>E[i]).filter(valid);
+const save=r=>r.save||project&&r.plannedSave,actions=r=>D.actions.filter(a=>a.room===r.id&&(!a.project||project)),actKeys=a=>a.need.concat(project?a.additionalProject||[]:[]),all=a=>a.every(k=>flags.has(k));
+const unlocked=e=>!e.blocked&&!e.cost&&(all(e.need)||project&&e.orProject?.some(k=>flags.has(k)))&&(!project||all(e.additionalProject||[]));
+const has=(r,t)=>r.ents.some(e=>e.type===t),ability=r=>r.ents.find(e=>e.type==='shrine')?.ability;
+const status=r=>project?({new:'Новая',keep:'Сохранить',revise:'Переработать'})[r.status]:'Существует';
+const chapterOf=i=>D.walk.find(s=>s.room===i)?.chapter;
+const isSecret=r=>r.secret||project&&edges(r).some(e=>e.hidden&&!e.blocked)||r.secrets?.length||r.hidden?.length||r.rumors||r.fresco?.length||D.song.some(l=>l.rooms.includes(r.id));
+function tags(r){let a=[];if(safe)return save(r)?['save']:[];if(ability(r))a.push('skills');if(r.boss)a.push('boss');if(save(r))a.push('save');if(r.quests?.some(i=>project||!Q[i].project))a.push('quests');if(isSecret(r))a.push('secret');if(r.view)a.push('views');if(r.npc||r.storyNPC||r.laterNPC||r.merchant)a.push('npc');if(r.trial)a.push('trial');return a}
+function matches(r){return !layersOn.size||tags(r).some(t=>layersOn.has(t))}
+function simulate(){
+ available=new Set(['c_roof']);flags=new Set();let n=-1;
+ while(n!=available.size+flags.size){
+  n=available.size+flags.size;
+  for(let a of D.actions)if(available.has(a.room)&&(!a.project||project)&&all(actKeys(a))&&(!a.key.startsWith('ab:')||chosen.has(a.key.slice(3))))flags.add(a.key);
+  for(let e of D.edges)if(available.has(e.a)&&valid(e)&&unlocked(e))available.add(e.b)
+ }
+ $('choices').innerHTML='<b>Разрешить дары</b>'+keys.map((k,i)=>btn((chosen.has(k)?'✓ ':'')+(safe?'Дар '+(i+1):D.abilities[k].name),"abilityToggle('"+k+"')",active(chosen.has(k)))).join('')+btn('Без даров','setAll(false)')+btn('Все','setAll(true)');
+ $('scope').textContent='Достижимо '+available.size+' из '+scopeRooms.length+' от Крыш. Выбранные дары берутся только у доступных знаков. Доступные действия и победы выполняются автоматически. Без поездок и оплаты.'
+}
+function abilityToggle(k){chosen.has(k)?chosen.delete(k):chosen.add(k);refresh()}
+function setAll(b){chosen=new Set(b?keys:[]);refresh()}
+function cells(r,fn){r.shape.forEach((line,y)=>[...line].forEach((v,x)=>{if(v=='1')fn(r.x+x,r.y+y,x,y)}))}
+function center(r){let best=Infinity,c;cells(r,(x,y,i,j)=>{let d=(i+.5-r.w/2)**2+(j+.5-r.h/2)**2;if(d<best){best=d;c=[x+.5,y+.5]}});return c}
+function refresh(fitNow=false){
+ scopeRooms=D.rooms.filter(canSee);let nums={};for(let r of scopeRooms.slice().sort((a,b)=>a.y-b.y||a.x-b.x)){nums[r.zone]=(nums[r.zone]||0)+1;r.no=String(nums[r.zone]).padStart(2,'0')}byCell={};for(let r of scopeRooms)cells(r,(x,y)=>byCell[x+','+y]=r);
+ if(!canSee(R[selected])){selected='';if(mode=='room')mode=zone?'region':'world';if(tab=='card')tab='overview'}
+ if(zone&&!scopeRooms.some(r=>r.zone==zone)){zone='';mode='world'}
+ $('plan').className=active(project);$('base').className=active(!project);$('safe').className=active(safe);$('reach').className=active(access);$('access').hidden=!access; $('bar').hidden=safe;
+ $('zone').innerHTML='<option value="">Весь мир</option>'+Object.keys(names).filter(z=>scopeRooms.some(r=>r.zone===z)).map(z=>'<option value="'+z+'">'+names[z]+'</option>').join('');$('zone').value=zone;
+ $('layers').innerHTML=Object.entries(layers).filter(([k])=>!safe||k=='save').map(([k,[s,t,col]])=>btn('<span style="color:'+col+'">'+s+'</span>'+t,"layer('"+k+"')",active(layersOn.has(k)))).join('');
+ simulate();panel();crumbs();if(fitNow)fit();else draw()
+}
+function layer(k){endWalk();layersOn.has(k)?layersOn.delete(k):layersOn.add(k);tab=layersOn.size?'index':'overview';refresh();$('side').scrollTop=0}
+function drawer(on=true){$('main').classList.toggle('open',on&&mobile())}
+function endWalk(){shut();step=chapter=-1;routeView=false;$('tour').hidden=true;$('mobileOpen').hidden=false}
+function region(z){endWalk();zone=z;mode=z?'region':'world';selected='';tab=z?'index':'overview';drawer(false);refresh(true)}
+function go(i,keep=false){
+ if(!canSee(R[i]))return;if(!keep){endWalk();layersOn.clear()}$('tip').hidden=true;let r=R[i];zone=r.zone;selected=i;mode='room';tab='card';$('hits').hidden=true;$('q').value='';$('q').blur();drawer();refresh(true);$('side').scrollTop=0
+}
+function showTab(t){if(t!=='book'){shut();draw()}tab=t;panel();drawer();$('side').scrollTop=0}
+function crumbs(){
+ $('crumbs').innerHTML=btn('⌂ Мир',"region('')")+(zone?'›'+btn(names[zone],"region('"+zone+"')"):'')+(selected?'›'+btn(safe?'Комната':selected,"go('"+selected+"')"):'')
+}
+function setMode(p){geom(p);project=p;endWalk();$('q').value='';$('hits').hidden=true;tab=selected?'card':'overview';refresh(true)}
+$('base').onclick=()=>setMode(false);$('plan').onclick=()=>setMode(true);
+$('safe').onclick=()=>{safe=!safe;layersOn.clear();$('q').value='';$('hits').hidden=true;$('tip').hidden=true;endWalk();tab='overview';selected='';mode=zone?'region':'world';refresh(true)};
+$('reach').onclick=()=>{access=!access;refresh(true)};
+$('zone').onchange=e=>region(e.target.value);
+for(let k of ['guide','index','overview'])$(k).onclick=()=>showTab(k);
+$('mobileOpen').onclick=()=>showTab(book?'book':layersOn.size||zone?'index':'overview');$('shrink').onclick=()=>drawer(false);
+const norm=s=>s.toLowerCase().replaceAll('ё','е').trim();
+function search(){
+ let q=norm($('q').value),list=scopeRooms.filter(r=>norm(r.name+' '+r.id+' '+(project&&!safe?(D.field.find(f=>f.room==r.id)?.en||''):'')).includes(q)).sort((a,b)=>(b.id==q)-(a.id==q)).slice(0,30);
+ $('hits').hidden=!q;$('hits').innerHTML=list.map(r=>btn(esc(r.name)+'<small>'+esc(r.id)+' · '+names[r.zone]+'</small>',"go('"+r.id+"')",'full')).join('')||'<p style="padding:13px">Совпадений нет</p>'
+}
+$('q').oninput=search;$('q').onfocus=search;$('q').onkeydown=e=>{if(e.key=='Enter')$('hits').querySelector('button')?.click()};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.search'))$('hits').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){$('hits').hidden=true;if(step>=0){endWalk();region('')}else if(selected)region(zone);else region('')}if(e.target.tagName!='INPUT'&&step>=0&&['ArrowRight','ArrowLeft'].includes(e.key))walk(step+(e.key=='ArrowRight'?1:-1))});
+const head=(a,t)=>'<div class="eyebrow">'+a+'</div><h2>'+esc(t)+'</h2>',line=(title,t)=>'<h3>'+title+'</h3><p>'+t+'</p>',fold=(t,s)=>'<details><summary>'+t+'</summary>'+s+'</details>',join=a=>a.filter(Boolean).join(' · ');
+const icon=t=>'<span style="color:'+layers[t][2]+'">'+layers[t][0]+'</span>';
+function listing(r){return btn('<span style="color:'+colors[r.zone]+'">'+(r.no||'◇')+'</span><span class="grow">'+esc(r.name)+'<small>'+r.id+(access?(available.has(r.id)?' · доступно':' · закрыто'):'')+'</small></span>'+tags(r).filter(t=>!layersOn.size||layersOn.has(t)).slice(0,2).map(icon).join(''),"go('"+r.id+"')",'item')}
+function legend(){return '<div class="legend grid"><div><i class="swatch origin"></i>Существует</div><div><i class="swatch"></i>Сохранить</div><div><i class="swatch rev"></i>Переработать</div><div><i class="swatch fresh"></i>Новая</div></div><small>Штриховка — геометрия не проверена. Золотое кольцо — узел. Ромб обозначает тайную комнату, точка в кольце — тайник. Фиолетовый пунктир ведёт через скрытый проход.</small>'}
+function variants(){
+ let labels=['Д','В','И','Пд','Ф','Пм','Х'];
+ let h=head('До перестройки','Где ломается путь')+'<p>В реестре 169 комнат. 202 пары соседей дают 34 независимых цикла без замков. Из них нельзя заключить, что игрок волен уйти в любой момент. У 51 пары нет обхода даже в таком графе.</p>'+line('Локальные петли','Окно Седы ведёт во двор. Канал возвращает через скалы. На озере два спуска в Глубину ждут одного белого флага. Две лампы и Колодец сходятся к одним ставням.')+line('Три трудных возврата','Тупик у смотрителя, путь из Фан через шахту к башне, совет ехать к Крышам после Пика. В начале названия этих мест ещё ничего не значат.')+line('Видимые ловушки','Подножие видно раньше разрешения Насибы. Выход из Башни требует высоты. Из Колодца нельзя выбить печать Хисора с запада. Люк Депо отпирается снизу.')+'<hr>'+head('Выбор схемы','Три варианта')+'<small>Эскизы соседства. Линии без точки на пересечении не соединяются. Д — Душанбе, В — Варзоб, И — озеро, Пд — Панджакент, Ф — Фаны, Пм — Памир, Х — Хисор.</small>';
+ D.topologies.forEach((t,n)=>{
+ let nodes=t.layout.map(([x,y])=>[26+x*53,21+y*31]),svg='<svg viewBox="0 0 264 168" style="width:100%;margin-top:6px;background:#091820;border-radius:8px">';
+ for(let l of t.links)for(let j=1;j<l.length;j++){let a=nodes[l[j-1]],b=nodes[l[j]];svg+='<path d="M'+a+'L'+b+'" stroke="#091820" stroke-width="7"/><path d="M'+a+'L'+b+'" stroke="'+(n==1?'#f8ce88':'#829da9')+'" stroke-width="2"/>'}
+ nodes.forEach(([x,y],i)=>svg+='<circle cx="'+x+'" cy="'+y+'" r="14" stroke="#67cbbc" fill="#132c32"/><text x="'+x+'" y="'+(y+4)+'" fill="#efebdf" text-anchor="middle" font-size="12">'+labels[i]+'</text>');
+ h+='<h3>'+(n+1)+' · '+t.title+(n==1?'  ✓':'')+'</h3>'+svg+'</svg><p>'+t.read+'</p><p>'+t.free+'</p><p>'+t.pace+'</p><p>'+t.cost+'</p>'
+ });
+ return h+btn('К выбранному проекту',"region('')",'primary full')
+}
+function bridges(){
+ let h=head('Проект · 07','Новые связи')+'<p>Отдельные механизмы связывают старые пути. Выберите любой конец, чтобы увидеть посадку.</p>';
+ for(let [a,b,look,key,why] of D.links)h+='<hr>'+link(a)+' ↔ '+link(b)+'<p>'+look+'</p><p class="blue">'+key+'</p><p>'+why+'</p>';
+ return h
+}
+function intro(){
+ let h=head(project?'Проект · 4.0':'Срез · 0aab690',zone?names[zone]:'Слышно до города');
+ let n=scopeRooms.filter(r=>!zone||r.zone==zone);
+ h+='<p>'+n.length+' комнат · '+(zone?n.filter(save).length+' точек отдыха':Object.keys(names).filter(z=>n.some(r=>r.zone==z)).length+' регионов')+'</p>';
+ if(!safe&&!zone&&project){
+ h+='<p>Над Крышами горит одно окно. На обратном пути ты поймёшь, для кого оставляли свет.</p>'+btn('◎ Дневник · RU / EN',"openBook('journal')",'full ink')+btn('◇ Тайные места',"openBook('traces')",'full ink')+btn('▷ Пройти путь с Крыш','walk(0)','primary full')+'<h3>Пять походов</h3>';
+ D.journeys.forEach((j,i)=>h+=btn('<span class="num">0'+(i+1)+'</span><span>'+j.title+'<small>'+j.minutes+' мин · цель</small></span><span class="arrow">›</span>','journey('+i+')','item'));
+ }else if(!safe&&!project){
+ h+='<p>Показаны реальные границы комнат. Доступность рассчитана по упрощённым условиям. У сломанного стыка Площади стоит крест.</p>'+line('Порядок ориентиров',D.validation.baseRouteOrder.map(i=>link(i)).join(' '))+'<small>Проектные проходы и новые самовары выключены.</small>';
+ }else h+='<p>Выберите контур на карте или найдите комнату по имени. Смена масштаба колесом или двумя пальцами.</p>'+btn('Показать указатель',"showTab('index')",'full');
+ if(!safe&&!zone)h+='<br>'+btn('Три схемы мира',"showTab('variants')",'full')+(project?btn('Семь связей первого проекта',"showTab('bridges')",'full'):'');
+ return h+'<hr>'+legend()+'<p style="margin-top:12px"><small>Игровая высота и соседство. Не географическая карта Таджикистана.</small></p>'
+}
+function journey(i){
+ endWalk();chapter=i;zone=selected='';mode='world';tab='journey';routeView=true;drawer();refresh();fit(D.journeys[i].rooms.map(id=>R[id]));$('side').scrollTop=0
+}
+function walk(v){
+ if(v<0||v>=D.walk.length||safe||!project)return;shut();
+ if(step<0){layersOn.clear();access=false}let s=D.walk[v];step=v;chapter=s.chapter-1;routeView=true;let r=R[s.room];go(s.room,true);
+ $('tour').hidden=false;$('mobileOpen').hidden=true;
+ $('tour').innerHTML='<button id="prev" aria-label="Назад" '+(!v?'disabled':'')+' onclick="walk(step-1)">‹</button><div class="grow"><small>Поход '+s.chapter+' · '+(v+1)+' / '+D.walk.length+'</small><b>'+esc(r.name)+'</b></div><button class="primary" id="next" onclick="'+(v==D.walk.length-1?"region('')":"walk(step+1)")+'">'+(v==D.walk.length-1?'Финиш':'Далее ›')+'</button>'+btn('×',"region('')");draw()
+}
+function journeyCard(i){
+ let j=D.journeys[i],start=D.walk.findIndex(s=>s.chapter===i+1);
+ return head('Поход 0'+(i+1)+' · '+j.minutes+' мин',j.title)+'<p>'+esc(j.impact)+'</p>'+btn('Пройти по шагам','walk('+start+')','primary full')+line('Уже можно',j.early)+line('Пока закрыто',j.locked)+line('Назад',j.back)+line('Контрольные точки',j.rooms.filter((s,n,l)=>save(R[s])&&l.indexOf(s)==n).map(i=>link(i)).join(' '))+fold('Все переходы',j.rooms.map(i=>listing(R[i])).join(''))
+}
+function card(r){
+ let k=ability(r),s=D.skills[k],b=D.arenas[r.boss],z=names[r.zone],a=actions(r),up=project&&r.status!='keep';
+ let h=head(z+' · '+status(r),r.name)+'<code>'+r.id+'</code><p><small>Этаж '+r.floor+' · ('+r.x+', '+r.y+') · '+r.w+' × '+r.h+' · '+r.shape.join('/')+'</small></p>';
+ if(access)h+='<p class="blue">'+(available.has(r.id)?'Доступно от Крыш':'Закрыто при этом наборе')+'</p>';
+ if(up)h+='<p><span class="flag">Геометрия не проверена</span></p>';
+ if(save(r))h+='<p>'+icon('save')+' Самовар '+(!r.save?'· проект':'· '+pts(r.ents.filter(e=>e.type=='save').map(e=>e.x).concat(r.ents.filter(e=>e.type=='save').map(e=>e.y))))+'<small style="display:block">Сохранить отдыхом · «В путь» между посещёнными</small></p>';
+ if(safe)return h+line('Видимые переходы',edges(r).map(e=>link(e.b,dir[e.side]+' '+R[e.b].name)).join(' '))+'<small>Подробности и секреты скрыты</small>';
+ if(step<0)h+=brief(r); if(step>=0){let w=D.walk[step];h+='<h3>На этом шаге</h3>'+(w.add.length?w.add.map(k=>'<p>'+esc(A[k].text)+'<br><code>+ '+k+'</code></p>').join(''):'<p>'+esc(r.task)+'</p>');let next=D.walk[step+1];if(next)h+='<p class="blue">'+dir[E[next.via].side]+' '+esc(R[next.room].name)+'</p>'}
+ if(s)h+=line('✧ '+D.abilities[k].name+' · '+k,'Исходная точка '+pts(s.xy)+'. '+s.text+'<br><small>Проба</small> '+link(s.learn)+'<br><small>Проверка</small> '+link(s.test)+'<br><small>Вернуться</small> '+link(s.back));
+ if(b)h+=line((b.required?'Страж':'Дополнительный бой')+' · '+r.boss,'В игре · '+esc(D.bosses[r.boss])+' · '+pts(b.xy)+'<br>Вход '+link(b.entry)+'<br>Привал '+link(project?b.projectSafe:b.safe)+'<br>'+esc(b.result)+'<br>Выход '+link(b.exit)+'<br><code>'+b.key+'</code>');
+ if(step<0)h+=line(r.trial||'Задача',esc(r.task));
+ if(project&&r.chapter&&step<0)h+=btn('Поход '+r.chapter+' · '+D.journeys[r.chapter-1].title,"journey("+(r.chapter-1)+")",'full');
+ if(project&&r.id=='h_throne')h+=line('Обычная развязка','Пока решение не выбрано, люк открыт. После выбора идут титры. Финальный шаг к воротам обозначает выход, доступный и при продолжении.');
+ if(r.retry)h+=line('Повтор и отбой',esc(r.retry));
+ if(r.id=='p_track_01')h+=line('Добровольный маршрут','Выход назад всегда открыт. Не заходить на Тропу ради сюжетного ключа.');
+ if(r.hub&&(project||r.status!='new'))h+='<p class="blue">Узел маршрутов</p>';
+ if(r.skill)h+='<small>Точность '+r.skill+'/10 · Загадка '+r.puzzle+'/5</small>';
+ let es=edges(r);
+ h+='<h3>Переходы · '+es.length+'</h3>';
+ for(let e of es){
+  let req=e.need.concat(project?e.additionalProject||[]:[]).join(' + ')+(project&&e.orProject?' или '+e.orProject.join(' / '):'');
+  let closed=access&&!unlocked(e);
+  let t='<b style="color:'+(closed?'#f49c83':colors[R[e.b].zone])+'">'+dir[e.side]+' '+esc(R[e.b].name)+'</b><small>'+sideName[e.side]+' '+pts(e.at)+' → '+sideName[e.entry].toLowerCase()+' '+pts(e.landing)+'</small>';
+  if(e.hidden||e.source=='project'||e.blocked||e.oneWay)t+='<small>'+join([e.hidden&&'Тайный',e.source=='project'&&'Новый',e.oneWay&&'В одну сторону',e.blocked&&'Нет стыка'])+'</small>';
+  if(req)t+='<code>'+(closed?'× ':'')+esc(req)+'</code>';
+  if(e.note&&(project||!e.orProject&&!e.additionalProject))t+='<small>'+esc(e.note)+'</small>';
+  h+=e.blocked?'<p>'+t+'</p>':btn(t,"go('"+e.b+"')",'full')
+ }
+ if(a.length)h+=fold('Действия и флаги · '+a.length,a.map(v=>'<p>'+esc(v.text)+'<br><code>'+esc(actKeys(v).join(' + ')||'Вход')+' → '+v.key+'</code></p>').join(''));
+ if(r.reward&&r.reward!=r.task)h+=line('Зачем возвращаться',esc(r.reward));
+ if(r.retain&&project)h+=line('Сохранить',esc(r.retain));
+ let people=[...r.ents.filter(e=>['npc','merchant'].includes(e.type)).map(e=>e.id||'merchant'),r.storyNPC].filter(Boolean);
+ if(people.length||r.laterNPC)h+=line('Встречи',join(people.map(i=>D.npcs[i]||i))+(r.laterNPC?'<br>Позже · '+r.laterNPC.map(i=>D.npcs[i]).join(', '):''));
+ for(let q of D.quests.filter(q=>(project||!q.project)&&(q.steps.includes(r.id)||q.ends?.includes(r.id))))h+=fold('⚑ '+esc(q.name)+(q.project?' · проект':''),'<p>'+esc(q.task||q.after)+'</p>'+q.steps.map(i=>link(i)).join(' → ')+'<p>'+esc(q.reward)+'</p>'+(q.ends?'<small>По стадии истории</small><br>'+q.ends.map(i=>link(i)).join(' '):''));
+ if(r.view)h+=line('Панорама · постановка',join([r.view.wide,r.view.close,r.view.revisit]));
+ if(r.rumors)h+=line('Редкая встреча',esc(r.rumors.id)+' · '+r.rumors.per10000+'/10 000 · '+esc(r.rumors.need)+(r.rumors.id=='isk'?' · в игре':' · сценарный план'));
+ if(r.trials)h+=line('Проба облика · план',esc(r.trials.skin)+' · '+esc(r.trials.requires));
+ if(r.scenes)h+=fold('Сцены из production',r.scenes.map(t=>'<code>'+esc(t)+'</code>').join('<br>'));
+ for(let o of D.song.filter(l=>l.rooms.includes(r.id)))h+=line('Строка · '+o.id,esc(D.npcs[o.who])+' · '+esc(o.line));
+ for(let f of r.fresco||[])h+=line('Фреска · '+f,esc(D.frescoes[f]));
+ if(r.secrets?.length)h+=line('Тайники',r.secrets.map(e=>'<code>'+esc(e)+'</code>').join('<br>'));
+ if(r.ents.length)h+=fold('Исходные сущности · тайлы',r.ents.map(e=>'<p><code>'+e.x+', '+e.y+' · '+esc(e.type)+' '+esc(e.flag||e.id||e.part||e.boss||e.ability)+'</code><br>'+esc(e.text||'')+'</p>').join(''));
+ if(project)h+=fold('Пешком к Крышам · при первом доступе',D.validation.returnAtFirstReach[r.id].map(i=>link(i)).join(' '));
+ return h+'<hr><small>Переходы даны относительно верхнего левого угла. Координаты сущностей относятся к исходной игре. Геометрия проекта не проверена.</small>'
+}
+function panel(){
+ let h='';
+ for(let k of ['guide','index','overview'])$(k).className=active(k==tab);
+ if(tab=='book'&&book)h=fieldPage();else if(tab=='variants'&&!safe)h=variants();else if(tab=='bridges'&&project&&!safe)h=bridges();else if(tab=='card'&&selected)h=card(R[selected]);
+ else if(tab=='journey'&&project&&!safe)h=journeyCard(chapter);
+ else if(tab=='index'){
+  let a=scopeRooms.filter(r=>(!zone||zone==r.zone)&&matches(r));
+  h=head(a.length+' комнат',zone?names[zone]:'Указатель')+(layersOn.size?btn('Снять фильтры','layersOn.clear();refresh()','full'):'')+a.sort((a,b)=>a.zone.localeCompare(b.zone)||a.y-b.y||a.x-b.x).map(listing).join('');
+ }else if(tab=='guide'){
+ h=head('Полевые знаки','Легенда')+legend()+line('Как читать', 'Чем выше комната на листе, тем выше её этаж. Просветы соединяют только соседние грани. Золотая риска — условие, красный крест — закрыто. Стрелка ведёт вниз по одностороннему ходу. Вложенный контур — самостоятельная комната.')+Object.entries(layers).filter(([k])=>!safe||k=='save').map(([k,[s,t,c]])=>btn(icon(k)+' &nbsp; '+t,"layer('"+k+"')",'full')).join('')+line('Масштаб','Колесо или два пальца. Нажмите на название региона, затем на контур. Внутри исходной комнаты светлые линии показывают пол, красные — опасности. В игре клетка содержит 30 × 17 тайлов. Маски экспедиции даны в условных модулях.')+line('Доступность','Симуляция от Крыш. Можно выбирать набор умений, но к святилищу нужно добраться. Проверки на движение являются оценками. Условия мелких предметов остаются внутри комнат.')+'<code>'+D.meta.sha+'</code>'
+ }else h=intro();
+ $('body').innerHTML=h
+}
+const sx=x=>X+x*K,sy=y=>Y+y*K*ratio;
+function bounds(a){return [Math.min(...a.map(r=>r.x)),Math.min(...a.map(r=>r.y)),Math.max(...a.map(r=>r.x+r.w)),Math.max(...a.map(r=>r.y+r.h))]}
+function fit(a){
+ if(!W||!H)return;if(!a&&book=='free')return focusArea([trip.at,...(wide?trip.seen:[]),...exits().filter(t=>t.visible).map(t=>t.e.b)]);
+ a=a||(mode=='room'&&selected?[R[selected]]:zone?scopeRooms.filter(r=>r.zone==zone):scopeRooms);
+ let [x,y,b,d]=bounds(a),room=mode=='room',m=mobile()&&!poster;
+ ratio=room?.65:.84;
+ let top=poster?28:(m?46:63),bot=poster?28:step>=0?78:m?52:53,pad=poster?28:m?12:36;
+ let stretch=m?1.12:1.32;
+ if(!room)ratio=clamp((H-top-bot)/(W-pad*2)*(b-x)/(d-y),.66,m?1.33:.96);
+ K=room?Math.min((W-2*pad)/(b-x+.6),(H-top-bot)/((d-y+.55)*ratio),m?230:410):Math.min((W-2*pad)/(b-x),(H-top-bot)/((d-y)*ratio));
+ K=Math.max(K,1.3);X=(W-K*(x+b))/2;Y=top+(H-top-bot-K*ratio*(y+d))/2;draw()
+}
+function zoom(f,x=W/2,y=H/2){let n=clamp(K*f,1.3,680);X=x+(X-x)*n/K;Y=y+(Y-y)*n/K;K=n;draw()}
+function resize(){
+ let box=C.getBoundingClientRect();W=box.width;H=box.height;let dpi=Math.min(window.devicePixelRatio||1,3);C.width=Math.round(W*dpi);C.height=Math.round(H*dpi);g.setTransform(dpi,0,0,dpi,0,0);fit()
+}
+function stroke(points,c,w=1,dash=[]){
+ if(!points.length)return;g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash);g.stroke();g.setLineDash([])
+}
+function circle(x,y,r,fill,line,w=1){
+ g.beginPath();g.arc(x,y,r,0,2*Math.PI);if(fill){g.fillStyle=fill;g.fill()}if(line){g.strokeStyle=line;g.lineWidth=w;g.stroke()}
+}
+function label(t,x,y,size,c,kind='sans',align='center',halo=0){
+ g.textAlign=align;g.textBaseline='middle';g.font=(kind=='serif'?'bold ':kind=='bold'?'600 ':'')+size+'px '+(kind=='serif'?'Georgia, "Times New Roman",serif':kind=='mono'?'monospace':'Arial,sans-serif');if(halo){g.lineJoin='round';g.lineWidth=halo;g.strokeStyle='#06131c';g.strokeText(t,x,y)}g.fillStyle=c;g.fillText(t,x,y)
+}
+function round(x,y,w,h,r,c,b){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=c;g.fill();if(b){g.lineWidth=1;g.strokeStyle=b;g.stroke()}}
+let cache;
+function relief(){
+ if(cache&&cache.w==W&&cache.h==H){g.drawImage(cache.c,0,0,W,H);return}
+ let c=document.createElement('canvas'),dpi=2;c.width=W*dpi;c.height=H*dpi;cache={c,w:W,h:H};
+ let a=c.getContext('2d');a.scale(dpi,dpi);
+ let bg=a.createRadialGradient(W*.46,H*.42,0,W*.48,H*.5,Math.max(W,H)*.77);
+ bg.addColorStop(0,'#142934');bg.addColorStop(.7,'#091820');bg.addColorStop(1,'#071117');a.fillStyle=bg;a.fillRect(0,0,W,H);
+ let step=8,fn=(x,y)=>Math.sin(x/78+Math.cos(y/71))*.51+Math.cos(y/58-x/145)*.62+Math.sin(y/36+x/59)*.28+Math.cos(x/29+.62*Math.sin(y/18))*.14+Math.sin(y/14+Math.cos(x/12))*.036;
+ let groups=Array.from({length:50},()=>new Path2D());
+ for(let x=0;x<W;x+=step)for(let y=0;y<H;y+=step){
+  let pts=[[x,y],[x+step,y],[x+step,y+step],[x,y+step]],vs=pts.map(([x,y])=>fn(x,y)*11+23);
+  for(let k=Math.ceil(Math.min(...vs));k<=Math.max(...vs);k++){
+   let pen=false;
+   for(let i=0;i<4;i++){let j=(i+1)%4;if((vs[i]<k)==(vs[j]<k))continue;let m=(k-vs[i])/(vs[j]-vs[i]);groups[k][pen?'lineTo':'moveTo'](pts[i][0]*(1-m)+pts[j][0]*m,pts[i][1]*(1-m)+pts[j][1]*m);pen=!pen}
+  }
+ }
+ groups.forEach((p,i)=>{a.strokeStyle=i%5?'#78adbb14':'#78adbb23';a.lineWidth=i%5?.62:.9;a.stroke(p)});
+ for(let j=0;j<4200;j++){a.fillStyle='#8aaab412';a.fillRect(W*((j*.7548776)%1),H*((j*.5698402)%1),1,1)}
+ g.drawImage(c,0,0,W,H)
+}
+function compass(x,y,r){
+ g.save();g.translate(x,y);circle(0,0,r*.78,null,'#b7a27070');circle(0,0,r*.9,null,'#b7a27044');
+ for(let i=0;i<8;i++){g.rotate(Math.PI/4);let d=i%2?r:r*.59;stroke([[-3,0],[0,-d],[3,0]],'#eace9088');g.beginPath();g.moveTo(0,0);g.lineTo(0,-d);g.lineTo(3,0);g.fillStyle='#ddbf84aa';g.fill()}
+ circle(0,0,3,'#dec08a');g.restore()
+}
+// Trace cell union, bevel at actual turns only. Empty cells never participate in hit testing.
+function contour(r,gap){
+ let starts=new Map(),p=new Path2D(),walks=[];
+ const edge=(a,b)=>starts.set(a.join(),[a,b]);
+ cells(r,(x,y,i,j)=>{
+ let at=(a,b)=>r.shape[b]?.[a]=='1';
+ if(!at(i,j-1))edge([x,y],[x+1,y]);if(!at(i+1,j))edge([x+1,y],[x+1,y+1]);if(!at(i,j+1))edge([x+1,y+1],[x,y+1]);if(!at(i-1,j))edge([x,y+1],[x,y])});
+ while(starts.size){
+  let u=starts.values().next().value[0],a=[];
+  while(starts.has(u.join())){let [v,w]=starts.get(u.join());starts.delete(u.join());a.push(v);u=w}
+  let len=a.length,turns=[];
+  for(let j=0;j<len;j++){
+   let [x,y]=a[j],[ax,ay]=a[(j+len-1)%len],[bx,by]=a[(j+1)%len],dx=x-ax,dy=y-ay,ex=bx-x,ey=by-y;
+   if(dx==ex&&dy==ey)continue;
+   let px=sx(x)-(dy+ey)*gap,py=sy(y)+(dx+ex)*gap,b=Math.min(7,K*.09,ratio*K*.13);
+   if(r.status==='new'&&K>20&&!poster&&mode!='room')b*=1+(Math.abs(x*3+y*13)%5)*.42;
+   turns.push([px-dx*b,py-dy*b],[px+ex*b,py+ey*b])
+  }
+  turns.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));p.closePath()
+ }
+ return p
+}
+function room(r){
+ let x=sx(r.x),y=sy(r.y),w=r.w*K,h=r.h*K*ratio;if(x>W||x+w<0||y>H||y+h<0)return;
+ let selectedHere=r.id==selected, col=project&&!safe&&r.fieldSecret?violet:colors[r.zone],draft=project&&r.status=='new',revise=project&&r.status=='revise',gap=clamp(K*.057,.42,5),p=contour(r,gap);
+ let mute=(zone&&r.zone!=zone&&!selectedHere||mode=='room'&&!selectedHere||!matches(r)),low=access&&!available.has(r.id);
+ g.save();g.globalAlpha=mute?.18:low?.22:1;
+ if(selectedHere){g.shadowColor='#f5d293';g.shadowBlur=14}
+ g.fillStyle='#091820';g.fill(p);g.shadowBlur=0;
+ let grad=g.createLinearGradient(x,y,x+w*.4,y+h);
+ grad.addColorStop(0,col+(selectedHere?'72':draft?'52':'7d'));grad.addColorStop(1,col+(draft?'38':'58'));
+ g.fillStyle=grad;g.fill(p);
+ g.save();g.clip(p);
+ if((draft||revise)&&!safe&&K>17){
+  let pitch=clamp(K/5,5,12);
+  g.lineWidth=.85;g.strokeStyle=col+'39';g.beginPath();
+  for(let i=x-h;i<x+w;i+=pitch){g.moveTo(i,y+h);g.lineTo(i+h,y)}g.stroke()
+ }
+ if(K>28){
+  g.lineWidth=clamp(K*.056,1,6);g.strokeStyle=col+'23';g.stroke(p)
+ }
+ if(revise&&!safe&&K>9){g.fillStyle='#f9cc7b';let pt;cells(r,(x,y)=>{if(!pt)pt=[sx(x)+gap,sy(y)+gap]});let [a,b]=pt;g.beginPath();g.moveTo(a,b);g.lineTo(a+clamp(K*.42,4,14),b);g.lineTo(a,b+clamp(K*.42,4,14));g.fill()}
+ if(!selectedHere&&r.rows&&K>21){
+  // Derived silhouettes of the playable solid mass and visible ledges.
+  const dx=K/30,dy=K*ratio/17;
+  if(!r._mass){
+   r._mass=[];
+   r.rows.forEach((row,j)=>{for(let m of row.matchAll(/[#I%?]+|=+|[~w]+|[L^]+/g)){
+    r._mass.push([m.index,j,m[0].length,m[0][0]])
+   }})
+  }
+  for(let [a,b,n,t] of r._mass){
+   if(t=='='&&n<2)continue;
+   g.fillStyle=t=='='?col+'aa':'~w'.includes(t)?'#5cadf44b':'^L'.includes(t)?'#fba77d8c':'#07161e80';
+   g.fillRect(x+a*dx,y+b*dy,n*dx+.1,t=='='?Math.max(.75,dy*.5):dy+.3)
+  }
+ }
+ if(selectedHere&&r.rows&&K>70){
+  let dx=K/30,dy=K*ratio/17;
+  r.rows.forEach((row,j)=>[...row].forEach((t,i)=>{
+   let c=({'#':'#091920','I':'#91c9f2','=':'#ece0c6','~':'#68bbea8f','w':'#68bbea8f','^':'#f49376','%':safe?'#091920':'#fdb273','?':safe?'#091920':'#7d7894','L':'#ff785f'})[t];
+   if(!c)return;g.fillStyle=c;g.fillRect(x+i*dx,y+j*dy,dx+.25,dy+.3)
+  }));if(!safe)for(let e of r.ents)if(['save','boss','gate','shrine','npc','lamp','anchor','lever'].includes(e.type)){
+   let a=x+(e.x+.5)*dx,b=y+(e.y+.5)*dy;
+   if(e.type=='gate'){g.fillStyle='#ffae7166';g.fillRect(a-dx/2,b-dy/2,(e.w||1)*dx,(e.h||1)*dy)}
+   else label(({boss:'♛',shrine:'✧',save:'♦',lamp:'✹',npc:'●',anchor:'○',lever:'⚑'})[e.type],a,b,clamp(dx*1.35,11,21),'#fff2ad','bold','center',3)
+  }
+ }
+ g.restore();g.lineJoin='round';g.lineWidth=selectedHere?2.5:clamp(K*.031,.5,1.55);g.strokeStyle=selectedHere||r.id==hover?'#ffe0a1':project?col:'#a6bdc3';
+ if(draft&&!safe&&K>6)g.setLineDash([clamp(K*.18,3,7),2]);g.stroke(p);g.setLineDash([]);g.restore()
+}
+function seam(e){
+ let a=R[e.a],b=R[e.b],x=sx(a.x+e.at[0]),y=sy(a.y+e.at[1]);if(x<-10||x>W+10||y<-10||y>H+10)return;
+ if(poster&&zone&&a.zone!=zone&&b.zone!=zone)return;
+ if(e.reverse&&e.id>e.reverse&&!e.oneWay&&!e.blocked)return;
+ let hor='lr'.includes(e.side),dx=hor?1:0,dy=1-dx,w=clamp(.14*K,.88,9),d=clamp(.095*K,.94,7);
+ let cross=a.zone!=b.zone,open=!access||unlocked(e),newWay=e.source=='project';
+ let mark=e.blocked?'×':e.kind=='fare'?'6':e.oneWay?dir[e.side]:e.hidden?'⋄':!open?'×':e.need.length?'':'';
+ g.save();if(zone&&a.zone!=zone&&b.zone!=zone||mode=='room'&&a.id!=selected&&b.id!=selected||access&&!available.has(a.id)&&!available.has(b.id))g.globalAlpha=.14;
+ if(e.blocked||e.oneWay){if(K>32)label(mark,x,y,clamp(K*.25,11,19),'#ffd37e','bold','center',3);g.restore();return}
+ let seg=[[x-dx*d,y-dy*d],[x+dx*d,y+dy*d]];
+ stroke(seg,'#08131b',w+1);stroke(seg,open?(cross&&newWay?'#ffdc8a':e.hidden?'#c499df':cross?'#ebe6d7':'#adc3bf'):'#dd826f',clamp(w*.48,1.3,4),e.hidden?[2,2]:[]);
+ if(!safe&&e.need.length&&K>40&&(!poster||zone))stroke([[x-dy*w*.56,y-dx*w*.56],[x+dy*w*.56,y+dx*w*.56]],open?'#ffe0a2':'#ff826f',2);
+ if(cross&&newWay&&K>17)circle(x,y,clamp(K*.079,2.4,4.5),'#f4ce85','#2c271f');
+ if(mark&&K>32)label(mark,x,y,clamp(K*.28,11,18),'#ffd49b','bold','center',2.5);
+ g.restore()
+}
+function marker(t,x,y,d){
+ let col=layers[t][2];circle(x,y,d,'#081520',col,1);label(layers[t][0],x,y+.5,d*1.58,col,'bold')
+}
+function decorations(r){if(book||K<10&&!zone&&!layersOn.size)return;
+ let [a,b]=center(r),x=sx(a),y=sy(b);
+ if(x<-K||x>W+K||y<-K||y>H+K||zone&&zone!=r.zone||mode=='room'&&selected!=r.id||!matches(r))return;
+ let ct=tags(r),show=layersOn.size?ct.filter(k=>layersOn.has(k)):ct.filter(t=>(zone||!poster)&&K>48||t=='boss'||t=='skills');
+ if(access&&!available.has(r.id))return;
+ if(mode=='room'&&r.id==selected){
+  if(!r.rows||K<=70){label(r.name,x,y,Math.min(clamp(K*.059,12,22),K*1.65/r.name.length),'#fff1d0','serif','center',4);if(!safe&&K>105&&r.shape.join('').length<=28)label('МАСКА  /  '+r.shape.join(' · '),x,y+23,11,'#d7dbe1','mono','center',3)}
+  return
+ }
+ if(poster&&zone||zone&&K>32||!poster&&K>54){
+  let d=clamp(K*.105,5,poster?14:10),num=r.no,canName=K>118&&!poster;
+  let max=K>=75?3:K>46?2:1;
+  if(canName){
+   let words=r.name.split(' '),size=clamp(K*.078,11,15),lines=[],s='';g.font='600 '+size+'px Arial';
+   for(let t of words){if(g.measureText(s+' '+t).width>K*.84&&s){lines.push(s);s=''}s+=(s?' ':'')+t}lines.push(s);
+   lines.slice(0,3).forEach((s,i)=>label(s,x,y+(i-(Math.min(3,lines.length)-1)*.5)*(size+1)-7,size,'#fffae8','bold','center',3))
+  }else label(num,x,y-(show.length?d*.87:0),clamp(K*.22,10,poster?26:17),'#f4f5de','bold','center',2);
+  show=show.slice(0,max);show.forEach((t,i)=>marker(t,x+(i-(show.length-1)/2)*(d*2+.8),y+(canName?K*ratio*.28:d*1.06),d));return
+ }
+ if(K<19&&!layersOn.size)return;
+ if(!layersOn.size&&!safe&&K>=19&&['l_crown','c_teahouse','k_entry','p_turn'].includes(r.id)){
+  let d=clamp(K*.27,5,poster?18:11);circle(x,y,d,'#0d1b21','#ffe0a3',1.2);circle(x,y,d*.54,'#eec884');return
+ }
+ if(!show.length)return;
+ let d=clamp(K*.31,layersOn.size?6:4,poster?18:10);marker(show[0],x,y,d)
+}
+const anchors={asht:[-8,-2.62],lake:[-1.8,-.08],varzob:[3.3,.35],pamir:[9.35,.79],city:[4.18,4.46],hisor:[-1.9,5.75],ruins:[-7.86,4.9],caves:[-6,9.73],tugai:[8.45,6.53],under:[-.47,11.4]};
+function worldType(){
+ worldLabels=[];
+ if(book||zone||mode=='room'||!poster&&K>60||layersOn.size||routeView)return;
+ let sm=W<600&&!poster;
+ for(let [z,c] of Object.entries(colors)){
+  let rr=scopeRooms.filter(r=>r.zone==z);if(!rr.length)continue;
+  let [a,b]=project?anchors2[z]:anchors[z];if(!project&&z=='asht'){a=-5.5;b=0}if(!project&&z=='under'){b=10.8}
+  if(access&&!rr.some(r=>available.has(r.id)))continue;
+  let size=sm?clamp(K*.88,10,14):clamp(K*.53,13,poster?32:21),t=names[z];if(sm&&z=='tugai')t='Тугаи';if(sm&&z=='caves')t='Фаны';
+  g.font='bold '+size+'px Georgia, "Times New Roman", serif';let w=g.measureText(t).width+(sm?7:18),h=size*(sm?1.46:1.63);
+  let cx=sx(a),cy=sy(b);
+  if(cx<-w||cx>W+w||cy<-h||cy>H+h)continue;
+  let x=clamp(cx-w/2,4,W-w-4),y=cy-h/2;
+  for(let tries=0;tries<10&&worldLabels.some(v=>x<v.x+v.w+4&&x+w>v.x-4&&y<v.y+v.h+3&&y+h>v.y-3);tries++)y+=(tries%2?-1:1)*(tries+1)*(h+3);
+  worldLabels.push({x,y,w,h,z});
+  round(x,y,w,h,sm?3:5,'#08151bf2',c+'99');label(t,x+w/2,y+h*.515,size,c,'serif');
+ }
+}
+function route(){
+ if(!routeView||chapter<0||safe)return;
+ let list=step>=0?D.walk.slice(Math.max(0,step-1),step+2).map(v=>v.room):D.journeys[chapter].rooms;
+ for(let j=1;j<list.length;j++){
+  let a=R[list[j-1]],b=R[list[j]],e=edges(a).find(e=>e.b==b.id&&!e.blocked);
+  if(!e)continue;
+  let [x,y]=center(a),[u,v]=center(b);
+  let p=[[sx(x),sy(y)],[sx(a.x+e.at[0]),sy(a.y+e.at[1])],[sx(u),sy(v)]];
+  if(step<0){
+    function inside(r,port,side){
+     let ox=side=='r'?-.01:side=='l'?.01:0,oy=side=='u'?.01:side=='d'?-.01:0,
+     target=[Math.floor(r.x+port[0]+ox)+.5,Math.floor(r.y+port[1]+oy)+.5],q=[[center(r)]],seen=new Set();
+     for(let route of q){let [x,y]=route.at(-1);if(x==target[0]&&y==target[1])return route.map(([x,y])=>[sx(x),sy(y)]);
+      for(let [a,b] of [[x-1,y],[x+1,y],[x,y+1],[x,y-1]])if(!seen.has(a+','+b)&&byCell[(a-.5)+','+(b-.5)]===r){q.push(route.concat([[a,b]]));seen.add(a+','+b)}}
+     return []
+    }
+    p=[...inside(a,e.at,e.side),p[1],...inside(b,e.landing,e.entry).reverse()]
+  }
+  if(step<0){stroke(p,'#0c1920d9',5);stroke(p,'#ffdc95',2.3,[6,3])}
+  else{let ax=p[1][0],ay=p[1][1];circle(ax,ay,10,'#0b151a','#f7d796');label(dir[e.side],ax,ay,16,'#ffdf99','bold')}
+ }
+}
+function draw(){
+ if(!W||!H)return;
+ g.clearRect(0,0,W,H);relief();if(book=='free')return pilotDraw();
+ if(W>600&&!zone&&!poster)compass(61,H-89,31);
+ for(let j=-24;j<35;j++){let y=sy(j);if(y>50&&y<H-50&&j%4==0&&W>600&&!poster)label((j>0?'−':j<0?'+':'')+Math.abs(j),12,y,10,'#70888e','mono','left')}
+ g.lineJoin='round';for(let r of scopeRooms)if(!poster||!zone||r.zone==zone)room(r);
+ for(let e of D.edges)if(valid(e))seam(e);
+ route();for(let r of scopeRooms)decorations(r);worldType();mapMarks();
+ if(mode=='room'&&selected&&!safe&&step<0){
+ let r=R[selected],used=[];
+ for(let e of edges(r)){
+  if(e.blocked||e.oneWay)continue;
+  let x=sx(r.x+e.at[0]),y=sy(r.y+e.at[1]),s=e.side,n=R[e.b],t=dir[s]+' '+(W<550?n.no:n.name);
+  g.font='12px Arial';let w=g.measureText(t).width+14,px=clamp(x+(s=='l'?-w-8:s=='r'?8:-w/2),5,W-5-w),py=clamp(y+(s=='u'?-32:s=='d'?9:-11),47,H-34);
+  if(used.some(([a,b,z])=>Math.abs(py-b)<23&&a<px+w&&a+z>px))py-=24;
+  used.push([px,py,w]);round(px,py,w,22,5,'#09191ff5',colors[n.zone]+'a8');label(t,px+w/2,py+11,12,colors[n.zone]);
+ }
+ }
+ $('readout').textContent=(project?'Проект':'0aab690')+'   /   '+scopeRooms.filter(r=>(!zone||r.zone==zone)&&matches(r)&&(!access||available.has(r.id))).length+' комн.   /   '+Math.round(K*100/32)+'%';
+ $('readout').hidden=step>=0;
+}
+function point(e){let b=C.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top]}
+function hit(x,y){return byCell[Math.floor((x-X)/K)+','+Math.floor((y-Y)/(K*ratio))]}
+function hitLabel(x,y){return worldLabels.find(l=>x>=l.x&&x<=l.x+l.w&&y>=l.y&&y<=l.y+l.h)}
+let fingers=new Map(),drag=0;
+const pair=()=>{let [[a,b],[c,d]]=[...fingers.values()];return [(a+c)/2,(b+d)/2,Math.max(1,Math.hypot(c-a,d-b))]};
+C.onpointerdown=e=>{C.setPointerCapture(e.pointerId);fingers.set(e.pointerId,point(e));drag=fingers.size>1?100:0;$('tip').hidden=true};
+C.onpointermove=e=>{
+ let [x,y]=point(e),p=fingers.get(e.pointerId);
+ if(!p){
+  if(e.pointerType!='mouse'||book=='free')return;
+  let r=hit(x,y),l=hitLabel(x,y);let t=$('tip');t.hidden=!r||!!l;if(r&&!l){t.innerHTML='<b>'+esc(r.name)+'</b><br><small>'+r.id+' · '+status(r)+'</small>';t.style.left=clamp(x+15,1,W-t.offsetWidth-10)+'px';t.style.top=clamp(y+15,1,H-t.offsetHeight-5)+'px'}
+  C.style.cursor=r||l?'pointer':'grab';return
+ }
+ let before=fingers.size>1?pair():null;fingers.set(e.pointerId,[x,y]);
+ if(before){let [a,b,d]=pair();X+=a-before[0];Y+=b-before[1];zoom(d/before[2],a,b);return}
+ let dx=x-p[0],dy=y-p[1];drag+=Math.hypot(dx,dy);X+=dx;Y+=dy;draw()
+};
+C.onpointerup=e=>{
+ if(!fingers.has(e.pointerId))return;fingers.delete(e.pointerId);if(drag>5||fingers.size)return;
+ let [x,y]=point(e),l=hitLabel(x,y),r=hit(x,y);
+ if(book=='free'){let item=exits().find(a=>a.visible&&a.ok&&a.e.b==r?.id);if(item)camp('go',item.e.id);else drawer();return}
+ let v=pins.slice().reverse().find(t=>Math.hypot(t.x-x,t.y-y)<t.d);if(v){if(v.r)go(v.r);else openBook(book,v.i)}else if(l)region(l.z);else if(r)go(r.id);else drawer(false)
+};
+C.onpointerleave=()=>$('tip').hidden=true;C.onpointercancel=e=>{drag=100;fingers.delete(e.pointerId)};
+C.onwheel=e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-300,300)*.0019),...point(e));$('tip').hidden=true};
+$('plus').onclick=()=>zoom(1.35);$('minus').onclick=()=>zoom(1/1.35);$('fit').onclick=()=>fit();
+
+new ResizeObserver(resize).observe(C);refresh();resize()
+</script></body></html>
