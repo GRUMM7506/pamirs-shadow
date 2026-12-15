@@ -16,7 +16,8 @@ describe('world 4 back-wall materials', () => {
         expect(b,z.id).toBeGreaterThanOrEqual(0);
         expect(b,z.id).toBeLessThanOrEqual(4);
         expect(b,z.id).toBe(same(x,y));
-        if(a<.55)expect(Math.abs(a-b),z.id).toBeLessThanOrEqual(.081);
+        // Raw material tones can be negative; the palette clamps them to black.
+        if(a<.55)expect(Math.abs(Math.max(0,a)-b),z.id).toBeLessThanOrEqual(.081);
         if(Math.abs(a-b)>.15)changed++;
         if(Math.abs(b-other(x,y))>.15)varied++;
       }
