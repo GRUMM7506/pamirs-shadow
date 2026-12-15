@@ -484,6 +484,25 @@ export class MapView implements Modal {
     ctx.globalAlpha = 0.55;
     ctx.drawImage(compass(), AREA.x + AREA.w - 26, AREA.y + 4);
     ctx.globalAlpha = 1;
+    // A pencilled sole on the binding, away from room cells and touch controls.
+    if (p.def.id === 'k_sharif_shop' && p.save.flags.fj_sharif_map) {
+      ctx.save();
+      ctx.translate(10, 116);
+      ctx.strokeStyle = '#e3c18b';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-2, 9);
+      ctx.quadraticCurveTo(-1, 4, -3, -3);
+      ctx.bezierCurveTo(-5, -14, 4, -15, 4, -6);
+      ctx.bezierCurveTo(4, -1, 2, 3, 3, 9);
+      ctx.quadraticCurveTo(0, 13, -2, 9);
+      ctx.moveTo(-2, 6);
+      ctx.lineTo(3, 6);
+      ctx.moveTo(-2, -3);
+      ctx.lineTo(3, -5);
+      ctx.stroke();
+      ctx.restore();
+    }
     // строка состояния
     const z = ZONES[p.def.zone];
     const iy = AREA.y + AREA.h + 3;

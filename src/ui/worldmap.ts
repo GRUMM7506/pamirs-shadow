@@ -2,7 +2,7 @@
 import { T } from '../engine/tilemap';
 import type { Play } from '../game/play';
 import { boundaries, mapAnchor, CELL_H, CELL_W, parseRoom, type RoomDef } from '../world/room';
-import { allRooms, roomAtCell } from '../world/world';
+import { allRooms, roomAtCell, worldRevision } from '../world/world';
 import { ZONES } from '../world/zones';
 
 export interface Door {
@@ -30,9 +30,11 @@ export interface RoomInfo {
   secrets: string[];
 }
 
+let revision = -1;
 let infos: Map<string, RoomInfo> | null = null;
 export function roomInfos(): Map<string, RoomInfo> {
-  if (infos) return infos;
+  if (infos && revision === worldRevision) return infos;
+  revision = worldRevision;
   infos = new Map();
   for (const def of allRooms()) {
     const pr = parseRoom(def);
@@ -230,11 +232,6 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       ctx.fillStyle = '#ffd46b';
       ctx.fillRect(cx - 2, cy - 1, 5, 2);
       ctx.fillRect(cx - 1, cy + 1, 3, 1);
-    }
-    if (d.id === 'k_sharif_shop' && p.save.flags.fj_sharif_map) {
-      ctx.fillStyle = '#ffbc70';
-      ctx.fillRect(cx - 2, cy - 3, 3, 5);
-      ctx.fillRect(cx - 2, cy, 6, 2);
     }
     if (info.merchant) {
       ctx.fillStyle = '#ffb05a';

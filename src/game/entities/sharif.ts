@@ -266,7 +266,7 @@ export class Workshop extends Entity {
         "#8df3eb",
       );
       for (let i = 0; i < 4; i++)
-        rect(c, 80 + i * 3, 233 - i, 21, 4, "#efdaaf");
+        rect(c, 80 + i * 3, 233 - i - (this.t % 30 < 5 ? 2 : 0), 21, 4, "#efdaaf");
       const move = this.firstVisit ? Math.min(40, this.t) : 40;
       const bench = 85 - move * 2;
       rect(c, 14, 222, bench, 4, "#794c33");
