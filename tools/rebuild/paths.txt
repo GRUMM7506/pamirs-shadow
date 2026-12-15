@@ -1,0 +1,57 @@
+# Ordered chain | mandatory keys on each seam | optional note
+k_fann_drain k_siphon k_bellows k_bucket k_lift|boss:dark ab:swim ab:double|Нижний ход противовеса
+k_bucket k_chain k_waves||Гонг по желанию
+k_bellows k_sump k_tools k_pipe k_siphon|ab:swim|Аварийный водослив
+k_sump k_waves
+k_lift k_oiler
+k_lift k_scale l_weight|design:lift|Остановить клеть на отметке, пропущенный рейс вызывается снова
+k_lift r_clay|sogd_public:open boss:dark|Загрузка с запада
+r_sogd_gate_top r_clay r_ash|sogd_public:open
+r_clay r_dye r_sogd_gate_inside|sogd_public:open
+l_weight l_rock l_spur l_threads l_crown|design:west|По сухой кромке водомера
+l_weight r_kiln|ab:light
+l_rock l_door l_home_stairs|design:room design:west|Внутренний крючок спальни
+l_rock a_step a_satchel a_shears a_cloud a_horn a_tea|ab:wall design:west
+a_horn l_threads|design:west
+a_shears a_wheel l_spur|design:west
+a_step l_spur|design:west
+l_rock a_wool a_salt|design:west|Пряжа указывает второй вход
+l_crown l_rigger
+l_crown l_ladder l_pier|design:net|Спуск и лестница назад
+l_crown l_beach|design:net|Верхняя скоба
+l_crown l_bird l_chime l_horn l_beach|design:net
+l_bird l_horn|design:net
+l_beach l_spy|design:net
+l_beach l_cliffs|design:cliff|Канат на знакомую скалу
+l_beach l_wheel|design:net
+l_horn l_wheel|design:net
+l_wheel v_flume|design:mill|Лоток к складу
+v_flume v_mill_store|ab:swim|Через погружной клапан
+v_flume v_mill_sluice|mill_return ab:double
+l_wheel v_roof v_ribs|ab:wall ab:swim|Первый дозор верхней дороги
+v_ribs v_brake v_low v_eagle|v_upper_lantern ab:swim
+v_brake v_mill_drying|mill_brake mill_clutch ab:double
+v_ribs v_vane v_low|ab:swim v_upper_lantern
+v_ribs p_shelter|ab:swim|До навеса можно дойти заранее
+p_shelter p_sail|boss:dark ab:double|Полотно выведено из тени
+p_sail p_whistle p_bowl p_back p_turn|boss:dark ab:double
+p_sail p_bowl|ab:hook|Обратный зацеп над чашей
+p_whistle p_lens p_star|design:lens|Рама открывается из обсерватории
+p_turn p_watch_board|design:rear|Тыльный вход над стопором
+p_turn p_watch_saddle|design:bag|Трос к контрольному посту
+p_turn p_scree t_basket|boss:leopard ab:hook|Почтовый спуск после Пика
+t_basket t_survey_lookout|design:post|Открыть выход на створы из корзины
+t_basket t_reed t_split t_nest t_willow t_oxbow|ab:double
+t_willow t_spoor t_net t_cotton t_moor|ab:double
+t_net t_waves
+r_threshold_yard r_court|r_threshold_witnessed|Опустить ступени из двора, убрать повтор башни
+r_threshold_yard l_guide_bell|r_threshold_witnessed|Водяной затвор открывается от смотрителя
+r_threshold_yard r_line r_vault r_rest|r_threshold_witnessed
+r_line r_sogd_rail|r_sogd_shutters|Окно после открытия ставней
+l_pier_settling_basin h_tower|SIX lake_caisson_latch lake_spillway_latch|Отстойник, ответ из крепости
+p_star_beacon p_back|boss:leopard p_observatory_shutter|Спуск от линзы
+p_back p_track_01 p_track_02 p_track_03 p_track_04 p_track_05 p_track_06 p_track_07 p_track_08 p_track_09 p_track_10|ab:hook boss:leopard|Отбой по боковой полке в предыдущую секцию
+p_track_10 p_rope p_track_01|design:snow|Канат на выход
+x_hall x_frame x_chalk x_retake x_waves x_cut x_lamp x_frame|ab:double
+x_chalk x_cut|ab:double
+x_retake x_stage|boss:tigran|За сценой после поклона

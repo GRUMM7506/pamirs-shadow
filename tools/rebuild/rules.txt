@@ -1,0 +1,107 @@
+# Room | key (ab = ability, design = proposal, sim = local abstraction) | dependencies | action
+c_shrine|ab:dash||Пробудить знак на сухой полке
+c_dispatch_practice|c_dispatch_dash|ab:dash|Пройти через рамку рывком, тормозить за синей полосой
+c_dispatch_yard|c_dispatch_signal|c_dispatch_dash|Пройти контрольную полосу до отключения реле
+c_dispatch_switch|c_dispatch_called|c_dispatch_signal|Ответить на коммутаторе
+c_dispatch_window|c_dispatch_done|c_dispatch_called|Зафиксировать ответ в окне
+c_last_call|c_caller_shutter|c_dispatch_done|Развернуться над балкой, дотянуться до тяги
+c_last_call|c_caller_met|c_caller_shutter|Выслушать человека за ставней
+c_boss|boss:serpent|c_dispatch_done c_caller_met|Переждать вспышку вывесок, победить Аждаҳо
+c_boss|c_depot_gate|boss:serpent|Перевести рычаг у западного выхода
+v_foot|v_road_brief|boss:serpent|Спросить Насибу о дневном рейсе
+v_road_transfer|v_road_crossed|v_road_brief|Пересесть на обратный ход каретки
+v_road_transfer|v_road_signal|v_road_crossed|Поднять дневной флажок
+v_foot|v_road_done|v_road_signal|Показать Насибе, что обратный путь виден
+v_gorge|ab:pogo|v_road_done|Разбудить Звонкий клинок
+v_gorge|v_river_sluice|ab:pogo|Осадить заслонку ударом сверху
+v_cliff|v_cliff_braced|v_river_sluice ab:pogo|Ударить по левому устою, за 162 тика поймать правую скобу
+v_cliff|v_river_crossing|v_cliff_braced|Закрепить настил. Мерка лишь сообщает состояние
+v_bridge|boss:dev|v_river_crossing|Победить Дева на мосту
+v_wall|ab:wall|boss:dev|Коснуться знака в расщелине
+v_upper_beacon|v_upper_lantern|ab:wall|Зажечь верхний фонарь у края канала
+l_cave|ab:swim|v_upper_lantern|Набрать дыхание на сухой площадке
+l_guide_inlet|l_guide_line|ab:swim|Взять проводник Зебо
+l_guide_bell|l_guide_bell|l_guide_line|На сухой опоре дать два удара и услышать один ответ
+l_guide_inlet|l_guide_done|l_guide_bell|Вернуть Зебо проводник, увидеть белый флажок
+l_deep|boss:nahang|l_guide_done|Держаться у пузырей, пережить выпад Наҳанга
+r_threshold_yard|r_threshold_lifted|boss:nahang|Поднять груз у двери
+r_threshold_yard|r_threshold_witnessed|r_threshold_lifted|Дождаться смотрителя у порога
+r_shrine|ab:light|r_threshold_witnessed|Зажечь чароғ у чаши
+r_temple|temple:open|ab:light|Зажечь храмовую лампу
+r_sogd_rail|r_sogd_rail|temple:open|Провести луч от правой чаши по медной жилке
+r_sogd_daylight|r_sogd_shutters|r_sogd_rail|Спустить противовес и открыть дневные ставни
+r_crypt|crypt:open|ab:light|Зажечь две лампы склепа
+r_well|well:open|ab:light|Зажечь нижнюю чашу у колодца
+r_boss|boss:bronze|r_sogd_shutters|Открыть одну из двух сторон светом и победить Бронзового стража
+r_sogd_edict|sogd_edict:open|ab:light boss:bronze|Прочитать официальный приказ
+r_sogd_cloth|sogd_cloth:open|ab:light boss:bronze|Просветить полотно изнутри
+r_sogd_names|sogd_public:open|sogd_edict:open sogd_cloth:open|Свести две записи у лампы и дать людям выйти
+k_shrine|ab:double|sogd_public:open|Пробудить Крылья симурга
+k_fann_echo|fann_echo_addressed|ab:light ab:double|Выбрать путника по песне галереи и удержать свет
+k_boss|boss:dark|fann_echo_addressed|Вернуть луч адресату и одолеть Сердце тьмы
+k_exit|k_hatch|ab:double|Открыть люк изнутри шахты
+k_fann_bolt|k_fann_drain_latch|fann_echo_addressed|Убрать засов из нижнего водяного обхода
+p_watch_gully|p_watch_route_clear|ab:pogo|Сбить замёрзшую чеку сверху
+p_watch_board|p_watch_route_call|p_watch_route_clear|Сопоставить журнал с ответом трубы
+p_watch_board|p_watch_route_ready|p_watch_route_call|Отпереть заслонку рукоятью над постом
+p_shrine|ab:hook|p_watch_route_ready|Пробудить Нить света
+p_relief_ledge|pamir_rope_set|ab:hook|Подцепить кольцо страховки
+p_relief_winch|pamir_relief_done|pamir_rope_set|Поднять дозорного лебёдкой
+p_return_vane|p_return_vane_raised|pamir_relief_done ab:hook|Поднять сигнальное полотно
+p_return_vane|p_return_report_sent|p_return_vane_raised|Получить ответ из Хисора. Оставить время в журнале
+p_peak|boss:leopard|p_return_report_sent ab:hook|Подняться через разрыв и победить Духа барса
+h_seal_test|hisor_trace_read|ab:light|Удержать просвет малой печати и отпустить
+h_watch_change|hisor_watch_kept|hisor_trace_read|Оставаться у обода, пока Сафар принимает пост
+h_open_ledger|h_ledger_order_read||Прочитать распоряжение
+h_open_ledger|h_ledger_receipt_read||Сверить незаполненную книгу приёма
+h_open_ledger|h_ledger_witnessed|h_ledger_order_read h_ledger_receipt_read hisor_watch_kept|Засвидетельствовать пустую строку
+h_hall|hall:open|ab:light|Зажечь три чаши зала
+h_throne|boss:shadow|hisor_watch_kept h_ledger_witnessed hall:open|Выдержать бой с Тенью и дождаться раскрытия обода
+h_throne|hisor_finale_ready|boss:shadow hisor_watch_kept|Снять боевую блокировку и обратиться к хранителю
+h_throne|h_hatch|hisor_finale_ready|Открыть выход к воротам
+h_throne|ending:duty|hisor_finale_ready|Вручить лампу. Сафар сам решает принять смену
+t_den|boss:boar||Отступать на высокий корень при разгоне Секача
+t_heart|boss:albasty||Переждать выпад Албасты над омутом
+a_fold|boss:khurshed||Принять добровольный бой в Кошаре
+x_stage|boss:tigran||Принять вызов на Сцене
+c_night_yard|q:rafik_rating|ab:dash|Связаться с Рафиком по переговорнику
+c_rating_scan|c_rating_report|q:rafik_rating|Сверить отметку турникета
+c_rating_ramp|c_rating_gate|c_rating_report|Найти рычаг выше пандуса
+c_rating_ramp|c_rating_wheel|c_rating_gate|Вернуть колесо на место
+c_service_bridge|c_service_bridge_hatch||Откинуть люк на лестницу
+v_mill_counterweight|mill_clutch|ab:pogo|Включить муфту верхним рычагом
+v_mill_drive|mill_brake|mill_clutch|Снять стопор ударом вниз
+v_mill_drive|mill_return||Открыть мешочный спуск
+l_pier_caissons|lake_caisson_latch|ab:swim|Зафиксировать кессон
+l_pier_spillway|lake_spillway_latch|ab:swim|Ослабить напор у водосброса
+l_guide_bell|q:flooded_home|ab:swim|Спросить Гулчехру об отметках
+l_home_kitchen|l_home_kitchen_seen|q:flooded_home|Сравнить кухню с воспоминанием
+r_market|q:market_measure|ab:light|Взять эталон Заррины
+r_measure_workshop|r_measure_left|q:market_measure|Взвесить на левой чаше
+r_measure_workshop|r_measure_right|q:market_measure|Повторить на правой чаше
+k_bats|q:fann_trail|ab:light|Взять схему Вадима
+k_trail_marks|k_trail_chalk|q:fann_trail|Прочесть двойную насечку
+k_trail_fault|k_trail_rim|k_trail_chalk|Осмотреть край обвала
+k_trail_mirror|k_trail_aligned|k_trail_rim|Свести две метки отражённым светом
+k_trail_rope|k_trail_rope|k_trail_aligned|Закрепить обратную верёвку
+k_sharif_shop|fj_sharif_open|ab:double|Войти в мастерскую. Нижний срез открывается при загрузке комнаты
+p_star|q:observatory|ab:hook ab:light|Выслушать Фархода
+p_star_shutter|p_observatory_shutter|q:observatory|Открыть ставню
+t_camp|q:tugai_survey||Получить полевую карту Арзу
+t_survey_lookout|t_survey_bridge|q:tugai_survey|Проверить ближний настил
+t_survey_lookout|t_survey_reeds|q:tugai_survey|Оценить дальний створ
+t_survey_fork|t_survey_route|t_survey_bridge t_survey_reeds|Нанести безопасную тропу
+l_aqueduct|sim:river|ab:swim|Печать на стороне Реки разбивается с запада
+p_camp|sim:ledge|ab:double|Разбить печать Карниза с востока
+h_tower|sim:well||Разбить печать Колодца с востока
+k_lift|design:lift|boss:dark|Отпустить тормоз, открыть вызов на двух концах
+l_weight|design:west|design:lift|Поднять скобу сухой верёвкой
+l_crown|design:net|design:west|Спустить с верхней пристани лестницу и трос
+l_beach|design:cliff|design:net|Закрепить нижнюю страховку у знакомых окон
+v_flume|design:mill|ab:swim|Освободить лоток над складом
+p_turn|design:rear|boss:dark|Спустить внешний настил к верхней полке желоба
+p_watch_saddle|design:bag|p_return_report_sent|Освободить почтовую корзину на седле
+p_star|design:lens|boss:leopard|Отвести раму наружу, открыть выход на гребень
+l_home_stairs|design:room|q:flooded_home|Снять крючок спальни изнутри
+p_track_10|design:snow|ab:hook|Развязать верёвку в конце серии
+t_basket|design:post|boss:leopard ab:hook|Освободить боковую створку с почтовой стороны

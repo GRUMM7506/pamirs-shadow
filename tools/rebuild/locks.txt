@@ -1,0 +1,90 @@
+# A B, * = both directions. Without * only A→B. Motion assumptions are explicit.
+c_shrine c_teahouse * ab:dash
+c_teahouse c_underpass * ab:dash
+c_antenna v_foot * ab:dash
+c_tower p_road * ab:double
+c_dispatch_practice c_dispatch_yard * c_dispatch_dash
+c_dispatch_yard c_dispatch_shaft * c_dispatch_signal
+c_dispatch_switch c_dispatch_window * c_dispatch_called
+c_dispatch_window c_dispatch_yard * c_dispatch_done
+c_dispatch_switch c_last_call * c_dispatch_done
+c_underpass c_boss * c_dispatch_done c_caller_met
+c_boss c_depot * c_depot_gate c_dispatch_done c_caller_met
+c_depot k_exit * k_hatch
+c_night_yard c_rating_scan * q:rafik_rating
+c_rating_scan c_rating_ramp * c_rating_report
+c_rating_ramp c_service_bridge * c_rating_wheel
+c_service_bridge c_lantern_stair * c_service_bridge_hatch
+c_service_bridge c_night_yard * c_rating_wheel
+v_foot v_road_canopies * v_road_brief
+v_foot v_river * v_road_done
+v_foot v_gorge * v_road_done
+v_cliff v_ledge * v_river_crossing
+v_ledge v_bridge * v_river_crossing
+v_bridge v_wall * boss:dev
+v_ledge v_eagle * ab:wall
+v_wall v_pass * ab:wall
+v_pass l_shore * v_upper_lantern
+v_top v_upper_beacon * v_upper_lantern
+v_mill_store v_mill_sluice * ab:double
+v_mill_drive v_mill_drying * mill_clutch mill_brake
+v_mill_sluice v_mill_bag_chute * mill_return
+v_river l_aqueduct * sim:river
+v_ledge p_camp * sim:ledge
+l_shallows l_aqueduct * ab:swim
+l_ruinsub l_reeds * ab:swim
+l_shore l_shallows * ab:swim
+l_cave l_tunnel * ab:swim
+l_cave l_guide_inlet * ab:swim
+l_guide_bell l_home_kitchen * q:flooded_home
+l_home_kitchen l_home_stairs * l_home_kitchen_seen
+l_wreck l_deep * l_guide_done
+l_shallows l_deep * l_guide_done
+l_tunnel r_stair * boss:nahang
+r_stair r_hall1 * r_threshold_witnessed
+r_temple r_sogd_rail * temple:open
+r_sogd_rail r_sogd_daylight * r_sogd_rail
+r_sogd_daylight r_market * r_sogd_shutters
+r_sogd_daylight r_measure_workshop * q:market_measure
+r_measure_workshop r_measure_pivot * r_measure_left r_measure_right
+r_well r_boss * well:open r_sogd_shutters
+r_crypt r_boss * crypt:open r_sogd_shutters
+r_boss r_deep * boss:bronze
+r_deep k_entry * sogd_public:open
+r_sogd_cloth r_sogd_cistern * sogd_public:open
+r_sogd_names k_entry * sogd_public:open
+r_well h_tower * sim:well SIX
+k_root k_boss * fann_echo_addressed
+k_glow k_boss * fann_echo_addressed
+k_fann_ascent k_fann_return * fann_echo_addressed
+k_fann_echo k_fann_return * fann_echo_addressed
+k_fann_return k_fann_bolt * k_fann_drain_latch
+k_fann_bolt k_root * k_fann_drain_latch
+k_bats k_trail_marks * q:fann_trail
+k_trail_marks k_trail_fault * k_trail_chalk
+k_trail_fault k_trail_mirror * k_trail_rim
+k_trail_mirror k_trail_rope * k_trail_aligned
+k_trail_marks k_trail_rope * k_trail_rope
+k_sharif_arch k_sharif_shop * ab:double
+k_sharif_arch k_sill_01 * ab:double ab:dash
+p_watch_gully p_watch_board * p_watch_route_clear
+p_wind p_shrine * p_watch_route_ready
+p_glacier p_shrine * p_watch_route_ready
+p_shrine p_relief_ledge * ab:hook
+p_relief_ledge p_relief_winch * pamir_rope_set
+p_relief_winch p_relief_shelter * pamir_relief_done
+p_relief_winch p_return_vane * pamir_relief_done
+p_bridge p_peak * pamir_relief_done p_return_report_sent ab:hook
+p_camp p_peak * boss:leopard
+p_peak p_star * boss:leopard
+p_star_shutter p_star_beacon * p_observatory_shutter
+c_alley h_gate * SIX
+h_gate h_throne * h_hatch
+h_seal_test h_watch_change * hisor_trace_read
+h_wall h_watch_change * hisor_watch_kept
+h_hall h_dungeon * hall:open h_ledger_witnessed
+h_dungeon h_throne * hisor_watch_kept
+t_edge t_reeds * ab:double
+t_camp t_survey_lookout * q:tugai_survey
+t_survey_lookout t_survey_fork * t_survey_bridge t_survey_reeds
+t_survey_fork t_swamp * t_survey_route

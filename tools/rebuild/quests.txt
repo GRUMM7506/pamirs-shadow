@@ -1,0 +1,35 @@
+asht_water a_camp a_salt a_camp
+observatory p_star p_star_shutter p_star_beacon p_star
+fann_trail k_bats k_trail_fault k_trail_mirror k_trail_rope k_bats
+flooded_home l_guide_bell l_home_kitchen l_home_stairs l_guide_bell
+rafik_rating c_night_yard c_rating_scan c_rating_ramp c_night_yard
+tugai_survey t_camp t_survey_lookout t_survey_fork t_camp
+market_measure r_market r_measure_workshop r_measure_pivot r_market
+mill_flour v_mill_store v_mill_counterweight v_mill_drive v_mill_drying v_mill_store
+flood_record l_pier l_pier_caissons l_pier_spillway l_pier_settling_basin l_pier
+letters c_bazaar h_tower h_gate
+bread l_village r_market
+float v_camp l_reeds v_camp
+hunt t_camp t_reeds t_camp
+flags p_camp c_antenna v_eagle h_wall p_star
+chain c_teahouse k_bats p_star p_camp h_gate
+edge l_village p_wind l_village
+parcel c_bazaar p_kishlak
+song v_spring l_village r_market k_bats p_kishlak p_star h_gate
+frescoes p_star h_dungeon p_star
+lambs a_camp a_pasture a_orchard a_fold a_trail a_salt a_camp
+yard_address c_night_yard c_address_storehouse c_night_yard
+line l_pier l_rock l_spy l_pier|Старая ватерлиния|Снять уровень у скалы, сверить с окном и дать Ситоре выбрать подпись|Две отметки на причале
+yarn a_camp a_wool a_shears a_camp|Тёплая кромка|Узнать хозяина оборванной пряжи по направлению скрутки|Полог над кошем
+satchel a_satchel a_cloud a_horn a_tea|Чья сумка|Опознать хозяина по отклику стада и передать остывший чай|Имена трёх поколений
+stone r_rest r_ash r_clay r_market|Клеймо мастера|Сопоставить два черепка с матрицей и назвать мастера на рынке|Исправленная подпись на чаше
+dye r_sogd_gate_inside r_dye r_sogd_cloth r_sogd_gate_top|Подкладка|Снять отпечаток с обратной стороны полотна, оставить оригинал на месте|Вторая подпись под приказом
+oil k_oiler k_chain k_tools k_oiler|Чужая смена|Опознать владельца молотка по звену с фамилией и вернуть инструмент|Тихий ход клети
+drain k_sump k_pipe k_siphon k_chain|Третий стук|Настроить затвор по разнице отзвуков двух труб|Безопасная струя на обратном пути
+boot k_sharif_shop k_sharif_arch k_sharif_shop|Чей шаг|После починки повторить старый путь по доскам и дать внучке услышать шаг|Знак ботинка, без перка
+wind v_mill_store v_brake v_vane v_mill_drying|Ворс против ветра|Сравнить флюгер с ворсом, исправить вращение сушильни|Мука не уходит в реку
+boat l_rigger l_bird l_chime l_pier|Отвязавшаяся лодка|Отследить птицу и узнать по отклику, какая лодка свободна|Новые узлы на Пирсе
+ink t_camp t_split t_nest t_camp|Живое русло|Отметить новый брод, сохранив гнездовье в тайне|Брод на полевой копии
+cotton t_moor t_cotton t_net t_moor|Сухой тюк|Перевезти тюк по ветвям до прилива. Срыв возвращает тюк|Бесплатная обратная лодка
+frame x_hall x_frame x_cut x_stage|Лишний дубль|Сопоставить запись шагов с тенью, показать Тиграну после боя|Сцена без аплодисментов
+paper p_return_vane p_watch_saddle t_basket h_gate|Почта со склона|Донести неотредактированную копию ведомости, сверить её с Хисором|На стене остаются оба времени
