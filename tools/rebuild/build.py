@@ -109,6 +109,7 @@ for e in E:
  p=min(rev,key=lambda p:sum(abs(a-b) for a,b in zip(e['landing'],p['at'])))
  e['reverse']=p['id']
  if e['source']=='roomInfos':e['landing']=p['at']
+ e['entryId']=e['b']+'@'+e['entry']+':'+','.join(map(str,e['landing']))
 for i,r in R.items():
  if i in O:
   a=[a['text'] for a in actions if a['room']==i and not a['project']]
@@ -187,7 +188,7 @@ for j,m in enumerate(J):
   prev=i
 assert 'ending:duty' in have
 forbidden={}
-for key in [k for k in have if not k.startswith('design:')]+['crypt:open','well:open']:
+for key in [k for k in sorted(have) if not k.startswith('design:')]+['crypt:open','well:open']:
  k,g,_=closure(block=key)
  if 'ending:duty' not in k:forbidden[key]=len(g)
 checks={'c_caller_met':'c_boss','c_dispatch_done':'c_boss','v_road_done':'v_gorge','v_river_crossing':'v_bridge','boss:dev':'v_wall','v_upper_lantern':'l_cave','l_guide_done':'l_deep','boss:nahang':'r_stair','r_threshold_witnessed':'r_shrine','r_sogd_shutters':'r_boss','boss:bronze':'r_deep','sogd_public:open':'k_entry','fann_echo_addressed':'k_boss','boss:dark':'p_shrine','p_watch_route_ready':'p_shrine','pamir_rope_set':'p_relief_winch','pamir_relief_done':'p_peak','p_return_report_sent':'p_peak','boss:leopard':'h_gate','hisor_watch_kept':'h_throne','h_ledger_witnessed':'h_throne','hall:open':'h_throne'}
@@ -201,14 +202,14 @@ def returns(project):
   got=walk('c_roof',f,project=project)
   reverse={'c_roof':None};q=['c_roof']
   incoming=collections.defaultdict(list)
-  for id in got:
+  for id in sorted(got):
    for e in out[id]:
     if allowed(e,f,project):incoming[e['b']].append(id)
   for b in q:
    for a in incoming[b]:
     if a not in reverse:reverse[a]=b;q.append(a)
   if got-reverse.keys():risks.append(sorted(got-reverse.keys()))
-  for i in got-proof.keys():
+  for i in sorted(got-proof.keys()):
    if i not in reverse:continue
    route=[i]
    while route[-1]!='c_roof':route.append(reverse[route[-1]])
@@ -298,7 +299,19 @@ B['validation']['altAfterPeak']='p_peak p_camp p_glacier p_ice p_road c_tower c_
 for i,j in itertools.pairwise(B['validation']['altAfterPeak']):assert any(e['b']==j and allowed(e,have) for e in out[i])
 for i in ['p_watch_saddle','x_waves','t_waves','r_kiln','k_waves']:assert i not in [v['room'] for v in path]
 B['zones']['caves']='Фанские пещеры'
-sav=D/'WORLD_4_REBUILD'
+B['topologies']=rd(P/'ideas.json')
+B['links']=rd(P/'links.json')
+for a,b,*info in B['links']:
+ assert R[a]['zone']!=R[b]['zone'] and any(e['b']==b and e['source']=='project' for e in out[a])
+for r in R.values():
+ r['hub']=r['id'] in ('l_crown','c_teahouse','k_entry','p_turn')
+ r['chapter']=next((s['chapter'] for s in path if s['room']==r['id']),None)
+ if r.get('trial') and r['id']!='p_watch_saddle':r['optional']=True
+ if r['status']=='new':
+  r['retry']=r.get('retry') or ('Показать опору с разбега. Срыв на страховку, возврат до 4 с, обход по полу исключить в прототипе' if r['skill']>=5 else 'Дать повтор от ближней опоры, без перезагрузки')
+  r['condition']=[e['id']for e in E if e['b']==r['id']]
+B['travel']={'stops':[r['id'] for r in R.values() if r['save']],'proposed':[r['id']for r in R.values() if r.get('plannedSave')],'rule':'save && visited. Меню от двух посещённых остановок. Отдых записывает room и saveId. К телепортам пешие доказательства не обращаются.'}
+sav=D/'WORLD_4_REBUILD' 
 sav.with_suffix('.json').write_text(dump(B))
 if (P/'atlas.html').exists():
  (D/'WORLD_4_REBUILD_ATLAS.html').write_text((P/'atlas.html').read_text().replace('/*ATLAS*/',dump(B).replace('<',r'\u003c')))

@@ -15,7 +15,6 @@ c_night_yard c_rating_scan * q:rafik_rating
 c_rating_scan c_rating_ramp * c_rating_report
 c_rating_ramp c_service_bridge * c_rating_wheel
 c_service_bridge c_lantern_stair * c_service_bridge_hatch
-c_service_bridge c_night_yard * c_rating_wheel
 v_foot v_road_canopies * v_road_brief
 v_foot v_river * v_road_done
 v_foot v_gorge * v_road_done
