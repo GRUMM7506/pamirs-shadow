@@ -63,3 +63,8 @@ it('keeps an explicit zero puzzle rating and rejects estimates outside the desig
   expect(toDef(toModel(r))).toMatchObject({platformRating:10,puzzleRating:0});
   expect(checkRoomShape({...r,platformRating:0,puzzleRating:6})).toHaveLength(2);
 });
+
+it('places the travel marker on the actual western stop, clear of the nested shop', () => {
+  const room = allRooms().find(r => r.id === 'k_sharif_arch')!;
+  expect(mapAnchor(room)).toEqual([0.5, 1.5]);
+});

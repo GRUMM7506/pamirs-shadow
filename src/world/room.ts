@@ -235,6 +235,12 @@ export function mapAnchor(r: RoomDef): [number, number] {
   const x = r.w / 2,
     y = r.h / 2;
   if (!r.footprint) return [x, y];
+  // The travel marker must point to the actual stop, never to a shop in a cutout.
+  const tea = r.ents?.find((e) => e.type === 'save');
+  if (tea) {
+    const i = Math.floor(tea.x / CELL_W), j = Math.floor(tea.y / CELL_H);
+    if (ownsCell(r, i, j)) return [i + 0.5, j + 0.5];
+  }
   let best = Infinity,
     point: [number, number] = [x, y];
   for (let j = 0; j < r.h; j++)

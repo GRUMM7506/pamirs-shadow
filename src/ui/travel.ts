@@ -3,7 +3,7 @@ import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
-import type { RoomDef } from '../world/room';
+import { mapAnchor, type RoomDef } from '../world/room';
 import { ZONES } from '../world/zones';
 import { navigate, UI } from './frame';
 import { okOrBack, type Modal } from './modal';
@@ -62,8 +62,8 @@ export class TravelView implements Modal {
     const to = this.stops[this.sel]!;
     const here = p.def;
     // дорога: пунктир от этой чайханы к выбранной, бежит
-    const cx = (d: RoomDef): number => m.ox + (d.x + d.w / 2) * m.cw;
-    const cy = (d: RoomDef): number => m.oy + (d.y + d.h / 2) * m.ch;
+    const cx = (d: RoomDef): number => m.ox + (d.x + mapAnchor(d)[0]) * m.cw;
+    const cy = (d: RoomDef): number => m.oy + (d.y + mapAnchor(d)[1]) * m.ch;
     if (to.id !== here.id) {
       ctx.save();
       ctx.strokeStyle = K.sel;
@@ -83,10 +83,10 @@ export class TravelView implements Modal {
     }
     // рамка вокруг выбранной чайханы
     const pulse = 0.5 + 0.5 * Math.sin(this.t * 0.15);
-    const bx = Math.round(m.ox + to.x * m.cw) - 2;
-    const by = Math.round(m.oy + to.y * m.ch) - 2;
-    const bw = Math.round(to.w * m.cw) + 4;
-    const bh = Math.round(to.h * m.ch) + 4;
+    const bx = Math.round(cx(to) - (to.footprint ? 1 : to.w) * m.cw / 2) - 2;
+    const by = Math.round(cy(to) - (to.footprint ? 1 : to.h) * m.ch / 2) - 2;
+    const bw = Math.round((to.footprint ? 1 : to.w) * m.cw) + 4;
+    const bh = Math.round((to.footprint ? 1 : to.h) * m.ch) + 4;
     ctx.globalAlpha = 0.5 + 0.5 * pulse;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(bx, by, bw, 1);

@@ -165,3 +165,36 @@ for (const [width, height] of [
     });
   });
 }
+
+test("Фаны · возвращение к самовару в западной части свода", async ({
+  page,
+}) => {
+  await page.goto("/?hd=1&room=k_sharif_arch&tx=4&ty=31");
+  await page.waitForFunction(() => !!(window as unknown as W).__dev?.play());
+  const visit = await page.evaluate(() => {
+    const { __dev: d, __loop: l } = window as unknown as W;
+    l.stop();
+    const p = d.play()!;
+    p.travel("c_roof");
+    d.drive([["", 50]]);
+    p.travel("k_sharif_arch");
+    d.drive([["", 50]]);
+    const z = p.player;
+    return [
+      p.def.id,
+      p.save.room,
+      z.cx,
+      z.bottom,
+      z.onGround,
+      p.map.solidRect(z.x, z.y, z.body.w, z.body.h),
+    ];
+  });
+  expect(visit).toEqual([
+    "k_sharif_arch",
+    "k_sharif_arch",
+    72,
+    512,
+    true,
+    false,
+  ]);
+});
