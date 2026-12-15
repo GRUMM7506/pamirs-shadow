@@ -11,7 +11,7 @@ import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import { hexRgb, makeCanvas, mix } from './canvas';
 import { Pix } from './pixels';
 import { paintScenery, type ScenePlan } from './scenery';
-import { accentColors, accentFn, lattice, materialTone } from './wallart';
+import { accentColors, accentFn, backMaterialTone, lattice, materialTone } from './wallart';
 import { fannBackAlpha } from './fann-visual';
 
 /** Светящаяся деталь комнаты (окно, кристалл, неоновая кромка): идёт в слой света. */
@@ -386,7 +386,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
     }
   });
   const tone = materialTone(z, W, H, mseed);
-  const backTone = materialTone(z, W, H, mseed + 50);
+  const backTone = backMaterialTone(z, W, H, mseed + 50, seed);
   /** Глубина каймы задней породы вокруг твёрдого (px); 0 — зона без каймы. */
   const fringe = zid === 'caves' ? 46 : zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 20 : zid === 'pamir' ? 22 : 0;
   // низ ближайшего твёрдого над клеткой (px). Кайма тает с высотой открытого воздуха над пикселем: у свода она

@@ -279,6 +279,56 @@ export function materialTone(z: ZoneDef, w: number, h: number, seed: number): To
 
 
 /**
+ * Back-wall weathering. The original material still supplies its individual joints,
+ * strata and cells; broad deposits and subtle mineral/erosion bands break repetition.
+ * It is evaluated during the existing bake only, without changing collision or the
+ * front wall palette. Room seed varies the deposits while keeping the layout stable.
+ */
+export function backMaterialTone(z: ZoneDef, w: number, h: number, seed: number, roomSeed: number): ToneFn {
+  const base = materialTone(z,w,h,seed);
+  const salt = seed + roomSeed * 37;
+  const large = lattice(salt+101,w,h,67,53);
+  const middle = lattice(salt+109,w,h,19,13);
+  const scale = z.id === 'city' ? [8,57] : z.id === 'lake' ? [48,9] :
+    z.id === 'pamir' ? [39,17] : z.id === 'varzob' ? [47,10] :
+    z.id === 'caves' ? [24,32] : z.id === 'tugai' || z.id === 'asht' ? [37,12] : [29,22];
+  const sx=scale[0]!, sy=scale[1]!;
+  const weather = lattice(salt+127,w,h,sx,sy);
+  return (x,y) => {
+    const original=base(x,y);
+    const a=large(x/67,y/53);
+    // Retain mortar/crystal seams rather than painting light across the joints.
+    if(original<.55)return Math.max(0,original+(a-.5)*.16);
+    const b=middle(x/19,y/13);
+    const c=weather(x/sx,y/sy);
+    let detail=(a-.5)*1.16+(b-.5)*.66;
+    switch(z.id) {
+      case 'city': // broad worn plaster patches and vertical damp streaks
+        detail += c<.22 ? -.42 : c>.79 ? .32 : 0;
+        break;
+      case 'lake': // sediment and mineral deposits along the former waterline
+        detail += c>.66 ? .38 : c<.27 ? -.32 : 0;
+        break;
+      case 'pamir':
+      case 'caves': // light mineral veins bounded by a dark edge
+        detail += Math.abs(c-.55)<.032 ? .58 : Math.abs(c-.55)<.067 ? -.28 : 0;
+        break;
+      case 'varzob':
+      case 'asht':
+      case 'tugai': // erosion bands and pockets of finer sediment
+        detail += Math.abs(c-.54)<.052 ? -.44 : c>.79 ? .26 : 0;
+        break;
+      case 'under': // ash deposits without colourful or glowing cues
+        detail += c<.33 ? -.32 : 0;
+        break;
+      default: // adobe / sandstone: patches of worn surface and deposits
+        detail += c>.76 ? .42 : c<.25 ? -.35 : 0;
+    }
+    return Math.max(0,Math.min(4,original+detail));
+  };
+}
+
+/**
  * Значение по целому индексу, посчитанное один раз: столбцы комнаты, пласты, слои. Вне диапазона
  * (и для дробного индекса) — просто считаем. Результат тот же, что без кэша, бит в бит.
  */

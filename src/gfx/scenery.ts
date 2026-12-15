@@ -33,6 +33,27 @@ const R = (c: C2, x: number, y: number, w: number, h: number, col: string): void
   c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 };
 
+/** Integer scanline polygons: preserve the sharp pixel silhouette on all zoom levels. */
+function facet(c: C2, col: string, points: readonly (readonly [number, number])[]): void {
+  c.fillStyle = col;
+  const top = Math.floor(Math.min(...points.map(p => p[1])));
+  const bottom = Math.ceil(Math.max(...points.map(p => p[1])));
+  for (let y = top; y < bottom; y++) {
+    const yy = y + .5;
+    const xs: number[] = [];
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i]!, b = points[(i + 1) % points.length]!;
+      if ((a[1] <= yy && b[1] > yy) || (b[1] <= yy && a[1] > yy))
+        xs.push(a[0] + (b[0] - a[0]) * (yy - a[1]) / (b[1] - a[1]));
+    }
+    xs.sort((a,b) => a-b);
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      const l = Math.ceil(xs[i]! - .5), r = Math.ceil(xs[i+1]! - .5);
+      if (r > l) c.fillRect(l, y, r-l, 1);
+    }
+  }
+}
+
 /** Строка шириной от x0 до x1 с тенью справа и бликом слева. */
 function row(c: C2, y: number, x0: number, x1: number, base: string, light: string, dark: string, r: Rnd, i: number): void {
   const w = x1 - x0;
@@ -41,6 +62,15 @@ function row(c: C2, y: number, x0: number, x1: number, base: string, light: stri
   const d = Math.max(1, Math.round(w * (0.28 + r(i) * 0.12)));
   R(c, x1 - d, y, d, 1, dark);
   if (w > 3) R(c, x0 + (r(i + 50) > 0.5 ? 1 : 0), y, Math.max(1, Math.round(w * 0.22)), 1, light);
+  // Broad irregular facets instead of a perfectly straight three-colour band.
+  const l = Math.ceil(x0 + w * .25), e = Math.floor(x1 - d - 1);
+  if (e - l >= 3) {
+    const f = r(Math.floor(i / 3) + 490);
+    const a = l + Math.floor(f * (e - l - 1));
+    const n = Math.max(1, Math.min(e - a, Math.floor(w * .18)));
+    R(c, a, y, n, 1, mix(base, f > .52 ? light : dark, .42));
+    if (w > 12 && r(i + 173) > .76) R(c, l, y, 1, 1, mix(base, light, .65));
+  }
 }
 
 // ───────────── деревья ─────────────
@@ -51,11 +81,12 @@ function clump(c: C2, cx: number, cy: number, rad: number, leaf: [string, string
   cx = Math.round(cx);
   cy = Math.round(cy);
   // пиксели одного цвета подряд — одним прямоугольником: по точке на fillRect крона дерева стоила миллисекунды
+  const shades = [leaf[0], leaf[1], leaf[2], mix(leaf[0],leaf[1],.52), mix(leaf[1],leaf[2],.45)];
   let run = -1;
   let runX = 0;
   const flush = (y: number, x: number): void => {
     if (run < 0) return;
-    c.fillStyle = leaf[run]!;
+    c.fillStyle = shades[run]!;
     c.fillRect(cx + runX, cy + y, x - runX, 1);
     run = -1;
   };
@@ -63,9 +94,13 @@ function clump(c: C2, cx: number, cy: number, rad: number, leaf: [string, string
     for (let x = -rad - 1; x <= rad + 1; x++) {
       const n0 = r(i * 13 + x * 7 + y * 3);
       let col = -1;
-      if (x * x + y * y * 1.25 <= r2 + (n0 - 0.5) * rad * 2.2) {
-        const n = (-0.55 * x - 0.83 * y) / rad + (n0 - 0.5) * 0.55;
-        col = n > 0.4 ? 0 : n < -0.3 ? 2 : 1;
+      const cluster = r(i * 97 + Math.floor(x / 3) * 23 + Math.floor(y / 3) * 41 + 705);
+      const edge = x * x + y * y * 1.25;
+      if (edge <= r2 + ((cluster - .5) * 2.6 + (n0 - .5) * .9) * rad) {
+        // Small overlapping leaf masses, with coherent shade pockets and occasional leaf glints.
+        const n = (-.55*x-.83*y)/Math.max(1,rad) + (cluster-.5)*.68 + (n0-.5)*.2;
+        col = n > .46 ? 0 : n > .18 ? 3 : n < -.45 ? 2 : n < -.12 ? 4 : 1;
+        if (n0 > .94 && cluster > .55 && n > -.1) col=0;
       }
       if (col !== run) {
         flush(y, x);
@@ -86,6 +121,8 @@ function poplar(h: number, leaf: [string, string, string]): Stamp {
       const th = Math.round(h * 0.3);
       R(c, -1, -th, 3, th, '#2a2028');
       R(c, 1, -th, 1, th, '#1a141c');
+      for (let y=-th+2;y<-2;y+=4) R(c,-1,y,1,2,'#49383a');
+      R(c,-3,-1,7,1,'#2a2028');
       // комья листвы снизу вверх: верхний ложится тенью на нижний
       const n = Math.round(h / 4.5);
       for (let k = 0; k < n; k++) {
@@ -112,6 +149,8 @@ function chinar(h: number, w: number, leaf: [string, string, string]): Stamp {
         R(c, x, -k - 1, tw, 1, '#3a2a2a');
         R(c, x + Math.ceil(tw * 0.55), -k - 1, Math.floor(tw * 0.45), 1, '#201618');
         if (k % 6 === 3) R(c, x + 1, -k - 1, 1, 2, '#201618');
+        if (k % 5 < 3) R(c, x, -k - 1, 1, 1, '#665047');
+        if (k > 3 && r(k+212) > .72) R(c,x+1,-k-1,1,1,'#786257');
       }
       R(c, -5, -2, 10, 2, '#3a2a2a');
       for (let k = 0; k < h * 0.22; k++) {
@@ -151,11 +190,18 @@ function pine(h: number, leaf: [string, string, string], snow: string | null): S
         const top = -h + i * ((h - 8 - th) / (tiers - 1));
         const half = (5 + i * 3) * k0;
         for (let k = 0; k < th; k++) {
-          const w = 0.6 + (half * (k + 1)) / th + (r(i * 20 + k) - 0.5) * 1.4;
+          const w = .6 + (half * (k + 1)) / th + (r(i*20+k)-.5)*1.4;
           const y = top + k;
-          row(c, y, -w, w, leaf[1], leaf[0], leaf[2], r, i * 20 + k);
-          // снег лежит на верхней кромке ярусов
-          if (snow && k < 3) R(c, -w * (0.75 - k * 0.12), y, w * (1.1 - k * 0.2), 1, snow);
+          const bend = (r(i+410)-.5)*Math.min(2,half*.23);
+          const notch = k > th*.42 && k % 4 === 2 ? Math.min(1.6,w*.18) : 0;
+          row(c,y,-w+notch+bend,w-notch*.5+bend,leaf[1],leaf[0],leaf[2],r,i*20+k);
+          if (w>5 && k%4===1) R(c,bend-w*.43,y,Math.max(1,Math.floor(w*.44)),1,mix(leaf[1],leaf[0],.55));
+          // Snow follows several branch shoulders instead of a uniform cap.
+          if (snow && (k<3 || (k===Math.floor(th*.57) && w>4))) {
+            const edge = Math.max(1,w*.6);
+            R(c,bend-edge*.75,y,Math.max(1,edge*.95),1,mix(snow,leaf[0],k<2?.08:.32));
+            if(k>1 && w>5)R(c,bend+w*.12,y,Math.max(1,w*.27),1,mix(snow,leaf[0],.3));
+          }
         }
         // зубчатый низ яруса
         for (let x = -half; x < half; x += 3) R(c, x + (r(i * 9 + x) > 0.5 ? 1 : 0), top + th, 2, 1 + (r(i * 5 + x) > 0.6 ? 1 : 0), leaf[2]);
@@ -190,7 +236,15 @@ function willow(leaf: [string, string, string], H = 66, W = 28): Stamp {
         const len = H * 0.2 + r(x + 40) * H * 0.42 - Math.abs(x) * 0.25;
         const y0 = -H + rows * 0.8 + Math.abs(x) * 0.12;
         const col = r(x + 90) > 0.5 ? leaf[1] : leaf[2];
-        for (let k = 0; k < len; k++) if (r(x * 7 + k) > 0.18) R(c, x + (k > len * 0.6 && r(x) > 0.5 ? 1 : 0), y0 + k, 1, 1, k < 3 ? leaf[0] : col);
+        for (let k=0;k<len;k++) {
+          const sway = Math.round(Math.sin(k*.15+x*.21)*1.4);
+          const u=x+sway;
+          R(c,u,y0+k,1,1,k<3?leaf[0]:col);
+          if(k%4===2 && k>2 && r(x*13+k)>.3) {
+            const side=r(x+k+190)>.5?1:-1;
+            R(c,u+side,y0+k,1,2,k<len*.55?leaf[0]:leaf[1]);
+          }
+        }
       }
     },
   };
@@ -228,13 +282,22 @@ function boulder(top: string | null, stone: [string, string, string]): Stamp {
     h: 14,
     hw: 14,
     draw(c, r) {
-      for (let k = 0; k < 13; k++) {
-        const t = (k + 1) / 13;
-        const w = 13 * Math.sqrt(1 - Math.pow(1 - t, 2)) + (r(k) - 0.5) * 1.5;
-        row(c, -13 + k, -w, w * 0.9, stone[1], k < 4 ? (top ?? stone[0]) : stone[0], stone[2], r, k);
+      const [light,mid,dark] = stone;
+      const peak = -13 + Math.floor(r(1)*3);
+      const split = -3 + Math.floor(r(2)*6);
+      const shoulder = -7 + Math.floor(r(3)*3);
+      facet(c,dark,[[-14,0],[-13,-5],[-10,shoulder],[-5,peak+1],[split,peak],[8,peak+3],[12,-5],[14,0]]);
+      facet(c,mid,[[-13,-1],[-12,-5],[-9,shoulder],[-5,peak+2],[split,peak+1],[5,-8],[4,-1]]);
+      facet(c,light,[[-11,-5],[-8,shoulder],[-5,peak+2],[split,peak+1],[5,-8],[-3,-6]]);
+      facet(c,mix(mid,dark,.44),[[split,peak+1],[8,peak+4],[11,-5],[13,-1],[4,-1],[5,-8]]);
+      facet(c,mix(mid,light,.35),[[-12,-4],[-7,-6],[-3,-5],[0,-2],[-6,-1],[-12,-1]]);
+      facet(c,dark,[[-4,-7],[0,-8],[4,-5],[5,-4],[0,-6],[-2,-6]]);
+      if(top) {
+        facet(c,top,[[-10,shoulder],[-5,peak+1],[split,peak],[7,peak+3],[4,-8],[0,-9],[-4,-7],[-7,-8]]);
+        facet(c,mix(top,mid,.35),[[-10,shoulder],[-6,-8],[-3,-7],[0,-9],[2,-7],[-5,-6]]);
       }
-      R(c, -3, -6, 4, 1, stone[2]);
-      R(c, 1, -5, 1, 3, stone[2]);
+      R(c,-12,-1,5,1,dark);
+      R(c,8,-1,5,1,dark);
     },
   };
 }
@@ -268,7 +331,11 @@ function column(h: number, broken: boolean, stone: [string, string, string], w =
           if (broken && y < top + 7 && r(x + 20) * 8 > y - top + (x + w) * 0.4) continue;
           R(c, x, y, 1, 1, x === -w ? stone[0] : x >= w - 2 ? stone[2] : (x & 1) === 0 ? stone[1] : stone[0]);
         }
-        if (r(y + 300) > 0.93) R(c, -w + Math.floor(r(y) * (w * 2 - 2)), y, 2, 1, stone[2]);
+        if (y >= top + 8 && r(y+300)>.9) {
+          const x=-w+Math.floor(r(y)*(w*2-2));
+          R(c,x,y,2,1,stone[2]);
+          R(c,x+1,y+1,1,1,mix(stone[1],stone[2],.65));
+        }
       }
       // барабаны колонны
       for (let y = -5 - 14; y > top + 4; y -= 14) R(c, -w, y, w * 2, 1, stone[2]);
@@ -304,6 +371,11 @@ function arch(stone: [string, string, string]): Stamp {
       }
       R(c, -2, -83, 4, 6, stone[0]);
       R(c, 1, -83, 1, 6, stone[2]);
+      for(let j=1;j<7;j++) {
+        const ang=Math.PI*j/10;
+        const x=-Math.cos(ang)*25, y=-52-Math.sin(ang)*25;
+        R(c,x,y,1,2,mix(stone[0],stone[1],.35));
+      }
     },
   };
 }
@@ -323,6 +395,11 @@ function statue(stone: [string, string, string], lamp: string): Stamp {
       }
       R(c, -2, -35, 4, 5, stone[1]);
       R(c, -2, -35, 1, 5, stone[0]);
+      R(c, -1, -33, 2, 1, stone[2]);
+      for(let y=-27;y<-10;y+=4) {
+        R(c,-2,y,1,3,mix(stone[0],stone[1],.35));
+        R(c,2,y+1,1,2,stone[2]);
+      }
       R(c, -3, -37, 6, 2, stone[2]); // чалма
       // поднятая рука с чароғом
       R(c, 3, -29, 2, 1, stone[1]);
@@ -346,7 +423,12 @@ function cairn(stone: [string, string, string], snow: string | null): Stamp {
         const w = 9 - i * 1.7 + r(i) * 1.5;
         const hh = 5 - (i > 2 ? 1 : 0);
         const ox = (r(i + 10) - 0.5) * 3;
-        for (let k = 0; k < hh; k++) row(c, y - hh + k, ox - w + (k === 0 || k === hh - 1 ? 1 : 0), ox + w - (k === 0 || k === hh - 1 ? 1 : 0), stone[1], stone[0], stone[2], r, i * 8 + k);
+        for (let k=0;k<hh;k++) {
+          const l=Math.max(-10,ox-w+(k===0?2:k===hh-1?1:0));
+          const rr=Math.min(10,ox+w-(k===0?1:k===hh-1?2:0));
+          row(c,y-hh+k,l,rr,k===hh-1?mix(stone[1],stone[2],.55):stone[1],stone[0],stone[2],r,i*8+k);
+          if(k===1 && w>3)R(c,Math.max(-9,Math.round(ox-w*.45)),y-hh+k,2,1,mix(stone[0],stone[1],.3));
+        }
         y -= hh;
         if (snow && i === 4) R(c, ox - w + 1, y, w * 2 - 2, 1, snow);
       }
@@ -388,6 +470,12 @@ function tank(): Stamp {
       R(c, -12, -24, 24, 1, '#1c1630');
       R(c, -12, -18, 24, 1, '#1c1630');
       for (let k = 0; k < 5; k++) R(c, -12 + k * 2.4, -34 + k, 24 - k * 4.8, 1, k === 0 ? '#54447a' : '#2e2448');
+      for(const yy of [-25,-19]) for(let x=-10;x<10;x+=5) {
+        R(c,x,yy,1,1,'#77658f');
+        R(c,x,yy+1,1,1,'#251d39');
+      }
+      for(let k=0;k<7;k++) R(c,-8,-28+k,1,1,k<4?'#796a99':'#5a4975');
+      R(c,-7,-32,14,1,'#514369');
       // лесенка
       R(c, 9, -29, 1, 29, '#54447a');
       for (let y = -27; y < 0; y += 4) R(c, 9, y, 3, 1, '#54447a');
@@ -407,9 +495,18 @@ function billboard(neon: string): Stamp {
       }
       R(c, -20, -40, 40, 19, '#120c22');
       R(c, -19, -39, 38, 17, '#1e1638');
-      // полустёртая афиша: цветные плашки
-      const cols = [neon, '#ffb060', '#c8a0ff', '#f4ecd8'];
-      for (let i = 0; i < 6; i++) R(c, -16 + i * 6, -36 + Math.floor(r(i) * 3) * 4, 4, 3, mix(cols[i % 4]!, '#1e1638', 0.45));
+      // Framed local poster: stylized ridge / street skyline and a small pictogram.
+      const ink=mix(neon,'#1e1638',.52), paper='#34264a';
+      R(c,-17,-37,17,12,paper);
+      facet(c,ink,[[-16,-27],[-12,-33],[-9,-30],[-5,-35],[-1,-27]]);
+      facet(c,mix(neon,'#1e1638',.73),[[-16,-26],[-12,-31],[-8,-28],[-5,-33],[-1,-26]]);
+      R(c,-3,-36,2,2,'#b79690');
+      for(let i=0;i<3;i++){
+        R(c,3,-35+i*4,8+Math.floor(r(i)*7),1,i===0?ink:'#665275');
+        if(i===0)R(c,3,-34,5,1,ink);
+      }
+      R(c,2,-25,14,1,'#493456');
+      R(c,-18,-38,36,1,'#534061');
       glow(0, -30, 46, neon, 0.32, 0.25);
     },
     lit(c) {
@@ -433,6 +530,9 @@ function rack(): Stamp {
       R(c, 11, -24, 2, 24, '#3a2a22');
       R(c, -15, -24, 30, 1, '#5a4030');
       R(c, -15, -23, 30, 1, '#2a1c16');
+      R(c,-13,-20,2,1,'#7a6046');
+      R(c,11,-20,2,1,'#7a6046');
+      for(let y=-17;y<-2;y+=4){R(c,-13,y,1,2,'#6a4c38');R(c,11,y,1,2,'#6a4c38');}
       for (let x = -10; x <= 8; x += 4) {
         const len = 5 + Math.floor(r(x + 20) * 4);
         R(c, x, -22, 1, 2, '#2a1c16');
@@ -449,11 +549,18 @@ function boat(): Stamp {
     h: 10,
     hw: 18,
     draw(c, r) {
-      for (let k = 0; k < 9; k++) {
-        const w = 17 * Math.sqrt(1 - Math.pow(1 - (k + 1) / 9, 2));
-        row(c, -9 + k, -w, w, k % 3 === 2 ? '#2a1e1a' : '#4a3428', '#6a4c38', '#2a1e1a', r, k);
+      // Open wooden hull, bowed gunwale, internal ribs and two thwarts.
+      const tip=Math.floor(r(1)*2);
+      facet(c,'#241b19',[[-18,-9],[-12,-8],[11,-8],[17,-10+tip],[15,-4],[9,-1],[-9,-1],[-15,-4]]);
+      facet(c,'#6b4d37',[[-16,-8],[-11,-7],[11,-7],[16,-9+tip],[14,-4],[8,-2],[-8,-2],[-14,-4]]);
+      facet(c,'#352821',[[-16,-8],[-11,-7],[11,-7],[15,-8+tip],[11,-4],[-10,-4]]);
+      facet(c,'#a17b53',[[-17,-9],[-12,-8],[11,-8],[17,-10+tip],[16,-9+tip],[11,-7],[-12,-7]]);
+      for(const x of [-8,3]) {
+        R(c,x,-7,3,2,'#95724c');
+        R(c,x,-6,3,1,'#65452f');
       }
-      R(c, -15, -10, 30, 1, '#6a4c38');
+      R(c,-12,-3,23,1,'#493022');
+      for(const x of [-9,-3,4,10])R(c,x,-3,1,1,'#a37a51');
     },
   };
 }
@@ -546,9 +653,13 @@ function bigMushroom(cap: [string, string, string], glowCol: string, k0 = 1): St
         row(c, -sh - ch - 1 + k, -w, w, cap[1], cap[0], cap[2], r, k);
       }
       for (let x = -Math.round(cw) + 2; x <= cw - 2; x += 2) R(c, x, -sh - 1, 1, 1 + Math.floor(r(x + 20) * 3), cap[2]);
-      R(c, -cw * 0.4, -sh - ch + 2, 2, 2, '#ffffff');
-      R(c, cw * 0.25, -sh - ch + 4, 2, 1, '#ffffff');
-      R(c, -cw * 0.1, -sh - ch + 5, 1, 1, '#ffffff');
+      for(let i=0;i<5;i++){
+        const k=2+Math.floor(r(i+121)*Math.max(1,ch-4));
+        const width=cw*Math.sqrt(1-Math.pow(1-(k+1)/ch,2));
+        const x=Math.round((r(i+193)-.5)*width*1.35);
+        R(c,x,-sh-ch-1+k,1+(i%2),1,mix(cap[0],'#ffffff',.48));
+      }
+      for(let x=-Math.floor(cw*.7);x<cw*.7;x+=3) R(c,x,-sh-2,1,1,mix(cap[0],cap[2],.45));
       glow(0, -sh, 44 * k0, glowCol, 0.45, 0.1);
     },
   };
@@ -603,6 +714,16 @@ function yurt(): Stamp {
       R(c, -4, -30, 8, 2, '#5a4030');
       // стяжки
       for (const x of [-12, 0, 12]) for (let k = 0; k < 13; k++) R(c, x * (0.3 + (0.7 * k) / 13), -28 + k, 1, 1, '#7a7468');
+      // Felt seams, woven belt and the wooden doorway surround.
+      for(let x=-20;x<20;x+=5) {
+        R(c,x,-9,1,7,'#969082');
+        R(c,x+1,-8,1,4,'#c8c0b2');
+      }
+      R(c,-22,-5,44,1,'#8a8072');
+      for(let x=-20;x<20;x+=4)R(c,x,-4,2,1,'#aa6855');
+      R(c,-5,-13,10,1,'#8a5441');
+      R(c,-5,-12,1,12,'#79503c');
+      R(c,4,-12,1,12,'#79503c');
       // вход
       R(c, -4, -12, 8, 12, '#2a1810');
       glow(0, -6, 36, '#ffb060', 0.45, 0.2);
@@ -630,7 +751,9 @@ function banner(cloth: [string, string], emblem: string): Stamp {
       for (let k = 0; k < 26; k++) {
         const w = 7 - (k > 21 && r(k) > 0.4 ? Math.floor(r(k + 9) * 4) : 0);
         R(c, 1, -49 + k, w, 1, cloth[0]);
-        R(c, 1 + Math.max(0, w - 2), -49 + k, Math.min(2, w), 1, cloth[1]);
+        R(c, 1 + Math.max(0,w-2),-49+k,Math.min(2,w),1,cloth[1]);
+        if(w>4 && k%6!==0) R(c,2,-49+k,1,1,mix(cloth[0],emblem,.24));
+        if(w>5 && k%7<3)R(c,4,-49+k,1,1,mix(cloth[0],cloth[1],.38));
       }
       // знак: ромб
       R(c, 4, -42, 1, 5, emblem);
@@ -702,6 +825,12 @@ function fence(): Stamp {
       }
       R(c, -18, -9, 36, 1, '#4a3428');
       R(c, -18, -5, 36, 1, '#3a2a22');
+      R(c,-18,-8,36,1,'#39291f');
+      R(c,-18,-4,36,1,'#2e211b');
+      for(const x of [-17,-6,5,16]) {
+        R(c,x,-9,1,1,'#a47b50');
+        R(c,x,-5,1,1,'#8f6b49');
+      }
     },
   };
 }
@@ -717,7 +846,13 @@ function haystack(): Stamp {
         row(c, -22 + k, -w, w, '#d8b860', '#f4dc90', '#9a7a38', r, k);
       }
       R(c, 0, -26, 1, 5, '#5a4030');
-      for (let k = 0; k < 9; k++) R(c, Math.round((r(k) - 0.5) * 22), -3 - Math.round(r(k + 9) * 14), 1, 2, '#b89848');
+      for (let k=0;k<22;k++) {
+        const y=-3-Math.round(r(k+9)*13);
+        const half=3+11*Math.sin(Math.PI*.5*Math.min(1,(y+23)/15));
+        const x=Math.round((r(k)-.5)*Math.max(2,half*1.5));
+        R(c,x,y,1,2,k%3===0?'#eed288':'#aa843c');
+        if(k%4===0)R(c,x+1,y-1,1,1,'#f4dc90');
+      }
     },
   };
 }
@@ -874,7 +1009,10 @@ function stoneHut(stone: [string, string, string], roof: string): Stamp {
         for (let x = -18; x < 18; x += 1) {
           const bx = Math.floor((x + 18 + (course & 1) * 3) / 6);
           const seam = (y + 20) % 4 === 0 || (x + 18 + (course & 1) * 3) % 6 === 0;
-          R(c, x, y, 1, 1, seam ? stone[2] : r(bx * 7 + course * 13) > 0.5 ? stone[1] : x < -12 ? stone[0] : stone[1]);
+          const block=r(bx*7+course*13);
+          const color=block>.64?mix(stone[1],stone[0],.30):block<.24?mix(stone[1],stone[2],.26):stone[1];
+          const relief=(y+20)%4===1?mix(color,stone[0],.28):color;
+          R(c,x,y,1,1,seam?stone[2]:x < -14?mix(relief,stone[0],.35):relief);
         }
       }
       R(c, 14, -20, 4, 20, stone[2]);
@@ -884,6 +1022,13 @@ function stoneHut(stone: [string, string, string], roof: string): Stamp {
       for (let x = -20; x < 21; x += 5) R(c, x, -20, 2, 1, '#3a2818');
       R(c, -19, -26, 38, 3, roof);
       R(c, -17, -27, 30, 1, roof);
+      for(let x=-17;x<17;x+=3) {
+        const d=Math.floor(r(x+713)*2);
+        R(c,x,-26+d,2,1,mix(roof,stone[2],.25));
+      }
+      R(c,-14,-13,10,1,mix(stone[0],stone[1],.45));
+      R(c,3,-15,8,1,mix(stone[0],stone[1],.4));
+      R(c,3,-9,8,1,stone[2]);
       // дверь и окно
       R(c, -12, -12, 7, 12, '#2a1c14');
       R(c, -12, -13, 7, 1, '#5a4030');
@@ -990,7 +1135,10 @@ function wallRuin(stone: [string, string, string]): Stamp {
           if (y < top || y < cut - 50) continue;
           const course = Math.floor((y + 44) / 6);
           const seam = (y + 44) % 6 === 5 || (x + 20 + (course & 1) * 5) % 10 === 9;
-          R(c, x, y, 1, 1, seam ? stone[2] : x < -17 ? stone[0] : x > 16 ? stone[2] : stone[1]);
+          const bx=Math.floor((x+20+(course&1)*5)/10);
+          const k=r(course*41+bx*13+210);
+          const face=k<.3?mix(stone[1],stone[2],.32):k>.7?mix(stone[1],stone[0],.24):stone[1];
+          R(c,x,y,1,1,seam?stone[2]:x < -17?stone[0]:x>16?stone[2]:(y+44)%6===0?mix(face,stone[0],.28):face);
         }
       }
       // ниша со стрельчатым верхом
@@ -1074,6 +1222,12 @@ function tandoor(): Stamp {
         row(c, -14 + k, -w, w, '#b87a4a', '#d89a68', '#7a4a2a', r, k);
       }
       R(c, -8, -2, 16, 2, '#6a3a1e');
+      for(const y of [-8,-5]) {
+        R(c,-6,y,12,1,'#97613e');
+        R(c,-5,y+1,5,1,'#ca8958');
+      }
+      R(c,3,-10,1,3,'#825333');
+      R(c,4,-7,1,2,'#825333');
       R(c, -4, -15, 8, 2, '#5a3018');
       glow(0, -15, 30, '#ff8a3a', 0.5, 0.4);
     },
@@ -1094,7 +1248,11 @@ function topchan(rug: string): Stamp {
       R(c, -19, -9, 38, 2, '#8a5a32');
       R(c, -19, -9, 38, 1, '#c08a52');
       R(c, -18, -11, 36, 2, rug);
-      for (let x = -17; x < 17; x += 4) R(c, x, -11, 2, 1, '#ffd27a');
+      for(let x=-17;x<17;x+=4) {
+        R(c,x,-11,2,1,'#ffd27a');
+        R(c,x+1,-10,1,1,mix(rug,'#ffd27a',.55));
+        R(c,x,-8,1,1,'#b78048');
+      }
       R(c, -17, -15, 7, 4, '#e85a2a');
       R(c, -16, -15, 5, 1, '#ffb05a');
       R(c, 9, -14, 8, 3, '#3a8a6a');
@@ -1138,7 +1296,15 @@ function reedClump(h: number, leaf: [string, string, string]): Stamp {
         const lean = (r(i + 40) - 0.5) * 6;
         for (let k = 0; k < len; k++) {
           const t = k / len;
-          R(c, x0 + lean * t * t, -k, 1, 1, t > 0.7 ? leaf[0] : r(i) > 0.5 ? leaf[1] : leaf[2]);
+          const x=x0+lean*t*t;
+          R(c,x,-k,1,1,t>.7?leaf[0]:r(i)>.5?leaf[1]:leaf[2]);
+          if(k>3 && k<len-5 && k%9===4 && r(i*23+k)>.48) {
+            const side=r(i+k+230)>.5?1:-1;
+            for(let j=1;j<=3;j++) {
+              const u=Math.round(x)+side*j;
+              if(u>=-10&&u<10)R(c,u,-k-j,1,1,j===3?leaf[0]:leaf[1]);
+            }
+          }
         }
         if (r(i + 60) > 0.6) {
           R(c, x0 + lean - 0.5, -len + 1, 2, 5, '#6a3a1e');
@@ -1200,6 +1366,15 @@ function tower(): Stamp {
         R(c, x, -62, 3, 1, '#8a4632');
       }
       R(c, -11, -55, 22, 2, '#48201e');
+      R(c,-10,-52,20,1,'#95614a');
+      for(let y=-48;y<-5;y+=10) {
+        const x=-7+Math.floor(r(y+910)*12);
+        R(c,x,y,3,1,'#824636');
+        R(c,x+1,y+1,1,1,'#3d1b1a');
+      }
+      R(c,-2,-41,5,1,'#a35c42');
+      R(c,-2,-40,1,11,'#48201e');
+      R(c,2,-40,1,11,'#48201e');
       R(c, -1, -40, 3, 10, '#0a0204');
       glow(0.5, -35, 30, '#ff8a3a', 0.4, 0.3);
     },
@@ -1231,7 +1406,10 @@ function laundry(): Stamp {
         const col = mix(cols[Math.floor(r(i + 10) * cols.length)]!, '#1e1638', 0.35);
         const hh = 5 + Math.floor(r(i + 20) * 6);
         R(c, x, y, w, hh, col);
-        R(c, x, y, w, 1, mix(col, '#ffffff', 0.3));
+        R(c,x,y,w,1,mix(col,'#ffffff',.3));
+        R(c,x+w-1,y+1,1,hh-1,mix(col,'#1e1638',.4));
+        R(c,x+1,y+2,1,Math.max(1,hh-3),mix(col,'#ffffff',.15));
+        R(c,x,y+hh-1,w,1,mix(col,'#1e1638',.26));
         if (r(i + 30) > 0.5) R(c, x + 1, y + hh, w - 2, 2, col);
         x += w + 2;
       }
@@ -1249,6 +1427,11 @@ function saltPile(): Stamp {
         const t = (k + 1) / 12;
         const w = 12 * Math.pow(t, 0.7) + (r(k) - 0.5) * 1.6;
         row(c, -12 + k, -w, w, '#e8dcd4', '#ffffff', '#b8a0a0', r, k);
+      }
+      for(let k=0;k<5;k++){
+        const x=-8+k*4, yy=-3-Math.floor(r(k+155)*5);
+        facet(c,'#b8a0a0',[[x-2,yy+1],[x,yy-1],[x+3,yy],[x+1,yy+2]]);
+        R(c,x,yy-1,2,1,'#fff4f0');
       }
       for (let i = 0; i < 4; i++) {
         const x = -7 + i * 5;
@@ -1334,6 +1517,12 @@ function zoneScenery(zid: ZoneId): ZoneScenery {
       const leaf: [string, string, string] = ['#b8c86a', '#7a8a3c', '#445022'];
       const stone: [string, string, string] = ['#c8a888', '#8a6a52', '#4a362c'];
       z = { haze: '#8a5a4a', hazeA: 0.22, out: [chinar(58, 22, bloom), fence(), haystack(), tandoor(), chinar(46, 18, bloom2), yurt(), saltPile(), poplar(84, leaf), topchan('#c8283a'), fence(), chinar(64, 24, bloom), rack(), boulder('#d8d890', stone), haystack()], inn: [boulder(null, stone), fence()], wet: [boulder('#fff4f0', stone)], hang: [vines(30, ['#f8c8d8', '#c88aa0', '#7a4a5a']), vines(20, ['#d8e08a', '#8a9a48', '#4a5a26'])], every: 4 };
+      break;
+    }
+    case 'under': {
+      const stone: [string,string,string] = ['#555660','#2a2b33','#101116'];
+      const things = [boulder(null,stone),column(38,true,stone,4),wallRuin(stone),deadTree(46,['#32323a','#15151b']),cairn(stone,null)];
+      z = { haze:'#111017', hazeA:.34, out:things, inn:things, wet:[], hang:[caveRock(30,stone,true),caveRock(44,stone,true)], every:5 };
       break;
     }
     default: {
