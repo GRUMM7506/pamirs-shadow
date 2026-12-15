@@ -9,61 +9,94 @@ import { drawPanel, menuItem } from "../../ui/kit";
 import { DialogModal, registerSpeaker } from "../../ui/dialog";
 import { okOrBack, type Modal } from "../../ui/modal";
 import { sound } from "../../audio/sound";
+import { makeCanvas } from "../../gfx/canvas";
 type C = CanvasRenderingContext2D;
 const lang = (p: Play) =>
   p.game.settings.lang === "tg" ? 1 : p.game.settings.lang === "en" ? 2 : 0;
 type Block = keyof typeof data.blocks;
 const beats = [48, 64, 83, 106];
 const silver = "#d6f6ed";
-function horse(c: C, x: number, y: number, t: number, walk = false) {
-  c.save();
-  c.translate(Math.round(x), Math.round(y));
-  const col = "#d9e4ea",
-    shade = "#819bb6";
-  const fill = (x: number, y: number, w: number, h: number, v = col) => {
-    c.fillStyle = v;
-    c.fillRect(x, Math.round(y), w, h);
+// The white horse has its own high-resolution anatomy and a finite gait
+// cycle. Only the visual layer changes; scene timing and hoof contact
+// coordinates in the shoreline sequence stay the same.
+const horseFrames = new Map<number, HTMLCanvasElement>();
+function horseFrame(key: number, walk: boolean): HTMLCanvasElement {
+  const cached = horseFrames.get(key);
+  if (cached) return cached;
+  const canvas = makeCanvas(272, 208);
+  const g = canvas.getContext("2d")!;
+  g.scale(4,4);
+  g.translate(34,50);
+  const phase = walk ? (key-16) * Math.PI * 2 / 12 : 0;
+  const nod = walk ? Math.sin(phase) * 1.4 : key % 8;
+  const outline = "#455d72", dark = "#8299ad", mid = "#b7ced7", light = "#e0eceb", cream = "#fff5df";
+  const poly = (color: string, a: number[]) => {
+    g.fillStyle=color;
+    g.beginPath(); g.moveTo(a[0]!,a[1]!);
+    for(let i=2;i<a.length;i+=2)g.lineTo(a[i]!,a[i+1]!);
+    g.closePath();g.fill();
   };
-  const nod = walk ? Math.sin(t * 0.1) * 2 : Math.min(6, t * 0.09);
-  for (const [i, u] of [-15, 7, -10, 12].entries()) {
-    const f = walk ? Math.sin(t * 0.13 + i * Math.PI * 0.5) : 0;
-    const leg =
-      !walk && i === 3 && t < 48
-        ? Math.round(Math.sin(t * 0.5))
-        : Math.round(f * 3);
-    fill(u, -20, 4, 10, i < 2 ? shade : col);
-    fill(
-      u + leg,
-      -11,
-      3,
-      10 - Math.max(0, Math.round(f * 3)),
-      i < 2 ? shade : col,
-    );
-    fill(u + leg, -3 - Math.max(0, Math.round(f * 3)), 5, 3, "#537784");
-  }
-  for (let i = 0; i < 12; i++)
-    fill(-19 - Math.floor(i * 0.6), -26 + i, 5, 5, shade);
-  fill(-19, -26, 7, 9, shade);
-  fill(-18, -28, 35, 11);
-  fill(-14, -30, 27, 14);
-  fill(-11, -18, 18, 3, shade);
-  fill(-11, -30, 23, 2, "#fffcea");
-  fill(-15, -26, 3, 2, "#fffcea");
-  fill(-8, -19, 17, 2, "#b1cad3");
-  fill(6, -24, 3, 5, "#aac4d2");
-  fill(3, -21, 2, 2, "#aac4d2");
-  for (let i = 0; i < 12; i++) fill(7 + i, -28 - i + nod, 9, 10);
-  fill(15, -41 + nod, 11, 9);
-  fill(22, -37 + nod, 8, 7);
-  fill(26, -34 + nod, 5, 5, shade);
-  fill(16, -46 + nod, 3, 6);
-  fill(21, -45 + nod, 2, 5);
-  fill(22, -39 + nod, 2, 2, "#202337");
-  fill(29, -33 + nod, 1, 1, "#172032");
-  fill(24, -30 + nod, 4, 1, shade);
-  fill(24, -39 + nod, 3, 2, "#fffcea");
-  for (let i = 0; i < 7; i++) fill(13 - i, -40 + i * 2 + nod, 4, 5, "#fff4d8");
-  c.restore();
+  const stroke = (color:string, width:number, a:number[]) => {
+    g.strokeStyle=color; g.lineWidth=width;g.lineJoin="round";g.lineCap="round";
+    g.beginPath();g.moveTo(a[0]!,a[1]!);
+    for(let i=2;i<a.length;i+=2)g.lineTo(a[i]!,a[i+1]!);
+    g.stroke();
+  };
+  const oval = (color:string,x:number,y:number,rx:number,ry:number) => {
+    g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();
+  };
+  const leg = (u:number, hind:boolean, far:boolean, offset:number) => {
+    const s=walk?Math.sin(phase+offset):!far&&!hind&&key>=8?0.5:0;
+    const swing=s*4;
+    const lift=walk?Math.max(0,s)*4:!far&&!hind&&key>=8?1:0;
+    const bend=u+(hind?-2:1)+swing*.65;
+    const hoof=u+swing;
+    stroke(outline,4.7,[u,-22,bend,-11,hoof,-2-lift]);
+    stroke(far?dark:light,3.2,[u,-22,bend,-11,hoof,-2-lift]);
+    stroke(far?mid:cream,.7,[u-.7,-21,bend-.7,-11,hoof-.7,-3-lift]);
+    poly("#526d7f",[hoof-1.9,-3-lift,hoof+2.2,-3-lift,hoof+3,-.2-lift,hoof-2.2,-.2-lift]);
+  };
+  // Tail and far legs are behind the barrel of the body.
+  const tail=walk?Math.sin(phase)*2:Math.sin(nod*.6)*1.3;
+  poly(outline,[-15,-29,-23,-25,-26+tail,-16,-30+tail,-12,-28+tail,-8,-22,-14,-18,-22]);
+  poly(dark,[-17,-27,-22,-23,-25+tail,-16,-28+tail,-10,-23,-15,-19,-23]);
+  stroke(cream,.75,[-19,-25,-23,-21,-25+tail,-14]);
+  leg(-12,true,true,Math.PI);leg(10,false,true,0);
+  // Rounded rump, rib cage, and the chest under the neck.
+  poly(outline,[-20,-25,-16,-30,-7,-32,4,-30,13,-33,19,-29,18,-20,11,-15,-10,-15,-18,-18]);
+  poly(mid,[-18,-24,-15,-29,-7,-30.5,4,-28.5,12,-31,17,-28,16,-21,10,-16.5,-9,-16.5,-16,-19]);
+  poly(light,[-17,-25,-12,-29,-7,-29.5,3,-27.5,12,-30,15,-26,10,-22,0,-22,-9,-19,-15,-21]);
+  poly(dark,[-16,-20,-9,-17,4,-17,10,-20,7,-16.5,-10,-16.5]);
+  stroke(cream,1.15,[-15,-27,-9,-29,-3,-28,4,-27.5,9,-28.5]);
+  leg(-15,true,false,0);leg(12,false,false,Math.PI);
+  // Neck and head, with a separate nod and an illuminated mane.
+  g.save();g.translate(0,nod);
+  poly(outline,[8,-24,7,-31,12,-40,18,-45,25,-44,28,-39,32,-35,31,-29,25,-27,21,-31,18,-27,15,-22]);
+  poly(mid,[9,-25,9,-31,13,-39,18,-43,24,-42,26,-38,30,-34,29,-30,25,-29,21,-33,17,-27,14,-23]);
+  poly(light,[11,-26,12,-33,17,-41,22,-42,24,-38,27,-35,25,-32,21,-34,17,-29,14,-26]);
+  poly(dark,[23,-36,28,-35,30,-34,29,-30,25,-29,23,-31]);
+  poly(outline,[17,-43,16,-49,19,-48,21,-43,22,-49,25,-47,25,-42]);
+  poly(cream,[17.2,-47.5,19,-46.5,19.4,-43.8,18.2,-43.5]);
+  poly(mid,[23,-47.3,24,-46.1,24.3,-43.1,22.8,-43.3]);
+  poly(cream,[16,-42,12,-38,10,-32,7,-28,9,-36,12,-42,17,-45,20,-43]);
+  for(let i=0;i<5;i++)stroke(mid,.65,[17-i*1.55,-43+i*2.45,15-i*1.5,-39+i*2.25]);
+  oval(outline,24.2,-38.6,1.25,.9);
+  oval(cream,24.4,-38.9,.42,.33);
+  oval("#435363",29.2,-33.1,.65,.45);
+  stroke("#72899d",.6,[26.6,-31.2,28.8,-30.9]);
+  stroke(cream,.65,[20,-42,21.5,-40.8,22.3,-39.6]);
+  g.restore();
+  // The restrained saddlecloth is a regional woven accent, not a glow cue.
+  poly("#486b76",[-7,-30,6,-29,8,-22,-6,-21,-10,-25]);
+  poly("#789ba1",[-6.5,-29.4,5,-28.7,6,-23,-6,-22.2,-8.5,-25]);
+  stroke("#f0dbb2",.65,[-8,-25,-6,-22.2,6,-23,5,-28.7]);
+  for(let i=0;i<3;i++){const u=-5+i*4;poly("#d9c8a7",[u,-26.5,u+1,-27.5,u+2,-26.5,u+1,-25.5]);}
+  horseFrames.set(key,canvas);
+  return canvas;
+}
+function horse(c: C, x: number, y: number, t: number, walk = false) {
+  const key=walk?16+Math.floor(t*.13/(Math.PI*2)*12)%12:Math.min(6,Math.round(t*.09))+(t<48&&Math.sin(t*.5)>0?8:0);
+  c.drawImage(horseFrame(key,walk),Math.round(x)-34,Math.round(y)-50,68,52);
 }
 
 class LakeTalk implements Modal {

@@ -2750,6 +2750,62 @@ const BRONZE_SWORD = { hx: 0, hy: 0, tx: 0, ty: 0, slash: false };
 
 // ─────────────────────────────────────────────────────────────
 // 4. Бронзовый страж — уязвим, только когда сердце освещено чирогом.
+// Independent 4x baked bronze parts. Drawn at the original world size so
+// hit flashes, shields, gaze telegraphs and all phase logic remain unchanged.
+let bronzeShieldHD: HTMLCanvasElement | undefined;
+let bronzeHelmetHD: HTMLCanvasElement | undefined;
+function bronzeShieldArt(): HTMLCanvasElement {
+  if (bronzeShieldHD) return bronzeShieldHD;
+  const c = makeCanvas(88,88);
+  const g = c.getContext('2d')!;
+  g.scale(4,4);
+  g.translate(11,11);
+  const circle = (r:number, fill:string|CanvasGradient) => {
+    g.fillStyle=fill;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fill();
+  };
+  const grad=g.createLinearGradient(-7,-8,7,9);
+  grad.addColorStop(0,'#f2c580');grad.addColorStop(.35,'#a86f39');grad.addColorStop(.67,'#704326');grad.addColorStop(1,'#b77d43');
+  circle(10.3,'#140a04');circle(9.5,grad);circle(8.1,'#543722');circle(7.45,'#34736a');circle(6.55,grad);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    g.save();g.rotate(a);
+    g.fillStyle='#3d281a';
+    g.beginPath();g.moveTo(-.85,4);g.lineTo(0,6.2);g.lineTo(.85,4);g.closePath();g.fill();
+    g.fillStyle='#f0c88a';g.beginPath();g.arc(0,8.7,.5,0,Math.PI*2);g.fill();
+    g.restore();
+  }
+  circle(3.6,'#57351c');circle(2.85,'#e5b36c');circle(1.9,'#c58645');
+  g.fillStyle='#fff0b6';g.beginPath();g.ellipse(-.55,-.7,.65,.45,-.6,0,Math.PI*2);g.fill();
+  bronzeShieldHD=c;return c;
+}
+function bronzeHelmetArt(): HTMLCanvasElement {
+  if (bronzeHelmetHD) return bronzeHelmetHD;
+  const c=makeCanvas(64,64);
+  const g=c.getContext('2d')!;
+  g.scale(4,4);
+  const poly=(color:string|CanvasGradient,a:number[])=>{
+    g.fillStyle=color;g.beginPath();g.moveTo(a[0]!,a[1]!);
+    for(let i=2;i<a.length;i+=2)g.lineTo(a[i]!,a[i+1]!);
+    g.closePath();g.fill();
+  };
+  const grad=g.createLinearGradient(1,0,13,14);
+  grad.addColorStop(0,'#f3cd88');grad.addColorStop(.5,'#b37a43');grad.addColorStop(1,'#754627');
+  poly('#180e08',[0,2,2,0,12,0,15,2,15,13,12,15,3,15,0,12]);
+  poly(grad,[1,2.5,3,1,11.8,1,14,2.5,14,12.5,11.5,14,3.5,14,1,11.5]);
+  poly('#dfad68',[2,2.4,3.5,1.6,11,1.6,13,2.6,10.4,3.5,4,3.3]);
+  poly('#643d24',[2,5,4,5,4,11,6,13,3.2,12.7,2,10.8]);
+  poly('#6f482b',[10.7,8,13.7,7,13.4,12.3,11.4,13.5,9.6,13.5]);
+  poly('#cfa168',[5.3,8.4,8,7.9,9.3,9.5,8.2,13,6.2,13.4,5.3,11.2]);
+  poly('#315b56',[3,10,4,9,4.3,11.5,3.5,12]);
+  poly('#54877b',[11.1,2.1,12,2.1,13,3.2,12.2,3.6]);
+  g.strokeStyle='#f8d99d';g.lineWidth=.5;
+  g.beginPath();g.moveTo(2.6,3.6);g.lineTo(5.2,4.1);g.lineTo(8.1,3.5);g.lineTo(11.8,4.2);g.stroke();
+  for(const u of [3.6,11.5]){
+    g.fillStyle='#f3c987';g.beginPath();g.arc(u,12,.55,0,Math.PI*2);g.fill();
+  }
+  bronzeHelmetHD=c;return c;
+}
+
 export class Bronze extends Boss {
   readonly bossId = 'bronze';
   /** Меч, щит о землю, таран и прыжок — тяжёлые удары. */
@@ -3055,6 +3111,7 @@ export class Bronze extends Boss {
       }
       ctx.fillStyle = pat;
       ctx.fillRect(Math.round(wx(shx)) + 4, shy - 6, 2, 1);
+      ctx.drawImage(bronzeShieldArt(), wx(shx) - 11, shy - 11, 22, 22);
     }
     // ── ноги-постаменты: поножи и плиты-ступни
     for (let k = 0; k < 2; k++) {
@@ -3119,6 +3176,27 @@ export class Bronze extends Boss {
       fr(ctx, f, cx, -9, T + 12, 3, 2);
       fr(ctx, f, cx, 6, T + 4, 2, 3);
       fr(ctx, f, cx, -2, T + 19, 4, 1);
+      // Fine engraved ornament on the breastplate, behind the moving doors.
+      ctx.save();
+      ctx.translate(cx,T);
+      ctx.scale(f>0?1:-1,1);
+      ctx.lineWidth=.52;
+      for(const side of [-1,1]){
+        ctx.strokeStyle='#624226';
+        ctx.beginPath();
+        ctx.moveTo(side*10,3.2);ctx.quadraticCurveTo(side*7,6,side*9,9);
+        ctx.quadraticCurveTo(side*11,12,side*8,15.1);ctx.stroke();
+        ctx.strokeStyle='#f2c47f';
+        ctx.beginPath();
+        ctx.moveTo(side*10.7,3);ctx.quadraticCurveTo(side*7.8,6,side*9.7,9);
+        ctx.quadraticCurveTo(side*11.5,12,side*8.7,15);ctx.stroke();
+      }
+      ctx.strokeStyle='#edbd78';
+      for(let i=0;i<5;i++){
+        const u=-9+i*4.5;
+        ctx.beginPath();ctx.moveTo(u-1.1,17.7);ctx.lineTo(u,16.8);ctx.lineTo(u+1.1,17.7);ctx.lineTo(u,18.6);ctx.closePath();ctx.stroke();
+      }
+      ctx.restore();
       // трещины со второй фазы (горят в glow)
       ctx.fillStyle = '#1a0a02';
       for (let i = 0; i < this.cracks; i++) crack(ctx, wx(BRONZE_CRACK[i * 3]!), T + BRONZE_CRACK[i * 3 + 1]!, f > 0 ? BRONZE_CRACK[i * 3 + 2]! : Math.PI - BRONZE_CRACK[i * 3 + 2]!, 9, 50 + i);
@@ -3172,6 +3250,13 @@ export class Bronze extends Boss {
     fr(ctx, f, cx, -6, hb - 11, 2, 10);
     ctx.fillStyle = col(b1);
     fr(ctx, f, cx, -6, hb - 3, 13, 3);
+    if (!W) {
+      ctx.save();
+      ctx.translate(cx, hb);
+      ctx.scale(f > 0 ? 1 : -1, 1);
+      ctx.drawImage(bronzeHelmetArt(), -7, -14, 16, 16);
+      ctx.restore();
+    }
     // визор
     const eye = this.phase === 3 ? '#ff3a2a' : '#ff6a2a';
     const charge = this.state === 4 || this.state === 2 || this.windup > 0;
@@ -3201,6 +3286,14 @@ export class Bronze extends Boss {
     fr(ctx, f, cx, 9, T - 2, 9, 2);
     ctx.fillStyle = col(b1);
     fr(ctx, f, cx, 9, T + 3, 9, 1);
+    if (!W) {
+      ctx.save();ctx.translate(cx,T);ctx.scale(f>0?1:-1,1);
+      ctx.strokeStyle='#f2c47f';ctx.lineWidth=.6;
+      ctx.beginPath();ctx.moveTo(9.4,.4);ctx.quadraticCurveTo(13,-1.7,17.4,.4);
+      ctx.lineTo(17.4,2.2);ctx.quadraticCurveTo(13,4.8,9.4,2.2);ctx.closePath();ctx.stroke();
+      ctx.fillStyle='#46796c';ctx.beginPath();ctx.moveTo(13.5,-.1);ctx.lineTo(15.1,1.2);ctx.lineTo(13.5,2.5);ctx.lineTo(11.9,1.2);ctx.closePath();ctx.fill();
+      ctx.restore();
+    }
     // ── рука с мечом
     const S = this.sword();
     limbF(ctx, f, cx, 13, T + 4, S.hx, T + S.hy, 6, ink);

@@ -4,7 +4,7 @@ import { TILE, UI_H as VIEW_H, UI_W as VIEW_W } from '../../config';
 import { fillFrame } from '../../ui/viewframe';
 import { frescoCanvas } from '../../gfx/frescoes';
 import { stallArt, STALL_CX, STALL_FY } from '../../gfx/stalls';
-import { frameIndex, NPC_CX, NPC_FY, NPC_H, NPC_W, npcSprite } from '../../gfx/npcsprites';
+import { frameIndex, NPC_CX, NPC_FY, NPC_H, NPC_W, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { registerFace } from '../../gfx/portraits';
 import { PK } from '../../gfx/particles';
 import { drawText, wrapText } from '../../gfx/font';
@@ -309,7 +309,7 @@ export class Npc extends Entity {
     const breath = Math.floor((this.t + h) / 46) % 2;
     const ph = (this.t + h * 13) % (150 + (h % 70));
     const blink = ph < 5 || (h % 3 === 0 && ph > 10 && ph < 14) ? 1 : 0;
-    const fr = spr.frames[frameIndex(act, breath, blink, this.look)]!;
+    const fr = npcDetailFrame(this.id, this.d.face, spr, frameIndex(act, breath, blink, this.look));
     const ax = Math.round(x + this.w / 2);
     const ay = Math.round(y + this.h);
     const dir = this.dir || 1;
@@ -317,12 +317,12 @@ export class Npc extends Entity {
     ctx.fillStyle = 'rgba(5,2,10,0.32)';
     ctx.fillRect(ax - 6, ay - 1, 12, 1);
     ctx.fillRect(ax - 4, ay, 8, 1);
-    if (dir > 0) ctx.drawImage(fr, ax - NPC_CX, ay - NPC_FY);
+    if (dir > 0) ctx.drawImage(fr, ax - NPC_CX, ay - NPC_FY, NPC_W, NPC_H);
     else {
       ctx.save();
       ctx.translate(ax, 0);
       ctx.scale(-1, 1);
-      ctx.drawImage(fr, -NPC_CX, ay - NPC_FY);
+      ctx.drawImage(fr, -NPC_CX, ay - NPC_FY, NPC_W, NPC_H);
       ctx.restore();
     }
     // пар от пиалы и лепёшки, капли духа родника, блик монеты

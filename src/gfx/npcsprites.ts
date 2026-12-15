@@ -3,7 +3,8 @@
  * (сложение, одежда, вещь в руках). Кадры: дыхание × моргание × поворот головы × поза (покой,
  * своё дело, приветствие рукой у сердца) — запекаются один раз на персонажа и дальше только рисуются.
  */
-import { mix } from './canvas';
+import { makeCanvas, mix } from './canvas';
+import { HD } from './hd';
 import { lookOf, type Look } from './looks';
 import { Pix } from './pixels';
 import type { FaceDef } from './portraits';
@@ -77,6 +78,160 @@ export function npcSprite(id: string, f: FaceDef): NpcSprite {
 
 export function frameIndex(act: number, breath: number, blink: number, turn: number): number {
   return ((act * 2 + breath) * 2 + blink) * 2 + turn;
+}
+
+// World-scale character artwork is unchanged. These five pilot costumes receive
+// individually placed details on a 4x transparent canvas, not a filtered upscale.
+// Only frames actually seen in Play are cached; the editor can still use 44x40 frames.
+const HD_CAST = new Set(['kampir', 'bobo', 'rafik', 'zebo', 'alpinist']);
+const detailFrames = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+const DETAIL_LIMIT = 48;
+
+export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: number): HTMLCanvasElement {
+  const base = spr.frames[index]!;
+  if (HD.s < 2 || !HD_CAST.has(id)) return base;
+  const hit = detailFrames.get(base);
+  if (hit) {
+    detailFrames.delete(base);
+    detailFrames.set(base, hit);
+    return hit;
+  }
+  const pose = posesFor(spr.look)[Math.floor(index / 8)]!;
+  const breath = Math.floor(index / 4) % 2;
+  const blink = Math.floor(index / 2) % 2;
+  const turn = index % 2;
+  const R = rigFor(spr.look, breath, pose.hop ?? 0);
+  const hx = NPC_CX - 3 + R.stoop + (pose.nod ? 1 : 0);
+  const hy = R.top + (pose.nod ? 1 : 0);
+  const X = (u: number) => hx + (turn ? 7 - u : u);
+  const left = NPC_CX - R.half, right = NPC_CX + R.half;
+  const c = makeCanvas(NPC_W * 4, NPC_H * 4);
+  const g = c.getContext('2d')!;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(base, 0, 0, c.width, c.height);
+  g.scale(4, 4);
+  // Keep transparent pixels and the original animated silhouette intact.
+  g.globalCompositeOperation = 'source-atop';
+  const data = base.getContext('2d')!.getImageData(0, 0, NPC_W, NPC_H).data;
+  // Restrict embroidery and folds to original fabric/skin pixels, so a
+  // raised hand, loaf, phone or other animated prop is never painted over.
+  const mask = (colors: (string | undefined)[], x0: number, y0: number, x1: number, y1: number, draw: () => void) => {
+    const rgb = colors.filter((s): s is string => !!s).map(s => {
+      const n = parseInt(s.slice(1), 16);
+      return [n >> 16 & 255, n >> 8 & 255, n & 255];
+    });
+    g.save();
+    g.beginPath();
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(NPC_H, Math.ceil(y1)); y++)
+      for (let x = Math.max(0, Math.floor(x0)); x < Math.min(NPC_W, Math.ceil(x1)); x++) {
+        const k = (y * NPC_W + x) * 4;
+        if (data[k + 3] && rgb.some(p => {
+          const dr = data[k]! - p[0]!, dg = data[k + 1]! - p[1]!, db = data[k + 2]! - p[2]!;
+          return dr * dr + dg * dg + db * db < 43 * 43;
+        })) g.rect(x, y, 1, 1);
+      }
+    g.clip();
+    draw();
+    g.restore();
+  };
+  const stroke = (color: string, points: number[], width = 0.4) => {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(points[0]!, points[1]!);
+    for (let i = 2; i < points.length; i += 2) g.lineTo(points[i]!, points[i + 1]!);
+    g.stroke();
+  };
+  const dot = (color: string, x: number, y: number, r = 0.35) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  };
+  const diamond = (color: string, x: number, y: number, w = 0.7, h = 0.6) => {
+    stroke(color, [x-w,y,x,y-h,x+w,y,x,y+h,x-w,y], 0.32);
+  };
+  const fabric = f.cloth;
+  const pale = lit(fabric, 0.46);
+  const dark = shade(fabric, 0.60);
+  const trim = f.hatColor2 ?? f.cloth2 ?? '#e8c89a';
+  mask([fabric, shade(fabric,0.78), f.cloth2, spr.look.stripe, '#e8e0d0', '#c8c0b0'], left-2, R.shY, right+3, R.hem+1, () => {
+    // Common tailoring: seam, shoulder and reflected fold.
+    stroke(pale, [left+.7,R.shY+1,left+1.5,R.shY+2.6,left+1.1,R.waist-.3], .55);
+    stroke(dark, [right-1.6,R.shY+1.7,right-2.3,R.waist-1,right-1.1,R.hem], .55);
+    switch (id) {
+      case 'bobo':
+        for (let u = left+1; u < right; u += 2.6)
+          stroke(lit(fabric,.34), [u,R.shY+2,u-.2,R.waist-.5,u-.9,R.hem-.5], .4);
+        for (let u = left; u < right+1; u += 1.7)
+          diamond(trim,u,R.hem-.55,.55,.55);
+        break;
+      case 'kampir':
+        for (let y = R.waist+1.2; y < R.hem; y+=2.1)
+          for (let u = left+.6; u<right; u+=2.8) diamond('#e4ba83',u,y,.65,.75);
+        stroke('#a37a62',[right-3,R.waist+.8,right-3,R.hem-1,right+.2,R.hem-1],.5);
+        break;
+      case 'rafik':
+        stroke('#f6cd7d',[left+.4,R.shY+3.7,right-.2,R.shY+3.7],.55);
+        stroke('#25304e',[NPC_CX-.1,R.shY+1,NPC_CX-.1,R.waist],.55);
+        dot('#f9d58b',NPC_CX+.1,R.shY+2.2,.45);
+        stroke('#f49a61',[left+1,R.waist-2,left+3,R.waist-2],.65);
+        break;
+      case 'zebo':
+        stroke('#dab079',[left+1,R.shY+.7,left+2.2,R.shY+3.2,right-1,R.waist-.2],.8);
+        stroke('#76513d',[left+1.2,R.shY+.7,left+2.4,R.shY+3.2,right-.8,R.waist-.2],.35);
+        for (let u=left+1;u<right;u+=2.3) dot('#e2c29b',u,R.waist-.4,.4);
+        break;
+      case 'alpinist':
+        for (let y=R.shY+2.2;y<R.waist;y+=2.6) {
+          stroke('#982d52',[left+.3,y,NPC_CX,y+.45,right-.3,y],.6);
+          stroke('#ff9bac',[left+.5,y+.75,NPC_CX,y+1.1,right-.7,y+.7],.36);
+        }
+        stroke('#ffd4df',[NPC_CX,R.shY+1,NPC_CX+.1,R.waist+.1],.55);
+        dot('#fce0b5',NPC_CX+.3,R.shY+2,.45);
+        break;
+    }
+  });
+  // Native subpixel textile ornament on the moving headwear.
+  const hat = f.hatColor ?? f.hair;
+  mask([hat,shade(hat,.78),trim],hx-2,hy-4,hx+9,hy+2,() => {
+    const band = id==='bobo' ? hy-.55 : hy+.2;
+    stroke(lit(hat,.5),[X(.9),band-.5,X(3),band-.8,X(6.2),band-.45],.48);
+    if (id==='bobo' || id==='kampir' || id==='zebo') {
+      for(let u=1.5;u<6;u+=1.6) diamond(trim,X(u),band,.5,.55);
+    } else if (id==='rafik') {
+      stroke('#f9c46c',[X(2.3),hy-.55,X(4.5),hy-.55],.6);
+    } else {
+      stroke('#ffe4ed',[X(2),hy+.3,X(4.5),hy+.45,X(6.4),hy+.25],.7);
+    }
+  });
+  // Cheek light and eye glint are small independent details, not pixel smoothing.
+  mask([f.skin, shade(f.skin,.78), lit(f.skin,.15)],hx+1,hy+1,hx+8,hy+6.8,() => {
+    stroke(lit(f.skin,.42),[X(3.2),hy+2.15,X(5.2),hy+2.15],.45);
+    stroke(shade(f.skin,.76),[X(6.5),hy+3.7,X(7.05),hy+4.45,X(5.8),hy+4.6],.43);
+    if (f.old) {
+      stroke(shade(f.skin,.70),[X(3.25),hy+4.1,X(3.75),hy+4.55],.35);
+      stroke(shade(f.skin,.74),[X(5.15),hy+4.5,X(5.65),hy+4.95],.35);
+    }
+  });
+  if (!blink && !f.glasses) {
+    dot('#f8e4bb',X(4.28),hy+3.26,.22);
+    dot('#f8e4bb',X(6.26),hy+3.25,.22);
+  }
+  if (id==='bobo') mask([f.beardColor, f.hair],hx+1,hy+5,hx+8,hy+12,() => {
+    for(let u=3.5;u<=6.5;u+=1.2)
+      stroke('#a69cae',[X(u),hy+6,X(5+(u-5)*.45),hy+10.3],.42);
+    stroke('#fff2d9',[X(5),hy+6.7,X(5.2),hy+10.2],.4);
+  });
+  g.globalCompositeOperation = 'source-over';
+  if (detailFrames.size >= DETAIL_LIMIT) {
+    const oldest = detailFrames.keys().next().value;
+    if (oldest) detailFrames.delete(oldest);
+  }
+  detailFrames.set(base,c);
+  return c;
 }
 
 /** Покой, кадры своего дела, приветствие. */
