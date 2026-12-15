@@ -80,7 +80,7 @@ export function roomInfos(): Map<string, RoomInfo> {
       hidden,
       save: pr.ents.some((e) => e.type === 'save'),
       merchant: pr.ents.some((e) => e.type === 'merchant'),
-      npc: pr.ents.some((e) => e.type === 'npc'),
+      npc: def.id === 'k_sharif_shop' || pr.ents.some((e) => e.type === 'npc'),
       shrine: pr.ents.some((e) => e.type === 'shrine'),
       fresco: pr.ents.filter((e) => e.type === 'fresco').map((e) => String(e.id)),
       secrets: pr.ents.filter((e) => e.type === 'secret').map((e) => `secret:${def.id}:${e.x},${e.y}`),
@@ -230,6 +230,11 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       ctx.fillStyle = '#ffd46b';
       ctx.fillRect(cx - 2, cy - 1, 5, 2);
       ctx.fillRect(cx - 1, cy + 1, 3, 1);
+    }
+    if (d.id === 'k_sharif_shop' && p.save.flags.fj_sharif_map) {
+      ctx.fillStyle = '#ffbc70';
+      ctx.fillRect(cx - 2, cy - 3, 3, 5);
+      ctx.fillRect(cx - 2, cy, 6, 2);
     }
     if (info.merchant) {
       ctx.fillStyle = '#ffb05a';

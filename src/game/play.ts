@@ -37,6 +37,8 @@ import { cancelAtmosPreparation, prepareAtmos } from '../gfx/atmos-prebaked';
 import { weatherAt } from '../gfx/bgfx';
 import { sound } from '../audio/sound';
 import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
+import { Workshop } from './entities/sharif';
+import { SHARIF } from '../world/rooms/sharif';
 import { crossing, openSeams } from '../world/threshold';
 import { getRoom, roomAtCell } from '../world/world';
 import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
@@ -436,6 +438,7 @@ export class Play implements Scene, PlayerHost {
       const at = npcPlace(this.save, who);
       if (at && at.room === id) this.ents.push(new Npc(this, at.x, at.y, who));
     }
+    if (SHARIF.some((r) => r.id === id)) this.ents.push(new Workshop(!this.save.visited.includes(id)));
     this.ents.push(...ngExtras(this));
     this.ents.push(...placeProps(this));
     // вертикальные проходы в соседние комнаты помечены шевронами: дыра в полу — дорога, а не пропасть
@@ -479,6 +482,10 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
+    if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
+      this.save.flags.fj_sharif_open = 1;
+      this.autosave();
+    }
     if (prevZone !== def.zone) {
       this.banner = { title: this.zone.name, sub: this.zone.sub, t: 0 };
       if (!this.save.splits[def.zone]) this.save.splits[def.zone] = this.save.time;

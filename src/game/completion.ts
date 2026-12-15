@@ -1,4 +1,5 @@
 /** Процент прохождения: способности, стражи, улучшения, фрески, комнаты, амулеты, тайники, поручения. */
+import { SHARIF } from '../world/rooms/sharif';
 import { allRooms } from '../world/world';
 import { parseRoom } from '../world/room';
 import { AMULETS } from './amulets';
@@ -37,7 +38,7 @@ export const ABILITY_COUNT = 7;
 /** Комнаты, которые идут в счёт: то, чего нет на карте, не считается. */
 let counted: Set<string> | null = null;
 function countedRooms(): Set<string> {
-  return (counted ??= new Set(allRooms().filter((r) => !HIDDEN_ZONES.includes(r.zone)).map((r) => r.id)));
+  return (counted ??= new Set(allRooms().filter((r) => !HIDDEN_ZONES.includes(r.zone) && !SHARIF.some(pilot => pilot.id === r.id)).map((r) => r.id)));
 }
 /** Сколько комнат в счёте и сколько из них герой видел. */
 export function roomsSeen(s: SaveData): [number, number] {

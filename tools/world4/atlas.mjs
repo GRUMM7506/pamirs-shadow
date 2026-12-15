@@ -23,17 +23,18 @@ const live = allRooms().map((r) => {
     [m.fresco.length, "Фреска"],
   ])
     if (yes) tags.push(name);
-  const pilot = r.id.startsWith("k_sharif") || r.id === "k_sill_01";
+  const pilot = r.id.startsWith("k_sharif") || r.id === "k_resonance_01" || r.id === "k_sill_01";
   const skill = {
     c_roof: 4,
     c_last_call: 8,
-    k_sharif_arch: 6,
+    k_resonance_01: 3, k_sharif_arch: 6,
     k_sharif_shop: 1,
-    k_sill_01: 7,
+    k_sill_01: 8,
   }[r.id];
-  const puzzle = { k_sharif_arch: 1, k_sharif_shop: 0, k_sill_01: 2 }[r.id];
+  const puzzle = { k_sharif_arch: 1, k_sharif_shop: 0, k_sill_01: 3 }[r.id];
   const info = [
     r.boss,
+    ({k_sharif_arch: "Двойной прыжок • срез из мастерской", k_sill_01: "Двойной прыжок + рывок • три отзвука", k_sharif_shop: "Усто Шариф • ремонт ботинка", k_resonance_01: "Подъёмник • вниз + прыжок"})[r.id],
     ...pick("npc", "id"),
     ...pick("shrine", "ability"),
     ...pick("gate", "flag"),
