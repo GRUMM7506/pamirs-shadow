@@ -5,6 +5,8 @@ import type { Loop } from '../src/engine/loop';
 
 type W = Window & { __game: Game; __loop: Loop };
 const pockets = [
+  { room: 'c_roof', name: 'letter', x: 17, floor: 22, key: 'ArrowLeft', frames: 32, amount: 25 },
+  { room: 'c_dispatch_practice', name: 'splice', x: 9, floor: 9, key: 'ArrowRight', frames: 33, amount: 12 },
   { room: 'c_market', name: 'spice', x: 9.5, floor: 7, key: 'ArrowLeft', frames: 20, amount: 10 },
   { room: 'c_dispatch_yard', name: 'night', x: 51, floor: 10, key: 'ArrowRight', frames: 30, amount: 30 },
   { room: 'c_last_call', name: 'glass', x: 52, floor: 22, key: 'ArrowRight', frames: 30, amount: 15 },
