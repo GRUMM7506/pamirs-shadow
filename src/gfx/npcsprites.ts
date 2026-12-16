@@ -91,13 +91,14 @@ const DETAIL_LIMIT = 48;
 
 export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: number): HTMLCanvasElement {
   const base = spr.frames[index]!;
-  if (HD.s < 2 || !hasNpcDetail(id)) return base;
+  if (id !== 'seda' && (HD.s < 2 || !hasNpcDetail(id))) return base;
   const hit = detailFrames.get(base);
   if (hit) {
     detailFrames.delete(base);
     detailFrames.set(base, hit);
     return hit;
   }
+  if (id === 'seda') return cacheDetail(base, operatorFrame(f,index));
   const pose = posesFor(spr.look)[Math.floor(index / 8)]!;
   const breath = Math.floor(index / 4) % 2;
   const blink = Math.floor(index / 2) % 2;
@@ -275,6 +276,10 @@ export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: nu
     stroke('#fff2d9',[X(5),hy+6.7,X(5.2),hy+10.2],.4);
   });
   g.globalCompositeOperation = 'source-over';
+  return cacheDetail(base,c);
+}
+
+function cacheDetail(base: HTMLCanvasElement, c: HTMLCanvasElement) {
   if (detailFrames.size >= DETAIL_LIMIT) {
     const oldest = detailFrames.keys().next().value;
     if (oldest) detailFrames.delete(oldest);
@@ -1254,4 +1259,89 @@ function prop(
   }
   void f;
   return fx;
+}
+
+// The patch panel stays on her left. Only her gaze turns to the visitor.
+// Quarter-pixel stitches are baked once per combination of existing pose bits.
+function operatorFrame(f: FaceDef, index: number) {
+  const c = makeCanvas(NPC_W * 4, NPC_H * 4);
+  const g = c.getContext('2d')!;
+  g.scale(4,4);
+  g.translate(NPC_CX, NPC_FY);
+  const act = index >> 3, reach = act === 1, online = act === 2;
+  const up = (index & 4) ? .6 : 0;
+  const trim = '#ffbd72', skin = '#edac87', scarf = '#ac516d';
+  const oval = (x:number,y:number,w:number,h:number,color:string) => {
+    g.fillStyle=color;
+    g.beginPath();
+    g.ellipse(x,y,w,h,0,0,2*Math.PI);
+    g.fill();
+  };
+  const line = (color:string,w:number,...xy:number[]) => {
+    g.strokeStyle = color;
+    g.lineWidth=w;
+    g.lineCap='round';
+    g.lineJoin='round';
+    g.beginPath();
+    g.moveTo(xy[0]!,xy[1]!);
+    for(let i=2;i<xy.length;i+=2) g.lineTo(xy[i]!,xy[i+1]!);
+    g.stroke();
+  };
+  // Navy kurta with a stepped embroidered placket.
+  for (const d of [-1,1]) {
+    line('#352840',3,2*d,-10,2.6*d,-2);
+    line(OUT,2,2.6*d,-1,-1+2.6*d,-1);
+    line('#96605f',.6,2.6*d-1,-2,2.6*d+1,-2);
+  }
+  g.translate(0,-up);
+  line(OUT,8,0,-15,0,-10);
+  line(f.cloth,6.6,0,-15,0,-10);
+  line('#654066',2,-4,-7,4,-7);
+  line(scarf,1.7,-2,-17,-1,-12,3,-12);
+  for(let i=-4;i<=4;i+=2) line(trim,.48,i-.6,-7,i,-7.8,i+.6,-7);
+  for(let i=0;i<4;i++) oval(-1,-16+i, .36,.33,trim);
+  line('#645985',2.6,-2,-16,-5,-13,-7,-14);
+  oval(-7,-14,1.3,1,skin);
+  // Gathered hair and scarf.
+  oval(3,-24,3,3,OUT);
+  oval(3,-24,2.5,2.5,f.hair);
+  line(scarf,1.3,3,-25,4,-19,5,-13);
+  line(trim,.45,3,-25,4,-19,5,-13);
+  g.save();
+  if(index & 1) g.scale(-1,1);
+  oval(0,-21.8,5,5.8,OUT);
+  oval(0,-22,4.6,5.2,f.hair);
+  oval(-.65,-21,3.8,4.2,f.skin);
+  oval(-1,-21,3.2,3.8,skin);
+  line(f.hair,2,-4,-23,-2,-25,2,-23,3,-20);
+  line('#865472',.5,-3,-24,-2,-25,2,-24);
+  line(scarf,1.25,-3.5,-25,-1,-27,2,-26,4,-23);
+  line(trim,.5,-3.5,-25,-1,-27,2,-26,4,-23);
+  for(const x of [-3,-.15]) {
+    line('#5c3043',.55,x-.8,-22.1,x,-22.6,x+.8,-22.4);
+    oval(x,-21,1.53,1.38,'#502845');
+    oval(x,-21,1.19,1.04,'#edb193');
+    line(OUT,.42,x-.75,-21.3,x+.35,-21.3);
+    if(!(index&2)) oval(x-.3,-21,.5,.7,OUT);
+    oval(x+.6,-21.55,.27,.25,'#fff7bd');
+  }
+  line('#90394e',.6,-2.4,-18.5,-1.6,-18.4,-.7, online?-19:-18.6);
+  // Headband, monitoring cup and gooseneck.
+  line('#9398ad',.8,-2,-27,1,-26,3,-22);
+  oval(3,-21,1.85,2.3,OUT);
+  oval(3,-21,1.2,1.6,online?'#6bcfc1':'#997363');
+  line(OUT,.65,3,-21,2,-18,-.5,-18);
+  oval(-.5,-18,.7,.55,OUT);
+  oval(3,-18,.56,.69,trim);
+  g.restore();
+  line('#22192b',.7,index&1?-3:3,-20,4,-15,4,-9,1,-8,-5,-11,-11,-15);
+  // One hand plugs a line or holds the monitoring cup.
+  const handX = reach ? -10 : online ? 3 : -3;
+  const handY = reach ? -15 : online ? -20 : -13;
+  line(OUT,3.9,2,-15,3,-12,handX,handY);
+  line('#8973a2',2.8,2,-15,3,-12,handX,handY);
+  oval(handX*.8+.6,handY*.8-2.4,1.3,1.45,trim);
+  oval(handX,handY,1.16,1.13,skin);
+  line('#945554',.35,handX-.6,handY+.4,handX+.5,handY+.55);
+  return c;
 }

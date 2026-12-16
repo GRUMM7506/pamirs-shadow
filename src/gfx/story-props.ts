@@ -465,31 +465,56 @@ function paint(kind: StoryProp, state: number): Art {
     case 'switchboard': {
       if (state & 6) {
         const duty = !!(state & 2);
-        a.shadow(0, 0, 64);
-        a.wood(-34, -26, 68, 7, true);
-        a.wood(-30, -19, 7, 19, true); a.wood(25, -19, 7, 19, true);
-        a.wood(-24, -10, 49, 3, true);
-        a.rect(-20, -30, 21, 4, PAPER);
-        a.line(-18, -29, -5, -29, '#a47863');
-        if (duty) {
-          a.wood(-27, -52, 36, 21, true);
-          a.rect(-23, -49, 28, 14, '#35303d');
-          for (let i = 0; i < 3; i++) {
-            a.line(-21, -46 + 4 * i, 2, -46 + 4 * i, '#735e52');
-            a.dot(-3 + i * 2, -46 + 4 * i, on ? TEAL : '#b68867');
+        // The right-hand cable terminates at the socket by Seda's left hand.
+        a.desk(-34,-21,68,21);
+        const top = duty ? -47 : -53;
+        a.wood(-24,top,44,-top-20,true);
+        a.metal(-22,top+2,40,-top-24);
+        a.rect(-20,top+4,36,-top-28,'#292330');
+        for(let i=0;i<6;i++){
+          const x=-17+i*6;
+          a.rect(x-1,top+6,3,2,on || i===0 ? (i===0?GOLD:'#76ddc3') : '#68424a');
+          for(let y=top+11;y<=-26;y+=6){
+            a.circle(x,y,2,'#886046');
+            a.circle(x,y,1,OUT);
           }
-        } else {
-          a.wood(-22, -58, 57, 31, true);
-          a.rect(-18, -54, 49, 24, '#706272');
-          a.rect(-17, -52, 47, 19, '#533f52');
-          a.line(-11, -36, 1, -42, '#926978', 3);
-          a.line(2, -42, 12, -37, '#775c71', 2);
-          a.wood(4, -54, 3, 24);
-          a.wood(-25, -30, 63, 5);
-          a.circle(24, -35, 2, on ? TEAL : GOLD);
         }
-        a.metal(11, -34, 12, 8);
-        a.line(13, -34, 22, -34, '#b08971', 2);
+        for(let i=0;i<3;i++){
+          const x=-17+i*6,y=top+11;
+          const wire = i===0 ? '#cf6c57' : i===1 ? BRASS : '#599e9d';
+          a.line(x,y,x+1,y+7,wire);
+          a.line(x+1,y+7,x+14,y+10,wire);
+          a.line(x+14,y+10,x+18,y+6,wire);
+          a.dot(x,y,GOLD);
+        }
+        // Hinged reading lamp, porcelain handset and a coiled lead.
+        a.line(-30,-21,-32,-43,IRON_L,2);
+        a.line(-32,-43,-22,top-6,BRASS,2);
+        a.bolt(-32,-43,true);
+        a.ellipse(-21,top-5,6,3,'#48756a');
+        a.line(-26,top-4,-16,top-4,GOLD);
+        a.line(-24,top-3,-18,top-3,'#ffebb5');
+        a.metal(21,-29,12,9);
+        a.line(22,-30,31,-30,OUT,3);
+        a.line(23,-31,30,-31,'#827384');
+        for(const x of [22,31]) a.circle(x,-29,2,OUT);
+        for(let i=0;i<9;i++) a.circle(32+i%2,-27+i,1,'#412c39',false);
+        a.metal(17,-18,19,6);
+        for(let i=0;i<4;i++) {
+          const x=20+i*4;
+          a.line(x,-15,x+(on?1:-1),-18,BRASS);
+          a.dot(x,-15,on?TEAL:GOLD);
+        }
+        a.bolt(34,-15,true);
+        a.rect(-19,-24,22,4,PAPER);
+        a.line(-16,-23,-6,-23,'#956855');
+        a.dot(0,-22,RED);
+        a.line(-18,-16,-12,-6,OUT,2);
+        a.line(-12,-6,9,-5,OUT,2);
+        a.line(9,-5,19,-14,OUT,2);
+        a.line(-18,-16,-12,-6,'#866058');
+        a.line(-12,-6,9,-5,'#866058');
+        a.line(9,-5,19,-14,'#866058');
         break;
       }
       a.shadow(0, 0, 101);

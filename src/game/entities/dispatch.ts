@@ -207,10 +207,12 @@ export class DispatchBoard extends Entity {
     drawStoryProp(ctx, 'switchboard', x + (this.part === 'switch' ? 8 : -22), y + 16, Number(lit) + (this.part === 'switch' ? 0 : this.part === 'start' ? 2 : 4));
     if (this.part !== 'switch') {
       const seda = npcSprite('seda', NPCS.seda!.face);
-      const frame = frameIndex(0, Math.floor(p.time / 37) % 2, Number(p.time % 173 > 167), 0);
+      const listening = done && p.time % 192 < 88;
+      const plugging = !listening && p.time % 133 < 52;
+      const frame = frameIndex(listening ? 2 : plugging ? 1 : 0, Math.floor(p.time / 37) % 2,
+        Number(p.time % 173 > 167), Number(!plugging && p.player.cx > this.cx + 15));
       ctx.save();
       ctx.translate(Math.round(x + 23), Math.round(y + 16));
-      if (p.player.cx < this.cx + 15) ctx.scale(-1, 1);
       ctx.drawImage(npcDetailFrame('seda', NPCS.seda!.face, seda, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
     }
