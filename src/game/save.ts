@@ -165,8 +165,11 @@ export interface Storage {
 export function storage(): Storage | null {
   try {
     if (typeof localStorage === 'undefined') return null;
-    if (!expedition) return localStorage;
-    const prefix = 'expedition4:';
+    // Playtests may autosave, even when started directly in a room.
+    const preview = import.meta.env?.DEV && typeof location !== 'undefined' &&
+      new URLSearchParams(location.search).get('pack') === 'draft';
+    if (!expedition && !preview) return localStorage;
+    const prefix = (expedition ? 'expedition4:' : '') + (preview ? 'preview:' : '');
     return {
       getItem: k => localStorage.getItem(prefix + k),
       setItem: (k, v) => localStorage.setItem(prefix + k, v),

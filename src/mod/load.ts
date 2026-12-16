@@ -1,14 +1,16 @@
 /**
  * Откуда игра берёт данные при запуске:
  *   1. встроенная игра — код и данные в `src/`;
- *   2. поверх — набор игры из сборки, `mod/game.json` (его пишет редактор; пустой — игра как есть).
+ *   2. поверх — набор игры из сборки, `mod/game.json` или `mod/expedition.json` (его пишет редактор; пустой — игра как есть).
  *
  * Только при разработке (`npm run dev`, сервер редактора) работают два переключателя адресной строки:
  *   `?pack=draft` — вместо набора из сборки взять черновик редактора (предпросмотр);
  *   `?pack=off`   — без набора вообще: встроенная игра как есть.
  * В опубликованной игре их нет: игрок видит только то, что лежит в сборке.
  */
-import shipped from './game.json';
+import classicPack from './game.json';
+import expeditionPack from './expedition.json';
+import { expedition } from '../world/expedition-mode';
 import { DRAFT_KEY } from './keys';
 import { applyPack, packSize, readPack, type GamePack, type Issue } from './pack';
 
@@ -61,5 +63,5 @@ export function loadPack(search = typeof location === 'undefined' ? '' : locatio
     if (mode === 'off') return;
     if (mode === 'draft') return use(stored(DRAFT_KEY), 'draft');
   }
-  use(shipped, 'build');
+  use(expedition ? expeditionPack : classicPack, 'build');
 }

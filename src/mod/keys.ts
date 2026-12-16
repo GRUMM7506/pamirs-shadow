@@ -1,2 +1,3 @@
-/** Где в браузере лежит черновик редактора (только у разработчика: опубликованная игра его не читает). */
-export const DRAFT_KEY = 'pamir_shadow_draft';
+import { expedition } from '../world/expedition-mode';
+
+export const DRAFT_KEY = (expedition ? 'expedition4:' : '') + 'pamir_shadow_draft';

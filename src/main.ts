@@ -35,7 +35,7 @@ setSound(engine);
 void loadTape();
 (window as unknown as { __sound: unknown }).__sound = sound;
 // встроенная игра, поверх — набор правок из сборки (до старта игры)
-if (!expedition) loadPack();
+loadPack();
 const game = new Game(canvas);
 game.input.attach(window);
 sound.setVolumes(game.settings.music, game.settings.sfx);
