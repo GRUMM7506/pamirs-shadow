@@ -157,11 +157,20 @@ with sync_playwright() as p:
     wide.screenshot(path=OUT / "10-city-ramp.png")
     wide.evaluate("""()=>{openBook('free');trip={at:'c_rating_scan',seen:new Set(['c_rating_scan']),keys:new Set(),trail:['c_rating_scan'],via:[],look:false};panel()}""")
     expect(wide.locator(".locked",has_text="Склад табличек")).to_be_visible()
-    wide.evaluate("trip.keys.add('c_service_bridge_hatch');panel()")
-    wide.get_by_role("button",name="Склад табличек",exact=False).click()
-    expect(wide.locator("#body h2")).to_have_text("Склад табличек")
-    wide.get_by_role("button",name="Старый турникет",exact=False).click()
-    expect(wide.locator("#body h2")).to_have_text("Старый турникет")
+    for start, end, opposite in [
+        ("c_rating_scan", "Склад табличек", "Старый турникет"),
+        ("c_address_storehouse", "Старый турникет", "Склад табличек"),
+    ]:
+        wide.evaluate("""room=>{trip.at=room;trip.keys=new Set();trip.seen=new Set([room]);trip.trail=[room];trip.via=[];panel()}""", start)
+        for key in ["c_service_bridge_hatch", "c_rating_wheel"]:
+            wide.evaluate("key=>{trip.keys=new Set([key]);panel()}", key)
+            expect(wide.locator(".locked",has_text=end)).to_be_visible()
+            expect(wide.get_by_role("button",name=end,exact=False)).to_have_count(0)
+        wide.evaluate("trip.keys.add('c_service_bridge_hatch');panel()")
+        wide.get_by_role("button",name=end,exact=False).click()
+        expect(wide.locator("#body h2")).to_have_text(end)
+        wide.get_by_role("button",name=opposite,exact=False).click()
+        expect(wide.locator("#body h2")).to_have_text(opposite)
     phone.evaluate("openBook('frontiers', D.ends.findIndex(r=>r.id==='neon'))")
     expect(phone.locator("#body h2")).to_contain_text("За последней вывеской")
     expect(phone.locator("#body")).to_contain_text("Чайхана над проводами")

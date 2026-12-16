@@ -70,7 +70,7 @@ B.ends=ends.map(o=>{
  B.finds.push({i:B.finds.length+1,key:cache,from:road,returnTo:road,clue:o.clue,puzzle:o.puzzle,reward:o.bonus,need:o.need,seal:stash,cache:true});
  return {id:o.id,kind:o.kind,kindName:kindName[o.kind],title:o.route,room:end,trail:[o.from,road,end],cache,need:o.need,prepare,collect,stash,payoff:o.payoff,arrival:o.arrival,finale:o.finale,back:o.back};
 });
-const shortcut={from:'c_rating_scan',to:'c_address_storehouse',need:['c_service_bridge_hatch'],title:'Нижнее окно склада',note:'Из Старого турникета виден узкий подъём к складу. После восстановления моста из нижнего кармана открывается окно; можно вернуться к Двору фонарщиков, не обходя всю петлю.'};
+const shortcut={from:'c_rating_scan',to:'c_address_storehouse',need:['c_rating_wheel','c_service_bridge_hatch'],title:'Нижнее окно склада',note:'Люк снимает засов, но само окно поднято только после возврата колеса на место. Когда сделано и то и другое, окно открыто в обе стороны: можно вернуться к Двору фонарщиков, не обходя всю петлю.'};
 makePair(T[shortcut.from],T[shortcut.to],shortcut.need,shortcut.note);
 B.cuts.push(shortcut);
 B.oldRoutes=[ [54,156,'Тропа за Пирсом','Искать сухую шерсть у левого края настила. Проём позволяет пройти к пастбищу.'],[63,64,'Слив Отмелей','После дара пловца нырнуть под самый дальний из камышей.'],[64,33,'Старый водовод','Изнутри водовода снять печать на стороне реки. На обратном пути течение быстрее.'],[125,36,'Сквозная трещина','С восточной стороны с крыльями снять печать в стене над Карнизом.'],[139,75,'Печать Колодца','Со стороны Башни сломать печать. Нужны все шесть побед.'],[109,162,'Ниже карты','Найти щель под корнями. Чтобы выйти из черновика, подняться в тот же проём.'] ].map(([i,j,title,note])=>({from:id(i),to:id(j),title,note}));
@@ -137,9 +137,9 @@ return B}
 function validate(B){
  const {rooms:R,edges:E,actions:acts}=B,by=Object.fromEntries(R.map(r=>[r.id,r])), A=Object.fromEntries(acts.map(a=>[a.key,a])), start='c_roof',goal='ending:duty';
  const ok=(k,s)=>k.every(v=>s.has(v)), edge=(e,s)=>!e.blocked&&!e.cost&&(ok(e.need,s)||e.orProject?.some(k=>s.has(k)))&&ok(e.additionalProject||[],s), act=(a,s)=>ok(a.need,s)&&ok(a.additionalProject||[],s);
- function run(skip='',plain=false,proof=false){
+ function run(skip='',plain=false,proof=false,excluded=new Set()){
  let S=new Set,allowed=r=>!plain||(!r.secret&&!r.trial&&!['tugai','asht','under'].includes(r.zone)),ret={},seen,stages=[];
- let pool=E.filter(e=>!plain||!e.hidden&&allowed(by[e.a])&&allowed(by[e.b]));
+ let pool=E.filter(e=>!excluded.has(e.id)&&(!plain||!e.hidden&&allowed(by[e.a])&&allowed(by[e.b])));
  for(;;){
  let out={},rev={};for(let e of pool)if(edge(e,S)){(out[e.a]??=[]).push(e.b);(rev[e.b]??=[]).push(e.a)}
  seen=new Set([start]);for(let v of seen)for(let n of out[v]||[])seen.add(n);
@@ -155,7 +155,10 @@ function validate(B){
  let v=B.validation,full=run('',false,true),plain=run('',true,true);
  v.rim=[];
  const lower=E.filter(e=>e.source==='project'&&[e.a,e.b].includes('c_rating_scan')&&[e.a,e.b].includes('c_address_storehouse'));
- if(lower.length!==2||lower.some(e=>e.need.join()!=='c_service_bridge_hatch')||!full.S.has('c_service_bridge_hatch'))throw Error('city shortcut gate');
+ const cityWheel='c_rating_wheel',cityHatch='c_service_bridge_hatch';
+ if(lower.length!==2||lower.some(e=>edge(e,new Set([cityWheel]))||edge(e,new Set([cityHatch]))||!edge(e,new Set([cityWheel,cityHatch]))))throw Error('city shortcut gate');
+ const withoutShortcut=run('',false,false,new Set(lower.map(e=>e.id)));
+ if(![cityWheel,cityHatch].every(k=>withoutShortcut.S.has(k))||run('q:rafik_rating').seen.has('c_rating_scan'))throw Error('city shortcut bypass or cycle');
  for(const route of B.ends){
   const [start,road,end]=route.trail, cache=route.cache, pair=(a,b)=>E.find(e=>e.a===a&&e.b===b);
   if(!full.S.has(route.collect)||!full.S.has(route.stash)||plain.seen.has(road)||plain.seen.has(end)||plain.seen.has(cache))throw Error('rim reach '+route.id);
