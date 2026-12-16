@@ -539,6 +539,7 @@ export class CoinCache extends Entity {
     ty: number,
     readonly amount: number,
     readonly key: string,
+    readonly purse = false,
   ) {
     super();
     this.x = tx * TILE + 3;
@@ -558,7 +559,12 @@ export class CoinCache extends Entity {
     if (this.dead) return;
     this.dead = true;
     p.save.collected.push(this.key);
-    dropCoins(p, this.cx, this.cy - 4, this.amount);
+    // The sealed purse is one transaction, even if the player immediately reloads.
+    if (this.purse) {
+      p.save.coins += this.amount;
+      p.ring(this.cx, this.cy, 30, '#ffd46b', 20);
+      p.autosave();
+    } else dropCoins(p, this.cx, this.cy - 4, this.amount);
     sound.sfx('chest');
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {

@@ -1,3 +1,4 @@
+import { expedition } from '../world/expedition-mode';
 /** Сохранения: сериализация, миграция версий, слоты в localStorage, экспорт/импорт. */
 import type { Ability } from './player';
 
@@ -163,7 +164,14 @@ export interface Storage {
 
 export function storage(): Storage | null {
   try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
+    if (typeof localStorage === 'undefined') return null;
+    if (!expedition) return localStorage;
+    const prefix = 'expedition4:';
+    return {
+      getItem: k => localStorage.getItem(prefix + k),
+      setItem: (k, v) => localStorage.setItem(prefix + k, v),
+      removeItem: k => localStorage.removeItem(prefix + k),
+    };
   } catch {
     return null;
   }

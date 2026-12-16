@@ -1,3 +1,4 @@
+import { expedition } from '../world/expedition-mode';
 import { LakeLegend, ShoreApple } from './entities/lake-legend';
 import { shoreVisit } from './shore-visit';
 /** Сцена игры: комната, герой, сущности, бой, переходы, свет, HUD. */
@@ -378,6 +379,7 @@ export class Play implements Scene, PlayerHost {
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
     const def = getRoom(id);
     if (!def) throw new Error('Нет комнаты ' + id);
+    if (expedition) this.toast = null;
     const prevZone = this.def?.zone;
     this.def = def;
     this.room = parseRoom(def);

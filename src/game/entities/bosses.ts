@@ -9,7 +9,7 @@ import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
 import { PK } from '../../gfx/particles';
 import { makeCanvas, mix } from '../../gfx/canvas';
-import { bakeScale, HD } from '../../gfx/hd';
+import { bakeScale } from '../../gfx/hd';
 import { drawLeo, gallopPose, LEO, mixPose, walkPose, type LeoAnchors, type LeoPose } from '../../gfx/leopardart';
 import { drawSerpentHead, drawSerpentSign, drawSerpentClaws, drawSerpentSignGlow, drawSerpentHeadGlow } from '../../gfx/serpentart';
 import { drawDevArt, drawDevVeins } from '../../gfx/devart';

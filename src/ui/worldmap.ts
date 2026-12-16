@@ -85,7 +85,7 @@ export function roomInfos(): Map<string, RoomInfo> {
       npc: def.id === 'k_sharif_shop' || pr.ents.some((e) => e.type === 'npc'),
       shrine: pr.ents.some((e) => e.type === 'shrine'),
       fresco: pr.ents.filter((e) => e.type === 'fresco').map((e) => String(e.id)),
-      secrets: pr.ents.filter((e) => e.type === 'secret').map((e) => `secret:${def.id}:${e.x},${e.y}`),
+      secrets: pr.ents.filter((e) => e.type === 'secret').map((e) => typeof e.key === "string" ? e.key : `secret:${def.id}:${e.x},${e.y}`),
     });
   }
   return infos;

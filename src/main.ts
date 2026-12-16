@@ -1,3 +1,4 @@
+import { expedition } from './world/expedition-mode';
 import { enterFullscreen, initFullscreen, initInstall } from './ui/install';
 import { fitScreen, screenFit } from './ui/screen';
 import { initUpdate, watchUpdates } from './ui/update';
@@ -34,7 +35,7 @@ setSound(engine);
 void loadTape();
 (window as unknown as { __sound: unknown }).__sound = sound;
 // встроенная игра, поверх — набор правок из сборки (до старта игры)
-loadPack();
+if (!expedition) loadPack();
 const game = new Game(canvas);
 game.input.attach(window);
 sound.setVolumes(game.settings.music, game.settings.sfx);
@@ -194,7 +195,7 @@ if (directPlay) {
 const api = installDev(game);
 if (directPlay) applyQuery(api);
 else {
-  watchTransferLinks();
+  if (!expedition) watchTransferLinks();
   game.setScene(new Title(game));
 }
 

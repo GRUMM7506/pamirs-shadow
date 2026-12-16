@@ -1,3 +1,5 @@
+import { expedition } from '../expedition-mode';
+import { EXPEDITION } from '../expedition';
 import type { RoomDef } from '../room';
 import { SHARIF } from './sharif';
 import { ASHT } from './asht';
@@ -11,4 +13,4 @@ import { TUGAI } from './tugai';
 import { UNDER } from './under';
 import { VARZOB } from './varzob';
 
-export const ALL_ROOMS: RoomDef[] = [...CITY, ...VARZOB, ...LAKE, ...RUINS, ...CAVES, ...PAMIR, ...HISOR, ...TUGAI, ...ASHT, ...UNDER, ...SHARIF];
+export const ALL_ROOMS: RoomDef[] = expedition ? EXPEDITION : [...CITY, ...VARZOB, ...LAKE, ...RUINS, ...CAVES, ...PAMIR, ...HISOR, ...TUGAI, ...ASHT, ...UNDER, ...SHARIF];

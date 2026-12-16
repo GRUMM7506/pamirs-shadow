@@ -1,0 +1,261 @@
+import { copyRoofCheckpoint } from '../src/game/expedition-copy';
+import { test, expect } from '@playwright/test';
+import type { Game } from '../src/game/game';
+import type { Play } from '../src/game/play';
+import type { Loop } from '../src/engine/loop';
+import { newSave } from '../src/game/save';
+
+type W = Window & { __game: Game; __loop: Loop };
+const slot = 'pamir_shadow_slot_0',
+  modern = 'expedition4:' + slot;
+const bindings: Record<string, string> = {
+  r: 'ArrowRight',
+  l: 'ArrowLeft',
+  u: 'ArrowUp',
+  d: 'ArrowDown',
+  j: 'KeyZ',
+  a: 'KeyX',
+  c: 'KeyC',
+  e: 'Enter',
+  b: 'Escape',
+};
+test.use({ viewport: { width: 960, height: 540 }, hasTouch: true });
+test('Expedition • title to Somon', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  let old = JSON.stringify({ ...newSave(), saveId: 'c_roof', visited: ['c_roof'], coins: 73 });
+  await page.addInitScript(
+    ({ slot, old }) => {
+      if (!localStorage.getItem(slot)) {
+        localStorage.setItem(slot, old);
+        localStorage.setItem('pamir_shadow_last', '0');
+      }
+    },
+    { slot, old },
+  );
+  async function boot() {
+    await page.goto('/?world=expedition&hd=2');
+    await page.waitForFunction(() => !!(window as unknown as W).__loop);
+    await page.evaluate(() => (window as unknown as W).__loop.stop());
+  }
+  const tick = async (n: number) =>
+    page.evaluate((n) => {
+      const g = (window as unknown as W).__game;
+      for (let i = 0; i < n; i++) g.update();
+      const z = g.scene as Play,
+        pl = z.player;
+      return {
+        scene: z.id,
+        room: z.def?.id,
+        x: pl?.cx / 16,
+        y: pl?.bottom / 16,
+        state: pl?.state,
+        hp: z.hp,
+        modal: !!z.modal,
+        coins: z.save?.coins,
+        abilities: z.save?.abilities,
+        flags: z.save?.flags,
+        deaths: z.save?.deaths,
+        items: z.save?.collected,
+        save: z.save?.saveId,
+        device: g.input.device,
+      };
+    }, n);
+  async function run(script: string) {
+    let s = await tick(0);
+    for (const a of script.split(/ +/)) {
+      if (a.startsWith('@')) {
+        if (process.env.NO_SHOTS) continue;
+        await page.evaluate(() => (window as unknown as W).__game.render(1));
+        await page.screenshot({ path: info.outputPath(a.slice(1) + '.png') });
+        continue;
+      }
+      if (a === 'modal') {
+        await page.waitForFunction(() => !!((window as unknown as W).__game.scene as Play).modal);
+        continue;
+      }
+      const [, buttons, n] = a.match(/^([a-z]*)([0-9]*)$/)!;
+      for (const k of buttons) await page.keyboard.down(bindings[k]);
+      s = await tick(Number(n || 1));
+      for (const k of buttons) await page.keyboard.up(bindings[k]);
+      if (process.env.TRACE) console.log(a, s.scene, s.room, s.x, s.y, s.state, s.hp, s.coins, s.modal);
+    }
+    return s;
+  }
+  // Re-save on the original roof in this empty browser profile, then switch modes.
+  await page.goto('/?hd=2');
+  await page.waitForFunction(() => !!(window as unknown as W).__loop);
+  await page.evaluate(() => (window as unknown as W).__loop.stop());
+  expect(await run('60 e 5 e 120')).toMatchObject({ room: 'c_roof', x: 8.5, y: 13, coins: 73 });
+  await run('u modal 20');
+  old = (await page.evaluate((k) => localStorage.getItem(k), slot))!;
+  await boot();
+  const first = await run('60 e 5 e 5 e 5 e 5 e 5 e 100 e 130 @01-roof');
+  expect(first).toMatchObject({ room: 'c_roof', x: 35.5, y: 24, abilities: [], coins: 0 });
+  const route = await run('r58 rj43 r27 rj49 r14 rj49 r29 48 @02-market');
+  expect(route.room).toBe('c_market');
+
+  expect(await run('j38 18 @03-back')).toMatchObject({ room: 'c_roof', y: 29, hp: 5 });
+  expect((await run('l14 55 r95 30 @04-before a 44 @05-lift')).flags.market_awning).toBe(1);
+  expect(await run('r12 rj45 r15 rj45 r25 rj47 r110 12 @06-bazaar')).toMatchObject({
+    room: 'c_bazaar',
+    hp: 5,
+    abilities: [],
+  });
+  expect(await run('j42 10 rj17 35 rj20 35 j40 35 @07-shrine')).toMatchObject({
+    room: 'c_shrine',
+    abilities: [],
+  });
+  expect(await run('r51 modal 95 @08-ability e 20 j45 6 l19 lj23 lc11 l18 14 @09-practice')).toMatchObject({
+    room: 'c_shrine',
+    abilities: ['dash'],
+    y: 10,
+    hp: 5,
+  });
+  expect(await run('r23 55')).toMatchObject({ room: 'c_shrine', y: 13 });
+  expect(await run('d40 30 d83 20 @10-return')).toMatchObject({ room: 'c_bazaar', y: 11 });
+  expect(await run('r9 rj22 rc11 @11-dash r22 10 r160 20 @12-tea u modal 30')).toMatchObject({
+    room: 'c_teahouse',
+    save: 'c_teahouse',
+    state: 'sit',
+    hp: 5,
+  });
+  expect(await run('b 20 l60 10 lj44 l57 l34 lj22 lc11 l23 10 l146 8 @13-back')).toMatchObject({
+    room: 'c_market',
+    hp: 5,
+  });
+  expect(
+    await run('l9 lj44 l26 lj44 l16 lj44 l28 10 @14-awning j42 8 lj17 35 lj22 35 j40 20 @15-return'),
+  ).toMatchObject({ room: 'c_roof', y: 29, hp: 5 });
+  const before = await run('lj17 35 l17 lj43 l18 lj43 l27 lj48 10 @16-roof l14 10 u modal 26 b 12');
+  const pocket = 'lj26 lc11 l18 l11 lj44 l28 45';
+  const bonus = await run('l36 ' + pocket + ' @17-pocket');
+  expect(bonus.coins).toBe(before.coins + 25);
+  expect(bonus.items).toContain('secret:c_roof:letter');
+  expect(await run('r43 rj42 r8 rj26 rc11 r18 10')).toMatchObject({ room: 'c_roof', y: 24, hp: 5 });
+  await boot();
+  expect(await run('60 e 5 e 120')).toMatchObject({
+    room: 'c_roof',
+    save: 'c_roof',
+    x: 39.5,
+    y: 24,
+    coins: bonus.coins,
+  });
+  const again = await run('l40 ' + pocket + ' @18-empty');
+  expect(again.x).toBeLessThan(13);
+  expect(again.coins).toBe(bonus.coins);
+  expect(again.items.filter((k) => k === 'coins:c_roof:letter')).toHaveLength(1);
+  // Inject only a copied test slot. The old namespace remains untouched throughout.
+  const copy = copyRoofCheckpoint(JSON.parse(old));
+  await page.evaluate(({ modern, copy }) => localStorage.setItem(modern, JSON.stringify(copy)), {
+    modern,
+    copy,
+  });
+  await boot();
+  expect(await run('60 e 5 e 120 @19-copy')).toMatchObject({
+    room: 'c_roof',
+    x: 39.5,
+    y: 24,
+    coins: 73,
+    abilities: [],
+  });
+  const reset = await run('r48 90 @20-retry');
+  expect(reset).toMatchObject({ room: 'c_roof', y: 24, hp: 4 });
+  expect(reset.x).toBeLessThan(44);
+  for (let i = 0; i < 4; i++) await run('r22 90');
+  expect(await run('150 @21-respawn')).toMatchObject({ room: 'c_roof', x: 39.5, y: 24, deaths: 1, hp: 5 });
+  expect(await page.evaluate((k) => localStorage.getItem(k), slot)).toBe(old);
+  expect(await page.evaluate(() => localStorage.getItem('pamir_shadow_last'))).toBe('0');
+  expect(await page.evaluate((k) => localStorage.getItem(k), modern)).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
+// Separate benchmark. Fixed launch positions are used here only, never for the route.
+test('Bazaar • keyboard and touch flight envelopes', async ({ page }, info) => {
+  await page.goto('/?world=expedition&room=c_bazaar&tx=14&ty=10&ab=dash&hd=2');
+  await page.waitForFunction(() => !!(window as unknown as W).__loop);
+  await page.evaluate(() => {
+    const w = window as unknown as W;
+    w.__loop.stop();
+    for (let i = 0; i < 60; i++) w.__game.update();
+  });
+  const client = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: number[][]) =>
+    client.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], i) => ({ id: i + 1, x, y })),
+    });
+  const right = [162, 436],
+    jump = [888, 472],
+    dash = [808, 388];
+  const results: number[][] = [];
+  for (const mobile of [false, true]) {
+    const windows: number[] = [];
+    for (let delay = -1; delay <= 43; delay++) {
+      await page.evaluate((flat) => {
+        const g = (window as unknown as W).__game,
+          p = g.scene as Play,
+          z = p.player;
+        p.hitstop = p.respawnT = 0;
+        p.hp = p.maxHearts;
+        z.state = 'normal';
+        z.dashCd = z.jumpBuf = z.dropT = 0;
+        z.body.vx = z.body.vy = 0;
+        z.place((flat ? 8 : 14) * 16 + 3, 11 * 16 - z.body.h);
+        for (let i = 0; i < 3; i++) g.update();
+      }, delay < 0);
+      if (mobile) {
+        await touch('touchStart', [102, 436]);
+        await touch('touchMove', right);
+      } else await page.keyboard.down('ArrowRight');
+      const lead = await page.evaluate(() => {
+        const g = (window as unknown as W).__game;
+        for (let i = 0; i < 15; i++) g.update();
+        return (g.scene as Play).player.cx;
+      });
+      if (mobile) await touch('touchStart', right, jump);
+      else await page.keyboard.down('KeyZ');
+      const fly = (frames: number) =>
+        page.evaluate((frames) => {
+          const g = (window as unknown as W).__game,
+            p = g.scene as Play,
+            z = p.player;
+          const path = [];
+          for (let i = 0; i < frames; i++) {
+            g.update();
+            path.push([z.cx, z.bottom, p.hp]);
+          }
+          return { path, device: g.input.device };
+        }, frames);
+      const first = await fly(delay < 0 ? 49 : delay);
+      expect(first.device).toBe(mobile ? 'touch' : 'kb');
+      if (delay < 0) {
+        const land = first.path.find(([, b]) => b === 176)!;
+        const height = 176 - Math.min(...first.path.map((v) => v[1])),
+          range = land[0] - lead;
+        console.log({ mobile, height, range, flight: first.path.indexOf(land) + 1 });
+        results.push([height, range]);
+        expect(height).toBeGreaterThan(48);
+        expect(range).toBeLessThan(128);
+      } else {
+        expect(lead).toBe(259);
+        if (mobile) await touch('touchStart', right, jump, dash);
+        else await page.keyboard.down('KeyC');
+        const rest = await fly(54 - delay);
+        if (mobile && delay === 22) {
+          await page.evaluate(() => (window as unknown as W).__game.render(1));
+          await page.screenshot({ path: info.outputPath('22-touch.png') });
+        }
+        if (rest.path.some(([x, b, h]) => x >= 400 && b === 176 && h === 5)) windows.push(delay);
+      }
+      if (mobile) await touch('touchEnd');
+      else for (const key of ['ArrowRight', 'KeyZ', 'KeyC']) await page.keyboard.up(key);
+    }
+    console.log({ mobile, windows });
+    expect(windows.at(-1)! - windows[0] + 1).toBe(windows.length);
+    expect(windows.length).toBeGreaterThan(7);
+    expect(windows).toContain(22);
+    results.push(windows);
+  }
+  expect(results.slice(0, 2)).toEqual(results.slice(2));
+});

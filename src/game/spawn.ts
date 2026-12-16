@@ -1,3 +1,4 @@
+import { MarketLift, Cloth } from './entities/expedition';
 /** Фабрика сущностей по описанию из данных комнаты. */
 import { TILE } from '../config';
 import type { EntDef } from '../world/room';
@@ -17,17 +18,21 @@ const str = (v: unknown, d: string): string => (typeof v === 'string' ? v : d);
 export function spawnEntity(def: EntDef, p: Play): Entity | null {
   const { x, y } = def;
   const collected = (kind: string): string | null => {
-    const key = itemKey(p, x, y, kind);
+    const key = str(def.key, itemKey(p, x, y, kind));
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'marketLift':
+      return new MarketLift(p, x, y, num(def.w, 4), String(def.flag));
+    case 'cloth':
+      return new Cloth(x, y, num(def.w, 6), String(def.kind));
     case 'start':
       return null;
     case 'save':
       return new SavePoint(x, y, str(def.id, p.def.id));
     case 'coins': {
       const key = collected('coins');
-      return key ? new CoinCache(x, y, num(def.amount, 5), key) : null;
+      return key ? new CoinCache(x, y, num(def.amount, 5), key, def.purse === true) : null;
     }
     case 'heart':
     case 'vessel': {
@@ -87,7 +92,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'whisper':
       return new Whisper(x, y, num(def.w, 1), num(def.h, 2), str(def.key, ''));
     case 'secret':
-      return new SecretZone(p, x, y, num(def.w, 2), num(def.h, 2));
+      return new SecretZone(p, x, y, num(def.w, 2), num(def.h, 2), str(def.key, ""));
     case 'hint':
       return new HintZone(x, y, num(def.w, 2), num(def.h, 3), str(def.text, ''), str(def.need, '') || null, str(def.afterBoss, '') || null, str(def.unlessFlag, '') || null);
     case 'lightbolt':

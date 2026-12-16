@@ -10,6 +10,7 @@ export function getLang(): Lang {
 }
 
 const DICT: Record<string, [tg: string, en: string]> = {
+  '4.0 · Экспедиция · отдельные слоты': ['4.0 · Экспедитсия · ҷойҳои ҷудо', '4.0 · Expedition · separate saves'],
   'Вступление': ['Муқаддима', 'Prologue'],
   Играть: ['Бозӣ', 'Play'],
   Продолжить: ['Давом додан', 'Continue'],

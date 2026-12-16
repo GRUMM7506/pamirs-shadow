@@ -1,0 +1,129 @@
+import { readFileSync } from 'node:fs';
+import { expect, test } from 'vitest';
+import { EXPEDITION } from '../src/world/expedition';
+import { boundaries, parseRoom, CELL_W, CELL_H } from '../src/world/room';
+import { validateWorld } from '../src/world/validator';
+import { T } from '../src/engine/tilemap';
+import { copyRoofCheckpoint } from '../src/game/expedition-copy';
+import { newSave } from '../src/game/save';
+
+type Condition = { need: string[]; orProject?: string[]; additionalProject?: string[] };
+const plan = JSON.parse(readFileSync('docs/WORLD_4_EXPEDITION.json', 'utf8')) as {
+  rooms: { id: string; x: number; y: number; shape: string[] }[];
+  edges: (Condition & {
+    id: string;
+    a: string;
+    b: string;
+    side: string;
+    at: number[];
+    reverse: string;
+    archiveOnly?: boolean;
+  })[];
+  actions: (Condition & { room: string; key: string })[];
+  walk: { room: string; via: string; add: string[] }[];
+};
+
+test('Exact masks and openings at atlas midpoints, including boundaries inside cutouts', () => {
+  const ids = EXPEDITION.map((r) => r.id);
+  expect(ids).toEqual([...new Set(plan.walk.slice(0, 6).map((s) => s.room))]);
+  for (const r of EXPEDITION) {
+    const source = plan.rooms.find((s) => s.id === r.id)!;
+    expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
+    const { map, ents } = parseRoom(r);
+    for (const e of ents)
+      if (['start', 'save', 'npc', 'merchant', 'shrine', 'lever', 'coins'].includes(e.type)) {
+        expect([map.get(e.x, e.y - 1), map.get(e.x, e.y)]).toEqual([T.EMPTY, T.EMPTY]);
+        expect([T.SOLID, T.ONEWAY]).toContain(map.get(e.x, e.y + 1));
+      }
+    const expected = plan.edges.filter((e) => !e.archiveOnly && e.a === r.id && ids.includes(e.b));
+    const seen: string[] = [];
+    for (const b of boundaries(r)) {
+      const open = [];
+      for (let i = 0; i < b.length; i++) {
+        const x = b.x + (b.dy ? i : 0),
+          y = b.y + (b.dx ? i : 0);
+        if (map.get(x, y) === T.SOLID) continue;
+        open.push(i);
+        const other = EXPEDITION.find(
+          (n) => n.footprint?.[r.y + b.j + b.dy - n.y]?.[r.x + b.i + b.dx - n.x] === '1',
+        )!;
+        expect(other).toBeDefined();
+        expect(
+          parseRoom(other).map.get(x + b.dx + (r.x - other.x) * CELL_W, y + b.dy + (r.y - other.y) * CELL_H),
+        ).toBe(T.EMPTY);
+      }
+      if (!open.length) continue;
+      expect(open.at(-1)! - open[0] + 1).toBe(open.length);
+      const edge = expected.find((e) => e.side === b.side)!;
+      const mid = (open[0] + open.length / 2) / b.length;
+      expect(edge.at).toEqual([b.i + (b.dx ? Number(b.dx > 0) : mid), b.j + (b.dy ? Number(b.dy > 0) : mid)]);
+      expect(plan.edges.find((e) => e.id === edge.reverse)).toMatchObject({
+        a: edge.b,
+        b: r.id,
+        reverse: edge.id,
+      });
+      seen.push(edge.id);
+    }
+    expect(seen.sort()).toEqual(expected.map((e) => e.id).sort());
+  }
+});
+
+test('Market lift and dash independently unlock reachable terrain', () => {
+  const stages: number[] = [];
+  const report = validateWorld(EXPEDITION, {
+    start: 'c_roof',
+    final: 'c_teahouse',
+    onReach: (keys, stand) => {
+      stages.push(stand.size);
+      if (!keys.has('ab:dash')) {
+        expect(stand.has('c_teahouse')).toBe(false);
+        expect(stand.get('c_roof')?.has('12,21')).toBe(false);
+      } else expect(stand.get('c_roof')?.has('12,21')).toBe(true);
+    },
+  });
+  expect(report.errors).toEqual([]);
+  expect(stages).toEqual([2, 4, 5]);
+  // Remove the bars: the gap must remain a real ability check.
+  const bare = EXPEDITION.map((r) => ({ ...r, ents: r.ents?.filter((e) => e.type !== 'gate') }));
+  validateWorld(bare, {
+    onReach: (keys, stand) => {
+      if (!keys.has('ab:dash')) expect(stand.has('c_teahouse')).toBe(false);
+    },
+  });
+});
+
+test('All route conditions through the ordinary ending, without side rewards', () => {
+  const keys = new Set<string>();
+  const allowed = (c: Condition) =>
+    (c.need.every((k) => keys.has(k)) || !!c.orProject?.every((k) => keys.has(k))) &&
+    (c.additionalProject ?? []).every((k) => keys.has(k));
+  for (const [i, step] of plan.walk.entries()) {
+    if (i) {
+      const edge = plan.edges.find((e) => e.id === step.via && !e.archiveOnly)!;
+      expect([edge.a, edge.b, allowed(edge)]).toEqual([plan.walk[i - 1].room, step.room, true]);
+    }
+    for (const key of step.add) {
+      const a = plan.actions.find((a) => a.key === key && a.room === step.room)!;
+      expect(allowed(a), key).toBe(true);
+      expect(key).not.toMatch(/rim_|^amulet:|^secret:|^arena:|^boss:(boar|albasty|khurshed|tigran)$/);
+      keys.add(key);
+    }
+  }
+  expect(keys.has('ending:duty')).toBe(true);
+});
+test('Old coordinates are aliases only on an explicit copy', () => {
+  const original = {
+    ...newSave(),
+    saveId: 'c_roof',
+    dropped: { room: 'c_roof', x: 45, y: 129, amount: 5 },
+    collected: ['coins:c_roof:40,13', 'secret:c_roof:38,12'],
+  };
+  const copy = copyRoofCheckpoint(original);
+  expect(copy).toMatchObject({
+    dropped: null,
+    coins: 5,
+    collected: ['coins:c_roof:letter', 'secret:c_roof:letter'],
+  });
+  expect(original.dropped.amount).toBe(5);
+  expect(original.collected[0]).toBe('coins:c_roof:40,13');
+});

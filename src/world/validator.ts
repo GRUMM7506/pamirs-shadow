@@ -322,6 +322,8 @@ function buildVRoom(def: RoomDef): VRoom {
     }
     // печать: ломкая стена, которую открывают только с одной стороны — как ворота с рычагом за ними
     if (e.type === 'seal') gates.push({ x: e.x, y: e.y, h: Number(e.h ?? 2), w: Number(e.w ?? 1), need: [sealKey(def.id, e)] });
+    if (e.type === 'marketLift')
+      for (let i = 0; i < Number(e.w); i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + e.flag);
     if (e.type === 'neon' || e.type === 'platform') {
       const w = Number(e.w ?? 3);
       for (let i = 0; i < w; i++) extraSupport.set(`${e.x + i},${e.y}`, null);

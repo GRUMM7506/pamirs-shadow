@@ -1,3 +1,4 @@
+import { expedition } from '../world/expedition-mode';
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
 import { addTap, beginTapFrame } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
@@ -166,10 +167,11 @@ export class Title implements Scene {
     out.push('Достижения', 'Облик', 'Магнитофон', 'Настройки', 'Перенос прогресса');
     if (updateSupported() && !updateReady()) out.push('Проверить обновления');
     out.push('Вступление', 'Что нового', 'Титры');
-    return out;
+    return expedition ? out.filter(item => !['Перенос прогресса','Бой со стражами'].includes(item)) : out;
   }
   slotItems(): string[] {
     const s = this.slots[this.slotSel];
+    if (expedition) return s ? ['Играть', 'Стереть', 'Назад'] : ['Новая игра', 'Назад'];
     if (!s) return ['Новая игра', 'Импорт', 'Назад'];
     const out = ['Играть'];
     if (s.flags.cleared) out.push('Новая игра+');
@@ -630,7 +632,7 @@ export class Title implements Scene {
     const story = activeStories[activeStories.length - 1];
     const name = story?.title ? `${t('сюжет')}: ${story.title.length > 28 ? story.title.slice(0, 27) + '…' : story.title}` : '';
     const draft = story?.source === 'draft' ? (name ? ` (${t('черновик')})` : t('черновик')) : '';
-    const tag = name || draft ? `${BUILD} · ${name}${draft}` : BUILD;
+    const tag = expedition ? t('4.0 · Экспедиция · отдельные слоты') : name || draft ? `${BUILD} · ${name}${draft}` : BUILD;
     drawText(ctx, tag, 6, VIEW_H - 12, { color: story ? K.dim : K.faint, shadow: null });
     const zn = ZONES[z].name;
     drawText(ctx, zn, VIEW_W - 6, VIEW_H - 12, { align: 'right', color: UI.dim });

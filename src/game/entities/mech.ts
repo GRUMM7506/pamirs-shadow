@@ -120,6 +120,7 @@ export class Gate extends Entity {
     }
   }
   isOpen(p: Play): boolean {
+    if (this.flag === 'ab:dash') return p.has('dash');
     if (this.flag.startsWith('all:')) return this.flag.slice(4).split(',').every((f) => (p.save.flags[f.trim()] ?? 0) > 0);
     if (this.flag.startsWith('boss:')) return !p.lockedDoors;
     return (p.save.flags[this.flag] ?? 0) > 0;
@@ -334,7 +335,7 @@ export class Lever extends Entity {
     this.on = true;
     p.save.flags[this.flag] = 1;
     sound.sfx('lever');
-    const line = this.flag === 'mill_clutch'
+    const line = this.flag === 'market_awning' ? 'Настил поднят.' : this.flag === 'mill_clutch'
       ? p.save.flags.mill_brake ? 'Ремень натянулся. Колесо пошло.' : 'Ремень натянулся. Под колесом ещё держит стопор.'
       : this.flag === 'mill_return' ? 'Засов мешочного спуска открыт.'
       : this.flag === FANN_DRAIN_LATCH ? 'Люк наверху и сухая дверь внизу открылись.' : 'Где-то открылся проход.';
@@ -683,13 +684,13 @@ const EXIT_NEAR = 44;
 /** Тайник: первый вход засчитывается и остаётся в сохранении. */
 export class SecretZone extends Entity {
   readonly key: string;
-  constructor(p: Play, tx: number, ty: number, tw: number, th: number) {
+  constructor(p: Play, tx: number, ty: number, tw: number, th: number, key = "") {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
     this.w = tw * TILE;
     this.h = th * TILE;
-    this.key = `secret:${p.def.id}:${tx},${ty}`;
+    this.key = key || `secret:${p.def.id}:${tx},${ty}`;
   }
   override update(p: Play): void {
     senseSpark(p, this, this.key);
