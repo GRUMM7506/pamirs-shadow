@@ -88,6 +88,9 @@ export const EXPEDITION: RoomDef[] = [
         [0, 17, 22],
         [22, 24, 24],
         [34, 43, 24],
+        // The first miss lands on a two-step service roof. Both exits are jumpable.
+        [44, 45, 26],
+        [46, 47, 25],
         [48, 53, 22],
         [58, 62, 24],
         [67, 69, 26],
@@ -96,7 +99,6 @@ export const EXPEDITION: RoomDef[] = [
       pits: [
         [18, 21, 27],
         [25, 33, 28],
-        [44, 47, 27],
         [54, 57, 27],
         [63, 66, 29],
       ],
@@ -125,6 +127,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'hint', x: 40, y: 21, w: 4, h: 3, text: '{left} {right} — идти, {jump} — прыжок' },
       { type: 'coins', key: 'coins:c_roof:ridge', x: 51, y: 21, amount: 5 },
       { type: 'secret', key: 'secret:c_roof:letter', x: 11, y: 20, w: 5, h: 2 },
+      { type: 'hint', x: 44, y: 24, w: 4, h: 2, text: 'Удерживай {jump}, чтобы прыгнуть выше' },
       sign(48, 16, 4, 'БОМ', cold),
       sign(40, 14, 3, 'МОҲ', hot, 210),
       ...cache('c_roof:moon', 32, 11, 3, 15),
@@ -132,7 +135,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'cloth', x: 16, y: 19, w: 9, kind: 'letter' },
       { type: 'cloth', x: 72, y: 22, w: 8, kind: 'market' },
     ],
-    { platformRating: 4, dark: 0.32 },
+    { platformRating: 3, dark: 0.32 },
   ),
   build(
     'c_market',
@@ -146,12 +149,12 @@ export const EXPEDITION: RoomDef[] = [
         [13, 17, 13],
         [18, 22, 12],
         [23, 29, 12],
-        [42, 47, 10],
+        [42, 48, 10],
         [52, 59, 11],
       ],
       pits: [
         [30, 41, 15],
-        [48, 51, 14],
+        [49, 51, 14],
       ],
       steps: [
         [9, 11, 7],
@@ -175,6 +178,7 @@ export const EXPEDITION: RoomDef[] = [
     },
     [
       ...cache('c_market:spice', 5, 6, 4, 10),
+      { type: 'hint', x: 9, y: 6, w: 3, h: 2, text: 'Между тюками тянет корицей…' },
       sign(24, 6, 4, 'МЕВА', hot, 190),
       { type: 'lever', x: 28, y: 11, flag: 'market_awning' },
       { type: 'hint', x: 25, y: 9, w: 5, h: 3, text: '{attack} по рычагу', unlessFlag: 'market_awning' },
@@ -216,13 +220,14 @@ export const EXPEDITION: RoomDef[] = [
       ],
     },
     [
+      { type: 'hint', x: 10, y: 4, w: 5, h: 2, text: 'Ветер тянет вверх, к знаку над рынком.' },
       { type: 'merchant', x: 4, y: 10 },
       { type: 'npc', x: 8, y: 10, id: 'rafik' },
       { type: 'gate', flag: 'ab:dash', need: 'ab:dash', x: 28, y: 6, h: 5 },
       { type: 'hint', x: 12, y: 9, w: 5, h: 2, need: 'dash', text: 'Над шипами: {jump}, потом {dash}' },
       { type: 'cloth', x: 17, y: 6, w: 8, kind: 'dash' },
     ],
-    { indoor: true, dark: 0.36, platformRating: 5 },
+    { indoor: true, dark: 0.36, platformRating: 4 },
   ),
   build(
     'c_shrine',
@@ -237,7 +242,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
       steps: [
         [20, 27, 10],
-        [3, 7, 10],
+        [3, 8, 10],
         [13, 16, 13],
       ],
       blocks: [
@@ -252,7 +257,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'hint', x: 13, y: 11, w: 4, h: 2, need: 'dash', text: 'Держи {down}, чтобы спуститься.' },
       sign(8, 10, 4, 'БОД', cold),
       { type: 'shrine', x: 23, y: 12, ability: 'dash' },
-      { type: 'hint', x: 20, y: 7, w: 8, h: 3, need: 'dash', text: 'Прыгни влево, затем {dash}.' },
+      { type: 'hint', x: 20, y: 7, w: 8, h: 3, need: 'dash', text: 'На вершине прыжка влево нажми {dash}.' },
       { type: 'coins', key: 'coins:c_shrine:wind', amount: 5, x: 6, y: 9 },
       { type: 'cloth', x: 12, y: 5, w: 8, kind: 'practice' },
     ],
@@ -289,12 +294,13 @@ export const EXPEDITION: RoomDef[] = [
     },
     [
       { type: 'save', id: 'c_teahouse', x: 19, y: 12 },
+      { type: 'hint', x: 17, y: 11, w: 5, h: 2, text: '{up} у самовара — отдых и сохранение' },
       { type: 'npc', id: 'bobo', x: 25, y: 12 },
       { type: 'cloth', x: 15, y: 6, w: 12, kind: 'tea' },
       { type: 'sign', x: 33, y: 12, dir: 'right', text: 'Дежурная курьеров. Седа ждёт у табло.' },
       { type: 'cloth', x: 43, y: 4, w: 9, kind: 'relay' },
     ],
-    { indoor: true, music: 'chay', dark: 0.26 },
+    { indoor: true, music: 'chay', dark: 0.26, platformRating: 2 },
   ),
   // The roofline drops at Seda's desk. A double span follows the conversation.
   build(

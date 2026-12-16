@@ -233,9 +233,10 @@ test('Expedition • title to the sign maker and back', async ({ page }, info) =
     coins: 73,
     abilities: [],
   });
-  const reset = await run('r48 90 @20-retry');
-  expect(reset).toMatchObject({ room: 'c_roof', y: 24, hp: 4 });
-  expect(reset.x).toBeLessThan(44);
+  expect(await run('r39 60')).toMatchObject({ room: 'c_roof', y: 26, hp: 5 });
+  const reset = await run('rj44 r30 90 @20-retry');
+  expect(reset).toMatchObject({ room: 'c_roof', y: 22, hp: 4 });
+  expect(reset.x).toBeLessThan(54);
   for (let i = 0; i < 4; i++) await run('r22 90');
   expect(await run('150 @21-respawn')).toMatchObject({ room: 'c_roof', x: 39.5, y: 24, deaths: 1, hp: 5 });
   expect(await page.evaluate((k) => localStorage.getItem(k), slot)).toBe(old);
