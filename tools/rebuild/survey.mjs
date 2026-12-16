@@ -1,5 +1,5 @@
 export function survey(B,s,city={}){let A={},T={},layout={},G={},ports={},errors=[];for(let [i,r] of B.rooms.entries()){T[r.id]=i;if(i<28)layout[i]=city[r.id]?[...city[r.id].slice(0,2),city[r.id][2].split('/')]:[r.x,r.y,r.shape]} for(let l of s.split('\n')){if(!l.trim()||l[0]=='#')continue;let [k,x,y,t]=l.trim().split(/\s+/);if(layout[k])throw Error('dup '+k);layout[k]=[+x,+y,t.split('/')] }
 for(let [i,[x,y,v]] of Object.entries(layout)){G[i]=[];let keys=new Set();v.forEach((r,j)=>{if(r.length!=v[0].length)errors.push('width '+i);[...r].forEach((f,k)=>{if(f!=1)return;let t=[x+k,y+j];if(A[t]!=null)errors.push(['overlap',i,A[t],...t]);A[t]=+i;G[i].push(t);keys.add(t.join(','))})});let q=[G[i][0]];for(let [a,d] of q)if(keys.delete([a,d].join(',')))q.push([a+1,d],[a-1,d],[a,d+1],[a,d-1]);if(keys.size)errors.push('disconnected '+i)}
 for(let [i,xys] of Object.entries(G))for(let [x,y] of xys)for(let [dx,dy,side] of [[0,1,'d'],[0,-1,'u'],[1,0,'r'],[-1,0,'l']]){let j=A[[x+dx,y+dy]];if(j==null||j==i)continue;(ports[[i,j]]??=[]).push([x+.5+dx*.5,y+.5+dy*.5,side])}
-for(let e of B.edges){let i=T[e.a],j=T[e.b];if(!ports[[i,j]])errors.push(['gap',i,j])}
+for(let e of B.edges){if(e.archiveOnly)continue;let i=T[e.a],j=T[e.b];if(!ports[[i,j]])errors.push(['gap',i,j])}
 return {G,A,T,layout,ports,errors}}

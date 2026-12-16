@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { survey } from './survey.mjs'
-import { cityPlan } from './expedition-city.mjs'
+import { cityLinks,cityPlan } from './expedition-city.mjs'
 import { ends,endLayout } from './expedition-ends.mjs'
 const home=new URL('../../docs/',import.meta.url)
 const read=path=>fs.readFileSync(new URL(path,import.meta.url),'utf8')
@@ -14,6 +14,7 @@ for(const [a,c,n,title,note] of revision.cuts){
  if(a!== 't_camp')cuts.push([index[a],index[c],n,title,note])
 }
 function shapeWorld(B,layoutText,secrets,cuts,field){
+for(const e of B.edges)if(e.a.startsWith('c_')&&e.b.startsWith('c_'))e.archiveOnly=true;
 const {errors,layout,ports,G,A,T}=survey(B,layoutText+"\n"+endLayout(B.rooms.length+secrets.length),cityPlan), R=B.rooms, E=B.edges, id=i=>R[i].id;
 if(errors.length)throw Error(JSON.stringify(errors));
 const xy=(r)=>({x:r.x,y:r.y,w:r.w,h:r.h,floor:r.floor,shape:r.shape,status:r.status});
@@ -27,7 +28,7 @@ B.meta.expedition={basis:'37e24b5677662fb30384f813a6168678b1d8de75',description:
 B.field=field;
 B.meta.revision='Тропы по высоте · Дальние рубежи';
 B.meta.landmarks=Object.keys(revision.landmarks).length+Object.keys(cityPlan).length;
-B.meta.city={redesigned:Object.keys(cityPlan),revision:'Неоновый круг'};
+B.meta.city={redesigned:Object.keys(cityPlan),revision:'Душанбе с нуля'};
 B.meta.revisedTrails=revision.cuts.map(x=>x[3]);
 B.placeEn=places;
 B.actionEn=JSON.parse(read('expedition-actions-en.json'));
@@ -73,6 +74,9 @@ B.ends=ends.map(o=>{
 const shortcut={from:'c_rating_scan',to:'c_address_storehouse',need:['c_rating_wheel','c_service_bridge_hatch'],title:'Нижнее окно склада',note:'Люк снимает засов, но само окно поднято только после возврата колеса на место. Когда сделано и то и другое, окно открыто в обе стороны: можно вернуться к Двору фонарщиков, не обходя всю петлю.'};
 makePair(T[shortcut.from],T[shortcut.to],shortcut.need,shortcut.note);
 B.cuts.push(shortcut);
+for(const [a,b,need=[]] of cityLinks)makePair(T['c_'+a],T['c_'+b],need,'Новый городской стык');
+const roofJournal=B.field.find(f=>f.room==='c_roof');
+roofJournal.trail=['c_roof','c_market','c_bazaar','c_shrine','c_bazaar','c_teahouse'];
 B.oldRoutes=[ [54,156,'Тропа за Пирсом','Искать сухую шерсть у левого края настила. Проём позволяет пройти к пастбищу.'],[63,64,'Слив Отмелей','После дара пловца нырнуть под самый дальний из камышей.'],[64,33,'Старый водовод','Изнутри водовода снять печать на стороне реки. На обратном пути течение быстрее.'],[125,36,'Сквозная трещина','С восточной стороны с крыльями снять печать в стене над Карнизом.'],[139,75,'Печать Колодца','Со стороны Башни сломать печать. Нужны все шесть побед.'],[109,162,'Ниже карты','Найти щель под корнями. Чтобы выйти из черновика, подняться в тот же проём.'] ].map(([i,j,title,note])=>({from:id(i),to:id(j),title,note}));
 let counts={moved:0,reshaped:0,bent:0,modules:Object.keys(A).length},archives={};
 for(let [i,r] of R.entries()){
@@ -95,6 +99,7 @@ for(let [i,r] of R.entries()){
 }
 let opposed={r:'l',l:'r',u:'d',d:'u'},record={};
 for(let e of E){
+ if(e.archiveOnly)continue;
  let i=T[e.a],j=T[e.b],r=R[i],t=R[j];
  if(i<28&&j<28&&!cityPlan[r.id]&&!cityPlan[t.id]&&e.source!=='project')continue;
  if(e.at)e.previous=Object.fromEntries(['side','entry','at','landing','entryId'].map(k=>[k,e[k]]));
@@ -117,6 +122,7 @@ for(let e of E){
 let inside=(r,t,side)=>[Math.floor(r.x+t[0]+(side=='l'?.01:side=='r'?-.01:0)),Math.floor(r.y+t[1]+(side=='u'?.01:side=='d'?-.01:0))];
 const uniq=new Set;
 for(let e of E){
+ if(e.archiveOnly)continue;
  let i=T[e.a],j=T[e.b],r=R[i],t=R[j];
  if(A[inside(r,e.at,e.side)]!==i||A[inside(t,e.landing,e.entry)]!==j||Math.hypot(r.x+e.at[0]-t.x-e.landing[0],r.y+e.at[1]-t.y-e.landing[1])>.0001)errors.push('seam '+e.id)
  if(uniq.has(e.entryId))errors.push('dup '+e.entryId);uniq.add(e.entryId)
@@ -124,19 +130,19 @@ for(let e of E){
 for(let [i,r] of R.entries()){
  let out=E.filter(e=>e.a==r.id);
  r.exitIds=out.map(e=>e.id);r.condition=E.filter(e=>e.b==r.id).map(e=>e.id);
- if(i>=28||cityPlan[r.id])r.doors=out.map(e=>({side:e.side,at:e.at,to:e.b,edge:e.id}));
+ if(i>=28||cityPlan[r.id])r.doors=out.filter(e=>!e.archiveOnly).map(e=>({side:e.side,at:e.at,to:e.b,edge:e.id}));
  let u=G[i],cell=u.reduce((c,v)=>Math.hypot(v[0]+.5-r.x-r.w/2,v[1]+.5-r.y-r.h/2)<Math.hypot(c[0]+.5-r.x-r.w/2,c[1]+.5-r.y-r.h/2)?v:c);
  r.pin=cell.map((v,k)=>v+.5-(k?r.y:r.x));
  let cache=r.ents.find(e=>e.type=='secret');
  if(cache){let pos=i<28&&!cityPlan[r.id]?[(cache.x+(cache.w||1)/2)/30,(cache.y+(cache.h||1)/2)/17]:[u.at(-1)[0]-r.x+.68,u.at(-1)[1]-r.y+.62];r.cache={at:pos,archive:[cache.x,cache.y],draft:i>=28||!!cityPlan[r.id]}}
 }
 if(errors.length)throw Error(JSON.stringify(errors));
-for(let f of B.field)for(let j=1;j<f.trail.length;j++)if(!E.some(e=>e.a===f.trail[j-1]&&e.b===f.trail[j]&&!e.blocked))throw Error('broken trail '+f.room);
+for(let f of B.field)for(let j=1;j<f.trail.length;j++)if(!E.some(e=>e.a===f.trail[j-1]&&e.b===f.trail[j]&&!e.blocked&&!e.archiveOnly))throw Error('broken trail '+f.room);
 B.meta.changes=counts;
 return B}
 function validate(B){
  const {rooms:R,edges:E,actions:acts}=B,by=Object.fromEntries(R.map(r=>[r.id,r])), A=Object.fromEntries(acts.map(a=>[a.key,a])), start='c_roof',goal='ending:duty';
- const ok=(k,s)=>k.every(v=>s.has(v)), edge=(e,s)=>!e.blocked&&!e.cost&&(ok(e.need,s)||e.orProject?.some(k=>s.has(k)))&&ok(e.additionalProject||[],s), act=(a,s)=>ok(a.need,s)&&ok(a.additionalProject||[],s);
+ const ok=(k,s)=>k.every(v=>s.has(v)), edge=(e,s)=>!e.archiveOnly&&!e.blocked&&!e.cost&&(ok(e.need,s)||e.orProject?.some(k=>s.has(k)))&&ok(e.additionalProject||[],s), act=(a,s)=>ok(a.need,s)&&ok(a.additionalProject||[],s);
  function run(skip='',plain=false,proof=false,excluded=new Set()){
  let S=new Set,allowed=r=>!plain||(!r.secret&&!r.trial&&!['tugai','asht','under'].includes(r.zone)),ret={},seen,stages=[];
  let pool=E.filter(e=>!excluded.has(e.id)&&(!plain||!e.hidden&&allowed(by[e.a])&&allowed(by[e.b])));
@@ -154,6 +160,11 @@ function validate(B){
  }
  let v=B.validation,full=run('',false,true),plain=run('',true,true);
  v.rim=[];
+ const roomsById=id=>by['c_'+id];
+ const roof=E.filter(e=>e.a==='c_roof'&&edge(e,new Set()));
+ if(roof.length!==1||roof[0].b!=='c_market')throw Error('not a new city start');
+ const preSerpent=run('boss:serpent');
+ if(!preSerpent.seen.has('c_boss')||preSerpent.seen.has(roomsById('lantern_stair').id)||preSerpent.seen.has(roomsById('antenna').id))throw Error('city progression bypass');
  const lower=E.filter(e=>e.source==='project'&&[e.a,e.b].includes('c_rating_scan')&&[e.a,e.b].includes('c_address_storehouse'));
  const cityWheel='c_rating_wheel',cityHatch='c_service_bridge_hatch';
  if(lower.length!==2||lower.some(e=>edge(e,new Set([cityWheel]))||edge(e,new Set([cityHatch]))||!edge(e,new Set([cityWheel,cityHatch]))))throw Error('city shortcut gate');
@@ -174,17 +185,28 @@ function validate(B){
  for(let k of Object.keys(v.noFinalIfMissing)){
  let q=run(k);if(q.S.has(goal)||q.seen.has(v.closedBefore[k]))throw Error('bypass '+k);v.noFinalIfMissing[k]=q.seen.size
  }
- let ids=R.map(r=>r.id),pairs=[...new Set(E.filter(e=>!e.blocked&&!e.cost).map(e=>[e.a,e.b].sort().join('|')))].map(s=>s.split('|'));
+ let ids=R.map(r=>r.id),pairs=[...new Set(E.filter(e=>!e.archiveOnly&&!e.blocked&&!e.cost).map(e=>[e.a,e.b].sort().join('|')))].map(s=>s.split('|'));
  let bridges=pairs.filter(pair=>{let q=new Set([pair[0]]),adj={};for(let p of pairs)if(pair!==p){let [a,b]=p;(adj[a]??=[]).push(b);(adj[b]??=[]).push(a)}for(let x of q)for(let y of adj[x]||[])q.add(y);return !q.has(pair[1])});
  v.project={pairs:pairs.length,rank:pairs.length-ids.length+1,bridges};
  let route=[],s=new Set;
  const add=(room,chapter,keys=[])=>{
- let p=route.at(-1)?.room,via=p&&E.find(e=>e.a===p&&e.b===room&&edge(e,s));
+ let p=route.at(-1)?.room;
+ if(p===room&&!keys.length)return;
+ let via=p&&E.find(e=>e.a===p&&e.b===room&&edge(e,s));
+ if(p&&!via&&p.startsWith('c_')&&room.startsWith('c_')){
+  const q=[[p]],seen=new Set([p]);
+  for(const path of q){
+   const last=path.at(-1);
+   if(last===room){path.slice(1,-1).forEach(x=>add(x,chapter));return add(room,chapter,keys)}
+   for(const e of E)if(e.a===last&&e.b.startsWith('c_')&&!seen.has(e.b)&&edge(e,s)){seen.add(e.b);q.push([...path,e.b])}
+  }
+ }
  if(p&&!via)throw Error('stuck '+p+' '+room);
  for(let k of keys){if(!A[k]||A[k].room!==room||!act(A[k],s))throw Error('event '+k);s.add(k)}
  route.push({room,chapter,via:via?.id||null,add:keys})
  };
  for(let [i,w] of B.walk.entries()){
+ if([1,2,12,13,16,17,19,25,26,27].includes(i))continue;
  let n=j=>add(ids[j],w.chapter);
  if(i===35){n(33);n(34);continue}
  if(i===37){n(31);n(118);n(31);n(35)}

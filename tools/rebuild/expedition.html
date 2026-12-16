@@ -44,7 +44,7 @@ main.open aside{display:block}main.open #surface{height:49%}#asideTop{position:s
 </style></head><body>
 <header>
 <svg class="mark" viewBox="0 0 52 52" fill="none" stroke="#edca8a" stroke-width="1.5"><path d="M26 2 50 26 26 50 2 26Z M9 28 20 18 26 25 33 15 44 29 26 43Z M15 34 26 32 37 34 M26 13v7m-3-4h6"/><path d="m17 23 3-3 4 5-4-1-4 3m12-2 5-8 5 7-5-2-3 5" fill="#ebc886" stroke="none"/></svg>
-<div class="brand"><b>Тень Памира</b><small>Экспедиция 4.0 · Неоновый круг</small></div>
+<div class="brand"><b>Тень Памира</b><small>Экспедиция 4.0 · Душанбе с нуля</small></div>
 <div class="toggle"><button id="base">Игра</button><button id="plan" class="active">Экспедиция</button></div>
 <button id="reach">◉ Доступность</button><button id="safe">◌ Без спойлеров</button></header>
 <nav><div class="search"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="#bbced2" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input type="search" id="q" placeholder="Комната или ID" autocomplete="off" aria-label="Найти комнату"><div id="hits" hidden></div></div>
@@ -64,7 +64,7 @@ const keys=Object.keys(D.skills),sideName={l:'Запад',r:'Восток',d:'Н
 const layers={skills:['✧','Способности','#ffdf90'],boss:['♛','Боссы','#ff9689'],save:['♦','Самовары','#a0f8f2'],quests:['⚑','Побочки','#b9e986'],secret:['◈','Секреты','#d6aafa'],views:['◎','Панорамы','#a9d2ff'],npc:['●','Жители','#f2e9dd'],amulet:['◉','Амулеты','#fac682'],trial:['⚔','Испытания','#f6b66e']};
 let project=true,safe=false,access=false,chosen=new Set(),layersOn=new Set(),zone='',selected='',mode='world',tab='overview',step=-1,chapter=-1,routeView=false,hover='',W,H,X,Y,K,ratio=.84,available=new Set(),flags=new Set(),poster=false,marks=[],hoverId='',screen={},scopeRooms=[],byCell={},worldLabels=[],tourPoints=[];
 const mobile=()=>innerWidth<=880,esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),active=b=>b?'active':'',btn=(t,act,c='')=>'<button class="'+c+'" onclick="'+act+'">'+t+'</button>',link=(i,t)=>btn(esc(t||R[i].name),"go('"+i+"')",'tag'),pts=a=>a.map(v=>+v.toFixed(2)).join(', '),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-D.topologies[1].cost='Высокая. Первый вариант сохранял исходное положение комнат. Экспедиция меняет 153 контура, в том числе 12 в Душанбе.';
+D.topologies[1].cost='Высокая. Первый вариант сохранял исходное положение комнат. Экспедиция меняет 159 контуров, в том числе 18 в Душанбе.';
 const anchors2={city:[4.2,6],varzob:[4,-11],pamir:[19,-12],lake:[-13,-12],ruins:[-23,4],caves:[-23,21],asht:[-25,-17],tugai:[14,12],under:[-7,24],hisor:[-9,6]};
 const fields={journal:D.field,traces:D.finds,paths:D.cuts,old:D.oldRoutes,frontiers:D.ends};
 $('find-count').textContent=' · '+D.finds.length;
@@ -169,7 +169,7 @@ function trailDraw(seq,c,via=[]){
  }}
 function pilotDraw(){
  const p=trip,seen=exits().filter(t=>t.visible),map=new Set([...p.seen,...seen.map(t=>t.e.b)]);
- for(let k of map)room(R[k]);for(let e of D.edges)if(p.seen.has(e.a)&&p.seen.has(e.b)&&!e.blocked)seam(e);trailDraw(p.trail.slice(-6),gold,p.via.slice(-5));
+ for(let k of map)room(R[k]);for(let e of D.edges)if(p.seen.has(e.a)&&p.seen.has(e.b)&&!e.blocked&&!e.archiveOnly)seam(e);trailDraw(p.trail.slice(-6),gold,p.via.slice(-5));
  for(let {e,ok} of seen){
  let r=R[e.b],v=R[p.at],x=sx(v.x+e.at[0]),y=sy(v.y+e.at[1]),c=ok?e.hidden?violet:mint:'#ff9287';
  circle(x,y,9,'#0c1822',c);label(ok?dir[e.side]:'×',x,y,14,c,'bold');
@@ -214,7 +214,7 @@ $('print').onclick=()=>{let w=C.width,h=C.height,z=Math.min(3,5400/Math.max(W,H)
 
 
 const canSee=r=>r&&(project||r.status!='new')&&(!safe||(!r.secret&&!['under','asht'].includes(r.zone)&&!r.trial));
-const valid=e=>e&&(project||e.source!=='project')&&canSee(R[e.a])&&canSee(R[e.b])&&(!safe||!e.hidden&&!e.blocked);
+const valid=e=>e&&(project?!e.archiveOnly:e.source!=='project')&&canSee(R[e.a])&&canSee(R[e.b])&&(!safe||!e.hidden&&!e.blocked);
 const edges=r=>r.exitIds.map(i=>E[i]).filter(valid);
 const save=r=>r.save||project&&r.plannedSave,actions=r=>D.actions.filter(a=>a.room===r.id&&(!a.project||project)),actKeys=a=>a.need.concat(project?a.additionalProject||[]:[]),all=a=>a.every(k=>flags.has(k));
 const unlocked=e=>!e.blocked&&!e.cost&&(all(e.need)||project&&e.orProject?.some(k=>flags.has(k)))&&(!project||all(e.additionalProject||[]));
@@ -301,15 +301,31 @@ function outlines(old,r){
  return '<figure>'+svg+'</svg><figcaption>'+title+' · '+o.w+' × '+o.h+'</figcaption></figure>'};
  return '<div class="compare-plans">'+fig(old,'До')+fig(r,'Проект')+'</div>';
 }
+const cityTrails=[
+ ['Первый маршрут',['c_roof','c_market','c_bazaar','c_shrine','c_bazaar','c_teahouse']],
+ ['Выход после Змея',['c_boss','c_metro','c_bazaar','c_shrine','c_antenna']],
+ ['Фонарная петля',['c_lantern_stair','c_lamplighters_yard','c_laundry_walkways','c_night_yard','c_rating_scan','c_rating_ramp','c_service_bridge','c_night_yard']]];
+let cityTrail=0;
+function showCityTrail(i){cityTrail=i;panel();draw()}
+function drawCityTrail(){
+ if(!project||safe||zone!=='city'||tab!=='city')return;
+ const ids=cityTrails[cityTrail][1],paint=[gold,mint,violet][cityTrail];
+ trailDraw(ids,paint);
+ for(const [i,id] of [...new Set(ids)].entries()){
+  const [x,y]=center(R[id]);circle(sx(x),sy(y),9,'#101d26',paint,1.5);label(i+1+'',sx(x),sy(y)+.5,11,paint,'bold','center');
+ }
+}
 function cityBook(){
- const h=head('Душанбе · 12 переработанных комнат','Неоновый круг')
- +'<p>Верх читается по крышам и вывескам, низ по сухим настилам и следам воды. В карточке каждой комнаты сравниваются старый контур и проект.</p>';
+ const h=head('Душанбе · новая сеть улиц и переходов','Душанбе с нуля')
+ +'<p>Первый круг проходит с Крыш через Ночной рынок к рывку. После боя город открывается с тыльной стороны: через Метро и Фонарный район. В карточке каждой комнаты сравниваются старый контур и проект.</p>';
  const sections=[
-  ['Крыши и коллектор',['c_roof','c_sewer']],
+  ['Первый круг',['c_roof','c_market','c_bazaar','c_shrine','c_teahouse']],
+  ['Подземная развязка',['c_underpass','c_boss','c_metro','c_alley','c_sewer','c_depot']],
+  ['Северные выходы',['c_antenna','c_tower']],
   ['Фонарщики и нижний круг',['c_lantern_stair','c_address_storehouse','c_night_yard','c_service_bridge','c_rating_scan','c_rating_ramp']],
   ['Диспетчерский склон',['c_dispatch_window','c_dispatch_shaft','c_dispatch_switch','c_last_call']]];
  const f=D.ends.findIndex(o=>o.id==='neon');
- return h+btn('⚐ Восточные крыши → чайхана',"openBook('frontiers',"+f+")",'full ink')
+ return h+cityTrails.map(([title],i)=>btn(title,'showCityTrail('+i+')','full '+active(cityTrail===i))).join('')+btn('⚐ Восточные крыши → чайхана',"openBook('frontiers',"+f+")",'full ink')
  +sections.map(([name,ids])=>'<h3>'+name+'</h3>'+ids.map(id=>'<div class="route-card">'+link(id)+'<small>'+esc(R[id].cityBrief)+'</small></div>').join('')).join('');
 }
 function landmarks(){
@@ -323,7 +339,7 @@ function intro(){
  let n=scopeRooms.filter(r=>!zone||r.zone==zone);
  h+='<p>'+n.length+' комнат · '+(zone?n.filter(save).length+' точек отдыха':Object.keys(names).filter(z=>n.some(r=>r.zone==z)).length+' регионов')+'</p>';
  if(project&&!safe&&zone){
- if(zone==='city')h+=btn('⌖ Неоновый круг: до и после',"showTab('city')",'primary full');
+ if(zone==='city')h+=btn('⌖ Душанбе с нуля: до и после',"showTab('city')",'primary full');
  const f=D.ends.findIndex(o=>R[o.room].zone===zone);
  if(f!==-1)h+=btn('⚐ Дальний рубеж: '+esc(D.ends[f].title),"openBook('frontiers',"+f+")",'full ink');
  }
@@ -408,7 +424,7 @@ function panel(){
  else if(tab=='city'&&project&&!safe)h=cityBook();
  else if(tab=='index'){
   let a=scopeRooms.filter(r=>(!zone||zone==r.zone)&&matches(r));
-  h=head(a.length+' комнат',zone?names[zone]:'Указатель')+(zone==='city'&&project&&!safe?btn('⌖ Неоновый круг: до и после',"showTab('city')",'primary full'):'')+(layersOn.size?btn('Снять фильтры','layersOn.clear();refresh()','full'):'')+a.sort((a,b)=>a.zone.localeCompare(b.zone)||a.y-b.y||a.x-b.x).map(listing).join('');
+  h=head(a.length+' комнат',zone?names[zone]:'Указатель')+(zone==='city'&&project&&!safe?btn('⌖ Душанбе с нуля: до и после',"showTab('city')",'primary full'):'')+(layersOn.size?btn('Снять фильтры','layersOn.clear();refresh()','full'):'')+a.sort((a,b)=>a.zone.localeCompare(b.zone)||a.y-b.y||a.x-b.x).map(listing).join('');
  }else if(tab=='guide'){
  h=head('Полевые знаки','Легенда')+legend()+line('Как читать', 'Чем выше комната на листе, тем выше её этаж. Просветы соединяют только соседние грани. Золотая риска — условие, красный крест — закрыто. Стрелка ведёт вниз по одностороннему ходу. Вложенный контур — самостоятельная комната.')+Object.entries(layers).filter(([k])=>!safe||k=='save').map(([k,[s,t,c]])=>btn(icon(k)+' &nbsp; '+t,"layer('"+k+"')",'full')).join('')+line('Масштаб','Колесо или два пальца. Нажмите на название региона, затем на контур. Внутри исходной комнаты светлые линии показывают пол, красные — опасности. В игре клетка содержит 30 × 17 тайлов. Маски экспедиции даны в условных модулях.')+line('Доступность','Симуляция от Крыш. Можно выбирать набор умений, но к святилищу нужно добраться. Проверки на движение являются оценками. Условия мелких предметов остаются внутри комнат.')+'<code>'+D.meta.sha+'</code>'
  }else h=intro();
@@ -632,7 +648,7 @@ function draw(){
  for(let j=-24;j<35;j++){let y=sy(j);if(y>50&&y<H-50&&j%4==0&&W>600&&!poster)label((j>0?'−':j<0?'+':'')+Math.abs(j),12,y,10,'#70888e','mono','left')}
  g.lineJoin='round';for(let r of scopeRooms)if(!poster||!zone||r.zone==zone)room(r);
  for(let e of D.edges)if(valid(e))seam(e);
- route();for(let r of scopeRooms)decorations(r);worldType();mapMarks();
+ route();for(let r of scopeRooms)decorations(r);worldType();mapMarks();drawCityTrail();
  if(mode=='room'&&selected&&!safe&&step<0){
  let r=R[selected],used=[];
  for(let e of edges(r)){

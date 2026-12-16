@@ -49,7 +49,7 @@ const styles={city:['#166258','#6cd9bf','ДУШАНБЕ',5,8.8],varzob:['#455e42
  if(l)box(x+l,y+u,p,h-u-d,b);if(a)box(x+w-p-a,y+u,p,h-u-d,b);if(u)box(x+l,y+u,w-l-a,p,b);if(d)box(x+l,y+h-p-d,w-l-a,p,b)
  if(!zone&&r.status=='new')for(let j=6;j<=14;j+=4)box(x+j,y+16-j*.65,2,1,b)
  })}
- for(let e of D.edges){if(e.blocked||e.oneWay||zone&&R[e.a].zone!=zone||e.id>e.reverse&&(!zone||R[e.b].zone==zone))continue;let r=R[e.a],x=X(r.x+e.at[0]),y=Y(r.y+e.at[1]),hor='lr'.includes(e.side),c=e.hidden?vio:r.zone!=R[e.b].zone?gold:'#8eafb7',u=zone?2:1;
+ for(let e of D.edges){if(e.archiveOnly||e.blocked||e.oneWay||zone&&R[e.a].zone!=zone||e.id>e.reverse&&(!zone||R[e.b].zone==zone))continue;let r=R[e.a],x=X(r.x+e.at[0]),y=Y(r.y+e.at[1]),hor='lr'.includes(e.side),c=e.hidden?vio:r.zone!=R[e.b].zone?gold:'#8eafb7',u=zone?2:1;
  box(x-(hor?4:2)*u,y-(hor?2:4)*u,(hor?9:5)*u,(hor?5:9)*u,dark);box(x-(hor?4:1)*u,y-(hor?1:4)*u,(hor?9:3)*u,(hor?3:9)*u,c);if(zone&&e.need.length)circle(x,y,2,'#e59558')}
  for(let [i,r] of rooms.entries()){let x=X(r.x+r.pin[0]),y=Y(r.y+r.pin[1]);
  if(r.cache){let [a,b]=r.cache.at;a=X(r.x+a);b=Y(r.y+b);circle(a,b,zone?7:4,dark);circle(a,b,zone?6:3,vio);circle(a,b,zone?3:1,dark)}

@@ -30,7 +30,7 @@ for(let k of Object.keys(layers)){layer(k);layer(k)}
 $('q').value='крыш';search();verify($('hits').innerHTML.includes('Крыши'),'search');
 $('safe').onclick();verify(!scopeRooms.some(t=>t.secret)&&$('bar').hidden,'leak');$('safe').onclick();
 for(let t of ['variants','bridges','guide','overview','index','landmarks','city'])showTab(t);
-for(let e of D.edges)if(!e.blocked)verify(Math.abs(R[e.a].x+e.at[0]-R[e.b].x-e.landing[0])<.001,'mode switch '+e.a);
+for(let e of D.edges)if(!e.blocked&&!e.archiveOnly)verify(Math.abs(R[e.a].x+e.at[0]-R[e.b].x-e.landing[0])<.001,'mode switch '+e.a);
 $('print').onclick();return {...result,taps}
 `;
 return Function('atob','document','window','innerWidth','innerHeight','Path2D','ResizeObserver','requestAnimationFrame',src)(atob,doc,win,w+(w>800?325:0),hh+160,class{constructor(){return nu()}},class{observe(){}},f=>f())}

@@ -26,7 +26,7 @@ with sync_playwright() as p:
     expect(wide.locator("#body h2")).to_contain_text("Слышно до города")
     wide.screenshot(path=OUT / "01-world.png")
     wide.locator("#landmarks").click()
-    expect(wide.locator("#brief-metrics")).to_contain_text("34 ориентира")
+    expect(wide.locator("#brief-metrics")).to_contain_text("50 ориентира")
     wide.screenshot(path=OUT / "02-landmarks.png")
     wide.locator("#zone").select_option("lake")
     wide.screenshot(path=OUT / "03-lake.png")
@@ -49,9 +49,9 @@ with sync_playwright() as p:
     assert download.value.suggested_filename.endswith(".png")
     wide.evaluate("region('')")
     wide.get_by_role("button", name="Пройти путь с Крыш", exact=False).click()
-    expect(wide.locator("#tour")).to_contain_text("1 / 168")
+    expect(wide.locator("#tour")).to_contain_text("1 / 170")
     wide.locator("#next").click()
-    expect(wide.locator("#tour")).to_contain_text("2 / 168")
+    expect(wide.locator("#tour")).to_contain_text("2 / 170")
 
     phone = page_for(viewport={"width":393, "height":852}, device_scale_factor=2, is_mobile=True, has_touch=True)
     phone.locator("#zone").select_option("lake")
@@ -142,18 +142,26 @@ with sync_playwright() as p:
     assert not wide.evaluate("scopeRooms.some(r=>r.rim)")
     wide.locator("#safe").click()
     wide.locator("#zone").select_option("city")
-    wide.get_by_role("button",name="Неоновый круг: до и после",exact=False).click()
-    expect(wide.locator("#body h2")).to_have_text("Неоновый круг")
+    wide.get_by_role("button",name="Душанбе с нуля: до и после",exact=False).click()
+    expect(wide.locator("#body h2")).to_have_text("Душанбе с нуля")
+    assert wide.evaluate("edges(R.c_roof).map(e=>e.b).join()")=="c_market"
+    wide.locator("#base").click()
+    assert set(wide.evaluate("edges(R.c_roof).map(e=>e.b)"))=={"c_alley","c_antenna"}
+    wide.locator("#plan").click()
+    wide.get_by_role("button",name="Душанбе с нуля: до и после",exact=False).click()
     wide.screenshot(path=OUT / "09-city-overview.png")
+    wide.get_by_role("button",name="Фонарная петля",exact=True).click()
+    assert wide.evaluate("cityTrail")==2
+    wide.screenshot(path=OUT / "12-lantern-loop.png")
     wide.get_by_role("button",name="Нижний пандус",exact=True).click()
     expect(wide.locator(".compare-plans")).to_contain_text("До · 1 × 1")
-    expect(wide.locator(".compare-plans")).to_contain_text("Проект · 3 × 3")
+    expect(wide.locator(".compare-plans")).to_contain_text("Проект · 3 × 2")
     wide.locator("#base").click()
     assert wide.evaluate("R.c_rating_ramp.shape.join('/')")=="1"
     assert wide.evaluate("R.c_rating_ramp.rows.length")>0
     assert wide.evaluate("scopeRooms.filter(r=>r.zone==='city').length")==28
     wide.locator("#plan").click()
-    assert wide.evaluate("R.c_rating_ramp.shape.join('/')")=="100/101/111"
+    assert wide.evaluate("R.c_rating_ramp.shape.join('/')")=="010/111"
     wide.screenshot(path=OUT / "10-city-ramp.png")
     wide.evaluate("""()=>{openBook('free');trip={at:'c_rating_scan',seen:new Set(['c_rating_scan']),keys:new Set(),trail:['c_rating_scan'],via:[],look:false};panel()}""")
     expect(wide.locator(".locked",has_text="Склад табличек")).to_be_visible()
