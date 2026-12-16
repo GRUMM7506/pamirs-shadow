@@ -44,7 +44,7 @@ main.open aside{display:block}main.open #surface{height:49%}#asideTop{position:s
 </style></head><body>
 <header>
 <svg class="mark" viewBox="0 0 52 52" fill="none" stroke="#edca8a" stroke-width="1.5"><path d="M26 2 50 26 26 50 2 26Z M9 28 20 18 26 25 33 15 44 29 26 43Z M15 34 26 32 37 34 M26 13v7m-3-4h6"/><path d="m17 23 3-3 4 5-4-1-4 3m12-2 5-8 5 7-5-2-3 5" fill="#ebc886" stroke="none"/></svg>
-<div class="brand"><b>Тень Памира</b><small>Экспедиция 4.0 · Дальние рубежи</small></div>
+<div class="brand"><b>Тень Памира</b><small>Экспедиция 4.0 · Неоновый круг</small></div>
 <div class="toggle"><button id="base">Игра</button><button id="plan" class="active">Экспедиция</button></div>
 <button id="reach">◉ Доступность</button><button id="safe">◌ Без спойлеров</button></header>
 <nav><div class="search"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="#bbced2" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input type="search" id="q" placeholder="Комната или ID" autocomplete="off" aria-label="Найти комнату"><div id="hits" hidden></div></div>
@@ -64,7 +64,7 @@ const keys=Object.keys(D.skills),sideName={l:'Запад',r:'Восток',d:'Н
 const layers={skills:['✧','Способности','#ffdf90'],boss:['♛','Боссы','#ff9689'],save:['♦','Самовары','#a0f8f2'],quests:['⚑','Побочки','#b9e986'],secret:['◈','Секреты','#d6aafa'],views:['◎','Панорамы','#a9d2ff'],npc:['●','Жители','#f2e9dd'],amulet:['◉','Амулеты','#fac682'],trial:['⚔','Испытания','#f6b66e']};
 let project=true,safe=false,access=false,chosen=new Set(),layersOn=new Set(),zone='',selected='',mode='world',tab='overview',step=-1,chapter=-1,routeView=false,hover='',W,H,X,Y,K,ratio=.84,available=new Set(),flags=new Set(),poster=false,marks=[],hoverId='',screen={},scopeRooms=[],byCell={},worldLabels=[],tourPoints=[];
 const mobile=()=>innerWidth<=880,esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),active=b=>b?'active':'',btn=(t,act,c='')=>'<button class="'+c+'" onclick="'+act+'">'+t+'</button>',link=(i,t)=>btn(esc(t||R[i].name),"go('"+i+"')",'tag'),pts=a=>a.map(v=>+v.toFixed(2)).join(', '),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-D.topologies[1].cost='Высокая. Первый вариант сохранял исходное положение комнат. Экспедиция меняет 141 контур за границами города.';
+D.topologies[1].cost='Высокая. Первый вариант сохранял исходное положение комнат. Экспедиция меняет 153 контура, в том числе 12 в Душанбе.';
 const anchors2={city:[4.2,6],varzob:[4,-11],pamir:[19,-12],lake:[-13,-12],ruins:[-23,4],caves:[-23,21],asht:[-25,-17],tugai:[14,12],under:[-7,24],hisor:[-9,6]};
 const fields={journal:D.field,traces:D.finds,paths:D.cuts,old:D.oldRoutes,frontiers:D.ends};
 $('find-count').textContent=' · '+D.finds.length;
@@ -112,7 +112,7 @@ function fieldPage(){
 }
 function brief(r){
  if(!project||safe)return '';
- let h=r.spatial?'<p class="blue">'+esc(r.spatial)+'</p>':'';
+ let h=r.cityBrief?'<h3>'+esc(r.cityBrief)+'</h3>':''; h+=r.spatial?'<p class="blue">'+esc(r.spatial)+'</p>':'';
  if(r.cache)h+='<small>◈ '+(r.cache.draft?'Новое место тайника. Исходный тайл ':'Тайник · тайл ')+pts(r.cache.archive)+'</small>';
  for(let [k,list] of Object.entries(fields))list.forEach((o,i)=>{
  if(o.room==r.id||[o.from,o.key,o.to].includes(r.id)||k==='frontiers'&&o.trail.includes(r.id))
@@ -301,6 +301,17 @@ function outlines(old,r){
  return '<figure>'+svg+'</svg><figcaption>'+title+' · '+o.w+' × '+o.h+'</figcaption></figure>'};
  return '<div class="compare-plans">'+fig(old,'До')+fig(r,'Проект')+'</div>';
 }
+function cityBook(){
+ const h=head('Душанбе · 12 переработанных комнат','Неоновый круг')
+ +'<p>Верх читается по крышам и вывескам, низ по сухим настилам и следам воды. В карточке каждой комнаты сравниваются старый контур и проект.</p>';
+ const sections=[
+  ['Крыши и коллектор',['c_roof','c_sewer']],
+  ['Фонарщики и нижний круг',['c_lantern_stair','c_address_storehouse','c_night_yard','c_service_bridge','c_rating_scan','c_rating_ramp']],
+  ['Диспетчерский склон',['c_dispatch_window','c_dispatch_shaft','c_dispatch_switch','c_last_call']]];
+ const f=D.ends.findIndex(o=>o.id==='neon');
+ return h+btn('⚐ Восточные крыши → чайхана',"openBook('frontiers',"+f+")",'full ink')
+ +sections.map(([name,ids])=>'<h3>'+name+'</h3>'+ids.map(id=>'<div class="route-card">'+link(id)+'<small>'+esc(R[id].cityBrief)+'</small></div>').join('')).join('');
+}
 function landmarks(){
  let groups={};for(let r of D.rooms.filter(land))(groups[r.zone]??=[]).push(r);
  let h=head('Экспедиция · новая геометрия','Тропы по высоте')+'<div id="brief-metrics"><span class="revision-chip">'+D.meta.landmarks+' ориентира</span><span class="revision-chip">'+D.meta.revisedTrails.length+' обходов</span><span class="revision-chip">Геометрия проектная</span></div><p>Высота, возвраты и проходы меняют маршрут. Выберите ориентир, чтобы сравнить его контур с игрой и увидеть обе стороны двери.</p>';
@@ -312,11 +323,12 @@ function intro(){
  let n=scopeRooms.filter(r=>!zone||r.zone==zone);
  h+='<p>'+n.length+' комнат · '+(zone?n.filter(save).length+' точек отдыха':Object.keys(names).filter(z=>n.some(r=>r.zone==z)).length+' регионов')+'</p>';
  if(project&&!safe&&zone){
+ if(zone==='city')h+=btn('⌖ Неоновый круг: до и после',"showTab('city')",'primary full');
  const f=D.ends.findIndex(o=>R[o.room].zone===zone);
  if(f!==-1)h+=btn('⚐ Дальний рубеж: '+esc(D.ends[f].title),"openBook('frontiers',"+f+")",'full ink');
  }
  if(!safe&&!zone&&project){
- h+='<p>Над Крышами горит одно окно. На обратном пути ты поймёшь, для кого оставляли свет.</p>'+btn('Разрезы и новые ориентиры',"showTab('landmarks')",'full')+btn('◎ Дневник · RU / EN',"openBook('journal')",'full ink')+btn('⚐ Дальние рубежи · 9 маршрутов',"openBook('frontiers')",'full ink')+btn('◇ Тайные места',"openBook('traces')",'full ink')+btn('▷ Пройти путь с Крыш','walk(0)','primary full')+'<h3>Пять походов</h3>';
+ h+='<p>Над Крышами горит одно окно. На обратном пути ты поймёшь, для кого оставляли свет.</p>'+btn('Разрезы и новые ориентиры',"showTab('landmarks')",'full')+btn('◎ Дневник · RU / EN',"openBook('journal')",'full ink')+btn('⚐ Дальние рубежи · 10 маршрутов',"openBook('frontiers')",'full ink')+btn('◇ Тайные места',"openBook('traces')",'full ink')+btn('▷ Пройти путь с Крыш','walk(0)','primary full')+'<h3>Пять походов</h3>';
  D.journeys.forEach((j,i)=>h+=btn('<span class="num">0'+(i+1)+'</span><span>'+j.title+'<small>'+j.minutes+' мин · цель</small></span><span class="arrow">›</span>','journey('+i+')','item'));
  }else if(!safe&&!project){
  h+='<p>Показаны реальные границы комнат. Доступность рассчитана по упрощённым условиям. У сломанного стыка Площади стоит крест.</p>'+line('Порядок ориентиров',D.validation.baseRouteOrder.map(i=>link(i)).join(' '))+'<small>Проектные проходы и новые самовары выключены.</small>';
@@ -393,9 +405,10 @@ function panel(){
  if(tab=='book'&&book)h=fieldPage();else if(tab=='variants'&&!safe)h=variants();else if(tab=='bridges'&&project&&!safe)h=bridges();else if(tab=='card'&&selected)h=card(R[selected]);
  else if(tab=='journey'&&project&&!safe)h=journeyCard(chapter);
  else if(tab=='landmarks'&&project&&!safe)h=landmarks();
+ else if(tab=='city'&&project&&!safe)h=cityBook();
  else if(tab=='index'){
   let a=scopeRooms.filter(r=>(!zone||zone==r.zone)&&matches(r));
-  h=head(a.length+' комнат',zone?names[zone]:'Указатель')+(layersOn.size?btn('Снять фильтры','layersOn.clear();refresh()','full'):'')+a.sort((a,b)=>a.zone.localeCompare(b.zone)||a.y-b.y||a.x-b.x).map(listing).join('');
+  h=head(a.length+' комнат',zone?names[zone]:'Указатель')+(zone==='city'&&project&&!safe?btn('⌖ Неоновый круг: до и после',"showTab('city')",'primary full'):'')+(layersOn.size?btn('Снять фильтры','layersOn.clear();refresh()','full'):'')+a.sort((a,b)=>a.zone.localeCompare(b.zone)||a.y-b.y||a.x-b.x).map(listing).join('');
  }else if(tab=='guide'){
  h=head('Полевые знаки','Легенда')+legend()+line('Как читать', 'Чем выше комната на листе, тем выше её этаж. Просветы соединяют только соседние грани. Золотая риска — условие, красный крест — закрыто. Стрелка ведёт вниз по одностороннему ходу. Вложенный контур — самостоятельная комната.')+Object.entries(layers).filter(([k])=>!safe||k=='save').map(([k,[s,t,c]])=>btn(icon(k)+' &nbsp; '+t,"layer('"+k+"')",'full')).join('')+line('Масштаб','Колесо или два пальца. Нажмите на название региона, затем на контур. Внутри исходной комнаты светлые линии показывают пол, красные — опасности. В игре клетка содержит 30 × 17 тайлов. Маски экспедиции даны в условных модулях.')+line('Доступность','Симуляция от Крыш. Можно выбирать набор умений, но к святилищу нужно добраться. Проверки на движение являются оценками. Условия мелких предметов остаются внутри комнат.')+'<code>'+D.meta.sha+'</code>'
  }else h=intro();

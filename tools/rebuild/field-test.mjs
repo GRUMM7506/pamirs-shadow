@@ -6,7 +6,7 @@ const ids={},nil=()=>{},nu=()=>new Proxy({measureText:t=>({width:String(t).lengt
 let src=html.split('<script>')[1].split('</script>')[0]+'\n'+`
 const verify=(v,msg)=>{if(!v)throw Error(msg)};
 const result={k:K,labels:worldLabels.length};
-verify(scopeRooms.length===289,'init');setAll(true);verify(available.size===289,'reach '+available.size);
+verify(scopeRooms.length===292,'init');setAll(true);verify(available.size===292,'reach '+available.size);
 for(let k of ['journal','traces','old','paths','frontiers']){
  let count={journal:12,traces:D.finds.length,old:6,paths:D.cuts.length,frontiers:D.ends.length}[k];
  for(let i=0;i<count;i++){openBook(k,i);focusArea(tri(fields[book][pg]));if(k==='journal'){stampIt();switchEn();switchEn()}
@@ -29,7 +29,7 @@ setMode(true);region('');setAll(false);result.start=available.size;
 for(let k of Object.keys(layers)){layer(k);layer(k)}
 $('q').value='крыш';search();verify($('hits').innerHTML.includes('Крыши'),'search');
 $('safe').onclick();verify(!scopeRooms.some(t=>t.secret)&&$('bar').hidden,'leak');$('safe').onclick();
-for(let t of ['variants','bridges','guide','overview','index','landmarks'])showTab(t);
+for(let t of ['variants','bridges','guide','overview','index','landmarks','city'])showTab(t);
 for(let e of D.edges)if(!e.blocked)verify(Math.abs(R[e.a].x+e.at[0]-R[e.b].x-e.landing[0])<.001,'mode switch '+e.a);
 $('print').onclick();return {...result,taps}
 `;

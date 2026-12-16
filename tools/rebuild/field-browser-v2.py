@@ -26,7 +26,7 @@ with sync_playwright() as p:
     expect(wide.locator("#body h2")).to_contain_text("Слышно до города")
     wide.screenshot(path=OUT / "01-world.png")
     wide.locator("#landmarks").click()
-    expect(wide.locator("#brief-metrics")).to_contain_text("22 ориентира")
+    expect(wide.locator("#brief-metrics")).to_contain_text("34 ориентира")
     wide.screenshot(path=OUT / "02-landmarks.png")
     wide.locator("#zone").select_option("lake")
     wide.screenshot(path=OUT / "03-lake.png")
@@ -100,7 +100,7 @@ with sync_playwright() as p:
     expect(phone.locator("#body")).to_contain_text("60 монет")
     phone.evaluate("openBook('free');en=false;panel()")
 
-    for i in range(9):
+    for i in range(len(wide.evaluate('D.ends'))):
         page = phone if i == 4 else wide
         page.evaluate("""i=>{const f=D.ends[i];trip={at:f.trail[0],seen:new Set([f.trail[0]]),keys:new Set(),trail:[f.trail[0]],via:[],look:false};openBook('free');}""", i)
         info = page.evaluate("""i=>{const f=D.ends[i];return {...f,names:f.trail.map(i=>R[i].name),cacheName:R[f.cache].name,ids:D.validation.rim[i]}}""", i)
@@ -140,7 +140,33 @@ with sync_playwright() as p:
     wide.locator("#q").fill("Мешок под снеговой бровкой")
     expect(wide.locator("#hits")).to_contain_text("Совпадений нет")
     assert not wide.evaluate("scopeRooms.some(r=>r.rim)")
+    wide.locator("#safe").click()
+    wide.locator("#zone").select_option("city")
+    wide.get_by_role("button",name="Неоновый круг: до и после",exact=False).click()
+    expect(wide.locator("#body h2")).to_have_text("Неоновый круг")
+    wide.screenshot(path=OUT / "09-city-overview.png")
+    wide.get_by_role("button",name="Нижний пандус",exact=True).click()
+    expect(wide.locator(".compare-plans")).to_contain_text("До · 1 × 1")
+    expect(wide.locator(".compare-plans")).to_contain_text("Проект · 3 × 3")
+    wide.locator("#base").click()
+    assert wide.evaluate("R.c_rating_ramp.shape.join('/')")=="1"
+    assert wide.evaluate("R.c_rating_ramp.rows.length")>0
+    assert wide.evaluate("scopeRooms.filter(r=>r.zone==='city').length")==28
+    wide.locator("#plan").click()
+    assert wide.evaluate("R.c_rating_ramp.shape.join('/')")=="100/101/111"
+    wide.screenshot(path=OUT / "10-city-ramp.png")
+    wide.evaluate("""()=>{openBook('free');trip={at:'c_rating_scan',seen:new Set(['c_rating_scan']),keys:new Set(),trail:['c_rating_scan'],via:[],look:false};panel()}""")
+    expect(wide.locator(".locked",has_text="Склад табличек")).to_be_visible()
+    wide.evaluate("trip.keys.add('c_service_bridge_hatch');panel()")
+    wide.get_by_role("button",name="Склад табличек",exact=False).click()
+    expect(wide.locator("#body h2")).to_have_text("Склад табличек")
+    wide.get_by_role("button",name="Старый турникет",exact=False).click()
+    expect(wide.locator("#body h2")).to_have_text("Старый турникет")
+    phone.evaluate("openBook('frontiers', D.ends.findIndex(r=>r.id==='neon'))")
+    expect(phone.locator("#body h2")).to_contain_text("За последней вывеской")
+    expect(phone.locator("#body")).to_contain_text("Чайхана над проводами")
+    phone.screenshot(path=OUT / "11-city-mobile.png")
     assert not errors,errors
     assert not traffic,traffic
-    print("PASS: offline desktop+mobile, EN/RU search, true touch pinch, keyboard, secret gates/return, PNG, exact trail; nine reward routes incl. retreat, cache and reward once.")
+    print("PASS: offline desktop+mobile, EN/RU search, true touch pinch, keyboard, secret gates/return, PNG, exact trail; ten reward routes, city before/after and shortcut gate incl. return.")
     browser.close()

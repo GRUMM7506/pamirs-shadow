@@ -1,3 +1,4 @@
+import { cityEnd } from './expedition-city.mjs'
 // World-atlas proposals only: no in-game IDs for awarded equipment or checkpoints.
 export const ends = [
  { id:'ridge', from:'v_ribs', need:['ab:wall','boss:dev'], kind:'boss',
@@ -90,6 +91,7 @@ export const ends = [
    puzzle:'Обернуться с включённым чарогом и пройти за неподвижной тенью.',
    bonus:'50 монет и кадр для альбома, не часть условия 100% сюжетных предметов.',
    back:'Нижняя съёмочная полка ведёт назад к галерее; выход остаётся доступен без победы.' }
+ ,cityEnd
 ];
 const masks=[[[1,0],[2,0],[2,1]],[[3,1],[4,1],[4,0],[4,-1]],[[2,-1],[2,-2],[3,-2]]];
 export function endLayout(offset) {
