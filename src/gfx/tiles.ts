@@ -188,7 +188,10 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
 
   // ── маска твёрдого в пикселях (с полем в один тайл) и два поля расстояний ──
   const din = new Uint16Array(PW * PH); // для твёрдого: до воздуха
-  const dout = new Uint16Array(PW * PH); // для воздуха: до твёрдого
+  // Outdoor city rooms have no rock fringe. With no authored back wall
+  // there are no pixels that can sample the exterior distance field.
+  const needsRear = zid !== 'city' || !!backMask?.includes(1);
+  const dout = new Uint16Array(needsRear ? PW * PH : 0);
   for (let ty = -1; ty <= map.h; ty++)
     for (let tx = -1; tx <= map.w; tx++) {
       const s = solidAt(tx, ty);
@@ -197,11 +200,11 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
       for (let y = 0; y < TILE; y++) {
         const row = (y0 + y) * PW + x0;
         din.fill(s ? 60000 : 0, row, row + TILE);
-        dout.fill(s ? 0 : 60000, row, row + TILE);
+        if (needsRear) dout.fill(s ? 0 : 60000, row, row + TILE);
       }
     }
   chamfer(din, PW, PH);
-  chamfer(dout, PW, PH);
+  if (needsRear) chamfer(dout, PW, PH);
 
   // ── палитры: тон × глубина ──
   const pal = z.rock.map(hexRgb);
@@ -237,7 +240,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
     }
   });
   const tone = frontMaterialTone(z, W, H, mseed, seed);
-  const backTone = backMaterialTone(z, W, H, mseed + 50, seed);
+  const backTone = needsRear ? backMaterialTone(z, W, H, mseed + 50, seed) : null;
   /** Глубина каймы задней породы вокруг твёрдого (px); 0 — зона без каймы. */
   const fringe = zid === 'caves' ? 46 : zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 20 : zid === 'pamir' ? 22 : 0;
   // низ ближайшего твёрдого над клеткой (px). Кайма тает с высотой открытого воздуха над пикселем: у свода она
@@ -274,8 +277,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const hasFake = map.data.includes(T.FAKE);
   const kImg = hasFake ? fc.createImageData(W, H) : null;
   const kd = kImg?.data;
-  const bImg = bc.createImageData(W, H);
-  const bd = bImg.data;
+  const bImg = needsRear ? bc.createImageData(W, H) : null;
+  const bd = bImg?.data;
 
   for (let ty = 0; ty < map.h; ty++)
     for (let tx = 0; tx < map.w; tx++) {
@@ -283,7 +286,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
       const sol = solidish(t);
       const isBack = !sol && backMask !== null && backMask[ty * map.w + tx] === 1;
       if (!sol && !isBack && fringe === 0) continue;
-      const out = sol ? (t === T.FAKE && kd ? kd : fd) : bd;
+      const out = sol ? (t === T.FAKE && kd ? kd : fd) : bd!;
       for (let yy = 0; yy < TILE; yy++) {
         const y = ty * TILE + yy;
         for (let xx = 0; xx < TILE; xx++) {
@@ -317,7 +320,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
               const thr = fringe * air * (0.45 + 0.95 * fringeN(x / 23, y / 23)) * (fgy < -2 ? 0.3 : 1);
               if (d > thr || (d > thr - 4 && BAYER[(y & 3) * 4 + (x & 3)]! / 16 > (thr - d) / 4)) continue;
             }
-            let tn = backTone(x, y);
+            let tn = backTone!(x, y);
             tn = Math.max(0, Math.min(16, Math.round(tn * 4)));
             const aoF = Math.min(7, (d / 22) * 7 + BAYER[(y & 3) * 4 + (x & 3)]! / 16);
             const li = (tn * 8 + Math.floor(aoF)) * 3;
@@ -368,7 +371,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
     }
   // Relief spans many tiles; the fake-wall buffer is included without exposing its borders.
   sculptWalls(W,H,z,seed,fd,bd,kd);
-  bc.putImageData(bImg, 0, 0);
+  if (bImg) bc.putImageData(bImg, 0, 0);
   fc.putImageData(fImg, 0, 0);
   let fake: HTMLCanvasElement | null = null;
   if (kImg) {
@@ -378,7 +381,6 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
 
   // глубина в пикселях в точке (для окон и декора)
   const depthAt = (x: number, y: number): number => din[(Math.max(-PAD, Math.min(H + PAD - 1, y)) + PAD) * PW + Math.max(-PAD, Math.min(W + PAD - 1, x)) + PAD]! / 3;
-  const openAt = (x: number, y: number): number => dout[(Math.max(-PAD, Math.min(H + PAD - 1, y)) + PAD) * PW + Math.max(-PAD, Math.min(W + PAD - 1, x)) + PAD]! / 3;
 
   // Fit three-storey proportions to the foreground. Check the complete opening:
   // four corners alone could span a notch or paint across a secret pocket.
@@ -844,7 +846,6 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         }
       }
     }
-  void openAt;
   return { back, front, fake, glows, edges, edgeColor: platformEdge(zid) };
 }
 

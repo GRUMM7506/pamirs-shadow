@@ -6,6 +6,18 @@ import { platformPixels, platformVariant, PLATFORM_VARIANTS } from '../src/gfx/p
 import { hexRgb } from '../src/gfx/canvas';
 
 describe('large terrain relief and readable breakable walls',()=>{
+  it('keeps the same city masonry when an empty rear layer is omitted',()=>{
+    const w=96,h=72;
+    const front=new Uint8ClampedArray(w*h*4).fill(75);
+    const fake=new Uint8ClampedArray(front.length);
+    fake.set(front.subarray(0,front.length/2));
+    front.fill(0,0,front.length/2);
+    const outdoor=front.slice(), hidden=fake.slice();
+    sculptWalls(w,h,ZONES.city,42,front,new Uint8ClampedArray(front.length),fake);
+    sculptWalls(w,h,ZONES.city,42,outdoor,undefined,hidden);
+    expect(outdoor).toEqual(front);
+    expect(hidden).toEqual(fake);
+  });
   it('changes wall colours, preserves all masks and continues across hidden walls',()=>{
     const w=192,h=128;
     for(const z of Object.values(ZONES)){

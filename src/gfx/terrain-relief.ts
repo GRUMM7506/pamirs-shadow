@@ -20,15 +20,16 @@ const STYLES: Record<ZoneDef['id'], Style> = {
 };
 
 /** The same artwork crosses ordinary and hidden walls; the alpha masks never change. */
-export function sculptWalls(w: number, h: number, z: ZoneDef, seed: number, front: Layer, back: Layer, fake?: Layer): void {
+export function sculptWalls(w: number, h: number, z: ZoneDef, seed: number, front: Layer, back: Layer | undefined, fake?: Layer): void {
   const [stepX,stepY,hue,architecture]=STYLES[z.id];
   const tint=hexRgb(hue);
   for(const rear of [true,false]){
+    if (rear && !back) continue;
     const salt=seed+(rear?919:709);
     const at=(x:number,y:number):Layer|undefined=>{
       if(x<0||y<0||x>=w||y>=h)return undefined;
       const i=(y*w+x)*4+3;
-      if(rear)return back[i]!>0?back:undefined;
+      if(rear)return back && back[i]!>0?back:undefined;
       if(front[i]!>0)return front;
       return fake&&fake[i]!>0?fake:undefined;
     };
