@@ -574,6 +574,7 @@ export class CoinCache extends Entity {
     twinkle(ctx, x + 6, y + 3, (p.time + this.amount * 11) % 70);
   }
   override lights(p: Play): void {
+    if (this.purse && p.map.get(Math.floor(this.cx/TILE), Math.floor(this.cy/TILE)) === T.FAKE && p.fakeAlpha > 0.5) return;
     p.lightLayer.add(this.cx, this.cy, 26, '#ffd46b', 0.3, 0.2);
   }
 }

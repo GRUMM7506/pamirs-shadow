@@ -20,7 +20,8 @@ const bindings: Record<string, string> = {
   b: 'Escape',
 };
 test.use({ viewport: { width: 960, height: 540 }, hasTouch: true });
-test('Expedition • title to Somon', async ({ page }, info) => {
+test('Expedition • title to the sign maker and back', async ({ page }, info) => {
+  test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   let old = JSON.stringify({ ...newSave(), saveId: 'c_roof', visited: ['c_roof'], coins: 73 });
@@ -71,7 +72,9 @@ test('Expedition • title to Somon', async ({ page }, info) => {
         continue;
       }
       if (a === 'modal') {
-        await page.waitForFunction(() => !!((window as unknown as W).__game.scene as Play).modal);
+        await page.waitForFunction(() => !!((window as unknown as W).__game.scene as Play).modal, undefined, {
+          timeout: 3000,
+        });
         continue;
       }
       const [, buttons, n] = a.match(/^([a-z]*)([0-9]*)$/)!;
@@ -120,7 +123,78 @@ test('Expedition • title to Somon', async ({ page }, info) => {
     state: 'sit',
     hp: 5,
   });
-  expect(await run('b 20 l60 10 lj44 l57 l34 lj22 lc11 l23 10 l146 8 @13-back')).toMatchObject({
+  // Walk the whole call circuit before returning to the roofs. The pad must
+  // resist walking, and letting the relay expire must leave it retryable.
+  const line = '14 e 4 e ';
+  expect(
+    await run('b 20 r130 10 rj48 r32 rj47 r100 12 r48 14 @23-seda u modal ' + line.repeat(2) + '18 r39 10'),
+  ).toMatchObject({ room: 'c_dispatch_room', hp: 5, modal: false });
+  const practice = await run(
+    'rj32 12 r5 rj20 rc11 r21 15 r20 rj23 rc11 r26 15 r26 rj40 r124 10 @24-frame r78 12',
+  );
+  expect(practice.room).toBe('c_dispatch_practice');
+  expect(practice.flags.c_dispatch_dash).toBeFalsy();
+  expect((await run('l72 10 rc11 32 r50 rj42 r69 12')).flags.c_dispatch_dash).toBe(1);
+  const late = await run('r4 rj22 rc11 r23 10 r14 rj36 8 l14 10 u 190');
+  expect(late).toMatchObject({ room: 'c_dispatch_yard', hp: 5 });
+  expect(late.flags.c_dispatch_signal).toBeFalsy();
+  expect((await run('u r15 rj19 rc11 @25-relay r23 10 u 22')).flags.c_dispatch_signal).toBe(1);
+  expect(await run('l11 lj19 lc11 l24 10 j41 10 lj20 33 lj21 35 j40 30')).toMatchObject({
+    room: 'c_dispatch_shaft',
+    hp: 5,
+  });
+  expect(
+    await run('r26 rj19 rc11 r20 12 r28 rj21 rc11 r24 14 @26-shaft rj22 31 lj16 32 j42 35'),
+  ).toMatchObject({ room: 'c_dispatch_switch', hp: 5 });
+  expect((await run('r55 12 @27-board u 22')).flags.c_dispatch_called).toBe(1);
+  expect(await run('r122 44 r48 rj40 r161 10')).toMatchObject({ room: 'c_dispatch_window', hp: 5 });
+  expect(
+    (
+      await run(
+        'r45 rj19 rc11 r21 12 @28-cradle r42 rj19 rc11 r21 12 r44 12 u modal ' + line.repeat(3) + '18',
+      )
+    ).flags.c_dispatch_done,
+  ).toBe(1);
+  expect(
+    await run('l30 lj32 14 l5 lj21 lc11 l23 12 l30 lj21 lc11 l23 14 lj20 32 j41 8 j42 24'),
+  ).toMatchObject({ room: 'c_last_call', hp: 5 });
+  expect(
+    (await run('r53 8 rj43 8 r3 rj20 rc11 29 j42 10 r69 10 @29-pulley u 30')).flags.c_caller_shutter,
+  ).toBe(1);
+  expect(
+    (await run('l60 12 d60 8 r43 12 @30-maker u modal ' + line.repeat(4) + '15')).flags.c_caller_met,
+  ).toBe(1);
+  expect(await run('l32 lj17 lc11 l25 16 l108 8 lj45 l75 15')).toMatchObject({
+    room: 'c_dispatch_switch',
+    hp: 5,
+    y: 11,
+  });
+  expect(await run('l47 lj21 lc11 l24 15 l39 lj20 lc11 l27 19 l69 14 d54 18')).toMatchObject({
+    room: 'c_dispatch_shaft',
+    hp: 5,
+  });
+  expect(await run('l20 55 l6 lj24 lc11 l30 15 l14 lj21 lc11 l25 13 l24 12 d50 17')).toMatchObject({
+    room: 'c_dispatch_yard',
+    hp: 5,
+  });
+  expect(
+    await run(
+      'l22 lc11 l90 14 l102 lj40 l112 15 l43 lj19 lc11 l19 18 l14 lj22 lc11 l25 12 l153 12 lj40 l38 lj41 l20 lj43 l180 15 u modal 23',
+    ),
+  ).toMatchObject({ room: 'c_teahouse', hp: 5, state: 'sit' });
+  await boot();
+  expect(await run('60 e 5 e 120')).toMatchObject({
+    room: 'c_teahouse',
+    hp: 5,
+    flags: {
+      c_dispatch_dash: 1,
+      c_dispatch_signal: 1,
+      c_dispatch_called: 1,
+      c_dispatch_done: 1,
+      c_caller_met: 1,
+    },
+  });
+  expect(await run('20 l60 10 lj44 l57 l34 lj22 lc11 l23 10 l146 8 @13-back')).toMatchObject({
     room: 'c_market',
     hp: 5,
   });

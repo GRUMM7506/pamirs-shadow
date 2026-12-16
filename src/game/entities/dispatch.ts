@@ -70,7 +70,7 @@ export class DispatchPad extends Entity {
 export class DispatchSprint extends Entity {
   remaining = 0;
 
-  constructor(tx: number, ty: number) {
+  constructor(tx: number, ty: number, readonly returnHatch = false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -80,6 +80,7 @@ export class DispatchSprint extends Entity {
     if (p.save.flags[SIGNAL] || p.modal) return;
     if (closeTo(this, p, 29) && p.input.pressed('up')) {
       p.input.consume();
+      if (this.returnHatch) p.toast = null;
       this.remaining = WINDOW;
       sound.sfx('neon_on');
     }
@@ -87,7 +88,7 @@ export class DispatchSprint extends Entity {
     if (this.atReceiver(p) && p.input.pressed('up')) {
       p.input.consume();
       this.remaining = 0;
-      latch(p, SIGNAL, 'Линия замкнулась. Из шахты ответил звонок.');
+      latch(p, SIGNAL, this.returnHatch ? 'Звонок слева. Люк над рычагом открыт.' : 'Линия замкнулась. Из шахты ответил звонок.');
       return;
     }
     if (--this.remaining === 0) p.toastMsg('Сигнал погас. Вернись к рычагу.', '#ddbc9b');
@@ -121,6 +122,13 @@ export class DispatchSprint extends Entity {
       ctx.fillRect(x + 6 + Math.round(dx * t), y - 44 + Math.round((1 - Math.abs(2 * t - 1)) * 4), 4, 2);
       ctx.fillStyle = '#bd9765';
       ctx.fillRect(x - 3, y - 25, Math.round(22 * this.remaining / WINDOW), 1);
+    }
+    if (ok && this.returnHatch) {
+      // Three successive lights point back from the receiver to the hatch.
+      for (let i=0;i<3;i++) {
+        ctx.fillStyle = Math.floor(p.time/10)%3===i ? '#baffde' : '#499383';
+        for (let j=-4;j<=4;j++) ctx.fillRect(x+dx-35-i*10+Math.abs(j), y-56+j, 2, 1);
+      }
     }
     if (!ok && closeTo(this, p, 29)) prompt(p, x + 8, y - 56, live ? 'Запустить снова' : 'Поднять рычаг');
     if (!ok && live && this.atReceiver(p)) prompt(p, x + dx + 8, y - 56, 'Замкнуть линию');

@@ -18,6 +18,7 @@ import { isFannMine, paintFannMine } from '../gfx/fann-mine';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
 import { renderProfile } from '../gfx/render-profile';
 import { cityArchitecture } from '../gfx/city-architecture';
+import { neonStreet } from '../gfx/expedition-city';
 import { sogdArchitecture } from '../gfx/sogd-architecture';
 import { hisorArchitecture } from '../gfx/hisor-architecture';
 import { tugaiSurveyArchitecture } from '../gfx/tugai-architecture';
@@ -1197,7 +1198,7 @@ export class Play implements Scene, PlayerHost {
       if (n >= 0) avoid.push({ x: e.x, y: e.y, l: n, r: n === 6 ? 5 : n });
     }
     const scene = planScenery(this.map, this.def.zone, back, this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff), avoid, this.def.sceneryDensity);
-    const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogdArchitecture(this.def.id) ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
+    const architecture = expedition && this.def.zone === 'city' ? neonStreet(this.def) : cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogdArchitecture(this.def.id) ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
     scene.architecture = architecture ?? varzobArchitecture(this.def.id);
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.
@@ -1680,6 +1681,16 @@ export class Play implements Scene, PlayerHost {
       ctx.globalAlpha = this.fakeAlpha;
       blitLayer(ctx, this.layers.fake, camX, camY);
       ctx.globalAlpha = 1;
+      // Two hiding places may share a camera. Fade only the one being entered.
+      if (expedition && this.fakeAlpha < 0.999) {
+        for (const e of this.room.ents) {
+          if (e.type !== 'secret') continue;
+          const x = e.x * TILE, y = e.y * TILE, w = Number(e.w) * TILE, h = Number(e.h) * TILE;
+          if (this.player.cx > x - TILE && this.player.cx < x + w + TILE &&
+              this.player.cy > y - TILE && this.player.cy < y + h + TILE) continue;
+          ctx.drawImage(this.layers.fake, x, y, w, h, x - camX, y - camY, w, h);
+        }
+      }
     }
     // Маскировка тайника получает тот же туман, что обычная стена: проём не выдаёт себя пятном.
     if (!fogBack) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);

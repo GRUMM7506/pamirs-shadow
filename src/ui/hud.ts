@@ -6,6 +6,7 @@
  * достижение стоят в одной верхней полосе друг под другом. Анимации идут по игровому времени
  * (`p.time`): на экране 120 Гц они не ускоряются, а на снимках с остановленным циклом — предсказуемы.
  */
+import { expedition } from '../world/expedition-mode';
 import { FRAME, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { charWidth, drawText, textWidth } from '../gfx/font';
 import { fitToast, type ToastFit } from './toastfit';
@@ -377,7 +378,7 @@ function updateNotes(p: Play): void {
   if (t && !isAch && t === hint.src) {
     hint.t = hint.keep ? 99 : t.t;
     hint.alpha = clamp01(t.t < 10 && !hint.keep ? t.t / 10 : t.t > 150 ? (180 - t.t) / 30 : 1);
-  } else if (hint.alpha > 0) hint.alpha = Math.max(0, hint.alpha - 0.1);
+  } else if (hint.alpha > 0) hint.alpha = expedition && !t ? 0 : Math.max(0, hint.alpha - 0.1);
   // достижение: по одному, своим таймером
   if (ach.cur && p.time - ach.start > ACH_T) ach.cur = '';
   if (!ach.cur && ach.queue.length && !p.bossIntro) {

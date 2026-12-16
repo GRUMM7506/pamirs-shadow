@@ -25,14 +25,16 @@ const plan = JSON.parse(readFileSync('docs/WORLD_4_EXPEDITION.json', 'utf8')) as
 
 test('Exact masks and openings at atlas midpoints, including boundaries inside cutouts', () => {
   const ids = EXPEDITION.map((r) => r.id);
-  expect(ids).toEqual([...new Set(plan.walk.slice(0, 6).map((s) => s.room))]);
+  const end = plan.walk.findIndex((s) => s.room === 'c_last_call');
+  expect(ids).toEqual([...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))]);
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
     const { map, ents } = parseRoom(r);
     for (const e of ents)
       if (['start', 'save', 'npc', 'merchant', 'shrine', 'lever', 'coins'].includes(e.type)) {
-        expect([map.get(e.x, e.y - 1), map.get(e.x, e.y)]).toEqual([T.EMPTY, T.EMPTY]);
+        const tile = e.type === 'coins' && e.purse && map.get(e.x, e.y) === T.FAKE ? T.FAKE : T.EMPTY;
+        expect([map.get(e.x, e.y - 1), map.get(e.x, e.y)]).toEqual([tile, tile]);
         expect([T.SOLID, T.ONEWAY]).toContain(map.get(e.x, e.y + 1));
       }
     const expected = plan.edges.filter((e) => !e.archiveOnly && e.a === r.id && ids.includes(e.b));
@@ -54,7 +56,9 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
       }
       if (!open.length) continue;
       expect(open.at(-1)! - open[0] + 1).toBe(open.length);
-      const edge = expected.find((e) => e.side === b.side)!;
+      const edge = expected.find(
+        (e) => e.side === b.side && (b.dx ? e.at[1] === b.j + 0.5 : e.at[0] === b.i + 0.5),
+      )!;
       const mid = (open[0] + open.length / 2) / b.length;
       expect(edge.at).toEqual([b.i + (b.dx ? Number(b.dx > 0) : mid), b.j + (b.dy ? Number(b.dy > 0) : mid)]);
       expect(plan.edges.find((e) => e.id === edge.reverse)).toMatchObject({
@@ -72,17 +76,25 @@ test('Market lift and dash independently unlock reachable terrain', () => {
   const stages: number[] = [];
   const report = validateWorld(EXPEDITION, {
     start: 'c_roof',
-    final: 'c_teahouse',
+    final: 'c_last_call',
     onReach: (keys, stand) => {
       stages.push(stand.size);
+      for (const [flag, id] of [
+        ['c_dispatch_dash', 'c_dispatch_yard'],
+        ['c_dispatch_signal', 'c_dispatch_shaft'],
+        ['c_dispatch_called', 'c_dispatch_window'],
+        ['c_dispatch_done', 'c_last_call'],
+      ] as const)
+        expect(stand.has(id)).toBe(keys.has('flag:' + flag));
       if (!keys.has('ab:dash')) {
         expect(stand.has('c_teahouse')).toBe(false);
         expect(stand.get('c_roof')?.has('12,21')).toBe(false);
       } else expect(stand.get('c_roof')?.has('12,21')).toBe(true);
     },
   });
+  expect(report.warnings).toEqual([]);
   expect(report.errors).toEqual([]);
-  expect(stages).toEqual([2, 4, 5]);
+  expect(stages).toEqual([2, 4, 7, 8, 10, 11, 12, 12, 12]);
   // Remove the bars: the gap must remain a real ability check.
   const bare = EXPEDITION.map((r) => ({ ...r, ents: r.ents?.filter((e) => e.type !== 'gate') }));
   validateWorld(bare, {
@@ -126,4 +138,22 @@ test('Old coordinates are aliases only on an explicit copy', () => {
   });
   expect(original.dropped.amount).toBe(5);
   expect(original.collected[0]).toBe('coins:c_roof:40,13');
+});
+
+test('Every hidden purse is inside a masked pocket with its own permanent key', () => {
+  const keys = new Set<string>();
+  for (const r of EXPEDITION) {
+    const { map, ents } = parseRoom(r);
+    for (const zone of ents.filter((e) => e.type === 'secret')) {
+      const key = String(zone.key);
+      expect(keys.has(key)).toBe(false);
+      keys.add(key);
+      const purse = ents.find((e) => e.purse && e.key === key.replace('secret:', 'coins:'))!;
+      expect(map.get(purse.x, purse.y)).toBe(T.FAKE);
+      expect(purse.x).toBeGreaterThanOrEqual(zone.x);
+      expect(purse.x).toBeLessThan(zone.x + Number(zone.w));
+      expect(purse.y).toBe(zone.y + 1);
+    }
+  }
+  expect(keys.size).toBe(5);
 });

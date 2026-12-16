@@ -1190,6 +1190,22 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     switch (r.kind) {
       case 'g':
         for (const t of tpl.ground) play(n, ri, r.x, r.y, t);
+        // parseRoom seals cutouts. At runtime openSeams removes one tile of
+        // collar at paired exits. A landing on that row falls into the next
+        // room instead of standing on the artificial floor of the mask.
+        if (vrooms[ri]!.def.footprint && (r.y+1)%CELL_H===0) {
+          const d=vrooms[ri]!.def;
+          const row=(r.y+1)/CELL_H;
+          if(row<d.h && !ownsTile(d,r.x,r.y+1) && ownsTile(d,r.x,r.y)){
+            const ni=roomAt(d.x+Math.floor(r.x/CELL_W),d.y+row);
+            if(ni>=0){
+              const dest=vrooms[ni]!.def;
+              const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
+              if(cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+                g.edge(n,g.node(ni,'air',tx,ty+1));
+            }
+          }
+        }
         // Walkable horizontal doors on a cut-out. Outer doors use the normal trajectory path.
         if (vrooms[ri]!.def.footprint) for (const dx of [-1,1]) {
           const d=vrooms[ri]!.def, x=r.x+dx;

@@ -1,4 +1,4 @@
-import { MarketLift, Cloth } from './entities/expedition';
+import { MarketLift, Cloth, PostCradle } from './entities/expedition';
 /** Фабрика сущностей по описанию из данных комнаты. */
 import { TILE } from '../config';
 import type { EntDef } from '../world/room';
@@ -81,8 +81,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new Current(x, y, num(def.w, 4), num(def.h, 2), num(def.flow, 1), str(def.stopFlag, '') || null, str(def.reverseFlag, '') || null, def.readable === true);
     case 'rocks':
       return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90), str(def.stopFlag, '') || null);
-    case 'platform':
-      return new MovingPlatform(p, x, y, num(def.w, 3), num(def.dx, 0), num(def.dy, 0), num(def.period, 240));
+    case 'platform': {
+      const Platform = def.suspended ? PostCradle : MovingPlatform;
+      return new Platform(p, x, y, num(def.w, 3), num(def.dx, 0), num(def.dy, 0), num(def.period, 240));
+    }
     case 'spring':
       return new HotSpring(x, y, num(def.w, 4), num(def.h, 1));
     case 'bubbles':

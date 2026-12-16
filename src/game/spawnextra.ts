@@ -131,7 +131,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'dispatchBoard':
       return def.part === 'start' || def.part === 'switch' || def.part === 'end' ? new DispatchBoard(def.x, def.y, def.part) : null;
     case 'dispatchPad': return new DispatchPad(def.x, def.y);
-    case 'dispatchSprint': return new DispatchSprint(def.x, def.y);
+    case 'dispatchSprint': return new DispatchSprint(def.x, def.y, def.returnHatch === true);
     case 'pamirWatchRoute':
       return def.part === 'pin' || def.part === 'ledger' || def.part === 'handle'
         ? new PamirWatchRoute(def.x, def.y, def.part) : null;

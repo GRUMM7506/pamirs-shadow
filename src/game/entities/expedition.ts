@@ -45,12 +45,42 @@ export class MarketLift extends MovingPlatform {
   }
 }
 
+// Rollers ride the fixed track at y=5. Use the interpolated carriage
+// position so the suspension never moves ahead of the collision surface.
+export class PostCradle extends MovingPlatform {
+  override render(c: CanvasRenderingContext2D, p: Play, x: number, y: number) {
+    const top = y - 6 * TILE;
+    for (const u of [x + 4, x + this.w - 5]) {
+      c.fillStyle = '#23152c';
+      c.fillRect(u - 1, top, 3, y - top);
+      c.fillRect(u - 4, top - 2, 9, 8);
+      c.fillStyle = '#986960';
+      c.fillRect(u, top + 2, 1, y - top - 2);
+      c.fillRect(u - 2, top, 5, 4);
+      c.fillStyle = '#ffbc65';
+      c.fillRect(u - 1, top + 1, 3, 2);
+      for (let j = 10; j < y - top; j += 20) c.fillRect(u - 1, top + j, 3, 2);
+    }
+    super.render(c, p, x, y);
+    for (let i = 0; i < this.w; i += 8) {
+      c.fillStyle = i % 16 ? '#e59340' : '#733956';
+      c.fillRect(x + i, y + 7, 8, 3);
+    }
+  }
+}
 const words: Record<string, string> = {
   market: 'БОЗОР',
   osh: 'ОШ',
   bread: 'НОН',
   tea: 'СОМОН',
   relay: 'ПОЧТА',
+  post: 'СЕДА',
+  night: 'ШАБ',
+  wire: 'ХАТ',
+  line: 'АЛО',
+  window: 'СЕДА',
+  maker: 'УСТО',
+  call: 'АЛО',
   letter: 'ЧОЙ',
 };
 // Backlit embroidery. The repeated chevrons connect the two dash runs.
@@ -69,7 +99,7 @@ export class Cloth extends Entity {
     this.h = 20;
   }
   override render(c: CanvasRenderingContext2D, _p: Play, x: number, y: number) {
-    const teal = this.kind === 'practice' || this.kind === 'dash',
+    const teal = this.kind === 'practice' || this.kind === 'dash' || this.kind === 'down',
       tilt = this.kind === 'letter';
     const col = teal ? '#62ffeb' : tilt ? '#ff699d' : '#ffd184';
     c.save();
@@ -92,6 +122,10 @@ export class Cloth extends Entity {
       }
     }
     if (teal) {
+      if (this.kind === 'down') {
+        c.translate(12, 0);
+        c.rotate(Math.PI / 2);
+      }
       c.scale(this.kind === 'practice' ? -1 : 1, 1);
       for (const i of [-12, 0, 12]) {
         c.fillStyle = col;
