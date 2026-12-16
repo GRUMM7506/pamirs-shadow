@@ -118,7 +118,13 @@ export const EXPEDITION: RoomDef[] = [
         [11, 20, 15, 21],
         [32, 10, 34, 11],
       ],
-      steps: [[54, 56, 19]],
+      // Turn back above the ridge. Each awning is reachable before learning dash.
+      steps: [
+        [54, 56, 19],
+        [50, 53, 16],
+        [44, 47, 13],
+        [39, 41, 11],
+      ],
       openings: [[73, 29, 76, 33]],
     },
     [
@@ -128,7 +134,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'coins', key: 'coins:c_roof:ridge', x: 51, y: 21, amount: 5 },
       { type: 'secret', key: 'secret:c_roof:letter', x: 11, y: 20, w: 5, h: 2 },
       { type: 'hint', x: 44, y: 24, w: 4, h: 2, text: 'Удерживай {jump}, чтобы прыгнуть выше' },
-      sign(48, 16, 4, 'БОМ', cold),
+      sign(48, 18, 4, 'БОМ', cold),
       sign(40, 14, 3, 'МОҲ', hot, 210),
       ...cache('c_roof:moon', 32, 11, 3, 15),
       { type: 'coins', key: 'coins:c_roof:letter', purse: true, x: 12, y: 21, amount: 25 },
@@ -406,7 +412,7 @@ export const EXPEDITION: RoomDef[] = [
         [43, 52, 15],
       ],
       steps: [
-        [48, 51, 10],
+        [48, 52, 10],
         [19, 22, 9],
         [16, 19, 6],
         [12, 17, 3],

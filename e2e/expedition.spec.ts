@@ -115,11 +115,16 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   await boot();
   const first = await run('60 e 5 e 5 e 5 e 5 e 5 e 100 e 130 @01-roof');
   expect(first).toMatchObject({ room: 'c_roof', x: 35.5, y: 24, abilities: [], coins: 0 });
-  const route = await run('r58 rj43 r27 rj49 r14 rj49 r29 48 @02-market');
+  const moon = await run('r58 rj43 r9 10 rj26 14 lj26 14 lj36 12 lj36 12 lj42 l14 15 @33-moon');
+  expect(moon).toMatchObject({ room: 'c_roof', hp: 5, abilities: [] });
+  expect(moon.items).toContain('secret:c_roof:moon');
+  const route = await run('r25 60 r39 rj43 r27 rj49 r14 rj49 r29 48 @02-market');
   expect(route.room).toBe('c_market');
 
   expect(await run('j38 18 @03-back')).toMatchObject({ room: 'c_roof', y: 29, hp: 5 });
-  expect((await run('l14 55 r95 30 @04-before a 44 @05-lift')).flags.market_awning).toBe(1);
+  const spice = await run('l14 55 l21 30 l28 12 @34-spice');
+  expect(spice.items).toContain('secret:c_market:spice');
+  expect((await run('r32 rj42 r69 30 @04-before a 44 @05-lift')).flags.market_awning).toBe(1);
   expect(await run('r12 rj45 r15 rj45 r25 rj47 r110 12 @06-bazaar')).toMatchObject({
     room: 'c_bazaar',
     hp: 5,
@@ -161,7 +166,9 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   expect(late).toMatchObject({ room: 'c_dispatch_yard', hp: 5 });
   expect(late.flags.c_dispatch_signal).toBeFalsy();
   expect((await run('u r15 rj19 rc11 @25-relay r23 10 u 22')).flags.c_dispatch_signal).toBe(1);
-  expect(await run('l11 lj19 lc11 l24 10 j41 10 lj20 33 lj21 35 j40 30')).toMatchObject({
+  const night = await run('r21 rj40 r3 rj6 rc11 r53 12 @35-night');
+  expect(night.items).toContain('secret:c_dispatch_yard:night');
+  expect(await run('l53 lj16 lc11 l54 10 l11 lj19 lc11 l24 10 j41 10 lj20 33 lj21 35 j40 30')).toMatchObject({
     room: 'c_dispatch_shaft',
     hp: 5,
   });
@@ -185,8 +192,10 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   expect(
     (await run('r53 8 rj43 8 r17 rj20 rc11 29 j42 10 r69 10 @29-pulley u 30')).flags.c_caller_shutter,
   ).toBe(1);
+  const glass = await run('r57 12 @36-glass');
+  expect(glass.items).toContain('secret:c_last_call:glass');
   expect(
-    (await run('l68 12 d60 8 r43 12 @30-maker u modal ' + line.repeat(4) + '15')).flags.c_caller_met,
+    (await run('l57 12 l68 12 d60 8 r43 12 @30-maker u modal ' + line.repeat(4) + '15')).flags.c_caller_met,
   ).toBe(1);
   expect(await run('l32 lj17 lc11 l25 16 l108 8 lj45 l75 15')).toMatchObject({
     room: 'c_dispatch_switch',
@@ -230,6 +239,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   const bonus = await run('l36 ' + pocket + ' @17-pocket');
   expect(bonus.coins).toBe(before.coins + 25);
   expect(bonus.items).toContain('secret:c_roof:letter');
+  expect(new Set(bonus.items.filter(k => k.startsWith('secret:'))).size).toBe(6);
   expect(await run('r43 rj42 r8 rj26 rc11 r18 10')).toMatchObject({ room: 'c_roof', y: 24, hp: 5 });
   await boot();
   expect(await run('60 e 5 e 120')).toMatchObject({
@@ -239,6 +249,14 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
     y: 24,
     coins: bonus.coins,
   });
+  expect((await tick(0)).items.filter(k => k.startsWith('secret:')).sort()).toEqual([
+    'secret:c_dispatch_practice:splice',
+    'secret:c_dispatch_yard:night',
+    'secret:c_last_call:glass',
+    'secret:c_market:spice',
+    'secret:c_roof:letter',
+    'secret:c_roof:moon',
+  ]);
   const again = await run('l40 ' + pocket + ' @18-empty');
   expect(again.x).toBeLessThan(13);
   expect(again.coins).toBe(bonus.coins);
