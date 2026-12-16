@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { survey } from './survey.mjs'
+import { ends,endLayout } from './expedition-ends.mjs'
 const home=new URL('../../docs/',import.meta.url)
 const read=path=>fs.readFileSync(new URL(path,import.meta.url),'utf8')
 const b=JSON.parse(read('../../docs/WORLD_4_REBUILD.json'))
@@ -12,18 +13,18 @@ for(const [a,c,n,title,note] of revision.cuts){
  if(a!== 't_camp')cuts.push([index[a],index[c],n,title,note])
 }
 function shapeWorld(B,layoutText,secrets,cuts,field){
-const {errors,layout,ports,G,A,T}=survey(B,layoutText), R=B.rooms, E=B.edges, id=i=>R[i].id;
+const {errors,layout,ports,G,A,T}=survey(B,layoutText+"\n"+endLayout(B.rooms.length+secrets.length)), R=B.rooms, E=B.edges, id=i=>R[i].id;
 if(errors.length)throw Error(JSON.stringify(errors));
 const xy=(r)=>({x:r.x,y:r.y,w:r.w,h:r.h,floor:r.floor,shape:r.shape,status:r.status});
-const makePair=(i,j,need,note,hidden=false)=>{
+const makePair=(i,j,need,note,hidden=false,reverseNeed=need)=>{
  const ids=['e'+(E.length+1),'e'+(E.length+2)];
  for(let k=0;k<2;k++){
  let [a,b]=k?[j,i]:[i,j];
- E.push({id:ids[k],reverse:ids[1-k],a:id(a),b:id(b),need,hidden,source:'project',kind:hidden?'trace':'path',note})
+ E.push({id:ids[k],reverse:ids[1-k],a:id(a),b:id(b),need:k?reverseNeed:need,hidden,source:'project',kind:hidden?'trace':'path',note})
  }}
 B.meta.expedition={basis:'37e24b5677662fb30384f813a6168678b1d8de75',description:'Экспедиция • Слышно до города. Карта в условных модулях. Исходные тайлы 30×17 хранятся как архив. Проектные модули не определяют дальность прыжка. Без изменения игры.'};
 B.field=field;
-B.meta.revision=revision.revision;
+B.meta.revision='Тропы по высоте · Дальние рубежи';
 B.meta.landmarks=Object.keys(revision.landmarks).length;
 B.meta.revisedTrails=revision.cuts.map(x=>x[3]);
 B.placeEn=places;
@@ -44,6 +45,29 @@ const third=revision.cuts.find(x=>x[0]==='t_camp');
 const [ca,cb,cn,ct,cm]=third;
 makePair(T[ca],T[cb],cn.split(' '),cm,true);
 B.cuts.push({from:ca,to:cb,need:cn.split(' '),title:ct,note:cm,hidden:true});
+B.ends=ends.map(o=>{
+ const from=T[o.from], names=[o.approach,o.end,o.cache], [road,end,cache]=['road','end','cache'].map(k=>'rim_'+o.id+'_'+k);
+ const prepare='design:rim_'+o.id+'_approach', collect='design:rim_'+o.id+'_payoff', stash='design:rim_'+o.id+'_cache';
+ const tasks=[o.arrival,o.finale,o.puzzle], ids=[road,end,cache];
+ const kindName={boss:'Дополнительный босс',amulet:'Амулет',tea:'Чайхана'};
+ for(let [j,key] of ids.entries()){
+  T[key]=R.length;
+  R.push({id:key,name:names[j],zone:R[from].zone,status:'new',ents:[],task:tasks[j],
+   obstacle:j===2?o.clue:null,reward:j===1?o.payoff:j===2?o.bonus:'Дойти до цели: '+o.end,
+   rim:o.id,rimStage:j,secret:j===2,plannedSave:j===1&&o.kind==='tea',plannedBoss:j===1&&o.kind==='boss',
+   plannedAmulet:j===1&&o.kind==='amulet',save:false,trial:j!==2?'Необязательная экспедиция':null,
+   skill:o.kind==='boss'?8:o.kind==='tea'?7:6,puzzle:j===1&&o.kind==='amulet'?3:2,retry:o.back,exitIds:[]});
+ }
+ makePair(from,T[road],o.need,o.arrival,false,[]);
+ makePair(T[road],T[end],[prepare],o.finale,false,[]);
+ makePair(T[road],T[cache],o.need,o.clue,true,[]);
+ for(let a of [
+  {key:prepare,room:road,need:o.need,text:'Пройти испытание: '+o.arrival},
+  {key:collect,room:end,need:[prepare],text:(o.kind==='boss'?'Победить и забрать награду: ':o.kind==='tea'?'Отдохнуть и открыть точку пути: ':'Забрать амулет: ')+o.payoff},
+  {key:stash,room:cache,need:o.need,text:'Открыть тайник: '+o.bonus}])B.actions.push({...a,project:true});
+ B.finds.push({i:B.finds.length+1,key:cache,from:road,returnTo:road,clue:o.clue,puzzle:o.puzzle,reward:o.bonus,need:o.need,seal:stash,cache:true});
+ return {id:o.id,kind:o.kind,kindName:kindName[o.kind],title:o.route,room:end,trail:[o.from,road,end],cache,need:o.need,prepare,collect,stash,payoff:o.payoff,arrival:o.arrival,finale:o.finale,back:o.back};
+});
 B.oldRoutes=[ [54,156,'Тропа за Пирсом','Искать сухую шерсть у левого края настила. Проём позволяет пройти к пастбищу.'],[63,64,'Слив Отмелей','После дара пловца нырнуть под самый дальний из камышей.'],[64,33,'Старый водовод','Изнутри водовода снять печать на стороне реки. На обратном пути течение быстрее.'],[125,36,'Сквозная трещина','С восточной стороны с крыльями снять печать в стене над Карнизом.'],[139,75,'Печать Колодца','Со стороны Башни сломать печать. Нужны все шесть побед.'],[109,162,'Ниже карты','Найти щель под корнями. Чтобы выйти из черновика, подняться в тот же проём.'] ].map(([i,j,title,note])=>({from:id(i),to:id(j),title,note}));
 let counts={moved:0,reshaped:0,bent:0,modules:Object.keys(A).length},archives={};
 for(let [i,r] of R.entries()){
@@ -59,7 +83,7 @@ for(let [i,r] of R.entries()){
  Object.assign(r,{x,y,w,h,shape,floor:-y,geometry:'Геометрия не проверена'});
  if(r.doors){r.archiveDoors=r.doors;delete r.doors}
  if(r.id==='l_pier')r.task='Выслушать Ситору, спуститься под настил в грот и найти затопленный косяк.';
- r.spatial=r.boss?'Арена • удерживать бой в широком ярусе. Входную полку и выход отделить от зоны атак.':h>=w*2?'Вертикаль • сначала показать уступ с нижней опоры. Камера поднимается до старта прыжка, внизу оставить возврат.':w>=h*2?'Траверс • следующую точку опоры видно с предыдущей. Проводить камеру к дальнему краю до рывка.':shape.some(s=>s.includes('0'))?'Излом • вести взгляд за угол через просвет. При смене яруса держать видимыми последнюю опору и следующую кромку.':'Карман • дать сменить направление на неподвижной опоре. У выходов провести разные метки грунта.';
+ r.spatial=(r.boss||r.plannedBoss)?'Арена • удерживать бой в широком ярусе. Входную полку и выход отделить от зоны атак.':h>=w*2?'Вертикаль • сначала показать уступ с нижней опоры. Камера поднимается до старта прыжка, внизу оставить возврат.':w>=h*2?'Траверс • следующую точку опоры видно с предыдущей. Проводить камеру к дальнему краю до рывка.':shape.some(s=>s.includes('0'))?'Излом • вести взгляд за угол через просвет. При смене яруса держать видимыми последнюю опору и следующую кромку.':'Карман • дать сменить направление на неподвижной опоре. У выходов провести разные метки грунта.';
  if(revision.landmarks[r.id]){r.spatial=revision.landmarks[r.id].note;r.landmark=true;}
 }
 let opposed={r:'l',l:'r',u:'d',d:'u'},record={};
@@ -122,6 +146,17 @@ function validate(B){
  return {S,seen,stages,ret}
  }
  let v=B.validation,full=run('',false,true),plain=run('',true,true);
+ v.rim=[];
+ for(const route of B.ends){
+  const [start,road,end]=route.trail, cache=route.cache, pair=(a,b)=>E.find(e=>e.a===a&&e.b===b);
+  if(!full.S.has(route.collect)||!full.S.has(route.stash)||plain.seen.has(road)||plain.seen.has(end)||plain.seen.has(cache))throw Error('rim reach '+route.id);
+  if([pair(end,road),pair(cache,road),pair(road,start)].some(e=>!e||e.need.length||e.additionalProject?.length))throw Error('rim return '+route.id);
+  if(!pair(road,cache)?.hidden||!by[cache].secret||run(route.prepare).seen.has(end))throw Error('rim gate '+route.id);
+  const skip=run(route.stash);
+  if(!skip.S.has(route.collect)||!skip.S.has(goal))throw Error('rim cache became mandatory '+route.id);
+  if(pair(road,end).need.join()!==route.prepare||E.some(e=>e.need.includes(route.collect)||e.need.includes(route.stash)))throw Error('rim reward is a route key '+route.id);
+  v.rim.push({id:route.id,entry:pair(start,road).id,outbound:pair(road,end).id,cache:pair(road,cache).id,return:[pair(end,road).id,pair(road,start).id]})
+ }
  if(!plain.S.has(goal)||!full.S.has(goal)||full.seen.size!=R.length)throw Error('reach '+JSON.stringify([plain.S.has(goal),full.S.has(goal),R.filter(r=>!full.seen.has(r.id)).map(r=>r.id)]))
  v.stages=full.stages;v.returnAtFirstReach=full.ret;
  for(let k of Object.keys(v.noFinalIfMissing)){

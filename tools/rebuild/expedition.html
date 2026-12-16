@@ -39,16 +39,16 @@ main.open aside{display:block}main.open #surface{height:49%}#asideTop{position:s
 #bar{flex-shrink:0;display:flex;align-items:center;gap:6px;background:#102329;border-bottom:1px solid #405262;overflow:auto;padding:7px 16px;scrollbar-width:none}#bar button{white-space:nowrap;min-height:30px;font-size:13px;color:#b6ece1}#bar #traces,#bar #old,.ink{color:#f0b5ff}#bar #free{background:#ffe0a1;color:#122029}#bar #journal{color:#ffda90}#bar #print{margin-left:auto}#bar button.active{border-color:#e9b36f}.phrase{border-left:2px solid #edc384;color:#f2cf96;padding-left:12px;margin:14px 0;font:italic 18px Georgia,serif}.locked{border-left:2px solid #db8d78;padding-left:10px;color:#f5b097}.locked small,.ink small{display:block}.flips{justify-content:space-between;gap:4px;margin:8px 0}.flips button{font-size:13px;padding:5px 9px}@media(max-width:880px){#bar{padding:4px 5px;gap:3px}#bar button{font-size:11px;padding:3px 5px}#bar span{display:none}.brand b{font-size:17px}.brand small{letter-spacing:.3px}.toggle button{font-size:11px}}
 .revision-chip{display:inline-block;padding:3px 7px;margin:0 4px 4px 0;background:#234841;border:1px solid #467266;border-radius:5px;color:#b7f2cd;font-size:11px}
 .compare-plans{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0 13px}.compare-plans figure{margin:0;padding:8px;background:#08171f;border:1px solid #375359;border-radius:7px}.compare-plans svg{width:100%;height:70px;display:block;margin-bottom:4px}.compare-plans figcaption{color:#afbfbd;font-size:11px}.route-card{border-left:2px solid #6eac92;padding-left:11px;margin:12px 0 16px}
-#landmarks{color:#b5edcd}#brief-metrics{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
+#landmarks{color:#b5edcd}#frontiers{color:#ffdb90}.route-card .payoff{color:#f9d28b;margin-top:5px}#brief-metrics{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
 #map:focus-visible{outline:2px solid #efca87;outline-offset:-4px}
 </style></head><body>
 <header>
 <svg class="mark" viewBox="0 0 52 52" fill="none" stroke="#edca8a" stroke-width="1.5"><path d="M26 2 50 26 26 50 2 26Z M9 28 20 18 26 25 33 15 44 29 26 43Z M15 34 26 32 37 34 M26 13v7m-3-4h6"/><path d="m17 23 3-3 4 5-4-1-4 3m12-2 5-8 5 7-5-2-3 5" fill="#ebc886" stroke="none"/></svg>
-<div class="brand"><b>Тень Памира</b><small>Экспедиция 4.0 · Тропы по высоте</small></div>
+<div class="brand"><b>Тень Памира</b><small>Экспедиция 4.0 · Дальние рубежи</small></div>
 <div class="toggle"><button id="base">Игра</button><button id="plan" class="active">Экспедиция</button></div>
 <button id="reach">◉ Доступность</button><button id="safe">◌ Без спойлеров</button></header>
 <nav><div class="search"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="#bbced2" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input type="search" id="q" placeholder="Комната или ID" autocomplete="off" aria-label="Найти комнату"><div id="hits" hidden></div></div>
-<select id="zone" aria-label="Регион"></select><div class="layers" id="layers"></div></nav><div id="bar"><button id="free">Разведка<span> · Explore</span></button><button id="journal">Дневник · EN</button><button id="traces">◇ Тайники<span> · 12</span></button><button id="old">Проходы<span> · 6</span></button><button id="paths">Тропы</button><button id="landmarks">Ориентиры</button><button id="print">PNG</button></div>
+<select id="zone" aria-label="Регион"></select><div class="layers" id="layers"></div></nav><div id="bar"><button id="free">Разведка<span> · Explore</span></button><button id="frontiers">⚐ Дальние рубежи</button><button id="journal">Дневник · EN</button><button id="traces">◇ Тайники<span id="find-count"></span></button><button id="old">Проходы<span> · 6</span></button><button id="paths">Тропы</button><button id="landmarks">Ориентиры</button><button id="print">PNG</button></div>
 <div id="access" hidden><div id="choices"></div><small id="scope"></small></div>
 <main id="main"><section id="surface"><canvas id="map" tabindex="0" aria-label="Карта. Выберите комнату или воспользуйтесь поиском"></canvas>
 <div id="crumbs"></div><div id="readout"></div><div id="tip" hidden></div>
@@ -61,12 +61,13 @@ const $=id=>document.getElementById(id),C=$('map'),g=C.getContext('2d'),R=Object
 const colors={city:'#62ded1',varzob:'#9ac879',lake:'#61b7f2',ruins:'#e6b072',caves:'#ac94df',pamir:'#a4cadd',hisor:'#f08c78',tugai:'#68bf92',asht:'#e2cb78',under:'#d27aac'};
 const names={city:'Душанбе',varzob:'Варзоб',lake:'Искандеркуль',ruins:'Панджакент',caves:'Фанские пещеры',pamir:'Памир',hisor:'Хисор',tugai:'Тигровая балка',asht:'Ашт',under:'Изнанка'};
 const keys=Object.keys(D.skills),sideName={l:'Запад',r:'Восток',d:'Низ',u:'Верх'},dir={l:'←',r:'→',u:'↑',d:'↓'};
-const layers={skills:['✧','Способности','#ffdf90'],boss:['♛','Боссы','#ff9689'],save:['♦','Самовары','#a0f8f2'],quests:['⚑','Побочки','#b9e986'],secret:['◈','Секреты','#d6aafa'],views:['◎','Панорамы','#a9d2ff'],npc:['●','Жители','#f2e9dd'],trial:['⚔','Испытания','#f6b66e']};
+const layers={skills:['✧','Способности','#ffdf90'],boss:['♛','Боссы','#ff9689'],save:['♦','Самовары','#a0f8f2'],quests:['⚑','Побочки','#b9e986'],secret:['◈','Секреты','#d6aafa'],views:['◎','Панорамы','#a9d2ff'],npc:['●','Жители','#f2e9dd'],amulet:['◉','Амулеты','#fac682'],trial:['⚔','Испытания','#f6b66e']};
 let project=true,safe=false,access=false,chosen=new Set(),layersOn=new Set(),zone='',selected='',mode='world',tab='overview',step=-1,chapter=-1,routeView=false,hover='',W,H,X,Y,K,ratio=.84,available=new Set(),flags=new Set(),poster=false,marks=[],hoverId='',screen={},scopeRooms=[],byCell={},worldLabels=[],tourPoints=[];
 const mobile=()=>innerWidth<=880,esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),active=b=>b?'active':'',btn=(t,act,c='')=>'<button class="'+c+'" onclick="'+act+'">'+t+'</button>',link=(i,t)=>btn(esc(t||R[i].name),"go('"+i+"')",'tag'),pts=a=>a.map(v=>+v.toFixed(2)).join(', '),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 D.topologies[1].cost='Высокая. Первый вариант сохранял исходное положение комнат. Экспедиция меняет 141 контур за границами города.';
 const anchors2={city:[4.2,6],varzob:[4,-11],pamir:[19,-12],lake:[-13,-12],ruins:[-23,4],caves:[-23,21],asht:[-25,-17],tugai:[14,12],under:[-7,24],hisor:[-9,6]};
-const fields={journal:D.field,traces:D.finds,paths:D.cuts,old:D.oldRoutes};
+const fields={journal:D.field,traces:D.finds,paths:D.cuts,old:D.oldRoutes,frontiers:D.ends};
+$('find-count').textContent=' · '+D.finds.length;
 const localAlphabet={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya',ғ:'gh',қ:'q',ҷ:'j',ҳ:'h',ӣ:'i',ӯ:'u'};
 const roman=s=>[...s].map(v=>{let k=v.toLowerCase(),q=localAlphabet[k];return q===undefined?v:(v===k?q:q.charAt(0).toUpperCase()+q.slice(1))}).join('');
 const place=id=>D.placeEn?.[id]||roman(R[id]?.name||'');
@@ -84,8 +85,8 @@ function openBook(k,i=0){
  if(safe)return;
  endWalk();if(!project){geom(true);project=true}
  if(k=='free'){access=false;if(!trip)trip={at:'c_roof',seen:new Set(['c_roof']),keys:new Set(),trail:['c_roof'],via:[],look:false}}
- book=k;pg=i;tab='book';selected=zone='';mode='world';layersOn.clear();$(k).className='active';
- $('tip').hidden=$('hits').hidden=true;$('q').value='';drawer(true);refresh(true);$('side').scrollTop=0
+ shut();book=k;pg=i;tab='book';selected=zone='';mode='world';layersOn.clear();$(k).className='active';
+ $('tip').hidden=$('hits').hidden=true;$('q').value='';drawer(true);refresh(true);if(k==='frontiers')focusArea(tri(fields[k][i]));$('side').scrollTop=0
 }
 function tri(f){return f.trail||[f.from,f.key,f.to].filter(Boolean)}
 function focusArea(ids,pad=1.45){let [x,y,u,v]=bounds(ids.map(i=>R[i]));fit([{x:x-pad,y:y-pad,w:u-x+pad*2,h:v-y+pad*2}])}
@@ -94,10 +95,17 @@ function stampIt(){prints.has(pg)?prints.delete(pg):prints.add(pg);panel();draw(
 function fieldPage(){
  if(book=='free')return pilotPage();
  let list=fields[book],o=list[pg],j=book=='journal',eng=j&&en,n=book=='traces',r=R[o.key||o.room||o.from],title=v=>eng?v.titleEn:n?R[v.key].name:v.title;
- let h='<div class="flex"><div class="eyebrow" style="color:'+colors[r.zone]+'">'+(j?o.local+' · '+o.en:n?'Тайное место':book=='paths'?'Новая тропа':'Исходная тайна')+'</div>'+(j?btn(en?'РУС':'EN','switchEn()'):'')+'</div>';
+ let h='<div class="flex"><div class="eyebrow" style="color:'+colors[r.zone]+'">'+(j?o.local+' · '+o.en:n?'Тайное место':book=='paths'?'Новая тропа':book=='frontiers'?'Дальний рубеж · '+o.kindName:'Исходная тайна')+'</div>'+(j?btn(en?'РУС':'EN','switchEn()'):'')+'</div>';
  h+='<h2>'+two(pg)+' · '+esc(title(o))+'</h2><div class="row flips">'+btn('←','openBook(book,'+((pg+list.length-1)%list.length)+')')+btn(eng?'Map':'Мир','fit(scopeRooms);drawer(false)')+btn(eng?'Locate':'Ближе','focusArea(tri(fields[book][pg]))')+btn('→','openBook(book,'+((pg+1)%list.length)+')')+'</div>';
  if(j)h+='<div class="phrase">'+esc(eng?o.wordEn:o.word)+'</div><p>'+esc(eng?o.seeEn:o.see)+'</p><p class="blue">'+esc(eng?o.returnEn:o.returnText)+'</p>'+btn((prints.has(pg)?'✓ ':'◇ ')+(en?'Field stamp':'Оттиск')+' · '+prints.size+'/12','stampIt()','full')+'<small>'+(en?'Fictional field notes. Prints last until reload. The room files are in Russian.':'Сценки экспедиции. Оттиски хранятся до перезагрузки страницы.')+'</small>';
- else if(n)h+='<div class="phrase">'+esc(o.clue)+'</div>'+line('Как открыть',esc(o.puzzle))+'<code>'+o.need.join(' + ')+'</code>'+line('Что за створкой',esc(o.reward))+'<small>Вход по следу. Снять засов изнутри, чтобы открыть вторую дверь. Можно отступить через первую.</small>';
+ else if(n)h+='<div class="phrase">'+esc(o.clue)+'</div>'+line('Как открыть',esc(o.puzzle))+'<code>'+o.need.join(' + ')+'</code>'+line('Что за створкой',esc(o.reward))+'<small>'+(o.cache?'Награда одноразовая. Не нужна для доступа к цели. Обратно через тот же вход.':'Вход по следу. Снять засов изнутри, чтобы открыть вторую дверь. Можно отступить через первую.')+'</small>';
+ else if(book==='frontiers'){
+  const clue=D.finds.find(f=>f.key===o.cache);
+  h+='<div class="route-card">'+link(o.room)+'<p class="payoff">'+esc(o.payoff)+'</p></div>';
+  h+=line('На подходе',esc(o.arrival))+line('У дальней цели',esc(o.finale));
+  h+=line('Дорога обратно',esc(o.back))+'<small>Условия входа</small><br><code>'+esc(o.need.join(' + '))+'</code>';
+  h+=btn('◇ Подсказка к тайнику',"openBook('traces',"+(clue.i-1)+")",'full ink');
+ }
  else h+='<p>'+esc(o.note)+'</p><code>'+esc(D.edges.find(e=>e.a==o.from&&e.b==o.to).need.join(' + ')||'Свободно')+'</code>';
  h+='<h3>'+(eng?'Path':'След на карте')+'</h3>'+tri(o).map((k,i)=>link(k,(i+1)+' · '+(eng?place(k):R[k].name))).join(' ')+'<hr>';
  return h+list.map((v,i)=>btn((j&&prints.has(i)?'✓ ':two(i)+' · ')+esc(title(v)),'openBook(book,'+i+')','full '+active(i===pg))).join('')
@@ -107,8 +115,8 @@ function brief(r){
  let h=r.spatial?'<p class="blue">'+esc(r.spatial)+'</p>':'';
  if(r.cache)h+='<small>◈ '+(r.cache.draft?'Новое место тайника. Исходный тайл ':'Тайник · тайл ')+pts(r.cache.archive)+'</small>';
  for(let [k,list] of Object.entries(fields))list.forEach((o,i)=>{
- if(o.room==r.id||[o.from,o.key,o.to].includes(r.id))
- h+=btn((o.key?'◇ '+R[o.key].name:o.title)+'<small>'+esc(o.key?(o.from==r.id?o.clue:o.to==r.id?'Открывается с обратной стороны':o.puzzle):o.note||o.word)+'</small>',"openBook('"+k+"',"+i+")",'full ink')});
+ if(o.room==r.id||[o.from,o.key,o.to].includes(r.id)||k==='frontiers'&&o.trail.includes(r.id))
+ h+=btn((o.key?'◇ '+R[o.key].name:o.title)+'<small>'+esc(o.key?(o.from==r.id?o.clue:o.to==r.id?'Открывается с обратной стороны':o.puzzle):o.note||o.word||o.kindName)+'</small>',"openBook('"+k+"',"+i+")",'full ink')});
  return h
 }
 function exits(){
@@ -128,12 +136,15 @@ function camp(t,v){
 function pilotPage(){
  const p=trip,r=R[p.at],f=D.field.find(o=>o.room==r.id),tr=(a,b)=>en?b:a,ex=exits(),ab={dash:'Dash',pogo:'Downstrike',wall:'Wall grip',swim:'Swim',light:'Lantern',double:'Double jump',hook:'Hook'};
  const explain=k=>en?(D.actionEn?.[k]||(k.startsWith('ab:')?ab[k.slice(3)]:k.startsWith('boss:')?'Defeat '+roman(D.bosses[k.slice(5)]||k.slice(5)):k=='ending:duty'?'Pass the lamp':A[k]?.text||'Complete the related route')):A[k]?.text||k;
- let h=head((en?'EXPLORE':names[r.zone])+' · '+p.seen.size+'/262',en?place(r.id):r.name);
+ let h=head((en?'EXPLORE':names[r.zone])+' · '+p.seen.size+'/'+D.rooms.length,en?place(r.id):r.name);
  h+='<div class="row flips">'+btn(en?'RU':'EN',"switchEn()")+btn(en?(wide?'Near':'Tracks'):(wide?'Рядом':'Все следы'),"camp('wide')")+btn(tr('В атлас','Atlas'),"region('')")+'</div>';
  if(p.keys.has('ending:duty'))h+='<p class="phrase">'+tr('Лампа передана. Вернись к воротам.','The lamp has changed hands. Return to the gate.')+'</p>';
  if(f)h+='<p class="phrase">'+esc(en?f.wordEn:f.word)+'</p><p>'+esc(en?f.seeEn:f.see)+'</p><small>'+esc(en?f.returnEn:f.returnText)+'</small>';
  else if(!en)h+='<p>'+esc(r.task)+'</p>';
  else h+='<p>Follow the visible exits. Marked passages open after the required ability or event.</p>';
+ const endpoint=D.ends.find(o=>o.id===r.rim);
+ if(endpoint&&!en&&r.rimStage===1&&p.keys.has(endpoint.collect))h+=line('✓ Награда получена',esc(endpoint.payoff));
+ if(endpoint&&!en&&r.rimStage===2&&p.keys.has(endpoint.stash))h+=line('✓ Тайник открыт',esc(D.finds.find(o=>o.key===r.id).reward));
  for(let a of prospects())h+=btn('+ '+esc(explain(a.key)),"camp('get','"+a.key+"')",'full primary');
  h+='<h3>'+tr('Выходы','Exits')+'</h3>';
  for(let {e,ok,visible} of ex){
@@ -165,7 +176,7 @@ function pilotDraw(){
  let [a,b]=center(r);if(!wide||K>=22)label(en?place(r.id):r.name,sx(a),sy(b),clamp(K*.3,10,15),c,'bold','center',3)
  }
  let r=R[p.at],[x,y]=center(r);x=sx(x);y=sy(y);circle(x,y,13,'#1a1f24',gold,2);circle(x,y,5,gold);label(en?place(r.id):r.name,x,y-22,13,gold,'bold','center',4);
- worldLabels=[];pins=[];$('readout').textContent=(en?'Explored ':'Открыто ')+p.seen.size+' / 262';$('readout').hidden=false
+ worldLabels=[];pins=[];$('readout').textContent=(en?'Explored ':'Открыто ')+p.seen.size+' / '+D.rooms.length;$('readout').hidden=false
 }
 function mapMarks(){
  pins=[];if(safe)return;let sc=layersOn.has('secret');
@@ -182,17 +193,21 @@ function mapMarks(){
  let e=r.ents.find(v=>v.type=='secret'),[a,b]=project?r.cache.at:[(e.x+(e.w||1)/2)/30,(e.y+(e.h||1)/2)/17];
  let x=sx(r.x+a),y=sy(r.y+b);circle(x,y,clamp(K*.1,3,7),'#08141e',violet);circle(x,y,clamp(K*.04,1,3),violet)}
  return}
- let list=fields[book],col=book=='journal'?gold:book=='paths'?mint:violet;
+ let list=fields[book],col=book=='journal'||book=='frontiers'?gold:book=='paths'?mint:violet;
  for(let [i,o] of list.entries()){
  if(i===pg)continue;if(book!='journal')trailDraw(tri(o),col+'9f');
  let [x,y]=center(R[o.key||o.room||o.from]);x=sx(x);y=sy(y);let d=mobile()?8.5:11;
  circle(x,y,d,'#091520',col,1.3);label(book=='journal'&&prints.has(i)?'✓':two(i),x,y+.5,d+1,col,'bold');pins.push({x,y,d:d+4,i})
  }
  let local=tri(list[pg]);trailDraw(local,col);
+ if(book==='frontiers'){
+  const [x,y]=center(R[local.at(-1)]), k={boss:'boss',tea:'save',amulet:'amulet'}[list[pg].kind];
+  marker(k,sx(x)+17,sy(y)-16,8);
+ }
  for(let [i,k] of local.entries()){
  let [x,y]=center(R[k]);x=sx(x);y=sy(y);let d=mobile()?9:12;
  circle(x,y,d+2,'#081725',col);circle(x,y,d,col);label(i+1+'',x,y,d,'#101a22','bold');pins.push({x,y,d:d+3,r:k});
- if(K>28||!mobile()&&i===0)label(en&&book=='journal'?place(k):R[k].name,clamp(x,70,W-70),y-d-12,12,'#ffeecc','bold','center',4)
+ if(!(mobile()&&book==='frontiers')&&(K>28||!mobile()&&i===0))label(en&&book=='journal'?place(k):R[k].name,clamp(x,70,W-70),y-d-12,12,'#ffeecc','bold','center',4)
  }}
 for(let k of ['free',...Object.keys(fields)])$(k).onclick=()=>openBook(k);
 $('print').onclick=()=>{let w=C.width,h=C.height,z=Math.min(3,5400/Math.max(W,H));try{C.width=Math.round(W*z);C.height=Math.round(H*z);g.setTransform(z,0,0,z,0,0);draw();let a=document.createElement('a');a.download='PAMIR-'+(selected||zone||book||'world')+'.png';a.href=C.toDataURL('image/png');a.click()}finally{C.width=w;C.height=h;g.setTransform(w/W,0,0,h/H,0,0);draw()}}
@@ -207,7 +222,7 @@ const has=(r,t)=>r.ents.some(e=>e.type===t),ability=r=>r.ents.find(e=>e.type==='
 const status=r=>project?({new:'Новая',keep:'Сохранить',revise:'Переработать'})[r.status]:'Существует';
 const chapterOf=i=>D.walk.find(s=>s.room===i)?.chapter;
 const isSecret=r=>r.secret||project&&edges(r).some(e=>e.hidden&&!e.blocked)||r.secrets?.length||r.hidden?.length||r.rumors||r.fresco?.length||D.song.some(l=>l.rooms.includes(r.id));
-function tags(r){let a=[];if(safe)return save(r)?['save']:[];if(ability(r))a.push('skills');if(r.boss)a.push('boss');if(save(r))a.push('save');if(r.quests?.some(i=>project||!Q[i].project))a.push('quests');if(isSecret(r))a.push('secret');if(r.view)a.push('views');if(r.npc||r.storyNPC||r.laterNPC||r.merchant)a.push('npc');if(r.trial)a.push('trial');return a}
+function tags(r){let a=[];if(safe)return save(r)?['save']:[];if(ability(r))a.push('skills');if(r.boss||project&&r.plannedBoss)a.push('boss');if(project&&r.plannedAmulet)a.push('amulet');if(save(r))a.push('save');if(r.quests?.some(i=>project||!Q[i].project))a.push('quests');if(isSecret(r))a.push('secret');if(r.view)a.push('views');if(r.npc||r.storyNPC||r.laterNPC||r.merchant)a.push('npc');if(r.trial)a.push('trial');return a}
 function matches(r){return !layersOn.size||tags(r).some(t=>layersOn.has(t))}
 function simulate(){
  available=new Set(['c_roof']);flags=new Set();let n=-1;
@@ -296,8 +311,12 @@ function intro(){
  let h=head(project?'Проект · 4.0':'Срез · 0aab690',zone?names[zone]:'Слышно до города');
  let n=scopeRooms.filter(r=>!zone||r.zone==zone);
  h+='<p>'+n.length+' комнат · '+(zone?n.filter(save).length+' точек отдыха':Object.keys(names).filter(z=>n.some(r=>r.zone==z)).length+' регионов')+'</p>';
+ if(project&&!safe&&zone){
+ const f=D.ends.findIndex(o=>R[o.room].zone===zone);
+ if(f!==-1)h+=btn('⚐ Дальний рубеж: '+esc(D.ends[f].title),"openBook('frontiers',"+f+")",'full ink');
+ }
  if(!safe&&!zone&&project){
- h+='<p>Над Крышами горит одно окно. На обратном пути ты поймёшь, для кого оставляли свет.</p>'+btn('Разрезы и новые ориентиры',"showTab('landmarks')",'full')+btn('◎ Дневник · RU / EN',"openBook('journal')",'full ink')+btn('◇ Тайные места',"openBook('traces')",'full ink')+btn('▷ Пройти путь с Крыш','walk(0)','primary full')+'<h3>Пять походов</h3>';
+ h+='<p>Над Крышами горит одно окно. На обратном пути ты поймёшь, для кого оставляли свет.</p>'+btn('Разрезы и новые ориентиры',"showTab('landmarks')",'full')+btn('◎ Дневник · RU / EN',"openBook('journal')",'full ink')+btn('⚐ Дальние рубежи · 9 маршрутов',"openBook('frontiers')",'full ink')+btn('◇ Тайные места',"openBook('traces')",'full ink')+btn('▷ Пройти путь с Крыш','walk(0)','primary full')+'<h3>Пять походов</h3>';
  D.journeys.forEach((j,i)=>h+=btn('<span class="num">0'+(i+1)+'</span><span>'+j.title+'<small>'+j.minutes+' мин · цель</small></span><span class="arrow">›</span>','journey('+i+')','item'));
  }else if(!safe&&!project){
  h+='<p>Показаны реальные границы комнат. Доступность рассчитана по упрощённым условиям. У сломанного стыка Площади стоит крест.</p>'+line('Порядок ориентиров',D.validation.baseRouteOrder.map(i=>link(i)).join(' '))+'<small>Проектные проходы и новые самовары выключены.</small>';
@@ -329,6 +348,9 @@ function card(r){
  if(safe)return h+line('Видимые переходы',edges(r).map(e=>link(e.b,dir[e.side]+' '+R[e.b].name)).join(' '))+'<small>Подробности и секреты скрыты</small>';
  if(step<0)h+=brief(r); if(step>=0){let w=D.walk[step];h+='<h3>На этом шаге</h3>'+(w.add.length?w.add.map(k=>'<p>'+esc(A[k].text)+'<br><code>+ '+k+'</code></p>').join(''):'<p>'+esc(r.task)+'</p>');let next=D.walk[step+1];if(next)h+='<p class="blue">'+dir[E[next.via].side]+' '+esc(R[next.room].name)+'</p>'}
  if(s)h+=line('✧ '+D.abilities[k].name+' · '+k,'Исходная точка '+pts(s.xy)+'. '+s.text+'<br><small>Проба</small> '+link(s.learn)+'<br><small>Проверка</small> '+link(s.test)+'<br><small>Вернуться</small> '+link(s.back));
+ if(project&&r.rimStage===1){
+  const f=D.ends.find(o=>o.id===r.rim);h+=line(f.kindName+' · проект',esc(f.payoff));
+ }
  if(b)h+=line((b.required?'Страж':'Дополнительный бой')+' · '+r.boss,'В игре · '+esc(D.bosses[r.boss])+' · '+pts(b.xy)+'<br>Вход '+link(b.entry)+'<br>Привал '+link(project?b.projectSafe:b.safe)+'<br>'+esc(b.result)+'<br>Выход '+link(b.exit)+'<br><code>'+b.key+'</code>');
  if(step<0)h+=line(r.trial||'Задача',esc(r.task));
  if(project&&r.chapter&&step<0)h+=btn('Поход '+r.chapter+' · '+D.journeys[r.chapter-1].title,"journey("+(r.chapter-1)+")",'full');
@@ -524,7 +546,7 @@ function marker(t,x,y,d){
 function decorations(r){if(book||K<10&&!zone&&!layersOn.size)return;
  let [a,b]=center(r),x=sx(a),y=sy(b);
  if(x<-K||x>W+K||y<-K||y>H+K||zone&&zone!=r.zone||mode=='room'&&selected!=r.id||!matches(r))return;
- let ct=tags(r),show=layersOn.size?ct.filter(k=>layersOn.has(k)):ct.filter(t=>(zone||!poster)&&K>48||t=='boss'||t=='skills');
+ let ct=tags(r),show=layersOn.size?ct.filter(k=>layersOn.has(k)):ct.filter(t=>(zone||!poster)&&K>48||t=='boss'||t=='skills'||t=='amulet'||t=='save'&&r.plannedSave);
  if(access&&!available.has(r.id))return;
  if(mode=='room'&&r.id==selected){
   if(!r.rows||K<=70){label(r.name,x,y,Math.min(clamp(K*.059,12,22),K*1.65/r.name.length),'#fff1d0','serif','center',4);if(!safe&&K>105&&r.shape.join('').length<=28)label('МАСКА  /  '+r.shape.join(' · '),x,y+23,11,'#d7dbe1','mono','center',3)}

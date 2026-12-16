@@ -6,9 +6,9 @@ const ids={},nil=()=>{},nu=()=>new Proxy({measureText:t=>({width:String(t).lengt
 let src=html.split('<script>')[1].split('</script>')[0]+'\n'+`
 const verify=(v,msg)=>{if(!v)throw Error(msg)};
 const result={k:K,labels:worldLabels.length};
-verify(scopeRooms.length===262,'init');setAll(true);verify(available.size===262,'reach '+available.size);
-for(let k of ['journal','traces','old','paths']){
- let count={journal:12,traces:12,old:6,paths:D.cuts.length}[k];
+verify(scopeRooms.length===289,'init');setAll(true);verify(available.size===289,'reach '+available.size);
+for(let k of ['journal','traces','old','paths','frontiers']){
+ let count={journal:12,traces:D.finds.length,old:6,paths:D.cuts.length,frontiers:D.ends.length}[k];
  for(let i=0;i<count;i++){openBook(k,i);focusArea(tri(fields[book][pg]));if(k==='journal'){stampIt();switchEn();switchEn()}
  verify(pins.length>0&&$('body').innerHTML.length>100,'book fail');}
 }

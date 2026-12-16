@@ -90,7 +90,57 @@ with sync_playwright() as p:
     phone.get_by_role("button",name="Second Moon",exact=False).tap()
     phone.get_by_role("button",name="Lower Pier",exact=False).tap()
     expect(phone.locator("#body h2")).to_have_text("Lower Pier")
+    # Use the actual authored Pamir route through the browser; fixture skips the earlier campaign.
+    phone.evaluate("openBook('frontiers',4)")
+    expect(phone.locator("#body h2")).to_contain_text("Дальше Теневого моста")
+    expect(phone.locator("#body")).to_contain_text("Чайхана")
+    phone.screenshot(path=OUT / "06-mobile-frontier.png")
+    phone.get_by_role("button",name="Подсказка к тайнику",exact=False).tap()
+    expect(phone.locator("#body h2")).to_contain_text("Мешок под снеговой бровкой")
+    expect(phone.locator("#body")).to_contain_text("60 монет")
+    phone.evaluate("openBook('free');en=false;panel()")
+
+    for i in range(9):
+        page = phone if i == 4 else wide
+        page.evaluate("""i=>{const f=D.ends[i];trip={at:f.trail[0],seen:new Set([f.trail[0]]),keys:new Set(),trail:[f.trail[0]],via:[],look:false};openBook('free');}""", i)
+        info = page.evaluate("""i=>{const f=D.ends[i];return {...f,names:f.trail.map(i=>R[i].name),cacheName:R[f.cache].name,ids:D.validation.rim[i]}}""", i)
+        road, end = info["names"][1:]
+        click = lambda loc: loc.tap() if i == 4 else loc.click()
+        locator = lambda key: page.locator(f'#body button[onclick="camp(\'go\',\'{key}\')"]')
+        expect(page.locator(".locked",has_text=road)).to_be_visible()
+        page.evaluate("keys=>{for(const k of keys)trip.keys.add(k);panel()}", info["need"])
+        click(locator(info["ids"]["entry"]))
+        expect(page.locator("#body h2")).to_have_text(road)
+        expect(page.locator(".locked",has_text=end)).to_be_visible()
+        expect(locator(info["ids"]["cache"])).to_have_count(0)
+        click(page.get_by_role("button",name="Осмотреть",exact=False))
+        click(locator(info["ids"]["cache"]))
+        expect(page.locator("#body h2")).to_have_text(info["cacheName"])
+        click(page.locator("#body button.primary",has_text="Открыть тайник"))
+        expect(page.locator("#body button.primary",has_text="Открыть тайник")).to_have_count(0)
+        expect(page.locator("#body")).to_contain_text("Тайник открыт")
+        click(page.get_by_role("button",name=road,exact=False))
+        expect(page.locator(".locked",has_text=end)).to_be_visible()
+        click(page.locator("#body button.primary",has_text="Пройти испытание"))
+        click(locator(info["ids"]["outbound"]))
+        # Retreat before collecting the final reward; visit again and collect it once.
+        click(locator(info["ids"]["return"][0]))
+        click(locator(info["ids"]["outbound"]))
+        click(page.locator("#body button.primary"))
+        expect(page.locator("#body")).to_contain_text("Награда получена")
+        expect(page.locator("#body button.primary")).to_have_count(0)
+        if i == 4:
+            page.screenshot(path=OUT / "07-mobile-teahouse.png")
+        for e in info["ids"]["return"]:
+            click(locator(e))
+        expect(page.locator("#body h2")).to_have_text(info["names"][0])
+    wide.evaluate("openBook('frontiers',4)")
+    wide.screenshot(path=OUT / "08-pamir-frontier.png")
+    wide.locator("#safe").click()
+    wide.locator("#q").fill("Мешок под снеговой бровкой")
+    expect(wide.locator("#hits")).to_contain_text("Совпадений нет")
+    assert not wide.evaluate("scopeRooms.some(r=>r.rim)")
     assert not errors,errors
     assert not traffic,traffic
-    print("PASS: offline desktop+mobile, EN/RU search, true touch pinch, keyboard, secret gates/return, PNG, exact trail; five screenshots.")
+    print("PASS: offline desktop+mobile, EN/RU search, true touch pinch, keyboard, secret gates/return, PNG, exact trail; nine reward routes incl. retreat, cache and reward once.")
     browser.close()

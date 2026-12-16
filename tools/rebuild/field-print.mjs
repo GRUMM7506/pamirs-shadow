@@ -22,10 +22,10 @@ function paint(D,font,png,zone=''){
 const styles={city:['#166258','#6cd9bf','ДУШАНБЕ',5,8.8],varzob:['#455e42','#b9d98a','ВАРЗОБ',3,-12],pamir:['#344e63','#b6d7e6','ПАМИР',20,-12],lake:['#224d77','#76c0fa','ИСКАНДЕРКУЛЬ',-13,-12],ruins:['#704c34','#e9b276','ПАНДЖАКЕНТ',-24,4],asht:['#6a5a32','#e5ce86','АШТ',-24,-18],tugai:['#265445','#72cfab','ТИГРОВАЯ БАЛКА',15,11],under:['#694060','#e28fbb','ИЗНАНКА',-6,24],caves:['#4b3f70','#c0a1f3','ФАНСКИЕ ПЕЩЕРЫ',-23,22],hisor:['#713d35','#ff9c7a','ХИСОР',-9,6]};
  const rooms=D.rooms.filter(r=>!zone||r.zone==zone).sort((a,b)=>a.y-b.y||a.x-b.x),R=Object.fromEntries(D.rooms.map(r=>[r.id,r])),num=i=>String(i+1).padStart(2,'0');
  let l=Math.min(...rooms.map(r=>r.x)),t=Math.min(...rooms.map(r=>r.y)),bw=Math.max(...rooms.map(r=>r.x+r.w))-l,bh=Math.max(...rooms.map(r=>r.y+r.h))-t;
- const w=zone?Math.min(105,Math.floor(1510/bw)):22,h=zone?Math.round(w*.82):19,X=x=>zone?800+(x-l-bw/2)*w:880+x*22,Y=y=>zone?152+(y-t)*h:610+y*19;
+ const w=zone?Math.min(105,Math.floor(1510/bw)):22,h=zone?Math.round(w*.82):19,X=x=>zone?800+(x-l-bw/2)*w:880+x*22,Y=y=>zone?152+(y-t)*h:653+y*19;
  let cross=D.edges.filter(e=>zone&&R[e.a].zone==zone&&R[e.b].zone!=zone&&!e.blocked&&!e.oneWay);
  let y0=Y(t+bh)+76,ny=Math.ceil(rooms.length/2),listY=y0+ny*72+44;
- const W=zone?1600:1760,H=zone?listY+90+cross.length*37:1480,pal=[],px=new Uint8Array(W*H),col=c=>{let i=pal.indexOf(c);if(i===-1)i=pal.push(c)-1;return i};
+ const W=zone?1600:1760,H=zone?listY+90+cross.length*37:1640,pal=[],px=new Uint8Array(W*H),col=c=>{let i=pal.indexOf(c);if(i===-1)i=pal.push(c)-1;return i};
  function box(a,b,w,h,c){let v=col(c),x=Math.max(0,Math.round(a)),x2=Math.min(W,Math.round(a+w));if(x2<=x)return;for(let j=Math.max(0,Math.round(b));j<Math.min(H,Math.round(b+h));j++)px.fill(v,j*W+x,j*W+x2)}
  function draw(x,y,u,v,c,t=1){let n=Math.max(Math.abs(u-x),Math.abs(v-y),1);for(let i=0;i<=n;i++)box(x+(u-x)*i/n-(t>>1),y+(v-y)*i/n-(t>>1),t,t,c)}
  function circle(x,y,d,c){for(let j=-d;j<=d;j++){let a=Math.floor(Math.sqrt(d*d-j*j));box(x-a,y+j,2*a+1,1,c)}}
@@ -33,14 +33,14 @@ const styles={city:['#166258','#6cd9bf','ДУШАНБЕ',5,8.8],varzob:['#455e42
  function label(x,y,s,z,c,mid=false){s=s.toUpperCase();if(mid)x-=z*s.length*3;for(let ch of s){let ar=F[ch]?.match(/../g)||[];ar.forEach((e,j)=>{for(let i=0;i<5;i++)if(parseInt(e,16)&(16>>i))box(x+i*z,y+j*z,z,z,c)});x+=6*z}}
  const gold='#f5cc83',paper='#f5f2df',mute='#8babb4',vio='#efafff',ink='#091822',rule='#26434c',dark='#08141c';
  box(0,0,W,H,ink);
- if(!zone)for(let j=0;j<54;j++)for(let i=0;i<1740;i+=7){
+ if(!zone)for(let j=0;j<60;j++)for(let i=0;i<1740;i+=7){
  let y=130+j*20+19*Math.cos(i/51+j/14)+11*Math.sin(i/42-j/9)+27*Math.cos(i/183+j/18);
- if(y>=126&&y<1227)box(i,y,6,1,j%6?'#102631':'#19343f')
+ if(y>=126&&y<1334)box(i,y,6,1,j%6?'#102631':'#19343f')
  }
- box(43,103,W-86,2,rule);if(!zone)box(43,1230,W-86,2,rule);
+ box(43,103,W-86,2,rule);if(!zone)box(43,1336,W-86,2,rule);
  label(50,24,'ТЕНЬ ПАМИРА    /    4.0',2,gold);label(48,51,zone?styles[zone][2]:'СЛЫШНО ДО ГОРОДА',5,paper);
- label(760,29,zone?'КОМНАТЫ  '+rooms.length+'    /    ВЫХОДЫ  '+cross.length:'ЭКСПЕДИЦИЯ     262 КОМНАТЫ   /   10 РЕГИОНОВ',2,mute);
- label(760,62,zone?'ФИОЛЕТОВЫЙ   ТАЙНЫ':'01-12   ТАЙНЫЕ ТРОПЫ',2,vio);label(1030,62,'+ САМОВАР',2,'#87ebd8');label(1180,62,'X АРЕНА',2,'#ffa396');label(1310,62,'O ТАЙНИК',2,vio);label(1460,62,'/ ДАР',2,gold)
+ label(760,29,zone?'КОМНАТЫ  '+rooms.length+'    /    ВЫХОДЫ  '+cross.length:'ЭКСПЕДИЦИЯ     '+rooms.length+' КОМНАТ   /   10 РЕГИОНОВ',2,mute);
+ label(760,62,zone?'ФИОЛЕТОВЫЙ   ТАЙНЫ':'01-'+D.finds.length+'   ТАЙНИКИ',2,vio);label(1030,62,'+ САМОВАР',2,'#87ebd8');label(1180,62,'X АРЕНА',2,'#ffa396');label(1310,62,zone==='city'?'O ТАЙНИК':'O АМУЛЕТ',2,vio);label(1460,62,'/ ДАР',2,gold)
  function tiles(r,doit){r.shape.forEach((s,j)=>[...s].forEach((v,i)=>{if(v=='1')doit(X(r.x+i),Y(r.y+j),(a,b)=>r.shape[j+b]?.[i+a]=='1')}))}
  for(let r of rooms){let [c,b]=styles[r.zone];if(r.fieldSecret||r.id=='l_aqueduct'){b=vio;c='#54376b'}
  let g=zone?3:2,p=zone?2:1;
@@ -53,11 +53,11 @@ const styles={city:['#166258','#6cd9bf','ДУШАНБЕ',5,8.8],varzob:['#455e42
  box(x-(hor?4:2)*u,y-(hor?2:4)*u,(hor?9:5)*u,(hor?5:9)*u,dark);box(x-(hor?4:1)*u,y-(hor?1:4)*u,(hor?9:3)*u,(hor?3:9)*u,c);if(zone&&e.need.length)circle(x,y,2,'#e59558')}
  for(let [i,r] of rooms.entries()){let x=X(r.x+r.pin[0]),y=Y(r.y+r.pin[1]);
  if(r.cache){let [a,b]=r.cache.at;a=X(r.x+a);b=Y(r.y+b);circle(a,b,zone?7:4,dark);circle(a,b,zone?6:3,vio);circle(a,b,zone?3:1,dark)}
- let sh=r.ents.some(e=>e.type=='shrine'),tok=sh?'/':r.boss?'X':r.save||r.plannedSave?'+':r.cache?'O':'',tc=sh?gold:r.boss?'#ffa396':r.save||r.plannedSave?'#87ebd8':vio;
+ let sh=r.ents.some(e=>e.type=='shrine'),tok=sh?'/':(r.boss||r.plannedBoss)?'X':r.save||r.plannedSave?'+':r.plannedAmulet?'O':r.cache?(zone==='city'?'O':'·'):'',tc=sh?gold:(r.boss||r.plannedBoss)?'#ffa396':r.save||r.plannedSave?'#87ebd8':vio;
  if(zone){box(x-14,y-10,28,20,dark);label(x+1,y-7,num(i),2,r.secret?vio:paper,true);
  let m=43+760*Math.floor(i/ny),n=y0+72*(i%ny);
  label(m,n,num(i),3,styles[zone][1]);label(m+54,n,tok,3,tc);label(m+91,n,r.name,3,r.secret?vio:paper);label(m+91,n+32,r.id,2,mute);
- }else if(tok&&tok!='O'){circle(x,y,9,dark);label(x+1,y-7,tok,2,tc,true)}
+ }else if(tok&&tok!='·'){circle(x,y,9,dark);label(x+1,y-7,tok,2,tc,true)}
  }
  if(zone){
  box(43,y0-34,W-86,2,rule);label(43,listY-11,'ПЕРЕХОДЫ   /   ЗОЛОТОЙ ЦВЕТ   ·   ТАЙНЫЙ ХОД   /   ФИОЛЕТОВЫЙ',2,gold);
@@ -70,14 +70,14 @@ const styles={city:['#166258','#6cd9bf','ДУШАНБЕ',5,8.8],varzob:['#455e42
  }
  for(let f of D.finds){
  let r=R[f.key],a=X(r.x+r.pin[0]),b=Y(r.y+r.pin[1]);
- let [dx,dy]=[[0,-33],[0,-31],[-23,14],[-18,16],[38,0],[-22,5],[27,0],[-30,12],[36,16],[29,0],[18,-20],[-25,6]][f.i-1]
+ let [dx,dy]=[[0,-33],[0,-31],[-23,14],[-18,16],[38,0],[-22,5],[27,0],[-30,12],[36,16],[29,0],[18,-20],[-25,6]][f.i-1]||[-24,18]
  let x=a+dx,y=b+dy;while(seen.some(([i,j,w,h])=>x+19>i&&x-19<i+w&&y+13>j&&y-13<j+h))y+=30;
  draw(a,b,x,y,dark,4);draw(a,b,x,y,vio,2);circle(a,b,4,vio);
  box(x-17,y-11,34,22,vio);label(x+1,y-7,num(f.i-1),2,dark,true);seen.push([x-18,y-12,36,24])
  }
- for(let f of D.finds){let j=f.i-1,x=50+Math.floor(j/3)*425,y=1270+j%3*43;
+ for(let f of D.finds){let j=f.i-1,x=50+Math.floor(j/6)*425,y=1360+j%6*40;
  label(x,y,num(j),2,vio);label(x+49,y,R[f.key].name,2,paper)}
- label(50,1424,'ЦЕНА СВЕТА   /   ИГРОВОЙ РАЗРЕЗ   /   УСЛОВНЫЕ ВЫСОТЫ',2,mute);label(1220,1424,'PAMIR   /   FIELD ATLAS     02',2,gold)
+ label(50,1609,'ЦЕНА СВЕТА   /   ИГРОВОЙ РАЗРЕЗ   /   УСЛОВНЫЕ ВЫСОТЫ',2,mute);label(1220,1609,'PAMIR   /   FIELD ATLAS     03',2,gold)
  return png(W,H,pal,px)
 }
 const base=new URL('../../docs/',import.meta.url)
