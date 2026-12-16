@@ -1,0 +1,77 @@
+import { test, expect } from '@playwright/test';
+import type { Game } from '../src/game/game';
+import type { Play } from '../src/game/play';
+import type { Loop } from '../src/engine/loop';
+
+type W = Window & { __game: Game; __loop: Loop };
+const pockets = [
+  { room: 'c_market', name: 'spice', x: 9.5, floor: 7, key: 'ArrowLeft', frames: 20, amount: 10 },
+  { room: 'c_dispatch_yard', name: 'night', x: 51, floor: 10, key: 'ArrowRight', frames: 30, amount: 30 },
+  { room: 'c_last_call', name: 'glass', x: 52, floor: 22, key: 'ArrowRight', frames: 30, amount: 15 },
+  { room: 'c_roof', name: 'moon', x: 35.5, floor: 12, key: 'ArrowLeft', frames: 20, amount: 15 },
+];
+
+for (const pocket of pockets) {
+  test(`Expedition pocket • ${pocket.room}:${pocket.name} keyboard entry and one-time purse`, async ({
+    page,
+  }) => {
+    await page.goto('/?world=expedition&hd=1&room=c_roof');
+    await page.waitForFunction(() => !!(window as unknown as W).__loop);
+    await page.evaluate(() => (window as unknown as W).__loop.stop());
+    const tick = (n: number) =>
+      page.evaluate((n) => {
+        for (let i = 0; i < n; i++) (window as unknown as W).__game.update();
+      }, n);
+    const stand = () =>
+      page.evaluate(({ room, x, floor }) => {
+        const p = (window as unknown as W).__game.scene as Play;
+        // Fixtures stop at a real nearby ledge. Movement into the pocket uses keyboard input only.
+        p.loadRoom(room, { x: x * 16 - 5, y: floor * 16 - 20 });
+        return {
+          solid: p.map.solidRect(p.player.x, p.player.y, p.player.body.w, p.player.body.h),
+          hp: p.hp,
+          ground: p.player.body.onGround(p.map),
+          coins: p.save.coins,
+          collected: [...p.save.collected],
+        };
+      }, pocket);
+    const before = await stand();
+    expect(before.solid).toBe(false);
+    expect(before.ground).toBe(true);
+    const secret = `secret:${pocket.room}:${pocket.name}`;
+    const purse = `coins:${pocket.room}:${pocket.name}`;
+    expect(before.collected).not.toContain(secret);
+    expect(before.collected).not.toContain(purse);
+    const approach = async () => {
+      await tick(3);
+      await page.keyboard.down(pocket.key);
+      await tick(pocket.frames);
+      await page.keyboard.up(pocket.key);
+      await tick(8);
+      return page.evaluate(() => {
+        const p = (window as unknown as W).__game.scene as Play;
+        return {
+          coins: p.save.coins,
+          collected: [...p.save.collected],
+          room: p.def.id,
+          hp: p.hp,
+          x: p.player.cx / 16,
+          y: p.player.bottom / 16,
+        };
+      });
+    };
+    const found = await approach();
+    expect(found, JSON.stringify(found)).toMatchObject({
+      room: pocket.room,
+      hp: before.hp,
+      coins: before.coins + pocket.amount,
+    });
+    expect(found.collected).toContain(secret);
+    expect(found.collected).toContain(purse);
+    await stand();
+    const repeated = await approach();
+    expect(repeated.coins).toBe(found.coins);
+    expect(repeated.collected.filter((k) => k === secret)).toHaveLength(1);
+    expect(repeated.collected.filter((k) => k === purse)).toHaveLength(1);
+  });
+}

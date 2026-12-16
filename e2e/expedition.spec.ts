@@ -20,7 +20,18 @@ const bindings: Record<string, string> = {
   b: 'Escape',
 };
 test.use({ viewport: { width: 960, height: 540 }, hasTouch: true });
-test('Expedition • title to the sign maker and back', async ({ page }, info) => {
+for (const useTouch of [false, true])
+test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch controls' : ''), async ({ page }, info) => {
+  // Replay the identical route with a virtual stick and simultaneous action touches.
+  // Menu navigation remains independent of the current layout of the save slots.
+  const client = useTouch ? await page.context().newCDPSession(page) : null;
+  const directions: Record<string, number[]> = { r: [162,436], l: [42,436], u: [102,376], d: [102,496] };
+  const actions: Record<string, number[]> = { j: [888,472], a: [788,480], c: [808,388] };
+  const contact = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: number[][]) => {
+    await client!.send('Input.dispatchTouchEvent', {
+      type, touchPoints: points.map(([x,y], i) => ({ id: i+1, x, y })),
+    });
+  };
   test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -78,9 +89,18 @@ test('Expedition • title to the sign maker and back', async ({ page }, info) =
         continue;
       }
       const [, buttons, n] = a.match(/^([a-z]*)([0-9]*)$/)!;
-      for (const k of buttons) await page.keyboard.down(bindings[k]);
+      const gesture = client && buttons && !/[eb]/.test(buttons);
+      if (gesture) {
+        const move = directions[buttons[0]];
+        const fingers = [...buttons].filter(k => k in actions).map(k => actions[k]);
+        await contact('touchStart', move ? [[102,436], ...fingers] : fingers);
+        if (move) await contact('touchMove', [move, ...fingers]);
+      } else for (const k of buttons) await page.keyboard.down(bindings[k]);
       s = await tick(Number(n || 1));
-      for (const k of buttons) await page.keyboard.up(bindings[k]);
+      if (gesture) {
+        await contact('touchEnd', []);
+        expect(s.device).toBe('touch');
+      } else for (const k of buttons) await page.keyboard.up(bindings[k]);
       if (process.env.TRACE) console.log(a, s.scene, s.room, s.x, s.y, s.state, s.hp, s.coins, s.modal);
     }
     return s;
