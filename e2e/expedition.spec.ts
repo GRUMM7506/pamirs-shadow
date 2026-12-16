@@ -23,7 +23,20 @@ test.use({ viewport: { width: 960, height: 540 }, hasTouch: true });
 for (const useTouch of [false, true])
 test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch controls' : ''), async ({ page }, info) => {
   // Replay the identical route with a virtual stick and simultaneous action touches.
-  // Menu navigation remains independent of the current layout of the save slots.
+  // Render two frames so pointer hit testing sees the current menu, even with the loop stopped.
+  const menuPoint = (back: boolean) => page.evaluate((back) => {
+    const g = (window as unknown as W).__game;
+    g.render(1);
+    g.render(1);
+    if (back) return [932, 28];
+    if (g.scene?.id === 'Prologue') return [858, 508];
+    const scene = g.scene as unknown as { page?: string; mainY(i: number): number };
+    if (scene.page === 'main') return [480, 2 * (scene.mainY(0) + 6)];
+    if (scene.page === 'slots') return [170, 220];
+    if (scene.page === 'slot') return [170, 402];
+    if (scene.page === 'diff') return [300, 194];
+    return [480, 320];
+  }, back);
   const client = useTouch ? await page.context().newCDPSession(page) : null;
   const directions: Record<string, number[]> = { r: [162,436], l: [42,436], u: [102,376], d: [102,496] };
   const actions: Record<string, number[]> = { j: [888,472], a: [788,480], c: [808,388] };
@@ -35,6 +48,11 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   test.setTimeout(420_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  if (useTouch) await page.addInitScript(() => {
+    window.addEventListener('keydown', (event) => {
+      throw new Error('Unexpected keyboard input in touch route: ' + event.code);
+    });
+  });
   let old = JSON.stringify({ ...newSave(), saveId: 'c_roof', visited: ['c_roof'], coins: 73 });
   await page.addInitScript(
     ({ slot, old }) => {
@@ -58,6 +76,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
         pl = z.player;
       return {
         scene: z.id,
+        menu: (z as unknown as { page?: string }).page,
         room: z.def?.id,
         x: pl?.cx / 16,
         y: pl?.bottom / 16,
@@ -89,10 +108,12 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
         continue;
       }
       const [, buttons, n] = a.match(/^([a-z]*)([0-9]*)$/)!;
-      const gesture = client && buttons && !/[eb]/.test(buttons);
+      const gesture = client && buttons;
       if (gesture) {
         const move = directions[buttons[0]];
         const fingers = [...buttons].filter(k => k in actions).map(k => actions[k]);
+        const point = await menuPoint(buttons === 'b');
+        if (buttons === 'e' || buttons === 'b') fingers.push(point);
         await contact('touchStart', move ? [[102,436], ...fingers] : fingers);
         if (move) await contact('touchMove', [move, ...fingers]);
       } else for (const k of buttons) await page.keyboard.down(bindings[k]);
@@ -101,7 +122,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
         await contact('touchEnd', []);
         expect(s.device).toBe('touch');
       } else for (const k of buttons) await page.keyboard.up(bindings[k]);
-      if (process.env.TRACE) console.log(a, s.scene, s.room, s.x, s.y, s.state, s.hp, s.coins, s.modal);
+      if (process.env.TRACE) console.log(a, s.scene, s.menu, s.room, s.x, s.y, s.state, s.hp, s.coins, s.modal);
     }
     return s;
   }
@@ -113,7 +134,8 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   await run('u modal 20');
   old = (await page.evaluate((k) => localStorage.getItem(k), slot))!;
   await boot();
-  const first = await run('60 e 5 e 5 e 5 e 5 e 5 e 100 e 130 @01-roof');
+  // Touch skips the keyboard-layout question.
+  const first = await run('60 e 5 e 5 e 5 e 5 e ' + (useTouch ? '' : '5 e ') + '100 e 130 @01-roof');
   expect(first).toMatchObject({ room: 'c_roof', x: 35.5, y: 24, abilities: [], coins: 0 });
   const moon = await run('r58 rj43 r9 10 rj26 14 lj26 14 lj36 12 lj36 12 lj42 l14 15 @33-moon');
   expect(moon).toMatchObject({ room: 'c_roof', hp: 5, abilities: [] });
