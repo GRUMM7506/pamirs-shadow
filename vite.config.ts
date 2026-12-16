@@ -60,6 +60,8 @@ const known = new Set(FILES.map(scoped));
 const SHELL = scoped('./index.html');
 const ROOT = scoped('./');
 const REPAIR = scoped('./repair.html');
+// Cloudflare Pages redirects repair.html to the extensionless canonical URL.
+const REPAIR_PATHS = new Set([REPAIR, scoped('./repair')]);
 const type = (r) => (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
 const assetTypes = { js: /(?:java|ecma)script$/, css: new RegExp('^text/css$'), png: new RegExp('^image/png$') };
 function isAsset(response, url) {
@@ -94,7 +96,7 @@ async function install() {
 self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('message', (e) => {
   if (e.data === 'skip') e.waitUntil(self.skipWaiting());
-  if (e.data === 'repair' && e.ports[0] && e.source && e.source.url === REPAIR) {
+  if (e.data === 'repair' && e.ports[0] && e.source && REPAIR_PATHS.has(e.source.url)) {
     const reply = e.ports[0];
     e.waitUntil(fillCache().then(() => reply.postMessage(true), () => reply.postMessage(false)));
   }
@@ -112,7 +114,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   url.search = '';
   const path = url.href;
-  if (path === REPAIR) {
+  if (REPAIR_PATHS.has(path)) {
     e.respondWith(fetch(e.request, { cache: 'no-store' }));
     return;
   }
