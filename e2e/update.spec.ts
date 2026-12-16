@@ -18,6 +18,7 @@ let staleShell = false;
 let staleShellWithCurrentEntry = false;
 let htmlInsteadOfScript = false;
 let corruptOldCache = false;
+let cleanRepairUrl = false;
 let entry = '';
 let oldEntry = '';
 let currentCache = '';
@@ -38,6 +39,7 @@ test.beforeAll(async () => {
     if (path === COLLISION) return 'game network';
     if (!path.startsWith(GAME)) return null;
     const file = path.slice(GAME.length) || 'index.html';
+    if (cleanRepairUrl && file === 'repair') return readFileSync('dist/repair.html');
     if (file.includes('\\') || file.split('/').includes('..')) return null;
     if (file === oldEntry) return released ? null : oldJs;
     if (file === entry && htmlInsteadOfScript) return '<html>CDN fallback</html>';
@@ -64,10 +66,14 @@ self.addEventListener('fetch', (e) => {
   server = createServer((req, res) => {
     try {
       const path = decodeURIComponent((req.url ?? '/').split('?')[0]!);
+      if (cleanRepairUrl && path === GAME + 'repair.html') {
+        res.writeHead(308, { location: GAME + 'repair', 'cache-control': 'no-store' }).end();
+        return;
+      }
       const body = fixture(path);
       if (body === null) { res.writeHead(404).end(); return; }
       res.writeHead(200, {
-        'content-type': htmlInsteadOfScript && path === GAME + entry ? 'text/html' : TYPES[path === GAME ? '.html' : extname(path)] ?? 'text/plain',
+        'content-type': htmlInsteadOfScript && path === GAME + entry ? 'text/html' : TYPES[path === GAME || cleanRepairUrl && path === GAME + 'repair' ? '.html' : extname(path)] ?? 'text/plain',
         'cache-control': 'no-store',
       }).end(body);
     } catch {
@@ -76,7 +82,7 @@ self.addEventListener('fetch', (e) => {
   });
   await new Promise<void>((r) => server.listen(PORT, 'localhost', r));
 });
-test.beforeEach(() => { released = false; staleShell = false; staleShellWithCurrentEntry = false; htmlInsteadOfScript = false; corruptOldCache = false; });
+test.beforeEach(() => { released = false; staleShell = false; staleShellWithCurrentEntry = false; htmlInsteadOfScript = false; corruptOldCache = false; cleanRepairUrl = false; });
 test.afterAll(async () => {
   await new Promise<void>((r) => server.close(() => r()));
 });
@@ -220,7 +226,9 @@ test('страница восстановления обновляет даже 
   }))).toEqual({ save: 'original-slot', settings: 'original-settings', other: true, db: 'keep-me' });
   // Тот же worker восстанавливает утраченный кэш, даже если сервер не выпустил новую версию.
   await page.evaluate((key) => caches.delete(key), currentCache);
+  cleanRepairUrl = true;
   await page.goto(url + 'repair.html');
+  await expect(page).toHaveURL(url + 'repair');
   await page.getByRole('button', { name: 'Проверить и открыть игру' }).click();
   await page.waitForURL(url);
   await page.waitForFunction(() => (window as unknown as Partial<W>).__game);
