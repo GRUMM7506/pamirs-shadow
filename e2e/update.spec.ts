@@ -15,6 +15,7 @@ const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javas
 let server: Server;
 let released = false;
 let staleShell = false;
+let staleShellWithCurrentEntry = false;
 let htmlInsteadOfScript = false;
 let corruptOldCache = false;
 let entry = '';
@@ -28,7 +29,7 @@ test.beforeAll(async () => {
   currentCache = sw.match(/const CACHE = '(pamir-[0-9a-f]{10})'/)?.[1] ?? '';
   if (!entry || !currentCache || currentCache === OLD_CACHE) throw new Error('Нет разных версий сборки для проверки обновления');
   oldEntry = 'assets/index-old-fixture.js';
-  const oldMarkup = html.replace(entry, oldEntry).replace('<head>', '<head data-old-fixture>');
+  const oldMarkup = html.replace(currentCache, OLD_CACHE).replace(entry, oldEntry).replace('<head>', '<head data-old-fixture>');
   const oldWorker = sw.replace(currentCache, OLD_CACHE).replaceAll(entry, oldEntry);
   const oldJs = readFileSync(join('dist', entry), 'utf8') + '\nwindow.__oldUpdateFixture = true;';
 
@@ -40,7 +41,7 @@ test.beforeAll(async () => {
     if (file.includes('\\') || file.split('/').includes('..')) return null;
     if (file === oldEntry) return released ? null : oldJs;
     if (file === entry && htmlInsteadOfScript) return '<html>CDN fallback</html>';
-    if ((!released || staleShell) && file === 'index.html') return oldMarkup;
+    if ((!released || staleShell) && file === 'index.html') return staleShellWithCurrentEntry ? oldMarkup.replace(oldEntry, entry) : oldMarkup;
     if (!released && file === 'sw.js') {
       if (!corruptOldCache) return oldWorker;
       // Реальный браузер со старой cache-first схемой: оболочка живёт, JS потерян.
@@ -75,7 +76,7 @@ self.addEventListener('fetch', (e) => {
   });
   await new Promise<void>((r) => server.listen(PORT, 'localhost', r));
 });
-test.beforeEach(() => { released = false; staleShell = false; htmlInsteadOfScript = false; corruptOldCache = false; });
+test.beforeEach(() => { released = false; staleShell = false; staleShellWithCurrentEntry = false; htmlInsteadOfScript = false; corruptOldCache = false; });
 test.afterAll(async () => {
   await new Promise<void>((r) => server.close(() => r()));
 });
@@ -153,6 +154,8 @@ test('устаревший HTML не устанавливается и не вы
   await page.waitForFunction(() => (window as unknown as W).__game.scene.msg === 'Не удалось проверить. Попробуй ещё раз.');
   await expect(page.locator('head[data-old-fixture]')).toHaveCount(1);
   expect(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)).toBe(false);
+  staleShellWithCurrentEntry = true;
+  expect(await check()).toBe('retry'); // Старый HTML может ссылаться на тот же JS после правки только оболочки.
   staleShell = false;
   expect(await check()).toBe('ready');
   const reload = page.waitForEvent('load');
