@@ -27,21 +27,21 @@ try {
       ['right+dash', 11],
       ['right', 21],
       ['', 12],
-      ['right', 42],
-      ['right+jump', 19],
+      ['right', 26],
+      ['right+jump', 23],
       ['right+dash', 11],
-      ['right', 21],
+      ['right', 19],
       ['', 12],
     ];
     const rows = [];
-    for (let delay = 0; delay <= 204; delay++) {
+    for (let delay = 0; delay <= 156; delay++) {
       play.hp = play.maxHearts;
       play.hitstop = play.respawnT = 0;
       player.state = 'normal';
       player.dashCd = player.jumpBuf = player.dropT = 0;
       play.loadRoom(room, { x: 234 - player.body.w / 2, y: 192 - player.body.h });
-      const platform = play.ents.find((e) => e.solid && e.w === 112);
-      if (platform?.period !== 204) throw Error('Unexpected moving platform');
+      const platform = play.ents.find((e) => e.solid && e.w === 80);
+      if (platform?.period !== 156) throw Error('Unexpected moving platform');
       window.__dev.drive([['', 10 + delay]]);
       if (player.cx !== 234 || player.bottom !== 192) throw Error('Invalid left bank start at ' + delay);
       const startX = platform.x;
@@ -113,7 +113,8 @@ try {
   await mkdir('.cache', { recursive: true });
   await writeFile('.cache/cradle-results.json', JSON.stringify({ metrics, trials }, null, 2));
   console.log(metrics);
-  assert(metrics.successes > 0);
+  assert(metrics.successes >= 5 && metrics.successes <= 30);
+  assert(trials[19].crossed);
 } finally {
   await browser.close();
 }

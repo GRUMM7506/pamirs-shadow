@@ -920,12 +920,15 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   vrooms.forEach((r, ri) => {
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (standable(ri, x, y)) g.node(ri, 'g', x, y);
   });
-  // The crank requires a delayed dash, ceiling slide and reversal in a one-tile shaft.
   // Replay the authored test on this exact map. Never grant a key, teleport or
   // mark a node reached: both ends must already exist as standing nodes.
   vrooms.forEach((r, ri) => {
     if (!ab.has('dash') || r.def.id !== 'c_last_call') return;
-    const from = g.ids.get(ri + '|g|14,14,0');
+    // The two-storey expedition room needs a running takeoff between tile centres.
+    const courier = r.h === 2 * CELL_H && r.ents.some(e => e.type === 'lastCall' && e.crank);
+    const startX = courier ? 28 : 14;
+    const startY = courier ? 27 : 14;
+    const from = g.ids.get(ri + '|g|' + startX + ',' + startY + ',0');
     if (from === undefined) return;
     const map = parseRoom(r.def).map;
     grids[ri]!.forEach((v, i) => {
@@ -933,7 +936,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     });
     const host = new SimHost(map, ab, (r.def.wind ?? 0) * gust);
     const z = new Player();
-    z.place(14 * TILE + 8 - z.body.w / 2, 15 * TILE - z.body.h);
+    z.place(startX * TILE + 8 - z.body.w / 2, (startY + 1) * TILE - z.body.h);
+    if (courier && !z.body.onGround(map)) return;
     let safe = !map.solidRect(z.x, z.y, z.body.w, z.body.h);
     const step = (value: number, ticks = 1) => {
       for (let i = 0; safe && i < ticks; i++) {
@@ -953,20 +957,30 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       for (let i = 0; i < hold; i++) step(dir | BIT.jump | (i === dash ? BIT.dash : 0));
       step(0, 19);
     };
-    step(0, 2);
-    step(BIT.jump, 43);
-    step(0, 14);
-    at(215);
-    leap(BIT.left, 6, 27, 47);
-    at(59);
-    leap(BIT.right, 5, 27, 47);
-    at(243);
-    leap(BIT.right, 0, 0, 29);
-    for (let i = 0; i < 110 && z.cx < 452; i++) step(BIT.right);
-    for (let i = 0; i < 15 && z.bottom < 122; i++) step(BIT.right);
-    for (let i = 0; i < 80 && z.cx > 409; i++) step(BIT.left);
-    step(BIT.jump, 43);
-    step(0, 12);
+    if (courier) {
+      step(0, 10);
+      step(BIT.right, 22);
+      step(BIT.right | BIT.jump, 28);
+      step(BIT.right | BIT.dash, 11);
+      step(BIT.right, 20);
+      step(0, 16);
+    } else {
+      // The original room requires a ceiling slide and reversal in a shaft.
+      step(0, 2);
+      step(BIT.jump, 43);
+      step(0, 14);
+      at(215);
+      leap(BIT.left, 6, 27, 47);
+      at(59);
+      leap(BIT.right, 5, 27, 47);
+      at(243);
+      leap(BIT.right, 0, 0, 29);
+      for (let i = 0; i < 110 && z.cx < 452; i++) step(BIT.right);
+      for (let i = 0; i < 15 && z.bottom < 122; i++) step(BIT.right);
+      for (let i = 0; i < 80 && z.cx > 409; i++) step(BIT.left);
+      step(BIT.jump, 43);
+      step(0, 12);
+    }
     if (!safe || !z.body.onGround(map) || z.body.vy < 0) return;
     const to = g.ids.get(ri + '|g|' + Math.floor(z.cx / TILE) + ',' + Math.floor((z.bottom - 1) / TILE) + ',0');
     if (to !== undefined) g.edge(from, to);

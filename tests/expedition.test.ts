@@ -177,3 +177,13 @@ test('Tea roofs, consoles and operators fit inside the playable mask without mas
     }
   }
 });
+
+test('Removing the single sign-maker ledge breaks the route to the crank', () => {
+  const rooms = structuredClone(EXPEDITION);
+  const booth = rooms.find(r => r.id === 'c_last_call')!;
+  const row = booth.rows[25]!;
+  expect(row[40]).toBe('=');
+  booth.rows[25] = row.slice(0, 40) + '.' + row.slice(41);
+  const report = validateWorld(rooms, { start: 'c_roof', final: 'c_last_call' });
+  expect(report.errors.join(' ')).toContain('c_caller_shutter');
+});
