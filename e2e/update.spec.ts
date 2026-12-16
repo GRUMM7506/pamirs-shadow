@@ -70,6 +70,11 @@ self.addEventListener('fetch', (e) => {
         res.writeHead(308, { location: GAME + 'repair', 'cache-control': 'no-store' }).end();
         return;
       }
+      if (cleanRepairUrl && path === GAME + 'index.html') {
+        const query = new URL(req.url ?? '/', 'http://localhost').search;
+        res.writeHead(308, { location: GAME + query, 'cache-control': 'no-store' }).end();
+        return;
+      }
       const body = fixture(path);
       if (body === null) { res.writeHead(404).end(); return; }
       res.writeHead(200, {
@@ -227,11 +232,17 @@ test('страница восстановления обновляет даже 
   // Тот же worker восстанавливает утраченный кэш, даже если сервер не выпустил новую версию.
   await page.evaluate((key) => caches.delete(key), currentCache);
   cleanRepairUrl = true;
+  const redirected = await page.request.get(url + 'index.html', { maxRedirects: 0 });
+  expect(redirected.status()).toBe(308);
   await page.goto(url + 'repair.html');
   await expect(page).toHaveURL(url + 'repair');
   await page.getByRole('button', { name: 'Проверить и открыть игру' }).click();
   await page.waitForURL(url);
   await page.waitForFunction(() => (window as unknown as Partial<W>).__game);
+  expect(await page.evaluate(async (key) => {
+    const cached = await (await caches.open(key)).match('./index.html');
+    return { redirected: cached?.redirected, source: new URL(cached!.url).pathname };
+  }, currentCache)).toEqual({ redirected: false, source: GAME });
   await context.setOffline(true);
   await page.reload();
   await page.waitForFunction(() => (window as unknown as Partial<W>).__game);
