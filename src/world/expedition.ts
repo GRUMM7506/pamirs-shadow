@@ -517,14 +517,14 @@ export const EXPEDITION: RoomDef[] = [
       ],
     },
     [
-      { type: 'dispatchBoard', part: 'switch', x: 22, y: 12 },
+      { type: 'dispatchBoard', part: 'switch', paired: true, x: 22, y: 12 },
       { type: 'gate', flag: 'c_dispatch_called', x: 56, y: 23, h: 5 },
       { type: 'gate', flag: 'c_dispatch_done', x: 56, y: 6, h: 5 },
       { type: 'cloth', kind: 'line', x: 18, y: 5, w: 8 },
       { type: 'cloth', kind: 'down', x: 42, y: 6, w: 8 },
       { type: 'cloth', kind: 'window', x: 47, y: 22, w: 8 },
     ],
-    { indoor: true, dark: 0.35, platformRating: 6, puzzleRating: 2 },
+    { indoor: true, dark: 0.35, platformRating: 7, puzzleRating: 3 },
   ),
   build(
     'c_dispatch_window',

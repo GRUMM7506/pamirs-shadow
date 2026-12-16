@@ -148,7 +148,9 @@ test('Expedition • title to the sign maker and back', async ({ page }, info) =
   expect(
     await run('r26 rj19 rc11 r20 12 r28 rj21 rc11 r24 14 @26-shaft j42 8 rj22 31 lj16 32 j42 35'),
   ).toMatchObject({ room: 'c_dispatch_switch', hp: 5 });
-  expect((await run('r55 12 @27-board u 22')).flags.c_dispatch_called).toBe(1);
+  expect((await run('r55 12 @27-board u 12')).flags.c_dispatch_called).toBeFalsy();
+  expect((await run('r18 10 u 12 @32-patch')).flags.c_dispatch_called).toBeFalsy();
+  expect((await run('l18 10 u 22')).flags.c_dispatch_called).toBe(1);
   expect(await run('r122 44 r48 rj40 r161 10')).toMatchObject({ room: 'c_dispatch_window', hp: 5 });
   expect(
     (

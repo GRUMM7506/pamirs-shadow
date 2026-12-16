@@ -528,7 +528,13 @@ export function validateWorld(
       if (e.type === 'lastCall') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + (e.crank ? LAST_CALL.open : LAST_CALL.met), need: 'flag:' + (e.crank ? 'c_dispatch_done' : LAST_CALL.open) });
       if (e.type === 'dispatchPad') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_dash', need: 'ab:dash' });
       if (e.type === 'dispatchSprint') keyItems.push({ room: ri, x: e.x + 12, y: e.y, key: 'flag:c_dispatch_signal', need: 'flag:c_dispatch_dash' });
-      if (e.type === 'dispatchBoard' && e.part === 'switch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_called', need: 'flag:c_dispatch_signal' });
+      if (e.type === 'dispatchBoard' && e.part === 'switch') {
+        const paired = e.paired === true;
+        if (paired) keyItems.push({ room: ri, x: e.x + 1, y: e.y, key: 'dispatch:pickup', need: 'flag:c_dispatch_signal', stand: { x: e.x + 1, y: e.y } });
+        keyItems.push({ room: ri, x: e.x - Number(paired), y: e.y, key: 'flag:c_dispatch_called',
+          need: paired ? 'dispatch:pickup' : 'flag:c_dispatch_signal',
+          stand: paired ? { x: e.x - 1, y: e.y } : undefined });
+      }
       if (e.type === 'dispatchBoard' && e.part === 'end') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_done', need: 'flag:c_dispatch_called' });
       if (e.type === 'riverBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:v_river_sluice', need: 'ab:pogo' });
       // Время отскока и подвижная скоба отдельно проверяются через управление в браузере.

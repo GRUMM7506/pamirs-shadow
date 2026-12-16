@@ -146,7 +146,9 @@ export class DispatchBoard extends Entity {
   readonly id: string;
   get talking(): boolean | undefined { return this.part === 'switch' ? undefined : false; }
 
-  constructor(tx: number, ty: number, readonly part: DispatchPart) {
+  private returning = false;
+
+  constructor(tx: number, ty: number, readonly part: DispatchPart, readonly paired = false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -175,6 +177,20 @@ export class DispatchBoard extends Entity {
       if (!f[SIGNAL]) {
         p.toastMsg('Провод молчит. Вернись к сигнальному реле.', '#e8c39d');
         return;
+      }
+      if (this.paired && !f[CALLED]) {
+        // Pick up on the right, then carry the call to the left terminal.
+        const side = (p.player.cx - this.cx) * (this.returning ? -1 : 1);
+        if (side < 8 || !p.player.onGround) {
+          sound.sfx('neon_off');
+          p.toastMsg('Гудок идёт из другого гнезда.', '#efc284');
+          return;
+        }
+        if (!this.returning) {
+          this.returning = true;
+          sound.sfx('neon_on');
+          return;
+        }
       }
       if (!f[CALLED]) latch(p, CALLED, 'В трубке: «Я здесь. Не отмечай, что меня не нашли». Голос ушёл в соседнее окно.');
       else p.toastMsg('Линия занята вызовом. Дежурная в соседнем окне.', '#ace4d3');
@@ -205,6 +221,27 @@ export class DispatchBoard extends Entity {
     const done = !!p.save.flags[DONE];
     const lit = this.part === 'switch' ? !!p.save.flags[CALLED] : done;
     drawStoryProp(ctx, 'switchboard', x + (this.part === 'switch' ? 8 : -22), y + 16, Number(lit) + (this.part === 'switch' ? 0 : this.part === 'start' ? 2 : 4));
+    if (this.paired && this.part === 'switch' && p.save.flags[SIGNAL]) {
+      const pulse = p.time % 48;
+      for (const side of [-1, 1]) {
+        const active = !lit && side === (this.returning ? -1 : 1);
+        const port = x + 8 + side * 24;
+        ctx.fillStyle = '#23182b';
+        ctx.fillRect(port - 6, y - 8, 13, 10);
+        ctx.fillStyle = lit || (side === 1 && this.returning) ? '#72dabb'
+          : active && pulse < 34 ? '#ffcc70' : '#705464';
+        ctx.fillRect(port - 4, y - 6, 9, 4);
+        if (active) {
+          ctx.fillStyle = '#ffe8a8';
+          const h = y - 14 - Math.floor(pulse / 12);
+          for (let i = -4; i <= 4; i++) ctx.fillRect(port + i, h - Math.abs(i), 1, 2);
+        }
+      }
+      if (this.returning || lit) {
+        ctx.fillStyle = '#98f9dc';
+        ctx.fillRect(x + 32 - Math.floor(pulse), y - 10, 3, 2);
+      }
+    }
     if (this.part !== 'switch') {
       const seda = npcSprite('seda', NPCS.seda!.face);
       const listening = done && p.time % 192 < 88;
@@ -216,7 +253,7 @@ export class DispatchBoard extends Entity {
       ctx.drawImage(npcDetailFrame('seda', NPCS.seda!.face, seda, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
     }
-    if (closeTo(this, p, 38)) prompt(p, x + 7, y - 73, this.part === 'switch' ? 'Принять вызов' : 'Поговорить с Седой');
+    if (closeTo(this, p, 38)) prompt(p, x + 7, y - 73, this.part === 'switch' ? (this.returning && !lit ? 'Соединить' : 'Принять вызов') : 'Поговорить с Седой');
   }
 
   override lights(p: Play): void {
