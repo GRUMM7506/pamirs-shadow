@@ -69,14 +69,16 @@ function isAsset(response, url) {
   return response.ok && (!check || check.test(type(response)));
 }
 async function isShell(response) {
-  if (!response.ok || type(response) !== 'text/html') return false;
+  if (!response.ok || response.redirected || type(response) !== 'text/html') return false;
   const text = await response.clone().text();
   return text.includes(STAMP) && text.includes('src="' + ENTRY + '"');
 }
 async function fillCache() {
   // На Pages свежий worker может прийти раньше окончания кэша старой HTML-страницы.
   // Скачиваем оболочку именно для этой сборки, иначе установка должна остаться повторяемой.
-  const shell = await fetch(SHELL + '?build=' + CACHE, { cache: 'no-store' });
+  // Запрашиваем корень: Cloudflare перенаправляет index.html на /, а браузер запрещает
+  // отдавать такой перенаправленный ответ из кэша на навигацию.
+  const shell = await fetch(ROOT + '?build=' + CACHE, { cache: 'no-store', redirect: 'error' });
   if (!(await isShell(shell))) {
     throw new Error('Game shell does not match the worker');
   }
@@ -123,7 +125,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(SHELL);
       if (hit && await isShell(hit)) return hit;
-      const shell = await fetch(SHELL + '?build=' + CACHE, { cache: 'no-store' });
+      const shell = await fetch(ROOT + '?build=' + CACHE, { cache: 'no-store', redirect: 'error' });
       if (await isShell(shell)) {
         await cache.put(SHELL, shell.clone()).catch(() => {});
         return shell;
