@@ -1,3 +1,4 @@
+import { URL } from "node:url";
 // Run with Node 24 --experimental-transform-types. Resolve game imports as Vite does.
 import { registerHooks } from "node:module";
 import { existsSync } from "node:fs";

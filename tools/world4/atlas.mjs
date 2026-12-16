@@ -1,3 +1,5 @@
+import { URL } from "node:url";
+import console from "node:console";
 import "./runtime.mjs";
 import { survey } from "./plan.mjs";
 import { readFileSync, writeFileSync } from "node:fs";

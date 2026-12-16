@@ -1,3 +1,4 @@
+import console from "node:console";
 import "./runtime.mjs";
 const { Player } = await import("../../src/game/player.ts");
 const { Input, BIT } = await import("../../src/engine/input.ts");

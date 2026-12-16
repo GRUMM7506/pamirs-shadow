@@ -1,3 +1,5 @@
+import { URL } from "node:url";
+import console from "node:console";
 // Node 24. Работает из любой папки. Не создаёт игру, вкладку, слот или canvas.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';

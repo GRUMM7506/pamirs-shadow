@@ -1,3 +1,7 @@
+import { URL } from "node:url";
+import process from "node:process";
+import console from "node:console";
+/* global window, performance, setTimeout */
 // Start npm run dev, then node tools/world4/profile.mjs [http://127.0.0.1:5173/]
 // Measures JS update + draw calls, not GPU completion, vsync or input latency.
 import { chromium } from "@playwright/test";

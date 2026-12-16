@@ -1,5 +1,9 @@
+import console from "node:console";
 // node --experimental-transform-types tools/world4/physics.mjs
 import "./runtime.mjs";
+import process from "node:process";
+const expedition = process.argv.includes("--expedition");
+process.env.PAMIR_WORLD = expedition ? "expedition" : "classic";
 import assert from "node:assert/strict";
 const { Player } = await import("../../src/game/player.ts");
 const { MOVE } = await import("../../src/config.ts");
@@ -196,7 +200,16 @@ function windowFor(id, x, y, left, right, top) {
     ok,
   };
 }
-out.windows = [
+out.dashRecovery = MOVE.dashCooldown;
+out.dashByTick = [6, 19, 30].map(tick => [tick, brief(run(
+  t => full(t) | (t === tick ? D : 0), { ab: ["dash"] }
+))]);
+out.brake = run(() => 0, { frames: 12 }).range;
+out.windows = expedition ? [
+  windowFor("c_roof", 672, 384, 768, 864, 352),
+  windowFor("c_roof", 820, 352, 928, 1008, 384),
+  windowFor("c_bazaar", 230, 176, 400, 464, 176),
+] : [
   windowFor("c_roof", 160, 208, 272, 464, 176),
   windowFor("c_roof", 416, 176, 560, 704, 160),
   windowFor("c_last_call", 214, 96, 288, 448, 48),
@@ -226,6 +239,10 @@ out.neon = city.map((r) => {
     enemies: ents.filter((e) => e.type === "enemy").length,
   };
 });
+if (expedition) {
+  assert(out.windows[0].hits > 0 && out.windows[1].hits > 0);
+  assert.equal(out.windows[2].hits, 0, "Bazaar requires dash");
+} else {
 // Last Call: lower plank -> left shelf, hold jump, brake after 47 ticks.
 const { map } = parseRoom(getRoom("c_last_call"));
 out.leftShelf = [];
@@ -258,4 +275,5 @@ for (let lead = 0; lead <= 12; lead++) {
   if (ticks.length) out.leftShelf.push({ lead, ticks });
 }
 assert(out.leftShelf.some((r) => r.ticks.includes(27)));
+}
 console.log(JSON.stringify(out));

@@ -187,6 +187,7 @@ export class DispatchBoard extends Entity {
           return;
         }
         if (!this.returning) {
+          p.toast = null;
           this.returning = true;
           sound.sfx('neon_on');
           return;
