@@ -7,7 +7,7 @@ import { Pix } from './pixels';
 import { ByteBudgetCache, canvasBytes, MiB } from './resource-cache';
 
 export type StoryProp =
-  | 'winch' | 'lantern' | 'icePin' | 'watchDesk' | 'lever' | 'mast'
+  | 'pulley' | 'winch' | 'lantern' | 'icePin' | 'watchDesk' | 'lever' | 'mast'
   | 'window' | 'ledger' | 'clothBench' | 'afterWindow' | 'pedal'
   | 'threshold' | 'crank' | 'booth' | 'relayReceiver' | 'relay'
   | 'switchboard' | 'riverBrake' | 'gauge' | 'brace'
@@ -368,6 +368,17 @@ function paint(kind: StoryProp, state: number): Art {
       }
       break;
     }
+    case 'pulley': {
+      a.circle(0,0,6,OUT);
+      a.circle(0,0,5,BRASS,false);
+      a.circle(0,0,4,IRON);
+      for(let i=0;i<4;i++) {
+        const angle = Math.PI*(i/2+state/8);
+        a.line(0,0,4*Math.cos(angle),4*Math.sin(angle),i===0 ? GOLD:IRON_L);
+      }
+      a.bolt(0,0,true);
+      break;
+    }
     case 'pedal': {
       a.shadow(0, 0, 38);
       a.stone(-19, -5, 38, 6);
@@ -376,6 +387,9 @@ function paint(kind: StoryProp, state: number): Art {
       a.bolt(-14, -7 + state, true); a.bolt(14, -7 + state, true);
       a.line(-13, -3, -10, -7 + state, IRON_L);
       a.line(13, -3, 10, -7 + state, IRON_L);
+      a.rect(-7,-4,14,3,OUT);
+      for(let i=0;i<3;i++) a.rect(i*4-5,-3,3,1,state===4?'#6cf1ce':GOLD);
+      for(const x of [-18,18]) a.bolt(x,-3);
       break;
     }
     case 'threshold': {
@@ -400,6 +414,10 @@ function paint(kind: StoryProp, state: number): Art {
     }
     case 'crank': {
       a.wood(-6, -49, 12, 49, true);
+      a.metal(-10,-3,20,5);
+      for(const x of [-7,7]) a.bolt(x,-1,true);
+      a.metal(-6,-48,12,5,true);
+      a.rect(-3,-47,5,2,on ? TEAL : RED);
       a.metal(-7, -29, 14, 14);
       a.circle(0, -22, 9, OUT, false);
       a.circle(0, -22, 8, BRASS, false);
@@ -432,7 +450,16 @@ function paint(kind: StoryProp, state: number): Art {
       a.wood(-32, -13, 64, 6);
       a.metal(-25, -8, 8, 8); a.metal(18, -8, 8, 8);
       a.rect(-22, -12, 12, 2, PAPER);
+      for(const x of [-25,25]){
+        a.line(x,-47,x,-15,IRON_L);
+        a.bolt(x,-45,true);
+        a.bolt(x,-16,true);
+      }
+      a.metal(-13,on?-40:-19,25,4,true);
+      a.rect(-6,on?-39:-18,12,2,OUT);
       a.circle(22, -50, 2, state & 2 ? TEAL : GOLD);
+      a.line(-25,-51,-10,-51,BRASS);
+      for(let i=0;i<3;i++) a.rect(-23+i*5,-52,3,3,state&2?'#93f2c4':on?GOLD:RED);
       break;
     }
     case 'relayReceiver': {
@@ -446,7 +473,12 @@ function paint(kind: StoryProp, state: number): Art {
       a.line(-1, -27, 11, -27, BRASS);
       a.dot(5, -25, GOLD);
       a.line(-7, -27, state === 2 ? 0 : -13, state === 2 ? -23 : -20, '#cc9967', 2);
-      if (state) a.dot(3, -32, '#eddfa4');
+      for(let i=-1;i<=1;i++) a.line(5+i*4,-34+Math.abs(i),5+i*3,-32+Math.abs(i),OUT);
+      a.line(5,-28,state===0?1:state===1?5:9,state===1?-34:-32,RED);
+      a.bolt(5,-28,true);
+      for(let i=0;i<3;i++) a.rect(-6+5*i,-16,3,3,state===2?'#95eed4':state===1?GOLD:'#623d3d');
+      a.metal(-7,-10,14,4);
+      a.line(-3,-9,3,-9,OUT);
       break;
     }
     case 'relay': {
@@ -459,6 +491,13 @@ function paint(kind: StoryProp, state: number): Art {
       a.line(0, -10, state ? 6 : -5, state ? -20 : -14, '#aa9985', 2);
       a.metal(state ? 4 : -8, state ? -22 : -16, 5, 3, true);
       a.dot(-1, -12, GOLD);
+      a.bolt(0,-10,true);
+      for(let i=0;i<3;i++) {
+        a.rect(-5+i*4,-23,3,4,OUT);
+        a.rect(-5+i*4,-22,2,2,state===2?'#8bffcf':state?GOLD:'#a75b42');
+      }
+      a.metal(-7,-5,14,5);
+      for(let i=0;i<3;i++) a.line(-4+i*4,-3,-2+i*4,-3,OUT);
       a.bolt(-9, -26); a.bolt(9, -7);
       break;
     }
@@ -540,6 +579,16 @@ function paint(kind: StoryProp, state: number): Art {
       a.line(26, -48, 36, -48, '#aa9b83', 3);
       a.rect(24, -47, 4, 9, '#35353d'); a.rect(35, -47, 4, 9, '#35353d');
       a.line(36, -38, 33, -23, '#7f776a');
+      // A broken horizontal bus when idle. The patched line joins the receiver.
+      for(let i=0;i<8;i++) {
+        const x=-37+7*i;
+        a.line(x,-45,x,-41,on?'#63ccac':'#775b51');
+        a.line(x,-41,x+(on||i!==4?7:2),-41,on?'#63ccac':'#775b51');
+        a.dot(x,-45,on?'#d0ffbd':GOLD);
+      }
+      a.line(19,-41,23,-41,on?TEAL:RED);
+      a.line(23,-41,23,-30,on?TEAL:RED);
+      a.circle(23,-30,2,on?'#9af4d4':'#ad5a44');
 
       break;
     }

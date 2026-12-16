@@ -94,7 +94,15 @@ export function neonStreet(room: RoomDef) {
       }
       for (const s of [-1, 1]) {
         const x = center + (width + 1) * s;
-        box(x - 3, y + width + 4, 7, h - width - 4, ink);
+        // The arch can straddle a drop. Ground each jamb separately.
+        let foot = base;
+        while (foot < room.rows.length*TILE && room.rows[Math.floor(foot/TILE)]?.[Math.floor(x/TILE)] !== '#') foot += TILE;
+        box(x - 3, y + width + 4, 7, foot - y - width - 4, ink);
+        if (foot > base) {
+          box(x - 1, base, 2, foot-base, '#492f48');
+          box(x - 5, foot - 6, 11, 6, ink);
+          box(x - 4, foot - 5, 9, 1, '#603a51');
+        }
         box(x - 1, y + width + 4, 2, h - width - 4, tone);
         for (const v of [y + width + 2, base - 9]) box(x - 4, v, 9, 3, copper);
       }
@@ -237,6 +245,11 @@ export function neonStreet(room: RoomDef) {
       case 'c_dispatch_window':
         arcade(51 * T, 11 * T, 64, 154, teal);
         rail(27 * T, 5 * T, 13 * T);
+        for(const u of [27,31,36,40]) {
+          box(u*T-1,0,3,5*T,ink);
+          box(u*T-3,5*T-3,7,4,copper);
+          box(u*T-1,5*T-2,2,2,ink);
+        }
         wire(12 * T, T, 29 * T, 43, 28, true);
         wire(40 * T, 3 * T, 55 * T, -17, 30, true);
         break;
@@ -250,7 +263,16 @@ export function neonStreet(room: RoomDef) {
     // Suspension points connect signs and one-way ledges to their own ceiling.
     for (const e of room.ents ?? []) {
       if (e.type === 'cloth' || e.type === 'neon') {
-        for (const x of [e.x * T + 3, (e.x + Number(e.w)) * T - 4]) box(x, 0, 1, e.y * T + 2, '#201327bf');
+        const width = Number(e.w)*T;
+        const slant = e.kind === 'letter' ? .09 : 0;
+        for(const side of [-1,1]) {
+          const x = e.x*T+width/2+side*(width/2-4);
+          const y = e.y*T - side*Math.round(slant*(width/2-4));
+          let row = Math.floor(y/T)-1;
+          while(row>0 && room.rows[row]?.[Math.floor(x/T)] !== '#') row--;
+          box(x,row*T,1,y-row*T+2,'#201327bf');
+          box(x-1,y-2,3,3,copper);
+        }
       }
       if (e.type !== 'secret') continue;
       // A loose red thread on the exposed jamb. Never light the prize itself.

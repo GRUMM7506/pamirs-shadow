@@ -1,5 +1,6 @@
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
+import { drawStoryProp } from '../../gfx/story-props';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { MovingPlatform } from './mech';
@@ -25,15 +26,33 @@ export class MarketLift extends MovingPlatform {
     this.solid.active = this.y === this.oy;
   }
   override render(c: CanvasRenderingContext2D, p: Play, x: number, y: number) {
-    c.fillStyle = '#eda75c';
     const top = y + this.oy - this.y - 57;
+    const anchor = x - 6*TILE + 8;
+    const ink = '#1f142a', iron = '#725366', brass = '#c78d57';
+    // One continuous head beam, suspended at both ends. The lever drives
+    // the left ratchet, the belt turns both sheaves at the same speed.
+    const ceiling = y-this.y+TILE;
+    c.fillStyle = ink;
+    c.fillRect(anchor-5,top-6,x+this.w-anchor+9,7);
+    c.fillStyle = iron;
+    c.fillRect(anchor-4,top-5,x+this.w-anchor+7,2);
+    c.fillRect(anchor-2,top,4,57);
+    c.fillStyle = brass;
+    c.fillRect(anchor,top,1,57);
     for (const u of [x + 3, x + this.w - 5]) {
-      c.fillRect(u, top, 1, y - top);
-      c.fillRect(u - 2, top - 2, 5, 5);
+      c.fillStyle = ink;
+      c.fillRect(u-1,top,3,y-top);
+      c.fillRect(u-2,ceiling,4,top-ceiling-3);
+      c.fillStyle = iron;
+      c.fillRect(u,ceiling,1,top-ceiling);
+      c.fillStyle = brass;
+      c.fillRect(u,top,1,y-top);
+      for(let v=y-7;v>top+6;v-=12) c.fillRect(u-1,v,3,1);
+      drawStoryProp(c, 'pulley', u, top, Math.floor((this.y-this.oy)/2)%4);
+      c.fillStyle = iron;
+      c.fillRect(u-2,y-4,5,4);
     }
-    c.fillRect(x - 4, top - 4, this.w + 8, 2);
-    c.fillRect(x - 6 * TILE, top - 4, 6 * TILE, 1);
-    c.fillRect(x - 6 * TILE, top - 4, 1, 58);
+    drawStoryProp(c, 'pulley', anchor, top, Math.floor((this.y-this.oy)/2)%4);
     super.render(c, p, x, y);
     c.fillStyle = this.solid.active ? '#59ffdb' : '#ffd270';
     c.fillRect(x, y, this.w, 1);
@@ -51,14 +70,15 @@ export class PostCradle extends MovingPlatform {
   override render(c: CanvasRenderingContext2D, p: Play, x: number, y: number) {
     const top = y - 6 * TILE;
     for (const u of [x + 4, x + this.w - 5]) {
+      drawStoryProp(c,'pulley',u,top,Math.abs(Math.round(this.x/2))%4);
       c.fillStyle = '#23152c';
       c.fillRect(u - 1, top, 3, y - top);
-      c.fillRect(u - 4, top - 2, 9, 8);
+      c.fillRect(u - 4, top + 3, 9, 3);
       c.fillStyle = '#986960';
       c.fillRect(u, top + 2, 1, y - top - 2);
-      c.fillRect(u - 2, top, 5, 4);
+      c.fillRect(u - 2, top + 3, 5, 3);
       c.fillStyle = '#ffbc65';
-      c.fillRect(u - 1, top + 1, 3, 2);
+      c.fillRect(u - 1, top + 4, 3, 1);
       for (let j = 10; j < y - top; j += 20) c.fillRect(u - 1, top + j, 3, 2);
     }
     super.render(c, p, x, y);
