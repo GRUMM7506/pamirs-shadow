@@ -18,7 +18,43 @@ export function neonStreet(room: RoomDef) {
     function light(x: number, y: number, color: string, r: number, a: number) {
       lights.push({ x, y, color, r, a, flicker: 0.05 });
     }
+    // A shared termination may carry a pair of lines. Draw its fittings only once.
+    const supports = new Set<string>();
+    function pole(x:number, y:number) {
+      const key = x + ':' + y;
+      if (supports.has(key)) return;
+      supports.add(key);
+      let row = Math.floor(y/TILE)+1;
+      const column = Math.floor(x/TILE);
+      while(row < room.rows.length && !'#BX'.includes(room.rows[row]![column] ?? '.')) row++;
+      const foot = row*TILE;
+      box(x-3,y+4,6,foot-y,ink);
+      box(x-2,y+5,1,foot-y,'#624159');
+      box(x-11,y+5,23,3,ink);
+      box(x-10,y+5,21,1,copper);
+      for(const d of [-8,0,8]) {
+        box(x+d-1,y-1,3,7,ink);
+        box(x+d-2,y+1,5,1,teal);
+        box(x+d-2,y+3,5,1,teal);
+      }
+      for(let i=1;i<9;i++) for(const d of [-1,1]) box(x+d*i,y+15-i,1,2,'#563553');
+      for(let v=y+24;v<foot-13;v+=31) {
+        box(x-4,v,8,3,'#412f49');
+        box(x-2,v+1,1,1,copper);
+      }
+      if(foot-y>50) {
+        box(x-7,y+25,11,15,ink);
+        box(x-6,y+26,9,12,'#443453');
+        for(let j=0;j<3;j++) box(x-5,y+28+j*2,6,1,ink);
+        box(x,y+35,2,1,x%3?teal:rose);
+      }
+      box(x-6,foot-9,12,10,ink);
+      box(x-6,foot-8,12,1,'#584059');
+      box(x-8,foot-3,16,3,'#392a42');
+    }
     function wire(x: number, y: number, end: number, dy: number, sag: number, lamps = false) {
+      pole(x,y);
+      pole(end,y+dy);
       for (let i = 0; i <= end - x; i++) {
         const u = i / (end - x),
           v = Math.round(y + dy * u + 4 * sag * u * (1 - u));
@@ -67,12 +103,40 @@ export function neonStreet(room: RoomDef) {
       light(center, y + width, ember, 52, 0.18);
     }
     function mast(x: number, base: number, h: number) {
+      // The tower stands behind the playable roof. Its foot must reach the
+      // skyline even when the camera looks down into the service yard.
+      const top = base-h;
+      base = room.rows.length*TILE;
+      h = base-top;
       for (let i = 0; i < h; i++) {
         const w = Math.round(1 + Math.pow(i / h, 2) * 17),
           v = base - h + i;
         box(x - w, v, w * 2 + 1, 1, ink);
         box(x - w, v, 1, 1, '#504065');
-        if (i % 9 === 1) box(x - w, v, w * 2, 1, '#573752');
+        if(i>48) {
+          box(x+w-1,v,1,1,'#582f53');
+          box(x-1,v,1,1,'#433252');
+          box(x+2,v,1,1,'#433252');
+          if(i%4===0) box(x-1,v,4,1,'#5c486c');
+          if(i%32===0) {
+            box(x-w-2,v,2*w+5,3,'#3a2646');
+            box(x-w-1,v,2*w+3,1,'#72445d');
+            box(x+w,v+1,1,1,rose);
+          }
+        } else if(i%9<3) box(x-w,v,2*w,1,'#8e3c56');
+      }
+      if (room.id !== 'c_roof' || x !== 46*TILE) {
+        for (const d of [13,29,45]) {
+          box(x-8,top+d,17,2,ink);
+          for(const j of [-7,7]) {
+            box(x+j-1,top+d-5,3,8,'#503953');
+            box(x+j,top+d-4,1,6,teal);
+          }
+          for(let t=1;t<7;t++) for(const sign of [-1,1]) box(x+t*sign,top+d+7-t,1,2,'#4b3655');
+        }
+        box(x-1,top,3,3,rose);
+        light(x,top,rose,20,.32);
+        return;
       }
       for (const [d, w] of [
         [32, 7],
@@ -84,6 +148,12 @@ export function neonStreet(room: RoomDef) {
         box(x - w, v - 1, w * 2, 1, rose);
         for (let i = -w; i < w; i += 4) box(x + i, v + 2, 2, 3, i % 3 ? teal : ember);
       }
+      for(const d of [-1,1]) {
+        for(let i=0;i<12;i++) box(x+d*(13-i),base-h+48+i,2,2,'#614765');
+        box(x+d*13,base-h+37,1,5,teal);
+      }
+      box(x-22,base-8,45,8,ink);
+      box(x-21,base-7,43,1,'#62405d');
       box(x - 1, base - h, 3, 4, rose);
       light(x, base - h, rose, 35, 0.6);
     }
@@ -187,6 +257,16 @@ export function neonStreet(room: RoomDef) {
       const right = room.rows[e.y][e.x + Number(e.w)] === '.';
       const x = right ? (e.x + Number(e.w)) * T + 2 : e.x * T - 3,
         y = e.y * T;
+      if (e.y % 3 === 0) {
+        box(x,y-2,2,11,ink);
+        box(x-1,y+7,4,2,copper);
+        box(x+1,y+9,1,3,'#d7945c');
+        continue;
+      }
+      if(e.y % 3 === 1) {
+        for(let i=0;i<5;i++) box(x+(i%2),y+i*3,2,2,i===2?copper:teal);
+        continue;
+      }
       box(x - 1, y - 2, 3, 14, '#bb3557');
       box(x - 2, y + 6, 5, 2, ember);
       box(x - 1, y + 13, 1, 4, rose);

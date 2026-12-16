@@ -380,58 +380,83 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const depthAt = (x: number, y: number): number => din[(Math.max(-PAD, Math.min(H + PAD - 1, y)) + PAD) * PW + Math.max(-PAD, Math.min(W + PAD - 1, x)) + PAD]! / 3;
   const openAt = (x: number, y: number): number => dout[(Math.max(-PAD, Math.min(H + PAD - 1, y)) + PAD) * PW + Math.max(-PAD, Math.min(W + PAD - 1, x)) + PAD]! / 3;
 
-  // ── окна домов в толще стен (город) ──
+  // Fit three-storey proportions to the foreground. Check the complete opening:
+  // four corners alone could span a notch or paint across a secret pocket.
   if (z.material === 'brick') {
-    const lit = ['#ffd27a', '#ffb060', '#7ad8ff', '#ff7ac0', '#c8a0ff'];
-    for (let gy = 0; gy * 14 < H; gy++)
-      for (let gx = 0; gx * 12 < W; gx++) {
-        const x = gx * 12 + 3;
-        const y = gy * 14 + 4;
-        const h1 = hash2(gx, gy, seed + 21);
-        const dmin = Math.min(depthAt(x - 1, y - 1), depthAt(x + 6, y - 1), depthAt(x - 1, y + 8), depthAt(x + 6, y + 8));
-        const dmax = Math.max(depthAt(x + 2, y + 3), dmin);
-        if (dmin < 5 || dmax > 46) continue;
-        const k = Math.max(0.25, 1 - dmax / 60);
-        if (h1 > 0.62) {
-          // между окнами: кондиционер с потёком, решётка вентиляции, кашпо с геранью
-          const sh = (col: string, a = 1): string => mix('#000000', col, a * k);
-          if (h1 < 0.665) {
-            px(fc, x - 1, y + 2, sh('#0a0814'), 9, 7);
-            px(fc, x, y + 3, sh('#3e3c58', 0.9), 7, 5);
-            px(fc, x, y + 3, sh('#6a6888', 0.9), 7, 1);
-            px(fc, x + 1, y + 4, sh('#1a1a2a'), 3, 3);
-            px(fc, x + 1, y + 5, sh('#34344a'), 3, 1);
-            px(fc, x + 5, y + 5, sh('#3fe0d0', 0.6), 1, 1);
-            px(fc, x + 6, y + 8, sh('#1a1430'), 1, 2 + Math.floor(hash2(gx, gy, seed + 24) * 6));
-          } else if (h1 < 0.7) {
-            px(fc, x, y + 1, sh('#0a0814'), 5, 5);
-            for (let i = 0; i < 3; i++) px(fc, x + 1, y + 2 + i, sh(z.rock[4], 0.8), 3, 1);
-          } else if (h1 < 0.73 && dmin < 24) {
-            px(fc, x - 1, y + 6, sh('#3a2418'), 7, 2);
-            px(fc, x - 1, y + 6, sh('#6a4428'), 7, 1);
-            for (let i = 0; i < 3; i++) px(fc, x + i * 2, y + 4 + (i & 1), sh(i === 1 ? '#ff5a7a' : '#3a9a4a'), 1, 2);
+    for (let y = 7; y + 30 < H; y += 40) {
+      nextWindow: for (let x = 7; x + 26 < W; x += 32) {
+        const mode = Math.floor(hash2(x, y, seed + 21) * 10);
+        if (mode === 9) continue;
+        const width = mode === 1 || mode === 3 ? 22 : 16;
+        const height = mode === 3 ? 28 : 20;
+        const top = y + 28 - height;
+        const d = depthAt(x+8, top+10);
+        if (d > 53) continue;
+        for(let v = top-2; v <= y+30; v+=4)
+          for(let u = x-2; u <= x+width+2; u+=4)
+            if (depthAt(u,v) < 5) continue nextWindow;
+        const warm = hash2(x,y,seed+22);
+        const lit = mode !== 4 && warm < .32;
+        const frame = '#21182b', trim = '#74516a';
+        const glass = lit ? (warm < .21 ? '#e99359' : '#d16d62') : '#18213a';
+        fc.save();
+        fc.globalAlpha = Math.max(.38,1-d/78);
+        for(let i=0;i<width;i++) {
+          const inset = mode===2 ? Math.round(8-Math.sqrt(64-(i-8)**2)) : 0;
+          px(fc,x+i,top+inset-2,trim,1,height-inset+2);
+          px(fc,x+i,top+inset-1,frame,1,height-inset+1);
+          if(i>0 && i<width-1) {
+            px(fc,x+i,top+inset,glass,1,height-inset);
+            px(fc,x+i,top+inset,lit?'#ffd18c':'#35405a',1,2);
           }
-          continue;
         }
-        const isLit = h1 < 0.13;
-        px(fc, x - 1, y - 1, mix('#000000', z.rock[4], 0.75 * k), 7, 9);
-        if (isLit) {
-          const col = lit[Math.floor(hash2(gx, gy, seed + 22) * lit.length)]!;
-          px(fc, x, y, mix('#000000', col, 0.85 * k), 5, 7);
-          px(fc, x, y, mix('#000000', mix(col, '#ffffff', 0.5), 0.9 * k), 5, 1);
-          px(fc, x + 2, y, mix('#000000', z.rock[1], k), 1, 7);
-          if (hash2(gx, gy, seed + 23) > 0.5) px(fc, x, y + 4, mix('#000000', z.rock[1], k), 5, 1);
-          glows.push({ x: x + 2.5, y: y + 3.5, r: 20, color: col, a: 0.26 * k, flicker: hash2(gx, gy, 5) > 0.85 ? 0.4 : 0 });
-        } else {
-          px(fc, x, y, mix('#000000', z.rock[0], 0.8), 5, 7);
-          px(fc, x, y, mix('#000000', z.rock[3], 0.5 * k), 2, 1);
-          px(fc, x + 2, y, mix('#000000', z.rock[2], 0.6 * k), 1, 7);
+        if (lit && warm<.05) {
+          px(fc,x+4,top+8,frame,3,4);
+          px(fc,x+3,top+12,frame,5,height-12);
         }
-        px(fc, x - 1, y + 8, mix('#000000', z.rock[4], k), 7, 1);
+        px(fc,x+width/2,top,frame,1,height);
+        px(fc,x,top+6,frame,width,1);
+        if(mode===4) for(let i=0;i<height;i+=3) px(fc,x+1,top+i,'#69425b',width-2,2);
+        if(mode===3||mode===5) {
+          for(let i=1;i<width;i+=4) px(fc,x+i,y+20,frame,1,9);
+          px(fc,x-1,y+19,trim,width+2,1);
+          px(fc,x-1,y+20,frame,width+2,1);
+        }
+        if(mode===0||mode===1) for(let i=0;i<height;i++) {
+          const n=1+Math.round(Math.abs(i-13)/3);
+          px(fc,x+1,top+i,'#843c57',n,1);
+          px(fc,x+width-n-1,top+i,'#a6535b',n,1);
+        }
+        if(mode===6) {
+          px(fc,x+4,y+23,'#86505a',10,5);
+          for(let i=4;i<14;i+=3) {
+            px(fc,x+i,y+20,'#43776b',2,4);
+            px(fc,x+i,y+19+(i%2),'#e55d78',2,2);
+          }
+        }
+        if(mode===7) {
+          px(fc,x+11,y+21,'#746780',10,7);
+          for(let i=0;i<3;i++) px(fc,x+12,y+22+i*2,frame,6,1);
+          px(fc,x+19,y+26,'#67b4a1');
+        }
+        px(fc,x-2,y+28,trim,width+4,1);
+        px(fc,x-1,y+29,frame,width+2,2);
+        if(lit) glows.push({x:x+width/2,y:top+10,r:23,color:glass,a:.15*fc.globalAlpha,flicker:0});
+        fc.restore();
       }
+    }
   }
 
   facadePass(fc, map, zid, z, seed, depthAt, solidAt, glows);
+  // Move any facade strokes over false masonry onto its own fading layer.
+  if (fake) {
+    const wall = fake.getContext('2d')!;
+    for(let i=0;i<map.data.length;i++) if(map.data[i]===T.FAKE) {
+      const x = (i % map.w)*TILE, y = Math.floor(i/map.w)*TILE;
+      wall.drawImage(front,x,y,TILE,TILE,x,y,TILE,TILE);
+      fc.clearRect(x,y,TILE,TILE);
+    }
+  }
 
   // ── у кромки воды: мокрая полоса на берегу и бахрома водорослей ──
   if (z.material !== 'brick') {
@@ -513,7 +538,6 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
 
   /** Где уже горит свисающий кристалл (x, y): соседние в грозди своего огня не получают. */
   const hangLit: number[][] = [];
-  const breakHints: [number,number][] = [];
 
   // ── кромки: трава, снег, карнизы; низ: корни, сосульки, натёки ──
   const top0 = z.top[0];
@@ -561,14 +585,13 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         if (openTop) px(fc, X, Y, '#f4fcff', TILE, 1);
       }
       if (t === T.BREAK) {
-        // Strong split with a bright chipped edge, not the ordinary material's grain.
-        fc.drawImage(fractureTile(zid,Math.floor(hash2(tx,ty,seed+77)*FRACTURE_VARIANTS)),X,Y);
-        // One subdued local light per visible cluster in very dark areas. No fake-wall hints.
-        if(z.dark>.45 && (openTop||openBot||openL||openR) && breakHints.length<10 &&
-          !breakHints.some(([u,v])=>Math.abs(u-X)<40&&Math.abs(v-Y)<40)){
-          breakHints.push([X,Y]);
-          glows.push({x:X+8,y:Y+8,r:25,color:'#d4efff',a:.24,flicker:0});
-        }
+        const v = Math.floor(hash2(tx, ty, seed + 77) * FRACTURE_VARIANTS);
+        const horizontal = tileAt(tx-1,ty) === T.BREAK || tileAt(tx+1,ty) === T.BREAK;
+        fc.save();
+        fc.translate(X + 8, Y + 8);
+        if (horizontal) fc.rotate(Math.PI / 2);
+        fc.drawImage(fractureTile(zid, v), -8, -8);
+        fc.restore();
       }
       if (openTop && t !== T.ICE) {
         for (let c = 0; c < TILE; c++) {
