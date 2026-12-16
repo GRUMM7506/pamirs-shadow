@@ -17,7 +17,7 @@ function serviceWorker(): Plugin {
   return {
     name: 'pamir-sw',
     apply: 'build',
-    generateBundle(_opts, bundle) {
+    generateBundle: { order: 'post', handler(_opts, bundle) {
       const files = new Set<string>();
       for (const f of Object.keys(bundle)) files.add('./' + f);
       for (const f of publicFiles()) files.add('./' + f);
@@ -37,6 +37,12 @@ function serviceWorker(): Plugin {
       h.update(readFileSync('index.html')); // HTML может измениться без смены имени JS.
       h.update(serviceWorker.toString());
       const version = h.digest('hex').slice(0, 10);
+      const html = bundle['index.html'];
+      if (html?.type !== 'asset' || typeof html.source !== 'string' || !html.source.includes('</head>')) {
+        throw new Error('Не найдена HTML-оболочка игры');
+      }
+      const stamp = '<meta name="pamir-cache" content="pamir-' + version + '">';
+      html.source = html.source.replace('</head>', stamp + '</head>');
       const list = JSON.stringify([...files]);
       const entry = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry)?.fileName;
       if (!entry) throw new Error('Не найден входной скрипт игры');
@@ -45,6 +51,7 @@ const CACHE = 'pamir-${version}';
 const BUILD_CACHE = /^pamir-[0-9a-f]{10}$/;
 const FILES = ${list};
 const ENTRY = ${JSON.stringify('./' + entry)};
+const STAMP = '<meta name="pamir-cache" content="' + CACHE + '">';
 // Новая версия скачивается и ждёт: включает её кнопка «Обновить игру» (сообщение 'skip').
 // Исключение — смена самой первой сборки, где кнопки ещё не было (нет метки MARK): там включаемся сразу.
 const MARK = 'pamir-updates-v1';
@@ -60,7 +67,9 @@ function isAsset(response, url) {
   return response.ok && (!check || check.test(type(response)));
 }
 async function isShell(response) {
-  return response.ok && type(response) === 'text/html' && (await response.clone().text()).includes('src="' + ENTRY + '"');
+  if (!response.ok || type(response) !== 'text/html') return false;
+  const text = await response.clone().text();
+  return text.includes(STAMP) && text.includes('src="' + ENTRY + '"');
 }
 async function fillCache() {
   // На Pages свежий worker может прийти раньше окончания кэша старой HTML-страницы.
@@ -135,7 +144,7 @@ self.addEventListener('fetch', (e) => {
 });
 `;
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: code });
-    },
+    } },
   };
 }
 
