@@ -17,3 +17,6 @@ shots/act/
 music-preview/
 /editor/
 public/generated/
+
+/shots/
+/.cache/

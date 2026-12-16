@@ -26,8 +26,8 @@ Main и опубликованная игра не затрагиваются; A
 4. Разворот и рывок: отражения, шарф и послеобразы согласованы с новым цветом.
 5. Выключить ореолы в настройках графики: сами звёзды вокруг героя остаются видимыми.
 
-![Перламутровый Star в меню](shots/ui_skins_star.png)
-![Розовые акценты и звёзды в игровой сцене](shots/star_courier.png)
+[Перламутровый Star в меню](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/ui_skins_star.png)
+[Розовые акценты и звёзды в игровой сцене](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/star_courier.png)
 
 Просмотрены меню, игровая сцена и основные позы в обоих направлениях. Все 143 кадра × 4 варианта сохраняют точные alpha-маски, размеры и привязки курьера; остальные пять обликов побайтно прежние. Полный `npm run check` прошёл: typecheck, lint, **508 unit-тестов в 48 файлах**, production build и **200 из 200 E2E**. Свежая запечка совпала с процедурными спрайтами всех шести обликов, включая послеобразы и метаданные.
 
@@ -49,10 +49,10 @@ Main и опубликованная игра не затрагиваются; A
 4. Dev `?room=x_stage&ab=all&diff=easy`: диалог после первого завершения боя — открытое лицо Тиграна, складки худи, моргание и движения рта. Быстрый воспроизводимый кадр: `npm run shots -- boss_tigran_talk`.
 5. Dev `?skin=star&room=c_roof&ab=all`: посмотреть курьерский силуэт «Звёздного», шарф, сумку и ореол в движении. Переключить на обычного курьера и худи, затем вернуться: форма головы и цвета не переносятся между обликами.
 
-![Чёрное худи в меню](shots/ui_skins_all.png)
-![Портрет в настоящем диалоге](shots/boss_tigran_talk.png)
-![Звёздный курьер в меню](shots/ui_skins_star.png)
-![Курьерский силуэт со звёздным ореолом](shots/star_courier.png)
+[Чёрное худи в меню](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/ui_skins_all.png)
+[Портрет в настоящем диалоге](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/boss_tigran_talk.png)
+[Звёздный курьер в меню](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/ui_skins_star.png)
+[Курьерский силуэт со звёздным ореолом](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/star_courier.png)
 
 У «Звёздного» все 143 кадра, их зеркала и белые вспышки повторяют геометрию обычного курьера; размеры, привязки и метаданные также совпали. Пять остальных обликов, включая исправленный худи, побайтно сохранены относительно этапа `3fcfe39`. Шарф проверен в обоих направлениях и в проходе поверх тумана. Просмотрены свежие снимки `ui_skins_star` и `star_courier`.
 
@@ -520,12 +520,12 @@ Room-cache использует прежние 24 МиБ без искусств
 
 **Подсказки.** Игра всегда показывала стрелки и Z X C, даже если играешь на WASD. Теперь показывает то, чем ты играешь на самом деле: взялся за WASD — подсказка на экране тут же переписалась.
 
-![Подсказка под WASD и мышь](shots/ctl_04_hint_mouse.png)
+[Подсказка под WASD и мышь](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/ctl_04_hint_mouse.png)
 
 **Новичкам.** Перед первой игрой — вопрос «Как удобнее играть?» с тремя наборами клавиш. Все три работают сразу, выбор нужен только для подсказок. Обучающие подсказки больше не гаснут через три секунды — висят, пока стоишь на месте.
 
-![Как удобнее играть?](shots/ctl_01_keys.png)
-![Управление](shots/ctl_02_controls.png)
+[Как удобнее играть?](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/ctl_01_keys.png)
+[Управление](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/ctl_02_controls.png)
 
 **iPhone.** Полный экран в Safari на iPhone сделать нельзя — это запрет системы, а не ошибка игры. Пункт «Полный экран» там теперь объясняет обходной путь: «Поделиться» → «На экран Домой».
 
@@ -538,14 +538,14 @@ Room-cache использует прежние 24 МиБ без искусств
 
 **Чёрные полосы.** Кадр был строго 16:9. На вытянутом телефоне оставались полосы по бокам, на планшете и ноутбуке 16:10 — сверху и снизу. Теперь кадр дорастает до краёв экрана: масштаб тот же, видно больше мира. В комнатах в один экран за краем — продолжение стен, пола и воды. Сердца, карта и кнопки стоят у краёв экрана и обходят чёлку. Меню прежнего размера, по центру.
 
-![Телефон 20:9, комната в один экран](shots/fit_02_phone_20x9_one_screen.png)
-![Планшет 4:3](shots/fit_05_tablet_4x3.png)
+[Телефон 20:9, комната в один экран](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/fit_02_phone_20x9_one_screen.png)
+[Планшет 4:3](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/fit_05_tablet_4x3.png)
 
 **Полный экран.** Игра просила его в момент касания, а браузер разрешает только когда палец отпущен — первый тап не срабатывал. Исправлено. Пункт «Полный экран» в настройках теперь срабатывает всегда. Добавлены старые Safari и iPad.
 
 **Телефон вертикально.** Вместо «Поверни телефон» игра сама поворачивает кадр — выручает, когда поворот экрана выключен.
 
-![Портрет: кадр повёрнут](shots/fit_07_portrait_rotated.png)
+[Портрет: кадр повёрнут](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/fit_07_portrait_rotated.png)
 
 **Проверено:** 12 новых тестов на подбор кадра, 5 тестов в браузере (телефон 20:9, планшет, портрет, настройка, полный экран), все прежние тесты зелёные. Кадры `shots/fit_*` и все телефонные кадры пересняты и просмотрены.
 
@@ -640,20 +640,20 @@ Room-cache использует прежние 24 МиБ без искусств
 
 ### Лучшие скриншоты
 
-![Титул](shots/01_title.png)
-![Бой с Аждаҳо](shots/08_boss_fight.png)
-![Гроза над городом](shots/bg_city_storm.png)
-![Метель на Памире](shots/bg_pamir_blizzard.png)
-![Гибель бронзового стража](shots/boss_bronze_die104.png)
-![Гибель Тени](shots/boss_shadow_die150.png)
-![Кристальные пещеры](shots/35_caves.png)
-![Чайхана](shots/env_chaykhana.png)
-![Хуршед и отара](shots/82_boss_khurshed_flock.png)
-![Герой в тумане и темноте](shots/hero_read_fog.png)
-![Новые враги](shots/mob_sheet_g.png)
-![Телефон: кнопки гаснут над кабаном](shots/hud_29_phone_boar_veil.png)
-![Фрески](shots/npc_frescoes.png)
-![Титры](shots/ui_ending_cast.png)
+[Титул](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/01_title.png)
+[Бой с Аждаҳо](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/08_boss_fight.png)
+[Гроза над городом](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/bg_city_storm.png)
+[Метель на Памире](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/bg_pamir_blizzard.png)
+[Гибель бронзового стража](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/boss_bronze_die104.png)
+[Гибель Тени](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/boss_shadow_die150.png)
+[Кристальные пещеры](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/35_caves.png)
+[Чайхана](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/env_chaykhana.png)
+[Хуршед и отара](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/82_boss_khurshed_flock.png)
+[Герой в тумане и темноте](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/hero_read_fog.png)
+[Новые враги](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/mob_sheet_g.png)
+[Телефон: кнопки гаснут над кабаном](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/hud_29_phone_boar_veil.png)
+[Фрески](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/npc_frescoes.png)
+[Титры](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/ui_ending_cast.png)
 
 ### Честно: известные проблемы
 - **На настоящем телефоне я графику не проверял** — только в Chrome и в его режиме телефона (844×390, тач). Стоит посмотреть: читаются ли подписи, не мешают ли кнопки, плавно ли идёт.
@@ -703,7 +703,7 @@ Room-cache использует прежние 24 МиБ без искусств
 
 ### 1. Перенос прогресса
 
-![Перенос прогресса](shots/100_transfer.png)
+[Перенос прогресса](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/100_transfer.png)
 
 Главное меню → **«Перенос прогресса»**. Сверху — как отдать с этого устройства, снизу — как принять на это.
 
@@ -719,7 +719,7 @@ Room-cache использует прежние 24 МиБ без искусств
 
 ### 2. Сначала спросит
 
-![Принять прогресс?](shots/102_transfer_accept.png)
+[Принять прогресс?](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/102_transfer_accept.png)
 
 Ни ссылка, ни код ничего не меняют, пока не нажато «Принять». По каждому слоту видно, что придёт и что лежит здесь сейчас:
 
@@ -728,13 +728,13 @@ Room-cache использует прежние 24 МиБ без искусств
 - достижения **складываются**, открытый хардкор остаётся открытым, из двух рекордов остаётся лучший;
 - «Продолжить» после переноса ведёт в перенесённый слот.
 
-![Здесь пройдено больше](shots/103_transfer_warn.png)
+[Здесь пройдено больше](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/103_transfer_warn.png)
 
 Если здесь пройдено больше, чем в пришедшем слоте, строка краснеет, а курсор стоит на «Отмена» — случайным нажатием прогресс не стереть.
 
 ### 3. Вставить код
 
-![Поле для кода](shots/101_transfer_paste.png)
+[Поле для кода](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/101_transfer_paste.png)
 
 Единственное место в игре, где поверх пикселей лежит настоящее текстовое поле: иначе на телефоне код не вставить. Вставлять можно что угодно — сам код, ссылку целиком, сообщение, где код посередине; игра узнаёт его сама, без кнопки. Обрезанный или испорченный код не примет и скажет почему («Код обрезан — скопируй его целиком»).
 
@@ -759,7 +759,7 @@ Room-cache использует прежние 24 МиБ без искусств
 
 ### 1. Поручения
 
-![Журнал: поручения](shots/92_journal_quests.png)
+[Журнал: поручения](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/92_journal_quests.png)
 
 Герой — курьер, и жители наконец этим пользуются. Пауза → «Журнал» → вкладка **«Поручения»**: кто просил, что делать сейчас, сколько сделано, чем наградят. Над человеком, у которого к тебе дело (или для которого у тебя письмо), горит значок «есть что сказать». Взял или выполнил — внизу экрана карточка.
 
@@ -779,23 +779,23 @@ Room-cache использует прежние 24 МиБ без искусств
 
 ### 2. Лепёшки на время
 
-![Таймер лепёшек](shots/95_quest_note_timer.png)
+[Таймер лепёшек](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/95_quest_note_timer.png)
 
 Единственное поручение с часами. Бибигул даёт горячие лепёшки для тени с согдийского рынка: тень не ест, но нюхает, а пахнет лепёшка, пока горячая. Таймер — под монетами, последние 20 секунд мигает. Не успел — «Лепёшки остыли», Бибигул печёт снова, без штрафа и сколько угодно раз. Таймер идёт в игровом времени: пауза его останавливает, выход в меню не сбрасывает.
 
 ### 3. Флажки и край света
 
-![Флажок в Орлином гнезде](shots/96_flag_planted.png)
+[Флажок в Орлином гнезде](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/96_flag_planted.png)
 
 Каменные туры стоят на трёх высотах с самого начала — без поручения это просто камни. С флажками Мадины тур принимает флажок, и тот остаётся в мире насовсем.
 
-![Край света](shots/97_edge_of_world.png)
+[Край света](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/97_edge_of_world.png)
 
 А край света Зухра ищет десять лет. Он на востоке Памира, на Ветреном уступе: с настила — прыжок в скалу справа.
 
 ### 4. Двенадцать новых тайников
 
-![Будка под потолком Депо](shots/94_letter_nook.png)
+[Будка под потолком Депо](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/94_letter_nook.png)
 
 Было 13, стало **25**. Все — в старых комнатах, в Хисоре и Тигровой балке тайники появились впервые.
 
@@ -814,7 +814,7 @@ Room-cache использует прежние 24 МиБ без искусств
 | Хисор | Башня | под уступом, с нижнего настила | письмо Фарходу |
 | Балка | Старица | нора под островом, вход из левой заводи под водой | 40 монет |
 
-![Поплавок под корягой](shots/98_float_nook.png)
+[Поплавок под корягой](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/98_float_nook.png)
 
 Стены трёх видов: ломкая (нишу видно, надо ударить), морок-дверь (нишу видно, надо просто войти) и сплошной морок (не видно ничего). «Чуткий фитиль» от Вагиза чует все. Зухра по-прежнему отмечает на карте комнаты, где что-то осталось.
 
@@ -842,7 +842,7 @@ Room-cache использует прежние 24 МиБ без искусств
 
 ### 1. Сложность
 
-![Выбор сложности](shots/89_difficulty.png)
+[Выбор сложности](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/89_difficulty.png)
 
 Выбирается при новой игре (и при «Новой игре+») — один раз на всё прохождение. Видна на карточке слота и в паузе.
 
@@ -857,7 +857,7 @@ Room-cache использует прежние 24 МиБ без искусств
 
 ### 2. Хардкор
 
-![Свет погас](shots/91_gameover.png)
+[Свет погас](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/91_gameover.png)
 
 Открывается после первого прохождения игры — до этого пункт в списке серый: «Откроется после первого прохождения». Прохождение помнит устройство, а не слот: сотрёшь пройденное сохранение — хардкор останется открыт.
 
@@ -867,7 +867,7 @@ Room-cache использует прежние 24 МиБ без искусств
 
 ### 3. Тяжёлые удары — два сердца
 
-![Красное «!!» перед клубком](shots/90_heavy_tell.png)
+[Красное «!!» перед клубком](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/90_heavy_tell.png)
 
 У каждого стража есть приём на два сердца. Перед ним вместо обычного «!» вспыхивает **красное «!!»**. В первый раз игра объясняет это строкой.
 
@@ -903,7 +903,7 @@ Room-cache использует прежние 24 МиБ без искусств
 
 | | |
 |---|---|
-| ![Хуршед](shots/80_boss_khurshed.png) | ![Клубком](shots/83_boss_khurshed_roll.png) |
+| [Хуршед](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/80_boss_khurshed.png) | [Клубком](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/83_boss_khurshed_roll.png) |
 
 В полтора раза: 60×68 вместо 40×46, вчетверо шире героя. Толчок пузом достаёт дальше, тень под прыжком шире. Клубок на вид выше, но берётся одиночным прыжком (хитбокс у клубка меньше рисунка — иначе без двойного прыжка его было бы не пройти).
 
@@ -920,7 +920,7 @@ http://localhost:4173/?room=a_fold&ab=all&tx=54&ty=14 — иди налево.
 
 | | |
 |---|---|
-| ![Табличка у края комнаты](shots/88_sign_edge.png) | ![Длинная подсказка в две строки](shots/86_hint_long.png) |
+| [Табличка у края комнаты](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/88_sign_edge.png) | [Длинная подсказка в две строки](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/86_hint_long.png) |
 
 Текст таблички рисовался вместе с самой табличкой — под камнем переднего плана, туманом и темнотой, и не знал про край экрана. Теперь текст табличек и подписи «↑ Поговорить / Отдохнуть» идут отдельным слоем поверх всего мира и у края комнаты сдвигаются внутрь экрана. Заодно всплывающие подсказки сверху переносятся на строки и не залезают под мини-карту.
 
@@ -950,8 +950,8 @@ normal: { bossHp: 1.1, tempo: 1.08, earlyTempo: 0.1, earlyHp: 1.25, earlyPhases:
 
 | | |
 |---|---|
-| ![Овечья тропа](shots/74_asht_trail.png) | ![Джайляу](shots/75_asht_pasture.png) |
-| ![Урюковый сад](shots/77_asht_orchard.png) | ![Оқсукон](shots/78_asht_salt.png) |
+| [Овечья тропа](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/74_asht_trail.png) | [Джайляу](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/75_asht_pasture.png) |
+| [Урюковый сад](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/77_asht_orchard.png) | [Оқсукон](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/78_asht_salt.png) |
 
 Шесть комнат: овечья тропа, джайляу, кош подпаска, урюковый сад, солёное озеро Оқсукон и кошара Хуршеда. Ясный день, цветущий урюк, стога, плетни, лепестки на ветру, своя мелодия на дутаре.
 
@@ -966,7 +966,7 @@ normal: { bossHp: 1.1, tempo: 1.08, earlyTempo: 0.1, earlyHp: 1.25, earlyPhases:
 
 | | |
 |---|---|
-| ![Овечья спина пружинит](shots/79_sheep_bounce.png) | ![Загон в коше](shots/76_asht_camp.png) |
+| [Овечья спина пружинит](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/79_sheep_bounce.png) | [Загон в коше](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/76_asht_camp.png) |
 
 - **Овца — батут.** Прыгни ей на спину — подбросит выше обычного прыжка. Так достаются высокие настилы на джайляу и ветки в саду. Овцы мирные: не ранят, не гибнут, света за удар не дают (иначе стадо было бы бесплатной батарейкой).
 - **Пять потерянных ягнят.** Подпасок Умед считал облака — ягнята разбежались. Четыре прячутся по долине (на досках тропы, на джайляу, на ветке в саду, за солёным озером), пятый — в кошаре Хуршеда, за воротами победы. Тронь — побежит домой сам. В коше загон с доской «3/5»: найденные ягнята там скачут. Вернёшь всех — Умед отдаст **сердце**.
@@ -977,8 +977,8 @@ normal: { bossHp: 1.1, tempo: 1.08, earlyTempo: 0.1, earlyHp: 1.25, earlyPhases:
 
 | | |
 |---|---|
-| ![Посох](shots/80_boss_khurshed.png) | ![Пузом](shots/81_boss_khurshed_flop.png) |
-| ![Клубком](shots/83_boss_khurshed_roll.png) | ![Швыряет овец](shots/84_boss_khurshed_toss.png) |
+| [Посох](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/80_boss_khurshed.png) | [Пузом](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/81_boss_khurshed_flop.png) |
+| [Клубком](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/83_boss_khurshed_roll.png) | [Швыряет овец](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/84_boss_khurshed_toss.png) |
 
 «Чабан. Тяжёлый на подъём — и на руку». Толстый пастух в полосатом чапане (в 2.5 стал ещё в полтора раза крупнее).
 
@@ -993,7 +993,7 @@ normal: { bossHp: 1.1, tempo: 1.08, earlyTempo: 0.1, earlyHp: 1.25, earlyPhases:
 
 Он не гибнет: шатается, садится и машет рукой. Карточка — «Чабан сдаётся». После боя сидит в кошаре с пиалой, с ним можно поговорить.
 
-![Чай после боя](shots/85_khurshed_tea.png)
+[Чай после боя](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/85_khurshed_tea.png)
 
 Про имя: в сюжете Хуршед — это Тень Памира. Чабан объясняет сам: «Нет, не тот, что в крепости. Нас обоих в честь деда назвали. Он от службы высох, а я, как видишь, нет». И он брат чабана Давлата.
 
@@ -1009,7 +1009,7 @@ normal: { bossHp: 1.1, tempo: 1.08, earlyTempo: 0.1, earlyHp: 1.25, earlyPhases:
 
 ### 1. Стража больше не закликать
 
-![Отпор](shots/62_retort.png)
+[Отпор](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/62_retort.png)
 
 Каждый удар в упор копит «напор». После пятого подряд (со второй фазы — после четвёртого) страж **закрывается**: удары звенят и отскакивают, вокруг него сжимается кольцо. Через 0,6 секунды он бьёт кольцом вокруг себя. Отошёл или ушёл рывком — цел. Остался колотить — минус сердце.
 
@@ -1023,9 +1023,9 @@ normal: { bossHp: 1.1, tempo: 1.08, earlyTempo: 0.1, earlyHp: 1.25, earlyPhases:
 
 | | | |
 |---|---|---|
-| ![Неоновая решётка](shots/55_atk_grid.png) | ![Валуны](shots/56_atk_boulders.png) | ![Водоворот](shots/57_atk_swirl.png) |
-| ![Взор](shots/58_atk_gaze.png) | ![Мотыльки](shots/59_atk_moths.png) | ![Ледяной след](shots/60_atk_ice.png) |
-| ![Двойники](shots/61_atk_twins.png) | | |
+| [Неоновая решётка](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/55_atk_grid.png) | [Валуны](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/56_atk_boulders.png) | [Водоворот](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/57_atk_swirl.png) |
+| [Взор](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/58_atk_gaze.png) | [Мотыльки](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/59_atk_moths.png) | [Ледяной след](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/60_atk_ice.png) |
+| [Двойники](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/61_atk_twins.png) | | |
 
 | Страж | Новый приём | Как уходить | Комната |
 |---|---|---|---|
@@ -1047,8 +1047,8 @@ normal: { bossHp: 1.1, tempo: 1.08, earlyTempo: 0.1, earlyHp: 1.25, earlyPhases:
 
 | | |
 |---|---|
-| ![Камышовое море](shots/64_tugai_reeds.png) | ![Кордон егеря](shots/65_tugai_camp.png) |
-| ![Туранговая роща](shots/66_tugai_grove.png) | ![Старица](shots/68_tugai_oxbow.png) |
+| [Камышовое море](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/64_tugai_reeds.png) | [Кордон егеря](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/65_tugai_camp.png) |
+| [Туранговая роща](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/66_tugai_grove.png) | [Старица](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/68_tugai_oxbow.png) |
 
 Восьмая зона, восемь комнат: край тугаёв, камышовое море, кордон егеря, туранговая роща, трясина, старица и две арены. Золотой час над поймой, туранга и ивы, светляки, своя музыка. Вход — из подземного перехода Душанбе направо, за стену (нужны цепкие руки или двойной прыжок). На кордоне — девятая чайхана и егерь Сафар: он подсказывает, как биться с хозяевами балки.
 
@@ -1060,8 +1060,8 @@ normal: { bossHp: 1.1, tempo: 1.08, earlyTempo: 0.1, earlyHp: 1.25, earlyPhases:
 
 | | |
 |---|---|
-| ![Секач](shots/69_boss_boar.png) | ![Секач: комья грязи](shots/70_boss_boar_mud.png) |
-| ![Албасты: блуждающие огни](shots/71_boss_albasty.png) | ![Албасты: камышовые колья](shots/73_boss_albasty_spikes.png) |
+| [Секач](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/69_boss_boar.png) | [Секач: комья грязи](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/70_boss_boar_mud.png) |
+| [Албасты: блуждающие огни](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/71_boss_albasty.png) | [Албасты: камышовые колья](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/73_boss_albasty_spikes.png) |
 
 - **Секач** — «Тропа одна. И она его». Таран до стены: врезался — оглушён, это окно для ударов. Веер комьев грязи, удар клыками снизу (подбрасывает), со второй фазы — два разбега подряд и визг, на который выбегают поросята, в третьей — с потолка сыплются камни. Награда: сердце за каменными воротами в глубине лёжки.
   http://localhost:4173/?room=t_den&ab=all&tx=54&ty=14 — иди налево.
@@ -1101,7 +1101,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 ### 1. Три крюка над пропастью — теперь проходятся
 
-![Крюки](shots/47_hooks.png)
+[Крюки](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/47_hooks.png)
 
 Ты был прав: пройти было почти нельзя. Я воспроизвёл это симуляцией — после притяжения к кольцу героя подбрасывало слабо и без движения вперёд, следующее кольцо оставалось в досягаемости пару кадров; а если жать рывок часто, героя кидало обратно на предыдущее кольцо.
 
@@ -1117,7 +1117,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 | | |
 |---|---|
-| ![Лодка Саодат](shots/48_shop_lake.png) | ![Караван Гулбек](shots/49_shop_pamir.png) |
+| [Лодка Саодат](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/48_shop_lake.png) | [Караван Гулбек](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/49_shop_pamir.png) |
 
 У каждой свой хозяин и свой товар, амулеты не повторяются:
 
@@ -1128,7 +1128,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 ### 3. Амулет на рывок вверх
 
-![Рывок вверх](shots/50_updash.png)
+[Рывок вверх](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/50_updash.png)
 
 **«Восходящий поток»** — у Гулбека на Памире, 170 монет, две ячейки. Держи «вверх» и нажми рывок: герой рвётся вертикально вверх. Один раз до приземления. Раньше такого в игре не было — ты ничего не пропустил.
 
@@ -1145,8 +1145,8 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 | | |
 |---|---|
-| ![Глухая стена](shots/51_seal.png) | ![Ход пробит](shots/52_passage.png) |
-| ![Старый водовод](shots/53_aqueduct.png) | |
+| [Глухая стена](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/51_seal.png) | [Ход пробит](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/52_passage.png) |
+| [Старый водовод](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/53_aqueduct.png) | |
 
 Три хода, все открываются **только изнутри**: с ближней стороны стена глухая («Глухо. Завалено с той стороны»), зато, пробив её с дальней, получаешь короткую дорогу в обе стороны.
 
@@ -1161,7 +1161,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 ### 6. Моя идея: тропа чайханщиков
 
-![Тропа чайханщиков](shots/54_travel.png)
+[Тропа чайханщиков](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/54_travel.png)
 
 В меню чайханы появился пункт **«В путь»**: можно сразу переехать в любую чайхану, где ты уже отдыхал. Мир вырос до 78 комнат с четырьмя лавками и двенадцатью тайниками — возвращаться за ними пешком через три зоны было бы скучно. Новых мест тропа не открывает, так что порядок игры не ломается.
 
@@ -1173,7 +1173,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 | | |
 |---|---|
-| ![Карта](shots/18_map.png) | ![Мини-карта](shots/23_minimap_timer.png) |
+| [Карта](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/18_map.png) | [Мини-карта](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/23_minimap_timer.png) |
 
 - Между комнатами тёмный зазор, проход — светлая перемычка **ровно там, где он в комнате** (дверь слева внизу — перемычка слева внизу).
 - Выход туда, где ты ещё не был, **мигает зелёным**: сразу видно, куда не ходил.
@@ -1184,7 +1184,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 | | |
 |---|---|
-| ![Табличка со стрелкой](shots/41_signpost.png) | ![Шевроны в проёме](shots/05_roof.png) |
+| [Табличка со стрелкой](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/41_signpost.png) | [Шевроны в проёме](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/05_roof.png) |
 
 - В **каждом** проёме пола и потолка, который ведёт в другую комнату, горят стрелки-шевроны. Дыра со стрелками — дорога. Дыра без них — яма.
 - В местах, где терялись (рынок, чайхана, спуск в Панджакент), стоят таблички с золотой стрелкой.
@@ -1200,7 +1200,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 ### 4. Цепкие руки: по стене можно подняться
 
-![Шахта для цепких рук](shots/43_wallclimb.png)
+[Шахта для цепких рук](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/43_wallclimb.png)
 
 - **Держи к стене и жми прыжок — герой лезет по одной стене.** Раньше нужно было прыгать зигзагом между двумя, а с одной стены тебя просто отбрасывало.
 - Прыжок от стены всегда набирает высоту, даже если кнопку отпустить сразу (раньше короткий тап почти не поднимал — это и было «невозможно подняться»).
@@ -1216,7 +1216,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 ### 6. Тайники и трудные места
 
-![Тайник за ломкой стеной](shots/42_secret.png)
+[Тайник за ломкой стеной](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/42_secret.png)
 
 - **Девять тайников** во всех зонах (в 2.2 их стало двенадцать): ломкие стены (ударь по трещине; разбитая остаётся разбитой), ложные стены (в них можно просто войти), сухой карман под берегом озера.
 - **Трудное, но проходимое:** шахта с шипами на стенах в руинах (`r_deep`) — лезть цепкими руками, наверху сердце; сосуд света между шипастыми столбами в подземелье Хисора.
@@ -1224,7 +1224,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 ### 7. Сюжет: персонажи теперь живут
 
-![У ворот Хисора](shots/44_gate.png)
+[У ворот Хисора](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/44_gate.png)
 
 - **У лампы появилась история.** Сорок лет назад её нёс Бобо Сафар — и повернул у ворот Хисора. А Тень Памира — это Хуршед, прежний хранитель, которого забыли сменить. Об этом рассказывают по кускам: родник Чашма, сам Сафар, купец-призрак Нанай-вандак.
 - **Забытая песня.** Семь строк у семи персонажей — спрашивай по дороге, начиная с родника. Собрал все — +1 сердце, а в бою с Тенью, когда станет туго, за воротами запоют и вернут тебе силы.
@@ -1242,7 +1242,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 | | |
 |---|---|
-| ![Брод](shots/45_ford.png) | ![Горячий ключ](shots/46_spring.png) |
+| [Брод](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/45_ford.png) | [Горячий ключ](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/46_spring.png) |
 
 Ты спросил, что это за вода и зачем она. Ты был прав по обоим пунктам.
 
@@ -1262,8 +1262,8 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 | | |
 |---|---|
-| ![Руины](shots/34_ruins.png) | ![Пещеры](shots/35_caves.png) |
-| ![Памир](shots/36_pamir.png) | ![Крыши Душанбе](shots/05_roof.png) |
+| [Руины](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/34_ruins.png) | [Пещеры](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/35_caves.png) |
+| [Памир](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/36_pamir.png) | [Крыши Душанбе](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/05_roof.png) |
 
 - **HD-рендер.** Пиксель-арт остался чётким, а небо, свет, туман, вода и частицы теперь гладкие, в разрешении экрана. Камера и герой двигаются без «лесенки». В настройках появилось «Качество картинки»; в «Авто» игра сама снижает качество, если машина не тянет 60 FPS.
 - **Новые фоны всех семи зон**: небо с градиентом, звёзды, луна, хребты с тенями и снегом, дымка между планами, облака.
@@ -1276,7 +1276,7 @@ export const RETORT_REACH = 40;       // докуда достаёт отпор,
 
 | | | |
 |---|---|---|
-| ![Замах](shots/38_charge.png) | ![Тяжёлый удар](shots/39_heavy.png) | ![Выпад](shots/40_thrust.png) |
+| [Замах](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/38_charge.png) | [Тяжёлый удар](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/39_heavy.png) | [Выпад](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/40_thrust.png) |
 
 - **Замах**: держи удар и отпусти — тяжёлый удар втрое сильнее, с коротким шагом вперёд, лёгких врагов подкидывает.
 - **Выпад**: удар во время рывка — длинный укол копьём света.
@@ -1345,10 +1345,10 @@ npm start
 
 | | |
 |---|---|
-| ![Хуршед свистит отаре](shots/82_boss_khurshed_flock.png) | ![Камышовое море](shots/64_tugai_reeds.png) |
-| ![Край тугаёв](shots/63_tugai_edge.png) | ![Трясина](shots/67_tugai_swamp.png) |
-| ![Варзоб](shots/33_varzob.png) | ![Озеро](shots/37_lake.png) |
-| ![Аждаҳо](shots/08_boss_fight.png) | ![Тень Памира](shots/12_boss_shadow.png) |
+| [Хуршед свистит отаре](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/82_boss_khurshed_flock.png) | [Камышовое море](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/64_tugai_reeds.png) |
+| [Край тугаёв](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/63_tugai_edge.png) | [Трясина](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/67_tugai_swamp.png) |
+| [Варзоб](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/33_varzob.png) | [Озеро](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/37_lake.png) |
+| [Аждаҳо](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/08_boss_fight.png) | [Тень Памира](https://github.com/GRUMM7506/pamirs-shadow/blob/cfef13f676c908aacab9d8f3bb1943276140c479/shots/12_boss_shadow.png) |
 
 Все 104 сцены: `npm run shots` → папка `shots/`. Обзор зон: `npx tsx tools/tour.ts` → `shots/tour/`.
 
