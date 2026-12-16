@@ -134,7 +134,9 @@ test('Expedition • title to the sign maker and back', async ({ page }, info) =
   );
   expect(practice.room).toBe('c_dispatch_practice');
   expect(practice.flags.c_dispatch_dash).toBeFalsy();
-  expect((await run('l72 10 rc11 32 r50 rj42 r69 12')).flags.c_dispatch_dash).toBe(1);
+  const splice = await run('l90 10 j42 8 r33 15 @31-splice');
+  expect(splice.items).toContain('coins:c_dispatch_practice:splice');
+  expect((await run('l34 10 d55 8 r100 12 l72 10 rc11 32 r50 rj42 r69 12')).flags.c_dispatch_dash).toBe(1);
   const late = await run('r4 rj22 rc11 r23 10 r14 rj36 8 l14 10 u 190');
   expect(late).toMatchObject({ room: 'c_dispatch_yard', hp: 5 });
   expect(late.flags.c_dispatch_signal).toBeFalsy();
@@ -144,7 +146,7 @@ test('Expedition • title to the sign maker and back', async ({ page }, info) =
     hp: 5,
   });
   expect(
-    await run('r26 rj19 rc11 r20 12 r28 rj21 rc11 r24 14 @26-shaft rj22 31 lj16 32 j42 35'),
+    await run('r26 rj19 rc11 r20 12 r28 rj21 rc11 r24 14 @26-shaft j42 8 rj22 31 lj16 32 j42 35'),
   ).toMatchObject({ room: 'c_dispatch_switch', hp: 5 });
   expect((await run('r55 12 @27-board u 22')).flags.c_dispatch_called).toBe(1);
   expect(await run('r122 44 r48 rj40 r161 10')).toMatchObject({ room: 'c_dispatch_window', hp: 5 });
@@ -159,10 +161,10 @@ test('Expedition • title to the sign maker and back', async ({ page }, info) =
     await run('l30 lj32 14 l5 lj21 lc11 l23 12 l30 lj21 lc11 l23 14 lj20 32 j41 8 j42 24'),
   ).toMatchObject({ room: 'c_last_call', hp: 5 });
   expect(
-    (await run('r53 8 rj43 8 r3 rj20 rc11 29 j42 10 r69 10 @29-pulley u 30')).flags.c_caller_shutter,
+    (await run('r53 8 rj43 8 r17 rj20 rc11 29 j42 10 r69 10 @29-pulley u 30')).flags.c_caller_shutter,
   ).toBe(1);
   expect(
-    (await run('l60 12 d60 8 r43 12 @30-maker u modal ' + line.repeat(4) + '15')).flags.c_caller_met,
+    (await run('l68 12 d60 8 r43 12 @30-maker u modal ' + line.repeat(4) + '15')).flags.c_caller_met,
   ).toBe(1);
   expect(await run('l32 lj17 lc11 l25 16 l108 8 lj45 l75 15')).toMatchObject({
     room: 'c_dispatch_switch',
@@ -173,13 +175,13 @@ test('Expedition • title to the sign maker and back', async ({ page }, info) =
     room: 'c_dispatch_shaft',
     hp: 5,
   });
-  expect(await run('l20 55 l6 lj24 lc11 l30 15 l14 lj21 lc11 l25 13 l24 12 d50 17')).toMatchObject({
+  expect(await run('l20 55 l6 lj24 lc11 l30 15 l14 lj21 lc11 l25 13 l10 12 d50 17')).toMatchObject({
     room: 'c_dispatch_yard',
     hp: 5,
   });
   expect(
     await run(
-      'l22 lc11 l90 14 l102 lj40 l112 15 l43 lj19 lc11 l19 18 l14 lj22 lc11 l25 12 l153 12 lj40 l38 lj41 l20 lj43 l180 15 u modal 23',
+      'l22 lc11 l90 14 l121 lj40 l112 15 l25 lj19 lc11 l19 18 l14 lj22 lc11 l25 12 l153 12 lj40 l38 lj41 l20 lj43 l180 15 u modal 23',
     ),
   ).toMatchObject({ room: 'c_teahouse', hp: 5, state: 'sit' });
   await boot();

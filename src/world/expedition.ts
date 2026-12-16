@@ -338,7 +338,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'dispatchBoard', part: 'start', x: 11, y: 11 },
       { type: 'cloth', kind: 'post', x: 7, y: 4, w: 9 },
       { type: 'cloth', kind: 'dash', x: 22, y: 5, w: 7 },
-      sign(36, 8, 3, 'БАРҚ', hot, 204),
+      { ...sign(36, 8, 3, 'БАРҚ', hot, 204), steadyFlag: 'c_dispatch_done' },
       { type: 'coins', x: 32, y: 9, amount: 5, key: 'coins:c_dispatch_room:insulator' },
     ],
     { dark: 0.31, platformRating: 6 },
@@ -358,14 +358,18 @@ export const EXPEDITION: RoomDef[] = [
       blocks: [
         [0, 1, 5, 5],
         [11, 1, 16, 8],
+        [11, 9, 16, 9],
         [21, 1, 29, 5],
       ],
+      pockets: [[11, 7, 14, 8]],
+      steps: [[7, 10, 9]],
       openings: [
         [0, 6, 0, 10],
         [29, 6, 29, 10],
       ],
     },
     [
+      ...cache('c_dispatch_practice:splice', 11, 8, 4, 12),
       { type: 'dispatchPad', x: 13, y: 11 },
       { type: 'gate', flag: 'c_dispatch_dash', x: 22, y: 6, h: 6 },
       {
@@ -378,7 +382,7 @@ export const EXPEDITION: RoomDef[] = [
         unlessFlag: 'c_dispatch_dash',
       },
     ],
-    { indoor: true, dark: 0.38, platformRating: 4, puzzleRating: 1 },
+    { indoor: true, dark: 0.38, platformRating: 5, puzzleRating: 1 },
   ),
   // The relay is crossed twice. The second crossing leads back to the now live hatch.
   build(
@@ -402,7 +406,7 @@ export const EXPEDITION: RoomDef[] = [
         [43, 52, 15],
       ],
       steps: [
-        [48, 52, 10],
+        [48, 51, 10],
         [19, 22, 9],
         [16, 19, 6],
         [12, 17, 3],
@@ -423,11 +427,11 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'dispatchSprint', x: 21, y: 11, returnHatch: true },
       { type: 'gate', x: 13, y: 1, w: 4, h: 1, flag: 'c_dispatch_signal' },
       { type: 'hint', x: 32, y: 9, w: 6, h: 3, text: '{up} у приёмника', unlessFlag: 'c_dispatch_signal' },
-      sign(45, 10, 3, 'ШАБ', hot, 174),
+      { ...sign(45, 10, 3, 'ШАБ', hot, 174), steadyFlag: 'c_dispatch_done' },
       ...cache('c_dispatch_yard:night', 53, 9, 4, 30),
       { type: 'cloth', x: 36, y: 4, w: 7, kind: 'night' },
     ],
-    { platformRating: 6, puzzleRating: 2 },
+    { platformRating: 7, puzzleRating: 2 },
   ),
   build(
     'c_dispatch_shaft',
@@ -456,7 +460,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
       steps: [
         [12, 18, 13],
-        [40, 43, 9],
+        [41, 43, 9],
         [45, 48, 6],
         [43, 47, 3],
       ],
@@ -469,7 +473,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'cloth', x: 19, y: 6, w: 8, kind: 'dash' },
       { type: 'cloth', x: 34, y: 5, w: 6, kind: 'wire' },
       { type: 'coins', x: 29, y: 10, key: 'coins:c_dispatch_shaft:cable', amount: 5 },
-      { type: 'save', x: 52, y: 13, id: 'c_dispatch_shaft' },
+      { type: 'save', x: 53, y: 13, id: 'c_dispatch_shaft' },
     ],
     { indoor: true, dark: 0.33, platformRating: 7 },
   ),
@@ -501,7 +505,7 @@ export const EXPEDITION: RoomDef[] = [
       steps: [
         [12, 18, 13],
         [42, 45, 13],
-        [40, 44, 16],
+        [40, 43, 16],
         [44, 48, 19],
         [40, 43, 22],
         [36, 40, 25],
@@ -532,8 +536,8 @@ export const EXPEDITION: RoomDef[] = [
       piers: [
         [0, 8, 11],
         [9, 20, 12],
-        [44, 48, 10],
-        [49, 59, 11],
+        [44, 47, 10],
+        [48, 59, 11],
       ],
       pits: [[21, 43, 15]],
       blocks: [
@@ -555,11 +559,11 @@ export const EXPEDITION: RoomDef[] = [
     [
       { type: 'gate', x: 13, y: 1, w: 4, h: 1, flag: 'c_dispatch_done' },
       { type: 'platform', x: 29, y: 11, w: 7, dx: 1.5, period: 204, suspended: true },
-      { type: 'dispatchBoard', part: 'end', x: 51, y: 10 },
+      { type: 'dispatchBoard', part: 'end', x: 52, y: 10 },
       { type: 'cloth', kind: 'window', x: 46, y: 3, w: 7 },
-      { type: 'cloth', kind: 'call', x: 31, y: 5, w: 6 },
+      { type: 'cloth', kind: 'call', x: 31, y: 6, w: 6 },
     ],
-    { dark: 0.28, platformRating: 6 },
+    { dark: 0.28, platformRating: 7 },
   ),
   build(
     'c_last_call',
@@ -587,7 +591,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
       steps: [
         [12, 17, 30],
-        [36, 38, 25],
+        [37, 38, 25],
         [36, 38, 22],
         [49, 52, 19],
         [44, 47, 16],
@@ -606,9 +610,9 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'cloth', kind: 'maker', x: 38, y: 15, w: 6 },
       { type: 'cloth', kind: 'dash', x: 31, y: 22, w: 7 },
       ...cache('c_last_call:glass', 54, 21, 4, 15),
-      sign(34, 11, 3, 'НУР', hot, 176),
+      { ...sign(34, 11, 3, 'НУР', hot, 176), steadyFlag: 'c_dispatch_done' },
       { type: 'coins', purse: true, x: 28, y: 9, key: 'coins:c_last_call:star', amount: 20 },
     ],
-    { dark: 0.36, platformRating: 7, puzzleRating: 2 },
+    { dark: 0.36, platformRating: 8, puzzleRating: 2 },
   ),
 ];

@@ -61,7 +61,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return C ? tuneEnemy(kind, new C(p, x, y)) : null;
     }
     case 'neon':
-      return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0), def.always === true);
+      return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0),
+        def.always === true || (typeof def.steadyFlag === 'string' && !!p.save.flags[def.steadyFlag]));
     case 'gate': {
       const legacy =
         // Saves predating the final call can already have reached the square.

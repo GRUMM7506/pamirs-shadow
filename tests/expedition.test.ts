@@ -155,5 +155,25 @@ test('Every hidden purse is inside a masked pocket with its own permanent key', 
       expect(purse.y).toBe(zone.y + 1);
     }
   }
-  expect(keys.size).toBe(5);
+  expect(keys.size).toBe(6);
+});
+
+test('Tea roofs, consoles and operators fit inside the playable mask without masonry clipping', () => {
+  for (const room of EXPEDITION) {
+    const { map, ents } = parseRoom(room);
+    for (const e of ents) {
+      // Offsets from tile left and floor. Include the projecting tea roof,
+      // the 68 px desk centred at -22 and the 44 px seated character.
+      const bounds = e.type === 'save' ? [-44, 60, 68]
+        : e.type !== 'dispatchBoard' ? null
+        : e.part === 'switch' ? [-42, 58, 59] : [-56, 49, 53];
+      if (!bounds) continue;
+      const [left, right, height] = bounds;
+      for (let y = e.y + 1 - Math.ceil(height / 16); y <= e.y; y++) {
+        for (let x = e.x + Math.floor(left / 16); x < e.x + Math.ceil(right / 16); x++) {
+          expect(map.get(x, y), `${room.id} ${e.type} at ${x},${y}`).not.toBe(T.SOLID);
+        }
+      }
+    }
+  }
 });
