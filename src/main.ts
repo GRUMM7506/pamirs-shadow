@@ -240,6 +240,7 @@ document.addEventListener('visibilitychange', () => {
   qualityPolicy.configure(qualityContext(), performance.now());
 });
 loop.start();
+window.dispatchEvent(new Event('pamir-ready'));
 (window as unknown as { __game: Game; __loop: Loop }).__game = game;
 (window as unknown as { __loop: Loop }).__loop = loop;
 
