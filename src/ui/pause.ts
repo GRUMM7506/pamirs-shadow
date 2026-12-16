@@ -1,3 +1,6 @@
+import { expedition } from '../world/expedition-mode';
+import { roomInfos } from './worldmap';
+import { cityRoute } from '../game/city-route';
 /** Пауза: продолжить, карта, способности и амулеты, журнал, настройки, выход в меню. */
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText, textWidth, wrapText } from '../gfx/font';
@@ -9,7 +12,7 @@ import { ABILITY_INFO } from '../game/entities/items';
 import { BOSS_NAMES } from '../story/bosses';
 import { AMULETS, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
-import { BOSS_IDS, completion, formatTime, HIDDEN_BOSSES, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
+import { BOSS_IDS, completion, roomsSeen, formatTime, HIDDEN_BOSSES, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
 import { SONG, songCount } from '../game/lore';
 import { QUESTS, questsDone, questState, type QuestDef } from '../game/quests';
 import { getPortrait } from '../gfx/portraits';
@@ -222,17 +225,25 @@ export class PauseMenu implements Modal {
     const c2 = rx + rw / 2 + 4;
     const cw = rw / 2 - 16;
     const sy = y + 40;
-    const pc = completion(s);
+    const route = expedition ? cityRoute(s) : null;
+    const pc = route ? 100 * route.step / route.total : completion(s);
     statRow(ctx, 'time', t('Время'), formatTime(s.time), c1, sy, cw);
     statRow(ctx, 'coin', 'Монеты', String(s.coins), c2, sy, cw, K.coin);
-    statRow(ctx, 'star', t('Пройдено'), `${pc}%`, c1, sy + 12, cw, UI.sel);
+    statRow(ctx, 'star', route ? 'Маршрут' : t('Пройдено'), route ? `${route.step}/${route.total}` : `${pc}%`, c1, sy + 12, cw, UI.sel);
     drawBar(ctx, c2 + 2, sy + 16, cw - 2, pc / 100, z.accent, 2);
-    statRow(ctx, 'guard', 'Стражи', `${BOSS_IDS.filter((b) => s.flags['boss:' + b]).length}/7`, c1, sy + 24, cw);
-    statRow(ctx, 'fresco', 'Фрески', `${s.frescoes.length}/9`, c2, sy + 24, cw);
-    statRow(ctx, 'song', 'Песня', `${songCount(s)}/${SONG.length}`, c1, sy + 36, cw);
-    statRow(ctx, 'secret', 'Тайники', secretsFound(s).join('/'), c2, sy + 36, cw);
-    statRow(ctx, 'quest', 'Поручения', questsDone(s).join('/'), c1, sy + 48, cw);
-    statRow(ctx, 'heart', 'Сердца', String(s.maxHp), c2, sy + 48, cw, '#ff7a9a');
+    if (route) {
+      statRow(ctx, 'map', 'Комнаты', roomsSeen(s).join('/'), c1, sy + 24, cw);
+      statRow(ctx, 'secret', 'Тайники', secretsFound(s).join('/'), c2, sy + 24, cw);
+      wrapText(route.text, rw - 22).forEach((line, i) =>
+        drawText(ctx, line, c1, sy + 38 + i * 11, { color: UI.teal }));
+    } else {
+      statRow(ctx, 'guard', 'Стражи', `${BOSS_IDS.filter((b) => s.flags['boss:' + b]).length}/7`, c1, sy + 24, cw);
+      statRow(ctx, 'fresco', 'Фрески', `${s.frescoes.length}/9`, c2, sy + 24, cw);
+      statRow(ctx, 'song', 'Песня', `${songCount(s)}/${SONG.length}`, c1, sy + 36, cw);
+      statRow(ctx, 'secret', 'Тайники', secretsFound(s).join('/'), c2, sy + 36, cw);
+      statRow(ctx, 'quest', 'Поручения', questsDone(s).join('/'), c1, sy + 48, cw);
+      statRow(ctx, 'heart', 'Сердца', String(s.maxHp), c2, sy + 48, cw, '#ff7a9a');
+    }
     // приёмы: то, чему не учит ни одно святилище
     drawDivider(ctx, rx + 10, sy + 63, rw - 20);
     const my = sy + 69;
@@ -498,7 +509,18 @@ export class PauseMenu implements Modal {
     } else {
       const sx = 30;
       const sw = 190;
-      const rows: [IconName, string, string, string?][] = [
+      const route = expedition ? cityRoute(s) : null;
+      const rows: [IconName, string, string, string?][] = route ? [
+        ['time', t('Время'), formatTime(s.time)],
+        ['star', 'Маршрут', `${route.step} из ${route.total}`, UI.sel],
+        ['map', 'Комнат', roomsSeen(s).join(' из ')],
+        ['heart', 'Падений', String(s.deaths), '#ff7a9a'],
+        ['bolt', 'Рывок', s.abilities.includes('dash') ? 'есть' : 'нет'],
+        ['coin', 'Монеты', String(s.coins)],
+        ['quest', 'Связь', s.flags.c_dispatch_done ? 'есть' : 'нет'],
+        ['time', 'Вызов Седы', s.flags.c_dispatch_lap_frames ? formatTime(s.flags.c_dispatch_lap_frames) : '—'],
+        ['secret', 'Тайников', secretsFound(s).join(' из ')],
+      ] : [
         ['time', t('Время'), formatTime(s.time)],
         ['star', t('Пройдено'), `${completion(s)}%`, UI.sel],
         ['map', 'Комнат', String(s.visited.length)],
@@ -516,7 +538,6 @@ export class PauseMenu implements Modal {
         }
         statRow(ctx, ic, l, v, sx, 55 + i * 18, sw, c);
       });
-      const sp = Object.entries(s.splits).sort((a, b) => a[1] - b[1]);
       const tx = 250;
       // куда идти дальше: следующий шаг песни
       const nx = whereNext(s);
@@ -529,17 +550,33 @@ export class PauseMenu implements Modal {
       drawText(ctx, nz.name, VIEW_W - 34, 55, { align: 'right', color: nz.accent });
       body.forEach((l, k) => drawText(ctx, l, tx, 68 + k * 11, { color: UI.text }));
       const hy = 50 + ch + 8;
-      drawIcon(ctx, 'time', tx + 5, hy + 5);
-      drawText(ctx, 'Сплиты по зонам', tx + 14, hy, { color: UI.sel });
-      if (sp.length === 0) drawText(ctx, 'Пока ни одной новой зоны.', tx, hy + 15, { color: K.faint });
-      sp.forEach(([zz, f], i) => {
-        const zd = ZONES[zz as ZoneId];
-        const y = hy + 15 + i * 12;
-        ctx.fillStyle = zd?.accent ?? UI.dim;
-        ctx.fillRect(tx + 2, y + 3, 4, 4);
-        drawText(ctx, zd?.name ?? zz, tx + 12, y, { color: UI.dim });
-        drawText(ctx, formatTime(f), VIEW_W - 34, y, { align: 'right', color: UI.text });
-      });
+      if (route) {
+        drawIcon(ctx, 'secret', tx + 5, hy + 5);
+        drawText(ctx, 'Тайники в знакомых местах', tx + 14, hy, { color: UI.sel });
+        const places = [...roomInfos().values()].filter((r) => r.secrets.length && s.visited.includes(r.def.id));
+        if (!places.length) drawText(ctx, 'Осмотрись на крышах.', tx, hy + 15, { color: K.faint });
+        places.slice(0, 8).forEach(({ def, secrets }, i) => {
+          const found = secrets.filter((key) => s.collected.includes(key)).length;
+          const color = found === secrets.length ? UI.teal : UI.dim;
+          const y = hy + 15 + i * 13;
+          const name = wrapText(def.name ?? def.id, 162)[0] ?? '';
+          drawText(ctx, name, tx, y, { color });
+          drawText(ctx, `${found}/${secrets.length}`, VIEW_W - 34, y, { align: 'right', color });
+        });
+      } else {
+        const sp = Object.entries(s.splits).sort((a, b) => a[1] - b[1]);
+        drawIcon(ctx, 'time', tx + 5, hy + 5);
+        drawText(ctx, 'Сплиты по зонам', tx + 14, hy, { color: UI.sel });
+        if (sp.length === 0) drawText(ctx, 'Пока ни одной новой зоны.', tx, hy + 15, { color: K.faint });
+        sp.forEach(([zz, f], i) => {
+          const zd = ZONES[zz as ZoneId];
+          const y = hy + 15 + i * 12;
+          ctx.fillStyle = zd?.accent ?? UI.dim;
+          ctx.fillRect(tx + 2, y + 3, 4, 4);
+          drawText(ctx, zd?.name ?? zz, tx + 12, y, { color: UI.dim });
+          drawText(ctx, formatTime(f), VIEW_W - 34, y, { align: 'right', color: UI.text });
+        });
+      }
     }
     if (fk < 1) {
       // проявление: тёмная вуаль поверх въезжающей страницы тает

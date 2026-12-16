@@ -1,14 +1,29 @@
 /** Процент прохождения: способности, стражи, улучшения, фрески, комнаты, амулеты, тайники, поручения. */
 import { SHARIF } from '../world/rooms/sharif';
-import { allRooms } from '../world/world';
+import { expedition } from '../world/expedition-mode';
+import { allRooms, worldRevision } from '../world/world';
 import { parseRoom } from '../world/room';
 import { AMULETS } from './amulets';
 import { FRESCO_IDS } from './lore';
 import { questsDone } from './quests';
 import type { SaveData } from './save';
 
+let revision = -1;
 let upgradesTotal = -1;
+let counted: Set<string> | null = null;
+let secretsTotal = -1;
+const activeSecrets = new Set<string>();
+
+function refreshTotals(): void {
+  if (revision === worldRevision) return;
+  revision = worldRevision;
+  counted = null;
+  upgradesTotal = secretsTotal = -1;
+  activeSecrets.clear();
+}
+
 function countUpgrades(): number {
+  refreshTotals();
   if (upgradesTotal >= 0) return upgradesTotal;
   let n = 0;
   for (const r of allRooms()) for (const e of parseRoom(r).ents) if (e.type === 'heart' || e.type === 'vessel') n++;
@@ -16,12 +31,23 @@ function countUpgrades(): number {
   return n;
 }
 
-let secretsTotal = -1;
 /** Тайники: найдено и всего. */
 export function secretsFound(s: SaveData): [number, number] {
+  refreshTotals();
   if (secretsTotal < 0) {
     secretsTotal = 0;
-    for (const r of allRooms()) for (const e of parseRoom(r).ents) if (e.type === 'secret') secretsTotal++;
+    for (const r of allRooms()) {
+      for (const e of parseRoom(r).ents) {
+        if (e.type !== 'secret') continue;
+        secretsTotal++;
+        if (expedition) activeSecrets.add(typeof e.key === 'string' && e.key ? e.key : `secret:${r.id}:${e.x},${e.y}`);
+      }
+    }
+  }
+  if (expedition) {
+    let found = 0;
+    for (const key of activeSecrets) if (s.collected.includes(key)) found++;
+    return [found, activeSecrets.size];
   }
   return [Math.min(secretsTotal, s.collected.filter((k) => k.startsWith('secret:')).length), secretsTotal];
 }
@@ -36,8 +62,8 @@ export const HIDDEN_ZONES: readonly string[] = ['under'];
 export const ABILITY_COUNT = 7;
 
 /** Комнаты, которые идут в счёт: то, чего нет на карте, не считается. */
-let counted: Set<string> | null = null;
 function countedRooms(): Set<string> {
+  refreshTotals();
   return (counted ??= new Set(allRooms().filter((r) => !HIDDEN_ZONES.includes(r.zone) && !SHARIF.some(pilot => pilot.id === r.id)).map((r) => r.id)));
 }
 /** Сколько комнат в счёте и сколько из них герой видел. */

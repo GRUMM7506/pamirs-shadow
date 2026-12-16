@@ -1,9 +1,11 @@
+import { expedition } from '../world/expedition-mode';
+import { cityRoute } from '../game/city-route';
 /** Хардкор: герой погиб, сохранение стёрто. Итог пути — и назад, к титульному экрану. */
 import { UI_W as VIEW_W } from '../config';
 import { fillFrame } from './viewframe';
 import { sound } from '../audio/sound';
 import { drawText } from '../gfx/font';
-import { completion, formatTime } from '../game/completion';
+import { completion, formatTime, roomsSeen } from '../game/completion';
 import type { Game, Scene } from '../game/game';
 import type { SaveData } from '../game/save';
 import { getRoom } from '../world/world';
@@ -23,11 +25,12 @@ export class GameOver implements Scene {
     room: string,
   ) {
     const def = getRoom(room);
+    const route = expedition ? cityRoute(save) : null;
     this.lines = [
       ['Где', def ? `${ZONES[def.zone].name} — ${def.name}` : '—'],
       ['Время', formatTime(save.time)],
-      ['Стражей усыплено', String(save.bosses.length)],
-      ['Пройдено', `${completion(save)}%`],
+      route ? ['Комнаты', roomsSeen(save).join('/')] : ['Стражей усыплено', String(save.bosses.length)],
+      route ? ['Маршрут', `${route.step}/${route.total}`] : ['Пройдено', `${completion(save)}%`],
     ];
   }
   enter(): void {

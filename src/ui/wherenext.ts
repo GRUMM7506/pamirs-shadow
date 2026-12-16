@@ -1,3 +1,4 @@
+import { cityRoute } from '../game/city-route';
 import { expedition } from '../world/expedition-mode';
 import { SOGD_EVACUATION_LEGACY, SOGD_PUBLIC } from '../world/sogd-evacuation';
 import { THRESHOLD, THRESHOLD_LEGACY } from '../world/panjakent-threshold';
@@ -51,8 +52,8 @@ export interface NextGoal {
 
 export function whereNext(s: SaveData): NextGoal {
   if (expedition) {
-    if (!s.abilities.includes('dash')) return {zone:'city',room:'c_shrine',text:'С Крыш на рынок. Над Базаром горит знак ветра.'};
-    return {zone:'city',room:'c_teahouse',text:s.visited.includes('c_teahouse')?'Сомон. Здесь заканчивается первая часть экспедиции.':'На Базаре прыгни вправо и сделай рывок к Сомону.'};
+    const { room, text } = cityRoute(s);
+    return { zone: 'city', room, text };
   }
   const coda = afterwatchGoal(s);
   if (coda) return { zone: 'hisor', room: 'h_gate', text: coda };

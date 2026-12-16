@@ -1,0 +1,85 @@
+import { expect, test, vi } from 'vitest';
+import { cityRoute } from '../src/game/city-route';
+import { newSave } from '../src/game/save';
+import { EXPEDITION } from '../src/world/expedition';
+import { wrapText, textWidth } from '../src/gfx/font';
+
+test('The dispatch route carries on beyond Somon and fits the journal and map', async () => {
+  vi.stubEnv('PAMIR_WORLD', 'expedition');
+  vi.resetModules();
+  try {
+    const { whereNext } = await import('../src/ui/wherenext');
+    const s = newSave();
+    const targets = [
+      'c_market',
+      'c_shrine',
+      'c_teahouse',
+      'c_dispatch_room',
+      'c_dispatch_practice',
+      'c_dispatch_yard',
+      'c_dispatch_switch',
+      'c_dispatch_window',
+      'c_last_call',
+      'c_last_call',
+      null,
+    ];
+    const changes = [
+      () => (s.flags.market_awning = 1),
+      () => s.abilities.push('dash'),
+      () => s.visited.push('c_teahouse'),
+      () => s.visited.push('c_dispatch_room'),
+      ...[
+        'c_dispatch_dash',
+        'c_dispatch_signal',
+        'c_dispatch_called',
+        'c_dispatch_done',
+        'c_caller_shutter',
+        'c_caller_met',
+      ].map((key) => () => (s.flags[key] = 1)),
+    ];
+    for (const [step, room] of targets.entries()) {
+      const checkpoint = structuredClone(s);
+      const goal = whereNext(s);
+      expect(goal).toMatchObject({ room, zone: 'city' });
+      expect(cityRoute(s)).toMatchObject({ step, total: changes.length, room, text: goal.text });
+      if (room) expect(EXPEDITION.some((r) => r.id === room)).toBe(true);
+      expect(wrapText(goal.text, 180).length, goal.text).toBeLessThanOrEqual(2);
+      expect(textWidth(goal.text)).toBeLessThan(420);
+      expect(s).toEqual(checkpoint);
+      changes[step]?.();
+    }
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});
+
+test('Late expedition checkpoints still work without earlier optional visits', () => {
+  const s = newSave();
+  s.flags.c_dispatch_done = 1;
+  expect(cityRoute(s)).toMatchObject({ room: 'c_last_call', step: 8 });
+  s.flags.c_caller_met = 1;
+  expect(cityRoute(s).room).toBeNull();
+});
+
+test('Draft edits invalidate room and cache counts without credit for deleted keys', async () => {
+  vi.stubEnv('PAMIR_WORLD', 'expedition');
+  vi.resetModules();
+  try {
+    const { secretsFound, roomsSeen } = await import('../src/game/completion');
+    const { getRoom, putRoom } = await import('../src/world/world');
+    const roof = getRoom('c_roof')!;
+    const s = newSave();
+    s.collected = ['secret:c_roof:moon', 'secret:c_roof:moon', 'secret:old', 'custom'];
+    expect(secretsFound(s)).toEqual([1, 6]);
+    expect(roomsSeen(s)[1]).toBe(12);
+    putRoom({ ...roof, ents: roof.ents!.filter((e) => e.key !== 'secret:c_roof:moon') });
+    expect(secretsFound(s)).toEqual([0, 5]);
+    putRoom({ ...roof, id: 'draft_test', ents: [{ type: 'secret', x: 1, y: 1, key: 'custom' }] });
+    expect(secretsFound(s)).toEqual([1, 6]);
+    expect(roomsSeen(s)[1]).toBe(13);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  }
+});

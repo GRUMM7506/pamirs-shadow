@@ -1,3 +1,5 @@
+import { expedition } from '../world/expedition-mode';
+import { cityRoute } from '../game/city-route';
 /**
  * Экран карты: «светящаяся» карта мира на тёмной кальке. Комнаты в цвете своей зоны с мягким свечением,
  * подписи зон, значки (чайхана, страж, лавка, фреска, святилище, тайник, монеты), пульсирующий герой.
@@ -14,7 +16,7 @@ import { ZONE_ORDER, ZONES, type ZoneId } from '../world/zones';
 import type { Modal } from './modal';
 import { UI } from './frame';
 import { drawRooms, known, MAP_DOOR, MAP_NEW, MAP_SECRET, roomInfos, worldBounds } from './worldmap';
-import { completion, secretsFound } from '../game/completion';
+import { completion, roomsSeen, secretsFound } from '../game/completion';
 import { t } from './i18n';
 import { SONG, songCount } from '../game/lore';
 import { sound } from '../audio/sound';
@@ -512,14 +514,15 @@ export class MapView implements Modal {
     ctx.fillRect(18, iy + 3, 4, 4);
     drawText(ctx, z.name + (p.def.name ? ' · ' + p.def.name : ''), 26, iy, { color: z.accent });
     const [sn, st] = secretsFound(p.save);
-    drawText(ctx, `Песня ${songCount(p.save)}/${SONG.length} · Тайники ${sn}/${st} · ${t('Пройдено')}: ${completion(p.save)}%`, VIEW_W - 18, iy, { align: 'right', color: UI.dim });
+    const summary = expedition ? `Комнаты ${roomsSeen(p.save).join('/')} · Тайники ${sn}/${st}` : `Песня ${songCount(p.save)}/${SONG.length} · Тайники ${sn}/${st} · ${t('Пройдено')}: ${completion(p.save)}%`;
+    drawText(ctx, summary, VIEW_W - 18, iy, { align: 'right', color: UI.dim });
     // легенда
     const hy = this.legend(ctx, p, iy + 14);
     // зоны, отмеченные картографом
     const mapped = ZONE_ORDER.filter((zz) => p.save.flags['map:' + zz]).length;
-    if (mapped === 0 && this.t < 400) {
-      ctx.globalAlpha = Math.min(1, (400 - this.t) / 40);
-      drawText(ctx, 'Картограф Зухра у озера дорисует остальное.', VIEW_W / 2, AREA.y + AREA.h - 14, { align: 'center', color: '#b0a0d0', outline: K.ink });
+    if (expedition || (mapped === 0 && this.t < 400)) {
+      ctx.globalAlpha = expedition ? 1 : Math.min(1, (400 - this.t) / 40);
+      drawText(ctx, expedition ? cityRoute(p.save).text : 'Картограф Зухра у озера дорисует остальное.', VIEW_W / 2, AREA.y + AREA.h - 14, { align: 'center', color: '#b0a0d0', outline: K.ink });
       ctx.globalAlpha = 1;
     }
     if (p.input.device === 'touch') this.touchPad(ctx);
@@ -546,6 +549,13 @@ export class MapView implements Modal {
       [MAP_DOOR, 'проход'],
       [MAP_NEW, 'не разведано'],
     ];
+    if (expedition) {
+      const infos = [...roomInfos().values()];
+      const absent = new Set<string>(['boss']);
+      if (!infos.some((i) => i.merchant)) absent.add('shop');
+      if (!infos.some((i) => i.fresco.length)) absent.add('fresco');
+      for (let i = items.length - 1; i >= 0; i--) if (absent.has(items[i]![0])) items.splice(i, 1);
+    }
     if (p.save.flags['map:secrets']) items.splice(5, 0, ['secret', 'тайник']);
     // о тайных ходах легенда молчит, пока не найден первый
     if (Object.keys(p.save.flags).some((k) => k.startsWith('pass:'))) items.push([MAP_SECRET, 'тайный ход']);

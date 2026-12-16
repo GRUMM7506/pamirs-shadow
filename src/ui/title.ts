@@ -1,3 +1,4 @@
+import { cityRoute } from '../game/city-route';
 import { expedition } from '../world/expedition-mode';
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
 import { addTap, beginTapFrame } from './taps';
@@ -953,8 +954,9 @@ export class Title implements Scene {
       const ry = y + 50;
       drawIcon(ctx, 'time', x + 14, ry + 5);
       drawText(ctx, formatTime(s.time), x + 22, ry, { color: UI.text });
-      const pc = completion(s);
-      drawText(ctx, `${pc}%`, x + w - 10, ry, { align: 'right', color: UI.sel });
+      const route = expedition ? cityRoute(s) : null;
+      const pc = route ? route.step / route.total * 100 : completion(s);
+      drawText(ctx, route ? `${route.step}/${route.total}` : `${pc}%`, x + w - 10, ry, { align: 'right', color: UI.sel });
       drawBar(ctx, x + 10, ry + 13, w - 20, pc / 100, zone.accent, 2);
       // сердца и способности
       const hy = y + 72;
