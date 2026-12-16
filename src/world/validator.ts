@@ -922,12 +922,9 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   });
   // Replay the authored test on this exact map. Never grant a key, teleport or
   // mark a node reached: both ends must already exist as standing nodes.
-  vrooms.forEach((r, ri) => {
-    if (!ab.has('dash') || r.def.id !== 'c_last_call') return;
-    // The two-storey expedition room needs a running takeoff between tile centres.
-    const courier = r.h === 2 * CELL_H && r.ents.some(e => e.type === 'lastCall' && e.crank);
-    const startX = courier ? 28 : 14;
-    const startY = courier ? 27 : 14;
+  function replay(ri: number, startX: number, startY: number,
+    run?: { dir: number; lead: number; jump: number; coast: number }): void {
+    const r = vrooms[ri]!;
     const from = g.ids.get(ri + '|g|' + startX + ',' + startY + ',0');
     if (from === undefined) return;
     const map = parseRoom(r.def).map;
@@ -937,7 +934,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const host = new SimHost(map, ab, (r.def.wind ?? 0) * gust);
     const z = new Player();
     z.place(startX * TILE + 8 - z.body.w / 2, (startY + 1) * TILE - z.body.h);
-    if (courier && !z.body.onGround(map)) return;
+    if (run && !z.body.onGround(map)) return;
     let safe = !map.solidRect(z.x, z.y, z.body.w, z.body.h);
     const step = (value: number, ticks = 1) => {
       for (let i = 0; safe && i < ticks; i++) {
@@ -957,12 +954,12 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       for (let i = 0; i < hold; i++) step(dir | BIT.jump | (i === dash ? BIT.dash : 0));
       step(0, 19);
     };
-    if (courier) {
+    if (run) {
       step(0, 10);
-      step(BIT.right, 22);
-      step(BIT.right | BIT.jump, 28);
-      step(BIT.right | BIT.dash, 11);
-      step(BIT.right, 20);
+      step(run.dir, run.lead);
+      step(run.dir | BIT.jump, run.jump);
+      step(run.dir | BIT.dash, 11);
+      step(run.dir, run.coast);
       step(0, 16);
     } else {
       // The original room requires a ceiling slide and reversal in a shaft.
@@ -984,6 +981,19 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if (!safe || !z.body.onGround(map) || z.body.vy < 0) return;
     const to = g.ids.get(ri + '|g|' + Math.floor(z.cx / TILE) + ',' + Math.floor((z.bottom - 1) / TILE) + ',0');
     if (to !== undefined) g.edge(from, to);
+  }
+  vrooms.forEach((r, ri) => {
+    if (!ab.has('dash')) return;
+    if (r.def.id === 'c_dispatch_shaft' && r.w === 2 * CELL_W) {
+      replay(ri, 15, 12, { dir: BIT.right, lead: 26, jump: 29, coast: 20 });
+      replay(ri, 29, 9, { dir: BIT.right, lead: 11, jump: 21, coast: 28 });
+      replay(ri, 40, 11, { dir: BIT.left, lead: 9, jump: 22, coast: 24 });
+      replay(ri, 29, 9, { dir: BIT.left, lead: 14, jump: 21, coast: 24 });
+    }
+    if (r.def.id !== 'c_last_call') return;
+    if (r.h === 2 * CELL_H && r.ents.some(e => e.type === 'lastCall' && e.crank)) {
+      replay(ri, 28, 27, { dir: BIT.right, lead: 22, jump: 28, coast: 20 });
+    } else replay(ri, 14, 14);
   });
 
   // прогулка влево/вправо

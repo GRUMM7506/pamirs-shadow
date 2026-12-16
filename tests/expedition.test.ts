@@ -187,3 +187,14 @@ test('Removing the single sign-maker ledge breaks the route to the crank', () =>
   const report = validateWorld(rooms, { start: 'c_roof', final: 'c_last_call' });
   expect(report.errors.join(' ')).toContain('c_caller_shutter');
 });
+
+test('The shaft replay cannot cross a missing central pier', () => {
+  const rooms = structuredClone(EXPEDITION);
+  const shaft = rooms.find(r => r.id === 'c_dispatch_shaft')!;
+  for (let y = 10; y <= 15; y++) {
+    const row = shaft.rows[y]!;
+    shaft.rows[y] = row.slice(0, 28) + (y === 15 ? '^^^' : '...') + row.slice(31);
+  }
+  const report = validateWorld(rooms, { start: 'c_roof', final: 'c_last_call' });
+  expect(report.errors.join(' ')).toContain('c_dispatch_switch');
+});

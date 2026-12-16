@@ -449,13 +449,13 @@ export const EXPEDITION: RoomDef[] = [
       piers: [
         [0, 12, 14],
         [17, 18, 13],
-        [27, 31, 11],
+        [28, 30, 10],
         [40, 49, 12],
         [50, 59, 14],
       ],
       pits: [
-        [19, 26, 15],
-        [32, 39, 15],
+        [19, 27, 15],
+        [31, 39, 15],
       ],
       blocks: [
         [0, 1, 6, 9],
@@ -478,10 +478,10 @@ export const EXPEDITION: RoomDef[] = [
     [
       { type: 'cloth', x: 19, y: 6, w: 8, kind: 'dash' },
       { type: 'cloth', x: 34, y: 5, w: 6, kind: 'wire' },
-      { type: 'coins', x: 29, y: 10, key: 'coins:c_dispatch_shaft:cable', amount: 5 },
+      { type: 'coins', x: 29, y: 9, key: 'coins:c_dispatch_shaft:cable', amount: 5 },
       { type: 'save', x: 53, y: 13, id: 'c_dispatch_shaft' },
     ],
-    { indoor: true, dark: 0.33, platformRating: 7 },
+    { indoor: true, dark: 0.33, platformRating: 8 },
   ),
   build(
     'c_dispatch_switch',

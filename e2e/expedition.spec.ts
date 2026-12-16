@@ -195,7 +195,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
     hp: 5,
   });
   expect(
-    await run('r26 rj19 rc11 r20 12 r28 rj21 rc11 r24 14 @26-shaft j42 8 rj22 31 lj16 32 j42 35'),
+    await run('r26 rj29 rc11 r20 12 @38-cable r9 rj21 rc11 r34 14 @26-shaft j42 8 rj22 31 lj16 32 j42 35'),
   ).toMatchObject({ room: 'c_dispatch_switch', hp: 5 });
   expect((await run('r55 12 @27-board u 12')).flags.c_dispatch_called).toBeFalsy();
   expect((await run('r18 10 u 12 @32-patch')).flags.c_dispatch_called).toBeFalsy();
@@ -230,7 +230,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
     room: 'c_dispatch_shaft',
     hp: 5,
   });
-  expect(await run('l20 55 l6 lj24 lc11 l30 15 l14 lj21 lc11 l25 13 l10 12 d50 17')).toMatchObject({
+  expect(await run('l20 55 l6 lj22 lc11 l24 15 @39-cable-return l9 lj21 lc11 l38 13 l10 12 d50 17')).toMatchObject({
     room: 'c_dispatch_yard',
     hp: 5,
   });
@@ -401,8 +401,28 @@ test('Bazaar • keyboard and touch flight envelopes', async ({ page }, info) =>
   expect(results.slice(0, 2)).toEqual(results.slice(2));
 });
 
-test('Sign maker • four-tick dash window and safe retry on both inputs', async ({ page }) => {
-  await page.goto('/?world=expedition&room=c_last_call&ab=dash&hd=2');
+// Pixel coordinates from the title-to-roofs run. Count only full-body landings.
+const precisionJumps = [
+  {
+    name: 'Sign maker', room: 'c_last_call', x: 463, y: 448, lead: 19, takeoff: 500,
+    coast: 20, floor: 400, left: 640, right: 656, release: [27, 30], held: [24, 30],
+  },
+  {
+    name: 'Shaft outbound', room: 'c_dispatch_shaft', x: 248, y: 208, lead: 26, takeoff: 301,
+    coast: 20, floor: 160, left: 448, right: 496, release: [28, 32], held: [25, 32],
+  },
+  {
+    name: 'Shaft return', room: 'c_dispatch_shaft', x: 640, y: 192, lead: 6, takeoff: 633,
+    coast: 24, floor: 160, left: 448, right: 496, release: [20, 25], held: [18, 25],
+  },
+] as const;
+
+for (const jump of precisionJumps)
+test(jump.name + ' • dash timing on both inputs', async ({ page }) => {
+  test.setTimeout(120_000);
+  const direction = jump.takeoff > jump.x ? 'ArrowRight' : 'ArrowLeft';
+  const stick = [direction === 'ArrowRight' ? 162 : 42, 436];
+  await page.goto('/?world=expedition&room=' + jump.room + '&ab=dash&hd=2');
   await page.waitForFunction(() => !!(window as unknown as W).__loop);
   await page.evaluate(() => (window as unknown as W).__loop.stop());
   const client = await page.context().newCDPSession(page);
@@ -422,53 +442,53 @@ test('Sign maker • four-tick dash window and safe retry on both inputs', async
   for (const mobile of [false, true]) for (const holdJump of [false, true]) {
     const successes: number[] = [];
     for (let delay = 0; delay <= 43; delay++) {
-      await page.evaluate(() => {
+      await page.evaluate(({ room, x, y }) => {
         const p = (window as unknown as W).__game.scene as Play;
         p.hp = p.maxHearts;
         p.hitstop = p.respawnT = 0;
         p.player.state = 'normal';
         p.player.dashCd = p.player.jumpBuf = p.player.dropT = 0;
-        p.loadRoom('c_last_call', { x: 463 - p.player.body.w / 2, y: 448 - p.player.body.h });
-      });
+        p.loadRoom(room, { x: x - p.player.body.w / 2, y: y - p.player.body.h });
+      }, jump);
       await advance(10);
-      const right = [162,436];
       if (mobile) {
         await touch('touchStart', [102,436]);
-        await touch('touchMove', right);
-      } else await page.keyboard.down('ArrowRight');
-      expect((await advance(19)).x).toBe(500);
-      if (mobile) await touch('touchStart', right, [888,472]);
+        await touch('touchMove', stick);
+      } else await page.keyboard.down(direction);
+      expect((await advance(jump.lead)).x).toBe(jump.takeoff);
+      if (mobile) await touch('touchStart', stick, [888,472]);
       else await page.keyboard.down('KeyZ');
       // Zero is the no-dash control.
       await advance(delay || 44);
       if (delay) {
-        if (mobile) await touch('touchStart', right, [888,472], [808,388]);
+        if (mobile) await touch('touchStart', stick, [888,472], [808,388]);
         else await page.keyboard.down('KeyC');
         await advance(11);
         if (!holdJump) {
           if (mobile) {
             await touch('touchEnd');
             await touch('touchStart', [102,436]);
-            await touch('touchMove', right);
+            await touch('touchMove', stick);
           } else {
             await page.keyboard.up('KeyZ');
             await page.keyboard.up('KeyC');
           }
         }
-        await advance(20);
+        await advance(jump.coast);
       }
       if (mobile) await touch('touchEnd');
-      else for (const k of ['ArrowRight','KeyZ','KeyC']) await page.keyboard.up(k);
+      else for (const k of [direction,'KeyZ','KeyC']) await page.keyboard.up(k);
       const end = await advance(16);
       expect(end.input).toBe(mobile ? 'touch' : 'kb');
-      if (end.hp === 5 && end.y === 400 && end.x >= 645 && end.x <= 651) successes.push(delay);
-      if (delay === (holdJump ? 23 : 26) || delay === 31) {
+      if (end.hp === 5 && end.ground && end.y === jump.floor && end.x >= jump.left + 5 && end.x <= jump.right - 5) successes.push(delay);
+      if (jump.room === 'c_last_call' && (delay === (holdJump ? 23 : 26) || delay === 31)) {
         const retry = await advance(90);
         expect(retry).toMatchObject({ room: 'c_last_call', hp: 4, ground: true, y: 448 });
         expect(retry.x).toBeLessThan(496);
       }
     }
     console.log({ mobile, holdJump, successes });
-    expect(successes).toEqual(holdJump ? [24, 25, 26, 27, 28, 29, 30] : [27, 28, 29, 30]);
+    const [start, end] = holdJump ? jump.held : jump.release;
+    expect(successes).toEqual(Array.from({ length: end - start + 1 }, (_, i) => start + i));
   }
 });
