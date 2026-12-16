@@ -1,74 +1,153 @@
-/** One voice per cue. No look-ahead callbacks survive a scene change. */
+/** An original 39-second miniature, driven only by the scene's 60 Hz clock. */
 export function prologueScore(c: AudioContext, music: AudioNode, fx: AudioNode) {
-  const active = new Set<AudioScheduledSourceNode>();
-  const noise = c.createBuffer(1, c.sampleRate * 3, c.sampleRate);
+  const musicLevel = c.createGain();
+  const fxLevel = c.createGain();
+  musicLevel.connect(music);
+  fxLevel.connect(fx);
+  const active = new Map<AudioScheduledSourceNode, number>();
+  function releaseBuses() {
+    if (stopped && !active.size) {
+      musicLevel.disconnect();
+      fxLevel.disconnect();
+    }
+  }
+  let stopped = false;
+  let lastFrame = -1;
+  const noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
   let seed = 217;
   const data = noise.getChannelData(0);
+  // Repeatable air texture: no recorded material or external assets.
+  let brown = 0;
   for (let i = 0; i < data.length; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    data[i] = seed / 2147483648 - 1;
+    brown = (brown + (seed / 2147483648 - 1) * 0.025) / 1.025;
+    data[i] = brown * 4;
   }
-  function voice(hz: number, end: number, length: number, attack: number, volume: number, air = false, song = false) {
-    const now = c.currentTime,
-      amp = c.createGain(),
-      filter = c.createBiquadFilter();
-    let source: AudioScheduledSourceNode;
-    if (air) {
-      const wind = c.createBufferSource();
-      wind.buffer = noise;
-      wind.loop = true;
-      filter.type = 'bandpass';
-      filter.Q.value = 1.3;
-      filter.frequency.setValueAtTime(hz, now);
-      filter.frequency.exponentialRampToValueAtTime(end, now + length);
-      wind.connect(filter).connect(amp);
-      source = wind;
-    } else {
-      const tone = c.createOscillator();
-      tone.type = song ? 'triangle' : 'sine';
-      tone.frequency.setValueAtTime(hz, now);
-      tone.frequency.exponentialRampToValueAtTime(end, now + length);
-      tone.connect(amp);
-      source = tone;
-    }
+  function envelope(
+    source: AudioScheduledSourceNode,
+    output: AudioNode,
+    length: number,
+    attack: number,
+    volume: number,
+    song: boolean,
+    filter?: BiquadFilterNode,
+  ) {
+    const now = c.currentTime;
+    const amp = c.createGain();
+    output.connect(amp).connect(song ? musicLevel : fxLevel);
     amp.gain.setValueAtTime(0, now);
     amp.gain.linearRampToValueAtTime(volume, now + attack);
-    amp.gain.exponentialRampToValueAtTime(0.0001, now + length);
-    amp.connect(song ? music : fx);
-    source.start();
-    source.stop(now + length + 0.02);
-    active.add(source);
+    amp.gain.exponentialRampToValueAtTime(0.00001, now + length);
+    active.set(source, now + length + 0.03);
     source.onended = () => {
       active.delete(source);
       source.disconnect();
-      filter.disconnect();
+      filter?.disconnect();
       amp.disconnect();
+      releaseBuses();
     };
+    source.start(now);
+    source.stop(now + length + 0.03);
   }
-  const notes = [146.83, 220, 293.66, 329.63, 293.66, 220, 174.61, 196];
+  function tone(hz: number, length: number, volume: number, song = true, attack = 0.009, end = hz) {
+    const source = c.createOscillator();
+    source.type = 'sine';
+    source.frequency.setValueAtTime(hz, c.currentTime);
+    source.frequency.exponentialRampToValueAtTime(end, c.currentTime + length);
+    envelope(source, source, length, attack, volume, song);
+  }
+  function air(hz: number, length: number, volume: number, attack = 0.6, highpass = false) {
+    const source = c.createBufferSource();
+    const filter = c.createBiquadFilter();
+    source.buffer = noise;
+    source.loop = true;
+    filter.type = highpass ? 'highpass' : 'bandpass';
+    filter.frequency.value = hz;
+    filter.Q.value = 0.6;
+    source.connect(filter);
+    envelope(source, filter, length, attack, volume, false, filter);
+  }
+  function pluck(hz: number, volume = 0.045, length = 2.5) {
+    // Soft finger attack, a woody fundamental and independently decaying harmonics.
+    tone(hz, length, volume);
+    tone(hz * 2, length * 0.59, volume * 0.28);
+    tone(hz * 3.005, length * 0.33, volume * 0.12);
+  }
+  function bell(hz: number, volume = 0.035, length = 2.5) {
+    tone(hz, length, volume, false, 0.004);
+    tone(hz * 2.756, length * 0.55, volume * 0.2, false, 0.003);
+  }
+  const cues: { frame: number; play: () => void }[] = [];
+  const cue = (frame: number, play: () => void) => cues.push({ frame, play });
+  // Moonlit ridge: broad wind, distant chimes, a three-note D/A/E signature.
+  [0, 205].forEach((frame) => cue(frame, () => air(380, 5.2, 0.12, 1.4)));
+  cue(72, () => bell(1174.66, 0.023, 3.8));
+  cue(228, () => bell(880, 0.018, 3.1));
+  cue(154, () => pluck(146.83, 0.025, 3.4));
+  cue(268, () => pluck(220, 0.025, 2.8));
+  // Fortress and lamp: leave room around the promise and the spoken lines.
+  cue(360, () => tone(73.415, 7.8, 0.036, true, 1.5));
+  [392, 518, 682, 856].forEach((frame, i) =>
+    cue(frame, () => pluck([293.66, 220, 329.63, 293.66][i]!, 0.035, 3.2)),
+  );
+  cue(710, () => air(230, 4.6, 0.045, 1.5));
+  // Seven seal lights each have a distinct, ascending sympathetic harmonic.
+  [293.66, 329.63, 440, 493.88, 587.33, 659.25, 880].forEach((hz, i) => {
+    cue(1020 + 36 * i, () => {
+      bell(hz, 0.026 + i * 0.001, 2.7);
+      pluck(hz / 2, 0.023, 2.4);
+    });
+  });
+  cue(1000, () => tone(73.415, 5, 0.035, true, 1.2));
+  cue(1280, () => {
+    tone(63, 3.5, 0.13, false, 0.012, 36);
+    tone(110, 2.5, 0.035, false, 0.02, 48);
+    air(180, 1.7, 0.13, 0.018);
+  });
+  // City rain and successive windows going dark, with descending wooden notes.
+  [1360, 1480, 1600].forEach((frame) => cue(frame, () => air(1500, 2.8, 0.12, 0.35, true)));
+  [1490, 1532, 1574, 1616, 1658].forEach((frame, i) =>
+    cue(frame, () => pluck([293.66, 261.63, 220, 164.81, 146.83][i]!, 0.027, 1.5)),
+  );
+  // Antique switchboard: paired mechanical bells, damped between calls.
+  [1730, 1820].forEach((frame) =>
+    cue(frame, () => {
+      bell(740, 0.052, 0.7);
+      bell(1036, 0.025, 0.57);
+      air(2200, 0.12, 0.09, 0.004, true);
+    }),
+  );
+  // Roof and title: the opening signature returns, quiet beneath final dialogue.
+  cue(1920, () => {
+    air(460, 6.8, 0.075, 1.2);
+    tone(73.415, 6.7, 0.035, true, 0.8);
+  });
+  [1940, 2018, 2108, 2210].forEach((frame, i) =>
+    cue(frame, () => pluck([146.83, 220, 329.63, 293.66][i]!, 0.034, i === 3 ? 2.1 : 3)),
+  );
+  cue(2245, () => tone(440, 1.45, 0.012, true, 0.25));
+  cues.sort((a, b) => a.frame - b.frame);
+  let next = 0;
   return {
     tick(t: number) {
-      if (t === 16 || t === 275 || t === 1930) voice(480, 1250, 2.1, 0.75, 0.13, true);
-      if ([129, 229, 2100, 3430].includes(t)) {
-        voice(650, 1550, 0.14, 0.004, 0.06);
-        voice(950, 920, 0.75, 0.01, 0.026);
-      }
-      if (t >= 370 && t < 1890 && t % 125 === 0) voice(130, 455, 4.4, 1.35, 0.17, true);
-      if (t === 1870) voice(76, 35, 2, 0.02, 0.18);
-      if (t === 3430 || t === 3640) voice(180, 70, 3.8, 1.6, 0.22, true);
-      if (t === 3570) voice(820, 295, 0.95, 0.08, 0.12, true);
-      if (t >= 3480 && t < 3830 && t % 49 === 0) voice(430, 270, 0.44, 0.13, 0.065, true);
-      if (t >= 2150 && t < 4300 && (t - 2150) % 50 === 0) {
-        const i = (t - 2150) / 50,
-          f = notes[i % 8]!;
-        voice(f, f, 2.2, 0.015, i < 28 ? 0.048 : 0.083, false, true);
-        if (i % 4 === 0) voice(73.42, 73.42, 4, 0.55, 0.085, false, true);
-        if (i >= 36) voice(f * 1.5, f * 1.5, 1.8, 0.22, 0.044, false, true);
-      }
+      if (stopped || t <= lastFrame) return;
+      // Crossings also work when a render frame is dropped.
+      while (next < cues.length && cues[next]!.frame <= t) cues[next++]!.play();
+      lastFrame = t;
     },
     stop() {
-      for (const node of active) node.stop();
-      active.clear();
+      if (stopped) return;
+      stopped = true;
+      const now = c.currentTime;
+      for (const level of [musicLevel, fxLevel]) {
+        level.gain.cancelScheduledValues(now);
+        level.gain.setValueAtTime(level.gain.value, now);
+        level.gain.linearRampToValueAtTime(0, now + 0.22);
+      }
+      for (const [source, end] of active) {
+        if (end > now + 0.24) source.stop(now + 0.24);
+      }
+      releaseBuses();
     },
   };
 }

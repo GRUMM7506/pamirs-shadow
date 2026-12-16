@@ -53,3 +53,89 @@ test('Новая игра, пропуск касанием и продолжен
   expect(await page.evaluate(() => (window as unknown as Win).__game.scene?.id)).toBe('Play');
 });
 test.use({ hasTouch: true });
+
+test('Экспедиция без аудиоустройства доходит до Крыш ровно за 39 секунд', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    for (const name of ['AudioContext', 'webkitAudioContext']) {
+      Object.defineProperty(window, name, { value: undefined, configurable: true });
+    }
+  });
+  await page.goto('/?world=expedition&hd=2');
+  await page.waitForFunction(() => (window as unknown as Win).__game?.scene?.id === 'Title');
+  await page.evaluate(() => {
+    const { __game: g, __loop: loop } = window as unknown as Win;
+    loop.stop();
+    const title = g.scene as Title;
+    g.settings.keysAsked = true;
+    title.slotSel = 0;
+    title.slotPick('Новая игра');
+  });
+  await page.keyboard.down('Enter');
+  await page.evaluate(() => (window as unknown as Win).__game.update());
+  await page.keyboard.up('Enter');
+  const result = await page.evaluate(() => {
+    const g = (window as unknown as Win).__game;
+    for (let i = 0; i < 60 && g.scene?.id !== 'Prologue'; i++) g.update();
+    const scene = g.scene as unknown as { tick: number; id: string };
+    if (scene.id !== 'Prologue') throw Error(scene.id);
+    // The engine consumes a frame to clear the title fade before scene updates resume.
+    for (let i = 0; g.fading && i < 60; i++) g.update();
+    if (g.fading || scene.tick > 60) throw Error('Title fade did not finish');
+    while (scene.tick < 2339 && g.scene?.id === 'Prologue') {
+      const previous = scene.tick;
+      g.update();
+      if (scene.tick !== previous + 1)
+        throw Error(['Film clock stalled', previous, scene.tick, g.scene?.id, g.fading].join(' '));
+      if (scene.tick % 59 === 0) g.render(1);
+    }
+    const before = g.scene?.id;
+    g.update();
+    const p = g.scene as Play;
+    return [before, p.id, p.def.id, p.player.cx, p.player.bottom, p.save.abilities, p.save.deaths];
+  });
+  expect(result).toEqual(['Prologue', 'Play', 'c_roof', 568, 384, [], 0]);
+  expect(errors).toEqual([]);
+});
+
+test('Повтор в широком кадре с сокращённым движением и сменой языка', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 540 });
+  await page.goto('/?world=expedition&hd=2');
+  await page.waitForFunction(() => (window as unknown as Win).__game?.scene?.id === 'Title');
+  await page.evaluate(() => {
+    const { __game: g, __loop: loop } = window as unknown as Win;
+    loop.stop();
+    (g.scene as Title).mainPick('Вступление');
+    for (let i = 0; i < 60; i++) g.update();
+  });
+  for (const [frame, lang] of [
+    [745, 'tg'],
+    [1230, 'en'],
+    [1580, 'ru'],
+    [1800, 'en'],
+  ] as const) {
+    await page.evaluate(
+      ({ frame, lang }) => {
+        const g = (window as unknown as Win).__game;
+        g.settings.lang = lang;
+        const scene = g.scene as unknown as { tick: number };
+        for (let n = scene.tick; n < frame; n++) g.update();
+        g.render(1);
+        g.render(1);
+      },
+      { frame, lang },
+    );
+    await page.screenshot({ path: info.outputPath('wide-' + frame + '.png') });
+  }
+  await page.keyboard.down('Escape');
+  expect(
+    await page.evaluate(() => {
+      const g = (window as unknown as Win).__game;
+      g.update();
+      return g.scene?.id;
+    }),
+  ).toBe('Title');
+  await page.keyboard.up('Escape');
+});
