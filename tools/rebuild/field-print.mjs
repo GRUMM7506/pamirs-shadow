@@ -22,10 +22,10 @@ function paint(D,font,png,zone=''){
 const styles={city:['#166258','#6cd9bf','ДУШАНБЕ',5,8.8],varzob:['#455e42','#b9d98a','ВАРЗОБ',3,-12],pamir:['#344e63','#b6d7e6','ПАМИР',20,-12],lake:['#224d77','#76c0fa','ИСКАНДЕРКУЛЬ',-13,-12],ruins:['#704c34','#e9b276','ПАНДЖАКЕНТ',-24,4],asht:['#6a5a32','#e5ce86','АШТ',-24,-18],tugai:['#265445','#72cfab','ТИГРОВАЯ БАЛКА',15,11],under:['#694060','#e28fbb','ИЗНАНКА',-6,24],caves:['#4b3f70','#c0a1f3','ФАНСКИЕ ПЕЩЕРЫ',-23,22],hisor:['#713d35','#ff9c7a','ХИСОР',-9,6]};
  const rooms=D.rooms.filter(r=>!zone||r.zone==zone).sort((a,b)=>a.y-b.y||a.x-b.x),R=Object.fromEntries(D.rooms.map(r=>[r.id,r])),num=i=>String(i+1).padStart(2,'0');
  let l=Math.min(...rooms.map(r=>r.x)),t=Math.min(...rooms.map(r=>r.y)),bw=Math.max(...rooms.map(r=>r.x+r.w))-l,bh=Math.max(...rooms.map(r=>r.y+r.h))-t;
- const w=zone?Math.min(105,Math.floor(1510/bw)):22,h=zone?Math.round(w*.82):19,X=x=>zone?800+(x-l-bw/2)*w:880+x*22,Y=y=>zone?152+(y-t)*h:653+y*19;
+ const w=zone?Math.min(105,Math.floor(1510/bw)):Math.min(22,Math.floor(1668/bw)),h=zone?Math.round(w*.82):19,X=x=>zone?800+(x-l-bw/2)*w:880+(x-l-bw/2)*w,Y=y=>zone?152+(y-t)*h:653+y*19;
  let cross=D.edges.filter(e=>zone&&R[e.a].zone==zone&&R[e.b].zone!=zone&&!e.blocked&&!e.oneWay);
  let y0=Y(t+bh)+76,ny=Math.ceil(rooms.length/2),listY=y0+ny*72+44;
- const W=zone?1600:1760,H=zone?listY+90+cross.length*37:1640,pal=[],px=new Uint8Array(W*H),col=c=>{let i=pal.indexOf(c);if(i===-1)i=pal.push(c)-1;return i};
+ const W=zone?1600:1760,H=zone?listY+90+cross.length*37:1730,pal=[],px=new Uint8Array(W*H),col=c=>{let i=pal.indexOf(c);if(i===-1)i=pal.push(c)-1;return i};
  function box(a,b,w,h,c){let v=col(c),x=Math.max(0,Math.round(a)),x2=Math.min(W,Math.round(a+w));if(x2<=x)return;for(let j=Math.max(0,Math.round(b));j<Math.min(H,Math.round(b+h));j++)px.fill(v,j*W+x,j*W+x2)}
  function draw(x,y,u,v,c,t=1){let n=Math.max(Math.abs(u-x),Math.abs(v-y),1);for(let i=0;i<=n;i++)box(x+(u-x)*i/n-(t>>1),y+(v-y)*i/n-(t>>1),t,t,c)}
  function circle(x,y,d,c){for(let j=-d;j<=d;j++){let a=Math.floor(Math.sqrt(d*d-j*j));box(x-a,y+j,2*a+1,1,c)}}
@@ -38,7 +38,7 @@ const styles={city:['#166258','#6cd9bf','ДУШАНБЕ',5,8.8],varzob:['#455e42
  if(y>=126&&y<1334)box(i,y,6,1,j%6?'#102631':'#19343f')
  }
  box(43,103,W-86,2,rule);if(!zone)box(43,1336,W-86,2,rule);
- label(50,24,'ТЕНЬ ПАМИРА    /    4.0',2,gold);label(48,51,zone?styles[zone][2]:'СЛЫШНО ДО ГОРОДА',5,paper);
+ label(50,24,'ТЕНЬ ПАМИРА    /    4.0',2,gold);label(48,51,zone?styles[zone][2]:'ВСЯ ЭКСПЕДИЦИЯ',5,paper);
  label(760,29,zone?'КОМНАТЫ  '+rooms.length+'    /    ВЫХОДЫ  '+cross.length:'ЭКСПЕДИЦИЯ     '+rooms.length+' КОМНАТ   /   10 РЕГИОНОВ',2,mute);
  label(760,62,zone?'ФИОЛЕТОВЫЙ   ТАЙНЫ':'01-'+D.finds.length+'   ТАЙНИКИ',2,vio);label(1030,62,'+ САМОВАР',2,'#87ebd8');label(1180,62,'X АРЕНА',2,'#ffa396');label(1310,62,zone==='city'?'O ТАЙНИК':'O АМУЛЕТ',2,vio);label(1460,62,'/ ДАР',2,gold)
  function tiles(r,doit){r.shape.forEach((s,j)=>[...s].forEach((v,i)=>{if(v=='1')doit(X(r.x+i),Y(r.y+j),(a,b)=>r.shape[j+b]?.[i+a]=='1')}))}
@@ -77,7 +77,15 @@ const styles={city:['#166258','#6cd9bf','ДУШАНБЕ',5,8.8],varzob:['#455e42
  }
  for(let f of D.finds){let j=f.i-1,x=50+Math.floor(j/6)*425,y=1360+j%6*40;
  label(x,y,num(j),2,vio);label(x+49,y,R[f.key].name,2,paper)}
- label(50,1609,'ЦЕНА СВЕТА   /   ИГРОВОЙ РАЗРЕЗ   /   УСЛОВНЫЕ ВЫСОТЫ',2,mute);label(1220,1609,'PAMIR   /   FIELD ATLAS     03',2,gold)
+ for(let [i,o] of D.worldLoops.entries()){
+  let e=D.edges.find(e=>e.id===o.edges[0]),r=R[e.a],a=X(r.x+e.at[0]),b=Y(r.y+e.at[1]),x=a+20*(i%2?1:-1),y=b+19;
+  while(seen.some(([u,v,w,h])=>x+15>u&&x-15<u+w&&y+13>v&&y-13<v+h))y+=26;
+  draw(a,b,x,y,dark,4);draw(a,b,x,y,gold,2);circle(a,b,4,gold);
+  circle(x,y,13,dark);circle(x,y,11,gold);label(x+1,y-7,i+1+'',2,dark,true);seen.push([x-14,y-14,28,28]);
+  label(50+425*i,1645,(i+1)+'   '+o.title,2,gold);
+ }
+ label(50,1615,'НОВЫЕ СВЯЗИ   /   ЗОЛОТЫЕ МЕТКИ',2,gold);
+ label(50,1692,'ЦЕНА СВЕТА   /   ИГРОВОЙ РАЗРЕЗ   /   УСЛОВНЫЕ ВЫСОТЫ',2,mute);label(1220,1692,'PAMIR   /   FIELD ATLAS     04',2,gold)
  return png(W,H,pal,px)
 }
 const base=new URL('../../docs/',import.meta.url)

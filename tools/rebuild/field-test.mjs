@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 const html=fs.readFileSync(new URL('../../docs/WORLD_4_EXPEDITION.html',import.meta.url),'utf8')
 function checkRuntime(html,w,hh,atob){
-const ids={},nil=()=>{},nu=()=>new Proxy({measureText:t=>({width:String(t).length*7}),addColorStop:nil,createRadialGradient:nu,createLinearGradient:nu},{get:(o,k)=>o[k]??nil}),context=nu(),node=()=>({style:{},value:'',classList:{toggle:nil,add:nil,remove:nil},getContext:()=>context,getBoundingClientRect:()=>({width:w,height:hh,left:0,top:0}),addEventListener:nil,blur:nil,click:nil,setPointerCapture:nil,focus:nil,querySelector:nil,toDataURL:()=>''}),doc={getElementById:id=>ids[id]??=node(),addEventListener:nil,createElement:node},win={devicePixelRatio:1};
+const ids={},nil=()=>{},nu=()=>new Proxy({measureText:t=>({width:String(t).length*7}),addColorStop:nil,createRadialGradient:nu,createLinearGradient:nu},{get:(o,k)=>o[k]??nil}),context=nu(),node=()=>({style:{},value:'',classList:{toggle:nil,add:nil,remove:nil},getContext:()=>context,getBoundingClientRect:()=>({width:w,height:hh,left:0,top:0}),addEventListener:nil,blur:nil,click:nil,setPointerCapture:nil,focus:nil,querySelector:nil,toDataURL:()=>''}),doc={body:node(),getElementById:id=>ids[id]??=node(),addEventListener:nil,createElement:node},win={devicePixelRatio:1};
 let src=html.split('<script>')[1].split('</script>')[0]+'\n'+`
 const verify=(v,msg)=>{if(!v)throw Error(msg)};
 const result={k:K,labels:worldLabels.length};
@@ -29,7 +29,7 @@ setMode(true);region('');setAll(false);result.start=available.size;
 for(let k of Object.keys(layers)){layer(k);layer(k)}
 $('q').value='крыш';search();verify($('hits').innerHTML.includes('Крыши'),'search');
 $('safe').onclick();verify(!scopeRooms.some(t=>t.secret)&&$('bar').hidden,'leak');$('safe').onclick();
-for(let t of ['variants','bridges','guide','overview','index','landmarks','city'])showTab(t);
+for(let t of ['variants','bridges','guide','overview','index','landmarks','city','network'])showTab(t);
 for(let e of D.edges)if(!e.blocked&&!e.archiveOnly)verify(Math.abs(R[e.a].x+e.at[0]-R[e.b].x-e.landing[0])<.001,'mode switch '+e.a);
 $('print').onclick();return {...result,taps}
 `;

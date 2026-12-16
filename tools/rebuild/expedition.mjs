@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import { survey } from './survey.mjs'
+import { worldLoops } from './expedition-world.mjs'
 import { cityLinks,cityPlan } from './expedition-city.mjs'
 import { ends,endLayout } from './expedition-ends.mjs'
 const home=new URL('../../docs/',import.meta.url)
@@ -75,6 +76,12 @@ const shortcut={from:'c_rating_scan',to:'c_address_storehouse',need:['c_rating_w
 makePair(T[shortcut.from],T[shortcut.to],shortcut.need,shortcut.note);
 B.cuts.push(shortcut);
 for(const [a,b,need=[]] of cityLinks)makePair(T['c_'+a],T['c_'+b],need,'Новый городской стык');
+B.worldLoops=worldLoops.map(o=>{
+ const n=E.length;
+ makePair(T[o.from],T[o.to],o.need,o.note);
+ B.cuts.push({...o});
+ return {...o,edges:E.slice(n).map(e=>e.id)};
+});
 const roofJournal=B.field.find(f=>f.room==='c_roof');
 roofJournal.trail=['c_roof','c_market','c_bazaar','c_shrine','c_bazaar','c_teahouse'];
 B.oldRoutes=[ [54,156,'Тропа за Пирсом','Искать сухую шерсть у левого края настила. Проём позволяет пройти к пастбищу.'],[63,64,'Слив Отмелей','После дара пловца нырнуть под самый дальний из камышей.'],[64,33,'Старый водовод','Изнутри водовода снять печать на стороне реки. На обратном пути течение быстрее.'],[125,36,'Сквозная трещина','С восточной стороны с крыльями снять печать в стене над Карнизом.'],[139,75,'Печать Колодца','Со стороны Башни сломать печать. Нужны все шесть побед.'],[109,162,'Ниже карты','Найти щель под корнями. Чтобы выйти из черновика, подняться в тот же проём.'] ].map(([i,j,title,note])=>({from:id(i),to:id(j),title,note}));
@@ -179,6 +186,13 @@ function validate(B){
   if(!skip.S.has(route.collect)||!skip.S.has(goal))throw Error('rim cache became mandatory '+route.id);
   if(pair(road,end).need.join()!==route.prepare||E.some(e=>e.need.includes(route.collect)||e.need.includes(route.stash)))throw Error('rim reward is a route key '+route.id);
   v.rim.push({id:route.id,entry:pair(start,road).id,outbound:pair(road,end).id,cache:pair(road,cache).id,return:[pair(end,road).id,pair(road,start).id]})
+ }
+ const withoutLoops=run('',false,true,new Set(B.worldLoops.flatMap(o=>o.edges)));
+ if(!withoutLoops.S.has(goal)||withoutLoops.seen.size!==R.length)throw Error('optional loop made mandatory');
+ for(const loop of B.worldLoops)for(const id of loop.edges){
+  const gate=E.find(e=>e.id===id);
+  if(!gate||by[gate.a].zone===by[gate.b].zone||!edge(gate,withoutLoops.S))throw Error('world loop '+id);
+  if(loop.need.some(k=>edge(gate,new Set(loop.need.filter(w=>w!==k)))))throw Error('premature loop '+id);
  }
  if(!plain.S.has(goal)||!full.S.has(goal)||full.seen.size!=R.length)throw Error('reach '+JSON.stringify([plain.S.has(goal),full.S.has(goal),R.filter(r=>!full.seen.has(r.id)).map(r=>r.id)]))
  v.stages=full.stages;v.returnAtFirstReach=full.ret;

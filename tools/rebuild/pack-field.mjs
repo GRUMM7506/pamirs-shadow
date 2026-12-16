@@ -1,5 +1,7 @@
 // Optional size optimization after expedition.mjs. No network or dependencies.
 import fs from 'node:fs'
+import { paper } from './expedition-paper.mjs'
+await import('./field-print.mjs')
 const home=new URL('../../docs/',import.meta.url)
 const json=fs.readFileSync(new URL('WORLD_4_EXPEDITION.json',home),'utf8')
 const html=fs.readFileSync(new URL('./expedition.html',import.meta.url),'utf8')
@@ -13,4 +15,4 @@ for(let i=0;i<s.length;){let key=s.slice(i,i+4),a=dict.get(key),n=0;
 function readPlan(b){let a=atob(b),s=[];for(let i=0;i<a.length;){let v=a.charCodeAt(i++);if(v<128)s.push(a[i-1]);else{let x=a.charCodeAt(i++)*256+a.charCodeAt(i++);if(v===255)s.push(String.fromCharCode(x));else for(let k=0;k<v-124;k++)s.push(s[s.length-x])}}return JSON.parse(s.join(''))}
 const data=pack(json)
 if(JSON.stringify(readPlan(data))!==json)throw Error('Non-canonical data or compression error')
-fs.writeFileSync(new URL('WORLD_4_EXPEDITION.html',home),html.replace('/*ATLAS*/',()=> '('+readPlan.toString()+")('"+data+"')"))
+fs.writeFileSync(new URL('WORLD_4_EXPEDITION.html',home),html.replace('<!--PAPER-->',()=>paper(JSON.parse(json),home)).replace('/*ATLAS*/',()=> '('+readPlan.toString()+")('"+data+"')"))

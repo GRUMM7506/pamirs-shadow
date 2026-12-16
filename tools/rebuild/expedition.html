@@ -41,14 +41,23 @@ main.open aside{display:block}main.open #surface{height:49%}#asideTop{position:s
 .compare-plans{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0 13px}.compare-plans figure{margin:0;padding:8px;background:#08171f;border:1px solid #375359;border-radius:7px}.compare-plans svg{width:100%;height:70px;display:block;margin-bottom:4px}.compare-plans figcaption{color:#afbfbd;font-size:11px}.route-card{border-left:2px solid #6eac92;padding-left:11px;margin:12px 0 16px}
 #landmarks{color:#b5edcd}#frontiers{color:#ffdb90}.route-card .payoff{color:#f9d28b;margin-top:5px}#brief-metrics{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
 #map:focus-visible{outline:2px solid #efca87;outline-offset:-4px}
+
+#paper{position:fixed;inset:0;z-index:20;overflow:auto;background:#091822;color:#e8ebe4;padding:clamp(12px,3vw,38px);overscroll-behavior:contain}
+#paper[hidden]{display:none}
+body:not(.atlas-live)>header,body:not(.atlas-live)>nav,body:not(.atlas-live)>#bar,body:not(.atlas-live)>main,body:not(.atlas-live)>#access{visibility:hidden}
+.paper-frame{max-width:1050px;margin:auto}.paper-frame h1{font:clamp(26px,6vw,46px) Georgia,serif;color:#fff0cf;margin:8px 0}.paper-eyebrow{font-size:12px;letter-spacing:.16em;color:#f5d38d}
+.paper-frame figure{margin:14px 0 20px}.paper-frame img{display:block;width:100%;height:auto;background:#091822;border:1px solid #375159;border-radius:12px}
+.paper-frame figcaption{font-size:13px;color:#aac3ca;padding-top:8px}.paper-frame li{padding:5px 0}.paper-sheets details{padding:10px 0}.paper-sheets summary{cursor:pointer;color:#f7dcaa;font-size:15px}.paper-sheets details img{margin-top:12px}
+#paper-button{display:none}.atlas-live #paper-button{display:inline-block}
 </style></head><body>
+<!--PAPER-->
 <header>
 <svg class="mark" viewBox="0 0 52 52" fill="none" stroke="#edca8a" stroke-width="1.5"><path d="M26 2 50 26 26 50 2 26Z M9 28 20 18 26 25 33 15 44 29 26 43Z M15 34 26 32 37 34 M26 13v7m-3-4h6"/><path d="m17 23 3-3 4 5-4-1-4 3m12-2 5-8 5 7-5-2-3 5" fill="#ebc886" stroke="none"/></svg>
 <div class="brand"><b>Тень Памира</b><small>Экспедиция 4.0 · Душанбе с нуля</small></div>
 <div class="toggle"><button id="base">Игра</button><button id="plan" class="active">Экспедиция</button></div>
 <button id="reach">◉ Доступность</button><button id="safe">◌ Без спойлеров</button></header>
 <nav><div class="search"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="#bbced2" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input type="search" id="q" placeholder="Комната или ID" autocomplete="off" aria-label="Найти комнату"><div id="hits" hidden></div></div>
-<select id="zone" aria-label="Регион"></select><div class="layers" id="layers"></div></nav><div id="bar"><button id="free">Разведка<span> · Explore</span></button><button id="frontiers">⚐ Дальние рубежи</button><button id="journal">Дневник · EN</button><button id="traces">◇ Тайники<span id="find-count"></span></button><button id="old">Проходы<span> · 6</span></button><button id="paths">Тропы</button><button id="landmarks">Ориентиры</button><button id="print">PNG</button></div>
+<select id="zone" aria-label="Регион"></select><div class="layers" id="layers"></div></nav><div id="bar"><button id="free">Разведка<span> · Explore</span></button><button id="frontiers">⚐ Дальние рубежи</button><button id="journal">Дневник · EN</button><button id="traces">◇ Тайники<span id="find-count"></span></button><button id="old">Проходы<span> · 6</span></button><button id="paths">Тропы</button><button id="landmarks">Ориентиры</button><button id="paper-button">Вся карта · листы</button><button id="print">PNG</button></div>
 <div id="access" hidden><div id="choices"></div><small id="scope"></small></div>
 <main id="main"><section id="surface"><canvas id="map" tabindex="0" aria-label="Карта. Выберите комнату или воспользуйтесь поиском"></canvas>
 <div id="crumbs"></div><div id="readout"></div><div id="tip" hidden></div>
@@ -328,6 +337,21 @@ function cityBook(){
  return h+cityTrails.map(([title],i)=>btn(title,'showCityTrail('+i+')','full '+active(cityTrail===i))).join('')+btn('⚐ Восточные крыши → чайхана',"openBook('frontiers',"+f+")",'full ink')
  +sections.map(([name,ids])=>'<h3>'+name+'</h3>'+ids.map(id=>'<div class="route-card">'+link(id)+'<small>'+esc(R[id].cityBrief)+'</small></div>').join('')).join('');
 }
+function network(){
+ let h=head('Все регионы · общий план','Вся экспедиция')
+ +'<p>Выбери этап основного путешествия или новую обратную дорогу. Золотые отметки показывают четыре новых стыка, не заменяющих сюжетные ворота.</p>';
+ h+=btn('Открыть статические листы','showPaper(true)','full ink');
+ D.journeys.forEach((j,i)=>{h+=btn('0'+(i+1)+' · '+esc(j.title),'journey('+i+')','full')});
+ return h+'<h3>Четыре обратные дороги</h3>'+D.worldLoops.map(o=>'<div class="route-card"><b>'+esc(o.title)+'</b><br>'+link(o.from)+' ↔ '+link(o.to)+'<p>'+esc(o.why)+'</p><small>'+esc(o.note)+'</small><br><code>'+esc(o.need.join(' + '))+'</code></div>').join('');
+}
+function markNetwork(){
+ if(tab!=='network'||zone||safe||!project)return;
+ D.worldLoops.forEach((o,i)=>{
+  trailDraw([o.from,o.to],gold,[o.edges[0]]);
+  const e=E[o.edges[0]],r=R[e.a],x=sx(r.x+e.at[0]),y=sy(r.y+e.at[1]);
+  circle(x,y,9,'#091721',gold,1.2);label(i+1+'',x,y+.5,11,gold,'bold');
+ });
+}
 function landmarks(){
  let groups={};for(let r of D.rooms.filter(land))(groups[r.zone]??=[]).push(r);
  let h=head('Экспедиция · новая геометрия','Тропы по высоте')+'<div id="brief-metrics"><span class="revision-chip">'+D.meta.landmarks+' ориентира</span><span class="revision-chip">'+D.meta.revisedTrails.length+' обходов</span><span class="revision-chip">Геометрия проектная</span></div><p>Высота, возвраты и проходы меняют маршрут. Выберите ориентир, чтобы сравнить его контур с игрой и увидеть обе стороны двери.</p>';
@@ -344,6 +368,7 @@ function intro(){
  if(f!==-1)h+=btn('⚐ Дальний рубеж: '+esc(D.ends[f].title),"openBook('frontiers',"+f+")",'full ink');
  }
  if(!safe&&!zone&&project){
+ h+=btn('Вся экспедиция · 10 регионов',"showTab('network')",'primary full');
  h+='<p>Над Крышами горит одно окно. На обратном пути ты поймёшь, для кого оставляли свет.</p>'+btn('Разрезы и новые ориентиры',"showTab('landmarks')",'full')+btn('◎ Дневник · RU / EN',"openBook('journal')",'full ink')+btn('⚐ Дальние рубежи · 10 маршрутов',"openBook('frontiers')",'full ink')+btn('◇ Тайные места',"openBook('traces')",'full ink')+btn('▷ Пройти путь с Крыш','walk(0)','primary full')+'<h3>Пять походов</h3>';
  D.journeys.forEach((j,i)=>h+=btn('<span class="num">0'+(i+1)+'</span><span>'+j.title+'<small>'+j.minutes+' мин · цель</small></span><span class="arrow">›</span>','journey('+i+')','item'));
  }else if(!safe&&!project){
@@ -422,6 +447,7 @@ function panel(){
  else if(tab=='journey'&&project&&!safe)h=journeyCard(chapter);
  else if(tab=='landmarks'&&project&&!safe)h=landmarks();
  else if(tab=='city'&&project&&!safe)h=cityBook();
+ else if(tab==='network'&&project&&!safe)h=network();
  else if(tab=='index'){
   let a=scopeRooms.filter(r=>(!zone||zone==r.zone)&&matches(r));
   h=head(a.length+' комнат',zone?names[zone]:'Указатель')+(zone==='city'&&project&&!safe?btn('⌖ Душанбе с нуля: до и после',"showTab('city')",'primary full'):'')+(layersOn.size?btn('Снять фильтры','layersOn.clear();refresh()','full'):'')+a.sort((a,b)=>a.zone.localeCompare(b.zone)||a.y-b.y||a.x-b.x).map(listing).join('');
@@ -456,7 +482,7 @@ function circle(x,y,r,fill,line,w=1){
 function label(t,x,y,size,c,kind='sans',align='center',halo=0){
  g.textAlign=align;g.textBaseline='middle';g.font=(kind=='serif'?'bold ':kind=='bold'?'600 ':'')+size+'px '+(kind=='serif'?'Georgia, "Times New Roman",serif':kind=='mono'?'monospace':'Arial,sans-serif');if(halo){g.lineJoin='round';g.lineWidth=halo;g.strokeStyle='#06131c';g.strokeText(t,x,y)}g.fillStyle=c;g.fillText(t,x,y)
 }
-function round(x,y,w,h,r,c,b){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=c;g.fill();if(b){g.lineWidth=1;g.strokeStyle=b;g.stroke()}}
+function round(x,y,w,h,r,c,b){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);g.fillStyle=c;g.fill();if(b){g.lineWidth=1;g.strokeStyle=b;g.stroke()}}
 let cache;
 function relief(){
  if(cache&&cache.w==W&&cache.h==H){g.drawImage(cache.c,0,0,W,H);return}
@@ -648,7 +674,7 @@ function draw(){
  for(let j=-24;j<35;j++){let y=sy(j);if(y>50&&y<H-50&&j%4==0&&W>600&&!poster)label((j>0?'−':j<0?'+':'')+Math.abs(j),12,y,10,'#70888e','mono','left')}
  g.lineJoin='round';for(let r of scopeRooms)if(!poster||!zone||r.zone==zone)room(r);
  for(let e of D.edges)if(valid(e))seam(e);
- route();for(let r of scopeRooms)decorations(r);worldType();mapMarks();drawCityTrail();
+ route();for(let r of scopeRooms)decorations(r);worldType();mapMarks();drawCityTrail();markNetwork();
  if(mode=='room'&&selected&&!safe&&step<0){
  let r=R[selected],used=[];
  for(let e of edges(r)){
@@ -696,5 +722,16 @@ C.addEventListener('keydown',e=>{
  const shifts={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]};
  if(shifts[e.key]){e.preventDefault();X+=shifts[e.key][0];Y+=shifts[e.key][1];draw()}
 });
-new ResizeObserver(resize).observe(C);refresh();resize()
+function showPaper(show){
+ $('paper').hidden=!show;
+ document.body.classList.toggle('atlas-live',!show);
+ C.tabIndex=show?-1:0;
+}
+$('paper-button').onclick=()=>showPaper(true);
+$('paper-close').onclick=()=>{resize();if(C.width>0&&C.height>0)showPaper(false)};
+C.addEventListener('contextlost',()=>showPaper(true));
+if(typeof ResizeObserver==='function')new ResizeObserver(resize).observe(C);
+else window.addEventListener('resize',resize);
+refresh();resize();
+if(C.width>0&&C.height>0&&W>0&&H>0){$('paper-close').hidden=false;showPaper(false)}
 </script></body></html>
