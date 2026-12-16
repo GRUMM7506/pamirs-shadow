@@ -1,4 +1,4 @@
-/** Run with node tools/world4/soak.mjs [preview URL] [rounds]. Dedicated Chrome, no persistent profile. */
+/** Run with node tools/world4/soak.mjs [preview URL] [rounds] [--present]. Dedicated Chrome, no persistent profile. */
 import { chromium } from '@playwright/test';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -22,6 +22,9 @@ const rooms = [
   'c_dispatch_window',
   'c_last_call',
 ];
+// Repeated synchronous readbacks can push Chrome onto software rasterization.
+// Presentation mode measures CPU submission and yields for compositing after each room.
+const present = process.argv.includes('--present');
 const rounds = Number(process.argv[3] ?? 30);
 if (!Number.isInteger(rounds) || rounds < 2 || rounds > 500) throw Error('Expected 2–500 rounds');
 const url = new URL('/?world=expedition&room=c_roof&hd=2', process.argv[2] ?? 'http://localhost:4173');
@@ -58,26 +61,36 @@ try {
   await page.evaluate(() => window.__loop.stop());
   await mkdir('.cache', { recursive: true });
   for (let i = 0; i < rounds; i++) {
-    const samples = await page.evaluate((ids) => {
-      const g = window.__game,
-        ctx = document.querySelector('#game').getContext('2d');
-      return ids.map((id) => {
-        const start = performance.now();
-        window.__dev.tp(id);
-        g.update();
-        g.render(1);
-        ctx.getImageData(0, 0, 1, 1);
-        const ready = performance.now();
-        for (let frame = 0; frame < 30; frame++) {
+    const samples = await page.evaluate(
+      async ({ ids, present }) => {
+        const g = window.__game,
+          ctx = document.querySelector('#game').getContext('2d');
+        const results = [];
+        for (const id of ids) {
+          const start = performance.now();
+          window.__dev.tp(id);
           g.update();
           g.render(1);
+          if (!present) ctx.getImageData(0, 0, 1, 1);
+          const ready = performance.now();
+          for (let frame = 0; frame < 30; frame++) {
+            g.update();
+            g.render(1);
+          }
+          if (!present) ctx.getImageData(0, 0, 1, 1);
+          const end = performance.now();
+          if (g.scene.def.id !== id) throw Error('Unexpected room after ' + id);
+          results.push({
+            id,
+            enterMs: +(ready - start).toFixed(2),
+            frameMs: +((end - ready) / 30).toFixed(2),
+          });
+          if (present) await new Promise((resolve) => window.requestAnimationFrame(resolve));
         }
-        ctx.getImageData(0, 0, 1, 1);
-        const end = performance.now();
-        if (g.scene.def.id !== id) throw Error('Unexpected room after ' + id);
-        return { id, enterMs: +(ready - start).toFixed(2), frameMs: +((end - ready) / 30).toFixed(2) };
-      });
-    }, rooms);
+        return results;
+      },
+      { ids: rooms, present },
+    );
     const sampleMemory = i === 0 || (i + 1) % 5 === 0 || i === rounds - 1;
     if (sampleMemory) await cdp.send('HeapProfiler.collectGarbage');
     const heap = await cdp.send('Runtime.getHeapUsage');
@@ -87,10 +100,15 @@ try {
           return null;
         })
       : null;
-    const layers = await page.evaluate(() => window.__dev.renderStats().caches.caches.find(c => c.name === 'room-layers'));
+    const layers = await page.evaluate(() =>
+      window.__dev.renderStats().caches.caches.find((c) => c.name === 'room-layers'),
+    );
     const row = { layers, round: i + 1, afterGC: sampleMemory, jsMiB: mb(heap.usedSize), gpu, samples };
     report.push(row);
-    await writeFile('.cache/expedition-soak.json', JSON.stringify({ report, errors }, null, 2));
+    await writeFile(
+      present ? '.cache/expedition-present.json' : '.cache/expedition-soak.json',
+      JSON.stringify({ present, report, errors }, null, 2),
+    );
     if (sampleMemory) console.log(row.round, row.jsMiB, gpu, errors.length);
     if (errors.length) throw Error(errors.join('\n'));
   }
