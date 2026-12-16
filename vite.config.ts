@@ -23,6 +23,7 @@ function serviceWorker(): Plugin {
       for (const f of publicFiles()) files.add('./' + f);
       files.delete('./sw.js');
       files.delete('./index.html');
+      files.delete('./repair.html'); // Страница восстановления всегда берётся из сети.
       const h = createHash('sha1');
       for (const [name, chunk] of Object.entries(bundle)) {
         h.update(name);
@@ -33,6 +34,8 @@ function serviceWorker(): Plugin {
         h.update(name);
         h.update(readFileSync(`public/${name}`));
       }
+      h.update(readFileSync('index.html')); // HTML может измениться без смены имени JS.
+      h.update(serviceWorker.toString());
       const version = h.digest('hex').slice(0, 10);
       const list = JSON.stringify([...files]);
       const entry = Object.values(bundle).find((f) => f.type === 'chunk' && f.isEntry)?.fileName;
@@ -45,21 +48,47 @@ const ENTRY = ${JSON.stringify('./' + entry)};
 // Новая версия скачивается и ждёт: включает её кнопка «Обновить игру» (сообщение 'skip').
 // Исключение — смена самой первой сборки, где кнопки ещё не было (нет метки MARK): там включаемся сразу.
 const MARK = 'pamir-updates-v1';
-async function install() {
+const scoped = (path) => new URL(path, self.registration.scope).href;
+const known = new Set(FILES.map(scoped));
+const SHELL = scoped('./index.html');
+const ROOT = scoped('./');
+const REPAIR = scoped('./repair.html');
+const type = (r) => (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+const assetTypes = { js: /(?:java|ecma)script$/, css: new RegExp('^text/css$'), png: new RegExp('^image/png$') };
+function isAsset(response, url) {
+  const check = assetTypes[new URL(url).pathname.split('.').pop()];
+  return response.ok && (!check || check.test(type(response)));
+}
+async function isShell(response) {
+  return response.ok && type(response) === 'text/html' && (await response.clone().text()).includes('src="' + ENTRY + '"');
+}
+async function fillCache() {
   // На Pages свежий worker может прийти раньше окончания кэша старой HTML-страницы.
   // Скачиваем оболочку именно для этой сборки, иначе установка должна остаться повторяемой.
-  const shell = await fetch('./index.html?build=' + CACHE, { cache: 'reload' });
-  if (!shell.ok || !(await shell.clone().text()).includes('src="' + ENTRY + '"')) {
+  const shell = await fetch(SHELL + '?build=' + CACHE, { cache: 'no-store' });
+  if (!(await isShell(shell))) {
     throw new Error('Game shell does not match the worker');
   }
   const cache = await caches.open(CACHE);
-  await cache.addAll(FILES.map((url) => new Request(url, { cache: 'reload' })));
-  await Promise.all([cache.put('./', shell.clone()), cache.put('./index.html', shell)]);
+  // CDN иногда отвечает HTML с кодом 200 на отсутствующий JS. Это не готовая сборка.
+  await Promise.all([...known].map(async (url) => {
+    const response = await fetch(url, { cache: 'reload' });
+    if (!isAsset(response, url)) throw new Error('Unavailable game asset');
+    await cache.put(url, response);
+  }));
+  await cache.put(SHELL, shell);
+}
+async function install() {
+  await fillCache();
   if (!(await caches.has(MARK))) await self.skipWaiting();
 }
 self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('message', (e) => {
   if (e.data === 'skip') e.waitUntil(self.skipWaiting());
+  if (e.data === 'repair' && e.ports[0] && e.source && e.source.url === REPAIR) {
+    const reply = e.ports[0];
+    e.waitUntil(fillCache().then(() => reply.postMessage(true), () => reply.postMessage(false)));
+  }
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
@@ -72,20 +101,37 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  // Cache Storage общий для всего origin, а не только для области этого worker.
-  if (!url.href.startsWith(self.registration.scope)) return;
+  url.search = '';
+  const path = url.href;
+  if (path === REPAIR) {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }));
+    return;
+  }
+  if (e.request.mode === 'navigate' && (path === ROOT || path === SHELL)) {
+    // Пока пользователь не применил обновление, оболочка и ассеты принадлежат одному worker.
+    e.respondWith(caches.open(CACHE).then(async (cache) => {
+      const hit = await cache.match(SHELL);
+      if (hit && await isShell(hit)) return hit;
+      const shell = await fetch(SHELL + '?build=' + CACHE, { cache: 'no-store' });
+      if (await isShell(shell)) {
+        await cache.put(SHELL, shell.clone()).catch(() => {});
+        return shell;
+      }
+      return Response.redirect(REPAIR, 302);
+    }).catch(() => Response.redirect(REPAIR, 302)));
+    return;
+  }
+  if (!known.has(path)) return;
   e.respondWith(caches.open(CACHE).then(async (cache) => {
-    const hit = await cache.match(e.request, { ignoreSearch: true });
-    if (hit) return hit;
-    try {
-      const response = await fetch(e.request);
-      if (response.ok) await cache.put(e.request, response.clone()).catch(() => {});
+    const hit = await cache.match(path);
+    if (hit && isAsset(hit, path)) return hit;
+    const response = await fetch(path, { cache: 'reload' });
+    if (isAsset(response, path)) {
+      await cache.put(path, response.clone()).catch(() => {});
       return response;
-    } catch {
-      if (e.request.mode === 'navigate') return (await cache.match('./index.html')) || Response.error();
-      return Response.error();
     }
-  }));
+    return Response.error();
+  }).catch(() => Response.error()));
 });
 `;
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: code });

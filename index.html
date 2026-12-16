@@ -16,12 +16,33 @@
     <style>
       html, body { margin: 0; height: 100%; background: #07040d; overflow: hidden; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
       #safe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+      #game-start { position: fixed; z-index: 1; inset: 0; display: grid; place-content: center; padding: 20px; text-align: center; color: #f0e1ff; font: 16px/1.5 system-ui, sans-serif; pointer-events: none; }
+      #game-start[hidden] { display: none; }
+      #game-start a { color: #ffda8b; pointer-events: auto; padding: 12px; }
       #game { position: fixed; transform-origin: 50% 50%; image-rendering: pixelated; image-rendering: crisp-edges; outline: none; }
     </style>
   </head>
   <body>
     <div id="safe"></div>
     <canvas id="game" width="480" height="270" tabindex="0"></canvas>
-    <script type="module" src="/src/main.ts"></script>
+    <div id="game-start" role="status" hidden>
+      <p>Игра не загрузилась. Сохранения не затронуты.</p>
+      <a href="./repair.html">Восстановить загрузку</a>
+    </div>
+    <script>
+      // Работает даже если основной модуль не удалось скачать/выполнить.
+      (function () {
+        var status = document.getElementById('game-start');
+        var timer = setTimeout(function () { status.hidden = false; }, 15000);
+        addEventListener('pamir-ready', function () {
+          clearTimeout(timer);
+          status.hidden = true;
+        }, { once: true });
+        addEventListener('error', function (event) {
+          if (event.target && event.target.tagName === 'SCRIPT' && event.target.type === 'module') status.hidden = false;
+        }, true);
+      })();
+    </script>
+    <script id="game-entry" type="module" src="/src/main.ts"></script>
   </body>
 </html>

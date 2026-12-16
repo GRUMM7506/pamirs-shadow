@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Восстановление «Тени Памира»</title>
+<style>
+body{margin:20px;background:#10091c;color:#f0e1ff;font:16px/1.5 system-ui,sans-serif} main{max-width:31rem;margin:8vh auto}button,a{font:inherit;color:#10091c;background:#ffda8b;padding:10px 14px;border-radius:8px;border:0;display:inline-block;margin:5px 0}button:disabled{opacity:.5} a{color:#ffda8b;background:transparent}
+</style>
+<main>
+<h1>Восстановление загрузки</h1>
+<p>Проверим, можно ли загрузить свежую сборку игры. Сохранения и настройки останутся на месте. Останови игру в других вкладках перед проверкой.</p>
+<p id="status" role="status">Для восстановления нужен интернет.</p>
+<button id="check">Проверить и открыть игру</button>
+<p><a href="./">Вернуться без проверки</a></p>
+<noscript>Для проверки включи JavaScript.</noscript>
+</main>
+<script>
+(function () {
+  'use strict';
+  var button = document.getElementById('check');
+  var status = document.getElementById('status');
+  if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+  var sw = navigator.serviceWorker;
+  var root = new URL('./', location.href);
+  var worker = new URL('./sw.js', root).href;
+  button.addEventListener('click', function () {
+    if (!sw) {
+      status.textContent = 'Этот браузер не поддерживает установку игры.';
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Проверяю сборку…';
+    var timer;
+    var done = false;
+    function stop(text) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      button.disabled = false;
+      status.textContent = text;
+    }
+    function open() {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      location.replace(root.href);
+    }
+    timer = setTimeout(function () {
+      stop('Не удалось проверить за минуту. Проверь интернет и повтори.');
+    }, 60000);
+    sw.register(worker, { scope: root.href, updateViaCache: 'none' }).then(function (reg) {
+      var previous = reg.active;
+      var asked;
+      return reg.update().then(function () {
+        function inspect() {
+          if (done) return;
+          var waiting = reg.waiting;
+          if (waiting && waiting.state === 'installed') {
+            status.textContent = 'Переключаю сборку…';
+            if (asked !== waiting) {
+              asked = waiting;
+              waiting.postMessage('skip');
+            }
+          } else if (reg.active && reg.active.state === 'activated' && !reg.installing && !waiting && sw.controller === reg.active) {
+            if (reg.active !== previous) {
+              open();
+              return;
+            }
+            if (asked === reg.active) return;
+            asked = reg.active;
+            var channel = new MessageChannel();
+            var noAnswer = setTimeout(function () {
+              channel.port1.close();
+              stop('Текущая сборка не ответила на проверку. Попробуй чуть позже.');
+            }, 45000);
+            channel.port1.onmessage = function (event) {
+              clearTimeout(noAnswer);
+              channel.port1.close();
+              if (event.data === true) open();
+              else stop('Сервер ещё не отдал все файлы сборки. Попробуй чуть позже.');
+            };
+            reg.active.postMessage('repair', [channel.port2]);
+          } else if (!reg.active && !reg.installing && !waiting) {
+            stop('Новая сборка пока недоступна. Проверь интернет и повтори.');
+          }
+        }
+        // Не полагаемся на порядок событий updatefound/statechange/controllerchange.
+        function wait() {
+          if (done) return;
+          inspect();
+          if (!done) setTimeout(wait, 200);
+        }
+        wait();
+      });
+    }).catch(function () { stop('Не удалось получить сборку. Проверь интернет и повтори.'); });
+  });
+}());
+</script>
+</html>
