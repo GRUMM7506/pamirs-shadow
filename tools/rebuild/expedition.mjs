@@ -4,6 +4,13 @@ const home=new URL('../../docs/',import.meta.url)
 const read=path=>fs.readFileSync(new URL(path,import.meta.url),'utf8')
 const b=JSON.parse(read('../../docs/WORLD_4_REBUILD.json'))
 const {secrets,cuts,field}=JSON.parse(read('fieldbook.json'))
+const revision=JSON.parse(read('expedition-v2.json'))
+const places=JSON.parse(read('expedition-places.json'))
+const index=Object.fromEntries(b.rooms.map((r,i)=>[r.id,i]))
+for(const [a,c,n,title,note] of revision.cuts){
+ // The third Tugai exit is appended after new secret IDs have been assigned.
+ if(a!== 't_camp')cuts.push([index[a],index[c],n,title,note])
+}
 function shapeWorld(B,layoutText,secrets,cuts,field){
 const {errors,layout,ports,G,A,T}=survey(B,layoutText), R=B.rooms, E=B.edges, id=i=>R[i].id;
 if(errors.length)throw Error(JSON.stringify(errors));
@@ -16,6 +23,11 @@ const makePair=(i,j,need,note,hidden=false)=>{
  }}
 B.meta.expedition={basis:'37e24b5677662fb30384f813a6168678b1d8de75',description:'Экспедиция • Слышно до города. Карта в условных модулях. Исходные тайлы 30×17 хранятся как архив. Проектные модули не определяют дальность прыжка. Без изменения игры.'};
 B.field=field;
+B.meta.revision=revision.revision;
+B.meta.landmarks=Object.keys(revision.landmarks).length;
+B.meta.revisedTrails=revision.cuts.map(x=>x[3]);
+B.placeEn=places;
+B.actionEn=JSON.parse(read('expedition-actions-en.json'));
 B.cuts=cuts.map(([a,b,n,title,note])=>{makePair(a,b,n.split(' '),note);return {from:id(a),to:id(b),need:n.split(' '),title,note}});
 for(let e of E)if([id(117),id(118)].includes(e.a)&&[id(117),id(118)].includes(e.b)){e.additionalProject=['ab:double'];e.note='Отдельный порог на тракте. Ранний ночлег в кишлаке не даёт выйти на лёд.'}
 B.finds=secrets.map(([a,b,key,name,n,clue,puzzle,reward],i)=>{
@@ -28,6 +40,10 @@ B.finds=secrets.map(([a,b,key,name,n,clue,puzzle,reward],i)=>{
  B.actions.push({key:seal,room:key,need,project:true,text:puzzle});
  return {i:i+1,key,clue,puzzle,reward,need,from:id(a),to:id(b),seal}
 });
+const third=revision.cuts.find(x=>x[0]==='t_camp');
+const [ca,cb,cn,ct,cm]=third;
+makePair(T[ca],T[cb],cn.split(' '),cm,true);
+B.cuts.push({from:ca,to:cb,need:cn.split(' '),title:ct,note:cm,hidden:true});
 B.oldRoutes=[ [54,156,'Тропа за Пирсом','Искать сухую шерсть у левого края настила. Проём позволяет пройти к пастбищу.'],[63,64,'Слив Отмелей','После дара пловца нырнуть под самый дальний из камышей.'],[64,33,'Старый водовод','Изнутри водовода снять печать на стороне реки. На обратном пути течение быстрее.'],[125,36,'Сквозная трещина','С восточной стороны с крыльями снять печать в стене над Карнизом.'],[139,75,'Печать Колодца','Со стороны Башни сломать печать. Нужны все шесть побед.'],[109,162,'Ниже карты','Найти щель под корнями. Чтобы выйти из черновика, подняться в тот же проём.'] ].map(([i,j,title,note])=>({from:id(i),to:id(j),title,note}));
 let counts={moved:0,reshaped:0,bent:0,modules:Object.keys(A).length},archives={};
 for(let [i,r] of R.entries()){
@@ -42,7 +58,9 @@ for(let [i,r] of R.entries()){
  }
  Object.assign(r,{x,y,w,h,shape,floor:-y,geometry:'Геометрия не проверена'});
  if(r.doors){r.archiveDoors=r.doors;delete r.doors}
+ if(r.id==='l_pier')r.task='Выслушать Ситору, спуститься под настил в грот и найти затопленный косяк.';
  r.spatial=r.boss?'Арена • удерживать бой в широком ярусе. Входную полку и выход отделить от зоны атак.':h>=w*2?'Вертикаль • сначала показать уступ с нижней опоры. Камера поднимается до старта прыжка, внизу оставить возврат.':w>=h*2?'Траверс • следующую точку опоры видно с предыдущей. Проводить камеру к дальнему краю до рывка.':shape.some(s=>s.includes('0'))?'Излом • вести взгляд за угол через просвет. При смене яруса держать видимыми последнюю опору и следующую кромку.':'Карман • дать сменить направление на неподвижной опоре. У выходов провести разные метки грунта.';
+ if(revision.landmarks[r.id]){r.spatial=revision.landmarks[r.id].note;r.landmark=true;}
 }
 let opposed={r:'l',l:'r',u:'d',d:'u'},record={};
 for(let e of E){

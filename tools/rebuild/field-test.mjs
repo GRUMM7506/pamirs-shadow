@@ -8,7 +8,7 @@ const verify=(v,msg)=>{if(!v)throw Error(msg)};
 const result={k:K,labels:worldLabels.length};
 verify(scopeRooms.length===262,'init');setAll(true);verify(available.size===262,'reach '+available.size);
 for(let k of ['journal','traces','old','paths']){
- let count={journal:12,traces:12,old:6,paths:14}[k];
+ let count={journal:12,traces:12,old:6,paths:D.cuts.length}[k];
  for(let i=0;i<count;i++){openBook(k,i);focusArea(tri(fields[book][pg]));if(k==='journal'){stampIt();switchEn();switchEn()}
  verify(pins.length>0&&$('body').innerHTML.length>100,'book fail');}
 }
@@ -29,7 +29,7 @@ setMode(true);region('');setAll(false);result.start=available.size;
 for(let k of Object.keys(layers)){layer(k);layer(k)}
 $('q').value='крыш';search();verify($('hits').innerHTML.includes('Крыши'),'search');
 $('safe').onclick();verify(!scopeRooms.some(t=>t.secret)&&$('bar').hidden,'leak');$('safe').onclick();
-for(let t of ['variants','bridges','guide','overview','index'])showTab(t);
+for(let t of ['variants','bridges','guide','overview','index','landmarks'])showTab(t);
 for(let e of D.edges)if(!e.blocked)verify(Math.abs(R[e.a].x+e.at[0]-R[e.b].x-e.landing[0])<.001,'mode switch '+e.a);
 $('print').onclick();return {...result,taps}
 `;

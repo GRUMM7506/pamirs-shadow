@@ -36,16 +36,21 @@ main.open aside{display:block}main.open #surface{height:49%}#asideTop{position:s
 }
 @media(max-width:520px){.brand{width:calc(100% - 195px);margin-right:0}header{display:grid;grid-template-columns:33px auto auto;gap:4px 6px}.brand{width:auto}.toggle{justify-self:end}#safe{grid-column:3}#reach{grid-column:1/3}.toggle button{padding-inline:6px}#safe,#reach{font-size:12px}#hits{max-width:89vw}.brand b{font-size:19px}}
 @media(max-height:510px) and (max-width:880px){header{padding:4px 8px}.mark,.brand small,.layers{display:none}nav{flex-wrap:nowrap;padding:3px 8px}main.open aside{left:auto;top:0;max-height:100%;width:43%}main.open #surface{height:100%;margin-right:43%}}
-#bar{flex-shrink:0;display:flex;align-items:center;gap:6px;background:#102329;border-bottom:1px solid #405262;overflow:auto;padding:7px 16px;scrollbar-width:none}#bar button{white-space:nowrap;min-height:30px;font-size:13px;color:#b6ece1}#bar #traces,#bar #old,.ink{color:#f0b5ff}#bar #free{background:#ffe0a1;color:#122029}#bar #journal{color:#ffda90}#bar #print{margin-left:auto}#bar button.active{border-color:#e9b36f}.phrase{border-left:2px solid #edc384;color:#f2cf96;padding-left:12px;margin:14px 0;font:italic 18px Georgia,serif}.locked{border-left:2px solid #db8d78;padding-left:10px;color:#f5b097}.locked small,.ink small{display:block}.flips{justify-content:space-between;gap:4px;margin:8px 0}.flips button{font-size:13px;padding:5px 9px}@media(max-width:880px){#bar{padding:4px 5px;gap:3px}#bar button{font-size:11px;padding:3px 5px}#bar span{display:none}.brand b{font-size:17px}.brand small{letter-spacing:.3px}.toggle button{font-size:11px}}</style></head><body>
+#bar{flex-shrink:0;display:flex;align-items:center;gap:6px;background:#102329;border-bottom:1px solid #405262;overflow:auto;padding:7px 16px;scrollbar-width:none}#bar button{white-space:nowrap;min-height:30px;font-size:13px;color:#b6ece1}#bar #traces,#bar #old,.ink{color:#f0b5ff}#bar #free{background:#ffe0a1;color:#122029}#bar #journal{color:#ffda90}#bar #print{margin-left:auto}#bar button.active{border-color:#e9b36f}.phrase{border-left:2px solid #edc384;color:#f2cf96;padding-left:12px;margin:14px 0;font:italic 18px Georgia,serif}.locked{border-left:2px solid #db8d78;padding-left:10px;color:#f5b097}.locked small,.ink small{display:block}.flips{justify-content:space-between;gap:4px;margin:8px 0}.flips button{font-size:13px;padding:5px 9px}@media(max-width:880px){#bar{padding:4px 5px;gap:3px}#bar button{font-size:11px;padding:3px 5px}#bar span{display:none}.brand b{font-size:17px}.brand small{letter-spacing:.3px}.toggle button{font-size:11px}}
+.revision-chip{display:inline-block;padding:3px 7px;margin:0 4px 4px 0;background:#234841;border:1px solid #467266;border-radius:5px;color:#b7f2cd;font-size:11px}
+.compare-plans{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0 13px}.compare-plans figure{margin:0;padding:8px;background:#08171f;border:1px solid #375359;border-radius:7px}.compare-plans svg{width:100%;height:70px;display:block;margin-bottom:4px}.compare-plans figcaption{color:#afbfbd;font-size:11px}.route-card{border-left:2px solid #6eac92;padding-left:11px;margin:12px 0 16px}
+#landmarks{color:#b5edcd}#brief-metrics{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
+#map:focus-visible{outline:2px solid #efca87;outline-offset:-4px}
+</style></head><body>
 <header>
 <svg class="mark" viewBox="0 0 52 52" fill="none" stroke="#edca8a" stroke-width="1.5"><path d="M26 2 50 26 26 50 2 26Z M9 28 20 18 26 25 33 15 44 29 26 43Z M15 34 26 32 37 34 M26 13v7m-3-4h6"/><path d="m17 23 3-3 4 5-4-1-4 3m12-2 5-8 5 7-5-2-3 5" fill="#ebc886" stroke="none"/></svg>
-<div class="brand"><b>Тень Памира</b><small>Экспедиция · 4.0</small></div>
+<div class="brand"><b>Тень Памира</b><small>Экспедиция 4.0 · Тропы по высоте</small></div>
 <div class="toggle"><button id="base">Игра</button><button id="plan" class="active">Экспедиция</button></div>
 <button id="reach">◉ Доступность</button><button id="safe">◌ Без спойлеров</button></header>
 <nav><div class="search"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="#bbced2" stroke-width="1.8"><circle cx="8" cy="8" r="6"/><path d="m13 13 5 5"/></svg><input type="search" id="q" placeholder="Комната или ID" autocomplete="off" aria-label="Найти комнату"><div id="hits" hidden></div></div>
-<select id="zone" aria-label="Регион"></select><div class="layers" id="layers"></div></nav><div id="bar"><button id="free">Разведка<span> · Explore</span></button><button id="journal">Дневник · EN</button><button id="traces">◇ Тайники<span> · 12</span></button><button id="old">Проходы<span> · 6</span></button><button id="paths">Тропы<span> · 14</span></button><button id="print">PNG</button></div>
+<select id="zone" aria-label="Регион"></select><div class="layers" id="layers"></div></nav><div id="bar"><button id="free">Разведка<span> · Explore</span></button><button id="journal">Дневник · EN</button><button id="traces">◇ Тайники<span> · 12</span></button><button id="old">Проходы<span> · 6</span></button><button id="paths">Тропы</button><button id="landmarks">Ориентиры</button><button id="print">PNG</button></div>
 <div id="access" hidden><div id="choices"></div><small id="scope"></small></div>
-<main id="main"><section id="surface"><canvas id="map" aria-label="Карта. Выберите комнату или воспользуйтесь поиском"></canvas>
+<main id="main"><section id="surface"><canvas id="map" tabindex="0" aria-label="Карта. Выберите комнату или воспользуйтесь поиском"></canvas>
 <div id="crumbs"></div><div id="readout"></div><div id="tip" hidden></div>
 <div id="zoom"><button id="plus" title="Приблизить">+</button><button id="minus" title="Отдалить">−</button><button id="fit" title="Вписать в окно">⌖</button></div>
 <button id="mobileOpen">Указатель и походы ↑</button><div id="tour" hidden></div></section>
@@ -62,6 +67,10 @@ const mobile=()=>innerWidth<=880,esc=s=>String(s??'').replaceAll('&','&amp;').re
 D.topologies[1].cost='Высокая. Первый вариант сохранял исходное положение комнат. Экспедиция меняет 141 контур за границами города.';
 const anchors2={city:[4.2,6],varzob:[4,-11],pamir:[19,-12],lake:[-13,-12],ruins:[-23,4],caves:[-23,21],asht:[-25,-17],tugai:[14,12],under:[-7,24],hisor:[-9,6]};
 const fields={journal:D.field,traces:D.finds,paths:D.cuts,old:D.oldRoutes};
+const localAlphabet={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya',ғ:'gh',қ:'q',ҷ:'j',ҳ:'h',ӣ:'i',ӯ:'u'};
+const roman=s=>[...s].map(v=>{let k=v.toLowerCase(),q=localAlphabet[k];return q===undefined?v:(v===k?q:q.charAt(0).toUpperCase()+q.slice(1))}).join('');
+const place=id=>D.placeEn?.[id]||roman(R[id]?.name||'');
+const land=r=>D.meta.revision&&r.landmark;
 const violet='#efabff',gold='#ffdb90',mint='#7deacd',two=i=>String(i+1).padStart(2,'0');
 let book='',pg=0,en=false,prints=new Set(),pins=[],trip,wide=false;
 for(let r of D.rooms)r.draft={x:r.x,y:r.y,w:r.w,h:r.h,floor:r.floor,shape:r.shape};
@@ -74,7 +83,7 @@ function shut(){book='';pins=[];for(let t of ['free',...Object.keys(fields)])$(t
 function openBook(k,i=0){
  if(safe)return;
  endWalk();if(!project){geom(true);project=true}
- if(k=='free'){access=false;if(!trip)trip={at:'c_roof',seen:new Set(['c_roof']),keys:new Set(),trail:['c_roof'],look:false}}
+ if(k=='free'){access=false;if(!trip)trip={at:'c_roof',seen:new Set(['c_roof']),keys:new Set(),trail:['c_roof'],via:[],look:false}}
  book=k;pg=i;tab='book';selected=zone='';mode='world';layersOn.clear();$(k).className='active';
  $('tip').hidden=$('hits').hidden=true;$('q').value='';drawer(true);refresh(true);$('side').scrollTop=0
 }
@@ -90,7 +99,7 @@ function fieldPage(){
  if(j)h+='<div class="phrase">'+esc(eng?o.wordEn:o.word)+'</div><p>'+esc(eng?o.seeEn:o.see)+'</p><p class="blue">'+esc(eng?o.returnEn:o.returnText)+'</p>'+btn((prints.has(pg)?'✓ ':'◇ ')+(en?'Field stamp':'Оттиск')+' · '+prints.size+'/12','stampIt()','full')+'<small>'+(en?'Fictional field notes. Prints last until reload. The room files are in Russian.':'Сценки экспедиции. Оттиски хранятся до перезагрузки страницы.')+'</small>';
  else if(n)h+='<div class="phrase">'+esc(o.clue)+'</div>'+line('Как открыть',esc(o.puzzle))+'<code>'+o.need.join(' + ')+'</code>'+line('Что за створкой',esc(o.reward))+'<small>Вход по следу. Снять засов изнутри, чтобы открыть вторую дверь. Можно отступить через первую.</small>';
  else h+='<p>'+esc(o.note)+'</p><code>'+esc(D.edges.find(e=>e.a==o.from&&e.b==o.to).need.join(' + ')||'Свободно')+'</code>';
- h+='<h3>'+(eng?'Path':'След на карте')+'</h3>'+tri(o).map((k,i)=>link(k,(i+1)+' · '+(eng?k:R[k].name))).join(' ')+'<hr>';
+ h+='<h3>'+(eng?'Path':'След на карте')+'</h3>'+tri(o).map((k,i)=>link(k,(i+1)+' · '+(eng?place(k):R[k].name))).join(' ')+'<hr>';
  return h+list.map((v,i)=>btn((j&&prints.has(i)?'✓ ':two(i)+' · ')+esc(title(v)),'openBook(book,'+i+')','full '+active(i===pg))).join('')
 }
 function brief(r){
@@ -113,31 +122,32 @@ function camp(t,v){
  if(t=='get'&&prospects().some(a=>a.key==v))trip.keys.add(v);
  if(t=='look')trip.look=!trip.look;
  if(t=='wide')wide=!wide;
- if(t=='go'){let a=exits().find(o=>o.ok&&o.visible&&o.e.id==v);if(!a)return;trip.at=a.e.b;trip.trail.push(trip.at);trip.seen.add(trip.at);trip.look=wide=false}
+ if(t=='go'){let a=exits().find(o=>o.ok&&o.visible&&o.e.id==v);if(!a)return;trip.at=a.e.b;trip.trail.push(trip.at);trip.via.push(a.e.id);trip.seen.add(trip.at);trip.look=wide=false}
  panel();drawer(true);fit();$('side').scrollTop=0
 }
 function pilotPage(){
  const p=trip,r=R[p.at],f=D.field.find(o=>o.room==r.id),tr=(a,b)=>en?b:a,ex=exits(),ab={dash:'Dash',pogo:'Downstrike',wall:'Wall grip',swim:'Swim',light:'Lantern',double:'Double jump',hook:'Hook'};
- const explain=k=>en?(k.startsWith('ab:')?ab[k.slice(3)]:k.startsWith('boss:')?'Defeat '+k.slice(5):k=='ending:duty'?'Pass the lamp':k.replace(/[:_]/g,' ')):A[k]?.text||k;
- let h=head((en?'EXPLORE':names[r.zone])+' · '+p.seen.size+'/262',en?r.id:r.name);
+ const explain=k=>en?(D.actionEn?.[k]||(k.startsWith('ab:')?ab[k.slice(3)]:k.startsWith('boss:')?'Defeat '+roman(D.bosses[k.slice(5)]||k.slice(5)):k=='ending:duty'?'Pass the lamp':A[k]?.text||'Complete the related route')):A[k]?.text||k;
+ let h=head((en?'EXPLORE':names[r.zone])+' · '+p.seen.size+'/262',en?place(r.id):r.name);
  h+='<div class="row flips">'+btn(en?'RU':'EN',"switchEn()")+btn(en?(wide?'Near':'Tracks'):(wide?'Рядом':'Все следы'),"camp('wide')")+btn(tr('В атлас','Atlas'),"region('')")+'</div>';
  if(p.keys.has('ending:duty'))h+='<p class="phrase">'+tr('Лампа передана. Вернись к воротам.','The lamp has changed hands. Return to the gate.')+'</p>';
  if(f)h+='<p class="phrase">'+esc(en?f.wordEn:f.word)+'</p><p>'+esc(en?f.seeEn:f.see)+'</p><small>'+esc(en?f.returnEn:f.returnText)+'</small>';
  else if(!en)h+='<p>'+esc(r.task)+'</p>';
+ else h+='<p>Follow the visible exits. Marked passages open after the required ability or event.</p>';
  for(let a of prospects())h+=btn('+ '+esc(explain(a.key)),"camp('get','"+a.key+"')",'full primary');
  h+='<h3>'+tr('Выходы','Exits')+'</h3>';
  for(let {e,ok,visible} of ex){
  if(!visible)continue;
- let need=e.need.concat(e.additionalProject||[]).filter(k=>!p.keys.has(k)),title=(e.hidden?'◇ ':'')+dir[e.side]+' '+esc(en?e.b:R[e.b].name)+(p.seen.has(e.b)?' ✓':'');
+ let need=e.need.concat(e.additionalProject||[]).filter(k=>!p.keys.has(k)),title=(e.hidden?'◇ ':'')+dir[e.side]+' '+esc(en?place(e.b):R[e.b].name)+(p.seen.has(e.b)?' ✓':'');
  h+=ok?btn(title,"camp('go','"+e.id+"')",'full'):'<p class="locked">× '+title+'<small>'+need.map(k=>esc(explain(k))).join(' + ')+'</small></p>'
  }
  if(ex.some(a=>!a.visible)){let clue=D.finds.find(t=>t.from===p.at);h+='<p class="blue">'+(en?'A seam in the wall. Look closer.':esc(clue?.clue||'На стене виден шов.'))+'</p>'+btn(tr('Осмотреть шов','Inspect seam'),"camp('look')",'full ink')}
  h+='<hr><small>'+tr('Проба маршрута. Действия успешны по нажатию, без физики и боя. Прогресс сбросится при перезагрузке.','Route rehearsal. Actions succeed on tap. No physics or combat. Progress resets on reload.')+'</small>';
  return h+fold(tr('Получено','Collected')+' · '+p.keys.size,[...p.keys].map(k=>'<code>'+esc(k)+'</code>').join(' '))+fold(tr('Начать заново','Start over'),btn(tr('Сбросить разведку','Reset this run'),"camp('reset')",'full'))
 }
-function trailDraw(seq,c){
+function trailDraw(seq,c,via=[]){
  for(let i=1;i<seq.length;i++){
- const a=R[seq[i-1]],b=R[seq[i]],e=edges(a).find(t=>t.b===b.id&&!t.blocked);if(!e)continue;
+ const a=R[seq[i-1]],b=R[seq[i]],e=via[i-1]?E[via[i-1]]:edges(a).find(t=>t.b===b.id&&!t.blocked);if(!e)continue;
  function path(r,p,s){
  let target=[Math.floor(r.x+p[0]+(s=='r'?-.01:s=='l'?.01:0))+.5,Math.floor(r.y+p[1]+(s=='d'?-.01:s=='u'?.01:0))+.5],q=[[center(r)]],seen=new Set;
  for(let t of q){let [x,y]=t.at(-1);if(seen.has(x+','+y))continue;seen.add(x+','+y);if(x==target[0]&&y==target[1])return t;
@@ -148,13 +158,13 @@ function trailDraw(seq,c){
  }}
 function pilotDraw(){
  const p=trip,seen=exits().filter(t=>t.visible),map=new Set([...p.seen,...seen.map(t=>t.e.b)]);
- for(let k of map)room(R[k]);for(let e of D.edges)if(p.seen.has(e.a)&&p.seen.has(e.b)&&!e.blocked)seam(e);trailDraw(p.trail.slice(-6),gold);
+ for(let k of map)room(R[k]);for(let e of D.edges)if(p.seen.has(e.a)&&p.seen.has(e.b)&&!e.blocked)seam(e);trailDraw(p.trail.slice(-6),gold,p.via.slice(-5));
  for(let {e,ok} of seen){
  let r=R[e.b],v=R[p.at],x=sx(v.x+e.at[0]),y=sy(v.y+e.at[1]),c=ok?e.hidden?violet:mint:'#ff9287';
  circle(x,y,9,'#0c1822',c);label(ok?dir[e.side]:'×',x,y,14,c,'bold');
- let [a,b]=center(r);if(!wide||K>=22)label(en?r.id:r.name,sx(a),sy(b),clamp(K*.3,10,15),c,'bold','center',3)
+ let [a,b]=center(r);if(!wide||K>=22)label(en?place(r.id):r.name,sx(a),sy(b),clamp(K*.3,10,15),c,'bold','center',3)
  }
- let r=R[p.at],[x,y]=center(r);x=sx(x);y=sy(y);circle(x,y,13,'#1a1f24',gold,2);circle(x,y,5,gold);label(en?r.id:r.name,x,y-22,13,gold,'bold','center',4);
+ let r=R[p.at],[x,y]=center(r);x=sx(x);y=sy(y);circle(x,y,13,'#1a1f24',gold,2);circle(x,y,5,gold);label(en?place(r.id):r.name,x,y-22,13,gold,'bold','center',4);
  worldLabels=[];pins=[];$('readout').textContent=(en?'Explored ':'Открыто ')+p.seen.size+' / 262';$('readout').hidden=false
 }
 function mapMarks(){
@@ -182,7 +192,7 @@ function mapMarks(){
  for(let [i,k] of local.entries()){
  let [x,y]=center(R[k]);x=sx(x);y=sy(y);let d=mobile()?9:12;
  circle(x,y,d+2,'#081725',col);circle(x,y,d,col);label(i+1+'',x,y,d,'#101a22','bold');pins.push({x,y,d:d+3,r:k});
- if(K>28||!mobile()&&i===0)label(en&&book=='journal'?R[k].id:R[k].name,clamp(x,70,W-70),y-d-12,12,'#ffeecc','bold','center',4)
+ if(K>28||!mobile()&&i===0)label(en&&book=='journal'?place(k):R[k].name,clamp(x,70,W-70),y-d-12,12,'#ffeecc','bold','center',4)
  }}
 for(let k of ['free',...Object.keys(fields)])$(k).onclick=()=>openBook(k);
 $('print').onclick=()=>{let w=C.width,h=C.height,z=Math.min(3,5400/Math.max(W,H));try{C.width=Math.round(W*z);C.height=Math.round(H*z);g.setTransform(z,0,0,z,0,0);draw();let a=document.createElement('a');a.download='PAMIR-'+(selected||zone||book||'world')+'.png';a.href=C.toDataURL('image/png');a.click()}finally{C.width=w;C.height=h;g.setTransform(w/W,0,0,h/H,0,0);draw()}}
@@ -239,11 +249,13 @@ $('safe').onclick=()=>{safe=!safe;layersOn.clear();$('q').value='';$('hits').hid
 $('reach').onclick=()=>{access=!access;refresh(true)};
 $('zone').onchange=e=>region(e.target.value);
 for(let k of ['guide','index','overview'])$(k).onclick=()=>showTab(k);
+$('landmarks').onclick=()=>{if(!project)setMode(true);endWalk();showTab('landmarks')};
+$('paths').title=D.cuts.length+' связей экспедиции';
 $('mobileOpen').onclick=()=>showTab(book?'book':layersOn.size||zone?'index':'overview');$('shrink').onclick=()=>drawer(false);
 const norm=s=>s.toLowerCase().replaceAll('ё','е').trim();
 function search(){
- let q=norm($('q').value),list=scopeRooms.filter(r=>norm(r.name+' '+r.id+' '+(project&&!safe?(D.field.find(f=>f.room==r.id)?.en||''):'')).includes(q)).sort((a,b)=>(b.id==q)-(a.id==q)).slice(0,30);
- $('hits').hidden=!q;$('hits').innerHTML=list.map(r=>btn(esc(r.name)+'<small>'+esc(r.id)+' · '+names[r.zone]+'</small>',"go('"+r.id+"')",'full')).join('')||'<p style="padding:13px">Совпадений нет</p>'
+ let q=norm($('q').value),list=scopeRooms.filter(r=>norm(r.name+' '+r.id+' '+place(r.id)+' '+(project&&!safe?(D.field.find(f=>f.room==r.id)?.en||''):'')).includes(q)).sort((a,b)=>(b.id==q)-(a.id==q)).slice(0,30);
+ $('hits').hidden=!q;$('hits').innerHTML=list.map(r=>btn(esc(r.name)+'<small>'+esc(en?place(r.id):r.id)+' · '+names[r.zone]+'</small>',"go('"+r.id+"')",'full')).join('')||'<p style="padding:13px">Совпадений нет</p>'
 }
 $('q').oninput=search;$('q').onfocus=search;$('q').onkeydown=e=>{if(e.key=='Enter')$('hits').querySelector('button')?.click()};
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.search'))$('hits').hidden=true});
@@ -268,12 +280,24 @@ function bridges(){
  for(let [a,b,look,key,why] of D.links)h+='<hr>'+link(a)+' ↔ '+link(b)+'<p>'+look+'</p><p class="blue">'+key+'</p><p>'+why+'</p>';
  return h
 }
+function outlines(old,r){
+ let fig=(o,title)=>{let svg='<svg viewBox="0 0 '+(o.w||1)+' '+(o.h||1)+'" role="img" aria-label="'+title+'">';
+ o.shape.forEach((row,y)=>[...row].forEach((occupied,x)=>{if(occupied==='1')svg+='<rect x="'+(x+.05)+'" y="'+(y+.05)+'" width=".9" height=".9" rx=".08" fill="'+colors[r.zone]+'" opacity="'+(o===r?.86:.50)+'"/>'}));
+ return '<figure>'+svg+'</svg><figcaption>'+title+' · '+o.w+' × '+o.h+'</figcaption></figure>'};
+ return '<div class="compare-plans">'+fig(old,'До')+fig(r,'Проект')+'</div>';
+}
+function landmarks(){
+ let groups={};for(let r of D.rooms.filter(land))(groups[r.zone]??=[]).push(r);
+ let h=head('Экспедиция · новая геометрия','Тропы по высоте')+'<div id="brief-metrics"><span class="revision-chip">'+D.meta.landmarks+' ориентира</span><span class="revision-chip">'+D.meta.revisedTrails.length+' обходов</span><span class="revision-chip">Геометрия проектная</span></div><p>Высота, возвраты и проходы меняют маршрут. Выберите ориентир, чтобы сравнить его контур с игрой и увидеть обе стороны двери.</p>';
+ for(let [z,rs] of Object.entries(groups))h+='<h3>'+names[z]+'</h3>'+rs.map(r=>'<div class="route-card">'+link(r.id)+'<small>'+esc(r.spatial)+'</small></div>').join('');
+ return h;
+}
 function intro(){
  let h=head(project?'Проект · 4.0':'Срез · 0aab690',zone?names[zone]:'Слышно до города');
  let n=scopeRooms.filter(r=>!zone||r.zone==zone);
  h+='<p>'+n.length+' комнат · '+(zone?n.filter(save).length+' точек отдыха':Object.keys(names).filter(z=>n.some(r=>r.zone==z)).length+' регионов')+'</p>';
  if(!safe&&!zone&&project){
- h+='<p>Над Крышами горит одно окно. На обратном пути ты поймёшь, для кого оставляли свет.</p>'+btn('◎ Дневник · RU / EN',"openBook('journal')",'full ink')+btn('◇ Тайные места',"openBook('traces')",'full ink')+btn('▷ Пройти путь с Крыш','walk(0)','primary full')+'<h3>Пять походов</h3>';
+ h+='<p>Над Крышами горит одно окно. На обратном пути ты поймёшь, для кого оставляли свет.</p>'+btn('Разрезы и новые ориентиры',"showTab('landmarks')",'full')+btn('◎ Дневник · RU / EN',"openBook('journal')",'full ink')+btn('◇ Тайные места',"openBook('traces')",'full ink')+btn('▷ Пройти путь с Крыш','walk(0)','primary full')+'<h3>Пять походов</h3>';
  D.journeys.forEach((j,i)=>h+=btn('<span class="num">0'+(i+1)+'</span><span>'+j.title+'<small>'+j.minutes+' мин · цель</small></span><span class="arrow">›</span>','journey('+i+')','item'));
  }else if(!safe&&!project){
  h+='<p>Показаны реальные границы комнат. Доступность рассчитана по упрощённым условиям. У сломанного стыка Площади стоит крест.</p>'+line('Порядок ориентиров',D.validation.baseRouteOrder.map(i=>link(i)).join(' '))+'<small>Проектные проходы и новые самовары выключены.</small>';
@@ -299,6 +323,8 @@ function card(r){
  let h=head(z+' · '+status(r),r.name)+'<code>'+r.id+'</code><p><small>Этаж '+r.floor+' · ('+r.x+', '+r.y+') · '+r.w+' × '+r.h+' · '+r.shape.join('/')+'</small></p>';
  if(access)h+='<p class="blue">'+(available.has(r.id)?'Доступно от Крыш':'Закрыто при этом наборе')+'</p>';
  if(up)h+='<p><span class="flag">Геометрия не проверена</span></p>';
+ if(project&&!safe&&up&&r.previous)h+=outlines(r.previous,r);
+ if(project&&!safe&&land(r))h+='<span class="revision-chip">Ориентир новой планировки</span>';
  if(save(r))h+='<p>'+icon('save')+' Самовар '+(!r.save?'· проект':'· '+pts(r.ents.filter(e=>e.type=='save').map(e=>e.x).concat(r.ents.filter(e=>e.type=='save').map(e=>e.y))))+'<small style="display:block">Сохранить отдыхом · «В путь» между посещёнными</small></p>';
  if(safe)return h+line('Видимые переходы',edges(r).map(e=>link(e.b,dir[e.side]+' '+R[e.b].name)).join(' '))+'<small>Подробности и секреты скрыты</small>';
  if(step<0)h+=brief(r); if(step>=0){let w=D.walk[step];h+='<h3>На этом шаге</h3>'+(w.add.length?w.add.map(k=>'<p>'+esc(A[k].text)+'<br><code>+ '+k+'</code></p>').join(''):'<p>'+esc(r.task)+'</p>');let next=D.walk[step+1];if(next)h+='<p class="blue">'+dir[E[next.via].side]+' '+esc(R[next.room].name)+'</p>'}
@@ -344,6 +370,7 @@ function panel(){
  for(let k of ['guide','index','overview'])$(k).className=active(k==tab);
  if(tab=='book'&&book)h=fieldPage();else if(tab=='variants'&&!safe)h=variants();else if(tab=='bridges'&&project&&!safe)h=bridges();else if(tab=='card'&&selected)h=card(R[selected]);
  else if(tab=='journey'&&project&&!safe)h=journeyCard(chapter);
+ else if(tab=='landmarks'&&project&&!safe)h=landmarks();
  else if(tab=='index'){
   let a=scopeRooms.filter(r=>(!zone||zone==r.zone)&&matches(r));
   h=head(a.length+' комнат',zone?names[zone]:'Указатель')+(layersOn.size?btn('Снять фильтры','layersOn.clear();refresh()','full'):'')+a.sort((a,b)=>a.zone.localeCompare(b.zone)||a.y-b.y||a.x-b.x).map(listing).join('');
@@ -541,9 +568,11 @@ function worldType(){
 }
 function route(){
  if(!routeView||chapter<0||safe)return;
- let list=step>=0?D.walk.slice(Math.max(0,step-1),step+2).map(v=>v.room):D.journeys[chapter].rooms;
- for(let j=1;j<list.length;j++){
-  let a=R[list[j-1]],b=R[list[j]],e=edges(a).find(e=>e.b==b.id&&!e.blocked);
+ const from=step>=0?Math.max(0,step-1):Math.max(0,D.walk.findIndex(w=>w.chapter===chapter+1)-1);
+ const seq=step>=0?D.walk.slice(from,step+2):D.walk.slice(from).filter((w,i)=>i===0||w.chapter===chapter+1);
+ for(let j=1;j<seq.length;j++){
+  let a=R[seq[j-1].room],b=R[seq[j].room],e=E[seq[j].via];
+  if(e&&(e.a!==a.id||e.b!==b.id||!valid(e)||e.blocked))continue;
   if(!e)continue;
   let [x,y]=center(a),[u,v]=center(b);
   let p=[[sx(x),sy(y)],[sx(a.x+e.at[0]),sy(a.y+e.at[1])],[sx(u),sy(v)]];
@@ -609,5 +638,12 @@ C.onpointerleave=()=>$('tip').hidden=true;C.onpointercancel=e=>{drag=100;fingers
 C.onwheel=e=>{e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-300,300)*.0019),...point(e));$('tip').hidden=true};
 $('plus').onclick=()=>zoom(1.35);$('minus').onclick=()=>zoom(1/1.35);$('fit').onclick=()=>fit();
 
+C.addEventListener('keydown',e=>{
+ if(step>=0)return;
+ if(e.key==='+'||e.key==='='){e.preventDefault();zoom(1.35);return}
+ if(e.key==='-'){e.preventDefault();zoom(1/1.35);return}
+ const shifts={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]};
+ if(shifts[e.key]){e.preventDefault();X+=shifts[e.key][0];Y+=shifts[e.key][1];draw()}
+});
 new ResizeObserver(resize).observe(C);refresh();resize()
 </script></body></html>
