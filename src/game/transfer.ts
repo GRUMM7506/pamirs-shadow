@@ -7,6 +7,7 @@
 import { MOVE, TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
 import { getRoom } from '../world/world';
+import { retiredRoom } from './classic-checkpoint';
 import { completion } from './completion';
 import { deleteSlot, deserialize, loadSlot, migrate, SAVE_VERSION, serialize, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData, type Storage } from './save';
 
@@ -167,18 +168,21 @@ export function extractCode(text: string): string | null {
 export function sane(s: SaveData): boolean {
   const dropped = s.dropped;
   const droppedRoom = dropped && typeof dropped === 'object' && !Array.isArray(dropped) && typeof dropped.room === 'string' ? getRoom(dropped.room) : undefined;
+  const retiredDroppedRoom = dropped && typeof dropped.room === 'string' ? retiredRoom(dropped.room) : undefined;
+  const droppedW = droppedRoom?.w ?? retiredDroppedRoom?.[1] ?? 0;
+  const droppedH = droppedRoom?.h ?? retiredDroppedRoom?.[2] ?? 0;
   const droppedOk = dropped === null || (
-    !!dropped && typeof dropped === 'object' && !Array.isArray(dropped) && !!droppedRoom &&
+    !!dropped && typeof dropped === 'object' && !Array.isArray(dropped) && droppedW > 0 && droppedH > 0 &&
     // Переход проверяет центр героя, а тень сохраняет левый край его хитбокса.
-    Number.isFinite(dropped.x) && dropped.x >= -MOVE.hitboxW / 2 && dropped.x < droppedRoom.w * CELL_W * TILE &&
-    Number.isFinite(dropped.y) && dropped.y >= 0 && dropped.y < droppedRoom.h * CELL_H * TILE &&
+    Number.isFinite(dropped.x) && dropped.x >= -MOVE.hitboxW / 2 && dropped.x < droppedW * CELL_W * TILE &&
+    Number.isFinite(dropped.y) && dropped.y >= 0 && dropped.y < droppedH * CELL_H * TILE &&
     Number.isSafeInteger(dropped.amount) && dropped.amount > 0
   );
   const nums = [s.maxHp, s.heartShards, s.lightMax, s.coins, s.slotsMax, s.time, s.deaths, s.ngPlus];
   const lists = [s.abilities, s.visited, s.collected, s.bosses, s.amulets, s.equipped, s.frescoes];
   return (
     typeof s.room === 'string' &&
-    !!getRoom(s.room) &&
+    !!(getRoom(s.room) ?? retiredRoom(s.room)) &&
     typeof s.saveId === 'string' &&
     nums.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0) &&
     lists.every((l) => l.every((x) => typeof x === 'string')) &&
@@ -200,7 +204,7 @@ export function readSaveFile(text: string): SaveData | null {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const v = raw.version;
     if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > SAVE_VERSION) return null;
-    if (typeof raw.room !== 'string' || !getRoom(raw.room)) return null;
+    if (typeof raw.room !== 'string' || !(getRoom(raw.room) ?? retiredRoom(raw.room))) return null;
     const s = migrate(raw);
     return sane(s) ? s : null;
   } catch {

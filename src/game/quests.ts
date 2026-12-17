@@ -4,14 +4,6 @@
  * `qk:hunt` (счётчик охоты), `qt:bread` (кадр, к которому лепёшки остынут).
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
-import { ASHT_WATER as A, ASHT_WATER_ID, ASHT_WATER_REWARD } from '../world/asht-water';
-import { OBSERVATORY as O, OBSERVATORY_REWARD } from '../world/observatory';
-import { FANN_TRAIL as F, FANN_TRAIL_REWARD } from '../world/fann-trail';
-import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
-import { HOME as H, HOME_REWARD } from '../world/flooded-home';
-import { RATING as R, RATING_REWARD } from '../world/rafik-rating';
-import { SURVEY as Q, SURVEY_REWARD } from '../world/tugai-survey';
-import { SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
 
@@ -19,10 +11,6 @@ const flag = (s: SaveData, k: string): number => s.flags[k] ?? 0;
 const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
 const item = (s: SaveData, id: string): boolean => !!s.flags['qi:' + id];
 const finished = (s: SaveData, id: string): boolean => flag(s, 'q:' + id) === 2;
-
-/** Номер двора: 1 — табличка у курьера, 2 — установлена. */
-export const YARD_ADDRESS_FLAG = 'q:yard_address';
-export const YARD_ADDRESS_REWARD = 20;
 
 // ─────────── Письма Рафика ───────────
 /** Восемь писем из порванной сумки: кому, от кого и где лежит (комната — для подсказки в журнале). */
@@ -91,130 +79,6 @@ export interface QuestDef {
 }
 
 export const QUESTS: QuestDef[] = [
-  {
-    id: ASHT_WATER_ID, name: 'Вода для тех, кто вернулся', giver: 'umed',
-    known: (s) => flag(s, A.quest) > 0,
-    done: (s) => finished(s, ASHT_WATER_ID),
-    progress: (s) => [flag(s, A.pin) + flag(s, A.flowing), 2],
-    hint: (s) => flag(s, A.flowing) ? 'Вода уже у загона. Вернись к Умеду в Кош.'
-      : flag(s, A.pin) ? 'Всплыви и открой кран цистерны на настиле правого берега.'
-      : 'Из Коша иди налево, к Оқсукону. Нырни у правого края солёной чаши и достань медное кольцо с дна.',
-    after: 'Умед снова поит ягнят. Он попросил мать научить его чинить кран.',
-    reward: ASHT_WATER_REWARD + ' монет и чистая вода в поилке',
-  },
-  {
-    id: 'observatory', name: 'Огонь для тех, кто внизу', giver: 'astronom',
-    known: (s) => flag(s, O.quest) > 0,
-    done: (s) => finished(s, 'observatory'),
-    progress: (s) => [flag(s, O.shutter) + flag(s, O.beacon), 2],
-    hint: (s) => {
-      if (flag(s, O.beacon)) return 'Сигнальный огонь горит. Вернись к Фарходу в обсерваторию.';
-      if (flag(s, O.shutter)) return 'Поднимись к линзе за ставней и удерживай чароғ, стоя на площадке.';
-      return 'Пройди карниз по двум кольцам. В галерее закрепи ставню, когда стрелка войдёт в бирюзовый сектор.';
-    },
-    after: 'Фарход вписал сигнальный огонь в журнал наблюдений. Теперь фонарь показывает людям тропу.',
-    reward: OBSERVATORY_REWARD + ' монет и горящие фонари на карнизе',
-  },
-  {
-    id: 'fann_trail', name: 'Две насечки', giver: 'spelunker',
-    known: (s) => flag(s, F.quest) > 0,
-    done: (s) => finished(s, 'fann_trail'),
-    progress: (s) => [flag(s, F.chalk) + flag(s, F.rim) + flag(s, F.aligned) + flag(s, F.rope), 4],
-    hint: (s) => {
-      if (flag(s, F.rope)) return s.flags['boss:dark']
-        ? 'Запасной лаз открыт. Вадим у самовара в Душанбе.'
-        : 'Запасной лаз открыт. Вернись по верхней решётке к Вадиму в Мышиный зал.';
-      if (flag(s, F.aligned)) return 'Закрепи верёвку наверху соседней шахты.';
-      if (flag(s, F.rim)) return 'Спустись к зеркалу. Поверни его и чароғом проверь отражение на двойной насечке.';
-      if (flag(s, F.chalk)) return 'Найди обвал дальше на западе. Чароғ проявит вторую метку у сухого спуска.';
-      return 'Иди налево из Мышиного зала. Подержи чароғ у камня со старой стрелкой.';
-    },
-    after: 'Вадим исправил карту и подписал имя первой проводницы. Запасной лаз отмечен двумя насечками.',
-    reward: FANN_TRAIL_REWARD + ' монет и открытый запасной лаз',
-  },
-  {
-    id: 'flooded_home', name: 'Затопленный дом', giver: 'gulchehra',
-    known: (s) => flag(s, H.quest) > 0,
-    done: (s) => finished(s, 'flooded_home'),
-    progress: (s) => [flag(s, H.kitchen) + flag(s, H.raised) + flag(s, H.rubbing), 3],
-    hint: (s) => {
-      if (flag(s, H.rubbing)) return 'Верни оттиск Гулчехре на площадку у звонка. Косяк остаётся на месте.';
-      if (flag(s, H.raised)) return 'Всплыви у створки. Выпрыгни на неё, затем поднимись к отметкам на сухой полке.';
-      if (flag(s, H.kitchen)) return 'Слева от кухни нырни под лестницу и отпусти скобу, которая удерживает створку.';
-      return 'Вход слева от площадки со звонком. В кухне всплыви в воздушной нише и осмотри полку.';
-    },
-    after: 'Оттиск у Гулчехры, косяк остался под водой. На новой доске уже есть отметка внучки.',
-    reward: HOME_REWARD + ' монет и новая доска у воды',
-  },
-  {
-    id: 'rafik_rating', name: 'Пятый рейтинг', giver: 'rafik',
-    known: (s) => flag(s, R.quest) > 0,
-    done: (s) => finished(s, 'rafik_rating'),
-    progress: (s) => [flag(s, R.report) + flag(s, R.wheel), 2],
-    hint: (s) => {
-      if (flag(s, R.wheel)) return 'Через люк к Служебному мосту и обратно к переговорнику в Ночном дворе.';
-      if (!flag(s, R.report)) return 'Спустись через настил в Ночном дворе. У Старого турникета сверяй маршрут с отметкой на верхней полке.';
-      if (!flag(s, R.gate)) return 'К востоку за турникетом Нижний пандус. Рычаг решётки над дорожкой; сначала доберись до него.';
-      return 'Вернись к измерительному колесу и толкай его вправо по полу, не перепрыгивая.';
-    },
-    after: 'Рафик подписал поправку своим именем. В Ночном дворе отмечен обход без ступеней, срок больше не считают по лестнице.',
-    reward: RATING_REWARD + ' монет, нижний обход с выходом на мост',
-  },
-  {
-    id: 'tugai_survey', name: 'Белое пятно', giver: 'arzu',
-    known: (s) => flag(s, Q.quest) > 0,
-    done: (s) => finished(s, 'tugai_survey'),
-    progress: (s) => [flag(s, Q.bridge) + flag(s, Q.reeds), 2],
-    hint: (s) => {
-      if (flag(s, Q.route)) return 'Верни полевую карту Арзу на Кордон егеря. Слева открыта калитка в Трясину.';
-      const bridge = flag(s, Q.bridge);
-      const reeds = flag(s, Q.reeds);
-      if (bridge && reeds) return 'Мост без средней опоры; в камышовом лазу гнёзда. В Иловой развилке отметь безопасный путь.';
-      if (bridge) return 'Мост без средней опоры. Осмотри лаз с верхней полки восточной вышки.';
-      if (reeds) return 'Камышовый лаз занят гнёздами. С нижней площадки проверь старый мост.';
-      return 'На восточной вышке у кордона осмотри мост и камышовый лаз.';
-    },
-    after: 'Арзу нанесла сухой вал на карту кордона. Дорога отмечена, места гнёзд остались за полями листа.',
-    reward: SURVEY_REWARD + ' монет и короткая дорога к Трясине',
-  },
-  {
-    id: 'market_measure', name: 'Вес слова', giver: 'zarrina',
-    known: (s) => flag(s, M.quest) > 0,
-    done: (s) => finished(s, 'market_measure'),
-    progress: (s) => [flag(s, M.left) + flag(s, M.right), 2],
-    hint: (s) => {
-      if (flag(s, M.verified)) return 'Отнеси эталон Заррине на Согдийский рынок.';
-      if (flag(s, M.pin)) return 'Вернись в Мастерскую мер и ещё раз проверь любую чашу.';
-      if (flag(s, M.left) && flag(s, M.right)) return 'За западной решёткой найди клин под балкой и выбей его ударом сверху.';
-      if (!flag(s, SOGD_SHUTTERS) && !flag(s, 'boss:bronze')) return 'До мастерской можно добраться через Храм огня и Шахту дневного окна. Оба замера сделай одним эталоном.';
-      return 'Мастерская мер слева от дневного окна. Проверь каждую чашу одним и тем же эталоном.';
-    },
-    after: 'Заррина признала ошибку и вывесила правило: теперь вес у прилавка может проверить каждый.',
-    reward: MEASURE_REWARD + ' монет, открытая проверка веса на рынке',
-  },
-  {
-    id: 'mill_flour', name: 'Последний помол', giver: 'halim',
-    known: (s) => flag(s, 'q:mill_flour') > 0 || item(s, 'mill_flour'),
-    done: (s) => finished(s, 'mill_flour'),
-    hint: (s) => {
-      if (item(s, 'mill_flour')) return 'Верни мешок Халиму на Мельничный склад. Из привода можно открыть короткий спуск в лоток.';
-      if (!flag(s, 'mill_clutch')) return 'Через Зубчатый лоток поднимись в Шахту противовеса. У верхней полки включи муфту ударом по рычагу.';
-      if (!flag(s, 'mill_brake')) return 'Иди на восток из Шахты противовеса. В Приводе колеса сними стопор ударом вниз.';
-      return 'В Сушильной галерее отскочи от решётки и поднимись по стене к последнему мешку.';
-    },
-    after: 'Халим отправил муку людям у моста и позвал сына обратно к мельнице. На складе лежит первая лепёшка нового помола.',
-    reward: '70 монет, хлеб на складе',
-  },
-  {
-    id: 'flood_record', name: 'Девятая строка', giver: 'sitora',
-    known: (s) => flag(s, 'q:flood_record') > 0 || item(s, 'flood_record'),
-    done: (s) => finished(s, 'flood_record'),
-    hint: (s) => item(s, 'flood_record')
-      ? 'Отнеси журнал Ситоре на Пирс. Она ждёт страницу с красной ниткой.'
-      : 'Освободи оба затвора в Кессонах и западной нише водосброса. Журнал лежит за решёткой на аварийной полке отстойника.',
-    after: 'Ситора вернула вычеркнутое имя в список спасённых. На Пирсе открыт стенд памяти.',
-    reward: '60 монет, стенд памяти на Пирсе',
-  },
   {
     id: 'letters',
     name: 'Сумка Рафика',
@@ -342,17 +206,11 @@ export const QUESTS: QuestDef[] = [
     after: 'Все пятеро в загоне. Даже Кудряш.',
     reward: '+1 сердце',
   },
-  {
-    id: 'yard_address',
-    name: 'Двор без номера',
-    giver: 'rafik',
-    known: (s) => flag(s, YARD_ADDRESS_FLAG) > 0 || s.visited.includes('c_address_storehouse') || s.visited.includes('c_night_yard'),
-    done: (s) => finished(s, 'yard_address'),
-    hint: (s) => (flag(s, YARD_ADDRESS_FLAG) === 1 ? 'Табличка у тебя. Закрепи её у ворот Ночного двора.' : 'Осмотри ворота Ночного двора. На Складе табличек найди ту же синюю эмаль и знак граната.'),
-    after: 'У двора снова есть адрес. Письма можно носить прямо к воротам.',
-    reward: `${YARD_ADDRESS_REWARD} монет`,
-  },
 ];
+
+/** Идентификаторы архивной выкладки оставлены для совместимости редактора. */
+export const YARD_ADDRESS_FLAG = 'q:yard_address';
+export const YARD_ADDRESS_REWARD = 20;
 
 export type QuestState = 'unknown' | 'active' | 'done';
 export function questState(s: SaveData, q: QuestDef): QuestState {
@@ -390,97 +248,6 @@ const letterTalk = (to: string, lines: Talk): QuestTalk => ({
 });
 
 export const QUEST_TALKS: Record<string, QuestTalk[]> = {
-  umed: [
-    {
-      id: 'q_asht_water_done', repeat: true, when: 'flag:' + A.flowing + ' & quest:asht_water=active',
-      lines: [
-        ['hero', 'Потекло. Рассол остался в озере, чистая вода идёт из цистерны.'],
-        ['umed', 'Я думал, если молча починю, мама не узнает, что я забыл чеку.'],
-        ['hero', 'Кран теперь держится. А маме что скажешь?'],
-        ['umed', 'Спрошу, как она сама его чинит. Странно: я целый день ждал, чтобы она не пришла. А теперь жду, чтобы показать.'],
-        ['umed', 'Хуршед о тебе спрашивал. Если пойдёшь мимо, загляни: он в кошаре за урюковым садом.'],
-      ],
-      gift: { done: ASHT_WATER_ID, coins: ASHT_WATER_REWARD },
-    },
-    {
-      id: 'q_asht_water_start', repeat: true, when: 'talk:u1 & has:swim & quest:asht_water=none & (lambs < 5 | flag:lambs:reward)',
-      lines: [
-        ['umed', 'Слышишь у загона? Ни капли. Мама доверила мне открыть воду. А я уронил чеку от крана. Без неё рукоять соскальзывает.'],
-        ['hero', 'Далеко упала?'],
-        ['umed', 'На дно солёной чаши, ближе к правому краю. Выглядит как медное колечко. Кран на настиле правого берега, у глиняного бака. Там вода чистая, с гор.'],
-        ['umed', 'Можешь достать? Пока никто не видит, что я не справился.'],
-      ],
-      gift: { quest: ASHT_WATER_ID },
-    },
-  ],
-  halim: [
-    {
-      id: 'q_mill_return', when: 'item:mill_flour & !quest:mill_flour=done',
-      lines: [
-        ['hero', 'Зерно сухое. На мешке два имени. На ручке для второго человека краска совсем стёрлась.'],
-        ['halim', 'Юсуф. Сын. В Душанбе учится. А я велел вернуться: мельница всё равно твоя. Даже не спросил, нужна ли ему.'],
-        ['hero', 'А имя оставил?'],
-        ['halim', 'Думал, приедет, увидит — останется. Пока работал за двоих. Вот колесо и решило, что с него хватит.'],
-        ['hero', 'Куда отнести муку?'],
-        ['halim', 'Тем, кто у моста. Без платы. А сыну я сам позвоню. Спрошу, как он. Не когда вернётся.'],
-        ['halim', 'Первую лепёшку оставлю здесь. Вдруг заедет. Просто так.'],
-      ],
-      gift: { done: 'mill_flour', coins: 70, heal: true },
-    },
-    {
-      id: 'q_mill_after', when: 'quest:mill_flour=done', repeat: true,
-      lines: [
-        ['halim', 'Дозвонился. Сначала про мотор спорили. Потом он спросил, ел ли я.'],
-        ['halim', 'Завтра заедет. Мотор привезёт. Ну и ладно, пусть привозит.'],
-      ],
-      gift: { heal: true },
-    },
-    {
-      id: 'q_mill_start', when: '!quest:mill_flour=done', repeat: true,
-      lines: [
-        ['halim', 'Слышишь? Нет? Вот и я. Колесо третий день молчит. А люди у моста хлеб ждут.'],
-        ['hero', 'Что заклинило?'],
-        ['halim', 'Муфта в Шахте противовеса. Включи рычаг наверху. За шахтой привод: стопор выбивается только сверху.'],
-        ['halim', 'Ремень поднимет решётку сушильни. Там последний сухой мешок, высоко над зубьями. Сними, пока не отсырел.'],
-        ['hero', 'А сам туда как ходил?'],
-        ['halim', 'Не сам. Раньше вдвоём ходили.'],
-      ],
-      gift: { quest: 'mill_flour' },
-    },
-  ],
-  sitora: [
-    {
-      id: 'q_flood_return', when: 'item:flood_record & !quest:flood_record=done',
-      lines: [
-        ['sitora', 'Ты нашёл журнал. Дай посмотрю страницу с красной ниткой.'],
-        ['hero', 'В списке спасённых восемь человек. Девятая строка зачёркнута. Ситора, семь лет.'],
-        ['sitora', 'Я. Меня вынесли последней. Мать осталась у окна.'],
-        ['hero', 'Почему твоё имя вычеркнули?'],
-        ['sitora', 'Я сама попросила. Каждый раз, когда называли спасённых, мне казалось, что её оставили вместо меня. Потом перестала помнить, кого жду.'],
-        ['hero', 'Вернуть строку?'],
-        ['sitora', 'Верни. Ей было бы больно увидеть, что я всю жизнь вычёркиваю её дочь.'],
-        ['sitora', 'Помоги прикрепить страницу к стенду. Лампу положи рядом. Сама прочитаю.'],
-      ],
-      gift: { done: 'flood_record', coins: 60, flag: 'lake_names_restored' },
-    },
-    {
-      id: 'q_flood_after', when: 'quest:flood_record=done', repeat: true,
-      lines: [
-        ['sitora', 'Ситора, семь лет. Спасена. Мать — Меҳринисо. Теперь дочитываю до конца.'],
-        ['sitora', 'Свет вернул имя. А произнести его мне пришлось самой.'],
-      ],
-    },
-    {
-      id: 'q_flood_start', when: '!quest:flood_record=done', repeat: true,
-      lines: [
-        ['sitora', 'Я опять слышу стук в окно. Под водой ведь некому стучать.'],
-        ['hero', 'Это может быть затвор?'],
-        ['sitora', 'В Кессонах и западной нише водосброса стоят засовы. Сбей их, поток отпустит решётку аварийной полки.'],
-        ['sitora', 'Там остался журнал разлива. Принеси. Я не прошу никого искать на дне. Только бумагу.'],
-      ],
-      gift: { quest: 'flood_record' },
-    },
-  ],
   rafik: [
     {
       id: 'q_letters_done',
@@ -561,14 +328,14 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     letterTalk('baliqchi', [
       ['hero', 'Письмо. С озера.'],
       ['baliqchi', '«Пирс сам себя не починит. Лепёшки стынут». И подпись: «Тётя». Будто я по слову «стынут» не узнаю.'],
-      ['baliqchi', 'Отвечать не буду. Рыба не ждёт… Ладно. Отвечу. В четверг.'],
+      ['baliqchi', 'Отвечать не буду. Рыба не ждёт… Ладно. Буду. В четверг.'],
     ]),
     {
       id: 'q_float',
-      when: '(talk:f1 | talk:f3) & quest:float=none & !item:float',
+      when: 'talk:f1 & quest:float=none & !item:float',
       lines: [
         ['baliqchi', 'Беда. Щука утащила поплавок. Счастливый. Дедов.'],
-        ['baliqchi', 'Щука нагулялась в реке и ушла в Камыши на Искандеркуле. Ищи на дне, под корягой. У неё там, считай, сервант.'],
+        ['baliqchi', 'Щуки тут озёрные: нагуляется — и домой, в Камыши на Искандеркуле. На дно, под корягу. У них там, считай, сервант.'],
         ['baliqchi', 'Сам бы сплавал, да рыбак должен быть сухой. Это примета. Я её сам придумал, но держусь.'],
       ],
       gift: { quest: 'float' },
@@ -665,26 +432,6 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
       ['spelunker', '«Вадик, в пещере сыро. Ты надел шапку?»'],
       ['spelunker', 'Не надел. Не говори ей. Три недели под землёй, тьма, обвалы — а страшно всё равно маму.'],
     ]),
-    {
-      id: 'q_fann_trail_done',
-      when: 'quest:fann_trail=active & flag:' + F.rope,
-      lines: [
-        ['hero', 'Обход сухой, верёвка держится. У всех креплений по две насечки.'],
-        ['spelunker', 'Так метила Мавлуда. Я в отчёте написал «нашёл запасной лаз». Она ведь вела, просто шла позади и мел подавала.'],
-        ['spelunker', 'В новой копии будет «маршрут Мавлуды». А мой старый доклад пусть полежит без обложки.'],
-      ],
-      gift: { coins: FANN_TRAIL_REWARD, done: 'fann_trail' },
-    },
-    {
-      id: 'q_fann_trail_start',
-      when: 'has:light & quest:fann_trail=none & (!boss:dark | talk:v3)',
-      lines: [
-        ['spelunker', 'Пропустил людей к короткому выходу по своей схеме. Их окликнули уже у воды: после обвала моя стрелка вела в тупик.'],
-        ['spelunker', 'Мавлуда оставляла метки мелом. Я переписал крупные стрелки, а мелкие насечки пропустил. С твоим чароғом их ещё можно прочесть.'],
-        ['spelunker', 'Налево из Мышиного зала. Сверь путь и закрепи верёвку там, где под ногами сухо. На моей схеме больше ничего не рисуй на веру.'],
-      ],
-      gift: { quest: 'fann_trail' },
-    },
   ],
   astronom: [
     {
@@ -702,26 +449,6 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
       ['astronom', '«В анкете, в графе о близких, у вас прочерк. Просим уточнить до четверга».'],
       ['astronom', 'Сорок лет прочерк. А теперь, пожалуй, уточню. Тебя как записать, курьер?'],
     ]),
-    {
-      id: 'q_observatory_done',
-      when: 'quest:observatory=active & flag:' + O.beacon,
-      lines: [
-        ['hero', 'Снизу ответили дважды. Вы это отметите?'],
-        ['astronom', 'Я тут сорок лет пишу, что видел в небе. Сегодня запишу, что кто-то внизу увидел меня.'],
-        ['astronom', 'Оставим гореть. Про звёзды можно поговорить, когда они доберутся и снимут мокрые сапоги.'],
-      ],
-      gift: { coins: OBSERVATORY_REWARD, done: 'observatory' },
-    },
-    {
-      id: 'q_observatory_start',
-      when: 'has:hook & has:light & quest:observatory=none',
-      lines: [
-        ['astronom', 'Я попросил Мадину закрыть нижний фонарь. Его дым шёл прямо в трубу. Она спросила, как теперь искать тропу в снегу. Я ей не ответил.'],
-        ['astronom', 'За куполом есть старая сигнальная лампа. До неё два кольца. Только не борись со ставней: пережди порыв и зафиксируй её.'],
-        ['astronom', 'У линзы подержи чароғ. Один тёплый огонь сверху. Если кто-то ещё идёт, внизу ответят два раза.'],
-      ],
-      gift: { quest: 'observatory' },
-    },
   ],
   bolo: [
     {
@@ -780,8 +507,6 @@ export function applyQuestGift(s: SaveData, g: Gift): void {
 
 /** Названия предметов, которые переходят из рук в руки. */
 export const ITEM_NAMES: Record<string, string> = {
-  mill_flour: 'Мешок сухого зерна',
-  flood_record: 'Журнал разлива',
   thermos: 'Термос чая',
   crystal: 'Кристалл',
   starmap: 'Звёздная карта',

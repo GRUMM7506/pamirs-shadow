@@ -1,10 +1,11 @@
 /** Процент прохождения: способности, стражи, улучшения, фрески, комнаты, амулеты, тайники, поручения. */
-import { allRooms } from '../world/world';
+import { allRooms, getRoom } from '../world/world';
 import { parseRoom } from '../world/room';
 import { AMULETS } from './amulets';
 import { FRESCO_IDS } from './lore';
 import { questsDone } from './quests';
 import type { SaveData } from './save';
+import { retiredRoom } from './classic-checkpoint';
 
 let upgradesTotal = -1;
 function countUpgrades(): number {
@@ -15,6 +16,12 @@ function countUpgrades(): number {
   return n;
 }
 
+// Coordinates and raw inventory are preserved; only the classic statistic excludes retired room items.
+function classicItem(k: string): boolean {
+  const room = /^(?:secret|heart|vessel):([^:]+):/.exec(k)?.[1];
+  return !room || !retiredRoom(room) || !!getRoom(room);
+}
+
 let secretsTotal = -1;
 /** Тайники: найдено и всего. */
 export function secretsFound(s: SaveData): [number, number] {
@@ -22,7 +29,7 @@ export function secretsFound(s: SaveData): [number, number] {
     secretsTotal = 0;
     for (const r of allRooms()) for (const e of parseRoom(r).ents) if (e.type === 'secret') secretsTotal++;
   }
-  return [Math.min(secretsTotal, s.collected.filter((k) => k.startsWith('secret:')).length), secretsTotal];
+  return [Math.min(secretsTotal, s.collected.filter((k) => k.startsWith('secret:') && classicItem(k)).length), secretsTotal];
 }
 
 export const BOSS_IDS = ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard', 'shadow'] as const;
@@ -46,7 +53,7 @@ export function roomsSeen(s: SaveData): [number, number] {
 }
 
 export function completion(s: SaveData): number {
-  const ups = s.collected.filter((k) => k.startsWith('heart:') || k.startsWith('vessel:')).length;
+  const ups = s.collected.filter((k) => (k.startsWith('heart:') || k.startsWith('vessel:')) && classicItem(k)).length;
   const [seen, rooms] = roomsSeen(s);
   const parts: [number, number, number][] = [
     [s.abilities.length, ABILITY_COUNT, 20],

@@ -37,6 +37,8 @@ export interface SaveData {
   /** Комната и чайхана, где сохранились. */
   room: string;
   saveId: string;
+  /** Прежний адрес самовара в тестовом мире 3.13, если комнаты больше нет. */
+  archivedCheckpoint?: { room: string; saveId: string };
   abilities: Ability[];
   maxHp: number;
   heartShards: number;

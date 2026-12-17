@@ -53,6 +53,7 @@ import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
 import { enterFrame, leaveFrame } from '../ui/viewframe';
 import { MOVERS, npcPlace, rafikRoom, trueEnding } from './lore';
+import { restoreClassicCheckpoint } from './classic-checkpoint';
 import { canChoosePriceEnding, isPriceEnding, priceEndingPending, type PriceEnding } from './price-ending';
 import { checkAchievements, unlockAchievement } from '../ui/achievements';
 import { HUNT_GOAL } from './quests';
@@ -361,7 +362,13 @@ export class Play implements Scene, PlayerHost {
       this.ghost = this.game.settings.ghost ? loadBestGhost('main') : null;
     }
     if (this.startAt) this.loadRoom(this.startAt.id, { x: this.startAt.x, y: this.startAt.y });
-    else this.loadRoom(this.save.room, this.save.saveId || this.save.room !== 'c_roof' ? 'save' : 'start');
+    else {
+      const recovered = restoreClassicCheckpoint(this.save);
+      this.loadRoom(this.save.room, this.save.saveId || this.save.room !== 'c_roof' ? 'save' : 'start');
+      if (recovered) this.toastMsg('Прежней комнаты нет на этой карте. Герой вернулся к самовару.', '#eed8aa');
+      // На входе не перезаписываем слот: исходный прогресс остаётся нетронутым
+      // до следующего обычного сохранения, а тогда старый адрес остаётся в копии данных.
+    }
     if (this.rush && this.rush.arenas.length > 1) this.toastMsg(`Страж 1 из ${this.rush.arenas.length}`, '#ffd46b');
   }
 
@@ -482,6 +489,10 @@ export class Play implements Scene, PlayerHost {
       if (prevZone) this.autosave();
     }
     if (this.rush) this.sealArena();
+    // Слот из 3.13 мог уже победить Тень, но ещё не выбрать развязку.
+    // В классической комнате хранителя нет: завершаем бой старым финалом.
+    if (def.boss === 'shadow' && priceEndingPending(this.save) && !this.room.ents.some((e) => e.type === 'finaleKeeper'))
+      this.startEnding();
     // платформа прошлой комнаты героя больше не везёт
     this.player.platformDx = 0;
     // арена непобеждённого стража — тишина до пробуждения. Тихо: победный аккорд — только когда страж
@@ -534,7 +545,7 @@ export class Play implements Scene, PlayerHost {
       this.save.ending = choice;
       this.save.flags['ending:' + choice] = 1;
       this.save.flags.hisor_finale_chosen = 1;
-    } else if (priceEndingPending(this.save)) {
+    } else if (priceEndingPending(this.save) && this.room.ents.some((e) => e.type === 'finaleKeeper')) {
       if (!this.ents.some((e) => e instanceof FinaleKeeper)) {
         const def = this.room.ents.find((e) => e.type === 'finaleKeeper');
         const keeper = def ? spawnEntity(def, this) : null;

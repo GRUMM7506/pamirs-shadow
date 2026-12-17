@@ -1,18 +1,9 @@
-import { SOGD_EVACUATION_LEGACY, SOGD_PUBLIC } from '../world/sogd-evacuation';
-import { THRESHOLD, THRESHOLD_LEGACY } from '../world/panjakent-threshold';
-import { afterwatchGoal } from '../game/afterwatch';
-import { HISOR_LEDGER as HL, HISOR_LEDGER_LEGACY } from '../world/hisor-ledger';
-import { PAMIR_RETURN as R, PAMIR_RETURN_LEGACY } from '../world/pamir-return';
 /** «Куда идти»: следующий шаг песни — святилище или страж — без спойлеров. Для журнала и карты. */
 import type { Ability } from '../game/player';
 import type { SaveData } from '../game/save';
 import type { BOSS_IDS } from '../game/completion';
-import { FRESCO_IDS, SONG, songCount } from '../game/lore';
-import { priceEndingPending, priceEndingReadiness } from '../game/price-ending';
-import { ROAD, ROAD_LEGACY } from '../world/road-to-varzob';
-import { WATCH_ROUTE as W, WATCH_ROUTE_LEGACY } from '../world/pamir-watch-route';
-import { CLIFF, UPPER_BEACON } from '../world/varzob-cliff';
-import { LAKE_GUIDE as GUIDE } from '../world/lake-guide';
+import { FRESCO_IDS } from '../game/lore';
+import { priceEndingPending } from '../game/price-ending';
 import type { ZoneId } from '../world/zones';
 
 interface Step {
@@ -28,8 +19,8 @@ const SONG_STEPS: Step[] = [
   { zone: 'city', room: 'c_shrine', ability: 'dash' },
   { zone: 'city', room: 'c_boss', boss: 'serpent' },
   { zone: 'varzob', room: 'v_gorge', ability: 'pogo' },
-  { zone: 'varzob', room: 'v_bridge', boss: 'dev' },
   { zone: 'varzob', room: 'v_wall', ability: 'wall' },
+  { zone: 'varzob', room: 'v_bridge', boss: 'dev' },
   { zone: 'lake', room: 'l_cave', ability: 'swim' },
   { zone: 'lake', room: 'l_deep', boss: 'nahang' },
   { zone: 'ruins', room: 'r_shrine', ability: 'light' },
@@ -49,101 +40,21 @@ export interface NextGoal {
 }
 
 export function whereNext(s: SaveData): NextGoal {
-  const coda = afterwatchGoal(s);
-  if (coda) return { zone: 'hisor', room: 'h_gate', text: coda };
-  if (priceEndingPending(s)) {
-    const { lines, total } = priceEndingReadiness(s);
-    return { zone: 'hisor', room: 'h_throne', text: `Решение у печати. Песня: ${lines}/${total}. Можно вернуться.` };
-  }
+  if (priceEndingPending(s))
+    return { zone: 'hisor', room: 'h_throne', text: 'Тень уже побеждена. Вернись к трону Хисора, чтобы увидеть развязку.' };
   for (const st of SONG_STEPS) {
     if (st.ability) {
-      if (st.ability === 'pogo' && !s.abilities.includes('pogo') && !s.flags[ROAD.done] && !ROAD_LEGACY.some((id) => s.visited.includes(id))) {
-        if (!s.flags[ROAD.brief]) return { zone: 'varzob', room: 'v_foot', text: 'Насиба ждёт на остановке над Телебашней. Дорогу пока не открыли.' };
-        if (!s.flags[ROAD.signal]) return { zone: 'varzob', room: 'v_road_transfer', text: 'Под навесами налево. Переедь на канатной площадке и подними дорожный флажок.' };
-        return { zone: 'varzob', room: 'v_foot', text: 'Вернись к Насибе на Подножие: дневной флажок уже виден.' };
-      }
-      if (st.ability === 'swim' && !s.abilities.includes('swim') && !s.flags[UPPER_BEACON] &&
-          !s.flags['boss:nahang'] && !s.bosses.includes('nahang')) {
-        if (s.visited.includes('v_upper_channel') || s.visited.includes('v_upper_beacon'))
-          return { zone: 'varzob', room: 'v_upper_beacon', text: 'От Горячего ключа вверх и вправо по Каналу стока. Зажги фонарь над ущельем: он откроет дорогу к озеру.' };
-        return { zone: 'varzob', room: 'v_spring', text: 'Дорога к озеру пока закрыта. У Горячего ключа взберись по стене к верхнему фонарю.' };
-      }
-      if (st.ability === 'hook' && !s.abilities.includes('hook') && !s.flags[W.ready] && !s.flags['boss:leopard']
-          && !s.bosses.includes('leopard') && !WATCH_ROUTE_LEGACY.some((id) => s.visited.includes(id))) {
-        if (!s.flags[W.clear]) return { zone: 'pamir', room: 'p_watch_gully', text: 'С Ветреного уступа иди вправо. Сбей лёд со стопора ударом сверху.' };
-        if (!s.flags[W.call]) return { zone: 'pamir', room: 'p_watch_board', text: 'Вызови Мадину по трубе у журнала дежурных.' };
-        return { zone: 'pamir', room: 'p_watch_board', text: 'Поднимись к ручке заслонки. Потом вернись на Ветреный уступ и поднимись к святилищу.' };
-      }
-      if (st.ability === 'light' && !s.abilities.includes('light') && !s.flags[THRESHOLD.witnessed] && !THRESHOLD_LEGACY.some((id) => s.visited.includes(id))) {
-        if (!['r_stair', 'r_watch', 'r_threshold_yard'].some((id) => s.visited.includes(id)))
-          return { zone: 'lake', room: 'l_tunnel', text: 'Из Катера в Подводный ход. Верхний поток влево, к Ступеням.' };
-        return { zone: 'ruins', room: 'r_threshold_yard', text: 'Со Ступеней налево мимо башни. Смотритель ждёт во Дворе порога.' };
-      }
-      // Бронзовый страж ещё не открывает восточный выход из Зала имён.
-      if (st.ability === 'double' && !s.flags[SOGD_PUBLIC]
-          && !(s.flags['boss:dark'] || s.bosses.includes('dark'))
-          && !SOGD_EVACUATION_LEGACY.some((id) => s.visited.includes(id))) {
-        if (!s.flags['sogd_edict:open'])
-          return { zone: 'ruins', room: 'r_sogd_edict', text: 'С Провала налево. Посвети на приказ в Палате печатей.' };
-        if (!s.flags['sogd_cloth:open'])
-          return { zone: 'ruins', room: 'r_sogd_cloth', text: 'В Красильных сводах поднимись к полотну и посвети на него.' };
-        if (!s.visited.some((id) => id === 'r_sogd_gate_inside' || id === 'r_sogd_cistern' || id === 'r_sogd_names'))
-          return { zone: 'ruins', room: 'r_sogd_gate_top', text: 'Из Красильных сводов налево, под Западные ворота.' };
-        return { zone: 'ruins', room: 'r_sogd_names', text: 'В Зале имён посвети на обе записи у дальней решётки.' };
-      }
       if (s.abilities.includes(st.ability)) continue;
       return { zone: st.zone, room: st.room, text: 'Здесь ждёт святилище и новый дар. На карте цель мерцает золотом.' };
     }
     if (st.boss && (s.flags['boss:' + st.boss] || s.bosses.includes(st.boss))) continue;
-    if (st.boss === 'dev') {
-      if (!s.flags[CLIFF.crossing]) {
-        if (!s.flags[CLIFF.sluice]) return { zone: 'varzob', room: 'v_gorge', text: 'Отведи воду ударом сверху по заслонке в Камнепаде.' };
-        if (!s.flags[CLIFF.braced]) return { zone: 'varzob', room: 'v_cliff', text: 'На Обрыве ударь сверху сначала по левому устою, затем по бегущей скобе.' };
-        return { zone: 'varzob', room: 'v_cliff', text: 'Настил закреплён. С правого уступа Обрыва поднимайся к мосту.' };
-      }
-      return { zone: 'varzob', room: 'v_bridge', text: 'С Обрыва поднимись справа на Карниз. С Карниза прыгни на левый уступ и иди влево к Мосту Дева.' };
-    }
-    if (st.boss === 'serpent' && s.flags.c_dispatch_done && !s.flags.c_caller_met && !s.visited.includes('c_boss'))
-      return { zone: 'city', room: 'c_last_call', text: 'От Окна диспетчерской иди вправо через Коммутатор. Мастер ещё в будке.' };
-    if (st.boss === 'dark' && !s.flags.fann_echo_addressed)
-      return { zone: 'caves', room: 'k_fann_echo', text: 'Камера отзвука — слева от Корней гор.' };
-    if (st.boss === 'leopard') {
-      if (!s.flags.pamir_relief_done) {
-        return s.flags.pamir_rope_set
-          ? { zone: 'pamir', room: 'p_relief_winch', text: 'На Канатной станции подними дозорного лебёдкой.' }
-          : { zone: 'pamir', room: 'p_relief_ledge', text: 'На Карнизе страховки зацепи золотое кольцо.' };
-      }
-      // Старый визит обходит только ворота донесения, не ворота спасения.
-      if (!s.flags[R.sent] && !PAMIR_RETURN_LEGACY.some((id) => s.visited.includes(id)))
-        return { zone: 'pamir', room: 'p_return_vane', text: s.flags[R.raised]
-          ? 'На Сигнальном выступе прочти ответ в верхнем оконце.'
-          : 'Потяни красное кольцо нитью света. Оно за станцией.' };
-    }
-    if (st.boss === 'shadow' && !s.visited.some((id) => id.startsWith('h_'))) {
-      const route = s.visited.includes('c_roof') ? '«В путь»: Крыши. Вниз в Переулок и налево.' : 'В Душанбе: с Крыш вниз, затем налево.';
-      return { zone: 'city', room: 'c_alley', text: route };
-    }
-    if (st.boss === 'shadow' && s.flags[R.sent] && !s.bosses.includes('shadow') &&
-        !s.flags[HL.done] && !HISOR_LEDGER_LEGACY.some((id) => s.visited.includes(id))) {
-      if (!s.flags.hisor_watch_kept)
-        return { zone: 'hisor', room: 'h_seal_test', text: 'От Ворот Хисора поднимись к пробному затвору. Сафар ждёт дальше у поста.' };
-      return { zone: 'hisor', room: 'h_open_ledger', text: 'Из Тёмного зала иди влево в Архив открытой смены. Сверь обе книги у стола.' };
-    }
-    if (st.boss === 'nahang') {
-      if (s.bosses.includes('nahang')) continue;
-      if (s.flags[GUIDE.done]) return { zone: 'lake', room: 'l_deep', text: 'Белый флажок поднят. Оба спуска в Глубину открыты.' };
-      if (!s.flags[GUIDE.line]) return { zone: 'lake', room: 'l_guide_inlet', text: 'Зебо ждёт в Бухте, слева от Пещеры пловца.' };
-      if (!s.flags[GUIDE.bell]) return { zone: 'lake', room: 'l_guide_bell', text: 'Нырни слева от Зебо. Звонок за Раздвоенным потоком.' };
-      return { zone: 'lake', room: 'l_guide_inlet', text: 'К Зебо за флажком. Нижний поток несёт в Бухту.' };
-    }
     return {
       zone: st.zone,
       room: st.room,
       text: st.boss === 'shadow' ? 'Шесть стражей спят. Тень ждёт на троне крепости.' : 'Страж этой зоны ещё не спит. За ним — дорога дальше.',
     };
   }
-  const verses = songCount(s);
-  if (verses < SONG.length || s.frescoes.length < FRESCO_IDS.length)
-    return { zone: 'city', room: null, text: `Песня: ${verses}/${SONG.length}. Фрески: ${s.frescoes.length}/${FRESCO_IDS.length}. Можно вернуться.` };
+  if (s.frescoes.length < FRESCO_IDS.length)
+    return { zone: 'city', room: null, text: `Песня допета. Фрески: ${s.frescoes.length} из ${FRESCO_IDS.length} — с ними финал будет другим.` };
   return { zone: 'tugai', room: null, text: 'Всё главное найдено. Остались тайники, поручения и стражи вне песни.' };
 }

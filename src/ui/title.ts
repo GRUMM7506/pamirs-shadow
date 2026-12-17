@@ -18,6 +18,7 @@ import { completion, formatTime } from '../game/completion';
 import { skinOwned } from '../game/skins';
 import { DIFFICULTIES, hardcoreUnlocked, RULES, type Difficulty } from '../game/difficulty';
 import { getRoom } from '../world/world';
+import { retiredRoom } from '../game/classic-checkpoint';
 import { ZONE_ORDER, ZONES } from '../world/zones';
 import { navigate, UI } from './frame';
 import { drawBar, drawDivider, drawHints, drawPanel, drawPlate, drawStar, K, menuItem, neonText, vignette } from './kit';
@@ -73,7 +74,9 @@ export function lastSlot(): number {
 
 export function startGame(game: Game, save: SaveData, slot: number): void {
   storeSet(LAST_KEY, String(slot));
-  writeSlot(slot, save);
+  // A retired room can be continued without writing over its original slot.
+  // Play translates its checkpoint in memory; ordinary autosave then keeps the old address.
+  if (getRoom(save.room) || !retiredRoom(save.room)) writeSlot(slot, save);
   sound.unlock();
   // Подготовка идёт во время прежнего затемнения; медленная сеть не блокирует вход.
   warmSaveAtmos(save);
@@ -82,7 +85,9 @@ export function startGame(game: Game, save: SaveData, slot: number): void {
 
 /** Выбранная зона готовится, пока игрок ещё находится в меню. */
 function warmSaveAtmos(save: SaveData | null | undefined): void {
-  void prepareAtmos(getRoom(save?.room ?? 'c_roof')?.zone ?? 'city');
+  const id = save?.room ?? 'c_roof';
+  const room = getRoom(id) ?? getRoom(retiredRoom(id)?.[0] ?? 'c_roof');
+  void prepareAtmos(room?.zone ?? 'city');
 }
 
 type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'keys' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install' | 'news';
