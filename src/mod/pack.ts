@@ -1,3 +1,4 @@
+import { expedition } from '../world/expedition-mode';
 /**
  * Набор игры — один JSON-файл с правками поверх встроенной игры: сюжет, комнаты, числа, облик.
  * Его делает редактор (отдельный закрытый репозиторий, только у разработчика), а игра применяет при запуске (`load.ts`).
@@ -82,6 +83,20 @@ export const ENT_TYPES = new Set([
 ]);
 /** Самая большая комната — столько клеток карты в ширину и высоту. */
 export const ROOM_MAX = 6;
+
+// Long, masked expedition shafts and galleries in the atlas exceed the
+// square editor preset. Bound the backing canvas independently of aspect.
+export function roomLimits(r: Pick<RoomDef, 'w' | 'h' | 'footprint'>) {
+  return expedition && Array.isArray(r.footprint)
+    ? { width: Math.min(8, Math.floor(60 / r.h)), height: Math.min(17, Math.floor(60 / r.w)) }
+    : { width: ROOM_MAX, height: ROOM_MAX };
+}
+
+function validRoomSize(r: RoomDef): boolean {
+  if (!Number.isInteger(r.w) || !Number.isInteger(r.h) || r.w < 1 || r.h < 1) return false;
+  const limit = roomLimits(r);
+  return r.w <= limit.width && r.h <= limit.height;
+}
 
 export interface Issue {
   /** error — набор не применится; warn — применится, но стоит посмотреть. */
@@ -314,8 +329,10 @@ export function checkPack(p: GamePack): Issue[] {
     if (r.sceneryDensity !== undefined && !(r.sceneryDensity >= 0 && r.sceneryDensity <= 2)) err(at, 'sceneryDensity: число от 0 до 2');
     if (r.foreground !== undefined && typeof r.foreground !== 'boolean') err(at, 'foreground: нужно да или нет');
     if (r.foregroundOffset !== undefined && !(Number.isInteger(r.foregroundOffset) && r.foregroundOffset >= -64 && r.foregroundOffset <= 64)) err(at, 'foregroundOffset: целое число от -64 до 64');
-    const sized = Number.isInteger(r.w) && Number.isInteger(r.h) && r.w >= 1 && r.h >= 1 && r.w <= ROOM_MAX && r.h <= ROOM_MAX;
-    if (!sized) err(at, `размер комнаты — от 1×1 до ${ROOM_MAX}×${ROOM_MAX} клеток карты`);
+    const sized = validRoomSize(r);
+    if (!sized) err(at, expedition && r.footprint
+      ? 'размер маски от 1×1 до 8×17, не более 60 клеток в прямоугольнике'
+      : `размер комнаты — от 1×1 до ${ROOM_MAX}×${ROOM_MAX} клеток карты`);
     else for (const e of checkRoomShape(r)) err(at, e.replace(`${r.id}: `, ''));
     world.set(id, r);
     if (!sized) continue;
@@ -350,7 +367,7 @@ export function checkPack(p: GamePack): Issue[] {
   }
   const cells = new Map<string, string>();
   for (const r of world.values()) {
-    if (!Number.isInteger(r.w) || !Number.isInteger(r.h) || r.w > ROOM_MAX || r.h > ROOM_MAX) continue;
+    if (!validRoomSize(r)) continue;
     for (let y = 0; y < r.h; y++) {
       for (let x = 0; x < r.w; x++) {
         if (!ownsCell(r,x,y)) continue;
