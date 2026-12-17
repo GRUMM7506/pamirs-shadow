@@ -1,3 +1,4 @@
+import { touchPoints } from './touch-points';
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
@@ -250,18 +251,19 @@ test('Тач: стик и скольжение с прыжка на рывок �
       const p=w.__dev.play()!;return [p.player.cx,p.player.bottom,p.hp,p.save.flags.c_dispatch_signal];
     },n);
     const initial=await tick(0);
+    const { jump, dash } = await touchPoints(page, ['jump', 'dash'] as const);
     const both=async(type:'touchStart'|'touchMove',x:number,y:number)=>{
       await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:[{x:140,y:315,id:1},{x,y,id:2}]});
       await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
     };
     const flush=()=>page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
     await move(140,315);await flush();await tick(2);
-    await both('touchStart',792,341);await tick(28);
-    await both('touchMove',734,280);await tick(15);
+    await both('touchStart',...jump);await tick(28);
+    await both('touchMove',...dash);await tick(15);
     await end();const perch=await tick(20);
     expect(perch[1]).toBe(208);
-    await down();await move(140,315);await both('touchStart',792,341);await tick(14);
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:90,y:315,id:1},{x:792,y:341,id:2}]});await flush();await tick(40);await end();const receiver=await tick(7);
+    await down();await move(140,315);await both('touchStart',...jump);await tick(14);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:90,y:315,id:1},{x:jump[0],y:jump[1],id:2}]});await flush();await tick(40);await end();const receiver=await tick(7);
     expect(receiver[0]).toBeGreaterThanOrEqual(278);
     expect(receiver[2]).toBe(initial[2]);
     await down();await move(90,272);await flush();expect((await tick(2))[3]).toBe(1);

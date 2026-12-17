@@ -1,3 +1,4 @@
+import { touchPoints } from './touch-points';
 import { expect, test } from "@playwright/test";
 import type { Game } from "../src/game/game";
 import type { Loop } from "../src/engine/loop";
@@ -11,13 +12,9 @@ test("Водомер · мультитач без подмены кнопок", 
     const { __game: g, __loop: l, __dev: d } = window as unknown as W;
     l.stop();
     for (let i = 0; i < 50; i++) g.update();
-    const { touchSize: k, touchOffsetX: ox, touchOffsetY: oy } = g.settings;
     return {
       x: d.play()!.player.cx,
       hp: d.play()!.hp,
-      jx: 2 * (480 - 36 * k + ox),
-      jy: 2 * (270 - 34 * k + oy),
-      k,
     };
   });
   const client = await page.context().newCDPSession(page);
@@ -37,9 +34,8 @@ test("Водомер · мультитач без подмены кнопок", 
         z = p.player;
       return [z.cx, z.bottom, p.hp, g.input.device, z.state] as const;
     }, n);
-  const right = [162, 436],
-    jump = [start.jx, start.jy],
-    dash = [start.jx - 80 * start.k, start.jy - 84 * start.k];
+  const right = [162, 436];
+  const { jump, dash } = await touchPoints(page, ['jump', 'dash'] as const);
   await touch("touchStart", [102, 436]);
   await touch("touchMove", right);
   const lead = await step(18);

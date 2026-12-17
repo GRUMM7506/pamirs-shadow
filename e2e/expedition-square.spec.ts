@@ -1,3 +1,4 @@
+import { touchPoints } from './touch-points';
 import { test, expect, type Page } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Game } from '../src/game/game';
@@ -144,9 +145,8 @@ test('Underpass • measure the two-dash chain using touch input', async ({ page
       };
     }, frames);
   const successes: number[] = [];
-  const right = [162, 436],
-    jump = [888, 472],
-    dash = [808, 388];
+  const right = [162, 436];
+  const { jump, dash } = await touchPoints(page, ['jump', 'dash'] as const);
   const move = async (frames: number, action?: number[]) => {
     const buttons = action ? [action] : [];
     await touch('touchStart', [102, 436], ...buttons);

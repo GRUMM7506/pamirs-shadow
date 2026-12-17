@@ -1,3 +1,4 @@
+import { touchPoints } from './touch-points';
 import { copyRoofCheckpoint } from '../src/game/expedition-copy';
 import { test, expect } from '@playwright/test';
 import type { Game } from '../src/game/game';
@@ -39,7 +40,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   }, back);
   const client = useTouch ? await page.context().newCDPSession(page) : null;
   const directions: Record<string, number[]> = { r: [162,436], l: [42,436], u: [102,376], d: [102,496] };
-  const actions: Record<string, number[]> = { j: [888,472], a: [788,480], c: [808,388] };
+  const actions = { j: 'jump', a: 'attack', c: 'dash' } as const;
   const contact = async (type: 'touchStart' | 'touchMove' | 'touchEnd', points: number[][]) => {
     await client!.send('Input.dispatchTouchEvent', {
       type, touchPoints: points.map(([x,y], i) => ({ id: i+1, x, y })),
@@ -111,8 +112,10 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
       const gesture = client && buttons;
       if (gesture) {
         const move = directions[buttons[0]];
-        const fingers = [...buttons].filter(k => k in actions).map(k => actions[k]);
         const point = await menuPoint(buttons === 'b');
+        const actionIds = [...buttons].filter((k): k is keyof typeof actions => k in actions).map(k => actions[k]);
+        const centers = actionIds.length ? await touchPoints(page, actionIds) : null;
+        const fingers: number[][] = actionIds.map(id => centers![id]);
         if (buttons === 'e' || buttons === 'b') fingers.push(point);
         await contact('touchStart', move ? [[102,436], ...fingers] : fingers);
         if (move) await contact('touchMove', [move, ...fingers]);
@@ -326,9 +329,8 @@ test('Bazaar • keyboard and touch flight envelopes', async ({ page }, info) =>
       type,
       touchPoints: points.map(([x, y], i) => ({ id: i + 1, x, y })),
     });
-  const right = [162, 436],
-    jump = [888, 472],
-    dash = [808, 388];
+  const right = [162, 436];
+  const { jump, dash } = await touchPoints(page, ['jump', 'dash'] as const);
   const results: number[][] = [];
   for (const mobile of [false, true]) {
     const windows: number[] = [];
@@ -430,6 +432,7 @@ test(jump.name + ' • dash timing on both inputs', async ({ page }) => {
   await page.waitForFunction(() => !!(window as unknown as W).__loop);
   await page.evaluate(() => (window as unknown as W).__loop.stop());
   const client = await page.context().newCDPSession(page);
+  const positions = await touchPoints(page, ['jump', 'dash'] as const);
   const advance = (ticks: number) => page.evaluate((ticks) => {
     const g = (window as unknown as W).__game;
     for (let i = 0; i < ticks; i++) g.update();
@@ -460,12 +463,12 @@ test(jump.name + ' • dash timing on both inputs', async ({ page }) => {
         await touch('touchMove', stick);
       } else await page.keyboard.down(direction);
       expect((await advance(jump.lead)).x).toBe(jump.takeoff);
-      if (mobile) await touch('touchStart', stick, [888,472]);
+      if (mobile) await touch('touchStart', stick, positions.jump);
       else await page.keyboard.down('KeyZ');
       // Zero is the no-dash control.
       await advance(delay || 44);
       if (delay) {
-        if (mobile) await touch('touchStart', stick, [888,472], [808,388]);
+        if (mobile) await touch('touchStart', stick, positions.jump, positions.dash);
         else await page.keyboard.down('KeyC');
         await advance(11);
         if (!holdJump) {
