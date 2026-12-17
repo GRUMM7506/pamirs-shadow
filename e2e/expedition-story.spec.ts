@@ -413,3 +413,40 @@ test('Varzob • the weight requires a downward strike after finding the shrine'
   await page.keyboard.up('ArrowDown');
   expect((await tick(20)).flags.v_river_sluice).toBe(1);
 });
+
+test('Varzob • the sluice seals the upper approach and the ground', async ({ page }) => {
+  const { stand, press, tick } = await city(page);
+  await stand('v_gorge', 24, 42);
+  await page.keyboard.down('ArrowRight');
+  await press('KeyZ', 20);
+  await press('KeyC', 11);
+  const blocked = await tick(65);
+  await page.keyboard.up('ArrowRight');
+  expect(blocked.room).toBe('v_gorge');
+  expect(blocked.x).toBeLessThan(27 * 16);
+  await stand('v_gorge', 25, 45, {v_river_sluice: 1});
+  await press('ArrowRight', 46);
+  expect((await tick(50)).room).toBe('v_camp');
+});
+
+test('Varzob • plunge pools lift a falling player, carry them and allow a jump out', async ({page}) => {
+  const { stand, tick, press } = await city(page);
+  const state = () => page.evaluate(() => {
+    const p = (window as unknown as W).__game.scene as Play;
+    return { wet:p.player.inWater, swim:p.has('swim'), hp:p.hp, x:p.player.cx/16, bottom:p.player.bottom/16 };
+  });
+  for (const [room,x,surface] of [['v_spray',32,31],['v_falls',43,65]] as const) {
+    await stand(room,x,surface-1);
+    await tick(22);
+    const floating = await state();
+    expect(floating).toMatchObject({wet:true,swim:false,hp:5});
+    expect(floating.bottom).toBeLessThan(surface+1.2);
+    await tick(24);
+    const carried = await state();
+    expect(carried.x).toBeLessThan(floating.x);
+    await press('KeyZ',12);
+    const airborne = await state();
+    expect(airborne.wet).toBe(false);
+    expect(airborne.bottom).toBeLessThan(surface);
+  }
+});

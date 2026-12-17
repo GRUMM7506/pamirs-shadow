@@ -45,7 +45,7 @@ export const bridge: RoomDef[] = [
       { type: 'gate', x: 29, y: 6, h: 5, flag: 'all:c_rating_wheel,c_service_bridge_hatch', style: 'bars' },
       {
         type: 'sign',
-        x: 22,
+        x: 20,
         y: 10,
         text: 'Мастер вывесок складывал сюда таблички без домов. У каждого адреса остался чей-то голос.',
       },

@@ -267,9 +267,24 @@ export class Liquids {
   }
 
   /** Высота волны в точке (px, отрицательная — вверх). */
-  private wave(x: number, t: number): number {
+  private wakes: { x:number; y:number; start:number; force:number }[] = [];
+  disturb(x:number, y:number, time:number, force:number) {
+    const span = this.spans.find(s => !s.lava && x >= s.x0 && x < s.x1 && Math.abs(y-s.y) <= TILE+6);
+    if (!span) return;
+    if (this.wakes.length >= 8) this.wakes.shift();
+    this.wakes.push({ x,y:span.y,start:time,force });
+  }
+
+  private wave(x: number, t: number, surface: number): number {
     if (!graphics().waterWaves) return 0;
-    return (
+    let ripple = 0;
+    for (const wake of this.wakes) {
+      const age = t-wake.start;
+      if (age < 0 || age >= 56 || wake.y !== surface) continue;
+      const d = Math.abs(x-wake.x)-age*1.45;
+      if (Math.abs(d)<18) ripple -= Math.cos(d*.32)*(1-Math.abs(d)/18)*(1-age/56)*wake.force;
+    }
+    return (ripple +
       Math.sin(x * 0.075 + t * 0.045) * 1.1 +
       Math.sin(x * 0.19 - t * 0.07) * 0.55 +
       Math.sin(x * 0.031 + t * 0.021) * 0.8
@@ -302,7 +317,7 @@ export class Liquids {
       if (x1 <= x0) continue;
       const y = Math.max(s.y, sy) - camY;
       const waveY = (x: number): number =>
-        Math.max(y, Math.min(sy + h - camY, s.y - camY + 2.5 + this.wave(x, t)));
+        Math.max(y, Math.min(sy + h - camY, s.y - camY + 2.5 + this.wave(x, t, s.y)));
       ctx.moveTo(x0 - camX, y);
       ctx.lineTo(x0 - camX, waveY(x0));
       for (let x = x0 + ws; x < x1; x += ws) ctx.lineTo(x - camX, waveY(x));
@@ -384,9 +399,9 @@ export class Liquids {
       const ws = HD.s < 2 ? 4 : 2;
       ctx.beginPath();
       ctx.moveTo(x0 - camX, y0 + 7);
-      for (let x = x0; x <= x1; x += ws) ctx.lineTo(x - camX, y0 + this.wave(x, t));
+      for (let x = x0; x <= x1; x += ws) ctx.lineTo(x - camX, y0 + this.wave(x, t, s.y));
       // последняя точка — ровно у берега: иначе край волны мигал, пока камера едет
-      ctx.lineTo(x1 - camX, y0 + this.wave(x1, t));
+      ctx.lineTo(x1 - camX, y0 + this.wave(x1, t, s.y));
       ctx.lineTo(x1 - camX, y0 + 7);
       ctx.closePath();
       const g = ctx.createLinearGradient(0, y0 - 2, 0, y0 + 7);
@@ -396,11 +411,11 @@ export class Liquids {
       ctx.fill();
       ctx.beginPath();
       for (let x = x0; x <= x1; x += ws) {
-        const y = y0 + this.wave(x, t);
+        const y = y0 + this.wave(x, t, s.y);
         if (x === x0) ctx.moveTo(x - camX, y);
         else ctx.lineTo(x - camX, y);
       }
-      ctx.lineTo(x1 - camX, y0 + this.wave(x1, t));
+      ctx.lineTo(x1 - camX, y0 + this.wave(x1, t, s.y));
       ctx.strokeStyle = rgba(this.foam, 0.9);
       ctx.lineWidth = 0.9;
       ctx.stroke();
@@ -417,7 +432,7 @@ export class Liquids {
         ctx.globalAlpha = (tw - 0.55) * 2;
         ctx.fillRect(
           gx - camX,
-          y0 + this.wave(gx, t) + 1.5 + hash2(c, 1, 9) * 3,
+          y0 + this.wave(gx, t, s.y) + 1.5 + hash2(c, 1, 9) * 3,
           2 + hash2(c, 2, 9) * 3,
           0.6,
         );

@@ -93,6 +93,7 @@ test('Market lift and dash independently unlock reachable terrain', () => {
         ['c_dispatch_done', 'c_last_call'],
       ] as const)
         expect(stand.has(id)).toBe(keys.has('flag:' + flag));
+      expect(stand.has('v_camp')).toBe(keys.has('flag:v_river_sluice'));
       expect(stand.has('c_boss')).toBe(keys.has('flag:c_caller_met') && keys.has('flag:c_dispatch_done'));
       for (const id of ['c_underpass', 'c_metro', 'c_depot']) expect(stand.has(id)).toBe(keys.has('ab:dash'));
       if (!keys.has('ab:dash')) {
@@ -104,7 +105,7 @@ test('Market lift and dash independently unlock reachable terrain', () => {
   expect(report.warnings).toEqual([]);
   expect(report.errors).toEqual([]);
   for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_float_line']) expect(lastKeys.has(key),key).toBe(true);
-  expect(stages).toEqual([2, 4, 13, 14, 16, 17, 18, 18, 19, 27, 30, 31, 36, 36]);
+  expect(stages).toEqual([2, 4, 13, 14, 16, 17, 18, 18, 19, 27, 30, 31, 35, 36]);
   // Open the east bars only. Removing the metro hatch too would bypass the
   // bazaar gap via the entire underground loop.
   const bare = EXPEDITION.map((r) => r.id !== 'c_bazaar' ? r : {
@@ -225,10 +226,17 @@ test('falling streams meet wading pools and never create deep water in the jump 
     const room = EXPEDITION.find(r => r.id === id)!;
     const { surface, streams } = fallsLayout[id];
     expect(room.rows.slice(0, surface).join('')).not.toContain('~');
+    for (const [left,right] of fallsLayout[id].pools) {
+      expect(room.rows[surface][left - 1]).toBe('#');
+      expect(room.rows[surface][right + 1]).toBe('#');
+      expect(room.rows[surface + 1][left]).toBe('#');
+      expect(room.rows[surface + 1][left + 2]).toBe('~');
+      expect(room.rows[surface + 2][left + 2]).toBe('#');
+    }
     for (const [center, width] of streams) {
       for (let x = Math.floor(center - width / 2); x < center + width / 2; x++) {
         expect(room.rows[surface][x]).toBe('~');
-        expect(room.rows[surface + 1][x]).toBe('#');
+        expect(room.rows[surface + 2][x]).toBe('#');
       }
     }
   }

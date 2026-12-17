@@ -104,58 +104,63 @@ function chamfer(d: Uint16Array, w: number, h: number): void {
 
 const tileCache = new Map<string, HTMLCanvasElement>();
 
-/** Шипы: три клыка на тайл, свет слева, тень справа, яркие острия, тёмное основание — опасность видна сразу. */
+/** Forged steel traps: a fixed silhouette makes the existing central hitbox readable. */
 function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number): HTMLCanvasElement {
   const key = `${zid}|spike|${dir}|${v}`;
   let c = tileCache.get(key);
   if (c) return c;
   const p = new Pix(TILE, TILE);
-  // материал по зоне: кристалл, лёд, бронза, сталь, кость; [тень, тело, свет, остриё, основание]
-  const pal =
-    zid === 'caves'
-      ? ['#1a6a78', '#4ad8d0', '#c8fff8', '#ffffff', '#0a1a28']
-      : zid === 'pamir'
-        ? ['#3a6aa8', '#8ac0f0', '#e0f4ff', '#ffffff', '#1a2a48']
-        : zid === 'ruins'
-          ? ['#6a3a10', '#c88a3a', '#f0c870', '#fff4c8', '#2a1608']
-          : zid === 'hisor'
-            ? ['#4a2a2a', '#9a8a8a', '#d8d0d0', '#ffffff', '#2a0a0a']
-            : zid === 'city'
-              ? ['#3a3458', '#9a94c0', '#e0dcf4', '#ffffff', '#120c22']
-              : zid === 'tugai' || zid === 'asht'
-                ? ['#5a4a3a', '#c8b8a0', '#f4ead8', '#ffffff', '#2a1a10']
-                : ['#3a3a40', '#a8a8b0', '#e8e8f0', '#ffffff', '#16141a'];
+  const edge = '#090e18';
+  // Steel stays steel in every zone; only its reflected ambient light changes.
+  const cold = zid === 'pamir' || zid === 'caves';
+  const warm = zid === 'ruins' || zid === 'asht' || zid === 'tugai';
+  const shadow = cold ? '#354e68' : warm ? '#514951' : '#3b4558';
+  const steel = cold ? '#8caabd' : warm ? '#a49b93' : '#97a3b3';
+  const light = cold ? '#d2ecf1' : warm ? '#e4d9c5' : '#dbe4ed';
   const put = (x: number, y: number, col: string): void => {
-    // рисуем как «вверх», поворачиваем по направлению
     if (dir === 'up') p.set(x, y, col);
-    else if (dir === 'down') p.set(x, 15 - y, col);
-    else if (dir === 'right') p.set(15 - y, x, col);
+    else if (dir === 'down') p.set(x, TILE - 1 - y, col);
+    else if (dir === 'right') p.set(TILE - 1 - y, x, col);
     else p.set(y, x, col);
   };
-  const crystal = zid === 'caves' || zid === 'pamir';
-  for (let i = 0; i < 3; i++) {
-    const cx = 2.5 + i * 5.5;
-    const len = 9 + Math.floor(hash2(i, v, 31) * 3) + (i === 1 ? 1 : 0);
-    const half = crystal ? 2.4 : 2.6;
-    for (let hh = 0; hh < len; hh++) {
-      const w = half * (1 - hh / len);
-      const y = 13 - hh;
-      for (let x = Math.floor(cx - w); x <= Math.ceil(cx + w - 1); x++) {
-        const t = (x + 0.5 - cx) / Math.max(0.5, w);
-        if (Math.abs(t) > 1.05) continue;
-        let col = t < -0.2 ? pal[2]! : t > 0.35 ? pal[0]! : pal[1]!;
-        if (hh >= len - 2) col = pal[3]!;
+  // Pixel stair steps, not antialiased triangles. All tips begin at y >= 4:
+  // the trap's lethal rectangle is x=3..12, y=4..12 in tile coordinates.
+  // Rotations retain the same central silhouette and never extend outside the tile.
+  const tips = [5, 4, 6];
+  const centers = [3, 8, 12];
+  for (let i = 0; i < centers.length; i++) {
+    const cx = centers[i]!;
+    const tip = tips[i]!;
+    for (let y = tip; y <= 12; y++) {
+      const d = y - tip;
+      const half = d < 3 ? 0 : d < 6 ? 1 : 2;
+      for (let x = cx - half; x <= cx + half; x++) {
+        const boundary = x === cx - half || x === cx + half;
+        let col = boundary ? edge : x < cx ? light : x === cx ? steel : shadow;
+        if (half === 0) col = d === 0 ? light : steel;
+        // A short white glint on the cutting edge, a dark right bevel below.
+        if (half > 0 && x === cx - half && d <= 5) col = light;
+        if (half > 0 && x === cx && y === tip + 4) col = '#f2f5ed';
+        if (y === 12 && !boundary) col = shadow;
         put(x, y, col);
       }
     }
+    // Small collar anchors each tooth into the mounting rail.
+    for (let x = cx - 1; x <= cx + 1; x++) put(x, 12, x === cx - 1 ? steel : shadow);
+    // Controlled variation affects wear alone, never the lethal silhouette.
+    if ((i + v) % 3 === 0) put(cx, 10, shadow);
   }
-  // основание: тёмная полоса с бликами заклёпок
+  // Continuous iron rail: amber/red enamel warns even against snow and bright stone.
   for (let x = 0; x < TILE; x++) {
-    put(x, 14, pal[4]!);
-    put(x, 15, pal[4]!);
-    if (x % 5 === 2) put(x, 14, pal[0]!);
+    put(x, 13, edge);
+    put(x, 14, '#40343a');
+    put(x, 15, edge);
+    if (x > 1 && x < TILE - 2) put(x, 14, (x + v * 2) % 6 < 3 ? '#bd653e' : '#704034');
   }
-  p.outline('#07040c');
+  for (const x of [1, TILE - 2]) {
+    put(x, 13, '#a0a8b1');
+    put(x, 14, '#515e70');
+  }
   c = p.toCanvas();
   tileCache.set(key, c);
   return c;
@@ -565,8 +570,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           else if (solidAt(tx - 1, ty)) dir = 'right';
           else if (solidAt(tx + 1, ty)) dir = 'left';
           fc.drawImage(spikeTile(zid, dir, Math.floor(hash2(tx, ty, seed) * 3)), X, Y);
-          // в тёмных пещерах кристаллические шипы чуть светятся — их видно и без чароға
-          if (zid === 'caves' && (tx + ty) % 4 === 0) glows.push({ x: X + 8, y: Y + 8, r: 30, color: '#4ad8d0', a: 0.22, flicker: 0 });
+          // A restrained warning reflection keeps the steel readable in dark caves.
+          if (zid === 'caves' && (tx + ty) % 4 === 0) glows.push({ x: X + 8, y: Y + 8, r: 18, color: '#d88b57', a: 0.16, flicker: 0 });
         }
         continue;
       }

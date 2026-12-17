@@ -1,0 +1,69 @@
+import { expect, test } from 'vitest';
+import { EXPEDITION } from '../src/world/expedition';
+import { CELL_H, CELL_W, parseRoom } from '../src/world/room';
+import { isSolid, T } from '../src/engine/tilemap';
+
+// Regions and architectural entities may cross terrain deliberately. Flying
+// enemies, suspended machinery and upgrades need free space, but no floor.
+const regions = new Set(['hint', 'secret', 'gate', 'neon', 'cloth', 'rocks']);
+const suspended = new Set(['enemy', 'heart', 'vessel', 'qitem', 'anchor', 'crystal',
+  'flagspot', 'cityName', 'platform', 'marketLift']);
+
+test('Expedition objects occupy free tiles and grounded objects have support', () => {
+  for (const room of EXPEDITION) {
+    const { map, ents } = parseRoom(room);
+    for (const e of ents) {
+      const label = `${room.id}: ${e.type} (${e.x},${e.y})`;
+      expect(e.x, label).toBeGreaterThanOrEqual(0);
+      expect(e.y, label).toBeGreaterThanOrEqual(0);
+      expect(e.x, label).toBeLessThan(room.w * CELL_W);
+      expect(e.y, label).toBeLessThan(room.h * CELL_H);
+      if (regions.has(e.type)) continue;
+      for (const y of [e.y - 1, e.y]) {
+        const tile = map.get(e.x, y);
+        expect(isSolid(tile), label).toBe(false);
+        if (tile === T.FAKE) {
+          // Preserve upgrades and purses intentionally concealed in masonry.
+          expect(ents.some(s => s.type === 'secret' && e.x >= s.x &&
+            e.x < s.x + Number(s.w) && y >= s.y && y < s.y + Number(s.h)), label).toBe(true);
+        }
+      }
+      if (!suspended.has(e.type))
+        expect([T.SOLID, T.ONEWAY], label).toContain(map.get(e.x, e.y + 1));
+    }
+  }
+});
+
+test('Expedition manual decorations attach to an exposed floor or ceiling', () => {
+  for (const room of EXPEDITION) {
+    const { map } = parseRoom(room);
+    for (const d of room.decorations ?? []) {
+      const label = `${room.id}: ${d.kind} (${d.x},${d.y})`;
+      const hanging = ['vines', 'stalactite'].includes(d.kind);
+      expect([T.SOLID, T.ONEWAY], label).toContain(map.get(d.x, d.y));
+      expect(map.get(d.x, d.y + (hanging ? 1 : -1)), label).toBe(T.EMPTY);
+    }
+  }
+});
+
+test('Waterfall props stay on the dry banks above the pool', () => {
+  expect(EXPEDITION.find(r => r.id === 'v_spray')!.decorations).toEqual(expect.arrayContaining([
+    { kind: 'rock', x: 8, y: 28 }, { kind: 'cairn', x: 54, y: 28 },
+  ]));
+  expect(EXPEDITION.find(r => r.id === 'v_falls')!.decorations)
+    .toContainEqual({ kind: 'rock', x: 36, y: 65 });
+});
+
+test('Gates occupy clear openings and vertical grilles span rock to rock', () => {
+  for (const r of EXPEDITION) for (const e of r.ents ?? []) {
+    if (e.type !== 'gate') continue;
+    const h = Number(e.h ?? 1), w = Number(e.w ?? 1);
+    const label = r.id + ' ' + e.flag;
+    for (let y = e.y; y < e.y+h; y++)
+      expect(r.rows[y].slice(e.x,e.x+w), label).not.toContain('#');
+    if (h > 1) {
+      expect(r.rows[e.y-1][e.x],label).toBe('#');
+      expect(r.rows[e.y+h][e.x],label).toBe('#');
+    }
+  }
+});

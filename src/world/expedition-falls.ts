@@ -28,7 +28,7 @@ export const falls: RoomDef[] = [
     decorations: [
       { kind: 'vines', x: 13, y: 0 }, { kind: 'vines', x: 52, y: 0 },
       { kind: 'rock', x: 18, y: 11 }, { kind: 'cairn', x: 4, y: 45 },
-      { kind: 'rock', x: 55, y: 65 }, { kind: 'stalactite', x: 38, y: 0 },
+      { kind: 'rock', x: 36, y: 65 }, { kind: 'stalactite', x: 38, y: 0 },
     ],
     note: 'Река — слева внизу. Луковица — слева вверху. Осколок у верхней мерки; Обрыв закрыт.',
   }),
@@ -45,16 +45,19 @@ export const falls: RoomDef[] = [
   ], {
     zone: 'varzob', sceneryDensity: 0, platformRating: 7,
     decorations: [{ kind: 'vines', x: 35, y: 0 }, { kind: 'vines', x: 55, y: 0 },
-      { kind: 'rock', x: 8, y: 31 }, { kind: 'cairn', x: 50, y: 31 }],
+      { kind: 'rock', x: 8, y: 28 }, { kind: 'cairn', x: 54, y: 28 }],
     note: 'Две струи и сухие скальные чаши. Мост закрыт; обратный путь через Водопад.',
   }),
 ];
 
 for (const room of falls) {
   const { surface, pools } = fallsLayout[room.id];
-  const row = [...room.rows[surface]];
+  // Recess the water into the bedrock. Leave a shelf on each bank.
+  const bed = [...room.rows[surface + 1]], water = [...room.rows[surface]];
   for (const [left, right] of pools) {
-    for (let x = left; x <= right; x++) if (row[x] === '.') row[x] = '~';
+    water.fill('~', left, right + 1);
+    bed.fill('~', left + 2, right - 1);
   }
-  room.rows[surface] = row.join('');
+  room.rows[surface] = water.join('');
+  room.rows[surface + 1] = bed.join('');
 }

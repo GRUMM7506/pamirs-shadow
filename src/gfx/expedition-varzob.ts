@@ -46,13 +46,6 @@ export function varzobStreet(room: RoomDef) {
         if (i % 4 === 0) box(x + 2, y - 2, 2, 1, '#8aa4a0');
       }
     }
-    function spray(x: number, y: number, width: number, height: number): void {
-      for (let i = 0; i < 58; i++) {
-        const xx = x + (i * 31 % width), yy = y + (i * 47 % height);
-        if (!'.~'.includes(room.rows[Math.floor(yy / T)]?.[Math.floor(xx / T)] ?? '#')) continue;
-        box(xx, yy, i % 7 ? 1 : 2, i % 4 ? 1 : 3, i % 3 ? '#547683' : '#86a6a6');
-      }
-    }
     function cascade(cx: number, half: number, bottom: number): void {
       ctx.save();
       for (let i = -half; i < half; i += 2) {
@@ -60,15 +53,6 @@ export function varzobStreet(room: RoomDef) {
         const x = cx + i, seed = (i + half) * 157;
         ctx.globalAlpha = (.78 - edge * edge * .65);
         box(x, 0, 2, bottom, seed % 5 ? '#367993' : '#549aab');
-        for (let y = seed % 89; y < bottom; y += 71 + seed % 53) {
-          box(x, y, 1, 13 + seed % 49, '#a4d6ce');
-          box(x, y - 6, 1, 3, '#95c7cc');
-        }
-      }
-      for (let i = 0; i < 130; i++) {
-        const dx = i * 47 % (half * 3) - half * 1.5;
-        ctx.globalAlpha = .12 + (i % 5) * .06;
-        box(cx + dx, bottom - 32 + Math.abs(dx) * .2 + i * 17 % 26, 5 + i % 13, 2 + i % 8, '#c2e1df');
       }
       ctx.restore();
     }
@@ -217,15 +201,10 @@ export function varzobStreet(room: RoomDef) {
         }
         break;
       case 'v_falls':
-        spray(39 * T, 2 * T, 10 * T, 60 * T);
-        spray(38 * T, 60 * T, 20 * T, 4 * T);
         gauge(18 * T, 6 * T, 11 * T);
         gauge(19 * T, 39 * T, 45 * T);
         break;
       case 'v_spray':
-        spray(31 * T, 2 * T, 5 * T, 28 * T);
-        spray(49 * T, 2 * T, 5 * T, 28 * T);
-        water(10 * T, 30 * T, 16 * T, 12);
         gauge(54 * T, 23 * T, 28 * T);
         break;
     }
@@ -252,12 +231,21 @@ export function drawFallingWater(ctx: CanvasRenderingContext2D, room: RoomDef, c
         ctx.fillRect(x,y,1,6+i%11);
         ctx.fillRect(x+1,y+2,1,3);
       }
-      const t = (time+i*11)%31;
-      const dx = Math.round((i-span/2)*(1+t/70));
-      const top = surface - Math.round(t*(31-t)*(5+i%7)/110);
-      ctx.fillStyle = '#d3ffffac';
-      ctx.fillRect(cx+dx,top,2,2);
-      ctx.fillRect(x,surface-2-i%3,4,3);
+      if (surface < camY || surface > camY + VIEW_H + 40) continue;
+      // Each impact sends a short ballistic droplet and a widening foam crest.
+      const duration = 19 + i * 17 % 22;
+      const t = (time + i * 13) % duration;
+      const dir = i % 2 ? -1 : 1;
+      const dx = Math.round(dir * t * (0.2 + i % 7 / 10));
+      const top = surface - Math.round(0.085 * t * (duration - t));
+      ctx.fillStyle = '#c2f4ffbc';
+      ctx.fillRect(x + dx, top, 2, t < duration / 3 ? 3 : 1);
+      const phase = (time + i * 23) % 28;
+      const crest = surface - Math.round(phase * (28 - phase) / 22);
+      ctx.fillStyle = phase < 15 ? '#cceef49c' : '#8cbfd880';
+      ctx.fillRect(x + Math.round(dir * phase / 3), crest, 4 + Math.floor(phase / 4), 3 + i % 4);
+      ctx.fillStyle = '#ddffffcd';
+      ctx.fillRect(x, surface + Math.round(2*Math.sin(time*.21+i)), 4, 2);
     }
   }
   ctx.restore();

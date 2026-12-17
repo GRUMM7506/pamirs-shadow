@@ -1,3 +1,5 @@
+import { fallsLayout } from '../world/falls-layout';
+import { AdjacentCells } from '../gfx/adjacent-cells';
 import { lineTerminal } from '../gfx/line-terminal';
 import { expedition } from '../world/expedition-mode';
 import { LakeLegend, ShoreApple } from './entities/lake-legend';
@@ -137,6 +139,7 @@ export class Play implements Scene, PlayerHost {
   zone!: ZoneDef;
   map!: Tilemap;
   layers!: RoomLayers;
+  private adjacent?: AdjacentCells;
   private scenery: ScenePlan | null = null;
   bg: Background | null = null;
   atmos!: Atmos;
@@ -278,7 +281,15 @@ export class Play implements Scene, PlayerHost {
     const gust = windGust(this.time);
     return w * gust * (amuletOn(this, 'anchor') ? WIND_ANCHOR : 1);
   }
+  get plungePool(): boolean { return expedition && !!fallsLayout[this.def?.id]; }
   current(x: number, y: number): number {
+    const falls = expedition && fallsLayout[this.def.id];
+    if (falls && y >= falls.surface*TILE && this.map.at(x,y) === T.WATER) {
+      for (const [center,width] of falls.streams) {
+        const dx = x/TILE - center;
+        if (Math.abs(dx) < width) return Math.sign(dx) * (1 - Math.abs(dx)/width) * 1.25;
+      }
+    }
     for (const e of this.ents) {
       const c = e as unknown as { flow?: number };
       if (c.flow && x >= e.x && x < e.x + e.w && y >= e.y && y < e.y + e.h) return c.flow;
@@ -331,10 +342,12 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('hook');
         break;
       case 'splash':
+        this.liquids?.disturb(x,y,this.time,3);
         for (let i = 0; i < 14; i++) this.parts.spawn(x + r.range(-6, 6), y, r.range(-1.2, 1.2), r.range(-2.6, -0.8), 26, '#bff8ff', 1, 0.15);
         sound.sfx('splash');
         break;
       case 'wade':
+        this.liquids?.disturb(x,y,this.time,1.5);
         // брод: брызги из-под ног и тихий плеск
         for (let i = 0; i < 4; i++) this.parts.spawn(x + r.range(-5, 5), y, -dir * r.range(0.2, 0.9), r.range(-1.6, -0.5), 18, '#bff8ff', 1, 0.14);
         sound.sfx('splash', 1.5 + r.range(-0.15, 0.15), 0.22);
@@ -391,6 +404,7 @@ export class Play implements Scene, PlayerHost {
     const prevZone = this.def?.zone;
     this.def = def;
     this.room = parseRoom(def);
+    this.adjacent = expedition && def.footprint?.some(row => row.includes('0')) ? new AdjacentCells(def) : undefined;
     this.map = this.room.map;
     openSeams(def,this.map);
     this.zone = ZONES[def.zone];
@@ -1675,7 +1689,11 @@ export class Play implements Scene, PlayerHost {
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
+    this.adjacent?.draw(ctx, camX, camY);
+    ctx.save();
+    this.adjacent?.clip(ctx, camX, camY);
     blitLayer(ctx, this.layers.back, camX, camY);
+    ctx.restore();
     // лучи света — воздух комнаты: за героем, жителями и врагами, чтобы не засвечивать их.
     // Сверху их ещё приглушит темнота зоны, поэтому сила заранее поднята на столько же.
     const dark = this.def.dark ?? this.zone.dark;
@@ -1704,7 +1722,10 @@ export class Play implements Scene, PlayerHost {
     renderProfile.mark('liquids');
     this.liquids.render(ctx, camX, camY, this.time);
     renderProfile.mark('world-front');
+    ctx.save();
+    this.adjacent?.clip(ctx, camX, camY);
     blitLayer(ctx, this.layers.front, camX, camY);
+    ctx.restore();
     if (this.layers.fake) {
       ctx.globalAlpha = this.fakeAlpha;
       blitLayer(ctx, this.layers.fake, camX, camY);

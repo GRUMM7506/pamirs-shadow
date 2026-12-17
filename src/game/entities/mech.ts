@@ -151,7 +151,7 @@ export class Gate extends Entity {
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     this.drawPanel(ctx, p, x, y);
-    if (expedition && p.def.zone === 'city' && (this.w > TILE || this.style === 'bars' || this.style === 'shutter')) {
+    if (expedition && (p.def.zone === 'city' || p.def.zone === 'varzob') && (this.w > TILE || this.style === 'bars' || this.style === 'shutter')) {
       // Fixed masonry sockets and machinery remain after the moving grille retracts.
       const hatch = this.w > TILE;
       const metal = (left: number, top: number, w: number, h: number): void => {
