@@ -403,7 +403,7 @@ export class Npc extends Entity {
       expedition &&
       this.id === 'bobo' &&
       p.def.id === 'c_teahouse' &&
-      (p.save.flags['talk:b1'] || p.save.flags['talk:b2'])
+      (p.save.flags['talk:b1'] || p.save.flags['talk:b2'] || p.save.flags['talk:expedition:fare'])
     ) {
       // A little window and its sill keep the second, upturned cup readable at 1×.
       const wx = Math.round(x + 31),
@@ -412,6 +412,19 @@ export class Npc extends Entity {
       ctx.fillRect(wx - 4, wy - 17, 22, 24);
       ctx.fillStyle = '#142938';
       ctx.fillRect(wx - 2, wy - 15, 18, 20);
+      if (p.save.flags['talk:expedition:fare']) {
+        ctx.fillStyle = '#395361';
+        ctx.fillRect(wx - 2, wy - 15, 18, 18);
+        ctx.fillStyle = '#132233';
+        ctx.fillRect(wx, wy - 12, 13, 12);
+        ctx.fillStyle = '#986958';
+        ctx.fillRect(wx + 8, wy - 9, 1, 9);
+        ctx.fillStyle = '#d5975a';
+        ctx.fillRect(wx + 6, wy - 10, 5, 4);
+        ctx.fillStyle = '#fff1af';
+        ctx.fillRect(wx + 7, wy - 10, 3, 3);
+        ctx.fillRect(wx + 2, wy - 3, 2, 1);
+      }
       ctx.fillStyle = '#786154';
       ctx.fillRect(wx - 5, wy + 5, 24, 2);
       ctx.fillStyle = '#e6d4b0';

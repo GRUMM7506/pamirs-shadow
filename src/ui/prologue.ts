@@ -8,8 +8,9 @@ import { drawLogo, logoSize } from './titleart';
 import { addTap } from './taps';
 import { fillFrame } from './viewframe';
 import { IntroArt, ramp } from './prologue-art';
+import { expedition } from '../world/expedition-mode';
 
-const END = 2340;
+const END = expedition ? 2590 : 2340;
 const captions: [number, number, string, string, string][] = [
   [420, 554, 'Ты ведь вернёшься?', 'Ту бармегардӣ, ҳамин тавр?', "You'll come back, won't you?"],
   [568, 664, 'Я обещал.', 'Ман ваъда додам.', 'I promised.'],
@@ -31,6 +32,13 @@ const captions: [number, number, string, string, string][] = [
     "I'm still up here. Where are you?",
   ],
 ];
+if (expedition) {
+  captions.push(
+    [2340, 2465, 'Не можете выйти? Стукните дважды.', 'Баромада наметавонед? Ду бор тақ-тақ кунед.', 'Can’t get out? Knock twice.'],
+    [2466, 2514, '[ Тук. Тук. ]', '[ Тақ. Тақ. ]', '[ Knock. Knock. ]'],
+    [2515, 2589, 'Слышу. Я приду.', 'Мешунавам. Меоям.', 'I hear you. I’ll come.'],
+  );
+}
 const places: [number, number, string, string, string][] = [
   [69, 326, 'Гиссар  ·  Сорок лет назад', 'Ҳисор  ·  Чил сол пеш', 'Hisor  ·  Forty years ago'],
   [1398, 1650, 'Душанбе  ·  Сегодня', 'Душанбе  ·  Имрӯз', 'Dushanbe  ·  Today'],
@@ -79,6 +87,7 @@ export class Prologue implements Scene {
       return;
     }
     this.music?.tick(this.tick);
+    if (expedition && (this.tick === 2467 || this.tick === 2486)) sound.sfx('step', 0.8);
     if (this.tick === 1900) {
       const p = (this.preview = new Play(this.game, newSave(), -1));
       p.cinematic = true;

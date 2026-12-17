@@ -3,18 +3,50 @@ import type { SaveData } from '../game/save';
 type Exchange = [speaker: 'seda' | 'hero' | 'signmaker', ru: string, tg: string, en: string][];
 const story = {
   desk: [
-    [
-      'seda',
-      'На четвёртой два звонка. Потом тишина. Ты на крыше трубку брал?',
-      'Аз хати чорум ду бор занг заданд. Баъд хомӯшӣ. Дар бом ту гӯширо бардоштӣ?',
-      'Two rings on line four. Then silence. Was that you who picked up on the roof?',
-    ],
-    [
-      'hero',
-      'Да. Я спросил, где он. В ответ два раза стукнули. Дай мне послушать на коммутаторе.',
-      'Ҳа. Пурсидам, ки ӯ куҷост. Дар ҷавоб ду бор тақ-тақ карданд. Бимон аз коммутатор гӯш кунам.',
-      'Yes. I asked where he was. Two knocks, that was all. Let me listen at the switchboard.',
-    ],
+    ['seda', 'Это ты на крыше снял трубку? У меня тот вызов уже закрыт.',
+      'Дар бом ту гӯширо бардоштӣ? Ин зангро аллакай бастаанд.',
+      'Did you pick up on the roof? That call’s already been closed.'],
+    ['hero', 'Я сказал ему «стукните дважды, если сами выйти не можете». Он стукнул. И связь оборвалась.',
+      'Гуфтам, агар худатон баромада натавонед, ду бор тақ-тақ кунед. Тақ-тақ кард. Баъд алоқа канда шуд.',
+      'I said, “Knock twice if you can’t get out.” He did. Then the line went dead.'],
+    ['seda', 'Только ты на крыше его слышал. Я подержу линию. Дойдёшь до коммутатора, а я по лампочке найду дом.',
+      'Дар бом танҳо ту ӯро шунидӣ. Хатро нигоҳ медорам. Ба коммутатор бирас, аз рӯи чароғак хонаашро меёбам.',
+      'You were the only one who heard him on the roof. I’ll hold the line. Get to the switchboard and the light will tell me which building.'],
+    ['hero', 'Держи. Я ему обещал, что приду.',
+      'Нигоҳ дор. Ба ӯ ваъда додам, ки меоям.', 'Hold it. I promised him I’d come.'],
+  ],
+  walk: [
+    ['hero', 'Рафик просил передать, что пойдёт домой пешком.',
+      'Рафиқ гуфт, ки пиёда ба хона меравад.', 'Rafik says he’s walking home.'],
+    ['seda', 'Тогда вычёркиваю его из утреннего рейса. Странно. Ещё одно место занято, а строчка пустая.',
+      'Пас номашро аз рӯйхати мусофирони саҳар мегирам. Аҷиб. Боз як ҷой банд асту сатр холӣ.',
+      'I’ll take him off the morning bus. Odd. Another seat is taken, but the line is blank.'],
+    ['hero', 'На Площади под рекламой было имя. Манижа.',
+      'Дар Майдон зери эълон номе буд. Манижа.', 'There was a name under the ad in the Square. Manizha.'],
+    ['seda', 'На Телебашне слева стоит старый станок. Он продавит и нижний лист. Принеси мне оттиск.',
+      'Дар тарафи чапи бурҷи телевизион дастгоҳи кӯҳна ҳаст. Нақш ба варақи поён ҳам мегузарад. Онро биёр.',
+      'There’s an old press on the left in the TV tower. It marks the sheet underneath too. Bring me the print.'],
+  ],
+  printed: [
+    ['hero', 'Рафик пошёл домой пешком. А я на Телебашне нашёл ленту с именем Манижи.',
+      'Рафиқ пиёда ба хона рафт. Ман дар бурҷи телевизион навореро бо номи Манижа ёфтам.',
+      'Rafik walked home. I found a strip with Manizha’s name at the TV tower.'],
+    ['seda', 'Дай сюда. На просвет видишь? Снизу ещё один лист прилип.',
+      'Ба ман деҳ. Ба рӯшноӣ нигоҳ кун. Аз таг боз як варақ часпидааст.',
+      'Let me see. Hold it up to the light. There’s a second sheet stuck underneath.'],
+  ],
+  firstBus: [
+    ['hero', 'Вот лента. «Манижа. Первый рейс». А внизу карандашом…',
+      'Ана навор. «Манижа. Сафари аввал». Поён бо қалам…',
+      'Here’s the strip. “Manizha. First bus.” And in pencil underneath…'],
+    ['seda', '«У фонаря открой, даже если там никого». Почерк Насибы. Она водит этот автобус.',
+      '«Назди чароғ дарро кушо, ҳатто агар касе набошад». Хати Насиба аст. Ӯ ронандаи автобус аст.',
+      '“Open the doors at the lamp, even if nobody’s there.” Nasiba’s handwriting. She drives that bus.'],
+    ['hero', 'Зачем ей записывать собственную остановку?',
+      'Чаро истгоҳи худашро навиштааст?', 'Why write down her own stop?'],
+    ['seda', 'Вчера я бы тоже сказала, что помню каждый звонок. Покажи ленту Сафару. Из его окна видно фонарь.',
+      'Дирӯз ман ҳам мегуфтам, ки ҳар зангро дар ёд дорам. Наворро ба Сафар нишон деҳ. Аз тирезааш чароғ намоён аст.',
+      'Yesterday I’d have sworn I remembered every call. Show Safar the strip. He can see the lamp from his window.'],
   ],
   pickedUp: [
     [
@@ -111,9 +143,9 @@ const story = {
     ],
     [
       'signmaker',
-      'Уф… На площади вывески друг за друга зацепились. Если услышишь мой стук оттуда, это уже они.',
-      'Уф… Дар майдон лавҳаҳо ба ҳам печиданд. Агар аз он ҷо тақ-тақи маро шунавӣ, ин кори онҳост.',
-      'Whew… The signs in the square have tangled together. If you hear my knocking down there, that’s them.',
+      'Ты и правда пришёл… На площади вывески друг за друга зацепились. Если услышишь мой стук оттуда, это уже они.',
+      'Ту дар ҳақиқат омадӣ… Дар майдон лавҳаҳо ба ҳам печиданд. Агар аз он ҷо тақ-тақи маро шунавӣ, ин кори онҳост.',
+      'You really came… The signs in the square have tangled together. If you hear my knocking down there, that’s them.',
     ],
     [
       'hero',
@@ -130,6 +162,10 @@ export function lineFour(scene: keyof typeof story, lang: string) {
 }
 
 export function deskScene(flags: SaveData['flags']) {
+  if (flags.c_house_lit && flags['talk:q_let_bobo']) {
+    if (!flags.c_manizha_printed) return 'walk';
+    return flags['talk:line4:walk'] ? 'firstBus' : 'printed';
+  }
   if (flags['boss:serpent']) return 'square';
   if (flags.c_caller_met) return 'safe';
   if (flags.c_dispatch_done) return 'held';

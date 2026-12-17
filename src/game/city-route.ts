@@ -9,7 +9,7 @@ const route = [
   ['c_teahouse', 'За провалом в Базаре виден свет чайханы «Сомон».', (s) => s.visited.includes('c_teahouse')],
   [
     'c_dispatch_room',
-    'За чайханой дежурит Седа. На табло пропал вызов.',
+    'Кто-то заперт. Седа за чайханой может найти его дом.',
     (s) => s.visited.includes('c_dispatch_room'),
   ],
   [
@@ -45,7 +45,7 @@ const translations: [string, string][] = [
   ['Соябони бозорро бо фишанг кушо.', 'Open the market awning with its lever.'],
   ['Нишони бод болои Бозор аст. Ба он баро.', 'Climb to the wind sign above the Bazaar.'],
   ['Бо ҷаҳишу рахна ба чойхонаи «Сомон» гузар.', 'Jump and dash across the Bazaar gap to Somon.'],
-  ['Дар шарқи чойхона Седаро пайдо кун.', 'Find Seda east of the teahouse.'],
+  ['Касе дармондааст. Седа паси чойхона хонаашро ёфта метавонад.', 'Someone is trapped. Seda behind the teahouse can trace the call.'],
   ['Дар чорчӯбаи рӯи фарш рахна кун.', 'Dash through the frame on the floor.'],
   ['Релеро фаъол кун ва ба қабулкунак бирас.', 'Start the relay and dash to its receiver.'],
   ['Аз чоҳ боло рав ва занги коммутаторро қабул кун.', 'Climb the shaft and answer the switchboard.'],

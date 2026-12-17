@@ -126,12 +126,16 @@ test('Metro and depot • walking misses the recesses, jumping uncovers real rew
   await stand('c_depot', 20.5, 11);
   expect((await press('ArrowRight', 66)).flags['qi:let_bobo']).toBeFalsy();
   await stand('c_depot', 20.5, 11);
-  await press('KeyZ', 45);
+  const shelf = await press('KeyZ', 45);
+  expect(shelf.flags['qi:let_bobo']).toBe(1);
+  expect(shelf.collected).not.toContain('secret:c_depot:25,4');
+  expect(shelf.collected).not.toContain('coins:c_depot:18,6');
   await page.keyboard.down('KeyZ');
   const found = await press('ArrowRight', 62);
   await page.keyboard.up('KeyZ');
   expect(found.flags['qi:let_bobo']).toBe(1);
   expect(found.collected).toContain('secret:c_depot:25,4');
+  expect(found.coins).toBe(shelf.coins + 20);
 });
 
 test('Camera • a live resize never exposes a wall copy', async ({ page }, info) => {
@@ -285,4 +289,31 @@ test('City • shortcuts and street doors admit the player in both directions', 
     await press('Space', 42);
     expect((await tick(45)).room, bottom).toBe(top);
   }
+});
+
+test('First bus • Seda sends the player to print and Safar shows the stop without another payout', async ({ page }) => {
+  const { stand, talk, press, finish } = await city(page);
+  await stand('c_dispatch_room', 11.5, 12, {
+    'boss:serpent': 1,
+    'talk:q_let_bobo': 1,
+    c_house_lit: 1,
+    c_dispatch_done: 1,
+  });
+  expect((await talk()).lines.join(' ').toLowerCase()).toContain('пешком');
+  expect((await finish()).flags['talk:line4:walk']).toBe(1);
+
+  await stand('c_antenna', 5.5, 6);
+  expect((await press('ArrowUp')).flags.c_manizha_printed).toBe(1);
+  await finish();
+
+  await stand('c_dispatch_room', 11.5, 12);
+  expect((await talk()).lines.join(' ').toLowerCase()).toContain('первый рейс');
+  expect((await finish()).flags['talk:line4:firstBus']).toBe(1);
+
+  await stand('c_teahouse', 24.5, 13);
+  expect((await talk()).lines.join(' ').toLowerCase()).toContain('пиалу');
+  const paid = await finish();
+  expect(paid.flags['talk:expedition:fare']).toBe(1);
+  await talk();
+  expect((await finish()).coins).toBe(paid.coins);
 });

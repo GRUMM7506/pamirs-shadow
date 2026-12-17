@@ -74,7 +74,7 @@ export const depot = build(
   ['1'],
   {
     piers: [[0, 29, 11]],
-    steps: [[18, 22, 8]],
+    steps: [[18, 20, 8]],
     blocks: [[1, 1, 7, 8], [24, 1, 28, 6]],
     pockets: [
       [24, 4, 28, 5],
@@ -98,9 +98,9 @@ export const depot = build(
       text: 'Невостребованные письма. Верхний ряд, от «Р» до «Т».',
     },
     { type: 'secret', key: 'secret:c_depot:25,4', x: 24, y: 4, w: 5, h: 2 },
-    { type: 'qitem', key: 'qitem:c_depot:let_bobo', x: 27, y: 5, id: 'let_bobo' },
+    { type: 'qitem', key: 'qitem:c_depot:let_bobo', x: 20, y: 7, id: 'let_bobo' },
     ...cache('c_depot:service_locker', 3, 7, 5, 15),
-    { type: 'coins', key: 'coins:c_depot:18,6', x: 20, y: 7, amount: 5 },
+    { type: 'coins', key: 'coins:c_depot:18,6', purse: true, x: 27, y: 5, amount: 20 },
   ],
   { indoor: true, sceneryDensity: 0.5, note: 'Письмо Бобо на почтовой полке. Возвращение через метро.' },
 );

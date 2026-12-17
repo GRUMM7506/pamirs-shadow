@@ -54,7 +54,7 @@ test('Новая игра, пропуск касанием и продолжен
 });
 test.use({ hasTouch: true });
 
-test('Экспедиция без аудиоустройства доходит до Крыш ровно за 39 секунд', async ({ page }) => {
+test('Экспедиция без аудиоустройства доходит до Крыш после двух стуков на 2590-м такте', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -83,7 +83,7 @@ test('Экспедиция без аудиоустройства доходит 
     // The engine consumes a frame to clear the title fade before scene updates resume.
     for (let i = 0; g.fading && i < 60; i++) g.update();
     if (g.fading || scene.tick > 60) throw Error('Title fade did not finish');
-    while (scene.tick < 2339 && g.scene?.id === 'Prologue') {
+    while (scene.tick < 2589 && g.scene?.id === 'Prologue') {
       const previous = scene.tick;
       g.update();
       if (scene.tick !== previous + 1)
@@ -115,6 +115,9 @@ test('Повтор в широком кадре с сокращённым дви
     [1230, 'en'],
     [1580, 'ru'],
     [1800, 'en'],
+    [2400, 'tg'],
+    [2486, 'ru'],
+    [2545, 'en'],
   ] as const) {
     await page.evaluate(
       ({ frame, lang }) => {

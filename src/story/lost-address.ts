@@ -75,3 +75,25 @@ export function addressExchange(flag: string, s: SaveData) {
   }
   return lines;
 }
+
+export function firstBusRoute(s: SaveData) {
+  const f = s.flags;
+  const stops = [
+    ['talk:line4:walk', 'c_dispatch_room', local('Передай Седе за чайханой, что Рафик пошёл пешком.',
+      'Ба Седа паси чойхона бигӯ, ки Рафиқ пиёда рафт.', 'Tell Seda behind the teahouse that Rafik walked home.')],
+    ['c_manizha_printed', 'c_antenna', local('Из Святилища иди налево. Сними оттиск на дальнем карнизе Телебашни.',
+      'Аз зиёратгоҳ ба чап рав. Дар бурҷи телевизион аз дастгоҳ нусха бигир.', 'Go left from the shrine. Use the press on the far ledge of the TV tower.')],
+    ['talk:line4:firstBus', 'c_dispatch_room', local('Покажи Седе нижнюю копию с Телебашни.',
+      'Нусхаи дуюмро ба Седа нишон деҳ.', 'Show Seda the carbon copy from the tower.')],
+    ['talk:expedition:fare', 'c_teahouse', local('Спроси Сафара, что видно из окна «Сомона».',
+      'Аз Сафар пурс, ки аз тирезаи «Сомон» чӣ намоён аст.', 'Ask Safar what he can see from the window at Somon.')],
+  ];
+  const missing = stops.filter(([key]) => !f[key]);
+  return {
+    step: stops.length - missing.length, total: stops.length,
+    room: missing[0]?.[1] ?? null,
+    text: missing[0]?.[2] ?? local('Из окна «Сомона» виден фонарь у остановки. Манижа садится здесь.',
+      'Аз тирезаи «Сомон» чароғи истгоҳ намоён аст. Манижа аз ҳамин ҷо савор мешавад.',
+      'The stop lamp is visible from Somon. This is where Manizha boards.'),
+  };
+}

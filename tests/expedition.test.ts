@@ -160,14 +160,15 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       const key = String(zone.key);
       expect(keys.has(key)).toBe(false);
       keys.add(key);
-      if (r.id === 'c_metro' || (zone.key === 'secret:c_depot:25,4')) {
-        const reward = ents.find(e => e.type === (r.id === 'c_metro' ? 'vessel' : 'qitem'))!;
+      if (r.id === 'c_metro') {
+        const reward = ents.find(e => e.type === 'vessel')!;
         expect(map.get(reward.x, reward.y)).toBe(T.FAKE);
         expect(reward.x >= zone.x && reward.x < zone.x + Number(zone.w)).toBe(true);
         expect(reward.y >= zone.y && reward.y < zone.y + Number(zone.h)).toBe(true);
         continue;
       }
-      const purse = ents.find((e) => e.purse && e.key === key.replace('secret:', 'coins:'))!;
+      const purseKey = key === 'secret:c_depot:25,4' ? 'coins:c_depot:18,6' : key.replace('secret:', 'coins:');
+      const purse = ents.find((e) => e.purse && e.key === purseKey)!;
       expect(map.get(purse.x, purse.y)).toBe(T.FAKE);
       expect(purse.x).toBeGreaterThanOrEqual(zone.x);
       expect(purse.x).toBeLessThan(zone.x + Number(zone.w));

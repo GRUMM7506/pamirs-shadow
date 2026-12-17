@@ -538,8 +538,9 @@ export const EXPEDITION: RoomDef[] = [
         [12, 17, 30],
         [40, 40, 25],
         [37, 40, 22],
-        [49, 52, 19],
-        [44, 47, 16],
+        // Isolated sign brackets replace the broad staircase to the hidden glass.
+        [49, 49, 19],
+        [44, 44, 16],
         [40, 42, 13],
       ],
       pockets: [[54, 18, 57, 19]],

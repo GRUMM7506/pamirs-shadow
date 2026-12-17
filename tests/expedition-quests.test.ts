@@ -18,8 +18,8 @@ test('expedition journal hides classic errands, including stale imported flags',
   const s = newSave();
   s.flags['q:letters'] = 1;
   s.flags['q:hunt'] = 2;
-  expect(questsForJournal().map((q) => q.id)).toEqual(['expedition_price_of_light', 'expedition_house_four']);
-  expect(questsDone(s)).toEqual([0, 2]);
+  expect(questsForJournal().map((q) => q.id)).toEqual(['expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus']);
+  expect(questsDone(s)).toEqual([0, 3]);
 });
 
 test('classic journal keeps its original 21 errands', async () => {
@@ -93,4 +93,29 @@ test('Address circuit • the last switch completes the same story on either rou
     s.flags['talk:expedition:sixth'] = 1;
     expect(cityQuote(s, 'rafik', 'ru')).toContain('на лестнице');
   }
+});
+
+test('First bus keeps an early print and waits for both stories', async () => {
+  const { deskScene } = await import('../src/story/line-four');
+  const { cityQuote, expeditionConversation } = await import('../src/story/expedition-dialogue');
+  const s = newSave();
+  const q = EXPEDITION_QUESTS[2];
+  const f = s.flags;
+  f['boss:serpent'] = f.c_manizha_printed = f.c_house_lit = 1;
+  expect(questState(s, q)).toBe('unknown');
+  expect(deskScene(f)).toBe('square');
+  f['talk:q_let_bobo'] = 1;
+  expect(questState(s, q)).toBe('active');
+  expect(deskScene(f)).toBe('printed');
+  f['talk:line4:walk'] = 1;
+  expect(deskScene(f)).toBe('firstBus');
+  expect(q.progress!(s)).toEqual([2, 4]);
+  f['talk:line4:firstBus'] = 1;
+  for (const lang of ['ru', 'en', 'tg']) {
+    expect(cityQuote(s, 'seda', lang)).toBeTruthy();
+    expect(expeditionConversation(s, 'bobo', lang)?.key).toBe('talk:expedition:fare');
+  }
+  f['talk:expedition:fare'] = 1;
+  expect(questState(s, q)).toBe('done');
+  expect(cityQuote(s, 'bobo', 'ru')).toContain('каёмке');
 });

@@ -30,6 +30,20 @@ const blocks: Record<string, Row[]> = {
     ],
     ['hero', 'Схожу посмотрю.', 'Рафта мебинам.', 'I will have a look.'],
   ],
+  fare: [
+    ['hero', 'Сафар, вы отсюда видите, кто садится у фонаря?',
+      'Сафар, аз ин ҷо мебинед, ки назди чароғ кӣ савор мешавад?',
+      'Safar, can you see who gets on at the lamp from here?'],
+    ['bobo', 'По утрам стекло запотевает. Манижа всегда рисовала на нём окошко. Вот так, пальцем.',
+      'Саҳар шиша буғ мегирад. Манижа ҳамеша бо ангушт рӯяш тирезача мекашид. Ана ҳамин тавр.',
+      'The glass fogs up in the morning. Manizha used to draw a little window in it. Like this, with one finger.'],
+    ['hero', 'Тогда я пиалу подвинул бы. Отсюда как раз видно дверь автобуса.',
+      'Пас пиаларо каме меҷунбонам. Аз ин ҷо дари автобус намоён аст.',
+      'Let me move the cup a little. I can see the bus door from here.'],
+    ['bobo', 'Оставь. Она по этой синей каёмке и находила наше окно. Дай рукав, я тебе стекло протру.',
+      'Бимон. Ӯ тирезаи моро аз ҳамин ҳошияи кабуд меёфт. Остинатро деҳ, шишаро пок кунам.',
+      'Leave it. That blue rim was how she found our window. Lend me your sleeve. I’ll wipe the glass for you.'],
+  ],
   sixth: [
     ['hero', 'Ну что, прочёл своё письмо?', 'Хуб, номаатро хондӣ?', 'Did you read your letter?'],
     ['rafik', 'Там рисунок. Я с сумкой у нашего подъезда. И подпись внизу — «Папа уже пришёл».',
@@ -84,9 +98,9 @@ const blocks: Record<string, Row[]> = {
     ],
     [
       'hero',
-      'Осталась одна лампа. Хочу узнать, кто на другом конце.',
-      'Як чароғ монд. Мехоҳам фаҳмам, дар он тараф кист.',
-      'One lamp stayed on. I want to know who is at the other end.',
+      'Я спросил, может ли он выйти. Два стука. Я обещал за ним прийти, а адреса у меня нет.',
+      'Пурсидам, ки баромада метавонад ё не. Ду бор тақ-тақ кард. Ваъда додам, ки меоям, вале суроғаашро намедонам.',
+      'I asked if he could get out. Two knocks. I promised I’d come, but I don’t have an address.',
     ],
     [
       'rafik',
@@ -116,9 +130,9 @@ const blocks: Record<string, Row[]> = {
     ],
     [
       'bobo',
-      'Седа за чайханой. Сначала услышь ответ. Горячее здесь дождётся тебя.',
-      'Седа паси чойхона аст. Аввал ҷавобро бишнав. Чойи гарм туро ин ҷо интизор мешавад.',
-      'Seda is behind the teahouse. Hear the answer first. There will be hot tea when you return.',
+      'Седа за чайханой. Она по лампочкам на щите видит, из какого дома звонят. Беги, я подогрею.',
+      'Седа паси чойхона аст. Аз чароғакҳои рӯи тахта мефаҳмад, ки аз кадом хона занг мезананд. Бидав, чойро гарм мекунам.',
+      'Seda’s behind the teahouse. The lights on her board tell her which house called. Go. I’ll keep the tea hot.',
     ],
   ],
   called: [
@@ -260,6 +274,10 @@ export function expeditionConversation(s: SaveData, id: string, lang = 'ru'): Ex
   ) {
     return { lines: lines('somon.tea', lang), key: 'talk:somon.tea' };
   }
+  if (id === 'bobo' && f['talk:line4:firstBus']) {
+    const key = 'talk:expedition:fare';
+    return { lines: lines('fare', lang), key: f[key] ? null : key };
+  }
   const block =
     id === 'bobo'
       ? f['talk:q_let_bobo']
@@ -308,6 +326,7 @@ const heard: Record<string, [string, string][]> = {
     ['talk:r1', 'r1'],
   ],
   bobo: [
+    ['talk:expedition:fare', 'fare'],
     ['talk:expedition:b_delivered', 'b_delivered'],
     ['talk:q_let_bobo', 'q_let_bobo'],
     ['talk:b2', 'b2'],
@@ -320,7 +339,7 @@ export function cityQuote(s: SaveData, id: string, lang: string): string {
   const f = s.flags;
   if (id === 'seda') {
     const stage =
-      (['square', 'safe', 'held'] as const).find((k) => f['talk:line4:' + k]) ??
+      (['firstBus', 'printed', 'walk', 'square', 'safe', 'held'] as const).find((k) => f['talk:line4:' + k]) ??
       (f.c_dispatch_done
         ? 'window'
         : f['talk:line4:pickedUp']

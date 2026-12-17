@@ -64,7 +64,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
     { slot, old },
   );
   async function boot() {
-    await page.goto('/?world=expedition&hd=2');
+    await page.goto(process.env.TEST_PAGES_ROOT ? '/' : '/?world=expedition&hd=2');
     await page.waitForFunction(() => !!(window as unknown as W).__loop);
     await page.evaluate(() => (window as unknown as W).__loop.stop());
   }
@@ -127,7 +127,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
     return s;
   }
   // Re-save on the original roof in this empty browser profile, then switch modes.
-  await page.goto('/?hd=2');
+  await page.goto('/?world=classic&hd=2');
   await page.waitForFunction(() => !!(window as unknown as W).__loop);
   await page.evaluate(() => (window as unknown as W).__loop.stop());
   expect(await run('60 e 5 e 120')).toMatchObject({ room: 'c_roof', x: 8.5, y: 13, coins: 73 });
@@ -174,7 +174,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   // resist walking, and letting the relay expire must leave it retryable.
   const line = '14 e 4 e ';
   expect(
-    await run('b 20 r130 10 rj48 r32 rj47 r100 12 r48 14 @23-seda u modal ' + line.repeat(2) + '18 r39 10'),
+    await run('b 20 r130 10 rj48 r32 rj47 r100 12 r48 14 @23-seda u modal ' + line.repeat(4) + '18 r39 10'),
   ).toMatchObject({ room: 'c_dispatch_room', hp: 5, modal: false });
   const practice = await run(
     'rj32 12 r5 rj20 rc11 r21 15 r20 rj23 rc11 r26 15 r26 rj40 r124 10 @24-frame r78 12',

@@ -173,6 +173,8 @@ export class DispatchBoard extends Entity {
       const scene = deskScene(f);
       p.modal = new DialogModal(lineFour(scene, lang), () => {
         f['talk:line4:' + scene] = 1;
+        if (scene === 'printed') f['talk:line4:walk'] = 1;
+        p.autosave();
       });
       return;
     }

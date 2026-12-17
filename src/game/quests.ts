@@ -15,7 +15,7 @@ import { SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
 import { expedition } from '../world/expedition-mode';
-import { addressRoute, local } from '../story/lost-address';
+import { addressRoute, firstBusRoute, local } from '../story/lost-address';
 import { cityRoute } from './city-route';
 import { getLang } from '../ui/i18n';
 
@@ -385,6 +385,17 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
   hint: s => addressRoute(s).text,
   get after() { return local('Пять писем приняли за дверью. Шестое Рафик унёс домой.', 'Панҷ номаро гирифтанд. Рафиқ шашумашро ба хона бурд.', 'Five letters went through the door. Rafik took the sixth home.'); },
   get reward() { return local('Проход с моста на Площадь', 'Роҳ аз пул ба майдон', 'Bridge shortcut to the Square'); },
+}, {
+  id: 'expedition_first_bus',
+  get name() { return local('Первый рейс', 'Сафари аввал', 'First Bus'); },
+  giver: 'seda',
+  known: s => !!(s.flags.c_house_lit && s.flags['talk:q_let_bobo']),
+  done: s => firstBusRoute(s).room === null,
+  progress: s => { const r = firstBusRoute(s); return [r.step, r.total]; },
+  hint: s => firstBusRoute(s).text,
+  get after() { return local('Насиба открывает дверь у фонаря, даже когда остановка пуста.',
+    'Насиба ҳатто дар истгоҳи холӣ дарро мекушояд.', 'Nasiba opens the doors at the lamp even when the stop is empty.'); },
+  get reward() { return local('Вид из окна «Сомона»', 'Манзара аз тирезаи «Сомон»', 'The view from Somon'); },
 }];
 
 export function questsForJournal(): QuestDef[] {
