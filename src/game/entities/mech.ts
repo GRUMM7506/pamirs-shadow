@@ -147,6 +147,25 @@ export class Gate extends Entity {
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     if (this.w > TILE) {
+      // The two fixed indicator lamps stay visible when the shutter retracts.
+      if (this.flag === 'all:c_dispatch_done,c_caller_met' && p.def.id === 'c_underpass') {
+        for (const [i, flag] of ['c_dispatch_done', 'c_caller_met'].entries()) {
+          const left = x + (i ? this.w : -12);
+          const top = y - 14;
+          const lit = p.save.flags[flag];
+          ctx.fillStyle = '#130e26';
+          ctx.fillRect(left, top - 2, 12, 15);
+          ctx.fillStyle = '#956a51';
+          ctx.fillRect(left + 1, top - 1, 10, 11);
+          ctx.fillStyle = '#302139';
+          ctx.fillRect(left + 2, top, 8, 9);
+          ctx.fillStyle = lit ? '#51ffcf' : '#ff7558';
+          ctx.fillRect(left + 3, top + 3, 6, 3);
+          if (lit) ctx.fillRect(left + 4, top + 1, 4, 7);
+          ctx.fillStyle = lit ? '#eaffde' : '#ffd9ac';
+          ctx.fillRect(left + 4, top + 3, 3, 1);
+        }
+      }
       // люк: решётка уезжает вбок
       const vw = Math.round(this.w * (1 - this.open));
       if (vw <= 0) return;

@@ -25,7 +25,7 @@ const plan = JSON.parse(readFileSync('docs/WORLD_4_EXPEDITION.json', 'utf8')) as
 
 test('Exact masks and openings at atlas midpoints, including boundaries inside cutouts', () => {
   const ids = EXPEDITION.map((r) => r.id);
-  const end = plan.walk.findIndex((s) => s.room === 'c_last_call');
+  const end = plan.walk.findIndex((s) => s.room === 'c_depot');
   expect(ids).toEqual([...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))]);
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
@@ -74,11 +74,14 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
 
 test('Market lift and dash independently unlock reachable terrain', () => {
   const stages: number[] = [];
+  let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
     start: 'c_roof',
-    final: 'c_last_call',
+    final: 'c_boss',
     onReach: (keys, stand) => {
       stages.push(stand.size);
+      lastKeys = new Set(keys);
+      if (keys.has('flag:c_depot_gate')) expect(keys.has('flag:boss:serpent')).toBe(true);
       for (const [flag, id] of [
         ['c_dispatch_dash', 'c_dispatch_yard'],
         ['c_dispatch_signal', 'c_dispatch_shaft'],
@@ -86,6 +89,8 @@ test('Market lift and dash independently unlock reachable terrain', () => {
         ['c_dispatch_done', 'c_last_call'],
       ] as const)
         expect(stand.has(id)).toBe(keys.has('flag:' + flag));
+      expect(stand.has('c_boss')).toBe(keys.has('flag:c_caller_met') && keys.has('flag:c_dispatch_done'));
+      for (const id of ['c_underpass', 'c_metro', 'c_depot']) expect(stand.has(id)).toBe(keys.has('ab:dash'));
       if (!keys.has('ab:dash')) {
         expect(stand.has('c_teahouse')).toBe(false);
         expect(stand.get('c_roof')?.has('12,21')).toBe(false);
@@ -94,9 +99,13 @@ test('Market lift and dash independently unlock reachable terrain', () => {
   });
   expect(report.warnings).toEqual([]);
   expect(report.errors).toEqual([]);
-  expect(stages).toEqual([2, 4, 7, 8, 10, 11, 12, 12, 12]);
-  // Remove the bars: the gap must remain a real ability check.
-  const bare = EXPEDITION.map((r) => ({ ...r, ents: r.ents?.filter((e) => e.type !== 'gate') }));
+  expect(lastKeys.has('flag:c_depot_gate')).toBe(true);
+  expect(stages).toEqual([2, 4, 10, 11, 13, 14, 15, 15, 16, 16, 16]);
+  // Open the east bars only. Removing the metro hatch too would bypass the
+  // bazaar gap via the entire underground loop.
+  const bare = EXPEDITION.map((r) => r.id !== 'c_bazaar' ? r : {
+    ...r, ents: r.ents?.filter((e) => e.type !== 'gate' || e.x !== 28),
+  });
   validateWorld(bare, {
     onReach: (keys, stand) => {
       if (!keys.has('ab:dash')) expect(stand.has('c_teahouse')).toBe(false);
@@ -140,7 +149,7 @@ test('Old coordinates are aliases only on an explicit copy', () => {
   expect(original.collected[0]).toBe('coins:c_roof:40,13');
 });
 
-test('Every hidden purse is inside a masked pocket with its own permanent key', () => {
+test('Hidden rewards sit inside their masked pockets with unique keys', () => {
   const keys = new Set<string>();
   for (const r of EXPEDITION) {
     const { map, ents } = parseRoom(r);
@@ -148,6 +157,13 @@ test('Every hidden purse is inside a masked pocket with its own permanent key', 
       const key = String(zone.key);
       expect(keys.has(key)).toBe(false);
       keys.add(key);
+      if (r.id === 'c_metro' || (r.id === 'c_depot' && zone.x === 25)) {
+        const reward = ents.find(e => e.type === (r.id === 'c_metro' ? 'vessel' : 'qitem'))!;
+        expect(map.get(reward.x, reward.y)).toBe(T.FAKE);
+        expect(reward.x >= zone.x && reward.x < zone.x + Number(zone.w)).toBe(true);
+        expect(reward.y >= zone.y && reward.y < zone.y + Number(zone.h)).toBe(true);
+        continue;
+      }
       const purse = ents.find((e) => e.purse && e.key === key.replace('secret:', 'coins:'))!;
       expect(map.get(purse.x, purse.y)).toBe(T.FAKE);
       expect(purse.x).toBeGreaterThanOrEqual(zone.x);
@@ -155,7 +171,7 @@ test('Every hidden purse is inside a masked pocket with its own permanent key', 
       expect(purse.y).toBe(zone.y + 1);
     }
   }
-  expect(keys.size).toBe(6);
+  expect(keys.size).toBe(10);
 });
 
 test('Tea roofs, consoles and operators fit inside the playable mask without masonry clipping', () => {

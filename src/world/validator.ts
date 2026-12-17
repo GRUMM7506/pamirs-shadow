@@ -931,6 +931,11 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     grids[ri]!.forEach((v, i) => {
       if (v === 1) map.set(i % r.w, Math.floor(i / r.w), T.SOLID);
     });
+    // This replay checks geometry in the lit phase. Browser tests cover the blackout.
+    if (r.def.id === 'c_underpass') {
+      for (const e of r.ents) if (e.type === 'neon')
+        for (let i = 0; i < Number(e.w); i++) map.set(e.x + i, e.y, T.ONEWAY);
+    }
     const host = new SimHost(map, ab, (r.def.wind ?? 0) * gust);
     const z = new Player();
     z.place(startX * TILE + 8 - z.body.w / 2, (startY + 1) * TILE - z.body.h);
@@ -984,6 +989,12 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   }
   vrooms.forEach((r, ri) => {
     if (!ab.has('dash')) return;
+    if (r.def.id === 'c_underpass' && r.w === 2 * CELL_W && r.def.footprint) {
+      replay(ri, 18, 12, { dir: BIT.right, lead: 26, jump: 29, coast: 20 });
+      replay(ri, 32, 10, { dir: BIT.right, lead: 11, jump: 21, coast: 28 });
+      replay(ri, 43, 11, { dir: BIT.left, lead: 9, jump: 22, coast: 24 });
+      replay(ri, 32, 10, { dir: BIT.left, lead: 14, jump: 21, coast: 24 });
+    }
     if (r.def.id === 'c_dispatch_shaft' && r.w === 2 * CELL_W) {
       replay(ri, 15, 12, { dir: BIT.right, lead: 26, jump: 29, coast: 20 });
       replay(ri, 29, 9, { dir: BIT.right, lead: 11, jump: 21, coast: 28 });

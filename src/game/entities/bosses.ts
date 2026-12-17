@@ -1237,6 +1237,11 @@ const GRID_GAP = 52;
 // 1. Аждаҳо из вывесок — неоновый змей из букв. Бить в голову.
 export class Serpent extends Boss {
   readonly bossId = 'serpent';
+  // The expedition square has a service stair behind two locked shutters.
+  private readonly west: number;
+  override shouldWake(p: Play): boolean {
+    return (!this.west || p.player.bottom >= 12 * TILE) && super.shouldWake(p);
+  }
   protected override heavyStates: readonly number[] = [1, 2];
   /** Розовая звезда тонет в розовом неоне — у змея она белая в красной кайме. */
   protected override cueRim: string | null = '#ff2a4a';
@@ -1254,6 +1259,7 @@ export class Serpent extends Boss {
   private gridLast = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty - 5, 22, 20, 16);
+    this.west = p.def.id === 'c_boss' && p.def.w === 5 ? 32 * TILE : 0;
     this.flies = true;
     this.homeX = this.x;
     this.homeY = this.y;
@@ -1280,9 +1286,9 @@ export class Serpent extends Boss {
     switch (this.state) {
       case 0: {
         // кружит по арене восьмёркой
-        const cx = p.map.pw / 2;
+        const cx = (this.west + p.map.pw) / 2;
         const t = this.stateT * 0.018 * sp;
-        this.tx = cx + Math.sin(t) * (p.map.pw / 2 - 70);
+        this.tx = cx + Math.sin(t) * (cx - this.west - 70);
         this.ty = 105 + Math.sin(t * 2) * 50;
         this.steer(this.tx, this.ty, sp * 1.4);
         if (this.stateT > 150 - this.phase * 20 - (p.rules.fierce ? 30 : 0)) {
@@ -1301,7 +1307,7 @@ export class Serpent extends Boss {
       }
       case 5: {
         // неоновая решётка: вывески бьют столбами света через один, потом — в промежутки
-        this.steer(Math.max(80, Math.min(p.map.pw - 80, pl.cx)), 44, 1.6);
+        this.steer(Math.max(this.west + 80, Math.min(p.map.pw - 80, pl.cx)), 44, 1.6);
         const volleys = this.phase;
         for (let v = 0; v < volleys; v++) {
           if (this.stateT !== 24 + v * GRID_GAP) continue;
@@ -1334,7 +1340,7 @@ export class Serpent extends Boss {
       case 2: {
         this.x += this.vx2;
         this.y += this.vy2;
-        const hit = p.map.solidRect(this.x, this.y, this.w, this.h);
+        const hit = (this.west > 0 && this.x < this.west) || p.map.solidRect(this.x, this.y, this.w, this.h);
         if (hit || this.stateT > 70) {
           if (hit) {
             p.shake(4, 12);
@@ -1352,7 +1358,7 @@ export class Serpent extends Boss {
       }
       case 3:
         // фаза 3: сегменты срываются и падают
-        this.steer(p.map.pw / 2, 60, 2);
+        this.steer((this.west + p.map.pw) / 2, 60, 2);
         if (this.stateT % 14 === 0 && this.stateT < 90) {
           const s = this.segs[(this.stateT / 14) % this.segs.length]!;
           p.ents.push(new BossShot(s.x, s.y, 0, 0.5, '#3fe0d0', 4, 0.12));
@@ -1368,6 +1374,7 @@ export class Serpent extends Boss {
         if (this.stateT > 70 - this.phase * 10 - (p.rules.fierce ? 12 : 0)) this.setState(this.phase === 3 ? 3 : 0);
         break;
     }
+    if (this.west) this.x = Math.max(this.west, this.x);
     this.pushTrail();
     // хвост ранит при касании
     for (const s of this.segs) {

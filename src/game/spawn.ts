@@ -1,3 +1,4 @@
+import { expedition } from '../world/expedition-mode';
 import { MarketLift, Cloth, PostCradle } from './entities/expedition';
 /** Фабрика сущностей по описанию из данных комнаты. */
 import { TILE } from '../config';
@@ -66,7 +67,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'gate': {
       const legacy =
         // Saves predating the final call can already have reached the square.
-        (def.flag === 'all:c_dispatch_done,c_caller_met' && p.save.visited.includes('c_boss')) ||
+        (!expedition && def.flag === 'all:c_dispatch_done,c_caller_met' && p.save.visited.includes('c_boss')) ||
         (typeof def.onlyWithFlag === 'string' && !p.save.flags[def.onlyWithFlag]) ||
         (typeof def.unlessAbility === 'string' && p.save.abilities.some((a) => a === def.unlessAbility)) ||
         (Array.isArray(def.unlessVisited) && def.unlessVisited.some((id) => typeof id === 'string' && p.save.visited.includes(id))) ||

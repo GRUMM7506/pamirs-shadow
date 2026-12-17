@@ -1,78 +1,8 @@
-import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
+import type { RoomDef } from './room';
+import { build, cache, sign } from './expedition-build';
+import { metro, depot } from './expedition-metro';
+import { square } from './expedition-square';
 
-// Inclusive tile intervals. A pier extends down to the foundation.
-// A hole is cut last, so a planned exit cannot open by accident.
-type Span = [left: number, right: number, row: number];
-type Section = {
-  piers: Span[];
-  pockets?: [number, number, number, number][];
-  pits?: Span[];
-  steps?: Span[];
-  blocks?: [number, number, number, number][];
-  openings: [number, number, number, number][];
-};
-function build(
-  id: string,
-  name: string,
-  x: number,
-  y: number,
-  footprint: string[],
-  section: Section,
-  ents: EntDef[],
-  details: Partial<RoomDef> = {},
-): RoomDef {
-  const w = footprint[0].length,
-    h = footprint.length,
-    cols = w * CELL_W,
-    rows = h * CELL_H;
-  const grid = Array.from({ length: rows }, (_, j) =>
-    Array.from({ length: cols }, (_, i): string =>
-      !i ||
-      !j ||
-      i === cols - 1 ||
-      j === rows - 1 ||
-      footprint[Math.floor(j / CELL_H)][Math.floor(i / CELL_W)] === '0'
-        ? '#'
-        : '.',
-    ),
-  );
-  function fill(l: number, t: number, r: number, b: number, ch: string) {
-    for (let j = t; j <= b; j++) grid[j].fill(ch, l, r + 1);
-  }
-  for (const [l, r, t] of section.piers) fill(l, t, r, rows - 1, '#');
-  for (const [l, r, t] of section.pits ?? []) {
-    fill(l, t + 1, r, rows - 1, '#');
-    fill(l, t, r, t, '^');
-  }
-  for (const [l, r, t] of section.steps ?? []) fill(l, t, r, t, '=');
-  for (const box of section.blocks ?? []) fill(...box, '#');
-  for (const box of section.pockets ?? []) fill(...box, '?');
-  for (const box of section.openings) fill(...box, '.');
-  return {
-    id,
-    name,
-    zone: 'city',
-    x,
-    y,
-    w,
-    h,
-    footprint,
-    rows: grid.map((row) => row.join('')),
-    ents,
-    foreground: false,
-    ...details,
-  };
-}
-
-function sign(x: number, y: number, w: number, word: string, color: string, period = 0): EntDef {
-  return { type: 'neon', x, y, w, word, color, always: !period, period: period || 240 };
-}
-function cache(id: string, x: number, y: number, w: number, amount: number): EntDef[] {
-  return [
-    { type: 'secret', key: 'secret:' + id, x, y: y - 1, w, h: 2 },
-    { type: 'coins', key: 'coins:' + id, purse: true, x: x + Math.floor(w / 2), y, amount },
-  ];
-}
 const hot = '#ff538e',
   cold = '#55efdb';
 
@@ -211,6 +141,7 @@ export const EXPEDITION: RoomDef[] = [
         [7, 10, 8],
         [11, 13, 5],
         [13, 16, 3],
+        [13, 16, 11],
       ],
       blocks: [
         [0, 1, 5, 5],
@@ -222,11 +153,13 @@ export const EXPEDITION: RoomDef[] = [
       openings: [
         [0, 6, 0, 10],
         [13, 0, 16, 0],
+        [13, 12, 16, 16],
         [29, 6, 29, 10],
       ],
     },
     [
       { type: 'hint', x: 10, y: 4, w: 5, h: 2, text: 'Ветер тянет вверх, к знаку над рынком.' },
+      { type: 'gate', x: 13, y: 12, w: 4, h: 1, flag: 'ab:dash', need: 'ab:dash' },
       { type: 'merchant', x: 4, y: 10 },
       { type: 'npc', x: 8, y: 10, id: 'rafik' },
       { type: 'gate', flag: 'ab:dash', need: 'ab:dash', x: 28, y: 6, h: 5 },
@@ -278,8 +211,8 @@ export const EXPEDITION: RoomDef[] = [
     {
       piers: [
         [0, 10, 11],
-        [11, 13, 12],
-        [14, 36, 13],
+        [11, 12, 12],
+        [13, 36, 13],
         [37, 40, 12],
         [41, 44, 11],
         [45, 50, 9],
@@ -293,12 +226,15 @@ export const EXPEDITION: RoomDef[] = [
         [34, 1, 37, 5],
         [42, 1, 47, 3],
       ],
+      steps: [[13, 16, 13]],
       openings: [
+        [13, 14, 16, 16],
         [0, 6, 0, 10],
         [59, 6, 59, 10],
       ],
     },
     [
+      { type: 'sign', x: 14, y: 12, dir: 'down', text: 'Площадь вывесок. Спуск под настилом.' },
       { type: 'save', id: 'c_teahouse', x: 19, y: 12 },
       { type: 'hint', x: 17, y: 11, w: 5, h: 2, text: '{up} у самовара — отдых и сохранение' },
       { type: 'npc', id: 'bobo', x: 25, y: 12 },
@@ -621,4 +557,33 @@ export const EXPEDITION: RoomDef[] = [
     ],
     { dark: 0.36, platformRating: 10, puzzleRating: 2 },
   ),
+  build(
+    'c_underpass',
+    'Подземный переход',
+    4,
+    6,
+    ['11'],
+    {
+      piers: [[0, 12, 13], [17, 21, 13], [43, 59, 12]],
+      pits: [[22, 42, 15]],
+      blocks: [[0, 1, 6, 7], [22, 1, 26, 4], [36, 1, 39, 3], [52, 1, 59, 5]],
+      steps: [[13, 16, 3], [10, 14, 6], [13, 17, 9], [13, 16, 12]],
+      pockets: [[54, 9, 58, 11]],
+      openings: [[13, 0, 16, 0], [13, 13, 16, 16]],
+    },
+    [
+      { type: 'gate', x: 13, y: 13, w: 4, h: 1, flag: 'all:c_dispatch_done,c_caller_met', style: 'bars' },
+      { type: 'sign', x: 11, y: 12, dir: 'down', text: 'На площадь пускают по звонку. Седа в дежурной, мастер в будке вывесок.' },
+      { type: 'save', x: 6, y: 12, id: 'c_underpass' },
+      { type: 'cloth', kind: 'dash', x: 22, y: 6, w: 8 },
+      { type: 'cloth', kind: 'wire', x: 35, y: 5, w: 7 },
+      sign(31, 11, 3, 'НОЧЬ', hot, 159),
+      ...cache('c_underpass:fare', 54, 11, 5, 25),
+      sign(45, 7, 6, 'КАССА', cold, 198),
+    ],
+    { indoor: true, dark: 0.38, platformRating: 9 },
+  ),
+  square,
+  metro,
+  depot,
 ];
