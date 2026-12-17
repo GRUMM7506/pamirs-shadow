@@ -10,7 +10,7 @@
  */
 import classicPack from './game.json';
 import expeditionPack from './expedition.json';
-import { expedition } from '../world/expedition-mode';
+import { atlas, expedition } from '../world/expedition-mode';
 import { DRAFT_KEY } from './keys';
 import { applyPack, packSize, readPack, type GamePack, type Issue } from './pack';
 
@@ -63,5 +63,5 @@ export function loadPack(search = typeof location === 'undefined' ? '' : locatio
     if (mode === 'off') return;
     if (mode === 'draft') return use(stored(DRAFT_KEY), 'draft');
   }
-  use(expedition ? expeditionPack : classicPack, 'build');
+  if (!atlas) use(expedition ? expeditionPack : classicPack, 'build');
 }

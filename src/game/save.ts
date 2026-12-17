@@ -1,4 +1,4 @@
-import { expedition } from '../world/expedition-mode';
+import { atlas, expedition } from '../world/expedition-mode';
 /** Сохранения: сериализация, миграция версий, слоты в localStorage, экспорт/импорт. */
 import type { Ability } from './player';
 
@@ -169,7 +169,7 @@ export function storage(): Storage | null {
     const preview = import.meta.env?.DEV && typeof location !== 'undefined' &&
       new URLSearchParams(location.search).get('pack') === 'draft';
     if (!expedition && !preview) return localStorage;
-    const prefix = (expedition ? 'expedition4:' : '') + (preview ? 'preview:' : '');
+    const prefix = (atlas ? 'atlas4:' : expedition ? 'expedition4:' : '') + (preview ? 'preview:' : '');
     return {
       getItem: k => localStorage.getItem(prefix + k),
       setItem: (k, v) => localStorage.setItem(prefix + k, v),

@@ -1,4 +1,4 @@
-import { expedition } from './world/expedition-mode';
+import { atlas, expedition } from './world/expedition-mode';
 import { enterFullscreen, initFullscreen, initInstall } from './ui/install';
 import { fitScreen, screenFit } from './ui/screen';
 import { initUpdate, watchUpdates } from './ui/update';
@@ -184,7 +184,7 @@ setHeroSkin(loadSkin());
 const touch = new TouchControls(game, canvas);
 touch.attach();
 (window as unknown as { __touch: TouchControls }).__touch = touch;
-const directPlay = /[?&](room|ab|play)=/.test(location.search);
+const directPlay = atlas || /[?&](room|ab|play)=/.test(location.search);
 if (directPlay) {
   // Dev-переход ждёт свою графику до публикации __dev: проверяющий видит уже готовую сцену.
   await initialAtmos;
@@ -193,7 +193,10 @@ if (directPlay) {
   if (queryRoom) await prepareAtmos(queryRoom.zone);
 }
 const api = installDev(game);
-if (directPlay) applyQuery(api);
+if (directPlay) {
+  applyQuery(api);
+  if (atlas) (await import('./ui/atlas-picker')).installAtlasPicker();
+}
 else {
   if (!expedition) watchTransferLinks();
   game.setScene(new Title(game));

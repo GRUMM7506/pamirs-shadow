@@ -1,5 +1,5 @@
 import { test, describe, expect, it, vi } from 'vitest';
-vi.mock('../src/world/expedition-mode', () => ({ expedition: true }));
+vi.mock('../src/world/expedition-mode', () => ({ expedition: true, atlas: false }));
 vi.mock('../src/ui/frame', () => ({ drawFrame: vi.fn(), UI: {} }));
 import { newSave } from '../src/game/save';
 import { Npc, pickTalk } from '../src/game/entities/npcs';

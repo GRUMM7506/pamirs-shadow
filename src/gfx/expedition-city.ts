@@ -71,44 +71,73 @@ export function neonStreet(room: RoomDef) {
         }
       }
     }
-    // Pointed arch with a stepped tile border, a pierced fan and paired shutters.
-    function arcade(center: number, base: number, width: number, h: number, tone: string) {
-      const y = base - h;
-      box(center - width - 5, y - 4, width * 2 + 11, h + 4, ink);
-      for (let i = -width; i <= width; i++) {
-        const d = Math.abs(i),
-          top = Math.round(y + 7 + width * (1 - Math.sqrt(1 - (d / width) ** 1.42)) * 0.92);
-        box(center + i, y, 1, h, '#382342');
-        box(center + i, top - 4, 1, base - top + 4, tone);
-        box(center + i, top - 2, 1, base - top + 2, ink);
-        box(center + i, top + 3, 1, base - top - 3, '#311f3c');
-        if (d % 8 === 1) box(center + i, top - 4, 1, 2, ember);
-        if (d < width - 4 && d % 9 > 1) {
-          box(center + i, top + 6, 1, base - top - 10, '#69384c');
-          box(center + i, top + 6, 1, 6 + ((i * i) % 7), '#b35d50');
+    // Inhabited plaster houses: small windows, closed wall bases, service fittings.
+    // Ground each strip independently where the street steps down behind a house.
+    function facade(center: number, base: number, width: number, h: number, tone: string, workshop = 0) {
+      const left = center - width, top = base - h;
+      const variant = Math.abs(Math.floor(center / 13 + h)) % 3;
+      const plaster = tone === teal ? '#293544' : '#382b3d';
+      const trim = tone === teal ? '#465461' : '#604451';
+      for (let xx = left; xx <= center + width; xx++) {
+        let foot = Math.max(0, Math.floor(base / TILE));
+        const col = Math.floor(xx / TILE);
+        while (foot < room.rows.length && !'#BX'.includes(room.rows[foot]?.[col] ?? '.')) foot++;
+        box(xx, top, 1, Math.max(0, foot * TILE - top), plaster);
+        if ((xx - left) % 23 === 0) box(xx, top + 6, 1, Math.max(0, foot * TILE - top - 6), '#302737');
+        box(xx, foot * TILE - 7, 1, 7, '#282332');
+      }
+      // Broken roof plaster and a drainpipe read as background, without a bright ledge.
+      box(left, top, width * 2 + 1, 3, '#433343');
+      box(left + 3, top + 4, width * 2 - 6, 1, trim);
+      box(left + 4, top + 9, 2, h - 10, '#201e2d');
+      for (let yy = top + 21; yy < base - 25; yy += 29) {
+        for (let xx = left + 13; xx < center + width - 10; xx += 23) {
+          const warm = (Math.floor(xx / 23) + Math.floor(yy / 29) + variant) % 4 === 0;
+          box(xx - 2, yy - 2, 13, 16, '#211c2b');
+          box(xx - 1, yy - 1, 11, 14, trim);
+          box(xx + 1, yy + 1, 7, 10, warm ? '#8a675b' : '#344553');
+          box(xx + 4, yy, 1, 12, '#252334');
+          box(xx, yy + 5, 9, 1, '#252334');
+          if (warm) box(xx + 2, yy + 2, 1, 3, '#c39470');
+          // Alternating shallow enclosed balconies and wall-mounted air conditioners.
+          if ((Math.floor(xx) + Math.floor(yy) + variant) % 3 === 0) {
+            box(xx - 3, yy + 9, 15, 7, '#30303f');
+            for (let k = 0; k < 4; k++) box(xx - 1 + k * 3, yy + 10, 1, 5, '#5c5360');
+            box(xx - 3, yy + 9, 15, 1, '#63505b');
+          } else {
+            box(xx + 11, yy + 7, 8, 6, '#51505b');
+            for (let k = 0; k < 3; k++) box(xx + 12, yy + 8 + k, 5, 1, '#30313f');
+            box(xx + 17, yy + 13, 1, 8, '#49404b');
+          }
         }
       }
-      for (let i = -width; i <= width; i += 8) {
-        box(center + i - 2, y, 5, 3, tone);
-        box(center + i, y - 1, 1, 5, copper);
+      for (let k = 0; k < 6; k++) {
+        const xx = left + 8 + (k * 19 + variant * 7) % Math.max(1, width * 2 - 16);
+        const yy = base - 19 - (k % 3) * 5;
+        box(xx, yy, 4 + k % 3, 2, '#493444');
+        box(xx + 2, yy + 2, 3, 1, '#251e2d');
       }
-      for (const s of [-1, 1]) {
-        const x = center + (width + 1) * s;
-        // The arch can straddle a drop. Ground each jamb separately.
-        let foot = base;
-        while (foot < room.rows.length*TILE && room.rows[Math.floor(foot/TILE)]?.[Math.floor(x/TILE)] !== '#') foot += TILE;
-        box(x - 3, y + width + 4, 7, foot - y - width - 4, ink);
-        if (foot > base) {
-          box(x - 1, base, 2, foot-base, '#492f48');
-          box(x - 5, foot - 6, 11, 6, ink);
-          box(x - 4, foot - 5, 9, 1, '#603a51');
+      if (workshop) {
+        // Two distinct glazed workrooms, sealed beneath the sill; no doorway silhouettes.
+        const wy = base - 46, ww = width * 2 - 22;
+        box(left + 9, wy - 3, ww + 4, 30, '#201b2a');
+        box(left + 11, wy, ww, 24, workshop === 1 ? '#3b454c' : '#513442');
+        for (let i = 0; i < 4; i++) {
+          const xx = left + 17 + i * Math.floor((ww - 8) / 4);
+          box(xx, wy + 2, 1, 19, '#776056');
+          box(xx - 3, wy + 6 + i % 2 * 3, 7, 9, workshop === 1 ? '#a48464' : '#91665e');
+          box(xx - 1, wy + 7 + i % 2 * 3, 2, 6, '#d1a77b');
+          box(xx - 4, wy + 15 + i % 2 * 3, 9, 1, '#302537');
         }
-        box(x - 1, y + width + 4, 2, h - width - 4, tone);
-        for (const v of [y + width + 2, base - 9]) box(x - 4, v, 9, 3, copper);
+        box(left + 11, wy + 22, ww, 2, '#67505a');
+        box(left + 15, wy - 11, ww - 8, 6, workshop === 1 ? '#3f6264' : '#70434e');
+        for (let k = 0; k < (workshop === 1 ? 3 : 5); k++) box(left + 20 + k * 8, wy - 9, 4, 1, '#b78c70');
+        if (workshop === 2) {
+          box(center + width - 9, top - 12, 5, 21, '#302a39');
+          box(center + width - 11, top - 12, 9, 2, '#54414c');
+        }
+        light(center, wy + 12, workshop === 1 ? '#d6ae77' : '#d58b76', 36, .12);
       }
-      box(center - 1, y + 12, 3, h - 12, ink);
-      for (let v = y + width + 8; v < base; v += 17) box(center - width, v, 2 * width, 2, ink);
-      light(center, y + width, ember, 52, 0.18);
     }
     function mast(x: number, base: number, h: number) {
       // The tower stands behind the playable roof. Its foot must reach the
@@ -211,7 +240,7 @@ export function neonStreet(room: RoomDef) {
     }
     switch (room.id) {
       case 'c_alley':
-        arcade(92,13*T,54,146,copper);
+        facade(92,13*T,54,146,copper);
         wire(43,45,443,6,26,true);
         break;
       case 'c_antenna':
@@ -236,8 +265,8 @@ export function neonStreet(room: RoomDef) {
       case 'c_lamplighters_yard':
         wire(38,24,439,8,26,true);
         if (room.id === 'c_lantern_stair') {
-          arcade(116,16*T,51,156,teal);
-          arcade(367,16*T,50,143,copper);
+          facade(116,16*T,51,156,teal,1);
+          facade(367,16*T,50,143,copper,2);
         } else {
           for (let y=13; y<32; y+=4) lantern((y%8===1?14:16)*T, y*T, 9);
         }
@@ -258,8 +287,8 @@ export function neonStreet(room: RoomDef) {
         for (const x of [8,18]) conduit(x*T,21*T,31*T);
         break;
       case 'c_night_yard':
-        arcade(88,11*T,45,112,copper);
-        arcade(354,11*T,38,110,teal);
+        facade(88,11*T,45,112,copper);
+        facade(354,11*T,38,110,teal);
         wire(44,35,419,-6,24,true);
         lantern(378,42,35);
         break;
@@ -272,7 +301,7 @@ export function neonStreet(room: RoomDef) {
         lantern(292,188,142);
         break;
       case 'c_rating_scan':
-        for (const x of [6,21,34,53]) arcade(x*T,11*T,55,135,teal);
+        for (const x of [6,21,34,53]) facade(x*T,11*T,55,135,teal);
         rack(423,108,7,4);
         lantern(493,20,43);
         break;
@@ -352,9 +381,9 @@ export function neonStreet(room: RoomDef) {
         }
         break;
       case 'c_underpass':
-        // Recessed tiled bays flank the stairs and cloth crossings.
+        // Small service houses flank the stairs and cloth crossings.
         for (const x of [19, 32, 46]) {
-          arcade(x * T, (x === 46 ? 12 : 10) * T, 27, 90, '#45626b');
+          facade(x * T, (x === 46 ? 12 : 10) * T, 27, 90, '#45626b');
           for (let y = 4 * T; y < 9 * T; y += 9) for (const side of [-1, 1]) {
             box(x * T + side * 31 - 2, y, 4, 6, '#32444f');
             box(x * T + side * 31 - 1, y + 1, 2, 2, '#688180');
@@ -372,9 +401,9 @@ export function neonStreet(room: RoomDef) {
         box(44 * T, 12 * T - 9, 7 * T, 1, '#98746a');
         break;
       case 'c_boss':
-        // Low-contrast arcades form a continuous civic frontage behind the arena.
+        // Muted residential facades form a civic frontage behind the arena.
         for (const x of [39, 56, 68, 80, 92, 104, 116, 140]) {
-          arcade(x * T, 15 * T, 38, 112, '#584050');
+          facade(x * T, 15 * T, 38, 112, '#584050');
           box(x * T - 43, 15 * T - 119, 87, 4, '#39283f');
           for (let d = -36; d <= 36; d += 12) {
             box(x * T + d, 15 * T - 116, 5, 3, '#79505e');
@@ -414,17 +443,17 @@ export function neonStreet(room: RoomDef) {
         mast(65 * T, 30 * T, 177);
         break;
       case 'c_market':
-        for (const i of [13, 18, 23]) arcade(i * T, 13 * T, 34, 129, i === 18 ? teal : copper);
-        for (const i of [45, 54]) arcade(i * T, 12 * T, 41, 122, copper);
+        for (const i of [13, 18, 23]) facade(i * T, 13 * T, 34, 129, i === 18 ? teal : copper);
+        for (const i of [45, 54]) facade(i * T, 12 * T, 41, 122, copper);
         wire(5 * T, T, 34 * T, 19, 29, true);
         wire(34 * T, 2 * T, 59 * T, 0, 36, true);
         break;
       case 'c_bazaar':
-        for (const i of [4, 10, 27]) arcade(i * T, 11 * T, 38, 108, teal);
+        for (const i of [4, 10, 27]) facade(i * T, 11 * T, 38, 108, teal);
         wire(T, 3 * T, 14 * T, -44, 20, true);
         break;
       case 'c_shrine':
-        arcade(23 * T, 13 * T, 52, 171, teal);
+        facade(23 * T, 13 * T, 52, 171, teal);
         for (const r of [30, 36, 39]) {
           c.strokeStyle = r === 36 ? '#6daea0' : '#35606a';
           c.beginPath();
@@ -434,7 +463,7 @@ export function neonStreet(room: RoomDef) {
         break;
       case 'c_teahouse':
         for (const i of [5, 11, 17, 23, 29, 35, 41, 47, 53])
-          arcade(i * T, 13 * T, 42, i % 4 === 1 ? 153 : 134, copper);
+          facade(i * T, 13 * T, 42, i % 4 === 1 ? 153 : 134, copper);
         wire(5 * T, 2 * T, 31 * T, T, 21, true);
         wire(31 * T, 3 * T, 56 * T, -T, 21, true);
         break;
@@ -504,7 +533,7 @@ export function neonStreet(room: RoomDef) {
             }
           }
         }
-        if (room.id === 'c_dispatch_switch') arcade(22 * T, 13 * T, 47, 142, teal);
+        if (room.id === 'c_dispatch_switch') facade(22 * T, 13 * T, 47, 142, teal);
         break;
       case 'c_dispatch_window':
         // Independent line box on the far side of the cradle.
@@ -539,7 +568,7 @@ export function neonStreet(room: RoomDef) {
         mast(34 * T, 32 * T, 390);
         wire(19 * T, 12 * T, 43 * T, -91, 35, true);
         wire(33 * T, 4 * T, 56 * T, T, 37, true);
-        arcade(44 * T, 28 * T, 48, 84, copper);
+        facade(44 * T, 28 * T, 48, 84, copper);
         break;
     }
     // Suspension points connect signs and one-way ledges to their own ceiling.
