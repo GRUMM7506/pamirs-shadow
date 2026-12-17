@@ -1,3 +1,6 @@
+import { expedition } from '../../world/expedition-mode';
+import { nasibaCall } from '../../story/varzob';
+import { local } from '../../story/lost-address';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import type { Solid } from '../../engine/tilemap';
@@ -137,6 +140,14 @@ export class RoadToVarzob extends Entity {
     }
     if (!f['boss:serpent'] && !p.save.bosses.includes('serpent')) {
       p.toastMsg('Насиба: «Над городом ещё Змей. Пока пассажиры ждут здесь».', PALE);
+    } else if (expedition) {
+      p.modal = new DialogModal(nasibaCall(p.save), scene => {
+        if (f[R.signal] && !f[R.done]) {
+          latch(scene, R.done, local('Вверх к реке, направо к Камнепаду.', 'Ба дарё боло, ба Сангрез рост.', 'Up to the river, right to the rockfall.'));
+        } else if (!f[R.brief]) {
+          latch(scene, R.brief, local('Открыт путь под навесы слева.', 'Роҳи чап кушода шуд.', 'The road to the left is open.'));
+        }
+      });
     } else if (f[R.done]) {
       p.modal = new DialogModal([{ who: 'nasiba', text: 'Первые уже свернули к реке. Только теперь и вправду видно, куда ведёт эта дорога.' }]);
     } else if (f[R.signal]) {

@@ -1,4 +1,5 @@
 import type { SaveData } from '../game/save';
+import { nasibaCall } from './varzob';
 import { lineFour } from './line-four';
 import type { Talk } from '../game/lore';
 
@@ -29,6 +30,39 @@ const blocks: Record<string, Row[]> = {
       'The serpent is gone, and I still duck under wires. There is a letter for Bobo in the depot. There is an address we can actually reach.',
     ],
     ['hero', 'Схожу посмотрю.', 'Рафта мебинам.', 'I will have a look.'],
+  ],
+  float: [
+    ['hero','Насиба сказала, вы знаете Манижу.','Насиба гуфт, ки Манижаро мешиносед.','Nasiba said you knew Manizha.'],
+    ['baliqchi','Она научила сына писать четвёрку. Теперь я её даже на воде узнаю. Если б только леску освободить…',
+      'Ба писарам навиштани чорро ёд дод. Акнун онро ҳатто рӯи об мешиносам. Кош ресмонро озод мекардам…',
+      'She taught my boy to write a four. I can spot it even on the water now. If only I could free that line…'],
+    ['baliqchi','Видишь, удочки две. А леска одна. Вторая тянется под самый водопад.',
+      'Ду асоро мебинӣ? Ресмон яктост. Дуюмаш то шаршара рафтааст.',
+      'See the two rods? Only one line. The other goes all the way to the falls.'],
+    ['hero','Там за камнями что-то синее.','Паси сангҳо чизи кабуд ҳаст.','Something blue behind those rocks.'],
+    ['baliqchi','Поплавок сына. Он его из ручки моей зубной щётки выточил. Я ещё ворчал, что короткая стала.',
+      'Шиновараки писарам. Аз дастаи чӯткаи дандонам сохта буд. Аз кӯтоҳ шуданаш шикоят мекардам.',
+      'My son’s float. He carved it out of my toothbrush handle. I complained it was too short afterwards.'],
+    ['baliqchi','Наверху за водопадом старая катушка. Стукни по ней, леска отпустит. А я тут подсачу.',
+      'Болои шаршара ғалтаки кӯҳна ҳаст. Ба он бизан, ресмон суст мешавад. Ман бо тӯр мегирам.',
+      'There’s an old reel above the falls. Knock it loose. I’ll be here with the net.'],
+  ],
+  returnedFloat: [
+    ['hero','Ваш поплавок. Смотрите, на боку две четвёрки.',
+      'Шиноваракатон. Дар паҳлӯяш ду рақами чор ҳаст.', 'Your float. Look, two fours on the side.'],
+    ['baliqchi','У Манижи всегда хвостик длинный, видишь? Сын за ней повторял.',
+      'Мебинӣ, Манижа думчаашро ҳамеша дароз мекашид. Писарам аз ӯ ёд гирифт.',
+      'See that long tail? Manizha always drew it that way. My boy copied her.'],
+    ['baliqchi','Он так автобус рисовал. Одна четвёрка туда, другая обратно.',
+      'Автобусро ҳамин хел мекашид. Як чор барои рафтан, дигаре барои баргаштан.',
+      'That’s how he drew the bus. One four going out, one coming back.'],
+    ['baliqchi','Слышишь мотор? Успею на остановку. Подержи удочку. Только не вздумай клевать за меня.',
+      'Моторро мешунавӣ? Ба истгоҳ мерасам. Асоро нигоҳ дор. Ба ҷойи ман моҳиро нагир!',
+      'Hear that engine? I can make the stop. Hold this rod. Don’t go catching anything for me.'],
+  ],
+  quietBank: [
+    ['baliqchi','Две четвёрки на воде. Вон как одна за другой качаются.',
+      'Ду чор рӯи об. Бубин, чӣ хел меҷунбанд.', 'Two fours on the water. Look at them bobbing together.'],
   ],
   fare: [
     ['hero', 'Сафар, вы отсюда видите, кто садится у фонаря?',
@@ -260,6 +294,11 @@ function lines(key: string, lang: string): Talk {
 
 /** Pure selection: reading a marker must never consume a conversation or reward. */
 export function expeditionConversation(s: SaveData, id: string, lang = 'ru'): ExpeditionConversation | null {
+  if (id === 'baliqchi' && !s.flags['boss:dev']) {
+    const block = s.flags.v_float_delivered ? 'quietBank' : s.flags.v_float_line ? 'returnedFloat' : 'float';
+    const key = 'talk:expedition:' + block;
+    return { lines: lines(block, lang), key: s.flags[key] ? null : key };
+  }
   if (id !== 'rafik' && id !== 'bobo') return null;
   // Later mountain conversations retain their authored quest and song progression.
   if (s.flags['boss:dev']) return null;
@@ -314,6 +353,11 @@ export function expeditionQuestLines(key: string, lang = 'ru'): Talk | null {
 // A journal entry must come from a conversation the player actually opened.
 // Reading another language resolves the same exchange without advancing it.
 const heard: Record<string, [string, string][]> = {
+  baliqchi: [
+    ['talk:expedition:quietBank', 'quietBank'],
+    ['talk:expedition:returnedFloat', 'returnedFloat'],
+    ['talk:expedition:float', 'float'],
+  ],
   rafik: [
     ['talk:expedition:sixth', 'sixth'],
     ['talk:expedition:waiting', 'waiting'],
@@ -337,6 +381,10 @@ const heard: Record<string, [string, string][]> = {
 };
 export function cityQuote(s: SaveData, id: string, lang: string): string {
   const f = s.flags;
+  if (id === 'nasiba' && f.v_road_brief) {
+    const state = { ...s, flags: { ...f, v_road_brief: 0, v_road_signal: f.v_road_done, v_road_done: 0 } };
+    return nasibaCall(state, lang).at(-1)?.text ?? '';
+  }
   if (id === 'seda') {
     const stage =
       (['firstBus', 'printed', 'walk', 'square', 'safe', 'held'] as const).find((k) => f['talk:line4:' + k]) ??

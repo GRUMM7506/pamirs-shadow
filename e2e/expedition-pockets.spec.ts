@@ -5,6 +5,10 @@ import type { Loop } from '../src/engine/loop';
 
 type W = Window & { __game: Game; __loop: Loop };
 const pockets = [
+  { room: 'v_foot', name: 'depot', x: 75, floor: 29, key: 'ArrowRight', frames: 57, jump: true, amount: 25 },
+  { room: 'v_river', name: 'float', x: 79, floor: 48, key: 'ArrowRight', frames: 57, jump: true, amount: 30 },
+  { room: 'v_road_canopies', name: 'awning', x: 49, floor: 23, key: 'ArrowLeft', frames: 57, jump: true, amount: 45 },
+  { room: 'v_gorge', name: 'scree', x: 13.5, floor: 27, key: 'ArrowLeft', frames: 32, dash: true, amount: 30 },
   { room: 'c_tower', name: '18,13', x: 51, floor: 11, key: 'ArrowRight', frames: 52, jump: true, amount: 20 },
   { room: 'c_sewer', name: '1,13', x: 7.5, floor: 11, key: 'ArrowLeft', frames: 50, jump: true, amount: 15 },
   { room: 'c_laundry_walkways', name: '1,1', x: 8, floor: 31, key: 'ArrowRight', frames: 59, jump: true, amount: 15 },
@@ -25,7 +29,7 @@ for (const pocket of pockets) {
   test(`Expedition pocket • ${pocket.room}:${pocket.name} keyboard entry and one-time purse`, async ({
     page,
   }) => {
-    await page.goto('/?world=expedition&hd=1&room=c_roof');
+    await page.goto('/?world=expedition&ab=dash&hd=1&room=c_roof');
     await page.waitForFunction(() => !!(window as unknown as W).__loop);
     await page.evaluate(() => (window as unknown as W).__loop.stop());
     const tick = (n: number) =>
@@ -45,11 +49,12 @@ for (const pocket of pockets) {
           collected: [...p.save.collected],
         };
       }, pocket);
-    if ('jump' in pocket || 'drop' in pocket) {
+    if ('jump' in pocket || 'drop' in pocket || 'dash' in pocket) {
       await stand();
       await tick(3);
       await page.keyboard.down(pocket.key);
-      await tick(pocket.frames);
+      // Stop before the shaft drops the player onto spikes and triggers a respawn.
+      await tick(pocket.room === 'v_road_canopies' ? 26 : pocket.frames);
       await page.keyboard.up(pocket.key);
       const walking = await page.evaluate(() => [...((window as unknown as W).__game.scene as Play).save.collected]);
       expect(walking).not.toContain(`secret:${pocket.room}:${pocket.name}`);
@@ -72,6 +77,12 @@ for (const pocket of pockets) {
         await page.keyboard.up('ArrowDown');
       }
       await page.keyboard.down(pocket.key);
+      if ('dash' in pocket) {
+        await tick(3);
+        await page.keyboard.down('KeyC');
+        await tick(2);
+        await page.keyboard.up('KeyC');
+      }
       if ('jump' in pocket && pocket.jump) await page.keyboard.down('Space');
       await tick(pocket.frames);
       if ('jump' in pocket && pocket.jump) await page.keyboard.up('Space');

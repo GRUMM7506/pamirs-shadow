@@ -31,7 +31,7 @@ export class RiverBrake extends Entity {
       p.toastMsg('Камень держит заслонку. Нужен удар сверху: {down} + {attack}.', '#e3d0a6');
       return false;
     }
-    if (!p.save.flags[C.sluice]) set(p, C.sluice, 'Вода спала. На Обрыве закрепи трос, чтобы поднять настил к мосту.');
+    if (!p.save.flags[C.sluice]) set(p, C.sluice, p.def?.id === 'v_gorge' ? 'Заслонка поднялась. Справа стоянка у реки.' : 'Вода спала. На Обрыве закрепи трос, чтобы поднять настил к мосту.');
     return true;
   }
 

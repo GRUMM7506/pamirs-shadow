@@ -16,6 +16,7 @@ import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
 import { expedition } from '../world/expedition-mode';
 import { addressRoute, firstBusRoute, local } from '../story/lost-address';
+import { floatGoal, roadGoal } from '../story/varzob';
 import { cityRoute } from './city-route';
 import { getLang } from '../ui/i18n';
 
@@ -396,6 +397,22 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
   get after() { return local('Насиба открывает дверь у фонаря, даже когда остановка пуста.',
     'Насиба ҳатто дар истгоҳи холӣ дарро мекушояд.', 'Nasiba opens the doors at the lamp even when the stop is empty.'); },
   get reward() { return local('Вид из окна «Сомона»', 'Манзара аз тирезаи «Сомон»', 'The view from Somon'); },
+}, {
+  id:'expedition_day_flag', giver:'nasiba',
+  get name(){ return local('Обратный рейс','Роҳи бозгашт','Return Bus'); },
+  known:s=>!!(s.flags['talk:expedition:fare'] || s.visited.includes('v_foot')),
+  done:s=>!!s.flags.v_road_done,
+  progress:s=>[roadGoal(s).step,3], hint:s=>roadGoal(s).text,
+  get after(){ return local('Флаг видно от остановки.', 'Парчам аз истгоҳ намоён аст.', 'The flag is visible from the stop.'); },
+  get reward(){ return local('Дорога в ущелье','Роҳ ба дара','Road into the gorge'); },
+}, {
+  id:'expedition_blue_float', giver:'baliqchi',
+  get name(){return local('Две четвёрки','Ду чор','Two Fours');},
+  known:s=>!!(s.flags.v_road_done || s.flags.v_float_line),
+  done:s=>!!s.flags.v_float_delivered,
+  progress:s=>[floatGoal(s).step,5], hint:s=>floatGoal(s).text,
+  get after(){ return local('Ҳамид узнал рисунок сына.', 'Ҳамид расми писарашро шинохт.', 'Hamid recognised his son’s drawing.'); },
+  get reward(){return local('Осколок сердца','Пораи дил','Heart shard');},
 }];
 
 export function questsForJournal(): QuestDef[] {

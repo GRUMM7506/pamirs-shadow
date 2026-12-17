@@ -406,6 +406,10 @@ test('Bazaar • keyboard and touch flight envelopes', async ({ page }, info) =>
 // Pixel coordinates from the title-to-roofs run. Count only full-body landings.
 const precisionJumps = [
   {
+    name: 'Waterfall crossing', room: 'v_falls', x: 616, y: 576, lead: 26, takeoff: 669,
+    coast: 20, floor: 528, left: 800, right: 864, release: [22, 30], held: [20, 30],
+  },
+  {
     name: 'Tower return', room: 'c_tower', x: 552, y: 176, lead: 15, takeoff: 525,
     coast: 21, floor: 176, left: 320, right: 368, release: [23, 30], held: [21, 30],
   },

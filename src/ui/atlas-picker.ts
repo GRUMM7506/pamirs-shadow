@@ -1,3 +1,4 @@
+import { EXPEDITION } from '../world/expedition';
 import { allRooms } from '../world/world';
 import { ZONES } from '../world/zones';
 
@@ -5,7 +6,8 @@ import { ZONES } from '../world/zones';
 export function installAtlasPicker(): void {
   if (document.getElementById('atlas-picker')) return;
   const rooms = allRooms();
-  const playable = rooms.filter(room => room.id.startsWith('c_')).length;
+  const authored = new Set(EXPEDITION.map(room => room.id));
+  const playable = authored.size;
   const style = document.createElement('style');
   style.textContent = `
     #atlas-picker,#atlas-catalogue{font:13px/1.45 system-ui,sans-serif;color:#eee6dc;box-sizing:border-box}
@@ -48,7 +50,7 @@ export function installAtlasPicker(): void {
   close.setAttribute('aria-label', 'Закрыть каталог');
   header.append(title, close);
   const description = document.createElement('p');
-  description.textContent = `${playable} игровых комнат · ${rooms.length - playable} макета. Выберите комнату для просмотра.`;
+  description.textContent = `${playable} игровых комнат · ${rooms.length - playable} заготовок. Выберите комнату для просмотра.`;
   const search = document.createElement('input');
   search.type = 'search';
   search.placeholder = 'Название или id комнаты';
@@ -84,7 +86,7 @@ export function installAtlasPicker(): void {
       for (const room of group) {
         const link = document.createElement('a');
         link.className = 'atlas-room';
-        link.dataset.playable = String(room.id.startsWith('c_'));
+        link.dataset.playable = String(authored.has(room.id));
         const url = new URL(location.href);
         url.search = new URLSearchParams({ world: 'atlas', room: room.id }).toString();
         if (import.meta.env.DEV && params.get('pack') === 'draft') url.searchParams.set('pack', 'draft');
@@ -93,7 +95,7 @@ export function installAtlasPicker(): void {
         link.textContent = room.name || room.id;
         if (current === room.id) link.setAttribute('aria-current', 'page');
         const detail = document.createElement('small');
-        detail.textContent = `${room.id} · ${room.id.startsWith('c_') ? 'Игровая' : 'Макет'}`;
+        detail.textContent = `${room.id} · ${authored.has(room.id) ? 'Игровая' : 'Макет'}`;
         link.append(detail);
         grid.append(link);
       }

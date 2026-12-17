@@ -29,7 +29,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => id.startsWith('c_') && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_river','v_falls','v_spray','v_camp'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -102,8 +102,8 @@ test('Market lift and dash independently unlock reachable terrain', () => {
   });
   expect(report.warnings).toEqual([]);
   expect(report.errors).toEqual([]);
-  expect(lastKeys.has('flag:c_depot_gate')).toBe(true);
-  expect(stages).toEqual([2, 4, 13, 14, 16, 17, 18, 18, 19, 26, 27, 28, 28, 28]);
+  for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_float_line']) expect(lastKeys.has(key),key).toBe(true);
+  expect(stages).toEqual([2, 4, 13, 14, 16, 17, 18, 18, 19, 27, 30, 31, 36, 36]);
   // Open the east bars only. Removing the metro hatch too would bypass the
   // bazaar gap via the entire underground loop.
   const bare = EXPEDITION.map((r) => r.id !== 'c_bazaar' ? r : {
@@ -175,7 +175,7 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       expect(purse.y).toBe(zone.y + 1);
     }
   }
-  expect(keys.size).toBe(16);
+  expect(keys.size).toBe(20);
 });
 
 test('Tea roofs, consoles and operators fit inside the playable mask without masonry clipping', () => {

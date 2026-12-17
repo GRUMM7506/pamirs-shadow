@@ -15,10 +15,12 @@ export const upper: RoomDef[] = [
         [1, 10, 6],
         [20, 28, 6],
         [24, 27, 9],
+        [13, 16, 3],
       ],
-      openings: [[29, 6, 29, 10]],
+      openings: [[29, 6, 29, 10], [13, 0, 16, 0]],
     },
     [
+      { type: 'gate', x: 13, y: 1, w: 4, h: 1, flag: 'all:boss:serpent' },
       { type: 'cityName', x: 5, y: 5, part: 'press' },
       { type: 'cityName', x: 25, y: 5, part: 'wall' },
       { type: 'flagspot', x: 19, y: 13, id: 'antenna' },

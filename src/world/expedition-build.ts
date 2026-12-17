@@ -1,4 +1,4 @@
-import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
+import { boundaries, CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
 
 // Inclusive tile intervals. A pier extends down to the foundation.
 // A hole is cut last, so a planned exit cannot open by accident.
@@ -50,6 +50,12 @@ export function build(
   for (const [l, r, t] of section.steps ?? []) fill(l, t, r, t, '=');
   for (const box of section.blocks ?? []) fill(...box, '#');
   for (const box of section.pockets ?? []) fill(...box, '?');
+  if (details.zone === 'varzob') {
+    const shell: RoomDef = { id, name, x, y, w, h, zone: 'varzob', rows: [], footprint };
+    for (const b of boundaries(shell)) for (let i = 0; i < b.length; i++) {
+      grid[b.y + (b.dx ? i : 0)][b.x + (b.dy ? i : 0)] = '#';
+    }
+  }
   for (const box of section.openings) fill(...box, '.');
   return {
     id,

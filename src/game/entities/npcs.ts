@@ -64,6 +64,9 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
     expedition &&
     d.talks.find((t) => (t.gift || t.id === 'b_past') && test(t.when, s) && !s.flags['talk:' + t.id]);
   if (essential) return { lines: essential.lines, gift: essential.gift, key: 'talk:' + essential.id };
+  if (adapted && id === 'baliqchi' && s.flags.v_float_line && !s.flags.v_float_delivered) {
+    return { ...adapted, gift: { flag: 'v_float_delivered', shard: true } };
+  }
   if (adapted) return { ...adapted, gift: d.idleGift?.(s) };
   const ok = d.talks.filter((t) => test(t.when, s));
   const fresh = ok.find((t) => !s.flags['talk:' + t.id]);

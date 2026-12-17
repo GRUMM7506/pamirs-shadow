@@ -30,7 +30,7 @@ function scaffold(r: RoomDef): Grid {
   return grid;
 }
 
-// Only the eight external city connections need cutting in the authored maps.
+// Only cut links between authored rooms and provisional rooms in the atlas.
 // Use the existing floor at each end, never archived coordinates inside a wall.
 function cut(r: RoomDef, g: Grid, side: Side, x: number, y: number, city: string) {
   if (side === 'l' || side === 'r') {
@@ -43,11 +43,14 @@ function cut(r: RoomDef, g: Grid, side: Side, x: number, y: number, city: string
       for (let v = floor - clearance; v < floor; v++)
         g[v][a + dir * i] = '.';
     }
-    if (!r.id.startsWith('c_')) {
+    if (!r.id.startsWith('c_') && r.id !== city) {
       for (let i = 1; i <= 7; i++) {
         for (let v = floor - 3; v < floor; v++) g[v][a + dir * i] = '.';
         g[floor][a + dir * i] = '=';
       }
+    }
+    if (r.id === 'v_falls' || r.id === 'v_gorge') {
+      g[floor].fill('=', a - 7, a);
     }
     if (r.id === 'c_last_call') {
       for (let v = 10; v <= 19; v += 3) g[v].fill('=', 48, 53);
@@ -61,7 +64,9 @@ function cut(r: RoomDef, g: Grid, side: Side, x: number, y: number, city: string
   for (let row = start; row <= a; row++) g[row].fill(row < a && (row - start) % 3 === 0 ? '=' : '.', mid - 2, mid + 2);
   if (r.id === 'c_antenna') {
     for (const v of [3, 6, 9, 12]) g[v].fill('=', 12, 18);
-  } else if (!r.id.startsWith('c_')) {
+  } else if (r.id === 'v_camp' || r.id === 'v_spray') {
+    for (const v of r.id === 'v_camp' ? [3, 6, 9] : [3, 5]) g[v].fill('=', mid - 3, mid + 3);
+  } else if (!r.id.startsWith('c_') && r.id !== city) {
     if (side === 'u') {
       g[a + 2].fill('=', mid - 3, mid + 3);
       g[a + 5].fill('=', mid - 3, mid + 3);

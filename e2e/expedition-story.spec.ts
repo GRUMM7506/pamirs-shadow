@@ -317,3 +317,99 @@ test('First bus • Seda sends the player to print and Safar shows the stop with
   await talk();
   expect((await finish()).coins).toBe(paid.coins);
 });
+
+test('Varzob • both bus conversations, flag, blue float and a single shard', async ({page})=>{
+  const { stand, press, talk, finish, tick } = await city(page);
+  await stand('v_foot',24.5,11,{'boss:serpent':1,'talk:expedition:fare':1});
+  expect((await talk()).lines.join(' ')).toContain('Сомона');
+  expect((await finish()).flags.v_road_brief).toBe(1);
+  await stand('v_road_transfer',50.5,9);
+  await press('KeyX',10);
+  expect((await tick(20)).flags.v_road_signal).toBe(1);
+  await stand('v_foot',24.5,11);
+  expect((await talk()).lines.join(' ')).toContain('Мама');
+  expect((await finish()).flags.v_road_done).toBe(1);
+  await stand('v_camp',20.5,30);
+  expect((await talk()).lines.join(' ')).toContain('зубной');
+  await finish();
+  await stand('v_spray',44.5,7);
+  await press('KeyX',10);
+  expect((await tick(20)).flags.v_float_line).toBe(1);
+  await stand('v_camp',20.5,30);
+  expect((await talk()).lines.join(' ')).toContain('две четвёрки');
+  expect((await finish()).flags.v_float_delivered).toBe(1);
+  await talk();
+  await finish();
+  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).save.heartShards)).toBe(1);
+});
+
+test('Varzob • physical return over all nine borders',async({page})=>{
+  const {stand,press,tick}=await city(page);
+  const flags={'boss:serpent':1,v_road_done:1,v_road_brief:1,v_river_sluice:1};
+  for (const [left,x,y,right,v] of [
+    ['v_road_transfer',30,28,'v_road_canopies',11],
+    ['v_road_canopies',60,11,'v_foot',11],
+    ['v_foot',60,11,'v_gorge',45],
+    ['v_gorge',30,45,'v_camp',11],
+    ['v_river',90,28,'v_gorge',11],
+    ['v_river',90,11,'v_falls',45],
+    ['v_spray',60,28,'v_falls',11],
+  ] as const) {
+    await stand(left,x-1.5,y,flags);
+    await press('ArrowRight',22);
+    expect((await tick(45)).room,left).toBe(right);
+    await stand(right,1.5,v,flags);
+    await press('ArrowLeft',22);
+    expect((await tick(45)).room,right).toBe(left);
+  }
+  for(const [top,x,y,bottom] of [['v_foot',15,29,'c_antenna'],['v_river',45,45,'v_foot']] as const) {
+    await stand(top,x,y,flags);
+    await page.keyboard.down('ArrowDown');
+    await press('Space');
+    await page.keyboard.up('ArrowDown');
+    expect((await tick(80)).room,top).toBe(bottom);
+    await stand(bottom,15,3,flags);
+    await press('Space',42);
+    expect((await tick(50)).room,bottom).toBe(top);
+  }
+});
+
+test('Varzob • catch the ascending carriage and jump off at the top',async({page})=>{
+  const {stand,press,tick}=await city(page);
+  await stand('v_road_transfer',19.4,28);
+  await tick(265);
+  await page.keyboard.down('ArrowLeft');
+  await tick(11);
+  await press('KeyZ',34);
+  await page.keyboard.up('ArrowLeft');
+  const high=await tick(148);
+  expect(high.y/16).toBeLessThan(11);
+  await page.keyboard.down('ArrowRight');
+  await press('KeyZ',20);
+  await press('KeyC',11);
+  await page.keyboard.up('ArrowRight');
+  const end=await tick(30);
+  expect(end.y).toBe(9*16);
+  expect(end.x/16).toBeGreaterThan(18);
+});
+
+test('Varzob • the weight requires a downward strike after finding the shrine', async ({ page }) => {
+  const { stand, press, tick } = await city(page);
+  await stand('v_gorge', 8.5, 42);
+  await page.waitForFunction(() => !!((window as unknown as W).__game.scene as Play).modal);
+  await tick(85);
+  await press('Enter');
+  await tick(38);
+  expect(await page.evaluate(() => ((window as unknown as W).__game.scene as Play).has('pogo'))).toBe(true);
+  await stand('v_gorge', 22.5, 45);
+  await press('KeyX', 10);
+  expect((await tick(30)).flags.v_river_sluice).toBeFalsy();
+  await stand('v_gorge', 23.5, 45);
+  await page.keyboard.down('KeyZ');
+  await tick(3);
+  await page.keyboard.up('KeyZ');
+  await page.keyboard.down('ArrowDown');
+  await press('KeyX', 12);
+  await page.keyboard.up('ArrowDown');
+  expect((await tick(20)).flags.v_river_sluice).toBe(1);
+});

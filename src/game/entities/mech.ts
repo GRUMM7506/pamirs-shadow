@@ -452,7 +452,7 @@ export class Lever extends Entity {
       p.autosave();
       return true;
     }
-    const line = this.flag === 'market_awning' ? 'Настил поднят.' : this.flag === 'mill_clutch'
+    const line = this.flag === 'v_float_line' ? local('Леска подалась. На конце синий поплавок. Отнеси его рыбаку на стоянку.', 'Аз нӯги ресмон шиновараки кабуд баромад. Ба моҳигир баргардон.', 'The line comes loose. Take the blue float to the fisherman at camp.') : this.flag === 'v_road_signal' ? local('Флаг поднят. Вернись к Насибе под навесами.', 'Парчам боло шуд. Ба назди Насиба баргард.', 'The flag is up. Return to Nasiba under the awnings.') : this.flag === 'market_awning' ? 'Настил поднят.' : this.flag === 'mill_clutch'
       ? p.save.flags.mill_brake ? 'Ремень натянулся. Колесо пошло.' : 'Ремень натянулся. Под колесом ещё держит стопор.'
       : this.flag === 'mill_return' ? 'Засов мешочного спуска открыт.'
       : this.flag === FANN_DRAIN_LATCH ? 'Люк наверху и сухая дверь внизу открылись.' : 'Где-то открылся проход.';
@@ -461,6 +461,19 @@ export class Lever extends Entity {
     return true;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.flag === 'v_float_line' && !this.on) {
+      const end = y + 52 + Math.round(2 * Math.sin(p.time / 19));
+      ctx.fillStyle = '#afbdba';
+      ctx.fillRect(x + 5, y + 7, 14, 1);
+      ctx.fillRect(x + 18, y + 7, 1, end - y - 7);
+      ctx.fillStyle = '#132841';
+      ctx.fillRect(x + 15, end - 2, 7, 10);
+      ctx.fillStyle = '#328fe6';
+      ctx.fillRect(x + 16, end, 5, 7);
+      ctx.fillStyle = '#c1f8ff';
+      ctx.fillRect(x + 16, end + 2, 5, 2);
+      ctx.fillRect(x + 18, end - 4, 1, 4);
+    }
     if (this.flag === 'mill_clutch' || this.flag === 'mill_return') {
       if (this.flag === 'mill_clutch') {
         const rope = x + 5 - 121, top = y - 20, lower = y + (this.on ? 123 : 82);

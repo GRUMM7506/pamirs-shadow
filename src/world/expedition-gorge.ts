@@ -1,0 +1,63 @@
+import type { RoomDef } from './room';
+import { build, cache } from './expedition-build';
+import { CLIFF } from './varzob-cliff';
+
+/** Three storeys of scree. Only the river, foot and camp collars are open;
+ * the future cliff connection remains solid. All rises are three tiles and
+ * have broad alternating landings: dash is enough, double/wall are not needed.
+ */
+export const gorge: RoomDef[] = [
+  build(
+    'v_gorge', 'Камнепад', 4, 0, ['1', '1', '1'],
+    {
+      piers: [[0, 9, 45], [19, 29, 45]],
+      pits: [[10, 18, 45]],
+      blocks: [[0, 11, 9, 11], [0, 17, 7, 28]],
+      pockets: [[3, 26, 7, 27]],
+      steps: [
+        [7, 9, 42], [21, 25, 42],
+        [15, 19, 39], [21, 25, 36], [15, 19, 33],
+        [21, 25, 30], [13, 17, 27], [21, 25, 24],
+        [15, 19, 21], [21, 25, 18], [15, 19, 15],
+        [11, 15, 12], [8, 12, 9],
+      ],
+      openings: [[0, 6, 0, 10], [0, 40, 0, 44], [29, 40, 29, 44]],
+    },
+    [
+      { type: 'shrine', x: 8, y: 41, ability: 'pogo' },
+      { type: 'sign', x: 3, y: 44,
+        text: 'Дар над нишей: с полки прыгни к свету. Удар вниз — {down} + {attack}. На шипах можно отскочить. Сухие края осыпи безопасны.' },
+      { type: 'hint', x: 7, y: 38, w: 16, h: 7, need: 'pogo',
+        text: 'Удар вниз: {down} + {attack}. От шипов — отскок. По грузу справа тоже бей сверху.' },
+      { type: 'rocks', x: 11, y: 34, w: 7, every: 110 },
+      { type: 'riverBrake', x: 23, y: 44 },
+      { type: 'gate', x: 27, y: 40, h: 5, flag: CLIFF.sluice, style: 'bars' },
+      { type: 'sign', x: 25, y: 44,
+        text: 'Груз держит заслонку. Удар сверху откроет путь к стоянке. К реке — по широким уступам вверх; спускаться можно тем же путём.' },
+      ...cache('v_gorge:scree', 3, 27, 5, 30),
+      { type: 'coins', x: 17, y: 38, amount: 5 },
+      { type: 'sign', x: 4, y: 10,
+        text: 'Внизу стоянка. Держись широких уступов: под осыпью шипы, по краям сухой камень.' },
+    ],
+    { zone: 'varzob', sceneryDensity: 0.45, platformRating: 3, puzzleRating: 1,
+      note: 'Дар отскока, заслонка под каменным грузом и сухая лестница к реке.' },
+  ),
+  build(
+    'v_camp', 'Стоянка у реки', 5, 2, ['1', '1'],
+    {
+      piers: [[0, 8, 11], [22, 29, 11], [0, 29, 30]],
+      steps: [[10, 14, 12], [16, 20, 15], [10, 14, 18], [16, 20, 21], [10, 14, 24], [16, 20, 27]],
+      openings: [[0, 6, 0, 10]],
+    },
+    [
+      { type: 'sign', x: 5, y: 10,
+        text: 'Самовар под каменным навесом. Спускайся по сухим уступам; обратно — той же лесенкой. Верхний перевал и восточная тропа пока завалены.' },
+      { type: 'save', id: 'v_camp', x: 17, y: 29 },
+      { type: 'npc', id: 'baliqchi', x: 20, y: 29 },
+      { type: 'sign', x: 8, y: 29, dir: 'up',
+        text: 'Вода холодная, берег скользкий. Здесь можно согреться и поговорить с рыбаком. К Камнепаду — по настилам наверх.' },
+    ],
+    { zone: 'varzob', sceneryDensity: 0.65, platformRating: 2,
+      note: 'Тихий привал под береговым навесом. Самовар и рыбак.' },
+  ),
+];

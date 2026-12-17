@@ -326,7 +326,16 @@ function buildVRoom(def: RoomDef): VRoom {
       for (let i = 0; i < Number(e.w); i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + e.flag);
     if (e.type === 'neon' || e.type === 'platform') {
       const w = Number(e.w ?? 3);
-      for (let i = 0; i < w; i++) extraSupport.set(`${e.x + i},${e.y}`, null);
+      // A vertical lift carries the same feet through every clear height.
+      // Timing and landing on it are exercised separately with live inputs.
+      const rise = e.type === 'platform' && !e.dx && e.suspended ? Number(e.dy ?? 0) : 0;
+      for (let i = 0; i < w; i++) {
+        for (let h = 0; h <= Math.min(pr.map.h, Math.abs(rise)); h++) {
+          const floor = e.y + h * Math.sign(rise);
+          if (floor < 2 || floor >= pr.map.h || pr.map.get(e.x+i,floor-1) === T.SOLID || pr.map.get(e.x+i,floor-2) === T.SOLID) break;
+          extraSupport.set(`${e.x + i},${floor}`, null);
+        }
+      }
     }
     if (e.type === 'roadCarriage')
       for (let i = 0; i < ROAD_CARRIAGE_W; i++) {

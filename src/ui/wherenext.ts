@@ -1,4 +1,5 @@
 import { addressRoute, firstBusRoute } from '../story/lost-address';
+import { floatGoal, roadGoal } from '../story/varzob';
 import { cityRoute } from '../game/city-route';
 import { expedition } from '../world/expedition-mode';
 import { SOGD_EVACUATION_LEGACY, SOGD_PUBLIC } from '../world/sogd-evacuation';
@@ -55,8 +56,12 @@ export function whereNext(s: SaveData): NextGoal {
   if (expedition) {
     const main = cityRoute(s);
     const current = main.room ? main : addressRoute(s);
-    const { room, text } = current.room ? current : firstBusRoute(s);
-    return { zone: 'city', room, text };
+    const city = current.room ? current : firstBusRoute(s);
+    if (city.room && !s.visited.includes('v_foot')) return { zone: 'city', room: city.room, text: city.text };
+    const road = roadGoal(s);
+    const next = road.room ? road : floatGoal(s);
+    if (!next.room && city.room) return { zone: 'city', room: city.room, text: city.text };
+    return { zone: 'varzob', room: next.room, text: next.text };
   }
   const coda = afterwatchGoal(s);
   if (coda) return { zone: 'hisor', room: 'h_gate', text: coda };
