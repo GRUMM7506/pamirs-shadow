@@ -1,8 +1,9 @@
+import { previewPassages } from '../world/preview-passages';
 import { drawSprite } from './atlas';
 import { TILE, VIEW_H, VIEW_W } from '../config';
 import { Tilemap } from '../engine/tilemap';
 import { CELL_W, CELL_H, parseRoom, type RoomDef } from '../world/room';
-import { roomAtCell } from '../world/world';
+import { getRoom, roomAtCell } from '../world/world';
 import { bakeRoom } from './tiles';
 import { neonStreet } from './expedition-city';
 import { varzobStreet } from './expedition-varzob';
@@ -41,25 +42,41 @@ function snapshot(room: RoomDef, i: number, j: number) {
 }
 
 export class AdjacentCells {
-  private cells: { x:number; y:number; room:RoomDef; image?:HTMLCanvasElement }[] = [];
+  private cells: { x:number; y:number; room:RoomDef; routes:string[][]; visible:boolean; image?:HTMLCanvasElement }[] = [];
   private mask = new Path2D();
+  private readonly terrain = new Path2D();
   constructor(private room: RoomDef) {
     room.footprint?.forEach((row,j)=>{
       for (let i=0;i<row.length;i++) {
         const next = row[i]==='0' && roomAtCell(room.x+i,room.y+j);
-        if (next && next.id!==room.id) this.cells.push({x:i*W,y:j*H,room:next});
-        else this.mask.rect(i*W,j*H,W,H);
+        const routes = next && next.id !== room.id ? previewPassages(room,next,i,j) : [];
+        if (next && routes.length) this.cells.push({x:i*W,y:j*H,room:next,routes,visible:false});
+        else this.terrain.rect(i*W,j*H,W,H);
       }
     });
   }
+  update(locked: boolean, visited: string[], gateOpen: (flag:string)=>boolean) {
+    let changed = false;
+    for (const cell of this.cells) {
+      const visible = !locked && (cell.room.zone === this.room.zone ||
+        visited.some(id => getRoom(id)?.zone === cell.room.zone)) &&
+        cell.routes.some(route => route.every(gateOpen));
+      if (cell.visible !== visible) changed = true;
+      cell.visible = visible;
+    }
+    if (!changed) return;
+    this.mask = new Path2D(this.terrain);
+    for (const cell of this.cells) if (!cell.visible) this.mask.rect(cell.x,cell.y,W,H);
+  }
   clip(c: CanvasRenderingContext2D,x:number,y:number) {
-    if (!this.cells.length) return;
+    if (!this.cells.some(cell => cell.visible)) return;
     c.translate(-x,-y);
     c.clip(this.mask);
     c.translate(x,y);
   }
   draw(c: CanvasRenderingContext2D,x:number,y:number) {
     for (const cell of this.cells) {
+      if (!cell.visible) continue;
       const dx = cell.x-x, dy=cell.y-y;
       if (dx>=VIEW_W || dy>=VIEW_H || dx<=-W || dy<=-H) continue;
       cell.image ??= snapshot(cell.room,this.room.x+cell.x/W-cell.room.x,this.room.y+cell.y/H-cell.room.y);

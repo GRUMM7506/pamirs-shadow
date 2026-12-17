@@ -68,7 +68,7 @@ import { canChoosePriceEnding, isPriceEnding, priceEndingPending, type PriceEndi
 import { checkAchievements, unlockAchievement } from '../ui/achievements';
 import { HUNT_GOAL } from './quests';
 import { Npc } from './entities/npcs';
-import { ExitMark, HintZone, Lever } from './entities/mech';
+import { ExitMark, gateOpen, HintZone, Lever } from './entities/mech';
 import { Lamb } from './entities/flock';
 import { SavePoint } from './entities/items';
 import { FinaleKeeper } from './entities/finale-keeper';
@@ -1689,6 +1689,7 @@ export class Play implements Scene, PlayerHost {
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
+    this.adjacent?.update(this.lockedDoors, this.save.visited, flag => gateOpen(this,flag));
     this.adjacent?.draw(ctx, camX, camY);
     ctx.save();
     this.adjacent?.clip(ctx, camX, camY);

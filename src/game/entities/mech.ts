@@ -100,6 +100,13 @@ export class NeonSign extends Entity {
 /** Ворота: твёрдые, пока не выставлен флаг. */
 export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
+export function gateOpen(p: Play, flag: string): boolean {
+  if (flag === 'ab:dash') return p.has('dash');
+  if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => (p.save.flags[f.trim()] ?? 0) > 0);
+  if (flag.startsWith('boss:')) return !p.lockedDoors;
+  return (p.save.flags[flag] ?? 0) > 0;
+}
+
 export class Gate extends Entity {
   solid: Solid;
   open = 0;
@@ -124,10 +131,7 @@ export class Gate extends Entity {
     }
   }
   isOpen(p: Play): boolean {
-    if (this.flag === 'ab:dash') return p.has('dash');
-    if (this.flag.startsWith('all:')) return this.flag.slice(4).split(',').every((f) => (p.save.flags[f.trim()] ?? 0) > 0);
-    if (this.flag.startsWith('boss:')) return !p.lockedDoors;
-    return (p.save.flags[this.flag] ?? 0) > 0;
+    return gateOpen(p, this.flag);
   }
   override update(p: Play): void {
     const want = this.isOpen(p) ? 1 : 0;
