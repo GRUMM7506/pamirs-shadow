@@ -9,9 +9,9 @@ const story = {
     ['hero', 'Я сказал ему «стукните дважды, если сами выйти не можете». Он стукнул. И связь оборвалась.',
       'Гуфтам, агар худатон баромада натавонед, ду бор тақ-тақ кунед. Тақ-тақ кард. Баъд алоқа канда шуд.',
       'I said, “Knock twice if you can’t get out.” He did. Then the line went dead.'],
-    ['seda', 'Только ты на крыше его слышал. Я подержу линию. Дойдёшь до коммутатора, а я по лампочке найду дом.',
-      'Дар бом танҳо ту ӯро шунидӣ. Хатро нигоҳ медорам. Ба коммутатор бирас, аз рӯи чароғак хонаашро меёбам.',
-      'You were the only one who heard him on the roof. I’ll hold the line. Get to the switchboard and the light will tell me which building.'],
+    ['seda', 'Ты на крыше слышал стук. А я тут у щита вижу, откуда звонят. Включи коммутатор, я наберу тебя на нижний аппарат.',
+      'Ту дар бом тақ-тақро шунидӣ. Ман аз ин ҷо хонаашро меёбам. Коммутаторро пайваст кун, ба телефони поён занг мезанам.',
+      'You heard the knocks on the roof. I can trace them from this desk. Connect the switchboard. I’ll ring the phone downstairs.'],
     ['hero', 'Держи. Я ему обещал, что приду.',
       'Нигоҳ дор. Ба ӯ ваъда додам, ки меоям.', 'Hold it. I promised him I’d come.'],
   ],
@@ -57,9 +57,9 @@ const story = {
     ],
     [
       'hero',
-      'Слышу. Подойду к твоему окну.',
-      'Мешунавам. Назди тирезаат меоям.',
-      'I can. I’ll come round to your window.',
+      'Слышу. Сниму трубку внизу.',
+      'Мешунавам. Дар поён гӯширо мебардорам.',
+      'I can. I’ll pick up downstairs.',
     ],
   ],
   held: [
@@ -107,15 +107,15 @@ const story = {
   window: [
     [
       'seda',
-      'Это мастер вывесок. Руки заняты, он каблуком по трубе бьёт. А у меня в журнале уже стоит «не найден».',
-      'Ин устои лавҳаҳост. Дастҳояш банд, бо пошна ба қубур мезанад. Дар дафтари ман аллакай «ёфт нашуд» навиштаанд.',
-      'It’s the sign maker. His hands are full. He’s knocking on the pipe with his heel. The log already says “not found”.',
+      'Алло, это Седа. Нашла его! Мастер вывесок бьёт каблуком по трубе. А у меня в журнале уже стоит «не найден».',
+      'Ало, ман Седа. Ёфтам! Устои лавҳаҳо бо пошна ба қубур мезанад. Дар дафтари ман аллакай «ёфт нашуд» навиштаанд.',
+      'Seda here. I found the sign maker. He’s knocking on the pipe with his heel. The log already says “not found”.',
     ],
     [
       'hero',
-      'Дай трубку. Слышите меня? Я спущусь к вам. Пока я иду, держите пружину.',
-      'Гӯширо деҳ. Маро мешунавед? Наздатон мефароям. То расиданам пружинаро нигоҳ доред.',
-      'Give me the phone. Can you hear me? I’m coming down. Hold that spring until I get there.',
+      'Соедини нас. Слышите меня? Я спущусь к вам. Пока я иду, держите пружину.',
+      'Моро пайваст кун. Маро мешунавед? Наздатон мефароям. То расиданам пружинаро нигоҳ доред.',
+      'Put me through. Can you hear me? I’m coming down. Hold that spring until I get there.',
     ],
     [
       'seda',

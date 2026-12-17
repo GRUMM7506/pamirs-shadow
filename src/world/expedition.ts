@@ -474,7 +474,7 @@ export const EXPEDITION: RoomDef[] = [
   ),
   build(
     'c_dispatch_window',
-    'Окно диспетчерской',
+    'Линейный телефон',
     12,
     4,
     ['11'],

@@ -29,7 +29,7 @@ const route = [
   ],
   [
     'c_dispatch_window',
-    'Из нижнего прохода слышен голос Седы. Ищи люльку.',
+    'Спустись к люльке. За ней звонит телефон.',
     (s) => !!s.flags.c_dispatch_done,
   ],
   ['c_last_call', 'Мастер за ставней. Тяга находится над его будкой.', (s) => !!s.flags.c_caller_shutter],
@@ -49,7 +49,7 @@ const translations: [string, string][] = [
   ['Дар чорчӯбаи рӯи фарш рахна кун.', 'Dash through the frame on the floor.'],
   ['Релеро фаъол кун ва ба қабулкунак бирас.', 'Start the relay and dash to its receiver.'],
   ['Аз чоҳ боло рав ва занги коммутаторро қабул кун.', 'Climb the shaft and answer the switchboard.'],
-  ['Аз дари поён ба назди Седа бо гаҳвора гузар.', 'Take the lower door and cross by cradle to Seda.'],
+  ['Ба поён фаро. Телефон паси гаҳвора занг мезанад.', 'Go down. The phone is ringing across the cradle.'],
   ['Кашиши болои кулбаи усторо гардон.', 'Turn the shutter control above the booth.'],
   ['Зери болор фаро ва сухани усторо гӯш кун.', 'Drop below the beam and hear the sign maker.'],
   ['Аз Сомон зери Майдон фаро. Аждаҳоро мағлуб кун.', 'Descend from Somon to the Square. Defeat Azhdaho.'],

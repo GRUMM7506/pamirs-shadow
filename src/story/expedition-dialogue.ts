@@ -144,9 +144,9 @@ const blocks: Record<string, Row[]> = {
     ],
     [
       'rafik',
-      'Тогда нужен настоящий порог. Проверь окно за Коммутатором. И если услышишь стук, не записывай его в помехи.',
-      'Пас остонаи ҳақиқӣ лозим. Тирезаи паси коммутаторро бин. Агар тақ-тақ шунавӣ, онро халал нанавис.',
-      'Then you need a real doorstep. Check the window beyond the switchboard. If you hear knocking, do not file it as interference.',
+      'Тогда нужен настоящий порог. Сними трубку под Коммутатором. И если услышишь стук, не записывай его в помехи.',
+      'Пас остонаи ҳақиқӣ лозим. Дар зери коммутатор гӯширо бардор. Агар тақ-тақ шунавӣ, онро халал нанавис.',
+      'Then you need a real doorstep. Answer the phone below the switchboard. If you hear knocking, do not file it as interference.',
     ],
   ],
   restored: [

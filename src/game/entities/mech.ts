@@ -149,6 +149,83 @@ export class Gate extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    this.drawPanel(ctx, p, x, y);
+    if (expedition && p.def.zone === 'city' && (this.w > TILE || this.style === 'bars' || this.style === 'shutter')) {
+      // Fixed masonry sockets and machinery remain after the moving grille retracts.
+      const hatch = this.w > TILE;
+      const metal = (left: number, top: number, w: number, h: number): void => {
+        ctx.fillStyle = '#100e19';
+        ctx.fillRect(left - 1, top - 1, w + 2, h + 2);
+        ctx.fillStyle = '#394451';
+        ctx.fillRect(left, top, w, h);
+        ctx.fillStyle = '#89918b';
+        ctx.fillRect(left, top, w, 1);
+        ctx.fillStyle = '#222a38';
+        ctx.fillRect(left + w - 2, top + 1, 2, h - 1);
+        ctx.fillStyle = '#bd9e78';
+        for (const bx of [left + 1, left + w - 3]) {
+          ctx.fillRect(bx, top + 2, 1, 1);
+          ctx.fillRect(bx, top + h - 3, 1, 1);
+        }
+      };
+      if (hatch) {
+        for (const left of [x - 9, x + this.w]) {
+          metal(left, y - 2, 9, 19);
+          ctx.fillStyle = '#141b29';
+          ctx.fillRect(left + 3, y + 3, 3, 9);
+          ctx.fillStyle = '#a2825d';
+          for (let yy = 4; yy < 12; yy += 3) ctx.fillRect(left + 3, y + yy, 3, 1);
+        }
+        // Leave open air between the sockets when the hatch is retracted.
+        for (const left of [x, x + this.w - 4]) {
+          ctx.fillStyle = '#555f69';
+          ctx.fillRect(left, y + 15, 4, 2);
+        }
+      } else {
+        metal(x - 5, y, 26, 10);
+        for (const left of [x - 4, x + 16]) {
+          metal(left, y + 8, 4, this.h - 8);
+          ctx.fillStyle = '#141927';
+          ctx.fillRect(left + 1, y + 10, 1, this.h - 10);
+        }
+        metal(x - 4, y + this.h - 2, 24, 4);
+        ctx.fillStyle = '#10121d';
+        ctx.fillRect(x, y + this.h, 16, 2);
+        ctx.fillStyle = '#b38d61';
+        ctx.fillRect(x + 5, y + 2, 6, 5);
+        ctx.fillStyle = '#3c3840';
+        for (let xx = 6; xx < 11; xx += 2) ctx.fillRect(x + xx, y + 2, 1, 5);
+      }
+      // The underpass already has its own pair of fixed condition lamps below.
+      if (!(p.def.id === 'c_underpass' && this.flag === 'all:c_dispatch_done,c_caller_met')) {
+        const conditions = this.flag.startsWith('all:') ? this.flag.slice(4).split(',').map(f => f.trim()) : [this.flag];
+        const labelWidth = this.flag === 'ab:dash' ? 11 : Math.max(9, conditions.length * 5 + 4);
+        const left = hatch ? x + this.w + 1
+          : this.x + 21 + labelWidth > p.def.w * 30 * TILE ? x - 5 - labelWidth : x + 21;
+        const top = hatch ? y - 11 : y;
+        metal(left, top, labelWidth, 10);
+        if (this.flag === 'ab:dash') {
+          ctx.fillStyle = p.has('dash') ? '#79e7c6' : '#e6af72';
+          ctx.fillRect(left + 2, top + 4, 5, 2);
+          ctx.fillRect(left + 5, top + 2, 2, 2);
+          ctx.fillRect(left + 7, top + 4, 2, 2);
+          ctx.fillRect(left + 5, top + 6, 2, 2);
+        } else {
+          conditions.forEach((flag, i) => {
+            const lit = this.flag.startsWith('all:') ? (p.save.flags[flag] ?? 0) > 0 : this.isOpen(p);
+            ctx.fillStyle = '#111622';
+            ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);
+            ctx.fillStyle = lit ? '#6ee3bd' : '#d5855e';
+            ctx.fillRect(left + 3 + i * 5, top + 4, 2, 3);
+            ctx.fillStyle = lit ? '#d7ffe1' : '#f4c193';
+            ctx.fillRect(left + 3 + i * 5, top + 4, 1, 1);
+          });
+        }
+      }
+    }
+  }
+
+  private drawPanel(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     if (this.w > TILE) {
       // The two fixed indicator lamps stay visible when the shutter retracts.
       if (this.flag === 'all:c_dispatch_done,c_caller_met' && p.def.id === 'c_underpass') {

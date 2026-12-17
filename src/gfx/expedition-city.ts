@@ -439,7 +439,38 @@ export function neonStreet(room: RoomDef) {
         wire(31 * T, 3 * T, 56 * T, -T, 21, true);
         break;
       case 'c_dispatch_room':
-        arcade(11 * T, 12 * T, 60, 145, teal);
+        // A recessed office between two masonry piers. The desk sits indoors.
+        box(7*T, 4*T, 9*T, 8*T, '#211829');
+        for (let u = 0; u < 4; u++) {
+          const x = 7*T + 6 + u*34;
+          box(x, 5*T, 30, 60, '#563443');
+          box(x+2, 5*T+2, 26, 55, '#382639');
+          for (let j = 0; j < 3; j++) {
+            box(x+3, 5*T+3+j*17, 24, 14, u === 2 ? '#875053' : '#683e4c');
+            box(x+14, 5*T+3+j*17, 2, 14, '#402738');
+            box(x+4, 5*T+3+j*17, 22, 1, copper);
+          }
+        }
+        for (const x of [7*T,16*T-6]) {
+          box(x, 4*T, 6, 8*T, ink);
+          box(x+1, 4*T, 2, 8*T, copper);
+          for (const y of [76,136,181]) box(x-1,y,8,4,'#634250');
+        }
+        box(7*T-4, 4*T-4, 9*T+8, 14, ink);
+        box(7*T-4, 4*T-3, 9*T+8, 2, copper);
+        for (let k=0;k<18;k++) box(7*T+k*8, 4*T, 6, 6, '#523143');
+        box(7*T+5, 139, 134, 4, '#986058');
+        box(7*T+6, 144, 132, 45, '#382334');
+        for(let i=0;i<12;i++) box(7*T+8+i*11,145,2,43,'#482b38');
+        box(205, 141, 28, 38, ink);
+        for(let k=0;k<5;k++) {
+          box(207,143+k*7,24,5,'#594154');
+          box(215,144+k*7,7,2,'#b58860');
+        }
+        box(143, 74, 1, 25, ink);
+        box(137, 97, 13, 4, '#a96a50');
+        box(139, 101, 9, 2, '#ffda8a');
+        light(144,104,ember,64,0.52);
         wire(17 * T, T, 36 * T, 33, 21, true);
         wire(36 * T, 3 * T, 58 * T, -21, 37);
         mast(39 * T, 15 * T, 161);
@@ -476,7 +507,25 @@ export function neonStreet(room: RoomDef) {
         if (room.id === 'c_dispatch_switch') arcade(22 * T, 13 * T, 47, 142, teal);
         break;
       case 'c_dispatch_window':
-        arcade(51 * T, 11 * T, 64, 154, teal);
+        // Independent line box on the far side of the cradle.
+        box(49*T, 0, 6*T, 11*T, ink);
+        for (let k=0;k<6;k++) {
+          box(49*T+2+k*T, 0, 13, 11*T, '#30253e');
+          box(49*T+3+k*T, 0, 1, 11*T, '#44324a');
+        }
+        for(const v of [45,87,153]) {
+          box(49*T,v,6*T,6,ink);
+          box(49*T,v,6*T,1,'#775064');
+          for(let u=0;u<6;u++) box(49*T+6+u*T,v+2,2,2,teal);
+        }
+        for(const x of [821,833,843]) {
+          box(x,0,4,116,ink);
+          box(x+1,0,1,116,copper);
+        }
+        box(788,92,69,9,ink);
+        box(791,94,62,2,teal);
+        box(797,100,46,2,'#88decb');
+        light(820,106,'#78dac6',45,0.49);
         rail(27 * T, 5 * T, 13 * T);
         for(const u of [27,31,36,40]) {
           box(u*T-1,0,3,5*T,ink);
