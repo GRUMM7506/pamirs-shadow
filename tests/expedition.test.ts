@@ -1,3 +1,4 @@
+import { fallsLayout } from '../src/world/falls-layout';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { EXPEDITION } from '../src/world/expedition';
@@ -217,4 +218,18 @@ test('The shaft replay cannot cross a missing central pier', () => {
   }
   const report = validateWorld(rooms, { start: 'c_roof', final: 'c_last_call' });
   expect(report.errors.join(' ')).toContain('c_dispatch_switch');
+});
+
+test('falling streams meet wading pools and never create deep water in the jump path', () => {
+  for (const id of ['v_falls', 'v_spray']) {
+    const room = EXPEDITION.find(r => r.id === id)!;
+    const { surface, streams } = fallsLayout[id];
+    expect(room.rows.slice(0, surface).join('')).not.toContain('~');
+    for (const [center, width] of streams) {
+      for (let x = Math.floor(center - width / 2); x < center + width / 2; x++) {
+        expect(room.rows[surface][x]).toBe('~');
+        expect(room.rows[surface + 1][x]).toBe('#');
+      }
+    }
+  }
 });

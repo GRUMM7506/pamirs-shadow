@@ -9,10 +9,10 @@ export function local(...words: Words) {
 
 // The hatch and the archive can be reached in either order.
 const stops: [string, string, ...Words][] = [
-  ['c_rating_start', 'c_night_yard', 'Из метро спустись к фонарщикам. В Ночном дворе звенит телефон.',
-    'Аз метро ба назди чароғбонҳо фаро. Телефон дар ҳавлии шабона занг мезанад.', 'Descend from the metro. Follow the ringing to the Night Yard.'],
-  ['c_rating_report', 'c_rating_scan', 'Спустись под телефон. Сверь ленту у турникета.',
-    'Аз зери телефон фаро. Наворро дар даромадгоҳ санҷ.', 'Climb down beneath the phone. Check the turnstile tape.'],
+  ['c_rating_start', 'c_night_yard', 'Из метро спустись к фонарщикам. В Ночном дворе звучит вызов терминала 04.',
+    'Аз метро ба назди чароғбонҳо фаро. Терминали 04 дар ҳавлии шабона занг мезанад.', 'Descend from the metro. Follow the call from terminal 04 to the Night Yard.'],
+  ['c_rating_report', 'c_rating_scan', 'Спустись под терминал. Сверь ленту у турникета.',
+    'Аз зери терминал фаро. Наворро дар даромадгоҳ санҷ.', 'Climb down beneath the terminal. Check the turnstile tape.'],
   ['c_rating_gate', 'c_rating_ramp', 'Под турникетом перелети к рычагу между провалами.',
     'Аз зери даромадгоҳ ба фишанги байни ду чоҳ ҷаҳ.', 'Below the turnstile, dash to the lever between the pits.'],
   ['c_rating_wheel', 'c_rating_ramp', 'За второй ямой поверни колесо под аркой.',

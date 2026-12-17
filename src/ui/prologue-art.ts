@@ -1,3 +1,5 @@
+import { expedition } from '../world/expedition-mode';
+import { lineTerminal } from '../gfx/line-terminal';
 import { makeCanvas } from '../gfx/canvas';
 import { drawText } from '../gfx/font';
 import { FRAME, VIEW_H, VIEW_W } from '../config';
@@ -766,8 +768,22 @@ export class IntroArt {
       c.translate(240, 100);
       c.scale(z, z);
       c.translate(-240, -100);
-      this.paint(c, cabinet);
-      call(c, t);
+      if (!expedition) this.paint(c, cabinet);
+      if (expedition) {
+        box(c, -120, -45, 720, 360, '#100e25');
+        for (const side of [-1,1]) {
+          for (let i=0;i<8;i++) {
+            const x = 240 + side * (145 + i*18);
+            box(c,x,-45,14,360, i%2 ? '#201e3a' : '#27213a');
+            box(c,x,20+i*14,2,105,i%2 ? '#4a3669' : '#556797');
+            box(c,x,134+i*14,2,6,'#ff5594');
+          }
+        }
+        halo(c,240,112,167,'#c62973');
+        c.translate(240, 192);
+        c.scale(5, 5);
+        lineTerminal(c, 0, 0, 'call', t - 1700, 'panel');
+      } else call(c, t);
     }
     c.restore();
     const shade = c.createRadialGradient(240, 125, 86, 240, 125, 315);

@@ -64,7 +64,9 @@ export function npcSprite(id: string, f: FaceDef): NpcSprite {
       for (let blink = 0; blink < 2; blink++)
         for (let turn = 0; turn < 2; turn++) {
           const r = drawNpc(f, L, pose, breath, !!blink, !!turn);
-          frames[frameIndex(a, breath, blink, turn)] = r.c;
+          frames[frameIndex(a, breath, blink, turn)] = id === 'seda'
+            ? operatorFrame(f, frameIndex(a, breath, blink, turn))
+            : r.c;
           if (breath === 0 && blink === 0 && turn === 0) {
             fx[a] = r.fx;
             if (a === 0) headUp = r.headUp;
@@ -91,14 +93,14 @@ const DETAIL_LIMIT = 48;
 
 export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: number): HTMLCanvasElement {
   const base = spr.frames[index]!;
-  if (id !== 'seda' && (HD.s < 2 || !hasNpcDetail(id))) return base;
+  // Seda shares the hero's native pixel grid at every display scale.
+  if (id === 'seda' || HD.s < 2 || !hasNpcDetail(id)) return base;
   const hit = detailFrames.get(base);
   if (hit) {
     detailFrames.delete(base);
     detailFrames.set(base, hit);
     return hit;
   }
-  if (id === 'seda') return cacheDetail(base, operatorFrame(f,index));
   const pose = posesFor(spr.look)[Math.floor(index / 8)]!;
   const breath = Math.floor(index / 4) % 2;
   const blink = Math.floor(index / 2) % 2;
@@ -1261,87 +1263,115 @@ function prop(
   return fx;
 }
 
-// The patch panel stays on her left. Only her gaze turns to the visitor.
-// Quarter-pixel stitches are baked once per combination of existing pose bits.
-function operatorFrame(f: FaceDef, index: number) {
-  const c = makeCanvas(NPC_W * 4, NPC_H * 4);
-  const g = c.getContext('2d')!;
-  g.scale(4,4);
-  g.translate(NPC_CX, NPC_FY);
-  const act = index >> 3, reach = act === 1, online = act === 2;
-  const up = (index & 4) ? .6 : 0;
-  const trim = '#ffbd72', skin = '#edac87', scarf = '#ac516d';
-  const oval = (x:number,y:number,w:number,h:number,color:string) => {
-    g.fillStyle=color;
-    g.beginPath();
-    g.ellipse(x,y,w,h,0,0,2*Math.PI);
-    g.fill();
+// Authored on the same 44x40 integer grid as the world sprites. The panel
+// stays to her left while her face, headset and microphone turn together.
+function operatorFrame(f: FaceDef, index: number): HTMLCanvasElement {
+  const p = new Pix(NPC_W, NPC_H);
+  const act = index >> 3;
+  const reach = act === 1, online = act === 2, greet = act === 4;
+  const dy = index & 4 ? -1 : 0;
+  const blink = !!(index & 2), turn = !!(index & 1);
+  const trim = '#efbc79', scarf = '#ad526e';
+  const pal = {
+    o: OUT, h: f.hair, H: lit(f.hair, .3), s: f.skin,
+    d: shade(f.skin, .76), l: lit(f.skin, .17),
+    c: f.cloth, C: lit(f.cloth, .27), D: shade(f.cloth, .65),
+    r: scarf, R: '#d97b8b', t: trim, b: '#373044', B: '#65516b',
   };
-  const line = (color:string,w:number,...xy:number[]) => {
-    g.strokeStyle = color;
-    g.lineWidth=w;
-    g.lineCap='round';
-    g.lineJoin='round';
-    g.beginPath();
-    g.moveTo(xy[0]!,xy[1]!);
-    for(let i=2;i<xy.length;i+=2) g.lineTo(xy[i]!,xy[i+1]!);
-    g.stroke();
-  };
-  // Navy kurta with a stepped embroidered placket.
-  for (const d of [-1,1]) {
-    line('#352840',3,2*d,-10,2.6*d,-2);
-    line(OUT,2,2.6*d,-1,-1+2.6*d,-1);
-    line('#96605f',.6,2.6*d-1,-2,2.6*d+1,-2);
+  // Stable feet, split trousers and a scalloped kurta hem.
+  p.blit([
+    '.bbb.bbb.',
+    '.bBb.bBb.',
+    '.bBb.bBb.',
+    '.bbb.bbb.',
+    'oooo.oooo',
+    'oBbo.oBbo',
+    'oooo.oooo',
+  ], pal, NPC_CX - 4, NPC_FY - 6);
+  p.blit([
+    '...ooooo...',
+    '..oCCcCco..',
+    '.oCCctcDco.',
+    '.oCctrcDco.',
+    '.oCctrcDco.',
+    '..oCtrcDo..',
+    '..oCctcDo..',
+    '..oCcccDo..',
+    '.oCCcccDDo.',
+    '.oCctttcDo.',
+    '.octctctco.',
+    '..ooooooo..',
+  ], pal, NPC_CX - 5, 22 + dy);
+  // Rear arm rests on the switchboard ledge.
+  p.line(14, 24 + dy, 12, 27 + dy, OUT, 4);
+  p.line(12, 27 + dy, 10, 26 + dy, OUT, 3);
+  p.line(14, 24 + dy, 12, 27 + dy, pal.C, 2);
+  p.line(12, 27 + dy, 10, 26 + dy, pal.c, 2);
+  p.rect(9, 25 + dy, 3, 2, pal.s);
+  // Gathered bun and the loose embroidered scarf tail.
+  p.blit([
+    '.ohho.',
+    'ohHhho',
+    'ohhhho',
+    '.orro.',
+    '..rto.',
+    '..rto.',
+    '..rRo.',
+    '...rto',
+    '...rto',
+    '...oo.',
+  ], pal, NPC_CX + 2, 12 + dy);
+  p.blit([
+    '...oooooo...',
+    '..orRttRro..',
+    '.orHhhhHhro.',
+    '.ohHhhhHhho.',
+    '.ohhsssshho.',
+    '.ohdsllssho.',
+    '.ohdsssssso.',
+    '..odssssso..',
+    '...odssso...',
+    '....orro....',
+    '...orRtro...',
+    '....orrro...',
+  ], pal, NPC_CX - 6, 11 + dy, turn);
+  const X = (x: number) => turn ? NPC_CX - 1 - x : NPC_CX + x;
+  const S = (x: number, y: number, c: string) => p.set(X(x), y + dy, c);
+  // Two dark eyes, warm cheek and a quiet smile remain legible at 1x.
+  S(-2, 17, blink ? pal.d : OUT);
+  S(1, 17, blink ? pal.d : OUT);
+  S(-2, 16, pal.h);
+  S(1, 16, pal.h);
+  S(2, 18, pal.l);
+  S(-2, 19, '#d88d7e');
+  S(0, 20, '#914958');
+  if (online) S(1, 20, '#914958');
+  // Steel headband, ear cup, brass hinge and stepped microphone boom.
+  for (const [x, y] of [[-2,11],[-1,11],[0,12],[1,12],[2,13],[3,14]]) S(x!,y!,'#9b9bad');
+  for (let y = 15; y <= 18; y++) {
+    S(3,y,OUT); S(4,y,OUT);
   }
-  g.translate(0,-up);
-  line(OUT,8,0,-15,0,-10);
-  line(f.cloth,6.6,0,-15,0,-10);
-  line('#654066',2,-4,-7,4,-7);
-  line(scarf,1.7,-2,-17,-1,-12,3,-12);
-  for(let i=-4;i<=4;i+=2) line(trim,.48,i-.6,-7,i,-7.8,i+.6,-7);
-  for(let i=0;i<4;i++) oval(-1,-16+i, .36,.33,trim);
-  line('#645985',2.6,-2,-16,-5,-13,-7,-14);
-  oval(-7,-14,1.3,1,skin);
-  // Gathered hair and scarf.
-  oval(3,-24,3,3,OUT);
-  oval(3,-24,2.5,2.5,f.hair);
-  line(scarf,1.3,3,-25,4,-19,5,-13);
-  line(trim,.45,3,-25,4,-19,5,-13);
-  g.save();
-  if(index & 1) g.scale(-1,1);
-  oval(0,-21.8,5,5.8,OUT);
-  oval(0,-22,4.6,5.2,f.hair);
-  oval(-.65,-21,3.8,4.2,f.skin);
-  oval(-1,-21,3.2,3.8,skin);
-  line(f.hair,2,-4,-23,-2,-25,2,-23,3,-20);
-  line('#865472',.5,-3,-24,-2,-25,2,-24);
-  line(scarf,1.25,-3.5,-25,-1,-27,2,-26,4,-23);
-  line(trim,.5,-3.5,-25,-1,-27,2,-26,4,-23);
-  for(const x of [-3,-.15]) {
-    line('#5c3043',.55,x-.8,-22.1,x,-22.6,x+.8,-22.4);
-    oval(x,-21,1.53,1.38,'#502845');
-    oval(x,-21,1.19,1.04,'#edb193');
-    line(OUT,.42,x-.75,-21.3,x+.35,-21.3);
-    if(!(index&2)) oval(x-.3,-21,.5,.7,OUT);
-    oval(x+.6,-21.55,.27,.25,'#fff7bd');
+  S(3,16,online ? '#73c8b3' : '#a47d7c');
+  S(3,17,'#63586f');
+  S(3,19,trim);
+  S(2,19,OUT); S(2,20,OUT); S(1,21,OUT); S(0,21,OUT);
+  // A square-pixel cable follows the shoulder to the panel.
+  p.line(X(4), 19 + dy, 23, 25 + dy, '#241b31');
+  p.line(23, 25 + dy, 23, 30 + dy, '#241b31');
+  p.line(23, 30 + dy, 18, 31 + dy, '#241b31');
+  p.line(18, 31 + dy, 8, 25 + dy, '#241b31');
+  const handX = reach ? 8 : online ? X(4) : greet ? 17 : 16;
+  const handY = (reach ? 20 : online ? 17 : greet ? 25 : 27) + dy;
+  p.line(22, 24 + dy, 24, 27 + dy, OUT, 4);
+  p.line(24, 27 + dy, handX, handY, OUT, 3);
+  p.line(22, 24 + dy, 24, 27 + dy, pal.C, 2);
+  p.line(24, 27 + dy, handX, handY, pal.C, 2);
+  p.rect(handX - 1, handY - 1, 3, 3, pal.d);
+  p.rect(handX - 1, handY - 1, 2, 2, pal.s);
+  p.set(handX, handY - 1, pal.l);
+  if (reach) {
+    p.rect(handX - 2, handY - 1, 1, 3, trim);
+    p.set(handX - 2, handY - 2, '#d8e6dc');
   }
-  line('#90394e',.6,-2.4,-18.5,-1.6,-18.4,-.7, online?-19:-18.6);
-  // Headband, monitoring cup and gooseneck.
-  line('#9398ad',.8,-2,-27,1,-26,3,-22);
-  oval(3,-21,1.85,2.3,OUT);
-  oval(3,-21,1.2,1.6,online?'#6bcfc1':'#997363');
-  line(OUT,.65,3,-21,2,-18,-.5,-18);
-  oval(-.5,-18,.7,.55,OUT);
-  oval(3,-18,.56,.69,trim);
-  g.restore();
-  line('#22192b',.7,index&1?-3:3,-20,4,-15,4,-9,1,-8,-5,-11,-11,-15);
-  // One hand plugs a line or holds the monitoring cup.
-  const handX = reach ? -10 : online ? 3 : -3;
-  const handY = reach ? -15 : online ? -20 : -13;
-  line(OUT,3.9,2,-15,3,-12,handX,handY);
-  line('#8973a2',2.8,2,-15,3,-12,handX,handY);
-  oval(handX*.8+.6,handY*.8-2.4,1.3,1.45,trim);
-  oval(handX,handY,1.16,1.13,skin);
-  line('#945554',.35,handX-.6,handY+.4,handX+.5,handY+.55);
-  return c;
+  return p.toCanvas();
 }

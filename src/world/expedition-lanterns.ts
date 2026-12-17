@@ -186,7 +186,7 @@ export const lanterns: RoomDef[] = [
     [
       sign(2, 3, 7, 'ДВОР 04', '#8398dd'),
       { ...sign(20, 3, 8, 'ДОМ 04', '#f6cc8e', 166), steadyFlag: 'c_house_lit' },
-      { type: 'hint', x: 22, y: 9, w: 6, h: 2, unlessFlag: 'c_rating_start', text: 'Телефон дрожит. Сбей заевший рычажок {attack}.' },
+      { type: 'hint', x: 22, y: 9, w: 6, h: 2, unlessFlag: 'c_rating_start', text: 'Экран терминала 04 мигает. Сбей заевший рычажок {attack}.' },
       {
         type: 'sign',
         x: 5,

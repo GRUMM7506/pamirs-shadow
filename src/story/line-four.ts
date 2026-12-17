@@ -3,15 +3,15 @@ import type { SaveData } from '../game/save';
 type Exchange = [speaker: 'seda' | 'hero' | 'signmaker', ru: string, tg: string, en: string][];
 const story = {
   desk: [
-    ['seda', 'Это ты на крыше снял трубку? У меня тот вызов уже закрыт.',
-      'Дар бом ту гӯширо бардоштӣ? Ин зангро аллакай бастаанд.',
-      'Did you pick up on the roof? That call’s already been closed.'],
+    ['seda', 'Это ты ответил у терминала 04 на крыше? У меня тот вызов уже закрыт.',
+      'Дар бом ту назди терминали 04 ҷавоб додӣ? Ин зангро аллакай бастаанд.',
+      'Did you answer at terminal 04 on the roof? That call’s already been closed.'],
     ['hero', 'Я сказал ему «стукните дважды, если сами выйти не можете». Он стукнул. И связь оборвалась.',
       'Гуфтам, агар худатон баромада натавонед, ду бор тақ-тақ кунед. Тақ-тақ кард. Баъд алоқа канда шуд.',
       'I said, “Knock twice if you can’t get out.” He did. Then the line went dead.'],
-    ['seda', 'Ты на крыше слышал стук. А я тут у щита вижу, откуда звонят. Включи коммутатор, я наберу тебя на нижний аппарат.',
-      'Ту дар бом тақ-тақро шунидӣ. Ман аз ин ҷо хонаашро меёбам. Коммутаторро пайваст кун, ба телефони поён занг мезанам.',
-      'You heard the knocks on the roof. I can trace them from this desk. Connect the switchboard. I’ll ring the phone downstairs.'],
+    ['seda', 'Ты на крыше слышал стук. А я тут у щита вижу, откуда звонят. Включи коммутатор, я вызову тебя на нижний терминал 04.',
+      'Ту дар бом тақ-тақро шунидӣ. Ман аз ин ҷо хонаашро меёбам. Коммутаторро пайваст кун, ба терминали 04 дар поён занг мезанам.',
+      'You heard the knocks on the roof. I can trace them from this desk. Connect the switchboard. I’ll call terminal 04 downstairs.'],
     ['hero', 'Держи. Я ему обещал, что приду.',
       'Нигоҳ дор. Ба ӯ ваъда додам, ки меоям.', 'Hold it. I promised him I’d come.'],
   ],
@@ -57,9 +57,9 @@ const story = {
     ],
     [
       'hero',
-      'Слышу. Сниму трубку внизу.',
-      'Мешунавам. Дар поён гӯширо мебардорам.',
-      'I can. I’ll pick up downstairs.',
+      'Слышу. Отвечу у терминала внизу.',
+      'Мешунавам. Дар поён назди терминал ҷавоб медиҳам.',
+      'I can. I’ll answer at the terminal downstairs.',
     ],
   ],
   held: [
@@ -93,9 +93,9 @@ const story = {
   square: [
     [
       'seda',
-      'Четвёртая впервые за ночь молчит. Почему ты всё ещё у аппарата?',
-      'Хати чорум бори аввал имшаб хомӯш аст. Чаро ҳанӯз назди дастгоҳӣ?',
-      'Line four is quiet for the first time tonight. Why are you still here?',
+      'Четвёртая впервые за ночь молчит. Почему ты всё ещё у терминала?',
+      'Хати чорум бори аввал имшаб хомӯш аст. Чаро ҳанӯз назди терминалӣ?',
+      'Line four is quiet for the first time tonight. Why are you still at the terminal?',
     ],
     [
       'hero',

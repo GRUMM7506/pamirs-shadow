@@ -367,7 +367,7 @@ export const EXPEDITION: RoomDef[] = [
         [48, 1, 59, 7],
         [57, 8, 59, 9],
       ],
-      // Drop below the receiver awning, then turn into its masonry foundation.
+      // Drop below the terminal awning, then turn into its masonry foundation.
       pockets: [[53, 11, 56, 12]],
       openings: [
         [0, 6, 0, 10],
@@ -479,7 +479,7 @@ export const EXPEDITION: RoomDef[] = [
   ),
   build(
     'c_dispatch_window',
-    'Линейный телефон',
+    'Терминал линии 04',
     12,
     4,
     ['11'],

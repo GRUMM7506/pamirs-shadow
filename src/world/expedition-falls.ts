@@ -1,3 +1,4 @@
+import { fallsLayout } from './falls-layout';
 import { build } from './expedition-build';
 import type { RoomDef } from './room';
 
@@ -49,14 +50,11 @@ export const falls: RoomDef[] = [
   }),
 ];
 
-// Paint narrow falling ribbons and their shallow basins by hand. The main
-// treads stay dry, so neither swimming nor a second jump is required.
 for (const room of falls) {
-  const grid = room.rows.map((row) => [...row]);
-  const ribbons = room.id === 'v_falls' ? [[56, 1, 64], [57, 1, 64]] : [[32, 1, 6], [56, 1, 17]];
-  for (const [x, top, bottom] of ribbons)
-    for (let y = top; y <= bottom; y++) if (grid[y][x] === '.') grid[y][x] = '~';
-  const basin = room.id === 'v_falls' ? [41, 58, 64] : [10, 25, 30];
-  for (let x = basin[0]; x <= basin[1]; x++) if (grid[basin[2]][x] === '.') grid[basin[2]][x] = '~';
-  room.rows = grid.map((row) => row.join(''));
+  const { surface, pools } = fallsLayout[room.id];
+  const row = [...room.rows[surface]];
+  for (const [left, right] of pools) {
+    for (let x = left; x <= right; x++) if (row[x] === '.') row[x] = '~';
+  }
+  room.rows[surface] = row.join('');
 }

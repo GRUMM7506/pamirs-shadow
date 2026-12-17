@@ -158,9 +158,9 @@ const blocks: Record<string, Row[]> = {
     ],
     [
       'bobo',
-      'Сначала выпей. Ты весь мокрый. Крышку придержи, а то опять будет свистеть громче телефона.',
-      'Аввал бинӯш. Сар то поят тар аст. Сарпӯшро нигоҳ дор, вагарна боз аз телефон баландтар ҳуштак мезанад.',
-      'Have some tea first. You are soaked. Hold the lid, or it will whistle louder than the telephone again.',
+      'Сначала выпей. Ты весь мокрый. Крышку придержи, а то опять будет свистеть громче динамика терминала.',
+      'Аввал бинӯш. Сар то поят тар аст. Сарпӯшро нигоҳ дор, вагарна боз аз баландгӯяки терминал баландтар ҳуштак мезанад.',
+      'Have some tea first. You are soaked. Hold the lid, or it will whistle louder than the terminal speaker again.',
     ],
     [
       'bobo',
@@ -178,9 +178,9 @@ const blocks: Record<string, Row[]> = {
     ],
     [
       'rafik',
-      'Тогда нужен настоящий порог. Сними трубку под Коммутатором. И если услышишь стук, не записывай его в помехи.',
-      'Пас остонаи ҳақиқӣ лозим. Дар зери коммутатор гӯширо бардор. Агар тақ-тақ шунавӣ, онро халал нанавис.',
-      'Then you need a real doorstep. Answer the phone below the switchboard. If you hear knocking, do not file it as interference.',
+      'Тогда нужен настоящий порог. Ответь у терминала 04 под Коммутатором. И если услышишь стук, не записывай его в помехи.',
+      'Пас остонаи ҳақиқӣ лозим. Назди терминали 04 зери коммутатор ҷавоб деҳ. Агар тақ-тақ шунавӣ, онро халал нанавис.',
+      'Then you need a real doorstep. Answer at terminal 04 below the switchboard. If you hear knocking, do not file it as interference.',
     ],
   ],
   restored: [

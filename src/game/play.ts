@@ -1,3 +1,4 @@
+import { lineTerminal } from '../gfx/line-terminal';
 import { expedition } from '../world/expedition-mode';
 import { LakeLegend, ShoreApple } from './entities/lake-legend';
 import { shoreVisit } from './shore-visit';
@@ -18,7 +19,7 @@ import { isFannMine, paintFannMine } from '../gfx/fann-mine';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
 import { renderProfile } from '../gfx/render-profile';
 import { cityArchitecture } from '../gfx/city-architecture';
-import { varzobStreet } from '../gfx/expedition-varzob';
+import { drawFallingWater, varzobStreet } from '../gfx/expedition-varzob';
 import { neonStreet } from '../gfx/expedition-city';
 import { sogdArchitecture } from '../gfx/sogd-architecture';
 import { hisorArchitecture } from '../gfx/hisor-architecture';
@@ -1680,6 +1681,9 @@ export class Play implements Scene, PlayerHost {
     const dark = this.def.dark ?? this.zone.dark;
     const shaft = dark > 0.6 ? 0 : (this.def.indoor ? 0.5 : 0.9) / (1 - dark * 0.85);
     drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
+    if (expedition) drawFallingWater(ctx, this.def, camX, camY, this.time);
+    if (expedition && this.def.id === 'c_roof')
+      lineTerminal(ctx, 35 * TILE + 1 - camX, 24 * TILE - camY, this.cinematic ? 'call' : 'idle', this.time);
     this.liquids.renderBack(ctx, camX, camY, this.time);
     // на арене стража дымка стелется за бойцами: поверх она выбеливала их контур, и удар читался хуже
     const fogBack = !!this.def.boss;

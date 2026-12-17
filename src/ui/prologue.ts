@@ -33,6 +33,10 @@ const captions: [number, number, string, string, string][] = [
   ],
 ];
 if (expedition) {
+  captions[4] = [1720, 1882,
+    '[ Вызов по линии 04 ]', '[ Занг аз хати 04 ]', '[ Incoming call on line 04 ]'];
+  captions[5] = [2105, 2209,
+    'Да, слышу вас. Я на крыше.', 'Ҳа, мешунавам. Ман дар бомам.', 'Yes, I hear you. I’m on the roof.'];
   captions.push(
     [2340, 2465, 'Не можете выйти? Стукните дважды.', 'Баромада наметавонед? Ду бор тақ-тақ кунед.', 'Can’t get out? Knock twice.'],
     [2466, 2514, '[ Тук. Тук. ]', '[ Тақ. Тақ. ]', '[ Knock. Knock. ]'],

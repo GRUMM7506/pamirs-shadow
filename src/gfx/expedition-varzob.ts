@@ -1,4 +1,5 @@
-import { TILE } from '../config';
+import { fallsLayout } from '../world/falls-layout';
+import { TILE, VIEW_H } from '../config';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
 
@@ -71,11 +72,9 @@ export function varzobStreet(room: RoomDef) {
       }
       ctx.restore();
     }
-    if (room.id === 'v_falls') cascade(44 * T, 72, 64 * T);
-    if (room.id === 'v_spray') {
-      cascade(33 * T, 40, 31 * T);
-      cascade(51 * T, 27, 31 * T);
-    }
+    const falls = fallsLayout[room.id];
+    if (falls) for (const [center, width] of falls.streams)
+      cascade(center * T, width * T / 2, falls.surface * T);
     // Anchor each upright to the next deck or the rock ceiling.
     for (const [row, line] of room.rows.entries()) {
       for (const deck of line.matchAll(/=+/g)) {
@@ -218,17 +217,48 @@ export function varzobStreet(room: RoomDef) {
         }
         break;
       case 'v_falls':
-        spray(49 * T, 2 * T, 9 * T, 60 * T);
+        spray(39 * T, 2 * T, 10 * T, 60 * T);
         spray(38 * T, 60 * T, 20 * T, 4 * T);
         gauge(18 * T, 6 * T, 11 * T);
         gauge(19 * T, 39 * T, 45 * T);
         break;
       case 'v_spray':
-        spray(36 * T, 2 * T, 5 * T, 28 * T);
+        spray(31 * T, 2 * T, 5 * T, 28 * T);
         spray(49 * T, 2 * T, 5 * T, 28 * T);
         water(10 * T, 30 * T, 16 * T, 12);
         gauge(54 * T, 23 * T, 28 * T);
         break;
     }
   };
+}
+
+/** Falling highlights and spray are animated independently of pool ripples. */
+export function drawFallingWater(ctx: CanvasRenderingContext2D, room: RoomDef, camX: number, camY: number, time: number) {
+  const falls = fallsLayout[room.id];
+  if (!falls) return;
+  const surface = falls.surface * TILE;
+  ctx.save();
+  ctx.translate(-camX, -camY);
+  for (const [center, width] of falls.streams) {
+    const cx = center * TILE, span = width * TILE;
+    for (let i=0; i<span; i+=3) {
+      const x = cx - span / 2 + i;
+      ctx.fillStyle = i%5 ? '#95dbec66' : '#d0f9ff8c';
+      const period = 103 + i%27;
+      for (let y = (i*79 + time*(3+i%4)) % period; y < surface; y += period) {
+        if (y < camY-24 || y > camY+VIEW_H) continue;
+        const tile = Math.floor(x / TILE), row = Math.floor(y / TILE);
+        if (room.rows[row][tile] !== '.' || room.rows[row + 1][tile] !== '.') continue;
+        ctx.fillRect(x,y,1,6+i%11);
+        ctx.fillRect(x+1,y+2,1,3);
+      }
+      const t = (time+i*11)%31;
+      const dx = Math.round((i-span/2)*(1+t/70));
+      const top = surface - Math.round(t*(31-t)*(5+i%7)/110);
+      ctx.fillStyle = '#d3ffffac';
+      ctx.fillRect(cx+dx,top,2,2);
+      ctx.fillRect(x,surface-2-i%3,4,3);
+    }
+  }
+  ctx.restore();
 }

@@ -1,3 +1,4 @@
+import { lineTerminal } from '../../gfx/line-terminal';
 /** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
 import { addressExchange, addressRoute, local } from '../../story/lost-address';
 import { expedition } from '../../world/expedition-mode';
@@ -501,20 +502,7 @@ export class Lever extends Entity {
       }
     }
     if (this.flag === 'c_rating_start') {
-      // Street phone with a brass bell and a coiled cord.
-      ctx.fillStyle = '#181525';
-      ctx.fillRect(x - 7, y - 14, 24, 29);
-      ctx.fillStyle = '#3e6572';
-      ctx.fillRect(x - 5, y - 12, 20, 23);
-      ctx.fillStyle = '#ebbc76';
-      ctx.fillRect(x - 2, y - 10, 14, 6);
-      ctx.fillStyle = '#201829';
-      ctx.fillRect(x, y - 8, 10, 2);
-      for (let i = 0; i < 11; i++) ctx.fillRect(x + 16 + i % 2, y - 4 + i, 3, 1);
-      const shake = !this.on && p.time % 90 < 20 ? Math.floor(p.time / 3) % 2 : 0;
-      ctx.fillStyle = this.on ? '#55efdb' : '#ff7387';
-      ctx.fillRect(x - 8, y - 14 - shake, 25, 3);
-      for (const a of [-8, 11]) ctx.fillRect(x + a, y - 14 - shake, 6, 6);
+      lineTerminal(ctx, x + 5, y + 3, this.on ? 'linked' : 'call', p.time, 'panel');
     }
     // основание на болтах
     ctx.fillStyle = '#0d0716';

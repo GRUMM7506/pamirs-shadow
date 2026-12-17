@@ -1,3 +1,4 @@
+import { lineTerminal } from '../../gfx/line-terminal';
 import { expedition } from '../../world/expedition-mode';
 import { local } from '../../story/lost-address';
 import { deskScene, lineFour } from '../../story/line-four';
@@ -142,34 +143,6 @@ export class DispatchSprint extends Entity {
   }
 }
 
-// Wall-mounted handset. The cable runs into the conduit in the service bay.
-function drawLinePhone(c: CanvasRenderingContext2D, x: number, y: number, on: boolean, ringing: boolean, time: number) {
-  const rect = (dx: number, dy: number, w: number, h: number, color: string) => {
-    c.fillStyle = color;
-    c.fillRect(x + dx, y + dy, w, h);
-  };
-  const ink = '#19172b', rim = '#b3785b', face = '#5a4551';
-  rect(-12, -61, 5, 77, ink);
-  rect(-11, -60, 1, 75, rim);
-  rect(-26, -34, 35, 39, ink);
-  rect(-24, -33, 31, 35, rim);
-  rect(-23, -31, 29, 32, face);
-  rect(-21, -29, 25, 7, ink);
-  const active = on || (ringing && time % 48 < 23);
-  rect(-19, -27, 21, 3, active ? (on ? '#74ffdb' : '#ffbd65') : '#61404d');
-  for (let i = 0; i < 9; i++) rect(-16 + i % 3 * 5, -17 + Math.floor(i / 3) * 5, 3, 3, '#e4c993');
-  for (let i = 0; i < 18; i++) rect(-23 - i, -6 + Math.round(Math.sin(i * Math.PI / 17) * 15), 2, 2, ink);
-  const shift = ringing && time % 48 < 18 ? Math.floor(time / 3) % 2 : 0;
-  rect(-40 + shift, -28, 6, 23, ink);
-  rect(-39 + shift, -24, 2, 16, '#67c3b1');
-  for (const dy of [-30, -12]) {
-    rect(-41 + shift, dy, 12, 8, ink);
-    rect(-40 + shift, dy + 1, 10, 5, '#39868a');
-    rect(-39 + shift, dy + 1, 8, 1, '#a0f6d5');
-  }
-  if (active && !on) for (let i = 0; i < 3; i++) rect(-47 - i * 2, -28 - i * 2, 2, 2, '#ffe194');
-}
-
 export type DispatchPart = 'start' | 'switch' | 'end';
 
 /** Разговор не заменяет действие, а связывает найденный голос, доступ к площади и решение курьера. */
@@ -235,9 +208,9 @@ export class DispatchBoard extends Entity {
         }
       }
       if (!f[CALLED]) latch(p, CALLED, expedition
-        ? (lang === 'en' ? 'Line four. Two knocks. Answer the phone below.' : lang === 'tg' ? 'Хати чорум. Ду зарба. Гӯширо дар поён бардор.' : 'Четвёртая линия. Два удара. Внизу звонит телефон.')
+        ? local('Четвёртая линия. Два удара. Ответь на нижнем терминале.', 'Хати чорум. Ду зарба. Аз терминали поён ҷавоб деҳ.', 'Line four. Two knocks. Answer at the lower terminal.')
         : 'В трубке: «Я здесь. Не отмечай, что меня не нашли». Голос ушёл в соседнее окно.');
-      else p.toastMsg(expedition ? local('Телефон внизу, за люлькой.', 'Телефон дар поён, паси гаҳвора аст.', 'The phone is below, across the cradle.') : 'Линия занята вызовом. Дежурная в соседнем окне.', '#ace4d3');
+      else p.toastMsg(expedition ? local('Терминал 04 внизу, за люлькой.', 'Терминали 04 дар поён, паси гаҳвора аст.', 'Terminal 04 is below, across the cradle.') : 'Линия занята вызовом. Дежурная в соседнем окне.', '#ace4d3');
       return;
     }
     if (f[DONE]) {
@@ -265,11 +238,13 @@ export class DispatchBoard extends Entity {
     const done = !!p.save.flags[DONE];
     const lit = this.part === 'switch' ? !!p.save.flags[CALLED] : done;
     if (expedition && this.part === 'end') {
-      drawLinePhone(ctx, x, y, done, !done && !!p.save.flags[CALLED], p.time);
-      if (closeTo(this, p, 38)) prompt(p, x + 4, y - 49, local('Снять трубку', 'Гӯширо бардор', 'Pick up'));
+      lineTerminal(ctx, x - 8, y + 16, done ? 'linked' : p.save.flags[CALLED] ? 'call' : 'idle', p.time);
+      if (closeTo(this, p, 38)) prompt(p, x + 4, y - 49, done || !p.save.flags[CALLED]
+        ? local('Связь с Седой', 'Тамос бо Седа', 'Call Seda') : local('Ответить', 'Ҷавоб додан', 'Answer'));
       return;
     }
-    drawStoryProp(ctx, 'switchboard', x + (this.part === 'switch' ? 8 : -22), y + 16, Number(lit) + (this.part === 'switch' ? 0 : this.part === 'start' ? 2 : 4));
+    if (expedition && this.part === 'start') lineTerminal(ctx, x - 21, y + 16, done ? 'linked' : 'call', p.time, 'desk');
+    else drawStoryProp(ctx, 'switchboard', x + (this.part === 'switch' ? 8 : -22), y + 16, Number(lit) + (this.part === 'switch' ? 0 : this.part === 'start' ? 2 : 4));
     if (this.paired && this.part === 'switch' && p.save.flags[SIGNAL]) {
       const pulse = p.time % 48;
       for (const side of [-1, 1]) {
@@ -306,6 +281,14 @@ export class DispatchBoard extends Entity {
   }
 
   override lights(p: Play): void {
+    if (expedition && this.part !== 'switch') {
+      const desk = this.part === 'start';
+      const linked = !!p.save.flags[DONE];
+      p.lightLayer.add(this.x - (desk ? 21 : 8), this.y - (desk ? 26 : 16), 55,
+        linked ? '#57ffcf' : desk || p.save.flags[CALLED] ? '#ff518c' : '#6883ae', 0.36, 0.04);
+      if (desk) p.lightLayer.add(this.x + 23, this.y - 6, 35, '#ffd2ab', 0.43);
+      return;
+    }
     if (p.save.flags[DONE]) p.lightLayer.add(this.cx, this.cy - 24, 52, '#88d9c5', 0.48, 0.08);
   }
 }
