@@ -1,3 +1,5 @@
+import { expedition } from '../../world/expedition-mode';
+import { lineFour } from '../../story/line-four';
 import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
@@ -14,10 +16,14 @@ const AMBER = '#f6cb99';
 const GREEN = '#9fe0c9';
 
 export class LastCall extends Entity {
+  get talking(): boolean | undefined { return expedition && !this.crank ? false : undefined; }
+  readonly id: string;
+  private tap: DialogModal | null = null;
   constructor(tx: number, ty: number, private readonly crank: boolean) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
+    this.id = crank ? 'shutter' : 'signmaker';
     if (!crank) void registerCast();
   }
 
@@ -30,11 +36,20 @@ export class LastCall extends Entity {
     const f = p.save.flags;
     p.input.consume();
     if (!f.c_dispatch_done) return;
+    const lang = p.game.settings.lang;
     if (this.crank) {
       if (!f[C.open]) {
         f[C.open] = 1;
         p.autosave();
         sound.sfx('lever');
+        if (expedition) {
+          p.modal = this.tap = new DialogModal(lineFour('tap', lang), (scene) => {
+            this.tap = null;
+            sound.sfx('step', 0.65);
+            scene.toastMsg(lang === 'tg' ? 'Зери фарш садои кафи пой омад.' : lang === 'en' ? 'A sole scraped beneath the boards.' : 'Под настилом скребнула подошва.', AMBER);
+          });
+          return;
+        }
       }
       p.toastMsg('Ставня поднялась. Теперь слышно мастера под настилом.', AMBER);
     } else if (f[C.met]) {
@@ -42,7 +57,7 @@ export class LastCall extends Entity {
     } else if (!f[C.open]) {
       p.toastMsg('Через ставню слышно стук. Подними наружную тягу на правом настиле.', AMBER);
     } else {
-      p.modal = new DialogModal([
+      p.modal = new DialogModal(expedition ? lineFour('booth', lang) : [
         { who: 'signmaker', text: 'Думал, опять ответит табло. Оно поставило «никого нет», а я весь вечер держал здесь пружину. Отпусти я её, ставня бы захлопнулась.' },
         { who: 'hero', text: 'Отпускай. Я подпер тягу снаружи. Можешь убрать руку и идти к лестнице.' },
         { who: 'signmaker', text: 'Тогда вот что: на площади не верь стрелке «выход». Она сегодня трижды повернулась к стене. Иди на шаги, не на стрелку.' },
@@ -61,7 +76,7 @@ export class LastCall extends Entity {
     if (this.crank) {
       const open = !!f[C.open];
       // The crank and the actual gate share the same cable.
-      const gateX = x - 7 * TILE + 8;
+      const gateX = x - (expedition ? 5 : 7) * TILE + 8;
       const pulleyY = y - 43;
       ctx.lineWidth = 2;
       ctx.strokeStyle = open ? '#c1a278' : '#927b69';
@@ -85,6 +100,26 @@ export class LastCall extends Entity {
         if (p.player.cx < this.cx + 27) ctx.scale(-1, 1);
         ctx.drawImage(npcDetailFrame('signmaker', NPCS.signmaker!.face, maker, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
         ctx.restore();
+        if (expedition) {
+          // His hands are busy holding the spring. A heel against the pipe answers the courier.
+          const crank = p.ents.find((e): e is LastCall => e instanceof LastCall && e.crank);
+          const tap = crank?.tap;
+          const slide = tap?.i === 1 ? Math.min(3, Math.floor(tap.t / 3)) : 0;
+          ctx.fillStyle = '#392434';
+          ctx.fillRect(x + 21, y - 4, 14, 3);
+          ctx.fillStyle = '#b98b62';
+          ctx.fillRect(x + 21, y - 4, 14, 1);
+          for (const dy of [-9, -5]) {
+            ctx.fillStyle = '#6a4052';
+            ctx.fillRect(x + 21, y + dy, 13, 4);
+            ctx.fillStyle = '#e6ae7e';
+            ctx.fillRect(x + 19, y + dy, 5, 3);
+          }
+          ctx.fillStyle = '#26182c';
+          ctx.fillRect(x + 27 - slide, y + 13, 8, 3);
+          ctx.fillStyle = '#ad7852';
+          ctx.fillRect(x + 27 - slide, y + 15, 7, 1);
+        }
       }
     }
     if (this.near(p)) prompt(p, x + 8, y - (this.crank ? 43 : 62),

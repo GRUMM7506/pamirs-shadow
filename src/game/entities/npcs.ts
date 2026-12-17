@@ -12,15 +12,27 @@ import { sound } from '../../audio/sound';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { FRESCOES, NPCS, SONG, songCount, type FrescoDef, type Gift, type NpcDef, type Talk } from '../lore';
-import { applyQuestGift, ITEM_NAMES, questById, questTalk } from '../quests';
+import { applyQuestGift, ITEM_NAMES, questById, questTalk, QUEST_TALKS } from '../quests';
 import { prompt } from './items';
 import { markLabel } from '../../ui/labels';
 import { SHOPS } from '../amulets';
 import { test } from '../../story/cond';
 import { drawFrame, UI } from '../../ui/frame';
 import type { Modal } from '../../ui/modal';
+import { expedition } from '../../world/expedition-mode';
+import { expeditionConversation, expeditionQuestLines } from '../../story/expedition-dialogue';
 
 let registered = false;
+/** The playable city keeps its postal work; old mountain errands must not start here. */
+function currentQuest(s: Play['save'], id: string) {
+  if (!expedition) return questTalk(s, id);
+  return QUEST_TALKS[id]?.find(
+    (q) =>
+      (['q_letters', 'q_letters_done', 'q_let_bobo'].includes(q.id) || !!q.gift?.done) &&
+      test(q.when, s) &&
+      (q.repeat || !s.flags['talk:' + q.id]),
+  );
+}
 /** Регистрирует портреты и голоса всех персонажей (один раз). */
 export async function registerCast(): Promise<void> {
   if (registered) return;
@@ -37,8 +49,22 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   const d = NPCS[id]!;
   const s = p.save;
   // поручения — вперёд: с ними пришли по делу
-  const q = questTalk(s, id);
-  if (q) return { lines: q.lines, gift: q.gift, key: 'talk:' + q.id };
+  const q = currentQuest(s, id);
+  const lang = p.game?.settings.lang ?? 'ru';
+  if (q)
+    return {
+      lines: (expedition ? expeditionQuestLines(q.id, lang) : null) ?? q.lines,
+      gift: q.gift,
+      key: 'talk:' + q.id,
+    };
+  const adapted = expedition ? expeditionConversation(s, id, lang) : null;
+  // Imported progress must still receive authored songs and rewards. The small tea
+  // exchange also yields to b_past rather than postponing that revelation.
+  const essential =
+    expedition &&
+    d.talks.find((t) => (t.gift || t.id === 'b_past') && test(t.when, s) && !s.flags['talk:' + t.id]);
+  if (essential) return { lines: essential.lines, gift: essential.gift, key: 'talk:' + essential.id };
+  if (adapted) return { ...adapted, gift: d.idleGift?.(s) };
   const ok = d.talks.filter((t) => test(t.when, s));
   const fresh = ok.find((t) => !s.flags['talk:' + t.id]);
   if (fresh) return { lines: fresh.lines, gift: fresh.gift, key: 'talk:' + fresh.id };
@@ -109,7 +135,7 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
   if (g.quest && fresh) {
     p.questNote = {
       head: 'Новое поручение',
-      name: questById(g.quest)?.name ?? g.quest,
+      name: expedition && g.quest === 'letters' ? 'Письмо из Депо' : questById(g.quest)?.name ?? g.quest,
       t: 0,
       color: '#9ae8ff',
     };
@@ -204,12 +230,22 @@ export class Npc extends Entity {
     if (near && !this.wasNear && !this.talking) this.greetT = 46;
     this.wasNear = near;
     if (this.greetT > 0) this.greetT--;
-    if (this.t % 15 === 0)
-      this.news = questTalk(p.save, this.id)
+    if (this.t % 15 === 0) {
+      const adapted = expedition ? expeditionConversation(p.save, this.id) : null;
+      this.news = currentQuest(p.save, this.id)
         ? 2
-        : this.d.talks.some((t) => test(t.when, p.save) && !p.save.flags['talk:' + t.id])
+        : (
+              adapted
+                ? !!adapted.key ||
+                  this.d.talks.some(
+                    (t) =>
+                      (t.gift || t.id === 'b_past') && test(t.when, p.save) && !p.save.flags['talk:' + t.id],
+                  )
+                : this.d.talks.some((t) => test(t.when, p.save) && !p.save.flags['talk:' + t.id])
+            )
           ? 1
           : 0;
+    }
   }
   /** Номер позы: 0 — покой, 1..acts — своё дело, acts+1 — рука у сердца. */
   protected pose(acts: number): number {
@@ -272,27 +308,33 @@ export class Npc extends Entity {
     // Only replace an idle line. Main conversations, quests and gifts keep priority.
     const f = p.save.flags;
     const lake = this.id === 'kampir' && p.def.id === 'l_village' && !t.key;
-    const echo = !lake ? null : f.fj_rare_isk === 4
-      ? !f.fj_isk_apple ? 'isk.apple' : null
-      : f['boss:nahang'] && f.fj_rare_isk !== 3 && !f.fj_isk_rumor ? 'isk.rumor' : null;
+    const echo = !lake
+      ? null
+      : f.fj_rare_isk === 4
+        ? !f.fj_isk_apple
+          ? 'isk.apple'
+          : null
+        : f['boss:nahang'] && f.fj_rare_isk !== 3 && !f.fj_isk_rumor
+          ? 'isk.rumor'
+          : null;
     const lang = echo ? p.game.settings.lang : null;
     const lines = echo
-      ? shoreStory.blocks[echo].map((row) => ({ who: row[0]!, text: row[lang === 'tg' ? 2 : lang === 'en' ? 3 : 1]! }))
+      ? shoreStory.blocks[echo].map((row) => ({
+          who: row[0]!,
+          text: row[lang === 'tg' ? 2 : lang === 'en' ? 3 : 1]!,
+        }))
       : t.lines.map(([who, text]) => ({ who, text }));
     this.openLazy(
       p,
       Promise.all([registerCast(), import('../../ui/dialog')]).then(
         ([, m]) =>
-          new m.DialogModal(
-            lines,
-            (pl) => {
-              applyGift(pl, t.gift, this.cx, this.y);
-              if (echo) {
-                pl.save.flags[echo === 'isk.apple' ? 'fj_isk_apple' : 'fj_isk_rumor'] = 1;
-                pl.autosave();
-              }
-            },
-          ),
+          new m.DialogModal(lines, (pl) => {
+            applyGift(pl, t.gift, this.cx, this.y);
+            if (echo) {
+              pl.save.flags[echo === 'isk.apple' ? 'fj_isk_apple' : 'fj_isk_rumor'] = 1;
+              pl.autosave();
+            }
+          }),
       ),
       // прочитанным разговор становится, когда окно открылось: подарок и шаг поручения
       // из несостоявшегося разговора не теряются — его можно начать снова
@@ -357,6 +399,27 @@ export class Npc extends Entity {
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     this.drawFigure(ctx, x, y);
+    if (
+      expedition &&
+      this.id === 'bobo' &&
+      p.def.id === 'c_teahouse' &&
+      (p.save.flags['talk:b1'] || p.save.flags['talk:b2'])
+    ) {
+      // A little window and its sill keep the second, upturned cup readable at 1×.
+      const wx = Math.round(x + 31),
+        wy = Math.round(y - 7);
+      ctx.fillStyle = '#342e43';
+      ctx.fillRect(wx - 4, wy - 17, 22, 24);
+      ctx.fillStyle = '#142938';
+      ctx.fillRect(wx - 2, wy - 15, 18, 20);
+      ctx.fillStyle = '#786154';
+      ctx.fillRect(wx - 5, wy + 5, 24, 2);
+      ctx.fillStyle = '#e6d4b0';
+      ctx.fillRect(wx + 1, wy + 2, 10, 3);
+      ctx.fillRect(wx + 3, wy, 6, 2);
+      ctx.fillStyle = '#659b9e';
+      ctx.fillRect(wx + 2, wy + 3, 8, 1);
+    }
     this.drawMarks(ctx, p, x, y);
   }
   /** Подпись «↑ Поговорить» рядом или пузырь «!», если есть новое. */

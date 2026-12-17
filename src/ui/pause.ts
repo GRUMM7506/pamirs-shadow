@@ -14,7 +14,7 @@ import { AMULETS, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
 import { BOSS_IDS, completion, roomsSeen, formatTime, HIDDEN_BOSSES, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
 import { SONG, songCount } from '../game/lore';
-import { QUESTS, questsDone, questState, type QuestDef } from '../game/quests';
+import { questsForJournal, questsDone, questState, type QuestDef } from '../game/quests';
 import { getPortrait } from '../gfx/portraits';
 import { navigate, UI } from './frame';
 import type { Modal } from './modal';
@@ -24,7 +24,8 @@ import { drawBar, drawDivider, drawFramed, drawHints, drawPanel, drawScrim, draw
 import { DIM, drawIcon, type IconName } from './icons';
 import { zoneVignette } from './titleart';
 import { PhotoMode } from './photo';
-import { t } from './i18n';
+import { getLang, t } from './i18n';
+import { cityQuote } from '../story/expedition-dialogue';
 import { dropTaps } from './taps';
 import { listStep, questPage } from './layout';
 import { ZONES, type ZoneId } from '../world/zones';
@@ -166,10 +167,11 @@ export class PauseMenu implements Modal {
   }
   /** Поручения, о которых герой знает: сначала открытые, потом сделанные. */
   errands(p: Play): QuestDef[] {
-    const known = QUESTS.filter((q) => questState(p.save, q) !== 'unknown');
+    const known = questsForJournal().filter((q) => questState(p.save, q) !== 'unknown');
     return [...known.filter((q) => !q.done(p.save)), ...known.filter((q) => q.done(p.save))];
   }
   people(p: Play): string[] {
+    if (expedition) return Object.keys(NPCS).filter(id => !!cityQuote(p.save, id, getLang()));
     return Object.keys(NPCS).filter((id) => NPCS[id]!.talks.some((tk) => p.save.flags['talk:' + tk.id]));
   }
   render(ctx: CanvasRenderingContext2D, p: Play): void {
@@ -486,7 +488,7 @@ export class PauseMenu implements Modal {
         if (face) drawFramed(ctx, face, 300, 56, 72, 72, d.color);
         drawText(ctx, d.name, 336, 136, { align: 'center', color: d.color });
         const last = [...d.talks].reverse().find((tk) => s.flags['talk:' + tk.id]);
-        const line = last?.lines.find(([w]) => w === id)?.[1] ?? '';
+        const line = expedition ? cityQuote(s, id, getLang()) : last?.lines.find(([w]) => w === id)?.[1] ?? '';
         const lines = wrapText(`«${line}»`, 196).slice(0, 6);
         const bh = 10 + lines.length * 11;
         drawPanel(ctx, 236, 150, 204, bh, { style: 'glass', accent: d.color, flat: true });

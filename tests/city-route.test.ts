@@ -21,6 +21,11 @@ test('The dispatch route carries on beyond Somon and fits the journal and map', 
       'c_dispatch_window',
       'c_last_call',
       'c_last_call',
+      'c_boss',
+      'c_boss',
+      'c_metro',
+      'c_depot',
+      'c_teahouse',
       null,
     ];
     const changes = [
@@ -36,6 +41,11 @@ test('The dispatch route carries on beyond Somon and fits the journal and map', 
         'c_caller_shutter',
         'c_caller_met',
       ].map((key) => () => (s.flags[key] = 1)),
+      () => (s.flags['boss:serpent'] = 1),
+      () => (s.flags.c_depot_gate = 1),
+      () => s.visited.push('c_metro'),
+      () => (s.flags['qi:let_bobo'] = 1),
+      () => (s.flags['talk:q_let_bobo'] = 1),
     ];
     for (const [step, room] of targets.entries()) {
       const checkpoint = structuredClone(s);
@@ -59,7 +69,7 @@ test('Late expedition checkpoints still work without earlier optional visits', (
   s.flags.c_dispatch_done = 1;
   expect(cityRoute(s)).toMatchObject({ room: 'c_last_call', step: 8 });
   s.flags.c_caller_met = 1;
-  expect(cityRoute(s).room).toBeNull();
+  expect(cityRoute(s)).toMatchObject({ room: 'c_boss', step: 10 });
 });
 
 test('Draft edits invalidate room and cache counts without credit for deleted keys', async () => {
@@ -82,4 +92,21 @@ test('Draft edits invalidate room and cache counts without credit for deleted ke
     vi.unstubAllEnvs();
     vi.resetModules();
   }
+});
+
+test('early metro access and an early letter cannot replace the unanswered call', () => {
+  const s = newSave();
+  s.abilities.push('dash');
+  s.visited.push('c_metro','c_depot');
+  s.flags['qi:let_bobo'] = 1;
+  expect(cityRoute(s).room).toBe('c_teahouse');
+  s.visited.push('c_teahouse');
+  s.flags['talk:q_let_bobo'] = 1;
+  expect(cityRoute(s).room).toBe('c_dispatch_room');
+  s.flags.c_caller_met=1;
+  expect(cityRoute(s).room).toBe('c_boss');
+  s.flags['boss:serpent']=1;
+  expect(cityRoute(s).step).toBe(11);
+  s.flags.c_depot_gate=1;
+  expect(cityRoute(s).room).toBeNull();
 });

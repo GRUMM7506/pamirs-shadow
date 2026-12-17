@@ -1,0 +1,326 @@
+import type { SaveData } from '../game/save';
+import { lineFour } from './line-four';
+import type { Talk } from '../game/lore';
+
+type Row = [who: string, ru: string, tg: string, en: string];
+export type ExpeditionConversation = { lines: Talk; key: string | null };
+const blocks: Record<string, Row[]> = {
+  'somon.tea': [
+    ['hero', 'У вас там кто-то сидит?', 'Он ҷо касе нишастааст?', 'Is someone sitting there?'],
+    ['bobo', 'Где?', 'Куҷо?', 'Where?'],
+    [
+      'hero',
+      'Я просто хотел сумку поставить.',
+      'Ман фақат сумкаро монданӣ будам.',
+      'I just wanted to put my bag down.',
+    ],
+    [
+      'bobo',
+      'У меня за спиной поставь. Там свет загородишь.',
+      'Паси ман мон. Он ҷо рӯшноиро мепӯшонӣ.',
+      'Put it behind me. You will block the light there.',
+    ],
+  ],
+  r_after: [
+    [
+      'rafik',
+      'Змей рассыпался, а я всё пригибаюсь под проводами. В Депо осталось письмо для Бобо. Вот тебе адрес, до которого можно дойти.',
+      'Аждаҳо пош хӯрд, вале ман ҳанӯз зери симҳо хам мешавам. Дар депо мактуби Бобо мондааст. Ана суроғае, ки ба он пиёда расидан мумкин.',
+      'The serpent is gone, and I still duck under wires. There is a letter for Bobo in the depot. There is an address we can actually reach.',
+    ],
+    ['hero', 'Схожу посмотрю.', 'Рафта мебинам.', 'I will have a look.'],
+  ],
+  delivered: [
+    [
+      'rafik',
+      'Бобо письмо получил? Отлично. Один конверт уже не потерян. Остальные семь пока числятся за мной.',
+      'Бобо мактубро гирифт? Олиҷаноб. Як лифофа дигар гумшуда нест. Ҳафттои дигар ҳоло ба гардани ман.',
+      'Bobo got the letter? Good. One envelope is no longer lost. The other seven are still my responsibility.',
+    ],
+    [
+      'hero',
+      'В этот раз адресат был рядом.',
+      'Ин дафъа соҳибаш наздик буд.',
+      'This time the recipient was nearby.',
+    ],
+  ],
+  b_delivered: [
+    [
+      'bobo',
+      'Письмо положил под блюдце. Так не забуду. Только бы теперь блюдце не переставить.',
+      'Мактубро зери табақча мондам. Ҳамин тавр фаромӯш намекунам. Фақат акнун табақчаро ҷой иваз накунам.',
+      'I put the letter under the saucer so I will remember. Now I must remember not to move the saucer.',
+    ],
+    [
+      'hero',
+      'Я распишусь только за доставку.',
+      'Ман фақат барои расондан имзо мекунам.',
+      'I am only signing for delivery.',
+    ],
+  ],
+  r1: [
+    [
+      'rafik',
+      'Коллега! Рафик. Четвёртая линия и тебе звонила? Я сперва решил: новый заказ. Только адреса никто не назвал.',
+      'Ҳамкор! Рафик. Хати чорум ба ту ҳам занг зад? Аввал фикр кардам: фармоиши нав. Аммо касе суроғаро нагуфт.',
+      'A colleague! Rafik. Did line four ring for you too? I thought it was a new delivery. Nobody gave an address.',
+    ],
+    [
+      'hero',
+      'Осталась одна лампа. Хочу узнать, кто на другом конце.',
+      'Як чароғ монд. Мехоҳам фаҳмам, дар он тараф кист.',
+      'One lamp stayed on. I want to know who is at the other end.',
+    ],
+    [
+      'rafik',
+      'Над Базаром знак ветра. Проверь его, а потом зайди в чайхану. Седа дежурит за ней. Я бы проводил, но у меня восемь причин стоять здесь. Все в конвертах.',
+      'Болои Бозор нишони бод аст. Онро бин, баъд ба чойхона даро. Седа паси он навбатдор аст. Ҳамроҳ мерафтам, вале ҳашт сабаб дорам, ки ин ҷо истам. Ҳама дар лифофа.',
+      'There is a wind sign above the bazaar. Check it, then stop at the teahouse. Seda is on duty behind it. I would come, but I have eight reasons to stay here. All in envelopes.',
+    ],
+  ],
+  b1: [
+    [
+      'bobo',
+      'Садись, сынок. По мокрым ступеням слышу: опять кто-то бежит на звонок.',
+      'Шин, писарам. Аз зинаҳои тар мешунавам: боз касе сӯи занг медавад.',
+      'Sit down, son. Those wet steps tell me someone is running to answer the bell again.',
+    ],
+    [
+      'hero',
+      'Четвёртая линия. Вы знаете, кто звонит?',
+      'Хати чорум. Медонед, кӣ занг мезанад?',
+      'Line four. Do you know who is calling?',
+    ],
+    [
+      'bobo',
+      'Сначала выпей. Ты весь мокрый. Крышку придержи, а то опять будет свистеть громче телефона.',
+      'Аввал бинӯш. Сар то поят тар аст. Сарпӯшро нигоҳ дор, вагарна боз аз телефон баландтар ҳуштак мезанад.',
+      'Have some tea first. You are soaked. Hold the lid, or it will whistle louder than the telephone again.',
+    ],
+    [
+      'bobo',
+      'Седа за чайханой. Сначала услышь ответ. Горячее здесь дождётся тебя.',
+      'Седа паси чойхона аст. Аввал ҷавобро бишнав. Чойи гарм туро ин ҷо интизор мешавад.',
+      'Seda is behind the teahouse. Hear the answer first. There will be hot tea when you return.',
+    ],
+  ],
+  called: [
+    [
+      'hero',
+      'На линии ответили. Но по проводу до человека не дойти.',
+      'Дар хат ҷавоб доданд. Аммо аз рӯи сим ба назди одам рафта намешавад.',
+      'Someone answered the line. A wire will not take me to them.',
+    ],
+    [
+      'rafik',
+      'Тогда нужен настоящий порог. Проверь окно за Коммутатором. И если услышишь стук, не записывай его в помехи.',
+      'Пас остонаи ҳақиқӣ лозим. Тирезаи паси коммутаторро бин. Агар тақ-тақ шунавӣ, онро халал нанавис.',
+      'Then you need a real doorstep. Check the window beyond the switchboard. If you hear knocking, do not file it as interference.',
+    ],
+  ],
+  restored: [
+    [
+      'rafik',
+      'Линия держится! Раньше я радовался, когда заказ исчезал с экрана. Теперь хочу знать, дошёл ли ответ.',
+      'Хат кор мекунад! Пеш хурсанд мешудам, ки фармоиш аз экран гум шуд. Акнун донистан мехоҳам, ки ҷавоб расид ё не.',
+      'The line holds! I used to be happy when an order vanished from the screen. Now I want to know whether the answer arrived.',
+    ],
+    [
+      'rafik',
+      'За окном ещё закрытая ставня. Линия починена, но человека пока никто не выслушал.',
+      'Паси тиреза ҳанӯз дарича баста аст. Хат дуруст шуд, вале одамро ҳанӯз касе гӯш накардааст.',
+      'There is still a closed shutter beyond the window. The line is repaired; the person has yet to be heard.',
+    ],
+  ],
+  met: [
+    [
+      'rafik',
+      'За ставней был человек? А мы всё: сбой, повторный вызов… Хорошо, что ты дошёл.',
+      'Паси дарича одам буд? Мо бошем: хато, занги такрорӣ… Хуб шуд, ки рафтӣ.',
+      'There was a person behind the shutter? We kept saying fault, repeat call… I am glad you went.',
+    ],
+    [
+      'hero',
+      'Теперь можно идти через Подземный переход к Площади.',
+      'Акнун аз гузаргоҳи зеризаминӣ ба Майдон рафтан мумкин.',
+      'Now I can take the underpass to the square.',
+    ],
+  ],
+  tea_return: [
+    [
+      'hero',
+      'Я выслушал человека за ставней.',
+      'Одами паси даричаро гӯш кардам.',
+      'I heard the person behind the shutter.',
+    ],
+    [
+      'bobo',
+      'Вот и хорошо. Чашку можно подогреть. А человека нельзя всю жизнь просить подождать ещё минуту.',
+      'Хуб кардӣ. Пиёларо гарм кардан мумкин. Аммо аз одам тамоми умр боз як дақиқа интизор шуданро пурсидан намешавад.',
+      'Good. A cup can be warmed again. You cannot ask someone to wait another minute all their life.',
+    ],
+    [
+      'bobo',
+      'Переход ведёт к Площади. Там вывески сплелись в змея. После вернись: хочу услышать, что под ними осталось.',
+      'Гузаргоҳ ба Майдон мебарад. Он ҷо лавҳаҳо ба аждаҳо печидаанд. Баъд баргард: мехоҳам шунавам, зери онҳо чӣ мондааст.',
+      'The underpass leads to the square. The signs have tangled into a serpent there. Come back afterwards: I want to hear what remains beneath them.',
+    ],
+  ],
+  b2: [
+    [
+      'hero',
+      'На стекле проступило имя. Манижа.',
+      'Дар шиша ном намоён шуд. Манижа.',
+      'A name appeared on the glass. Manizha.',
+    ],
+    [
+      'bobo',
+      'Не дай ему опять исчезнуть за вывеской. Имя надо вернуть людям, а не только прочесть самому.',
+      'Нагузор боз паси лавҳа гум шавад. Номро ба одамон бояд баргардонд, на фақат худат хонд.',
+      'Do not let it disappear behind a sign again. A name must be returned to people, not merely read.',
+    ],
+    [
+      'bobo',
+      'В Депо осталось письмо. Рафик просил передать, если кто пойдёт мимо. Я пока чай подогрею.',
+      'Дар депо мактуб мондааст. Рафик гуфт, агар касе аз он ҷо гузарад, расонад. Ман то он вақт чойро гарм мекунам.',
+      'There is a letter left in the depot. Rafik asked anyone passing to bring it. I will warm the tea meanwhile.',
+    ],
+  ],
+  q_letters: [
+    [
+      'rafik',
+      'Есть ещё работа. Восемь писем разлетелись из моей сумки. На каждом имя. Не хочу снова назвать это потерей сигнала.',
+      'Боз кор ҳаст. Ҳашт мактуб аз сумкаам пароканда шуд. Дар ҳар кадом ном ҳаст. Намехоҳам боз инро гумшавии сигнал номам.',
+      'There is more work. Eight letters scattered from my bag. Each has a name. I do not want to call that a lost signal again.',
+    ],
+    [
+      'rafik',
+      'Один конверт кондуктор видел в Депо. Для Бобо Сафара. Если пойдёшь туда, загляни в почтовые ящики над путями.',
+      'Кондуктор дар депо як лифофа дидааст. Барои Бобои Сафар. Агар он ҷо равӣ, қуттиҳои почтаро болои роҳ бин.',
+      'The conductor saw one envelope in the depot. For Bobo Safar. If you go there, check the mailboxes above the tracks.',
+    ],
+  ],
+  q_let_bobo: [
+    [
+      'hero',
+      'Письмо из Депо. Вам, по имени.',
+      'Мактуб аз депо. Ба шумо, бо номатон.',
+      'A letter from the depot. Addressed to you by name.',
+    ],
+    [
+      'bobo',
+      '«Счёт за воду на самовар. За сорок лет. Просим погасить до четверга». Даже они дождались ответа.',
+      '«Ҳисоби оби самовар. Барои чил сол. Лутфан то панҷшанбе пардохт кунед». Ҳатто онҳо ҷавобро интизор шуданд.',
+      '“Water bill for the samovar. Forty years. Please settle by Thursday.” Even they waited for an answer.',
+    ],
+    [
+      'bobo',
+      'Не передавай, что меня нет. Я сам схожу. Чай был общий, а подпись нужна моя.',
+      'Нагӯ, ки ман нестам. Худам меравам. Чой умумӣ буд, аммо имзои ман лозим.',
+      'Do not tell them I am out. I will go myself. Everyone shared the tea, but the signature must be mine.',
+    ],
+  ],
+};
+
+function lines(key: string, lang: string): Talk {
+  const column = lang === 'tg' ? 2 : lang === 'en' ? 3 : 1;
+  return blocks[key]!.map((row) => [row[0], row[column]]);
+}
+
+/** Pure selection: reading a marker must never consume a conversation or reward. */
+export function expeditionConversation(s: SaveData, id: string, lang = 'ru'): ExpeditionConversation | null {
+  if (id !== 'rafik' && id !== 'bobo') return null;
+  // Later mountain conversations retain their authored quest and song progression.
+  if (s.flags['boss:dev']) return null;
+  const f = s.flags;
+  if (
+    id === 'bobo' &&
+    f['talk:b1'] &&
+    !f['talk:somon.tea'] &&
+    !f['boss:serpent'] &&
+    !f.c_caller_met &&
+    !f['talk:q_let_bobo']
+  ) {
+    return { lines: lines('somon.tea', lang), key: 'talk:somon.tea' };
+  }
+  const block =
+    id === 'bobo'
+      ? f['talk:q_let_bobo']
+        ? 'b_delivered'
+        : f['boss:serpent']
+          ? 'b2'
+          : f.c_caller_met
+            ? 'tea_return'
+            : 'b1'
+      : f['talk:q_let_bobo']
+        ? 'delivered'
+        : f['boss:serpent']
+          ? 'r_after'
+          : f.c_caller_met
+            ? 'met'
+            : f.c_dispatch_done
+              ? 'restored'
+              : f.c_dispatch_called
+                ? 'called'
+                : 'r1';
+  // The original introduction key unlocks the existing letters quest.
+  const key =
+    block === 'r1' || block === 'b1' || block === 'b2' ? 'talk:' + block : 'talk:expedition:' + block;
+  return { lines: lines(block, lang), key: f[key] ? null : key };
+}
+
+/** Quest IDs and gifts remain owned by the existing quest implementation. */
+export function expeditionQuestLines(key: string, lang = 'ru'): Talk | null {
+  return key === 'q_letters' || key === 'q_let_bobo' ? lines(key, lang) : null;
+}
+
+// A journal entry must come from a conversation the player actually opened.
+// Reading another language resolves the same exchange without advancing it.
+const heard: Record<string, [string, string][]> = {
+  rafik: [
+    ['talk:expedition:delivered', 'delivered'],
+    ['talk:expedition:r_after', 'r_after'],
+    ['talk:expedition:met', 'met'],
+    ['talk:expedition:restored', 'restored'],
+    ['talk:expedition:called', 'called'],
+    ['talk:q_letters', 'q_letters'],
+    ['talk:r1', 'r1'],
+  ],
+  bobo: [
+    ['talk:expedition:b_delivered', 'b_delivered'],
+    ['talk:q_let_bobo', 'q_let_bobo'],
+    ['talk:b2', 'b2'],
+    ['talk:expedition:tea_return', 'tea_return'],
+    ['talk:somon.tea', 'somon.tea'],
+    ['talk:b1', 'b1'],
+  ],
+};
+export function cityQuote(s: SaveData, id: string, lang: string): string {
+  const f = s.flags;
+  if (id === 'seda') {
+    const stage =
+      (['square', 'safe', 'held'] as const).find((k) => f['talk:line4:' + k]) ??
+      (f.c_dispatch_done
+        ? 'window'
+        : f['talk:line4:pickedUp']
+          ? 'pickedUp'
+          : f['talk:line4:desk']
+            ? 'desk'
+            : null);
+    return stage
+      ? (lineFour(stage, lang)
+          .filter((row) => row.who === id)
+          .at(-1)?.text ?? '')
+      : '';
+  }
+  if (id === 'signmaker') {
+    if (!f.c_caller_shutter && !f.c_caller_met) return '';
+    return lineFour(f.c_caller_met ? 'booth' : 'tap', lang).find((row) => row.who === id)?.text ?? '';
+  }
+  const block = heard[id]?.find(([flag]) => f[flag])?.[1];
+  return block
+    ? (lines(block, lang)
+        .filter(([who]) => who === id)
+        .at(-1)?.[1] ?? '')
+    : '';
+}

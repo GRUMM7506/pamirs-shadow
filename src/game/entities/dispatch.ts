@@ -1,3 +1,5 @@
+import { expedition } from '../../world/expedition-mode';
+import { deskScene, lineFour } from '../../story/line-four';
 import { drawStoryProp } from '../../gfx/story-props';
 import { frameIndex, NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { sound } from '../../audio/sound';
@@ -166,6 +168,14 @@ export class DispatchBoard extends Entity {
     }
     if (!p.input.pressed('up')) return;
     p.input.consume();
+    const lang = p.game.settings.lang;
+    if (expedition && (this.part === 'start' || (this.part === 'end' && f[DONE]))) {
+      const scene = deskScene(f);
+      p.modal = new DialogModal(lineFour(scene, lang), () => {
+        f['talk:line4:' + scene] = 1;
+      });
+      return;
+    }
     if (this.part === 'start') {
       p.modal = new DialogModal([
         { who: 'seda', text: f[DONE] ? 'Выход на площадь снова принимает вызовы. Там тебя услышат.' : 'Звонок с площади пропал. Из подземной будки стучат в трубу, а табло пишет, что там никого.' },
@@ -193,7 +203,9 @@ export class DispatchBoard extends Entity {
           return;
         }
       }
-      if (!f[CALLED]) latch(p, CALLED, 'В трубке: «Я здесь. Не отмечай, что меня не нашли». Голос ушёл в соседнее окно.');
+      if (!f[CALLED]) latch(p, CALLED, expedition
+        ? (lang === 'en' ? 'Line four. Two knocks. Seda is at the window below.' : lang === 'tg' ? 'Хати чорум. Ду зарба. Седа дар тирезаи поён аст.' : 'Четвёртая линия. Два удара. В нижнем окне отозвалась Седа.')
+        : 'В трубке: «Я здесь. Не отмечай, что меня не нашли». Голос ушёл в соседнее окно.');
       else p.toastMsg('Линия занята вызовом. Дежурная в соседнем окне.', '#ace4d3');
       return;
     }
@@ -207,7 +219,7 @@ export class DispatchBoard extends Entity {
       p.toastMsg('Седа: «Сначала прими вызов в коммутаторе».', '#e8c39d');
       return;
     }
-    p.modal = new DialogModal([
+    p.modal = new DialogModal(expedition ? lineFour('window', lang) : [
       { who: 'seda', text: 'Теперь и я его слышу. В ведомости строка пустая. Кому записывать вызов?' },
       { who: 'hero', text: 'Запиши, что я иду. Я сам сидел у закрытого подъезда: знал, что меня ждут, а в приложении уже стояло «не найден».' },
       { who: 'seda', text: 'Тогда не ставлю точку. Зажигаю вход на площадь, и в будке поймут, что ты идёшь.' },

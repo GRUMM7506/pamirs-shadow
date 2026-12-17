@@ -14,6 +14,9 @@ import { SURVEY as Q, SURVEY_REWARD } from '../world/tugai-survey';
 import { SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
+import { expedition } from '../world/expedition-mode';
+import { cityRoute } from './city-route';
+import { getLang } from '../ui/i18n';
 
 const flag = (s: SaveData, k: string): number => s.flags[k] ?? 0;
 const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
@@ -354,6 +357,29 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
+/** Only the playable expedition arc belongs in this journal. Classic rewards stay in QUESTS. */
+export const EXPEDITION_QUESTS: QuestDef[] = [{
+  id: 'expedition_price_of_light',
+  get name() { return getLang() === 'tg' ? 'Баҳои нур' : getLang() === 'en' ? 'The Price of Light' : 'Цена света'; },
+  giver: 'seda',
+  known: () => true,
+  done: (s) => cityRoute(s).room === null,
+  progress: (s) => { const route = cityRoute(s); return [route.step, route.total]; },
+  hint: (s) => cityRoute(s).text,
+  get after() {
+    return getLang() === 'tg' ? 'Алоқа барқарор шуд. Аждаҳо мағлуб шуд. Нома ба Сафар расид.'
+      : getLang() === 'en' ? 'The call got through. Azhdaho fell, and Safar signed for his letter.'
+      : 'Мастер выбрался. На стекле проступило имя Манижи. Сафар получил письмо из Депо.';
+  },
+  get reward() {
+    return getLang() === 'tg' ? '25 танга' : getLang() === 'en' ? '25 coins' : '25 монет за письмо';
+  },
+}];
+
+export function questsForJournal(): QuestDef[] {
+  return expedition ? EXPEDITION_QUESTS : QUESTS;
+}
+
 export type QuestState = 'unknown' | 'active' | 'done';
 export function questState(s: SaveData, q: QuestDef): QuestState {
   if (q.done(s)) return 'done';
@@ -361,7 +387,8 @@ export function questState(s: SaveData, q: QuestDef): QuestState {
 }
 /** Выполнено и всего. */
 export function questsDone(s: SaveData): [number, number] {
-  return [QUESTS.filter((q) => q.done(s)).length, QUESTS.length];
+  const quests = questsForJournal();
+  return [quests.filter((q) => q.done(s)).length, quests.length];
 }
 registerCounter('letters', 'доставлено писем', lettersDelivered);
 registerCounter('hunt', 'счёт охоты в балке', huntCount);
