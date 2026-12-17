@@ -21,7 +21,8 @@ export const metro = build(
       [42, 46, 3],
     ],
     // Concealed service alcove has a floor, not a blind shaft.
-    pockets: [[53, 7, 58, 10]],
+    blocks: [[53, 1, 58, 10]],
+    pockets: [[53, 6, 58, 7]],
     openings: [
       [0, 6, 0, 10],
       [43, 0, 46, 0],
@@ -31,7 +32,7 @@ export const metro = build(
   [
     sign(3, 5, 7, 'ДЕПО ←', '#55efdb'),
     sign(33, 4, 7, 'МЕТРО', '#55efdb'),
-    sign(48, 5, 8, 'ПУТЬ 02', '#ffbf69', 270),
+    sign(47, 4, 6, 'ПУТЬ 02', '#ffbf69', 270),
     {
       type: 'gate',
       x: 43,
@@ -55,14 +56,8 @@ export const metro = build(
       text: 'На обратном пути тот же обрыв. Разбегись к кромке, прыгни и сделай рывок вправо.',
     },
     { type: 'coins', key: 'coins:c_metro:33,8', x: 33, y: 10, amount: 5 },
-    {
-      type: 'sign',
-      x: 50,
-      y: 10,
-      text: 'За стенкой звенит стекло. На штукатурке видна щель, похожая на горлышко.',
-    },
-    { type: 'secret', key: 'secret:c_metro:56,7', x: 53, y: 7, w: 6, h: 4 },
-    { type: 'vessel', key: 'vessel:c_metro:57,9', x: 57, y: 10 },
+    { type: 'secret', key: 'secret:c_metro:56,7', x: 53, y: 6, w: 6, h: 2 },
+    { type: 'vessel', key: 'vessel:c_metro:57,9', x: 57, y: 7 },
   ],
   { indoor: true, sceneryDensity: 0.55, note: 'Обрыв старой платформы. Синий выход наверх, депо налево.' },
 );
@@ -75,34 +70,32 @@ export const depot = build(
   ['1'],
   {
     piers: [[0, 29, 11]],
-    steps: [
-      [18, 22, 8],
-      [24, 28, 6],
-    ],
+    steps: [[18, 22, 8]],
+    blocks: [[1, 1, 7, 10], [24, 1, 28, 6]],
     pockets: [
-      [25, 4, 28, 5],
-      [8, 9, 10, 10],
+      [24, 4, 28, 5],
+      [3, 6, 7, 7],
     ],
     openings: [[29, 6, 29, 10]],
   },
   [
-    sign(4, 4, 9, 'ДЕПО · 01', '#e2aa67'),
-    sign(21, 3, 6, 'ПОЧТА', '#55efdb', 300),
+    sign(9, 4, 8, 'ДЕПО · 01', '#e2aa67'),
+    sign(18, 3, 5, 'ПОЧТА', '#55efdb', 300),
     {
       type: 'sign',
-      x: 5,
+      x: 10,
       y: 10,
-      text: 'Коллектор и шахтный люк закрыты на ремонт. Обратно в метро — направо.',
+      text: 'Последний поезд ушёл без почты. Ключи сданы дежурному.',
     },
     {
       type: 'sign',
       x: 17,
       y: 10,
-      text: 'На почтовой полке за краской осталась бумага. С ящика прыгни к верхнему настилу.',
+      text: 'Невостребованные письма. Верхний ряд, от «Р» до «Т».',
     },
-    { type: 'secret', key: 'secret:c_depot:25,4', x: 25, y: 4, w: 4, h: 2 },
+    { type: 'secret', key: 'secret:c_depot:25,4', x: 24, y: 4, w: 5, h: 2 },
     { type: 'qitem', key: 'qitem:c_depot:let_bobo', x: 27, y: 5, id: 'let_bobo' },
-    ...cache('c_depot:service_locker', 8, 10, 3, 15),
+    ...cache('c_depot:service_locker', 3, 7, 5, 15),
     { type: 'coins', key: 'coins:c_depot:18,6', x: 20, y: 7, amount: 5 },
   ],
   { indoor: true, sceneryDensity: 0.5, note: 'Письмо Бобо на почтовой полке. Возвращение через метро.' },

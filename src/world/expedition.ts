@@ -42,19 +42,14 @@ export const EXPEDITION: RoomDef[] = [
         [30, 1, 34, 9],
         [30, 10, 31, 12],
         [30, 12, 35, 13],
+        [30, 20, 33, 23],
         [57, 1, 59, 10],
       ],
       pockets: [
         [11, 20, 15, 21],
-        [32, 10, 34, 11],
+        [30, 21, 33, 22],
       ],
-      // Turn back above the ridge. Each awning is reachable before learning dash.
-      steps: [
-        [54, 56, 19],
-        [50, 53, 16],
-        [44, 47, 13],
-        [39, 41, 11],
-      ],
+      // A low masonry seam rewards a jump back from the starting ridge.
       openings: [[73, 29, 76, 33]],
     },
     [
@@ -66,7 +61,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'hint', x: 44, y: 24, w: 4, h: 2, text: 'Удерживай {jump}, чтобы прыгнуть выше' },
       sign(48, 18, 4, 'БОМ', cold),
       sign(40, 14, 3, 'МОҲ', hot, 210),
-      ...cache('c_roof:moon', 32, 11, 3, 15),
+      ...cache('c_roof:moon', 30, 22, 4, 15),
       { type: 'coins', key: 'coins:c_roof:letter', purse: true, x: 12, y: 21, amount: 25 },
       { type: 'cloth', x: 16, y: 19, w: 9, kind: 'letter' },
       { type: 'cloth', x: 72, y: 22, w: 8, kind: 'market' },
@@ -93,7 +88,6 @@ export const EXPEDITION: RoomDef[] = [
         [49, 51, 14],
       ],
       steps: [
-        [9, 11, 7],
         [12, 17, 3],
         [17, 20, 6],
         [20, 24, 9],
@@ -103,18 +97,19 @@ export const EXPEDITION: RoomDef[] = [
         [9, 1, 10, 4],
         [30, 1, 34, 4],
         [47, 1, 51, 3],
-        [1, 9, 7, 11],
+        [1, 9, 8, 11],
         [55, 1, 59, 5],
       ],
-      pockets: [[5, 5, 8, 6]],
+      // Hop back beneath the stall counter; the roof route stays above it.
+      pockets: [[5, 9, 8, 10]],
       openings: [
         [13, 0, 16, 0],
         [59, 6, 59, 10],
       ],
     },
     [
-      ...cache('c_market:spice', 5, 6, 4, 10),
-      { type: 'hint', x: 9, y: 6, w: 3, h: 2, text: 'Между тюками тянет корицей…' },
+      ...cache('c_market:spice', 5, 10, 4, 10),
+      { type: 'hint', x: 9, y: 9, w: 3, h: 2, text: 'Между тюками тянет корицей…' },
       sign(24, 6, 4, 'МЕВА', hot, 190),
       { type: 'lever', x: 28, y: 11, flag: 'market_awning' },
       { type: 'hint', x: 25, y: 9, w: 5, h: 3, text: '{attack} по рычагу', unlessFlag: 'market_awning' },
@@ -304,7 +299,7 @@ export const EXPEDITION: RoomDef[] = [
         [21, 1, 29, 5],
       ],
       pockets: [[11, 7, 14, 8]],
-      steps: [[7, 10, 9]],
+      // Jump into the recessed cable splice from the delivery lane.
       openings: [
         [0, 6, 0, 10],
         [29, 6, 29, 10],
@@ -359,7 +354,8 @@ export const EXPEDITION: RoomDef[] = [
         [48, 1, 59, 7],
         [57, 8, 59, 9],
       ],
-      pockets: [[53, 8, 56, 9]],
+      // Drop below the receiver awning, then turn into its masonry foundation.
+      pockets: [[53, 11, 56, 12]],
       openings: [
         [0, 6, 0, 10],
         [13, 0, 16, 0],
@@ -370,7 +366,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'gate', x: 13, y: 1, w: 4, h: 1, flag: 'c_dispatch_signal' },
       { type: 'hint', x: 32, y: 9, w: 6, h: 3, text: '{up} у приёмника', unlessFlag: 'c_dispatch_signal' },
       { ...sign(45, 10, 3, 'ШАБ', hot, 174), steadyFlag: 'c_dispatch_done' },
-      ...cache('c_dispatch_yard:night', 53, 9, 4, 30),
+      ...cache('c_dispatch_yard:night', 53, 12, 4, 30),
       { type: 'cloth', x: 36, y: 4, w: 7, kind: 'night' },
     ],
     { platformRating: 7, puzzleRating: 2 },
@@ -528,8 +524,7 @@ export const EXPEDITION: RoomDef[] = [
         [26, 10, 31, 19],
         [41, 22, 47, 22],
         [48, 22, 59, 27],
-        [54, 1, 59, 19],
-        [58, 20, 59, 21],
+        [54, 1, 59, 21],
       ],
       steps: [
         [12, 17, 30],
@@ -539,7 +534,7 @@ export const EXPEDITION: RoomDef[] = [
         [44, 47, 16],
         [40, 42, 13],
       ],
-      pockets: [[54, 20, 57, 21]],
+      pockets: [[54, 18, 57, 19]],
       openings: [
         [0, 23, 0, 27],
         [13, 31, 16, 33],
@@ -551,7 +546,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'lastCall', x: 43, y: 27 },
       { type: 'cloth', kind: 'maker', x: 38, y: 15, w: 6 },
       { type: 'cloth', kind: 'dash', x: 31, y: 22, w: 7 },
-      ...cache('c_last_call:glass', 54, 21, 4, 15),
+      ...cache('c_last_call:glass', 54, 19, 4, 15),
       { ...sign(34, 11, 3, 'НУР', hot, 176), steadyFlag: 'c_dispatch_done' },
       { type: 'coins', purse: true, x: 28, y: 9, key: 'coins:c_last_call:star', amount: 20 },
     ],
@@ -566,9 +561,9 @@ export const EXPEDITION: RoomDef[] = [
     {
       piers: [[0, 12, 13], [17, 21, 13], [43, 59, 12]],
       pits: [[22, 42, 15]],
-      blocks: [[0, 1, 6, 7], [22, 1, 26, 4], [36, 1, 39, 3], [52, 1, 59, 5]],
+      blocks: [[0, 1, 6, 7], [22, 1, 26, 4], [36, 1, 39, 3], [53, 1, 59, 11]],
       steps: [[13, 16, 3], [10, 14, 6], [13, 17, 9], [13, 16, 12]],
-      pockets: [[54, 9, 58, 11]],
+      pockets: [[53, 7, 57, 8]],
       openings: [[13, 0, 16, 0], [13, 13, 16, 16]],
     },
     [
@@ -578,7 +573,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'cloth', kind: 'dash', x: 22, y: 6, w: 8 },
       { type: 'cloth', kind: 'wire', x: 35, y: 5, w: 7 },
       sign(31, 11, 3, 'НОЧЬ', hot, 159),
-      ...cache('c_underpass:fare', 54, 11, 5, 25),
+      ...cache('c_underpass:fare', 53, 8, 5, 25),
       sign(45, 7, 6, 'КАССА', cold, 198),
     ],
     { indoor: true, dark: 0.38, platformRating: 9 },

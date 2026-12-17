@@ -5,14 +5,14 @@ import type { Loop } from '../src/engine/loop';
 
 type W = Window & { __game: Game; __loop: Loop };
 const pockets = [
-  { room: 'c_underpass', name: 'fare', x: 52, floor: 12, key: 'ArrowRight', frames: 34, amount: 25 },
-  { room: 'c_depot', name: 'service_locker', x: 13, floor: 11, key: 'ArrowLeft', frames: 28, amount: 15 },
+  { room: 'c_underpass', name: 'fare', x: 51, floor: 12, key: 'ArrowRight', frames: 55, jump: true, amount: 25 },
+  { room: 'c_depot', name: 'service_locker', x: 10, floor: 11, key: 'ArrowLeft', frames: 55, jump: true, amount: 15 },
   { room: 'c_roof', name: 'letter', x: 17, floor: 22, key: 'ArrowLeft', frames: 32, amount: 25 },
-  { room: 'c_dispatch_practice', name: 'splice', x: 9, floor: 9, key: 'ArrowRight', frames: 33, amount: 12 },
-  { room: 'c_market', name: 'spice', x: 9.5, floor: 7, key: 'ArrowLeft', frames: 20, amount: 10 },
-  { room: 'c_dispatch_yard', name: 'night', x: 51, floor: 10, key: 'ArrowRight', frames: 30, amount: 30 },
-  { room: 'c_last_call', name: 'glass', x: 52, floor: 22, key: 'ArrowRight', frames: 30, amount: 15 },
-  { room: 'c_roof', name: 'moon', x: 35.5, floor: 12, key: 'ArrowLeft', frames: 20, amount: 15 },
+  { room: 'c_dispatch_practice', name: 'splice', x: 9, floor: 12, key: 'ArrowRight', frames: 33, jump: true, amount: 12 },
+  { room: 'c_market', name: 'spice', x: 10, floor: 12, key: 'ArrowLeft', frames: 60, jump: true, amount: 10 },
+  { room: 'c_dispatch_yard', name: 'night', x: 52.5, floor: 10, key: 'ArrowRight', frames: 30, drop: true, amount: 30 },
+  { room: 'c_last_call', name: 'glass', x: 52, floor: 22, key: 'ArrowRight', frames: 57, jump: true, amount: 15 },
+  { room: 'c_roof', name: 'moon', x: 35.5, floor: 24, key: 'ArrowLeft', frames: 60, jump: true, amount: 15 },
 ];
 
 for (const pocket of pockets) {
@@ -39,6 +39,16 @@ for (const pocket of pockets) {
           collected: [...p.save.collected],
         };
       }, pocket);
+    if ('jump' in pocket || 'drop' in pocket) {
+      await stand();
+      await tick(3);
+      await page.keyboard.down(pocket.key);
+      await tick(pocket.frames);
+      await page.keyboard.up(pocket.key);
+      const walking = await page.evaluate(() => [...((window as unknown as W).__game.scene as Play).save.collected]);
+      expect(walking).not.toContain(`secret:${pocket.room}:${pocket.name}`);
+      expect(walking).not.toContain(`coins:${pocket.room}:${pocket.name}`);
+    }
     const before = await stand();
     expect(before.solid).toBe(false);
     expect(before.ground).toBe(true);
@@ -48,8 +58,17 @@ for (const pocket of pockets) {
     expect(before.collected).not.toContain(purse);
     const approach = async () => {
       await tick(3);
+      if ('drop' in pocket && pocket.drop) {
+        await page.keyboard.down('ArrowDown');
+        await page.keyboard.down('Space');
+        await tick(1);
+        await page.keyboard.up('Space');
+        await page.keyboard.up('ArrowDown');
+      }
       await page.keyboard.down(pocket.key);
+      if ('jump' in pocket && pocket.jump) await page.keyboard.down('Space');
       await tick(pocket.frames);
+      if ('jump' in pocket && pocket.jump) await page.keyboard.up('Space');
       await page.keyboard.up(pocket.key);
       await tick(8);
       return page.evaluate(() => {
