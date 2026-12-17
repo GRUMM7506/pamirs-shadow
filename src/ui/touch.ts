@@ -26,6 +26,32 @@ interface Btn {
   color: string;
 }
 
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+const touchScale = (size: number): number => Math.min(clamp(size, 0.7, 1.5), (VIEW_W - 16) / 302, (VIEW_H - 16) / 151);
+
+function stickHome(size: number, ox: number, oy: number): { x: number; y: number; r: number } {
+  const r = 30 * touchScale(size);
+  return {
+    x: clamp(76 - ox, r + 8, VIEW_W * 0.3),
+    y: clamp(VIEW_H - 62 + oy, r + 8, VIEW_H - r - 8),
+    r,
+  };
+}
+
+/** Give a visible circle priority over another button's invisible touch padding. */
+function hitButton(buttons: readonly Btn[], x: number, y: number, padding: number): Btn | undefined {
+  let nearest: Btn | undefined;
+  let best = Infinity;
+  for (const b of buttons) {
+    const d = Math.hypot(x - b.x, y - b.y) - b.r;
+    if (d <= padding && d < best) {
+      nearest = b;
+      best = d;
+    }
+  }
+  return nearest;
+}
+
 // ───────────── значки ─────────────
 
 const ICONS: Record<string, readonly string[]> = {
@@ -247,10 +273,10 @@ export function reserveTouch(): void {
   }
   if (any) reserve(x0, y0, VIEW_W - x0, VIEW_H - y0);
   // стик: там, где лежит в покое
-  const k = live.game.settings.touchSize;
-  const r = 28 * k + 4;
-  const sx = 60 - live.game.settings.touchOffsetX;
-  reserve(sx - r, VIEW_H - 50 - r, r * 2, r * 2);
+  if (live.menuMode() || live.advanceMode()) return;
+  const { touchSize, touchOffsetX, touchOffsetY } = live.game.settings;
+  const { x, y, r } = stickHome(touchSize, touchOffsetX, touchOffsetY);
+  reserve(x - r - 4, y - r - 4, r * 2 + 8, r * 2 + 8);
 }
 
 /** То, что видно сквозь кнопки: враги, страж, жители. Только чтение — на симуляцию не влияет. */
@@ -326,7 +352,7 @@ export class TouchControls {
 
   buttons(): Btn[] {
     const s = this.game.settings;
-    const k = s.touchSize;
+    const k = touchScale(s.touchSize);
     const ox = s.touchOffsetX;
     const oy = s.touchOffsetY;
     const menu = this.menuMode();
@@ -339,9 +365,9 @@ export class TouchControls {
     const key = `${VIEW_W}|${VIEW_H}|${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}`;
     if (key === this.cacheKey) return this.cache;
     this.cacheKey = key;
-    const R = 19 * k;
-    const bx = VIEW_W - 36 * k + ox;
-    const by = VIEW_H - 34 * k + oy;
+    // Keep the whole cluster inside the safe frame, including at maximum user offsets.
+    const bx = clamp(VIEW_W - 34 - 21 * k + ox, VIEW_W * 0.34 + 125 * k, VIEW_W - 27 * k - 9);
+    const by = clamp(VIEW_H - 34 - 22 * k + oy, 71 * k + 9, VIEW_H - 27 * k - 9);
     const b = (id: string, label: string, acts: Action[], x: number, y: number, r: number, color: string): Btn => ({
       id,
       label,
@@ -356,12 +382,12 @@ export class TouchControls {
     else if (adv) this.cache = [];
     else
       this.cache = [
-        b('jump', 'Прыжок', ['jump', 'confirm'], bx, by, R, '#3fe0d0'),
-        b('attack', 'Удар', ['attack'], bx - 50 * k, by + 4 * k, R, '#ff7a5a'),
-        ...(dash ? [b('dash', 'Рывок', ['dash'], bx - 40 * k, by - 42 * k, R * 0.85, '#c8a0ff')] : []),
-        ...(light ? [b('light', 'Свет', ['light'], bx + 2 * k, by - 46 * k, R * 0.85, '#ffd46b')] : []),
-        b('cast', 'Луч', ['cast'], bx - 82 * k, by - 22 * k, R * 0.7, '#9ae8ff'),
-        b('heal', 'Вдох', ['heal'], bx - 90 * k, by + 18 * k, R * 0.7, '#ffb0c8'),
+        b('jump', 'Прыжок', ['jump', 'confirm'], bx, by, 24 * k, '#3fe0d0'),
+        b('attack', 'Удар', ['attack'], bx - 54 * k, by + 4 * k, 22 * k, '#ff7a5a'),
+        ...(dash ? [b('dash', 'Рывок', ['dash'], bx - 35 * k, by - 48 * k, 22 * k, '#c8a0ff')] : []),
+        ...(light ? [b('light', 'Свет', ['light'], bx + 6 * k, by - 52 * k, 18 * k, '#ffd46b')] : []),
+        b('cast', 'Луч', ['cast'], bx - 82 * k, by - 34 * k, 16 * k, '#9ae8ff'),
+        b('heal', 'Вдох', ['heal'], bx - 99 * k, by + 8 * k, 16 * k, '#ffb0c8'),
         b('pause', 'II', ['pause', 'back'], VIEW_W - 14, 14, 10, '#a898c8'),
         b('map', '◆', ['map'], VIEW_W - 14, 40, 10, '#a898c8'),
       ];
@@ -438,7 +464,7 @@ export class TouchControls {
       e.preventDefault();
       this.active = true;
       this.game.input.setDevice('touch');
-      const hit = this.buttons().find((b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (b.r + 6) ** 2);
+      const hit = hitButton(this.buttons(), p.x, p.y, 6);
       if (hit) {
         this.held.set(e.pointerId, hit);
         this.pressAt.set(hit.id, performance.now());
@@ -466,14 +492,14 @@ export class TouchControls {
         const dx = p.x - this.stick.ox;
         const dy = p.y - this.stick.oy;
         const d = Math.hypot(dx, dy);
-        const max = 30 * this.game.settings.touchSize;
+        const max = 30 * touchScale(this.game.settings.touchSize);
         if (d > max) {
           this.stick.ox = p.x - (dx / d) * max;
           this.stick.oy = p.y - (dy / d) * max;
         }
       } else if (this.held.has(e.pointerId)) {
         // скольжение пальца между кнопками
-        const hit = this.buttons().find((b) => (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < (b.r + 4) ** 2);
+        const hit = hitButton(this.buttons(), p.x, p.y, 4);
         const cur = this.held.get(e.pointerId)!;
         if (hit && hit.id !== cur.id && cur.id !== 'tap') {
           this.held.set(e.pointerId, hit);
@@ -588,11 +614,13 @@ export class TouchControls {
       ctx.restore();
       return;
     }
-    const k = this.game.settings.touchSize;
+    const { touchSize, touchOffsetX, touchOffsetY } = this.game.settings;
+    const k = touchScale(touchSize);
     const s = this.stick;
-    const sx = s ? s.ox : 60 + this.game.settings.touchOffsetX * -1;
-    const sy = s ? s.oy : VIEW_H - 50;
-    const r = 28 * k;
+    const home = stickHome(touchSize, touchOffsetX, touchOffsetY);
+    const sx = s ? s.ox : home.x;
+    const sy = s ? s.oy : home.y;
+    const r = home.r;
     a = a0 * this.veilFor('stick', sx, sy, r + 2, !!s);
     const base = bakeStick(r, false);
     ctx.globalAlpha = Math.min(1, a * (s ? 1.4 : 0.7));
