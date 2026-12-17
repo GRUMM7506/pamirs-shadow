@@ -17,6 +17,8 @@ async function city(page: Page) {
       p.banner = null;
       g.render(1);
       return {
+        room: p.def.id,
+        hp: p.hp,
         x: p.player.cx,
         y: p.player.bottom,
         flags: p.save.flags,
@@ -158,5 +160,129 @@ test('Camera • a live resize never exposes a wall copy', async ({ page }, info
     });
     for (const margin of bounds) expect(margin).toBeGreaterThanOrEqual(-0.0001);
     await page.screenshot({ path: info.outputPath('bazaar-' + width + '-' + height + '.png') });
+  }
+});
+
+test('Lamplighters • real dash takeoffs in both directions and the inset ramp exit', async ({ page }) => {
+  const { stand, tick, press } = await city(page);
+  const flags = { 'boss:serpent': 1, c_rating_report: 1, c_rating_start: 1, c_rating_gate: 1 };
+  for (const [room, left, right, floor] of [
+    ['c_tower', 22, 33, 11], ['c_sewer', 33, 44, 11], ['c_night_yard', 8, 19, 11],
+    ['c_service_bridge', 24, 35, 11], ['c_rating_ramp', 25, 35, 28], ['c_address_storehouse', 8, 18, 30],
+  ] as const) {
+    for (const dir of [1, -1]) {
+      const key = dir > 0 ? 'ArrowRight' : 'ArrowLeft';
+      const landing = room === 'c_address_storehouse' ? 29 : floor;
+      const start = await stand(room, dir > 0 ? left - 0.5 : right + 1.5, dir > 0 ? floor : landing, flags);
+      await page.keyboard.down(key);
+      await tick(room === 'c_tower' && dir < 0 ? 15 : 12);
+      await page.keyboard.down('Space');
+      await tick(25);
+      await page.keyboard.up('Space');
+      await page.keyboard.down('KeyC');
+      await tick(11);
+      await page.keyboard.up('KeyC');
+      await tick(21);
+      await page.keyboard.up(key);
+      const end = await tick(16);
+      expect([end.room, end.hp, end.y], room + dir).toEqual([room, start.hp, (dir > 0 ? landing : floor) * 16]);
+      expect(dir * (end.x / 16 - (dir > 0 ? right : left + 1)), room + dir).toBeGreaterThan(-0.31);
+    }
+  }
+  await stand('c_rating_ramp', 15, 20, flags);
+  await press('Space', 32);
+  expect((await tick(45)).room).toBe('c_rating_scan');
+  await stand('c_rating_scan', 45, 14, flags);
+  await page.keyboard.down('ArrowDown');
+  await press('Space', 1);
+  await page.keyboard.up('ArrowDown');
+  expect((await tick(72)).room).toBe('c_rating_ramp');
+});
+
+test('The sixth letter • one call, six levers and Rafik receives the last envelope', async ({ page }) => {
+  const { stand, press, tick, finish } = await city(page);
+  for (const [room, x, floor, flag] of [
+    ['c_night_yard', 26, 11, 'c_rating_start'],
+    ['c_rating_scan', 31, 11, 'c_rating_report'],
+    ['c_rating_ramp', 40, 28, 'c_rating_gate'],
+    ['c_rating_ramp', 71, 28, 'c_rating_wheel'],
+    ['c_service_bridge', 81, 11, 'c_service_bridge_hatch'],
+    ['c_address_storehouse', 4, 30, 'c_address_return'],
+  ] as const) {
+    await stand(room, x - 0.5, floor, { 'boss:serpent': 1 });
+    await press('KeyX', 10);
+    const state = await tick(20);
+    expect(state.flags[flag], flag).toBe(1);
+    if (flag === 'c_rating_start') expect(state.lines.join(' ')).toContain('шесть писем');
+    if (flag === 'c_address_return') {
+      expect(state.lines.join(' ')).toContain('Шестое');
+      expect(state.flags.c_house_lit).toBe(1);
+    }
+    await finish();
+  }
+  await stand('c_night_yard', 25.5, 11);
+  expect((await press('KeyX', 20)).lines).toEqual([]);
+});
+
+test('Old tower • the same leap fails during the blackout and lands on the lit sign', async ({ page }) => {
+  const { stand, tick } = await city(page);
+  for (const wait of [0, 65]) {
+    const start = await stand('c_tower', 9.5, 11);
+    await tick(wait);
+    await page.keyboard.down('ArrowRight');
+    await tick(12);
+    await page.keyboard.down('Space');
+    await tick(25);
+    await page.keyboard.up('Space');
+    await page.keyboard.down('KeyC');
+    await tick(11);
+    await page.keyboard.up('KeyC');
+    await tick(21);
+    await page.keyboard.up('ArrowRight');
+    const state = await tick(16);
+    if (wait) expect(state.hp).toBeLessThan(start.hp);
+    else {
+      expect(state.hp).toBe(start.hp);
+      expect(state.y).toBe(11 * 16);
+      expect(state.x / 16).toBeGreaterThan(20);
+      expect(state.x / 16).toBeLessThan(23);
+    }
+  }
+});
+
+test('City • shortcuts and street doors admit the player in both directions', async ({ page }) => {
+  const { stand, press, tick } = await city(page);
+  const flags = { 'boss:serpent': 1, c_rating_report: 1, c_rating_start: 1, c_rating_gate: 1,
+    c_caller_met: 1, c_dispatch_done: 1, c_service_bridge_hatch: 1, c_rating_wheel: 1 };
+  for (const [west, width, east] of [
+    ['c_alley', 30, 'c_market'], ['c_sewer', 90, 'c_depot'], ['c_antenna', 30, 'c_shrine'],
+    ['c_shrine', 30, 'c_tower'], ['c_lamplighters_yard', 30, 'c_laundry_walkways'],
+    ['c_laundry_walkways', 30, 'c_night_yard'], ['c_night_yard', 30, 'c_service_bridge'],
+    ['c_address_storehouse', 30, 'c_rating_scan'],
+  ] as const) {
+    await stand(west, width - 1.5, 11, flags);
+    await press('ArrowRight', 24);
+    expect((await tick(45)).room, west).toBe(east);
+    await stand(east, 1.5, 11, flags);
+    await press('ArrowLeft', 24);
+    expect((await tick(45)).room, east).toBe(west);
+  }
+  for (const [top, x, y, bottom, destinationX] of [
+    ['c_metro', 15, 11, 'c_lantern_stair', 15],
+    ['c_lantern_stair', 15, 15, 'c_lamplighters_yard', 15],
+    ['c_lamplighters_yard', 15, 30, 'c_address_storehouse', 15],
+    ['c_night_yard', 15, 32, 'c_rating_scan', 45],
+    ['c_alley', 15, 13, 'c_sewer', 75],
+    ['c_service_bridge', 15, 32, 'c_rating_ramp', 45],
+    ['c_boss', 75, 15, 'c_service_bridge', 15],
+  ] as const) {
+    await stand(top, x, y, flags);
+    await page.keyboard.down('ArrowDown');
+    await press('Space', 1);
+    await page.keyboard.up('ArrowDown');
+    expect((await tick(72)).room, top).toBe(bottom);
+    await stand(bottom, destinationX, 3, flags);
+    await press('Space', 42);
+    expect((await tick(45)).room, bottom).toBe(top);
   }
 });

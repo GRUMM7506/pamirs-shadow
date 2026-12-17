@@ -18,8 +18,8 @@ test('expedition journal hides classic errands, including stale imported flags',
   const s = newSave();
   s.flags['q:letters'] = 1;
   s.flags['q:hunt'] = 2;
-  expect(questsForJournal().map((q) => q.id)).toEqual(['expedition_price_of_light']);
-  expect(questsDone(s)).toEqual([0, 1]);
+  expect(questsForJournal().map((q) => q.id)).toEqual(['expedition_price_of_light', 'expedition_house_four']);
+  expect(questsDone(s)).toEqual([0, 2]);
 });
 
 test('classic journal keeps its original 21 errands', async () => {
@@ -63,4 +63,34 @@ test('localized goals target playable rooms and never mutate progress', () => {
   }
   expect(hints.size).toBe(3);
   expect(s).toEqual(before);
+});
+
+test('Address circuit • the last switch completes the same story on either route', async () => {
+  const { addressExchange, addressRoute } = await import('../src/story/lost-address');
+  const { expeditionConversation, cityQuote } = await import('../src/story/expedition-dialogue');
+  const q = EXPEDITION_QUESTS[1];
+  const flags = ['c_rating_start', 'c_rating_report', 'c_rating_gate', 'c_rating_wheel', 'c_service_bridge_hatch', 'c_address_return'];
+  for (const order of [flags, [flags[5], flags[0], flags[4], ...flags.slice(1, 4)]]) {
+    const s = newSave();
+    expect(questState(s, q)).toBe('unknown');
+    s.flags['boss:serpent'] = 1;
+    for (const [i, flag] of order.entries()) {
+      expect(q.progress!(s)).toEqual([i, 6]);
+      expect(questState(s, q)).toBe('active');
+      expect(EXPEDITION.some(r => r.id === addressRoute(s).room)).toBe(true);
+      s.flags[flag] = 1;
+      const speech = addressExchange(flag, s)!;
+      expect(speech.some(line => line.text.includes('Шестое'))).toBe(i === 5);
+    }
+    expect(questState(s, q)).toBe('done');
+    expect(addressRoute(s).room).toBeNull();
+    s.flags.c_house_lit = 1;
+    for (const lang of ['ru', 'tg', 'en']) {
+      const scene = expeditionConversation(s, 'rafik', lang)!;
+      expect(scene.lines.length).toBe(3);
+      expect(cityQuote(s, 'rafik', lang)).toBe('');
+    }
+    s.flags['talk:expedition:sixth'] = 1;
+    expect(cityQuote(s, 'rafik', 'ru')).toContain('на лестнице');
+  }
 });

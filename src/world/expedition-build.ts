@@ -5,6 +5,7 @@ import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
 type Span = [left: number, right: number, row: number];
 type Section = {
   piers: Span[];
+  shafts?: [number, number, number, number][];
   pockets?: [number, number, number, number][];
   pits?: Span[];
   steps?: Span[];
@@ -44,6 +45,8 @@ export function build(
     fill(l, t + 1, r, rows - 1, '#');
     fill(l, t, r, t, '^');
   }
+  // Internal cuts precede treads, unlike open doorways on the room boundary.
+  for (const box of section.shafts ?? []) fill(...box, '.');
   for (const [l, r, t] of section.steps ?? []) fill(l, t, r, t, '=');
   for (const box of section.blocks ?? []) fill(...box, '#');
   for (const box of section.pockets ?? []) fill(...box, '?');

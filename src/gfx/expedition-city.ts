@@ -171,7 +171,123 @@ export function neonStreet(room: RoomDef) {
       for (let i = 3; i < w; i += 12) box(x + i, y + 2, 2, 4, teal);
     }
     const T = TILE;
+    function lantern(x: number, y: number, length: number, color = ember) {
+      box(x-1, y, 2, length, ink);
+      y += length;
+      for (let j=0; j<19; j++) {
+        const w = j<4 ? j*2+2 : j>14 ? 20-j : 7;
+        box(x-w-1,y+j,w*2+3,1,ink);
+        box(x-w+1,y+j,w*2-1,1,j<4 || j>14 ? copper : color);
+      }
+      box(x-2,y+5,4,9,'#ffe1a4');
+      for (const a of [-5,4]) box(x+a,y+4,1,11,'#914754');
+      box(x,y+18,1,6,copper);
+      box(x-1,y+23,3,4,rose);
+      light(x,y+10,color,49,0.48);
+    }
+    function rack(x: number, y: number, cols: number, rows: number) {
+      box(x-4,y-4,cols*24+6,rows*15+6,ink);
+      for (let i=0;i<cols;i++) for (let j=0;j<rows;j++) {
+        const u=x+24*i, v=y+15*j, empty=(i+3*j)%7===3;
+        box(u,v,22,13,empty ? '#20182e' : (i+j)%2 ? '#543647' : '#443046');
+        box(u,v,22,1,empty ? '#392636' : copper);
+        if (empty) continue;
+        box(u+5,v+3,12,4,'#bd926b');
+        box(u+7,v+4,3+i%5,1,ink);
+        box(u+8,v+9,6,2,ink);
+        box(u+9,v+9,4,1,'#be7d64');
+      }
+    }
+    function conduit(x: number, top: number, bottom: number) {
+      box(x-6,top,13,bottom-top,ink);
+      box(x-4,top,9,bottom-top,'#324158');
+      box(x-3,top,2,bottom-top,'#526473');
+      for(let y=top+7;y<bottom-9;y+=48) {
+        box(x-9,y,19,7,ink);
+        box(x-8,y+1,17,2,copper);
+        box(x-6,y+4,2,1,teal);
+        box(x+5,y+4,2,1,teal);
+      }
+    }
     switch (room.id) {
+      case 'c_alley':
+        arcade(92,13*T,54,146,copper);
+        wire(43,45,443,6,26,true);
+        break;
+      case 'c_antenna':
+        mast(233,14*T,192);
+        wire(62,38,403,6,21);
+        break;
+      case 'c_tower':
+        for (const x of [6,34,49]) mast(x*T,11*T,x%2?143:110);
+        wire(6*T,68,21*T, -29,18,true);
+        wire(21*T,39,34*T,29,15);
+        wire(34*T,68,49*T,-29,18,true);
+        break;
+      case 'c_sewer':
+        for (const x of [19,32,45,60]) {
+          conduit(x*T,15,11*T);
+          lantern(x*T+18,15,45,'#5ac5b0');
+        }
+        for (const x of [63,85]) conduit(x*T,15,50*T);
+        for (let i=0;i<5;i++) lantern((i%2 ? 64 : 84)*T, (10+7*i)*T,28);
+        break;
+      case 'c_lantern_stair':
+      case 'c_lamplighters_yard':
+        wire(38,24,439,8,26,true);
+        if (room.id === 'c_lantern_stair') {
+          arcade(116,16*T,51,156,teal);
+          arcade(367,16*T,50,143,copper);
+        } else {
+          for (let y=13; y<32; y+=4) lantern((y%8===1?14:16)*T, y*T, 9);
+        }
+        break;
+      case 'c_laundry_walkways':
+        wire(41,40,433,9,20);
+        for (let i=0;i<10;i++) {
+          const x=63+i*37, u=(x-41)/392, y=Math.round(40+9*u+80*u*(1-u));
+          const dye=['#935262','#526588','#ac775b','#487078'][i%4]!;
+          const h=27+i*7%20;
+          box(x,y,27,h,ink);
+          box(x+1,y+1,25,h-3,dye);
+          for (let k=2;k<25;k+=5) box(x+k,y+4,2,h-7,'#291e373d');
+          box(x+1,y+h-8,25,2,'#d39a79');
+          for (const k of [3,21]) box(x+k,y-3,2,7,copper);
+          for (let k=2;k<26;k+=4) box(x+k,y+h-3,1,5,dye);
+        }
+        for (const x of [8,18]) conduit(x*T,21*T,31*T);
+        break;
+      case 'c_night_yard':
+        arcade(88,11*T,45,112,copper);
+        arcade(354,11*T,38,110,teal);
+        wire(44,35,419,-6,24,true);
+        lantern(378,42,35);
+        break;
+      case 'c_address_storehouse':
+        rack(145,86,8,6);
+        rack(31,218,10,8);
+        rack(33,403,4,5);
+        rack(311,368,6,7);
+        lantern(177,188,66);
+        lantern(292,188,142);
+        break;
+      case 'c_rating_scan':
+        for (const x of [6,21,34,53]) arcade(x*T,11*T,55,135,teal);
+        rack(423,108,7,4);
+        lantern(493,20,43);
+        break;
+      case 'c_rating_ramp':
+        for (const x of [38,53]) conduit(x*T,15,28*T);
+        for (const x of [7,22,39,50,71,78]) lantern(x*T,18*T,32,x===71?ember:'#59c3c6');
+        rack(1041,367,8,5);
+        break;
+      case 'c_service_bridge':
+        for(const x of [23,37,46,60,81]) mast(x*T,11*T,142);
+        for(const [a,b] of [[23,37],[37,46],[46,60],[60,81]])
+          wire(a*T,39,b*T,0,39,true);
+        lantern(81*T,40,42);
+        for(const x of [14,20]) conduit(x*T,12*T,33*T);
+        break;
       case 'c_metro': {
         // A parked train on the far track; the platform lip stays the brightest line.
         const left = 2 * T, right = 41 * T, roof = 5 * T + 7, bottom = 11 * T;

@@ -1,4 +1,7 @@
 /** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
+import { addressExchange, addressRoute, local } from '../../story/lost-address';
+import { expedition } from '../../world/expedition-mode';
+import { DialogModal } from '../../ui/dialog';
 import { TILE } from '../../config';
 import { T } from '../../engine/tilemap';
 import { drawSprite } from '../../gfx/atlas';
@@ -349,11 +352,29 @@ export class Lever extends Entity {
     this.hittable = true;
     this.on = (p.save.flags[flag] ?? 0) > 0;
   }
+  override update(p: Play): void {
+    if (this.flag !== 'c_rating_start' || this.on || p.modal) return;
+    const phase = p.time % 180;
+    if ((phase === 5 || phase === 16) && Math.abs(p.player.cx - this.cx) < TILE * 24)
+      sound.sfx('menu', phase === 5 ? 1.27 : 1.52, 0.38);
+  }
   override onHit(p: Play): boolean {
     if (this.on) return false;
     this.on = true;
     p.save.flags[this.flag] = 1;
     sound.sfx('lever');
+    const exchange = expedition && addressExchange(this.flag, p.save);
+    if (exchange) {
+      if (!addressRoute(p.save).room) p.save.flags.c_house_lit = 1;
+      if (exchange.length) p.modal = new DialogModal(exchange);
+      else p.toastMsg(this.flag === 'c_service_bridge_hatch'
+        ? local('Люк на Площадь открыт.', 'Сарпӯши майдон кушода шуд.', 'Hatch to the Square open.')
+        : this.flag === 'c_rating_wheel'
+          ? local('Подъём на мост открыт.', 'Роҳ ба пул кушода шуд.', 'The bridge stairs are open.')
+          : local('Засов у колеса поднят.', 'Қулфи чарх кушода шуд.', 'The wheel is unlocked.'), '#9ae8ff');
+      p.autosave();
+      return true;
+    }
     const line = this.flag === 'market_awning' ? 'Настил поднят.' : this.flag === 'mill_clutch'
       ? p.save.flags.mill_brake ? 'Ремень натянулся. Колесо пошло.' : 'Ремень натянулся. Под колесом ещё держит стопор.'
       : this.flag === 'mill_return' ? 'Засов мешочного спуска открыт.'
@@ -374,6 +395,36 @@ export class Lever extends Entity {
       }
       drawStoryProp(ctx, this.flag === 'mill_clutch' ? 'millCoupler' : 'lever', x + 5, y + 14, +this.on);
       return;
+    }
+    if (this.flag === 'c_rating_wheel') {
+      const cx = x + 5, cy = y + 2;
+      ctx.fillStyle = '#150f22';
+      ctx.fillRect(cx - 4, cy, 9, 13);
+      for (let i = 0; i < 64; i++) {
+        const a = i * Math.PI / 32;
+        const dx = Math.round(Math.cos(a) * 11), dy = Math.round(Math.sin(a) * 11);
+        ctx.fillStyle = this.on ? '#55efdb' : '#cf815b';
+        ctx.fillRect(cx + dx - 1, cy + dy - 1, 3, 3);
+        if (i % 8 === (this.on ? 4 : 0)) {
+          for (let j = 1; j < 11; j++) ctx.fillRect(cx + Math.round(dx*j/11), cy + Math.round(dy*j/11), 2, 2);
+        }
+      }
+    }
+    if (this.flag === 'c_rating_start') {
+      // Street phone with a brass bell and a coiled cord.
+      ctx.fillStyle = '#181525';
+      ctx.fillRect(x - 7, y - 14, 24, 29);
+      ctx.fillStyle = '#3e6572';
+      ctx.fillRect(x - 5, y - 12, 20, 23);
+      ctx.fillStyle = '#ebbc76';
+      ctx.fillRect(x - 2, y - 10, 14, 6);
+      ctx.fillStyle = '#201829';
+      ctx.fillRect(x, y - 8, 10, 2);
+      for (let i = 0; i < 11; i++) ctx.fillRect(x + 16 + i % 2, y - 4 + i, 3, 1);
+      const shake = !this.on && p.time % 90 < 20 ? Math.floor(p.time / 3) % 2 : 0;
+      ctx.fillStyle = this.on ? '#55efdb' : '#ff7387';
+      ctx.fillRect(x - 8, y - 14 - shake, 25, 3);
+      for (const a of [-8, 11]) ctx.fillRect(x + a, y - 14 - shake, 6, 6);
     }
     // основание на болтах
     ctx.fillStyle = '#0d0716';

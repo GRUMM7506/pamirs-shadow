@@ -2,6 +2,9 @@ import type { RoomDef } from './room';
 import { build, cache, sign } from './expedition-build';
 import { metro, depot } from './expedition-metro';
 import { square } from './expedition-square';
+import { upper } from './expedition-upper';
+import { lanterns } from './expedition-lanterns';
+import { bridge } from './expedition-bridge';
 
 const hot = '#ff538e',
   cold = '#55efdb';
@@ -76,7 +79,7 @@ export const EXPEDITION: RoomDef[] = [
     ['11'],
     {
       piers: [
-        [0, 12, 12],
+        [0, 1, 11], [2, 12, 12],
         [13, 17, 13],
         [18, 22, 12],
         [23, 29, 12],
@@ -93,22 +96,24 @@ export const EXPEDITION: RoomDef[] = [
         [20, 24, 9],
       ],
       blocks: [
-        [0, 1, 8, 8],
+        [0, 1, 3, 5], [5, 1, 8, 9],
         [9, 1, 10, 4],
         [30, 1, 34, 4],
         [47, 1, 51, 3],
-        [1, 9, 8, 11],
         [55, 1, 59, 5],
       ],
       // Hop back beneath the stall counter; the roof route stays above it.
-      pockets: [[5, 9, 8, 10]],
+      pockets: [[5, 7, 8, 8]],
       openings: [
         [13, 0, 16, 0],
         [59, 6, 59, 10],
+        [0, 6, 0, 10],
       ],
     },
     [
-      ...cache('c_market:spice', 5, 10, 4, 10),
+      { type: 'gate', flag: 'ab:dash', need: 'ab:dash', x: 1, y: 6, h: 5 },
+      sign(2, 3, 6, 'ПЕРЕУЛОК', cold),
+      ...cache('c_market:spice', 5, 8, 4, 10),
       { type: 'hint', x: 9, y: 9, w: 3, h: 2, text: 'Между тюками тянет корицей…' },
       sign(24, 6, 4, 'МЕВА', hot, 190),
       { type: 'lever', x: 28, y: 11, flag: 'market_awning' },
@@ -171,8 +176,8 @@ export const EXPEDITION: RoomDef[] = [
     ['1'],
     {
       piers: [
-        [0, 12, 14],
-        [17, 28, 13],
+        [0, 2, 11], [3, 12, 14],
+        [17, 26, 13], [27, 29, 11],
       ],
       steps: [
         [20, 27, 10],
@@ -185,10 +190,13 @@ export const EXPEDITION: RoomDef[] = [
         [15, 1, 16, 4],
         [25, 1, 28, 4],
       ],
-      openings: [[13, 14, 16, 16]],
+      openings: [[13, 14, 16, 16], [0, 6, 0, 10], [29, 6, 29, 10]],
     },
     [
       { type: 'hint', x: 13, y: 11, w: 4, h: 2, need: 'dash', text: 'Держи {down}, чтобы спуститься.' },
+      { type: 'gate', x: 1, y: 6, h: 5, flag: 'all:boss:serpent' },
+      { type: 'gate', x: 28, y: 6, h: 5, flag: 'ab:dash', need: 'ab:dash' },
+      { type: 'sign', x: 5, y: 13, text: 'Антенна молчит с тех пор, как Аждаҳо свил гнездо на Площади.' },
       sign(8, 10, 4, 'БОД', cold),
       { type: 'shrine', x: 23, y: 12, ability: 'dash' },
       { type: 'hint', x: 20, y: 7, w: 8, h: 3, need: 'dash', text: 'На вершине прыжка влево нажми {dash}.' },
@@ -581,4 +589,7 @@ export const EXPEDITION: RoomDef[] = [
   square,
   metro,
   depot,
+  ...upper,
+  ...lanterns,
+  ...bridge,
 ];

@@ -1,3 +1,4 @@
+import { addressRoute } from '../story/lost-address';
 import { cityRoute } from '../game/city-route';
 import { expedition } from '../world/expedition-mode';
 import { SOGD_EVACUATION_LEGACY, SOGD_PUBLIC } from '../world/sogd-evacuation';
@@ -52,7 +53,8 @@ export interface NextGoal {
 
 export function whereNext(s: SaveData): NextGoal {
   if (expedition) {
-    const { room, text } = cityRoute(s);
+    const main = cityRoute(s);
+    const { room, text } = main.room ? main : addressRoute(s);
     return { zone: 'city', room, text };
   }
   const coda = afterwatchGoal(s);

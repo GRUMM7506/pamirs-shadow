@@ -932,7 +932,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       if (v === 1) map.set(i % r.w, Math.floor(i / r.w), T.SOLID);
     });
     // This replay checks geometry in the lit phase. Browser tests cover the blackout.
-    if (r.def.id === 'c_underpass') {
+    if (r.def.id === 'c_underpass' || (r.def.id === 'c_tower' && r.def.footprint)) {
       for (const e of r.ents) if (e.type === 'neon')
         for (let i = 0; i < Number(e.w); i++) map.set(e.x + i, e.y, T.ONEWAY);
     }
@@ -989,6 +989,24 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   }
   vrooms.forEach((r, ri) => {
     if (!ab.has('dash')) return;
+    // The coarse jump library starts from rest. Recheck the long city spans
+    // with a running takeoff in both directions, using the actual player body.
+    if (r.def.footprint && r.def.zone === 'city') {
+      for (const [y, row] of r.def.rows.entries()) {
+        for (const pit of row.matchAll(/\^{9,10}/g)) {
+          const left = pit.index! - 1, right = pit.index! + pit[0].length;
+          for (let floor = y - 4; floor <= y - 2; floor++) {
+            for (const dir of [BIT.right, BIT.left]) {
+              const start = dir === BIT.right ? left - 1 : right + 1;
+              replay(ri, start, floor - 1, { dir, lead: 12, jump: 25, coast: 21 });
+            }
+          }
+        }
+      }
+    }
+    if (r.def.id === 'c_tower' && r.def.footprint) {
+      replay(ri, 34, 10, { dir: BIT.left, lead: 15, jump: 25, coast: 21 });
+    }
     if (r.def.id === 'c_underpass' && r.w === 2 * CELL_W && r.def.footprint) {
       replay(ri, 18, 12, { dir: BIT.right, lead: 26, jump: 29, coast: 20 });
       replay(ri, 32, 10, { dir: BIT.right, lead: 11, jump: 21, coast: 28 });
@@ -1026,6 +1044,25 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     }
   }
 
+  // Mirror openSeams for upward jumps into an inset cell. A single row
+  // must admit the head before the player's centre crosses the seam.
+  const upperSeams = vrooms.map(({ def: d, w }, ri) => {
+    if (!d.footprint || d.h < 2) return;
+    const collar = new Set<number>();
+    for (const b of boundaries(d)) {
+      if (b.dy !== -1 || b.j === 0) continue;
+      const ni = roomAt(d.x + b.i, d.y + b.j - 1);
+      if (ni < 0) continue;
+      const dest = vrooms[ni]!.def;
+      for (let x = b.x; x < b.x + b.length; x++) {
+        const tx = x + (d.x - dest.x) * CELL_W, ty = b.y - 1 + (d.y - dest.y) * CELL_H;
+        if (cellAt(ri, x, b.y) === 0 && cellAt(ni, tx, ty) === 0)
+          collar.add((b.y - 1) * w + x);
+      }
+    }
+    return collar.size ? collar : undefined;
+  });
+
   /** Проиграть шаблон из позиции (ri, sx, sy). */
   const play = (from: number, ri: number, sx0: number, sy: number, t: Template): void => {
     const r = vrooms[ri]!;
@@ -1034,10 +1071,12 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     let shift = 0;
     let wallGone = false;
     g.ctx = from;
+    const seam = upperSeams[ri];
     const isBlocked = (ax0: number, ax1: number, ay0: number, ay1: number): boolean => {
       for (let y = ay0; y <= ay1; y++)
         for (let x = ax0; x <= ax1; x++) {
           const c = cellAt(ri, x, y);
+          if (seam && x >= 0 && x < r.w && seam.has(y * r.w + x)) continue;
           if (c === 1 || c === 2) return true;
         }
       return false;
@@ -1097,6 +1136,11 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       // выход за край комнаты
       const pcx = sx * TILE + s.cx;
       const pcy = sy * TILE + s.cy;
+      if (seam && pcx >= 0 && pcx < r.w * TILE &&
+          seam.has(Math.floor(pcy / TILE) * r.w + Math.floor(pcx / TILE))) {
+        exitTo(from, ri, pcx, pcy, 'u', true);
+        return;
+      }
       if (pcx < 0 || pcx >= r.w * TILE || pcy + HH / 2 < 0 || pcy - HH / 2 > r.h * TILE) {
         exitTo(from, ri, pcx, pcy, pcy + HH / 2 < 0 ? 'u' : pcy - HH / 2 > r.h * TILE ? 'd' : pcx < 0 ? 'l' : 'r');
         return;
@@ -1160,7 +1204,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     return true;
   };
 
-  const exitTo = (from: number, ri: number, pcx: number, pcy: number, dir: 'l' | 'r' | 'u' | 'd'): void => {
+  const exitTo = (from: number, ri: number, pcx: number, pcy: number, dir: 'l' | 'r' | 'u' | 'd', inset = false): void => {
     const d = vrooms[ri]!.def;
     const wx = d.x * CELL_W * TILE + pcx;
     const wy = d.y * CELL_H * TILE + pcy;
@@ -1168,7 +1212,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     let cy = Math.floor(wy / (CELL_H * TILE));
     if (dir === 'l') cx = d.x - 1;
     if (dir === 'r') cx = d.x + d.w;
-    if (dir === 'u') cy = d.y - 1;
+    if (dir === 'u' && !inset) cy = d.y - 1;
     if (dir === 'd') cy = d.y + d.h;
     const ni = roomAt(cx, cy);
     if (ni < 0) {

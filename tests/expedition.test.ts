@@ -26,7 +26,10 @@ const plan = JSON.parse(readFileSync('docs/WORLD_4_EXPEDITION.json', 'utf8')) as
 test('Exact masks and openings at atlas midpoints, including boundaries inside cutouts', () => {
   const ids = EXPEDITION.map((r) => r.id);
   const end = plan.walk.findIndex((s) => s.room === 'c_depot');
-  expect(ids).toEqual([...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))]);
+  const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
+  expect(ids.slice(0, spine.length)).toEqual(spine);
+  expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
+    .filter(id => id.startsWith('c_') && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -100,7 +103,7 @@ test('Market lift and dash independently unlock reachable terrain', () => {
   expect(report.warnings).toEqual([]);
   expect(report.errors).toEqual([]);
   expect(lastKeys.has('flag:c_depot_gate')).toBe(true);
-  expect(stages).toEqual([2, 4, 10, 11, 13, 14, 15, 15, 16, 16, 16]);
+  expect(stages).toEqual([2, 4, 13, 14, 16, 17, 18, 18, 19, 26, 27, 28, 28, 28]);
   // Open the east bars only. Removing the metro hatch too would bypass the
   // bazaar gap via the entire underground loop.
   const bare = EXPEDITION.map((r) => r.id !== 'c_bazaar' ? r : {
@@ -171,7 +174,7 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       expect(purse.y).toBe(zone.y + 1);
     }
   }
-  expect(keys.size).toBe(10);
+  expect(keys.size).toBe(16);
 });
 
 test('Tea roofs, consoles and operators fit inside the playable mask without masonry clipping', () => {

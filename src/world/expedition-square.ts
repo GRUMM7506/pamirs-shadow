@@ -9,7 +9,7 @@ export const square = build(
   7,
   ['11111'],
   {
-    piers: [[0, 149, 15]],
+    piers: [[0, 72, 15], [77, 149, 15]],
     blocks: [
       // The western stair is reached horizontally after the fight and lever.
       [23, 0, 23, 10],
@@ -17,6 +17,7 @@ export const square = build(
       [31, 0, 31, 10],
     ],
     steps: [
+      [73, 76, 15],
       // Three-tile rises work with the ordinary held jump (about 57 px).
       [13, 16, 3],
       [17, 20, 6],
@@ -35,11 +36,13 @@ export const square = build(
       [117, 123, 12],
     ],
     openings: [
+      [73, 16, 76, 16],
       [13, 0, 16, 0],
       [43, 0, 46, 0],
     ],
   },
   [
+    { type: 'gate', x: 73, y: 15, w: 4, h: 1, flag: 'all:c_service_bridge_hatch,boss:serpent,c_dispatch_done,c_caller_met' },
     { type: 'boss', x: 75, y: 14, boss: 'serpent' },
     // all: is deliberate: a plain boss: gate opens whenever doors are unlocked,
     // including before the boss wakes. These two barriers require actual victory.

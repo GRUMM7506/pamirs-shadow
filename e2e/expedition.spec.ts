@@ -144,9 +144,9 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   expect(route.room).toBe('c_market');
 
   expect(await run('j38 18 @03-back')).toMatchObject({ room: 'c_roof', y: 29, hp: 5 });
-  const spice = await run('l14 55 l21 30 l28 12 lj60 8 @34-spice');
+  const spice = await run('l14 55 l21 30 l9 12 lj60 8 @34-spice');
   expect(spice.items).toContain('secret:c_market:spice');
-  expect((await run('r32 rj42 r15 12 rj42 r28 30 @04-before a 44 @05-lift')).flags.market_awning).toBe(1);
+  expect((await run('r52 rj42 r15 12 rj42 r28 30 @04-before a 44 @05-lift')).flags.market_awning).toBe(1);
   expect(await run('r12 rj45 r15 rj45 r25 rj47 r110 12 @06-bazaar')).toMatchObject({
     room: 'c_bazaar',
     hp: 5,
@@ -403,6 +403,10 @@ test('Bazaar • keyboard and touch flight envelopes', async ({ page }, info) =>
 
 // Pixel coordinates from the title-to-roofs run. Count only full-body landings.
 const precisionJumps = [
+  {
+    name: 'Tower return', room: 'c_tower', x: 552, y: 176, lead: 15, takeoff: 525,
+    coast: 21, floor: 176, left: 320, right: 368, release: [23, 30], held: [21, 30],
+  },
   {
     name: 'Sign maker', room: 'c_last_call', x: 463, y: 448, lead: 19, takeoff: 500,
     coast: 20, floor: 400, left: 640, right: 656, release: [27, 30], held: [24, 30],

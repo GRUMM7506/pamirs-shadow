@@ -15,6 +15,7 @@ import { SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
 import { expedition } from '../world/expedition-mode';
+import { addressRoute, local } from '../story/lost-address';
 import { cityRoute } from './city-route';
 import { getLang } from '../ui/i18n';
 
@@ -374,6 +375,16 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
   get reward() {
     return getLang() === 'tg' ? '25 танга' : getLang() === 'en' ? '25 coins' : '25 монет за письмо';
   },
+}, {
+  id: 'expedition_house_four',
+  get name() { return local('Шестое письмо', 'Номаи шашум', 'The Sixth Letter'); },
+  giver: 'rafik',
+  known: s => !!s.flags['boss:serpent'],
+  done: s => addressRoute(s).room === null,
+  progress: s => { const route = addressRoute(s); return [route.step, route.total]; },
+  hint: s => addressRoute(s).text,
+  get after() { return local('Пять писем приняли за дверью. Шестое Рафик унёс домой.', 'Панҷ номаро гирифтанд. Рафиқ шашумашро ба хона бурд.', 'Five letters went through the door. Rafik took the sixth home.'); },
+  get reward() { return local('Проход с моста на Площадь', 'Роҳ аз пул ба майдон', 'Bridge shortcut to the Square'); },
 }];
 
 export function questsForJournal(): QuestDef[] {

@@ -30,6 +30,23 @@ const blocks: Record<string, Row[]> = {
     ],
     ['hero', 'Схожу посмотрю.', 'Рафта мебинам.', 'I will have a look.'],
   ],
+  sixth: [
+    ['hero', 'Ну что, прочёл своё письмо?', 'Хуб, номаатро хондӣ?', 'Did you read your letter?'],
+    ['rafik', 'Там рисунок. Я с сумкой у нашего подъезда. И подпись внизу — «Папа уже пришёл».',
+      'Дар он расм аст. Ман бо халта дар назди даромадгоҳи мо. Дар поёнаш навиштаанд «Дада омад».',
+      'It’s a drawing of me with my bag outside our building. Underneath it says “Dad’s home”.'],
+    ['rafik', 'Я даже сумку не снял. Так и простоял на лестнице, пока свет не погас.',
+      'Ҳатто халтаро нагирифтам. Дар зинаҳо то хомӯш шудани чароғ истодам.',
+      'I never took my bag off. I just stood on the stairs until the light went out.'],
+  ],
+  waiting: [
+    ['rafik', 'В доме напротив всё время придерживают дверь. Каждые пять минут оттуда выглядывают.',
+      'Дари хонаи рӯ ба рӯро кушода нигоҳ медоранд. Ҳар панҷ дақиқа аз он ҷо менигаранд.',
+      'They keep the door ajar across the yard. Every five minutes someone peeks out.'],
+    ['hero', 'Не уходи далеко. Я верну их адрес на табло.',
+      'Дур нарав. Суроғаашонро ба лавҳа бармегардонам.',
+      'Stay nearby. I’ll get their address back on the board.'],
+  ],
   delivered: [
     [
       'rafik',
@@ -252,6 +269,8 @@ export function expeditionConversation(s: SaveData, id: string, lang = 'ru'): Ex
           : f.c_caller_met
             ? 'tea_return'
             : 'b1'
+      : f.c_house_lit ? 'sixth'
+      : f.c_rating_start ? 'waiting'
       : f['talk:q_let_bobo']
         ? 'delivered'
         : f['boss:serpent']
@@ -278,6 +297,8 @@ export function expeditionQuestLines(key: string, lang = 'ru'): Talk | null {
 // Reading another language resolves the same exchange without advancing it.
 const heard: Record<string, [string, string][]> = {
   rafik: [
+    ['talk:expedition:sixth', 'sixth'],
+    ['talk:expedition:waiting', 'waiting'],
     ['talk:expedition:delivered', 'delivered'],
     ['talk:expedition:r_after', 'r_after'],
     ['talk:expedition:met', 'met'],
