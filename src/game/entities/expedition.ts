@@ -1,6 +1,6 @@
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
-import { drawStoryProp } from '../../gfx/story-props';
+import { carriageMotor } from '../../gfx/city-hardware';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { MovingPlatform } from './mech';
@@ -28,7 +28,7 @@ export class MarketLift extends MovingPlatform {
   override render(c: CanvasRenderingContext2D, p: Play, x: number, y: number) {
     const top = y + this.oy - this.y - 57;
     const anchor = x - 6*TILE + 8;
-    const ink = '#1f142a', iron = '#725366', brass = '#c78d57';
+    const ink = '#1f142a', iron = '#45567a', brass = '#63b2ca';
     // One continuous head beam, suspended at both ends. The lever drives
     // the left ratchet, the belt turns both sheaves at the same speed.
     const ceiling = y-this.y+TILE;
@@ -48,11 +48,11 @@ export class MarketLift extends MovingPlatform {
       c.fillStyle = brass;
       c.fillRect(u,top,1,y-top);
       for(let v=y-7;v>top+6;v-=12) c.fillRect(u-1,v,3,1);
-      drawStoryProp(c, 'pulley', u, top, Math.floor((this.y-this.oy)/2)%4);
+      carriageMotor(c, u, top, Math.floor((this.y-this.oy)/2)%4);
       c.fillStyle = iron;
       c.fillRect(u-2,y-4,5,4);
     }
-    drawStoryProp(c, 'pulley', anchor, top, Math.floor((this.y-this.oy)/2)%4);
+    carriageMotor(c, anchor, top, Math.floor((this.y-this.oy)/2)%4);
     super.render(c, p, x, y);
     c.fillStyle = this.solid.active ? '#59ffdb' : '#ffd270';
     c.fillRect(x, y, this.w, 1);
@@ -70,20 +70,20 @@ export class PostCradle extends MovingPlatform {
   override render(c: CanvasRenderingContext2D, p: Play, x: number, y: number) {
     const top = y - 6 * TILE;
     for (const u of [x + 4, x + this.w - 5]) {
-      drawStoryProp(c,'pulley',u,top,Math.abs(Math.round(this.x/2))%4);
+      carriageMotor(c,u,top,Math.abs(Math.round(this.x/2))%4);
       c.fillStyle = '#23152c';
       c.fillRect(u - 1, top, 3, y - top);
       c.fillRect(u - 4, top + 3, 9, 3);
-      c.fillStyle = '#986960';
+      c.fillStyle = '#5a89a1';
       c.fillRect(u, top + 2, 1, y - top - 2);
       c.fillRect(u - 2, top + 3, 5, 3);
-      c.fillStyle = '#ffbc65';
+      c.fillStyle = '#67f4ef';
       c.fillRect(u - 1, top + 4, 3, 1);
       for (let j = 10; j < y - top; j += 20) c.fillRect(u - 1, top + j, 3, 2);
     }
     super.render(c, p, x, y);
     for (let i = 0; i < this.w; i += 8) {
-      c.fillStyle = i % 16 ? '#e59340' : '#733956';
+      c.fillStyle = i % 16 ? '#4aa8c6' : '#29314e';
       c.fillRect(x + i, y + 7, 8, 3);
     }
   }

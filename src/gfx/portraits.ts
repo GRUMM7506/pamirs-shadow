@@ -9,7 +9,7 @@ import { Pix } from './pixels';
 
 export interface FaceDef {
   /** Авторский диалоговый портрет; общая геометрия остальных жителей не меняется. */
-  portrait?: 'tigran';
+  portrait?: 'tigran' | 'seda';
   skin: string;
   hair: string;
   eyes?: string;
@@ -34,6 +34,8 @@ const MOODS: readonly Mood[] = ['calm', 'happy', 'wow', 'sad', 'ask'];
 /** Размер портрета в пикселях (квадрат). Окна рисуют его в рамке 48×48 — пиксель в пиксель. */
 export const PORTRAIT = 48;
 
+export const SEDA_STYLE = { hatColor: '#443951', hatColor2: '#c18e91' };
+
 const defs: Record<string, FaceDef> = {
   hero: {
     skin: '#d9a27a',
@@ -50,7 +52,7 @@ const defs: Record<string, FaceDef> = {
 const rims: Record<string, string> = { hero: '#3fe0d0' };
 
 export function registerFace(id: string, f: FaceDef, rim?: string): void {
-  defs[id] = f;
+  defs[id] = id === 'seda' ? { ...f, ...SEDA_STYLE, portrait: 'seda', glasses: true } : f;
   if (rim) rims[id] = rim;
   cache.delete(id);
 }
@@ -645,7 +647,18 @@ export function drawFace(
 
   // ── головной убор и очки ──
   headwear(p, f, L, g, T, r);
-  if (f.glasses) glasses(p, f, L, g);
+  if (f.glasses) glasses(p, f, f.portrait === 'seda' ? { ...L, bg: 'city' } : L, g);
+  if (f.portrait === 'seda') {
+    // Headband over the dark kerchief, ear cup and a stepped mouth microphone.
+    p.line(17, g.top - 2, 29, g.top - 2, '#9b9bad', 1);
+    p.line(29, g.top - 2, 36, g.eyeY - 1, '#9b9bad', 1);
+    p.rect(35, g.eyeY - 1, 4, 7, '#0d0716');
+    p.rect(36, g.eyeY, 2, 4, '#63586f');
+    p.set(36, g.eyeY, '#73c8b3');
+    p.line(36, g.eyeY + 6, 34, g.mouthY + 1, '#0d0716', 1);
+    p.line(34, g.mouthY + 1, 29, g.mouthY + 1, '#0d0716', 1);
+    p.rect(28, g.mouthY, 3, 2, '#2a2a3a');
+  }
   if (L.earrings && !covered) {
     const ey = g.eyeY + 5;
     for (const ex of [Math.ceil(CX - hwE) - 2, Math.floor(CX + hwE) + 2]) {
@@ -654,7 +667,7 @@ export function drawFace(
       p.set(ex, ey + 2, L.earrings);
     }
   }
-  if (L.pencil) {
+  if (L.pencil && f.portrait !== 'seda') {
     const x0 = Math.floor(CX + hwE);
     for (let k = 0; k < 7; k++)
       p.set(
@@ -934,11 +947,23 @@ function bust(p: Pix, f: FaceDef, L: Look, g: Geo, r: () => number): void {
       // шарф героя или шейный платок (у Рафика — тёплый, чтобы курьер читался в темноте)
       const sc = L.scarf ?? (f.cloth2 && !L.stripe ? f.cloth2 : undefined);
       if (sc) {
-        for (let y = y0 - 2; y < y0 + 4; y++)
-          for (let x = Math.round(CX - 7); x <= Math.round(CX + 6); x++)
-            p.set(x, y, (x + y) % 4 === 0 ? shade(sc, 0.7) : y === y0 - 2 ? warm(sc, 0.2) : sc);
-        p.rect(Math.round(CX + 2), y0 + 4, 3, 5, sc);
-        p.rect(Math.round(CX + 4), y0 + 4, 1, 5, shade(sc, 0.75));
+        // Stepped folds wrap around the neck; the knot holds a broad falling tail.
+        p.blit([
+          '..hhhhhhhhhh....',
+          '.hssssssssssh...',
+          'hsssssddddsssh..',
+          '.dsssssssssddk..',
+          '..ddddssssskkk..',
+          '....ddddddskhk..',
+          '..........kskh..',
+          '..........kssh..',
+          '.........kssdh..',
+          '.........kssdh..',
+          '........ksssdh..',
+          '........kssddh..',
+          '.........kkkh...',
+        ], { s: sc, h: warm(sc, .25), d: shade(sc, .68), k: shade(sc, .48) },
+        Math.round(CX - 8), y0 - 3);
       }
       break;
     }
@@ -1373,8 +1398,8 @@ function headwear(p: Pix, f: FaceDef, L: Look, g: Geo, T: Record<string, string>
           if (!forehead && fw > 0 && Math.abs(x - CX) < fw + 0.5) continue;
           const rel = (x - CX) / ww;
           let c = rel > 0.55 ? hd : rel < -0.6 ? hl : hc;
-          if (f.hat === 'scarf' && (x * 2 + y * 3) % 7 === 0) c = h2;
-          if (f.hat === 'scarf' && (x * 2 + y * 3) % 7 === 3 && (x + y) % 2 === 0) c = shade(h2, 0.7);
+          if (f.portrait !== 'seda' && f.hat === 'scarf' && (x * 2 + y * 3) % 7 === 0) c = h2;
+          if (f.portrait !== 'seda' && f.hat === 'scarf' && (x * 2 + y * 3) % 7 === 3 && (x + y) % 2 === 0) c = shade(h2, 0.7);
           p.set(x, y, c);
         }
       }
@@ -1382,11 +1407,11 @@ function headwear(p: Pix, f: FaceDef, L: Look, g: Geo, T: Record<string, string>
       for (let y = g.hair - 1; y <= g.chin; y++) {
         const fw = halfW(g, y);
         if (fw <= 0) continue;
-        p.set(Math.ceil(CX - fw) - 1, y, f.hat === 'hood' ? h2 : hd);
-        p.set(Math.floor(CX + fw) + 1, y, f.hat === 'hood' ? shade(h2, 0.7) : shade(hc, 0.5));
+        p.set(Math.ceil(CX - fw) - 1, y, f.hat === 'hood' || f.portrait === 'seda' ? h2 : hd);
+        p.set(Math.floor(CX + fw) + 1, y, f.hat === 'hood' || f.portrait === 'seda' ? shade(h2, 0.7) : shade(hc, 0.5));
       }
       for (let x = Math.ceil(CX - g.hw); x <= Math.floor(CX + g.hw); x++)
-        p.set(x, fh - 1, f.hat === 'hood' ? h2 : hd);
+        p.set(x, fh - 1, f.hat === 'hood' || f.portrait === 'seda' ? h2 : hd);
       if (f.hat === 'scarf') {
         // волосы на пробор из-под платка
         const hc0 = f.hair;

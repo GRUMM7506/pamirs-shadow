@@ -302,7 +302,7 @@ export class HeroView {
     // шарф — от узла на шее этого кадра
     const dir = flip ? -1 : 1;
     const m = this.meta;
-    const ax = p.cx + (m ? m.nx * dir : -2.5 * dir);
+    const ax = p.cx + (m ? m.nx * dir * p.squashX * sx : -2.5 * dir);
     const ay = p.bottom + (m ? m.ny : -15.5) * p.squashY * sy;
     h.scarf.update(ax, ay, -dir, h.wind() * 1.2, ground ? p.bottom - 1 : 1e9);
 
@@ -531,12 +531,16 @@ export class HeroView {
     this.ry = y;
     this.renderTrail(ctx, camX, camY);
     if (alpha < 1) ctx.globalAlpha = alpha;
-    h.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline, white ? '#ffffff' : SCARF.accent);
     this.rsx = p.squashX * this.sx;
     this.rsy = p.squashY * this.sy;
     this.ralpha = alpha;
     this.rwhite = white;
     drawFrame(ctx, f, x, y, this.flip, white, this.rsx, this.rsy);
+    // Ближний край ткани лежит поверх рюкзака; привязка совпадает с позой даже при паузе.
+    const dir = this.flip ? -1 : 1;
+    const nx = x + (this.meta?.nx ?? -2.5) * dir * this.rsx;
+    const ny = y + (this.meta?.ny ?? -15.5) * this.rsy;
+    h.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline, white ? '#ffffff' : SCARF.accent, nx, ny);
     this.renderLamp(ctx, x, y, a, white, this.rsy);
     ctx.globalAlpha = 1;
   }
@@ -555,8 +559,8 @@ export class HeroView {
     if (k < 0.04) return;
     ctx.globalAlpha = k * this.ralpha;
     // шарф тоже: иначе розовая лента остаётся в тумане, а тело уже проступило
-    h.scarf.renderFlat(ctx, SCARF.color);
     drawFrame(ctx, f, this.rx, this.ry, this.flip, false, this.rsx, this.rsy);
+    h.scarf.renderFlat(ctx, SCARF.color);
     this.renderLamp(ctx, this.rx, this.ry, a, false, this.rsy);
     ctx.globalAlpha = 1;
   }

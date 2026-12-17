@@ -1,3 +1,5 @@
+import { shutterDrive, signStudio } from '../../gfx/city-hardware';
+import { local } from '../../story/lost-address';
 import { expedition } from '../../world/expedition-mode';
 import { lineFour } from '../../story/line-four';
 import { drawStoryProp } from '../../gfx/story-props';
@@ -55,7 +57,7 @@ export class LastCall extends Entity {
     } else if (f[C.met]) {
       p.toastMsg('Мастер у лестницы. Теперь ему слышно даже тех, кто зовёт с площади.', GREEN);
     } else if (!f[C.open]) {
-      p.toastMsg('Через ставню слышно стук. Подними наружную тягу на правом настиле.', AMBER);
+      p.toastMsg(expedition ? local('Слышишь стук? Включи привод ставни на настиле справа.', 'Садоро мешунавӣ? Тугмаи пардаро дар тарафи рост пахш кун.', 'Hear that knock? Activate the shutter drive on the right deck.') : 'Через ставню слышно стук. Подними наружную тягу на правом настиле.', AMBER);
     } else {
       p.modal = new DialogModal(expedition ? lineFour('booth', lang) : [
         { who: 'signmaker', text: 'Думал, опять ответит табло. Оно поставило «никого нет», а я весь вечер держал здесь пружину. Отпусти я её, ставня бы захлопнулась.' },
@@ -75,23 +77,27 @@ export class LastCall extends Entity {
     const f = p.save.flags;
     if (this.crank) {
       const open = !!f[C.open];
-      // The crank and the actual gate share the same cable.
-      const gateX = x - (expedition ? 5 : 7) * TILE + 8;
-      const pulleyY = y - 43;
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = open ? '#c1a278' : '#927b69';
-      ctx.beginPath();
-      ctx.moveTo(x + 4, y - 29);
-      ctx.lineTo(x + 4, pulleyY);
-      ctx.lineTo(gateX, pulleyY);
-      ctx.lineTo(gateX, y + (open ? 48 : 65));
-      ctx.stroke();
-      ctx.fillStyle = '#756067';
-      ctx.fillRect(gateX - 3, pulleyY - 3, 7, 7);
-      ctx.fillRect(x + 1, pulleyY - 3, 7, 7);
-      drawStoryProp(ctx, 'crank', x + 2, y + 14, +open);
+      if (expedition) shutterDrive(ctx, x + 8, y + 16, p.time, open);
+      else {
+        // The crank and the actual gate share the same cable.
+        const gateX = x - (expedition ? 5 : 7) * TILE + 8;
+        const pulleyY = y - 43;
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = open ? '#c1a278' : '#927b69';
+        ctx.beginPath();
+        ctx.moveTo(x + 4, y - 29);
+        ctx.lineTo(x + 4, pulleyY);
+        ctx.lineTo(gateX, pulleyY);
+        ctx.lineTo(gateX, y + (open ? 48 : 65));
+        ctx.stroke();
+        ctx.fillStyle = '#756067';
+        ctx.fillRect(gateX - 3, pulleyY - 3, 7, 7);
+        ctx.fillRect(x + 1, pulleyY - 3, 7, 7);
+        drawStoryProp(ctx, 'crank', x + 2, y + 14, +open);
+      }
     } else {
-      drawStoryProp(ctx, 'booth', x + 8, y + 16, +!!f[C.open] + (f[C.met] ? 2 : 0));
+      if (expedition) signStudio(ctx, x + 11, y + 16, !!f[C.open]);
+      else drawStoryProp(ctx, 'booth', x + 8, y + 16, +!!f[C.open] + (f[C.met] ? 2 : 0));
       if (f[C.open] && !f[C.met]) {
         const maker = npcSprite('signmaker', NPCS.signmaker!.face);
         const frame = frameIndex(0, Math.floor(p.time / 39) % 2, Number(p.time % 151 > 145), 0);
@@ -123,6 +129,6 @@ export class LastCall extends Entity {
       }
     }
     if (this.near(p)) prompt(p, x + 8, y - (this.crank ? 43 : 62),
-      this.crank ? 'Поднять тягу' : 'Ответить на стук');
+      this.crank ? expedition ? f[C.open] ? local('Ставня поднята', 'Парда боло шуд', 'Shutter open') : local('Открыть ставню', 'Пардаро кушо', 'Open shutter') : 'Поднять тягу' : 'Ответить на стук');
   }
 }

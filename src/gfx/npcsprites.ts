@@ -7,7 +7,7 @@ import { makeCanvas, mix } from './canvas';
 import { HD } from './hd';
 import { LOOKS, lookOf, type Look } from './looks';
 import { Pix } from './pixels';
-import type { FaceDef } from './portraits';
+import { SEDA_STYLE, type FaceDef } from './portraits';
 
 /** Холст кадра и точка опоры (середина ступней). */
 export const NPC_W = 44;
@@ -1271,12 +1271,12 @@ function operatorFrame(f: FaceDef, index: number): HTMLCanvasElement {
   const reach = act === 1, online = act === 2, greet = act === 4;
   const dy = index & 4 ? -1 : 0;
   const blink = !!(index & 2), turn = !!(index & 1);
-  const trim = '#efbc79', scarf = '#ad526e';
+  const trim = SEDA_STYLE.hatColor2, scarf = SEDA_STYLE.hatColor;
   const pal = {
     o: OUT, h: f.hair, H: lit(f.hair, .3), s: f.skin,
     d: shade(f.skin, .76), l: lit(f.skin, .17),
     c: f.cloth, C: lit(f.cloth, .27), D: shade(f.cloth, .65),
-    r: scarf, R: '#d97b8b', t: trim, b: '#373044', B: '#65516b',
+    r: scarf, R: lit(scarf, .24), t: trim, b: '#373044', B: '#65516b',
   };
   // Stable feet, split trousers and a scalloped kurta hem.
   p.blit([
@@ -1302,12 +1302,12 @@ function operatorFrame(f: FaceDef, index: number): HTMLCanvasElement {
     '.octctctco.',
     '..ooooooo..',
   ], pal, NPC_CX - 5, 22 + dy);
-  // Rear arm rests on the switchboard ledge.
+  // Each hand stays on its own side, with a short upper arm and bent elbow.
   p.line(14, 24 + dy, 12, 27 + dy, OUT, 4);
-  p.line(12, 27 + dy, 10, 26 + dy, OUT, 3);
+  p.line(12, 27 + dy, reach ? 10 : 13, (reach ? 25 : 28) + dy, OUT, 3);
   p.line(14, 24 + dy, 12, 27 + dy, pal.C, 2);
-  p.line(12, 27 + dy, 10, 26 + dy, pal.c, 2);
-  p.rect(9, 25 + dy, 3, 2, pal.s);
+  p.line(12, 27 + dy, reach ? 10 : 13, (reach ? 25 : 28) + dy, pal.c, 2);
+  p.rect(reach ? 9 : 12, (reach ? 24 : 27) + dy, 3, 2, pal.s);
   // Gathered bun and the loose embroidered scarf tail.
   p.blit([
     '.ohho.',
@@ -1324,8 +1324,8 @@ function operatorFrame(f: FaceDef, index: number): HTMLCanvasElement {
   p.blit([
     '...oooooo...',
     '..orRttRro..',
-    '.orHhhhHhro.',
-    '.ohHhhhHhho.',
+    '.orRrrrRrro.',
+    '.orttttttro.',
     '.ohhsssshho.',
     '.ohdsllssho.',
     '.ohdsssssso.',
@@ -1346,6 +1346,13 @@ function operatorFrame(f: FaceDef, index: number): HTMLCanvasElement {
   S(-2, 19, '#d88d7e');
   S(0, 20, '#914958');
   if (online) S(1, 20, '#914958');
+  // Compact square spectacles share the portrait's dark frames and pale glints.
+  for (const x of [-3, 0]) {
+    for (let u = 0; u < 3; u++) { S(x + u, 16, '#2a2a3a'); S(x + u, 18, '#2a2a3a'); }
+    S(x, 17, '#2a2a3a'); S(x + 2, 17, '#2a2a3a');
+    if (!blink) S(x + 1, 17, '#c8f0ff');
+  }
+  S(-1, 17, '#2a2a3a');
   // Steel headband, ear cup, brass hinge and stepped microphone boom.
   for (const [x, y] of [[-2,11],[-1,11],[0,12],[1,12],[2,13],[3,14]]) S(x!,y!,'#9b9bad');
   for (let y = 15; y <= 18; y++) {
@@ -1359,13 +1366,13 @@ function operatorFrame(f: FaceDef, index: number): HTMLCanvasElement {
   p.line(X(4), 19 + dy, 23, 25 + dy, '#241b31');
   p.line(23, 25 + dy, 23, 30 + dy, '#241b31');
   p.line(23, 30 + dy, 18, 31 + dy, '#241b31');
-  p.line(18, 31 + dy, 8, 25 + dy, '#241b31');
-  const handX = reach ? 8 : online ? X(4) : greet ? 17 : 16;
-  const handY = (reach ? 20 : online ? 17 : greet ? 25 : 27) + dy;
-  p.line(22, 24 + dy, 24, 27 + dy, OUT, 4);
-  p.line(24, 27 + dy, handX, handY, OUT, 3);
-  p.line(22, 24 + dy, 24, 27 + dy, pal.C, 2);
-  p.line(24, 27 + dy, handX, handY, pal.C, 2);
+  p.line(18, 31 + dy, 15, 31 + dy, '#241b31');
+  const handX = online ? 23 : greet ? 21 : 24;
+  const handY = (online ? 19 : greet ? 24 : 28) + dy;
+  p.line(22, 24 + dy, 25, (online ? 23 : 27) + dy, OUT, 4);
+  p.line(25, (online ? 23 : 27) + dy, handX, handY, OUT, 3);
+  p.line(22, 24 + dy, 25, (online ? 23 : 27) + dy, pal.C, 2);
+  p.line(25, (online ? 23 : 27) + dy, handX, handY, pal.C, 2);
   p.rect(handX - 1, handY - 1, 3, 3, pal.d);
   p.rect(handX - 1, handY - 1, 2, 2, pal.s);
   p.set(handX, handY - 1, pal.l);

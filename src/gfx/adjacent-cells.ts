@@ -1,4 +1,4 @@
-import { previewPassages } from '../world/preview-passages';
+import { openingInView, previewOpenings, type PreviewOpening } from '../world/preview-passages';
 import { drawSprite } from './atlas';
 import { TILE, VIEW_H, VIEW_W } from '../config';
 import { Tilemap } from '../engine/tilemap';
@@ -42,25 +42,27 @@ function snapshot(room: RoomDef, i: number, j: number) {
 }
 
 export class AdjacentCells {
-  private cells: { x:number; y:number; room:RoomDef; routes:string[][]; visible:boolean; image?:HTMLCanvasElement }[] = [];
+  private cells: { x:number; y:number; room:RoomDef; routes:PreviewOpening[]; visible:boolean; image?:HTMLCanvasElement }[] = [];
   private mask = new Path2D();
   private readonly terrain = new Path2D();
   constructor(private room: RoomDef) {
     room.footprint?.forEach((row,j)=>{
       for (let i=0;i<row.length;i++) {
         const next = row[i]==='0' && roomAtCell(room.x+i,room.y+j);
-        const routes = next && next.id !== room.id ? previewPassages(room,next,i,j) : [];
+        const routes = next && next.id !== room.id ? previewOpenings(room,next,i,j) : [];
         if (next && routes.length) this.cells.push({x:i*W,y:j*H,room:next,routes,visible:false});
         else this.terrain.rect(i*W,j*H,W,H);
       }
     });
   }
-  update(locked: boolean, visited: string[], gateOpen: (flag:string)=>boolean) {
+  update(locked: boolean, visited: string[], gateOpen: (flag:string)=>boolean, viewX: number, viewY: number,
+    viewW: number, viewH: number, playerX: number, playerY: number) {
     let changed = false;
     for (const cell of this.cells) {
       const visible = !locked && (cell.room.zone === this.room.zone ||
         visited.some(id => getRoom(id)?.zone === cell.room.zone)) &&
-        cell.routes.some(route => route.every(gateOpen));
+        cell.routes.some(route => route.gates.every(gateOpen) &&
+          openingInView(route,viewX/TILE,viewY/TILE,viewW/TILE,viewH/TILE,playerX/TILE,playerY/TILE));
       if (cell.visible !== visible) changed = true;
       cell.visible = visible;
     }

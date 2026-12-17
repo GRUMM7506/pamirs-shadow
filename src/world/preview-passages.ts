@@ -1,10 +1,30 @@
 import { boundaries, CELL_W, CELL_H, type RoomDef } from './room';
 
+export interface PreviewOpening {
+  gates: string[];
+  verticalTravel: boolean;
+  /** Two adjacent clear tiles, on the seam, in the current room's tile coordinates. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export function openingInView(opening: PreviewOpening, x: number, y: number, w: number, h: number, px: number, py: number): boolean {
+  // A neighbouring floor can graze the viewport from behind a solid side wall.
+  // Only the cell facing the doorway can look through it.
+  const span = opening.verticalTravel ? CELL_W : CELL_H;
+  const along = opening.verticalTravel ? opening.x : opening.y;
+  if (Math.floor((opening.verticalTravel ? px : py)/span) !== Math.floor(along/span)) return false;
+  return opening.x < x+w && opening.x+opening.w > x &&
+    opening.y < y+h && opening.y+opening.h > y;
+}
+
 // A cutout may touch several different sides of a room. Match both faces
 // at the same world coordinates, never a doorway elsewhere in the room.
-export function previewPassages(room: RoomDef, next: RoomDef, i: number, j: number): string[][] {
+export function previewOpenings(room: RoomDef, next: RoomDef, i: number, j: number): PreviewOpening[] {
   if (next.secret) return [];
-  const routes: string[][] = [];
+  const routes: PreviewOpening[] = [];
   const clear = (ch?: string) => ch !== undefined && !'#I^%?L'.includes(ch);
   for (const b of boundaries(room)) {
     if (b.i+b.dx !== i || b.j+b.dy !== j) continue;
@@ -28,9 +48,22 @@ export function previewPassages(room: RoomDef, next: RoomDef, i: number, j: numb
             gates.push(String(e.flag));
         }
       }
-      if (previous) routes.push([...new Set([...previous,...gates])]);
+      if (previous) routes.push({
+        verticalTravel: !!b.dy,
+        gates: [...new Set([...previous,...gates])],
+        // Include both faces of the seam so the preview is ready before
+        // the last source tile leaves the viewport.
+        x: x - (b.dx ? 0 : 1) + Math.min(0,b.dx),
+        y: y - (b.dy ? 0 : 1) + Math.min(0,b.dy),
+        w: 2,
+        h: 2,
+      });
       previous = gates;
     }
   }
   return routes;
+}
+
+export function previewPassages(room: RoomDef, next: RoomDef, i: number, j: number): string[][] {
+  return previewOpenings(room,next,i,j).map(opening => opening.gates);
 }

@@ -1689,7 +1689,8 @@ export class Play implements Scene, PlayerHost {
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
-    this.adjacent?.update(this.lockedDoors, this.save.visited, flag => gateOpen(this,flag));
+    this.adjacent?.update(this.lockedDoors, this.save.visited, flag => gateOpen(this,flag),
+      camX, camY, viewW, viewH, this.player.cx, this.player.cy);
     this.adjacent?.draw(ctx, camX, camY);
     ctx.save();
     this.adjacent?.clip(ctx, camX, camY);

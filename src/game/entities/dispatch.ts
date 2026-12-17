@@ -1,3 +1,4 @@
+import { callRouter, signalRelay, scanPad } from '../../gfx/city-hardware';
 import { lineTerminal } from '../../gfx/line-terminal';
 import { expedition } from '../../world/expedition-mode';
 import { local } from '../../story/lost-address';
@@ -45,12 +46,16 @@ export class DispatchPad extends Entity {
 
   override update(p: Play): void {
     if (!p.save.flags[DASH] && p.player.state === 'dash' && closeTo(this, p, 17))
-      latch(p, DASH, 'Педаль утоплена. Противовес поднял заслонку.');
+      latch(p, DASH, expedition ? local('Датчик поймал рывок. Проход открыт.', 'Датчик рахнаро ҳис кард. Роҳ кушода шуд.', 'Dash detected. Gate open.') : 'Педаль утоплена. Противовес поднял заслонку.');
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const ok = !!p.save.flags[DASH];
     const floor = y + TILE;
+    if (expedition) {
+      scanPad(ctx, x + 8, floor, ok, p.time);
+      return;
+    }
     const gateX = x + 9 * TILE + 7;
     ctx.strokeStyle = ok ? '#917d68' : '#af8865';
     ctx.lineWidth = 1;
@@ -92,10 +97,10 @@ export class DispatchSprint extends Entity {
     if (this.atReceiver(p) && p.input.pressed('up')) {
       p.input.consume();
       this.remaining = 0;
-      latch(p, SIGNAL, this.returnHatch ? 'Звонок слева. Люк над рычагом открыт.' : 'Линия замкнулась. Из шахты ответил звонок.');
+      latch(p, SIGNAL, this.returnHatch ? local('Сигнал принят. Люк над передатчиком открыт.', 'Сигнал қабул шуд. Даричаи болои фиристанда кушода шуд.', 'Signal received. Hatch above transmitter open.') : 'Линия замкнулась. Из шахты ответил звонок.');
       return;
     }
-    if (--this.remaining === 0) p.toastMsg('Сигнал погас. Вернись к рычагу.', '#ddbc9b');
+    if (--this.remaining === 0) p.toastMsg(expedition ? local('Сигнал пропал. Перезапусти передатчик.', 'Сигнал гум шуд. Фиристандаро боз фаъол кун.', 'Signal lost. Restart the transmitter.') : 'Сигнал погас. Вернись к рычагу.', '#ddbc9b');
   }
 
   private atReceiver(p: Play): boolean {
@@ -106,26 +111,29 @@ export class DispatchSprint extends Entity {
     const ok = !!p.save.flags[SIGNAL];
     const live = this.remaining > 0;
     const dx = RECEIVER_TILES * TILE;
-    drawStoryProp(ctx, 'relayReceiver', x + dx + 8, y + 16, ok ? 2 : +live);
-    // Twin weathered wires follow the wall instead of forming a luminous UI rectangle.
-    for (let line = 0; line < 2; line++) {
-      ctx.strokeStyle = line ? '#9b8061' : '#393342';
-      ctx.lineWidth = line ? 1 : 3;
-      ctx.beginPath();
-      ctx.moveTo(x + 8, y - 12);
-      ctx.lineTo(x + 8, y - 43);
-      ctx.lineTo(x + 8 + dx / 2, y - 39);
-      ctx.lineTo(x + 8 + dx, y - 43);
-      ctx.lineTo(x + 8 + dx, y - 12);
-      ctx.stroke();
-    }
-    drawStoryProp(ctx, 'relay', x + 8, y + 16, (ok ? 2 : +live));
-    if (live) {
-      const t = 1 - this.remaining / WINDOW;
-      ctx.fillStyle = '#e6c48a';
-      ctx.fillRect(x + 6 + Math.round(dx * t), y - 44 + Math.round((1 - Math.abs(2 * t - 1)) * 4), 4, 2);
-      ctx.fillStyle = '#bd9765';
-      ctx.fillRect(x - 3, y - 25, Math.round(22 * this.remaining / WINDOW), 1);
+    if (expedition) signalRelay(ctx, x + 8, y + 16, p.time, live ? 1 - this.remaining / WINDOW : 0, ok);
+    else {
+      drawStoryProp(ctx, 'relayReceiver', x + dx + 8, y + 16, ok ? 2 : +live);
+      // Twin weathered wires follow the wall instead of forming a luminous UI rectangle.
+      for (let line = 0; line < 2; line++) {
+        ctx.strokeStyle = line ? '#9b8061' : '#393342';
+        ctx.lineWidth = line ? 1 : 3;
+        ctx.beginPath();
+        ctx.moveTo(x + 8, y - 12);
+        ctx.lineTo(x + 8, y - 43);
+        ctx.lineTo(x + 8 + dx / 2, y - 39);
+        ctx.lineTo(x + 8 + dx, y - 43);
+        ctx.lineTo(x + 8 + dx, y - 12);
+        ctx.stroke();
+      }
+      drawStoryProp(ctx, 'relay', x + 8, y + 16, (ok ? 2 : +live));
+      if (live) {
+        const t = 1 - this.remaining / WINDOW;
+        ctx.fillStyle = '#e6c48a';
+        ctx.fillRect(x + 6 + Math.round(dx * t), y - 44 + Math.round((1 - Math.abs(2 * t - 1)) * 4), 4, 2);
+        ctx.fillStyle = '#bd9765';
+        ctx.fillRect(x - 3, y - 25, Math.round(22 * this.remaining / WINDOW), 1);
+      }
     }
     if (ok && this.returnHatch) {
       // Three successive lights point back from the receiver to the hatch.
@@ -134,7 +142,7 @@ export class DispatchSprint extends Entity {
         for (let j=-4;j<=4;j++) ctx.fillRect(x+dx-35-i*10+Math.abs(j), y-56+j, 2, 1);
       }
     }
-    if (!ok && closeTo(this, p, 29)) prompt(p, x + 8, y - 56, live ? 'Запустить снова' : 'Поднять рычаг');
+    if (!ok && closeTo(this, p, 29)) prompt(p, x + 8, y - 56, live ? 'Запустить снова' : expedition ? local('Передать сигнал', 'Сигнал фирист', 'Send signal') : 'Поднять рычаг');
     if (!ok && live && this.atReceiver(p)) prompt(p, x + dx + 8, y - 56, 'Замкнуть линию');
   }
 
@@ -189,7 +197,7 @@ export class DispatchBoard extends Entity {
     }
     if (this.part === 'switch') {
       if (!f[SIGNAL]) {
-        p.toastMsg('Провод молчит. Вернись к сигнальному реле.', '#e8c39d');
+        p.toastMsg('Нет сигнала. Вернись к реле во дворе.', '#e8c39d');
         return;
       }
       if (this.paired && !f[CALLED]) {
@@ -197,7 +205,7 @@ export class DispatchBoard extends Entity {
         const side = (p.player.cx - this.cx) * (this.returning ? -1 : 1);
         if (side < 8 || !p.player.onGround) {
           sound.sfx('neon_off');
-          p.toastMsg('Гудок идёт из другого гнезда.', '#efc284');
+          p.toastMsg(this.returning ? local('Подтверди слева.', 'Аз чап тасдиқ кун.', 'Confirm on the left.') : local('Вызов справа.', 'Занг аз рост.', 'Incoming call on the right.'), '#efc284');
           return;
         }
         if (!this.returning) {
@@ -244,8 +252,9 @@ export class DispatchBoard extends Entity {
       return;
     }
     if (expedition && this.part === 'start') lineTerminal(ctx, x - 21, y + 16, done ? 'linked' : 'call', p.time, 'desk');
+    else if (expedition) callRouter(ctx, x + 8, y + 16, p.time, !!p.save.flags[SIGNAL], this.returning, lit);
     else drawStoryProp(ctx, 'switchboard', x + (this.part === 'switch' ? 8 : -22), y + 16, Number(lit) + (this.part === 'switch' ? 0 : this.part === 'start' ? 2 : 4));
-    if (this.paired && this.part === 'switch' && p.save.flags[SIGNAL]) {
+    if (!expedition && this.paired && this.part === 'switch' && p.save.flags[SIGNAL]) {
       const pulse = p.time % 48;
       for (const side of [-1, 1]) {
         const active = !lit && side === (this.returning ? -1 : 1);
@@ -277,7 +286,13 @@ export class DispatchBoard extends Entity {
       ctx.drawImage(npcDetailFrame('seda', NPCS.seda!.face, seda, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
     }
-    if (closeTo(this, p, 38)) prompt(p, x + 7, y - 73, this.part === 'switch' ? (this.returning && !lit ? 'Соединить' : 'Принять вызов') : 'Поговорить с Седой');
+    if (!closeTo(this, p, 38)) return;
+    const label = this.part !== 'switch' ? local('Поговорить с Седой', 'Бо Седа суҳбат кун', 'Talk to Seda')
+      : lit || !p.save.flags[SIGNAL] ? local('Проверить линию', 'Хатро санҷ', 'Check line')
+      : this.returning ? local('Соединить слева', 'Аз чап пайваст кун', 'Connect on left')
+      : this.paired ? local('Принять справа', 'Аз рост қабул кун', 'Answer on right')
+      : local('Принять вызов', 'Зангро қабул кун', 'Answer call');
+    prompt(p, x + 7, y - 73, label);
   }
 
   override lights(p: Play): void {

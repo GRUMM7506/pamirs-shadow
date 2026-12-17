@@ -113,9 +113,9 @@ const story = {
     ],
     [
       'hero',
-      'Соедини нас. Слышите меня? Я спущусь к вам. Пока я иду, держите пружину.',
-      'Моро пайваст кун. Маро мешунавед? Наздатон мефароям. То расиданам пружинаро нигоҳ доред.',
-      'Put me through. Can you hear me? I’m coming down. Hold that spring until I get there.',
+      'Соедини нас. Слышите меня? Держите ставню, я спускаюсь. Запущу привод снаружи.',
+      'Моро пайваст кун. Маро мешунавед? Пардаро нигоҳ доред, ман мефароям. Муҳаррикро аз берун ба кор меандозам.',
+      'Put me through. Can you hear me? Hold the shutter. I’m coming down to restart the motor from outside.',
     ],
     [
       'seda',
@@ -137,9 +137,9 @@ const story = {
     ],
     [
       'hero',
-      'Тяга на упоре. Отпускайте по одному.',
-      'Фишанг маҳкам аст. Як-як сар диҳед.',
-      'The crank is locked. Let go one finger at a time.',
+      'Привод держит ставню. Отпускайте по одному.',
+      'Муҳаррик пардаро нигоҳ медорад. Як-як сар диҳед.',
+      'The motor is holding the shutter. Let go one finger at a time.',
     ],
     [
       'signmaker',

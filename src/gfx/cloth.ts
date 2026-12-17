@@ -16,6 +16,7 @@ export class Ribbon {
   private rx: Float32Array;
   private ry: Float32Array;
   private t = 0;
+  private back = 0;
 
   constructor(
     n: number,
@@ -49,6 +50,8 @@ export class Ribbon {
   update(ax: number, ay: number, back: number, wind: number, floorY: number): void {
     const { x, y, px, py, n, seg } = this;
     this.t++;
+    // Разворот проходит через инерцию ткани, без щелчка на другую сторону.
+    this.back += (back - this.back) * 0.18;
     this.ox.set(x);
     this.oy.set(y);
     // слишком далеко от привязки (смена комнаты) — не тянуть через весь экран
@@ -64,9 +67,13 @@ export class Ribbon {
       py[i] = y[i]!;
       // лёгкая ткань: слабая тяжесть, ветер и постоянное трепетание
       const flutter = Math.sin(this.t * 0.21 + i * 1.1) * 0.05 + Math.sin(this.t * 0.13 + i * 0.7) * 0.04;
-      x[i] = x[i]! + vx + back * 0.035 + wind * (0.1 + 0.12 * k) + flutter * (0.4 + Math.abs(wind) * 2);
+      x[i] = x[i]! + vx + this.back * (0.12 + 0.06 * k) + wind * (0.1 + 0.12 * k) + flutter * (0.4 + Math.abs(wind) * 2);
       y[i] = y[i]! + vy + 0.07 + flutter * 0.5;
     }
+    // У шеи ткань выходит вбок поверх плеча, затем свободно провисает.
+    // Это сохраняет читаемый кончик даже в безветренном покое.
+    x[1] = ax + this.back * seg * 0.9;
+    y[1] = ay + seg * 0.4;
     for (let it = 0; it < 3; it++) {
       for (let i = 1; i < n; i++) {
         const dx = x[i]! - x[i - 1]!;
@@ -84,11 +91,13 @@ export class Ribbon {
    * Лента с тёмной обводкой и тенью по нижней кромке. accent — поперечные полосы, как на атласе
    * (таджикская ткань с переливом): по ним видно, как шарф перекручивается и полощется.
    */
-  render(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number, color: string, shade: string, outline: string, accent?: string): void {
+  render(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number, color: string, shade: string, outline: string, accent?: string, anchorX?: number, anchorY?: number): void {
     const { n, rx, ry } = this;
+    const dx = anchorX === undefined ? 0 : anchorX - (this.ox[0]! + (this.x[0]! - this.ox[0]!) * a - camX);
+    const dy = anchorY === undefined ? 0 : anchorY - (this.oy[0]! + (this.y[0]! - this.oy[0]!) * a - camY);
     for (let i = 0; i < n; i++) {
-      rx[i] = this.ox[i]! + (this.x[i]! - this.ox[i]!) * a - camX;
-      ry[i] = this.oy[i]! + (this.y[i]! - this.oy[i]!) * a - camY;
+      rx[i] = this.ox[i]! + (this.x[i]! - this.ox[i]!) * a - camX + dx;
+      ry[i] = this.oy[i]! + (this.y[i]! - this.oy[i]!) * a - camY + dy;
     }
     const o = 1 / Math.min(2, HD.s) + 0.35;
     this.shape(ctx, o, 0);
@@ -115,7 +124,7 @@ export class Ribbon {
   private bands(ctx: CanvasRenderingContext2D, color: string): void {
     const { n, rx, ry } = this;
     ctx.beginPath();
-    for (let i = 2; i < n - 1; i += 2) {
+    for (let i = n - 3; i < n - 1; i++) {
       const tx = rx[i + 1]! - rx[i - 1]!;
       const ty = ry[i + 1]! - ry[i - 1]!;
       const d = Math.hypot(tx, ty) || 1;
@@ -154,8 +163,8 @@ export class Ribbon {
         const side = pass === 0 ? w + grow : inset > 0 ? w * (1 - inset * 2) : -(w + grow);
         const ex = i === n - 1 ? tx * grow : i === 0 ? -tx * grow : 0;
         const ey = i === n - 1 ? ty * grow : i === 0 ? -ty * grow : 0;
-        const x = rx[i]! + nx * side + ex;
-        const y = ry[i]! + ny * side + ey;
+        const x = Math.round((rx[i]! + nx * side + ex) * 2) / 2;
+        const y = Math.round((ry[i]! + ny * side + ey) * 2) / 2;
         if (pass === 0 && j === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }

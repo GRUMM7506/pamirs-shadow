@@ -1,3 +1,4 @@
+import { safetySwitch } from '../../gfx/city-hardware';
 import { lineTerminal } from '../../gfx/line-terminal';
 /** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
 import { addressExchange, addressRoute, local } from '../../story/lost-address';
@@ -507,6 +508,10 @@ export class Lever extends Entity {
     }
     if (this.flag === 'c_rating_start') {
       lineTerminal(ctx, x + 5, y + 3, this.on ? 'linked' : 'call', p.time, 'panel');
+    }
+    if (expedition && p.def.zone === 'city') {
+      safetySwitch(ctx, x + 5, y + 15, this.on, p.time);
+      return;
     }
     // основание на болтах
     ctx.fillStyle = '#0d0716';
