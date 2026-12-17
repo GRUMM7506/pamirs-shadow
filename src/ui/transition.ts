@@ -78,8 +78,8 @@ function wipe(ctx: CanvasRenderingContext2D, dir: string, f: number): void {
 function iris(ctx: CanvasRenderingContext2D, p: Play, f: number): void {
   const k = ease(1 - f / IRIS);
   const pl = p.player;
-  const cx = pl.x + pl.body.w / 2 - p.cam.x;
-  const cy = pl.y + pl.body.h / 2 - p.cam.y;
+  const cx = (pl.x + pl.body.w / 2 - p.cam.x) * p.cam.zoom;
+  const cy = (pl.y + pl.body.h / 2 - p.cam.y) * p.cam.zoom;
   const far = Math.hypot(Math.max(cx, VIEW_W - cx), Math.max(cy, VIEW_H - cy)) + 8;
   const r = Math.max(0, k * far);
   ctx.fillStyle = INK;

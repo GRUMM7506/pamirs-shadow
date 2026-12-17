@@ -84,9 +84,8 @@ export class DialogModal implements Modal {
     const pl = p.player;
     const other = hero ? null : speakerIn(p, line.who);
     // окно рисуется в опорном кадре 480×270, а камера считает от края видимого: на широком или высоком экране — со сдвигом
-    const camX = p.cam.x + FRAME.ox;
-    const camY = p.cam.y + FRAME.oy;
-    const speakX = other ? other.x + other.w / 2 - camX : pl.x + pl.body.w / 2 - camX;
+    const speaker = other ? other.x + other.w / 2 : pl.x + pl.body.w / 2;
+    const speakX = (speaker - p.cam.x) * p.cam.zoom - FRAME.ox;
     const h = Math.max(60, lines.length * 11 + 24);
     const w = VIEW_W - 24;
     const x = 12;
@@ -100,7 +99,8 @@ export class DialogModal implements Modal {
         top = Math.min(top, e.y);
         bottom = Math.max(bottom, e.y + e.h);
       }
-      this.top = bottom - camY > VIEW_H - h - 18 && top - camY - 14 > h + 24;
+      this.top = (bottom - p.cam.y) * p.cam.zoom - FRAME.oy > VIEW_H - h - 18 &&
+        (top - p.cam.y) * p.cam.zoom - FRAME.oy - 14 > h + 24;
     }
     const k = Math.min(1, this.age / 10);
     const slide = Math.round((1 - k) * (1 - k) * 8) * (this.top ? -1 : 1);

@@ -10,6 +10,12 @@ export class Camera {
   py = 0;
   boundsW = VIEW_W;
   boundsH = VIEW_H;
+  // Only the world zooms. UI coordinates stay in the full logical frame.
+  zoom = 1;
+  viewW = VIEW_W;
+  viewH = VIEW_H;
+  private frameW = 0;
+  private frameH = 0;
   look = 0;
   shakeT = 0;
   shakeMag = 0;
@@ -27,40 +33,57 @@ export class Camera {
   setBounds(w: number, h: number): void {
     this.boundsW = w;
     this.boundsH = h;
+    this.frameW = 0;
+    this.fit();
+  }
+
+  /** Keep the current centre on resize, including while paused or taking a photo. */
+  fit(): void {
+    if (this.frameW === VIEW_W && this.frameH === VIEW_H) return;
+    const cx = this.x + this.viewW / 2, cy = this.y + this.viewH / 2;
+    this.frameW = VIEW_W;
+    this.frameH = VIEW_H;
+    this.zoom = Math.max(1, VIEW_W / this.boundsW, VIEW_H / this.boundsH);
+    this.viewW = Math.min(this.boundsW, VIEW_W / this.zoom);
+    this.viewH = Math.min(this.boundsH, VIEW_H / this.zoom);
+    this.px = this.x = this.clampX(cx - this.viewW / 2);
+    this.py = this.y = this.clampY(cy - this.viewH / 2);
   }
 
   snap(tx: number, ty: number): void {
-    this.x = this.clampX(tx - VIEW_W / 2);
+    this.fit();
+    this.x = this.clampX(tx - this.viewW / 2);
     this.biasNow = this.bias;
-    this.y = this.clampY(ty - VIEW_H / 2 + this.bias);
+    this.y = this.clampY(ty - this.viewH / 2 + this.bias);
     this.px = this.x;
     this.py = this.y;
     this.look = 0;
   }
 
   private clampX(x: number): number {
-    if (this.boundsW <= VIEW_W) return (this.boundsW - VIEW_W) / 2;
-    return clamp(x, 0, this.boundsW - VIEW_W);
+    if (this.boundsW <= this.viewW) return (this.boundsW - this.viewW) / 2;
+    return clamp(x, 0, this.boundsW - this.viewW);
   }
   private clampY(y: number): number {
-    if (this.boundsH <= VIEW_H) return (this.boundsH - VIEW_H) / 2;
-    return clamp(y, 0, this.boundsH - VIEW_H);
+    if (this.boundsH <= this.viewH) return (this.boundsH - this.viewH) / 2;
+    return clamp(y, 0, this.boundsH - this.viewH);
   }
 
   update(tx: number, ty: number, facing: number, vx: number, rng: Rng): void {
+    this.fit();
     this.px = this.x;
     this.py = this.y;
     if (this.lock) {
-      this.x += (this.clampX(this.lock.x - VIEW_W / 2) - this.x) * 0.08;
-      this.y += (this.clampY(this.lock.y - VIEW_H / 2) - this.y) * 0.08;
+      this.x += (this.clampX(this.lock.x - this.viewW / 2) - this.x) * 0.08;
+      this.y += (this.clampY(this.lock.y - this.viewH / 2) - this.y) * 0.08;
     } else {
       const lookTarget = Math.abs(vx) > 0.5 ? facing * 40 : this.look;
       this.look += (lookTarget - this.look) * 0.04;
       const fx = tx + this.look;
       this.biasNow += (this.bias - this.biasNow) * 0.05;
       const fy = ty - 10 + this.peek + this.biasNow;
-      const cx = this.x + VIEW_W / 2;
-      const cy = this.y + VIEW_H / 2;
+      const cx = this.x + this.viewW / 2;
+      const cy = this.y + this.viewH / 2;
       const dzx = 16;
       const dzy = 24;
       let nx = this.x;
@@ -92,9 +115,9 @@ export class Camera {
 
   /** Интерполированная позиция для рендера (дробная: рендер сам привязывает её к сетке экрана). */
   rx(alpha: number): number {
-    return this.px + (this.x - this.px) * alpha + this.ox;
+    return this.clampX(this.px + (this.x - this.px) * alpha + this.ox);
   }
   ry(alpha: number): number {
-    return this.py + (this.y - this.py) * alpha + this.oy;
+    return this.clampY(this.py + (this.y - this.py) * alpha + this.oy);
   }
 }

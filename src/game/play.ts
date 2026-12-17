@@ -517,7 +517,11 @@ export class Play implements Scene, PlayerHost {
       if (id === 'l_shore' && state === 4 && this.save.flags.fj_isk_apple) this.ents.push(new ShoreApple());
     }
     if (prevZone !== def.zone) {
-      this.banner = { title: this.zone.name, sub: this.zone.sub, t: 0 };
+      const lang = this.game.settings.lang;
+      const sub = expedition && this.def.id === 'c_roof' && !this.save.flags.c_dispatch_called
+        ? lang === 'tg' ? 'Хати чорум. Ду занг.' : lang === 'en' ? 'Line four. Two rings.' : 'Четвёртая линия. Два звонка.'
+        : this.zone.sub;
+      this.banner = { title: this.zone.name, sub, t: 0 };
       if (!this.save.splits[def.zone]) this.save.splits[def.zone] = this.save.time;
       if (prevZone) this.autosave();
     }
@@ -1643,12 +1647,16 @@ export class Play implements Scene, PlayerHost {
       this.prepareNextAtmos();
     }
     // камера дробная: целая часть идёт в координаты, остаток — общим сдвигом мира
-    const fcx = snap(this.cam.rx(a));
-    const fcy = snap(this.cam.ry(a));
+    this.cam.fit();
+    const { zoom, viewW, viewH } = this.cam;
+    const fcx = Math.min(this.map.pw - viewW, snap(this.cam.rx(a) * zoom) / zoom);
+    const fcy = Math.min(this.map.ph - viewH, snap(this.cam.ry(a) * zoom) / zoom);
+    ctx.save();
+    ctx.scale(zoom, zoom);
     const camX = Math.floor(fcx);
     const camY = Math.floor(fcy);
     const roomWX = this.def.x * ROOM_PX_W;
-    const camUp = this.map.ph - VIEW_H - fcy;
+    const camUp = this.map.ph - viewH - fcy;
     renderProfile.mark('background');
     if (this.def.indoor) {
       ctx.fillStyle = mix(this.zone.rock[0], '#000000', 0.3);
@@ -1660,9 +1668,6 @@ export class Play implements Scene, PlayerHost {
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
     blitLayer(ctx, this.layers.back, camX, camY);
-    // кадр шире или выше комнаты (вытянутый телефон, планшет): за её краем — зеркальное продолжение стен
-    const beyond = camX < 0 || camY < 0 || camX + VIEW_W > this.map.pw || camY + VIEW_H > this.map.ph;
-    if (beyond) this.renderBeyond(ctx, camX, camY, false);
     // лучи света — воздух комнаты: за героем, жителями и врагами, чтобы не засвечивать их.
     // Сверху их ещё приглушит темнота зоны, поэтому сила заранее поднята на столько же.
     const dark = this.def.dark ?? this.zone.dark;
@@ -1706,7 +1711,6 @@ export class Play implements Scene, PlayerHost {
     }
     // Маскировка тайника получает тот же туман, что обычная стена: проём не выдаёт себя пятном.
     if (!fogBack) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
-    if (beyond) this.renderBeyond(ctx, camX, camY, true);
     this.parts.render(ctx, camX, camY, false);
     ctx.restore();
 
@@ -1732,7 +1736,7 @@ export class Play implements Scene, PlayerHost {
     }
     this.liquidLights();
     // виньетка и тон зоны вмешиваются в карту света: один проход умножения на экран вместо двух
-    const graded = L.render(ctx, fcx, fcy, this.time, this.map, getPost().lightGrade(this.def.zone));
+    const graded = L.render(ctx, fcx, fcy, this.time, this.map, zoom === 1 ? getPost().lightGrade(this.def.zone) : null);
     renderProfile.mark('emissive');
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
@@ -1757,6 +1761,7 @@ export class Play implements Scene, PlayerHost {
     ctx.restore();
 
     // свечение огней и тон зоны (вместе с виньеткой)
+    ctx.restore();
     renderProfile.mark('post');
     const glitch = this.game.settings.flashes && !this.modal?.hidesHud ? this.glitch : 0;
     // полосы сбоя снимаются с кадра здесь: следом кадр читает свечение, и второе чтение ничего не стоит
@@ -1767,7 +1772,7 @@ export class Play implements Scene, PlayerHost {
     renderProfile.mark('ui');
     if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
-      ctx.translate(camX - fcx + FRAME.il, camY - fcy + FRAME.it);
+      ctx.translate((camX - fcx) * zoom + FRAME.il, (camY - fcy) * zoom + FRAME.it);
       for (const draw of this.labels) draw(ctx);
       ctx.restore();
       ctx.globalAlpha = 1;
@@ -1802,53 +1807,6 @@ export class Play implements Scene, PlayerHost {
       }
     }
     renderProfile.end();
-  }
-
-  /**
-   * Поля за краем комнаты. Комната — один экран 16:9, а кадр на телефоне шире (на планшете выше):
-   * вместо чёрных полос за краем рисуется отражение стен, пола и воды у этого края. Проёмы
-   * продолжаются коридором, земля — землёй; жители и враги не отражаются.
-   */
-  private renderBeyond(ctx: CanvasRenderingContext2D, camX: number, camY: number, front: boolean): void {
-    const pw = this.map.pw;
-    const ph = this.map.ph;
-    // край комнаты на экране и ширина поля за ним: слева, справа, сверху, снизу
-    const left = -camX;
-    const right = pw - camX;
-    const top = -camY;
-    const bottom = ph - camY;
-    for (let side = 0; side < 4; side++) {
-      const size = side === 0 ? left : side === 1 ? VIEW_W - right : side === 2 ? top : VIEW_H - bottom;
-      if (size <= 0) continue;
-      ctx.save();
-      ctx.beginPath();
-      if (side === 0) ctx.rect(-1, -1, left + 1, VIEW_H + 2);
-      else if (side === 1) ctx.rect(right, -1, size + 1, VIEW_H + 2);
-      else if (side === 2) ctx.rect(-1, -1, VIEW_W + 2, top + 1);
-      else ctx.rect(-1, bottom, VIEW_W + 2, size + 1);
-      ctx.clip();
-      // отражение относительно края комнаты
-      if (side < 2) {
-        ctx.translate(2 * (side === 0 ? left : right), 0);
-        ctx.scale(-1, 1);
-      } else {
-        ctx.translate(0, 2 * (side === 2 ? top : bottom));
-        ctx.scale(1, -1);
-      }
-      if (!front) {
-        blitLayer(ctx, this.layers.back, camX, camY);
-        this.liquids.renderBack(ctx, camX, camY, this.time);
-      } else {
-        this.liquids.render(ctx, camX, camY, this.time);
-        blitLayer(ctx, this.layers.front, camX, camY);
-        if (this.layers.fake) {
-          ctx.globalAlpha = this.fakeAlpha;
-          blitLayer(ctx, this.layers.fake, camX, camY);
-          ctx.globalAlpha = 1;
-        }
-      }
-      ctx.restore();
-    }
   }
 
   /** Призрак лучшего забега: полупрозрачный силуэт там, где герой был в это же время. */

@@ -224,8 +224,8 @@ const quiet = { k: 1, last: 0 };
 function heroBox(p: Play): void {
   const pl = p.player;
   // HUD живёт в кадре без вырезов экрана: герой пересчитывается в его координаты
-  L.hx = Math.round(pl.x - p.cam.x) - 6 - FRAME.il;
-  L.hy = Math.round(pl.y - p.cam.y) - 12 - FRAME.it;
+  L.hx = Math.round((pl.x - p.cam.x) * p.cam.zoom) - 6 - FRAME.il;
+  L.hy = Math.round((pl.y - p.cam.y) * p.cam.zoom) - 12 - FRAME.it;
   L.hw = pl.body.w + 12;
   L.hh = pl.body.h + 16;
 }

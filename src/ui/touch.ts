@@ -265,7 +265,7 @@ interface SeenEnt {
 }
 interface SeenScene {
   ents?: readonly SeenEnt[];
-  cam?: { x: number; y: number };
+  cam?: { x: number; y: number; zoom?: number };
 }
 /** Насколько гаснет кнопка, под которой враг или житель (доля от обычной яркости). */
 const VEIL_MIN = 0.35;
@@ -296,10 +296,11 @@ export class TouchControls {
     for (let i = 0; i < ents.length; i++) {
       const e = ents[i]!;
       if (e.dead || !(e.enemy || e.talking !== undefined)) continue;
-      const x = e.x - cam.x - FRAME.il;
-      const y = e.y - cam.y - FRAME.it;
-      const nx = cx < x ? x : cx > x + e.w ? x + e.w : cx;
-      const ny = cy < y ? y : cy > y + e.h ? y + e.h : cy;
+      const zoom = cam.zoom ?? 1;
+      const x = (e.x - cam.x) * zoom - FRAME.il;
+      const y = (e.y - cam.y) * zoom - FRAME.it;
+      const nx = cx < x ? x : cx > x + e.w * zoom ? x + e.w * zoom : cx;
+      const ny = cy < y ? y : cy > y + e.h * zoom ? y + e.h * zoom : cy;
       if ((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy) < r * r) return true;
     }
     return false;
