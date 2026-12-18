@@ -683,6 +683,21 @@ export class ShieldBearer extends Enemy {
   }
 }
 
+// Aquatic movement keeps the entire body in water, leaving diving bells safe.
+function swimMove(e: Enemy, p: Play, vx: number, vy: number): [boolean, boolean] {
+  if (!p.lakeCurrents) return e.move(p, vx, vy);
+  const wet = (x: number, y: number): boolean =>
+    p.map.at(x, y) === T.WATER &&
+    p.map.at(x + e.w - 1, y) === T.WATER &&
+    p.map.at(x, y + e.h - 1) === T.WATER &&
+    p.map.at(x + e.w - 1, y + e.h - 1) === T.WATER;
+  const canX = wet(e.x + Math.sign(vx) * Math.ceil(Math.abs(vx)), e.y);
+  const [hx] = e.move(p, canX ? vx : 0, 0);
+  const canY = wet(e.x, e.y + Math.sign(vy) * Math.ceil(Math.abs(vy)));
+  const [, hy] = e.move(p, 0, canY ? vy : 0);
+  return [hx || !canX, hy || !canY];
+}
+
 // 7. Тень-рыба: плавает в воде, делает выпад.
 export class Fish extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
@@ -720,7 +735,7 @@ export class Fish extends Enemy {
       }
       const nx = this.cx + this.facing * 8;
       if (!this.inWater(p, nx, this.cy) || p.map.solidRect(this.x + this.facing * 2, this.y, this.w, this.h)) this.facing *= -1;
-      this.move(p, this.facing * 0.7, Math.sin(this.t * 0.05) * 0.2);
+      swimMove(this, p, this.facing * 0.7, Math.sin(this.t * 0.05) * 0.2);
       if (plInWater && this.distToPlayer(p) < 110 && this.stateT > 60) {
         this.facing = pl.cx > this.cx ? 1 : -1;
         this.setState(1);
@@ -734,7 +749,7 @@ export class Fish extends Enemy {
         this.setState(2);
       }
     } else {
-      this.move(p, this.vx, this.vy);
+      swimMove(this, p, this.vx, this.vy);
       this.vx *= 0.96;
       this.vy *= 0.96;
       if (!this.inWater(p, this.cx, this.cy)) this.vy += 0.5;
@@ -760,7 +775,7 @@ export class Jelly extends Enemy {
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
-    this.move(p, Math.sin(this.t * 0.013) * 0.3, (this.homeY + Math.sin(this.t * 0.03) * 24 - this.y) * 0.03);
+    swimMove(this, p, Math.sin(this.t * 0.013) * 0.3, (this.homeY + Math.sin(this.t * 0.03) * 24 - this.y) * 0.03);
     if (this.state === 0 && this.stateT > 140 && this.distToPlayer(p) < 160) {
       this.setState(1);
       this.windup = 40;

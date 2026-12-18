@@ -15,6 +15,8 @@ const strand = build('l_shore', 'Берег', -4, -10, ['110','011','001'], {
   pockets: [[85,43,88,45]],
   openings: [[0,6,0,10],[73,48,76,50]],
 }, [
+  { type:'enemy', kind:'crawler', x:36,y:10 },
+  { type:'enemy', kind:'bat', x:76,y:35 },
   { type:'sign', x:30,y:10, text:'Деревня — по сухим камням на запад. К водоводу — вниз по ступеням. Вода под настилом глубже, чем кажется.' },
   { type:'sign', x:80,y:27, text:'Верёвка сгнила. Возвращайся по каменным ступеням.' },
   ...cache('l_shore:watermark',86,45,3,35),
@@ -37,6 +39,8 @@ const cliffs = build('l_cliffs', 'Скалистый берег', -7, -12, ['100
   pockets: [[3,7,9,8],[84,57,88,59]],
   openings: [[0,40,0,44],[89,40,89,44]],
 }, [
+  { type:'enemy', kind:'crab', x:43,y:44 },
+  { type:'enemy', kind:'bat', x:16,y:32 },
   { type:'sign', x:37,y:44, text:'За разломами — деревня. На узкой полке остановись и снова разбегись. Старый дозорный путь уходит вверх.' },
   ...cache('l_cliffs:survey',4,8,5,45),
   ...cache('l_cliffs:lower',86,59,3,30),
@@ -56,6 +60,7 @@ const village = build('l_village', 'Деревня', -10, -10, ['111','100'], {
   pockets: [[3,24,10,26]],
   openings: [[0,6,0,10],[89,6,89,10]],
 }, [
+  { type:'enemy', kind:'crawler', x:40,y:10 },
   { type:'gate', x:1,y:6,h:5,flag:'l_lantern_lit',style:'shutter' },
   { type:'save', id:'l_village', x:4,y:10 },
   { type:'lever', x:9,y:10, flag:'l_lantern_lit' },

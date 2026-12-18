@@ -85,3 +85,23 @@ test('Gates occupy clear openings and vertical grilles span rock to rock', () =>
     }
   }
 });
+
+test('Diving rooms have no sealed voids apart from the pump-operated bilge', () => {
+  for (const room of EXPEDITION.filter(r => r.zone === 'lake' && r.rows.some(row => row.includes('~')))) {
+    const width = room.rows[0].length;
+    const open = new Set<number>();
+    for (const [y,row] of room.rows.entries()) for (let x=0;x<width;x++) {
+      if (row[x] === '#') continue;
+      if (room.id === 'l_wreck' && x >= 8 && x <= 12 && y >= 13 && y <= 16) continue;
+      open.add(y * width + x);
+    }
+    const queue = [Math.min(...open)];
+    for (const k of queue) {
+      if (!open.delete(k)) continue;
+      queue.push(k-width,k+width);
+      if (k%width) queue.push(k-1);
+      if (k%width < width-1) queue.push(k+1);
+    }
+    expect([...open].slice(0,3).map(k=>[k%width,Math.floor(k/width)]), room.id).toEqual([]);
+  }
+});

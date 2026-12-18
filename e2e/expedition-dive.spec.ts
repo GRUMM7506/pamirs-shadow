@@ -260,14 +260,46 @@ test('Dive • the upper current carries a resting swimmer, but a stroke can bea
   expect(back.x).toBeGreaterThan(68);
 });
 
-test('Dive • cross below the opposing jet and surface in the next chamber on one breath', async ({ page }) => {
+test('Dive • cross below the opposing jet and surface in the next chamber on one breath', async ({
+  page,
+}) => {
   const { place, read, move } = await dive(page);
   await place('l_deep', 28, 27);
   const start = await read();
   await move(['ArrowDown'], 'stay', 47);
   const cross = await move(['ArrowRight'], 'stay', 213);
   const end = await move(['ArrowUp'], 'stay', 80);
-  expect(end.y, JSON.stringify({cross,end})).toBeLessThan(28);
+  expect(end.y, JSON.stringify({ cross, end })).toBeLessThan(28);
   expect(end.x).toBeGreaterThan(48);
   expect(end.hp).toBe(start.hp);
+});
+
+test('Dive • live fish and jellyfish patrol without entering stone or air pockets', async ({ page }) => {
+  const { place } = await dive(page);
+  for (const [room, x, y] of [
+    ['l_guide_current', 71, 9],
+    ['l_tunnel', 39, 26],
+    ['l_wreck', 50, 36],
+    ['l_deep', 93, 13],
+  ] as const) {
+    await place(room, x, y);
+    const result = await page.evaluate((water) => {
+      const g = (window as unknown as W).__game;
+      const p = g.scene as Play;
+      const mobs = p.ents.filter((e) => e.enemy);
+      const start = mobs.map((e) => [e.x, e.y]);
+      let moved = false;
+      for (let i = 0; i < 180; i++) {
+        g.update();
+        for (const [j, e] of mobs.entries()) {
+          if (e.dead) continue;
+          if (Math.hypot(e.x - start[j][0], e.y - start[j][1]) > 4) moved = true;
+          for (const x of [e.x, e.x + e.w - 1])
+            for (const y of [e.y, e.y + e.h - 1]) if (p.map.at(x, y) !== water) return { x, y };
+        }
+      }
+      return moved;
+    }, T.WATER);
+    expect(result, room).toBe(true);
+  }
 });

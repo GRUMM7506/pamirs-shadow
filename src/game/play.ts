@@ -1,3 +1,5 @@
+import { bilgeWindow } from '../gfx/submerged';
+import { lakeBed } from '../gfx/lake-bed';
 import { boatReply, lakeStreet } from '../gfx/expedition-lake';
 import { fallsLayout } from '../world/falls-layout';
 import { AdjacentCells } from '../gfx/adjacent-cells';
@@ -1721,6 +1723,7 @@ export class Play implements Scene, PlayerHost {
     if (expedition && this.def.id === 'c_roof')
       lineTerminal(ctx, 35 * TILE + 1 - camX, 24 * TILE - camY, this.cinematic ? 'call' : 'idle', this.time);
     this.liquids.renderBack(ctx, camX, camY, this.time);
+    if(this.lakeCurrents) lakeBed(ctx,this.map,camX,camY,viewW,viewH,this.time);
     // на арене стража дымка стелется за бойцами: поверх она выбеливала их контур, и удар читался хуже
     const fogBack = !!this.def.boss;
     if (fogBack) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
@@ -1745,6 +1748,8 @@ export class Play implements Scene, PlayerHost {
     ctx.save();
     this.adjacent?.clip(ctx, camX, camY);
     blitLayer(ctx, this.layers.front, camX, camY);
+    if (expedition && this.def.id === 'l_wreck')
+      bilgeWindow(ctx, camX, camY, !!this.save.flags.l_hold_drained, this.time);
     ctx.restore();
     if (this.layers.fake) {
       ctx.globalAlpha = this.fakeAlpha;

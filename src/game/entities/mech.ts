@@ -630,7 +630,7 @@ export class Current extends Entity {
   override update(p: Play): void {
     if (this.stopFlag && p.save.flags[this.stopFlag]) this.flow = 0;
     else if (this.reverseFlag) this.flow = (p.save.flags[this.reverseFlag] ? -1 : 1) * this.initialFlow;
-    if (this.flow === 0) return;
+    if (this.flow === 0 || this.readable) return;
     if (this.t % 3 === 0) {
       p.parts.spawn(this.x + p.rng.range(0, this.w), this.y + this.h - p.rng.range(2, 10), this.flow * 1.5, 0, 30, '#e0f8ff', 1, 0, PK.STREAK, 1);
     }
@@ -645,20 +645,69 @@ export class Current extends Entity {
     }
   }
 
-  // В Подводном ходе важно видеть оба встречных течения сквозь толщу воды.
-  renderEmit(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  // Draw after the water pass: flowing, broken ribbons stay legible at depth.
+  renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     if (!this.readable || this.flow === 0) return;
     const dir = Math.sign(this.flow);
-    const span = this.w - 18;
-    if (span <= 0) return;
-    for (let i = 0; i < span; i += 24) {
-      const px = x + 9 + Math.round(((this.t * this.flow * 1.5 + i) % span + span) % span);
-      const py = y + 7 + (i % 7);
-      ctx.fillStyle = 'rgba(181,220,226,0.34)';
-      ctx.fillRect(px - (dir > 0 ? 8 : 0), py + 1, 8, 1);
-      ctx.fillStyle = 'rgba(213,239,242,0.64)';
-      ctx.fillRect(px - (dir > 0 ? 3 : 0), py, 4, 1);
+    const wrap = (v: number, span: number): number => ((v % span) + span) % span;
+    const blockers = [
+      ...p.map.solids.filter(s => s.active),
+      ...p.ents.filter(e => !e.dead && e.enemy),
+      { x: p.player.x, y: p.player.y, w: p.player.body.w, h: p.player.body.h },
+    ];
+    ctx.save();
+    // The current volume may overlap banks, islands and dry ledges.
+    ctx.beginPath();
+    for (let ty = Math.floor(this.y / TILE); ty < Math.ceil((this.y + this.h) / TILE); ty++) {
+      for (let tx = Math.floor(this.x / TILE); tx < Math.ceil((this.x + this.w) / TILE); tx++) {
+        if (p.map.raw(tx, ty) !== T.WATER) continue;
+        const left = Math.max(this.x, tx * TILE), top = Math.max(this.y, ty * TILE);
+        const right = Math.min(this.x + this.w, (tx + 1) * TILE);
+        const bottom = Math.min(this.y + this.h, (ty + 1) * TILE);
+        ctx.rect(x + left - this.x, y + top - this.y, right - left, bottom - top);
+      }
     }
+    ctx.clip();
+    const pixel = (px: number, py: number, w: number, h: number, color: string): void => {
+      px = Math.round(px); py = Math.round(py);
+      const wx = this.x + px, wy = this.y + py;
+      if (px < 1 || py < 1 || px + w >= this.w || py + h >= this.h) return;
+      // Leave breathing room around silhouettes, including moving gates.
+      if (blockers.some(b => wx < b.x + b.w + 3 && wx + w > b.x - 3 && wy < b.y + b.h + 3 && wy + h > b.y - 3)) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(x + px, y + py, w, h);
+    };
+    // Layered advection: broad dim ribbons, silver threads and faster foam.
+    // Long dissolving tails and bright leading droplets communicate direction.
+    for (let row = 0; row < Math.ceil(this.h / 15); row++) {
+      const baseline = 7 + row * 15;
+      for (let i = 0; i < Math.ceil(this.w / 56); i++) {
+        const seed = row * 37 + i * 71;
+        const head = wrap(i * 56 + row * 23 + (seed * 13 % 31) + this.t * this.flow * (1.4 + row%3 * 0.15), this.w);
+        const bend = (at: number): number => baseline + Math.sin((at + seed) * 0.058) * 2 + Math.cos(seed*3+this.t*0.032)*3;
+        for (let k = 0; k < 6 + (seed%11); k++) {
+          const px = head - dir * k * 3;
+          pixel(px, bend(px), 4, 2, 'rgba(60,158,178,0.18)');
+          if (k < 6) pixel(px, bend(px) - 1, 3, 1, k < 2 ? 'rgba(181,230,225,0.48)' : 'rgba(121,199,207,0.25)');
+        }
+        // A small rolling eddy opens into the streaming tail, never an arrow.
+        if (seed % 7 === 0) {
+          const cx = head - dir * 18, cy = bend(cx) + 2;
+          for (let k = 0; k < 12; k++) {
+            const angle = k * 0.38 + this.t * 0.035 * dir;
+            const r = 1.5 + k * 0.26;
+            pixel(cx + Math.cos(angle) * r * 1.6, cy + Math.sin(angle) * r, 2, 1, 'rgba(137,213,215,0.28)');
+          }
+        }
+        const bx = wrap(i * 56 + seed + this.t * this.flow * 2.8, this.w);
+        const by = baseline + 5 + Math.sin(this.t * 0.045 + seed) * 2;
+        pixel(bx - dir * 7, by + 1, 5, 1, 'rgba(128,206,215,0.23)');
+        pixel(bx - dir * 3, by, 3, 1, 'rgba(190,237,232,0.48)');
+        pixel(bx, by, 1, 2, 'rgba(229,250,233,0.72)');
+        if ((i + row) % 2 === 0) pixel(bx - dir * 2, by - 1, 2, 1, 'rgba(212,246,235,0.54)');
+      }
+    }
+    ctx.restore();
   }
 }
 

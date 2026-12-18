@@ -14,6 +14,8 @@ const aqueduct = build('l_aqueduct','Старый водовод',-2,-4,['110','
   pockets:[[31,62,35,63]],
   openings:[[89,57,89,61],[13,0,16,0],[43,10,45,11]],
 },[
+  {type:'enemy',kind:'crawler',x:21,y:13},
+  {type:'enemy',kind:'bat',x:43,y:35},
   {type:'gate',x:43,y:10,w:3,h:1,flag:'l_lantern_lit',style:'shutter'},
   {type:'save',id:'l_aqueduct',x:81,y:61},
   {type:'sign',x:76,y:61,text:'На стенке водовода выцарапано «04», как на поплавке. Ниже почерком Манижи — «У деревни погас красный огонь. Без него лодка пройдёт мимо».'},
@@ -38,6 +40,9 @@ const shallows = build('l_shallows','Отмели',-6,-7,['11111','10100','00111
   water:[[13,28,16,33]],
   openings:[[0,6,0,10],[13,31,16,33],[133,0,136,0],[133,48,136,50]],
 },[
+  {type:'enemy',kind:'crawler',x:55,y:10},
+  {type:'enemy',kind:'bat',x:73,y:31},
+  {type:'enemy',kind:'crawler',x:94,y:43},
   {type:'gate',x:1,y:6,h:5,flag:'ab:swim',style:'shutter'},
   {type:'gate',x:13,y:28,w:4,h:1,flag:'l_hold_drained',style:'shutter'},
   {type:'save',id:'l_shallows',x:126,y:43},

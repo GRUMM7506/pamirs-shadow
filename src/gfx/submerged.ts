@@ -91,6 +91,33 @@ export function submergedStreet(room: RoomDef) {
       line(x + 64, y - 76, x + 114, y - 26, '#677a70');
       box(x + 62, y - 82, 3, 58, '#8b8770');
       for (let i = 0; i < 6; i++) box(x + 19 + i * 38, y - 9, 12, 2, '#3f6761');
+      // Split planking, iron knees, scuppers and the old launch's faded stripe.
+      for (let i = 18; i < w - 18; i += 13) {
+        box(x + i, y - 21, 1, 17, '#4b5149');
+        box(x + i + 3, y - 19, 6, 1, '#a08c6a');
+        box(x + i + 4, y - 7, 2, 2, '#beb18a');
+      }
+      box(x + 21, y - 15, w - 46, 2, '#6e8d86');
+      for (let i = 30; i < w - 30; i += 39) {
+        box(x + i, y - 24, 9, 4, '#263f43');
+        box(x + i + 1, y - 24, 7, 1, '#c0ac80');
+      }
+      // The stern has a broken rail; the cabin carries cracked glass and a chimney.
+      for (let i = 20; i < 86; i += 17) box(x + i, y - 39, 2, 13, '#8b907b');
+      line(x + 20, y - 39, x + 69, y - 38, '#a1a084');
+      line(x + 69, y - 38, x + 83, y - 32, '#727c69');
+      line(cab + 17, y - 59, cab + 13, y - 49, '#aec1a5');
+      line(cab + 13, y - 49, cab + 21, y - 43, '#617e78');
+      box(cab + 38, y - 85, 9, 15, '#354d51');
+      box(cab + 36, y - 86, 13, 3, '#879078');
+      for (const u of [3, 51]) {
+        box(cab + u, y - 35, 2, 2, '#beb28d');
+        box(cab + u, y - 63, 2, 2, '#beb28d');
+      }
+      // Silt has collected beneath the keel and the torn bow exposes its ribs.
+      for (let i = 0; i < 9; i++) box(x + 12 + i * 27, y - 2, 17, 2, '#65736a');
+      line(x + w - 20, y - 25, x + w - 8, y - 11, '#b3a17c');
+      line(x + w - 14, y - 19, x + w - 30, y - 7, '#374e4d');
       // A dim rescued lamp remains clear of the save point and the survivor.
       box(cab + 49, y - 47, 5, 8, '#d4ae70');
       lights.push({ x: cab + 51, y: y - 43, r: 36, a: 0.16, color: '#d4ae70', flicker: 0.02 });
@@ -108,11 +135,20 @@ export function submergedStreet(room: RoomDef) {
         for (let x = l * t; x < (r + 1) * t; x += 12) {
           box(x, y, 11, 3, '#a39a78');
           box(x, y + 3, 11, 3, '#635f50');
+          box(x + 2, y + 1, 1, 1, '#d1bc8d');
+          box(x + 8, y + 1, 1, 1, '#383f3a');
+          box(x + 3, y + 4, 6, 1, '#80755d');
         }
         for (const x of [l * t + 3, (r + 1) * t - 10]) {
           let bottom = 12;
           while (bottom < room.rows.length - 1 && tile(Math.floor(x / t), bottom) !== '#') bottom++;
           post(x, bottom * t, Math.max(6, bottom * t - y + 13));
+          line(x + 6, y + 9, x + 29, y + 30, '#53665d');
+          line(x + 6, y + 11, x + 27, y + 30, '#81836a');
+          for (let v = y + 23; v < bottom * t - 3; v += 19) {
+            box(x + 1, v, 3, 5, '#315859');
+            box(x + 5, v + 2, 2, 2, '#90a08a');
+          }
         }
       }
       // Mooring coils and low bollards leave the evacuation checkpoint visible.
@@ -134,6 +170,22 @@ export function submergedStreet(room: RoomDef) {
       line(left + 6, floor - 109, left + 42, floor - 81, '#78806b');
       line(right, floor - 109, right - 36, floor - 81, '#78806b');
       box(left + 8, floor - 112, right - left - 9, 2, '#384d4a');
+      // Bolted gussets, pulley cheeks and old rope make the frame read as a hoist.
+      for (const px of [left, right]) {
+        box(px - 3, floor - 108, 13, 15, '#455c57');
+        for (const v of [-105, -97]) {
+          box(px, floor + v, 2, 2, '#c3b58b');
+          box(px + 6, floor + v, 2, 2, '#9b9d7f');
+        }
+        box(px - 5, floor - 5, 17, 5, '#788477');
+      }
+      for (let px = left + 19; px < right - 12; px += 23) {
+        box(px, floor - 116, 2, 4, '#b9ac82');
+        box(px + 2, floor - 112, 5, 1, '#324c49');
+      }
+      box(left + 16, floor - 24, 20, 16, '#455e5e');
+      box(left + 18, floor - 22, 16, 12, '#718375');
+      for (let v = 0; v < 3; v++) box(left + 20, floor - 20 + v * 3, 11 - v * 2, 1, '#a2aa8c');
       // Empty crossbeam frames the separate bell mechanism drawn by the game.
       for (let i = 0; i < 3; i++) box(left - 2, floor - 88 + i * 21, 11, 2, '#b1a17a');
     }
@@ -150,6 +202,89 @@ export function submergedStreet(room: RoomDef) {
       // The alcove stays open around the swimmer's shrine at x72.
       lights.push({ x: 72 * t, y: floor - 28, r: 68, a: 0.12, color: '#75b8ac', flicker: 0.015 });
     }
+    // Room-specific working objects sit on verified stone, away from all usable objects.
+    // Their muted palette keeps switches, breathing pockets and pickups legible.
+    const motif = /^l_(guide_current|guide_bell)$/.test(room.id)
+      ? 'pipe'
+      : /^l_ruinsub$/.test(room.id)
+        ? 'house'
+        : /^l_(guide_inlet|reeds|reflect)$/.test(room.id)
+          ? 'net'
+          : /^l_(tunnel|deep)$/.test(room.id)
+            ? 'survey'
+            : '';
+    let clusters = 0;
+    if (motif)
+      for (let yy = 5; yy < room.rows.length - 1 && clusters < 5; yy++) {
+        for (let xx = 5; xx < room.rows[yy].length - 6 && clusters < 5; xx++) {
+          if ((xx * 7 + yy * 13) % 31 !== 0) continue;
+          if (
+            ![0, 1, 2, 3].every(
+              (d) =>
+                tile(xx + d, yy) === '#' &&
+                open(xx + d, yy - 1) &&
+                open(xx + d, yy - 2) &&
+                !protectedAt(xx + d, yy),
+            )
+          )
+            continue;
+          const px = xx * t,
+            py = yy * t;
+          if (motif === 'pipe') {
+            box(px, py - 13, 49, 12, '#344e53');
+            box(px + 1, py - 13, 47, 3, '#738b81');
+            box(px + 1, py - 3, 47, 2, '#263e46');
+            for (const u of [4, 30]) {
+              box(px + u, py - 16, 5, 16, '#536e6a');
+              box(px + u, py - 16, 5, 2, '#9b9d80');
+              box(px + u + 1, py - 12, 2, 2, '#b6af8a');
+              box(px + u + 1, py - 4, 2, 2, '#a49f7f');
+            }
+            box(px + 49, py - 12, 3, 10, '#71877b');
+            box(px + 49, py - 10, 2, 6, '#182f39');
+          } else if (motif === 'house') {
+            box(px + 2, py - 20, 39, 4, '#869582');
+            box(px + 4, py - 16, 35, 15, '#486564');
+            for (const u of [6, 24]) {
+              box(px + u, py - 13, 12, 11, '#2d494f');
+              box(px + u + 1, py - 12, 10, 1, '#7b9181');
+              box(px + u + 8, py - 9, 2, 2, '#b3ad88');
+            }
+            jar(px + 6, py - 20);
+            box(px + 24, py - 24, 12, 4, '#a7ac90');
+            box(px + 26, py - 22, 8, 1, '#607e76');
+            box(px + 43, py - 6, 9, 6, '#737965');
+            box(px + 45, py - 7, 5, 2, '#b0a78b');
+          } else if (motif === 'net') {
+            // A collapsed fishing creel with a mesh skirt, never stretched across a route.
+            for (let v = 0; v < 15; v += 3) {
+              box(px + 5 - Math.floor(v / 5), py - 17 + v, 27 + Math.floor(v / 3), 1, '#728779');
+            }
+            for (let u = 5; u < 33; u += 5) line(px + u, py - 17, px + u - 3, py - 2, '#536d65');
+            box(px + 7, py - 19, 23, 2, '#a49d76');
+            box(px + 11, py - 18, 15, 2, '#243e46');
+            for (let u = 36; u < 58; u += 4) {
+              line(px + u, py - 7, px + u - 6, py - 1, '#6f8977');
+              line(px + u - 5, py - 7, px + u + 1, py - 1, '#506f65');
+            }
+          } else {
+            // Abandoned survey tripod and cable spool, kept below swimmer height.
+            line(px + 12, py - 26, px + 3, py - 1, '#7b8d7e');
+            line(px + 12, py - 26, px + 23, py - 1, '#6a7f75');
+            line(px + 12, py - 23, px + 13, py - 1, '#455f5e');
+            box(px + 6, py - 30, 17, 7, '#425f62');
+            box(px + 5, py - 29, 3, 5, '#a4b098');
+            box(px + 22, py - 29, 3, 5, '#829b90');
+            box(px + 32, py - 15, 4, 15, '#7d8d78');
+            box(px + 47, py - 15, 4, 15, '#7d8d78');
+            box(px + 36, py - 12, 11, 10, '#3b595b');
+            for (let u = 37; u < 47; u += 3) box(px + u, py - 12, 1, 10, '#849585');
+            line(px + 49, py - 2, px + 60, py - 1, '#91a18c');
+          }
+          clusters++;
+          xx += 8;
+        }
+      }
     // Small, clustered underwater remains stand only on exposed real bedrock.
     // False rock, caches and breathing platforms receive no misleading markers.
     for (let y = 4; y < room.rows.length; y++)
@@ -224,6 +359,15 @@ export function diveMachine(
     }
     for (const h of [-88, -73, -70]) box(h === -88 ? -12 : -21, h, h === -88 ? 24 : 42, 1, white);
     box(-25, -69, 50, 5, ink);
+    box(-23, -69, 46, 2, '#b87d48');
+    box(-20, -67, 40, 1, '#f1c480');
+    for (const u of [-15, -6, 5, 14]) {
+      box(u, -78, 2, 2, '#ffe0a0');
+      box(u + 1, -76, 1, 3, '#885d45');
+    }
+    box(-6, -101, 12, 4, '#e4b16c');
+    box(-8, -99, 2, 6, '#754b37');
+    box(6, -99, 2, 6, '#754b37');
     const dx = on ? 0 : swing(time);
     for (let j = 0; j < 22; j++) box((dx * j) / 21 - 1, -71 + j, 3, 2, edge);
     box(dx - 4, -54, 9, 9, ink);
@@ -247,6 +391,30 @@ export function diveMachine(
         const a = (k * Math.PI * 2) / 5 + (on ? time * 0.12 : 0) + r * 0.06;
         box(-25 + r * Math.cos(a), -24 + r * Math.sin(a), 3, 3, on ? '#55cecb' : iron);
       }
+    // Cast housing bolts, louvres, pressure dial and a reinforced outlet.
+    for (const u of [-42, 20])
+      for (const v of [-37, -10]) {
+        box(u, v, 3, 3, '#abc0b6');
+        box(u + 1, v + 1, 1, 1, ink);
+      }
+    for (let v = -22; v < -7; v += 4) {
+      box(7, v, 13, 2, ink);
+      box(7, v + 2, 13, 1, '#6d898c');
+    }
+    box(-2, -51, 15, 12, ink);
+    box(0, -50, 11, 9, '#b7bda2');
+    box(2, -48, 7, 5, '#344e53');
+    box(5, -48, 1, 4, '#f0cf90');
+    box(10, -45, 2, 2, '#bb7145');
+    box(-37, -46, 9, 5, '#7c9290');
+    box(-35, -49, 5, 3, gold);
+    for (const u of [-51, 25]) {
+      box(u, -24, 2, 20, '#ec9661');
+      box(u + 6, -23, 2, 18, '#713e35');
+      box(u + 1, -33, 7, 5, iron);
+      box(u + 3, -36, 3, 3, gold);
+      box(u - 1, -32, 11, 2, edge);
+    }
     box(-27, -26, 6, 6, gold);
     box(-6, -36, 25, 10, ink);
     for (let i = 0; i < 5; i++) box(-3 + i * 4, -34, 2, 6, on || i === 0 ? light : iron);
@@ -257,4 +425,56 @@ export function diveMachine(
   box(-7, -20, 14, 14, iron);
   box(-5, -18, 10, 9, light);
   box(-3, -17, 6, 2, white);
+}
+
+// Inspection glass over the sealed 5 × 4 bilge. Its frame covers only solid
+// stone around the tank, leaving the live water layer visible through it.
+export function bilgeWindow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  drained: boolean,
+  time: number,
+) {
+  const x = 8 * TILE - cx,
+    y = 13 * TILE - cy,
+    w = 5 * TILE,
+    h = 4 * TILE;
+  const box = (u: number, v: number, a: number, b: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + u, y + v, a, b);
+  };
+  for (const u of [-8, w]) {
+    box(u, -8, 8, h + 16, '#182d36');
+    box(u + 1, -6, 5, h + 12, '#485959');
+    box(u + 2, -6, 1, h + 12, '#927e5b');
+    for (let v = 3; v < h; v += 12) box(u + 3, v, 2, 2, '#9c946d');
+  }
+  for (const v of [-9, h]) {
+    box(-9, v, w + 18, 9, '#172731');
+    box(-7, v + 1, w + 14, 5, '#6f6752');
+    box(-6, v + 1, w + 12, 1, '#b19765');
+    for (let u = -4; u < w + 6; u += 10) box(u, v + 3, 2, 2, '#232d33');
+  }
+  box(0, 0, w, h, 'rgba(8,28,39,0.38)');
+  for (const u of [10, 54]) {
+    box(u, 0, 7, h, '#1d3841');
+    box(u + 1, 0, 3, h, '#415957');
+    for (const v of [8, 42]) box(u - 1, v, 9, 3, '#635f51');
+  }
+  box(0, h - 11, w, 11, '#1b3038');
+  for (let u = 1; u < w; u += 5) box(u, h - 9, 3, 6, '#0c1e2b');
+  box(23, 0, 9, 40, '#232e36');
+  box(25, 0, 5, 37, '#967658');
+  box(26, 0, 1, 36, '#b39169');
+  box(20, 34, 15, 6, '#405454');
+  box(22, 35, 11, 1, '#b5aa82');
+  box(64, 6, 12, 41, '#162833');
+  for (let i = 0; i < 8; i++) box(67, 9 + 4 * i, 6, 2, drained ? '#29464a' : '#65c2c7');
+  box(66, 43, 8, 2, drained ? '#8af2aa' : '#e6a663');
+  if (!drained)
+    for (let i = 0; i < 5; i++) {
+      const v = (Math.floor(time / 3) + i * 13) % 49;
+      box(39 + Math.round(Math.sin(v * 0.27 + i) * 3), 50 - v, 2, 2, '#749fa1');
+    }
 }
