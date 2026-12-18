@@ -24,6 +24,8 @@ export const upper: RoomDef[] = [
       { type: 'cityName', x: 5, y: 5, part: 'press' },
       { type: 'cityName', x: 25, y: 5, part: 'wall' },
       { type: 'flagspot', x: 19, y: 13, id: 'antenna' },
+      // Patrol below the printing ledge; the upper traversal stays clear.
+      { type: 'enemy', kind: 'crawler', x: 8, y: 13, patrol: 4 },
       { type: 'coins', key: 'coins:c_antenna:7,5', x: 7, y: 5, amount: 5 },
       { type: 'coins', key: 'coins:c_antenna:2,2', x: 2, y: 5, amount: 10 },
       {
@@ -71,6 +73,7 @@ export const upper: RoomDef[] = [
       openings: [[0, 6, 0, 10]],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 31, y: 4 },
       sign(20, 11, 3, 'ТОК', '#ff5577', 167),
       { type: 'heart', key: 'heart:c_tower:24,6', x: 48, y: 10 },
       { type: 'secret', key: 'secret:c_tower:18,13', x: 53, y: 6, w: 5, h: 2 },
@@ -177,6 +180,7 @@ export const upper: RoomDef[] = [
       pockets: [[1, 6, 5, 7]],
     },
     [
+      { type: 'enemy', kind: 'crawler', x: 60, y: 10 },
       { type: 'secret', key: 'secret:c_sewer:1,13', x: 1, y: 6, w: 5, h: 2 },
       { type: 'coins', key: 'coins:c_sewer:1,13', x: 4, y: 7, amount: 15, purse: true },
       { type: 'qitem', key: 'qitem:let_kampir', x: 3, y: 7, id: 'let_kampir' },

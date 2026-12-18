@@ -1,3 +1,4 @@
+import { EXPEDITION } from '../src/world/expedition';
 import { touchPoints } from './touch-points';
 import { test, expect, type Page } from '@playwright/test';
 import type { DevApi } from '../src/dev';
@@ -53,6 +54,54 @@ async function start(page: Page, room: string, x: number, floor: number, flags: 
   };
 }
 
+test('Expedition • all city and gorge encounters spawn outside walls', async ({ page }) => {
+  test.setTimeout(60000);
+  await start(page, 'c_roof', 568, 384);
+  const rooms = EXPEDITION.filter((r) => r.zone === 'city' || r.zone === 'varzob');
+  const expected = rooms
+    .flatMap((r) => (r.ents ?? []).filter((e) => e.type === 'enemy').map((e) => r.id + ':' + e.kind))
+    .sort();
+  const loaded = await page.evaluate(
+    (ids) => {
+      const g = (window as unknown as W).__game;
+      const p = g.scene as Play;
+      const mobs: string[] = [];
+      for (const id of ids) {
+        p.loadRoom(id, 'start');
+        for (const e of p.ents) {
+          if (!e.enemy || 'bossId' in e) continue;
+          if (p.map.solidRect(e.x, e.y, e.w, e.h)) throw Error(id + ' blocked spawn at ' + e.x + ',' + e.y);
+          mobs.push(id + ':' + ('mobLook' in e ? e.mobLook : 'unknown'));
+        }
+      }
+      return mobs.sort();
+    },
+    rooms.map((r) => r.id),
+  );
+  expect(loaded).toEqual(expected);
+  expect(loaded.some((id) => id.startsWith('c_'))).toBe(true);
+  expect(loaded.some((id) => id.startsWith('v_'))).toBe(true);
+});
+
+for (const [room, x, floor] of [
+  ['c_metro', 8, 11],
+  ['v_road_transfer', 40, 16],
+] as const) {
+  test('Expedition • a real melee combo clears the patrol in ' + room, async ({ page }) => {
+    const run = await start(page, room, x * 16 - 12, floor * 16);
+    const alive = () =>
+      page.evaluate(() => {
+        const p = (window as unknown as W).__game.scene as Play;
+        return p.ents.filter((e) => e.enemy && !e.dead).length;
+      });
+    const count = await alive();
+    expect(count).toBeGreaterThan(0);
+    const end = await run('a2 17 a2 17 a2 24');
+    expect(end).toMatchObject({ room, hp: 5 });
+    expect(await alive()).toBe(count - 1);
+  });
+}
+
 test('Underpass • the same dash chain succeeds lit and fails during blackout', async ({ page }) => {
   const outbound = 'r26 rj29 rc11 r26';
   const run = await start(page, 'c_underpass', 296, 208);
@@ -104,8 +153,9 @@ test('Square • hit the lever, climb to metro and cross the live tracks both wa
     room: 'c_metro',
     floor: 192,
   });
-  expect(await run('lj31 l67 10 l26 lj25 lc11 l32 10 l142 10')).toMatchObject({ room: 'c_depot', hp: 5 });
-  expect(await run('r160 10 r5 rj26 rc11 r34 12')).toMatchObject({
+  // Clear the patrol on the depot bank in both directions.
+  expect(await run('lj31 l67 10 l26 lj25 lc11 l32 10 l38 lj40 l64 10')).toMatchObject({ room: 'c_depot', hp: 5 });
+  expect(await run('r50 rj40 r70 10 r5 rj26 rc11 r34 12')).toMatchObject({
     room: 'c_metro',
     hp: 5,
     x: 506,

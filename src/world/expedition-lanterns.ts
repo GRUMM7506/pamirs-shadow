@@ -25,6 +25,7 @@ export const lanterns: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'crawler', x: 6, y: 15, patrol: 4 },
       sign(2, 4, 8, 'ЛИНИЯ 04', '#ffc56a'),
       sign(21, 10, 6, 'ДВОР ↓', '#72e6cd'),
       {
@@ -126,6 +127,7 @@ export const lanterns: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 15, y: 4 },
       sign(10, 2, 9, 'БЕЛЬЁ · 04', '#bceaf4'),
       sign(21, 4, 6, 'ТИШЕ', '#f8b6cf', 310),
       {
@@ -184,6 +186,7 @@ export const lanterns: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 16, y: 28 },
       sign(2, 3, 7, 'ДВОР 04', '#8398dd'),
       { ...sign(20, 3, 8, 'ДОМ 04', '#f6cc8e', 166), steadyFlag: 'c_house_lit' },
       { type: 'hint', x: 22, y: 9, w: 6, h: 2, unlessFlag: 'c_rating_start', text: 'Экран терминала 04 мигает. Сбей заевший рычажок {attack}.' },

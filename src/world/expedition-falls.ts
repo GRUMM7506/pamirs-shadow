@@ -20,6 +20,10 @@ export const falls: RoomDef[] = [
     openings: [[0, 40, 0, 44], [0, 6, 0, 10]],
   }, [
     { type: 'heart', key: 'heart:v_falls:15,5', x: 8, y: 10 },
+    // The dry basin bank is optional; keep the climbing treads unoccupied.
+    { type: 'enemy', kind: 'eagle', x: 23, y: 3 },
+    { type: 'enemy', kind: 'crab', x: 54, y: 64 },
+    { type: 'enemy', kind: 'bat', x: 12, y: 38 },
     { type: 'sign', x: 7, y: 44, text: 'Верхняя мерка — над струёй. Скальные чаши держат вес; брызги — нет.' },
     { type: 'hint', x: 22, y: 39, w: 7, h: 5, text: 'Держи {jump}, на вершине прыжка — {dash}. На каждой полке рывок восстановится.' },
     { type: 'sign', x: 20, y: 10, text: 'Сухая мерка. Луковица водопада — налево. Обратно спускайся по тем же полкам.' },
@@ -40,6 +44,7 @@ export const falls: RoomDef[] = [
     openings: [[59, 23, 59, 27]],
   }, [
     { type:'lever', flag:'v_float_line', x:45,y:6 },
+    { type: 'enemy', kind: 'crab', x: 40, y: 30 },
     { type: 'sign', x: 47, y: 6, text: 'На шпуле тонкая леска. Внизу среди камней блестит синий поплавок.' },
     { type: 'sign', x: 56, y: 27, dir: 'right', text: 'Водопад — направо. На верхнюю сухую полку — между двумя струями.' },
   ], {

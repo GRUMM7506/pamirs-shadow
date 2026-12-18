@@ -59,7 +59,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if (typeof def.unlessBoss === 'string' && (p.save.flags['boss:' + def.unlessBoss] || p.save.bosses.includes(def.unlessBoss))) return null;
       const kind = ngKind(p, str(def.kind, 'crawler'), x, y);
       const C = ENEMY_TYPES[kind];
-      return C ? tuneEnemy(kind, new C(p, x, y)) : null;
+      if (!C) return null;
+      const enemy = new C(p, x, y);
+      if (typeof def.patrol === 'number') enemy.patrolRadius = def.patrol * TILE;
+      return tuneEnemy(kind, enemy);
     }
     case 'neon':
       return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0),

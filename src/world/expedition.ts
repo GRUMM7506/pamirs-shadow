@@ -67,9 +67,12 @@ export const EXPEDITION: RoomDef[] = [
       openings: [[73, 29, 76, 33]],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 54, y: 15 },
+      { type: 'enemy', kind: 'crawler', x: 84, y: 28, patrol: 3 },
       { type: 'start', x: 35, y: 23 },
       { type: 'save', id: 'c_roof', x: 39, y: 23 },
       { type: 'hint', x: 40, y: 21, w: 4, h: 3, text: '{left} {right} — идти, {jump} — прыжок' },
+      { type: 'hint', x: 48, y: 19, w: 6, h: 3, text: 'Когда дрон замрёт, уходи с линии атаки. Удар — {attack}.' },
       { type: 'coins', key: 'coins:c_roof:ridge', x: 51, y: 21, amount: 5 },
       { type: 'secret', key: 'secret:c_roof:letter', x: 11, y: 20, w: 5, h: 2 },
       { type: 'hint', x: 44, y: 24, w: 4, h: 2, text: 'Удерживай {jump}, чтобы прыгнуть выше' },
@@ -122,6 +125,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 44, y: 4 },
       { type: 'gate', flag: 'ab:dash', need: 'ab:dash', x: 1, y: 6, h: 5 },
       sign(2, 3, 6, 'ПЕРЕУЛОК', cold),
       ...cache('c_market:spice', 5, 8, 4, 10),
@@ -291,6 +295,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 26, y: 2 },
       { type: 'dispatchBoard', part: 'start', x: 11, y: 11 },
       { type: 'cloth', kind: 'post', x: 7, y: 4, w: 9 },
       { type: 'cloth', kind: 'dash', x: 22, y: 5, w: 7 },
@@ -381,6 +386,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 42, y: 4 },
       { type: 'dispatchSprint', x: 21, y: 11, returnHatch: true },
       { type: 'gate', x: 13, y: 1, w: 4, h: 1, flag: 'c_dispatch_signal' },
       { type: 'hint', x: 32, y: 9, w: 6, h: 3, text: '{up} у приёмника', unlessFlag: 'c_dispatch_signal' },
@@ -427,6 +433,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'crawler', x: 4, y: 13, patrol: 3 },
       { type: 'cloth', x: 19, y: 6, w: 8, kind: 'dash' },
       { type: 'cloth', x: 34, y: 5, w: 6, kind: 'wire' },
       { type: 'coins', x: 29, y: 9, key: 'coins:c_dispatch_shaft:cable', amount: 5 },
@@ -474,6 +481,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 35, y: 4 },
       { type: 'dispatchBoard', part: 'switch', paired: true, x: 22, y: 12 },
       { type: 'gate', flag: 'c_dispatch_called', x: 56, y: 23, h: 5 },
       { type: 'gate', flag: 'c_dispatch_done', x: 56, y: 6, h: 5 },
@@ -514,6 +522,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 34, y: 2 },
       { type: 'gate', x: 13, y: 1, w: 4, h: 1, flag: 'c_dispatch_done' },
       { type: 'platform', x: 30, y: 11, w: 5, dx: -3, period: 156, suspended: true },
       { type: 'dispatchBoard', part: 'end', x: 52, y: 10 },
@@ -561,6 +570,7 @@ export const EXPEDITION: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 19, y: 22 },
       { type: 'gate', flag: 'c_caller_shutter', x: 41, y: 23, h: 5 },
       { type: 'lastCall', crank: true, x: 46, y: 21 },
       { type: 'lastCall', x: 43, y: 27 },
@@ -587,6 +597,8 @@ export const EXPEDITION: RoomDef[] = [
       openings: [[13, 0, 16, 0], [13, 13, 16, 16]],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 43, y: 2 },
+      { type: 'enemy', kind: 'crawler', x: 50, y: 11, patrol: 1 },
       { type: 'gate', x: 13, y: 13, w: 4, h: 1, flag: 'all:c_dispatch_done,c_caller_met', style: 'bars' },
       { type: 'sign', x: 11, y: 12, dir: 'down', text: 'На площадь пускают по звонку. Седа в дежурной, мастер в будке вывесок.' },
       { type: 'save', x: 6, y: 12, id: 'c_underpass' },

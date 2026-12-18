@@ -20,6 +20,9 @@ const foot = build('v_foot', 'Подножие', 2, 2, ['110', '111'], {
   { type:'roadToVarzob', part:'nasiba', x:24,y:10 },
   { type:'roadToVarzob', part:'post', x:45,y:10 },
   { type:'save', id:'v_foot', x:35,y:10 },
+  // The lower depot has room to jump over a patrol; the boarding lane stays quiet.
+  { type:'enemy', kind:'wolf', x:43,y:29 },
+  { type:'enemy', kind:'bat', x:26,y:23 },
   { type:'sign', x:19,y:29, text:'Касса закрыта. Водитель ждёт наверху, у первого автобуса.' },
   { type:'sign', x:53,y:10, text:'Камнепад и стоянка — вдоль дороги. К старой кладке — вверх по лестнице над городом.' },
   ...cache('v_foot:depot',78,25,6,25),
@@ -46,6 +49,10 @@ const river = build('v_river', 'Река', 1, -1, ['111','001','011'], {
   { type:'sign', x:52,y:41, text:'У мерной рейки зарубки идут в гору. Вода здесь однажды текла вверх.' },
   { type:'sign', x:83,y:27, text:'За этим уступом осыпь. По верхнему берегу — к водопаду.' },
   { type:'coins', key:'coins:v_river:bank', x:13,y:10,amount:10 },
+  // A full bank separates this patrol from the narrow central stepping stone.
+  { type:'enemy', kind:'crawler', x:47,y:10 },
+  { type:'enemy', kind:'eagle', x:55,y:4 },
+  { type:'enemy', kind:'wolf', x:69,y:47 },
   ...cache('v_river:float',82,45,6,30),
 ], {zone:'varzob', platformRating:8, sceneryDensity:0.3});
 

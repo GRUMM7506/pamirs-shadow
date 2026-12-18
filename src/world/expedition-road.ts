@@ -18,6 +18,7 @@ export const road: RoomDef[] = [
       openings: [[0, 6, 0, 10], [59, 6, 59, 10]],
     },
     [
+      { type: 'enemy', kind: 'eagle', x: 24, y: 3 },
       { type: 'sign', x: 56, y: 10, dir: 'left', text: 'Старая дорога. Подножие — справа, канатная площадка — за навесами слева.' },
       { type: 'hint', x: 46, y: 6, w: 7, h: 4, text: 'Держи {jump}, затем {dash} к следующему навесу. Второй прыжок не нужен.' },
       { type: 'coins', key: 'coins:v_road_canopies:canopies', x: 29, y: 10, amount: 12 },
@@ -44,6 +45,8 @@ export const road: RoomDef[] = [
       { type:'roadToVarzob', part:'post', x:54,y:8 },
       { type: 'lever', x: 51, y: 8, flag: 'v_road_signal' },
       { type: 'coins', key: 'coins:v_road_transfer:signal', x: 49, y: 8, amount: 15 },
+      // The upper treads bypass the patrol on the broad shelf below.
+      { type: 'enemy', kind: 'crawler', x: 40, y: 15 },
     ],
     { zone: 'varzob', sceneryDensity: 0.45, note: 'Каретка старой канатной дороги. Сигнальный рычаг — на верхней площадке; выход справа в нижней ячейке.' },
   ),

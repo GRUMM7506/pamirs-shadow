@@ -32,6 +32,8 @@ export const metro = build(
     ],
   },
   [
+    { type: 'enemy', kind: 'drone', x: 33, y: 2 },
+    { type: 'enemy', kind: 'crawler', x: 8, y: 10, patrol: 2 },
     { type: 'gate', x: 13, y: 12, w: 4, h: 1, flag: 'all:boss:serpent' },
     sign(11, 4, 7, 'ФОНАРИ ↓', '#f9b94e'),
     sign(3, 5, 7, 'ДЕПО ←', '#55efdb'),
@@ -83,6 +85,7 @@ export const depot = build(
     openings: [[0, 6, 0, 10], [29, 6, 29, 10]],
   },
   [
+    { type: 'enemy', kind: 'drone', x: 12, y: 4 },
     sign(9, 4, 8, 'ДЕПО · 01', '#e2aa67'),
     sign(18, 3, 5, 'ПОЧТА', '#55efdb', 300),
     {

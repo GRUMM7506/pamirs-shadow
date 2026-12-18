@@ -29,6 +29,7 @@ export abstract class Enemy extends Entity {
   state = 0;
   stateT = 0;
   homeX = 0;
+  patrolRadius = Infinity;
   homeY = 0;
   /** Невидим в темноте, пока не освещён. */
   hidden = false;
@@ -199,6 +200,7 @@ export abstract class Enemy extends Entity {
 
   /** Край платформы впереди? */
   edgeAhead(p: Play, dir: number): boolean {
+    if ((this.x - this.homeX) * dir >= this.patrolRadius) return true;
     const fx = dir > 0 ? this.x + this.w + 1 : this.x - 2;
     const t = p.map.at(fx, this.y + this.h + 2);
     return !(t === T.SOLID || t === T.ONEWAY || t === T.ICE || t === T.BREAK);

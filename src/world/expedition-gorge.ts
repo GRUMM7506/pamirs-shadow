@@ -29,6 +29,7 @@ export const gorge: RoomDef[] = [
         text: 'Дар над нишей: с полки прыгни к свету. Удар вниз — {down} + {attack}. На шипах можно отскочить. Сухие края осыпи безопасны.' },
       { type: 'hint', x: 7, y: 38, w: 16, h: 7, need: 'pogo',
         text: 'Удар вниз: {down} + {attack}. От шипов — отскок. По грузу справа тоже бей сверху.' },
+      { type: 'enemy', kind: 'bat', x: 20, y: 6 },
       { type: 'rocks', x: 11, y: 34, w: 7, every: 110 },
       { type: 'riverBrake', x: 23, y: 44 },
       { type: 'gate', x: 27, y: 40, h: 5, flag: CLIFF.sluice, style: 'bars' },

@@ -40,6 +40,7 @@ export const bridge: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'crawler', x: 6, y: 10, patrol: 3 },
       { type: 'save', id: 'c_address_storehouse', x: 25, y: 29 },
       { type: 'lever', x: 4, y: 29, flag: 'c_address_return' },
       { type: 'gate', x: 29, y: 6, h: 5, flag: 'all:c_rating_wheel,c_service_bridge_hatch', style: 'bars' },
@@ -96,6 +97,8 @@ export const bridge: RoomDef[] = [
       { type: 'gate', x: 0, y: 6, h: 5, flag: 'all:c_rating_wheel,c_service_bridge_hatch', style: 'bars' },
       { type: 'gate', x: 43, y: 12, w: 4, h: 1, flag: 'c_rating_report', style: 'bars' },
       { type: 'lever', x: 31, y: 10, flag: 'c_rating_report' },
+      // The broad inspection floor leaves room to approach after the gap.
+      { type: 'enemy', kind: 'crawler', x: 37, y: 10, patrol: 2 },
       {
         type: 'sign',
         x: 32,
@@ -166,6 +169,8 @@ export const bridge: RoomDef[] = [
       { type: 'lever', x: 40, y: 27, flag: 'c_rating_gate' },
       { type: 'gate', x: 66, y: 18, h: 10, flag: 'c_rating_gate', style: 'bars' },
       { type: 'lever', x: 71, y: 27, flag: 'c_rating_wheel' },
+      // A grounded duel beneath the shelves, away from the wheel's stair shaft.
+      { type: 'enemy', kind: 'shield', x: 6, y: 27 },
       {
         type: 'sign',
         x: 21,
@@ -236,6 +241,7 @@ export const bridge: RoomDef[] = [
       ],
     },
     [
+      { type: 'enemy', kind: 'drone', x: 40, y: 2 },
       { type: 'gate', x: 13, y: 33, w: 4, h: 1, flag: 'c_rating_wheel', style: 'bars' },
       {
         type: 'gate',
