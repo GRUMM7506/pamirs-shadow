@@ -1,0 +1,252 @@
+# Очередь Expedition · 240 комнат и две отдельные доработки
+
+Начни с [журнала](../EXPEDITION_NEXT.md). Все строки — план на 5210b96. В каждой карточке есть собственный промпт. Проверяй доступность по флагам и фактическому коду. Порядок гарантирует запланированного входящего соседа, но не доказательство проходимости. Внешние изменения могут поменять порядок.
+
+
+## Основной маршрут и совместимость
+
+- 001 [Обрыв · v_cliff](v_cliff.md) — маршрут от v_falls
+- 002 [Кишлак Мургаб · p_kishlak](p_kishlak.md) — маршрут от v_camp
+- 003 [Карниз · v_ledge](v_ledge.md) — маршрут от v_cliff
+- 004 [Мост Дева · v_bridge](v_bridge.md) — маршрут от v_ledge
+- 005 [Расщелина · v_wall](v_wall.md) — маршрут от v_bridge
+- 006 [Перевал · v_pass](v_pass.md) — маршрут от v_wall
+- 007 [Горячий ключ · v_spring](v_spring.md) — маршрут от v_pass
+- 008 [Канал верхнего стока · v_upper_channel](v_upper_channel.md) — маршрут от v_spring
+- 009 [Фонарь над ущельем · v_upper_beacon](v_upper_beacon.md) — маршрут от v_upper_channel
+- 010 [Орлиные скалы · v_top](v_top.md) — маршрут от v_upper_beacon
+- 011 [Бухта ныряльщиков · l_guide_inlet](l_guide_inlet.md) — доработка от l_cave
+- 012 [Глубина · l_deep](l_deep.md) — доработка от l_wreck
+- 013 [Ступени · r_stair](r_stair.md) — маршрут от l_tunnel
+- 014 [Дозорная башня · r_watch](r_watch.md) — маршрут от r_stair
+- 015 [Двор порога · r_threshold_yard](r_threshold_yard.md) — маршрут от r_watch
+- 016 [Колонный зал · r_hall1](r_hall1.md) — маршрут от r_threshold_yard
+- 017 [Святилище огня · r_shrine](r_shrine.md) — маршрут от r_hall1
+- 018 [Двор · r_court](r_court.md) — маршрут от r_hall1
+- 019 [Храм огня · r_temple](r_temple.md) — маршрут от r_court
+- 020 [Галерея медной жилки · r_sogd_rail](r_sogd_rail.md) — маршрут от r_temple
+- 021 [Шахта дневного окна · r_sogd_daylight](r_sogd_daylight.md) — маршрут от r_sogd_rail
+- 022 [Согдийский рынок · r_market](r_market.md) — маршрут от r_sogd_daylight
+- 023 [Склеп · r_crypt](r_crypt.md) — маршрут от r_market
+- 024 [Зал стража · r_boss](r_boss.md) — маршрут от r_crypt
+- 025 [Провал · r_deep](r_deep.md) — маршрут от r_boss
+- 026 [Палата печатей · r_sogd_edict](r_sogd_edict.md) — маршрут от r_deep
+- 027 [Красильные своды · r_sogd_cloth](r_sogd_cloth.md) — маршрут от r_sogd_edict
+- 028 [Западные ворота · r_sogd_gate_top](r_sogd_gate_top.md) — маршрут от r_sogd_cloth
+- 029 [Под западными воротами · r_sogd_gate_inside](r_sogd_gate_inside.md) — маршрут от r_sogd_gate_top
+- 030 [Двор водоносов · r_sogd_cistern](r_sogd_cistern.md) — маршрут от r_sogd_gate_inside
+- 031 [Зал имён · r_sogd_names](r_sogd_names.md) — маршрут от r_sogd_cistern
+- 032 [Устье пещер · k_entry](k_entry.md) — маршрут от r_sogd_names
+- 033 [Кристальный ход · k_crystal](k_crystal.md) — маршрут от k_entry
+- 034 [Святилище крыльев · k_shrine](k_shrine.md) — маршрут от k_crystal
+- 035 [Развилка · k_maze](k_maze.md) — маршрут от k_shrine
+- 036 [Корни гор · k_root](k_root.md) — маршрут от k_maze
+- 037 [Шахта сломанного трапа · k_fann_ascent](k_fann_ascent.md) — маршрут от k_root
+- 038 [Галерея старых фонарей · k_fann_gallery](k_fann_gallery.md) — маршрут от k_fann_ascent
+- 039 [Камера отзвука · k_fann_echo](k_fann_echo.md) — маршрут от k_fann_gallery
+- 040 [Колодец ответа · k_fann_return](k_fann_return.md) — маршрут от k_fann_echo
+- 041 [Сердце тьмы · k_boss](k_boss.md) — маршрут от k_root
+- 042 [Отвод ручья · k_fann_drain](k_fann_drain.md) — маршрут от k_fann_return
+- 043 [Сифон с двумя горлами · k_siphon](k_siphon.md) — маршрут от k_fann_drain
+- 044 [Меха водокачки · k_bellows](k_bellows.md) — маршрут от k_siphon
+- 045 [Черпак машиниста · k_bucket](k_bucket.md) — маршрут от k_bellows
+- 046 [Шахта соляных вёдер · k_lift](k_lift.md) — маршрут от k_bucket
+- 047 [Каменные весы · k_scale](k_scale.md) — маршрут от k_lift
+- 048 [Окна водомера · l_weight](l_weight.md) — маршрут от k_scale
+- 049 [Камень с ватерлинией · l_rock](l_rock.md) — маршрут от l_weight
+- 050 [Сломанный гребень · l_spur](l_spur.md) — маршрут от l_rock
+- 051 [Расстеленные сети · l_threads](l_threads.md) — маршрут от l_spur
+- 052 [Верхняя пристань · l_crown](l_crown.md) — маршрут от l_threads
+- 053 [Обычная лестница · l_ladder](l_ladder.md) — маршрут от l_crown
+- 054 [Козырёк берега · l_beach](l_beach.md) — маршрут от l_crown
+- 055 [Колесо облаков · l_wheel](l_wheel.md) — маршрут от l_beach
+- 056 [Над жерновами · v_roof](v_roof.md) — маршрут от l_wheel
+- 057 [Рёбра лавины · v_ribs](v_ribs.md) — маршрут от v_roof
+- 058 [Каменный навес · p_shelter](p_shelter.md) — маршрут от v_ribs
+- 059 [Парус из кошмы · p_sail](p_sail.md) — маршрут от p_shelter
+- 060 [Свисток смены · p_whistle](p_whistle.md) — маршрут от p_sail
+- 061 [Снежная чаша · p_bowl](p_bowl.md) — маршрут от p_whistle
+- 062 [Тыл дозора · p_back](p_back.md) — маршрут от p_bowl
+- 063 [Оборотная площадка · p_turn](p_turn.md) — маршрут от p_back
+- 064 [Пост дежурных · p_watch_board](p_watch_board.md) — маршрут от p_turn
+- 065 [Ледяной желоб · p_watch_gully](p_watch_gully.md) — маршрут от p_watch_board
+- 066 [Ветреный уступ · p_wind](p_wind.md) — маршрут от p_watch_gully
+- 067 [Святилище крюка · p_shrine](p_shrine.md) — маршрут от p_wind
+- 068 [Карниз страховки · p_relief_ledge](p_relief_ledge.md) — маршрут от p_shrine
+- 069 [Канатная станция · p_relief_winch](p_relief_winch.md) — маршрут от p_relief_ledge
+- 070 [Сигнальный выступ · p_return_vane](p_return_vane.md) — маршрут от p_relief_winch
+- 071 [Укрытие смены · p_relief_shelter](p_relief_shelter.md) — маршрут от p_relief_winch
+- 072 [Пропасть · p_bridge](p_bridge.md) — маршрут от p_relief_shelter
+- 073 [Пик · p_peak](p_peak.md) — маршрут от p_bridge
+- 074 [Обсерватория · p_star](p_star.md) — маршрут от p_peak
+- 075 [Карниз купола · p_star_eaves](p_star_eaves.md) — маршрут от p_star
+- 076 [Подвижная осыпь · p_scree](p_scree.md) — маршрут от p_turn
+- 077 [Плетёная почта · t_basket](t_basket.md) — маршрут от p_scree
+- 078 [Два створа · t_survey_lookout](t_survey_lookout.md) — маршрут от t_basket
+- 079 [Кордон егеря · t_camp](t_camp.md) — маршрут от t_survey_lookout
+- 080 [Камышовое море · t_reeds](t_reeds.md) — маршрут от t_camp
+- 081 [Край тугаёв · t_edge](t_edge.md) — маршрут от t_reeds
+- 082 [Ворота Хисора · h_gate](h_gate.md) — маршрут от c_alley
+- 083 [Пробный затвор · h_seal_test](h_seal_test.md) — маршрут от h_gate
+- 084 [Пост сменщика · h_watch_change](h_watch_change.md) — маршрут от h_seal_test
+- 085 [Крепостная стена · h_wall](h_wall.md) — маршрут от h_watch_change
+- 086 [Башня · h_tower](h_tower.md) — маршрут от h_wall
+- 087 [Архив открытой смены · h_open_ledger](h_open_ledger.md) — маршрут от h_tower
+- 088 [Тёмный зал · h_hall](h_hall.md) — маршрут от h_open_ledger
+- 089 [Подземелье · h_dungeon](h_dungeon.md) — маршрут от h_hall
+- 090 [Тронный зал · h_throne](h_throne.md) — маршрут от h_dungeon
+
+## Остальные ветки
+
+- 091 [Мельничный склад · v_mill_store](v_mill_store.md) — ответвление от v_pass
+- 092 [Зубчатый лоток · v_mill_sluice](v_mill_sluice.md) — ответвление от v_mill_store
+- 093 [Шахта противовеса · v_mill_counterweight](v_mill_counterweight.md) — ответвление от v_mill_sluice
+- 094 [Привод колеса · v_mill_drive](v_mill_drive.md) — ответвление от v_mill_counterweight
+- 095 [Сушильная галерея · v_mill_drying](v_mill_drying.md) — ответвление от v_mill_drive
+- 096 [Мешочный спуск · v_mill_bag_chute](v_mill_bag_chute.md) — ответвление от v_mill_sluice
+- 097 [Гнездо · v_eagle](v_eagle.md) — ответвление от v_ledge
+- 098 [Кессоны пристани · l_pier_caissons](l_pier_caissons.md) — ответвление от l_wreck
+- 099 [Галерея водосброса · l_pier_spillway](l_pier_spillway.md) — ответвление от l_pier_caissons
+- 100 [Затопленный отстойник · l_pier_settling_basin](l_pier_settling_basin.md) — ответвление от l_pier_spillway
+- 101 [Кухня под водой · l_home_kitchen](l_home_kitchen.md) — ответвление от l_guide_bell
+- 102 [Лестница с отметками · l_home_stairs](l_home_stairs.md) — ответвление от l_home_kitchen
+- 103 [Колодец · r_well](r_well.md) — ответвление от r_shrine
+- 104 [Мастерская мер · r_measure_workshop](r_measure_workshop.md) — ответвление от r_sogd_daylight
+- 105 [Колодец противовеса · r_measure_pivot](r_measure_pivot.md) — ответвление от r_measure_workshop
+- 106 [Зал фресок · r_frescoes](r_frescoes.md) — ответвление от r_hall1
+- 107 [Капель · k_drip](k_drip.md) — ответвление от k_crystal
+- 108 [Подземное озеро · k_pool](k_pool.md) — ответвление от k_drip
+- 109 [Старая шахта · k_exit](k_exit.md) — ответвление от c_depot
+- 110 [Мышиный зал · k_bats](k_bats.md) — ответвление от k_entry
+- 111 [Камни с мелом · k_trail_marks](k_trail_marks.md) — ответвление от k_bats
+- 112 [Обвал у штольни · k_trail_fault](k_trail_fault.md) — ответвление от k_trail_marks
+- 113 [Камера отражений · k_trail_mirror](k_trail_mirror.md) — ответвление от k_trail_fault
+- 114 [Шахта обратной верёвки · k_trail_rope](k_trail_rope.md) — ответвление от k_trail_marks
+- 115 [Светлячковый грот · k_glow](k_glow.md) — ответвление от k_shrine
+- 116 [Расщелина · k_chasm](k_chasm.md) — ответвление от k_pool
+- 117 [Воздушный карман · k_fann_air](k_fann_air.md) — ответвление от k_fann_drain
+- 118 [Шахта старого засова · k_fann_bolt](k_fann_bolt.md) — ответвление от k_root
+- 119 [Памирский тракт · p_road](p_road.md) — ответвление от c_tower
+- 120 [Ледяной склон · p_ice](p_ice.md) — ответвление от p_road
+- 121 [Ледник · p_glacier](p_glacier.md) — ответвление от p_ice
+- 122 [Лагерь · p_camp](p_camp.md) — ответвление от v_ledge
+- 123 [Галерея ставни · p_star_shutter](p_star_shutter.md) — ответвление от p_star_eaves
+- 124 [Фонарь над перевалом · p_star_beacon](p_star_beacon.md) — ответвление от p_star_shutter
+- 125 [Дозорное седло · p_watch_saddle](p_watch_saddle.md) — ответвление от p_return_vane
+- 126 [Туранговая роща · t_poplars](t_poplars.md) — ответвление от t_reeds
+- 127 [Трясина · t_swamp](t_swamp.md) — ответвление от t_camp
+- 128 [Иловая развилка · t_survey_fork](t_survey_fork.md) — ответвление от t_swamp
+- 129 [Кабанья лёжка · t_den](t_den.md) — ответвление от t_poplars
+- 130 [Старица · t_oxbow](t_oxbow.md) — ответвление от t_poplars
+- 131 [Сердце балки · t_heart](t_heart.md) — ответвление от t_oxbow
+- 132 [Овечья тропа · a_trail](a_trail.md) — ответвление от l_pier
+- 133 [Джайляу · a_pasture](a_pasture.md) — ответвление от a_trail
+- 134 [Кош · a_camp](a_camp.md) — ответвление от a_pasture
+- 135 [Оқсукон · a_salt](a_salt.md) — ответвление от a_camp
+- 136 [Урюковый сад · a_orchard](a_orchard.md) — ответвление от a_pasture
+- 137 [Кошара Хуршеда · a_fold](a_fold.md) — ответвление от a_orchard
+- 138 [Ниже карты · x_drop](x_drop.md) — ответвление от k_root
+- 139 [Недописанный зал · x_hall](x_hall.md) — ответвление от x_drop
+- 140 [Сцена · x_stage](x_stage.md) — ответвление от x_hall
+- 141 [Каблук проводника · k_resonance_01](k_resonance_01.md) — ответвление от k_trail_mirror
+- 142 [Над сапожной · k_sharif_arch](k_sharif_arch.md) — ответвление от k_resonance_01
+- 143 [Сапожная Шарифа · k_sharif_shop](k_sharif_shop.md) — ответвление от k_sharif_arch
+- 144 [Порог водомера · k_sill_01](k_sill_01.md) — ответвление от k_sharif_arch
+- 145 [Маслёнка · k_oiler](k_oiler.md) — ответвление от k_lift
+- 146 [Будка вязальщицы · l_rigger](l_rigger.md) — ответвление от l_crown
+- 147 [Глазок Ситоры · l_spy](l_spy.md) — ответвление от l_beach
+- 148 [Холостой лоток · v_flume](v_flume.md) — ответвление от l_wheel
+- 149 [Тяга сушильни · v_brake](v_brake.md) — ответвление от v_ribs
+- 150 [Флюгер пастуха · v_vane](v_vane.md) — ответвление от v_ribs
+- 151 [Уступ над гнездом · v_low](v_low.md) — ответвление от v_brake
+- 152 [Шахта оптики · p_lens](p_lens.md) — ответвление от p_whistle
+- 153 [Связки камыша · t_reed](t_reed.md) — ответвление от t_basket
+- 154 [Между протоками · t_split](t_split.md) — ответвление от t_reed
+- 155 [Пустое гнездо · t_nest](t_nest.md) — ответвление от t_split
+- 156 [Ива над омутом · t_willow](t_willow.md) — ответвление от t_nest
+- 157 [Затоптанный след · t_spoor](t_spoor.md) — ответвление от t_willow
+- 158 [Двор загонщиков · t_waves](t_waves.md) — ответвление от t_spoor
+- 159 [Лоток гончаров · r_clay](r_clay.md) — ответвление от k_lift
+- 160 [Зольная · r_ash](r_ash.md) — ответвление от r_clay
+- 161 [Стол красильщика · r_dye](r_dye.md) — ответвление от r_clay
+- 162 [Прямая угольщика · r_line](r_line.md) — ответвление от r_threshold_yard
+- 163 [Свод мастерских · r_vault](r_vault.md) — ответвление от r_line
+- 164 [Беседка гончара · r_rest](r_rest.md) — ответвление от r_vault
+- 165 [Круглая печь · r_kiln](r_kiln.md) — ответвление от l_weight
+- 166 [Шерстяной двор · a_wool](a_wool.md) — ответвление от l_rock
+- 167 [Соляная ступень · a_step](a_step.md) — ответвление от l_rock
+- 168 [Сумка пастуха · a_satchel](a_satchel.md) — ответвление от a_step
+- 169 [Площадка стригаля · a_shears](a_shears.md) — ответвление от a_satchel
+- 170 [Выпас над облаками · a_cloud](a_cloud.md) — ответвление от a_shears
+- 171 [Рог Умеда · a_horn](a_horn.md) — ответвление от a_cloud
+- 172 [Чай в пиале · a_tea](a_tea.md) — ответвление от a_horn
+- 173 [Гнездо над лодками · l_bird](l_bird.md) — ответвление от l_crown
+- 174 [Рупор смотрительницы · l_horn](l_horn.md) — ответвление от l_beach
+- 175 [Съёмочная рама · x_frame](x_frame.md) — ответвление от x_hall
+- 176 [Меловая кулиса · x_chalk](x_chalk.md) — ответвление от x_frame
+- 177 [Вторая попытка · x_retake](x_retake.md) — ответвление от x_chalk
+- 178 [Без зрителей · x_waves](x_waves.md) — ответвление от x_retake
+- 179 [Монтажная · x_cut](x_cut.md) — ответвление от x_waves
+- 180 [След прожектора · x_lamp](x_lamp.md) — ответвление от x_cut
+- 181 [Затвор шахтёров · k_sump](k_sump.md) — ответвление от k_bellows
+- 182 [Стеллаж имён · k_tools](k_tools.md) — ответвление от k_sump
+- 183 [Поющая труба · k_pipe](k_pipe.md) — ответвление от k_tools
+- 184 [Цепь чужой смены · k_chain](k_chain.md) — ответвление от k_bucket
+- 185 [Смена под камнем · k_waves](k_waves.md) — ответвление от k_chain
+- 186 [Дверь со следом воды · l_door](l_door.md) — ответвление от l_rock
+- 187 [Высокий невод · t_net](t_net.md) — ответвление от t_spoor
+- 188 [Хлопковая пристань · t_cotton](t_cotton.md) — ответвление от t_net
+- 189 [Последний причал · t_moor](t_moor.md) — ответвление от t_cotton
+- 190 [Ось кочевья · a_wheel](a_wheel.md) — ответвление от a_shears
+- 191 [Отзыв с воды · l_chime](l_chime.md) — ответвление от l_bird
+- 192 [Отрыв от саней · p_track_01](p_track_01.md) — ответвление от p_back
+- 193 [Спор порывов · p_track_02](p_track_02.md) — ответвление от p_track_01
+- 194 [Рукавица · p_track_03](p_track_03.md) — ответвление от p_track_02
+- 195 [Под скальным козырьком · p_track_04](p_track_04.md) — ответвление от p_track_03
+- 196 [Отбой на льду · p_track_05](p_track_05.md) — ответвление от p_track_04
+- 197 [Парные серьги · p_track_06](p_track_06.md) — ответвление от p_track_05
+- 198 [Без земли · p_track_07](p_track_07.md) — ответвление от p_track_06
+- 199 [Теневой мост · p_track_08](p_track_08.md) — ответвление от p_track_07
+- 200 [Встречная струя · p_track_09](p_track_09.md) — ответвление от p_track_08
+- 201 [Снег под навесом · p_track_10](p_track_10.md) — ответвление от p_track_09
+- 202 [Канат проводника · p_rope](p_rope.md) — ответвление от p_track_10
+- 203 [Крыша на прищепках · v_linen](v_linen.md) — ответвление от v_mill_drying
+- 204 [Антресоль над водой · a_closet](a_closet.md) — ответвление от l_home_stairs
+- 205 [Ладонь под охрой · r_palm](r_palm.md) — ответвление от r_shrine
+- 206 [Гирька без числа · r_coin](r_coin.md) — ответвление от r_measure_pivot
+- 207 [Потолок из воды · k_glass](k_glass.md) — ответвление от k_pool
+- 208 [Негатив смены · x_negative](x_negative.md) — ответвление от k_fann_air
+- 209 [Северное стекло · p_copper](p_copper.md) — ответвление от p_star_shutter
+- 210 [Посылка без веса · p_mailbag](p_mailbag.md) — ответвление от p_watch_board
+- 211 [Веер зимородка · t_whisper](t_whisper.md) — ответвление от t_reeds
+- 212 [Шов переписчика · k_paper](k_paper.md) — ответвление от k_entry
+- 213 [Жёлоб пастушьих крюков · rim_ridge_road](rim_ridge_road.md) — ответвление от v_ribs
+- 214 [Круг под карнизом · rim_ridge_end](rim_ridge_end.md) — ответвление от rim_ridge_road
+- 215 [Щель с овечьей меткой · rim_ridge_cache](rim_ridge_cache.md) — ответвление от rim_ridge_road
+- 216 [Излом холодной струи · rim_mirror_road](rim_mirror_road.md) — ответвление от l_chime
+- 217 [Линза над Искандеркулем · rim_mirror_end](rim_mirror_end.md) — ответвление от rim_mirror_road
+- 218 [Кармашек под красным поплавком · rim_mirror_cache](rim_mirror_cache.md) — ответвление от rim_mirror_road
+- 219 [Швы обожжённого свода · rim_kiln_road](rim_kiln_road.md) — ответвление от r_kiln
+- 220 [Последний обжиг · rim_kiln_end](rim_kiln_end.md) — ответвление от rim_kiln_road
+- 221 [Кладка с росписью · rim_kiln_cache](rim_kiln_cache.md) — ответвление от rim_kiln_road
+- 222 [Мост пустых касок · rim_shift_road](rim_shift_road.md) — ответвление от k_tools
+- 223 [Штольня немого забоя · rim_shift_end](rim_shift_end.md) — ответвление от rim_shift_road
+- 224 [Глухой карман маркшейдера · rim_shift_cache](rim_shift_cache.md) — ответвление от rim_shift_road
+- 225 [Две серьги под ветром · rim_wind_road](rim_wind_road.md) — ответвление от p_track_07
+- 226 [Чайхана последнего перевала · rim_wind_end](rim_wind_end.md) — ответвление от rim_wind_road
+- 227 [Мешок под снеговой бровкой · rim_wind_cache](rim_wind_cache.md) — ответвление от rim_wind_road
+- 228 [Внешний излом стены · rim_court_road](rim_court_road.md) — ответвление от h_watch_change
+- 229 [Караул над садом · rim_court_end](rim_court_end.md) — ответвление от rim_court_road
+- 230 [Стык с медной заклёпкой · rim_court_cache](rim_court_cache.md) — ответвление от rim_court_road
+- 231 [Навес над старицей · rim_river_road](rim_river_road.md) — ответвление от t_moor
+- 232 [Чайхана у туранги · rim_river_end](rim_river_end.md) — ответвление от rim_river_road
+- 233 [Нижнее гнездо под корнями · rim_river_cache](rim_river_cache.md) — ответвление от rim_river_road
+- 234 [Тёплая трещина над выпасом · rim_cloud_road](rim_cloud_road.md) — ответвление от a_cloud
+- 235 [Чайхана над солончаками · rim_cloud_end](rim_cloud_end.md) — ответвление от rim_cloud_road
+- 236 [Полка с выцветшим поясом · rim_cloud_cache](rim_cloud_cache.md) — ответвление от rim_cloud_road
+- 237 [Галерея немых кадров · rim_echo_road](rim_echo_road.md) — ответвление от x_cut
+- 238 [Край незаконченной сцены · rim_echo_end](rim_echo_end.md) — ответвление от rim_echo_road
+- 239 [Вырезанный кадр · rim_echo_cache](rim_echo_cache.md) — ответвление от rim_echo_road
+- 240 [Мост полотняных теней · rim_neon_road](rim_neon_road.md) — ответвление от c_last_call
+- 241 [Чайхана над проводами · rim_neon_end](rim_neon_end.md) — ответвление от rim_neon_road
+- 242 [Чердак стекольщика · rim_neon_cache](rim_neon_cache.md) — ответвление от rim_neon_road
