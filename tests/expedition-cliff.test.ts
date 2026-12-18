@@ -84,7 +84,7 @@ describe('Expedition cliff mechanics', () => {
     expect(raw.map.solids[1]?.active).toBe(true);
   });
 
-  test('both shortcut sightlines carry the same requirements and the upper wall stays rock', () => {
+  test('both shortcuts carry their own requirements without blocking the old return', () => {
     const room = (id: string) => EXPEDITION.find(r => r.id === id)!;
     for (const [a, b, x, y] of [
       ['v_gorge', 'v_cliff', 1, 1], ['v_cliff', 'v_gorge', -1, 4],
@@ -93,7 +93,8 @@ describe('Expedition cliff mechanics', () => {
       expect(routes).toHaveLength(4);
       expect(routes.every(r => r.length === 1 && r[0] === C.shortcut)).toBe(true);
     }
-    expect(room('v_cliff').rows[0].slice(60, 90)).toBe('#'.repeat(30));
-    expect(EXPEDITION.some(r => r.id === 'v_ledge')).toBe(false);
+    const top = previewPassages(room('v_cliff'), room('v_ledge'), 2, -1);
+    expect(top).toHaveLength(5);
+    expect(top.every(r => r.length === 1 && r[0] === C.crossing)).toBe(true);
   });
 });

@@ -66,6 +66,12 @@ export function whereNext(s: SaveData): NextGoal {
       : local('От нижней полки Водопада иди вправо к Обрыву. Ударь сверху по левому устою, затем по бегущей скобе.',
         'Аз рафи поёни Шаршара ба рост ба Ҷарӣ рав. Аввал ба такягоҳи чап, сипас ба чангаки равон аз боло бизан.',
         'Go right from the lower falls shelf. Strike down on the left anchor, then on the moving catch.') };
+    if (!next.room && s.flags[CLIFF.crossing] && !s.visited.includes('v_ledge')) {
+      return { zone: 'varzob', room: 'v_ledge',
+        text: local('Настил закреплён. По правым полкам Обрыва поднимись к верхней решётке и прыгни в проём.',
+          'Тахтаҳо маҳкам шуданд. Аз рафҳои рости Ҷар ба панҷараи боло бирас ва аз миёна ҷаҳ.',
+          'The deck is secure. Climb the right-hand ledges at the Cliff and jump through the upper hatch.') };
+    }
     return { zone: 'varzob', room: next.room, text: next.text };
   }
   const coda = afterwatchGoal(s);

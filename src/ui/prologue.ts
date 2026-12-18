@@ -3,7 +3,7 @@ import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
 import { newSave } from '../game/save';
-import { drawText, textWidth } from '../gfx/font';
+import { drawText, textWidth, wrapText } from '../gfx/font';
 import { drawLogo, logoSize } from './titleart';
 import { addTap } from './taps';
 import { fillFrame } from './viewframe';
@@ -38,9 +38,9 @@ if (expedition) {
   captions[5] = [2105, 2209,
     'Да, слышу вас. Я на крыше.', 'Ҳа, мешунавам. Ман дар бомам.', 'Yes, I hear you. I’m on the roof.'];
   captions.push(
-    [2340, 2465, 'Не можете выйти? Стукните дважды.', 'Баромада наметавонед? Ду бор тақ-тақ кунед.', 'Can’t get out? Knock twice.'],
+    [2340, 2465, 'Не получается выбраться? Стукните дважды.', 'Баромада наметавонед? Ду бор тақ-тақ кунед.', 'Can’t get out? Knock twice.'],
     [2466, 2514, '[ Тук. Тук. ]', '[ Тақ. Тақ. ]', '[ Knock. Knock. ]'],
-    [2515, 2589, 'Слышу. Я приду.', 'Мешунавам. Меоям.', 'I hear you. I’ll come.'],
+    [2515, 2589, 'Я услышал. Спущусь к вам.', 'Шунидам. Ба наздатон мефароям.', 'I heard you. I’ll come down.'],
   );
 }
 const places: [number, number, string, string, string][] = [
@@ -56,6 +56,7 @@ export class Prologue implements Scene {
   private preview: Play | null = null;
   private music?: ReturnType<NonNullable<typeof sound.score>>;
   private still = false;
+  private finished = false;
   constructor(
     private game: Game,
     private finish: () => void,
@@ -73,7 +74,14 @@ export class Prologue implements Scene {
     this.preview = null;
     this.game.input.consume();
   }
+  private complete() {
+    if (this.finished) return;
+    this.finished = true;
+    this.game.input.consume();
+    this.finish();
+  }
   update() {
+    if (this.finished) return;
     const input = this.game.input;
     if (
       input.pressed('back') ||
@@ -82,12 +90,12 @@ export class Prologue implements Scene {
       input.pressed('jump') ||
       (this.tick >= 2105 && (input.axisX() || input.axisY()))
     ) {
-      this.finish();
+      this.complete();
       return;
     }
     this.tick++;
     if (this.tick >= END) {
-      this.finish();
+      this.complete();
       return;
     }
     this.music?.tick(this.tick);
@@ -151,6 +159,11 @@ export class Prologue implements Scene {
       c.restore();
     }
     const caption = captions.find((row) => t >= row[0] && t <= row[1]);
+    if (expedition) {
+      this.expeditionControls(c, caption?.[i] ?? null, i - 2);
+      c.restore();
+      return;
+    }
     if (caption) {
       const w = textWidth(caption[i]) + 28;
       c.fillStyle = '#080617e3';
@@ -166,4 +179,28 @@ export class Prologue implements Scene {
     addTap({ x0: x - 85, x1: x, y0: y - 21, y1: y, ax: x - 42, ay: y - 10, sel: true });
     c.restore();
   }
+  private expeditionControls(c: CanvasRenderingContext2D, caption: string | null, language: number) {
+    const left = Math.max(8, FRAME.il - FRAME.ox + 8);
+    const right = Math.min(472, VIEW_W - FRAME.ox - FRAME.ir - 8);
+    const bottom = Math.min(262, VIEW_H - FRAME.oy - FRAME.ib - 8);
+    const center = Math.round((left + right) / 2);
+    const top = bottom - 25, width = Math.min(100, right - left), x = right - width;
+    const label = ['Пропустить', 'Гузаштан', 'Skip'][language]!;
+    if (caption) {
+      const lines = wrapText(caption, Math.max(40, Math.min(392, right - left - 28)));
+      const w = Math.max(...lines.map((s) => textWidth(s))) + 24;
+      const h = lines.length * 12 + 9;
+      const y = Math.min(232, bottom - 52) - h;
+      c.fillStyle = '#080617f2';
+      c.fillRect(center - Math.round(w / 2), y, w, h);
+      for (const [j, row] of lines.entries()) drawText(c, row, center, y + 5 + j * 12, { align: 'center', color: '#fff1ce' });
+    }
+    c.fillStyle = '#0c0b1ceb';
+    c.fillRect(x, top, width, 25);
+    c.strokeStyle = '#9b8064';
+    c.strokeRect(x + 0.5, top + 0.5, width - 1, 24);
+    drawText(c, label, x + width / 2, top + 8, { align: 'center', color: '#ffe1a3' });
+    addTap({ x0: x, x1: right, y0: bottom - 48, y1: bottom, ax: x + width / 2, ay: top + 12, sel: true });
+  }
+
 }

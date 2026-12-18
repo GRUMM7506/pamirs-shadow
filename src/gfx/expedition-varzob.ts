@@ -200,6 +200,52 @@ export function varzobStreet(room: RoomDef) {
           box(x + 4, y + 2, 2, 5, '#3c444e');
         }
         break;
+      case 'v_ledge': {
+        // The old watch bracket is socketed into the west buttress. The
+        // hanging plumb line and scraped rock tell the story without a switch.
+        const floor = 28 * T, x = 6 * T + 4;
+        box(x - 9, floor - 50, 18, 50, '#373944');
+        box(x - 7, floor - 48, 2, 46, '#6f6a65');
+        for (const y of [floor - 44, floor - 16]) {
+          box(x - 13, y, 27, 4, '#5a5251');
+          box(x - 11, y + 1, 2, 2, '#b1a185');
+          box(x + 10, y + 1, 2, 2, '#b1a185');
+        }
+        box(x, floor - 46, 35, 4, '#555663');
+        for (let j = 0; j < 19; j++) box(x + 7 + j, floor - 25 - j, 2, 3, '#686265');
+        box(x + 32, floor - 41, 2, 24, '#756e67');
+        box(x + 29, floor - 20, 8, 6, '#9e8f79');
+        for (const y of [0, 3, 5]) box(x - 18, floor - y - 1, 11 - y, 1, '#777576');
+        water(65 * T, 47 * T - 18, 4 * T, 22);
+        // The roost rope ends at the bat’s own perch, with its other
+        // end wedged into the east wall. It is not an interactive anchor.
+        const roost = 80 * T + 6;
+        cable(roost, 29 * T - 1, 89 * T + 1, -40, 7);
+        box(roost - 2, 29 * T - 4, 5, 3, '#5e575d');
+        box(89 * T - 7, 29 * T - 45, 8, 9, '#4e4448');
+        box(89 * T - 6, 29 * T - 44, 2, 2, '#a18d76');
+        // A blind masonry recess, not a window to the sky. Paint strictly
+        // behind the fake tiles so the route has no visible clue from outside.
+        const recessX = 78 * T, recessY = 44 * T;
+        box(recessX, recessY, 5 * T, 2 * T, '#292731');
+        for (let row = 0; row < 5; row++) {
+          for (let col = 0; col < 8; col++) {
+            const x = recessX + 9 * col + (row % 2) * 4;
+            const y = recessY + 6 * row + 1;
+            box(x, y, 7, 4, (col * 7 + row * 11) % 6 < 2 ? '#413a42' : '#35313a');
+            box(x, y, 7, 1, '#47404a');
+          }
+        }
+        box(recessX, recessY, 5 * T, 2, '#1c1b22');
+        box(recessX + 5 * T - 5, recessY, 5, 2 * T, '#23222b');
+        const post = 85 * T, base = 12 * T;
+        box(post + 8, base - 34, 4, 34, '#503e3c');
+        box(post + 8, base - 33, 1, 33, '#837063');
+        box(post, base - 34, 11, 3, '#6f5a4e');
+        box(post + 5, base - 4, 10, 4, '#665454');
+        lamp(post, base - 31);
+        break;
+      }
       case 'v_falls':
         gauge(18 * T, 6 * T, 11 * T);
         gauge(19 * T, 39 * T, 45 * T);

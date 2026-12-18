@@ -1,91 +1,215 @@
 import { lakeStreet } from './expedition-lake';
 import { openingInView, previewOpenings, type PreviewOpening } from '../world/preview-passages';
-import { drawSprite } from './atlas';
-import { TILE, VIEW_H, VIEW_W } from '../config';
+import { TILE } from '../config';
 import { Tilemap } from '../engine/tilemap';
-import { CELL_W, CELL_H, parseRoom, type RoomDef } from '../world/room';
+import { boundaries, CELL_W, CELL_H, ownsCell, parseRoom, type RoomDef } from '../world/room';
+import { ZONES } from '../world/zones';
 import { getRoom, roomAtCell } from '../world/world';
+import { openSeams } from '../world/threshold';
 import { bakeRoom } from './tiles';
 import { neonStreet } from './expedition-city';
 import { varzobStreet } from './expedition-varzob';
-import { makeCanvas } from './canvas';
+import { pamirArchitecture } from './pamir-architecture';
+import { addManualScenery, type ScenePlan } from './scenery';
+import { hexRgb, makeCanvas, mix } from './canvas';
+import { liquidRects, paintLiquidPixels } from './liquid-textures';
+import { waterTops } from './water';
 
-const W = CELL_W*TILE, H = CELL_H*TILE;
+const W = CELL_W * TILE, H = CELL_H * TILE;
+const MAX_MARGIN = TILE * 4;
+const saturate = (x: number): number => Math.max(0, Math.min(1, x));
 
-// Bake only a visible cell with a one-tile apron. No second simulation,
-// pickups or map discovery. Fake walls keep their opaque cover.
-function snapshot(room: RoomDef, i: number, j: number) {
+type Cell = {
+  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number;
+};
+
+// One composited static cell with a one-tile apron. No second simulation,
+// neighboring NPCs, reflected actors, collection, or map discovery.
+function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number) {
+  // At an exterior threshold only the nearest four tiles can enter frame. A
+  // narrow strip can cover an extra cell along each side of the same room
+  // without drawing empty bands where the camera straddles two map cells.
+  const depth = MAX_MARGIN / TILE;
+  const left = dy && ownsCell(room, i - 1, j) ? 1 : 0;
+  const right = dy && ownsCell(room, i + 1, j) ? 1 : 0;
+  const up = dx && ownsCell(room, i, j - 1) ? 1 : 0;
+  const down = dx && ownsCell(room, i, j + 1) ? 1 : 0;
+  const shiftX = dx < 0 ? CELL_W - depth : -CELL_W * left;
+  const shiftY = dy < 0 ? CELL_H - depth : -CELL_H * up;
+  const cols = dx ? depth : CELL_W * (1 + left + right);
+  const rows = dy ? depth : CELL_H * (1 + up + down);
   const { map, back } = parseRoom(room);
-  const cell = new Tilemap(CELL_W+2, CELL_H+2);
+  openSeams(room, map);
+  const cell = new Tilemap(cols + 2, rows + 2);
   const wall = new Uint8Array(cell.data.length);
-  const ox = i*CELL_W-1, oy = j*CELL_H-1;
-  for (let y=0; y<cell.h; y++) for (let x=0; x<cell.w; x++) {
-    cell.set(x,y,map.get(x+ox,y+oy));
-    if (room.indoor || (x+ox >= 0 && x+ox < map.w && back?.[(y+oy)*map.w+x+ox])) wall[y*cell.w+x]=1;
+  const ox = i * CELL_W + shiftX - 1, oy = j * CELL_H + shiftY - 1;
+  for (let y = 0; y < cell.h; y++) for (let x = 0; x < cell.w; x++) {
+    const sx = x + ox, sy = y + oy;
+    cell.set(x, y, map.get(sx, sy));
+    if (room.indoor || (sx >= 0 && sx < map.w && sy >= 0 && sy < map.h && back[sy * map.w + sx]))
+      wall[y * cell.w + x] = 1;
   }
-  const paint = room.zone === 'city' ? neonStreet(room) : room.zone === 'varzob' ? varzobStreet(room) : room.zone === 'lake' ? lakeStreet(room) : null;
-  const layers = bakeRoom(cell,room.zone,wall,room.x*31+room.y*17,paint ? {
-    zid:room.zone,seed:0,items:[],architecture(c) {
+  const paint = pamirArchitecture(room.id, true)
+    ?? (room.zone === 'city' ? neonStreet(room)
+      : room.zone === 'varzob' ? varzobStreet(room)
+        : room.zone === 'lake' ? lakeStreet(room) : undefined);
+
+  const scenery: ScenePlan = addManualScenery({
+    zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
+    architecture: paint && ((c) => {
       c.save();
-      c.translate(-ox*TILE,-oy*TILE);
-      paint(c,[]);
+      c.translate(-ox * TILE, -oy * TILE);
+      paint(c, []);
       c.restore();
-    },
-  } : null);
-  const img = makeCanvas(W,H), c = img.getContext('2d')!;
-  for (const layer of [layers.back,layers.front,layers.fake]) if (layer) c.drawImage(layer,-TILE,-TILE);
-  for (const e of room.ents ?? []) {
-    if (Math.floor(e.x / CELL_W) !== i || Math.floor(e.y / CELL_H) !== j) continue;
-    const x = (e.x-i*CELL_W)*TILE+8, y = (e.y-j*CELL_H+1)*TILE;
-    if (e.type === 'shrine' || e.type === 'sign') drawSprite(c,e.type,x,y);
+    }),
+  }, room.decorations);
+  scenery.items = scenery.items
+    .map(e => ({ ...e, x: e.x - ox * TILE, gy: e.gy - oy * TILE, tx: e.tx - ox, ty: e.ty - oy }))
+    .filter(e => e.x + e.st.hw >= 0 && e.x - e.st.hw < cell.pw && e.gy + e.st.h >= 0 && e.gy - e.st.h < cell.ph);
+  const layers = bakeRoom(cell, room.zone, wall, room.x * 31 + room.y * 17, scenery);
+  const img = makeCanvas(cols * TILE, rows * TILE), c = img.getContext('2d')!;
+  const zone = ZONES[room.zone];
+  if (room.indoor) {
+    c.fillStyle = mix(zone.rock[0], '#000000', .3);
+    c.fillRect(0, 0, img.width, img.height);
   }
-  return img;
+  c.drawImage(layers.back, -TILE, -TILE);
+
+  // Quiet, still water establishes the receiving bank before arrival; no
+  // renderer-side wakes/caustics or gameplay state from the neighboring room.
+  const liquid = liquidRects(cell);
+  if (liquid.length) {
+    const top = waterTops(cell), rgb = hexRgb(zone.water), dark = hexRgb(mix(zone.water, '#020814', .72));
+    const water = makeCanvas(cell.pw, cell.ph);
+    const wc = water.getContext('2d')!;
+    for (const r of liquid) {
+      const pixels = wc.createImageData(r.w, r.h);
+      paintLiquidPixels(cell, top, r, rgb, dark, pixels.data, r.w, false);
+      wc.putImageData(pixels, r.x, r.y);
+    }
+    c.drawImage(water, -TILE, -TILE);
+  }
+  c.drawImage(layers.front, -TILE, -TILE);
+  if (layers.fake) c.drawImage(layers.fake, -TILE, -TILE);
+  return { img, shiftX: shiftX * TILE, shiftY: shiftY * TILE };
 }
 
+type GateReader = (flag: string) => boolean;
+
 export class AdjacentCells {
-  private cells: { x:number; y:number; room:RoomDef; routes:PreviewOpening[]; visible:boolean; image?:HTMLCanvasElement }[] = [];
-  private mask = new Path2D();
-  private readonly terrain = new Path2D();
-  constructor(private room: RoomDef) {
-    room.footprint?.forEach((row,j)=>{
-      for (let i=0;i<row.length;i++) {
-        const next = row[i]==='0' && roomAtCell(room.x+i,room.y+j);
-        const routes = next && next.id !== room.id ? previewOpenings(room,next,i,j) : [];
-        if (next && routes.length) this.cells.push({x:i*W,y:j*H,room:next,routes,visible:false});
-        else this.terrain.rect(i*W,j*H,W,H);
-      }
+  private readonly cells: Cell[] = [];
+  private current?: Cell;
+  private image?: HTMLCanvasElement;
+  private baked?: Cell;
+  private imageX = 0;
+  private imageY = 0;
+  private mask?: Path2D;
+
+  constructor(private readonly room: RoomDef, exterior = false) {
+    const seen = new Set<string>();
+    for (const b of boundaries(room)) {
+      const i = b.i + b.dx, j = b.j + b.dy;
+      const outside = i < 0 || j < 0 || i >= room.w || j >= room.h;
+      if (outside && !exterior) continue;
+      const key = i + ',' + j;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const next = roomAtCell(room.x + i, room.y + j);
+      if (!next || next.id === room.id) continue;
+      const routes = previewOpenings(room, next, i, j);
+      if (!routes.length) continue;
+      this.cells.push({
+        x: i * W, y: j * H, room: next, routes,
+        dx: i < 0 ? -1 : i >= room.w ? 1 : 0, dy: j < 0 ? -1 : j >= room.h ? 1 : 0,
+      });
+    }
+  }
+
+  private known(cell: Cell, visited: readonly string[]): boolean {
+    return cell.room.zone === this.room.zone || visited.some(id => getRoom(id)?.zone === cell.room.zone);
+  }
+
+  private eligible(cell: Cell, visited: readonly string[], open: GateReader, playerX: number, playerY: number) {
+    if (!this.known(cell, visited)) return [];
+    return cell.routes.filter(route => {
+      if (!route.gates.every(open)) return false;
+      const axis = route.verticalTravel ? CELL_W : CELL_H;
+      const p = (route.verticalTravel ? playerX : playerY) / TILE;
+      const seam = route.verticalTravel ? route.x : route.y;
+      return Math.floor(p / axis) === Math.floor(seam / axis);
     });
   }
-  update(locked: boolean, visited: string[], gateOpen: (flag:string)=>boolean, viewX: number, viewY: number,
-    viewW: number, viewH: number, playerX: number, playerY: number) {
-    let changed = false;
+
+  private selection(visited: readonly string[], open: GateReader, px: number, py: number) {
+    let selected: Cell | undefined, x = 0, y = 0, strength = 0;
     for (const cell of this.cells) {
-      const visible = !locked && (cell.room.zone === this.room.zone ||
-        visited.some(id => getRoom(id)?.zone === cell.room.zone)) &&
-        cell.routes.some(route => route.gates.every(gateOpen) &&
-          openingInView(route,viewX/TILE,viewY/TILE,viewW/TILE,viewH/TILE,playerX/TILE,playerY/TILE));
-      if (cell.visible !== visible) changed = true;
-      cell.visible = visible;
+      if (!cell.dx && !cell.dy) continue;
+      const normal = cell.dx ? px : py;
+      const across = cell.dx ? py : px;
+      const seam = cell.dx ? cell.x + (cell.dx < 0 ? W : 0) : cell.y + (cell.dy < 0 ? H : 0);
+      const lead = saturate((6 * TILE - Math.abs(seam - normal)) / (4 * TILE));
+      if (lead <= strength) continue;
+      for (const route of this.eligible(cell, visited, open, px, py)) {
+        const edge = (cell.dx ? route.y : route.x) * TILE;
+        const length = (cell.dx ? route.h : route.w) * TILE;
+        const lateral = Math.max(0, edge - across, across - edge - length);
+        const score = lead * saturate(1 - lateral / (1.5 * TILE));
+        if (score <= strength) continue;
+        strength = score;
+        selected = cell;
+        x = cell.dx * score * MAX_MARGIN;
+        y = cell.dy * score * MAX_MARGIN;
+      }
     }
-    if (!changed) return;
-    this.mask = new Path2D(this.terrain);
-    for (const cell of this.cells) if (!cell.visible) this.mask.rect(cell.x,cell.y,W,H);
+    return { selected, x, y };
   }
-  clip(c: CanvasRenderingContext2D,x:number,y:number) {
-    if (!this.cells.some(cell => cell.visible)) return;
-    c.translate(-x,-y);
+
+  margin(locked: boolean, visited: readonly string[], open: GateReader, x: number, y: number) {
+    return locked ? { x: 0, y: 0 } : this.selection(visited, open, x, y);
+  }
+
+  update(locked: boolean, visited: readonly string[], open: GateReader, x: number, y: number,
+    w: number, h: number, px: number, py: number): void {
+    let visible: Cell | undefined;
+    const fits = (cell: Cell): boolean => cell.x < x + w && cell.x + W > x && cell.y < y + h && cell.y + H > y;
+    if (!locked) {
+      const ext = this.selection(visited, open, px, py).selected;
+      if (ext && fits(ext)) visible = ext;
+      if (!visible) visible = this.cells.find(cell => !cell.dx && !cell.dy && fits(cell)
+        && this.eligible(cell, visited, open, px, py).some(route =>
+          openingInView(route, x / TILE, y / TILE, w / TILE, h / TILE, px / TILE, py / TILE)));
+    }
+    if (visible === this.current) return;
+    this.current = visible;
+    this.mask = undefined;
+    if (!visible || visible.dx || visible.dy) return;
+    this.mask = new Path2D();
+    for (let j = 0; j < this.room.h; j++) for (let i = 0; i < this.room.w; i++) {
+      if (i * W !== visible.x || j * H !== visible.y) this.mask.rect(i * W, j * H, W, H);
+    }
+  }
+
+  clip(c: CanvasRenderingContext2D, x: number, y: number): void {
+    if (!this.mask) return;
+    c.translate(-x, -y);
     c.clip(this.mask);
-    c.translate(x,y);
+    c.translate(x, y);
   }
-  draw(c: CanvasRenderingContext2D,x:number,y:number) {
-    for (const cell of this.cells) {
-      if (!cell.visible) continue;
-      const dx = cell.x-x, dy=cell.y-y;
-      if (dx>=VIEW_W || dy>=VIEW_H || dx<=-W || dy<=-H) continue;
-      cell.image ??= snapshot(cell.room,this.room.x+cell.x/W-cell.room.x,this.room.y+cell.y/H-cell.room.y);
-      c.drawImage(cell.image,dx,dy);
-      c.fillStyle = '#10162b52';
-      c.fillRect(dx,dy,W,H);
+
+  draw(c: CanvasRenderingContext2D, x: number, y: number): void {
+    const cell = this.current;
+    if (!cell) return;
+    // Keep one image warm when backing away from the same doorway.
+    if (this.baked !== cell || !this.image) {
+      const { img, shiftX, shiftY } = snapshot(cell.room, this.room.x + cell.x / W - cell.room.x,
+        this.room.y + cell.y / H - cell.room.y, cell.dx, cell.dy);
+      this.image = img;
+      this.imageX = shiftX;
+      this.imageY = shiftY;
+      this.baked = cell;
     }
+    // Preserve alpha: both rooms share the actual layer of sky and atmospheric
+    // haze. Tinting this rectangle made cut-outs look like a second sky panel.
+    c.drawImage(this.image, cell.x + this.imageX - x, cell.y + this.imageY - y);
   }
 }

@@ -1,0 +1,50 @@
+import { build, cache } from './expedition-build';
+import type { RoomDef } from './room';
+import { CLIFF as C } from './varzob-cliff';
+
+// d088/d092 meet at the hatch over the Cliff. The western path and eastern
+// shelves have real floors, but the other borders cannot join unfinished rooms.
+export const ledge: RoomDef[] = [
+  build('v_ledge', 'Карниз', 7, -6, ['001', '111', '101'], {
+    piers: [],
+    blocks: [
+      [0, 28, 8, 33], [0, 43, 7, 50], [20, 43, 29, 50],
+      [25, 33, 29, 34], [37, 31, 46, 33], [54, 32, 59, 33],
+      [60, 48, 89, 50], [61, 43, 64, 47], [69, 46, 77, 47],
+      [78, 37, 89, 47], [80, 12, 88, 14],
+    ],
+    steps: [
+      [11, 18, 46], [8, 14, 43], [13, 20, 40], [9, 15, 37], [12, 24, 34], [7, 14, 31],
+      [64, 70, 45], [65, 68, 42], [61, 68, 39], [64, 71, 36], [62, 68, 33],
+      [61, 68, 30], [67, 74, 27], [63, 70, 24], [69, 76, 21], [73, 79, 18], [77, 85, 15],
+    ],
+    pools: [[65, 68, 47]],
+    pockets: [[78, 44, 82, 45]],
+    openings: [[12, 50, 17, 50]],
+  }, [
+    { type: 'gate', x: 12, y: 50, w: 6, h: 1, flag: C.crossing, style: 'shutter' },
+    { type: 'sign', x: 17, y: 45, dir: 'down',
+      text: 'Обрыв: держи вниз на досках. К мосту — вверх и налево.',
+      textTg: 'Ҷар: поёнро нигоҳ дор. Ба пул: боло ва чап.',
+      textEn: 'Cliff: hold Down on the boards. Bridge: up, then left.' },
+    { type: 'sign', x: 4, y: 27,
+      text: 'Под скобой гладкий камень. Перед рывком Дев подаёт рога вперёд и отводит руки назад. Дорога к мосту пока закрыта.',
+      textTg: 'Зери чангаки оҳанин санг ҳамвор аст. Дев пеш аз ҳамла шохҳояшро ба пеш ва дастонашро ба ақиб мебарад. Роҳи пул ҳоло баста аст.',
+      textEn: 'The rock under the bracket is worn smooth. Before charging, Dev lowers its horns and pulls its arms back. The road to the bridge is closed for now.' },
+    { type: 'enemy', kind: 'bat', x: 80, y: 29, patrol: 4 },
+    { type: 'sign', x: 83, y: 11,
+      text: 'Дежурные оставили фонарь у карниза. Дальше скала. Возвращайся по настилам и сворачивай налево.',
+      textTg: 'Посбонҳо назди раф чароғ гузоштаанд. Роҳро санг мебандад. Аз тахтаҳо баргард ва ба чап гард.',
+      textEn: 'The watch left a lamp on the ledge. Solid rock ahead. Return down the boards and turn left.' },
+    // The old secret:v_ledge:28,13 describes a passage to Camp, not this purse.
+    ...cache('v_ledge:drip-recess', 78, 45, 5, 24),
+  ], {
+    zone: 'varzob', sceneryDensity: 0, platformRating: 5,
+    decorations: [
+      { kind: 'rock', x: 6, y: 28 }, { kind: 'stalactite', x: 5, y: 17 },
+      { kind: 'cairn', x: 43, y: 31 }, { kind: 'rock', x: 72, y: 46 },
+      { kind: 'stalactite', x: 74, y: 0 },
+    ],
+    note: 'Закреплённый настил ведёт на Карниз. Обратно — вниз сквозь доски; западный мост ещё не подключён.',
+  }),
+];

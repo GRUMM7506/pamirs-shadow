@@ -414,7 +414,9 @@ export class Play implements Scene, PlayerHost {
     const prevZone = this.def?.zone;
     this.def = def;
     this.room = parseRoom(def);
-    this.adjacent = expedition && def.footprint?.some(row => row.includes('0')) ? new AdjacentCells(def) : undefined;
+    this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
+      ? new AdjacentCells(def, !atlas)
+      : undefined;
     this.map = this.room.map;
     openSeams(def,this.map);
     // Isolated bilge beneath the cabin. Never mutate the shared atlas rows.
@@ -1501,6 +1503,7 @@ export class Play implements Scene, PlayerHost {
     // на таче низ экрана заняли стик и кнопки — камера держит героя чуть выше (на игру не влияет:
     // положение камеры читают только рисунок и косметика)
     this.cam.bias = this.game.input.device === 'touch' ? 18 : 0;
+    this.prepareSeamCamera();
     this.cam.update(p.cx, p.cy, p.facing, p.body.vx, this.rng);
     this.parts.update();
     this.weather();
@@ -1678,6 +1681,13 @@ export class Play implements Scene, PlayerHost {
     this.openLazy(import('../ui/mapview').then((m) => new m.MapView(this)));
   }
 
+  private prepareSeamCamera(): void {
+    if (!this.adjacent || atlas) return;
+    const margin = this.adjacent.margin(this.lockedDoors || !!this.cam.lock || !!this.cinematic,
+      this.save.visited, flag => gateOpen(this, flag), this.player.cx, this.player.cy);
+    this.cam.setSeamMargin(margin.x, margin.y);
+  }
+
   // ───────────── Рендер ─────────────
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
     renderProfile.begin(this.def.id, HD.s);
@@ -1690,11 +1700,20 @@ export class Play implements Scene, PlayerHost {
       this.atmos = getAtmos(this.def.zone);
       this.prepareNextAtmos();
     }
+    // A closed shutter/cinematic may invalidate a preview even while updates
+    // are paused. Recheck before using a camera position outside this room.
+    this.prepareSeamCamera();
     // камера дробная: целая часть идёт в координаты, остаток — общим сдвигом мира
     this.cam.fit();
     const { zoom, viewW, viewH } = this.cam;
-    const fcx = Math.min(this.map.pw - viewW, snap(this.cam.rx(a) * zoom) / zoom);
-    const fcy = Math.min(this.map.ph - viewH, snap(this.cam.ry(a) * zoom) / zoom);
+    const rx = snap(this.cam.rx(a) * zoom) / zoom;
+    const ry = snap(this.cam.ry(a) * zoom) / zoom;
+    const fcx = this.cam.extendsView
+      ? Math.max(this.cam.minX, Math.min(this.cam.maxX, rx))
+      : Math.min(this.map.pw - viewW, rx);
+    const fcy = this.cam.extendsView
+      ? Math.max(this.cam.minY, Math.min(this.cam.maxY, ry))
+      : Math.min(this.map.ph - viewH, ry);
     ctx.save();
     ctx.scale(zoom, zoom);
     const camX = Math.floor(fcx);
@@ -1713,7 +1732,7 @@ export class Play implements Scene, PlayerHost {
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
     if (expedition && this.def.id === 'l_village' && this.save.flags.l_lantern_lit)
       boatReply(ctx,camX,camY,this.time);
-    this.adjacent?.update(this.lockedDoors, this.save.visited, flag => gateOpen(this,flag),
+    this.adjacent?.update(this.lockedDoors || !!this.cam.lock || !!this.cinematic, this.save.visited, flag => gateOpen(this, flag),
       camX, camY, viewW, viewH, this.player.cx, this.player.cy);
     this.adjacent?.draw(ctx, camX, camY);
     ctx.save();

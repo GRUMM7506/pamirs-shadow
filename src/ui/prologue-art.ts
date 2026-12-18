@@ -718,6 +718,63 @@ function call(c: C, t: number) {
   box(c, 234, 94, 6, 2, '#fff7d1');
   for (let i = 0; i < 7; i++) box(c, 224 + i * 5, 122, 3, 1 + v * ((i % 3) + 1) * 2, brass);
 }
+function hisorWindow(c: C, t: number, a: number) {
+  const s = smooth(t, 48, 300), x = -44 - 45 * s;
+  poly(c, '#131122', x, -45, x + 113, -45, x + 88, 205, x + 133, 234, x + 129, 315, x, 315);
+  poly(c, '#2f2536', x + 71, -45, x + 113, -45, x + 88, 205, x + 98, 218, x + 67, 214);
+  line(c, x + 111, -45, x + 87, 207, '#774e4b', 2);
+  for (let j = 0; j < 13; j++) {
+    const y = j * 22 - 28, right = x + 109 - (y + 45) * 0.1;
+    line(c, x, y, right, y, '#100e22', 2);
+    line(c, x, y + 2, right - 3, y + 2, '#473443');
+    box(c, x + 24 + (j % 3) * 16, y, 2, 21, '#171426');
+  }
+  const lx = x + 113;
+  line(c, x + 89, 166, lx + 2, 152, '#090815', 5);
+  line(c, x + 89, 165, lx, 151, '#9c6047', 2);
+  c.save();
+  c.translate(round(lx), 171);
+  c.scale(0.67, 0.67);
+  lamp(c, 0, 0, a);
+  c.restore();
+  for (let j = 0; j < 5; j++) {
+    const age = (a * 0.65 + j * 16) % 82;
+    box(c, lx + age * 0.38 + sin(j * 28 + a * 0.05) * 5, 165 - age * 0.51, 1, 1, age < 43 ? gold : '#78464b');
+  }
+}
+
+function dispatchWall(c: C) {
+  const rand = random(704);
+  box(c, -120, -45, 720, 360, '#110f28');
+  for (let j = 0; j < 14; j++) {
+    const y = -32 + j * 27;
+    for (let k = -4; k < 12; k++) {
+      const x = k * 62 + (j % 2) * 31;
+      box(c, x, y, 60, 25, j % 3 ? '#282039' : '#282942');
+      box(c, x, y, 59, 1, '#41304f');
+      for (let q = 0; q < 12; q++) box(c, x + rand() * 58, y + rand() * 25, 1, 1, '#76516f54');
+    }
+  }
+  box(c, 122, 24, 236, 198, '#100e28');
+  box(c, 127, 29, 226, 188, '#695170');
+  box(c, 131, 33, 218, 180, '#2f2b4a');
+  box(c, 138, 40, 204, 166, '#171a36');
+  for (const x of [132, 347]) for (const y of [35, 211]) {
+    disc(c, x, y, 4, '#15142c');
+    disc(c, x, y, 2, '#b78b88');
+    line(c, x - 1, y + 1, x + 1, y - 1, '#643d65');
+  }
+  for (const [x, color, lit] of [[153, '#485376', '#727e9d'], [325, '#743f63', '#b4637d']] as const) {
+    line(c, x, 188, x, 312, '#0a091d', 12);
+    line(c, x, 188, x, 312, color, 7);
+    line(c, x - 2, 188, x - 2, 312, lit);
+    for (const y of [218, 248]) {
+      box(c, x - 7, y, 14, 6, '#211d3b');
+      box(c, x - 7, y, 14, 1, '#ad7c84');
+    }
+  }
+}
+
 export class IntroArt {
   private layers = new Map<typeof sky, HTMLCanvasElement>();
   private paint(c: C, fn: typeof sky, dx = 0, dy = 0) {
@@ -747,6 +804,7 @@ export class IntroArt {
           for (let j = 0; j < 3; j++) box(c, dx + 18 * j, 134, 13, 14, ink);
           pennant(c, dx + 21, 87, a, 52);
         }
+        if (expedition) hisorWindow(c, still ? 254 : t, a);
       } else {
         const z = still ? 1 : 1 + 0.14 * smooth(t, 415, 961);
         c.translate(240, 150);
@@ -770,19 +828,12 @@ export class IntroArt {
       c.translate(-240, -100);
       if (!expedition) this.paint(c, cabinet);
       if (expedition) {
-        box(c, -120, -45, 720, 360, '#100e25');
-        for (const side of [-1,1]) {
-          for (let i=0;i<8;i++) {
-            const x = 240 + side * (145 + i*18);
-            box(c,x,-45,14,360, i%2 ? '#201e3a' : '#27213a');
-            box(c,x,20+i*14,2,105,i%2 ? '#4a3669' : '#556797');
-            box(c,x,134+i*14,2,6,'#ff5594');
-          }
-        }
-        halo(c,240,112,167,'#c62973');
-        c.translate(240, 192);
+        this.paint(c, dispatchWall);
+        const beat = Math.max(0, 1 - abs(t - 1745) / 28, 1 - abs(t - 1835) / 28);
+        halo(c, 240, 109, 118 + (still ? 0 : beat * 32), '#a5316f');
+        c.translate(240, 190);
         c.scale(5, 5);
-        lineTerminal(c, 0, 0, 'call', t - 1700, 'panel');
+        lineTerminal(c, 0, 0, 'call', still ? 0 : t - 1700, 'panel');
       } else call(c, t);
     }
     c.restore();

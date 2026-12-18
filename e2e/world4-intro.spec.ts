@@ -142,3 +142,45 @@ test('Повтор в широком кадре с сокращённым дви
   ).toBe('Title');
   await page.keyboard.up('Escape');
 });
+
+test('Экспедиция: титры остаются отдельно от пропуска на узком сенсорном экране', async ({ page }, info) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto('/?world=expedition&hd=1');
+  await page.waitForFunction(() => (window as unknown as Win).__game?.scene?.id === 'Title');
+  await page.evaluate(() => {
+    const { __game: g, __loop: loop } = window as unknown as Win;
+    loop.stop();
+    const title = g.scene as Title;
+    g.settings.keysAsked = true;
+    title.slotSel = 0;
+    title.slotPick('Новая игра');
+  });
+  await page.keyboard.down('Enter');
+  await page.evaluate(() => (window as unknown as Win).__game.update());
+  await page.keyboard.up('Enter');
+  await page.evaluate(() => {
+    const g = (window as unknown as Win).__game;
+    for (let i = 0; i < 80 && (g.scene?.id !== 'Prologue' || g.fading); i++) g.update();
+    g.settings.lang = 'tg';
+    const scene = g.scene as unknown as { tick: number; id: string };
+    if (scene.id !== 'Prologue') throw Error(scene.id);
+    while (scene.tick < 2400) g.update();
+    g.render(1);
+    g.render(1);
+  });
+  await page.screenshot({ path: info.outputPath('touch-tajik-caption.png') });
+  const canvas = (await page.locator('#game').boundingBox())!;
+  await page.touchscreen.tap(canvas.x + canvas.width * .52, canvas.y + canvas.height * .74);
+  expect(await page.evaluate(() => {
+    const g = (window as unknown as Win).__game;
+    g.update();
+    return g.scene?.id;
+  })).toBe('Prologue');
+  await page.touchscreen.tap(canvas.x + canvas.width * .88, canvas.y + canvas.height * .92);
+  expect(await page.evaluate(() => {
+    const g = (window as unknown as Win).__game;
+    for (let i = 0; i < 60 && g.scene?.id !== 'Play'; i++) g.update();
+    const p = g.scene as Play;
+    return [p.id, p.def?.id, p.player?.cx, p.player?.bottom, p.save?.abilities];
+  })).toEqual(['Play', 'c_roof', 568, 384, []]);
+});

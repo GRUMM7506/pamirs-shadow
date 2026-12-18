@@ -24,6 +24,23 @@ export class Camera {
   oy = 0;
   /** Смещение «посмотреть вниз/вверх». */
   peek = 0;
+  // Visual room-edge allowance. By default the camera stays strictly inside
+  // room bounds; Expedition can opt in at a visible, open seam.
+  private seamX = 0;
+  private seamY = 0;
+
+  setSeamMargin(x: number, y: number): void {
+    this.seamX = x;
+    this.seamY = y;
+  }
+
+  private get wide(): boolean { return this.boundsW >= this.viewW; }
+  private get tall(): boolean { return this.boundsH >= this.viewH; }
+  get extendsView(): boolean { return (this.wide && this.seamX !== 0) || (this.tall && this.seamY !== 0); }
+  get minX(): number { return this.wide ? Math.min(0, this.seamX) : (this.boundsW - this.viewW) / 2; }
+  get minY(): number { return this.tall ? Math.min(0, this.seamY) : (this.boundsH - this.viewH) / 2; }
+  get maxX(): number { return this.wide ? this.boundsW - this.viewW + Math.max(0, this.seamX) : this.minX; }
+  get maxY(): number { return this.tall ? this.boundsH - this.viewH + Math.max(0, this.seamY) : this.minY; }
   /** Постоянный сдвиг кадра вниз (герой выше центра): на таче низ экрана занят кнопками. Подходит плавно. */
   bias = 0;
   private biasNow = 0;
@@ -31,6 +48,7 @@ export class Camera {
   lock: { x: number; y: number } | null = null;
 
   setBounds(w: number, h: number): void {
+    this.setSeamMargin(0, 0);
     this.boundsW = w;
     this.boundsH = h;
     this.frameW = 0;
@@ -61,12 +79,10 @@ export class Camera {
   }
 
   private clampX(x: number): number {
-    if (this.boundsW <= this.viewW) return (this.boundsW - this.viewW) / 2;
-    return clamp(x, 0, this.boundsW - this.viewW);
+    return clamp(x, this.minX, this.maxX);
   }
   private clampY(y: number): number {
-    if (this.boundsH <= this.viewH) return (this.boundsH - this.viewH) / 2;
-    return clamp(y, 0, this.boundsH - this.viewH);
+    return clamp(y, this.minY, this.maxY);
   }
 
   update(tx: number, ty: number, facing: number, vx: number, rng: Rng): void {
