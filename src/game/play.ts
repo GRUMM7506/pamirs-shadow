@@ -1,3 +1,4 @@
+import { boatReply, lakeStreet } from '../gfx/expedition-lake';
 import { fallsLayout } from '../world/falls-layout';
 import { AdjacentCells } from '../gfx/adjacent-cells';
 import { lineTerminal } from '../gfx/line-terminal';
@@ -1214,6 +1215,9 @@ export class Play implements Scene, PlayerHost {
     const pamir = pamirArchitecture(this.def.id);
     if (pamir) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: pamir }, this.def.decorations);
     const ents = this.room.ents;
+    if (expedition && this.def.zone === 'lake') {
+      return addManualScenery({zid:'lake',seed:hashStr(this.def.id) & 0xffff,items:[],architecture:lakeStreet(this.def)},this.def.decorations);
+    }
     if (expedition && this.def.zone === 'varzob') {
       return addManualScenery({
         zid: 'varzob', seed: this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff),
@@ -1689,6 +1693,8 @@ export class Play implements Scene, PlayerHost {
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
     (this.bossActive as unknown as { renderBack?: (c: CanvasRenderingContext2D, p: Play, x: number, y: number) => void } | null)?.renderBack?.(ctx, this, camX, camY);
+    if (expedition && this.def.id === 'l_village' && this.save.flags.l_lantern_lit)
+      boatReply(ctx,camX,camY,this.time);
     this.adjacent?.update(this.lockedDoors, this.save.visited, flag => gateOpen(this,flag),
       camX, camY, viewW, viewH, this.player.cx, this.player.cy);
     this.adjacent?.draw(ctx, camX, camY);

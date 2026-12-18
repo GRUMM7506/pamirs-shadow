@@ -1,3 +1,4 @@
+import { lakeStreet } from './expedition-lake';
 import { openingInView, previewOpenings, type PreviewOpening } from '../world/preview-passages';
 import { drawSprite } from './atlas';
 import { TILE, VIEW_H, VIEW_W } from '../config';
@@ -22,7 +23,7 @@ function snapshot(room: RoomDef, i: number, j: number) {
     cell.set(x,y,map.get(x+ox,y+oy));
     if (room.indoor || (x+ox >= 0 && x+ox < map.w && back?.[(y+oy)*map.w+x+ox])) wall[y*cell.w+x]=1;
   }
-  const paint = room.zone === 'city' ? neonStreet(room) : room.zone === 'varzob' ? varzobStreet(room) : null;
+  const paint = room.zone === 'city' ? neonStreet(room) : room.zone === 'varzob' ? varzobStreet(room) : room.zone === 'lake' ? lakeStreet(room) : null;
   const layers = bakeRoom(cell,room.zone,wall,room.x*31+room.y*17,paint ? {
     zid:room.zone,seed:0,items:[],architecture(c) {
       c.save();

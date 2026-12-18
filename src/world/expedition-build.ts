@@ -8,6 +8,7 @@ type Section = {
   shafts?: [number, number, number, number][];
   pockets?: [number, number, number, number][];
   pits?: Span[];
+  pools?: Span[];
   steps?: Span[];
   blocks?: [number, number, number, number][];
   openings: [number, number, number, number][];
@@ -45,13 +46,14 @@ export function build(
     fill(l, t + 1, r, rows - 1, '#');
     fill(l, t, r, t, '^');
   }
+  for (const [l,r,t] of section.pools ?? []) fill(l,t,r,t,'~');
   // Internal cuts precede treads, unlike open doorways on the room boundary.
   for (const box of section.shafts ?? []) fill(...box, '.');
   for (const [l, r, t] of section.steps ?? []) fill(l, t, r, t, '=');
   for (const box of section.blocks ?? []) fill(...box, '#');
   for (const box of section.pockets ?? []) fill(...box, '?');
-  if (details.zone === 'varzob') {
-    const shell: RoomDef = { id, name, x, y, w, h, zone: 'varzob', rows: [], footprint };
+  if (details.zone === 'varzob' || details.zone === 'lake') {
+    const shell: RoomDef = { id, name, x, y, w, h, zone: details.zone, rows: [], footprint };
     for (const b of boundaries(shell)) for (let i = 0; i < b.length; i++) {
       grid[b.y + (b.dx ? i : 0)][b.x + (b.dy ? i : 0)] = '#';
     }

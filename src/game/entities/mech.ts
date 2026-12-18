@@ -1,3 +1,4 @@
+import { lakeControl, lampAligned } from '../../gfx/expedition-lake';
 import { safetySwitch } from '../../gfx/city-hardware';
 import { lineTerminal } from '../../gfx/line-terminal';
 /** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
@@ -156,7 +157,7 @@ export class Gate extends Entity {
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     this.drawPanel(ctx, p, x, y);
-    if (expedition && (p.def.zone === 'city' || p.def.zone === 'varzob') && (this.w > TILE || this.style === 'bars' || this.style === 'shutter')) {
+    if (expedition && (p.def.zone === 'city' || p.def.zone === 'varzob' || p.def.zone === 'lake') && (this.w > TILE || this.style === 'bars' || this.style === 'shutter')) {
       // Fixed masonry sockets and machinery remain after the moving grille retracts.
       const hatch = this.w > TILE;
       const metal = (left: number, top: number, w: number, h: number): void => {
@@ -443,9 +444,24 @@ export class Lever extends Entity {
   }
   override onHit(p: Play): boolean {
     if (this.on) return false;
+    if (expedition && this.flag === 'l_lantern_lit' && !lampAligned(p.time)) {
+      sound.sfx('neon_off');
+      p.toastMsg(local('Ударь, когда стрелка войдёт в зелёную полосу.', 'Вақте тирча ба хати сабз мерасад, бизан.', 'Strike when the needle enters the green band.'), '#ffca77');
+      return true;
+    }
     this.on = true;
     p.save.flags[this.flag] = 1;
     sound.sfx('lever');
+    if (expedition && (this.flag === 'l_lantern_lit' || this.flag === 'l_supply_live')) {
+      if (this.flag === 'l_lantern_lit') {
+        p.modal = new DialogModal([
+          {who:'hero',text:local('Вижу огонь на воде. Два коротких… Мне отвечают.', 'Дар рӯи об чароғеро мебинам. Ду дурахш… Ҷавоб медиҳанд.', 'There’s a light on the water. Two short flashes… Someone’s answering.')},
+          {who:'hero',text:local('Манижа, я оставлю твой фонарь гореть. Пусть видят берег.', 'Манижа, чароғатро фурӯзон мемонам. Бигзор соҳилро бинанд.', 'Manizha, I’ll leave your light on so they can see the shore.')},
+        ]);
+      } else p.toastMsg(local('Есть ток. Верхний люк на востоке открыт.', 'Барқ омад. Даричаи болоӣ дар шарқ кушода шуд.', 'Power restored. The upper eastern hatch is open.'),'#ffd78e');
+      p.autosave();
+      return true;
+    }
     const exchange = expedition && addressExchange(this.flag, p.save);
     if (exchange) {
       if (!addressRoute(p.save).room) p.save.flags.c_house_lit = 1;
@@ -467,6 +483,10 @@ export class Lever extends Entity {
     return true;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (expedition && (this.flag === 'l_lantern_lit' || this.flag === 'l_supply_live')) {
+      lakeControl(ctx,x+5,y+14,this.flag === 'l_lantern_lit',this.on,p.time);
+      return;
+    }
     if (this.flag === 'v_float_line' && !this.on) {
       const end = y + 52 + Math.round(2 * Math.sin(p.time / 19));
       ctx.fillStyle = '#afbdba';
@@ -551,6 +571,11 @@ export class Lever extends Entity {
   override lights(p: Play): void {
     if (this.flag === 'mill_clutch' || this.flag === 'mill_return') {
       p.lightLayer.add(this.cx, this.y - 2, 26, this.on ? '#a2caa0' : '#dab379', 0.35, 0.04);
+      return;
+    }
+    if (expedition && this.on && (this.flag === 'l_lantern_lit' || this.flag === 'l_supply_live')) {
+      const lamp = this.flag === 'l_lantern_lit';
+      p.lightLayer.add(this.cx, this.y - (lamp ? 41 : 27), 68, lamp ? '#ff3349' : '#ffc353', 0.76, 0.06);
       return;
     }
     if (!this.on) p.lightLayer.add(this.x + 1, this.y + 1, 22, '#ff3d8b', 0.3, 0.2);

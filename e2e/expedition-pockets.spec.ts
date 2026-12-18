@@ -5,6 +5,11 @@ import type { Loop } from '../src/engine/loop';
 
 type W = Window & { __game: Game; __loop: Loop };
 const pockets = [
+  { room: 'l_aqueduct', name: 'silt', x: 39, floor: 65, key: 'ArrowLeft', frames: 100, jump: true, amount: 35 },
+  { room: 'l_shore', name: 'watermark', x: 81, floor: 48, key: 'ArrowRight', frames: 45, jump: true, amount: 35 },
+  { room: 'l_cliffs', name: 'survey', x: 13, floor: 12, key: 'ArrowLeft', frames: 48, jump: true, amount: 45 },
+  { room: 'l_cliffs', name: 'lower', x: 81, floor: 63, key: 'ArrowRight', frames: 100, jump: true, amount: 30 },
+  { room: 'l_village', name: 'cellar', x: 17, floor: 29, key: 'ArrowLeft', frames: 100, jump: true, amount: 40 },
   { room: 'v_foot', name: 'depot', x: 75, floor: 29, key: 'ArrowRight', frames: 57, jump: true, amount: 25 },
   { room: 'v_river', name: 'float', x: 79, floor: 48, key: 'ArrowRight', frames: 57, jump: true, amount: 30 },
   { room: 'v_road_canopies', name: 'awning', x: 49, floor: 23, key: 'ArrowLeft', frames: 57, jump: true, amount: 45 },

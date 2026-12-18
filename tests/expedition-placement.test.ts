@@ -54,6 +54,18 @@ test('Waterfall props stay on the dry banks above the pool', () => {
     .toContainEqual({ kind: 'rock', x: 36, y: 65 });
 });
 
+test('Lake water is contained and inspection hatches have solid mounts', () => {
+  for (const r of EXPEDITION.filter(room => room.zone === 'lake')) {
+    for (const [y,row] of r.rows.entries()) for (const pool of row.matchAll(/~+/g)) {
+      const start = pool.index, end = start + pool[0].length;
+      expect([row[start-1],row[end]],r.id).toEqual(['#','#']);
+      expect(r.rows[y+1].slice(start,end),r.id).toBe('#'.repeat(end-start));
+    }
+    for (const e of r.ents ?? []) if (e.type === 'gate' && Number(e.w)>1)
+      expect([r.rows[e.y][e.x-1],r.rows[e.y][e.x+Number(e.w)]],r.id).toEqual(['#','#']);
+  }
+});
+
 test('Gates occupy clear openings and vertical grilles span rock to rock', () => {
   for (const r of EXPEDITION) for (const e of r.ents ?? []) {
     if (e.type !== 'gate') continue;

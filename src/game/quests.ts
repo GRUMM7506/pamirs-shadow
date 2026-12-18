@@ -413,6 +413,25 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
   progress:s=>[floatGoal(s).step,5], hint:s=>floatGoal(s).text,
   get after(){ return local('Ҳамид узнал рисунок сына.', 'Ҳамид расми писарашро шинохт.', 'Hamid recognised his son’s drawing.'); },
   get reward(){return local('Осколок сердца','Пораи дил','Heart shard');},
+}, {
+  id:'expedition_last_boat', giver:'baliqchi',
+  get name(){return local('Последняя лодка','Қаиқи охирин','The Last Boat');},
+  known:s=>!!s.flags.v_float_line || s.visited.includes('l_aqueduct'),
+  done:s=>!!s.flags.l_lantern_lit,
+  progress:s=>[s.flags.l_lantern_lit?3:s.flags.l_supply_live?2:s.visited.includes('l_aqueduct')?1:0,3],
+  hint:s=>s.flags.l_supply_live
+    ? local('Вверху справа на Отмелях выйди на Берег. В деревне на западе ударь по пускателю на зелёной отметке.',
+      'Аз боло ба тарафи рост ба соҳил баро. Дар деҳаи ғарбӣ дар нишони сабз тугмаро бизан.',
+      'Take the upper right hatch to the Shore. Go west to the village and strike the switch on green.')
+    : s.visited.includes('l_aqueduct')
+      ? local('Поднимись из водовода на Отмели. Включи питание на западном берегу.',
+        'Аз обгузар боло баро. Дар соҳили ғарбӣ барқро пайваст кун.',
+        'Climb the aqueduct to the Shallows. Restore power on the west bank.')
+      : local('Леска освободила заслонку. На Реке иди до конца влево, к Старому водоводу.',
+        'Ришта даричаро раҳо кард. Аз дарё ба чап то обгузари куҳна рав.',
+        'The line released the shutter. Follow the River all the way left to the old aqueduct.'),
+  get after(){return local('С воды дважды мигнули в ответ.', 'Аз рӯи об ду бор ҷавоб доданд.', 'Two answering flashes from the lake.');},
+  get reward(){return local('Прямой спуск в водоводе','Фаромади кӯтоҳ дар обгузар','Aqueduct shortcut');},
 }];
 
 export function questsForJournal(): QuestDef[] {

@@ -1,3 +1,5 @@
+import { lake } from './expedition-lake';
+import { shore } from './expedition-shore';
 import type { RoomDef } from './room';
 import { build, cache, sign } from './expedition-build';
 import { metro, depot } from './expedition-metro';
@@ -599,4 +601,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls,
+  ...lake, ...shore,
 ];

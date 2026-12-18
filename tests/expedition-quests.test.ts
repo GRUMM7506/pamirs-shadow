@@ -18,8 +18,8 @@ test('expedition journal hides classic errands, including stale imported flags',
   const s = newSave();
   s.flags['q:letters'] = 1;
   s.flags['q:hunt'] = 2;
-  expect(questsForJournal().map((q) => q.id)).toEqual(['expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus','expedition_day_flag','expedition_blue_float']);
-  expect(questsDone(s)).toEqual([0, 5]);
+  expect(questsForJournal().map((q) => q.id)).toEqual(['expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus','expedition_day_flag','expedition_blue_float','expedition_last_boat']);
+  expect(questsDone(s)).toEqual([0, 6]);
 });
 
 test('classic journal keeps its original 21 errands', async () => {
@@ -118,4 +118,20 @@ test('First bus keeps an early print and waits for both stories', async () => {
   f['talk:expedition:fare'] = 1;
   expect(questState(s, q)).toBe('done');
   expect(cityQuote(s, 'bobo', 'ru')).toContain('каёмке');
+});
+
+test('the last boat follows the line, west switch and beacon across saves', () => {
+  const s = newSave();
+  const quest = EXPEDITION_QUESTS.find(q=>q.id === 'expedition_last_boat')!;
+  expect(questState(s,quest)).toBe('unknown');
+  s.flags.v_float_line = 1;
+  expect(questState(s,quest)).toBe('active');
+  expect(quest.progress!(s)).toEqual([0,3]);
+  s.visited.push('l_aqueduct');
+  expect(quest.progress!(s)).toEqual([1,3]);
+  s.flags.l_supply_live = 1;
+  expect(quest.progress!(s)).toEqual([2,3]);
+  s.flags.l_lantern_lit = 1;
+  expect(questState(s,quest)).toBe('done');
+  expect(quest.progress!(s)).toEqual([3,3]);
 });
