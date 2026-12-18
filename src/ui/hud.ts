@@ -7,7 +7,7 @@
  * (`p.time`): на экране 120 Гц они не ускоряются, а на снимках с остановленным циклом — предсказуемы.
  */
 import { expedition } from '../world/expedition-mode';
-import { FRAME, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
+import { FRAME, MOVE, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { charWidth, drawText, textWidth } from '../gfx/font';
 import { fitToast, type ToastFit } from './toastfit';
 import type { Play } from '../game/play';
@@ -172,6 +172,7 @@ const L = {
   /** Блок здоровья (в немасштабированных координатах). */
   statusW: 0,
   statusH: 0,
+  rowAir: 0,
   rowHard: 0,
   rowBread: 0,
   mapOn: false,
@@ -253,11 +254,14 @@ export function hudLayout(p: Play): void {
 
   // блок здоровья: сердца, свет, монеты и строки под ними
   let row = 40;
+  L.rowAir = expedition && p.def?.zone === 'lake' && p.has('swim') &&
+    (p.player.swimming || p.player.air < MOVE.airMax) ? row : 0;
+  if (L.rowAir) row += 11;
   L.rowHard = p.permadeath ? row : 0;
   if (p.permadeath) row += 11;
   L.rowBread = breadLeft(s) > 0 ? row : 0;
   if (L.rowBread) row += 11;
-  L.statusW = Math.max(p.maxHearts * 10, s.lightMax * 9, 40) + 8;
+  L.statusW = Math.max(p.maxHearts * 10, s.lightMax * 9, L.rowAir ? 62 : 40) + 8;
   L.statusH = row;
   reserve(0, 0, (L.statusW + 4) * sc, (L.statusH + 2) * sc);
 
@@ -583,6 +587,19 @@ function drawStatus(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
       drawGlow(ctx, '#ffd46b', 10.5, coinY + 3.5, 6);
       ctx.globalAlpha = A;
       ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  if (L.rowAir) {
+    const air = p.player.air / MOVE.airMax;
+    const color = air > 0.3 ? '#58e4fc' : air > 0.15 ? '#ffbc51' : '#ff4867';
+    for (let i = 0; i < 10; i++) {
+      const x = 7 + i * 6, y = L.rowAir;
+      const full = i < air * 10;
+      ctx.fillStyle = full ? color : '#39516a';
+      ctx.fillRect(x + 1, y, 3, 5);
+      ctx.fillRect(x, y + 1, 5, 3);
+      ctx.fillStyle = full ? '#fbffff' : '#101226';
+      ctx.fillRect(x + 1, y + 1, full ? 2 : 3, full ? 1 : 3);
     }
   }
   // хардкор: жизнь одна

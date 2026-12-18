@@ -32,6 +32,7 @@ export interface PlayerHost {
   /** Течение реки в точке. */
   current(x: number, y: number): number;
   readonly plungePool?: boolean;
+  readonly lakeCurrents?: boolean;
   /** Надет ли амулет, меняющий движение (например, 'updash'). */
   perk?(id: string): boolean;
   event(e: PlayerEvent, x: number, y: number, dir?: number): void;
@@ -659,7 +660,9 @@ export class Player {
     const iy = inp.axisY();
     if (ix !== 0) this.facing = ix;
     const cur = h.current(this.cx, h.plungePool ? this.bottom - 1 : this.cy);
-    b.vx = approach(b.vx, ix * MOVE.swimSpeed + (h.plungePool ? cur * 0.66 : 0), MOVE.swimAccel);
+    // A sustained lake current must survive the next stroke's deceleration.
+    const drift = h.plungePool ? cur * 0.66 : h.lakeCurrents ? cur * 0.55 : 0;
+    b.vx = approach(b.vx, ix * MOVE.swimSpeed + drift, MOVE.swimAccel);
     const surface = h.map.at(this.cx, b.y + 4) !== T.WATER;
     // Aerated pools lift a non-swimmer back to the surface, without granting diving.
     if (h.plungePool && !h.has('swim')) {
@@ -677,7 +680,7 @@ export class Player {
       b.vy = Math.min(b.vy, -2.2);
       this.jumpBuf = 0;
     }
-    if (cur !== 0 && !h.plungePool) b.vx += cur * 0.05;
+    if (cur !== 0 && !h.plungePool && !h.lakeCurrents) b.vx += cur * 0.05;
     this.dashAvail = true;
     this.doubleAvail = true;
     this.starAvail = true;

@@ -30,7 +30,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_river','v_falls','v_spray','v_camp','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_river','v_falls','v_spray','v_camp','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -56,7 +56,8 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
         expect(other).toBeDefined();
         expect(
           parseRoom(other).map.get(x + b.dx + (r.x - other.x) * CELL_W, y + b.dy + (r.y - other.y) * CELL_H),
-        ).toBe(T.EMPTY);
+        ).toBe(map.get(x,y));
+        expect([T.EMPTY,T.WATER]).toContain(map.get(x,y));
       }
       if (!open.length) continue;
       expect(open.at(-1)! - open[0] + 1).toBe(open.length);
@@ -76,7 +77,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   }
 });
 
-test('Market lift and dash independently unlock reachable terrain', () => {
+test('Expedition unlocks all 52 rooms in order from the rooftop to the pump', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
@@ -93,6 +94,10 @@ test('Market lift and dash independently unlock reachable terrain', () => {
         ['c_dispatch_done', 'c_last_call'],
       ] as const)
         expect(stand.has(id)).toBe(keys.has('flag:' + flag));
+      expect(stand.has('l_pier')).toBe(keys.has('flag:l_lantern_lit'));
+      expect(stand.has('l_guide_bell')).toBe(keys.has('ab:swim'));
+      expect(stand.has('l_reeds')).toBe(keys.has('ab:swim'));
+      expect(stand.has('l_deep')).toBe(keys.has('flag:l_guide_done'));
       expect(stand.has('l_aqueduct')).toBe(keys.has('flag:v_float_line'));
       expect(stand.has('l_shore')).toBe(keys.has('flag:l_supply_live'));
       expect(stand.has('v_camp')).toBe(keys.has('flag:v_river_sluice'));
@@ -106,18 +111,26 @@ test('Market lift and dash independently unlock reachable terrain', () => {
   });
   expect(report.warnings).toEqual([]);
   expect(report.errors).toEqual([]);
-  for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_float_line','flag:l_supply_live','flag:l_lantern_lit']) expect(lastKeys.has(key),key).toBe(true);
-  expect(stages).toEqual([2, 4, 13, 14, 16, 17, 18, 18, 19, 27, 30, 31, 35, 38, 41, 41]);
+  for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_float_line','flag:l_supply_live','flag:l_lantern_lit','ab:swim','flag:l_guide_done','flag:l_hold_drained']) expect(lastKeys.has(key),key).toBe(true);
+  expect(stages).toEqual([2, 4, 13, 14, 16, 17, 18, 18, 19, 27, 30, 31, 35, 38, 41, 44, 49, 52, 52]);
+});
+
+test('Opening the east bars alone cannot bypass the bazaar dash', () => {
   // Open the east bars only. Removing the metro hatch too would bypass the
   // bazaar gap via the entire underground loop.
   const bare = EXPEDITION.map((r) => r.id !== 'c_bazaar' ? r : {
     ...r, ents: r.ents?.filter((e) => e.type !== 'gate' || e.x !== 28),
   });
+  let checked = false;
   validateWorld(bare, {
+    start: 'c_roof', final: 'c_boss',
     onReach: (keys, stand) => {
-      if (!keys.has('ab:dash')) expect(stand.has('c_teahouse')).toBe(false);
+      if (keys.has('ab:dash')) return;
+      checked = true;
+      expect(stand.has('c_teahouse')).toBe(false);
     },
   });
+  expect(checked).toBe(true);
 });
 
 test('All route conditions through the ordinary ending, without side rewards', () => {
@@ -179,7 +192,7 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       expect(purse.y).toBe(zone.y + 1);
     }
   }
-  expect(keys.size).toBe(25);
+  expect(keys.size).toBe(34);
 });
 
 test('Tea roofs, consoles and operators fit inside the playable mask without masonry clipping', () => {

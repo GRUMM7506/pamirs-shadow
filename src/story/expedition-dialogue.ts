@@ -6,6 +6,23 @@ import type { Talk } from '../game/lore';
 type Row = [who: string, ru: string, tg: string, en: string];
 export type ExpeditionConversation = { lines: Talk; key: string | null };
 const blocks: Record<string, Row[]> = {
+  pier: [
+    ['sitora','Ты зажёг фонарь? Дважды мигнула я. А потом под настилом кто-то постучал в ответ.','Чароғро ту фурӯзон кардӣ? Ду бор ман ишора кардам. Баъд аз зери пул касе тақ-тақ кард.','You lit the beacon? I flashed twice. Then someone knocked under the pier.'],
+    ['hero','На поплавке почерк Манижи. Она здесь?','Дар шиноварак хати Манижа аст. Ӯ ин ҷост?','I know Manizha’s writing on the float. Is she here?'],
+    ['sitora','Она вывезла детей и пошла искать Саодат. Ушла по тросу. В гроте слева есть чаша пловца. Без неё не ныряй.','Ӯ кӯдаконро бурду аз пайи Саодат рафт. Дар ғори чап косаи шиновар ҳаст. Бе он ғӯта назан.','She took the children ashore and followed the cable after Saodat. Find the swimmer’s bowl west of the grotto before you dive.'],
+  ],
+  trapped: [
+    ['m_lake','Слышал три удара? Это я ключом по борту. У меня под ногами вода. Ещё немного, и катер сорвётся с троса.','Се зарбаро шунидӣ? Ман бо калид кӯфтам. Об зери поям аст. Қаиқ аз таноб канда мешавад.','Heard three knocks? That was my wrench against the hull. The hold is filling. Soon the cable will snap.'],
+    ['hero','Ты видела Манижу?','Манижаро дидӣ?','Did you see Manizha?'],
+    ['m_lake','Она накинула трос и ушла к насосу на восток. С тех пор тишина. Запусти его и возвращайся. Я подниму её сумку из трюма.','Ӯ таноб басту ба сӯи насоси шарқӣ рафт. Насосро ба кор андоз ва баргард. Халтаашро аз анбор мегирам.','She tied the cable and went east to the pump. Nothing since. Start it and come back. I’ll fetch her bag from the hold.'],
+  ],
+  logbook: [
+    ['m_lake','Вода ушла. Я выберусь по тросу. Вот что было в сумке.','Об рафт. Ман бо таноб мебароям. Ин дар халта буд.','The hold is dry. I can get out along the cable. Here’s what was in her bag.'],
+    ['hero','Мой старый путевой лист. В графе «не найден» моё имя… а рядом её рукой — «дождалась».','Роҳхати кӯҳнаи ман. Номам дар сатри «ёфт нашуд» аст… Манижа навиштааст «интизор шудам».','My old route sheet. My name is under “not found”… and beside it she wrote “I waited for him.”'],
+    ['m_lake','На обороте адрес. Лестница у старого дозора в Пенджикенте. Она знала, что ты придёшь.','Дар пушташ суроға аст. Зинаи дидбонгоҳи кӯҳнаи Панҷакент. Ӯ медонист, ки меоӣ.','There’s an address on the back. The old watch steps in Panjakent. She knew you’d come.'],
+  ],
+  safeBoat: [['m_lake','Лист держи под курткой. Чернила ещё сырые.','Варақро таги камзӯл нигоҳ дор. Рангаш ҳанӯз тар аст.','Keep the sheet inside your coat. The ink is still wet.']],
+  safePier: [['sitora','Слышу, как Саодат тянет трос. Теперь можно убирать фонарь.','Мешунавам, ки Саодат танобро мекашад. Акнун чароғро гирифтан мумкин.','I hear Saodat hauling the cable. We can bring the lantern in now.']],
   'somon.tea': [
     ['hero', 'У вас там кто-то сидит?', 'Он ҷо касе нишастааст?', 'Is someone sitting there?'],
     ['bobo', 'Где?', 'Куҷо?', 'Where?'],
@@ -294,6 +311,13 @@ function lines(key: string, lang: string): Talk {
 
 /** Pure selection: reading a marker must never consume a conversation or reward. */
 export function expeditionConversation(s: SaveData, id: string, lang = 'ru'): ExpeditionConversation | null {
+  if (id === 'sitora' || id === 'm_lake') {
+    const safe = !!s.flags.l_boat_log;
+    const block = id === 'sitora' ? (safe ? 'safePier' : 'pier')
+      : safe ? 'safeBoat' : s.flags.l_hold_drained ? 'logbook' : 'trapped';
+    const key = 'talk:expedition:' + block;
+    return { lines: lines(block, lang), key: s.flags[key] ? null : key };
+  }
   if (id === 'baliqchi' && !s.flags['boss:dev']) {
     const block = s.flags.v_float_delivered ? 'quietBank' : s.flags.v_float_line ? 'returnedFloat' : 'float';
     const key = 'talk:expedition:' + block;

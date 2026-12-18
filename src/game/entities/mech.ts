@@ -1,3 +1,4 @@
+import { bellReady, diveMachine } from '../../gfx/submerged';
 import { lakeControl, lampAligned } from '../../gfx/expedition-lake';
 import { safetySwitch } from '../../gfx/city-hardware';
 import { lineTerminal } from '../../gfx/line-terminal';
@@ -104,7 +105,11 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
   if (flag === 'ab:dash') return p.has('dash');
-  if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => (p.save.flags[f.trim()] ?? 0) > 0);
+  if (flag === 'ab:swim') return p.has('swim');
+  if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
+    const key = f.trim();
+    return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;
+  });
   if (flag.startsWith('boss:')) return !p.lockedDoors;
   return (p.save.flags[flag] ?? 0) > 0;
 }
@@ -219,7 +224,7 @@ export class Gate extends Entity {
           ctx.fillRect(left + 5, top + 6, 2, 2);
         } else {
           conditions.forEach((flag, i) => {
-            const lit = this.flag.startsWith('all:') ? (p.save.flags[flag] ?? 0) > 0 : this.isOpen(p);
+            const lit = this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
             ctx.fillStyle = '#111622';
             ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);
             ctx.fillStyle = lit ? '#6ee3bd' : '#d5855e';
@@ -444,6 +449,11 @@ export class Lever extends Entity {
   }
   override onHit(p: Play): boolean {
     if (this.on) return false;
+    if (expedition && this.flag === 'l_guide_done' && !bellReady(p.time)) {
+      sound.sfx('neon_off');
+      p.toastMsg(local('Ударь, когда язык коснётся правой метки.', 'Вақте забона ба аломати рост мерасад, бизан.', 'Strike as the clapper touches the right mark.'),'#ffe199');
+      return true;
+    }
     if (expedition && this.flag === 'l_lantern_lit' && !lampAligned(p.time)) {
       sound.sfx('neon_off');
       p.toastMsg(local('Ударь, когда стрелка войдёт в зелёную полосу.', 'Вақте тирча ба хати сабз мерасад, бизан.', 'Strike when the needle enters the green band.'), '#ffca77');
@@ -452,6 +462,16 @@ export class Lever extends Entity {
     this.on = true;
     p.save.flags[this.flag] = 1;
     sound.sfx('lever');
+    if (expedition && (this.flag === 'l_guide_done' || this.flag === 'l_hold_drained')) {
+      const bell=this.flag === 'l_guide_done';
+      sound.sfx(bell?'chest':'gate');
+      p.ring(this.cx,this.cy-(bell?60:10),88,'#7af3db',38);
+      p.toastMsg(bell
+        ? local('Три удара в ответ! Нижний ход в Пещере пловца открыт.', 'Се зарба! Роҳи поёни ғори шиновар боз шуд.', 'Three knocks answered! The lower cave passage is open.')
+        : local('Трюм осушен. Вернись к Саодат за путевым листом.', 'Об берун шуд. Барои роҳхат назди Саодат баргард.', 'Hold drained. Return to Saodat for the route sheet.'),'#92fade');
+      p.autosave();
+      return true;
+    }
     if (expedition && (this.flag === 'l_lantern_lit' || this.flag === 'l_supply_live')) {
       if (this.flag === 'l_lantern_lit') {
         p.modal = new DialogModal([
@@ -483,6 +503,10 @@ export class Lever extends Entity {
     return true;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (expedition && (this.flag === 'l_guide_done' || this.flag === 'l_hold_drained')) {
+      diveMachine(ctx,x+5,y+14,this.flag === 'l_guide_done',this.on,p.time);
+      return;
+    }
     if (expedition && (this.flag === 'l_lantern_lit' || this.flag === 'l_supply_live')) {
       lakeControl(ctx,x+5,y+14,this.flag === 'l_lantern_lit',this.on,p.time);
       return;

@@ -432,6 +432,23 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
         'The line released the shutter. Follow the River all the way left to the old aqueduct.'),
   get after(){return local('С воды дважды мигнули в ответ.', 'Аз рӯи об ду бор ҷавоб доданд.', 'Two answering flashes from the lake.');},
   get reward(){return local('Прямой спуск в водоводе','Фаромади кӯтоҳ дар обгузар','Aqueduct shortcut');},
+}, {
+  id:'expedition_three_knocks', giver:'sitora',
+  get name(){return local('Три удара','Се зарба','Three Knocks');},
+  known:s=>!!s.flags.l_lantern_lit || s.visited.includes('l_pier'),
+  done:s=>!!s.flags.l_boat_log,
+  progress:s=>[s.flags.l_boat_log?5:s.flags.l_hold_drained?4:s.visited.includes('l_wreck')?3:s.flags.l_guide_done?2:s.abilities.includes('swim')?1:0,5],
+  hint:s=>s.flags.l_hold_drained
+    ? local('Вернись в рубку катера за путевым листом Манижи.', 'Ба назди Саодат барои роҳхати Манижа баргард.', 'Return to Saodat in the wheelhouse for Manizha’s route sheet.')
+    : s.visited.includes('l_wreck')
+      ? local('Запусти насос в дальнем восточном отсеке Глубины.', 'Насосро дар шарқи қаър ба кор андоз.', 'Start the pump at the far east of the Depths.')
+      : s.flags.l_guide_done
+        ? local('Под чашей пловца открылся люк. Плыви к катеру через воздушные карманы.', 'Дарича зери коса кушода шуд. Ба сӯи қаиқ шино кун.', 'Dive beneath the swimmer’s bowl. Follow the air pockets to the wreck.')
+        : s.abilities.includes('swim')
+          ? local('Плыви на запад через Бухту ныряльщиков. Ударь в колокол на правой отметке.', 'Ба ғарб шино кун. Дар аломати рост занг зан.', 'Swim west through Divers’ Cove. Ring the bell on the right mark.')
+          : local('Иди из Деревни на запад к пирсу. Спустись в грот и найди слева чашу пловца.', 'Ба ғарби деҳа рав. Дар ғор аз чап косаро ёб.', 'Go west to the pier. Descend into the grotto and find the swimmer’s bowl to the left.'),
+  get after(){return local('На обороте листа — лестница Пенджикента.', 'Пушти роҳхат зинаҳои Панҷакент аст.', 'The back of the sheet shows the Panjakent steps.');},
+  get reward(){return local('Осколок сердца и путь на Отмели','Пораи дил ва роҳи соҳил','Heart shard and shortcut to the Shallows');},
 }];
 
 export function questsForJournal(): QuestDef[] {

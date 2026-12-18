@@ -1,9 +1,11 @@
+import { submergedStreet } from './submerged';
 import { TILE } from '../config';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
 
 /** Baked lakeside architecture. Every substantial prop stands on a real room surface. */
 export function lakeStreet(room: RoomDef) {
+  if (!['l_shore','l_cliffs','l_village','l_aqueduct','l_shallows'].includes(room.id)) return submergedStreet(room);
   return (ctx: CanvasRenderingContext2D, lights: SceneGlow[]): void => {
     const T = TILE, ink = '#233440', shadow = '#35464c';
     const box = (x: number, y: number, w: number, h: number, color: string): void => {

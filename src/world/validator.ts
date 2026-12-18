@@ -315,7 +315,8 @@ function buildVRoom(def: RoomDef): VRoom {
       const flag = String(e.flag ?? '');
       let need: Key[];
       if (typeof e.need === 'string') need = [e.need];
-      else if (flag.startsWith('all:')) need = flag.slice(4).split(',').map((f) => 'flag:' + f.trim());
+      else if (flag.startsWith('ab:')) need = [flag];
+      else if (flag.startsWith('all:')) need = flag.slice(4).split(',').map(f => f.trim()).map(f => f.startsWith('ab:') ? f : 'flag:' + f);
       else if (flag.startsWith('boss:')) need = [];
       else need = ['flag:' + flag];
       gates.push({ x: e.x, y: e.y, h: Number(e.h ?? 3), w: Number(e.w ?? 1), need });
@@ -1219,10 +1220,10 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const wy = d.y * CELL_H * TILE + pcy;
     let cx = Math.floor(wx / (CELL_W * TILE));
     let cy = Math.floor(wy / (CELL_H * TILE));
-    if (dir === 'l') cx = d.x - 1;
-    if (dir === 'r') cx = d.x + d.w;
+    if (dir === 'l' && !inset) cx = d.x - 1;
+    if (dir === 'r' && !inset) cx = d.x + d.w;
     if (dir === 'u' && !inset) cy = d.y - 1;
-    if (dir === 'd') cy = d.y + d.h;
+    if (dir === 'd' && !inset) cy = d.y + d.h;
     const ni = roomAt(cx, cy);
     if (ni < 0) {
       // пропасть без комнаты снизу — урон и возврат
@@ -1338,6 +1339,15 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         const room = vrooms[ri]!;
         const seen = new Set<string>();
         const q: [number, number][] = [[r.x, r.y]];
+        const insets = new Map<number, {dx:number;dy:number;side:'l'|'r'|'u'|'d'}>();
+        for (const b of boundaries(room.def)) {
+          const i = b.i + b.dx, j = b.j + b.dy;
+          if (i < 0 || j < 0 || i >= room.def.w || j >= room.def.h) continue;
+          for (let t = 0; t < b.length; t++) {
+            const x = b.x + (b.dx ? 0 : t), y = b.y + (b.dy ? 0 : t);
+            if (cellAt(ri,x,y) === 3) insets.set(y*room.w+x,b);
+          }
+        }
         while (q.length) {
           const [x, y] = q.pop()!;
           const k = `${x},${y}`;
@@ -1360,6 +1370,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             else if (yy - y > 2) g.edge(n, g.node(ri, 'air', x, y + 2));
           }
                     for (const d of [-1, 1]) if (standable(ri, x + d, y) || standable(ri, x + d, y - 1)) g.edge(n, g.node(ri, 'g', x + d, standable(ri, x + d, y) ? y : y - 1));
+          const seam = insets.get(y*room.w+x);
+          if (seam) exitTo(n,ri,(x+.5+seam.dx)*TILE,(y+.5+seam.dy)*TILE,seam.side,true);
           // выход из воды через край комнаты
           if (x === 0) exitTo(n, ri, -TILE / 2, y * TILE + 4, 'l');
           if (x === room.w - 1) exitTo(n, ri, room.w * TILE + TILE / 2, y * TILE + 4, 'r');

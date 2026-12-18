@@ -58,6 +58,11 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
       key: 'talk:' + q.id,
     };
   const adapted = expedition ? expeditionConversation(s, id, lang) : null;
+  if (adapted && (id === 'sitora' || id === 'm_lake')) {
+    if (id === 'm_lake' && s.flags.l_hold_drained && !s.flags.l_boat_log)
+      return {...adapted,gift:{flag:'l_boat_log',shard:true}};
+    return adapted;
+  }
   // Imported progress must still receive authored songs and rewards. The small tea
   // exchange also yields to b_past rather than postponing that revelation.
   const essential =

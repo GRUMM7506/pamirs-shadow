@@ -1,3 +1,7 @@
+import { diver } from './expedition-diver';
+import { deep } from './expedition-deep';
+import { buoys } from './expedition-buoys';
+import { reeds } from './expedition-reeds';
 import { lake } from './expedition-lake';
 import { shore } from './expedition-shore';
 import type { RoomDef } from './room';
@@ -601,5 +605,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls,
-  ...lake, ...shore,
+  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep,
 ];

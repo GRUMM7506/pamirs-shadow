@@ -18,8 +18,8 @@ test('expedition journal hides classic errands, including stale imported flags',
   const s = newSave();
   s.flags['q:letters'] = 1;
   s.flags['q:hunt'] = 2;
-  expect(questsForJournal().map((q) => q.id)).toEqual(['expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus','expedition_day_flag','expedition_blue_float','expedition_last_boat']);
-  expect(questsDone(s)).toEqual([0, 6]);
+  expect(questsForJournal().map((q) => q.id)).toEqual(['expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus','expedition_day_flag','expedition_blue_float','expedition_last_boat','expedition_three_knocks']);
+  expect(questsDone(s)).toEqual([0, 7]);
 });
 
 test('classic journal keeps its original 21 errands', async () => {

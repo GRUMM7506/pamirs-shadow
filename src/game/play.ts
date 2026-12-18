@@ -282,6 +282,7 @@ export class Play implements Scene, PlayerHost {
     const gust = windGust(this.time);
     return w * gust * (amuletOn(this, 'anchor') ? WIND_ANCHOR : 1);
   }
+  get lakeCurrents(): boolean { return expedition && this.def?.zone === 'lake'; }
   get plungePool(): boolean { return expedition && !!fallsLayout[this.def?.id]; }
   current(x: number, y: number): number {
     const falls = expedition && fallsLayout[this.def.id];
@@ -408,6 +409,10 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && def.footprint?.some(row => row.includes('0')) ? new AdjacentCells(def) : undefined;
     this.map = this.room.map;
     openSeams(def,this.map);
+    // Isolated bilge beneath the cabin. Never mutate the shared atlas rows.
+    if (expedition && id === 'l_wreck' && this.save.flags.l_hold_drained) {
+      for (let y=13;y<=16;y++) for (let x=8;x<=12;x++) this.map.set(x,y,T.EMPTY);
+    }
     this.zone = ZONES[def.zone];
     sound.env(def.zone, this.zone.material, !!def.indoor);
     const autoBack = !!def.indoor;
@@ -653,7 +658,12 @@ export class Play implements Scene, PlayerHost {
     const p = this.player;
     const b = p.body;
     let dir: 'l' | 'r' | 'u' | 'd' | null = null;
-    if (b.x + b.w / 2 < 0) dir = 'l';
+    // Cross water at the swimmer's centre before the last wet pixels
+    // leave the body. Otherwise a submerged ceiling acts like a surface.
+    const swimming = p.state === 'swim';
+    if (swimming && p.cy < 0 && this.map.at(p.cx,0) === T.WATER) dir = 'u';
+    else if (swimming && p.cy > this.map.ph && this.map.at(p.cx,this.map.ph-1) === T.WATER) dir = 'd';
+    else if (b.x + b.w / 2 < 0) dir = 'l';
     else if (b.x + b.w / 2 > this.map.pw) dir = 'r';
     else if (b.y + b.h < 0) dir = 'u';
     else if (b.y > this.map.ph) dir = 'd';
@@ -693,7 +703,7 @@ export class Play implements Scene, PlayerHost {
     if (dir === 'r') nx = nw - ROOM_PX_W + 1;
     if (dir === 'u') {
       ny = nh - b.h - 2;
-      b.vy = Math.min(b.vy, -MOVE.jumpVel * 1.25);
+      if (!swimming) b.vy = Math.min(b.vy, -MOVE.jumpVel * 1.25);
     }
     if (dir === 'd') ny = nh - ROOM_PX_H + 1;
     const vx = b.vx;
@@ -1722,13 +1732,15 @@ export class Play implements Scene, PlayerHost {
     renderProfile.mark('actors');
     this.renderGhost(ctx, camX, camY);
     this.renderCorpses(ctx, camX, camY);
-    this.renderPlayer(ctx, camX, camY, a);
+    const submerged = expedition && this.def.zone === 'lake' && this.player.swimming;
+    if (!submerged) this.renderPlayer(ctx, camX, camY, a);
     for (const e of this.ents) {
       if (e.z < 0 || e.dead) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
     renderProfile.mark('liquids');
     this.liquids.render(ctx, camX, camY, this.time);
+    if (submerged) this.renderPlayer(ctx, camX, camY, a);
     renderProfile.mark('world-front');
     ctx.save();
     this.adjacent?.clip(ctx, camX, camY);

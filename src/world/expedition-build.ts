@@ -9,6 +9,9 @@ type Section = {
   pockets?: [number, number, number, number][];
   pits?: Span[];
   pools?: Span[];
+  // Dry interior of an inverted diving bell and the x of its open keel.
+  bells?: [number,number,number,number,number][];
+  water?: [number, number, number, number][];
   steps?: Span[];
   blocks?: [number, number, number, number][];
   openings: [number, number, number, number][];
@@ -59,6 +62,15 @@ export function build(
     }
   }
   for (const box of section.openings) fill(...box, '.');
+  for (const [l,t,r,b] of section.water ?? []) {
+    for (let y=t; y<=b; y++) for (let x=l; x<=r; x++)
+      if (grid[y][x] === '.') grid[y][x]='~';
+  }
+  for (const [l,t,r,b,mouth] of section.bells ?? []) {
+    fill(l-1,t-1,r+1,b+1,'#');
+    fill(l,t,r,b,'.');
+    fill(mouth,b+1,mouth+3,b+1,'~');
+  }
   return {
     id,
     name,

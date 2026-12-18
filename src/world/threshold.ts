@@ -18,7 +18,7 @@ export function openSeams(r: RoomDef, map: Tilemap): void {
       const u = x + b.dx + (r.x - next.x) * CELL_W,
         v = y + b.dy + (r.y - next.y) * CELL_H;
       if (isSolid(map.get(x, y)) || map.get(x, y) === T.SPIKE || /[#I^%]/.test(next.rows[v]?.[u] ?? '#')) continue;
-      map.set(x + b.dx, y + b.dy, T.EMPTY);
+      map.set(x + b.dx, y + b.dy, map.get(x,y) === T.WATER && next.rows[v][u] === '~' ? T.WATER : T.EMPTY);
     }
   }
 }

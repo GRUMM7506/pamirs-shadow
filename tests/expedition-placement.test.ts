@@ -5,7 +5,7 @@ import { isSolid, T } from '../src/engine/tilemap';
 
 // Regions and architectural entities may cross terrain deliberately. Flying
 // enemies, suspended machinery and upgrades need free space, but no floor.
-const regions = new Set(['hint', 'secret', 'gate', 'neon', 'cloth', 'rocks']);
+const regions = new Set(['hint', 'secret', 'gate', 'neon', 'cloth', 'rocks', 'current', 'bubbles']);
 const suspended = new Set(['enemy', 'heart', 'vessel', 'qitem', 'anchor', 'crystal',
   'flagspot', 'cityName', 'platform', 'marketLift']);
 
@@ -58,6 +58,12 @@ test('Lake water is contained and inspection hatches have solid mounts', () => {
   for (const r of EXPEDITION.filter(room => room.zone === 'lake')) {
     for (const [y,row] of r.rows.entries()) for (const pool of row.matchAll(/~+/g)) {
       const start = pool.index, end = start + pool[0].length;
+      expect(row[start-1],r.id).not.toBe('.');
+      expect(row[end],r.id).not.toBe('.');
+      expect(r.rows[y+1]?.slice(start,end) ?? '',r.id).not.toContain('.');
+      // Standalone wading pools have stone beds. Deep channels can meet
+      // another pool or continue through an atlas seam.
+      if (r.rows[y-1]?.slice(start,end).includes('~') || r.rows[y+1]?.slice(start,end).includes('~')) continue;
       expect([row[start-1],row[end]],r.id).toEqual(['#','#']);
       expect(r.rows[y+1].slice(start,end),r.id).toBe('#'.repeat(end-start));
     }

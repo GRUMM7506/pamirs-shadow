@@ -1,3 +1,4 @@
+import { expedition } from '../../world/expedition-mode';
 import { shoreVisit } from '../shore-visit';
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
 import { TILE } from '../../config';
@@ -356,7 +357,7 @@ export class SavePoint extends Entity {
       return;
     }
     if (near && pl.onGround && p.input.pressed('up') && pl.state === 'normal') this.rest(p);
-    if (this.t % 6 === 0) {
+    if (this.t % 6 === 0 && !(expedition && this.saveId === 'l_wreck')) {
       p.parts.spawn(this.cx + 29 + p.rng.range(-1, 1), this.y + 3, p.rng.range(-0.1, 0.1), -0.35, 50, 'rgba(255,255,255,0.35)', 1, -0.002);
     }
   }
@@ -376,7 +377,7 @@ export class SavePoint extends Entity {
     p.save.room = p.def.id;
     p.save.saveId = this.saveId;
     p.autosave();
-    p.toastMsg('Чай налит. Игра сохранена.', '#ffd46b');
+    p.toastMsg(expedition && this.saveId === 'l_wreck' ? 'Воздух восстановлен. Игра сохранена.' : 'Чай налит. Игра сохранена.', '#ffd46b');
     sound.sfx('save');
     sound.intensity(-1);
     p.parts.burst(this.cx, this.y + 20, 20, '#ffd46b', 1.5, p.rng, 40, -0.02, 1, PK.GLOW);
@@ -400,6 +401,17 @@ export class SavePoint extends Entity {
     p.parts.burst(this.cx, this.y + 20, 20, '#ffd46b', 1.5, p.rng, 40, -0.02, 1, PK.GLOW);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (expedition && this.saveId === 'l_wreck') {
+      ctx.fillStyle='#1a3038';ctx.fillRect(x+14,y+8,66,32);
+      ctx.fillStyle='#9e6f4e';ctx.fillRect(x+16,y+12,62,6);
+      ctx.fillStyle='#ffce80';ctx.fillRect(x+16,y+12,62,2);
+      ctx.fillStyle='#576e70';ctx.fillRect(x+55,y-22,23,33);
+      ctx.fillStyle='#ecdec1';ctx.fillRect(x+57,y-20,19,29);
+      ctx.fillStyle='#c15045';ctx.fillRect(x+64,y-12,5,15);ctx.fillRect(x+59,y-7,15,5);
+      if (!this.sitting && Math.abs(p.player.cx-this.cx)<36 && Math.abs(p.player.bottom-this.y-this.h)<20)
+        prompt(p,x+48,y-32,'Отдохнуть');
+      return;
+    }
     ctx.drawImage(chaykhanaArt(p.zone.accent), x - CHAI_OX, y - 16 - CHAI_OY);
     // пар из чайника на самоваре: колечки поднимаются и тают (по времени, без случайности)
     for (let i = 0; i < 4; i++) {
