@@ -28,6 +28,10 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
             e.x < s.x + Number(s.w) && y >= s.y && y < s.y + Number(s.h)), label).toBe(true);
         }
       }
+      if (e.type === 'cliffStep' && e.manual === true) {
+        expect(map.get(e.x + 5, e.y), label).toBe(T.SOLID);
+        continue;
+      }
       if (!suspended.has(e.type))
         expect([T.SOLID, T.ONEWAY], label).toContain(map.get(e.x, e.y + 1));
     }

@@ -346,7 +346,7 @@ function buildVRoom(def: RoomDef): VRoom {
     if (e.type === 'caveBrace' && e.span === true)
       for (let i = 0; i < CAVE_BRACE_W; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CAVE_BRACE);
     if (e.type === 'cliffStep')
-      for (let i = 0; i < CLIFF_STEP_WIDTH; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CLIFF.braced);
+      for (let i = 0; i < CLIFF_STEP_WIDTH; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + (e.manual === true ? CLIFF.crossing : CLIFF.braced));
     if (e.type === 'homeRaft')
       for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${HOME_RAFT_Y}`, 'flag:' + H.raised);
     if (e.type === 'anchor' || e.type === 'rescueAnchor' || e.type === 'returnVane') anchors.push({ x: e.x, y: e.y });
@@ -551,8 +551,11 @@ export function validateWorld(
       if (e.type === 'cliffBrace' && e.part === 'anchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:v_cliff_tension', need: ['ab:pogo', 'flag:' + CLIFF.sluice] });
       if (e.type === 'cliffBrace' && e.part === 'catch') {
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CLIFF.braced, need: 'flag:v_cliff_tension' });
-        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CLIFF.crossing, need: 'flag:' + CLIFF.braced });
+        if (e.manual !== true)
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CLIFF.crossing, need: 'flag:' + CLIFF.braced });
       }
+      if (e.type === 'cliffStep' && e.manual === true)
+        keyItems.push({ room: ri, x: e.x - 1, y: e.y - 1, key: 'flag:' + CLIFF.crossing, need: 'flag:' + CLIFF.braced });
       if (e.type === 'riverSignal' && e.part === 'beacon') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:v_upper_lantern', need: 'ab:wall' });
       if (e.type === 'lakeGuide' && e.part === 'bank') {
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:l_guide_line', need: 'ab:swim' });

@@ -1,4 +1,4 @@
-import { addressRoute, firstBusRoute } from '../story/lost-address';
+import { addressRoute, firstBusRoute, local } from '../story/lost-address';
 import { floatGoal, roadGoal } from '../story/varzob';
 import { cityRoute } from '../game/city-route';
 import { expedition } from '../world/expedition-mode';
@@ -61,6 +61,11 @@ export function whereNext(s: SaveData): NextGoal {
     const road = roadGoal(s);
     const next = road.room ? road : floatGoal(s);
     if (!next.room && city.room) return { zone: 'city', room: city.room, text: city.text };
+    if (!next.room && !s.flags[CLIFF.crossing]) return { zone: 'varzob', room: 'v_cliff', text: s.flags[CLIFF.braced]
+      ? local('На Обрыве закрепи настил у стопора справа от скобы.', 'Дар Ҷарӣ тахтаҳоро бо фишанги тарафи рост маҳкам кун.', 'At the cliff, secure the deck by the lock right of the catch.')
+      : local('От нижней полки Водопада иди вправо к Обрыву. Ударь сверху по левому устою, затем по бегущей скобе.',
+        'Аз рафи поёни Шаршара ба рост ба Ҷарӣ рав. Аввал ба такягоҳи чап, сипас ба чангаки равон аз боло бизан.',
+        'Go right from the lower falls shelf. Strike down on the left anchor, then on the moving catch.') };
     return { zone: 'varzob', room: next.room, text: next.text };
   }
   const coda = afterwatchGoal(s);

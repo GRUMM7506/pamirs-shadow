@@ -1,0 +1,53 @@
+import { build, cache } from './expedition-build';
+import type { RoomDef } from './room';
+import { CLIFF as C } from './varzob-cliff';
+
+// d086/d087 meet on the inset wall at (30,40–44), not at the rectangle edge.
+// d088 stays solid until there is an authored Уступ on the other side.
+export const cliff: RoomDef[] = [
+  build('v_cliff', 'Обрыв', 5, -3, ['0011', '0010', '0110', '0100', '1110'], {
+    piers: [],
+    blocks: [
+      [30,45,35,47], [42,45,51,48], [57,45,68,50], [69,42,88,50],
+      [54,52,58,66], [31,66,39,67], [46,66,59,67], // outer rock shelf above the camp approach
+      [0,79,9,83], [20,79,29,83], [30,79,58,83],
+      [60,75,88,83], [1,69,9,70], [16,69,29,73],
+      [1,76,9,76], [14,73,17,74],
+    ],
+    steps: [
+      [36,41,45], // drop-through joint to the recovery stair
+      [35,40,63], [43,48,60], [35,40,57], [43,48,54], [35,40,51], [43,48,48],
+      [40,45,66], [34,39,69], [42,47,72], [34,40,75],
+      [25,30,76], [10,12,79], [13,19,81],
+      [60,63,42], [63,67,39], [70,76,36], [63,67,33], [70,76,30],
+      [63,67,27], [70,76,24], [63,67,21], [70,76,18],
+      [63,67,15], [72,77,12], [80,85,9],
+    ],
+    pockets: [[6,74,9,75]],
+    openings: [
+      [30,40,30,44], [0,74,0,78], [12,84,17,84],
+    ],
+  }, [
+    { type: 'sign', x: 32, y: 44, dir: 'left', text: 'Водопад налево. К Стоянке: держи {down} на досках под первым устоем.' },
+    { type: 'hint', x: 35, y: 40, w: 7, h: 5, need: 'pogo', unlessFlag: C.braced,
+      text: 'Ударь сверху по устою ({down} + {attack}), потом по скобе справа, пока движется трос.' },
+    { type: 'cliffBrace', x: 39, y: 44, part: 'anchor', manual: true },
+    { type: 'cliffBrace', x: 44, y: 44, part: 'catch', manual: true },
+    { type: 'riverSignal', x: 46, y: 44, part: 'gauge', manual: true },
+    { type: 'cliffStep', x: 52, y: 45, manual: true },
+    { type: 'sign', x: 63, y: 44, text: 'Записка Ҳамида: если трос лёг ровно, опусти стопор у навеса. Тогда люди с берега пройдут по сухим доскам.' },
+    { type: 'enemy', kind: 'bat', x: 81, y: 35 },
+    { type: 'sign', x: 78, y: 41, text: 'К верхнему Уступу путь пока закрыт. Спуск к Стоянке под первым устоем.' },
+    { type: 'gate', x: 0, y: 74, h: 5, flag: C.shortcut, style: 'bars' },
+    { type: 'sign', x: 26, y: 78, dir: 'down', text: 'Под скалой Стоянка и самовар. К Водопаду — вверх по сухим полкам.' },
+    ...cache('v_cliff:dry-seam', 6, 75, 4, 18),
+  ], {
+    zone: 'varzob', sceneryDensity: 0, platformRating: 7, puzzleRating: 2,
+    decorations: [
+      { kind: 'rock', x: 34, y: 45 }, { kind: 'stalactite', x: 34, y: 34 },
+      { kind: 'cairn', x: 65, y: 45 }, { kind: 'vines', x: 73, y: 0 },
+      { kind: 'rock', x: 53, y: 66 }, { kind: 'cairn', x: 27, y: 79 },
+    ],
+    note: 'Первый устой, бегущая скоба и стопор настила. Возврат к Водопаду или к самовару; верхняя грань Уступа пока запечатана.',
+  }),
+];

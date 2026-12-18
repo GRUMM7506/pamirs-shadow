@@ -3,20 +3,21 @@ import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import type { Solid } from '../../engine/tilemap';
 import { drawText } from '../../gfx/font';
-import { CLIFF as C, CLIFF_BRACE_FRAMES, CLIFF_RING_TRAVEL, CLIFF_STEP_WIDTH } from '../../world/varzob-cliff';
+import { CLIFF as C, CLIFF_BRACE_FRAMES, CLIFF_RING_TRAVEL, CLIFF_STEP_WIDTH, cliffBraceTicksLeft } from '../../world/varzob-cliff';
+import { prompt } from './items';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 
-function cliffLocked(p: Play): boolean {
-  return !!(p.save.flags[C.braced] || p.save.flags[C.crossing] || p.save.flags['boss:dev']);
+function cliffLocked(p: Play, manual = false): boolean {
+  return !!(p.save.flags[C.braced] || p.save.flags[C.crossing] || (!manual && p.save.flags['boss:dev']));
 }
 
 /** Первый удар натягивает трос. Пока он ползёт к упору, второй отскок защёлкивает свободный конец. */
 export class CliffBrace extends Entity {
   private readonly startX: number;
-  private until = 0;
+  private until: number | null = null;
 
-  constructor(tx: number, ty: number, readonly part: 'anchor' | 'catch') {
+  constructor(tx: number, ty: number, readonly part: 'anchor' | 'catch', readonly manual = false) {
     super();
     this.x = this.startX = tx * TILE;
     this.y = ty * TILE + 5;
@@ -30,28 +31,29 @@ export class CliffBrace extends Entity {
   }
 
   private remaining(p: Play): number {
-    return Math.max(0, (this.part === 'anchor' ? this.until : this.anchor(p)?.until ?? 0) - p.time);
+    const until = this.part === 'anchor' ? this.until : this.anchor(p)?.until ?? null;
+    return this.manual ? cliffBraceTicksLeft(until, p.time) : Math.max(0, (until ?? 0) - p.time);
   }
 
   override update(p: Play): void {
     if (this.part === 'catch') {
       // A 3.13.5 slot may have the latch fixed but not the old proximity check.
       const f = p.save.flags;
-      if (f[C.braced] && f[C.sluice] && !f[C.crossing]) {
+      if (!this.manual && f[C.braced] && f[C.sluice] && !f[C.crossing]) {
         f[C.crossing] = 1;
         p.autosave();
       }
       const t = this.remaining(p);
-      const travel = cliffLocked(p) ? 1 : t ? 1 - t / CLIFF_BRACE_FRAMES : 0;
+      const travel = cliffLocked(p, this.manual) ? 1 : t ? 1 - (t - +this.manual) / CLIFF_BRACE_FRAMES : 0;
       this.x = this.startX + Math.round(travel * CLIFF_RING_TRAVEL * TILE);
-    } else if (this.until > 0 && this.until <= p.time && !cliffLocked(p)) {
-      this.until = 0;
+    } else if (this.until !== null && !this.remaining(p) && !cliffLocked(p, this.manual)) {
+      this.until = null;
       p.toastMsg('Трос ослаб. Первый устой можно ударить снова.', '#e3d0a6');
     }
   }
 
   override onHit(p: Play, _damage: number, _dir: number, kind: HitKind): boolean {
-    if (cliffLocked(p)) return false;
+    if (cliffLocked(p, this.manual)) return false;
     if (!p.has('pogo') || kind !== 'pogo') return false;
     if (!p.save.flags[C.sluice]) {
       p.toastMsg('Трос под водой. Сначала опусти заслонку в Камнепаде.', '#e3d0a6');
@@ -62,10 +64,11 @@ export class CliffBrace extends Entity {
       p.toastMsg('Трос натянут. Догони скобу справа и ударь её сверху!', '#ffe09b');
     } else if (this.remaining(p) > 0) {
       p.save.flags[C.braced] = 1;
-      p.save.flags[C.crossing] = 1;
+      if (!this.manual) p.save.flags[C.crossing] = 1;
       p.autosave();
       sound.sfx('lever');
-      p.toastMsg('Скоба подняла настил. Путь к мосту открыт: поднимайся по правому уступу.', '#a9dfba');
+      p.toastMsg(this.manual ? 'Скоба держит трос. Теперь закрепи настил у стопора справа.'
+        : 'Скоба подняла настил. Путь к мосту открыт: поднимайся по правому уступу.', '#a9dfba');
     } else {
       p.toastMsg('Без натяжения скоба не держит. Начни с левого устоя.', '#e3d0a6');
     }
@@ -74,7 +77,7 @@ export class CliffBrace extends Entity {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const t = this.remaining(p);
-    const locked = cliffLocked(p);
+    const locked = cliffLocked(p, this.manual);
     const lit = locked ? '#a9dfba' : t > 0 ? '#ffe09b' : '#bc996d';
     if (this.part === 'catch') {
       ctx.fillStyle = '#3b3338';
@@ -97,7 +100,7 @@ export class CliffBrace extends Entity {
         ctx.fillStyle = '#312e39';
         ctx.fillRect(x - 2, y - 4, this.w + 4, 4);
         ctx.fillStyle = t < 42 ? '#ff9e79' : lit;
-        ctx.fillRect(x, y - 3, Math.ceil(this.w * t / CLIFF_BRACE_FRAMES), 2);
+        ctx.fillRect(x, y - 3, Math.ceil(this.w * Math.min(1, t / CLIFF_BRACE_FRAMES)), 2);
       }
     }
   }
@@ -107,21 +110,44 @@ export class CliffBrace extends Entity {
 export class CliffStep extends Entity {
   private readonly solid: Solid;
 
-  constructor(p: Play, tx: number, ty: number) {
+  constructor(p: Play, tx: number, ty: number, readonly manual = false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
     this.w = CLIFF_STEP_WIDTH * TILE;
     this.h = 8;
-    this.solid = { x: this.x, y: this.y, w: this.w, h: this.h, oneWay: true, active: cliffLocked(p), dx: 0, dy: 0 };
+    this.solid = { x: this.x, y: this.y, w: this.w, h: this.h, oneWay: true, active: this.secured(p), dx: 0, dy: 0 };
     p.map.solids.push(this.solid);
   }
 
-  override update(p: Play): void {
-    this.solid.active = cliffLocked(p);
+  private secured(p: Play): boolean {
+    return this.manual ? !!p.save.flags[C.crossing] : cliffLocked(p, this.manual);
   }
 
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  private nearStop(p: Play): boolean {
+    return Math.hypot(p.player.cx - (this.x - 9), p.player.cy - (this.y - 13)) < 25;
+  }
+
+  override update(p: Play): void {
+    if (this.manual && !this.secured(p) && !p.modal && this.nearStop(p) && p.input.pressed('up')) {
+      p.input.consume();
+      if (p.save.flags[C.braced]) {
+        p.save.flags[C.crossing] = 1;
+        p.autosave();
+        sound.sfx('lever');
+        p.toastMsg('Настил закреплён. Нижний срез к Камнепаду открыт.', '#a9dfba');
+      } else {
+        p.toastMsg('Стопор не держит без скобы. Начни с левого устоя.', '#e3d0a6');
+      }
+    }
+    this.solid.active = this.secured(p);
+  }
+
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.manual) {
+      drawStoryProp(ctx, 'lever', x - 9, y, +this.solid.active);
+      if (!p.modal && !this.solid.active && this.nearStop(p)) prompt(p, x - 9, y - 50, 'Закрепить настил');
+    }
     ctx.fillStyle = '#583e43';
     ctx.fillRect(x + this.w - 7, y - 5, 7, 18);
     if (!this.solid.active) {

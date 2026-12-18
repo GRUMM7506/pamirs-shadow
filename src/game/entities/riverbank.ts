@@ -43,7 +43,7 @@ export class RiverBrake extends Entity {
 }
 
 export class RiverSignal extends Entity {
-  constructor(tx: number, ty: number, readonly part: 'gauge' | 'beacon') {
+  constructor(tx: number, ty: number, readonly part: 'gauge' | 'beacon', readonly manual = false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -61,8 +61,11 @@ export class RiverSignal extends Entity {
       const dry = !!f[C.sluice] || !!f[C.crossing] || !!f['boss:dev'];
       if (!p.input.pressed('up')) return;
       p.input.consume();
-      if (f['boss:dev'] || f[C.crossing]) {
-        p.toastMsg('Вода ниже красной черты, настил держится. К мосту — по настилам наверх.', '#e3d0a6');
+      if ((f['boss:dev'] && !this.manual) || f[C.crossing]) {
+        p.toastMsg(this.manual ? 'Вода ниже красной черты. Настил держится; нижний срез открыт.'
+          : 'Вода ниже красной черты, настил держится. К мосту — по настилам наверх.', '#e3d0a6');
+      } else if (this.manual && f[C.braced]) {
+        p.toastMsg('Скоба держит. Закрепи настил у стопора справа; мерка только показывает уровень.', '#e3d0a6');
       } else if (!dry) {
         p.toastMsg('Вода закрывает красную черту. Вернись к заслонке в Камнепаде.', '#e3d0a6');
       } else {
@@ -87,9 +90,9 @@ export class RiverSignal extends Entity {
     const f = p.save.flags;
     if (this.part === 'gauge') {
       const dry = !!f[C.sluice] || !!f[C.crossing] || !!f['boss:dev'];
-      const pass = !!f[C.crossing] || !!f['boss:dev'];
+      const pass = !!f[C.crossing] || (!this.manual && !!f['boss:dev']);
       drawStoryProp(ctx, 'gauge', x + 8, y + 16, +dry + (pass ? 2 : 0));
-      drawText(ctx, pass ? 'К МОСТУ НАВЕРХ' : dry ? 'НАСТИЛ ОПУЩЕН' : 'ВОДА ВЫШЕ МЕТКИ', x + 8, y - 51, {
+      drawText(ctx, pass ? this.manual ? 'НАСТИЛ ДЕРЖИТСЯ' : 'К МОСТУ НАВЕРХ' : dry ? 'НАСТИЛ ОПУЩЕН' : 'ВОДА ВЫШЕ МЕТКИ', x + 8, y - 51, {
         align: 'center', color: pass ? '#b5e6c9' : '#efd5b1',
       });
     } else {

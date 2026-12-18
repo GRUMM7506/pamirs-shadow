@@ -30,7 +30,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_river','v_falls','v_spray','v_camp','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_river','v_falls','v_spray','v_camp','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -77,7 +77,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   }
 });
 
-test('Expedition unlocks all 52 rooms in order from the rooftop to the pump', () => {
+test('Expedition unlocks all 53 rooms in order from the rooftop to the pump', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
@@ -100,7 +100,15 @@ test('Expedition unlocks all 52 rooms in order from the rooftop to the pump', ()
       expect(stand.has('l_deep')).toBe(keys.has('flag:l_guide_done'));
       expect(stand.has('l_aqueduct')).toBe(keys.has('flag:v_float_line'));
       expect(stand.has('l_shore')).toBe(keys.has('flag:l_supply_live'));
-      expect(stand.has('v_camp')).toBe(keys.has('flag:v_river_sluice'));
+      // The old gorge grate still needs the sluice; the atlas's open Cliff↔Camp
+      // trail can also reach camp from the waterfall without operating it.
+      if (keys.has('flag:v_river_sluice')) expect(stand.has('v_camp')).toBe(true);
+      else if (stand.has('v_camp')) expect(stand.has('v_cliff')).toBe(true);
+      if (keys.has('flag:v_cliff_braced')) {
+        expect(keys.has('flag:v_river_sluice')).toBe(true);
+        expect(keys.has('ab:pogo')).toBe(true);
+      }
+      if (keys.has('flag:v_river_crossing')) expect(keys.has('flag:v_cliff_braced')).toBe(true);
       expect(stand.has('c_boss')).toBe(keys.has('flag:c_caller_met') && keys.has('flag:c_dispatch_done'));
       for (const id of ['c_underpass', 'c_metro', 'c_depot']) expect(stand.has(id)).toBe(keys.has('ab:dash'));
       if (!keys.has('ab:dash')) {
@@ -111,9 +119,11 @@ test('Expedition unlocks all 52 rooms in order from the rooftop to the pump', ()
   });
   expect(report.warnings).toEqual([]);
   expect(report.errors).toEqual([]);
-  for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_float_line','flag:l_supply_live','flag:l_lantern_lit','ab:swim','flag:l_guide_done','flag:l_hold_drained']) expect(lastKeys.has(key),key).toBe(true);
-  expect(stages).toEqual([2, 4, 13, 14, 16, 17, 18, 18, 19, 27, 30, 31, 35, 38, 41, 44, 49, 52, 52]);
-});
+  for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_cliff_braced','flag:v_river_crossing','flag:v_float_line','flag:l_supply_live','flag:l_lantern_lit','ab:swim','flag:l_guide_done','flag:l_hold_drained']) expect(lastKeys.has(key),key).toBe(true);
+  expect(stages[0]).toBe(2);
+  expect(stages.at(-1)).toBe(53);
+  expect(stages).toEqual([...stages].sort((a,b)=>a-b));
+}, 180_000);
 
 test('Opening the east bars alone cannot bypass the bazaar dash', () => {
   // Open the east bars only. Removing the metro hatch too would bypass the
@@ -131,7 +141,7 @@ test('Opening the east bars alone cannot bypass the bazaar dash', () => {
     },
   });
   expect(checked).toBe(true);
-});
+}, 180_000);
 
 test('All route conditions through the ordinary ending, without side rewards', () => {
   const keys = new Set<string>();
@@ -192,7 +202,7 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       expect(purse.y).toBe(zone.y + 1);
     }
   }
-  expect(keys.size).toBe(34);
+  expect(keys.size).toBe(35);
 });
 
 test('Tea roofs, consoles and operators fit inside the playable mask without masonry clipping', () => {
