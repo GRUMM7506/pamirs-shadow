@@ -4,7 +4,8 @@ import { boatReply, lakeStreet } from '../gfx/expedition-lake';
 import { fallsLayout } from '../world/falls-layout';
 import { AdjacentCells } from '../gfx/adjacent-cells';
 import { lineTerminal } from '../gfx/line-terminal';
-import { expedition } from '../world/expedition-mode';
+import { atlas, expedition } from '../world/expedition-mode';
+import { CLIFF } from '../world/varzob-cliff';
 import { LakeLegend, ShoreApple } from './entities/lake-legend';
 import { shoreVisit } from './shore-visit';
 /** Сцена игры: комната, герой, сущности, бой, переходы, свет, HUD. */
@@ -402,6 +403,11 @@ export class Play implements Scene, PlayerHost {
   }
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
+    // A transferred pre-Expedition checkpoint may have the same address but no
+    // deck flag. Start at the previous samovar, not inside a sealed Kishlak.
+    if (expedition && !atlas && entry === 'save' && id === 'p_kishlak' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0) {
+      id = this.save.room = this.save.saveId = 'v_camp';
+    }
     const def = getRoom(id);
     if (!def) throw new Error('Нет комнаты ' + id);
     if (expedition) this.toast = null;
@@ -1224,7 +1230,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const pamir = pamirArchitecture(this.def.id);
+    const pamir = pamirArchitecture(this.def.id, expedition);
     if (pamir) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: pamir }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

@@ -1042,6 +1042,55 @@ function stoneHut(stone: [string, string, string], roof: string): Stamp {
   };
 }
 
+// A low shepherd’s shelter rather than a prefab building: the samovar stands
+// in the open recess, under a flat snow-covered roof with visible timber ends.
+function kishlakShelter(stone: [string, string, string]): Stamp {
+  return {
+    h: 54,
+    hw: 55,
+    draw(c, r, glow) {
+      R(c, -50, -41, 99, 41, stone[2]);
+      for (let j = 0; j < 8; j++) {
+        const y = -39 + 5 * j;
+        for (let x = -49 + (j % 2) * 4; x < 49; x += 8) {
+          const px = x < -48 ? -48 : x, w = Math.min(7, 49 - px);
+          R(c, px, y, w, 4, mix(stone[1], stone[0], 0.16 + r(x + 71 * j) * 0.23));
+          R(c, px, y, w, 1, mix(stone[1], stone[0], 0.47));
+        }
+      }
+      R(c, -32, -35, 66, 35, '#262735');
+      R(c, -28, -32, 59, 32, '#302e3d');
+      R(c, -25, -1, 51, 1, '#6a4f48');
+      for (const x of [-36, 35]) {
+        R(c, x, -41, 6, 40, '#5b3d34');
+        R(c, x, -41, 2, 40, '#a17556');
+        R(c, x - 1, -27, 8, 2, '#bf9470');
+        R(c, x - 2, -4, 10, 4, stone[1]);
+      }
+      // A narrow woven panel, stitched to the inner purlin, behind the NPCs.
+      R(c, 14, -32, 13, 24, '#673747');
+      for (let j = 0; j < 4; j++) {
+        const y = -30 + j * 6;
+        R(c, 16, y, 9, 1, '#bf755d');
+        R(c, 19, y + 1, 3, 2, '#d2ab75');
+        R(c, 20, y + 3, 1, 1, '#d2ab75');
+      }
+      for (let x = 14; x < 27; x += 2) R(c, x, -8, 1, 2, '#d2ab75');
+      R(c, -55, -47, 110, 5, '#5b3b32');
+      R(c, -53, -45, 105, 1, '#a77854');
+      for (let x = -50; x <= 50; x += 10) R(c, x, -43, 4, 3, '#382a2e');
+      for (let x = -54; x < 53; x += 1) {
+        const depth = Math.round(r(x + 271) * 2);
+        R(c, x, -51 + depth, 1, 4, '#d9e4f6');
+        if (depth < 2) R(c, x, -51 + depth, 1, 1, '#f1f5fc');
+      }
+      R(c, 29, -54, 9, 6, stone[1]);
+      R(c, 28, -54, 10, 2, stone[0]);
+      glow(0, -15, 46, '#ffab66', 0.26, 0.18);
+    },
+  };
+}
+
 /** Согдийский алтарь огня: ступенчатый постамент и чаша с пламенем. */
 function fireAltar(stone: [string, string, string]): Stamp {
   return {
@@ -1585,6 +1634,7 @@ function manualStamps(zid: ZoneId): Record<string, { name: string; st: Stamp }> 
     broken_column: { name: 'Сломанная колонна', st: column(28, true, stone) },
     hut: { name: 'Каменное укрытие', st: stoneHut(stone, snow ?? z.rock[4]) },
     flags: { name: 'Флажки', st: flags() },
+    ...(zid === 'pamir' ? { kishlak_shelter: { name: 'Каменный навес', st: kishlakShelter(stone) } } : {}),
     fence: { name: 'Ограда', st: fence() },
     lantern: { name: 'Фонарь', st: lantern(z.accent2) },
     crystal: { name: 'Кристалл', st: zid === 'caves' ? caveCrystal([z.accent2, z.accent, z.rock[3]], z.accent) : bigCrystal([z.accent2, z.accent, z.rock[3]], z.accent) },

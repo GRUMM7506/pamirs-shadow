@@ -1,6 +1,7 @@
 /** Средний план памирских помещений. Размеры опор привязаны к настилам и проёмам комнаты. */
 import { TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
+import { KISHLAK_TREADS } from '../world/expedition-kishlak';
 import { hash2 } from '../engine/rng';
 import { Pix } from './pixels';
 import type { RoomGlow } from './tiles';
@@ -16,8 +17,10 @@ type Material = readonly [shadow: string, face: string, edge: string];
 type RoomArt = (art: Architecture) => void;
 
 class Architecture {
-  readonly p = new Pix(CELL_W * TILE, CELL_H * TILE);
-  constructor(private readonly glows: RoomGlow[]) {}
+  readonly p: Pix;
+  constructor(private readonly glows: RoomGlow[], height = CELL_H * TILE) {
+    this.p = new Pix(CELL_W * TILE, height);
+  }
 
   glow(x: number, y: number, r: number, color: string, a: number, flicker = 0): void {
     this.glows.push({ x, y, r, color, a, flicker });
@@ -449,6 +452,36 @@ function watchSaddle(a: Architecture): void {
   }
 }
 
+function kishlakTrestles(a: Architecture): void {
+  const posts: Material = ['#282c3e', '#494257', '#6d677b'];
+  const rock = 29 * TILE;
+  for (const [l, r, row] of KISHLAK_TREADS) {
+    const y = row * TILE + 11;
+    const left = l * TILE + 10, right = (r + 1) * TILE - 8;
+    if (row === 26) {
+      // The bottom staging rests on the valley floor.
+      a.trestle(left + 3, right - 3, y, 28 * TILE, posts);
+    } else if (row === 8) {
+      // The shop stands on a timber porch bolted to the stone terrace.
+      const shoulder = l * TILE - 4;
+      a.beam(shoulder, y, right + 5, y, 5, posts);
+      a.beam(shoulder, y + 19, right, y, 5, posts);
+      a.bolt(right - 2, y);
+    } else if (row === 14) {
+      // The highest long shelf bears onto the stepped left cliff.
+      const bedrock = 20 * TILE + 11;
+      a.beam(bedrock, y + 18, right - 8, y, 5, posts);
+      a.beam(bedrock, y, right, y, 5, posts);
+      a.bolt(left, y + 2);
+    } else {
+      a.beam(left, y, rock + 2, y, 5, posts);
+      a.beam(left + 7, y, rock + 2, y + 27, 4, posts);
+      a.bolt(left + 8, y + 1);
+      a.bolt(rock - 3, y + 22);
+    }
+  }
+}
+
 const rooms: Record<string, RoomArt> = {
   p_watch_gully: watchGully,
   p_watch_board: watchBoard,
@@ -462,11 +495,12 @@ const rooms: Record<string, RoomArt> = {
   p_star_beacon: starBeacon,
 };
 
-export function pamirArchitecture(id: string): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
-  const paint = rooms[id];
+export function pamirArchitecture(id: string, expedition = false): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
+  const village = expedition && id === 'p_kishlak';
+  const paint = village ? kishlakTrestles : rooms[id];
   if (!paint) return undefined;
   return (ctx, glows) => {
-    const art = new Architecture(glows);
+    const art = new Architecture(glows, CELL_H * TILE * (village ? 2 : 1));
     paint(art);
     ctx.drawImage(art.p.toCanvas(), 0, 0);
   };

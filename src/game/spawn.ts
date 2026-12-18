@@ -49,10 +49,16 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'sign': {
       const after = def.afterBoss, unless = def.unlessBoss;
       const beaten = (p: Play, boss: string) => !!p.save.flags['boss:' + boss] || p.save.bosses.some((b) => b === boss);
-      const visible = (typeof after === 'string' || typeof unless === 'string')
-        ? (p: Play) => (typeof after !== 'string' || beaten(p, after)) && (typeof unless !== 'string' || !beaten(p, unless))
+      const { afterFlag, unlessFlag } = def;
+      const visible = [after, unless, afterFlag, unlessFlag].some((v) => typeof v === 'string')
+        ? (p: Play) =>
+          (typeof after !== 'string' || beaten(p, after)) && (typeof unless !== 'string' || !beaten(p, unless)) &&
+          (typeof afterFlag !== 'string' || (p.save.flags[afterFlag] ?? 0) > 0) &&
+          (typeof unlessFlag !== 'string' || (p.save.flags[unlessFlag] ?? 0) <= 0)
         : undefined;
-      return new Sign(x, y, str(def.text, '...'), def.wall === true,
+      const lang = p.game?.settings.lang;
+      const translated = lang === 'tg' ? def.textTg : lang === 'en' ? def.textEn : def.text;
+      return new Sign(x, y, str(translated, str(def.text, '...')), def.wall === true,
         (def.dir as 'down' | 'up' | 'left' | 'right' | undefined) ?? null, visible);
     }
     case 'enemy': {

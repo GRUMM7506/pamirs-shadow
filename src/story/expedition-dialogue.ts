@@ -1,11 +1,38 @@
 import type { SaveData } from '../game/save';
 import { nasibaCall } from './varzob';
 import { lineFour } from './line-four';
-import type { Talk } from '../game/lore';
+import { rafikRoom, type Talk } from '../game/lore';
 
 type Row = [who: string, ru: string, tg: string, en: string];
 export type ExpeditionConversation = { lines: Talk; key: string | null };
 const blocks: Record<string, Row[]> = {
+  kishlakEarly: [
+    ['chopon', 'Не стой на ветру. Садись ближе к самовару, здесь камень тёплый.',
+      'Дар бод наист. Назди самовор шин, санг ин ҷо гарм аст.',
+      'Don’t stand in the wind. Sit by the samovar. The stone’s warm here.'],
+    ['hero', 'Зачем вторая пиала? Вы кого-то ждёте?',
+      'Пиалаи дуюм барои кист? Касеро интизоред?',
+      'Who’s the second bowl for? Are you waiting for someone?'],
+    ['chopon', 'Кто сверху спустится, тому и чай. Имени не спрашиваю, пока руки не согреет.',
+      'Ҳар кӣ аз боло фарояд, чой аз они ӯст. То дастонаш гарм нашаванд, номашро намепурсам.',
+      'Whoever comes down the slope. I don’t ask their name until their hands are warm.'],
+  ],
+  kishlakQuiet: [
+    ['chopon', 'Долей себе. На холодной тропе чай вспомнишь раньше моего имени.',
+      'Боз чой рез. Дар роҳи сард чойро пеш аз номи ман ба ёд меорӣ.',
+      'Pour yourself some more. Out on that cold trail, you’ll remember the tea before you remember my name.'],
+  ],
+  kishlakLate: [
+    ['chopon', 'Вот и пришёл человек для второй пиалы. Рафик всё сумку к себе прижимал, пока я ему чай не налил.',
+      'Барои пиалаи дуюм ҳам касе омад. То чой нарехтам, Рафик халтаашро аз оғӯш раҳо накард.',
+      'Someone finally came for that second bowl. Rafik hugged his bag till I poured him tea.'],
+    ['hero', 'Он всё ищет получателя?',
+      'Ҳанӯз гирандаро меҷӯяд?',
+      'Is he still looking for the recipient?'],
+    ['chopon', 'Спроси его сам. Он говорит быстрее, чем греется чай.',
+      'Аз худаш пурс. Ӯ аз ҷӯшидани чой тезтар гап мезанад.',
+      'Ask him yourself. He talks faster than the kettle boils.'],
+  ],
   pier: [
     ['sitora','Ты зажёг фонарь? Дважды мигнула я. А потом под настилом кто-то постучал в ответ.','Чароғро ту фурӯзон кардӣ? Ду бор ман ишора кардам. Баъд аз зери пул касе тақ-тақ кард.','You lit the beacon? I flashed twice. Then someone knocked under the pier.'],
     ['hero','На поплавке почерк Манижи. Она здесь?','Дар шиноварак хати Манижа аст. Ӯ ин ҷост?','I know Manizha’s writing on the float. Is she here?'],
@@ -310,7 +337,18 @@ function lines(key: string, lang: string): Talk {
 }
 
 /** Pure selection: reading a marker must never consume a conversation or reward. */
-export function expeditionConversation(s: SaveData, id: string, lang = 'ru'): ExpeditionConversation | null {
+export function expeditionConversation(s: SaveData, id: string, lang = 'ru', room?: string): ExpeditionConversation | null {
+  if (id === 'chopon' && room === 'p_kishlak') {
+    const late = !!s.flags['boss:dark'] || s.bosses.includes('dark');
+    if (!late) {
+      const key = 'talk:expedition:kishlakEarly';
+      return s.flags[key] ? { lines: lines('kishlakQuiet', lang), key: null } : { lines: lines('kishlakEarly', lang), key };
+    }
+    // The late visit retains h1 so the existing wind-song prerequisites still work.
+    if (!s.flags['talk:h1'] && !s.flags['talk:r5'] && rafikRoom(s) === room) {
+      return { lines: lines('kishlakLate', lang), key: 'talk:h1' };
+    }
+  }
   if (id === 'sitora' || id === 'm_lake') {
     const safe = !!s.flags.l_boat_log;
     const block = id === 'sitora' ? (safe ? 'safePier' : 'pier')

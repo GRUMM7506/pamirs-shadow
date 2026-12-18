@@ -118,7 +118,31 @@ export class Cloth extends Entity {
     this.w = tw * TILE;
     this.h = 20;
   }
-  override render(c: CanvasRenderingContext2D, _p: Play, x: number, y: number) {
+  override render(c: CanvasRenderingContext2D, p: Play, x: number, y: number) {
+    if (this.kind === 'kishlak') {
+      // Tie both ends to actual posts on the western stone approach. Only
+      // the tails lift in the gust; the rope and its dowels stay fixed.
+      const span = this.w - 1;
+      for (const i of [0, span]) {
+        c.fillStyle = '#644c46';
+        c.fillRect(x + i - 1, y - 2, 3, TILE * 4 + 2);
+        c.fillStyle = '#ad886f';
+        c.fillRect(x + i - 1, y - 2, 1, TILE * 4 + 2);
+      }
+      for (let i = 0; i <= span; i++) {
+        const sag = Math.round(5 * Math.sin(i * Math.PI / span));
+        c.fillStyle = '#ae9180';
+        c.fillRect(x + i, y + sag, 1, 1);
+        if (i < 8 || i > span - 8 || (i - 8) % 16 !== 0) continue;
+        const col = ['#9b4f47', '#bbb0a0', '#686f96'][(i - 8) / 16 % 3]!;
+        const wave = (k: number) => Math.round(k * (0.16 + 0.2 * Math.sin(p.time * 0.11 + i + k * 0.28)));
+        for (let k = 0; k < 11; k++) {
+          c.fillStyle = k % 4 === 0 ? '#dbb78b' : col;
+          c.fillRect(x + i + wave(k), y + sag + 1 + k, k < 8 ? 9 : 7, 1);
+        }
+      }
+      return;
+    }
     const teal = this.kind === 'practice' || this.kind === 'dash' || this.kind === 'down',
       tilt = this.kind === 'letter';
     const col = teal ? '#62ffeb' : tilt ? '#ff699d' : '#ffd184';

@@ -57,7 +57,7 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
       gift: q.gift,
       key: 'talk:' + q.id,
     };
-  const adapted = expedition ? expeditionConversation(s, id, lang) : null;
+  const adapted = expedition ? expeditionConversation(s, id, lang, p.def?.id) : null;
   if (adapted && (id === 'sitora' || id === 'm_lake')) {
     if (id === 'm_lake' && s.flags.l_hold_drained && !s.flags.l_boat_log)
       return {...adapted,gift:{flag:'l_boat_log',shard:true}};
@@ -239,7 +239,7 @@ export class Npc extends Entity {
     this.wasNear = near;
     if (this.greetT > 0) this.greetT--;
     if (this.t % 15 === 0) {
-      const adapted = expedition ? expeditionConversation(p.save, this.id) : null;
+      const adapted = expedition ? expeditionConversation(p.save, this.id, undefined, p.def.id) : null;
       this.news = currentQuest(p.save, this.id)
         ? 2
         : (
@@ -445,6 +445,8 @@ export class Npc extends Entity {
   }
   /** Подпись «↑ Поговорить» рядом или пузырь «!», если есть новое. */
   protected drawMarks(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    // Do not clamp a terrace NPC’s speech bubble into the lower valley.
+    if (expedition && p.def.id === 'p_kishlak' && Math.abs(p.player.bottom - (this.y + this.h)) > TILE * 6) return;
     const top = Math.round(y + this.h) - npcSprite(this.id, this.d.face).headUp - this.lift;
     if (!this.talking && this.near(p)) prompt(p, x + 8, top - 14, this.label);
     // «есть что сказать» — метка-пузырь из слоя подписей: уступает место HUD и соседним подписям
