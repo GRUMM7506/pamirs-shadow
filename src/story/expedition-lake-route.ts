@@ -19,6 +19,20 @@ export function expeditionLakeGoal(s: SaveData, room?: string) {
     'Саодат наҷот ёфт. Давоми роҳ ҳоло баста аст. Аз Ғор ё аз Қаъри об ба соҳил баргард.',
     'Saodat is safe. The next route is closed for now. Return through the Cave or via the Deep to the Shallows.');
 
+  // The upper beacon shortcut or an older slot can reach the Cove without
+  // the Aqueduct power flag. Nearby directions should describe its live
+  // exits, not send a swimmer all the way back to the old approach.
+  if (room === 'l_guide_inlet' && s.abilities.includes('swim')) {
+    if (!f.l_guide_done) return goal('l_guide_current',
+      'Из Бухты плыви влево к Раздвоенному потоку. Дыши под сухими сводами.',
+      'Аз Халиҷ ба чап, ба Ҷараёни дугона шино кун. Зери тоқҳои хушк нафас гир.',
+      'Swim left out of the Cove to the Split Current. Breathe under dry arches.');
+    return goal('l_cave',
+    'Из Бухты — направо в Пещеру пловца. После звонка там открыт нижний ход.',
+    'Аз Халиҷ ба рост, ба Ғори шиновар рав. Пас аз занг гузаргоҳи поён кушода аст.',
+    'Head right out of the Cove to the Cave. The bell opened the lower passage.');
+  }
+
   if (f.l_hold_drained && room === 'l_shallows') return goal('l_deep',
     'Насос сработал. В Глубину теперь можно спуститься под западным щитом.',
     'Насос кор кард. Аз зери сипари ғарбӣ ба Қаъри об фуро.',
@@ -85,10 +99,6 @@ export function expeditionLakeGoal(s: SaveData, room?: string) {
       'От чаши иди влево, в Бухту. Нижний люк откроется только после звонка.',
       'Аз назди коса ба чап, ба Халиҷ рав. Даричаи поён пас аз занг кушода мешавад.',
       'From the bowl, head left to the Cove. The lower hatch needs the bell signal.');
-    if (room === 'l_guide_inlet') return goal('l_guide_current',
-      'Из Бухты плыви влево к Раздвоенному потоку. Дыши под сухими сводами.',
-      'Аз Халиҷ ба чап, ба Ҷараёни дугона шино кун. Зери тоқҳои хушк нафас гир.',
-      'Swim left out of the Cove to the Split Current. Breathe under dry arches.');
     if (room === 'l_guide_current') return goal('l_guide_bell',
       'К колоколу — в нижнем левом канале. Ищи боковой выход, не дно.',
       'Ба Занг аз канали поёнии чап рав. Баромад дар паҳлӯ аст, на дар қаъри об.',
@@ -107,10 +117,6 @@ export function expeditionLakeGoal(s: SaveData, room?: string) {
     'Обратно в Бухту: плыви к верхнему выходу справа. Встречную струю обойди снизу.',
     'Ба Халиҷ баргард: ба баромади болоии рост шино кун. Ҷараёни муқобилро аз поён гузар.',
     'For the Cove, swim to the upper right exit. Go below the opposing jet.');
-  if (room === 'l_guide_inlet') return goal('l_cave',
-    'Из Бухты — направо в Пещеру пловца. После звонка там открыт нижний ход.',
-    'Аз Халиҷ ба рост, ба Ғори шиновар рав. Пас аз занг гузаргоҳи поён кушода аст.',
-    'Head right out of the Cove to the Cave. The bell opened the lower passage.');
   if (room === 'l_cave') return goal('l_tunnel',
     'Спустись сквозь западный настил Пещеры. Нижний люк уже открыт.',
     'Аз тахтаҳои тарафи ғарбии Ғор фуро. Даричаи поён аллакай кушода аст.',

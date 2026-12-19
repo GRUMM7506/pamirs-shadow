@@ -410,6 +410,11 @@ export class Play implements Scene, PlayerHost {
     if (expedition && !atlas && entry === 'save' && id === 'p_kishlak' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0) {
       id = this.save.room = this.save.saveId = 'v_camp';
     }
+    // Older transferred slots could record the Cove without its required
+    // swim gift. Restore the dry Cave samovar now that both faces are gated.
+    const recoverDiver = expedition && !atlas && entry === 'save' &&
+      id === 'l_guide_inlet' && !this.has('swim');
+    if (recoverDiver) id = this.save.room = this.save.saveId = 'l_cave';
     const def = getRoom(id);
     if (!def) throw new Error('Нет комнаты ' + id);
     if (expedition) this.toast = null;
@@ -531,6 +536,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
+    if (recoverDiver) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
