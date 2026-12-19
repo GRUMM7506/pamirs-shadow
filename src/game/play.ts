@@ -467,6 +467,11 @@ export class Play implements Scene, PlayerHost {
     if (expedition && !atlas && entry === 'save' && id === 'p_kishlak' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0) {
       id = this.save.room = this.save.saveId = 'v_camp';
     }
+    // A transferred Bridge address can predate the structural proof. Both
+    // approaches are then barred and the dormant Dev cannot wake there.
+    const recoverDevBridge = expedition && !atlas && !this.rush && entry === 'save' &&
+      id === 'v_bridge' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0;
+    if (recoverDevBridge) id = this.save.room = this.save.saveId = 'v_camp';
     // Older transferred slots could record the Cove without its required
     // swim gift. Restore the dry Cave samovar now that both faces are gated.
     const recoverDiver = expedition && !atlas && entry === 'save' &&
@@ -635,7 +640,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt) this.autosave();
+    if (recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
