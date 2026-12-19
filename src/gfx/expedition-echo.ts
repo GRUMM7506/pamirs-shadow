@@ -34,7 +34,7 @@ export function fannEchoArchitecture(room: RoomDef) {
     c.clip();
 
     // Exposed crystal strata on the far planes, never in the role silhouettes.
-    for (const [x,y] of [[2,11],[9,16],[22,18],[31,25],[49,26],[64,28],[81,28]] as const) {
+    for (const [x,y] of [[2,11],[9,16],[22,18],[31,25],[49,26],[53,28]] as const) {
       crystalFace(c,x*t,y*t,7,23,false);
       crystalFace(c,x*t+14,y*t,10,40,true);
       crystalFace(c,x*t+26,y*t,6,20,false);

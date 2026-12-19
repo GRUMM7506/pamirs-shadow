@@ -11,7 +11,9 @@ export const spring: RoomDef[] = [
       [1,18,7,24], [8,18,13,21], [8,24,13,24], [14,25,19,25],
       [32,17,35,22], [36,22,39,23], [47,19,51,20],
       [53,16,57,17], [57,13,62,14], [49,10,52,11],
-      [44,7,48,8], [39,4,47,5],
+      // Join the stone ribs; the former 16px slit looked like a route
+      // but could not admit the 20px hero. Keep the step at x48 clear above.
+      [44,7,48,8], [39,4,47,5], [44,6,47,6],
       [76,1,82,19], [83,20,89,22],
     ],
     steps: [

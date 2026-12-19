@@ -41,3 +41,11 @@ test('the native dial and rechargeable lamp have real footing; the real grille c
   expect(map.get(E.recharge[0],E.recharge[1]-1)).toBe(T.EMPTY);
   expect(map.get(E.recharge[0],E.recharge[1]+1)).toBe(T.SOLID);
 });
+
+test('the lower Echo catch has a dry ordinary return and no fake corridor past the rock',()=>{
+  const {map}=parseRoom(echo);
+  for(const [l,r,f] of E.lowerTreads)for(let x=l;x<=r;x++)expect(map.get(x,f)).toBe(T.ONEWAY);
+  expect(map.get(54,27)).toBe(T.EMPTY);
+  const [l,t,r,b]=E.lowerBlindRock;
+  for(let y=t;y<=b;y++)for(let x=l;x<=r;x++)expect(map.get(x,y)).toBe(T.SOLID);
+});

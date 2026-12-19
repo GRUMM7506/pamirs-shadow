@@ -2,12 +2,14 @@ import { afterEach, expect, test, vi } from 'vitest';
 vi.mock('../src/ui/frame', () => ({ drawFrame: vi.fn(), UI: {} }));
 import { T } from '../src/engine/tilemap';
 import type { Play } from '../src/game/play';
+import { Player } from '../src/game/player';
 import { newSave } from '../src/game/save';
 import { decorationIssues } from '../src/gfx/scenery';
 import { expeditionConversation } from '../src/story/expedition-dialogue';
 import { EXPEDITION } from '../src/world/expedition';
 import { previewPassages } from '../src/world/preview-passages';
 import { parseRoom } from '../src/world/room';
+import { mask, run, TestHost } from './helpers';
 
 const spring = EXPEDITION.find(r => r.id === 'v_spring')!;
 const pass = EXPEDITION.find(r => r.id === 'v_pass')!;
@@ -50,6 +52,39 @@ test('the support, heat and hidden reward occupy separate usable spaces', () => 
   ]);
   expect([map.get(11,22),map.get(11,23),map.get(11,24)]).toEqual([T.FAKE,T.FAKE,T.SOLID]);
   expect([map.get(15,24),map.get(15,25),map.get(15,26)]).toEqual([T.EMPTY,T.SOLID,T.EMPTY]);
+});
+
+test('the false slit is stone without narrowing the existing climb or dry fallback', () => {
+  const { map } = parseRoom(spring);
+  for (let x=44; x<=47; x++) {
+    expect([map.get(x,5),map.get(x,6),map.get(x,7)]).toEqual([T.SOLID,T.SOLID,T.SOLID]);
+  }
+  expect([map.get(48,5),map.get(48,6),map.get(48,7)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
+
+  const player = new Player();
+  const host = new TestHost(map,['dash','pogo','wall']);
+  const place = (cx: number, f: number) => player.place(cx*16-player.body.w/2,f*16-player.body.h);
+  place(48.625,7);
+  run(player,host,3,() => 0);
+  run(player,host,13,() => mask('jump'));
+  run(player,host,14,() => mask('jump','left'));
+  run(player,host,25,() => 0);
+  expect(player.bottom/16).toBe(4);
+  expect(player.onGround).toBe(true);
+  expect(player.cx/16).toBeLessThan(48);
+
+  for (let n=0; n<15 && player.cx/16>45.5; n++) run(player,host,1,() => mask('left'));
+  run(player,host,7,() => 0);
+  run(player,host,35,() => mask('jump'));
+  run(player,host,12,() => 0);
+  expect([player.bottom/16,player.onGround]).toEqual([2,true]);
+  run(player,host,1,() => mask('down','jump'));
+  run(player,host,23,() => 0);
+  expect([player.bottom/16,player.onGround]).toEqual([4,true]);
+  run(player,host,141,() => mask('right'));
+  run(player,host,65,() => 0);
+  expect([player.bottom/16,player.onGround,player.inWater]).toEqual([28,true,false]);
+  expect(host.events.filter(e => ['drown','deep','hazard'].includes(e))).toEqual([]);
 });
 
 test('Chashma retains original gift keys, restores an interrupted song and goes quiet after it', async () => {

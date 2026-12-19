@@ -293,7 +293,7 @@ test('Галерея: настоящий второй толчок из Шахт
 });
 
 for(const abilities of [kit,[...kit,'light','double']] as const){
-  test('Галерея: боковой ход скрыт за камнем, шахта отзвука открыта '+(abilities.length===kit.length?'без Света и Крыльев':'даже со Светом и Крыльями'),async({page},info)=>{
+  test('Галерея: тупиковые штольни убраны, шахта отзвука открыта '+(abilities.length===kit.length?'без Света и Крыльев':'даже со Светом и Крыльями'),async({page},info)=>{
     test.setTimeout(65000);
     const j=await journey(page,{spawn:gallery,abilities:[...abilities],rewards:late});
     const before=await raw(page);
@@ -304,14 +304,15 @@ for(const abilities of [kit,[...kit,'light','double']] as const){
       await j.snap(info,'gallery-min-light-native-cast-before-listening');
     }
     await middle(j);
-    await j.walk(14.5,.25);
-    for(const f of [46,48,50])await descend(j,f);
-    await j.keys([down],60);
-    await feet(j,gallery,50);
+    await j.keys([left],115,12);
+    expect((await feet(j,gallery,43)).x).toBe(28.3125);
     await invisible(j);
-    await j.snap(info,'gallery-sill-real-sealed');
-    for(const f of [48,46,43])await hop(j,gallery,f);
+    await j.snap(info,'gallery-plain-rock-no-fake-sill');
     await lower(j);
+    await j.keys([right],80,12);
+    expect((await feet(j,gallery,61)).x).toBe(67.6875);
+    await invisible(j);
+    await j.snap(info,'gallery-shoemakers-workbench-stops-at-rock');
     await j.walk(44.5,.25);
     for(const f of [64,66])await descend(j,f);
     await feet(j,gallery,66);

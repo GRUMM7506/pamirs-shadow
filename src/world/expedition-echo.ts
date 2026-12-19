@@ -15,7 +15,8 @@ export const ECHO_LAYOUT={
   gate:[50,6,10],
   viewFloor:[50,11,58,20],
   wellMouth:[59,6,10],
-  lowerTreads:[[44,49,19],[44,49,22],[44,51,25],[62,67,25]],
+  lowerTreads:[[44,49,19],[44,49,22],[44,51,25]],
+  lowerBlindRock:[56,17,89,32],
   lowerFloor:[30,28,89,32],
 } as const;
 
@@ -25,8 +26,7 @@ export const echo=build('k_fann_echo','Камера отзвука',-22,19,['110
   blocks:[
     [...e.hatchFloor],[...e.baffle],[...e.launchFloor],[...e.viewFloor],
     [50,1,52,5],[32,1,48,3],
-    [...e.lowerFloor],
-    [61,17,72,19],[76,17,88,19],
+    [...e.lowerFloor],[...e.lowerBlindRock],
   ],
   steps:[
     ...e.rise.map(([l,r,f]):[number,number,number]=>[l,r,f]),
@@ -60,10 +60,6 @@ export const echo=build('k_fann_echo','Камера отзвука',-22,19,['110
     text:'Колодец ответа — направо. Обратная шахта ведёт к сломанному трапу.',
     textTg:'Чоҳи посух аз рост аст. Нақби бозгашт ба нардбони шикаста мебарад.',
     textEn:'The Answer Well is right. Its return shaft leads to the broken ladder.'},
-  {type:'sign',x:73,y:27,wall:true,
-    text:'Здесь отзвук глохнет в трещине. Назад ведут доски слева.',
-    textTg:'Ин ҷо акси садо дар шикоф хомӯш мешавад. Аз тахтаҳои чап баргард.',
-    textEn:'The echo fades in the fissure. Take the boards on the left to return.'},
 ],{
   zone:'caves',indoor:true,dark:.44,sceneryDensity:.019,platformRating:6,
   note:'Галерея вверху связана с сухим ходом под каменным ребром. Выбор адресата меняет отклик на стене, а не силу Света.',

@@ -116,8 +116,8 @@ export function fannGalleryArchitecture(room:RoomDef) {
     quietRock(c,31,1,53,17,1);
     quietRock(c,31,16,56,27,2);
     quietRock(c,78,18,41,11,3);
-    quietRock(c,1,33,51,16,4);
-    quietRock(c,31,49,55,16,5);
+    quietRock(c,28,33,24,16,4);
+    quietRock(c,31,49,37,16,5);
     c.restore();
 
     const caller=station('caller');

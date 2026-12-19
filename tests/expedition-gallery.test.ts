@@ -22,7 +22,7 @@ test('the live eastern gallery seam matches the actual ascent face and dry landi
   }
 });
 
-test('separate anchored foley positions stay optional and the future Sill is sealed and only the Echo collar is now open', () => {
+test('separate anchored foley positions stay optional and the unbuilt Sill is visibly backed by rock and the Echo collar is open', () => {
   expect(isAuthoredFannGallery(gallery)).toBe(true);
   expect(gallery.footprint).toEqual(FANN_GALLERY_MASK);
   expect(ownsTile(gallery,13,20)).toBe(false);
@@ -43,9 +43,10 @@ test('separate anchored foley positions stay optional and the future Sill is sea
       (y===echoFloor && x>=left && x<=right) ? T.EMPTY : T.SOLID);
   }
   const [l,r,y]=G.sill;
-  for(let x=l;x<=r;x++)expect(map.get(x,y)).toBe(T.SOLID);
-  // Clear a full 20px body below the last one-way board at both stops.
-  expect(G.sill[2]-G.sillTreads.at(-1)!).toBeGreaterThanOrEqual(2);
+  for(let x=l;x<=r;x++)for(let f=34;f<=y;f++)expect(map.get(x,f)).toBe(T.SOLID);
+  // The workshop has enough space to listen, but no hallway beyond its wall.
+  expect(map.get(65,60)).toBe(T.EMPTY);
+  for(let f=51;f<=61;f++)expect(map.get(G.workshopWall[0],f)).toBe(T.SOLID);
   // The last board is the final takeoff, not a seal. The new exact height
   // keeps the real Gallery-to-Echo capture aligned with d278/d280.
   expect(G.echoTreads.at(-1)).toBe(G.echo[2]-1);
