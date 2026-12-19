@@ -290,15 +290,15 @@ test('Камера: неправильные паузы и короткий лу
   expect((await dial(page)).gate).toEqual({open:1,solid:false});
   await j.snap(info,'echo-native-traveler-and-raised-grille');
 
-  await j.cross([right,'KeyC'],drain,125);
-  const stopped=await feet(j,echo,11);
-  expect(stopped.x).toBeGreaterThan(57);
-  expect(stopped.x).toBeLessThan(59);
-  expect(stopped.visited).not.toContain(drain);
-  expect(await j.preview()).toBeUndefined();
-  expect(await page.evaluate(()=>Array.from({length:5},(_,i)=>((window as unknown as W).__game.scene as Play).map.get(59,6+i))))
-    .toEqual([1,1,1,1,1]);
-  await j.snap(info,'echo-native-unbuilt-outlet-remains-rock');
+  await j.walk(55.5,.24);
+  await feet(j,echo,11);
+  expect(await j.preview()).toBe(drain);
+  const reached=await j.cross([right,'KeyC'],drain,125);
+  expect(reached.room).toBe(drain);
+  await feet(j,drain,11);
+  await j.snap(info,'echo-native-raised-grille-leads-to-well');
+  await j.cross(left,echo,125);
+  await feet(j,echo,11);
   await out(page,j,true,info);
   expect((await j.read()).flags[flag]).toBe(1);
   const stored=await raw(page);

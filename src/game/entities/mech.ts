@@ -4,6 +4,8 @@ import { safetySwitch } from '../../gfx/city-hardware';
 import { lineTerminal } from '../../gfx/line-terminal';
 /** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
 import { addressExchange, addressRoute, local } from '../../story/lost-address';
+import { FANN_ECHO_FLAG } from '../../world/fann-echo';
+import { fannPassageRoom, hasFannPassage } from '../../world/fann-well';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { TEMPLE_LAMP, templeLampOpened, templeLampSolved } from '../../story/expedition-temple';
 import { namesCopy } from '../../story/expedition-names';
@@ -117,6 +119,8 @@ export function gateOpen(p: Play, flag: string): boolean {
   // An authentically opened public ledger need not earn its archived
   // papers again. This exception belongs only to the inner Hall grille.
   if (flag === SOGD_WITNESSES && expedition && !atlas && p.def && isAuthoredNames(p.def) && publicNames(p.save.flags)) return true;
+  if (flag === FANN_ECHO_FLAG && expedition && !atlas && p.def && fannPassageRoom(p.def))
+    return hasFannPassage(p.save.flags, p.save.bosses);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();
     return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;

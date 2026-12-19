@@ -18,7 +18,8 @@ export const ASCENT_LAYOUT={
   batRoof:[31,34,39,34],
   bat:[36,36],
   batShelf:[31,44,40,46],
-  future:[[43,50,46,50]],
+  wellMouth:[43,46,50],
+  wellShutter:48,
 } as const;
 
 const a=ASCENT_LAYOUT;
@@ -29,18 +30,21 @@ export const ascent=build('k_fann_ascent','Шахта сломанного тр�
     [1,1,17,2],[24,1,38,3],[47,1,56,7],
     [...a.hood],[...a.launch],[...a.fallback],
     [30,28,43,33],[50,28,89,33],
-    [...a.batRoof],[...a.batShelf],[31,49,58,49],
+    [...a.batRoof],[...a.batShelf],[31,49,42,49],[47,49,58,49],
   ],
   steps:[
     [...a.target],
     ...a.approachTreads.map((f):[number,number,number]=>[...a.approach,f]),
     ...a.serviceTreads.map((f):[number,number,number]=>[...a.service,f]),
+    [a.wellMouth[0],a.wellMouth[1],49],
   ],
   openings:[[a.east[0],a.east[1],a.east[0],a.east[2]],
-    [a.galleryMouth[0],a.galleryMouth[1],a.galleryMouth[0],a.galleryMouth[2]]],
+    [a.galleryMouth[0],a.galleryMouth[1],a.galleryMouth[0],a.galleryMouth[2]],
+    [a.wellMouth[0],a.wellMouth[2],a.wellMouth[1],a.wellMouth[2]]],
 },[
   {type:'start',x:a.start[0],y:a.start[1]},
   {type:'enemy',kind:'bat',x:a.bat[0],y:a.bat[1]},
+  {type:'gate',x:a.wellMouth[0],y:a.wellShutter,w:4,h:1,flag:'fann_echo_addressed',style:'shutter'},
   {type:'sign',x:84,y:27,wall:true,
     text:'Справа — Корни гор. К сломанному трапу поднимись по настилам слева.',
     textTg:'Аз рост Решаҳои кӯҳанд. Ба нардбони шикаста аз тахтаҳои чап баро.',
@@ -58,9 +62,9 @@ export const ascent=build('k_fann_ascent','Шахта сломанного тр�
     textTg:'Галереяи фонусҳои кӯҳна аз чап аст. Роҳи бозгашт аз рост поён меравад.',
     textEn:'The Old Lantern Gallery is left. The way back slopes down to the right.'},
   {type:'sign',x:51,y:27,wall:true,
-    text:'В нижнем забое слышны крылья. На обратный путь это не влияет.',
-    textTg:'Дар нақби поён садои болҳо меояд. Роҳи бозгашт аз болост.',
-    textEn:'Wings stir in the lower drift. The return route stays above.'},
+    text:'Люк в Колодец открывается после отзвука. К люку ведут доски справа от забоя.',
+    textTg:'Люки Чоҳ баъди акси садо боз мешавад. Аз тахтаҳои тарафи рости нақб фуро.',
+    textEn:'The echo opens the hatch to the Well. Climb down the boards right of the drift.'},
 ],{
   zone:'caves',indoor:true,dark:.48,sceneryDensity:.021,platformRating:8,
   note:'Над обломком трапа висит каменный навес. Второй импульс нужен после его кромки, а промах ловит сухая полка.',

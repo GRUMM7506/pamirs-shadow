@@ -293,30 +293,25 @@ test('Шахта: старое истинное оглашение открыв�
 async function reachService(j:J){
   await j.walk(46.55,.22);
   await feet(j,ascent,28);
-  for(const f of [31,34,37,40,43,46,49])await downFeet(j,ascent,f);
+  for(const f of [31,34,37,40,43,46,48])await downFeet(j,ascent,f);
 }
 async function climbService(j:J){
   await j.walk(46.55,.22);
   for(const f of [46,43,40,37,34,31,28])await jumpFeet(j,ascent,f);
 }
 
-for(const [label, paid] of [['до платежа',0],['после сохранённого отзвука',1]] as const){
-  test('Шахта: нижний старый путь за камнем '+label+' и выход остаётся сухим',async({page},info)=>{
-    const j=await journey(page,{rewards:{...late,fann_echo_addressed:paid}});
+for(const [label, latch] of [['без старых отметок',0],['даже со старым засовом',1]] as const){
+  test('Шахта: нижний люк ждёт ответа '+label+' и обратный путь остаётся сухим',async({page},info)=>{
+    const j=await journey(page,{rewards:{...late,fann_echo_addressed:0,'boss:dark':0,k_fann_drain_latch:latch}});
     await fromRoots(page,j);
     await reachService(j);
     await j.walk(44.5,.23);
     const sealed=await j.cross(down,drain,100);
-    expect(sealed,JSON.stringify(sealed)).toMatchObject({room:ascent,y:49,hp:5,air:600,grounded:true,abilities:kit});
+    expect(sealed,JSON.stringify(sealed)).toMatchObject({room:ascent,y:48,hp:5,air:600,grounded:true,abilities:kit});
     expect(await j.preview()).toBeUndefined();
     expect(sealed.visited).not.toContain(drain);
-    expect(sealed.flags.fann_echo_addressed).toBe(paid);
-    const tiles=await page.evaluate(()=>{
-      const p=(window as unknown as W).__game.scene as Play;
-      return Array.from({length:4},(_,i)=>p.map.get(43+i,50));
-    });
-    expect(tiles).toEqual([1,1,1,1]);
-    await j.snap(info,'ascent-physical-lower-stone');
+    expect(sealed.flags.fann_echo_addressed).toBe(0);
+    await j.snap(info,'ascent-real-shut-lower-gate');
     await climbService(j);
     await toRoots(j,info);
   });

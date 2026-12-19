@@ -14,7 +14,7 @@ test('d269 and d275 align at the same dry floor with reciprocal native view and 
   expect([top,bottom,floor]).toEqual([rt,rb,R.floor]);
   for(const [a,b,x,i] of [[ascent,roots,ax,3],[roots,ascent,rx,-1]] as const) {
     const {map,ents}=parseRoom(a);
-    expect(ents.filter(e=>e.type==='gate')).toEqual([]);
+    expect(ents.filter(e=>e.type==='gate' && Math.abs(e.x-x)<=2)).toEqual([]);
     for(let y=top;y<=bottom;y++)for(const u of [x,x===0?1:x-1])expect(map.get(u,y)).toBe(T.EMPTY);
     expect(map.get(x,floor)).toBe(T.SOLID);
     const view=previewOpenings(a,b,i,1);
@@ -23,7 +23,7 @@ test('d269 and d275 align at the same dry floor with reciprocal native view and 
   }
 });
 
-test('real hood constrains the takeoff, target and catch have support, and only the future Well face stays rock', () => {
+test('real hood constrains the takeoff, target and catch have support, and the new Well face has a real shutter', () => {
   const {map,ents}=parseRoom(ascent);
   expect(isAuthoredFannAscent(ascent)).toBe(true);
   expect(ascent.footprint).toEqual(FANN_ASCENT_MASK);
@@ -46,6 +46,6 @@ test('real hood constrains the takeoff, target and catch have support, and only 
   expect(ents.filter(e=>['secret','vessel','heart','save','coins','lever','shrine'].includes(e.type))).toEqual([]);
   for (const edge of boundaries(ascent)) for (let i=0;i<edge.length;i++) {
     const x=edge.x+(edge.dy?i:0),y=edge.y+(edge.dx?i:0),[east,top,bottom]=A.east;
-    expect(map.get(x,y), `tile ${x},${y}`).toBe((x===east&&y>=top&&y<=bottom)||(x===0&&y>=6&&y<=10) ? T.EMPTY : T.SOLID);
+    expect(map.get(x,y), `tile ${x},${y}`).toBe((x===east&&y>=top&&y<=bottom)||(x===0&&y>=6&&y<=10)||(y===A.wellMouth[2]&&x>=A.wellMouth[0]&&x<=A.wellMouth[1]) ? T.EMPTY : T.SOLID);
   }
 });

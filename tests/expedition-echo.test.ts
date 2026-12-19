@@ -6,28 +6,28 @@ import { FANN_ECHO_FLAG, isAuthoredFannEcho } from '../src/world/fann-echo';
 import { previewOpenings } from '../src/world/preview-passages';
 import { boundaries, CELL_H, CELL_W, parseRoom } from '../src/world/room';
 
-test('the only Echo seam is the actual reversible Gallery hatch; no future view leaks through the rock', () => {
+test('the Gallery hatch remains open with no key; only its facing tiles match', () => {
   const {map,ents}=parseRoom(echo), galleryMap=parseRoom(gallery).map;
   expect(isAuthoredFannEcho(echo)).toBe(true);
   expect(gallery.y+gallery.h).toBe(echo.y);
   expect((gallery.x-echo.x)*CELL_W+G.echo[0]).toBe(E.hatch[0]);
   for(const b of boundaries(echo))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const open=y===E.hatch[2]&&x>=E.hatch[0]&&x<=E.hatch[1];
+    const hatch=y===E.hatch[2]&&x>=E.hatch[0]&&x<=E.hatch[1];
+    const open=hatch||(x===E.wellMouth[0]&&y>=E.wellMouth[1]&&y<=E.wellMouth[2]);
     expect(map.get(x,y),`tile ${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
-    if(open)expect(galleryMap.get(x+CELL_W,y+gallery.h*CELL_H-1)).toBe(T.EMPTY);
+    if(hatch)expect(galleryMap.get(x+CELL_W,y+gallery.h*CELL_H-1)).toBe(T.EMPTY);
   }
   for (const [a,b,i,j] of [[echo,gallery,0,-1],[gallery,echo,1,gallery.h]] as const) {
     const openings=previewOpenings(a,b,i,j);
     expect(openings).toHaveLength(3);
     expect(openings.every(o=>o.verticalTravel&&o.gates.length===0)).toBe(true);
   }
-  const [x,y0,y1]=E.future;
-  for(let y=y0;y<=y1;y++)expect(map.get(x,y)).toBe(T.SOLID);
+
   expect(ents.filter(e=>['save','coins','secret','enemy','shrine','lever','quest'].includes(e.type))).toEqual([]);
 });
 
-test('the native dial and rechargeable lamp have real footing; the real grille separates only the local track bay',()=>{
+test('the native dial and rechargeable lamp have real footing; the real grille controls the track bay before the Well',()=>{
   const {map,ents}=parseRoom(echo);
   expect(ents.filter(e=>e.type==='echoDial')).toEqual([{type:'echoDial',x:E.dial[0],y:E.dial[1]}]);
   expect(ents.filter(e=>e.type==='crystal')).toEqual([{type:'crystal',x:E.recharge[0],y:E.recharge[1]}]);
