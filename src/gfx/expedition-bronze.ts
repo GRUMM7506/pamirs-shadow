@@ -1,5 +1,6 @@
 import { TILE } from '../config';
 import { BRONZE_LAYOUT } from '../world/expedition-bronze';
+import { RUIN_DROP_LAYOUT } from '../world/expedition-ruin-drop';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
 
@@ -82,5 +83,28 @@ export function bronzeArchitecture(room:RoomDef) {
     box(55*t,floor-9,3*t,9,shadow);
     box(55*t+2,floor-12,3*t-4,4,ochre);
     box(57*t,floor-23,7,11,steel);box(57*t+1,floor-25,5,4,limestone);
+
+    // Beyond the watch bench the load-bearing piers follow the rising
+    // floor, then change to a timber-lined well without painted floor edges.
+    for(const [l,r,row] of [[63,73,12],[74,85,12],[88,97,10],[98,106,10],
+      [109,118,12],[119,128,12]] as const){
+      vault(l,r,5.45*t,16);
+      for(const x of [l,r]) column(x*t,5.9*t,row*t);
+    }
+    for(const [x,y] of [[65,9],[83,9],[96,7.7],[115,9],[127,8.5]] as const)
+      sconce(x*t,y*t);
+    for(const x of [130,140]){
+      column(x*t,6*t,32*t,true);
+      box(x*t-5,31*t+2,11,8,ochre);
+    }
+    for(const y of RUIN_DROP_LAYOUT.hallTreads){
+      for(const x of [130,139]){
+        box(x*t+4,y*t+2,9,6,shadow);
+        box(x*t+5,y*t+2,7,2,ochre);
+        box(x*t+5,y*t+5,3,2,limestone);
+      }
+    }
+    sconce(130.6*t,17*t);
+    sconce(139.6*t,26*t);
   };
 }

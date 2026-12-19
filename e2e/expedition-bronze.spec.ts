@@ -213,6 +213,12 @@ async function wakeArena(j:Journey,page:Page){
   return boss!;
 }
 async function retreat(j:Journey,info?:TestInfo){
+  // The Bronze victory side now reaches the authored southern descent.
+  // Walk back over its bypass boards, then climb the east face of the sill.
+  if((await j.read()).x>108.25){
+    await j.walk(108.55,.18);
+    expect(await j.stepJump(left,10,24)).toMatchObject({room:arena,y:10,grounded:true,hp:5});
+  }
   await j.walk(4.6,.22);
   await previewOpen(j,crypt);
   const s=await j.through(left,crypt,87);
@@ -308,15 +314,16 @@ for(const [name,flags,bosses,target] of [
 async function futureShut(j:Journey,page:Page){
   const closed=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [
-      ...Array.from({length:5},(_,i)=>p.map.get(239,7+i)),
-      ...Array.from({length:4},(_,i)=>p.map.get(133+i,p.map.h-1)),
-    ];
+    // Deep is now authored and exercised by the separate Ruins Deep suite.
+    return Array.from({length:5},(_,i)=>p.map.get(239,7+i));
   });
-  expect(closed).toEqual(Array(9).fill(1));
-  const out=await j.through(right,'r_well',280);
+  expect(closed).toEqual(Array(5).fill(1));
+  await j.walk(85.5,.22);
+  expect(await j.stepJump(right,10,24)).toMatchObject({room:arena,y:10,grounded:true,hp:5});
+  await j.walk(146.8,.26);
+  const out=await j.through(right,'r_well',100);
   expect(out,JSON.stringify(out)).toMatchObject({room:arena,y:12,hp:5,wet:false,grounded:true});
-  expect(out.x).toBeGreaterThan(58);
+  expect(out.x).toBeCloseTo(149.69,1);
   expect((await j.preview()).neighbor).toBeUndefined();
   expect(out.visited).not.toContain('r_well');
   expect(out.visited).not.toContain('r_deep');
@@ -325,7 +332,7 @@ for(const [name,flags,bosses] of [
   ['из архивного списка',route,['nahang','bronze']],
   ['по прямой архивной метке',{...route,[won]:1},['nahang']],
 ] as const){
-  test('Зал стража: победа '+name+' не повторяет бой или награду и не открывает будущие двери',async({page})=>{
+  test('Зал стража: победа '+name+' не повторяет бой или награду и не открывает Колодец',async({page})=>{
     const j=await bronzeJourney(page,kit,arena,{...flags,'well:open':1},[...bosses]);
     expect(j.resumed).toMatchObject({room:arena,y:12,hp:5,coins:41,wet:false,grounded:true,locked:false});
     expect(await nativeBoss(page)).toBeNull();

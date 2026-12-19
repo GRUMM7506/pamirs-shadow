@@ -40,11 +40,11 @@ test('the arena shutters are independent temporary combat grilles on a solid dry
   expect(startX).toBeLessThan(left-5);
 });
 
-test('Well and underground faces are completely sealed and lookout cache is not on the floor of combat',()=>{
+test('Well stays sealed, the lower cut is scoped and lookout cache is off the combat floor',()=>{
   const {map,ents}=parseRoom(bronze);
   for(const b of boundaries(bronze)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const open=x===0&&y>=5&&y<12;
+    const open=x===0&&y>=5&&y<12 || y===33&&x>=133&&x<=136;
     expect(map.get(x,y),`${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
   for(const f of [13,14])expect(map.get(55,f)).toBe(T.FAKE);
@@ -56,9 +56,10 @@ test('Well and underground faces are completely sealed and lookout cache is not 
 test('both wall signs fit, stand outside combat, and the memorial follows victory',()=>{
   const {ents}=parseRoom(bronze);
   const signs=ents.filter(e=>e.type==='sign');
-  expect(signs).toHaveLength(2);
+  expect(signs).toHaveLength(3);
   expect(signs[0]).toMatchObject({x:9,y:11,unlessFlag:'boss:bronze'});
   expect(signs[1]).toMatchObject({x:56,y:11,afterFlag:'boss:bronze'});
+  expect(signs[2]).toMatchObject({x:128,y:11,afterFlag:'boss:bronze'});
   for(const sign of signs) for(const text of [sign.text,sign.textTg,sign.textEn]){
     if(typeof text!=='string'||!text)throw new Error('Missing Bronze Hall sign translation');
     expect(wrapText(text,170).length,text).toBeLessThanOrEqual(5);

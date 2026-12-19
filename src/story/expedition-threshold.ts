@@ -8,7 +8,7 @@ import { templeLampSolved } from './expedition-temple';
 import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { marketMeasureStage, SOGD_MARKET } from './expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
-import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady } from '../world/bronze-route';
+import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, RUIN_DROP_ROOM } from '../world/bronze-route';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -76,13 +76,20 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (ruinDropBuilt && room === RUIN_DROP_ROOM) return yardGoal(BRONZE_ROOM,
+    'Нижний проход закрыт. В Зал стража можно подняться по настилам к верхнему люку.',
+    'Роҳи поён баста аст. Ба Толори посбон аз тахтаҳо то даричаи боло баро.',
+    'The lower way is sealed. Climb the platforms to the upper opening to return to the Guardian’s hall.');
   if (bronzeBuilt && room === BRONZE_ROOM) {
-    if (bronzeAlreadyWon(f, s.bosses)) return yardGoal(CRYPT.room,
+    if (bronzeAlreadyWon(f, s.bosses)) return ruinDropBuilt ? yardGoal(RUIN_DROP_ROOM,
+      'Страж повержен. За ареной иди направо, к открытому спуску в Провал.',
+      'Посбон мағлуб шуд. Аз майдон гузашта, ба рост рав: роҳи фуромад ба Чуқурӣ боз аст.',
+      'The Guardian has fallen. Go right beyond the arena to the open descent into the Drop.') : yardGoal(CRYPT.room,
       'Страж повержен. К Склепу — через западную дверь. Спуск за ареной пока закрыт.',
       'Посбон мағлуб шуд. Аз дари ғарбӣ ба Оромгоҳ баргард. Роҳи поён ҳоло баста аст.',
       'The Guardian has fallen. The west door returns to the Crypt. The descent beyond the arena is still sealed.');
