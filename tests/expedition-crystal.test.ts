@@ -5,7 +5,7 @@ import { CRYSTAL_LAYOUT as C,crystalWalk } from '../src/world/expedition-crystal
 import { previewOpenings } from '../src/world/preview-passages';
 import { boundaries,CELL_H,CELL_W,ownsTile,parseRoom } from '../src/world/room';
 
-test('Crystal Passage has exactly one reciprocal ungated passage with a safe dry landing',()=>{
+test('Crystal Passage keeps the reciprocal ungated Cave Mouth passage and its safe dry landing',()=>{
   expect(caveMouth.x+caveMouth.w).toBe(crystalWalk.x);
   expect(caveMouth.y).toBe(crystalWalk.y);
   const [top,bottom,floor]=C.seam;
@@ -32,7 +32,8 @@ test('Crystal Passage has exactly one reciprocal ungated passage with a safe dry
   for(const b of boundaries(crystalWalk)) for(let k=0;k<b.length;k++){
     const x=b.x+(b.dy?k:0),y=b.y+(b.dx?k:0);
     const [left,right,bottomMouth]=C.shrineMouth;
-    const seam=x===0&&y>=top&&y<=bottom || y===bottomMouth&&x>=left&&x<=right;
+    const [mazeL,mazeR,mazeLip]=C.mazeMouth;
+    const seam=x===0&&y>=top&&y<=bottom || y===bottomMouth&&x>=left&&x<=right || y===mazeLip&&x>=mazeL&&x<=mazeR;
     expect(map.get(x,y),`closed boundary at ${x},${y}`).toBe(seam?T.EMPTY:T.SOLID);
   }
   for(const [l,t,r,b] of C.future)for(let x=l;x<=r;x++)for(let y=t;y<=b;y++)

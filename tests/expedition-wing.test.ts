@@ -61,7 +61,8 @@ test('Native Wing shrine and optional practice have dry support and no unfinishe
   for(const t of [hatchHint.text,hatchHint.textTg,hatchHint.textEn])expect(t).toContain('{down}');
   for(const b of boundaries(wingShrine))for(let k=0;k<b.length;k++){
     const x=b.x+(b.dy?k:0),y=b.y+(b.dx?k:0);
-    const open=y===0 && x>=W.mouth && x<W.mouth+4;
+    const [west,top,bottom]=W.mazeMouth;
+    const open=y===0 && x>=W.mouth && x<W.mouth+4 || x===west && y>=top && y<=bottom;
     expect(map.get(x,y),`Wing boundary ${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
 });

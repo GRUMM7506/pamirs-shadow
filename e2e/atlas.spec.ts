@@ -11,8 +11,8 @@ test('Atlas opens every region, filters the catalogue and returns to story mode'
   const button = page.locator('#atlas-picker');
   await button.click();
   await expect(page.locator('.atlas-room')).toHaveCount(292);
-  await expect(page.locator('.atlas-room[data-playable=true]')).toHaveCount(84);
-  await expect(page.locator('.atlas-room[data-playable=false]')).toHaveCount(208);
+  await expect(page.locator('.atlas-room[data-playable=true]')).toHaveCount(85);
+  await expect(page.locator('.atlas-room[data-playable=false]')).toHaveCount(207);
   await expect(page.locator('dialog h3')).toHaveCount(10);
   await page.getByRole('searchbox').fill('rim_neon_road');
   await expect(page.locator('.atlas-room')).toHaveCount(1);

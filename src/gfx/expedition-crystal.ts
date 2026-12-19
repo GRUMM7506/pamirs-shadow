@@ -111,6 +111,14 @@ export function crystalGalleryArchitecture(room:RoomDef) {
     strata(c,7.3*t,22.3*t,29.4*t,43*t,3);
     for(const x of [10.8,18.2])column(c,x*t,26.2*t,43*t);
     sockets(c,room,11,17,[28,31,34,37,40]);
+    if (room.rows[50]?.[13] === '.') {
+      // New lower collar at the foot of the west bank, anchored to its
+      // actual side rock. The weak rose colour is repeated in the Fork.
+      strata(c, 9.3*t, 20.5*t, 40.4*t, 50*t, 13);
+      for (const x of [12.35,17.65]) column(c, x*t, 42.3*t, 50.1*t);
+      sockets(c, room,13,17,[43,46,49]);
+    }
+
 
     strata(c,30.25*t,44.1*t,9.1*t,28*t,4);
     for(const x of [33.9,43.13])column(c,x*t,12.15*t,28*t);

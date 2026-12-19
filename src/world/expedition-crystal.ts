@@ -6,6 +6,9 @@ export const CRYSTAL_LAYOUT={
   start:[6,27],
   west:[11,17],
   westTreads:[28,31,34,37,40],
+  mazeMouth:[13,16,50],
+  westBaffle:[15,40,15,42],
+  mazeTreads:[[16,17,43],[13,17,46],[13,17,49]],
   stair:[34,42],
   stairTreads:[25,22,19,16,13],
   span:[58,99,12],
@@ -23,7 +26,7 @@ export const CRYSTAL_LAYOUT={
   crystals:[[24,27],[69,11],[135,42]],
   cbugs:[[14,42],[142,61]],
   bat:[127,45],
-  future:[[13,50,16,50],[149,23,149,27],[0,40,0,44],[43,0,46,0]],
+  future:[[149,23,149,27],[0,40,0,44],[43,0,46,0]],
 } as const;
 
 const c=CRYSTAL_LAYOUT;
@@ -32,7 +35,9 @@ export const crystalWalk=build('k_crystal','Кристальный ход',-15,1
   sealBoundaries:true,piers:[],
   blocks:[
     [0,28,10,42],[18,28,26,42],[27,28,42,33],
-    [1,43,28,49],
+    [1,43,10,49],[11,43,15,43],[11,44,12,49],[18,43,28,49],
+    // Leave the two-tile hatch lane clear of the old left-side beetle patrol.
+    [...c.westBaffle],
     [33,1,42,9],[43,13,57,16],[58,12,99,16],[...c.westAbutment],[100,1,118,7],
     [90,28,102,32],[103,28,124,32],[144,28,148,35],
     [121,43,128,43],
@@ -40,13 +45,15 @@ export const crystalWalk=build('k_crystal','Кристальный ход',-15,1
     [c.trenchReturn[0],c.trenchReturn[2],c.trenchReturn[1],62],[121,62,132,66],[137,62,148,66],
   ],
   steps:[
+    ...c.mazeTreads.map(([l,r,f]):[number,number,number]=>[l,r,f]),
     ...c.westTreads.map((y):[number,number,number]=>[...c.west,y]),
     ...c.stairTreads.map((y):[number,number,number]=>[...c.stair,y]),
     ...c.eastTreads.map((y):[number,number,number]=>[...c.east,y]),
     ...c.shrineTreads.map((f):[number,number,number]=>[c.shrineMouth[0],c.shrineMouth[1],f]),
     ...c.trench.map(([l,r,y]):[number,number,number]=>[l,r,y]),
   ],
-  openings:[[0,c.seam[0],0,c.seam[1]],[c.shrineMouth[0],c.shrineMouth[2],c.shrineMouth[1],c.shrineMouth[2]]],
+  openings:[[0,c.seam[0],0,c.seam[1]],[c.shrineMouth[0],c.shrineMouth[2],c.shrineMouth[1],c.shrineMouth[2]],
+    [c.mazeMouth[0],c.mazeMouth[2],c.mazeMouth[1],c.mazeMouth[2]]],
 },[
   {type:'start',x:c.start[0],y:c.start[1]},
   {type:'gate',x:c.shrineMouth[0],y:66,w:4,h:1,flag:SOGD_PUBLIC,style:'shutter'},
@@ -78,9 +85,9 @@ export const crystalWalk=build('k_crystal','Кристальный ход',-15,1
     textTg:'То эълони номҳо даричаи сӯи болҳо баста аст.',
     textEn:'The hatch to the wings stays shut until the names are read.'},
   {type:'sign',x:13,y:30,wall:true,
-    text:'Старый забой. Под досками шуршат жуки.',
-    textTg:'Конкории кӯҳна. Зери тахтаҳо гамбускҳо садо мекунанд.',
-    textEn:'An old working. Beetles rustle below the boards.'},
+    text:'К Развилке — расщелина справа от каменного ребра. Слева шуршит жук.',
+    textTg:'Ба Дуроҳа аз шикофи рости санг фуро. Аз чап гамбуск садо мекунад.',
+    textEn:'For the Fork drop to the right of the rock rib. A beetle rustles on the left.'},
 ],{
   zone:'caves',indoor:true,dark:.52,sceneryDensity:.019,platformRating:7,
   note:'Два берега соединяет верхний каменный мост; пустота под ним настоящая. Кристаллы восстанавливают свет, в боковых забоях живут жуки и мышь.',

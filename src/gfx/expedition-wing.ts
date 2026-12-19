@@ -106,6 +106,14 @@ export function wingSanctuaryArchitecture(room:RoomDef) {
   return(c:C):void=>{
     const t=TILE,floor=11*t,altar=9*t,low=29*t;
     backing(c,2.2*t,10.85*t,3.4*t,floor);
+    if (room.rows[6]?.[0] === '.') {
+      for (const y of [5.95,10.85]) {
+        dot(c,metal,0,y*t,1.4*t,2);
+        dot(c,edge,t/3,y*t,6,1);
+      }
+      pier(c,1.4*t,5.45*t,floor);
+    }
+
     // Actual closed roof throat. Its grate and aperture are gameplay, not paint.
     for(const x of [11.75,18.2])pier(c,x*t,1.15*t,floor);
     sockets(c,room,12,17,[2,5,8]);
