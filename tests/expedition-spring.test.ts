@@ -58,6 +58,9 @@ test('Chashma retains original gift keys, restores an interrupted song and goes 
   const s = newSave();
   const play = { save:s, def:spring, game:{settings:{lang:'tg'}} } as unknown as Play;
   expect(expeditionConversation(s,'chashma','en','v_pass')).toBeNull();
+  s.flags.v_upper_lantern = 1;
+  expect(expeditionConversation(s,'chashma','en','v_spring')?.lines.at(-1)?.[1]).toContain('grille at the Pass is open');
+  delete s.flags.v_upper_lantern;
   const first = pickTalk(play,'chashma');
   expect(first).toMatchObject({key:'talk:c1',gift:{light:true}});
   expect(first.lines[0]?.[1]).toContain('Чароғ');

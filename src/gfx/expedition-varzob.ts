@@ -251,6 +251,55 @@ export function varzobStreet(room: RoomDef) {
         box(px, py, 5 * T, 2, '#201e27');
         break;
       }
+      case 'v_upper_beacon': {
+        const floor = 28*T, bx=67*T+8;
+        // A slit in the windbreak frames the real lantern. Bolts and
+        // copper conduits visibly run into the stone terrace, not the sky.
+        for (const side of [-1,1]) {
+          const px=bx+side*36;
+          for (let yy=0;yy<73;yy++) {
+            const dx=Math.floor((yy*19%9)/3);
+            box(px-5+dx,floor-73+yy,13-dx,1, yy%9?'#44424a':'#5e5354');
+            if (yy%14<3) box(px-7,floor-73+yy,17,1,'#51494e');
+          }
+          box(px-7,floor-13,17,4,'#6f5f58');
+          box(px-4,floor-12,3,2,'#ac8966');
+          for (let j=0;j<26;j++) {
+            const x=px-j*side, y=floor-64-Math.floor(j*.28);
+            box(x,y,1,5,'#746154');
+            box(x,y,1,1,'#a38263');
+          }
+        }
+        box(bx-13,floor-74,26,4,'#665957');
+        box(bx-10,floor-74,20,1,'#967959');
+        // Railing consists of segmented posts seated in the ledge. The
+        // space in front of the controls stays visually open.
+        for (const [lo,hi] of [[60,63],[71,77]]) {
+          for (let i=lo;i<=hi;i+=3) {
+            box(i*T-1,floor-21,3,22,'#544e51');
+            box(i*T,floor-21,1,20,'#82736e');
+          }
+          box(lo*T-2,floor-20,(hi-lo)*T+5,3,'#736359');
+          box(lo*T-1,floor-20,(hi-lo)*T+2,1,'#a18a76');
+        }
+        // The two small approach landings are held by tensioning eyes
+        // on the stone step. No visual stairs imply a third route.
+        for (const [tx,ty,dir,n] of [[46,34,1,29],[53,31,1,31],[79,25,-1,28]]) {
+          for (let j=0;j<n;j++) {
+            const x = tx*T + j*dir, y=ty*T+4+Math.floor(j*.33);
+            box(x,y,2,3,'#494651');
+            if (j%4) box(x,y,2,1,'#7f7167');
+          }
+        }
+        const cx = 73*T, cy = 21*T;
+        box(cx,cy,5*T,2*T,'#28262d');
+        for (let r=0;r<4;r++) for (let c=0;c<7;c++) {
+          const x=cx+11*c+r%2, y=cy+8*r+1+(r*c%3);
+          box(x,y,9,5,(r+c)%4?'#332e37':'#453a40');
+          box(x+1,y,6,1,'#4a4144');
+        }
+        break;
+      }
       case 'v_upper_channel': {
         // Fixed guides are set into the wet faces the Courier can grab.
         // Brass at the reachable ends reads differently from natural rims.

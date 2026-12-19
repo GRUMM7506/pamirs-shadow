@@ -217,7 +217,7 @@ test('Верхний сток: тайник вне тропы, сухой вых
   expect(await j.continueSlot()).toMatchObject({ room: camp, coins: 84, collected: expect.arrayContaining([pouch]) });
 });
 
-test('Верхний сток: кристалл даёт свет, но не зажигает фонарь и не открывает будущие швы', async ({ page }) => {
+test('Верхний сток: кристалл даёт свет, но не зажигает фонарь и не открывает Мельницу', async ({ page }) => {
   const j = await channelJourney(page, ['dash', 'pogo', 'wall', 'double'], true);
   await j.stand(channel, 46.9, 12, 5, 0);
   await j.keys([right, 'KeyX'], 4, 12);
@@ -226,7 +226,7 @@ test('Верхний сток: кристалл даёт свет, но не з�
   expect(crystal.light).toBeGreaterThan(1);
   expect((await j.read()).flags.v_upper_lantern).toBeFalsy();
 
-  // Even a transported future save cannot cross absent Mill or Beacon rooms.
+  // Even a transported future save cannot cross the absent Mill.
   await j.stand(channel, 4.5, 12);
   const west = await j.through(left, 'v_mill_sluice');
   expect(west).toMatchObject({ room: channel, hp: 5, y: 12, flags: { mill_return: 1 } });
@@ -235,13 +235,11 @@ test('Верхний сток: кристалл даёт свет, но не з�
 
   await j.stand(channel, 86.5, 28);
   const east = await j.through(right, 'v_upper_beacon');
-  expect(east).toMatchObject({ room: channel, hp: 5, y: 28 });
-  expect(east.x).toBeGreaterThan(88);
+  expect(east).toMatchObject({ room: 'v_upper_beacon', hp: 5, y: 45 });
   expect(east.flags.v_upper_lantern).toBeFalsy();
-  expect((await j.preview()).neighbor).toBeUndefined();
 });
 
-test('Верхний сток: путь к закрытой линзе и выход со смотровой площадки', async ({ page }, info) => {
+test('Верхний сток: путь к открытому краю линзы и выход со смотровой площадки', async ({ page }, info) => {
   const j = await channelJourney(page);
   await j.stand(spring, 45.3, 4);
   await j.keys(['Space'], 35, 12);
@@ -280,7 +278,9 @@ test('Верхний сток: путь к закрытой линзе и вых
     }
   }
   expect(terrace, JSON.stringify(terrace)).toMatchObject({ room: channel, y: 28, hp: 5, grounded: true });
-  expect((await j.preview()).neighbor).toBeUndefined();
+  const preview = await j.preview();
+  expect(preview.neighbor).toBe('v_upper_beacon');
+  expect(preview.visited).not.toContain('v_upper_beacon');
   await j.picture(info, 'channel-east-landing');
   await kick(84.6, left, right, 22);
   await hoist(85.4, 19);

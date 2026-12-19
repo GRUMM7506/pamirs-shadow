@@ -2,6 +2,7 @@ import type { SaveData } from '../game/save';
 import { nasibaCall } from './varzob';
 import { lineFour } from './line-four';
 import { rafikRoom, type Talk } from '../game/lore';
+import { UPPER_BEACON } from '../world/varzob-cliff';
 
 type Row = [who: string, ru: string, tg: string, en: string];
 export type ExpeditionConversation = { lines: Talk; key: string | null };
@@ -16,9 +17,14 @@ const blocks: Record<string, Row[]> = {
     ['chashma', 'Я Чашма. Я отсюда теку, но никуда не ухожу. Дай чароғ: я согрею его. Руки можешь согреть сам, в чаше.',
       'Ман Чашмаам. Аз ин ҷо ҷорӣ мешавам, вале намеравам. Чароғро деҳ, гарм кунам. Дастҳоятро худат дар ҳавз гарм кун.',
       'I’m Chashma. I flow from here, but I never leave. Let me warm up the lamp. You can warm your own hands in the pool.'],
-    ['chashma', 'По скобам поднимешься к верхнему стоку. Дальше, у самой линзы, проход закрыт. К озеру пока ведёт прежняя дорога у реки.',
-      'Бо чангакҳо ба новаи боло баро. Назди линза роҳ баста аст. Ба кӯл ҳоло аз роҳи кӯҳнаи назди дарё рав.',
-      'Those brackets lead up to the upper channel. The way is closed farther on, by the lens. For now the old river road leads to the lake.'],
+    ['chashma', 'По скобам поднимешься к верхнему стоку, оттуда к линзе. Зажги фонарь, и на Перевале откроется короткая дорога к озеру.',
+      'Бо чангакҳо ба новаи боло баро, аз он ҷо назди линза. Чароғро фурӯзон кун, то роҳи кӯтоҳи Ағба ба кӯл боз шавад.',
+      'Those brackets lead up to the upper channel, then to the lens. Light the beacon and the shortcut from the Pass to the lake will open.'],
+  ],
+  springLit: [
+    ['chashma', 'Я видела ответный огонь. На Перевале решётка уже открыта: к озеру теперь налево.',
+      'Чароғи ҷавобро дидам. Панҷараи Ағба боз аст: ба кӯл акнун ба чап рав.',
+      'I saw the answering light. The grille at the Pass is open: take the left path to the lake.'],
   ],
   springSong: [
     ['hero', 'Кто ещё ставил чароғ на этот камень?',
@@ -380,7 +386,11 @@ function lines(key: string, lang: string): Talk {
 /** Pure selection: reading a marker must never consume a conversation or reward. */
 export function expeditionConversation(s: SaveData, id: string, lang = 'ru', room?: string): ExpeditionConversation | null {
   if (id === 'chashma' && room === 'v_spring') {
-    if (!s.flags['talk:c1']) return { lines: lines('springWelcome', lang), key: 'talk:c1' };
+    if (!s.flags['talk:c1']) {
+      const welcome = lines('springWelcome', lang);
+      if (s.flags[UPPER_BEACON]) welcome.splice(-1, 1, ...lines('springLit', lang));
+      return { lines: welcome, key: 'talk:c1' };
+    }
     // Old progress may have opened c2 without finishing the song dialogue.
     if (!s.flags['talk:c2'] || !s.flags['song:water']) return { lines: lines('springSong', lang), key: 'talk:c2' };
     return { lines: lines('springQuiet', lang), key: null };

@@ -15,7 +15,7 @@ export const channel: RoomDef[] = [
       [85,88,22], [83,86,19], [83,85,16], [83,87,13],
     ],
     pockets: [[14,5,19,6]],
-    openings: [[72,33,77,33]],
+    openings: [[72,33,77,33], [89,23,89,27]],
   }, [
     { type: 'sign', x: 75, y: 29,
       text: 'Вниз сквозь доски — к Чашме. Вверх: от левой стены к правому настилу.',
@@ -38,10 +38,10 @@ export const channel: RoomDef[] = [
       text: 'Водосброс старой мельницы замурован. До сигнальной площадки иди обратно вправо.',
       textTg: 'Маҷрои осиёби кӯҳна маҳкам аст. Ба майдончаи ишора ба рост баргард.',
       textEn: 'The old mill spillway is sealed. Head back right for the signal terrace.' },
-    { type: 'sign', x: 86, y: 27,
-      text: 'За стеной линза. Пока проход закрыт. Назад — по скобам над стеной.',
-      textTg: 'Линза паси девор аст. Роҳ ҳоло баста аст. Аз болои девор бо чангакҳо баргард.',
-      textEn: 'The lens is beyond this wall. The passage is closed. Climb back over the wall.' },
+    { type: 'sign', x: 86, y: 27, dir: 'right',
+      text: 'К верхнему фонарю — в проём справа.',
+      textTg: 'Ба чароғи боло аз даҳонаи рост рав.',
+      textEn: 'The upper beacon is through the opening on the right.' },
     ...cache('v_upper_channel:seal_tools',14,6,6,24),
   ], {
     zone: 'varzob', sceneryDensity: 0, platformRating: 6,

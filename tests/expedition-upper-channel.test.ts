@@ -7,7 +7,7 @@ import { validateWorld } from '../src/world/validator';
 
 const def = EXPEDITION.find(r => r.id === 'v_upper_channel')!;
 
-test('the dry Channel preserves the return boards, original crystal and physical future closures', () => {
+test('the dry Channel preserves return boards, original crystal, sealed Mill, and the Beacon approach', () => {
   expect([def.x,def.y,def.footprint]).toEqual([1,-12,['111','001']]);
   const { map, ents } = parseRoom(def);
   expect(def.rows[33]).toBe('#'.repeat(72)+'.'.repeat(6)+'#'.repeat(12));
@@ -15,7 +15,8 @@ test('the dry Channel preserves the return boards, original crystal and physical
     expect(map.get(x,30)).toBe(T.ONEWAY);
     expect([map.get(x,31),map.get(x,32),map.get(x,33)]).toEqual([T.EMPTY,T.EMPTY,T.EMPTY]);
   }
-  expect(def.rows.every(row => row[0] === '#' && row[89] === '#')).toBe(true);
+  expect(def.rows.every(row => row[0] === '#')).toBe(true);
+  expect(def.rows.flatMap((row,y) => row[89]=== '.' ? [y] : [])).toEqual([23,24,25,26,27]);
   expect(def.rows.some(row => row.includes('~') || row.includes('w'))).toBe(false);
   expect(ents.some(e => ['gate','lamp','lever','current','spring','save','shrine'].includes(e.type))).toBe(false);
   expect(ents.filter(e => e.type === 'crystal')).toEqual([{type:'crystal',x:48,y:11}]);
@@ -30,6 +31,7 @@ test('the dry Channel preserves the return boards, original crystal and physical
 test('existing dash and wall jumps turn both dry shaft landings into real reachable destinations', () => {
   const fixture = structuredClone(def);
   fixture.rows[33] = '#'.repeat(90);
+  for (let y=23; y<=27; y++) fixture.rows[y] = fixture.rows[y]!.slice(0,89)+'#';
   fixture.ents!.push(
     {type:'start',x:75,y:29},
     {type:'shrine',x:76,y:29,ability:'dash'},

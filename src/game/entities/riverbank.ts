@@ -2,6 +2,7 @@ import { drawStoryProp } from '../../gfx/story-props';
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
+import { expedition } from '../../world/expedition-mode';
 import { CLIFF as C, UPPER_BEACON as BEACON } from '../../world/varzob-cliff';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
@@ -42,7 +43,31 @@ export class RiverBrake extends Entity {
   }
 }
 
+const expeditionBeaconText = {
+  ru: {
+    action: 'Зажечь фонарь', done: 'Ответный огонь. Решётка слева на Перевале открыта.',
+    repeat: 'К Берегу через Канал, Ключ и левую решётку Перевала.',
+    need: 'Нужен дар стены. Знак скоб в Расщелине за Мостом Дева.', lit: 'Фонарь горит',
+  },
+  tg: {
+    action: 'Чароғро фурӯзон кун', done: 'Аз он сӯ чароғ ҷавоб дод. Панҷараи чапи Ағба боз шуд.',
+    repeat: 'Ба Соҳил аз Нова, Чашма ва панҷараи чапи Ағба рав.',
+    need: 'Дари девор лозим аст. Нишони чангакҳо дар Шикоф, пас аз Пули Дев.', lit: 'Чароғ фурӯзон аст',
+  },
+  en: {
+    action: 'Light the beacon', done: 'A light answers. The left grille at the Pass is open.',
+    repeat: 'For Shore, go back through the Channel and Spring to the left grille at the Pass.',
+    need: 'You need the wall gift. The bronze mark is in the Fissure beyond Dev’s Bridge.', lit: 'Beacon lit',
+  },
+} as const;
+
 export class RiverSignal extends Entity {
+  private reply = 0;
+
+  private beaconText(p: Play) {
+    return expedition && p.def?.id === 'v_upper_beacon'
+      ? expeditionBeaconText[p.game?.settings.lang ?? 'ru'] : null;
+  }
   constructor(tx: number, ty: number, readonly part: 'gauge' | 'beacon', readonly manual = false) {
     super();
     this.x = tx * TILE;
@@ -54,6 +79,7 @@ export class RiverSignal extends Entity {
   }
 
   override update(p: Play): void {
+    if (this.reply > 0) this.reply--;
     if (p.modal || !this.near(p)) return;
     const f = p.save.flags;
     if (this.part === 'gauge') {
@@ -75,14 +101,16 @@ export class RiverSignal extends Entity {
     }
     if (!p.input.pressed('up')) return;
     p.input.consume();
+    const copy = this.beaconText(p);
     if (!p.has('wall')) {
-      p.toastMsg('Сюда ведут цепкие руки. Святилище за мостом.', '#e3d0a6');
+      p.toastMsg(copy?.need ?? 'Сюда ведут цепкие руки. Святилище за мостом.', '#e3d0a6');
       return;
     }
     if (!f[BEACON]) {
-      set(p, BEACON, 'На той стороне машут: огонь заметили. Рыбак может идти к тем, кто его давно ждёт. Спуск открыт.');
+      set(p, BEACON, copy?.done ?? 'На той стороне машут: огонь заметили. Рыбак может идти к тем, кто его давно ждёт. Спуск открыт.');
+      if (copy) this.reply = 142;
     } else {
-      p.toastMsg('Фонарь горит. Теперь дорога к озеру видна с обоих берегов.', '#e3d0a6');
+      p.toastMsg(copy?.repeat ?? 'Фонарь горит. Теперь дорога к озеру видна с обоих берегов.', '#e3d0a6');
     }
   }
 
@@ -98,7 +126,28 @@ export class RiverSignal extends Entity {
     } else {
       drawStoryProp(ctx, 'mountainBeacon', x + 8, y + 16, +!!f[BEACON]);
     }
-    if (this.near(p) && this.part === 'beacon') prompt(p, x + 8, y - 54, 'Зажечь верхний фонарь');
+    if (this.part !== 'beacon') return;
+    const copy = this.beaconText(p);
+    if (this.near(p)) {
+      if (copy && f[BEACON]) drawText(ctx, copy.lit, x + 8, y - 54, { align: 'center', color: '#f1ce95' });
+      else prompt(p, x + 8, y - 54, copy?.action ?? 'Зажечь верхний фонарь');
+    }
+    // The distant answer is part of the scene, not another interactable.
+    // It only plays on the first accepted press and never sets a save flag.
+    const t = 142 - this.reply;
+    if (copy && this.reply > 0 && (t >= 29 && t <= 53 || t >= 67 && t <= 91)) {
+      ctx.save();
+      // The western sky is clear; the eastern rock conceals the
+      // maintenance niche and must never be lit by this reply.
+      const cx = x - 101, cy = y - 94;
+      ctx.globalAlpha = .25;
+      ctx.fillStyle = '#e6ad73';
+      ctx.fillRect(cx - 3, cy - 3, 7, 7);
+      ctx.globalAlpha = .9;
+      ctx.fillStyle = '#ffe0a5';
+      ctx.fillRect(cx - 1, cy - 1, 3, 3);
+      ctx.restore();
+    }
   }
 
   override lights(p: Play): void {

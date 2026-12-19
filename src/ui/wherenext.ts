@@ -75,6 +75,10 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Дар тарафи рост, назди Чашмаи гарм, дам гир ва бо Чашма суҳбат кун.',
         'Head right to the Hot Spring to rest and speak with Chashma.') };
     if (!atlas && currentRoom === 'v_spring') {
+      if (s.flags[UPPER_BEACON]) return { zone: 'varzob', room: 'v_pass',
+        text: local('Фонарь горит. Иди влево на Перевал, затем через левую решётку к Берегу.',
+          'Чароғ фурӯзон аст. Ба чап ба Ағба рав, сипас аз панҷараи чап ба Соҳил.',
+          'The beacon is lit. Go left to the Pass, then through its left grille to Shore.') };
       return !s.flags['song:water']
         ? { zone: 'varzob', room: 'v_spring', text: local('Чашма ждёт на сухом берегу перед тёплой водой.',
           'Чашма дар соҳили хушк, пеш аз оби гарм, мунтазир аст.',
@@ -88,12 +92,24 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
               'Дар Новаи боло аз рафи сангин ба тахтаҳо ҷаҳ, сипас ба даҳона.',
               'At the upper channel, jump from the stone ledge onto the boards, then up again through the hatch.') };
     }
-    if (!atlas && currentRoom === 'v_upper_channel') return {
-      zone: 'varzob', room: 'v_spring',
-      text: local('Сток открыт, проход к линзе пока закрыт. К Чашме — вниз через доски у скоб.',
-        'Нова боз аст, роҳи линза ҳоло баста. Ба Чашма аз тахтаҳои назди чангакҳо фуро.',
-        'The channel is open, but the lens passage is closed. Drop through the boards by the brackets for Chashma.'),
-    };
+    if (!atlas && currentRoom === 'v_upper_channel') return s.flags[UPPER_BEACON]
+      ? { zone: 'varzob', room: 'v_spring',
+        text: local('К Чашме — вниз сквозь доски у скоб. На Перевале открыта левая решётка.',
+          'Ба Чашма аз тахтаҳои назди чангакҳо фуро. Панҷараи чапи Ағба боз аст.',
+          'Drop through the boards by the brackets to Chashma. The Pass’s left grille is open.') }
+      : { zone: 'varzob', room: 'v_upper_beacon',
+        text: local('Два отскока от стен ведут к правому выходу и верхнему фонарю.',
+          'Ду ҷаҳиш аз деворҳо ба баромади рост ва чароғи боло мебаранд.',
+          'Two wall kicks lead to the right exit and the upper beacon.') };
+    if (!atlas && currentRoom === 'v_upper_beacon') return s.flags[UPPER_BEACON]
+      ? { zone: 'varzob', room: 'v_upper_channel',
+        text: local('Решётка на Перевале открыта. Вернись через левый выход в Канал.',
+          'Панҷараи Ағба боз аст. Аз баромади чап ба Нова баргард.',
+          'The Pass grille is open. Take the left exit back to the Channel.') }
+      : { zone: 'varzob', room: 'v_upper_beacon',
+        text: local('Поднимись к линзе. Действие: «Зажечь фонарь».',
+          'Ба назди линза баро. Амал: «Чароғро фурӯзон кун».',
+          'Climb to the lens and choose “Light the beacon.”') };
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom) : null;
     if (lake) return lake;
     const main = cityRoute(s);
