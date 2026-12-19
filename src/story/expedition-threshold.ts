@@ -6,6 +6,7 @@ import { local } from './lost-address';
 import { courtLetterResolved } from './expedition-court';
 import { templeLampSolved } from './expedition-temple';
 import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
+import { marketMeasureStage, SOGD_MARKET } from './expedition-market';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -73,12 +74,35 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (marketBuilt && room === SOGD_MARKET) {
+    const stage = marketMeasureStage(s);
+    if (stage === 'offer' || stage === 'return') return yardGoal(SOGD_MARKET,
+      'Заррина ждёт у весов в крытом ряду. С ней можно поговорить у прилавка.',
+      'Заррина назди тарозу дар растаи пӯшида интизор аст. Назди пештахта бо ӯ суҳбат кун.',
+      'Zarrina is at the scales in the covered row. Speak to her at the stall.');
+    if (stage === 'no-light') return yardGoal(shrineBuilt ? 'r_shrine' : 'r_court',
+      'Заррина даст эталон, когда будет свет чароға. Во Двор можно подняться и сейчас.',
+      'Заррина баъди гирифтани нури чароғ меъёрро медиҳад. Ба Ҳавлӣ ҳоло ҳам баромадан мумкин.',
+      'Zarrina can lend the standard after you find Light. You can climb back to the Court now.');
+    if (f[SOGD_SHUTTERS]) return yardGoal(SOGD_DAYLIGHT,
+      'В Шахту дневного окна — через западный выход. Во Двор ведёт верхний люк.',
+      'Ба Чоҳи рӯшноӣ аз баромади ғарбӣ рав. Даричаи боло ба Ҳавлӣ мебарад.',
+      'The west exit leads to the Daylight Shaft. The upper hatch returns to the Court.');
+    return yardGoal('r_court',
+      'Дневные ставни закрыты, но верхний люк во Двор открыт. Эталон не нужен для возврата.',
+      'Даричаҳои рӯшноӣ бастаанд, аммо роҳ аз даричаи боло ба Ҳавлӣ боз аст.',
+      'The daylight shutters are closed, but the upper hatch to the Court is open.');
+  }
   if (daylightBuilt && room === SOGD_DAYLIGHT) {
+    if (marketBuilt && f[SOGD_SHUTTERS]) return yardGoal(SOGD_MARKET,
+      'После открытия ставней иди направо на Согдийский рынок. Галерея по-прежнему наверху.',
+      'Пас аз кушодани даричаҳо ба бозори Суғд ба рост рав. Роҳи Равоқ ҳамоно дар боло аст.',
+      'With the shutters open, go right to the Sogdian Market. The Gallery is still above.');
     if (!f[SOGD_RAIL]) return yardGoal(SOGD_RAIL,
       'Ставням нужен луч медной жилки. Противовес без него не отпустить.',
       'Барои даричаҳо нури рахи мис лозим аст. Бе нур вазна поён намефарояд.',

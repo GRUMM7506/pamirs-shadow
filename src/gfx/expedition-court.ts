@@ -130,6 +130,13 @@ export function courtArchitecture(room:RoomDef) {
       box(leftRail+2,v+17,14,3,'#634633');
       box(rightRail-4,v+16,15,3,'#634633');
     }
+    const marketHatch=COURT.marketMouth*t;
+    for(const [x,edge] of [[marketHatch+1,-1],[marketHatch+4*t-4,1]] as const){
+      for(const y of [58,61,64]){
+        box(x+edge*3,y*t+1,7,5,'#6d5240');
+        box(x,y*t+2,3,4,'#ba8a61');
+      }
+    }
     const mail=COURT.letter[0]*t+7,f=59*t;
     box(mail-25,f-47,52,45,'#4c3427');
     box(mail-20,f-47,42,39,'#745138');

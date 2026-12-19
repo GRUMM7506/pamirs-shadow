@@ -3,6 +3,7 @@ import { THRESHOLD } from './panjakent-threshold';
 
 export const COURT = {
   lowerMouth:73,
+  marketMouth:43,
   hallFloor:28,
   letter:[71,58],
   cache:'secret:r_court:6,13',
@@ -15,7 +16,7 @@ export const COURT = {
 
 export const court = build('r_court','Двор',-24,-1,['110','011','010','011'], {
   sealBoundaries:true,
-  piers:[[31,61,58],[62,78,59],[79,88,62]],
+  piers:[[31,42,58],[47,61,58],[62,78,59],[79,88,62]],
   blocks:[
     [1,11,40,16],[49,11,58,16],
     [30,28,40,32],[50,28,88,32],
@@ -25,9 +26,10 @@ export const court = build('r_court','Двор',-24,-1,['110','011','010','011']
     [69,78,20],[70,79,23],[72,80,26],
     [41,49,11],[41,47,13],[41,47,16],[41,47,19],[41,47,22],[41,47,25],[41,49,28],
     ...COURT.lowerTreads.map(([l,r,y]):[number,number,number]=>[l,r,y]),
+    [43,46,58],[43,46,61],[43,46,64],
   ],
   pockets:[[82,60,85,61]],
-  openings:[[89,23,89,27],[COURT.lowerMouth,17,COURT.lowerMouth+3,17],[0,6,0,10]],
+  openings:[[89,23,89,27],[COURT.lowerMouth,17,COURT.lowerMouth+3,17],[0,6,0,10],[COURT.marketMouth,67,COURT.marketMouth+3,67]],
 }, [
   {type:'start',x:86,y:27},
   {type:'gate',x:COURT.lowerMouth,y:18,w:4,h:1,flag:THRESHOLD.witnessed,style:'shutter'},
@@ -44,6 +46,10 @@ export const court = build('r_court','Двор',-24,-1,['110','011','010','011']
     textTg:'Маъбади оташ аз чап аст. Ба толор аз тахтаҳои назди сутунҳои кабуд фуро.',
     textEn:'The Fire Temple is to the left. Drop through the boards by the blue posts to return to the Hall.' },
   {type:'enemy',kind:'spitter',x:54,y:27,patrol:2},
+  {type:'sign',x:40,y:57,wall:true,
+    text:'Рынок под почтовым двором: спустись с коротких досок справа.',
+    textTg:'Бозор зери ҳавлии номаҳо аст: аз тахтаҳои кӯтоҳи рост фуро.',
+    textEn:'The Market is beneath the mail court. Drop through the short boards to the right.' },
   {type:'qitem',x:COURT.letter[0],y:COURT.letter[1],id:'let_bolo'},
   {type:'sign',x:66,y:58,wall:true,
     text:'Здесь оставляли письма тем, кто поднимался в горы. К залу — вверх по деревянной лестнице.',

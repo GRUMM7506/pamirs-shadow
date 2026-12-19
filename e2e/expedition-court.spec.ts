@@ -409,7 +409,7 @@ test('Двор: письмо Зухры берётся внизу и сохра�
   expect(await letters(page)).toEqual([]);
 });
 
-test('Двор: жилая галерея ведёт к Храму; нижний ход Рынка ещё запечатан',async({page},info)=>{
+test('Двор: верхняя галерея ведёт к Храму, нижний люк к Рынку открыт',async({page},info)=>{
   const j=await courtJourney(page,[...kit,'light'],'l_cave',win,['nahang']);
   await enterCourt(j);
   // This independent geometry test isolates the gallery shaft after the main
@@ -435,7 +435,7 @@ test('Двор: жилая галерея ведёт к Храму; нижний
       ...Array.from({length:6},(_,i)=>p.map.get(42+i,p.map.h-1)),
     ];
   });
-  expect(boundary).toEqual([...Array(5).fill(0),...Array(6).fill(1)]);
+  expect(boundary).toEqual([...Array(5).fill(0),1,0,0,0,0,1]);
   expect((await j.read()).visited).toContain('r_temple');
   expect((await j.read()).visited).not.toContain('r_market');
 });

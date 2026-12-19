@@ -613,7 +613,10 @@ export function validateWorld(
         if (e.part === 'bank') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q.route, need: ['flag:' + Q.bridge, 'flag:' + Q.reeds] });
       }
       if (e.type === 'marketMeasure') {
-        if (e.part === 'zarrina') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.quest });
+        if (e.part === 'zarrina') keyItems.push({
+          room: ri, x: e.x, y: e.y, key: 'flag:' + M.quest,
+          ...(r.def.id === 'r_market' && r.def.footprint?.length === 3 ? { need: 'ab:light' } : {}),
+        });
         if (e.part === 'left' || e.part === 'right') {
           keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M[e.part], need: 'flag:' + M.quest });
           keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.verified, need: 'flag:' + M.pin });

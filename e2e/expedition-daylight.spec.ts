@@ -302,7 +302,7 @@ async function sealedSide(j:Journey,room:string,dir:typeof left|typeof right,y:n
   expect((await j.preview()).neighbor).toBeUndefined();
 }
 
-test('Шахта дневного окна: действие у колеса отпускает противовес и сохраняет свет, не открывая будущие двери',async({page},info)=>{
+test('Шахта дневного окна: действие у колеса открывает западные ворота Рынка, но не Мастерскую',async({page},info)=>{
   const j=await dayJourney(page,kit,rail,{...win,...templeLit,...solvedRail,[marketQuest]:1},['nahang']);
   await lowerRail(j);
   await enterDay(j,info);
@@ -311,7 +311,7 @@ test('Шахта дневного окна: действие у колеса о�
   await j.walk(4.6,.31);
   await sealedSide(j,'r_measure_workshop',left,11,1.3125);
   await lowerDay(j);
-  await sealedSide(j,'r_market',right,45,58.6875);
+  await sealedSide(j,'r_market',right,45,57.6875);
   await j.walk(controlX,.24);
   expect(await weight(page)).toMatchObject({x:controlX,t:0,solved:false});
   // Standing beside the mechanism does not operate it through ambient light.
@@ -340,7 +340,10 @@ test('Шахта дневного окна: действие у колеса о�
   expect(await weight(page)).toMatchObject({t:0,solved:true});
   expect((await raw(page)).flags[shutters]).toBe(1);
   expect(await j.read()).toMatchObject({coins:41,collected:[],hp:5,deaths:0});
-  await sealedSide(j,'r_market',right,45,58.6875);
+  const market=await j.through(right,'r_market',135);
+  expect(market).toMatchObject({room:'r_market',y:28,hp:5,wet:false,deaths:0});
+  const returned=await j.through(left,day,85);
+  expect(returned).toMatchObject({room:day,y:45,hp:5,wet:false,deaths:0});
   await upperDay(j);
   await j.walk(4.6,.3);
   await sealedSide(j,'r_measure_workshop',left,11,1.3125);

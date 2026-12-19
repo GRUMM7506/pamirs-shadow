@@ -30,10 +30,11 @@ test('the counterweight stands on a dry main floor away from the wisp undercroft
   expect(ents.some(e=>e.type==='secret')).toBe(false);
 });
 
-test('the Market and workshop boundaries stay stone, only the roof seam is cut',()=>{
+test('the earned Market and roof seams are cut; the workshop boundary stays stone',()=>{
   const {map}=parseRoom(daylight);
   for(const b of boundaries(daylight)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),`${x},${y}`).toBe(y===0&&x>=DAYLIGHT.mouth&&x<DAYLIGHT.mouth+4?T.EMPTY:T.SOLID);
+    const cut=(y===0&&x>=DAYLIGHT.mouth&&x<DAYLIGHT.mouth+4)||(x===59&&y>=40&&y<=44);
+    expect(map.get(x,y),`${x},${y}`).toBe(cut?T.EMPTY:T.SOLID);
   }
 });

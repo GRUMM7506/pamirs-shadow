@@ -85,6 +85,11 @@ export function daylightArchitecture(room:RoomDef) {
     box(48*t,54*t-1,10*t,4,'#674c3f');
     box(48*t,54*t+2,10*t,1,'#977962');
     post(57*t+6,54*t,64*t,14);
+    // Warm bronze jambs share the Daylight mechanism without painting a
+    // second door. Its native dynamic gate draws the actual moving screen.
+    box(58*t-2,40*t-4,2*t+2,5,'#9c7655');
+    box(58*t-3,40*t+1,4,5*t-4,'#8f7157');
+    box(58*t-4,45*t-2,2*t+4,2,'#ac8868');
     vaultLower();
     function vaultLower():void{
       const l=49*t,r=57*t+6,y=57*t;

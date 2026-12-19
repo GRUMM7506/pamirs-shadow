@@ -1,4 +1,5 @@
 import { templeLampSolved } from '../story/expedition-temple';
+import { SOGD_MARKET } from '../story/expedition-market';
 import { SOGD_DAYLIGHT, SOGD_RAIL } from '../world/sogd-shutters';
 import { bilgeWindow } from '../gfx/submerged';
 import { lakeBed } from '../gfx/lake-bed';
@@ -14,6 +15,7 @@ import { courtArchitecture } from '../gfx/expedition-court';
 import { templeArchitecture } from '../gfx/expedition-temple';
 import { railArchitecture } from '../gfx/expedition-rail';
 import { daylightArchitecture } from '../gfx/expedition-daylight';
+import { marketArchitecture } from '../gfx/expedition-market';
 import { THRESHOLD, YARD_BELL_GATE } from '../world/panjakent-threshold';
 import { lineTerminal } from '../gfx/line-terminal';
 import { atlas, expedition } from '../world/expedition-mode';
@@ -430,7 +432,7 @@ export class Play implements Scene, PlayerHost {
     // An imported Panjakent room address can predate the witnessed shutters.
     // Recover at the safe approach without inventing a victory or testimony.
     const hallSave = expedition && !atlas && !this.rush && entry === 'save' &&
-      (id === 'r_hall1' || id === 'r_shrine' || id === 'r_court' || id === 'r_temple' || id === SOGD_RAIL || id === SOGD_DAYLIGHT);
+      (id === 'r_hall1' || id === 'r_shrine' || id === 'r_court' || id === 'r_temple' || id === SOGD_RAIL || id === SOGD_DAYLIGHT || id === SOGD_MARKET);
     const hallApproach = hallSave && this.has('swim') &&
       ((this.save.flags['boss:nahang'] ?? 0) > 0 || this.save.bosses.includes('nahang'));
     const recoverHall = hallSave && (!hallApproach || (this.save.flags[THRESHOLD.witnessed] ?? 0) <= 0);
@@ -1265,7 +1267,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

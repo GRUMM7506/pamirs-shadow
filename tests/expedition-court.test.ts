@@ -28,7 +28,7 @@ test('future Court faces are solid and the historic discovery has separate mail 
   const {map,ents}=parseRoom(court);
   for(const b of boundaries(court)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const open=x===89&&y>=23&&y<=27||x===0&&y>=6&&y<=10||y===17&&x>=COURT.lowerMouth&&x<COURT.lowerMouth+4;
+    const open=x===89&&y>=23&&y<=27||x===0&&y>=6&&y<=10||y===17&&x>=COURT.lowerMouth&&x<COURT.lowerMouth+4||y===67&&x>=COURT.marketMouth&&x<COURT.marketMouth+4;
     expect(map.get(x,y),`${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
   expect(ents.filter(e=>e.type==='qitem')).toEqual([

@@ -3,6 +3,9 @@ import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
 import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
+import { marketMeasureRoute, marketMeasureScene, marketMeasureStage, SOGD_MARKET } from '../../story/expedition-market';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { getRoom } from '../../world/world';
 import { MEASURE as M, MEASURE_REWARD } from '../../world/market-measure';
 import { Entity, type HitKind } from '../entity';
 import { NPCS } from '../lore';
@@ -64,6 +67,27 @@ export class MarketMeasure extends Entity {
     if (this.part === 'beam' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
     p.input.consume();
     if (this.part === 'zarrina') {
+      if (expedition && !atlas && p.def.id === SOGD_MARKET) {
+        const stage = marketMeasureStage(p.save), workshop = !!getRoom('r_measure_workshop');
+        if (stage !== 'active') {
+          p.modal = new DialogModal(marketMeasureScene(stage, workshop),
+            stage === 'offer' ? scene => {
+              if (scene.save.flags[M.quest]) return;
+              remember(scene, M.quest);
+              scene.toastMsg(marketMeasureRoute.took(), LIGHT);
+            } : stage === 'return' ? scene => {
+              if (scene.save.flags[M.quest] === 2 || !scene.save.flags[M.verified]) return;
+              scene.save.coins += MEASURE_REWARD;
+              remember(scene, M.quest, 2);
+              scene.toastMsg(marketMeasureRoute.returned(), TEAL);
+            } : undefined);
+          return;
+        }
+        if (!workshop) {
+          p.toastMsg(marketMeasureRoute.waiting(), LIGHT);
+          return;
+        }
+      }
       if (f[M.quest] === 2) {
         p.modal = new DialogModal([{ who: 'zarrina', text: 'Смотри, покупатель сам меняет чаши местами. Раньше я просила верить на слово.' }]);
       } else if (f[M.verified]) {

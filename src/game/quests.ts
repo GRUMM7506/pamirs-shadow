@@ -14,7 +14,9 @@ import { SURVEY as Q, SURVEY_REWARD } from '../world/tugai-survey';
 import { SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
-import { expedition } from '../world/expedition-mode';
+import { atlas, expedition } from '../world/expedition-mode';
+import { marketMeasureRoute } from '../story/expedition-market';
+import { getRoom } from '../world/world';
 import { addressRoute, firstBusRoute, local } from '../story/lost-address';
 import { floatGoal, roadGoal } from '../story/varzob';
 import { cityRoute } from './city-route';
@@ -189,6 +191,7 @@ export const QUESTS: QuestDef[] = [
     progress: (s) => [flag(s, M.left) + flag(s, M.right), 2],
     hint: (s) => {
       if (flag(s, M.verified)) return 'Отнеси эталон Заррине на Согдийский рынок.';
+      if (expedition && !atlas && !getRoom('r_measure_workshop')) return marketMeasureRoute.waiting();
       if (flag(s, M.pin)) return 'Вернись в Мастерскую мер и ещё раз проверь любую чашу.';
       if (flag(s, M.left) && flag(s, M.right)) return 'За западной решёткой найди клин под балкой и выбей его ударом сверху.';
       if (!flag(s, SOGD_SHUTTERS) && !flag(s, 'boss:bronze')) return 'До мастерской можно добраться через Храм огня и Шахту дневного окна. Оба замера сделай одним эталоном.';
