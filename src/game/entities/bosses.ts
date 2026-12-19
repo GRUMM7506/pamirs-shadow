@@ -6,6 +6,7 @@ import { TILE } from '../../config';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { canWakeOnDevBridge } from '../../world/expedition-dev-bridge';
 import { CLIFF } from '../../world/varzob-cliff';
+import { byNahangRope, nahangSignalReady, DEEP_ARENA as N } from '../../world/expedition-nahang';
 import { BOSS_HP } from '../tune';
 import { bossHpMul, bossPhases, bossTempo } from '../difficulty';
 import { unlockAchievement } from '../../ui/achievements';
@@ -22,7 +23,7 @@ import type { HitKind } from '../entity';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { Enemy } from './enemies';
-import { deflectAim, deflectFx, deflectHit, dropCoins, FallingRock } from './items';
+import { deflectAim, deflectFx, deflectHit, dropCoins, FallingRock, prompt } from './items';
 
 /** Снаряд босса: может лететь сквозь воду, бывает крупным. */
 export class BossShot extends Entity {
@@ -41,6 +42,8 @@ export class BossShot extends Entity {
     readonly maxLife = 260,
     /** Доворот к герою (px/кадр² ); 0 — летит прямо. */
     readonly homing = 0,
+    /** Сжатый воздух лопается на границе сухого колокола. */
+    readonly wetOnly = false,
   ) {
     super();
     this.w = this.h = r * 2;
@@ -79,7 +82,7 @@ export class BossShot extends Entity {
     this.x += this.vx;
     this.y += this.vy;
     const inWater = p.map.at(this.cx, this.cy) === T.WATER;
-    if (this.life > this.maxLife || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2) || (inWater && !this.water)) {
+    if (this.life > this.maxLife || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2) || (inWater ? !this.water : this.wetOnly)) {
       this.dead = true;
       p.parts.burst(this.cx, this.cy, 6, this.color, 1.5, p.rng, 14);
     }
@@ -1896,25 +1899,64 @@ export class Nahang extends Boss {
   vx2 = 0;
   vy2 = 0;
   private swirled = false;
+  private readonly deepArena: boolean;
+  private chargeY = 0;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty - 3, 44, 18, 24);
     this.flies = true;
+    this.deepArena = expedition && p.def.id === 'l_deep' && !p.rush;
+    if (this.deepArena) this.touchDamage = 0;
   }
   override shouldWake(p: Play): boolean {
-    // в воде нет «земли» — будим, как только герой отплыл от входа
+    if (this.deepArena) {
+      if (p.modal || p.player.state === 'dead' || !p.input.pressed('up') || !byNahangRope(p.player)) return false;
+      p.input.consume();
+      if (p.has('swim') && (atlas || nahangSignalReady(p.save.flags))) return true;
+      const lang = p.game.settings.lang;
+      p.toastMsg(lang === 'tg' ? 'Барои ин даъват садои занги кӯҳна лозим аст.'
+        : lang === 'en' ? 'The old bell must sound before you can make the call.'
+          : 'Для вызова сначала должен прозвучать старый колокол.', '#96d4ce');
+      return false;
+    }
+    // в классической воде нет «земли» — будим, как только герой отплыл от входа
     return p.player.cx > 100;
   }
   override idle(): void {
     this.y = this.homeY + Math.sin(this.animT * 0.03) * 4;
   }
+  private headInWater(p: Play): boolean {
+    return p.map.at(p.player.cx, p.player.body.y + 2) === T.WATER;
+  }
+  override retort(p: Play): void {
+    // The radial pressure burst must not reach a courier breathing above
+    // the copper lip, even if that burst had already been wound up.
+    if (!this.deepArena || this.headInWater(p)) super.retort(p);
+  }
   override fight(p: Play): void {
     const pl = p.player;
+    if (this.deepArena) {
+      // The copper bell is refuge, not a second combat plane. Stay submerged;
+      // no body hit, pull, or new projectile if the courier stops for air.
+      const below = this.headInWater(p);
+      // A physical ram is heavy. During a warning or its recovery the
+      // silhouette must be a useful counter window, not a second hitbox trap.
+      // The whirl, bubbles and accumulated pressure have separate hits.
+      this.touchDamage = below && this.state === 1 && this.stateT >= 40 ? 1 : 0;
+      if (!below) {
+        if (this.state !== 0) this.setState(0);
+        this.windup = this.stateT = 0;
+        this.vx2 *= 0.86;
+        this.vy2 *= 0.86;
+        return;
+      }
+    }
     const sp = 1 + this.phase * 0.25;
     switch (this.state) {
       case 0: {
         // кружит рядом, чуть ниже героя — достаётся и обычным ударом, и ударом вниз
         const tx = pl.cx + Math.sin(this.stateT * 0.03) * 80 - this.w / 2;
-        const ty = Math.max(90, Math.min(p.map.ph - 60, pl.cy + 4 - this.h / 2));
+        const ty = Math.max(this.deepArena ? N.highestSwimRow * TILE : 90,
+          Math.min(this.deepArena ? p.map.ph - 36 : p.map.ph - 60, pl.cy + 4 - this.h / 2));
         this.vx2 += (Math.sign(tx - this.x) * sp - this.vx2) * 0.04;
         this.vy2 += ((ty - this.y) * 0.05 - this.vy2) * 0.12;
         this.move(p, this.vx2, this.vy2);
@@ -1927,6 +1969,10 @@ export class Nahang extends Boss {
           } else {
             this.swirled = false;
             this.setState(p.rng.chance(0.55) ? 1 : 2);
+            if (this.deepArena && (this.state as number) === 1) {
+              this.facing = pl.cx < this.cx ? -1 : 1;
+              this.chargeY = this.cy;
+            }
             this.tell((this.state as number) === 1 ? 40 : 30, 0.5);
           }
         }
@@ -1967,13 +2013,14 @@ export class Nahang extends Boss {
       }
       case 1:
         // таран
-        this.facing = pl.cx > this.cx ? 1 : -1;
+        if (!this.deepArena) this.facing = pl.cx > this.cx ? 1 : -1;
         if (this.stateT >= 40) {
-          const [hx] = this.move(p, this.facing * (4.5 + this.phase * 0.5), (pl.cy - this.cy) * 0.03);
+          const [hx] = this.move(p, this.facing * (4.5 + this.phase * 0.5), this.deepArena ? 0 : (pl.cy - this.cy) * 0.03);
           if (this.stateT % 3 === 0) p.parts.spawn(this.cx - this.facing * 20, this.cy, 0, -0.5, 30, '#bff8ff', 1, -0.03, PK.SQUARE);
-          if (hx || this.stateT > 110) {
+          if (hx || this.stateT > (this.deepArena ? 70 : 110)) {
             if (hx) p.shake(5, 14);
             this.setState(3);
+            if (this.deepArena) this.touchDamage = 0;
           }
         }
         break;
@@ -1983,7 +2030,7 @@ export class Nahang extends Boss {
           const n = 3 + this.phase * 2 + (p.rules.fierce ? 2 : 0);
           for (let i = 0; i < n; i++) {
             const a = Math.atan2(pl.cy - this.cy, pl.cx - this.cx) + (i - (n - 1) / 2) * 0.22;
-            p.ents.push(new BossShot(this.cx + this.facing * 18, this.cy, Math.cos(a) * 1.8, Math.sin(a) * 1.8, '#bff8ff', 4, -0.004, true));
+            p.ents.push(new BossShot(this.cx + this.facing * 18, this.cy, Math.cos(a) * 1.8, Math.sin(a) * 1.8, '#bff8ff', 4, -0.004, true, 260, 0, this.deepArena));
           }
           sound.sfx('splash', 0.7);
         }
@@ -1991,17 +2038,39 @@ export class Nahang extends Boss {
         break;
       case 3:
         this.vx2 *= 0.9;
-        this.move(p, this.vx2, 0);
+        if (!this.deepArena) this.move(p, this.vx2, 0);
         if (this.stateT > (p.rules.fierce ? 30 : 45)) this.setState(0);
         break;
     }
   }
   override onPhase(p: Play): void {
     // свита рыб
+    if (this.deepArena && !p.player.inWater) return;
     for (let i = 0; i < this.phase - 1; i++) {
-      const C = new BossShot(this.cx, this.cy, (i ? 1 : -1) * 1.5, -1, '#5ef0e0', 3, 0, true, 200);
+      const C = new BossShot(this.cx, this.cy, (i ? 1 : -1) * 1.5, -1, '#5ef0e0', 3, 0, true, 200, 0, this.deepArena);
       p.ents.push(C);
     }
+  }
+  protected override grantVictoryCoins(p: Play): void {
+    if (this.deepArena && !atlas) p.save.coins += N.reward; // Boss.finish writes flag and coins together.
+    else super.grantVictoryCoins(p);
+  }
+  renderBack(ctx: CanvasRenderingContext2D, _p: Play, camX: number, camY: number): void {
+    if (!this.deepArena || this.state !== 1 || this.windup <= 0 || this.introT > 0) return;
+    const x0 = Math.round(this.cx + this.facing * 27 - camX);
+    const y = Math.round(this.chargeY - camY);
+    ctx.fillStyle = '#8ee2db';
+    ctx.globalAlpha = 0.28 + 0.38 * (1 - this.windup / 40);
+    for (let i = 0; i < 11; i++) {
+      const x = x0 + this.facing * (i * 14 + (Math.floor(this.animT / 2) % 14));
+      if (x + camX < (N.left + 1) * TILE || x + camX > N.right * TILE) break;
+      ctx.fillRect(x, y - 3, 2, 1);
+      ctx.fillRect(x + 2 * this.facing, y - 2, 2, 1);
+      ctx.fillRect(x + 4 * this.facing, y - 1, 2, 2);
+      ctx.fillRect(x + 2 * this.facing, y + 1, 2, 1);
+      ctx.fillRect(x, y + 2, 2, 1);
+    }
+    ctx.globalAlpha = 1;
   }
   override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
     super.renderFx(ctx, p, camX, camY);
@@ -2074,7 +2143,14 @@ export class Nahang extends Boss {
   private half(k: number): number {
     return k < 0.2 ? 7 + k * 35 : 14 - (k - 0.2) * 14.5;
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.deepArena && !this.awake && byNahangRope(p.player)) {
+      const ox = Math.round((N.ropeX + 0.5) * TILE - this.x + x);
+      const oy = Math.round((N.ropeY + 0.3) * TILE - this.y + y);
+      const lang = p.game.settings.lang;
+      prompt(p, ox, oy - 18, lang === 'tg' ? 'Наҳангро бихон'
+        : lang === 'en' ? 'Call Nahang' : 'Позвать Наҳанга');
+    }
     this.mark(x, y);
     const W = this.white;
     const f = this.facing;
@@ -4466,6 +4542,9 @@ export const BOSS_TYPES: Record<string, new (p: Play, tx: number, ty: number) =>
 
 export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | null {
   if (p.save.flags['boss:' + id]) return null;
+  // Direct room reloads and list-only older Expedition slots agree, even
+  // when the constructor migration has not rehydrated the equivalent flag.
+  if (expedition && !atlas && id === 'nahang' && p.def.id === 'l_deep' && p.save.bosses.includes(id)) return null;
   const C = BOSS_TYPES[id];
   return C ? new C(p, tx, ty) : null;
 }

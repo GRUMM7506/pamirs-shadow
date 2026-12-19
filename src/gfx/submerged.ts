@@ -1,4 +1,5 @@
 import { TILE } from '../config';
+import { DEEP_ARENA as N } from '../world/expedition-nahang';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
 
@@ -121,6 +122,40 @@ export function submergedStreet(room: RoomDef) {
       // A dim rescued lamp remains clear of the save point and the survivor.
       box(cab + 49, y - 47, 5, 8, '#d4ae70');
       lights.push({ x: cab + 51, y: y - 43, r: 36, a: 0.16, color: '#d4ae70', flicker: 0.02 });
+    }
+    if (room.id === 'l_deep' && room.ents?.some(e => e.type === 'gate' && e.flag === N.flag)) {
+      // The bell is worked copper on a stone-roof mounting, not a prop
+      // floating in the swim lane. The call ring remains after the fight.
+      const ox = (N.ropeX + 0.5) * t, oy = (N.ropeY + 0.3) * t;
+      const ceiling = 18 * t;
+      for (const a of [45, 56]) {
+        const x = a * t;
+        box(x, ceiling, 12, 3, '#574637');
+        box(x + 3, ceiling + 3, 6, 70, '#705440');
+        box(x + 4, ceiling + 7, 1, 60, '#b48154');
+        for (const v of [4, 22, 44, 64]) box(x + 4, ceiling + v, 4, 2, '#cc9d69');
+      }
+      for (const [l, w] of [[45, 4], [53, 5]] as const) {
+        box(l * t, 23 * t - 5, w * t, 4, '#80553d');
+        box(l * t + 5, 23 * t - 5, w * t - 10, 1, '#ba8250');
+      }
+      box(ox - 7, ceiling, 15, 6, '#2e2621');
+      box(ox - 2, ceiling + 3, 4, oy - ceiling - 10, '#564234');
+      for (let y = ceiling + 8; y < oy - 9; y += 3) box(ox - 1, y, 2, 2, '#b89965');
+      box(ox - 5, oy - 9, 10, 3, '#d5ae70');
+      box(ox - 6, oy - 6, 2, 8, '#b48652');
+      box(ox + 4, oy - 6, 2, 8, '#b48652');
+      box(ox - 5, oy + 2, 10, 2, '#e0bc78');
+      box(ox - 10, ceiling + 10, 7, 7, '#d5a55a');
+      lights.push({ x: ox - 7, y: ceiling + 13, r: 43, a: 0.35, color: '#dfb675', flicker: 0.018 });
+      // Underwater orientation panel below the first bell, visibly riveted
+      // to the grille's rock collar. Nothing points to the hidden bilge.
+      const px = 32 * t, py = 32 * t + 5;
+      box(px, py, 24, 7, '#344455');
+      box(px + 1, py + 1, 2, 2, '#a39778');
+      box(px + 20, py + 1, 2, 2, '#a39778');
+      box(px + 7, py + 2, 9, 2, '#8cbaa9');
+      box(px + 15, py + 1, 2, 4, '#8cbaa9');
     }
     if (room.id === 'l_pier') {
       for (const [l, r] of [

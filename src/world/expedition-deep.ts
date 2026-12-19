@@ -1,5 +1,6 @@
 import type { RoomDef } from './room';
 import { build, cache } from './expedition-build';
+import { DEEP_ARENA as N } from './expedition-nahang';
 
 export const deep: RoomDef[] = [
   build(
@@ -196,11 +197,9 @@ export const deep: RoomDef[] = [
         [13, 20, 16, 22],
         [5, 17, 11, 18],
         [27, 17, 36, 19],
-        [33, 23, 35, 23],
-        [43, 17, 58, 19],
+        [43, 17, 59, 17],
         [39, 17, 46, 17],
-        [59, 17, 59, 20],
-        [57, 20, 58, 24],
+        [59, 17, 62, 22],
         [62, 23, 62, 27],
         [60, 31, 64, 32],
         [64, 20, 67, 20],
@@ -230,8 +229,7 @@ export const deep: RoomDef[] = [
         [108, 29, 113, 32],
         [114, 25, 118, 27],
         [116, 21, 118, 25],
-        [45, 27, 57, 27],
-        [32, 17, 37, 22],
+        [32, 17, 38, 21],
         [63, 21, 69, 32],
         [74, 9, 86, 9],
         [95, 17, 101, 25],
@@ -250,7 +248,7 @@ export const deep: RoomDef[] = [
       water: [[0, 0, 179, 33]],
       bells: [
         [17, 21, 30, 26, 26],
-        [45, 21, 57, 26, 48],
+        [45, 18, 57, 22, 49],
         [74, 3, 86, 8, 76],
         [103, 3, 115, 8, 111],
         [138, 3, 151, 8, 144],
@@ -259,10 +257,24 @@ export const deep: RoomDef[] = [
       openings: [
         [0, 23, 0, 27],
         [133, 0, 136, 0],
+        [62, 23, 64, 29],
+        [63, 21, 64, 22], // raised outlet joins the existing east shaft beyond the arena grille
       ],
     },
     [
       { type: 'gate', x: 133, y: 1, w: 4, h: 1, flag: 'l_hold_drained', style: 'shutter' },
+      { type: 'gate', x: N.left, y: 28, h: 5, flag: N.flag, style: 'bars' },
+      { type: 'gate', x: N.right, y: 23, h: 8, flag: N.flag, style: 'bars' },
+      { type: 'boss', boss: 'nahang', x: 40, y: 32 },
+      { type: 'bubbles', x: 49, y: 23, w: 4 },
+      { type: 'sign', x: 32, y: 32, unlessBoss: 'nahang', wall: true,
+        text: 'У пузырей всплыви под медный колокол: там воздух и трос вызова Наҳанга. К насосу — всё время вправо.',
+        textTg: 'Аз паси ҳубобҳо зери занги мисин баро: он ҷо ҳаво ва ресмони даъвати Наҳанг ҳаст. Насос аз рост аст.',
+        textEn: 'Follow the bubbles up under the copper bell for air and Nahang’s call rope. Keep right for the pump.' },
+      { type: 'sign', x: N.ropeX, y: N.ropeY, afterBoss: 'nahang',
+        text: 'Наҳанг ушёл в глубину. К Саодат — налево, к насосу — направо.',
+        textTg: 'Наҳанг ба қаъри об рафт. Саодат аз чап, насос аз рост аст.',
+        textEn: 'Nahang sank into the Deep. Saodat is to the left; the pump is to the right.' },
       { type: 'lever', x: 173, y: 9, flag: 'l_hold_drained' },
       {
         type: 'sign',
@@ -282,9 +294,8 @@ export const deep: RoomDef[] = [
         y: 8,
         text: 'За верхней решёткой — Отмели. Замок отпустит, когда насос снимет давление. Насосная дальше на восток.',
       },
-      { type: 'current', x: 36, y: 24, w: 24, h: 5, flow: -0.9, readable: true },
+      { type: 'current', x: 36, y: 25, w: 24, h: 4, flow: -0.7, readable: true },
       { type: 'current', x: 117, y: 11, w: 35, h: 4, flow: 0.85, readable: true },
-      { type: 'enemy', kind: 'jelly', x: 39, y: 28 },
       { type: 'enemy', kind: 'jelly', x: 91, y: 13 },
       { type: 'enemy', kind: 'fish', x: 131, y: 14 },
       { type: 'enemy', kind: 'fish', x: 67, y: 18 },
