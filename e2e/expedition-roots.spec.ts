@@ -235,17 +235,17 @@ async function eastSill(page:Page,j:J){
   await feet(j,roots,26);
 }
 
-test('Корни гор: реальный поздний набор не открывает четыре ещё не построенных грани',async({page},info)=>{
+test('Корни гор: проход в Шахту открыт, три остальные грани за камнем и с поздними флагами',async({page},info)=>{
   const j=await journey(page,{spawn:roots,abilities:[...kit,'double','wall','hook'],rewards:late,
     extra:{bosses:['nahang','bronze','dark','shadow']}});
   expect(j.landed).toMatchObject({room:roots,y:28,hp:5});
   await westSill(page,j);
   await j.walk(4.4,.24);
+  expect(await j.preview()).toBe(ascent);
   const west=await j.cross(left,ascent,100);
-  expect(west,JSON.stringify(west)).toMatchObject({room:roots,y:28,hp:5,grounded:true});
-  expect(west.x).toBeCloseTo(1.31,1);
-  expect(await j.preview()).toBeUndefined();
-  await j.snap(info,'roots-stone-toward-ascent');
+  expect(west,JSON.stringify(west)).toMatchObject({room:ascent,y:28,hp:5,grounded:true});
+  expect(await j.cross(right,roots,100)).toMatchObject({room:roots,y:28,hp:5,grounded:true});
+  await j.snap(info,'roots-return-from-broken-stair');
   await eastSill(page,j);
   await j.walk(145.4,.24);
   const east=await j.cross([right,dash],arena,100);
@@ -259,8 +259,8 @@ test('Корни гор: реальный поздний набор не отк�
     const h=(x:number)=>Array.from({length:4},(_,i)=>p.map.get(x+i,50));
     return {ascent:v(0),arena:v(149),bolt:h(13),drop:h(133)};
   });
-  expect(map).toEqual({ascent:[1,1,1,1,1],arena:[1,1,1,1,1],bolt:[1,1,1,1],drop:[1,1,1,1]});
-  for(const neighbor of [ascent,arena,bolt,hidden])expect(east.visited).not.toContain(neighbor);
+  expect(map).toEqual({ascent:[0,0,0,0,0],arena:[1,1,1,1,1],bolt:[1,1,1,1],drop:[1,1,1,1]});
+  for(const neighbor of [arena,bolt,hidden])expect(east.visited).not.toContain(neighbor);
   await j.walk(131.4,.22);
   for(const f of [31,34,37,40,43,46,48])await downFeet(j,roots,f);
   await j.walk(134.5,.22);

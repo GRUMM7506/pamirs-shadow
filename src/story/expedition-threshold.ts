@@ -14,6 +14,7 @@ import { SOGD_CLOTH } from '../world/sogd-cloth';
 import { WING_SHRINE_ROOM } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM } from '../world/fann-roots';
+import { FANN_ASCENT_ROOM } from '../world/fann-ascent';
 import { CRYSTAL_ROOM } from '../world/crystal-route';
 import { CAVE_MOUTH_ROOM } from '../world/cave-mouth';
 import { namesCopy } from './expedition-names';
@@ -86,13 +87,27 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (ascentBuilt && room === FANN_ASCENT_ROOM) {
+    if (!publicNames(f)) return yardGoal(NAMES_ROOM,
+      'Сперва нужно огласить имена в Зале.',
+      'Аввал номҳоро дар Толор бихон.',
+      'Read the names aloud in the Hall first.');
+    if (!s.abilities.includes('double')) return { zone: 'caves' as const, room: FANN_ROOTS_ROOM, text: local(
+      'Для верхней полки нужны Крылья. Обратно в Корни гор — направо по сухому трапу.',
+      'Барои рафи боло Болҳо лозиманд. Аз роҳи хушки рост ба Решаҳои кӯҳ баргард.',
+      'The upper shelf needs the Wings. For Mountain Roots, follow the dry boards right.') };
+    return { zone: 'caves' as const, room: FANN_ASCENT_ROOM, text: local(
+      'Второй прыжок делай за краем навеса. Промах ловит нижний настил; к Корням гор — направо.',
+      'Ҷаҳиши дувумро пас аз канори болопӯш кун. Тахтаҳои поён туро медоранд. Решаҳои кӯҳ аз ростанд.',
+      'Wait until you clear the overhang for the second jump. The lower boards catch you. Mountain Roots is right.') };
+  }
   if (rootsBuilt && room === FANN_ROOTS_ROOM) {
     if (!publicNames(f)) return yardGoal(NAMES_ROOM,
       'Сперва нужно огласить имена в Зале.',
@@ -102,6 +117,14 @@ export function expeditionThresholdGoal(s: SaveData, room: string | undefined, y
       'В сухой галерее можно отдохнуть у самовара. К Развилке ведут настилы под верхним люком.',
       'Дар гузаргоҳи хушк назди самовар дам гир. Аз тахтаҳо ба даричаи боло ва Дуроҳа баро.',
       'The dry gallery has a samovar. The boards under the roof hatch lead back to the Fork.') };
+    if (ascentBuilt && wingsBuilt && !s.abilities.includes('double')) return { zone: 'caves' as const, room: FANN_MAZE_ROOM, text: local(
+      'За Крыльями сначала поднимись по настилам справа от самовара, в Развилку.',
+      'Барои Болҳо аввал аз тахтаҳои рости самовар ба Дуроҳа баро.',
+      'For the Wings, climb the boards to the right of the samovar and return to the Fork first.') };
+    if (ascentBuilt) return { zone: 'caves' as const, room: FANN_ASCENT_ROOM, text: local(
+      'Шахта сломанного трапа — налево по сухой галерее. Восточная арка закрыта.',
+      'Шахтаи тахтаи шикаста аз роҳи хушки чап аст. Тоқи шарқӣ баста аст.',
+      'The dry gallery left leads to the Broken Stair Mine. The east arch is sealed.') };
     return { zone: 'caves' as const, room: FANN_MAZE_ROOM, text: local(
       'Восточная арка закрыта. Чтобы вернуться в Развилку, поднимись через люк над настилами.',
       'Тоқи шарқӣ баста аст. Барои бозгашт ба Дуроҳа аз тахтаҳо ба даричаи боло баро.',

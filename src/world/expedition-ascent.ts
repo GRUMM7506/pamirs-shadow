@@ -1,0 +1,65 @@
+import { build } from './expedition-build';
+
+export const ASCENT_LAYOUT={
+  east:[89,23,27,28],
+  start:[84,27],
+  gallery:[1,11,40,12],
+  target:[41,44,11],
+  hood:[47,8,56,11],
+  launch:[48,17,56,19],
+  takeoff:48.75,
+  fallback:[40,20,59,21],
+  approach:[60,65],
+  approachTreads:[25,22],
+  service:[44,49],
+  serviceTreads:[28,31,34,37,40,43,46],
+  serviceFloor:49,
+  batRoof:[31,34,39,34],
+  bat:[36,36],
+  batShelf:[31,44,40,46],
+  future:[[0,6,0,10],[43,50,46,50]],
+} as const;
+
+const a=ASCENT_LAYOUT;
+export const ascent=build('k_fann_ascent','Шахта сломанного трапа',-19,16,['110','011','010'],{
+  sealBoundaries:true,piers:[],
+  blocks:[
+    [...a.gallery],[1,13,28,15],
+    [1,1,17,2],[24,1,38,3],[47,1,56,7],
+    [...a.hood],[...a.launch],[...a.fallback],
+    [30,28,43,33],[50,28,89,33],
+    [...a.batRoof],[...a.batShelf],[31,49,58,49],
+  ],
+  steps:[
+    [...a.target],
+    ...a.approachTreads.map((f):[number,number,number]=>[...a.approach,f]),
+    ...a.serviceTreads.map((f):[number,number,number]=>[...a.service,f]),
+  ],
+  openings:[[a.east[0],a.east[1],a.east[0],a.east[2]]],
+},[
+  {type:'start',x:a.start[0],y:a.start[1]},
+  {type:'enemy',kind:'bat',x:a.bat[0],y:a.bat[1]},
+  {type:'sign',x:84,y:27,wall:true,
+    text:'Справа — Корни гор. К сломанному трапу поднимись по настилам слева.',
+    textTg:'Аз рост Решаҳои кӯҳанд. Ба нардбони шикаста аз тахтаҳои чап баро.',
+    textEn:'Mountain Roots are right. Climb the boards on the left to the broken ladder.'},
+  {type:'sign',x:58,y:19,wall:true,
+    text:'Запрыгни на обломок слева. Под камнем второй толчок пропадёт.',
+    textTg:'Ба тахтаи шикастаи чап ҷаҳ. Такони дувум зери санг беҳуда меравад.',
+    textEn:'Jump onto the broken tread on the left. A second jump under the rock is wasted.'},
+  {type:'hint',x:46,y:13,w:9,h:4,need:'double',
+    text:'Прыгни влево. Когда окажешься левее края навеса, нажми {jump} ещё раз.',
+    textTg:'Ба чап ҷаҳ. Вақте аз канори сақф ба чап гузаштӣ, {jump}-ро боз пахш кун.',
+    textEn:'Jump left. Once you pass the left edge of the overhang, press {jump} again.'},
+  {type:'sign',x:8,y:10,wall:true,
+    text:'Галерея за камнем. Обратный спуск — справа.',
+    textTg:'Галерея паси санг аст. Роҳи бозгашт аз рост поён меравад.',
+    textEn:'The gallery is behind stone. The way back slopes down to the right.'},
+  {type:'sign',x:51,y:27,wall:true,
+    text:'В нижнем забое слышны крылья. На обратный путь это не влияет.',
+    textTg:'Дар нақби поён садои болҳо меояд. Роҳи бозгашт аз болост.',
+    textEn:'Wings stir in the lower drift. The return route stays above.'},
+],{
+  zone:'caves',indoor:true,dark:.48,sceneryDensity:.021,platformRating:8,
+  note:'Над обломком трапа висит каменный навес. Второй импульс нужен после его кромки, а промах ловит сухая полка.',
+});

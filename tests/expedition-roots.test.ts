@@ -35,7 +35,7 @@ test('native d259 and d270 meet at the identical world seam and require no new k
   for (let y = 44; y <= 46; y++) expect(m.get(77,y)).toBe(T.SOLID);
 });
 
-test('only the actual roof opens; quiet checkpoint and old permanent rewards have real supports', () => {
+test('only the actual roof and mine open; quiet checkpoint and old permanent rewards have real supports', () => {
   expect(isAuthoredFannRoots(roots)).toBe(true);
   expect(roots.footprint).toEqual(FANN_ROOTS_MASK);
   expect(ownsTile(roots, 53, 38)).toBe(false);
@@ -43,7 +43,7 @@ test('only the actual roof opens; quiet checkpoint and old permanent rewards hav
   const { map, ents } = parseRoom(roots);
   for (const b of boundaries(roots)) for (let k = 0; k < b.length; k++) {
     const x = b.x + (b.dy ? k : 0), y = b.y + (b.dx ? k : 0);
-    const open = y === 0 && x >= R.roof[0] && x <= R.roof[1];
+    const open = y === 0 && x >= R.roof[0] && x <= R.roof[1] || x===0 && y>=23 && y<=27;
     expect(map.get(x,y), `tile ${x},${y}`).toBe(open ? T.EMPTY : T.SOLID);
   }
   expect(ents.filter(e => e.type === 'gate')).toEqual([]);

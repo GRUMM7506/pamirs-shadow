@@ -2,6 +2,7 @@ import { build } from './expedition-build';
 
 export const ROOTS_LAYOUT={
   roof:[103,106,0],
+  ascentMouth:[0,23,27],
   roofTreads:[2,5,8,11,14,17,20,23,26],
   roofSides:[101,109],
   floor:28,
@@ -20,7 +21,7 @@ export const ROOTS_LAYOUT={
   lurker:[123,47],
   niche:[139,43,143,44],
   purse:[141,44],
-  future:[[0,23,0,27],[149,23,149,27],[13,50,16,50],[133,50,136,50]],
+  future:[[149,23,149,27],[13,50,16,50],[133,50,136,50]],
 } as const;
 
 const r=ROOTS_LAYOUT;
@@ -39,7 +40,8 @@ export const roots=build('k_root','Корни гор',-16,16,['00011','11111','1
     ...r.eastTreads.map((f):[number,number,number]=>[...r.east,f]),
   ],
   pockets:[[...r.niche]],
-  openings:[[r.roof[0],r.roof[2],r.roof[1],r.roof[2]]],
+  openings:[[r.roof[0],r.roof[2],r.roof[1],r.roof[2]],
+    [r.ascentMouth[0],r.ascentMouth[1],r.ascentMouth[0],r.ascentMouth[2]]],
 },[
   {type:'start',x:r.rest[0],y:r.rest[1]},
   {type:'save',x:r.rest[0],y:r.rest[1]},
@@ -62,9 +64,13 @@ export const roots=build('k_root','Корни гор',-16,16,['00011','11111','1
     textTg:'Гузаргоҳи шарқии толор маҳкам аст. Дар поён нақби кӯҳна мондааст.',
     textEn:'Stone seals the eastern hall. The old workings are still below.'},
   {type:'sign',x:35,y:27,wall:true,
-    text:'Старики говорили: отзвук возвращался из галереи за западной стеной.',
-    textTg:'Пирон мегуфтанд: акси садо аз галереяи паси девори ғарбӣ бармегашт.',
-    textEn:'The elders said the echo returned from beyond the west wall.'},
+    text:'Старики говорили: отзвук возвращался из галереи за старой шахтой.',
+    textTg:'Пирон мегуфтанд: акси садо аз галереяи паси нақби кӯҳна бармегашт.',
+    textEn:'The elders said the echo returned from the gallery beyond the old shaft.'},
+  {type:'sign',x:5,y:27,wall:true,
+    text:'Налево — Шахта сломанного трапа. Назад можно пройти той же тропой.',
+    textTg:'Аз чап Нақби нардбони шикаста аст. Аз ҳамон роҳ баргаштан мумкин.',
+    textEn:'The Broken Ladder Shaft is left. Return along the same path.'},
   {type:'sign',x:18,y:27,wall:true,
     text:'Снизу шуршит жук. Тихая тропа идёт поверху.',
     textTg:'Дар поён гамбуск садо мекунад. Роҳи ором аз болост.',
