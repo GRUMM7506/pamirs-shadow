@@ -79,10 +79,21 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         ? { zone: 'varzob', room: 'v_spring', text: local('Чашма ждёт на сухом берегу перед тёплой водой.',
           'Чашма дар соҳили хушк, пеш аз оби гарм, мунтазир аст.',
           'Chashma is on the dry bank before the warm pool.') }
-        : { zone: 'varzob', room: 'v_pass', text: local('Верхний сток пока закрыт. К Перевалу — по сухой тропе влево.',
-          'Новаи боло ҳоло баста аст. Ба Ағба аз пайроҳаи хушки чап рав.',
-          'The upper channel is still closed. Follow the dry path left to the Pass.') };
+        : { zone: 'varzob', room: s.visited.includes('v_upper_channel') ? 'v_pass' : 'v_upper_channel',
+          text: s.visited.includes('v_upper_channel')
+            ? local('К Перевалу — по сухой тропе влево. К верхнему стоку — по полкам вверх.',
+              'Ба Ағба аз пайроҳаи хушки чап рав. Ба новаи боло аз рафҳо баро.',
+              'Follow the dry path left for the Pass or the shelves up to the channel.')
+            : local('У Верхнего стока прыгни с каменной полки на доски, затем ещё раз в проём.',
+              'Дар Новаи боло аз рафи сангин ба тахтаҳо ҷаҳ, сипас ба даҳона.',
+              'At the upper channel, jump from the stone ledge onto the boards, then up again through the hatch.') };
     }
+    if (!atlas && currentRoom === 'v_upper_channel') return {
+      zone: 'varzob', room: 'v_spring',
+      text: local('Сток открыт, проход к линзе пока закрыт. К Чашме — вниз через доски у скоб.',
+        'Нова боз аст, роҳи линза ҳоло баста. Ба Чашма аз тахтаҳои назди чангакҳо фуро.',
+        'The channel is open, but the lens passage is closed. Drop through the boards by the brackets for Chashma.'),
+    };
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom) : null;
     if (lake) return lake;
     const main = cityRoute(s);

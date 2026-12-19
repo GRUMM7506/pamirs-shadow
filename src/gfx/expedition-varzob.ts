@@ -251,8 +251,55 @@ export function varzobStreet(room: RoomDef) {
         box(px, py, 5 * T, 2, '#201e27');
         break;
       }
+      case 'v_upper_channel': {
+        // Fixed guides are set into the wet faces the Courier can grab.
+        // Brass at the reachable ends reads differently from natural rims.
+        for (const [x0,start,end,side] of [[71,21,30,1], [79,17,27,-1]]) {
+          const x = x0*T+(side<0?-6:0);
+          for (let i=start*T; i<end*T; i++) {
+            box(x, i, 8, 1, i%7 ? '#444953' : '#58606a');
+            box(x+(side<0?1:6), i, 1, 1, '#787477');
+            if (i%26<5) box(x-2, i, 11, 1, '#886743');
+            if (i%26===2) box(x+side*2+3, i, 2, 1, '#c39b64');
+          }
+        }
+        const braces = [[78,24,-1,26],[67,18,1,25],[71,30,1,18],[84,22,1,21],[85,19,1,13]];
+        for (const [tx,ty,dir,len] of braces) {
+          for (let j=0; j<len; j++) {
+            const x=tx*T+j*dir, y=ty*T+2+Math.floor(j*.42);
+            box(x,y,2,3,'#46434a');
+            if (j%3) box(x,y,2,1,'#6a615a');
+          }
+        }
+        // Dormant spillway: an empty groove cut into the wall, not a
+        // painted stream, switch, or readable entrance to the old mill.
+        for (let x=T; x<46*T; x++) {
+          const y = 151+Math.round(Math.sin(x*.015)*10)+Math.floor(x/220)*4;
+          box(x, y, 1, 6, '#3d4148');
+          if (x%9!==0) box(x, y+1, 1, 1, '#59606a');
+          if (x%47===4) box(x, y-3, 3, 8, '#806949');
+        }
+        const crystal = 48*T+8, floor = 12*T;
+        box(crystal-13,floor-5,26,5,'#45444d');
+        box(crystal-14,floor-6,28,2,'#79705e');
+        box(crystal-8,floor-3,16,2,'#665644');
+        const px=14*T, py=5*T;
+        box(px,py,6*T,2*T,'#24232a');
+        for (let r=0;r<4;r++) for (let c=0;c<8;c++) {
+          const sx=px+c*12+r%2*2, sy=py+r*8+1+(r*c%3);
+          box(sx,sy,10,5,c%3?'#322d35':'#3e363e');
+          box(sx+1,sy,6,1,'#484148');
+        }
+        break;
+      }
       case 'v_spring': {
         const floor = 28*T, left = 28*T, right = 41*T;
+        for (const [tx, dir] of [[42, 1], [48, -1]]) {
+          const x=tx*T;
+          box(x-2, T-2, 4, T+6, '#53464b');
+          box(x-4, T, 8, 3, '#947759');
+          for (let n=0;n<12;n++) box(x+n*dir,2*T+7-Math.round(n*.38),2,3,'#63574f');
+        }
         // A stepped mineral apron, supported by the basin floor; no water
         // artwork escapes onto the dry approach on either side.
         for (let i=0; i<13; i++) {

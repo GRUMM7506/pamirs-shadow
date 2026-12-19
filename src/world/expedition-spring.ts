@@ -2,7 +2,7 @@ import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
 
 // Floor 28 is the same world elevation as floor 11 on the Pass.
-// The future east and roof collars remain ordinary stone.
+// The future eastern collar remains ordinary stone.
 export const spring: RoomDef[] = [
   build('v_spring', 'Горячий ключ', 2, -10, ['011', '111'], {
     piers: [[0,27,28], [28,40,29], [41,89,28]],
@@ -16,15 +16,15 @@ export const spring: RoomDef[] = [
     ],
     steps: [
       [39,45,25], [40,45,22], [43,46,19], [48,52,16],
-      [52,56,13], [53,55,10], [49,52,7],
+      [52,56,13], [53,55,10], [49,52,7], [42,47,2],
     ],
     pockets: [[8,22,13,23]],
-    openings: [[0,23,0,27]],
+    openings: [[0,23,0,27], [42,0,47,0]],
   }, [
     { type: 'npc', id: 'chashma', x: 22, y: 27 },
     { type: 'spring', x: 28, y: 28, w: 13, h: 1 },
     { type: 'fresco', id: 'varzob_spring', x: 50, y: 27 },
-    { type: 'coins', key: 'coins:v_spring:14,9', x: 45, y: 3, amount: 5 },
+    { type: 'coins', key: 'coins:v_spring:14,9', x: 41, y: 3, amount: 5, purse: true },
     ...cache('v_spring:travellers_purse', 8, 23, 6, 20),
     { type: 'sign', x: 5, y: 27, dir: 'left',
       text: 'К Перевалу — по сухой тропе налево.',
@@ -35,9 +35,13 @@ export const spring: RoomDef[] = [
       textTg: 'Оби гарм шифо мебахшад. Дар ҷои тунук каме ист.',
       textEn: 'Warm water heals. Stand in the shallows a while.' },
     { type: 'sign', x: 45, y: 24, dir: 'up',
-      text: 'К верхнему стоку ведут каменные полки. Устье пока закрыто.',
-      textTg: 'Рафҳои сангин ба новаи боло мебаранд. Даҳонааш ҳоло баста аст.',
-      textEn: 'Stone shelves lead to the upper channel. Its mouth is still closed.' },
+      text: 'К стоку: с каменной полки прыгни на доски, потом ещё раз в проём.',
+      textTg: 'Ба нова: аз рафи сангин ба тахтаҳо ҷаҳ, сипас ба даҳона.',
+      textEn: 'For the channel, jump from the stone ledge onto the boards, then up again through the hatch.' },
+    { type: 'hint', x: 42, y: 0, w: 6, h: 2,
+      text: 'С досок — ещё прыжок в проём. Для спуска удерживай вниз.',
+      textTg: 'Аз тахтаҳо боз ба даҳона ҷаҳ. Барои фуромадан поёнро нигоҳ дор.',
+      textEn: 'Jump again from the boards to enter. Hold Down to descend.' },
     { type: 'sign', x: 84, y: 27,
       text: 'Тропа к Орлиным скалам пока закрыта. Вернись к чаше налево.',
       textTg: 'Пайроҳаи Сангҳои уқоб ҳоло баста аст. Ба сӯи ҳавз ба чап баргард.',

@@ -238,9 +238,9 @@ test('Горячий ключ: тайник над нижней тропой н�
   expect(await detour()).toMatchObject({ room: spring, y: 24, coins: 80, hp: 5, deaths: 0 });
 });
 
-test('Горячий ключ: края к скалам и каналу остаются камнем', async ({ page }) => {
+test('Горячий ключ: край к скалам закрыт, верхнее устье открыто', async ({ page }) => {
   const j = await springJourney(page);
-  // Boundary-only fixtures test both future closed faces; they are not
+  // Boundary-only fixtures test both thresholds; they are not
   // offered as proof of reaching these positions from the entry.
   await j.stand(spring, 85, 28);
   const east = await j.through(right, 'v_top');
@@ -249,9 +249,12 @@ test('Горячий ключ: края к скалам и каналу оста
   expect((await j.preview()).neighbor).toBeUndefined();
 
   await j.stand(spring, 45.5, 4);
+  expect(await j.preview()).toMatchObject({ neighbor: 'v_upper_channel' });
+  expect((await j.read()).visited).not.toContain('v_upper_channel');
   await j.keys(['Space'], 43, 12);
-  expect(await j.read()).toMatchObject({ room: spring, y: 4, hp: 5, deaths: 0 });
-  expect((await j.preview()).neighbor).toBeUndefined();
+  expect(await j.read()).toMatchObject({ room: spring, y: 2, hp: 5, deaths: 0 });
+  await j.keys(['Space'], 43, 12);
+  expect(await j.read()).toMatchObject({ room: 'v_upper_channel', y: 30, hp: 5, deaths: 0 });
 });
 
 test('Горячий ключ: верхняя тропа и старые монеты доступны с нижнего берега', async ({ page }, info) => {
@@ -278,10 +281,13 @@ test('Горячий ключ: верхняя тропа и старые мон�
   await j.keys(['Space'],13);
   await j.keys(['Space',left],14,25);
   expect(await j.read()).toMatchObject({ room:spring, y:4, hp:5, grounded:true });
-  await j.walk(45.5);
+  await j.walk(41.5);
   expect(await j.read()).toMatchObject({ collected:expect.arrayContaining(['coins:v_spring:14,9']), coins:65, hp:5, deaths:0 });
   await j.picture(info, 'upper-gallery-stable-coins');
-  expect((await j.preview()).neighbor).toBeUndefined();
+  await j.walk(45.5);
+  const preview = await j.preview();
+  expect(preview.neighbor).toBe('v_upper_channel');
+  expect(preview.visited).not.toContain('v_upper_channel');
 
   // Walk off the east ends of the shelves into the dry lower bank, then
   // cross the shallow basin from the opposite direction and return.

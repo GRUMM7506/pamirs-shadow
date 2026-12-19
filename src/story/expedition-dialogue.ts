@@ -16,9 +16,9 @@ const blocks: Record<string, Row[]> = {
     ['chashma', 'Я Чашма. Я отсюда теку, но никуда не ухожу. Дай чароғ: я согрею его. Руки можешь согреть сам, в чаше.',
       'Ман Чашмаам. Аз ин ҷо ҷорӣ мешавам, вале намеравам. Чароғро деҳ, гарм кунам. Дастҳоятро худат дар ҳавз гарм кун.',
       'I’m Chashma. I flow from here, but I never leave. Let me warm up the lamp. You can warm your own hands in the pool.'],
-    ['chashma', 'Вон по скобам когда-то поднимались к верхнему фонарю. Теперь устье закрыто. Если идёшь к озеру, начни с прежней дороги у реки.',
-      'Пештар бо он чангакҳо ба чароғи боло мебаромаданд. Ҳоло даҳана баста аст. Агар ба кӯл равӣ, аз роҳи кӯҳнаи назди дарё рав.',
-      'Those brackets once led up to the beacon. The channel mouth is closed now. For the lake, take the old river road.'],
+    ['chashma', 'По скобам поднимешься к верхнему стоку. Дальше, у самой линзы, проход закрыт. К озеру пока ведёт прежняя дорога у реки.',
+      'Бо чангакҳо ба новаи боло баро. Назди линза роҳ баста аст. Ба кӯл ҳоло аз роҳи кӯҳнаи назди дарё рав.',
+      'Those brackets lead up to the upper channel. The way is closed farther on, by the lens. For now the old river road leads to the lake.'],
   ],
   springSong: [
     ['hero', 'Кто ещё ставил чароғ на этот камень?',

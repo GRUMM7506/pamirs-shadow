@@ -11,22 +11,24 @@ import { parseRoom } from '../src/world/room';
 
 const spring = EXPEDITION.find(r => r.id === 'v_spring')!;
 const pass = EXPEDITION.find(r => r.id === 'v_pass')!;
+const channel = EXPEDITION.find(r => r.id === 'v_upper_channel')!;
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
 });
 
-test('the Spring has exactly one dry open seam and retains its sealed future mouths', () => {
+test('the Spring has two dry open seams and retains the sealed eastern mouth', () => {
   expect([spring.x,spring.y,spring.footprint]).toEqual([2,-10,['011','111']]);
   const p = parseRoom(pass).map, s = parseRoom(spring).map;
   for (let y=6; y<=10; y++) expect([p.get(89,y),s.get(0,y+17)]).toEqual([T.EMPTY,T.EMPTY]);
   expect([p.get(89,11),s.get(0,28)]).toEqual([T.SOLID,T.SOLID]);
-  for (const [a,b,x,y] of [[pass,spring,3,0],[spring,pass,-1,1]] as const) {
+  for (const [a,b,x,y] of [[pass,spring,3,0],[spring,pass,-1,1],[spring,channel,1,-1],[channel,spring,2,2]] as const) {
     const r = previewPassages(a,b,x,y);
     expect(r.length).toBeGreaterThan(0);
     expect(r.every(keys => keys.length === 0)).toBe(true);
   }
-  expect(spring.rows[0]).toBe('#'.repeat(90));
+  expect(spring.rows[0]).toBe('#'.repeat(42)+'.'.repeat(6)+'#'.repeat(42));
+  for (let x=42; x<=47; x++) expect(s.get(x,2)).toBe(T.ONEWAY);
   expect(spring.rows.every(row => row[89] === '#')).toBe(true);
   const ents = parseRoom(spring).ents;
   expect(ents.some(e => ['gate','lever','lamp','save','start'].includes(e.type))).toBe(false);
@@ -42,7 +44,7 @@ test('the support, heat and hidden reward occupy separate usable spaces', () => 
     expect([map.get(x,25),map.get(x,26),map.get(x,27),map.get(x,28)]).toEqual([T.EMPTY,T.EMPTY,T.EMPTY,T.SOLID]);
   }
   expect(ents.filter(e => e.type === 'coins')).toEqual([
-    {type:'coins',key:'coins:v_spring:14,9',x:45,y:3,amount:5},
+    {type:'coins',key:'coins:v_spring:14,9',x:41,y:3,amount:5,purse:true},
     {type:'coins',key:'coins:v_spring:travellers_purse',x:11,y:23,amount:20,purse:true},
   ]);
   expect([map.get(11,22),map.get(11,23),map.get(11,24)]).toEqual([T.FAKE,T.FAKE,T.SOLID]);
