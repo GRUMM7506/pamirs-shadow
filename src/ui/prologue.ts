@@ -1,9 +1,10 @@
-import { FRAME, VIEW_H, VIEW_W } from '../config';
+import { FRAME, TILE, VIEW_H, VIEW_W } from '../config';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Play } from '../game/play';
 import { newSave } from '../game/save';
 import { drawText, textWidth, wrapText } from '../gfx/font';
+import { snap } from '../gfx/hd';
 import { drawLogo, logoSize } from './titleart';
 import { addTap } from './taps';
 import { fillFrame } from './viewframe';
@@ -11,6 +12,7 @@ import { IntroArt, ramp } from './prologue-art';
 import { expedition } from '../world/expedition-mode';
 
 const END = expedition ? 2590 : 2340;
+const roofKnocks = [2467, 2486] as const;
 const captions: [number, number, string, string, string][] = [
   [420, 554, 'Ты ведь вернёшься?', 'Ту бармегардӣ, ҳамин тавр?', "You'll come back, won't you?"],
   [568, 664, 'Я обещал.', 'Ман ваъда додам.', 'I promised.'],
@@ -99,7 +101,7 @@ export class Prologue implements Scene {
       return;
     }
     this.music?.tick(this.tick);
-    if (expedition && (this.tick === 2467 || this.tick === 2486)) sound.sfx('step', 0.8);
+    if (expedition && roofKnocks.some((knock) => knock === this.tick)) sound.sfx('step', 0.8);
     if (this.tick === 1900) {
       const p = (this.preview = new Play(this.game, newSave(), -1));
       p.cinematic = true;
@@ -139,6 +141,7 @@ export class Prologue implements Scene {
         });
       }
       c.restore();
+      if (expedition && !this.still && t >= roofKnocks[0]) this.roofEcho(c, t, this.preview);
     }
     const bars = 17 * (1 - ramp(t, 2030, 2110));
     c.fillStyle = '#060512';
@@ -177,6 +180,37 @@ export class Prologue implements Scene {
     c.fillRect(x - 85, y - 16, 85, 17);
     drawText(c, skip, x - 42, y - 13, { align: 'center', color: '#d9c3ad' });
     addTap({ x0: x - 85, x1: x, y0: y - 21, y1: y, ax: x - 42, ay: y - 10, sel: true });
+    c.restore();
+  }
+  private roofEcho(c: CanvasRenderingContext2D, t: number, p: Play) {
+    const { zoom, viewW, viewH } = p.cam;
+    // Same anchor as the line 04 waveform: 12 px for its post and 13 px for the screen offset.
+    const sx = (35 * TILE + 1 - Math.min(p.map.pw - viewW, snap(p.cam.rx(1) * zoom) / zoom)) * zoom - FRAME.ox;
+    const sy = (24 * TILE - 25 - Math.min(p.map.ph - viewH, snap(p.cam.ry(1) * zoom) / zoom)) * zoom - FRAME.oy;
+    c.save();
+    c.beginPath();
+    c.rect(-FRAME.ox, -FRAME.oy, VIEW_W, 166 + FRAME.oy);
+    c.clip();
+    for (const knock of roofKnocks) {
+      const age = t - knock;
+      for (let i = 0; i < 33; i++) {
+        const progress = (age - (i % 5) * 2) / (i % 5 ? 44 + (i % 6) * 3 : 82);
+        if (progress <= 0 || progress >= 1) continue;
+        const spread = 1 - (1 - progress) ** 3;
+        const angle = Math.PI * (1.06 + ((i * 37) % 29) / 29 * .86);
+        const x = Math.round(sx + Math.cos(angle) * spread * (23 + (i * 17) % 50) + 13 * progress ** 2);
+        const y = Math.round(sy + Math.sin(angle) * spread * (26 + (i * 11) % 52) - 18 * progress ** 2);
+        const size = i % 5 === 0 || i % 7 === 0 ? 2 : 1;
+        const alpha = Math.min(1, progress * 19) * (1 - progress) ** 1.25;
+        c.fillStyle = i % 5 === 0 ? '#fff1c1' : i % 3 === 0 ? '#ffc080' : i % 2 === 0 ? '#ff8da0' : '#e25280';
+        c.globalAlpha = .94 * alpha;
+        c.fillRect(x, y, size, size);
+        if (size === 2 && progress > .13 && progress < .63) {
+          c.globalAlpha = .28 * alpha;
+          c.fillRect(x - Math.sign(x - sx), y + 2, 1, 2);
+        }
+      }
+    }
     c.restore();
   }
   private expeditionControls(c: CanvasRenderingContext2D, caption: string | null, language: number) {

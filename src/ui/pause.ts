@@ -541,10 +541,10 @@ export class PauseMenu implements Modal {
         statRow(ctx, ic, l, v, sx, 55 + i * 18, sw, c);
       });
       const tx = 250;
-      // куда идти дальше: следующий шаг песни
-      const nx = whereNext(s);
+      // Expedition guides the current room; other worlds show the song objective.
+      const nx = whereNext(s, p.def.id);
       const nz = ZONES[nx.zone];
-      const body = wrapText(nx.text, 180).slice(0, 2);
+      const body = wrapText(nx.text, 180).slice(0, expedition && nx.zone === 'lake' ? 4 : 2);
       const ch = 24 + body.length * 11;
       drawPanel(ctx, tx - 6, 50, VIEW_W - tx - 20, ch, { style: 'glass', accent: nz.accent, flat: true });
       drawIcon(ctx, 'map', tx + 5, 60);

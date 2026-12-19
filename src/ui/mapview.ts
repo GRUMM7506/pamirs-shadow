@@ -139,7 +139,7 @@ export function drawGoal(
   /** Занятый угол (тач-крестовина): цель под ним считается «за краем», стрелка его обходит. */
   avoid?: MapRect,
 ): void {
-  const g = whereNext(p.save);
+  const g = whereNext(p.save, p.def.id);
   if (!g.room) return;
   const d = roomInfos().get(g.room)?.def;
   if (!d) return;

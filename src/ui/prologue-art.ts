@@ -495,8 +495,16 @@ function promise(c: C, t: number, a: number) {
   const lx = x + 12 + 25 * give + 11 * release,
     ly = 188 - 17 * give + 7 * release;
   halo(c, lx, 194, 102, '#de581a');
-  for (let i = 0; i < 19; i++)
-    box(c, lx - 22 + sin(i * 66) * 23, 204 + i * 1.5, 4 + sin(i) * 3, 1, '#ff9c454a');
+  for (let i = 0; i < 19; i++) {
+    if (!expedition) {
+      box(c, lx - 22 + sin(i * 66) * 23, 204 + i * 1.5, 4 + sin(i) * 3, 1, '#ff9c454a');
+      continue;
+    }
+    const depth = i / 18, width = 7 - 4 * depth + 1.5 * sin(i * 6.12);
+    const center = lx + 1.5 + 6 * depth + sin(i * 2.53 + a * .035) * (1 + 3.5 * depth);
+    box(c, center - width / 2, 204 + i * 1.5, width, 1,
+      depth < .33 ? '#ffc38288' : depth < .7 ? '#ffad6a61' : '#ff9c453d');
+  }
   actor(c, x, 1, a, sin(walk * Math.PI), give - release * 0.75, false);
   actor(c, 277, -1, a, 0, take - release * 0.44, true);
   lamp(c, lx, ly, a);

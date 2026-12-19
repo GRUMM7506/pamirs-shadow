@@ -1,7 +1,8 @@
 import { addressRoute, firstBusRoute, local } from '../story/lost-address';
 import { floatGoal, roadGoal } from '../story/varzob';
 import { cityRoute } from '../game/city-route';
-import { expedition } from '../world/expedition-mode';
+import { atlas, expedition } from '../world/expedition-mode';
+import { expeditionLakeGoal } from '../story/expedition-lake-route';
 import { SOGD_EVACUATION_LEGACY, SOGD_PUBLIC } from '../world/sogd-evacuation';
 import { THRESHOLD, THRESHOLD_LEGACY } from '../world/panjakent-threshold';
 import { afterwatchGoal } from '../game/afterwatch';
@@ -52,8 +53,10 @@ export interface NextGoal {
   room: string | null;
 }
 
-export function whereNext(s: SaveData): NextGoal {
+export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
   if (expedition) {
+    const lake = !atlas ? expeditionLakeGoal(s, currentRoom) : null;
+    if (lake) return lake;
     const main = cityRoute(s);
     const current = main.room ? main : addressRoute(s);
     const city = current.room ? current : firstBusRoute(s);

@@ -62,6 +62,7 @@ export const deep: RoomDef[] = [
       openings: [
         [13, 0, 16, 0],
         [89, 6, 89, 10],
+        [27, 17, 28, 20], // keep a full-body turning lane through the neck
       ],
     },
     [
@@ -69,7 +70,9 @@ export const deep: RoomDef[] = [
         type: 'sign',
         x: 15,
         y: 23,
-        text: 'Колокол Манижи слышен даже под камнем. Из глубины ответили три удара. Здесь кто-то жив.',
+        text: 'Из глубины ответили три удара. Здесь можно вдохнуть. К следующему колоколу плыви под камнем вправо.',
+        textTg: 'Аз қаъри об се бор ҷавоб доданд. Ин ҷо нафас гир. Аз зери санг ба рост, ба паноҳгоҳи навбатӣ шино.',
+        textEn: 'Three knocks answered from below. There is air here. Swim below the rock to the next opening on the right.',
       },
       {
         type: 'sign',
@@ -78,9 +81,9 @@ export const deep: RoomDef[] = [
         text: 'Воздух держится под каменными козырьками. Пережди, пока дыхание выровняется. Следующий карман — выше справа.',
       },
       { type: 'current', x: 32, y: 24, w: 25, h: 5, flow: -0.65, readable: true },
-      { type: 'enemy', kind: 'jelly', x: 36, y: 26 },
-      { type: 'enemy', kind: 'fish', x: 72, y: 17 },
-      { type: 'enemy', kind: 'fish', x: 18, y: 14 },
+      { type: 'enemy', kind: 'jelly', x: 34, y: 29 },
+      { type: 'enemy', kind: 'fish', x: 72, y: 25 },
+      { type: 'enemy', kind: 'fish', x: 12, y: 12 },
       ...cache('l_tunnel:diver', 3, 30, 5, 45),
     ],
     {

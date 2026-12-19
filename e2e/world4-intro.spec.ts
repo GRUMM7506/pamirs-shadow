@@ -184,3 +184,43 @@ test('Экспедиция: титры остаются отдельно от п
     return [p.id, p.def?.id, p.player?.cx, p.player?.bottom, p.save?.abilities];
   })).toEqual(['Play', 'c_roof', 568, 384, []]);
 });
+
+test('Оба стука на Крыше дают видимые искры, не затрагивая управление и субтитры', async ({ page }) => {
+  await page.goto('/?world=expedition&hd=1');
+  await page.waitForFunction(() => (window as unknown as Win).__game?.scene?.id === 'Title');
+  const frames = await page.evaluate(() => {
+    const { __game: g, __loop: loop } = window as unknown as Win;
+    loop.stop();
+    (g.scene as Title).mainPick('Вступление');
+    for (let i = 0; i < 80 && (g.scene?.id !== 'Prologue' || g.fading); i++) g.update();
+    const scene = g.scene as unknown as { id: string; tick: number; still: boolean };
+    if (scene.id !== 'Prologue') throw Error(scene.id);
+    const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+    const c = canvas.getContext('2d')!;
+    const read = () => c.getImageData(0, 0, canvas.width, canvas.height).data;
+    return [2462, 2478, 2500, 2588].map(t => {
+      while (scene.tick < t) g.update();
+      scene.still = true;
+      g.render(1);
+      g.render(1);
+      const reduced = read();
+      scene.still = false;
+      g.render(1);
+      const animated = read();
+      let count = 0, low = 0;
+      for (let i = 0; i < animated.length; i += 4) {
+        const delta = Math.abs(animated[i]! - reduced[i]!) + Math.abs(animated[i + 1]! - reduced[i + 1]!)
+          + Math.abs(animated[i + 2]! - reduced[i + 2]!);
+        if (delta < 12) continue;
+        count++;
+        if (Math.floor(i / 4 / canvas.width) > canvas.height * .66) low++;
+      }
+      return { count, low };
+    });
+  });
+  expect(frames[0]).toEqual({ count: 0, low: 0 });
+  expect(frames[1]!.count).toBeGreaterThan(8);
+  expect(frames[2]!.count).toBeGreaterThan(8);
+  expect(frames[3]).toEqual({ count: 0, low: 0 });
+  expect(frames.every(f => f.low === 0)).toBe(true);
+});
