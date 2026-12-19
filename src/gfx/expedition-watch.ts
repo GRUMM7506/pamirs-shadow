@@ -63,13 +63,13 @@ export function watchArchitecture(room: RoomDef) {
       }
     }
     for (const x of [13,16]) post(x * t + 6, 8 * t + 1, 14 * t);
-    // An old sightline slot cut in the lower west wall remains bricked.
-    const lo = 41 * t;
-    box(0, lo - 50, 4 * t, 8, clay);
-    for (let y = lo - 41; y < lo; y += 7) {
-      box(0, y, 2 * t - 3, 6, y % 3 ? '#72503d' : '#895d41');
-      box(y % 2 ? 10 : 16, y, 1, 6, umber);
-    }
-    box(2 * t - 3, lo - 42, 4, 42, black);
+    // The mouth is now open. The load-bearing arch stops above the
+    // collar, and the little return boards attach to its side framing.
+    const lo = 45 * t;
+    box(0, 39 * t, 4 * t, 8, clay);
+    box(0, 39 * t + 8, 2 * t, 3, '#a67852');
+    post(5 * t + 3, 40 * t, lo);
+    post(3 * t + 5, 42 * t, lo);
+
   };
 }

@@ -225,6 +225,7 @@ test('Watch hatch: old bosses list through Continue opens the real wet reciproca
 });
 
 test('Watch lower passage: local stairs, bat telegraph and secret round trip', async({page},info)=>{
+  test.setTimeout(65_000);
   const j=await watchJourney(page,['dash','pogo','swim'],'l_cave',{l_guide_done:1,'boss:nahang':1,r_threshold_witnessed:1});
   const at=async(x:number,y:number)=>{
     await j.walk(x,.42); await j.updates(19);
@@ -271,13 +272,22 @@ test('Watch lower passage: local stairs, bat telegraph and secret round trip', a
 
   // Take the lower west ledges first: the direct route must not hand out a cache.
   await at(8.5,38);
-  await at(3.5,41);
-  expect(await j.through(left,'r_threshold_yard',45)).toMatchObject({room:tower,y:41});
-  expect((await j.preview()).neighbor).toBeUndefined();
+  await at(3.2,42);
+  await j.keys(['ArrowDown','Space'],18,15);
+  expect(await j.read()).toMatchObject({room:tower,y:45});
+  expect(await j.through(left,'r_threshold_yard',60)).toMatchObject({room:'r_threshold_yard',y:28});
+  expect(await j.through(right,tower,95)).toMatchObject({room:tower,y:45});
   expect((await j.read()).collected).not.toContain('secret:r_watch:1,4');
+
+  // Keep the future hall physically sealed even with the old witness flag.
   await j.keys(['ArrowDown','KeyX'],64,12);
   expect((await j.read()).room).toBe(tower);
-  expect((await j.preview()).neighbor).toBeUndefined();
+  await j.walk(3.3,.22);
+  await j.keys(['Space'],31,12);
+  expect((await j.read()).y).toBe(42);
+  await j.walk(4.7,.22);
+  await j.keys(['Space'],27,14);
+  expect((await j.read()).y).toBe(40);
 
   // Return up the low stairs, and deliberately head behind the eastern clay.
   const jumpRight=async(x:number,y:number)=>{
@@ -286,8 +296,14 @@ test('Watch lower passage: local stairs, bat telegraph and secret round trip', a
     await j.keys([right,'Space'],20,15);
     expect((await j.read()).y).toBe(y);
   };
-  await jumpRight(4.4,38);
+  await jumpRight(4.9,38);
   await jumpRight(9.2,35);
+  await at(13.5,35);
+  // A normal room re-entry restores the bat, but not either reward.
+  for (let i=0; i<11 && (await bats()).length; i++) {
+    await j.keys(['ArrowUp','KeyX'],7,7);
+  }
+  expect(await bats()).toHaveLength(0);
   await at(18.6,35);
   const before=await j.read();
   await j.picture(info,'watch-upper-stone-before-cache');

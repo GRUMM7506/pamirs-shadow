@@ -17,6 +17,8 @@ import { getPortrait, moodOf } from '../gfx/portraits';
 
 export interface Line {
   silent?: boolean;
+  /** Optional localized plate without changing the speaker used for portrait and layout. */
+  speakerName?: string;
   who: string;
   text: string;
 }
@@ -151,7 +153,8 @@ export class DialogModal implements Modal {
     const tx0 = portrait && !hero ? px + pw + 10 : x + 14;
     const txR = portrait && hero ? px - 10 : x + w - 14;
     // имя — на ярлычке, приколотом к верхней кромке
-    const nw = textWidth(sp.name) + 14;
+    const speakerName = line.speakerName ?? sp.name;
+    const nw = textWidth(speakerName) + 14;
     const nx = hero && portrait ? txR - nw + 4 : tx0 - 4;
     const ny = y - 6;
     ctx.fillStyle = '#140c22';
@@ -166,7 +169,7 @@ export class DialogModal implements Modal {
     ctx.fillRect(nx + nw - 3, ny + 2, 1, 1);
     ctx.fillRect(nx + 2, ny + 10, 1, 1);
     ctx.fillRect(nx + nw - 3, ny + 10, 1, 1);
-    drawCached(ctx, sp.name, nx + nw / 2, ny + 1, { align: 'center', color: sp.color, shadow: null });
+    drawCached(ctx, speakerName, nx + nw / 2, ny + 1, { align: 'center', color: sp.color, shadow: null });
     // текст печатается по буквам
     const ty = y + Math.round((h - lines.length * 11) / 2) - 1;
     let left = Math.floor(this.shown);

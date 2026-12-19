@@ -1,3 +1,4 @@
+import { THRESHOLD, YARD_BELL_GATE } from './panjakent-threshold';
 import { NAHANG_ROUTE } from './expedition-nahang';
 import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
@@ -227,17 +228,22 @@ const bell = build(
     ],
     pits: [[9, 12, 83]],
     pockets: [[14, 75, 17, 77]],
-    water: [[0, 10, 32, 83]],
+    water: [[0, 10, 32, 83], [13,84,16,84]],
     bells: [
       [18, 20, 28, 23, 19],
       [1, 35, 11, 38, 6],
       [17, 52, 28, 55, 20],
       [1, 69, 11, 71, 7],
     ],
-    openings: [[29, 40, 29, 44]],
+    openings: [[29, 40, 29, 44], [13,74,13,74], [13,81,19,83], [13,84,16,84]],
   },
   [
     { type: 'lever', x: 42, y: 10, flag: 'l_guide_done' },
+    { type: 'gate', x:13, y:84, w:4, h:1, flag:YARD_BELL_GATE, style:'shutter' },
+    { type: 'sign', x:11, y:71, afterFlag:THRESHOLD.witnessed, afterBoss:'nahang',
+      text:'Ко двору порога плыви вправо и вниз вдоль каменной опоры. На обратном пути дыши под этим сводом.',
+      textTg:'Ба ҳавлӣ аз канори сутуни сангин ба росту поён шино кун. Дар бозгашт зери ҳамин тоқ нафас гир.',
+      textEn:'For the threshold court, swim right then down beside the stone pier. On return, breathe under this arch.' },
     {
       type: 'sign',
       x: 38,

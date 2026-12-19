@@ -43,7 +43,7 @@ test('Watch does not expose future routes or duplicate its moved original reward
   expect([map.get(8,18),map.get(8,19),map.get(8,20)]).toEqual([T.EMPTY,T.EMPTY,T.ONEWAY]);
   for (const b of boundaries(watch)) for (let i=0;i<b.length;i++) {
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    if ((x===59&&y>=6&&y<=10)||(y===0&&x>=13&&x<=16)) continue;
+    if ((x===59&&y>=6&&y<=10)||(y===0&&x>=13&&x<=16)||(x===0&&y>=40&&y<=44)) continue;
     expect(map.get(x,y),`${x},${y}`).toBe(T.SOLID);
   }
 });

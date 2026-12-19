@@ -5,6 +5,8 @@ import { fallsLayout } from '../world/falls-layout';
 import { AdjacentCells } from '../gfx/adjacent-cells';
 import { stairArchitecture } from '../gfx/expedition-stair';
 import { watchArchitecture } from '../gfx/expedition-watch';
+import { drawYardBore, yardArchitecture } from '../gfx/expedition-yard';
+import { YARD_BELL_GATE } from '../world/panjakent-threshold';
 import { lineTerminal } from '../gfx/line-terminal';
 import { atlas, expedition } from '../world/expedition-mode';
 import { CLIFF } from '../world/varzob-cliff';
@@ -1242,7 +1244,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
@@ -1755,6 +1757,8 @@ export class Play implements Scene, PlayerHost {
     const shaft = dark > 0.6 ? 0 : (this.def.indoor ? 0.5 : 0.9) / (1 - dark * 0.85);
     drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     if (expedition) drawFallingWater(ctx, this.def, camX, camY, this.time);
+    if (expedition && this.def.id === 'r_threshold_yard' && gateOpen(this, YARD_BELL_GATE))
+      drawYardBore(ctx, camX, camY, this.time);
     if (expedition && this.def.id === 'c_roof')
       lineTerminal(ctx, 35 * TILE + 1 - camX, 24 * TILE - camY, this.cinematic ? this.cinematicLine : 'idle', this.time);
     this.liquids.renderBack(ctx, camX, camY, this.time);

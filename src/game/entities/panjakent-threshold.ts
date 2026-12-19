@@ -6,6 +6,8 @@ import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
 import { registerFace, type FaceDef } from '../../gfx/portraits';
 import { DialogModal, registerSpeaker } from '../../ui/dialog';
 import { THRESHOLD as T } from '../../world/panjakent-threshold';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { THRESHOLD_KEEPER as KEEPER, thresholdWitnessLines, thresholdWords } from '../../story/expedition-threshold';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { prompt } from './items';
@@ -13,7 +15,6 @@ import { prompt } from './items';
 const BRASS = '#ffd3a0';
 const OPEN = '#92d5b6';
 const FRAMES = 44;
-const KEEPER = 'panjakent_keeper';
 const FACE: FaceDef = {
   skin: '#bd8d70', hair: '#615257', hat: 'tubeteika', hatColor: '#594445',
   hatColor2: '#d4a27a', cloth: '#82716a', cloth2: '#cb9c72', beard: 'short', beardColor: '#9f9286', old: true,
@@ -38,6 +39,8 @@ export class PanjakentThreshold extends Entity {
     const f = p.save.flags;
     if (!f['boss:nahang'] && !p.save.bosses.includes('nahang')) return;
     const pl = p.player;
+    const lang = expedition && !atlas ? p.game.settings.lang : null;
+    const word = lang ? thresholdWords[lang] : null;
     if (this.weight) {
       if (f[T.lifted]) return;
       if (!pl.onGround || Math.abs(pl.cx - this.cx) > 14 || Math.abs(pl.bottom - this.y - TILE) > 2) {
@@ -48,16 +51,16 @@ export class PanjakentThreshold extends Entity {
       f[T.lifted] = 1;
       p.autosave();
       sound.sfx('gate');
-      p.toastMsg('Дверь поднялась. Смотритель ждёт у порога.', OPEN);
+      p.toastMsg(word?.lift ?? 'Дверь поднялась. Смотритель ждёт у порога.', OPEN);
       return;
     }
     if (p.modal || f[T.witnessed] || Math.abs(pl.cx - this.cx) >= 28 || Math.abs(pl.cy - this.cy) >= 25 || !p.input.pressed('up')) return;
     p.input.consume();
     if (!f[T.lifted]) {
-      p.toastMsg('Встань на медную педаль наверху. Держи вес, пока дверь не поднимется.', BRASS);
+      p.toastMsg(word?.before ?? 'Встань на медную педаль наверху. Держи вес, пока дверь не поднимется.', BRASS);
       return;
     }
-    p.modal = new DialogModal([
+    p.modal = new DialogModal(lang ? thresholdWitnessLines(lang) : [
       { who: KEEPER, text: 'Мы разворачиваем дверь наружу. Раньше после подъёма ждали, пока писарь пересчитает тех, кто уже вышел. А кто оставался внутри, в это число не попадал.' },
       { who: 'hero', text: 'На Ступенях выше написано: «Покинут без потерь».' },
       { who: KEEPER, text: 'Так было написано и в тот день, когда моя сестра не вышла. С этой стороны я насверлил новые гнёзда. Теперь не придётся ждать отметки, чтобы открыть изнутри.' },
@@ -65,12 +68,13 @@ export class PanjakentThreshold extends Entity {
     ], () => {
       f[T.witnessed] = 1;
       p.autosave();
-      p.toastMsg('Дверь закреплена открытой. Возвращайся вправо на Ступени и спускайся в Колонный зал.', OPEN);
+      p.toastMsg(word?.finish ?? 'Дверь закреплена открытой. Возвращайся вправо на Ступени и спускайся в Колонный зал.', OPEN);
     });
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
+    const word = expedition && !atlas ? thresholdWords[p.game.settings.lang] : null;
     const ready = !!f[T.lifted];
     const active = !!f['boss:nahang'] || p.save.bosses.includes('nahang');
     if (this.weight) {
@@ -85,7 +89,7 @@ export class PanjakentThreshold extends Entity {
       ctx.fillRect(x - 105, y + 16, 1, 25 + drop);
       drawStoryProp(ctx, 'pedal', x + 8, y + 16, Math.round(fill * 4));
       if (active && !ready && Math.abs(p.player.cx - this.cx) < 36 && Math.abs(p.player.cy - this.cy) < 37) {
-        drawText(ctx, 'УДЕРЖИ ВЕСОМ', x + 8, y - 20, { align: 'center', color: BRASS });
+        drawText(ctx, word?.hold ?? 'УДЕРЖИ ВЕСОМ', x + 8, y - 20, { align: 'center', color: BRASS });
         if (this.charge > 0) {
           ctx.fillStyle = '#e2bd7c';
           ctx.fillRect(x - 8, y - 8, Math.round(fill * 30), 1);
@@ -102,8 +106,8 @@ export class PanjakentThreshold extends Entity {
     if (p.player.cx < this.cx + 24) ctx.scale(-1, 1);
     ctx.drawImage(look.frames[idle]!, -NPC_CX, -NPC_FY);
     ctx.restore();
-    if (f[T.witnessed]) drawText(ctx, 'НЕ ЗАКРЫВАТЬ', x + 6, y - 58, { align: 'center', color: OPEN });
+    if (f[T.witnessed]) drawText(ctx, word?.latch ?? 'НЕ ЗАКРЫВАТЬ', x + 6, y - 58, { align: 'center', color: OPEN });
     else if (active && Math.abs(p.player.cx - this.cx) < 28 && Math.abs(p.player.cy - this.cy) < 25)
-      prompt(p, x + 8, y - 57, 'Поговорить со смотрителем');
+      prompt(p, x + 8, y - 57, word?.talk ?? 'Поговорить со смотрителем');
   }
 }
