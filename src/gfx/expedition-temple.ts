@@ -83,6 +83,12 @@ export function templeArchitecture(room:RoomDef) {
       pier(r*t,21*t,f*t,18);
       vault(l*t,r*t,22*t,38);
     }
+    // Matching west grille hardware sits at the dry threshold to the
+    // copper rail; the real Temple-flag shutter supplies the collider.
+    pier(2*t,22*t,28*t,13,true);
+    box(0,23*t-6,2*t+10,6,'#927153');
+    box(0,23*t-6,2*t+7,2,'#b38c65');
+    box(0,28*t-2,3*t,2,'#80664b');
     for (const [sx,sy,rad] of [[3,7,38],[12,7,38],[19,5,42],[26,6,42],[47,8,43],[31,23,33],[12,24,34]] as const) {
       const a=sx*t+3,b=sy*t;
       box(a-3,b-3,7,8,'#4c3228');

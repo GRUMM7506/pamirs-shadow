@@ -5,6 +5,9 @@ import { Entity } from '../entity';
 import type { Play } from '../play';
 import { prompt } from './items';
 import { RAIL_STEPS, SOGD_RAIL, SOGD_SHUTTERS } from '../../world/sogd-shutters';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { expeditionRailWords } from '../../story/expedition-rail';
+import { templeLampSolved } from '../../story/expedition-temple';
 
 const IGNITE_FRAMES = 24;
 const GOLD = '#ffc66d';
@@ -34,10 +37,14 @@ export class SogdRail extends Entity {
     if (p.save.flags[SOGD_RAIL]) return;
     const pl = p.player;
     const offset = this.cx - pl.cx;
+    const authored = expedition && !atlas && p.def.id === SOGD_RAIL;
+    const onRail = !authored || (pl.onGround && Math.abs(pl.bottom - (this.y + TILE)) <= 3 &&
+      !p.map.solidRect(pl.cx, this.cy, 1, 1));
     const atStart = Math.abs(offset) < 19 && Math.abs(this.cy - pl.cy) < 14;
     const overRail = offset >= -22 && offset <= RAIL_STEPS * TILE + 18 && Math.abs(this.cy - pl.cy) < 21;
-    if (!p.lighting || (this.live && !overRail)) {
-      if (this.live) p.toastMsg('Жилка погасла. Вернись к правой чаше.', '#dcad82');
+    const lighting = p.lighting && (!authored || (templeLampSolved(p.save) && p.has('light') && p.input.down('light')));
+    if (!lighting || !onRail || (this.live && !overRail)) {
+      if (this.live) p.toastMsg(authored ? expeditionRailWords.faded() : 'Жилка погасла. Вернись к правой чаше.', '#dcad82');
       this.live = false;
       this.warm = 0;
       this.reached = 0;
@@ -48,12 +55,13 @@ export class SogdRail extends Entity {
       if (this.warm === IGNITE_FRAMES) {
         this.live = true;
         sound.sfx('lamp');
-        p.toastMsg('Теперь иди влево по жилке, не отпуская {light}.', PALE);
+        p.toastMsg(authored ? expeditionRailWords.warmed() : 'Теперь иди влево по жилке, не отпуская {light}.', PALE);
       }
       return;
     }
     this.reached = Math.max(this.reached, Math.floor((offset + 4) / TILE));
-    if (this.reached >= RAIL_STEPS) latch(p, SOGD_RAIL, 'Свет дошёл до конца. Открылась шахта дневного окна.');
+    if (this.reached >= RAIL_STEPS)
+      latch(p, SOGD_RAIL, authored ? expeditionRailWords.walked() : 'Свет дошёл до конца. Открылась шахта дневного окна.');
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {

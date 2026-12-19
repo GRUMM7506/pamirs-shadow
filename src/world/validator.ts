@@ -620,7 +620,10 @@ export function validateWorld(
         }
         if (e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.pin, need: ['flag:' + M.left, 'flag:' + M.right, 'ab:pogo'] });
       }
-      if (e.type === 'sogdRail') keyItems.push({ room: ri, x: e.x - RAIL_STEPS, y: e.y, key: 'flag:' + SOGD_RAIL, need: 'ab:light' });
+      if (e.type === 'sogdRail') keyItems.push({
+        room: ri, x: e.x - RAIL_STEPS, y: e.y, key: 'flag:' + SOGD_RAIL,
+        need: r.def.id === SOGD_RAIL && r.def.footprint?.length === 3 ? ['ab:light', 'flag:temple:open'] : 'ab:light',
+      });
       if (e.type === 'sogdDaylight') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + SOGD_SHUTTERS, need: 'flag:' + SOGD_RAIL });
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });

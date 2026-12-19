@@ -170,7 +170,7 @@ const nativeLamp=(page:Page)=>page.evaluate(()=>{
 });
 const gate=(page:Page)=>page.evaluate(()=>{
   const p=(window as unknown as W).__game.scene as Play;
-  const e=p.ents.find(e=>'flag' in e && e.flag==='temple:open'&&'solid' in e);
+  const e=p.ents.find(e=>e.x===15*16 && 'flag' in e && e.flag==='temple:open'&&'solid' in e);
   if(!e || !('open' in e) || !('solid' in e))return null;
   return {x:e.x/16,open:Number(e.open),solid:(e.solid as {active:boolean}).active};
 });
@@ -393,25 +393,37 @@ test('Храм огня: тайник с прежним адресом даёт 
   expect((await j.read()).coins).toBe(71);
 });
 
-for(const [title,flags] of [['до розжига',win],['после розжига',{...win,...solved}]] as const){
-  test('Храм огня: нижняя Согдийская жила запечатана '+title,async({page})=>{
-    const j=await templeJourney(page,[...kit,'light'],'l_cave',{...flags},['nahang']);
-    await enterTemple(j);
-    await lowerTemple(j);
-    await j.walk(32.58,.26);
-    await j.stepJump(left,8,18);
-    await feet(j,temple,28);
-    const wall=await j.through(left,rail,275,[lightKey]);
-    expect(wall).toMatchObject({room:temple,y:28,hp:5,wet:false,deaths:0});
-    expect(wall.x).toBeCloseTo(1.3125,1);
-    expect(wall.visited).not.toContain(rail);
-    expect((await j.preview()).neighbor).toBeUndefined();
-    expect(await page.evaluate(()=>{
-      const p=(window as unknown as W).__game.scene as Play;
-      return [23,24,25,26,27].map(y=>p.map.get(0,y));
-    })).toEqual([1,1,1,1,1]);
-  });
-}
+test('Храм огня: темнота оставляет западную решётку закрытой и скрывает Галерею',async({page})=>{
+  const j=await templeJourney(page,[...kit,'light'],'l_cave',win,['nahang']);
+  await enterTemple(j);
+  await lowerTemple(j);
+  await j.walk(32.58,.26);
+  await j.stepJump(left,8,18);
+  await feet(j,temple,28);
+  const wall=await j.through(left,rail,275,[lightKey]);
+  expect(wall).toMatchObject({room:temple,y:28,hp:5,wet:false,deaths:0});
+  expect(wall.x).toBeCloseTo(2.3125,1);
+  expect(wall.visited).not.toContain(rail);
+  expect((await j.preview()).neighbor).toBeUndefined();
+  expect(await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return [23,24,25,26,27].map(y=>p.map.solidRect(16,y*16,16,16));
+  })).toEqual(Array(5).fill(true));
+});
+
+test('Храм огня: после розжига западный проход в Галерею возвращается без решения жилки',async({page})=>{
+  const j=await templeJourney(page,[...kit,'light'],'l_cave',{...win,...solved},['nahang']);
+  await enterTemple(j);
+  await lowerTemple(j);
+  await j.walk(32.58,.26);
+  await j.stepJump(left,8,18);
+  await feet(j,temple,28);
+  const arrived=await j.through(left,rail,275);
+  expect(arrived).toMatchObject({room:rail,y:45,hp:5,wet:false,deaths:0});
+  expect(arrived.flags.r_sogd_rail).toBeFalsy();
+  const returned=await j.through(right,temple,95);
+  expect(returned).toMatchObject({room:temple,y:28,hp:5,wet:false,deaths:0});
+});
 
 test('Храм огня: доверенное удержание сенсорной кнопки Свет меняет реальную решётку',async({browser,baseURL},info)=>{
   const mobile=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});

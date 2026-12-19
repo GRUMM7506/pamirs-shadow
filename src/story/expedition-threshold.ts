@@ -5,6 +5,7 @@ import { THRESHOLD } from '../world/panjakent-threshold';
 import { local } from './lost-address';
 import { courtLetterResolved } from './expedition-court';
 import { templeLampSolved } from './expedition-temple';
+import { SOGD_RAIL } from '../world/sogd-shutters';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -72,12 +73,30 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (railBuilt && room === SOGD_RAIL) {
+    if (f[SOGD_RAIL]) return yardGoal('r_temple',
+      'Противовес поднят. В Храм можно вернуться направо; нижняя шахта пока за камнем.',
+      'Вазна боло рафт. Ба Маъбад аз рост баргард; чоҳи поён ҳоло пушти санг аст.',
+      'The counterweight is up. Return right to the Temple; the lower shaft is still sealed.');
+    if (!s.abilities.includes('light')) return yardGoal(shrineBuilt ? 'r_shrine' : 'r_temple',
+      'Для медной жилки нужен дар света. Обратно в Храм иди направо.',
+      'Барои рахи мис бахшоиши нур лозим аст. Ба Маъбад аз рост баргард.',
+      'The copper rail needs the gift of Light. Return right to the Temple.');
+    return yardGoal(SOGD_RAIL,
+      'Стой у правой чаши и держи Свет до розжига. Затем иди влево, не отпуская.',
+      'Назди косаи рост исту нурро то фурӯзон шудан нигоҳ дор. Сипас ба чап рав.',
+      'Hold Light at the right bowl until it ignites, then walk left without letting go.');
+  }
   if (templeBuilt && room === 'r_temple') {
+    if (railBuilt && templeLampSolved(s)) return yardGoal(SOGD_RAIL,
+      'К медной жилке спустись по лестнице и иди налево. Двор остался наверху справа.',
+      'Ба рахи мис аз зинаҳо фуро ва ба чап рав. Ҳавлӣ дар боло аз рост аст.',
+      'Take the lower stairs left to the copper rail. The Court is still upstairs to the right.');
     if (templeLampSolved(s)) return yardGoal('r_court',
       'Внутренняя решётка поднята. Вернуться во Двор можно через восточную дверь.',
       'Панҷараи дарунӣ боло аст. Аз дари шарқӣ ба Ҳавлӣ баргард.',
