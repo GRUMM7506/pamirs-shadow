@@ -233,7 +233,7 @@ export class Play implements Scene, PlayerHost {
   private hitsN = 0;
   private dashesN = 0;
   /** Шарф героя: лента с физикой, только картинка. */
-  scarf = new Ribbon(8, 2.1, 3.2, 1.4);
+  scarf = new Ribbon();
   /** Как выглядит герой: кадры, маятник чароға, послеобразы (только картинка). */
   heroView = new HeroView();
   private ghostView = new GhostView();

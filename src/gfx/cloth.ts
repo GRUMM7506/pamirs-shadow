@@ -1,174 +1,124 @@
-/**
- * Лента на ветру: цепочка точек (интегратор Верле). Шарф героя тянется за шеей, провисает,
- * полощется на бегу и взлетает при падении. Только картинка — на игру не влияет и случайность не трогает.
- */
-import { HD } from './hd';
+/** Складка шарфа в системе плеча. Это только анимация: узел не тянет за собой мировые координаты. */
+const SAMPLES = 7;
+const LAST = SAMPLES - 1;
+const STEP = 11.6 / LAST;
+const WIDTH = [1.3, 2.7, 3.35, 3.4, 3.05, 2.55, 1.9];
+const clamp = (x: number, min: number, max: number): number => Math.max(min, Math.min(max, x));
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 export class Ribbon {
-  readonly n: number;
-  private x: Float32Array;
-  private y: Float32Array;
-  private px: Float32Array;
-  private py: Float32Array;
-  /** Положения на прошлом шаге — для сглаживания между шагами симуляции. */
-  private ox: Float32Array;
-  private oy: Float32Array;
-  private rx: Float32Array;
-  private ry: Float32Array;
-  private t = 0;
   private back = 0;
+  private t = 0;
+  private stream = 0;
+  private prevStream = 0;
+  private fall = 0;
+  private prevFall = 0;
+  private spread = 1;
+  private prevSpread = 1;
+  private widthScale = 1;
+  private x = new Float32Array(SAMPLES);
+  private y = new Float32Array(SAMPLES);
+  private nx = new Float32Array(SAMPLES);
+  private ny = new Float32Array(SAMPLES);
 
-  constructor(
-    n: number,
-    private seg: number,
-    private w0: number,
-    private w1: number,
-  ) {
-    this.n = n;
-    this.x = new Float32Array(n);
-    this.y = new Float32Array(n);
-    this.px = new Float32Array(n);
-    this.py = new Float32Array(n);
-    this.ox = new Float32Array(n);
-    this.oy = new Float32Array(n);
-    this.rx = new Float32Array(n);
-    this.ry = new Float32Array(n);
+  /** Боковой поток разворачивает складку; вертикальный запаздывает относительно движения плеча. */
+  update(back: number, vx: number, vy: number, wind: number, submerged: boolean): void {
+    this.t += submerged ? 0.2 : 0.43;
+    this.prevStream = this.stream;
+    this.prevFall = this.fall;
+    this.prevSpread = this.spread;
+
+    if (this.back && this.back !== back) {
+      // На развороте ткань сначала прячется за плечом, затем расправляется уже за новой спиной.
+      this.prevSpread = this.spread = 0.09;
+    } else this.spread = lerp(this.spread, 1, 0.22);
+    this.back = back;
+
+    const drag = submerged ? 0.66 : 1;
+    const speed = Math.abs(vx) / 3.3 + clamp(wind * back, -1, 1) * 0.17;
+    this.stream = lerp(this.stream, clamp(speed * drag, 0, 1), Math.abs(vx) > 3.3 ? 0.52 : 0.26);
+    this.fall = lerp(this.fall, clamp(vy * 0.085, -0.32, 0.58) * drag, 0.27);
   }
 
-  /** Сложить ленту в точку привязки (телепорт, новая комната). */
-  reset(ax: number, ay: number, dir: number): void {
-    for (let i = 0; i < this.n; i++) {
-      this.x[i] = this.px[i] = this.ox[i] = ax - dir * i * this.seg * 0.5;
-      this.y[i] = this.py[i] = this.oy[i] = ay + i * this.seg * 0.8;
-    }
-  }
-
-  /**
-   * Шаг симуляции. (ax, ay) — узел у шеи; back — куда «назад» (−направление взгляда);
-   * wind — ветер комнаты; floorY — ниже не падать (земля под ногами).
-   */
-  update(ax: number, ay: number, back: number, wind: number, floorY: number): void {
-    const { x, y, px, py, n, seg } = this;
-    this.t++;
-    // Разворот проходит через инерцию ткани, без щелчка на другую сторону.
-    this.back += (back - this.back) * 0.18;
-    this.ox.set(x);
-    this.oy.set(y);
-    // слишком далеко от привязки (смена комнаты) — не тянуть через весь экран
-    if (Math.abs(x[0]! - ax) + Math.abs(y[0]! - ay) > 48) this.reset(ax, ay, -back);
+  render(ctx: CanvasRenderingContext2D, ax: number, ay: number, back: number, a: number, floorY: number, color: string, shade: string, outline: string, accent?: string): void {
+    const stream = lerp(this.prevStream, this.stream, a);
+    const fall = lerp(this.prevFall, this.fall, a);
+    // Может отличаться только при смене позы под меню, когда шаг симуляции остановлен.
+    const spread = back === this.back || this.back === 0 ? lerp(this.prevSpread, this.spread, a) : 0.28;
+    this.widthScale = 0.62 + 0.38 * spread;
+    const { x, y, nx, ny } = this;
     x[0] = ax;
     y[0] = ay;
-    for (let i = 1; i < n; i++) {
-      const k = i / (n - 1);
-      const vx = (x[i]! - px[i]!) * 0.86;
-      // вверх лента сама не летит: рывок узла (приземлился, встал) иначе подбрасывает её выше головы
-      const vy = Math.max(-0.9, (y[i]! - py[i]!) * 0.86);
-      px[i] = x[i]!;
-      py[i] = y[i]!;
-      // лёгкая ткань: слабая тяжесть, ветер и постоянное трепетание
-      const flutter = Math.sin(this.t * 0.21 + i * 1.1) * 0.05 + Math.sin(this.t * 0.13 + i * 0.7) * 0.04;
-      x[i] = x[i]! + vx + this.back * (0.12 + 0.06 * k) + wind * (0.1 + 0.12 * k) + flutter * (0.4 + Math.abs(wind) * 2);
-      y[i] = y[i]! + vy + 0.07 + flutter * 0.5;
+    const phase = this.t + a * 0.3;
+    for (let i = 1; i < SAMPLES; i++) {
+      const r = (i - 0.5) / LAST;
+      const curl = Math.sin(phase - r * 4.8) * (0.10 + stream * 0.16) * r;
+      const angle = clamp(0.30 + (1.04 - stream * 0.64) * r - stream * 0.42 - fall * (0.48 + 0.52 * r) + curl, -0.38, 1.45);
+      x[i] = x[i - 1]! + back * Math.cos(angle) * STEP * spread;
+      y[i] = Math.min(floorY, Math.max(ay - 1.8, y[i - 1]! + Math.sin(angle) * STEP));
     }
-    // У шеи ткань выходит вбок поверх плеча, затем свободно провисает.
-    // Это сохраняет читаемый кончик даже в безветренном покое.
-    x[1] = ax + this.back * seg * 0.9;
-    y[1] = ay + seg * 0.4;
-    for (let it = 0; it < 3; it++) {
-      for (let i = 1; i < n; i++) {
-        const dx = x[i]! - x[i - 1]!;
-        const dy = y[i]! - y[i - 1]!;
-        const d = Math.hypot(dx, dy) || 0.001;
-        const k = seg / d;
-        x[i] = x[i - 1]! + dx * k;
-        y[i] = y[i - 1]! + dy * k;
-        if (y[i]! > floorY) y[i] = floorY;
-      }
+    for (let i = 0; i < SAMPLES; i++) {
+      const fr = Math.max(0, i - 1);
+      const to = Math.min(LAST, i + 1);
+      const dx = x[to]! - x[fr]!;
+      const dy = y[to]! - y[fr]!;
+      const d = Math.hypot(dx, dy) || 1;
+      // Обе ориентации имеют тень с одной и той же стороны полотна.
+      nx[i] = -dy * back / d;
+      ny[i] = dx * back / d;
+    }
+
+    this.fill(ctx, -1, 1, 0.28, outline);
+    this.fill(ctx, -1, 1, 0, color);
+    this.fill(ctx, -0.09, 1, 0, shade);
+    if (accent) {
+      // Одна матовая уточная полоса перед косым подрубленным краем.
+      const i = LAST - 1;
+      const w = WIDTH[i]! * 0.5 * this.widthScale;
+      const alpha = ctx.globalAlpha;
+      ctx.globalAlpha = alpha * 0.66;
+      ctx.beginPath();
+      ctx.moveTo(x[i]! - nx[i]! * w * 0.78, y[i]! - ny[i]! * w * 0.78);
+      ctx.lineTo(x[i]! + nx[i]! * w * 0.72 + back * 0.37, y[i]! + ny[i]! * w * 0.72);
+      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = accent;
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
     }
   }
 
-  /**
-   * Лента с тёмной обводкой и тенью по нижней кромке. accent — поперечные полосы, как на атласе
-   * (таджикская ткань с переливом): по ним видно, как шарф перекручивается и полощется.
-   */
-  render(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number, color: string, shade: string, outline: string, accent?: string, anchorX?: number, anchorY?: number): void {
-    const { n, rx, ry } = this;
-    const dx = anchorX === undefined ? 0 : anchorX - (this.ox[0]! + (this.x[0]! - this.ox[0]!) * a - camX);
-    const dy = anchorY === undefined ? 0 : anchorY - (this.oy[0]! + (this.y[0]! - this.oy[0]!) * a - camY);
-    for (let i = 0; i < n; i++) {
-      rx[i] = this.ox[i]! + (this.x[i]! - this.ox[i]!) * a - camX + dx;
-      ry[i] = this.oy[i]! + (this.y[i]! - this.oy[i]!) * a - camY + dy;
-    }
-    const o = 1 / Math.min(2, HD.s) + 0.35;
-    this.shape(ctx, o, 0);
-    ctx.fillStyle = outline;
-    ctx.fill();
-    this.shape(ctx, 0, 0);
-    ctx.fillStyle = shade;
-    ctx.fill();
-    // светлая сторона — верхняя половина ленты
-    this.shape(ctx, 0, 0.55);
-    ctx.fillStyle = color;
-    ctx.fill();
-    if (accent) this.bands(ctx, accent);
+  /** Мягкая читаемость в тумане; повторяем складку за спрайтом, не залив её ярким цветом. */
+  renderLift(ctx: CanvasRenderingContext2D, color: string, shade: string): void {
+    this.fill(ctx, -1, 1, 0, color);
+    this.fill(ctx, -0.09, 1, 0, shade);
   }
 
-  /** Та же лента одним цветом по точкам последнего render (повторный проход поверх тумана). */
-  renderFlat(ctx: CanvasRenderingContext2D, color: string): void {
-    this.shape(ctx, 0, 0);
-    ctx.fillStyle = color;
-    ctx.fill();
-  }
-
-  /** Поперечные полосы атласа на нескольких узлах. */
-  private bands(ctx: CanvasRenderingContext2D, color: string): void {
-    const { n, rx, ry } = this;
+  private fill(ctx: CanvasRenderingContext2D, upper: number, lower: number, grow: number, color: string): void {
+    const { x, y, nx, ny } = this;
+    const sense = Math.sign(x[LAST]! - x[0]!);
+    const scale = 0.5 * this.widthScale;
     ctx.beginPath();
-    for (let i = n - 3; i < n - 1; i++) {
-      const tx = rx[i + 1]! - rx[i - 1]!;
-      const ty = ry[i + 1]! - ry[i - 1]!;
-      const d = Math.hypot(tx, ty) || 1;
-      const k = i / (n - 1);
-      const w = (this.w0 + (this.w1 - this.w0) * k) * 0.5 * 0.9;
-      const nx = (ty / d) * w;
-      const ny = (-tx / d) * w;
-      // зубец: полоса чуть наискось — так выглядит переход цвета на атласе
-      ctx.moveTo(rx[i]! + nx, ry[i]! + ny);
-      ctx.lineTo(rx[i]! - nx + (tx / d) * 0.8, ry[i]! - ny + (ty / d) * 0.8);
-    }
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
-  }
-
-  private shape(ctx: CanvasRenderingContext2D, grow: number, inset: number): void {
-    const { n, rx, ry } = this;
-    ctx.beginPath();
-    // верхняя кромка туда, нижняя обратно
     for (let pass = 0; pass < 2; pass++) {
-      for (let j = 0; j < n; j++) {
-        const i = pass === 0 ? j : n - 1 - j;
-        const i0 = Math.max(0, i - 1);
-        const i1 = Math.min(n - 1, i + 1);
-        let tx = rx[i1]! - rx[i0]!;
-        let ty = ry[i1]! - ry[i0]!;
-        const d = Math.hypot(tx, ty) || 1;
-        tx /= d;
-        ty /= d;
-        const k = i / (n - 1);
-        const w = (this.w0 + (this.w1 - this.w0) * k) * 0.5;
-        // нормаль всегда с одной стороны ленты: при перегибе она не перекручивается
-        const nx = ty;
-        const ny = -tx;
-        const side = pass === 0 ? w + grow : inset > 0 ? w * (1 - inset * 2) : -(w + grow);
-        const ex = i === n - 1 ? tx * grow : i === 0 ? -tx * grow : 0;
-        const ey = i === n - 1 ? ty * grow : i === 0 ? -ty * grow : 0;
-        const x = Math.round((rx[i]! + nx * side + ex) * 2) / 2;
-        const y = Math.round((ry[i]! + ny * side + ey) * 2) / 2;
-        if (pass === 0 && j === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      const order = pass === 0 ? 1 : -1;
+      const side = pass === 0 ? upper : lower;
+      for (let k = 0; k < SAMPLES; k++) {
+        const i = pass === 0 ? k : LAST - k;
+        const width = WIDTH[i]! * scale * side - grow * order;
+        // Последние доли полотна подрезаны наискось, но конец не заострён.
+        const hem = i === LAST && pass === 1 ? -0.48 : 0;
+        const px = x[i]! + nx[i]! * width + sense * hem;
+        const py = y[i]! + ny[i]! * width;
+        if (pass === 0 && k === 0) ctx.moveTo(px, py);
+        else if (k === 0 || k === SAMPLES - 1) ctx.lineTo(px, py);
+        else {
+          const j = i + order;
+          const w = WIDTH[j]! * scale * side - grow * order;
+          ctx.quadraticCurveTo(px, py, (px + x[j]! + nx[j]! * w) / 2, (py + y[j]! + ny[j]! * w) / 2);
+        }
       }
     }
     ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
   }
 }

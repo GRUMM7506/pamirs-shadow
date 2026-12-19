@@ -168,58 +168,86 @@ function drone(z: string): MobKit {
   const W = 24;
   const H = 20;
   const o = { rim: z === 'city' ? '#3fe0d0' : rimOf(z), rimA: 0.35 };
-  const CY = '#3fe0d0';
+  const enamel = mat(['#292329', '#4d3d39', '#756050', '#ae906e', '#d1b892', '#efe0bf'], { base: 3.4 });
+  const stripe = mat(['#38213a', '#533040', '#814550', '#b9665f', '#db9280'], { base: 2.7 });
+  const cyan = '#3fe0d0';
   const fr = (i: number, mode: 'hover' | 'wind' | 'dive' | 'hurt'): MobFrame =>
     mk(W, H, 12, 14, o, (a) => {
-      const tilt = mode === 'wind' ? -0.32 : mode === 'dive' ? 0.42 : mode === 'hurt' ? 0.25 : S(i * 1.6) * 0.06;
-      const bob = mode === 'hover' && i % 4 >= 2 ? 1 : 0;
+      const tilt = mode === 'wind' ? -0.28 : mode === 'dive' ? 0.31 : mode === 'hurt' ? 0.2 : S(i * 1.6) * 0.05;
+      const bob = mode === 'hover' && i >= 2 ? 1 : 0;
       const cx = 12;
-      const cy = 9 + bob;
-      // теневые щупальца под корпусом — дрон заражён
-      for (let k = 0; k < 3; k++) {
-        const bx = cx - 3 + k * 3;
-        const sw = S(i * 1.4 + k * 1.9) * 1.4 + (mode === 'dive' ? -2 : 0);
-        const len = 5 + (k === 1 ? 2 : 0) + (mode === 'wind' ? 1 : 0);
-        a.taper(bx, cy + 3, bx + sw, cy + 3 + len, 2, 0.6, SH, -0.5);
-      }
-      // плечи винтов
+      const cy = 9 + bob + (mode === 'dive' ? 0.8 : 0);
+      const c = C(tilt);
+      const s = S(tilt);
+      const at = (u: number, v: number): [number, number] => [cx + u * c - v * s, cy + u * s + v * c];
+      const plate = (pts: readonly [number, number][], m: Mat, l = 0): void =>
+        a.poly(pts.flatMap(([u, v]) => at(u, v)), m, l);
+      const seam = (u: number, v: number, u2: number, v2: number, m: Mat, l = 0, th = 1): void =>
+        a.line(...at(u, v), ...at(u2, v2), m, l, th);
+      const mark = (u: number, v: number, m: Mat, l = 0): void => a.px(...at(u, v), m, l, true);
+      const warm = mode === 'wind' || mode === 'dive';
+
+      // Под грузовой защёлкой проступает тень. Она не перебивает силуэт аппарата.
+      a.g = 3;
+      const drift = S(i * 1.8) * 0.8 - (mode === 'dive' ? 2.4 : 0);
+      a.taper(...at(-2.8, 3), ...at(-3.4 + drift, 7.15), 2.4, 1.2, SH, 0.6);
+      a.taper(...at(-0.5, 4), ...at(0.5 + drift, 7), 2, 1.2, SH, 0.4);
+      a.soft(...at(-3.2 + drift, 7), '#513569', 0.46);
+
+      // Гнутые подвесы под грузовым отсеком и шарниры на выносных тягах.
       a.g = 2;
-      const ax = C(tilt);
-      const ay = S(tilt);
-      a.line(cx - 4 * ax, cy - 4 * ay - 1, cx - 9 * ax, cy - 9 * ay - 3, METAL, -0.5, 1);
-      a.line(cx + 4 * ax, cy + 4 * ay - 1, cx + 9 * ax, cy + 9 * ay - 3, METAL, -0.5, 1);
-      // корпус
+      seam(-5, 2, -6, 5, METAL, 0.2);
+      seam(-6, 5, -3, 5, METAL, 0.6);
+      seam(2, 3, 3, 5, METAL, 0.05);
+      seam(3, 5, 5, 5, METAL, 0.65);
+      seam(-4.7, -1.65, -7.6, -3.8, METAL, 0.8);
+      seam(4.3, -1.65, 6.85, -3.45, METAL, 1);
+
+      // Ремонтированный задний угол и крышка старого городского экспедиционного ящика.
       a.g = 1;
-      a.rell(cx, cy, 6.2, 4.2, tilt, METAL);
-      a.rell(cx - 0.5 * ay, cy - 3.2, 3.4, 1.6, tilt, METAL, 0.8);
-      // неоновая полоса снизу
-      for (let k = -3; k <= 3; k++) a.glow(Math.round(cx + k * ax + 3.3 * -ay), Math.round(cy + 3.3 * ax + k * ay), mode === 'hurt' ? '#7a2a4a' : PINK);
-      // объектив: тёмное кольцо и зрачок
-      const lx = cx + 3.4 * ax - 0.3 * ay;
-      const ly = cy + 3.4 * ay - 0.5;
-      a.ell(lx, ly, 2.4, 2.4, METAL, -2);
-      const lc = mode === 'wind' || mode === 'dive' ? PINK : CY;
-      const hot = mode === 'wind' || mode === 'dive' ? PINK_W : '#e0fff8';
+      plate([[-7, -1], [-5.8, -3.6], [1.8, -4.7], [4.9, -3.4], [6.8, -1.4],
+        [6.5, 2.4], [3.9, 3.7], [-4.4, 3.6], [-6.8, 1.6]], METAL, 0.65);
+      plate([[-5.5, -2.2], [-4.4, -3.5], [0.5, -3.9], [2, -2.6], [1.5, 1.8],
+        [-3.8, 2.4], [-5.5, 1]], enamel);
+      seam(-4.2, -2.8, -0.4, -3.1, enamel, 1.2);
+      seam(-4.4, 0.4, -2.8, -1, stripe, 0.3);
+      seam(-2.8, -1, -1.2, 0.2, stripe, 0.3);
+      mark(-4.8, 1.3, METAL, -0.3);
+      mark(-1, 1.8, METAL, 0.45);
+      seam(-3.8, 2.8, 0, 2.8, METAL, -1);
+      mark(-1.8, 3, STEEL, -0.55);
+
+      // Утопленный объектив справа — прицел смотрит в ту же сторону, что корпус.
+      a.g = 4;
+      plate([[1.8, -2.4], [4.7, -2.5], [6.6, -1], [6.2, 1.9], [3.5, 2.4], [2, 1]],
+        METAL, -0.8);
+      seam(3.4, -2.15, 5.15, -1.6, STEEL, -0.6);
+      const [lx, ly] = at(4.5, 0);
+      a.ell(lx + 0.5, ly + 0.5, 1.2, 1.15, METAL, -2);
       if (mode !== 'hurt') {
-        a.glow(Math.round(lx), Math.round(ly), hot);
-        a.glow(Math.round(lx) - 1, Math.round(ly), lc);
-        a.glow(Math.round(lx), Math.round(ly) + 1, lc);
-        a.glow(Math.round(lx) - 1, Math.round(ly) + 1, lc);
-        a.glow(Math.round(lx) + 1, Math.round(ly), lc);
-      } else a.px(Math.round(lx), Math.round(ly), METAL, -3, true);
-      a.eye = [Math.round(lx), Math.round(ly)];
-      // антенна с мигалкой
-      const tx = cx - 2.5 * ax + 3.5 * ay;
-      const ty = cy - 4 - 2.5 * ay;
-      a.line(tx, ty, tx - 1, ty - 3, METAL, 0.5);
-      if (i % 4 < 2 || mode !== 'hover') a.glow(Math.round(tx - 1), Math.round(ty - 4), '#ff4a3a');
-      // винты: размытые диски
-      for (const sgn of [-1, 1]) {
-        const rx = cx + sgn * 9 * ax;
-        const ry = cy + sgn * 9 * ay - 4;
-        a.px(rx, ry + 1, METAL, 1);
-        const wide = (i + (sgn > 0 ? 1 : 0)) % 2 ? 4 : 3;
-        for (let k = -wide; k <= wide; k++) a.soft(rx + k, ry, k === 0 ? '#c8d0f0' : '#8a92b8', 0.7 - Math.abs(k) * 0.12);
+        a.eye = [Math.round(lx), Math.round(ly)];
+        a.glow(lx, ly, warm ? (mode === 'wind' && i === 0 ? '#ffac50' : '#ffdb8b') : cyan);
+        if (warm) {
+          a.glow(...at(5.35, 0.6), '#ff7543');
+          // Две щели зарядки: видны даже если объектив сливается с огнями города.
+          a.glow(...at(1.7, 2.7), mode === 'wind' && i === 0 ? '#d96e3a' : '#ff9a4e');
+          a.glow(...at(3.25, 2.4), mode === 'dive' ? '#ffe098' : '#f48b48');
+        }
+      }
+
+      // Короткая погнутая антенна и два мотора с видимыми стойками к лопастям.
+      a.g = 5;
+      seam(-4, -3.2, -3.5, -5.4, METAL, 1);
+      mark(-3.5, -5.4, stripe, 0.9);
+      for (const sign of [-1, 1]) {
+        const u = sign < 0 ? -7.6 : 6.85;
+        const v = sign < 0 ? -3.8 : -3.45;
+        a.ell(...at(u, v + 0.1), 1.55, 1.15, METAL, sign < 0 ? 0.8 : 1.3);
+        seam(u, v + 0.1, u, v - 1.1, STEEL, -0.1);
+        const spread = (i + (sign > 0 ? 1 : 0)) % 2 ? 2.1 : 1.6;
+        for (let k = -2; k <= 2; k++) {
+          a.soft(...at(u + k * spread / 2, v - 2.6), k === 0 ? '#b8bbca' : '#818ba0', 0.74 - Math.abs(k) * 0.2);
+        }
       }
     });
   return {
@@ -229,7 +257,7 @@ function drone(z: string): MobKit {
       dive: [fr(0, 'dive'), fr(1, 'dive')],
       hurt: [fr(0, 'hurt')],
     },
-    eye: '#3fe0d0',
+    eye: cyan,
     rim: o.rim,
   };
 }

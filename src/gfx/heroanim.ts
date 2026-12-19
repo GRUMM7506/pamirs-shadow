@@ -299,12 +299,9 @@ export class HeroView {
     this.sy = sy;
     this.meta = heroMeta(f);
 
-    // шарф — от узла на шее этого кадра
     const dir = flip ? -1 : 1;
     const m = this.meta;
-    const ax = p.cx + (m ? m.nx * dir * p.squashX * sx : -2.5 * dir);
-    const ay = p.bottom + (m ? m.ny : -15.5) * p.squashY * sy;
-    h.scarf.update(ax, ay, -dir, h.wind() * 1.2, ground ? p.bottom - 1 : 1e9);
+    h.scarf.update(-dir, vx, vy, h.wind(), p.inWater);
 
     this.updateLamp(h, dir);
     // искры срываются с острия дуги удара
@@ -535,12 +532,12 @@ export class HeroView {
     this.rsy = p.squashY * this.sy;
     this.ralpha = alpha;
     this.rwhite = white;
-    drawFrame(ctx, f, x, y, this.flip, white, this.rsx, this.rsy);
-    // Ближний край ткани лежит поверх рюкзака; привязка совпадает с позой даже при паузе.
+    // Свободный конец проходит за плечом: лицо, ворот и ближний узел остаются поверх него.
     const dir = this.flip ? -1 : 1;
     const nx = x + (this.meta?.nx ?? -2.5) * dir * this.rsx;
     const ny = y + (this.meta?.ny ?? -15.5) * this.rsy;
-    h.scarf.render(ctx, camX, camY, a, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, SCARF.outline, white ? '#ffffff' : SCARF.accent, nx, ny);
+    h.scarf.render(ctx, nx, ny, -dir, a, p.onGround ? y - 1 : Infinity, white ? '#ffffff' : SCARF.color, white ? '#ffffff' : SCARF.shade, white ? '#ffffff' : SCARF.outline, white ? undefined : SCARF.accent);
+    drawFrame(ctx, f, x, y, this.flip, white, this.rsx, this.rsy);
     this.renderLamp(ctx, x, y, a, white, this.rsy);
     ctx.globalAlpha = 1;
   }
@@ -558,9 +555,9 @@ export class HeroView {
     if (fog && h.atmos.fog && h.floorY > 0) k = Math.max(k, Math.min(1, Math.max(0, (p.bottom - h.floorY + 60) / 18)) * (fog === 1 ? 0.25 : 0.58));
     if (k < 0.04) return;
     ctx.globalAlpha = k * this.ralpha;
-    // шарф тоже: иначе розовая лента остаётся в тумане, а тело уже проступило
+    // Шарф проступает вместе с телом, но по-прежнему лежит позади плеча.
+    h.scarf.renderLift(ctx, SCARF.color, SCARF.shade);
     drawFrame(ctx, f, this.rx, this.ry, this.flip, false, this.rsx, this.rsy);
-    h.scarf.renderFlat(ctx, SCARF.color);
     this.renderLamp(ctx, this.rx, this.ry, a, false, this.rsy);
     ctx.globalAlpha = 1;
   }

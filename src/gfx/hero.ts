@@ -84,7 +84,7 @@ const C: Record<string, string> = {
   teaIn: '#b8642a',
 };
 
-/** Цвета шарфа — для ленты, которая рисуется поверх спрайта (gfx/cloth.ts). */
+/** Цвета шарфа — для ленты, которая рисуется за спрайтом (gfx/cloth.ts). */
 export const SCARF = { color: C.scarf!, shade: C.scarfD!, accent: C.scarfL!, outline: OUTLINE };
 
 // ── буфер материалов ──
@@ -584,20 +584,18 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     if (tf > 0.5) r.dot(hx0 - 2, hy0 + 2, HEAD_PAL.H as string);
   }
   const kn = at(tl + 0.2, 0);
-  // Обёрнутый ворот, объёмный узел и короткий второй конец вдоль груди.
+  // Обёрнутый ворот и сложенный узел; единственный свободный конец рисуется за плечом.
   // Все точки в системе торса: складки наклоняются вместе с позой.
   r.begin(FIXED);
   const collarBack = at(tl + 0.7, -2);
   const collarFront = at(tl - 0.3, 1.8);
   r.stroke(collarBack[0], collarBack[1], collarFront[0], collarFront[1], 3, C.scarfD);
   r.stroke(collarBack[0], collarBack[1] - 0.5, kn[0], kn[1], 2, C.scarf);
-  const end = at(tl - 4, 0.9);
-  r.stroke(kn[0], kn[1], end[0], end[1], 2, C.scarfD);
-  r.stroke(kn[0] + 0.5, kn[1], end[0] + 0.5, end[1] - 1, 1, C.scarf);
-  r.dot(end[0], end[1], C.scarfL!);
-  r.stroke(kn[0] - 1, kn[1], kn[0], kn[1] + 1, 2, C.scarfD);
+  const fold = at(tl - 1.25, -0.55);
+  r.stroke(kn[0] - 1, kn[1], fold[0], fold[1], 2, C.scarfD);
   r.dot(kn[0] - 1, kn[1] - 1, C.scarf!);
-  r.dot(kn[0], kn[1], C.scarfL!);
+  r.dot(kn[0], kn[1], C.scarf!);
+  r.dot(fold[0], fold[1], C.scarfL!);
 
   // 5. ближняя нога, ближняя рука
   if (pose.cross) crossLeg(false);
