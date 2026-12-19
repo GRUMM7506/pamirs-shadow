@@ -20,7 +20,7 @@ export class ChaykhanaMenu implements Modal {
     const out = ['Отдохнуть ещё'];
     if (p.save.amulets.length > 0) out.unshift('Амулеты');
     // дорога открывается, когда есть куда ехать
-    if (travelStops(p.save.visited).length > 1) out.push('В путь');
+    if (travelStops(p.save.visited, p.save.flags).length > 1) out.push('В путь');
     out.push('Встать');
     return out;
   }

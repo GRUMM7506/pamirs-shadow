@@ -438,18 +438,25 @@ for(const [lang,title,line] of [
 }
 
 for(const opened of [false,true]){
-  test('Имена: нижний карман обратим, а путь к пещерам остаётся за кладкой '+(opened?'после старого оглашения':'до оглашения'),async({page},info)=>{
+  test('Имена: нижний карман обратим, а выход к пещерам действительно проверяет оглашение '+(opened?'с сохранённым результатом':'без него'),async({page},info)=>{
     const j=await namesJourney(page,[...kit,'double','wall'],cistern,{...both,...(opened?{[publicProof]:1}:{})},['nahang','bronze']);
     await enterNames(j);
     await j.walk(85.1,.22);
-    await j.keys([right,dash],3);
-    const wall=await j.through(right,caves,110);
-    expect(wall,JSON.stringify(wall)).toMatchObject({room:names,y:28,grounded:true,hp:5});
-    expect(wall.x).toBeCloseTo(88.69,1);
-    expect(wall.visited).not.toContain(caves);
-    expect((await j.preview()).neighbor).toBeUndefined();
-    expect(await page.evaluate(()=>Array.from({length:5},(_,i)=>((window as unknown as W).__game.scene as Play).map.get(89,23+i)))).toEqual([1,1,1,1,1]);
-    await j.picture(info,'names-real-stone-before-fann');
+    if(opened){
+      await previewOpen(j,caves);
+      expect(await j.through(right,caves,110)).toMatchObject({room:caves,y:11,grounded:true,hp:5});
+      await previewOpen(j,names);
+      expect(await j.through(left,names,110)).toMatchObject({room:names,y:28,grounded:true,hp:5});
+      await j.picture(info,'names-physical-fann-return');
+    }else{
+      await j.keys([right,dash],3);
+      const wall=await j.through(right,caves,110);
+      expect(wall,JSON.stringify(wall)).toMatchObject({room:names,y:28,grounded:true,hp:5});
+      expect(wall.x).toBeCloseTo(87.69,1);
+      expect(wall.visited).not.toContain(caves);
+      expect((await j.preview()).neighbor).toBeUndefined();
+      await j.picture(info,'names-real-locked-fann-grille');
+    }
     await j.walk(75.5,.22);
     for(const f of [31,34,37,40]){
       await j.keys([down,jump],2,30);

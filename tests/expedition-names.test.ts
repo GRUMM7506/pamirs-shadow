@@ -21,7 +21,10 @@ test('Cistern and Names d224/d226 share an unconditional dry opening at the atla
 
 test('the first-time witness barrier is a solid-capped AND and the only lamp needs both genuine facts',()=>{
   const {map,ents}=parseRoom(names);
-  expect(ents.filter(e=>e.type==='gate')).toEqual([{type:'gate',x:29,y:22,h:6,flag:'all:sogd_edict:open,sogd_cloth:open',style:'light'}]);
+  expect(ents.filter(e=>e.type==='gate')).toEqual([
+    {type:'gate',x:29,y:22,h:6,flag:'all:sogd_edict:open,sogd_cloth:open',style:'light'},
+    {type:'gate',x:88,y:23,h:5,flag:'sogd_public:open',style:'shutter'},
+  ]);
   expect(ents.filter(e=>e.type==='lamp')).toEqual([{
     type:'lamp',x:53,y:21,flag:'sogd_public',need:1,requires:['sogd_edict:open','sogd_cloth:open'],
     requiresLight:true,persist:true,legacyKey:'lamp:r_sogd_names:23,14',
@@ -40,11 +43,11 @@ test('the first-time witness barrier is a solid-capped AND and the only lamp nee
   for(let y=25;y<=27;y++)expect(map.get(53,y)).toBe(T.EMPTY);
 });
 
-test('receiving pocket is reversible terrain and eastern caves stay solid regardless of Public',()=>{
+test('receiving pocket is reversible terrain, with a separately gated eastern cave aperture',()=>{
   const {map,ents}=parseRoom(names);
   for(const b of boundaries(names))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===0&&y>=23&&y<=27?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x===0||x===89)&&y>=23&&y<=27?T.EMPTY:T.SOLID);
   }
   for(const [l,r,f] of NAMES_LAYOUT.receivingTreads)for(let x=l;x<=r;x++)expect(map.get(x,f)).toBe(T.ONEWAY);
   expect(map.get(77,40)).toBe(T.SOLID);

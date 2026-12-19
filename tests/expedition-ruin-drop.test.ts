@@ -40,14 +40,15 @@ test('the Drop preserves legacy heart and secret identities but keeps them off t
   expect(map.get(82,20)).toBe(T.SOLID);
 });
 
-test('the west opens only to Edict while the Entry masonry stays intact',()=>{
+test('the west and upper corridors stay open, with a separately gated cave aperture',()=>{
   const {map,ents}=parseRoom(ruinDrop);
   for(const b of boundaries(ruinDrop)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const open=y===0&&x>=13&&x<=16 || x===0&&y>=6&&y<=10;
+    const open=y===0&&x>=13&&x<=16 || x===0&&y>=6&&y<=10 || y===33&&x>=73&&x<=76;
     expect(map.get(x,y),`${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
-  expect(ents.filter(e=>e.type==='gate')).toHaveLength(1);
+  expect(ents.filter(e=>e.type==='gate')).toHaveLength(2);
+  expect(ents).toContainEqual({type:'gate',x:73,y:32,w:4,h:1,flag:'sogd_public:open',style:'shutter'});
   for(const sign of ents.filter(e=>e.type==='sign')) for(const text of [sign.text,sign.textTg,sign.textEn]){
     if(typeof text!=='string'||!text)throw new Error('Missing Drop sign translation');
     expect(wrapText(text,170).length,text).toBeLessThanOrEqual(5);

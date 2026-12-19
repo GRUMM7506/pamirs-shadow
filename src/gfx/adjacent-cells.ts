@@ -17,6 +17,9 @@ import { clothVaultArchitecture } from './expedition-cloth';
 import { westGateArchitecture } from './expedition-west-gate';
 import { gateInsideArchitecture } from './expedition-gate-inside';
 import { cisternArchitecture } from './expedition-cistern';
+import { caveMouthArchitecture } from './expedition-cave-mouth';
+import { CAVE_MOUTH_ROOM } from '../world/cave-mouth';
+import { SOGD_PUBLIC } from '../world/sogd-evacuation';
 import { namesArchitecture } from './expedition-names';
 import { NAHANG_ROUTE } from '../world/expedition-nahang';
 import { openingInView, previewOpenings, type PreviewOpening } from '../world/preview-passages';
@@ -70,7 +73,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number) {
     if (room.indoor || (sx >= 0 && sx < map.w && sy >= 0 && sy < map.h && back[sy * map.w + sx]))
       wall[y * cell.w + x] = 1;
   }
-  const paint = stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? pamirArchitecture(room.id, true)
+  const paint = stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);
@@ -156,7 +159,11 @@ export class AdjacentCells {
       // The clay quay can be seen before the first visit, but only through
       // this authored opening, and only when its real shutters are open.
       const earnedStairView = this.room.id === 'l_tunnel' && cell.room.id === 'r_stair' && route.gates.includes(NAHANG_ROUTE);
-      if (!known && !earnedStairView) return false;
+      const from = this.room.id, to = cell.room.id;
+      const isCaveMouthPair = (from === CAVE_MOUTH_ROOM && (to === 'r_sogd_names' || to === 'r_deep')) ||
+        (to === CAVE_MOUTH_ROOM && (from === 'r_sogd_names' || from === 'r_deep'));
+      const earnedCaveMouthView = isCaveMouthPair && route.gates.includes(SOGD_PUBLIC);
+      if (!known && !earnedStairView && !earnedCaveMouthView) return false;
       if (!route.gates.every(open)) return false;
       const axis = route.verticalTravel ? CELL_W : CELL_H;
       const p = (route.verticalTravel ? playerX : playerY) / TILE;

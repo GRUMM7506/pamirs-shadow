@@ -1,0 +1,60 @@
+import { build } from './expedition-build';
+import { SOGD_PUBLIC } from './sogd-evacuation';
+
+export const CAVE_MOUTH_LAYOUT={
+  floor:11,
+  seamTop:6,
+  save:[24,10],
+  roofMouth:43,
+  roofTreads:[2,5,8],
+  rise:[63,70,9],
+  descent:[[91,100,11],[92,100,14],[92,100,17],[92,100,20],[92,100,23],[92,100,26]],
+  lowerFloor:28,
+  pitDeck:[102,108,28],
+  pitFloor:31,
+  spikes:[103,106,31],
+} as const;
+
+const m=CAVE_MOUTH_LAYOUT;
+export const caveMouth=build('k_entry','Устье пещер',-19,10,['1111','0001'],{
+  sealBoundaries:true,piers:[],
+  blocks:[
+    [1,11,62,16],[63,9,70,16],[71,11,90,16],[101,1,118,16],
+    [1,1,1,5],[42,1,42,1],[47,1,47,1],
+    [91,28,101,32],[109,28,118,32],[102,31,102,32],[107,31,108,32],
+  ],
+  steps:[
+    ...m.roofTreads.map((y):[number,number,number]=>[42,47,y]),
+    ...m.descent.map(([l,r,y]):[number,number,number]=>[l,r,y]),[...m.pitDeck],
+  ],
+  pits:[[...m.spikes]],
+  openings:[[0,m.seamTop,0,m.floor-1],[m.roofMouth,0,m.roofMouth+3,0]],
+},[
+  {type:'start',x:m.save[0],y:m.save[1]},
+  {type:'save',x:m.save[0],y:m.save[1]},
+  {type:'gate',x:1,y:m.seamTop,h:5,flag:SOGD_PUBLIC,style:'shutter'},
+  {type:'gate',x:m.roofMouth,y:1,w:4,h:1,flag:SOGD_PUBLIC,style:'shutter'},
+  {type:'sign',x:18,y:10,wall:true,
+    text:'Фанские пещеры. Береги свет. Здесь можно отдохнуть у самовара.',
+    textTg:'Ғорҳои Фон. Нурро эҳтиёт кун. Ин ҷо назди самовор дам гир.',
+    textEn:'The Fann Caves. Save your light. Rest here at the samovar.'},
+  {type:'sign',x:49,y:10,wall:true,
+    text:'К Провалу можно подняться через верхний люк после оглашения имён.',
+    textTg:'Пас аз эълони номҳо аз даричаи боло ба Чуқурӣ баромадан мумкин.',
+    textEn:'Once the names are read, the upper hatch leads back to the Ruin Drop.'},
+  {type:'sign',x:88,y:10,wall:true,
+    text:'Внизу пещеры расходятся. На настилах удерживай вниз; назад можно подняться по ним же.',
+    textTg:'Ғорҳо поён ба ду роҳ ҷудо мешаванд. Дар тахтаҳо «поён»-ро нигоҳ дор. Боз аз ҳамин ҷо боло баро.',
+    textEn:'The caves branch below. Hold Down on the boards. The same boards lead back up.'},
+  {type:'sign',x:97,y:27,wall:true,
+    text:'Под короткими досками есть шипы. Безопасная тропа проходит поверху.',
+    textTg:'Зери тахтаҳои кӯтоҳ хор ҳаст. Роҳи бехатар аз болост.',
+    textEn:'There are spikes beneath the short boards. The safe path stays above them.'},
+  {type:'sign',x:116,y:27,wall:true,
+    text:'Ходы к кристаллам и мышам пока заложены. К самовару — вверх по настилам.',
+    textTg:'Роҳҳои булӯрҳо ва кӯршапаракҳо ҳоло маҳкаманд. Ба самовор аз тахтаҳо боло баро.',
+    textEn:'The crystal and bat passages are still bricked up. Climb the boards to return to the samovar.'},
+],{
+  zone:'caves',indoor:true,dark:.42,sceneryDensity:.024,platformRating:6,
+  note:'Укрытие с самоваром на сухом верхнем ходе. Нижние развилки пока закрыты; обратные проходы в руины требуют оглашённых имён.',
+});

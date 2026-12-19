@@ -382,15 +382,16 @@ async function bat(page:Page){
     return e?{x:e.cx/16,y:e.cy/16,state:e.state,t:e.windup}:null;
   });
 }
-test('Провал: западная Палата доступна, нижний путь в пещеры ещё за камнем даже со старой печатью',async({page},info)=>{
-  const j=await ruinsJourney(page,kit,hall,{...earlier,[won]:1,[futurePublic]:1},['nahang']);
+test('Провал: западная Палата доступна, нижний люк пещер закрыт без оглашения даже с двумя свидетельствами',async({page},info)=>{
+  const j=await ruinsJourney(page,kit,hall,{...earlier,[won]:1,'sogd_edict:open':1,'sogd_cloth:open':1,'lamp:r_sogd_names:23,14':1},['nahang']);
   await enterRuins(j);
   await deepFloor(j);
   await j.walk(4.8,.23);
   await previewOpen(j,'r_sogd_edict');
   const west=await j.through(left,'r_sogd_edict',85);
   expect(west,JSON.stringify(west)).toMatchObject({room:'r_sogd_edict',y:11,hp:5,grounded:true});
-  expect(west.flags['sogd_edict:open']).toBeFalsy();
+  expect(west.flags).toMatchObject({'sogd_edict:open':1,'sogd_cloth:open':1});
+  expect(west.flags[futurePublic]).toBeFalsy();
   await j.picture(info,'ruins-deep-open-west-passage-to-records');
   const returned=await j.through(right,ruins,85);
   expect(returned,JSON.stringify(returned)).toMatchObject({room:ruins,y:11,hp:5,grounded:true,wet:false});
@@ -398,17 +399,17 @@ test('Провал: западная Палата доступна, нижний
   await eastBay(j);
   const lowerCue=await readSign(j,page,/Нижний проём запечатан/i);
   expect(lowerCue.text).toMatch(/поднимись.+налево/i);
+  await j.walk(74.5,.19);
+  await j.keys([down,jump],2,30);
   const blocked=await j.through(down,'k_entry',100);
-  expect(blocked,JSON.stringify(blocked)).toMatchObject({room:ruins,y:29,grounded:true,hp:5,deaths:0});
-  expect(blocked.flags[futurePublic]).toBe(1);
+  expect(blocked,JSON.stringify(blocked)).toMatchObject({room:ruins,y:32,grounded:true,hp:5,deaths:0});
+  expect(blocked.flags[futurePublic]).toBeFalsy();
   expect(blocked.visited).not.toContain('k_entry');
   expect(blocked.collected).not.toContain(secret);
   expect((await j.preview()).neighbor).toBeUndefined();
-  expect(await page.evaluate(()=>{
-    const p=(window as unknown as W).__game.scene as Play;
-    return Array.from({length:4},(_,i)=>p.map.get(73+i,p.map.h-1));
-  })).toEqual(Array(4).fill(1));
-  await j.picture(info,'ruins-deep-still-sealed-lower-opening');
+  await j.picture(info,'ruins-deep-lower-shutter-without-public');
+  await j.keys([jump],34,14);
+  expect(await j.read()).toMatchObject({room:ruins,y:29,grounded:true,hp:5});
   await leaveBay(j);
   await backHall(j);
 });

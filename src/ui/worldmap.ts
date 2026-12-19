@@ -3,6 +3,8 @@ import { T } from '../engine/tilemap';
 import type { Play } from '../game/play';
 import { boundaries, mapAnchor, CELL_H, CELL_W, parseRoom, type RoomDef } from '../world/room';
 import { allRooms, roomAtCell, worldRevision } from '../world/world';
+import { atlas, expedition } from '../world/expedition-mode';
+import { CAVE_MOUTH_ROOM, caveMouthCheckpoint, isAuthoredCaveMouth } from '../world/cave-mouth';
 import { ZONES } from '../world/zones';
 
 export interface Door {
@@ -92,9 +94,15 @@ export function roomInfos(): Map<string, RoomInfo> {
 }
 
 /** Куда можно доехать: чайханы в комнатах, где герой уже был. Слева направо по карте. */
-export function travelStops(visited: readonly string[]): RoomDef[] {
+export function travelStops(visited: readonly string[], flags: Record<string, number> = {}): RoomDef[] {
   const out: RoomDef[] = [];
-  for (const info of roomInfos().values()) if (info.save && visited.includes(info.def.id)) out.push(info.def);
+  for (const info of roomInfos().values()) {
+    if (!info.save || !visited.includes(info.def.id)) continue;
+    // An imported visit is not the public opening. Do not advertise a
+    // short ride into an Expedition samovar whose two gates are both shut.
+    if (expedition && !atlas && isAuthoredCaveMouth(info.def) && caveMouthCheckpoint(flags) !== CAVE_MOUTH_ROOM) continue;
+    out.push(info.def);
+  }
   return out.sort((a, b) => a.x - b.x || a.y - b.y);
 }
 

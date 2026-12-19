@@ -11,6 +11,7 @@ import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
 import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, NAMES_ROOM, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
 import { SOGD_EDICT } from '../world/sogd-edict';
 import { SOGD_CLOTH } from '../world/sogd-cloth';
+import { CAVE_MOUTH_ROOM } from '../world/cave-mouth';
 import { namesCopy } from './expedition-names';
 import { namesMissing, publicNames } from '../world/sogd-names';
 import { SOGD_PUBLIC } from '../world/sogd-evacuation';
@@ -81,14 +82,29 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (mouthBuilt && room === CAVE_MOUTH_ROOM) {
+    const text = s.saveId === CAVE_MOUTH_ROOM
+      ? local('К Залу имён можно вернуться налево. Верхний люк ведёт обратно в Провал.',
+        'Ба Толори номҳо аз чап баргард. Даричаи боло ба Чуқурӣ мебарад.',
+        'Return to the Hall of Names on the left. The roof hatch leads back to the Drop.')
+      : local('Отдохни у самовара и сохранись. Оба обратных пути открыты.',
+        'Назди самовар дам гир ва бозиро захира кун. Ҳар ду роҳи бозгашт бозанд.',
+        'Rest and save at the samovar. Both return paths are open.');
+    return s.saveId === CAVE_MOUTH_ROOM ? { zone: 'ruins' as const, room: NAMES_ROOM, text }
+      : { zone: 'caves' as const, room: CAVE_MOUTH_ROOM, text };
+  }
   if (namesBuilt && room === NAMES_ROOM) {
+    if (publicNames(f) && mouthBuilt) return { zone: 'caves' as const, room: CAVE_MOUTH_ROOM, text: local(
+      'Правая решётка открыта. За сухим проходом к пещерам стоит самовар.',
+      'Панҷараи рост боз аст. Паси роҳи хушк ба ғорҳо самовар ҳаст.',
+      'The right grille is open. A samovar waits past the dry cave entrance.') };
     if (publicNames(f)) return yardGoal(CISTERN_ROOM,
       'Имена проявились. Вернись налево во Двор: там открыт люк в Красильные своды.',
       'Номҳо намудор шуданд. Ба ҳавлӣ аз чап баргард: даричаи Тоқҳои рангрезӣ боз аст.',
@@ -171,6 +187,11 @@ export function expeditionThresholdGoal(s: SaveData, room: string | undefined, y
       'Аз тахтаҳо назди фармон фуро. Пеши мӯҳр Нурро нигоҳ дор, то навиштаҳо намудор шаванд.',
       'Go down the boards to the order. Stand at the seal and hold Light until the words appear.');
   }
+  if (ruinDropBuilt && room === RUIN_DROP_ROOM && mouthBuilt && publicNames(f)) return {
+    zone: 'caves' as const, room: CAVE_MOUTH_ROOM, text: local(
+      'Нижний люк в выработке открыт. Спустись по правым настилам; внизу короткий путь к самовару.',
+      'Даричаи поён дар кон боз аст. Аз тахтаҳои рост фуро: поён роҳ ба самовар кӯтоҳ аст.',
+      'The lower hatch in the workings is open. Take the right boards down for the shortcut to the samovar.') };
   if (ruinDropBuilt && room === RUIN_DROP_ROOM) return edictBuilt && (!edictOpen || clothBuilt && !clothOpen) ? yardGoal(EDICT_ROOM,
     'Западная арка открыта. К приказу в Палате печатей — налево по сухой галерее.',
     'Тоқи ғарбӣ боз аст. Барои дидани фармон аз галереяи хушк ба чап рав.',

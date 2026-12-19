@@ -1,4 +1,5 @@
 import { atlas, expedition } from '../../world/expedition-mode';
+import { isAuthoredCaveMouth } from '../../world/cave-mouth';
 import { expeditionLightLesson } from '../../story/expedition-shrine';
 import { shoreVisit } from '../shore-visit';
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
@@ -329,6 +330,12 @@ function chaiLantern(): HTMLCanvasElement[] {
   return lanternArt;
 }
 
+const MOUTH_TEA = {
+  ru: { prompt: 'Отдохнуть и сохраниться', touch: 'Стик вверх: сохранить игру', saved: 'Чай налит. Игра сохранена.' },
+  tg: { prompt: 'Дам гир ва захира кун', touch: 'Ба боло: бозиро захира кун', saved: 'Чой рехта шуд. Бозӣ захира шуд.' },
+  en: { prompt: 'Rest and save', touch: 'Stick up: save the game', saved: 'Tea poured. Game saved.' },
+} as const;
+
 export class SavePoint extends Entity {
   sitting = false;
   steam = 0;
@@ -378,7 +385,9 @@ export class SavePoint extends Entity {
     p.save.room = p.def.id;
     p.save.saveId = this.saveId;
     p.autosave();
-    p.toastMsg(expedition && this.saveId === 'l_wreck' ? 'Воздух восстановлен. Игра сохранена.' : 'Чай налит. Игра сохранена.', '#ffd46b');
+    const tea = expedition && !atlas && isAuthoredCaveMouth(p.def) ? MOUTH_TEA[p.game.settings.lang] : undefined;
+    p.toastMsg(tea?.saved ?? (expedition && this.saveId === 'l_wreck'
+      ? 'Воздух восстановлен. Игра сохранена.' : 'Чай налит. Игра сохранена.'), '#ffd46b');
     sound.sfx('save');
     sound.intensity(-1);
     p.parts.burst(this.cx, this.y + 20, 20, '#ffd46b', 1.5, p.rng, 40, -0.02, 1, PK.GLOW);
@@ -431,8 +440,10 @@ export class SavePoint extends Entity {
     const lt = chaiLantern();
     ctx.drawImage(lt[Math.sin(p.time * 0.3) + Math.sin(p.time * 0.17) > 1.2 ? 1 : 0]!, lx - 4 + sw, y - 21);
     const pl = p.player;
-    if (!this.sitting && Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20)
-      prompt(p, x + this.w / 2, y - 32, 'Отдохнуть');
+    if (!this.sitting && Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20) {
+      const tea = expedition && !atlas && isAuthoredCaveMouth(p.def) ? MOUTH_TEA[p.game.settings.lang] : undefined;
+      prompt(p, x + this.w / 2, y - 32, tea ? p.game.input.device === 'touch' ? tea.touch : tea.prompt : 'Отдохнуть');
+    }
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.y - 6, 120, '#ffb05a', 0.45, 0.08);
