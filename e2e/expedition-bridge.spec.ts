@@ -187,7 +187,7 @@ test('Мост Дева: арена запирается после метки, 
   await j.photo(info, 'camp-respawn');
 });
 
-test('Мост Дева: бой обычными действиями, одна награда и закрытый запад после победы', async ({ page }, info) => {
+test('Мост Дева: бой обычными действиями, одна награда и открытый путь в Расщелину', async ({ page }, info) => {
   const j = await route(page, true);
   // Fixed two-tick pause on the approach keeps the real-input replay in phase.
   await j.tick(2);
@@ -260,12 +260,13 @@ test('Мост Дева: бой обычными действиями, одна 
   expect(underside.room).toBe(bridge);
   expect(underside.y).toBe(11);
   expect(underside.visited).not.toContain('v_spray');
-  const sealed = await j.chord(['ArrowLeft'], 1100, 12);
-  expect(sealed.room).toBe(bridge);
-  expect(sealed.x).toBeLessThan(2);
-  expect(sealed.visited).not.toContain('v_wall');
-  expect(sealed.visited).not.toContain('v_spray');
-  await j.photo(info, 'western-rock-remains');
+  const fissure = await j.through('ArrowLeft', 'v_wall', 1100);
+  expect(fissure.room).toBe('v_wall');
+  expect(fissure.visited).toContain('v_wall');
+  expect(fissure.visited).not.toContain('v_spray');
+  expect(fissure.abilities).toEqual(['dash', 'pogo']);
+  await j.photo(info, 'western-grate-open');
+  expect((await j.through('ArrowRight', bridge)).room).toBe(bridge);
   expect((await j.through('ArrowRight', ledge, 1400)).room).toBe(ledge);
   expect((await j.through('ArrowLeft', bridge)).room).toBe(bridge);
   await j.walkTo(108);

@@ -1288,6 +1288,19 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     switch (r.kind) {
       case 'g':
         for (const t of tpl.ground) play(n, ri, r.x, r.y, t);
+        // A lit neon letter is a one-way Solid in the game. Down + Jump
+        // drops through it, just like a wooden deck, onto the floor below.
+        // Do not apply this to arbitrary supports or make a new exit at a seam.
+        if (cellAt(ri, r.x, r.y + 1) === 4 || vrooms[ri]!.ents.some((e) =>
+          e.type === 'neon' && e.y === r.y + 1 && r.x >= e.x && r.x < e.x + Number(e.w ?? 3))) {
+          for (let y = r.y + 1; y < vrooms[ri]!.h; y++) {
+            const tile = cellAt(ri, r.x, y);
+            if (tile !== 0 && tile !== 4) break;
+            if (!standable(ri, r.x, y)) continue;
+            g.edge(n, g.node(ri, 'g', r.x, y));
+            break;
+          }
+        }
         // parseRoom seals cutouts. At runtime openSeams removes one tile of
         // collar at paired exits. A landing on that row falls into the next
         // room instead of standing on the artificial floor of the mask.
@@ -1315,6 +1328,16 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         }
         break;
       case 'w': {
+        // Releasing both directions permits a straight fall at the wall.
+        // Keep the occupied column and require a real dry landing with room
+        // for the hitbox; corner templates can otherwise drop the landing.
+        for (let y = r.y; y < vrooms[ri]!.h; y++) {
+          const tile = cellAt(ri, r.x, y);
+          if (tile !== 0 && tile !== 4) break;
+          if (!standable(ri, r.x, y)) continue;
+          g.edge(n, g.node(ri, 'g', r.x, y));
+          break;
+        }
         const list = r.side < 0 ? tpl.wallL : tpl.wallR;
         for (const t of list) play(n, ri, r.x, r.y, t);
         break;

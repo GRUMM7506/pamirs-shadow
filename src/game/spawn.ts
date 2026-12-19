@@ -106,8 +106,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new Whisper(x, y, num(def.w, 1), num(def.h, 2), str(def.key, ''));
     case 'secret':
       return new SecretZone(p, x, y, num(def.w, 2), num(def.h, 2), str(def.key, ""));
-    case 'hint':
-      return new HintZone(x, y, num(def.w, 2), num(def.h, 3), str(def.text, ''), str(def.need, '') || null, str(def.afterBoss, '') || null, str(def.unlessFlag, '') || null);
+    case 'hint': {
+      const lang = p.game?.settings.lang;
+      const translated = lang === 'tg' ? def.textTg : lang === 'en' ? def.textEn : def.text;
+      return new HintZone(x, y, num(def.w, 2), num(def.h, 3), str(translated, str(def.text, '')), str(def.need, '') || null, str(def.afterBoss, '') || null, str(def.unlessFlag, '') || null);
+    }
     case 'lightbolt':
       return new LightBolt(num(def.px, 0), num(def.py, 0), num(def.dir, 1));
     case 'shade':
