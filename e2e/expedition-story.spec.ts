@@ -217,7 +217,11 @@ test('The sixth letter • one call, six levers and Rafik receives the last enve
     await press('KeyX', 10);
     const state = await tick(20);
     expect(state.flags[flag], flag).toBe(1);
-    if (flag === 'c_rating_start') expect(state.lines.join(' ')).toContain('шесть писем');
+    if (flag === 'c_rating_start') {
+      expect(state.lines.join(' ')).toContain('шесть писем');
+      expect(state.lines.at(-1)).toMatch(/люк.*турникета/u);
+      expect(state.lines.at(-1)).not.toMatch(/постучи|стукни/u);
+    }
     if (flag === 'c_address_return') {
       expect(state.lines.join(' ')).toContain('Шестое');
       expect(state.flags.c_house_lit).toBe(1);
@@ -316,6 +320,21 @@ test('First bus • Seda sends the player to print and Safar shows the stop with
   expect(paid.flags['talk:expedition:fare']).toBe(1);
   await talk();
   expect((await finish()).coins).toBe(paid.coins);
+});
+
+test('First bus • after Dev, Safar still records the missed stop and does not pay twice', async ({ page }) => {
+  const { stand, talk, finish } = await city(page);
+  const before = await stand('c_teahouse', 24.5, 13, {
+    'boss:serpent': 1, 'boss:dev': 1, 'talk:q_let_bobo': 1,
+    c_house_lit: 1, c_manizha_printed: 1, 'talk:line4:walk': 1, 'talk:line4:firstBus': 1,
+  });
+  expect((await talk()).lines.join(' ')).toContain('пиалу');
+  const complete = await finish();
+  expect(complete.flags['talk:expedition:fare']).toBe(1);
+  expect(complete.coins).toBe(before.coins);
+  await stand('c_teahouse', 24.5, 13);
+  await talk();
+  expect((await finish()).coins).toBe(before.coins);
 });
 
 test('Varzob • both bus conversations, flag, blue float and a single shard', async ({page})=>{

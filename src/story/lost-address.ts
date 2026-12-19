@@ -47,9 +47,9 @@ export function addressExchange(flag: string, s: SaveData) {
       { who: 'hero', text: local('Четвёртый дом? Я у его двери. Кто-то изнутри придерживает ручку.',
         'Хонаи чорум? Ман назди дараш ҳастам. Касе дастакро аз дарун доштааст.',
         'Number four? I’m at the door. Someone’s holding the handle from inside.') },
-      { who: 'rafik', text: local('Тогда постучи два раза. Я подожду здесь, у ящика. А ты глянь, что выбил турникет под двором.',
-        'Пас ду бор тақ-тақ кун. Ман назди қуттӣ мемонам. Бубин, дастгоҳи зери ҳавлӣ чӣ чоп кард.',
-        'Knock twice. I’ll wait by the mailbox. Check what the turnstile printed under the yard.') },
+      { who: 'rafik', text: local('Дверь всё держат? Значит, ждут. Я останусь у ящика. Спустись через люк и проверь ленту у турникета.',
+        'Дарро ҳанӯз доштаанд? Пас касеро интизоранд. Ман назди қуттии нома мемонам. Аз дарича фаро ва навори назди турникетро бин.',
+        'Still holding the door? They must be waiting for someone. I’ll stay by the mailbox. Go down through the hatch and check the tape at the turnstile.') },
     );
   } else if (flag === 'c_rating_report') {
     lines.push({ who: 'hero', text: local('«Обход окончен». Завтрашним числом. Рафик, они уже решили, что завтра ты никого не застанешь.',

@@ -8,6 +8,32 @@ import { cityQuote, expeditionConversation, expeditionQuestLines } from '../src/
 import { lineFour } from '../src/story/line-four';
 
 describe('Цена света: городские собеседники', () => {
+  it('завершает Первый рейс в Сомоне после Дева, не заслоняя признание Сафара', () => {
+    const s = newSave();
+    const p = { save: s, def: { id: 'c_teahouse' } } as Play;
+    Object.assign(s.flags, {
+      'boss:serpent': 1, 'boss:dev': 1, 'talk:q_let_bobo': 1, 'talk:line4:firstBus': 1, 'song:water': 1,
+    });
+    expect(pickTalk(p, 'bobo').key).toBe('talk:b_past');
+    s.flags['talk:b_past'] = 1;
+    const close = pickTalk(p, 'bobo');
+    expect(close.key).toBe('talk:expedition:fare');
+    expect(close.gift).toBeUndefined();
+    s.flags['talk:expedition:fare'] = 1;
+    expect(pickTalk(p, 'bobo')).toMatchObject({ lines: close.lines, key: null });
+    expect(expeditionConversation(s, 'bobo', 'ru', 'h_gate')).toBeNull();
+  });
+
+  it.each([
+    ['ru', /Грот.*налево.*Пещеру пловца.*правой сухой полке.*нырять не нужно/u],
+    ['tg', /Ғорча.*ба чап.*Ғори шиновар.*рафи хушки рост.*ғӯта задан лозим нест/u],
+    ['en', /Grotto.*left.*Swimmer’s Cave.*dry ledge to the right.*No need to dive/u],
+  ] as const)('Ситора объясняет сухой путь к чаше: %s', (lang, expected) => {
+    const s = newSave();
+    s.flags.l_lantern_lit = 1;
+    expect(expeditionConversation(s, 'sitora', lang, 'l_pier')?.lines.at(-1)?.[1]).toMatch(expected);
+  });
+
   it('оставляет перевёрнутую пиалу у окна только в чайхане после знакомства', () => {
     const s = newSave();
     const p = { save: s, def: { id: 'c_teahouse' } } as Play;

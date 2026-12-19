@@ -36,7 +36,12 @@ const blocks: Record<string, Row[]> = {
   pier: [
     ['sitora','Ты зажёг фонарь? Дважды мигнула я. А потом под настилом кто-то постучал в ответ.','Чароғро ту фурӯзон кардӣ? Ду бор ман ишора кардам. Баъд аз зери пул касе тақ-тақ кард.','You lit the beacon? I flashed twice. Then someone knocked under the pier.'],
     ['hero','На поплавке почерк Манижи. Она здесь?','Дар шиноварак хати Манижа аст. Ӯ ин ҷост?','I know Manizha’s writing on the float. Is she here?'],
-    ['sitora','Она вывезла детей и пошла искать Саодат. Ушла по тросу. В гроте слева есть чаша пловца. Без неё не ныряй.','Ӯ кӯдаконро бурду аз пайи Саодат рафт. Дар ғори чап косаи шиновар ҳаст. Бе он ғӯта назан.','She took the children ashore and followed the cable after Saodat. Find the swimmer’s bowl west of the grotto before you dive.'],
+    ['sitora','Она вывезла детей и пошла по тросу искать Саодат.',
+      'Ӯ кӯдаконро ба соҳил бурд ва аз рӯи таноб ба ҷустуҷӯи Саодат рафт.',
+      'She took the children ashore, then followed the cable to look for Saodat.'],
+    ['sitora','Спустись по сухим ступеням в Грот. По мосткам налево, в Пещеру пловца. Чаша на правой сухой полке. До неё нырять не нужно.',
+      'Аз зинаҳои хушк ба Ғорча фаро. Аз болои тахтаҳо ба чап, ба Ғори шиновар рав. Коса рӯи рафи хушки рост аст. То он ҷо ғӯта задан лозим нест.',
+      'Take the dry steps down to the Grotto. Follow the boards left into the Swimmer’s Cave. The bowl is on the dry ledge to the right. No need to dive yet.'],
   ],
   trapped: [
     ['m_lake','Слышал три удара? Это я ключом по борту. У меня под ногами вода. Ещё немного, и катер сорвётся с троса.','Се зарбаро шунидӣ? Ман бо калид кӯфтам. Об зери поям аст. Қаиқ аз таноб канда мешавад.','Heard three knocks? That was my wrench against the hull. The hold is filling. Soon the cable will snap.'],
@@ -364,11 +369,10 @@ export function expeditionConversation(s: SaveData, id: string, lang = 'ru', roo
     return { lines: lines(block, lang), key: s.flags[key] ? null : key };
   }
   if (id !== 'rafik' && id !== 'bobo') return null;
-  // Later mountain conversations retain their authored quest and song progression.
-  if (s.flags['boss:dev']) return null;
   const f = s.flags;
   if (
     id === 'bobo' &&
+    !f['boss:dev'] &&
     f['talk:b1'] &&
     !f['talk:somon.tea'] &&
     !f['boss:serpent'] &&
@@ -377,10 +381,14 @@ export function expeditionConversation(s: SaveData, id: string, lang = 'ru', roo
   ) {
     return { lines: lines('somon.tea', lang), key: 'talk:somon.tea' };
   }
-  if (id === 'bobo' && f['talk:line4:firstBus']) {
+  // The Somon exchange is still available on return from the mountains.
+  // pickTalk keeps the original confession and song rewards ahead of this one.
+  if (id === 'bobo' && (room == null || room === 'c_teahouse') && f['talk:line4:firstBus']) {
     const key = 'talk:expedition:fare';
     return { lines: lines('fare', lang), key: f[key] ? null : key };
   }
+  // Later mountain conversations retain their authored quest and song progression.
+  if (f['boss:dev']) return null;
   const block =
     id === 'bobo'
       ? f['talk:q_let_bobo']

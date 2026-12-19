@@ -95,6 +95,22 @@ test('Address circuit • the last switch completes the same story on either rou
   }
 });
 
+test.each([
+  ['ru', /люк.*ленту у турникета/u, /постучи|стукни/u],
+  ['tg', /дарича.*навори назди турникет/u, /тақ-тақ/u],
+  ['en', /hatch.*tape at the turnstile/u, /knock/i],
+] as const)('Night Yard radio leads to the real hatch: %s', async (lang, route, phantom) => {
+  const { addressExchange, addressRoute } = await import('../src/story/lost-address');
+  const { setLang: setFixtureLang } = await import('../src/ui/i18n');
+  const s = newSave();
+  s.flags.c_rating_start = 1;
+  setFixtureLang(lang);
+  const reply = addressExchange('c_rating_start', s)?.at(-1)?.text;
+  expect(reply).toMatch(route);
+  expect(reply).not.toMatch(phantom);
+  expect(addressRoute(s).room).toBe('c_rating_scan');
+});
+
 test('First bus keeps an early print and waits for both stories', async () => {
   const { deskScene } = await import('../src/story/line-four');
   const { cityQuote, expeditionConversation } = await import('../src/story/expedition-dialogue');
