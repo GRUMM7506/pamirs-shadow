@@ -1,3 +1,4 @@
+import { NAHANG_ROUTE } from './expedition-nahang';
 import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
 
@@ -140,7 +141,7 @@ const current = build(
       [13, 16, 49],
       [40, 45, 47],
     ],
-    water: [[0, 5, 89, 49]],
+    water: [[0, 5, 89, 49], [43, 50, 46, 50]],
     bells: [
       [17, 25, 28, 27, 18],
       [40, 35, 49, 38, 42],
@@ -148,9 +149,15 @@ const current = build(
     openings: [
       [89, 6, 89, 10],
       [0, 23, 0, 27],
+      [43, 43, 46, 50], // submerged spillway below the second air bell
     ],
   },
   [
+    { type: 'gate', x: 43, y: 50, w: 4, h: 1, flag: NAHANG_ROUTE, style: 'shutter' },
+    { type: 'sign', x: 47, y: 38, afterBoss: 'nahang',
+      text: 'Водосброс к башне: под колоколом нырни до решётки. На обратном пути здесь можно вдохнуть.',
+      textTg: 'Гузаргоҳи об ба бурҷ: зери тоқ то панҷара ғӯта зан. Дар бозгашт ин ҷо нафас гир.',
+      textEn: 'The tower spillway lies below this bell. Dive to the grate. Breathe here again on your return.' },
     { type: 'current', x: 59, y: 6, w: 29, h: 4, flow: -1.1, readable: true },
     { type: 'current', x: 30, y: 10, w: 23, h: 5, flow: 1.4, readable: true },
     { type: 'current', x: 1, y: 28, w: 15, h: 9, flow: -0.8, readable: true },

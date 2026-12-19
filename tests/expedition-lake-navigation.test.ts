@@ -81,6 +81,40 @@ test('the built Panjakent seam follows victory without swallowing Saodat’s obj
   expect(step('r_stair')).toMatchObject({ zone: 'ruins', room: 'r_stair', text: expect.stringContaining('справа') });
 });
 
+test('a newly built Watchtower replaces the closed western approach, and its mural is optional', () => {
+  const s = newSave();
+  expect(expeditionLakeGoal(s, 'r_watch', true, false)).toBeNull();
+  for (const lang of ['ru', 'tg', 'en'] as const) {
+    setLang(lang);
+    for (const room of ['r_stair', 'r_watch']) {
+      const before = expeditionLakeGoal(s, room, true, true)!;
+      expect(before).toMatchObject({ zone: 'ruins', room: 'r_watch' });
+      expect(wrapText(before.text, 180).length, `${room}/${lang}`).toBeLessThanOrEqual(4);
+    }
+    s.frescoes.push('ruins_watch');
+    const after = expeditionLakeGoal(s, 'r_watch', true, true)!;
+    expect(after.room).toBe('r_watch');
+    expect(wrapText(after.text, 180).length, lang).toBeLessThanOrEqual(4);
+    if (lang === 'ru') expect(after.text).toContain('справа');
+    s.frescoes.pop();
+  }
+});
+
+test('the Current advertises the flooded Watchtower shortcut only after a real win', () => {
+  const s = newSave();
+  Object.assign(s.flags, { l_supply_live: 1, l_lantern_lit: 1, l_guide_done: 1, l_hold_drained: 1, l_boat_log: 1 });
+  s.abilities.push('swim');
+  expect(expeditionLakeGoal(s, 'l_guide_current', true, true)?.room).not.toBe('r_watch');
+  s.bosses.push('nahang');
+  expect(expeditionLakeGoal(s, 'l_guide_current', true, false)?.room).not.toBe('r_watch');
+  for (const lang of ['ru', 'tg', 'en'] as const) {
+    setLang(lang);
+    const cue = expeditionLakeGoal(s, 'l_guide_current', true, true)!;
+    expect(cue).toMatchObject({ zone: 'ruins', room: 'r_watch' });
+    expect(wrapText(cue.text, 180).length, lang).toBeLessThanOrEqual(4);
+  }
+});
+
 test('the longest Lake prompts fit the journal in Russian, Tajik and English', () => {
   const s = newSave();
   const rooms = ['l_aqueduct','l_shallows','l_cave','l_ruinsub','l_pier','l_village','l_cliffs','l_shore',

@@ -18,7 +18,7 @@ export const stair = build(
     steps: [[34, 39, 20], [34, 38, 25], [38, 39, 22], [47, 54, 22]],
     pockets: [[55, 20, 58, 21]], // coincides with the secret curtain, not the entry pool
     water: [[53, 25, 59, 27], [58, 23, 59, 24]],
-    openings: [[59, 23, 59, 27]],
+    openings: [[59, 23, 59, 27], [0, 6, 0, 10]],
   },
   [
     { type: 'gate', x: 59, y: 23, h: 5, flag: NAHANG_ROUTE, style: 'bars' },
@@ -32,9 +32,9 @@ export const stair = build(
       textEn: 'The Pillared Hall lies below. The slab will not budge. Ask the watchkeeper beyond the tower about those who left.' },
     { type: 'enemy', kind: 'crawler', x: 7, y: 10, patrol: 2.5 },
     { type: 'sign', x: 3, y: 10,
-      text: '«Покинут без потерь». Под табличкой видны следы соскобленных имён. Дорога к смотрителю пока за кладкой.',
-      textTg: '«Бе талафот тарк шуд». Зери лавҳа осори номҳои тарошида мондааст. Роҳи посбон ҳоло пушти хишт аст.',
-      textEn: '“Abandoned without loss.” Scraped-out names still mark the clay. The watchkeeper’s road is still bricked up.' },
+      text: '«Покинут без потерь». Под табличкой видны следы соскобленных имён. За проёмом — Дозорная башня.',
+      textTg: '«Бе талафот тарк шуд». Зери лавҳа осори номҳои тарошида мондааст. Аз паси даромадгоҳ Бурҷи дидбонӣ аст.',
+      textEn: '“Abandoned without loss.” Scraped-out names still mark the clay. The Watchtower is through the opening.' },
     ...cache(STAIR_CACHE, 55, 21, 4, 28),
   ],
   {

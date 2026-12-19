@@ -10,22 +10,39 @@ const lakeRooms = new Set([
 const goal = (room: string | null, ru: string, tg: string, en: string) =>
   ({ zone: 'lake' as const, room, text: local(ru, tg, en) });
 
-const stepsGoal = (ru: string, tg: string, en: string) =>
-  ({ zone: 'ruins' as const, room: 'r_stair', text: local(ru, tg, en) });
+const ruinsGoal = (room: string, ru: string, tg: string, en: string) =>
+  ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
 /** Journal and map use the room the player is in, not the room of their last samovar. */
-export function expeditionLakeGoal(s: SaveData, room?: string, stepsBuilt = false) {
+export function expeditionLakeGoal(s: SaveData, room?: string, stepsBuilt = false, watchBuilt = false) {
   if (!room) return null;
-  if (stepsBuilt && room === 'r_stair') return stepsGoal(
+  if (watchBuilt && room === 'r_watch') return s.frescoes.includes('ruins_watch')
+    ? ruinsGoal('r_watch',
+      'Порог во двор пока закрыт. К Ступеням возвращайся через верхний проход справа.',
+      'Остонаи ҳавлӣ ҳоло баста аст. Ба Зинаҳо аз гузаргоҳи болоии рост баргард.',
+      'The courtyard threshold is still closed. The upper right passage returns to the Steps.')
+    : ruinsGoal('r_watch',
+      'Осмотри фреску о двух хранителях огня в Дозорной башне.',
+      'Дар Бурҷи дидбонӣ ба деворнигораи ду посбони оташ нигар.',
+      'Look for the mural of the two firekeepers in the Watchtower.');
+  if (stepsBuilt && room === 'r_stair' && watchBuilt) return ruinsGoal('r_watch',
+    'По кирпичным уступам влево, к Дозорной башне. Колонный зал пока закрыт.',
+    'Аз рафҳои хиштин ба чап, ба Бурҷи дидбонӣ рав. Толори сутундор ҳоло баста аст.',
+    'Climb the brick ledges left to the Watchtower. The Pillared Hall is still closed.');
+  if (stepsBuilt && room === 'r_stair') return ruinsGoal('r_stair',
     'Поднимись к глиняной башне. Обратно к Подводному ходу — через нижний проём справа.',
     'Ба бурҷи гилин баро. Ба Гузаргоҳи зериобӣ аз даричаи поёнии рост баргард.',
     'Climb towards the clay tower. Use the lower right opening to return to the Underwater Passage.');
   if (!lakeRooms.has(room)) return null;
   const f = s.flags;
+  const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
+  if (watchBuilt && won && room === 'l_guide_current' && s.abilities.includes('swim')) return ruinsGoal('r_watch',
+    'К башне — вниз через решётку под нижним воздушным колоколом. К Бухте — вправо вверху.',
+    'Ба бурҷ аз панҷараи зери занги поёнии ҳавоӣ фуро. Халиҷ аз тарафи рости болост.',
+    'For the Watchtower, dive below the lower air bell and through the grille. The Cove is upper right.');
   if (stepsBuilt) {
-    const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
     if (won) {
-      if (room === 'l_tunnel') return stepsGoal(
+      if (room === 'l_tunnel') return ruinsGoal('r_stair',
         'К ступеням Панжакента — через решётку слева внизу. Катер остаётся справа.',
         'Ба зинаҳои Панҷакент аз панҷараи чапи поён рав. Қаиқ дар рост аст.',
         'The Panjakent Steps are through the lower left grille. The wreck is still to the right.');

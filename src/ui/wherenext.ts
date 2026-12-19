@@ -116,7 +116,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Ба Чашмаи гарм аз гузаргоҳи боло ба чап рав. Ба рафҳои уқоб фуро.',
         'Take the upper gallery left to the Spring, or drop to the eagle ledges.'),
     };
-    const lake = !atlas ? expeditionLakeGoal(s, currentRoom, !!getRoom('r_stair')) : null;
+    const lake = !atlas ? expeditionLakeGoal(s, currentRoom, !!getRoom('r_stair'), !!getRoom('r_watch')) : null;
     if (lake) return lake;
     const main = cityRoute(s);
     const current = main.room ? main : addressRoute(s);
