@@ -46,17 +46,17 @@ export class RiverBrake extends Entity {
 const expeditionBeaconText = {
   ru: {
     action: 'Зажечь фонарь', done: 'Ответный огонь. Решётка слева на Перевале открыта.',
-    repeat: 'К Берегу через Канал, Ключ и левую решётку Перевала.',
+    repeat: 'К Берегу через Скалы, Ключ и левую решётку Перевала.',
     need: 'Нужен дар стены. Знак скоб в Расщелине за Мостом Дева.', lit: 'Фонарь горит',
   },
   tg: {
     action: 'Чароғро фурӯзон кун', done: 'Аз он сӯ чароғ ҷавоб дод. Панҷараи чапи Ағба боз шуд.',
-    repeat: 'Ба Соҳил аз Нова, Чашма ва панҷараи чапи Ағба рав.',
+    repeat: 'Ба Соҳил аз Сангҳо, Чашма ва панҷараи чапи Ағба рав.',
     need: 'Дари девор лозим аст. Нишони чангакҳо дар Шикоф, пас аз Пули Дев.', lit: 'Чароғ фурӯзон аст',
   },
   en: {
     action: 'Light the beacon', done: 'A light answers. The left grille at the Pass is open.',
-    repeat: 'For Shore, go back through the Channel and Spring to the left grille at the Pass.',
+    repeat: 'For Shore, go through the Crags and Spring to the left grille at the Pass.',
     need: 'You need the wall gift. The bronze mark is in the Fissure beyond Dev’s Bridge.', lit: 'Beacon lit',
   },
 } as const;

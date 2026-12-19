@@ -2,7 +2,7 @@ import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
 
 // Floor 28 is the same world elevation as floor 11 on the Pass.
-// The future eastern collar remains ordinary stone.
+// Both dry neighbors share their actual atlas boundary elevations.
 export const spring: RoomDef[] = [
   build('v_spring', 'Горячий ключ', 2, -10, ['011', '111'], {
     piers: [[0,27,28], [28,40,29], [41,89,28]],
@@ -19,7 +19,7 @@ export const spring: RoomDef[] = [
       [52,56,13], [53,55,10], [49,52,7], [42,47,2],
     ],
     pockets: [[8,22,13,23]],
-    openings: [[0,23,0,27], [42,0,47,0]],
+    openings: [[0,23,0,27], [42,0,47,0], [89,23,89,27]],
   }, [
     { type: 'npc', id: 'chashma', x: 22, y: 27 },
     { type: 'spring', x: 28, y: 28, w: 13, h: 1 },
@@ -42,10 +42,10 @@ export const spring: RoomDef[] = [
       text: 'С досок — ещё прыжок в проём. Для спуска удерживай вниз.',
       textTg: 'Аз тахтаҳо боз ба даҳона ҷаҳ. Барои фуромадан поёнро нигоҳ дор.',
       textEn: 'Jump again from the boards to enter. Hold Down to descend.' },
-    { type: 'sign', x: 84, y: 27,
-      text: 'Тропа к Орлиным скалам пока закрыта. Вернись к чаше налево.',
-      textTg: 'Пайроҳаи Сангҳои уқоб ҳоло баста аст. Ба сӯи ҳавз ба чап баргард.',
-      textEn: 'The trail to Eagle Crags is still closed. Return left to the pool.' },
+    { type: 'sign', x: 84, y: 27, dir: 'right',
+      text: 'К Орлиным скалам — через проход справа.',
+      textTg: 'Ба Сангҳои уқоб аз гузаргоҳи рост рав.',
+      textEn: 'Eagle Crags are through the opening on the right.' },
   ], {
     zone: 'varzob', sceneryDensity: 0, platformRating: 4,
     decorations: [{kind:'rock',x:75,y:28}, {kind:'cairn',x:65,y:28}],

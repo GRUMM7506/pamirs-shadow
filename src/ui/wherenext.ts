@@ -102,14 +102,19 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
           'Ду ҷаҳиш аз деворҳо ба баромади рост ва чароғи боло мебаранд.',
           'Two wall kicks lead to the right exit and the upper beacon.') };
     if (!atlas && currentRoom === 'v_upper_beacon') return s.flags[UPPER_BEACON]
-      ? { zone: 'varzob', room: 'v_upper_channel',
-        text: local('Решётка на Перевале открыта. Вернись через левый выход в Канал.',
-          'Панҷараи Ағба боз аст. Аз баромади чап ба Нова баргард.',
-          'The Pass grille is open. Take the left exit back to the Channel.') }
+      ? { zone: 'varzob', room: 'v_top',
+        text: local('Решётка на Перевале открыта. Спустись сквозь средние доски к Орлиным скалам.',
+          'Панҷараи Ағба боз аст. Аз тахтаҳои миёна ба Сангҳои уқоб фуро.',
+          'The Pass grille is open. Drop through the middle boards for Eagle Crags.') }
       : { zone: 'varzob', room: 'v_upper_beacon',
         text: local('Поднимись к линзе. Действие: «Зажечь фонарь».',
           'Ба назди линза баро. Амал: «Чароғро фурӯзон кун».',
           'Climb to the lens and choose “Light the beacon.”') };
+    if (!atlas && currentRoom === 'v_top') return { zone: 'varzob', room: 'v_spring',
+      text: local('К Горячему ключу — налево по верхней галерее. К уступам беркута — вниз.',
+        'Ба Чашмаи гарм аз гузаргоҳи боло ба чап рав. Ба рафҳои уқоб фуро.',
+        'Take the upper gallery left to the Spring, or drop to the eagle ledges.'),
+    };
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom) : null;
     if (lake) return lake;
     const main = cityRoute(s);

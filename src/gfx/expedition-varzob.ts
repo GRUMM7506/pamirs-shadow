@@ -251,8 +251,49 @@ export function varzobStreet(room: RoomDef) {
         box(px, py, 5 * T, 2, '#201e27');
         break;
       }
+      case 'v_top': {
+        // Close, fractured walls and a far silhouette make the roost
+        // legible without replacing the real terrain or the live bird.
+        const bank = 45*T;
+        for (const [tx, top, w] of [[31,37,13], [58,37,10]]) {
+          const x=tx*T;
+          for (let yy=top*T; yy<bank; yy++) {
+            const wobble=(yy*13%7)-3;
+            box(x-w+wobble,yy,w*2,1,yy%11?'#34323d':'#3d3943');
+            if (yy%17<3) box(x-w+2,yy,w,1,'#5a5159');
+          }
+        }
+        const ledge=55*T+8;
+        box(ledge-11,bank-3,22,3,'#72645b');
+        box(ledge-7,bank-5,14,2,'#8b776b');
+        // Narrow, weathered fir braces visually seat the return treads
+        // into the exposed right rock wall.
+        for (const [y,end] of [[14,24],[20,24],[26,24],[32,24],[38,24],[44,22]]) {
+          for (let n=0;n<22;n++) {
+            const x=end*T-n, yy=y*T+3+Math.floor(n*.46);
+            box(x,yy,2,3,'#45424b');
+            if (n%3) box(x,yy,2,1,'#74665c');
+          }
+        }
+        const cx=52*T, cy=59*T;
+        box(cx,cy,6*T,2*T,'#25242a');
+        for (let r=0;r<4;r++) for (let c=0;c<9;c++) {
+          const x=cx+10*c+r%2*2, y=cy+8*r+(c*r%3);
+          box(x,y,8,5,(c+r)%3?'#332f37':'#3f3840');
+          box(x+1,y,5,1,'#464047');
+        }
+        break;
+      }
       case 'v_upper_beacon': {
         const floor = 28*T, bx=67*T+8;
+        // The open vertical ladder has bronze guide bars sunk in the
+        // wet east face; the shaft's centre remains visibly free.
+        const sx = 51*T;
+        for (let y=38*T; y<64*T; y++) {
+          box(sx,y,4,1,'#4c464e');
+          box(sx+2,y,1,1,'#70666a');
+          if (y%48<4) box(sx-9,y,15,1,'#886b4e');
+        }
         // A slit in the windbreak frames the real lantern. Bolts and
         // copper conduits visibly run into the stone terrace, not the sky.
         for (const side of [-1,1]) {

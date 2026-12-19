@@ -33,7 +33,8 @@ test.each(['classic','atlas','expedition'])('Pass guidance follows the current s
   s.flags[UPPER_BEACON] = 1;
   expect(whereNext(s,'v_spring')).toMatchObject({ room: 'v_pass' });
   expect(whereNext(s,'v_upper_channel')).toMatchObject({ room: 'v_spring' });
-  expect(whereNext(s,'v_upper_beacon')).toMatchObject({ room: 'v_upper_channel' });
+  expect(whereNext(s,'v_upper_beacon')).toMatchObject({ room: 'v_top' });
+  expect(whereNext(s,'v_top')).toMatchObject({ room: 'v_spring' });
   expect(whereNext(s,'v_pass')).toMatchObject({ zone: 'lake', room: 'l_shore' });
   s.flags.l_supply_live = s.flags.l_lantern_lit = 1;
   expect(whereNext(s,'l_cave')).toMatchObject({ zone: 'lake', room: 'l_cave' });

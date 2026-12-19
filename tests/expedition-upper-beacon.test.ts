@@ -12,7 +12,7 @@ const channel = EXPEDITION.find(r => r.id === 'v_upper_channel')!;
 const pass = EXPEDITION.find(r => r.id === 'v_pass')!;
 const shore = EXPEDITION.find(r => r.id === 'l_shore')!;
 
-test('the Beacon and Channel mouths are dry and open while the future descent is sealed', () => {
+test('the Beacon and Channel mouths are dry and open while the new descent is signal gated', () => {
   expect([beacon.x,beacon.y,beacon.footprint]).toEqual([4,-13,['010','011','110','010']]);
   for (let y=23;y<=27;y++) expect([parseRoom(channel).map.get(89,y),parseRoom(beacon).map.get(0,y+17)]).toEqual([T.EMPTY,T.EMPTY]);
   const b = parseRoom(beacon);
@@ -22,14 +22,15 @@ test('the Beacon and Channel mouths are dry and open while the future descent is
     expect(routes.length).toBeGreaterThan(0);
     expect(routes.every(keys => keys.length===0)).toBe(true);
   }
-  expect(beacon.rows[67]).toBe('#'.repeat(90));
-  expect(b.ents.some(e => e.type === 'gate' || e.type === 'lever')).toBe(false);
+  expect(beacon.rows[67]).toBe('#'.repeat(42)+'.'.repeat(6)+'#'.repeat(42));
+  expect(b.ents.filter(e => e.type==='gate')).toEqual([{type:'gate',x:42,y:67,w:6,h:1,flag:UPPER_BEACON,style:'shutter'}]);
+  expect(b.ents.some(e => e.type === 'lever')).toBe(false);
   expect(b.ents.filter(e => e.type === 'riverSignal')).toEqual([{type:'riverSignal',x:67,y:27,part:'beacon'}]);
   expect([b.map.get(67,26),b.map.get(67,27),b.map.get(67,28)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
   expect(decorationIssues(beacon)).toEqual([]);
 });
 
-test('the existing signal opens only the actual Pass-Shore shortcut, symmetrically', () => {
+test('the existing signal also opens the actual Pass-Shore shortcut symmetrically', () => {
   for (const [a,b,x,y] of [[pass,shore,-1,0],[shore,pass,3,1]] as const) {
     const routes = previewPassages(a,b,x,y);
     expect(routes.length).toBeGreaterThan(0);

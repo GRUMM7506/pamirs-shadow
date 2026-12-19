@@ -50,7 +50,7 @@ async function beaconJourney(page: Page, abilities = ['dash', 'pogo', 'wall'], l
       state: p.player.state, dashAvail: p.player.dashAvail,
       abilities: p.save.abilities, flags: p.save.flags, collected: p.save.collected,
       coins: p.save.coins, modal: !!p.modal, locked: p.lockedDoors, visited: p.save.visited,
-      footer: p.def.id === 'v_upper_beacon' ? p.def.rows.at(-1)?.slice(42, 48) : null,
+      footerSolid: p.def.id === 'v_upper_beacon' ? p.map.solidRect(42*16,67*16,6*16,16) : null,
     };
   });
   const continueSlot = async () => {
@@ -170,13 +170,14 @@ test('Верхний фонарь: настоящий розжиг с канал
   await j.updates(30);
   const unlit = await j.read();
   expect(unlit.flags.v_upper_lantern).toBeFalsy();
+  expect(unlit.footerSolid).toBe(true);
   expect(unlit.coins).toBe(60);
   await j.picture(info, 'beacon-before-actual-up');
   await j.keys(['ArrowUp'], 1, 16);
   const lit = await j.read();
   expect(lit).toMatchObject({ room: beacon, y: 28, hp: 5, coins: 60, flags: { v_upper_lantern: 1 } });
-  expect(lit.footer).toBe('######');
   await j.updates(18);
+  expect((await j.read()).footerSolid).toBe(false);
   await j.picture(info, 'beacon-after-actual-up');
 
   // Reload before crossing a seam: only the mechanism's own save can

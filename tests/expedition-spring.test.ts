@@ -12,24 +12,25 @@ import { parseRoom } from '../src/world/room';
 const spring = EXPEDITION.find(r => r.id === 'v_spring')!;
 const pass = EXPEDITION.find(r => r.id === 'v_pass')!;
 const channel = EXPEDITION.find(r => r.id === 'v_upper_channel')!;
+const crags = EXPEDITION.find(r => r.id === 'v_top')!;
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
 });
 
-test('the Spring has two dry open seams and retains the sealed eastern mouth', () => {
+test('the Spring has three dry open seams', () => {
   expect([spring.x,spring.y,spring.footprint]).toEqual([2,-10,['011','111']]);
   const p = parseRoom(pass).map, s = parseRoom(spring).map;
   for (let y=6; y<=10; y++) expect([p.get(89,y),s.get(0,y+17)]).toEqual([T.EMPTY,T.EMPTY]);
   expect([p.get(89,11),s.get(0,28)]).toEqual([T.SOLID,T.SOLID]);
-  for (const [a,b,x,y] of [[pass,spring,3,0],[spring,pass,-1,1],[spring,channel,1,-1],[channel,spring,2,2]] as const) {
+  for (const [a,b,x,y] of [[pass,spring,3,0],[spring,pass,-1,1],[spring,channel,1,-1],[channel,spring,2,2],[spring,crags,3,1],[crags,spring,-1,0]] as const) {
     const r = previewPassages(a,b,x,y);
     expect(r.length).toBeGreaterThan(0);
     expect(r.every(keys => keys.length === 0)).toBe(true);
   }
   expect(spring.rows[0]).toBe('#'.repeat(42)+'.'.repeat(6)+'#'.repeat(42));
   for (let x=42; x<=47; x++) expect(s.get(x,2)).toBe(T.ONEWAY);
-  expect(spring.rows.every(row => row[89] === '#')).toBe(true);
+  expect(spring.rows.flatMap((row,y) => row[89]=== '.' ? [y] : [])).toEqual([23,24,25,26,27]);
   const ents = parseRoom(spring).ents;
   expect(ents.some(e => ['gate','lever','lamp','save','start'].includes(e.type))).toBe(false);
   expect(decorationIssues(spring)).toEqual([]);

@@ -238,15 +238,15 @@ test('Горячий ключ: тайник над нижней тропой н�
   expect(await detour()).toMatchObject({ room: spring, y: 24, coins: 80, hp: 5, deaths: 0 });
 });
 
-test('Горячий ключ: край к скалам закрыт, верхнее устье открыто', async ({ page }) => {
+test('Горячий ключ: порог к скалам и верхнее устье открыты', async ({ page }) => {
   const j = await springJourney(page);
   // Boundary-only fixtures test both thresholds; they are not
   // offered as proof of reaching these positions from the entry.
   await j.stand(spring, 85, 28);
   const east = await j.through(right, 'v_top');
-  expect(east).toMatchObject({ room: spring, y: 28, hp: 5, deaths: 0 });
-  expect(east.x).toBeGreaterThan(88);
-  expect((await j.preview()).neighbor).toBeUndefined();
+  expect(east).toMatchObject({ room: 'v_top', y: 11, hp: 5, deaths: 0 });
+  expect(east.flags.v_upper_lantern).toBeFalsy();
+  expect(await j.through(left, spring)).toMatchObject({ room: spring, y: 28, hp: 5 });
 
   await j.stand(spring, 45.5, 4);
   expect(await j.preview()).toMatchObject({ neighbor: 'v_upper_channel' });
