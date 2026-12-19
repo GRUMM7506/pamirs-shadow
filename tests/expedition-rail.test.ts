@@ -30,10 +30,11 @@ test('the native bowl and all thirteen copper steps share one uninterrupted floo
   expect(ents.some(e=>e.type==='secret')).toBe(false);
 });
 
-test('only the dry Temple face opens; both future shafts are physically solid',()=>{
+test('the Temple face and earned Daylight aperture are cut, the future Line remains stone',()=>{
   const {map}=parseRoom(rail);
   for(const b of boundaries(rail)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===59&&y>=40&&y<=44?T.EMPTY:T.SOLID);
+    const cut=x===59&&y>=40&&y<=44 || y===50&&x>=RAIL.daylightMouth&&x<RAIL.daylightMouth+4;
+    expect(map.get(x,y),`${x},${y}`).toBe(cut?T.EMPTY:T.SOLID);
   }
 });

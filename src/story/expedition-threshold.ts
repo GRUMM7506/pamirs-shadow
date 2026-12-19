@@ -5,7 +5,7 @@ import { THRESHOLD } from '../world/panjakent-threshold';
 import { local } from './lost-address';
 import { courtLetterResolved } from './expedition-court';
 import { templeLampSolved } from './expedition-temple';
-import { SOGD_RAIL } from '../world/sogd-shutters';
+import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -73,12 +73,30 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (daylightBuilt && room === SOGD_DAYLIGHT) {
+    if (!f[SOGD_RAIL]) return yardGoal(SOGD_RAIL,
+      'Ставням нужен луч медной жилки. Противовес без него не отпустить.',
+      'Барои даричаҳо нури рахи мис лозим аст. Бе нур вазна поён намефарояд.',
+      'The shutters need light from the copper rail before the weight can be released.');
+    if (f[SOGD_SHUTTERS]) return yardGoal(SOGD_RAIL,
+      'Ставни открыты. В Галерею возвращаются по ступеням к верхней решётке.',
+      'Даричаҳо бозанд. Ба Равоқ аз зинаҳо то панҷараи боло баргард.',
+      'The shutters are open. Climb the steps back to the upper grille for the Gallery.');
+    return yardGoal(SOGD_DAYLIGHT,
+      'Спустись к настенной рукояти и отпусти противовес. Дорога обратно открыта.',
+      'Ба дастаки деворӣ фурову вазнаро сар деҳ. Роҳи бозгашт боз аст.',
+      'Descend to the wall handle to release the counterweight. The way back stays open.');
+  }
   if (railBuilt && room === SOGD_RAIL) {
+    if (daylightBuilt && f[SOGD_RAIL]) return yardGoal(SOGD_DAYLIGHT,
+      'За решёткой слева спустись в Шахту дневного окна. Храм остаётся справа.',
+      'Пушти панҷараи чап ба Чоҳи рӯшноӣ фуро. Маъбад аз рост аст.',
+      'Drop through the left grille into the Daylight Shaft. The Temple stays to the right.');
     if (f[SOGD_RAIL]) return yardGoal('r_temple',
       'Противовес поднят. В Храм можно вернуться направо; нижняя шахта пока за камнем.',
       'Вазна боло рафт. Ба Маъбад аз рост баргард; чоҳи поён ҳоло пушти санг аст.',

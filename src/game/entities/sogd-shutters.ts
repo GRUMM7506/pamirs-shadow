@@ -4,9 +4,10 @@ import { TILE } from '../../config';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { prompt } from './items';
-import { RAIL_STEPS, SOGD_RAIL, SOGD_SHUTTERS } from '../../world/sogd-shutters';
+import { RAIL_STEPS, SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../../world/sogd-shutters';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { expeditionRailWords } from '../../story/expedition-rail';
+import { daylightWords } from '../../story/expedition-daylight';
 import { templeLampSolved } from '../../story/expedition-temple';
 
 const IGNITE_FRAMES = 24;
@@ -109,34 +110,59 @@ export class SogdRail extends Entity {
 }
 
 /** Дневное окно можно оставить открытым: противовес не питается из запаса героя. */
+const DAYLIGHT_RELEASE = 36;
+
 export class SogdDaylight extends Entity {
+  private releaseFrames = 0;
+
   constructor(tx: number, ty: number) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
   }
 
+  private authored(p: Play): boolean {
+    return expedition && !atlas && p.def.id === SOGD_DAYLIGHT;
+  }
+
   private near(p: Play): boolean {
-    return Math.hypot(p.player.cx - this.cx, p.player.cy - this.cy) < 29;
+    const pl = p.player, dx = this.cx - pl.cx, dy = this.cy - pl.cy;
+    if (Math.hypot(dx, dy) >= 29) return false;
+    if (!this.authored(p)) return true;
+    if (!pl.onGround) return false;
+    for (let t = .2; t < 1; t += .2)
+      if (p.map.solidRect(pl.cx + dx * t, pl.cy + dy * t, 1, 1)) return false;
+    return true;
+  }
+
+  private openness(done: boolean): number {
+    if (!done) return 0;
+    const progress = 1 - this.releaseFrames / DAYLIGHT_RELEASE;
+    return progress * progress * (3 - 2 * progress);
   }
 
   override update(p: Play): void {
+    if (this.releaseFrames > 0) this.releaseFrames--;
     if (p.modal || !this.near(p) || !p.input.pressed('up') || p.save.flags[SOGD_SHUTTERS]) return;
     p.input.consume();
+    const authored = this.authored(p);
     if (!p.save.flags[SOGD_RAIL]) {
-      p.toastMsg('Противовес не поднят. Зажги медную жилку у Храма огня.', '#dcad82');
+      p.toastMsg(authored ? daylightWords.prime() : 'Противовес не поднят. Зажги медную жилку у Храма огня.', '#dcad82');
       return;
     }
-    latch(p, SOGD_SHUTTERS, 'Дневная щель открыта. У Стража теперь светятся оба прохода.');
+    if (authored) this.releaseFrames = DAYLIGHT_RELEASE;
+    latch(p, SOGD_SHUTTERS, authored ? daylightWords.finished() : 'Дневная щель открыта. У Стража теперь светятся оба прохода.');
     p.ring(this.cx, this.cy - 18, 68, PALE, 30);
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const done = !!p.save.flags[SOGD_SHUTTERS];
-    if (done) {
+    const authored = this.authored(p);
+    const open = authored ? this.openness(done) : +done;
+    if (open > 0) {
       const beam = ctx.createLinearGradient(x + 8, y - 60, x + 36, y + 13);
-      beam.addColorStop(0, 'rgba(247,188,105,0.39)');
-      beam.addColorStop(1, 'rgba(247,188,105,0.02)');
+      beam.addColorStop(0, `rgba(247,188,105,${0.39 * open})`);
+      beam.addColorStop(1, `rgba(247,188,105,${0.02 * open})`);
       ctx.fillStyle = beam;
       ctx.beginPath();
       ctx.moveTo(x - 13, y - 49);
@@ -145,13 +171,25 @@ export class SogdDaylight extends Entity {
       ctx.lineTo(x + 6, y + 16);
       ctx.fill();
     }
-    drawStoryProp(ctx, 'daylightFrame', x + 8, y + 16, +done);
-    if (!done && this.near(p)) prompt(p, x + 8, y - 32, 'Закрепить противовес');
+    if (authored) {
+      const wx = x - 15, top = y - 45, wy = top + 6 + Math.round(open * 35);
+      ctx.fillStyle = BRASS;
+      ctx.fillRect(wx + 5, top, 2, wy - top);
+      ctx.fillStyle = '#5e4738';
+      ctx.fillRect(wx, wy, 12, 10);
+      ctx.fillStyle = '#ac8869';
+      ctx.fillRect(wx + 1, wy, 10, 2);
+      ctx.fillStyle = '#372c29';
+      ctx.fillRect(wx + 2, wy + 7, 8, 2);
+    }
+    drawStoryProp(ctx, 'daylightFrame', x + 8, y + 16, +(open >= .6));
+    if (!done && this.near(p)) prompt(p, x + 8, y - 32, authored ? daylightWords.release() : 'Закрепить противовес');
   }
 
   override lights(p: Play): void {
     const done = !!p.save.flags[SOGD_SHUTTERS];
-    p.lightLayer.add(this.cx, this.cy - 62, done ? 118 : 28, done ? PALE : BRASS, done ? 0.82 : 0.33);
-    if (done) p.lightLayer.add(this.cx + 14, this.cy - 4, 72, GOLD, 0.66);
+    const open = this.authored(p) ? this.openness(done) : +done;
+    p.lightLayer.add(this.cx, this.cy - 62, 28 + 90 * open, open > 0 ? PALE : BRASS, .33 + .49 * open);
+    if (open > 0) p.lightLayer.add(this.cx + 14, this.cy - 4, 72, GOLD, .66 * open);
   }
 }

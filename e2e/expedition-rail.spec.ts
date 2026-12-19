@@ -433,42 +433,45 @@ test('Медная жилка: доверенные два пальца веду
   }
 });
 
-for(const [label,done] of [['до розжига',false],['после розжига',true]] as const){
-  test('Медная жилка: будущие Шахта и Прямая остаются за кладкой '+label,async({page},info)=>{
-    const j=await railJourney(page,[...kit,'light'],rail,{...win,...templeLit,...(done?{[solvedFlag]:1}:{})},['nahang']);
-    if(done){
-      await j.walk(22.25,.26);
-      await feet(j,rail,45);
-      await j.walk(14.5,.3);
-      await feet(j,rail,48);
-    }else{
-      expect(await localGrille(page)).toMatchObject({solid:true});
-      // Check the future-opening stone from the interior whilst the safe
-      // counterweight ledge is otherwise inaccessible before the puzzle.
-      await j.place(rail,14.5,48);
-    }
-    const shut=await j.through(down,'r_sogd_daylight',90,[jump]);
-    expect(shut,JSON.stringify(shut)).toMatchObject({room:rail,y:48,grounded:true,hp:5,wet:false,deaths:0});
-    expect((await j.preview()).neighbor).toBeUndefined();
-    expect((await j.read()).visited).not.toContain('r_sogd_daylight');
-    expect((await j.read()).visited).not.toContain('r_line');
-    expect((await raw(page)).flags[shutters]).toBeFalsy();
-    const walls=await page.evaluate(()=>{
-      const p=(window as unknown as W).__game.scene as Play;
-      return [
-        ...Array.from({length:6},(_,i)=>p.map.get(12+i,0)),
-        ...Array.from({length:6},(_,i)=>p.map.get(12+i,p.map.h-1)),
-      ];
-    });
-    expect(walls).toEqual(Array(12).fill(1));
-    if(done){
-      await j.picture(info,'rail-lit-counterweight-recess-ends-at-stone');
-      await j.walk(19.35,.26);
-      await j.keys([jump],31,16);
-      await feet(j,rail,46);
-      await j.walk(20.33,.23);
-      await j.stepJump(right,9,18);
-      await feet(j,rail,45);
-    }
+test('Медная жилка: до розжига люк в Шахту закрыт, а верх Прямой остаётся камнем',async({page})=>{
+  const j=await railJourney(page,[...kit,'light'],rail,{...win,...templeLit},['nahang']);
+  expect(await localGrille(page)).toMatchObject({solid:true});
+  // Compare the actual descent from the lower ledge independently of the
+  // separate foreground grille that otherwise prevents earlier scouting.
+  await j.place(rail,14.5,48);
+  const shut=await j.through(down,'r_sogd_daylight',90,[jump]);
+  expect(shut,JSON.stringify(shut)).toMatchObject({room:rail,y:50,grounded:true,hp:5,wet:false,deaths:0});
+  expect((await j.preview()).neighbor).toBeUndefined();
+  expect(shut.visited).not.toContain('r_sogd_daylight');
+  expect(shut.visited).not.toContain('r_line');
+  expect((await raw(page)).flags[shutters]).toBeFalsy();
+  const walls=await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return [
+      ...Array.from({length:6},(_,i)=>p.map.get(12+i,0)),
+      ...Array.from({length:4},(_,i)=>p.map.solidRect((13+i)*16,50*16,16,16)),
+    ];
   });
-}
+  expect(walls).toEqual([1,1,1,1,1,1,true,true,true,true]);
+  await j.keys([jump],31,15);
+  await feet(j,rail,48);
+});
+
+test('Медная жилка: после розжига нижний люк двусторонний, пока дневные ставни ещё закрыты',async({page},info)=>{
+  const daylight='r_sogd_daylight';
+  const j=await railJourney(page,[...kit,'light'],rail,{...win,...templeLit,[solvedFlag]:1},['nahang']);
+  await j.walk(22.25,.26);
+  await feet(j,rail,45);
+  await j.walk(14.5,.3);
+  await feet(j,rail,48);
+  expect((await j.preview()).neighbor).toBe(daylight);
+  await j.picture(info,'rail-lit-counterweight-recess-daylight-hatch-open');
+  const open=await j.through(down,daylight,90,[jump]);
+  expect(open,JSON.stringify(open)).toMatchObject({room:daylight,hp:5,wet:false,deaths:0});
+  await j.updates(25);
+  await feet(j,daylight,2);
+  expect((await j.read()).flags[shutters]).toBeFalsy();
+  const returned=await j.through('ArrowUp',rail,75,[jump]);
+  expect(returned,JSON.stringify(returned)).toMatchObject({room:rail,hp:5,wet:false,deaths:0});
+  expect((await j.read()).visited).not.toContain('r_line');
+});

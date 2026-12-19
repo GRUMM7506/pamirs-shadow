@@ -102,9 +102,11 @@ export function railArchitecture(room:RoomDef) {
     box(gx+17,41*t+2,4,4*t-4,'#735646');
     box(gx-6,45*t-2,28,2,'#9f795e');
     for(const x of [11*t+6,20*t+5])buttress(x,46*t,deck,10);
-    // The inspection footing looks deliberately bolted, not picked out
-    // as a secret entrance or a second demand on the torch.
-    box(13*t,deck-5,5*t,5,'#6b5043');
-    for(const x of [13*t+3,18*t-9])box(x,deck-3,5,2,'#aa865e');
+    // Copper hinges distinguish the actual four-tile maintenance hatch
+    // from the solid footing on either side.
+    const hatch=RAIL.daylightMouth*t;
+    box(hatch-8,deck-4,9,4,'#9a795a');
+    box(hatch+4*t-1,deck-4,9,4,'#9a795a');
+    for(const xx of [hatch+2,hatch+4*t-7])box(xx,deck-3,4,2,'#aa865e');
   };
 }

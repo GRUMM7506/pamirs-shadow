@@ -1,5 +1,5 @@
 import { templeLampSolved } from '../story/expedition-temple';
-import { SOGD_RAIL } from '../world/sogd-shutters';
+import { SOGD_DAYLIGHT, SOGD_RAIL } from '../world/sogd-shutters';
 import { bilgeWindow } from '../gfx/submerged';
 import { lakeBed } from '../gfx/lake-bed';
 import { boatReply, lakeStreet } from '../gfx/expedition-lake';
@@ -13,6 +13,7 @@ import { shrineArchitecture } from '../gfx/expedition-shrine';
 import { courtArchitecture } from '../gfx/expedition-court';
 import { templeArchitecture } from '../gfx/expedition-temple';
 import { railArchitecture } from '../gfx/expedition-rail';
+import { daylightArchitecture } from '../gfx/expedition-daylight';
 import { THRESHOLD, YARD_BELL_GATE } from '../world/panjakent-threshold';
 import { lineTerminal } from '../gfx/line-terminal';
 import { atlas, expedition } from '../world/expedition-mode';
@@ -429,14 +430,16 @@ export class Play implements Scene, PlayerHost {
     // An imported Panjakent room address can predate the witnessed shutters.
     // Recover at the safe approach without inventing a victory or testimony.
     const hallSave = expedition && !atlas && !this.rush && entry === 'save' &&
-      (id === 'r_hall1' || id === 'r_shrine' || id === 'r_court' || id === 'r_temple' || id === SOGD_RAIL);
+      (id === 'r_hall1' || id === 'r_shrine' || id === 'r_court' || id === 'r_temple' || id === SOGD_RAIL || id === SOGD_DAYLIGHT);
     const hallApproach = hallSave && this.has('swim') &&
       ((this.save.flags['boss:nahang'] ?? 0) > 0 || this.save.bosses.includes('nahang'));
     const recoverHall = hallSave && (!hallApproach || (this.save.flags[THRESHOLD.witnessed] ?? 0) <= 0);
     if (recoverHall) id = this.save.room = this.save.saveId = hallApproach ? 'r_threshold_yard' : 'l_cave';
     // Restored Rail rooms cannot trap imported slots behind a lamp they never lit.
-    const recoverRail = hallSave && id === SOGD_RAIL && !templeLampSolved(this.save);
+    const recoverRail = hallSave && (id === SOGD_RAIL || id === SOGD_DAYLIGHT) && !templeLampSolved(this.save);
     if (recoverRail) id = this.save.room = this.save.saveId = 'r_temple';
+    const recoverDaylight = hallSave && id === SOGD_DAYLIGHT && (this.save.flags[SOGD_RAIL] ?? 0) <= 0;
+    if (recoverDaylight) id = this.save.room = this.save.saveId = SOGD_RAIL;
     const def = getRoom(id);
     if (!def) throw new Error('Нет комнаты ' + id);
     if (expedition) this.toast = null;
@@ -558,7 +561,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverDiver || recoverHall || recoverRail) this.autosave();
+    if (recoverDiver || recoverHall || recoverRail || recoverDaylight) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
@@ -1262,7 +1265,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
