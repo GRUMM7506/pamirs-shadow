@@ -17,6 +17,7 @@ import { clothVaultArchitecture } from './expedition-cloth';
 import { westGateArchitecture } from './expedition-west-gate';
 import { gateInsideArchitecture } from './expedition-gate-inside';
 import { cisternArchitecture } from './expedition-cistern';
+import { namesArchitecture } from './expedition-names';
 import { NAHANG_ROUTE } from '../world/expedition-nahang';
 import { openingInView, previewOpenings, type PreviewOpening } from '../world/preview-passages';
 import { TILE, VIEW_H } from '../config';
@@ -69,7 +70,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number) {
     if (room.indoor || (sx >= 0 && sx < map.w && sy >= 0 && sy < map.h && back[sy * map.w + sx]))
       wall[y * cell.w + x] = 1;
   }
-  const paint = stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? pamirArchitecture(room.id, true)
+  const paint = stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);

@@ -1,7 +1,7 @@
 import { templeLampSolved } from '../story/expedition-temple';
 import { SOGD_MARKET } from '../story/expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
-import { BRONZE_ROOM, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, postBronzeCheckpoint, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
+import { BRONZE_ROOM, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, NAMES_ROOM, postBronzeCheckpoint, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
 import { SOGD_DAYLIGHT, SOGD_RAIL } from '../world/sogd-shutters';
 import { bilgeWindow } from '../gfx/submerged';
 import { lakeBed } from '../gfx/lake-bed';
@@ -25,6 +25,7 @@ import { edictArchitecture } from '../gfx/expedition-edict';
 import { clothVaultArchitecture } from '../gfx/expedition-cloth';
 import { westGateArchitecture } from '../gfx/expedition-west-gate';
 import { cisternArchitecture } from '../gfx/expedition-cistern';
+import { namesArchitecture } from '../gfx/expedition-names';
 import { gateInsideArchitecture } from '../gfx/expedition-gate-inside';
 import { THRESHOLD, YARD_BELL_GATE } from '../world/panjakent-threshold';
 import { lineTerminal } from '../gfx/line-terminal';
@@ -442,7 +443,7 @@ export class Play implements Scene, PlayerHost {
     // An imported Panjakent room address can predate the witnessed shutters.
     // Recover at the safe approach without inventing a victory or testimony.
     const hallSave = expedition && !atlas && !this.rush && entry === 'save' &&
-      (id === 'r_hall1' || id === 'r_shrine' || id === 'r_court' || id === 'r_temple' || id === SOGD_RAIL || id === SOGD_DAYLIGHT || id === SOGD_MARKET || id === CRYPT.room || id === BRONZE_ROOM || id === RUIN_DROP_ROOM || id === EDICT_ROOM || id === CLOTH_ROOM || id === WEST_GATE_ROOM || id === GATE_INSIDE_ROOM || id === CISTERN_ROOM);
+      (id === 'r_hall1' || id === 'r_shrine' || id === 'r_court' || id === 'r_temple' || id === SOGD_RAIL || id === SOGD_DAYLIGHT || id === SOGD_MARKET || id === CRYPT.room || id === BRONZE_ROOM || id === RUIN_DROP_ROOM || id === EDICT_ROOM || id === CLOTH_ROOM || id === WEST_GATE_ROOM || id === GATE_INSIDE_ROOM || id === CISTERN_ROOM || id === NAMES_ROOM);
     const hallApproach = hallSave && this.has('swim') &&
       ((this.save.flags['boss:nahang'] ?? 0) > 0 || this.save.bosses.includes('nahang'));
     const recoverHall = hallSave && (!hallApproach || (this.save.flags[THRESHOLD.witnessed] ?? 0) <= 0);
@@ -456,7 +457,7 @@ export class Play implements Scene, PlayerHost {
     // two independent gates. The West approach itself needs no actual gift.
     const recoverBronze = hallSave && id === BRONZE_ROOM && !bronzeWestReady(this.save.flags);
     if (recoverBronze) id = this.save.room = this.save.saveId = CRYPT.room;
-    const afterBronze = hallSave && (id === RUIN_DROP_ROOM || id === EDICT_ROOM || id === CLOTH_ROOM || id === WEST_GATE_ROOM || id === GATE_INSIDE_ROOM || id === CISTERN_ROOM)
+    const afterBronze = hallSave && (id === RUIN_DROP_ROOM || id === EDICT_ROOM || id === CLOTH_ROOM || id === WEST_GATE_ROOM || id === GATE_INSIDE_ROOM || id === CISTERN_ROOM || id === NAMES_ROOM)
       ? postBronzeCheckpoint(id, this.save.flags, this.save.bosses) : id;
     const recoverAfterBronze = id !== afterBronze;
     if (recoverAfterBronze) id = this.save.room = this.save.saveId = afterBronze;
@@ -1291,7 +1292,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
@@ -1321,7 +1322,7 @@ export class Play implements Scene, PlayerHost {
     const scene = planScenery(this.map, this.def.zone, back, this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff), avoid, this.def.sceneryDensity);
     // The authored dry cistern was handled above. A provisional Atlas
     // scaffold must not inherit the archive's painted water and stairs.
-    const sogd = atlas && this.def.id === 'r_sogd_cistern' ? undefined : sogdArchitecture(this.def.id);
+    const sogd = atlas && (this.def.id === 'r_sogd_cistern' || this.def.id === NAMES_ROOM) ? undefined : sogdArchitecture(this.def.id);
     const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogd ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
     scene.architecture = architecture ?? varzobArchitecture(this.def.id);
     if (architecture) {

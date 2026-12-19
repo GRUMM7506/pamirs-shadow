@@ -8,9 +8,11 @@ import { templeLampSolved } from './expedition-temple';
 import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { marketMeasureStage, SOGD_MARKET } from './expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
-import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
+import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, NAMES_ROOM, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
 import { SOGD_EDICT } from '../world/sogd-edict';
 import { SOGD_CLOTH } from '../world/sogd-cloth';
+import { namesCopy } from './expedition-names';
+import { namesMissing, publicNames } from '../world/sogd-names';
 import { SOGD_PUBLIC } from '../world/sogd-evacuation';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
@@ -79,17 +81,36 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
-  if (cisternBuilt && room === CISTERN_ROOM) return (f[SOGD_PUBLIC] ?? 0) > 0 ? yardGoal(CLOTH_ROOM,
+  if (namesBuilt && room === NAMES_ROOM) {
+    if (publicNames(f)) return yardGoal(CISTERN_ROOM,
+      'Имена проявились. Вернись налево во Двор: там открыт люк в Красильные своды.',
+      'Номҳо намудор шуданд. Ба ҳавлӣ аз чап баргард: даричаи Тоқҳои рангрезӣ боз аст.',
+      'The names have appeared. Return left to the court: the hatch to the Dyeing Vaults is open.');
+    const need = namesMissing(f);
+    if (need) {
+      const key = need === 'edict' ? 'orderMissing' : need === 'cloth' ? 'clothMissing' : 'bothMissing';
+      return yardGoal(need === 'cloth' ? CLOTH_ROOM : EDICT_ROOM, namesCopy.ru[key], namesCopy.tg[key], namesCopy.en[key]);
+    }
+    return s.abilities.includes('light') ? yardGoal(NAMES_ROOM,
+      'Оба свидетельства на месте. Поднимись к доскам имён и держи Свет у лампы.',
+      'Ҳар ду шаҳодат ҳастанд. Ба назди лавҳаҳои номҳо боло баро ва Нурро нигоҳ дор.',
+      'Both accounts are here. Climb to the boards and hold Light by the lamp.')
+      : yardGoal('r_shrine', namesCopy.ru.noLight, namesCopy.tg.noLight, namesCopy.en.noLight);
+  }
+  if (cisternBuilt && room === CISTERN_ROOM) return publicNames(f) ? yardGoal(CLOTH_ROOM,
     'Люк слева открыт: по настилам можно подняться в Красильные своды.',
     'Даричаи чап боз аст: аз тахтаҳо ба Тоқҳои рангрезӣ боло баро.',
-    'The hatch on the left is open. Climb the boards to the Dyeing Vaults.') : yardGoal(GATE_INSIDE_ROOM,
+    'The hatch on the left is open. Climb the boards to the Dyeing Vaults.') : namesBuilt ? yardGoal(NAMES_ROOM,
+    'В Зал имён ведёт сухой проход направо. Назад под ворота можно вернуться налево.',
+    'Роҳи хушки рост ба Толори номҳо мебарад. Ба зери дарвоза аз чап баргард.',
+    'The dry passage on the right leads to the Hall of Names. Return left to go under the gate.') : yardGoal(GATE_INSIDE_ROOM,
     'Восточная арка заложена. Назад под ворота — налево по сухому проходу.',
     'Тоқи шарқиро бо санг бастаанд. Аз роҳи хушк ба чап, зери дарвоза баргард.',
     'The east arch is bricked up. Take the dry passage left, back under the gate.');

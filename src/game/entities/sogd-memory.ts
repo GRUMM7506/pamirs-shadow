@@ -11,6 +11,8 @@ import { bronzeAlreadyWon } from '../../world/bronze-route';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { SOGD_EDICT, isAuthoredEdict } from '../../world/sogd-edict';
 import { SOGD_CLOTH, isAuthoredCloth } from '../../world/sogd-cloth';
+import { isAuthoredNames, namesMissing, publicNames } from '../../world/sogd-names';
+import { namesCopy, namesLines } from '../../story/expedition-names';
 import { SOGD_PUBLIC } from '../../world/sogd-evacuation';
 import { Entity } from '../entity';
 import type { Play } from '../play';
@@ -103,6 +105,11 @@ export class SogdMemory extends Entity {
   private heard = false;
   private lastClue = '';
   private readonly evidence: Evidence | null;
+  private readonly names: boolean;
+  private shade: 'idle' | 'waiting' | 'covered' | 'alone' = 'idle';
+  private shadeFrames = 0;
+  private shadeArmed = false;
+  private talkFinished = false;
   private lightCharge = 0;
   private lastEvidenceLight = -Infinity;
 
@@ -113,10 +120,13 @@ export class SogdMemory extends Entity {
     const authored = expedition && !atlas && !p.rush;
     this.evidence = authored && panel === 'edict' && isAuthoredEdict(p.def) ? 'edict'
       : authored && panel === 'cloth' && isAuthoredCloth(p.def) ? 'cloth' : null;
+    this.names = authored && (panel === 'names' || panel === 'witnessGate') && isAuthoredNames(p.def);
     this.revealed = this.isRevealed(p);
+    if (this.names && this.revealed) this.shade = 'alone';
   }
 
   private isRevealed(p: Play): boolean {
+    if (this.names && this.panel === 'names') return publicNames(p.save.flags);
     return this.panel !== 'witnessGate' && !!p.save.flags[PANELS[this.panel].flag];
   }
 
@@ -161,7 +171,65 @@ export class SogdMemory extends Entity {
     sound.sfx('lamp');
   }
 
+  private updateNames(p: Play): void {
+    if (p.modal) return;
+    const lang = p.game.settings.lang, c = namesCopy[lang], pl = p.player;
+    if (this.panel === 'witnessGate') {
+      if (publicNames(p.save.flags) || !pl.onGround || Math.abs(pl.bottom - (this.y + TILE)) >= 8 ||
+          Math.abs(pl.cx - this.cx) > 60) return;
+      const need = namesMissing(p.save.flags);
+      const clue = need === 'edict' ? c.orderMissing : need === 'cloth' ? c.clothMissing : need === 'both' ? c.bothMissing : '';
+      if (clue && (clue !== this.lastClue || p.input.pressed('up'))) {
+        if (p.input.pressed('up')) p.input.consume();
+        p.toastMsg(clue, '#f3d19c');
+      }
+      this.lastClue = clue;
+      return;
+    }
+    const lit = this.isRevealed(p);
+    if (lit && !this.revealed) {
+      // The lamp already committed the result; this optional scene adds no
+      // prereq or second save. Loading an old opened Hall skips the reveal.
+      this.revealed = true;
+      this.shade = 'waiting';
+      this.shadeArmed = Math.abs(pl.cx - (this.cx - 46)) > 16;
+      p.input.consume();
+      p.modal = new DialogModal(namesLines(lang, 'memory', 'behindDoor', 'herMother', 'again', 'shade'));
+      return;
+    }
+    const level = pl.onGround && Math.abs(pl.bottom - (this.y + TILE)) < 8;
+    if (this.shade === 'waiting') {
+      const atLine = level && Math.abs(pl.cx - (this.cx - 46)) <= 16;
+      if (level && !atLine) this.shadeArmed = true;
+      if (atLine && this.shadeArmed) {
+        this.shade = 'covered';
+        p.modal = new DialogModal(namesLines(lang, 'covered'));
+        return;
+      }
+      if (++this.shadeFrames >= 180 || pl.cx > this.cx + 112) {
+        this.shade = 'alone';
+        if (level && Math.abs(pl.cx - this.cx) <= 92) p.toastMsg(c.alone, '#e9c59d');
+      }
+    }
+    if (!level || !this.nearDarya(p) || !p.input.pressed('up') || (!lit && p.lighting)) return;
+    if (!lit) {
+      p.input.consume();
+      p.modal = new DialogModal(namesLines(lang, 'cleanAsk', 'cleanReply', 'cleanClose'));
+      return;
+    }
+    p.input.consume();
+    const historical = this.shade === 'alone' && this.shadeFrames === 0;
+    if (historical || this.talkFinished) {
+      p.modal = new DialogModal(namesLines(lang, 'return', 'end'));
+      return;
+    }
+    if (this.shade === 'waiting') this.shade = 'alone';
+    p.modal = new DialogModal(namesLines(lang, 'wheels', 'kitchen', 'shoes', 'machine', 'canTell', 'willTell', 'end'),
+      () => { this.talkFinished = true; });
+  }
+
   override update(p: Play): void {
+    if (this.names) { this.updateNames(p); return; }
     const kind = this.evidence;
     if (kind) {
       if (p.time > this.lastEvidenceLight + 1) this.lightCharge = 0;
@@ -221,6 +289,11 @@ export class SogdMemory extends Entity {
         copy && !lit ? this.lightCharge / SOGD_CLOTH.holdTicks : 0);
     } else if (this.panel === 'witnessGate') {
       renderWitnessGate(p, px, x + 8, y - 23);
+      if (this.names && !p.modal && p.player.onGround && Math.abs(p.player.bottom - (this.y + TILE)) < 8 &&
+          Math.abs(p.player.cx - this.cx) <= 60 && !publicNames(p.save.flags) && namesMissing(p.save.flags)) {
+        const c = namesCopy[p.game.settings.lang];
+        prompt(p, x + 8, y - 44, p.input.device === 'touch' ? c.proofTouch : c.readProof);
+      }
     } else {
       this.renderNames(ctx, p, px, lit, x + 8, y + 16);
     }
@@ -244,7 +317,8 @@ export class SogdMemory extends Entity {
   }
 
   private nearDarya(p: Play): boolean {
-    return p.player.onGround && Math.abs(p.player.cx - (this.cx - 70)) < 26 && Math.abs(p.player.bottom - (this.y + TILE)) < 8;
+    const offset = this.names && !this.isRevealed(p) ? 113 : 70;
+    return p.player.onGround && Math.abs(p.player.cx - (this.cx - offset)) < 26 && Math.abs(p.player.bottom - (this.y + TILE)) < 8;
   }
 
   private renderNames(ctx: CanvasRenderingContext2D, p: Play, px: Px, lit: boolean, cx: number, floor: number): void {
@@ -263,7 +337,15 @@ export class SogdMemory extends Entity {
       }
     }
     px('#855e55', left - 3, floor - 10, 90, 2);
-    if (lit) drawText(ctx, 'ИМЕНА', cx, floor - 73, { align: 'center', color: '#f1cc97' });
+    const copy = this.names ? namesCopy[p.game.settings.lang] : undefined;
+    if (lit) {
+      drawText(ctx, copy?.title ?? 'ИМЕНА', cx, floor - 73, { align: 'center', color: '#f1cc97' });
+      if (copy) {
+        px('#4b3946', cx - 36, floor - 44, 72, 18);
+        for (const [i, name] of [copy.zaynab, copy.robiya].entries())
+          drawText(ctx, name, cx, floor - 43 + i * 8, { align: 'center', color: '#f7dca5' });
+      }
+    }
     // Не выход, а дверь дома, мимо которой можно пройти. Дарья не отходит от неё после оглашения.
     const door = cx - 90;
     for (let row = 0; row < 40; row++) {
@@ -274,6 +356,22 @@ export class SogdMemory extends Entity {
     px('#69434a', door - 9, floor - 20, 18, 1);
     px('#755048', door + 7, floor - 24, 2, 19);
     px('#c2a073', door + 3, floor - 15, 2, 2);
+    if (copy && lit) {
+      if (this.shade === 'waiting') {
+        // A narrow reflected line ends on this closed private door. Unlike
+        // the public hatch, it is never an interactable exit.
+        px('#b99463', cx - 62, floor - 2, 32, 2);
+        px('#c5a171', door + 6, floor - 27, 1, 17);
+      } else {
+        for (let j = 0; j < 23; j++) {
+          const sag = Math.floor((j - 11) ** 2 / 56);
+          px(j % 6 === 0 ? '#684454' : '#7c4e58', door + j - 11, floor - 33 + sag, 1, 25);
+          px('#a57969', door + j - 11, floor - 9 + sag, 1, 1);
+        }
+        px('#a49381', door - 11, floor - 35, 1, 3);
+        px('#a49381', door + 11, floor - 35, 1, 3);
+      }
+    }
     const npcX = door + (lit ? 20 : -23);
     const sprite = npcSprite('darya', DARYA);
     const frame = frameIndex(0, Math.floor(p.time / 30) % 2, +(p.time % 137 >= 131), 0);
@@ -282,7 +380,8 @@ export class SogdMemory extends Entity {
     if (p.player.cx < this.x + npcX - cx + 8) ctx.scale(-1, 1);
     ctx.drawImage(npcDetailFrame('darya', DARYA, sprite, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
     ctx.restore();
-    if (lit && !p.modal && this.nearDarya(p)) prompt(p, npcX, floor - 35, 'Дарья');
+    if ((lit || copy) && !p.modal && this.nearDarya(p) && !p.lighting)
+      prompt(p, npcX, floor - 35, copy ? p.input.device === 'touch' ? copy.readTouch : copy.read : 'Дарья');
   }
 
   override lights(p: Play): void {

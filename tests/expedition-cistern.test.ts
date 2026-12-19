@@ -56,7 +56,7 @@ test('the real d218/d225 short hatch needs that exact persistent flag on both fa
   for(let x=17;x<=24;x++)expect(floor.get(x,31)).toBe(T.SOLID);
 });
 
-test('quiet start, dry tank, unique old heart, optional native threat and no Names aperture',()=>{
+test('quiet start, dry tank, unique old heart and only the two corridors plus hatch',()=>{
   const {map,ents}=parseRoom(cistern);
   expect(ents).toContainEqual({type:'start',x:21,y:10});
   expect(map.get(21,11)).toBe(T.SOLID);
@@ -69,7 +69,7 @@ test('quiet start, dry tank, unique old heart, optional native threat and no Nam
   expect(map.get(83,29)).toBe(T.SOLID);
   for(const b of boundaries(cistern))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const seam=x===0&&y>=6&&y<=10 || y===0&&x>=13&&x<=16;
+    const seam=(x===0||x===89)&&y>=6&&y<=10 || y===0&&x>=13&&x<=16;
     expect(map.get(x,y),`${x},${y}`).toBe(seam?T.EMPTY:T.SOLID);
   }
   for(const sign of ents.filter(e=>e.type==='sign'))for(const t of [sign.text,sign.textTg,sign.textEn]){

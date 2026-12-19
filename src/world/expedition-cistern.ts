@@ -30,7 +30,7 @@ export const cistern=build('r_sogd_cistern','Двор водоносов',-25,10
     [...c.tankBoard],[29,32,13],
     ...c.serviceTreads.map(([l,r,y]):[number,number,number]=>[l,r,y]),
   ],
-  openings:[[0,c.seamTop,0,c.floor-1],[c.mouth,0,c.mouth+3,0]],
+  openings:[[0,c.seamTop,0,c.floor-1],[89,c.seamTop,89,c.floor-1],[c.mouth,0,c.mouth+3,0]],
 },[
   {type:'start',x:c.start,y:c.floor-1},
   {type:'gate',x:c.mouth,y:1,w:4,h:1,flag:SOGD_PUBLIC,style:'shutter'},
@@ -57,9 +57,9 @@ export const cistern=build('r_sogd_cistern','Двор водоносов',-25,10
     textTg:'Дар тахта {down}-ро нигоҳ дор, то поёнтар фуроӣ.',
     textEn:'On the boards, hold {down} to descend.'},
   {type:'sign',x:86,y:10,wall:true,
-    text:'Зал имён за восточной кладкой. Нижние настилы ведут только к старому водосбору.',
-    textTg:'Толори номҳо паси девори шарқист. Тахтаҳои поён фақат ба обгиргоҳи кӯҳна мебаранд.',
-    textEn:'The Hall of Names is bricked up to the east. The lower boards lead only to the old catch basin.'},
+    text:'Зал имён — через восточную дверь. Нижние настилы ведут только к старому водосбору.',
+    textTg:'Толори номҳо аз дари шарқист. Тахтаҳои поён фақат ба обгиргоҳи кӯҳна мебаранд.',
+    textEn:'The east door leads to the Hall of Names. The lower boards lead only to the old catch basin.'},
 ],{
   zone:'ruins',indoor:true,dark:.34,sceneryDensity:.020,platformRating:5,
   note:'По верхним настилам можно пройти по сухому. Люк к красильне требует оглашённых имён; нижний водосбор и осколок отдельны от прохода.',

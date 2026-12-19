@@ -13,7 +13,7 @@ type W = Window & { __game: Game; __loop: Loop };
 const inside='r_sogd_gate_inside', cistern='r_sogd_cistern', cloth='r_sogd_cloth', names='r_sogd_names';
 const slot = 'expedition4:pamir_shadow_slot_0';
 const left = 'ArrowLeft', right = 'ArrowRight';
-const down = 'ArrowDown', up='ArrowUp', jump='Space',dash='KeyC';
+const down = 'ArrowDown', up='ArrowUp', jump='Space';
 const witness = 'r_threshold_witnessed', lifted = 'r_threshold_lifted';
 const kit = ['dash', 'pogo', 'swim', 'light'];
 type Direction = typeof left | typeof right | 'ArrowDown' | 'ArrowUp';
@@ -238,19 +238,19 @@ test('Двор: оба свидетельства не подменяют пуб
   await leaveCistern(j);
 });
 
-test('Двор: имена не открываются боковым проходом даже со старым публичным решением и новыми способностями',async({page},info)=>{
+test('Двор: зал имён доступен с сухой дороги и обратно при ранее оглашённых именах',async({page},info)=>{
   const flags={...earlier,[publicProof]:1,[clothProof]:1,[edictProof]:1,k_trail_rope:1};
   const j=await cisternJourney(page,[...kit,'double','wall','hook'],inside,flags,['nahang','bronze']);
   await enterCistern(j);
-  await j.walk(84.9,.24);
-  await j.keys([right,dash],3);
+  await j.walk(85.4,.22);
+  await previewOpen(j,names);
   const s=await j.through(right,names,103);
-  expect(s).toMatchObject({room:cistern,y:11,grounded:true,hp:5});
-  expect(s.x).toBeCloseTo(88.69,1);
-  expect(s.visited).not.toContain(names);
-  expect((await j.preview()).neighbor).toBeUndefined();
-  expect(await page.evaluate(()=>Array.from({length:5},(_,i)=>((window as unknown as W).__game.scene as Play).map.get(89,6+i)))).toEqual([1,1,1,1,1]);
-  await j.picture(info,'cistern-future-names-remains-behind-stone');
+  expect(s).toMatchObject({room:names,y:28,grounded:true,hp:5});
+  expect(s.visited).toContain(names);
+  await previewOpen(j,cistern);
+  expect(await j.through(left,cistern,103)).toMatchObject({room:cistern,y:11,grounded:true,hp:5});
+  expect((await j.read()).flags[publicProof]).toBe(1);
+  await j.picture(info,'cistern-real-names-return');
   await leaveCistern(j,info);
 });
 

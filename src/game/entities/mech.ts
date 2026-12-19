@@ -6,6 +6,9 @@ import { lineTerminal } from '../../gfx/line-terminal';
 import { addressExchange, addressRoute, local } from '../../story/lost-address';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { TEMPLE_LAMP, templeLampOpened, templeLampSolved } from '../../story/expedition-temple';
+import { namesCopy } from '../../story/expedition-names';
+import { isAuthoredNames, namesMissing, publicNames, SOGD_NAMES, SOGD_WITNESSES } from '../../world/sogd-names';
+import { SOGD_PUBLIC } from '../../world/sogd-evacuation';
 import { cryptLampToast } from '../../story/expedition-crypt';
 import { CRYPT, cryptLampCount, cryptLampsSolved, isCryptLampKey } from '../../world/crypt-lamps';
 import { DialogModal } from '../../ui/dialog';
@@ -111,6 +114,9 @@ export function gateOpen(p: Play, flag: string): boolean {
   if (flag === 'ab:pogo') return p.has('pogo');
   if (flag === 'ab:wall') return p.has('wall');
   if (flag === 'ab:swim') return p.has('swim');
+  // An authentically opened public ledger need not earn its archived
+  // papers again. This exception belongs only to the inner Hall grille.
+  if (flag === SOGD_WITNESSES && expedition && !atlas && p.def && isAuthoredNames(p.def) && publicNames(p.save.flags)) return true;
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();
     return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;
@@ -379,6 +385,8 @@ export class Lamp extends Entity {
   charge = 0;
   private readonly expeditionTemple: boolean;
   private readonly expeditionCrypt: boolean;
+  private readonly expeditionNames: boolean;
+  private lastNamesLight = -Infinity;
   constructor(
     p: Play,
     tx: number,
@@ -398,23 +406,48 @@ export class Lamp extends Entity {
     const scoped = expedition && !atlas && requiresLight && persist;
     this.expeditionCrypt = scoped && p.def.id === CRYPT.room && flag === CRYPT.count &&
       need === 2 && isCryptLampKey(legacyKey);
-    this.key = this.expeditionCrypt ? legacyKey : `lamp:${p.def.id}:${tx},${ty}`;
+    this.expeditionNames = scoped && isAuthoredNames(p.def) && flag === SOGD_NAMES.lamp &&
+      need === 1 && legacyKey === SOGD_NAMES.lampKey;
+    this.key = this.expeditionCrypt || this.expeditionNames ? legacyKey : `lamp:${p.def.id}:${tx},${ty}`;
     this.expeditionTemple = scoped && p.def.id === 'r_temple' && flag === TEMPLE_LAMP && need === 1;
-    this.lit = this.expeditionTemple ? templeLampSolved(p.save)
+    this.lit = this.expeditionNames ? publicNames(p.save.flags)
+      : this.expeditionTemple ? templeLampSolved(p.save)
       : (this.expeditionCrypt && cryptLampsSolved(p.save.flags)) || (p.save.flags[this.key] ?? 0) > 0;
   }
   key: string;
   private seesHeldLight(p: Play): boolean {
     if (!p.has('light') || !p.input.down('light')) return false;
     const dx = this.cx - p.player.cx, dy = this.cy - p.player.cy;
-    const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 5));
+    // Archive lamps keep their original sample spacing. The story lamp
+    // must not accept a beam through even a thin active shutter.
+    const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (this.expeditionNames ? 1 : 5)));
     for (let i = 1; i < samples; i++) {
       const t = i / samples;
       if (p.map.solidRect(p.player.cx + dx * t, p.player.cy + dy * t, 1, 1)) return false;
     }
     return true;
   }
+  private nearNames(p: Play): boolean {
+    return p.player.onGround && Math.abs(p.player.bottom - (this.y + TILE)) < 8 &&
+      Math.abs(p.player.cx - this.cx) <= SOGD_NAMES.range;
+  }
+  private chargeNames(p: Play): void {
+    if (this.lit || publicNames(p.save.flags) || p.modal || !p.lighting || this.lastNamesLight === p.time ||
+        namesMissing(p.save.flags) || !this.nearNames(p) || !this.seesHeldLight(p)) return;
+    if (p.time !== this.lastNamesLight + 1) this.charge = 0;
+    this.lastNamesLight = p.time;
+    if (++this.charge < SOGD_NAMES.holdTicks) return;
+    this.lit = true;
+    p.save.flags[this.key] = 1;
+    p.save.flags[SOGD_NAMES.lamp] = Math.max(1, p.save.flags[SOGD_NAMES.lamp] ?? 0);
+    p.save.flags[SOGD_PUBLIC] = 1;
+    p.autosave();
+    p.toastMsg(namesCopy[p.game.settings.lang].opened, '#f3d19c');
+    sound.sfx('lamp');
+    p.parts.burst(this.cx, this.cy, 16, '#e4b37a', 1.15, p.rng, 26, 0, 1, PK.GLOW);
+  }
   override onLit(p: Play): void {
+    if (this.expeditionNames) { this.chargeNames(p); return; }
     if (this.lit || (this.expeditionCrypt && (p.save.flags[this.key] ?? 0) > 0) ||
         !this.requires.every((flag) => (p.save.flags[flag] ?? 0) > 0)) return;
     if (this.requiresLight && !this.seesHeldLight(p)) return;
@@ -437,14 +470,26 @@ export class Lamp extends Entity {
       p.shake(1.5, 10);
     }
   }
-  override update(): void {
+  override update(p: Play): void {
+    if (this.expeditionNames) {
+      if (!this.lit && p.time > this.lastNamesLight + 1) this.charge = 0;
+      return;
+    }
     if (!this.lit && this.charge > 0) this.charge -= 0.5;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     drawSprite(ctx, this.lit ? 'lamp_on' : 'lamp_off', x + 5, y + 16);
     if (!this.lit && this.charge > 0) {
       ctx.fillStyle = '#ffd46b';
-      ctx.fillRect(x, y - 4, Math.round((this.charge / 60) * 10), 2);
+      ctx.fillRect(x, y - 4, Math.round((this.charge / (this.expeditionNames ? SOGD_NAMES.holdTicks : 60)) * 10), 2);
+    }
+    if (this.expeditionNames) {
+      if (!this.lit && !p.modal && this.nearNames(p)) {
+        const c = namesCopy[p.game.settings.lang];
+        const words = !p.has('light') ? c.noLight : p.input.device === 'touch' ? c.touch : fillKeys(c.hold, p.input);
+        promptLabel(p, x + 5, y - 35, words, null);
+      }
+      return;
     }
     if (!this.lit && !p.has('light') && !p.lighting && Math.abs(p.player.cx - this.cx) < 40) {
       markLabel(p, x + 5, y - 14, '?', '#b8a8d8');
