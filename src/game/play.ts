@@ -1,6 +1,7 @@
 import { templeLampSolved } from '../story/expedition-temple';
 import { SOGD_MARKET } from '../story/expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
+import { CRYSTAL_ROOM, crystalCheckpoint, isAuthoredCrystal } from '../world/crystal-route';
 import { CAVE_MOUTH_ROOM, caveMouthCheckpoint } from '../world/cave-mouth';
 import { BRONZE_ROOM, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, NAMES_ROOM, postBronzeCheckpoint, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
 import { SOGD_DAYLIGHT, SOGD_RAIL } from '../world/sogd-shutters';
@@ -26,6 +27,7 @@ import { edictArchitecture } from '../gfx/expedition-edict';
 import { clothVaultArchitecture } from '../gfx/expedition-cloth';
 import { westGateArchitecture } from '../gfx/expedition-west-gate';
 import { cisternArchitecture } from '../gfx/expedition-cistern';
+import { crystalGalleryArchitecture } from '../gfx/expedition-crystal';
 import { caveMouthArchitecture } from '../gfx/expedition-cave-mouth';
 import { namesArchitecture } from '../gfx/expedition-names';
 import { gateInsideArchitecture } from '../gfx/expedition-gate-inside';
@@ -119,11 +121,13 @@ const desktopCity = expedition && typeof navigator !== 'undefined' &&
   typeof matchMedia !== 'undefined' && matchMedia('(pointer: fine)').matches;
 const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers',
   desktopCity ? RENDER_CACHE_BUDGET.cityDesktop : RENDER_CACHE_BUDGET.rooms, { track: true });
-function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | null, seed: number, scenery: ScenePlan | null, sceneryDensity: number | undefined): RoomLayers {
+function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: number, scenery: ScenePlan | null): RoomLayers {
+  const { id, zone, sceneryDensity } = def;
+  const showVoid = expedition && !atlas && isAuthoredCrystal(def);
   let h = 0x811c9dc5;
   for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
   if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
-  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}`;
+  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}:${showVoid ? 'cutout' : '-'}`;
   const hit = BAKED.get(key);
   if (hit) return hit;
   // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
@@ -134,6 +138,18 @@ function bakeCached(id: string, map: Tilemap, zone: ZoneId, back: Uint8Array | n
   BAKED.prepare(pixels * 2 + distances);
   const layers = bakeRoom(map, zone, back, seed, scenery, mine);
   paintFannMine(layers, id, map);
+  if (showVoid && def.footprint) {
+    // The atlas void is collision-solid to keep falls from leaking into
+    // unowned cells. In this authored room only, don't paint those sentinels
+    // as a wall. Trim the existing cached layers (no additional canvas).
+    for (const layer of [layers.back, layers.front, layers.fake]) {
+      const context = layer?.getContext('2d');
+      if (!context) continue;
+      for (let y = 0; y < def.h; y++) for (let x = 0; x < def.w; x++)
+        if (def.footprint[y]?.[x] === '0') context.clearRect(x * ROOM_PX_W, y * ROOM_PX_H, ROOM_PX_W, ROOM_PX_H);
+    }
+    layers.glows = layers.glows.filter(g => def.footprint?.[Math.floor(g.y / ROOM_PX_H)]?.[Math.floor(g.x / ROOM_PX_W)] === '1');
+  }
   BAKED.set(key, layers, canvasBytes(layers.back, layers.front, layers.fake));
   return layers;
 }
@@ -445,8 +461,10 @@ export class Play implements Scene, PlayerHost {
     // An old cave checkpoint without the actual public opening would have
     // both of today's return passages shut. Reuse the safe Hall approach
     // and its existing legacy checks rather than inventing an opening.
-    const caveCheckpoint = expedition && !atlas && !this.rush && entry === 'save' && id === CAVE_MOUTH_ROOM
-      ? caveMouthCheckpoint(this.save.flags) : id;
+    const caveCheckpoint = expedition && !atlas && !this.rush && entry === 'save'
+      ? id === CAVE_MOUTH_ROOM ? caveMouthCheckpoint(this.save.flags)
+        : id === CRYSTAL_ROOM ? crystalCheckpoint(this.save.flags) : id
+      : id;
     const recoverCaveMouth = id !== caveCheckpoint;
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;
     // An imported Panjakent room address can predate the witnessed shutters.
@@ -512,7 +530,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     this.scenery = this.planScene(back);
-    this.layers = bakeCached(def.id, this.map, def.zone, back, def.x * 31 + def.y * 17, this.scenery, def.sceneryDensity);
+    this.layers = bakeCached(def, this.map, back, def.x * 31 + def.y * 17, this.scenery);
     // В помещении дальний фон закрыт стенами; его запечка и удержание здесь не нужны.
     this.bg = def.indoor ? null : getBackground(def.zone);
     // Подготовка соседней зоны могла вытеснить запись из кеша, но активный слой ещё у сцены.
@@ -1305,7 +1323,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
@@ -1352,7 +1370,7 @@ export class Play implements Scene, PlayerHost {
       back = new Uint8Array(back.length);
       for (let i = 0; i < back.length; i++) back[i] = this.room.map.data[i] === T.SOLID ? 0 : 1;
     }
-    this.layers = bakeCached(this.def.id, this.map, this.def.zone, back, this.def.x * 31 + this.def.y * 17, this.scenery, this.def.sceneryDensity);
+    this.layers = bakeCached(this.def, this.map, back, this.def.x * 31 + this.def.y * 17, this.scenery);
     this.measureRoom();
   }
 

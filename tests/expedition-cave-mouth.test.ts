@@ -41,7 +41,7 @@ test('Drop and Cave roof have a matched centre, Public gate, and real reversible
   }
 });
 
-test('real native checkpoint, optional hazard separated from travel, and three future cave faces sealed',()=>{
+test('real native checkpoint, optional hazard separated from travel, and remaining cave faces sealed',()=>{
   const {map,ents}=parseRoom(caveMouth);
   expect(ents.filter(e=>e.type==='start'||e.type==='save')).toEqual([{type:'start',x:24,y:10},{type:'save',x:24,y:10}]);
   expect(ents.filter(e=>['heart','secret','coins','enemy','npc'].includes(e.type))).toEqual([]);
@@ -52,7 +52,7 @@ test('real native checkpoint, optional hazard separated from travel, and three f
   }
   for(const b of boundaries(caveMouth))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const gap=x===0&&y>=6&&y<11 || y===0&&x>=43&&x<=46;
+    const gap=x===0&&y>=6&&y<11 || y===0&&x>=43&&x<=46 || x===119&&y>=23&&y<=27;
     expect(map.get(x,y),`${x},${y}`).toBe(gap?T.EMPTY:T.SOLID);
   }
   for(const sign of ents.filter(e=>e.type==='sign'))for(const t of [sign.text,sign.textTg,sign.textEn]){

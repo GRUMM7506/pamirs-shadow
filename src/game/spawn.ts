@@ -1,4 +1,5 @@
-import { expedition } from '../world/expedition-mode';
+import { atlas, expedition } from '../world/expedition-mode';
+import { isAuthoredCrystal } from '../world/crystal-route';
 import { MarketLift, Cloth, PostCradle } from './entities/expedition';
 /** Фабрика сущностей по описанию из данных комнаты. */
 import { TILE } from '../config';
@@ -45,7 +46,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'anchor':
       return new Anchor(x, y);
     case 'crystal':
-      return new Crystal(x, y);
+      return new Crystal(x, y, expedition && !atlas && def.reflect === 'fann-upper' && isAuthoredCrystal(p.def));
     case 'sign': {
       const after = def.afterBoss, unless = def.unlessBoss;
       const beaten = (p: Play, boss: string) => !!p.save.flags['boss:' + boss] || p.save.bosses.some((b) => b === boss);

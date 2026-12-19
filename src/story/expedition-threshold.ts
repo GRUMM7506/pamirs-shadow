@@ -11,6 +11,7 @@ import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
 import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, NAMES_ROOM, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
 import { SOGD_EDICT } from '../world/sogd-edict';
 import { SOGD_CLOTH } from '../world/sogd-cloth';
+import { CRYSTAL_ROOM } from '../world/crystal-route';
 import { CAVE_MOUTH_ROOM } from '../world/cave-mouth';
 import { namesCopy } from './expedition-names';
 import { namesMissing, publicNames } from '../world/sogd-names';
@@ -82,14 +83,23 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (crystalBuilt && room === CRYSTAL_ROOM) return { zone: 'caves' as const, room: CAVE_MOUTH_ROOM, text: local(
+    'Отблеск виден у верхнего настила. Дальше пока камень; к самовару вернись налево.',
+    'Дурахш дар назди тахтаи боло дида мешавад. Роҳи пеш баста аст; ба самовор аз чап баргард.',
+    'Look for the glint by the upper board. The way ahead is sealed; return left to the samovar.') };
   if (mouthBuilt && room === CAVE_MOUTH_ROOM) {
+    if (crystalBuilt && s.saveId === CAVE_MOUTH_ROOM)
+      return { zone: 'caves' as const, room: CRYSTAL_ROOM, text: local(
+        'Спустись по правым настилам и иди дальше по нижней тропе к кристаллам.',
+        'Аз тахтаҳои рост фуро ва бо роҳи поён ба сӯйи булӯрҳо рав.',
+        'Take the boards down on the right and follow the lower path toward the crystals.') };
     const text = s.saveId === CAVE_MOUTH_ROOM
       ? local('К Залу имён можно вернуться налево. Верхний люк ведёт обратно в Провал.',
         'Ба Толори номҳо аз чап баргард. Даричаи боло ба Чуқурӣ мебарад.',

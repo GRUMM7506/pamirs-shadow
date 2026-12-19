@@ -117,7 +117,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Ба Чашмаи гарм аз гузаргоҳи боло ба чап рав. Ба рафҳои уқоб фуро.',
         'Take the upper gallery left to the Spring, or drop to the eagle ledges.'),
     };
-    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep'), !!getRoom('r_sogd_edict'), !!getRoom('r_sogd_cloth'), !!getRoom('r_sogd_gate_top'), !!getRoom('r_sogd_gate_inside'), !!getRoom('r_sogd_cistern'), !!getRoom('r_sogd_names'), !!getRoom('k_entry')) : null;
+    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep'), !!getRoom('r_sogd_edict'), !!getRoom('r_sogd_cloth'), !!getRoom('r_sogd_gate_top'), !!getRoom('r_sogd_gate_inside'), !!getRoom('r_sogd_cistern'), !!getRoom('r_sogd_names'), !!getRoom('k_entry'), !!getRoom('k_crystal')) : null;
     if (threshold) return threshold;
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom, !!getRoom('r_stair'), !!getRoom('r_watch')) : null;
     if (lake) return lake;

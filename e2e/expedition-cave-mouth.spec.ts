@@ -359,7 +359,7 @@ async function climbEastShelf(j:Journey){
   for(const f of [26,23,20,17,14,11])await upTo(j,cave,f);
 }
 
-test('Устье: три ещё не проложенных выхода не открывают ни поздний набор, ни истинное оглашение',async({page},info)=>{
+test('Устье: Кристальный ход проходной, но оглашение и поздний набор не открывают бумажный и мышиный выходы',async({page},info)=>{
   const j=await caveJourney(page,fullKit,names,{...both,[publicProof]:1,...later},['nahang','bronze','leopard']);
   await enterCave(j);
   await rise(page,j);
@@ -373,10 +373,9 @@ test('Устье: три ещё не проложенных выхода не о
   await j.walk(115.2,.22);
   await j.keys([right,dash],3);
   const east=await j.through(right,crystal,105);
-  expect(east,JSON.stringify(east)).toMatchObject({room:cave,y:28,grounded:true,hp:5});
-  expect(east.x).toBeCloseTo(118.69,1);
-  expect((await j.preview()).neighbor).toBeUndefined();
-  await j.picture(info,'cave-mouth-crystal-east-stone');
+  expect(east,JSON.stringify(east)).toMatchObject({room:crystal,y:28,grounded:true,hp:5});
+  expect(await j.through(left,cave,105)).toMatchObject({room:cave,y:28,grounded:true,hp:5});
+  await j.picture(info,'cave-mouth-return-from-crystal');
   await j.walk(102.48,.17);
   await downTo(j,cave,31);
   const lower=await j.through(down,bats,105);
@@ -385,12 +384,11 @@ test('Устье: три ещё не проложенных выхода не о
   await j.picture(info,'cave-mouth-stone-below-sink-safe-shoulder');
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return {east:Array.from({length:5},(_,i)=>p.map.get(119,23+i)),
-      paper:Array.from({length:4},(_,i)=>p.map.get(73+i,0)),
+    return {paper:Array.from({length:4},(_,i)=>p.map.get(73+i,0)),
       bats:Array.from({length:4},(_,i)=>p.map.get(103+i,33)),
       secrets:p.ents.filter(e=>'key'in e&&/^(secret|coins):k_entry:/.test(String(e.key))).length};
-  })).toEqual({east:[1,1,1,1,1],paper:[1,1,1,1],bats:[1,1,1,1],secrets:0});
-  for(const n of [crystal,bats,paper])expect(lower.visited).not.toContain(n);
+  })).toEqual({paper:[1,1,1,1],bats:[1,1,1,1],secrets:0});
+  for(const n of [bats,paper])expect(lower.visited).not.toContain(n);
   await upTo(j,cave,28);
   await climbEastShelf(j);
   await j.walk(71.52,.24);

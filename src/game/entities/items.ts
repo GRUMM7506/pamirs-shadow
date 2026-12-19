@@ -791,7 +791,7 @@ export class Anchor extends Entity {
 
 export class Crystal extends Entity {
   glow = 0;
-  constructor(tx: number, ty: number) {
+  constructor(tx: number, ty: number, readonly reflector = false) {
     super();
     this.x = tx * TILE + 3;
     this.y = ty * TILE + 6;
@@ -814,6 +814,22 @@ export class Crystal extends Entity {
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     drawSprite(ctx, 'crystal', x + 5, y + 10);
+  }
+  renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (!this.reflector || this.glow <= 0) return;
+    // A short reflection skims the upper support only. It never points into
+    // the void or acts as a collision surface, switch, or persistent unlock.
+    ctx.save();
+    const alpha = ctx.globalAlpha, fade = Math.min(1, this.glow / 45);
+    for (const [dx,dy,w] of [[17,-4,3],[34,-9,5],[56,-15,5],[83,-21,4]] as const) {
+      const phase = .72 + .28 * Math.sin(p.time / 13 + dx / 18);
+      ctx.globalAlpha = alpha * fade * phase * .85;
+      ctx.fillStyle = '#bdbce6';
+      ctx.fillRect(x + dx, y + dy, w, 1);
+      ctx.fillStyle = '#8476b2';
+      ctx.fillRect(x + dx + w - 1, y + dy - 2, 2, 2);
+    }
+    ctx.restore();
   }
   override lights(p: Play): void {
     const k = this.glow > 0 ? 1 : 0.35;
