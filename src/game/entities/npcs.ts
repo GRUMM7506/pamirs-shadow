@@ -58,6 +58,10 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
       key: 'talk:' + q.id,
     };
   const adapted = expedition ? expeditionConversation(s, id, lang, p.def?.id) : null;
+  if (adapted && id === 'chashma') {
+    // Use the original two gifts, even if an interrupted old c2 needs replay.
+    return { ...adapted, gift: d.talks.find((t) => 'talk:' + t.id === adapted.key)?.gift };
+  }
   if (adapted && (id === 'sitora' || id === 'm_lake')) {
     if (id === 'm_lake' && s.flags.l_hold_drained && !s.flags.l_boat_log)
       return {...adapted,gift:{flag:'l_boat_log',shard:true}};

@@ -1034,6 +1034,9 @@ export class HotSpring extends Entity {
     sound.sfx('healed');
     p.ring(pl.cx, pl.cy, 22, '#9ae8ff', 18);
     for (let i = 0; i < 10; i++) p.parts.spawn(pl.cx + p.rng.range(-8, 8), pl.bottom - p.rng.range(0, 12), 0, p.rng.range(-1.2, -0.4), 30, '#bff8ff', 1, 0, PK.GLOW);
-    p.hintOnce('hint:spring', 'Горячий ключ лечит. Постой в воде.', '#9ae8ff');
+    const lang = expedition && p.def.id === 'v_spring' ? p.game.settings.lang : 'ru';
+    p.hintOnce('hint:spring', lang === 'tg' ? 'Чашмаи гарм шифо медиҳад. Дар об каме ист.'
+      : lang === 'en' ? 'The hot spring heals. Stand in the water a little longer.'
+      : 'Горячий ключ лечит. Постой в воде.', '#9ae8ff');
   }
 }

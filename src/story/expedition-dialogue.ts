@@ -6,6 +6,42 @@ import { rafikRoom, type Talk } from '../game/lore';
 type Row = [who: string, ru: string, tg: string, en: string];
 export type ExpeditionConversation = { lines: Talk; key: string | null };
 const blocks: Record<string, Row[]> = {
+  springWelcome: [
+    ['chashma', 'Поставь чароғ на сухой камень. Сам садись ближе: из расселины холод на одежде.',
+      'Чароғро рӯи санги хушк мон. Худат наздиктар шин: сардии шикоф дар либосат мондааст.',
+      'Set your lamp on the dry stone. Sit closer. You brought the cold up from the Fissure.'],
+    ['hero', 'Ты всегда тут сидишь?',
+      'Ту ҳамеша ҳамин ҷо мешинӣ?',
+      'Do you always sit here?'],
+    ['chashma', 'Я Чашма. Я отсюда теку, но никуда не ухожу. Дай чароғ: я согрею его. Руки можешь согреть сам, в чаше.',
+      'Ман Чашмаам. Аз ин ҷо ҷорӣ мешавам, вале намеравам. Чароғро деҳ, гарм кунам. Дастҳоятро худат дар ҳавз гарм кун.',
+      'I’m Chashma. I flow from here, but I never leave. Let me warm up the lamp. You can warm your own hands in the pool.'],
+    ['chashma', 'Вон по скобам когда-то поднимались к верхнему фонарю. Теперь устье закрыто. Если идёшь к озеру, начни с прежней дороги у реки.',
+      'Пештар бо он чангакҳо ба чароғи боло мебаромаданд. Ҳоло даҳана баста аст. Агар ба кӯл равӣ, аз роҳи кӯҳнаи назди дарё рав.',
+      'Those brackets once led up to the beacon. The channel mouth is closed now. For the lake, take the old river road.'],
+  ],
+  springSong: [
+    ['hero', 'Кто ещё ставил чароғ на этот камень?',
+      'Боз кӣ чароғро рӯи ин санг мондааст?',
+      'Who else set the lamp on this stone?'],
+    ['chashma', 'Сафар. Приходил до рассвета, тёр ладони и всё говорил воде: «Завтра». Тогда он ещё был учеником Хуршеда из Хисора.',
+      'Сафар. Пеш аз саҳар меомад, кафи дастонашро мемолид ва ба об мегуфт: «Фардо». Он вақт ҳанӯз шогирди Хуршеди Ҳисор буд.',
+      'Safar. He came before dawn, rubbed his hands and told the water, “Tomorrow.” Back then he was still Khurshed of Hisor’s apprentice.'],
+    ['chashma', 'Когда ставишь лампу на окно, она зовёт своих домой. Чтобы свет знал, кого звать, у него была песня. Одну строку я помню:',
+      'Чароғро дар тиреза монӣ, азизонро ба хона мехонад. То рӯшноӣ бидонад киро бихонад, суруде буд. Як мисраъаш дар ёдам ҳаст:',
+      'Leave a lamp in the window and it calls your loved ones home. There was a song so the light would know who to call. I remember one line:'],
+    ['chashma', 'Неси огонь, как воду: не пролей.',
+      'Оташро чун об бибар: нарезон.',
+      'Carry fire like water: do not spill it.'],
+    ['chashma', 'Другие строки у людей по дороге. Не выпрашивай. Посиди рядом — сами поделятся.',
+      'Мисраъҳои дигар назди одамони сари роҳанд. Талаб накун. Наздашон шин — худашон мегӯянд.',
+      'People along the road remember the other lines. Don’t ask for them. Sit with people and they’ll share.'],
+  ],
+  springQuiet: [
+    ['chashma', 'Камень ещё тёплый. Можешь посидеть, если некуда спешить.',
+      'Санг ҳанӯз гарм аст. Агар шитоб надорӣ, ҳамин ҷо шин.',
+      'The stone’s still warm. Sit a while if you’re not in a hurry.'],
+  ],
   kishlakEarly: [
     ['chopon', 'Не стой на ветру. Садись ближе к самовару, здесь камень тёплый.',
       'Дар бод наист. Назди самовор шин, санг ин ҷо гарм аст.',
@@ -343,6 +379,12 @@ function lines(key: string, lang: string): Talk {
 
 /** Pure selection: reading a marker must never consume a conversation or reward. */
 export function expeditionConversation(s: SaveData, id: string, lang = 'ru', room?: string): ExpeditionConversation | null {
+  if (id === 'chashma' && room === 'v_spring') {
+    if (!s.flags['talk:c1']) return { lines: lines('springWelcome', lang), key: 'talk:c1' };
+    // Old progress may have opened c2 without finishing the song dialogue.
+    if (!s.flags['talk:c2'] || !s.flags['song:water']) return { lines: lines('springSong', lang), key: 'talk:c2' };
+    return { lines: lines('springQuiet', lang), key: null };
+  }
   if (id === 'chopon' && room === 'p_kishlak') {
     const late = !!s.flags['boss:dark'] || s.bosses.includes('dark');
     if (!late) {

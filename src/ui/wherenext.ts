@@ -71,9 +71,18 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
       ? { zone: 'lake', room: 'l_shore', text: local('Фонарь горит. К Берегу через решётку слева.',
         'Чароғ фурӯзон аст. Аз панҷараи чап ба Соҳил рав.',
         'The beacon is lit. Take the left grille to the Shore.') }
-      : { zone: 'varzob', room: null, text: local('К источнику пока закрыто. Возврат — вниз сквозь доски.',
-        'Роҳ ба чашма ҳоло баста аст. Аз тахтаҳо фуро.',
-        'The spring trail is closed for now. Return down the boards.') };
+      : { zone: 'varzob', room: 'v_spring', text: local('Справа, у Горячего ключа, можно передохнуть и поговорить с Чашмой.',
+        'Дар тарафи рост, назди Чашмаи гарм, дам гир ва бо Чашма суҳбат кун.',
+        'Head right to the Hot Spring to rest and speak with Chashma.') };
+    if (!atlas && currentRoom === 'v_spring') {
+      return !s.flags['song:water']
+        ? { zone: 'varzob', room: 'v_spring', text: local('Чашма ждёт на сухом берегу перед тёплой водой.',
+          'Чашма дар соҳили хушк, пеш аз оби гарм, мунтазир аст.',
+          'Chashma is on the dry bank before the warm pool.') }
+        : { zone: 'varzob', room: 'v_pass', text: local('Верхний сток пока закрыт. К Перевалу — по сухой тропе влево.',
+          'Новаи боло ҳоло баста аст. Ба Ағба аз пайроҳаи хушки чап рав.',
+          'The upper channel is still closed. Follow the dry path left to the Pass.') };
+    }
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom) : null;
     if (lake) return lake;
     const main = cityRoute(s);

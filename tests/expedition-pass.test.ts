@@ -38,8 +38,7 @@ test('Pass has matching ability collars, an intentional drop board and a symmetr
   expect(p.get(65,21)).toBe(T.SOLID);
   expect(p.get(85,18)).toBe(T.SOLID);
   expect(pass.rows[0]).toBe('#'.repeat(90));
-  expect(pass.rows.every(row => row[89] === '#')).toBe(true);
-  expect(expeditionPending('v_spring')).toBe(true);
+  expect(pass.rows.flatMap((row, y) => row[89] === '.' ? [y] : [])).toEqual([6,7,8,9,10]);
   expect(expeditionPending('v_mill_store')).toBe(true);
 });
 

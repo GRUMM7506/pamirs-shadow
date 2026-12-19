@@ -22,7 +22,10 @@ test.each(['classic','atlas','expedition'])('Pass guidance follows the current s
   expect(whereNext(s,'v_wall')).toMatchObject({ room: 'v_wall', text: expect.stringContaining('знак скоб') });
   s.abilities.push('wall');
   expect(whereNext(s,'v_wall')).toMatchObject({ room: 'v_pass', text: expect.stringContaining('верхнему люку') });
-  expect(whereNext(s,'v_pass')).toMatchObject({ room: null, text: expect.stringContaining('сквозь доски') });
+  expect(whereNext(s,'v_pass')).toMatchObject({ room: 'v_spring', text: expect.stringContaining('Справа') });
+  expect(whereNext(s,'v_spring')).toMatchObject({ room: 'v_spring', text: expect.stringContaining('Чашма ждёт') });
+  s.flags['song:water'] = 1;
+  expect(whereNext(s,'v_spring')).toMatchObject({ room: 'v_pass', text: expect.stringContaining('сток пока закрыт') });
   s.flags[UPPER_BEACON] = 1;
   expect(whereNext(s,'v_pass')).toMatchObject({ zone: 'lake', room: 'l_shore' });
   s.flags.l_supply_live = s.flags.l_lantern_lit = 1;

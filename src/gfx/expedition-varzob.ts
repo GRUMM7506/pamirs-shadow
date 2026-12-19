@@ -251,6 +251,78 @@ export function varzobStreet(room: RoomDef) {
         box(px, py, 5 * T, 2, '#201e27');
         break;
       }
+      case 'v_spring': {
+        const floor = 28*T, left = 28*T, right = 41*T;
+        // A stepped mineral apron, supported by the basin floor; no water
+        // artwork escapes onto the dry approach on either side.
+        for (let i=0; i<13; i++) {
+          const x = left+i*T;
+          box(x, floor+T-8+(i*13%4), T, 8, i%3 ? '#526a66' : '#667468');
+          box(x+2+(i*5%6), floor+T-11, 8, 1, '#899080');
+        }
+        for (const side of [-1,1]) {
+          const lip = side < 0 ? left-15 : right;
+          box(lip, floor-4, 15, 5, '#767666');
+          box(lip+3, floor-6, 10, 2, '#aaa08a');
+        }
+        // The spring gathers in a small stone runnel. Copper joins and a
+        // recessed channel connect the wet mineral line to the basin rim.
+        for (let i=0; i<99; i++) {
+          const x = right-38+i*.38, y = floor-94+i;
+          box(x-4, y, 11, 1, '#353d45');
+          box(x, y, 3, 1, i%6<3 ? '#46717a' : '#639198');
+          box(x+5, y, 1, 1, '#815e48');
+        }
+        // Narrow ribs attach the upper stone treads to the room rather
+        // than making gray planks appear to float behind the steam.
+        ctx.save();
+        ctx.globalAlpha = .57;
+        for (const [from,to,top,bottom] of [[34,41,16,28], [61,47,4,28]]) {
+          for (let yy=top*T; yy<bottom*T; yy++) {
+            const u = (yy-top*T)/((bottom-top)*T);
+            const bend = Math.round(3*Math.sin(yy*.055)+2*Math.sin(yy*.17));
+            const x = (from+(to-from)*u)*T+bend;
+            const w = 13+(yy*23%7);
+            box(x-7, yy, w, 1, yy%5 ? '#282d38' : '#333945');
+            if (yy%11<4) box(x-5+(yy%4), yy, 5+(yy%5), 1, '#434752');
+            if (yy%19<3) box(x+Math.floor(w*.55), yy, 5, 1, '#202632');
+          }
+        }
+        ctx.restore();
+        for (let n=0;n<23;n++) {
+          const x = 14*T-9+n, y = 25*T+9-Math.round(n*.42);
+          box(x,y,2,3,'#4e4948');
+          if (n%3) box(x,y,2,1,'#6e6256');
+        }
+        // Chashma's warm dry bench and a jug set low against the rock.
+        const bench = 22*T;
+        box(bench-21, floor-12, 48, 5, '#7d624d');
+        box(bench-17, floor-7, 6, 7, '#49404a');
+        box(bench+16, floor-7, 6, 7, '#49404a');
+        box(bench-20, floor-12, 44, 2, '#a17d59');
+        box(bench-27, floor-14, 11, 14, '#50404a');
+        box(bench-25, floor-18, 7, 3, '#94735a');
+        box(bench-24, floor-11, 6, 2, '#a58263');
+        // Mineral deposits frame, but do not overpaint, the real fresco.
+        const f = 50*T+8;
+        for (let y=0; y<56; y++) {
+          const span = 24+Math.min(15,y*.9);
+          box(f-span, floor-56+y, span*2, 1, '#3d3d47');
+          box(f-span, floor-56+y, 2, 1, '#5e595c');
+          box(f+span-2, floor-56+y, 2, 1, '#5e595c');
+        }
+        // Real opaque masonry backs the hidden purse; no lights mark it.
+        const sx = 8*T, sy = 22*T;
+        box(sx, sy, 6*T, 2*T, '#27252b');
+        for (let r=0;r<4;r++) for (let c=0;c<8;c++) {
+          const bx = sx+c*12+r%2*3, by = sy+r*8+1+((r*11+c*13)%3);
+          const w = 9+(r+c*3)%3, h = 4+(r*5+c)%3;
+          box(bx,by,w,h,(r+c)%4 ? '#302d35' : '#373139');
+          box(bx+1,by,Math.max(3,w-4),1,'#3c363b');
+          if ((r+c)%3===0) box(bx+3,by+h-2,4,1,'#27252b');
+        }
+        break;
+      }
       case 'v_pass': {
         // An empty lantern post rests in the left landing stones. It is a
         // landmark, not the higher beacon or an interactable on the Pass.
