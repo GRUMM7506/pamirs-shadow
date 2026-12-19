@@ -1,4 +1,5 @@
 import { TILE } from '../config';
+import { CRYPT_MOUTH } from '../world/expedition-crypt';
 import { MARKET } from '../world/expedition-market';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
@@ -97,6 +98,9 @@ export function marketArchitecture(room:RoomDef) {
     for(const [l,r,y,f] of [[13,21,31,43],[15,21,34,43],[16,22,37,43],[16,22,40,43],[131,136,37,45],[132,137,40,45],[133,136,43,45]] as const){
       for(const x of [l+.5,r-.3])post(x*t,y*t,f*t,7);
     }
+    // The masonry throat to the Crypt carries actual drop boards.
+    for(const x of [CRYPT_MOUTH,CRYPT_MOUTH+4])post(x*t+1,42*t,50*t,8,'#5f5853');
+    for(const f of [43,45,48])box(CRYPT_MOUTH*t+1,f*t+2,10,3,brass);
     // Old western storeroom, clearly separate from trading and tea.
     lintel(5*t,12*t,38*t,'#534139','#89705a');
     post(5*t+3,38*t,43*t,10);

@@ -87,7 +87,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'lamp':
       return new Lamp(p, x, y, str(def.flag, 'lamp'), num(def.need, 1),
         Array.isArray(def.requires) ? def.requires.filter((f): f is string => typeof f === 'string') : [],
-        def.requiresLight === true, def.persist === true);
+        def.requiresLight === true, def.persist === true, str(def.legacyKey, ''));
     case 'lever':
       return new Lever(p, x, y, str(def.flag, 'lever'));
     case 'current':

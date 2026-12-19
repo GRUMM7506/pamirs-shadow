@@ -7,6 +7,7 @@ import { courtLetterResolved } from './expedition-court';
 import { templeLampSolved } from './expedition-temple';
 import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { marketMeasureStage, SOGD_MARKET } from './expedition-market';
+import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -74,13 +75,41 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (cryptBuilt && room === CRYPT.room) {
+    if (cryptLampsSolved(f)) {
+      if (!f[SOGD_SHUTTERS]) return yardGoal(SOGD_DAYLIGHT,
+        'Обе лампы горят. Для дальнейшего пути нужны дневные ставни. На Рынок — через верхний люк.',
+        'Ҳар ду чароғак фурӯзонанд. Барои роҳи пеш даричаҳои рӯшноӣ лозиманд. Ба Бозор аз боло баргард.',
+        'Both lamps are lit. The onward route also needs the daylight shutters. The upper hatch returns to the Market.');
+      return yardGoal(SOGD_MARKET,
+        'Обе лампы горят. Внутри решётка открыта; верхний люк ведёт на Рынок.',
+        'Ҳар ду чароғак фурӯзонанд. Панҷараи дарунӣ боз аст; даричаи боло ба Бозор мебарад.',
+        'Both lamps are lit. The inner grille is open; the upper hatch returns to the Market.');
+    }
+    if (!s.abilities.includes('light')) return yardGoal(shrineBuilt ? 'r_shrine' : SOGD_MARKET,
+      'Лампы требуют света чароға. На Рынок можно подняться через верхний люк.',
+      'Чароғакҳо нури чароғ мехоҳанд. Ба Бозор аз даричаи боло баргард.',
+      'The lamps need the charog’s Light. The upper hatch returns to the Market.');
+    return cryptLampCount(f) ? yardGoal(CRYPT.room,
+      'Одна лампа уже горит. Найди вторую на другом ярусе и поднеси свет.',
+      'Як чароғак фурӯзон аст. Дуюмашро дар ошёнаи дигар ёфта, нурро наздик кун.',
+      'One lamp is already lit. Find the one on the other level and bring Light close.')
+      : yardGoal(CRYPT.room,
+        'Зажги обе лампы. Подойди к каждой отдельно и удерживай Свет.',
+        'Ҳар ду чароғакро фурӯзон кун: ба ҳар кадом наздик шаву нурро нигоҳ дор.',
+        'Light both lamps. Approach each one separately and keep holding Light.');
+  }
   if (marketBuilt && room === SOGD_MARKET) {
     const stage = marketMeasureStage(s);
+    if (cryptBuilt && stage !== 'return') return yardGoal(CRYPT.room,
+      'В Склеп ведёт нижний люк на западе. Эталон Заррины для спуска не нужен.',
+      'Даричаи поёнии ғарбӣ ба Оромгоҳ мебарад. Меъёри Заррина барои фуромад шарт нест.',
+      'The lower west hatch leads to the Crypt. Zarrina’s standard weight is not needed to enter.');
     if (stage === 'offer' || stage === 'return') return yardGoal(SOGD_MARKET,
       'Заррина ждёт у весов в крытом ряду. С ней можно поговорить у прилавка.',
       'Заррина назди тарозу дар растаи пӯшида интизор аст. Назди пештахта бо ӯ суҳбат кун.',

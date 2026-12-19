@@ -6,6 +6,8 @@ import { lineTerminal } from '../../gfx/line-terminal';
 import { addressExchange, addressRoute, local } from '../../story/lost-address';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { TEMPLE_LAMP, templeLampOpened, templeLampSolved } from '../../story/expedition-temple';
+import { cryptLampToast } from '../../story/expedition-crypt';
+import { CRYPT, cryptLampCount, cryptLampsSolved, isCryptLampKey } from '../../world/crypt-lamps';
 import { DialogModal } from '../../ui/dialog';
 import { TILE } from '../../config';
 import { T } from '../../engine/tilemap';
@@ -376,6 +378,7 @@ export class Lamp extends Entity {
   lit = false;
   charge = 0;
   private readonly expeditionTemple: boolean;
+  private readonly expeditionCrypt: boolean;
   constructor(
     p: Play,
     tx: number,
@@ -385,16 +388,20 @@ export class Lamp extends Entity {
     readonly requires: readonly string[] = [],
     readonly requiresLight = false,
     readonly persist = false,
+    legacyKey = '',
   ) {
     super();
     this.x = tx * TILE + 3;
     this.y = ty * TILE;
     this.w = 10;
     this.h = 16;
-    this.key = `lamp:${p.def.id}:${tx},${ty}`;
-    this.expeditionTemple = expedition && !atlas && p.def.id === 'r_temple' && flag === TEMPLE_LAMP &&
-      need === 1 && requiresLight && persist;
-    this.lit = this.expeditionTemple ? templeLampSolved(p.save) : (p.save.flags[this.key] ?? 0) > 0;
+    const scoped = expedition && !atlas && requiresLight && persist;
+    this.expeditionCrypt = scoped && p.def.id === CRYPT.room && flag === CRYPT.count &&
+      need === 2 && isCryptLampKey(legacyKey);
+    this.key = this.expeditionCrypt ? legacyKey : `lamp:${p.def.id}:${tx},${ty}`;
+    this.expeditionTemple = scoped && p.def.id === 'r_temple' && flag === TEMPLE_LAMP && need === 1;
+    this.lit = this.expeditionTemple ? templeLampSolved(p.save)
+      : (this.expeditionCrypt && cryptLampsSolved(p.save.flags)) || (p.save.flags[this.key] ?? 0) > 0;
   }
   key: string;
   private seesHeldLight(p: Play): boolean {
@@ -408,7 +415,8 @@ export class Lamp extends Entity {
     return true;
   }
   override onLit(p: Play): void {
-    if (this.lit || !this.requires.every((flag) => (p.save.flags[flag] ?? 0) > 0)) return;
+    if (this.lit || (this.expeditionCrypt && (p.save.flags[this.key] ?? 0) > 0) ||
+        !this.requires.every((flag) => (p.save.flags[flag] ?? 0) > 0)) return;
     if (this.requiresLight && !this.seesHeldLight(p)) return;
     this.charge += 2;
     if (this.t % 6 === 0) p.parts.spawn(this.cx + p.rng.range(-3, 3), this.cy, 0, -0.6, 20, '#ffd46b', 1, 0, PK.GLOW);
@@ -416,11 +424,13 @@ export class Lamp extends Entity {
       this.lit = true;
       p.save.flags[this.key] = 1;
       const already = p.save.flags[this.flag] ?? 0;
-      p.save.flags[this.flag] = this.expeditionTemple ? Math.max(1, already) : already + 1;
-      // флаг «открыто» — когда зажжено нужное число светильников
-      if ((p.save.flags[this.flag] ?? 0) >= this.need) p.save.flags[this.flag + ':open'] = 1;
+      const count = this.expeditionCrypt ? cryptLampCount(p.save.flags) : this.expeditionTemple ? Math.max(1, already) : already + 1;
+      p.save.flags[this.flag] = count;
+      // A historic Crypt total isn't proof that two different fixtures were lit.
+      if (count >= this.need) p.save.flags[this.flag + ':open'] = 1;
       if (this.persist) p.autosave();
       if (this.expeditionTemple) p.toastMsg(templeLampOpened(), '#ffd46b');
+      if (this.expeditionCrypt) p.toastMsg(cryptLampToast(count), '#ffd46b');
       sound.sfx('lamp');
       sound.sfx('ignite', 1, 0.8);
       p.parts.burst(this.cx, this.cy, 20, '#ffd46b', 2.5, p.rng, 30, 0, 1, PK.GLOW);

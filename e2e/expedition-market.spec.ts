@@ -497,8 +497,9 @@ test('Рынок: тихий ряд не выдаёт скрытые 32 моне
   expect((await j.preview()).neighbor).toBeUndefined();
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return Array.from({length:4},(_,i)=>p.map.get(13+i,p.map.h-1));
-  })).toEqual([1,1,1,1]);
+    return Array.from({length:6},(_,i)=>p.map.get(12+i,p.map.h-1));
+  })).toEqual([1,0,0,0,0,1]);
+  expect((await j.read()).visited).not.toContain('r_crypt');
   expect((await j.read()).coins).toBe(73);
 
   // A real rest persists ordinary pickups; our fixture does not populate

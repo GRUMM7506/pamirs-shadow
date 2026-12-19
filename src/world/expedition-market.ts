@@ -1,5 +1,6 @@
 import { build,cache } from './expedition-build';
 import { SOGD_SHUTTERS } from './sogd-shutters';
+import { CRYPT_MOUTH } from './expedition-crypt';
 
 export const MARKET = {
   courtMouth:103,
@@ -19,16 +20,16 @@ export const market=build('r_market','Согдийский рынок',-26,2,['0
     [1,28,12,33],[22,28,30,33],[31,26,45,33],[46,28,66,33],[67,26,85,33],
     [86,28,119,34],[133,28,148,33],
     [60,34,112,49],[113,37,130,49],[143,37,148,43],[131,45,148,49],
-    [1,43,5,49],[6,46,11,49],[12,43,29,49],
+    [1,43,5,49],[6,46,11,49],[12,43,12,49],[17,43,29,49],
   ],
   steps:[
     [102,108,19],[101,108,22],[100,108,25],
-    [13,21,28],[13,19,31],[15,21,34],[16,22,37],[16,22,40],
+    [13,21,28],[13,19,31],[15,21,34],[16,22,37],[16,22,40],[13,16,43],[13,16,45],[13,16,48],
     [120,132,28],[120,127,31],[122,129,34],
     [131,136,37],[132,137,40],[133,136,43],
   ],
   pockets:[[137,43,141,44]],
-  openings:[[0,23,0,27],[MARKET.courtMouth,17,MARKET.courtMouth+3,17]],
+  openings:[[0,23,0,27],[MARKET.courtMouth,17,MARKET.courtMouth+3,17],[CRYPT_MOUTH,50,CRYPT_MOUTH+3,50]],
 }, [
   {type:'start',x:MARKET.samovar[0],y:MARKET.samovar[1]},
   {type:'save',x:MARKET.samovar[0],y:MARKET.samovar[1]},
@@ -53,6 +54,10 @@ export const market=build('r_market','Согдийский рынок',-26,2,['0
     text:'К верхним рядам можно вернуться по доскам. Мерная скамья Заррины справа.',
     textTg:'Ба қаторҳои боло аз тахтаҳо баргард. Суфаи ченакҳои Заррина аз рост аст.',
     textEn:'The boards lead back to the upper stalls. Zarrina’s measuring bench is on the right.' },
+  {type:'sign',x:18,y:42,wall:true,
+    text:'Склеп под левыми досками. Удерживай «вниз» на каждом настиле.',
+    textTg:'Дахма зери тахтаҳои чап аст. Дар ҳар тахта «поён»-ро нигоҳ дор.',
+    textEn:'The Crypt is beneath the left boards. Hold Down at each landing.' },
   ...cache(MARKET.cache,137,44,5,32),
 ], {
   zone:'ruins',indoor:true,dark:.29,sceneryDensity:.035,platformRating:5,
