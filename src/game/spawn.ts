@@ -41,7 +41,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return key ? new Upgrade(x, y, def.type, key) : null;
     }
     case 'shrine':
-      return new Shrine(x, y, def.ability as Ability, p);
+      return new Shrine(x, y, def.ability as Ability, p, str(def.need, ''));
     case 'anchor':
       return new Anchor(x, y);
     case 'crystal':
@@ -85,7 +85,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return flag ? new Gate(p, x, y, num(def.h, 3), flag, (def.style as GateStyle) ?? 'bars', num(def.w, 1)) : null;
     }
     case 'lamp':
-      return new Lamp(p, x, y, str(def.flag, 'lamp'), num(def.need, 1), Array.isArray(def.requires) ? def.requires.filter((f): f is string => typeof f === 'string') : []);
+      return new Lamp(p, x, y, str(def.flag, 'lamp'), num(def.need, 1),
+        Array.isArray(def.requires) ? def.requires.filter((f): f is string => typeof f === 'string') : [],
+        def.requiresLight === true, def.persist === true);
     case 'lever':
       return new Lever(p, x, y, str(def.flag, 'lever'));
     case 'current':

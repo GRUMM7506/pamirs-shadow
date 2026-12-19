@@ -67,11 +67,40 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (shrineBuilt && room === 'r_shrine') {
+    if (!s.abilities.includes('light')) return witnessed
+      ? yardGoal('r_shrine',
+        'Коснись чаши, чтобы зажечь чароғ. Обратный подъём в зал открыт и без света.',
+        'Барои фурӯзон кардани чароғ ба коса даст расон. Роҳи боло ба толор бе нур ҳам боз аст.',
+        'Touch the bowl to light the charogh. The climb back to the hall works without light.')
+      : yardGoal('r_hall1',
+        'Чаше ещё нужно свидетельство смотрителя. В зал можно вернуться через верхний проём.',
+        'Барои коса ҳанӯз шаҳодати посбон лозим аст. Аз даричаи боло ба толор баргард.',
+        'The bowl still needs the watchkeeper’s testimony. The upper opening returns to the hall.');
+    return f['r_shrine_return:open']
+      ? yardGoal('r_hall1',
+        'Светильник открыл короткий подъём. Через верхний проём вернёшься в Колонный зал.',
+        'Чароғак роҳи кӯтоҳи болоиро кушод. Аз гузаргоҳи боло ба Толори сутундор баргард.',
+        'The lantern opened a short climb. The upper opening returns to the Pillared Hall.')
+      : yardGoal('r_shrine',
+        'Держи свет у настенного светильника. Обычный подъём в зал по-прежнему открыт.',
+        'Назди чароғаки деворӣ нурро нигоҳ дор. Роҳи одии боло ба толор ҳам боз аст.',
+        'Hold the light by the wall lantern. The ordinary climb back to the hall stays open.');
+  }
+  if (shrineBuilt && room === 'r_hall1' && won && witnessed) return s.abilities.includes('light')
+    ? yardGoal('r_hall1',
+      'Чароғ зажжён. К Двору порога через верхний проём на западе. Храм пока закрыт.',
+      'Чароғ фурӯзон аст. Ба Ҳавлии остона аз гузаргоҳи болои ғарб баргард. Маъбад ҳоло баста аст.',
+      'The charogh is lit. The upper west opening returns to the Threshold Court. The temple is still closed.')
+    : yardGoal('r_shrine',
+      'От знака огня спустись в восточную шахту. Дар света для входа не нужен.',
+      'Аз нишони оташ ба чоҳи шарқӣ фуро. Барои ворид шудан бахшоиши нур лозим нест.',
+      'Descend the east shaft by the fire mark. You do not need light to enter.');
   if (hallBuilt && room === 'r_hall1') return yardGoal('r_hall1',
     'Шахта со знаком огня пока закрыта. К Двору порога можно подняться через западный верхний проём.',
     'Чоҳи нишони оташ ҳоло баста аст. Ба Ҳавлии остона аз гузаргоҳи болоии ғарбӣ баро.',

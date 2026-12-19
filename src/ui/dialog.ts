@@ -227,9 +227,13 @@ const CORNERS: readonly (readonly [number, number])[] = [
 ];
 
 /** Окно новой способности: значок в сияющем медальоне, название, короткая подсказка, кнопка. */
-export function abilityModal(p: Play, a: Ability): Modal {
+export function abilityModal(
+  p: Play, a: Ability,
+  lesson?: { title: string; subtitle: string; keyLabel: string; hint: string },
+): Modal {
   const info = ABILITY_INFO[a];
-  const lines = wrapText(info.hint, 260);
+  const title = lesson?.title ?? info.name;
+  const lines = wrapText(lesson?.hint ?? info.hint, 260);
   let t = 0;
   return {
     done: false,
@@ -277,16 +281,16 @@ export function abilityModal(p: Play, a: Ability): Modal {
       ctx.arc(mx, my, 10.5, 0, Math.PI * 2);
       ctx.stroke();
       drawActionIcon(ctx, info.action, mx, my, color);
-      drawCached(ctx, 'Новая способность', mx, y + 17, { align: 'center', color: UI.dim, shadow: null });
-      drawCached(ctx, info.name, mx, y + 29, { align: 'center', scale: 2, color: UI.sel, outline: '#05020a' });
-      drawRule(ctx, y + 56, Math.round((textWidth(info.name, 2) / 2 + 20) * e), UI.gold, mx);
+      drawCached(ctx, lesson?.subtitle ?? 'Новая способность', mx, y + 17, { align: 'center', color: UI.dim, shadow: null });
+      drawCached(ctx, title, mx, y + 29, { align: 'center', scale: 2, color: UI.sel, outline: '#05020a' });
+      drawRule(ctx, y + 56, Math.round((textWidth(title, 2) / 2 + 20) * e), UI.gold, mx);
       lines.forEach((l, i) => drawCached(ctx, l, mx, y + 63 + i * 11, { align: 'center' }));
       // кнопка: на клавиатуре — клавиша, на таче — диск со значком
       const ky = y + h - 22;
       const touch = pl.input.device === 'touch';
       const key = actionLabel(pl.input, info.action as never);
       const cap = touch ? 13 : Math.max(11, textWidth(key) + 6);
-      const label = 'Кнопка';
+      const label = lesson?.keyLabel ?? 'Кнопка';
       const total = textWidth(label) + 6 + cap;
       const kx = Math.round(mx - total / 2);
       drawCached(ctx, label, kx, ky + 1, { color: UI.teal, shadow: null });

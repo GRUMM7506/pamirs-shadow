@@ -65,12 +65,29 @@ export function hallArchitecture(room: RoomDef) {
     arch(east-66,east+66,7*t,2*t,'#b59460');
     pier(east-66,12,9*t,16*t);
     pier(east+55,12,9*t,16*t);
-    const stem=13*t; // cut sign above the future fire shaft, not an interactive shrine
+    const stem=13*t; // the mark above the working fire shaft
     box(east-10,stem-13,20,14,'#503c29');
     box(east-7,stem-12,14,11,'#9e784c');
     for(let a=0;a<5;a++) box(east-3+a,stem-2-a,2,2,'#edc67d');
     box(east-23,16*t-3,46,3,'#886441');
     lights.push({x:east,y:stem,r:74,a:.25,color:'#efb76a',flicker:.013});
+    // The right-hand stairs are a timber ledger bolted continuously to
+    // the earthen wall; the far left rail frames the clear drop lane.
+    pier(128*t-7,14,16*t,50*t);
+    pier(142*t-5,16,16*t,50*t);
+    for(let fy=17;fy<=47;fy+=3) {
+      const y=fy*t;
+      box(137*t+4,y+2,5*t,3,dark);
+      box(140*t+6,y+5,18,3,clay);
+      box(142*t+2,y+1,2,3,glaze);
+      if(fy%9===2) {
+        const s=142*t-6;
+        box(s,y-18,12,4,'#30201e');
+        box(s+4,y-20,4,2,'#e7a36b');
+        lights.push({x:s+5,y:y-18,r:43,a:.27,color:'#edb77a',flicker:.017});
+      }
+    }
+    box(129*t,48*t+4,9,9,dark);
     // Cool reflected light picks out the back of the columns over the
     // western low gallery. Keep the false wall outside these light pools.
     pier(10*t+5,7,41*t,46*t,'cool');

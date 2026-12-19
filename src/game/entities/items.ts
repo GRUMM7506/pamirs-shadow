@@ -1,4 +1,5 @@
-import { expedition } from '../../world/expedition-mode';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { expeditionLightLesson } from '../../story/expedition-shrine';
 import { shoreVisit } from '../shore-visit';
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
 import { TILE } from '../../config';
@@ -683,6 +684,7 @@ export class Shrine extends Entity {
     ty: number,
     readonly ability: Ability,
     p: Play,
+    readonly needFlag = '',
   ) {
     super();
     this.w = 24;
@@ -691,13 +693,16 @@ export class Shrine extends Entity {
     this.y = (ty + 1) * TILE - 28;
     this.taken = p.has(ability);
   }
+  private offered(p: Play): boolean {
+    return !this.taken && (!this.needFlag || (p.save.flags[this.needFlag] ?? 0) > 0);
+  }
   override update(p: Play): void {
-    if (!this.taken && this.t % 4 === 0) {
+    if (this.offered(p) && this.t % 4 === 0) {
       p.parts.spawn(this.cx + p.rng.range(-6, 6), this.y + 8, 0, -0.4, 40, '#ffd46b', 1, 0, PK.GLOW);
     }
   }
   override onTouch(p: Play): void {
-    if (this.taken) return;
+    if (!this.offered(p) || p.has(this.ability)) return;
     this.taken = true;
     p.save.abilities.push(this.ability);
     p.hitstop = 30;
@@ -708,18 +713,20 @@ export class Shrine extends Entity {
     sound.sfx('ability');
     p.autosave();
     void import('../../ui/dialog').then((m) => {
-      p.modal = m.abilityModal(p, this.ability);
+      const lesson = expedition && !atlas && p.def.id === 'r_shrine' && this.ability === 'light'
+        ? expeditionLightLesson[p.game.settings.lang] : undefined;
+      p.modal = m.abilityModal(p, this.ability, lesson);
     });
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     drawSprite(ctx, 'shrine', x + 12, y + 28);
-    if (!this.taken) {
+    if (this.offered(p)) {
       const bob = Math.round(Math.sin(this.t * 0.06) * 2);
       drawSprite(ctx, 'orb', x + 12, y + 7 + bob);
     }
   }
   override lights(p: Play): void {
-    if (!this.taken) p.lightLayer.add(this.cx, this.y + 6, 70, '#ffd46b', 0.6, 0.15);
+    if (this.offered(p)) p.lightLayer.add(this.cx, this.y + 6, 70, '#ffd46b', 0.6, 0.15);
   }
 }
 

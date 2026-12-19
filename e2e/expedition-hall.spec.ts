@@ -247,7 +247,7 @@ test('Колонный зал: после разговора со старым �
   await j.updates(15);
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return p.ents.some(e=>'text' in e && typeof e.text==='string' && e.text.includes('восточной шахте') && 'show' in e && Number(e.show)>.8);
+    return p.ents.some(e=>'text' in e && typeof e.text==='string' && e.text.includes('вниз с досок, к чаше') && 'show' in e && Number(e.show)>.8);
   })).toBe(true);
   await j.picture(info,'hall-live-eastern-fire-shaft');
   expect((await j.read()).collected).not.toContain('secret:r_hall1:behind-pilaster');
@@ -291,7 +291,7 @@ test('Колонный зал: без свидетельства решётки 
   }
 });
 
-test('Колонный зал: Граница Святилища, Двора и Фресок остаётся камнем',async({page})=>{
+test('Колонный зал: Ход к чаше открыт, границы Двора и Фресок остаются камнем',async({page})=>{
   const j=await hallJourney(page,kit,'l_cave',win,['nahang']);
   await j.place(hall,2.6,11);
   const wall=await j.through(left,'r_court',80);
@@ -305,7 +305,7 @@ test('Колонный зал: Граница Святилища, Двора и 
       ...Array.from({length:6},(_,i)=>p.map.get(132+i,p.map.h-1)),
     ];
   });
-  expect(boundary).toEqual(Array(17).fill(1));
+  expect(boundary).toEqual([...Array(11).fill(1),1,0,0,0,0,1]);
   for(const id of ['r_shrine','r_court','r_frescoes']) expect((await j.read()).visited).not.toContain(id);
 });
 

@@ -3,6 +3,7 @@ import { stairArchitecture } from './expedition-stair';
 import { watchArchitecture } from './expedition-watch';
 import { yardArchitecture } from './expedition-yard';
 import { hallArchitecture } from './expedition-hall';
+import { shrineArchitecture } from './expedition-shrine';
 import { NAHANG_ROUTE } from '../world/expedition-nahang';
 import { openingInView, previewOpenings, type PreviewOpening } from '../world/preview-passages';
 import { TILE } from '../config';
@@ -54,7 +55,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number) {
     if (room.indoor || (sx >= 0 && sx < map.w && sy >= 0 && sy < map.h && back[sy * map.w + sx]))
       wall[y * cell.w + x] = 1;
   }
-  const paint = stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? pamirArchitecture(room.id, true)
+  const paint = stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);

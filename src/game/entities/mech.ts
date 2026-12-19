@@ -381,6 +381,8 @@ export class Lamp extends Entity {
     readonly flag: string,
     readonly need: number,
     readonly requires: readonly string[] = [],
+    readonly requiresLight = false,
+    readonly persist = false,
   ) {
     super();
     this.x = tx * TILE + 3;
@@ -391,8 +393,19 @@ export class Lamp extends Entity {
     this.key = `lamp:${p.def.id}:${tx},${ty}`;
   }
   key: string;
+  private seesHeldLight(p: Play): boolean {
+    if (!p.has('light') || !p.input.down('light')) return false;
+    const dx = this.cx - p.player.cx, dy = this.cy - p.player.cy;
+    const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 5));
+    for (let i = 1; i < samples; i++) {
+      const t = i / samples;
+      if (p.map.solidRect(p.player.cx + dx * t, p.player.cy + dy * t, 1, 1)) return false;
+    }
+    return true;
+  }
   override onLit(p: Play): void {
     if (this.lit || !this.requires.every((flag) => (p.save.flags[flag] ?? 0) > 0)) return;
+    if (this.requiresLight && !this.seesHeldLight(p)) return;
     this.charge += 2;
     if (this.t % 6 === 0) p.parts.spawn(this.cx + p.rng.range(-3, 3), this.cy, 0, -0.6, 20, '#ffd46b', 1, 0, PK.GLOW);
     if (this.charge > 60) {
@@ -401,6 +414,7 @@ export class Lamp extends Entity {
       p.save.flags[this.flag] = (p.save.flags[this.flag] ?? 0) + 1;
       // флаг «открыто» — когда зажжено нужное число светильников
       if ((p.save.flags[this.flag] ?? 0) >= this.need) p.save.flags[this.flag + ':open'] = 1;
+      if (this.persist) p.autosave();
       sound.sfx('lamp');
       sound.sfx('ignite', 1, 0.8);
       p.parts.burst(this.cx, this.cy, 20, '#ffd46b', 2.5, p.rng, 30, 0, 1, PK.GLOW);
