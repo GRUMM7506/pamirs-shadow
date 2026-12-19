@@ -1,6 +1,6 @@
 import type { RoomDef } from './room';
 import { build, cache } from './expedition-build';
-import { DEEP_ARENA as N } from './expedition-nahang';
+import { DEEP_ARENA as N, NAHANG_ROUTE } from './expedition-nahang';
 
 export const deep: RoomDef[] = [
   build(
@@ -59,14 +59,21 @@ export const deep: RoomDef[] = [
         [9, 19, 24, 23, 20],
         [43, 18, 57, 20, 52],
         [71, 2, 79, 6, 74],
+        [2, 35, 10, 39, 6],
       ],
       openings: [
         [13, 0, 16, 0],
         [89, 6, 89, 10],
+        [0, 40, 12, 44], // wet branch, reached off the lower return shaft
         [27, 17, 28, 20], // keep a full-body turning lane through the neck
       ],
     },
     [
+      { type: 'gate', x: 0, y: 40, h: 5, flag: NAHANG_ROUTE, style: 'bars' },
+      { type: 'sign', x: 4, y: 39, afterBoss: 'nahang',
+        text: 'Это Панджакент. Слева под колоколом проход; возвращаясь, всплыви сюда за воздухом.',
+        textTg: 'Ин Панҷакент аст. Гузаргоҳ аз чап, зери тоқ. Дар бозгашт ин ҷо нафас гир.',
+        textEn: 'Panjakent is left below the bell. On your return, surface here for air.' },
       {
         type: 'sign',
         x: 15,
@@ -155,6 +162,7 @@ export const deep: RoomDef[] = [
       openings: [
         [0, 6, 0, 10],
         [89, 23, 89, 27],
+        [6, 19, 7, 19], // bevel the submerged inside elbow beside the cabin
       ],
     },
     [

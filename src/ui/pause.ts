@@ -1,4 +1,4 @@
-import { expedition } from '../world/expedition-mode';
+import { atlas, expedition } from '../world/expedition-mode';
 import { roomInfos } from './worldmap';
 import { cityRoute } from '../game/city-route';
 /** Пауза: продолжить, карта, способности и амулеты, журнал, настройки, выход в меню. */
@@ -544,7 +544,9 @@ export class PauseMenu implements Modal {
       // Expedition guides the current room; other worlds show the song objective.
       const nx = whereNext(s, p.def.id);
       const nz = ZONES[nx.zone];
-      const body = wrapText(nx.text, 180).slice(0, expedition && nx.zone === 'lake' ? 4 : 2);
+      // The Lake-to-Steps cue still needs room for the optional return direction.
+      const detailedRoute = expedition && (nx.zone === 'lake' || (!atlas && nx.room === 'r_stair'));
+      const body = wrapText(nx.text, 180).slice(0, detailedRoute ? 4 : 2);
       const ch = 24 + body.length * 11;
       drawPanel(ctx, tx - 6, 50, VIEW_W - tx - 20, ch, { style: 'glass', accent: nz.accent, flat: true });
       drawIcon(ctx, 'map', tx + 5, 60);

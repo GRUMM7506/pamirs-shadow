@@ -10,11 +10,49 @@ const lakeRooms = new Set([
 const goal = (room: string | null, ru: string, tg: string, en: string) =>
   ({ zone: 'lake' as const, room, text: local(ru, tg, en) });
 
+const stepsGoal = (ru: string, tg: string, en: string) =>
+  ({ zone: 'ruins' as const, room: 'r_stair', text: local(ru, tg, en) });
+
 /** Journal and map use the room the player is in, not the room of their last samovar. */
-export function expeditionLakeGoal(s: SaveData, room?: string) {
-  if (!room || !lakeRooms.has(room)) return null;
+export function expeditionLakeGoal(s: SaveData, room?: string, stepsBuilt = false) {
+  if (!room) return null;
+  if (stepsBuilt && room === 'r_stair') return stepsGoal(
+    'Поднимись к глиняной башне. Обратно к Подводному ходу — через нижний проём справа.',
+    'Ба бурҷи гилин баро. Ба Гузаргоҳи зериобӣ аз даричаи поёнии рост баргард.',
+    'Climb towards the clay tower. Use the lower right opening to return to the Underwater Passage.');
+  if (!lakeRooms.has(room)) return null;
   const f = s.flags;
-  if (f.l_boat_log) return goal(null,
+  if (stepsBuilt) {
+    const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
+    if (won) {
+      if (room === 'l_tunnel') return stepsGoal(
+        'К ступеням Панжакента — через решётку слева внизу. Катер остаётся справа.',
+        'Ба зинаҳои Панҷакент аз панҷараи чапи поён рав. Қаиқ дар рост аст.',
+        'The Panjakent Steps are through the lower left grille. The wreck is still to the right.');
+      if (room === 'l_wreck') return goal('l_tunnel',
+        'К Панжакенту — нырни через люк и плыви налево под рубкой. Саодат наверху.',
+        'Ба Панҷакент аз дарича ғӯта зану зери рубка ба чап шино кун. Саодат дар боло аст.',
+        'For Panjakent, dive through the hatch and swim left under the cabin. Saodat is above.');
+      if (room === 'l_deep') return goal('l_wreck',
+        'К Панжакенту — налево через Катер. Насос остаётся на дальнем востоке.',
+        'Ба Панҷакент аз Қаиқ ба чап рав. Насос дар шарқи дур аст.',
+        'Go left through the wreck for Panjakent. The pump is still at the far east.');
+    } else {
+      if (room === 'l_deep' && (f.l_guide_done || f.l_hold_drained || f.l_boat_log)) return goal('l_deep',
+        'Позови Наҳанга у троса под медным колоколом. Насос — дальше справа.',
+        'Наҳангро назди ресмон зери занги мисин бихон. Насос аз тарафи рост аст.',
+        'Call Nahang at the rope under the copper bell. The pump is farther right.');
+      if (f.l_boat_log && room === 'l_tunnel') return goal('l_wreck',
+        'Решётка к Панжакенту закрыта. За Наҳангом плыви вправо через Катер.',
+        'Панҷараи Панҷакент баста аст. Ба назди Наҳанг аз Қаиқ ба рост шино кун.',
+        'The Panjakent grille is shut. Swim right through the wreck to reach Nahang.');
+      if (f.l_boat_log && room === 'l_wreck') return goal('l_deep',
+        'Саодат в безопасности. Плыви вправо в Глубину, к колоколу Наҳанга.',
+        'Саодат дар амон аст. Ба рост, ба Қаъри об назди занги Наҳанг шино кун.',
+        'Saodat is safe. Swim right to Nahang’s bell in the Deep.');
+    }
+  }
+  if (f.l_boat_log && !stepsBuilt) return goal(null,
     'Саодат спасена. Дальше путь пока закрыт. Обратно — через Пещеру или к Отмелям через Глубину.',
     'Саодат наҷот ёфт. Давоми роҳ ҳоло баста аст. Аз Ғор ё аз Қаъри об ба соҳил баргард.',
     'Saodat is safe. The next route is closed for now. Return through the Cave or via the Deep to the Shallows.');

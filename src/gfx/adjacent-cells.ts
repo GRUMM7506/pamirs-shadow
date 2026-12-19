@@ -1,4 +1,6 @@
 import { lakeStreet } from './expedition-lake';
+import { stairArchitecture } from './expedition-stair';
+import { NAHANG_ROUTE } from '../world/expedition-nahang';
 import { openingInView, previewOpenings, type PreviewOpening } from '../world/preview-passages';
 import { TILE } from '../config';
 import { Tilemap } from '../engine/tilemap';
@@ -49,7 +51,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number) {
     if (room.indoor || (sx >= 0 && sx < map.w && sy >= 0 && sy < map.h && back[sy * map.w + sx]))
       wall[y * cell.w + x] = 1;
   }
-  const paint = pamirArchitecture(room.id, true)
+  const paint = stairArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);
@@ -130,8 +132,12 @@ export class AdjacentCells {
   }
 
   private eligible(cell: Cell, visited: readonly string[], open: GateReader, playerX: number, playerY: number) {
-    if (!this.known(cell, visited)) return [];
+    const known = this.known(cell, visited);
     return cell.routes.filter(route => {
+      // The clay quay can be seen before the first visit, but only through
+      // this authored opening, and only when its real shutters are open.
+      const earnedStairView = this.room.id === 'l_tunnel' && cell.room.id === 'r_stair' && route.gates.includes(NAHANG_ROUTE);
+      if (!known && !earnedStairView) return false;
       if (!route.gates.every(open)) return false;
       const axis = route.verticalTravel ? CELL_W : CELL_H;
       const p = (route.verticalTravel ? playerX : playerY) / TILE;

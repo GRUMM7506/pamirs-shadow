@@ -3,6 +3,7 @@ import { floatGoal, roadGoal } from '../story/varzob';
 import { cityRoute } from '../game/city-route';
 import { atlas, expedition } from '../world/expedition-mode';
 import { expeditionLakeGoal } from '../story/expedition-lake-route';
+import { getRoom } from '../world/world';
 import { SOGD_EVACUATION_LEGACY, SOGD_PUBLIC } from '../world/sogd-evacuation';
 import { THRESHOLD, THRESHOLD_LEGACY } from '../world/panjakent-threshold';
 import { afterwatchGoal } from '../game/afterwatch';
@@ -115,7 +116,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Ба Чашмаи гарм аз гузаргоҳи боло ба чап рав. Ба рафҳои уқоб фуро.',
         'Take the upper gallery left to the Spring, or drop to the eagle ledges.'),
     };
-    const lake = !atlas ? expeditionLakeGoal(s, currentRoom) : null;
+    const lake = !atlas ? expeditionLakeGoal(s, currentRoom, !!getRoom('r_stair')) : null;
     if (lake) return lake;
     const main = cityRoute(s);
     const current = main.room ? main : addressRoute(s);

@@ -3,6 +3,7 @@ import { lakeBed } from '../gfx/lake-bed';
 import { boatReply, lakeStreet } from '../gfx/expedition-lake';
 import { fallsLayout } from '../world/falls-layout';
 import { AdjacentCells } from '../gfx/adjacent-cells';
+import { stairArchitecture } from '../gfx/expedition-stair';
 import { lineTerminal } from '../gfx/line-terminal';
 import { atlas, expedition } from '../world/expedition-mode';
 import { CLIFF } from '../world/varzob-cliff';
@@ -1240,8 +1241,8 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const pamir = pamirArchitecture(this.def.id, expedition);
-    if (pamir) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: pamir }, this.def.decorations);
+    const roomArt = (expedition && stairArchitecture(this.def)) || pamirArchitecture(this.def.id, expedition);
+    if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
       return addManualScenery({zid:'lake',seed:hashStr(this.def.id) & 0xffff,items:[],architecture:lakeStreet(this.def)},this.def.decorations);

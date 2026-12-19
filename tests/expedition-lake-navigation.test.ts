@@ -56,21 +56,49 @@ test('Lake goals follow an open approach instead of pointing across gates', () =
   expect(expeditionLakeGoal(s,'l_boss')).toBeNull();
 });
 
+test('the built Panjakent seam follows victory without swallowing Saodat’s objective', () => {
+  const s = newSave();
+  s.abilities.push('swim');
+  Object.assign(s.flags, { l_supply_live: 1, l_lantern_lit: 1, l_guide_done: 1 });
+  const step = (room: string) => expeditionLakeGoal(s, room, true);
+  expect(step('l_tunnel')).toMatchObject({ room: 'l_wreck' });
+  s.flags.l_hold_drained = 1;
+  s.flags.l_boat_log = 1;
+  expect(step('l_tunnel')).toMatchObject({ room: 'l_wreck', text: expect.stringContaining('закрыта') });
+  expect(step('l_wreck')).toMatchObject({ room: 'l_deep', text: expect.stringContaining('Наҳанга') });
+  expect(step('l_deep')).toMatchObject({ room: 'l_deep', text: expect.stringContaining('медным колоколом') });
+  s.flags['boss:nahang'] = 1;
+  expect(step('l_tunnel')).toMatchObject({ zone: 'ruins', room: 'r_stair', text: expect.stringContaining('слева внизу') });
+  expect(step('l_wreck')).toMatchObject({ room: 'l_tunnel', text: expect.stringContaining('Саодат') });
+  expect(step('l_deep')).toMatchObject({ room: 'l_wreck', text: expect.stringContaining('Насос') });
+  delete s.flags.l_hold_drained;
+  delete s.flags.l_boat_log;
+  expect(step('l_tunnel')).toMatchObject({ zone: 'ruins', room: 'r_stair' });
+  delete s.flags['boss:nahang'];
+  s.bosses.push('nahang');
+  expect(step('l_tunnel')).toMatchObject({ zone: 'ruins', room: 'r_stair' });
+  expect(expeditionLakeGoal(s, 'l_tunnel', false)).toMatchObject({ room: 'l_wreck' });
+  expect(step('r_stair')).toMatchObject({ zone: 'ruins', room: 'r_stair', text: expect.stringContaining('справа') });
+});
+
 test('the longest Lake prompts fit the journal in Russian, Tajik and English', () => {
   const s = newSave();
   const rooms = ['l_aqueduct','l_shallows','l_cave','l_ruinsub','l_pier','l_village','l_cliffs','l_shore',
-    'l_guide_inlet','l_guide_current','l_guide_bell','l_reflect','l_reeds','l_wreck','l_tunnel','l_deep'];
+    'l_guide_inlet','l_guide_current','l_guide_bell','l_reflect','l_reeds','l_wreck','l_tunnel','l_deep','r_stair'];
   const advance = [() => {}, () => {s.flags.l_supply_live = 1;}, () => {s.flags.l_lantern_lit = 1;},
     () => {s.abilities.push('swim');}, () => {s.flags.l_guide_done = 1;},
     () => {s.flags['talk:expedition:trapped'] = 1;}, () => {s.flags.l_hold_drained = 1;},
-    () => {s.flags.l_boat_log = 1;}];
+    () => {s.flags.l_boat_log = 1;}, () => {s.flags['boss:nahang'] = 1;}];
   for (const step of advance) {
     step();
     for (const lang of ['ru','tg','en'] as const) {
       setLang(lang);
       for (const id of rooms) {
-        const text = expeditionLakeGoal(s, id)!.text;
-        expect(wrapText(text, 180).length, `${id}/${lang}: ${text}`).toBeLessThanOrEqual(4);
+        for (const built of [false, true]) {
+          const guidance = expeditionLakeGoal(s, id, built);
+          if (id === 'r_stair' && !built) expect(guidance).toBeNull();
+          else expect(wrapText(guidance!.text, 180).length, `${id}/${lang}: ${guidance!.text}`).toBeLessThanOrEqual(4);
+        }
       }
     }
   }

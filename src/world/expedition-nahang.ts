@@ -1,5 +1,6 @@
 import { TILE } from '../config';
 
+export const NAHANG_ROUTE = 'all:boss:nahang';
 export const DEEP_ARENA = {
   left: 31, right: 61, highestSwimRow: 24, ropeX: 47, ropeY: 22,
   flag: 'boss:nahang', reward: 40,
