@@ -259,12 +259,16 @@ test('Шахта: одинаковый разбег, ранний и поздн�
     }
   }
   await j.walk(4.45,.23);
-  const sealed=await j.cross(left,gallery,105);
-  expect(sealed,JSON.stringify(sealed)).toMatchObject({room:ascent,y:11,hp:5,grounded:true});
-  expect(sealed.x).toBeCloseTo(1.31,1);
-  expect(await j.preview()).toBeUndefined();
-  expect(sealed.visited).not.toContain(gallery);
-  await j.snap(info,'ascent-real-stone-at-future-gallery');
+  expect((await j.read()).visited).not.toContain(gallery);
+  expect(await j.preview()).toBe(gallery);
+  expect((await j.read()).visited).not.toContain(gallery);
+  const arrived=await j.cross(left,gallery,105);
+  expect(arrived,JSON.stringify(arrived)).toMatchObject({room:gallery,y:28,hp:5,grounded:true});
+  await j.snap(info,'ascent-real-west-passage-to-gallery');
+  expect(await j.preview()).toBe(ascent);
+  const returned=await j.cross(right,ascent,105);
+  expect(returned,JSON.stringify(returned)).toMatchObject({room:ascent,y:11,hp:5,grounded:true});
+  await j.snap(info,'ascent-real-return-from-gallery');
   await backToDry(page,j);
   await toRoots(j);
 });
@@ -309,9 +313,9 @@ for(const [label, paid] of [['до платежа',0],['после сохран�
     expect(sealed.flags.fann_echo_addressed).toBe(paid);
     const tiles=await page.evaluate(()=>{
       const p=(window as unknown as W).__game.scene as Play;
-      return [Array.from({length:4},(_,i)=>p.map.get(43+i,50)),Array.from({length:5},(_,i)=>p.map.get(0,6+i))];
+      return Array.from({length:4},(_,i)=>p.map.get(43+i,50));
     });
-    expect(tiles).toEqual([[1,1,1,1],[1,1,1,1,1]]);
+    expect(tiles).toEqual([1,1,1,1]);
     await j.snap(info,'ascent-physical-lower-stone');
     await climbService(j);
     await toRoots(j,info);

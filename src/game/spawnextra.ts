@@ -1,3 +1,5 @@
+import { GalleryEcho } from './entities/gallery-echo';
+import { galleryRole, isAuthoredFannGallery } from '../world/fann-gallery';
 import { courtLetterResolved, ZUHRA_LETTER } from '../story/expedition-court';
 import { atlas, expedition } from '../world/expedition-mode';
 import { WatchSaddle } from './entities/watch-saddle';
@@ -155,6 +157,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'lakeGuide': return def.part === 'bank' || def.part === 'bell' || def.part === 'fork' ? new LakeGuide(def.x, def.y, def.part) : null;
     case 'echoDial': return new EchoDial(def.x, def.y);
     case 'songEcho': return new SongEcho(def.x, def.y);
+    case 'galleryEcho':
+      return expedition && !atlas && isAuthoredFannGallery(p.def) && galleryRole(def.role) ? new GalleryEcho(def.x,def.y,def.role) : null;
     case 'lakeEcho':
       return new LakeEcho(def.x, def.y);
     case 'flagspot':

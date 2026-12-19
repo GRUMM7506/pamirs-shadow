@@ -2,6 +2,7 @@ import { build } from './expedition-build';
 
 export const ASCENT_LAYOUT={
   east:[89,23,27,28],
+  galleryMouth:[0,6,10],
   start:[84,27],
   gallery:[1,11,40,12],
   target:[41,44,11],
@@ -17,7 +18,7 @@ export const ASCENT_LAYOUT={
   batRoof:[31,34,39,34],
   bat:[36,36],
   batShelf:[31,44,40,46],
-  future:[[0,6,0,10],[43,50,46,50]],
+  future:[[43,50,46,50]],
 } as const;
 
 const a=ASCENT_LAYOUT;
@@ -35,7 +36,8 @@ export const ascent=build('k_fann_ascent','Шахта сломанного тр�
     ...a.approachTreads.map((f):[number,number,number]=>[...a.approach,f]),
     ...a.serviceTreads.map((f):[number,number,number]=>[...a.service,f]),
   ],
-  openings:[[a.east[0],a.east[1],a.east[0],a.east[2]]],
+  openings:[[a.east[0],a.east[1],a.east[0],a.east[2]],
+    [a.galleryMouth[0],a.galleryMouth[1],a.galleryMouth[0],a.galleryMouth[2]]],
 },[
   {type:'start',x:a.start[0],y:a.start[1]},
   {type:'enemy',kind:'bat',x:a.bat[0],y:a.bat[1]},
@@ -52,9 +54,9 @@ export const ascent=build('k_fann_ascent','Шахта сломанного тр�
     textTg:'Ба чап ҷаҳ. Вақте аз канори сақф ба чап гузаштӣ, {jump}-ро боз пахш кун.',
     textEn:'Jump left. Once you pass the left edge of the overhang, press {jump} again.'},
   {type:'sign',x:8,y:10,wall:true,
-    text:'Галерея за камнем. Обратный спуск — справа.',
-    textTg:'Галерея паси санг аст. Роҳи бозгашт аз рост поён меравад.',
-    textEn:'The gallery is behind stone. The way back slopes down to the right.'},
+    text:'Галерея старых фонарей слева. Обратный спуск — справа.',
+    textTg:'Галереяи фонусҳои кӯҳна аз чап аст. Роҳи бозгашт аз рост поён меравад.',
+    textEn:'The Old Lantern Gallery is left. The way back slopes down to the right.'},
   {type:'sign',x:51,y:27,wall:true,
     text:'В нижнем забое слышны крылья. На обратный путь это не влияет.',
     textTg:'Дар нақби поён садои болҳо меояд. Роҳи бозгашт аз болост.',

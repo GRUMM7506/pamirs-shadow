@@ -5,6 +5,7 @@ import { WING_SHRINE_ROOM, wingCheckpoint } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM, mazeCheckpoint } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM, rootsCheckpoint } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM, ascentCheckpoint, isAuthoredFannAscent } from '../world/fann-ascent';
+import { FANN_GALLERY_ROOM, galleryCheckpoint, isAuthoredFannGallery } from '../world/fann-gallery';
 import { CRYSTAL_ROOM, crystalCheckpoint, isAuthoredCrystal } from '../world/crystal-route';
 import { CAVE_MOUTH_ROOM, caveMouthCheckpoint } from '../world/cave-mouth';
 import { BRONZE_ROOM, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, NAMES_ROOM, postBronzeCheckpoint, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
@@ -31,6 +32,7 @@ import { edictArchitecture } from '../gfx/expedition-edict';
 import { clothVaultArchitecture } from '../gfx/expedition-cloth';
 import { westGateArchitecture } from '../gfx/expedition-west-gate';
 import { cisternArchitecture } from '../gfx/expedition-cistern';
+import { fannGalleryArchitecture } from '../gfx/expedition-gallery';
 import { fannAscentArchitecture } from '../gfx/expedition-ascent';
 import { fannRootsArchitecture } from '../gfx/expedition-roots';
 import { fannMazeArchitecture } from '../gfx/expedition-maze';
@@ -147,7 +149,7 @@ function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: n
   const layers = bakeRoom(map, zone, back, seed, scenery, mine);
   // The classic painter uses fixed local beams in this room. The authored
   // mine bakes the new supports from its own geometry instead.
-  if (!(expedition && isAuthoredFannAscent(def))) paintFannMine(layers, id, map);
+  if (!(expedition && (isAuthoredFannAscent(def) || isAuthoredFannGallery(def)))) paintFannMine(layers, id, map);
   if (showVoid && def.footprint) {
     // The atlas void is collision-solid to keep falls from leaking into
     // unowned cells. In this authored room only, don't paint those sentinels
@@ -477,7 +479,8 @@ export class Play implements Scene, PlayerHost {
           : id === WING_SHRINE_ROOM ? wingCheckpoint(this.save.flags)
             : id === FANN_MAZE_ROOM ? mazeCheckpoint(this.save.flags)
               : id === FANN_ROOTS_ROOM ? rootsCheckpoint(this.save.flags)
-                : id === FANN_ASCENT_ROOM ? ascentCheckpoint(this.save.flags) : id
+                : id === FANN_ASCENT_ROOM ? ascentCheckpoint(this.save.flags)
+                  : id === FANN_GALLERY_ROOM ? galleryCheckpoint(this.save.flags) : id
       : id;
     const recoverCaveMouth = id !== caveCheckpoint;
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;
@@ -1338,7 +1341,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

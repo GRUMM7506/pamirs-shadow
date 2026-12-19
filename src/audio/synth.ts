@@ -29,6 +29,13 @@ const N = (o: Partial<SfxLayer> & Pick<SfxLayer, 'wave' | 'f0' | 'dur'>): SfxLay
 
 /** Таблица звуков. Имена совпадают с вызовами sound.sfx(...). */
 export const SFX: Record<string, SfxDef> = {
+  galleryDrip: [N({ wave: 'sin', f0: 990, f1: 315, dur: .105, vol: .28 })],
+  galleryBell: [
+    N({ wave: 'sin', f0: 702, dur: .36, vol: .30 }),
+    N({ wave: 'sin', f0: 1760, dur: .16, vol: .10 }),
+  ],
+  galleryLatch: [N({ wave: 'noise', f0: 660, f1: 280, dur: .13, lp: 680, vol: .31 })],
+  galleryStep: [N({ wave: 'noise', f0: 480, f1: 140, dur: .12, lp: 520, vol: .31 })],
   jump: [N({ wave: 'sq', f0: 260, f1: 560, dur: 0.12, duty: 0.25, vol: 0.35 })],
   djump: [
     N({ wave: 'sq', f0: 380, f1: 820, dur: 0.14, duty: 0.25, vol: 0.3 }),

@@ -15,6 +15,7 @@ import { WING_SHRINE_ROOM } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM } from '../world/fann-ascent';
+import { FANN_GALLERY_ROOM } from '../world/fann-gallery';
 import { CRYSTAL_ROOM } from '../world/crystal-route';
 import { CAVE_MOUTH_ROOM } from '../world/cave-mouth';
 import { namesCopy } from './expedition-names';
@@ -87,13 +88,23 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false, galleryBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (galleryBuilt && room === FANN_GALLERY_ROOM) {
+    if (!publicNames(f)) return yardGoal(NAMES_ROOM,
+      'Сперва нужно огласить имена в Зале.',
+      'Аввал номҳоро дар Толор бихон.',
+      'Read the names aloud in the Hall first.');
+    return { zone: 'caves' as const, room: FANN_GALLERY_ROOM, text: local(
+      'Прислушайся у фонаря, у двери и у верстака внизу. Назад в Шахту ведёт сухой проход справа.',
+      'Назди чароғ, дар ва мизи поён гӯш кун. Роҳи хушки рост ба Нақб мебарад.',
+      'Listen by the lamp, the door and the bench below. The dry passage right leads back to the Mine.') };
+  }
   if (ascentBuilt && room === FANN_ASCENT_ROOM) {
     if (!publicNames(f)) return yardGoal(NAMES_ROOM,
       'Сперва нужно огласить имена в Зале.',
@@ -103,6 +114,10 @@ export function expeditionThresholdGoal(s: SaveData, room: string | undefined, y
       'Для верхней полки нужны Крылья. Обратно в Корни гор — направо по сухому трапу.',
       'Барои рафи боло Болҳо лозиманд. Аз роҳи хушки рост ба Решаҳои кӯҳ баргард.',
       'The upper shelf needs the Wings. For Mountain Roots, follow the dry boards right.') };
+    if (galleryBuilt) return { zone: 'caves' as const, room: FANN_GALLERY_ROOM, text: local(
+      'Второй прыжок делай за краем навеса. С верхней полки иди налево к старым фонарям.',
+      'Ҷаҳиши дувумро пас аз канори болопӯш кун. Аз рафи боло ба тарафи чароғҳои кӯҳна, ба чап рав.',
+      'Double jump past the edge of the overhang, then go left along the upper shelf to the old lamps.') };
     return { zone: 'caves' as const, room: FANN_ASCENT_ROOM, text: local(
       'Второй прыжок делай за краем навеса. Промах ловит нижний настил; к Корням гор — направо.',
       'Ҷаҳиши дувумро пас аз канори болопӯш кун. Тахтаҳои поён туро медоранд. Решаҳои кӯҳ аз ростанд.',

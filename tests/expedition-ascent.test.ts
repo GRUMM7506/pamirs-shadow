@@ -23,7 +23,7 @@ test('d269 and d275 align at the same dry floor with reciprocal native view and 
   }
 });
 
-test('real hood constrains the takeoff, target and catch have support, and future Gallery/Well faces stay rock', () => {
+test('real hood constrains the takeoff, target and catch have support, and only the future Well face stays rock', () => {
   const {map,ents}=parseRoom(ascent);
   expect(isAuthoredFannAscent(ascent)).toBe(true);
   expect(ascent.footprint).toEqual(FANN_ASCENT_MASK);
@@ -46,6 +46,6 @@ test('real hood constrains the takeoff, target and catch have support, and futur
   expect(ents.filter(e=>['secret','vessel','heart','save','coins','lever','shrine'].includes(e.type))).toEqual([]);
   for (const edge of boundaries(ascent)) for (let i=0;i<edge.length;i++) {
     const x=edge.x+(edge.dy?i:0),y=edge.y+(edge.dx?i:0),[east,top,bottom]=A.east;
-    expect(map.get(x,y), `tile ${x},${y}`).toBe(x===east&&y>=top&&y<=bottom ? T.EMPTY : T.SOLID);
+    expect(map.get(x,y), `tile ${x},${y}`).toBe((x===east&&y>=top&&y<=bottom)||(x===0&&y>=6&&y<=10) ? T.EMPTY : T.SOLID);
   }
 });

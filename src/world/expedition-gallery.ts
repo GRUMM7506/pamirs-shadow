@@ -1,0 +1,65 @@
+import { build } from './expedition-build';
+
+export const GALLERY_LAYOUT={
+  east:[119,23,27,28],
+  start:[113,27],
+  caller:[56,12],
+  keeper:[39,42],
+  traveler:[62,60],
+  lampRoof:[42,1,62,5],
+  upper:[68,75],
+  upperTreads:[25,22,19,16,13],
+  middle:[48,55],
+  middleTreads:[28,31,34,37,40,43],
+  lower:[[50,55,46],[50,55,49],[50,57,52],[50,57,55],[50,57,58]],
+  lowerFloor:61,
+  sill:[13,16,50],
+  sillTreads:[43,46,48],
+  echo:[43,46,67],
+  echoTreads:[61,64],
+} as const;
+
+const g=GALLERY_LAYOUT;
+export const gallery=build('k_fann_gallery','Галерея старых фонарей',-23,15,['0110','0111','1100','0110'],{
+  sealBoundaries:true,piers:[],
+  blocks:[
+    [31,1,39,4],[...g.lampRoof],[80,1,88,7],
+    [31,13,67,16],[76,13,88,16],
+    [30,28,47,33],[56,28,119,33],
+    [0,43,11,49],[17,43,47,49],[56,43,58,50],
+    [31,61,42,66],[47,61,88,66],
+    [69,51,88,54],
+  ],
+  steps:[
+    ...g.upperTreads.map((f):[number,number,number]=>[...g.upper,f]),
+    ...g.middleTreads.map((f):[number,number,number]=>[...g.middle,f]),
+    ...g.lower.map(([l,r,f]):[number,number,number]=>[l,r,f]),
+    ...g.sillTreads.map((f):[number,number,number]=>[12,g.sill[1],f]),
+    ...g.echoTreads.map((f):[number,number,number]=>[g.echo[0],g.echo[1],f]),
+  ],
+  openings:[[g.east[0],g.east[1],g.east[0],g.east[2]]],
+},[
+  {type:'start',x:g.start[0],y:g.start[1]},
+  {type:'galleryEcho',role:'caller',x:g.caller[0],y:g.caller[1]},
+  {type:'galleryEcho',role:'keeper',x:g.keeper[0],y:g.keeper[1]},
+  {type:'galleryEcho',role:'traveler',x:g.traveler[0],y:g.traveler[1]},
+  {type:'sign',x:113,y:27,wall:true,
+    text:'Шахта справа. Старые фонари — налево и вверх по настилам.',
+    textTg:'Нақб аз рост аст. Ба фонусҳои кӯҳна аз тахтаҳои чап боло баро.',
+    textEn:'The mine is right. The old lanterns are up the boards to the left.'},
+  {type:'hint',x:49,y:26,w:6,h:2,
+    text:'Удерживай {down}, чтобы спуститься. Обратно можно подняться по тем же настилам.',
+    textTg:'Барои фуромадан {down}-ро нигоҳ дор. Аз ҳамон тахтаҳо баргаштан мумкин.',
+    textEn:'Hold {down} to drop through. Climb these same boards to return.'},
+  {type:'sign',x:12,y:42,wall:true,
+    text:'Боковой ход внизу за камнем. К голосам возвращайся направо.',
+    textTg:'Гузаргоҳи паҳлуӣ поён паси санг аст. Ба сӯи овозҳо ба рост баргард.',
+    textEn:'Stone seals the side passage below. Head right to hear the voices again.'},
+  {type:'sign',x:46,y:60,wall:true,
+    text:'Шахта отзвука внизу заложена. Наверх ведут доски справа.',
+    textTg:'Нақби акси садо поён маҳкам аст. Аз тахтаҳои рост боло баро.',
+    textEn:'Stone seals the echo shaft below. Climb the boards to the right.'},
+],{
+  zone:'caves',indoor:true,dark:.40,sceneryDensity:.019,platformRating:6,
+  note:'У огня, у двери и у дорожного верстака слышны разные голоса. Между галереями остаётся просвет, а вернуться можно по сухим настилам.',
+});
