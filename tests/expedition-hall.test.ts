@@ -33,6 +33,7 @@ test('Hall archive reward stays separate from future exits and its deliberate we
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
     if(y===0&&HALL_MOUTHS.some(m=>x>=m&&x<m+4)) continue;
     if(y===50&&x>=HALL_SHRINE_MOUTH&&x<HALL_SHRINE_MOUTH+4) continue;
+    if(x===0&&y>=6&&y<=10) continue;
     expect(map.get(x,y),`${x},${y}`).toBe(T.SOLID);
   }
 });

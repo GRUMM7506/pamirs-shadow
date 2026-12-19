@@ -30,7 +30,7 @@ export const hall = build('r_hall1','Колонный зал',-21,0,['111111','1
   ],
   pockets:[[6,43,9,44]],
   openings:[...HALL_MOUTHS.map((x):[number,number,number,number]=>[x,0,x+3,0]),
-    [HALL_SHRINE_MOUTH,50,HALL_SHRINE_MOUTH+3,50]],
+    [HALL_SHRINE_MOUTH,50,HALL_SHRINE_MOUTH+3,50], [0,6,0,10]],
 }, [
   ...HALL_MOUTHS.map(hatch),
   {type:'start',x:7,y:10},
@@ -49,4 +49,4 @@ export const hall = build('r_hall1','Колонный зал',-21,0,['111111','1
     textEn:'Take the steps on the right up to the Hall. The opening below leads to the bowl.' },
   ...cache(HALL_CACHE,6,44,4,30),
 ], {zone:'ruins',dark:0.32,indoor:true,sceneryDensity:0.06,platformRating:6,
-  note:'Свидетельство открывает три обратных люка. Восточная шахта ведёт к чаше, западный ход и южная галерея пока за кладкой.'});
+  note:'Свидетельство открывает три обратных люка. Восточная шахта ведёт к чаше, западный ход во Двор. Южная галерея пока за кладкой.'});

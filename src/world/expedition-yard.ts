@@ -1,7 +1,7 @@
 import { build, cache } from './expedition-build';
 import { THRESHOLD, YARD_BELL_GATE } from './panjakent-threshold';
 
-export const YARD = { pedal: [75,21], keeper:[68,27], gateX:68, cache:'r_threshold_yard:under-ledger' } as const;
+export const YARD = { pedal: [75,21], keeper:[68,27], gateX:68, courtMouth:43, cache:'r_threshold_yard:under-ledger' } as const;
 
 export const yard = build('r_threshold_yard', 'Двор порога', -23, -3, ['111','001','011'], {
   piers: [],
@@ -9,21 +9,26 @@ export const yard = build('r_threshold_yard', 'Двор порога', -23, -3, 
     [0,16,59,16], [60,17,60,33], [30,34,59,34], [30,34,30,50],
     [67,28,89,33], [66,20,69,22], [1,14,62,15], [1,11,15,13],
     [42,1,42,4], [47,1,47,4],
-    [31,45,72,49], [77,45,89,49], [69,34,89,35],
+    [31,45,42,49], [47,45,72,49], [77,45,89,49], [69,34,89,35],
   ],
   steps: [
     [78,83,25], [71,77,22], [66,72,19], [63,68,16],
     [39,48,11], [43,46,8], [61,66,31], [64,68,34],
-    [65,70,37], [69,75,40], [74,81,43], [73,76,45],
+    [65,70,37], [69,75,40], [74,81,43], [73,76,45], [YARD.courtMouth,YARD.courtMouth+3,45],
   ],
   pockets: [[7,9,10,10]],
   water: [[43,0,46,4]],
-  openings: [[89,23,89,27], [43,0,46,0], [73,50,76,50]],
+  openings: [[89,23,89,27], [43,0,46,0], [73,50,76,50], [YARD.courtMouth,50,YARD.courtMouth+3,50]],
 }, [
   { type:'start', x:87, y:27 }, // dry recovery for imported Hall slots without testimony
   { type:'gate', x:YARD.gateX, y:23, h:5, flag:THRESHOLD.lifted, style:'bars' },
   { type:'gate', x:43, y:1, w:4, h:1, flag:YARD_BELL_GATE, style:'shutter' },
   { type:'gate', x:73, y:48, w:4, h:1, flag:THRESHOLD.witnessed, style:'shutter' },
+  { type:'gate', x:YARD.courtMouth, y:48, w:4, h:1, flag:THRESHOLD.witnessed, style:'shutter' },
+  { type:'sign', x:47, y:44, wall:true, afterFlag:THRESHOLD.witnessed,
+    text:'В жилой двор — через доски слева. Колонный зал — через другой люк, восточнее.',
+    textTg:'Ба ҳавлии хонаҳо аз тахтаҳои чап фуро. Даричаи Толори сутундор дар шарқ аст.',
+    textEn:'Drop through these boards to the homes. The other hatch to the east leads to the Pillared Hall.' },
   { type:'threshold', x:YARD.pedal[0], y:YARD.pedal[1], weight:true },
   { type:'threshold', x:YARD.keeper[0], y:YARD.keeper[1] },
   { type:'sign', x:85, y:27, unlessFlag:THRESHOLD.lifted, dir:'up',

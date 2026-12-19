@@ -355,7 +355,7 @@ test('Yard: the ledger cache is optional and pays its new +26 once',async({page}
   expect(await j.continueSlot()).toMatchObject({coins:67,collected:expect.arrayContaining(['secret:r_threshold_yard:under-ledger','coins:r_threshold_yard:under-ledger'])});
 });
 
-test('Yard: a witnessed Hall hatch leaves the unbuilt Court and Line closed',async({page})=>{
+test('Yard: both dry room hatches are cut, the unbuilt Line remains closed',async({page})=>{
   const j=await yardJourney(page,['dash','pogo','swim'],'l_cave',{l_guide_done:1,'boss:nahang':1,[lifted]:1,[witnessed]:1});
   await j.place(yard,2.45,11);
   const leftEnd=await j.through(left,'r_line',65);
@@ -366,7 +366,7 @@ test('Yard: a witnessed Hall hatch leaves the unbuilt Court and Line closed',asy
     const p=(window as unknown as W).__game.scene as Play;
     return [...Array.from({length:6},(_,i)=>p.map.get(42+i,50)),...Array.from({length:6},(_,i)=>p.map.get(72+i,50))];
   });
-  expect(floor).toEqual([1,1,1,1,1,1,1,0,0,0,0,1]);
+  expect(floor).toEqual([1,0,0,0,0,1,1,0,0,0,0,1]);
 });
 
 test('Yard: a legacy witness flag alone cannot replace Nahang at the weight or sluice', async ({ page }) => {

@@ -2,6 +2,7 @@ import { fallsLayout } from '../src/world/falls-layout';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { EXPEDITION } from '../src/world/expedition';
+import { COURT } from '../src/world/expedition-court';
 import { WATCH_CACHE, WATCH_PURSE } from '../src/world/expedition-watch';
 import { boundaries, parseRoom, CELL_W, CELL_H } from '../src/world/room';
 import { validateWorld } from '../src/world/validator';
@@ -31,7 +32,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -81,7 +82,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   }
 });
 
-test('Expedition unlocks all 67 rooms in order from the rooftop to the Fire Shrine', () => {
+test('Expedition unlocks all 68 rooms in order from the rooftop to the Panjakent Court', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
@@ -110,7 +111,8 @@ test('Expedition unlocks all 67 rooms in order from the rooftop to the Fire Shri
       expect(stand.has('r_hall1')).toBe(keys.has('flag:r_threshold_witnessed'));
       expect(stand.has('r_shrine')).toBe(keys.has('flag:r_threshold_witnessed'));
       if (keys.has('ab:light')) expect(keys.has('flag:r_threshold_witnessed')).toBe(true);
-      for (const id of ['r_well','r_palm','r_court','r_frescoes']) expect(stand.has(id)).toBe(false);
+      expect(stand.has('r_court')).toBe(keys.has('flag:r_threshold_witnessed'));
+      for (const id of ['r_well','r_palm','r_temple','r_market','r_frescoes']) expect(stand.has(id)).toBe(false);
       expect(stand.has('l_aqueduct')).toBe(keys.has('flag:v_float_line'));
       expect(stand.has('l_shore')).toBe(keys.has('flag:l_supply_live') || keys.has('flag:v_upper_lantern'));
       // The old gorge grate still needs the sluice; the atlas's open Cliff↔Camp
@@ -147,7 +149,7 @@ test('Expedition unlocks all 67 rooms in order from the rooftop to the Fire Shri
   expect(report.errors).toEqual([]);
   for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_cliff_braced','flag:v_river_crossing','flag:boss:dev','ab:wall','flag:v_upper_lantern','flag:v_float_line','flag:l_supply_live','flag:l_lantern_lit','ab:swim','flag:l_guide_done','flag:l_hold_drained','flag:boss:nahang','flag:r_threshold_lifted','flag:r_threshold_witnessed','ab:light']) expect(lastKeys.has(key),key).toBe(true);
   expect(stages[0]).toBe(2);
-  expect(stages.at(-1)).toBe(67);
+  expect(stages.at(-1)).toBe(68);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, 180_000);
 
@@ -222,7 +224,7 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
         continue;
       }
       const purseKey = key === 'secret:c_depot:25,4' ? 'coins:c_depot:18,6'
-        : key === WATCH_CACHE ? WATCH_PURSE : key.replace('secret:', 'coins:');
+        : key === WATCH_CACHE ? WATCH_PURSE : key === COURT.cache ? COURT.purse : key.replace('secret:', 'coins:');
       const purse = ents.find((e) => e.purse && e.key === purseKey)!;
       expect(map.get(purse.x, purse.y)).toBe(T.FAKE);
       expect(purse.x).toBeGreaterThanOrEqual(zone.x);
@@ -230,7 +232,7 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       expect(purse.y).toBe(zone.y + 1);
     }
   }
-  expect(keys.size).toBe(49);
+  expect(keys.size).toBe(50);
 });
 
 test('Tea roofs, consoles and operators fit inside the playable mask without masonry clipping', () => {

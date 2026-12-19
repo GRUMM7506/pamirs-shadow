@@ -3,6 +3,7 @@ import type { Lang } from '../game/settings';
 import type { Line } from '../ui/dialog';
 import { THRESHOLD } from '../world/panjakent-threshold';
 import { local } from './lost-address';
+import { courtLetterResolved } from './expedition-court';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -46,6 +47,7 @@ export const thresholdWords = {
     before: 'Встань на медную педаль и стой, пока створка не поднимется.',
     finish: 'Защёлка закреплена. Верхняя решётка к Колокольне открыта.',
     hallFinish: 'Защёлка закреплена. К колоннам — вниз, к Колокольне — через верхнюю решётку.',
+    courtFinish: 'Защёлка закреплена. Внизу открыты ходы в Колонный зал и жилой Двор.',
     hold: 'СТОЙ НА ПЕДАЛИ', latch: 'НЕ ЗАКРЫВАТЬ', talk: 'Поговорить со смотрителем',
   },
   tg: {
@@ -53,6 +55,7 @@ export const thresholdWords = {
     before: 'Рӯи педали мисин ист, то дар боло равад.',
     finish: 'Маҳкамкунак устувор шуд. Панҷараи боло ба Зангхона боз аст.',
     hallFinish: 'Маҳкамкунак устувор шуд. Ба сутунҳо поён, ба Зангхона аз панҷараи боло рав.',
+    courtFinish: 'Маҳкамкунак устувор шуд. Роҳҳои поён ба толор ва ҳавлии истиқоматӣ бозанд.',
     hold: 'РӮИ ПЕДАЛ ИСТ', latch: 'НАБАНДЕД', talk: 'Бо посбон суҳбат кун',
   },
   en: {
@@ -60,6 +63,7 @@ export const thresholdWords = {
     before: 'Stand on the copper pedal until the door rises.',
     finish: 'The catch is set. The upper grate to the Bell Chamber is open.',
     hallFinish: 'The catch is set. Go down to the pillars, or take the upper grate back to the Bell Chamber.',
+    courtFinish: 'The catch is set. The lower ways to the Pillared Hall and the living court are open.',
     hold: 'STAND ON THE PEDAL', latch: 'LEAVE OPEN', talk: 'Speak to the watchkeeper',
   },
 } as const;
@@ -67,11 +71,21 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (courtBuilt && room === 'r_court') {
+    if (!courtLetterResolved(s)) return yardGoal('r_court',
+      'Письмо Зухры можно забрать в нижней почтовой нише. Для выхода оно не нужно.',
+      'Мактуби Зуҳро дар тоқчаи поён аст. Он барои баромадан лозим нест.',
+      'Zuhra’s letter is in the lower mail alcove. You don’t need it to leave.');
+    return yardGoal('r_hall1',
+      'В Колонный зал — направо. Открытый верхний люк ведёт во Двор порога.',
+      'Ба Толори сутундор ба рост рав. Даричаи боло ба Ҳавлии остона мебарад.',
+      'The Pillared Hall is to the right. The upper hatch leads to the Threshold Court.');
+  }
   if (shrineBuilt && room === 'r_shrine') {
     if (!s.abilities.includes('light')) return witnessed
       ? yardGoal('r_shrine',
@@ -92,6 +106,10 @@ export function expeditionThresholdGoal(s: SaveData, room: string | undefined, y
         'Назди чароғаки деворӣ нурро нигоҳ дор. Роҳи одии боло ба толор ҳам боз аст.',
         'Hold the light by the wall lantern. The ordinary climb back to the hall stays open.');
   }
+  if (courtBuilt && room === 'r_hall1' && s.abilities.includes('light')) return yardGoal('r_court',
+    'В жилой Двор иди через западную дверь зала. Верхний западный люк ведёт во Двор порога.',
+    'Ба ҳавлии истиқоматӣ аз дари ғарбии толор рав. Даричаи боло ба Ҳавлии остона меравад.',
+    'Use the hall’s west door for the living court. The upper west hatch returns to the Threshold Court.');
   if (shrineBuilt && room === 'r_hall1' && won && witnessed) return s.abilities.includes('light')
     ? yardGoal('r_hall1',
       'Чароғ зажжён. К Двору порога через верхний проём на западе. Храм пока закрыт.',
@@ -114,6 +132,10 @@ export function expeditionThresholdGoal(s: SaveData, room: string | undefined, y
       'Колонный зал под башней. Спустись через нижний проём; к Двору порога — налево.',
       'Толори сутундор зери бурҷ аст. Аз гузаргоҳи поён фуро; Ҳавлии остона аз чап аст.',
       'The Pillared Hall is below the tower. Use the bottom opening. The Threshold Court is to the left.');
+    if (courtBuilt && room === 'r_threshold_yard') return yardGoal('r_hall1',
+      'Внизу два люка: к Колонному залу и в жилой Двор. Верхняя решётка ведёт к Колокольне.',
+      'Поён ду дарича ҳаст: ба Толори сутундор ва ба ҳавлии истиқоматӣ. Панҷараи боло ба Зангхона мебарад.',
+      'Two lower hatches lead to the Pillared Hall and the living court. The upper grate goes to the Bell Chamber.');
     if (room === 'r_threshold_yard') return yardGoal('r_hall1',
       'После разговора открыт нижний спуск в Колонный зал. Верхняя решётка ведёт к Колокольне.',
       'Пас аз суҳбат роҳи поён ба Толори сутундор боз аст. Панҷараи боло ба Зангхона мебарад.',

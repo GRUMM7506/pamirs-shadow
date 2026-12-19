@@ -1,3 +1,5 @@
+import { courtLetterResolved, ZUHRA_LETTER } from '../story/expedition-court';
+import { atlas, expedition } from '../world/expedition-mode';
 import { WatchSaddle } from './entities/watch-saddle';
 import { SogdEvacuation } from './entities/sogd-evacuation';
 import { CityName } from './entities/city-name';
@@ -68,8 +70,12 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return new Sheep(p, def.x, def.y);
     case 'lamb':
       return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
-    case 'qitem':
-      return p.save.flags['qi:' + String(def.id)] ? null : new QuestItem(def.x, def.y, String(def.id), def.concealed === true);
+    case 'qitem': {
+      const id = String(def.id);
+      const courtLetter = expedition && !atlas && p.def.id === 'r_court' && id === ZUHRA_LETTER;
+      const found = courtLetter ? courtLetterResolved(p.save) : p.save.flags['qi:' + id];
+      return found ? null : new QuestItem(def.x, def.y, id, def.concealed === true);
+    }
     case 'caveBrace':
       return new CaveBrace(p, def.x, def.y, def.span === true);
     case 'ashtWater':

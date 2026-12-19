@@ -1,6 +1,7 @@
 /** Предметы поручений: письма из сумки Рафика, поплавок рыбака и каменные туры под флажки Мадины. */
 import { TILE } from '../../config';
 import { local } from '../../story/lost-address';
+import { courtLetterToast, ZUHRA_LETTER } from '../../story/expedition-court';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { sound } from '../../audio/sound';
 import { Pix } from '../../gfx/pixels';
@@ -147,6 +148,8 @@ export class QuestItem extends Entity {
     );
     if (expedition && !atlas && p.def.id === 'v_pass' && this.id === 'let_baliqchi') {
       p.toastMsg(local('Письмо для рыбака Ҳамида.', 'Мактуб барои моҳигир Ҳамид.', 'A letter for Hamid the fisherman.'), '#fff4d8');
+    } else if (expedition && !atlas && p.def.id === 'r_court' && this.id === ZUHRA_LETTER) {
+      p.toastMsg(courtLetterToast(), '#fff4d8');
     } else if (this.kind === 'letter') {
       const l = LETTERS.find((x) => 'let_' + x.to === this.id);
       p.toastMsg(

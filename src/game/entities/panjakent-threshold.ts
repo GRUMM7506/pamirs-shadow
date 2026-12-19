@@ -69,7 +69,7 @@ export class PanjakentThreshold extends Entity {
     ], () => {
       f[T.witnessed] = 1;
       p.autosave();
-      const hint = word && (getRoom('r_hall1') ? word.hallFinish : word.finish);
+      const hint = word && (getRoom('r_court') ? word.courtFinish : getRoom('r_hall1') ? word.hallFinish : word.finish);
       p.toastMsg(hint ?? 'Дверь закреплена открытой. Возвращайся вправо на Ступени и спускайся в Колонный зал.', OPEN);
     });
   }

@@ -71,6 +71,13 @@ export function yardArchitecture(room: RoomDef) {
       box(x*t+4,0,8,5*t,'#534f47');
       for(let y=6;y<5*t;y+=7) box(x*t+3,y,10,2,'#847457');
     }
+    const court=(YARD.courtMouth+2)*t;
+    const deck=45*t;
+    post(court-2*t-10,deck-46,deck);
+    post(court+2*t+10,deck-46,deck);
+    lintel(court-2*t-14,deck-49,4*t+28);
+    box(court-14,deck-45,27,3,'#85a19b');
+    box(court-3,deck-42,6,3,'#b2c2ad');
     // The lower Hall has a recessed sill over its witnessed hatch.
     const gate=75*t, base=45*t;
     piers(gate-27,base-52,54,base);
