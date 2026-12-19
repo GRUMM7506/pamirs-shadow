@@ -12,7 +12,7 @@ type W = Window & { __game: Game; __loop: Loop };
 const drop='r_deep', edict='r_sogd_edict', cloth='r_sogd_cloth';
 const slot = 'expedition4:pamir_shadow_slot_0';
 const left = 'ArrowLeft', right = 'ArrowRight';
-const down = 'ArrowDown', up='ArrowUp', jump = 'Space', light='KeyV', dash='KeyC';
+const down = 'ArrowDown', up='ArrowUp', jump = 'Space', light='KeyV';
 const witness = 'r_threshold_witnessed', lifted = 'r_threshold_lifted';
 const kit = ['dash', 'pogo', 'swim', 'light'];
 type Direction = typeof left | typeof right | 'ArrowDown' | 'ArrowUp';
@@ -363,33 +363,27 @@ for(const [name,abilities,flags,bosses,target] of [
   });
 }
 
-test('Палата: раскрытый приказ не открывает камень к сводам ни шагом, ни рывком; новый тайник не придуман',async({page},info)=>{
+test('Палата: раскрытый приказ не подменяет полотно на открытом западном маршруте',async({page},info)=>{
   const j=await edictJourney(page,kit,drop,earlier,['nahang','bronze']);
   await enterEdict(j);
   await findPanel(j);
   await j.keys([light],49,18);
   expect((await raw(page)).flags[reveal]).toBe(1);
   await panelOut(j);
-  await j.walk(5.8,.24);
-  const slow=await j.through(left,cloth,100);
-  expect(slow,JSON.stringify(slow)).toMatchObject({room:edict,y:11,grounded:true,hp:5,deaths:0});
-  expect(slow.x).toBeCloseTo(1.31,1);
-  await j.walk(4.61,.2);
-  await j.keys([left,dash],3);
-  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).player.state)).toBe('dash');
-  const fast=await j.through(left,cloth,105);
-  expect(fast,JSON.stringify(fast)).toMatchObject({room:edict,y:11,grounded:true,hp:5,deaths:0});
-  expect(fast.x).toBeCloseTo(1.31,1);
-  expect(fast.visited).not.toContain(cloth);
-  expect((await j.preview()).neighbor).toBeUndefined();
+  await j.walk(5,.18);
+  await previewOpen(j,cloth);
+  const west=await j.through(left,cloth,100);
+  expect(west,JSON.stringify(west)).toMatchObject({room:cloth,y:11,grounded:true,hp:5,deaths:0});
+  expect(west.visited).toContain(cloth);
+  expect(west.flags[clothProof]).toBeFalsy();
+  expect((await j.through(right,edict,100)).room).toBe(edict);
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return {edge:Array.from({length:5},(_,i)=>p.map.get(0,6+i)),
-      secrets:p.ents.filter(e=>'key' in e&&/^(secret|coins):r_sogd_edict:/.test(String(e.key))).length,
+    return {secrets:p.ents.filter(e=>'key' in e&&/^(secret|coins):r_sogd_edict:/.test(String(e.key))).length,
       enemies:p.ents.filter(e=>e.enemy&&!e.dead).map(e=>e.cy/16)};
-  })).toMatchObject({edge:[1,1,1,1,1],secrets:0,enemies:[expect.any(Number)]});
+  })).toMatchObject({secrets:0,enemies:[expect.any(Number)]});
   expect((await j.read()).collected).toEqual([]);
-  await j.picture(info,'edict-revealed-but-no-west-door');
+  await j.picture(info,'edict-true-west-return-still-no-cloth-proof');
   await leaveEdict(j,info);
   await noNewFlags(page);
 });

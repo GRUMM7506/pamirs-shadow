@@ -117,7 +117,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Ба Чашмаи гарм аз гузаргоҳи боло ба чап рав. Ба рафҳои уқоб фуро.',
         'Take the upper gallery left to the Spring, or drop to the eagle ledges.'),
     };
-    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep'), !!getRoom('r_sogd_edict')) : null;
+    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep'), !!getRoom('r_sogd_edict'), !!getRoom('r_sogd_cloth')) : null;
     if (threshold) return threshold;
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom, !!getRoom('r_stair'), !!getRoom('r_watch')) : null;
     if (lake) return lake;
@@ -205,7 +205,15 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
             'You can reread the order in the Hall of Seals. The onward way west is still sealed.'),
         };
         if (!s.flags['sogd_cloth:open'])
-          return { zone: 'ruins', room: 'r_sogd_cloth', text: 'В Красильных сводах поднимись к полотну и посвети на него.' };
+          return { zone: 'ruins', room: 'r_sogd_cloth', text: !atlas && getRoom('r_sogd_cloth')
+            ? local('Обойди раму и держи Свет изнутри.', 'Аз гирди чорчӯба гузар ва аз дарун Нурро нигоҳ дор.', 'Go round the frame and hold Light on its inner side.')
+            : 'В Красильных сводах поднимись к полотну и посвети на него.' };
+        if (!atlas && getRoom('r_sogd_cloth') && !getRoom('r_sogd_gate_top')) return {
+          zone: 'ruins', room: 'r_sogd_cloth',
+          text: local('Обе записи прочитаны. Западный выход пока закрыт.',
+            'Ҳар ду навишта хонда шуданд. Роҳи ғарбӣ ҳоло баста аст.',
+            'You read both accounts. The west exit is still sealed.'),
+        };
         if (!s.visited.some((id) => id === 'r_sogd_gate_inside' || id === 'r_sogd_cistern' || id === 'r_sogd_names'))
           return { zone: 'ruins', room: 'r_sogd_gate_top', text: 'Из Красильных сводов налево, под Западные ворота.' };
         return { zone: 'ruins', room: 'r_sogd_names', text: 'В Зале имён посвети на обе записи у дальней решётки.' };

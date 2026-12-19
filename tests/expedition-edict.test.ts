@@ -39,11 +39,11 @@ test('the decree needs a deliberate stairs-down approach; no duplicate lamp or h
   expect(map.get(4,25)).toBe(T.SOLID);
 });
 
-test('future Cloth and all other borders remain physically closed even if the decree was read',()=>{
+test('only the ungated east and west gallery mouths are open',()=>{
   const {map,ents}=parseRoom(edict);
   for(const b of boundaries(edict))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===59&&y>=6&&y<11?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x===0||x===59)&&y>=6&&y<11?T.EMPTY:T.SOLID);
   }
   for(const sign of ents.filter(e=>e.type==='sign'))for(const t of [sign.text,sign.textTg,sign.textEn]){
     if(typeof t!=='string'||!t)throw new Error('Missing Edict sign translation');

@@ -21,7 +21,7 @@ export const edict=build('r_sogd_edict','Палата печатей',-22,8,['11
     ...e.stairFloors.map((f):[number,number,number]=>[e.stairLeft,e.stairRight,f]),
     [3,6,20],[3,6,22],
   ],
-  openings:[[59,e.seamTop,59,e.floor-1]],
+  openings:[[59,e.seamTop,59,e.floor-1],[0,e.seamTop,0,e.floor-1]],
 },[
   {type:'start',x:e.upperStart,y:e.floor-1},
   {type:'sogdMemory',x:e.order[0],y:e.order[1],panel:'edict'},
@@ -31,9 +31,9 @@ export const edict=build('r_sogd_edict','Палата печатей',-22,8,['11
     textTg:'Фармон дар толори поён аст. Аз тахтаҳои чап фуро. Ба Чуқурӣ аз рост баргард.',
     textEn:'The order is in the lower chamber. Drop through the boards to the left. Go right to return to the Drop.'},
   {type:'sign',x:2,y:10,wall:true,
-    text:'Западный ход к Красильным сводам пока за кладкой.',
-    textTg:'Роҳи ғарбӣ ба Тоқҳои рангрезӣ ҳанӯз маҳкам аст.',
-    textEn:'The west passage to the Dyeing Vaults is still bricked up.'},
+    text:'Западная арка ведёт в Красильные своды. Приказ для прохода не нужен.',
+    textTg:'Арки ғарбӣ ба Тоқҳои рангрезӣ мебарад. Барои гузаштан фармон лозим нест.',
+    textEn:'The west arch leads to the Dyeing Vaults. You do not need the order to pass.'},
 ],{
   zone:'ruins',indoor:true,dark:.48,sceneryDensity:.012,platformRating:4,
   note:'В нижней палате сохранился официальный приказ. Спуск и возврат не требуют Света. Служебная западная ниша необязательна; проход к Красильным сводам пока закрыт.',

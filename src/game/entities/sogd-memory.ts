@@ -10,6 +10,7 @@ import { promptLabel } from '../../ui/labels';
 import { bronzeAlreadyWon } from '../../world/bronze-route';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { SOGD_EDICT, isAuthoredEdict } from '../../world/sogd-edict';
+import { SOGD_CLOTH, isAuthoredCloth } from '../../world/sogd-cloth';
 import { SOGD_PUBLIC } from '../../world/sogd-evacuation';
 import { Entity } from '../entity';
 import type { Play } from '../play';
@@ -17,13 +18,13 @@ import { prompt } from './items';
 
 const PANELS = {
   edict: { flag: SOGD_EDICT.flag, line: 'Под печатью проступает приказ: «Западные ворота закрыть. Записать: все вышли».' },
-  cloth: { flag: 'sogd_cloth:open', line: 'На полотне: «Нас заперли с этой стороны». Под строкой — имена, вышитые разными руками.' },
+  cloth: { flag: SOGD_CLOTH.flag, line: 'На полотне: «Нас заперли с этой стороны». Под строкой — имена, вышитые разными руками.' },
   names: { flag: SOGD_PUBLIC, line: 'В зале проступают имена. Дарья: «Вот имя матери. Ворота открой. А её дверь оставь закрытой».' },
 } as const;
 const EDICT_COPY = {
   ru: {
     title: 'Официальный приказ', plaque: ['ВСЕ ВЫШЛИ'],
-    order: '«Западные ворота закрыть. Записать: все вышли».',
+    text: '«Западные ворота закрыть. Записать: все вышли».',
     hold: 'Держи Свет ({light}) у печати', holdTouch: 'Держи кнопку с солнцем',
     read: 'Прочитать приказ', readTouch: 'Стик вверх: прочитать приказ',
     noLight: 'Нужен дар чароға из святилища',
@@ -32,7 +33,7 @@ const EDICT_COPY = {
   },
   tg: {
     title: 'Фармони расмӣ', plaque: ['ҲАМА', 'БАРОМАДАНД'],
-    order: '«Дарвозаи ғарбиро бандед. Сабт кунед: ҳама баромаданд».',
+    text: '«Дарвозаи ғарбиро бандед. Сабт кунед: ҳама баромаданд».',
     hold: 'Назди муҳр Нурро ({light}) нигоҳ дор', holdTouch: 'Тугмаи офтобро нигоҳ дор',
     read: 'Фармонро хон', readTouch: 'Ба боло: фармонро хон',
     noLight: 'Нури чароғро аз маъбад бигир',
@@ -41,7 +42,7 @@ const EDICT_COPY = {
   },
   en: {
     title: 'Official decree', plaque: ['ALL GOT OUT'],
-    order: '“Close the west gate. Record: everyone got out.”',
+    text: '“Close the west gate. Record: everyone got out.”',
     hold: 'Hold Light ({light}) by the seal', holdTouch: 'Hold the sun button',
     read: 'Read the decree', readTouch: 'Stick up: read the decree',
     noLight: 'You need the shrine’s gift of Light',
@@ -49,6 +50,42 @@ const EDICT_COPY = {
     opened: 'Letters surfaced beneath the seal. Read the decree.',
   },
 } as const;
+const CLOTH_COPY = {
+  ru: {
+    title: 'Изнанка полотна', plaque: ['НАС ЗАПЕРЛИ'],
+    text: '«Нас заперли с этой стороны». Под строкой — имена, вышитые разными руками.',
+    hold: 'Держи Свет ({light}) у полотна', holdTouch: 'Держи кнопку с солнцем',
+    read: 'Прочитать вышивку', readTouch: 'Стик вверх: прочитать вышивку',
+    noLight: 'Нужен дар чароға из святилища', noVictory: 'Свидетельство ещё под охраной Стража',
+    opened: 'В свете проступили стежки. Можно прочитать запись.',
+    wrongSide: 'Обойди раму слева, к изнанке',
+  },
+  tg: {
+    title: 'Пушти матоъ', plaque: ['МОРО МАҲКАМ', 'КАРДАНД'],
+    text: '«Моро дар ҳамин тараф маҳкам карданд». Зери сатр номҳо бо дасти чанд кас гулдӯзӣ шудаанд.',
+    hold: 'Назди матоъ Нурро ({light}) нигоҳ дор', holdTouch: 'Тугмаи офтобро нигоҳ дор',
+    read: 'Гулдӯзиро хон', readTouch: 'Ба боло: гулдӯзиро хон',
+    noLight: 'Нури чароғро аз маъбад бигир', noVictory: 'Посбон ҳанӯз шаҳодатро ҳифз мекунад',
+    opened: 'Дар нур гулдӯзӣ намоён шуд. Навиштаро бихон.',
+    wrongSide: 'Аз чап ба пушти матоъ гузар',
+  },
+  en: {
+    title: 'Reverse of the cloth', plaque: ['THEY LOCKED', 'US IN'],
+    text: '"They locked us in on this side." Below the words are names stitched by different hands.',
+    hold: 'Hold Light ({light}) by the cloth', holdTouch: 'Hold the sun button',
+    read: 'Read the stitching', readTouch: 'Stick up: read the stitching',
+    noLight: 'You need the gift of Light from the shrine', noVictory: 'The Guardian still watches over the testimony',
+    opened: 'The stitches show in the light. Read the message.',
+    wrongSide: 'Go left around the frame to see the reverse',
+  },
+} as const;
+
+const EVIDENCE = {
+  edict: { proof: SOGD_EDICT, copy: EDICT_COPY, aimY: -15, promptY: -40 },
+  cloth: { proof: SOGD_CLOTH, copy: CLOTH_COPY, aimY: -7, promptY: -42 },
+} as const;
+type Evidence = keyof typeof EVIDENCE;
+
 const DARYA: FaceDef = {
   skin: '#cc947b', hair: '#302332', hat: 'scarf', hatColor: '#a4566c',
   hatColor2: '#cd917b', cloth: '#514661', cloth2: '#bd7a72',
@@ -65,15 +102,17 @@ export class SogdMemory extends Entity {
   private revealed: boolean;
   private heard = false;
   private lastClue = '';
-  private readonly authoredEdict: boolean;
-  private edictCharge = 0;
-  private lastEdictLight = -Infinity;
+  private readonly evidence: Evidence | null;
+  private lightCharge = 0;
+  private lastEvidenceLight = -Infinity;
 
   constructor(p: Play, tx: number, ty: number, readonly panel: SogdPanel) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
-    this.authoredEdict = panel === 'edict' && expedition && !atlas && !p.rush && isAuthoredEdict(p.def);
+    const authored = expedition && !atlas && !p.rush;
+    this.evidence = authored && panel === 'edict' && isAuthoredEdict(p.def) ? 'edict'
+      : authored && panel === 'cloth' && isAuthoredCloth(p.def) ? 'cloth' : null;
     this.revealed = this.isRevealed(p);
   }
 
@@ -81,45 +120,56 @@ export class SogdMemory extends Entity {
     return this.panel !== 'witnessGate' && !!p.save.flags[PANELS[this.panel].flag];
   }
 
-  private seesEdict(p: Play): boolean {
-    // From the carried flame to the centre of the mounted paper. Test both
-    // static masonry and closed dynamic shutters, not the visual light halo.
+  private seesEvidence(p: Play, kind: Evidence): boolean {
+    // Trace from the carried flame to the mounted record, not its halo.
+    // The map tests static masonry and active dynamic solids alike.
     const x = p.player.cx + p.player.facing * 3, y = p.player.cy + 2;
-    const dx = this.cx - x, dy = this.y - 15 - y;
+    const dx = this.cx - x, dy = this.y + EVIDENCE[kind].aimY - y;
     const steps = Math.ceil(Math.hypot(dx, dy));
     for (let i = 1; i < steps; i++)
       if (p.map.solidRect(x + dx * i / steps, y + dy * i / steps, 1, 1)) return false;
     return true;
   }
 
-  private nearEdict(p: Play): boolean {
+  private clothInterior(p: Play): boolean {
+    const c = SOGD_CLOTH, x = p.player.cx / TILE;
+    return p.player.onGround && Math.abs(p.player.bottom - c.floor * TILE) < 8 &&
+      x >= c.insideLeft && x <= c.insideRight;
+  }
+
+  private nearEvidence(p: Play, kind: Evidence): boolean {
+    const floor = kind === 'cloth' ? SOGD_CLOTH.floor * TILE : this.y + TILE;
     return p.player.onGround && Math.abs(p.player.cx - this.cx) <= 56 &&
-      Math.abs(p.player.bottom - (this.y + TILE)) < 8 && this.seesEdict(p);
+      Math.abs(p.player.bottom - floor) < 8 && this.seesEvidence(p, kind);
   }
 
   override onLit(p: Play): void {
-    if (!this.authoredEdict || this.isRevealed(p) || p.modal || !p.lighting ||
-        !p.has('light') || !p.input.down('light') || this.lastEdictLight === p.time ||
-        !bronzeAlreadyWon(p.save.flags, p.save.bosses) || !this.seesEdict(p)) return;
-    if (p.time !== this.lastEdictLight + 1) this.edictCharge = 0;
-    this.lastEdictLight = p.time;
-    if (++this.edictCharge < SOGD_EDICT.holdTicks) return;
-    p.save.flags[SOGD_EDICT.flag] = 1;
+    const kind = this.evidence;
+    if (!kind || this.isRevealed(p) || p.modal || !p.lighting ||
+        !p.has('light') || !p.input.down('light') || this.lastEvidenceLight === p.time ||
+        !bronzeAlreadyWon(p.save.flags, p.save.bosses) || (kind === 'cloth' && !this.clothInterior(p)) ||
+        !this.seesEvidence(p, kind)) return;
+    if (p.time !== this.lastEvidenceLight + 1) this.lightCharge = 0;
+    this.lastEvidenceLight = p.time;
+    const { proof, copy, aimY } = EVIDENCE[kind];
+    if (++this.lightCharge < proof.holdTicks) return;
+    p.save.flags[proof.flag] = 1;
     this.revealed = true;
     p.autosave();
-    const copy = EDICT_COPY[p.game.settings.lang];
-    p.toastMsg(copy.opened, '#f3d19c');
-    p.parts.burst(this.cx, this.y - 16, 12, '#e4b37a', 1, p.rng, 22, 0, 1, PK.GLOW);
+    p.toastMsg(copy[p.game.settings.lang].opened, '#f3d19c');
+    p.parts.burst(this.cx, this.y + aimY - 1, 12, '#e4b37a', 1, p.rng, 22, 0, 1, PK.GLOW);
     sound.sfx('lamp');
   }
 
   override update(p: Play): void {
-    if (this.authoredEdict) {
-      if (p.time > this.lastEdictLight + 1) this.edictCharge = 0;
-      if (this.isRevealed(p) && !p.modal && p.input.pressed('up') && this.nearEdict(p)) {
+    const kind = this.evidence;
+    if (kind) {
+      if (p.time > this.lastEvidenceLight + 1) this.lightCharge = 0;
+      if (this.isRevealed(p) && !p.modal && p.input.pressed('up') &&
+          (kind !== 'cloth' || this.clothInterior(p)) && this.nearEvidence(p, kind)) {
         p.input.consume();
-        const copy = EDICT_COPY[p.game.settings.lang];
-        p.modal = new DialogModal([{ who: 'edict', speakerName: copy.title, text: copy.order, silent: true }]);
+        const copy = EVIDENCE[kind].copy[p.game.settings.lang];
+        p.modal = new DialogModal([{ who: kind, speakerName: copy.title, text: copy.text, silent: true }]);
       }
       return;
     }
@@ -160,27 +210,36 @@ export class SogdMemory extends Entity {
       ctx.fillRect(a, b, w, h);
     };
     if (this.panel === 'edict') {
-      const copy = this.authoredEdict ? EDICT_COPY[p.game.settings.lang] : undefined;
+      const copy = this.evidence === 'edict' ? EDICT_COPY[p.game.settings.lang] : undefined;
       renderEdict(ctx, px, lit, x + 8, y - 15, copy?.plaque);
-      if (copy) {
-        if (!lit && this.edictCharge > 0)
-          px('#d1a97a', x - 18, y - 10, Math.round(52 * this.edictCharge / SOGD_EDICT.holdTicks), 1);
-        if (!p.modal && this.nearEdict(p)) {
-          const touch = p.input.device === 'touch';
-          if (lit) prompt(p, x + 8, y - 40, touch ? copy.readTouch : copy.read);
-          else {
-            const words = !bronzeAlreadyWon(p.save.flags, p.save.bosses) ? copy.noVictory
-              : !p.has('light') ? copy.noLight : touch ? copy.holdTouch : fillKeys(copy.hold, p.input);
-            promptLabel(p, x + 8, y - 40, words, null);
-          }
-        }
-      }
+      if (copy && !lit && this.lightCharge > 0)
+        px('#d1a97a', x - 18, y - 10, Math.round(52 * this.lightCharge / SOGD_EDICT.holdTicks), 1);
     } else if (this.panel === 'cloth') {
-      renderCloth(ctx, px, lit, x + 8, y + 22);
+      const copy = this.evidence === 'cloth' ? CLOTH_COPY[p.game.settings.lang] : undefined;
+      const clothY = y + (copy ? 8 : 22);
+      renderCloth(ctx, px, lit, x + 8, clothY, copy?.plaque,
+        copy && !lit ? this.lightCharge / SOGD_CLOTH.holdTicks : 0);
     } else if (this.panel === 'witnessGate') {
       renderWitnessGate(p, px, x + 8, y - 23);
     } else {
       this.renderNames(ctx, p, px, lit, x + 8, y + 16);
+    }
+    if (this.evidence && !p.modal && this.nearEvidence(p, this.evidence))
+      this.renderEvidencePrompt(p, x + 8, y + EVIDENCE[this.evidence].promptY, lit, this.evidence);
+  }
+
+  private renderEvidencePrompt(p: Play, x: number, y: number, lit: boolean, kind: Evidence): void {
+    const lang = p.game.settings.lang;
+    if (kind === 'cloth' && !this.clothInterior(p)) {
+      promptLabel(p, x, y, CLOTH_COPY[lang].wrongSide, null);
+      return;
+    }
+    const copy = EVIDENCE[kind].copy[lang], touch = p.input.device === 'touch';
+    if (lit) prompt(p, x, y, touch ? copy.readTouch : copy.read);
+    else {
+      const words = !bronzeAlreadyWon(p.save.flags, p.save.bosses) ? copy.noVictory
+        : !p.has('light') ? copy.noLight : touch ? copy.holdTouch : fillKeys(copy.hold, p.input);
+      promptLabel(p, x, y, words, null);
     }
   }
 
@@ -228,7 +287,7 @@ export class SogdMemory extends Entity {
 
   override lights(p: Play): void {
     if (!this.isRevealed(p)) return;
-    const y = this.y + (this.panel === 'cloth' ? 30 : -22);
+    const y = this.y + (this.panel === 'cloth' ? (this.evidence === 'cloth' ? EVIDENCE.cloth.aimY : 30) : -22);
     p.lightLayer.add(this.cx, y, this.panel === 'names' ? 74 : 51, '#efb278', 0.56, 0.04);
   }
 }
@@ -252,7 +311,18 @@ function renderEdict(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: numb
   } else for (let i = 0; i < 2; i++) px('#73584d', cx - 21 + i * 6, y - 7 + i * 5, 30 - i * 6, 1);
 }
 
-function renderCloth(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: number, y: number): void {
+function renderCloth(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: number, y: number,
+  plaque?: readonly string[], partial = 0): void {
+  if (plaque) {
+    // The authored rack’s beam is at y20.5. Tie the real, lower cloth rod
+    // to that beam instead of suspending it in front of the backdrop.
+    for (const dx of [-20, 20]) {
+      px('#332a32', cx + dx - 1, y - 64, 3, 31);
+      px('#95765a', cx + dx, y - 61, 1, 26);
+      px('#bd956c', cx + dx - 2, y - 63, 5, 3);
+      px('#9c7156', cx + dx - 2, y - 35, 5, 3);
+    }
+  }
   px('#45323b', cx - 37, y - 34, 75, 6);
   px('#a57859', cx - 39, y - 33, 79, 2);
   for (let i = -33; i <= 32; i++) {
@@ -266,8 +336,25 @@ function renderCloth(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: numb
     px('#a86e68', cx + i, y - 23, 3, 1);
     px('#a86e68', cx + i + 1, y - 24, 1, 3);
   }
-  if (lit) drawText(c, 'МЫ ОСТАЛИСЬ', cx, y - 13, { align: 'center', color: '#ffe1a2', shadow: null });
-  else px('#9c6471', cx - 11, y - 8, 23, 1);
+  if (plaque && lit) {
+    for (const [i, text] of plaque.entries())
+      drawText(c, text, cx, y - (plaque.length > 1 ? 23 : 18) + i * 8,
+        { align: 'center', color: '#ffe1a2', shadow: null });
+    // Tiny stitched names with different hands, not invented identities.
+    for (let i = 0; i < 8; i++) {
+      const x = cx - 24 + i * 7, top = y - 5 + i % 3;
+      px(i % 2 ? '#d5a384' : '#e9ba92', x, top, 2 + (i * 3) % 4, 1);
+      px('#bb887c', x + 1, top + 2, 2 + (i * 5) % 3, 1);
+    }
+  } else if (lit) drawText(c, 'МЫ ОСТАЛИСЬ', cx, y - 13, { align: 'center', color: '#ffe1a2', shadow: null });
+  else {
+    px('#9c6471', cx - 11, y - 8, 23, 1);
+    if (plaque && partial > 0) {
+      const width = Math.round(54 * partial);
+      px('#b17b71', cx - 27, y - 9, width, 1);
+      px('#dcb095', cx - 28 + width, y - 10, 2, 3);
+    }
+  }
 }
 
 function renderWitnessGate(p: Play, px: Px, cx: number, y: number): void {

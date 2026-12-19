@@ -15,6 +15,7 @@ import { SURVEY as Q } from './tugai-survey';
 import { MEASURE as M } from './market-measure';
 import { RAIL_STEPS, SOGD_RAIL, SOGD_SHUTTERS } from './sogd-shutters';
 import { SOGD_EDICT, isAuthoredEdict } from './sogd-edict';
+import { SOGD_CLOTH, isAuthoredCloth } from './sogd-cloth';
 /**
  * Валидатор проходимости.
  * 1) Структура: размеры комнат, наложения на карте, согласованность проходов между соседями.
@@ -629,6 +630,11 @@ export function validateWorld(
         need: r.def.id === SOGD_RAIL && r.def.footprint?.length === 3 ? ['ab:light', 'flag:temple:open'] : 'ab:light',
       });
       if (e.type === 'sogdDaylight') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + SOGD_SHUTTERS, need: 'flag:' + SOGD_RAIL });
+      if (e.type === 'sogdMemory' && e.panel === 'cloth' && isAuthoredCloth(r.def)) {
+        const x = SOGD_CLOTH.readTile, y = SOGD_CLOTH.floor - 1;
+        keyItems.push({ room: ri, x, y, stand: { x, y },
+          key: 'flag:' + SOGD_CLOTH.flag, need: ['ab:light', 'flag:boss:bronze'] });
+      }
       if (e.type === 'sogdMemory' && e.panel === 'edict' && isAuthoredEdict(r.def)) keyItems.push({
         room: ri, x: e.x, y: e.y, stand: { x: e.x, y: e.y },
         key: 'flag:' + SOGD_EDICT.flag, need: ['ab:light', 'flag:boss:bronze'],

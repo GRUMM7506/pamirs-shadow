@@ -33,7 +33,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -83,12 +83,12 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   }
 });
 
-test('Expedition unlocks all 76 rooms in order from the rooftop to the Hall of Seals', () => {
+test('Expedition unlocks all 77 rooms in order from the rooftop to the Dyeing Vaults', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
     start: 'c_roof',
-    final: 'r_sogd_edict',
+    final: 'r_sogd_cloth',
     onReach: (keys, stand) => {
       stages.push(stand.size);
       lastKeys = new Set(keys);
@@ -127,7 +127,9 @@ test('Expedition unlocks all 76 rooms in order from the rooftop to the Hall of S
       expect(stand.has('r_deep')).toBe(keys.has('flag:boss:bronze'));
       expect(stand.has('r_sogd_edict')).toBe(stand.has('r_deep'));
       if (keys.has('flag:sogd_edict:open')) expect(keys.has('ab:light')&&keys.has('flag:boss:bronze')).toBe(true);
-      for (const id of ['r_well','r_palm','r_sogd_cloth','k_entry','r_measure_workshop','r_line','r_frescoes']) expect(stand.has(id)).toBe(false);
+      expect(stand.has('r_sogd_cloth')).toBe(stand.has('r_sogd_edict'));
+      if (keys.has('flag:sogd_cloth:open')) expect(keys.has('ab:light')&&keys.has('flag:boss:bronze')).toBe(true);
+      for (const id of ['r_well','r_palm','r_sogd_gate_top','r_sogd_cistern','k_entry','r_measure_workshop','r_line','r_frescoes']) expect(stand.has(id)).toBe(false);
       expect(stand.has('l_aqueduct')).toBe(keys.has('flag:v_float_line'));
       expect(stand.has('l_shore')).toBe(keys.has('flag:l_supply_live') || keys.has('flag:v_upper_lantern'));
       // The old gorge grate still needs the sluice; the atlas's open Cliff↔Camp
@@ -162,9 +164,9 @@ test('Expedition unlocks all 76 rooms in order from the rooftop to the Hall of S
   });
   expect(report.warnings).toEqual([]);
   expect(report.errors).toEqual([]);
-  for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_cliff_braced','flag:v_river_crossing','flag:boss:dev','ab:wall','flag:v_upper_lantern','flag:v_float_line','flag:l_supply_live','flag:l_lantern_lit','ab:swim','flag:l_guide_done','flag:l_hold_drained','flag:boss:nahang','flag:r_threshold_lifted','flag:r_threshold_witnessed','ab:light','flag:temple:open','flag:r_sogd_rail','flag:r_sogd_shutters','flag:q:market_measure','flag:crypt:open','flag:boss:bronze','flag:sogd_edict:open']) expect(lastKeys.has(key),key).toBe(true);
+  for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_cliff_braced','flag:v_river_crossing','flag:boss:dev','ab:wall','flag:v_upper_lantern','flag:v_float_line','flag:l_supply_live','flag:l_lantern_lit','ab:swim','flag:l_guide_done','flag:l_hold_drained','flag:boss:nahang','flag:r_threshold_lifted','flag:r_threshold_witnessed','ab:light','flag:temple:open','flag:r_sogd_rail','flag:r_sogd_shutters','flag:q:market_measure','flag:crypt:open','flag:boss:bronze','flag:sogd_edict:open','flag:sogd_cloth:open']) expect(lastKeys.has(key),key).toBe(true);
   expect(stages[0]).toBe(2);
-  expect(stages.at(-1)).toBe(76);
+  expect(stages.at(-1)).toBe(77);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, 180_000);
 
