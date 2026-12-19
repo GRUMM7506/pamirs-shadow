@@ -33,11 +33,11 @@ test('its two lights preserve separate old save keys and a rock-mounted local gr
   expect(map.get(47,38)).toBe(T.SOLID); // Wick stair position under the second bowl is behind this barrier.
 });
 
-test('no boss seam is cut and neither the guard nor the hidden gift obstructs the main path',()=>{
+test('only the reciprocal Market and Bronze seams are cut, with the hidden gift off the main path',()=>{
   const {map,ents}=parseRoom(crypt);
   for(const b of boundaries(crypt)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const open=y===0&&x>=CRYPT_MOUTH&&x<CRYPT_MOUTH+4;
+    const open=y===0&&x>=CRYPT_MOUTH&&x<CRYPT_MOUTH+4 || x===59&&y>=22&&y<29;
     expect(map.get(x,y),`${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
   expect(ents).toContainEqual({type:'start',x:20,y:10});

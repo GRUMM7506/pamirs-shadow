@@ -545,7 +545,7 @@ export class PauseMenu implements Modal {
       const nx = whereNext(s, p.def.id);
       const nz = ZONES[nx.zone];
       // The Lake-to-Steps cue still needs room for the optional return direction.
-      const detailedRoute = expedition && (nx.zone === 'lake' || (!atlas && (nx.room === 'r_stair' || nx.room === 'r_watch' || nx.room === 'r_threshold_yard' || nx.room === 'r_hall1' || nx.room === 'r_shrine' || nx.room === 'r_court' || nx.room === 'r_temple' || nx.room === 'r_sogd_rail' || nx.room === 'r_sogd_daylight' || nx.room === 'r_market' || nx.room === 'r_crypt')));
+      const detailedRoute = expedition && (nx.zone === 'lake' || (!atlas && (nx.room === 'r_stair' || nx.room === 'r_watch' || nx.room === 'r_threshold_yard' || nx.room === 'r_hall1' || nx.room === 'r_shrine' || nx.room === 'r_court' || nx.room === 'r_temple' || nx.room === 'r_sogd_rail' || nx.room === 'r_sogd_daylight' || nx.room === 'r_market' || nx.room === 'r_crypt' || nx.room === 'r_boss')));
       const body = wrapText(nx.text, 180).slice(0, detailedRoute ? 4 : 2);
       const ch = 24 + body.length * 11;
       drawPanel(ctx, tx - 6, 50, VIEW_W - tx - 20, ch, { style: 'glass', accent: nz.accent, flat: true });

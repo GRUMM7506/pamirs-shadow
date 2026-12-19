@@ -286,19 +286,17 @@ async function physicalInnerGrille(j:Journey,open:boolean){
   else expect(s.x,JSON.stringify(s)).toBeLessThan(52);
   expect(s,JSON.stringify(s)).toMatchObject({room:crypt,hp:5,deaths:0,wet:false});
 }
-async function noBronze(j:Journey,page:Page){
-  expect(await page.evaluate(()=>{
-    const p=(window as unknown as W).__game.scene as Play;
-    return Array.from({length:5},(_,i)=>p.map.get(59,23+i));
-  })).toEqual([1,1,1,1,1]);
+async function noBronzeWithoutShutters(j:Journey){
   const s=await j.through(right,bronze,85,[jump]);
   expect(s).toMatchObject({room:crypt,hp:5,deaths:0,wet:false});
+  expect(s.x).toBeGreaterThan(56);
+  expect(s.x).toBeLessThan(58);
   expect(s.visited).not.toContain(bronze);
   expect((await j.preview()).neighbor).toBeUndefined();
   expect((await j.read()).flags['boss:bronze']).toBeFalsy();
 }
 
-test('Склеп: первая лампа переживает Continue; повтор не считается, вторая открывает только нишу',async({page},info)=>{
+test('Склеп: первая лампа переживает Continue; повтор не считается, вторая сохраняет розжиг и открывает внутреннюю решётку',async({page},info)=>{
   const j=await cryptJourney(page,[...kit,'light'],market,{...win,[shutters]:1},['nahang']);
   await enterCrypt(j,info);
   await nearUpper(j);
@@ -330,7 +328,6 @@ test('Склеп: первая лампа переживает Continue; пов�
   await j.picture(info,'crypt-local-grille-open-after-second-bowl');
   await assertGate(page,false);
   await physicalInnerGrille(j,true);
-  await noBronze(j,page);
   await climbCrypt(j);
   await returnMarket(j,info);
   expect((await j.read()).collected).toEqual([]);
@@ -350,6 +347,10 @@ test('Склеп: обе чаши можно зажечь в обратном п
   expect((await raw(page)).flags).toMatchObject({[west]:1,[east]:1,[count]:2,[opened]:1});
   expect((await raw(page)).flags[shutters]).toBeFalsy();
   await assertGate(page,false);
+  await lowerCrypt(j);
+  await physicalInnerGrille(j,true);
+  await noBronzeWithoutShutters(j);
+  await climbCrypt(j);
   await returnMarket(j);
 });
 
@@ -407,7 +408,6 @@ test('Склеп: старый семантически решённый сло�
   await lowerCrypt(j);
   await assertGate(page,false);
   await physicalInnerGrille(j,true);
-  await noBronze(j,page);
   expect((await raw(page)).abilities).toEqual(kit);
 });
 

@@ -11,6 +11,7 @@ import { rail } from './expedition-rail';
 import { daylight } from './expedition-daylight';
 import { market } from './expedition-market';
 import { crypt } from './expedition-crypt';
+import { bronze } from './expedition-bronze';
 import { buoys } from './expedition-buoys';
 import { reeds } from './expedition-reeds';
 import { lake } from './expedition-lake';
@@ -638,5 +639,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge, ...devBridge, ...wall, ...pass, ...spring, ...channel, ...beacon, ...crags,
-  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt,
+  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze,
 ];

@@ -1,6 +1,8 @@
 import { build,cache } from './expedition-build';
+import { BRONZE_CRYPT_GATE, BRONZE_LAYOUT } from './expedition-bronze';
 
 export const CRYPT_MOUTH = 13;
+const BRONZE_SILL=29, BRONZE_HEAD=BRONZE_SILL-BRONZE_LAYOUT.seamHeight;
 export const CRYPT_LAYOUT = {
   lamps:[[24,10,'lamp:r_crypt:4,13'],[47,31,'lamp:r_crypt:25,6']],
   upperStart:[20,10],
@@ -12,7 +14,7 @@ export const crypt=build('r_crypt','Склеп',-26,5,['11','01','01'], {
   sealBoundaries:true,piers:[],
   blocks:[
     [1,11,37,16],[45,14,58,18],[30,17,36,35],
-    [52,22,52,26],[45,32,58,38],[55,29,58,31],
+    [52,22,52,26],[58,20,58,BRONZE_HEAD-1],[45,32,58,38],[55,29,58,31],
     [31,36,37,39],[31,44,44,49],[45,47,58,49],[31,39,33,43],[56,40,58,46],
   ],
   steps:[
@@ -21,13 +23,14 @@ export const crypt=build('r_crypt','Склеп',-26,5,['11','01','01'], {
     [37,44,32],[37,44,35],[40,44,38],[37,42,41],
   ],
   pockets:[[51,45,55,46]],
-  openings:[[CRYPT_MOUTH,0,CRYPT_MOUTH+3,0]],
+  openings:[[CRYPT_MOUTH,0,CRYPT_MOUTH+3,0],[59,BRONZE_HEAD,59,BRONZE_SILL-1]],
 }, [
   {type:'start',x:CRYPT_LAYOUT.upperStart[0],y:CRYPT_LAYOUT.upperStart[1]},
   ...CRYPT_LAYOUT.lamps.map(([x,y,legacyKey])=>({
     type:'lamp' as const,flag:'crypt',need:2,requiresLight:true,persist:true,x,y,legacyKey,
   })),
   {type:'gate',x:CRYPT_LAYOUT.chamberGate[0],y:CRYPT_LAYOUT.chamberGate[1],h:5,flag:'crypt:open',style:'light'},
+  {type:'gate',x:58,y:BRONZE_HEAD,h:BRONZE_LAYOUT.seamHeight,flag:BRONZE_CRYPT_GATE,style:'shutter'},
   {type:'enemy',kind:'wisp',x:49,y:45},
   {type:'crystal',x:31,y:10},
   {type:'sign',x:18,y:10,wall:true,
@@ -53,5 +56,5 @@ export const crypt=build('r_crypt','Склеп',-26,5,['11','01','01'], {
   ...cache(CRYPT_LAYOUT.cache,51,46,5,28),
 ], {
   zone:'ruins',indoor:true,dark:.63,sceneryDensity:.012,platformRating:5,
-  note:'Две лампы в разных ярусах склепа поднимают местную решётку. Настилы к Рынку доступны без Света; восточная кладка ещё закрыта.',
+  note:'Две лампы в разных ярусах склепа поднимают местную решётку. Настилы к Рынку доступны без Света; к Стражу ведёт восточная решётка после двух ламп и дневных ставней.',
 });

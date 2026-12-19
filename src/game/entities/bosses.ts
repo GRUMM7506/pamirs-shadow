@@ -5,6 +5,7 @@
 import { TILE } from '../../config';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { canWakeOnDevBridge } from '../../world/expedition-dev-bridge';
+import { BRONZE_ARENA, isExpeditionBronzeRoom, onBronzeArenaFloor } from '../../world/expedition-bronze-arena';
 import { CLIFF } from '../../world/varzob-cliff';
 import { byNahangRope, nahangSignalReady, DEEP_ARENA as N } from '../../world/expedition-nahang';
 import { BOSS_HP } from '../tune';
@@ -2501,6 +2502,8 @@ function bronzeHelmetArt(): HTMLCanvasElement {
   bronzeHelmetHD=c;return c;
 }
 
+const BRONZE_HEART_OPEN_T = 8;
+
 export class Bronze extends Boss {
   readonly bossId = 'bronze';
   /** Меч, щит о землю, таран и прыжок — тяжёлые удары. */
@@ -2509,6 +2512,9 @@ export class Bronze extends Boss {
   readonly sub = 'Его сердце видно только в свете';
   override readonly color = '#ffb03d';
   litT = 0;
+  private readonly authoredArena: boolean;
+  private heartOpening = 0;
+  private lastExposure = -Infinity;
   private gazed = false;
   private last = -1;
   /** Второй взмах связки уже был. */
@@ -2518,12 +2524,51 @@ export class Bronze extends Boss {
   private low = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 28, 48, 52);
+    this.authoredArena = expedition && !atlas && !p.rush && isExpeditionBronzeRoom(p.def);
+    if (this.authoredArena) this.touchDamage = 0;
   }
-  override onLit(_p: Play): void {
+  override shouldWake(p: Play): boolean {
+    return this.authoredArena
+      ? p.has('light') && onBronzeArenaFloor(p.player)
+      : super.shouldWake(p);
+  }
+  override update(p: Play): void {
+    if (this.authoredArena && this.awake && this.introT === 0 && !this.dyingT) {
+      this.touchDamage = 1;
+      if (this.litT > 0) this.litT--;
+      if (p.time - this.lastExposure > 1 && this.litT <= 0) this.heartOpening = 0;
+    }
+    super.update(p);
+  }
+  override onLit(p: Play): void {
+    if (this.authoredArena) {
+      // LightLayer is visual, and includes the passive Star outfit. Check the
+      // held, earned charog and active masonry/shutters to the actual heart.
+      if (!this.awake || this.introT || this.dyingT || !p.has('light') ||
+          !p.input.down('light') || this.lastExposure === p.time) return;
+      const x = p.player.cx + p.player.facing * 3, y = p.player.cy + 2;
+      const dx = this.cx - x, dy = this.y + this.h - 32 - y;
+      const steps = Math.ceil(Math.hypot(dx, dy) / 4);
+      for (let i = 1; i < steps; i++)
+        if (p.map.solidRect(x + dx * i / steps, y + dy * i / steps, 1, 1)) return;
+      this.lastExposure = p.time;
+      this.heartOpening = Math.min(BRONZE_HEART_OPEN_T, this.heartOpening + 1);
+      if (this.heartOpening < BRONZE_HEART_OPEN_T) return;
+    }
     this.litT = 90;
   }
   override shielded(_dir: number, kind: HitKind): boolean {
+    // The native reflected eye bolts still work on a closed chest.
     return this.litT <= 0 && kind !== 'light';
+  }
+  override finish(p: Play): void {
+    if (this.authoredArena && this.dead) return;
+    super.finish(p);
+  }
+  protected override grantVictoryCoins(p: Play): void {
+    // The win and purse reach autosave together, including an immediate reload.
+    if (this.authoredArena) p.save.coins += 40;
+    else super.grantVictoryCoins(p);
   }
   private crouch(on: boolean): void {
     if (on === this.low) return;
@@ -2541,7 +2586,7 @@ export class Bronze extends Boss {
   override fight(p: Play): void {
     const pl = p.player;
     const dx = pl.cx - this.cx;
-    if (this.litT > 0) this.litT--;
+    if (!this.authoredArena && this.litT > 0) this.litT--;
     this.gravity(p);
     const ground = this.onGround(p);
     switch (this.state) {
@@ -2571,9 +2616,11 @@ export class Bronze extends Boss {
         break;
       case 4: {
         // взор: луч по коленям через весь зал — перепрыгнуть; со второй фазы следом луч поверху — не прыгать
-        const floor = this.y + this.h;
-        if (this.stateT === 30) p.ents.push(new Beam(16, floor - 13, p.map.pw - 32, 9, '#ff6a2a', GAZE_TELL, 14));
-        if (this.stateT === 44 && this.phase >= 2) p.ents.push(new Beam(16, floor - 52, p.map.pw - 32, 16, '#ffd23f', GAZE_TELL + 44, 14));
+        const floor = this.authoredArena ? BRONZE_ARENA.floor : this.y + this.h;
+        const left = this.authoredArena ? BRONZE_ARENA.left : 16;
+        const right = this.authoredArena ? BRONZE_ARENA.right : p.map.pw - 16;
+        if (this.stateT === 30) p.ents.push(new Beam(left, floor - 13, right - left, 9, '#ff6a2a', GAZE_TELL, 14));
+        if (this.stateT === 44 && this.phase >= 2) p.ents.push(new Beam(left, floor - 52, right - left, 16, '#ffd23f', GAZE_TELL + 44, 14));
         if (this.stateT > (this.phase >= 2 ? 150 : 96)) this.setState(0);
         break;
       }
@@ -2627,7 +2674,9 @@ export class Bronze extends Boss {
           const sp = 4 + this.phase * 0.45;
           const [hx] = this.move(p, this.facing * sp, 0);
           if (this.stateT % 3 === 0) p.parts.spawn(this.cx - this.facing * 12, this.y + this.h - 1, -this.facing * 0.9, -0.7, 16, '#c8a878', 2, 0.08, PK.SQUARE);
-          const edge = this.facing > 0 ? this.x + this.w > p.map.pw - 20 : this.x < 20;
+          const left = this.authoredArena ? BRONZE_ARENA.left : 20;
+          const right = this.authoredArena ? BRONZE_ARENA.right : p.map.pw - 20;
+          const edge = this.facing > 0 ? this.x + this.w > right : this.x < left;
           if (hx || edge || this.stateT > 300) {
             this.crouch(false);
             p.shake(7, 16);
@@ -2646,7 +2695,9 @@ export class Bronze extends Boss {
       case 7:
         // прыжок: взлетает и падает туда, где стоял герой (достанет и на настиле); от удара бегут две волны
         if (this.stateT === 30) {
-          const aim = Math.max(40, Math.min(p.map.pw - 40, pl.cx));
+          const left = this.authoredArena ? BRONZE_ARENA.left + this.w / 2 : 40;
+          const right = this.authoredArena ? BRONZE_ARENA.right - this.w / 2 : p.map.pw - 40;
+          const aim = Math.max(left, Math.min(right, pl.cx));
           this.airVx = Math.max(-4.4, Math.min(4.4, (aim - this.cx) / 46));
           this.vy = -8.4;
           sound.sfx('jump', 0.4, 0.9);
@@ -2713,6 +2764,7 @@ export class Bronze extends Boss {
   private get doors(): number {
     if (this.dyingT > 0) return Math.min(1, this.dyingT / 18);
     const t = this.litT;
+    if (this.authoredArena) return t > 0 ? Math.min(1, t / 10) : this.heartOpening / BRONZE_HEART_OPEN_T;
     if (t <= 0) return 0;
     return Math.min(1, (90 - t) / 8, t / 10);
   }
@@ -4544,7 +4596,8 @@ export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | n
   if (p.save.flags['boss:' + id]) return null;
   // Direct room reloads and list-only older Expedition slots agree, even
   // when the constructor migration has not rehydrated the equivalent flag.
-  if (expedition && !atlas && id === 'nahang' && p.def.id === 'l_deep' && p.save.bosses.includes(id)) return null;
+  if (expedition && !atlas && p.save.bosses.includes(id) &&
+      ((id === 'nahang' && p.def.id === 'l_deep') || (id === 'bronze' && !p.rush && isExpeditionBronzeRoom(p.def)))) return null;
   const C = BOSS_TYPES[id];
   return C ? new C(p, tx, ty) : null;
 }

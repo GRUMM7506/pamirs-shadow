@@ -8,6 +8,7 @@ import { templeLampSolved } from './expedition-temple';
 import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { marketMeasureStage, SOGD_MARKET } from './expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
+import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady } from '../world/bronze-route';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -75,12 +76,30 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (bronzeBuilt && room === BRONZE_ROOM) {
+    if (bronzeAlreadyWon(f, s.bosses)) return yardGoal(CRYPT.room,
+      'Страж повержен. К Склепу — через западную дверь. Спуск за ареной пока закрыт.',
+      'Посбон мағлуб шуд. Аз дари ғарбӣ ба Оромгоҳ баргард. Роҳи поён ҳоло баста аст.',
+      'The Guardian has fallen. The west door returns to the Crypt. The descent beyond the arena is still sealed.');
+    if (!s.abilities.includes('light')) return yardGoal(shrineBuilt ? 'r_shrine' : CRYPT.room,
+      'Сердце стража открывает свет чароға. Без дара можно уйти на запад через Склеп.',
+      'Дили посбон дар нури чароғ намоён мешавад. Бе нур аз ғарб ба Оромгоҳ баргард.',
+      'Charog Light exposes the Guardian’s heart. Without the gift, retreat west through the Crypt.');
+    return yardGoal(BRONZE_ROOM,
+      'Войди на арену, когда готов. Держи Свет рядом со стражем, затем ударь открытое сердце.',
+      'Вақте омодаӣ, ба майдон даро. Назди посбон нурро нигоҳ дор, баъд ба дили кушода бизан.',
+      'Enter the arena when ready. Hold Light near the Guardian, then strike the exposed heart.');
+  }
   if (cryptBuilt && room === CRYPT.room) {
+    if (bronzeBuilt && bronzeWestReady(f)) return yardGoal(BRONZE_ROOM,
+      'Лампы и ставни открыли восточную дверь. В Зал стража — направо за внутренней решёткой.',
+      'Чароғакҳо ва даричаҳо дари шарқиро кушоданд. Ба Толори посбон аз паси панҷара ба рост рав.',
+      'Both lamps and the shutters opened the east door. Go right past the inner grille to the Guardian.');
     if (cryptLampsSolved(f)) {
       if (!f[SOGD_SHUTTERS]) return yardGoal(SOGD_DAYLIGHT,
         'Обе лампы горят. Для дальнейшего пути нужны дневные ставни. На Рынок — через верхний люк.',
