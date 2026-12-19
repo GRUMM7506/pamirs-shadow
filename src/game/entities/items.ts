@@ -1,5 +1,8 @@
 import { atlas, expedition } from '../../world/expedition-mode';
 import { isAuthoredCaveMouth } from '../../world/cave-mouth';
+import { canTakeWings, isAuthoredWingShrine } from '../../world/wing-shrine';
+import { publicNames } from '../../world/sogd-names';
+import { expeditionWingLesson } from '../../story/expedition-wings';
 import { expeditionLightLesson } from '../../story/expedition-shrine';
 import { shoreVisit } from '../shore-visit';
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
@@ -690,6 +693,7 @@ export { ABILITY_INFO } from '../../story/abilities';
 
 export class Shrine extends Entity {
   taken: boolean;
+  private readonly authoredWing: boolean;
   constructor(
     tx: number,
     ty: number,
@@ -703,9 +707,11 @@ export class Shrine extends Entity {
     this.x = tx * TILE + TILE / 2 - 12;
     this.y = (ty + 1) * TILE - 28;
     this.taken = p.has(ability);
+    this.authoredWing = expedition && !atlas && !p.rush && ability === 'double' && isAuthoredWingShrine(p.def);
   }
   private offered(p: Play): boolean {
-    return !this.taken && (!this.needFlag || (p.save.flags[this.needFlag] ?? 0) > 0);
+    return !this.taken && (this.authoredWing ? publicNames(p.save.flags)
+      : !this.needFlag || (p.save.flags[this.needFlag] ?? 0) > 0);
   }
   override update(p: Play): void {
     if (this.offered(p) && this.t % 4 === 0) {
@@ -714,6 +720,7 @@ export class Shrine extends Entity {
   }
   override onTouch(p: Play): void {
     if (!this.offered(p) || p.has(this.ability)) return;
+    if (this.authoredWing && !canTakeWings(p.save.flags, p.player, { bottom: this.y + this.h, cx: this.cx })) return;
     this.taken = true;
     p.save.abilities.push(this.ability);
     p.hitstop = 30;
@@ -724,8 +731,10 @@ export class Shrine extends Entity {
     sound.sfx('ability');
     p.autosave();
     void import('../../ui/dialog').then((m) => {
-      const lesson = expedition && !atlas && p.def.id === 'r_shrine' && this.ability === 'light'
-        ? expeditionLightLesson[p.game.settings.lang] : undefined;
+      if (this.authoredWing && (p.modal || !isAuthoredWingShrine(p.def))) return;
+      const lesson = this.authoredWing ? { ...expeditionWingLesson[p.game.settings.lang], tapAdvance: true }
+        : expedition && !atlas && p.def.id === 'r_shrine' && this.ability === 'light'
+          ? expeditionLightLesson[p.game.settings.lang] : undefined;
       p.modal = m.abilityModal(p, this.ability, lesson);
     });
   }

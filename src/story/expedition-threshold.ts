@@ -11,6 +11,7 @@ import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
 import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, NAMES_ROOM, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
 import { SOGD_EDICT } from '../world/sogd-edict';
 import { SOGD_CLOTH } from '../world/sogd-cloth';
+import { WING_SHRINE_ROOM } from '../world/wing-shrine';
 import { CRYSTAL_ROOM } from '../world/crystal-route';
 import { CAVE_MOUTH_ROOM } from '../world/cave-mouth';
 import { namesCopy } from './expedition-names';
@@ -83,13 +84,32 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (wingsBuilt && room === WING_SHRINE_ROOM) {
+    if (!publicNames(f)) return yardGoal(NAMES_ROOM,
+      'Для Крыльев нужно оглашение имён в Зале. Старые записи не заменяют оглашение.',
+      'Барои Болҳо хондани номҳо дар Толор лозим аст. Навиштаҳои кӯҳна онро иваз намекунанд.',
+      'The Wings need the public reading in the Hall. Archived accounts are not the reading.');
+    if (!s.abilities.includes('double')) return { zone: 'caves' as const, room: WING_SHRINE_ROOM, text: local(
+      'Одним прыжком поднимись на плиту и встань у Крыльев.',
+      'Бо як ҷаҳиш ба санг баро ва назди Болҳо биист.',
+      'Jump once onto the plinth and stand by the Wings.') };
+    return { zone: 'caves' as const, room: CRYSTAL_ROOM, text: local(
+      'Можешь сделать второй прыжок на учебной полке. Назад ведёт верхний люк слева.',
+      'Дар рафи машқ дубора ҷаҳ. Даричаи бозгашт аз чап, дар болост.',
+      'Try the second jump on the practice ledge. The roof hatch on the left leads back.') };
+  }
+  if (crystalBuilt && room === CRYSTAL_ROOM && wingsBuilt && publicNames(f) && !s.abilities.includes('double'))
+    return { zone: 'caves' as const, room: WING_SHRINE_ROOM, text: local(
+      'Под восточной штольней открыт люк к Крыльям. К нему ведут настилы справа.',
+      'Зери нақби шарқӣ даричаи Болҳо боз аст. Аз тахтаҳои рост фуро.',
+      'The hatch to the Wings is open below the east drift. Take the boards down on the right.') };
   if (crystalBuilt && room === CRYSTAL_ROOM) return { zone: 'caves' as const, room: CAVE_MOUTH_ROOM, text: local(
     'Отблеск виден у верхнего настила. Дальше пока камень; к самовару вернись налево.',
     'Дурахш дар назди тахтаи боло дида мешавад. Роҳи пеш баста аст; ба самовор аз чап баргард.',

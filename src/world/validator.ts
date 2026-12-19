@@ -1,3 +1,5 @@
+import { isAuthoredWingShrine } from './wing-shrine';
+import { SOGD_PUBLIC } from './sogd-evacuation';
 import { CAVE_BRACE, CAVE_BRACE_W } from './cave-brace';
 import { ASHT_WATER as AW } from './asht-water';
 import { THRESHOLD } from './panjakent-threshold';
@@ -514,10 +516,14 @@ export function validateWorld(
   const saves: { room: number; x: number; y: number }[] = [];
   vrooms.forEach((r, ri) => {
     for (const e of r.ents) {
-      if (e.type === 'shrine') keyItems.push({
-        room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability),
-        ...(typeof e.need === 'string' && e.need ? { need: 'flag:' + e.need as Key } : {}),
-      });
+      if (e.type === 'shrine') {
+        const authoredWing = e.ability === 'double' && isAuthoredWingShrine(r.def);
+        const need = authoredWing ? SOGD_PUBLIC : typeof e.need === 'string' ? e.need : '';
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability),
+          ...(need ? { need: 'flag:' + need as Key } : {}),
+          ...(authoredWing ? { stand: { x: e.x, y: e.y } } : {}),
+        });
+      }
       if (e.type === 'caveBrace' && e.span !== true) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CAVE_BRACE });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.

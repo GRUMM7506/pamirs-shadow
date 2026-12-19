@@ -229,7 +229,7 @@ const CORNERS: readonly (readonly [number, number])[] = [
 /** Окно новой способности: значок в сияющем медальоне, название, короткая подсказка, кнопка. */
 export function abilityModal(
   p: Play, a: Ability,
-  lesson?: { title: string; subtitle: string; keyLabel: string; hint: string },
+  lesson?: { title: string; subtitle: string; keyLabel: string; hint: string; touchKey?: string; tapAdvance?: boolean },
 ): Modal {
   const info = ABILITY_INFO[a];
   const title = lesson?.title ?? info.name;
@@ -237,6 +237,8 @@ export function abilityModal(
   let t = 0;
   return {
     done: false,
+    tapAdvance: lesson?.tapAdvance,
+    quietHud: lesson?.tapAdvance,
     update(pl: Play): void {
       t++;
       if (t > 40 && (pl.input.pressed('jump') || pl.input.pressed('attack') || pl.input.pressed('confirm'))) {
@@ -304,7 +306,7 @@ export function abilityModal(
         ctx.beginPath();
         ctx.arc(cx + 6.5, ky + 6, 7, 0, Math.PI * 2);
         ctx.stroke();
-        drawCached(ctx, key, cx + cap + 4, ky + 1, { color, shadow: null });
+        drawCached(ctx, lesson?.touchKey ?? key, cx + cap + 4, ky + 1, { color, shadow: null });
         ctx.save();
         ctx.translate(cx + 6.5, ky + 6);
         ctx.scale(0.75, 0.75);

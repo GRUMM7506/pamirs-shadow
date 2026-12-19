@@ -133,8 +133,13 @@ export function crystalGalleryArchitecture(room:RoomDef) {
     column(c,124.8*t,27.4*t,37*t+7);
     column(c,146.05*t,34.75*t,62*t);
     for(const [x,top,bottom] of [[133.35,28.6,40],[128.8,37,46],[139.35,40,49],
-      [140.35,43,49],[141.35,46,49],[135.8,46,62]] as const)column(c,x*t,top*t,bottom*t);
+      [140.35,43,49],[141.35,46,49],[135.8,46,58.45]] as const)column(c,x*t,top*t,bottom*t);
     sockets(c,room,124,146,[28,31,34,37,40,43,46,49,52,55,58]);
+    // The native gate sits between these low roof braces.
+    if (room.rows[67]?.[133]==='.' && room.rows[67]?.[136]==='.') {
+      for (const x of [132.72,137.25])column(c,x*t,61.85*t,67.3*t);
+      sockets(c,room,133,136,[64,66]);
+    }
     c.restore();
   };
 }

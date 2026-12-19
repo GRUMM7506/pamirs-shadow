@@ -31,7 +31,8 @@ test('Crystal Passage has exactly one reciprocal ungated passage with a safe dry
   }
   for(const b of boundaries(crystalWalk)) for(let k=0;k<b.length;k++){
     const x=b.x+(b.dy?k:0),y=b.y+(b.dx?k:0);
-    const seam=x===0&&y>=top&&y<=bottom;
+    const [left,right,bottomMouth]=C.shrineMouth;
+    const seam=x===0&&y>=top&&y<=bottom || y===bottomMouth&&x>=left&&x<=right;
     expect(map.get(x,y),`closed boundary at ${x},${y}`).toBe(seam?T.EMPTY:T.SOLID);
   }
   for(const [l,t,r,b] of C.future)for(let x=l;x<=r;x++)for(let y=t;y<=b;y++)
@@ -45,7 +46,7 @@ test('Native crystals and three threats remain separate from the quiet arrival a
   expect(ents.filter(e=>e.type==='enemy').map(e=>[e.kind,e.x,e.y])).toEqual([
     ...C.cbugs.map(([x,y])=>['cbug',x,y]),['bat',...C.bat],
   ]);
-  expect(ents.filter(e=>['gate','save','secret','coins','heart','upgrade','shrine'].includes(e.type))).toEqual([]);
+  expect(ents.filter(e=>['save','secret','coins','heart','upgrade','shrine'].includes(e.type))).toEqual([]);
   expect(map.get(...C.start)).toBe(T.EMPTY);
   expect(map.get(C.start[0],C.start[1]+1)).toBe(T.SOLID);
   for(const [x,y] of C.crystals)expect([T.SOLID,T.ONEWAY]).toContain(map.get(x,y+1));
