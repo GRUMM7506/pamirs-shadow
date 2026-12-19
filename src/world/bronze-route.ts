@@ -2,7 +2,7 @@ import { CRYPT, cryptLampsSolved } from './crypt-lamps';
 import { SOGD_SHUTTERS } from './sogd-shutters';
 import { SOGD_EDICT } from './sogd-edict';
 import { SOGD_CLOTH } from './sogd-cloth';
-import { SOGD_GATE_TOP } from './sogd-evacuation';
+import { SOGD_GATE_INSIDE, SOGD_GATE_TOP } from './sogd-evacuation';
 
 export const BRONZE_ROOM = 'r_boss';
 export const BRONZE_WEST_ROUTE = 'all:' + CRYPT.open + ',' + SOGD_SHUTTERS;
@@ -10,6 +10,7 @@ export const RUIN_DROP_ROOM = 'r_deep';
 export const EDICT_ROOM = SOGD_EDICT.room;
 export const CLOTH_ROOM = SOGD_CLOTH.room;
 export const WEST_GATE_ROOM = SOGD_GATE_TOP;
+export const GATE_INSIDE_ROOM = SOGD_GATE_INSIDE;
 // Not the temporary boss-arena grille: both shaft faces require a victory.
 export const RUIN_DROP_GATE = 'all:boss:bronze';
 

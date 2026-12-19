@@ -10,3 +10,10 @@ export function isAuthoredGateTop(def: Pick<RoomDef, 'id' | 'w' | 'h' | 'footpri
   return def.id === SOGD_GATE_TOP && def.w === 3 && def.h === 3 &&
     def.footprint?.join('/') === '110/111/100';
 }
+
+export const SOGD_GATE_INSIDE = 'r_sogd_gate_inside';
+
+export function isAuthoredGateInside(def: Pick<RoomDef, 'id' | 'w' | 'h' | 'footprint'>): boolean {
+  return def.id === SOGD_GATE_INSIDE && def.w === 3 && def.h === 2 &&
+    def.footprint?.join('/') === '111/001';
+}

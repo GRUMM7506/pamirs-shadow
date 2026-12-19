@@ -30,14 +30,14 @@ test('the safe public notice and actual lower survey hold, with no fake rewards 
     expect(map.get(x,28)).toBe(T.SOLID);
   }
   for(const [l,r,f] of WEST_GATE_LAYOUT.treads)for(let x=l;x<=r;x++)expect(map.get(x,f)).toBe(T.ONEWAY);
-  for(let x=11;x<=19;x++)expect(map.get(x,48)).toBe(T.SOLID);
+  for(let x=11;x<=19;x++)expect(map.get(x,48)).toBe(x>=13&&x<=16?T.ONEWAY:T.SOLID);
 });
 
-test('Potters and Gate Interior boundaries stay sealed even on a completed public slot',()=>{
+test('only the Cloth arch and Under Gate hatch open; Potters stay sealed',()=>{
   const {map,ents}=parseRoom(westGate);
   for(const b of boundaries(westGate))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===89&&y>=23&&y<28?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x===89&&y>=23&&y<28 || y===50&&x>=13&&x<=16)?T.EMPTY:T.SOLID);
   }
   for(const sign of ents.filter(e=>e.type==='sign'))for(const t of [sign.text,sign.textTg,sign.textEn]){
     if(typeof t!=='string'||!t)throw new Error('Missing West Gate sign translation');

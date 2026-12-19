@@ -117,7 +117,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Ба Чашмаи гарм аз гузаргоҳи боло ба чап рав. Ба рафҳои уқоб фуро.',
         'Take the upper gallery left to the Spring, or drop to the eagle ledges.'),
     };
-    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep'), !!getRoom('r_sogd_edict'), !!getRoom('r_sogd_cloth'), !!getRoom('r_sogd_gate_top')) : null;
+    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep'), !!getRoom('r_sogd_edict'), !!getRoom('r_sogd_cloth'), !!getRoom('r_sogd_gate_top'), !!getRoom('r_sogd_gate_inside')) : null;
     if (threshold) return threshold;
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom, !!getRoom('r_stair'), !!getRoom('r_watch')) : null;
     if (lake) return lake;
@@ -219,6 +219,12 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
           text: local('Из Сводов налево к Западным воротам. Доска висит над засовом.',
             'Аз Тоқҳо ба чап, ба Дарвозаи ғарбӣ рав. Лавҳа болои занҷирак аст.',
             'Go left from the Vaults to the West Gate. The board hangs over the bolt.'),
+        };
+        if (!atlas && getRoom('r_sogd_gate_inside') && !getRoom('r_sogd_cistern')) return {
+          zone: 'ruins', room: 'r_sogd_gate_inside',
+          text: local('С нижней площадки ворот спустись в люк водоносов. Обратно — по тем же настилам.',
+            'Аз саҳни поён ба даричаи обкашон фуро. Аз ҳамон тахтаҳо баргард.',
+            'Take the hatch from the lower landing at the gate. The same boards lead back.'),
         };
         if (!s.visited.some((id) => id === 'r_sogd_gate_inside' || id === 'r_sogd_cistern' || id === 'r_sogd_names'))
           return { zone: 'ruins', room: 'r_sogd_gate_top', text: 'Из Красильных сводов налево, под Западные ворота.' };

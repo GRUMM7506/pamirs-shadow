@@ -8,7 +8,7 @@ import { templeLampSolved } from './expedition-temple';
 import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { marketMeasureStage, SOGD_MARKET } from './expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
-import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, CLOTH_ROOM, EDICT_ROOM, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
+import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
 import { SOGD_EDICT } from '../world/sogd-edict';
 import { SOGD_CLOTH } from '../world/sogd-cloth';
 import { SOGD_PUBLIC } from '../world/sogd-evacuation';
@@ -79,14 +79,21 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
-  if (westGateBuilt && room === WEST_GATE_ROOM) return f[SOGD_PUBLIC] ? yardGoal(WEST_GATE_ROOM,
+  if (gateInsideBuilt && room === GATE_INSIDE_ROOM) return yardGoal(WEST_GATE_ROOM,
+    'Осмотри створки с этой стороны. Наружу можно вернуться по настилам к верхнему люку.',
+    'Табаҳои дарвозаро аз ин тараф бин. Аз тахтаҳо то даричаи боло ба берун баргард.',
+    'Look at the gates from this side. The boards lead back up to the hatch and the outside.');
+  if (westGateBuilt && room === WEST_GATE_ROOM) return gateInsideBuilt ? yardGoal(GATE_INSIDE_ROOM,
+    'На нижней площадке открыт люк водоносов. Спустись, чтобы увидеть ворота изнутри.',
+    'Даричаи обкашон дар саҳни поён боз аст. Фуро, то дарвозаро аз дарун бинӣ.',
+    'The water carriers’ hatch is open on the lower landing. Go down to see the inside of the gate.') : f[SOGD_PUBLIC] ? yardGoal(WEST_GATE_ROOM,
     'Вернись к наружной доске у ворот. Дорога назад в Своды открыта на востоке.',
     'Ба лавҳаи беруни дарвоза баргард. Роҳи бозгашт ба Тоқҳо аз шарқ боз аст.',
     'Read the board again on the outside of the gate. The east way back to the Vaults is open.') : yardGoal(WEST_GATE_ROOM,

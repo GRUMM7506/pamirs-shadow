@@ -291,7 +291,7 @@ async function climbGallery(j:Journey){
 }
 
 for(const opened of [false,true]){
-  test('Ворота: будущий Лоток и нижний ход запечатаны физически '+(opened?'при открытой записи':'без открытой записи'),async({page},info)=>{
+  test('Ворота: Лоток за камнем, внизу виден только настоящий вход под ворота '+(opened?'при открытой записи':'без открытой записи'),async({page},info)=>{
     const proofs={[edictProof]:1,[clothProof]:1,...(opened?{[publicProof]:1}:{})};
     const j=await gateJourney(page,withoutLight,cloth,{...earlier,...proofs},['nahang','bronze']);
     await enterGate(j);
@@ -305,18 +305,19 @@ for(const opened of [false,true]){
     await j.picture(info,'west-gate-potter-stone');
     await lowerGallery(j);
     await j.walk(14.7,.18);
-    const bottom=await j.through(down,under,115);
-    expect(bottom,JSON.stringify(bottom)).toMatchObject({room:gate,y:48,grounded:true,hp:5});
+    const bottom=await feet(j,gate,48);
+    expect(bottom).toMatchObject({grounded:true,hp:5});
     expect(bottom.visited).not.toContain(clay);
     expect(bottom.visited).not.toContain(under);
-    expect((await j.preview()).neighbor).toBeUndefined();
+    await previewOpen(j,under);
     expect(await page.evaluate(()=>{
       const p=(window as unknown as W).__game.scene as Play;
       return {potter:Array.from({length:5},(_,i)=>p.map.get(0,23+i)),
         underside:Array.from({length:4},(_,i)=>p.map.get(13+i,50)),
+        sill:[p.map.get(12,50),p.map.get(17,50)],
         secrets:p.ents.filter(e=>'key' in e&&/^(secret|coins):r_sogd_gate_top:/.test(String(e.key))).length};
-    })).toEqual({potter:[1,1,1,1,1],underside:[1,1,1,1],secrets:0});
-    await j.picture(info,'west-gate-underpass-solid');
+    })).toEqual({potter:[1,1,1,1,1],underside:[0,0,0,0],sill:[1,1],secrets:0});
+    await j.picture(info,'west-gate-underpass-open-preview');
     await climbGallery(j);
     await leaveGate(j,info);
     expect(!!(await raw(page)).flags[publicProof]).toBe(opened);

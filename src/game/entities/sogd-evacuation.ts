@@ -2,7 +2,7 @@ import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
 import { DialogModal } from '../../ui/dialog';
 import { atlas, expedition } from '../../world/expedition-mode';
-import { SOGD_PUBLIC, isAuthoredGateTop } from '../../world/sogd-evacuation';
+import { SOGD_PUBLIC, isAuthoredGateInside, isAuthoredGateTop } from '../../world/sogd-evacuation';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { prompt } from './items';
@@ -32,6 +32,27 @@ const OUTSIDE_COPY = {
   },
 } as const;
 
+const INSIDE_COPY = {
+  ru: {
+    title: 'Ворота изнутри', read: 'Осмотреть створки', touch: 'Стик вверх: осмотреть створки',
+    closed: 'Здесь нет засова. У щели видны следы ладоней: один выше, другой ниже.',
+    reopened: 'Створки разошлись. На дереве остались оба следа: один выше, другой ниже. Засов был снаружи.',
+  },
+  tg: {
+    title: 'Дарвоза аз дарун', read: 'Дарвозаро бубин', touch: 'Ба боло: дарвозаро бубин',
+    closed: 'Дар ин тараф ғалақ нест. Назди шикоф ду изи каф мондааст: яке болотар, дигаре поёнтар.',
+    reopened: 'Табақаҳои дарвоза аз ҳам ҷудо шудаанд. Ҳар ду изи каф дар чӯб мондаанд: яке болотар, дигаре поёнтар.',
+  },
+  en: {
+    title: 'See inside', read: 'Inspect the gate', touch: 'Stick up: inspect the gate',
+    closed: 'There is no bolt on this side. Two handprints remain by the slit, one higher than the other.',
+    reopened: 'The leaves have drawn apart. Both handprints are still on the wood, at different heights. The bolt was on the other side.',
+  },
+} as const;
+
+type GateFace = 'inside' | 'outside';
+type GatePixel = (color: string, dx: number, dy: number, w: number, h: number) => void;
+
 /** Two faces of the same ruined public gate. The way through is the water-carriers' passage. */
 export class SogdEvacuation extends Entity {
   private noticed = false;
@@ -41,36 +62,47 @@ export class SogdEvacuation extends Entity {
     this.y = ty * TILE;
   }
 
-  private authoredOutside(p: Play): boolean {
-    return !this.inside && expedition && !atlas && !p.rush && isAuthoredGateTop(p.def);
+  private authoredFace(p: Play): GateFace | null {
+    if (!expedition || atlas || p.rush) return null;
+    if (this.inside) return isAuthoredGateInside(p.def) ? 'inside' : null;
+    return isAuthoredGateTop(p.def) ? 'outside' : null;
   }
 
-  private canReadOutside(p: Play): boolean {
+  private canInspect(p: Play): boolean {
     const pl = p.player, floor = this.y + TILE;
     if (!pl.onGround || Math.abs(pl.bottom - floor) >= 8 || Math.abs(pl.cx - this.cx) > 56) return false;
     // Same level is not enough if a real wall or solid shutter intervenes.
-    const dx = this.cx - pl.cx, dy = floor - 57 - pl.cy;
+    const dx = this.cx + (this.inside ? 6 : 0) - pl.cx;
+    const dy = floor - (this.inside ? 41 : 57) - pl.cy;
     const steps = Math.ceil(Math.hypot(dx, dy));
     for (let i = 1; i < steps; i++)
       if (p.map.solidRect(pl.cx + dx * i / steps, pl.cy + dy * i / steps, 1, 1)) return false;
     return true;
   }
 
-  private publicOutside(p: Play): boolean {
+  private publicGateOpen(p: Play): boolean {
     return (p.save.flags[SOGD_PUBLIC] ?? 0) > 0;
   }
 
   override update(p: Play): void {
-    if (this.authoredOutside(p)) {
-      if (!p.modal && p.input.pressed('up') && this.canReadOutside(p)) {
+    const face = this.authoredFace(p);
+    if (face) {
+      if (!p.modal && p.input.pressed('up') && this.canInspect(p)) {
         p.input.consume();
-        const copy = OUTSIDE_COPY[p.game.settings.lang];
-        // The inscription is a constant. The second, clearly separate line
-        // is what the courier can now see, not a rewrite of the testimony.
-        const comment = this.publicOutside(p) ? copy.reopened : copy.closed;
-        p.modal = new DialogModal([
-          { who: 'gateNotice', speakerName: copy.title, silent: true, text: copy.line + '\n' + comment },
-        ]);
+        const lang = p.game.settings.lang, opened = this.publicGateOpen(p);
+        if (face === 'outside') {
+          const copy = OUTSIDE_COPY[lang];
+          // The inscription is a constant; the second line is the courier's observation.
+          const comment = opened ? copy.reopened : copy.closed;
+          p.modal = new DialogModal([
+            { who: 'gateNotice', speakerName: copy.title, silent: true, text: copy.line + '\n' + comment },
+          ]);
+        } else {
+          const copy = INSIDE_COPY[lang];
+          p.modal = new DialogModal([
+            { who: 'gateInside', speakerName: copy.title, silent: true, text: opened ? copy.reopened : copy.closed },
+          ]);
+        }
       }
       return;
     }
@@ -91,8 +123,8 @@ export class SogdEvacuation extends Entity {
       ctx.fillStyle = color;
       ctx.fillRect(cx + dx, floor + dy, w, h);
     };
-    const authored = this.authoredOutside(p);
-    const opened = authored ? this.publicOutside(p) : !!p.save.flags[SOGD_PUBLIC];
+    const face = this.authoredFace(p);
+    const opened = face ? this.publicGateOpen(p) : !!p.save.flags[SOGD_PUBLIC];
     // The outline is carved stone, tied into the plinth; planks and fasteners show each face.
     for (let row = 0; row < 80; row++) {
       const cut = Math.max(0, 15 - row);
@@ -114,7 +146,7 @@ export class SogdEvacuation extends Entity {
     if (opened) {
       // The paired leaves slide to the sides: the view changes on return, even without a toast.
       px('#28232e', -13, -67, 26, 64);
-      if (authored) {
+      if (face) {
         // This is a blind ceremonial recess, not a view of a new room.
         for (let row = -59; row < -5; row += 8) {
           px('#443741', -9, row, 18, 6);
@@ -125,20 +157,20 @@ export class SogdEvacuation extends Entity {
       px('#9a775d', -15, -66, 4, 63);
       px('#9a775d', 11, -66, 4, 63);
       px('#a07b60', -12, -4, 24, 1);
-      if (this.inside) return;
+      if (this.inside && !face) return;
     }
     if (!this.inside) {
-      const copy = authored ? OUTSIDE_COPY[p.game.settings.lang] : undefined;
+      const copy = face === 'outside' ? OUTSIDE_COPY[p.game.settings.lang] : undefined;
       px('#342633', -35, -66, 70, copy ? 18 : 16);
       px('#c49571', -34, -65, 68, 1);
       const plaque = copy?.plaque ?? ['ВСЕ ВЫШЛИ'];
       for (const [i, line] of plaque.entries())
         drawText(ctx, line, cx, floor - (plaque.length > 1 ? 65 : 62) + i * 8, { align: 'center', color: PALE, shadow: null });
-      if (copy && !p.modal && this.canReadOutside(p))
+      if (copy && !p.modal && this.canInspect(p))
         prompt(p, cx, floor - 88, p.input.device === 'touch' ? copy.touch : copy.read);
       if (opened) {
         // The same bolt remains visible but pulled into its right bracket.
-        if (authored) {
+        if (face === 'outside') {
           px('#362630', 16, -34, 24, 9);
           px('#ae7756', 18, -33, 20, 5);
           px('#d29e6d', 18, -33, 19, 1);
@@ -156,6 +188,14 @@ export class SogdEvacuation extends Entity {
       }
       return;
     }
+    if (face === 'inside') {
+      this.drawInsideFace(px, opened);
+      if (!p.modal && this.canInspect(p)) {
+        const copy = INSIDE_COPY[p.game.settings.lang];
+        prompt(p, cx, floor - 87, p.input.device === 'touch' ? copy.touch : copy.read);
+      }
+      return;
+    }
     // No bolt on this side. Under the seam there are two smudged hands at different heights.
     px('#bf8b62', -1, -65, 2, 54);
     for (const [dx, dy] of [[-10, -31], [7, -20]] as const) {
@@ -168,6 +208,31 @@ export class SogdEvacuation extends Entity {
       px('#a36a56', dx - 6, dy - 10, 14, 6);
       px('#c58965', dx - 4, dy - 13, 10, 2);
       px('#3f2d39', dx - 2, dy - 12, 6, 2);
+    }
+  }
+
+  private drawInsideFace(px: GatePixel, opened: boolean): void {
+    if (!opened) {
+      // A slit in the wood, not a walkable doorway or a barrel bolt.
+      px('#2c232b', 3, -57, 7, 35);
+      px('#9f7158', 4, -57, 1, 34);
+      px('#48343b', 9, -55, 1, 32);
+      for (let i = 0; i < 4; i++) px('#b48569', 5, -49 + i * 6, 2, 2);
+    }
+    // In the open state the two marks go with their leaves. The backing
+    // remains brick, and the old prints are still on wood, not painted anew.
+    for (const [ox, y, side] of [[-8, -40, -1], [14, -24, 1]] as const) {
+      const x = ox + (opened ? side * 8 : 0);
+      for (const [dx, dy, h] of [[-1,-3,3], [1,-5,5], [3,-6,5], [5,-4,4]] as const)
+        px('#bd9785', x + dx, y + dy, 1, h);
+      px('#b18b79', x, y - 1, 6, 4);
+      px('#bc9986', x + 1, y, 4, 2);
+      px('#a78273', x + (side > 0 ? 5 : -2), y + 1, 2, 2);
+      px('#8f6d66', x + 1, y + 3, 4, 1);
+    }
+    for (const x of [-23, 24]) {
+      px('#5a5257', x, -64, 3, 9);
+      px('#a48673', x + 1, -62, 1, 2);
     }
   }
 
