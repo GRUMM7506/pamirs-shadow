@@ -8,9 +8,10 @@ import { templeLampSolved } from './expedition-temple';
 import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { marketMeasureStage, SOGD_MARKET } from './expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
-import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, CLOTH_ROOM, EDICT_ROOM, RUIN_DROP_ROOM } from '../world/bronze-route';
+import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, CLOTH_ROOM, EDICT_ROOM, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
 import { SOGD_EDICT } from '../world/sogd-edict';
 import { SOGD_CLOTH } from '../world/sogd-cloth';
+import { SOGD_PUBLIC } from '../world/sogd-evacuation';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -78,18 +79,28 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (westGateBuilt && room === WEST_GATE_ROOM) return f[SOGD_PUBLIC] ? yardGoal(WEST_GATE_ROOM,
+    'Вернись к наружной доске у ворот. Дорога назад в Своды открыта на востоке.',
+    'Ба лавҳаи беруни дарвоза баргард. Роҳи бозгашт ба Тоқҳо аз шарқ боз аст.',
+    'Read the board again on the outside of the gate. The east way back to the Vaults is open.') : yardGoal(WEST_GATE_ROOM,
+    'Сверь свидетельства с доской над засовом. Нижний ход ещё закрыт; в Своды — направо.',
+    'Шаҳодатҳоро бо лавҳаи болои занҷирак бисанҷ. Роҳи поён баста аст; ба Тоқҳо аз рост баргард.',
+    'Compare the accounts with the board above the bolt. The lower way is still closed; the Vaults are east.');
   if (clothBuilt && room === CLOTH_ROOM) {
     if (clothOpen) return !edictOpen && edictBuilt ? yardGoal(EDICT_ROOM,
       'Полотно прочитано. За приказом вернись направо, в нижнюю Палату печатей.',
       'Навиштаи рӯи матоъ хонда шуд. Барои фармон аз рост ба Толори мӯҳрҳо баргард.',
-      'You read the cloth. Return east to the lower Hall of Seals for the decree.') : yardGoal(EDICT_ROOM,
+      'You read the cloth. Return east to the lower Hall of Seals for the decree.') : westGateBuilt ? yardGoal(WEST_GATE_ROOM,
+      'Обе записи прочитаны. Поднимись по настилам и иди налево к Западным воротам.',
+      'Ҳар ду навишта хонда шуданд. Аз тахтаҳо боло баро ва ба Дарвозаи ғарбӣ аз чап рав.',
+      'You read both accounts. Climb the boards and go left to the West Gate.') : yardGoal(EDICT_ROOM,
       'Обе записи прочитаны. Западный выход пока закрыт. Назад в Палату можно вернуться направо.',
       'Ҳар ду навишта хонда шуданд. Роҳи ғарбӣ ҳоло баста аст. Ба Толор аз рост баргард.',
       'You read both accounts. The west exit is still sealed; return east to the Hall of Seals.');

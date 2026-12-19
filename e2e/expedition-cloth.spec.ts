@@ -387,30 +387,29 @@ for(const [name,abilities,flags,bosses,target] of [
   });
 }
 
-test('Своды: ход к дозору и коллектор остаются за камнем даже при старом публичном решении',async({page},info)=>{
+test('Своды: ход к Воротам открыт в обе стороны, но коллектор за камнем и при старом публичном решении',async({page},info)=>{
   const j=await clothJourney(page,kit,edict,{...earlier,[clothProof]:1,[edictProof]:1,[publicProof]:1},['nahang','bronze']);
   await enterCloth(j);
   await j.walk(5,.22);
   await j.keys([left,dash],3);
   expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).player.state)).toBe('dash');
   const west=await j.through(left,gate,120);
-  expect(west,JSON.stringify(west)).toMatchObject({room:cloth,y:11,grounded:true,hp:5});
-  expect(west.x).toBeCloseTo(1.31,1);
-  expect((await j.preview()).neighbor).toBeUndefined();
-  await j.picture(info,'cloth-west-gate-physical-stone');
+  expect(west,JSON.stringify(west)).toMatchObject({room:gate,y:28,grounded:true,hp:5});
+  expect(west.visited).toContain(gate);
+  await previewOpen(j,cloth);
+  expect(await j.through(right,cloth,85)).toMatchObject({room:cloth,y:11,grounded:true,hp:5});
+  await j.picture(info,'cloth-real-west-gate-return');
   await goBelow(j);
   await fromInside(j);
   const downState=await j.through(down,cistern,104);
   expect(downState).toMatchObject({room:cloth,y:25,grounded:true,hp:5});
   expect(downState.visited).not.toContain(cistern);
-  expect(downState.visited).not.toContain(gate);
   expect((await j.preview()).neighbor).toBeUndefined();
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return {west:Array.from({length:5},(_,i)=>p.map.get(0,6+i)),
-      bottom:Array.from({length:4},(_,i)=>p.map.get(13+i,33)),
+    return {bottom:Array.from({length:4},(_,i)=>p.map.get(13+i,33)),
       rewards:p.ents.filter(e=>'key' in e&&/^(secret|coins):r_sogd_cloth:/.test(String(e.key))).length};
-  })).toEqual({west:[1,1,1,1,1],bottom:[1,1,1,1],rewards:0});
+  })).toEqual({bottom:[1,1,1,1],rewards:0});
   await j.picture(info,'cloth-lower-cistern-physical-stone');
   await goAbove(j);
   await leaveCloth(j,info);

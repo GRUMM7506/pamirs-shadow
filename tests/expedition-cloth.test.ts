@@ -32,11 +32,11 @@ test('the inside cloth stance needs an actual passage around the spine, without 
   expect(ents).toContainEqual({type:'start',x:78,y:10});
 });
 
-test('future Gate and Cistern have no aperture, no matter the saved evidence flags',()=>{
+test('only the two authored upper doors are cut; the Cistern stays sealed',()=>{
   const {map,ents}=parseRoom(cloth);
   for(const b of boundaries(cloth))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===89&&y>=6&&y<11?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x===0||x===89)&&y>=6&&y<11?T.EMPTY:T.SOLID);
   }
   for(const sign of ents.filter(e=>e.type==='sign'))for(const t of [sign.text,sign.textTg,sign.textEn]) {
     if(typeof t!=='string'||!t)throw new Error('Missing Cloth sign translation');
