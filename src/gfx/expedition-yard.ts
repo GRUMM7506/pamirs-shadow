@@ -71,11 +71,11 @@ export function yardArchitecture(room: RoomDef) {
       box(x*t+4,0,8,5*t,'#534f47');
       for(let y=6;y<5*t;y+=7) box(x*t+3,y,10,2,'#847457');
     }
-    // At the lower blocked mouth only a recessed sill remains.
+    // The lower Hall has a recessed sill over its witnessed hatch.
     const gate=75*t, base=45*t;
     piers(gate-27,base-52,54,base);
-    box(gate-15,base-37,30,36,'#66513e');
-    for(let r=7;r<36;r+=7) box(gate-15,base-37+r,30,1,'#49372d');
+    box(gate-24,base-7,12,7,'#66513e');
+    box(gate+12,base-7,12,7,'#66513e');
   };
 }
 

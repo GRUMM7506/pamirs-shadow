@@ -30,7 +30,7 @@ test('future exits are physically solid; the optional blind cache has its own su
   ]));
   for (const b of boundaries(stair)) for (let i = 0; i < b.length; i++) {
     const x = b.x + (b.dy ? i : 0), y = b.y + (b.dx ? i : 0);
-    if (x === 59 && y >= 23 && y <= 27) continue; // the lake seam is checked above
+    if ((x === 59 && y >= 23 && y <= 27)||(y===67&&x>=43&&x<=46)) continue; // the lake seam is checked above
     if (x === 0 && y >= 6 && y <= 10) {
       expect(map.get(x, y), 'the exact dry Watchtower opening').toBe(T.EMPTY);
       continue;

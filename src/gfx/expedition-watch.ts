@@ -63,6 +63,13 @@ export function watchArchitecture(room: RoomDef) {
       }
     }
     for (const x of [13,16]) post(x * t + 6, 8 * t + 1, 14 * t);
+    // The lower loggia steps are mounted to the well's brick uprights.
+    box(9*t,45*t,13*t,21*t,'#5c493d');
+    for(let y=46;y<67;y++) {
+      box(9*t,y*t,13*t,1,'#4c3a30');
+      for(let x=10;x<22;x+=2)box(x*t+(y%2)*5,y*t,1,t,'#46392f');
+    }
+    for(const x of [9,21]) post(x*t+5,45*t,63*t);
     // The mouth is now open. The load-bearing arch stops above the
     // collar, and the little return boards attach to its side framing.
     const lo = 45 * t;

@@ -279,7 +279,7 @@ test('Watch lower passage: local stairs, bat telegraph and secret round trip', a
   expect(await j.through(right,tower,95)).toMatchObject({room:tower,y:45});
   expect((await j.read()).collected).not.toContain('secret:r_watch:1,4');
 
-  // Keep the future hall physically sealed even with the old witness flag.
+  // A drop command at the dry west return still cannot sink through the porch.
   await j.keys(['ArrowDown','KeyX'],64,12);
   expect((await j.read()).room).toBe(tower);
   await j.walk(3.3,.22);

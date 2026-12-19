@@ -26,11 +26,17 @@ test.each(['ru', 'tg', 'en'] as const)('threshold lines and two separate journal
   const witness = read();
   expect(witness.room).toBe('r_threshold_yard');
   expect(witness.text).not.toBe(pedal.text);
+  expect(expeditionThresholdGoal(s, 'r_threshold_yard', true, true)).toEqual(witness);
   expect(s.flags[THRESHOLD.witnessed]).toBeUndefined();
   s.flags[THRESHOLD.witnessed] = 1;
   const open = read();
   expect(open.room).toBe('r_watch');
-  expect(expeditionThresholdGoal(s, 'r_threshold_yard', true, true)).toBeNull();
+  expect(expeditionThresholdGoal(s, 'r_hall1', true, false)).toBeNull();
+  for (const room of ['r_threshold_yard', 'r_watch', 'r_stair', 'r_hall1']) {
+    const intoHall = expeditionThresholdGoal(s, room, true, true)!;
+    expect(intoHall).toMatchObject({ zone: 'ruins', room: 'r_hall1' });
+    expect(wrapText(intoHall.text, 180).length, room + '/' + intoHall.text).toBeLessThanOrEqual(4);
+  }
   for (const goal of [untilWin, pedal, witness, open])
     expect(wrapText(goal.text, 180).length, goal.text).toBeLessThanOrEqual(4);
   const scene = thresholdWitnessLines(lang);
@@ -40,4 +46,6 @@ test.each(['ru', 'tg', 'en'] as const)('threshold lines and two separate journal
   for (const line of scene) expect(wrapText(line.text, UI_W - 120).length, line.text).toBeLessThanOrEqual(3);
   expect(thresholdWords[lang].before).not.toBe(thresholdWords[lang].lift);
   expect(thresholdWords[lang].lift).not.toBe(thresholdWords[lang].finish);
+  expect(thresholdWords[lang].hallFinish).not.toBe(thresholdWords[lang].finish);
+  expect(wrapText(thresholdWords[lang].hallFinish, 180).length).toBeLessThanOrEqual(4);
 });

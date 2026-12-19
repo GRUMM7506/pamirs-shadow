@@ -28,6 +28,7 @@ test('one grounded pedal opens only the local shutter, a separate grounded keepe
   expect(ents.filter(e=>e.type==='gate')).toEqual([
     {type:'gate',x:68,y:23,h:5,flag:THRESHOLD.lifted,style:'bars'},
     {type:'gate',x:43,y:1,w:4,h:1,flag:YARD_BELL_GATE,style:'shutter'},
+    {type:'gate',x:73,y:48,w:4,h:1,flag:THRESHOLD.witnessed,style:'shutter'},
   ]);
   expect(map.get(YARD.pedal[0],YARD.pedal[1]+1)).toBe(T.ONEWAY);
   expect(map.get(YARD.keeper[0],YARD.keeper[1]+1)).toBe(T.SOLID);
@@ -56,7 +57,7 @@ test('other Yard faces are all physically sealed, no witness flag can synthesize
   const m=parseRoom(yard).map;
   for(const b of boundaries(yard)) for(let i=0;i<b.length;i++) {
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    if((x===89&&y>=23&&y<=27)||(y===0&&x>=43&&x<=46)) continue;
+    if((x===89&&y>=23&&y<=27)||(y===0&&x>=43&&x<=46)||(y===50&&x>=73&&x<=76)) continue;
     expect(m.get(x,y),`${x},${y}`).toBe(T.SOLID);
   }
 });

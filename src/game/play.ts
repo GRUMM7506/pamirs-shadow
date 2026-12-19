@@ -6,7 +6,8 @@ import { AdjacentCells } from '../gfx/adjacent-cells';
 import { stairArchitecture } from '../gfx/expedition-stair';
 import { watchArchitecture } from '../gfx/expedition-watch';
 import { drawYardBore, yardArchitecture } from '../gfx/expedition-yard';
-import { YARD_BELL_GATE } from '../world/panjakent-threshold';
+import { hallArchitecture } from '../gfx/expedition-hall';
+import { THRESHOLD, YARD_BELL_GATE } from '../world/panjakent-threshold';
 import { lineTerminal } from '../gfx/line-terminal';
 import { atlas, expedition } from '../world/expedition-mode';
 import { CLIFF } from '../world/varzob-cliff';
@@ -419,6 +420,13 @@ export class Play implements Scene, PlayerHost {
     const recoverDiver = expedition && !atlas && entry === 'save' &&
       id === 'l_guide_inlet' && !this.has('swim');
     if (recoverDiver) id = this.save.room = this.save.saveId = 'l_cave';
+    // An imported Hall address can predate its three witnessed shutters.
+    // Recover at the safe approach without inventing a victory or testimony.
+    const hallSave = expedition && !atlas && !this.rush && entry === 'save' && id === 'r_hall1';
+    const hallApproach = hallSave && this.has('swim') &&
+      ((this.save.flags['boss:nahang'] ?? 0) > 0 || this.save.bosses.includes('nahang'));
+    const recoverHall = hallSave && (!hallApproach || (this.save.flags[THRESHOLD.witnessed] ?? 0) <= 0);
+    if (recoverHall) id = this.save.room = this.save.saveId = hallApproach ? 'r_threshold_yard' : 'l_cave';
     const def = getRoom(id);
     if (!def) throw new Error('Нет комнаты ' + id);
     if (expedition) this.toast = null;
@@ -540,7 +548,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverDiver) this.autosave();
+    if (recoverDiver || recoverHall) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
@@ -1244,7 +1252,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

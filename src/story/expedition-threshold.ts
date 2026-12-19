@@ -45,18 +45,21 @@ export const thresholdWords = {
     keeper: 'Смотритель', courier: 'Курьер', lift: 'Створка поднялась. Теперь поговори со смотрителем у двери.',
     before: 'Встань на медную педаль и стой, пока створка не поднимется.',
     finish: 'Защёлка закреплена. Верхняя решётка к Колокольне открыта.',
+    hallFinish: 'Защёлка закреплена. К колоннам — вниз, к Колокольне — через верхнюю решётку.',
     hold: 'СТОЙ НА ПЕДАЛИ', latch: 'НЕ ЗАКРЫВАТЬ', talk: 'Поговорить со смотрителем',
   },
   tg: {
     keeper: 'Посбон', courier: 'Паёмрасон', lift: 'Дар боло рафт. Акнун назди дар бо посбон суҳбат кун.',
     before: 'Рӯи педали мисин ист, то дар боло равад.',
     finish: 'Маҳкамкунак устувор шуд. Панҷараи боло ба Зангхона боз аст.',
+    hallFinish: 'Маҳкамкунак устувор шуд. Ба сутунҳо поён, ба Зангхона аз панҷараи боло рав.',
     hold: 'РӮИ ПЕДАЛ ИСТ', latch: 'НАБАНДЕД', talk: 'Бо посбон суҳбат кун',
   },
   en: {
     keeper: 'Watchkeeper', courier: 'Courier', lift: 'The door is up. Speak to the watchkeeper by the door.',
     before: 'Stand on the copper pedal until the door rises.',
     finish: 'The catch is set. The upper grate to the Bell Chamber is open.',
+    hallFinish: 'The catch is set. Go down to the pillars, or take the upper grate back to the Bell Chamber.',
     hold: 'STAND ON THE PEDAL', latch: 'LEAVE OPEN', talk: 'Speak to the watchkeeper',
   },
 } as const;
@@ -66,25 +69,44 @@ const yardGoal = (room: string, ru: string, tg: string, en: string) =>
 
 export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean) {
   if (!yardBuilt) return null;
+  const f = s.flags;
+  const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
+  const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (hallBuilt && room === 'r_hall1') return yardGoal('r_hall1',
+    'Шахта со знаком огня пока закрыта. К Двору порога можно подняться через западный верхний проём.',
+    'Чоҳи нишони оташ ҳоло баста аст. Ба Ҳавлии остона аз гузаргоҳи болоии ғарбӣ баро.',
+    'The fire-marked shaft is sealed. The upper west opening returns to the Threshold Court.');
+  if (hallBuilt && won && witnessed) {
+    if (room === 'r_stair') return yardGoal('r_hall1',
+      'К Колонному залу спускайся через нижнюю шахту Ступеней. К башне — налево по верху.',
+      'Ба Толори сутундор аз чоҳи поёнии Зинаҳо фуро. Ба бурҷ аз боло ба чап рав.',
+      'Take the Steps’ lower shaft to the Pillared Hall. The upper left gallery leads to the tower.');
+    if (room === 'r_watch') return yardGoal('r_hall1',
+      'Колонный зал под башней. Спустись через нижний проём; к Двору порога — налево.',
+      'Толори сутундор зери бурҷ аст. Аз гузаргоҳи поён фуро; Ҳавлии остона аз чап аст.',
+      'The Pillared Hall is below the tower. Use the bottom opening. The Threshold Court is to the left.');
+    if (room === 'r_threshold_yard') return yardGoal('r_hall1',
+      'После разговора открыт нижний спуск в Колонный зал. Верхняя решётка ведёт к Колокольне.',
+      'Пас аз суҳбат роҳи поён ба Толори сутундор боз аст. Панҷараи боло ба Зангхона мебарад.',
+      'The conversation opened the lower descent to the Pillared Hall. The upper grate leads to the Bell Chamber.');
+  }
   if (room === 'r_watch') return yardGoal('r_threshold_yard',
     'Во Двор порога ведёт нижний выход слева. Фреска осталась на верхней галерее.',
     'Ба Ҳавлии остона аз баромади чапи поён рав. Деворнигора дар гузаргоҳи боло аст.',
     'Take the lower left exit to the Threshold Court. The mural is on the upper gallery.');
   if (room !== 'r_threshold_yard') return null;
-  const f = s.flags;
-  if (!(f['boss:nahang'] > 0 || s.bosses.includes('nahang'))) return yardGoal('r_watch',
-    'Противовес ждёт победы над Наҳангом. Вправо можно вернуться в башню.',
-    'Санги тарозу пас аз пирӯзӣ бар Наҳанг кор мекунад. Ба бурҷ аз рост баргард.',
-    'The counterweight needs Nahang defeated. You can return to the tower on the right.');
+  if (!won) return yardGoal('r_watch',
+    'Чтобы поднять створку, сначала победи Наҳанга. В башню — направо.',
+    'Барои боло бурдани дар аввал Наҳангро мағлуб кун. Ба бурҷ аз рост баргард.',
+    'Defeat Nahang before raising the door. The tower is to the right.');
   if (!f[THRESHOLD.lifted]) return yardGoal('r_threshold_yard',
     'Встань на медную педаль. Не сходи, пока створка не поднимется.',
     'Рӯи педали мисин ист. То дар боло наравад, поён нафаро.',
     'Stand on the copper pedal. Stay on it until the door rises.');
-  if (!f[THRESHOLD.witnessed]) return yardGoal('r_threshold_yard',
+  if (!witnessed) return yardGoal('r_threshold_yard',
     'Створка поднята. Подойди к двери и поговори со смотрителем.',
     'Дар боло рафт. Ба назди дар бираву бо посбон суҳбат кун.',
     'The door is up. Go to the door and speak to the watchkeeper.');
-  if (hallBuilt) return null;
   return yardGoal('r_watch',
     'К Колокольне — через верхнюю решётку. В башню — направо. Зал пока закрыт.',
     'Ба Зангхона аз панҷараи боло рав. Бурҷ аз рост аст. Толор ҳоло баста аст.',

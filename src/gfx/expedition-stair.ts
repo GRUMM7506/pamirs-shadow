@@ -41,6 +41,18 @@ export function stairArchitecture(room: RoomDef) {
     vault(54 * t + 5, 28 * t, 90, 96, false); // lake sluice
     vault(1 * t + 3, 11 * t, 66, 88, true); // sealed west tower
     vault(34 * t + 5, 28 * t, 76, 77, true); // lower survey niche
+    // An excavated freight well runs inside the old retaining wall.
+    // Fixed guide rails stay in the stone; the crate itself rides the rails.
+    box(40 * t, 28 * t, 10 * t, 38 * t, '#574939');
+    for(let by=29;by<65;by++) {
+      box(40 * t,by*t,10*t,1,'#484035');
+      for(let x=1;x<10;x+=2)box((40+x)*t+(by%2)*5,by*t,1,t,'#4a3d34');
+    }
+    for(const x of [41,45]) {
+      box(x*t,28*t,3,36*t,'#2b2d2b');
+      box(x*t+1,28*t,1,36*t,'#8f7853');
+      for(let y=28;y<64;y+=3)box(x*t-3,y*t+1,9,3,'#876e4a');
+    }
     // Load-bearing, riveted timber stays: two open-backed boards are old
     // bridges between retaining faces, not strips suspended in space.
     for (const [x, y, off] of [[35, 20, -1], [39, 22, 1], [35, 25, -1], [50, 22, 1]]) {

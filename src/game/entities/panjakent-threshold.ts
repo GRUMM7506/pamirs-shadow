@@ -7,6 +7,7 @@ import { registerFace, type FaceDef } from '../../gfx/portraits';
 import { DialogModal, registerSpeaker } from '../../ui/dialog';
 import { THRESHOLD as T } from '../../world/panjakent-threshold';
 import { atlas, expedition } from '../../world/expedition-mode';
+import { getRoom } from '../../world/world';
 import { THRESHOLD_KEEPER as KEEPER, thresholdWitnessLines, thresholdWords } from '../../story/expedition-threshold';
 import { Entity } from '../entity';
 import type { Play } from '../play';
@@ -68,7 +69,8 @@ export class PanjakentThreshold extends Entity {
     ], () => {
       f[T.witnessed] = 1;
       p.autosave();
-      p.toastMsg(word?.finish ?? 'Дверь закреплена открытой. Возвращайся вправо на Ступени и спускайся в Колонный зал.', OPEN);
+      const hint = word && (getRoom('r_hall1') ? word.hallFinish : word.finish);
+      p.toastMsg(hint ?? 'Дверь закреплена открытой. Возвращайся вправо на Ступени и спускайся в Колонный зал.', OPEN);
     });
   }
 
