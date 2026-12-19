@@ -87,12 +87,12 @@ test('Draft edits invalidate room and cache counts without credit for deleted ke
     const s = newSave();
     s.collected = ['secret:c_roof:moon', 'secret:c_roof:moon', 'secret:old', 'custom'];
     expect(secretsFound(s)).toEqual([1, 55]);
-    expect(roomsSeen(s)[1]).toBe(75);
+    expect(roomsSeen(s)[1]).toBe(76);
     putRoom({ ...roof, ents: roof.ents!.filter((e) => e.key !== 'secret:c_roof:moon') });
     expect(secretsFound(s)).toEqual([0, 54]);
     putRoom({ ...roof, id: 'draft_test', ents: [{ type: 'secret', x: 1, y: 1, key: 'custom' }] });
     expect(secretsFound(s)).toEqual([1, 55]);
-    expect(roomsSeen(s)[1]).toBe(76);
+    expect(roomsSeen(s)[1]).toBe(77);
   } finally {
     vi.unstubAllEnvs();
     vi.resetModules();

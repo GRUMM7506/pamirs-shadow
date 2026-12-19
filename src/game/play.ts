@@ -1,7 +1,7 @@
 import { templeLampSolved } from '../story/expedition-temple';
 import { SOGD_MARKET } from '../story/expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
-import { BRONZE_ROOM, bronzeWestReady, RUIN_DROP_ROOM, ruinDropCheckpoint } from '../world/bronze-route';
+import { BRONZE_ROOM, bronzeWestReady, EDICT_ROOM, postBronzeCheckpoint, RUIN_DROP_ROOM } from '../world/bronze-route';
 import { SOGD_DAYLIGHT, SOGD_RAIL } from '../world/sogd-shutters';
 import { bilgeWindow } from '../gfx/submerged';
 import { lakeBed } from '../gfx/lake-bed';
@@ -21,6 +21,7 @@ import { marketArchitecture } from '../gfx/expedition-market';
 import { cryptArchitecture } from '../gfx/expedition-crypt';
 import { bronzeArchitecture } from '../gfx/expedition-bronze';
 import { deepRuinArchitecture } from '../gfx/expedition-deep';
+import { edictArchitecture } from '../gfx/expedition-edict';
 import { THRESHOLD, YARD_BELL_GATE } from '../world/panjakent-threshold';
 import { lineTerminal } from '../gfx/line-terminal';
 import { atlas, expedition } from '../world/expedition-mode';
@@ -437,7 +438,7 @@ export class Play implements Scene, PlayerHost {
     // An imported Panjakent room address can predate the witnessed shutters.
     // Recover at the safe approach without inventing a victory or testimony.
     const hallSave = expedition && !atlas && !this.rush && entry === 'save' &&
-      (id === 'r_hall1' || id === 'r_shrine' || id === 'r_court' || id === 'r_temple' || id === SOGD_RAIL || id === SOGD_DAYLIGHT || id === SOGD_MARKET || id === CRYPT.room || id === BRONZE_ROOM || id === RUIN_DROP_ROOM);
+      (id === 'r_hall1' || id === 'r_shrine' || id === 'r_court' || id === 'r_temple' || id === SOGD_RAIL || id === SOGD_DAYLIGHT || id === SOGD_MARKET || id === CRYPT.room || id === BRONZE_ROOM || id === RUIN_DROP_ROOM || id === EDICT_ROOM);
     const hallApproach = hallSave && this.has('swim') &&
       ((this.save.flags['boss:nahang'] ?? 0) > 0 || this.save.bosses.includes('nahang'));
     const recoverHall = hallSave && (!hallApproach || (this.save.flags[THRESHOLD.witnessed] ?? 0) <= 0);
@@ -451,10 +452,10 @@ export class Play implements Scene, PlayerHost {
     // two independent gates. The West approach itself needs no actual gift.
     const recoverBronze = hallSave && id === BRONZE_ROOM && !bronzeWestReady(this.save.flags);
     if (recoverBronze) id = this.save.room = this.save.saveId = CRYPT.room;
-    const dropCheckpoint = hallSave && id === RUIN_DROP_ROOM
-      ? ruinDropCheckpoint(this.save.flags, this.save.bosses) : id;
-    const recoverDrop = id !== dropCheckpoint;
-    if (recoverDrop) id = this.save.room = this.save.saveId = dropCheckpoint;
+    const afterBronze = hallSave && (id === RUIN_DROP_ROOM || id === EDICT_ROOM)
+      ? postBronzeCheckpoint(id, this.save.flags, this.save.bosses) : id;
+    const recoverAfterBronze = id !== afterBronze;
+    if (recoverAfterBronze) id = this.save.room = this.save.saveId = afterBronze;
     const restoreCrypt = expedition && !atlas && !this.rush && id === CRYPT.room &&
       !cryptLampsSolved(this.save.flags) && cryptLampCount(this.save.flags) === CRYPT.keys.length;
     if (restoreCrypt) {
@@ -582,7 +583,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverDiver || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverDrop || restoreCrypt) this.autosave();
+    if (recoverDiver || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
@@ -1286,7 +1287,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

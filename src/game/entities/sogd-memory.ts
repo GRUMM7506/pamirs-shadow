@@ -1,17 +1,53 @@
 import { TILE } from '../../config';
+import { sound } from '../../audio/sound';
+import { fillKeys } from '../../engine/input';
+import { PK } from '../../gfx/particles';
 import { drawText } from '../../gfx/font';
 import { frameIndex, NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { registerFace, type FaceDef } from '../../gfx/portraits';
 import { DialogModal, registerSpeaker } from '../../ui/dialog';
+import { promptLabel } from '../../ui/labels';
+import { bronzeAlreadyWon } from '../../world/bronze-route';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { SOGD_EDICT, isAuthoredEdict } from '../../world/sogd-edict';
 import { SOGD_PUBLIC } from '../../world/sogd-evacuation';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { prompt } from './items';
 
 const PANELS = {
-  edict: { flag: 'sogd_edict:open', line: 'Под печатью проступает приказ: «Западные ворота закрыть. Записать: все вышли».' },
+  edict: { flag: SOGD_EDICT.flag, line: 'Под печатью проступает приказ: «Западные ворота закрыть. Записать: все вышли».' },
   cloth: { flag: 'sogd_cloth:open', line: 'На полотне: «Нас заперли с этой стороны». Под строкой — имена, вышитые разными руками.' },
   names: { flag: SOGD_PUBLIC, line: 'В зале проступают имена. Дарья: «Вот имя матери. Ворота открой. А её дверь оставь закрытой».' },
+} as const;
+const EDICT_COPY = {
+  ru: {
+    title: 'Официальный приказ', plaque: ['ВСЕ ВЫШЛИ'],
+    order: '«Западные ворота закрыть. Записать: все вышли».',
+    hold: 'Держи Свет ({light}) у печати', holdTouch: 'Держи кнопку с солнцем',
+    read: 'Прочитать приказ', readTouch: 'Стик вверх: прочитать приказ',
+    noLight: 'Нужен дар чароға из святилища',
+    noVictory: 'Печать ещё под охраной Стража',
+    opened: 'Буквы выступили из-под печати. Прочитай приказ.',
+  },
+  tg: {
+    title: 'Фармони расмӣ', plaque: ['ҲАМА', 'БАРОМАДАНД'],
+    order: '«Дарвозаи ғарбиро бандед. Сабт кунед: ҳама баромаданд».',
+    hold: 'Назди муҳр Нурро ({light}) нигоҳ дор', holdTouch: 'Тугмаи офтобро нигоҳ дор',
+    read: 'Фармонро хон', readTouch: 'Ба боло: фармонро хон',
+    noLight: 'Нури чароғро аз маъбад бигир',
+    noVictory: 'Муҳр ҳанӯз зери посбонист',
+    opened: 'Аз зери муҳр ҳарфҳо намоён шуданд. Фармонро хон.',
+  },
+  en: {
+    title: 'Official decree', plaque: ['ALL GOT OUT'],
+    order: '“Close the west gate. Record: everyone got out.”',
+    hold: 'Hold Light ({light}) by the seal', holdTouch: 'Hold the sun button',
+    read: 'Read the decree', readTouch: 'Stick up: read the decree',
+    noLight: 'You need the shrine’s gift of Light',
+    noVictory: 'The Guardian still watches over the seal',
+    opened: 'Letters surfaced beneath the seal. Read the decree.',
+  },
 } as const;
 const DARYA: FaceDef = {
   skin: '#cc947b', hair: '#302332', hat: 'scarf', hatColor: '#a4566c',
@@ -29,11 +65,15 @@ export class SogdMemory extends Entity {
   private revealed: boolean;
   private heard = false;
   private lastClue = '';
+  private readonly authoredEdict: boolean;
+  private edictCharge = 0;
+  private lastEdictLight = -Infinity;
 
   constructor(p: Play, tx: number, ty: number, readonly panel: SogdPanel) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
+    this.authoredEdict = panel === 'edict' && expedition && !atlas && !p.rush && isAuthoredEdict(p.def);
     this.revealed = this.isRevealed(p);
   }
 
@@ -41,7 +81,48 @@ export class SogdMemory extends Entity {
     return this.panel !== 'witnessGate' && !!p.save.flags[PANELS[this.panel].flag];
   }
 
+  private seesEdict(p: Play): boolean {
+    // From the carried flame to the centre of the mounted paper. Test both
+    // static masonry and closed dynamic shutters, not the visual light halo.
+    const x = p.player.cx + p.player.facing * 3, y = p.player.cy + 2;
+    const dx = this.cx - x, dy = this.y - 15 - y;
+    const steps = Math.ceil(Math.hypot(dx, dy));
+    for (let i = 1; i < steps; i++)
+      if (p.map.solidRect(x + dx * i / steps, y + dy * i / steps, 1, 1)) return false;
+    return true;
+  }
+
+  private nearEdict(p: Play): boolean {
+    return p.player.onGround && Math.abs(p.player.cx - this.cx) <= 56 &&
+      Math.abs(p.player.bottom - (this.y + TILE)) < 8 && this.seesEdict(p);
+  }
+
+  override onLit(p: Play): void {
+    if (!this.authoredEdict || this.isRevealed(p) || p.modal || !p.lighting ||
+        !p.has('light') || !p.input.down('light') || this.lastEdictLight === p.time ||
+        !bronzeAlreadyWon(p.save.flags, p.save.bosses) || !this.seesEdict(p)) return;
+    if (p.time !== this.lastEdictLight + 1) this.edictCharge = 0;
+    this.lastEdictLight = p.time;
+    if (++this.edictCharge < SOGD_EDICT.holdTicks) return;
+    p.save.flags[SOGD_EDICT.flag] = 1;
+    this.revealed = true;
+    p.autosave();
+    const copy = EDICT_COPY[p.game.settings.lang];
+    p.toastMsg(copy.opened, '#f3d19c');
+    p.parts.burst(this.cx, this.y - 16, 12, '#e4b37a', 1, p.rng, 22, 0, 1, PK.GLOW);
+    sound.sfx('lamp');
+  }
+
   override update(p: Play): void {
+    if (this.authoredEdict) {
+      if (p.time > this.lastEdictLight + 1) this.edictCharge = 0;
+      if (this.isRevealed(p) && !p.modal && p.input.pressed('up') && this.nearEdict(p)) {
+        p.input.consume();
+        const copy = EDICT_COPY[p.game.settings.lang];
+        p.modal = new DialogModal([{ who: 'edict', speakerName: copy.title, text: copy.order, silent: true }]);
+      }
+      return;
+    }
     if (this.panel === 'witnessGate') {
       const edict = !!p.save.flags[PANELS.edict.flag], cloth = !!p.save.flags[PANELS.cloth.flag];
       if (edict && cloth || p.modal || Math.abs(p.player.cx - this.cx) > 85) return;
@@ -79,7 +160,21 @@ export class SogdMemory extends Entity {
       ctx.fillRect(a, b, w, h);
     };
     if (this.panel === 'edict') {
-      renderEdict(ctx, px, lit, x + 8, y - 15);
+      const copy = this.authoredEdict ? EDICT_COPY[p.game.settings.lang] : undefined;
+      renderEdict(ctx, px, lit, x + 8, y - 15, copy?.plaque);
+      if (copy) {
+        if (!lit && this.edictCharge > 0)
+          px('#d1a97a', x - 18, y - 10, Math.round(52 * this.edictCharge / SOGD_EDICT.holdTicks), 1);
+        if (!p.modal && this.nearEdict(p)) {
+          const touch = p.input.device === 'touch';
+          if (lit) prompt(p, x + 8, y - 40, touch ? copy.readTouch : copy.read);
+          else {
+            const words = !bronzeAlreadyWon(p.save.flags, p.save.bosses) ? copy.noVictory
+              : !p.has('light') ? copy.noLight : touch ? copy.holdTouch : fillKeys(copy.hold, p.input);
+            promptLabel(p, x + 8, y - 40, words, null);
+          }
+        }
+      }
     } else if (this.panel === 'cloth') {
       renderCloth(ctx, px, lit, x + 8, y + 22);
     } else if (this.panel === 'witnessGate') {
@@ -138,7 +233,8 @@ export class SogdMemory extends Entity {
   }
 }
 
-function renderEdict(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: number, y: number): void {
+function renderEdict(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: number, y: number,
+  plaque: readonly string[] = ['ВСЕ ВЫШЛИ']): void {
   px('#342634', cx - 37, y - 16, 74, 25);
   px('#7a5045', cx - 35, y - 18, 70, 25);
   px('#c38d62', cx - 33, y - 16, 66, 1);
@@ -150,8 +246,10 @@ function renderEdict(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: numb
   px('#653841', cx + 25, y - 3, 9, 7);
   px('#b0675b', cx + 26, y - 4, 7, 4);
   px('#dda17b', cx + 29, y - 3, 2, 2);
-  if (lit) drawText(c, 'ВСЕ ВЫШЛИ', cx - 3, y - 9, { align: 'center', color: '#4b2938', shadow: null });
-  else for (let i = 0; i < 2; i++) px('#73584d', cx - 21 + i * 6, y - 7 + i * 5, 30 - i * 6, 1);
+  if (lit) {
+    for (const [i, line] of plaque.entries())
+      drawText(c, line, cx - 3, y - 9 + (plaque.length > 1 ? i * 7 - 2 : 0), { align: 'center', color: '#4b2938', shadow: null });
+  } else for (let i = 0; i < 2; i++) px('#73584d', cx - 21 + i * 6, y - 7 + i * 5, 30 - i * 6, 1);
 }
 
 function renderCloth(c: CanvasRenderingContext2D, px: Px, lit: boolean, cx: number, y: number): void {

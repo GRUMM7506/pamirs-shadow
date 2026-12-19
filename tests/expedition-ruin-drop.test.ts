@@ -40,11 +40,11 @@ test('the Drop preserves legacy heart and secret identities but keeps them off t
   expect(map.get(82,20)).toBe(T.SOLID);
 });
 
-test('Edict and Entry masonry remain closed even though the records shelf and lower probe are accessible',()=>{
+test('the west opens only to Edict while the Entry masonry stays intact',()=>{
   const {map,ents}=parseRoom(ruinDrop);
   for(const b of boundaries(ruinDrop)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const open=y===0&&x>=13&&x<=16;
+    const open=y===0&&x>=13&&x<=16 || x===0&&y>=6&&y<=10;
     expect(map.get(x,y),`${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
   expect(ents.filter(e=>e.type==='gate')).toHaveLength(1);

@@ -1,9 +1,11 @@
 import { CRYPT, cryptLampsSolved } from './crypt-lamps';
 import { SOGD_SHUTTERS } from './sogd-shutters';
+import { SOGD_EDICT } from './sogd-edict';
 
 export const BRONZE_ROOM = 'r_boss';
 export const BRONZE_WEST_ROUTE = 'all:' + CRYPT.open + ',' + SOGD_SHUTTERS;
 export const RUIN_DROP_ROOM = 'r_deep';
+export const EDICT_ROOM = SOGD_EDICT.room;
 // Not the temporary boss-arena grille: both shaft faces require a victory.
 export const RUIN_DROP_GATE = 'all:boss:bronze';
 
@@ -18,4 +20,10 @@ export function bronzeAlreadyWon(flags: Record<string, number>, bosses: readonly
 export function ruinDropCheckpoint(flags: Record<string, number>, bosses: readonly string[]): string {
   if (!bronzeWestReady(flags)) return CRYPT.room;
   return bronzeAlreadyWon(flags, bosses) ? RUIN_DROP_ROOM : BRONZE_ROOM;
+}
+
+/** Imported records keep their content, but not access to a route never opened. */
+export function postBronzeCheckpoint(room: string, flags: Record<string, number>, bosses: readonly string[]): string {
+  const approach = ruinDropCheckpoint(flags, bosses);
+  return approach === RUIN_DROP_ROOM ? room : approach;
 }

@@ -117,7 +117,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Ба Чашмаи гарм аз гузаргоҳи боло ба чап рав. Ба рафҳои уқоб фуро.',
         'Take the upper gallery left to the Spring, or drop to the eagle ledges.'),
     };
-    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep')) : null;
+    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep'), !!getRoom('r_sogd_edict')) : null;
     if (threshold) return threshold;
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom, !!getRoom('r_stair'), !!getRoom('r_watch')) : null;
     if (lake) return lake;
@@ -193,7 +193,17 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
           && !(s.flags['boss:dark'] || s.bosses.includes('dark'))
           && !SOGD_EVACUATION_LEGACY.some((id) => s.visited.includes(id))) {
         if (!s.flags['sogd_edict:open'])
-          return { zone: 'ruins', room: 'r_sogd_edict', text: 'С Провала налево. Посвети на приказ в Палате печатей.' };
+          return { zone: 'ruins', room: 'r_sogd_edict', text: !atlas && getRoom('r_sogd_edict')
+            ? local('С Провала налево. В нижней палате держи Свет у печати.',
+              'Аз Чуқурӣ ба чап рав. Дар толори поён назди мӯҳр Нурро нигоҳ дор.',
+              'Go left from the Drop. In the lower hall, hold Light at the seal.')
+            : 'С Провала налево. Посвети на приказ в Палате печатей.' };
+        if (!atlas && getRoom('r_sogd_edict') && !getRoom('r_sogd_cloth')) return {
+          zone: 'ruins', room: 'r_sogd_edict',
+          text: local('Приказ можно перечитать в Палате печатей. Путь дальше на запад ещё закрыт.',
+            'Фармонро дар Толори мӯҳрҳо дубора хондан мумкин. Роҳи ғарбӣ ҳанӯз баста аст.',
+            'You can reread the order in the Hall of Seals. The onward way west is still sealed.'),
+        };
         if (!s.flags['sogd_cloth:open'])
           return { zone: 'ruins', room: 'r_sogd_cloth', text: 'В Красильных сводах поднимись к полотну и посвети на него.' };
         if (!s.visited.some((id) => id === 'r_sogd_gate_inside' || id === 'r_sogd_cistern' || id === 'r_sogd_names'))

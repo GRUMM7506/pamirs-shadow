@@ -14,6 +14,7 @@ import { RATING as R, WHEEL_END_TILE } from './rafik-rating';
 import { SURVEY as Q } from './tugai-survey';
 import { MEASURE as M } from './market-measure';
 import { RAIL_STEPS, SOGD_RAIL, SOGD_SHUTTERS } from './sogd-shutters';
+import { SOGD_EDICT, isAuthoredEdict } from './sogd-edict';
 /**
  * Валидатор проходимости.
  * 1) Структура: размеры комнат, наложения на карте, согласованность проходов между соседями.
@@ -628,6 +629,10 @@ export function validateWorld(
         need: r.def.id === SOGD_RAIL && r.def.footprint?.length === 3 ? ['ab:light', 'flag:temple:open'] : 'ab:light',
       });
       if (e.type === 'sogdDaylight') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + SOGD_SHUTTERS, need: 'flag:' + SOGD_RAIL });
+      if (e.type === 'sogdMemory' && e.panel === 'edict' && isAuthoredEdict(r.def)) keyItems.push({
+        room: ri, x: e.x, y: e.y, stand: { x: e.x, y: e.y },
+        key: 'flag:' + SOGD_EDICT.flag, need: ['ab:light', 'flag:boss:bronze'],
+      });
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
       if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map((f) => 'flag:' + f) : [], lit: false });

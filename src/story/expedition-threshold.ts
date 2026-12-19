@@ -8,7 +8,8 @@ import { templeLampSolved } from './expedition-temple';
 import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { marketMeasureStage, SOGD_MARKET } from './expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
-import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, RUIN_DROP_ROOM } from '../world/bronze-route';
+import { BRONZE_ROOM, bronzeAlreadyWon, bronzeWestReady, EDICT_ROOM, RUIN_DROP_ROOM } from '../world/bronze-route';
+import { SOGD_EDICT } from '../world/sogd-edict';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -76,12 +77,29 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
-  if (ruinDropBuilt && room === RUIN_DROP_ROOM) return yardGoal(BRONZE_ROOM,
+  if (edictBuilt && room === EDICT_ROOM) {
+    if (f[SOGD_EDICT.flag]) return yardGoal(RUIN_DROP_ROOM,
+      'Приказ можно перечитать у печати. Западный выход ещё закрыт; направо по настилам — в Провал.',
+      'Фармонро назди мӯҳр дубора хондан мумкин. Роҳи ғарбӣ баста аст; ба Чуқурӣ аз рост баргард.',
+      'Read the order again at the seal. The west exit is still closed; climb back east to the Drop.');
+    if (!s.abilities.includes('light')) return yardGoal(shrineBuilt ? 'r_shrine' : RUIN_DROP_ROOM,
+      'Печать требует дара чароға. В Провал можно вернуться через восточную арку.',
+      'Ба мӯҳр нури чароғ лозим аст. Аз тоқчаи шарқӣ ба Чуқурӣ баргард.',
+      'The seal needs the charog’s Light. The east arch brings you back to the Drop.');
+    return yardGoal(EDICT_ROOM,
+      'Спустись по настилам к приказу. Стой перед печатью и держи Свет, пока не проступят слова.',
+      'Аз тахтаҳо назди фармон фуро. Пеши мӯҳр Нурро нигоҳ дор, то навиштаҳо намудор шаванд.',
+      'Go down the boards to the order. Stand at the seal and hold Light until the words appear.');
+  }
+  if (ruinDropBuilt && room === RUIN_DROP_ROOM) return edictBuilt && !f[SOGD_EDICT.flag] ? yardGoal(EDICT_ROOM,
+    'Западная арка открыта. К приказу в Палате печатей — налево по сухой галерее.',
+    'Тоқи ғарбӣ боз аст. Барои дидани фармон аз галереяи хушк ба чап рав.',
+    'The west arch is open. Follow the dry gallery left to the order in the Hall of Seals.') : yardGoal(BRONZE_ROOM,
     'Нижний проход закрыт. В Зал стража можно подняться по настилам к верхнему люку.',
     'Роҳи поён баста аст. Ба Толори посбон аз тахтаҳо то даричаи боло баро.',
     'The lower way is sealed. Climb the platforms to the upper opening to return to the Guardian’s hall.');

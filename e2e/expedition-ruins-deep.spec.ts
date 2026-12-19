@@ -382,18 +382,18 @@ async function bat(page:Page){
     return e?{x:e.cx/16,y:e.cy/16,state:e.state,t:e.windup}:null;
   });
 }
-test('Провал: западные записи и нижний путь в пещеры ещё за камнем даже со старой печатью',async({page},info)=>{
+test('Провал: западная Палата доступна, нижний путь в пещеры ещё за камнем даже со старой печатью',async({page},info)=>{
   const j=await ruinsJourney(page,kit,hall,{...earlier,[won]:1,[futurePublic]:1},['nahang']);
   await enterRuins(j);
   await deepFloor(j);
-  const edictCue=await readSign(j,page,/Печати хранили|печати за запад/i);
-  expect(edictCue.text).toMatch(/запад|залож/i);
-  await j.picture(info,'ruins-deep-still-sealed-records-wall');
+  await j.walk(4.8,.23);
+  await previewOpen(j,'r_sogd_edict');
   const west=await j.through(left,'r_sogd_edict',85);
-  expect(west,JSON.stringify(west)).toMatchObject({room:ruins,y:11,hp:5,grounded:true});
-  expect(west.x).toBeCloseTo(1.31,1);
-  expect(west.visited).not.toContain('r_sogd_edict');
-  expect((await j.preview()).neighbor).toBeUndefined();
+  expect(west,JSON.stringify(west)).toMatchObject({room:'r_sogd_edict',y:11,hp:5,grounded:true});
+  expect(west.flags['sogd_edict:open']).toBeFalsy();
+  await j.picture(info,'ruins-deep-open-west-passage-to-records');
+  const returned=await j.through(right,ruins,85);
+  expect(returned,JSON.stringify(returned)).toMatchObject({room:ruins,y:11,hp:5,grounded:true,wet:false});
 
   await eastBay(j);
   const lowerCue=await readSign(j,page,/Нижний проём запечатан/i);
