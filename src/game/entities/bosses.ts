@@ -3,6 +3,9 @@
  * 2–3 фазы, читаемые телеграфы (вспышка + «!» + звук), своя музыка.
  */
 import { TILE } from '../../config';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { canWakeOnDevBridge } from '../../world/expedition-dev-bridge';
+import { CLIFF } from '../../world/varzob-cliff';
 import { BOSS_HP } from '../tune';
 import { bossHpMul, bossPhases, bossTempo } from '../difficulty';
 import { unlockAchievement } from '../../ui/achievements';
@@ -894,7 +897,7 @@ export abstract class Boss extends Enemy {
     p.flash = 14;
     p.flashColor = '#ffffff';
     p.shake(8, 40);
-    if (!p.rush) dropCoins(p, this.cx, this.cy, 40);
+    if (!p.rush) this.grantVictoryCoins(p);
     p.heal(99);
     p.light = p.save.lightMax;
     sound.sfx('upgrade');
@@ -904,6 +907,10 @@ export abstract class Boss extends Enemy {
     p.autosave();
     this.onDefeated(p);
     if (p.rush) p.rushNext();
+  }
+
+  protected grantVictoryCoins(p: Play): void {
+    dropCoins(p, this.cx, this.cy, 40);
   }
 
   onDefeated(_p: Play): void {}
@@ -1576,6 +1583,21 @@ export class Dev extends Boss {
   private rolled = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 30, 40, 46);
+  }
+  private onAuthoredBridge(p: Play): boolean {
+    return expedition && !p.rush && p.def.id === 'v_bridge';
+  }
+  override shouldWake(p: Play): boolean {
+    // The new 5-cell bridge has a real return shelf in front of the fight.
+    return this.onAuthoredBridge(p)
+      ? canWakeOnDevBridge(p.player, p.save.flags[CLIFF.crossing], atlas)
+      : super.shouldWake(p);
+  }
+  protected override grantVictoryCoins(p: Play): void {
+    // Persist the story reward in the same save as the defeat, so quitting
+    // before gathering physical coins cannot permanently forfeit 40.
+    if (this.onAuthoredBridge(p) && !atlas) p.save.coins += 40;
+    else super.grantVictoryCoins(p);
   }
   /** Сколько валунов в броске: по одному на фазу, на «нормальном» и выше — на один больше. */
   private rocks(p: Play): number {

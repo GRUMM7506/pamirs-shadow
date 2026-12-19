@@ -356,7 +356,9 @@ export function expeditionConversation(s: SaveData, id: string, lang = 'ru', roo
     const key = 'talk:expedition:' + block;
     return { lines: lines(block, lang), key: s.flags[key] ? null : key };
   }
-  if (id === 'baliqchi' && !s.flags['boss:dev']) {
+  // Winning on the bridge is possible before returning the blue float.
+  // Keep that branch available until the shard has actually been handed over.
+  if (id === 'baliqchi' && (!s.flags['boss:dev'] || !s.flags.v_float_delivered)) {
     const block = s.flags.v_float_delivered ? 'quietBank' : s.flags.v_float_line ? 'returnedFloat' : 'float';
     const key = 'talk:expedition:' + block;
     return { lines: lines(block, lang), key: s.flags[key] ? null : key };

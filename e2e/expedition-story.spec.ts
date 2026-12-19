@@ -343,6 +343,24 @@ test('Varzob • both bus conversations, flag, blue float and a single shard', a
   expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).save.heartShards)).toBe(1);
 });
 
+test('Varzob • Hamid accepts the blue float after Dev and gives only one shard', async ({page})=>{
+  const { stand, press, talk, finish, tick } = await city(page);
+  await stand('v_camp',20.5,30,{'boss:dev':1,v_river_sluice:1,v_river_crossing:1});
+  expect((await talk()).lines.join(' ')).toContain('мост стих');
+  expect((await finish()).flags['talk:f2']).toBe(1);
+  expect((await talk()).lines.join(' ')).toContain('зубной');
+  expect((await finish()).flags['talk:expedition:float']).toBe(1);
+  await stand('v_spray',44.5,7);
+  await press('KeyX',10);
+  expect((await tick(20)).flags.v_float_line).toBe(1);
+  await stand('v_camp',20.5,30);
+  expect((await talk()).lines.join(' ')).toContain('две четвёрки');
+  expect((await finish()).flags.v_float_delivered).toBe(1);
+  await talk();
+  await finish();
+  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).save.heartShards)).toBe(1);
+});
+
 test('Varzob • physical return over all nine borders',async({page})=>{
   const {stand,press,tick}=await city(page);
   const flags={'boss:serpent':1,v_road_done:1,v_road_brief:1,v_river_sluice:1};

@@ -72,6 +72,13 @@ export function whereNext(s: SaveData): NextGoal {
           'Тахтаҳо маҳкам шуданд. Аз рафҳои рости Ҷар ба панҷараи боло бирас ва аз миёна ҷаҳ.',
           'The deck is secure. Climb the right-hand ledges at the Cliff and jump through the upper hatch.') };
     }
+    if (!next.room && s.flags[CLIFF.crossing] && s.visited.includes('v_ledge') &&
+        !s.flags['boss:dev'] && !s.bosses.includes('dev')) {
+      return { zone: 'varzob', room: 'v_bridge',
+        text: local('На Карнизе поднимись по доскам к левому выходу. На мосту шаг за метку начнёт бой с Девом.',
+          'Дар Карниз аз тахтаҳо ба баромади чап баро. Аз нишонаи пул гузарӣ, ҷанг бо Дев сар мешавад.',
+          'Climb the Cornice boards to the left exit. Crossing the deck marker starts Dev’s fight.') };
+    }
     return { zone: 'varzob', room: next.room, text: next.text };
   }
   const coda = afterwatchGoal(s);

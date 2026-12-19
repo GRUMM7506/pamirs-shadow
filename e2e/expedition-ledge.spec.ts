@@ -71,7 +71,7 @@ test('Карниз — закреплённый настил открывает 
 
 
 
-test('Карниз — западные лестницы показывают закрытый мост и оставляют путь назад', async ({ page }, info) => {
+test('Карниз — западные лестницы ведут к Мосту и оставляют путь на Обрыв', async ({ page }, info) => {
   const { tick, chord, walkTo } = await route(page, true);
   for (let i = 0; i < 4 && (await tick()).room === 'v_cliff'; i++) await chord(['Space'], 36, 12);
   expect((await tick()).room).toBe('v_ledge');
@@ -94,7 +94,7 @@ test('Карниз — западные лестницы показывают з
   expect(overlook.y).toBe(28);
   expect(overlook.visited).not.toContain('v_bridge');
   await tick(-1);
-  await page.screenshot({ path: info.outputPath('closed-bridge-lookout.png') });
+  await page.screenshot({ path: info.outputPath('bridge-approach.png') });
   await walkTo(13.5);
   await tick(14);
   for (let i = 0; i < 8 && (await tick()).room === 'v_ledge'; i++) await chord(['ArrowDown'], 16, 15);

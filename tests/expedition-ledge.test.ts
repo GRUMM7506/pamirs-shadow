@@ -29,10 +29,10 @@ test('the paired Cliff hatch requires the finished deck alone and lands safely a
 });
 
 test('unfinished adjacent routes stay rock in all stages; the cache is hidden off the bridge path', () => {
-  for (const id of ['v_bridge', 'v_eagle', 'p_camp', 'p_glacier']) {
+  for (const id of ['v_eagle', 'p_camp', 'p_glacier']) {
     expect(EXPEDITION.some(r => r.id === id)).toBe(false);
   }
-  expect(ledge.rows.every(row => row[0] === '#' && row[89] === '#')).toBe(true);
+  expect(ledge.rows.every((row, y) => row[0] === (y >= 23 && y <= 27 ? '.' : '#') && row[89] === '#')).toBe(true);
   expect(ledge.rows[17].slice(12, 18)).toBe('######');
   expect(ledge.rows[50]).toBe('#'.repeat(12) + '.'.repeat(6) + '#'.repeat(72));
   const box = ents.find(e => e.type === 'coins')!;

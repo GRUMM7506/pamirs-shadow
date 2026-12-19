@@ -1,4 +1,5 @@
 import { fallsLayout } from '../world/falls-layout';
+import { DEV_BRIDGE } from '../world/expedition-dev-bridge';
 import { TILE, VIEW_H } from '../config';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
@@ -200,6 +201,56 @@ export function varzobStreet(room: RoomDef) {
           box(x + 4, y + 2, 2, 5, '#3c444e');
         }
         break;
+      case 'v_bridge': {
+        const floor = DEV_BRIDGE.deck * T;
+        // Medieval masonry at the collars, a timber-and-iron span above the
+        // ravine. The braces terminate in the actual load-bearing stone piers.
+        for (const [left, right] of [[63,73], [75,90], [93,113], [116,123]]) {
+          const x = left * T, width = (right - left) * T;
+          for (let j = 0; j < width; j++) {
+            const f = j / width, sag = Math.round(4 * f * (1 - f) * 26);
+            box(x + j, floor + 15 + sag * .48, 1, 10, '#3b3238');
+            box(x + j, floor + 15 + sag * .48, 1, 2, '#706151');
+            if (j % 16 === 0) box(x + j + 1, floor + 18 + sag * .48, 1, 5, '#97917d');
+            if (j % 12 === 3) box(x + j, floor + 26, 2, Math.max(1, sag - 3), '#454348');
+          }
+          cable(x, floor + 30, x + width, 0, 30);
+        }
+        for (const tx of [DEV_BRIDGE.westGrille, DEV_BRIDGE.eastGrille]) {
+          const x = tx * T + T / 2;
+          for (const dx of [-13, 11]) {
+            box(x + dx, floor - 105, 4, 105, '#3a3741');
+            box(x + dx, floor - 103, 1, 101, '#77736f');
+            box(x + dx - 2, floor - 12, 8, 12, '#615454');
+            box(x + dx - 1, floor - 10, 2, 2, '#baa084');
+          }
+          box(x - 19, floor - 103, 38, 6, '#5a4d51');
+          for (const y of [23, 45, 76]) {
+            box(x - 13, floor - y, 5, 2, '#9e8873');
+            box(x + 11, floor - y, 5, 2, '#9e8873');
+          }
+        }
+        // A flush ribbed iron strip is a commitment cue, not a damage tile.
+        const mark = DEV_BRIDGE.wakeRight * T;
+        box(mark - 12, floor - 5, 24, 5, '#453e43');
+        for (let j = -10; j < 11; j += 4) box(mark + j, floor - 5, 2, 3, '#ba8c59');
+        const lampX = 117 * T - 4;
+        box(lampX + 6, floor - 30, 3, 30, '#6e5549');
+        box(lampX, floor - 30, 9, 2, '#716052');
+        lamp(lampX, floor - 28);
+        // No glow in the concealed stone niche.
+        const px = 141 * T, py = 27 * T;
+        box(px, py, 5 * T, 2 * T, '#29272e');
+        for (let row = 0; row < 5; row++) {
+          for (let col = 0; col < 8; col++) {
+            const x = px + 9 * col + (row % 2) * 4, y = py + 6 * row + 1;
+            box(x, y, 7, 4, (row + col * 5) % 6 < 2 ? '#413941' : '#343138');
+            box(x, y, 7, 1, '#48404a');
+          }
+        }
+        box(px, py, 5 * T, 2, '#201e27');
+        break;
+      }
       case 'v_ledge': {
         // The old watch bracket is socketed into the west buttress. The
         // hanging plumb line and scraped rock tell the story without a switch.

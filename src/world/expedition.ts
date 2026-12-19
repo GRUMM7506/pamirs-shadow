@@ -14,6 +14,7 @@ import { bridge } from './expedition-bridge';
 
 import { cliff } from './expedition-cliff';
 import { ledge } from './expedition-ledge';
+import { devBridge } from './expedition-dev-bridge';
 import { kishlak } from './expedition-kishlak';
 import { falls } from './expedition-falls';
 import { lowerVarzob } from './expedition-varzob';
@@ -619,6 +620,6 @@ export const EXPEDITION: RoomDef[] = [
   ...upper,
   ...lanterns,
   ...bridge,
-  ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge,
+  ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge, ...devBridge,
   ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep,
 ];
