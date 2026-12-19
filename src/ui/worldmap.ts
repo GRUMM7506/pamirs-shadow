@@ -5,6 +5,7 @@ import { boundaries, mapAnchor, CELL_H, CELL_W, parseRoom, type RoomDef } from '
 import { allRooms, roomAtCell, worldRevision } from '../world/world';
 import { atlas, expedition } from '../world/expedition-mode';
 import { CAVE_MOUTH_ROOM, caveMouthCheckpoint, isAuthoredCaveMouth } from '../world/cave-mouth';
+import { FANN_ROOTS_ROOM, ROOTS_SECRET, isAuthoredFannRoots, rootsCheckpoint } from '../world/fann-roots';
 import { ZONES } from '../world/zones';
 
 export interface Door {
@@ -30,6 +31,8 @@ export interface RoomInfo {
   fresco: string[];
   /** Ключи тайников комнаты (как в save.collected). */
   secrets: string[];
+  /** Не каждый сохранённый тайник раскрывается подсказками картографа. */
+  hintedSecrets: string[];
 }
 
 let revision = -1;
@@ -78,6 +81,8 @@ export function roomInfos(): Map<string, RoomInfo> {
       run(open,doors);
       run(veiled,hidden);
     }
+    const secrets = pr.ents.filter((e) => e.type === 'secret').map((e) => typeof e.key === 'string' ? e.key : `secret:${def.id}:${e.x},${e.y}`);
+    const concealed = expedition && !atlas && isAuthoredFannRoots(def);
     infos.set(def.id, {
       def,
       doors,
@@ -87,7 +92,8 @@ export function roomInfos(): Map<string, RoomInfo> {
       npc: def.id === 'k_sharif_shop' || pr.ents.some((e) => e.type === 'npc'),
       shrine: pr.ents.some((e) => e.type === 'shrine'),
       fresco: pr.ents.filter((e) => e.type === 'fresco').map((e) => String(e.id)),
-      secrets: pr.ents.filter((e) => e.type === 'secret').map((e) => typeof e.key === "string" ? e.key : `secret:${def.id}:${e.x},${e.y}`),
+      secrets,
+      hintedSecrets: concealed ? secrets.filter(k => k !== ROOTS_SECRET) : secrets,
     });
   }
   return infos;
@@ -101,6 +107,7 @@ export function travelStops(visited: readonly string[], flags: Record<string, nu
     // An imported visit is not the public opening. Do not advertise a
     // short ride into an Expedition samovar whose two gates are both shut.
     if (expedition && !atlas && isAuthoredCaveMouth(info.def) && caveMouthCheckpoint(flags) !== CAVE_MOUTH_ROOM) continue;
+    if (expedition && !atlas && isAuthoredFannRoots(info.def) && rootsCheckpoint(flags) !== FANN_ROOTS_ROOM) continue;
     out.push(info.def);
   }
   return out.sort((a, b) => a.x - b.x || a.y - b.y);
@@ -249,7 +256,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       ctx.fillStyle = '#e0c898';
       ctx.fillRect(x + w - 4, y + 2, 2, 2);
     }
-    if (p.save.flags['map:secrets'] && info.secrets.some((k) => !p.save.collected.includes(k))) {
+    if (p.save.flags['map:secrets'] && info.hintedSecrets.some((k) => !p.save.collected.includes(k))) {
       // вопросик картографа: тут что-то спрятано
       ctx.fillStyle = MAP_NEW;
       const qx = x + w - 5;

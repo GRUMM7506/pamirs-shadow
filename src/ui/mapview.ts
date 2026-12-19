@@ -290,7 +290,7 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, p: Play, r: MapRect,
     const corner: IconName[] = [];
     if (info.merchant) corner.push('shop');
     if (info.fresco.some((f) => !p.save.frescoes.includes(f))) corner.push('fresco');
-    if (p.save.flags['map:secrets'] && info.secrets.some((k) => !p.save.collected.includes(k))) corner.push('secret');
+    if (p.save.flags['map:secrets'] && info.hintedSecrets.some((k) => !p.save.collected.includes(k))) corner.push('secret');
     corner.forEach((ic, i) => {
       if (big) drawIcon(ctx, ic, x + w - 7 - i * 11, y + 7);
       else {

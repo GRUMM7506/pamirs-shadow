@@ -15,11 +15,14 @@ export const MAZE_LAYOUT={
   launch:[107,111,28],
   drift:[
     [108,116,28],[108,116,31],[108,116,34],[105,113,37],
-    [102,111,40],[100,108,43],
+    [102,111,40],
   ],
   driftFloor:46,
+  rootsMouth:[73,76,50],
+  rootsBypass:[72,108,43],
+  rootsTreads:[46,49],
   lurker:[84,45],
-  future:[[0,6,0,10],[73,50,76,50]],
+  future:[[0,6,0,10]],
 } as const;
 
 const m=MAZE_LAYOUT;
@@ -28,7 +31,9 @@ export const maze=build('k_maze','Развилка',-15,13,['1111','0001','0011'
   blocks:[
     [0,11,82,16],[...m.gallerySwell],[83,14,89,16],
     [91,28,107,33],[117,28,119,33],
-    [61,46,118,49],
+    [61,46,72,49],[77,46,118,49],
+    // The footing supports the bypass and screens the return hatch from the lower drift.
+    [77,44,77,45],
     [1,1,10,3],[18,1,34,3],[37,1,53,2],[72,1,89,5],
     [112,17,118,19],
   ],
@@ -37,11 +42,14 @@ export const maze=build('k_maze','Развилка',-15,13,['1111','0001','0011'
     [90,m.shoulder[1],m.shoulder[2]],
     ...m.ascentTreads.map((f):[number,number,number]=>[...m.ascent,f]),
     [...m.practice],
+    [...m.rootsBypass],
+    ...m.rootsTreads.map((f):[number,number,number]=>[m.rootsMouth[0],m.rootsMouth[1],f]),
     ...m.drift.map(([l,r,f]):[number,number,number]=>[l,r,f]),
   ],
   openings:[
     [m.east[0],m.east[1],m.east[0],m.east[2]],
     [m.mouth[0],m.mouth[2],m.mouth[1],m.mouth[2]],
+    [m.rootsMouth[0],m.rootsMouth[2],m.rootsMouth[1],m.rootsMouth[2]],
   ],
 },[
   {type:'start',x:m.start[0],y:m.start[1]},
@@ -70,6 +78,10 @@ export const maze=build('k_maze','Развилка',-15,13,['1111','0001','0011'
     text:'Люк наверху ведёт в Кристальный ход.',
     textTg:'Даричаи боло ба Гузаргоҳи булӯр мебарад.',
     textEn:'The hatch above leads to the Crystal Passage.'},
+  {type:'sign',x:78,y:42,wall:true,
+    text:'К Корням — люк слева под настилом. В забой спускаться не нужно.',
+    textTg:'Ба Решаҳо аз даричаи чапи зери тахта фуро. Ба нақби кӯҳна даромадан лозим нест.',
+    textEn:'The Roots hatch is left under the boards. You can skip the lower workings.'},
   {type:'sign',x:100,y:45,wall:true,
     text:'В нижнем забое притаились тени. Обратный подъём справа.',
     textTg:'Дар нақби поён сояҳо пинҳонанд. Роҳи бозгашт аз рост аст.',

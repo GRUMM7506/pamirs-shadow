@@ -545,7 +545,7 @@ export class PauseMenu implements Modal {
       const nx = whereNext(s, p.def.id);
       const nz = ZONES[nx.zone];
       // The Lake-to-Steps cue still needs room for the optional return direction.
-      const detailedRoute = expedition && (nx.zone === 'lake' || (!atlas && (nx.room === 'r_stair' || nx.room === 'r_watch' || nx.room === 'r_threshold_yard' || nx.room === 'r_hall1' || nx.room === 'r_shrine' || nx.room === 'r_court' || nx.room === 'r_temple' || nx.room === 'r_sogd_rail' || nx.room === 'r_sogd_daylight' || nx.room === 'r_market' || nx.room === 'r_crypt' || nx.room === 'r_boss' || nx.room === 'r_deep' || nx.room === 'r_sogd_edict' || nx.room === 'r_sogd_cloth' || nx.room === 'r_sogd_gate_top' || nx.room === 'r_sogd_gate_inside')));
+      const detailedRoute = expedition && (nx.zone === 'lake' || (!atlas && (nx.room === 'k_root' || nx.room === 'k_maze')) || (!atlas && (nx.room === 'r_stair' || nx.room === 'r_watch' || nx.room === 'r_threshold_yard' || nx.room === 'r_hall1' || nx.room === 'r_shrine' || nx.room === 'r_court' || nx.room === 'r_temple' || nx.room === 'r_sogd_rail' || nx.room === 'r_sogd_daylight' || nx.room === 'r_market' || nx.room === 'r_crypt' || nx.room === 'r_boss' || nx.room === 'r_deep' || nx.room === 'r_sogd_edict' || nx.room === 'r_sogd_cloth' || nx.room === 'r_sogd_gate_top' || nx.room === 'r_sogd_gate_inside')));
       const body = wrapText(nx.text, 180).slice(0, detailedRoute ? 4 : 2);
       const ch = 24 + body.length * 11;
       drawPanel(ctx, tx - 6, 50, VIEW_W - tx - 20, ch, { style: 'glass', accent: nz.accent, flat: true });
@@ -557,9 +557,9 @@ export class PauseMenu implements Modal {
       if (route) {
         drawIcon(ctx, 'secret', tx + 5, hy + 5);
         drawText(ctx, 'Тайники в знакомых местах', tx + 14, hy, { color: UI.sel });
-        const places = [...roomInfos().values()].filter((r) => r.secrets.length && s.visited.includes(r.def.id));
+        const places = [...roomInfos().values()].filter((r) => r.hintedSecrets.length && s.visited.includes(r.def.id));
         if (!places.length) drawText(ctx, 'Осмотрись на крышах.', tx, hy + 15, { color: K.faint });
-        places.slice(0, 8).forEach(({ def, secrets }, i) => {
+        places.slice(0, 8).forEach(({ def, hintedSecrets: secrets }, i) => {
           const found = secrets.filter((key) => s.collected.includes(key)).length;
           const color = found === secrets.length ? UI.teal : UI.dim;
           const y = hy + 15 + i * 13;

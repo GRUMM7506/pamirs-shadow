@@ -13,7 +13,7 @@ type W = Window & { __game: Game; __loop: Loop };
 const crystal = 'k_crystal', wing = 'k_shrine', maze = 'k_maze', bats = 'k_bats', roots = 'k_root';
 const slot = 'expedition4:pamir_shadow_slot_0';
 const left = 'ArrowLeft', right = 'ArrowRight', down = 'ArrowDown';
-const jump = 'Space', dash = 'KeyC', light = 'KeyV';
+const jump = 'Space', dash = 'KeyC';
 const kit = ['dash','pogo','swim'];
 const publicProof = 'sogd_public:open';
 const evidence={'sogd_edict:open':1,'sogd_cloth:open':1,'lamp:r_sogd_names:23,14':1,sogd_public:2};
@@ -268,7 +268,7 @@ test('Развилка: западный проём к мышам держит �
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return [Array.from({length:5},(_,i)=>p.map.get(0,6+i)),Array.from({length:4},(_,i)=>p.map.get(73+i,50))];
-  })).toEqual([[1,1,1,1,1],[1,1,1,1]]);
+  })).toEqual([[1,1,1,1,1],[0,0,0,0]]);
   await crossSwell(page,j,right);
   await j.walk(94.45,.25);
   await j.tick(24);
@@ -374,19 +374,25 @@ test('Развилка: единственный живой засадник п�
   await returnWing(j,info);
 });
 
-test('Развилка: нижняя стенка к Корням остаётся камнем даже после оглашения и с Крыльями',async({page},info)=>{
-  const j=await journey(page,{abilities:[...kit,'light','double','wall','hook'],rewards:{fann_echo_addressed:1,h_hatch:1,'boss:shadow':1}});
+test('Развилка: настоящий нижний люк ведёт в Корни и возвращает, обход сверху не требует Крыльев',async({page},info)=>{
+  const j=await journey(page);
   await fromWing(j);
-  await intoDrift(j);
-  // Hold the authentic Light to cross the lurker's optional patrol corridor.
-  await page.keyboard.down(light);
-  try{await j.walk(74.55,.24);}finally{await page.keyboard.up(light);}
-  expect(await feet(j,maze,46)).toMatchObject({deaths:0});
-  const seal=await j.cross(down,roots,105);
-  expect(seal,JSON.stringify(seal)).toMatchObject({room:maze,y:46,grounded:true,deaths:0});
-  expect(await j.preview()).toBeUndefined();
-  expect(seal.visited).not.toContain(roots);
-  await j.snap(info,'maze-real-future-roots-stone');
+  await j.walk(109.5,.22);
+  for(const f of [31,34,37,40])await downFeet(j,maze,f);
+  await j.walk(107.35,.22);
+  await downFeet(j,maze,43);
+  await j.walk(74.55,.23);
+  expect(await feet(j,maze,43)).toMatchObject({hp:5});
+  for(const f of [46,49])await downFeet(j,maze,f);
+  const visited=(await j.read()).visited.includes(roots);
+  expect(await j.preview()).toBe(roots);
+  expect((await j.read()).visited.includes(roots)).toBe(visited);
+  const downToRoots=await j.cross(down,roots,105);
+  expect(downToRoots,JSON.stringify(downToRoots)).toMatchObject({room:roots,y:2,grounded:true,hp:5,abilities:kit});
+  await j.snap(info,'maze-real-roots-hatch-entry');
+  const back=await j.cross(jump,maze,105);
+  expect(back,JSON.stringify(back)).toMatchObject({room:maze,grounded:true,hp:5,abilities:kit});
+  await j.snap(info,'maze-real-return-from-roots');
 });
 
 test('Развилка: обычные прыжки ведут из Святилища в верхний люк Кристального хода и обратно',async({page},info)=>{

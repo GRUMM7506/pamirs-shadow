@@ -56,7 +56,9 @@ test('only the two built seams open; the single Lurker is on supported stone awa
   for (const b of boundaries(maze)) for (let k = 0; k < b.length; k++) {
     const x = b.x + (b.dy ? k : 0), y = b.y + (b.dx ? k : 0);
     const [ex, et, eb] = M.east, [l,r,cy] = M.mouth;
-    const open = (x === ex && y >= et && y <= eb) || (y === cy && x >= l && x <= r);
+    const [rootL, rootR, rootFloor] = M.rootsMouth;
+    const open = (x === ex && y >= et && y <= eb) || (y === cy && x >= l && x <= r) ||
+      (y === rootFloor && x >= rootL && x <= rootR);
     expect(map.get(x,y), `${x},${y}`).toBe(open ? T.EMPTY : T.SOLID);
   }
   expect(ents.filter(e => e.type === 'enemy')).toEqual([{ type: 'enemy', kind: 'lurker', x: M.lurker[0], y: M.lurker[1] }]);

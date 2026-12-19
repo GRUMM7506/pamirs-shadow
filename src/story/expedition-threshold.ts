@@ -13,6 +13,7 @@ import { SOGD_EDICT } from '../world/sogd-edict';
 import { SOGD_CLOTH } from '../world/sogd-cloth';
 import { WING_SHRINE_ROOM } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM } from '../world/fann-maze';
+import { FANN_ROOTS_ROOM } from '../world/fann-roots';
 import { CRYSTAL_ROOM } from '../world/crystal-route';
 import { CAVE_MOUTH_ROOM } from '../world/cave-mouth';
 import { namesCopy } from './expedition-names';
@@ -85,13 +86,27 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (rootsBuilt && room === FANN_ROOTS_ROOM) {
+    if (!publicNames(f)) return yardGoal(NAMES_ROOM,
+      'Сперва нужно огласить имена в Зале.',
+      'Аввал номҳоро дар Толор бихон.',
+      'Read the names aloud in the Hall first.');
+    if (s.saveId !== FANN_ROOTS_ROOM) return { zone: 'caves' as const, room: FANN_ROOTS_ROOM, text: local(
+      'В сухой галерее можно отдохнуть у самовара. К Развилке ведут настилы под верхним люком.',
+      'Дар гузаргоҳи хушк назди самовар дам гир. Аз тахтаҳо ба даричаи боло ва Дуроҳа баро.',
+      'The dry gallery has a samovar. The boards under the roof hatch lead back to the Fork.') };
+    return { zone: 'caves' as const, room: FANN_MAZE_ROOM, text: local(
+      'Восточная арка закрыта. Чтобы вернуться в Развилку, поднимись через люк над настилами.',
+      'Тоқи шарқӣ баста аст. Барои бозгашт ба Дуроҳа аз тахтаҳо ба даричаи боло баро.',
+      'The east arch is sealed. Climb the boards and exit through the roof hatch to the Fork.') };
+  }
   if (mazeBuilt && room === FANN_MAZE_ROOM) {
     if (!publicNames(f)) return yardGoal(NAMES_ROOM,
       'Сперва нужно огласить имена в Зале.',
@@ -101,6 +116,10 @@ export function expeditionThresholdGoal(s: SaveData, room: string | undefined, y
       'К алтарю Крыльев — вправо, мимо знака с пером. Уступы слева служат обычной лестницей.',
       'Ба қурбонгоҳи Болҳо аз назди нишонаи пар ба рост рав. Рафҳои чап зинаҳои одӣ ҳастанд.',
       'For the Wings, go right past the feather mark. The ledges on the left work as ordinary steps.') };
+    if (rootsBuilt && !s.visited.includes(FANN_ROOTS_ROOM)) return { zone: 'caves' as const, room: FANN_ROOTS_ROOM, text: local(
+      'Спустись по правым настилам. Нижний люк слева ведёт к Корням гор.',
+      'Аз тахтаҳои рост фуро. Даричаи поёнии чап ба Решаҳои кӯҳ мебарад.',
+      'Take the boards down on the right. The lower hatch on the left leads to Mountain Roots.') };
     if (crystalBuilt) return { zone: 'caves' as const, room: CRYSTAL_ROOM, text: local(
       'К полке у пера запрыгни с настила двойным прыжком. Верхний люк ведёт к кристаллам, правый проход — к Крыльям.',
       'Аз рӯи тахта бо ду ҷаҳиш ба рафи назди нишонаи пар баро. Даричаи боло ба булӯрҳо, роҳи рост ба Болҳо мебарад.',
