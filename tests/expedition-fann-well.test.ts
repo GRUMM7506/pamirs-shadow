@@ -8,7 +8,7 @@ import { FANN_WELL_HEART, isAuthoredFannWell } from '../src/world/fann-well';
 import { previewOpenings } from '../src/world/preview-passages';
 import { boundaries, CELL_H, CELL_W, parseRoom } from '../src/world/room';
 
-test('both authored seams align and every visible slice requires actual Fann passage evidence',()=>{
+test('Echo and Ascent seams align and every visible slice requires actual Fann passage evidence',()=>{
   const {map,ents}=parseRoom(well), upper=parseRoom(ascent).map, west=parseRoom(echo).map;
   expect(isAuthoredFannWell(well)).toBe(true);
   expect(well.x-(echo.x+2)).toBe(0);
@@ -40,11 +40,11 @@ test('both authored seams align and every visible slice requires actual Fann pas
   ]);
 });
 
-test('future Bolt and Drain collars are bedrock; only the documented native shard is added off the main deck',()=>{
+test('only the new Drain hatch is open at the bottom; the original shard stays off the main deck',()=>{
   const {map,ents}=parseRoom(well);
   for(const b of boundaries(well))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const open=(x===0&&y>=W.west[1]&&y<=W.west[2])||(y===0&&x>=W.north[0]&&x<=W.north[1]);
+    const open=(x===0&&y>=W.west[1]&&y<=W.west[2])||(y===0&&x>=W.north[0]&&x<=W.north[1])||(y===W.drain[2]&&x>=W.drain[0]&&x<=W.drain[1]);
     expect(map.get(x,y),`tile ${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
   const [hx,hy]=W.heart;

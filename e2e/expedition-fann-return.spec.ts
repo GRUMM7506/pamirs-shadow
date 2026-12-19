@@ -349,7 +349,7 @@ for(const [label,rewards,bosses] of [
   });
 }
 
-test('Колодец: оба будущих хода за настоящим камнем даже со старым засовом, обратные настилы сухие',async({page},info)=>{
+test('Колодец: засов не открывает сухую штольню, нижний водослив доступен без расхода Света',async({page},info)=>{
   test.setTimeout(65000);
   const j=await journey(page,{spawn:well,rewards:{...late,[flag]:1},abilities:[...both,'wall','hook']});
   const bytes=await raw(page);
@@ -370,18 +370,20 @@ test('Колодец: оба будущих хода за настоящим к�
   for(const f of [31,34,36,39])await descend(j,well,f);
   await j.walk(47.7,.23);await feet(j,well,42);
   await j.walk(44.5,.23);await j.tick(24);await feet(j,well,44);
-  for(const f of [47,50])await descend(j,well,f);
-  await j.cross(down,drain,100);
-  const lower=await feet(j,well,50);
-  expect(lower.visited).not.toContain(drain);
-  expect(await j.preview()).toBeUndefined();
+  await descend(j,well,47);
+  expect(await j.preview()).toBe(drain);
+  await j.cross([down,jump],drain,100);
+  const lower=await feet(j,drain,2);
   expect(lower.flags.k_fann_drain_latch).toBe(1);
+  expect(lower.light).toBe(0);
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [Array.from({length:5},(_,i)=>p.map.get(89,23+i)),Array.from({length:4},(_,i)=>p.map.get(43+i,50))];
-  })).toEqual([[1,1,1,1,1],[1,1,1,1]]);
-  await j.snap(info,'well-native-dry-drain-stone-floor');
-  for(const f of [47,44])await hop(j,well,f);
+    return Array.from({length:4},(_,i)=>p.map.get(13+i,0));
+  })).toEqual([0,0,0,0]);
+  await j.snap(info,'well-native-lower-seam-dry-drain-catch');
+  await j.cross(jump,well,100);
+  await feet(j,well,47);
+  await hop(j,well,44);
   await aim(page,j,right,6,17);await feet(j,well,42);
   await j.walk(50.25,.22);
   await aim(page,j,right,6,22);await feet(j,well,39);

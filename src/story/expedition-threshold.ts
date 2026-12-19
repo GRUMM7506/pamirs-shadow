@@ -15,6 +15,7 @@ import { WING_SHRINE_ROOM } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM } from '../world/fann-ascent';
+import { FANN_DRAIN_ROOM } from '../world/fann-drain';
 import { FANN_DARK_ROOM, darkWon } from '../world/fann-dark';
 import { FANN_WELL_ROOM, hasFannPassage } from '../world/fann-well';
 import { FANN_ECHO_ROOM, FANN_ECHO_FLAG } from '../world/fann-echo';
@@ -91,13 +92,23 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false, galleryBuilt = false, echoBuilt = false, wellBuilt = false, darkBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false, galleryBuilt = false, echoBuilt = false, wellBuilt = false, darkBuilt = false, drainBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (drainBuilt && room === FANN_DRAIN_ROOM) {
+    if (!s.abilities.includes('swim')) return {zone:'caves' as const,room:FANN_WELL_ROOM,text:local(
+      'Глубже нужен дар пловца. Сухой путь назад к Колодцу ведёт по настилам наверх.',
+      'Барои оби чуқур ҳунари шиновар лозим аст. Аз тахтаҳои боло ба Чоҳ баргард.',
+      'Deep water needs the swimming gift. The dry boards lead back up to the Well.')};
+    return {zone:'caves' as const,room:FANN_WELL_ROOM,text:local(
+      'Под каменным ребром справа есть воздух. Оба дальних хода пока под камнем; назад плыви под тем же ребром.',
+      'Аз паси теғи санг дар рост ҳаво ҳаст. Роҳҳои дур маҳкаманд; аз зери ҳамон санг баргард.',
+      'There is air past the rock lip on the right. Stone seals both far passages; swim back under the same lip.')};
+  }
   if (darkBuilt && room === FANN_DARK_ROOM) {
     if (darkWon(f,s.bosses)) return {zone:'caves' as const,room:FANN_ROOTS_ROOM,text:local(
       'Вернись налево в Корни гор. На сухой галерее снова слышен отзвук.',
