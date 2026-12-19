@@ -612,7 +612,8 @@ function street(c: C, t: number, a: number) {
   drawBackground(c, getBackground('city'), 260 + 60 * smooth(a, 1360, 1690), 18, a);
   c.restore();
   box(c, -120, -45, 720, 360, '#0e082237');
-  const dark = smooth(t, 1490, 1650);
+  // Expedition follows a single call through an inhabited city, not a power cut.
+  const dark = expedition ? 0 : smooth(t, 1490, 1650);
   box(c, -120, -45, 720, 360, 'rgba(5,7,26,' + dark * 0.65 + ')');
   const rand = random(121);
   for (let i = 0; i < 17; i++) {
@@ -636,7 +637,7 @@ function street(c: C, t: number, a: number) {
       box(c, u - 1, v + 6, 6, 1, '#48243f');
     }
   }
-  // A single red lamp stays alive after the wave of dark windows.
+  // The classic cut leaves a single red lamp; Expedition keeps the street alive.
   for (const x of [65, 383]) {
     box(c, x, 51, 6, 247, ink);
     for (const y of [59, 77]) {
@@ -652,7 +653,7 @@ function street(c: C, t: number, a: number) {
     const x = 116 + i * 42;
     box(c, x, 199, 2, 26, ink);
     box(c, x - 4, 195, 10, 6, ink);
-    if (t < 1490 + i * 24 || i === 3) {
+    if (expedition || t < 1490 + i * 24 || i === 3) {
       const col = i === 3 ? '#ff4355' : '#70e4db';
       halo(c, x, 197, 23, col);
       box(c, x - 2, 196, 6, 3, col);

@@ -12,7 +12,7 @@ import { IntroArt, ramp } from './prologue-art';
 import { expedition } from '../world/expedition-mode';
 
 const END = expedition ? 2590 : 2340;
-const roofKnocks = [2467, 2486] as const;
+const lineCuts = 2420;
 const captions: [number, number, string, string, string][] = [
   [420, 554, 'Ты ведь вернёшься?', 'Ту бармегардӣ, ҳамин тавр?', "You'll come back, won't you?"],
   [568, 664, 'Я обещал.', 'Ман ваъда додам.', 'I promised.'],
@@ -39,10 +39,13 @@ if (expedition) {
     '[ Вызов по линии 04 ]', '[ Занг аз хати 04 ]', '[ Incoming call on line 04 ]'];
   captions[5] = [2105, 2209,
     'Да, слышу вас. Я на крыше.', 'Ҳа, мешунавам. Ман дар бомам.', 'Yes, I hear you. I’m on the roof.'];
+  // The caller is heard by the courier, never by the audience. No address arrives.
+  captions[6] = [2212, 2309,
+    'Ставню заклинило? Вы целы?', 'Дарича дармонд? Осеб надидед?', 'The shutter’s stuck? Are you hurt?'];
   captions.push(
-    [2340, 2465, 'Не получается выбраться? Стукните дважды.', 'Баромада наметавонед? Ду бор тақ-тақ кунед.', 'Can’t get out? Knock twice.'],
-    [2466, 2514, '[ Тук. Тук. ]', '[ Тақ. Тақ. ]', '[ Knock. Knock. ]'],
-    [2515, 2589, 'Я услышал. Спущусь к вам.', 'Шунидам. Ба наздатон мефароям.', 'I heard you. I’ll come down.'],
+    [2311, lineCuts - 2, 'Я приду. Скажите только, где вы.', 'Меоям. Фақат гӯед, ки куҷоед.', 'I’ll come. Just tell me where you are.'],
+    [lineCuts, 2477, '[ Треск. Связь оборвалась. ]', '[ Хиширрос. Алоқа канда шуд. ]', '[ Static. The line goes dead. ]'],
+    [2479, 2589, 'На базаре ещё не спят. Спрошу там.', 'Дар бозор ҳоло ҳам одам ҳаст. Он ҷо мепурсам.', 'The bazaar’s still open. I’ll ask there.'],
   );
 }
 const places: [number, number, string, string, string][] = [
@@ -101,7 +104,7 @@ export class Prologue implements Scene {
       return;
     }
     this.music?.tick(this.tick);
-    if (expedition && roofKnocks.some((knock) => knock === this.tick)) sound.sfx('step', 0.8);
+    if (expedition && this.tick === lineCuts) sound.sfx('cut', 0.38);
     if (this.tick === 1900) {
       const p = (this.preview = new Play(this.game, newSave(), -1));
       p.cinematic = true;
@@ -109,6 +112,7 @@ export class Prologue implements Scene {
       p.banner = null;
     }
     if (this.preview) {
+      if (expedition) this.preview.cinematicLine = this.tick < 2105 ? 'call' : this.tick < lineCuts ? 'linked' : 'idle';
       this.preview.time++;
       this.preview.heroView.update(this.preview);
     }
@@ -141,7 +145,7 @@ export class Prologue implements Scene {
         });
       }
       c.restore();
-      if (expedition && !this.still && t >= roofKnocks[0]) this.roofEcho(c, t, this.preview);
+      if (expedition && !this.still && t >= lineCuts && t < lineCuts + 92) this.contactSparks(c, t - lineCuts, this.preview);
     }
     const bars = 17 * (1 - ramp(t, 2030, 2110));
     c.fillStyle = '#060512';
@@ -182,7 +186,7 @@ export class Prologue implements Scene {
     addTap({ x0: x - 85, x1: x, y0: y - 21, y1: y, ax: x - 42, ay: y - 10, sel: true });
     c.restore();
   }
-  private roofEcho(c: CanvasRenderingContext2D, t: number, p: Play) {
+  private contactSparks(c: CanvasRenderingContext2D, age: number, p: Play) {
     const { zoom, viewW, viewH } = p.cam;
     // Same anchor as the line 04 waveform: 12 px for its post and 13 px for the screen offset.
     const sx = (35 * TILE + 1 - Math.min(p.map.pw - viewW, snap(p.cam.rx(1) * zoom) / zoom)) * zoom - FRAME.ox;
@@ -191,24 +195,22 @@ export class Prologue implements Scene {
     c.beginPath();
     c.rect(-FRAME.ox, -FRAME.oy, VIEW_W, 166 + FRAME.oy);
     c.clip();
-    for (const knock of roofKnocks) {
-      const age = t - knock;
-      for (let i = 0; i < 33; i++) {
-        const progress = (age - (i % 5) * 2) / (i % 5 ? 44 + (i % 6) * 3 : 82);
-        if (progress <= 0 || progress >= 1) continue;
-        const spread = 1 - (1 - progress) ** 3;
-        const angle = Math.PI * (1.06 + ((i * 37) % 29) / 29 * .86);
-        const x = Math.round(sx + Math.cos(angle) * spread * (23 + (i * 17) % 50) + 13 * progress ** 2);
-        const y = Math.round(sy + Math.sin(angle) * spread * (26 + (i * 11) % 52) - 18 * progress ** 2);
-        const size = i % 5 === 0 || i % 7 === 0 ? 2 : 1;
-        const alpha = Math.min(1, progress * 19) * (1 - progress) ** 1.25;
-        c.fillStyle = i % 5 === 0 ? '#fff1c1' : i % 3 === 0 ? '#ffc080' : i % 2 === 0 ? '#ff8da0' : '#e25280';
-        c.globalAlpha = .94 * alpha;
-        c.fillRect(x, y, size, size);
-        if (size === 2 && progress > .13 && progress < .63) {
-          c.globalAlpha = .28 * alpha;
-          c.fillRect(x - Math.sign(x - sx), y + 2, 1, 2);
-        }
+    // One brief discharge from the terminal, not two replies from the caller.
+    for (let i = 0; i < 33; i++) {
+      const progress = (age - (i % 5) * 2) / (i % 5 ? 44 + (i % 6) * 3 : 82);
+      if (progress <= 0 || progress >= 1) continue;
+      const spread = 1 - (1 - progress) ** 3;
+      const angle = Math.PI * (1.06 + ((i * 37) % 29) / 29 * .86);
+      const x = Math.round(sx + Math.cos(angle) * spread * (23 + (i * 17) % 50) + 13 * progress ** 2);
+      const y = Math.round(sy + Math.sin(angle) * spread * (26 + (i * 11) % 52) - 18 * progress ** 2);
+      const size = i % 5 === 0 || i % 7 === 0 ? 2 : 1;
+      const alpha = Math.min(1, progress * 19) * (1 - progress) ** 1.25;
+      c.fillStyle = i % 5 === 0 ? '#fff1c1' : i % 3 === 0 ? '#ffc080' : i % 2 === 0 ? '#8ce3d1' : '#719fba';
+      c.globalAlpha = .94 * alpha;
+      c.fillRect(x, y, size, size);
+      if (size === 2 && progress > .13 && progress < .63) {
+        c.globalAlpha = .28 * alpha;
+        c.fillRect(x - Math.sign(x - sx), y + 2, 1, 2);
       }
     }
     c.restore();

@@ -5,6 +5,7 @@ import { newSave } from '../src/game/save';
 import { Npc, pickTalk } from '../src/game/entities/npcs';
 import type { Play } from '../src/game/play';
 import { cityQuote, expeditionConversation, expeditionQuestLines } from '../src/story/expedition-dialogue';
+import { lineFour } from '../src/story/line-four';
 
 describe('Цена света: городские собеседники', () => {
   it('оставляет перевёрнутую пиалу у окна только в чайхане после знакомства', () => {
@@ -100,6 +101,23 @@ describe('Цена света: городские собеседники', () =>
     expect(s.flags['talk:r1']).toBeUndefined();
     s.flags['talk:r1'] = 1;
     expect(expeditionConversation(s, 'rafik')!.key).toBeNull();
+  });
+
+  it('вспоминает обрыв вызова до адреса, а не просьбу постучать в трубку', () => {
+    const s = newSave();
+    for (const [lang, lost, address] of [
+      ['ru', /связь оборвалась|в трубке затрещало/i, /адрес/i],
+      ['tg', /алоқа канда шуд|хиширрос омад/i, /суроға/i],
+      ['en', /line cut out|static/i, /address/i],
+    ] as const) {
+      const toRafik = expeditionConversation(s, 'rafik', lang)!.lines.find(([who]) => who === 'hero')![1];
+      const toSeda = lineFour('desk', lang).find(({ who }) => who === 'hero')!.text;
+      for (const courier of [toRafik, toSeda]) {
+        expect(courier).toMatch(lost);
+        expect(courier).toMatch(address);
+        expect(courier).not.toMatch(/стук|тақ-тақ|knock/i);
+      }
+    }
   });
 
   it('отличает вызов, исправную линию и выслушанного человека', () => {

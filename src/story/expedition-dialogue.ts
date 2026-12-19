@@ -176,9 +176,9 @@ const blocks: Record<string, Row[]> = {
     ],
     [
       'hero',
-      'Я спросил, может ли он выйти. Два стука. Я обещал за ним прийти, а адреса у меня нет.',
-      'Пурсидам, ки баромада метавонад ё не. Ду бор тақ-тақ кард. Ваъда додам, ки меоям, вале суроғаашро намедонам.',
-      'I asked if he could get out. Two knocks. I promised I’d come, but I don’t have an address.',
+      'Ставню заклинило. Я пообещал прийти, а связь оборвалась раньше, чем он назвал адрес. Кто сегодня дежурит?',
+      'Дарича дармондааст. Ваъда додам, ки меоям. Пеш аз он ки суроғаашро гӯяд, алоқа канда шуд. Имрӯз кӣ навбатдор аст?',
+      'His shutter’s stuck. I promised I’d come, but the line cut out before he gave me an address. Who’s on duty?',
     ],
     [
       'rafik',

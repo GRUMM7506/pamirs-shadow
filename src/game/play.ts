@@ -180,6 +180,8 @@ export class Play implements Scene, PlayerHost {
   flash = 0;
   flashColor = '#ffffff';
   cinematic = false;
+  // Only the disposable prologue preview sets this; playable terminals remain idle.
+  cinematicLine: 'call' | 'linked' | 'idle' = 'call';
   time = 0;
   roomTime = 0;
   attack: AttackState | null = null;
@@ -1746,7 +1748,7 @@ export class Play implements Scene, PlayerHost {
     drawShafts(ctx, this.atmos, this.def.id, this.map.pw, camX, camY, this.time, shaft);
     if (expedition) drawFallingWater(ctx, this.def, camX, camY, this.time);
     if (expedition && this.def.id === 'c_roof')
-      lineTerminal(ctx, 35 * TILE + 1 - camX, 24 * TILE - camY, this.cinematic ? 'call' : 'idle', this.time);
+      lineTerminal(ctx, 35 * TILE + 1 - camX, 24 * TILE - camY, this.cinematic ? this.cinematicLine : 'idle', this.time);
     this.liquids.renderBack(ctx, camX, camY, this.time);
     if(this.lakeCurrents) lakeBed(ctx,this.map,camX,camY,viewW,viewH,this.time);
     // на арене стража дымка стелется за бойцами: поверх она выбеливала их контур, и удар читался хуже

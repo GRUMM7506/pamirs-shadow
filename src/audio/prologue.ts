@@ -1,3 +1,5 @@
+import { expedition } from '../world/expedition-mode';
+
 /** An original 39-second miniature, driven only by the scene's 60 Hz clock. */
 export function prologueScore(c: AudioContext, music: AudioNode, fx: AudioNode) {
   const musicLevel = c.createGain();
@@ -104,10 +106,11 @@ export function prologueScore(c: AudioContext, music: AudioNode, fx: AudioNode) 
     tone(110, 2.5, 0.035, false, 0.02, 48);
     air(180, 1.7, 0.13, 0.018);
   });
-  // City rain and successive windows going dark, with descending wooden notes.
+  // Classic: successive lights going out. Expedition: rain and a distant, steady street tune.
   [1360, 1480, 1600].forEach((frame) => cue(frame, () => air(1500, 2.8, 0.12, 0.35, true)));
+  const streetNotes = expedition ? [220, 293.66, 261.63, 220, 293.66] : [293.66, 261.63, 220, 164.81, 146.83];
   [1490, 1532, 1574, 1616, 1658].forEach((frame, i) =>
-    cue(frame, () => pluck([293.66, 261.63, 220, 164.81, 146.83][i]!, 0.027, 1.5)),
+    cue(frame, () => pluck(streetNotes[i]!, 0.027, 1.5)),
   );
   // Antique switchboard: paired mechanical bells, damped between calls.
   [1730, 1820].forEach((frame) =>

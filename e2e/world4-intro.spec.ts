@@ -54,7 +54,7 @@ test('Новая игра, пропуск касанием и продолжен
 });
 test.use({ hasTouch: true });
 
-test('Экспедиция без аудиоустройства доходит до Крыш после двух стуков на 2590-м такте', async ({ page }) => {
+test('Экспедиция без аудиоустройства доходит до Крыш после оборванного вызова на 2590-м такте', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
@@ -185,7 +185,7 @@ test('Экспедиция: титры остаются отдельно от п
   })).toEqual(['Play', 'c_roof', 568, 384, []]);
 });
 
-test('Оба стука на Крыше дают видимые искры, не затрагивая управление и субтитры', async ({ page }) => {
+test('При обрыве связи искры затухают, не затрагивая управление и субтитры', async ({ page }) => {
   await page.goto('/?world=expedition&hd=1');
   await page.waitForFunction(() => (window as unknown as Win).__game?.scene?.id === 'Title');
   const frames = await page.evaluate(() => {
@@ -198,7 +198,7 @@ test('Оба стука на Крыше дают видимые искры, не
     const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
     const c = canvas.getContext('2d')!;
     const read = () => c.getImageData(0, 0, canvas.width, canvas.height).data;
-    return [2462, 2478, 2500, 2588].map(t => {
+    return [2418, 2434, 2455, 2588].map(t => {
       while (scene.tick < t) g.update();
       scene.still = true;
       g.render(1);
@@ -223,4 +223,42 @@ test('Оба стука на Крыше дают видимые искры, не
   expect(frames[2]!.count).toBeGreaterThan(8);
   expect(frames[3]).toEqual({ count: 0, low: 0 });
   expect(frames.every(f => f.low === 0)).toBe(true);
+});
+
+test('Душанбе: жилые окна не гаснут, отключается только линия 04', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?world=expedition&hd=1');
+  await page.waitForFunction(() => (window as unknown as Win).__game?.scene?.id === 'Title');
+  const result = await page.evaluate(() => {
+    const { __game: g, __loop: loop } = window as unknown as Win;
+    loop.stop();
+    (g.scene as Title).mainPick('Вступление');
+    for (let i = 0; i < 80 && (g.scene?.id !== 'Prologue' || g.fading); i++) g.update();
+    const scene = g.scene as unknown as { tick: number; preview: Play | null };
+    const at = (frame: number) => {
+      while (scene.tick < frame) g.update();
+      g.render(1);
+      g.render(1);
+    };
+    // Static rain/camera; count visible warm pixels on the apartment façades.
+    const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+    const ctx = canvas.getContext('2d')!;
+    const windows = (frame: number) => {
+      at(frame);
+      const pixels = ctx.getImageData(0, Math.round(canvas.height * .55),
+        canvas.width, Math.round(canvas.height * .13)).data;
+      let lit = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i]!, g = pixels[i + 1]!, b = pixels[i + 2]!;
+        if (r > 140 && r > g * 1.1 && g > b * 1.12) lit++;
+      }
+      return lit;
+    };
+    const before = windows(1460), after = windows(1666);
+    const states = [2040, 2230, 2460].map(t => { at(t); return scene.preview?.cinematicLine; });
+    return { before, after, states };
+  });
+  expect(result.before).toBeGreaterThan(100);
+  expect(result.after).toBeGreaterThanOrEqual(result.before * .9);
+  expect(result.states).toEqual(['call', 'linked', 'idle']);
 });
