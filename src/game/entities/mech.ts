@@ -4,7 +4,8 @@ import { safetySwitch } from '../../gfx/city-hardware';
 import { lineTerminal } from '../../gfx/line-terminal';
 /** Механизмы мира: мигающие вывески, ворота, светильники-замки, рычаги, течение, камнепад, платформы. */
 import { addressExchange, addressRoute, local } from '../../story/lost-address';
-import { expedition } from '../../world/expedition-mode';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { TEMPLE_LAMP, templeLampOpened, templeLampSolved } from '../../story/expedition-temple';
 import { DialogModal } from '../../ui/dialog';
 import { TILE } from '../../config';
 import { T } from '../../engine/tilemap';
@@ -374,6 +375,7 @@ export class Gate extends Entity {
 export class Lamp extends Entity {
   lit = false;
   charge = 0;
+  private readonly expeditionTemple: boolean;
   constructor(
     p: Play,
     tx: number,
@@ -389,8 +391,10 @@ export class Lamp extends Entity {
     this.y = ty * TILE;
     this.w = 10;
     this.h = 16;
-    this.lit = (p.save.flags[`lamp:${p.def.id}:${tx},${ty}`] ?? 0) > 0;
     this.key = `lamp:${p.def.id}:${tx},${ty}`;
+    this.expeditionTemple = expedition && !atlas && p.def.id === 'r_temple' && flag === TEMPLE_LAMP &&
+      need === 1 && requiresLight && persist;
+    this.lit = this.expeditionTemple ? templeLampSolved(p.save) : (p.save.flags[this.key] ?? 0) > 0;
   }
   key: string;
   private seesHeldLight(p: Play): boolean {
@@ -411,10 +415,12 @@ export class Lamp extends Entity {
     if (this.charge > 60) {
       this.lit = true;
       p.save.flags[this.key] = 1;
-      p.save.flags[this.flag] = (p.save.flags[this.flag] ?? 0) + 1;
+      const already = p.save.flags[this.flag] ?? 0;
+      p.save.flags[this.flag] = this.expeditionTemple ? Math.max(1, already) : already + 1;
       // флаг «открыто» — когда зажжено нужное число светильников
       if ((p.save.flags[this.flag] ?? 0) >= this.need) p.save.flags[this.flag + ':open'] = 1;
       if (this.persist) p.autosave();
+      if (this.expeditionTemple) p.toastMsg(templeLampOpened(), '#ffd46b');
       sound.sfx('lamp');
       sound.sfx('ignite', 1, 0.8);
       p.parts.burst(this.cx, this.cy, 20, '#ffd46b', 2.5, p.rng, 30, 0, 1, PK.GLOW);

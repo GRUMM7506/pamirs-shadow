@@ -4,6 +4,7 @@ import type { Line } from '../ui/dialog';
 import { THRESHOLD } from '../world/panjakent-threshold';
 import { local } from './lost-address';
 import { courtLetterResolved } from './expedition-court';
+import { templeLampSolved } from './expedition-temple';
 
 export const THRESHOLD_KEEPER = 'panjakent_keeper';
 const roles = [
@@ -71,12 +72,35 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
+  if (templeBuilt && room === 'r_temple') {
+    if (templeLampSolved(s)) return yardGoal('r_court',
+      'Внутренняя решётка поднята. Вернуться во Двор можно через восточную дверь.',
+      'Панҷараи дарунӣ боло аст. Аз дари шарқӣ ба Ҳавлӣ баргард.',
+      'The inner grille is up. The east door leads back to the Court.');
+    if (s.abilities.includes('light')) return yardGoal('r_temple',
+      'У храмовой лампы держи Свет. Прямая дорога обратно во Двор открыта.',
+      'Назди чароғаки маъбад тугмаи нурро нигоҳ дор. Роҳи бозгашт ба Ҳавлӣ боз аст.',
+      'Hold Light beside the temple lamp. The return to the Court stays open.');
+    return yardGoal(shrineBuilt ? 'r_shrine' : 'r_court',
+      'Нужен дар света из Святилища. Вернись на восток во Двор, затем в Колонный зал.',
+      'Бахшоиши нур аз оташгоҳ лозим аст. Ба шарқ сӯи Ҳавлӣ, баъд ба толор баргард.',
+      'You need the Shrine’s gift of Light. Return east to the Court, then the Pillared Hall.');
+  }
   if (courtBuilt && room === 'r_court') {
+    if (templeBuilt) return courtLetterResolved(s)
+      ? yardGoal('r_temple',
+        'К Храму огня поднимись по голубым столбам и иди налево. Колонный зал справа.',
+        'Ба Хонаи оташ аз сутунҳои кабуд боло раву ба чап гард. Толор аз рост аст.',
+        'Climb by the blue posts and head left for the Fire Temple. The Hall is to the right.')
+      : yardGoal('r_temple',
+        'К храму ведёт верхняя галерея налево. Письмо Зухры внизу можно забрать отдельно.',
+        'Равоқи боло аз чап ба маъбад мебарад. Мактуби Зуҳро дар поён аст; гирифтани он шарт нест.',
+        'The upper left gallery leads to the temple. Zuhra’s letter below is optional.');
     if (!courtLetterResolved(s)) return yardGoal('r_court',
       'Письмо Зухры можно забрать в нижней почтовой нише. Для выхода оно не нужно.',
       'Мактуби Зуҳро дар тоқчаи поён аст. Он барои баромадан лозим нест.',

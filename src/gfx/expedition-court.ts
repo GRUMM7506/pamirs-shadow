@@ -94,6 +94,12 @@ export function courtArchitecture(room:RoomDef) {
     ctx.restore();
     for(const [l,r] of [[5,14],[18,27],[31,39],[52,57]] as const)
       dwelling(l*t,r*t,11*t,true);
+    // Shared western mouth: the lintel meets the temple's heavier fired
+    // tiles without replacing the blue residential rhythm farther east.
+    post(2*t,6*t,11*t,true);
+    box(0,6*t-7,2*t+12,7,'#986a53');
+    box(0,6*t-6,2*t+9,2,'#bb9270');
+    box(4,11*t-2,19,2,'#a97a5c');
     dwelling(50*t,57*t,28*t,true);
     dwelling(80*t,87*t,28*t,false);
     dwelling(63*t,72*t,59*t,false);

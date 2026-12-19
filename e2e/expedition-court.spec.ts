@@ -409,7 +409,7 @@ test('Двор: письмо Зухры берётся внизу и сохра�
   expect(await letters(page)).toEqual([]);
 });
 
-test('Двор: жилая галерея читается отдельно; дверь Храма и нижний ход Рынка ещё запечатаны',async({page},info)=>{
+test('Двор: жилая галерея ведёт к Храму; нижний ход Рынка ещё запечатан',async({page},info)=>{
   const j=await courtJourney(page,[...kit,'light'],'l_cave',win,['nahang']);
   await enterCourt(j);
   // This independent geometry test isolates the gallery shaft after the main
@@ -424,9 +424,10 @@ test('Двор: жилая галерея читается отдельно; д�
   await feet(j,court,11);
   await j.walk(15.5,.34);
   await j.picture(info,'court-blue-domestic-gallery');
-  const closed=await j.through(left,'r_temple',120);
-  expect(closed).toMatchObject({room:court,y:11,hp:5,wet:false,deaths:0});
-  expect((await j.preview()).neighbor).toBeUndefined();
+  const open=await j.through(left,'r_temple',120);
+  expect(open).toMatchObject({room:'r_temple',y:11,hp:5,wet:false,deaths:0});
+  const returned=await j.through(right,court,60);
+  expect(returned).toMatchObject({room:court,y:11,hp:5,wet:false,deaths:0});
   const boundary=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return [
@@ -434,8 +435,9 @@ test('Двор: жилая галерея читается отдельно; д�
       ...Array.from({length:6},(_,i)=>p.map.get(42+i,p.map.h-1)),
     ];
   });
-  expect(boundary).toEqual(Array(11).fill(1));
-  for(const id of ['r_temple','r_market']) expect((await j.read()).visited).not.toContain(id);
+  expect(boundary).toEqual([...Array(5).fill(0),...Array(6).fill(1)]);
+  expect((await j.read()).visited).toContain('r_temple');
+  expect((await j.read()).visited).not.toContain('r_market');
 });
 
 test('Двор: старый глиняный тайник отдельно от письма, монеты однажды и сухой выход',async({page},info)=>{

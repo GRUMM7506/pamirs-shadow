@@ -5,9 +5,11 @@ import { yardArchitecture } from './expedition-yard';
 import { hallArchitecture } from './expedition-hall';
 import { shrineArchitecture } from './expedition-shrine';
 import { courtArchitecture } from './expedition-court';
+import { templeArchitecture } from './expedition-temple';
 import { NAHANG_ROUTE } from '../world/expedition-nahang';
 import { openingInView, previewOpenings, type PreviewOpening } from '../world/preview-passages';
-import { TILE } from '../config';
+import { TILE, VIEW_H } from '../config';
+import { drawBackground, getBackground } from './backgrounds';
 import { Tilemap } from '../engine/tilemap';
 import { boundaries, CELL_W, CELL_H, ownsCell, parseRoom, type RoomDef } from '../world/room';
 import { ZONES } from '../world/zones';
@@ -56,7 +58,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number) {
     if (room.indoor || (sx >= 0 && sx < map.w && sy >= 0 && sy < map.h && back[sy * map.w + sx]))
       wall[y * cell.w + x] = 1;
   }
-  const paint = stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? pamirArchitecture(room.id, true)
+  const paint = stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);
@@ -207,7 +209,7 @@ export class AdjacentCells {
     c.translate(x, y);
   }
 
-  draw(c: CanvasRenderingContext2D, x: number, y: number): void {
+  draw(c: CanvasRenderingContext2D, x: number, y: number, fx = x, fy = y, viewH = VIEW_H, time = 0): void {
     const cell = this.current;
     if (!cell) return;
     // Keep one image warm when backing away from the same doorway.
@@ -219,8 +221,22 @@ export class AdjacentCells {
       this.imageY = shiftY;
       this.baked = cell;
     }
-    // Preserve alpha: both rooms share the actual layer of sky and atmospheric
-    // haze. Tinting this rectangle made cut-outs look like a second sky panel.
-    c.drawImage(this.image, cell.x + this.imageX - x, cell.y + this.imageY - y);
+    const drawX = cell.x + this.imageX - x, drawY = cell.y + this.imageY - y;
+    // Looking out of the Fire Temple, there is no outdoor backing to
+    // share. Borrow the real Court skyline only inside this eligible strip;
+    // its stone and the Temple interior still draw on top.
+    if (this.room.id === 'r_temple' && this.room.indoor && cell.room.id === 'r_court' && !cell.room.indoor) {
+      c.save();
+      const strip = new Path2D();
+      strip.rect(drawX, drawY, this.image.width, this.image.height);
+      c.clip(strip);
+      c.translate(fx - x, fy - y);
+      const bottom = (cell.room.y + cell.room.h - this.room.y) * H;
+      drawBackground(c, getBackground(cell.room.zone), this.room.x * W + fx, Math.max(0, bottom - viewH - fy), time, true);
+      c.restore();
+    }
+    // Otherwise both rooms share the ordinary background. Preserve alpha
+    // rather than adding a dark rectangle to matched outdoor vistas.
+    c.drawImage(this.image, drawX, drawY);
   }
 }
