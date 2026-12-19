@@ -135,7 +135,8 @@ export const deep: RoomDef[] = [
         [74, 40, 76, 41],
         [71, 40, 73, 43],
         [63, 41, 72, 45],
-        [57, 46, 60, 49],
+        // Keep the lower route, but level off the narrow, empty keel pit.
+        [52, 46, 60, 49],
         [46, 39, 48, 42],
         [49, 44, 51, 49],
         [31, 39, 36, 49],
@@ -150,7 +151,9 @@ export const deep: RoomDef[] = [
         [75, 24, 85, 24],
         [35, 42, 48, 49],
         [61, 43, 70, 49],
-        [77, 36, 87, 41],
+        // This is the stern bulkhead, not a bypass around the manifest.
+        [77, 36, 88, 41],
+        [71, 42, 88, 49],
       ],
       pockets: [[77, 37, 86, 39]],
       water: [[0, 0, 89, 50]],
