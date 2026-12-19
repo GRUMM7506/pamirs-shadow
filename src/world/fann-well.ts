@@ -1,5 +1,7 @@
 import type { RoomDef } from './room';
 import { FANN_ASCENT_ROOM, isAuthoredFannAscent } from './fann-ascent';
+import { isAuthoredFannDark, darkWon } from './fann-dark';
+import { isAuthoredFannRoots } from './fann-roots';
 import { FANN_ECHO_FLAG, isAuthoredFannEcho } from './fann-echo';
 import { publicNames, SOGD_NAMES } from './sogd-names';
 
@@ -14,11 +16,11 @@ export function isAuthoredFannWell(def: Pick<RoomDef, 'id' | 'w' | 'h' | 'footpr
 
 export function hasFannPassage(flags: Record<string, number>, bosses: readonly string[]): boolean {
   // Only actual Echo proof or a completed encounter, never room visits or latch history.
-  return (flags[FANN_ECHO_FLAG] ?? 0) > 0 || (flags['boss:dark'] ?? 0) > 0 || bosses.includes('dark');
+  return (flags[FANN_ECHO_FLAG] ?? 0) > 0 || darkWon(flags, bosses);
 }
 
 export function fannPassageRoom(def: Parameters<typeof isAuthoredFannWell>[0]): boolean {
-  return isAuthoredFannEcho(def) || isAuthoredFannAscent(def) || isAuthoredFannWell(def);
+  return isAuthoredFannEcho(def) || isAuthoredFannAscent(def) || isAuthoredFannWell(def) || isAuthoredFannRoots(def) || isAuthoredFannDark(def);
 }
 
 export function wellCheckpoint(flags: Record<string, number>, bosses: readonly string[]): string {

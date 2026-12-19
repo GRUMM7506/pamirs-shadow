@@ -15,6 +15,7 @@ import { WING_SHRINE_ROOM } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM } from '../world/fann-ascent';
+import { FANN_DARK_ROOM, darkWon } from '../world/fann-dark';
 import { FANN_WELL_ROOM, hasFannPassage } from '../world/fann-well';
 import { FANN_ECHO_ROOM, FANN_ECHO_FLAG } from '../world/fann-echo';
 import { FANN_GALLERY_ROOM } from '../world/fann-gallery';
@@ -90,13 +91,23 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false, galleryBuilt = false, echoBuilt = false, wellBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false, galleryBuilt = false, echoBuilt = false, wellBuilt = false, darkBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (darkBuilt && room === FANN_DARK_ROOM) {
+    if (darkWon(f,s.bosses)) return {zone:'caves' as const,room:FANN_ROOTS_ROOM,text:local(
+      'Вернись налево в Корни гор. На сухой галерее снова слышен отзвук.',
+      'Ба чап, ба Решаҳои кӯҳ баргард. Дар гузаргоҳи хушк боз акси садо меояд.',
+      'Return left to Mountain Roots. The dry gallery carries an echo again.')};
+    return {zone:'caves' as const,room:FANN_DARK_ROOM,text:local(
+      'За меткой на полу начнётся бой. До неё можно уйти налево; удар по кристаллу вернёт Свет.',
+      'Паси нишонаи фарш ҷанг сар мешавад. То нишона ба чап баргард; зарба ба булӯр нур медиҳад.',
+      'The fight starts past the floor mark. Before it you can leave to the left; strike the crystal to regain Light.')};
+  }
   if (wellBuilt && room === FANN_WELL_ROOM) {
     if (!publicNames(f)) return yardGoal(NAMES_ROOM,
       'Сперва нужно огласить имена в Зале.',
@@ -171,6 +182,14 @@ export function expeditionThresholdGoal(s: SaveData, room: string | undefined, y
       'Сперва нужно огласить имена в Зале.',
       'Аввал номҳоро дар Толор бихон.',
       'Read the names aloud in the Hall first.');
+    if (darkBuilt && darkWon(f,s.bosses)) return {zone:'caves' as const,room:FANN_ROOTS_ROOM,text:local(
+      'После боя прислушайся у плит в сухой галерее, левее самовара.',
+      'Пас аз ҷанг аз чапи самовор, назди сангҳои гузаргоҳи хушк гӯш кун.',
+      'After the fight, listen by the slabs in the dry gallery left of the samovar.')};
+    if (darkBuilt && hasFannPassage(f,s.bosses)) return {zone:'caves' as const,room:FANN_DARK_ROOM,text:local(
+      'Отдохни у самовара, затем иди направо. Отзвук открыл восточную решётку к Сердцу тьмы.',
+      'Назди самовор дам гир, баъд ба рост рав. Акси садо панҷараи шарқии Дили торикиро кушод.',
+      'Rest at the samovar, then head right. The echo opened the east grille to the Heart of Darkness.')};
     if (s.saveId !== FANN_ROOTS_ROOM) return { zone: 'caves' as const, room: FANN_ROOTS_ROOM, text: local(
       'В сухой галерее можно отдохнуть у самовара. К Развилке ведут настилы под верхним люком.',
       'Дар гузаргоҳи хушк назди самовар дам гир. Аз тахтаҳо ба даричаи боло ва Дуроҳа баро.',

@@ -21,14 +21,16 @@ export const ROOTS_LAYOUT={
   lurker:[123,47],
   niche:[139,43,143,44],
   purse:[141,44],
-  future:[[149,23,149,27],[13,50,16,50],[133,50,136,50]],
+  darkMouth:[149,23,27],
+  darkGate:148,
+  future:[[13,50,16,50],[133,50,136,50]],
 } as const;
 
 const r=ROOTS_LAYOUT;
 export const roots=build('k_root','Корни гор',-16,16,['00011','11111','10001'],{
   sealBoundaries:true,piers:[],
   blocks:[
-    [91,1,96,5],[113,1,119,6],[136,1,148,3],
+    [91,1,96,5],[113,1,119,6],[136,1,148,3],[148,17,148,22],
     [90,11,100,16],[110,11,134,16],[...r.vesselFoot],
     [0,28,20,33],[27,28,71,33],[...r.rise],[80,28,127,33],[136,28,149,33],
     [1,46,28,49],[121,48,148,49],
@@ -41,10 +43,12 @@ export const roots=build('k_root','Корни гор',-16,16,['00011','11111','1
   ],
   pockets:[[...r.niche]],
   openings:[[r.roof[0],r.roof[2],r.roof[1],r.roof[2]],
-    [r.ascentMouth[0],r.ascentMouth[1],r.ascentMouth[0],r.ascentMouth[2]]],
+    [r.ascentMouth[0],r.ascentMouth[1],r.ascentMouth[0],r.ascentMouth[2]],
+    [r.darkMouth[0],r.darkMouth[1],r.darkMouth[0],r.darkMouth[2]]],
 },[
   {type:'start',x:r.rest[0],y:r.rest[1]},
   {type:'save',x:r.rest[0],y:r.rest[1]},
+  {type:'gate',x:r.darkGate,y:r.darkMouth[1],h:r.darkMouth[2]-r.darkMouth[1]+1,flag:'fann_echo_addressed',style:'light'},
   {type:'songEcho',x:r.song[0],y:r.song[1],afterBoss:'dark'},
   {type:'vessel',x:r.vessel[0],y:r.vessel[1],key:'vessel:k_root:39,8'},
   {type:'enemy',kind:'cbug',x:r.cbug[0],y:r.cbug[1]},
@@ -60,9 +64,9 @@ export const roots=build('k_root','Корни гор',-16,16,['00011','11111','1
     textTg:'Аз тахтаҳо ба Дуроҳа баро. Самовор аз чап аст.',
     textEn:'Climb the boards to the Fork. The samovar is to the left.'},
   {type:'sign',x:116,y:27,wall:true,
-    text:'Восточный ход в зал заложен. Внизу осталась старая выработка.',
-    textTg:'Гузаргоҳи шарқии толор маҳкам аст. Дар поён нақби кӯҳна мондааст.',
-    textEn:'Stone seals the eastern hall. The old workings are still below.'},
+    text:'Сердце тьмы — справа за решёткой отклика. Старая выработка внизу.',
+    textTg:'Дили торикӣ аз рост, паси панҷараи акси садост. Нақби кӯҳна дар поён аст.',
+    textEn:'The Heart of Darkness is right, beyond the echo grille. The old workings are below.'},
   {type:'sign',x:35,y:27,wall:true,
     text:'Старики говорили: отзвук возвращался из галереи за старой шахтой.',
     textTg:'Пирон мегуфтанд: акси садо аз галереяи паси нақби кӯҳна бармегашт.',

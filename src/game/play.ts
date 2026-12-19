@@ -5,6 +5,7 @@ import { WING_SHRINE_ROOM, wingCheckpoint } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM, mazeCheckpoint } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM, rootsCheckpoint } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM, ascentCheckpoint, isAuthoredFannAscent } from '../world/fann-ascent';
+import { FANN_DARK_ROOM, darkCheckpoint, darkWon, isAuthoredFannDark } from '../world/fann-dark';
 import { FANN_WELL_ROOM, isAuthoredFannWell, wellCheckpoint } from '../world/fann-well';
 import { FANN_ECHO_ROOM, echoCheckpoint, isAuthoredFannEcho } from '../world/fann-echo';
 import { FANN_GALLERY_ROOM, galleryCheckpoint, isAuthoredFannGallery } from '../world/fann-gallery';
@@ -34,6 +35,7 @@ import { edictArchitecture } from '../gfx/expedition-edict';
 import { clothVaultArchitecture } from '../gfx/expedition-cloth';
 import { westGateArchitecture } from '../gfx/expedition-west-gate';
 import { cisternArchitecture } from '../gfx/expedition-cistern';
+import { fannDarkArchitecture } from '../gfx/expedition-fann-dark';
 import { fannWellArchitecture } from '../gfx/expedition-fann-well';
 import { fannEchoArchitecture } from '../gfx/expedition-echo';
 import { fannGalleryArchitecture } from '../gfx/expedition-gallery';
@@ -153,7 +155,7 @@ function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: n
   const layers = bakeRoom(map, zone, back, seed, scenery, mine);
   // The classic painter uses fixed local beams in this room. The authored
   // mine bakes the new supports from its own geometry instead.
-  if (!(expedition && (isAuthoredFannAscent(def) || isAuthoredFannGallery(def) || (!atlas && (isAuthoredFannEcho(def) || isAuthoredFannWell(def)))))) paintFannMine(layers, id, map);
+  if (!(expedition && (isAuthoredFannAscent(def) || isAuthoredFannGallery(def) || (!atlas && (isAuthoredFannEcho(def) || isAuthoredFannWell(def) || isAuthoredFannDark(def)))))) paintFannMine(layers, id, map);
   if (showVoid && def.footprint) {
     // The atlas void is collision-solid to keep falls from leaking into
     // unowned cells. In this authored room only, don't paint those sentinels
@@ -491,7 +493,8 @@ export class Play implements Scene, PlayerHost {
                 : id === FANN_ASCENT_ROOM ? ascentCheckpoint(this.save.flags)
                   : id === FANN_GALLERY_ROOM ? galleryCheckpoint(this.save.flags)
                     : id === FANN_ECHO_ROOM ? echoCheckpoint(this.save.flags)
-                      : id === FANN_WELL_ROOM ? wellCheckpoint(this.save.flags, this.save.bosses) : id
+                      : id === FANN_WELL_ROOM ? wellCheckpoint(this.save.flags, this.save.bosses)
+                        : id === FANN_DARK_ROOM ? darkCheckpoint(this.save.flags, this.save.bosses) : id
       : id;
     const recoverCaveMouth = id !== caveCheckpoint;
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;
@@ -597,8 +600,10 @@ export class Play implements Scene, PlayerHost {
     if (SHARIF.some((r) => r.id === id)) this.ents.push(new Workshop(!this.save.visited.includes(id)));
     this.ents.push(...ngExtras(this));
     this.ents.push(...placeProps(this));
+    const roomBossWon = def.boss && (expedition && !atlas && !this.rush && isAuthoredFannDark(def)
+      ? darkWon(this.save.flags,this.save.bosses) : this.save.flags['boss:' + def.boss]);
     // вертикальные проходы в соседние комнаты помечены шевронами: дыра в полу — дорога, а не пропасть
-    if (!def.boss || this.save.flags['boss:' + def.boss])
+    if (!def.boss || roomBossWon)
       for (const dr of roomInfos().get(id)?.doors ?? []) {
         if (dr.side !== 'u' && dr.side !== 'd') continue;
         if (getRoom(dr.to)?.secret && !this.save.visited.includes(dr.to)) continue;
@@ -678,7 +683,7 @@ export class Play implements Scene, PlayerHost {
     // арена непобеждённого стража — тишина до пробуждения. Тихо: победный аккорд — только когда страж
     // и правда повержен, а не при входе на арену или повторе боя
     if (this.cinematic) return;
-    if (def.boss && !this.save.flags['boss:' + def.boss]) sound.music(null, true);
+    if (def.boss && !roomBossWon) sound.music(null, true);
     else sound.music(def.boss ? this.zone.music : (def.music ?? this.zone.music));
     this.prepareNextAtmos();
   }
@@ -1352,7 +1357,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

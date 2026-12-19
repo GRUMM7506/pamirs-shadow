@@ -1,6 +1,7 @@
 import { FANN_MAZE_ROOM } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM } from '../world/fann-ascent';
+import { FANN_DARK_ROOM } from '../world/fann-dark';
 import { FANN_WELL_ROOM } from '../world/fann-well';
 import { FANN_ECHO_ROOM } from '../world/fann-echo';
 import { FANN_GALLERY_ROOM } from '../world/fann-gallery';
@@ -123,7 +124,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Ба Чашмаи гарм аз гузаргоҳи боло ба чап рав. Ба рафҳои уқоб фуро.',
         'Take the upper gallery left to the Spring, or drop to the eagle ledges.'),
     };
-    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep'), !!getRoom('r_sogd_edict'), !!getRoom('r_sogd_cloth'), !!getRoom('r_sogd_gate_top'), !!getRoom('r_sogd_gate_inside'), !!getRoom('r_sogd_cistern'), !!getRoom('r_sogd_names'), !!getRoom('k_entry'), !!getRoom('k_crystal'), !!getRoom('k_shrine'), !!getRoom(FANN_MAZE_ROOM), !!getRoom(FANN_ROOTS_ROOM), !!getRoom(FANN_ASCENT_ROOM), !!getRoom(FANN_GALLERY_ROOM), !!getRoom(FANN_ECHO_ROOM), !!getRoom(FANN_WELL_ROOM)) : null;
+    const threshold = !atlas ? expeditionThresholdGoal(s, currentRoom, !!getRoom('r_threshold_yard'), !!getRoom('r_hall1'), !!getRoom('r_shrine'), !!getRoom('r_court'), !!getRoom('r_temple'), !!getRoom('r_sogd_rail'), !!getRoom('r_sogd_daylight'), !!getRoom('r_market'), !!getRoom('r_crypt'), !!getRoom('r_boss'), !!getRoom('r_deep'), !!getRoom('r_sogd_edict'), !!getRoom('r_sogd_cloth'), !!getRoom('r_sogd_gate_top'), !!getRoom('r_sogd_gate_inside'), !!getRoom('r_sogd_cistern'), !!getRoom('r_sogd_names'), !!getRoom('k_entry'), !!getRoom('k_crystal'), !!getRoom('k_shrine'), !!getRoom(FANN_MAZE_ROOM), !!getRoom(FANN_ROOTS_ROOM), !!getRoom(FANN_ASCENT_ROOM), !!getRoom(FANN_GALLERY_ROOM), !!getRoom(FANN_ECHO_ROOM), !!getRoom(FANN_WELL_ROOM), !!getRoom(FANN_DARK_ROOM)) : null;
     if (threshold) return threshold;
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom, !!getRoom('r_stair'), !!getRoom('r_watch')) : null;
     if (lake) return lake;

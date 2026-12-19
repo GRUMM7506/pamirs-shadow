@@ -4,6 +4,7 @@
  */
 import { TILE } from '../../config';
 import { atlas, expedition } from '../../world/expedition-mode';
+import { DARK_ARENA, DARK_SHOT_BOUNDS, darkArenaX, darkWake, darkWon, isAuthoredFannDark } from '../../world/fann-dark';
 import { canWakeOnDevBridge } from '../../world/expedition-dev-bridge';
 import { BRONZE_ARENA, isExpeditionBronzeRoom, onBronzeArenaFloor } from '../../world/expedition-bronze-arena';
 import { CLIFF } from '../../world/varzob-cliff';
@@ -31,6 +32,9 @@ export class BossShot extends Entity {
   life = 0;
   /** Отбит ударом: летит в стража и ранит его. */
   friendly = false;
+  // Authored battle shutters are entity solids, not tiles. Projectiles in
+  // the new Dark arena must obey those jambs too, including after a parry.
+  horizontalBounds?: readonly [number,number];
   constructor(
     x: number,
     y: number,
@@ -54,13 +58,16 @@ export class BossShot extends Entity {
     this.z = 2;
     this.hittable = true;
   }
+  private outsideBattle(): boolean {
+    return !!this.horizontalBounds && (this.x < this.horizontalBounds[0] || this.x+this.w > this.horizontalBounds[1]);
+  }
   override update(p: Play): void {
     this.life++;
     if (this.friendly) {
       this.x += this.vx;
       this.y += this.vy;
       if (this.life % 2 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#fff3c4', 1, 0, PK.GLOW);
-      if (deflectHit(p, this, this.r >= 5 ? 3 : 2, this.vx) || this.life > 120 || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2)) {
+      if (this.outsideBattle() || deflectHit(p, this, this.r >= 5 ? 3 : 2, this.vx) || this.life > 120 || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2)) {
         this.dead = true;
         p.parts.burst(this.cx, this.cy, 6, this.color, 1.5, p.rng, 14);
       }
@@ -83,7 +90,7 @@ export class BossShot extends Entity {
     this.x += this.vx;
     this.y += this.vy;
     const inWater = p.map.at(this.cx, this.cy) === T.WATER;
-    if (this.life > this.maxLife || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2) || (inWater ? !this.water : this.wetOnly)) {
+    if (this.outsideBattle() || this.life > this.maxLife || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2) || (inWater ? !this.water : this.wetOnly)) {
       this.dead = true;
       p.parts.burst(this.cx, this.cy, 6, this.color, 1.5, p.rng, 14);
     }
@@ -3207,26 +3214,54 @@ export class DarkHeart extends Boss {
   override readonly color = '#a88cff';
   tentacles: { x: number; t: number }[] = [];
   alpha = 1;
+  private readonly authoredExpedition: boolean;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty - 4, 26, 26, 36);
     this.flies = true;
     this.hidden = true;
+    this.authoredExpedition = expedition && !atlas && !p.rush && isAuthoredFannDark(p.def);
+    if (this.authoredExpedition) this.touchDamage=0;
   }
+  private combatFloor(p: Play): number {
+    return this.authoredExpedition ? DARK_ARENA.floor * TILE : p.map.ph - 32;
+  }
+
+  override shouldWake(p: Play): boolean {
+    return this.authoredExpedition ? darkWake(p.player,p.save.flags) : super.shouldWake(p);
+  }
+
+  override update(p: Play): void {
+    super.update(p);
+    if (this.authoredExpedition) {
+      // Zero-damage calls still stagger in Play. Suppress contact itself
+      // until the introduction ends and while the teleport is invisible.
+      this.touchDamage=!this.awake || this.introT>0 || this.dyingT>0 || this.alpha<.18 ? 0 : 1;
+    }
+  }
+
+  protected override grantVictoryCoins(p: Play): void {
+    // Don't orphan the original reward as drops if the player closes during victory.
+    if (this.authoredExpedition) p.save.coins += 40;
+    else super.grantVictoryCoins(p);
+  }
+
   override idle(): void {
     this.y = this.homeY + Math.sin(this.animT * 0.04) * 5;
   }
   override fight(p: Play): void {
     const pl = p.player;
+    const authored=this.authoredExpedition, floor=this.combatFloor(p), previous=p.ents.length;
     // щупальца
     for (const t of this.tentacles) {
       t.t++;
-      if (t.t > 40 && t.t < 70 && Math.abs(pl.cx - t.x) < 10 && pl.y + pl.body.h > p.map.ph - 32 - 44) p.damage(1, t.x);
+      if (t.t > 40 && t.t < 70 && Math.abs(pl.cx - t.x) < 10 && pl.y + pl.body.h > floor - 44) p.damage(1, t.x);
     }
     this.tentacles = this.tentacles.filter((t) => t.t < 80);
     switch (this.state) {
       case 0: {
-        const tx = pl.cx + Math.cos(this.stateT * 0.02) * 90;
-        const ty = 128 + Math.sin(this.stateT * 0.03) * 22;
+        const target = pl.cx + Math.cos(this.stateT * 0.02) * 90;
+        const tx = authored ? darkArenaX(target, this.w) : target;
+        const ty = (authored ? floor - 78 : 128) + Math.sin(this.stateT * 0.03) * 22;
         this.x += (tx - this.cx) * 0.02;
         this.y += (ty - this.cy) * 0.02;
         if (this.stateT > 100 - this.phase * 15) {
@@ -3256,7 +3291,12 @@ export class DarkHeart extends Boss {
       case 1:
         // щупальца из пола под героем
         if (this.stateT === 30) {
-          for (let i = 0; i < this.phase; i++) this.tentacles.push({ x: pl.cx + (i - (this.phase - 1) / 2) * 36, t: 0 });
+          for (let i = 0; i < this.phase; i++) {
+            const x=pl.cx + (i - (this.phase - 1) / 2) * 36;
+            const at=authored ? darkArenaX(x,22) : x;
+            if (!authored || !this.tentacles.some(t=>t.t===0 && Math.abs(t.x-at)<12))
+              this.tentacles.push({x:at,t:0});
+          }
           sound.sfx('growl', 0.5);
         }
         if (this.stateT > 60) this.setState(0);
@@ -3278,8 +3318,8 @@ export class DarkHeart extends Boss {
         this.alpha = Math.max(0, 1 - this.stateT / 20);
         if (this.stateT === 24) {
           this.x = pl.cx + (p.rng.chance(0.5) ? -1 : 1) * 110 - this.w / 2;
-          this.x = Math.max(20, Math.min(p.map.pw - 40, this.x));
-          this.y = pl.cy - 60;
+          this.x = authored ? darkArenaX(this.cx, this.w) - this.w/2 : Math.max(20, Math.min(p.map.pw - 40, this.x));
+          this.y = authored ? Math.max(TILE+9,Math.min(floor-60,pl.cy-60)) : pl.cy-60;
         }
         if (this.stateT > 24) this.alpha = Math.min(1, (this.stateT - 24) / 10);
         if (this.stateT === 40) for (let i = -1; i <= 1; i++) this.shotAt(p, this.cx, this.cy, 2.8, i * 0.2, 3);
@@ -3288,6 +3328,10 @@ export class DarkHeart extends Boss {
           this.setState(0);
         }
         break;
+    }
+    if (authored) for (let i=previous;i<p.ents.length;i++) {
+      const shot=p.ents[i];
+      if (shot instanceof BossShot) shot.horizontalBounds=DARK_SHOT_BOUNDS;
     }
   }
   /** Смена фазы обрывает приём — и телепорт тоже: проявиться, иначе он бьёт невидимым до следующего скачка. */
@@ -3302,7 +3346,7 @@ export class DarkHeart extends Boss {
     this.mark(x, y);
     const t = this.animT;
     // щупальца из пола: сначала трещина и глаза в ней, потом шипастое щупальце
-    const floor = p.map.ph - 32 + (y - this.y);
+    const floor = this.combatFloor(p) + (y - this.y);
     for (const tn of this.tentacles) {
       const tx = Math.round(tn.x + (x - this.x));
       const fy = Math.round(floor);
@@ -3321,6 +3365,19 @@ export class DarkHeart extends Boss {
           ctx.fillStyle = '#ff3d8b';
           ctx.fillRect(tx - 4, fy - 3, 2, 2);
           ctx.fillRect(tx + 2, fy - 3, 2, 2);
+        }
+        if (this.authoredExpedition) {
+          // Unlike the cracks in the rock behind it, the warning marks the
+          // actual 20px strike zone at the player's feet, even with no light.
+          ctx.fillStyle = '#261827';
+          ctx.fillRect(tx-11,fy-4,22,4);
+          ctx.fillStyle = '#ffcb82';
+          ctx.fillRect(tx-10,fy-2,20,1);
+          ctx.fillRect(tx-10,fy-6,2,5);
+          ctx.fillRect(tx+8,fy-6,2,5);
+          ctx.fillStyle = '#ffe5ac';
+          ctx.fillRect(tx-10,fy-6,2,1);
+          ctx.fillRect(tx+8,fy-6,2,1);
         }
         // камешки подпрыгивают
         ctx.fillStyle = '#3a2a4a';
@@ -3490,7 +3547,7 @@ export class DarkHeart extends Boss {
     const cx = Math.round(x + this.w / 2) + this.quake;
     const cy = Math.round(y + this.h / 2);
     // щупальца: телеграф светится из трещины, кончики — розовым
-    const floor = Math.round(p.map.ph - 32 + (y - this.y));
+    const floor = Math.round(this.combatFloor(p) + (y - this.y));
     for (const tn of this.tentacles) {
       const tx = Math.round(tn.x + (x - this.x));
       if (tn.t < 40) {
@@ -3563,7 +3620,7 @@ export class DarkHeart extends Boss {
   }
   override lights(p: Play): void {
     if (this.windup > 0) p.lightLayer.add(this.cx, this.cy, 40, this.color, 0.5);
-    for (const tn of this.tentacles) if (tn.t < 40) p.lightLayer.add(tn.x, p.map.ph - 34, 18 + tn.t * 0.4, '#a88cff', 0.4);
+    for (const tn of this.tentacles) if (tn.t < 40) p.lightLayer.add(tn.x, this.combatFloor(p)-2, 18 + tn.t * 0.4, '#a88cff', 0.4);
   }
 }
 
@@ -4593,7 +4650,8 @@ export const BOSS_TYPES: Record<string, new (p: Play, tx: number, ty: number) =>
 };
 
 export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | null {
-  if (p.save.flags['boss:' + id]) return null;
+  const authoredDark = id==='dark' && expedition && !atlas && !p.rush && isAuthoredFannDark(p.def);
+  if (authoredDark ? darkWon(p.save.flags,p.save.bosses) : p.save.flags['boss:' + id]) return null;
   // Direct room reloads and list-only older Expedition slots agree, even
   // when the constructor migration has not rehydrated the equivalent flag.
   if (expedition && !atlas && p.save.bosses.includes(id) &&

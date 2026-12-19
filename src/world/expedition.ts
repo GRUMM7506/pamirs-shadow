@@ -27,6 +27,7 @@ import { roots } from './expedition-roots';
 import { ascent } from './expedition-ascent';
 import { gallery } from './expedition-gallery';
 import { echo } from './expedition-echo';
+import { fannDark } from './expedition-fann-dark';
 import { fannReturn } from './expedition-fann-return';
 import { buoys } from './expedition-buoys';
 import { reeds } from './expedition-reeds';
@@ -655,5 +656,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge, ...devBridge, ...wall, ...pass, ...spring, ...channel, ...beacon, ...crags,
-  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn,
+  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark,
 ];

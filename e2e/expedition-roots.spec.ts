@@ -235,9 +235,9 @@ async function eastSill(page:Page,j:J){
   await feet(j,roots,26);
 }
 
-test('Корни гор: проход в Шахту открыт, три остальные грани за камнем и с поздними флагами',async({page},info)=>{
-  const j=await journey(page,{spawn:roots,abilities:[...kit,'double','wall','hook'],rewards:late,
-    extra:{bosses:['nahang','bronze','dark','shadow']}});
+test('Корни гор: Шахта открыта, решётка ждёт отклика, будущие грани под камнем',async({page},info)=>{
+  const j=await journey(page,{spawn:roots,abilities:[...kit,'double','wall','hook'],rewards:{...late,'boss:dark':0,fann_echo_addressed:0},
+    extra:{bosses:['nahang','bronze','shadow']}});
   expect(j.landed).toMatchObject({room:roots,y:28,hp:5});
   await westSill(page,j);
   await j.walk(4.4,.24);
@@ -250,16 +250,16 @@ test('Корни гор: проход в Шахту открыт, три ост�
   await j.walk(145.4,.24);
   const east=await j.cross([right,dash],arena,100);
   expect(east,JSON.stringify(east)).toMatchObject({room:roots,y:28,hp:5,grounded:true});
-  expect(east.x).toBeCloseTo(148.69,1);
+  expect(east.x).toBeCloseTo(147.69,1);
   expect(await j.preview()).toBeUndefined();
-  await j.snap(info,'roots-stone-toward-arena');
+  await j.snap(info,'roots-shut-grille-toward-arena');
   const map=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     const v=(x:number)=>Array.from({length:5},(_,i)=>p.map.get(x,23+i));
     const h=(x:number)=>Array.from({length:4},(_,i)=>p.map.get(x+i,50));
     return {ascent:v(0),arena:v(149),bolt:h(13),drop:h(133)};
   });
-  expect(map).toEqual({ascent:[0,0,0,0,0],arena:[1,1,1,1,1],bolt:[1,1,1,1],drop:[1,1,1,1]});
+  expect(map).toEqual({ascent:[0,0,0,0,0],arena:[0,0,0,0,0],bolt:[1,1,1,1],drop:[1,1,1,1]});
   for(const neighbor of [arena,bolt,hidden])expect(east.visited).not.toContain(neighbor);
   await j.walk(131.4,.22);
   for(const f of [31,34,37,40,43,46,48])await downFeet(j,roots,f);
