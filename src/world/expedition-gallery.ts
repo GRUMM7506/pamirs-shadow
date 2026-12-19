@@ -16,7 +16,7 @@ export const GALLERY_LAYOUT={
   sill:[13,16,50],
   sillTreads:[43,46,48],
   echo:[43,46,67],
-  echoTreads:[61,64],
+  echoTreads:[61,64,66],
 } as const;
 
 const g=GALLERY_LAYOUT;
@@ -37,7 +37,7 @@ export const gallery=build('k_fann_gallery','Галерея старых фон�
     ...g.sillTreads.map((f):[number,number,number]=>[12,g.sill[1],f]),
     ...g.echoTreads.map((f):[number,number,number]=>[g.echo[0],g.echo[1],f]),
   ],
-  openings:[[g.east[0],g.east[1],g.east[0],g.east[2]]],
+  openings:[[g.east[0],g.east[1],g.east[0],g.east[2]],[g.echo[0],g.echo[2],g.echo[1],g.echo[2]]],
 },[
   {type:'start',x:g.start[0],y:g.start[1]},
   {type:'galleryEcho',role:'caller',x:g.caller[0],y:g.caller[1]},
@@ -56,9 +56,9 @@ export const gallery=build('k_fann_gallery','Галерея старых фон�
     textTg:'Гузаргоҳи паҳлуӣ поён паси санг аст. Ба сӯи овозҳо ба рост баргард.',
     textEn:'Stone seals the side passage below. Head right to hear the voices again.'},
   {type:'sign',x:46,y:60,wall:true,
-    text:'Шахта отзвука внизу заложена. Наверх ведут доски справа.',
-    textTg:'Нақби акси садо поён маҳкам аст. Аз тахтаҳои рост боло баро.',
-    textEn:'Stone seals the echo shaft below. Climb the boards to the right.'},
+    text:'Люк в Камеру отзвука — внизу. Удерживай вниз на досках.',
+    textTg:'Люк ба Хонаи акси садо дар поён аст. Дар тахтаҳо поёнро нигоҳ дор.',
+    textEn:'The Echo Chamber hatch is below. Hold down on the boards.'},
 ],{
   zone:'caves',indoor:true,dark:.40,sceneryDensity:.019,platformRating:6,
   note:'У огня, у двери и у дорожного верстака слышны разные голоса. Между галереями остаётся просвет, а вернуться можно по сухим настилам.',

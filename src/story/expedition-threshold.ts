@@ -15,6 +15,7 @@ import { WING_SHRINE_ROOM } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM } from '../world/fann-ascent';
+import { FANN_ECHO_ROOM, FANN_ECHO_FLAG } from '../world/fann-echo';
 import { FANN_GALLERY_ROOM } from '../world/fann-gallery';
 import { CRYSTAL_ROOM } from '../world/crystal-route';
 import { CAVE_MOUTH_ROOM } from '../world/cave-mouth';
@@ -88,18 +89,37 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false, galleryBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false, galleryBuilt = false, echoBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
   const witnessed = (f[THRESHOLD.witnessed] ?? 0) > 0;
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
+  if (echoBuilt && room === FANN_ECHO_ROOM) {
+    if (!publicNames(f)) return yardGoal(NAMES_ROOM,
+      'Сперва нужно огласить имена в Зале.',
+      'Аввал номҳоро дар Толор бихон.',
+      'Read the names aloud in the Hall first.');
+    if ((f[FANN_ECHO_FLAG] ?? 0) > 0) return { zone: 'caves' as const, room: FANN_ECHO_ROOM, text: local(
+      'Свет показал следы. Дальний ход пока за камнем; в Галерею ведут настилы слева.',
+      'Нур изҳоро намоён кард. Роҳи дур ҳанӯз паси санг аст; аз тахтаҳои чап ба Нигористон баргард.',
+      'Light revealed the tracks. Rock still blocks the far passage; take the boards left back to the Gallery.') };
+    return { zone: 'caves' as const, room: FANN_ECHO_ROOM, text: local(
+      'У резонатора вспомни три отзвука Галереи. Поворот меняет, кому дойдёт свет, а не его силу.',
+      'Назди резонатор се акси садои Нигористонро ба ёд ор. Бо гардондан нур ба каси дигар мерасад, на қавитар мешавад.',
+      "Recall the Gallery's three echoes. Turning the dial changes who receives the light, not its strength.") };
+  }
   if (galleryBuilt && room === FANN_GALLERY_ROOM) {
     if (!publicNames(f)) return yardGoal(NAMES_ROOM,
       'Сперва нужно огласить имена в Зале.',
       'Аввал номҳоро дар Толор бихон.',
       'Read the names aloud in the Hall first.');
+    if (echoBuilt && (f[FANN_ECHO_FLAG] ?? 0) <= 0)
+      return { zone: 'caves' as const, room: FANN_ECHO_ROOM, text: local(
+        'Прислушайся у фонаря, двери и верстака. В Камеру отзвука ведёт нижний люк левее верстака.',
+        'Назди чароғ, дар ва миз гӯш кун. Даричаи поён аз чапи миз ба Ҳуҷраи акси садо мебарад.',
+        'Listen by the lamp, the door and the bench. The hatch left of the bench leads to the Echo Chamber.') };
     return { zone: 'caves' as const, room: FANN_GALLERY_ROOM, text: local(
       'Прислушайся у фонаря, у двери и у верстака внизу. Назад в Шахту ведёт сухой проход справа.',
       'Назди чароғ, дар ва мизи поён гӯш кун. Роҳи хушки рост ба Нақб мебарад.',

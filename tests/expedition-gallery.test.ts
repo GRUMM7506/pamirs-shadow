@@ -6,7 +6,7 @@ import { FANN_GALLERY_MASK, isAuthoredFannGallery } from '../src/world/fann-gall
 import { previewOpenings } from '../src/world/preview-passages';
 import { boundaries, CELL_H, CELL_W, ownsTile, parseRoom } from '../src/world/room';
 
-test('the only live gallery seam matches the actual ascent face and dry landing both ways', () => {
+test('the live eastern gallery seam matches the actual ascent face and dry landing both ways', () => {
   const [ax,at,ab]=A.galleryMouth, [gx,gt,gb,gf]=G.east;
   expect(ax).toBe(0);
   expect(gx).toBe(gallery.w*CELL_W-1);
@@ -22,7 +22,7 @@ test('the only live gallery seam matches the actual ascent face and dry landing 
   }
 });
 
-test('separate anchored foley positions stay optional and both future collars are physically sealed', () => {
+test('separate anchored foley positions stay optional and the future Sill is sealed and only the Echo collar is now open', () => {
   expect(isAuthoredFannGallery(gallery)).toBe(true);
   expect(gallery.footprint).toEqual(FANN_GALLERY_MASK);
   expect(ownsTile(gallery,13,20)).toBe(false);
@@ -38,11 +38,16 @@ test('separate anchored foley positions stay optional and both future collars ar
   }
   expect(ents.filter(e=>['secret','coins','enemy','gate','shrine','save','lever','quest'].includes(e.type))).toEqual([]);
   for(const edge of boundaries(gallery))for(let i=0;i<edge.length;i++){
-    const x=edge.x+(edge.dy?i:0),y=edge.y+(edge.dx?i:0),[east,top,bottom]=G.east;
-    expect(map.get(x,y),`tile ${x},${y}`).toBe(x===east&&y>=top&&y<=bottom?T.EMPTY:T.SOLID);
+    const x=edge.x+(edge.dy?i:0),y=edge.y+(edge.dx?i:0),[east,top,bottom]=G.east, [left,right,echoFloor]=G.echo;
+    expect(map.get(x,y),`tile ${x},${y}`).toBe((x===east&&y>=top&&y<=bottom) ||
+      (y===echoFloor && x>=left && x<=right) ? T.EMPTY : T.SOLID);
   }
-  for(const [l,r,y] of [G.sill,G.echo])for(let x=l;x<=r;x++)expect(map.get(x,y)).toBe(T.SOLID);
+  const [l,r,y]=G.sill;
+  for(let x=l;x<=r;x++)expect(map.get(x,y)).toBe(T.SOLID);
   // Clear a full 20px body below the last one-way board at both stops.
   expect(G.sill[2]-G.sillTreads.at(-1)!).toBeGreaterThanOrEqual(2);
-  expect(G.echo[2]-G.echoTreads.at(-1)!).toBeGreaterThanOrEqual(2);
+  // The last board is the final takeoff, not a seal. The new exact height
+  // keeps the real Gallery-to-Echo capture aligned with d278/d280.
+  expect(G.echoTreads.at(-1)).toBe(G.echo[2]-1);
+  for(let x=G.echo[0];x<=G.echo[1];x++)expect(map.get(x,G.echo[2]-1)).toBe(T.ONEWAY);
 });

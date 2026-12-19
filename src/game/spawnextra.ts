@@ -48,6 +48,7 @@ import { CliffBrace, CliffStep } from './entities/cliff-brace';
 import { RiverBrake, RiverSignal } from './entities/riverbank';
 import { LakeGuide } from './entities/lake-guide';
 import { EchoDial } from './entities/echo-dial';
+import { isAuthoredFannEcho } from '../world/fann-echo';
 import { SongEcho } from './entities/song-echo';
 import { LakeEcho } from './entities/lake-echo';
 import { FloodRecord } from './entities/flood-record';
@@ -155,7 +156,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'riverBrake': return new RiverBrake(def.x, def.y);
     case 'riverSignal': return def.part === 'gauge' || def.part === 'beacon' ? new RiverSignal(def.x, def.y, def.part, def.manual === true) : null;
     case 'lakeGuide': return def.part === 'bank' || def.part === 'bell' || def.part === 'fork' ? new LakeGuide(def.x, def.y, def.part) : null;
-    case 'echoDial': return new EchoDial(def.x, def.y);
+    case 'echoDial': return new EchoDial(def.x, def.y, expedition && !atlas && isAuthoredFannEcho(p.def));
     case 'songEcho': return new SongEcho(def.x, def.y);
     case 'galleryEcho':
       return expedition && !atlas && isAuthoredFannGallery(p.def) && galleryRole(def.role) ? new GalleryEcho(def.x,def.y,def.role) : null;

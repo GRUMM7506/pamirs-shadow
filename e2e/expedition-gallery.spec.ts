@@ -293,7 +293,7 @@ test('Галерея: настоящий второй толчок из Шахт
 });
 
 for(const abilities of [kit,[...kit,'light','double']] as const){
-  test('Галерея: оба будущих хода скрыты за настоящим камнем '+(abilities.length===kit.length?'без Света и Крыльев':'даже со Светом и Крыльями'),async({page},info)=>{
+  test('Галерея: боковой ход скрыт за камнем, шахта отзвука открыта '+(abilities.length===kit.length?'без Света и Крыльев':'даже со Светом и Крыльями'),async({page},info)=>{
     test.setTimeout(65000);
     const j=await journey(page,{spawn:gallery,abilities:[...abilities],rewards:late});
     const before=await raw(page);
@@ -313,16 +313,15 @@ for(const abilities of [kit,[...kit,'light','double']] as const){
     for(const f of [48,46,43])await hop(j,gallery,f);
     await lower(j);
     await j.walk(44.5,.25);
-    for(const f of [64,67])await descend(j,f);
-    await j.keys([down],60);
-    await feet(j,gallery,67);
-    await invisible(j);
+    for(const f of [64,66])await descend(j,f);
+    await feet(j,gallery,66);
     const tiles=await page.evaluate(()=>{
       const p=(window as unknown as W).__game.scene as Play;
       return [[13,50],[43,67]].map(([x,y])=>Array.from({length:4},(_,i)=>p.map.get(x!+i,y!)));
     });
-    expect(tiles).toEqual([[1,1,1,1],[1,1,1,1]]);
-    await j.snap(info,'gallery-echo-real-sealed');
+    expect(tiles).toEqual([[1,1,1,1],[0,0,0,0]]);
+    expect((await j.read()).visited).not.toContain(echo);
+    await j.snap(info,'gallery-echo-open-shaft-catches');
     for(const f of [64,61])await hop(j,gallery,f);
     await returnFromLower(j);
     await leaveGallery(j,info);
