@@ -1,0 +1,30 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { newSave } from '../src/game/save';
+import { UPPER_BEACON } from '../src/world/varzob-cliff';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
+
+test.each(['classic','atlas','expedition'])('Pass guidance follows the current story room only: %s', async mode => {
+  vi.stubEnv('PAMIR_WORLD', mode);
+  vi.resetModules();
+  const { whereNext } = await import('../src/ui/wherenext');
+  const s = newSave();
+  s.room = 'v_camp';
+  s.bosses.push('dev');
+  if (mode !== 'expedition') {
+    expect(whereNext(s,'v_pass')).toEqual(whereNext(s));
+    expect(whereNext(s,'v_wall')).toEqual(whereNext(s));
+    return;
+  }
+  expect(whereNext(s,'v_wall')).toMatchObject({ room: 'v_wall', text: expect.stringContaining('знак скоб') });
+  s.abilities.push('wall');
+  expect(whereNext(s,'v_wall')).toMatchObject({ room: 'v_pass', text: expect.stringContaining('верхнему люку') });
+  expect(whereNext(s,'v_pass')).toMatchObject({ room: null, text: expect.stringContaining('сквозь доски') });
+  s.flags[UPPER_BEACON] = 1;
+  expect(whereNext(s,'v_pass')).toMatchObject({ zone: 'lake', room: 'l_shore' });
+  s.flags.l_supply_live = s.flags.l_lantern_lit = 1;
+  expect(whereNext(s,'l_cave')).toMatchObject({ zone: 'lake', room: 'l_cave' });
+});

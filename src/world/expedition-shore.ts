@@ -1,4 +1,5 @@
 import { build, cache } from './expedition-build';
+import { UPPER_BEACON } from './varzob-cliff';
 import type { RoomDef } from './room';
 
 // Dry, traversable strand above the flooded lake. The switchbacks keep every
@@ -13,12 +14,21 @@ const strand = build('l_shore', 'Берег', -4, -10, ['110','011','001'], {
   blocks: [[1,1,7,4],[28,1,36,4],[49,1,58,5],[85,18,89,22],
     [60,34,62,42],[85,42,89,46]],
   pockets: [[85,43,88,45]],
-  openings: [[0,6,0,10],[73,48,76,50]],
+  openings: [[0,6,0,10],[73,48,76,50],[89,23,89,27]],
 }, [
   { type:'enemy', kind:'crawler', x:36,y:10 },
   { type:'enemy', kind:'bat', x:76,y:35 },
   { type:'sign', x:30,y:10, text:'Деревня — по сухим камням на запад. К водоводу — вниз по ступеням. Вода под настилом глубже, чем кажется.' },
   { type:'sign', x:80,y:27, text:'Верёвка сгнила. Возвращайся по каменным ступеням.' },
+  { type:'gate', x:89,y:23,h:5,flag:UPPER_BEACON,style:'bars' },
+  { type:'sign', x:86,y:27, unlessFlag:UPPER_BEACON,
+    text:'Перевал ждёт сигнала верхнего фонаря. Назад — по ступеням к Отмелям.',
+    textTg:'Ағба ишораи чароғи болоро интизор аст. Аз зинаҳо ба обҳои паст баргард.',
+    textEn:'The Pass needs the upper beacon signal. Take the stairs back to the Shallows.' },
+  { type:'sign', x:86,y:27, dir:'right', afterFlag:UPPER_BEACON,
+    text:'Фонарь горит. Перевал — за решёткой справа.',
+    textTg:'Чароғ фурӯзон аст. Ағба паси панҷараи рост аст.',
+    textEn:'The beacon is lit. The right grille leads to the Pass.' },
   ...cache('l_shore:watermark',86,45,3,35),
 ], {zone:'lake',platformRating:7,sceneryDensity:0.25,
   note:'Сухой берег и спуск к отмелям.'});

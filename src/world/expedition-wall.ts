@@ -1,4 +1,5 @@
 import { build, cache } from './expedition-build';
+import { PASS_WALL_GATE } from './expedition-pass';
 import type { RoomDef } from './room';
 
 // The bridge bell is a durable clearance, not the arena's two fight shutters.
@@ -21,11 +22,12 @@ export const wall: RoomDef[] = [
       [21, 24, 45], [24, 28, 48], [21, 24, 51], [25, 29, 54], [29, 34, 57], [34, 38, 60],
       // Landing trays hang from the stone ribs, not in the middle of the shaft.
       [9, 24, 39], [12, 24, 31], [18, 24, 24], [6, 17, 18], [6, 13, 11],
-      [8, 16, 5],
+      [8, 16, 5], [12, 17, 2],
     ],
     pockets: [[40, 60, 42, 61]],
-    openings: [[29, 40, 29, 44]],
+    openings: [[29, 40, 29, 44], [12, 0, 17, 0]],
   }, [
+    { type: 'gate', x: 12, y: 0, w: 6, h: 1, flag: PASS_WALL_GATE, style: 'shutter' },
     { type: 'gate', x: 29, y: 40, h: 5, flag: DEV_WALL_GATE, style: 'bars' },
     { type: 'shrine', x: 12, y: 44, ability: 'wall' },
     { type: 'save', id: 'v_wall', x: 17, y: 44 },
@@ -42,14 +44,14 @@ export const wall: RoomDef[] = [
       textTg: 'Аз чангаки боло ба рост ҷаҳ ва то тахтаи дур ҷаҳиши тез кун. Агар нарасӣ, ба рафи поён меафтӣ.',
       textEn: 'Kick right from the upper brace, then dash to the far deck. The lower shelf catches a miss.' },
     { type: 'sign', x: 11, y: 4,
-      text: 'За верхней кладкой Перевал. Проход пока закрыт. К Мосту можно спуститься.',
-      textTg: 'Паси девори боло Ағба аст. Роҳ ҳоло баста. Ба Пул фаромадан мумкин.',
-      textEn: 'The Pass is beyond the upper masonry. The way is closed for now. You can descend to the Bridge.' },
+      text: 'Со знаком скоб прыгни в верхний проём. Там начинается Перевал.',
+      textTg: 'Бо нишони чангакҳо ба даричаи боло ҷаҳ. Ағба аз он ҷо сар мешавад.',
+      textEn: 'With the bronze mark, jump through the upper hatch to the Pass.' },
     ...cache('v_wall:silt_shelf', 40, 61, 3, 24),
   ], {
     zone: 'varzob', indoor: true, dark: .19, sceneryDensity: .13, platformRating: 8, puzzleRating: 0,
     decorations: [
-      { kind: 'stalactite', x: 12, y: 0 }, { kind: 'stalactite', x: 20, y: 0 },
+      { kind: 'stalactite', x: 10, y: 0 }, { kind: 'stalactite', x: 20, y: 0 },
       { kind: 'cairn', x: 9, y: 45 }, { kind: 'rock', x: 26, y: 45 },
       { kind: 'rock', x: 35, y: 62 },
     ],

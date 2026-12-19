@@ -251,6 +251,41 @@ export function varzobStreet(room: RoomDef) {
         box(px, py, 5 * T, 2, '#201e27');
         break;
       }
+      case 'v_pass': {
+        // An empty lantern post rests in the left landing stones. It is a
+        // landmark, not the higher beacon or an interactable on the Pass.
+        const x = 8*T, floor = 11*T;
+        box(x-5, floor-12, 18, 12, '#414450');
+        box(x-6, floor-13, 20, 2, '#746f64');
+        box(x, floor-51, 6, 41, '#484450');
+        box(x+1, floor-50, 2, 39, '#77716c');
+        box(x-10, floor-52, 27, 5, '#554a46');
+        box(x-9, floor-51, 25, 2, '#8f795f');
+        box(x+12, floor-47, 2, 10, '#737077');
+        box(x+8, floor-39, 10, 13, '#3b3a43');
+        box(x+9, floor-38, 8, 2, '#726357');
+        box(x+10, floor-36, 5, 8, '#212629');
+        box(x+8, floor-27, 10, 2, '#645954');
+        box(x-3, floor-15, 12, 3, '#614f45');
+        water(21*T, 12*T-3, 10*T, 12);
+        // A diagonal iron brace seats the first zigzag into the left rock rib.
+        for (let j=0; j<52; j++) {
+          box(66*T+j, 29*T-2-j*.45, 1, 4, '#52565d');
+          box(66*T+j, 29*T-2-j*.45, 1, 1, '#8a8174');
+        }
+        box(67*T-7, 29*T-8, 14, 5, '#43454e');
+        box(67*T+2, 29*T-7, 2, 2, '#b2a18c');
+        // The letter lies in a blind stone recess, behind the opaque fake layer.
+        const px = 84*T, py = 26*T;
+        box(px, py, 4*T, 2*T, '#2f2b31');
+        for (let row=0; row<5; row++) for (let col=0; col<6; col++) {
+          const bx = px + col*10 + row%2*3, by = py+row*6+1;
+          box(bx, by, 7, 4, (col+row)%3 ? '#39343b' : '#483e42');
+          box(bx, by, 7, 1, '#55474b');
+        }
+        box(px, py, 4*T, 2, '#23222a');
+        break;
+      }
       case 'v_ledge': {
         // The old watch bracket is socketed into the west buttress. The
         // hanging plumb line and scraped rock tell the story without a switch.

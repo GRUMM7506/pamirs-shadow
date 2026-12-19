@@ -69,7 +69,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'lamb':
       return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
     case 'qitem':
-      return p.save.flags['qi:' + String(def.id)] ? null : new QuestItem(def.x, def.y, String(def.id));
+      return p.save.flags['qi:' + String(def.id)] ? null : new QuestItem(def.x, def.y, String(def.id), def.concealed === true);
     case 'caveBrace':
       return new CaveBrace(p, def.x, def.y, def.span === true);
     case 'ashtWater':

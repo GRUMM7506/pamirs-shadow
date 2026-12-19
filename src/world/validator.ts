@@ -935,8 +935,10 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   });
   // Replay the authored test on this exact map. Never grant a key, teleport or
   // mark a node reached: both ends must already exist as standing nodes.
+  type ReplayStep = (input: number, ticks?: number) => void;
+  type ReplayScript = (z: Player, step: ReplayStep) => boolean;
   function replay(ri: number, startX: number, startY: number,
-    run?: { dir: number; lead: number; jump: number; coast: number }): void {
+    run?: { dir: number; lead: number; jump: number; coast: number } | ReplayScript): void {
     const r = vrooms[ri]!;
     const from = g.ids.get(ri + '|g|' + startX + ',' + startY + ',0');
     if (from === undefined) return;
@@ -972,7 +974,9 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       for (let i = 0; i < hold; i++) step(dir | BIT.jump | (i === dash ? BIT.dash : 0));
       step(0, 19);
     };
-    if (run) {
+    if (typeof run === 'function') {
+      if (!run(z, step)) return;
+    } else if (run) {
       step(0, 10);
       step(run.dir, run.lead);
       step(run.dir | BIT.jump, run.jump);
@@ -1002,6 +1006,56 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   }
   vrooms.forEach((r, ri) => {
     if (!ab.has('dash')) return;
+    if (r.def.id === 'v_wall' && r.def.footprint && ab.has('wall')) {
+      // A centered wall-jump template can't enter this staggered shaft: the
+      // successful takeoff carries momentum from a jump back into the wall
+      // before turning outward. Reproduce the keyboard traversal with Player
+      // on this exact collision grid, one real landing at a time.
+      const combos = [
+        [9.75, 39, -1, 21, 23, 12, 38, 31],
+        [23.9, 31, 1, 18, 22, -1, 40, 24],
+        [24.3, 24, 1, 18, 0, 13, 32, 18],
+        [7.1, 18, -1, 18, 22, 10, 37, 11],
+        [7.75, 11, -1, 18, 0, 10, 25, 5],
+      ] as const;
+      for (const [x, floor, side, approach, hop, dash, hold, landing] of combos) {
+        for (const startX of [Math.floor(x), Math.floor(x) + Math.sign(x % 1 - .5)]) {
+          replay(ri, startX, floor - 1, (z, step) => {
+            step(0, 10);
+            for (let i = 0; i < 32; i++) {
+              const delta = x - z.cx / TILE;
+              if (Math.abs(delta) < .04) break;
+              step(delta < 0 ? BIT.left : BIT.right, Math.max(1, Math.floor((Math.abs(delta) - .04) * 6)));
+              step(0, 7);
+            }
+            const into = side < 0 ? BIT.left : BIT.right;
+            const away = side < 0 ? BIT.right : BIT.left;
+            step(into | BIT.jump, approach);
+            step(into);
+            if (hop) {
+              step(into | BIT.jump, hop);
+              step(into);
+            }
+            for (let i = 0; i < 3 && landing === 31 && z.bottom > 33 * TILE; i++) {
+              step(into | BIT.jump, 23);
+              step(into);
+            }
+            if (z.wallDir !== side) return false;
+            for (let i = 0; i < hold; i++)
+              step(away | BIT.jump | (i === dash ? BIT.dash : 0));
+            if (landing === 31) step(away, 22);
+            step(0, landing === 31 ? 15 : 12);
+            // At y=11 the hitbox catches the last board with its left
+            // edge; take a short step in so the center is on the board too.
+            if (landing === 11) {
+              step(BIT.left, 7);
+              step(0, 8);
+            }
+            return z.bottom === landing * TILE;
+          });
+        }
+      }
+    }
     // The coarse jump library starts from rest. Recheck the long city spans
     // with a running takeoff in both directions, using the actual player body.
     if (r.def.footprint && r.def.zone === 'city') {

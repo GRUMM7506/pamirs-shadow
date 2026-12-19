@@ -1,5 +1,7 @@
 /** Предметы поручений: письма из сумки Рафика, поплавок рыбака и каменные туры под флажки Мадины. */
 import { TILE } from '../../config';
+import { local } from '../../story/lost-address';
+import { atlas, expedition } from '../../world/expedition-mode';
 import { sound } from '../../audio/sound';
 import { Pix } from '../../gfx/pixels';
 import { PK } from '../../gfx/particles';
@@ -101,6 +103,7 @@ export class QuestItem extends Entity {
     tx: number,
     ty: number,
     readonly id: string,
+    private readonly concealed = false,
   ) {
     super();
     this.kind = id.startsWith('let_') ? 'letter' : 'float';
@@ -110,7 +113,7 @@ export class QuestItem extends Entity {
     this.y = ty * TILE + 3;
   }
   override update(p: Play): void {
-    if (this.t % 26 === 0)
+    if (!this.concealed && this.t % 26 === 0)
       p.parts.spawn(
         this.cx + p.vrng.range(-6, 6),
         this.cy + p.vrng.range(-5, 5),
@@ -142,7 +145,9 @@ export class QuestItem extends Entity {
       1,
       PK.GLOW,
     );
-    if (this.kind === 'letter') {
+    if (expedition && !atlas && p.def.id === 'v_pass' && this.id === 'let_baliqchi') {
+      p.toastMsg(local('Письмо для рыбака Ҳамида.', 'Мактуб барои моҳигир Ҳамид.', 'A letter for Hamid the fisherman.'), '#fff4d8');
+    } else if (this.kind === 'letter') {
       const l = LETTERS.find((x) => 'let_' + x.to === this.id);
       p.toastMsg(
         `Письмо (${lettersFound(p.save)} из ${LETTERS.length}): ${l?.who ?? '?'} — ${l?.from ?? ''}. Отнеси адресату.`,
@@ -161,6 +166,7 @@ export class QuestItem extends Entity {
     );
   }
   override lights(p: Play): void {
+    if (this.concealed) return;
     p.lightLayer.add(this.cx, this.cy, 34, this.kind === 'letter' ? '#fff4d8' : '#ff7a5a', 0.45, 0.2);
   }
 }

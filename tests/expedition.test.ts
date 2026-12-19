@@ -30,7 +30,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -80,7 +80,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   }
 });
 
-test('Expedition unlocks all 57 rooms in order from the rooftop to the pump', () => {
+test('Expedition unlocks all 58 rooms in order from the rooftop to the pump', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
@@ -116,7 +116,9 @@ test('Expedition unlocks all 57 rooms in order from the rooftop to the pump', ()
       expect(stand.has('v_ledge')).toBe(keys.has('flag:v_river_crossing'));
       expect(stand.has('v_bridge')).toBe(keys.has('flag:v_river_crossing'));
       expect(stand.has('v_wall')).toBe(keys.has('flag:boss:dev'));
-      expect(stand.has('v_pass')).toBe(false);
+      expect(stand.has('v_pass')).toBe(keys.has('ab:wall'));
+      expect(stand.has('v_spring')).toBe(false);
+      expect(keys.has('flag:v_upper_lantern')).toBe(false);
       if (keys.has('flag:boss:dev')) expect(keys.has('flag:v_river_crossing')).toBe(true);
       expect(stand.has('p_road')).toBe(false);
       expect(stand.has('c_boss')).toBe(keys.has('flag:c_caller_met') && keys.has('flag:c_dispatch_done'));
@@ -131,7 +133,7 @@ test('Expedition unlocks all 57 rooms in order from the rooftop to the pump', ()
   expect(report.errors).toEqual([]);
   for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_cliff_braced','flag:v_river_crossing','flag:boss:dev','ab:wall','flag:v_float_line','flag:l_supply_live','flag:l_lantern_lit','ab:swim','flag:l_guide_done','flag:l_hold_drained']) expect(lastKeys.has(key),key).toBe(true);
   expect(stages[0]).toBe(2);
-  expect(stages.at(-1)).toBe(57);
+  expect(stages.at(-1)).toBe(58);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, 180_000);
 
@@ -197,8 +199,9 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       const key = String(zone.key);
       expect(keys.has(key)).toBe(false);
       keys.add(key);
-      if (r.id === 'c_metro') {
-        const reward = ents.find(e => e.type === 'vessel')!;
+      if (r.id === 'c_metro' || r.id === 'v_pass') {
+        const reward = ents.find(e => r.id === 'c_metro' ? e.type === 'vessel'
+          : e.type === 'qitem' && e.id === 'let_baliqchi')!;
         expect(map.get(reward.x, reward.y)).toBe(T.FAKE);
         expect(reward.x >= zone.x && reward.x < zone.x + Number(zone.w)).toBe(true);
         expect(reward.y >= zone.y && reward.y < zone.y + Number(zone.h)).toBe(true);
@@ -212,7 +215,7 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       expect(purse.y).toBe(zone.y + 1);
     }
   }
-  expect(keys.size).toBe(39);
+  expect(keys.size).toBe(40);
 });
 
 test('Tea roofs, consoles and operators fit inside the playable mask without masonry clipping', () => {

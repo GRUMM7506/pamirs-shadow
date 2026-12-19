@@ -106,6 +106,7 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string): boolean {
   if (flag === 'ab:dash') return p.has('dash');
   if (flag === 'ab:pogo') return p.has('pogo');
+  if (flag === 'ab:wall') return p.has('wall');
   if (flag === 'ab:swim') return p.has('swim');
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();

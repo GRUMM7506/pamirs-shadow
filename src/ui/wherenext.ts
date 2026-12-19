@@ -55,6 +55,25 @@ export interface NextGoal {
 
 export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
   if (expedition) {
+    // In either newly opened room, the local task is more useful than a
+    // city side job or the last checkpoint. On a Lake room, keep Lake goals.
+    if (!atlas && currentRoom === 'v_wall' && (s.flags['boss:dev'] || s.bosses.includes('dev'))) {
+      if (!s.abilities.includes('wall')) return { zone: 'varzob', room: 'v_wall',
+        text: local('Возьми знак скоб на нижней сухой полке.',
+          'Нишони чангакҳоро аз рафи хушки поён гир.',
+          'Take the bronze mark on the lower dry shelf.') };
+      if (!s.visited.includes('v_pass')) return { zone: 'varzob', room: 'v_pass',
+        text: local('Со знаком скоб поднимись к верхнему люку Расщелины.',
+          'Бо нишони чангакҳо ба даричаи болоии Шикоф баро.',
+          'With the bronze mark, climb to the upper hatch of the Fissure.') };
+    }
+    if (!atlas && currentRoom === 'v_pass') return (s.flags[UPPER_BEACON] ?? 0) > 0
+      ? { zone: 'lake', room: 'l_shore', text: local('Фонарь горит. К Берегу через решётку слева.',
+        'Чароғ фурӯзон аст. Аз панҷараи чап ба Соҳил рав.',
+        'The beacon is lit. Take the left grille to the Shore.') }
+      : { zone: 'varzob', room: null, text: local('К источнику пока закрыто. Возврат — вниз сквозь доски.',
+        'Роҳ ба чашма ҳоло баста аст. Аз тахтаҳо фуро.',
+        'The spring trail is closed for now. Return down the boards.') };
     const lake = !atlas ? expeditionLakeGoal(s, currentRoom) : null;
     if (lake) return lake;
     const main = cityRoute(s);
@@ -81,6 +100,16 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         text: local('На Карнизе поднимись по доскам к левому выходу. На мосту шаг за метку начнёт бой с Девом.',
           'Дар Карниз аз тахтаҳо ба баромади чап баро. Аз нишонаи пул гузарӣ, ҷанг бо Дев сар мешавад.',
           'Climb the Cornice boards to the left exit. Crossing the deck marker starts Dev’s fight.') };
+    }
+    if (!next.room && (s.flags['boss:dev'] || s.bosses.includes('dev'))) {
+      if (!s.abilities.includes('wall')) return { zone: 'varzob', room: 'v_wall',
+        text: local('За Мостом иди влево, к знаку скоб в Расщелине.',
+          'Аз Пул ба чап, ба нишони чангакҳо дар Шикоф рав.',
+          'Beyond the Bridge, head left to the bronze mark in the Fissure.') };
+      if (!s.visited.includes('v_pass')) return { zone: 'varzob', room: 'v_pass',
+        text: local('Со знаком скоб поднимись к верхней решётке Расщелины.',
+          'Бо нишони чангакҳо ба панҷараи болоии Шикоф баро.',
+          'With the bronze mark, climb to the upper hatch of the Fissure.') };
     }
     return { zone: 'varzob', room: next.room, text: next.text };
   }

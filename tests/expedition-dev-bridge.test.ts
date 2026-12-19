@@ -24,14 +24,13 @@ test('d090/d095 face each other on dry footing; unreleased sectors remain rock i
   expect(bridge.rows.flatMap((row, y) => row[0] === '.' ? [y] : [])).toEqual([6,7,8,9,10]);
   expect(fissure.rows.flatMap((row, y) => row[29] === '.' && y >= 34 && y < 51 ? [y] : [])).toEqual([40,41,42,43,44]);
   expect(ents.find(e => e.type === 'gate' && e.x === 0)?.flag).toBe(DEV_WALL_GATE);
-  expect(fissure.ents?.find(e => e.type === 'gate')?.flag).toBe(DEV_WALL_GATE);
+  expect(fissure.ents?.find(e => e.type === 'gate' && e.x === 29)?.flag).toBe(DEV_WALL_GATE);
   for (const routes of [previewPassages(fissure, bridge, 1, 2), previewPassages(bridge, fissure, -1, 0)]) {
     expect(routes).toHaveLength(4);
     expect(routes.every(r => r.length === 1 && r[0] === DEV_WALL_GATE)).toBe(true);
   }
   expect(decorationIssues(fissure)).toEqual([]);
-  expect(fissure.rows[0]).toBe('#'.repeat(60));
-  expect(EXPEDITION.some(r => r.id === 'v_pass')).toBe(false);
+  expect(fissure.rows[0]).toBe('#'.repeat(12) + '.'.repeat(6) + '#'.repeat(42));
   expect(bridge.rows[16].slice(42, 48)).toBe('######');
   expect(spray.rows[0].slice(42, 48)).toBe('######');
   expect(previewPassages(bridge, spray, 1, 1)).toEqual([]);
