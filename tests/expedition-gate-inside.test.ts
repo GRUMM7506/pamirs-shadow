@@ -39,11 +39,11 @@ test('the actual inside witness and transport signs share a quiet grounded appro
   }
 });
 
-test('all three future routes remain physical rock even for a genuine late flag profile',()=>{
+test('only the new east courtyard and existing roof are cut; other future routes stay solid',()=>{
   const {map}=parseRoom(gateInside);
   for (const b of boundaries(gateInside))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),`${x},${y}`).toBe(y===0&&x>=13&&x<=16?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((y===0&&x>=13&&x<=16 || x===89&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
   }
   for(const [l,r,f] of GATE_INSIDE_LAYOUT.lowerTreads)for(let x=l;x<=r;x++)expect(map.get(x,f)).toBe(T.ONEWAY);
   for(let x=73;x<=76;x++)expect(map.get(x,29)).toBe(T.SOLID);

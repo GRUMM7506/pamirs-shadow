@@ -387,8 +387,8 @@ for(const [name,abilities,flags,bosses,target] of [
   });
 }
 
-test('Своды: ход к Воротам открыт в обе стороны, но коллектор за камнем и при старом публичном решении',async({page},info)=>{
-  const j=await clothJourney(page,kit,edict,{...earlier,[clothProof]:1,[edictProof]:1,[publicProof]:1},['nahang','bronze']);
+test('Своды: ход к Воротам открыт в обе стороны, но два свидетельства не открывают нижний люк Двора',async({page},info)=>{
+  const j=await clothJourney(page,kit,edict,{...earlier,[clothProof]:1,[edictProof]:1},['nahang','bronze']);
   await enterCloth(j);
   await j.walk(5,.22);
   await j.keys([left,dash],3);
@@ -401,19 +401,33 @@ test('Своды: ход к Воротам открыт в обе стороны
   await j.picture(info,'cloth-real-west-gate-return');
   await goBelow(j);
   await fromInside(j);
+  expect(await readCloth(j)).toMatchObject({readerTitle:'Изнанка полотна',words:expect.stringMatching(words.ru)});
+  await dismiss(j);
+  await j.walk(22.5,.21);
+  for(const f of [28,31]){
+    await j.keys([down,jump],2,29);
+    await feet(j,cloth,f);
+  }
+  await j.walk(14.5,.2);
   const downState=await j.through(down,cistern,104);
-  expect(downState).toMatchObject({room:cloth,y:25,grounded:true,hp:5});
+  expect(downState).toMatchObject({room:cloth,y:32,grounded:true,hp:5});
   expect(downState.visited).not.toContain(cistern);
   expect((await j.preview()).neighbor).toBeUndefined();
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return {bottom:Array.from({length:4},(_,i)=>p.map.get(13+i,33)),
-      rewards:p.ents.filter(e=>'key' in e&&/^(secret|coins):r_sogd_cloth:/.test(String(e.key))).length};
-  })).toEqual({bottom:[1,1,1,1],rewards:0});
-  await j.picture(info,'cloth-lower-cistern-physical-stone');
+    return p.ents.filter(e=>'key' in e&&/^(secret|coins):r_sogd_cloth:/.test(String(e.key))).length;
+  })).toBe(0);
+  await j.picture(info,'cloth-lower-cistern-raw-public-required');
+  await j.keys([jump],34,14);
+  await feet(j,cloth,31);
+  await j.walk(22.5,.21);
+  for(const f of [28,25]){
+    await j.keys([jump],34,14);
+    await feet(j,cloth,f);
+  }
   await goAbove(j);
   await leaveCloth(j,info);
-  expect(await raw(page)).toMatchObject({flags:{[publicProof]:1},coins:41,collected:[]});
+  expect(await raw(page)).toMatchObject({flags:{[clothProof]:1,[edictProof]:1},coins:41,collected:[]});
 });
 
 test('Своды: доверенный тач на 667×375, проход из Палаты, спуск, просмотр и перечитывание',async({browser,baseURL},info)=>{

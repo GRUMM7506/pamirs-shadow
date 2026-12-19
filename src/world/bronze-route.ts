@@ -11,6 +11,7 @@ export const EDICT_ROOM = SOGD_EDICT.room;
 export const CLOTH_ROOM = SOGD_CLOTH.room;
 export const WEST_GATE_ROOM = SOGD_GATE_TOP;
 export const GATE_INSIDE_ROOM = SOGD_GATE_INSIDE;
+export const CISTERN_ROOM = 'r_sogd_cistern';
 // Not the temporary boss-arena grille: both shaft faces require a victory.
 export const RUIN_DROP_GATE = 'all:boss:bronze';
 

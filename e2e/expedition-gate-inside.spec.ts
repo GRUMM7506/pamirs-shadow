@@ -305,7 +305,7 @@ for(const [name,abilities,flags,bosses,target] of [
 }
 
 for(const opened of [false,true]){
-  test('Изнутри: три будущих выхода закрыты при '+(opened?'старом публичном флаге, верёвке и двойном скачке':'отсутствии публичного флага'),async({page},info)=>{
+  test('Изнутри: Двор доступен, Стол красильщика и нижняя Щель закрыты при '+(opened?'старом публичном флаге, верёвке и двойном скачке':'отсутствии публичного флага'),async({page},info)=>{
     const flags={...earlier,...(opened?{[publicProof]:1,k_trail_rope:1}:{}),[clothProof]:1,[edictProof]:1};
     const abilities=opened?[...kit,'double']:withoutLight;
     const j=await insideJourney(page,abilities,outside,flags,['nahang','bronze']);
@@ -319,11 +319,13 @@ for(const opened of [false,true]){
     expect((await j.preview()).neighbor).toBeUndefined();
     await j.picture(info,'inside-dye-sealed');
     await j.walk(84.5,.23);
+    await previewOpen(j,cistern);
     const lowEast=await j.through(right,cistern,106);
-    expect(lowEast).toMatchObject({room:inside,y:11,hp:5,grounded:true});
-    expect(lowEast.x).toBeCloseTo(88.69,1);
-    expect((await j.preview()).neighbor).toBeUndefined();
-    await j.picture(info,'inside-cistern-sealed');
+    expect(lowEast).toMatchObject({room:cistern,y:11,hp:5,grounded:true});
+    expect(lowEast.visited).toContain(cistern);
+    await previewOpen(j,inside);
+    expect(await j.through(left,inside,100)).toMatchObject({room:inside,y:11,hp:5,grounded:true});
+    await j.picture(info,'inside-cistern-real-reciprocal');
     await j.walk(74.45,.20);
     for(const floor of [14,17,20,23,26,29])await downTo(j,inside,floor);
     const lower=await j.through(down,fault,115);
@@ -336,8 +338,8 @@ for(const opened of [false,true]){
         cistern:Array.from({length:5},(_,i)=>p.map.get(89,6+i)),
         fault:Array.from({length:4},(_,i)=>p.map.get(73+i,33)),
         secrets:p.ents.filter(e=>'key' in e&&/^(secret|coins):r_sogd_gate_inside:/.test(String(e.key))).length};
-    })).toEqual({dye:[1,1,1,1,1],cistern:[1,1,1,1,1],fault:[1,1,1,1],secrets:0});
-    for(const neighbor of [dye,cistern,fault])expect(lower.visited).not.toContain(neighbor);
+    })).toEqual({dye:[1,1,1,1,1],cistern:[0,0,0,0,0],fault:[1,1,1,1],secrets:0});
+    for(const neighbor of [dye,fault])expect(lower.visited).not.toContain(neighbor);
     for(const floor of [26,23,20,17,14,11])await upTo(j,inside,floor);
     await backAbove(j);
     await leaveSurvey(j);

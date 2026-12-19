@@ -130,5 +130,27 @@ export function clothVaultArchitecture(room:RoomDef) {
     for(const x of [11.4,18.2])pier(x*t,20.5*t,lower);
     for(const x of [2.5,5.8])vat(x*t,lower,25,'#514955');
     sconce(8.2*t,22*t,34,.12);
+
+    // The lower hatch follows the people’s route below the cloth room.
+    // Its gate entity draws the moving panel; only the stone seat, oak beam
+    // pockets and traces of feet belong to the static architecture.
+    const mouth=CLOTH_LAYOUT.cisternMouth*t, throat=CLOTH_LAYOUT.cisternShutter*t;
+    for(const x of [mouth-6,mouth+4*t]){
+      box(x,throat-6,6,19,ink);
+      box(x+1,throat-5,4,16,cleanStone);
+      box(x+1,throat-4,3,2,rim);
+      box(x+2,throat+10,2,2,bronze);
+    }
+    box(mouth-5,throat-11,2,7,earth);
+    box(mouth+4*t+3,throat-11,2,7,earth);
+    for(const [l,r,row] of CLOTH_LAYOUT.cisternSteps){
+      const y=row*t;
+      for(const tx of [l,r]){
+        const x=tx*t+(tx===r?t-8:0);
+        box(x,y+2,8,6,ink);
+        box(x+1,y+2,6,3,oak);
+        box(x+3,y+4,2,2,bronze);
+      }
+    }
   };
 }
