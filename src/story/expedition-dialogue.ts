@@ -1,3 +1,4 @@
+import { atlas } from '../world/expedition-mode';
 import type { SaveData } from '../game/save';
 import { nasibaCall } from './varzob';
 import { lineFour } from './line-four';
@@ -7,6 +8,14 @@ import { UPPER_BEACON } from '../world/varzob-cliff';
 type Row = [who: string, ru: string, tg: string, en: string];
 export type ExpeditionConversation = { lines: Talk; key: string | null };
 const blocks: Record<string, Row[]> = {
+  hisorWatchWelcome: [
+    ['guard','Стой. Кто идёт? Курьер с чароғом. Садись у самовара: на посту обещали смену к четвергу. К какому — в уставе не сказано.',
+      'Ист. Кӣ меояд? Қосид бо чароғ. Назди самовор шин: гуфтаанд, ки посбон рӯзи панҷшанбе иваз мешавад. Кадомаш — дар ойиннома нест.',
+      'Halt. Who goes there? A courier with a lamp. Sit by the samovar. The relief was promised for Thursday. The rules never said which one.'],
+    ['guard','На верхней раме оставляют знаки смены. Ответ с Памира ищи в другом окне, у входа. Тёмное стекло не значит, что ответили.',
+      'Дар чорчӯбаи боло нишони ивази навбат мемонанд. Ҷавоби Помирро дар равзанаи дигар, назди даромад, бубин. Шишаи торик маънои ҷавобро надорад.',
+      'The upper frame is for watch notices. Look for Pamir’s reply in the other window, by the entrance. Dark glass doesn’t mean they answered.'],
+  ],
   springWelcome: [
     ['chashma', 'Поставь чароғ на сухой камень. Сам садись ближе: из расселины холод на одежде.',
       'Чароғро рӯи санги хушк мон. Худат наздиктар шин: сардии шикоф дар либосат мондааст.',
@@ -385,6 +394,8 @@ function lines(key: string, lang: string): Talk {
 
 /** Pure selection: reading a marker must never consume a conversation or reward. */
 export function expeditionConversation(s: SaveData, id: string, lang = 'ru', room?: string): ExpeditionConversation | null {
+  if (!atlas && id === 'guard' && room === 'h_gate' && !s.flags['talk:g1'] && !s.ending)
+    return { lines:lines('hisorWatchWelcome',lang),key:'talk:g1' };
   if (id === 'chashma' && room === 'v_spring') {
     if (!s.flags['talk:c1']) {
       const welcome = lines('springWelcome', lang);

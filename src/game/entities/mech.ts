@@ -1,3 +1,4 @@
+import { HISOR_GATE_ALLEY_RULE,hisorSixWon,isLinkedHisorFace } from '../../world/expedition-hisor-gate';
 import { isAuthoredTugaiEdge,TUGAI_EDGE_GATE } from '../../world/expedition-tugai-edge';
 import { isAuthoredReedSea } from '../../world/expedition-reed-sea';
 import { isSurveyCampRule,surveyCampPasses } from '../../world/survey-camp-seam';
@@ -135,6 +136,8 @@ export class NeonSign extends Entity {
 export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
+  if(flag===HISOR_GATE_ALLEY_RULE&&expedition&&!atlas&&isLinkedHisorFace(p.def))
+    return hisorSixWon(p.save.flags,p.save.bosses);
   if(isSurveyCampRule(flag))return expedition&&!atlas&&surveyCampPasses(flag,key=>(p.save.flags[key]??0)>0);
   if(isWatchGullyRule(flag))return expedition&&!atlas&&watchGullyPasses(flag,key=>(p.save.flags[key]??0)>0);
   if (flag === 'ab:dash') return p.has('dash');

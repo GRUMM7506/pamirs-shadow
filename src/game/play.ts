@@ -1,3 +1,4 @@
+import { HISOR_GATE_ALLEY,HISOR_GATE_ALLEY_SAFE,HISOR_GATE_ROOM,hisorGateCheckpoint } from '../world/expedition-hisor-gate';
 import { expeditionTugaiEdgeArchitecture } from '../gfx/expedition-tugai-edge';
 import { TUGAI_EDGE_ROOM,tugaiEdgeCheckpoint } from '../world/expedition-tugai-edge';
 import { REED_SEA_ROOM,reedSeaCheckpoint } from '../world/expedition-reed-sea';
@@ -532,6 +533,12 @@ export class Play implements Scene, PlayerHost {
   }
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
+    const recoverHisor = expedition && !atlas && !this.rush && entry === 'save' && id === HISOR_GATE_ROOM &&
+      hisorGateCheckpoint(this.save,getRoom(HISOR_GATE_ROOM),getRoom(HISOR_GATE_ALLEY)) !== HISOR_GATE_ROOM;
+    if (recoverHisor) {
+      id = this.save.room = HISOR_GATE_ALLEY;
+      this.save.saveId = ''; // The Alley has a dry arrival, not a tea stop.
+    }
     // A transferred pre-Expedition checkpoint may have the same address but no
     // deck flag. Start at the previous samovar, not inside a sealed Kishlak.
     if (expedition && !atlas && entry === 'save' && id === 'p_kishlak' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0) {
@@ -741,8 +748,13 @@ export class Play implements Scene, PlayerHost {
       // Старые слоты Переулка без точки: прежняя запасная позиция
       // попадает в стену авторской карты. Границы комнаты не меняем.
       const alleyFallback = !sp && id === 'c_alley' && this.map.solidRect(40, 40, MOVE.hitboxW, MOVE.hitboxH);
-      const sx = sp ? sp.x * TILE + TILE / 2 - MOVE.hitboxW / 2 : alleyFallback ? 3 * TILE : 40;
-      const sy = sp ? (sp.y + 1) * TILE - MOVE.hitboxH : alleyFallback ? 15 * TILE - MOVE.hitboxH : 40;
+      // In the authored Alley, Continue must stand on the west apron before
+      // input, without assigning a fake samovar or altering arrival through doors.
+      const [ax,af]=HISOR_GATE_ALLEY_SAFE;
+      const alleyDry = !sp && expedition && !atlas && id === HISOR_GATE_ALLEY &&
+        this.map.get(Math.floor(ax),af) === T.SOLID && !this.map.solidRect(ax*TILE-MOVE.hitboxW/2,af*TILE-MOVE.hitboxH,MOVE.hitboxW,MOVE.hitboxH);
+      const sx = sp ? sp.x * TILE + TILE / 2 - MOVE.hitboxW / 2 : alleyDry ? ax*TILE-MOVE.hitboxW/2 : alleyFallback ? 3 * TILE : 40;
+      const sy = sp ? (sp.y + 1) * TILE - MOVE.hitboxH : alleyDry ? af*TILE-MOVE.hitboxH : alleyFallback ? 15 * TILE - MOVE.hitboxH : 40;
       p.place(sx, sy);
       p.body.vx = 0;
       p.body.vy = 0;
@@ -757,7 +769,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt) this.autosave();
+    if (recoverHisor || recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
@@ -1401,7 +1413,9 @@ export class Play implements Scene, PlayerHost {
   /** Тропа чайханщиков: перенестись к чайхане, где герой уже бывал. */
   travel(id: string): void {
     if (expedition && !atlas && ((id === CAVE_MOUTH_ROOM && caveMouthCheckpoint(this.save.flags) !== id) ||
-      (id === FANN_ROOTS_ROOM && rootsCheckpoint(this.save.flags) !== id))) {
+      (id === FANN_ROOTS_ROOM && rootsCheckpoint(this.save.flags) !== id) ||
+      (id === HISOR_GATE_ROOM && (!this.save.visited.includes(id) ||
+        hisorGateCheckpoint(this.save,getRoom(id),getRoom(HISOR_GATE_ALLEY)) !== id)))) {
       sound.sfx('deny');
       return;
     }

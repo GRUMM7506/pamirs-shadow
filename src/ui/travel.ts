@@ -23,7 +23,7 @@ export class TravelView implements Modal {
     p: Play,
     private readonly back: () => void,
   ) {
-    this.stops = travelStops(p.save.visited, p.save.flags);
+    this.stops = travelStops(p.save.visited, p.save.flags, p.save.bosses);
     this.sel = Math.max(
       0,
       this.stops.findIndex((d) => d.id === p.def.id),

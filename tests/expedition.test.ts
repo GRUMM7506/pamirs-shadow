@@ -40,7 +40,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge','p_peak','p_star','p_star_eaves','p_scree','t_basket','t_survey_lookout','t_camp','t_reeds','t_edge'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge','p_peak','p_star','p_star_eaves','p_scree','t_basket','t_survey_lookout','t_camp','t_reeds','t_edge','h_gate'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -112,11 +112,16 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
         open=open.slice(0,4);
       }
       expect(open.at(-1)! - open[0] + 1).toBe(open.length);
-      const edge = expected.find(
-        (e) => e.side === b.side && (b.dx ? e.at[1] === b.j + 0.5 : e.at[0] === b.i + 0.5),
-      )!;
       const mid = (open[0] + open.length / 2) / b.length;
-      expect(edge.at).toEqual([b.i + (b.dx ? Number(b.dx > 0) : mid), b.j + (b.dy ? Number(b.dy > 0) : mid)]);
+      const x = b.i + (b.dx ? Number(b.dx > 0) : mid);
+      const hisorThreshold=(r.id==='c_alley'&&b.side==='l')||(r.id==='h_gate'&&b.side==='r');
+      // The historical Hisor mark describes the walking floor, not the
+      // center of its opening; retain the same ID and five-tile mouth.
+      if(hisorThreshold)expect(open,r.id).toEqual([8,9,10,11,12]);
+      const y = b.j + (hisorThreshold ? (open.at(-1)!+1)/b.length : b.dy ? Number(b.dy > 0) : mid);
+      const edge = expected.find(e => e.side===b.side && +x.toFixed(5)===e.at[0] && +y.toFixed(5)===e.at[1]);
+      expect(edge, `${r.id} ${b.side}: ${x},${y}`).toBeDefined();
+      if(!edge)throw Error('Не найден точный стык атласа');
       expect(plan.edges.find((e) => e.id === edge.reverse)).toMatchObject({
         a: edge.b,
         b: r.id,
@@ -131,7 +136,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
 // Whole-world physics searches exceeded three minutes in the expanded layout on CI-sized workers.
 const EXPEDITION_GRAPH_TEST_TIMEOUT = 900_000;
 
-test('Expedition unlocks all 131 rooms through Arzu’s map and the Wing rise', () => {
+test('Expedition unlocks all 132 rooms through the six Hisor Guardian seals', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
@@ -238,6 +243,8 @@ test('Expedition unlocks all 131 rooms through Arzu’s map and the Wing rise', 
       expect(stand.has('t_camp')).toBe(stand.has('t_survey_lookout'));
       expect(stand.has('t_reeds')).toBe(stand.has('t_camp'));
       expect(stand.has('t_edge')).toBe(stand.has('t_reeds')&&keys.has('ab:double'));
+      expect(stand.has('h_gate')).toBe(stand.has('c_alley')&&
+        ['serpent','dev','nahang','bronze','dark','leopard'].every(id=>keys.has('flag:boss:'+id)));
       if(keys.has('flag:'+SIGHTS.quest))expect(stand.has('t_camp')).toBe(true);
       for(const key of [SIGHTS.bridge,SIGHTS.reeds])if(keys.has('flag:'+key))expect(keys.has('flag:'+SIGHTS.quest)).toBe(true);
       expect(keys.has('flag:'+SIGHTS.route)).toBe(false);
@@ -309,7 +316,7 @@ test('Expedition unlocks all 131 rooms through Arzu’s map and the Wing rise', 
   expect(lastKeys.has('flag:q:observatory')).toBe(true);
   expect(lastKeys.has('flag:design:post')).toBe(true);
   for(const key of [SIGHTS.quest,SIGHTS.bridge,SIGHTS.reeds])expect(lastKeys.has('flag:'+key)).toBe(true);
-  expect(stages.at(-1)).toBe(131);
+  expect(stages.at(-1)).toBe(132);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, EXPEDITION_GRAPH_TEST_TIMEOUT);
 

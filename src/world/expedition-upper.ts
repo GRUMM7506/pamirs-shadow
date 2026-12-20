@@ -1,4 +1,5 @@
 import type { RoomDef } from './room';
+import { HISOR_GATE_ALLEY_RULE } from './expedition-hisor-gate';
 import { build, sign } from './expedition-build';
 
 export const upper: RoomDef[] = [
@@ -110,17 +111,22 @@ export const upper: RoomDef[] = [
       openings: [
         [29, 6, 29, 10],
         [13, 14, 16, 16],
+        [0, 8, 0, 12],
       ],
     },
     [
       { type: 'enemy', kind: 'crawler', x: 6, y: 12 },
+      { type:'gate',x:0,y:8,w:1,h:5,flag:HISOR_GATE_ALLEY_RULE,style:'light' },
       {
         type: 'sign',
         x: 21,
         y: 10,
         text: 'Коллектор под решёткой. Рафик оставил сухую лестницу для тех, кто возвращается поздно.',
       },
-      { type: 'sign', x: 4, y: 12, text: 'Старый проход к Хисору замурован. На камне шесть пустых гнёзд.' },
+      { type:'sign',x:4,y:12,wall:true,
+        text:'Слева ворота Хисора. Пока не побеждены все шестеро стражей, проход держит печать.',
+        textTg:'Дарвозаи Ҳисор аз чап аст. То шикасти ҳамаи шаш посбон муҳр роҳро баста медорад.',
+        textEn:'Hisor Gate is left. The seal holds until all six Guardians are defeated.' },
       sign(19, 4, 6, 'ЛИНИЯ 4', '#76d7c9'),
     ],
     { platformRating: 3, puzzleRating: 0, dark: 0.35 },

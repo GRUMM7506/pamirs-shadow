@@ -1,3 +1,4 @@
+import { HISOR_GATE_ALLEY,HISOR_GATE_ROOM,hisorSixWon,isLinkedHisorFace } from '../world/expedition-hisor-gate';
 import { FANN_MAZE_ROOM } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM } from '../world/fann-ascent';
@@ -68,8 +69,36 @@ export interface NextGoal {
   room: string | null;
 }
 
+/** First Hisor approach, until the trial hatch gets its own live guidance. */
+function hisorGateGoal(s: SaveData, current: string): NextGoal | null {
+  if (atlas || !hisorSixWon(s.flags, s.bosses) || getRoom('h_seal_test') ||
+      !isLinkedHisorFace(getRoom(HISOR_GATE_ROOM)) || !isLinkedHisorFace(getRoom(HISOR_GATE_ALLEY))) return null;
+  if (current === HISOR_GATE_ROOM) return { zone: 'hisor', room: HISOR_GATE_ROOM, detailed: true,
+    text: local('Проверь сигнальное окно и отдохни у самовара. Обратно в Переулок — вправо.',
+      'Равзанаи ишораро бин ва назди самовор дам гир. Ба кӯчаи танг аз рост баргард.',
+      'Check the signal window and rest at the samovar. The Alley is back to the right.') };
+  if (current === HISOR_GATE_ALLEY) return { zone: 'hisor', room: HISOR_GATE_ROOM,
+    text: local('Ворота Хисора слева по сухому проходу.',
+      'Дарвозаи Ҳисор дар чап, аз гузаргоҳи хушк.',
+      'Take the dry passage left to Hisor Gate.') };
+  if (current === 'c_market') return { zone: 'city', room: HISOR_GATE_ALLEY, detailed: true,
+    text: local('Из Ночного рынка влево, в Переулок. Ворота Хисора — дальше слева.',
+      'Аз Бозори шабона ба чап, ба кӯчаи танг рав. Дарвозаи Ҳисор пештар аз чап аст.',
+      'Leave the Night Market to the left for the Alley. Hisor Gate is farther left.') };
+  if (current === 'c_roof') return { zone: 'city', room: 'c_market', detailed: true,
+    text: local('С Крыш спустись через люк справа в Ночной рынок. Оттуда налево, в Переулок.',
+      'Аз даричаи рости Бомҳо ба Бозори шабона фуро. Аз он ҷо ба чап, ба кӯчаи танг рав.',
+      'Drop through the hatch on the right of the Rooftops into the Night Market. Go left from there to the Alley.') };
+  return { zone: 'city', room: 'c_roof', detailed: true,
+    text: local('Вернись в Душанбе на Крыши. Оттуда через Ночной рынок и Переулок — к Воротам Хисора.',
+      'Ба Бомҳои Душанбе баргард. Аз Бозори шабона ва кӯчаи танг ба Дарвозаи Ҳисор рав.',
+      'Return to the Rooftops in Dushanbe. Go through the Night Market and the Alley to Hisor Gate.') };
+}
+
 export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
   if (expedition) {
+    const hisor = hisorGateGoal(s, currentRoom ?? s.room);
+    if (hisor) return hisor;
     // In either newly opened room, the local task is more useful than a
     // city side job or the last checkpoint. On a Lake room, keep Lake goals.
     if (!atlas && currentRoom === 'v_wall' && (s.flags['boss:dev'] || s.bosses.includes('dev'))) {
@@ -277,6 +306,11 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
       const route = s.visited.includes('c_roof') ? '«В путь»: Крыши. Вниз в Переулок и налево.' : 'В Душанбе: с Крыш вниз, затем налево.';
       return { zone: 'city', room: 'c_alley', text: route };
     }
+    if (st.boss === 'shadow' && expedition && !atlas && isLinkedHisorFace(getRoom(HISOR_GATE_ROOM)) && !getRoom('h_seal_test'))
+      return { zone:'hisor',room:HISOR_GATE_ROOM,text:local(
+        'У Ворот Хисора проверь сигнальное окно и отдохни у самовара. Дальше проход пока закрыт. В Переулок — вправо.',
+        'Назди Дарвозаи Ҳисор равзанаи ишораро бин ва назди самовор дам гир. Роҳи пеш ҳоло баста аст. Ба кӯчаи танг аз рост баргард.',
+        'At Hisor Gate, check the signal window and rest at the samovar. The way ahead is still closed. Return to the Alley to the right.') };
     if (st.boss === 'shadow' && s.flags[R.sent] && !s.bosses.includes('shadow') &&
         !s.flags[HL.done] && !HISOR_LEDGER_LEGACY.some((id) => s.visited.includes(id))) {
       if (!s.flags.hisor_watch_kept)

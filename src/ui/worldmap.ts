@@ -1,8 +1,9 @@
+import { HISOR_GATE_ALLEY,HISOR_GATE_ROOM,hisorGateCheckpoint } from '../world/expedition-hisor-gate';
 /** Отрисовка карты мира: комнаты, проходы, маркеры. Общая для экрана карты и мини-карты. */
 import { T } from '../engine/tilemap';
 import type { Play } from '../game/play';
 import { boundaries, mapAnchor, CELL_H, CELL_W, parseRoom, type RoomDef } from '../world/room';
-import { allRooms, roomAtCell, worldRevision } from '../world/world';
+import { allRooms, getRoom, roomAtCell, worldRevision } from '../world/world';
 import { atlas, expedition } from '../world/expedition-mode';
 import { CAVE_MOUTH_ROOM, caveMouthCheckpoint, isAuthoredCaveMouth } from '../world/cave-mouth';
 import { FANN_ROOTS_ROOM, ROOTS_SECRET, isAuthoredFannRoots, rootsCheckpoint } from '../world/fann-roots';
@@ -100,7 +101,7 @@ export function roomInfos(): Map<string, RoomInfo> {
 }
 
 /** Куда можно доехать: чайханы в комнатах, где герой уже был. Слева направо по карте. */
-export function travelStops(visited: readonly string[], flags: Record<string, number> = {}): RoomDef[] {
+export function travelStops(visited: readonly string[], flags: Record<string, number> = {}, bosses: readonly string[] = []): RoomDef[] {
   const out: RoomDef[] = [];
   for (const info of roomInfos().values()) {
     if (!info.save || !visited.includes(info.def.id)) continue;
@@ -108,6 +109,8 @@ export function travelStops(visited: readonly string[], flags: Record<string, nu
     // short ride into an Expedition samovar whose two gates are both shut.
     if (expedition && !atlas && isAuthoredCaveMouth(info.def) && caveMouthCheckpoint(flags) !== CAVE_MOUTH_ROOM) continue;
     if (expedition && !atlas && isAuthoredFannRoots(info.def) && rootsCheckpoint(flags) !== FANN_ROOTS_ROOM) continue;
+    if (expedition && !atlas && info.def.id===HISOR_GATE_ROOM &&
+        hisorGateCheckpoint({flags,bosses},info.def,getRoom(HISOR_GATE_ALLEY))!==HISOR_GATE_ROOM) continue;
     out.push(info.def);
   }
   return out.sort((a, b) => a.x - b.x || a.y - b.y);
