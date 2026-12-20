@@ -3,6 +3,8 @@ import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
 import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
+import { atlas,expedition } from '../../world/expedition-mode';
+import { isAuthoredSurveyLookout,surveyLookoutStanding } from '../../world/expedition-survey-lookout';
 import { SURVEY as Q, SURVEY_REWARD } from '../../world/tugai-survey';
 import { Entity } from '../entity';
 import { NPCS } from '../lore';
@@ -22,6 +24,27 @@ const LABELS: Record<Exclude<SurveyPart, 'arzu' | 'trail'>, string> = {
   brush: 'Камышовый лаз',
   bank: 'Сухой вал',
 };
+
+const SIGHTLINE = {
+  map:['Сначала возьми полевую карту у Арзу на кордоне.',
+    'Аввал аз Арзу дар посгоҳ харитаи саҳроиро гир.','Pick up the field map from Arzu at the ranger camp first.'],
+  mapClosed:['Полевую карту выдаёт Арзу на кордоне. Проход пока закрыт; можно вернуться в почту.',
+    'Харитаи саҳроиро Арзу дар посгоҳ медиҳад. Роҳ ҳоло баста аст; ба почта баргаштан мумкин.',
+    'Arzu issues the field map at camp. The passage is still sealed; you can go back to the post.'],
+  bridge:['Настил у корня уцелел, но течением вырвало среднюю опору: по мосту людей не провести.',
+    'Тахтафарш назди реша мондааст, вале об сутуни миёнаро кандааст: мардумро аз ин пул гузарондан намешавад.',
+    'The boards by the root survived. The current tore out the middle support; no one can cross that bridge.'],
+  reeds:['Птица исчезает в камыше за белым камнем. Там гнёзда: этот лаз оставим птицам.',
+    'Паранда паси санги сафед дар қамиш нопадид мешавад. Он ҷо лонаҳост: ин роҳро ба парандагон мегузорем.',
+    'The bird disappears behind the white stone, into the reeds. There are nests; leave that run to the birds.'],
+  bridgeLabel:['Проверить настил','Тахтафаршро санҷидан','Inspect the boards'],
+  reedsLabel:['Осмотреть камыш','Қамишро дидан','Watch the reeds'],
+} as const;
+
+function sightlineText(p:Play,key:keyof typeof SIGHTLINE):string {
+  const lang=p.game?.settings.lang;
+  return SIGHTLINE[key][lang==='tg'?1:lang==='en'?2:0];
+}
 
 export class TugaiSurvey extends Entity {
   readonly id: string;
@@ -44,6 +67,8 @@ export class TugaiSurvey extends Entity {
 
   override update(p: Play): void {
     if (this.part === 'trail' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
+    const newSights=expedition&&!atlas&&p.def&&isAuthoredSurveyLookout(p.def);
+    if(newSights&&(this.part==='bridge'||this.part==='reeds')&&!surveyLookoutStanding(this.part,p.player))return;
     p.input.consume();
     const f = p.save.flags;
     if (this.part === 'arzu') {
@@ -76,18 +101,18 @@ export class TugaiSurvey extends Entity {
       }
       return;
     }
-    if (!f[Q.quest]) {
-      p.toastMsg('Сначала возьми полевую карту у Арзу на кордоне.', OCHRE);
+    if (newSights?(f[Q.quest]??0)<=0:!f[Q.quest]) {
+      p.toastMsg(newSights?sightlineText(p,p.def.rows[42]?.[0]==='#'?'mapClosed':'map'):'Сначала возьми полевую карту у Арзу на кордоне.', OCHRE);
       return;
     }
     if (this.part === 'bridge' || this.part === 'reeds') {
       const key = Q[this.part];
-      if (!f[key]) {
+      if (newSights?(f[key]??0)<=0:!f[key]) {
         f[key] = 1;
         p.autosave();
         sound.sfx('blip');
       }
-      p.toastMsg(this.part === 'bridge'
+      p.toastMsg(newSights?sightlineText(p,this.part):this.part === 'bridge'
         ? 'У старого моста с этого берега целый настил, но среднюю опору смыло. Дальше не пройти.'
         : 'За белым камнем в камышовом лазу видны гнёзда и свежий пух. Туда людей не поведёшь.', OCHRE);
       return;
@@ -149,7 +174,9 @@ export class TugaiSurvey extends Entity {
     const observation = this.part === 'bridge' || this.part === 'reeds';
     if (observation) {
       renderSight(ctx, x, y, this.part === 'bridge', !!f[Q[this.part]], p.time);
-      if (this.near(p)) prompt(p, x + 8, y - 64, LABELS[this.part]);
+      const newSights=expedition&&!atlas&&p.def&&isAuthoredSurveyLookout(p.def);
+      if(this.near(p)&&(!newSights||surveyLookoutStanding(this.part,p.player)))
+        prompt(p,x+8,y-64,newSights?sightlineText(p,this.part==='bridge'?'bridgeLabel':'reedsLabel'):LABELS[this.part]);
       return;
     }
     const marked = this.part === 'trail' || (this.part === 'bank' && done);

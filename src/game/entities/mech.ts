@@ -1,3 +1,5 @@
+import { isAuthoredPostBasket } from '../../world/expedition-post-basket';
+import { PAMIR_SCREE_GATE,isAuthoredPamirScree,pamirScreeUnlocked } from '../../world/expedition-pamir-scree';
 import { isAuthoredPamirChasm, PAMIR_CHASM_PEAK_GATE, pamirChasmPeakUnlocked } from '../../world/expedition-pamir-chasm';
 import { isAuthoredPamirPeak,pamirLeopardWon } from '../../world/expedition-pamir-peak';
 import { isAuthoredObservatory,OBSERVATORY_PEAK_GATE } from '../../world/expedition-observatory';
@@ -149,6 +151,8 @@ export function gateOpen(p: Play, flag: string): boolean {
       (isAuthoredWindLedge(p.def) || isAuthoredHookShrine(p.def))) return hookShrineUnlocked(p.save);
   if (flag === PAMIR_CHASM_PEAK_GATE && expedition && !atlas && p.def &&
       (isAuthoredPamirChasm(p.def) || isAuthoredPamirPeak(p.def))) return pamirChasmPeakUnlocked(p.save);
+  if(flag===PAMIR_SCREE_GATE&&expedition&&!atlas&&p.def&&
+      (isAuthoredTurnPlatform(p.def)||isAuthoredPamirScree(p.def)||isAuthoredPostBasket(p.def)))return pamirScreeUnlocked(p.save);
   if(flag===OBSERVATORY_PEAK_GATE&&expedition&&!atlas&&p.def&&
       (isAuthoredPamirPeak(p.def)||isAuthoredObservatory(p.def)))return pamirLeopardWon(p.save);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {

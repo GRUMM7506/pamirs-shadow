@@ -2669,3 +2669,327 @@ test('Карниз купола: старый адрес без Нити не в
   await backFromEaves075(j);
   expect((await j.raw()).abilities).toEqual(originals.abilities);
 });
+
+const scree076='p_scree',turn076='p_turn';
+const screeKit=[...originals.abilities,'hook'];
+
+const postalDrop076=(j:J,n=31)=>j.keys([down,jump],2,n);
+const postalHop076=(j:J)=>j.keys([jump],33,10);
+
+async function postalTurn076(j:J,x:number){
+  await feet(j,turn076,5);
+  await descendTurn(j); // Verified Board floor and upper shaft remain unchanged.
+  await j.walk(86.5,.17);await j.tick(28);await feet(j,turn076,65);
+  await j.walk(85.5);await postalDrop076(j);await feet(j,turn076,68);
+  await j.walk(82.5);
+  for(const f of [71,74,77,80,83,86,89,92,95,98]){await postalDrop076(j);await feet(j,turn076,f);}
+  await j.walk(x);await postalDrop076(j);await feet(j,turn076,100);
+}
+
+function shield076(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const shield=p.ents.find(e=>'period' in e&&e.w===96);
+    return {py:p.player.bottom/16,sy:shield?shield.y/16:0,target:p.player.hookTarget,
+      ringOnScreen:392-p.cam.y>=12&&392-p.cam.y<p.cam.viewH&&360>p.cam.x&&360<p.cam.x+p.cam.viewW,
+      future:(p.map.get(44,118)===0&&p.map.get(14,0)===1)};
+  });
+}
+
+async function returnScree076(j:J){
+  await j.walk(8.5);
+  for(const f of [37,34,31,28,25,22,19,16]){await postalHop076(j);await feet(j,scree076,f);}
+  await j.keys([right,jump],26,15);await feet(j,scree076,13);
+  await j.walk(44.5);
+  for(const f of [10,7,4]){await postalHop076(j);await feet(j,scree076,f);}
+  await j.keys([jump],17,1);await j.keys([jump],16,38);await feet(j,turn076,98);
+}
+
+test('Подвижная осыпь: d554/d555, промах мимо кольца, живой щит, верхний зацеп и сухой возврат',async({page},info)=>{
+  const j=await boot(page,turn076,1,1,1,{flags:peakProof,bosses:[...originals.bosses,'leopard'],abilities:screeKit});
+  const before=await j.raw();
+  await postalTurn076(j,74.5);
+  await postalDrop076(j,55);await feet(j,scree076,4);
+  await j.snapshot(info,'076-reciprocal-roof-d554');
+  await j.walk(40);await j.tick(30);await feet(j,scree076,13);
+  await j.walk(11.55,.12);await j.tick(70);await feet(j,scree076,39);
+  await j.walk(14.5);await j.keys([up,'KeyC'],1,32);
+  expect((await shield076(page)).target).toBeNull();
+  await j.snapshot(info,'076-safety-net');
+  for(let n=0;n<180&&(await shield076(page)).sy<36.6;n++)await j.tick(1);
+  await j.walk(20);
+  for(let n=0;n<360;n++){
+    const r=await shield076(page);
+    if(r.py===r.sy)break;
+    if((await j.read()).g&&r.py===39)await j.keys([jump],15);else await j.tick(1);
+  }
+  expect((await shield076(page)).py).toBe((await shield076(page)).sy);
+  await j.walk(22.25,.24);
+  for(let n=0;n<360&&(await shield076(page)).sy>33.12;n++)await j.tick(1);
+  expect((await shield076(page)).py).toBe((await shield076(page)).sy);
+  expect((await shield076(page)).ringOnScreen).toBe(true);
+  await j.snapshot(info,'076-shield-upper-mark');
+  await j.keys([jump],12);await j.keys([up,'KeyC'],1);
+  expect((await shield076(page)).target).toMatchObject({x:360,y:392});
+  await j.tick(58);await feet(j,scree076,28);
+  await j.snapshot(info,'076-ring-landing');
+  await j.walk(27);await postalDrop076(j);await feet(j,scree076,31);
+  await postalHop076(j);await feet(j,scree076,28);
+  expect((await shield076(page)).future).toBe(true);
+  await j.walk(22.5);await postalDrop076(j,45);await j.walk(15.5);await j.tick(35);await feet(j,scree076,39);
+  await returnScree076(j);
+  await j.snapshot(info,'076-reciprocal-return-d555');
+  await j.walk(82.5);
+  for(const f of [95,92,89,86,83,80,77,74,71]){await postalHop076(j);await feet(j,turn076,f);}
+  await j.walk(84.5);await postalHop076(j);await feet(j,turn076,68);
+  await j.walk(86.5);await postalHop076(j);await feet(j,turn076,65);
+  await j.keys([jump],14);await j.keys([left,jump],22,25);await feet(j,turn076,62);
+  await j.walk(80.5);
+  const end=await j.raw();
+  expect(end).toEqual(before);
+});
+
+test('Подвижная осыпь: смещённый d639 спускается с настоящей площадки, но не возвращает наверх',async({page},info)=>{
+  const j=await boot(page,turn076,1,1,1,{flags:{...peakProof,[leopard073]:1},abilities:screeKit});
+  await postalTurn076(j,83.5);
+  await postalDrop076(j,52);await feet(j,scree076,9);
+  expect((await j.read()).x).toBeGreaterThan(52);
+  await j.keys([jump],17,1);await j.keys([jump],20,48);await feet(j,scree076,9);
+  await j.snapshot(info,'076-one-way-offset');
+  await j.walk(48.5);await j.tick(35);
+  const end=await j.read();
+  expect(end).toMatchObject({room:scree076,g:true,wet:false,hp:5});
+  expect(end.f).toBeGreaterThan(0);
+});
+
+for(const missing of ['leopard','hook'] as const)test('Подвижная осыпь: обе створки и старый адрес закрыты без '+missing,async({page})=>{
+  const j=await boot(page,scree076,1,1,1,{
+    flags:{...peakProof,...(missing==='hook'?{[leopard073]:1}:{})},abilities:missing==='hook'?originals.abilities:screeKit,
+  });
+  await feet(j,turn076,5);
+  expect(await j.raw()).toMatchObject({room:turn076,saveId:turn076,coins:73,collected:originals.collected});
+  // Old incompatible slot already recovered; this separate facing probe
+  // verifies each real collider without treating fixture placement as transit.
+  for(const x of [74.5,83.5]){
+    await j.fixture(turn076,x,100);await j.tick(8);await feet(j,turn076,100);
+    await postalDrop076(j,50);
+    const stopped=await j.read();
+    expect(stopped).toMatchObject({room:turn076,g:true,wet:false,hp:5,deaths:0});
+    expect([100,101]).toContain(stopped.f); // The near tread or the closed gate, never a transition.
+    expect(await page.evaluate(()=>{
+      const p=(window as unknown as W).__game.scene as Play;
+      return p.map.solids.filter(q=>!q.oneWay&&q.y===101*16&&q.active).map(q=>q.x/16);
+    })).toEqual([73,82]);
+  }
+  await j.fixture(scree076,44.5,4);await j.tick(8);
+  await j.keys([jump],17,1);await j.keys([jump],20,40);await feet(j,scree076,4);
+  expect((await shield076(page)).future).toBe(true);
+});
+
+const basket077='t_basket',postalFlag077='design:post';
+function basketState077(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const b=p.ents.find(e=>'delivered' in e&&'deck' in e) as
+      {delivered:boolean;deck:{x:number;y:number};cx:number}|undefined;
+    return {x:b?b.deck.x/16:null,f:b?b.deck.y/16:null,ring:b?b.cx/16:null,delivered:b?.delivered,
+      sealed:[6,7,8,9,10].every(y=>p.map.solidRect(0,y*16,8,8)),
+      reedsSealed:[13,14,15,16].every(x=>p.map.get(x,50)===1)};
+  });
+}
+async function upperToPostal077(page:Page,j:J){
+  await feet(j,scree076,4);
+  await j.walk(40);await j.tick(30);await feet(j,scree076,13);
+  await j.walk(11.55,.12);await j.tick(70);await feet(j,scree076,39);
+  for(let n=0;n<180&&(await shield076(page)).sy<36.6;n++)await j.tick(1);
+  await j.walk(20);
+  for(let n=0;n<360;n++){
+    const r=await shield076(page);
+    if(r.py===r.sy)break;
+    if((await j.read()).g&&r.py===39)await j.keys([jump],15);else await j.tick(1);
+  }
+  await j.walk(22.25,.24);
+  for(let n=0;n<360&&(await shield076(page)).sy>33.12;n++)await j.tick(1);
+  expect((await shield076(page)).py).toBe((await shield076(page)).sy);
+  await j.keys([jump],12);await j.keys([up,'KeyC'],1);
+  expect((await shield076(page)).target).toMatchObject({x:360,y:392});
+  await j.tick(58);await feet(j,scree076,28);
+  await j.walk(27.2);
+  for(const f of [31,34,37,40,43,46,49,52,55,58]){await postalDrop076(j);await feet(j,scree076,f);}
+  await j.walk(45);
+  for(let f=61;f<=115;f+=3){await postalDrop076(j);await feet(j,scree076,f);}
+}
+async function intoBasket077(j:J){
+  await j.walk(45);await postalDrop076(j,58);await feet(j,basket077,4);
+  for(const f of [7,10]){await postalDrop076(j,28);await feet(j,basket077,f);}
+  await j.walk(62.5);await feet(j,basket077,11);
+}
+async function boarding077(page:Page,j:J){
+  await j.walk(61.3);await feet(j,basket077,11);
+  await j.keys([left,'KeyC'],1);
+  await page.waitForFunction(()=>
+    (((window as unknown as W).__game.scene as Play).player.hookTarget?.x??0)/16===56.5);
+  for(let i=0;i<16&&(await basketState077(page)).x===50;i++)await j.tick(4);
+  await feet(j,basket077,9);
+}
+async function returnWithDeck077(j:J){
+  await j.walk(58.2);await feet(j,basket077,14);
+  await j.keys([jump],36,12);await feet(j,basket077,12);
+  await j.keys([jump],6);await j.keys([right,jump],17,23);await feet(j,basket077,11);
+  await j.walk(75.5);
+  for(const f of [10,7,4]){await j.keys([jump],39,12);await feet(j,basket077,f);}
+  await j.keys([jump],17,1);await j.keys([jump],18,37);await feet(j,scree076,115);
+}
+
+test('Плетёная почта: с Осыпи через люк, настоящая поездка и одно сохранённое снятие задвижки',async({page},info)=>{
+  const j=await boot(page,scree076,1,1,1,{flags:peakProof,bosses:[...originals.bosses,'leopard'],abilities:screeKit});
+  const before=await j.raw();
+  await upperToPostal077(page,j);await intoBasket077(j);
+  expect(await basketState077(page)).toMatchObject({sealed:true,delivered:false});
+  await j.snapshot(info,'077-east-hook');
+  await boarding077(page,j);
+  expect((await j.raw()).flags[postalFlag077]).toBeUndefined();
+  await j.tick(80);await feet(j,basket077,9);
+  expect(await basketState077(page)).toMatchObject({x:38,delivered:true,sealed:true});
+  await j.snapshot(info,'077-docked-platform');
+  for(let i=0;i<15&&(await j.read()).x>40.6;i++)await j.keys([left],3);
+  await j.tick(6);await feet(j,basket077,9);
+  await j.keys([jump],5);await j.keys([left,jump],33,25);await feet(j,basket077,11);
+  await j.walk(33.5);await j.keys([up],1,12);
+  const earned=await j.raw();
+  expect(earned.flags[postalFlag077]).toBe(1);
+  expect(earned).toMatchObject({coins:before.coins,bosses:before.bosses,abilities:before.abilities,collected:before.collected,saveId:scree076});
+  expect(await basketState077(page)).toMatchObject({sealed:false,reedsSealed:true});
+  await j.keys([up],1,5);
+  expect(await j.raw()).toEqual(earned);
+  await j.walk(42.5);await feet(j,basket077,14);
+  await returnWithDeck077(j);
+  await resume069(page,j);await feet(j,scree076,4);
+  expect(await j.raw()).toMatchObject({saveId:scree076,flags:{[postalFlag077]:1},coins:before.coins,abilities:before.abilities});
+});
+
+test('Плетёная почта: ранний сход не снимает задвижку; сухой возврат и Continue',async({page})=>{
+  // First carry is native, starting from an old legitimate imported Basket checkpoint.
+  const j=await boot(page,basket077,1,1,1,{flags:{...peakProof,[leopard073]:1},abilities:screeKit});
+  await feet(j,basket077,4);
+  for(const f of [7,10]){await postalDrop076(j,28);await feet(j,basket077,f);}
+  await j.walk(62.5);
+  await boarding077(page,j);
+  await j.keys([right],68,20);await feet(j,basket077,14);
+  expect(await basketState077(page)).toMatchObject({delivered:false,sealed:true});
+  expect((await j.raw()).flags[postalFlag077]).toBeUndefined();
+  await returnWithDeck077(j);
+  await resume069(page,j);await feet(j,basket077,4);
+  expect((await j.raw()).flags[postalFlag077]).toBeUndefined();
+});
+
+test('Плетёная почта: старый адрес без победы возвращает на Оборотную площадку без подарков',async({page})=>{
+  const j=await boot(page,basket077,1,1,1,{flags:peakProof,abilities:screeKit});
+  await feet(j,turn076,5);
+  expect(await j.raw()).toMatchObject({room:turn076,saveId:turn076,coins:originals.coins,collected:originals.collected,abilities:screeKit});
+  expect((await j.raw()).flags[postalFlag077]).toBeUndefined();
+});
+
+const survey078='t_survey_lookout',quest078='q:tugai_survey',near078='t_survey_bridge',far078='t_survey_reeds';
+async function surveyFork078(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return {west:[40,41,42,43,44].every(y=>p.map.get(0,y)===1),
+      fork:[43,44,45,46].every(x=>p.map.get(x,67)===1),
+      shutter:p.map.solids.find(g=>!g.oneWay&&g.x===119*16&&g.y===40*16)?.active,toasted:p.toast?.text};
+  });
+}
+async function surveyFromBasket078(j:J){
+  await j.walk(2.75,.2);
+  await until(j,left,s=>s.room===survey078);await j.tick(14);
+  await feet(j,survey078,45);
+}
+async function surveyToBasket078(j:J){
+  await j.walk(117.3,.18);
+  await until(j,right,s=>s.room===basket077);await j.tick(14);
+  await feet(j,basket077,11);
+}
+async function surveyRise078(j:J){
+  await j.walk(96.5);
+  for(const f of [42,39,36,33]){await postalHop076(j);await feet(j,survey078,f);}
+  await j.walk(56.5);
+  for(const f of [31,28,25]){await postalHop076(j);await feet(j,survey078,f);}
+}
+async function surveyFall078(j:J){
+  for(const f of [28,31,33]){await postalDrop076(j);await feet(j,survey078,f);}
+  await j.walk(96.5);
+  for(const f of [36,39,42,45]){await postalDrop076(j);await feet(j,survey078,f);}
+}
+
+test('Два створа: открыть почтовый ход настоящей поездкой, записать обе точки старого задания, вернуться и продолжить',async({page},info)=>{
+  const j=await boot(page,basket077,1,1,1,{flags:{...peakProof,[quest078]:1},bosses:[...originals.bosses,'leopard'],abilities:screeKit});
+  await feet(j,basket077,4);
+  for(const f of [7,10]){await postalDrop076(j,28);await feet(j,basket077,f);}
+  await j.walk(62.5);await boarding077(page,j);
+  await j.tick(80);await feet(j,basket077,9);
+  for(let i=0;i<15&&(await j.read()).x>40.6;i++)await j.keys([left],3);
+  await j.tick(6);await feet(j,basket077,9);
+  await j.keys([jump],5);await j.keys([left,jump],33,25);await feet(j,basket077,11);
+  await j.walk(33.5);await j.keys([up],1,24);
+  const opening=await j.raw();
+  expect(opening.flags).toMatchObject({[postalFlag077]:1,[quest078]:1});
+  expect(await basketState077(page)).toMatchObject({sealed:false,reedsSealed:true});
+  await surveyFromBasket078(j);
+  await j.walk(106.5);await j.keys([up],1,7);
+  const near=await j.raw();
+  expect(near.flags).toMatchObject({[postalFlag077]:1,[quest078]:1,[near078]:1});
+  expect(near.flags[far078]).toBeUndefined();
+  expect((await surveyFork078(page)).toasted).toContain('корня');
+  await j.snapshot(info,'078-near-sight-root');
+  await j.keys([up],1,8);expect(await j.raw()).toEqual(near);
+  await surveyRise078(j);await j.keys([jump],2);await j.keys([up],1,45);
+  await feet(j,survey078,25);
+  expect((await j.raw()).flags[far078]).toBeUndefined();
+  await j.keys([up],1,8);
+  const won=await j.raw();
+  expect(won.flags).toMatchObject({[postalFlag077]:1,[quest078]:1,[near078]:1,[far078]:1});
+  expect(won).toMatchObject({coins:opening.coins,abilities:opening.abilities,bosses:opening.bosses,collected:opening.collected});
+  expect(await surveyFork078(page)).toMatchObject({west:true,fork:true,shutter:false,toasted:expect.stringContaining('Птица')});
+  await j.snapshot(info,'078-high-sight-nests');
+  await j.keys([up],1,8);expect(await j.raw()).toEqual(won);
+  await surveyFall078(j);await surveyToBasket078(j);
+  await j.snapshot(info,'078-reciprocal-return');
+  await resume069(page,j);await feet(j,basket077,4);expect(await j.raw()).toEqual(won);
+});
+
+test('Два створа: легальный почтовый адрес без карты не запускает задание, оба настила и возврат доступны',async({page},info)=>{
+  const j=await boot(page,survey078,1,1,1,{flags:{...peakProof,[leopard073]:1,[postalFlag077]:1},abilities:screeKit});
+  await feet(j,survey078,45);
+  const postal=await j.raw();
+  expect(postal).toMatchObject({room:survey078,saveId:survey078});
+  await j.walk(106.5);await j.keys([up],1,8);
+  expect((await surveyFork078(page)).toasted).toContain('Проход пока закрыт');
+  await surveyRise078(j);await j.keys([up],1,8);
+  expect((await surveyFork078(page)).toasted).toContain('Проход пока закрыт');
+  expect((await j.read()).flags[quest078]).toBeUndefined();
+  expect((await j.read()).flags[near078]).toBeUndefined();expect((await j.read()).flags[far078]).toBeUndefined();
+  expect((await j.read()).coins).toBe(postal.coins);
+  await j.snapshot(info,'078-visitor-no-borrowed-quest');
+  await surveyFall078(j);await surveyToBasket078(j);
+  expect(await j.raw()).toEqual(postal);
+});
+
+test('Два створа: старый адрес без design:post восстанавливается на почте, обе створки остаются закрытыми',async({page})=>{
+  // Quest acceptance is independent and never substitutes for the postal latch.
+  const j=await boot(page,survey078,1,1,1,{flags:{...peakProof,[leopard073]:1,[quest078]:1},abilities:screeKit});
+  await feet(j,basket077,4);
+  const recovered=await j.raw();
+  expect(recovered).toMatchObject({room:basket077,saveId:basket077,coins:73,abilities:screeKit,collected:originals.collected,
+    flags:{[quest078]:1}});
+  expect(recovered.flags[postalFlag077]).toBeUndefined();
+  // Independent closed-face probe after checking actual Continue recovery.
+  await j.fixture(basket077,3.5,11);await j.tick(8);
+  await j.keys([left],85,12);await feet(j,basket077,11);
+  expect(await basketState077(page)).toMatchObject({sealed:true,reedsSealed:true});
+  expect(await j.preview()).not.toBe(survey078);
+  await j.fixture(survey078,116.5,45);await j.tick(10);
+  await j.keys([right],85,12);await feet(j,survey078,45);
+  expect(await surveyFork078(page)).toMatchObject({west:true,fork:true,shutter:true});
+  expect(await j.preview()).not.toBe(basket077);
+  expect(await j.raw()).toEqual(recovered);
+});

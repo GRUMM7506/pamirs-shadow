@@ -6,6 +6,7 @@ import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
 
 export const TURN_PLATFORM_ROOM='p_turn';
 export const TURN_REAR_FLAG='design:rear';
+export const PAMIR_SCREE_GATE='all:boss:leopard,ab:hook';
 export const TURN_PLATFORM_MASK=['0011111','0010001','0010000','1110000','0010000','0010000'] as const;
 export const TURN_PLATFORM_LAYOUT={
   back:[163,166,0], board:[0,57,61],
@@ -41,8 +42,17 @@ const braces:readonly Span[]=[
   [76,85,33],[78,85,37],[76,85,41],[78,85,45],[76,85,49],[78,85,53],[76,85,57],
 ];
 
-function stone(board:boolean):Box[] {
-  const air=board?[...cuts,[1,55,12,61] as Box]:cuts;
+const postalCut:readonly Box[]=[
+  [86,59,88,70],[82,63,88,74],[77,69,86,85],[74,79,85,95],[71,92,87,100],
+];
+const postalTreads:readonly Span[]=[
+  [84,88,65],[83,88,68],[81,86,71],[79,85,74],[77,84,77],[76,84,80],
+  [74,82,83],[74,83,86],[75,84,89],[76,86,92],[74,86,95],[72,87,98],
+  [73,76,100],[82,84,100],
+];
+
+function stone(board:boolean,scree:boolean):Box[] {
+  const air=[...cuts,...(board?[[1,55,12,61] as Box]:[]),...(scree?postalCut:[])];
   const boxes:Box[]=[];
   for(let y=1;y<TURN_PLATFORM_MASK.length*CELL_H-1;y++){
     const row=TURN_PLATFORM_MASK[Math.floor(y/CELL_H)]!;
@@ -57,7 +67,7 @@ function stone(board:boolean):Box[] {
   return boxes;
 }
 
-export function makeTurnPlatform(backLink=false,boardLink=false):RoomDef {
+export function makeTurnPlatform(backLink=false,boardLink=false,screeLink=false):RoomDef {
   const openings:Box[]=[],ents:EntDef[]=[
     {type:'start',x:a.entry[0],y:a.entry[1]},
     {type:'sign',x:152,y:7,wall:true,
@@ -86,10 +96,24 @@ export function makeTurnPlatform(backLink=false,boardLink=false):RoomDef {
     openings.push([x,t,x,b]);
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:TURN_REAR_FLAG,style:'shutter'});
   }
+  if(screeLink){
+    for(const [l,r,y] of [a.scree,a.screeDrop]){
+      openings.push([l,y,r,y]);
+      ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:PAMIR_SCREE_GATE,style:'shutter'});
+    }
+    ents.push({type:'sign',x:83,y:61,wall:true,
+      text:'Справа вниз новый почтовый спуск. Нужны победа над Барсом и Нить; верхний настил ведёт к дозорным как прежде.',
+      textTg:'Аз рост роҳи нави почта ба поён меравад. Ғалаба бар Паланг ва Ришта лозиманд; тахтафарши боло ҳамоно ба посбонон мебарад.',
+      textEn:'The new mail descent is down on the right. You need the Leopard victory and the Thread; the upper deck still leads to the watch.'});
+    ents.push({type:'sign',x:75,y:97,wall:true,
+      text:'Левый люк двусторонний. Правый спуск промоиной вниз, назад только через левый люк.',
+      textTg:'Даричаи чап дутарафа аст. Ҷӯяки рост фақат ба поён мебарад; аз даричаи чап баргард.',
+      textEn:'The left hatch goes both ways. The right chute only drops down; take the left hatch back.'});
+  }
   return build(TURN_PLATFORM_ROOM,'Оборотная площадка',21,-6,[...TURN_PLATFORM_MASK],{
     piers:[],sealBoundaries:true,openings,
-    blocks:[...stone(boardLink),[156,5,171,7],[82,13,86,14],[15,53,15,55]],
-    steps:braces.map(s=>[...s]),
+    blocks:[...stone(boardLink,screeLink),[156,5,171,7],[82,13,86,14],[15,53,15,55]],
+    steps:[...braces,...(screeLink?postalTreads:[])].map(s=>[...s]),
   },ents,{zone:'pamir',indoor:false,sceneryDensity:.017,platformRating:6,puzzleRating:2,
     note:'Оборотный настил над верхней полкой жёлоба, сухой возврат по скобам.',
   });

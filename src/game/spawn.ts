@@ -1,3 +1,5 @@
+import { PostBasket,PostBasketLever } from './entities/post-basket';
+import { isAuthoredPostBasket } from '../world/expedition-post-basket';
 import { WatchGullyFlap } from './entities/watch-gully-flap';
 import { isAuthoredIceGully } from '../world/expedition-ice-gully';
 import { isAuthoredTurnPlatform } from '../world/expedition-turn-platform';
@@ -45,6 +47,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'postBasket':
+      return expedition&&!atlas&&isAuthoredPostBasket(p.def)?new PostBasket(p,x,y):null;
+    case 'postBasketLever':
+      return expedition&&!atlas&&isAuthoredPostBasket(p.def)?new PostBasketLever(x,y,def.linked===true):null;
     case 'fabricSail':
       return expedition && !atlas && isAuthoredFabricSail(p.def) ? new FabricSail(x,y,def.part==='fold'||def.part==='lip'?def.part:'mast') : null;
     case 'windWhistlePost':

@@ -1,3 +1,7 @@
+import { isAuthoredSurveyLookout,surveyLookoutHasQuestSource } from './expedition-survey-lookout';
+import { isAuthoredPostBasket, POST_BASKET_FLAG } from './expedition-post-basket';
+import { PostBasketMotion } from './post-basket-motion';
+import { pamirScreeDropOnly } from './expedition-pamir-scree';
 import { isAuthoredPamirPeak } from './expedition-pamir-peak';
 import { isAuthoredObservatory } from './expedition-observatory';
 import { isAuthoredIceGully } from './expedition-ice-gully';
@@ -446,7 +450,7 @@ export function validateWinds(rooms: readonly RoomDef[], opts: Omit<NonNullable<
 
 interface NodeRef {
   room: number;
-  kind: 'g' | 'w' | 'a' | 's' | 'air' | 'up';
+  kind: 'g' | 'w' | 'a' | 's' | 'air' | 'up' | 'post';
   x: number;
   y: number;
   side: number;
@@ -533,10 +537,12 @@ export function validateWorld(
     key: Key;
     need?: Key | Key[];
     hookContact?: boolean;
+    postCarry?: boolean;
     /** Некоторые действия завершаются только на опоре, а не при пролёте рядом. */
     stand?: { x: number; y: number; w?: number };
   }
   const keyItems: KeyItem[] = [];
+  const surveyQuestInstalled=surveyLookoutHasQuestSource(rooms);
   /**
    * Светильники: замок «<флаг>:open» открывает не первый зажжённый, а тот, что зажжён `need`-м по счёту
    * (как Lamp.onLit в игре: общий счётчик флага сравнивается с `need` зажигаемого светильника).
@@ -559,6 +565,10 @@ export function validateWorld(
       if (e.type === 'caveBrace' && e.span !== true) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CAVE_BRACE });
       if (e.type === 'turnPedal' && isAuthoredTurnPlatform(r.def)) keyItems.push({
         room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+TURN_REAR_FLAG,need:'flag:boss:dark',
+      });
+      if (e.type === 'postBasketLever' && isAuthoredPostBasket(r.def)) keyItems.push({
+        room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+POST_BASKET_FLAG,
+        need:['ab:hook','flag:boss:leopard'],postCarry:true,
       });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
@@ -654,7 +664,14 @@ export function validateWorld(
       }
       if (e.type === 'tugaiSurvey') {
         if (e.part === 'arzu') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q.quest });
-        if (e.part === 'bridge' || e.part === 'reeds') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q[e.part], need: 'flag:' + Q.quest });
+        if (e.part === 'bridge' || e.part === 'reeds') {
+          const authored=isAuthoredSurveyLookout(r.def);
+          // Runtime still honors imported active quests. In a fresh authored
+          // world these are dormant until an actual Camp installs Arzu.
+          if(!authored||surveyQuestInstalled)
+            keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+Q[e.part],need:'flag:'+Q.quest,
+              ...(authored?{stand:{x:e.x,y:e.y}}:{})});
+        }
         if (e.part === 'bank') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q.route, need: ['flag:' + Q.bridge, 'flag:' + Q.reeds] });
       }
       if (e.type === 'marketMeasure') {
@@ -728,7 +745,7 @@ export function validateWorld(
     }
   };
   let pending: { iter: number; had: string; landing: string; soft: SoftRooms } | undefined;
-  const contactPoints = [...keyItems.filter(ki=>!ki.hookContact), ...lamps, ...collectibles];
+  const contactPoints = [...keyItems.filter(ki=>!ki.hookContact&&!ki.postCarry), ...lamps, ...collectibles];
   const stages = 1 + new Set([pinKey, ...keyItems.map(item => item.key), ...lamps.map(lamp => lamp.key)]).size;
   for (let iter = 0; iter < stages; iter++) {
     // Do not retain completed stages while constructing their replacements.
@@ -778,7 +795,8 @@ export function validateWorld(
         if (ki.key === pinKey && isAuthoredIceGully(vrooms[ki.room]!.def)) continue;
         if (ki.need && !(Array.isArray(ki.need) ? ki.need : [ki.need]).every((key) => keys.has(key))) continue;
         if (ki.stand && !graph.stands(reach, ki.room, ki.stand.x, ki.stand.y, ki.stand.w)) continue;
-        if (ki.hookContact ? graph.hooked(reach,ki.room,ki.x,ki.y) : graph.touches(reach, ki.room, ki.x, ki.y)) {
+        if (ki.hookContact ? graph.hooked(reach,ki.room,ki.x,ki.y)
+          : ki.postCarry ? graph.deliveredPost(reach,ki.room,ki.x,ki.y) : graph.touches(reach,ki.room,ki.x,ki.y)) {
           keys.add(ki.key);
           order.push(`${ki.key} (${rooms[ki.room]!.id})`);
           gained = true;
@@ -990,6 +1008,11 @@ class Graph {
 
   hooked(reach:Set<string>,room:number,x:number,y:number):boolean {
     const id=this.ids.get(`${room}|a|${x},${y},0`);
+    return id!==undefined&&reach.has(String(id));
+  }
+
+  deliveredPost(reach:Set<string>,room:number,x:number,y:number):boolean {
+    const id=this.ids.get(`${room}|post|${x},${y},0`);
     return id!==undefined&&reach.has(String(id));
   }
 
@@ -1273,6 +1296,56 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     } else replay(ri, 14, 14);
   });
 
+  // Author-specific replay: an actual grounded approach must latch the
+  // reachable ring, land in the moving basket, ride it fully west and reach
+  // the lever on dry ground. An ordinary west-bank contact is not sufficient.
+  if(ab.has('hook')&&keys.has('flag:boss:leopard'))vrooms.forEach((r,ri)=>{
+    if(!isAuthoredPostBasket(r.def))return;
+    const pull=r.ents.find(e=>e.type==='postBasket'),lever=r.ents.find(e=>e.type==='postBasketLever');
+    if(!pull||!lever)return;
+    const to=g.ids.get(`${ri}|g|${lever.x},${lever.y},0`);
+    if(to===undefined)return;
+    for(const x of [61,62]){
+      const from=g.ids.get(`${ri}|g|${x},10,0`);
+      if(from===undefined)continue;
+      const {map}=parseRoom(r.def);
+      grids[ri]!.forEach((v,i)=>{if(v===1)map.set(i%r.w,Math.floor(i/r.w),T.SOLID);});
+      const z=new Player(),motion=new PostBasketMotion(map,pull.x,pull.y);
+      const h=new class extends SimHost {
+        override anchors(){return motion.anchor?[{x:motion.ringX,y:motion.ringY,active:true}]:[];}
+      }(map,ab);
+      z.place(x*TILE+8-z.body.w/2,11*TILE-z.body.h);
+      let safe=!map.solidRect(z.x,z.y,z.body.w,z.body.h);
+      const step=(value:number,ticks=1)=>{
+        for(let i=0;safe&&i<ticks;i++){
+          h.input.feed(value);z.update(h);motion.update(z,map,true);
+          safe=z.x>=0&&z.y>=0&&z.cx<map.pw&&z.bottom<map.ph&&
+            !map.spikeHit(z.x,z.y,z.body.w,z.body.h)&&!z.inWater;
+        }
+      };
+      const align=(goal:number)=>{
+        for(let i=0;i<45&&Math.abs(z.cx/TILE-goal)>.22;i++){
+          const d=goal-z.cx/TILE;
+          step(d>0?BIT.right:BIT.left,Math.max(1,Math.min(70,Math.floor((Math.abs(d)-.22)*7))));step(0,8);
+        }
+      };
+      step(0,5);align(61.3);
+      if(!z.onGround||z.bottom!==11*TILE)continue;
+      step(BIT.left|BIT.dash,1);
+      for(let i=0;i<55&&motion.deck.dx===0;i++)step(0);
+      if(!z.onGround||z.bottom!==motion.deck.y)continue;
+      step(0,83);
+      if(!motion.delivered||z.bottom!==motion.deck.y)continue;
+      for(let i=0;i<16&&z.cx/TILE>40.6;i++)step(BIT.left,3);
+      step(0,6);step(BIT.jump,5);step(BIT.left|BIT.jump,33);step(0,25);
+      align(lever.x+.5);
+      if(!safe||!z.onGround||z.state!=='normal'||z.bottom!==(lever.y+1)*TILE||
+          Math.abs(z.cx-(lever.x+.5)*TILE)>4)continue;
+      const ready=g.node(ri,'post',lever.x,lever.y);
+      g.edge(from,ready);g.edge(ready,to);
+    }
+  });
+
   // прогулка влево/вправо
   for (let n = 0; n < g.refs.length; n++) {
     const r = g.refs[n]!;
@@ -1471,7 +1544,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     let cy = Math.floor(wy / (CELL_H * TILE));
     if (dir === 'l' && !inset) cx = d.x - 1;
     if (dir === 'r' && !inset) cx = d.x + d.w;
-    if (dir === 'u' && ladderDropOnly(d,Math.floor(pcx/TILE))) return;
+    if (dir === 'u' && (ladderDropOnly(d,Math.floor(pcx/TILE))||pamirScreeDropOnly(d,Math.floor(pcx/TILE)))) return;
     if (dir === 'u' && !inset) cy = d.y - 1;
     if (dir === 'd' && !inset) cy = d.y + d.h;
     const ni = roomAt(cx, cy);
@@ -1648,6 +1721,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       case 'up':
         for (const t of tpl.airup) play(n, ri, r.x, r.y, t);
         break;
+      case 'post': break; // The replay already recorded its real dry landing.
       case 'a': {
         const room = vrooms[ri]!;
         for (const t of tpl.pop) play(n, ri, r.x, r.y + 1, t);

@@ -1,3 +1,5 @@
+import { SURVEY as SIGHTS } from '../world/tugai-survey';
+import { PAMIR_SCREE_GATE,pamirScreeUnlocked } from '../world/expedition-pamir-scree';
 import { OBSERVATORY_PEAK_GATE } from '../world/expedition-observatory';
 import { OBSERVATORY as OBS } from '../world/observatory';
 import { pamirLeopardWon } from '../world/expedition-pamir-peak';
@@ -252,6 +254,23 @@ const route: Record<string,Stop> = {
     back:['p_peak','Карниз пока в породе. На Пик можно вернуться влево без поручения.',
       'Лабаи гунбаз ҳоло дар санг аст. Ба Қулла аз чап бе супориш баргард.',
       'Rock still seals the eaves. You can return left to the Peak without the errand.']},
+  p_scree:{next:[['t_basket','В почту ведёт нижний люк после кольца и скоб.',
+      'Баъд аз ҳалқа ва чангаҳо даричаи поён ба почта мебарад.',
+      'After the ring and braces, the lower hatch leads to the post.']],
+    back:['p_turn','Почта за породой. Вернись через левый верхний люк: с сетки вверх по скобам.',
+      'Почта паси санг аст. Аз тӯр бо чангаҳо боло ва аз даричаи чап баргард.',
+      'The post is behind rock. Climb from the net to the left roof hatch to go back.']},
+  t_basket:{next:[['t_survey_lookout','После задвижки иди налево к двум створам.',
+      'Паси зулфин аз чап ба ду дидгоҳ рав.',
+      'Past the latch, head left to the two sightlines.']],
+    back:['p_scree','Сухая полка возвращает направо. Поднимись к люку по скобам над местом входа.',
+      'Рафи хушк ба рост мебарад. Аз чангаҳои болои даромад ба дарича баро.',
+      'Take the dry ledge right, then climb the braces above the entrance to the hatch.']},
+
+  t_survey_lookout:{next:[],
+    back:['t_basket','К почте — по правым скобам вниз и направо. Запад и Иловая развилка пока за породой.',
+      'Ба почта бо чангаҳои рост фуро ва ба рост рав. Ғарб ва Дуроҳаи лойолуд ҳоло паси санганд.',
+      'Take the right braces down and go right to the post. Rock still seals the west and the Mudfork.']},
   p_star_eaves:{next:[],
     back:['p_star','На Обсерваторию — влево. Если сорвался, держись нижнего настила до двух скоб.',
       'Ба Расадхона — ба чап. Агар афтодӣ, то ду чанга аз тахтафарши поён рав.',
@@ -288,6 +307,7 @@ function canOpen(s:SaveData,gate:string):boolean {
   if(gate===FANN_SIPHON_GATE)return siphonUnlocked(s);
   if(gate===STONE_SHELTER_SAIL_GATE)return shelterSailUnlocked(s);
   if(gate===HOOK_SHRINE_GATE)return hookShrineUnlocked(s);
+  if(gate===PAMIR_SCREE_GATE)return pamirScreeUnlocked(s);
   if(gate===OBSERVATORY_PEAK_GATE)return pamirLeopardWon(s);
   if(gate.startsWith('all:'))return gate.slice(4).split(',').every(key=>canOpen(s,key.trim()));
   if(gate.startsWith('ab:'))return s.abilities.some(a=>a===gate.slice(3));
@@ -304,6 +324,12 @@ export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomL
       ? {zone:to.zone,room:target,text:local(...text),detailed:true} : null;
   };
   const here=(...text:Words):Goal=>({zone:from.zone,room,text:local(...text),detailed:true});
+  if(room==='p_turn'&&pamirScreeUnlocked(s)){
+    const postal=go(['p_scree','С правого края Оборотной площадки спустись по скобам к левому почтовому люку.',
+      'Аз канори рости майдонча бо чангаҳо ба даричаи чапи почта фуро.',
+      'Take the right-hand braces down from the Turn Platform to the left mail hatch.']);
+    if(postal)return postal;
+  }
   if(stop.wait&&(!stop.permission||canOpen(s,stop.permission))&&(s.flags[stop.wait[0]]??0)<=0){
     const [, ...text]=stop.wait;
     return here(...text);
@@ -324,6 +350,18 @@ export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomL
     return here('За снежной меткой начинается бой. До неё можно вернуться в Пропасть через люк.',
       'Набард паси нишонаи барф сар мешавад. Пеш аз он аз дарича ба Ҷарӣ баргард.',
       'The fight begins past the snow mark. You can take the hatch back before crossing it.');
+  if(room==='t_survey_lookout'&&canOpen(s,SIGHTS.quest)){
+    if(!canOpen(s,SIGHTS.bridge))return here('Проверь настил у нижнего створа, возле обнажённого корня.',
+      'Тахтафаршро дар дидгоҳи поён, назди решаи намоён санҷ.',
+      'Inspect the boards at the lower sightline by the exposed root.');
+    if(!canOpen(s,SIGHTS.reeds))return here('Поднимись по скобам на вышку и проследи за птицей у камыша.',
+      'Бо чангаҳо ба бурҷ баро ва парандаро назди қамиш бубин.',
+      'Climb the braces to the tower and watch the bird by the reeds.');
+  }
+  if(room==='t_basket'&&s.abilities.includes('hook')&&!canOpen(s,'design:post'))
+    return here('Потяни корзину Нитью, сядь в неё и дождись левого причала. Задвижка стоит сразу за причалом.',
+      'Сабадро бо Ришта бикаш, ба он фуро ва то соҳили чап мунтазир шав. Зулфин паси соҳил аст.',
+      'Pull the basket, land in it and ride to the left bank. The latch is just past the dock.');
   if(room==='p_star'&&pamirLeopardWon(s)&&s.abilities.includes('hook')&&s.abilities.includes('light')&&!canOpen(s,OBS.quest))
     return lookup('p_star_eaves')&&stop.next.some(step=>go(step))
       ? here('Поднимись к Фарходу под купол, разговор по желанию. Ступени справа ведут на Карниз; влево можно вернуться на Пик.',
