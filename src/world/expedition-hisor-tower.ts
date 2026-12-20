@@ -36,8 +36,8 @@ const lintels:readonly Box[]=[
   [184,21,187,21],[202,21,206,22],
   [126,12,127,13],[146,12,148,15],[147,16,148,17],[77,28,78,28],[85,28,86,28],
 ];
-function masonry(ledgerLink:boolean):Box[] {
-  const out:Box[]=[],voids=ledgerLink?[...chambers,[13,28,17,66] as Box]:chambers;
+function masonry(ledgerLink:boolean,hallLink:boolean):Box[] {
+  const out:Box[]=[],voids=[...chambers,...(ledgerLink?[[13,28,17,66] as Box]:[]),...(hallLink?[[79,44,85,49] as Box,[73,46,78,49] as Box]:[])];
   for(let y=1;y<4*CELL_H-1;y++){
     const row=HISOR_TOWER_MASK[Math.floor(y/CELL_H)]!;
     const hard=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!voids.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
@@ -51,7 +51,7 @@ function masonry(ledgerLink:boolean):Box[] {
   return out;
 }
 
-export function makeHisorTower(wallLink=false,ledgerLink=false):RoomDef {
+export function makeHisorTower(wallLink=false,ledgerLink=false,hallLink=false):RoomDef {
   const a=HISOR_TOWER_LAYOUT,[x,t,b]=a.wall;
   const openings:Box[]=wallLink?[[x,t,x,b]]:[];
   const ents:EntDef[]=[
@@ -78,9 +78,9 @@ export function makeHisorTower(wallLink=false,ledgerLink=false):RoomDef {
       textTg:'Савора пеш аз ҳамла теғро болои китф нигоҳ медорад. Бигузор зарба занад ва аз паҳлӯ гузар; ҷанг шарт нест.',
       textEn:'The knight pauses with his blade above his shoulder before lunging. Let him swing, then go past. You do not have to fight.'},
     {type:'sign',x:a.lookout[0],y:a.lookout[1],wall:true,
-      text:'У бойницы сменщик выцарапал две черты. Нижние решётки стоят в камне. К стене возвращайся по галерее вправо.',
-      textTg:'Назди тиркаш ивазкунандаи навбат ду хат кандааст. Панҷараҳои поён дар санг бастаанд. Аз долон ба рост, сӯи девор баргард.',
-      textEn:'The relief scratched two marks at the arrow slit. The lower grilles are packed with stone. Return to the wall via the east gallery.'},
+      text:hallLink?'У бойницы сменщик выцарапал две черты. На стену возвращайся по галерее вправо.':'У бойницы сменщик выцарапал две черты. Нижние решётки стоят в камне. К стене возвращайся по галерее вправо.',
+      textTg:hallLink?'Назди тиркаш ивазкунандаи навбат ду хат кандааст. Аз долон ба рост, сӯи Девор баргард.':'Назди тиркаш ивазкунандаи навбат ду хат кандааст. Панҷараҳои поён дар санг бастаанд. Аз долон ба рост, сӯи девор баргард.',
+      textEn:hallLink?'The relief scratched two marks at the arrow slit. Return to the wall via the east gallery.':'The relief scratched two marks at the arrow slit. The lower grilles are packed with stone. Return to the wall via the east gallery.'},
   ];
   if(wallLink)ents.push({type:'sign',x:198,y:27,dir:'right',wall:true,
     text:'Крепостная стена справа. На нижней ступени можно развернуться и подняться обратно.',
@@ -95,10 +95,18 @@ export function makeHisorTower(wallLink=false,ledgerLink=false):RoomDef {
       textTg:'Бойгонӣ зери тахтаҳост. {down}-ро нигоҳ дор ё {down} + {jump} зер кун. Аз ҳамон зинаҳо баргард.',
       textEn:'The Archive is below these treads. Hold {down} or press {down} + {jump}. Return by the same steps.'});
   }
+  if(hallLink){
+    const [l,r,y]=a.hall;
+    openings.push([l,y,r,y]);
+    ents.push({type:'sign',x:83,y:42,dir:'down',wall:true,
+      text:'Тёмный зал внизу: спустись с нижней скобы, затем через решётку слева. К Архиву отсюда не спуститься.',
+      textTg:'Толори торик поён аст: аз зинаи поёнӣ ва баъд аз панҷараи чап фуро. Аз ин ҷо ба Бойгонӣ намефуроянд.',
+      textEn:'Dark Hall is below. Drop from the lowest tread, then through the grate on the left. This is not the Archive hatch.'});
+  }
   const def=build(HISOR_TOWER_ROOM,'Башня',-14,4,[...HISOR_TOWER_MASK],{
     piers:[],sealBoundaries:true,openings,
-    blocks:[...masonry(ledgerLink),...lintels],
-    steps:[...a.upperBraces,...a.lowerBraces,...(ledgerLink?a.ledgerBraces:[])].map(t=>[...t] as Tread),
+    blocks:[...masonry(ledgerLink,hallLink),...lintels],
+    steps:[...a.upperBraces,...a.lowerBraces,...(ledgerLink?a.ledgerBraces:[]),...(hallLink?[[73,84,46],[73,80,49]] as const:[])].map(t=>[...t] as Tread),
     pockets:[[77,43,78,45],[74,44,76,45],[66,43,73,45],[64,44,65,45]],
   },ents,{
     zone:'hisor',indoor:false,dark:.26,sceneryDensity:.014,platformRating:4,puzzleRating:2,

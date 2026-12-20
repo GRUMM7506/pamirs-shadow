@@ -1,3 +1,4 @@
+import type { AdjacentCells } from '../src/gfx/adjacent-cells';
 import { expect,test,type Page,type TestInfo } from '@playwright/test';
 import type { Game } from '../src/game/game';
 import type { Loop } from '../src/engine/loop';
@@ -6,7 +7,8 @@ import type { SaveData } from '../src/game/save';
 import type { DialogModal } from '../src/ui/dialog';
 import type { Title } from '../src/ui/title';
 import type { SealTrial,WatchRelief } from '../src/game/entities/hisor-seal';
-import type { Eagle,Knight } from '../src/game/entities/enemies';
+import type { Gate,Lamp } from '../src/game/entities/mech';
+import type { Eagle,Knight,Golem,Fish,Jelly } from '../src/game/entities/enemies';
 import type { Sign } from '../src/game/entities/items';
 import type { TouchControls } from '../src/ui/touch';
 
@@ -18,30 +20,54 @@ const left='ArrowLeft',right='ArrowRight',up='ArrowUp',down='ArrowDown',jump='Sp
 const oldFlags={'boss:serpent':1,'boss:dev':1,'boss:nahang':1,p_return_report_sent:1,'q:observatory':1};
 const oldList=['bronze','dark','leopard'];
 const LEDGER_DUTY='h_ledger_order_read',LEDGER_RECEIPT='h_ledger_receipt_read',LEDGER_DONE='h_ledger_witnessed';
+const hall='h_hall',HALL_OPEN='hall:open',BOWLS=['lamp:h_hall:3,13','lamp:h_hall:4,5','lamp:h_hall:26,5'] as const;
+const dungeon='h_dungeon',DUNGEON_FRESCO='hisor_dungeon',DUNGEON_VESSEL='vessel:h_dungeon:15,9';
 const towerCoin='coins:h_tower:24,6',towerSecret='secret:h_tower:24,9',towerLetter='qi:let_astronom';
 const payload={coins:117,collected:['coins:k_root:31,14','heart:p_star:4,14'],frescoes:['pamir_star'],
   equipped:[],amulets:['anchor'],maxHp:5,lightMax:3,deaths:0};
-type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean;withoutReport?:boolean;collected?:string[]};
+type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean;withoutReport?:boolean;collected?:string[];swim?:boolean;visited?:string[]};
 
 async function boot(page:Page,opts:Options={}) {
   const room=opts.room??gate,flags:Record<string,number>={...oldFlags,...opts.flags},bosses=opts.bosses??oldList;
   if(opts.withoutReport)delete flags.p_return_report_sent;
   const abilities:SaveData['abilities']=opts.withoutLight?[]:['light'];
-  await page.addInitScript(({slot,room,flags,bosses,abilities,payload})=>{
+  if(opts.swim)abilities.push('swim');
+  await page.addInitScript(({slot,room,flags,bosses,abilities,payload,visited})=>{
     let loop:Loop;
     Object.defineProperty(window,'__loop',{configurable:true,get:()=>loop,set(v:Loop){loop=v;v.stop();}});
     localStorage.setItem('expedition4:pamir_shadow_last','0');
     localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang:'ru',sfx:0,music:0}));
     if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify({
-      version:3,room,saveId:room,...payload,flags,bosses,abilities,visited:['c_teahouse','c_alley','h_gate',room],
+      version:3,room,saveId:room,...payload,flags,bosses,abilities,visited:['c_teahouse','c_alley','h_gate',room,...visited],
       ending:null,difficulty:'normal',
     }));
-  },{slot,room,flags,bosses,abilities,payload:opts.collected?{...payload,collected:opts.collected}:payload});
+  },{slot,room,flags,bosses,abilities,visited:opts.visited??[],payload:opts.collected?{...payload,collected:opts.collected}:payload});
   const tick=(n:number)=>page.evaluate(n=>{const g=(window as unknown as W).__game;for(let i=0;i<n;i++)g.update();},n);
   const key=async(keys:string[],n:number,after=0)=>{
     for(const k of keys)await page.keyboard.down(k);
     try{await tick(n);}finally{for(const k of keys)await page.keyboard.up(k);}
     if(after)await tick(after);
+  };
+  const until=async(test:'wet'|'deep'|'out-depth'|'eastern'|'western'|'surface'|'westJump',keys:string[],limit:number)=>{
+    for(const k of keys)await page.keyboard.down(k);
+    try{
+      return await page.evaluate(({test,limit})=>{
+        const g=(window as unknown as W).__game,p=g.scene as Play;
+        const q=p.player,match=()=>test==='wet'?q.inWater:test==='deep'?q.bottom/16>=32.35:test==='out-depth'?q.bottom/16>=30.15:
+          test==='eastern'?q.cx/16>=19.08:test==='western'?q.cx/16<=12.9:
+          test==='westJump'?q.cx/16<=19.55:p.map.at(q.cx,q.y+4)!==4;
+        let air=q.air, hp=p.hp,hit:unknown=null;
+        const telegraphs=new Set<string>();
+        for(let i=0;i<limit&&!match();i++){
+          g.update();air=Math.min(air,q.air);
+          if(p.hp!==hp){hp=p.hp;hit={x:q.cx/16,f:q.bottom/16,foes:p.ents.filter(e=>e.enemy&&'anim' in e)
+            .map(e=>({x:e.cx/16,y:e.cy/16,kind:'anim' in e?e.anim:null,state:'state' in e?e.state:null}))};}
+          for(const e of p.ents)if(e.enemy&&!e.dead&&'anim' in e&&'windup' in e&&Number(e.windup)>0 &&
+            (e.anim==='fish'||e.anim==='jelly'))telegraphs.add(e.anim);
+        }
+        return {met:match(),x:q.cx/16,f:q.bottom/16,air,hp:p.hp,hit,telegraphs:[...telegraphs]};
+      },{test,limit});
+    }finally{for(const k of keys)await page.keyboard.up(k);}
   };
   const start=async()=>{
     await page.waitForFunction(()=>!!(window as unknown as W).__loop);
@@ -64,6 +90,14 @@ async function boot(page:Page,opts:Options={}) {
     const s=p.ents.find(e=>'pulse' in e && 'charge' in e) as SealTrial|undefined;
     const w=p.ents.find(e=>'shift' in e) as WatchRelief|undefined;
     const target=p.ents.find(e=>e.enemy&&'windup' in e) as Eagle|Knight|undefined;
+    const hasGate=(key:string)=>p.ents.some(e=>'flag' in e&&e.flag===key&&'isOpen' in e&&(e as Gate).isOpen(p));
+    const view=(p as unknown as {adjacent?:AdjacentCells}).adjacent?.margin(false,p.save.visited,hasGate,p.player.cx,p.player.cy);
+    const wetFoes=p.def.id==='h_dungeon'?(p.ents.filter(e=>e.enemy&&('anim' in e)&&(e.anim==='fish'||e.anim==='jelly')) as (Fish|Jelly)[])
+      .map(e=>({kind:e.anim,alive:!e.dead,state:e.state,windup:e.windup})):[];
+    const golem=p.def.id==='h_hall'?target as Golem|undefined:undefined;
+    const bowls=p.def.id==='h_hall'?p.ents.filter(e=>'charge' in e&&'need' in e&&'lit' in e) as Lamp[]:[];
+    const hallWarning=p.def.id==='h_hall'?p.ents.find(e=>'text' in e && String(e.text).includes('Слева слышны шаги голема')) as Sign|undefined:undefined;
+    const intakeCue=p.def.id==='h_dungeon'?p.ents.find(e=>'text' in e&&String(e.text).includes('Нырни вправо под камень')) as Sign|undefined:undefined;
     const carving=p.ents.find(e=>e.x===17&&e.y===27*16&&'show' in e) as Sign|undefined;
     const dialog=(p.modal&&'script' in p.modal)?p.modal as DialogModal:null;
     return {room:p.def.id,x:p.player.cx/16,f:p.player.bottom/16,g:p.player.onGround,vy:p.player.body.vy,wet:p.player.inWater,
@@ -76,12 +110,23 @@ async function boot(page:Page,opts:Options={}) {
       lockedBottom:p.def.id==='h_watch_change'&&p.map.solids.some(q=>q.x===13*16&&q.y===33*16&&q.active&&!q.oneWay),
       eagle:p.def.id==='h_wall'&&target&&!target.dead?{state:target.state,windup:target.windup,x:target.cx/16,y:target.cy/16}:null,
       knight:p.def.id==='h_tower'&&target&&!target.dead?{state:target.state,windup:target.windup,x:target.cx/16}:null,
+      fake:p.fakeAlpha,hallWarning:hallWarning?.show,
+      hallStone:p.def.id!=='h_hall'||[40,41,42,43,44].every(y=>p.map.get(119,y)===1)
+        ||p.map.solids.some(q=>q.x===119*16&&q.y===40*16&&q.active&&!q.oneWay),
+      intakeCue:intakeCue?.show,
+      dungeonGate:p.def.id==='h_dungeon'&&p.map.solids.some(q=>q.x===0&&q.y===6*16&&q.active&&!q.oneWay),
+      intake:p.def.id==='h_dungeon'&&p.map.solids.some(q=>q.x===11*16&&q.y===23*16&&q.active&&!q.oneWay),
+      throneStone:p.def.id!=='h_dungeon'||[6,7,8,9,10].every(y=>p.map.get(119,y)===1),
+      margin:view?{x:view.x,y:view.y,known:'selected' in view?view.selected?.room.id:undefined}:null,
+      fresco:p.modal&&'fresh' in p.modal&&'id' in p.modal?{id:p.modal.id,fresh:p.modal.fresh}:null,
+      wetFoes,air:p.player.air,headWater:p.map.at(p.player.cx,p.player.y+3)===4,
+      hallCollar:p.def.id==='h_hall'?[13,14,15,16].map(x=>p.map.get(x,17)):[],
+      bowls:bowls.map(l=>[l.lit,l.charge]),golem:golem?{state:golem.state,windup:golem.windup,dead:golem.dead}:null,
       carving:carving?.show,plate:[p.map.get(3,26),p.map.get(3,27)],
       towerClosed:p.def.id!=='h_tower'||[23,24,25,26,27].every(y=>p.map.get(0,y)===1)
-        &&[43,44,45,46].every(x=>p.map.get(x,0)===1)
-        &&[73,74,75,76].every(x=>p.map.get(x,50)===1),
+        &&[43,44,45,46].every(x=>p.map.get(x,0)===1),
       archiveClosed:p.def.id!=='h_open_ledger'||[6,7,8,9,10].every(y=>p.map.get(0,y)===1)
-        &&[13,14,15,16,103,104,105,106].every(x=>p.map.get(x,0)===1)
+        &&[13,14,15,16].every(x=>p.map.get(x,0)===1)
         &&[43,44,45,46].every(x=>p.map.get(x,33)===1),
       dialog:dialog?{i:dialog.i,len:dialog.script.length,text:dialog.script[dialog.i]?.text,age:dialog.t}:null,
       collected:p.save.collected,coins:p.save.coins,
@@ -105,7 +150,7 @@ async function boot(page:Page,opts:Options={}) {
   const snapshot=async(info:TestInfo,name:string)=>{
     await read(true);await page.screenshot({path:info.outputPath(name+'.png')});
   };
-  return {tick,key,raw,read,walk,enter,standing,reload,snapshot};
+  return {tick,key,raw,read,walk,enter,standing,reload,snapshot,until};
 }
 type H=Awaited<ReturnType<typeof boot>>;
 
@@ -697,6 +742,274 @@ test('087 Archive: unearned imported spots recover to the previous real samovar 
         flags:{[READ]:1,[LEDGER_DONE]:7},abilities:[]});
       expect((await h.raw()).flags[KEPT]).toBeUndefined();
       expect((await h.raw()).flags[LEDGER_DUTY]).toBeUndefined();
+    }finally{await c.close();}
+  }
+});
+
+async function archiveToHall(h:H){
+  await h.walk(104.5);await h.standing(ledger,15);
+  for(const f of [12,9,6,3]){await h.key([jump],33,16);await h.standing(ledger,f);}
+  await h.key([jump],33,16);await h.standing(hall,12);
+}
+async function hallDown(h:H, start:number){
+  const settle=29;
+  for(const f of [18,21,24,27,30,33,36,39,42])if(f>start){
+    await h.key([down,jump],1,settle);await h.standing(hall,f);
+  }
+}
+async function hallUp(h:H){
+  await h.key([jump,left],17,35);await h.standing(hall,42);
+  await h.walk(107.5);
+  for(const f of [39,36,33,30,27,24,21,18,15]){await h.key([jump],33,16);await h.standing(hall,f);}
+  await h.walk(105.5);await h.key([jump,left],27,28);await h.standing(hall,12);
+}
+async function hallToArchive(h:H){
+  await h.walk(14.5);await h.standing(hall,12);
+  await h.key([down,jump],1,29);await h.standing(ledger,3);
+}
+test('088 Hall: both Archive directions, empty Light, two persistent bowls then grounded third without witness',async({page},info)=>{
+  const h=await boot(page,{room:ledger,flags:{[READ]:1,[KEPT]:1,hall:9},withoutReport:true});
+  await h.standing(ledger,3);
+  for(const f of [6,9,12,15]){await h.key([down,jump],1,29);await h.standing(ledger,f);}
+  for(let i=0;i<3;i++)await h.key(['KeyF'],1,25);
+  expect((await h.read()).light).toBe(0);
+  await archiveToHall(h);
+  expect(await h.read()).toMatchObject({hallCollar:[0,0,0,0]});
+  await h.snapshot(info,'088-native-archive-arrival');
+  await h.walk(25.5);await h.key([light],48,2);
+  expect((await h.read()).light).toBe(0);
+  expect((await h.raw()).flags[BOWLS[0]]).toBeUndefined();
+  await h.walk(19.9);await h.key([right],4,3);await h.key(['KeyX'],1,23);
+  expect((await h.read()).light).toBeGreaterThan(0.99);
+  await h.walk(25.5);
+  await h.key([light],39);
+  expect((await h.raw()).flags[BOWLS[0]]).toBeUndefined();
+  await h.key([light],1,2);
+  expect((await h.raw()).flags).toMatchObject({hall:1,[BOWLS[0]]:1});
+  await h.walk(72.5);await h.key([light],40,4);
+  expect((await h.raw()).flags).toMatchObject({hall:2,[BOWLS[0]]:1,[BOWLS[1]]:1});
+  expect((await h.raw()).flags[HALL_OPEN]).toBeUndefined();
+  await hallToArchive(h);
+  await h.reload();await h.standing(ledger,3);
+  for(const f of [6,9,12,15]){await h.key([down,jump],1,29);await h.standing(ledger,f);}
+  await archiveToHall(h);expect((await h.read()).bowls.map(l=>l[0])).toEqual([true,true,false]);
+  await h.walk(107.5);await h.standing(hall,15);await hallDown(h,15);
+  await h.tick(12);expect((await h.read()).hallWarning).toBeGreaterThan(.8);
+  await h.snapshot(info,'088-warning-on-safe-approach');
+  await h.walk(112.5);await h.tick(18);await h.standing(hall,45);
+  expect((await h.read()).hallWarning).toBeLessThan(.05);
+  for(let i=0;i<30 && !(await h.read()).golem?.windup;i++)await h.tick(4);
+  expect((await h.read()).golem).toMatchObject({state:3,windup:expect.any(Number),dead:false});
+  expect((await h.read()).golem!.windup).toBeGreaterThan(0);
+  await h.snapshot(info,'088-third-bowl-under-cover');
+  await h.tick(42);await h.standing(hall,45);
+  expect((await h.read()).golem).toMatchObject({state:2,dead:false});
+  await h.key([light],40,4);
+  await h.snapshot(info,'088-third-bowl-lit');
+  expect((await h.raw()).flags).toMatchObject({hall:3,[BOWLS[0]]:1,[BOWLS[1]]:1,[BOWLS[2]]:1,[HALL_OPEN]:1});
+  expect((await h.raw()).flags[LEDGER_DONE]).toBeUndefined();
+  expect((await h.raw()).flags.p_return_report_sent).toBeUndefined();
+  expect((await h.raw()).ending).toBeNull();
+  const xs=await h.walk(117.5);expect(xs.hallStone).toBe(true);
+  await h.key([right],40,12);await h.standing(hall,45);
+  await h.walk(112.5);await hallUp(h);await hallToArchive(h);
+  expect((await h.raw()).flags[HALL_OPEN]).toBe(1);
+});
+test('088 Hall: independent Tower path without Archive witness or Light, old completion and bedrock preserved',async({page},info)=>{
+  const h=await boot(page,{room:tower,flags:{[READ]:1,[KEPT]:1,[HALL_OPEN]:4},withoutLight:true,withoutReport:true});
+  await h.standing(tower,28);await towerMain(h);
+  await h.walk(82.5);await h.standing(tower,28);
+  for(const f of [31,34,37,40,43,46]){
+    await h.key([down,jump],1,29);await h.standing(tower,f);
+  }
+  await h.walk(79.6);await h.key([down,jump],1,29);await h.standing(tower,49);
+  await h.walk(74.5);await h.standing(tower,49);
+  expect((await h.read()).fake).toBe(1);
+  await h.key([down,jump],1,29);await h.standing(hall,3);
+  for(const f of [6,9,12]){await h.key([down,jump],1,29);await h.standing(hall,f);}
+  expect((await h.read()).bowls.map(l=>l[0])).toEqual([true,true,true]);
+  await h.snapshot(info,'088-independent-tower-arrival');
+  await h.walk(14.5);
+  for(const f of [9,6,3]){await h.key([jump],33,16);await h.standing(hall,f);}
+  await h.key([jump],33,16);await h.standing(tower,49);
+  expect(await h.read()).toMatchObject({fake:1,collected:payload.collected});
+  await h.snapshot(info,'088-tower-return-sill');
+  await h.walk(79.6);await h.key([jump],33,16);await h.standing(tower,46);
+  await h.walk(82.5);
+  for(const f of [43,40,37,34,31]){await h.key([jump],33,16);await h.standing(tower,f);}
+  await h.key([jump],33,16);await h.standing(tower,28);
+  expect((await h.raw()).flags).toMatchObject({[HALL_OPEN]:4});
+  expect((await h.raw()).flags[LEDGER_DONE]).toBeUndefined();
+  expect((await h.raw()).abilities).toEqual([]);
+});
+test('088 Hall: eligible historic alternate save needs no WATCH, malformed guardian context safely restores at Alley',async({browser})=>{
+  for(const variant of ['legacy','five','distinct','missing-light'] as const){
+    const five=variant==='five',distinct=variant==='distinct',missing=variant==='missing-light';
+    const c=await browser.newContext({serviceWorkers:'block'});
+    try{
+      const flags:Record<string,number>=missing?{hall:9}:distinct?{[BOWLS[0]]:1,[BOWLS[1]]:2,[BOWLS[2]]:3}:{[HALL_OPEN]:4};
+      const h=await boot(await c.newPage(),{room:hall,flags,withoutLight:true,withoutReport:true,
+        ...(five?{bosses:['bronze','dark']}: {})});
+      await h.standing(five?alley:hall,five?13:12);
+      expect(await h.raw()).toMatchObject({room:five?alley:hall,saveId:five?'':hall,ending:null,
+        flags:distinct?{...flags,hall:3,[HALL_OPEN]:1}:flags,abilities:[]});
+      expect((await h.raw()).flags[KEPT]).toBeUndefined();
+      expect((await h.raw()).flags[LEDGER_DONE]).toBeUndefined();
+      if(missing){
+        await h.walk(25.5);await h.key([light],55,1);
+        expect((await h.read()).bowls.map(l=>l[0])).toEqual([false,false,false]);
+        expect((await h.raw()).flags[HALL_OPEN]).toBeUndefined();
+        expect((await h.raw()).flags[BOWLS[0]]).toBeUndefined();
+      }else if(!five)expect((await h.read()).bowls.map(l=>l[0])).toEqual([true,true,true]);
+    }finally{await c.close();}
+  }
+});
+
+async function dryDownFromArchiveRoof(h:H){
+  await h.standing(ledger,3);
+  for(const f of [6,9,12,15]){await h.key([down,jump],1,29);await h.standing(ledger,f);}
+}
+async function hallDungeonLip(h:H){
+  await h.walk(107.5);await h.standing(hall,15);await hallDown(h,15);
+  await h.walk(112.5);await h.tick(18);await h.standing(hall,45);
+  await h.walk(117.5);await h.standing(hall,45);
+}
+async function dungeonEnter(h:H){
+  await hallDungeonLip(h);
+  expect(await h.read()).toMatchObject({hallStone:false,margin:{known:dungeon,x:expect.any(Number)}});
+  expect((await h.read()).margin!.x).toBeGreaterThan(0);
+  await h.enter(right,dungeon);await h.tick(10);await h.standing(dungeon,11);
+  expect(await h.read()).toMatchObject({throneStone:true,dungeonGate:false});
+}
+async function dungeonExit(h:H){
+  await h.walk(1.6);
+  expect(await h.read()).toMatchObject({margin:{known:hall,x:expect.any(Number)}});
+  expect((await h.read()).margin!.x).toBeLessThan(0);
+  await h.enter(left,hall);await h.tick(10);await h.standing(hall,45);
+}
+async function finishArchiveWitness(h:H){
+  await archiveDuty(h);await h.key([up],1,4);
+  await archiveLower(h);
+  await h.walk(64.5);await h.key([up],1,4);
+  await h.walk(28.5);await h.key([up],1,4);
+  expect((await h.read()).dialog).toMatchObject({i:0,len:4});
+  for(let i=0;i<4;i++)await nextArchiveLine(h);
+  expect((await h.raw()).flags).toMatchObject({[LEDGER_DUTY]:1,[LEDGER_RECEIPT]:1,[LEDGER_DONE]:1});
+  expect((await h.raw()).flags.p_return_report_sent).toBeUndefined();
+  await h.walk(52.3);
+  for(const f of [24,21,18,15]){await h.key([jump],33,16);await h.standing(ledger,f);}
+}
+
+test('089 Dungeon: actual no-report Archive witness unlocks both cameras; dry catch and fresco need no extra ability',async({page},info)=>{
+  const h=await boot(page,{room:ledger,flags:{[READ]:1,[KEPT]:1,[HALL_OPEN]:4},withoutLight:true,withoutReport:true});
+  await dryDownFromArchiveRoof(h);await archiveToHall(h);await hallDungeonLip(h);
+  expect(await h.read()).toMatchObject({hallStone:true,margin:{x:0}});
+  await h.key([right],48,6);await h.standing(hall,45);
+  expect((await h.raw()).flags[LEDGER_DONE]).toBeUndefined();
+  await h.snapshot(info,'089-west-locked-no-witness');
+  await h.walk(112.5);await hallUp(h);await hallToArchive(h);
+  await dryDownFromArchiveRoof(h);await finishArchiveWitness(h);
+  await archiveToHall(h);await dungeonEnter(h);
+  await h.snapshot(info,'089-west-new-real-door');
+  expect((await h.raw()).frescoes).not.toContain(DUNGEON_FRESCO);
+  expect((await h.read()).intake).toBe(true);
+  await h.walk(11.5);
+  for(const f of [14,17,20,23]){await h.key([down,jump],1,29);await h.standing(dungeon,f);}
+  expect((await h.read()).air).toBe(600);
+  for(const f of [20,17,14,11]){await h.key([jump],33,16);await h.standing(dungeon,f);}
+  await h.walk(62.5);await h.tick(29);await h.standing(dungeon,14);
+  await h.snapshot(info,'089-dry-catch-no-abilities');
+  await h.key([left,jump],26,23);await h.standing(dungeon,11);
+  await h.walk(60.5);await h.key([right,jump],40,25);await h.standing(dungeon,11);
+  await h.walk(99.5);await h.standing(dungeon,11);
+  expect((await h.raw()).frescoes).not.toContain(DUNGEON_FRESCO);
+  await h.key([up],1,35);expect((await h.read()).fresco).toEqual({id:DUNGEON_FRESCO,fresh:true});
+  await h.snapshot(info,'089-optional-fresco-not-ending');
+  await h.key(['Enter'],1,5);
+  expect((await h.raw()).frescoes.filter(f=>f===DUNGEON_FRESCO)).toHaveLength(1);
+  expect((await h.raw()).collected).not.toContain(DUNGEON_VESSEL);
+  await h.key([right],87,8);
+  expect(await h.read()).toMatchObject({room:dungeon,throneStone:true,margin:{x:0},ending:null});
+  await h.walk(65.6);await h.key([left,jump],40,25);await h.standing(dungeon,11);
+  await dungeonExit(h);
+  await h.reload();await h.standing(ledger,3);
+  expect(await h.raw()).toMatchObject({abilities:[],ending:null,flags:{[HALL_OPEN]:4,[LEDGER_DONE]:1}});
+});
+
+test('089 Dungeon: a wet out-and-back counts the old Vessel once, not the fresco',async({page},info)=>{
+  const h=await boot(page,{room:hall,flags:{[HALL_OPEN]:4,[LEDGER_DONE]:2},withoutLight:true,withoutReport:true,swim:true});
+  await h.standing(hall,12);await dungeonEnter(h);
+  expect(await h.read()).toMatchObject({intake:false,wetFoes:[{kind:'fish',alive:true},{kind:'jelly',alive:true}]});
+  let worst=600;
+  const seen=new Set<string>();
+  const until=async(...args:Parameters<H['until']>)=>{
+    const s=await h.until(...args);expect(s.met,JSON.stringify([args,s])).toBe(true);expect(s.hp,JSON.stringify([args,s])).toBe(5);worst=Math.min(worst,s.air);
+    for(const name of s.telegraphs)seen.add(name);
+  };
+  const intoIntake=async()=>{
+    await h.walk(13.55);
+    for(const f of [14,17,20]){await h.key([down,jump],1,29);await h.standing(dungeon,f);}
+    expect((await h.read()).intakeCue).toBeGreaterThan(.7);
+    await h.snapshot(info,'089-diving-cue-before-water');
+    await h.key([down,jump],1,29);await until('wet',[],70);
+  };
+  const getToVessel=async()=>{
+    await intoIntake();
+    await until('out-depth',[down],110);
+    await until('eastern',[right,down],175);
+    await until('surface',[up],120);
+    await h.key([up,right],24);
+    await h.key([right,jump],32,25);await h.standing(dungeon,25);await h.walk(25.5);
+  };
+  await getToVessel();
+  expect((await h.read()).air).toBe(600);
+  for(let i=0;i<35&&!seen.has('jelly');i++){
+    await h.tick(8);
+    if((await h.read()).wetFoes.some(e=>e.kind==='jelly'&&e.windup>0))seen.add('jelly');
+  }
+  await h.standing(dungeon,25);
+  expect(seen.has('jelly')).toBe(true);
+  await h.snapshot(info,'089-vessel-bank-and-live-water');
+  const saved=await h.raw();
+  expect(saved).toMatchObject({frescoes:payload.frescoes,collected:[...payload.collected,DUNGEON_VESSEL],lightMax:4,abilities:['swim'],ending:null});
+  await h.walk(24.6);await until('westJump',[left,jump],70);
+  await until('deep',[down],145);await until('western',[left,down],165);await until('surface',[up],120);
+  await h.key([up],6);await h.key([left,jump],27,25);await h.standing(dungeon,23);
+  await h.key([right,jump],24,20);await h.standing(dungeon,20);
+  await h.walk(12.5);
+  for(const f of [17,14,11]){await h.key([jump],32,14);await h.standing(dungeon,f);}
+  expect(worst).toBeGreaterThan(350);expect((await h.read()).air).toBe(600);
+  expect(seen.has('fish')).toBe(true);
+  await h.snapshot(info,'089-safe-return-with-air');
+  await dungeonExit(h);
+  await h.reload();await h.standing(hall,12);
+  expect(await h.raw()).toEqual(saved);
+  await dungeonEnter(h);await getToVessel();
+  expect(await h.raw()).toEqual(saved);
+});
+
+test('089 Dungeon: each lone proof is a physical barrier; valid old save returns, others recover without new flags',async({browser},info)=>{
+  for(const variant of ['missing-lamps','negative-witness','missing-lamps-no-report','missing-witness-no-report','old-valid','old-invalid','old-five'] as const){
+    const c=await browser.newContext({serviceWorkers:'block'});
+    try{
+      const old=variant.startsWith('old'),valid=variant==='old-valid',five=variant==='old-five';
+      const flags:Record<string,number>=variant.startsWith('missing-lamps')?{[LEDGER_DONE]:2}:
+        valid||five?{[HALL_OPEN]:4,[LEDGER_DONE]:7}:variant==='missing-witness-no-report'?{[HALL_OPEN]:4}:{[HALL_OPEN]:4,[LEDGER_DONE]:-1};
+      const h=await boot(await c.newPage(),{room:old?dungeon:hall,flags,withoutLight:true,withoutReport:variant.endsWith('no-report'),visited:['h_throne'],
+        bosses:five?['bronze','dark','shadow']:[...oldList,'shadow']});
+      if(old){
+        const room=five?alley:valid?dungeon:hall;
+        await h.standing(room,five?13:valid?11:12);
+        expect(await h.raw()).toMatchObject({room,saveId:five?'':room,flags,ending:null,abilities:[]});
+        if(valid)await dungeonExit(h);
+        else expect((await h.raw()).flags[KEPT]).toBeUndefined();
+      }else{
+        await hallDungeonLip(h);
+        expect(await h.read()).toMatchObject({hallStone:true,margin:{x:0}});
+        await h.key([right],52,8);await h.standing(hall,45);
+        if(variant==='missing-lamps')await h.snapshot(info,'089-witness-alone-gate-still-shut');
+        expect((await h.raw()).flags).toMatchObject(flags);
+      }
     }finally{await c.close();}
   }
 });

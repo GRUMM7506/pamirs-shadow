@@ -1,3 +1,5 @@
+import { HISOR_DUNGEON_ROOM,isAuthoredHisorDungeon } from '../world/expedition-hisor-dungeon';
+import { HISOR_HALL_ROOM,HISOR_HALL_OPEN,hisorHallDungeonReady,hisorHallLampCount,isAuthoredHisorHall } from '../world/expedition-hisor-hall';
 import { HISOR_OPEN_LEDGER_ROOM,isAuthoredHisorOpenLedger } from '../world/expedition-hisor-ledger';
 import { HISOR_TOWER_ROOM,isAuthoredHisorTower } from '../world/expedition-hisor-tower';
 import { HISOR_WALL_ROOM,isAuthoredHisorWall } from '../world/expedition-hisor-wall';
@@ -108,6 +110,8 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
     const wall=getRoom(HISOR_WALL_ROOM),wallLinked=!!wall&&isAuthoredHisorWall(wall);
     const tower=getRoom(HISOR_TOWER_ROOM),towerLinked=!!tower&&isAuthoredHisorTower(tower);
     const ledger=getRoom(HISOR_OPEN_LEDGER_ROOM),ledgerLinked=!!ledger&&isAuthoredHisorOpenLedger(ledger);
+    const hall=getRoom(HISOR_HALL_ROOM),hallLinked=!!hall&&isAuthoredHisorHall(hall);
+    const dungeon=getRoom(HISOR_DUNGEON_ROOM),dungeonLinked=!!dungeon&&isAuthoredHisorDungeon(dungeon);
     if(!atlas && hisorSixWon(s.flags,s.bosses) && getRoom(HISOR_SEAL_TRIAL_ROOM)){
       if(here===HISOR_GATE_ROOM)return {zone:'hisor',room:HISOR_SEAL_TRIAL_ROOM,detailed:true,text:local(
         'От самовара вправо к настилу, затем вверх к пробному затвору. Свет для подъёма не нужен.',
@@ -150,6 +154,40 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Пережди бросок беркута под сводом. Тур с отметками справа; назад к Посту налево и вверх по скобам.',
         'Зери тоқча аз ҳамлаи уқоб паноҳ гир. Нишони сангин аз рост; ба посгоҳ аз чапу боло баргард.',
         'Wait out the eagle under the overhang. The cairn is to the right; return left and climb the treads to the Post.')};
+      if(here===HISOR_DUNGEON_ROOM&&dungeonLinked)return {zone:'hisor',room:HISOR_DUNGEON_ROOM,detailed:true,text:local(
+        'К фреске вправо по сухой галерее. Водозабор необязателен. Дальше камень; назад в Зал налево.',
+        'Ба нақш аз толори хушк ба рост рав. Обгир ихтиёрӣ аст. Пеш санг; ба Толор аз чап баргард.',
+        'Take the dry gallery right to the fresco. The intake is optional. Stone blocks the east; the Hall is left.')};
+      if(here===HISOR_HALL_ROOM&&hallLinked){
+        if(dungeonLinked&&hisorHallDungeonReady(s.flags))return {zone:'hisor',room:HISOR_DUNGEON_ROOM,detailed:true,text:local(
+          'Три чаши горят, запись сверена. К Подземелью — по скобам вниз и вправо за каменное ребро.',
+          'Се коса фурӯзон аст, сабт муқоиса шуд. Ба Зиндон аз зинаҳо поён ва паси теғаи санг ба рост рав.',
+          'Three bowls are lit and the record was witnessed. Take the treads down and turn right past the stone rib.')};
+        if((s.flags[HISOR_HALL_OPEN]??0)>0)return {zone:'hisor',room:(s.flags[HL.done]??0)>0?HISOR_HALL_ROOM:HISOR_OPEN_LEDGER_ROOM,detailed:true,
+          text:(s.flags[HL.done]??0)>0?local(
+            'Все чаши горят. Дальше камень; на западе верхний люк в Башню, нижний в Архив.',
+            'Ҳамаи косаҳо фурӯзонанд. Пеш санг аст; дар ғарб даричаи боло ба Бурҷ ва поён ба Бойгонӣ мебарад.',
+            'All bowls are lit. Stone blocks the way ahead; the west roof hatch leads to the Tower, the lower grate to the Archive.'):
+          dungeonLinked?local('Все чаши горят. Для прохода сверяй книги у стола в Архиве. Туда ведёт западная решётка в полу.',
+            'Ҳамаи косаҳо фурӯзонанд. Барои гузаштан назди мизи Бойгонӣ китобҳоро муқоиса кун. Панҷараи ғарбӣ ба он мебарад.',
+            'All bowls are lit. Compare the books at the Archive desk to open the passage. Use the west floor grate.'):
+          local('Все чаши горят. Для свидетельства вернись в Архив через нижнюю решётку на западе. Дальше камень.',
+            'Ҳамаи косаҳо фурӯзонанд. Барои шоҳидӣ аз панҷараи поёнии ғарбӣ ба Бойгонӣ баргард. Пеш санг аст.',
+            'All bowls are lit. Return through the west floor grate to witness the books in the Archive. Stone blocks the way ahead.')};
+        const n=hisorHallLampCount(s.flags);
+        return {zone:'hisor',room:HISOR_HALL_ROOM,detailed:true,text:s.abilities.includes('light')?local(
+          `Чаши ${n}/3: две наверху, третья под каменным ребром. У каждой стой и удерживай Свет. Кристалл у западных люков.`,
+          `Косаҳо ${n}/3: дуто боло, сеюм зери теғаи санг. Назди ҳар яке истода, Нурро нигоҳ дор. Булӯр назди даричаҳои ғарбӣ аст.`,
+          `Bowls ${n}/3: two above, a third below the stone rib. Stand by each and hold Light. The crystal is near the west hatches.`):
+          local('Чашам нужна способность Свет. Верхний люк слева ведёт к Башне, нижняя решётка — в Архив.',
+            'Барои косаҳо қобилияти Нур лозим аст. Даричаи болои чап ба Бурҷ, панҷараи поён ба Бойгонӣ мебарад.',
+            'The bowls require the Light ability. The upper west hatch leads to the Tower, and the floor grate to the Archive.')};
+      }
+      if(here===HISOR_TOWER_ROOM&&towerLinked&&hallLinked&&((s.flags[HL.done]??0)>0||(s.flags[HISOR_WATCH_CHANGE_KEPT]??0)<=0))
+        return {zone:'hisor',room:HISOR_HALL_ROOM,detailed:true,text:local(
+          'Тёмный зал под средней шахтой. Нижняя западная решётка ведёт не туда. На Крепостную стену — вправо.',
+          'Толори торик зери чоҳи миёна аст. Панҷараи поёнии ғарбӣ ба он намебарад. Девори қалъа аз рост аст.',
+          'Dark Hall is below the middle shaft. The west floor grate is a different route. The Fortress Wall is right.')};
       if(here===HISOR_TOWER_ROOM&&towerLinked)return ledgerLinked&&(s.flags[HISOR_WATCH_CHANGE_KEPT]??0)>0
         ? {zone:'hisor',room:HISOR_OPEN_LEDGER_ROOM,detailed:true,text:local(
           'Пережди выпад рыцаря. В Архив — вниз через скобы на западе. На Крепостную стену — вправо.',
@@ -159,8 +197,12 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'На западе плита поддаётся с востока, за ней камень. Пережди выпад рыцаря; к Стене — направо.',
         'Лавҳаи ғарб аз шарқ мешиканад, паси он санг аст. Зарбаи савораро интизор шав; роҳи Девор аз рост.',
         'Strike the west plate from the east; there is solid stone behind it. Wait out the knight’s lunge. The Wall is right.')};
-      if(here===HISOR_OPEN_LEDGER_ROOM&&ledgerLinked&&!getRoom('h_hall'))return (s.flags[HL.done]??0)>0
-        ? {zone:'hisor',room:HISOR_TOWER_ROOM,detailed:true,text:local(
+      if(here===HISOR_OPEN_LEDGER_ROOM&&ledgerLinked)return (s.flags[HL.done]??0)>0
+        ? hallLinked ? {zone:'hisor',room:HISOR_HALL_ROOM,detailed:true,text:local(
+          'Строка осталась открытой. В Тёмный зал — по восточным скобам наверх. К Башне отдельный западный люк.',
+          'Сатр холӣ монд. Ба Толори торик аз зинаҳои шарқӣ боло. Даричаи ҷудои ғарбӣ ба Бурҷ мебарад.',
+          'The line was left open. Climb the east treads to the Dark Hall. A separate west hatch leads to the Tower.')}
+        : {zone:'hisor',room:HISOR_TOWER_ROOM,detailed:true,text:local(
           'Строка осталась открытой. Дальше камень; к Башне по сухим скобам наверх.',
           'Сатр холӣ монд. Роҳи пеш санг аст; ба Бурҷ аз чангакҳои хушк баро.',
           'The line was left open. Stone blocks the way ahead; climb the dry treads back to the Tower.')}

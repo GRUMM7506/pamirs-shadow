@@ -1,3 +1,4 @@
+import { HISOR_HALL_COUNT,HISOR_HALL_LAMPS,isAuthoredHisorHall } from './expedition-hisor-hall';
 import { isAuthoredHisorOpenLedger } from './expedition-hisor-ledger';
 import { HISOR_WATCH_CHANGE_KEPT,isAuthoredHisorWatchChange } from './expedition-hisor-watch-change';
 import { HISOR_SEAL_TRIAL_READ,isAuthoredHisorSealTrial } from './expedition-hisor-seal-test';
@@ -552,7 +553,7 @@ export function validateWorld(
    * Светильники: замок «<флаг>:open» открывает не первый зажжённый, а тот, что зажжён `need`-м по счёту
    * (как Lamp.onLit в игре: общий счётчик флага сравнивается с `need` зажигаемого светильника).
    */
-  const lamps: { room: number; x: number; y: number; key: Key; need: number; requires: Key[]; lit: boolean }[] = [];
+  const lamps: { room: number; x: number; y: number; key: Key; need: number; requires: Key[]; stand?: boolean; lit: boolean }[] = [];
   const collectibles: { room: number; x: number; y: number; what: string }[] = [];
   const saves: { room: number; x: number; y: number }[] = [];
   vrooms.forEach((r, ri) => {
@@ -725,7 +726,19 @@ export function validateWorld(
         room:ri, x:e.x, y:e.y, stand:{x:e.x,y:e.y}, key:'flag:'+WATER_GAUGE_WEST, need:'flag:'+FANN_SALT_LIFT_BRAKE,
       });
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
-      if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map((f) => 'flag:' + f) : [], lit: false });
+      if (e.type === 'lamp') {
+        const hall = isAuthoredHisorHall(r.def) && e.flag===HISOR_HALL_COUNT;
+        // One node per genuine authored bowl. Duplicate or misplaced imports
+        // cannot substitute for one of the distinct persisted lamp identities.
+        if (!hall || (e.need===HISOR_HALL_LAMPS.length && e.requiresLight===true && e.persist===true &&
+          HISOR_HALL_LAMPS.some(([x,y,k])=>x===e.x&&y===e.y&&k===e.legacyKey) &&
+          !lamps.some(l=>l.room===ri && l.stand && l.x===e.x && l.y===e.y))) {
+          lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open',
+            need: Math.max(1, Number(e.need ?? 1) || 1),
+            requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map(f => 'flag:' + f) : [],
+            stand: hall, lit: false });
+        }
+      }
       if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
       if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss),
         ...(e.boss==='leopard' && isAuthoredPamirPeak(r.def)
@@ -816,7 +829,7 @@ export function validateWorld(
         }
       }
       if (keys.has('ab:light')) {
-        for (const l of lamps) if (!l.lit && l.requires.every((key) => keys.has(key)) && graph.touches(reach, l.room, l.x, l.y)) l.lit = true;
+        for (const l of lamps) if (!l.lit && l.requires.every((key) => keys.has(key)) && (l.stand ? graph.stands(reach,l.room,l.x,l.y) : graph.touches(reach,l.room,l.x,l.y))) l.lit = true;
         for (const l of lamps) {
           if (!l.lit || keys.has(l.key)) continue;
           // зажигать можно в любом порядке: этот светильник — последним

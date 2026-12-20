@@ -29,11 +29,12 @@ const supports:readonly Box[]=[
   [48,15,49,15],[56,15,57,15], // the solid aprons force a deliberate drop through the stair opening
   [20,20,22,21],[37,18,39,19],[59,18,61,19],[67,18,68,19],
 ];
-function stone():Box[] {
-  const out:Box[]=[];
+const hallLanding:readonly Box[]=[[70,9,109,14],[101,1,108,14]];
+function stone(hallLink:boolean):Box[] {
+  const out:Box[]=[],cut=hallLink?[...chambers,...hallLanding]:chambers;
   for(let y=1;y<2*CELL_H-1;y++){
     const row=HISOR_OPEN_LEDGER_MASK[Math.floor(y/CELL_H)]!;
-    const solid=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!chambers.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+    const solid=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!cut.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<5*CELL_W-1;){
       if(!solid(x)){x++;continue;}
       const from=x++;
@@ -44,8 +45,8 @@ function stone():Box[] {
   return out;
 }
 
-/** Archive deck and reading room; only the Tower hatch can be paired in 087. */
-export function makeHisorOpenLedger(towerLink=false):RoomDef {
+/** The dry reading deck keeps the independent roof routes separate. */
+export function makeHisorOpenLedger(towerLink=false,hallLink=false):RoomDef {
   const a=HISOR_OPEN_LEDGER_LAYOUT,[l,r,y]=a.tower;
   const openings:Box[]=towerLink?[[l,y,r,y]]:[];
   const ents:EntDef[]=[
@@ -74,9 +75,17 @@ export function makeHisorOpenLedger(towerLink=false):RoomDef {
       textTg:'Ба Башня аз зинаҳои хушк боло баро, баъд ба даричаи боло ҷаҳ.',
       textEn:'Take the dry steps up, then jump through the roof hatch to the Tower.'});
   }
+  if(hallLink){
+    const [l,r,y]=a.hall;
+    openings.push([l,y,r,y]);
+    ents.push({type:'sign',x:99,y:14,dir:'up',wall:true,
+      text:'В Тёмный зал — по восточным скобам вверх. Сверить книги можно только у стола внизу.',
+      textTg:'Ба Толори торик аз зинаҳои шарқӣ боло баро. Китобҳоро фақат назди мизи поён муқоиса кун.',
+      textEn:'Take the east treads up to the Dark Hall. The books can only be compared at the desk downstairs.'});
+  }
   return build(HISOR_OPEN_LEDGER_ROOM,'Архив открытой смены',-15,8,[...HISOR_OPEN_LEDGER_MASK],{
-    piers:[],sealBoundaries:true,openings,blocks:[...stone(),...supports],
-    steps:[...a.towerBraces,...a.libraryBraces,a.westShelfReturn,[37,41,13] as const].map(t=>[...t] as Tread),
+    piers:[],sealBoundaries:true,openings,blocks:[...stone(hallLink),...supports],
+    steps:[...a.towerBraces,...a.libraryBraces,...(hallLink?[[101,108,3],[101,108,6],[101,108,9],[101,108,12]] as const:[]),a.westShelfReturn,[37,41,13] as const].map(t=>[...t] as Tread),
   },ents,{
     zone:'hisor',indoor:true,dark:.49,sceneryDensity:.012,platformRating:2,puzzleRating:2,
     decorations:[{kind:'lantern',x:18,y:15},{kind:'lantern',x:68,y:15},{kind:'lantern',x:34,y:26},{kind:'lantern',x:60,y:26}],

@@ -1,3 +1,5 @@
+import { HISOR_DUNGEON_ROOM } from '../world/expedition-hisor-dungeon';
+import { HISOR_HALL_COUNT,HISOR_HALL_LAMPS,HISOR_HALL_OPEN,HISOR_HALL_ROOM,hisorHallDungeonReady,hisorHallLampCount,isAuthoredHisorHall } from '../world/expedition-hisor-hall';
 import { HISOR_OPEN_LEDGER_ROOM } from '../world/expedition-hisor-ledger';
 import { HISOR_TOWER_ROOM } from '../world/expedition-hisor-tower';
 import { HISOR_WALL_ROOM } from '../world/expedition-hisor-wall';
@@ -131,7 +133,7 @@ import { cityArchitecture } from '../gfx/city-architecture';
 import { drawFallingWater, varzobStreet } from '../gfx/expedition-varzob';
 import { neonStreet } from '../gfx/expedition-city';
 import { sogdArchitecture } from '../gfx/sogd-architecture';
-import { hisorArchitecture } from '../gfx/hisor-architecture';
+import { hisorArchitecture,hisorDungeonIntakeArchitecture } from '../gfx/hisor-architecture';
 import { tugaiSurveyArchitecture } from '../gfx/tugai-architecture';
 import { millArchitecture } from '../gfx/mill-architecture';
 import { varzobArchitecture } from '../gfx/varzob-architecture';
@@ -539,7 +541,7 @@ export class Play implements Scene, PlayerHost {
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
     const recoverHisor = expedition && !atlas && !this.rush && entry === 'save' &&
-      (id===HISOR_GATE_ROOM||id===HISOR_SEAL_TRIAL_ROOM||id===HISOR_WATCH_CHANGE_ROOM||id===HISOR_WALL_ROOM||id===HISOR_TOWER_ROOM||id===HISOR_OPEN_LEDGER_ROOM) &&
+      (id===HISOR_GATE_ROOM||id===HISOR_SEAL_TRIAL_ROOM||id===HISOR_WATCH_CHANGE_ROOM||id===HISOR_WALL_ROOM||id===HISOR_TOWER_ROOM||id===HISOR_OPEN_LEDGER_ROOM||id===HISOR_HALL_ROOM||id===HISOR_DUNGEON_ROOM) &&
       hisorGateCheckpoint(this.save,getRoom(HISOR_GATE_ROOM),getRoom(HISOR_GATE_ALLEY)) !== HISOR_GATE_ROOM;
     if (recoverHisor) {
       id = this.save.room = HISOR_GATE_ALLEY;
@@ -550,6 +552,9 @@ export class Play implements Scene, PlayerHost {
       ((id===HISOR_WALL_ROOM||id===HISOR_TOWER_ROOM||id===HISOR_OPEN_LEDGER_ROOM)&&((this.save.flags[HISOR_SEAL_TRIAL_READ]??0)<=0||
         (this.save.flags[HISOR_WATCH_CHANGE_KEPT]??0)<=0)));
     if(recoverWatch)id=this.save.room=this.save.saveId=HISOR_GATE_ROOM;
+    const recoverHisorDungeon=expedition&&!atlas&&!this.rush&&entry==='save'&&id===HISOR_DUNGEON_ROOM&&
+      !hisorHallDungeonReady(this.save.flags);
+    if(recoverHisorDungeon)id=this.save.room=this.save.saveId=HISOR_HALL_ROOM;
     // A transferred pre-Expedition checkpoint may have the same address but no
     // deck flag. Start at the previous samovar, not inside a sealed Kishlak.
     if (expedition && !atlas && entry === 'save' && id === 'p_kishlak' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0) {
@@ -651,6 +656,14 @@ export class Play implements Scene, PlayerHost {
     }
     const def = getRoom(id);
     if (!def) throw new Error('Нет комнаты ' + id);
+    // A transferred slot can have all three original bowl records but omit
+    // the derived total. Never reconstruct it from the old counter alone.
+    const restoreHisorHall = expedition && !atlas && !this.rush && isAuthoredHisorHall(def) &&
+      (this.save.flags[HISOR_HALL_OPEN] ?? 0) <= 0 && hisorHallLampCount(this.save.flags) === HISOR_HALL_LAMPS.length;
+    if (restoreHisorHall) {
+      this.save.flags[HISOR_HALL_COUNT] = HISOR_HALL_LAMPS.length;
+      this.save.flags[HISOR_HALL_OPEN] = 1;
+    }
     if (expedition) this.toast = null;
     const prevZone = this.def?.zone;
     this.def = def;
@@ -780,7 +793,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverWatch || recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt) this.autosave();
+    if (recoverHisor || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
@@ -1536,7 +1549,7 @@ export class Play implements Scene, PlayerHost {
     // The authored dry cistern was handled above. A provisional Atlas
     // scaffold must not inherit the archive's painted water and stairs.
     const sogd = atlas && (this.def.id === 'r_sogd_cistern' || this.def.id === NAMES_ROOM) ? undefined : sogdArchitecture(this.def.id);
-    const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogd ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
+    const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogd ?? (expedition&&!atlas?hisorDungeonIntakeArchitecture(this.def):undefined) ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
     scene.architecture = architecture ?? varzobArchitecture(this.def.id);
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.

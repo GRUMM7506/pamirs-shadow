@@ -1,3 +1,4 @@
+import { HISOR_HALL_COUNT,HISOR_HALL_HOLD,HISOR_HALL_LAMPS,HISOR_HALL_OPEN,hisorHallLampCount,isAuthoredHisorHall } from '../../world/expedition-hisor-hall';
 import { HISOR_GATE_ALLEY_RULE,hisorSixWon,isLinkedHisorFace } from '../../world/expedition-hisor-gate';
 import { isAuthoredTugaiEdge,TUGAI_EDGE_GATE } from '../../world/expedition-tugai-edge';
 import { isAuthoredReedSea } from '../../world/expedition-reed-sea';
@@ -434,6 +435,8 @@ export class Lamp extends Entity {
   private readonly expeditionCrypt: boolean;
   private readonly expeditionNames: boolean;
   private lastNamesLight = -Infinity;
+  private readonly expeditionHall: boolean;
+  private lastHallLight = -Infinity;
   constructor(
     p: Play,
     tx: number,
@@ -455,11 +458,14 @@ export class Lamp extends Entity {
       need === 2 && isCryptLampKey(legacyKey);
     this.expeditionNames = scoped && isAuthoredNames(p.def) && flag === SOGD_NAMES.lamp &&
       need === 1 && legacyKey === SOGD_NAMES.lampKey;
-    this.key = this.expeditionCrypt || this.expeditionNames ? legacyKey : `lamp:${p.def.id}:${tx},${ty}`;
+    this.expeditionHall = scoped && isAuthoredHisorHall(p.def) && flag === HISOR_HALL_COUNT &&
+      need === HISOR_HALL_LAMPS.length && HISOR_HALL_LAMPS.some(([x,y,key])=>x===tx&&y===ty&&key===legacyKey);
+    this.key = this.expeditionCrypt || this.expeditionNames || this.expeditionHall ? legacyKey : `lamp:${p.def.id}:${tx},${ty}`;
     this.expeditionTemple = scoped && p.def.id === 'r_temple' && flag === TEMPLE_LAMP && need === 1;
     this.lit = this.expeditionNames ? publicNames(p.save.flags)
       : this.expeditionTemple ? templeLampSolved(p.save)
-      : (this.expeditionCrypt && cryptLampsSolved(p.save.flags)) || (p.save.flags[this.key] ?? 0) > 0;
+      : (this.expeditionCrypt && cryptLampsSolved(p.save.flags)) ||
+        (this.expeditionHall && (p.save.flags[HISOR_HALL_OPEN]??0)>0) || (p.save.flags[this.key] ?? 0) > 0;
   }
   key: string;
   private seesHeldLight(p: Play): boolean {
@@ -467,7 +473,7 @@ export class Lamp extends Entity {
     const dx = this.cx - p.player.cx, dy = this.cy - p.player.cy;
     // Archive lamps keep their original sample spacing. The story lamp
     // must not accept a beam through even a thin active shutter.
-    const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (this.expeditionNames ? 1 : 5)));
+    const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (this.expeditionNames || this.expeditionHall ? 1 : 5)));
     for (let i = 1; i < samples; i++) {
       const t = i / samples;
       if (p.map.solidRect(p.player.cx + dx * t, p.player.cy + dy * t, 1, 1)) return false;
@@ -493,8 +499,35 @@ export class Lamp extends Entity {
     sound.sfx('lamp');
     p.parts.burst(this.cx, this.cy, 16, '#e4b37a', 1.15, p.rng, 26, 0, 1, PK.GLOW);
   }
+  private nearHall(p: Play): boolean {
+    const hero=p.player;
+    return hero.state==='normal' && hero.onGround && hero.body.vy>=0 &&
+      Math.abs(hero.bottom-(this.y+TILE))<8 && Math.abs(hero.cx-this.cx)<=TILE*1.45;
+  }
+  private chargeHall(p: Play): void {
+    if (this.lit || p.modal || !p.lighting || p.light<=0 || this.lastHallLight===p.time ||
+        !this.nearHall(p) || !this.seesHeldLight(p)) return;
+    if (p.time!==this.lastHallLight+1) this.charge=0;
+    this.lastHallLight=p.time;
+    if (++this.charge<HISOR_HALL_HOLD) return;
+    this.lit=true;
+    p.save.flags[this.key]=1;
+    const count=hisorHallLampCount(p.save.flags);
+    p.save.flags[HISOR_HALL_COUNT]=count;
+    if(count===HISOR_HALL_LAMPS.length){
+      p.save.flags[HISOR_HALL_OPEN]=Math.max(1,p.save.flags[HISOR_HALL_OPEN]??0);
+      p.toastMsg(local('Горят все три чаши.','Ҳар се коса фурӯзон аст.','All three bowls are lit.'),'#ffd46b');
+    } else {
+      const tally=`${count}/${HISOR_HALL_LAMPS.length}`;
+      p.toastMsg(local(`Чаши: ${tally}.`,`Косаҳо: ${tally}.`,`Bowls: ${tally}.`),'#ffd46b');
+    }
+    p.autosave();
+    sound.sfx('lamp');
+    p.parts.burst(this.cx,this.cy,16,'#ffd46b',1.25,p.rng,26,0,1,PK.GLOW);
+  }
   override onLit(p: Play): void {
     if (this.expeditionNames) { this.chargeNames(p); return; }
+    if (this.expeditionHall) { this.chargeHall(p); return; }
     if (this.lit || (this.expeditionCrypt && (p.save.flags[this.key] ?? 0) > 0) ||
         !this.requires.every((flag) => (p.save.flags[flag] ?? 0) > 0)) return;
     if (this.requiresLight && !this.seesHeldLight(p)) return;
@@ -518,8 +551,8 @@ export class Lamp extends Entity {
     }
   }
   override update(p: Play): void {
-    if (this.expeditionNames) {
-      if (!this.lit && p.time > this.lastNamesLight + 1) this.charge = 0;
+    if (this.expeditionNames || this.expeditionHall) {
+      if (!this.lit && p.time > (this.expeditionHall ? this.lastHallLight : this.lastNamesLight) + 1) this.charge = 0;
       return;
     }
     if (!this.lit && this.charge > 0) this.charge -= 0.5;
@@ -528,13 +561,24 @@ export class Lamp extends Entity {
     drawSprite(ctx, this.lit ? 'lamp_on' : 'lamp_off', x + 5, y + 16);
     if (!this.lit && this.charge > 0) {
       ctx.fillStyle = '#ffd46b';
-      ctx.fillRect(x, y - 4, Math.round((this.charge / (this.expeditionNames ? SOGD_NAMES.holdTicks : 60)) * 10), 2);
+      ctx.fillRect(x, y - 4, Math.round((this.charge / (this.expeditionNames ? SOGD_NAMES.holdTicks : this.expeditionHall ? HISOR_HALL_HOLD : 60)) * 10), 2);
     }
     if (this.expeditionNames) {
       if (!this.lit && !p.modal && this.nearNames(p)) {
         const c = namesCopy[p.game.settings.lang];
         const words = !p.has('light') ? c.noLight : p.input.device === 'touch' ? c.touch : fillKeys(c.hold, p.input);
         promptLabel(p, x + 5, y - 35, words, null);
+      }
+      return;
+    }
+    if(this.expeditionHall){
+      if(!this.lit && !p.modal && this.nearHall(p)){
+        const words=!p.has('light')
+          ? local('Нужен дар Света','Бахши Нур лозим аст','The Light ability is needed')
+          : p.light<=0
+          ? local('Чароғ пуст. Кристалл у входа','Чароғ холист. Булӯр назди даромад','Empty charog. Crystal at entrance')
+          : fillKeys(local('Держи {light}','{light}-ро нигоҳ дор','Hold {light}'),p.input);
+        promptLabel(p,x+5,y-31,words,null);
       }
       return;
     }

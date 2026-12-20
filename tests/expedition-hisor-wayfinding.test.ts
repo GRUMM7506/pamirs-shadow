@@ -98,3 +98,26 @@ test.each(['classic', 'atlas'])('%s leaves its old routing intact', async mode =
   expect(whereNext(s, 'c_roof')).toEqual(whereNext(s, 'p_peak'));
   if (mode === 'classic') expect(whereNext(s, 'c_roof').room).toBe('c_alley');
 });
+
+test('Hall and Archive cues describe both built routes, separate authentic Light from witness, and require both authentic milestones for the Dungeon',async()=>{
+  const {whereNext}=await routeIn();
+  const {setLang}=await import('../src/ui/i18n');
+  const s=mixedSix();
+  expect(whereNext(s,'h_tower').room).toBe('h_hall');
+  Object.assign(s.flags,{hisor_trace_read:1,hisor_watch_kept:1,hall:77,'lamp:h_hall:3,13':1});
+  expect(whereNext(s,'h_tower').room).toBe('h_open_ledger');
+  expect(whereNext(s,'h_open_ledger').room).toBe('h_open_ledger');
+  for(const lang of ['ru','tg','en'] as const){
+    setLang(lang);
+    expect(whereNext(s,'h_hall').text).toContain('1/3');
+    s.flags['hall:open']=1;
+    expect(whereNext(s,'h_hall').room).toBe('h_open_ledger');
+    s.flags.h_ledger_witnessed=1;
+    expect(whereNext(s,'h_hall').room).toBe('h_dungeon');
+    expect(whereNext(s,'h_dungeon').room).toBe('h_dungeon');
+    expect(whereNext(s,'h_open_ledger').room).toBe('h_hall');
+    expect(wrapText(whereNext(s,'h_hall').text,180).length).toBeLessThanOrEqual(4);
+    expect(wrapText(whereNext(s,'h_open_ledger').text,180).length).toBeLessThanOrEqual(4);
+    delete s.flags['hall:open'];delete s.flags.h_ledger_witnessed;
+  }
+});
