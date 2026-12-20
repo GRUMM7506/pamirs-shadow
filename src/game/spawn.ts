@@ -1,3 +1,5 @@
+import { isAuthoredFabricSail } from '../world/expedition-fabric-sail';
+import { FabricSail } from './entities/fabric-sail';
 import { atlas, expedition } from '../world/expedition-mode';
 import { isAuthoredCrystal } from '../world/crystal-route';
 import { MarketLift, Cloth, PostCradle } from './entities/expedition';
@@ -5,6 +7,10 @@ import { isAuthoredFannSaltLift } from '../world/fann-salt-lift';
 import { isAuthoredWaterGauge } from '../world/expedition-water-gauge';
 import { isAuthoredMillRoof } from '../world/expedition-mill-roof';
 import { MillRoofRig } from './entities/mill-roof-rig';
+import { isAuthoredWindWhistle } from '../world/expedition-wind-whistle';
+import { WindWhistlePost, WindWhistleVeil } from './entities/wind-whistle-post';
+import { isAuthoredStoneShelter } from '../world/expedition-stone-shelter';
+import { ShelterRibbons } from './entities/shelter-ribbons';
 import { isAuthoredBeachOverlook } from '../world/expedition-beach-overlook';
 import { BeachSafety, BeachShoreWindow } from './entities/beach-safety';
 import { isAuthoredUpperPier } from '../world/expedition-upper-pier';
@@ -35,6 +41,14 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'fabricSail':
+      return expedition && !atlas && isAuthoredFabricSail(p.def) ? new FabricSail(x,y,def.part==='fold'||def.part==='lip'?def.part:'mast') : null;
+    case 'windWhistlePost':
+      return expedition && !atlas && isAuthoredWindWhistle(p.def) ? new WindWhistlePost(x,y) : null;
+    case 'windWhistleVeil':
+      return expedition && !atlas && isAuthoredWindWhistle(p.def) ? new WindWhistleVeil(x,y,def.second===true) : null;
+    case 'shelterRibbons':
+      return expedition && !atlas && isAuthoredStoneShelter(p.def) ? new ShelterRibbons(x,y) : null;
     case 'millRoofRig':
       return expedition && !atlas && isAuthoredMillRoof(p.def) &&
         (def.part==='belt'||def.part==='gear'||def.part==='linen'||def.part==='rim')

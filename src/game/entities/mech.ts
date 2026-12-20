@@ -1,3 +1,6 @@
+import { isAuthoredWindWhistle } from '../../world/expedition-wind-whistle';
+import { isAuthoredFabricSail } from '../../world/expedition-fabric-sail';
+import { isAuthoredStoneShelter, shelterSailUnlocked, STONE_SHELTER_SAIL_GATE } from '../../world/expedition-stone-shelter';
 import { phasedCurrent } from '../swim-current';
 import { bellReady, diveMachine } from '../../gfx/submerged';
 import { lakeControl, lampAligned } from '../../gfx/expedition-lake';
@@ -127,6 +130,8 @@ export function gateOpen(p: Play, flag: string): boolean {
   if (flag === FANN_ECHO_FLAG && expedition && !atlas && p.def && fannPassageRoom(p.def))
     return hasFannPassage(p.save.flags, p.save.bosses);
   if (flag === FANN_SIPHON_GATE && expedition && !atlas && p.def && (siphonGateRoom(p.def) || isAuthoredFannBellows(p.def) || isAuthoredFannBucket(p.def) || isAuthoredFannSaltLift(p.def))) return siphonUnlocked(p.save);
+  if (flag === STONE_SHELTER_SAIL_GATE && expedition && !atlas && p.def &&
+      (isAuthoredStoneShelter(p.def) || isAuthoredFabricSail(p.def) || isAuthoredWindWhistle(p.def))) return shelterSailUnlocked(p.save);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();
     return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;

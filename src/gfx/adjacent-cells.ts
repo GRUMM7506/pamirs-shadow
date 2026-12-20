@@ -33,6 +33,8 @@ import { SOGD_PUBLIC } from '../world/sogd-evacuation';
 import { namesArchitecture } from './expedition-names';
 import { NAHANG_ROUTE } from '../world/expedition-nahang';
 import { openingInView, previewOpenings, type PreviewOpening } from '../world/preview-passages';
+import { isAuthoredAvalancheRibs,RIBS_SHELTER_GATE } from '../world/expedition-avalanche-ribs';
+import { isAuthoredStoneShelter } from '../world/expedition-stone-shelter';
 import { TILE, VIEW_H } from '../config';
 import { drawBackground, getBackground } from './backgrounds';
 import { Tilemap } from '../engine/tilemap';
@@ -173,7 +175,11 @@ export class AdjacentCells {
       const isCaveMouthPair = (from === CAVE_MOUTH_ROOM && (to === 'r_sogd_names' || to === 'r_deep')) ||
         (to === CAVE_MOUTH_ROOM && (from === 'r_sogd_names' || from === 'r_deep'));
       const earnedCaveMouthView = isCaveMouthPair && route.gates.includes(SOGD_PUBLIC);
-      if (!known && !earnedStairView && !earnedCaveMouthView) return false;
+      // The first glimpse of a public snow shelter belongs to this actual
+      // open doorway, not to any other unexplored Pamir cell or secret face.
+      const earnedPamirShelterView = isAuthoredAvalancheRibs(this.room) && isAuthoredStoneShelter(cell.room)
+        && route.gates.includes(RIBS_SHELTER_GATE);
+      if (!known && !earnedStairView && !earnedCaveMouthView && !earnedPamirShelterView) return false;
       if (!route.gates.every(open)) return false;
       const axis = route.verticalTravel ? CELL_W : CELL_H;
       const p = (route.verticalTravel ? playerX : playerY) / TILE;

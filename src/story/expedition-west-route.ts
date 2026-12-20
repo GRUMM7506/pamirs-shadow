@@ -1,3 +1,4 @@
+import { shelterSailUnlocked, STONE_SHELTER_SAIL_GATE } from '../world/expedition-stone-shelter';
 import type { SaveData } from '../game/save';
 import { FANN_SIPHON_GATE, siphonUnlocked } from '../world/fann-siphon';
 import { previewPassages } from '../world/preview-passages';
@@ -109,6 +110,31 @@ const route: Record<string,Stop> = {
     back:['l_wheel','Путь дальше закрыт. За ремнями развернись: верхний настил налево ведёт к Колесу.',
       'Роҳи пеш баста аст. Паси тасмаҳо баргард: аз тахтаҳои чап ба Чарх рав.',
       'The way ahead is closed. Turn back past the belts and follow the upper deck left to the Wheel.']},
+  v_ribs:{next:[['p_shelter','Поднимись по рёбрам, перепрыгни полог и держись правой снежной полки.',
+    'Аз барҷастагиҳо боло баро, аз болои полог ҷаҳ ва аз рафи барфии рост рав.',
+    'Climb the ribs, jump over the cloth and follow the snowy ledge right.']],
+    back:['v_roof','К Мельнице спускайся по каменным уступам налево.',
+      'Ба Осиёб аз барҷастагиҳои сангин ба чап фуро.',
+      'For the Mill, take the stone ledges down to the left.']},
+  p_shelter:{next:[['p_sail','От самовара спустись направо по снегу к парусу.',
+    'Аз самовор аз барф ба рост, сӯи бодбон фуро.',
+    'From the samovar, follow the snow down to the right toward the sail.']],
+    back:['v_ribs','У самовара отдохни и посмотри на ленты. Парус пока закрыт; назад к Рёбрам — налево.',
+      'Назди самовор дам гир ва ба наворҳо нигоҳ кун. Роҳи бодбон баста аст; ба Қабурғаҳо ба чап рав.',
+      'Rest by the samovar and read the ribbons. The Sail is closed for now; the Ribs are to the left.']},
+  p_sail:{next:[['p_whistle','Спустись по боковым скобам и держись правого хода под аркой. Свисток смены под нижним люком.',
+    'Аз чангаҳои канорӣ фуро ва зери камонак ба рост рав. Ҳуштаки навбат зери даричаи поён аст.',
+    'Descend the side braces and take the right path under the arch. The Shift Whistle is below the lower hatch.']],
+    back:['p_shelter','Нижняя кромка ещё закрыта. К Навесу возвращайся вверх по скобам и через сухую складку налево.',
+    'Лабаи поён ҳоло баста аст. Ба Паноҳ аз рафҳо боло, пас аз чини хушк ба чап баргард.',
+    'The lower edge is still sealed. Climb the braces and return left through the dry fold to Shelter.']},
+  p_whistle:{next:[['p_bowl','От свистка пройди под вторым свесом и спустись по скобам. К Чаше — направо.',
+    'Аз ҳуштак зери соябони дуюм гузар ва аз чангаҳо фуро. Ба Коса аз рост рав.',
+    'From the whistle, take the second overhang and climb down the braces. The Bowl is right.']],
+    back:['p_sail','Люк к кошме — над левой сухой полкой. Вниз можно спуститься к наветренному склону и подняться обратно по скобам.',
+      'Даричаи намад болои рафи хушки чап аст. Ба нишеби шамолхӯр фуро ва аз чангаҳо баргард.',
+      'The Felt Sail hatch is above the left dry ledge. You can inspect the windward slope and climb back by the braces.']},
+
 };
 
 type RoomLookup = (room:string)=>RoomDef|undefined;
@@ -133,6 +159,7 @@ function gatesBetween(from:RoomDef,to:RoomDef):readonly string[][] {
 
 function canOpen(s:SaveData,gate:string):boolean {
   if(gate===FANN_SIPHON_GATE)return siphonUnlocked(s);
+  if(gate===STONE_SHELTER_SAIL_GATE)return shelterSailUnlocked(s);
   if(gate.startsWith('all:'))return gate.slice(4).split(',').every(key=>canOpen(s,key.trim()));
   if(gate.startsWith('ab:'))return s.abilities.some(a=>a===gate.slice(3));
   return (s.flags[gate]??0)>0;

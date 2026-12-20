@@ -89,7 +89,8 @@ test('installed Wheel and Mill Roof have one real paired dry opening requiring b
     expect(p.every(o=>!o.verticalTravel&&o.gates.join('|')===MILL_ROOF_WHEEL_GATE)).toBe(true);
   }
   for(const r of [wheel,roof])expect(parseRoom(r).map.data.includes(T.WATER)).toBe(false);
-  expect(EXPEDITION.some(r=>['v_ribs','v_linen'].includes(r.id))).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='v_ribs')).toBe(true);
+  expect(EXPEDITION.some(r=>r.id==='v_linen')).toBe(false);
   const s={flags:{'sogd_public:open':1,fann_echo_addressed:1,'design:lift':1,'design:west':1},bosses:['dark'],abilities:['wall','swim','double']};
   expect(millRoofCheckpoint(s)).toBe('l_crown');
 });

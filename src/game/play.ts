@@ -1,3 +1,5 @@
+import { isAuthoredWindWhistle, WIND_WHISTLE_ROOM, windWhistleCheckpoint, windWhistleWind } from '../world/expedition-wind-whistle';
+import { FABRIC_SAIL_ROOM, fabricSailCheckpoint, fabricSailWind, isAuthoredFabricSail } from '../world/expedition-fabric-sail';
 import { templeLampSolved } from '../story/expedition-temple';
 import { SOGD_MARKET } from '../story/expedition-market';
 import { CRYPT, cryptLampCount, cryptLampsSolved } from '../world/crypt-lamps';
@@ -13,6 +15,8 @@ import { FANN_SCALE_ROOM, scaleCheckpoint } from '../world/fann-scale';
 import { WATER_GAUGE_ROOM, waterGaugeCheckpoint } from '../world/expedition-water-gauge';
 import { WATERLINE_ROCK_ROOM, waterlineRockCheckpoint } from '../world/expedition-waterline-rock';
 import { MILL_ROOF_ROOM, millRoofCheckpoint } from '../world/expedition-mill-roof';
+import { AVALANCHE_RIBS_ROOM, avalancheRibsCheckpoint } from '../world/expedition-avalanche-ribs';
+import { STONE_SHELTER_ROOM, isAuthoredStoneShelter, stoneShelterCheckpoint, stoneShelterWind } from '../world/expedition-stone-shelter';
 import { CLOUD_WHEEL_ROOM, cloudWheelCheckpoint } from '../world/expedition-cloud-wheel';
 import { BEACH_OVERLOOK_ROOM, beachOverlookCheckpoint } from '../world/expedition-beach-overlook';
 import { UPPER_PIER_ROOM, upperPierCheckpoint } from '../world/expedition-upper-pier';
@@ -357,8 +361,14 @@ export class Play implements Scene, PlayerHost {
     return out;
   }
   wind(): number {
+    if (expedition && !atlas && this.def && isAuthoredWindWhistle(this.def))
+      return windWhistleWind(this.player.cx,this.player.cy,this.time) * (amuletOn(this,'anchor') ? WIND_ANCHOR : 1);
     if (expedition && !atlas && this.def && isAuthoredBrokenSpur(this.def))
       return spurGust(this.player.cx,this.player.cy,this.time) * (amuletOn(this,'anchor') ? WIND_ANCHOR : 1);
+    if (expedition && !atlas && this.def && isAuthoredFabricSail(this.def))
+      return fabricSailWind(this.player.cx,this.player.cy,this.time) * (amuletOn(this,'anchor') ? WIND_ANCHOR : 1);
+    if (expedition && !atlas && this.def && isAuthoredStoneShelter(this.def))
+      return stoneShelterWind(this.player.cx,this.player.cy,this.time) * (amuletOn(this,'anchor') ? WIND_ANCHOR : 1);
     // Под каменным свесом можно стоять у флюгера, пока на галерее гуляет ветер.
     if (this.def.id === 'p_star_shutter' && this.player.cx >= 15 * TILE && this.player.cx < 21 * TILE && this.player.cy > 9 * TILE) return 0;
     return this.ambientWind();
@@ -533,7 +543,11 @@ export class Play implements Scene, PlayerHost {
                                               : id === ORDINARY_LADDER_ROOM ? ordinaryLadderCheckpoint(this.save)
                                                 : id === BEACH_OVERLOOK_ROOM ? beachOverlookCheckpoint(this.save)
                                                   : id === CLOUD_WHEEL_ROOM ? cloudWheelCheckpoint(this.save)
-                                                    : id === MILL_ROOF_ROOM ? millRoofCheckpoint(this.save) : id
+                                                    : id === MILL_ROOF_ROOM ? millRoofCheckpoint(this.save)
+                                                      : id === AVALANCHE_RIBS_ROOM ? avalancheRibsCheckpoint(this.save)
+                                                        : id === STONE_SHELTER_ROOM ? stoneShelterCheckpoint(this.save)
+                                                          : id === FABRIC_SAIL_ROOM ? fabricSailCheckpoint(this.save)
+                                                            : id === WIND_WHISTLE_ROOM ? windWhistleCheckpoint(this.save) : id
       : id;
     const recoverCaveMouth = id !== caveCheckpoint;
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;

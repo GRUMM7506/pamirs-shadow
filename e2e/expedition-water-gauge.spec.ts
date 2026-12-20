@@ -12,14 +12,14 @@ const lift='design:lift', west='design:west';
 const right='ArrowRight',left='ArrowLeft',up='ArrowUp',down='ArrowDown',jump='Space';
 const originals={coins:73,collected:['coins:k_root:31,14'],abilities:['dash','wall','pogo','light','swim','double'],bosses:['nahang','bronze','dark']};
 
-async function boot(page:Page, room=scale, brake=1, lifted=0,lowered=0, extra:{abilities?:string[];visited?:string[]}={}) {
+async function boot(page:Page, room=scale, brake=1, lifted=0,lowered=0, extra:{abilities?:string[];visited?:string[];bosses?:string[];sfx?:number}={}) {
   await page.addInitScript(({slot,room,brake,lifted,lowered,originals,lift,west,extra})=>{
     let loop:Loop;
     Object.defineProperty(window,'__loop',{configurable:true,get:()=>loop,set(v:Loop){loop=v;v.stop();}});
     localStorage.setItem('expedition4:pamir_shadow_last','0');
-    localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang:'ru',sfx:0,music:0}));
+    localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang:'ru',sfx:extra.sfx??0,music:0}));
     if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify({
-      version:3,room,saveId:room,...originals,abilities:extra.abilities??originals.abilities,difficulty:'normal',amulets:[],equipped:[],visited:['l_cave','r_sogd_names',room,...(extra.visited??[])],
+      version:3,room,saveId:room,...originals,abilities:extra.abilities??originals.abilities,bosses:extra.bosses??originals.bosses,difficulty:'normal',amulets:[],equipped:[],visited:['l_cave','r_sogd_names',room,...(extra.visited??[])],
       flags:{'sogd_public:open':1,r_threshold_witnessed:1,'crypt:open':1,r_sogd_shutters:1,
         fann_echo_addressed:1,[lift]:brake,[west]:lifted,...(lowered ? {'design:net':lowered} : {})},
     }));
@@ -894,4 +894,319 @@ test('Подсказка в паузе: Водомер меняет следую
   expect(after).toContain(79);
   expect(after.length).toBeLessThan(initial.length);
   await j.snapshot(info,'journal-gauge-after-real-rope');
+});
+
+test('Рёбра и Навес: естественный путь из Мельницы, ленты, самовар и сухой возврат',async({page},info)=>{
+  const roof='v_roof',ribs='v_ribs',shelter='p_shelter';
+  const j=await boot(page,roof,1,1,1,{visited:['v_wall']});
+  const original=await j.raw();
+  const slow=async(to:number,tol=.4)=>{
+    for(let i=0;i<50;i++){
+      const s=await j.read(),dx=to-s.x;
+      if(Math.abs(dx)<=tol)return;
+      await j.keys([dx>0?right:left],Math.max(dx<0?6:1,Math.min(78,Math.floor((Math.abs(dx)-.22)*6))),8);
+    }
+    throw Error('walk '+to+': '+JSON.stringify(await j.read()));
+  };
+  const holdJump=async(first:number,second:number,dir:string)=>{
+    await page.keyboard.down(jump);
+    try{await j.tick(first);await j.keys([dir],second);}finally{await page.keyboard.up(jump);}
+    await j.tick(30);
+  };
+  const lip=async(dir:string)=>{
+    await j.keys([dir,jump],14);await j.keys([dir],1);await j.keys([dir,'KeyC'],12);
+    await j.keys([dir],12);await j.keys([dir,jump],16,30);
+  };
+  await slow(60.3);await feet(j,roof,11);
+  await j.keys([right,jump],14);await j.keys([right],1);await j.keys([right,'KeyC'],10);await j.keys([right],11);
+  await j.keys([right,jump],21,35);await feet(j,roof,8);
+  await slow(76.8);await j.keys([right,jump],31,35);await feet(j,roof,10);
+  await slow(146.5);expect(await j.preview()).toBe(ribs);
+  await until(j,right,s=>s.room===ribs);await j.tick(12);await feet(j,ribs,28);
+  expect(await j.preview()).toBe(roof);
+
+  for(const [x,from,to] of [[26.5,28,27],[41.5,27,25],[55.5,25,23],[68.5,23,21],[73.6,21,19],[79.5,19,18]] as const){
+    await slow(x);await feet(j,ribs,from);await j.keys([right,jump],28,30);await feet(j,ribs,to);
+  }
+  await slow(86.8);await feet(j,ribs,18);await holdJump(6,30,right);await feet(j,ribs,15);
+  await slow(92.2);await holdJump(16,12,right);await feet(j,ribs,13);
+  await j.keys([right,jump],24,30);await feet(j,ribs,11);
+  await slow(98.8);
+  await j.snapshot(info,'057-before-the-cloth');
+  await lip(right);await feet(j,ribs,11);expect((await j.read()).x).toBeGreaterThan(108);
+
+  await slow(146.5);expect(await j.preview()).toBe(shelter);
+  await until(j,right,s=>s.room===shelter);await j.tick(12);await feet(j,shelter,28);
+  expect(await j.preview()).toBe(ribs);
+  await slow(18);
+  const before=await j.raw();
+  await j.keys([up],1,12);
+  expect(await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return p.ents.some(e=>'unfolded' in e && e.unfolded);
+  })).toBe(true);
+  expect(await j.raw()).toEqual(before);
+  await j.snapshot(info,'058-native-shelter-ribbons');
+  await slow(12.5);
+  await j.keys([up],1,12);expect(await j.raw()).toMatchObject({...originals,flags:original.flags,room:shelter,saveId:shelter});
+  await page.waitForFunction(()=>Boolean(((window as unknown as W).__game.scene as Play).modal));
+  await j.tick(12); // The samovar menu ignores input during its opening animation.
+  await j.keys(['Escape'],1,12);
+  await slow(2.5);
+  await until(j,left,s=>s.room===ribs);await j.tick(14);await feet(j,ribs,11);
+  await slow(108.6);
+  await lip(left);await feet(j,ribs,11);expect((await j.read()).x).toBeLessThan(100);
+  await slow(80.5);await feet(j,ribs,18);
+  await slow(2.5);await feet(j,ribs,28);
+  await until(j,left,s=>s.room===roof);await j.tick(12);await feet(j,roof,11);
+  await j.snapshot(info,'058-return-to-mill-roof');
+  expect(await j.raw()).toMatchObject({...originals,flags:original.flags,room:shelter,saveId:shelter});
+  await page.reload();await page.waitForFunction(()=>!!(window as unknown as W).__loop);
+  await j.tick(15);await j.keys(['Enter'],3,2);
+  if(await page.evaluate(()=>((window as unknown as W).__game.scene as Title).page)==='news')await j.keys(['Escape'],2,2);
+  await j.keys(['Enter'],2,70);await feet(j,shelter,28);
+});
+
+test('Рёбра и Навес: старый адрес без дара и отдельные условия обоих швов',async({page})=>{
+  const roof='v_roof',ribs='v_ribs',shelter='p_shelter';
+  const abilities=originals.abilities.filter(a=>a!=='wall');
+  const j=await boot(page,shelter,1,1,1,{abilities,visited:['v_wall']});
+  expect(await j.read()).toMatchObject({room:'v_wall',abilities,coins:originals.coins,collected:originals.collected});
+  await j.fixture(roof,145,11);await j.keys([right],60,18);await feet(j,roof,11);
+  expect(await j.preview()).toBeUndefined();
+  await j.fixture(ribs,3,28);await j.keys([left],60,18);await feet(j,ribs,28);
+  expect(await j.preview()).toBeUndefined();
+  await j.fixture(ribs,145,11);await until(j,right,s=>s.room===shelter);await j.tick(12);await feet(j,shelter,28);
+  await j.fixture(shelter,3,28);await until(j,left,s=>s.room===ribs);await j.tick(12);await feet(j,ribs,11);
+  // Even an imported late self-address cannot admit missing Swim through a gate.
+  await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    p.save.abilities=p.save.abilities.filter(a=>a!=='swim'&&a!=='double');
+  });
+  await j.fixture(ribs,145,11);await j.keys([right],60,18);await feet(j,ribs,11);
+  expect(await j.preview()).toBeUndefined();
+  await j.fixture(shelter,3,28);await j.keys([left],60,18);await feet(j,shelter,28);
+  expect(await j.preview()).toBeUndefined();
+  await j.fixture(shelter,53,45);await j.keys([right],64,18);await feet(j,shelter,45);
+  expect(await j.preview()).toBeUndefined();
+});
+
+test('Парус из кошмы: от старого самовара через кошму и весь сухой излом, затем обратно',async({page},info)=>{
+  test.setTimeout(100_000);
+  const shelter='p_shelter',sail='p_sail';
+  const j=await boot(page,shelter,1,1,1,{visited:['v_ribs']});
+  const before=await j.raw();
+  expect(before.bosses).toContain('dark');
+  expect(before.flags['boss:dark']).toBeUndefined();
+  await feet(j,shelter,28);
+  for(const [x,f] of [[20.9,31],[25.2,34],[28.5,37],[33,40],[41.5,43],[49,45]] as const){
+    await j.walk(x,.45);await j.tick(14);await feet(j,shelter,f);
+  }
+  await j.walk(56.5,.38);expect(await j.preview()).toBe(sail);
+  await until(j,right,s=>s.room===sail);await j.tick(13);await feet(j,sail,11);
+  await j.snapshot(info,'059-real-west-open');
+  const hop=async(dir:string,n=25)=>j.keys([dir,jump],n,35);
+  const phase=()=>page.evaluate(()=>((window as unknown as W).__game.scene as Play).time%280);
+  const waitPhase=async(t:number)=>j.tick((t-await phase()+280)%280);
+  await j.walk(41.8,.27);await feet(j,sail,12);await hop(right);await feet(j,sail,10);
+  await j.walk(60.5,.12);await waitPhase(207);
+  await j.keys([right,jump],5);await j.keys([right,'KeyC'],1);
+  await j.keys([right],34,25);
+  await feet(j,sail,16);
+  await j.snapshot(info,'059-dry-fold');
+  await j.walk(63.7,.15);await hop(left,13);await feet(j,sail,13);
+  await j.walk(61.8,.18);await j.keys([jump],14,1);await j.keys([left,jump],20,35);await feet(j,sail,10);
+  await j.walk(59.5,.12);await waitPhase(25);
+  await j.snapshot(info,'059-felt-weather');
+  await j.keys([right,jump],22);await j.keys([right],1);await j.keys([right,jump],18);
+  await j.keys([right,'KeyC'],1);await j.keys([right],37,20);
+  await feet(j,sail,9);expect((await j.read()).x).toBeGreaterThan(71);
+  await j.walk(103.5,.24);await j.tick(210);await feet(j,sail,63);
+  await j.snapshot(info,'059-dry-shaft-base');
+  await j.walk(148.8,.27);await hop(right,20);
+  await j.walk(174.3,.27);await hop(right,20);
+  await j.walk(188,.27);await feet(j,sail,64);
+  await j.walk(191.8,.27);await feet(j,sail,64);
+  const floor=await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return [193,194,195,196].map(x=>p.map.get(x,67));
+  });
+  expect(floor).toEqual([0,0,0,0]); // 060 now pairs the historical hatch
+  await j.snapshot(info,'059-readable-lip-before-whistle');
+  await j.walk(188,.27);await feet(j,sail,64);
+  await j.walk(146,.27);await j.walk(121.5,.27);await hop(left,22);await feet(j,sail,63);
+  await j.walk(108.4,.24);await j.tick(20);
+  for(let i=0;i<14&&(await j.read()).f>17;i++){
+    const prev=(await j.read()).f;
+    await j.keys([jump],17,1);await j.keys([jump],17,40);
+    expect((await j.read()).f).toBeLessThan(prev);
+  }
+  await feet(j,sail,17);
+  const doubleLeft=async(n:number)=>{
+    await j.keys([jump,left],15,1);await j.keys([jump,left],n,35);
+  };
+  await j.walk(105.65,.23);await doubleLeft(30);await feet(j,sail,14);
+  await j.walk(97.5,.23);await j.keys([jump],17,1);await j.keys([left,jump],26,35);await feet(j,sail,9);
+  await j.walk(71.4,.22);
+  await j.walk(65,.2);await j.tick(12);await feet(j,sail,16);
+  await j.walk(63.7,.15);await hop(left,13);await feet(j,sail,13);
+  await j.walk(61.8,.18);await j.keys([jump],14,1);await j.keys([left,jump],20,35);await feet(j,sail,10);
+  await j.walk(42,.25);await j.walk(19.4,.22);
+  await hop(left,14);await feet(j,sail,11);
+  await j.walk(2.5,.25);expect(await j.preview()).toBe(shelter);
+  await until(j,left,s=>s.room===shelter);await j.tick(13);await feet(j,shelter,45);
+  for(const [x,f] of [[46.8,43],[38.7,40],[30.85,37],[27.75,34],[24.75,31],[20.75,28]] as const){
+    await j.walk(x,.45);await j.keys([jump],6);await j.keys([left,jump],16,33);await feet(j,shelter,f);
+  }
+  await j.walk(12.5);await j.keys([up],1,12);
+  expect(await j.raw()).toMatchObject({...originals,flags:before.flags,room:shelter,saveId:shelter});
+  await page.reload();await page.waitForFunction(()=>!!(window as unknown as W).__loop);
+  await j.tick(15);await j.keys(['Enter'],3,2);
+  if(await page.evaluate(()=>((window as unknown as W).__game.scene as Title).page)==='news')await j.keys(['Escape'],2,2);
+  await j.keys(['Enter'],2,70);await feet(j,shelter,28);
+  expect(await j.raw()).toMatchObject({...originals,flags:before.flags,room:shelter,saveId:shelter});
+});
+
+for(const missing of ['dark','double'] as const)test(`Парус из кошмы: обе створки остаются закрыты без ${missing}`,async({page})=>{
+  const j=await boot(page,'p_sail',1,1,1,{
+    bosses:originals.bosses.filter(a=>a!==missing),abilities:originals.abilities.filter(a=>a!==missing),
+  });
+  const before=await j.raw();
+  expect(await j.read()).toMatchObject({room:'k_fann_drain',coins:73});
+  expect(before).toMatchObject({room:'k_fann_drain',saveId:'k_fann_drain',coins:73,collected:originals.collected});
+  await j.fixture('p_shelter',56.9,45);await j.keys([right],60,18);
+  await feet(j,'p_shelter',45);expect(await j.preview()).toBeUndefined();
+  await j.fixture('p_sail',3.3,11);await j.keys([left],60,18);
+  await feet(j,'p_sail',11);expect(await j.preview()).toBeUndefined();
+  expect(await j.raw()).toMatchObject({coins:before.coins,abilities:before.abilities,flags:before.flags,bosses:before.bosses});
+});
+
+test('Свисток смены: настоящий люк в обе стороны, два потока и три местных ответа',async({page},info)=>{
+  test.setTimeout(120000);
+  const sail='p_sail',whistle='p_whistle',sample=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return {t:p.time,wind:p.wind(),toast:p.toast?.text};
+  });
+  type Tape={active:boolean;events:{duration:number;rate:number}[]};
+  await page.addInitScript(()=>{
+    const tape:Tape={active:false,events:[]};
+    Object.assign(window,{__whistleTape:tape});
+    const start=AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start=function(...args:Parameters<typeof start>){
+      if(tape.active&&this.buffer)tape.events.push({duration:this.buffer.duration,rate:this.playbackRate.value});
+      return start.apply(this,args);
+    };
+  });
+  const j=await boot(page,sail,1,1,1,{visited:['p_shelter'],sfx:.52});
+  const waitPhase=async(target:number)=>j.tick((target-(await sample()).t%240+240)%240);
+  const original=await j.raw();
+  // Previous card verifies the full Sail from its ordinary checkpoint. This
+  // case starts before its new hatch and crosses both thresholds with input.
+  await j.fixture(sail,189.8,64);await j.tick(8);await feet(j,sail,64);
+  await j.snapshot(info,'060-sail-before-native-drop');
+  await until(j,right,s=>s.room===whistle);await j.tick(35);
+  expect((await j.read()).f).toBe(3);
+  await j.walk(20.5);await j.tick(12);await feet(j,whistle,10);
+  await j.walk(38.2);await feet(j,whistle,10);
+  // Take the marked shortfall deliberately, then the supported springboard.
+  await waitPhase(60);
+  await until(j,right,s=>s.x>=40.5);
+  expect((await sample()).wind).toBeLessThan(0);
+  await j.keys([right],38,35);
+  const caught=await j.read();
+  expect([13,16]).toContain(caught.f);
+  expect(caught.x).toBeLessThan(46);
+  if(caught.f===16){
+    await j.walk(41);await j.keys([jump],38,12);await feet(j,whistle,13);
+  }
+  await page.keyboard.down(jump);
+  try{await j.tick(8);await j.keys([left],18);}finally{await page.keyboard.up(jump);}
+  await j.tick(35);await feet(j,whistle,10);
+  await j.snapshot(info,'060-native-safety-retry');
+  await j.walk(38.2);await waitPhase(180);
+  await j.keys([right,jump],12);await j.keys([right],1);await j.keys([right,'KeyC'],10);await j.keys([right],11);
+  await j.keys([right,jump],18,32);await feet(j,whistle,8);
+  await j.walk(61.5);await feet(j,whistle,10);
+  expect((await sample()).wind).toBe(0);
+  await page.evaluate(()=>{(window as unknown as {__whistleTape:Tape}).__whistleTape.active=true;});
+  await j.keys([up],1);
+  expect((await sample()).toast).toContain('Первый свисток');
+  await page.waitForTimeout(55);await j.tick(38);
+  expect((await sample()).toast).toContain('Второй свисток');
+  await page.waitForTimeout(55);await j.tick(44);
+  expect((await sample()).toast).toContain('Третий свисток');
+  const voices=await page.evaluate(()=>((window as unknown as {__whistleTape:Tape}).__whistleTape.events)
+    .filter(e=>e.duration>.47&&e.duration<.61));
+  expect(voices).toEqual([
+    {duration:expect.closeTo(.5,1),rate:expect.closeTo(.81,1)},
+    {duration:expect.closeTo(.5,1),rate:expect.closeTo(1.04,1)},
+    {duration:expect.closeTo(.5,1),rate:expect.closeTo(.9,1)},
+  ]);
+  expect(await j.raw()).toEqual(original);
+  await j.snapshot(info,'060-quiet-whistle-pocket');
+  await j.walk(71.65);await waitPhase(180);
+  await j.keys([right,jump],14);expect((await sample()).wind).toBeGreaterThan(0);await j.keys([right],1);await j.keys([right,'KeyC'],10);await j.keys([right],18,31);
+  await feet(j,whistle,10);expect((await j.read()).x).toBeGreaterThan(78);
+  await j.walk(129.5);await feet(j,whistle,14);
+  for(const [x,f] of [[139,19],[128.5,24],[139,29],[128.5,34],[139,39],[129,45]] as const){
+    await j.walk(x);await j.tick(13);await feet(j,whistle,f);
+  }
+  await j.walk(140.5);await feet(j,whistle,45);
+  expect(await j.preview()).toBeUndefined();
+  const blocked=await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return [...[40,41,42,43,44].map(y=>p.map.get(149,y)),...[23,24,25,26,27].map(y=>p.map.get(0,y))];
+  });
+  expect(blocked).toEqual(Array(10).fill(1));
+  await j.snapshot(info,'060-future-bowl-and-lens-stone');
+  async function doubleHop(){
+    await j.keys([jump],19,1);await j.keys([jump],38,12);
+  }
+  await j.walk(136.5);await doubleHop();await feet(j,whistle,39);
+  await j.walk(133.5);
+  for(const f of [34,29,24,19,14]){await doubleHop();await feet(j,whistle,f);}
+  await j.walk(124.5);await j.keys([jump],19,1);await j.keys([left,jump],26,35);await feet(j,whistle,10);
+  await j.walk(78.65,.35);await waitPhase(60);
+  await j.keys([left,jump],14);await j.keys([left],1);await j.keys([left,'KeyC'],10);await j.keys([left],19,32);
+  await feet(j,whistle,10);expect((await j.read()).x).toBeLessThan(72);
+  await j.walk(55.5);await j.keys([left,jump],18,35);await feet(j,whistle,8);
+  await j.walk(46.6,.38);
+  await j.keys([left,jump],12);await j.keys([left],1);await j.keys([left,'KeyC'],10);await j.keys([left],19,36);
+  await feet(j,whistle,10);
+  await j.walk(20.5);await j.keys([left,jump],19);await j.keys([left],1);await j.keys([left,jump],13,43);
+  await feet(j,whistle,6);
+  await j.walk(15.4);await j.keys([jump],38,12);await feet(j,whistle,3);
+  expect(await j.preview()).toBe(sail);
+  await j.keys([jump],26,45);
+  expect(await j.read()).toMatchObject({room:sail,air:600,hp:5,deaths:0,wet:false});
+  await j.snapshot(info,'060-native-whistle-to-sail');
+  expect(await j.raw()).toEqual(original);
+});
+
+for(const missing of ['dark','double'] as const){
+  test('Свисток смены: старый адрес и обе запертые створки без '+missing,async({page})=>{
+    const sail='p_sail',whistle='p_whistle';
+    const abilities=originals.abilities.filter(a=>a!==missing);
+    const bosses=originals.bosses.filter(a=>a!==missing);
+    const j=await boot(page,whistle,1,1,1,{abilities,bosses,visited:['p_shelter']});
+    expect((await j.read()).room).not.toBe(whistle);
+    expect(await j.read()).toMatchObject({...originals,abilities,bosses});
+    // Fixture only to exercise impossible/missing-condition positions.
+    await j.fixture(sail,194.5,67);await j.keys([down,jump],4,45);await feet(j,sail,67);
+    expect(await j.preview()).toBeUndefined();
+    await j.fixture(whistle,15.5,3);await j.keys([jump],45,40);await feet(j,whistle,3);
+    expect(await j.preview()).toBeUndefined();
+    expect((await j.raw()).abilities).toEqual(abilities);
+    expect((await j.raw()).bosses).toEqual(bosses);
+  });
+}
+
+test('Свисток смены: полноценная старая победа остаётся действительной без нового флага',async({page})=>{
+  const j=await boot(page,'p_whistle',1,1,1);
+  await feet(j,'p_whistle',6);
+  expect(await j.read()).toMatchObject(originals);
+  const old=await j.raw();
+  expect(old.flags['boss:dark']).toBeUndefined();
+  expect(old.bosses).toContain('dark');
+  expect(old.room).toBe('p_whistle');
 });

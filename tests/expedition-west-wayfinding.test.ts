@@ -27,7 +27,7 @@ test.each(['ru','tg','en'] as const)('the live west route keeps advancing after 
     ['k_lift','k_scale'],['k_scale','l_weight'],['l_weight','l_rock'],
     ['l_rock','l_spur'],['l_spur','l_threads'],['l_threads','l_crown'],
     ['l_crown','l_beach'],['l_beach','l_wheel'],['l_wheel','v_roof'],
-    ['v_roof','l_wheel'],['l_ladder','l_pier'],
+    ['v_roof','v_ribs'],['v_ribs','p_shelter'],['p_shelter','p_sail'],['p_sail','p_whistle'],['p_whistle','p_sail'],['l_ladder','l_pier'],
   ] as const;
   const before=structuredClone(s);
   for(const [id,target] of pairs){
@@ -55,6 +55,13 @@ test('no marker jumps ahead of the real owned gift, middle brake, gauge rope, or
   expect(goal('l_crown')).toMatchObject({room:'l_crown',text:expect.stringContaining('лебёдки')});
   s.flags['design:net']=1;
   expect(goal('l_crown')?.room).toBe('l_beach');
+  expect(goal('p_shelter')?.room).toBe('p_sail');
+  s.bosses=[];
+  expect(goal('p_shelter')?.room).toBe('v_ribs');
+  expect(goal('p_sail')?.room).not.toBe('p_whistle');
+  s.bosses=['dark'];
+  s.abilities=['swim','wall'];
+  expect(goal('p_shelter')?.room).toBe('v_ribs');
   s.abilities=['swim','double'];
   expect(goal('l_wheel')?.room).toBe('l_beach');
   s.abilities=['wall','double'];

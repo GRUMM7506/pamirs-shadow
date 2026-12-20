@@ -35,6 +35,10 @@ import { fannScale } from './expedition-fann-scale';
 import { waterGauge } from './expedition-water-gauge';
 import { waterlineRock } from './expedition-waterline-rock';
 import { makeMillRoof } from './expedition-mill-roof';
+import { makeAvalancheRibs } from './expedition-avalanche-ribs';
+import { makeWindWhistle } from './expedition-wind-whistle';
+import { makeFabricSail } from './expedition-fabric-sail';
+import { makeStoneShelter } from './expedition-stone-shelter';
 import { makeCloudWheel } from './expedition-cloud-wheel';
 import { makeBeachOverlook } from './expedition-beach-overlook';
 import { makeUpperPierRoom } from './expedition-upper-pier';
@@ -671,5 +675,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge, ...devBridge, ...wall, ...pass, ...spring, ...channel, ...beacon, ...crags,
-  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true,true,true), ordinaryLadder, makeBeachOverlook(true,true,true), makeCloudWheel(true,true), makeMillRoof(true,false),
+  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true,true,true), ordinaryLadder, makeBeachOverlook(true,true,true), makeCloudWheel(true,true), makeMillRoof(true,true), makeAvalancheRibs(true,true), makeStoneShelter(true,true), makeFabricSail(true,true), makeWindWhistle(true,false),
 ];
