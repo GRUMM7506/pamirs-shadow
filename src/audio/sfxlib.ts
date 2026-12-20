@@ -502,36 +502,29 @@ export const RECIPES: Record<string, Recipe> = {
   },
   djump: {
     variants: 4,
-    trim: 0.95,
+    trim: 0.72,
     make(g) {
-      const o = mk(g, 0.75);
-      // взмах «крыльев» света: два порыва воздуха и россыпь звона
-      whoosh(o, g, 0, 0.26, [500, 2200, 1100], 0.7, 1.4);
+      const o = mk(g, 0.19);
+      const spread = rnd(g, 0.92, 1.08);
+      // Один взмах: ткань расправляется, за ней мягкий выдох. Без шага и стеклянного звона.
       addNoise(o, g, {
-        at: 0.02,
-        dur: 0.2,
-        att: 0.03,
-        tau: 0.06,
-        fc: 900,
-        q: 0.8,
+        dur: 0.16,
+        att: 0.015,
+        tau: 0.033,
+        fc: [620, 1630 * spread, 850],
+        q: 0.86,
         color: 'pink',
-        gain: 0.35,
-        am: [22, 0.7],
+        gain: 0.88,
+        am: [19, 0.22],
       });
-      const base = [659, 784, 988, 1318];
-      const shift = rnd(g, 0.97, 1.03);
-      base.forEach((f, i) =>
-        addModal(o, g, { at: 0.03 + i * 0.035, f0: f * shift, modes: GLASS, gain: 0.06 * (1 - i * 0.12) }),
-      );
-      addGrains(o, g, {
-        at: 0.05,
-        dur: 0.35,
-        count: 10,
-        fc: [2600, 5200],
-        q: 4,
-        tau: [0.002, 0.008],
-        gain: 0.07,
-        fall: 0.2,
+      addNoise(o, g, {
+        at: 0.027,
+        dur: 0.15,
+        att: 0.019,
+        tau: 0.029,
+        fc: [1900, 2900 * spread, 1470],
+        q: 1.23,
+        gain: 0.24,
       });
       return o;
     },
