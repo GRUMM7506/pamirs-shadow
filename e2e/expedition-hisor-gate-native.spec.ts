@@ -64,7 +64,6 @@ async function boot(page:Page,place:string,flags:Record<string,number>,bosses:st
       window:p.ents.filter(e=>'hisor' in e&&(e as unknown as{hisor:boolean}).hisor).length,
       futureStone:p.def.id!=='h_gate'||(
         [6,7,8,9,10].every(y=>p.map.get(0,y)===1)&&
-        [43,44,45,46].every(x=>p.map.get(x,0)===1)&&
         [13,14,15,16].every(x=>p.map.get(x,33)===1)),
     };
   },render);

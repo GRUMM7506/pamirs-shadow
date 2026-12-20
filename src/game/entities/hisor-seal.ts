@@ -1,3 +1,8 @@
+import { actionLabel } from '../../engine/input';
+import { promptLabel } from '../../ui/labels';
+import { local } from '../../story/lost-address';
+import { HISOR_WATCH_CHANGE_KEPT as WATCH } from '../../world/expedition-hisor-watch-change';
+import { HISOR_SEAL_TRIAL_READ as READ } from '../../world/expedition-hisor-seal-test';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -8,8 +13,6 @@ import type { Play } from '../play';
 import { prompt } from './items';
 
 const RAW = 'hisor_pressure_seen';
-const READ = 'hisor_trace_read';
-const WATCH = 'hisor_watch_kept';
 const PULSE = 70;
 const CHANNEL = 44;
 const SHIFT = 78;
@@ -18,8 +21,10 @@ export class SealTrial extends Entity {
   pulse = 0;
   charge = 0;
   private requireRelease = false;
+  private inputFrame = -1;
+  private lightCancelRevision = -1;
 
-  constructor(tx: number, ty: number) {
+  constructor(tx: number, ty: number, private readonly readOnRelease = false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -30,18 +35,42 @@ export class SealTrial extends Entity {
   }
 
   override update(p: Play): void {
-    if (p.save.flags[READ] || p.modal) return;
-    const near = this.near(p);
+    if (p.save.flags[READ]) return;
+    if(this.readOnRelease){
+      const {frame,lightCancelRevision}=p.input;
+      if((this.inputFrame>=0&&frame!==this.inputFrame+1)||
+        (this.lightCancelRevision>=0&&lightCancelRevision!==this.lightCancelRevision)){
+        this.charge=0;
+        this.requireRelease=p.input.down('light');
+      }
+      this.inputFrame=frame;
+      this.lightCancelRevision=lightCancelRevision;
+    }
+    if (p.modal) {
+      if (this.readOnRelease) { this.charge = 0; this.requireRelease = true; }
+      return;
+    }
+    // Player samples onGround before taking off; rising that same tick is not standing.
+    const near = this.near(p) && (!this.readOnRelease ||
+      p.player.onGround && p.player.body.vy >= 0 && p.player.state === 'normal');
     // Постоянный ореол нельзя погасить. Для него отпускание кнопки тоже завершает
     // намеренное удержание луча, а сама демонстрация затвора остаётся обязательной.
     const heldLight = p.lighting && (!p.perk('starjump') || p.input.down('light'));
     if (this.pulse > 0) {
       if (++this.pulse < PULSE) return;
       this.pulse = 0;
-      this.requireRelease = heldLight;
+      this.requireRelease = this.readOnRelease ? p.input.down('light') : heldLight;
       p.save.flags[RAW] = 1;
       p.autosave();
-      p.toastMsg('Обод остановил поток. Отпусти свет и снова удерживай {light} у медной борозды.', '#e5c891');
+      p.toastMsg(this.readOnRelease ? local(
+        'Обод остановил поток. Погаси свет, затем удерживай {light} у медной борозды.',
+        'Ҳалқа ҷараёнро боздошт. Нурро хомӯш кун, баъд назди ҷӯяки мисин {light}-ро нигоҳ дор.',
+        'The rim stopped the flow. Let go, then hold {light} beside the copper groove.'
+      ) : 'Обод остановил поток. Отпусти свет и снова удерживай {light} у медной борозды.', '#e5c891');
+      return;
+    }
+    if(this.readOnRelease && p.save.flags[RAW]){
+      this.channelToRelease(p,near);
       return;
     }
     if (!near || !p.lighting) {
@@ -53,15 +82,59 @@ export class SealTrial extends Entity {
       p.input.consume();
       this.pulse = 1;
       sound.sfx('gate');
-      p.toastMsg('Из пробной щели хлынули голоса. Чёрный обод их остановил.', '#b5b6ed');
+      p.toastMsg(this.readOnRelease ? local(
+        'Из пробной щели хлынули голоса. Чёрный обод их остановил.',
+        'Аз шикофи санҷишӣ овозҳо ҷорӣ шуданд. Ҳалқаи сиёҳ онҳоро боздошт.',
+        'Voices poured through the trial slit. The black rim stopped them.'
+      ) : 'Из пробной щели хлынули голоса. Чёрный обод их остановил.', '#b5b6ed');
       return;
     }
     if (!p.save.flags[RAW] || !p.lighting || this.requireRelease) return;
     if (++this.charge < CHANNEL) return;
+    this.finishReading(p);
+  }
+
+  private channelToRelease(p: Play,near:boolean):void {
+    const down=p.input.down('light');
+    if(!near || !p.has('light')){
+      this.charge=0;
+      this.requireRelease=down;
+      return;
+    }
+    if(!down){
+      const read=!this.requireRelease&&this.charge===CHANNEL&&p.input.deliberateLightRelease();
+      this.charge=0;
+      this.requireRelease=false;
+      if(read)this.finishReading(p);
+      return;
+    }
+    if(this.requireRelease||!p.lighting){
+      this.charge=0;
+      this.requireRelease=true;
+      return;
+    }
+    // Holding across room entry, a cancelled tab or an exhausted lamp is not
+    // a new attempt, even if the hero reaches the groove with that input.
+    if(this.charge===0&&!p.input.pressed('light'))return;
+    if(this.charge<CHANNEL&&++this.charge===CHANNEL){
+      p.toastMsg(local(
+        'Отметка загорелась. Отпусти {light}, не отходя.',
+        'Нишона равшан шуд. Аз ҷо наҷунбида {light}-ро сар деҳ.',
+        'The mark lit up. Release {light} without stepping away.'
+      ),'#ffda90');
+      sound.sfx('blip',.8,.3);
+    }
+  }
+
+  private finishReading(p: Play):void {
     p.save.flags[READ] = 1;
     p.autosave();
     sound.sfx('lamp');
-    p.toastMsg('Из потока отделился один голос. На ободе вырезано имя Хуршеда: он держал затвор изнутри.', '#f3d49a');
+    p.toastMsg(this.readOnRelease ? local(
+      'Из потока отделился один голос. На ободе вырезано имя Хуршеда: он держал затвор изнутри.',
+      'Аз ҷараён як овоз ҷудо шуд. Дар ҳалқа номи Хуршед канда шудааст: ӯ оббандро аз дарун нигоҳ медошт.',
+      'One voice separated from the flow. Khurshed’s name is cut into the rim: he held the seal from the inside.'
+    ) : 'Из потока отделился один голос. На ободе вырезано имя Хуршеда: он держал затвор изнутри.', '#f3d49a');
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
@@ -162,7 +235,15 @@ export class SealTrial extends Entity {
     ctx.lineTo(leverX, y - 2);
     ctx.stroke();
     px('#dab489', leverX - 3, y - 4, 6, 3);
-    if (!read && !raw && this.near(p) && !p.save.flags[RAW]) prompt(p, cx, y - 80, 'Приоткрыть щель');
+    if (!read && !raw && this.near(p)) {
+      if (!p.save.flags[RAW]) prompt(p,cx,y-80,this.readOnRelease
+        ? local('Приоткрыть щель','Шикофро каме кушо','Open a slit'):'Приоткрыть щель');
+      else if(this.readOnRelease && p.has('light') && p.player.onGround)
+        promptLabel(p,cx,y-80,this.charge===CHANNEL
+          ? local('Отпусти свет','Нурро сар деҳ','Release Light')
+          : local('Удерживай свет','Нурро нигоҳ дор','Hold Light'),
+        p.input.device==='touch'?null:actionLabel(p.input,'light'));
+    }
   }
 
   override lights(p: Play): void {
@@ -173,8 +254,9 @@ export class SealTrial extends Entity {
 
 export class WatchRelief extends Entity {
   shift = 0;
+  private handoffFrame = -1;
 
-  constructor(tx: number, ty: number) {
+  constructor(tx: number, ty: number, private readonly stayThroughHandoff = false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -185,24 +267,44 @@ export class WatchRelief extends Entity {
   }
 
   override update(p: Play): void {
-    if (p.save.flags[WATCH] || p.modal) return;
+    if (p.save.flags[WATCH]) return;
+    if(this.stayThroughHandoff){
+      const frame=p.input.frame;
+      const continuous=this.handoffFrame<0||frame===this.handoffFrame+1;
+      this.handoffFrame=frame;
+      const position=this.near(p)&&p.player.onGround&&p.player.body.vy>=0&&p.player.state==='normal';
+      if(!continuous||!position||p.modal||(p.save.flags[READ]??0)<=0)this.shift=0;
+      if(!position||p.modal)return;
+    }else if(p.modal)return;
     if (this.shift > 0) {
       if (++this.shift < SHIFT) return;
       p.save.flags[WATCH] = 1;
       p.autosave();
       sound.sfx('gate');
-      p.toastMsg('Сафар держит обод обеими руками. «Теперь путь открыт. Только не обещай от моего имени».', '#e9cf9e');
+      p.toastMsg(this.stayThroughHandoff ? local(
+        'Сафар держит обод обеими руками. «Я принял пост. Только не обещай от моего имени».',
+        'Сафар ҳалқаро бо ҳар ду даст медорад. «Навбатро қабул кардам. Танҳо аз номи ман ваъда надеҳ».',
+        'Safar has both hands on the rim. “I’ve taken the watch. Just don’t promise anything in my name.”'
+      ):'Сафар держит обод обеими руками. «Теперь путь открыт. Только не обещай от моего имени».', '#e9cf9e');
       return;
     }
     if (!this.near(p) || !p.input.pressed('up')) return;
     p.input.consume();
-    if (!p.save.flags[READ]) {
-      p.toastMsg('Сафар: «Сначала посмотри пробный затвор. Тут нельзя просто выдернуть засов».', '#e9cf9e');
+    if (this.stayThroughHandoff ? (p.save.flags[READ]??0)<=0 : !p.save.flags[READ]) {
+      p.toastMsg(this.stayThroughHandoff ? local(
+        'Сафар: «Сначала прочти малый затвор. Засов сам ничего не объяснит».',
+        'Сафар: «Аввал оббанди хурдро бихон. Зулфин худаш чизеро шарҳ намедиҳад».',
+        'Safar: “Read the trial seal first. Just pulling the bolt won’t explain anything.”'
+      ):'Сафар: «Сначала посмотри пробный затвор. Тут нельзя просто выдернуть засов».', '#e9cf9e');
       return;
     }
     this.shift = 1;
     sound.sfx('lever');
-    p.toastMsg('Сафар: «Сорок лет боялся встать на его место. Теперь сам подержу. Ты иди, я не уйду».', '#e9cf9e');
+    p.toastMsg(this.stayThroughHandoff ? local(
+      'Сафар: «Сорок лет боялся встать на его место. Теперь сам подержу. Побудь рядом, пока я не возьмусь обеими руками».',
+      'Сафар: «Чил сол аз гирифтани ҷои ӯ метарсидам. Акнун худам медорам. То бо ҳар ду даст нагирам, наздам бимон».',
+      'Safar: “For forty years I was afraid to take his place. I’ll hold it myself now. Stay until I have both hands on it.”'
+    ):'Сафар: «Сорок лет боялся встать на его место. Теперь сам подержу. Ты иди, я не уйду».', '#e9cf9e');
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
@@ -256,6 +358,11 @@ export class WatchRelief extends Entity {
     if (pressed || moving || p.player.cx < this.x + npcX - x) ctx.scale(-1, 1);
     ctx.drawImage(sprite.frames[frame]!, -NPC_CX, -NPC_FY);
     ctx.restore();
-    if (!on && this.shift === 0 && this.near(p)) prompt(p, x + 8, y - 54, 'Поговорить с Сафаром');
+    if(!on&&this.near(p)){
+      if(this.shift===0)prompt(p,x+8,y-54,this.stayThroughHandoff
+        ?local('Поговорить с Сафаром','Бо Сафар суҳбат кун','Talk to Safar'):'Поговорить с Сафаром');
+      else if(this.stayThroughHandoff)
+        promptLabel(p,x+8,y-54,local('Останься у обода','Назди ҳалқа бимон','Stay by the rim'),null);
+    }
   }
 }

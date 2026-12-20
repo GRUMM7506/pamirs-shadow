@@ -31,7 +31,7 @@ test('six actual wins prioritize the physically linked route, without a report, 
     { at: 'c_roof', next: 'c_market', zone: 'city', clues: ['люк справа', 'даричаи рости', 'hatch on the right'] },
     { at: 'c_market', next: 'c_alley', zone: 'city', clues: ['влево, в Переулок', 'ба кӯчаи танг', 'left for the Alley'] },
     { at: 'c_alley', next: 'h_gate', zone: 'hisor', clues: ['слева', 'дар чап', 'passage left'] },
-    { at: 'h_gate', next: 'h_gate', zone: 'hisor', clues: ['самовара', 'самовор', 'samovar'] },
+    { at: 'h_gate', next: 'h_seal_test', zone: 'hisor', clues: ['самовара', 'самовор', 'samovar'] },
   ] as const;
   const langs = ['ru', 'tg', 'en'] as const;
   for (const [i, lang] of langs.entries()) {
@@ -70,15 +70,23 @@ test('a unilateral or absent authored seam does not become a journal route', asy
   expect(whereNext(s, 'c_roof').room).not.toBe('c_market');
 });
 
-test('after the Trial is registered its card owns Hisor guidance, not the 082 resting cue', async () => {
+test('active Hisor cards own their local route; visiting the Gate restores contextual Tugai without losing city breadcrumbs', async () => {
   const { whereNext } = await routeIn();
-  const { getRoom, putRoom } = await import('../src/world/world');
-  const s = mixedSix();
-  const before = whereNext(s, 'h_gate');
-  const gate = getRoom('h_gate')!;
-  // Partial build simulation: a new indexed room, not a fake change to proof flags.
-  putRoom({ ...gate, id: 'h_seal_test', x: gate.x + 90, y: gate.y + 90, rows: [], ents: [] });
-  expect(whereNext(s, 'h_gate')).not.toEqual(before);
+  const s=mixedSix();
+  expect(whereNext(s,'h_gate').room).toBe('h_seal_test');
+  expect(whereNext(s,'h_seal_test')).toMatchObject({room:'h_seal_test'});
+  s.flags.hisor_trace_read=1;
+  expect(whereNext(s,'h_seal_test').room).toBe('h_watch_change');
+  expect(whereNext(s,'h_watch_change').room).toBe('h_watch_change');
+  s.flags.hisor_watch_kept=1;
+  expect(whereNext(s,'h_watch_change').room).toBe('h_seal_test');
+  expect(whereNext(s,'t_edge').room).toBe('c_roof');
+  s.visited.push('h_gate');
+  const tugai=whereNext(s,'t_edge');
+  expect(tugai.room).toBe('t_reeds');
+  expect(whereNext(s,'c_roof').room).toBe('c_market');
+  expect(whereNext(s,'c_market').room).toBe('c_alley');
+  expect(whereNext(s,'c_alley').room).toBe('h_gate');
 });
 
 test.each(['classic', 'atlas'])('%s leaves its old routing intact', async mode => {

@@ -1,3 +1,5 @@
+import { HISOR_WATCH_CHANGE_ROOM } from '../world/expedition-hisor-watch-change';
+import { HISOR_SEAL_TRIAL_READ,HISOR_SEAL_TRIAL_ROOM } from '../world/expedition-hisor-seal-test';
 import { HISOR_GATE_ALLEY,HISOR_GATE_ALLEY_SAFE,HISOR_GATE_ROOM,hisorGateCheckpoint } from '../world/expedition-hisor-gate';
 import { expeditionTugaiEdgeArchitecture } from '../gfx/expedition-tugai-edge';
 import { TUGAI_EDGE_ROOM,tugaiEdgeCheckpoint } from '../world/expedition-tugai-edge';
@@ -533,12 +535,16 @@ export class Play implements Scene, PlayerHost {
   }
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
-    const recoverHisor = expedition && !atlas && !this.rush && entry === 'save' && id === HISOR_GATE_ROOM &&
+    const recoverHisor = expedition && !atlas && !this.rush && entry === 'save' &&
+      (id===HISOR_GATE_ROOM||id===HISOR_SEAL_TRIAL_ROOM||id===HISOR_WATCH_CHANGE_ROOM) &&
       hisorGateCheckpoint(this.save,getRoom(HISOR_GATE_ROOM),getRoom(HISOR_GATE_ALLEY)) !== HISOR_GATE_ROOM;
     if (recoverHisor) {
       id = this.save.room = HISOR_GATE_ALLEY;
       this.save.saveId = ''; // The Alley has a dry arrival, not a tea stop.
     }
+    const recoverWatch=expedition&&!atlas&&!this.rush&&entry==='save'&&id===HISOR_WATCH_CHANGE_ROOM&&
+      (this.save.flags[HISOR_SEAL_TRIAL_READ]??0)<=0;
+    if(recoverWatch)id=this.save.room=this.save.saveId=HISOR_GATE_ROOM;
     // A transferred pre-Expedition checkpoint may have the same address but no
     // deck flag. Start at the previous samovar, not inside a sealed Kishlak.
     if (expedition && !atlas && entry === 'save' && id === 'p_kishlak' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0) {
@@ -769,7 +775,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt) this.autosave();
+    if (recoverHisor || recoverWatch || recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();

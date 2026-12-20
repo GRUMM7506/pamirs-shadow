@@ -406,6 +406,7 @@ export class TouchControls {
     // ── мышь: в игре кнопки — действия (удар, рывок…), в меню и диалогах — указатель ──
     /** Кнопки мыши, что сейчас зажаты (как `PointerEvent.buttons`). */
     let mouseMask = 0;
+    const cancelledLightPointers=new Set<number>();
     /** Бит `buttons` → номер кнопки (`MouseN`): левая, правая, колесо, боковые. */
     const BTN = [0, 2, 1, 3, 4];
     const mouse = (e: PointerEvent): void => {
@@ -414,7 +415,7 @@ export class TouchControls {
       const went = now & ~mouseMask;
       const gone = mouseMask & ~now;
       mouseMask = now;
-      for (let i = 0; i < 5; i++) if (gone & (1 << i)) inp.mouseUp(BTN[i]!);
+      for (let i = 0; i < 5; i++) if (gone & (1 << i)) inp.mouseUp(BTN[i]!,e.type==='pointerup');
       if (!went) return;
       e.preventDefault();
       c.setPointerCapture?.(e.pointerId);
@@ -449,6 +450,7 @@ export class TouchControls {
     };
     const down = (e: PointerEvent): void => {
       if (e.pointerType === 'mouse') return mouse(e);
+      cancelledLightPointers.delete(e.pointerId);
       const p = pos(e);
       // меню: касание по пункту — перейти к нему и выбрать
       const item = this.menuMode() ? hitTap(p.x + FRAME.il, p.y + FRAME.it) : undefined;
@@ -501,6 +503,10 @@ export class TouchControls {
         // скольжение пальца между кнопками
         const hit = hitButton(this.buttons(), p.x, p.y, 4);
         const cur = this.held.get(e.pointerId)!;
+        if(cur.id==='light'&&hit?.id!=='light'){
+          cancelledLightPointers.add(e.pointerId);
+          this.game.input.cancelLightGesture();
+        }
         if (hit && hit.id !== cur.id && cur.id !== 'tap') {
           this.held.set(e.pointerId, hit);
           this.pressAt.set(hit.id, performance.now());
@@ -511,13 +517,27 @@ export class TouchControls {
     const up = (e: PointerEvent): void => {
       if (e.pointerType === 'mouse') return mouse(e);
       if (this.stick?.id === e.pointerId) this.stick = null;
+      const light=this.held.get(e.pointerId)?.id==='light';
+      const cancelled=cancelledLightPointers.delete(e.pointerId);
       this.held.delete(e.pointerId);
+      if(light){
+        const p=pos(e),under=hitButton(this.buttons(),p.x,p.y,4);
+        if(!cancelled&&e.type==='pointerup'&&under?.id==='light'){
+          if(!this.isHeld('light'))this.game.input.noteLightRelease();
+        }else this.game.input.cancelLightGesture();
+      }
       this.sync();
     };
     c.addEventListener('pointerdown', down, { passive: false });
     c.addEventListener('pointermove', move);
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
+    c.addEventListener('lostpointercapture', e => {
+      if(this.held.get(e.pointerId)?.id==='light'){
+        cancelledLightPointers.add(e.pointerId);
+        this.game.input.cancelLightGesture();
+      }
+    });
     c.addEventListener('wheel', wheel, { passive: false });
     // правая кнопка — рывок, а не меню браузера; боковые — не «назад по истории»
     c.addEventListener('contextmenu', (e) => e.preventDefault());

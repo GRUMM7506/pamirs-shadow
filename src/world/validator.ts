@@ -1,3 +1,5 @@
+import { HISOR_WATCH_CHANGE_KEPT,isAuthoredHisorWatchChange } from './expedition-hisor-watch-change';
+import { HISOR_SEAL_TRIAL_READ,isAuthoredHisorSealTrial } from './expedition-hisor-seal-test';
 import { isAuthoredTugaiCamp } from './expedition-tugai-camp';
 import { surveyCampPasses,surveyCampRule } from './survey-camp-seam';
 import { isAuthoredSurveyLookout,surveyLookoutHasQuestSource } from './expedition-survey-lookout';
@@ -591,8 +593,11 @@ export function validateWorld(
         if (e.part === 'desk')
           keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HL.done, need: ['flag:' + HL.duty, 'flag:' + HL.receipt, 'flag:hisor_watch_kept'] });
       }
-      if (e.type === 'sealTrial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_trace_read', need: 'ab:light' });
-      if (e.type === 'watchRelief') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:hisor_watch_kept', need: 'flag:hisor_trace_read' });
+      if (e.type === 'sealTrial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HISOR_SEAL_TRIAL_READ, need: 'ab:light',
+        ...(isAuthoredHisorSealTrial(r.def)?{stand:{x:e.x,y:e.y}}:{}) });
+      if (e.type === 'watchRelief') keyItems.push({ room: ri, x: e.x, y: e.y,
+        key: 'flag:' + HISOR_WATCH_CHANGE_KEPT, need: 'flag:' + HISOR_SEAL_TRIAL_READ,
+        ...(isAuthoredHisorWatchChange(r.def)?{stand:{x:e.x,y:e.y}}:{}) });
       if (e.type === 'threshold') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + (e.weight ? THRESHOLD.lifted : THRESHOLD.witnessed), need: 'flag:' + (e.weight ? 'boss:nahang' : THRESHOLD.lifted) });
       if (e.type === 'lastCall') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + (e.crank ? LAST_CALL.open : LAST_CALL.met), need: 'flag:' + (e.crank ? 'c_dispatch_done' : LAST_CALL.open) });
       if (e.type === 'dispatchPad') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:c_dispatch_dash', need: 'ab:dash' });

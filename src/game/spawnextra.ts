@@ -39,6 +39,8 @@ import { PamirWatchRoute } from './entities/pamir-watch-route';
 import { Observatory } from './entities/observatory';
 import { Anchor } from './entities/items';
 import { RescueAnchor, RescueShelter, RescueWinch } from './entities/pamir-relief';
+import { isAuthoredHisorWatchChange } from '../world/expedition-hisor-watch-change';
+import { isAuthoredHisorSealTrial } from '../world/expedition-hisor-seal-test';
 import { SealTrial, WatchRelief } from './entities/hisor-seal';
 import { FinaleKeeper } from './entities/finale-keeper';
 import { isPriceEnding, priceEndingPending } from './price-ending';
@@ -130,8 +132,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'hisorLedger':
       return def.part === 'duty' || def.part === 'receipt' || def.part === 'desk'
         ? new HisorLedger(def.x, def.y, def.part) : null;
-    case 'sealTrial': return new SealTrial(def.x, def.y);
-    case 'watchRelief': return new WatchRelief(def.x, def.y);
+    case 'sealTrial': return new SealTrial(def.x, def.y, expedition&&!atlas&&isAuthoredHisorSealTrial(p.def));
+    case 'watchRelief': return new WatchRelief(def.x, def.y, expedition&&!atlas&&isAuthoredHisorWatchChange(p.def));
     case 'hisorAfterwatch':
       return !p.rush && canSeeAfterwatch(p.save) ? new HisorAfterwatch(def.x, def.y, def.frame === true) : null;
     case 'finaleKeeper':

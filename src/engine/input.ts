@@ -148,6 +148,11 @@ export class Input {
   anyKeyCallback: (() => void) | null = null;
   private attached = false;
   frame = 0;
+  /** Opt-in confirmation for gestures whose commit must not treat a lost input as a release. */
+  lightCancelRevision = 0;
+  private pendingLightRelease = false;
+  private lightReleaseFrame = -1;
+  private litPad: {index:number;id:string} | null = null;
   /** Набор клавиш для подсказок и последний набор с WASD (мышь или J K L). */
   keyStyle: KeyStyle = 0;
   /** Движение на стрелках (иначе WASD): может не совпадать с набором ударов — «стрелки + J K L». */
@@ -186,10 +191,11 @@ export class Input {
       this.setDevice('kb');
       this.anyKeyCallback?.();
     });
-    target.addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
+    target.addEventListener('keyup', (e) => this.releaseCode(e.code,true));
+    target.addEventListener('blur', () => {
+      this.keys.clear();
+      this.cancelLightGesture();
     });
-    target.addEventListener('blur', () => this.keys.clear());
   }
 
   /** Клавиатура, геймпад или тач: смена устройства меняет подписи кнопок. */
@@ -293,13 +299,41 @@ export class Input {
     return true;
   }
 
-  mouseUp(button: number): void {
-    this.keys.delete(`Mouse${button}`);
+  mouseUp(button: number, deliberate = true): void {
+    this.releaseCode(`Mouse${button}`,deliberate);
+  }
+
+  private releaseCode(code:string, deliberate:boolean):void {
+    const existed=this.keys.delete(code);
+    if(!existed||!this.bindings.light.includes(code))return;
+    if(!deliberate){this.cancelLightGesture();return;}
+    if(!this.bindings.light.some(k=>this.keys.has(k)))this.noteLightRelease();
+  }
+
+  /** Used by the adapters only after an actual release of an observed Light hold. */
+  noteLightRelease():void {this.pendingLightRelease=true;}
+
+  /** Blur, off-button or cancelled touch are explicitly not confirmation. */
+  cancelLightGesture():void {
+    this.pendingLightRelease=false;
+    this.lightReleaseFrame=-1;
+    this.lightCancelRevision++;
+  }
+
+  deliberateLightRelease():boolean {return this.lightReleaseFrame===this.frame;}
+
+  private sampleLightRelease():void {
+    if(!this.pendingLightRelease)return;
+    if(this.released('light'))this.lightReleaseFrame=this.frame;
+    // Real up and new down in one poll are not a continuous hold. The raw
+    // action remains unchanged; only the opt-in gesture resets.
+    else if(this.down('light'))this.cancelLightGesture();
+    this.pendingLightRelease=false;
   }
 
   /** Отпустить все кнопки мыши (открылось меню, окно потеряло фокус). */
   releaseMouse(): void {
-    for (let b = 0; b < 5; b++) this.keys.delete(`Mouse${b}`);
+    for (let b = 0; b < 5; b++) this.releaseCode(`Mouse${b}`,false);
   }
 
   private maskForCode(code: string): number {
@@ -309,15 +343,26 @@ export class Input {
   }
 
   private pollPad(): number {
-    if (typeof navigator === 'undefined' || !navigator.getGamepads) return 0;
+    if (typeof navigator === 'undefined' || !navigator.getGamepads) {
+      if(this.litPad){this.litPad=null;this.cancelLightGesture();}
+      return 0;
+    }
     let m = 0;
     const pads = navigator.getGamepads();
+    const previous=this.litPad;
+    if(previous){
+      const pad=pads[previous.index];
+      const light=pad?.buttons[6];
+      if(!pad||!pad.connected||pad.id!==previous.id||!light){this.litPad=null;this.cancelLightGesture();}
+      else if(!light.pressed&&light.value<=.5){this.litPad=null;this.noteLightRelease();}
+    }
     for (const p of pads) {
       if (!p) continue;
       let used = false;
       for (const [idx, acts] of PAD_MAP) {
         const b = p.buttons[idx];
         if (b && (b.pressed || b.value > 0.5)) {
+          if(idx===6&&p.connected&&!this.litPad)this.litPad={index:p.index,id:p.id};
           for (const a of acts) m |= BIT[a];
           used = true;
         }
@@ -344,6 +389,7 @@ export class Input {
     this.frame++;
     if (this.playback) {
       this.cur = this.playIndex < this.playback.length ? this.playback[this.playIndex++]! : 0;
+      this.pendingLightRelease=false; // recorded bit edges are not physical confirmation
       return;
     }
     let m = this.latch;
@@ -353,6 +399,7 @@ export class Input {
     m |= this.pollPad();
     m |= this.touchMask;
     this.cur = m;
+    this.sampleLightRelease();
     if (this.recording) this.recording.push(m);
   }
 
@@ -366,6 +413,7 @@ export class Input {
     this.prev = this.cur;
     this.cur = mask;
     this.frame++;
+    this.sampleLightRelease();
   }
 
   down(a: Action): boolean {
@@ -388,6 +436,7 @@ export class Input {
     this.prev = this.cur | this.prev;
   }
   clearKeys(): void {
+    this.cancelLightGesture();
     this.keys.clear();
     this.latch = 0;
     this.cur = 0;

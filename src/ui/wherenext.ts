@@ -1,3 +1,5 @@
+import { HISOR_WATCH_CHANGE_KEPT,HISOR_WATCH_CHANGE_ROOM,isAuthoredHisorWatchChange } from '../world/expedition-hisor-watch-change';
+import { HISOR_SEAL_TRIAL_ROOM,HISOR_SEAL_TRIAL_READ } from '../world/expedition-hisor-seal-test';
 import { HISOR_GATE_ALLEY,HISOR_GATE_ROOM,hisorSixWon,isLinkedHisorFace } from '../world/expedition-hisor-gate';
 import { FANN_MAZE_ROOM } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM } from '../world/fann-roots';
@@ -69,9 +71,9 @@ export interface NextGoal {
   room: string | null;
 }
 
-/** First Hisor approach, until the trial hatch gets its own live guidance. */
+/** Exact City approach stays useful when more Hisor rooms are built. */
 function hisorGateGoal(s: SaveData, current: string): NextGoal | null {
-  if (atlas || !hisorSixWon(s.flags, s.bosses) || getRoom('h_seal_test') ||
+  if (atlas || !hisorSixWon(s.flags, s.bosses) ||
       !isLinkedHisorFace(getRoom(HISOR_GATE_ROOM)) || !isLinkedHisorFace(getRoom(HISOR_GATE_ALLEY))) return null;
   if (current === HISOR_GATE_ROOM) return { zone: 'hisor', room: HISOR_GATE_ROOM, detailed: true,
     text: local('Проверь сигнальное окно и отдохни у самовара. Обратно в Переулок — вправо.',
@@ -89,6 +91,7 @@ function hisorGateGoal(s: SaveData, current: string): NextGoal | null {
     text: local('С Крыш спустись через люк справа в Ночной рынок. Оттуда налево, в Переулок.',
       'Аз даричаи рости Бомҳо ба Бозори шабона фуро. Аз он ҷо ба чап, ба кӯчаи танг рав.',
       'Drop through the hatch on the right of the Rooftops into the Night Market. Go left from there to the Alley.') };
+  if(current.startsWith('h_')||s.visited.includes(HISOR_GATE_ROOM))return null;
   return { zone: 'city', room: 'c_roof', detailed: true,
     text: local('Вернись в Душанбе на Крыши. Оттуда через Ночной рынок и Переулок — к Воротам Хисора.',
       'Ба Бомҳои Душанбе баргард. Аз Бозори шабона ва кӯчаи танг ба Дарвозаи Ҳисор рав.',
@@ -97,6 +100,37 @@ function hisorGateGoal(s: SaveData, current: string): NextGoal | null {
 
 export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
   if (expedition) {
+    const here=currentRoom??s.room,watch=getRoom(HISOR_WATCH_CHANGE_ROOM);
+    const watchLinked=!!watch&&isAuthoredHisorWatchChange(watch);
+    if(!atlas && hisorSixWon(s.flags,s.bosses) && getRoom(HISOR_SEAL_TRIAL_ROOM)){
+      if(here===HISOR_GATE_ROOM)return {zone:'hisor',room:HISOR_SEAL_TRIAL_ROOM,detailed:true,text:local(
+        'От самовара вправо к настилу, затем вверх к пробному затвору. Свет для подъёма не нужен.',
+        'Аз самовор ба рост то тахтасанг, сипас ба боло назди оббанди озмоишӣ. Барои баромадан нур лозим нест.',
+        'From the samovar, go right to the treads and climb to the trial seal. The climb needs no Light.')};
+      if(here===HISOR_SEAL_TRIAL_ROOM)return (s.flags[HISOR_SEAL_TRIAL_READ]??0)>0
+        ? watchLinked ? {zone:'hisor',room:HISOR_WATCH_CHANGE_ROOM,detailed:true,text:local(
+          'След прочитан. Поднимись по двум уступам слева к Посту. К самовару можно спуститься по настилам.',
+          'Пай хонда шуд. Аз ду зинаи чап ба посгоҳ баро. Аз тахтаҳо назди самовор фуромадан мумкин.',
+          'You read the trace. Climb the two steps on the left for the Watch Post. The treads lead back to the samovar.')}
+        : {zone:'hisor',room:HISOR_GATE_ROOM,detailed:true,text:local(
+          'След прочитан. Дальнейший ход в камне; к самовару спустись по настилам.',
+          'Пай хонда шуд. Роҳи пеш дар санг аст; аз зинаҳо назди самовор фуро.',
+          'You read the trace. Stone blocks the way ahead; descend the treads to the samovar.')}
+        : {zone:'hisor',room:HISOR_SEAL_TRIAL_ROOM,detailed:true,text:local(
+          'Приоткрой затвор. После отклика удерживай Свет у борозды до метки и отпусти, не сходя с места.',
+          'Оббандро каме кушо. Пас аз ҷавоб нурро назди ҷӯяк то нишона нигоҳ дору бе ҷунбиш сар деҳ.',
+          'Open the trial seal a crack. Hold Light by the groove until the mark lights up, then release without moving.')};
+      if(here===HISOR_WATCH_CHANGE_ROOM&&watchLinked&&!getRoom('h_wall')){
+        if((s.flags[HISOR_WATCH_CHANGE_KEPT]??0)>0)return {zone:'hisor',room:HISOR_SEAL_TRIAL_ROOM,detailed:true,text:local(
+          'Сафар принял пост. Дальше камень; обратный ход к пробному затвору справа.',
+          'Сафар навбатро қабул кард. Пеш санг аст; роҳи бозгашт ба оббанди озмоишӣ аз рост аст.',
+          'Safar has taken the watch. Stone blocks the way ahead; return to the Trial Seal on the right.')};
+        return {zone:'hisor',room:HISOR_WATCH_CHANGE_ROOM,detailed:true,text:local(
+          'У обода слева поговори с Сафаром. Останься рядом, пока он не возьмётся обеими руками.',
+          'Назди ҳалқаи чап бо Сафар суҳбат кун. То ҳалқаро бо ду даст нагирад, назди ӯ бимон.',
+          'Talk to Safar at the left rim. Stay nearby until he has both hands on it.')};
+      }
+    }
     const hisor = hisorGateGoal(s, currentRoom ?? s.room);
     if (hisor) return hisor;
     // In either newly opened room, the local task is more useful than a
