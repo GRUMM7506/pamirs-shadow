@@ -8,6 +8,10 @@ import { FANN_ASCENT_ROOM, ascentCheckpoint, isAuthoredFannAscent } from '../wor
 import { FANN_DRAIN_ROOM, drainCheckpoint, isAuthoredFannDrain } from '../world/fann-drain';
 import { FANN_SIPHON_ROOM, isAuthoredFannSiphon, siphonCheckpoint } from '../world/fann-siphon';
 import { FANN_BELLOWS_ROOM, bellowsCheckpoint } from '../world/fann-bellows';
+import { FANN_SALT_LIFT_ROOM, saltLiftCheckpoint } from '../world/fann-salt-lift';
+import { FANN_SCALE_ROOM, scaleCheckpoint } from '../world/fann-scale';
+import { WATER_GAUGE_ROOM, waterGaugeCheckpoint } from '../world/expedition-water-gauge';
+import { FANN_BUCKET_ROOM, bucketCheckpoint } from '../world/fann-bucket';
 import { FANN_DARK_ROOM, darkCheckpoint, darkWon, isAuthoredFannDark } from '../world/fann-dark';
 import { FANN_WELL_ROOM, isAuthoredFannWell, wellCheckpoint } from '../world/fann-well';
 import { FANN_ECHO_ROOM, echoCheckpoint, isAuthoredFannEcho } from '../world/fann-echo';
@@ -505,7 +509,11 @@ export class Play implements Scene, PlayerHost {
                         : id === FANN_DARK_ROOM ? darkCheckpoint(this.save.flags, this.save.bosses)
                           : id === FANN_DRAIN_ROOM ? drainCheckpoint(this.save.flags, this.save.bosses)
                             : id === FANN_SIPHON_ROOM ? siphonCheckpoint(this.save)
-                              : id === FANN_BELLOWS_ROOM ? bellowsCheckpoint(this.save) : id
+                              : id === FANN_BELLOWS_ROOM ? bellowsCheckpoint(this.save)
+                                : id === FANN_BUCKET_ROOM ? bucketCheckpoint(this.save)
+                                  : id === FANN_SALT_LIFT_ROOM ? saltLiftCheckpoint(this.save)
+                                  : id === FANN_SCALE_ROOM ? scaleCheckpoint(this.save)
+                                    : id === WATER_GAUGE_ROOM ? waterGaugeCheckpoint(this.save) : id
       : id;
     const recoverCaveMouth = id !== caveCheckpoint;
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;

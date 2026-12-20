@@ -10,7 +10,7 @@ import { previewOpenings } from '../src/world/preview-passages';
 import { boundaries,parseRoom } from '../src/world/room';
 import { mask,TestHost } from './helpers';
 
-test('Bellows only has the real gated dry seam to the Siphon; future faces are solid',()=>{
+test('Bellows still has its gated dry seam to the Siphon and the Sump stays solid',()=>{
   for(const seams of [previewOpenings(fannBellows,fannSiphon,8,1),previewOpenings(fannSiphon,fannBellows,-1,0)]){
     expect(seams).toHaveLength(4);
     expect(seams.every(s=>!s.verticalTravel&&s.gates[0]===FANN_SIPHON_GATE)).toBe(true);
@@ -19,7 +19,7 @@ test('Bellows only has the real gated dry seam to the Siphon; future faces are s
   const siphon=parseRoom(fannSiphon).map;
   for(const e of boundaries(fannBellows))for(let i=0;i<e.length;i++){
     const x=e.x+(e.dy?i:0),y=e.y+(e.dx?i:0);
-    expect(map.get(x,y)).toBe(x===B.seam[0]&&y>=B.seam[1]&&y<=B.seam[2]?T.EMPTY:T.SOLID);
+    expect(map.get(x,y)).toBe(((x===B.seam[0]&&y>=B.seam[1]&&y<=B.seam[2])||(x===0&&y>=6&&y<=10))?T.EMPTY:T.SOLID);
   }
   expect(map.get(239,28)).toBe(T.SOLID);
   expect(siphon.get(S.bellows[0],11)).toBe(T.SOLID);

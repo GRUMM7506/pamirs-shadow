@@ -35,6 +35,8 @@ import { amuletOn } from '../amulets';
 import { FANN_DRAIN_LATCH } from '../../world/fann-drain';
 import { siphonGateRoom, siphonUnlocked, FANN_SIPHON_GATE } from '../../world/fann-siphon';
 import { isAuthoredFannBellows } from '../../world/fann-bellows';
+import { isAuthoredFannSaltLift } from '../../world/fann-salt-lift';
+import { isAuthoredFannBucket } from '../../world/fann-bucket';
 
 function addSolid(p: Play, x: number, y: number, w: number, h: number, oneWay: boolean): Solid {
   const s: Solid = { x, y, w, h, active: true, oneWay, dx: 0, dy: 0 };
@@ -124,7 +126,7 @@ export function gateOpen(p: Play, flag: string): boolean {
   if (flag === SOGD_WITNESSES && expedition && !atlas && p.def && isAuthoredNames(p.def) && publicNames(p.save.flags)) return true;
   if (flag === FANN_ECHO_FLAG && expedition && !atlas && p.def && fannPassageRoom(p.def))
     return hasFannPassage(p.save.flags, p.save.bosses);
-  if (flag === FANN_SIPHON_GATE && expedition && !atlas && p.def && (siphonGateRoom(p.def) || isAuthoredFannBellows(p.def))) return siphonUnlocked(p.save);
+  if (flag === FANN_SIPHON_GATE && expedition && !atlas && p.def && (siphonGateRoom(p.def) || isAuthoredFannBellows(p.def) || isAuthoredFannBucket(p.def) || isAuthoredFannSaltLift(p.def))) return siphonUnlocked(p.save);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();
     return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;

@@ -1,6 +1,10 @@
 import { atlas, expedition } from '../world/expedition-mode';
 import { isAuthoredCrystal } from '../world/crystal-route';
 import { MarketLift, Cloth, PostCradle } from './entities/expedition';
+import { isAuthoredFannSaltLift } from '../world/fann-salt-lift';
+import { isAuthoredWaterGauge } from '../world/expedition-water-gauge';
+import { WaterGaugeRope } from './entities/water-gauge-rope';
+import { FannSaltCage, FannSaltCall } from './entities/fann-salt-lift';
 import { FannBellows } from './entities/fann-bellows';
 /** Фабрика сущностей по описанию из данных комнаты. */
 import { TILE } from '../config';
@@ -25,6 +29,13 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'waterGaugeRope':
+      return expedition && !atlas && isAuthoredWaterGauge(p.def) ? new WaterGaugeRope(x,y) : null;
+    case 'fannSaltCage':
+      return expedition && !atlas && isAuthoredFannSaltLift(p.def) ? new FannSaltCage(p,x,y,num(def.w,8)) : null;
+    case 'fannSaltCall':
+      return expedition && !atlas && isAuthoredFannSaltLift(p.def)
+        ? new FannSaltCall(x,y,def.dock === 2 ? 2 : def.dock === 1 ? 1 : 0,def.brake === true) : null;
     case 'fannBellows':
       return expedition && !atlas && p.def.id === 'k_bellows' && (def.part === 'left' || def.part === 'right' || def.part === 'tank')
         ? new FannBellows(x,y,num(def.w,3),def.part) : null;

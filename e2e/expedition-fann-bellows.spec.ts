@@ -13,7 +13,7 @@ type W = Window & { __game: Game; __loop: Loop };
 const bellows='k_bellows',siphon='k_siphon';
 const flag='fann_echo_addressed';
 const slot='expedition4:pamir_shadow_slot_0', publicProof='sogd_public:open';
-const right='ArrowRight',left='ArrowLeft',up='ArrowUp',down='ArrowDown',jump='Space',dash='KeyC';
+const right='ArrowRight',left='ArrowLeft',up='ArrowUp',down='ArrowDown',jump='Space';
 const kit=['dash','pogo','wall','swim','light','double'];
 const oldProgress={coins:72,collected:['vessel:k_root:39,8','coins:k_root:31,14'],heartShards:1};
 
@@ -361,25 +361,18 @@ async function climbEast(page:Page,j:J){
   await feet(j,bellows,28);
 }
 
-test('Меха: соседние Ведро и Отстойник не видны и остаются закрыты в позднем слоте',async({page})=>{
+test('Меха: отстойник остаётся породой, пока открыт сухой ход к Черпаку',async({page})=>{
   const j=await journey(page,{spawn:bellows,rewards:{k_fann_drain_latch:1,'boss:shadow':1,h_hatch:1}});
-  await net(j);
-  await launch(page,j);
-  await j.keys([left,dash],90,18);
-  const wall=await feet(j,bellows,26);
-  expect(wall.x).toBeGreaterThan(192);
-  expect(wall.visited).not.toContain('k_bucket');
-  expect(wall.visited).not.toContain('k_sump');
-  expect(await j.preview()).toBeUndefined();
+  await feet(j,bellows,28);
+  expect((await j.read()).visited).not.toContain('k_sump');
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return [
-      Array.from({length:4},(_,i)=>p.map.get(0,7+i)),
+      Array.from({length:5},(_,i)=>p.map.get(0,6+i)),
       Array.from({length:4},(_,i)=>p.map.get(73+i,50)),
     ];
-  })).toEqual([[1,1,1,1],[1,1,1,1]]);
+  })).toEqual([[0,0,0,0,0],[1,1,1,1]]);
 });
-
 
 test.describe('Сенсорные меха',()=>{
   test.use({viewport:{width:667,height:375},isMobile:true,hasTouch:true,deviceScaleFactor:1});
@@ -430,4 +423,179 @@ test.describe('Сенсорные меха',()=>{
     expect(await raw(page)).toBe(initial);
     await j.snap(info,'bellows-trusted-touch-full-tank');
   });
+});
+
+test('Черпак: настоящий путь из Мехов, посадка в первый черпак и обратный стык',async({page},info)=>{
+  test.setTimeout(75000);
+  const j=await journey(page,{spawn:bellows});
+  const original=await raw(page);
+  const bucket='k_bucket';
+  await feet(j,bellows,28);
+  await net(j);await launch(page,j);
+  await j.walk(96.0,.9);await feet(j,bellows,26);
+  for(const f of [25,22,19,16,13]){
+    await j.keys([jump],39,11);
+    await feet(j,bellows,f);
+  }
+  await j.walk(92.5,.7);
+  await aim(page,j,left,6,26);
+  await feet(j,bellows,10);
+  await j.walk(30.2,.6);await feet(j,bellows,12);
+  await aim(page,j,left,6,24);
+  await feet(j,bellows,11);
+  await j.snap(info,'bellows-actual-west-service-approach');
+  const reached=await j.cross(left,bucket,255);
+  expect(reached).toMatchObject({room:bucket,y:113,ground:true,wet:false,hp:5});
+  expect(reached.visited).toContain(bucket);
+  const gear=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const e=p.ents.find(e=>'period' in e && e.x===71*16)!;
+    return {phase:e.t%430,y:e.y/16,feet:p.player.bottom/16, x:p.player.cx/16};
+  });
+  await j.walk(77.5,.6);
+  for(let i=0;i<86&&(await gear()).phase>6;i++)await j.tick(5);
+  expect((await gear()).phase).toBeLessThanOrEqual(6);
+  await aim(page,j,left,5,23);
+  let ride=await gear();
+  expect(ride.x).toBeGreaterThan(71.25);
+  expect(ride.x).toBeLessThan(75.75);
+  expect(ride.feet).toBe(ride.y);
+  await j.tick(110);
+  ride=await gear();
+  expect(ride.feet).toBe(ride.y);
+  expect(ride.y).toBeLessThan(100);
+  await j.snap(info,'first-native-bucket-in-motion');
+  for(let i=0;i<90&&(await gear()).y<111.5;i++)await j.tick(5);
+  await j.keys([right,jump],45,20);
+  await feet(j,bucket,113);
+  await j.snap(info,'bucket-dry-return-to-bellows');
+  const back=await j.cross(right,bellows,170);
+  expect(back).toMatchObject({room:bellows,y:11,ground:true,wet:false,hp:5});
+  expect(await raw(page)).toBe(original);
+});
+
+test('Шахта соляных вёдер: сухой стык Черпака, тормоз, верхний причал и обратный люк',async({page},info)=>{
+  test.setTimeout(120000);
+  const bucket='k_bucket', shaft='k_lift';
+  const j=await journey(page,{spawn:bucket});
+  // Continuous play from the top dry Bucket deck. Its separate three-bucket ride is exercised by the 045 scenario.
+  await page.evaluate(()=>{
+    const g=(window as unknown as W).__game,p=g.scene as Play;
+    p.player.place(15.5*16-p.player.body.w/2,13*16-p.player.body.h);
+  });
+  await j.tick(6);
+  await feet(j,bucket,13);
+  for(const f of [11,8,5,2]){
+    await j.keys([jump],35,10);
+    await feet(j,bucket,f);
+  }
+  await j.snap(info,'bucket-upper-live-approach');
+  const enter=await j.cross(jump,shaft,55);
+  expect(enter.room).toBe(shaft);
+  const go=async(x:number)=>{
+    for(let i=0;i<50;i++){
+      const s=await j.read();
+      if(s.x>=x) return s;
+      await j.keys([jump,right],14,16);
+    }
+    throw new Error('shaft dock '+x+': '+JSON.stringify(await j.read()));
+  };
+  await go(99.3);
+  await j.keys([],32);
+  const carriage=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const cage=p.ents.find(e=>'solid' in e && e.x===98*16)!;
+    return {y:cage.y/16,feet:p.player.bottom/16};
+  });
+  for(let i=0;i<110&&(await carriage()).y>107;i++) await j.tick(3);
+  expect(await carriage()).toEqual({y:107,feet:107});
+  await j.walk(113.1,.2);
+  await feet(j,shaft,107);
+  await j.keys([right,'KeyX'],7,12);
+  expect((await j.read()).flags['design:lift']).toBe(1);
+  expect(JSON.parse((await raw(page))!).flags['design:lift']).toBe(1);
+  await j.snap(info,'shaft-brake-actual-melee');
+  await j.walk(102,.5);
+  for(let i=0;i<160&&(await carriage()).y>42;i++) await j.tick(3);
+  expect(await carriage()).toEqual({y:42,feet:42});
+  await j.snap(info,'salt-cage-at-upper-dock');
+  await j.tick(385);
+  expect(await carriage()).toEqual({y:159,feet:159});
+  await j.walk(75,.45);
+  for(let i=0;i<5&&(await j.read()).room===shaft;i++) await j.cross(down,bucket,28);
+  const back=await j.read();
+  expect(back,JSON.stringify(back)).toMatchObject({room:bucket,wet:false,hp:5,deaths:0});
+  await j.snap(info,'shaft-real-return-to-bucket');
+});
+
+test('Каменные весы: без тормоза верхний сухой люк не выпускает даже с Крыльями',async({page})=>{
+  const shaft='k_lift';
+  const j=await journey(page,{spawn:shaft});
+  // Isolate the locked mouth; the normal route below cannot call the upper dock.
+  await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    p.player.place(74.5*16-p.player.body.w/2,38*16-p.player.body.h);
+  });
+  await j.tick(10);
+  await feet(j,shaft,38);
+  await j.keys([jump],15,2);
+  await j.cross(jump,'k_scale',40);
+  const blocked=await j.read();
+  expect(blocked.room).toBe(shaft);
+  expect(blocked.visited).not.toContain('k_scale');
+  expect(blocked.flags['design:lift']).toBeUndefined();
+  expect(await j.preview()).toBeUndefined();
+});
+
+test('Каменные весы: снять настоящий тормоз, доехать до причала, подняться в Весы и вернуться',async({page},info)=>{
+  test.setTimeout(120000);
+  const shaft='k_lift',scale='k_scale';
+  const j=await journey(page,{spawn:shaft});
+  const go=async(x:number)=>{
+    for(let i=0;i<50;i++){
+      const s=await j.read();
+      if(s.x>=x) return s;
+      await j.keys([jump,right],14,16);
+    }
+    throw new Error('shaft dock '+x+': '+JSON.stringify(await j.read()));
+  };
+  await go(99.3);
+  await j.keys([],32);
+  const carriage=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const cage=p.ents.find(e=>'solid' in e && e.x===98*16)!;
+    return {y:cage.y/16,feet:p.player.bottom/16};
+  });
+  for(let i=0;i<110&&(await carriage()).y>107;i++) await j.tick(3);
+  expect(await carriage()).toEqual({y:107,feet:107});
+  await j.walk(113.1,.28);
+  await j.keys([right,'KeyX'],7,12);
+  const earned=await raw(page);
+  expect(JSON.parse(earned!).flags['design:lift']).toBe(1);
+  await j.walk(102,.5);
+  for(let i=0;i<160&&(await carriage()).y>42;i++) await j.tick(3);
+  expect(await carriage()).toEqual({y:42,feet:42});
+  await j.walk(93.5,.55);
+  await aim(page,j,left,8,23);
+  await feet(j,shaft,40);
+  await j.walk(84.3,.5);
+  await aim(page,j,left,8,24);
+  await feet(j,shaft,38);
+  await j.walk(74.5,.5);
+  await j.keys([jump],15,2);
+  await j.cross(jump,scale,40);
+  expect(await j.read()).toMatchObject({room:scale,hp:5,air:600,wet:false,deaths:0});
+  await j.snap(info,'scale-real-upward-brake-transition');
+  // Land east of the hatch, then ascend the dry face into the ready lower gallery.
+  await j.keys([right,jump],24,14);
+  await j.walk(56,.7);
+  await feet(j,scale,285);
+  await j.snap(info,'scale-first-dry-dock');
+  await j.walk(50,.6);
+  await j.keys([left],31,15);
+  if((await j.read()).room===scale)await j.walk(44.5,.6);
+  for(let i=0;i<6&&(await j.read()).room===scale;i++)await j.cross(down,shaft,30);
+  expect(await j.read()).toMatchObject({room:shaft,hp:5,air:600,wet:false,deaths:0});
+  expect(await raw(page)).toBe(earned);
+  await j.snap(info,'scale-physical-return-into-salt-shaft');
 });

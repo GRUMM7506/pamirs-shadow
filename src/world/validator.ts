@@ -1,3 +1,7 @@
+import { isAuthoredFannBucket } from './fann-bucket';
+import { isAuthoredFannScale } from './fann-scale';
+import { FANN_SALT_LIFT_BRAKE, isAuthoredFannSaltLift, SALT_LIFT_LAYOUT } from './fann-salt-lift';
+import { WATER_GAUGE_WEST, isAuthoredWaterGauge } from './expedition-water-gauge';
 import { isAuthoredWingShrine } from './wing-shrine';
 import { SOGD_PUBLIC } from './sogd-evacuation';
 import { CAVE_BRACE, CAVE_BRACE_W } from './cave-brace';
@@ -333,7 +337,11 @@ function buildVRoom(def: RoomDef): VRoom {
       const w = Number(e.w ?? 3);
       // A vertical lift carries the same feet through every clear height.
       // Timing and landing on it are exercised separately with live inputs.
-      const rise = e.type === 'platform' && !e.dx && e.suspended ? Number(e.dy ?? 0) : 0;
+      // Bucket/Scale have native vertical carriers, not visually suspended cradles.
+      // Match the exact authored rooms and still derive every sampled floor from
+      // the entity's real travel and its collision-checked player clearance.
+      const verticalCarrier = e.suspended || isAuthoredFannBucket(def) || isAuthoredFannScale(def);
+      const rise = e.type === 'platform' && !e.dx && verticalCarrier ? Number(e.dy ?? 0) : 0;
       for (let i = 0; i < w; i++) {
         for (let h = 0; h <= Math.min(pr.map.h, Math.abs(rise)); h++) {
           const floor = e.y + h * Math.sign(rise);
@@ -341,6 +349,15 @@ function buildVRoom(def: RoomDef): VRoom {
           extraSupport.set(`${e.x + i},${floor}`, null);
         }
       }
+    }
+    if (e.type === 'fannSaltCage' && isAuthoredFannSaltLift(def)) {
+      // Same discrete standing-envelope model as a vertical suspended platform.
+      // The two top-side yards are reachable only after the live middle brake.
+      const [low, middle, high] = SALT_LIFT_LAYOUT.docks;
+      for (let x = e.x; x < e.x + Number(e.w ?? 8); x++)
+        for (let y = high; y <= low; y++)
+          if (pr.map.get(x,y-1) !== T.SOLID && pr.map.get(x,y-2) !== T.SOLID)
+            extraSupport.set(`${x},${y}`, y < middle ? 'flag:' + FANN_SALT_LIFT_BRAKE : null);
     }
     if (e.type === 'roadCarriage')
       for (let i = 0; i < ROAD_CARRIAGE_W; i++) {
@@ -646,6 +663,11 @@ export function validateWorld(
         key: 'flag:' + SOGD_EDICT.flag, need: ['ab:light', 'flag:boss:bronze'],
       });
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
+      if (e.type === 'fannSaltCall' && e.brake === true && isAuthoredFannSaltLift(r.def))
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + FANN_SALT_LIFT_BRAKE, need: 'flag:boss:dark' });
+      if (e.type === 'waterGaugeRope' && isAuthoredWaterGauge(r.def)) keyItems.push({
+        room:ri, x:e.x, y:e.y, stand:{x:e.x,y:e.y}, key:'flag:'+WATER_GAUGE_WEST, need:'flag:'+FANN_SALT_LIFT_BRAKE,
+      });
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
       if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map((f) => 'flag:' + f) : [], lit: false });
       if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
