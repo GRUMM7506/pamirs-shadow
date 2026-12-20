@@ -1,3 +1,6 @@
+import { isAuthoredReliefLedge,RELIEF_LEDGE_GATE } from '../../world/expedition-relief-ledge';
+import { HOOK_SHRINE_GATE, hookShrineUnlocked, isAuthoredHookShrine } from '../../world/expedition-hook-shrine';
+import { isAuthoredWindLedge } from '../../world/expedition-wind-ledge';
 import { isWatchGullyRule, watchGullyPasses } from '../../world/watch-gully-seam';
 import { isAuthoredTurnPlatform } from '../../world/expedition-turn-platform';
 import { isAuthoredSnowBowl } from '../../world/expedition-snow-bowl';
@@ -129,6 +132,8 @@ export function gateOpen(p: Play, flag: string): boolean {
   if (flag === 'ab:pogo') return p.has('pogo');
   if (flag === 'ab:wall') return p.has('wall');
   if (flag === 'ab:swim') return p.has('swim');
+  if (flag === RELIEF_LEDGE_GATE && expedition && !atlas && p.def &&
+      (isAuthoredHookShrine(p.def) || isAuthoredReliefLedge(p.def))) return p.has('hook');
   // An authentically opened public ledger need not earn its archived
   // papers again. This exception belongs only to the inner Hall grille.
   if (flag === SOGD_WITNESSES && expedition && !atlas && p.def && isAuthoredNames(p.def) && publicNames(p.save.flags)) return true;
@@ -137,6 +142,8 @@ export function gateOpen(p: Play, flag: string): boolean {
   if (flag === FANN_SIPHON_GATE && expedition && !atlas && p.def && (siphonGateRoom(p.def) || isAuthoredFannBellows(p.def) || isAuthoredFannBucket(p.def) || isAuthoredFannSaltLift(p.def))) return siphonUnlocked(p.save);
   if (flag === STONE_SHELTER_SAIL_GATE && expedition && !atlas && p.def &&
       (isAuthoredStoneShelter(p.def) || isAuthoredFabricSail(p.def) || isAuthoredWindWhistle(p.def) || isAuthoredSnowBowl(p.def) || isAuthoredWatchRear(p.def) || isAuthoredTurnPlatform(p.def))) return shelterSailUnlocked(p.save);
+  if (flag === HOOK_SHRINE_GATE && expedition && !atlas && p.def &&
+      (isAuthoredWindLedge(p.def) || isAuthoredHookShrine(p.def))) return hookShrineUnlocked(p.save);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();
     return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;

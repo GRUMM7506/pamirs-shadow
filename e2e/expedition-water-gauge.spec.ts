@@ -1578,3 +1578,283 @@ test('Ледяной желоб: старый адрес без удара вн�
   expect(await j.preview()).toBeUndefined();
   expect((await j.raw()).flags.p_watch_route_clear).toBeUndefined();
 });
+
+function eagleAt(page: Page) {
+  return page.evaluate(() => {
+    const p = (window as unknown as W).__game.scene as Play;
+    const e = p.ents.find(e => 'mobLook' in e && e.mobLook === 'eagle') as undefined | {cx:number;cy:number;state:number;windup:number;hp:number;dead:boolean};
+    return e && {x:e.cx/16,y:e.cy/16,state:e.state,windup:e.windup,hp:e.hp,dead:e.dead};
+  });
+}
+
+test('Ветреный уступ: нижний ход Желоба, открытый возврат без чек и закрытый верх', async({page},info)=>{
+  const gully='p_watch_gully', windy='p_wind';
+  const j=await boot(page,gully,1,1,1,{flags:{'design:rear':1}});
+  const before=await j.raw();
+  const dryFeet=async (room:string,f:number)=>{
+    const state=await j.read();
+    expect(state,JSON.stringify(state)).toMatchObject({room,f,g:true,wet:false,air:600,deaths:0});
+    expect(state.hp).toBeGreaterThanOrEqual(3);
+  };
+  await feet(j,gully,11);
+  await j.walk(109.5);
+  for(const [keys,n] of [[[left],140],[[left],330],[[right],28],[[down,jump],2],[[left],330]] as const)await j.keys([...keys],n,47);
+  await until(j,left,s=>s.room===windy); await j.tick(15); await dryFeet(windy,45);
+  expect((await j.read()).flags.p_watch_route_clear).toBeUndefined();
+  expect(await j.preview()).toBe(gully);
+  expect(await eagleAt(page)).toMatchObject({dead:false,state:0});
+  await j.snapshot(info,'066-dry-reciprocal-mouth');
+  await j.walk(67.5);
+  const hop=async(dir:string,n:number,start=6)=>{await j.keys([jump],start);await j.keys([dir,jump],n,35);};
+  const double=async(dir:string,n:number)=>{await j.keys([jump],17,1);await j.keys([dir,jump],n,36);};
+  const drop=()=>j.keys([down,jump],2,30);
+  await hop(left,29);await dryFeet(windy,42);
+  await j.walk(60.6);await hop(left,25);await dryFeet(windy,39);
+  await j.walk(55.3,.65);await hop(left,24);await dryFeet(windy,36);
+  await j.walk(49.8);
+  await j.keys([jump],17,1);await j.keys([jump],26,36);await dryFeet(windy,32);
+  await j.walk(44);await double(left,26);await dryFeet(windy,28);
+  await j.walk(39.3);await double(right,30);await dryFeet(windy,24);
+  await j.walk(42);await double(left,24);await dryFeet(windy,20);
+  await j.walk(39.4);await double(right,24);await dryFeet(windy,16);
+  await j.walk(41.4);await hop(left,23);await dryFeet(windy,13);
+  await j.walk(16.5);await dryFeet(windy,13);
+  expect(await j.preview()).toBeUndefined();
+  await j.snapshot(info,'066-wind-sheltered-closed-lookout');
+  await j.walk(36.3);await drop();await dryFeet(windy,20);
+  await drop();await dryFeet(windy,28);
+  await j.walk(39.8);await hop(right,32);await dryFeet(windy,32);
+  await j.walk(50.7);await drop();await dryFeet(windy,36);
+  await j.walk(54.7);await drop();await dryFeet(windy,39);
+  await j.walk(59.7);await drop();await dryFeet(windy,42);
+  await j.walk(65.3);await drop();await dryFeet(windy,45);
+  await j.walk(86.5);await until(j,right,s=>s.room===gully);
+  await j.tick(14);await dryFeet(gully,62);
+  expect(await j.raw()).toEqual(before);
+});
+
+test('Ветреный уступ: беркут предупреждает и пикирует, старый тайник +25 один раз',async({page},info)=>{
+  const windy='p_wind',gully='p_watch_gully';
+  const j=await boot(page,windy,1,1,1,{flags:{'design:rear':1}});
+  await feet(j,windy,45);
+  expect(await eagleAt(page)).toMatchObject({dead:false,state:0});
+  await j.walk(62);
+  for(let i=0;i<120&&(await eagleAt(page))?.state!==1;i++)await j.tick(1);
+  expect(await eagleAt(page)).toMatchObject({state:1});
+  await j.snapshot(info,'066-eagle-telegraph');
+  await j.keys([right],29);
+  expect(await eagleAt(page)).toMatchObject({state:2});
+  await j.keys([right],24,15);await feet(j,windy,48);
+  const old=await j.raw();
+  await j.walk(28.3,.29);await feet(j,windy,48);
+  await j.walk(21.5);await j.tick(35);await feet(j,windy,51);
+  const drop=()=>j.keys([down,jump],2,30);
+  for(const f of [55,59,64]){await drop();await feet(j,windy,f);}
+  await j.walk(17.5);await feet(j,windy,64);
+  const purse=await j.raw();
+  expect(purse.coins).toBe(old.coins+25);
+  expect(purse.collected).toEqual([...old.collected,'secret:p_wind:24,6','coins:p_wind:27,7']);
+  await j.snapshot(info,'066-hidden-ledger-cache-once');
+  await j.walk(20.5);
+  for(const f of [59,55,51]){
+    await j.keys([jump],17,1);await j.keys([jump],26,36);await feet(j,windy,f);
+  }
+  await j.walk(22.2);await j.keys([jump],6);await j.keys([right,jump],28,35);await feet(j,windy,48);
+  await j.walk(62);
+  await j.keys([jump],9);await j.keys([right,jump],30,35);await feet(j,windy,45);
+  await until(j,right,s=>s.room===gully);await j.tick(12);await feet(j,gully,62);
+  await until(j,left,s=>s.room===windy);await j.tick(12);await feet(j,windy,45);
+  expect(await j.raw()).toEqual(purse);
+  expect(await page.evaluate(()=>
+    ((window as unknown as W).__game.scene as Play).ents.some(e=>'key' in e && e.key==='coins:p_wind:27,7'))).toBe(false);
+});
+
+const windyRoom='p_wind',hookRoom='p_shrine';
+const watchReady={ 'design:rear':1,p_watch_route_clear:1,p_watch_route_call:1,p_watch_route_ready:1 };
+async function dryHookFeet(j:J,room:string,f:number) {
+  const state=await j.read();
+  expect(state,JSON.stringify(state)).toMatchObject({room,f,g:true,wet:false,air:600,deaths:0});
+  expect(state.hp).toBeGreaterThanOrEqual(3);
+}
+async function windToShrineRoof(j:J) {
+  const hop=async(dir:string,n:number,start=6)=>{await j.keys([jump],start);await j.keys([dir,jump],n,35);};
+  const double=async(dir:string,n:number)=>{await j.keys([jump],17,1);await j.keys([dir,jump],n,36);};
+  await j.walk(67.5);
+  await hop(left,29);await dryHookFeet(j,windyRoom,42);
+  await j.walk(60.6);await hop(left,25);await dryHookFeet(j,windyRoom,39);
+  await j.walk(55.3,.65);await hop(left,24);await dryHookFeet(j,windyRoom,36);
+  await j.walk(49.8);
+  await j.keys([jump],17,1);await j.keys([jump],26,36);await dryHookFeet(j,windyRoom,32);
+  await j.walk(44);await double(left,26);await dryHookFeet(j,windyRoom,28);
+  await j.walk(39.3);await double(right,30);await dryHookFeet(j,windyRoom,24);
+  await j.walk(42);await double(left,24);await dryHookFeet(j,windyRoom,20);
+  await j.walk(39.4);await double(right,24);await dryHookFeet(j,windyRoom,16);
+  await j.walk(41.4);await hop(left,23);await dryHookFeet(j,windyRoom,13);
+  await j.walk(14.5,.17);await dryHookFeet(j,windyRoom,13);
+  for(const f of [7,3]) {
+    await j.keys([jump],17,1);await j.keys([jump],24,36);await dryHookFeet(j,windyRoom,f);
+  }
+}
+async function descendHookHatch(j:J) {
+  await j.walk(16.6,.21);await j.tick(24);await dryHookFeet(j,hookRoom,15);
+  await j.walk(15.5);
+  for(let f=18;f<=48;f+=3) {
+    await j.keys([down,jump],2,25);await dryHookFeet(j,hookRoom,f);
+  }
+  await j.keys([down,jump],2,18);
+  expect(await j.read()).toMatchObject({room:windyRoom,air:600,deaths:0});
+}
+async function climbHookHatch(j:J) {
+  await j.keys([jump],16);
+  expect((await j.read()).room).toBe(hookRoom);
+  await j.tick(28);
+  await j.walk(15.5);await dryHookFeet(j,hookRoom,48);
+  for(let f=45;f>=12;f-=3) {
+    await j.keys([jump],38,10);await dryHookFeet(j,hookRoom,f);
+  }
+  await j.walk(16.6,.21);await j.keys([jump],8);
+  await j.keys([right,jump],26,36);await dryHookFeet(j,hookRoom,11);
+}
+
+test('Святилище крюка: настоящий подъём с Уступа, уход без дара, Нить один раз и старый формат победы',async({page},info)=>{
+  const j=await boot(page,windyRoom,1,1,1,{flags:watchReady});
+  const raw=await j.raw();
+  expect(raw.flags['boss:dark']).toBeUndefined();
+  expect(raw.bosses).toContain('dark');
+  await dryHookFeet(j,windyRoom,45);
+  await windToShrineRoof(j);
+  expect(await j.preview()).toBe(hookRoom);
+  const enteringHp=(await j.read()).hp;
+  await j.snapshot(info,'067-open-wind-hatch');
+  await climbHookHatch(j);
+  expect((await j.read()).abilities).not.toContain('hook');
+  await descendHookHatch(j); // The roof is reciprocal before touching the altar.
+  const ledge=await j.read();
+  if(ledge.f!==3){
+    await j.walk(14.5,.17);
+    for(const f of [7,3].filter(f=>f<ledge.f)){
+      await j.keys([jump],17,1);await j.keys([jump],24,36);await dryHookFeet(j,windyRoom,f);
+    }
+  }
+  await climbHookHatch(j);
+  await j.walk(29.8);
+  expect((await j.read()).abilities).not.toContain('hook');
+  await until(j,right,s=>s.abilities.includes('hook'));
+  await page.waitForFunction(()=>((window as unknown as W).__game.scene as Play).modal?.tapAdvance===true);
+  await j.tick(35);
+  await j.snapshot(info,'067-hook-native-lesson');
+  const rewarded=await j.raw();
+  expect(rewarded).toMatchObject({coins:raw.coins,collected:raw.collected,bosses:raw.bosses});
+  expect(rewarded.abilities).toEqual([...raw.abilities,'hook']);
+  await j.tick(15);await j.keys(['Enter'],2,15);
+  await j.walk(39.5);
+  await j.keys(['KeyC'],1);
+  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).player.state)).toBe('hook');
+  await j.tick(100);await dryHookFeet(j,hookRoom,11);
+  await j.snapshot(info,'067-practice-ring-dry');
+  await j.walk(59.5);expect(await j.preview()).toBeUndefined();
+  await descendHookHatch(j);
+  expect((await j.read()).hp).toBe(enteringHp);
+  expect((await j.raw()).abilities.filter((key:string)=>key==='hook')).toHaveLength(1);
+  await page.reload();await page.waitForFunction(()=>!!(window as unknown as W).__loop);
+  await j.tick(15);await j.keys(['Enter'],3,2);
+  if(await page.evaluate(()=>((window as unknown as W).__game.scene as Title).page)==='news')await j.keys(['Escape'],2,2);
+  await j.keys(['Enter'],2,70);
+  expect(await j.read()).toMatchObject({abilities:[...raw.abilities,'hook'],coins:raw.coins,collected:raw.collected});
+});
+
+test('Святилище крюка: старая запись без рукояти безопасно возвращается на Уступ, даже с сохранённой Нитью',async({page})=>{
+  const flags={...watchReady,p_watch_route_ready:0};
+  const abilities=[...originals.abilities,'hook'];
+  const j=await boot(page,hookRoom,1,1,1,{flags,abilities});
+  await dryHookFeet(j,windyRoom,45);
+  expect(await j.raw()).toMatchObject({room:windyRoom,saveId:windyRoom,abilities,coins:originals.coins,collected:originals.collected});
+  const gateFrom=(r:string,x:number,f:number)=>j.fixture(r,x,f);
+  await gateFrom(windyRoom,14.5,3);await j.tick(8);await dryHookFeet(j,windyRoom,3);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([jump],35,30);await dryHookFeet(j,windyRoom,3);
+  await gateFrom(hookRoom,15.5,48);await j.tick(8);await dryHookFeet(j,hookRoom,48);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([down,jump],2,32);await dryHookFeet(j,hookRoom,50);
+});
+
+test('Святилище крюка: рукоять без победы не открывает ни одну грань и не пробуждает алтарь',async({page})=>{
+  const j=await boot(page,windyRoom,1,1,1,{flags:watchReady,bosses:['nahang','bronze']});
+  await j.fixture(windyRoom,14.5,3);await j.tick(8);await dryHookFeet(j,windyRoom,3);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([jump],35,30);await dryHookFeet(j,windyRoom,3);
+  await j.fixture(hookRoom,15.5,48);await j.tick(8);await dryHookFeet(j,hookRoom,48);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([down,jump],2,32);await dryHookFeet(j,hookRoom,50);
+  await j.fixture(hookRoom,30.5,11);await j.tick(8);await j.walk(31.5);
+  expect((await j.read()).abilities).not.toContain('hook');
+});
+
+test('Карниз страховки: от Святилища к кольцу, настоящий зацеп и сухой возврат',async({page},info)=>{
+  const ledge='p_relief_ledge';
+  const abilities=[...originals.abilities,'hook'];
+  const j=await boot(page,hookRoom,1,1,1,{flags:watchReady,abilities});
+  const old=await j.raw();
+  expect(old.flags.pamir_rope_set).toBeUndefined();
+  await dryHookFeet(j,hookRoom,48);
+  await j.walk(15.5);
+  for(let f=45;f>=12;f-=3){
+    await j.keys([jump],38,10);await dryHookFeet(j,hookRoom,f);
+  }
+  await j.walk(16.6,.21);
+  await page.keyboard.down(jump);
+  try{await j.tick(8);await j.keys([right],26);}finally{await page.keyboard.up(jump);}
+  await j.tick(36);await dryHookFeet(j,hookRoom,11);
+  await j.walk(86.5,.32);
+  expect(await j.preview()).toBe(ledge);
+  await until(j,right,s=>s.room===ledge);await j.tick(12);
+  await feet(j,ledge,28);expect(await j.preview()).toBe(hookRoom);
+  const hop=async(dir:string,first:number,second:number)=>{
+    await page.keyboard.down(jump);
+    try{await j.tick(first);await j.keys([dir],second);}finally{await page.keyboard.up(jump);}
+    await j.tick(35);
+  };
+  // Let the dry catch receive a deliberate undershoot, then retreat on the
+  // lower brace by an ordinary jump rather than using the nearby ring.
+  await j.walk(47.15);await j.keys([right],27,35);
+  await feet(j,ledge,32);
+  const failed=await j.raw();expect(failed).toEqual(old);
+  await j.snapshot(info,'068-dry-missed-ring');
+  await j.walk(50.5);await hop(left,10,13);await feet(j,ledge,30);
+  await j.walk(48.3);await hop(left,8,15);await feet(j,ledge,28);
+  await j.walk(47.15);
+  await j.keys([right,'KeyC'],1);
+  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).player.state)).toBe('hook');
+  expect(await j.raw()).toEqual(old);
+  await until(j,right,s=>s.flags.pamir_rope_set===1);
+  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).toast?.text)).toContain('пока в породе');
+  const latched=await j.raw();
+  expect(latched).toMatchObject({coins:old.coins,collected:old.collected,abilities,bosses:old.bosses,
+    saveId:old.saveId,flags:{...old.flags,pamir_rope_set:1}});
+  await j.keys([right],34,35);await feet(j,ledge,27);
+  await j.snapshot(info,'068-ring-after-authentic-latch');
+  expect(await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return [0,50].flatMap(y=>[73,74,75,76].map(x=>p.map.get(x,y)));
+  })).toEqual(Array(8).fill(1));
+  await j.walk(50.5);await j.tick(34);await feet(j,ledge,32);
+  await hop(left,10,13);await feet(j,ledge,30);
+  await j.walk(48.3);await hop(left,8,15);await feet(j,ledge,28);
+  await j.walk(2.5);await until(j,left,s=>s.room===hookRoom);await j.tick(12);await feet(j,hookRoom,11);
+  await j.walk(86.5,.32);await until(j,right,s=>s.room===ledge);await j.tick(12);await feet(j,ledge,28);
+  await j.walk(47.15);await j.keys([right,'KeyC'],30,40);
+  expect(await j.raw()).toEqual(latched);
+});
+
+test('Карниз страховки: старый адрес без Нити и обе реальные грани закрыты',async({page})=>{
+  const ledge='p_relief_ledge';
+  const j=await boot(page,ledge,1,1,1,{flags:watchReady});
+  expect(await j.read()).toMatchObject({room:hookRoom,abilities:originals.abilities,coins:originals.coins,collected:originals.collected});
+  await j.fixture(hookRoom,86.5,11);await j.tick(8);
+  await j.keys([right],60,15);await feet(j,hookRoom,11);expect(await j.preview()).toBeUndefined();
+  await j.fixture(ledge,2.5,28);await j.tick(8);
+  await j.keys([left],60,15);await feet(j,ledge,28);expect(await j.preview()).toBeUndefined();
+  const raw=await j.raw();
+  expect(raw.flags.pamir_rope_set).toBeUndefined();
+  expect(raw.abilities).toEqual(originals.abilities);
+});

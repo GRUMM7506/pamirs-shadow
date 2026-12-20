@@ -1,3 +1,4 @@
+import { isAuthoredWindLedge } from '../../world/expedition-wind-ledge';
 /** Враги: 19 видов с разным поведением и читаемыми телеграфами атак. */
 import { TILE, VIEW_H, VIEW_W } from '../../config';
 import { animFrame, drawFrame, getAtlas, type Frame } from '../../gfx/atlas';
@@ -1277,10 +1278,18 @@ export class Eagle extends Enemy {
   override update(p: Play): void {
     if (!this.base(p)) return;
     const pl = p.player;
+    // In Expedition the upper lip and the inlet are marked safe retreats.
+    // Do not reacquire through that rock; a committed dive still plays out.
+    const perched = isAuthoredWindLedge(p.def);
+    const canHunt = !perched || (pl.cx > 54*TILE && pl.cx < 66*TILE && pl.cy > 37*TILE);
+    if (!canHunt && this.state === 1) {
+      this.windup = 0;
+      this.setState(0);
+    }
     if (this.state === 0) {
       this.move(p, this.facing * 1.1, (this.homeY - this.y) * 0.05);
       if (Math.abs(this.x - this.homeX) > 100) this.facing = this.x > this.homeX ? -1 : 1;
-      if (Math.abs(pl.cx - this.cx) < 120 && pl.cy > this.cy && this.stateT > 80) {
+      if (canHunt && Math.abs(pl.cx - this.cx) < 120 && pl.cy > this.cy && this.stateT > 80) {
         this.setState(1);
         this.windup = 26;
         sound.sfx('screech', 0.9, 0.6);

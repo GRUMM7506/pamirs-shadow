@@ -1,3 +1,5 @@
+import { canTakeHook, hookShrineUnlocked, isAuthoredHookShrine } from '../../world/expedition-hook-shrine';
+import { expeditionHookLesson } from '../../story/expedition-hook';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { isAuthoredCaveMouth } from '../../world/cave-mouth';
 import { canTakeWings, isAuthoredWingShrine } from '../../world/wing-shrine';
@@ -694,6 +696,7 @@ export { ABILITY_INFO } from '../../story/abilities';
 export class Shrine extends Entity {
   taken: boolean;
   private readonly authoredWing: boolean;
+  private readonly authoredHook: boolean;
   constructor(
     tx: number,
     ty: number,
@@ -708,9 +711,11 @@ export class Shrine extends Entity {
     this.y = (ty + 1) * TILE - 28;
     this.taken = p.has(ability);
     this.authoredWing = expedition && !atlas && !p.rush && ability === 'double' && isAuthoredWingShrine(p.def);
+    this.authoredHook = expedition && !atlas && !p.rush && ability === 'hook' && isAuthoredHookShrine(p.def);
   }
   private offered(p: Play): boolean {
     return !this.taken && (this.authoredWing ? publicNames(p.save.flags)
+      : this.authoredHook ? hookShrineUnlocked(p.save)
       : !this.needFlag || (p.save.flags[this.needFlag] ?? 0) > 0);
   }
   override update(p: Play): void {
@@ -721,6 +726,7 @@ export class Shrine extends Entity {
   override onTouch(p: Play): void {
     if (!this.offered(p) || p.has(this.ability)) return;
     if (this.authoredWing && !canTakeWings(p.save.flags, p.player, { bottom: this.y + this.h, cx: this.cx })) return;
+    if (this.authoredHook && !canTakeHook(p.save, p.player, { bottom: this.y + this.h, cx: this.cx })) return;
     this.taken = true;
     p.save.abilities.push(this.ability);
     p.hitstop = 30;
@@ -732,7 +738,9 @@ export class Shrine extends Entity {
     p.autosave();
     void import('../../ui/dialog').then((m) => {
       if (this.authoredWing && (p.modal || !isAuthoredWingShrine(p.def))) return;
+      if (this.authoredHook && (p.modal || !isAuthoredHookShrine(p.def))) return;
       const lesson = this.authoredWing ? { ...expeditionWingLesson[p.game.settings.lang], tapAdvance: true }
+        : this.authoredHook ? { ...expeditionHookLesson[p.game.settings.lang], tapAdvance: true }
         : expedition && !atlas && p.def.id === 'r_shrine' && this.ability === 'light'
           ? expeditionLightLesson[p.game.settings.lang] : undefined;
       p.modal = m.abilityModal(p, this.ability, lesson);

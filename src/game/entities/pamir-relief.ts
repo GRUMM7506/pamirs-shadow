@@ -1,3 +1,5 @@
+import { getLang } from '../../ui/i18n';
+import { isAuthoredReliefLedge, RELIEF_LEDGE_LAYOUT } from '../../world/expedition-relief-ledge';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawStoryProp } from '../../gfx/story-props';
@@ -30,7 +32,15 @@ export class RescueAnchor extends Anchor {
     p.save.flags[ROPE] = 1;
     p.autosave();
     sound.sfx('lever');
-    p.toastMsg('Страховка защёлкнулась. Теперь наверх, к лебёдке.', '#ffe0a2');
+    const [left,right,y]=RELIEF_LEDGE_LAYOUT.windlass;
+    const authored=p.def&&isAuthoredReliefLedge(p.def);
+    const open=authored&&p.def.rows[y]?.slice(left,right+1)==='.'.repeat(right-left+1);
+    const copy=authored?({
+      ru:open?'Страховка закреплена. К лебёдке — через верхний люк.':'Страховка закреплена. Верхний люк к лебёдке пока в породе.',
+      tg:open?'Таноб маҳкам шуд. Ба ғарғара аз даричаи боло рав.':'Таноб маҳкам шуд. Даричаи болои ғарғара ҳоло дар санг аст.',
+      en:open?'The safety line is secured. Take the roof hatch to the winch.':'The safety line is secured. Rock still seals the hatch to the winch.',
+    })[getLang()]:'Страховка защёлкнулась. Теперь наверх, к лебёдке.';
+    p.toastMsg(copy,'#ffe0a2');
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {

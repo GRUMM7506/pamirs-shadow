@@ -20,14 +20,14 @@ function arrived() {
 test.each(['ru','tg','en'] as const)('the live west route keeps advancing after a room was visited (%s)',lang=>{
   setLang(lang);
   const s=arrived();
-  Object.assign(s.flags,{'design:lift':1,'design:west':1,'design:net':1,'design:rear':1});
+  Object.assign(s.flags,{'design:lift':1,'design:west':1,'design:net':1,'design:rear':1,p_watch_route_ready:1});
   s.visited=EXPEDITION.map(r=>r.id);
   const pairs=[
     ['k_siphon','k_bellows'],['k_bellows','k_bucket'],['k_bucket','k_lift'],
     ['k_lift','k_scale'],['k_scale','l_weight'],['l_weight','l_rock'],
     ['l_rock','l_spur'],['l_spur','l_threads'],['l_threads','l_crown'],
     ['l_crown','l_beach'],['l_beach','l_wheel'],['l_wheel','v_roof'],
-    ['v_roof','v_ribs'],['v_ribs','p_shelter'],['p_shelter','p_sail'],['p_sail','p_whistle'],['p_whistle','p_bowl'],['p_bowl','p_back'],['p_back','p_turn'],['p_turn','p_watch_board'],['p_watch_board','p_watch_gully'],['l_ladder','l_pier'],
+    ['v_roof','v_ribs'],['v_ribs','p_shelter'],['p_shelter','p_sail'],['p_sail','p_whistle'],['p_whistle','p_bowl'],['p_bowl','p_back'],['p_back','p_turn'],['p_turn','p_watch_board'],['p_watch_board','p_watch_gully'],['p_wind','p_shrine'],['l_ladder','l_pier'],
   ] as const;
   const before=structuredClone(s);
   for(const [id,target] of pairs){
@@ -91,7 +91,7 @@ test.each(['expedition','classic','atlas'])('pause and map use west route only i
   else expect(goal).toEqual(whereNext(save));
 });
 
-test('the Board and Gully prompt the actual pin, call and handle in order, never the sealed Wind', () => {
+test('the journal prompts the pin, call and handle before the ungated Wind; it points to the shrine only after real proofs', () => {
   const s = arrived();
   const goal = (id:string) => expeditionWestGoal(s,id,fromLive);
   expect(goal('p_turn')?.room).toBe('p_turn');
@@ -106,5 +106,15 @@ test('the Board and Gully prompt the actual pin, call and handle in order, never
   expect(goal('p_watch_board')).toMatchObject({room:'p_watch_board',text:expect.stringContaining('рукояти')});
   s.flags.p_watch_route_ready = 1;
   expect(goal('p_watch_board')?.room).toBe('p_watch_gully');
-  expect(goal('p_watch_gully')?.room).toBe('p_watch_board');
+  expect(goal('p_watch_gully')?.room).toBe('p_wind');
+  s.bosses=[];
+  expect(goal('p_wind')?.room).toBe('p_watch_gully');
+  s.bosses.push('dark'); // The original boss list is sufficient, not a fresh raw flag.
+  expect(goal('p_wind')?.room).toBe('p_shrine');
+  expect(goal('p_shrine')).toMatchObject({room:'p_shrine',text:expect.stringContaining('алтарю')});
+  s.abilities.push('hook');
+  expect(goal('p_shrine')?.room).toBe('p_relief_ledge');
+  expect(goal('p_relief_ledge')).toMatchObject({room:'p_relief_ledge',text:expect.stringContaining('кольцо')});
+  s.flags.pamir_rope_set=1;
+  expect(goal('p_relief_ledge')?.room).toBe('p_shrine');
 });

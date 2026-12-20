@@ -2,6 +2,7 @@
 import { TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
 import { KISHLAK_TREADS } from '../world/expedition-kishlak';
+import { isAuthoredWindLedge, WIND_LEDGE_TREADS, WIND_LEDGE_VAULT_TREADS } from '../world/expedition-wind-ledge';
 import { isAuthoredWatchBoard, WATCH_BOARD_LAYOUT as B } from '../world/expedition-watch-board';
 import type { RoomDef } from '../world/room';
 import { hash2 } from '../engine/rng';
@@ -169,6 +170,57 @@ function watchBoard(a: Architecture): void {
   p.circle(403, 61, 7, '#8f7661', false);
   a.bolt(403, 61);
   a.lamp(428, 93);
+}
+
+/** Back the actual one-way braces at both bends. No decorations in the
+ * covered cache, beyond the ice wall, or at an unbuilt shrine shaft. */
+export function expeditionWindLedgeArchitecture(d: RoomDef): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
+  if (!isAuthoredWindLedge(d)) return undefined;
+  return (ctx, glows) => {
+    const a = new Architecture(glows, 65 * TILE, d.w * CELL_W * TILE);
+    const x = (t: number) => t * TILE;
+    for (const [l, r, f] of WIND_LEDGE_TREADS) {
+      const floor = x(f), left = x(l) + 5, guide = x(r + 1) - 6;
+      if (f >= 36) {
+        const footing = x(48);
+        a.beam(left, floor + 2, left + 5, footing, 5, iron);
+        a.beam(left + 5, footing - 7, guide, floor + 3, 3, iron);
+        a.footing(left + 5, footing, iron);
+      } else {
+        const west = l < 40;
+        const anchor = x(west ? 31 : 53);
+        a.beam(west ? guide : left, floor + 4, anchor, floor + 39, 4, iron);
+        a.beam(anchor, floor + 24, anchor, floor + 43, 5, iron);
+        a.bolt(anchor, floor + 38);
+      }
+      a.bolt(left, floor + 4);
+      a.bolt(guide, floor + 4);
+    }
+    // The old concealed vault has a backed service stair rather than
+    // floating steps and an outdoor sky seen through solid mountain.
+    a.poly('#293047', [[x(16),x(49)],[x(28),x(49)],[x(28),x(64)],[x(12),x(64)],[x(12),x(58)],[x(16),x(57)]]);
+    for (let y=x(50);y<x(64);y+=9) {
+      const start = y < x(58) ? x(16) : x(12);
+      a.p.line(start,y,x(28),y,'#38405a');
+      a.p.line(start,y+1,x(28),y+1,'#242b40');
+      for (let xx=start+4+(y%19);xx<x(28)-4;xx+=32)
+        a.p.line(xx,y,xx+1,y+8,'#242b40');
+    }
+    const upright=x(24)-4;
+    a.beam(upright,x(50),upright,x(64),5);
+    a.footing(upright,x(64));
+    for (const [l,r,f] of WIND_LEDGE_VAULT_TREADS) {
+      const y=x(f),left=x(l)+5,right=x(r+1)-6;
+      a.beam(left,y+4,upright,y+21,4);
+      a.bolt(left,y+4);
+      a.bolt(right,y+4);
+    }
+    // Cold glaze stops at the sheltered rim; a small protected lamp
+    // gives the player a destination without pointing to the roof variant.
+    a.beam(x(12), x(12), x(30), x(12), 3);
+    a.lamp(x(12) + 4, x(10), '#dfb484');
+    ctx.drawImage(a.p.toCanvas(), 0, 0);
+  };
 }
 
 /** The larger Expedition post is bolted to its own live walkways, not to

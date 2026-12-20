@@ -1,3 +1,5 @@
+import { RELIEF_ROPE_FLAG } from '../world/expedition-relief-ledge';
+import { HOOK_SHRINE_GATE, hookShrineUnlocked } from '../world/expedition-hook-shrine';
 import { isWatchGullyRule, watchGullyPasses } from '../world/watch-gully-seam';
 import { TURN_REAR_FLAG } from '../world/expedition-turn-platform';
 import { shelterSailUnlocked, STONE_SHELTER_SAIL_GATE } from '../world/expedition-stone-shelter';
@@ -9,7 +11,7 @@ import { local } from './lost-address';
 
 type Words = [ru:string,tg:string,en:string];
 type Step = [room:string, ...text:Words];
-type Stop = { next: readonly Step[]; back: Step; wait?: [flag:string,...text:Words]; permission?: string; followUp?: [flag:string, after:string, ...text:Words] };
+type Stop = { next: readonly Step[]; back: Step; wait?: [flag:string,...text:Words]; permission?: string; followUp?: [flag:string, after:string, ...text:Words]; forwardAfter?: string };
 
 import { WATCH_ROUTE as W } from '../world/pamir-watch-route';
 
@@ -172,7 +174,7 @@ const route: Record<string,Stop> = {
     back:['p_turn','На Оборотную площадку — по полу направо.',
       'Ба майдончаи бозгашт аз фарши рост рав.',
       'Follow the floor right to the Turn Platform.']},
-  p_watch_gully:{wait:[W.clear,'Чека под снежной меткой. Прыгни над ней и ударь вниз.',
+  p_watch_gully:{forwardAfter:W.ready,wait:[W.clear,'Чека под снежной меткой. Прыгни над ней и ударь вниз.',
     'Бандак зери нишони барф аст. Аз болояш ҷаҳ ва ба поён зарба зан.',
     'The pin is beneath the snow mark. Jump over it and strike down.'],
     next:[['p_wind','Ветреный уступ за нижним левым ходом.',
@@ -180,6 +182,26 @@ const route: Record<string,Stop> = {
     back:['p_watch_board','К журналу и трубе — по верхней полке направо.',
       'Ба дафтар ва қубур аз рафи боло ба рост рав.',
       'Take the upper shelf right to the ledger and speaking tube.']},
+  p_wind:{next:[['p_shrine','От верхней площадки по скобам над головой — к Святилищу крюка.',
+    'Аз майдончаи боло бо чангаҳои болои сар ба зиёратгоҳ баро.',
+    'Take the braces above the upper terrace to the Hook Shrine.']],back:['p_watch_gully','Дождись, пока ленты опадут. К Желобу спустись по скобам и иди направо.',
+    'Таваққуфро интизор шав. Ба нова аз чангаҳо фуро, сипас ба рост рав.',
+    'Wait for the ribbons to slacken. To return, descend the braces and go right to the Gully.']},
+  p_shrine:{next:[['p_relief_ledge','От кольца святилища иди по сухому проходу направо, к страховке.',
+    'Аз ҳалқаи зиёратгоҳ бо роҳи хушк ба рост, ба канори муҳофизатӣ рав.',
+    'From the shrine ring, follow the dry passage right to the Relief Ledge.']],back:['p_wind','К Ветреному уступу — по скобам вниз, через тот же люк. Нить для возврата не нужна.',
+    'Ба лабаи бодхӯр аз чангаҳо фуро ва аз ҳамон дарича гузар. Барои бозгашт Ришта лозим нест.',
+    'Follow the braces down and take the same hatch back to the Windy Ledge. No Thread needed.']},
+  p_relief_ledge:{next:[['p_relief_winch','По натянутому канату поднимись к верхнему люку лебёдки.',
+    'Аз таноби кашида ба даричаи болои ғарғара баро.',
+    'Climb to the winch hatch above the taut line.']],
+    wait:[RELIEF_ROPE_FLAG,'На белой метке наведи Нить на кольцо и нажми рывок.',
+      'Аз нишони сафед Риштаро ба ҳалқа равона кун ва ҷаст зан.',
+      'At the pale mark, aim the Thread at the ring and press Dash.'],
+    back:['p_shrine','Канат держится; люк лебёдки пока в породе. К святилищу можно вернуться налево.',
+      'Таноб устувор аст; даричаи ғарғара ҳоло дар санг аст. Ба зиёратгоҳ ба чап баргард.',
+      'The line holds, but the winch hatch is still sealed. Left returns to the shrine.']},
+
 
 };
 
@@ -207,6 +229,7 @@ function canOpen(s:SaveData,gate:string):boolean {
   if(isWatchGullyRule(gate))return watchGullyPasses(gate,key=>(s.flags[key]??0)>0);
   if(gate===FANN_SIPHON_GATE)return siphonUnlocked(s);
   if(gate===STONE_SHELTER_SAIL_GATE)return shelterSailUnlocked(s);
+  if(gate===HOOK_SHRINE_GATE)return hookShrineUnlocked(s);
   if(gate.startsWith('all:'))return gate.slice(4).split(',').every(key=>canOpen(s,key.trim()));
   if(gate.startsWith('ab:'))return s.abilities.some(a=>a===gate.slice(3));
   return (s.flags[gate]??0)>0;
@@ -230,11 +253,15 @@ export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomL
     return here('От журнала поднимись по двум ступеням к рукояти.',
       'Аз дафтар бо ду зина ба назди даста баро.',
       'From the ledger, take the two stairs up to the handle.');
+  if(room==='p_shrine'&&hookShrineUnlocked(s)&&!s.abilities.includes('hook'))
+    return here('По сухим скобам вверх к алтарю. Для подъёма Нить не нужна.',
+      'Бо чангаҳои хушк ба қурбонгоҳ баро. Барои боло рафтан Ришта лозим нест.',
+      'Take the dry braces up to the altar. No Thread needed for the climb.');
   if(stop.followUp){
     const [flag,after,...text]=stop.followUp;
     if((s.flags[after]??0)>0&&(s.flags[flag]??0)<=0)return here(...text);
   }
-  for(const step of stop.next){
+  for(const step of !stop.forwardAfter||canOpen(s,stop.forwardAfter)?stop.next:[]){
     const goal=go(step);
     if(goal)return goal;
   }

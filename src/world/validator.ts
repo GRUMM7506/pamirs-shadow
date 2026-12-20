@@ -1,4 +1,5 @@
 import { isAuthoredIceGully } from './expedition-ice-gully';
+import { HOOK_SHRINE_LAYOUT, HOOK_SHRINE_PROOFS,isAuthoredHookShrine } from './expedition-hook-shrine';
 import { watchGullyPasses, watchGullyRule } from './watch-gully-seam';
 import { isAuthoredTurnPlatform, TURN_REAR_FLAG } from './expedition-turn-platform';
 import { ladderDropOnly } from './expedition-ordinary-ladder';
@@ -542,10 +543,12 @@ export function validateWorld(
     for (const e of r.ents) {
       if (e.type === 'shrine') {
         const authoredWing = e.ability === 'double' && isAuthoredWingShrine(r.def);
+        const authoredHook = e.ability === 'hook' && isAuthoredHookShrine(r.def);
         const need = authoredWing ? SOGD_PUBLIC : typeof e.need === 'string' ? e.need : '';
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'ab:' + String(e.ability),
-          ...(need ? { need: 'flag:' + need as Key } : {}),
-          ...(authoredWing ? { stand: { x: e.x, y: e.y } } : {}),
+          ...(authoredHook ? { need: HOOK_SHRINE_PROOFS.map(flag => 'flag:' + flag as Key) }
+            : need ? { need: 'flag:' + need as Key } : {}),
+          ...(authoredWing || authoredHook ? { stand: { x: e.x, y: e.y } } : {}),
         });
       }
       if (e.type === 'caveBrace' && e.span !== true) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CAVE_BRACE });
@@ -1499,6 +1502,56 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     g.edge(from, g.node(ni, dir === 'u' ? 'up' : 'air', tx, ty));
   };
 
+  /** The flat synthetic pop can hit the Shrine's canopy and forget the
+   * resulting fall. Witness an actual Dash attachment and native release
+   * from BOTH directions: the shared anchor node does not retain facing.
+   * Both executions must reach the same real standing node, not merely
+   * touch a tile or pass through an arbitrary return checkpoint. */
+  const shrineRingLanding = (ri: number, ax: number, ay: number): number | undefined => {
+    const room = vrooms[ri]!;
+    const layout = HOOK_SHRINE_LAYOUT;
+    if (!ab.has('hook') || !isAuthoredHookShrine(room.def) || ax !== layout.practice[0] || ay !== layout.practice[1] ||
+        !room.ents.some(e => e.type === 'anchor' && e.x === ax && e.y === ay)) return;
+    const y = layout.altar[1];
+    const landing = g.ids.get(`${ri}|g|${ax},${y},0`);
+    if (landing === undefined) return;
+    const map = parseRoom(room.def).map;
+    grids[ri]!.forEach((v, i) => {
+      if (v === 1) map.set(i % room.w, Math.floor(i / room.w), T.SOLID);
+    });
+    const ring = { x: ax * TILE + 8, y: ay * TILE + 8, active: true };
+    for (const sx of [ax - 5, ax + 5]) {
+      if (!g.ids.has(`${ri}|g|${sx},${y},0`)) return;
+      const host = new SimHost(map, ab, (room.def.wind ?? 0) * gust);
+      host.anchors = () => [ring];
+      const p = new Player();
+      p.place(sx * TILE + 8 - p.body.w / 2, (y + 1) * TILE - p.body.h);
+      let safe = p.body.onGround(map) && !map.solidRect(p.x, p.y, p.body.w, p.body.h);
+      const tick = (input = 0) => {
+        if (!safe) return;
+        host.input.feed(input);
+        p.update(host);
+        safe = !p.inWater && p.x >= 0 && p.y >= 0 && p.x + p.body.w <= map.pw && p.bottom < map.ph &&
+          !map.spikeHit(p.x, p.y, p.body.w, p.body.h);
+      };
+      const state = () => p.state;
+      for (let i = 0; i < 3; i++) tick();
+      tick(BIT.dash);
+      if (!safe || state() !== 'hook' || p.hookTarget !== ring) return;
+      for (let i = 0; safe && state() === 'hook' && i < 55; i++) tick();
+      // An approach timeout or a collision that never reaches the ring is
+      // NOT evidence for the abstract anchor node.
+      if (!safe || state() !== 'normal' || Math.abs(p.cx - ring.x) > .5 || Math.abs(p.cy - ring.y) > .5 ||
+          p.body.vy !== -MOVE.hookPop) return;
+      for (let i = 0; safe && i < 80; i++) tick();
+      if (!safe || !p.onGround || p.bottom !== (y + 1) * TILE) return;
+      for (let i = 0; safe && Math.abs(p.cx - ring.x) > 4 && i < 90; i++) tick(p.cx < ring.x ? BIT.right : BIT.left);
+      for (let i = 0; safe && i < 10; i++) tick();
+      if (!safe || !p.onGround || p.bottom !== (y + 1) * TILE || Math.floor(p.cx / TILE) !== ax) return;
+    }
+    return landing;
+  };
+
   // Обработка узлов (очередь: узлы добавляются по ходу)
   for (let n = 0; n < g.refs.length; n++) {
     const r = g.refs[n]!;
@@ -1571,6 +1624,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       case 'a': {
         const room = vrooms[ri]!;
         for (const t of tpl.pop) play(n, ri, r.x, r.y + 1, t);
+        const nativeLanding = shrineRingLanding(ri, r.x, r.y);
+        if (nativeLanding !== undefined) g.edge(n, nativeLanding);
         for (const a of room.anchors) {
           if (a.requires && !keys.has(a.requires)) continue;
           if (a.x === r.x && a.y === r.y) continue;

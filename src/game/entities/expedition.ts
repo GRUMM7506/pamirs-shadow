@@ -4,6 +4,7 @@ import { carriageMotor } from '../../gfx/city-hardware';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { MovingPlatform } from './mech';
+import { windLedgeWind } from '../../world/expedition-wind-ledge';
 
 // The folded canopy is visible at the spikes but becomes a perch only at the stop.
 export class MarketLift extends MovingPlatform {
@@ -119,6 +120,30 @@ export class Cloth extends Entity {
     this.h = 20;
   }
   override render(c: CanvasRenderingContext2D, p: Play, x: number, y: number) {
+    if (this.kind === 'wind-ledge') {
+      const gust = windLedgeWind(54 * TILE, 33.4 * TILE, p.time) / .36;
+      for (const offset of [0, this.w - 1]) {
+        c.fillStyle = '#553e44';
+        c.fillRect(x + offset - 2, y - 2, 5, TILE * 4 + 2);
+        c.fillStyle = '#aa876c';
+        c.fillRect(x + offset - 1, y - 2, 1, TILE * 4 + 2);
+        c.fillStyle = '#868a99';
+        c.fillRect(x + offset - 4, y + TILE * 4 - 5, 8, 5);
+      }
+      for (let i = 0; i < this.w; i++) {
+        const sag = Math.round(4 * Math.sin(i * Math.PI / this.w));
+        c.fillStyle = '#a78a74';
+        c.fillRect(x + i, y + sag, 1, 1);
+        if (i < 8 || i > this.w - 8 || (i - 8) % 16) continue;
+        for (let k = 0; k < 12; k++) {
+          const shift = Math.round(k * (.82 * gust + .065 * Math.sin(p.time * .13 + k * .35 + i)));
+          const tailY = Math.round(k * (1 - .32 * gust));
+          c.fillStyle = k === 2 || k === 9 ? '#e7b582' : (i % 32 === 8 ? '#be6667' : '#ba995a');
+          c.fillRect(x+i-2+shift,y+sag+1+tailY,k<8?5:3,1);
+        }
+      }
+      return;
+    }
     if (this.kind === 'kishlak') {
       // Tie both ends to actual posts on the western stone approach. Only
       // the tails lift in the gust; the rope and its dowels stay fixed.
