@@ -33,11 +33,11 @@ const masonry:Box[]=[
 ];
 const treads:Tread[]=[[8,14,11],[8,14,14],[8,14,17],[8,14,20]];
 
-function stone():Box[] {
-  const out:Box[]=[];
+function stone(throneLink:boolean):Box[] {
+  const out:Box[]=[],cuts=throneLink?[...galleries,[106,6,118,10] as Box]:galleries;
   for(let y=1;y<2*CELL_H-1;y++){
     const row=HISOR_DUNGEON_MASK[Math.floor(y/CELL_H)]!;
-    const solid=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!galleries.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+    const solid=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!cuts.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<4*CELL_W-1;){
       if(!solid(x)){x++;continue;}
       const from=x++;
@@ -49,7 +49,7 @@ function stone():Box[] {
 }
 
 /** A dry relief gallery above the old intake. The inhabited pool is optional. No Throne until its own card. */
-export function makeHisorDungeon(hallLink=false):RoomDef {
+export function makeHisorDungeon(hallLink=false,throneLink=false):RoomDef {
   const a=HISOR_DUNGEON_LAYOUT,[x,t,b]=a.hall,[ix,iy,iw]=a.intake;
   const openings:Box[]=hallLink?[[x,t,x,b]]:[];
   const ents:EntDef[]=[
@@ -78,8 +78,17 @@ export function makeHisorDungeon(hallLink=false):RoomDef {
   ];
   if(hallLink)ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:HISOR_HALL_DUNGEON_GATE,style:'light'});
 
+  if(throneLink){
+    const [rx,rt,rb]=a.throne;
+    openings.push([rx,rt,rx,rb]);
+    ents.push({type:'gate',x:rx,y:rt,w:1,h:rb-rt+1,flag:HISOR_WATCH_CHANGE_KEPT,style:'stone'});
+    ents.push({type:'sign',x:113,y:10,dir:'right',wall:true,
+      text:'К Тронному залу пропускают после того, как Сафар подменит караул. Фреска не ключ.',
+      textTg:'Пас аз қабул кардани навбат аз тарафи Сафар ба Толори тахт роҳ ҳаст. Нақш калид нест.',
+      textEn:'Safar must take the relief watch before the Throne Hall opens. The fresco is not a key.'});
+  }
   return build(HISOR_DUNGEON_ROOM,'Подземелье',-8,9,[...HISOR_DUNGEON_MASK],{
-    piers:[],sealBoundaries:true,openings,blocks:[...stone(),...masonry],steps:treads,
+    piers:[],sealBoundaries:true,openings,blocks:[...stone(throneLink),...masonry],steps:treads,
     water:[[11,24,23,32]],
   },ents,{
     zone:'hisor',indoor:true,dark:.51,sceneryDensity:.008,platformRating:3,puzzleRating:1,

@@ -1,3 +1,8 @@
+import { HISOR_THRONE_ROOM,isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
+import { hasHisorThroneCombatProof,hisorShadowWon } from '../world/hisor-throne-combat';
+import { authoredHisorThroneEndingAuthorized } from './entities/authored-hisor-throne-finale';
+import { SONG } from './lore';
+import { hisorThroneDawn } from './hisor-throne-ending';
 import { HISOR_DUNGEON_ROOM } from '../world/expedition-hisor-dungeon';
 import { HISOR_HALL_COUNT,HISOR_HALL_LAMPS,HISOR_HALL_OPEN,HISOR_HALL_ROOM,hisorHallDungeonReady,hisorHallLampCount,isAuthoredHisorHall } from '../world/expedition-hisor-hall';
 import { HISOR_OPEN_LEDGER_ROOM } from '../world/expedition-hisor-ledger';
@@ -541,7 +546,7 @@ export class Play implements Scene, PlayerHost {
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
     const recoverHisor = expedition && !atlas && !this.rush && entry === 'save' &&
-      (id===HISOR_GATE_ROOM||id===HISOR_SEAL_TRIAL_ROOM||id===HISOR_WATCH_CHANGE_ROOM||id===HISOR_WALL_ROOM||id===HISOR_TOWER_ROOM||id===HISOR_OPEN_LEDGER_ROOM||id===HISOR_HALL_ROOM||id===HISOR_DUNGEON_ROOM) &&
+      (id===HISOR_GATE_ROOM||id===HISOR_SEAL_TRIAL_ROOM||id===HISOR_WATCH_CHANGE_ROOM||id===HISOR_WALL_ROOM||id===HISOR_TOWER_ROOM||id===HISOR_OPEN_LEDGER_ROOM||id===HISOR_HALL_ROOM||id===HISOR_DUNGEON_ROOM||id===HISOR_THRONE_ROOM) &&
       hisorGateCheckpoint(this.save,getRoom(HISOR_GATE_ROOM),getRoom(HISOR_GATE_ALLEY)) !== HISOR_GATE_ROOM;
     if (recoverHisor) {
       id = this.save.room = HISOR_GATE_ALLEY;
@@ -555,6 +560,9 @@ export class Play implements Scene, PlayerHost {
     const recoverHisorDungeon=expedition&&!atlas&&!this.rush&&entry==='save'&&id===HISOR_DUNGEON_ROOM&&
       !hisorHallDungeonReady(this.save.flags);
     if(recoverHisorDungeon)id=this.save.room=this.save.saveId=HISOR_HALL_ROOM;
+    const recoverHisorThrone=expedition&&!atlas&&!this.rush&&entry==='save'&&id===HISOR_THRONE_ROOM&&
+      !hasHisorThroneCombatProof(this.save);
+    if(recoverHisorThrone)id=this.save.room=this.save.saveId=hisorHallDungeonReady(this.save.flags)?HISOR_DUNGEON_ROOM:HISOR_GATE_ROOM;
     // A transferred pre-Expedition checkpoint may have the same address but no
     // deck flag. Start at the previous samovar, not inside a sealed Kishlak.
     if (expedition && !atlas && entry === 'save' && id === 'p_kishlak' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0) {
@@ -738,7 +746,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...ngExtras(this));
     this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
-    const roomBossWon = def.boss && (authoredPeak ? pamirLeopardWon(this.save)
+    const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition && !atlas && !this.rush && isAuthoredFannDark(def)
         ? darkWon(this.save.flags,this.save.bosses) : this.save.flags['boss:' + def.boss]);
     // вертикальные проходы в соседние комнаты помечены шевронами: дыра в полу — дорога, а не пропасть
@@ -793,7 +801,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
@@ -871,8 +879,10 @@ export class Play implements Scene, PlayerHost {
   /** Финал допускает подтверждённое решение или старую развязку без нового поста. */
   startEnding(choice?: PriceEnding): void {
     if (this.rush || this.endingT > 0) return;
+    const authored=expedition&&!atlas&&isAuthoredHisorThrone(this.def);
+    if(authored&&choice===undefined)return;
     if (choice !== undefined) {
-      if (!canChoosePriceEnding(this.save, choice)) return;
+      if (!(authored?authoredHisorThroneEndingAuthorized(this,choice):canChoosePriceEnding(this.save,choice))) return;
       this.save.ending = choice;
       this.save.flags['ending:' + choice] = 1;
       this.save.flags.hisor_finale_chosen = 1;
@@ -1610,7 +1620,7 @@ export class Play implements Scene, PlayerHost {
     if (this.endingT > 0) {
       this.endingT++;
       if (this.endingT === 150) {
-        void import('../ui/ending').then((m) => this.game.setScene(new m.Ending(this.game, this.save, this.slot), 60));
+        void import('../ui/ending').then((m) => this.game.setScene(new m.Ending(this.game,this.save,this.slot,expedition&&!atlas&&isAuthoredHisorThrone(this.def)), 60));
       }
     }
     if (this.toast && !this.bossIntro) {
@@ -1759,7 +1769,7 @@ export class Play implements Scene, PlayerHost {
     sound.underwater(pl.inWater && this.map.at(pl.cx, pl.body.y + 2) === T.WATER);
     // последняя схватка: если песня собрана, за воротами её поют — один раз свет возвращает силы
     const boss = this.bossActive as unknown as { bossId?: string; hp: number; maxHp: number } | null;
-    if (boss && boss.bossId === 'shadow' && !this.songSung && !this.rush && this.save.flags['song:all'] && boss.hp > 0 && boss.hp <= boss.maxHp / 2 && this.hp > 0) {
+    if (boss && boss.bossId === 'shadow' && !this.songSung && !this.rush && this.save.flags['song:all'] && (!expedition||atlas||!isAuthoredHisorThrone(this.def)||hisorThroneDawn(this.save).lines===SONG.length) && boss.hp > 0 && boss.hp <= boss.maxHp / 2 && this.hp > 0) {
       this.songSung = true;
       this.heal(3);
       this.gainLight(99);

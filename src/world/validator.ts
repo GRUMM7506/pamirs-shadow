@@ -1,3 +1,6 @@
+import { HISOR_GUARDIANS } from '../game/save';
+import { HISOR_THRONE_READY,HISOR_THRONE_HATCH,hisorThroneHatchPaired } from '../game/hisor-throne-ending';
+import { HISOR_THRONE_PROOF,isAuthoredHisorThrone } from './expedition-hisor-throne';
 import { HISOR_HALL_COUNT,HISOR_HALL_LAMPS,isAuthoredHisorHall } from './expedition-hisor-hall';
 import { isAuthoredHisorOpenLedger } from './expedition-hisor-ledger';
 import { HISOR_WATCH_CHANGE_KEPT,isAuthoredHisorWatchChange } from './expedition-hisor-watch-change';
@@ -740,9 +743,20 @@ export function validateWorld(
         }
       }
       if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
+      if (e.type==='hisorThroneKeeper'&&isAuthoredHisorThrone(r.def))keyItems.push({
+        room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+HISOR_THRONE_READY,
+        need:['flag:boss:shadow',...HISOR_THRONE_PROOF.map(flag=>'flag:'+flag)],
+      });
+      if (e.type==='hisorThroneHatchLever'&&hisorThroneHatchPaired(r.def,rooms.find(room=>room.id==='h_gate')))keyItems.push({
+        room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+HISOR_THRONE_HATCH,
+        need:['flag:'+HISOR_THRONE_READY,'flag:boss:shadow'],
+      });
       if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss),
         ...(e.boss==='leopard' && isAuthoredPamirPeak(r.def)
-          ? {need:['flag:pamir_relief_done','flag:p_return_report_sent','ab:hook']} : {}) });
+          ? {need:['flag:pamir_relief_done','flag:p_return_report_sent','ab:hook']}
+          : e.boss==='shadow'&&isAuthoredHisorThrone(r.def)
+            ? {stand:{x:e.x,y:e.y},need:[...HISOR_GUARDIANS.map(id=>'flag:boss:'+id),...HISOR_THRONE_PROOF.map(flag=>'flag:'+flag)]}
+            : {}) });
       if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc' || (e.type === 'millCargo' && !e.display) || e.type === 'lamb' || e.type === 'qitem' || e.type === 'flagspot')
         collectibles.push({ room: ri, x: e.x, y: e.y, what: `${e.type}@${r.def.id}` });
       // тайник должен быть достижим: проверяем середину его пола

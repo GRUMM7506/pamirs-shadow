@@ -12,6 +12,7 @@ import { drawLogo, drawOrnament, logoSize } from './titleart';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import type { SaveData } from '../game/save';
+import { hisorThroneEpilogue } from '../game/hisor-throne-ending';
 import { isBrightEnding, isPriceEnding, PRICE_FINALE, type PriceEnding } from '../game/price-ending';
 import { ENDING } from '../game/lore';
 import { writeSlot } from '../game/save';
@@ -76,13 +77,14 @@ export class Ending implements Scene {
     readonly game: Game,
     readonly save: SaveData,
     readonly slot: number,
+    authoredHisorThrone=false,
   ) {
     this.variant = isPriceEnding(save.ending) ? save.ending : null;
     this.isTrue = isBrightEnding(save);
     // портреты жителей для титров: в концовку могли прийти, не встретив никого в этой сессии
     void import('../game/entities/npcs').then((m) => m.registerCast());
     const lines = this.variant
-      ? [PRICE_FINALE[this.variant].name, ...PRICE_FINALE[this.variant].lines]
+      ? authoredHisorThrone?hisorThroneEpilogue(this.variant,game.settings.lang):[PRICE_FINALE[this.variant].name,...PRICE_FINALE[this.variant].lines]
       : [...(this.isTrue ? ENDING.true : ENDING.plain), ...epilogue(save)];
     this.text = lines.map((l) => wrapText(l, 360));
     for (let i = 0; i < 90; i++) this.stars.push({ x: Math.random() * VIEW_W, y: Math.random() * 150, s: Math.random() });

@@ -1,3 +1,5 @@
+import type { BossBot } from '../src/bot';
+import { BIT } from '../src/engine/input';
 import type { AdjacentCells } from '../src/gfx/adjacent-cells';
 import { expect,test,type Page,type TestInfo } from '@playwright/test';
 import type { Game } from '../src/game/game';
@@ -9,11 +11,12 @@ import type { Title } from '../src/ui/title';
 import type { SealTrial,WatchRelief } from '../src/game/entities/hisor-seal';
 import type { Gate,Lamp } from '../src/game/entities/mech';
 import type { Eagle,Knight,Golem,Fish,Jelly } from '../src/game/entities/enemies';
+import type { BossShot, GiantHand, Phantom, Shadow } from '../src/game/entities/bosses';
 import type { Sign } from '../src/game/entities/items';
 import type { TouchControls } from '../src/ui/touch';
 
 test.use({serviceWorkers:'block',viewport:{width:960,height:540}});
-type W=Window & {__game:Game;__loop:Loop};
+type W=Window & {__game:Game;__loop:Loop;__BossBot:typeof BossBot};
 const slot='expedition4:pamir_shadow_slot_0',gate='h_gate',trial='h_seal_test',alley='c_alley';
 const RAW='hisor_pressure_seen',READ='hisor_trace_read',KEPT='hisor_watch_kept',watch='h_watch_change',wall='h_wall',tower='h_tower',ledger='h_open_ledger';
 const left='ArrowLeft',right='ArrowRight',up='ArrowUp',down='ArrowDown',jump='Space',light='KeyV';
@@ -22,15 +25,16 @@ const oldList=['bronze','dark','leopard'];
 const LEDGER_DUTY='h_ledger_order_read',LEDGER_RECEIPT='h_ledger_receipt_read',LEDGER_DONE='h_ledger_witnessed';
 const hall='h_hall',HALL_OPEN='hall:open',BOWLS=['lamp:h_hall:3,13','lamp:h_hall:4,5','lamp:h_hall:26,5'] as const;
 const dungeon='h_dungeon',DUNGEON_FRESCO='hisor_dungeon',DUNGEON_VESSEL='vessel:h_dungeon:15,9';
+const throne='h_throne',SHADOW='boss:shadow',READY='hisor_finale_ready',HATCH='h_hatch';
 const towerCoin='coins:h_tower:24,6',towerSecret='secret:h_tower:24,9',towerLetter='qi:let_astronom';
 const payload={coins:117,collected:['coins:k_root:31,14','heart:p_star:4,14'],frescoes:['pamir_star'],
   equipped:[],amulets:['anchor'],maxHp:5,lightMax:3,deaths:0};
-type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean;withoutReport?:boolean;collected?:string[];swim?:boolean;visited?:string[]};
+type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean;withoutReport?:boolean;collected?:string[];swim?:boolean;visited?:string[];abilities?:SaveData['abilities'];noSideGear?:boolean};
 
 async function boot(page:Page,opts:Options={}) {
   const room=opts.room??gate,flags:Record<string,number>={...oldFlags,...opts.flags},bosses=opts.bosses??oldList;
   if(opts.withoutReport)delete flags.p_return_report_sent;
-  const abilities:SaveData['abilities']=opts.withoutLight?[]:['light'];
+  const abilities:SaveData['abilities']=opts.abilities??(opts.withoutLight?[]:['light']);
   if(opts.swim)abilities.push('swim');
   await page.addInitScript(({slot,room,flags,bosses,abilities,payload,visited})=>{
     let loop:Loop;
@@ -41,7 +45,8 @@ async function boot(page:Page,opts:Options={}) {
       version:3,room,saveId:room,...payload,flags,bosses,abilities,visited:['c_teahouse','c_alley','h_gate',room,...visited],
       ending:null,difficulty:'normal',
     }));
-  },{slot,room,flags,bosses,abilities,visited:opts.visited??[],payload:opts.collected?{...payload,collected:opts.collected}:payload});
+  },{slot,room,flags,bosses,abilities,visited:opts.visited??[],payload:{...payload,...(opts.collected?{collected:opts.collected}:{}),
+    ...(opts.noSideGear?{collected:[],frescoes:[],amulets:[]}:{}),}});
   const tick=(n:number)=>page.evaluate(n=>{const g=(window as unknown as W).__game;for(let i=0;i<n;i++)g.update();},n);
   const key=async(keys:string[],n:number,after=0)=>{
     for(const k of keys)await page.keyboard.down(k);
@@ -94,6 +99,10 @@ async function boot(page:Page,opts:Options={}) {
     const view=(p as unknown as {adjacent?:AdjacentCells}).adjacent?.margin(false,p.save.visited,hasGate,p.player.cx,p.player.cy);
     const wetFoes=p.def.id==='h_dungeon'?(p.ents.filter(e=>e.enemy&&('anim' in e)&&(e.anim==='fish'||e.anim==='jelly')) as (Fish|Jelly)[])
       .map(e=>({kind:e.anim,alive:!e.dead,state:e.state,windup:e.windup})):[];
+    const shadow=p.ents.find(e=>'bossId' in e&&e.bossId==='shadow') as Shadow|undefined;
+    const choice=p.modal&&'confirming' in p.modal&&'selected' in p.modal
+      ?p.modal as unknown as {confirming:boolean;selected:number}:null;
+    const activeAt=(x:number,y:number)=>p.map.solids.some(q=>q.x===x*16&&q.y===y*16&&q.active&&!q.oneWay);
     const golem=p.def.id==='h_hall'?target as Golem|undefined:undefined;
     const bowls=p.def.id==='h_hall'?p.ents.filter(e=>'charge' in e&&'need' in e&&'lit' in e) as Lamp[]:[];
     const hallWarning=p.def.id==='h_hall'?p.ents.find(e=>'text' in e && String(e.text).includes('Слева слышны шаги голема')) as Sign|undefined:undefined;
@@ -110,7 +119,13 @@ async function boot(page:Page,opts:Options={}) {
       lockedBottom:p.def.id==='h_watch_change'&&p.map.solids.some(q=>q.x===13*16&&q.y===33*16&&q.active&&!q.oneWay),
       eagle:p.def.id==='h_wall'&&target&&!target.dead?{state:target.state,windup:target.windup,x:target.cx/16,y:target.cy/16}:null,
       knight:p.def.id==='h_tower'&&target&&!target.dead?{state:target.state,windup:target.windup,x:target.cx/16}:null,
-      fake:p.fakeAlpha,hallWarning:hallWarning?.show,
+      activeFight:!!p.bossActive,locked:p.lockedDoors,endingT:p.endingT,
+      shadow:shadow&&!shadow.dead?{awake:shadow.awake,hp:shadow.hp,maxHp:shadow.maxHp,introT:shadow.introT,windup:shadow.windup,phase:shadow.phase}:null,
+      arenaBars:p.def.id==='h_throne'?[activeAt(60,6),activeAt(91,6)]:[],
+      throneWest:p.def.id==='h_throne'&&activeAt(0,40),throneRoof:p.def.id==='h_throne'&&activeAt(43,0),
+      gateThroneHatch:p.def.id==='h_gate'&&activeAt(13,33),dungeonThrone:p.def.id==='h_dungeon'&&activeAt(119,6),
+      expanseStone:p.def.id!=='h_throne'||[6,7,8,9,10,11,23,24,25,26,27,40,41,42,43,44].every(y=>p.map.get(y<17?119:59,y)===1),
+      fake:p.fakeAlpha,choice:choice?{selected:choice.selected,confirming:choice.confirming}:null,hallWarning:hallWarning?.show,
       hallStone:p.def.id!=='h_hall'||[40,41,42,43,44].every(y=>p.map.get(119,y)===1)
         ||p.map.solids.some(q=>q.x===119*16&&q.y===40*16&&q.active&&!q.oneWay),
       intakeCue:intakeCue?.show,
@@ -879,7 +894,7 @@ async function dungeonEnter(h:H){
   expect(await h.read()).toMatchObject({hallStone:false,margin:{known:dungeon,x:expect.any(Number)}});
   expect((await h.read()).margin!.x).toBeGreaterThan(0);
   await h.enter(right,dungeon);await h.tick(10);await h.standing(dungeon,11);
-  expect(await h.read()).toMatchObject({throneStone:true,dungeonGate:false});
+  expect(await h.read()).toMatchObject({dungeonGate:false});
 }
 async function dungeonExit(h:H){
   await h.walk(1.6);
@@ -928,8 +943,8 @@ test('089 Dungeon: actual no-report Archive witness unlocks both cameras; dry ca
   await h.key(['Enter'],1,5);
   expect((await h.raw()).frescoes.filter(f=>f===DUNGEON_FRESCO)).toHaveLength(1);
   expect((await h.raw()).collected).not.toContain(DUNGEON_VESSEL);
-  await h.key([right],87,8);
-  expect(await h.read()).toMatchObject({room:dungeon,throneStone:true,margin:{x:0},ending:null});
+  await h.walk(116.5);
+  expect(await h.read()).toMatchObject({room:dungeon,dungeonThrone:false,margin:{known:throne},ending:null});
   await h.walk(65.6);await h.key([left,jump],40,25);await h.standing(dungeon,11);
   await dungeonExit(h);
   await h.reload();await h.standing(ledger,3);
@@ -1012,4 +1027,274 @@ test('089 Dungeon: each lone proof is a physical barrier; valid old save returns
       }
     }finally{await c.close();}
   }
+});
+
+const throneProof={[READ]:1,[KEPT]:1,[HALL_OPEN]:1,[LEDGER_DONE]:1};
+const coreKit:SaveData['abilities']=['dash','pogo','wall','swim','light','double','hook'];
+
+async function intoThrone(h:H){
+  await h.standing(dungeon,11);
+  await h.walk(60.5);await h.key([right,jump],40,25);await h.standing(dungeon,11);
+  await h.walk(117.5);
+  expect(await h.read()).toMatchObject({dungeonThrone:false,margin:{known:throne}});
+  await h.enter(right,throne);await h.tick(8);await h.standing(throne,45);
+}
+async function throneClimb(h:H){
+  await h.walk(44.5);await h.standing(throne,45);
+  for(const f of [42,39,36,33,30,27,24,21,18,15,12]){
+    await h.key([jump],33,16);await h.standing(throne,f);
+  }
+}
+async function throneDescent(h:H){
+  await h.walk(44.5);await h.standing(throne,12);
+  for(const f of [15,18,21,24,27,30,33,36,39,42,45]){
+    await h.key([down,jump],1,29);await h.standing(throne,f);
+  }
+  await h.walk(1.7);await h.enter(left,dungeon);await h.tick(8);await h.standing(dungeon,11);
+}
+async function wakeShadow(h:H){
+  await h.walk(65.5);
+  expect(await h.read()).toMatchObject({shadow:{awake:true},arenaBars:[true,true],activeFight:true,locked:true,hp:5});
+}
+async function thruThroneRoof(h:H){
+  await h.walk(44.5);
+  for(const f of [9,6,3]){await h.key([jump],33,16);await h.standing(throne,f);}
+  await h.key([jump],33,16);await h.standing(gate,30);
+}
+async function gateThroughThroneRoof(h:H){
+  await h.walk(16.5);
+  // Gate-side return can stand at f15 (samovar) or f30 after climbing the hatch.
+  const f0=(await h.read()).f;
+  for(const f of [18,21,24,27,30].filter(f=>f>f0)){
+    await h.key([down,jump],1,29);await h.standing(gate,f);
+  }
+  await h.key([down,jump],1,29);await h.standing(throne,3);
+  await h.walk(44.5);
+  for(const f of [6,9,12]){await h.key([down,jump],1,29);await h.standing(throne,f);}
+}
+async function dismissThroneExplanation(h:H){
+  const initial=await h.read();
+  expect(initial.dialog).toMatchObject({i:0,len:5});
+  for(const i of [1,2,3,4]){
+    await nextArchiveLine(h);expect((await h.read()).dialog?.i).toBe(i);
+    expect((await h.raw()).flags[READY]).toBeUndefined();
+  }
+  await nextArchiveLine(h);
+  expect((await h.read()).dialog).toBeNull();
+}
+
+test('090 Throne: WATCH on both native seams, no early encounter on retreat, invalid history remains recoverable',async({browser},info)=>{
+  for(const mode of ['watch','no-watch','old-throne','old-five'] as const){
+    const c=await browser.newContext({serviceWorkers:'block'});
+    try{
+      const old=mode.startsWith('old'), five=mode==='old-five';
+      const h=await boot(await c.newPage(),{room:old?throne:dungeon,flags:{...throneProof,[KEPT]:mode==='watch'?1:-1},
+        withoutLight:true,withoutReport:true,...(five?{bosses:['dark','leopard']}: {})});
+      if(old){
+        await h.standing(five?alley:dungeon,five?13:11);
+        expect(await h.raw()).toMatchObject({room:five?alley:dungeon,flags:{[KEPT]:-1,[HALL_OPEN]:1,[LEDGER_DONE]:1},ending:null});
+        continue;
+      }
+      if(mode==='no-watch'){
+        await h.walk(60.5);await h.key([right,jump],40,25);await h.walk(117.5);
+        expect(await h.read()).toMatchObject({dungeonThrone:true,margin:{x:0}});
+        await h.key([right],35,6);await h.standing(dungeon,11);
+        continue;
+      }
+      await intoThrone(h);await throneClimb(h);await h.walk(58.5);
+      expect(await h.read()).toMatchObject({shadow:{awake:false},locked:false,arenaBars:[false,false],throneRoof:true,expanseStone:true});
+      await h.snapshot(info,'090-throne-retreat-before-wake');
+      await throneDescent(h);
+      expect((await h.raw()).flags[SHADOW]).toBeUndefined();
+    }finally{await c.close();}
+  }
+});
+
+test('090 Throne: eligible mixed historic win, actual speaking stop/fresh controls, separate hatch and confirmation',async({page},info)=>{
+  const h=await boot(page,{room:dungeon,flags:throneProof,bosses:[...oldList,'shadow'],withoutLight:true,withoutReport:true});
+  await intoThrone(h);await throneClimb(h);
+  expect(await h.read()).toMatchObject({shadow:null,locked:false,throneRoof:true,expanseStone:true,endingT:0});
+  await h.walk(54.5);await h.key([up],1,2);
+  expect((await h.raw()).flags[HATCH]).toBeUndefined();
+  await h.walk(103.5);
+  await h.key([jump,up],1,45);expect((await h.read()).dialog).toBeNull();
+  await h.key([up],1,3);
+  await nextArchiveLine(h);
+  await h.key(['Escape'],1,8);
+  expect((await h.raw()).flags[READY]).toBeUndefined();
+  await h.key([up],1,3);await dismissThroneExplanation(h);
+  expect(await h.raw()).toMatchObject({coins:payload.coins,ending:null,bosses:[...oldList,'shadow'],flags:{[READY]:1}});
+  expect((await h.raw()).flags[SHADOW]).toBeUndefined();
+  expect((await h.raw()).flags[HATCH]).toBeUndefined();
+  expect((await h.read()).throneRoof).toBe(true);
+  await h.snapshot(info,'090-keeper-fresh-acknowledgement');
+  await h.key([up],1,10);expect((await h.read()).choice).toMatchObject({selected:0,confirming:false});
+  await h.key([up],1,2);expect((await h.read()).choice?.selected).toBe(2);
+  await h.key(['Enter'],1,10);expect((await h.read()).choice?.confirming).toBe(false);
+  await h.key(['Escape'],1,10);expect((await h.read()).choice).toBeNull();
+  expect((await h.raw()).ending).toBeNull();
+  await h.walk(54.5);await h.key([up],1,4);
+  expect((await h.raw()).flags[HATCH]).toBe(1);expect((await h.raw()).ending).toBeNull();
+  await thruThroneRoof(h);expect((await h.read()).gateThroneHatch).toBe(false);
+  await h.snapshot(info,'090-return-hatch-gate-floor');
+  await gateThroughThroneRoof(h);
+  await h.walk(103.5);await h.key([up],1,10);
+  await h.key(['Enter'],26,3);
+  expect((await h.read()).choice).toMatchObject({confirming:true});
+  expect((await h.raw()).ending).toBeNull();
+  await h.key(['Escape'],1,10);expect((await h.read()).choice?.confirming).toBe(false);
+  await h.key(['Enter'],1,12);await h.key(['Enter'],1,3);
+  expect(await h.raw()).toMatchObject({coins:payload.coins,ending:'duty',flags:{[READY]:1,[HATCH]:1,'ending:duty':1,hisor_finale_chosen:1}});
+  expect((await h.raw()).flags['song:last']).toBeUndefined();
+  expect((await h.raw()).flags.p_return_report_sent).toBeUndefined();
+  expect((await h.read()).endingT).toBeGreaterThan(0);
+});
+
+test('090 Throne: actual attack and death return to the Gate samovar without ending or victory',async({page},info)=>{
+  const h=await boot(page,{room:gate,flags:{...throneProof,[HATCH]:1},withoutReport:true,abilities:coreKit});
+  await h.standing(gate,15);await gateThroughThroneRoof(h);await wakeShadow(h);
+  const outcome=await page.evaluate(()=>{
+    const g=(window as unknown as W).__game,p=g.scene as Play;
+    const b=p.bossActive as Shadow;let n=0,tell=false;
+    while(n++<12000&&(p.save.deaths===0||p.def.id!=='h_gate')){
+      g.update();if(b.windup>0)tell=true;
+    }
+    return {room:p.def.id,tell,deaths:p.save.deaths,flags:p.save.flags,ending:p.save.ending};
+  });
+  expect(outcome).toMatchObject({room:gate,tell:true,deaths:1,ending:null});
+  expect(outcome.flags[SHADOW]).toBeUndefined();
+  expect(outcome.flags[READY]).toBeUndefined();
+  await h.tick(9);
+  expect(await h.read()).toMatchObject({room:gate,f:15,g:true,hp:5});
+  await h.snapshot(info,'090-death-real-gate-samovar');
+});
+
+test('090 Throne: Normal input-only Shadow victory leaves the real finale choices to the player',async({page},info)=>{
+  const h=await boot(page,{room:dungeon,flags:throneProof,withoutReport:true,abilities:coreKit,noSideGear:true});
+  await intoThrone(h);await throneClimb(h);
+  await h.walk(63.5);
+  for(let i=0;i<36&&!(await h.read()).activeFight;i++)await h.key([right],1);
+  expect(await h.read()).toMatchObject({shadow:{awake:true,hp:119},arenaBars:[true,true],activeFight:true,locked:true,hp:5,light:3});
+  const result=await page.evaluate(({bit})=>{
+    const w=window as unknown as W,g=w.__game,p=g.scene as Play,b=p.bossActive as Shadow;
+    const lo=61*16,hi=91*16,bot=new w.__BossBot([0,hi-lo]),lr=bit.left|bit.right;
+    // BossBot's normal positional heuristics see the arena instead of the
+    // containing room. Only the observations are projected, not Play state.
+    const memo=new WeakMap<object,object>();
+    const local=<T extends object>(thing:T):T=>{
+      let proxy=memo.get(thing);
+      if(!proxy){
+        proxy=new Proxy(thing,{get:(o,k)=>{
+          const v:unknown=Reflect.get(o,k,o);
+          if((k==='x'||k==='cx'||k==='avoidX')&&typeof v==='number')return v-lo;
+          if(k==='reach'&&typeof v==='function')return (x:number,y:number)=>Reflect.apply(v,o,[x+lo,y]);
+          return v;
+        }});
+        memo.set(thing,proxy);
+      }
+      return proxy as T;
+    };
+    const map=new Proxy(p.map,{get:(o,k)=>k==='pw'?hi-lo:Reflect.get(o,k,o)});
+    const view=new Proxy(p,{get:(o,k)=>{
+      if(k==='map')return map;
+      if(k==='player')return local(o.player);
+      if(k==='bossActive')return o.bossActive&&local(o.bossActive);
+      if(k==='ents')return o.ents.map(e=>local(e));
+      return Reflect.get(o,k,o);
+    }});
+    const old=g.input.playback,index=g.input.playIndex;
+    let air=0,rainBrake=0,brakes=0,ticks=0,firstWarning:unknown;
+    const phases=new Set<number>(),moves=new Set<number>();
+    const snapshot=(damage=false)=>{
+      const q=p.player;
+      return {t:ticks,bhp:b.hp,hp:p.hp,x:q.cx,y:q.bottom,vx:q.body.vx,vy:q.body.vy,rx:q.body.rx,ry:q.body.ry,
+        move:b.state,age:b.stateT,windup:b.windup,rng:p.rng.state,time:p.time,
+        shake:p.cam.shakeT,shakeEnabled:g.settings.shake,light:p.light,damage};
+    };
+    const wake=snapshot(),hits=[];
+    const inputMask=()=>{
+      if(!b.awake||b.introT||b.dyingT)return 0;
+      const pl=p.player,dx=b.cx-pl.cx,dist=Math.abs(dx),dy=b.cy-pl.cy;
+      const toward=dx>0?bit.right:bit.left,away=dx>0?bit.left:bit.right;
+      const corner=away===bit.left?pl.cx-lo<76:hi-pl.cx<76;
+      const canDash=pl.dashAvail&&pl.dashCd<=1&&pl.state==='normal'&&!(p.input.cur&bit.dash);
+      let m=bot.step(view);
+      if(pl.state==='normal'&&p.focusT===0&&corner&&canDash&&dist<42&&(!(m&bit.dash)||m&away)){
+        m=(m&~(lr|bit.jump|bit.attack))|toward|bit.dash;
+        bot.dashCd=22;
+      }
+      if(pl.state==='normal'&&Math.abs(dy)<14&&dist>54&&dist<186&&p.light>=(p.hp>=5?1:2)&&
+        pl.facing===Math.sign(dx)&&p.castCd<=1&&!(m&(bit.dash|bit.jump|bit.heal)))m=(m&~bit.attack)|bit.cast;
+      if(p.focusT>0)m=bit.heal;
+      const threats=p.ents.filter(e=>e!==b&&!e.dead);
+      const still=pl.state==='normal'&&pl.onGround,fresh=!(p.input.cur&bit.jump);
+      const hand=threats.find((e):e is GiantHand=>"avoidX" in e && "tell" in e && "life" in e&&Math.abs(e.cx-pl.cx)<38&&(e as GiantHand).life<=(e as GiantHand).tell+10);
+      const glider=threats.some((e):e is Phantom=>"lift" in e && "eta" in e && "tell" in e&&(e as Phantom).lift>0&&(pl.cx-e.cx)*(e as Phantom).dir>=-12&&
+        Math.max(0,(e as Phantom).eta)+Math.max(0,(pl.cx-e.cx)*(e as Phantom).dir)/6.2<24);
+      const impending=threats.some(e=>e.touchDamage>0&&Math.abs(e.cx-pl.cx)<92&&Math.abs(e.cy-pl.cy)<65);
+      if(p.hp<5&&p.light>=1&&still&&!hand&&!impending&&
+        (pl.invuln>=51||(dist>120&&b.state===0&&b.windup===0)))m=bit.heal;
+      if(p.focusT>0&&(impending||hand)&&pl.invuln<10){
+        if(canDash&&hand)m=(pl.cx<hand.cx?bit.left:bit.right)|bit.dash;
+        else m=(p.light>0&&dist>82)?away:toward;
+      }
+      if(air>0&&!(m&bit.dash)&&!pl.inWater&&!hand){m=(m&~(lr|bit.attack|bit.cast|bit.heal))|bit.jump;air--;}
+      if(pl.state==='normal'&&!hand&&!(m&bit.dash)&&b.retortT===0){
+        const rush=threats.find((e):e is BossShot=>"friendly" in e && "horizontalBounds" in e && "grav" in e&&e.touchDamage>0&&
+          Math.abs(e.cy-pl.cy)<17&&(pl.cx-e.cx)*(e as BossShot).vx>0&&Math.abs(e.cx-pl.cx)<37);
+        if(rush){
+          const dir=rush.cx>pl.cx?1:-1,key=dir>0?bit.right:bit.left,span=Math.abs(rush.cx-pl.cx);
+          if(pl.facing===dir&&p.attackCd<=2&&!(p.input.cur&bit.attack)&&span>11)m=bit.attack;
+          else if(canDash&&span<23)m=key|bit.dash;
+          else if(still&&fresh&&span>15&&!glider){air=16;m=bit.jump;}
+          else if(pl.facing!==dir&&span>=23)m=key;
+        }
+      }
+      // When nearly stopped in the air, do not keep steering into a falling
+      // spark's line. This holds the existing jump aim, with no horizontal input.
+      if(rainBrake===0&&b.phase===3&&b.state===6&&b.hp<=9&&p.hp<=1&&!pl.onGround&&pl.body.vy>=4.8&&
+        Math.abs(pl.body.vx)<.4&&threats.some(e=>"friendly" in e && "horizontalBounds" in e && "grav" in e&&e.touchDamage>0&&Math.abs((e as BossShot).vx)<.5&&
+          (e as BossShot).vy>3&&pl.cy-e.cy>=46&&pl.cy-e.cy<=60&&Math.abs(pl.cx-e.cx)>=5&&Math.abs(pl.cx-e.cx)<=12&&
+          !!(m&(e.cx<pl.cx?bit.left:bit.right)))){rainBrake=7;brakes++;}
+      if(rainBrake>0){rainBrake--;return bit.jump;}
+      return m;
+    };
+    try{
+      while(ticks++<9000&&!b.dead&&p.deathT===0){
+        const prior=snapshot(),mask=inputMask();
+        // Only native input changes; no game, enemy, save or RNG state is seeded here.
+        g.input.playback=[mask];g.input.playIndex=0;g.update();
+        if(p.hp!==prior.hp)hits.push(snapshot(true));
+        phases.add(b.phase);
+        if(b.windup>0){
+          if(!firstWarning)firstWarning={prior,current:snapshot()};
+          moves.add(b.state);
+        }
+      }
+    }finally{g.input.playback=old;g.input.playIndex=index;}
+    return {ticks,wake,firstWarning,hits,brakes,final:snapshot(),phases:[...phases],moves:[...moves],hp:p.hp,coins:p.save.coins,
+      ending:p.save.ending,locked:p.lockedDoors,deaths:p.save.deaths,flags:p.save.flags};
+  },{bit:BIT});
+  console.log('090 battle',JSON.stringify(result));
+  await info.attach('090-native-normal-input-only',{body:JSON.stringify(result,null,2),contentType:'application/json'});
+  expect(result,JSON.stringify(result)).toMatchObject({final:{bhp:0},phases:[1,2,3],deaths:0,coins:payload.coins+40,
+    ending:null,locked:false,flags:{[SHADOW]:1}});
+  expect(result.moves.sort()).toEqual([1,2,3,5,6,7]);
+  expect(result.flags[READY]).toBeUndefined();expect(result.flags[HATCH]).toBeUndefined();
+  expect(await h.raw()).toMatchObject({coins:payload.coins+40,ending:null,flags:{[SHADOW]:1}});
+  await h.snapshot(info,'090-normal-shadow-victory-still-no-ending');
+  await h.reload();await h.standing(dungeon,11);
+  await intoThrone(h);await throneClimb(h);
+  expect(await h.read()).toMatchObject({shadow:null,locked:false,coins:payload.coins+40,endingT:0});
+  await h.walk(103.5);await h.key([up],1,3);await dismissThroneExplanation(h);
+  expect(await h.raw()).toMatchObject({coins:payload.coins+40,ending:null,flags:{[SHADOW]:1,[READY]:1}});
+  expect((await h.raw()).flags[HATCH]).toBeUndefined();
+  await h.walk(54.5);await h.key([up],1,4);
+  expect((await h.raw()).flags[HATCH]).toBe(1);expect((await h.raw()).ending).toBeNull();
+  await thruThroneRoof(h);await gateThroughThroneRoof(h);
+  await h.walk(103.5);await h.key([up],1,10);
+  await h.key(['Enter'],1,12);expect((await h.raw()).ending).toBeNull();
+  await h.key(['Enter'],1,3);
+  expect(await h.raw()).toMatchObject({coins:payload.coins+40,ending:'duty',flags:{[SHADOW]:1,[READY]:1,[HATCH]:1}});
+  expect((await h.raw()).flags.p_return_report_sent).toBeUndefined();
 });

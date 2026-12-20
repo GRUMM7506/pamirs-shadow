@@ -1,3 +1,4 @@
+import { hasHisorThroneEnding } from '../hisor-throne-ending';
 /**
  * Стражи — 6 боссов + финальный. У каждого: арена с запертыми дверями, полноэкранное имя,
  * 2–3 фазы, читаемые телеграфы (вспышка + «!» + звук), своя музыка.
@@ -6,10 +7,13 @@ import { TILE } from '../../config';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { isAuthoredPamirPeak, PAMIR_PEAK_SHOT_BOUNDS, pamirLeopardWon, pamirPeakShotX, pamirPeakWake } from '../../world/expedition-pamir-peak';
 import { DARK_ARENA, DARK_SHOT_BOUNDS, darkArenaX, darkWake, darkWon, isAuthoredFannDark } from '../../world/fann-dark';
+import { HISOR_THRONE_ARENA_X,HISOR_THRONE_LAYOUT,isAuthoredHisorThrone } from '../../world/expedition-hisor-throne';
+import { hisorShadowWake,hisorShadowWon } from '../../world/hisor-throne-combat';
 import { canWakeOnDevBridge } from '../../world/expedition-dev-bridge';
 import { BRONZE_ARENA, isExpeditionBronzeRoom, onBronzeArenaFloor } from '../../world/expedition-bronze-arena';
 import { CLIFF } from '../../world/varzob-cliff';
 import { byNahangRope, nahangSignalReady, DEEP_ARENA as N } from '../../world/expedition-nahang';
+import { coinLuck } from '../skins';
 import { BOSS_HP } from '../tune';
 import { bossHpMul, bossPhases, bossTempo } from '../difficulty';
 import { unlockAchievement } from '../../ui/achievements';
@@ -28,14 +32,38 @@ import type { Play } from '../play';
 import { Enemy } from './enemies';
 import { deflectAim, deflectFx, deflectHit, dropCoins, FallingRock, prompt } from './items';
 
+type BattleSpan=readonly [number,number];
+
+function battleClamp(bounds:BattleSpan,x:number,pad=0):number {
+  return Math.max(bounds[0]+pad,Math.min(bounds[1]-pad,x));
+}
+
+function battleLight(bounds:BattleSpan|undefined,x:number,r:number):number {
+  return bounds ? Math.max(0,Math.min(r,x-bounds[0],bounds[1]-x)) : r;
+}
+
+/** Clip authored combat paint to the two shutter faces; coordinates are local to the current render pass. */
+function beginBattleClip(ctx:CanvasRenderingContext2D,bounds:BattleSpan|undefined,offsetX:number):void {
+  if(!bounds)return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bounds[0]+offsetX,-4096,bounds[1]-bounds[0],8192);
+  ctx.clip();
+}
+
+function endBattleClip(ctx:CanvasRenderingContext2D,bounds:BattleSpan|undefined):void {
+  if(bounds)ctx.restore();
+}
+
 /** Снаряд босса: может лететь сквозь воду, бывает крупным. */
 export class BossShot extends Entity {
   life = 0;
   /** Отбит ударом: летит в стража и ранит его. */
   friendly = false;
-  // Authored battle shutters are entity solids, not tiles. Projectiles in
-  // the new Dark arena must obey those jambs too, including after a parry.
-  horizontalBounds?: readonly [number,number];
+  // Authored attacks must obey the exact jambs, including after a parry.
+  horizontalBounds?: BattleSpan;
+  /** Shadow paints long trailing sparks; its bound also clips those tails. */
+  clipToAperture=false;
   constructor(
     x: number,
     y: number,
@@ -116,7 +144,8 @@ export class BossShot extends Entity {
     return true;
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 14 + this.r * 3, this.color, 0.4);
+    const r=battleLight(this.clipToAperture?this.horizontalBounds:undefined,this.cx,14+this.r*3);
+    if(r>0)p.lightLayer.add(this.cx,this.cy,r,this.color,0.4);
   }
   /**
    * Вид снаряда выводится из его свойств, а не из отдельного поля: так его не надо задавать
@@ -124,6 +153,8 @@ export class BossShot extends Entity {
    * с гравитацией, осколок — лёгкий с гравитацией, остальное — сгусток энергии.
    */
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const bounds=this.clipToAperture?this.horizontalBounds:undefined;
+    beginBattleClip(ctx,bounds,x-this.x);
     const r = this.r;
     const cx = x + r;
     const cy = y + r;
@@ -181,6 +212,7 @@ export class BossShot extends Entity {
         ctx.fillRect(Math.round(cx + Math.cos(a) * (r + 2)), Math.round(cy + Math.sin(a) * (r + 2)), 1, 1);
       }
     }
+    endBattleClip(ctx,bounds);
   }
 }
 
@@ -253,6 +285,7 @@ export class Shockwave extends Entity {
     readonly dir: number,
     readonly speed: number,
     readonly color: string,
+    readonly battleBounds?: BattleSpan,
   ) {
     super();
     this.x = x;
@@ -265,10 +298,15 @@ export class Shockwave extends Entity {
   override update(p: Play): void {
     this.life++;
     this.x += this.dir * this.speed;
+    if (this.battleBounds && (this.x<this.battleBounds[0] || this.x+this.w>this.battleBounds[1])) {
+      this.dead=true;
+      return;
+    }
     if (this.life > 200 || p.map.solidRect(this.x, this.y, this.w, this.h - 2)) this.dead = true;
     if (this.life % 3 === 0) p.parts.spawn(this.cx, this.y + this.h, (p.rng.next() - 0.5) * 1, -p.rng.range(0.5, 2), 18, this.color, 1, 0.1, PK.SQUARE);
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
     // гребень волны: выше всего у переднего края, позади тает светящийся след по полу
     const X = Math.round(x);
     const floor = Math.round(y + this.h);
@@ -297,9 +335,11 @@ export class Shockwave extends Entity {
       const k = ((this.life * 2 + i * 7) % 14) / 14;
       ctx.fillRect(front - d * (2 + i * 2) - (d > 0 ? 1 : 0), Math.round(floor - h - 1 - k * 6 + i), 1, 1);
     }
+    endBattleClip(ctx,this.battleBounds);
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 26, this.color, 0.5);
+    const r=battleLight(this.battleBounds,this.cx,26);
+    if(r>0)p.lightLayer.add(this.cx, this.cy, r, this.color, 0.5);
   }
 }
 
@@ -567,11 +607,12 @@ export class Phantom extends Entity {
     readonly lift: number,
     readonly color: string,
     readonly tell = 34,
+    readonly battleBounds?: BattleSpan,
   ) {
     super();
     this.w = 12;
     this.h = 22;
-    this.x = x - 6;
+    this.x = (battleBounds ? battleClamp(battleBounds,x,6) : x) - 6;
     this.y = floor - 22 - lift;
     this.z = 2;
     this.touchDamage = 0;
@@ -585,11 +626,17 @@ export class Phantom extends Entity {
     if (this.life >= this.tell) {
       this.touchDamage = 1;
       this.x += this.dir * 6.2;
+      if (this.battleBounds && (this.x<this.battleBounds[0] || this.x+this.w>this.battleBounds[1])) {
+        this.dead=true;
+        this.touchDamage=0;
+        return;
+      }
       if (this.life % 2 === 0) p.parts.spawn(this.cx - this.dir * 6, this.cy + p.rng.range(-8, 8), -this.dir * 0.6, 0, 14, this.color, 2, 0, PK.GLOW, 0.9);
     }
     if (this.x < -40 || this.x > p.map.pw + 40) this.dead = true;
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
     const X = Math.round(x);
     const Y = Math.round(y);
     const go = this.life >= this.tell;
@@ -597,7 +644,10 @@ export class Phantom extends Entity {
     if (!go) {
       // коридор, по которому он пронесётся: полоса высоты двойника, по ней бегут шевроны
       const k = this.life / this.tell;
-      const len = 1200;
+      const offset=x-this.x;
+      const len=this.battleBounds
+        ? Math.max(0,(d>0 ? this.battleBounds[1]+offset-X : X-this.battleBounds[0]-offset))
+        : 1200;
       const x0 = d > 0 ? X : X - len;
       ctx.fillStyle = this.color;
       ctx.globalAlpha = 0.06 + k * 0.1;
@@ -610,6 +660,7 @@ export class Phantom extends Entity {
         const ph = (this.life * 3) % 24;
         for (let i = 0; i < 20; i++) {
           const sx = X + 6 + d * (12 + i * 24 + ph);
+          if (this.battleBounds && (sx-3<x0 || sx+4>x0+len)) continue;
           for (let j = 0; j < 4; j++) {
             ctx.fillRect(sx - d * j, Y + 7 + j, 1, 1);
             ctx.fillRect(sx - d * j, Y + 15 - j, 1, 1);
@@ -621,9 +672,11 @@ export class Phantom extends Entity {
     ctx.globalAlpha = go ? 0.92 : 0.3 + 0.5 * (this.life / this.tell);
     drawShade(ctx, X + 6, Y + 22, d, this.life, go ? 1 : 0, this.color, '#0b0412', false);
     ctx.globalAlpha = 1;
+    endBattleClip(ctx,this.battleBounds);
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 22, this.color, 0.4);
+    const r=battleLight(this.battleBounds,this.cx,22);
+    if(r>0)p.lightLayer.add(this.cx, this.cy, r, this.color, 0.4);
   }
 }
 
@@ -4000,13 +4053,14 @@ export class GiantHand extends Entity {
     floor: number,
     readonly color: string,
     readonly tell = 52,
+    readonly battleBounds?: BattleSpan,
   ) {
     super();
-    this.avoidX = x;
+    this.avoidX = battleBounds ? battleClamp(battleBounds,x,18) : x;
     this.floor = floor;
     this.w = 34;
     this.h = 30;
-    this.x = x - 17;
+    this.x = this.avoidX - 17;
     this.y = -60;
     this.z = 3;
     this.touchDamage = 0;
@@ -4027,8 +4081,12 @@ export class GiantHand extends Entity {
       this.y = this.floor - this.h;
       p.shake(6, 16);
       sound.sfx('slam', 0.8);
-      p.ring(this.cx, this.floor, 70, this.color, 26);
-      for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 18 - 5, this.floor, s, 2.4, this.color));
+      p.ring(this.cx,this.floor,battleLight(this.battleBounds,this.cx,70),this.color,26);
+      for (const s of [-1,1]) {
+        const wx=this.cx+s*18-5;
+        const safeX=this.battleBounds ? battleClamp(this.battleBounds,wx+5,5)-5 : wx;
+        p.ents.push(new Shockwave(safeX,this.floor,s,2.4,this.color,this.battleBounds));
+      }
       p.parts.burst(this.cx, this.floor - 2, 18, '#2a1a30', 3, p.rng, 30, 0.12, 2);
     } else if (this.life > T0 + 16) {
       this.touchDamage = 0;
@@ -4037,9 +4095,11 @@ export class GiantHand extends Entity {
     if (this.life > T0 + 60) this.dead = true;
   }
   override lights(p: Play): void {
-    if (this.life < this.tell) p.lightLayer.add(this.avoidX, this.floor - 8, 30 + this.life * 0.5, this.color, 0.25 + (this.life / this.tell) * 0.4);
+    const r=battleLight(this.battleBounds,this.avoidX,30+this.life*.5);
+    if (this.life < this.tell && r>0) p.lightLayer.add(this.avoidX,this.floor-8,r,this.color,0.25+(this.life/this.tell)*0.4);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
     const T0 = this.tell;
     const t = this.life;
     const cx = Math.round(x + this.w / 2);
@@ -4123,6 +4183,7 @@ export class GiantHand extends Entity {
       ctx.fillRect(vx, hy - 20 + pulse, 1, 3);
     }
     void p;
+    endBattleClip(ctx,this.battleBounds);
   }
 }
 
@@ -4270,10 +4331,55 @@ export class Shadow extends Boss {
   handT = 0;
   floorY = 0;
   private mirrored = false;
+  private readonly battleBounds?: BattleSpan;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 22, 80);
     this.floorY = this.y + this.h;
+    if (expedition && !atlas && !p.rush && isAuthoredHisorThrone(p.def)) {
+      this.battleBounds=HISOR_THRONE_ARENA_X;
+      this.floorY=HISOR_THRONE_LAYOUT.arena.floor*TILE;
+      this.touchDamage=0;
+    }
   }
+
+  private focusX(p:Play):number {
+    return this.battleBounds ? HISOR_THRONE_LAYOUT.arena.focusX*TILE : p.map.pw/2;
+  }
+
+  override shouldWake(p:Play):boolean {
+    return this.battleBounds ? hisorShadowWake(p.player,p.save) : super.shouldWake(p);
+  }
+
+  override update(p:Play):void {
+    if(this.dead && this.battleBounds)return;
+    super.update(p);
+    if(this.battleBounds)this.touchDamage=this.awake&&!this.introT&&!this.dyingT&&!this.dead?1:0;
+  }
+
+  override move(p:Play,vx:number,vy:number):[boolean,boolean] {
+    const moved=super.move(p,vx,vy);
+    if(this.battleBounds){
+      const x=battleClamp(this.battleBounds,this.cx,this.w/2)-this.w/2;
+      if(this.x!==x){this.x=x;this.rx=0;moved[0]=true;}
+    }
+    return moved;
+  }
+
+  override shotAt(p:Play,x:number,y:number,speed:number,spread=0,r=3,grav=0,water=false):void {
+    const i=p.ents.length;
+    super.shotAt(p,this.battleBounds?battleClamp(this.battleBounds,x,r):x,y,speed,spread,r,grav,water);
+    const shot=p.ents[i];
+    if(this.battleBounds&&shot instanceof BossShot){
+      shot.horizontalBounds=this.battleBounds;
+      shot.clipToAperture=true;
+    }
+  }
+
+  private shock(p:Play,x:number,y:number,dir:number):void {
+    const at=this.battleBounds?battleClamp(this.battleBounds,x+5,5)-5:x;
+    p.ents.push(new Shockwave(at,y,dir,3,this.color,this.battleBounds));
+  }
+
   override onPhase(p: Play): void {
     if (this.phase === 2) {
       p.toastMsg('За тобой встаёт что-то большее.', '#ff3d8b');
@@ -4289,7 +4395,8 @@ export class Shadow extends Boss {
       this.rise = Math.min(1, this.rise + 0.006);
       if (this.handT > 0) this.handT--;
       else if (this.state !== 6 && this.rise > 0.6) {
-        p.ents.push(new GiantHand(Math.max(30, Math.min(p.map.pw - 30, pl.cx)), this.floorY, '#ff3d8b', this.phase === 3 ? 44 : 54));
+        const aim=this.battleBounds?pl.cx:Math.max(30,Math.min(p.map.pw-30,pl.cx));
+        p.ents.push(new GiantHand(aim,this.floorY,'#ff3d8b',this.phase===3?44:54,this.battleBounds));
         this.handT = this.phase === 3 ? 200 : 270;
       }
     }
@@ -4329,11 +4436,15 @@ export class Shadow extends Boss {
           this.vy = -3.6;
         }
         if (this.stateT === 30) {
-          const fromL = pl.cx > p.map.pw / 2;
-          p.ents.push(new Phantom(fromL ? 12 : p.map.pw - 12, this.floorY, fromL ? 1 : -1, 0, '#ff3d8b', TWIN_TELL));
+          const fromL=pl.cx>this.focusX(p);
+          const x=this.battleBounds
+            ? (fromL?this.battleBounds[0]+12:this.battleBounds[1]-12)
+            : (fromL?12:p.map.pw-12);
+          const dir=fromL?1:-1;
+          p.ents.push(new Phantom(x,this.floorY,dir,0,'#ff3d8b',TWIN_TELL,this.battleBounds));
           // все с дальней стороны и с ровным шагом: «прыжок — стой — прыжок»
-          if (this.phase >= 2) p.ents.push(new Phantom(fromL ? 12 : p.map.pw - 12, this.floorY, fromL ? 1 : -1, 30, '#a88cff', TWIN_TELL + TWIN_GAP));
-          if (this.phase === 3) p.ents.push(new Phantom(fromL ? 12 : p.map.pw - 12, this.floorY, fromL ? 1 : -1, 0, '#ff3d8b', TWIN_TELL + TWIN_GAP * 2));
+          if(this.phase>=2)p.ents.push(new Phantom(x,this.floorY,dir,30,'#a88cff',TWIN_TELL+TWIN_GAP,this.battleBounds));
+          if(this.phase===3)p.ents.push(new Phantom(x,this.floorY,dir,0,'#ff3d8b',TWIN_TELL+TWIN_GAP*2,this.battleBounds));
           sound.sfx('growl', 1.3, 0.6);
         }
         if (this.stateT > 30 + TWIN_TELL + (this.phase === 3 ? 80 : this.phase === 2 ? 40 : 6)) this.setState(0);
@@ -4363,7 +4474,7 @@ export class Shadow extends Boss {
         if (this.stateT > 26 && !airborne) {
           p.shake(4, 12);
           sound.sfx('slam', 1.1);
-          for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 8 - 5, this.y + this.h, s, 3, this.color));
+          for (const s of [-1,1]) this.shock(p,this.cx+s*8-5,this.battleBounds?this.floorY:this.y+this.h,s);
           this.setState(4);
         }
         break;
@@ -4391,8 +4502,13 @@ export class Shadow extends Boss {
         // фаза 3: всё сразу — дождь искр
         if (this.stateT >= 40 && this.stateT % 5 === 0 && this.stateT < 130) {
           // искры — из-под свода зала, а не из толщи потолка: оттуда они гасли, не успев упасть
-          const sx = p.rng.range(30, p.map.pw - 30);
-          p.ents.push(new BossShot(sx, Math.max(8, p.map.ceilingAbove(sx, 8, pl.y) + 2), 0, 1, '#a88cff', 3, 0.12));
+          const box=this.battleBounds;
+          const sx=box?p.rng.range(box[0]+12,box[1]-12):p.rng.range(30,p.map.pw-30);
+          // Sample the whole falling spark from a known clear row, not the hero's head under the vault.
+          const sy=box ? p.map.ceilingAbove(sx-3,6,this.floorY-32)+4 : p.map.ceilingAbove(sx,8,pl.y)+2;
+          const spark=new BossShot(sx,Math.max(8,sy),0,1,'#a88cff',3,0.12);
+          if(box){spark.horizontalBounds=box;spark.clipToAperture=true;}
+          p.ents.push(spark);
         }
         if (this.stateT > 140) this.setState(0);
         break;
@@ -4468,6 +4584,7 @@ export class Shadow extends Boss {
     }
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
     this.mark(x, y);
     const ox = x - this.x;
     const oy = y - this.y;
@@ -4515,6 +4632,12 @@ export class Shadow extends Boss {
     fr(ctx, f, cx, 1, foot - 18 + S.crouch, 2, 1);
     fr(ctx, f, cx, 4, foot - 18 + S.crouch, 1, 1);
     this.bang(ctx, x + this.w / 2, y - 8 + S.crouch);
+    endBattleClip(ctx,this.battleBounds);
+  }
+  override renderFx(ctx:CanvasRenderingContext2D,p:Play,camX:number,camY:number):void {
+    beginBattleClip(ctx,this.battleBounds,-camX);
+    super.renderFx(ctx,p,camX,camY);
+    endBattleClip(ctx,this.battleBounds);
   }
   protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
@@ -4564,9 +4687,10 @@ export class Shadow extends Boss {
     void p;
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 26, this.color, 0.3);
+    const r=battleLight(this.battleBounds,this.cx,26);
+    if(r>0)p.lightLayer.add(this.cx,this.cy,r,this.color,0.3);
     if (this.rise > 0) {
-      const gx = p.map.pw / 2;
+      const gx = this.focusX(p);
       const gy = this.floorY + 10 - 210 * this.rise + 52;
       p.lightLayer.add(gx - 16, gy, 34, '#ff3d8b', 0.45 * this.rise);
       p.lightLayer.add(gx + 16, gy, 34, '#ff3d8b', 0.45 * this.rise);
@@ -4580,10 +4704,11 @@ export class Shadow extends Boss {
    */
   renderBack(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
     if (this.rise <= 0) return;
+    beginBattleClip(ctx,this.battleBounds,-camX);
     const r = this.rise;
     const t = this.animT;
     const B = greatShadow();
-    const gx = Math.round(p.map.pw / 2 - camX);
+    const gx = Math.round(this.focusX(p) - camX);
     const base = Math.round(this.floorY - camY + 10);
     // выходит из-под пола: верх силуэта — на высоте 210 при полном подъёме; дышит на пиксель-два
     const br = Math.round(Math.sin(t * 0.04) * 1.5);
@@ -4613,7 +4738,7 @@ export class Shadow extends Boss {
       ctx.fillRect(Math.round(gx + s * (P[j]! + 2 + k * 6)), Math.round(top + P[j + 1]! - k * 20), 1, 1);
     }
     // глаза: смотрят на героя, моргают; в третьей фазе — белые
-    const look = Math.round(Math.max(-6, Math.min(6, (p.player.cx - p.map.pw / 2) / 30)));
+    const look = Math.round(Math.max(-6, Math.min(6, (p.player.cx-this.focusX(p))/30)));
     const ey = top + 50;
     const eye = this.phase === 3 ? '#ffffff' : '#ff3d8b';
     if (t % 240 >= 6) {
@@ -4639,10 +4764,11 @@ export class Shadow extends Boss {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    endBattleClip(ctx,this.battleBounds);
   }
   /** Гибель Тени: общий свет и лучи, плюс сбой рвёт кадр розовыми и бирюзовыми полосами. */
   protected override deathFx(ctx: CanvasRenderingContext2D, p: Play, cx: number, cy: number, k: number): void {
-    super.deathFx(ctx, p, cx, cy, k);
+    super.deathFx(ctx,p,cx,cy,k);
     const t = this.dyingT;
     for (let i = 0; i < 9; i++) {
       if (noise(i, t >> 1) > 0.35 + k * 0.4) continue;
@@ -4655,8 +4781,20 @@ export class Shadow extends Boss {
     }
     this.pop(ctx, cx, cy, k, 0.88, '#ff3d8b', '#3fe0d0', 120);
   }
+
+  protected override grantVictoryCoins(p:Play):void {
+    if(this.battleBounds)p.save.coins+=Math.round(40*coinLuck());
+    else super.grantVictoryCoins(p);
+  }
+
+  override finish(p:Play):void {
+    if(this.battleBounds&&(this.dead||hisorShadowWon(p.save)))return;
+    super.finish(p);
+  }
+
   override onDefeated(p: Play): void {
-    p.startEnding();
+    // The authored Shadow only records victory; a fresh Keeper interaction is a different action.
+    if(!this.battleBounds)p.startEnding();
   }
 }
 
@@ -4673,8 +4811,9 @@ export const BOSS_TYPES: Record<string, new (p: Play, tx: number, ty: number) =>
 export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | null {
   const authoredDark = id==='dark' && expedition && !atlas && !p.rush && isAuthoredFannDark(p.def);
   const authoredPeak = id==='leopard' && expedition && !atlas && !p.rush && isAuthoredPamirPeak(p.def);
+  const authoredShadow = id==='shadow' && expedition && !atlas && !p.rush && isAuthoredHisorThrone(p.def);
   if (authoredDark ? darkWon(p.save.flags,p.save.bosses)
-    : authoredPeak ? pamirLeopardWon(p.save) : p.save.flags['boss:' + id]) return null;
+    : authoredPeak ? pamirLeopardWon(p.save) : authoredShadow ? hisorShadowWon(p.save)||hasHisorThroneEnding(p.save) : p.save.flags['boss:' + id]) return null;
   // Direct room reloads and list-only older Expedition slots agree, even
   // when the constructor migration has not rehydrated the equivalent flag.
   if (expedition && !atlas && p.save.bosses.includes(id) &&

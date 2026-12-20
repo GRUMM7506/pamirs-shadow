@@ -65,7 +65,7 @@ function gateMasonry(extra:readonly Box[]):Box[] {
   return out;
 }
 
-export function makeHisorGate(alleyLink=false,trialLink=false):RoomDef {
+export function makeHisorGate(alleyLink=false,trialLink=false,throneLink=false):RoomDef {
   const a=HISOR_GATE_LAYOUT,cuts:Box[]=[],openings:Box[]=[];
   const ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
@@ -106,9 +106,19 @@ export function makeHisorGate(alleyLink=false,trialLink=false):RoomDef {
       textTg:'Оббанди озмоишӣ аз даричаи боло аст. Бо ҳамин зинаҳо боз поён фуромадан мумкин.',
       textEn:'The trial seal is above, through the hatch. Use the same treads to return.'});
   }
+  if(throneLink){
+    const [l,r,y]=a.throne;
+    cuts.push([l,y-6,r+1,y-1]);
+    openings.push([l,y,r,y]);
+    ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:'h_hatch',style:'bars'});
+    ents.push({type:'sign',x:17,y:26,dir:'down',wall:true,
+      text:'В нижнем настиле люк к тронному лестничному ходу. Его засов поднимают с другой стороны.',
+      textTg:'Дар фарши поён даричаи зинаҳои Толори тахт аст. Засов аз тарафи дигар боло мешавад.',
+      textEn:'The floor hatch leads to the Throne stair. Its bolt is raised from the other side.'});
+  }
   return build(HISOR_GATE_ROOM,'Ворота Хисора',-3,5,[...HISOR_GATE_MASK],{
     piers:[],sealBoundaries:true,openings,blocks:[...gateMasonry(cuts),...stones],
-    steps:[[...a.grating],[14,20,18],[16,22,21],[15,21,24],[51,55,12],[40,49,9],...(trialLink?[[43,47,6],[43,46,3]] as [number,number,number][]:[])],
+    steps:[[...a.grating],...(throneLink?[[13,17,27],[13,17,30]] as [number,number,number][]:[]),[14,20,18],[16,22,21],[15,21,24],[51,55,12],[40,49,9],...(trialLink?[[43,47,6],[43,46,3]] as [number,number,number][]:[])],
   },ents,{
     zone:'hisor',indoor:false,dark:.24,sceneryDensity:.025,platformRating:2,puzzleRating:1,
     decorations:[{kind:'lantern',x:67,y:13},{kind:'lantern',x:29,y:15},{kind:'lantern',x:26,y:27}],

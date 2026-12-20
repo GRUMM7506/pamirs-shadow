@@ -1,3 +1,6 @@
+import { HISOR_THRONE_ROOM,isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
+import { hisorShadowWon } from '../world/hisor-throne-combat';
+import { HISOR_THRONE_HATCH,hisorThroneReady } from '../game/hisor-throne-ending';
 import { HISOR_DUNGEON_ROOM,isAuthoredHisorDungeon } from '../world/expedition-hisor-dungeon';
 import { HISOR_HALL_ROOM,HISOR_HALL_OPEN,hisorHallDungeonReady,hisorHallLampCount,isAuthoredHisorHall } from '../world/expedition-hisor-hall';
 import { HISOR_OPEN_LEDGER_ROOM,isAuthoredHisorOpenLedger } from '../world/expedition-hisor-ledger';
@@ -112,7 +115,34 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
     const ledger=getRoom(HISOR_OPEN_LEDGER_ROOM),ledgerLinked=!!ledger&&isAuthoredHisorOpenLedger(ledger);
     const hall=getRoom(HISOR_HALL_ROOM),hallLinked=!!hall&&isAuthoredHisorHall(hall);
     const dungeon=getRoom(HISOR_DUNGEON_ROOM),dungeonLinked=!!dungeon&&isAuthoredHisorDungeon(dungeon);
+    const throne=getRoom(HISOR_THRONE_ROOM),throneLinked=!!throne&&isAuthoredHisorThrone(throne);
     if(!atlas && hisorSixWon(s.flags,s.bosses) && getRoom(HISOR_SEAL_TRIAL_ROOM)){
+      if(here===HISOR_GATE_ROOM&&throneLinked&&(s.flags[HISOR_THRONE_HATCH]??0)>0)
+        return {zone:'hisor',room:HISOR_THRONE_ROOM,detailed:true,text:local(
+          'Люк к Тронному залу открыт. От самовара налево и вниз через решётки.','Даричаи Толори тахт кушода аст. Аз самовор ба чапу поён аз панҷараҳо.','The Throne Hall hatch is open. Go left from the samovar and down the grates.')};
+      if(here===HISOR_THRONE_ROOM&&throneLinked){
+        if(!hisorShadowWon(s))return {zone:'hisor',room:HISOR_THRONE_ROOM,detailed:true,text:local(
+          'По скобам вверх к широкому тронному настилу. До входа на арену можно спуститься обратно через Подземелье.',
+          'Аз зинаҳо ба саҳни васеи тахт боло баро. Пеш аз майдон ба Зиндон баргаштан мумкин.',
+          'Climb the treads to the wide throne floor. Before stepping into the arena you can go back through the Dungeon.')};
+        if(s.ending){
+          const open=(s.flags[HISOR_THRONE_HATCH]??0)>0;
+          return {zone:'hisor',room:open?HISOR_GATE_ROOM:HISOR_DUNGEON_ROOM,detailed:true,text:open?local(
+            'Исход сохранён. Открытый люк к Воротам — над скобами. Нижняя галерея ведёт в Подземелье.',
+            'Анҷом сабт шуд. Даричаи кушода ба Дарвоза болои зинаҳост. Долони поён ба Зиндон мебарад.',
+            'The ending is saved. The open hatch to the Gate is above the treads. The lower gallery leads to the Dungeon.'):
+          local('Исход сохранён. Назад можно спуститься через нижнюю галерею в Подземелье.',
+            'Анҷом сабт шуд. Аз долони поён ба Зиндон баргаштан мумкин.',
+            'The ending is saved. The lower gallery leads back to the Dungeon.')};
+        }
+        return {zone:'hisor',room:HISOR_THRONE_ROOM,detailed:true,text:hisorThroneReady(s)?local(
+          'Сафар ждёт у обода. Можешь отложить разговор; рукоять у лестницы открывает обратный люк.',
+          'Сафар назди ҳалқа мунтазир аст. Суҳбатро ба баъд гузор; дастак назди зина даричаи бозгаштро мекушояд.',
+          'Safar waits at the rim. You can postpone the conversation; the handle by the stairs opens the return hatch.'):local(
+          'Тень пала. Подойди к ободу справа и выслушай Хуршеда и Сафара. Решение останется за тобой и за ними.',
+          'Соя афтод. Ба ҳалқаи рост раву ба Хуршед ва Сафар гӯш деҳ. Қарор ба ту ва ба онҳо мемонад.',
+          'Shadow has fallen. Hear Khurshed and Safar at the rim to the right. The decision is still yours and theirs.')};
+      }
       if(here===HISOR_GATE_ROOM)return {zone:'hisor',room:HISOR_SEAL_TRIAL_ROOM,detailed:true,text:local(
         'От самовара вправо к настилу, затем вверх к пробному затвору. Свет для подъёма не нужен.',
         'Аз самовор ба рост то тахтасанг, сипас ба боло назди оббанди озмоишӣ. Барои баромадан нур лозим нест.',
@@ -154,6 +184,11 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
         'Пережди бросок беркута под сводом. Тур с отметками справа; назад к Посту налево и вверх по скобам.',
         'Зери тоқча аз ҳамлаи уқоб паноҳ гир. Нишони сангин аз рост; ба посгоҳ аз чапу боло баргард.',
         'Wait out the eagle under the overhang. The cairn is to the right; return left and climb the treads to the Post.')};
+      if(here===HISOR_DUNGEON_ROOM&&dungeonLinked&&throneLinked&&(s.flags[HISOR_WATCH_CHANGE_KEPT]??0)>0)
+        return {zone:'hisor',room:HISOR_THRONE_ROOM,detailed:true,text:local(
+          'К Тронному залу вправо по сухой галерее. Фреска и водозабор необязательны.',
+          'Ба Толори тахт аз долони хушк ба рост. Нақш ва обгир ихтиёрӣ ҳастанд.',
+          'Take the dry gallery right to the Throne Hall. Both the fresco and the intake are optional.')};
       if(here===HISOR_DUNGEON_ROOM&&dungeonLinked)return {zone:'hisor',room:HISOR_DUNGEON_ROOM,detailed:true,text:local(
         'К фреске вправо по сухой галерее. Водозабор необязателен. Дальше камень; назад в Зал налево.',
         'Ба нақш аз толори хушк ба рост рав. Обгир ихтиёрӣ аст. Пеш санг; ба Толор аз чап баргард.',

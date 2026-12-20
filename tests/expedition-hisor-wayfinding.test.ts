@@ -114,7 +114,7 @@ test('Hall and Archive cues describe both built routes, separate authentic Light
     expect(whereNext(s,'h_hall').room).toBe('h_open_ledger');
     s.flags.h_ledger_witnessed=1;
     expect(whereNext(s,'h_hall').room).toBe('h_dungeon');
-    expect(whereNext(s,'h_dungeon').room).toBe('h_dungeon');
+    expect(whereNext(s,'h_dungeon').room).toBe('h_throne');
     expect(whereNext(s,'h_open_ledger').room).toBe('h_hall');
     expect(wrapText(whereNext(s,'h_hall').text,180).length).toBeLessThanOrEqual(4);
     expect(wrapText(whereNext(s,'h_open_ledger').text,180).length).toBeLessThanOrEqual(4);

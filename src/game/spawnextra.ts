@@ -1,3 +1,5 @@
+import { isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
+import { AuthoredHisorThroneHatchLever,AuthoredHisorThroneKeeper } from './entities/authored-hisor-throne-finale';
 import { GalleryEcho } from './entities/gallery-echo';
 import { galleryRole, isAuthoredFannGallery } from '../world/fann-gallery';
 import { courtLetterResolved, ZUHRA_LETTER } from '../story/expedition-court';
@@ -137,6 +139,10 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'watchRelief': return new WatchRelief(def.x, def.y, expedition&&!atlas&&isAuthoredHisorWatchChange(p.def));
     case 'hisorAfterwatch':
       return !p.rush && canSeeAfterwatch(p.save) ? new HisorAfterwatch(def.x, def.y, def.frame === true) : null;
+    case 'hisorThroneKeeper':
+      return expedition&&!atlas&&!p.rush&&isAuthoredHisorThrone(p.def)?new AuthoredHisorThroneKeeper(def.x,def.y):null;
+    case 'hisorThroneHatchLever':
+      return expedition&&!atlas&&!p.rush&&isAuthoredHisorThrone(p.def)?new AuthoredHisorThroneHatchLever(def.x,def.y):null;
     case 'finaleKeeper':
       return !p.rush && (priceEndingPending(p.save) || (!!p.save.flags['boss:shadow'] && isPriceEnding(p.save.ending))) ? new FinaleKeeper(def.x, def.y) : null;
     case 'lastCall': return new LastCall(def.x, def.y, def.crank === true);
