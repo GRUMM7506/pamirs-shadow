@@ -1,3 +1,5 @@
+import { isWatchGullyRule, watchGullyPasses } from '../world/watch-gully-seam';
+import { TURN_REAR_FLAG } from '../world/expedition-turn-platform';
 import { shelterSailUnlocked, STONE_SHELTER_SAIL_GATE } from '../world/expedition-stone-shelter';
 import type { SaveData } from '../game/save';
 import { FANN_SIPHON_GATE, siphonUnlocked } from '../world/fann-siphon';
@@ -7,7 +9,9 @@ import { local } from './lost-address';
 
 type Words = [ru:string,tg:string,en:string];
 type Step = [room:string, ...text:Words];
-type Stop = { next: readonly Step[]; back: Step; wait?: [flag:string,...text:Words]; permission?: string };
+type Stop = { next: readonly Step[]; back: Step; wait?: [flag:string,...text:Words]; permission?: string; followUp?: [flag:string, after:string, ...text:Words] };
+
+import { WATCH_ROUTE as W } from '../world/pamir-watch-route';
 
 const route: Record<string,Stop> = {
   k_siphon:{next:[['k_bellows',
@@ -134,6 +138,48 @@ const route: Record<string,Stop> = {
     back:['p_sail','Люк к кошме — над левой сухой полкой. Вниз можно спуститься к наветренному склону и подняться обратно по скобам.',
       'Даричаи намад болои рафи хушки чап аст. Ба нишеби шамолхӯр фуро ва аз чангаҳо баргард.',
       'The Felt Sail hatch is above the left dry ledge. You can inspect the windward slope and climb back by the braces.']},
+  p_bowl:{next:[['p_back','Прыгни над снежным языком и нажми рывок. Дозор за правым свесом.',
+    'Аз болои забонаи барф ҷаҳу ҷаст зан. Дидбонгоҳ аз паси соябони рост аст.',
+    'Jump over the tongue of snow, then tap Dash. The watch is past the right overhang.']],
+    back:['p_whistle','К свистку ведёт западный ход. С нижней страховки можно подняться на обе кромки.',
+      'Роҳи ғарбӣ ба ҳуштак мебарад. Аз чангаҳои поён ба ҳар ду лаба баромадан мумкин.',
+      'The west passage returns to the whistle. The lower braces reach either lip.']},
+  p_back:{next:[['p_turn','За флажками спустись по трём пролётам. Люк вниз — под фонарём.',
+    'Паси байрақчаҳо аз се қатор чанга фуро. Даричаи поён зери чароғ аст.',
+    'Descend the three runs beyond the flags. The lower hatch is under the lantern.']],
+    back:['p_bowl','Нижний люк в камне. Назад по боковым скобам и налево у флажков.',
+      'Даричаи поён дар санг аст. Аз чангаҳои паҳлуӣ боло ва назди байрақчаҳо ба чап рав.',
+      'The lower hatch is sealed. Climb the side braces, then turn left at the flags to the Bowl.']},
+  p_turn:{wait:[TURN_REAR_FLAG,'Внизу у настила нажми педаль с сухой полки. Люк обратно вверху справа.',
+    'Поёни тахтафарш педалро аз рафи хушк зер кун. Даричаи бозгашт болои рост аст.',
+    'Press the deck pedal from the dry ledge below. The return hatch is up and right.'],
+    next:[['p_watch_board','Перейди опущенный настил. Пост дежурных слева.',
+      'Аз тахтафарши поёншуда гузар. Посгоҳи навбатдорон дар чап аст.',
+      'Cross the lowered deck. The Watch Board is to the left.']],
+    back:['p_back','За настилом скала. К дозору поднимись по скобам, затем в люк справа.',
+      'Паси тахтафарш санг аст. Ба посгоҳ аз чангаҳо боло ва ба даричаи рост рав.',
+      'Rock seals the far end. Climb the braces and use the roof hatch to the right.']},
+  p_watch_board:{wait:[W.call,'Вызови Мадину по трубе у журнала под навесом.',
+    'Назди дафтар зери соябон Мадинаро аз қубур ҷеғ зан.',
+    'Call Madina at the speaking tube by the ledger.'],
+    permission:W.clear,
+    followUp:[W.ready,W.call,'К рукояти поднимись по двум ступеням над журналом.',
+      'Ба даста аз ду зинаи болои дафтар баро.',
+      'Climb the two steps above the ledger to the handle.'],
+    next:[['p_watch_gully','В Желоб — налево от журнала. На Оборотную площадку — направо.',
+      'Ба нова аз чапи дафтар рав. Майдончаи бозгашт дар рост аст.',
+      'The gully is left of the ledger. The Turn Platform is to the right.']],
+    back:['p_turn','На Оборотную площадку — по полу направо.',
+      'Ба майдончаи бозгашт аз фарши рост рав.',
+      'Follow the floor right to the Turn Platform.']},
+  p_watch_gully:{wait:[W.clear,'Чека под снежной меткой. Прыгни над ней и ударь вниз.',
+    'Бандак зери нишони барф аст. Аз болояш ҷаҳ ва ба поён зарба зан.',
+    'The pin is beneath the snow mark. Jump over it and strike down.'],
+    next:[['p_wind','Ветреный уступ за нижним левым ходом.',
+      'Лабаи бодхӯр паси роҳи поёни чап аст.','The lower-left passage leads to the Windy Ledge.']],
+    back:['p_watch_board','К журналу и трубе — по верхней полке направо.',
+      'Ба дафтар ва қубур аз рафи боло ба рост рав.',
+      'Take the upper shelf right to the ledger and speaking tube.']},
 
 };
 
@@ -158,6 +204,7 @@ function gatesBetween(from:RoomDef,to:RoomDef):readonly string[][] {
 }
 
 function canOpen(s:SaveData,gate:string):boolean {
+  if(isWatchGullyRule(gate))return watchGullyPasses(gate,key=>(s.flags[key]??0)>0);
   if(gate===FANN_SIPHON_GATE)return siphonUnlocked(s);
   if(gate===STONE_SHELTER_SAIL_GATE)return shelterSailUnlocked(s);
   if(gate.startsWith('all:'))return gate.slice(4).split(',').every(key=>canOpen(s,key.trim()));
@@ -178,6 +225,14 @@ export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomL
   if(stop.wait&&(!stop.permission||canOpen(s,stop.permission))&&(s.flags[stop.wait[0]]??0)<=0){
     const [, ...text]=stop.wait;
     return here(...text);
+  }
+  if(room==='p_watch_board'&&canOpen(s,W.call)&&!canOpen(s,W.ready))
+    return here('От журнала поднимись по двум ступеням к рукояти.',
+      'Аз дафтар бо ду зина ба назди даста баро.',
+      'From the ledger, take the two stairs up to the handle.');
+  if(stop.followUp){
+    const [flag,after,...text]=stop.followUp;
+    if((s.flags[after]??0)>0&&(s.flags[flag]??0)<=0)return here(...text);
   }
   for(const step of stop.next){
     const goal=go(step);

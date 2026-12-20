@@ -2,6 +2,8 @@
 import { TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
 import { KISHLAK_TREADS } from '../world/expedition-kishlak';
+import { isAuthoredWatchBoard, WATCH_BOARD_LAYOUT as B } from '../world/expedition-watch-board';
+import type { RoomDef } from '../world/room';
 import { hash2 } from '../engine/rng';
 import { Pix } from './pixels';
 import type { RoomGlow } from './tiles';
@@ -18,8 +20,8 @@ type RoomArt = (art: Architecture) => void;
 
 class Architecture {
   readonly p: Pix;
-  constructor(private readonly glows: RoomGlow[], height = CELL_H * TILE) {
-    this.p = new Pix(CELL_W * TILE, height);
+  constructor(private readonly glows: RoomGlow[], height = CELL_H * TILE, width = CELL_W * TILE) {
+    this.p = new Pix(width, height);
   }
 
   glow(x: number, y: number, r: number, color: string, a: number, flicker = 0): void {
@@ -167,6 +169,55 @@ function watchBoard(a: Architecture): void {
   p.circle(403, 61, 7, '#8f7661', false);
   a.bolt(403, 61);
   a.lamp(428, 93);
+}
+
+/** The larger Expedition post is bolted to its own live walkways, not to
+ * the legacy one-screen floor. Only the occupied upper strip needs paint. */
+export function expeditionWatchBoardArchitecture(d: RoomDef): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
+  if (!isAuthoredWatchBoard(d)) return undefined;
+  return (ctx, glows) => {
+    const f = B.rest[1] * TILE;
+    const a = new Architecture(glows, f + TILE, d.w * CELL_W * TILE);
+    const p = a.p;
+    const x = (t: number) => t * TILE;
+    a.planks(x(6), x(21), x(18), x(7));
+    a.beam(x(6), x(21), x(6), f, 9);
+    a.beam(x(23) + 5, x(21), x(23) + 5, f, 9);
+    a.beam(x(6), x(21), x(23) + 5, x(21), 9);
+    a.beam(x(6), x(23), x(8), x(21), 5);
+    a.beam(x(21), x(21), x(23) + 5, x(23), 5);
+    a.footing(x(6), f);
+    a.footing(x(23) + 5, f);
+    // An empty peg and the absent guard’s mittens are legible beside the book.
+    a.beam(x(10), f - 56, x(13), f - 56, 4);
+    for (const px of [x(10) + 8, x(11) + 5]) {
+      p.rect(px + 2, f - 56, 3, 7, '#a07a66');
+      p.set(px + 2, f - 54, '#c0a691');
+      p.rect(px, f - 52, 8, 12, '#754951');
+      p.rect(px - 3, f - 48, 5, 5, '#754951');
+      p.rect(px, f - 42, 8, 3, '#a47570');
+    }
+    p.set(x(12) + 10, f - 54, '#d4aa7e');
+    const pipeLeft = x(B.ledger[0]) + 8 - 40;
+    a.beam(pipeLeft, x(21), pipeLeft, f - 83, 6, copper);
+    a.bolt(pipeLeft, f - 85);
+    // Low waiting bench over the main floor; never looks like a climbable ledge.
+    a.beam(x(8), f - 9, x(13), f - 9, 4);
+    a.beam(x(8) + 4, f - 9, x(8) + 4, f, 3);
+    a.beam(x(13) - 4, f - 9, x(13) - 4, f, 3);
+    a.lamp(x(19) + 4, f - 28);
+    for (const [l,r,step] of [B.westStair, B.upper, B.eastStair]) {
+      const left = x(l) + 7, right = x(r + 1) - 7, top = x(step);
+      a.trestle(left, right, top - 2, f, iron);
+    }
+    const hx = x(B.handle[0]) + 8, head = x(B.upper[2]);
+    // The handle visibly links into the ceiling rather than pulling empty air.
+    a.beam(hx + 26, head - 95, hx + 26, head - 16, 6, copper);
+    a.beam(hx + 5, head - 16, hx + 26, head - 16, 5, copper);
+    a.bolt(hx + 26, head - 71);
+    a.lamp(hx + 54, head - 34);
+    ctx.drawImage(p.toCanvas(), 0, 0);
+  };
 }
 
 function reliefLedge(a: Architecture): void {

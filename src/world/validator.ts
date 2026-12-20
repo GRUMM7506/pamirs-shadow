@@ -1,3 +1,6 @@
+import { isAuthoredIceGully } from './expedition-ice-gully';
+import { watchGullyPasses, watchGullyRule } from './watch-gully-seam';
+import { isAuthoredTurnPlatform, TURN_REAR_FLAG } from './expedition-turn-platform';
 import { ladderDropOnly } from './expedition-ordinary-ladder';
 import { isAuthoredBrokenSpur, spurGust } from './expedition-broken-spur';
 import { isAuthoredFannBucket } from './fann-bucket';
@@ -546,6 +549,9 @@ export function validateWorld(
         });
       }
       if (e.type === 'caveBrace' && e.span !== true) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CAVE_BRACE });
+      if (e.type === 'turnPedal' && isAuthoredTurnPlatform(r.def)) keyItems.push({
+        room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+TURN_REAR_FLAG,need:'flag:boss:dark',
+      });
       if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
       if (e.type === 'pamirWatchRoute' && e.part === 'pin')
@@ -699,9 +705,22 @@ export function validateWorld(
   const keys = new Set<Key>();
   const order: string[] = [];
   let reach = new Set<string>();
-  let graph: Graph | null = null;
+  let finalGraph: Graph | undefined;
+  const pinKey = 'flag:' + W.clear;
+  type SoftNode = { description: string; canAct: boolean };
+  type SoftRooms = Map<number, SoftNode[]>;
+  const reportSoftlocks = (iter: number, had: string, rooms: SoftRooms, returned = false) => {
+    for (const nodes of rooms.values()) {
+      const remaining = returned ? nodes.filter(node => !node.canAct) : nodes;
+      if (remaining.length) errors.push(`Софтлок [итерация ${iter}] (${remaining.length} точек): ${remaining.slice(0, 3).map(n => n.description).join('; ')} (ключи: ${had})`);
+    }
+  };
+  let pending: { iter: number; had: string; landing: string; soft: SoftRooms } | undefined;
+  const contactPoints = [...keyItems, ...lamps, ...collectibles];
   for (let iter = 0; iter < 40; iter++) {
-    graph = buildGraph(vrooms, keys, roomAt, opts.gust ?? WIND_PEAK);
+    // Do not retain completed stages while constructing their replacements.
+    reach.clear();
+    const graph = buildGraph(vrooms, keys, roomAt, opts.gust ?? WIND_PEAK, contactPoints);
     const starts = graph.startNodes(startIdx, startPos.x, startPos.y);
     if (!starts.length) {
       errors.push(`Стартовая точка (${startPos.x},${startPos.y}) в комнате ${startId} не стоит на полу`);
@@ -721,47 +740,65 @@ export function validateWorld(
     }
     // граф построен с этими ключами: их и называем в сообщении о софтлоке, без найденного на этом шаге
     const had = [...keys].join(', ') || 'нет';
-    let gained = false;
-    for (const ki of keyItems) {
-      if (keys.has(ki.key)) continue;
-      if (ki.need && !(Array.isArray(ki.need) ? ki.need : [ki.need]).every((key) => keys.has(key))) continue;
-      if (ki.stand && !graph.stands(reach, ki.room, ki.stand.x, ki.stand.y, ki.stand.w)) continue;
-      if (graph.touches(reach, ki.room, ki.x, ki.y)) {
-        keys.add(ki.key);
-        order.push(`${ki.key} (${rooms[ki.room]!.id})`);
-        gained = true;
-      }
-    }
-    if (keys.has('ab:light')) {
-      for (const l of lamps) if (!l.lit && l.requires.every((key) => keys.has(key)) && graph.touches(reach, l.room, l.x, l.y)) l.lit = true;
-      for (const l of lamps) {
-        if (!l.lit || keys.has(l.key)) continue;
-        // зажигать можно в любом порядке: этот светильник — последним
-        if (lamps.filter((o) => o.lit && o.key === l.key).length < l.need) continue;
-        keys.add(l.key);
-        order.push(`${l.key} (${rooms[l.room]!.id})`);
-        gained = true;
-      }
-    }
-    // софтлоки на этом этапе
     const saveNodes = saves.length ? graph.saveNodes(saves) : starts;
-    const back = graph.reachTo(saveNodes);
-    // Общий узел без пути к чайхане — не софтлок, если из него (или дальше по пути) можно получить урон:
-    // урон вернёт на опору, с которой герой пришёл, а она проверяется сама. Опору такой возврат не спасает.
-    const rescued = graph.reachTo(graph.hurtShared());
-    const softBy = new Map<number, string[]>();
+    // A real stage transition is safe only if the exact post-action standing
+    // node in the next graph can reach a save, without acquiring any further key.
+    const [back, rescued] = graph.reachToBoth(saveNodes, graph.hurtShared());
+    if (pending) {
+      const landed = graph.ids.get(pending.landing);
+      reportSoftlocks(pending.iter, pending.had, pending.soft,
+        keys.has(pinKey) && landed !== undefined && reach.has(String(landed)) && back.has(String(landed)));
+      pending = undefined;
+    }
+    const action = !keys.has(pinKey) && graph.watchPin && reach.has(String(graph.watchPin.from)) ? graph.watchPin : undefined;
+    let gained = false;
+    if (action) {
+      // Evaluate this irreversible pin as its own stage, never together with
+      // another key acquired elsewhere. Neither the old gate nor its geometry
+      // opens early, and unrelated progress cannot fund this escape.
+      keys.add(pinKey);
+      order.push(`${pinKey} (${rooms[graph.roomOf(action.from)]!.id})`);
+      gained = true;
+    } else {
+      for (const ki of keyItems) {
+        if (keys.has(ki.key)) continue;
+        if (ki.key === pinKey && isAuthoredIceGully(vrooms[ki.room]!.def)) continue;
+        if (ki.need && !(Array.isArray(ki.need) ? ki.need : [ki.need]).every((key) => keys.has(key))) continue;
+        if (ki.stand && !graph.stands(reach, ki.room, ki.stand.x, ki.stand.y, ki.stand.w)) continue;
+        if (graph.touches(reach, ki.room, ki.x, ki.y)) {
+          keys.add(ki.key);
+          order.push(`${ki.key} (${rooms[ki.room]!.id})`);
+          gained = true;
+        }
+      }
+      if (keys.has('ab:light')) {
+        for (const l of lamps) if (!l.lit && l.requires.every((key) => keys.has(key)) && graph.touches(reach, l.room, l.x, l.y)) l.lit = true;
+        for (const l of lamps) {
+          if (!l.lit || keys.has(l.key)) continue;
+          // зажигать можно в любом порядке: этот светильник — последним
+          if (lamps.filter((o) => o.lit && o.key === l.key).length < l.need) continue;
+          keys.add(l.key);
+          order.push(`${l.key} (${rooms[l.room]!.id})`);
+          gained = true;
+        }
+      }
+    }
+    const canAct = action && iter < 39 ? graph.reachToBoth([action.from], [])[0] : undefined;
+    const soft: SoftRooms = new Map();
     for (const n of reach) {
       if (!back.has(n) && !(graph.shared(n) && rescued.has(n))) {
         const rid = graph.roomOf(n);
-        const l = softBy.get(rid) ?? [];
-        l.push(graph.describe(n));
-        softBy.set(rid, l);
+        const l = soft.get(rid) ?? [];
+        l.push({ description: graph.describe(n), canAct: canAct?.has(n) ?? false });
+        soft.set(rid, l);
       }
     }
-    for (const [, l] of softBy) errors.push(`Софтлок [итерация ${iter}] (${l.length} точек): ${l.slice(0, 3).join('; ')} (ключи: ${had})`);
-    if (!gained) break;
+    if (action && canAct && [...soft.values()].some(nodes => nodes.some(n => n.canAct)))
+      pending = { iter, had, landing: action.landing, soft };
+    else reportSoftlocks(iter, had, soft);
+    if (!gained || iter === 39) { finalGraph=graph; break; }
   }
-  const g = graph!;
+  const g = finalGraph!;
   if (opts.debug) for (const n of reach) warnings.push('node ' + g.describe(n));
   if (opts.debugNode)
     for (let n = 0; n < g.count; n++) {
@@ -793,6 +830,39 @@ export function validateWorld(
 
 // ───────────────────── Построение графа ─────────────────────
 
+type ContactPoint = { room: number; x: number; y: number };
+
+/** Only keys, lamps and collectibles ever query contacts. Store the exact
+ * previous y±1 evidence for those positions, indexed by tile rather than by
+ * source node. Other swept tiles still use the same collision/exit checks. */
+class ContactIndex {
+  private readonly rooms = new Map<number,Map<number,Map<number,Set<number>>>>();
+
+  constructor(points: readonly ContactPoint[]) {
+    for (const {room,x,y} of points) {
+      let cols=this.rooms.get(room);
+      if (!cols) this.rooms.set(room, cols=new Map());
+      let rows=cols.get(x);
+      if (!rows) cols.set(x, rows=new Map());
+      for (const t of [y,y-1,y+1]) if (!rows.has(t)) rows.set(t,new Set());
+    }
+  }
+
+  add(node:number,room:number,x:number,y:number):void {
+    this.rooms.get(room)?.get(x)?.get(y)?.add(node);
+  }
+
+  has(reach:Set<string>,room:number,x:number,y:number):boolean {
+    const rows=this.rooms.get(room)?.get(x);
+    if (!rows) return false;
+    for (const t of [y,y-1,y+1]) {
+      const nodes=rows.get(t);
+      if (nodes) for (const node of nodes) if (reach.has(String(node))) return true;
+    }
+    return false;
+  }
+}
+
 class Graph {
   ids = new Map<string, number>();
   refs: NodeRef[] = [];
@@ -807,9 +877,11 @@ class Graph {
   hurt: boolean[] = [];
   /** Узел-источник для назначения home новым узлам. */
   ctx = -1;
-  /** Какие тайлы «задеты» траекториями из узла (для предметов): room → Set("x,y") по узлам. */
-  touched: Map<number, Set<string>>[] = [];
+  private readonly contacted: ContactIndex;
+
+  constructor(contacts:readonly ContactPoint[]) { this.contacted=new ContactIndex(contacts); }
   count = 0;
+  watchPin?: { from: number; landing: string };
 
   node(room: number, kind: NodeRef['kind'], x: number, y: number, side = 0): number {
     const k = `${room}|${kind}|${x},${y},${side}`;
@@ -821,13 +893,13 @@ class Graph {
       this.home.push(kind === 'g' || kind === 'air' || kind === 'up' || this.ctx < 0 ? id : this.home[this.ctx]!);
       this.hurt.push(false);
       this.adj.push([]);
-      this.touched.push(new Map());
       this.count++;
     }
     return id;
   }
   edge(a: number, b: number): void {
-    if (a !== b) this.adj[a]!.push(b);
+    const edges=this.adj[a]!;
+    if (a !== b && !edges.includes(b)) edges.push(b);
   }
   /**
    * Урон с возвратом. Герой возвращается туда, откуда пришёл, — нового в достижимости это не даёт,
@@ -847,12 +919,7 @@ class Graph {
     return out;
   }
   touch(n: number, room: number, x: number, y: number): void {
-    let s = this.touched[n]!.get(room);
-    if (!s) {
-      s = new Set();
-      this.touched[n]!.set(room, s);
-    }
-    s.add(`${x},${y}`);
+    this.contacted.add(n, room, x, y);
   }
   roomOf(n: string | number): number {
     return this.refs[Number(n)]!.room;
@@ -873,19 +940,21 @@ class Graph {
     }
     return new Set([...seen].map(String));
   }
-  reachTo(targets: number[]): Set<string> {
+  reachToBoth(first:number[], second:number[]):[Set<string>,Set<string>] {
     const radj: number[][] = this.adj.map(() => []);
     this.adj.forEach((list, a) => list.forEach((b) => radj[b]!.push(a)));
-    const seen = new Set<number>(targets);
-    const q = [...targets];
-    while (q.length) {
-      const n = q.pop()!;
-      for (const m of radj[n]!) if (!seen.has(m)) {
-        seen.add(m);
-        q.push(m);
+    const reach=(targets:number[])=>{
+      const seen=new Set<number>(targets), q=[...targets];
+      while (q.length) {
+        const n=q.pop()!;
+        for (const m of radj[n]!) if (!seen.has(m)) {
+          seen.add(m);
+          q.push(m);
+        }
       }
-    }
-    return new Set([...seen].map(String));
+      return new Set([...seen].map(String));
+    };
+    return [reach(first),reach(second)];
   }
   startNodes(room: number, x: number, y: number): number[] {
     const id = this.ids.get(`${room}|g|${x},${y},0`);
@@ -902,11 +971,7 @@ class Graph {
     return out;
   }
   touches(reach: Set<string>, room: number, x: number, y: number): boolean {
-    for (const n of reach) {
-      const s = this.touched[Number(n)]!.get(room);
-      if (s && (s.has(`${x},${y}`) || s.has(`${x},${y - 1}`) || s.has(`${x},${y + 1}`))) return true;
-    }
-    return false;
+    return this.contacted.has(reach, room, x, y);
   }
 
   stands(reach: Set<string>, room: number, x: number, y: number, width = 1): boolean {
@@ -920,14 +985,14 @@ class Graph {
 
 let ROOM_NAMES: string[] = [];
 
-function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: number) => number, gust: number): Graph {
+function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: number) => number, gust: number, contactPoints: readonly ContactPoint[]): Graph {
   ROOM_NAMES = vrooms.map((r) => r.def.id);
   const ab = new Set<Ability>();
   for (const k of keys) if (k.startsWith('ab:')) ab.add(k.slice(3) as Ability);
   const moves = new Set([...ab].filter((a) => ALL_MOVE.includes(a)));
   // ветреная комната: шаблоны сняты при одной силе порыва; остальные — отдельными прогонами (validateWinds)
   const tplOf = vrooms.map((r) => templatesFor(moves, isAuthoredBrokenSpur(r.def) ? 0 : (r.def.wind ?? 0) * gust));
-  const g = new Graph();
+  const g = new Graph(contactPoints);
   const grids = vrooms.map((r) => passGrid(r, keys));
   const HH = heroH();
 
@@ -996,7 +1061,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   type ReplayStep = (input: number, ticks?: number) => void;
   type ReplayScript = (z: Player, step: ReplayStep) => boolean;
   function replay(ri: number, startX: number, startY: number,
-    run?: { dir: number; lead: number; jump: number; coast: number } | ReplayScript): void {
+    run?: { dir: number; lead: number; jump: number; coast: number } | ReplayScript, watchPin = false): void {
     const r = vrooms[ri]!;
     const from = g.ids.get(ri + '|g|' + startX + ',' + startY + ',0');
     if (from === undefined) return;
@@ -1061,10 +1126,35 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       step(0, 12);
     }
     if (!safe || !z.body.onGround(map) || z.body.vy < 0) return;
-    const to = g.ids.get(ri + '|g|' + Math.floor(z.cx / TILE) + ',' + Math.floor((z.bottom - 1) / TILE) + ',0');
-    if (to !== undefined) g.edge(from, to);
+    const landing = ri + '|g|' + Math.floor(z.cx / TILE) + ',' + Math.floor((z.bottom - 1) / TILE) + ',0';
+    const to = g.ids.get(landing);
+    if (to === undefined) return;
+    if (watchPin) g.watchPin = { from, landing };
+    else g.edge(from, to);
   }
   vrooms.forEach((r, ri) => {
+    if (ab.has('pogo') && !keys.has('flag:' + W.clear) && isAuthoredIceGully(r.def)) {
+      const pin = r.ents.find(e => e.type === 'pamirWatchRoute' && e.part === 'pin');
+      if (pin) replay(ri, pin.x, pin.y, (z, step) => {
+        step(0, 3);
+        step(BIT.jump, 30);
+        // Exact ordinary down-strike window from Play.updateCombat and the
+        // PamirWatchRoute pin's rectangle, on Player's real collision map.
+        // Require the first overlap while airborne with an owned Pogo.
+        const px = pin.x * TILE - 4, py = pin.y * TILE + 6;
+        for (let i = 0; i < 13; i++) {
+          step(BIT.down | (i === 0 ? BIT.attack : 0));
+          if (z.onGround || z.inWater || z.state !== 'normal') return false;
+          if (z.cx - 12 < px + 24 && z.cx + 12 > px && z.bottom - 4 < py + 10 && z.bottom + 20 > py) {
+            if (z.body.vy <= 0) return false;
+            z.pogo();
+            step(0, 48);
+            return true;
+          }
+        }
+        return false;
+      }, true);
+    }
     if (!ab.has('dash')) return;
     if (isAuthoredBrokenSpur(r.def) && ab.has('double')) {
       // Localized wind cannot be represented by the whole-room jump table.
@@ -1361,6 +1451,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       return;
     }
     const n = vrooms[ni]!.def;
+    const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
+    if(watchRule&&!watchGullyPasses(watchRule,key=>keys.has('flag:'+key)))return;
     let lx = wx - n.x * CELL_W * TILE;
     let ly = wy - n.y * CELL_H * TILE;
     const nw = (cx-n.x+1) * CELL_W * TILE;

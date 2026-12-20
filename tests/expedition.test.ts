@@ -36,7 +36,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -47,10 +47,12 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
         expect([map.get(e.x, e.y - 1), map.get(e.x, e.y)]).toEqual([tile, tile]);
         expect([T.SOLID, T.ONEWAY]).toContain(map.get(e.x, e.y + 1));
       }
-    // Both rooms exist, but the separate Spray discovery is not authored;
-    // until then e689/e690 are solid on both faces, even after Dev's defeat.
+    // Both ends exist, but these separate discoveries are still unbuilt:
+    // the Spray discovery and the post-Hook shortcut from Sail to Bowl.
+    // An accidental tile opening still fails the expected-edge assertion.
+    const sealedFuture = new Set(['e689','e690','d544','d545']);
     const expected = plan.edges.filter((e) => !e.archiveOnly && e.a === r.id && ids.includes(e.b) &&
-      e.id !== 'e689' && e.id !== 'e690');
+      !sealedFuture.has(e.id));
     const seen: string[] = [];
     for (const b of boundaries(r)) {
       let open = [];
@@ -107,12 +109,12 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
 // Whole-world physics searches exceeded three minutes in the expanded layout on CI-sized workers.
 const EXPEDITION_GRAPH_TEST_TIMEOUT = 600_000;
 
-test('Expedition unlocks all 110 rooms in order from the rooftop to the Wind Whistle', () => {
+test('Expedition unlocks all 115 rooms in order from the rooftop to the Ice Gully', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
     start: 'c_roof',
-    final: 'p_whistle',
+    final: 'p_watch_gully',
     onReach: (keys, stand) => {
       stages.push(stand.size);
       lastKeys = new Set(keys);
@@ -188,7 +190,16 @@ test('Expedition unlocks all 110 rooms in order from the rooftop to the Wind Whi
       expect(stand.has('p_shelter')).toBe(stand.has('v_ribs')&&keys.has('ab:swim'));
       expect(stand.has('p_sail')).toBe(stand.has('p_shelter')&&keys.has('flag:boss:dark')&&keys.has('ab:double'));
       expect(stand.has('p_whistle')).toBe(stand.has('p_sail'));
-      for (const id of ['p_bowl','v_brake','v_vane','rim_ridge_road']) expect(stand.has(id)).toBe(false);
+      expect(stand.has('p_bowl')).toBe(stand.has('p_whistle'));
+      expect(stand.has('p_back')).toBe(stand.has('p_bowl'));
+      expect(stand.has('p_turn')).toBe(stand.has('p_back'));
+      if(keys.has('flag:design:rear'))expect(stand.has('p_turn')&&keys.has('flag:boss:dark')).toBe(true);
+      expect(stand.has('p_watch_board')).toBe(keys.has('flag:design:rear'));
+      expect(stand.has('p_watch_gully')).toBe(stand.has('p_watch_board'));
+      if(keys.has('flag:p_watch_route_clear'))expect(stand.has('p_watch_gully')&&keys.has('ab:pogo')).toBe(true);
+      if(keys.has('flag:p_watch_route_call'))expect(keys.has('flag:p_watch_route_clear')).toBe(true);
+      if(keys.has('flag:p_watch_route_ready'))expect(keys.has('flag:p_watch_route_call')).toBe(true);
+      for (const id of ['p_wind','p_shrine','p_track_01','p_star_beacon','v_brake','v_vane','rim_ridge_road']) expect(stand.has(id)).toBe(false);
       if(keys.has('flag:design:cliff')) expect(stand.has('l_beach')).toBe(true);
       expect(stand.has('l_ladder')).toBe(keys.has('flag:design:net'));
       if(keys.has('flag:design:net')) expect(stand.has('l_crown')).toBe(true);
@@ -240,7 +251,9 @@ test('Expedition unlocks all 110 rooms in order from the rooftop to the Wind Whi
   expect(lastKeys.has('flag:design:net')).toBe(true);
   expect(lastKeys.has('flag:design:cliff')).toBe(true);
   expect(stages[0]).toBe(2);
-  expect(stages.at(-1)).toBe(110);
+  expect(lastKeys.has('flag:design:rear')).toBe(true);
+  for(const key of ['clear','call','ready'])expect(lastKeys.has('flag:p_watch_route_'+key)).toBe(true);
+  expect(stages.at(-1)).toBe(115);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, EXPEDITION_GRAPH_TEST_TIMEOUT);
 

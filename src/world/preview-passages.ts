@@ -1,3 +1,4 @@
+import { watchGullyRule } from './watch-gully-seam';
 import { boundaries, CELL_W, CELL_H, type RoomDef } from './room';
 import { ladderDropOnly } from './expedition-ordinary-ladder';
 
@@ -39,6 +40,8 @@ export function previewOpenings(room: RoomDef, next: RoomDef, i: number, j: numb
         continue;
       }
       const gates: string[] = [];
+      const watchRule=watchGullyRule(room,next,b.side,y);
+      if(watchRule)gates.push(watchRule);
       for (const def of [room,next]) {
         for (const e of def.ents ?? []) {
           if (e.type !== 'gate') continue;

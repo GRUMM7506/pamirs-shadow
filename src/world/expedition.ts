@@ -1,3 +1,6 @@
+import { makeIceGully } from './expedition-ice-gully';
+import { makeWatchBoard } from './expedition-watch-board';
+import { makeTurnPlatform } from './expedition-turn-platform';
 import { diver } from './expedition-diver';
 import { deep } from './expedition-deep';
 import { stair } from './expedition-stair';
@@ -37,6 +40,8 @@ import { waterlineRock } from './expedition-waterline-rock';
 import { makeMillRoof } from './expedition-mill-roof';
 import { makeAvalancheRibs } from './expedition-avalanche-ribs';
 import { makeWindWhistle } from './expedition-wind-whistle';
+import { makeSnowBowl } from './expedition-snow-bowl';
+import { makeWatchRear } from './expedition-watch-rear';
 import { makeFabricSail } from './expedition-fabric-sail';
 import { makeStoneShelter } from './expedition-stone-shelter';
 import { makeCloudWheel } from './expedition-cloud-wheel';
@@ -675,5 +680,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge, ...devBridge, ...wall, ...pass, ...spring, ...channel, ...beacon, ...crags,
-  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true,true,true), ordinaryLadder, makeBeachOverlook(true,true,true), makeCloudWheel(true,true), makeMillRoof(true,true), makeAvalancheRibs(true,true), makeStoneShelter(true,true), makeFabricSail(true,true), makeWindWhistle(true,false),
+  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true,true,true), ordinaryLadder, makeBeachOverlook(true,true,true), makeCloudWheel(true,true), makeMillRoof(true,true), makeAvalancheRibs(true,true), makeStoneShelter(true,true), makeFabricSail(true,true), makeWindWhistle(true,true), makeSnowBowl(true,true), makeWatchRear(true,true), makeTurnPlatform(true,true), makeWatchBoard(true,true), makeIceGully(true,false),
 ];

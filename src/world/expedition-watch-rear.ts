@@ -1,0 +1,103 @@
+import { build } from './expedition-build';
+import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
+import { SNOW_BOWL_GATE, SNOW_BOWL_ROOM, snowBowlCheckpoint } from './expedition-snow-bowl';
+
+export const WATCH_REAR_ROOM='p_back';
+export const WATCH_REAR_GATE=SNOW_BOWL_GATE;
+export const WATCH_REAR_MASK=['1111','1001','1000','1100','0100','0111','0101','0111','0010','0010'] as const;
+export const WATCH_REAR_LAYOUT={
+  bowl:[0,6,10],start:[5,10],turn:[73,76,169],turnCatch:[73,76,167],
+  futureTrack:[119,23,27],futureBeacon:[30,108,112],
+  north:[16,22,28,34,40,46,52,58],northElbow:[32.5,65],
+  middle:[70,76,82,88,94,100,106,112,118],middleElbow:[45,124],
+  south:[132,138,144,150,156,161],base:[79.5,165],
+} as const;
+
+export function isAuthoredWatchRear(d:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
+  return d.id===WATCH_REAR_ROOM&&d.w===4&&d.h===10&&d.footprint?.join('/')===WATCH_REAR_MASK.join('/');
+}
+
+/** Imports with an impossible historical address recover before the sealed chain. */
+export function watchRearCheckpoint(save:Parameters<typeof snowBowlCheckpoint>[0]):string {
+  const upstream=snowBowlCheckpoint(save);
+  return upstream===SNOW_BOWL_ROOM ? WATCH_REAR_ROOM : upstream;
+}
+
+type Box=[number,number,number,number];
+type Span=[number,number,number];
+const a=WATCH_REAR_LAYOUT;
+const rooms:readonly Box[]=[
+  [1,5,21,10],[14,5,27,58],
+  [14,55,34,61],[29,57,43,64],[39,63,55,124],
+  [40,119,72,129],[68,123,84,164],[64,158,86,164],
+];
+
+function stoneFor(turn:boolean):Box[] {
+  const air=turn?[...rooms,[73,165,76,168] as Box]:rooms;
+  const stone:Box[]=[];
+  for(let y=1;y<10*CELL_H-1;y++){
+    const fill=(x:number)=>WATCH_REAR_MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'
+      && !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+    for(let x=1;x<4*CELL_W-1;){
+      if(!fill(x)){x++;continue;}
+      const l=x++;
+      while(x<4*CELL_W-1&&fill(x))x++;
+      stone.push([l,y,x-1,y]);
+    }
+  }
+  return stone;
+}
+
+function sides(floors:readonly number[],left:readonly [number,number],right:readonly [number,number]):Span[]{
+  return floors.map((f,i)=>[...(i%2===0?left:right),f]);
+}
+
+export function makeWatchRear(bowlLink=false,turnLink=false):RoomDef {
+  const openings:Box[]=[], ents:EntDef[]=[
+    {type:'start',x:a.start[0],y:a.start[1]},
+    // The two poles meet the upper deck at f11; no free-floating banner.
+    {type:'cloth',kind:'kishlak',x:12,y:7,w:5},
+    {type:'sign',x:11,y:10,wall:true,
+      text:'За флажками — первая скоба. Спускайся по полкам; к Чаше — налево.',
+      textTg:'Паси байрақчаҳо чангаки аввал аст. Аз рафҳо фуро; ба Коса — ба чап.',
+      textEn:'The first brace is past the flags. Drop down the shelves; left returns to the Bowl.'},
+    {type:'sign',x:33,y:64,wall:true,
+      text:'Под навесом путь поворачивает вправо. На каждой скобе можно остановиться; наверх нужны два прыжка.',
+      textTg:'Зери соябон роҳ ба рост мегардад. Дар ҳар чанга истодан мумкин; барои боло ду ҷаҳиш лозим аст.',
+      textEn:'Turn right under the overhang. You can stop on each brace; going back up takes two jumps.'},
+    {type:'sign',x:46,y:123,wall:true,
+      text:'За углом ещё один спуск. Внизу держись фонаря. Путь назад по тем же скобам.',
+      textTg:'Паси кунҷ боз фуромад аст. Дар поён ба чароғ нигар. Бозгашт аз ҳамон чангаҳост.',
+      textEn:'One more drop around the bend. Keep the lantern in view below. Use these same braces to return.'},
+    {type:'sign',x:82,y:164,wall:true,
+      text:turnLink?'Нижняя станция за люком. К флажкам можно вернуться по боковым скобам.':'Нижняя площадка под фонарём. Люк ещё в породе; возвращайся по боковым скобам.',
+      textTg:turnLink?'Истгоҳи поён паси дарича аст. Ба байрақчаҳо аз чангаҳои паҳлӯ баргард.':'Суфаи поён зери чароғ аст. Дарича ҳоло дар санг аст; аз чангаҳои паҳлӯ баргард.',
+      textEn:turnLink?'The lower station is below the hatch. The side braces return to the flags.':'Lower landing beneath the lantern. The hatch is still in the rock; return by the side braces.'},
+  ];
+  if(bowlLink){
+    const [x,t,b]=a.bowl;
+    openings.push([x,t,x,b]);
+    ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:WATCH_REAR_GATE,style:'shutter'});
+  }
+  if(turnLink){
+    const [l,r,y]=a.turn;
+    openings.push([l,y,r,y]);
+    ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:WATCH_REAR_GATE,style:'shutter'});
+  }
+  return build(WATCH_REAR_ROOM,'Тыл дозора',24,-16,[...WATCH_REAR_MASK],{
+    piers:[],sealBoundaries:true,
+    blocks:[...stoneFor(turnLink),[14,11,17,15]],
+    steps:[
+      ...sides(a.north,[14,22],[20,27]),
+      ...sides(a.middle,[39,48],[46,55]),
+      [39,48,124],
+      ...sides(a.south.slice(0,-1),[68,77],[75,84]),[75,86,161],
+      ...(turnLink?[[...a.turnCatch]] as Span[]:[]),
+    ],
+    openings,
+  },ents,{
+    zone:'pamir',indoor:false,sceneryDensity:0,
+    decorations:[{kind:'hut',x:33,y:65},{kind:'lantern',x:80,y:165}],
+    platformRating:6,puzzleRating:2,note:'Флажки над лестницей дозора, сухие скобы и поворот под навесом.',
+  });
+}

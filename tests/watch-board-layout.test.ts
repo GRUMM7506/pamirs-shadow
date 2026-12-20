@@ -1,0 +1,135 @@
+import { expect, test, vi } from 'vitest';
+import { TILE } from '../src/config';
+import { T } from '../src/engine/tilemap';
+import { PamirWatchRoute } from '../src/game/entities/pamir-watch-route';
+import { Player } from '../src/game/player';
+import type { Play } from '../src/game/play';
+import { DialogModal } from '../src/ui/dialog';
+import {
+  makeWatchBoard, WATCH_BOARD_GATE, WATCH_BOARD_LAYOUT as a, WATCH_BOARD_MASK,
+} from '../src/world/expedition-watch-board';
+import { WATCH_ROUTE as W } from '../src/world/pamir-watch-route';
+import { boundaries, checkRoomShape, parseRoom } from '../src/world/room';
+import { mask, run, TestHost } from './helpers';
+
+// Stub rendering surfaces only: the real Player, input and DialogModal run below.
+vi.hoisted(() => {
+  const sink: unknown = new Proxy(function () {}, {
+    get: (_t, key) => key === Symbol.toPrimitive ? () => 0 : key === 'length' ? 0 : sink,
+    set: () => true, apply: () => sink, construct: () => sink as object,
+  });
+  (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas ??= sink;
+});
+
+test('the installed body reserves only the real Turn seam, and the two work stations have dry support', () => {
+  for (const link of [false, true]) {
+    const room = makeWatchBoard(link), { map, ents } = parseRoom(room), open = [];
+    expect(room.footprint).toEqual(WATCH_BOARD_MASK);
+    expect(checkRoomShape(room)).toEqual([]);
+    for (const d of boundaries(room)) for (let i = 0; i < d.length; i++) {
+      const x = d.x + (d.dy ? i : 0), y = d.y + (d.dx ? i : 0);
+      if (map.get(x, y) !== T.SOLID) open.push([x, y]);
+    }
+    expect(open).toEqual(link ? [23, 24, 25, 26, 27].map(y => [59, y]) : []);
+    expect(ents.filter(e => e.type === 'gate').map(e => e.flag)).toEqual(link ? [WATCH_BOARD_GATE] : []);
+    expect(ents.filter(e => e.type === 'pamirWatchRoute').map(e => [e.x, e.y, e.part])).toEqual([
+      [...a.ledger, 'ledger'], [...a.handle, 'handle'],
+    ]);
+    expect(ents.some(e => ['coins', 'secret', 'save', 'shrine', 'anchor'].includes(e.type))).toBe(false);
+    expect(map.data.includes(T.WATER)).toBe(false);
+    for (const [x,y] of [a.ledger, a.handle]) {
+      expect(map.get(x, y - 1)).toBe(T.EMPTY);
+      expect(map.get(x, y)).toBe(T.EMPTY);
+      expect(map.get(x, y + 1)).toBe(x === a.ledger[0] ? T.SOLID : T.ONEWAY);
+    }
+  }
+});
+
+test('native dry route to the ledger and elevated handle has ordinary approaches and a return without Hook', () => {
+  const host = new TestHost(parseRoom(makeWatchBoard(true)).map);
+  const p = new Player();
+  const tick = (n: number, ...keys: Parameters<typeof mask>) => run(p, host, n, () => mask(...keys));
+  const at = () => p.cx / TILE;
+  const feet = () => p.bottom / TILE;
+  const stand = (f: number) => expect([feet(), p.onGround, p.inWater], 'x=' + at()).toEqual([f, true, false]);
+  const walk = (to: number) => {
+    for (let i = 0; i < 100; i++) {
+      const delta = to - at();
+      if (Math.abs(delta) < .3) return;
+      tick(Math.max(1, Math.min(70, Math.floor((Math.abs(delta) - .28) * 6))), delta > 0 ? 'right' : 'left');
+      tick(7);
+    }
+    throw Error('cannot walk to ' + to + ' from ' + at() + '/' + feet());
+  };
+  const hop = (dir: 'left' | 'right', n: number) => {
+    tick(10, 'jump'); tick(n, dir, 'jump'); tick(40);
+  };
+  p.place(57 * TILE - p.body.w / 2, 28 * TILE - p.body.h); tick(5); stand(28);
+  walk(16.5); stand(28);
+  walk(31.4); tick(34, 'jump'); tick(10); stand(25);
+  hop('right', 30); stand(22);
+  walk(38.5); stand(22);
+  tick(2, 'down', 'jump'); tick(33); stand(28);
+  walk(48.1); tick(34, 'jump'); tick(10); stand(25);
+  walk(44.8); hop('left', 30); stand(22);
+  tick(2, 'down', 'jump'); tick(33); stand(28);
+  walk(57); stand(28);
+  expect(host.events.filter(e => ['hazard', 'deep', 'drown'].includes(e))).toEqual([]);
+});
+
+test('real ledger modal and handle preserve old keys and write once, never on airborne or premature Up', () => {
+  const def = makeWatchBoard(true), player = new Player(), host = new TestHost(parseRoom(def).map);
+  const flags: Record<string, number> = { [WATCH_BOARD_GATE]: 1 };
+  const saves: Record<string, number>[] = [];
+  const toasts: string[] = [];
+  const context = {
+    def, player, save: { flags }, input: host.input, modal: null as DialogModal | null,
+    autosave: () => saves.push({ ...flags }), toastMsg: (msg: string) => toasts.push(msg),
+  };
+  const p = context as unknown as Play;
+  const ledger = new PamirWatchRoute(...a.ledger, 'ledger');
+  const handle = new PamirWatchRoute(...a.handle, 'handle');
+  const place = (ent: PamirWatchRoute, airborne = false) => {
+    player.place(ent.cx - player.body.w / 2, ent.y + TILE - player.body.h - Number(airborne) * 6);
+    run(player, host, airborne ? 1 : 3, () => 0);
+  };
+  function tap(ent: PamirWatchRoute) {
+    host.input.feed(0);
+    host.input.feed(mask('up'));
+    ent.update(p);
+  }
+  place(handle); tap(handle);
+  place(ledger); tap(ledger);
+  expect(toasts).toHaveLength(2);
+  expect(context.modal).toBe(null);
+  expect(saves).toEqual([]);
+
+  // Owning the rear flag does not perform the Gully's genuine pogo action.
+  flags[W.clear] = 1;
+  place(ledger, true); tap(ledger);
+  expect(context.modal).toBe(null);
+  place(ledger); tap(ledger);
+  let dialog = context.modal as DialogModal | null;
+  expect(dialog?.script).toHaveLength(4);
+  expect(flags[W.call]).toBeUndefined();
+  // Abandoning the conversation and re-entering never grants its durable result.
+  context.modal = null;
+  tap(ledger);
+  dialog = context.modal as DialogModal | null;
+  if (!dialog) throw Error('ledger did not restart');
+  for (let i = 0; i < dialog.script.length; i++) {
+    dialog.shown = 1000; host.input.feed(0); host.input.feed(mask('jump'));
+    dialog.update(p);
+    expect(Boolean(flags[W.call])).toBe(i === dialog.script.length - 1);
+  }
+  expect(saves).toEqual([{ [WATCH_BOARD_GATE]: 1, [W.clear]: 1, [W.call]: 1 }]);
+  context.modal = null;
+  tap(ledger);
+  expect(context.modal).toBe(null);
+  place(handle); tap(handle); tap(handle);
+  expect(saves).toEqual([
+    { [WATCH_BOARD_GATE]: 1, [W.clear]: 1, [W.call]: 1 },
+    { [WATCH_BOARD_GATE]: 1, [W.clear]: 1, [W.call]: 1, [W.ready]: 1 },
+  ]);
+  expect(toasts.at(-1)).toMatch(/площадку справа|Platform on the right|аз рост/i);
+});

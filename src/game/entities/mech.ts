@@ -1,3 +1,7 @@
+import { isWatchGullyRule, watchGullyPasses } from '../../world/watch-gully-seam';
+import { isAuthoredTurnPlatform } from '../../world/expedition-turn-platform';
+import { isAuthoredSnowBowl } from '../../world/expedition-snow-bowl';
+import { isAuthoredWatchRear } from '../../world/expedition-watch-rear';
 import { isAuthoredWindWhistle } from '../../world/expedition-wind-whistle';
 import { isAuthoredFabricSail } from '../../world/expedition-fabric-sail';
 import { isAuthoredStoneShelter, shelterSailUnlocked, STONE_SHELTER_SAIL_GATE } from '../../world/expedition-stone-shelter';
@@ -120,6 +124,7 @@ export class NeonSign extends Entity {
 export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
+  if(isWatchGullyRule(flag))return expedition&&!atlas&&watchGullyPasses(flag,key=>(p.save.flags[key]??0)>0);
   if (flag === 'ab:dash') return p.has('dash');
   if (flag === 'ab:pogo') return p.has('pogo');
   if (flag === 'ab:wall') return p.has('wall');
@@ -131,7 +136,7 @@ export function gateOpen(p: Play, flag: string): boolean {
     return hasFannPassage(p.save.flags, p.save.bosses);
   if (flag === FANN_SIPHON_GATE && expedition && !atlas && p.def && (siphonGateRoom(p.def) || isAuthoredFannBellows(p.def) || isAuthoredFannBucket(p.def) || isAuthoredFannSaltLift(p.def))) return siphonUnlocked(p.save);
   if (flag === STONE_SHELTER_SAIL_GATE && expedition && !atlas && p.def &&
-      (isAuthoredStoneShelter(p.def) || isAuthoredFabricSail(p.def) || isAuthoredWindWhistle(p.def))) return shelterSailUnlocked(p.save);
+      (isAuthoredStoneShelter(p.def) || isAuthoredFabricSail(p.def) || isAuthoredWindWhistle(p.def) || isAuthoredSnowBowl(p.def) || isAuthoredWatchRear(p.def) || isAuthoredTurnPlatform(p.def))) return shelterSailUnlocked(p.save);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();
     return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;

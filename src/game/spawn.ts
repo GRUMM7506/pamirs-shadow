@@ -1,3 +1,7 @@
+import { WatchGullyFlap } from './entities/watch-gully-flap';
+import { isAuthoredIceGully } from '../world/expedition-ice-gully';
+import { isAuthoredTurnPlatform } from '../world/expedition-turn-platform';
+import { TurnDeck, TurnPedal } from './entities/turn-platform';
 import { isAuthoredFabricSail } from '../world/expedition-fabric-sail';
 import { FabricSail } from './entities/fabric-sail';
 import { atlas, expedition } from '../world/expedition-mode';
@@ -74,6 +78,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new MarketLift(p, x, y, num(def.w, 4), String(def.flag));
     case 'cloth':
       return new Cloth(x, y, num(def.w, 6), String(def.kind));
+    case 'turnPedal':
+      return expedition && !atlas && isAuthoredTurnPlatform(p.def) ? new TurnPedal(x,y,def.boardLink===true) : null;
+    case 'turnDeck':
+      return expedition && !atlas && isAuthoredTurnPlatform(p.def) ? new TurnDeck(p,x,y,num(def.w,8)) : null;
+    case 'watchGullyFlap':
+      return expedition&&!atlas&&isAuthoredIceGully(p.def) ? new WatchGullyFlap(x,y) : null;
     case 'start':
       return null;
     case 'save':

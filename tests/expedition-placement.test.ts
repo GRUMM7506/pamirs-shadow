@@ -5,9 +5,9 @@ import { isSolid, T } from '../src/engine/tilemap';
 
 // Regions and architectural entities may cross terrain deliberately. Flying
 // enemies, suspended machinery and upgrades need free space, but no floor.
-const regions = new Set(['hint', 'secret', 'gate', 'neon', 'cloth', 'rocks', 'current', 'bubbles', 'millRoofRig', 'fabricSail']);
+const regions = new Set(['hint', 'secret', 'gate', 'neon', 'cloth', 'rocks', 'current', 'bubbles', 'millRoofRig', 'fabricSail', 'watchGullyFlap']);
 const suspended = new Set(['enemy', 'heart', 'vessel', 'qitem', 'anchor', 'crystal',
-  'flagspot', 'cityName', 'platform', 'marketLift', 'fannBellows', 'fannSaltCage', 'beachShoreWindow', 'windWhistleVeil']);
+  'flagspot', 'cityName', 'platform', 'marketLift', 'fannBellows', 'fannSaltCage', 'beachShoreWindow', 'windWhistleVeil', 'turnDeck']);
 
 test('Expedition objects occupy free tiles and grounded objects have support', () => {
   for (const room of EXPEDITION) {

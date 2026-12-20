@@ -145,7 +145,7 @@ test('the pocket is windless, and the three timed captions/chirps are local and 
   expect(state.autosave).not.toHaveBeenCalled();
 });
 
-test('installed Sail and Whistle have one true paired dry hatch and no Bowl or Lens passage',async()=>{
+test('installed Sail, Whistle, Bowl and Rear have only their paired openings; Lens and Turn stay sealed',async()=>{
   const { EXPEDITION }=await import('../src/world/expedition');
   const { previewOpenings }=await import('../src/world/preview-passages');
   const sail=EXPEDITION.find(r=>r.id==='p_sail')!,whistle=EXPEDITION.find(r=>r.id==='p_whistle')!;
@@ -153,5 +153,11 @@ test('installed Sail and Whistle have one true paired dry hatch and no Bowl or L
     expect(p).toHaveLength(3);
     expect(p.every(o=>o.verticalTravel&&o.gates.join('|')===WIND_WHISTLE_GATE)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>['p_bowl','p_lens'].includes(r.id))).toBe(false);
+  const bowl=EXPEDITION.find(r=>r.id==='p_bowl')!, rear=EXPEDITION.find(r=>r.id==='p_back')!;
+  for(const p of [previewOpenings(whistle,bowl,5,2),previewOpenings(bowl,whistle,3,6),
+    previewOpenings(bowl,rear,6,6),previewOpenings(rear,bowl,-1,0)]){
+    expect(p).toHaveLength(4);
+    expect(p.every(o=>!o.verticalTravel&&o.gates.join('|')===WIND_WHISTLE_GATE)).toBe(true);
+  }
+  expect(EXPEDITION.some(r=>['p_lens','p_turn','p_track_01','p_star_beacon'].includes(r.id))).toBe(false);
 });
