@@ -1,3 +1,6 @@
+import { OBSERVATORY_PEAK_GATE } from '../world/expedition-observatory';
+import { OBSERVATORY as OBS } from '../world/observatory';
+import { pamirLeopardWon } from '../world/expedition-pamir-peak';
 import { PAMIR_RETURN as PR } from '../world/pamir-return';
 import { RELIEF_DONE_FLAG } from '../world/expedition-relief-winch';
 import { RELIEF_ROPE_FLAG } from '../world/expedition-relief-ledge';
@@ -237,6 +240,24 @@ const route: Record<string,Stop> = {
     back:['p_relief_shelter','К Укрытию — по правым скобам вверх, затем направо.',
       'Ба Паноҳгоҳ аз чангаҳои рост боло, баъд ба рост рав.',
       'Climb the right braces and go right to return to the Shelter.']},
+  p_peak:{next:[['p_star','Обсерватория справа, за открывшимся проходом.',
+    'Расадхона аз паси гузаргоҳи кушода дар рост аст.',
+    'The Observatory is right, through the opened passage.']],
+    back:['p_bridge','К Пропасти вернись через люк под правой полкой.',
+      'Ба Ҷарӣ аз даричаи зери рафи рост баргард.',
+      'Return to the Chasm through the hatch below the right shelf.']},
+  p_star:{next:[['p_star_eaves','Из купола вправо на Карниз, когда будешь готов к ветру.',
+    'Аз гунбаз ба лабаи рост баро, вақте ки ба бод омода ҳастӣ.',
+    'When you are ready for the wind, take the right side of the dome to the Eaves.']],
+    back:['p_peak','Карниз пока в породе. На Пик можно вернуться влево без поручения.',
+      'Лабаи гунбаз ҳоло дар санг аст. Ба Қулла аз чап бе супориш баргард.',
+      'Rock still seals the eaves. You can return left to the Peak without the errand.']},
+  p_star_eaves:{next:[],
+    back:['p_star','На Обсерваторию — влево. Если сорвался, держись нижнего настила до двух скоб.',
+      'Ба Расадхона — ба чап. Агар афтодӣ, то ду чанга аз тахтафарши поён рав.',
+      'The Observatory is left. If you fall, follow the lower deck back to the two braces.']},
+
+
 
 
 
@@ -267,6 +288,7 @@ function canOpen(s:SaveData,gate:string):boolean {
   if(gate===FANN_SIPHON_GATE)return siphonUnlocked(s);
   if(gate===STONE_SHELTER_SAIL_GATE)return shelterSailUnlocked(s);
   if(gate===HOOK_SHRINE_GATE)return hookShrineUnlocked(s);
+  if(gate===OBSERVATORY_PEAK_GATE)return pamirLeopardWon(s);
   if(gate.startsWith('all:'))return gate.slice(4).split(',').every(key=>canOpen(s,key.trim()));
   if(gate.startsWith('ab:'))return s.abilities.some(a=>a===gate.slice(3));
   return (s.flags[gate]??0)>0;
@@ -298,6 +320,18 @@ export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomL
     return here('Дозорный уже наверху. Налево к святилищу; правые скобы ведут обратно на станцию.',
       'Дидбон аллакай болост. Ба зиёратгоҳ — ба чап; чангаҳои рост ба истгоҳ мебаранд.',
       'The watchman is already up. Go left to the shrine, or take the right braces back to the station.');
+  if(room==='p_peak'&&!pamirLeopardWon(s))
+    return here('За снежной меткой начинается бой. До неё можно вернуться в Пропасть через люк.',
+      'Набард паси нишонаи барф сар мешавад. Пеш аз он аз дарича ба Ҷарӣ баргард.',
+      'The fight begins past the snow mark. You can take the hatch back before crossing it.');
+  if(room==='p_star'&&pamirLeopardWon(s)&&s.abilities.includes('hook')&&s.abilities.includes('light')&&!canOpen(s,OBS.quest))
+    return lookup('p_star_eaves')&&stop.next.some(step=>go(step))
+      ? here('Поднимись к Фарходу под купол, разговор по желанию. Ступени справа ведут на Карниз; влево можно вернуться на Пик.',
+        'Фарҳод зери гунбаз аст; суҳбат ихтиёрист. Зинаҳои рост ба лаба, роҳи чап ба Қулла мебарад.',
+        'Farhod is under the dome if you want to talk. The right steps lead to the Eaves; go left to return to the Peak.')
+      : here('По скобам поднимись к Фарходу. Выслушать его можно по желанию; выход на Пик слева.',
+      'Бо чангаҳо назди Фарҳод баро. Гӯш додан ихтиёрӣ аст. Роҳи Қулла дар чап аст.',
+      'Climb the braces to Farhod. Listening is optional; the Peak is to the left.');
   if(room==='p_bridge'&&!canOpen(s,PR.sent)){
     const back=go(['p_relief_shelter','Вернись в Укрытие, затем на станцию. Донесение записывают на Сигнальном выступе.',
       'Ба Паноҳгоҳ ва сипас ба истгоҳ баргард. Гузоришро дар лабаи ишора менависанд.',

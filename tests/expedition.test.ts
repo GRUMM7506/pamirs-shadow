@@ -1,3 +1,4 @@
+import { OBSERVATORY_PURSE, OBSERVATORY_SECRET } from '../src/world/expedition-observatory';
 import { WIND_LEDGE_PURSE, WIND_LEDGE_SECRET } from '../src/world/expedition-wind-ledge';
 import { ROOTS_PURSE, ROOTS_SECRET } from '../src/world/fann-roots';
 import { ladderDropOnly } from '../src/world/expedition-ordinary-ladder';
@@ -37,7 +38,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge','p_peak','p_star','p_star_eaves'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -51,7 +52,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
     // Both ends exist, but these separate discoveries are still unbuilt:
     // the Spray discovery and the post-Hook shortcut from Sail to Bowl.
     // An accidental tile opening still fails the expected-edge assertion.
-    const sealedFuture = new Set(['e689','e690','d544','d545','e659','e660','e663','e664']);
+    const sealedFuture = new Set(['e689','e690','d544','d545','e659','e660','e663','e664','e679','e680','e661','e662']);
     const expected = plan.edges.filter((e) => !e.archiveOnly && e.a === r.id && ids.includes(e.b) &&
       !sealedFuture.has(e.id));
     const seen: string[] = [];
@@ -107,15 +108,15 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   }
 });
 
-// Whole-world physics searches exceeded three minutes in the expanded layout on CI-sized workers.
-const EXPEDITION_GRAPH_TEST_TIMEOUT = 600_000;
+// Exact 125-room profiles measured up to 687 seconds on the shared runner.
+const EXPEDITION_GRAPH_TEST_TIMEOUT = 900_000;
 
-test('Expedition unlocks all 122 rooms in order from the rooftop to the Chasm and Signal Ledge', () => {
+test('Expedition unlocks all 125 rooms in order from the rooftop to the Observatory Eaves', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
     start: 'c_roof',
-    final: 'p_bridge',
+    final: 'p_star_eaves',
     onReach: (keys, stand) => {
       stages.push(stand.size);
       lastKeys = new Set(keys);
@@ -207,12 +208,17 @@ test('Expedition unlocks all 122 rooms in order from the rooftop to the Chasm an
       expect(stand.has('p_return_vane')).toBe(stand.has('p_relief_winch')&&keys.has('flag:pamir_relief_done'));
       expect(stand.has('p_relief_shelter')).toBe(stand.has('p_relief_winch')&&keys.has('flag:pamir_relief_done'));
       expect(stand.has('p_bridge')).toBe(stand.has('p_relief_shelter'));
+      expect(stand.has('p_peak')).toBe(stand.has('p_bridge')&&keys.has('flag:pamir_relief_done')&&keys.has('flag:p_return_report_sent')&&keys.has('ab:hook'));
+      if(keys.has('flag:boss:leopard'))expect(stand.has('p_peak')).toBe(true);
+      expect(stand.has('p_star')).toBe(stand.has('p_peak')&&keys.has('flag:boss:leopard'));
+      expect(stand.has('p_star_eaves')).toBe(stand.has('p_star'));
+      if(keys.has('flag:q:observatory'))expect(stand.has('p_star')&&keys.has('ab:hook')&&keys.has('ab:light')).toBe(true);
       if(keys.has('flag:p_return_vane_raised'))expect(stand.has('p_return_vane')&&keys.has('ab:hook')).toBe(true);
       if(keys.has('flag:p_return_report_sent'))expect(keys.has('flag:p_return_vane_raised')).toBe(true);
       if(keys.has('flag:p_watch_route_clear'))expect(stand.has('p_watch_gully')&&keys.has('ab:pogo')).toBe(true);
       if(keys.has('flag:p_watch_route_call'))expect(keys.has('flag:p_watch_route_clear')).toBe(true);
       if(keys.has('flag:p_watch_route_ready'))expect(keys.has('flag:p_watch_route_call')).toBe(true);
-      for (const id of ['p_glacier','p_watch_saddle','p_peak','p_star','p_track_01','p_star_beacon','v_brake','v_vane','rim_ridge_road']) expect(stand.has(id)).toBe(false);
+      for (const id of ['p_glacier','p_watch_saddle','p_camp','p_lens','p_track_01','p_star_beacon','v_brake','v_vane','rim_ridge_road']) expect(stand.has(id)).toBe(false);
       if(keys.has('flag:design:cliff')) expect(stand.has('l_beach')).toBe(true);
       expect(stand.has('l_ladder')).toBe(keys.has('flag:design:net'));
       if(keys.has('flag:design:net')) expect(stand.has('l_crown')).toBe(true);
@@ -270,7 +276,8 @@ test('Expedition unlocks all 122 rooms in order from the rooftop to the Chasm an
   expect(lastKeys.has('flag:pamir_rope_set')).toBe(true);
   expect(lastKeys.has('flag:pamir_relief_done')).toBe(true);
   expect(lastKeys.has('flag:p_return_report_sent')).toBe(true);
-  expect(stages.at(-1)).toBe(122);
+  expect(lastKeys.has('flag:q:observatory')).toBe(true);
+  expect(stages.at(-1)).toBe(125);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, EXPEDITION_GRAPH_TEST_TIMEOUT);
 
@@ -346,7 +353,7 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       }
       const purseKey = key === 'secret:c_depot:25,4' ? 'coins:c_depot:18,6'
         : key === WATCH_CACHE ? WATCH_PURSE : key === COURT.cache ? COURT.purse : key === TEMPLE.secret ? TEMPLE.purse
-        : key === ROOTS_SECRET ? ROOTS_PURSE : key === WIND_LEDGE_SECRET ? WIND_LEDGE_PURSE : key.replace('secret:', 'coins:');
+        : key === OBSERVATORY_SECRET ? OBSERVATORY_PURSE : key === ROOTS_SECRET ? ROOTS_PURSE : key === WIND_LEDGE_SECRET ? WIND_LEDGE_PURSE : key.replace('secret:', 'coins:');
       const purse = ents.find((e) => e.purse && e.key === purseKey)!;
       expect(purse, purseKey).toBeDefined();
       expect(map.get(purse.x, purse.y)).toBe(T.FAKE);
@@ -355,7 +362,7 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       expect(purse.y).toBe(zone.y + 1);
     }
   }
-  expect(keys.size).toBe(57);
+  expect(keys.size).toBe(58);
 });
 
 test('Tea roofs, consoles and operators fit inside the playable mask without masonry clipping', () => {

@@ -128,7 +128,16 @@ test('the journal prompts the pin, call and handle before the ungated Wind; it p
   expect(goal('p_relief_ledge')?.room).toBe('p_relief_winch');
   expect(goal('p_relief_winch')).toMatchObject({room:'p_relief_shelter',text:expect.stringContaining('влево')});
   expect(goal('p_relief_shelter')).toMatchObject({room:'p_bridge',text:expect.stringContaining('необязательна')});
-  expect(goal('p_bridge')?.room).toBe('p_relief_shelter');
+  expect(goal('p_bridge')?.room).toBe('p_peak');
+  expect(goal('p_peak')).toMatchObject({room:'p_peak',text:expect.stringContaining('снежной меткой')});
+  s.bosses.push('leopard');
+  expect(goal('p_peak')?.room).toBe('p_star');
+  expect(goal('p_star')?.room).toBe('p_star_eaves');
+  s.abilities.push('light');
+  expect(goal('p_star')).toMatchObject({room:'p_star',text:expect.stringContaining('Фарходу')});
+  s.flags['q:observatory']=1;
+  expect(goal('p_star')).toMatchObject({room:'p_star_eaves',text:expect.stringContaining('Карниз')});
+  expect(goal('p_star_eaves')).toMatchObject({room:'p_star',text:expect.stringContaining('настила')});
   s.flags.p_return_report_sent=0;
   expect(goal('p_relief_shelter')?.room).toBe('p_relief_winch');
   expect(goal('p_bridge')).toMatchObject({room:'p_relief_shelter',text:expect.stringContaining('Сигнальном выступе')});

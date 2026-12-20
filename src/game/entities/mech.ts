@@ -1,3 +1,6 @@
+import { isAuthoredPamirChasm, PAMIR_CHASM_PEAK_GATE, pamirChasmPeakUnlocked } from '../../world/expedition-pamir-chasm';
+import { isAuthoredPamirPeak,pamirLeopardWon } from '../../world/expedition-pamir-peak';
+import { isAuthoredObservatory,OBSERVATORY_PEAK_GATE } from '../../world/expedition-observatory';
 import { isAuthoredReliefLedge,RELIEF_LEDGE_GATE } from '../../world/expedition-relief-ledge';
 import { HOOK_SHRINE_GATE, hookShrineUnlocked, isAuthoredHookShrine } from '../../world/expedition-hook-shrine';
 import { isAuthoredWindLedge } from '../../world/expedition-wind-ledge';
@@ -144,6 +147,10 @@ export function gateOpen(p: Play, flag: string): boolean {
       (isAuthoredStoneShelter(p.def) || isAuthoredFabricSail(p.def) || isAuthoredWindWhistle(p.def) || isAuthoredSnowBowl(p.def) || isAuthoredWatchRear(p.def) || isAuthoredTurnPlatform(p.def))) return shelterSailUnlocked(p.save);
   if (flag === HOOK_SHRINE_GATE && expedition && !atlas && p.def &&
       (isAuthoredWindLedge(p.def) || isAuthoredHookShrine(p.def))) return hookShrineUnlocked(p.save);
+  if (flag === PAMIR_CHASM_PEAK_GATE && expedition && !atlas && p.def &&
+      (isAuthoredPamirChasm(p.def) || isAuthoredPamirPeak(p.def))) return pamirChasmPeakUnlocked(p.save);
+  if(flag===OBSERVATORY_PEAK_GATE&&expedition&&!atlas&&p.def&&
+      (isAuthoredPamirPeak(p.def)||isAuthoredObservatory(p.def)))return pamirLeopardWon(p.save);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();
     return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;

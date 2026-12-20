@@ -109,7 +109,8 @@ test('only Shelter and Chasm are a real reciprocal installed pair, and old incom
     expect(seams).toHaveLength(4);
     expect(seams.every(s=>!s.verticalTravel&&s.gates.length===0)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>r.id==='p_peak'||r.id==='p_camp')).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='p_peak')).toBe(true);
+  expect(EXPEDITION.some(r=>r.id==='p_camp')).toBe(false);
   const before={flags:{p_watch_route_ready:1,pamir_rope_set:1},bosses:['dark'],abilities:['hook']};
   expect(pamirChasmCheckpoint(before)).toBe('p_relief_winch');
   const arrived={...before,flags:{...before.flags,[RELIEF_DONE_FLAG]:1}};

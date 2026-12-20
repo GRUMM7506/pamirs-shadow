@@ -19,18 +19,30 @@ import { SHOPS } from '../amulets';
 import { test } from '../../story/cond';
 import { drawFrame, UI } from '../../ui/frame';
 import type { Modal } from '../../ui/modal';
-import { expedition } from '../../world/expedition-mode';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { getRoom } from '../../world/world';
+import { previewPassages } from '../../world/preview-passages';
+import { OBSERVATORY_EAVES_ROOM } from '../../world/expedition-observatory-eaves';
+import { isAuthoredObservatory,observatoryEavesOpen } from '../../world/expedition-observatory';
 import { expeditionConversation, expeditionQuestLines } from '../../story/expedition-dialogue';
 
 let registered = false;
 /** The playable city keeps its postal work; old mountain errands must not start here. */
-function currentQuest(s: Play['save'], id: string) {
+function authoredObservatory(p:Play):boolean {
+  return expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredObservatory(p.def);
+}
+function currentQuest(p: Play, id: string) {
+  const s=p.save;
   if (!expedition) return questTalk(s, id);
+  const observatory=id==='astronom'&&authoredObservatory(p);
   return QUEST_TALKS[id]?.find(
     (q) =>
-      (['q_letters', 'q_letters_done', 'q_let_bobo'].includes(q.id) || !!q.gift?.done) &&
+      (['q_letters', 'q_letters_done', 'q_let_bobo'].includes(q.id) || !!q.gift?.done || (observatory&&q.id==='q_observatory_start')) &&
       test(q.when, s) &&
-      (q.repeat || !s.flags['talk:' + q.id]),
+      // Interrupted/imported observatory visits can remember the first line
+      // without the actual quest. The authored room retries only while
+      // the original quest:none predicate remains true.
+      (q.repeat || !s.flags['talk:' + q.id] || (observatory&&q.id==='q_observatory_start')),
   );
 }
 /** Регистрирует портреты и голоса всех персонажей (один раз). */
@@ -49,8 +61,26 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   const d = NPCS[id]!;
   const s = p.save;
   // поручения — вперёд: с ними пришли по делу
-  const q = currentQuest(s, id);
+  const q = currentQuest(p, id);
   const lang = p.game?.settings.lang ?? 'ru';
+  if (q?.id==='q_observatory_start'&&authoredObservatory(p)){
+    const eaves=getRoom(OBSERVATORY_EAVES_ROOM),shutter=getRoom('p_star_shutter');
+    const eavesOpen=observatoryEavesOpen(p.def);
+    const routeOpen=eavesOpen&&eaves&&shutter&&previewPassages(eaves,shutter,2,0).length>0;
+    if(!routeOpen){
+      const lines:Talk=lang==='tg'?[
+        ['astronom','Худам аз Мадина хостам, ки чароғи поёнро хомӯш кунад. Дудаш ба дурбин медаромад. Вақте пурсид, ки дар барф роҳро чӣ тавр ёбанд, ҷавоб надодам.'],
+        ['astronom',eavesOpen?'Дар лабаи гунбаз ду ҳалқа ҳаст. Роҳи чароғи ишораро ҳанӯз санг бастааст. Аз ҳамин ҷо пайроҳаро нишон медиҳам.':'Паси гунбаз чароғи ишорадор ҳаст, вале роҳ ба он ҳоло дар санг аст. Аз ҳамин ҷо роҳро ба ту нишон медиҳам.'],
+      ]:lang==='en'?[
+        ['astronom','I asked Madina to put out the lower lantern. Its smoke got into the telescope. She asked how people would find the trail in snow. I didn’t answer.'],
+        ['astronom',eavesOpen?'There are two rings on the eaves, but rock still seals the way to the signal lamp. I can show you where the trail runs from here.':'There’s a signal lamp beyond the dome, but the way is still sealed. I can show you where the trail runs from here.'],
+      ]:[
+        q.lines[0]!,
+        ['astronom',eavesOpen?'На карнизе два кольца, но дальше, к сигнальной лампе, проход пока в породе. Отсюда я могу показать, где проходит тропа.':'За куполом есть сигнальная лампа, но проход к ней пока в породе. Отсюда я могу показать, где проходит тропа.'],
+      ];
+      return {lines,gift:q.gift,key:'talk:'+q.id};
+    }
+  }
   if (q)
     return {
       lines: (expedition ? expeditionQuestLines(q.id, lang) : null) ?? q.lines,
@@ -244,7 +274,7 @@ export class Npc extends Entity {
     if (this.greetT > 0) this.greetT--;
     if (this.t % 15 === 0) {
       const adapted = expedition ? expeditionConversation(p.save, this.id, undefined, p.def.id) : null;
-      this.news = currentQuest(p.save, this.id)
+      this.news = currentQuest(p, this.id)
         ? 2
         : (
               adapted

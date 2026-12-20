@@ -1,4 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import type { BossBot } from '../src/bot';
+import type { Leopard } from '../src/game/entities/bosses';
+import { BIT as peakBits } from '../src/engine/input';
 import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
 import type { Loop } from '../src/engine/loop';
@@ -2228,7 +2231,7 @@ test('Пропасть: настоящий порог Укрытия, сухой
   expect(await j.raw()).toEqual(raw);
 });
 
-test('Пропасть: допустимое сохранение и Continue не открывают будущие грани даже с докладом',async({page})=>{
+test('Пропасть: допустимое сохранение и Continue, с докладом открыт только люк к Пику',async({page})=>{
   const j=await boot(page,chasm072,1,1,1,{
     flags:{...chasmProof,[raised070]:1,[sent070]:1},abilities:chasmAbilities,
   });
@@ -2238,7 +2241,7 @@ test('Пропасть: допустимое сохранение и Continue н
   expect(await j.raw()).toEqual(raw);
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [73,74,75,76].every(x=>p.map.get(x,0)===1)&&
+    return [73,74,75,76].every(x=>p.map.get(x,0)===0)&&
       [23,24,25,26,27].every(y=>p.map.get(0,y)===1);
   })).toBe(true);
   await j.walk(87);await until(j,right,s=>s.room===shelter071);
@@ -2255,4 +2258,414 @@ test('Пропасть: неподтверждённый адрес возвра
   expect(recovered.flags[sent070]).toBeUndefined();
   await resume069(page,j);await feet(j,winch069,31);
   expect(await j.raw()).toEqual(recovered);
+});
+
+const peak073='p_peak',leopard073='boss:leopard';
+const peakProof={...chasmProof,[raised070]:1,[sent070]:1};
+
+function peakState(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const boss=p.ents.find(e=>'bossId' in e&&e.bossId==='leopard') as Leopard|undefined;
+    return {room:p.def.id,locked:p.lockedDoors,boss:boss?{
+      hp:boss.hp,awake:boss.awake,intro:boss.introT,windup:boss.windup,x:boss.cx/16,death:boss.dyingT,
+    }:null,shutter:p.map.solids.find(s=>s.x===156*16&&s.y===6*16&&!s.oneWay)?.active,
+      sealed:[43,44,45,46].every(x=>p.map.get(x,33)===1),starGeometry:[6,7,8,9,10].every(y=>p.map.get(209,y)===0),
+      starLocked:p.map.solids.find(s=>s.x===209*16&&s.y===6*16&&!s.oneWay)?.active};
+  });
+}
+
+async function peakChasmClimb(page:Page,j:J){
+  await j.walk(80.6);await j.tick(30);await feet(j,chasm072,15);
+  for(const f of [19,22,25,28,31]){await j.keys([down,jump],2,30);await feet(j,chasm072,f);}
+  await j.walk(67);await chasmDouble(j);await feet(j,chasm072,27);
+  await j.keys([jump],34,10);await feet(j,chasm072,24);await j.walk(66.5);
+  const target=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return p.player.hookTarget?.x;
+  });
+  await j.keys([up,right,'KeyC'],1);
+  expect(await target()).toBe(68.5*16);
+  for(const cx of [71.5,74.5]){
+    await j.keys([up,right],6);await j.keys([up,right,'KeyC'],1);
+    for(let n=0;n<40&&await target()!==cx*16;n++)await j.keys([up,right],1);
+    expect(await target()).toBe(cx*16);
+  }
+  await j.tick(78);await feet(j,chasm072,9);
+  await j.walk(74.5);await chasmDouble(j);await feet(j,chasm072,4);
+}
+
+async function enterPeak073(j:J){
+  const entry=await j.read();
+  expect(entry.flags).toMatchObject({[saved069]:1,[sent070]:1});
+  expect(entry.abilities).toContain('hook');
+  await j.keys([jump],17,1);await j.keys([jump],15,35);await feet(j,peak073,29);
+  await j.walk(164.5);
+  for(const f of [26,23,20,17,14]){await j.keys([jump],34,10);await feet(j,peak073,f);}
+}
+
+async function returnPeak073(j:J){
+  await j.walk(164.5);
+  for(const f of [17,20,23,26,29,31]){await j.keys([down,jump],2,25);await feet(j,peak073,f);}
+  await j.keys([down,jump],2,40);await feet(j,chasm072,4);
+}
+
+test('Пик: настоящий вход, возврат до агро, победа обычными действиями и один кошель после Continue',async({page},info)=>{
+  const kit=chasmAbilities;
+  const j=await boot(page,chasm072,1,1,1,{flags:peakProof,abilities:kit});
+  const before=await j.raw();
+  await feet(j,chasm072,11);
+  await peakChasmClimb(page,j);
+  await enterPeak073(j);
+  await j.walk(174);
+  expect(await peakState(page)).toMatchObject({locked:false,boss:{awake:false},shutter:false,sealed:true});
+  await j.snapshot(info,'073-dry-precombat-shelf');
+  await returnPeak073(j);
+  await enterPeak073(j);
+  await j.walk(151.8,.22);await feet(j,peak073,14);
+  expect(await peakState(page)).toMatchObject({locked:true,boss:{awake:true,hp:86},shutter:true});
+  await j.keys([right],35,12);
+  expect((await j.read()).x).toBeLessThan(156);
+  const tell=await page.evaluate(()=>{
+    const w=window as unknown as W;
+    for(let i=0;i<340;i++){
+      const p=w.__game.scene as Play,b=p.bossActive as Leopard;
+      if(b.windup>0)return {t:b.windup,state:b.state,hp:p.hp};
+      w.__game.update();
+    }
+    return null;
+  });
+  expect(tell?.t).toBeGreaterThanOrEqual(26);
+  expect(tell?.hp).toBe(5);
+  await j.snapshot(info,'073-native-leopard-warning');
+  const result=await page.evaluate((bits)=>{
+    const w=window as unknown as W&{__BossBot:typeof BossBot},g=w.__game,p=g.scene as Play,b=p.bossActive as Leopard;
+    const input=g.input,bot=new w.__BossBot([111*16,151*16]);
+    const progress: Array<[number,number,number,number,number]>=[];
+    const phases=new Set<number>(),tells=new Set<number>();
+    let ticks=0, attacks=0,dashes=0,previous=b.hp,oldHp=p.hp,healFrames=0;
+    let last=0, stealth=0;
+    try{
+      for(;ticks<17000&&p.save.deaths===0&&!p.save.flags['boss:leopard']&&p.player.state!=='dead';ticks++){
+        const pl=p.player,x=pl.cx/16,dx=b.cx-pl.cx,dy=b.cy-pl.cy,d=Math.abs(dx);
+        const lr=bits.left|bits.right,toward=dx>0?bits.right:bits.left,away=dx>0?bits.left:bits.right;
+        let m=bot.step(p);
+        if(b.introT===0&&b.dyingT===0){
+          if(p.hp<5&&p.light>=1&&b.state===0&&b.stateT<25&&d>130&&pl.onGround&&
+            !p.ents.some(e=>e!==b&&!e.dead&&e.touchDamage>0&&Math.abs(e.cx-pl.cx)<65&&Math.abs(e.cy-pl.cy)<120))m=bits.heal;
+          if(p.focusT>0){m=bits.heal;healFrames++;}
+          else if(pl.state==='dash'){
+            if(d<50&&Math.abs(dy)<24&&!(last&bits.attack)&&!p.attack)m=bits.attack;
+          }else if(Math.abs(dy)<13&&d>45&&d<175&&pl.facing===Math.sign(dx)&&p.light>=(p.hp===5?1:2)&&
+            p.castCd<=1&&!(m&(bits.heal|bits.dash|bits.jump))){
+            m=(m&~bits.attack)|bits.cast;
+          }
+          if((m&lr)===away&&(x<111&&away===bits.left||x>151&&away===bits.right)&&Math.abs(dy)<32&&pl.state!=='dash'){
+            if(d<61&&pl.dashAvail&&pl.dashCd<=1&&!(last&bits.dash))m=(m&~(lr|bits.jump|bits.attack))|toward|bits.dash;
+            else if(d<60&&stealth===0){m=(m&~lr)|toward|bits.jump;stealth=20;}
+            else if(stealth>0)m=(m&~lr)|toward|bits.jump;
+          }
+          if(stealth>0)stealth--;
+        }
+        last=m;
+        input.playback=[m];input.playIndex=0;g.update();
+        if(m&bits.attack)attacks++;if(pl.state==='dash')dashes++;
+        if(p.hp!==oldHp||b.hp!==previous){progress.push([ticks,b.hp,p.hp,x,b.state]);oldHp=p.hp;previous=b.hp;}
+        phases.add(b.phase);if(b.windup>0)tells.add(b.state);
+      }
+    }finally{input.playback=null;input.playIndex=0;}
+    return {ticks,attacks,dashes,healFrames,hp:p.hp,bossHp:b.hp,won:p.save.flags['boss:leopard'],
+      coins:p.save.coins,deaths:p.save.deaths,phases:[...phases],tells:[...tells],locked:p.lockedDoors,progress:progress.slice(-20)};
+  },peakBits);
+  expect(result,JSON.stringify(result)).toMatchObject({bossHp:0,won:1,deaths:0,coins:before.coins+40,phases:[1,2,3],locked:false});
+  expect(result.attacks).toBeGreaterThan(4);expect(result.dashes).toBeGreaterThan(0);
+  expect(result.tells.length).toBeGreaterThan(1);
+  const won=await j.raw();
+  expect(won).toMatchObject({coins:before.coins+40,collected:before.collected,abilities:kit,room:chasm072});
+  expect(won.bosses.filter((id:string)=>id==='leopard')).toHaveLength(1);
+  await j.snapshot(info,'073-actual-victory');
+  await returnPeak073(j);
+  await resume069(page,j);await feet(j,chasm072,11);
+  expect(await j.raw()).toEqual(won);
+  // Replay the real hatch from the last safe deck; fight and reward are absent.
+  await j.fixture(chasm072,74.5,4);await j.tick(12);
+  await enterPeak073(j);
+  expect(await peakState(page)).toMatchObject({locked:false,boss:null,shutter:false,sealed:true});
+  expect(await j.raw()).toEqual(won);
+});
+
+test('Пик: обычная гибель не записывает победу и возвращает на сухой привал',async({page})=>{
+  const j=await boot(page,peak073,1,1,1,{flags:peakProof,abilities:chasmAbilities});
+  await feet(j,peak073,14);
+  await j.walk(151.8,.22);
+  expect(await peakState(page)).toMatchObject({locked:true,boss:{awake:true}});
+  await page.evaluate(()=>{
+    const w=window as unknown as W;
+    for(let n=0;n<7000&&(w.__game.scene as Play).save.deaths===0;n++)w.__game.update();
+  });
+  await j.tick(180);
+  expect(await j.read()).toMatchObject({room:peak073,f:14,g:true,wet:false,hp:5,deaths:1});
+  expect(await peakState(page)).toMatchObject({locked:false,boss:{awake:false},shutter:false});
+  expect((await j.raw()).flags[leopard073]).toBeUndefined();
+});
+
+for(const old of ['flag','list'] as const)test('Пик: старый формат победы '+old+' не создаёт барса и не выдаёт новый кошель',async({page})=>{
+  const j=await boot(page,peak073,1,1,1,{
+    flags:{...peakProof,...(old==='flag'?{[leopard073]:1}:{})},abilities:chasmAbilities,
+    bosses:old==='list'?[...originals.bosses,'leopard']:originals.bosses,
+  });
+  await feet(j,peak073,14);
+  const before=await j.raw();
+  await j.walk(152);await feet(j,peak073,14);
+  expect(await peakState(page)).toMatchObject({locked:false,boss:null,shutter:false,sealed:true});
+  await returnPeak073(j);
+  await enterPeak073(j);
+  await resume069(page,j);await feet(j,peak073,14);
+  expect(await j.raw()).toEqual(before);
+});
+
+for(const absent of ['rescue','report','hook'] as const)test('Пик: обе стороны и Continue без '+absent,async({page})=>{
+  const flags={...peakProof,
+    ...(absent==='rescue'?{[saved069]:0}:absent==='report'?{[sent070]:0}:{})};
+  const abilities=absent==='hook'?originals.abilities:chasmAbilities;
+  const j=await boot(page,peak073,1,1,1,{flags,abilities});
+  const fallback=absent==='rescue'?winch069:absent==='hook'?'p_shrine':chasm072;
+  expect((await j.read()).room).toBe(fallback);
+  const old=await j.raw();
+  expect(old).toMatchObject({room:fallback,saveId:fallback,coins:originals.coins,collected:originals.collected,abilities});
+  await j.fixture(chasm072,74.5,4);await j.tick(12);await feet(j,chasm072,4);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([jump],17,1);await j.keys([jump],15,38);await feet(j,chasm072,4);
+  await j.fixture(peak073,164.5,31);await j.tick(12);await feet(j,peak073,31);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([down,jump],2,29);await feet(j,peak073,33);
+  expect((await j.raw()).flags[leopard073]).toBeUndefined();
+  expect((await j.raw()).coins).toBe(old.coins);
+});
+
+const observatory074='p_star',farhodQuest074='q:observatory';
+async function peakStarHeight074(j:J) {
+  await j.walk(191.5);await feet(j,peak073,14);
+  await j.keys([jump],35,12);await feet(j,peak073,12);
+  await j.walk(193.5);
+  await j.keys([jump],6);await j.keys([right,jump],27,35);await feet(j,peak073,11);
+  await j.walk(206.8);
+}
+async function enterObservatory074(j:J){
+  await peakStarHeight074(j);
+  expect(await j.preview()).toBe(observatory074);
+  await until(j,right,s=>s.room===observatory074);
+  await j.tick(14);await feet(j,observatory074,45);
+}
+async function farhodFloor074(j:J){
+  await j.walk(44.5);await feet(j,observatory074,45);
+  await j.keys([jump],36,12);await feet(j,observatory074,43);
+  await j.walk(47.6);
+  await j.keys([jump],6);await j.keys([right,jump],21,35);await feet(j,observatory074,42);
+  await j.walk(56.5);
+}
+async function leaveObservatory074(j:J){
+  await j.walk(47.5);await j.tick(20);await feet(j,observatory074,43);
+  await j.walk(42.5);await j.tick(20);await feet(j,observatory074,45);
+  await j.walk(32.5);
+  expect(await j.preview()).toBe(peak073);
+  await until(j,left,s=>s.room===peak073);await j.tick(12);await feet(j,peak073,11);
+}
+async function sceneDialog074(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const m=p.modal as {i?:number;script?:Array<{text:string}>}|null;
+    return m?.script?{line:m.i,length:m.script.length,text:m.script[m.i??0]?.text}:null;
+  });
+}
+async function observatoryOnlyEaves075(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return [40,41,42,43,44].every(y=>p.map.get(89,y)===0)&&
+      [43,44,45,46].every(x=>p.map.get(x,17)===1)&&
+      [73,74,75,76].every(x=>p.map.get(x,67)===1);
+  });
+}
+async function finishScene074(page:Page,j:J){
+  const m=await sceneDialog074(page);
+  expect(m).not.toBeNull();
+  for(let i=m!.line!;i<m!.length;i++){
+    expect((await sceneDialog074(page))?.line).toBe(i);
+    await j.tick(12);await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,2);
+  }
+  expect(await sceneDialog074(page)).toBeNull();
+}
+
+test('Обсерватория: победа старым списком, взаимный стык и добровольное поручение только после последней реплики',async({page},info)=>{
+  const j=await boot(page,peak073,1,1,1,{flags:peakProof,abilities:chasmAbilities,bosses:[...originals.bosses,'leopard']});
+  const before=await j.raw();
+  expect(before.flags[leopard073]).toBeUndefined();
+  expect(before.bosses).toContain('leopard');
+  await feet(j,peak073,14);
+  expect(await peakState(page)).toMatchObject({boss:null,starGeometry:true,starLocked:false});
+  await enterObservatory074(j);
+  expect(await j.preview()).toBe(peak073);
+  expect(await observatoryOnlyEaves075(page)).toBe(true);
+  await farhodFloor074(j);
+  await j.snapshot(info,'074-dome-and-farhod');
+  expect(await sceneDialog074(page)).toBeNull(); // No forced meeting on entry.
+  expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
+  await j.keys([up],1,18);
+  await page.waitForFunction(()=>!!((window as unknown as W).__game.scene as Play).modal);
+  expect(await sceneDialog074(page)).toMatchObject({line:0,length:2});
+  await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,12);
+  expect(await sceneDialog074(page)).toMatchObject({line:1,text:expect.stringContaining('пока в породе')});
+  expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
+  await j.snapshot(info,'074-sealed-eaves-ordinary-dialogue');
+  await resume069(page,j);await feet(j,peak073,14);
+  expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
+  await enterObservatory074(j);
+  await farhodFloor074(j);
+  await j.keys([up],1,18);
+  await page.waitForFunction(()=>!!((window as unknown as W).__game.scene as Play).modal);
+  await finishScene074(page,j);
+  const done=await j.raw();
+  expect(done).toMatchObject({abilities:chasmAbilities,coins:before.coins,collected:before.collected,saveId:peak073,
+    flags:{...before.flags,[farhodQuest074]:1}});
+  for(const key of ['p_observatory_shutter','p_observatory_beacon','design:lens'])expect(done.flags[key]).toBeUndefined();
+  await leaveObservatory074(j);
+  await resume069(page,j);await feet(j,peak073,14);
+  expect(await j.raw()).toEqual(done);
+  expect((await peakState(page)).boss).toBeNull();
+});
+
+test('Обсерватория: старый флаг открывает обе стороны, опциональное поручение не стартует без Света',async({page})=>{
+  const abilities=chasmAbilities.filter(a=>a!=='light');
+  const j=await boot(page,peak073,1,1,1,{flags:{...peakProof,[leopard073]:1},abilities,bosses:originals.bosses});
+  const before=await j.raw();
+  expect(before.bosses).not.toContain('leopard');
+  await feet(j,peak073,14);
+  await enterObservatory074(j);
+  await farhodFloor074(j);
+  await j.keys([up],1,18);
+  await page.waitForFunction(()=>!!((window as unknown as W).__game.scene as Play).modal);
+  await finishScene074(page,j);
+  expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
+  expect(await observatoryOnlyEaves075(page)).toBe(true);
+  await leaveObservatory074(j);
+});
+
+test('Обсерватория: невыигранный Пик закрыт в обе стороны, старый адрес возвращает на Пик',async({page})=>{
+  const j=await boot(page,observatory074,1,1,1,{flags:peakProof,abilities:chasmAbilities});
+  await feet(j,peak073,14);
+  expect(await j.raw()).toMatchObject({room:peak073,saveId:peak073,abilities:chasmAbilities});
+  await peakStarHeight074(j);
+  expect(await peakState(page)).toMatchObject({locked:false,starGeometry:true,starLocked:true});
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([right],45,18);await feet(j,peak073,11);
+  await j.fixture(observatory074,32.5,45);await j.tick(8);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([left],45,18);await feet(j,observatory074,45);
+  expect(await observatoryOnlyEaves075(page)).toBe(true);
+});
+
+test('Обсерватория: одна лампа без Нити не создаёт поручения и не меняет старый архивный прогресс',async({page})=>{
+  const abilities=originals.abilities;
+  const j=await boot(page,observatory074,1,1,1,{flags:{...peakProof,[leopard073]:1},abilities});
+  expect((await j.read()).room).toBe(hookRoom);
+  // Old room address cannot validly arrive here without Hook. This position
+  // is only for the negative NPC test; normal traversal uses no fixture.
+  await j.fixture(observatory074,32.5,45);await j.tick(10);
+  await farhodFloor074(j);
+  await j.keys([up],1,18);
+  await page.waitForFunction(()=>!!((window as unknown as W).__game.scene as Play).modal);
+  await finishScene074(page,j);
+  expect(await j.raw()).toMatchObject({abilities,coins:originals.coins,collected:originals.collected});
+  expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
+});
+
+const eaves075='p_star_eaves',thread075='KeyC';
+async function enterEaves075(j:J){
+  await farhodFloor074(j);
+  await j.walk(83.1);await feet(j,observatory074,45);
+  expect(await j.preview()).toBe(eaves075);
+  await until(j,right,s=>s.room===eaves075);
+  await j.tick(14);await feet(j,eaves075,11);
+}
+async function backFromEaves075(j:J){
+  await until(j,left,s=>s.room===observatory074);
+  await j.tick(12);await feet(j,observatory074,45);
+  await j.walk(80.3);
+  await j.keys([jump],36,10);await feet(j,observatory074,43);
+  await j.walk(78.4);
+  await j.keys([jump,left],26,26);await feet(j,observatory074,42);
+  await j.walk(72.5);
+}
+async function eavesState075(page:Page) {
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return {
+      aim:p.player.aimAnchor(p)?.x===undefined?null:p.player.aimAnchor(p)!.x/16,
+      target:p.player.state==='hook'?p.player.hookTarget!.x/16:null,
+      marker:p.def.ents?.some(e=>e.type==='observatory'&&e.part==='marker'),
+      futureStone:[6,7,8,9,10].every(y=>p.map.get(59,y)===1)&&
+        [43,44,45,46].every(x=>p.map.get(x,50)===1),
+    };
+  });
+}
+async function toEavesLaunch075(j:J){
+  await until(j,right,s=>s.room===eaves075&&s.x>11.05&&s.f===11);
+  await j.tick(5);
+  await feet(j,eaves075,11);
+}
+async function catchAndRecover075(j:J){
+  await feet(j,eaves075,16);
+  for(let i=0;i<22;i++){
+    const {x}=await j.read();if(x>=11.65&&x<=12.35)break;
+    await j.keys([x<12?right:left],x<12?9:4,7);
+  }
+  expect(Math.abs((await j.read()).x-12)).toBeLessThan(.52);
+  await j.keys([jump],38,8);await feet(j,eaves075,14);
+  await j.keys([jump],40,8);await feet(j,eaves075,11);
+}
+
+test('Карниз купола: из Пика через оба кольца, сухой возврат через Обсерваторию и Continue',async({page},info)=>{
+  const j=await boot(page,peak073,1,1,1,{flags:peakProof,abilities:chasmAbilities,bosses:[...originals.bosses,'leopard']});
+  const before=await j.raw();
+  await enterObservatory074(j);await enterEaves075(j);
+  await toEavesLaunch075(j);
+  const aim=await eavesState075(page);
+  expect(aim).toMatchObject({aim:15.5,futureStone:true,marker:true});
+  await j.snapshot(info,'075-two-rings-and-catch');
+  await j.keys([right,up,thread075],1,5);
+  expect((await eavesState075(page)).target).toBe(15.5);
+  await j.keys([right,up,thread075],1,9);
+  for(let i=0;i<7&&(await eavesState075(page)).target!==21.5;i++)await j.keys([right,up],2);
+  expect((await eavesState075(page)).target).toBe(21.5);
+  for(let i=0;i<20&&(await j.read()).x<44.5;i++)await j.keys([right],20);
+  await j.tick(8);await feet(j,eaves075,11);
+  expect((await j.read()).x).toBeGreaterThan(44);
+  await j.keys([right],80,4);
+  expect(await j.preview()).toBeUndefined();
+  expect(await eavesState075(page)).toMatchObject({futureStone:true,marker:true});
+  expect((await j.read()).x).toBeLessThan(50);
+  await j.snapshot(info,'075-backed-marker-and-sealed-end');
+  await j.walk(30.6,.35);
+  await j.keys([left],33,15);await catchAndRecover075(j);
+  await backFromEaves075(j);
+  await leaveObservatory074(j);
+  await resume069(page,j);await feet(j,peak073,14);
+  expect(await j.raw()).toMatchObject({saveId:peak073,flags:before.flags,bosses:before.bosses,abilities:before.abilities,coins:before.coins,collected:before.collected});
+  for(const key of [farhodQuest074,'p_observatory_shutter','p_observatory_beacon','design:lens'])
+    expect((await j.raw()).flags[key]).toBeUndefined();
+});
+
+test('Карниз купола: старый адрес без Нити не выдаёт её; промах ловит настил и стык остаётся обратимым',async({page})=>{
+  const j=await boot(page,eaves075,1,1,1,{flags:{...peakProof,[leopard073]:1},abilities:originals.abilities});
+  expect((await j.read()).room).toBe(hookRoom);
+  expect(await j.raw()).toMatchObject({room:hookRoom,saveId:hookRoom,abilities:originals.abilities,coins:originals.coins});
+  // Impossible old return position is negative-only: the protagonist never
+  // receives a Thread. Both subsequent seams and all movement are native.
+  await j.fixture(observatory074,86.5,45);await j.tick(10);
+  await until(j,right,s=>s.room===eaves075);await j.tick(12);
+  await until(j,right,s=>s.x>15.9);await j.tick(25);
+  expect(await eavesState075(page)).toMatchObject({aim:null,target:null,futureStone:true});
+  await catchAndRecover075(j);
+  await backFromEaves075(j);
+  expect((await j.raw()).abilities).toEqual(originals.abilities);
 });

@@ -1,3 +1,5 @@
+import { isAuthoredPamirPeak } from './expedition-pamir-peak';
+import { isAuthoredObservatory } from './expedition-observatory';
 import { isAuthoredIceGully } from './expedition-ice-gully';
 import { isAuthoredReturnVane,returnVaneHasClearPull } from './expedition-return-vane';
 import { HOOK_SHRINE_LAYOUT, HOOK_SHRINE_PROOFS,isAuthoredHookShrine } from './expedition-hook-shrine';
@@ -618,7 +620,8 @@ export function validateWorld(
       if (r.def.id === 'k_bats' && e.type === 'npc' && e.id === 'spelunker')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.quest, need: 'ab:light' });
       if (r.def.id === 'p_star' && e.type === 'npc' && e.id === 'astronom')
-        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.quest, need: ['ab:hook', 'ab:light'] });
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.quest, need: ['ab:hook', 'ab:light'],
+          ...(isAuthoredObservatory(r.def)?{stand:{x:e.x,y:e.y}}:{}) });
       if (e.type === 'observatory' && e.part === 'shutter')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.shutter, need: 'flag:' + O.quest });
       if (e.type === 'observatory' && e.part === 'beacon')
@@ -694,7 +697,9 @@ export function validateWorld(
       if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
       if (e.type === 'lamp') lamps.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag ?? 'lamp') + ':open', need: Math.max(1, Number(e.need ?? 1) || 1), requires: Array.isArray(e.requires) ? e.requires.filter((f): f is string => typeof f === 'string').map((f) => 'flag:' + f) : [], lit: false });
       if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
-      if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss) });
+      if (e.type === 'boss') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:boss:' + String(e.boss),
+        ...(e.boss==='leopard' && isAuthoredPamirPeak(r.def)
+          ? {need:['flag:pamir_relief_done','flag:p_return_report_sent','ab:hook']} : {}) });
       if (e.type === 'heart' || e.type === 'vessel' || e.type === 'coins' || e.type === 'fresco' || e.type === 'npc' || (e.type === 'millCargo' && !e.display) || e.type === 'lamb' || e.type === 'qitem' || e.type === 'flagspot')
         collectibles.push({ room: ri, x: e.x, y: e.y, what: `${e.type}@${r.def.id}` });
       // тайник должен быть достижим: проверяем середину его пола

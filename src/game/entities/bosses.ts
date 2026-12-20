@@ -4,6 +4,7 @@
  */
 import { TILE } from '../../config';
 import { atlas, expedition } from '../../world/expedition-mode';
+import { isAuthoredPamirPeak, PAMIR_PEAK_SHOT_BOUNDS, pamirLeopardWon, pamirPeakShotX, pamirPeakWake } from '../../world/expedition-pamir-peak';
 import { DARK_ARENA, DARK_SHOT_BOUNDS, darkArenaX, darkWake, darkWon, isAuthoredFannDark } from '../../world/fann-dark';
 import { canWakeOnDevBridge } from '../../world/expedition-dev-bridge';
 import { BRONZE_ARENA, isExpeditionBronzeRoom, onBronzeArenaFloor } from '../../world/expedition-bronze-arena';
@@ -3644,8 +3645,25 @@ export class Leopard extends Boss {
   private landT = 0;
   /** Опорные точки последнего рисунка — для света, дыхания и следов когтей. */
   private an: LeoAnchors | null = null;
+  private readonly authoredPeak: boolean;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 40, 22, 46);
+    this.authoredPeak=expedition&&!atlas&&!p.rush&&isAuthoredPamirPeak(p.def);
+    if(this.authoredPeak)this.touchDamage=0;
+  }
+
+  override shouldWake(p: Play): boolean {
+    return this.authoredPeak ? pamirPeakWake(p.player,p.save) : super.shouldWake(p);
+  }
+
+  override update(p: Play): void {
+    super.update(p);
+    if(this.authoredPeak)this.touchDamage=!this.awake||this.introT>0||this.dyingT>0 ? 0 : 1;
+  }
+
+  protected override grantVictoryCoins(p: Play): void {
+    if(this.authoredPeak)p.save.coins+=40;
+    else super.grantVictoryCoins(p);
   }
   override fight(p: Play): void {
     const pl = p.player;
@@ -3725,8 +3743,11 @@ export class Leopard extends Boss {
       case 2:
         // ледяные иглы сверху
         if (this.stateT >= 30 && (this.stateT - 30) % 8 === 0 && this.stateT < 30 + 8 * (3 + this.phase * 2)) {
-          const x0 = p.map.clampX(pl.cx + p.rng.range(-90, 90), 8);
-          p.ents.push(new BossShot(x0, Math.max(20, p.map.ceilingAbove(x0, 8, pl.y) + 2), 0, 1, '#d8f8ff', 3, 0.15));
+          const aim = pl.cx + p.rng.range(-90, 90);
+          const x0 = this.authoredPeak ? pamirPeakShotX(aim) : p.map.clampX(aim, 8);
+          const spike = new BossShot(x0, Math.max(20, p.map.ceilingAbove(x0, 8, pl.y) + 2), 0, 1, '#d8f8ff', 3, 0.15);
+          if(this.authoredPeak)spike.horizontalBounds=PAMIR_PEAK_SHOT_BOUNDS;
+          p.ents.push(spike);
           sound.sfx('crystal', 1.5, 0.5);
         }
         // рёв: морозный выдох столбом вверх
@@ -4651,7 +4672,9 @@ export const BOSS_TYPES: Record<string, new (p: Play, tx: number, ty: number) =>
 
 export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | null {
   const authoredDark = id==='dark' && expedition && !atlas && !p.rush && isAuthoredFannDark(p.def);
-  if (authoredDark ? darkWon(p.save.flags,p.save.bosses) : p.save.flags['boss:' + id]) return null;
+  const authoredPeak = id==='leopard' && expedition && !atlas && !p.rush && isAuthoredPamirPeak(p.def);
+  if (authoredDark ? darkWon(p.save.flags,p.save.bosses)
+    : authoredPeak ? pamirLeopardWon(p.save) : p.save.flags['boss:' + id]) return null;
   // Direct room reloads and list-only older Expedition slots agree, even
   // when the constructor migration has not rehydrated the equivalent flag.
   if (expedition && !atlas && p.save.bosses.includes(id) &&
