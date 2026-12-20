@@ -1,3 +1,5 @@
+import { ROUTE_GUIDANCE_MODES,routeGuidanceEnabled,routeGuidanceMode } from '../game/route-guidance';
+import { drawRouteGuidance,requestedRouteGuidance,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize,routeGuidanceRegion } from './route-guidance';
 import { atlas, expedition } from '../world/expedition-mode';
 import { roomInfos } from './worldmap';
 import { cityRoute } from '../game/city-route';
@@ -31,7 +33,7 @@ import { listStep, questPage } from './layout';
 import { ZONES, type ZoneId } from '../world/zones';
 import { frescoArt, FrescoModal, registerCast } from '../game/entities/npcs';
 
-type Page = 'main' | 'gear' | 'journal' | 'settings' | 'quit';
+type Page = 'main' | 'gear' | 'journal' | 'settings' | 'guidance' | 'quit';
 
 export class PauseMenu implements Modal {
   done = false;
@@ -45,6 +47,7 @@ export class PauseMenu implements Modal {
   private flipAt = -99;
   private flipDir = 1;
   settings: SettingsPanel | null = null;
+  private guidanceText:string|null=null;
   constructor() {
     void registerCast();
   }
@@ -54,7 +57,8 @@ export class PauseMenu implements Modal {
   private ask: 'title' | 'again' | 'setup' = 'title';
   items(): string[] {
     if (this.rush) return ['Вернуться', 'Начать заново', 'Изменить бой', 'Способности', 'Настройки', 'Выйти в меню'];
-    return ['Вернуться', 'Карта', 'Способности', 'Журнал', 'Фото', 'Настройки', 'Выйти в меню'];
+    return ['Вернуться','Карта','Способности','Журнал','Фото','Настройки',
+      ...(routeGuidanceEnabled(this.rush)?[ROUTE_GUIDANCE_LABEL]:[]),'Выйти в меню'];
   }
   update(p: Play): void {
     this.t++;
@@ -90,6 +94,11 @@ export class PauseMenu implements Modal {
           case 'Журнал':
             this.page = 'journal';
             this.sub = 0;
+            break;
+          case ROUTE_GUIDANCE_LABEL:
+            this.page='guidance';
+            this.sub=ROUTE_GUIDANCE_MODES.indexOf(routeGuidanceMode(p.save.routeGuidance));
+            this.guidanceText=null;
             break;
           case 'Фото':
             this.done = true;
@@ -140,6 +149,28 @@ export class PauseMenu implements Modal {
         } else if (back) this.page = 'main';
         break;
       }
+      case 'guidance': {
+        const mode=routeGuidanceMode(p.save.routeGuidance);
+        this.sub=navigate(this.sub,routeGuidanceMenuSize(mode,true),inp.pressed('up'),inp.pressed('down'));
+        if(back){this.page='main';this.guidanceText=null;inp.consume();break;}
+        if(!ok)break;
+        sound.sfx('menu');
+        const selected=ROUTE_GUIDANCE_MODES[this.sub];
+        if(selected){
+          if(selected!==mode){
+            p.save.routeGuidance=selected;
+            p.autosave();
+          }
+          this.guidanceText=null;
+        }else if(mode!=='explore'&&this.sub===3){
+          this.guidanceText=requestedRouteGuidance(p);
+        }else{
+          this.page='main';
+          this.guidanceText=null;
+        }
+        inp.consume();
+        break;
+      }
       case 'settings':
         this.settings!.update(inp);
         if (this.settings!.done) {
@@ -186,6 +217,9 @@ export class PauseMenu implements Modal {
         break;
       case 'journal':
         this.renderJournal(ctx, p);
+        break;
+      case 'guidance':
+        drawRouteGuidance(ctx,p.input,p.game.settings.lang,this.sub,routeGuidanceMode(p.save.routeGuidance),true,this.guidanceText,p.def.id==='v_cliff');
         break;
       case 'settings':
         this.settings!.render(ctx);
@@ -236,7 +270,10 @@ export class PauseMenu implements Modal {
     if (route) {
       statRow(ctx, 'map', 'Комнаты', roomsSeen(s).join('/'), c1, sy + 24, cw);
       statRow(ctx, 'secret', 'Тайники', secretsFound(s).join('/'), c2, sy + 24, cw);
-      wrapText(route.text, rw - 22).forEach((line, i) =>
+      const note=routeGuidanceEnabled(this.rush)
+        ? routeGuidanceMode(s.routeGuidance)==='explore'?'':t('Ориентир можно запросить в паузе.')
+        : route.text;
+      wrapText(note, rw - 22).forEach((line, i) =>
         drawText(ctx, line, c1, sy + 38 + i * 11, { color: UI.teal }));
     } else {
       statRow(ctx, 'guard', 'Стражи', `${BOSS_IDS.filter((b) => s.flags['boss:' + b]).length}/7`, c1, sy + 24, cw);
@@ -464,7 +501,10 @@ export class PauseMenu implements Modal {
           drawBar(ctx, x + 100, 89, 100, pr[0] / Math.max(1, pr[1]));
         } else drawText(ctx, 'в пути', x + 58, 85, { color: UI.text });
         drawDivider(ctx, x, 116, 210);
-        const body = wrapText(done ? q.after : q.hint(s), 200).slice(0, 7);
+        const publishedRoute=q.id==='expedition_price_of_light'&&routeGuidanceEnabled(this.rush);
+        const text=done?q.after:publishedRoute?
+          (routeGuidanceMode(s.routeGuidance)==='explore'?p.def.name??ZONES[p.def.zone].name:t('Ориентир можно запросить в паузе.')):q.hint(s);
+        const body=wrapText(text,200).slice(0,7);
         body.forEach((l, k) => drawText(ctx, l, x + 2, 124 + k * 11, { color: UI.text }));
         const ry = 130 + body.length * 11;
         drawIcon(ctx, 'coin', x + 7, ry + 5, done ? DIM : undefined);
@@ -542,30 +582,42 @@ export class PauseMenu implements Modal {
       });
       const tx = 250;
       // Expedition guides the current room; other worlds show the song objective.
-      const nx = whereNext(s, p.def.id);
-      const nz = ZONES[nx.zone];
-      // The Lake-to-Steps cue still needs room for the optional return direction.
-      const detailedRoute = nx.detailed || expedition && (nx.zone === 'lake' || (!atlas && (nx.room === 'k_root' || nx.room === 'k_maze' || nx.room === 'k_fann_ascent' || nx.room === 'k_fann_gallery' || nx.room === 'k_fann_echo' || nx.room === 'k_fann_return' || nx.room === 'k_boss' || nx.room === 'k_fann_drain' || nx.room === 'k_siphon' || nx.room === 'k_bellows')) || (!atlas && (nx.room === 'r_stair' || nx.room === 'r_watch' || nx.room === 'r_threshold_yard' || nx.room === 'r_hall1' || nx.room === 'r_shrine' || nx.room === 'r_court' || nx.room === 'r_temple' || nx.room === 'r_sogd_rail' || nx.room === 'r_sogd_daylight' || nx.room === 'r_market' || nx.room === 'r_crypt' || nx.room === 'r_boss' || nx.room === 'r_deep' || nx.room === 'r_sogd_edict' || nx.room === 'r_sogd_cloth' || nx.room === 'r_sogd_gate_top' || nx.room === 'r_sogd_gate_inside')));
-      const body = wrapText(nx.text, 180).slice(0, detailedRoute ? 4 : 2);
-      const ch = 24 + body.length * 11;
-      drawPanel(ctx, tx - 6, 50, VIEW_W - tx - 20, ch, { style: 'glass', accent: nz.accent, flat: true });
-      drawIcon(ctx, 'map', tx + 5, 60);
-      drawText(ctx, 'Куда идти', tx + 14, 55, { color: UI.sel });
-      drawText(ctx, nz.name, VIEW_W - 34, 55, { align: 'right', color: nz.accent });
-      body.forEach((l, k) => drawText(ctx, l, tx, 68 + k * 11, { color: UI.text }));
-      const hy = 50 + ch + 8;
+      const guided=routeGuidanceEnabled(this.rush);
+      let hy=86;
+      if(guided){
+        drawPanel(ctx,tx-6,50,VIEW_W-tx-20,29,{style:'glass',accent:ZONES[p.def.zone].accent,flat:true});
+        drawIcon(ctx,'map',tx+5,60);
+        const mode=routeGuidanceMode(s.routeGuidance);
+        drawText(ctx,t(ROUTE_GUIDANCE_LABEL),tx+14,55,{color:UI.sel});
+        drawText(ctx,mode==='explore'?(p.def.name??ZONES[p.def.zone].name):(routeGuidanceRegion(p)??t('Ориентир можно запросить в паузе.')),
+          tx,67,{color:UI.dim});
+      }else{
+        const nx = whereNext(s, p.def.id);
+        const nz = ZONES[nx.zone];
+        // The Lake-to-Steps cue still needs room for the optional return direction.
+        const detailedRoute = nx.detailed || expedition && (nx.zone === 'lake' || (!atlas && (nx.room === 'k_root' || nx.room === 'k_maze' || nx.room === 'k_fann_ascent' || nx.room === 'k_fann_gallery' || nx.room === 'k_fann_echo' || nx.room === 'k_fann_return' || nx.room === 'k_boss' || nx.room === 'k_fann_drain' || nx.room === 'k_siphon' || nx.room === 'k_bellows')) || (!atlas && (nx.room === 'r_stair' || nx.room === 'r_watch' || nx.room === 'r_threshold_yard' || nx.room === 'r_hall1' || nx.room === 'r_shrine' || nx.room === 'r_court' || nx.room === 'r_temple' || nx.room === 'r_sogd_rail' || nx.room === 'r_sogd_daylight' || nx.room === 'r_market' || nx.room === 'r_crypt' || nx.room === 'r_boss' || nx.room === 'r_deep' || nx.room === 'r_sogd_edict' || nx.room === 'r_sogd_cloth' || nx.room === 'r_sogd_gate_top' || nx.room === 'r_sogd_gate_inside')));
+        const body = wrapText(nx.text, 180).slice(0, detailedRoute ? 4 : 2);
+        const ch = 24 + body.length * 11;
+        drawPanel(ctx, tx - 6, 50, VIEW_W - tx - 20, ch, { style: 'glass', accent: nz.accent, flat: true });
+        drawIcon(ctx, 'map', tx + 5, 60);
+        drawText(ctx, 'Куда идти', tx + 14, 55, { color: UI.sel });
+        drawText(ctx, nz.name, VIEW_W - 34, 55, { align: 'right', color: nz.accent });
+        body.forEach((l, k) => drawText(ctx, l, tx, 68 + k * 11, { color: UI.text }));
+        hy = 50 + ch + 8;
+      }
       if (route) {
         drawIcon(ctx, 'secret', tx + 5, hy + 5);
         drawText(ctx, 'Тайники в знакомых местах', tx + 14, hy, { color: UI.sel });
-        const places = [...roomInfos().values()].filter((r) => r.hintedSecrets.length && s.visited.includes(r.def.id));
-        if (!places.length) drawText(ctx, 'Осмотрись на крышах.', tx, hy + 15, { color: K.faint });
+        const places=[...roomInfos().values()].filter(r=>s.visited.includes(r.def.id)&&
+          (guided?r.hintedSecrets.some(k=>s.collected.includes(k)):r.hintedSecrets.length));
+        if(!places.length)drawText(ctx,guided?'—':'Осмотрись на крышах.',tx,hy+15,{color:K.faint});
         places.slice(0, 8).forEach(({ def, hintedSecrets: secrets }, i) => {
           const found = secrets.filter((key) => s.collected.includes(key)).length;
-          const color = found === secrets.length ? UI.teal : UI.dim;
+          const color = guided || found === secrets.length ? UI.teal : UI.dim;
           const y = hy + 15 + i * 13;
           const name = wrapText(def.name ?? def.id, 162)[0] ?? '';
           drawText(ctx, name, tx, y, { color });
-          drawText(ctx, `${found}/${secrets.length}`, VIEW_W - 34, y, { align: 'right', color });
+          drawText(ctx, guided?String(found):`${found}/${secrets.length}`, VIEW_W - 34, y, { align: 'right', color });
         });
       } else {
         const sp = Object.entries(s.splits).sort((a, b) => a[1] - b[1]);
@@ -639,6 +691,7 @@ const PAUSE_ICONS: Record<string, IconName> = {
   Способности: 'bolt',
   Журнал: 'book',
   Фото: 'camera',
+  [ROUTE_GUIDANCE_LABEL]:'map',
   Настройки: 'gear',
   'Выйти в меню': 'door',
 };

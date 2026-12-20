@@ -1,3 +1,5 @@
+import { guidanceLocale,routeGuidanceEnabled } from '../route-guidance';
+import type { Lang } from '../settings';
 import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
@@ -7,6 +9,13 @@ import { CLIFF as C, CLIFF_BRACE_FRAMES, CLIFF_RING_TRAVEL, CLIFF_STEP_WIDTH, cl
 import { prompt } from './items';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
+
+function pilot(p:Play,manual:boolean):boolean {
+  return manual&&routeGuidanceEnabled(!!p.rush)&&p.def?.id==='v_cliff';
+}
+function feedback(p:Play,manual:boolean,legacy:string,neutral:readonly [string,string,string]):string {
+  return pilot(p,manual)?guidanceLocale((p.game?.settings?.lang??'ru') as Lang,neutral):legacy;
+}
 
 function cliffLocked(p: Play, manual = false): boolean {
   return !!(p.save.flags[C.braced] || p.save.flags[C.crossing] || (!manual && p.save.flags['boss:dev']));
@@ -35,6 +44,10 @@ export class CliffBrace extends Entity {
     return this.manual ? cliffBraceTicksLeft(until, p.time) : Math.max(0, (until ?? 0) - p.time);
   }
 
+  isTaut(p:Play):boolean {
+    return !cliffLocked(p,this.manual)&&this.remaining(p)>0;
+  }
+
   override update(p: Play): void {
     if (this.part === 'catch') {
       // A 3.13.5 slot may have the latch fixed but not the old proximity check.
@@ -48,7 +61,8 @@ export class CliffBrace extends Entity {
       this.x = this.startX + Math.round(travel * CLIFF_RING_TRAVEL * TILE);
     } else if (this.until !== null && !this.remaining(p) && !cliffLocked(p, this.manual)) {
       this.until = null;
-      p.toastMsg('Трос ослаб. Первый устой можно ударить снова.', '#e3d0a6');
+      p.toastMsg(feedback(p,this.manual,'Трос ослаб. Первый устой можно ударить снова.',
+        ['Трос ослаб.','Таноб суст шуд.','The cable went slack.']),'#e3d0a6');
     }
   }
 
@@ -56,21 +70,25 @@ export class CliffBrace extends Entity {
     if (cliffLocked(p, this.manual)) return false;
     if (!p.has('pogo') || kind !== 'pogo') return false;
     if (!p.save.flags[C.sluice]) {
-      p.toastMsg('Трос под водой. Сначала опусти заслонку в Камнепаде.', '#e3d0a6');
+      p.toastMsg(feedback(p,this.manual,'Трос под водой. Сначала опусти заслонку в Камнепаде.',
+        ['Трос под водой. Механизм не движется.','Таноб зери об аст. Дастгоҳ ҳаракат намекунад.','The cable is underwater. The mechanism will not move.']),'#e3d0a6');
       return true;
     }
     if (this.part === 'anchor') {
       this.until = p.time + CLIFF_BRACE_FRAMES;
-      p.toastMsg('Трос натянут. Догони скобу справа и ударь её сверху!', '#ffe09b');
+      p.toastMsg(feedback(p,this.manual,'Трос натянут. Догони скобу справа и ударь её сверху!',
+        ['Трос натянут. Скоба движется.','Таноб таранг аст. Чангак ҳаракат мекунад.','The cable is taut. The catch is moving.']),'#ffe09b');
     } else if (this.remaining(p) > 0) {
       p.save.flags[C.braced] = 1;
       if (!this.manual) p.save.flags[C.crossing] = 1;
       p.autosave();
       sound.sfx('lever');
-      p.toastMsg(this.manual ? 'Скоба держит трос. Теперь закрепи настил у стопора справа.'
+      p.toastMsg(this.manual ? feedback(p,true,'Скоба держит трос. Теперь закрепи настил у стопора справа.',
+        ['Скоба держит трос. Настил пока не закреплён.','Чангак танобро нигоҳ медорад. Тахтаҳо ҳанӯз маҳкам нестанд.','The catch holds. The deck is still loose.'])
         : 'Скоба подняла настил. Путь к мосту открыт: поднимайся по правому уступу.', '#a9dfba');
     } else {
-      p.toastMsg('Без натяжения скоба не держит. Начни с левого устоя.', '#e3d0a6');
+      p.toastMsg(feedback(p,this.manual,'Без натяжения скоба не держит. Начни с левого устоя.',
+        ['Без натяжения скоба не держит.','Таноб кашида нест; чангак намегирад.','Without tension the catch will not hold.']),'#e3d0a6');
     }
     return true;
   }
@@ -95,7 +113,8 @@ export class CliffBrace extends Entity {
     }
     drawStoryProp(ctx, 'brace', x + this.w / 2, y + 13, +locked);
     if (!locked) {
-      drawText(ctx, this.part === 'anchor' ? '1' : '2', x + this.w / 2, y - 13, { align: 'center', color: lit, shadow: null });
+      if(!pilot(p,this.manual))drawText(ctx,this.part==='anchor'?'1':'2',x+this.w/2,y-13,
+        {align:'center',color:lit,shadow:null});
       if (this.part === 'catch' && t > 0) {
         ctx.fillStyle = '#312e39';
         ctx.fillRect(x - 2, y - 4, this.w + 4, 4);
@@ -135,9 +154,11 @@ export class CliffStep extends Entity {
         p.save.flags[C.crossing] = 1;
         p.autosave();
         sound.sfx('lever');
-        p.toastMsg('Настил закреплён. Нижний срез к Камнепаду открыт.', '#a9dfba');
+        p.toastMsg(feedback(p,true,'Настил закреплён. Нижний срез к Камнепаду открыт.',
+          ['Настил закреплён. Нижний срез к Камнепаду открыт.','Тахтаҳо маҳкам шуданд. Миёнабури поён ба Камнепад боз аст.','The deck is secure. The lower shortcut to the Rockfall is open.']),'#a9dfba');
       } else {
-        p.toastMsg('Стопор не держит без скобы. Начни с левого устоя.', '#e3d0a6');
+        p.toastMsg(feedback(p,true,'Стопор не держит без скобы. Начни с левого устоя.',
+          ['Стопор не держит без натяжения.','Боздор бе кашиши таноб намегирад.','The stopper cannot hold without tension.']),'#e3d0a6');
       }
     }
     this.solid.active = this.secured(p);
@@ -146,7 +167,8 @@ export class CliffStep extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     if (this.manual) {
       drawStoryProp(ctx, 'lever', x - 9, y, +this.solid.active);
-      if (!p.modal && !this.solid.active && this.nearStop(p)) prompt(p, x - 9, y - 50, 'Закрепить настил');
+      if (!p.modal && !this.solid.active && this.nearStop(p)) prompt(p,x-9,y-50,
+        feedback(p,true,'Закрепить настил',['Закрепить настил','Тахтаҳоро маҳкам кун','Secure the deck']));
     }
     ctx.fillStyle = '#583e43';
     ctx.fillRect(x + this.w - 7, y - 5, 7, 18);

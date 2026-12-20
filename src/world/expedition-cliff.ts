@@ -1,3 +1,4 @@
+import { atlas } from './expedition-mode';
 import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
 import { CLIFF as C } from './varzob-cliff';
@@ -29,13 +30,19 @@ export const cliff: RoomDef[] = [
     ],
   }, [
     { type: 'sign', x: 32, y: 44, dir: 'left', text: 'Водопад налево. К Стоянке: держи {down} на досках под первым устоем.' },
-    { type: 'hint', x: 35, y: 40, w: 7, h: 5, need: 'pogo', unlessFlag: C.braced,
-      text: 'Ударь сверху по устою ({down} + {attack}), потом по скобе справа, пока движется трос.' },
+    // The Expo player deliberately asks for puzzle help from the pause
+    // panel. The Atlas reference itself keeps the original text.
+    ...(atlas?[{ type:'hint',x:35,y:40,w:7,h:5,need:'pogo',unlessFlag:C.braced,
+      text:'Ударь сверху по устою ({down} + {attack}), потом по скобе справа, пока движется трос.' }]:[]),
     { type: 'cliffBrace', x: 39, y: 44, part: 'anchor', manual: true },
     { type: 'cliffBrace', x: 44, y: 44, part: 'catch', manual: true },
     { type: 'riverSignal', x: 46, y: 44, part: 'gauge', manual: true },
     { type: 'cliffStep', x: 52, y: 45, manual: true },
-    { type: 'sign', x: 63, y: 44, text: 'Записка Ҳамида: если трос лёг ровно, опусти стопор у навеса. Тогда люди с берега пройдут по сухим доскам.' },
+    {type:'sign',x:63,y:44,
+      text:atlas?'Записка Ҳамида: если трос лёг ровно, опусти стопор у навеса. Тогда люди с берега пройдут по сухим доскам.'
+        :'Записка Ҳамида: люди с берега ждут сухого настила. На камне под навесом видны потёртости.',
+      textTg:atlas?undefined:'Ёддошти Ҳамид: мардуми соҳил тахтафарши хушкро мунтазиранд. Зери соябон санг сайқал ёфтааст.',
+      textEn:atlas?undefined:'Hamid’s note: the people on the bank are waiting for a dry crossing. The stone beneath the canopy is worn smooth.'},
     { type: 'enemy', kind: 'bat', x: 81, y: 35 },
     { type: 'sign', x: 78, y: 41, text: 'К Карнизу поднимайся справа по полкам. К Стоянке — вниз под первым устоем.',
       textTg: 'Ба рафи баланд аз зинаҳои рост баро. Ба истгоҳ аз зери такягоҳи аввал фуро.',
@@ -46,9 +53,9 @@ export const cliff: RoomDef[] = [
       textTg: 'Панҷара кушода аст. Аз миёна ба боло ҷаҳ, то ба рафи баланд бароӣ.',
       textEn: 'The hatch is open. Jump up through the middle to the Cornice.' },
     { type: 'sign', x: 75, y: 2, unlessFlag: C.crossing,
-      text: 'Решётку держит трос настила. Сначала закрепи его у стопора внизу.',
-      textTg: 'Панҷараро таноби тахтаҳо нигоҳ медорад. Аввал онро бо фишанги поён маҳкам кун.',
-      textEn: 'The deck cable holds this hatch. Secure the deck at the lock below first.' },
+      text:atlas?'Решётку держит трос настила. Сначала закрепи его у стопора внизу.':'Трос у решётки уходит вниз к настилу.',
+      textTg:atlas?'Панҷараро таноби тахтаҳо нигоҳ медорад. Аввал онро бо фишанги поён маҳкам кун.':'Таноби назди панҷара ба сӯи тахтаҳо мефарояд.',
+      textEn:atlas?'The deck cable holds this hatch. Secure the deck at the lock below first.':'The hatch cable runs down toward the deck.' },
     { type: 'gate', x: 0, y: 74, h: 5, flag: C.shortcut, style: 'bars' },
     { type: 'sign', x: 26, y: 78, dir: 'down', text: 'Под скалой Стоянка и самовар. К Водопаду — вверх по сухим полкам.' },
     ...cache('v_cliff:dry-seam', 6, 75, 4, 18),

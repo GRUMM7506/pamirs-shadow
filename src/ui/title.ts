@@ -1,7 +1,9 @@
+import { ROUTE_GUIDANCE_MODES,routeGuidanceEnabled,routeGuidanceMode } from '../game/route-guidance';
+import { drawRouteGuidance,routeGuidanceName,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize } from './route-guidance';
 import { cityRoute } from '../game/city-route';
 import { expedition } from '../world/expedition-mode';
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
-import { addTap, beginTapFrame } from './taps';
+import { addTap, beginTapFrame, lastTap } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
 import { applyUpdate, BUILD, checkUpdate, justUpdated, playedBefore, updateReady, updateSupported } from './update';
 import { takeUnseenNews, visibleNews, type News } from './news';
@@ -90,7 +92,7 @@ function warmSaveAtmos(save: SaveData | null | undefined): void {
   void prepareAtmos(getRoom(save?.room ?? 'c_roof')?.zone ?? 'city');
 }
 
-type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'keys' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install' | 'news';
+type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'guidance' | 'keys' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install' | 'news';
 
 export class Title implements Scene {
   readonly id = 'Title';
@@ -101,6 +103,8 @@ export class Title implements Scene {
   slotMenuSel = 0;
   /** Выбор сложности для новой игры. */
   diffSel = 1;
+  private lastPlayableDiffSel = 1;
+  private guidanceSel = 1;
   keysSel = 0;
   /** Сохранение, которое ждёт выбора сложности (новая игра или NG+). */
   private pending: SaveData | null = null;
@@ -261,7 +265,16 @@ export class Title implements Scene {
         break;
       }
       case 'diff': {
-        this.diffSel = this.nav(this.diffSel, DIFFICULTIES.length);
+        const guided=routeGuidanceEnabled();
+        this.diffSel=this.nav(this.diffSel,DIFFICULTIES.length+Number(guided));
+        const choice=DIFFICULTIES[this.diffSel];
+        if(choice&&(choice!=='hardcore'||hardcoreUnlocked(this.slots)))this.lastPlayableDiffSel=this.diffSel;
+        if(ok&&guided&&this.diffSel===DIFFICULTIES.length&&this.pending){
+          sound.sfx('menu');
+          this.guidanceSel=ROUTE_GUIDANCE_MODES.indexOf(routeGuidanceMode(this.pending.routeGuidance));
+          this.page='guidance';
+          break;
+        }
         if (ok) {
           const d = DIFFICULTIES[this.diffSel]!;
           if (d === 'hardcore' && !hardcoreUnlocked(this.slots)) {
@@ -283,6 +296,22 @@ export class Title implements Scene {
         } else if (back) {
           this.page = 'slot';
           this.pending = null;
+        }
+        break;
+      }
+      case 'guidance': {
+        const pending=this.pending;
+        if(!pending||!routeGuidanceEnabled()){this.page='diff';break;}
+        this.guidanceSel=this.nav(this.guidanceSel,routeGuidanceMenuSize(routeGuidanceMode(pending.routeGuidance),false));
+        if(ok){
+          const mode=ROUTE_GUIDANCE_MODES[this.guidanceSel];
+          if(mode)pending.routeGuidance=mode;
+          sound.sfx('menu');
+        }
+        if(ok||back){
+          this.page='diff';
+          this.diffSel=this.lastPlayableDiffSel;
+          inp.consume();
         }
         break;
       }
@@ -421,6 +450,7 @@ export class Title implements Scene {
     this.pending = save;
     warmSaveAtmos(save);
     this.diffSel = Math.max(0, DIFFICULTIES.indexOf(suggest));
+    this.lastPlayableDiffSel=this.diffSel;
     this.page = 'diff';
   }
   slotPick(it: string): void {
@@ -595,6 +625,9 @@ export class Title implements Scene {
         break;
       case 'diff':
         this.renderDiff(ctx);
+        break;
+      case 'guidance':
+        drawRouteGuidance(ctx,this.game.input,this.game.settings.lang,this.guidanceSel,routeGuidanceMode(this.pending?.routeGuidance),false,null);
         break;
       case 'keys':
         this.renderKeys(ctx);
@@ -869,10 +902,15 @@ export class Title implements Scene {
       lines.forEach((l, k) => drawText(ctx, l, 96, y + 13 + k * 10, { color: on ? UI.text : UI.dim }));
     });
     drawDivider(ctx, 90, 218, VIEW_W - 180);
-    drawText(ctx, t('Сложность выбирается один раз — на всё прохождение.'), VIEW_W / 2, 224, { align: 'center', color: UI.teal });
-    drawHints(ctx, this.game.input, [
-      ['confirm', 'начать'],
-      ['back', 'назад'],
+    if(routeGuidanceEnabled()){
+      const mode=routeGuidanceMode(this.pending?.routeGuidance);
+      menuItem(ctx,`${t(ROUTE_GUIDANCE_LABEL)}: ${routeGuidanceName(mode,this.game.settings.lang)}`,96,223,
+        this.diffSel===DIFFICULTIES.length,{barW:300,noStar:true});
+      const tap=lastTap();if(tap){tap.x1=VIEW_W-80;tap.y0=219;tap.y1=239;}
+    }else drawText(ctx, t('Сложность выбирается один раз — на всё прохождение.'), VIEW_W / 2, 224, { align: 'center', color: UI.teal });
+    drawHints(ctx,this.game.input,[
+      ['confirm',routeGuidanceEnabled()&&this.diffSel===DIFFICULTIES.length?'выбрать':'начать'],
+      ['back','назад'],
     ]);
   }
   /** «Как удобнее играть?» — три набора клавиш; все работают сразу, выбор — для подсказок. */

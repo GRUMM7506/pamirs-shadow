@@ -11,6 +11,15 @@ export function getLang(): Lang {
 
 const DICT: Record<string, [tg: string, en: string]> = {
   '4.0 · Экспедиция · отдельные слоты': ['4.0 · Экспедитсия · ҷойҳои ҷудо', '4.0 · Expedition · separate saves'],
+  'Подсказки пути': ['Роҳнамо', 'Route guidance'],
+  'Выбор можно изменить в паузе.': ['Ин интихобро дар таваққуф иваз кардан мумкин.', 'You can change this in the pause menu.'],
+  'Подсказки не меняют сложность и управление.': ['Роҳнамо душворӣ ва идораро иваз намекунад.', 'Guidance does not change difficulty or controls.'],
+  'Запросить ориентир': ['Роҳнамо пурсидан', 'Ask for a route clue'],
+  'Показать ближайший шаг': ['Қадами наздикро нишон деҳ', 'Show the next step'],
+  'Попросить намёк': ['Ишора пурсидан', 'Ask for a hint'],
+  'Здесь пока нет заметки о пути.': ['Барои ин ҷо ҳоло роҳнамо нест.', 'There is no route note for this place yet.'],
+  'Ориентир можно запросить в паузе.': ['Дар таваққуф роҳнамо пурсидан мумкин.', 'Ask for a route clue in the pause menu.'],
+  'Карта отмеченных комнат': ['Харитаи ҷойҳои нишондор', 'Map of marked rooms'],
   'Вступление': ['Муқаддима', 'Prologue'],
   Играть: ['Бозӣ', 'Play'],
   Продолжить: ['Давом додан', 'Continue'],

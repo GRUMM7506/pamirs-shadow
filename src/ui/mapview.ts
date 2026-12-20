@@ -1,3 +1,4 @@
+import { routeGuidanceEnabled } from '../game/route-guidance';
 import { expedition } from '../world/expedition-mode';
 import { cityRoute } from '../game/city-route';
 /**
@@ -139,6 +140,7 @@ export function drawGoal(
   /** Занятый угол (тач-крестовина): цель под ним считается «за краем», стрелка его обходит. */
   avoid?: MapRect,
 ): void {
+  if(routeGuidanceEnabled(!!p.rush))return;
   const g = whereNext(p.save, p.def.id);
   if (!g.room) return;
   const d = roomInfos().get(g.room)?.def;
@@ -522,7 +524,7 @@ export class MapView implements Modal {
     const mapped = ZONE_ORDER.filter((zz) => p.save.flags['map:' + zz]).length;
     if (expedition || (mapped === 0 && this.t < 400)) {
       ctx.globalAlpha = expedition ? 1 : Math.min(1, (400 - this.t) / 40);
-      drawText(ctx, expedition ? cityRoute(p.save).text : 'Картограф Зухра у озера дорисует остальное.', VIEW_W / 2, AREA.y + AREA.h - 14, { align: 'center', color: '#b0a0d0', outline: K.ink });
+      drawText(ctx, expedition ? (routeGuidanceEnabled(!!p.rush)?t('Карта отмеченных комнат'):cityRoute(p.save).text) : 'Картограф Зухра у озера дорисует остальное.', VIEW_W / 2, AREA.y + AREA.h - 14, { align: 'center', color: '#b0a0d0', outline: K.ink });
       ctx.globalAlpha = 1;
     }
     if (p.input.device === 'touch') this.touchPad(ctx);

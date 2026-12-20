@@ -1,5 +1,6 @@
 import { atlas, expedition } from '../world/expedition-mode';
 /** Сохранения: сериализация, миграция версий, слоты в localStorage, экспорт/импорт. */
+import type { RouteGuidanceMode } from './route-guidance';
 import type { Ability } from './player';
 
 export const SAVE_VERSION = 3;
@@ -63,6 +64,8 @@ export interface SaveData {
   ending: string | null;
   /** Сложность: выбирается при новой игре. Старые сохранения — «нормальный». */
   difficulty: 'easy' | 'normal' | 'hard' | 'hardcore';
+  /** Optional in saves made before Expedition route guidance. */
+  routeGuidance?: RouteGuidanceMode;
 }
 
 export function newSave(): SaveData {
