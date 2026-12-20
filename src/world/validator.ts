@@ -1,4 +1,5 @@
 import { isAuthoredIceGully } from './expedition-ice-gully';
+import { isAuthoredReturnVane,returnVaneHasClearPull } from './expedition-return-vane';
 import { HOOK_SHRINE_LAYOUT, HOOK_SHRINE_PROOFS,isAuthoredHookShrine } from './expedition-hook-shrine';
 import { watchGullyPasses, watchGullyRule } from './watch-gully-seam';
 import { isAuthoredTurnPlatform, TURN_REAR_FLAG } from './expedition-turn-platform';
@@ -302,7 +303,7 @@ interface VRoom {
   gates: GateInfo[];
   /** Доп. опоры (вывески, платформы): ключи "x,y". */
   extraSupport: Map<string, Key | null>;
-  anchors: { x: number; y: number; requires?: Key }[];
+  anchors: { x: number; y: number; requires?: Key; vane?: boolean }[];
   /** Есть ли в комнате ломкие стены. */
   breaks: boolean;
 }
@@ -378,7 +379,8 @@ function buildVRoom(def: RoomDef): VRoom {
       for (let i = 0; i < CLIFF_STEP_WIDTH; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + (e.manual === true ? CLIFF.crossing : CLIFF.braced));
     if (e.type === 'homeRaft')
       for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${HOME_RAFT_Y}`, 'flag:' + H.raised);
-    if (e.type === 'anchor' || e.type === 'rescueAnchor' || e.type === 'returnVane') anchors.push({ x: e.x, y: e.y });
+    if (e.type === 'anchor' || e.type === 'rescueAnchor' || e.type === 'returnVane')
+      anchors.push({ x: e.x, y: e.y, ...(e.type==='returnVane'&&isAuthoredReturnVane(def)?{vane:true}: {}) });
     if (e.type === 'reliefReturnAnchor') anchors.push({ x: e.x, y: e.y, requires: 'flag:pamir_relief_done' });
   }
   return { def, w: pr.map.w, h: pr.map.h, tiles: pr.map.data, ents: pr.ents, gates, extraSupport, anchors, breaks: pr.map.data.includes(T.BREAK) };
@@ -528,6 +530,7 @@ export function validateWorld(
     y: number;
     key: Key;
     need?: Key | Key[];
+    hookContact?: boolean;
     /** Некоторые действия завершаются только на опоре, а не при пролёте рядом. */
     stand?: { x: number; y: number; w?: number };
   }
@@ -563,8 +566,9 @@ export function validateWorld(
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.call, need: 'flag:' + W.clear });
       if (e.type === 'pamirWatchRoute' && e.part === 'handle')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.ready, need: 'flag:' + W.call });
-      if (e.type === 'returnVane') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + PR.raised, need: ['ab:hook', 'flag:pamir_relief_done'] });
-      if (e.type === 'returnWindow' && !e.hisor) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + PR.sent, need: 'flag:' + PR.raised });
+      if (e.type === 'returnVane') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + PR.raised, need: ['ab:hook', 'flag:pamir_relief_done'], hookContact:isAuthoredReturnVane(r.def) });
+      if (e.type === 'returnWindow' && !e.hisor) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + PR.sent, need: isAuthoredReturnVane(r.def)?['flag:'+PR.raised,'flag:pamir_relief_done']:'flag:' + PR.raised,
+        ...(isAuthoredReturnVane(r.def)?{stand:{x:e.x,y:e.y}}:{}) });
       if (e.type === 'rescueAnchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_rope_set', need: 'ab:hook' });
       if (e.type === 'rescueWinch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_relief_done', need: 'flag:pamir_rope_set' });
       if (e.type === 'hisorLedger') {
@@ -719,8 +723,9 @@ export function validateWorld(
     }
   };
   let pending: { iter: number; had: string; landing: string; soft: SoftRooms } | undefined;
-  const contactPoints = [...keyItems, ...lamps, ...collectibles];
-  for (let iter = 0; iter < 40; iter++) {
+  const contactPoints = [...keyItems.filter(ki=>!ki.hookContact), ...lamps, ...collectibles];
+  const stages = 1 + new Set([pinKey, ...keyItems.map(item => item.key), ...lamps.map(lamp => lamp.key)]).size;
+  for (let iter = 0; iter < stages; iter++) {
     // Do not retain completed stages while constructing their replacements.
     reach.clear();
     const graph = buildGraph(vrooms, keys, roomAt, opts.gust ?? WIND_PEAK, contactPoints);
@@ -768,7 +773,7 @@ export function validateWorld(
         if (ki.key === pinKey && isAuthoredIceGully(vrooms[ki.room]!.def)) continue;
         if (ki.need && !(Array.isArray(ki.need) ? ki.need : [ki.need]).every((key) => keys.has(key))) continue;
         if (ki.stand && !graph.stands(reach, ki.room, ki.stand.x, ki.stand.y, ki.stand.w)) continue;
-        if (graph.touches(reach, ki.room, ki.x, ki.y)) {
+        if (ki.hookContact ? graph.hooked(reach,ki.room,ki.x,ki.y) : graph.touches(reach, ki.room, ki.x, ki.y)) {
           keys.add(ki.key);
           order.push(`${ki.key} (${rooms[ki.room]!.id})`);
           gained = true;
@@ -786,7 +791,7 @@ export function validateWorld(
         }
       }
     }
-    const canAct = action && iter < 39 ? graph.reachToBoth([action.from], [])[0] : undefined;
+    const canAct = action && iter + 1 < stages ? graph.reachToBoth([action.from], [])[0] : undefined;
     const soft: SoftRooms = new Map();
     for (const n of reach) {
       if (!back.has(n) && !(graph.shared(n) && rescued.has(n))) {
@@ -799,7 +804,8 @@ export function validateWorld(
     if (action && canAct && [...soft.values()].some(nodes => nodes.some(n => n.canAct)))
       pending = { iter, had, landing: action.landing, soft };
     else reportSoftlocks(iter, had, soft);
-    if (!gained || iter === 39) { finalGraph=graph; break; }
+    if (!gained) { finalGraph=graph; break; }
+    if (iter + 1 === stages) throw new Error('Progression grew beyond its declared keys');
   }
   const g = finalGraph!;
   if (opts.debug) for (const n of reach) warnings.push('node ' + g.describe(n));
@@ -975,6 +981,11 @@ class Graph {
   }
   touches(reach: Set<string>, room: number, x: number, y: number): boolean {
     return this.contacted.has(reach, room, x, y);
+  }
+
+  hooked(reach:Set<string>,room:number,x:number,y:number):boolean {
+    const id=this.ids.get(`${room}|a|${x},${y},0`);
+    return id!==undefined&&reach.has(String(id));
   }
 
   stands(reach: Set<string>, room: number, x: number, y: number, width = 1): boolean {
@@ -1416,7 +1427,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       if (ab.has('hook')) {
         for (const a of r.anchors) {
           if (a.requires && !keys.has(a.requires)) continue;
-          if (Math.hypot(a.x * TILE + 8 - pcx, a.y * TILE + 8 - pcy) < MOVE.grappleRange - 8 && los(ri, pcx, pcy, a.x * TILE + 8, a.y * TILE + 8)) {
+          if (Math.hypot(a.x * TILE + 8 - pcx, a.y * TILE + 8 - pcy) < MOVE.grappleRange - 8 && anchorSight(ri,a,pcx,pcy)) {
             g.edge(from, g.node(ri, 'a', a.x, a.y));
           }
         }
@@ -1434,6 +1445,17 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       if (c === 1) return false;
     }
     return true;
+  };
+
+  const anchorSight=(ri:number,a:VRoom['anchors'][number],x:number,y:number):boolean=>{
+    const tx=a.x*TILE+8,ty=a.y*TILE+8;
+    if(!a.vane)return los(ri,x,y,tx,ty);
+    // The native Vane's short final pull must approach through open air;
+    // sweep both hero edges to exclude a hook fantasy through a corner.
+    const map={at:(px:number,py:number)=>cellAt(ri,Math.floor(px/TILE),Math.floor(py/TILE))===1?T.SOLID:T.EMPTY};
+    const halfW=heroW()/2-1,halfH=heroH()/2-1;
+    return returnVaneHasClearPull(map,x,y,tx,ty)&&
+      [-halfW,halfW].every(dx=>[-halfH,halfH].every(dy=>returnVaneHasClearPull(map,x+dx,y+dy,tx+dx,ty+dy)));
   };
 
   const exitTo = (from: number, ri: number, pcx: number, pcy: number, dir: 'l' | 'r' | 'u' | 'd', inset = false): void => {
@@ -1629,7 +1651,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         for (const a of room.anchors) {
           if (a.requires && !keys.has(a.requires)) continue;
           if (a.x === r.x && a.y === r.y) continue;
-          if (Math.hypot(a.x - r.x, a.y - r.y) * TILE < MOVE.grappleRange && los(ri, r.x * TILE + 8, r.y * TILE + 8, a.x * TILE + 8, a.y * TILE + 8)) g.edge(n, g.node(ri, 'a', a.x, a.y));
+          if (Math.hypot(a.x - r.x, a.y - r.y) * TILE < MOVE.grappleRange && anchorSight(ri,a,r.x*TILE+8,r.y*TILE+8)) g.edge(n, g.node(ri, 'a', a.x, a.y));
         }
         g.touch(n, ri, r.x, r.y);
         break;

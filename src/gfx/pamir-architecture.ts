@@ -1,6 +1,9 @@
 /** Средний план памирских помещений. Размеры опор привязаны к настилам и проёмам комнаты. */
 import { TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
+import { isAuthoredReliefShelter,RELIEF_SHELTER_LAYOUT as S } from '../world/expedition-relief-shelter';
+import { isAuthoredReturnVane,RETURN_VANE_LAYOUT as V } from '../world/expedition-return-vane';
+import { isAuthoredReliefWinch, RELIEF_WINCH_LAYOUT as R } from '../world/expedition-relief-winch';
 import { KISHLAK_TREADS } from '../world/expedition-kishlak';
 import { isAuthoredWindLedge, WIND_LEDGE_TREADS, WIND_LEDGE_VAULT_TREADS } from '../world/expedition-wind-ledge';
 import { isAuthoredWatchBoard, WATCH_BOARD_LAYOUT as B } from '../world/expedition-watch-board';
@@ -272,6 +275,34 @@ export function expeditionWatchBoardArchitecture(d: RoomDef): ((ctx: CanvasRende
   };
 }
 
+/** Fixed truss and receiving deck behind the actual moving sled. */
+export function expeditionReliefWinchArchitecture(d: RoomDef): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
+  if (!isAuthoredReliefWinch(d)) return undefined;
+  return (ctx, glows) => {
+    const a = new Architecture(glows, d.h * CELL_H * TILE, d.w * CELL_W * TILE);
+    const x = (t: number) => t * TILE;
+    const crankX=x(R.crank[0]), floor=x(R.crank[1]+1), pulleyX=crankX+103, pulleyY=x(R.crank[1])-134;
+    const receiving=x(R.arrival[2]);
+    a.planks(x(22),x(22),x(22),x(3));
+    a.beam(x(21),x(23),x(44),x(23),8,iron);
+    for (const tx of [21,30,44]) {
+      const height = tx < 40 ? floor : receiving;
+      a.beam(x(tx), x(23), x(tx), height, 8);
+      a.footing(x(tx), height);
+      a.beam(x(tx)-14, x(23), x(tx), x(23)+15, 4);
+    }
+    a.beam(pulleyX, x(13), pulleyX, pulleyY+10, 9, iron);
+    a.beam(x(35), x(14), pulleyX, pulleyY-9, 5, iron);
+    a.p.circle(pulleyX,pulleyY,9,'#242532');
+    a.p.circle(pulleyX,pulleyY,6,'#966d54',false);
+    a.bolt(pulleyX,pulleyY);
+    a.rail(x(34),x(44),receiving,iron);
+    a.lamp(x(37),receiving-29);
+    a.lamp(crankX-34,floor-33);
+    ctx.drawImage(a.p.toCanvas(), 0, 0);
+  };
+}
+
 function reliefLedge(a: Architecture): void {
   const p = a.p;
   // Галереи прижаты к склону. Посты нижних настилов несут ферму верхнего люка.
@@ -334,6 +365,31 @@ function reliefWinch(a: Architecture): void {
   }
 }
 
+/** Kept separate from the archive room: the stove is really below the grating. */
+export function expeditionReliefShelterArchitecture(d:RoomDef):((ctx:CanvasRenderingContext2D,glows:RoomGlow[])=>void)|undefined {
+  if(!isAuthoredReliefShelter(d))return undefined;
+  return (ctx,glows)=>{
+    const a=new Architecture(glows,d.h*CELL_H*TILE,d.w*CELL_W*TILE),x=(t:number)=>t*TILE;
+    const [left,right,deck]=S.hatch,l=x(left),r=x(right+1),top=x(deck),floor=x(S.stove[1]+1);
+    a.beam(l-3,top,l-3,floor,6,iron);
+    a.beam(r+3,top,r+3,x(20),6,iron);
+    for(const f of [11,14,17,20,23]){
+      a.beam(l-3,x(f)+14,l+19,x(f)+5,3,iron);
+      a.bolt(l-2,x(f)+12);
+    }
+    a.rail(x(28),l,top,iron);a.rail(r,x(47),top,iron);
+    a.planks(x(42),x(21),x(12),x(5));
+    for(const t of [42,53.6]){
+      a.beam(x(t),x(21),x(t),floor,6);
+      a.footing(x(t),floor);
+    }
+    a.beam(x(42),x(21),x(53.6),x(21),5);
+    a.beam(x(43.1),x(21),x(43.1),x(22.3),3,iron);
+    a.lamp(x(43.1),x(22.45),'#dcb985');
+    ctx.drawImage(a.p.toCanvas(),0,0);
+  };
+}
+
 function reliefShelter(a: Architecture): void {
   const p = a.p;
   // Тамбур слева, печь в середине и нары у дальней стены.
@@ -373,6 +429,25 @@ function reliefShelter(a: Architecture): void {
     p.rect(x - 3, 196, 7, 10, '#65566a');
   }
   a.lamp(82, 167, '#c5b0a4');
+}
+
+/** The rebuilt ledge uses the actual two banks, not the old room's phantom decks. */
+export function expeditionReturnVaneArchitecture(d:RoomDef):((ctx:CanvasRenderingContext2D,glows:RoomGlow[])=>void)|undefined {
+  if(!isAuthoredReturnVane(d))return undefined;
+  return (ctx,glows)=>{
+    const a=new Architecture(glows,d.h*CELL_H*TILE,d.w*CELL_W*TILE),x=(t:number)=>t*TILE;
+    a.rail(x(5),x(16),x(11),iron);
+    a.rail(x(32),x(33.8),x(9),iron);
+    a.rail(x(37),x(41),x(9),iron);
+    const [wl,wr,wf]=V.westBrace,[el,er,ef]=V.eastBrace;
+    a.beam(x(wr+.7),x(wf)+3,x(wl)-3,x(wf+2),4,iron);
+    a.bolt(x(wl)-3,x(wf+2)-3);
+    a.beam(x(el)+5,x(ef)+3,x(er+1.12),x(ef+1.5),4,iron);
+    a.bolt(x(er+1.12)-2,x(ef+1.5));
+    a.lamp(x(14),x(11)-34);
+    a.lamp(x(39),x(9)-39);
+    ctx.drawImage(a.p.toCanvas(),0,0);
+  };
 }
 
 function returnVane(a: Architecture): void {

@@ -1,3 +1,5 @@
+import { PAMIR_RETURN as PR } from '../world/pamir-return';
+import { RELIEF_DONE_FLAG } from '../world/expedition-relief-winch';
 import { RELIEF_ROPE_FLAG } from '../world/expedition-relief-ledge';
 import { HOOK_SHRINE_GATE, hookShrineUnlocked } from '../world/expedition-hook-shrine';
 import { isWatchGullyRule, watchGullyPasses } from '../world/watch-gully-seam';
@@ -192,15 +194,50 @@ const route: Record<string,Stop> = {
     'From the shrine ring, follow the dry passage right to the Relief Ledge.']],back:['p_wind','К Ветреному уступу — по скобам вниз, через тот же люк. Нить для возврата не нужна.',
     'Ба лабаи бодхӯр аз чангаҳо фуро ва аз ҳамон дарича гузар. Барои бозгашт Ришта лозим нест.',
     'Follow the braces down and take the same hatch back to the Windy Ledge. No Thread needed.']},
-  p_relief_ledge:{next:[['p_relief_winch','По натянутому канату поднимись к верхнему люку лебёдки.',
-    'Аз таноби кашида ба даричаи болои ғарғара баро.',
-    'Climb to the winch hatch above the taut line.']],
-    wait:[RELIEF_ROPE_FLAG,'На белой метке наведи Нить на кольцо и нажми рывок.',
+  p_relief_ledge:{next:[['p_relief_winch','Правые скобы ведут к открытому люку лебёдки.',
+    'Чангаҳои рост ба даричаи кушодаи ғарғара мебаранд.',
+    'Use the right braces to reach the open winch hatch.']],
+    permission:'ab:hook',wait:[RELIEF_ROPE_FLAG,'На белой метке наведи Нить на кольцо и нажми рывок.',
       'Аз нишони сафед Риштаро ба ҳалқа равона кун ва ҷаст зан.',
       'At the pale mark, aim the Thread at the ring and press Dash.'],
     back:['p_shrine','Канат держится; люк лебёдки пока в породе. К святилищу можно вернуться налево.',
       'Таноб устувор аст; даричаи ғарғара ҳоло дар санг аст. Ба зиёратгоҳ ба чап баргард.',
       'The line holds, but the winch hatch is still sealed. Left returns to the shrine.']},
+  p_relief_winch:{next:[['p_return_vane','После спасения по нижнему настилу направо, к Сигнальному выступу.',
+    'Пас аз наҷот аз тахтаи поён ба рост, сӯи лабаи ишорадор рав.',
+    'After the rescue, take the lower deck right to the Signal Ledge.'],
+    ['p_relief_shelter','Поднимись по скобам над воротом и поверни влево, к Укрытию смены.',
+      'Аз чангаҳои болои ғарғара баро ва ба чап, сӯи Паноҳгоҳи навбат гард.',
+      'Climb the braces over the drum and turn left to the Relief Shelter.']],permission:RELIEF_ROPE_FLAG,
+    wait:[RELIEF_DONE_FLAG,'Подойди к вороту. Начни подъём и останься рядом, пока салазки не встанут на настил.',
+      'Ба ғарғара наздик шав. Чанаро бардор ва то ба тахта расиданаш аз назди ғарғара нарав.',
+      'Start the winch and stay by the drum until the sled reaches the deck.'],
+    back:['p_relief_ledge','Дозорный на настиле. К карнизу — через нижний люк слева.',
+      'Дидбон дар майдонча аст. Ба лаба аз даричаи поёни чап баргард.',
+      'The watchman is on the deck. The lower-left hatch returns to the ledge.']},
+  p_return_vane:{next:[],permission:RELIEF_DONE_FLAG,
+    wait:[PR.raised,'С кромки наведи Нить на красное кольцо и нажми рывок. Промах ловит сухая полка.',
+      'Аз лаба Риштаро ба ҳалқаи сурх равона кун ва ҷаст зан. Рафи поён туро медорад.',
+      'Aim the Thread at the red ring from the lip and press Dash. The lower ledge catches a miss.'],
+    followUp:[PR.sent,PR.raised,'Полотно поднято. У правого оконца дождись ответа и запиши время.',
+      'Парчам боло шуд. Назди равзанаи рост ҷавобро интизор шав ва вақтро навис.',
+      'The cloth is up. Wait at the right window and record the time.'],
+    back:['p_relief_winch','Хисор принял обе отметки. Назад к станции — по настилу влево.',
+      'Ҳисор ҳар ду қайдро қабул кард. Аз тахта ба чап, сӯи истгоҳ баргард.',
+      'Hisor accepted both entries. Follow the deck left to return to the station.']},
+  p_relief_shelter:{forwardAfter:PR.sent,next:[['p_bridge','По верхнему настилу налево к Пропасти. Записка у печки необязательна.',
+    'Аз тахтаи боло ба тарафи чап, сӯи Ҷарӣ рав. Хондани ёддошт ҳатмӣ нест.',
+    'Take the upper deck left to the Chasm. The note by the stove is optional.']],
+    back:['p_relief_winch','Печка и записка под настилом, заглянуть можно по желанию. На станцию — по верхнему настилу вправо.',
+      'Печка ва ёддошт зери тахтаанд. Ба истгоҳ аз рӯи тахтаи боло ба рост баргард.',
+      'The stove and note below are optional. Take the upper deck right to the station.']},
+  p_bridge:{next:[['p_peak','Поднимись по трём кольцам. С настила прыгай в верхний люк.',
+    'Бо се ҳалқа боло баро. Аз тахта ба даричаи боло ҷаҳ.',
+    'Climb the three rings, then jump from the deck into the roof hatch.']],
+    back:['p_relief_shelter','К Укрытию — по правым скобам вверх, затем направо.',
+      'Ба Паноҳгоҳ аз чангаҳои рост боло, баъд ба рост рав.',
+      'Climb the right braces and go right to return to the Shelter.']},
+
 
 
 };
@@ -257,11 +294,22 @@ export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomL
     return here('По сухим скобам вверх к алтарю. Для подъёма Нить не нужна.',
       'Бо чангаҳои хушк ба қурбонгоҳ баро. Барои боло рафтан Ришта лозим нест.',
       'Take the dry braces up to the altar. No Thread needed for the climb.');
-  if(stop.followUp){
+  if(room==='p_relief_ledge'&&canOpen(s,RELIEF_DONE_FLAG)&&(!lookup('p_return_vane')||(canOpen(s,PR.sent)&&!lookup('p_relief_shelter')))&&stop.next.some(step=>go(step)))
+    return here('Дозорный уже наверху. Налево к святилищу; правые скобы ведут обратно на станцию.',
+      'Дидбон аллакай болост. Ба зиёратгоҳ — ба чап; чангаҳои рост ба истгоҳ мебаранд.',
+      'The watchman is already up. Go left to the shrine, or take the right braces back to the station.');
+  if(room==='p_bridge'&&!canOpen(s,PR.sent)){
+    const back=go(['p_relief_shelter','Вернись в Укрытие, затем на станцию. Донесение записывают на Сигнальном выступе.',
+      'Ба Паноҳгоҳ ва сипас ба истгоҳ баргард. Гузоришро дар лабаи ишора менависанд.',
+      'Return through the Shelter to the station. Record the report at the Signal Ledge.']);
+    if(back)return back;
+  }
+  if(stop.followUp&&(room!=='p_return_vane'||canOpen(s,RELIEF_DONE_FLAG))){
     const [flag,after,...text]=stop.followUp;
     if((s.flags[after]??0)>0&&(s.flags[flag]??0)<=0)return here(...text);
   }
   for(const step of !stop.forwardAfter||canOpen(s,stop.forwardAfter)?stop.next:[]){
+    if(room==='p_relief_winch'&&step[0]==='p_return_vane'&&canOpen(s,PR.sent))continue;
     const goal=go(step);
     if(goal)return goal;
   }

@@ -57,9 +57,9 @@ export function makeReliefLedge(shrineLink=false,winchLink=false):RoomDef {
       textTg:'Ба ҳалқа нигар ва {dash} зер кун. Вақте чангак ба ҳалқа мерасад, таноб кашида мешавад.',
       textEn:'Face the ring and press {dash}. The line tightens when the hook reaches it.'},
     {type:'sign',x:62,y:26,wall:true,
-      text:winchLink?'Натянутый канат ведёт к лебёдке через верхний люк. Налево можно вернуться к святилищу.':'Здесь видно, куда уходит канат. Верхний люк пока в породе; налево можно вернуться к святилищу.',
-      textTg:winchLink?'Таноби кашида аз даричаи боло ба ғарғара мебарад. Аз чап ба зиёратгоҳ баргард.':'Аз ин ҷо самти таноб аён аст. Даричаи боло ҳоло дар санг аст; аз чап ба зиёратгоҳ баргард.',
-      textEn:winchLink?'The taut line leads to the winch through the roof hatch. The shrine is back to the left.':'You can see where the line leads. The roof hatch is still sealed; the shrine is back to the left.'},
+      text:winchLink?'Справа скобы к верхнему люку. Лебёдка за ним; люк открывает натянутый канат. Святилище слева.':'Здесь видно, куда уходит канат. Верхний люк пока в породе; налево можно вернуться к святилищу.',
+      textTg:winchLink?'Чангаҳои рост ба даричаи боло мебаранд. Таноби кашида онро мекушояд. Зиёратгоҳ дар чап аст.':'Аз ин ҷо самти таноб аён аст. Даричаи боло ҳоло дар санг аст; аз чап ба зиёратгоҳ баргард.',
+      textEn:winchLink?'The right braces lead up to the winch hatch. The taut line opens it. The shrine is to the left.':'You can see where the line leads. The roof hatch is still sealed; the shrine is back to the left.'},
   ];
   if(shrineLink){
     const [x,t,b]=a.shrine;

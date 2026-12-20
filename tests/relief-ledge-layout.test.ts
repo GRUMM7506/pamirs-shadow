@@ -118,7 +118,7 @@ test('old save addresses fall back before the Hook seam instead of granting the 
   expect(reliefLedgeCheckpoint({...proof,bosses:[],abilities:['hook']})).not.toBe('p_relief_ledge');
 });
 
-test('installed Shrine and Relief share one reciprocal Hook-only seam without opening either future Relief branch',async()=>{
+test('installed Relief connects Shrine and Winch with their distinct proofs, not the future Gully path',async()=>{
   const { EXPEDITION }=await import('../src/world/expedition');
   const { previewOpenings }=await import('../src/world/preview-passages');
   const shrine=EXPEDITION.find(r=>r.id==='p_shrine')!,ledge=EXPEDITION.find(r=>r.id==='p_relief_ledge')!;
@@ -126,7 +126,13 @@ test('installed Shrine and Relief share one reciprocal Hook-only seam without op
     expect(openings).toHaveLength(4);
     expect(openings.every(o=>!o.verticalTravel&&o.gates.join('|')===RELIEF_LEDGE_GATE)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>r.id==='p_relief_winch')).toBe(false);
-  const parsed=parseRoom(ledge);
-  for(const y of [0,50])for(const x of [73,74,75,76])expect(parsed.map.get(x,y)).toBe(T.SOLID);
+  const winch=EXPEDITION.find(r=>r.id==='p_relief_winch')!,gully=EXPEDITION.find(r=>r.id==='p_watch_gully')!;
+  for(const openings of [previewOpenings(ledge,winch,2,-1),previewOpenings(winch,ledge,0,2)]){
+    expect(openings).toHaveLength(3);
+    expect(openings.every(o=>o.verticalTravel&&o.gates.join('|')===RELIEF_ROPE_FLAG)).toBe(true);
+  }
+  expect(previewOpenings(ledge,gully,2,3)).toEqual([]);
+  expect(previewOpenings(gully,ledge,2,-1)).toEqual([]);
+  for(const [def,y] of [[ledge,50],[gully,0]] as const)
+    for(const x of [73,74,75,76])expect(parseRoom(def).map.get(x,y)).toBe(T.SOLID);
 });

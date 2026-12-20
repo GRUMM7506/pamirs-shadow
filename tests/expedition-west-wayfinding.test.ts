@@ -116,5 +116,28 @@ test('the journal prompts the pin, call and handle before the ungated Wind; it p
   expect(goal('p_shrine')?.room).toBe('p_relief_ledge');
   expect(goal('p_relief_ledge')).toMatchObject({room:'p_relief_ledge',text:expect.stringContaining('кольцо')});
   s.flags.pamir_rope_set=1;
-  expect(goal('p_relief_ledge')?.room).toBe('p_shrine');
+  expect(goal('p_relief_ledge')?.room).toBe('p_relief_winch');
+  expect(goal('p_relief_winch')).toMatchObject({room:'p_relief_winch',text:expect.stringContaining('салазки')});
+  s.flags.pamir_relief_done=1;
+  expect(goal('p_relief_winch')).toMatchObject({room:'p_return_vane',text:expect.stringContaining('направо')});
+  expect(goal('p_return_vane')).toMatchObject({room:'p_return_vane',text:expect.stringContaining('красное кольцо')});
+  s.flags.p_return_vane_raised=1;
+  expect(goal('p_return_vane')).toMatchObject({room:'p_return_vane',text:expect.stringContaining('оконца')});
+  s.flags.p_return_report_sent=1;
+  expect(goal('p_return_vane')).toMatchObject({room:'p_relief_winch',text:expect.stringContaining('обе отметки')});
+  expect(goal('p_relief_ledge')?.room).toBe('p_relief_winch');
+  expect(goal('p_relief_winch')).toMatchObject({room:'p_relief_shelter',text:expect.stringContaining('влево')});
+  expect(goal('p_relief_shelter')).toMatchObject({room:'p_bridge',text:expect.stringContaining('необязательна')});
+  expect(goal('p_bridge')?.room).toBe('p_relief_shelter');
+  s.flags.p_return_report_sent=0;
+  expect(goal('p_relief_shelter')?.room).toBe('p_relief_winch');
+  expect(goal('p_bridge')).toMatchObject({room:'p_relief_shelter',text:expect.stringContaining('Сигнальном выступе')});
+  s.flags.p_return_report_sent=1;
+  s.flags.pamir_rope_set=0;
+  expect(goal('p_relief_ledge')).toMatchObject({room:'p_relief_ledge',text:expect.stringContaining('кольцо')});
+  // A saved rescue governs the physical upper doorway. The rope is only the
+  // lower hatch proof and the prerequisite for earning a fresh rescue.
+  expect(goal('p_relief_winch')?.room).toBe('p_relief_shelter');
+  s.flags.pamir_relief_done=0;
+  expect(goal('p_relief_winch')).toMatchObject({room:'p_relief_winch',text:expect.stringContaining('закрыт')});
 });

@@ -1827,7 +1827,7 @@ test('Карниз страховки: от Святилища к кольцу, 
   expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).player.state)).toBe('hook');
   expect(await j.raw()).toEqual(old);
   await until(j,right,s=>s.flags.pamir_rope_set===1);
-  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).toast?.text)).toContain('пока в породе');
+  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).toast?.text)).toContain('через верхний люк');
   const latched=await j.raw();
   expect(latched).toMatchObject({coins:old.coins,collected:old.collected,abilities,bosses:old.bosses,
     saveId:old.saveId,flags:{...old.flags,pamir_rope_set:1}});
@@ -1836,7 +1836,7 @@ test('Карниз страховки: от Святилища к кольцу, 
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return [0,50].flatMap(y=>[73,74,75,76].map(x=>p.map.get(x,y)));
-  })).toEqual(Array(8).fill(1));
+  })).toEqual([0,0,0,0,1,1,1,1]);
   await j.walk(50.5);await j.tick(34);await feet(j,ledge,32);
   await hop(left,10,13);await feet(j,ledge,30);
   await j.walk(48.3);await hop(left,8,15);await feet(j,ledge,28);
@@ -1857,4 +1857,402 @@ test('Карниз страховки: старый адрес без Нити �
   const raw=await j.raw();
   expect(raw.flags.pamir_rope_set).toBeUndefined();
   expect(raw.abilities).toEqual(originals.abilities);
+});
+
+const ledge069='p_relief_ledge',winch069='p_relief_winch';
+const rope069='pamir_rope_set',saved069='pamir_relief_done';
+async function stationRails(page:Page) {
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const w=p.ents.find(e=>'sledFloor' in e) as unknown as {
+      travel:number;returning:boolean;sledFloor(done:boolean):number;
+    };
+    const m=p.map;
+    return {
+      travel:w.travel,brake:w.returning,floor:w.sledFloor(!!p.save.flags.pamir_relief_done),
+      room:p.def.id,right:[23,24,25,26,27].map(y=>m.get(59,y)),left:[6,7,8,9,10].map(y=>m.get(0,y)),
+      roof:[13,14,15,16].map(x=>m.get(x,0)),toast:p.toast?.text,
+    };
+  });
+}
+async function reliefHatch069(j:J,from=27) {
+  await j.walk(74.5,.21);
+  for(const f of [24,21,18,15,12,9,6,3].filter(f=>f<from)){
+    await j.keys([jump],37,12);await feet(j,ledge069,f);
+  }
+}
+async function stationEnter069(j:J) {
+  expect(await j.preview()).toBe(winch069);
+  await j.keys([jump],15,20);
+  expect((await j.read()).room).toBe(winch069);
+  await j.walk(14.5);await j.tick(14);await feet(j,winch069,32);
+  await j.keys([jump],5);await j.keys([right,jump],28,36);await feet(j,winch069,31);
+  await j.walk(27.5);await feet(j,winch069,31);
+}
+async function stationReturn069(j:J) {
+  await j.walk(14.5);await j.tick(14);await feet(j,winch069,32);
+  expect(await j.preview()).toBe(ledge069);
+  await j.keys([down,jump],2,26);
+  expect(await j.read()).toMatchObject({room:ledge069,hp:5,air:600,deaths:0});
+}
+async function resume069(page:Page,j:J){
+  await page.reload();await page.waitForFunction(()=>!!(window as unknown as W).__loop);
+  await j.tick(15);await j.keys(['Enter'],3,2);
+  if(await page.evaluate(()=>((window as unknown as W).__game.scene as Title).page)==='news')await j.keys(['Escape'],2,2);
+  await j.keys(['Enter'],2,70);
+}
+
+test('Канатная станция: реальная страховка и люк, отмена и полная подача, обратный путь и Continue',async({page},info)=>{
+  const abilities=[...originals.abilities,'hook'];
+  const j=await boot(page,ledge069,1,1,1,{flags:watchReady,abilities});
+  const old=await j.raw();
+  await feet(j,ledge069,28);
+  await j.walk(47.15);await j.keys([right,'KeyC'],1);
+  await until(j,right,s=>s.flags[rope069]===1);
+  await j.keys([right],34,35);await feet(j,ledge069,27);
+  await reliefHatch069(j);await stationEnter069(j);
+  const latched=await j.raw();
+  const unopened=await stationRails(page);
+  expect(unopened).toMatchObject({travel:0,floor:489,right:Array(5).fill(0),left:Array(5).fill(0),roof:Array(4).fill(1)});
+  await j.keys([up],1);await j.tick(22);
+  const transit=await stationRails(page);
+  expect(transit).toMatchObject({travel:23,brake:false});
+  expect(transit.floor).toBeLessThan(489);
+  expect(await j.raw()).toEqual(latched);
+  await j.snapshot(info,'069-sled-mid-lift');
+  await stationReturn069(j); // Leave before the last frame, not just release an input.
+  expect(await j.raw()).toEqual(latched);
+  const returned=await j.read();
+  await reliefHatch069(j,Math.ceil(returned.f));await stationEnter069(j);
+  expect(await stationRails(page)).toMatchObject({travel:0,floor:489});
+  await j.keys([up],1);await j.tick(82);
+  expect(await stationRails(page)).toMatchObject({travel:83,brake:false,floor:401});
+  expect(await j.raw()).toEqual(latched);
+  await j.tick(1);
+  expect(await stationRails(page)).toMatchObject({travel:84,brake:false,floor:400,right:unopened.right,left:unopened.left,roof:unopened.roof});
+  const done=await j.raw();
+  expect(done).toMatchObject({flags:{...latched.flags,[saved069]:1},abilities,coins:old.coins,collected:old.collected,saveId:ledge069});
+  await j.snapshot(info,'069-sled-and-watchman-at-dock');
+  await j.keys([up],2,90);
+  expect(await j.raw()).toEqual(done);
+  await stationReturn069(j);await feet(j,ledge069,3);
+  await j.snapshot(info,'069-return-hatch');
+  await resume069(page,j);await feet(j,ledge069,28);
+  expect(await j.raw()).toEqual(done);
+  await j.walk(47.15);await j.keys([right,'KeyC'],1);
+  await j.keys([right],48,35);await feet(j,ledge069,27);
+  await reliefHatch069(j);await stationEnter069(j);
+  expect(await stationRails(page)).toMatchObject({travel:0,floor:400,right:unopened.right,left:unopened.left,roof:unopened.roof});
+  await j.keys([up],1,25);expect(await j.raw()).toEqual(done);
+});
+
+test('Канатная станция: старый адрес без закреплённого каната не открывает шов и не поднимает салазки',async({page})=>{
+  const abilities=[...originals.abilities,'hook'];
+  const j=await boot(page,winch069,1,1,1,{flags:watchReady,abilities});
+  await feet(j,ledge069,28);
+  expect(await j.raw()).toMatchObject({room:ledge069,saveId:ledge069,abilities,coins:originals.coins,collected:originals.collected});
+  // Position at the relevant old thresholds only for these impossible states;
+  // all positive visits start below at Relief and traverse the true entrance.
+  await j.fixture(ledge069,74.5,3);await j.tick(6);await feet(j,ledge069,3);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([jump],20,36);await feet(j,ledge069,3);
+  await j.fixture(winch069,27.5,31);await j.tick(6);await feet(j,winch069,31);
+  await j.keys([up],1,95);
+  expect(await stationRails(page)).toMatchObject({travel:0,floor:489});
+  expect((await j.raw()).flags[saved069]).toBeUndefined();
+  await j.walk(14.5);await j.tick(14);await feet(j,winch069,32);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([down,jump],2,25);await feet(j,winch069,33);
+
+  // The planned Gully shortcut (e659/e660) remains rock on both actual maps.
+  const roof=()=>page.evaluate(()=>[73,74,75,76].map(x=>((window as unknown as W).__game.scene as Play).map.get(x,0)));
+  await j.fixture('p_watch_gully',74.5,11);await j.tick(15);
+  expect(await roof()).toEqual([1,1,1,1]);
+  await j.keys([jump],18,25);
+  expect((await j.read()).room).toBe('p_watch_gully');
+  expect(await j.preview()).not.toBe(ledge069);
+  await j.fixture(ledge069,75.5,27);await j.tick(8);
+  expect(await page.evaluate(()=>[73,74,75,76].map(x=>((window as unknown as W).__game.scene as Play).map.get(x,50)))).toEqual([1,1,1,1]);
+  await j.keys([down,jump],2,26);
+  expect((await j.read()).room).toBe(ledge069);
+  expect(await j.preview()).not.toBe('p_watch_gully');
+});
+
+const signal070='p_return_vane',raised070='p_return_vane_raised',sent070='p_return_report_sent';
+async function intoSignal070(j:J){
+  await j.walk(35.5);await feet(j,winch069,31);
+  await j.keys([jump],5);await j.keys([right,jump],24,35);await feet(j,winch069,28);
+  await j.walk(57.5);expect(await j.preview()).toBe(signal070);
+  await until(j,right,s=>s.room===signal070);await j.tick(12);await feet(j,signal070,11);
+}
+async function signalOverlook070(j:J) {
+  await j.walk(17.7);
+  await j.keys(['KeyC'],1);
+  await until(j,right,s=>s.flags[raised070]===1);
+  // The actual sling release gets right of the mast; the lower east
+  // landing f12 is safe even when the initial pull doesn't reach f9.
+  await j.keys([right],42,19);
+  if((await j.read()).f===12){
+    await j.walk(28.7);await j.keys([jump],8);await j.keys([right,jump],26,30);
+  }
+  await feet(j,signal070,9);await j.walk(35.5);
+}
+async function fromSignal070(j:J) {
+  await j.walk(27.5);await j.tick(22);await feet(j,signal070,12);
+  await j.walk(21.5);await j.tick(15);await feet(j,signal070,15);
+  await j.walk(19.5);await j.keys([jump],36,12);await feet(j,signal070,13);
+  await j.keys([jump],7);await j.keys([left,jump],27,33);await feet(j,signal070,11);
+  await j.walk(2.5);expect(await j.preview()).toBe(winch069);
+  await until(j,left,s=>s.room===winch069);await j.tick(11);await feet(j,winch069,28);
+}
+test('Сигнальный выступ: спасение, обе стороны, ложный заход, прерывание окна и принятый доклад',async({page},info)=>{
+  const abilities=[...originals.abilities,'hook'];
+  const j=await boot(page,winch069,1,1,1,{flags:{...watchReady,[rope069]:1},abilities});
+  const original=await j.raw();
+  await feet(j,winch069,31);await j.walk(27.5);
+  await j.keys([up],1,83);
+  expect(await j.raw()).toMatchObject({flags:{...original.flags,[saved069]:1}});
+  const cue=(await stationRails(page)).toast;
+  expect(cue).toContain('справа');expect(cue).toContain('печки');
+  await intoSignal070(j);
+  await j.walk(17.5);await j.walk(21.5);await j.tick(15);await feet(j,signal070,15);
+  expect((await j.raw()).flags[raised070]).toBeUndefined();
+  await j.snapshot(info,'070-missed-ring-has-dry-catch');
+  await j.walk(19.5);await j.keys([jump],36,12);await feet(j,signal070,13);
+  await j.keys([jump],7);await j.keys([left,jump],27,33);await feet(j,signal070,11);
+
+  await signalOverlook070(j);
+  const painted=await j.raw();
+  expect(painted.flags[raised070]).toBe(1);
+  expect(painted.flags[sent070]).toBeUndefined();
+  await j.keys([up],1,15);
+  const dialog=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const m=p.modal as {i?:number;script?:Array<{text:string}>}|null;
+    return m?.script?{line:m.i,length:m.script.length,text:m.script[m.i??0]?.text}:null;
+  });
+  expect(await dialog()).toMatchObject({line:0,length:4,text:expect.stringContaining('Хисор')});
+  await j.snapshot(info,'070-report-window-before-final-confirm');
+  await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,10);
+  expect((await dialog())?.line).toBe(1);
+  expect(await j.raw()).toEqual(painted);
+  await resume069(page,j);await feet(j,winch069,31);
+  expect(await j.raw()).toEqual(painted); // Report not saved on early interruption.
+  await intoSignal070(j);
+  await signalOverlook070(j); // The ring remains a physical tool after the saved hoist.
+  expect((await j.raw()).flags[sent070]).toBeUndefined();
+  await j.keys([up],1,12);
+  for(let i=0;i<4;i++){
+    expect(await dialog()).toMatchObject({line:i,length:4});
+    await j.tick(10);await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,2);
+  }
+  expect(await dialog()).toBeNull();
+  const done=await j.raw();
+  expect(done).toMatchObject({coins:original.coins,collected:original.collected,abilities,flags:{...painted.flags,[sent070]:1},saveId:winch069});
+  await j.snapshot(info,'070-report-accepted');
+  await j.keys([up],1,10);expect(await dialog()).toBeNull();
+  await fromSignal070(j);expect(await j.raw()).toEqual(done);
+  await resume069(page,j);expect(await j.raw()).toEqual(done);
+});
+
+test('Сигнальный выступ: старый адрес без спасения и фальшивый ход не открывают грани',async({page})=>{
+  const abilities=[...originals.abilities,'hook'];
+  const j=await boot(page,signal070,1,1,1,{flags:{...watchReady,[rope069]:1},abilities});
+  await feet(j,winch069,31);
+  expect(await j.raw()).toMatchObject({room:winch069,saveId:winch069,abilities,coins:originals.coins,collected:originals.collected});
+  await j.fixture(winch069,57.5,28);await j.tick(10);await feet(j,winch069,28);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([right],35,20);await feet(j,winch069,28);
+  await j.fixture(signal070,2.5,11);await j.tick(8);await feet(j,signal070,11);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([left],35,20);await feet(j,signal070,11);
+  await j.walk(17.7);await j.keys(['KeyC'],1,70);
+  expect((await j.read()).flags[raised070]).toBeUndefined();
+  expect((await j.raw()).flags[sent070]).toBeUndefined();
+  expect(await page.evaluate(()=>{
+    const m=((window as unknown as W).__game.scene as Play).map;
+    return [0,1].flatMap(i=>[13,14,15,16].map(x=>m.get(x+i*30,0)))
+      .concat([6,7,8,9,10,23,24,25,26,27].map(y=>m.get(119,y)));
+  })).toEqual(Array(18).fill(1));
+});
+
+const shelter071='p_relief_shelter';
+async function stationShelterRoof071(j:J){
+  await j.walk(27.5);await feet(j,winch069,31);
+  for(const f of [29,26,23,20]){
+    await j.keys([jump],36,12);await feet(j,winch069,f);
+  }
+  await j.walk(25.25);
+  await j.keys([jump],36,12);await feet(j,winch069,17);
+  await j.walk(24.5);
+  for(const f of [14,11]){
+    await j.keys([jump],36,12);await feet(j,winch069,f);
+  }
+  await j.walk(2.5);await feet(j,winch069,11);
+}
+
+test('Укрытие смены: спасение, оба настоящих перехода и необязательная сухая печка',async({page},info)=>{
+  const abilities=[...originals.abilities,'hook'];
+  const j=await boot(page,winch069,1,1,1,{flags:{...watchReady,[rope069]:1},abilities});
+  const before=await j.raw();
+  expect(before.flags[saved069]).toBeUndefined();
+  await feet(j,winch069,31);
+  await j.walk(27.5);await j.keys([up],1,83);
+  const earned=await j.raw();
+  expect(earned).toMatchObject({coins:before.coins,collected:before.collected,flags:{...before.flags,[saved069]:1},abilities});
+  expect(earned.flags[sent070]).toBeUndefined(); // Shelter does not depend on the report.
+  await stationShelterRoof071(j);
+  expect(await j.preview()).toBe(shelter071);
+  await until(j,left,s=>s.room===shelter071);await j.tick(15);await feet(j,shelter071,11);
+  expect(await j.preview()).toBe(winch069);
+  await j.walk(2.5);await feet(j,shelter071,11);
+  expect(await j.preview()).toBe('p_bridge');
+  expect((await j.read()).visited).not.toContain('p_bridge');
+  await j.snapshot(info,'071-upper-passage-skips-note');
+
+  await j.walk(37.5);await j.keys([down],25,8);await feet(j,shelter071,14);
+  for(const f of [17,20,23,26]){
+    await j.keys([down,jump],2,24);await feet(j,shelter071,f);
+  }
+  await j.walk(45.5);
+  await feet(j,shelter071,26);
+  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).toast?.text)).toContain('смена');
+  expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).modal)).toBeNull();
+  await j.snapshot(info,'071-warm-stove-and-watchman');
+  await j.keys([up],1,12);
+  const dialog=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const m=p.modal as {i?:number;script?:Array<{text:string}>}|null;
+    return m?.script?{line:m.i,length:m.script.length,text:m.script[m.i??0]?.text}:null;
+  });
+  expect(await dialog()).toMatchObject({line:0,length:6,text:expect.stringContaining('записка')});
+  for(let i=0;i<6;i++){
+    expect(await dialog()).toMatchObject({line:i,length:6});
+    await j.tick(10);await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,2);
+  }
+  expect(await dialog()).toBeNull();
+  expect(await j.raw()).toEqual(earned);
+  await j.walk(49.5);
+  await j.keys([right,'KeyX'],1,5);
+  expect(await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return p.ents.some(e=>'glow' in e && e.x>=51*16 && e.x<52*16 && Number(e.glow)>0);
+  })).toBe(true);
+  await j.walk(37.5);
+  for(const f of [23,20,17,14,11]){
+    await j.keys([jump],36,12);await feet(j,shelter071,f);
+  }
+  await j.walk(57.5);expect(await j.preview()).toBe(winch069);
+  await until(j,right,s=>s.room===winch069);await j.tick(15);await feet(j,winch069,11);
+  expect(await j.raw()).toEqual(earned);
+  await resume069(page,j);await feet(j,winch069,31);
+  expect(await j.raw()).toEqual(earned);
+});
+
+test('Укрытие смены: старое сохранение без спасения, обе створки и независимая западная граница',async({page})=>{
+  const abilities=[...originals.abilities,'hook'];
+  const j=await boot(page,shelter071,1,1,1,{flags:{...watchReady,[rope069]:1},abilities});
+  await feet(j,winch069,31);
+  expect(await j.raw()).toMatchObject({room:winch069,saveId:winch069,abilities,coins:originals.coins,collected:originals.collected});
+  // Stand at the otherwise unreachable negative fixtures only; positive
+  // progression and both directions above are actual uninterrupted input.
+  await j.fixture(winch069,2.5,11);await j.tick(8);await feet(j,winch069,11);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([left],30,14);await feet(j,winch069,11);
+  await j.fixture(shelter071,57.5,11);await j.tick(8);await feet(j,shelter071,11);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([right],30,14);await feet(j,shelter071,11);
+  await j.walk(2.5);
+  expect(await j.preview()).toBe('p_bridge');
+  expect(await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return [6,7,8,9,10].every(y=>p.map.get(0,y)===0);
+  })).toBe(true);
+  expect((await j.raw()).flags[saved069]).toBeUndefined();
+});
+
+const chasm072='p_bridge';
+const chasmAbilities=[...originals.abilities,'hook'];
+const chasmProof={...watchReady,[rope069]:1,[saved069]:1};
+
+async function chasmDouble(j:J, direction?:string, second=26) {
+  await j.keys([jump],17,1);
+  await j.keys(direction?[direction,jump]:[jump],second,35);
+}
+
+test('Пропасть: настоящий порог Укрытия, сухой промах, три кольца и обратный путь',async({page},info)=>{
+  const j=await boot(page,shelter071,1,1,1,{flags:chasmProof,abilities:chasmAbilities});
+  const raw=await j.raw();
+  expect(raw.flags[sent070]).toBeUndefined();
+  await feet(j,shelter071,11);
+  await j.walk(2.5);expect(await j.preview()).toBe(chasm072);
+  await until(j,left,s=>s.room===chasm072);
+  await j.tick(15);await feet(j,chasm072,11);
+  expect(await j.preview()).toBe(shelter071);
+  await j.snapshot(info,'072-shelter-mouth');
+  await j.walk(80.6);await j.tick(30);await feet(j,chasm072,15);
+  const drop=()=>j.keys([down,jump],2,30);
+  for(const f of [19,22,25,28,31]){await drop();await feet(j,chasm072,f);}
+  const launch=async()=>{
+    await j.walk(67);await chasmDouble(j);await feet(j,chasm072,27);
+    await j.keys([jump],34,10);await feet(j,chasm072,24);await j.walk(66.5);
+  };
+  await launch();
+  // Walk too far rather than throwing the Thread: the same lower shelf
+  // catches a real miss and the player can return without a respawn.
+  await j.walk(74.8);await j.tick(40);await feet(j,chasm072,31);
+  await j.snapshot(info,'072-dry-miss-and-return');
+  await launch();
+  const target=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return p.player.hookTarget && [p.player.hookTarget.x/16,p.player.hookTarget.y/16];
+  });
+  const rings=[[68.5,18.5],[71.5,12.5],[74.5,6.5]];
+  await j.keys([up,right,'KeyC'],1);
+  expect(await target()).toEqual(rings[0]);
+  for(let i=1;i<rings.length;i++){
+    await j.keys([up,right],6);await j.keys([up,right,'KeyC'],1);
+    for(let n=0;n<40&&(await target())?.[0]!==rings[i]![0];n++)await j.keys([up,right],1);
+    expect(await target()).toEqual(rings[i]);
+  }
+  await j.tick(78);await feet(j,chasm072,9);
+  await j.snapshot(info,'072-three-ring-lookout');
+  expect(await j.preview()).toBeUndefined();
+  await j.walk(72.5);await drop();await j.tick(60);await feet(j,chasm072,24);
+  await j.walk(74.8);await j.tick(40);await feet(j,chasm072,31);
+  await j.walk(80.6);
+  for(const f of [25,19,15]){await chasmDouble(j);await feet(j,chasm072,f);}
+  await chasmDouble(j,right,33);await feet(j,chasm072,11);
+  await j.walk(87);await until(j,right,s=>s.room===shelter071);
+  await j.tick(15);await feet(j,shelter071,11);
+  expect(await j.raw()).toEqual(raw);
+});
+
+test('Пропасть: допустимое сохранение и Continue не открывают будущие грани даже с докладом',async({page})=>{
+  const j=await boot(page,chasm072,1,1,1,{
+    flags:{...chasmProof,[raised070]:1,[sent070]:1},abilities:chasmAbilities,
+  });
+  await feet(j,chasm072,11);
+  const raw=await j.raw();
+  await resume069(page,j);await feet(j,chasm072,11);
+  expect(await j.raw()).toEqual(raw);
+  expect(await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return [73,74,75,76].every(x=>p.map.get(x,0)===1)&&
+      [23,24,25,26,27].every(y=>p.map.get(0,y)===1);
+  })).toBe(true);
+  await j.walk(87);await until(j,right,s=>s.room===shelter071);
+  await j.tick(15);await feet(j,shelter071,11);
+  expect(await j.raw()).toEqual(raw);
+});
+
+test('Пропасть: неподтверждённый адрес возвращает на станцию без спасения или донесения',async({page})=>{
+  const j=await boot(page,chasm072,1,1,1,{flags:{...watchReady,[rope069]:1},abilities:chasmAbilities});
+  await feet(j,winch069,31);
+  const recovered=await j.raw();
+  expect(recovered).toMatchObject({room:winch069,saveId:winch069,abilities:chasmAbilities,coins:originals.coins,collected:originals.collected});
+  expect(recovered.flags[saved069]).toBeUndefined();
+  expect(recovered.flags[sent070]).toBeUndefined();
+  await resume069(page,j);await feet(j,winch069,31);
+  expect(await j.raw()).toEqual(recovered);
 });

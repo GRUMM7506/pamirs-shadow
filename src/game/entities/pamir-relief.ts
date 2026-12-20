@@ -1,5 +1,11 @@
 import { getLang } from '../../ui/i18n';
+import { reliefShelterCopy } from '../../story/expedition-relief-shelter';
+import { atlas,expedition } from '../../world/expedition-mode';
+import { isAuthoredReliefShelter } from '../../world/expedition-relief-shelter';
 import { isAuthoredReliefLedge, RELIEF_LEDGE_LAYOUT } from '../../world/expedition-relief-ledge';
+import {
+  isAuthoredReliefWinch, RELIEF_DONE_FLAG, RELIEF_PULL_FRAMES, RELIEF_WINCH_LAYOUT, reliefSledRise,
+} from '../../world/expedition-relief-winch';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawStoryProp } from '../../gfx/story-props';
@@ -9,8 +15,13 @@ import type { Play } from '../play';
 import { Anchor, prompt } from './items';
 
 const ROPE = 'pamir_rope_set';
-const RELIEF = 'pamir_relief_done';
-const PULL_FRAMES = 84;
+const RELIEF = RELIEF_DONE_FLAG;
+const PULL_FRAMES = RELIEF_PULL_FRAMES;
+const RELIEF_PAPER = '#f5d3a1';
+const localWinch = (authored: boolean, ru: string, tg: string, en: string): string => {
+  const lang = authored ? getLang() : 'ru';
+  return lang === 'tg' ? tg : lang === 'en' ? en : ru;
+};
 
 function cable(ctx: CanvasRenderingContext2D, x: number, y: number, toX: number, toY: number, sag: number): void {
   ctx.strokeStyle = sag ? '#99867d' : '#e6c596';
@@ -56,6 +67,7 @@ export class RescueAnchor extends Anchor {
 /** Салазки везут живого человека; выход открывается в конце подъёма, а не от самого нажатия. */
 export class RescueWinch extends Entity {
   travel = 0;
+  returning = false;
 
   constructor(tx: number, ty: number) {
     super();
@@ -68,36 +80,75 @@ export class RescueWinch extends Entity {
   }
 
   override update(p: Play): void {
-    if (p.save.flags[RELIEF]) return;
-    if (this.travel > 0) {
-      if (++this.travel < PULL_FRAMES) return;
-      p.save.flags[RELIEF] = 1;
-      p.autosave();
-      sound.sfx('gate');
-      p.toastMsg('Дозорный на площадке. Он дойдёт до печки. Извести Хисор с выступа справа.', '#f5d3a1');
+    const authored = !!p.def && isAuthoredReliefWinch(p.def);
+    const flags = p.save.flags;
+    const done = authored ? (flags[RELIEF] ?? 0) > 0 : !!flags[RELIEF];
+    if (done) return;
+    const fixed = authored ? (flags[ROPE] ?? 0) > 0 : !!flags[ROPE];
+    if (this.returning) {
+      this.travel = Math.max(0, this.travel - 2);
+      this.returning = this.travel > 0;
       return;
     }
-    if (p.modal || !this.near(p) || !p.input.pressed('up')) return;
+    if (this.travel > 0) {
+      if (authored && (!fixed || Math.hypot(p.player.cx - this.cx, p.player.cy - this.cy) > 90)) {
+        this.returning = true;
+        p.toastMsg(localWinch(true, 'Тормоз опускает салазки. Вернись к вороту, чтобы повторить подъём.',
+          'Тормоз чанаро оҳиста поён мефарорад. Барои аз нав бардоштан назди ғарғара баргард.',
+          'The brake is lowering the sled. Return to the drum to start the lift again.'), RELIEF_PAPER);
+        return;
+      }
+      if (++this.travel < PULL_FRAMES) return;
+      flags[RELIEF] = 1;
+      p.autosave();
+      sound.sfx('gate');
+      const [right,t] = RELIEF_WINCH_LAYOUT.vane;
+      const vane = p.def?.rows[t]?.[right] === '.';
+      const [shelterX,shelterY]=RELIEF_WINCH_LAYOUT.shelter;
+      const shelter=p.def?.rows[shelterY]?.[shelterX]==='.';
+      p.toastMsg(authored && !vane
+        ? localWinch(true, 'Дозорный на площадке, он в безопасности. К карнизу можно вернуться через нижний люк.',
+          'Посбон ба майдонча расид, акнун дар амон аст. Ба лаба аз даричаи поён баргард.',
+          'The guard is safe on the deck. The lower hatch leads back to the ledge.')
+        : authored && !shelter
+          ? localWinch(true, 'Дозорный на площадке. Передай время спасения с выступа справа.',
+              'Посбон дар майдонча аст. Вақти наҷотро аз лабаи рост хабар деҳ.',
+              'The watchman is safe on the deck. Report the time from the ledge to the right.')
+          : localWinch(authored, 'Дозорный на площадке. Он дойдёт до печки. Извести Хисор с выступа справа.',
+          'Посбон дар майдонча аст. Ӯ ба назди бухорӣ мерасад. Ба Ҳисор аз лабаи рост хабар деҳ.',
+          'The guard is on the deck. He can reach the stove. Signal Hisor from the ledge to the right.'), RELIEF_PAPER);
+      return;
+    }
+    if (p.modal || !this.near(p) || !p.input.pressed('up') || (authored && (!p.player.onGround || p.player.body.vy < 0))) return;
     p.input.consume();
-    if (!p.save.flags[ROPE]) {
-      p.toastMsg('Канат провис. Сперва зацепи кольцо на карнизе.', '#f5d3a1');
+    if (!fixed) {
+      p.toastMsg(localWinch(authored, 'Канат провис. Сперва зацепи кольцо на карнизе.',
+        'Таноб овезон аст. Аввал ҳалқаи лабаро бо чангак бигир.',
+        'The rope hangs slack. Hook the ring out on the ledge first.'), RELIEF_PAPER);
       return;
     }
     this.travel = 1;
     sound.sfx('lever');
-    p.toastMsg('Из метели: «Не бросай. Я держусь».', '#c9e3ee');
+    p.toastMsg(localWinch(authored, 'Из метели: «Не бросай. Я держусь».',
+      'Аз миёни барф: «Маро напарто. Дошта истодаам».',
+      'From the blowing snow: “Don’t let go. I’m holding on.”'), '#c9e3ee');
+  }
+
+  /** Pixel floor of the drawn sled, in world coordinates. The saved state and
+   * the animation finish at the same tread; before that, progress is local. */
+  sledFloor(done: boolean, exactDock = true): number {
+    return this.y + 9 - reliefSledRise(done ? PULL_FRAMES : this.travel, exactDock);
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    const done = !!p.save.flags[RELIEF];
-    const travel = done ? 1 : this.travel / PULL_FRAMES;
-    const progress = travel * travel * (3 - 2 * travel);
+    const authored = !!p.def && isAuthoredReliefWinch(p.def);
+    const done = authored ? (p.save.flags[RELIEF] ?? 0) > 0 : !!p.save.flags[RELIEF];
     const drumX = x + 8;
     const floor = y + 16;
     const pulleyX = x + 103;
     const pulleyY = y - 134;
-    const cartFloor = floor - 7 - Math.round(progress * 89);
-    const fixed = !!p.save.flags[ROPE];
+    const cartFloor = y - this.y + this.sledFloor(done, authored);
+    const fixed = authored ? (p.save.flags[ROPE] ?? 0) > 0 : !!p.save.flags[ROPE];
     cable(ctx, drumX + 11, floor - 32, pulleyX, pulleyY, fixed ? 0 : 38);
     cable(ctx, pulleyX, pulleyY, pulleyX - 3, cartFloor - 27, fixed ? 0 : 34);
     drawStoryProp(ctx, 'rescueDrum', drumX, floor);
@@ -108,7 +159,11 @@ export class RescueWinch extends Entity {
     ctx.lineTo(drumX - 12 + Math.round(Math.cos(arm) * 9), floor - 27 + Math.round(Math.sin(arm) * 9));
     ctx.stroke();
     drawStoryProp(ctx, 'rescueSled', pulleyX - 3, cartFloor, done ? 0 : 1);
-    if (!done && this.travel === 0 && this.near(p)) prompt(p, drumX, y - 44, 'Поднять дозорного');
+    const [left,t] = RELIEF_WINCH_LAYOUT.shelter;
+    if (authored && done && p.def.rows[t]?.[left] !== '.')
+      drawStoryProp(ctx, 'shelterGuard', pulleyX + 37, cartFloor);
+    if (!done && this.travel === 0 && this.near(p)) prompt(p, drumX, y - 44,
+      localWinch(authored, 'Поднять дозорного', 'Посбонро бардор', 'Raise the watchman'));
   }
 }
 
@@ -127,14 +182,16 @@ export class RescueShelter extends Entity {
   }
 
   override update(p: Play): void {
-    if (!p.save.flags[RELIEF] || p.modal || !this.near(p)) return;
+    const authored=expedition&&!atlas&&!p.rush&&p.def&&isAuthoredReliefShelter(p.def);
+    if (!p.save.flags[RELIEF] || p.modal || !this.near(p) || (authored&&!p.player.onGround)) return;
+    const copy=authored?reliefShelterCopy(getLang()):null;
     if (!this.announced) {
       this.announced = true;
-      p.toastMsg('Дозорный снимает рукавицы у печки. «Я думал, смена опять не придёт».', '#f8d49c');
+      p.toastMsg(copy?.greeting??'Дозорный снимает рукавицы у печки. «Я думал, смена опять не придёт».', '#f8d49c');
     }
     if (!p.input.pressed('up')) return;
     p.input.consume();
-    p.modal = new DialogModal([
+    p.modal = new DialogModal(copy?.note??[
       { who: 'hero', text: 'В журнале старая записка рукой Сафара: «Я обещал, что на тропе будет свет. Но оставил чароғ на крыше».' },
       { who: 'bobo', text: '«Я боялся занять место учителя. А тот, кого я оставил ждать, не знал, чего я боюсь. Для него я просто не пришёл».' },
       { who: 'hero', text: 'Под запиской новая строка, ещё мокрая: «Дозорный вернулся. Огонь не гасить, пока не придёт смена».' },
@@ -147,7 +204,8 @@ export class RescueShelter extends Entity {
     drawStoryProp(ctx, 'shelterStove', x + 34, floor, +warm);
     if (!warm) return;
     drawStoryProp(ctx, 'shelterGuard', x - 10, floor);
-    if (this.near(p)) prompt(p, x + 8, y - 52, 'Прочитать записку Сафара');
+    if (this.near(p)) prompt(p, x + 8, y - 52, expedition&&!atlas&&!p.rush&&p.def&&isAuthoredReliefShelter(p.def)
+      ? reliefShelterCopy(getLang()).prompt : 'Прочитать записку Сафара');
   }
 
   override lights(p: Play): void {

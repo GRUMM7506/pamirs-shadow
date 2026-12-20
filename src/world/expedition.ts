@@ -1,3 +1,7 @@
+import { makePamirChasm } from './expedition-pamir-chasm';
+import { makeReliefShelter } from './expedition-relief-shelter';
+import { makePamirReturnVane } from './expedition-return-vane';
+import { makeReliefWinch } from './expedition-relief-winch';
 import { makeReliefLedge } from './expedition-relief-ledge';
 import { makeHookShrine } from './expedition-hook-shrine';
 import { makeWindLedge } from './expedition-wind-ledge';
@@ -683,5 +687,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge, ...devBridge, ...wall, ...pass, ...spring, ...channel, ...beacon, ...crags,
-  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true,true,true), ordinaryLadder, makeBeachOverlook(true,true,true), makeCloudWheel(true,true), makeMillRoof(true,true), makeAvalancheRibs(true,true), makeStoneShelter(true,true), makeFabricSail(true,true), makeWindWhistle(true,true), makeSnowBowl(true,true), makeWatchRear(true,true), makeTurnPlatform(true,true), makeWatchBoard(true,true), makeIceGully(true,true), makeWindLedge(true,true), makeHookShrine(true,true), makeReliefLedge(true,false),
+  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true,true,true), ordinaryLadder, makeBeachOverlook(true,true,true), makeCloudWheel(true,true), makeMillRoof(true,true), makeAvalancheRibs(true,true), makeStoneShelter(true,true), makeFabricSail(true,true), makeWindWhistle(true,true), makeSnowBowl(true,true), makeWatchRear(true,true), makeTurnPlatform(true,true), makeWatchBoard(true,true), makeIceGully(true,true), makeWindLedge(true,true), makeHookShrine(true,true), makeReliefLedge(true,true), makeReliefWinch(true,true,true,false), makePamirReturnVane(true), makeReliefShelter(true,true), makePamirChasm(true,false,false),
 ];

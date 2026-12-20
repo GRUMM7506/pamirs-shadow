@@ -4,6 +4,9 @@ import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
 import { windGust } from '../player';
 import { DialogModal } from '../../ui/dialog';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { isAuthoredReturnVane, returnVaneHasClearPull, RETURN_VANE_LAYOUT, RETURN_VANE_WINCH_GATE } from '../../world/expedition-return-vane';
+import { local } from '../../story/lost-address';
 import { PAMIR_RETURN as R } from '../../world/pamir-return';
 import { Entity } from '../entity';
 import type { Play } from '../play';
@@ -12,22 +15,41 @@ import { Anchor, prompt } from './items';
 const LINEN = '#ffe2aa';
 const GREEN = '#9fe1d0';
 
+function authoredVane(p:Play):boolean {
+  return expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredReturnVane(p.def);
+}
+
 export class ReturnVane extends Anchor {
   private hoistedAt: number | null = null;
 
   override update(p: Play): void {
     const pl = p.player;
-    if (p.save.flags[R.raised] || !p.save.flags.pamir_relief_done || pl.state !== 'hook' ||
+    const authored=authoredVane(p),f=p.save.flags;
+    const raised=authored?(f[R.raised]??0)>0:!!f[R.raised];
+    const rescued=authored?(f[RETURN_VANE_WINCH_GATE]??0)>0:!!f.pamir_relief_done;
+    if (raised || !rescued || pl.state !== 'hook' ||
         pl.hookTarget?.x !== this.cx || pl.hookTarget.y !== this.cy ||
         Math.hypot(pl.cx - this.cx, pl.cy - this.cy) >= 27) return;
+    if (authored && (!p.has('hook') || !returnVaneHasClearPull(p.map,pl.cx,pl.cy,this.cx,this.cy))) return;
     this.hoistedAt = p.time;
     p.save.flags[R.raised] = 1;
     p.autosave();
     sound.sfx('lever');
-    p.toastMsg('Полотно на ветру. Теперь поднимись к оконцу и проверь, видит ли его Хисор.', LINEN);
+    p.toastMsg(authored?local(
+      'Полотно поднято. У оконца справа дождись ответа Хисора.',
+      'Парчам боло шуд. Назди равзанаи рост ҷавоби Ҳисорро интизор шав.',
+      'The cloth is up. Wait for Hisor’s reply at the window to the right.',
+    ):'Полотно на ветру. Теперь поднимись к оконцу и проверь, видит ли его Хисор.', LINEN);
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(authoredVane(p)){
+      // The signal mast continues into the bedrock of the dry catch.
+      const base=y+RETURN_VANE_LAYOUT.catch[2]*TILE-this.y;
+      ctx.fillStyle='#252733';ctx.fillRect(x-7,y+13,6,base-y-13);
+      ctx.fillStyle='#807365';ctx.fillRect(x-6,y+13,2,base-y-13);
+      ctx.fillStyle='#554b4b';ctx.fillRect(x-13,base-3,18,3);
+    }
     drawStoryProp(ctx, 'mast', x + 1, y + 13);
     const raised = !!p.save.flags[R.raised];
     const lift = raised ? this.hoistedAt === null ? 1 : Math.min(1, (p.time - this.hoistedAt) / 30) : 0;
@@ -70,13 +92,37 @@ export class ReturnWindow extends Entity {
 
   override update(p: Play): void {
     const f = p.save.flags;
-    if (this.hisor || f[R.sent] || p.modal || !this.near(p) || !p.input.pressed('up')) return;
+    const authored=authoredVane(p);
+    const sent=authored?(f[R.sent]??0)>0:!!f[R.sent];
+    if (this.hisor || sent || p.modal || !this.near(p) || !p.input.pressed('up')) return;
+    if (authored && (!p.player.onGround || (f[RETURN_VANE_WINCH_GATE]??0)<=0)) return;
     p.input.consume();
-    if (!f[R.raised]) {
-      p.toastMsg('Полотна не видно. Потяни красное кольцо нитью света.', LINEN);
+    if (authored?(f[R.raised]??0)<=0:!f[R.raised]) {
+      p.toastMsg(authored?local(
+        'Полотно ещё внизу. Потяни красное кольцо Нитью света.',
+        'Парчам ҳанӯз поён аст. Ҳалқаи сурхро бо Риштаи нур бикаш.',
+        'The cloth is still down. Pull the red ring with the Thread of Light.',
+      ):'Полотна не видно. Потяни красное кольцо нитью света.', LINEN);
       return;
     }
-    p.modal = new DialogModal([
+    p.modal = new DialogModal(authored?[
+      { who:'alpinist', speakerName:'Мадина', text:local(
+        'Хисор видит полотно. В их копии уже написано «вернулся», на три удара раньше. Мой первый доклад опередил лебёдку.',
+        'Ҳисор парчамро мебинад. Дар нусхаи онҳо «баргашт» аллакай навишта шудааст, се зарб пештар. Гузориши аввалам аз ғарғара пеш гузашт.',
+        'Hisor sees the cloth. Their copy already says “returned,” three beats too early. My first report beat the winch.') },
+      { who:'hero', text:local(
+        'Не стирай то время. Пусть будет видно, сколько он ждал.',
+        'Он вақтро пок накун. Бигзор маълум бошад, ки ӯ чӣ қадар интизор шуд.',
+        'Leave the old time. Let them see how long he waited.') },
+      { who:'alpinist', speakerName:'Мадина', text:local(
+        'Добавляю: «На площадке. Жив. Поднят после закрытия смены». И своё имя.',
+        'Илова мекунам: «Дар майдонча. Зинда. Баъд аз анҷоми навбат боло бароварда шуд». Ва номи худамро.',
+        'I’m adding: “On the platform. Alive. Raised after the shift ended.” And my name.') },
+      { who:'hero', text:local(
+        'Если у ворот спросят, кто это видел, пусть спрашивают меня. Я был там.',
+        'Агар назди дарвоза пурсанд, ки инро кӣ дидааст, аз ман пурсанд. Ман он ҷо будам.',
+        'If they ask at the gate who saw it, tell them to ask me. I was there.') },
+    ]:[
       { who: 'alpinist', text: 'Хисор видит полотно. В их копии уже стоит «вернулся» и время: три удара назад. Моя отметка дошла туда раньше человека.' },
       { who: 'hero', text: 'Не стирай старое время. Пусть рядом будет видно, сколько он ждал.' },
       { who: 'alpinist', text: 'Пишу: «В Укрытии. Жив. Извлечён после закрытия смены». И своё имя. Пусть копия уйдёт такой.' },
@@ -85,7 +131,11 @@ export class ReturnWindow extends Entity {
       f[R.sent] = 1;
       p.autosave();
       sound.sfx('gate');
-      p.toastMsg('Хисор принял исправление. Иди влево через станцию и укрытие. Подъём к Пику открыт.', GREEN);
+      p.toastMsg(authored?local(
+        'Хисор принял обе отметки. На станцию — налево.',
+        'Ҳисор ҳар ду қайдро қабул кард. Ба истгоҳ аз чап баргард.',
+        'Hisor accepted both entries. Return to the station on the left.',
+      ):'Хисор принял исправление. Иди влево через станцию и укрытие. Подъём к Пику открыт.', GREEN);
     });
   }
 
@@ -115,7 +165,9 @@ export class ReturnWindow extends Entity {
     if (this.hisor) {
       drawText(ctx, 'ПАМИР: ПРИНЯТО', x + 8, y - 38, { align: 'center', color: GREEN });
     } else if (!f[R.sent] && this.near(p)) {
-      prompt(p, x - 69, y - 25, 'Посмотреть в оконце');
+      prompt(p, x - 69, y - 25, authoredVane(p)
+        ? local('Посмотреть в оконце','Аз равзана нигоҳ кун','Look through the window')
+        : 'Посмотреть в оконце');
     }
   }
   override lights(p: Play): void {
