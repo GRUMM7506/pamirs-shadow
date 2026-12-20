@@ -1,6 +1,7 @@
 import { atlas, expedition } from '../world/expedition-mode';
 import { isAuthoredCrystal } from '../world/crystal-route';
 import { MarketLift, Cloth, PostCradle } from './entities/expedition';
+import { FannBellows } from './entities/fann-bellows';
 /** Фабрика сущностей по описанию из данных комнаты. */
 import { TILE } from '../config';
 import type { EntDef } from '../world/room';
@@ -24,6 +25,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'fannBellows':
+      return expedition && !atlas && p.def.id === 'k_bellows' && (def.part === 'left' || def.part === 'right' || def.part === 'tank')
+        ? new FannBellows(x,y,num(def.w,3),def.part) : null;
     case 'marketLift':
       return new MarketLift(p, x, y, num(def.w, 4), String(def.flag));
     case 'cloth':

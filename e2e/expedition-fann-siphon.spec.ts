@@ -302,12 +302,12 @@ test('Сифон: настоящий d408 из Отвода, два встреч
   legs.push(await wetThroat(j,westOut));
   await j.walk(52.5,.35);
   await feet(j,siphon,10);
-  await j.snap(info,'siphon-gauge-west-before-solid-bellows');
-  await j.keys([left,dash],132,18);
+  // The Bellows suite now checks the opened western seam in both directions.
+  // Turn back from the real gauge here to keep checking the full wet return.
+  await j.snap(info,'siphon-gauge-west-before-inspection-passage');
   expect((await j.read()).room).toBe(siphon);
   expect((await j.read()).visited).not.toContain('k_bellows');
   expect((await j.read()).visited).not.toContain('k_pipe');
-  expect(await j.preview()).toBeUndefined();
   legs.push(await wetThroat(j,westBack));
   legs.push(await wetThroat(j,eastBack));
   await returnHatch(page,j);

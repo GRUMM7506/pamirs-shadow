@@ -65,3 +65,17 @@ test.each(['ru','tg','en'] as const)('the Siphon journal follows the opened hatc
   s.abilities=s.abilities.filter(ability=>ability!=='double');
   expect(goal(FANN_DRAIN_ROOM)?.room).toBe(FANN_WELL_ROOM);
 });
+
+test.each(['ru','tg','en'] as const)('Bellows wayfinding keeps both the live passage and retreat readable (%s)',lang=>{
+  setLang(lang);
+  const s=newSave();
+  s.flags[SOGD_PUBLIC]=1;
+  s.bosses.push('dark');
+  s.abilities.push('swim','double','pogo');
+  const goal=(room:string)=>expeditionThresholdGoal(s,room,...built,true,true,true);
+  expect(goal('k_siphon')?.room).toBe('k_bellows');
+  expect(goal('k_bellows')?.room).toBe('k_siphon');
+  for(const id of ['k_siphon','k_bellows']) expect(wrapText(goal(id)!.text,204).length).toBeLessThanOrEqual(5);
+  s.visited.push('k_bellows');
+  expect(goal('k_siphon')?.room).toBe(FANN_DRAIN_ROOM);
+});

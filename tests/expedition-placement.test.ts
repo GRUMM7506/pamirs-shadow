@@ -7,7 +7,7 @@ import { isSolid, T } from '../src/engine/tilemap';
 // enemies, suspended machinery and upgrades need free space, but no floor.
 const regions = new Set(['hint', 'secret', 'gate', 'neon', 'cloth', 'rocks', 'current', 'bubbles']);
 const suspended = new Set(['enemy', 'heart', 'vessel', 'qitem', 'anchor', 'crystal',
-  'flagspot', 'cityName', 'platform', 'marketLift']);
+  'flagspot', 'cityName', 'platform', 'marketLift', 'fannBellows']);
 
 test('Expedition objects occupy free tiles and grounded objects have support', () => {
   for (const room of EXPEDITION) {

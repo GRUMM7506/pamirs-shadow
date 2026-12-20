@@ -40,6 +40,14 @@ export function fannSiphonArchitecture(room:RoomDef): ((c:C)=>void)|undefined {
         c.fillStyle='#aaa0b4';c.fillRect(px+1,py+2,2,7);
       }
     }
+    // Siphon's wet throat ends at the gauge; the patched service pipe guides the dry inspection walk.
+    c.fillStyle='#3a2c42';c.fillRect(0,7*t+3,50*t+3,6);
+    c.fillStyle='#685971';c.fillRect(0,7*t+4,50*t+3,1);
+    for(const k of [5,12,18,25,32,39,46]){
+      const p=k*t;
+      c.fillStyle='#292236';c.fillRect(p-2,7*t,6,11);
+      c.fillStyle='#9b7c72';c.fillRect(p,7*t+1,1,8);
+    }
     const x=50*t+3,y=9*t;
     c.fillStyle='#2e2638';c.fillRect(x,y-39,13,51);
     c.fillStyle='#66606d';c.fillRect(x+2,y-37,2,45);

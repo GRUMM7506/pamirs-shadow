@@ -17,6 +17,7 @@ import { FANN_ROOTS_ROOM } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM } from '../world/fann-ascent';
 import { FANN_DRAIN_ROOM } from '../world/fann-drain';
 import { FANN_SIPHON_ROOM, siphonUnlocked } from '../world/fann-siphon';
+import { FANN_BELLOWS_ROOM } from '../world/fann-bellows';
 import { FANN_DARK_ROOM, darkWon } from '../world/fann-dark';
 import { FANN_WELL_ROOM, hasFannPassage } from '../world/fann-well';
 import { FANN_ECHO_ROOM, FANN_ECHO_FLAG } from '../world/fann-echo';
@@ -93,7 +94,7 @@ export const thresholdWords = {
 const yardGoal = (room: string, ru: string, tg: string, en: string) =>
   ({ zone: 'ruins' as const, room, text: local(ru, tg, en) });
 
-export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false, galleryBuilt = false, echoBuilt = false, wellBuilt = false, darkBuilt = false, drainBuilt = false, siphonBuilt = false) {
+export function expeditionThresholdGoal(s: SaveData, room: string | undefined, yardBuilt: boolean, hallBuilt: boolean, shrineBuilt = false, courtBuilt = false, templeBuilt = false, railBuilt = false, daylightBuilt = false, marketBuilt = false, cryptBuilt = false, bronzeBuilt = false, ruinDropBuilt = false, edictBuilt = false, clothBuilt = false, westGateBuilt = false, gateInsideBuilt = false, cisternBuilt = false, namesBuilt = false, mouthBuilt = false, crystalBuilt = false, wingsBuilt = false, mazeBuilt = false, rootsBuilt = false, ascentBuilt = false, galleryBuilt = false, echoBuilt = false, wellBuilt = false, darkBuilt = false, drainBuilt = false, siphonBuilt = false, bellowsBuilt = false) {
   if (!yardBuilt) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');
@@ -101,6 +102,15 @@ export function expeditionThresholdGoal(s: SaveData, room: string | undefined, y
   const edictOpen = (f[SOGD_EDICT.flag] ?? 0) > 0;
   const clothOpen = (f[SOGD_CLOTH.flag] ?? 0) > 0;
   const siphonOpen = siphonBuilt && siphonUnlocked(s);
+  if (bellowsBuilt && room === FANN_BELLOWS_ROOM) return {zone:'caves' as const,room:FANN_SIPHON_ROOM,text:local(
+    'Ударь вниз по левой мембране и с отскока по правой. Если сорвёшься, снизу ловит сетка. В Сифон можно уйти направо.',
+    'Ба мембранаи чап аз боло зарба зан ва аз ҷаҳиш ба росташ. Тур туро медорад. Сифон дар тарафи рост аст.',
+    'Strike down on the left membrane, then bounce onto the right. The net catches a miss. The Siphon is to the right.')};
+  if (bellowsBuilt && siphonOpen && room === FANN_SIPHON_ROOM && !s.visited.includes(FANN_BELLOWS_ROOM))
+    return {zone:'caves' as const,room:FANN_BELLOWS_ROOM,text:local(
+      'Пережди встречную струю на сухом клюве. За отметкой уровня воды слева сухая выработка ведёт к Мехам.',
+      'Дар минқори хушк гузаштани ҷараёни муқобилро интизор шав. Паси аломати сатҳи об роҳи хушки чап ба Насос меравад.',
+      'Wait for the opposing flow on the dry beak. Past the water-level mark, the dry passage left leads to the Bellows.')};
   if (siphonBuilt && room === FANN_SIPHON_ROOM) return {zone:'caves' as const,room:FANN_DRAIN_ROOM,text:local(
     'У сухого клюва дождись попутной струи. Обратно в Отвод — двойным прыжком в люк над правыми настилами.',
     'Назди минқори хушк ҷараёни ҳамсамтро интизор шав. Ба Шохоб аз даричаи болои тахтаҳои рост бо ду ҷаҳиш баргард.',

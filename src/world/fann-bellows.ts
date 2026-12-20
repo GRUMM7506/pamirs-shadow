@@ -1,0 +1,15 @@
+import type { RoomDef } from './room';
+import { siphonCheckpoint, FANN_SIPHON_ROOM } from './fann-siphon';
+
+export const FANN_BELLOWS_ROOM = 'k_bellows';
+export const FANN_BELLOWS_MASK = ['11110000','00011111','00110001'] as const;
+
+export function isAuthoredFannBellows(def: Pick<RoomDef,'id'|'w'|'h'|'footprint'>): boolean {
+  return def.id === FANN_BELLOWS_ROOM && def.w === 8 && def.h === 3 &&
+    def.footprint?.join('/') === FANN_BELLOWS_MASK.join('/');
+}
+
+export function bellowsCheckpoint(save: Parameters<typeof siphonCheckpoint>[0]): string {
+  const upstream = siphonCheckpoint(save);
+  return upstream === FANN_SIPHON_ROOM ? FANN_BELLOWS_ROOM : upstream;
+}

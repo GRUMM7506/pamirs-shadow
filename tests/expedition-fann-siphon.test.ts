@@ -12,7 +12,7 @@ import { boundaries, parseRoom } from '../src/world/room';
 import { crossing } from '../src/world/threshold';
 import { mask, TestHost } from './helpers';
 
-test('Siphon has only one reciprocal authored seam and requires real saved gifts and Dark victory', () => {
+test('Siphon’s Drain seam stays reciprocal and requires real saved gifts and Dark victory', () => {
   const save={abilities:['swim','double'],flags:{'sogd_public:open':1,fann_echo_addressed:1},bosses:['dark']};
   expect(siphonUnlocked(save)).toBe(true);
   expect(siphonUnlocked({...save,flags:{...save.flags,'boss:dark':1},bosses:[]})).toBe(true);
@@ -24,7 +24,7 @@ test('Siphon has only one reciprocal authored seam and requires real saved gifts
   const {map}=parseRoom(fannSiphon);
   for(const b of boundaries(fannSiphon))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y)).toBe(y===0&&x>=S.roof[0]&&x<=S.roof[1]?T.EMPTY:T.SOLID);
+    expect(map.get(x,y)).toBe(((y===0&&x>=S.roof[0]&&x<=S.roof[1])||(x===0&&y>=S.bellows[1]&&y<=S.bellows[2]))?T.EMPTY:T.SOLID);
   }
   for(let x=S.beak[0];x<=S.beak[1];x++)expect([map.get(x,8),map.get(x,9),map.get(x,10)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
 });
