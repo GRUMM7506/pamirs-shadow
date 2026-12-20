@@ -3,23 +3,29 @@ import type { Game } from '../src/game/game';
 import type { Loop } from '../src/engine/loop';
 import type { Play } from '../src/game/play';
 import type { SaveData } from '../src/game/save';
+import type { DialogModal } from '../src/ui/dialog';
 import type { Title } from '../src/ui/title';
 import type { SealTrial,WatchRelief } from '../src/game/entities/hisor-seal';
+import type { Eagle,Knight } from '../src/game/entities/enemies';
+import type { Sign } from '../src/game/entities/items';
 import type { TouchControls } from '../src/ui/touch';
 
 test.use({serviceWorkers:'block',viewport:{width:960,height:540}});
 type W=Window & {__game:Game;__loop:Loop};
 const slot='expedition4:pamir_shadow_slot_0',gate='h_gate',trial='h_seal_test',alley='c_alley';
-const RAW='hisor_pressure_seen',READ='hisor_trace_read',KEPT='hisor_watch_kept',watch='h_watch_change';
+const RAW='hisor_pressure_seen',READ='hisor_trace_read',KEPT='hisor_watch_kept',watch='h_watch_change',wall='h_wall',tower='h_tower',ledger='h_open_ledger';
 const left='ArrowLeft',right='ArrowRight',up='ArrowUp',down='ArrowDown',jump='Space',light='KeyV';
 const oldFlags={'boss:serpent':1,'boss:dev':1,'boss:nahang':1,p_return_report_sent:1,'q:observatory':1};
 const oldList=['bronze','dark','leopard'];
+const LEDGER_DUTY='h_ledger_order_read',LEDGER_RECEIPT='h_ledger_receipt_read',LEDGER_DONE='h_ledger_witnessed';
+const towerCoin='coins:h_tower:24,6',towerSecret='secret:h_tower:24,9',towerLetter='qi:let_astronom';
 const payload={coins:117,collected:['coins:k_root:31,14','heart:p_star:4,14'],frescoes:['pamir_star'],
   equipped:[],amulets:['anchor'],maxHp:5,lightMax:3,deaths:0};
-type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean};
+type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean;withoutReport?:boolean;collected?:string[]};
 
 async function boot(page:Page,opts:Options={}) {
-  const room=opts.room??gate,flags={...oldFlags,...opts.flags},bosses=opts.bosses??oldList;
+  const room=opts.room??gate,flags:Record<string,number>={...oldFlags,...opts.flags},bosses=opts.bosses??oldList;
+  if(opts.withoutReport)delete flags.p_return_report_sent;
   const abilities:SaveData['abilities']=opts.withoutLight?[]:['light'];
   await page.addInitScript(({slot,room,flags,bosses,abilities,payload})=>{
     let loop:Loop;
@@ -30,7 +36,7 @@ async function boot(page:Page,opts:Options={}) {
       version:3,room,saveId:room,...payload,flags,bosses,abilities,visited:['c_teahouse','c_alley','h_gate',room],
       ending:null,difficulty:'normal',
     }));
-  },{slot,room,flags,bosses,abilities,payload});
+  },{slot,room,flags,bosses,abilities,payload:opts.collected?{...payload,collected:opts.collected}:payload});
   const tick=(n:number)=>page.evaluate(n=>{const g=(window as unknown as W).__game;for(let i=0;i<n;i++)g.update();},n);
   const key=async(keys:string[],n:number,after=0)=>{
     for(const k of keys)await page.keyboard.down(k);
@@ -57,10 +63,28 @@ async function boot(page:Page,opts:Options={}) {
     if(render)g.render(1);
     const s=p.ents.find(e=>'pulse' in e && 'charge' in e) as SealTrial|undefined;
     const w=p.ents.find(e=>'shift' in e) as WatchRelief|undefined;
+    const target=p.ents.find(e=>e.enemy&&'windup' in e) as Eagle|Knight|undefined;
+    const carving=p.ents.find(e=>e.x===17&&e.y===27*16&&'show' in e) as Sign|undefined;
+    const dialog=(p.modal&&'script' in p.modal)?p.modal as DialogModal:null;
     return {room:p.def.id,x:p.player.cx/16,f:p.player.bottom/16,g:p.player.onGround,vy:p.player.body.vy,wet:p.player.inWater,
       hp:p.hp,light:p.light,lit:p.lighting,ending:p.save.ending,deaths:p.save.deaths,
       flags:p.save.flags,toast:p.toast?.text,pulse:s?.pulse,charge:s?.charge,shift:w?.shift,
-      watchStone:p.def.id!== 'h_watch_change'||[13,14,15,16].every(x=>p.map.get(x,0)===1&&p.map.get(x,33)===1),
+      watchStone:p.def.id!=='h_watch_change'||[13,14,15,16].every(x=>p.map.get(x,0)===1),
+      wallStone:p.def.id!=='h_wall'||[6,7,8,9,10].every(y=>p.map.get(119,y)===1)
+        &&[13,14,15,16].every(x=>p.map.get(x,33)===1),
+      gateWestStone:p.def.id!=='h_gate'||[6,7,8,9,10].every(y=>p.map.get(0,y)===1),
+      lockedBottom:p.def.id==='h_watch_change'&&p.map.solids.some(q=>q.x===13*16&&q.y===33*16&&q.active&&!q.oneWay),
+      eagle:p.def.id==='h_wall'&&target&&!target.dead?{state:target.state,windup:target.windup,x:target.cx/16,y:target.cy/16}:null,
+      knight:p.def.id==='h_tower'&&target&&!target.dead?{state:target.state,windup:target.windup,x:target.cx/16}:null,
+      carving:carving?.show,plate:[p.map.get(3,26),p.map.get(3,27)],
+      towerClosed:p.def.id!=='h_tower'||[23,24,25,26,27].every(y=>p.map.get(0,y)===1)
+        &&[43,44,45,46].every(x=>p.map.get(x,0)===1)
+        &&[73,74,75,76].every(x=>p.map.get(x,50)===1),
+      archiveClosed:p.def.id!=='h_open_ledger'||[6,7,8,9,10].every(y=>p.map.get(0,y)===1)
+        &&[13,14,15,16,103,104,105,106].every(x=>p.map.get(x,0)===1)
+        &&[43,44,45,46].every(x=>p.map.get(x,33)===1),
+      dialog:dialog?{i:dialog.i,len:dialog.script.length,text:dialog.script[dialog.i]?.text,age:dialog.t}:null,
+      collected:p.save.collected,coins:p.save.coins,
       hatch:p.def.id==='h_gate'&&[43,44,45,46].every(x=>p.map.get(x,0)===0),
       westLocked:p.def.id==='h_seal_test'&&p.map.solids.some(s=>s.x===0&&s.y===6*16&&s.active&&!s.oneWay),
     };
@@ -76,7 +100,7 @@ async function boot(page:Page,opts:Options={}) {
     for(let i=0;i<48;i++){if((await read()).room===room)return;await key([k],4);}
     throw Error('cannot enter '+room+': '+JSON.stringify(await read()));
   };
-  const standing=async(room:string,f:number)=>expect(await read()).toMatchObject({room,f,g:true,wet:false,hp:5,deaths:0,ending:null});
+  const standing=async(room:string,f:number,hp=5)=>expect(await read()).toMatchObject({room,f,g:true,wet:false,hp,deaths:0,ending:null});
   const reload=async()=>{await page.reload();await start();};
   const snapshot=async(info:TestInfo,name:string)=>{
     await read(true);await page.screenshot({path:info.outputPath(name+'.png')});
@@ -330,4 +354,349 @@ test('084 Watch: a valid old Watch checkpoint preserves real reading and handoff
   expect(original).toMatchObject({...payload,room:watch,saveId:watch,ending:null});
   await h.enter(right,trial);await h.tick(8);await h.standing(trial,11);
   expect(await h.raw()).toEqual(original);
+});
+
+async function watchWell(h:H){
+  await h.walk(15.2);await h.standing(watch,13);
+  for(const f of [16,19,22,25,28,31]){
+    await h.key([down,jump],1,29);await h.standing(watch,f);
+  }
+}
+async function dropWall(h:H){
+  await watchWell(h);await h.key([down,jump],1,29);await h.standing(wall,3);
+}
+async function wallHome(h:H,hp=5){
+  await h.walk(15.35);await h.standing(wall,12,hp);
+  for(const f of [9,6,3]){await h.key([jump],33,18);await h.standing(wall,f,hp);}
+  await h.key([jump],33,18);
+  const returned=await h.read();
+  expect(returned).toMatchObject({room:watch,g:true,hp,ending:null,deaths:0});
+  for(const f of [31,28,25,22,19,16,13]){
+    if((await h.read()).f===f&&f!==13)await h.key([jump],33,18);
+  }
+  await h.standing(watch,13,hp);
+}
+async function firstToCairn(h:H,info?:TestInfo,legacy=false){
+  await h.walk(49);await h.standing(wall,12);
+  await h.walk(54.1);await h.tick(15);await h.standing(wall,14);
+  await h.key([left,jump],20,28);await h.standing(wall,12);
+  await h.walk(51.5);await h.key([right,jump],34,28);await h.standing(wall,11);
+  await h.walk(59.5);
+  for(let i=0;i<180&&(await h.read()).eagle?.state!==1;i++)await h.tick(1);
+  const warn=await h.read();
+  expect(warn.eagle).toMatchObject({state:1,windup:expect.any(Number)});
+  expect(warn.eagle!.windup).toBeGreaterThan(0);
+  if(info)await h.snapshot(info,'085-eagle-warning');
+  for(let i=0;i<28&&(await h.read()).eagle?.state===1;i++)await h.tick(1);
+  expect((await h.read()).eagle?.state).toBe(2);
+  await h.key([right],45,8);
+  await h.walk(86.5);
+  const hp=(await h.read()).hp;
+  expect(hp).toBeGreaterThan(0);
+  await h.standing(wall,11,legacy?hp:5);
+  return hp;
+}
+async function backFromCairn(h:H,hp=5){
+  // Lure a distinct return-side warning, step beneath the stone, then cross
+  // during the bird's recovery instead of jumping at the start of its dive.
+  await h.tick(140);await h.standing(wall,11,hp);
+  for(let i=0;i<62;i++){
+    const approach=await h.read();
+    if(approach.eagle?.state!==0||approach.x<=74.6)break;
+    await h.key([left],3);
+  }
+  for(let i=0;i<160&&(await h.read()).eagle?.state===0;i++)await h.tick(1);
+  expect((await h.read()).eagle?.state).toBe(1);
+  await h.walk(78.3);
+  for(let i=0;i<90&&(await h.read()).eagle?.state!==0;i++)await h.tick(1);
+  expect((await h.read()).eagle?.state).toBe(0);
+  await h.standing(wall,11,hp);
+  await h.walk(56.85);await h.key([left,jump],34,28);await h.standing(wall,12,hp);
+  await wallHome(h,hp);
+}
+
+test('085 Wall: genuine Watch shaft, ordinary return, eagle warning/dive and honest fresh cairn',async({page},info)=>{
+  const h=await boot(page,{room:watch,flags:{[READ]:1,[KEPT]:9},withoutLight:true});
+  await h.standing(watch,11);
+  await westToSafar(h);
+  await dropWall(h);
+  await h.tick(114);await h.standing(wall,3);
+  expect(await h.read()).toMatchObject({eagle:{state:0},wallStone:true});
+  await h.snapshot(info,'085-dry-arrival');
+  for(const f of [6,9,12]){await h.key([down,jump],1,29);await h.standing(wall,f);}
+  await wallHome(h);
+  await dropWall(h);
+  for(const f of [6,9,12]){await h.key([down,jump],1,29);await h.standing(wall,f);}
+  await firstToCairn(h,info);
+  expect((await h.read()).toast).toContain('Каменный тур');
+  expect(await h.raw()).toMatchObject({...payload,abilities:[],ending:null,flags:{[READ]:1,[KEPT]:9}});
+  for(const k of ['q:flags','qi:flag_wall','h_hatch','hisor_finale_ready'])expect((await h.raw()).flags[k]).toBeUndefined();
+  await h.snapshot(info,'085-flag-cairn');
+  await backFromCairn(h);
+  expect(await h.read()).toMatchObject({flags:{[READ]:1,[KEPT]:9},ending:null});
+});
+
+test('085 Wall: a real no-WATCH shaft is blocked; incompatible imported Wall uses the true previous samovar',async({page,browser})=>{
+  const h=await boot(page,{room:watch,flags:{[READ]:1,[KEPT]:-1},withoutLight:true});
+  await westToSafar(h);
+  await watchWell(h);await h.key([down,jump],1,35);
+  await h.standing(watch,33);
+  expect((await h.read()).lockedBottom).toBe(true);
+  await h.key([down,jump],1,35);await h.standing(watch,33);
+  expect((await h.raw()).flags[KEPT]).toBe(-1);
+  const context=await browser.newContext({serviceWorkers:'block'});
+  try{
+    const p=await context.newPage(),old=await boot(p,{room:wall,flags:{[KEPT]:9,'q:flags':1,'qi:flag_eagle':1}});
+    await old.standing(gate,15);
+    expect(await old.read()).toMatchObject({x:32.5,gateWestStone:true});
+    expect(await old.raw()).toMatchObject({...payload,room:gate,saveId:gate,ending:null,flags:{[KEPT]:9,'q:flags':1,'qi:flag_eagle':1}});
+    expect((await old.raw()).flags[READ]).toBeUndefined();
+  }finally{await context.close();}
+});
+
+test('085 Wall: an eligible imported old flag order plants only its original wall flag',async({page})=>{
+  const h=await boot(page,{room:wall,flags:{[READ]:1,[KEPT]:1,'q:flags':1,'qi:flag_eagle':1},withoutLight:true});
+  await h.standing(wall,12);
+  const hp=await firstToCairn(h,undefined,true);
+  const saved=await h.raw();
+  expect(saved).toMatchObject({...payload,room:wall,saveId:wall,ending:null,abilities:[],
+    flags:{[READ]:1,[KEPT]:1,'q:flags':1,'qi:flag_eagle':1,'qi:flag_wall':1}});
+  await h.tick(18);expect(await h.raw()).toEqual(saved);
+  await backFromCairn(h,hp);
+  await h.reload();await h.standing(wall,12);
+  expect((await h.raw()).flags['qi:flag_wall']).toBe(1);
+});
+
+async function intoTower(h:H){
+  await h.standing(wall,12);
+  await h.walk(11.4);
+  await h.key([left,jump],19,28);
+  await h.standing(wall,11);
+  await h.enter(left,tower);await h.tick(9);await h.standing(tower,28);
+}
+async function towerMain(h:H){
+  await h.walk(182.5);await h.tick(14);await h.standing(tower,31);
+  await h.key([left,jump],20,28);await h.standing(tower,28);
+}
+async function towerHome(h:H){
+  await h.walk(180.4);await h.tick(14);await h.standing(tower,31);
+  await h.key([right,jump],25,28);await h.standing(tower,28);
+  await h.walk(207.5);
+  await h.enter(right,wall);await h.tick(8);await h.standing(wall,11);
+}
+async function passKnight(h:H,dir:string,info?:TestInfo){
+  for(let i=0;i<170&&(await h.read()).knight?.state!==1;i++)await h.key([dir],1);
+  expect((await h.read()).knight).toMatchObject({state:1,windup:expect.any(Number)});
+  expect((await h.read()).knight!.windup).toBeGreaterThan(0);
+  if(info)await h.snapshot(info,dir===left?'086-knight-west-tell':'086-knight-east-tell');
+  await h.key([dir,jump],34,15);
+  const passed=await h.read();
+  await h.standing(tower,28);
+  expect(passed.knight).not.toBeNull();
+  if(dir===left)expect(passed.x).toBeLessThan(passed.knight!.x);
+  else expect(passed.x).toBeGreaterThan(passed.knight!.x);
+}
+async function descendTowerSecret(h:H){
+  await h.walk(81.3);await h.standing(tower,28);
+  for(const f of [31,34,37,40,43,46]){
+    await h.key([down,jump],1,29);await h.standing(tower,f);
+  }
+  await h.walk(67.5);await h.standing(tower,46);
+}
+async function ascendTowerSecret(h:H){
+  await h.walk(81.3);
+  for(const f of [43,40,37,34,31,28]){
+    await h.key([jump],34,17);await h.standing(tower,f);
+  }
+  await h.walk(93.3);await h.standing(tower,28);
+}
+
+test('086 Tower: real Wall mouth, both Knight warnings, east-facing strike and no fake route or pickup',async({page},info)=>{
+  const h=await boot(page,{room:wall,flags:{[READ]:1,[KEPT]:9},withoutLight:true});
+  await intoTower(h);
+  await h.snapshot(info,'086-real-east-seam');
+  await towerMain(h);
+  await h.walk(47);await passKnight(h,left,info);
+  await h.walk(5);await h.standing(tower,28);
+  const before=await h.read();
+  expect(before).toMatchObject({towerClosed:true,carving:0,coins:payload.coins,collected:payload.collected});
+  expect(before.plate.every(n=>n!==0&&n!==1)).toBe(true);
+  await h.walk(5.4);await h.key([left],5,8);await h.key(['KeyX'],1,23);
+  expect(await h.read()).toMatchObject({towerClosed:true,plate:[0,0],coins:payload.coins,ending:null});
+  await h.walk(1.65);await h.standing(tower,28);
+  const revealed=await h.read();
+  expect(revealed.carving).toBeGreaterThan(0);
+  expect(revealed.collected.slice(payload.collected.length)).toEqual([expect.stringMatching(/^wall:h_tower:3,2[67]$/)]);
+  for(const k of ['sim:well','h_hatch','hisor_finale_ready',towerLetter])expect(revealed.flags[k]).toBeUndefined();
+  await h.snapshot(info,'086-east-seal-closed-wall');
+  await h.walk(5);await passKnight(h,right,info);
+  await towerHome(h);
+  await intoTowerFromLip(h);
+  expect(await h.read()).toMatchObject({towerClosed:true,plate:[0,0],coins:payload.coins,collected:revealed.collected});
+});
+async function intoTowerFromLip(h:H){
+  await h.standing(wall,11);
+  await h.enter(left,tower);await h.tick(9);await h.standing(tower,28);
+}
+
+test('086 Tower: deliberately hidden +5 and archived letter persist exactly once through native Continue',async({page})=>{
+  const h=await boot(page,{room:wall,flags:{[READ]:1,[KEPT]:1},withoutLight:true});
+  await intoTower(h);await towerMain(h);
+  await descendTowerSecret(h);
+  const saved=await h.raw();
+  expect(saved).toMatchObject({...payload,coins:payload.coins+5,abilities:[],ending:null,
+    flags:{[READ]:1,[KEPT]:1,[towerLetter]:1},collected:[...payload.collected,towerSecret,towerCoin]});
+  await ascendTowerSecret(h);await towerHome(h);
+  await h.reload();await h.standing(wall,12);
+  await intoTower(h);await towerMain(h);await descendTowerSecret(h);
+  expect(await h.raw()).toEqual(saved);
+  await ascendTowerSecret(h);await towerHome(h);
+});
+
+test('086 Tower: both archived plate coordinates restore the group, while an unearned Tower slot lands at Gate',async({browser})=>{
+  const context=await browser.newContext({serviceWorkers:'block'});
+  try{
+    for(const row of [26,27]){
+      // Each loop receives a separate profile, not the saved data of a prior run.
+      const slotContext=await browser.newContext({serviceWorkers:'block'});
+      try{
+        const p=await slotContext.newPage(),h=await boot(p,{room:tower,flags:{[READ]:1,[KEPT]:1},withoutLight:true,
+          collected:[...payload.collected,`wall:h_tower:3,${row}`]});
+        await h.standing(tower,28);
+        expect(await h.read()).toMatchObject({plate:[0,0],towerClosed:true});
+      }finally{await slotContext.close();}
+    }
+    const h=await boot(await context.newPage(),{room:tower,flags:{[READ]:1},withoutLight:true});
+    await h.standing(gate,15);
+    expect(await h.raw()).toMatchObject({...payload,room:gate,saveId:gate,ending:null,flags:{[READ]:1}});
+    expect((await h.raw()).flags[KEPT]).toBeUndefined();
+  }finally{await context.close();}
+});
+
+async function descendFromTower(h:H){
+  await h.standing(tower,28);await towerMain(h);
+  await h.walk(47);await passKnight(h,left);
+  await h.walk(15.3);await h.standing(tower,28);
+  for(const f of [31,34,37,40,43,46,49,52,55,58,61,64]){
+    await h.key([down,jump],1,29);await h.standing(tower,f);
+  }
+  await h.key([down,jump],1,29);await h.standing(ledger,3);
+  for(const f of [6,9,12,15]){
+    await h.key([down,jump],1,29);await h.standing(ledger,f);
+  }
+}
+async function archiveDuty(h:H){
+  await h.walk(39.7);await h.key([jump],33,16);await h.standing(ledger,13);
+  await h.walk(38.5);await h.key([jump,left],26,28);await h.standing(ledger,11);
+  await h.walk(29.5);await h.standing(ledger,11);
+}
+async function archiveLower(h:H){
+  await h.walk(52.3);await h.standing(ledger,15);
+  for(const f of [18,21,24,26]){
+    await h.key([down,jump],1,29);await h.standing(ledger,f);
+  }
+}
+async function archiveToTower(h:H){
+  await h.walk(52.3);
+  for(const f of [24,21,18,15]){await h.key([jump],33,16);await h.standing(ledger,f);}
+  await h.walk(44.5);
+  for(const f of [12,9,6,3]){await h.key([jump],33,16);await h.standing(ledger,f);}
+  await h.key([jump],33,16);
+  const arrival=await h.read();
+  expect(arrival).toMatchObject({room:tower,g:true,hp:5,ending:null,deaths:0,towerClosed:true});
+  for(const f of [64,61,58,55,52,49,46,43,40,37,34,31]){
+    if((await h.read()).f===f)await h.key([jump],33,16);
+  }
+  await h.standing(tower,28);
+}
+async function nextArchiveLine(h:H){
+  // First tap finishes type-in; the second is an actual acknowledgement.
+  await h.tick(12);
+  await h.key(['Enter'],1,3);
+  await h.key(['Enter'],1,2);
+}
+
+test('087 Archive: native dry Tower approach, empty report independent, grounded papers and only the last line writes',async({page},info)=>{
+  const h=await boot(page,{room:tower,flags:{[READ]:1,[KEPT]:1},withoutReport:true});
+  for(let i=0;i<3;i++)await h.key(['KeyF'],1,25);
+  expect((await h.read()).light).toBe(0);
+  await descendFromTower(h);expect(await h.read()).toMatchObject({archiveClosed:true,light:0});
+  await archiveDuty(h);
+  await h.key([jump,up],1,45);await h.standing(ledger,11);
+  expect((await h.raw()).flags[LEDGER_DUTY]).toBeUndefined();
+  // Deliberately take the recess that was a dead end before the backed step.
+  await h.walk(19.5);await h.tick(12);await h.standing(ledger,13);
+  await h.key([down,jump],1,29);await h.standing(ledger,15);
+  await h.key([jump],33,16);await h.standing(ledger,13);
+  await h.snapshot(info,'087-west-shelf-return-no-hook');
+  await h.key([right,jump],24,25);await h.standing(ledger,11);
+  await h.walk(29.5);await h.standing(ledger,11);
+  await h.key([up],1,4);
+  expect((await h.raw()).flags[LEDGER_DUTY]).toBe(1);
+  expect((await h.raw()).flags[LEDGER_RECEIPT]).toBeUndefined();
+  await h.snapshot(info,'087-orders-and-optional-hook-rings');
+  await archiveLower(h);
+  await h.walk(28.5);await h.key([up],1,4);
+  expect((await h.read()).toast).toContain('обе книги');
+  expect((await h.read()).dialog).toBeNull();
+  await h.walk(64.5);await h.key([up],1,4);
+  expect(await h.read()).toMatchObject({light:0,toast:expect.stringContaining('нет подписи')});
+  expect((await h.raw()).flags[LEDGER_RECEIPT]).toBe(1);
+  await h.walk(28.5);await h.key([up],1,4);
+  expect((await h.read()).dialog).toMatchObject({i:0,len:4});
+  await nextArchiveLine(h);
+  expect((await h.read()).dialog).toMatchObject({i:1});
+  expect((await h.raw()).flags[LEDGER_DONE]).toBeUndefined();
+  await h.reload();await h.standing(tower,28);
+  expect((await h.raw()).flags).toMatchObject({[READ]:1,[KEPT]:1,[LEDGER_DUTY]:1,[LEDGER_RECEIPT]:1});
+  expect((await h.raw()).flags[LEDGER_DONE]).toBeUndefined();
+  for(let i=0;i<3;i++)await h.key(['KeyF'],1,25);
+  await descendFromTower(h);await archiveLower(h);
+  await h.walk(28.5);await h.key([up],1,4);
+  for(const i of [1,2,3]){
+    await nextArchiveLine(h);
+    expect((await h.read()).dialog).toMatchObject({i,len:4});
+    expect((await h.raw()).flags[LEDGER_DONE]).toBeUndefined();
+  }
+  await nextArchiveLine(h);
+  expect((await h.read()).dialog).toBeNull();
+  const saved=await h.raw();
+  expect(saved).toMatchObject({...payload,abilities:['light'],room:tower,saveId:tower,ending:null,
+    flags:{[READ]:1,[KEPT]:1,[LEDGER_DUTY]:1,[LEDGER_RECEIPT]:1,[LEDGER_DONE]:1}});
+  for(const k of ['p_return_report_sent','boss:shadow','h_hatch','hisor_finale_ready'])expect(saved.flags[k]).toBeUndefined();
+  await h.snapshot(info,'087-witnessed-open-line');
+  await h.key([up],1,8);expect(await h.raw()).toEqual(saved);
+  await archiveToTower(h);
+});
+
+test('087 Archive: historical witness stays read-only; optional report does not invent an arrival or an ending',async({page})=>{
+  const h=await boot(page,{room:ledger,flags:{[READ]:1,[KEPT]:1,[LEDGER_DONE]:7},withoutLight:true});
+  await h.standing(ledger,3);
+  for(const f of [6,9,12,15]){await h.key([down,jump],1,29);await h.standing(ledger,f);}
+  await archiveLower(h);
+  await h.walk(28.5);await h.key([up],1,10);
+  expect((await h.read()).dialog).toBeNull();
+  expect((await h.raw()).flags[LEDGER_DONE]).toBe(7);
+  expect((await h.raw()).flags[LEDGER_RECEIPT]).toBeUndefined();
+  await h.walk(64.5);await h.key([up],1,6);
+  const after=await h.read();
+  expect(after.toast).toContain('нет подписи');expect(after.toast).toContain('Мадина');
+  expect(after).toMatchObject({archiveClosed:true,ending:null,flags:{[LEDGER_DONE]:7,[LEDGER_RECEIPT]:1,p_return_report_sent:1}});
+  await archiveToTower(h);
+  expect((await h.raw()).abilities).toEqual([]);
+});
+
+test('087 Archive: unearned imported spots recover to the previous real samovar or Alley without fabricating proof',async({browser})=>{
+  for(const five of [false,true]){
+    const c=await browser.newContext({serviceWorkers:'block'});
+    try{
+      const h=await boot(await c.newPage(),{room:ledger,flags:{[READ]:1,[LEDGER_DONE]:7},withoutLight:true,
+        ...(five?{bosses:['bronze','dark']}:{}),withoutReport:true});
+      await h.standing(five?alley:gate,five?13:15);
+      expect(await h.raw()).toMatchObject({...payload,room:five?alley:gate,saveId:five?'':gate,ending:null,
+        flags:{[READ]:1,[LEDGER_DONE]:7},abilities:[]});
+      expect((await h.raw()).flags[KEPT]).toBeUndefined();
+      expect((await h.raw()).flags[LEDGER_DUTY]).toBeUndefined();
+    }finally{await c.close();}
+  }
 });

@@ -1,3 +1,6 @@
+import { HISOR_OPEN_LEDGER_ROOM,isAuthoredHisorOpenLedger } from '../world/expedition-hisor-ledger';
+import { HISOR_TOWER_ROOM,isAuthoredHisorTower } from '../world/expedition-hisor-tower';
+import { HISOR_WALL_ROOM,isAuthoredHisorWall } from '../world/expedition-hisor-wall';
 import { HISOR_WATCH_CHANGE_KEPT,HISOR_WATCH_CHANGE_ROOM,isAuthoredHisorWatchChange } from '../world/expedition-hisor-watch-change';
 import { HISOR_SEAL_TRIAL_ROOM,HISOR_SEAL_TRIAL_READ } from '../world/expedition-hisor-seal-test';
 import { HISOR_GATE_ALLEY,HISOR_GATE_ROOM,hisorSixWon,isLinkedHisorFace } from '../world/expedition-hisor-gate';
@@ -102,6 +105,9 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
   if (expedition) {
     const here=currentRoom??s.room,watch=getRoom(HISOR_WATCH_CHANGE_ROOM);
     const watchLinked=!!watch&&isAuthoredHisorWatchChange(watch);
+    const wall=getRoom(HISOR_WALL_ROOM),wallLinked=!!wall&&isAuthoredHisorWall(wall);
+    const tower=getRoom(HISOR_TOWER_ROOM),towerLinked=!!tower&&isAuthoredHisorTower(tower);
+    const ledger=getRoom(HISOR_OPEN_LEDGER_ROOM),ledgerLinked=!!ledger&&isAuthoredHisorOpenLedger(ledger);
     if(!atlas && hisorSixWon(s.flags,s.bosses) && getRoom(HISOR_SEAL_TRIAL_ROOM)){
       if(here===HISOR_GATE_ROOM)return {zone:'hisor',room:HISOR_SEAL_TRIAL_ROOM,detailed:true,text:local(
         'От самовара вправо к настилу, затем вверх к пробному затвору. Свет для подъёма не нужен.',
@@ -120,8 +126,13 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
           'Приоткрой затвор. После отклика удерживай Свет у борозды до метки и отпусти, не сходя с места.',
           'Оббандро каме кушо. Пас аз ҷавоб нурро назди ҷӯяк то нишона нигоҳ дору бе ҷунбиш сар деҳ.',
           'Open the trial seal a crack. Hold Light by the groove until the mark lights up, then release without moving.')};
-      if(here===HISOR_WATCH_CHANGE_ROOM&&watchLinked&&!getRoom('h_wall')){
-        if((s.flags[HISOR_WATCH_CHANGE_KEPT]??0)>0)return {zone:'hisor',room:HISOR_SEAL_TRIAL_ROOM,detailed:true,text:local(
+      if(here===HISOR_WATCH_CHANGE_ROOM&&watchLinked){
+        if((s.flags[HISOR_WATCH_CHANGE_KEPT]??0)>0)return wallLinked
+          ? {zone:'hisor',room:HISOR_WALL_ROOM,detailed:true,text:local(
+            'Сафар принял пост. К Стене — вниз через настилы слева. Пробный затвор остаётся справа.',
+            'Сафар навбатро қабул кард. Сӯи Девор аз тахтаҳои чап поён фуро. Оббанди озмоишӣ аз рост аст.',
+            'Safar has taken the watch. Drop through the left treads for the Wall. The Trial Seal remains to the right.')}
+          : {zone:'hisor',room:HISOR_SEAL_TRIAL_ROOM,detailed:true,text:local(
           'Сафар принял пост. Дальше камень; обратный ход к пробному затвору справа.',
           'Сафар навбатро қабул кард. Пеш санг аст; роҳи бозгашт ба оббанди озмоишӣ аз рост аст.',
           'Safar has taken the watch. Stone blocks the way ahead; return to the Trial Seal on the right.')};
@@ -130,6 +141,33 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
           'Назди ҳалқаи чап бо Сафар суҳбат кун. То ҳалқаро бо ду даст нагирад, назди ӯ бимон.',
           'Talk to Safar at the left rim. Stay nearby until he has both hands on it.')};
       }
+      if(here===HISOR_WALL_ROOM&&wallLinked)return towerLinked
+        ? {zone:'hisor',room:HISOR_TOWER_ROOM,detailed:true,text:local(
+          'Башня слева. Подъём к Посту остаётся у скоб. За туром справа прохода нет.',
+          'Бурҷ аз чап аст. Роҳи боло ба посгоҳ назди чангакҳо мемонад. Аз тур ба рост роҳ нест.',
+          'Tower is to the left. The treads still lead to the Post. There is no way east past the cairn.')}
+        : {zone:'hisor',room:HISOR_WALL_ROOM,detailed:true,text:local(
+        'Пережди бросок беркута под сводом. Тур с отметками справа; назад к Посту налево и вверх по скобам.',
+        'Зери тоқча аз ҳамлаи уқоб паноҳ гир. Нишони сангин аз рост; ба посгоҳ аз чапу боло баргард.',
+        'Wait out the eagle under the overhang. The cairn is to the right; return left and climb the treads to the Post.')};
+      if(here===HISOR_TOWER_ROOM&&towerLinked)return ledgerLinked&&(s.flags[HISOR_WATCH_CHANGE_KEPT]??0)>0
+        ? {zone:'hisor',room:HISOR_OPEN_LEDGER_ROOM,detailed:true,text:local(
+          'Пережди выпад рыцаря. В Архив — вниз через скобы на западе. На Крепостную стену — вправо.',
+          'Аз зарбаи савора гузар. Ба Бойгонӣ аз чангакҳои ғарб поён; ба Девори қалъа аз рост.',
+          'Wait out the knight. Take the west treads down to the Archive. The Fortress Wall is right.')}
+        : {zone:'hisor',room:HISOR_TOWER_ROOM,detailed:true,text:local(
+        'На западе плита поддаётся с востока, за ней камень. Пережди выпад рыцаря; к Стене — направо.',
+        'Лавҳаи ғарб аз шарқ мешиканад, паси он санг аст. Зарбаи савораро интизор шав; роҳи Девор аз рост.',
+        'Strike the west plate from the east; there is solid stone behind it. Wait out the knight’s lunge. The Wall is right.')};
+      if(here===HISOR_OPEN_LEDGER_ROOM&&ledgerLinked&&!getRoom('h_hall'))return (s.flags[HL.done]??0)>0
+        ? {zone:'hisor',room:HISOR_TOWER_ROOM,detailed:true,text:local(
+          'Строка осталась открытой. Дальше камень; к Башне по сухим скобам наверх.',
+          'Сатр холӣ монд. Роҳи пеш санг аст; ба Бурҷ аз чангакҳои хушк баро.',
+          'The line was left open. Stone blocks the way ahead; climb the dry treads back to the Tower.')}
+        : {zone:'hisor',room:HISOR_OPEN_LEDGER_ROOM,detailed:true,text:local(
+          'Прочти приказы наверху и книгу приёма внизу справа. Затем сверяй их у стола слева.',
+          'Фармонҳоро боло ва китоби қабулро поён аз рост бихон. Баъд назди мизи чап муқоиса кун.',
+          'Read the orders upstairs and arrivals downstairs on the right. Then compare them at the desk on the left.')};
     }
     const hisor = hisorGateGoal(s, currentRoom ?? s.room);
     if (hisor) return hisor;

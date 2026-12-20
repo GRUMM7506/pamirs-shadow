@@ -1,3 +1,4 @@
+import { isAuthoredHisorOpenLedger } from './expedition-hisor-ledger';
 import { HISOR_WATCH_CHANGE_KEPT,isAuthoredHisorWatchChange } from './expedition-hisor-watch-change';
 import { HISOR_SEAL_TRIAL_READ,isAuthoredHisorSealTrial } from './expedition-hisor-seal-test';
 import { isAuthoredTugaiCamp } from './expedition-tugai-camp';
@@ -588,10 +589,14 @@ export function validateWorld(
       if (e.type === 'rescueAnchor') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_rope_set', need: 'ab:hook' });
       if (e.type === 'rescueWinch') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:pamir_relief_done', need: 'flag:pamir_rope_set' });
       if (e.type === 'hisorLedger') {
+        const authored=isAuthoredHisorOpenLedger(r.def);
+        const stance=authored?{stand:{x:e.x,y:e.y}}:{};
         if (e.part === 'duty' || e.part === 'receipt')
-          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HL[e.part] });
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HL[e.part],...stance });
         if (e.part === 'desk')
-          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HL.done, need: ['flag:' + HL.duty, 'flag:' + HL.receipt, 'flag:hisor_watch_kept'] });
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HL.done,
+            need: ['flag:' + HL.duty, 'flag:' + HL.receipt, 'flag:' + HISOR_WATCH_CHANGE_KEPT,
+              ...(authored?['flag:' + HISOR_SEAL_TRIAL_READ]:[])],...stance });
       }
       if (e.type === 'sealTrial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + HISOR_SEAL_TRIAL_READ, need: 'ab:light',
         ...(isAuthoredHisorSealTrial(r.def)?{stand:{x:e.x,y:e.y}}:{}) });

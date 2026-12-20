@@ -79,7 +79,10 @@ test('active Hisor cards own their local route; visiting the Gate restores conte
   expect(whereNext(s,'h_seal_test').room).toBe('h_watch_change');
   expect(whereNext(s,'h_watch_change').room).toBe('h_watch_change');
   s.flags.hisor_watch_kept=1;
-  expect(whereNext(s,'h_watch_change').room).toBe('h_seal_test');
+  expect(whereNext(s,'h_watch_change').room).toBe('h_wall');
+  expect(whereNext(s,'h_wall').room).toBe('h_tower');
+  expect(whereNext(s,'h_tower').room).toBe('h_open_ledger');
+  expect(whereNext(s,'h_open_ledger').room).toBe('h_open_ledger');
   expect(whereNext(s,'t_edge').room).toBe('c_roof');
   s.visited.push('h_gate');
   const tugai=whereNext(s,'t_edge');

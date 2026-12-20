@@ -1,3 +1,4 @@
+import { isAuthoredHisorTower } from '../src/world/expedition-hisor-tower';
 import { isAuthoredReedSea,REED_SEA_LAYOUT,REED_SEA_PURSE } from '../src/world/expedition-reed-sea';
 import { expect, test } from 'vitest';
 import { EXPEDITION } from '../src/world/expedition';
@@ -20,6 +21,12 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       expect(e.x, label).toBeLessThan(room.w * CELL_W);
       expect(e.y, label).toBeLessThan(room.h * CELL_H);
       if (regions.has(e.type)) continue;
+      if(isAuthoredHisorTower(room)&&e.type==='seal'){
+        // Native plate occupies its own breakable tiles, not a free-standing sprite.
+        expect([e.x,e.y,e.w,e.h,e.side],label).toEqual([3,26,1,2,'right']);
+        expect([map.get(3,26),map.get(3,27),map.get(3,28)],label).toEqual([T.BREAK,T.BREAK,T.SOLID]);
+        continue;
+      }
       for (const y of [e.y - 1, e.y]) {
         const tile = map.get(e.x, y);
         expect(isSolid(tile), label).toBe(false);

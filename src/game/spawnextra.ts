@@ -11,6 +11,7 @@ import { PanjakentThreshold } from './entities/panjakent-threshold';
 import { LastCall } from './entities/last-call';
 import { HisorAfterwatch } from './entities/hisor-afterwatch';
 import { canSeeAfterwatch } from './afterwatch';
+import { isAuthoredHisorOpenLedger } from '../world/expedition-hisor-ledger';
 import { HisorLedger } from './entities/hisor-ledger';
 import { ReturnVane, ReturnWindow } from './entities/pamir-return';
 /** Дополнительные сущности: стражи, NPC, фрески, торговец. */
@@ -131,7 +132,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'rescueShelter': return new RescueShelter(def.x, def.y);
     case 'hisorLedger':
       return def.part === 'duty' || def.part === 'receipt' || def.part === 'desk'
-        ? new HisorLedger(def.x, def.y, def.part) : null;
+        ? new HisorLedger(def.x, def.y, def.part, expedition&&!atlas&&isAuthoredHisorOpenLedger(p.def)) : null;
     case 'sealTrial': return new SealTrial(def.x, def.y, expedition&&!atlas&&isAuthoredHisorSealTrial(p.def));
     case 'watchRelief': return new WatchRelief(def.x, def.y, expedition&&!atlas&&isAuthoredHisorWatchChange(p.def));
     case 'hisorAfterwatch':

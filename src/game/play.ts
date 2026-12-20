@@ -1,4 +1,7 @@
-import { HISOR_WATCH_CHANGE_ROOM } from '../world/expedition-hisor-watch-change';
+import { HISOR_OPEN_LEDGER_ROOM } from '../world/expedition-hisor-ledger';
+import { HISOR_TOWER_ROOM } from '../world/expedition-hisor-tower';
+import { HISOR_WALL_ROOM } from '../world/expedition-hisor-wall';
+import { HISOR_WATCH_CHANGE_KEPT,HISOR_WATCH_CHANGE_ROOM } from '../world/expedition-hisor-watch-change';
 import { HISOR_SEAL_TRIAL_READ,HISOR_SEAL_TRIAL_ROOM } from '../world/expedition-hisor-seal-test';
 import { HISOR_GATE_ALLEY,HISOR_GATE_ALLEY_SAFE,HISOR_GATE_ROOM,hisorGateCheckpoint } from '../world/expedition-hisor-gate';
 import { expeditionTugaiEdgeArchitecture } from '../gfx/expedition-tugai-edge';
@@ -536,14 +539,16 @@ export class Play implements Scene, PlayerHost {
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
     const recoverHisor = expedition && !atlas && !this.rush && entry === 'save' &&
-      (id===HISOR_GATE_ROOM||id===HISOR_SEAL_TRIAL_ROOM||id===HISOR_WATCH_CHANGE_ROOM) &&
+      (id===HISOR_GATE_ROOM||id===HISOR_SEAL_TRIAL_ROOM||id===HISOR_WATCH_CHANGE_ROOM||id===HISOR_WALL_ROOM||id===HISOR_TOWER_ROOM||id===HISOR_OPEN_LEDGER_ROOM) &&
       hisorGateCheckpoint(this.save,getRoom(HISOR_GATE_ROOM),getRoom(HISOR_GATE_ALLEY)) !== HISOR_GATE_ROOM;
     if (recoverHisor) {
       id = this.save.room = HISOR_GATE_ALLEY;
       this.save.saveId = ''; // The Alley has a dry arrival, not a tea stop.
     }
-    const recoverWatch=expedition&&!atlas&&!this.rush&&entry==='save'&&id===HISOR_WATCH_CHANGE_ROOM&&
-      (this.save.flags[HISOR_SEAL_TRIAL_READ]??0)<=0;
+    const recoverWatch=expedition&&!atlas&&!this.rush&&entry==='save'&&(
+      (id===HISOR_WATCH_CHANGE_ROOM&&(this.save.flags[HISOR_SEAL_TRIAL_READ]??0)<=0)||
+      ((id===HISOR_WALL_ROOM||id===HISOR_TOWER_ROOM||id===HISOR_OPEN_LEDGER_ROOM)&&((this.save.flags[HISOR_SEAL_TRIAL_READ]??0)<=0||
+        (this.save.flags[HISOR_WATCH_CHANGE_KEPT]??0)<=0)));
     if(recoverWatch)id=this.save.room=this.save.saveId=HISOR_GATE_ROOM;
     // A transferred pre-Expedition checkpoint may have the same address but no
     // deck flag. Start at the previous samovar, not inside a sealed Kishlak.

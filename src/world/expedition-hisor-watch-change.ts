@@ -10,6 +10,7 @@ export const HISOR_WATCH_CHANGE_LAYOUT={
   trial:[149,6,10],wall:[13,16,33],courtRoad:[13,16,0],
   start:[146,10],rim:[20,12],westApron:[12,46,13],
   catches:[[106,108,14],[113,115,14]],
+  wallTreads:[[13,17,13],[13,17,16],[13,17,19],[13,17,22],[13,17,25],[13,17,28],[13,17,31]],
 } as const;
 
 export function isAuthoredHisorWatchChange(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
@@ -29,11 +30,11 @@ const dropBraces:readonly Box[]=[
   [71,5,76,6],[77,5,78,5],[94,5,103,6],[118,6,121,6],
   [125,4,127,5],[128,4,129,4],[143,4,144,5],
 ];
-function stone():Box[] {
-  const out:Box[]=[];
+function stone(wallLink:boolean):Box[] {
+  const out:Box[]=[],voids=wallLink?[...masonryVoids,[13,13,17,32] as Box]:masonryVoids;
   for(let y=1;y<2*CELL_H-1;y++){
     const row=HISOR_WATCH_CHANGE_MASK[Math.floor(y/CELL_H)]!;
-    const solid=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!masonryVoids.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+    const solid=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!voids.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<5*CELL_W-1;){
       if(!solid(x)){x++;continue;}
       const from=x++;
@@ -44,7 +45,7 @@ function stone():Box[] {
   return out;
 }
 
-export function makeHisorWatchChange(trialLink=false):RoomDef {
+export function makeHisorWatchChange(trialLink=false,wallLink=false):RoomDef {
   const a=HISOR_WATCH_CHANGE_LAYOUT,[x,t,b]=a.trial;
   const openings:Box[]=trialLink?[[x,t,x,b]]:[];
   const ents:EntDef[]=[
@@ -66,8 +67,18 @@ export function makeHisorWatchChange(trialLink=false):RoomDef {
       textTg:'Оббанди озмоишӣ аз рост аст. Пеш аз қабул кардани навбат ҳам баргаштан мумкин.',
       textEn:'Trial Seal to the right. You can return before the handoff is done.'});
   }
+  if(wallLink){
+    const [left,right,feet]=a.wall;
+    openings.push([left,feet,right,feet]);
+    ents.push({type:'gate',x:left,y:feet,w:right-left+1,h:1,flag:HISOR_WATCH_CHANGE_KEPT,style:'shutter'});
+    ents.push({type:'sign',x:18,y:12,wall:true,dir:'down',
+      text:'К Стене через настилы вниз, когда Сафар примет пост. Задержи {down} или нажми {down} + {jump}.',
+      textTg:'Пас аз қабули навбат аз тахтаҳо ба поён, сӯи Девор. {down}-ро нигоҳ дор ё {down} + {jump} зер кун.',
+      textEn:'After Safar takes the watch, drop through these treads to the Wall. Hold {down} or press {down} + {jump}.'});
+  }
   return build(HISOR_WATCH_CHANGE_ROOM,'Пост сменщика',-7,3,[...HISOR_WATCH_CHANGE_MASK],{
-    piers:[],sealBoundaries:true,openings,blocks:[...stone(),...dropBraces],steps:a.catches.map(span=>[...span]),
+    piers:[],sealBoundaries:true,openings,blocks:[...stone(wallLink),...dropBraces],
+    steps:[...a.catches,...(wallLink?a.wallTreads:[])].map(span=>[...span]),
   },ents,{
     zone:'hisor',indoor:true,dark:.32,sceneryDensity:.016,platformRating:3,puzzleRating:2,
     decorations:[{kind:'lantern',x:37,y:13},{kind:'lantern',x:75,y:11},{kind:'lantern',x:117,y:11},{kind:'lantern',x:145,y:11}],
