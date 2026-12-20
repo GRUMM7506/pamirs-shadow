@@ -1,4 +1,5 @@
 import { TILE } from '../config';
+import { siphonApproachArchitecture } from './expedition-fann-siphon';
 import { isAuthoredFannDrain } from '../world/fann-drain';
 import { CELL_H, CELL_W, type RoomDef } from '../world/room';
 
@@ -70,6 +71,7 @@ export function fannDrainArchitecture(room:RoomDef) {
         }
       }
     }
+    siphonApproachArchitecture(room,c);
     c.restore();
   };
 }

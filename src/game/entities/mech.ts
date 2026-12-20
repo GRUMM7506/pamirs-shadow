@@ -1,3 +1,4 @@
+import { phasedCurrent } from '../swim-current';
 import { bellReady, diveMachine } from '../../gfx/submerged';
 import { lakeControl, lampAligned } from '../../gfx/expedition-lake';
 import { safetySwitch } from '../../gfx/city-hardware';
@@ -32,6 +33,7 @@ import { markLabel, promptLabel } from '../../ui/labels';
 import { secretsFound } from '../completion';
 import { amuletOn } from '../amulets';
 import { FANN_DRAIN_LATCH } from '../../world/fann-drain';
+import { siphonGateRoom, siphonUnlocked, FANN_SIPHON_GATE } from '../../world/fann-siphon';
 
 function addSolid(p: Play, x: number, y: number, w: number, h: number, oneWay: boolean): Solid {
   const s: Solid = { x, y, w, h, active: true, oneWay, dx: 0, dy: 0 };
@@ -121,6 +123,7 @@ export function gateOpen(p: Play, flag: string): boolean {
   if (flag === SOGD_WITNESSES && expedition && !atlas && p.def && isAuthoredNames(p.def) && publicNames(p.save.flags)) return true;
   if (flag === FANN_ECHO_FLAG && expedition && !atlas && p.def && fannPassageRoom(p.def))
     return hasFannPassage(p.save.flags, p.save.bosses);
+  if (flag === FANN_SIPHON_GATE && expedition && !atlas && p.def && siphonGateRoom(p.def)) return siphonUnlocked(p.save);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();
     return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;
@@ -691,6 +694,7 @@ export class Lever extends Entity {
 /** Течение реки: сносит героя. */
 export class Current extends Entity {
   private readonly initialFlow: number;
+  private phaseTravel = 0;
   constructor(
     tx: number,
     ty: number,
@@ -700,6 +704,7 @@ export class Current extends Entity {
     readonly stopFlag: string | null = null,
     readonly reverseFlag: string | null = null,
     readonly readable = false,
+    private readonly period = 0,
   ) {
     super();
     this.initialFlow = flow;
@@ -711,6 +716,8 @@ export class Current extends Entity {
   override update(p: Play): void {
     if (this.stopFlag && p.save.flags[this.stopFlag]) this.flow = 0;
     else if (this.reverseFlag) this.flow = (p.save.flags[this.reverseFlag] ? -1 : 1) * this.initialFlow;
+    else if (this.period > 0) this.flow = phasedCurrent(this.initialFlow, this.period, this.t);
+    if (this.period > 0) this.phaseTravel = (this.phaseTravel + this.flow) % (this.w * 4096);
     if (this.flow === 0 || this.readable) return;
     if (this.t % 3 === 0) {
       p.parts.spawn(this.x + p.rng.range(0, this.w), this.y + this.h - p.rng.range(2, 10), this.flow * 1.5, 0, 30, '#e0f8ff', 1, 0, PK.STREAK, 1);
@@ -764,7 +771,7 @@ export class Current extends Entity {
       const baseline = 7 + row * 15;
       for (let i = 0; i < Math.ceil(this.w / 56); i++) {
         const seed = row * 37 + i * 71;
-        const head = wrap(i * 56 + row * 23 + (seed * 13 % 31) + this.t * this.flow * (1.4 + row%3 * 0.15), this.w);
+        const head = wrap(i * 56 + row * 23 + (seed * 13 % 31) + (this.period ? this.phaseTravel : this.t * this.flow) * (1.4 + row%3 * 0.15), this.w);
         const bend = (at: number): number => baseline + Math.sin((at + seed) * 0.058) * 2 + Math.cos(seed*3+this.t*0.032)*3;
         for (let k = 0; k < 6 + (seed%11); k++) {
           const px = head - dir * k * 3;
@@ -780,7 +787,7 @@ export class Current extends Entity {
             pixel(cx + Math.cos(angle) * r * 1.6, cy + Math.sin(angle) * r, 2, 1, 'rgba(137,213,215,0.28)');
           }
         }
-        const bx = wrap(i * 56 + seed + this.t * this.flow * 2.8, this.w);
+        const bx = wrap(i * 56 + seed + (this.period ? this.phaseTravel : this.t * this.flow) * 2.8, this.w);
         const by = baseline + 5 + Math.sin(this.t * 0.045 + seed) * 2;
         pixel(bx - dir * 7, by + 1, 5, 1, 'rgba(128,206,215,0.23)');
         pixel(bx - dir * 3, by, 3, 1, 'rgba(190,237,232,0.48)');

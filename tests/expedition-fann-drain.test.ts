@@ -7,7 +7,7 @@ import { isAuthoredFannDrain } from '../src/world/fann-drain';
 import { previewOpenings } from '../src/world/preview-passages';
 import { boundaries, CELL_H, CELL_W, parseRoom } from '../src/world/room';
 
-test('the single real Drain mouth is a dry reciprocal hatch without a secret, ability or latch',()=>{
+test('the original Drain roof is a dry reciprocal hatch without a secret, ability or latch',()=>{
   const wm=parseRoom(well).map, dm=parseRoom(drain).map, [l,r,y]=D.returnMouth;
   expect(isAuthoredFannDrain(drain)).toBe(true);
   expect(well.y+well.h).toBe(drain.y);
@@ -24,7 +24,7 @@ test('the single real Drain mouth is a dry reciprocal hatch without a secret, ab
   }
   for(const edge of boundaries(drain))for(let i=0;i<edge.length;i++){
     const x=edge.x+(edge.dy?i:0),ty=edge.y+(edge.dx?i:0);
-    expect(dm.get(x,ty),`tile ${x},${ty}`).toBe(ty===y&&x>=l&&x<=r?T.EMPTY:T.SOLID);
+    expect(dm.get(x,ty),`tile ${x},${ty}`).toBe((ty===y&&x>=l&&x<=r)||(ty===50&&x>=13&&x<=16)?T.EMPTY:T.SOLID);
   }
 });
 
@@ -43,7 +43,7 @@ test('water bends under real bedrock, never pushes on dry tiles, and the air ban
   expect(map.get(nx,ny-1)).toBe(T.EMPTY);
   expect(map.get(nx,ny)).toBe(T.EMPTY);
   expect(map.get(nx,ny+1)).toBe(T.SOLID);
-  expect(ents.filter(e=>['secret','coins','heart','vessel','gate','save','lever'].includes(e.type))).toEqual([]);
+  expect(ents.filter(e=>['secret','coins','heart','vessel','save','lever'].includes(e.type))).toEqual([]);
   const flow=ents.find(e=>e.type==='current')!;
   expect(flow.readable).toBe(true);
   expect(flow.flow).toBeGreaterThan(0);

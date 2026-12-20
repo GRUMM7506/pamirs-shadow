@@ -92,7 +92,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'lever':
       return new Lever(p, x, y, str(def.flag, 'lever'));
     case 'current':
-      return new Current(x, y, num(def.w, 4), num(def.h, 2), num(def.flow, 1), str(def.stopFlag, '') || null, str(def.reverseFlag, '') || null, def.readable === true);
+      return new Current(x, y, num(def.w, 4), num(def.h, 2), num(def.flow, 1), str(def.stopFlag, '') || null, str(def.reverseFlag, '') || null, def.readable === true, num(def.period, 0));
     case 'rocks':
       return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90), str(def.stopFlag, '') || null);
     case 'platform': {

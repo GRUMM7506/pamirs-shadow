@@ -297,7 +297,7 @@ async function westDry(j:J,trace:Sample[]){
 
 test('Отвод ручья: настоящий заплыв под камнем туда и назад с воздухом, тихой находкой и запечатанными гранями',async({page},info)=>{
   test.setTimeout(80000);
-  const j=await journey(page,{abilities:advanced,rewards:legacy});
+  const j=await journey(page,{abilities:advanced,rewards:{...legacy,'boss:dark':0}});
   const before=await raw(page),prev=await j.read();
   await enterDrain(page,j,info);
   await dryDescent(j);
@@ -334,7 +334,7 @@ test('Отвод ручья: настоящий заплыв под камнем
   await j.snap(info,'fann-drain-real-f45-basin-floor-future-siphon-stone');
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [Array.from({length:5},(_,i)=>p.map.get(59,23+i)),Array.from({length:4},(_,i)=>p.map.get(13+i,50))];
+    return [Array.from({length:5},(_,i)=>p.map.get(59,23+i)),Array.from({length:4},(_,i)=>p.map.get(44+i,45))];
   })).toEqual([[1,1,1,1,1],[1,1,1,1]]);
   // The deliberate bottom inspection is not part of the ordinary west dive.
   // Take fresh air on the right before measuring that return leg.

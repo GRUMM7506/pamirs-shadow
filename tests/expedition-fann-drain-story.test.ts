@@ -48,3 +48,20 @@ test.each(['ru','tg','en'] as const)('the Drain journal points back to a real ex
   expect(goal(false)).not.toMatchObject({room:FANN_WELL_ROOM});
   for(const text of [dry!.text,wet!.text])expect(wrapText(text,204).length).toBeLessThanOrEqual(5);
 });
+
+test.each(['ru','tg','en'] as const)('the Siphon journal follows the opened hatch but not a missing gift (%s)',lang=>{
+  setLang(lang);
+  const s=newSave();
+  s.flags[SOGD_PUBLIC]=1;
+  s.flags[FANN_ECHO_FLAG]=1;
+  s.abilities.push('swim','double');
+  const goal=(room:string)=>expeditionThresholdGoal(s,room,...built,true,true);
+  expect(goal(FANN_DRAIN_ROOM)?.room).toBe(FANN_WELL_ROOM);
+  s.bosses.push('dark');
+  expect(goal(FANN_WELL_ROOM)?.room).toBe(FANN_DRAIN_ROOM);
+  expect(goal(FANN_DRAIN_ROOM)?.room).toBe('k_siphon');
+  expect(goal('k_siphon')?.room).toBe(FANN_DRAIN_ROOM);
+  for(const id of [FANN_WELL_ROOM,FANN_DRAIN_ROOM,'k_siphon']) expect(wrapText(goal(id)!.text,204).length).toBeLessThanOrEqual(5);
+  s.abilities=s.abilities.filter(ability=>ability!=='double');
+  expect(goal(FANN_DRAIN_ROOM)?.room).toBe(FANN_WELL_ROOM);
+});
