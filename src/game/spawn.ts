@@ -3,6 +3,10 @@ import { isAuthoredCrystal } from '../world/crystal-route';
 import { MarketLift, Cloth, PostCradle } from './entities/expedition';
 import { isAuthoredFannSaltLift } from '../world/fann-salt-lift';
 import { isAuthoredWaterGauge } from '../world/expedition-water-gauge';
+import { isAuthoredMillRoof } from '../world/expedition-mill-roof';
+import { MillRoofRig } from './entities/mill-roof-rig';
+import { isAuthoredBeachOverlook } from '../world/expedition-beach-overlook';
+import { BeachSafety, BeachShoreWindow } from './entities/beach-safety';
 import { isAuthoredUpperPier } from '../world/expedition-upper-pier';
 import { UpperPierCrane } from './entities/upper-pier-crane';
 import { WaterGaugeRope } from './entities/water-gauge-rope';
@@ -31,6 +35,14 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'millRoofRig':
+      return expedition && !atlas && isAuthoredMillRoof(p.def) &&
+        (def.part==='belt'||def.part==='gear'||def.part==='linen'||def.part==='rim')
+        ? new MillRoofRig(x,y,def.part) : null;
+    case 'beachSafety':
+      return expedition && !atlas && isAuthoredBeachOverlook(p.def) ? new BeachSafety(x,y) : null;
+    case 'beachShoreWindow':
+      return expedition && !atlas && isAuthoredBeachOverlook(p.def) ? new BeachShoreWindow(x,y,num(def.mark,0)) : null;
     case 'upperPierCrane':
     case 'upperPierWinch':
       return expedition && !atlas && isAuthoredUpperPier(p.def) ? new UpperPierCrane(x,y,def.type==='upperPierWinch') : null;

@@ -34,7 +34,11 @@ import { makeFannSaltLift } from './expedition-fann-salt-lift';
 import { fannScale } from './expedition-fann-scale';
 import { waterGauge } from './expedition-water-gauge';
 import { waterlineRock } from './expedition-waterline-rock';
+import { makeMillRoof } from './expedition-mill-roof';
+import { makeCloudWheel } from './expedition-cloud-wheel';
+import { makeBeachOverlook } from './expedition-beach-overlook';
 import { makeUpperPierRoom } from './expedition-upper-pier';
+import { ordinaryLadder } from './expedition-ordinary-ladder';
 import { makeLakeThreads } from './expedition-lake-threads';
 import { brokenSpur } from './expedition-broken-spur';
 import { fannBucket } from './expedition-fann-bucket';
@@ -667,5 +671,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge, ...devBridge, ...wall, ...pass, ...spring, ...channel, ...beacon, ...crags,
-  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true),
+  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true,true,true), ordinaryLadder, makeBeachOverlook(true,true,true), makeCloudWheel(true,true), makeMillRoof(true,false),
 ];

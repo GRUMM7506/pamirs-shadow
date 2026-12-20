@@ -1,7 +1,9 @@
+import { ladderDropOnly } from './expedition-ordinary-ladder';
 import { isAuthoredBrokenSpur, spurGust } from './expedition-broken-spur';
 import { isAuthoredFannBucket } from './fann-bucket';
 import { isAuthoredFannScale } from './fann-scale';
 import { FANN_SALT_LIFT_BRAKE, isAuthoredFannSaltLift, SALT_LIFT_LAYOUT } from './fann-salt-lift';
+import { BEACH_OVERLOOK_CLIFF,isAuthoredBeachOverlook } from './expedition-beach-overlook';
 import { UPPER_PIER_NET, isAuthoredUpperPier } from './expedition-upper-pier';
 import { WATER_GAUGE_WEST, isAuthoredWaterGauge } from './expedition-water-gauge';
 import { isAuthoredWingShrine } from './wing-shrine';
@@ -667,6 +669,9 @@ export function validateWorld(
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
       if (e.type === 'fannSaltCall' && e.brake === true && isAuthoredFannSaltLift(r.def))
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + FANN_SALT_LIFT_BRAKE, need: 'flag:boss:dark' });
+      if (e.type === 'beachSafety' && isAuthoredBeachOverlook(r.def)) keyItems.push({
+        room:ri, x:e.x, y:e.y, stand:{x:e.x,y:e.y}, key:'flag:'+BEACH_OVERLOOK_CLIFF, need:'flag:'+UPPER_PIER_NET,
+      });
       if (e.type === 'upperPierWinch' && isAuthoredUpperPier(r.def)) keyItems.push({
         room:ri, x:e.x, y:e.y, stand:{x:e.x,y:e.y}, key:'flag:'+UPPER_PIER_NET, need:'flag:'+WATER_GAUGE_WEST,
       });
@@ -1346,6 +1351,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     let cy = Math.floor(wy / (CELL_H * TILE));
     if (dir === 'l' && !inset) cx = d.x - 1;
     if (dir === 'r' && !inset) cx = d.x + d.w;
+    if (dir === 'u' && ladderDropOnly(d,Math.floor(pcx/TILE))) return;
     if (dir === 'u' && !inset) cy = d.y - 1;
     if (dir === 'd' && !inset) cy = d.y + d.h;
     const ni = roomAt(cx, cy);

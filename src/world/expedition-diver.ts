@@ -1,4 +1,5 @@
 import { build, cache } from './expedition-build';
+import { UPPER_PIER_NET } from './expedition-upper-pier';
 import type { RoomDef } from './room';
 
 // The evacuation pier stays dry. The little basins below the broken deck
@@ -52,14 +53,16 @@ const pier = build(
       [54, 13, 62, 13],
       [69, 13, 77, 13],
     ],
-    // Boundary contracts intentionally omit the obsolete trail and ladder.
+    // The restored upper hatch is separate from the old deck, grotto and hidden mooring.
     openings: [
       [119, 6, 119, 10],
+      [43, 0, 46, 4],
       [43, 31, 46, 33],
       [103, 13, 106, 16],
     ],
   },
   [
+    { type: 'gate', x: 43, y: 0, w: 4, h: 1, flag: UPPER_PIER_NET, style: 'shutter' },
     { type: 'enemy', kind: 'crawler', x: 47, y: 10 },
     { type: 'enemy', kind: 'crab', x: 27, y: 29 },
     { type: 'npc', id: 'sitora', x: 90, y: 10 },
@@ -92,6 +95,11 @@ const pier = build(
     note: 'Причал эвакуации. Верёвка Манижи уходит в грот.',
   },
 );
+
+for(const y of [8,5,2]){
+  const row=pier.rows[y]!;
+  pier.rows[y]=row.slice(0,43)+'===='+row.slice(47);
+}
 
 // The upper stair is a reversible dry route, with three-tile rises.
 // A lower flooded bowl is optional; the causeway joins both side doors.

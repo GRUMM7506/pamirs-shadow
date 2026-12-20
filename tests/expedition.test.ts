@@ -1,4 +1,5 @@
 import { ROOTS_PURSE, ROOTS_SECRET } from '../src/world/fann-roots';
+import { ladderDropOnly } from '../src/world/expedition-ordinary-ladder';
 import { fallsLayout } from '../src/world/falls-layout';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
@@ -23,6 +24,7 @@ const plan = JSON.parse(readFileSync('docs/WORLD_4_EXPEDITION.json', 'utf8')) as
     at: number[];
     reverse: string;
     archiveOnly?: boolean;
+    oneWay?: boolean;
   })[];
   actions: (Condition & { room: string; key: string })[];
   walk: { room: string; via: string; add: string[] }[];
@@ -34,7 +36,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -51,7 +53,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
       e.id !== 'e689' && e.id !== 'e690');
     const seen: string[] = [];
     for (const b of boundaries(r)) {
-      const open = [];
+      let open = [];
       for (let i = 0; i < b.length; i++) {
         const x = b.x + (b.dy ? i : 0),
           y = b.y + (b.dx ? i : 0);
@@ -67,6 +69,24 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
         expect([T.EMPTY,T.WATER]).toContain(map.get(x,y));
       }
       if (!open.length) continue;
+      const splitCrown = r.id === 'l_crown' && b.side === 'd' && b.i === 6 && b.j === 3;
+      const splitLadder = r.id === 'l_ladder' && b.side === 'u' && b.i === 0 && b.j === 0;
+      if (splitCrown || splitLadder) {
+        // One native ladder and one physical chute share the cell boundary.
+        // The chute has no upward edge; its named reverse is the ladder.
+        expect(open, r.id).toEqual([13,14,15,16,22,23,24]);
+        const chute = open.slice(4);
+        const drop = plan.edges.find(e => e.id === 'd638')!;
+        expect(drop).toMatchObject({a:'l_crown',b:'l_ladder',side:'d',at:[6.78,4],oneWay:true,reverse:'d487'});
+        expect(plan.edges.find(e=>e.id==='d487')).toMatchObject({a:'l_ladder',b:'l_crown',at:[.5,0],reverse:'d486'});
+        expect(Math.abs(6 + (chute[0] + chute.length/2)/b.length - drop.at[0])).toBeLessThan(.5/b.length);
+        if(splitCrown)seen.push(drop.id);
+        else {
+          expect(chute.every(x=>ladderDropOnly(r,x))).toBe(true);
+          expect(open.slice(0,4).every(x=>!ladderDropOnly(r,x))).toBe(true);
+        }
+        open = open.slice(0,4);
+      }
       expect(open.at(-1)! - open[0] + 1).toBe(open.length);
       const edge = expected.find(
         (e) => e.side === b.side && (b.dx ? e.at[1] === b.j + 0.5 : e.at[0] === b.i + 0.5),
@@ -87,12 +107,12 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
 // Whole-world physics searches exceeded three minutes in the expanded layout on CI-sized workers.
 const EXPEDITION_GRAPH_TEST_TIMEOUT = 600_000;
 
-test('Expedition unlocks all 102 rooms in order from the rooftop to the Upper Pier', () => {
+test('Expedition unlocks all 106 rooms in order from the rooftop to the Mill Roof', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
     start: 'c_roof',
-    final: 'l_crown',
+    final: 'v_roof',
     onReach: (keys, stand) => {
       stages.push(stand.size);
       lastKeys = new Set(keys);
@@ -161,6 +181,11 @@ test('Expedition unlocks all 102 rooms in order from the rooftop to the Upper Pi
       expect(stand.has('l_spur')).toBe(keys.has('flag:design:west'));
       expect(stand.has('l_threads')).toBe(stand.has('l_spur'));
       expect(stand.has('l_crown')).toBe(stand.has('l_threads'));
+      expect(stand.has('l_beach')).toBe(keys.has('flag:design:net'));
+      expect(stand.has('l_wheel')).toBe(stand.has('l_beach'));
+      expect(stand.has('v_roof')).toBe(stand.has('l_wheel')&&keys.has('ab:wall')&&keys.has('ab:swim'));
+      if(keys.has('flag:design:cliff')) expect(stand.has('l_beach')).toBe(true);
+      expect(stand.has('l_ladder')).toBe(keys.has('flag:design:net'));
       if(keys.has('flag:design:net')) expect(stand.has('l_crown')).toBe(true);
       if (keys.has('flag:design:west')) expect(stand.has('l_weight')).toBe(true);
       expect(stand.has('k_boss')).toBe(keys.has('flag:fann_echo_addressed'));
@@ -170,7 +195,7 @@ test('Expedition unlocks all 102 rooms in order from the rooftop to the Upper Pi
         expect(keys.has('ab:double') && keys.has('ab:light')).toBe(true);
       }
       if (keys.has('ab:double')) expect(stand.has('k_shrine')).toBe(true);
-      for (const id of ['r_well','r_palm','k_trail_fault','r_dye','r_clay','k_bats','k_paper','k_sill_01','k_fann_air','l_ladder','a_wheel','l_door','a_step','a_wool','r_kiln','k_chain','k_sump','k_pipe','k_fann_bolt','k_glow','r_measure_workshop','r_line','r_frescoes']) expect(stand.has(id)).toBe(false);
+      for (const id of ['r_well','r_palm','k_trail_fault','r_dye','r_clay','k_bats','k_paper','k_sill_01','k_fann_air','l_rigger','l_bird','a_orchard','a_wheel','l_door','a_step','a_wool','r_kiln','k_chain','k_sump','k_pipe','k_fann_bolt','k_glow','r_measure_workshop','r_line','r_frescoes']) expect(stand.has(id)).toBe(false);
       expect(stand.has('l_aqueduct')).toBe(keys.has('flag:v_float_line'));
       expect(stand.has('l_shore')).toBe(keys.has('flag:l_supply_live') || keys.has('flag:v_upper_lantern'));
       // The old gorge grate still needs the sluice; the atlas's open Cliff↔Camp
@@ -208,8 +233,9 @@ test('Expedition unlocks all 102 rooms in order from the rooftop to the Upper Pi
   for (const key of ['flag:c_depot_gate','flag:v_road_done','ab:pogo','flag:v_river_sluice','flag:v_cliff_braced','flag:v_river_crossing','flag:boss:dev','ab:wall','flag:v_upper_lantern','flag:v_float_line','flag:l_supply_live','flag:l_lantern_lit','ab:swim','flag:l_guide_done','flag:l_hold_drained','flag:boss:nahang','flag:r_threshold_lifted','flag:r_threshold_witnessed','ab:light','flag:temple:open','flag:r_sogd_rail','flag:r_sogd_shutters','flag:q:market_measure','flag:crypt:open','flag:boss:bronze','flag:sogd_edict:open','flag:sogd_cloth:open','flag:sogd_public:open','ab:double','flag:fann_echo_addressed','flag:boss:dark']) expect(lastKeys.has(key),key).toBe(true);
   expect(lastKeys.has('flag:design:west')).toBe(true);
   expect(lastKeys.has('flag:design:net')).toBe(true);
+  expect(lastKeys.has('flag:design:cliff')).toBe(true);
   expect(stages[0]).toBe(2);
-  expect(stages.at(-1)).toBe(102);
+  expect(stages.at(-1)).toBe(106);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, EXPEDITION_GRAPH_TEST_TIMEOUT);
 

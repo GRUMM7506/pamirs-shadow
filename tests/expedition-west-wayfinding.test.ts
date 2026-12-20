@@ -1,0 +1,85 @@
+import { afterEach,expect,test,vi } from 'vitest';
+import { newSave } from '../src/game/save';
+import { wrapText } from '../src/gfx/font';
+import { expeditionWestGoal } from '../src/story/expedition-west-route';
+import { setLang } from '../src/ui/i18n';
+import { EXPEDITION } from '../src/world/expedition';
+import { makeCloudWheel } from '../src/world/expedition-cloud-wheel';
+
+const fromLive=(id:string)=>EXPEDITION.find(r=>r.id===id);
+afterEach(()=>{setLang('ru');vi.unstubAllEnvs();vi.resetModules();});
+
+function arrived() {
+  const save=newSave();
+  save.bosses=['dark']; // ordinary old boss-list save remains sufficient
+  save.abilities=['swim','double','wall'];
+  save.flags={...save.flags,'sogd_public:open':1,fann_echo_addressed:1};
+  return save;
+}
+
+test.each(['ru','tg','en'] as const)('the live west route keeps advancing after a room was visited (%s)',lang=>{
+  setLang(lang);
+  const s=arrived();
+  Object.assign(s.flags,{'design:lift':1,'design:west':1,'design:net':1});
+  s.visited=EXPEDITION.map(r=>r.id);
+  const pairs=[
+    ['k_siphon','k_bellows'],['k_bellows','k_bucket'],['k_bucket','k_lift'],
+    ['k_lift','k_scale'],['k_scale','l_weight'],['l_weight','l_rock'],
+    ['l_rock','l_spur'],['l_spur','l_threads'],['l_threads','l_crown'],
+    ['l_crown','l_beach'],['l_beach','l_wheel'],['l_wheel','v_roof'],
+    ['v_roof','l_wheel'],['l_ladder','l_pier'],
+  ] as const;
+  const before=structuredClone(s);
+  for(const [id,target] of pairs){
+    const step=expeditionWestGoal(s,id,fromLive);
+    expect(step?.room,id).toBe(target);
+    expect(step?.detailed,id).toBe(true);
+    expect(wrapText(step!.text,180).length,`${id}/${lang}: ${step!.text}`).toBeLessThanOrEqual(4);
+  }
+  expect(s).toEqual(before);
+});
+
+test('no marker jumps ahead of the real owned gift, middle brake, gauge rope, or Crown winch',()=>{
+  const s=arrived();
+  const goal=(id:string)=>expeditionWestGoal(s,id,fromLive);
+  expect(goal('k_lift')).toMatchObject({room:'k_lift',text:expect.stringContaining('рукояти')});
+  s.flags['design:lift']=1;
+  expect(goal('k_lift')?.room).toBe('k_scale');
+  s.visited=['l_rock','l_spur','l_crown'];
+  s.flags['design:cliff']=1;
+  expect(goal('l_weight')).toMatchObject({room:'l_weight',text:expect.stringContaining('верёвку')});
+  s.flags['design:west']=-1;
+  expect(goal('l_weight')?.room).toBe('l_weight');
+  s.flags['design:west']=1;
+  expect(goal('l_weight')?.room).toBe('l_rock');
+  expect(goal('l_crown')).toMatchObject({room:'l_crown',text:expect.stringContaining('лебёдки')});
+  s.flags['design:net']=1;
+  expect(goal('l_crown')?.room).toBe('l_beach');
+  s.abilities=['swim','double'];
+  expect(goal('l_wheel')?.room).toBe('l_beach');
+  s.abilities=['wall','double'];
+  expect(goal('k_bellows')?.room).not.toBe('k_bucket');
+  expect(goal('l_wheel')?.room).not.toBe('v_roof');
+});
+
+test('a registered but stone-covered neighbor does not receive the journal marker',()=>{
+  const s=arrived();
+  Object.assign(s.flags,{'design:lift':1,'design:west':1,'design:net':1});
+  const compatibilityWheel=makeCloudWheel(true,false);
+  const lookup=(id:string)=>id==='l_wheel'?compatibilityWheel:fromLive(id);
+  expect(expeditionWestGoal(s,'l_wheel',lookup)).toMatchObject({room:'l_beach'});
+  expect(expeditionWestGoal(s,'v_roof',lookup)?.room).not.toBe('l_wheel');
+  expect(expeditionWestGoal(s,'k_bellows',id=>id==='k_bucket'?undefined:fromLive(id)))
+    .toMatchObject({room:'k_siphon',text:expect.stringContaining('направо')});
+});
+
+test.each(['expedition','classic','atlas'])('pause and map use west route only in genuine Expedition (%s)',async mode=>{
+  vi.stubEnv('PAMIR_WORLD',mode);
+  vi.resetModules();
+  const {whereNext}=await import('../src/ui/wherenext');
+  const save=arrived();
+  save.visited.push('k_bellows','k_bucket');
+  const goal=whereNext(save,'k_bellows');
+  if(mode==='expedition')expect(goal).toMatchObject({room:'k_bucket',zone:'caves',detailed:true});
+  else expect(goal).toEqual(whereNext(save));
+});

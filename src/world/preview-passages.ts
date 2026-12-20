@@ -1,4 +1,5 @@
 import { boundaries, CELL_W, CELL_H, type RoomDef } from './room';
+import { ladderDropOnly } from './expedition-ordinary-ladder';
 
 export interface PreviewOpening {
   gates: string[];
@@ -33,7 +34,7 @@ export function previewOpenings(room: RoomDef, next: RoomDef, i: number, j: numb
       const x = b.x + (b.dx ? 0 : t), y = b.y + (b.dy ? 0 : t);
       const u = x + b.dx + (room.x-next.x)*CELL_W;
       const v = y + b.dy + (room.y-next.y)*CELL_H;
-      if (!clear(room.rows[y]?.[x]) || !clear(next.rows[v]?.[u])) {
+      if ((b.dy===-1&&ladderDropOnly(room,x)) || !clear(room.rows[y]?.[x]) || !clear(next.rows[v]?.[u])) {
         previous = undefined;
         continue;
       }

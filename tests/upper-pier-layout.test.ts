@@ -139,7 +139,7 @@ test('installed Nets and Pier have only the matching five-tile physical threshol
     expect(p).toHaveLength(4);
     expect(p.every(o=>!o.verticalTravel&&o.gates.join()===WATER_GAUGE_WEST)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>['l_ladder','l_rigger','l_beach','l_bird','a_orchard'].includes(r.id))).toBe(false);
+  expect(EXPEDITION.some(r=>['l_rigger','l_bird','a_orchard'].includes(r.id))).toBe(false);
   const s={flags:{'sogd_public:open':1,fann_echo_addressed:1,'design:lift':1},bosses:['dark'],abilities:['swim','double']};
   expect(upperPierCheckpoint(s)).toBe('l_weight');
   expect(upperPierCheckpoint({...s,flags:{...s.flags,[WATER_GAUGE_WEST]:1}})).toBe('l_crown');

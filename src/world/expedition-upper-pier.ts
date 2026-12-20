@@ -12,6 +12,7 @@ export const UPPER_PIER_LAYOUT={
   catch:[89,95,33], bridge:[96,111,21], winch:[187,31], hatch:[191,194,32],
   outlook:[189,201,40],
   futureRigger:[73,76,33],futureLadder:[193,205,67],
+  ladder:[193,196,67], chute:[202,204,67],
   futureBeach:[209,23,27],futureBird:[163,166,17],futureOrchard:[0,57,61],
 } as const;
 
@@ -35,34 +36,50 @@ const chambers:readonly Box[]=[
   [135,19,151,26],[145,20,166,28],[159,23,173,30],[169,22,200,31],
   [189,33,201,39],[191,32,194,32],
 ];
-const stone:Box[]=[];
-for(let y=1;y<4*CELL_H-1;y++){
+function stoneFor(beach:boolean):Box[] {
+ const cut=beach?[...chambers,[198,22,208,27] as Box]:chambers;
+ const stone:Box[]=[];
+ for(let y=1;y<4*CELL_H-1;y++){
   const own=(x:number)=>UPPER_PIER_MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1';
-  const solid=(x:number)=>own(x)&&!chambers.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+  const solid=(x:number)=>own(x)&&!cut.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
   for(let x=1;x<8*CELL_W-1;){
     if(!solid(x)){x++;continue;}
     const l=x++;
     while(x<8*CELL_W-1&&solid(x))x++;
     stone.push([l,y,x-1,y]);
   }
+ }
+ return stone;
 }
 
-export function makeUpperPierRoom(threadsLink=false): RoomDef {
+export function makeUpperPierRoom(threadsLink=false,ladderLink=false,beachLink=false): RoomDef {
   const [x,t,b]=a.threads;
-  const [hx,hr,hy]=a.hatch;
-  return build(UPPER_PIER_ROOM,'Верхняя пристань',-19,-17,[...UPPER_PIER_MASK],{
+  const [hx,hr,hy]=a.hatch,[bx,bt,bb]=a.futureBeach;
+  const room=build(UPPER_PIER_ROOM,'Верхняя пристань',-19,-17,[...UPPER_PIER_MASK],{
     piers:[],sealBoundaries:true,
-    blocks:[...stone,[78,23,88,23],[96,21,97,32]],
+    blocks:[...stoneFor(beachLink),[78,23,88,23],[96,21,97,32],...(beachLink?[[199,28,208,28] as Box]:[])],
     steps:[
       [58,63,29],[50,55,27], // marked return treads to winch approach
       [73,76,30],[77,81,27],[74,77,25], // crane's anchored west braces
       [193,195,37],[191,194,35],
+      ...(beachLink?[[196,198,30]] as [number,number,number][]:[]),
     ],
-    openings:threadsLink?[[x,t,x,b]]:[],
+    openings:[
+      ...(threadsLink?[[x,t,x,b] as Box]:[]),
+      ...(beachLink?[[bx,bt,bx,bb] as Box]:[]),
+      ...(ladderLink?[[195,35,206,39],[192,40,196,66],[202,40,204,66],[193,67,196,67],[202,67,204,67]] as Box[]:[]),
+    ],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     ...(threadsLink?[{type:'gate',x,y:t,w:1,h:b-t+1,flag:WATER_GAUGE_WEST,style:'shutter'}]:[]),
     {type:'gate',x:hx,y:hy,w:hr-hx+1,h:1,flag:UPPER_PIER_NET,style:'shutter'},
+    ...(beachLink?[
+      {type:'gate',x:bx,y:bt,w:1,h:bb-bt+1,flag:UPPER_PIER_NET,style:'shutter'},
+      {type:'sign',x:203,y:27,
+        text:'К Козырьку берега — направо. Вниз к старому Пирсу — через лебёдку слева.',
+        textTg:'Ба Соябони соҳил рост рав. Ба Пирси кӯҳна аз ғарғараи чап фуро.',
+        textEn:'Right leads to the Shore Overlook. The winch on the left leads down to the old Pier.'},
+    ]:[]),
     {type:'sign',x:22,y:27,wall:true,
       text:'Внизу остался старый пирс. Верхний настил ведёт к крану. К Нитям — налево.',
       textTg:'Пирси кӯҳна дар поён монд. Тахтаҳои боло ба кран мебаранд. Ба Риштаҳо — чап.',
@@ -73,14 +90,26 @@ export function makeUpperPierRoom(threadsLink=false): RoomDef {
       textTg:'Ба такягоҳи рост ҷаҳ. Агар нарасӣ, тахтаҳои поён ба кран бармегардонанд.',
       textEn:'Jump for the right support. Miss it and the boards below lead back to the crane.'},
     {type:'upperPierWinch',x:a.winch[0],y:a.winch[1],flag:UPPER_PIER_NET,need:WATER_GAUGE_WEST},
-    {type:'sign',x:198,y:39,wall:true,
+    ...(ladderLink?[
+      {type:'gate',x:193,y:67,w:4,h:1,flag:UPPER_PIER_NET,style:'shutter'},
+      {type:'gate',x:202,y:67,w:3,h:1,flag:UPPER_PIER_NET,style:'shutter'},
+      {type:'sign',x:198,y:39,wall:true,
+        text:'Левый спуск по доскам годится и для возврата. Справа сброс на страховочный настил: обратно только левой лестницей.',
+        textTg:'Аз тахтаҳои чап ҳам фуромадан ва ҳам баргаштан мумкин. Аз рост танҳо ба суфаи муҳофиз мефароянд.',
+        textEn:'The left boards work both ways. The right chute drops to the safety deck; return by the left ladder.'},
+    ]:[{type:'sign',x:198,y:39,wall:true,
       text:'Нижняя площадка. К старому пирсу отсюда пока не спуститься. Возврат по ступеням слева.',
       textTg:'Суфаи поён. Аз ин ҷо ҳоло ба пирси кӯҳна фуромада намешавад. Аз зинаҳои чап баргард.',
-      textEn:'Lower landing. There is no way down to the old pier yet. Return using the steps on the left.'},
+      textEn:'Lower landing. There is no way down to the old pier yet. Return using the steps on the left.'}]),
   ],{
     zone:'lake',indoor:false,sceneryDensity:.012,platformRating:4,puzzleRating:3,
     note:'Сухой верхний настил над старым пирсом: стук крана, сухая страховка и спуск на нижнюю площадку.',
   });
+  if(ladderLink)for(const fy of [40,43,46,49,52,55,58,61,64,66]){
+    const row=room.rows[fy]!;
+    room.rows[fy]=row.slice(0,192)+'====='+row.slice(197);
+  }
+  return room;
 }
 
 export const upperPier=makeUpperPierRoom();

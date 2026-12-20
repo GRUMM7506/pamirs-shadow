@@ -12,18 +12,18 @@ const lift='design:lift', west='design:west';
 const right='ArrowRight',left='ArrowLeft',up='ArrowUp',down='ArrowDown',jump='Space';
 const originals={coins:73,collected:['coins:k_root:31,14'],abilities:['dash','wall','pogo','light','swim','double'],bosses:['nahang','bronze','dark']};
 
-async function boot(page:Page, room=scale, brake=1, lifted=0) {
-  await page.addInitScript(({slot,room,brake,lifted,originals,lift,west})=>{
+async function boot(page:Page, room=scale, brake=1, lifted=0,lowered=0, extra:{abilities?:string[];visited?:string[]}={}) {
+  await page.addInitScript(({slot,room,brake,lifted,lowered,originals,lift,west,extra})=>{
     let loop:Loop;
     Object.defineProperty(window,'__loop',{configurable:true,get:()=>loop,set(v:Loop){loop=v;v.stop();}});
     localStorage.setItem('expedition4:pamir_shadow_last','0');
     localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang:'ru',sfx:0,music:0}));
     if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify({
-      version:3,room,saveId:room,...originals,difficulty:'normal',amulets:[],equipped:[],visited:['l_cave','r_sogd_names',room],
+      version:3,room,saveId:room,...originals,abilities:extra.abilities??originals.abilities,difficulty:'normal',amulets:[],equipped:[],visited:['l_cave','r_sogd_names',room,...(extra.visited??[])],
       flags:{'sogd_public:open':1,r_threshold_witnessed:1,'crypt:open':1,r_sogd_shutters:1,
-        fann_echo_addressed:1,[lift]:brake,[west]:lifted},
+        fann_echo_addressed:1,[lift]:brake,[west]:lifted,...(lowered ? {'design:net':lowered} : {})},
     }));
-  },{slot,room,brake,lifted,originals,lift,west});
+  },{slot,room,brake,lifted,lowered,originals,lift,west,extra});
   const raw=()=>page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)!),slot);
   const read=()=>page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
@@ -428,8 +428,8 @@ test('Пристань: настоящие d452/d453, сухой повтор п
   await j.snapshot(info,'052-ladder-released');
 
   async function lowerAndReturn(){
-    await j.keys([right],70,30);await feet(j,pier,40);
-    expect(await j.preview()).toBeUndefined(); // planned lower room still stone
+    await j.walk(198.5,.4);await feet(j,pier,40);
+    expect(await j.preview()).not.toBe('l_beach'); // only the lower Ladder mouths are paired
     await j.snapshot(info,'052-dry-lower-landing');
     await j.walk(194.5);
     await j.keys([jump],39,13);await feet(j,pier,37);
@@ -483,4 +483,415 @@ test('Пристань: старым слотом нельзя подменит�
   await j.keys([left],45,15);
   expect(await j.read()).toMatchObject({room:pier,f:28,air:600});
   expect(await j.preview()).toBeUndefined();
+});
+
+test('Обычная лестница: отдельный сброс, лестница обратно и круг через старый Пирс',async({page},info)=>{
+  test.setTimeout(100000);
+  const crown='l_crown',ladder='l_ladder',pier='l_pier';
+  const j=await boot(page,crown,1,1,1);
+  const original=await j.raw();
+  // The Crown carriage/winch approach is covered in 052. This scenario
+  // places the old winning slot on the prior dry outlook before both lanes.
+  await j.fixture(crown,198.5,40);await j.tick(8);
+  await feet(j,crown,40);
+  // Walk from the real outlook into the three-tile offset shaft.
+  await j.keys([right],31,146);
+  await feet(j,ladder,14);
+  expect((await j.read()).x).toBeGreaterThan(22);
+  await j.snapshot(info,'ladder-short-drop-dry-catch');
+  await j.keys([down,jump],2,31);await feet(j,ladder,17);
+  await j.walk(14.5,.42);
+  await feet(j,ladder,18);
+  for(const f of [15,12,9,6,3]){await j.keys([jump],38,12);await feet(j,ladder,f);}
+  await j.keys([jump],23,52);
+  expect(await j.read()).toMatchObject({room:crown,hp:5,air:600,deaths:0,wet:false});
+  await j.walk(194.5,.44);
+  for(let i=0;i<10&&(await j.read()).room===crown;i++)await j.keys([down,jump],2,29);
+  await feet(j,ladder,3);
+  await j.snapshot(info,'ladder-ordinary-upper-entrance');
+  for(const f of [6,9,12,15,18,21,24,27,30,33,36,39,42,45,48]){
+    await j.keys([down,jump],2,27);await feet(j,ladder,f);
+  }
+  await j.keys([down,jump],2,32);
+  await feet(j,pier,2);
+  await j.snapshot(info,'ladder-old-pier-top');
+  await j.keys([jump],24,43);
+  expect(await j.read()).toMatchObject({room:ladder,hp:5,air:600,deaths:0,wet:false});
+  await j.walk(14.5,.42);
+  if((await j.read()).f!==48){await j.keys([jump],38,12);await feet(j,ladder,48);}
+  for(const f of [45,42,39,36,33,30,27,24,21,18,15,12,9,6,3]){
+    await j.keys([jump],38,12);await feet(j,ladder,f);
+  }
+  await j.keys([jump],23,50);
+  expect(await j.read()).toMatchObject({room:crown,hp:5,air:600,deaths:0,wet:false});
+  expect(await j.raw()).toEqual(original);
+});
+
+test('Обычная лестница: без лебёдки заперты оба спуска Верхней пристани и крыша старого Пирса',async({page})=>{
+  const crown='l_crown',ladder='l_ladder',pier='l_pier';
+  const j=await boot(page,crown,1,1,0);
+  // Put the negative fixture near each locked panel, not on the other side
+  // of it. Only the player's ordinary input attempts to cross.
+  for(const x of [194.5,203.5]){
+    await j.fixture(crown,x,65);await j.tick(28);
+    await j.keys([down,jump],2,50);
+    const s=await j.read();
+    expect(s).toMatchObject({room:crown,wet:false,hp:5,deaths:0});
+    expect(s.visited).not.toContain(ladder);
+    expect(await j.preview()).not.toBe(ladder);
+  }
+  await j.fixture(pier,44.5,2);await j.tick(14);
+  await feet(j,pier,2);
+  await j.keys([jump],14,2);await j.keys([jump],38,13);
+  const s=await j.read();
+  expect(s).toMatchObject({room:pier,hp:5,deaths:0});
+  expect(s.visited).not.toContain(ladder);
+  expect(await j.preview()).not.toBe(ladder);
+});
+
+test('Обычная лестница: Крылья не превращают сброс в обратный ход',async({page})=>{
+  const ladder='l_ladder';
+  const j=await boot(page,ladder,1,1,1);
+  // Probe the underside of the directional flap directly. The previous
+  // continuous route tested the matching down lane and separate up ladder.
+  await j.fixture(ladder,23.5,2);
+  await j.keys([jump],39,38);
+  const s=await j.read();
+  expect(s).toMatchObject({room:ladder,f:14,g:true,wet:false,hp:5,deaths:0});
+  expect(s.x).toBeGreaterThan(22);
+  expect(s.visited).not.toContain('l_crown');
+});
+
+test('Козырёк: обе пары дверей, три окна, канат и настоящий возврат с утёса',async({page},info)=>{
+  test.setTimeout(140000);
+  const pier='l_crown',beach='l_beach',cliffs='l_cliffs',cliffFlag='design:cliff';
+  const j=await boot(page,pier,1,1,1);
+  // Checkpoint at the already verified Crown winch, not after its new seam.
+  await j.fixture(pier,187.5,32);
+  await j.tick(8);await feet(j,pier,32);
+  const start=await j.raw();
+  await j.walk(190);
+  await j.keys([right,jump],15);await j.keys([right],1);await j.keys([right,'KeyC'],10,45);await feet(j,pier,30);
+  await j.keys([right,jump],29,38);await feet(j,pier,28);
+  await j.walk(206.5);
+  expect(await j.preview()).toBe(beach);
+  await until(j,right,s=>s.room===beach);await j.tick(15);await feet(j,beach,45);
+  expect(await j.preview()).toBe(pier);
+  await j.snapshot(info,'054-crown-native-entry');
+  await j.walk(60.5);await feet(j,beach,47);
+  await j.walk(66.5);await j.tick(12);await feet(j,beach,50);
+  await j.walk(63.5);
+  await page.keyboard.down(jump);
+  try {await j.tick(8);await j.keys([left],13);}
+  finally{await page.keyboard.up(jump);}
+  await j.tick(40);await feet(j,beach,47);
+  await j.walk(61.1);
+  await j.keys([right,jump],12);await j.keys([right],1);await j.keys([right,'KeyC'],10);await j.keys([right],10);
+  await j.keys([right,jump],28,35);await feet(j,beach,45);
+  await j.walk(135.5);await feet(j,beach,49);
+  await j.snapshot(info,'054-overlook-and-windows');
+  for(const [x,f] of [[142.5,51],[146.5,54],[149.5,57],[155,59],[161.5,65],[167,70],
+    [161.5,75],[167,80],[161.5,85],[167,90],[161.5,93]] as const){
+    await j.walk(x,.23);await j.tick(12);await feet(j,beach,f);
+  }
+  await j.keys([down,jump],2,40);await feet(j,beach,96);
+  await j.walk(164.5);await j.tick(20);await feet(j,beach,99);
+  await j.keys([down,jump],2,48);await feet(j,beach,101);
+  expect(await j.preview()).toBeUndefined();
+  expect((await j.read()).flags[cliffFlag]??0).toBe(0);
+  await j.keys([jump],39,16);await feet(j,beach,99);
+  // From the throat tread, jump up then left to the safety anchor.
+  await page.keyboard.down(jump);
+  try{await j.tick(9);await j.keys([left],17);}finally{await page.keyboard.up(jump);}
+  await j.tick(35);
+  await feet(j,beach,96);
+  await j.walk(160.5);await j.keys([up],1,40);
+  expect(await j.raw()).toMatchObject({...originals,flags:{[west]:1,'design:net':1,[cliffFlag]:1}});
+  await j.snapshot(info,'054-safety-line-fastened');
+  const opened=await j.raw();
+  await j.keys([up],1,15);
+  expect(await j.raw()).toEqual(opened);
+
+  await j.walk(164.5);await j.tick(20);await feet(j,beach,99);
+  expect(await j.preview()).toBe(cliffs);
+  await j.keys([down,jump],2,62);await feet(j,cliffs,3);
+  expect(await j.preview()).toBe(beach);
+  await j.snapshot(info,'054-real-descent-into-old-cliffs');
+  await j.keys([jump],35,46);await feet(j,beach,99);
+  await page.keyboard.down(jump);
+  try{await j.tick(9);await j.keys([left],17);}finally{await page.keyboard.up(jump);}
+  await j.tick(35);await feet(j,beach,96);
+
+  await j.walk(161.5);await j.keys([jump],38,12);await feet(j,beach,93);
+  for(const [to,f] of [[right,90],[left,85],[right,80],[left,75],[right,70],[left,65]] as const){
+    await page.keyboard.down(jump);
+    try{await j.tick(13);await j.keys([to],11);}finally{await page.keyboard.up(jump);}
+    await j.tick(1);await j.keys([jump],36,12);await feet(j,beach,f);
+  }
+  await j.walk(157.5);
+  await j.keys([jump],19,1);await j.keys([jump],38,12);await feet(j,beach,59);
+  const goUp=async(to:number)=>{
+    for(let i=0;i<60;i++){
+      const s=await j.read();if(s.x<=to)return;
+      await j.keys([left,jump],Math.max(1,Math.min(24,Math.round((s.x-to)*5))),35);
+    }
+    throw Error('return '+to+': '+JSON.stringify(await j.read()));
+  };
+  await goUp(143);await feet(j,beach,51);await goUp(123);await feet(j,beach,49);
+  await goUp(72);await j.walk(70.6);await feet(j,beach,45);
+  await j.keys([left,jump],14);await j.keys([left],1);await j.keys([left,'KeyC'],10);await j.keys([left],21,35);
+  await feet(j,beach,47);await goUp(16);await j.walk(2.5);
+  await until(j,left,s=>s.room===pier);await j.tick(15);await feet(j,pier,28);
+  await j.snapshot(info,'054-native-return-to-crown');
+  expect(await j.raw()).toEqual(opened);
+  expect(opened.flags[cliffFlag]).toBe(1);
+  expect(start.flags[cliffFlag]).toBeUndefined();
+});
+
+test('Козырёк: сохранения без лебёдки и старый закрытый люк не дают страховку',async({page})=>{
+  const beach='l_beach',pier='l_crown',cliffs='l_cliffs',cliffFlag='design:cliff';
+  const j=await boot(page,beach,1,1,0);
+  expect(await j.read()).toMatchObject({room:pier,...originals});
+  expect((await j.raw()).flags[cliffFlag]).toBeUndefined();
+
+  // Deliberate fixtures only for impossible/missing-condition saves.
+  await j.fixture(pier,205,28);await j.keys([right],42,15);await feet(j,pier,28);
+  expect(await j.preview()).toBeUndefined();
+  await j.fixture(beach,4,45);await j.keys([left],42,15);await feet(j,beach,45);
+  expect(await j.preview()).toBeUndefined();
+  await j.fixture(beach,160.5,96);await j.tick(8);await j.keys([up],1,10);
+  expect((await j.read()).flags[cliffFlag]).toBeUndefined();
+  await j.fixture(cliffs,14.5,3);
+  await j.keys([jump],45,35);await feet(j,cliffs,3);
+  expect(await j.preview()).toBeUndefined();
+  expect((await j.raw()).flags[cliffFlag]).toBeUndefined();
+});
+
+test('Козырёк: старый дозорный кошель Скалы по-прежнему даёт ровно 45 один раз',async({page})=>{
+  const cliffs='l_cliffs',purse='coins:l_cliffs:survey';
+  const j=await boot(page,cliffs,1,1,1);
+  // The old dry survey approach, outside the concealed masonry and purse.
+  await j.fixture(cliffs,12.5,9);
+  await j.tick(8);
+  expect((await j.read()).collected).not.toContain(purse);
+  await until(j,left,s=>s.collected.includes(purse));
+  const found=await j.raw();
+  expect(found.coins).toBe(originals.coins+45);
+  expect(found.collected.filter((key:string)=>key===purse)).toHaveLength(1);
+  await j.fixture(cliffs,12.5,9);await j.keys([left],42,12);
+  expect((await j.read()).coins).toBe(originals.coins+45);
+  expect(await j.raw()).toEqual(found);
+  expect(found.flags['design:cliff']).toBeUndefined();
+});
+
+test('Колесо: настоящий стык с Козырьком, клеть в обе стороны без страховочного каната',async({page},info)=>{
+  test.setTimeout(100000);
+  const beach='l_beach',wheel='l_wheel',cliffFlag='design:cliff';
+  const j=await boot(page,beach,1,1,1);
+  const original=await j.raw();
+  await feet(j,beach,45);
+  await j.walk(61.1);
+  await j.keys([right,jump],12);await j.keys([right],1);await j.keys([right,'KeyC'],10);await j.keys([right],10);
+  await j.keys([right,jump],28,35);await feet(j,beach,45);
+  await j.walk(135.5);await feet(j,beach,49);
+  for(const [x,f] of [[142.5,51],[146.5,54],[149.5,57],[155,59]] as const){
+    await j.walk(x,.23);await j.tick(12);await feet(j,beach,f);
+  }
+  await j.walk(157.4,.22);
+  await j.keys([right,jump],36,16);
+  await j.walk(176.5,.4);
+  await feet(j,beach,62);
+  expect(await j.preview()).toBe(wheel);
+  expect((await j.read()).flags[cliffFlag]??0).toBe(0);
+  await until(j,right,s=>s.room===wheel);await j.tick(12);
+  await feet(j,wheel,130);
+  await j.snapshot(info,'055-real-beach-to-wheel');
+  const cage=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const e=p.ents.find(e=>'period' in e && e.period===792) as unknown as {y:number;t:number};
+    return {f:e.y/16,phase:e.t%792};
+  });
+  await j.walk(9.45,.22);
+  for(let i=0;i<160&&(await cage()).phase>9;i++)await j.tick(5);
+  expect((await cage()).phase).toBeLessThanOrEqual(9);
+  await j.keys([right,jump],27,20);
+  const aboard=await j.read();
+  expect(aboard.x,JSON.stringify(aboard)).toBeGreaterThan(11);
+  expect(aboard.x).toBeLessThan(18);
+  expect(aboard.f).toBe((await cage()).f);
+  await j.tick(396-(await cage()).phase);
+  await feet(j,wheel,11);
+  await j.snapshot(info,'055-native-carriage-upper');
+  await j.tick(396);
+  await feet(j,wheel,130);
+  await j.walk(4,.45);
+  expect(await j.preview()).toBe(beach);
+  await until(j,left,s=>s.room===beach);await j.tick(15);
+  await feet(j,beach,62);
+  await j.snapshot(info,'055-native-wheel-to-beach');
+  expect(await j.raw()).toEqual(original);
+});
+
+test('Колесо: старый адрес без спуска возвращается к Пристани и не выдаёт ключ',async({page})=>{
+  const j=await boot(page,'l_wheel',1,1,0);
+  expect(await j.read()).toMatchObject({room:'l_crown',coins:originals.coins,collected:originals.collected,abilities:originals.abilities});
+  expect((await j.read()).flags['design:net']??0).toBe(0);
+});
+
+test('Над жерновами: настоящая клеть, двусторонний переход и сухой траверс',async({page},info)=>{
+  test.setTimeout(120000);
+  const beach='l_beach',wheel='l_wheel',roof='v_roof';
+  const j=await boot(page,beach,1,1,1,{visited:['v_wall']});
+  const original=await j.raw();
+  await feet(j,beach,45);
+  await j.walk(61.1);
+  await j.keys([right,jump],12);await j.keys([right],1);await j.keys([right,'KeyC'],10);await j.keys([right],10);
+  await j.keys([right,jump],28,35);await feet(j,beach,45);
+  await j.walk(135.5);await feet(j,beach,49);
+  for(const [x,f] of [[142.5,51],[146.5,54],[149.5,57],[155,59]] as const){
+    await j.walk(x,.23);await j.tick(12);await feet(j,beach,f);
+  }
+  await j.walk(157.4,.22);await j.keys([right,jump],36,16);await j.walk(176.5,.4);
+  await until(j,right,s=>s.room===wheel);await j.tick(12);
+  await feet(j,wheel,130);
+  const cage=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const e=p.ents.find(e=>'period' in e && e.period===792) as unknown as {y:number;t:number};
+    return {f:e.y/16,phase:e.t%792};
+  });
+  await j.walk(9.45,.22);
+  for(let i=0;i<160&&(await cage()).phase>9;i++)await j.tick(5);
+  expect((await cage()).phase).toBeLessThanOrEqual(9);
+  await j.keys([right,jump],27,20);
+  const rising=await j.read();
+  expect(rising.f,JSON.stringify(rising)).toBe((await cage()).f);
+  await j.tick(396-(await cage()).phase);await feet(j,wheel,11);
+  // The cage reverses at the mark; hop onto the fixed dock before it lowers.
+  await j.keys([right,jump],40,30);await feet(j,wheel,11);
+  expect((await j.read()).x).toBeGreaterThan(18.32);
+  await j.walk(45.5,.23);await j.tick(12);await feet(j,wheel,13);
+  await j.keys([right,jump],32,17);await feet(j,wheel,11);
+  await j.walk(86.5,.23);await j.tick(12);await feet(j,wheel,13);
+  await j.keys([right,jump],32,17);await feet(j,wheel,11);
+  await j.walk(146.5,.35);
+  expect(await j.preview()).toBe(roof);
+  await until(j,right,s=>s.room===roof);await j.tick(14);await feet(j,roof,11);
+  expect(await j.preview()).toBe(wheel);
+  await j.snapshot(info,'056-native-wheel-to-mill-roof');
+
+  // Native walking under a small gust, with a bounded left pulse to overcome the drift.
+  const walkRoof=async(to:number,tol=.36)=>{
+    for(let i=0;i<40;i++){
+      const s=await j.read(),dx=to-s.x;
+      if(Math.abs(dx)<=tol)return;
+      await j.keys([dx>0?right:left],Math.max(dx<0?6:1,Math.min(80,Math.floor((Math.abs(dx)-tol)*6))),8);
+    }
+    throw Error('roof walk '+to+': '+JSON.stringify(await j.read()));
+  };
+  async function caught(){
+    await walkRoof(63.5);await j.keys([jump],38,12);await feet(j,roof,13);
+  }
+  async function climbBack(){
+    await walkRoof(62,.4);
+    await page.keyboard.down(jump);
+    try{await j.tick(8);await j.keys([left],20);}finally{await page.keyboard.up(jump);}
+    await j.tick(40);await feet(j,roof,11);
+  }
+  await walkRoof(60.3);await feet(j,roof,11);
+  await j.keys([right],45,40);await feet(j,roof,16);
+  await j.snapshot(info,'056-missed-jump-rope-brace');
+  await caught();await climbBack();
+  await walkRoof(60.3);
+  await j.keys([right,jump],14);await j.keys([right],1);await j.keys([right,'KeyC'],10);await j.keys([right],11);
+  await j.keys([right,jump],21,35);await feet(j,roof,8);
+  await j.snapshot(info,'056-idle-gear-over-belt');
+  await walkRoof(76.8);await j.keys([right,jump],31,35);await feet(j,roof,10);
+  await j.snapshot(info,'056-linen-landing');
+  await walkRoof(121);await feet(j,roof,11);expect(await j.preview()).toBeUndefined();
+  await walkRoof(106,.38);await j.keys([left,jump],18,38);await feet(j,roof,10);
+  await walkRoof(82.8);
+  await j.keys([left,jump],17);await j.keys([left],1);await j.keys([left,jump],21,35);await feet(j,roof,8);
+  await walkRoof(71.5);
+  await j.keys([left,jump],14);await j.keys([left],1);await j.keys([left,'KeyC'],10);await j.keys([left],19,40);
+  if((await j.read()).f===16)await caught();
+  if((await j.read()).f===13)await climbBack();
+  await feet(j,roof,11);
+  await walkRoof(2.5);
+  await until(j,left,s=>s.room===wheel);await j.tick(14);await feet(j,wheel,11);
+  await j.snapshot(info,'056-native-return-to-wheel');
+  const after=await j.raw();
+  expect(after).toMatchObject({...originals,flags:original.flags});
+  expect(after.visited).toContain(roof); // the normal zone crossing records the visit
+});
+
+for(const [gone,expected] of [['wall','v_wall'],['swim','l_cave']] as const){
+  test('Над жерновами: старый адрес без '+gone+' и обе настоящие закрытые створки',async({page})=>{
+    const roof='v_roof',wheel='l_wheel',abilities=originals.abilities.filter(a=>a!==gone);
+    const j=await boot(page,roof,1,1,1,{abilities,visited:['v_wall']});
+    expect(await j.read()).toMatchObject({room:expected,abilities,coins:originals.coins,collected:originals.collected});
+    expect((await j.raw()).abilities).toEqual(abilities);
+    // Direct placement is only used to exercise invalid historical addresses;
+    // the positive route above has real boarding and all threshold crossings.
+    await j.fixture(wheel,145,11);await j.keys([right],60,18);await feet(j,wheel,11);
+    expect(await j.preview()).toBeUndefined();
+    await j.fixture(roof,4,11);await j.keys([left],60,18);await feet(j,roof,11);
+    expect(await j.preview()).toBeUndefined();
+    expect((await j.read()).abilities).toEqual(abilities);
+  });
+}
+
+test('Над жерновами: поддерживаемое старое сохранение ничего не меняет',async({page})=>{
+  const j=await boot(page,'v_roof',1,1,1,{visited:['v_wall']});
+  await feet(j,'v_roof',11);
+  expect(await j.read()).toMatchObject(originals);
+  expect(await j.raw()).toMatchObject({...originals,room:'v_roof',saveId:'v_roof'});
+});
+
+async function pauseJournalSummary(page:Page,j:J):Promise<number[]>{
+  await j.keys(['Escape'],2,8);
+  await page.waitForFunction(()=>((window as unknown as W).__game.scene as Play).modal!==null);
+  for(let i=0;i<3;i++)await j.keys([down],1,3);
+  await j.keys(['Enter'],1,5);
+  await j.keys([left],1,3);
+  await page.evaluate(()=>(window as unknown as W).__game.render(1));
+  await j.tick(18);
+  return page.evaluate(()=>{
+    const g=(window as unknown as W).__game;
+    const m=(g.scene as Play).modal as {page?:string;tab?:number}|null;
+    if(m?.page!=='journal'||m.tab!==4)throw Error('Did not open the native Journal summary: '+JSON.stringify({page:m?.page,tab:m?.tab,sel:(m as {sel?:number}|null)?.sel}));
+    const rows=new Set<number>(), ctx=g.ctx, old=ctx.drawImage;
+    // Bitmap text uses a nine-argument glyph draw. Record actual foreground
+    // glyphs at the start of the right-hand route lines (not their shadows).
+    ctx.drawImage=new Proxy(old,{apply(draw,context,args){
+      if(args.length===9&&args[5]===250&&[68,79,90,101].includes(args[6]))rows.add(args[6]);
+      return Reflect.apply(draw,context,args);
+    }});
+    try{g.render(1);}finally{ctx.drawImage=old;}
+    return [...rows].sort((a,b)=>a-b);
+  });
+}
+
+test('Подсказка в паузе: путь из Мехов и направление назад видны целиком',async({page},info)=>{
+  const j=await boot(page,'k_bellows',1,1);
+  const rows=await pauseJournalSummary(page,j);
+  expect(rows.length).toBeGreaterThan(2);
+  await j.snapshot(info,'journal-bellows-forward-and-retreat');
+});
+
+test('Подсказка в паузе: Водомер меняет следующий шаг после действия с верёвкой',async({page},info)=>{
+  const j=await boot(page,gauge,1,0);
+  await j.fixture(gauge,50.5,15);
+  await j.tick(6);
+  const initial=await pauseJournalSummary(page,j);
+  expect(initial.length).toBeGreaterThan(2);
+  await j.snapshot(info,'journal-gauge-before-real-rope');
+  await j.keys(['Escape'],2,5); // Journal -> pause menu.
+  await j.keys(['Escape'],2,5); // Resume native gameplay.
+  await feet(j,gauge,15);
+  await j.keys([up],1,12);
+  expect((await j.raw()).flags[west]).toBe(1);
+  const after=await pauseJournalSummary(page,j);
+  expect(after).toContain(79);
+  expect(after.length).toBeLessThan(initial.length);
+  await j.snapshot(info,'journal-gauge-after-real-rope');
 });
