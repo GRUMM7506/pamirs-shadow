@@ -1,6 +1,8 @@
+import { isAuthoredBrokenSpur, spurGust } from './expedition-broken-spur';
 import { isAuthoredFannBucket } from './fann-bucket';
 import { isAuthoredFannScale } from './fann-scale';
 import { FANN_SALT_LIFT_BRAKE, isAuthoredFannSaltLift, SALT_LIFT_LAYOUT } from './fann-salt-lift';
+import { UPPER_PIER_NET, isAuthoredUpperPier } from './expedition-upper-pier';
 import { WATER_GAUGE_WEST, isAuthoredWaterGauge } from './expedition-water-gauge';
 import { isAuthoredWingShrine } from './wing-shrine';
 import { SOGD_PUBLIC } from './sogd-evacuation';
@@ -665,6 +667,9 @@ export function validateWorld(
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
       if (e.type === 'fannSaltCall' && e.brake === true && isAuthoredFannSaltLift(r.def))
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + FANN_SALT_LIFT_BRAKE, need: 'flag:boss:dark' });
+      if (e.type === 'upperPierWinch' && isAuthoredUpperPier(r.def)) keyItems.push({
+        room:ri, x:e.x, y:e.y, stand:{x:e.x,y:e.y}, key:'flag:'+UPPER_PIER_NET, need:'flag:'+WATER_GAUGE_WEST,
+      });
       if (e.type === 'waterGaugeRope' && isAuthoredWaterGauge(r.def)) keyItems.push({
         room:ri, x:e.x, y:e.y, stand:{x:e.x,y:e.y}, key:'flag:'+WATER_GAUGE_WEST, need:'flag:'+FANN_SALT_LIFT_BRAKE,
       });
@@ -916,7 +921,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   for (const k of keys) if (k.startsWith('ab:')) ab.add(k.slice(3) as Ability);
   const moves = new Set([...ab].filter((a) => ALL_MOVE.includes(a)));
   // ветреная комната: шаблоны сняты при одной силе порыва; остальные — отдельными прогонами (validateWinds)
-  const tplOf = vrooms.map((r) => templatesFor(moves, (r.def.wind ?? 0) * gust));
+  const tplOf = vrooms.map((r) => templatesFor(moves, isAuthoredBrokenSpur(r.def) ? 0 : (r.def.wind ?? 0) * gust));
   const g = new Graph();
   const grids = vrooms.map((r) => passGrid(r, keys));
   const HH = heroH();
@@ -1002,6 +1007,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const host = new SimHost(map, ab, (r.def.wind ?? 0) * gust);
     const z = new Player();
     z.place(startX * TILE + 8 - z.body.w / 2, (startY + 1) * TILE - z.body.h);
+    let spurTime=236;
+    if (isAuthoredBrokenSpur(r.def)) host.wind=()=>spurGust(z.cx,z.cy,spurTime++);
     if (run && !z.body.onGround(map)) return;
     let safe = !map.solidRect(z.x, z.y, z.body.w, z.body.h);
     const step = (value: number, ticks = 1) => {
@@ -1054,6 +1061,18 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   }
   vrooms.forEach((r, ri) => {
     if (!ab.has('dash')) return;
+    if (isAuthoredBrokenSpur(r.def) && ab.has('double')) {
+      // Localized wind cannot be represented by the whole-room jump table.
+      // Replay the real lull from the supported launch, with the timed second
+      // impulse past the stone nose. The dry shaft uses sheltered templates.
+      replay(ri,85,10,(z,step)=>{
+        step(0,3);
+        step(BIT.right|BIT.jump,12);step(BIT.right,2);
+        step(BIT.right|BIT.dash,11);step(BIT.right,10);
+        step(BIT.right|BIT.jump,49);step(0,20);
+        return z.bottom===10*TILE&&z.cx>94*TILE;
+      });
+    }
     if (r.def.id === 'v_wall' && r.def.footprint && ab.has('wall')) {
       // A centered wall-jump template can't enter this staggered shaft: the
       // successful takeoff carries momentum from a jump back into the wall

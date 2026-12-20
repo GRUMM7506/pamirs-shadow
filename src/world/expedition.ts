@@ -33,6 +33,10 @@ import { fannBellows } from './expedition-fann-bellows';
 import { makeFannSaltLift } from './expedition-fann-salt-lift';
 import { fannScale } from './expedition-fann-scale';
 import { waterGauge } from './expedition-water-gauge';
+import { waterlineRock } from './expedition-waterline-rock';
+import { makeUpperPierRoom } from './expedition-upper-pier';
+import { makeLakeThreads } from './expedition-lake-threads';
+import { brokenSpur } from './expedition-broken-spur';
 import { fannBucket } from './expedition-fann-bucket';
 import { fannDark } from './expedition-fann-dark';
 import { fannReturn } from './expedition-fann-return';
@@ -663,5 +667,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge, ...devBridge, ...wall, ...pass, ...spring, ...channel, ...beacon, ...crags,
-  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge,
+  ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, stair, watch, yard, hall, shrine, court, temple, rail, daylight, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, crystalWalk, wingShrine, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true),
 ];

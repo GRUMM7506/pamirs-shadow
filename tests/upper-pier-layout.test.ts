@@ -1,0 +1,146 @@
+import { expect, test, vi } from 'vitest';
+import { TILE } from '../src/config';
+import { T } from '../src/engine/tilemap';
+import { Player } from '../src/game/player';
+import type { Play } from '../src/game/play';
+import { Gate } from '../src/game/entities/mech';
+import { UpperPierCrane } from '../src/game/entities/upper-pier-crane';
+import { UPPER_PIER_LAYOUT as b, UPPER_PIER_NET, makeUpperPierRoom } from '../src/world/expedition-upper-pier';
+import { WATER_GAUGE_WEST } from '../src/world/expedition-water-gauge';
+import { boundaries, parseRoom } from '../src/world/room';
+import { mask,run,TestHost } from './helpers';
+
+vi.mock('../src/audio/sound',()=>({sound:{sfx:vi.fn()}}));
+vi.mock('../src/ui/labels',()=>({promptLabel:vi.fn()}));
+vi.mock('../src/ui/dialog',()=>({DialogModal:class {}}));
+
+test('only the paired west threshold opens and it needs the real saved gauge flag',()=>{
+  for(const pair of [false,true]){
+    const def=makeUpperPierRoom(pair), {map,ents}=parseRoom(def);
+    const clear=[];
+    for(const s of boundaries(def))for(let i=0;i<s.length;i++){
+      const x=s.x+(s.dy?i:0),y=s.y+(s.dx?i:0);
+      if(map.get(x,y)!==T.SOLID)clear.push([x,y,map.get(x,y)]);
+    }
+    expect(clear).toEqual(pair?[23,24,25,26,27].map(y=>[0,y,T.EMPTY]):[]);
+    expect(ents.filter(e=>e.type==='gate')).toEqual([
+      ...(pair?[{type:'gate',x:0,y:23,w:1,h:5,flag:WATER_GAUGE_WEST,style:'shutter'}]:[]),
+      {type:'gate',x:191,y:32,w:4,h:1,flag:UPPER_PIER_NET,style:'shutter'},
+    ]);
+    expect(ents.find(e=>e.type==='upperPierWinch')).toMatchObject({flag:UPPER_PIER_NET,need:WATER_GAUGE_WEST});
+    expect(ents.some(e=>['save','secret','coins','shrine','enemy'].includes(e.type))).toBe(false);
+  }
+});
+
+function fixture(x:number,f:number){
+  const p=new Player(),h=new TestHost(parseRoom(makeUpperPierRoom(true)).map,['dash','double']);
+  const tick=(n:number,...k:Parameters<typeof mask>)=>run(p,h,n,()=>mask(...k));
+  const feet=()=>p.bottom/TILE;
+  const cx=()=>p.cx/TILE;
+  const stand=(y:number)=>expect([feet(),p.onGround,p.inWater]).toEqual([y,true,false]);
+  const walk=(to:number,tol=.25)=>{
+    for(let i=0;i<40;i++){
+      const a=to-cx();if(Math.abs(a)<=tol)return;
+      tick(Math.max(1,Math.min(80,Math.floor((Math.abs(a)-tol)*6))),a>0?'right':'left');tick(9);
+    }
+    throw Error('walk '+to+' from '+cx()+' / '+feet());
+  };
+  const hop=()=>{tick(39,'jump');tick(13);};
+  p.place(x*TILE-p.body.w/2,f*TILE-p.body.h);tick(4);
+  return {p,h,cx,feet,stand,tick,walk,hop};
+}
+
+test('winch awards exactly one durable flag. The crane gives a local caption, never progress',()=>{
+  const {p,h,tick}=fixture(187.5,32);
+  const w=new UpperPierCrane(...b.winch,true), c=new UpperPierCrane(...b.winch,false);
+  const s={
+    player:p,input:h.input,modal:null,game:{settings:{lang:'en'}},
+    save:{flags:{} as Record<string,number>,coins:9,collected:['old']},autosave:vi.fn(),toastMsg:vi.fn(),
+  };
+  const host=s as unknown as Play;
+  const press=()=>{tick(1);tick(1,'up');};
+  press();c.update(host);
+  expect(s.toastMsg).toHaveBeenCalledWith(expect.stringContaining('A dull knock to the right'),'#cfb18a');
+  w.update(host);
+  expect(s.save.flags).toEqual({});
+  expect(s.autosave).not.toHaveBeenCalled();
+  s.save.flags[WATER_GAUGE_WEST]=1;
+  tick(1,'up');w.update(host); // held input does not repeat
+  expect(w.deployed(host)).toBe(false);
+  s.modal={} as never;press();w.update(host);s.modal=null;
+  tick(1,'jump');tick(1,'up');w.update(host);
+  expect(w.deployed(host)).toBe(false);
+  tick(60);press();w.update(host);
+  expect(s.save).toEqual({flags:{[WATER_GAUGE_WEST]:1,[UPPER_PIER_NET]:1},coins:9,collected:['old']});
+  expect(s.autosave).toHaveBeenCalledTimes(1);
+  const reentered=new UpperPierCrane(...b.winch,true);press();reentered.update(host);
+  expect(reentered.deployed(host)).toBe(true);
+  expect(s.autosave).toHaveBeenCalledTimes(1);
+});
+
+test('from the west dock via the crane: actual braces, failed jump dry retry, and upper route',()=>{
+  const j=fixture(2,28);
+  j.walk(70.5);j.stand(33);
+  j.walk(74.5);j.hop();j.stand(30);
+  j.walk(76.0);j.tick(14,'right','jump');j.tick(40);j.stand(27);
+  j.tick(10,'left','jump');j.tick(40);j.stand(25);
+  j.tick(16,'right','jump');j.tick(40);j.stand(23);
+  j.walk(87.8);j.stand(23);
+  j.tick(19,'right');j.tick(80);j.stand(33);
+  expect(j.cx()).toBeLessThan(96);
+  // Retry from below, with the same braces.
+  j.walk(74.5);j.hop();j.stand(30);
+  j.walk(76.0);j.tick(14,'right','jump');j.tick(40);j.stand(27);
+  j.tick(10,'left','jump');j.tick(40);j.stand(25);
+  j.tick(16,'right','jump');j.tick(40);j.stand(23);
+  j.walk(87.8);
+  j.tick(12,'right','jump');j.tick(1,'right');j.tick(10,'right','dash');j.tick(12,'right');j.tick(35,'right','jump');j.tick(20);
+  expect(j.cx()).toBeGreaterThan(96);j.stand(21);
+  j.walk(187.5);j.stand(32);
+  // Return through the step-shaped east deck and the crane (no wall kick).
+  function jumpBack(to:number){
+    for(let i=0;i<60&&j.cx()>to;i++){
+      const n=Math.max(1,Math.min(24,Math.round((j.cx()-to)*5)));
+      j.tick(n,'left','jump');j.tick(35);
+    }
+    expect(j.cx()).toBeLessThanOrEqual(to);
+  }
+  jumpBack(97.2);j.stand(21);
+  j.tick(12,'left','jump');j.tick(1,'left');j.tick(10,'left','dash');j.tick(7,'left');j.tick(25,'left','jump');j.tick(38);
+  expect(j.cx()).toBeLessThan(89);j.stand(23);
+  jumpBack(16);j.walk(2.2);j.stand(28);
+  expect(j.h.events.filter(e=>['deep','drown','hazard'].includes(e))).toEqual([]);
+});
+
+test('released hatch leads to a reachable lower deck and ordinary climb back',()=>{
+  const j=fixture(187.5,32);
+  const s={
+    map:j.h.map,player:j.p,save:{flags:{[WATER_GAUGE_WEST]:1} as Record<string,number>},shake:vi.fn(),
+  };
+  const host=s as unknown as Play;
+  const gate=new Gate(host,b.hatch[0],b.hatch[2],1,UPPER_PIER_NET,'shutter',4);
+  expect(gate.solid.active).toBe(true);
+  j.walk(192.5);j.stand(32);
+  s.save.flags[UPPER_PIER_NET]=1;
+  for(let i=0;i<40;i++)gate.update(host);
+  expect(gate.solid.active).toBe(false);
+  j.tick(70,'right');j.tick(30);j.stand(40);
+  j.walk(194.5);j.hop();j.stand(37);j.hop();j.stand(35);
+  j.walk(191.8);j.tick(10,'jump');j.tick(15,'left','jump');j.tick(45);j.stand(32);
+  expect(j.cx()).toBeLessThan(191);
+});
+
+test('installed Nets and Pier have only the matching five-tile physical thresholds and recover old slots',async()=>{
+  const { EXPEDITION }=await import('../src/world/expedition');
+  const { previewOpenings }=await import('../src/world/preview-passages');
+  const { upperPierCheckpoint }=await import('../src/world/expedition-upper-pier');
+  const nets=EXPEDITION.find(r=>r.id==='l_threads')!, pier=EXPEDITION.find(r=>r.id==='l_crown')!;
+  for(const p of [previewOpenings(nets,pier,6,1),previewOpenings(pier,nets,-1,1)]){
+    expect(p).toHaveLength(4);
+    expect(p.every(o=>!o.verticalTravel&&o.gates.join()===WATER_GAUGE_WEST)).toBe(true);
+  }
+  expect(EXPEDITION.some(r=>['l_ladder','l_rigger','l_beach','l_bird','a_orchard'].includes(r.id))).toBe(false);
+  const s={flags:{'sogd_public:open':1,fann_echo_addressed:1,'design:lift':1},bosses:['dark'],abilities:['swim','double']};
+  expect(upperPierCheckpoint(s)).toBe('l_weight');
+  expect(upperPierCheckpoint({...s,flags:{...s.flags,[WATER_GAUGE_WEST]:1}})).toBe('l_crown');
+});

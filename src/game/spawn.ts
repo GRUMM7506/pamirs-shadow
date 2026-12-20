@@ -3,6 +3,8 @@ import { isAuthoredCrystal } from '../world/crystal-route';
 import { MarketLift, Cloth, PostCradle } from './entities/expedition';
 import { isAuthoredFannSaltLift } from '../world/fann-salt-lift';
 import { isAuthoredWaterGauge } from '../world/expedition-water-gauge';
+import { isAuthoredUpperPier } from '../world/expedition-upper-pier';
+import { UpperPierCrane } from './entities/upper-pier-crane';
 import { WaterGaugeRope } from './entities/water-gauge-rope';
 import { FannSaltCage, FannSaltCall } from './entities/fann-salt-lift';
 import { FannBellows } from './entities/fann-bellows';
@@ -29,6 +31,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'upperPierCrane':
+    case 'upperPierWinch':
+      return expedition && !atlas && isAuthoredUpperPier(p.def) ? new UpperPierCrane(x,y,def.type==='upperPierWinch') : null;
     case 'waterGaugeRope':
       return expedition && !atlas && isAuthoredWaterGauge(p.def) ? new WaterGaugeRope(x,y) : null;
     case 'fannSaltCage':

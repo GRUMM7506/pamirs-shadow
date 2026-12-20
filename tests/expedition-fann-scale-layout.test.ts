@@ -19,11 +19,11 @@ test('Scale opens exactly the two built route mouths and keeps every other edge 
   }
   expect(ents.filter(e=>e.type==='platform')).toHaveLength(5);
   for(const [x,y,dy] of S.platforms){
-    for(let tx=x;tx<x+5;tx++)for(let yy=y+dy;yy<=y;yy++){
+    for(let tx:number=x;tx<x+5;tx++)for(let yy=y+dy;yy<=y;yy++){
       expect(map.get(tx,yy),`cage x${tx} y${yy}`).toBe(T.EMPTY);
       for(const headY of [yy-1,yy-2]){
         // The upper hatch lip is one-way, not a blocking ceiling.
-        const upperLip=tx===73&&headY===6;
+        const upperLip=Number(tx)===73&&headY===6;
         expect(map.get(tx,headY),`head x${tx} y${headY}`).toBe(upperLip?T.ONEWAY:T.EMPTY);
       }
     }

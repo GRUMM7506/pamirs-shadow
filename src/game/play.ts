@@ -11,6 +11,10 @@ import { FANN_BELLOWS_ROOM, bellowsCheckpoint } from '../world/fann-bellows';
 import { FANN_SALT_LIFT_ROOM, saltLiftCheckpoint } from '../world/fann-salt-lift';
 import { FANN_SCALE_ROOM, scaleCheckpoint } from '../world/fann-scale';
 import { WATER_GAUGE_ROOM, waterGaugeCheckpoint } from '../world/expedition-water-gauge';
+import { WATERLINE_ROCK_ROOM, waterlineRockCheckpoint } from '../world/expedition-waterline-rock';
+import { UPPER_PIER_ROOM, upperPierCheckpoint } from '../world/expedition-upper-pier';
+import { LAKE_THREADS_ROOM, threadsCheckpoint } from '../world/expedition-lake-threads';
+import { BROKEN_SPUR_ROOM, brokenSpurCheckpoint, isAuthoredBrokenSpur, spurGust } from '../world/expedition-broken-spur';
 import { FANN_BUCKET_ROOM, bucketCheckpoint } from '../world/fann-bucket';
 import { FANN_DARK_ROOM, darkCheckpoint, darkWon, isAuthoredFannDark } from '../world/fann-dark';
 import { FANN_WELL_ROOM, isAuthoredFannWell, wellCheckpoint } from '../world/fann-well';
@@ -88,6 +92,7 @@ import { tugaiSurveyArchitecture } from '../gfx/tugai-architecture';
 import { millArchitecture } from '../gfx/mill-architecture';
 import { varzobArchitecture } from '../gfx/varzob-architecture';
 import { pamirArchitecture } from '../gfx/pamir-architecture';
+import { waterlineRockArchitecture } from '../gfx/expedition-waterline-rock';
 import { addManualScenery, planScenery, type SceneAvoid, type ScenePlan } from '../gfx/scenery';
 import { getPost } from '../gfx/post';
 import { drawGlitch, grabGlitch } from '../gfx/glitch';
@@ -347,6 +352,8 @@ export class Play implements Scene, PlayerHost {
     return out;
   }
   wind(): number {
+    if (expedition && !atlas && this.def && isAuthoredBrokenSpur(this.def))
+      return spurGust(this.player.cx,this.player.cy,this.time) * (amuletOn(this,'anchor') ? WIND_ANCHOR : 1);
     // Под каменным свесом можно стоять у флюгера, пока на галерее гуляет ветер.
     if (this.def.id === 'p_star_shutter' && this.player.cx >= 15 * TILE && this.player.cx < 21 * TILE && this.player.cy > 9 * TILE) return 0;
     return this.ambientWind();
@@ -513,7 +520,11 @@ export class Play implements Scene, PlayerHost {
                                 : id === FANN_BUCKET_ROOM ? bucketCheckpoint(this.save)
                                   : id === FANN_SALT_LIFT_ROOM ? saltLiftCheckpoint(this.save)
                                   : id === FANN_SCALE_ROOM ? scaleCheckpoint(this.save)
-                                    : id === WATER_GAUGE_ROOM ? waterGaugeCheckpoint(this.save) : id
+                                    : id === WATER_GAUGE_ROOM ? waterGaugeCheckpoint(this.save)
+                                      : id === WATERLINE_ROCK_ROOM ? waterlineRockCheckpoint(this.save)
+                                        : id === BROKEN_SPUR_ROOM ? brokenSpurCheckpoint(this.save)
+                                          : id === LAKE_THREADS_ROOM ? threadsCheckpoint(this.save)
+                                            : id === UPPER_PIER_ROOM ? upperPierCheckpoint(this.save) : id
       : id;
     const recoverCaveMouth = id !== caveCheckpoint;
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;
@@ -1376,7 +1387,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

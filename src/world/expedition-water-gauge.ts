@@ -34,7 +34,7 @@ export function waterGaugeCheckpoint(save: Parameters<typeof scaleCheckpoint>[0]
 type Box = [number,number,number,number];
 const a = WATER_GAUGE_LAYOUT;
 const chambers: readonly Box[] = [
-  [9,52,20,55], [9,55,17,66], [13,65,16,66], [17,56,27,60],
+  [42,1,47,6], [9,52,20,55], [9,55,17,66], [13,65,16,66], [17,56,27,60],
   [21,19,27,60], [10,38,20,48], [15,46,25,48], [10,24,20,34], [15,32,25,34],
   [23,19,40,23], [34,12,40,23], [34,6,55,14],
 ];
@@ -56,8 +56,8 @@ for (let y=1;y<WATER_GAUGE_MASK.length*CELL_H-1;y++) {
 export const waterGauge=build(WATER_GAUGE_ROOM,'Окна водомера',-33,-11,[...WATER_GAUGE_MASK],{
   sealBoundaries:true,piers:[],
   blocks:[...walls,[17,56,17,60],[21,52,21,55]],
-  steps:[[...a.catch],[...a.dryFoot],[...a.entry]],
-  openings:[[a.scale[0],a.scale[2],a.scale[1],a.scale[2]]],
+  steps:[[...a.catch],[...a.dryFoot],[...a.entry],[43,46,12],[43,46,9],[43,46,6],[43,46,3]],
+  openings:[[a.scale[0],a.scale[2],a.scale[1],a.scale[2]], [a.rock[0],a.rock[2],a.rock[1],a.rock[2]]],
   water:[
     [17,56,27,60], [21,19,27,60],
     [10,38,25,48], [10,24,25,34],
@@ -87,6 +87,11 @@ export const waterGauge=build(WATER_GAUGE_ROOM,'Окна водомера',-33,-
     text:'Вверх и вправо — к сухому стеклу. Обратно держись левых карманов.',
     textTg:'Ба шишаи хушк ба боло ва рост шино кун. Дар бозгашт паноҳгоҳҳои чапро гир.',
     textEn:'Swim up and right to the dry window. Use the left-hand pockets on the way back.'},
+  {type:'gate',x:a.rock[0],y:a.rock[2],w:4,h:1,flag:WATER_GAUGE_WEST,style:'shutter'},
+  {type:'sign',x:42,y:14,wall:true,
+    text:'Когда скоба справа поднята, сухие доски слева ведут к Камню. К Весам возвращайся с нижнего берега.',
+    textTg:'Пас аз боло рафтани қапсаки рост, аз тахтаҳои хушки чап ба Санг баро. Ба Тарозу аз соҳили поён баргард.',
+    textEn:'Once the bracket on the right is raised, the dry boards on the left lead to the Stone. Return to the Scales from the lower bank.'},
   {type:'waterGaugeRope',x:a.rope[0],y:a.rope[1],flag:WATER_GAUGE_WEST,need:FANN_SALT_LIFT_BRAKE},
 ],{
   zone:'lake',indoor:true,dark:.4,sceneryDensity:.022,platformRating:4,puzzleRating:2,

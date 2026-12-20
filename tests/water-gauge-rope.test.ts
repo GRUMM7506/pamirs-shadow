@@ -46,11 +46,11 @@ test('only a fresh dry interaction with real lift progress raises and saves the 
   expect(state.autosave).toHaveBeenCalledTimes(1);
 });
 
-test('the gauge has a dry inlet, two submerged bells and no future openings',()=>{
+test('the gauge has a dry inlet, two submerged bells and the gated Rock hatch',()=>{
   const {map,ents}=parseRoom(waterGauge);
   const d=WATER_GAUGE_LAYOUT;
   for(let x=d.scale[0];x<=d.scale[1];x++)expect(map.get(x,d.scale[2])).toBe(T.EMPTY);
-  for(let x=d.rock[0];x<=d.rock[1];x++)expect(map.get(x,d.rock[2])).toBe(T.SOLID);
+  for(let x=d.rock[0];x<=d.rock[1];x++)expect(map.get(x,d.rock[2])).toBe(T.EMPTY);
   for(let y=d.kiln[1];y<=d.kiln[2];y++)expect(map.get(d.kiln[0],y)).toBe(T.SOLID);
   expect(ents.find(e=>e.type==='waterGaugeRope')).toMatchObject({flag:WATER_GAUGE_WEST,need:FANN_SALT_LIFT_BRAKE});
   for(const f of [31,45]){
