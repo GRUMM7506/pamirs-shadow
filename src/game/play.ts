@@ -1,3 +1,9 @@
+import { expeditionTugaiEdgeArchitecture } from '../gfx/expedition-tugai-edge';
+import { TUGAI_EDGE_ROOM,tugaiEdgeCheckpoint } from '../world/expedition-tugai-edge';
+import { REED_SEA_ROOM,reedSeaCheckpoint } from '../world/expedition-reed-sea';
+import { expeditionReedSeaArchitecture } from '../gfx/expedition-reed-sea';
+import { TUGAI_CAMP_ROOM } from '../world/expedition-tugai-camp';
+import { surveyCampPasses,surveyCampRule,tugaiCampCheckpoint } from '../world/survey-camp-seam';
 import { SURVEY_LOOKOUT_ROOM,surveyLookoutCheckpoint } from '../world/expedition-survey-lookout';
 import { expeditionSurveyLookoutArchitecture } from '../gfx/expedition-survey-lookout';
 import { POST_BASKET_ROOM,postBasketCheckpoint } from '../world/expedition-post-basket';
@@ -591,7 +597,10 @@ export class Play implements Scene, PlayerHost {
                                                                                           : id === OBSERVATORY_EAVES_ROOM ? observatoryEavesCheckpoint(this.save)
                                                                                             : id === PAMIR_SCREE_ROOM ? pamirScreeCheckpoint(this.save)
                                                                                               : id === POST_BASKET_ROOM ? postBasketCheckpoint(this.save)
-                                                                                                : id === SURVEY_LOOKOUT_ROOM ? surveyLookoutCheckpoint(this.save) : id
+                                                                                                : id === SURVEY_LOOKOUT_ROOM ? surveyLookoutCheckpoint(this.save,!!getRoom(TUGAI_CAMP_ROOM))
+                                                                                                  : id === TUGAI_CAMP_ROOM ? tugaiCampCheckpoint(this.save)
+                                                                                                    : id === REED_SEA_ROOM ? reedSeaCheckpoint(this.save)
+                                                                                                      : id === TUGAI_EDGE_ROOM ? tugaiEdgeCheckpoint(this.save) : id
       : id;
     const recoverCaveMouth = id !== caveCheckpoint;
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;
@@ -932,7 +941,9 @@ export class Play implements Scene, PlayerHost {
     }
     if (expedition && !atlas) {
       const watchRule=watchGullyRule(this.def,next,dir,Math.floor(p.cy/TILE));
-      if(watchRule&&!watchGullyPasses(watchRule,key=>(this.save.flags[key]??0)>0)){
+      const campRule=surveyCampRule(this.def,next,dir,Math.floor(p.cy/TILE));
+      const hasFlag=(key:string)=>(this.save.flags[key]??0)>0;
+      if((watchRule&&!watchGullyPasses(watchRule,hasFlag))||(campRule&&!surveyCampPasses(campRule,hasFlag))){
         const inside=dir==='l'?Math.max(1,oldX):Math.min(this.map.pw-1,oldX);
         b.x=inside-b.w/2;b.vx=0;return;
       }
@@ -1469,7 +1480,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

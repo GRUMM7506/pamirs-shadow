@@ -4,6 +4,7 @@ import { drawText } from '../../gfx/font';
 import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { atlas,expedition } from '../../world/expedition-mode';
+import { isAuthoredTugaiCamp,tugaiCampArzuStanding } from '../../world/expedition-tugai-camp';
 import { isAuthoredSurveyLookout,surveyLookoutStanding } from '../../world/expedition-survey-lookout';
 import { SURVEY as Q, SURVEY_REWARD } from '../../world/tugai-survey';
 import { Entity } from '../entity';
@@ -69,31 +70,48 @@ export class TugaiSurvey extends Entity {
     if (this.part === 'trail' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
     const newSights=expedition&&!atlas&&p.def&&isAuthoredSurveyLookout(p.def);
     if(newSights&&(this.part==='bridge'||this.part==='reeds')&&!surveyLookoutStanding(this.part,p.player))return;
+    const newArzu=this.part==='arzu'&&expedition&&!atlas&&p.def&&isAuthoredTugaiCamp(p.def);
+    if(newArzu&&!tugaiCampArzuStanding(p.player))return;
     p.input.consume();
     const f = p.save.flags;
     if (this.part === 'arzu') {
+      const valid=(k:string)=>newArzu?(f[k]??0)>0:!!f[k];
+      // A transferred road mark by itself is not a completed survey.
+      // A completed legacy stage is still recognized below.
+      const canTurnIn=(flags:typeof f)=>!newArzu||[Q.quest,Q.bridge,Q.reeds,Q.route].every(key=>(flags[key]??0)>0);
       if (f[Q.quest] === 2) {
         p.modal = new DialogModal([{ who: 'arzu', text: 'Две семьи уже прошли по валу. Обе не заходили в камыш. Зухра получит только эту линию.' }]);
-      } else if (f[Q.route]) {
+      } else if (valid(Q.route)&&canTurnIn(f)) {
         p.modal = new DialogModal([
           { who: 'hero', text: 'Под мостом нет опоры. В лазу гнёзда. Отметил сухой вал.' },
           { who: 'arzu', text: 'Вот почему моя бабушка рисовала путь по кромке листа. Я думала, у неё не хватило бумаги.' },
           { who: 'arzu', text: 'Верну на карту дорогу, но не гнёзда. Теперь можно и людей проводить, и камыш не тревожить.' },
         ], (scene) => {
-          if (scene.save.flags[Q.quest] === 2) return;
+          if (scene.save.flags[Q.quest] === 2 || !canTurnIn(scene.save.flags)) return;
           scene.save.coins += SURVEY_REWARD;
           scene.save.flags[Q.quest] = 2;
           scene.autosave();
           sound.sfx('chest');
           scene.toastMsg('«Белое пятно» завершено. Карта на кордоне обновлена. +' + SURVEY_REWARD + ' монет.', JADE);
         });
-      } else if (f[Q.quest]) {
-        p.toastMsg(f[Q.bridge] && f[Q.reeds] ? 'Арзу: «На развилке отметь дорогу, по которой можно вести людей».' : 'Арзу: «На восточной вышке две смотровые площадки. Нужны обе».', OCHRE);
+      } else if (valid(Q.quest)) {
+        p.toastMsg(valid(Q.bridge) && valid(Q.reeds) ? 'Арзу: «На развилке отметь дорогу, по которой можно вести людей».' : 'Арзу: «На восточной вышке две смотровые площадки. Нужны обе».', OCHRE);
       } else {
-        p.modal = new DialogModal([
+        const lang=p.game?.settings.lang;
+        p.modal = new DialogModal(newArzu?[
+          {who:'arzu',text:lang==='tg'
+            ?'Ду оила сӯи гузаргоҳ мераванд. Зӯҳро аз ман роҳе пурсид, ки аз он пиёда гузаштан мумкин бошад, на фақат хат дар рӯи коғаз.'
+            :lang==='en'?'Two families are walking to the crossing. Zuhra asked me for a path they can walk, not just a line on paper.'
+            :'Две семьи идут к переправе. Зухра просила дорогу, по которой можно пройти, а не просто черту на бумаге.'},
+          {who:'arzu',text:lang==='tg'
+            ?'Харитаи саҳроиро гир. Аз ду дидгоҳ сутуни пул ва қамиши назди санги сафедро санҷ. Ҷои лонаҳоро дар харитаи оммавӣ намегузорем.'
+            :lang==='en'?'Take the field map. Check the bridge support and the reeds by the white stone from the two sightlines. We’ll keep the nests off the public map.'
+            :'Возьми полевую карту. С двух створов проверь опору моста и камыш у белого камня. Гнёзда на общую карту не нанесём.'},
+        ]:[
           { who: 'arzu', text: 'Я делаю полевую копию для Зухры. Тут белое пятно. Две семьи хотят пройти к переправе, а старую дорогу никто не помнит одинаково.' },
           { who: 'arzu', text: 'С восточной вышки проверь, что осталось от моста и куда ведёт лаз. Внизу три знака. Пометь путь, по которому можно провести людей, не заходя в гнёзда.' },
         ], (scene) => {
+          if(newArzu&&(scene.save.flags[Q.quest]??0)>0)return;
           scene.save.flags[Q.quest] = 1;
           scene.autosave();
           sound.sfx('lever');
@@ -136,38 +154,42 @@ export class TugaiSurvey extends Entity {
     const done = !!f[Q.route];
     if (this.part === 'arzu') {
       const sprite = npcSprite(this.id, NPCS.arzu!.face);
-      ctx.fillStyle = '#514240';
-      ctx.fillRect(x + 17, y - 29, 37, 39);
-      ctx.fillRect(x + 18, y + 7, 4, 9);
-      ctx.fillRect(x + 48, y + 7, 4, 9);
-      ctx.fillStyle = '#d2b28a';
-      ctx.fillRect(x + 20, y - 25, 31, 27);
-      ctx.strokeStyle = '#75a28d';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(x + 27, y - 24);
-      ctx.lineTo(x + 40, y - 12);
-      ctx.lineTo(x + 33, y);
-      ctx.stroke();
-      if (f[Q.quest] === 2) {
-        ctx.strokeStyle = '#3b6b4e';
-        ctx.lineWidth = 2;
+      const newArzu=expedition&&!atlas&&p.def&&isAuthoredTugaiCamp(p.def);
+      if(newArzu)renderRangerBoard(ctx,x,y,f);
+      else {
+        ctx.fillStyle = '#514240';
+        ctx.fillRect(x + 17, y - 29, 37, 39);
+        ctx.fillRect(x + 18, y + 7, 4, 9);
+        ctx.fillRect(x + 48, y + 7, 4, 9);
+        ctx.fillStyle = '#d2b28a';
+        ctx.fillRect(x + 20, y - 25, 31, 27);
+        ctx.strokeStyle = '#75a28d';
+        ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(x + 49, y - 22);
-        ctx.lineTo(x + 43, y - 14);
-        ctx.lineTo(x + 48, y - 5);
+        ctx.moveTo(x + 27, y - 24);
+        ctx.lineTo(x + 40, y - 12);
+        ctx.lineTo(x + 33, y);
         ctx.stroke();
-        drawText(ctx, 'СУХОЙ ВАЛ', x + 36, y + 4, { align: 'center', color: JADE, shadow: null });
-      } else {
-        ctx.fillStyle = '#eee1bb';
-        ctx.fillRect(x + 39, y - 21, 9, 14);
+        if (f[Q.quest] === 2) {
+          ctx.strokeStyle = '#3b6b4e';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(x + 49, y - 22);
+          ctx.lineTo(x + 43, y - 14);
+          ctx.lineTo(x + 48, y - 5);
+          ctx.stroke();
+          drawText(ctx, 'СУХОЙ ВАЛ', x + 36, y + 4, { align: 'center', color: JADE, shadow: null });
+        } else {
+          ctx.fillStyle = '#eee1bb';
+          ctx.fillRect(x + 39, y - 21, 9, 14);
+        }
       }
       ctx.save();
       ctx.translate(x + 8, y + 16);
       if (p.player.cx < this.cx) ctx.scale(-1, 1);
       ctx.drawImage(npcDetailFrame(this.id, NPCS.arzu!.face, sprite, 0), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
-      if (this.near(p)) prompt(p, x + 7, y - 39, 'Арзу');
+      if (this.near(p)&&(!newArzu||tugaiCampArzuStanding(p.player))) prompt(p, x + 7, y - 39, 'Арзу');
       return;
     }
     if (this.part === 'trail' && !done) return;
@@ -221,6 +243,33 @@ export class TugaiSurvey extends Entity {
 
 
 type Px = (ink: string, x: number, y: number, w: number, h: number) => void;
+
+function renderRangerBoard(c:CanvasRenderingContext2D,x:number,y:number,f:Record<string,number>):void{
+  const px:Px=(ink,a,b,w,h)=>{c.fillStyle=ink;c.fillRect(x+a,y+b,w,h);};
+  for(const post of [22,53]){
+    px('#41332d',post,-27,4,43);
+    px('#897052',post+1,-27,1,40);
+    px('#b29465',post-1,14,6,2);
+  }
+  px('#5b4738',17,-30,45,4);px('#866b49',17,-30,43,1);
+  for(let row=0;row<30;row++){
+    const trim=row<4?4-row:row>24?Math.floor((row-24)/2):0;
+    px(row%7===0?'#9a7b56':'#71573e',19+trim,-26+row,40-trim*2,1);
+  }
+  for(let row=0;row<22;row++){
+    const left=row<3?3-row:row>18?row-18:0;
+    const right=row>17?row-17:0;
+    px(row%5===0?'#e6ca8f':'#d7b581',23+left,-22+row,31-left-right,1);
+  }
+  px('#5f574c',25,-21,2,2);px('#5f574c',51,-21,2,2);
+  c.strokeStyle='#77948b';c.lineWidth=2;c.beginPath();
+  c.moveTo(x+28,y-20);c.lineTo(x+35,y-16);c.lineTo(x+32,y-10);c.lineTo(x+42,y-8);c.lineTo(x+38,y-4);c.stroke();
+  for(const [a,b,key] of [[39,-19,Q.bridge],[47,-12,Q.reeds]] as const){
+    px('#886b52',a,b,5,4);px((f[key]??0)>0?'#a0c593':'#d8b980',a+1,b+1,3,2);
+  }
+  if(f[Q.quest]===2){px('#46614a',36,-5,10,2);px('#46614a',44,-7,4,2);}
+  else px('#efe0ae',47,-8,5,5);
+}
 
 function renderSight(c: CanvasRenderingContext2D, x: number, y: number, bridge: boolean, seen: boolean, t: number): void {
   const px: Px = (ink, ax, ay, w, h) => {

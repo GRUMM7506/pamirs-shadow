@@ -108,7 +108,7 @@ export function makeSurveyLookout(basketLink=false,campLink=false,forkLink=false
     openings.push([x,t,x,b]);ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag,style:'shutter'});
   };
   if(basketLink)edge(a.east,POST_BASKET_FLAG);
-  if(campLink){edge(a.west,SURVEY_LOOKOUT_CAMP_GATE);extra.push([1,38,12,44]);}
+  if(campLink){const [x,t,b]=a.west;openings.push([x,t,x,b]);extra.push([1,38,12,44]);}
   if(forkLink){
     const [l,r,y]=a.fork;
     openings.push([l,y,r,y]);extra.push(...forkAir);

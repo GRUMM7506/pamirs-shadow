@@ -6,7 +6,7 @@ import type { Play } from '../src/game/play';
 import { Player } from '../src/game/player';
 import { POST_BASKET_FLAG } from '../src/world/expedition-post-basket';
 import {
-  makeSurveyLookout,SURVEY_LOOKOUT_LAYOUT as a,SURVEY_LOOKOUT_MASK,SURVEY_LOOKOUT_CAMP_GATE,
+  makeSurveyLookout,SURVEY_LOOKOUT_LAYOUT as a,SURVEY_LOOKOUT_MASK,
   SURVEY_LOOKOUT_FORK_GATE,surveyLookoutCampExitUnlocked,
 } from '../src/world/expedition-survey-lookout';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
@@ -36,7 +36,7 @@ test('correct footprint, exact paired faces, no secret, inherited flags rather t
       ...(fork?[43,44,45,46].map(x=>[x,67]):[]),
     ].sort());
     expect(ents.filter(e=>e.type==='gate').map(e=>e.flag)).toEqual([
-      ...(basket?[POST_BASKET_FLAG]:[]),...(camp?[SURVEY_LOOKOUT_CAMP_GATE]:[]),...(fork?[SURVEY_LOOKOUT_FORK_GATE]:[]),
+      ...(basket?[POST_BASKET_FLAG]:[]),...(fork?[SURVEY_LOOKOUT_FORK_GATE]:[]),
     ]);
     expect(ents.filter(e=>e.type==='tugaiSurvey').map(e=>[e.part,e.x,e.y])).toEqual([
       ['bridge',...a.bridge],['reeds',...a.reeds],
@@ -144,7 +144,7 @@ test('the old watercourse overlook is dry and reversible without pretending the 
   j.walk(96.5);j.stand(33);
 });
 
-test('the installed seam is reciprocal while the future Arzu source is genuinely absent',async()=>{
+test('the post seam stays reciprocal and only the actual Camp supplies Arzu’s quest',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {previewOpenings}=await import('../src/world/preview-passages');
   const {surveyLookoutHasQuestSource}=await import('../src/world/expedition-survey-lookout');
@@ -153,8 +153,8 @@ test('the installed seam is reciprocal while the future Arzu source is genuinely
     expect(seams).toHaveLength(4);
     expect(seams.every(s=>!s.verticalTravel&&s.gates.join('|')===POST_BASKET_FLAG)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>['t_camp','t_survey_fork'].includes(r.id))).toBe(false);
-  expect(surveyLookoutHasQuestSource(EXPEDITION)).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='t_survey_fork')).toBe(false);
+  expect(surveyLookoutHasQuestSource(EXPEDITION)).toBe(true);
   const reserved={id:'t_camp',w:3,h:3,footprint:['111','001','011'],ents:[]};
   const arzu={type:'tugaiSurvey',x:2,y:3,part:'arzu'};
   expect(surveyLookoutHasQuestSource([reserved])).toBe(false);

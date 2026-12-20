@@ -1,3 +1,5 @@
+import { isAuthoredTugaiCamp } from './expedition-tugai-camp';
+import { surveyCampPasses,surveyCampRule } from './survey-camp-seam';
 import { isAuthoredSurveyLookout,surveyLookoutHasQuestSource } from './expedition-survey-lookout';
 import { isAuthoredPostBasket, POST_BASKET_FLAG } from './expedition-post-basket';
 import { PostBasketMotion } from './post-basket-motion';
@@ -663,7 +665,8 @@ export function validateWorld(
         if (e.part === 'wheel') keyItems.push({ room: ri, x: WHEEL_END_TILE, y: e.y, key: 'flag:' + R.wheel, need: ['flag:' + R.report, 'flag:' + R.gate] });
       }
       if (e.type === 'tugaiSurvey') {
-        if (e.part === 'arzu') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q.quest });
+        if (e.part === 'arzu') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q.quest,
+          ...(isAuthoredTugaiCamp(r.def)?{stand:{x:e.x,y:e.y}}:{}) });
         if (e.part === 'bridge' || e.part === 'reeds') {
           const authored=isAuthoredSurveyLookout(r.def);
           // Runtime still honors imported active quests. In a fresh authored
@@ -1555,7 +1558,9 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     }
     const n = vrooms[ni]!.def;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
-    if(watchRule&&!watchGullyPasses(watchRule,key=>keys.has('flag:'+key)))return;
+    const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
+    const hasFlag=(key:string)=>keys.has('flag:'+key);
+    if((watchRule&&!watchGullyPasses(watchRule,hasFlag))||(campRule&&!surveyCampPasses(campRule,hasFlag)))return;
     let lx = wx - n.x * CELL_W * TILE;
     let ly = wy - n.y * CELL_H * TILE;
     const nw = (cx-n.x+1) * CELL_W * TILE;

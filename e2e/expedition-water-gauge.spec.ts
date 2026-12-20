@@ -2949,7 +2949,7 @@ test('Два створа: открыть почтовый ход настоящ
   const won=await j.raw();
   expect(won.flags).toMatchObject({[postalFlag077]:1,[quest078]:1,[near078]:1,[far078]:1});
   expect(won).toMatchObject({coins:opening.coins,abilities:opening.abilities,bosses:opening.bosses,collected:opening.collected});
-  expect(await surveyFork078(page)).toMatchObject({west:true,fork:true,shutter:false,toasted:expect.stringContaining('Птица')});
+  expect(await surveyFork078(page)).toMatchObject({west:false,fork:true,shutter:false,toasted:expect.stringContaining('Птица')});
   await j.snapshot(info,'078-high-sight-nests');
   await j.keys([up],1,8);expect(await j.raw()).toEqual(won);
   await surveyFall078(j);await surveyToBasket078(j);
@@ -2963,9 +2963,9 @@ test('Два створа: легальный почтовый адрес без
   const postal=await j.raw();
   expect(postal).toMatchObject({room:survey078,saveId:survey078});
   await j.walk(106.5);await j.keys([up],1,8);
-  expect((await surveyFork078(page)).toasted).toContain('Проход пока закрыт');
+  expect((await surveyFork078(page)).toasted).toContain('Сначала возьми полевую карту');
   await surveyRise078(j);await j.keys([up],1,8);
-  expect((await surveyFork078(page)).toasted).toContain('Проход пока закрыт');
+  expect((await surveyFork078(page)).toasted).toContain('Сначала возьми полевую карту');
   expect((await j.read()).flags[quest078]).toBeUndefined();
   expect((await j.read()).flags[near078]).toBeUndefined();expect((await j.read()).flags[far078]).toBeUndefined();
   expect((await j.read()).coins).toBe(postal.coins);
@@ -2974,13 +2974,13 @@ test('Два створа: легальный почтовый адрес без
   expect(await j.raw()).toEqual(postal);
 });
 
-test('Два створа: старый адрес без design:post восстанавливается на почте, обе створки остаются закрытыми',async({page})=>{
+test('Два створа: старый адрес без почты и карты восстанавливается на почте, створки остаются закрытыми',async({page})=>{
   // Quest acceptance is independent and never substitutes for the postal latch.
-  const j=await boot(page,survey078,1,1,1,{flags:{...peakProof,[leopard073]:1,[quest078]:1},abilities:screeKit});
+  const j=await boot(page,survey078,1,1,1,{flags:{...peakProof,[leopard073]:1,[quest078]:-1},abilities:screeKit});
   await feet(j,basket077,4);
   const recovered=await j.raw();
   expect(recovered).toMatchObject({room:basket077,saveId:basket077,coins:73,abilities:screeKit,collected:originals.collected,
-    flags:{[quest078]:1}});
+    flags:{[quest078]:-1}});
   expect(recovered.flags[postalFlag077]).toBeUndefined();
   // Independent closed-face probe after checking actual Continue recovery.
   await j.fixture(basket077,3.5,11);await j.tick(8);
@@ -2989,7 +2989,392 @@ test('Два створа: старый адрес без design:post восст
   expect(await j.preview()).not.toBe(survey078);
   await j.fixture(survey078,116.5,45);await j.tick(10);
   await j.keys([right],85,12);await feet(j,survey078,45);
-  expect(await surveyFork078(page)).toMatchObject({west:true,fork:true,shutter:true});
+  expect(await surveyFork078(page)).toMatchObject({west:false,fork:true,shutter:true});
   expect(await j.preview()).not.toBe(basket077);
   expect(await j.raw()).toEqual(recovered);
+});
+
+const camp079='t_camp',rangerRoute079='t_survey_route';
+async function campStone079(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return [43,44,45,46].every(x=>p.map.get(x,50)===1)&&[13,14,15,16].every(x=>p.map.get(x,16)===1);
+  });
+}
+
+async function lookoutCampGate079(j:J){
+  await j.walk(96.5);
+  for(const f of [42,39,36,33]){await postalHop076(j);await feet(j,survey078,f);}
+  await j.walk(22.5);
+  for(const f of [36,39,42,45]){await postalDrop076(j);await feet(j,survey078,f);}
+  await j.walk(3.2);
+}
+
+async function campClimb079(j:J){
+  await feet(j,camp079,28);await j.walk(72.5);
+  for(const [next,f] of [[69.5,25],[67.5,22],[65.5,19],[63.5,16],[61.5,13]]){
+    await j.keys([jump],36,13);await feet(j,camp079,f);await j.walk(next);await feet(j,camp079,f);
+  }
+  await j.keys([jump],6);await j.keys([jump,left],29,23);await feet(j,camp079,11);
+  await j.walk(49.5);
+}
+
+async function campDescent079(j:J){
+  await j.walk(63.5);await feet(j,camp079,13);
+  for(const [x,f] of [[63.5,16],[67.4,19],[69.6,22],[72.2,25]]){
+    await j.walk(x);await j.keys([down,jump],2,24);await feet(j,camp079,f);
+  }
+  await j.walk(86.5);await feet(j,camp079,28);
+}
+
+async function campReadMap079(page:Page,j:J){
+  await j.keys([up],1,15);
+  await page.waitForFunction(()=>!!((window as unknown as W).__game.scene as Play).modal);
+  expect(await sceneDialog074(page)).toMatchObject({line:0,length:2});
+}
+
+test('Кордон: вход только по почтовой отметке, отдых, прерванная и полная карта, обратный створ',async({page},info)=>{
+  const j=await boot(page,survey078,1,1,1,{flags:{...peakProof,[leopard073]:1,[postalFlag077]:1},abilities:screeKit});
+  const before=await j.raw();await feet(j,survey078,45);
+  await lookoutCampGate079(j);
+  expect(await j.preview()).toBe(camp079);
+  await until(j,left,s=>s.room===camp079);await j.tick(12);await feet(j,camp079,28);
+  expect((await j.read()).flags[quest078]).toBeUndefined();
+  expect(await campStone079(page)).toBe(true);
+  await j.keys([right],45,10);await feet(j,camp079,28);
+  expect(await j.preview()).toBeUndefined();
+  await campClimb079(j);
+  await j.snapshot(info,'079-arzu-and-map-table');
+  expect(await sceneDialog074(page)).toBeNull(); // Passing the table does not start the map.
+  await j.walk(24.5);await feet(j,camp079,11);
+  await j.keys([up],1,12);
+  expect(await j.raw()).toMatchObject({room:camp079,saveId:camp079,coins:before.coins,collected:before.collected,abilities:before.abilities});
+  expect((await j.raw()).flags[quest078]).toBeUndefined();
+  await j.snapshot(info,'079-native-samovar-without-map');
+  await resume069(page,j);await feet(j,camp079,11);
+  expect(await j.read()).toMatchObject({x:expect.closeTo(24.5,0),g:true,hp:5,deaths:0});
+  await j.walk(49.5);await campReadMap079(page,j);
+  await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,9);
+  expect(await sceneDialog074(page)).toMatchObject({line:1,text:expect.stringContaining('полевую карту')});
+  expect((await j.raw()).flags[quest078]).toBeUndefined();
+  await resume069(page,j);await feet(j,camp079,11);
+  expect((await j.raw()).flags[quest078]).toBeUndefined();
+  await j.walk(49.5);await campReadMap079(page,j);
+  await finishScene074(page,j);
+  const after=await j.raw();
+  expect(after.flags).toMatchObject({[postalFlag077]:1,[quest078]:1});
+  expect(after).toMatchObject({saveId:camp079,coins:before.coins,abilities:before.abilities});
+  expect(after.flags[rangerRoute079]).toBeUndefined();
+  await campDescent079(j);expect(await j.preview()).toBe(survey078);
+  await until(j,right,s=>s.room===survey078);await j.tick(12);await feet(j,survey078,45);
+});
+
+test('Кордон: старую карту принимают без почтовой отметки; прежние +55 сохраняются ровно один раз',async({page})=>{
+  const flags={...peakProof,[quest078]:1,[near078]:1,[far078]:1,[rangerRoute079]:1};
+  const j=await boot(page,camp079,1,1,1,{flags,abilities:originals.abilities});
+  await feet(j,camp079,11);
+  expect((await j.raw()).flags[postalFlag077]).toBeUndefined();
+  await j.walk(49.5);await j.keys([up],1,15);
+  expect(await sceneDialog074(page)).toMatchObject({line:0,length:3});
+  await finishScene074(page,j);
+  const done=await j.raw();
+  expect(done).toMatchObject({coins:originals.coins+55,saveId:camp079,flags:{[quest078]:2,[rangerRoute079]:1}});
+  await resume069(page,j);await feet(j,camp079,11);
+  await j.walk(49.5);await j.keys([up],1,15);
+  expect(await sceneDialog074(page)).toMatchObject({line:0,length:1});
+  await finishScene074(page,j);
+  expect(await j.raw()).toEqual(done);
+  await campDescent079(j);expect(await j.preview()).toBe(survey078);
+  await until(j,right,s=>s.room===survey078);await j.tick(12);await feet(j,survey078,45);
+  await j.walk(3.2);expect(await j.preview()).toBe(camp079);
+  await until(j,left,s=>s.room===camp079);await j.tick(12);await feet(j,camp079,28);
+  expect(await campStone079(page)).toBe(true);
+});
+
+test('Кордон: отрицательная старая карта не заменяет отметку; обе стороны закрыты без доказательств',async({page})=>{
+  const j=await boot(page,camp079,1,1,1,{flags:{...peakProof,[leopard073]:1,[quest078]:-1,[rangerRoute079]:-1},abilities:screeKit});
+  await feet(j,basket077,4);
+  const before=await j.raw();
+  expect(before).toMatchObject({room:basket077,saveId:basket077,coins:originals.coins,flags:{[quest078]:-1}});
+  // Negative probes only: no production arrival is allowed in this state.
+  await j.fixture(survey078,3.2,45);await j.tick(12);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([left],50,10);await feet(j,survey078,45);
+  await j.fixture(camp079,86.5,28);await j.tick(12);
+  expect(await j.preview()).toBeUndefined();await j.keys([right],50,10);await feet(j,camp079,28);
+  expect(await campStone079(page)).toBe(true);
+  expect(await j.raw()).toEqual(before);
+});
+
+test('Кордон: перенесённая отметка дороги без карты не выдаёт награду',async({page})=>{
+  const flags={...peakProof,[leopard073]:1,[postalFlag077]:1,[rangerRoute079]:1};
+  const j=await boot(page,camp079,1,1,1,{flags,abilities:screeKit});
+  await feet(j,camp079,11);
+  const before=await j.raw();
+  expect(before.flags[quest078]).toBeUndefined();
+  await j.walk(49.5);await campReadMap079(page,j);
+  await finishScene074(page,j);
+  const after=await j.raw();
+  expect(after.coins).toBe(before.coins);
+  expect(after.flags).toMatchObject({[quest078]:1,[rangerRoute079]:1});
+  expect(after.flags[near078]).toBeUndefined();
+  expect(after.flags[far078]).toBeUndefined();
+  await resume069(page,j);await feet(j,camp079,11);
+  await j.walk(49.5);await j.keys([up],1,15);
+  expect(await sceneDialog074(page)).toBeNull();
+  expect(await j.raw()).toEqual(after);
+});
+
+const reeds080='t_reeds',reedPurse080='coins:t_reeds:42,9';
+function reedState080(page:Page){
+  return page.evaluate(()=>{
+    const w=window as unknown as W,g=w.__game,p=g.scene as Play;
+    const hopper=p.ents.find(e=>'mobLook' in e&&e.mobLook==='hopper') as
+      {cx:number;state:number;windup:number;vy:number;hp:number;dead:boolean}|undefined;
+    const cache=p.ents.find(e=>'key' in e&&e.key==='coins:t_reeds:42,9');
+    return {seals:[23,24,25,26,27].every(y=>p.map.get(0,y)===0)&&
+      [40,41,42,43,44].every(y=>p.map.get(149,y)===1)&&
+      [73,74,75,76].every(x=>p.map.get(x,0)===1)&&
+      [103,104,105,106].every(x=>p.map.get(x,67)===1),
+      cue:p.toast?.text,hopper:hopper?{x:hopper.cx/16,state:hopper.state,windup:hopper.windup,vy:hopper.vy,
+        hp:hopper.hp,dead:hopper.dead,visible:hopper.cx>=p.cam.x&&hopper.cx<=p.cam.x+p.cam.viewW}:null,
+      cache:cache?{dead:cache.dead,veiled:p.map.get(127,51)===8&&p.fakeAlpha>.5}:null};
+  });
+}
+async function reedIn080(j:J){
+  await feet(j,camp079,11);await j.walk(2.8,.2);
+  await until(j,left,s=>s.room===reeds080);await j.tick(12);await feet(j,reeds080,28);
+}
+async function reedOut080(j:J){
+  await j.walk(146.8,.2);
+  await until(j,right,s=>s.room===camp079);await j.tick(12);
+  expect(await j.read()).toMatchObject({room:camp079,f:11,g:true,wet:false,air:600,deaths:0});
+}
+const walkHop080=(j:J,key:string,frames:number)=>j.keys([key,jump],frames,25);
+async function reedLowJump080(j:J,dir:string){
+  // Cut the jump under the reed bank’s actual low stone overhang before
+  // spending horizontal Dash; a held jump catches the top of the cutout.
+  await j.keys([dir,jump],5);
+  await j.keys([dir],2);
+  await j.keys([dir,'KeyC'],1);
+  await j.keys([dir],12,24);
+}
+async function reedFeet080(j:J,f:number){
+  const state=await j.read();
+  expect(state,`reed bank x=${state.x}, f=${state.f}, hp=${state.hp}`).toMatchObject({room:reeds080,f,g:true,wet:false,air:600,deaths:0});
+}
+async function rushReeds080(page:Page,j:J,to:number){
+  const dir=to<(await j.read()).x?left:right;
+  // Native recorded-style input: traverse the combat bank with regular two
+  // jumps and dashes. Physics, enemies and their damage remain live.
+  const reached=await page.evaluate(({to,leftward,bits})=>{
+    const w=window as unknown as W,g=w.__game,p=g.scene as Play,inp=g.input;
+    const dir=leftward?bits.left:bits.right;
+    try{
+      for(let i=0;i<900;i++){
+        const pl=p.player,x=pl.cx/16;
+        if(leftward?x<=to:x>=to)return true;
+        if(p.hp<=0||p.def.id!=='t_reeds')return false;
+        const nearby=p.ents.some(e=>e.enemy&&!e.dead&&Math.abs(e.cx-pl.cx)<78&&Math.abs(e.cy-pl.cy)<33&&
+          (leftward?e.cx<pl.cx:e.cx>pl.cx));
+        let m=dir;
+        if(nearby&&pl.state==='normal'&&pl.onGround&&i%5!==0)m|=bits.jump;
+        if(nearby&&pl.state==='normal'&&!pl.onGround&&i%7===0&&pl.dashAvail&&pl.dashCd<=1)m|=bits.dash;
+        if(pl.state==='dash')m=0;
+        inp.playback=[m];inp.playIndex=0;g.update();
+      }
+    }finally{inp.playback=null;inp.playIndex=0;}
+    return false;
+  },{to,leftward:dir===left,bits:peakBits});
+  expect(reached,JSON.stringify(await j.read())).toBe(true);
+  await j.tick(16);
+}
+
+test('Камышовое море: открытый кордон без карты, ранний шорох, сухой промах, живой прыгун и весь берег обратно',async({page},info)=>{
+  const j=await boot(page,survey078,1,1,1,{flags:{...peakProof,[leopard073]:1,[postalFlag077]:1},abilities:screeKit});
+  await feet(j,survey078,45);
+  await lookoutCampGate079(j);
+  await until(j,left,s=>s.room===camp079);await j.tick(12);await feet(j,camp079,28);
+  await campClimb079(j);
+  expect(await sceneDialog074(page)).toBeNull();
+  await j.walk(24.5);await feet(j,camp079,11);
+  await j.keys([up],1,12);
+  const before=await j.raw();
+  expect(before).toMatchObject({room:camp079,saveId:camp079});
+  expect(before.flags[quest078]).toBeUndefined();
+  await page.waitForFunction(()=>Boolean(((window as unknown as W).__game.scene as Play).modal));
+  await j.tick(12);
+  await j.keys(['Escape'],1,12);
+  expect(await sceneDialog074(page)).toBeNull();
+  await reedIn080(j);
+  await j.walk(133.5);
+  const sound=await reedState080(page);
+  expect(sound).toMatchObject({cue:expect.stringContaining('шорох'),hopper:{state:0,hp:4,visible:false},seals:true,
+    cache:{dead:false,veiled:true}});
+  await j.snapshot(info,'080-rustle-before-the-hopper');
+  await j.walk(122.8,.10);await j.tick(31);await reedFeet080(j,32);
+  await j.walk(125.4);await postalHop076(j);await reedFeet080(j,30);await postalHop076(j);await reedFeet080(j,28);
+  expect((await j.read()).hp).toBe(5);
+  await j.snapshot(info,'080-dry-catch-and-return');
+  await j.walk(125.6);await reedLowJump080(j,left);await reedFeet080(j,28);
+  for(let i=0;i<110;i++){
+    const s=await j.read(),mob=(await reedState080(page)).hopper;
+    if(mob?.state===1)break;
+    if(mob&&s.x>mob.x+7.5)await j.keys([left],2);else await j.tick(2);
+  }
+  const telegraph=await reedState080(page);
+  expect(telegraph.hopper,JSON.stringify({telegraph,hero:await j.read()})).toMatchObject({state:1,windup:expect.any(Number),dead:false});
+  await j.snapshot(info,'080-actual-hopper-warning');
+  for(let i=0;i<34&&(await reedState080(page)).hopper?.state!==2;i++)await j.tick(1);
+  expect((await reedState080(page)).hopper).toMatchObject({state:2,vy:expect.any(Number)});
+  for(let i=0;i<34;i++){
+    const s=await j.read(),mob=(await reedState080(page)).hopper;
+    if(!mob||Math.abs(mob.x-s.x)<3.3)break;
+    await j.keys([left],1);
+  }
+  await j.keys([left,'KeyC'],1);await j.keys([left],27,14);
+  expect((await j.read()).hp).toBe(5);
+  expect((await reedState080(page)).hopper).toMatchObject({hp:4,dead:false});
+  await rushReeds080(page,j,52.4);
+  await j.walk(51.65,.15);await walkHop080(j,left,34);await reedFeet080(j,28);
+  await rushReeds080(page,j,9.2);
+  expect(await j.read()).toMatchObject({room:reeds080,g:true,wet:false,deaths:0});
+  await j.snapshot(info,'080-far-stone-frontier');
+  await rushReeds080(page,j,44.3);
+  await j.walk(46.15,.14);
+  if((await j.read()).f===25)await postalDrop076(j);
+  await reedFeet080(j,28);
+  await walkHop080(j,right,34);await reedFeet080(j,28);
+  await rushReeds080(page,j,120.1);
+  await j.walk(120.9);await reedLowJump080(j,right);await reedFeet080(j,28);
+  await reedOut080(j);
+  expect(await j.raw()).toEqual(before);
+});
+
+async function reedPursePath080(j:J){
+  await j.walk(141.5);
+  for(const f of [31,34,37,40,43]){await postalDrop076(j);await reedFeet080(j,f);}
+  await j.walk(134.5);
+  for(const f of [46,49,52]){await postalDrop076(j);await reedFeet080(j,f);}
+  await j.walk(127.4);await reedFeet080(j,52);
+}
+async function reedPurseBack080(j:J){
+  await j.walk(134.5);
+  for(const f of [49,46,43]){await postalHop076(j);await reedFeet080(j,f);}
+  await j.walk(141.5);
+  for(const f of [40,37,34,31,28]){await postalHop076(j);await reedFeet080(j,f);}
+}
+
+test('Камышовое море: тайник со старым ключом даёт +5 один раз, после Continue комнату и сухой возврат не ломает',async({page},info)=>{
+  const j=await boot(page,camp079,1,1,1,{flags:{...peakProof,[leopard073]:1,[postalFlag077]:1},abilities:screeKit});
+  const before=await j.raw();
+  await reedIn080(j);
+  expect(await reedState080(page)).toMatchObject({seals:true,cache:{dead:false,veiled:true}});
+  await reedPursePath080(j);
+  const once=await j.raw();
+  expect(once).toMatchObject({coins:before.coins+5,abilities:before.abilities,bosses:before.bosses,saveId:camp079});
+  expect(once.collected).toEqual([...before.collected,reedPurse080]);
+  await j.snapshot(info,'080-concealed-root-purse');
+  await reedPurseBack080(j);await reedOut080(j);
+  await resume069(page,j);await feet(j,camp079,11);
+  expect(await j.raw()).toEqual(once);
+  await reedIn080(j);await reedPursePath080(j);
+  expect(await reedState080(page)).toMatchObject({cache:null,seals:true});
+  expect(await j.raw()).toEqual(once);
+  await reedPurseBack080(j);await reedOut080(j);
+});
+
+test('Камышовое море: старый адрес без доступа на Кордон возвращается к почте без выданной карты или монет',async({page})=>{
+  const j=await boot(page,reeds080,1,1,1,{flags:{...peakProof,[leopard073]:1},abilities:screeKit});
+  await feet(j,basket077,4);
+  expect(await j.raw()).toMatchObject({room:basket077,saveId:basket077,coins:73,collected:originals.collected,abilities:screeKit});
+  expect((await j.raw()).flags[quest078]).toBeUndefined();
+  expect((await j.raw()).flags[postalFlag077]).toBeUndefined();
+});
+
+const edge081='t_edge';
+function edgeState081(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const h=p.ents.find(e=>'mobLook' in e&&e.mobLook==='hopper') as
+      {cx:number;state:number;windup:number;vy:number;hp:number;dead:boolean}|undefined;
+    return {room:p.def.id,star:p.perk('starjump'),wings:p.has('double'),
+      eastGate:p.map.solids.some(s=>!s.oneWay&&s.active&&s.x===89*16&&s.y===6*16),
+      reedGate:p.map.solids.some(s=>!s.oneWay&&s.active&&s.x===0&&s.y===23*16),
+      cityStone:[11,12,13,14].every(y=>p.map.get(0,y)===1),
+      mob:h?{x:h.cx/16,state:h.state,windup:h.windup,vy:h.vy,hp:h.hp,dead:h.dead}:null};
+  });
+}
+
+async function crossReedBank081(page:Page,j:J){
+  await j.walk(125.6);await reedLowJump080(j,left);await reedFeet080(j,28);
+  for(let i=0;i<110;i++){
+    const s=await j.read(),mob=(await reedState080(page)).hopper;
+    if(mob?.state===1)break;
+    if(mob&&s.x>mob.x+7.5)await j.keys([left],2);else await j.tick(2);
+  }
+  expect((await reedState080(page)).hopper).toMatchObject({state:1,dead:false});
+  for(let i=0;i<34&&(await reedState080(page)).hopper?.state!==2;i++)await j.tick(1);
+  for(let i=0;i<34;i++){
+    const s=await j.read(),mob=(await reedState080(page)).hopper;
+    if(!mob||Math.abs(mob.x-s.x)<3.3)break;
+    await j.keys([left],1);
+  }
+  await j.keys([left,'KeyC'],1);await j.keys([left],27,14);
+  await rushReeds080(page,j,52.4);
+  await j.walk(51.65,.15);await walkHop080(j,left,34);await reedFeet080(j,28);
+  await rushReeds080(page,j,9.2);
+  await j.walk(2.75,.19);await reedFeet080(j,28);
+}
+
+test('Край тугаёв: настоящие Крылья, сухой ранний промах, живой прыгун и обратный путь',async({page},info)=>{
+  const j=await boot(page,reeds080,1,1,1,{flags:{...peakProof,[leopard073]:1,[postalFlag077]:1},abilities:screeKit});
+  const before=await j.raw();
+  expect(before.abilities).toContain('double');
+  await crossReedBank081(page,j);
+  const honest=await j.read();
+  expect(await j.preview()).toBe(edge081);
+  await until(j,left,s=>s.room===edge081);await j.tick(13);
+  const edgeFeet=async(f:number)=>expect(await j.read()).toMatchObject({room:edge081,f,g:true,wet:false,hp:honest.hp,deaths:0});
+  await edgeFeet(11);
+  expect(await edgeState081(page)).toMatchObject({wings:true,star:false,eastGate:false,cityStone:true,mob:{state:0,dead:false,hp:4}});
+  await j.walk(66.5);await edgeFeet(15);
+  await j.keys([jump],3,1);await j.keys([jump],36,15);await edgeFeet(15);
+  await j.snapshot(info,'081-dry-catch-before-second-jump');
+  for(let i=0;i<105&&(await edgeState081(page)).mob?.state!==1;i++)await j.keys([left],3);
+  expect((await edgeState081(page)).mob).toMatchObject({state:1,windup:expect.any(Number),dead:false});
+  await j.snapshot(info,'081-native-warning');
+  await j.keys([right],37,8);await edgeFeet(15);
+  expect((await edgeState081(page)).mob).toMatchObject({hp:4,dead:false});
+  await j.walk(66.5);
+  await j.keys([jump],17,1);await j.keys([jump],36,15);await edgeFeet(9);
+  await j.snapshot(info,'081-delayed-wings-supported-deck');
+  await j.walk(86.8);await edgeFeet(11);
+  await until(j,right,s=>s.room===reeds080);await j.tick(14);
+  expect(await j.read()).toMatchObject({room:reeds080,f:28,g:true,wet:false,deaths:0});
+  await resume069(page,j);await feet(j,reeds080,28);
+  expect(await j.raw()).toEqual(before);
+});
+
+test('Край тугаёв: звёздный прыжок и поддельный флаг не открывают створки; старый слот отступает безопасно',async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem('expedition4:pamir_shadow_ach','["allstars"]');
+    localStorage.setItem('expedition4:pamir_shadow_skin','star');
+  });
+  const abilities=screeKit.filter(a=>a!=='double');
+  const j=await boot(page,edge081,1,1,1,{flags:{...peakProof,[leopard073]:1,[postalFlag077]:1,[quest078]:1,'ab:double':1},abilities});
+  await feet(j,reeds080,28);
+  const before=await j.raw();
+  expect(before).toMatchObject({room:reeds080,saveId:reeds080,abilities,coins:originals.coins,flags:{'ab:double':1}});
+  expect(await edgeState081(page)).toMatchObject({star:true,wings:false,reedGate:true});
+  // These independent locked-face probes position only the impossible old
+  // profile. Positive transitions above use real room entry and motion.
+  await j.fixture(reeds080,3.4,28);await j.tick(10);
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([left],46,13);await feet(j,reeds080,28);
+  await j.fixture(edge081,86.5,11);await j.tick(10);
+  expect(await edgeState081(page)).toMatchObject({wings:false,star:true,eastGate:true,cityStone:true});
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([right],45,14);await feet(j,edge081,11);
+  expect(await j.raw()).toEqual(before);
 });

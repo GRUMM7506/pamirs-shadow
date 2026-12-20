@@ -1,3 +1,5 @@
+import { ReedRustle } from './entities/reed-rustle';
+import { isAuthoredReedSea } from '../world/expedition-reed-sea';
 import { PostBasket,PostBasketLever } from './entities/post-basket';
 import { isAuthoredPostBasket } from '../world/expedition-post-basket';
 import { WatchGullyFlap } from './entities/watch-gully-flap';
@@ -47,6 +49,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'reedRustle': return expedition&&!atlas&&isAuthoredReedSea(p.def)?new ReedRustle(x,y):null;
     case 'postBasket':
       return expedition&&!atlas&&isAuthoredPostBasket(p.def)?new PostBasket(p,x,y):null;
     case 'postBasketLever':

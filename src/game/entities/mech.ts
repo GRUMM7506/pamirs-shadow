@@ -1,3 +1,6 @@
+import { isAuthoredTugaiEdge,TUGAI_EDGE_GATE } from '../../world/expedition-tugai-edge';
+import { isAuthoredReedSea } from '../../world/expedition-reed-sea';
+import { isSurveyCampRule,surveyCampPasses } from '../../world/survey-camp-seam';
 import { isAuthoredPostBasket } from '../../world/expedition-post-basket';
 import { PAMIR_SCREE_GATE,isAuthoredPamirScree,pamirScreeUnlocked } from '../../world/expedition-pamir-scree';
 import { isAuthoredPamirChasm, PAMIR_CHASM_PEAK_GATE, pamirChasmPeakUnlocked } from '../../world/expedition-pamir-chasm';
@@ -132,11 +135,14 @@ export class NeonSign extends Entity {
 export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
+  if(isSurveyCampRule(flag))return expedition&&!atlas&&surveyCampPasses(flag,key=>(p.save.flags[key]??0)>0);
   if(isWatchGullyRule(flag))return expedition&&!atlas&&watchGullyPasses(flag,key=>(p.save.flags[key]??0)>0);
   if (flag === 'ab:dash') return p.has('dash');
   if (flag === 'ab:pogo') return p.has('pogo');
   if (flag === 'ab:wall') return p.has('wall');
   if (flag === 'ab:swim') return p.has('swim');
+  if (flag===TUGAI_EDGE_GATE&&expedition&&!atlas&&p.def&&
+      (isAuthoredReedSea(p.def)||isAuthoredTugaiEdge(p.def))) return p.has('double');
   if (flag === RELIEF_LEDGE_GATE && expedition && !atlas && p.def &&
       (isAuthoredHookShrine(p.def) || isAuthoredReliefLedge(p.def))) return p.has('hook');
   // An authentically opened public ledger need not earn its archived

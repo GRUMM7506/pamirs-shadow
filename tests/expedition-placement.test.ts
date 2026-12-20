@@ -1,3 +1,4 @@
+import { isAuthoredReedSea,REED_SEA_LAYOUT,REED_SEA_PURSE } from '../src/world/expedition-reed-sea';
 import { expect, test } from 'vitest';
 import { EXPEDITION } from '../src/world/expedition';
 import { CELL_H, CELL_W, parseRoom } from '../src/world/room';
@@ -5,7 +6,7 @@ import { isSolid, T } from '../src/engine/tilemap';
 
 // Regions and architectural entities may cross terrain deliberately. Flying
 // enemies, suspended machinery and upgrades need free space, but no floor.
-const regions = new Set(['hint', 'secret', 'gate', 'neon', 'cloth', 'rocks', 'current', 'bubbles', 'millRoofRig', 'fabricSail', 'watchGullyFlap']);
+const regions = new Set(['hint', 'secret', 'gate', 'neon', 'cloth', 'rocks', 'current', 'bubbles', 'millRoofRig', 'fabricSail', 'watchGullyFlap', 'reedRustle']);
 const suspended = new Set(['enemy', 'heart', 'vessel', 'qitem', 'anchor', 'rescueAnchor', 'reliefReturnAnchor', 'crystal',
   'flagspot', 'cityName', 'postBasket', 'platform', 'marketLift', 'fannBellows', 'fannSaltCage', 'beachShoreWindow', 'windWhistleVeil', 'turnDeck', 'returnVane']);
 
@@ -24,7 +25,12 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect(isSolid(tile), label).toBe(false);
         if (tile === T.FAKE) {
           // Preserve upgrades and purses intentionally concealed in masonry.
-          expect(ents.some(s => s.type === 'secret' && e.x >= s.x &&
+          // Reed Sea keeps the exact inherited purse out of the map legend:
+          // the true fake cover is its proof, not a synthetic SecretZone.
+          const [reedX,reedY]=REED_SEA_LAYOUT.purse;
+          const reedPurse=isAuthoredReedSea(room)&&e.type==='coins'&&e.purse===true&&e.key===REED_SEA_PURSE&&
+            e.x===reedX&&e.y===reedY&&map.get(reedX,reedY-1)===T.FAKE&&map.get(reedX,reedY)===T.FAKE;
+          expect(reedPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
             e.x < s.x + Number(s.w) && y >= s.y && y < s.y + Number(s.h)), label).toBe(true);
         }
       }

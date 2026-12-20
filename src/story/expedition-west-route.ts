@@ -1,3 +1,4 @@
+import { isSurveyCampRule,surveyCampPasses } from '../world/survey-camp-seam';
 import { SURVEY as SIGHTS } from '../world/tugai-survey';
 import { PAMIR_SCREE_GATE,pamirScreeUnlocked } from '../world/expedition-pamir-scree';
 import { OBSERVATORY_PEAK_GATE } from '../world/expedition-observatory';
@@ -267,10 +268,30 @@ const route: Record<string,Stop> = {
       'Рафи хушк ба рост мебарад. Аз чангаҳои болои даромад ба дарича баро.',
       'Take the dry ledge right, then climb the braces above the entrance to the hatch.']},
 
-  t_survey_lookout:{next:[],
+  t_survey_lookout:{next:[['t_camp','Без карты: вниз по левым скобам и через западную калитку к Арзу.',
+    'Бе харита: аз чангаҳои чап фуро ва аз даричаи ғарб назди Арзу рав.',
+    'No map yet? Take the left braces down and the west gate to Arzu.']],
     back:['t_basket','К почте — по правым скобам вниз и направо. Запад и Иловая развилка пока за породой.',
       'Ба почта бо чангаҳои рост фуро ва ба рост рав. Ғарб ва Дуроҳаи лойолуд ҳоло паси санганд.',
       'Take the right braces down and go right to the post. Rock still seals the west and the Mudfork.']},
+  t_camp:{next:[['t_survey_lookout','С картой спускайся по правым скобам к двум створам.',
+    'Бо харита аз чангаҳои рост ба ду дидгоҳ фуро.',
+    'With the map, take the right braces down to both sightlines.'],
+    ['t_reeds','Из кордона по сухому настилу налево в Камышовое море, карта не нужна.',
+      'Аз посгоҳ аз тахтафарши хушк ба чап, ба Баҳри қамиш рав. Харита лозим нест.',
+      'Take the dry landing left from camp to the Reed Sea. No field map needed.']],
+    back:['t_survey_lookout','Самовар доступен без карты. За картой к Арзу — налево вверх.',
+      'Самовор бе харита дастрас аст. Барои харита ба чапу боло назди Арзу рав.',
+      'Rest at the samovar without a map. Arzu is up the left steps.']},
+  t_reeds:{next:[['t_edge','Западная калитка за сухими берегами. Для неё нужны Крылья.',
+      'Даричаи ғарб паси соҳилҳои хушк аст; Болҳо даркоранд.','The west gate is past the dry banks; it requires Wings.']],
+    back:['t_camp','Переход справа по сухим берегам. Если промахнёшься, поднимись с нижних досок.',
+      'Роҳ аз соҳилҳои хушки рост аст. Агар ҷаҳиш нарасад, аз тахтаҳои поён боло баро.',
+      'The right dry banks return to camp. If you miss a jump, climb back from the lower boards.']},
+  t_edge:{next:[],
+    back:['t_reeds','Западный ход пока в породе. С сухого берега поднимись к верхним жердям вторым прыжком; к камышам — направо.',
+      'Роҳи ғарб ҳоло дар санг аст. Аз соҳили хушк бо ҷаҳиши дуюм ба чӯбҳои боло баро ва ба қамиш аз рост рав.',
+      'Rock still seals the west passage. Double jump from the dry bank to the high poles and head right to the reeds.']},
   p_star_eaves:{next:[],
     back:['p_star','На Обсерваторию — влево. Если сорвался, держись нижнего настила до двух скоб.',
       'Ба Расадхона — ба чап. Агар афтодӣ, то ду чанга аз тахтафарши поён рав.',
@@ -303,6 +324,7 @@ function gatesBetween(from:RoomDef,to:RoomDef):readonly string[][] {
 }
 
 function canOpen(s:SaveData,gate:string):boolean {
+  if(isSurveyCampRule(gate))return surveyCampPasses(gate,key=>(s.flags[key]??0)>0);
   if(isWatchGullyRule(gate))return watchGullyPasses(gate,key=>(s.flags[key]??0)>0);
   if(gate===FANN_SIPHON_GATE)return siphonUnlocked(s);
   if(gate===STONE_SHELTER_SAIL_GATE)return shelterSailUnlocked(s);
@@ -350,6 +372,10 @@ export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomL
     return here('За снежной меткой начинается бой. До неё можно вернуться в Пропасть через люк.',
       'Набард паси нишонаи барф сар мешавад. Пеш аз он аз дарича ба Ҷарӣ баргард.',
       'The fight begins past the snow mark. You can take the hatch back before crossing it.');
+  if(room==='t_camp'&&!canOpen(s,SIGHTS.quest))
+    return here('Арзу у полевого стола наверху слева. Поговори с ней до конца, чтобы взять карту. Самовар доступен без поручения.',
+      'Арзу назди мизи саҳроӣ, болои чап аст. Суҳбатро ба охир расон, то харита гирӣ. Самовор бе супориш дастрас аст.',
+      'Arzu is at the field table up left. Finish the conversation to take the map. The samovar is open without the errand.');
   if(room==='t_survey_lookout'&&canOpen(s,SIGHTS.quest)){
     if(!canOpen(s,SIGHTS.bridge))return here('Проверь настил у нижнего створа, возле обнажённого корня.',
       'Тахтафаршро дар дидгоҳи поён, назди решаи намоён санҷ.',
@@ -357,6 +383,15 @@ export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomL
     if(!canOpen(s,SIGHTS.reeds))return here('Поднимись по скобам на вышку и проследи за птицей у камыша.',
       'Бо чангаҳо ба бурҷ баро ва парандаро назди қамиш бубин.',
       'Climb the braces to the tower and watch the bird by the reeds.');
+    const retreat=go(['t_basket','Обе записи на карте. Развилка пока в породе; к почте — вниз по правым скобам.',
+      'Ҳар ду сабт дар харитаанд. Дуроҳа ҳоло паси санг аст; ба почта аз чангаҳои рост фуро.',
+      'Both observations are on the map. The Mudfork is still sealed; take the right braces down to the post.']);
+    return retreat??go(['t_camp','Обе записи готовы. Развилка пока в породе; вернись на кордон через западную калитку.',
+      'Ҳар ду сабт омодаанд. Дуроҳа ҳоло дар санг аст; аз даричаи ғарб ба посгоҳ баргард.',
+      'Both observations are ready. The Mudfork is still sealed; take the west gate back to camp.'])??here(
+        'Обе записи готовы. Следующий ход пока закрыт.',
+        'Ҳар ду сабт омодаанд. Роҳи навбатӣ ҳоло баста аст.',
+        'Both observations are ready. The onward passage is still sealed.');
   }
   if(room==='t_basket'&&s.abilities.includes('hook')&&!canOpen(s,'design:post'))
     return here('Потяни корзину Нитью, сядь в неё и дождись левого причала. Задвижка стоит сразу за причалом.',

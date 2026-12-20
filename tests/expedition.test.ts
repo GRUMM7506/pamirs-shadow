@@ -40,7 +40,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge','p_peak','p_star','p_star_eaves','p_scree','t_basket','t_survey_lookout'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_spring','v_upper_channel','v_upper_beacon','v_top','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_market','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_crystal','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge','p_peak','p_star','p_star_eaves','p_scree','t_basket','t_survey_lookout','t_camp','t_reeds','t_edge'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -52,9 +52,9 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
         expect([T.SOLID, T.ONEWAY]).toContain(map.get(e.x, e.y + 1));
       }
     // Both ends exist, but these separate discoveries are still unbuilt:
-    // the Spray discovery and the post-Hook shortcut from Sail to Bowl.
+    // Including the separate Reed Sea roof and Underpass shortcuts (e869/e870 and d027/d360).
     // An accidental tile opening still fails the expected-edge assertion.
-    const sealedFuture = new Set(['e689','e690','d544','d545','e659','e660','e663','e664','e679','e680','e661','e662']);
+    const sealedFuture = new Set(['e689','e690','d544','d545','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d027','d360']);
     const expected = plan.edges.filter((e) => !e.archiveOnly && e.a === r.id && ids.includes(e.b) &&
       !sealedFuture.has(e.id));
     const seen: string[] = [];
@@ -131,12 +131,12 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
 // Whole-world physics searches exceeded three minutes in the expanded layout on CI-sized workers.
 const EXPEDITION_GRAPH_TEST_TIMEOUT = 900_000;
 
-test('Expedition unlocks all 128 rooms to the Two Sightlines without starting Arzu’s quest', () => {
+test('Expedition unlocks all 131 rooms through Arzu’s map and the Wing rise', () => {
   const stages: number[] = [];
   let lastKeys = new Set<string>();
   const report = validateWorld(EXPEDITION, {
     start: 'c_roof',
-    final: 't_survey_lookout',
+    final: 't_edge',
     onReach: (keys, stand) => {
       stages.push(stand.size);
       lastKeys = new Set(keys);
@@ -235,7 +235,12 @@ test('Expedition unlocks all 128 rooms to the Two Sightlines without starting Ar
       expect(stand.has('p_scree')).toBe(stand.has('p_turn')&&keys.has('flag:boss:leopard')&&keys.has('ab:hook'));
       expect(stand.has('t_basket')).toBe(stand.has('p_scree'));
       expect(stand.has('t_survey_lookout')).toBe(stand.has('t_basket')&&keys.has('flag:design:post'));
-      for(const key of [SIGHTS.quest,SIGHTS.bridge,SIGHTS.reeds])expect(keys.has('flag:'+key)).toBe(false);
+      expect(stand.has('t_camp')).toBe(stand.has('t_survey_lookout'));
+      expect(stand.has('t_reeds')).toBe(stand.has('t_camp'));
+      expect(stand.has('t_edge')).toBe(stand.has('t_reeds')&&keys.has('ab:double'));
+      if(keys.has('flag:'+SIGHTS.quest))expect(stand.has('t_camp')).toBe(true);
+      for(const key of [SIGHTS.bridge,SIGHTS.reeds])if(keys.has('flag:'+key))expect(keys.has('flag:'+SIGHTS.quest)).toBe(true);
+      expect(keys.has('flag:'+SIGHTS.route)).toBe(false);
       if(keys.has('flag:design:post'))expect(stand.has('t_basket')&&keys.has('ab:hook')&&keys.has('flag:boss:leopard')).toBe(true);
       if(keys.has('flag:q:observatory'))expect(stand.has('p_star')&&keys.has('ab:hook')&&keys.has('ab:light')).toBe(true);
       if(keys.has('flag:p_return_vane_raised'))expect(stand.has('p_return_vane')&&keys.has('ab:hook')).toBe(true);
@@ -303,7 +308,8 @@ test('Expedition unlocks all 128 rooms to the Two Sightlines without starting Ar
   expect(lastKeys.has('flag:p_return_report_sent')).toBe(true);
   expect(lastKeys.has('flag:q:observatory')).toBe(true);
   expect(lastKeys.has('flag:design:post')).toBe(true);
-  expect(stages.at(-1)).toBe(128);
+  for(const key of [SIGHTS.quest,SIGHTS.bridge,SIGHTS.reeds])expect(lastKeys.has('flag:'+key)).toBe(true);
+  expect(stages.at(-1)).toBe(131);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, EXPEDITION_GRAPH_TEST_TIMEOUT);
 
