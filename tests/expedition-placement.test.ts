@@ -1,3 +1,5 @@
+import { CAMP_LEDGE_SEAL, isAuthoredPamirCamp } from '../src/world/pamir-camp-route';
+import { CAMP_REST } from '../src/world/pamir-camp-rest';
 import { FANN_AIR_EMITTER, isAuthoredFannAir } from '../src/world/fann-air-pockets';
 import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../src/world/expedition-bat-hall';
 import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY } from '../src/world/pool-heart';
@@ -34,6 +36,20 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       expect(e.y, label).toBeGreaterThanOrEqual(0);
       expect(e.x, label).toBeLessThan(room.w * CELL_W);
       expect(e.y, label).toBeLessThan(room.h * CELL_H);
+      if(isAuthoredPamirCamp(room)&&e.type==='pamirCampCloth'){
+        const {x,y,w}=CAMP_REST.cloth;
+        expect([e.x,e.y,e.w],label).toEqual([x,y,w]);
+        for(let i=x;i<x+w;i++) expect(map.get(i,y),label).toBe(T.EMPTY);
+        expect([map.get(x,y+4),map.get(x+w-1,y+4)],label).toEqual([T.SOLID,T.SOLID]);
+        continue;
+      }
+      if(isAuthoredPamirCamp(room)&&e.type==='seal'){
+        const {x,y,h,floor}=CAMP_LEDGE_SEAL;
+        expect([e.x,e.y,e.w,e.h,e.side,e.need],label).toEqual([x,y,1,h,'right','ab:double']);
+        for(let i=y;i<y+h;i++)expect(map.get(x,i),label).toBe(T.BREAK);
+        expect(map.get(x+1,floor),label).toBe(T.SOLID);
+        continue;
+      }
       if(e.type==='fannAirBubbles'){
         // Only the exact submerged chimney is a suspended emitter: a long
         // air gap or a blocked mouth here would give a false water cue.
@@ -137,6 +153,19 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect(map.get(e.x,raft.top),label).toBe(T.EMPTY);
         expect(ents.some(r=>r.type==='homeRaft'&&r.x===raft.x&&r.y===raft.bottom),label).toBe(true);
         continue;
+      }
+      if(isAuthoredPamirCamp(room)&&e.type==='sign'&&e.wall===true){
+        // Check the actual mounting point and reading perch of inscriptions,
+        // rather than demanding a signpost at floor level for wall writing.
+        if(e.x===56&&e.y===26){
+          expect([map.get(56,27),map.get(56,28)],label).toEqual([T.EMPTY,T.SOLID]);
+          continue;
+        }
+        if(e.x===17&&e.y===4){
+          expect([map.get(16,5),map.get(18,4),map.get(20,4)],label)
+            .toEqual([T.ONEWAY,T.EMPTY,T.SOLID]);
+          continue;
+        }
       }
       if (!suspended.has(e.type))
         expect([T.SOLID, T.ONEWAY], label).toContain(map.get(e.x, e.y + 1));

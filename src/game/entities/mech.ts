@@ -1,3 +1,4 @@
+import {CAMP_LEDGE_SEAL_FLAG,campLedgeSealOpen,isAuthoredPamirCamp,isPamirCampLedge} from '../../world/pamir-camp-route';
 import {GLACIER_LEDGE_GATE,GLACIER_SHRINE_GATE,glacierLedgeReady,glacierShrineReady,isAuthoredGlacier,isGlacierLedgeGateFace} from '../../world/pamir-glacier-route';
 import {isPamirRoadDoorFace,PAMIR_ROAD_DOOR_RULE} from '../../world/expedition-pamir-road';
 import { BAT_CRYSTAL_GATE, isBatCrystalFace } from '../../world/expedition-bat-hall';
@@ -149,6 +150,7 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
   if(expedition&&!atlas&&p.def){
+    if(flag===CAMP_LEDGE_SEAL_FLAG&&isPamirCampLedge(p.def))return !p.rush&&campLedgeSealOpen(p.save);
     if(flag===GLACIER_LEDGE_GATE&&isGlacierLedgeGateFace(p.def))return glacierLedgeReady(p.save,p.has('hook'));
     if(flag===GLACIER_SHRINE_GATE&&isAuthoredGlacier(p.def))return glacierShrineReady(p.save);
   }
@@ -181,11 +183,11 @@ export function gateOpen(p: Play, flag: string): boolean {
   if (flag === HOOK_SHRINE_GATE && expedition && !atlas && p.def &&
       (isAuthoredWindLedge(p.def) || isAuthoredHookShrine(p.def))) return hookShrineUnlocked(p.save);
   if (flag === PAMIR_CHASM_PEAK_GATE && expedition && !atlas && p.def &&
-      (isAuthoredPamirChasm(p.def) || isAuthoredPamirPeak(p.def))) return pamirChasmPeakUnlocked(p.save);
+      (isAuthoredPamirChasm(p.def) || isAuthoredPamirPeak(p.def)||isAuthoredPamirCamp(p.def))) return pamirChasmPeakUnlocked(p.save);
   if(flag===PAMIR_SCREE_GATE&&expedition&&!atlas&&p.def&&
       (isAuthoredTurnPlatform(p.def)||isAuthoredPamirScree(p.def)||isAuthoredPostBasket(p.def)))return pamirScreeUnlocked(p.save);
   if(flag===OBSERVATORY_PEAK_GATE&&expedition&&!atlas&&p.def&&
-      (isAuthoredPamirPeak(p.def)||isAuthoredObservatory(p.def)))return pamirLeopardWon(p.save);
+      (isAuthoredPamirPeak(p.def)||isAuthoredObservatory(p.def)||isAuthoredPamirCamp(p.def)))return pamirLeopardWon(p.save);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();
     return key.startsWith('ab:') ? gateOpen(p,key) : (p.save.flags[key] ?? 0) > 0;

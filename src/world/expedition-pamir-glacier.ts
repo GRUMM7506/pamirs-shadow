@@ -12,7 +12,7 @@ const a=GLACIER_LAYOUT;
 type Box=[number,number,number,number];
 type Tread=[number,number,number];
 const air:readonly Box[]=[
-  [1,4,58,10],[19,2,47,4],
+  [1,4,58,10],[19,2,47,4],[13,1,18,4],
   [32,11,42,14],[9,11,27,36],
   [18,34,54,48],[33,47,54,63],[34,61,53,100],
 ];
@@ -38,7 +38,7 @@ export const GLACIER_TREADS:readonly Tread[]=[
   [41,52,54],[42,51,51],[43,50,48],[43,52,45],[39,49,42],
   [32,44,39],[22,34,37],[21,26,34],[18,25,31],[16,23,28],
   [15,22,25],[11,20,22],[12,21,19],[12,21,17],[14,22,14],
-  [9,27,11],[32,42,11],[32,34,13],
+  [9,27,11],[13,18,8],[13,18,5],[13,17,2],[32,42,11],[32,34,13],
   [30,37,43],[32,39,40],
 ];
 const [l,r,b]=a.ice;
@@ -53,7 +53,7 @@ export const pamirGlacier=build(PAMIR_GLACIER_ROOM,'Ледник',10,-5,[...PAMI
   ],
   steps:GLACIER_TREADS.map(t=>[...t]),
   openings:[
-    [l,b,r,b],
+    [l,b,r,b],[a.camp[0],a.camp[2],a.camp[1],a.camp[2]],
     [a.ledge[0],a.ledge[1],a.ledge[0],a.ledge[2]],
     [a.shrine[0],a.shrine[1],a.shrine[0],a.shrine[2]],
   ],

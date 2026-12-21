@@ -18,7 +18,7 @@ test('Glacier • originate on the old real Ice Shelf and return through the sam
   expect(await readGlacier(page,[glacierEdge.ice])).toMatchObject({room:ice,stone:[false],...oldParcel});
   await iceToGlacier(page,j);
   const entered=await readGlacier(page,[glacierEdge.base,glacierEdge.camp]);
-  expect(entered).toMatchObject({...safeGlacier,feet:99,stone:[false,true],shards:0,abilities:doubleOnly,...oldParcel});
+  expect(entered).toMatchObject({...safeGlacier,feet:99,stone:[false,false],shards:0,abilities:doubleOnly,...oldParcel});
   expect(entered.visited).toContain(glacier);
   expect(entered.visited).not.toContain(camp);
   expect(entered.enemies.map(e=>e.type).sort()).toEqual(['eagle','wolf']);
@@ -61,7 +61,7 @@ for(const wrong of shrineDenials){
     await glacierLongAscent(j);
     await j.drive([R],325);
     const s=await readGlacier(page,[glacierEdge.east,glacierEdge.camp]);
-    expect(s).toMatchObject({...safeGlacier,feet:11,stone:[false,true],preview:null,flags:wrong.flags,...oldParcel});
+    expect(s).toMatchObject({...safeGlacier,feet:11,stone:[false,false],preview:null,flags:wrong.flags,...oldParcel});
     expect(s.x).toBeCloseTo(58.6875,2);
     expect(s.gates).toContainEqual([...glacierEdge.east]);
     expect(s.signs.join(' ')).not.toContain('Camp');
@@ -100,7 +100,7 @@ for(const wrong of ledgeDenials){
     await glacierLongAscent(j);
     await j.drive([L],280);
     const s=await readGlacier(page,[glacierEdge.west,glacierEdge.camp]);
-    expect(s).toMatchObject({...safeGlacier,feet:11,stone:[false,true],abilities:wrong.abilities,flags:wrong.flags,preview:null,...oldParcel});
+    expect(s).toMatchObject({...safeGlacier,feet:11,stone:[false,false],abilities:wrong.abilities,flags:wrong.flags,preview:null,...oldParcel});
     expect(s.x).toBeCloseTo(1.3125,2);
     expect(s.gates).toContainEqual([...glacierEdge.west]);
     expect(s.visited).not.toContain(ledge);

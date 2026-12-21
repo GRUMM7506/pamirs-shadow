@@ -1,3 +1,6 @@
+import {drawCampSamovar} from '../../gfx/expedition-pamir-camp';
+import {CAMP_REST_WORDS} from '../../story/expedition-pamir-camp';
+import {isAuthoredRestCamp} from '../../world/pamir-camp-rest';
 import { canTakeHook, hookShrineUnlocked, isAuthoredHookShrine } from '../../world/expedition-hook-shrine';
 import { expeditionHookLesson } from '../../story/expedition-hook';
 import { atlas, expedition } from '../../world/expedition-mode';
@@ -372,8 +375,13 @@ export class SavePoint extends Entity {
     }
     if (near && pl.onGround && p.input.pressed('up') && pl.state === 'normal') this.rest(p);
     if (this.t % 6 === 0 && !(expedition && this.saveId === 'l_wreck')) {
-      p.parts.spawn(this.cx + 29 + p.rng.range(-1, 1), this.y + 3, p.rng.range(-0.1, 0.1), -0.35, 50, 'rgba(255,255,255,0.35)', 1, -0.002);
+      const camp=this.campTea(p);
+      p.parts.spawn(this.cx + (camp?23:29) + p.rng.range(-1, 1), this.y + (camp?8:3), p.rng.range(-0.1, 0.1), -0.35, 50, 'rgba(255,255,255,0.35)', 1, -0.002);
+
     }
+  }
+  private campTea(p:Play) {
+    return expedition&&!atlas&&!p.rush&&this.saveId==='p_camp'&&isAuthoredRestCamp(p.def)?CAMP_REST_WORDS[p.game.settings.lang]:null;
   }
   rest(p: Play): void {
     if (!p.rush && p.def.zone !== 'lake' && p.save.flags.fj_rare_isk)
@@ -392,7 +400,7 @@ export class SavePoint extends Entity {
     p.save.saveId = this.saveId;
     p.autosave();
     const tea = expedition && !atlas && isAuthoredCaveMouth(p.def) ? MOUTH_TEA[p.game.settings.lang] : undefined;
-    p.toastMsg(tea?.saved ?? (expedition && this.saveId === 'l_wreck'
+    p.toastMsg(this.campTea(p)?.saved ?? tea?.saved ?? (expedition && this.saveId === 'l_wreck'
       ? 'Воздух восстановлен. Игра сохранена.' : 'Чай налит. Игра сохранена.'), '#ffd46b');
     sound.sfx('save');
     sound.intensity(-1);
@@ -426,6 +434,14 @@ export class SavePoint extends Entity {
       ctx.fillStyle='#c15045';ctx.fillRect(x+64,y-12,5,15);ctx.fillRect(x+59,y-7,15,5);
       if (!this.sitting && Math.abs(p.player.cx-this.cx)<36 && Math.abs(p.player.bottom-this.y-this.h)<20)
         prompt(p,x+48,y-32,'Отдохнуть');
+      return;
+    }
+    const camp=this.campTea(p);
+    if(camp){
+      drawCampSamovar(ctx,x+this.w/2,y+this.h,p.time);
+      const pl=p.player;
+      if(!this.sitting&&Math.abs(pl.cx-this.cx)<36&&Math.abs(pl.bottom-this.y-this.h)<20)
+        prompt(p,x+this.w/2,y-32,camp.prompt);
       return;
     }
     ctx.drawImage(chaykhanaArt(p.zone.accent), x - CHAI_OX, y - 16 - CHAI_OY);

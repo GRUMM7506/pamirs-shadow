@@ -1,3 +1,4 @@
+import { CAMP_LEDGE_SEAL,CAMP_LEDGE_SEAL_FLAG,isAuthoredPamirCamp,isPamirCampLedge,LEDGE_CAMP_FACE } from './pamir-camp-route';
 import { FANN_BOLT_LEVER,isAuthoredFannBolt } from './fann-bolt';
 import { FANN_DRAIN_LATCH } from './fann-drain';
 import { FANN_ECHO_FLAG } from './fann-echo';
@@ -348,6 +349,30 @@ function sealKey(room: string, e: EntDef): Key {
   return `flag:seal:${room}:${e.x},${e.y}`;
 }
 
+/** A closed directional seal is a structural passage only if both live faces
+ * are exactly the cut controlled by its one shared progression proof. */
+function matchesCampLedgeSeal(ledge: VRoom, camp: VRoom): boolean {
+  const [x,top,bottom]=LEDGE_CAMP_FACE;
+  const s=CAMP_LEDGE_SEAL;
+  const gate=ledge.ents.filter(e=>e.type==='gate'&&e.flag===CAMP_LEDGE_SEAL_FLAG);
+  const seal=camp.ents.filter(e=>e.type==='seal'&&e.x===s.x&&e.y===s.y);
+  if(gate.length!==1||seal.length!==1)return false;
+  const g=gate[0]!,a=seal[0]!;
+  if(g.x!==x||g.y!==top||Number(g.w??1)!==1||Number(g.h)!==s.h||
+    g.concealedCampSeal!==true||g.style!=='stone'||g.need!==undefined||
+    Number(a.w??1)!==1||Number(a.h)!==s.h||a.side!=='right'||a.need!=='ab:double'||
+    sealKey(camp.def.id,a)!=='flag:'+CAMP_LEDGE_SEAL_FLAG||
+    bottom-top+1!==s.h||camp.def.x*CELL_W+s.x!==ledge.def.x*CELL_W+x+1||
+    camp.def.y*CELL_H+s.y!==ledge.def.y*CELL_H+top)return false;
+  for(let i=0;i<s.h;i++){
+    if(ledge.tiles[(top+i)*ledge.w+x]!==T.FAKE||
+      camp.tiles[(s.y+i)*camp.w+s.x]!==T.BREAK)return false;
+  }
+  // A wider clear aperture beside mismatched evidence could bypass the seal.
+  return ledge.tiles[(top-1)*ledge.w+x]===T.SOLID&&ledge.tiles[(bottom+1)*ledge.w+x]===T.SOLID&&
+    camp.tiles[(s.y-1)*camp.w+s.x]===T.SOLID&&camp.tiles[s.floor*camp.w+s.x]===T.SOLID;
+}
+
 /** Клетка, с которой печать ломается: вплотную к ней с нужной стороны, у пола. */
 function sealSpot(e: EntDef): { x: number; y: number } {
   const w = Number(e.w ?? 1);
@@ -544,6 +569,11 @@ export function validateWorld(
   const roomAt = (cx: number, cy: number): number => cell.get(`${cx},${cy}`) ?? -1;
 
   // ── согласованность проходов
+  const campLedge=vrooms.find(r=>isPamirCampLedge(r.def));
+  const pamirCamp=vrooms.find(r=>isAuthoredPamirCamp(r.def));
+  const pairedCampSeal=campLedge&&pamirCamp&&matchesCampLedgeSeal(campLedge,pamirCamp);
+  if(campLedge&&pamirCamp&&!pairedCampSeal)
+    errors.push('v_ledge → p_camp: не совпадают обе стороны скрытой печати');
   const open = (r: VRoom, x: number, y: number): boolean => {
     const t = r.tiles[y * r.w + x]!;
     return t !== T.SOLID && t !== T.ICE && t !== T.BREAK && t !== T.SPIKE;
@@ -562,7 +592,9 @@ export function validateWorld(
         }
         const n=vrooms[ni]!;
         const u=x+b.dx+(d.x-n.def.x)*CELL_W,v=y+b.dy+(d.y-n.def.y)*CELL_H;
-        if(!open(n,u,v)) errors.push(d.id+' → '+n.def.id+' несогласованный проход '+x+','+y);
+        const campSealTile=pairedCampSeal&&r===campLedge&&n===pamirCamp&&b.side==='r'&&
+          x===LEDGE_CAMP_FACE[0]&&y>=LEDGE_CAMP_FACE[1]&&y<=LEDGE_CAMP_FACE[2];
+        if(!open(n,u,v)&&!campSealTile) errors.push(d.id+' → '+n.def.id+' несогласованный проход '+x+','+y);
       }
     }
   });
@@ -826,7 +858,8 @@ export function validateWorld(
             stand: hall, lit: false });
         }
       }
-      if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e) });
+      if (e.type === 'seal') keyItems.push({ room: ri, ...sealSpot(e), key: sealKey(r.def.id, e),
+        ...(e.need==='ab:double'?{need:'ab:double'}:{}) });
       if (e.type==='hisorThroneKeeper'&&isAuthoredHisorThrone(r.def))keyItems.push({
         room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+HISOR_THRONE_READY,
         need:['flag:boss:shadow',...HISOR_THRONE_PROOF.map(flag=>'flag:'+flag)],

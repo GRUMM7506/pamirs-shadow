@@ -3,6 +3,11 @@ import { isAuthoredPamirPeak, PAMIR_PEAK_LAYOUT as a, PAMIR_PEAK_TREADS } from '
 import type { RoomDef } from '../world/room';
 import type { RoomGlow } from './tiles';
 
+// Only the late shaft that actually links back to Camp, not the boss route.
+export const PEAK_CAMP_BRACES=[
+  [46,31,50,32],[43,29,39,30],[47,26,50,27],[43,23,39,24],[47,20,50,21],
+] as const;
+
 export function expeditionPamirPeakArchitecture(d: RoomDef): ((ctx:CanvasRenderingContext2D,glows:RoomGlow[])=>void)|undefined {
   if(!isAuthoredPamirPeak(d))return undefined;
   return (ctx,glows)=>{
@@ -38,6 +43,19 @@ export function expeditionPamirPeakArchitecture(d: RoomDef): ((ctx:CanvasRenderi
       const y=x(f),left=x(l)+7,right=x(r+1)-8;
       beam(left,y+3,left,floor,5,true);beam(right,y+3,right,floor,5,true);
       beam(left,y+5,right,floor-5,4,true);rivet(left,y+3);rivet(right,y+3);
+    }
+    const [campX,,campY]=a.camp;
+    if(d.rows[campY]?.[campX]==='.'){
+      for(const [tread,f,socket,rock] of PEAK_CAMP_BRACES){
+        if(d.rows[f]?.[tread]!=='='||d.rows[rock]?.[socket]!=='#')continue;
+        const t=x(tread+.5),fY=x(f)+6,s=x(socket+(socket<tread?1:0)),sY=x(rock+.45);
+        ctx.lineWidth=4;ctx.strokeStyle='#373441';
+        ctx.beginPath();ctx.moveTo(t,fY);ctx.lineTo(s,sY);ctx.stroke();
+        ctx.lineWidth=1;ctx.strokeStyle='#61565f';
+        ctx.beginPath();ctx.moveTo(t,fY);ctx.lineTo(s,sY);ctx.stroke();
+        ctx.fillStyle='#4c4752';ctx.fillRect(t-5,fY-4,11,5);
+        ctx.fillStyle='#55545f';ctx.fillRect(s-2,sY-4,4,8);
+      }
     }
     // The return stairs are omitted completely from the unpaired stone variant.
     if(d.rows[a.chasm[2]]?.[a.chasm[0]]==='.'){

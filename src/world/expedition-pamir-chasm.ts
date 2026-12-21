@@ -85,7 +85,11 @@ export function makePamirChasm(shelterLink=false, peakLink=false, campLink=false
       textEn:peakLink?'Two proofs for the Peak: the watchman rescued and the report sent.':'The upper deck is dry. Drop back down, then climb the braces on the right.'},
   ];
   if(shelterLink){const [x,t,b]=a.shelter;openings.push([x,t,x,b]);}
-  if(campLink){const [x,t,b]=a.camp;openings.push([x,t,x,b]);}
+  if(campLink){
+    const [x,t,b]=a.camp;openings.push([x,t,x,b]);
+    // The optional early camp must not lead behind the watch's relief and report gates.
+    ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:PAMIR_CHASM_PEAK_GATE,style:'shutter'});
+  }
   if(peakLink){
     const [l,r,y]=a.peak;
     openings.push([l,y,r,y]);

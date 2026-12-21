@@ -291,17 +291,18 @@ test('legacy legitimate Shrine loop may acquire the standard Hook, but archived 
     if(!ability)expect(deserialize(j.recorded.at(-1)!)).toMatchObject({room:id,saveId:id,coins:123,flags:s.flags});
   }
 });
-test('all six exact boundary faces remain distinct and the unbuilt Camp stays physical bedrock',()=>{
+test('Camp adds only the documented top face without moving any other Glacier seam',()=>{
   expect(checkRoomShape(pamirGlacier)).toEqual([]);
   const m=parseRoom(pamirGlacier).map;
   const [l,r,b]=GLACIER_LAYOUT.ice;
   for(const side of boundaries(pamirGlacier))for(let i=0;i<side.length;i++){
     const x=side.x+(side.dy?i:0),y=side.y+(side.dx?i:0);
-    const open=y===b&&x>=l&&x<=r||(x===0||x===59)&&y>=6&&y<=10;
+    const open=y===b&&x>=l&&x<=r||(x===0||x===59)&&y>=6&&y<=10||y===0&&x>=13&&x<=16;
     expect(m.get(x,y),x+','+y).toBe(open?T.EMPTY:T.SOLID);
   }
-  const shrine=EXPEDITION.find(r=>r.id==='p_shrine')!,ledge=EXPEDITION.find(r=>r.id==='v_ledge')!;
+  const shrine=EXPEDITION.find(r=>r.id==='p_shrine')!,ledge=EXPEDITION.find(r=>r.id==='v_ledge')!,camp=EXPEDITION.find(r=>r.id==='p_camp')!;
   for(const [a,b,x,y,n,gate] of [
+    [pamirGlacier,camp,0,-1,3,null],[camp,pamirGlacier,0,3,3,null],
     [pamirIce,pamirGlacier,4,0,3,null],[pamirGlacier,pamirIce,1,6,3,null],
     [shrine,pamirGlacier,-1,0,4,GLACIER_SHRINE_GATE],[pamirGlacier,shrine,2,0,4,GLACIER_SHRINE_GATE],
     [ledge,pamirGlacier,3,1,4,GLACIER_LEDGE_GATE],[pamirGlacier,ledge,-1,0,4,GLACIER_LEDGE_GATE],
@@ -310,12 +311,7 @@ test('all six exact boundary faces remain distinct and the unbuilt Camp stays ph
     expect(open).toHaveLength(n);
     expect(open.every(e=>e.verticalTravel===!gate&&e.gates.join(',')===(gate??''))).toBe(true);
   }
-  const s=newSave();s.abilities=['dash','wall','double','light','swim','pogo','hook'];
-  s.flags={'boss:leopard':1,'boss:dark':1,p_watch_route_ready:1,p_camp:9};
-  const j=loaded(s,'p_glacier',14.5,11);
-  j.tick(23,'jump');j.tick(1);j.tick(30,'jump');j.tick(25);
-  expect([j.p.def.id,foot(j),j.p.hp],j.status()).toEqual(['p_glacier',11,5]);
-  expect(EXPEDITION.some(r=>r.id==='p_camp')).toBe(false);
+
 });
 
 

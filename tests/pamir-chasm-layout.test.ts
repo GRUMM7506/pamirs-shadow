@@ -23,7 +23,7 @@ test('only actually paired Shelter, Camp and Peak faces can open, with the three
       ...(shelter?[6,7,8,9,10].map(y=>[89,y]):[]),...(camp?[23,24,25,26,27].map(y=>[0,y]):[]),
       ...(peak?[73,74,75,76].map(x=>[x,0]):[]),
     ].sort());
-    expect(ents.filter(e=>e.type==='gate').map(e=>e.flag)).toEqual(peak?[PAMIR_CHASM_PEAK_GATE]:[]);
+    expect(ents.filter(e=>e.type==='gate').map(e=>e.flag)).toEqual([...(camp?[PAMIR_CHASM_PEAK_GATE]:[]),...(peak?[PAMIR_CHASM_PEAK_GATE]:[])]);
     expect(ents.filter(e=>e.type==='anchor').map(e=>[e.x,e.y])).toEqual(a.rings);
     expect(ents.filter(e=>e.type==='reliefReturnAnchor').map(e=>[e.x,e.y])).toEqual(a.returnRings);
     expect(map.data.includes(T.SPIKE)).toBe(false);
@@ -110,7 +110,7 @@ test('only Shelter and Chasm are a real reciprocal installed pair, and old incom
     expect(seams.every(s=>!s.verticalTravel&&s.gates.length===0)).toBe(true);
   }
   expect(EXPEDITION.some(r=>r.id==='p_peak')).toBe(true);
-  expect(EXPEDITION.some(r=>r.id==='p_camp')).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='p_camp')).toBe(true);
   const before={flags:{p_watch_route_ready:1,pamir_rope_set:1},bosses:['dark'],abilities:['hook']};
   expect(pamirChasmCheckpoint(before)).toBe('p_relief_winch');
   const arrived={...before,flags:{...before.flags,[RELIEF_DONE_FLAG]:1}};

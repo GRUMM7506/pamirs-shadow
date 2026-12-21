@@ -1,3 +1,4 @@
+import type {CAMP_REST_WORDS} from '../story/expedition-pamir-camp';
 /** Тропа чайханщиков: быстрый путь между чайханами, где герой уже бывал. */
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText } from '../gfx/font';
@@ -22,6 +23,7 @@ export class TravelView implements Modal {
   constructor(
     p: Play,
     private readonly back: () => void,
+    private readonly camp: Pick<(typeof CAMP_REST_WORDS)[keyof typeof CAMP_REST_WORDS],'road'|'here'|'away'|'go'|'back'>|null=null,
   ) {
     this.stops = travelStops(p.save.visited, p.save.flags, p.save.bosses);
     this.sel = Math.max(
@@ -55,7 +57,7 @@ export class TravelView implements Modal {
   }
   render(ctx: CanvasRenderingContext2D, p: Play): void {
     drawScrim(ctx, 0.92);
-    drawPanel(ctx, 8, 12, VIEW_W - 16, VIEW_H - 20, { title: 'Тропа чайханщиков' });
+    drawPanel(ctx, 8, 12, VIEW_W - 16, VIEW_H - 20, { title: this.camp?.road??'Тропа чайханщиков' });
     // карта слева: видно, куда едем
     const f = fitCam(AREA, p);
     const m = drawWorldMap(ctx, p, AREA, f.cw, f.ch, f.cam, this.t, false);
@@ -111,13 +113,13 @@ export class TravelView implements Modal {
     drawDivider(ctx, 18, VIEW_H - 44, 290);
     drawIcon(ctx, 'tea', 25, VIEW_H - 33);
     drawText(ctx, `${z.name} · ${to.name ?? ''}`, 34, VIEW_H - 38, { color: z.accent });
-    drawText(ctx, to.id === p.def.id ? 'Ты здесь. Чай ещё горячий.' : 'Чайханщик знает короткую дорогу.', 34, VIEW_H - 27, { color: UI.dim });
+    drawText(ctx, to.id === p.def.id ? this.camp?.here??'Ты здесь. Чай ещё горячий.' : this.camp?.away??'Чайханщик знает короткую дорогу.', 34, VIEW_H - 27, { color: UI.dim });
     drawHints(
       ctx,
       p.input,
       [
-        ['confirm', 'в путь'],
-        ['back', 'назад'],
+        ['confirm', this.camp?.go??'в путь'],
+        ['back', this.camp?.back??'назад'],
       ],
       VIEW_H - 32,
       398,

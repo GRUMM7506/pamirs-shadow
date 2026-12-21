@@ -1,3 +1,4 @@
+import {isAuthoredPamirCamp} from '../world/pamir-camp-route';
 import { HISOR_THRONE_ROOM,isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
 import { hisorShadowWon } from '../world/hisor-throne-combat';
 import { HISOR_THRONE_HATCH,hisorThroneReady } from '../game/hisor-throne-ending';
@@ -384,7 +385,11 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
       // Бронзовый страж ещё не открывает восточный выход из Зала имён.
       if (st.ability === 'double' && !s.flags[SOGD_PUBLIC]
           && !(s.flags['boss:dark'] || s.bosses.includes('dark'))
-          && !SOGD_EVACUATION_LEGACY.some((id) => s.visited.includes(id))) {
+          && !SOGD_EVACUATION_LEGACY.some((id) => {
+            if(!s.visited.includes(id))return false;
+            const room=id==='p_camp'&&!atlas?getRoom(id):undefined;
+            return !room||!isAuthoredPamirCamp(room);
+          })) {
         if (!s.flags['sogd_edict:open'])
           return { zone: 'ruins', room: 'r_sogd_edict', text: !atlas && getRoom('r_sogd_edict')
             ? local('С Провала налево. В нижней палате держи Свет у печати.',

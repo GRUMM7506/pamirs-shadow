@@ -157,7 +157,7 @@ test('installed pair advertises the same three saved conditions in each directio
     expect(openings).toHaveLength(3);
     expect(openings.every(o=>o.verticalTravel&&o.gates.join('|')===PAMIR_PEAK_GATE)).toBe(true);
   }
-  expect(EXPEDITION.some(d=>d.id==='p_camp')).toBe(false);
+  expect(EXPEDITION.some(d=>d.id==='p_camp')).toBe(true);
 });
 
 

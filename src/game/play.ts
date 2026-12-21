@@ -1,3 +1,7 @@
+import {CAMP_LEDGE_PASSAGE_KEY,CAMP_LEDGE_SEAL,CAMP_LEDGE_SEAL_FLAG,campLedgeSealOpen,isAuthoredPamirCamp,PAMIR_CAMP_ROOM} from '../world/pamir-camp-route';
+import {pamirChasmPeakUnlocked} from '../world/expedition-pamir-chasm';
+import { expeditionPamirCampArchitecture } from '../gfx/expedition-pamir-camp';
+import { CAMP_REST,isAuthoredRestCamp } from '../world/pamir-camp-rest';
 import { expeditionPamirGlacierArchitecture } from '../gfx/expedition-pamir-glacier';
 import { expeditionPamirIceArchitecture } from '../gfx/expedition-pamir-ice';
 import { expeditionPamirRoadArchitecture } from '../gfx/expedition-pamir-road';
@@ -607,8 +611,13 @@ export class Play implements Scene, PlayerHost {
     const recoverHisorThrone=expedition&&!atlas&&!this.rush&&entry==='save'&&id===HISOR_THRONE_ROOM&&
       !hasHisorThroneCombatProof(this.save);
     if(recoverHisorThrone)id=this.save.room=this.save.saveId=hisorHallDungeonReady(this.save.flags)?HISOR_DUNGEON_ROOM:HISOR_GATE_ROOM;
-    const glacierStranded=id===PAMIR_GLACIER_ROOM&&!glacierShrineReady(this.save)&&!glacierLedgeReady(this.save,this.has('hook'));
-    const recoverPamirRoad=expedition&&!atlas&&!this.rush&&entry==='save'&&(id===PAMIR_ROAD_ROOM||id===PAMIR_ICE_ROOM||glacierStranded)&&!this.has('double');
+    const noGlacierAlternate=!glacierShrineReady(this.save)&&!glacierLedgeReady(this.save,this.has('hook'));
+    const glacierStranded=id===PAMIR_GLACIER_ROOM&&noGlacierAlternate;
+    // Both new dry rooms can be revisited from genuine legacy alternate
+    // routes; a bare imported address is not a substitute for that progress.
+    const campStranded=id===PAMIR_CAMP_ROOM&&noGlacierAlternate&&
+      !campLedgeSealOpen(this.save)&&!pamirChasmPeakUnlocked(this.save)&&!pamirLeopardWon(this.save);
+    const recoverPamirRoad=expedition&&!atlas&&!this.rush&&entry==='save'&&(id===PAMIR_ROAD_ROOM||id===PAMIR_ICE_ROOM||glacierStranded||campStranded)&&!this.has('double');
     if(recoverPamirRoad)id=this.save.room=this.save.saveId=pamirRoadFallback(this.save.flags);
     // A transferred pre-Expedition checkpoint may have the same address but no
     // deck flag. Start at the previous samovar, not inside a sealed Kishlak.
@@ -792,6 +801,10 @@ export class Play implements Scene, PlayerHost {
         stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
       }
     }
+    if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCamp(def)&&campLedgeSealOpen(this.save)){
+      const s=CAMP_LEDGE_SEAL;
+      for(let y=s.y;y<s.y+s.h;y++)if(this.map.get(s.x,y)===T.BREAK)this.map.set(s.x,y,T.EMPTY);
+    }
     this.scenery = this.planScene(back);
     this.layers = bakeCached(def, this.map, back, def.x * 31 + def.y * 17, this.scenery);
     // В помещении дальний фон закрыт стенами; его запечка и удержание здесь не нужны.
@@ -812,9 +825,15 @@ export class Play implements Scene, PlayerHost {
     this.roomTime = 0;
     this.fakeAlpha = 1;
     this.songSung = false;
+    const restCamp=expedition&&!atlas&&!this.rush&&isAuthoredRestCamp(def);
     for (const e of this.room.ents) {
-      // персонаж перебрался в другое место — тут его уже нет
-      if (e.type === 'npc' && npcPlace(this.save, String(e.id))) continue;
+      // Preserve the old arrival/relocation thresholds on the actual camp deck.
+      if(e.type==='npc'){
+        if(restCamp&&e.id==='bolo')continue; // her single source is the original mover
+        if(restCamp&&e.id==='alpinist'){
+          if(pamirLeopardWon(this.save))continue;
+        }else if(npcPlace(this.save,String(e.id)))continue;
+      }
       const ent = spawnEntity(e, this);
       if (ent instanceof HintZone && ent.afterBoss) {
         if (!this.rush) this.storyHints.push(ent);
@@ -826,6 +845,11 @@ export class Play implements Scene, PlayerHost {
       }
     }
     for (const who of MOVERS) {
+      if(restCamp&&who==='bolo'){
+        if(darkWon(this.save.flags,this.save.bosses))
+          this.ents.push(new Npc(this,CAMP_REST.bolo.x,CAMP_REST.bolo.y,who));
+        continue;
+      }
       const at = npcPlace(this.save, who);
       if(at&&at.room===id){
         const authoredMover=expedition&&!atlas&&!this.rush;
@@ -1121,7 +1145,15 @@ export class Play implements Scene, PlayerHost {
     const span = 3 / (dir === 'l' || dir === 'r' ? this.map.h : this.map.w);
     const hidden=roomInfos().get(this.def.id)?.hidden.find(h=>h.side===dir&&h.to===next.id&&Math.abs(h.pos-along)<span &&
       (h.edge===undefined||h.edge===(dir==='l'?cx+1-this.def.x:dir==='r'?cx-this.def.x:dir==='u'?cy+1-this.def.y:cy-this.def.y)));
-    if(hidden)this.save.flags[hidden.key??passKey(this.def.id,next.id)]=1;
+    if(hidden){
+      this.save.flags[hidden.key??passKey(this.def.id,next.id)]=1;
+      const campPass=expedition&&!atlas&&!this.rush&&campLedgeSealOpen(this.save)&&
+        (isAuthoredPamirCamp(this.def)&&next.id==='v_ledge'||this.def.id==='v_ledge'&&isAuthoredPamirCamp(next));
+      if(campPass&&!this.save.collected.includes(CAMP_LEDGE_PASSAGE_KEY)){
+        this.save.collected.push(CAMP_LEDGE_PASSAGE_KEY);
+        this.autosave();
+      }
+    }
     if (p.state==='hook') {p.state='normal';p.hookTarget=null;}
     this.loadRoom(next.id, { x: nx, y: ny }, true);
     b.vx = vx;
@@ -1610,7 +1642,9 @@ export class Play implements Scene, PlayerHost {
 
   breakWall(tx: number, ty: number): void {
     const seal = this.sealAt(tx, ty);
-    if (seal && !this.sealOpenFrom(seal)) {
+    const campSeal=expedition&&!atlas&&!this.rush&&isAuthoredPamirCamp(this.def)&&
+      seal?.x===CAMP_LEDGE_SEAL.x&&seal.y===CAMP_LEDGE_SEAL.y;
+    if (seal && (!this.sealOpenFrom(seal)||campSeal&&(!this.has('double')||!this.player.onGround||this.attack?.dir!=='side'||this.player.facing!==-1))) {
       this.sealThud(tx, ty);
       return;
     }
@@ -1628,6 +1662,10 @@ export class Play implements Scene, PlayerHost {
     }
     const key = `wall:${this.def.id}:${tx},${ty}`;
     if (!this.save.collected.includes(key)) this.save.collected.push(key);
+    if(campSeal&&n){
+      this.save.flags[CAMP_LEDGE_SEAL_FLAG]=1;
+      this.autosave();
+    }
     this.rebake();
     this.shake(3, 10);
     sound.sfx('break');
@@ -1670,7 +1708,7 @@ export class Play implements Scene, PlayerHost {
     const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogd ?? (expedition&&!atlas?hisorDungeonIntakeArchitecture(this.def):undefined) ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
     scene.architecture = architecture ?? varzobArchitecture(this.def.id) ??
       (expedition&&!atlas&&!this.rush
-        ?expeditionPamirRoadArchitecture(this.def)??expeditionPamirIceArchitecture(this.def)??expeditionPamirGlacierArchitecture(this.def)
+        ?expeditionPamirRoadArchitecture(this.def)??expeditionPamirIceArchitecture(this.def)??expeditionPamirGlacierArchitecture(this.def)??expeditionPamirCampArchitecture(this.def)
         :undefined);
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.

@@ -1,3 +1,4 @@
+import {CAMP_LEDGE_PASSAGE_KEY,isAuthoredPamirCamp} from '../world/pamir-camp-route';
 /** Процент прохождения: способности, стражи, улучшения, фрески, комнаты, амулеты, тайники, поручения. */
 import { SHARIF } from '../world/rooms/sharif';
 import { expedition } from '../world/expedition-mode';
@@ -37,6 +38,8 @@ export function secretsFound(s: SaveData): [number, number] {
   if (secretsTotal < 0) {
     secretsTotal = 0;
     for (const r of allRooms()) {
+      // A hidden route, not a local SecretZone: no marker or light can give it away.
+      if(expedition&&isAuthoredPamirCamp(r))activeSecrets.add(CAMP_LEDGE_PASSAGE_KEY);
       for (const e of parseRoom(r).ents) {
         if (e.type !== 'secret') continue;
         secretsTotal++;

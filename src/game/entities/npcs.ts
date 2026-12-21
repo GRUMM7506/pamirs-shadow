@@ -1,3 +1,6 @@
+import {CAMP_REST_WORDS,campMadinaTalk,campZuhraTalk} from '../../story/expedition-pamir-camp';
+import {isAuthoredRestCamp} from '../../world/pamir-camp-rest';
+import {darkWon} from '../../world/fann-dark';
 import {MADINA_LETTER_WORDS,madinaLetterLines} from '../../story/expedition-pamir-road';
 import {MADINA_LETTER_REPORTED,MADINA_LETTER_TALK} from '../../world/pamir-road-letter';
 import {pamirLeopardWon} from '../../world/expedition-pamir-peak';
@@ -47,6 +50,10 @@ function authoredObservatory(p:Play):boolean {
 }
 function authoredMadinaLetter(p:Play,id:string):boolean {
   return id==='alpinist'&&authoredObservatory(p)&&pamirLeopardWon(p.save);
+}
+function authoredCampNarrator(p:Play,id:string):boolean {
+  if(!expedition||atlas||p.rush||!isAuthoredRestCamp(p.def))return false;
+  return id==='alpinist'?!pamirLeopardWon(p.save):id==='bolo'&&darkWon(p.save.flags,p.save.bosses);
 }
 function authoredHalim(p:Play,id:string):boolean {
   return id==='halim'&&expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredMillStore(p.def);
@@ -247,6 +254,17 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
       gift: q.gift,
       key: 'talk:' + q.id,
     };
+  if(authoredCampNarrator(p,id)){
+    if(id==='alpinist'){
+      const track=s.abilities.includes('hook')?'a2':'a1';
+      return (s.flags['talk:'+track]??0)>0?{lines:campMadinaTalk('idle',lang),key:null}
+        :{lines:campMadinaTalk(track,lang),key:'talk:'+track,commitOnFinish:true};
+    }
+    const next=d.talks.find(t=>(t.id==='z4'?pamirLeopardWon(s):test(t.when,s))&&
+      (s.flags['talk:'+t.id]??0)<=0);
+    if(next)return {lines:campZuhraTalk(next.id,lang)??next.lines,gift:next.gift,key:'talk:'+next.id,commitOnFinish:true};
+    return {lines:campZuhraTalk('idle',lang)!,key:null};
+  }
   const adapted = expedition ? expeditionConversation(s, id, lang, p.def?.id) : null;
   if (adapted && id === 'chashma') {
     // Use the original two gifts, even if an interrupted old c2 needs replay.
@@ -440,6 +458,11 @@ export class Npc extends Entity {
     this.wasNear = near;
     if (this.greetT > 0) this.greetT--;
     if (this.t % 15 === 0) {
+      if(authoredCampNarrator(p,this.id)){
+        const talk=pickTalk(p,this.id);
+        this.news=talk.key?(talk.key.startsWith('talk:q_')?2:1):0;
+        return;
+      }
       const adapted = expedition ? expeditionConversation(p.save, this.id, undefined, p.def.id) : null;
       this.news = currentQuest(p, this.id)
         ? 2
@@ -516,6 +539,7 @@ export class Npc extends Entity {
     const t = pickTalk(p, this.id);
     const words=authoredVadim(p,this.id)?VADIM_WORDS[p.game.settings.lang]
       :t.key===MADINA_LETTER_REPORTED&&authoredMadinaLetter(p,this.id)?MADINA_LETTER_WORDS[p.game.settings.lang]:null;
+    const camp=authoredCampNarrator(p,this.id)?CAMP_REST_WORDS[p.game.settings.lang]:null;
     // Only replace an idle line. Main conversations, quests and gifts keep priority.
     const f = p.save.flags;
     const lake = this.id === 'kampir' && p.def.id === 'l_village' && !t.key;
@@ -534,17 +558,20 @@ export class Npc extends Entity {
           who: row[0]!,
           text: row[lang === 'tg' ? 2 : lang === 'en' ? 3 : 1]!,
         }))
-      : t.lines.map(([who, text]) => ({ who, text, speakerName:words?(who==='hero'?words.hero:words.name):undefined }));
+      : t.lines.map(([who, text]) => ({ who, text, speakerName:words?(who==='hero'?words.hero:words.name)
+        :camp?(who==='hero'?camp.hero:who==='alpinist'?camp.madina:camp.bolo):undefined }));
     this.openLazy(
       p,
       Promise.all([registerCast(), import('../../ui/dialog')]).then(
         ([, m]) =>
           new m.DialogModal(lines, (pl) => {
             if(t.commitOnFinish&&t.key){
-              if(!(authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id))||pickTalk(pl,this.id).key!==t.key)return;
+              if(!(authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id))||
+                pickTalk(pl,this.id).key!==t.key)return;
               pl.save.flags[t.key]=1;
             }
             applyGift(pl, t.gift, this.cx, this.y);
+            if(camp&&t.commitOnFinish&&t.key&&!t.gift)pl.autosave();
             if (echo) {
               pl.save.flags[echo === 'isk.apple' ? 'fj_isk_apple' : 'fj_isk_rumor'] = 1;
               pl.autosave();
@@ -658,7 +685,8 @@ export class Npc extends Entity {
     if (!this.talking && this.near(p)) {
       const label=authoredVadim(p,this.id)?VADIM_WORDS[p.game.settings.lang].talk
         :authoredMadinaLetter(p,this.id)&&currentQuest(p,this.id)?.id===MADINA_LETTER_TALK
-          ?MADINA_LETTER_WORDS[p.game.settings.lang].give:this.label;
+          ?MADINA_LETTER_WORDS[p.game.settings.lang].give
+          :authoredCampNarrator(p,this.id)?CAMP_REST_WORDS[p.game.settings.lang].talk:this.label;
       prompt(p,x+8,top-14,label);
     }
     // «есть что сказать» — метка-пузырь из слоя подписей: уступает место HUD и соседним подписям

@@ -1,3 +1,6 @@
+import {CAMP_LEDGE_SEAL_FLAG,isPamirCampLedge,LEDGE_CAMP_FACE} from '../world/pamir-camp-route';
+import {CAMP_REST,isAuthoredRestCamp} from '../world/pamir-camp-rest';
+import {PamirCampCloth} from './entities/pamir-camp-cloth';
 import {GLACIER_HEART,glacierHeartRevealed,isAuthoredGlacier} from '../world/expedition-glacier-heart';
 import {MADINA_LETTER_WORDS} from '../story/expedition-pamir-road';
 import {PamirRoadTruck} from './entities/pamir-road-truck';
@@ -111,6 +114,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
         ? new FannBellows(x,y,num(def.w,3),def.part) : null;
     case 'marketLift':
       return new MarketLift(p, x, y, num(def.w, 4), String(def.flag));
+    case 'pamirCampCloth':
+      return expedition&&!atlas&&!p.rush&&isAuthoredRestCamp(p.def)&&x===CAMP_REST.cloth.x&&y===CAMP_REST.cloth.y&&def.w===CAMP_REST.cloth.w
+        ?new PamirCampCloth():null;
     case 'cloth':
       return new Cloth(x, y, num(def.w, 6), String(def.kind));
     case 'turnPedal':
@@ -198,6 +204,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0),
         def.always === true || (typeof def.steadyFlag === 'string' && !!p.save.flags[def.steadyFlag]));
     case 'gate': {
+      if(def.concealedCampSeal===true&&def.flag===CAMP_LEDGE_SEAL_FLAG&&expedition&&!atlas&&
+        isPamirCampLedge(p.def)&&x===LEDGE_CAMP_FACE[0]&&y===LEDGE_CAMP_FACE[1])
+        return new ConcealedCampGate(p,x,y,LEDGE_CAMP_FACE[2]-y+1,CAMP_LEDGE_SEAL_FLAG,'stone');
       const legacy =
         // Saves predating the final call can already have reached the square.
         (!expedition && def.flag === 'all:c_dispatch_done,c_caller_met' && p.save.visited.includes('c_boss')) ||
@@ -323,4 +332,9 @@ export function ngExtras(p: Play): Entity[] {
     }
   }
   return out;
+}
+
+// The seam is registered as a fake wall; its collision stays concealed until the real east strike.
+class ConcealedCampGate extends Gate {
+  override render():void {}
 }
