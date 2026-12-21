@@ -11,8 +11,8 @@ test('Atlas opens every region, filters the catalogue and returns to story mode'
   const button = page.locator('#atlas-picker');
   await button.click();
   await expect(page.locator('.atlas-room')).toHaveCount(292);
-  await expect(page.locator('.atlas-room[data-playable=true]')).toHaveCount(157);
-  await expect(page.locator('.atlas-room[data-playable=false]')).toHaveCount(135);
+  await expect(page.locator('.atlas-room[data-playable=true]')).toHaveCount(158);
+  await expect(page.locator('.atlas-room[data-playable=false]')).toHaveCount(134);
   await expect(page.locator('dialog h3')).toHaveCount(10);
   await page.getByRole('searchbox').fill('v_mill_bag_chute');
   await expect(page.locator('.atlas-room[data-playable=true]')).toHaveCount(1);
@@ -43,6 +43,8 @@ test('Atlas opens every region, filters the catalogue and returns to story mode'
   await page.getByRole('searchbox').fill('k_drip');
   await expect(page.locator('.atlas-room[data-playable=true]')).toHaveCount(1);
   await page.getByRole('searchbox').fill('k_pool');
+  await expect(page.locator('.atlas-room[data-playable=true]')).toHaveCount(1);
+  await page.getByRole('searchbox').fill('k_glass');
   await expect(page.locator('.atlas-room[data-playable=false]')).toHaveCount(1);
   await page.getByRole('searchbox').fill('rim_neon_road');
   await expect(page.locator('.atlas-room')).toHaveCount(1);

@@ -125,18 +125,18 @@ function lower(j:Walker){
   for(const f of [15,18,21,24,27])down(j,f);
 }
 
-test('107 exact reciprocal only, natural east stone, grounded objects and masked legacy purse',()=>{
+test('107 preserves its exact two active dry mouths, grounded objects and masked legacy purse',()=>{
   expect(checkRoomShape(drip)).toEqual([]);
   expect([drip.x,drip.y,drip.footprint]).toEqual([-10,11,['1111','0001']]);
   for(const openings of [previewOpenings(crystalWalk,drip,5,1),previewOpenings(drip,crystalWalk,-1,0)]){
     expect(openings).toHaveLength(4);
     expect(openings.every(o=>o.gates.length===0&&!o.verticalTravel)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>r.id==='k_pool')).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='k_pool')).toBe(true);
   const {map,ents}=parseRoom(drip);
   for(const b of boundaries(drip))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),x+','+y).toBe(x===0&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((x===0||x===119)&&y>=6&&y<=10?T.EMPTY:T.SOLID);
   }
   expect(ents.filter(e=>e.type==='caveBrace').map(e=>[e.x,e.y,e.span])).toEqual([[54,11,undefined],[57,12,true]]);
   expect(ents.filter(e=>e.type==='enemy')).toEqual([{type:'enemy',kind:'cbug',x:34,y:12}]);
@@ -226,16 +226,19 @@ test('a warning leaves time for an ordinary jump over the unbraced gap and the s
   expect([foot(j),s.flags[CAVE_BRACE],j.p.hp,s.deaths,s.abilities],j.status()).toEqual([28,undefined,5,0,[]]);
 });
 
-test('late abilities, braced floor and planted future flags cannot overcome the natural east buttress',()=>{
+test('late abilities and braced floor use the same real east mouth, not a flag-only passage',()=>{
   const s=eligible();s.abilities.push('dash','wall','double','hook','light','pogo');
-  s.flags[CAVE_BRACE]=1;s.flags['design:discover_k_pool']=1;s.flags['k_pool_open']=1;
+  s.flags[CAVE_BRACE]=1;
   const j=fixture(s,crystalWalk.id,147.9,27.375,false);
   j.until(()=>j.p.def.id===DRIP_ROOM,90,'right');toBrace(j);
   walk(j,110);j.tick(40,'right');
-  j.tick(1,'right','dash');j.tick(34,'right');
-  expect(j.p.def.id).toBe(DRIP_ROOM);
-  expect(j.p.map.get(119,9)).toBe(T.SOLID);
-  expect(s.visited).not.toContain('k_pool');
+  expect(j.p.map.get(119,9)).toBe(T.EMPTY);
+  expect(foot(j),j.status()).toBe(12);
+  j.tick(19,'right','jump');j.tick(23);
+  expect(foot(j),j.status()).toBe(11);
+  j.tick(7,'right');j.tick(1,'right','dash');
+  j.until(()=>j.p.def.id==='k_pool',45,'right');
+  expect([j.p.def.id,foot(j),j.p.hp]).toEqual(['k_pool',11,5]);
 });
 
 test('an archived purse and latched brace stay intact on ordinary Continue',()=>{

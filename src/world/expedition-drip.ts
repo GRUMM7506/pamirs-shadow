@@ -19,13 +19,14 @@ export const drip=build(DRIP_ROOM,'Капель',-10,11,['1111','0001'],{
     // before the boards meet; the only falling stones are over that pitch.
     [1,11,29,16],[30,13,37,16],[38,12,43,16],[44,11,49,16],[50,12,56,16],
     [60,12,89,16],[96,12,113,19],
-    // The gallery ends at a natural buttress, not an imitation door.
+    // Preserve the buttress below the short new dry cut. Its footing still
+    // supports the original service pocket and the ledge on this face.
     [116,6,118,26],[114,8,115,26],[112,10,113,12],
     [105,22,113,26],
   ],
   steps:[DRIP_BUG_RACK,...DRIP_SERVICE_STEPS].map(([l,r,y]):[number,number,number]=>[l,r,y]),
   pockets:[[...DRIP_CACHE.niche]],
-  openings:[[0,6,0,10]],
+  openings:[[0,6,0,10],[112,6,119,10]],
 },[
   {type:'start',x:6,y:10},
   {type:'enemy',kind:'cbug',x:34,y:12},

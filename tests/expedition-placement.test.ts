@@ -1,3 +1,4 @@
+import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY } from '../src/world/pool-heart';
 import { DRIP_BRACE,isAuthoredDrip } from '../src/world/cave-brace';
 import { DRIP_CACHE,DRIP_PURSE } from '../src/world/expedition-drip';
 import { isAuthoredRuinsWell } from '../src/world/expedition-ruins-well';
@@ -30,6 +31,13 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       expect(e.x, label).toBeLessThan(room.w * CELL_W);
       expect(e.y, label).toBeLessThan(room.h * CELL_H);
       if (regions.has(e.type)) continue;
+      if (isAuthoredPool(room) && e.type==='heart' && e.key===POOL_HEART_KEY) {
+        const {x,y}=POOL_HEART;
+        expect([e.x,e.y,e.concealed,e.key],label).toEqual([x,y,true,'heart:k_pool:27,9']);
+        expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
+        expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
       if (isAuthoredDrip(room) && e.type==='caveBrace' && e.span===true) {
         const span=DRIP_BRACE.deck;
         expect([e.authored,e.x,e.y,span.width],label).toEqual([true,57,12,3]);

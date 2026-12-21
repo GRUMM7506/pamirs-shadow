@@ -15,7 +15,7 @@ test('Drip • actual dry walk and active Dash fit both faces before the chock',
   await j.walk(147,.18);
   await pulseExit(j,R,drip);
   const before=await observeDrip(page);
-  expect(before).toMatchObject({room:drip,y:11,flag:0,deck:{active:false,oneWay:true},east:true,visitedPool:false,
+  expect(before).toMatchObject({room:drip,y:11,flag:0,deck:{active:false,oneWay:true},east:false,visitedPool:false,
     coins:41,collected:[],hiddenSense:false,hazard:[expect.objectContaining({x:57,w:3,every:95})]});
   await j.capture(info,'drip-real-crystal-walk-entry');
   await j.walk(2.55,.19);
@@ -125,8 +125,9 @@ test('Drip • ordinary timed jump bypasses the retracted deck; the hidden old +
   await j.drive(['Escape'],2);
   await j.drive([],8);
   expect((await observeDrip(page)).modal).toBe(false);
-  await j.drive([R],170);
-  expect(await observeDrip(page)).toMatchObject({room:drip,east:true,visitedPool:false,cachePersisted:false,coins:41});
+  // 108 opens the former east masonry; the new Pool spec exercises the real
+  // reciprocal path separately. Walking the old upper terrace still pays nothing.
+  expect(await observeDrip(page)).toMatchObject({room:drip,east:false,visitedPool:false,cachePersisted:false,coins:41});
   await enterHiddenCoin(j);
   expect(await observeDrip(page)).toMatchObject({room:drip,coins:46,cachePersisted:true,flag:0,collected:[cache]});
   await j.capture(info,'drip-optional-hidden-old-coins');
@@ -151,7 +152,7 @@ test('Drip • a legacy engaged key restores without light and does not solve un
   await j.boot();
   await enterDrip(j);
   const before=await observeDrip(page);
-  expect(before).toMatchObject({deck:{active:true},flag:1,abilities:['swim'],coins:57,rock:[],east:true,visitedPool:false});
+  expect(before).toMatchObject({deck:{active:true},flag:1,abilities:['swim'],coins:57,rock:[],east:false,visitedPool:false});
   await toDripChock(j);
   await j.drive([U],2);
   await j.drive([],14);

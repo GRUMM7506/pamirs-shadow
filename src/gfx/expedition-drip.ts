@@ -58,7 +58,13 @@ export function dripArchitecture(room:RoomDef) {
     }
     // Natural diagonals, trailing gravel and runoff terminate the cul-de-sac.
     // No ring, framed outline or light suggests a hidden exit at the east wall.
-    for(let i=0;i<12;i++){
+    if(room.rows[8]?.[119]==='.') {
+      // Only the active upper cut gets a continuous wet-rock lip. The
+      // original foundations below it still shelter the optional side bay.
+      post(117.7,6,11);
+      px(117*t,6*t-2,3*t,3,'#697581');
+      px(118*t,11*t-2,2*t,2,'#8b7d72');
+    } else for(let i=0;i<12;i++){
       const x=111*t+i*4.8,y=6*t+(i%3)*7;
       px(x,y,5,45+(i%4)*8,'#393148');
       px(x+3,y+5,2,18+(i%3)*5,'#62566f');

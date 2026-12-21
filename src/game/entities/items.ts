@@ -7,6 +7,7 @@ import { publicNames } from '../../world/sogd-names';
 import { expeditionWingLesson } from '../../story/expedition-wings';
 import { expeditionLightLesson } from '../../story/expedition-shrine';
 import { shoreVisit } from '../shore-visit';
+import { POOL_HEART_NOTICE } from '../../story/expedition-underground-pool';
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
 import { TILE } from '../../config';
 import { animFrame, drawFrame, drawSprite, getAtlas } from '../../gfx/atlas';
@@ -651,6 +652,7 @@ export class Upgrade extends Entity {
     ty: number,
     readonly kind: 'heart' | 'vessel',
     readonly key: string,
+    private readonly poolRevealed?: (p:Play)=>boolean,
   ) {
     super();
     this.x = tx * TILE + 3;
@@ -659,7 +661,7 @@ export class Upgrade extends Entity {
     this.h = 10;
   }
   override onTouch(p: Play): void {
-    if (this.dead) return;
+    if (this.dead || (this.poolRevealed && !this.poolRevealed(p))) return;
     this.dead = true;
     p.save.collected.push(this.key);
     sound.sfx('upgrade');
@@ -669,11 +671,12 @@ export class Upgrade extends Entity {
     p.parts.burst(this.cx, this.cy, 30, this.kind === 'heart' ? '#ff5a8a' : '#ffd46b', 3, p.rng, 40, 0, 1, PK.GLOW);
     if (this.kind === 'heart') {
       p.save.heartShards++;
+      const poolNotice=this.poolRevealed?POOL_HEART_NOTICE[p.game.settings.lang]:undefined;
       if (p.save.heartShards % 2 === 0) {
         p.save.maxHp++;
         p.hp = p.maxHearts;
-        p.toastMsg('Сердце стало крепче! +1 к здоровью', '#ff7aa0');
-      } else p.toastMsg('Осколок сердца (1/2). Найди ещё один.', '#ff7aa0');
+        p.toastMsg(poolNotice?.[1]??'Сердце стало крепче! +1 к здоровью', '#ff7aa0');
+      } else p.toastMsg(poolNotice?.[0]??'Осколок сердца (1/2). Найди ещё один.', '#ff7aa0');
     } else {
       p.save.lightMax++;
       p.light = p.save.lightMax;
@@ -681,12 +684,14 @@ export class Upgrade extends Entity {
     }
     p.autosave();
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.poolRevealed&&!this.poolRevealed(p))return;
     const bob = Math.round(Math.sin(this.t * 0.08) * 2);
     drawSprite(ctx, this.kind === 'heart' ? 'heart_shard' : 'vessel', x + 5, y + 10 + bob);
     twinkle(ctx, x + 2, y + 2 + bob, this.t % 56);
   }
   override lights(p: Play): void {
+    if(this.poolRevealed&&!this.poolRevealed(p))return;
     p.lightLayer.add(this.cx, this.cy, 40, this.kind === 'heart' ? '#ff5a8a' : '#ffd46b', 0.5, 0.2);
   }
 }

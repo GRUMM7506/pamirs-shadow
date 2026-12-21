@@ -1,3 +1,4 @@
+import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY,poolHeartRevealed } from '../world/pool-heart';
 import { isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { isAuthoredRuinsWell } from '../world/expedition-ruins-well';
 import { isAuthoredEagleNest } from '../world/expedition-eagle-nest';
@@ -112,7 +113,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'heart':
     case 'vessel': {
       const key = collected(def.type);
-      return key ? new Upgrade(x, y, def.type, key) : null;
+      if(!key)return null;
+      if(def.type==='heart'&&key===POOL_HEART_KEY&&expedition&&!atlas&&!p.rush&&isAuthoredPool(p.def)) {
+        if(def.concealed!==true||x!==POOL_HEART.x||y!==POOL_HEART.y)return null;
+        return new Upgrade(x,y,'heart',key,host=>poolHeartRevealed(host.player));
+      }
+      return new Upgrade(x, y, def.type, key);
     }
     case 'shrine':
       return new Shrine(x, y, def.ability as Ability, p, str(def.need, ''));
