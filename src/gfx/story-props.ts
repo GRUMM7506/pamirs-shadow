@@ -934,6 +934,17 @@ function paint(kind: StoryProp, state: number): Art {
       a.wood(-34, -7, 68, 7); a.wood(-32, -38, 4, 36, true); a.wood(28, -38, 4, 36, true);
       a.wood(-32, -38, 64, 4);
       a.line(-28, -28, 28, -29, '#705b53');
+      if (state & 2) {
+        // Rings left by the cups, and one upright cup still within a child's reach.
+        a.ellipse(-17, -28, 4, 1, '#b19172');
+        a.ellipse(-6, -28, 4, 1, '#b99c80');
+        a.ellipse(5, -28, 4, 1, '#aa8e76');
+        a.rect(15, -34, 8, 5, '#c29172');
+        a.ellipse(19, -34, 4, 2, '#dcc4a2');
+        a.line(17, -34, 21, -34, '#604b52');
+        a.circle(24, -32, 2, '#b37f64', false);
+        a.line(16, -30, 22, -30, '#8b505b');
+      }
       a.line(-28, -25, 28, -26, '#443c43');
       a.ellipse(-20, -12, 9, 8, '#3b3334'); a.ellipse(-20, -13, 8, 7, '#9b6651');
       a.ellipse(-20, -19, 6, 2, '#bb906b'); a.ellipse(-20, -20, 4, 1, '#56413b');

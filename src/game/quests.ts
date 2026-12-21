@@ -459,6 +459,20 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
   get after(){return local('На обороте листа — лестница Пенджикента.', 'Пушти роҳхат зинаҳои Панҷакент аст.', 'The back of the sheet shows the Panjakent steps.');},
   get reward(){return local('Осколок сердца и путь на Отмели','Пораи дил ва роҳи соҳил','Heart shard and shortcut to the Shallows');},
 }, {
+  id: 'flooded_home', giver: 'gulchehra',
+  get name() { return local('Затопленный дом', 'Хонаи зери об', 'The Flooded House'); },
+  known: s => !atlas && flag(s, H.quest) > 0,
+  done: s => !atlas && finished(s, 'flooded_home'),
+  hint: s => flag(s, H.kitchen)
+    ? local('Ты осмотрел полку. Вернись к Гулчехре тем же подводным ходом, к звонку.',
+      'Рафро дидӣ. Аз ҳамон роҳи зери об назди Гулчеҳра ва занг баргард.',
+      'You inspected the shelf. Take the same underwater passage back to Gulchehra at the bell.')
+    : local('Нырни за калиткой слева от звонка. В кухне выйди на сухую полку и осмотри чашку.',
+      'Паси даричаи чапи занг ғӯта зан. Дар ошхона ба рафи хушк баро ва пиёларо аз назар гузарон.',
+      'Dive beyond the gate left of the bell. In the kitchen, climb onto the dry ledge and inspect the cup.'),
+  get after() { return local('Гулчехра сохранила память о доме.', 'Гулчеҳра ёди хонаашро нигоҳ дошт.', 'Gulchehra kept the memory of home.'); },
+  get reward() { return local('Семейная память', 'Ёди хонавода', 'A family memory'); },
+}, {
   id: 'flood_record', giver: 'sitora',
   get name() { return local('Девятая строка', 'Сатри нӯҳум', 'The Ninth Line'); },
   known: s => !atlas && item(s, 'flood_record'),

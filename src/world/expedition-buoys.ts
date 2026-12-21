@@ -2,6 +2,7 @@ import { THRESHOLD, YARD_BELL_GATE } from './panjakent-threshold';
 import { NAHANG_ROUTE } from './expedition-nahang';
 import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
+import { KITCHEN_GATE } from './expedition-home-kitchen';
 
 const inlet = build(
   'l_guide_inlet',
@@ -234,10 +235,18 @@ const bell = build(
       [1, 35, 11, 38, 6],
       [17, 52, 28, 55, 20],
       [1, 69, 11, 71, 7],
+      [2, 17, 9, 20, 4], // air beside the optional household collar
     ],
-    openings: [[29, 40, 29, 44], [13,74,13,74], [13,81,19,83], [13,84,16,84]],
+    openings: [
+      [29, 40, 29, 44], [13,74,13,74], [13,81,19,83], [13,84,16,84],
+      [0, 23, 10, 27], [3, 22, 8, 22],
+    ],
   },
   [
+    { type: 'start', x: 50, y: 10 },
+    { type: 'floodedHome', part: 'gulchehra', x: 52, y: 10 },
+    { type: 'gate', x: 0, y: 23, w: 1, h: 5, flag: KITCHEN_GATE, style: 'bars' },
+    { type: 'bubbles', x: 4, y: 23, w: 4 },
     { type: 'lever', x: 42, y: 10, flag: 'l_guide_done' },
     { type: 'gate', x:13, y:84, w:4, h:1, flag:YARD_BELL_GATE, style:'shutter' },
     { type: 'sign', x:11, y:71, afterFlag:THRESHOLD.witnessed, afterBoss:'nahang',

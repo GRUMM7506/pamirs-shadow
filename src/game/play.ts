@@ -4,6 +4,7 @@ import { MILL_DRIVE_ROOM,isAuthoredMillDrive,millDriveDryingReady } from '../wor
 import { CAISSON_ROOM, isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { SPILLWAY_ROOM, isAuthoredPierSpillway } from '../world/expedition-pier-spillway';
 import { BASIN_ROOM, isAuthoredSettlingBasin } from '../world/expedition-pier-settling-basin';
+import { KITCHEN_GUIDE_ROOM, KITCHEN_ROOM, hasFloodedHome } from '../world/expedition-home-kitchen';
 import { MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
 import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../world/expedition-mill-sluice';
 import { MILL_STORE_ROOM,isAuthoredMillStore } from '../world/expedition-mill-store';
@@ -594,8 +595,13 @@ export class Play implements Scene, PlayerHost {
     // Older transferred slots could record the Cove without its required
     // swim gift. Restore the dry Cave samovar now that both faces are gated.
     const recoverDiver = expedition && !atlas && entry === 'save' &&
-      (id === 'l_guide_inlet' || id === CAISSON_ROOM || id === SPILLWAY_ROOM || id === BASIN_ROOM) && !this.has('swim');
+      (id === 'l_guide_inlet' || id === CAISSON_ROOM || id === SPILLWAY_ROOM || id === BASIN_ROOM || id === KITCHEN_ROOM) && !this.has('swim');
     if (recoverDiver) id = this.save.room = this.save.saveId = 'l_cave';
+    // A pre-release household address without the request cannot have an
+    // open return. Restore the dry observation deck without inventing a quest.
+    const recoverKitchen = expedition && !atlas && !this.rush && entry === 'save' &&
+      id === KITCHEN_ROOM && !hasFloodedHome(this.save.flags);
+    if (recoverKitchen) id = this.save.room = this.save.saveId = KITCHEN_GUIDE_ROOM;
     // An old cave checkpoint without the actual public opening would have
     // both of today's return passages shut. Reuse the safe Hall approach
     // and its existing legacy checks rather than inventing an opening.
@@ -819,7 +825,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();

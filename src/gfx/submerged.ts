@@ -1,4 +1,5 @@
 import { TILE } from '../config';
+import { KITCHEN_GUIDE_ROOM,isAuthoredKitchen } from '../world/expedition-home-kitchen';
 import { isAuthoredSettlingBasin } from '../world/expedition-pier-settling-basin';
 import { isAuthoredPierSpillway } from '../world/expedition-pier-spillway';
 import { isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
@@ -125,6 +126,31 @@ export function submergedStreet(room: RoomDef) {
       // A dim rescued lamp remains clear of the save point and the survivor.
       box(cab + 49, y - 47, 5, 8, '#d4ae70');
       lights.push({ x: cab + 51, y: y - 43, r: 36, a: 0.16, color: '#d4ae70', flicker: 0.02 });
+    }
+    if (room.id === KITCHEN_GUIDE_ROOM && room.footprint?.[1] === '10') {
+      // An old domestic timber collar differs from the big bell's masonry.
+      for (const x of [2,9]) post(x*t,21*t,4*t);
+      box(2*t,17*t,8*t,5,'#635642');
+      box(2*t+3,17*t+1,8*t-6,1,'#a48c64');
+      lights.push({x:6*t,y:17*t+10,r:38,a:.22,color:'#cda479',flicker:.014});
+    }
+    if (isAuthoredKitchen(room)) {
+      // Household braces, pottery and the misaligned pantry shelves stand on real feet.
+      for (const [l,r,roof,mouth] of [[78,85,3,80],[43,55,3,46],[8,22,22,15]] as const) {
+        const x=l*t, y=roof*t, w=(r-l+1)*t;
+        box(x,y,w,5,'#584c3c');box(x+3,y+1,w-6,1,'#ad926a');
+        for(let u=x+9;u<x+w-5;u+=18) box(u,y+3,2,2,'#b7a176');
+        lights.push({x:(mouth+2)*t,y:y+9,r:43,a:roof===22?.31:.19,color:'#ddad79',flicker:.017});
+      }
+      for(const x of [69,75]) post(x*t,22*t,35);
+      line(69*t+2,22*t-16,75*t+6,22*t-9,'#82765b');
+      jar(70*t,22*t-13);jar(72*t,22*t-11);jar(76*t,22*t);
+      masonry(9*t,28*t,35,10);
+      jar(10*t,28*t-10);jar(12*t,28*t);
+      // A worn folded strip below the recovered stove, not a collision or direction marker.
+      const x=20*t,y=28*t;
+      box(x,y-2,3*t-6,2,'#6f4c3d');
+      for(let u=x+3;u<x+3*t-8;u+=5)box(u,y-2,2,1,'#b3825d');
     }
     if (isAuthoredSettlingBasin(room)) {
       // Each warm rim actually contains air. The beam and the two supports
