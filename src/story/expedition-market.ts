@@ -35,6 +35,26 @@ export const marketMeasureRoute = {
 export const measureName = () => local('Вес слова', 'Вазни сухан', 'The Weight of a Word');
 export const zarrinaName = () => local('Заррина', 'Заррина', 'Zarrina');
 export const publicWeighingSign = () => local('ПРОВЕРЬ САМ', 'ХУД САНҶ', 'CHECK HERE');
+export const publicWeighingLabel = () => local('Сравнить чаши', 'Паллаҳоро муқоиса кардан', 'Compare the pans');
+export const measurePinEarly = () => local(
+  'Клин под нагрузкой. Двух проб пока нет.', 'Фонак зери бор аст. Ҳанӯз ду санҷиш нест.',
+  'The wedge is under load. Both weighings are not yet recorded.');
+export const measurePinNoPogo = () => local(
+  'На клине вмятины сверху.', 'Болои фонак нишони зарба дорад.', 'There are strike marks on top of the wedge.');
+export const measurePinSide = () => local(
+  'Сбоку клин не поддаётся.', 'Фонак аз паҳлӯ намеҷунбад.', 'The wedge won’t move from the side.');
+export const measurePinHelp = () => local(
+  'Ударь по клину сверху: {down} + {attack}.', 'Ба фонак аз боло бизан: {down} + {attack}.',
+  'Strike the wedge from above: {down} + {attack}.');
+export function measurePinReleased(s: SaveData): string {
+  return routeGuidanceMode(s.routeGuidance) === 'explore' ? local(
+    'Клин выпал. Ось свободно качнулась.', 'Фонак афтод. Меҳвар озод ҷунбид.',
+    'The wedge fell free. The axle can swing again.') : local(
+    'Ось освободилась. Вернись в Мастерскую и проверь любую чашу ещё раз.',
+    'Меҳвар озод шуд. Ба Коргоҳ баргашта, яке аз паллаҳоро боз бисанҷ.',
+    'The axle is free. Return to the Workshop and weigh either pan again.');
+}
+
 export const measurePanLabel = (part: 'left' | 'right', repaired: boolean) => repaired
   ? local('Проверить вес', 'Вазнро санҷидан', 'Check the weight')
   : part === 'left' ? local('Положить эталон слева', 'Меъёрро ба паллаи чап мондан', 'Set the weight on the left pan')
@@ -62,8 +82,13 @@ export function marketMeasureStatus(s: SaveData, workshop: boolean, pivot: boole
       : local('Обе пробы дали крен вправо. На западе камень; обратно через Шахту дневного окна.',
         'Ҳар ду санҷиш майл ба ростро нишон доданд. Дар ғарб санг аст; аз Шахтаи равзанаи рӯз баргард.',
         'Both weighings lean right. The west is solid stone; return through the Daylight Shaft.');
-    if (f[MEASURE.pin]) return local('После ремонта повтори замер на любой чаше.',
-      'Пас аз таъмир санҷишро дар яке аз паллаҳо такрор кун.', 'After the repair, weigh either pan again.');
+    if (f[MEASURE.pin]) return mode === 'explore' ? local(
+      'Ось свободна. После ремонта нового замера ещё нет.',
+      'Меҳвар озод аст. Пас аз таъмир ҳанӯз санҷиши нав нест.',
+      'The axle is free. There is no new reading since the repair.') : local(
+      'После ремонта повтори замер на любой чаше.',
+      'Пас аз таъмир санҷишро дар яке аз паллаҳо такрор кун.',
+      'After the repair, weigh either pan again.');
     if (mode === 'explore') return local(
       'От двух проб стрелка отклонилась в одну сторону.', 'Аз ду санҷиш ақраба ба як тараф майл кард.',
       'Both weighings tilted the needle the same way.');
@@ -124,9 +149,9 @@ export function marketMeasureScene(stage: 'done' | 'return' | 'no-light' | 'offe
         'I’ll leave the standard on the stall, with my name beside it. If the scales lie again, they can tell me.'],
     ],
     done: [
-      ['zarrina', 'Видишь, покупатель сам меняет чаши местами. Раньше я просила верить на слово.',
-        'Мебинӣ, харидор худаш паллаҳоро иваз мекунад. Пештар мегуфтам, ки ба суханам бовар кунад.',
-        'See? The customer swaps the pans himself. I used to ask him to take my word for it.'],
+      ['zarrina', 'Вот эталон. Переложи его из чаши в чашу. Теперь не нужно верить мне на слово.',
+        'Ана меъёр. Онро аз як палла ба паллаи дигар гузор. Акнун ба сухани ман бовар кардан шарт нест.',
+        'Here’s the standard. Move it from one pan to the other. You don’t have to take my word for it anymore.'],
     ],
   };
   return scenes[stage].map(line);

@@ -1,3 +1,4 @@
+import { MEASURE_PIVOT_PIN } from './expedition-measure-pivot';
 import { isAuthoredMeasureRoom } from './expedition-measure-workshop';
 import { isAuthoredRuinsWell,RUINS_WELL_BOWL } from './expedition-ruins-well';
 import { MILL_DRIVE_BRAKE,isAuthoredMillDrive } from './expedition-mill-drive';
@@ -529,6 +530,7 @@ export function validateWorld(
   });
   if (errors.length) return { errors, warnings, order: [], reachableRooms: 0, totalRooms: rooms.length, stats: {} };
   const measurePivot = rooms.find(r => r.id === MEASURE_PIVOT);
+  const measureWorkshop = rooms.find(isAuthoredMeasureRoom);
   const vrooms = rooms.map(buildVRoom);
   const roomAt = (cx: number, cy: number): number => cell.get(`${cx},${cy}`) ?? -1;
 
@@ -750,7 +752,13 @@ export function validateWorld(
             keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.verified,
               need: authored ? ['flag:' + M.quest, 'flag:' + M.left, 'flag:' + M.right, 'flag:' + M.pin] : 'flag:' + M.pin, ...stand });
         }
-        if (e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.pin, need: ['flag:' + M.left, 'flag:' + M.right, 'ab:pogo'] });
+        if (e.part === 'pin') {
+          const authored = r.def.id===MEASURE_PIVOT && r.def.x===-32 && r.def.y===0 && r.def.footprint?.join('/')==='10/11/10';
+          if (!authored || (e.x===MEASURE_PIVOT_PIN.x && e.y===MEASURE_PIVOT_PIN.y && measurePivotLinked(measureWorkshop,r.def)))
+            keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.pin,
+              need: ['flag:' + M.left, 'flag:' + M.right, 'ab:pogo', ...(authored ? ['flag:' + M.quest] : [])],
+              ...(authored ? { stand:{x:e.x,y:e.y} } : {}) });
+        }
       }
       if (e.type === 'sogdRail') keyItems.push({
         room: ri, x: e.x - RAIL_STEPS, y: e.y, key: 'flag:' + SOGD_RAIL,

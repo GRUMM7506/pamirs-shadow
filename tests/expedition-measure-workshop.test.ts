@@ -48,12 +48,13 @@ function installRooms(passage: 'closed' | 'paired' | 'one-sided' = 'closed') {
 }
 
 function fixture(part: MeasurePart, def: RoomDef, save = newSave()) {
-  const x = part === 'left' ? 7 : part === 'right' ? 21 : 126;
-  const y = part === 'zarrina' ? 36 : 25;
+  const x = part === 'left' ? 7 : part === 'right' ? 21 : part === 'pin' ? 13 : 126;
+  const y = part === 'zarrina' ? 36 : part === 'pin' ? 43 : 25;
   const ent = new MarketMeasure(x, y, part);
   const input = new Input(), recorded: string[] = [], toastMsg = vi.fn();
   const ctx = {
-    input, modal: null as DialogModal | null, def, save, toastMsg,
+    input, modal: null as DialogModal | null, def, save, toastMsg, time: 0, ring: vi.fn(),
+    has: (ability: 'pogo') => save.abilities.includes(ability),
     player: { cx: ent.cx, cy: ent.cy, onGround: true, inWater: false },
     autosave: () => recorded.push(serialize(save)),
   };
@@ -66,8 +67,8 @@ function fixture(part: MeasurePart, def: RoomDef, save = newSave()) {
     input.feed(mask('confirm')); m.update(p);
     if (m.done) ctx.modal = null;
   };
-  expect(ent.cx).toBe(x * TILE + 8);
-  return { save, ctx, toastMsg, recorded, press, advance };
+  expect(ent.cx).toBe(x * TILE + (part === 'pin' ? 12 : 8));
+  return { save, ctx, ent, p, toastMsg, recorded, press, advance };
 }
 
 test.each(['left', 'right'] as const)('independent pans: %s first, duplicate, then other', first => {
@@ -168,4 +169,93 @@ test('in authored Market only real Light plus final line grants the standard; ol
   reloaded.press(); reloaded.advance();
   expect(reloaded.save.coins).toBe(48);
   expect(reloaded.recorded).toHaveLength(1);
+});
+
+test('authored Counterweight only records the ordered genuine Pogo, then an actual grounded reweigh records proof', () => {
+  setLang('en');
+  const rooms = installRooms('paired');
+  const s = newSave();
+  const pin = fixture('pin', rooms.pivot, s);
+  s.abilities.push('pogo');
+  expect(pin.ent.onHit(pin.p, 1, 1, 'pogo')).toBe(false); // no order or samples
+  s.flags[M.quest] = 1;
+  s.flags[M.left] = 1;
+  expect(pin.ent.onHit(pin.p, 1, 1, 'pogo')).toBe(false); // single sample
+  s.flags[M.right] = 1;
+  expect(pin.ent.onHit(pin.p, 1, 1, 'melee')).toBe(false);
+  expect(pin.toastMsg.mock.lastCall?.[0]).toBe('The wedge won’t move from the side.');
+  s.abilities.length = 0;
+  expect(pin.ent.onHit(pin.p, 1, 1, 'pogo')).toBe(false); // kind alone is not the ability
+  s.abilities.push('pogo');
+  const decoy = new MarketMeasure(14, 43, 'pin');
+  expect(decoy.onHit(pin.p, 1, 1, 'pogo')).toBe(false);
+  expect(s.flags[M.pin]).toBeUndefined();
+  expect(pin.recorded).toEqual([]);
+  const sealed = installRooms('one-sided');
+  pin.ctx.def = sealed.pivot;
+  expect(pin.ent.onHit(pin.p, 1, 1, 'pogo')).toBe(false);
+  pin.ctx.def = installRooms('paired').pivot;
+  expect(pin.ent.onHit(pin.p, 1, 1, 'pogo')).toBe(true);
+  expect(pin.ent.onHit(pin.p, 1, 1, 'pogo')).toBe(false);
+  expect([s.flags[M.pin], s.flags[M.verified], s.coins, pin.ent.hittable, pin.ent.solidHit]).toEqual([1, undefined, 0, false, false]);
+  expect(pin.recorded.map(deserialize).map(r => r.flags[M.pin])).toEqual([1]);
+  expect(pin.toastMsg.mock.lastCall?.[0]).toBe('The axle is free. Return to the Workshop and weigh either pan again.');
+  expect(s.flags['sogd_public:open']).toBeUndefined();
+  expect(s.flags['design:lift']).toBeUndefined();
+
+  const loaded = deserialize(pin.recorded[0]!);
+  const pan = fixture('left', rooms.workshop, loaded);
+  pan.ctx.player.onGround = false;
+  pan.press();
+  expect(loaded.flags[M.verified]).toBeUndefined();
+  pan.ctx.player.onGround = true;
+  pan.press();
+  expect(loaded.flags[M.verified]).toBe(1);
+  expect([loaded.flags[M.sample], loaded.coins]).toEqual([1, 0]);
+  pan.press();
+  expect(pan.recorded).toHaveLength(1);
+});
+
+test('repair-only import needs a reweigh, then interrupted final delivery replays and opens a repeatable counter comparison', () => {
+  setLang('tg');
+  const { workshop } = installRooms('paired');
+  const s = newSave();
+  s.coins = 19;
+  s.flags = { [M.quest]: 1, [M.left]: 1, [M.right]: 1, [M.pin]: 1 };
+  const early = fixture('zarrina', market, s);
+  early.press();
+  expect(early.ctx.modal).toBeNull();
+  expect(early.toastMsg.mock.lastCall?.[0]).toContain('таъмир');
+  const pan = fixture('right', workshop, deserialize(serialize(s)));
+  pan.press();
+  expect(pan.save.flags[M.verified]).toBe(1);
+  const first = fixture('zarrina', market, pan.save);
+  first.press();
+  expect(first.ctx.modal?.script).toHaveLength(3);
+  first.advance(); first.advance();
+  expect([first.save.coins, first.save.flags[M.quest], first.recorded.length]).toEqual([19, 1, 0]);
+  first.ctx.modal = null;
+  first.press();
+  expect(first.ctx.modal).toHaveProperty('i', 0);
+  const fromDisk = fixture('zarrina', market, deserialize(serialize(first.save)));
+  fromDisk.press();
+  fromDisk.advance(); fromDisk.advance(); fromDisk.advance();
+  expect([fromDisk.save.coins, fromDisk.save.flags[M.quest], fromDisk.recorded.length]).toEqual([67, 2, 1]);
+
+  const done = fixture('zarrina', market, deserialize(fromDisk.recorded[0]!));
+  const draw = { fillStyle: '', fillRect: vi.fn(), save() {}, translate() {}, drawImage() {}, restore() {} };
+  function weightAt(time: number, position: number) {
+    done.ctx.player.cx += 40; // draw only the local prop, not the contextual UI label
+    draw.fillRect.mockClear();
+    done.ctx.time = time;
+    done.ent.render(draw as unknown as CanvasRenderingContext2D, done.p, 0, 0);
+    expect(draw.fillRect).toHaveBeenCalledWith(position, -6, 3, 2);
+    done.ctx.player.cx -= 40;
+  }
+  weightAt(0, 21); // new public stand exists on reload, resting on the left
+  done.press(); done.advance(); // ask to compare; no persistent state changes
+  weightAt(42, 34);
+  weightAt(90, 21);
+  expect(done.save.coins).toBe(67);
+  expect(done.recorded).toEqual([]);
 });

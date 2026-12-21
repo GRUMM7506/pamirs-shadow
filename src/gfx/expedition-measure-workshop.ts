@@ -1,5 +1,5 @@
 import { TILE } from '../config';
-import { isAuthoredMeasureRoom,MEASURE_WORKSHOP_STAIRS,MEASURE_WORKSHOP_STANDS } from '../world/expedition-measure-workshop';
+import { isAuthoredMeasureRoom,MEASURE_WORKSHOP_SIDESTEPS,MEASURE_WORKSHOP_STAIRS,MEASURE_WORKSHOP_STANDS } from '../world/expedition-measure-workshop';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
 
@@ -57,6 +57,20 @@ export function measureWorkshopArchitecture(room:RoomDef) {
       px(l*t,y*t-1,w,2,'#8a6b58');
       px(l*t+3,y*t+1,w-4,3,'#654a40');
     }
+    // Two wooden ladders are socketed into the actual retaining wall, with
+    // a metal saddle beside each one-way resting plank. Nothing floats.
+    for(const x of [1.15,4.35]){
+      px(x*t,6*t,5,floor-6*t,'#533d3b');
+      px(x*t+1,6*t,1,floor-6*t,'#9a7259');
+    }
+    for(const [l,r,y] of MEASURE_WORKSHOP_SIDESTEPS){
+      const a=l*t,b=y*t;
+      px(a,b+1,(r-l+1)*t,3,'#865d48');
+      px(a+3,b+1,(r-l+1)*t-6,1,'#b28a64');
+      for(const x of [1.15,4.35])px(x*t-2,b+2,8,4,'#746f62');
+    }
+    px(0,6*t-2,22,6,'#896451');
+    px(16,6*t+4,4,5*t-5,'#aa8261');
     const threshold=59*t;
     px(threshold-6,6*t-2,22,6,'#896451');
     px(threshold-6,6*t+4,4,5*t-5,'#aa8261');

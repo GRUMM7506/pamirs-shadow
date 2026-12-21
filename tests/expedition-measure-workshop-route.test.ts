@@ -89,18 +89,17 @@ function goodSave(){
 const gate=(j:Walker)=>j.p.ents.find((e):e is Gate=>e instanceof Gate&&e.flag===M.quest);
 const use=(j:Walker)=>{j.tick(10);j.tick(1,'up');j.tick(1);};
 
-test('104 authors one dry workshop face and preserves the independent Daylight rail and Market exits',()=>{
+test('104 preserves the original dry workshop east face and the independent Daylight rail and Market exits',()=>{
   expect(checkRoomShape(workshop)).toEqual([]);
   expect([workshop.x,workshop.y,workshop.footprint]).toEqual([-30,1,['11','10']]);
   for(const openings of [previewOpenings(daylight,workshop,-1,0),previewOpenings(workshop,daylight,2,0)]){
     expect(openings.length).toBeGreaterThan(0);
     expect(openings.map(o=>o.gates)).toEqual(openings.map(()=>[M.quest]));
   }
-  expect(EXPEDITION.some(r=>r.id==='r_measure_pivot')).toBe(false);
   const {map,ents}=parseRoom(workshop);
   for(const b of boundaries(workshop))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===59&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x===59||x===0)&&y>=6&&y<=10?T.EMPTY:T.SOLID);
   }
   for(const [part,x] of Object.entries(MEASURE_WORKSHOP_STANDS).filter(([key])=>key!=='y')){
     const y=MEASURE_WORKSHOP_STANDS.y;
@@ -169,11 +168,11 @@ test('an incompatible saved address recovers without creating a request or touch
 
 
 test('bounded world requires both real readings but not a post-repair reading before the Pivot exists', () => {
-  // Close the real east exit only for this isolated validator fixture and
+  // Close both real exits only for this isolated validator fixture and
   // supply the canonical earlier order on the existing dry entrance deck.
   const isolated = {
     ...workshop,
-    rows: workshop.rows.map((row, y) => y >= 6 && y <= 10 ? row.slice(0, 59) + '#' : row),
+    rows: workshop.rows.map((row, y) => y >= 6 && y <= 10 ? '#' + row.slice(1, 59) + '#' : row),
     ents: [...(workshop.ents ?? []).filter(e => e.type !== 'gate'),
       { type: 'marketMeasure', x: 55, y: 10, part: 'zarrina' }],
   };

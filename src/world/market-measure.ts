@@ -15,6 +15,7 @@ export const MEASURE_REWARD = 48;
 
 export const MEASURE_WORKSHOP = 'r_measure_workshop';
 export const MEASURE_PIVOT = 'r_measure_pivot';
+export const MEASURE_PIVOT_PIN = [13, 43] as const;
 type Site = Pick<RoomDef, 'id' | 'x' | 'y' | 'w' | 'h' | 'footprint'>;
 export function isAuthoredMeasureWorkshop(r: Site | undefined): boolean {
   return !!r && r.id === MEASURE_WORKSHOP && r.x === -30 && r.y === 1 && r.w === 2 && r.h === 2 &&
@@ -30,9 +31,12 @@ export function measureWorkshopLinked(workshop?: RoomDef, daylight?: RoomDef): b
     daylight.footprint?.join('/') === '11/01/01/11' &&
     previewPassages(workshop, daylight, 2, 0).length > 0 && previewPassages(daylight, workshop, -1, 0).length > 0;
 }
+export function isAuthoredMeasurePivot(r: Site | undefined): boolean {
+  return !!r && r.id === MEASURE_PIVOT && r.x === -32 && r.y === 0 && r.w === 2 && r.h === 3 &&
+    r.footprint?.join('/') === '10/11/10';
+}
 export function measurePivotLinked(workshop?: RoomDef, pivot?: RoomDef): boolean {
   return !!workshop && !!pivot && isAuthoredMeasureWorkshop(workshop) &&
-    pivot.id === MEASURE_PIVOT && pivot.x === -32 && pivot.y === 0 &&
-    pivot.footprint?.join('/') === '10/11/10' &&
+    isAuthoredMeasurePivot(pivot) &&
     previewPassages(workshop, pivot, -1, 0).length > 0 && previewPassages(pivot, workshop, 2, 1).length > 0;
 }

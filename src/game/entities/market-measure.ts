@@ -1,21 +1,25 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
+import { fillKeys } from '../../engine/input';
 import { drawText } from '../../gfx/font';
 import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import {
   marketMeasureRoute, marketMeasureScene, marketMeasureStage, marketMeasureStatus, measureFirstSample,
-  measureNoStandard, measurePanLabel, measureRechecked, measureRepeatSample, publicWeighingSign, zarrinaName,
+  measureNoStandard, measurePanLabel, measurePinEarly, measurePinHelp, measurePinNoPogo, measurePinReleased,
+  measurePinSide, measureRechecked, measureRepeatSample, publicWeighingLabel, publicWeighingSign, zarrinaName,
 } from '../../story/expedition-market';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { getRoom } from '../../world/world';
 import {
-  MEASURE as M, MEASURE_PIVOT, MEASURE_REWARD, MEASURE_WORKSHOP, isAuthoredMeasureMarket,
+  MEASURE as M, MEASURE_PIVOT, MEASURE_PIVOT_PIN, MEASURE_REWARD, MEASURE_WORKSHOP, isAuthoredMeasureMarket,
+  isAuthoredMeasurePivot,
   isAuthoredMeasureWorkshop, measurePivotLinked, measureWorkshopLinked,
 } from '../../world/market-measure';
 import { SOGD_DAYLIGHT } from '../../world/sogd-shutters';
 import { Entity, type HitKind } from '../entity';
 import { NPCS } from '../lore';
+import { routeGuidanceMode } from '../route-guidance';
 import type { Play } from '../play';
 import { prompt } from './items';
 import { registerCast } from './npcs';
@@ -39,6 +43,7 @@ export class MarketMeasure extends Entity {
   }
 
   private tilt = 0;
+  private publicSwapStart = -Infinity;
 
   constructor(tx: number, ty: number, readonly part: MeasurePart) {
     super();
@@ -91,6 +96,8 @@ export class MarketMeasure extends Entity {
               scene.save.coins += MEASURE_REWARD;
               remember(scene, M.quest, 2);
               scene.toastMsg(marketMeasureRoute.returned(), TEAL);
+            } : stage === 'done' ? scene => {
+              if (scene.save.flags[M.quest] === 2 && isAuthoredMeasureMarket(scene.def)) this.publicSwapStart = scene.time;
             } : undefined);
           return;
         }
@@ -172,7 +179,34 @@ export class MarketMeasure extends Entity {
     }
   }
 
+  private authoredPivotPin(p: Play): boolean {
+    return expedition && !atlas && !p.rush && isAuthoredMeasurePivot(p.def) &&
+      this.x === MEASURE_PIVOT_PIN[0] * TILE && this.y === MEASURE_PIVOT_PIN[1] * TILE + 5;
+  }
+
+  private strikePivotPin(p: Play, kind: HitKind): boolean {
+    const f = p.save.flags;
+    if (!this.authoredPivotPin(p) || !measurePivotLinked(getRoom(MEASURE_WORKSHOP), p.def) || f[M.pin]) return false;
+    if (f[M.quest] !== 1 || !f[M.left] || !f[M.right]) {
+      p.toastMsg(measurePinEarly(), LIGHT);
+      return false;
+    }
+    if (kind !== 'pogo' || !p.has('pogo')) {
+      const mode = routeGuidanceMode(p.save.routeGuidance);
+      p.toastMsg(mode === 'help' && p.has('pogo') ? fillKeys(measurePinHelp(), p.input)
+        : !p.has('pogo') ? measurePinNoPogo() : measurePinSide(), LIGHT);
+      return false;
+    }
+    remember(p, M.pin);
+    this.hittable = this.solidHit = false;
+    p.ring(this.cx, this.cy, 27, LIGHT, 16);
+    p.toastMsg(measurePinReleased(p.save), TEAL);
+    return true;
+  }
+
   override onHit(p: Play, _damage: number, _dir: number, kind: HitKind): boolean {
+    if (this.part === 'pin' && expedition && !atlas && p.def?.id === MEASURE_PIVOT)
+      return this.strikePivotPin(p, kind);
     if (this.part !== 'pin' || !p.save.flags[M.left] || !p.save.flags[M.right] || p.save.flags[M.pin]) return false;
     if (kind !== 'pogo' || !p.has('pogo')) {
       p.toastMsg('Клин зажат весом балки. Ударь строго сверху: {down} + {attack}.', LIGHT);
@@ -218,7 +252,15 @@ export class MarketMeasure extends Entity {
         px('#684546', cx - 11, y - 2, 21, 6);
         px(GOLD, cx - 10, y - 2, 18, 2);
         px(LIGHT, cx - 5, y - 3, 10, 1);
-        drawText(ctx, '↓', cx, y - 28, { align: 'center', color: LIGHT, shadow: null });
+        if (this.authoredPivotPin(p)) {
+          // Contrasting dents locate the vulnerable upper face without an overlay.
+          px('#927353', cx - 7, y - 4, 2, 1);
+          px('#927353', cx + 4, y - 4, 2, 1);
+          if (routeGuidanceMode(p.save.routeGuidance) === 'help' && f[M.quest] === 1 &&
+              f[M.left] && f[M.right] && p.has('pogo') &&
+              Math.hypot(p.player.cx - this.cx, p.player.cy - this.cy) < 60)
+            drawText(ctx, '↓', cx, y - 28, { align: 'center', color: LIGHT, shadow: null });
+        } else drawText(ctx, '↓', cx, y - 28, { align: 'center', color: LIGHT, shadow: null });
       }
       return;
     }
@@ -244,13 +286,16 @@ export class MarketMeasure extends Entity {
       const authored = expedition && !atlas && isAuthoredMeasureMarket(p.def);
       if (done) {
         // Эталон выложен на виду; две чаши и табличка остаются при повторном входе.
-        ctx.fillRect(x + 22, y - 2, 4, 5);
-        ctx.fillRect(x + 32, y - 2, 4, 5);
+        if (authored) this.renderPublicComparison(ctx, p.time, x, y);
+        else {
+          ctx.fillRect(x + 22, y - 2, 4, 5);
+          ctx.fillRect(x + 32, y - 2, 4, 5);
+        }
         ctx.fillRect(x - 20, y - 27, 63, 10);
         drawText(ctx, authored ? publicWeighingSign() : 'ПРОВЕРЬ САМ', x + 11, y - 24, { align: 'center', color: '#233040', shadow: null });
       }
       if (this.near(p)) prompt(p, x + 8, y - 45,
-        authored ? zarrinaName() : 'Заррина');
+        authored ? done ? publicWeighingLabel() : zarrinaName() : 'Заррина');
       return;
     }
 
@@ -327,6 +372,24 @@ export class MarketMeasure extends Entity {
       prompt(p, bx, y - 19, scoped ? measurePanLabel(this.part, repaired) :
         f[M.pin] ? 'Проверить вес' : this.part === 'left' ? 'Подать эталон слева' : 'Подать эталон справа');
     }
+  }
+
+  private renderPublicComparison(ctx: CanvasRenderingContext2D, time: number, x: number, y: number): void {
+    const px = (color: string, dx: number, dy: number, w: number, h: number) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(x + dx, y + dy, w, h);
+    };
+    px('#ad825e', 28, -10, 2, 14); // central support
+    px('#d4af7d', 21, -10, 16, 1); // horizontal beam
+    px(TEAL, 29, -12, 1, 3); // centered pointer
+    px('#c99a69', 22, -9, 1, 7); px('#c99a69', 35, -9, 1, 7);
+    px('#d4af7d', 20, -2, 6, 1); px('#d4af7d', 33, -2, 6, 1);
+    const age = time - this.publicSwapStart;
+    const progress = age < 0 ? 0 : Math.min(1, Math.max(0, (age - 14) / 20));
+    const moving = age > 14 && age < 34;
+    const weight = age < 78 ? 21 + Math.round(progress * 13) : 21;
+    px('#51383c', weight - 1, moving ? -15 : -5, 5, 3);
+    px(TEAL, weight, moving ? -16 : -6, 3, 2);
   }
 
   override lights(p: Play): void {

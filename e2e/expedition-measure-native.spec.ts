@@ -4,7 +4,7 @@ import type {Loop} from '../src/engine/loop';
 import {FannTouch,type FannWindow} from './fann-input';
 import {acceptedTouch,auditTouches,core,dry,J,L,R,shrine,U,wellBoot,type WellNative} from './fixtures/well-native';
 import {acquireShrineLight,day,dayDownToMarket,enterOldMarket,enterWorkshop,finishOrder,m,market,measureBoot,
-  readMeasure,shutters,toZarrina,workDownTo,workEast,workshop,workWestProbe,zarrinaToDaylight} from './fixtures/measure-native';
+  readMeasure,shutters,toZarrina,workDownTo,workEast,workshop,zarrinaToDaylight} from './fixtures/measure-native';
 
 test.use({serviceWorkers:'block'});
 const unsolved={quest:1,pin:0,verified:0,coins:41,visitedFuture:[]};
@@ -56,13 +56,11 @@ test('Measure • earned Light, interrupted order, both normal Daylight routes a
   await zarrinaToDaylight(j);
   await enterWorkshop(j);
   expect(await readMeasure(page)).toMatchObject({room:workshop,quest:1,left:0,right:0,sample:0,pin:0,verified:0,
-    shutters:1,coins:41,westRock:true,visitedFuture:[]});
+    shutters:1,coins:41,westRock:false,visitedFuture:[]});
   await j.capture(info,'measure-real-entry-from-daylight-after-final-line');
-  await workWestProbe(j,page);
   await panPlace(page,j,'left');
   await panPlace(page,j,'right');
-  await workWestProbe(j,page);
-  await j.capture(info,'measure-after-both-west-still-stone');
+  await j.capture(info,'measure-after-both-west-passage-known');
   await workEast(j);
   await j.through([R],day,95);
   await j.drive([],58);
@@ -77,13 +75,13 @@ test('Measure • earned Light, interrupted order, both normal Daylight routes a
   await j.drive([],14);
   const marketAfter=await readMeasure(page);
   expect(marketAfter).toMatchObject({room:market,...unsolved,left:1,right:1,modal:false});
-  expect(marketAfter.toast).toMatch(/на западе камень.*обратно/iu);
+  expect(marketAfter.toast).toMatch(/одинаковый крен.*скрип оси/iu);
   expect(marketAfter.toast).not.toMatch(/под балк|клин|открыл/iu);
-  await j.capture(info,'measure-zarrina-knows-west-is-still-stone');
+  await j.capture(info,'measure-zarrina-identifies-the-creaking-axle');
   expect(await j.boot()).toMatchObject({room:day,bottom:11,...dry});
   await enterWorkshop(j);
   const reload=await readMeasure(page);
-  expect(reload).toMatchObject({...unsolved,left:1,right:1,sample:2,shutters:1,westRock:true});
+  expect(reload).toMatchObject({...unsolved,left:1,right:1,sample:2,shutters:1,westRock:false});
   rightLean(reload.scale);
 });
 
@@ -122,17 +120,16 @@ for(const [language,first] of [['tg','left'],['en','right']] as const){
     expect(await readMeasure(page)).toMatchObject(only);
     const both=await panPlace(page,j,other);
     expect(both).toMatchObject({...unsolved,left:1,right:1});
-    expect(both.toast).toMatch(language==='tg'?/ғарб санг аст.*баргард/iu:/west is solid stone.*return/iu);
-    expect(both.toast).not.toMatch(/wedge|under the beam|фонак|зери болор/iu);
+    expect(both.toast).toMatch(language==='tg'?/аз ғарб ғиҷири меҳвар/iu:/west passage leads to the axle/iu);
+    if(language==='tg')expect(both.toast).not.toMatch(/фонак|зери болор/iu);
     await j.capture(info,'measure-both-pans-shared-tilt-'+language);
-    await workWestProbe(j,page);
-    await workEast(j);
+      await workEast(j);
     await j.through([R],day,100);
     await j.drive([],58);
     await j.stand(day,11);
     await enterWorkshop(j);
     const reentered=await readMeasure(page);
-    expect(reentered).toMatchObject({...unsolved,left:1,right:1,sample:sideKey(other),shutters:0,westRock:true});
+    expect(reentered).toMatchObject({...unsolved,left:1,right:1,sample:sideKey(other),shutters:0,westRock:false});
     rightLean(reentered.scale);
     expect(await j.save()).toMatchObject({flags:{[m.left]:1,[m.right]:1,[m.sample]:sideKey(other)}});
     await dayDownToMarketAfterWorkshop(j);
@@ -190,20 +187,18 @@ test('Measure • trusted one-thumb roundtrip across the real upper seam, lower 
   }finally{await c.close();}
 });
 
-test('Measure • a prior wedge marker cannot falsely verify, repair or pay in the unfinished west',async({page},info)=>{
-  const j=await measureBoot(page,{flags:{[m.quest]:1,[m.left]:1,[m.right]:1,[m.pin]:1,[m.sample]:2},abilities:[...core,'light','double','wall','hook']});
+test('Measure • a prior wedge marker cannot substitute a missing second trial',async({page},info)=>{
+  const j=await measureBoot(page,{flags:{[m.quest]:1,[m.left]:1,[m.pin]:1,[m.sample]:1},abilities:[...core,'light','double','wall','hook']});
   await j.boot();
   await enterWorkshop(j);
   await workDownTo(j,'left');
   await j.drive([U],2);
   await j.drive([],25);
   const r=await readMeasure(page);
-  expect(r).toMatchObject({quest:1,left:1,right:1,pin:1,verified:0,coins:41,visitedFuture:[],westRock:true});
-  rightLean(r.scale);
-  expect(r.toast).toMatch(/на западе камень/iu);
+  expect(r).toMatchObject({quest:1,left:1,right:0,pin:1,verified:0,coins:41,visitedFuture:[],westRock:false});
+  expect(r.toast).toMatch(/на этой чаше результат прежний/iu);
   expect((await j.save()).flags[m.verified]??0).toBe(0);
-  await workWestProbe(j,page);
-  await j.capture(info,'measure-old-pin-no-repair-or-verification');
+  await j.capture(info,'measure-old-pin-no-verification-without-second-trial');
 });
 
 test('Measure • Exploration reports the physical reading, not directions or the unfinished mechanism',async({page},info)=>{
@@ -211,8 +206,8 @@ test('Measure • Exploration reports the physical reading, not directions or th
   await j.boot();
   await enterWorkshop(j);
   const both=await panPlace(page,j,'left');
-  expect(both).toMatchObject({left:1,right:1,quest:1,westRock:true,coins:41});
-  expect(both.toast).toMatch(/стрелка клонится вправо.*сплошная кладка/iu);
+  expect(both).toMatchObject({left:1,right:1,quest:1,westRock:false,coins:41});
+  expect(both.toast).toMatch(/двух проб стрелка отклонилась в одну сторону/iu);
   expect(both.toast).not.toMatch(/вернис|обратно|шахт|клин|под балк|открыл/iu);
   await j.capture(info,'measure-exploration-observation-only');
 });
