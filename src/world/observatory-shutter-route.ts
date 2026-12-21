@@ -1,3 +1,5 @@
+import {isAuthoredObservatoryBeacon} from './observatory-beacon-route';
+import {OBSERVATORY as O} from './observatory';
 import {previewPassages} from './preview-passages';
 import type {RoomDef} from './room';
 
@@ -16,7 +18,9 @@ export function isAuthoredObservatoryShutter(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'
 
 /** Future gallery work may advertise the beacon only when its real pair exists. */
 export function observatoryBeaconLinked(shutter:RoomDef|undefined,beacon:RoomDef|undefined):boolean{
-  return !!shutter&&!!beacon&&isAuthoredObservatoryShutter(shutter)&&previewPassages(shutter,beacon,3,0).length>0;
+  if(!shutter||!beacon||!isAuthoredObservatoryShutter(shutter)||!isAuthoredObservatoryBeacon(beacon))return false;
+  const exact=(all:string[][])=>all.length===4&&all.every(keys=>keys.length===1&&keys[0]===O.shutter);
+  return exact(previewPassages(shutter,beacon,3,0))&&exact(previewPassages(beacon,shutter,-1,0));
 }
 
 export const OBSERVATORY_SHUTTER_SHELTERS=[

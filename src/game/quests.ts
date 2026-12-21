@@ -1,3 +1,4 @@
+import { STAR_BEACON_COPY } from '../story/expedition-observatory-beacon';
 import { previewPassages } from '../world/preview-passages';
 import { STAR_SHUTTER_JOURNAL } from '../story/expedition-observatory-shutter';
 import { isAuthoredObservatoryShutter, observatoryBeaconLinked } from '../world/observatory-shutter-route';
@@ -595,8 +596,11 @@ const EXPEDITION_OBSERVATORY_JOURNAL:QuestDef={
   hint:s=>{
     const lang=getLang();
     if(flag(s,O.beacon)>0)return guidanceLocale(lang,STAR_SHUTTER_JOURNAL.beacon);
-    if(observatoryBeaconLinked(getRoom('p_star_shutter'),getRoom('p_star_beacon')))return OBSERVATORY_QUEST.hint(s);
-    return guidanceLocale(lang,routeGuidanceMode(s.routeGuidance)==='explore'?STAR_SHUTTER_JOURNAL.explore:
+    const mode=routeGuidanceMode(s.routeGuidance);
+    if(observatoryBeaconLinked(getRoom('p_star_shutter'),getRoom('p_star_beacon'))&&flag(s,O.shutter)>0){
+      return guidanceLocale(lang,mode==='help'?STAR_BEACON_COPY.journalHelp:STAR_BEACON_COPY.journalDark);
+    }
+    return guidanceLocale(lang,mode==='explore'?STAR_SHUTTER_JOURNAL.explore:
       flag(s,O.shutter)>0?STAR_SHUTTER_JOURNAL.recorded:STAR_SHUTTER_JOURNAL.hint);
   },
   get after(){return guidanceLocale(getLang(),STAR_SHUTTER_JOURNAL.after);},

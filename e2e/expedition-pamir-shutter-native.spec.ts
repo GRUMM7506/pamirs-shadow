@@ -9,11 +9,10 @@ import {
   gallery,galleryToControl,galleryToLookout,lookoutBackToWorkingShelf,lens,lit,placeOnGalleryNegativeStand,prepareGallery,quest,readShutter,realKit,
   returnToEaves,openActualShutterJournal,closeShutterJournal,shutter,shutterBoot,shutterEdge,throughBothRings,toFarhod,untouchedShutter,waitGalleryGust,
 } from './fixtures/shutter-native';
-import {J,R,U} from './fixtures/well-native';
+import {J,U} from './fixtures/well-native';
 
-const lockedFutures=[shutterEdge.beacon,shutterEdge.copper,shutterEdge.lowerRoot] as const;
-const closedWords=/no way farther yet|stone|rock|sealed|санг|кам(ень|нем)|пород/iu;
-const speaksTruth=(text:string)=>text.includes('shutter')&&closedWords.test(text)&&!/(hold|light|charge|ignite) (?:the |your )?(?:lamp|beacon|charog|light)/iu.test(text);
+const sealedFutures=[shutterEdge.copper,shutterEdge.lowerRoot] as const;
+const eastAndFutures=[shutterEdge.beacon,...sealedFutures] as const;
 
 test.use({serviceWorkers:'block'});
 
@@ -23,7 +22,9 @@ test('Shutter Gallery • real Farhod consent, both Eaves hook targets, gust den
   await toFarhod(j);
   const interrupted=await finishFarhodTalk(page,j,true);
   expect(interrupted.line).toBe(interrupted.story!.length-1);
-  expect(speaksTruth(interrupted.story!.map(line=>line.text).join(' '))).toBe(true);
+  const startWords=interrupted.story!.map(line=>line.text).join(' ');
+  expect(startWords).toMatch(/shutter/iu);
+  expect(startWords).toMatch(/lens/iu);
   expect((await j.save()).flags[quest]??0).toBe(0);
   expect((await j.save()).flags['talk:q_observatory_start']??0).toBe(0);
   await j.drive([],150);
@@ -36,7 +37,7 @@ test('Shutter Gallery • real Farhod consent, both Eaves hook targets, gust den
   expect((await j.save()).flags).toMatchObject({[quest]:1,'talk:q_observatory_start':1});
   const beforeJournal=await openActualShutterJournal(page,j);
   expect(beforeJournal).toMatchObject({id:'observatory',done:false,progress:[0,2],
-    text:expect.stringMatching(/overhang shelters the winch from the wind/iu)});
+    text:expect.stringMatching(/shutter|winch/iu)});
   await j.drive([],30);
   await j.capture(info,'shutter-journal-actual-pending-quest-before-the-winch');
   await closeShutterJournal(page,j);
@@ -44,8 +45,8 @@ test('Shutter Gallery • real Farhod consent, both Eaves hook targets, gust den
   await throughBothRings(page,j);
   expect(await readShutter(page,[shutterEdge.eaves,shutterEdge.eavesVane])).toMatchObject({room:eaves,stone:[false,true],...healthy});
   await enterShutterGallery(j);
-  expect(await readShutter(page,[shutterEdge.gallery,...lockedFutures])).toMatchObject({
-    room:gallery,feet:28,stone:[false,true,true,true],...oldParcel,...healthy,record:{...untouchedShutter,[quest]:1},
+  expect(await readShutter(page,[shutterEdge.gallery,...eastAndFutures])).toMatchObject({
+    room:gallery,feet:28,stone:[false,false,true,true],...oldParcel,...healthy,record:{...untouchedShutter,[quest]:1},
   });
   await j.capture(info,'shutter-real-eaves-to-gallery-arrival-no-false-neighbor');
   await galleryToControl(page,j);
@@ -75,9 +76,9 @@ test('Shutter Gallery • real Farhod consent, both Eaves hook targets, gust den
   expect((await readShutter(page)).gust).toBeLessThan(calmLimit);
   await j.drive([U],1);
   await j.drive([],12);
-  const opened=await readShutter(page,lockedFutures);
+  const opened=await readShutter(page,eastAndFutures);
   expect(opened).toMatchObject({room:gallery,record:{...untouchedShutter,[quest]:1,[shutter]:1},writes:writes+1,
-    stone:[true,true,true],...oldParcel,...healthy});
+    stone:[false,true,true],...oldParcel,...healthy});
   expect(opened.toast).toMatch(/shutter is secure/iu);
   expect(opened.toast).not.toMatch(/(?:beacon|lamp) (?:opens|is open|ahead)/iu);
   expect(opened.visited).not.toContain(beacon);
@@ -85,8 +86,8 @@ test('Shutter Gallery • real Farhod consent, both Eaves hook targets, gust den
   await j.capture(info,'shutter-secured-still-no-beacon-or-copper-door');
   const journal=await openActualShutterJournal(page,j);
   expect(journal).toMatchObject({id:'observatory',done:false,progress:[1,2],
-    text:expect.stringMatching(/rock still blocks the way onward.+boards lead back to the eaves/iu)});
-  expect(journal.text).not.toMatch(/(?:beacon|copper|lens)/iu);
+    text:expect.stringMatching(/beacon|lamp|lantern|lens/iu)});
+  expect(journal.text).not.toMatch(/copper|saddle/iu);
   await j.drive([],30);
   await j.capture(info,'shutter-journal-records-closed-future-and-real-return');
   await closeShutterJournal(page,j);
@@ -107,8 +108,8 @@ test('Shutter Gallery • real Farhod consent, both Eaves hook targets, gust den
   const beforeRepeat=await waitGalleryGust(page,j,'calm');
   await j.drive([U],1);
   await j.drive([],15);
-  expect(await readShutter(page,lockedFutures)).toMatchObject({
-    room:gallery,writes:beforeRepeat.writes,record:{...untouchedShutter,[quest]:1,[shutter]:1},stone:[true,true,true],...oldParcel,...healthy,
+  expect(await readShutter(page,eastAndFutures)).toMatchObject({
+    room:gallery,writes:beforeRepeat.writes,record:{...untouchedShutter,[quest]:1,[shutter]:1},stone:[false,true,true],...oldParcel,...healthy,
   });
 });
 
@@ -120,8 +121,8 @@ for(const q of [0,-2]){
     expect(before.record[quest]).toBe(q);
     await j.drive([U],1);
     await j.drive([],14);
-    const denied=await readShutter(page,lockedFutures);
-    expect(denied).toMatchObject({room:gallery,writes:before.writes,record:{...untouchedShutter,[quest]:q},stone:[true,true,true],...healthy,...oldParcel});
+    const denied=await readShutter(page,eastAndFutures);
+    expect(denied).toMatchObject({room:gallery,writes:before.writes,record:{...untouchedShutter,[quest]:q},stone:[false,true,true],...healthy,...oldParcel});
     expect(denied.toast).toMatch(/Farhod/iu);
     await j.capture(info,'shutter-live-calm-denies-unearned-quest-'+q);
     await returnToEaves(j);
@@ -141,26 +142,25 @@ test('Shutter Gallery • pending old order plus a numeric fake Hook cannot oper
   const before=await waitGalleryGust(page,j,'calm');
   await j.drive([U],1);
   await j.drive([],14);
-  expect(await readShutter(page,lockedFutures)).toMatchObject({
-    room:gallery,writes:before.writes,record:{...untouchedShutter,[quest]:1},abilities,stone:[true,true,true],...oldParcel,...healthy,
+  expect(await readShutter(page,eastAndFutures)).toMatchObject({
+    room:gallery,writes:before.writes,record:{...untouchedShutter,[quest]:1},abilities,stone:[false,true,true],...oldParcel,...healthy,
   });
   await j.capture(info,'shutter-historical-fake-hook-denied-from-readable-native-winch');
 });
 
-test('Shutter Gallery • old positive latch and completion remain literal, neither future face opens',async({page},info)=>{
+test('Shutter Gallery • old positive latch and completion remain literal; Copper and lower stone never open',async({page},info)=>{
   const j=await prepareGallery(page,{flags:{[quest]:2,[shutter]:7,[lit]:1,[lens]:1}},'ru');
   await galleryToControl(page,j);
   const before=await waitGalleryGust(page,j,'calm');
   await j.drive([U],1);
   await j.drive([],18);
-  expect(await readShutter(page,lockedFutures)).toMatchObject({
-    room:gallery,writes:before.writes,record:{[quest]:2,[shutter]:7,[lit]:1,[lens]:1},stone:[true,true,true],...oldParcel,...healthy,
+  expect(await readShutter(page,eastAndFutures)).toMatchObject({
+    room:gallery,writes:before.writes,record:{[quest]:2,[shutter]:7,[lit]:1,[lens]:1},stone:[false,true,true],...oldParcel,...healthy,
   });
   await j.capture(info,'shutter-legacy-open-without-false-beacon-or-copper-passage');
   await galleryToLookout(page,j,()=>j.capture(info,'shutter-real-f11-tread-and-anchored-rail-before-lookout'));
   await j.capture(info,'shutter-real-supported-north-lookout');
-  await j.drive([R],140);
-  expect(await readShutter(page,lockedFutures)).toMatchObject({room:gallery,feet:11,stone:[true,true,true],...healthy});
+  expect(await readShutter(page,eastAndFutures)).toMatchObject({room:gallery,feet:11,stone:[false,true,true],...healthy});
   await lookoutBackToWorkingShelf(page,j);
   await returnToEaves(j);
   await eavesCatchToDome(page,j);
@@ -184,8 +184,8 @@ test('Shutter Gallery • trusted emulated thumb press earns the latch in real c
     await t.mask(BIT.up);
     await advance(3);
     await t.release(false,advance);
-    expect(await readShutter(page,lockedFutures)).toMatchObject({record:{...untouchedShutter,[quest]:2,[shutter]:1},writes:calm.writes+1,
-      stone:[true,true,true],room:gallery,...healthy});
+    expect(await readShutter(page,eastAndFutures)).toMatchObject({record:{...untouchedShutter,[quest]:2,[shutter]:1},writes:calm.writes+1,
+      stone:[false,true,true],room:gallery,...healthy});
     expect((await readShutter(page)).toast).toContain('Парда маҳкам шуд');
     const after=await audit();
     expect(after).toMatchObject({synthetic:0,maxActive:1,keyboard:before.keyboard});
@@ -213,8 +213,8 @@ test('Shutter Gallery • even in calm a real Up away from the latch or in the a
   await waitGalleryGust(page,j,'calm');
   await j.drive([U],1);
   await j.drive([],13);
-  expect(await readShutter(page,lockedFutures)).toMatchObject({
-    room:gallery,record:{[quest]:1,[shutter]:1},writes:calm.writes+1,stone:[true,true,true],...oldParcel,...healthy,
+  expect(await readShutter(page,eastAndFutures)).toMatchObject({
+    room:gallery,record:{[quest]:1,[shutter]:1},writes:calm.writes+1,stone:[false,true,true],...oldParcel,...healthy,
   });
   await j.capture(info,'shutter-same-grounded-short-ray-and-calm-first-success');
 });

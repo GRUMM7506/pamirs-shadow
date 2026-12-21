@@ -1,3 +1,5 @@
+import { STAR_BEACON_END, STAR_BEACON_OFFER } from '../../story/expedition-observatory-beacon';
+import { OBSERVATORY as O } from '../../world/observatory';
 import { STAR_SHUTTER_FARHOD } from '../../story/expedition-observatory-shutter';
 import { observatoryBeaconLinked } from '../../world/observatory-shutter-route';
 import {CAMP_REST_WORDS,campMadinaTalk,campZuhraTalk} from '../../story/expedition-pamir-camp';
@@ -50,6 +52,9 @@ let registered = false;
 function authoredObservatory(p:Play):boolean {
   return expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredObservatory(p.def);
 }
+function observatoryHasLiveBeacon():boolean {
+  return observatoryBeaconLinked(getRoom('p_star_shutter'),getRoom('p_star_beacon'));
+}
 function authoredMadinaLetter(p:Play,id:string):boolean {
   return id==='alpinist'&&authoredObservatory(p)&&pamirLeopardWon(p.save);
 }
@@ -95,6 +100,10 @@ function currentQuest(p: Play, id: string) {
     if(q.id===MADINA_LETTER_TALK){
       // Classic used this marker as the only durable delivery receipt.
       return madina&&(s.flags[MADINA_LETTER_REPORTED]??0)<=0&&test(q.when,s);
+    }
+    if(observatory&&q.id==='q_observatory_done'&&observatoryHasLiveBeacon()){
+      // A legacy opening marker is not the reward receipt; only state 2 is complete.
+      return s.flags[O.quest]===1&&(s.flags[O.beacon]??0)>0;
     }
     const observatoryOffer=observatory&&q.id==='q_observatory_start';
     // Interrupted/imported visits can retain the opening marker without
@@ -232,12 +241,17 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
       return {lines,gift:q.gift,key:'talk:'+q.id};
     }
   }
+  if(q?.id==='q_observatory_done'&&id==='astronom'&&authoredObservatory(p)&&observatoryHasLiveBeacon()){
+    const lines:Talk=STAR_BEACON_END[lang].map((text,i)=>[i===0?'hero':'astronom',text]);
+    return {lines,gift:q.gift,key:'talk:'+q.id,commitOnFinish:true};
+  }
   if (q?.id==='q_observatory_start'&&authoredObservatory(p)){
     const eaves=getRoom(OBSERVATORY_EAVES_ROOM),shutter=getRoom('p_star_shutter');
     const eavesOpen=observatoryEavesOpen(p.def);
     const routeOpen=eavesOpen&&eaves&&shutter&&previewPassages(eaves,shutter,2,0).length>0;
-    if(routeOpen&&!observatoryBeaconLinked(shutter,getRoom('p_star_beacon'))){
-      const lines:Talk=STAR_SHUTTER_FARHOD[lang].map(text=>['astronom',text]);
+    if(routeOpen){
+      const words=observatoryHasLiveBeacon()?STAR_BEACON_OFFER:STAR_SHUTTER_FARHOD;
+      const lines:Talk=words[lang].map(text=>['astronom',text]);
       return {lines,gift:q.gift,key:'talk:'+q.id,commitOnFinish:true};
     }
     if(!routeOpen){
@@ -572,8 +586,9 @@ export class Npc extends Entity {
         ([, m]) =>
           new m.DialogModal(lines, (pl) => {
             if(t.commitOnFinish&&t.key){
-              const shutterOffer=this.id==='astronom'&&t.key==='talk:q_observatory_start'&&authoredObservatory(pl);
-              if(!(shutterOffer||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id))||
+              const farhod=this.id==='astronom'&&authoredObservatory(pl)&&
+                (t.key==='talk:q_observatory_start'||t.key==='talk:q_observatory_done'&&observatoryHasLiveBeacon());
+              if(!(farhod||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id))||
                 pickTalk(pl,this.id).key!==t.key)return;
               pl.save.flags[t.key]=1;
             }

@@ -8,7 +8,7 @@ import type {Lang} from '../../src/game/settings';
 import {healthy,oldAfterDark} from './camp-native';
 import {oldParcel} from './glacier-native';
 import {dome,laterMadina,roadBoot,hopToward,doubleToward} from './road-native';
-import {D,L,R,U,type WellNative} from './well-native';
+import {D,J,L,R,U,type WellNative} from './well-native';
 import {stepDown,straightUp} from './measure-native';
 import type {PauseMenu} from '../../src/ui/pause';
 
@@ -226,7 +226,7 @@ export async function galleryToLookout(page:Page,j:WellNative,upper?:()=>Promise
   await j.drive([],10);
   await hopToward(page,j,gallery,48.2,21);
   const realRungs=[];
-  for(const [x,f] of [[51.5,18],[55.5,15],[58.5,12],[60.15,11]] as const){
+  for(const [x,f] of [[51.5,18],[55.5,15],[58.5,12]] as const){
     const jump=await doubleToward(page,j,gallery,x,f,13);
     // Directional assist may land on the next tread with the ordinary jump
     // before the optional second press. The authentic floor, not mandatory
@@ -234,11 +234,19 @@ export async function galleryToLookout(page:Page,j:WellNative,upper?:()=>Promise
     expect(jump.landed).toMatchObject({room:gallery,bottom:f,grounded:true,hp:5});
     realRungs.push({feet:f,usedDouble:jump.spent});
   }
-  console.log('Actual lookout rungs '+JSON.stringify(realRungs));
+  // A continuous eastward jump clears the shared x60 tread boundary.
+  // A safe f13 stone buttress catches an early drop in a stronger beat;
+  // take a fresh ordinary jump back onto the broad f11 one-way from it.
+  await j.drive([R,J],19);
+  await j.axes('carry through the open upper wind lane',gallery,[[R,'x','more',63.35,180]]);
+  await j.drive([],20);
+  const landing=await j.state();
+  expect(landing).toMatchObject({room:gallery,hp:5,deaths:0});
+  expect([11,13]).toContain(landing.bottom);
+  if(landing.bottom===13)await doubleToward(page,j,gallery,63.5,11,17);
+  await j.stand(gallery,11);
+  console.log('Actual lookout rungs '+JSON.stringify(realRungs)+'; upper feet '+landing.bottom);
   if(upper)await upper();
-  // Take two controlled real hops from the f11 one-way inspection tread to
-  // the granite overlook. A descending early landing can catch f13 below.
-  await doubleToward(page,j,gallery,63.5,11,17);
   await doubleToward(page,j,gallery,67.2,11,17);
   return j.stand(gallery,11);
 }

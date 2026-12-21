@@ -1,3 +1,4 @@
+import {OBSERVATORY_BACK_GATE,observatoryBackReady} from './observatory-beacon-route';
 import { build } from './expedition-build';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 import { SNOW_BOWL_GATE, SNOW_BOWL_ROOM, snowBowlCheckpoint } from './expedition-snow-bowl';
@@ -20,7 +21,7 @@ export function isAuthoredWatchRear(d:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):bo
 /** Imports with an impossible historical address recover before the sealed chain. */
 export function watchRearCheckpoint(save:Parameters<typeof snowBowlCheckpoint>[0]):string {
   const upstream=snowBowlCheckpoint(save);
-  return upstream===SNOW_BOWL_ROOM ? WATCH_REAR_ROOM : upstream;
+  return upstream===SNOW_BOWL_ROOM||observatoryBackReady(save)?WATCH_REAR_ROOM:upstream;
 }
 
 type Box=[number,number,number,number];
@@ -32,8 +33,8 @@ const rooms:readonly Box[]=[
   [40,119,72,129],[68,123,84,164],[64,158,86,164],
 ];
 
-function stoneFor(turn:boolean):Box[] {
-  const air=turn?[...rooms,[73,165,76,168] as Box]:rooms;
+function stoneFor(turn:boolean,beacon:boolean):Box[] {
+  const air=[...rooms,...(turn?[[73,165,76,168]] as Box[]:[]),...(beacon?[[31,105,39,112]] as Box[]:[])];
   const stone:Box[]=[];
   for(let y=1;y<10*CELL_H-1;y++){
     const fill=(x:number)=>WATCH_REAR_MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'
@@ -52,7 +53,7 @@ function sides(floors:readonly number[],left:readonly [number,number],right:read
   return floors.map((f,i)=>[...(i%2===0?left:right),f]);
 }
 
-export function makeWatchRear(bowlLink=false,turnLink=false):RoomDef {
+export function makeWatchRear(bowlLink=false,turnLink=false,beaconLink=false):RoomDef {
   const openings:Box[]=[], ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
     // The two poles meet the upper deck at f11; no free-floating banner.
@@ -84,15 +85,22 @@ export function makeWatchRear(bowlLink=false,turnLink=false):RoomDef {
     openings.push([l,y,r,y]);
     ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:WATCH_REAR_GATE,style:'shutter'});
   }
+  if(beaconLink){
+    const [x,t,b]=a.futureBeacon;
+    openings.push([x,t,x,b]);
+    ents.push({type:'gate',x,y:t,h:b-t+1,flag:OBSERVATORY_BACK_GATE,style:'shutter'},
+      {type:'observatory',x:36,y:112,part:'marker'});
+  }
   return build(WATCH_REAR_ROOM,'Тыл дозора',24,-16,[...WATCH_REAR_MASK],{
     piers:[],sealBoundaries:true,
-    blocks:[...stoneFor(turnLink),[14,11,17,15]],
+    blocks:[...stoneFor(turnLink,beaconLink),[14,11,17,15]],
     steps:[
       ...sides(a.north,[14,22],[20,27]),
       ...sides(a.middle,[39,48],[46,55]),
       [39,48,124],
       ...sides(a.south.slice(0,-1),[68,77],[75,84]),[75,86,161],
       ...(turnLink?[[...a.turnCatch]] as Span[]:[]),
+      ...(beaconLink?[[40,44,113],[40,44,116]] as Span[]:[]),
     ],
     openings,
   },ents,{

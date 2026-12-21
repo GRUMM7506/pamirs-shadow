@@ -179,7 +179,7 @@ test('the supported north lookout has an ordinary safe descent and no future exi
   expect(j.p.hp).toBe(5);
 },30000);
 
-test('exact authored footprint and reversible open Eaves seam preserve all future stone',async()=>{
+test('Gallery has only the exact Eaves and Beacon faces; the future Copper face stays stone',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {T}=await import('../src/engine/tilemap');
   const {boundaries,checkRoomShape,parseRoom}=await import('../src/world/room');
@@ -190,15 +190,15 @@ test('exact authored footprint and reversible open Eaves seam preserve all futur
   expect(checkRoomShape(d)).toEqual([]);
   for(const b of boundaries(d))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===0&&y>=23&&y<=27?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x===0&&y>=23&&y<=27)||(x===89&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
   }
   for(const [x,y] of [a.start,a.station]){
     expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
   }
-  for(const [l,r,y] of [[...a.copper],[a.beacon[0],a.beacon[0],a.beacon[1]]] as const)
+  for(const [l,r,y] of [[...a.copper]] as const)
     for(let x=l;x<=r;x++)expect(map.get(x,y)).toBe(T.SOLID);
-  const closed=['p_star_beacon','p_copper'];
-  expect(closed.map(get)).toEqual([undefined,undefined]);
+  expect(get('p_star_beacon')).toBeDefined();
+  expect(get('p_copper')).toBeUndefined();
   expect(ents.filter(e=>['coins','save','heart','secret','vessel'].includes(e.type))).toEqual([]);
   for(const seam of [previewOpenings(eaves,d,2,0),previewOpenings(d,eaves,-1,1)]){
     expect(seam).toHaveLength(4);

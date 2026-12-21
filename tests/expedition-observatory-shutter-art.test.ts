@@ -20,7 +20,7 @@ import {setLang} from '../src/ui/i18n';
 import {OBSERVATORY as O} from '../src/world/observatory';
 import {makePamirObservatory,OBSERVATORY_LAYOUT} from '../src/world/expedition-observatory';
 import {makeObservatoryEaves} from '../src/world/expedition-observatory-eaves';
-import {observatoryShutter} from '../src/world/expedition-observatory-shutter';
+import {makeObservatoryShutter,observatoryShutter} from '../src/world/expedition-observatory-shutter';
 import {parseRoom} from '../src/world/room';
 import {PAMIR} from '../src/world/rooms/pamir';
 import {putRoom} from '../src/world/world';
@@ -141,7 +141,7 @@ test('all mounted gallery treads use true sockets; no fake collision, seam decal
 });
 
 test('native Farhod Gallery assignment retried after interruption, committed only at final line, no extra payout',async()=>{
-  putRoom(makePamirObservatory(true,true));putRoom(makeObservatoryEaves(true,true));putRoom(observatoryShutter);
+  putRoom(makePamirObservatory(true,true));putRoom(makeObservatoryEaves(true,true));putRoom(makeObservatoryShutter(false));
   const s=newSave();s.bosses=['dark','leopard'];s.abilities.push('hook','light','double','wall');s.coins=17;
   Object.assign(s.flags,{p_watch_route_ready:1,pamir_rope_set:1,pamir_relief_done:1,p_return_report_sent:1});
   const run=(save= s)=>{
@@ -193,7 +193,7 @@ test('native Farhod Gallery assignment retried after interruption, committed onl
 });
 
 test.each([['ru',0],['tg',1],['en',2]] as const)('real Pause navigation opens the %s active Observatory row and its quiet pending status', (lang,i)=>{
-  putRoom(makeObservatoryEaves(true,true));putRoom(observatoryShutter);
+  putRoom(makeObservatoryEaves(true,true));putRoom(makeObservatoryShutter(false));
   setLang(lang);
   try{
     const save=newSave(),input=new Input(),p={save,input,def:observatoryShutter,rush:null,game:{input}} as unknown as Play;

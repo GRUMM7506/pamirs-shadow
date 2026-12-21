@@ -2514,9 +2514,9 @@ test('Обсерватория: победа старым списком, вза
   await page.waitForFunction(()=>!!((window as unknown as W).__game.scene as Play).modal);
   expect(await sceneDialog074(page)).toMatchObject({line:0,length:3});
   await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,12);
-  expect(await sceneDialog074(page)).toMatchObject({line:1,text:expect.stringContaining('Галерея')});
+  expect(await sceneDialog074(page)).toMatchObject({line:1,text:expect.stringMatching(/ставня.+линз/iu)});
   await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,12);
-  expect(await sceneDialog074(page)).toMatchObject({line:2,text:expect.stringContaining('Дальше пока не пройти')});
+  expect(await sceneDialog074(page)).toMatchObject({line:2,text:expect.stringMatching(/ответят на тёплый свет/iu)});
   expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
   await j.snapshot(info,'074-gallery-connected-without-claiming-beacon');
   await resume069(page,j);await feet(j,peak073,14);

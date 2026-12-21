@@ -1,3 +1,4 @@
+import {isAuthoredObservatoryBeacon,OBSERVATORY_BACK_GATE,observatoryBackReady} from '../../world/observatory-beacon-route';
 import {CAMP_LEDGE_SEAL_FLAG,campLedgeSealOpen,isAuthoredPamirCamp,isPamirCampLedge} from '../../world/pamir-camp-route';
 import {GLACIER_LEDGE_GATE,GLACIER_SHRINE_GATE,glacierLedgeReady,glacierShrineReady,isAuthoredGlacier,isGlacierLedgeGateFace} from '../../world/pamir-glacier-route';
 import {isPamirRoadDoorFace,PAMIR_ROAD_DOOR_RULE} from '../../world/expedition-pamir-road';
@@ -150,6 +151,8 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
   if(expedition&&!atlas&&p.def){
+    if(flag===OBSERVATORY_BACK_GATE&&(isAuthoredObservatoryBeacon(p.def)||isAuthoredWatchRear(p.def)))
+      return observatoryBackReady(p.save);
     if(flag===CAMP_LEDGE_SEAL_FLAG&&isPamirCampLedge(p.def))return !p.rush&&campLedgeSealOpen(p.save);
     if(flag===GLACIER_LEDGE_GATE&&isGlacierLedgeGateFace(p.def))return glacierLedgeReady(p.save,p.has('hook'));
     if(flag===GLACIER_SHRINE_GATE&&isAuthoredGlacier(p.def))return glacierShrineReady(p.save);
