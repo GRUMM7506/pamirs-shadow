@@ -1,9 +1,14 @@
 import { build } from './expedition-build';
+import { MILL_COUNTERWEIGHT_CLUTCH } from './expedition-mill-counterweight';
 import type { RoomDef } from './room';
 
 export const MILL_DRIVE_ROOM='v_mill_drive';
 export const MILL_DRIVE_BRAKE='mill_brake';
 export const MILL_DRIVE_RETURN='mill_return';
+export const MILL_DRIVE_DRYING_GATE='all:'+MILL_COUNTERWEIGHT_CLUTCH+','+MILL_DRIVE_BRAKE;
+export function millDriveDryingReady(flags:Readonly<Record<string,number>>):boolean {
+  return (flags[MILL_COUNTERWEIGHT_CLUTCH]??0)>0&&(flags[MILL_DRIVE_BRAKE]??0)>0;
+}
 export const MILL_DRIVE_LAYOUT={
   shaft:[0,6,10], start:[5,10], mechanism:[32,4], brake:[31,10], release:[75,28],
   drying:[119,6,10], chute:[73,76,33],
@@ -20,20 +25,21 @@ export function isAuthoredMillDrive(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footpri
   return r.id===MILL_DRIVE_ROOM&&r.x===0&&r.y===-18&&r.w===4&&r.h===2&&r.footprint?.join('/')==='1111/0010';
 }
 
-export function makeMillDrive():RoomDef {
-  const a=MILL_DRIVE_LAYOUT,[sx,st,sb]=a.shaft;
+export function makeMillDrive(gallery=false):RoomDef {
+  const a=MILL_DRIVE_LAYOUT,[sx,st,sb]=a.shaft,[gx,gt,gb]=a.drying;
   return build(MILL_DRIVE_ROOM,'Привод колеса',0,-18,footprint,{
     piers:[],sealBoundaries:true,
     blocks:[
       [1,1,13,5],[14,1,23,4],[24,1,38,2],[39,1,58,3],[59,1,91,4],
-      [92,1,115,5],[115,1,118,16],
+      [92,1,118,5], ...(gallery?[[115,11,118,16] as [number,number,number,number]]:[[115,1,118,16] as [number,number,number,number]]),
       ...a.floors.map(([l,r,f]):[number,number,number,number]=>[l,f,r,l>=60&&r<90?32:16]),
     ],
-    openings:[[sx,st,sx,sb]],
+    openings:[[sx,st,sx,sb],...(gallery?[[gx,gt,gx,gb] as [number,number,number,number]]:[])],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'millDrive',x:a.mechanism[0],y:a.mechanism[1],authoredDrive:true},
     {type:'millBrake',x:a.brake[0],y:a.brake[1],needsClutch:true},
+    ...(gallery?[{type:'gate',x:gx,y:gt,h:5,flag:MILL_DRIVE_DRYING_GATE,style:'bars'}]:[]),
     {type:'lever',x:a.release[0],y:a.release[1],flag:MILL_DRIVE_RETURN,millPrep:true},
     {type:'sign',x:5,y:10,dir:'left',wall:true,
       text:'Назад — Шахта противовеса. Здесь рабочий ход под большим колесом.',
@@ -52,12 +58,13 @@ export function makeMillDrive():RoomDef {
       textTg:'Фишанг омода аст. Роҳи поён ҳанӯз сангбанд аст; аз зинаҳо баргард.',
       textEn:'Linkage set. The lower chute is still blocked; take the steps back.'},
     {type:'sign',x:110,y:10,wall:true,
-      text:'Кромка сушильни за кладкой. Восточного выхода нет.',
-      textTg:'Хушкхона паси девори сангист. Ба шарқ роҳ нест.',
-      textEn:'The drying gallery is beyond the masonry. There is no eastern exit.'},
+      text:gallery?'За решёткой сушат зерно. Тяга решётки идёт от колеса.':'Кромка сушильни за кладкой. Восточного выхода нет.',
+      textTg:gallery?'Паси панҷара ғалла хушк мешавад. Панҷара ба чарх пайваст аст.':'Хушкхона паси девори сангист. Ба шарқ роҳ нест.',
+      textEn:gallery?'Grain dries beyond the grille. The grille linkage runs from the wheel.':'The drying gallery is beyond the masonry. There is no eastern exit.'},
   ],{
     zone:'varzob',indoor:true,dark:.24,sceneryDensity:0,platformRating:4,puzzleRating:2,
     decorations:[{kind:'lantern',x:8,y:11},{kind:'lantern',x:30,y:11},{kind:'lantern',x:55,y:10},{kind:'lantern',x:73,y:29},{kind:'lantern',x:108,y:11}],
-    note:'Стопор большого колеса и тяга погрузки. Западный выход в Шахту открыт; кладка с востока и под погрузкой остаётся закрытой.',
+    note:gallery?'Механика колеса поднимает восточную решётку. Западный выход в Шахту открыт; под погрузкой спуск ещё заложен.'
+      :'Стопор большого колеса и тяга погрузки. Западный выход в Шахту открыт; кладка с востока и под погрузкой остаётся закрытой.',
   });
 }

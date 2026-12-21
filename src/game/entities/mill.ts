@@ -1,4 +1,6 @@
-import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT } from '../../world/expedition-mill-drive';
+import { MILL_DRYING_ROOM,millDryingLinked } from '../../world/expedition-mill-drying';
+import { getRoom } from '../../world/world';
+import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,millDriveDryingReady } from '../../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_LAYOUT } from '../../world/expedition-mill-counterweight';
 import type { Solid } from '../../engine/tilemap';
 import { TILE } from '../../config';
@@ -123,8 +125,11 @@ export class MillBrake extends Entity {
       }
       p.save.flags[MILL_DRIVE_BRAKE] = 1;
       p.toastMsg(this.needsClutch
-        ? local('Колесо пошло. Кладка у сушильни ещё закрыта.','Чарх ба гардиш даромад. Роҳи хушкхона ҳанӯз сангбанд аст.',
-          'The wheel is turning. The drying gallery is still blocked by masonry.')
+        ? millDryingLinked(p.def,getRoom(MILL_DRYING_ROOM))
+          ? local('Колесо пошло. Восточная решётка поднялась.','Чарх ба гардиш даромад. Панҷараи шарқӣ боло рафт.',
+            'The wheel is turning. The eastern grille is up.')
+          : local('Колесо пошло. Кладка у сушильни ещё закрыта.','Чарх ба гардиш даромад. Роҳи хушкхона ҳанӯз сангбанд аст.',
+            'The wheel is turning. The drying gallery is still blocked by masonry.')
         : p.save.flags.mill_clutch ? 'Колесо пошло! В сушильню можно пройти.' : 'Стопор снят. Осталась муфта в Шахте противовеса.', '#ffd46b');
       sound.sfx('lever');
       p.autosave();
@@ -141,7 +146,7 @@ export class MillBrake extends Entity {
 
 /** Сухое зерно на полке и мешок с хлебом, который остаётся после доставки. */
 export class MillCargo extends Entity {
-  constructor(tx: number, ty: number, readonly display: boolean) {
+  constructor(tx: number, ty: number, readonly display: boolean,readonly authoredDrying=false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -149,22 +154,31 @@ export class MillCargo extends Entity {
     this.h = 16;
   }
 
+  private gone(p:Play):boolean {
+    return !!p.save.flags['qi:mill_flour']||(this.authoredDrying&&p.save.flags['q:mill_flour']===2);
+  }
+
   override onTouch(p: Play): void {
-    if (this.display || p.save.flags['qi:mill_flour'] || !p.save.flags.mill_brake || !p.save.flags.mill_clutch) return;
+    if(this.display||this.gone(p)||!(this.authoredDrying?millDriveDryingReady(p.save.flags):p.save.flags.mill_brake&&p.save.flags.mill_clutch))return;
     p.save.flags['qi:mill_flour'] = 1;
-    p.questNote = { head: 'Мешок снят с сушилки', name: 'Последний помол', color: '#ffd46b', t: 0 };
-    p.toastMsg('На мешке два имени: Халим и Юсуф. Вернись к Халиму на склад. В приводе есть спуск.', '#ffd46b');
+    p.questNote = { head: this.authoredDrying?local('Мешок снят с сушилки','Халта аз хушккунак гирифта шуд','Sack taken from the drying rack'):'Мешок снят с сушилки',
+      name: this.authoredDrying?local('Последний помол','Охирин ордкунӣ','The Last Milling'):'Последний помол', color: '#ffd46b', t: 0 };
+    p.toastMsg(this.authoredDrying
+      ? local('На мешке имена Халима и Юсуфа. Вернись на запад: Привод, Шахта, Лоток, Склад.',
+        'Дар халта номи Ҳалим ва Юсуф аст. Ба ғарб баргард: Гардонанда, Нақб, Нова, Анбор.',
+        'Halim and Yusuf are named on the sack. Head back west: Drive, Shaft, Tray, Store.')
+      : 'На мешке два имени: Халим и Юсуф. Вернись к Халиму на склад. В приводе есть спуск.', '#ffd46b');
     sound.sfx('chest');
     p.autosave();
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    if (this.display ? p.save.flags['q:mill_flour'] !== 2 : !!p.save.flags['qi:mill_flour']) return;
+    if (this.display ? p.save.flags['q:mill_flour'] !== 2 : this.gone(p)) return;
     drawStoryProp(ctx, 'millSack', x + 12, y + 16, +this.display);
   }
 
   override lights(p: Play): void {
-    if (!this.display && !p.save.flags['qi:mill_flour']) p.lightLayer.add(this.cx, this.cy, 30, '#ffe3a1', 0.3, 0.1);
+    if (!this.display&&!this.gone(p))p.lightLayer.add(this.cx,this.cy,30,'#ffe3a1',0.3,0.1);
   }
 }
 

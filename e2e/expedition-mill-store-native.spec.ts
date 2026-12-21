@@ -16,7 +16,7 @@ const slot='expedition4:pamir_shadow_slot_0';
 const pass='v_pass',store='v_mill_store',sluice='v_mill_sluice',shaft='v_mill_counterweight';
 const left='ArrowLeft',right='ArrowRight',up='ArrowUp',down='ArrowDown',jump='Space';
 const quest='q:mill_flour',sack='qi:mill_flour',purse='coins:v_mill_store:26,10';
-const drive='v_mill_drive',brake='mill_brake',sackWinch='mill_return';
+const drive='v_mill_drive',gallery='v_mill_drying',brake='mill_brake',sackWinch='mill_return';
 const clutch='mill_clutch',shaftPurse='coins:v_mill_counterweight:25,3';
 
 type Fixture={room?:string;abilities?:SaveData['abilities'];flags?:Record<string,number>;legacy?:boolean};
@@ -45,6 +45,7 @@ async function boot(page:Page,mode:Fixture|boolean=false){
     const foe=p.ents.find(e=>'anim' in e&&String(e.anim).startsWith('hopper')&&!e.dead);
     const hopper=foe&&'state' in foe&&'windup' in foe?{x:foe.cx/16,state:foe.state,windup:foe.windup}:null;
     const gate=p.ents.find(e=>'flag' in e&&e.flag==='ab:double') as Gate|undefined;
+    const twin=p.ents.find(e=>'flag' in e&&e.flag==='all:mill_clutch,mill_brake'&&'isOpen' in e) as Gate|undefined;
     const carrier=p.ents.find(e=>'dxT' in e&&'dyT' in e) as MovingPlatform|undefined;
     const cage=p.ents.find(e=>'low' in e&&'high' in e&&'target' in e&&'solid' in e) as MillBalance|undefined;
     const lever=p.ents.find(e=>'flag' in e&&e.flag==='mill_clutch'&&'on' in e) as Lever|undefined;
@@ -53,7 +54,7 @@ async function boot(page:Page,mode:Fixture|boolean=false){
     const solid=(x:number,y:number)=>p.map.get(x,y)===1;
     return {room:p.def.id,x:p.player.cx/16,f:p.player.bottom/16,ground:p.player.onGround,wet:p.player.inWater,
       hp:p.hp,deaths:p.save.deaths,flags:p.save.flags,coins:p.save.coins,items:p.save.collected,abilities:p.save.abilities,
-      saveRoom:p.save.room,saveId:p.save.saveId,gate:gate?.isOpen(p),
+      saveRoom:p.save.room,saveId:p.save.saveId,gate:gate?.isOpen(p),twinGate:twin?.isOpen(p),
       carrier:carrier?{t:carrier.t,x:carrier.x/16,y:carrier.y/16,riding:p.player.bottom===carrier.y&&
         p.player.x+p.player.body.w>carrier.x&&p.player.x<carrier.x+carrier.w}:null,
       preview:margin&&'selected' in margin?{x:margin.x,y:margin.y,known:margin.selected?.room.id}:null,
@@ -222,7 +223,7 @@ test('091 Mill Store: leave unfinished Halim conversation, finish the order only
   await approach(j);await arrive(j);await counter(j);await open(j);
   const offer=(await j.read()).dialog?.lines.join(' ')??'';
   expect(offer).toContain('Шахта над лотком');
-  expect(offer).toContain('Сушильня ещё за кладкой');
+  expect(offer).toContain('решётка закрыта');
   expect(offer).not.toContain('Ремень поднимет решётку сушильни');
   await j.next();await j.photo(info,'091-halim-first-order');
   expect((await j.raw()).flags[quest]).toBeUndefined();
@@ -459,8 +460,10 @@ async function downOnRatchet(j:J){
 async function sealedDriveEdges(page:Page){
   return page.evaluate(()=>{
     const p=(window as unknown as Native).__game.scene as Play;
+    const eastGate=p.ents.find(e=>'flag' in e&&e.flag==='all:mill_clutch,mill_brake'&&'isOpen' in e) as Gate|undefined;
     return {
-      east:[6,7,8,9,10].every(y=>p.map.get(119,y)===1),
+      eastSeam:[6,7,8,9,10].every(y=>p.map.get(119,y)===0),
+      eastLocked:eastGate?.isOpen(p)===false,
       bottom:[73,74,75,76].every(x=>p.map.get(x,33)===1),
     };
   });
@@ -490,24 +493,24 @@ test('094 Drive: real free entry and retreat, brake needs earned clutch, side st
   expect(await contacts()).toContain('pogo');
   expect((await j.raw()).flags).toMatchObject({[clutch]:1,[brake]:1});
   expect((await j.raw()).flags[sackWinch]).toBeUndefined();
-  await j.photo(info,'094-ratchet-released-while-future-mouths-remain-stone');
-  expect(await sealedDriveEdges(page)).toEqual({east:true,bottom:true});
+  await j.photo(info,'094-ratchet-released-and-lower-mouth-remains-stone');
+  expect(await sealedDriveEdges(page)).toEqual({eastSeam:true,eastLocked:false,bottom:true});
   await driveBrakeDock(j,false);await driveSeam(j,false);
   expect(await j.read()).toMatchObject({room:shaft,hp:5,deaths:0,coins:11,items:[]});
   await j.start();expect((await j.raw()).flags).toMatchObject({[clutch]:1,[brake]:1});
 });
 
-test('094 Drive: imported brake-only state is preserved without granting clutch or an unbuilt exit',async({page})=>{
+test('094 Drive: imported brake-only state is preserved without granting clutch or opening the grille',async({page})=>{
   const j=await boot(page,{room:shaft,abilities:['double'],flags:{[brake]:1,[sack]:1,'talk:unrelated':1}});
   await j.walk(41.5);await cageTo(j,11);await j.walk(56.5);await driveSeam(j,true);
-  expect(await sealedDriveEdges(page)).toEqual({east:true,bottom:true});
+  expect(await sealedDriveEdges(page)).toEqual({eastSeam:true,eastLocked:true,bottom:true});
   expect(await j.read()).toMatchObject({flags:{[brake]:1,[sack]:1,'talk:unrelated':1},coins:11,items:[]});
   expect((await j.raw()).flags[clutch]).toBeUndefined();
   await driveSeam(j,false);
   expect(await j.read()).toMatchObject({room:shaft,hp:5,deaths:0});
 });
 
-test('094 Drive: loading station has a deliberate preparation and real ascent, neither future mouth opens',async({page},info)=>{
+test('094 Drive: loading station preparation and real ascent do not bypass gallery requirements',async({page},info)=>{
   const j=await boot(page,{room:shaft,abilities:['double']});
   await j.walk(41.5);await cageTo(j,11);await j.walk(56.5);await driveSeam(j,true);
   await driveBrakeDock(j,true);
@@ -518,7 +521,7 @@ test('094 Drive: loading station has a deliberate preparation and real ascent, n
   expect((await j.raw()).flags[sackWinch]).toBe(1);
   expect((await j.raw()).flags[brake]).toBeUndefined();
   expect((await j.raw()).flags[clutch]).toBeUndefined();
-  expect(await sealedDriveEdges(page)).toEqual({east:true,bottom:true});
+  expect(await sealedDriveEdges(page)).toEqual({eastSeam:true,eastLocked:true,bottom:true});
   await j.photo(info,'094-loading-linkage-and-stone-floor');
   for(let i=0;i<24&&(await j.read()).x>=59;i++)await j.key([jump,left],14,29);
   await j.walk(54.5);await j.stand(drive,10);
@@ -559,5 +562,152 @@ test('094 Drive: the actual two-touch Down + Attack releases the ratchet while a
     expect((await j.raw()).flags[brake]).toBe(1);
     expect(await audit()).toMatchObject({keyboard,synthetic:0,maxActive:2});
     await j.photo(info,'094-real-two-touch-downstrike');
+  }finally{await context.close();}
+});
+
+async function millUpward(j:J,dir:typeof right|typeof left,dest:number,limit=45){
+  for(let i=0;i<limit;i++){
+    const a=await j.read();
+    if(dir===right?a.x>=dest:a.x<=dest)return;
+    await j.key([jump,dir],14,29);
+  }
+  throw Error('Dry stair did not reach '+dest+': '+JSON.stringify(await j.read()));
+}
+
+async function driveEast(j:J){
+  await driveBrakeDock(j,true);
+  await j.walk(37.6);await j.key([jump,right],24,26);await j.walk(74.2);await j.stand(drive,29);
+  await millUpward(j,right,91);
+  await j.walk(116.8);await j.stand(drive,11);
+}
+
+for(const [label,flags] of [
+  ['neither',{}],['clutch only',{[clutch]:1,[sackWinch]:1}],['brake only',{[brake]:1,[sackWinch]:1}],
+] as const){
+  test('095 Gallery: '+label+' does not open the east grille',async({page},info)=>{
+    const j=await boot(page,{room:drive,abilities:['double','pogo'],flags});
+    await j.stand(drive,11);await driveEast(j);
+    expect(await j.read()).toMatchObject({room:drive,twinGate:false,hp:5,deaths:0});
+    await j.key([right],65,12);await j.stand(drive,11);
+    expect((await j.read()).x).toBeGreaterThan(117);
+    expect((await j.raw()).flags[sack]).toBeUndefined();
+    await j.photo(info,'095-east-denied-'+label.replace(' ','-'));
+  });
+}
+
+async function galleryRack(j:J){
+  await j.stand(gallery,28);
+  await j.walk(19);await j.stand(gallery,43);
+  await millUpward(j,right,78.3,65);await j.stand(gallery,10);
+}
+
+async function galleryBack(j:J){
+  await j.walk(19);await j.stand(gallery,43);
+  await millUpward(j,left,6);
+  await j.key([left],60,16);await j.stand(drive,11);
+}
+
+async function returnEastDriveToHalim(j:J){
+  await j.walk(103.5);await j.key([jump,left],22,24);await j.stand(drive,10);
+  await j.walk(75);await j.stand(drive,29);
+  await millUpward(j,left,58.5);await j.walk(54.5);await j.stand(drive,10);
+  await j.walk(31.6);await j.stand(drive,11);
+  await driveBrakeDock(j,false);await driveSeam(j,false);
+  await j.walk(48.5);await j.key([up],1);await j.waitNative('cageHigh',200);
+  await j.walk(41.5);await cageTo(j,64);await closeShaft(j);
+  await j.key([right],50,36);await j.walk(44.5);await j.stand(sluice,48);
+  await j.drop();await j.waitNative('ground',30);await j.stand(store,4);
+  for(let i=0;i<8&&(await j.read()).f<23;i++)await j.drop();
+  await j.stand(store,23);await j.walk(7.4);
+}
+
+test('095 Gallery: actual sack, dry unbroken return to Halim, and payout cannot respawn cargo',async({page},info)=>{
+  const j=await boot(page,{room:drive,abilities:['double','pogo','wall'],flags:{[clutch]:1,[brake]:1,[quest]:1}});
+  await j.stand(drive,11);await driveEast(j);
+  expect(await j.read()).toMatchObject({room:drive,twinGate:true});
+  await j.key([right],40,15);await j.stand(gallery,28);
+  expect((await j.raw()).flags[sack]).toBeUndefined();
+  await j.photo(info,'095-backed-intake');
+  await galleryRack(j);
+  await j.walk(80.3);await j.stand(gallery,10);
+  expect((await j.raw()).flags[sack]).toBe(1);
+  expect((await j.raw()).coins).toBe(11);
+  const futureStone=await page.evaluate(()=>{
+    const p=(window as unknown as Native).__game.scene as Play;
+    return [6,7,8,9,10].every(y=>p.map.get(89,y)===1)
+      &&[13,14,15,16].every(x=>p.map.get(x,17)===1);
+  });
+  expect(futureStone).toBe(true);
+  await j.photo(info,'095-ready-grain-rack');
+  await galleryBack(j);await returnEastDriveToHalim(j);
+  await open(j);await j.finish();
+  expect(await j.raw()).toMatchObject({coins:81,flags:{[quest]:2,[clutch]:1,[brake]:1}});
+  expect((await j.raw()).flags[sack]).toBeUndefined();
+  await j.photo(info,'095-halim-receives-authentically-earned-sack');
+  // The fixture remains on its original Drive checkpoint, but Continue uses
+  // the actual saved state written at the end of Halim's dialogue.
+  await j.start();
+  if((await j.read()).room===store){
+    await counter(j);await open(j);await j.finish();
+  }else{
+    await j.stand(drive,11);await driveEast(j);await j.key([right],40,15);
+    await galleryRack(j);await j.walk(80.3);
+  }
+  expect((await j.raw()).coins).toBe(81);
+  expect((await j.raw()).flags[sack]).toBeUndefined();
+});
+
+test('095 Gallery: Continue after old completed order draws no live cargo and cannot collect it again',async({page})=>{
+  const j=await boot(page,{room:gallery,abilities:['double','pogo','wall'],flags:{[clutch]:1,[brake]:1,[quest]:2}});
+  await galleryRack(j);await j.walk(80.3);await j.stand(gallery,10);
+  expect(await j.read()).toMatchObject({coins:11,flags:{[quest]:2},items:[]});
+  expect((await j.raw()).flags[sack]).toBeUndefined();
+  await galleryBack(j);
+  expect(await j.read()).toMatchObject({room:drive,twinGate:true,hp:5,deaths:0});
+});
+
+test('095 Gallery: old unsupported checkpoints recover on the right stage without dropping a genuine item',async({browser,baseURL})=>{
+  for(const [abilities,flags,room,f] of [
+    [['double'],{[brake]:1,[sack]:1},drive,11],
+    [['pogo'],{[clutch]:1,[brake]:1,[sack]:1},store,32],
+  ] as const){
+    const ctx=await browser.newContext({baseURL,serviceWorkers:'block'});
+    try {
+      const page=await ctx.newPage(),j=await boot(page,{room:gallery,abilities:[...abilities],flags:{...flags,'talk:unrelated':1}});
+      await j.stand(room,f);
+      expect(await j.read()).toMatchObject({room,saveRoom:room,saveId:'',flags:{...flags,'talk:unrelated':1},coins:11,abilities});
+      await j.start();await j.stand(room,f);
+    }finally{await ctx.close();}
+  }
+});
+
+test('095 Gallery: trusted touch crosses the formerly tight upper turn without a wall move',async({browser,baseURL},info)=>{
+  const context=await browser.newContext({viewport:{width:667,height:375},hasTouch:true,isMobile:true,baseURL});
+  try{
+    const page=await context.newPage();
+    await auditTouches(page);
+    const j=await boot(page,{room:gallery,abilities:['double'],flags:{[clutch]:1,[brake]:1}});
+    await j.stand(gallery,28);await j.walk(19);await millUpward(j,right,56);
+    await j.walk(57.4);await j.stand(gallery,21);
+    const cdp=await context.newCDPSession(page);
+    const [jumpTouch,baseStick,rightStick]=await page.evaluate(()=>{
+      const w=window as unknown as FannWindow,v=w.__view(),r=document.getElementById('game')!.getBoundingClientRect();
+      const b=w.__touch.buttons().find(b=>b.id==='jump')!,sy=v.h-v.it-v.ib-55;
+      return [[b.x,b.y,1],[64,sy,2],[84,sy,2]].map(([x,y,id])=>{
+        const u=(x!+v.il)/v.w,k=(y!+v.it)/v.h;
+        return v.rot?{id,x:r.right-k*r.width,y:r.top+u*r.height}:{id,x:r.left+u*r.width,y:r.top+k*r.height};
+      });
+    });
+    const audit=()=>page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
+    const keyboard=(await audit()).keyboard;
+    const send=(type:'touchStart'|'touchMove'|'touchEnd',points:(typeof jumpTouch)[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(p=>p!)});
+    await send('touchStart',[baseStick]);await send('touchMove',[rightStick]);await send('touchStart',[rightStick,jumpTouch]);
+    const mask=await page.evaluate(()=>(window as unknown as Native).__game.input.touchMask);
+    expect(mask&(BIT.right|BIT.jump)).toBe(BIT.right|BIT.jump);
+    await j.tick(23);await send('touchEnd',[]);await j.tick(29);
+    await j.stand(gallery,20);
+    expect((await j.read()).x).toBeGreaterThan(60.3);
+    expect(await audit()).toMatchObject({keyboard,synthetic:0,maxActive:2});
+    await j.photo(info,'095-trusted-touch-upper-turn');
   }finally{await context.close();}
 });

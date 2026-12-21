@@ -1,3 +1,4 @@
+import { MILL_DRYING_ROOM,millDryingLinked } from '../world/expedition-mill-drying';
 import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,MILL_DRIVE_ROOM,isAuthoredMillDrive } from '../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
 import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../world/expedition-mill-sluice';
@@ -494,6 +495,10 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
         'Ремень натянут. В Приводе справа от Шахты колесо всё ещё держит стопор.',
         'Тасма кашида аст. Дар гардонандаи рости нақб боздор ҳанӯз чархро нигоҳ медорад.',
         'The belt is taut. In the Drive to the right of the Shaft, the chock still holds the wheel.');
+      if(millDryingLinked(drive,getRoom(MILL_DRYING_ROOM)))return local(
+        'Восточная решётка Привода открыта. Мешок Халима на верхней раме галереи.',
+        'Панҷараи шарқии Гардонанда боз аст. Халтаи Ҳалим дар чорчӯбаи болоии хушкхона аст.',
+        'The Drive’s eastern grille is open. Halim’s sack is on the gallery’s upper rack.');
       if(drive.rows[MILL_DRIVE_LAYOUT.drying[1]]?.[MILL_DRIVE_LAYOUT.drying[0]]==='#')return local(
         'Колесо работает, сушильня ещё за кладкой. Западный выход ведёт обратно в Шахту.',
         'Чарх кор мекунад, хушкхона ҳанӯз паси девори сангист. Роҳи ғарб ба нақб бармегардад.',

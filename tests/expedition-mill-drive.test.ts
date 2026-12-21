@@ -11,7 +11,7 @@ import { deserialize,newSave,serialize } from '../src/game/save';
 import { questsForJournal } from '../src/game/quests';
 import { EXPEDITION } from '../src/world/expedition';
 import { MILL_COUNTERWEIGHT_ROOM as shaftId,MILL_COUNTERWEIGHT_CLUTCH,makeMillCounterweight } from '../src/world/expedition-mill-counterweight';
-import { MILL_DRIVE_LAYOUT as a,MILL_DRIVE_ROOM as driveId,MILL_DRIVE_BRAKE,MILL_DRIVE_RETURN } from '../src/world/expedition-mill-drive';
+import { MILL_DRIVE_DRYING_GATE,makeMillDrive,MILL_DRIVE_LAYOUT as a,MILL_DRIVE_ROOM as driveId,MILL_DRIVE_BRAKE,MILL_DRIVE_RETURN } from '../src/world/expedition-mill-drive';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
 import { VARZOB } from '../src/world/rooms/varzob';
 import { previewOpenings } from '../src/world/preview-passages';
@@ -75,7 +75,7 @@ function reachBrake(j:J){
   j.walk(23.5);j.stand(driveId,13);j.hop(27.1,11);j.walk(31.75);j.stand(driveId,11);
 }
 
-test('094 connects only reciprocal d107/d109 and is a single dry working room, not a false future corridor',()=>{
+test('094 keeps reciprocal d107/d109 and the new wheel grille, not a false future corridor',()=>{
   expect(checkRoomShape(drive)).toEqual([]);
   expect([drive.x,drive.y,drive.w,drive.h,drive.footprint]).toEqual([0,-18,4,2,['1111','0010']]);
   expect(previewOpenings(shaft,drive,2,0)).toHaveLength(4);
@@ -87,11 +87,12 @@ test('094 connects only reciprocal d107/d109 and is a single dry working room, n
     const x=b.x+Number(Boolean(b.dy))*i,y=b.y+Number(Boolean(b.dx))*i;
     if(map.get(x,y)!==T.SOLID)holes.push([x,y]);
   }
-  expect(holes).toEqual([6,7,8,9,10].map(y=>[0,y]));
+  expect(holes.sort()).toEqual([0,119].flatMap(x=>[6,7,8,9,10].map(y=>[x,y])).sort());
+  expect(ents.filter(e=>e.type==='gate')).toEqual([{type:'gate',x:119,y:6,h:5,style:'bars',flag:MILL_DRIVE_DRYING_GATE}]);
   expect(ents.filter(e=>['millDrive','millBrake','lever'].includes(e.type)).map(e=>[e.type,e.x,e.y])).toEqual([
     ['millDrive',...a.mechanism],['millBrake',...a.brake],['lever',...a.release],
   ]);
-  expect(ents.some(e=>['save','coins','secret','gate','platform','enemy','shrine'].includes(e.type))).toBe(false);
+  expect(ents.some(e=>['save','coins','secret','platform','enemy','shrine'].includes(e.type))).toBe(false);
   const open=new Set(drive.rows.flatMap((row,y)=>Array.from(row, (ch,x)=>ch==='.'?y*120+x:-1).filter(n=>n>=0)));
   const q=[840];
   for(let i=0;i<q.length;i++){
@@ -127,7 +128,7 @@ test('094 real Shaft route and game input: clutch + owned Pogo are required, whi
   expect(s.flags[MILL_DRIVE_BRAKE]).toBeUndefined();
   j.hitDown();
   expect(s.flags[MILL_DRIVE_BRAKE]).toBe(1);
-  expect(j.p.toast?.text).toContain('Кладка');
+  expect(j.p.toast?.text).toContain('Восточная решётка поднялась');
   expect(j.recorded.filter(raw=>deserialize(raw).flags[MILL_DRIVE_BRAKE]===1)).toHaveLength(1);
   j.hitDown();expect(j.recorded.filter(raw=>deserialize(raw).flags[MILL_DRIVE_BRAKE]===1)).toHaveLength(1);
   expect(s.flags[MILL_DRIVE_RETURN]).toBeUndefined();
@@ -151,7 +152,8 @@ test('094 dry lower station can be reached and left on either stair, and ready r
   j.walk(77.1);
   for(const [x,f] of [[79,27],[81,24],[83,21],[85,18],[87,15],[89,12],[91,10]])j.hop(x,f);
   j.walk(113);j.tick(70,'right');j.stand(driveId,11);
-  expect(j.x()).toBeLessThan(115);
+  expect(j.x()).toBeGreaterThan(118);
+  expect(j.x()).toBeLessThan(119);
   j.walk(102.8);j.hop(99,10);j.walk(75.1);j.tick(10);j.stand(driveId,29);
   j.walk(72.9);
   for(const [x,f] of [[71,27],[69,25],[67,22],[65,19],[63,16],[61,13],[59,10]])j.hop(x,f);
@@ -181,14 +183,14 @@ test('094 journal says where unfinished work is; legacy sack and brake-only reco
   expect(hint()).toContain('Шахта противовеса');
   s.flags[MILL_DRIVE_BRAKE]=1;expect(hint()).toContain('Шахта противовеса');
   s.flags[MILL_DRIVE_BRAKE]=0;s.flags[MILL_COUNTERWEIGHT_CLUTCH]=1;expect(hint()).toContain('стопор');
-  s.flags[MILL_DRIVE_BRAKE]=1;expect(hint()).toContain('за кладкой');
+  s.flags[MILL_DRIVE_BRAKE]=1;expect(hint()).toContain('решётка Привода открыта');
   s.flags['qi:mill_flour']=1;expect(hint()).toContain('Верни мешок');
 });
 
 test('094 Halim stays truthful before and after spinning up; the first-order gift and old sack turn-in remain',()=>{
   const s=newSave(),j=journey(s,'v_mill_store',18.5,23);
   const talk=()=>pickTalk(j.p,'halim');
-  for(const [lang,closed] of [['ru','Сушильня ещё за кладкой'],['tg','Роҳи хушкхона сангбанд аст'],['en','Stone blocks the drying gallery']] as const){
+  for(const [lang,closed] of [['ru','решётка закрыта'],['tg','панҷара баста аст'],['en','the grille is shut']] as const){
     j.p.game.settings.lang=lang;
     expect(talk().lines.map(l=>l[1]).join(' ')).toContain(closed);
     expect(talk()).toMatchObject({key:'talk:q_mill_start',gift:{quest:'mill_flour'}});
@@ -199,7 +201,7 @@ test('094 Halim stays truthful before and after spinning up; the first-order gif
   expect(talk().lines).toHaveLength(1);
   expect(talk().gift).toBeUndefined();
   s.flags[MILL_COUNTERWEIGHT_CLUTCH]=1;s.flags[MILL_DRIVE_BRAKE]=1;
-  expect(talk().lines.map(l=>l[1]).join(' ')).toContain('Колесо крутится, но сушильня ещё за кладкой');
+  expect(talk().lines.map(l=>l[1]).join(' ')).toContain('Восточная решётка поднялась');
   s.flags['qi:mill_flour']=1;
   expect(talk()).toMatchObject({key:'talk:q_mill_return',gift:{done:'mill_flour',coins:70}});
 });
@@ -211,7 +213,7 @@ test('094 graph recognizes the ungated room and separate preparations, but keys 
   for(const [pogo,clutch] of [[false,true],[true,false],[true,true]]){
     const local={...source,ents:[...source.ents.filter(e=>clutch||e.type!=='lever'),{type:'start',x:55,y:10},
       ...(pogo?[{type:'shrine',x:55,y:10,ability:'pogo'}]:[])]};
-    const g=validateWorld([local,drive],{start:shaftId,final:driveId});
+    const g=validateWorld([local,makeMillDrive()],{start:shaftId,final:driveId});
     expect(g.reachableRooms).toBe(2);expect(g.warnings).toEqual([]);
     expect(g.order.includes('flag:mill_return (v_mill_drive)')).toBe(true);
     expect(g.order.includes('flag:mill_clutch (v_mill_counterweight)')).toBe(pogo&&clutch);

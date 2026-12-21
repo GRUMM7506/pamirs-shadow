@@ -1,5 +1,6 @@
 /** The mill is cut into the rock. Draw its carpentry once behind the collision layer. */
 import { hash2 } from '../engine/rng';
+import { MILL_DRYING_LAYOUT } from '../world/expedition-mill-drying';
 import { MILL_DRIVE_LAYOUT } from '../world/expedition-mill-drive';
 
 export function millArchitecture(id: string, expeditionStore=false): ((ctx: CanvasRenderingContext2D) => void) | undefined {
@@ -219,6 +220,37 @@ export function millArchitecture(id: string, expeditionStore=false): ((ctx: Canv
       rope(258, 28, 230);
       rect('#3b3d49', 434, 37, 9, 192);
       rect('#756d61', 436, 39, 2, 189);
+    } else if(id==='v_mill_drying'&&expeditionStore){
+      // Covered sorting table below, open grain racks above. Their light
+      // follows the real treads; none of the backdrop bracing is collision.
+      const tw=16;
+      const [bagX]=MILL_DRYING_LAYOUT.cargo;
+      const rackY=10*tw;
+      rack((bagX-4)*tw,4*tw,9*tw,rackY-4*tw);
+      for(let i=0;i<8;i++){
+        const x=(bagX-3)*tw+i*tw,y=5*tw+(i%3)*5;
+        rope(x,4*tw,y+3);
+        for(let n=0;n<17;n++){
+          const w=Math.min(12,n+3,19-n);
+          rect(n%3===0?'#b68e57':'#745638',x-(w>>1),y+n,w,1);
+          for(let dot=0;dot<w;dot+=3)
+            if(hash2(x+dot,y+n,141)>.56)rect('#c7a570',x-(w>>1)+dot,y+n,1,1);
+        }
+        rect('#927350',x-4,y+5,8,2);
+      }
+      const x=19*tw,f=43*tw;
+      rack(x-33,f-49,66,49);
+      for(const sx of [x-26,x+23]){
+        rect('#584647',sx,f-16,8,13);rect('#967659',sx+1,f-15,6,1);
+      }
+      rail(x-27,f-19,56);
+      const supports=[[6,28,22],[28,31,23],[41,28,21],[48,26,19],[57,21,17],[63,20,11],[66,17,9],[69,14,5],[74,11,3]];
+      for(const [tx,foot,roof] of supports){
+        const u=tx*tw,v=foot*tw;
+        timber(u+2,(roof+1)*tw,v,6);
+        rect('#52454a',u-3,v-5,15,4);rect('#866d53',u-1,v-6,10,1);
+        line('#917756',u-5,v-8,u+2,v-15,2);
+      }
     } else if (id === 'v_mill_drying') {
       timber(47, 31, 240, 9);
       timber(315, 31, 193, 9);
