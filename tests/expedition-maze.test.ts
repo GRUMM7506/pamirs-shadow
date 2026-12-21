@@ -47,7 +47,7 @@ test('d260/d257 and d234/d258 align on both real faces and expose only ungated o
   }
 });
 
-test('only the two built seams open; the single Lurker is on supported stone away from starting and jump lanes', () => {
+test('only the four built seams open; the single Lurker is on supported stone away from starting and jump lanes', () => {
   const { map, ents } = parseRoom(maze);
   expect(isAuthoredFannMaze(maze)).toBe(true);
   expect(maze.footprint).toEqual(FANN_MAZE_MASK);
@@ -58,7 +58,7 @@ test('only the two built seams open; the single Lurker is on supported stone awa
     const [ex, et, eb] = M.east, [l,r,cy] = M.mouth;
     const [rootL, rootR, rootFloor] = M.rootsMouth;
     const open = (x === ex && y >= et && y <= eb) || (y === cy && x >= l && x <= r) ||
-      (y === rootFloor && x >= rootL && x <= rootR);
+      (y === rootFloor && x >= rootL && x <= rootR) || (x===M.batMouth[0]&&y>=M.batMouth[1]&&y<=M.batMouth[2]);
     expect(map.get(x,y), `${x},${y}`).toBe(open ? T.EMPTY : T.SOLID);
   }
   expect(ents.filter(e => e.type === 'enemy')).toEqual([{ type: 'enemy', kind: 'lurker', x: M.lurker[0], y: M.lurker[1] }]);

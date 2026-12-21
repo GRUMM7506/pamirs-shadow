@@ -1,3 +1,4 @@
+import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../src/world/expedition-bat-hall';
 import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY } from '../src/world/pool-heart';
 import { DRIP_BRACE,isAuthoredDrip } from '../src/world/cave-brace';
 import { DRIP_CACHE,DRIP_PURSE } from '../src/world/expedition-drip';
@@ -24,6 +25,8 @@ const suspended = new Set(['enemy', 'heart', 'vessel', 'qitem', 'anchor', 'rescu
 test('Expedition objects occupy free tiles and grounded objects have support', () => {
   for (const room of EXPEDITION) {
     const { map, ents } = parseRoom(room);
+    if(isAuthoredBatHall(room))expect(ents.filter(e=>e.type==='enemy'&&e.kind==='bat').map(e=>[e.x,e.y,e.hallRoost]))
+      .toEqual(BAT_HALL_LAYOUT.roosts.map(([x,y])=>[x,y,true]));
     for (const e of ents) {
       const label = `${room.id}: ${e.type} (${e.x},${e.y})`;
       expect(e.x, label).toBeGreaterThanOrEqual(0);
@@ -31,6 +34,18 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       expect(e.x, label).toBeLessThan(room.w * CELL_W);
       expect(e.y, label).toBeLessThan(room.h * CELL_H);
       if (regions.has(e.type)) continue;
+      if(isAuthoredBatHall(room)&&e.type==='enemy'&&e.kind==='bat'&&e.hallRoost===true) {
+        expect(BAT_HALL_LAYOUT.roosts.some(([x,y])=>e.x===x&&e.y===y),label).toBe(true);
+        expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)],label).toEqual([T.SOLID,T.EMPTY,T.EMPTY]);
+        continue;
+      }
+      if (isAuthoredBatHall(room)&&e.type==='coins'&&e.key===BAT_PURSE) {
+        const {x,y}=BAT_HALL_LAYOUT.purse;
+        expect([e.x,e.y,e.purse,e.amount,e.key],label).toEqual([x,y,true,5,'coins:k_bats:12,11']);
+        expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
+        expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
       if (isAuthoredPool(room) && e.type==='heart' && e.key===POOL_HEART_KEY) {
         const {x,y}=POOL_HEART;
         expect([e.x,e.y,e.concealed,e.key],label).toEqual([x,y,true,'heart:k_pool:27,9']);

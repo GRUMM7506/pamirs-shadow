@@ -1,3 +1,4 @@
+import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../world/expedition-bat-hall';
 import { isAuthoredMine,mineCacheEntered,MINE_CACHE,MINE_HATCH,MINE_HATCH_FLAG } from '../world/mine-hatch';
 import { MineHatchLever } from './entities/mine-hatch-lever';
 import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY,poolHeartRevealed } from '../world/pool-heart';
@@ -43,7 +44,7 @@ import type { EntDef } from '../world/room';
 import type { Entity } from './entity';
 import type { Play } from './play';
 import type { Ability } from './player';
-import { ENEMY_TYPES } from './entities/enemies';
+import { Bat, ENEMY_TYPES } from './entities/enemies';
 import { Anchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
 import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, Bubbles, HotSpring, Whisper, SecretZone, type GateStyle } from './entities/mech';
 import { spawnExtra } from './spawnextra';
@@ -115,6 +116,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
         if(x!==MINE_CACHE.purse.x||y!==MINE_CACHE.purse.y||def.purse!==true||def.amount!==MINE_CACHE.purse.amount)return null;
         return new CoinCache(x,y,MINE_CACHE.purse.amount,key,true,host=>mineCacheEntered(host.player));
       }
+      if(key===BAT_PURSE&&expedition&&!atlas&&!p.rush&&isAuthoredBatHall(p.def)) {
+        if(x!==BAT_HALL_LAYOUT.purse.x||y!==BAT_HALL_LAYOUT.purse.y||def.purse!==true||def.amount!==5)return null;
+        const [l,t,r,b]=BAT_HALL_LAYOUT.cache;
+        return new CoinCache(x,y,5,key,true,host=>host.player.cx>=l*TILE&&host.player.cx<(r+1)*TILE&&
+          host.player.cy>=t*TILE&&host.player.cy<(b+1)*TILE);
+      }
       return new CoinCache(x, y, num(def.amount, 5), key, def.purse === true);
     }
     case 'heart':
@@ -155,6 +162,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if (!C) return null;
       const enemy = new C(p, x, y);
       if (typeof def.patrol === 'number') enemy.patrolRadius = def.patrol * TILE;
+      if (enemy instanceof Bat && def.hallRoost===true && expedition && !atlas && isAuthoredBatHall(p.def) &&
+          BAT_HALL_LAYOUT.roosts.some(([rx,ry])=>x===rx&&y===ry)) enemy.hallRoost=true;
       return tuneEnemy(kind, enemy);
     }
     case 'neon':

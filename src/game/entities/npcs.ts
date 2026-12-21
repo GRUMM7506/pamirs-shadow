@@ -1,3 +1,5 @@
+import { isAuthoredBats,isAuthoredVadimSomon } from '../../world/bats-vadim';
+import { VADIM_WORDS,vadimLines,vadimSongLines,vadimWestLinked } from '../../story/expedition-vadim';
 import { frescoClose, frescoProgress, frescoPrompt, frescoTranscription, frescoWindow, isAuthoredFrescoHall, isFrescoPairId } from '../../story/expedition-fresco';
 import { isAuthoredExpeditionPier } from '../../world/expedition-diver';
 import { expeditionFloodTalk } from '../../story/expedition-flood-record';
@@ -45,6 +47,15 @@ function authoredHalim(p:Play,id:string):boolean {
 function authoredSitora(p: Play, id: string): boolean {
   return id === 'sitora' && expedition && !atlas && !p.rush && !!p.def && isAuthoredExpeditionPier(p.def);
 }
+function authoredVadim(p:Play,id:string):boolean {
+  if(id!=='spelunker'||!expedition||atlas||p.rush||!p.def)return false;
+  return p.save.flags['boss:dark']?isAuthoredVadimSomon(p.def):isAuthoredBats(p.def);
+}
+const vadimTracks= new Map([
+  ['q_let_spelunker','letter'],['q_fann_trail_done','done'],['q_fann_trail_start','offer'],
+] as const);
+type VadimTalkKey = 'q_let_spelunker'|'q_fann_trail_done'|'q_fann_trail_start';
+
 function currentQuest(p: Play, id: string) {
   const s=p.save;
   if (!expedition) return questTalk(s, id);
@@ -52,6 +63,11 @@ function currentQuest(p: Play, id: string) {
     if (!authoredSitora(p, id)) return undefined;
     // Opening a modal records its talk key; only the final line hands over the book.
     return QUEST_TALKS.sitora?.find(q => q.id === 'q_flood_return' && test(q.when, s));
+  }
+  if(authoredVadim(p,id)){
+    if(s.flags['boss:dark']&&(!s.flags['talk:v3']||!s.flags['song:dark']))return undefined;
+    return QUEST_TALKS.spelunker?.find(q=>vadimTracks.has(q.id as VadimTalkKey)&&test(q.when,s)&&
+      (q.id!=='q_let_spelunker'||!s.flags['talk:'+q.id]));
   }
   if(authoredHalim(p,id)){
     // A dialogue-opening marker does not mean he received the sack. An
@@ -81,12 +97,28 @@ export async function registerCast(): Promise<void> {
 }
 
 /** Выбор реплик по прогрессу и запись прочитанного. */
-export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: string | null } {
+export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: string | null; commitOnFinish?: boolean } {
   const d = NPCS[id]!;
   const s = p.save;
   // поручения — вперёд: с ними пришли по делу
   const q = currentQuest(p, id);
   const lang = p.game?.settings.lang ?? 'ru';
+  if(authoredVadim(p,id)){
+    if(s.flags['boss:dark']&&(!s.flags['talk:v3']||!s.flags['song:dark'])){
+      const v3=d.talks.find(t=>t.id==='v3')!;
+      return {lines:vadimSongLines(lang,v3.lines),gift:v3.gift,key:'talk:v3',commitOnFinish:true};
+    }
+    if(q){
+      const kind=vadimTracks.get(q.id as VadimTalkKey)!;
+      return {lines:vadimLines(kind,lang,kind==='offer'&&vadimWestLinked()),gift:q.gift,key:'talk:'+q.id,commitOnFinish:true};
+    }
+    if(!s.flags['boss:dark']){
+      if(!s.abilities.includes('double')&&!s.flags['talk:v1'])return {lines:vadimLines('first',lang),key:'talk:v1'};
+      if(!s.flags['talk:v2'])return {lines:vadimLines('below',lang),key:'talk:v2'};
+      if(!s.abilities.includes('light')&&!s.flags['q:fann_trail'])return {lines:vadimLines('light',lang),key:null};
+    }
+    return {lines:vadimLines(s.flags['boss:dark']?'tea':'idle',lang),key:null};
+  }
   if(q?.id==='q_mill_start'&&authoredHalim(p,id)){
     const sluice=getRoom(MILL_SLUICE_ROOM);
     const linked=p.def.rows[0]?.[14]==='.'&&!!sluice&&isAuthoredMillSluice(sluice);
@@ -299,8 +331,9 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
   }
   if (g.quest && fresh) {
     p.questNote = {
-      head: 'Новое поручение',
-      name: expedition && g.quest === 'letters' ? 'Письмо из Депо' : questById(g.quest)?.name ?? g.quest,
+      head: g.quest==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].newQuest : 'Новое поручение',
+      name: g.quest==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].quest
+        : expedition && g.quest === 'letters' ? 'Письмо из Депо' : questById(g.quest)?.name ?? g.quest,
       t: 0,
       color: '#9ae8ff',
     };
@@ -308,8 +341,8 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
   }
   if (g.done) {
     p.questNote = {
-      head: 'Поручение выполнено',
-      name: questById(g.done)?.name ?? g.done,
+      head: g.done==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].doneQuest : 'Поручение выполнено',
+      name: g.done==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].quest : questById(g.done)?.name ?? g.done,
       t: 0,
       color: '#ffd46b',
     };
@@ -470,6 +503,7 @@ export class Npc extends Entity {
   talk(p: Play): void {
     if (this.opening || p.modal) return;
     const t = pickTalk(p, this.id);
+    const vadim=authoredVadim(p,this.id)?VADIM_WORDS[p.game.settings.lang]:null;
     // Only replace an idle line. Main conversations, quests and gifts keep priority.
     const f = p.save.flags;
     const lake = this.id === 'kampir' && p.def.id === 'l_village' && !t.key;
@@ -488,12 +522,16 @@ export class Npc extends Entity {
           who: row[0]!,
           text: row[lang === 'tg' ? 2 : lang === 'en' ? 3 : 1]!,
         }))
-      : t.lines.map(([who, text]) => ({ who, text }));
+      : t.lines.map(([who, text]) => ({ who, text, speakerName:vadim?(who==='hero'?vadim.hero:vadim.name):undefined }));
     this.openLazy(
       p,
       Promise.all([registerCast(), import('../../ui/dialog')]).then(
         ([, m]) =>
           new m.DialogModal(lines, (pl) => {
+            if(t.commitOnFinish&&t.key){
+              if(!authoredVadim(pl,this.id)||pickTalk(pl,this.id).key!==t.key)return;
+              pl.save.flags[t.key]=1;
+            }
             applyGift(pl, t.gift, this.cx, this.y);
             if (echo) {
               pl.save.flags[echo === 'isk.apple' ? 'fj_isk_apple' : 'fj_isk_rumor'] = 1;
@@ -504,7 +542,7 @@ export class Npc extends Entity {
       // прочитанным разговор становится, когда окно открылось: подарок и шаг поручения
       // из несостоявшегося разговора не теряются — его можно начать снова
       () => {
-        if (t.key) p.save.flags[t.key] = 1;
+        if (t.key&&!t.commitOnFinish) p.save.flags[t.key] = 1;
       },
     );
   }
@@ -605,7 +643,7 @@ export class Npc extends Entity {
     // Do not clamp a terrace NPC’s speech bubble into the lower valley.
     if (expedition && p.def.id === 'p_kishlak' && Math.abs(p.player.bottom - (this.y + this.h)) > TILE * 6) return;
     const top = Math.round(y + this.h) - npcSprite(this.id, this.d.face).headUp - this.lift;
-    if (!this.talking && this.near(p)) prompt(p, x + 8, top - 14, this.label);
+    if (!this.talking && this.near(p)) prompt(p, x + 8, top - 14, authoredVadim(p,this.id)?VADIM_WORDS[p.game.settings.lang].talk:this.label);
     // «есть что сказать» — метка-пузырь из слоя подписей: уступает место HUD и соседним подписям
     else if (!this.talking && this.news)
       markLabel(p, Math.round(x + this.w / 2), top - 17, '!', this.news === 2 ? '#ffd46b' : this.d.color);

@@ -11,8 +11,7 @@ export const CAVE_MOUTH_LAYOUT={
   descent:[[91,100,11],[92,100,14],[92,100,17],[92,100,20],[92,100,23],[92,100,26]],
   lowerFloor:28,
   pitDeck:[102,108,28],
-  pitFloor:31,
-  spikes:[103,106,31],
+  batMouth:[103,106,33],
 } as const;
 
 const m=CAVE_MOUTH_LAYOUT;
@@ -21,14 +20,13 @@ export const caveMouth=build('k_entry','Устье пещер',-19,10,['1111','0
   blocks:[
     [1,11,62,16],[63,9,70,16],[71,11,90,16],[101,1,118,16],
     [1,1,1,5],[42,1,42,1],[47,1,47,1],
-    [91,28,101,32],[109,28,118,32],[102,31,102,32],[107,31,108,32],
+    [91,28,101,32],[109,28,118,32],[102,29,102,32],[107,29,108,32],
   ],
   steps:[
     ...m.roofTreads.map((y):[number,number,number]=>[42,47,y]),
     ...m.descent.map(([l,r,y]):[number,number,number]=>[l,r,y]),[...m.pitDeck],
   ],
-  pits:[[...m.spikes]],
-  openings:[[0,m.seamTop,0,m.floor-1],[m.roofMouth,0,m.roofMouth+3,0],[119,23,119,27]],
+  openings:[[0,m.seamTop,0,m.floor-1],[m.roofMouth,0,m.roofMouth+3,0],[119,23,119,27],[m.batMouth[0],29,m.batMouth[1],m.batMouth[2]]],
 },[
   {type:'start',x:m.save[0],y:m.save[1]},
   {type:'save',x:m.save[0],y:m.save[1]},
@@ -47,14 +45,14 @@ export const caveMouth=build('k_entry','Устье пещер',-19,10,['1111','0
     textTg:'Ғорҳо поён ба ду роҳ ҷудо мешаванд. Дар тахтаҳо «поён»-ро нигоҳ дор. Боз аз ҳамин ҷо боло баро.',
     textEn:'The caves branch below. Hold Down on the boards. The same boards lead back up.'},
   {type:'sign',x:97,y:27,wall:true,
-    text:'Под короткими досками есть шипы. Безопасная тропа проходит поверху.',
-    textTg:'Зери тахтаҳои кӯтоҳ хор ҳаст. Роҳи бехатар аз болост.',
-    textEn:'There are spikes beneath the short boards. The safe path stays above them.'},
+    text:'Мышиный зал под короткими досками. К Кристальному ходу иди через них прямо.',
+    textTg:'Толори кӯршапаракҳо зери тахтаҳои кӯтоҳ аст. Ба Гузаргоҳи булӯр аз болояшон рост рав.',
+    textEn:'The Bat Hall is below the short boards. Walk straight across them for the Crystal Passage.'},
   {type:'sign',x:116,y:27,wall:true,
     text:'Справа — Кристальный ход. К самовару — вверх по настилам.',
     textTg:'Аз рост Гузаргоҳи булӯр аст. Ба самовор аз тахтаҳо боло баро.',
     textEn:'The Crystal Passage is right. Climb the boards to return to the samovar.'},
 ],{
   zone:'caves',indoor:true,dark:.42,sceneryDensity:.024,platformRating:6,
-  note:'Укрытие с самоваром на сухом верхнем ходе. Кристальный ход открыт, нижний лаз к мышам закрыт; обратные проходы в руины требуют оглашённых имён.',
+  note:'Укрытие с самоваром на сухом верхнем ходе. Кристальный ход открыт справа, лаз к мышам под нижними досками; обратные проходы в руины требуют оглашённых имён.',
 });

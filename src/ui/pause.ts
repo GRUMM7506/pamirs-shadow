@@ -1,3 +1,4 @@
+import { VADIM_WORDS,vadimWestLinked } from '../story/expedition-vadim';
 import { frescoProgress, frescoReadMenu, frescoSearch, frescoTranscription, frescoUnknown, isFrescoPairId } from '../story/expedition-fresco';
 import { ROUTE_GUIDANCE_MODES,routeGuidanceEnabled,routeGuidanceMode } from '../game/route-guidance';
 import { drawRouteGuidance,hasAuthoredRouteGuidance,requestedRouteGuidance,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize,routeGuidanceRegion } from './route-guidance';
@@ -477,12 +478,13 @@ export class PauseMenu implements Modal {
       }
       // Соседняя страница — соседняя строка для тача: касание стрелки
       // переводит выделение через край, не заводя отдельного режима управления.
+      const vadimWords=expedition&&!atlas&&!this.rush?VADIM_WORDS[getLang()]:null;
       const qp = questPage(this.sub, list.length);
       if (qp.start > 0) menuItem(ctx, '↑ Предыдущие', LX, 51, false, { barW: 180, color: UI.dim });
       list.slice(qp.start, qp.end).forEach((q, row) => {
         const selected = qp.start + row === this.sub;
         const done = q.done(s);
-        menuItem(ctx, q.name, LX, 70 + row * 16, selected, { disabled: done && !selected, icon: done ? 'check' : 'quest', barW: 180 });
+        menuItem(ctx, q.id==='fann_trail'&&vadimWords?vadimWords.quest:q.name, LX, 70 + row * 16, selected, { disabled: done && !selected, icon: done ? 'check' : 'quest', barW: 180 });
       });
       if (qp.end < list.length) menuItem(ctx, '↓ Следующие', LX, 204, false, { barW: 180, color: UI.dim });
       if (qp.count > 1) drawText(ctx, `${qp.number}/${qp.count}`, 207, VIEW_H - 44, { align: 'right', color: UI.dim });
@@ -493,8 +495,10 @@ export class PauseMenu implements Modal {
         drawPanel(ctx, x - 6, 52, 222, 178, { style: 'glass', accent: done ? K.teal : K.gold, flat: true });
         const face = getPortrait(q.giver);
         if (face) drawFramed(ctx, face, x + 2, 60, 48, 48);
-        drawText(ctx, q.name, x + 58, 60, { color: UI.sel });
-        drawText(ctx, NPCS[q.giver]?.name ?? '', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
+        const vadim=q.id==='fann_trail'?vadimWords:null;
+        const sealed=!!vadim&&!vadimWestLinked();
+        drawText(ctx, vadim?.quest??q.name, x + 58, 60, { color: UI.sel });
+        drawText(ctx, vadim?.name??NPCS[q.giver]?.name ?? '', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
         const pr = q.progress?.(s);
         if (done) {
           drawIcon(ctx, 'check', x + 63, 90);
@@ -505,13 +509,13 @@ export class PauseMenu implements Modal {
         } else drawText(ctx, 'в пути', x + 58, 85, { color: UI.text });
         drawDivider(ctx, x, 116, 210);
         const publishedRoute=q.id==='expedition_price_of_light'&&routeGuidanceEnabled(this.rush);
-        const text=done?q.after:publishedRoute?
-          (routeGuidanceMode(s.routeGuidance)==='explore'?p.def.name??ZONES[p.def.zone].name:t('Ориентир можно запросить в паузе.')):q.hint(s);
+        const text=(sealed&&vadim?(done?vadim.after:vadim.recorded):null)??(done?q.after:publishedRoute?
+          (routeGuidanceMode(s.routeGuidance)==='explore'?p.def.name??ZONES[p.def.zone].name:t('Ориентир можно запросить в паузе.')):q.hint(s));
         const body=wrapText(text,200).slice(0,7);
         body.forEach((l, k) => drawText(ctx, l, x + 2, 124 + k * 11, { color: UI.text }));
         const ry = 130 + body.length * 11;
         drawIcon(ctx, 'coin', x + 7, ry + 5, done ? DIM : undefined);
-        drawText(ctx, `Награда: ${q.reward}`, x + 16, ry, { color: done ? UI.dim : K.coin });
+        drawText(ctx, `Награда: ${sealed&&vadim?vadim.reward:q.reward}`, x + 16, ry, { color: done ? UI.dim : K.coin });
       }
       const [qd, qn] = questsDone(s);
       drawText(ctx, `Выполнено ${qd} из ${qn}`, LX - 8, VIEW_H - 44, { color: UI.dim });

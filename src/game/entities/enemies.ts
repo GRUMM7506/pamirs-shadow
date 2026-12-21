@@ -589,6 +589,8 @@ export class Hopper extends Enemy {
 
 // 5. Летучая тень: висит, пикирует на героя.
 export class Bat extends Enemy {
+  hallRoost=false;
+  private returningToRoost=false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 6, 2);
     this.anim = 'bat_hang';
@@ -609,6 +611,28 @@ export class Bat extends Enemy {
   override update(p: Play): void {
     if (!this.base(p)) return;
     const pl = p.player;
+    // These three local bats defend individual stretches of the ceiling,
+    // not the whole cavern. Let them turn visibly and fly back rather than
+    // stack up in the lower shelter. The original bat remains unchanged.
+    const outside=this.hallRoost&&(pl.cy>=17*TILE||Math.abs(pl.cx-(this.homeX+this.w/2))>12*TILE);
+    if(this.hallRoost&&this.state!==0&&(outside||this.returningToRoost)){
+      this.returningToRoost=true;
+      this.windup=0;
+      this.anim='bat';
+      const dx=this.homeX-this.x,dy=this.homeY-this.y,d=Math.hypot(dx,dy);
+      if(d<2&&!p.map.solidRect(this.homeX,this.homeY,this.w,this.h)){
+        this.x=this.homeX;this.y=this.homeY;this.vx=this.vy=0;
+        this.returningToRoost=false;
+        this.anim='bat_hang';
+        this.setState(0);
+      }else{
+        const speed=Math.min(1.9,d)/(d||1);
+        this.vx=dx*speed;this.vy=dy*speed;
+        if(Math.abs(dx)>.2)this.facing=dx>0?1:-1;
+        this.move(p,this.vx,this.vy);
+      }
+      return;
+    }
     if (this.state === 0) {
       if (Math.abs(pl.cx - this.cx) < 70 && pl.cy > this.cy && pl.cy - this.cy < 180) {
         this.setState(1);

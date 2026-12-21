@@ -1,3 +1,4 @@
+import { BAT_CRYSTAL_GATE, isBatCrystalFace } from '../../world/expedition-bat-hall';
 import { isAuthoredWell, restoreWellBowlFlags, WELL_BOWL, wellBowlSolved } from '../../world/well-bowl';
 import type { HitKind } from '../entity';
 import { RUINS_WELL_REAR } from '../../world/expedition-ruins-well';
@@ -147,6 +148,8 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string): boolean {
   if (flag===RUINS_WELL_REAR && expedition && !atlas && p.def?.id==='r_boss' && p.def.w===8)
     return bronzeAlreadyWon(p.save.flags,p.save.bosses);
+  if(flag===BAT_CRYSTAL_GATE&&expedition&&!atlas&&p.def&&isBatCrystalFace(p.def))
+    return p.has('double')&&(p.save.flags[FANN_ECHO_FLAG]??0)>0;
   if(flag===HISOR_GATE_ALLEY_RULE&&expedition&&!atlas&&isLinkedHisorFace(p.def))
     return hisorSixWon(p.save.flags,p.save.bosses);
   if(isSurveyCampRule(flag))return expedition&&!atlas&&surveyCampPasses(flag,key=>(p.save.flags[key]??0)>0);

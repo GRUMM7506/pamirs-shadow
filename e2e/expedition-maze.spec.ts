@@ -250,25 +250,24 @@ test('Развилка: один прыжок и запоздалый импул
   await returnWing(j);
 });
 
-test('Развилка: западный проём к мышам держит ходьбу и рывок, можно вернуться по реальному разрешённому ребру',async({page},info)=>{
+test('Развилка: западный проход ведёт в Мышиный зал пешком и рывком, прежнее ребро возвращает',async({page},info)=>{
   const j=await journey(page,{abilities:[...kit,'double','wall','hook','light'],rewards:{fann_echo_addressed:1,h_hatch:1,'boss:shadow':1}});
   await fromWing(j);
   await ascendEdge(page,j);
   await j.walk(4.4,.24);
-  const stopped=await j.cross(left,bats,100);
-  expect(stopped,JSON.stringify(stopped)).toMatchObject({room:maze,y:11,hp:5,grounded:true});
-  expect(stopped.x).toBeCloseTo(1.31,1);
-  expect(await j.preview()).toBeUndefined();
+  const into=await j.cross(left,bats,100);
+  expect(into,JSON.stringify(into)).toMatchObject({room:bats,y:28,hp:5,grounded:true});
+  await j.snap(info,'maze-real-bats-entry-on-foot');
+  expect(await j.cross(right,maze,100)).toMatchObject({room:maze,y:11,hp:5,grounded:true});
+  await j.walk(3.4,.24);
   const rushed=await j.cross([left,dash],bats,100);
-  expect(rushed,JSON.stringify(rushed)).toMatchObject({room:maze,y:11,hp:5,grounded:true});
-  expect(rushed.x).toBeCloseTo(1.31,1);
-  expect(rushed.visited).not.toContain(bats);
-  expect(await j.preview()).toBeUndefined();
-  await j.snap(info,'maze-real-bats-stone-after-dash');
+  expect(rushed,JSON.stringify(rushed)).toMatchObject({room:bats,y:28,hp:5,grounded:true});
+  expect(await j.cross([right,dash],maze,100)).toMatchObject({room:maze,y:11,hp:5,grounded:true});
+  await j.snap(info,'maze-real-bats-reciprocal-return-with-dash');
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return [Array.from({length:5},(_,i)=>p.map.get(0,6+i)),Array.from({length:4},(_,i)=>p.map.get(73+i,50))];
-  })).toEqual([[1,1,1,1,1],[0,0,0,0]]);
+  })).toEqual([[0,0,0,0,0],[0,0,0,0]]);
   await crossSwell(page,j,right);
   await j.walk(94.45,.25);
   await j.tick(24);

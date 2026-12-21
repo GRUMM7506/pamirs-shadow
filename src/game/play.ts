@@ -1,3 +1,4 @@
+import { isAuthoredVadimSomon,VADIM_SOMON } from '../world/bats-vadim';
 import { MILL_BAG_CHUTE_ROOM,isAuthoredMillBagChute } from '../world/expedition-mill-bag-chute';
 import { MILL_DRYING_ROOM,isAuthoredMillDrying } from '../world/expedition-mill-drying';
 import { MILL_DRIVE_ROOM,isAuthoredMillDrive,millDriveDryingReady } from '../world/expedition-mill-drive';
@@ -785,7 +786,10 @@ export class Play implements Scene, PlayerHost {
     }
     for (const who of MOVERS) {
       const at = npcPlace(this.save, who);
-      if (at && at.room === id) this.ents.push(new Npc(this, at.x, at.y, who));
+      if(at&&at.room===id){
+        const spot=who==='spelunker'&&expedition&&!atlas&&!this.rush&&isAuthoredVadimSomon(def)?VADIM_SOMON:at;
+        this.ents.push(new Npc(this,spot.x,spot.y,who));
+      }
     }
     if (SHARIF.some((r) => r.id === id)) this.ents.push(new Workshop(!this.save.visited.includes(id)));
     this.ents.push(...ngExtras(this));

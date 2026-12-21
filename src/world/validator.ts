@@ -1,3 +1,4 @@
+import { isAuthoredBatHall } from './expedition-bat-hall';
 import { isAuthoredMine, MINE_HATCH, MINE_HATCH_FLAG } from './mine-hatch';
 import { MEASURE_PIVOT_PIN } from './expedition-measure-pivot';
 import { isAuthoredMeasureRoom } from './expedition-measure-workshop';
@@ -690,7 +691,8 @@ export function validateWorld(
         if (e.part === 'flag') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + D.signal, need: 'flag:' + D.crossed });
       }
       if (r.def.id === 'k_bats' && e.type === 'npc' && e.id === 'spelunker')
-        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.quest, need: 'ab:light' });
+        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.quest, need: 'ab:light',
+          ...(isAuthoredBatHall(r.def) ? {stand:{x:e.x,y:e.y}} : {}) });
       if (r.def.id === 'p_star' && e.type === 'npc' && e.id === 'astronom')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.quest, need: ['ab:hook', 'ab:light'],
           ...(isAuthoredObservatory(r.def)?{stand:{x:e.x,y:e.y}}:{}) });

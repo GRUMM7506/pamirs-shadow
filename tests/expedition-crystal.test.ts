@@ -33,7 +33,7 @@ test('Crystal Passage keeps the reciprocal ungated Cave Mouth passage and its sa
     const x=b.x+(b.dy?k:0),y=b.y+(b.dx?k:0);
     const [left,right,bottomMouth]=C.shrineMouth;
     const [mazeL,mazeR,mazeLip]=C.mazeMouth;
-    const seam=(x===0||x===C.dripMouth[0])&&y>=top&&y<=bottom || y===bottomMouth&&x>=left&&x<=right || y===mazeLip&&x>=mazeL&&x<=mazeR;
+    const seam=(x===0||x===C.dripMouth[0])&&y>=top&&y<=bottom || y===bottomMouth&&x>=left&&x<=right || y===mazeLip&&x>=mazeL&&x<=mazeR || x===C.batMouth[0]&&y>=C.batMouth[1]&&y<=C.batMouth[2];
     expect(map.get(x,y),`closed boundary at ${x},${y}`).toBe(seam?T.EMPTY:T.SOLID);
   }
   for(const [l,t,r,b] of C.future)for(let x=l;x<=r;x++)for(let y=t;y<=b;y++)

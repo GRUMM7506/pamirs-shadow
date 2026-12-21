@@ -16,7 +16,7 @@ const left = 'ArrowLeft', right = 'ArrowRight';
 const down = 'ArrowDown', up='ArrowUp', jump='Space',dash='KeyC',light='KeyV';
 const witness = 'r_threshold_witnessed', lifted = 'r_threshold_lifted';
 const kit = ['dash', 'pogo', 'swim', 'light'];
-type Direction = typeof left | typeof right | 'ArrowDown' | 'ArrowUp';
+type Direction = typeof left | typeof right | typeof jump | 'ArrowDown' | 'ArrowUp';
 
 async function caveJourney(page: Page, abilities: string[], spawn: string, flags: Record<string, number> = { l_guide_done: 1 }, bosses: string[] = [], options:{collected?:string[];hearts?:number;lang?:'ru'|'tg'|'en';visited?:string[]}={}) {
   await page.addInitScript(({ abilities, slot, spawn, flags, bosses, options }) => {
@@ -359,7 +359,7 @@ async function climbEastShelf(j:Journey){
   for(const f of [26,23,20,17,14,11])await upTo(j,cave,f);
 }
 
-test('Устье: Кристальный ход проходной, но оглашение и поздний набор не открывают бумажный и мышиный выходы',async({page},info)=>{
+test('Устье: Кристальный ход и Мышиный зал проходные, бумажный верх остаётся камнем',async({page},info)=>{
   const j=await caveJourney(page,fullKit,names,{...both,[publicProof]:1,...later},['nahang','bronze','leopard']);
   await enterCave(j);
   await rise(page,j);
@@ -376,20 +376,19 @@ test('Устье: Кристальный ход проходной, но огл�
   expect(east,JSON.stringify(east)).toMatchObject({room:crystal,y:28,grounded:true,hp:5});
   expect(await j.through(left,cave,105)).toMatchObject({room:cave,y:28,grounded:true,hp:5});
   await j.picture(info,'cave-mouth-return-from-crystal');
-  await j.walk(102.48,.17);
-  await downTo(j,cave,31);
+  await j.walk(104.5,.18);
+  await feet(j,cave,28);
   const lower=await j.through(down,bats,105);
-  expect(lower,JSON.stringify(lower)).toMatchObject({room:cave,y:31,grounded:true,hp:5});
-  expect((await j.preview()).neighbor).toBeUndefined();
-  await j.picture(info,'cave-mouth-stone-below-sink-safe-shoulder');
+  expect(lower,JSON.stringify(lower)).toMatchObject({room:bats,y:3,grounded:true,hp:5});
+  await j.picture(info,'cave-mouth-real-new-safe-bat-hatch');
+  expect(await j.through(jump,cave,95)).toMatchObject({room:cave,y:28,grounded:true,hp:5});
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return {paper:Array.from({length:4},(_,i)=>p.map.get(73+i,0)),
       bats:Array.from({length:4},(_,i)=>p.map.get(103+i,33)),
       secrets:p.ents.filter(e=>'key'in e&&/^(secret|coins):k_entry:/.test(String(e.key))).length};
-  })).toEqual({paper:[1,1,1,1],bats:[1,1,1,1],secrets:0});
-  for(const n of [bats,paper])expect(lower.visited).not.toContain(n);
-  await upTo(j,cave,28);
+  })).toEqual({paper:[1,1,1,1],bats:[0,0,0,0],secrets:0});
+  expect((await j.read()).visited).not.toContain(paper);
   await climbEastShelf(j);
   await j.walk(71.52,.24);
   await feet(j,cave,11);
@@ -398,7 +397,7 @@ test('Устье: Кристальный ход проходной, но огл�
   await toNames(j);
 });
 
-test('Устье: смерть на реальных шипах возвращает к сохранённому самовару без урона при простое',async({page},info)=>{
+test('Устье: бывшая нижняя ловушка теперь безопасно ведёт в Мышиный зал, старый самовар и вещи сохраняются',async({page},info)=>{
   const j=await caveJourney(page,withoutLight,names,{...earlier,[publicProof]:1},['nahang','bronze'],
     {collected:[oldHeart],hearts:1});
   await enterCave(j);
@@ -406,47 +405,24 @@ test('Устье: смерть на реальных шипах возвраща
   expect(await raw(page)).toMatchObject({room:cave,saveId:cave,coins:41,collected:[oldHeart],heartShards:1,deaths:0});
   await leaveTea(j);
   await reachEastShelf(page,j);
-  await j.walk(104.55,.19);
-  expect(await feet(j,cave,28)).toMatchObject({hp:5});
-  await j.picture(info,'cave-mouth-deliberate-spike-access');
-  const hits:number[]=[];
-  for(let n=0;n<5;n++){
-    const before=await j.read();
-    if(before.deathT>0)break;
-    if(!before.grounded||before.y!==28){
-      await j.updates(30);
-      const settled=await j.read();
-      if(settled.y===31)await upTo(j,cave,28);
-    }
-    await j.walk(104.55,.21);
-    await feet(j,cave,28);
-    await j.keys([down,jump],2);
-    await page.evaluate(previous=>{
-      const g=(window as unknown as W).__game;
-      for(let f=0;f<72&&(g.scene as Play).hp===previous;f++)g.update();
-    },before.hp);
-    const struck=await j.read();
-    expect(struck.hp,JSON.stringify(struck)).toBe(before.hp-1);
-    hits.push(struck.hp);
-    if(struck.deathT>0)break;
-    await j.updates(65);
-  }
-  expect(hits).toEqual([4,3,2,1,0]);
-  expect(await j.read()).toMatchObject({room:cave,deaths:1,state:'dead'});
-  await j.picture(info,'cave-mouth-death-from-live-sink');
-  await j.updates(240);
-  const recovered=await j.read();
-  expect(recovered,JSON.stringify(recovered)).toMatchObject({room:cave,saveRoom:cave,saveId:cave,hp:5,y:11,wet:false,grounded:true,
-    deathT:0,respawnT:0,deaths:1,coins:21,collected:[oldHeart],heartShards:1});
-  expect(recovered.x).toBeCloseTo(samovarX,1);
-  await j.picture(info,'cave-mouth-safe-samovar-after-death');
-  expect(await raw(page)).toMatchObject({saveId:cave,room:cave,coins:21,deaths:1,
-    flags:{[publicProof]:1},dropped:{room:cave,amount:20},collected:[oldHeart],heartShards:1});
+  await j.walk(104.5,.19);
+  await feet(j,cave,28);
+  expect(await j.through(down,bats,105)).toMatchObject({room:bats,hp:5,y:3,grounded:true,deaths:0});
+  await j.picture(info,'cave-mouth-settled-safe-drop-instead-of-retired-spikes');
+  expect(await j.through(jump,cave,95)).toMatchObject({room:cave,hp:5,y:28,grounded:true,deaths:0});
+  await climbEastShelf(j);
+  await j.walk(71.52,.24);
+  await feet(j,cave,11);
+  await aimJump(page,j,left,9,21);
+  await feet(j,cave,9);
+  await j.walk(24.5,.22);
+  await actualRest(page,j);
+  expect(await raw(page)).toMatchObject({saveId:cave,room:cave,coins:41,deaths:0,collected:[oldHeart],heartShards:1});
   const reloaded=await j.continueSlot();
-  expect(reloaded).toMatchObject({room:cave,hp:5,y:11,deaths:1,grounded:true,wet:false});
-  await j.updates(125);
-  expect(await j.read()).toMatchObject({room:cave,hp:5,deaths:1,grounded:true,respawnT:0});
+  expect(reloaded).toMatchObject({room:cave,hp:5,y:11,deaths:0,grounded:true,wet:false});
 });
+// The moved repeat-death and coin-drop regression uses a real live Bat in
+// expedition-bats-native.spec.ts, since these exact trap tiles are now a door.
 
 for(const [label,abilities,flags,bosses,target] of [
   ['без пловца',kit.filter(a=>a!=='swim'),earlier,['nahang','bronze'],'l_cave'],

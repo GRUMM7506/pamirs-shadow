@@ -1,3 +1,4 @@
+import { BAT_CRYSTAL_GATE } from './expedition-bat-hall';
 import { build } from './expedition-build';
 import { SOGD_PUBLIC } from './sogd-evacuation';
 
@@ -27,7 +28,8 @@ export const CRYSTAL_LAYOUT={
   cbugs:[[14,42],[142,61]],
   bat:[127,45],
   dripMouth:[149,23,27],
-  future:[[0,40,0,44],[43,0,46,0]],
+  batMouth:[0,40,44],
+  future:[[43,0,46,0]],
 } as const;
 
 const c=CRYSTAL_LAYOUT;
@@ -54,9 +56,10 @@ export const crystalWalk=build('k_crystal','Кристальный ход',-15,1
     ...c.trench.map(([l,r,y]):[number,number,number]=>[l,r,y]),
   ],
   openings:[[0,c.seam[0],0,c.seam[1]],[c.dripMouth[0],c.dripMouth[1],c.dripMouth[0],c.dripMouth[2]],[c.shrineMouth[0],c.shrineMouth[2],c.shrineMouth[1],c.shrineMouth[2]],
-    [c.mazeMouth[0],c.mazeMouth[2],c.mazeMouth[1],c.mazeMouth[2]]],
+    [c.mazeMouth[0],c.mazeMouth[2],c.mazeMouth[1],c.mazeMouth[2]], [c.batMouth[0],c.batMouth[1],12,c.batMouth[2]],[13,43,13,45]],
 },[
   {type:'start',x:c.start[0],y:c.start[1]},
+  {type:'gate',x:c.batMouth[0],y:c.batMouth[1],h:5,flag:BAT_CRYSTAL_GATE,style:'bars'},
   {type:'gate',x:c.shrineMouth[0],y:66,w:4,h:1,flag:SOGD_PUBLIC,style:'shutter'},
   ...c.crystals.map(([x,y],i)=>({type:'crystal',x,y,...(i===1?{reflect:'fann-upper'}:{})})),
   ...c.cbugs.map(([x,y])=>({type:'enemy',kind:'cbug',x,y})),

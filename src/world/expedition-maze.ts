@@ -22,7 +22,7 @@ export const MAZE_LAYOUT={
   rootsBypass:[72,108,43],
   rootsTreads:[46,49],
   lurker:[84,45],
-  future:[[0,6,0,10]],
+  batMouth:[0,6,10],
 } as const;
 
 const m=MAZE_LAYOUT;
@@ -48,6 +48,7 @@ export const maze=build('k_maze','Развилка',-15,13,['1111','0001','0011'
   ],
   openings:[
     [m.east[0],m.east[1],m.east[0],m.east[2]],
+    [m.batMouth[0],m.batMouth[1],m.batMouth[0],m.batMouth[2]],
     [m.mouth[0],m.mouth[2],m.mouth[1],m.mouth[2]],
     [m.rootsMouth[0],m.rootsMouth[2],m.rootsMouth[1],m.rootsMouth[2]],
   ],
@@ -71,9 +72,9 @@ export const maze=build('k_maze','Развилка',-15,13,['1111','0001','0011'
     textTg:'Барои фуромадан аз тахта {down}-ро нигоҳ дор.',
     textEn:'Hold {down} to drop through the boards.'},
   {type:'sign',x:5,y:10,wall:true,
-    text:'Здесь отбой. Эхо ещё идёт. К верхнему люку — направо.',
-    textTg:'Роҳ дар ин ҷо тамом мешавад. Акси садо ҳанӯз мерасад. Даричаи боло аз рост аст.',
-    textEn:'The work stopped here. The echo still travels. Upper hatch to the right.'},
+    text:'Слева тянет воздухом из Мышиного зала. К верхнему люку — направо.',
+    textTg:'Аз чап ҳавои Толори кӯршапаракҳо меояд. Даричаи боло аз рост аст.',
+    textEn:'Air comes from the Bat Hall on the left. The upper hatch is to the right.'},
   {type:'sign',x:14,y:10,wall:true,
     text:'Люк наверху ведёт в Кристальный ход.',
     textTg:'Даричаи боло ба Гузаргоҳи булӯр мебарад.',
