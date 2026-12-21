@@ -11,7 +11,7 @@ import { CoinCache } from '../src/game/entities/items';
 import { EXPEDITION } from '../src/world/expedition';
 import { MILL_STORE_ROOM } from '../src/world/expedition-mill-store';
 import { MILL_SLUICE_ROOM,MILL_SLUICE_LAYOUT } from '../src/world/expedition-mill-sluice';
-import { MILL_COUNTERWEIGHT_ROOM,MILL_COUNTERWEIGHT_LAYOUT as a,MILL_COUNTERWEIGHT_PURSE,MILL_COUNTERWEIGHT_CLUTCH } from '../src/world/expedition-mill-counterweight';
+import { MILL_COUNTERWEIGHT_ROOM,MILL_COUNTERWEIGHT_LAYOUT as a,MILL_COUNTERWEIGHT_PURSE,MILL_COUNTERWEIGHT_CLUTCH,makeMillCounterweight } from '../src/world/expedition-mill-counterweight';
 import { validateWorld } from '../src/world/validator';
 import { previewPassages } from '../src/world/preview-passages';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
@@ -84,7 +84,7 @@ function strikeDown(j:F){
   j.tick(13,'down','attack');j.tick(38);
 }
 
-test('093 atlas exact masks and sole real ungated d105/d108; the future drive has unbroken stone and no fake reward',()=>{
+test('093 atlas mask, ungated d105/d108 and d107/d109, and no fake reward',()=>{
   const {map,ents}=parseRoom(shaft),holes=[];
   expect(checkRoomShape(shaft)).toEqual([]);
   expect([shaft.x,shaft.y,shaft.w,shaft.h,shaft.footprint]).toEqual([-2,-18,2,4,['01','01','11','01']]);
@@ -95,7 +95,8 @@ test('093 atlas exact masks and sole real ungated d105/d108; the future drive ha
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
     if(map.get(x,y)!==T.SOLID)holes.push([x,y]);
   }
-  expect(holes).toEqual([43,44,45,46].map(x=>[x,67]));
+  expect(holes.sort()).toEqual([...([43,44,45,46].map(x=>[x,67])),...[6,7,8,9,10].map(y=>[59,y])].sort());
+  for(const y of [6,7,8,9,10])expect(makeMillCounterweight().rows[y]?.[59]).toBe('#');
   const cache=ents.find(e=>e.type==='coins')!,old=VARZOB.find(r=>r.id===shaft.id)!.ents!.find(e=>e.type==='coins')!;
   expect(cache).toMatchObject({key:'coins:'+shaft.id+':'+old.x+','+old.y,amount:45,purse:true});
   expect([map.get(cache.x,cache.y-1),map.get(cache.x,cache.y),map.get(cache.x,cache.y+1)]).toEqual([T.FAKE,T.FAKE,T.SOLID]);
@@ -133,7 +134,8 @@ test('093 actual top Pogo sets and persists just mill_clutch; sideways and repea
   strikeDown(j);expect(j.recorded.filter(raw=>deserialize(raw).flags.mill_clutch>0)).toHaveLength(writes);
   expect(j.save.coins).toBe(11);expect(j.save.flags.mill_brake).toBeUndefined();
   expect(j.save.flags['qi:mill_flour']).toBeUndefined();expect(j.save.flags.mill_return).toBeUndefined();
-  j.tick(55,'right');expect(j.p.def.id).toBe(MILL_COUNTERWEIGHT_ROOM);
+  for(let i=0;i<120&&j.p.def.id===MILL_COUNTERWEIGHT_ROOM;i++)j.tick(1,'right');
+  expect(j.p.def.id).toBe('v_mill_drive');
   const old=deserialize(j.recorded.at(-1)!);
   const reload=fixture(old);reload.p.loadRoom(MILL_COUNTERWEIGHT_ROOM,'save');reload.tick(10);reload.stand(64);
   expect(reload.p.ents.find(e=>e instanceof Lever)?.on).toBe(true);
@@ -174,7 +176,7 @@ test('093 regional validator requires real Pogo while the physically reachable r
     const local={...pass,rows:pass.rows.map((row,y)=>y===33?'#'.repeat(row.length):'#'+row.slice(1,-1)+'#'),
       ents:[...pass.ents!.filter(e=>e.type!=='gate'),{type:'start',x:42,y:10},
         {type:'shrine',x:40,y:10,ability:'double'},...(pogo?[{type:'shrine',x:38,y:10,ability:'pogo'}]:[])]};
-    const rep=validateWorld([local,store,sluice,shaft],{start:pass.id,final:shaft.id});
+    const rep=validateWorld([local,store,sluice,makeMillCounterweight()],{start:pass.id,final:shaft.id});
     expect(rep.reachableRooms).toBe(4);expect(rep.warnings).toEqual([]);
     expect(rep.errors).toEqual(pogo?[]:['Ключ недостижим: flag:mill_clutch в v_mill_counterweight']);
     expect(rep.order.includes('flag:mill_clutch (v_mill_counterweight)')).toBe(pogo);

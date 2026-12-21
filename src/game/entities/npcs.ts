@@ -1,3 +1,4 @@
+import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,MILL_DRIVE_ROOM,isAuthoredMillDrive } from '../../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../../world/expedition-mill-counterweight';
 import shoreStory from '../../../docs/first-journey/production/lake.json';
 /** NPC, фрески и торговец. Фигурки и портреты собираются кодом из описаний в lore.ts. */
@@ -102,6 +103,33 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
         :lang==='en'?(set?'The coupling holds. The way to the drive is still blocked.':'The shaft lies above the tray. Our old coupling is on the upper deck.')
         :(set?'Муфта держит. Проход к приводу всё ещё завален.':'Шахта над лотком. На верхней площадке осталась наша муфта.');
       return {lines:taken?[['halim',line]]:[q.lines[0]!,['halim',line]],
+        gift:taken?undefined:q.gift,key:'talk:'+q.id};
+    }
+    const drive=getRoom(MILL_DRIVE_ROOM),[east,band]=MILL_DRIVE_LAYOUT.drying;
+    if(wheelLinked&&drive&&isAuthoredMillDrive(drive)&&drive.rows[band]?.[east]==='#'){
+      const set=(s.flags[MILL_COUNTERWEIGHT_CLUTCH]??0)>0;
+      const running=set&&(s.flags[MILL_DRIVE_BRAKE]??0)>0;
+      const taken=s.flags['q:mill_flour']===1;
+      const pack=lang==='tg'?{
+        lead:running?'Мешунавӣ? Чарх дубора мегардад. Мардуми назди пул ҳанӯз нон интизоранд.':'Чархи осиёб рӯзи сеюм аст, ки хомӯш аст. Мардуми назди пул нон интизоранд.',
+        route:running?'Чарх мегардад, аммо хушкхона ҳанӯз паси девори сангист. Аз нақб баргаштан мумкин.':set
+          ?'Гардонанда аз рости нақб аст. Тасма кашидааст, аммо боздор ҳанӯз чархро нигоҳ медорад. Хушкхона паси санг аст.'
+          :'Нақб болои нова аст. Гардонанда аз рости он аст; тасма ҳоло суст аст. Роҳи хушкхона сангбанд аст.',
+        close:'Пеш дукаса мерафтем. Дар рӯи тахта ҳанӯз барои қадами дуюм ҷой мегузорам.',
+      }:lang==='en'?{
+        lead:running?'Hear it? The wheel is turning again. The people by the bridge are still waiting for bread.':'The wheel has been quiet for three days. The people by the bridge are waiting for bread.',
+        route:running?'The wheel turns, but stone still blocks the drying gallery. You can come back through the shaft.':set
+          ?'The Drive is right of the shaft. The belt is taut, but the chock still holds the wheel. The drying gallery is still blocked.'
+          :'The shaft is above the tray. The Drive is to its right; the belt is still slack. Stone blocks the drying gallery.',
+        close:'There used to be two of us. I still leave room on the boards for a second pair of feet.',
+      }:{
+        lead:running?'Слышишь? Колесо снова крутится. У моста всё ещё ждут хлеба.':q.lines[0]![1],
+        route:running?'Колесо крутится, но сушильня ещё за кладкой. Вернуться можно через Шахту.':set
+          ?'Привод справа от Шахты. Ремень натянут, но колесо ещё держит стопор. Сушильня пока за кладкой.'
+          :'Шахта над лотком. Справа от неё Привод, но ремень пока провисает. Сушильня ещё за кладкой.',
+        close:'Раньше вдвоём ходили. Я на досках до сих пор место под второй шаг оставляю.',
+      };
+      return {lines:taken?[['halim',pack.route]]:[['halim',pack.lead],['halim',pack.route],['halim',pack.close]],
         gift:taken?undefined:q.gift,key:'talk:'+q.id};
     }
     if(!linked){

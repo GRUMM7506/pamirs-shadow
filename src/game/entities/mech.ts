@@ -605,6 +605,7 @@ export class Lever extends Entity {
     ty: number,
     readonly flag: string,
     readonly millPogo=false,
+    readonly millPrep=false,
   ) {
     super();
     this.x = tx * TILE + 3;
@@ -672,8 +673,14 @@ export class Lever extends Entity {
       return true;
     }
     const line = this.flag === 'v_float_line' ? local('Леска подалась. На конце синий поплавок. Отнеси его рыбаку на стоянку.', 'Аз нӯги ресмон шиновараки кабуд баромад. Ба моҳигир баргардон.', 'The line comes loose. Take the blue float to the fisherman at camp.') : this.flag === 'v_road_signal' ? local('Флаг поднят. Вернись к Насибе под навесами.', 'Парчам боло шуд. Ба назди Насиба баргард.', 'The flag is up. Return to Nasiba under the awnings.') : this.flag === 'market_awning' ? 'Настил поднят.' : this.flag === 'mill_clutch'
-      ? p.save.flags.mill_brake ? 'Ремень натянулся. Колесо пошло.' : 'Ремень натянулся. Под колесом ещё держит стопор.'
-      : this.flag === 'mill_return' ? 'Засов мешочного спуска открыт.'
+      ? this.millPogo
+        ? p.save.flags.mill_brake
+          ? local('Муфта держит. Старый стопор уже снят.','Муфта кашишро нигоҳ медорад. Боздор аллакай озод аст.','The coupling holds. The old chock is already clear.')
+          : local('Ремень натянулся. У колеса ещё держит стопор.','Тасма кашида шуд. Боздор ҳанӯз чархро нигоҳ медорад.','The belt is taut. The chock still holds the wheel.')
+        : p.save.flags.mill_brake ? 'Ремень натянулся. Колесо пошло.' : 'Ремень натянулся. Под колесом ещё держит стопор.'
+      : this.flag === 'mill_return' ? this.millPrep
+        ? local('Тяга заведена.','Фишанг омода аст.','Linkage set.')
+        : 'Засов мешочного спуска открыт.'
       : this.flag === FANN_DRAIN_LATCH ? 'Люк наверху и сухая дверь внизу открылись.' : 'Где-то открылся проход.';
     p.toastMsg(line, '#9ae8ff');
     p.autosave();

@@ -1,5 +1,6 @@
 /** The mill is cut into the rock. Draw its carpentry once behind the collision layer. */
 import { hash2 } from '../engine/rng';
+import { MILL_DRIVE_LAYOUT } from '../world/expedition-mill-drive';
 
 export function millArchitecture(id: string, expeditionStore=false): ((ctx: CanvasRenderingContext2D) => void) | undefined {
   if (!id.startsWith('v_mill_')) return;
@@ -173,6 +174,40 @@ export function millArchitecture(id: string, expeditionStore=false): ((ctx: Canv
       line('#94775d', 200, 31, 313, 31, 2);
       line('#94775d', 298, 31, 298, 61, 2);
       for (const x of [132, 204, 296]) rect('#b29166', x, 29, 5, 4);
+    } else if(id==='v_mill_drive'&&expeditionStore){
+      // Bolted timber follows the real floor; not another walkable stage.
+      for(const [x,roof,floor] of [[11,5,11],[21,4,13],[29,2,11],[43,3,10],[55,3,10],[94,5,10],[110,5,11]]){
+        const b=x*16+4,t=(roof+1)*16,y=floor*16;
+        timber(b,t,y,7);
+        for(const [dx,dy] of [[-3,8],[-3,y-t-10]]){
+          rect('#414049',b+dx,t+dy,13,5);
+          rect('#9b8062',b+dx+2,t+dy+1,7,1);
+        }
+      }
+      const [wx,wy]=MILL_DRIVE_LAYOUT.mechanism;
+      const axis=(wx*16)+40,top=3*16,cy=wy*16+40;
+      rail(axis-27,top+2,184);
+      for(const x of [axis-19,axis+122]){
+        timber(x,top,cy+14,7);
+        line('#625057',x+4,top+7,x+32,cy+3,4);
+        rect('#796850',x-4,cy+2,13,5);
+      }
+      // Deep, dry stock ramp: the return linkage is anchored in its bed,
+      // not an open hole. The green edge ends against fitted stone.
+      const [rx]=MILL_DRIVE_LAYOUT.release;
+      const bx=rx*16,y=29*16;
+      rack(bx-40,y-67,77,66);
+      rope(bx+6,y-59,y-13);rope(bx+38,y-59,y-2);
+      rect('#38333b',bx-22,y-3,63,6);
+      rect('#716050',bx-20,y-3,59,2);
+      for(let i=0;i<5;i++){
+        const ax=bx-18+i*12;
+        rect('#a18865',ax,y,3,2);
+      }
+      for(const [x,f] of [[59,10],[61,13],[69,25],[78,27],[89,12]]){
+        rect('#635848',x*16+1,f*16-2,12,2);
+        rect('#b59668',x*16+3,f*16-3,3,1);
+      }
     } else if (id === 'v_mill_drive') {
       timber(118, 18, 240);
       timber(397, 18, 240);

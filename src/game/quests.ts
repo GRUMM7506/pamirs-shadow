@@ -1,3 +1,4 @@
+import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,MILL_DRIVE_ROOM,isAuthoredMillDrive } from '../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
 import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../world/expedition-mill-sluice';
 /**
@@ -483,6 +484,21 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
       : local('Над Зубчатым лотком есть Шахта противовеса. Муфта ждёт на верхней площадке.',
         'Болои новаи дандонадор нақби борсанг аст. Муфта дар рафи боло аст.',
         'The counterweight shaft is above the Toothed Sluice. The coupling is at the upper station.');
+    const drive=getRoom(MILL_DRIVE_ROOM);
+    if(drive&&isAuthoredMillDrive(drive)){
+      if(!flag(s,MILL_COUNTERWEIGHT_CLUTCH))return local(
+        'Над Лотком Шахта противовеса. Пока муфта свободна, ремень у колеса провисает.',
+        'Болои нова нақби борсанг аст. То муфта озод аст, тасмаи чарх суст мемонад.',
+        'The Counterweight Shaft is above the tray. The wheel belt is slack until the coupling is engaged.');
+      if(!flag(s,MILL_DRIVE_BRAKE))return local(
+        'Ремень натянут. В Приводе справа от Шахты колесо всё ещё держит стопор.',
+        'Тасма кашида аст. Дар гардонандаи рости нақб боздор ҳанӯз чархро нигоҳ медорад.',
+        'The belt is taut. In the Drive to the right of the Shaft, the chock still holds the wheel.');
+      if(drive.rows[MILL_DRIVE_LAYOUT.drying[1]]?.[MILL_DRIVE_LAYOUT.drying[0]]==='#')return local(
+        'Колесо работает, сушильня ещё за кладкой. Западный выход ведёт обратно в Шахту.',
+        'Чарх кор мекунад, хушкхона ҳанӯз паси девори сангист. Роҳи ғарб ба нақб бармегардад.',
+        'The wheel is running, but masonry still blocks the drying gallery. The west passage leads back to the Shaft.');
+    }
     return questById('mill_flour')!.hint(s);
   },
   get after(){return local('Халим приготовил хлеб для людей у моста и сам позвонил сыну.',

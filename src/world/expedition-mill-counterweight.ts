@@ -5,7 +5,7 @@ export const MILL_COUNTERWEIGHT_ROOM='v_mill_counterweight';
 export const MILL_COUNTERWEIGHT_CLUTCH='mill_clutch';
 export const MILL_COUNTERWEIGHT_PURSE='coins:v_mill_counterweight:25,3';
 export const MILL_COUNTERWEIGHT_LAYOUT={
-  sluice:[43,46,67], mouthDeck:[38,44,64], start:[44,63],
+  sluice:[43,46,67], drive:[59,6,10], mouthDeck:[38,44,64], start:[44,63],
   car:{x:38,y:64,w:7,top:11}, upperCall:[46,56,11], lowerCall:[35,50,64],
   lever:[51,10], purse:[17,43],
 } as const;
@@ -17,7 +17,7 @@ export function isAuthoredMillCounterweight(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|
 
 type Box=[number,number,number,number];
 const voids:Box[]=[
-  [34,6,57,10],[38,11,44,63], [45,14,48,56],
+  [34,6,58,10],[38,11,44,63], [45,14,48,56],
   [34,53,50,63],
   [20,38,39,43],[15,40,21,43],
   [38,64,44,64],[42,64,46,66],
@@ -38,12 +38,12 @@ function shaftStone():Box[] {
   return boxes;
 }
 
-export function makeMillCounterweight():RoomDef {
-  const a=MILL_COUNTERWEIGHT_LAYOUT,[l,r,y]=a.sluice;
+export function makeMillCounterweight(drive=false):RoomDef {
+  const a=MILL_COUNTERWEIGHT_LAYOUT,[l,r,y]=a.sluice,[x,t,b]=a.drive;
   return build(MILL_COUNTERWEIGHT_ROOM,'Шахта противовеса',-2,-18,mask,{
     piers:[],sealBoundaries:true,
-    blocks:shaftStone(),
-    openings:[[l,y,r,y]],steps:[[...a.mouthDeck]],pockets:[[15,40,19,43]],
+    blocks:[...shaftStone(),...(drive?[]:[[58,6,58,10] as Box])],
+    openings:[[l,y,r,y],...(drive?[[x,t,x,b] as Box]:[])],steps:[[...a.mouthDeck]],pockets:[[15,40,19,43]],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'platform',...a.car,millBalance:true,dy:a.car.top-a.car.y},
@@ -66,9 +66,9 @@ export function makeMillCounterweight():RoomDef {
       textTg:'Даста танҳо ба поён ҳаракат мекунад. Нишони фарш самташро нишон медиҳад.',
       textEn:'The handle only moves downward. Its travel is marked on the floor.'},
     {type:'sign',x:49,y:10,wall:true,afterFlag:MILL_COUNTERWEIGHT_CLUTCH,
-      text:'Муфта держит натяжение. Дальше скала. К Лотку вернёт клеть.',
-      textTg:'Муфта кашишро нигоҳ медорад. Пеш санг аст. Қафас ба нова бармегардонад.',
-      textEn:'The coupling holds tension. Rock ahead. The cage will take you back to the tray.'},
+      text:drive?'Муфта держит натяжение. Справа Привод; к Лотку вернёт клеть.':'Муфта держит натяжение. Дальше скала. К Лотку вернёт клеть.',
+      textTg:drive?'Муфта кашишро нигоҳ медорад. Гардонанда аз рост аст; қафас ба нова бармегардонад.':'Муфта кашишро нигоҳ медорад. Пеш санг аст. Қафас ба нова бармегардонад.',
+      textEn:drive?'The coupling holds tension. The Drive is to the right; the cage leads back to the tray.':'The coupling holds tension. Rock ahead. The cage will take you back to the tray.'},
   ],{
     zone:'varzob',indoor:true,dark:.29,sceneryDensity:0,platformRating:3,puzzleRating:2,
     decorations:[{kind:'lantern',x:36,y:64},{kind:'lantern',x:23,y:44},{kind:'lantern',x:55,y:11}],

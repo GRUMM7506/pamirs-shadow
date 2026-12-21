@@ -1,3 +1,4 @@
+import { MILL_DRIVE_BRAKE,isAuthoredMillDrive } from './expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_LAYOUT,isAuthoredMillCounterweight } from './expedition-mill-counterweight';
 import { MILL_SLUICE_LAYOUT,isAuthoredMillSluice } from './expedition-mill-sluice';
 import { MILL_STORE_LAYOUT,isAuthoredMillStore } from './expedition-mill-store';
@@ -751,7 +752,11 @@ export function validateWorld(
       if (e.type === 'waterGaugeRope' && isAuthoredWaterGauge(r.def)) keyItems.push({
         room:ri, x:e.x, y:e.y, stand:{x:e.x,y:e.y}, key:'flag:'+WATER_GAUGE_WEST, need:'flag:'+FANN_SALT_LIFT_BRAKE,
       });
-      if (e.type === 'millBrake') keyItems.push({ room: ri, x: e.x, y: e.y - 1, key: 'flag:mill_brake', need: 'ab:pogo' });
+      if(e.type==='millBrake'){
+        const authored=isAuthoredMillDrive(r.def)&&e.needsClutch===true;
+        keyItems.push({room:ri,x:e.x,y:e.y-1,key:'flag:'+MILL_DRIVE_BRAKE,
+          need:authored?['ab:pogo','flag:'+MILL_COUNTERWEIGHT_CLUTCH]:'ab:pogo'});
+      }
       if (e.type === 'lamp') {
         const hall = isAuthoredHisorHall(r.def) && e.flag===HISOR_HALL_COUNT;
         // One node per genuine authored bowl. Duplicate or misplaced imports

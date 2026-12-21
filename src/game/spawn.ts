@@ -1,3 +1,4 @@
+import { MILL_DRIVE_RETURN,isAuthoredMillDrive } from '../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
 import { isAuthoredMillSluice } from '../world/expedition-mill-sluice';
 import { isAuthoredMillStore } from '../world/expedition-mill-store';
@@ -160,7 +161,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
         def.requiresLight === true, def.persist === true, str(def.legacyKey, ''));
     case 'lever':
       return new Lever(p,x,y,str(def.flag,'lever'),def.millPogo===true&&def.flag===MILL_COUNTERWEIGHT_CLUTCH&&
-        expedition&&!atlas&&isAuthoredMillCounterweight(p.def));
+        expedition&&!atlas&&isAuthoredMillCounterweight(p.def),def.millPrep===true&&def.flag===MILL_DRIVE_RETURN&&
+        expedition&&!atlas&&isAuthoredMillDrive(p.def));
     case 'current':
       return new Current(x, y, num(def.w, 4), num(def.h, 2), num(def.flow, 1), str(def.stopFlag, '') || null, str(def.reverseFlag, '') || null, def.readable === true, num(def.period, 0));
     case 'rocks':

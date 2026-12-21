@@ -8,12 +8,15 @@ import type {DialogModal} from '../src/ui/dialog';
 import type {Gate, Lever, MovingPlatform} from '../src/game/entities/mech';
 import type {MillBalance} from '../src/game/entities/mill';
 import type {AdjacentCells} from '../src/gfx/adjacent-cells';
+import {BIT} from '../src/engine/input';
+import {auditTouches,type FannWindow} from './fann-input';
 
 type Native=Window & {__game:Game;__loop:Loop};
 const slot='expedition4:pamir_shadow_slot_0';
 const pass='v_pass',store='v_mill_store',sluice='v_mill_sluice',shaft='v_mill_counterweight';
 const left='ArrowLeft',right='ArrowRight',up='ArrowUp',down='ArrowDown',jump='Space';
 const quest='q:mill_flour',sack='qi:mill_flour',purse='coins:v_mill_store:26,10';
+const drive='v_mill_drive',brake='mill_brake',sackWinch='mill_return';
 const clutch='mill_clutch',shaftPurse='coins:v_mill_counterweight:25,3';
 
 type Fixture={room?:string;abilities?:SaveData['abilities'];flags?:Record<string,number>;legacy?:boolean};
@@ -217,7 +220,10 @@ test('091 Mill Store: Pass Hopper and both walking seams, only a deliberate nich
 test('091 Mill Store: leave unfinished Halim conversation, finish the order only voluntarily',async({page},info)=>{
   const j=await boot(page);
   await approach(j);await arrive(j);await counter(j);await open(j);
-  expect((await j.read()).dialog?.lines.join(' ')).toContain('Шахта над лотком');
+  const offer=(await j.read()).dialog?.lines.join(' ')??'';
+  expect(offer).toContain('Шахта над лотком');
+  expect(offer).toContain('Сушильня ещё за кладкой');
+  expect(offer).not.toContain('Ремень поднимет решётку сушильни');
   await j.next();await j.photo(info,'091-halim-first-order');
   expect((await j.raw()).flags[quest]).toBeUndefined();
   // Abandon the pending dialogue by leaving the play session. It has not
@@ -327,7 +333,7 @@ async function serviceShaft(j:J,info:TestInfo){
   await j.leap();await j.stand(sluice,3);
   await j.photo(info,'093-sluice-open-roof-no-new-gate');
   await j.leap();await j.stand(shaft,64);
-  expect(await j.read()).toMatchObject({shaftLower:true,shaftEast:true,abilities:['double'],coins:11,
+  expect(await j.read()).toMatchObject({shaftLower:true,shaftEast:false,abilities:['double'],coins:11,
     items:[],cage:{f:64,target:64},clutchLever:false});
 }
 async function cageTo(j:J,to:11|64){
@@ -363,7 +369,7 @@ test('093 Counterweight: real Sluice seams, upper call and opposed load, no new 
   await j.waitNative('cageLow',185);await j.stand(shaft,11);
   await j.key([up],1);await j.waitNative('cageHigh',185);await j.stand(shaft,11);
   await strikeClutch(j);
-  expect(await j.read()).toMatchObject({shaftEast:true,clutchLever:false,coins:11,items:[]});
+  expect(await j.read()).toMatchObject({shaftEast:false,clutchLever:false,coins:11,items:[]});
   expect((await j.raw()).flags[clutch]).toBeUndefined();
   await j.photo(info,'093-upper-coupling-unearned-and-east-stone');
   await j.walk(41.5);await cageTo(j,64);
@@ -391,14 +397,14 @@ test('093 Counterweight: optional scale recess +45 once, dry missed cage, and on
   expect(await j.read()).toMatchObject({clutchLever:false,coins:56});
   expect((await j.raw()).flags[clutch]).toBeUndefined();
   await strikeClutch(j);
-  expect(await j.read()).toMatchObject({clutchLever:true,shaftEast:true,coins:56,items:[shaftPurse]});
+  expect(await j.read()).toMatchObject({clutchLever:true,shaftEast:false,coins:56,items:[shaftPurse]});
   expect(await j.raw()).toMatchObject({flags:{[clutch]:1,'talk:unrelated':1},coins:56,collected:[shaftPurse]});
   for(const f of [sack,'mill_brake','mill_return'])expect((await j.raw()).flags[f]).toBeUndefined();
   await strikeClutch(j);expect((await j.raw()).coins).toBe(56);
-  await j.key([right],55,10);await j.stand(shaft,11);
-  await j.photo(info,'093-legitimate-clutch-east-still-closed');
+  await j.walk(56.5);await j.stand(shaft,11);
+  await j.photo(info,'093-legitimate-clutch-at-drive-threshold');
   await j.start();await j.stand(shaft,64);
-  expect(await j.read()).toMatchObject({clutchLever:true,shaftEast:true,coins:56,items:[shaftPurse]});
+  expect(await j.read()).toMatchObject({clutchLever:true,shaftEast:false,coins:56,items:[shaftPurse]});
   await j.walk(38.8);await j.key([up],1);await j.waitNative('cageScale',100);
   await j.key([left],25,24);await j.walk(17.5);await j.stand(shaft,44);
   expect(await j.raw()).toMatchObject({flags:{[clutch]:1},coins:56,collected:[shaftPurse]});
@@ -410,4 +416,148 @@ test('093 Counterweight: an old unsupported Continue preserves real progress but
   expect(await j.read()).toMatchObject({saveRoom:store,saveId:'',abilities:['pogo'],coins:11,
     flags:{[clutch]:1,[sack]:1,'ab:double':1}});
   await j.start();await j.stand(store,32);
+});
+
+async function driveSeam(j:J,enter:boolean){
+  const to=enter?drive:shaft, k=enter?right:left;
+  for(let i=0;i<15&&(await j.read()).room!==to;i++)await j.key([k],8,1);
+  await j.stand(to,11);
+}
+
+async function driveBrakeDock(j:J,fromWest:boolean){
+  if(fromWest){
+    await j.walk(13.4);await j.walk(21.2);await j.stand(drive,13);
+    await j.key([jump,right],26,22);await j.walk(31.6);await j.stand(drive,11);
+  }else{
+    await j.walk(26.4);await j.walk(17.8);await j.stand(drive,13);
+    await j.key([jump,left],26,22);await j.walk(10.4);await j.stand(drive,11);
+  }
+}
+
+async function auditRatchet(page:Page){
+  await page.evaluate(()=>{
+    const p=(window as unknown as Native).__game.scene as Play;
+    const d=p.def.ents?.find(e=>e.type==='millBrake');
+    if(!d)throw Error('No authored ratchet');
+    const e=p.ents.find(e=>e.x===d.x*16&&e.hittable&&e.y>=d.y*16&&e.y<(d.y+1)*16);
+    if(!e)throw Error('No live ratchet');
+    const original=e.onHit.bind(e);
+    const log:string[]=[];
+    Object.assign(window,{__ratchetHits:log});
+    e.onHit=(...args)=>{log.push(args[3]);return original(...args);};
+  });
+  return ()=>page.evaluate(()=>(window as unknown as {__ratchetHits:string[]}).__ratchetHits);
+}
+
+async function downOnRatchet(j:J){
+  await j.walk(31.6,.2);
+  await j.key([jump],24);
+  await j.key([down,'KeyX'],13,42);
+  await j.stand(drive,11);
+}
+
+async function sealedDriveEdges(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as Native).__game.scene as Play;
+    return {
+      east:[6,7,8,9,10].every(y=>p.map.get(119,y)===1),
+      bottom:[73,74,75,76].every(x=>p.map.get(x,33)===1),
+    };
+  });
+}
+
+test('094 Drive: real free entry and retreat, brake needs earned clutch, side strike is not Pogo',async({page},info)=>{
+  const j=await boot(page,{room:shaft,abilities:['double','pogo']});
+  await j.walk(41.5);await cageTo(j,11);await j.walk(56.5);
+  await driveSeam(j,true);await j.photo(info,'094-dry-west-arrival');
+  await driveBrakeDock(j,true);
+  let contacts=await auditRatchet(page);
+  const before=await j.raw();
+  await downOnRatchet(j);
+  expect(await contacts()).toContain('pogo');
+  expect((await j.read()).flags[brake]).toBeUndefined();
+  expect((await j.raw()).flags[brake]).toBeUndefined();
+  expect((await j.raw()).collected).toEqual(before.collected);
+  await j.photo(info,'094-real-strike-refused-before-clutch');
+  await driveBrakeDock(j,false);await driveSeam(j,false);
+  await strikeClutch(j);expect((await j.raw()).flags[clutch]).toBe(1);
+  await j.walk(56.5);await driveSeam(j,true);await driveBrakeDock(j,true);
+  contacts=await auditRatchet(page);
+  await j.walk(30.5,.15);await j.key([right],1);await j.key(['KeyX'],1,32);
+  expect(await contacts()).toContain('melee');
+  expect((await j.raw()).flags[brake]).toBeUndefined();
+  await downOnRatchet(j);
+  expect(await contacts()).toContain('pogo');
+  expect((await j.raw()).flags).toMatchObject({[clutch]:1,[brake]:1});
+  expect((await j.raw()).flags[sackWinch]).toBeUndefined();
+  await j.photo(info,'094-ratchet-released-while-future-mouths-remain-stone');
+  expect(await sealedDriveEdges(page)).toEqual({east:true,bottom:true});
+  await driveBrakeDock(j,false);await driveSeam(j,false);
+  expect(await j.read()).toMatchObject({room:shaft,hp:5,deaths:0,coins:11,items:[]});
+  await j.start();expect((await j.raw()).flags).toMatchObject({[clutch]:1,[brake]:1});
+});
+
+test('094 Drive: imported brake-only state is preserved without granting clutch or an unbuilt exit',async({page})=>{
+  const j=await boot(page,{room:shaft,abilities:['double'],flags:{[brake]:1,[sack]:1,'talk:unrelated':1}});
+  await j.walk(41.5);await cageTo(j,11);await j.walk(56.5);await driveSeam(j,true);
+  expect(await sealedDriveEdges(page)).toEqual({east:true,bottom:true});
+  expect(await j.read()).toMatchObject({flags:{[brake]:1,[sack]:1,'talk:unrelated':1},coins:11,items:[]});
+  expect((await j.raw()).flags[clutch]).toBeUndefined();
+  await driveSeam(j,false);
+  expect(await j.read()).toMatchObject({room:shaft,hp:5,deaths:0});
+});
+
+test('094 Drive: loading station has a deliberate preparation and real ascent, neither future mouth opens',async({page},info)=>{
+  const j=await boot(page,{room:shaft,abilities:['double']});
+  await j.walk(41.5);await cageTo(j,11);await j.walk(56.5);await driveSeam(j,true);
+  await driveBrakeDock(j,true);
+  await j.walk(37.6);await j.key([jump,right],24,26);await j.walk(55.5);await j.stand(drive,10);
+  await j.walk(74.2);await j.stand(drive,29);
+  expect((await j.raw()).flags[sackWinch]).toBeUndefined();
+  await j.key([right],1);await j.key(['KeyX'],1,28);
+  expect((await j.raw()).flags[sackWinch]).toBe(1);
+  expect((await j.raw()).flags[brake]).toBeUndefined();
+  expect((await j.raw()).flags[clutch]).toBeUndefined();
+  expect(await sealedDriveEdges(page)).toEqual({east:true,bottom:true});
+  await j.photo(info,'094-loading-linkage-and-stone-floor');
+  for(let i=0;i<24&&(await j.read()).x>=59;i++)await j.key([jump,left],14,29);
+  await j.walk(54.5);await j.stand(drive,10);
+  await j.walk(31.6);await j.stand(drive,11);
+  await driveBrakeDock(j,false);await driveSeam(j,false);
+  expect(await j.read()).toMatchObject({room:shaft,hp:5,deaths:0,flags:{[sackWinch]:1}});
+});
+
+test('094 Drive: the actual two-touch Down + Attack releases the ratchet while airborne',async({browser,baseURL},info)=>{
+  const context=await browser.newContext({viewport:{width:667,height:375},hasTouch:true,isMobile:true,baseURL});
+  try{
+    const page=await context.newPage();
+    await auditTouches(page);
+    const j=await boot(page,{room:shaft,abilities:['double','pogo'],flags:{[clutch]:1}});
+    await j.walk(41.5);await cageTo(j,11);await j.walk(56.5);await driveSeam(j,true);await driveBrakeDock(j,true);
+    await j.walk(31.6,.2);
+    const contacts=await auditRatchet(page),cdp=await context.newCDPSession(page);
+    const [jumpTouch,attackTouch,baseStick,downStick]=await page.evaluate(()=>{
+      const w=window as unknown as FannWindow,v=w.__view(),rect=document.getElementById('game')!.getBoundingClientRect();
+      const buttons=w.__touch.buttons();
+      const a=buttons.find(b=>b.id==='jump')!,b=buttons.find(b=>b.id==='attack')!;
+      const stickY=v.h-v.it-v.ib-55;
+      return [[a.x,a.y,1],[b.x,b.y,2],[64,stickY,3],[64,stickY+20,3]].map(([x,y,id])=>{
+        const u=(x!+v.il)/v.w,k=(y!+v.it)/v.h;
+        return v.rot?{id,x:rect.right-k*rect.width,y:rect.top+u*rect.height}:
+          {id,x:rect.left+u*rect.width,y:rect.top+k*rect.height};
+      });
+    });
+    const audit=()=>page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
+    const keyboard=(await audit()).keyboard;
+    const send=(type:'touchStart'|'touchMove'|'touchEnd',points:(typeof jumpTouch)[])=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(p=>p!)});
+    await send('touchStart',[jumpTouch]);await j.tick(24);await send('touchEnd',[]);
+    await send('touchStart',[baseStick]);await send('touchMove',[downStick]);await send('touchStart',[downStick,attackTouch]);
+    const armed=await page.evaluate(()=>(window as unknown as Native).__game.input.touchMask);
+    expect(armed&(BIT.down|BIT.attack)).toBe(BIT.down|BIT.attack);
+    await j.tick(13);await send('touchEnd',[]);await j.tick(42);
+    expect(await contacts()).toContain('pogo');
+    expect((await j.raw()).flags[brake]).toBe(1);
+    expect(await audit()).toMatchObject({keyboard,synthetic:0,maxActive:2});
+    await j.photo(info,'094-real-two-touch-downstrike');
+  }finally{await context.close();}
 });

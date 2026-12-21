@@ -1,3 +1,4 @@
+import { MILL_DRIVE_LAYOUT,isAuthoredMillDrive } from '../src/world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_LAYOUT,MILL_COUNTERWEIGHT_PURSE,isAuthoredMillCounterweight } from '../src/world/expedition-mill-counterweight';
 import { isAuthoredMillStore,MILL_STORE_LAYOUT,MILL_STORE_PURSE } from '../src/world/expedition-mill-store';
 import { isAuthoredHisorTower } from '../src/world/expedition-hisor-tower';
@@ -51,6 +52,11 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       }
       if (e.type === 'cliffStep' && e.manual === true) {
         expect(map.get(e.x + 5, e.y), label).toBe(T.SOLID);
+        continue;
+      }
+      if(isAuthoredMillDrive(room)&&e.type==='millDrive'&&e.authoredDrive===true){
+        expect([e.x,e.y],label).toEqual(MILL_DRIVE_LAYOUT.mechanism);
+        expect(map.get(e.x,e.y-2),label).toBe(T.SOLID); // backdrop support above the mill axle
         continue;
       }
       if (!suspended.has(e.type))

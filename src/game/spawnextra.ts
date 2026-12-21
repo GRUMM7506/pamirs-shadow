@@ -1,3 +1,4 @@
+import { isAuthoredMillDrive } from '../world/expedition-mill-drive';
 import { isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
 import { AuthoredHisorThroneHatchLever,AuthoredHisorThroneKeeper } from './entities/authored-hisor-throne-finale';
 import { GalleryEcho } from './entities/gallery-echo';
@@ -94,9 +95,9 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return new FloodRecord(def.x, def.y, def.display === true);
     case 'floodMachinery':
       return new FloodMachinery(def.x, def.y, String(def.flag));
-    case 'millBrake': return new MillBrake(def.x, def.y);
+    case 'millBrake': return new MillBrake(def.x,def.y,def.needsClutch===true&&expedition&&!atlas&&isAuthoredMillDrive(p.def));
     case 'millCargo': return new MillCargo(def.x, def.y, def.display === true);
-    case 'millDrive': return new MillDrive(def.x, def.y);
+    case 'millDrive': return new MillDrive(def.x,def.y,def.authoredDrive===true&&expedition&&!atlas&&isAuthoredMillDrive(p.def));
     case 'millScenery': return null; // Legacy packs: the mill architecture is now baked with the room.
     case 'cityName':
       return def.part === 'square' || def.part === 'press' || def.part === 'wall' ? new CityName(def.x, def.y, def.part) : null;

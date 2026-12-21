@@ -1,8 +1,10 @@
-import { MILL_COUNTERWEIGHT_LAYOUT } from '../../world/expedition-mill-counterweight';
+import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT } from '../../world/expedition-mill-drive';
+import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_LAYOUT } from '../../world/expedition-mill-counterweight';
 import type { Solid } from '../../engine/tilemap';
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
+import { local } from '../../story/lost-address';
 import { drawStoryProp } from '../../gfx/story-props';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
@@ -95,7 +97,7 @@ export class MillBalance extends Entity {
 
 /** Стопор освобождается сверху; муфта на высокой полке — отдельная часть привода. */
 export class MillBrake extends Entity {
-  constructor(tx: number, ty: number) {
+  constructor(tx: number, ty: number, readonly needsClutch=false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE + 5;
@@ -107,12 +109,23 @@ export class MillBrake extends Entity {
 
   override onHit(p: Play, _dmg: number, _dir: number, kind: HitKind): boolean {
     if (kind !== 'pogo' || !p.has('pogo')) {
-      p.toastMsg('Стопор заклинило. Ударь сверху: {down} + {attack}.', '#ffd46b');
+      if(!p.save.flags[MILL_DRIVE_BRAKE]||!this.needsClutch)p.toastMsg(this.needsClutch
+        ? local('Стопор сдвигается только ударом сверху.','Боздор танҳо бо зарба аз боло ҷунбиш мекунад.','The chock only moves with a strike from above.')
+        : 'Стопор заклинило. Ударь сверху: {down} + {attack}.', '#ffd46b');
       return false;
     }
-    if (!p.save.flags.mill_brake) {
-      p.save.flags.mill_brake = 1;
-      p.toastMsg(p.save.flags.mill_clutch ? 'Колесо пошло! В сушильню можно пройти.' : 'Стопор снят. Осталась муфта в Шахте противовеса.', '#ffd46b');
+    if (!p.save.flags[MILL_DRIVE_BRAKE]) {
+      if(this.needsClutch&&(p.save.flags[MILL_COUNTERWEIGHT_CLUTCH]??0)<=0){
+        p.toastMsg(local('Ремень провис. Сначала нужна муфта в Шахте противовеса.',
+          'Тасма суст аст. Аввал муфтаи нақби борсанг лозим аст.',
+          'The belt is slack. Engage the coupling in the Counterweight Shaft first.'),'#ffd46b');
+        return false;
+      }
+      p.save.flags[MILL_DRIVE_BRAKE] = 1;
+      p.toastMsg(this.needsClutch
+        ? local('Колесо пошло. Кладка у сушильни ещё закрыта.','Чарх ба гардиш даромад. Роҳи хушкхона ҳанӯз сангбанд аст.',
+          'The wheel is turning. The drying gallery is still blocked by masonry.')
+        : p.save.flags.mill_clutch ? 'Колесо пошло! В сушильню можно пройти.' : 'Стопор снят. Осталась муфта в Шахте противовеса.', '#ffd46b');
       sound.sfx('lever');
       p.autosave();
     }
@@ -122,7 +135,7 @@ export class MillBrake extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const on = !!p.save.flags.mill_brake;
     drawStoryProp(ctx, 'millChock', x + 12, y + 11, +on);
-    if (!on) drawText(ctx, '↓', x + 9, y - 20, { color: '#ffd46b' });
+    if (!on&&!this.needsClutch) drawText(ctx, '↓', x + 9, y - 20, { color: '#ffd46b' });
   }
 }
 
@@ -156,11 +169,11 @@ export class MillCargo extends Entity {
 }
 
 export class MillDrive extends Entity {
-  constructor(tx: number, ty: number) {
+  constructor(tx: number, ty: number, readonly authoredDrive=false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
-    this.w = 80;
+    this.w = authoredDrive?178:80;
     this.h = 80;
   }
 
@@ -187,7 +200,9 @@ export class MillDrive extends Entity {
       }
     }
     stroke('#57434b', x + 39, axleY + 29, x + 39, axleY + 52, 3);
-    stroke('#a48667', x + 39, axleY + 50, x - 4, axleY + (unblocked ? 146 : 138), 2);
+    const rodX=this.authoredDrive?x+(MILL_DRIVE_LAYOUT.brake[0]-MILL_DRIVE_LAYOUT.mechanism[0])*TILE+12:x-4;
+    const rodY=this.authoredDrive?y+(MILL_DRIVE_LAYOUT.brake[1]-MILL_DRIVE_LAYOUT.mechanism[1])*TILE+5+(unblocked?8:0):axleY+(unblocked?146:138);
+    stroke('#a48667', x + 39, axleY + 50, rodX, rodY, 2);
     for (const [offset, r, isSmall] of [[40, 32, 0], [160, 16, 2]] as const) {
       const ax = x + offset;
       drawStoryProp(ctx, 'millPulley', ax, axleY, isSmall + Number(running));
@@ -214,6 +229,6 @@ export class MillDrive extends Entity {
   }
 
   override lights(p: Play): void {
-    if (p.save.flags.mill_clutch && p.save.flags.mill_brake) p.lightLayer.add(this.cx, this.cy, 65, '#dab174', 0.32, 0.04);
+    if (p.save.flags.mill_clutch && p.save.flags.mill_brake) p.lightLayer.add(this.authoredDrive?this.x+40:this.cx,this.cy,65,'#dab174',0.32,0.04);
   }
 }
