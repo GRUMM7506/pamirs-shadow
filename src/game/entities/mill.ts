@@ -4,6 +4,37 @@ import { drawText } from '../../gfx/font';
 import { drawStoryProp } from '../../gfx/story-props';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
+import { MovingPlatform } from './mech';
+
+/** The tray runs on its original rail; the teeth are under its safe wooden load bed. */
+export class MillTray extends MovingPlatform {
+  override render(c:CanvasRenderingContext2D,_p:Play,x:number,y:number):void {
+    c.fillStyle='#292027';c.fillRect(x,y-1,this.w,13);
+    c.fillStyle='#947353';c.fillRect(x+1,y,this.w-2,2);
+    c.fillStyle='#694e40';c.fillRect(x+1,y+2,this.w-2,4);
+    c.fillStyle='#65616a';c.fillRect(x+1,y+6,this.w-2,3);
+    for(let i=6;i<this.w-4;i+=8){
+      c.fillStyle='#51505b';c.fillRect(x+i,y+9,4,4);
+      c.fillStyle='#a78e78';c.fillRect(x+i,y+9,2,2);
+      c.fillStyle='#ac8661';c.fillRect(x+i,y+3,1,1);
+    }
+    c.fillStyle='#ba9671';c.fillRect(x+1,y-1,4,8);c.fillRect(x+this.w-5,y-1,4,8);
+  }
+}
+
+export class MillHoist extends MovingPlatform {
+  override render(c:CanvasRenderingContext2D,p:Play,x:number,y:number):void {
+    const anchor=y+4*TILE-this.y;
+    for(const edge of [x+4,x+this.w-5]){
+      c.fillStyle='#45363a';c.fillRect(edge-1,anchor,3,y-anchor);
+      c.fillStyle='#987855';c.fillRect(edge,anchor,1,y-anchor);
+      for(let j=anchor+5;j<y;j+=8){
+        c.fillStyle='#c4a582';c.fillRect(edge,j,1,2);
+      }
+    }
+    super.render(c,p,x,y);
+  }
+}
 
 /** Стопор освобождается сверху; муфта на высокой полке — отдельная часть привода. */
 export class MillBrake extends Entity {

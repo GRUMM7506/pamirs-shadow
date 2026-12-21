@@ -22,6 +22,8 @@ import type { Modal } from '../../ui/modal';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { getRoom } from '../../world/world';
 import { previewPassages } from '../../world/preview-passages';
+import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../../world/expedition-mill-sluice';
+import { isAuthoredMillStore } from '../../world/expedition-mill-store';
 import { OBSERVATORY_EAVES_ROOM } from '../../world/expedition-observatory-eaves';
 import { isAuthoredObservatory,observatoryEavesOpen } from '../../world/expedition-observatory';
 import { expeditionConversation, expeditionQuestLines } from '../../story/expedition-dialogue';
@@ -31,9 +33,17 @@ let registered = false;
 function authoredObservatory(p:Play):boolean {
   return expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredObservatory(p.def);
 }
+function authoredHalim(p:Play,id:string):boolean {
+  return id==='halim'&&expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredMillStore(p.def);
+}
 function currentQuest(p: Play, id: string) {
   const s=p.save;
   if (!expedition) return questTalk(s, id);
+  if(authoredHalim(p,id)){
+    // A dialogue-opening marker does not mean he received the sack. An
+    // interrupted delivery must remain replayable until the original quest is done.
+    return QUEST_TALKS.halim?.find(q=>test(q.when,s));
+  }
   const observatory=id==='astronom'&&authoredObservatory(p);
   return QUEST_TALKS[id]?.find(
     (q) =>
@@ -63,6 +73,53 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   // поручения — вперёд: с ними пришли по делу
   const q = currentQuest(p, id);
   const lang = p.game?.settings.lang ?? 'ru';
+  if(q?.id==='q_mill_start'&&authoredHalim(p,id)){
+    const sluice=getRoom(MILL_SLUICE_ROOM);
+    const linked=p.def.rows[0]?.[14]==='.'&&!!sluice&&isAuthoredMillSluice(sluice);
+    const wheelLinked=linked&&sluice.rows[0]?.[14]==='.';
+    if(!wheelLinked&&linked){
+      const lead:Talk=lang==='tg'?[
+        ['halim','Чархи осиёб рӯзи сеюм аст, ки хомӯш аст. Мардуми назди пул нон интизоранд.'],
+        ['halim','Бо ҷаҳиши дугона аз болои бардорак ба нова гузар. Дар болои нова нақби чарх ҳанӯз сангпӯш аст.'],
+        ['halim','Пеш дукаса мерафтем. Ман ҳанӯз дар рӯи тахта барои қадами дуюм ҷой мегузорам.'],
+      ]:lang==='en'?[
+        ['halim','The mill wheel has been quiet for three days. The people by the bridge are waiting for bread.'],
+        ['halim','From the hoist, use Double Jump to enter the tray room. The shaft to the wheel is still blocked above it.'],
+        ['halim','There used to be two of us. I still leave room on the board for the second pair of feet.'],
+      ]:[
+        q.lines[0]!,
+        ['halim','С подъёмника двойным прыжком попадёшь в Зубчатый лоток. Выше шахта к колесу пока завалена.'],
+        ['halim','Раньше вдвоём ходили. Я на досках до сих пор место под второй шаг оставляю.'],
+      ];
+      const taken=s.flags['q:mill_flour']===1;
+      return {lines:taken?[lead[1]!]:lead,gift:taken?undefined:q.gift,key:'talk:'+q.id};
+    }
+    if(!linked){
+      if(s.flags['q:mill_flour']===1){
+        const line=lang==='tg'?'Фармоиш дар дасти туст. То новаро аз санг тоза кунанд, аз тахтаҳои миёна ба Ағба баргард.'
+          :lang==='en'?'You have the order. Until the chute is cleared, take the middle boards back to the Pass.'
+          :'Заказ у тебя. Пока лоток не расчистили, возвращайся на Перевал через средние доски.';
+        return {lines:[['halim',line]],key:'talk:'+q.id};
+      }
+      const lines:Talk=lang==='tg'?[
+        ['halim','Мешунавӣ? Не? Чархи осиёб рӯзи сеюм аст, ки хомӯш аст. Мардуми назди пул нон интизоранд.'],
+        ['hero','Аз куҷо сар кунам?'],
+        ['halim','Дар хушкхона як халта ғаллаи хушк мондааст. Новаи боло зери санг аст. Фармоишро гир: ҳоло ба чарх расидан намешавад.'],
+        ['halim','Пеш дукаса мерафтем. Ман ҳанӯз дар рӯи тахта барои қадами дуюм ҷой мегузорам.'],
+      ]:lang==='en'?[
+        ['halim','Hear that? No? The mill wheel has been quiet for three days. The people by the bridge are waiting for bread.'],
+        ['hero','Where do I start?'],
+        ['halim','One sack of dry grain is left in the drying room. The upper chute is blocked. Take the order, but you can’t reach the wheel yet.'],
+        ['halim','There used to be two of us. I still leave room on the board for the second pair of feet.'],
+      ]:[
+        q.lines[0]!,
+        ['hero','С чего начать?'],
+        ['halim','В сушильне остался мешок сухого зерна. Верхний лоток завален. Возьми заказ, но к колесу пока не пройти.'],
+        ['halim','Раньше вдвоём ходили. Я на досках до сих пор место под второй шаг оставляю.'],
+      ];
+      return {lines,gift:q.gift,key:'talk:'+q.id};
+    }
+  }
   if (q?.id==='q_observatory_start'&&authoredObservatory(p)){
     const eaves=getRoom(OBSERVATORY_EAVES_ROOM),shutter=getRoom('p_star_shutter');
     const eavesOpen=observatoryEavesOpen(p.def);

@@ -1,7 +1,7 @@
 /** The mill is cut into the rock. Draw its carpentry once behind the collision layer. */
 import { hash2 } from '../engine/rng';
 
-export function millArchitecture(id: string): ((ctx: CanvasRenderingContext2D) => void) | undefined {
+export function millArchitecture(id: string, expeditionStore=false): ((ctx: CanvasRenderingContext2D) => void) | undefined {
   if (!id.startsWith('v_mill_')) return;
   return (c) => {
     const rect = (color: string, x: number, y: number, w: number, h: number) => {
@@ -50,7 +50,37 @@ export function millArchitecture(id: string): ((ctx: CanvasRenderingContext2D) =
       }
     };
 
-    if (id === 'v_mill_store') {
+    if(id==='v_mill_store'&&expeditionStore){
+      // Carpentry is attached to the collidable shaft; the repair bay is
+      // scenery, not another promised doorway.
+      timber(11*16,17*16,33*16,7);
+      timber(18*16+7,17*16,33*16,7);
+      for(const x of [11*16+1,18*16+8])timber(x,16,17*16,5);
+      for(const x of [12*16+1,17*16+8])rope(x,18,17*16);
+      rail(12*16,4*16,7*16);
+      rope(12*16,17*16,32*16);
+      rope(17*16+11,17*16,32*16);
+      for(const [l,r,f] of [[7,21,23],[9,17,26],[13,20,29],[12,17,32]]){
+        for(const [x,d] of [[l*16+4,1],[(r+1)*16-8,-1]])
+          line('#795b4d',x,f*16+2,x+d*10,f*16+12,3);
+      }
+      rack(38,18*16+2,83,60);
+      rail(40,20*16,85);
+      for(let i=0;i<5;i++){
+        const x=45+14*i,h=5+Math.floor(hash2(i,17,91)*5);
+        rect('#705347',x,20*16-h,9,h);
+        rect('#a38463',x+1,20*16-h,7,1);
+      }
+      const bx=308,by=23*16;
+      rail(bx,by-16,51);
+      timber(bx+4,by-12,by,5);
+      timber(bx+42,by-12,by,5);
+      for(const [x,y] of [[314,by-22],[330,by-22],[345,by-21]]){
+        rect('#4b4045',x-4,y-1,11,6);
+        rect('#917257',x-4,y,10,1);
+        rect('#635044',x-1,y+1,4,3);
+      }
+    } else if (id === 'v_mill_store') {
       // Shelved grain above the workbench; the only lit path leaves by the right hoist.
       rack(23, 159, 161, 79);
       rail(25, 197, 166);
@@ -65,6 +95,35 @@ export function millArchitecture(id: string): ((ctx: CanvasRenderingContext2D) =
       for (const y of [38, 85, 134]) rail(369, y, 87);
       rope(416, 17, 170);
       for (const [x, y] of [[291, 216], [309, 211], [329, 207]] as const) notch(x, y, 1);
+    } else if(id==='v_mill_sluice'&&expeditionStore){
+      const y=43*16,x0=22*16,x1=42*16,ax=31*16,ay=36*16;
+      // A rail seated directly in the left rock. The bracket and lamp
+      // light the moving bed, not a decorative line of platforms.
+      timber(x0+2,y-2,48*16,5);
+      timber(x1-3,y-2,46*16,6);
+      rect('#383440',x0,y+10,x1-x0,10);
+      rect('#746772',x0,y+10,x1-x0,2);
+      rect('#938473',x0,y+17,x1-x0,1);
+      for(let x=x0+2;x<x1;x+=17){
+        rect('#58515c',x,y+12,9,5);
+        rect('#a1896c',x+2,y+14,2,2);
+      }
+      // Partly concealed drive wheel high above the observation floor.
+      for(let v=-26;v<=26;v++){
+        const span=Math.floor(Math.sqrt(26*26-v*v));
+        rect('#372d33',ax-span,ay+v,span*2+1,1);
+        if(span>16){rect('#7b624f',ax-span+3,ay+v,2,1);rect('#6d574b',ax+span-4,ay+v,2,1);}
+      }
+      for(const [dx,dy] of [[-19,-17],[19,-17],[-19,17],[19,17],[0,25],[0,-25]]){
+        rect('#504650',ax+dx-3,ay+dy-3,7,6);
+        rect('#87705b',ax+dx-2,ay+dy-2,5,1);
+      }
+      line('#645049',ax-15,ay-15,ax+15,ay+15,4);
+      line('#645049',ax+15,ay-15,ax-15,ay+15,4);
+      rect('#ac896b',ax-5,ay-4,10,8);
+      line('#5d4d52',ax+13,ay+16,ax+13,y+12,4);
+      rect('#a57c53',x0-9,y-35,2,30);
+      for(let i=0;i<3;i++)rect('#b89666',x0-14,y-27+i*6,7-i,1);
     } else if (id === 'v_mill_sluice') {
       // Worn stone and dark water behind the two grates, with landing edges picked out in brass.
       for (const [left, y, width] of [[142, 162, 48], [281, 226, 78]] as const) {

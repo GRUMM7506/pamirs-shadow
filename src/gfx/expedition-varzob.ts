@@ -461,6 +461,20 @@ export function varzobStreet(room: RoomDef) {
         break;
       }
       case 'v_pass': {
+        if(room.rows[0]?.[44]==='.'){
+          // Brown head frame and diagonal iron struts align with real tread ends.
+          for(const [l,r,f] of [[39,46,8],[43,49,5],[41,46,2]]){
+            for(const [tx,dir] of [[l,1],[r+1,-1]]){
+              const x=tx*T+dir*3;
+              for(let j=0;j<9;j++)box(x+j*dir,f*T+2+j,2,2,'#665448');
+              box(x-2,f*T+2,5,3,'#8a7361');
+            }
+          }
+          box(43*T-5,T,5,35,'#59534e');
+          box(47*T,T,5,35,'#59534e');
+          box(43*T-4,T+3,1,27,'#9b7959');
+          box(47*T+1,T+3,1,27,'#9b7959');
+        }
         // An empty lantern post rests in the left landing stones. It is a
         // landmark, not the higher beacon or an interactable on the Pass.
         const x = 8*T, floor = 11*T;

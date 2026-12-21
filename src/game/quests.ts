@@ -1,9 +1,11 @@
+import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../world/expedition-mill-sluice';
 /**
  * Поручения: побочные задания. Только данные и чтение состояния из сохранения.
  * Состояние живёт во флагах: `q:<id>` (1 — взято, 2 — выполнено), `qi:<предмет>` (найдено/на руках),
  * `qk:hunt` (счётчик охоты), `qt:bread` (кадр, к которому лепёшки остынут).
  */
 import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
+import { isAuthoredMillStore,MILL_STORE_ROOM } from '../world/expedition-mill-store';
 import { ASHT_WATER as A, ASHT_WATER_ID, ASHT_WATER_REWARD } from '../world/asht-water';
 import { OBSERVATORY as O, OBSERVATORY_REWARD } from '../world/observatory';
 import { FANN_TRAIL as F, FANN_TRAIL_REWARD } from '../world/fann-trail';
@@ -452,6 +454,32 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
           : local('Иди из Деревни на запад к пирсу. Спустись в грот и найди слева чашу пловца.', 'Ба ғарби деҳа рав. Дар ғор аз чап косаро ёб.', 'Go west to the pier. Descend into the grotto and find the swimmer’s bowl to the left.'),
   get after(){return local('На обороте листа — лестница Пенджикента.', 'Пушти роҳхат зинаҳои Панҷакент аст.', 'The back of the sheet shows the Panjakent steps.');},
   get reward(){return local('Осколок сердца и путь на Отмели','Пораи дил ва роҳи соҳил','Heart shard and shortcut to the Shallows');},
+},{
+  id:'mill_flour',giver:'halim',
+  get name(){return local('Последний помол','Охирин ордкунӣ','The Last Milling');},
+  known:s=>!atlas&&(flag(s,'q:mill_flour')>0||item(s,'mill_flour')),
+  done:s=>!atlas&&finished(s,'mill_flour'),
+  hint:s=>{
+    if(item(s,'mill_flour'))return local(
+      'Верни мешок Халиму. Мельничный склад над Перевалом, по деревянным настилам.',
+      'Халтаро ба Ҳалим баргардон. Анбори осиёб болои Ағба аст; аз тахтаҳо боло рав.',
+      'Return the sack to Halim in the mill store. Climb the boards above the Pass.');
+    const store=getRoom(MILL_STORE_ROOM);
+    if(store&&isAuthoredMillStore(store)&&store.rows[0]?.[14]==='#')return local(
+      'Заказ взят. Верхний лоток пока завален. От Халима можно спуститься на Перевал по средним доскам.',
+      'Фармоиш гирифта шуд. Новаи боло ҳанӯз баста аст. Аз назди Ҳалим бо тахтаҳои миёна ба Ағба фуро.',
+      'Order taken. The upper chute is still blocked. The middle boards lead back to the Pass.');
+    const sluice=getRoom(MILL_SLUICE_ROOM);
+    if(sluice&&isAuthoredMillSluice(sluice)&&sluice.rows[0]?.[14]==='#')return local(
+      'Зубчатый лоток над подъёмником склада, нужен двойной прыжок. Выше путь к колесу пока завален.',
+      'Новаи дандонадор болои бардораки анбор аст; ҷаҳиши дугона лозим. Роҳи боло ба чарх ҳанӯз баста аст.',
+      'Use Double Jump above the store hoist to enter the Toothed Sluice. The way to the wheel beyond it is still blocked.');
+    return questById('mill_flour')!.hint(s);
+  },
+  get after(){return local('Халим приготовил хлеб для людей у моста и сам позвонил сыну.',
+    'Ҳалим барои мардуми назди пул нон пухт ва худаш ба писараш занг зад.',
+    'Halim baked bread for the people by the bridge and called his son himself.');},
+  get reward(){return local('70 монет и хлеб на складе','70 танга ва нон дар анбор','70 coins and bread at the store');},
 }];
 
 export function questsForJournal(): QuestDef[] {

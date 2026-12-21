@@ -1,0 +1,68 @@
+import { build } from './expedition-build';
+import type { RoomDef } from './room';
+
+export const MILL_SLUICE_ROOM='v_mill_sluice';
+export const MILL_SLUICE_GATE='ab:double';
+export const MILL_SLUICE_LAYOUT={
+  store:[43,46,50], catch:[42,47,48],
+  yard:[44,47], lowerDock:[38,43,46], brake:[18,38],
+  tray:{x:37,y:43,w:5,dx:-15,period:200},
+} as const;
+
+export function isAuthoredMillSluice(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  return r.id===MILL_SLUICE_ROOM&&r.x===-1&&r.y===-14&&r.w===2&&r.h===3&&r.footprint?.join('/')==='11/11/11';
+}
+
+type Box=[number,number,number,number];
+const cuts:Box[]=[
+  [6,34,24,38], [12,29,35,35], [23,30,46,38], [35,34,54,39], // the wheel and bearing head
+  [22,38,56,47], [16,37,22,38],                             // the single wide working bay
+  [42,48,47,49],                                             // the native return collar
+];
+function millStone():Box[] {
+  const blocks:Box[]=[];
+  for(let y=1;y<50;y++){
+    const solid=(x:number)=>!cuts.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+    for(let x=1;x<59;){
+      if(!solid(x)){x++;continue;}
+      const left=x++;
+      while(x<59&&solid(x))x++;
+      blocks.push([left,y,x-1,y]);
+    }
+  }
+  return blocks;
+}
+
+export function makeMillSluice():RoomDef {
+  const a=MILL_SLUICE_LAYOUT,[l,r,y]=a.store;
+  return build(MILL_SLUICE_ROOM,'Зубчатый лоток',-1,-14,['11','11','11'],{
+    piers:[],sealBoundaries:true,
+    openings:[[l,y,r,y]],
+    blocks:[...millStone(),[22,46,26,48],[27,47,31,48]],
+    steps:[[...a.catch],[...a.lowerDock]],
+  },[
+    {type:'start',x:a.yard[0],y:a.yard[1]},
+    {type:'gate',x:l,y,w:r-l+1,h:1,flag:MILL_SLUICE_GATE,style:'shutter'},
+    {type:'platform',...a.tray,millTray:true},
+    {type:'sign',x:44,y:47,dir:'down',wall:true,
+      text:'Низ ведёт на склад. Держи вниз над проёмом. Если соскользнёшь с лотка, вернёшься на этот сухой пол.',
+      textTg:'Поён ба анбор мебарад. Дар болои дарича тугмаи поёнро нигоҳ дор. Аз нова лағжӣ ҳам, ба ҳамин фарши хушк меафтӣ.',
+      textEn:'Below is the mill store. Hold Down over the opening. A slip from the tray drops you back on this dry floor.'},
+    {type:'sign',x:40,y:45,wall:true,
+      text:'Сухой настил внизу. У скобы лоток замедляется.',
+      textTg:'Поён тахтаи хушк аст. Нова назди такягоҳ суст мешавад.',
+      textEn:'The deck below is dry. The tray slows at the bracket.'},
+    {type:'hint',x:20,y:38,w:5,h:5,need:'wall',
+      text:'Держи к каменному упору, чтобы поймать стену, если рано спрыгнул с лотка.',
+      textTg:'Агар аз нова барвақт ҷаҳидӣ, сӯи такягоҳи сангӣ дор, то деворро бигирӣ.',
+      textEn:'If you leave the tray early, hold toward the stone stop to catch the wall.'},
+    {type:'sign',x:17,y:38,wall:true,
+      text:'Медная риска отмечает левый упор. Верхняя шахта за камнем.',
+      textTg:'Нишони мисин ҷойи ист дар чапро нишон медиҳад. Нақби боло пушти санг аст.',
+      textEn:'The copper mark shows the left stop. The upper shaft is sealed by rock.'},
+  ],{
+    zone:'varzob',indoor:true,dark:.24,sceneryDensity:0,platformRating:3,puzzleRating:2,
+    decorations:[{kind:'lantern',x:11,y:39},{kind:'lantern',x:33,y:48},{kind:'lantern',x:52,y:48}],
+    note:'Один ход лотка, тормозная полка и сухой пол для повтора. Вниз можно вернуться к Халиму.',
+  });
+}

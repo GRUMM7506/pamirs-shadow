@@ -21,10 +21,12 @@ export const pass: RoomDef[] = [
     steps: [
       [71,78,30], [67,75,27], [72,79,24], [71,75,21], [72,76,18],
       [68,75,15], [72,81,12], [79,83,28],
+      // Mill scaffold: ordinary jumps in the same clear vertical line.
+      [39,46,8], [43,49,5], [41,46,2],
     ],
     pools: [[21,30,12]],
     pockets: [[84,26,87,27]],
-    openings: [[0,6,0,10], [72,33,77,33], [89,6,89,10]],
+    openings: [[0,6,0,10], [72,33,77,33], [89,6,89,10], [43,0,46,0]],
   }, [
     { type: 'gate', x: 72, y: 33, w: 6, h: 1, flag: PASS_WALL_GATE, style: 'shutter' },
     { type: 'gate', x: 0, y: 6, h: 5, flag: UPPER_BEACON, style: 'bars' },
@@ -44,6 +46,10 @@ export const pass: RoomDef[] = [
       text: 'К Горячему ключу — через пролом справа.',
       textTg: 'Аз шикофи рост ба Чашмаи гарм рав.',
       textEn: 'Take the opening on the right to the Hot Spring.' },
+    { type: 'sign', x: 39, y: 10, dir: 'up',
+      text: 'К Халиму на Мельничный склад: встань под досками и поднимайся обычными прыжками. Обратно спуск здесь же.',
+      textTg: 'Ба анбори осиёб, назди Ҳалим: зери тахтаҳо ист ва бо ҷаҳишҳои одӣ боло рав. Аз ҳамин ҷо бармегардӣ.',
+      textEn: 'Halim’s mill store is above the boards. Use ordinary jumps to climb; take the same route back.' },
     { type: 'enemy', kind: 'hopper', x: 49, y: 10, patrol: 5 },
     { type: 'secret', key: 'secret:v_pass:21,13', x: 84, y: 26, w: 4, h: 2 },
     { type: 'qitem', id: 'let_baliqchi', x: 86, y: 27, concealed: true },

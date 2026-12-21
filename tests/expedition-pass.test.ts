@@ -37,14 +37,9 @@ test('Pass has matching ability collars, an intentional drop board and a symmetr
   expect([12,15,18,21,24,27,30].every(y => p.get(72,y) === T.ONEWAY)).toBe(true);
   expect(p.get(65,21)).toBe(T.SOLID);
   expect(p.get(85,18)).toBe(T.SOLID);
-  expect(pass.rows[0]).toBe('#'.repeat(90));
+  expect(pass.rows[0]).toBe('#'.repeat(43)+'.'.repeat(4)+'#'.repeat(43));
   expect(pass.rows.flatMap((row, y) => row[89] === '.' ? [y] : [])).toEqual([6,7,8,9,10]);
-  expect(expeditionPending('v_mill_store')).toBe(true);
 });
-
-function expeditionPending(id: string): boolean {
-  return !EXPEDITION.some(r => r.id === id);
-}
 
 test('the original letter key is supported and truly concealed, with no substitute reward or field beacon', () => {
   const { map, ents } = parseRoom(pass);

@@ -1,3 +1,4 @@
+import { MILL_STORE_LAYOUT,isAuthoredMillStore } from './expedition-mill-store';
 import { HISOR_GUARDIANS } from '../game/save';
 import { HISOR_THRONE_READY,HISOR_THRONE_HATCH,hisorThroneHatchPaired } from '../game/hisor-throne-ending';
 import { HISOR_THRONE_PROOF,isAuthoredHisorThrone } from './expedition-hisor-throne';
@@ -364,7 +365,10 @@ function buildVRoom(def: RoomDef): VRoom {
       // Bucket/Scale have native vertical carriers, not visually suspended cradles.
       // Match the exact authored rooms and still derive every sampled floor from
       // the entity's real travel and its collision-checked player clearance.
-      const verticalCarrier = e.suspended || isAuthoredFannBucket(def) || isAuthoredFannScale(def);
+      const hoist=MILL_STORE_LAYOUT.hoist;
+      const millCarrier=isAuthoredMillStore(def)&&e.millHoist===true&&e.x===hoist.x&&e.y===hoist.y&&
+        e.w===hoist.w&&e.dy===hoist.dy;
+      const verticalCarrier = e.suspended || isAuthoredFannBucket(def) || isAuthoredFannScale(def) || millCarrier;
       const rise = e.type === 'platform' && !e.dx && verticalCarrier ? Number(e.dy ?? 0) : 0;
       for (let i = 0; i < w; i++) {
         for (let h = 0; h <= Math.min(pr.map.h, Math.abs(rise)); h++) {

@@ -1,3 +1,6 @@
+import { isAuthoredMillSluice } from '../world/expedition-mill-sluice';
+import { isAuthoredMillStore } from '../world/expedition-mill-store';
+import { MillHoist,MillTray } from './entities/mill';
 import { ReedRustle } from './entities/reed-rustle';
 import { isAuthoredReedSea } from '../world/expedition-reed-sea';
 import { PostBasket,PostBasketLever } from './entities/post-basket';
@@ -161,7 +164,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'rocks':
       return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90), str(def.stopFlag, '') || null);
     case 'platform': {
-      const Platform = def.suspended ? PostCradle : MovingPlatform;
+      const Platform = def.millTray===true&&expedition&&!atlas&&isAuthoredMillSluice(p.def)
+        ? MillTray : def.millHoist===true&&expedition&&!atlas&&isAuthoredMillStore(p.def) ? MillHoist
+          : def.suspended ? PostCradle : MovingPlatform;
       return new Platform(p, x, y, num(def.w, 3), num(def.dx, 0), num(def.dy, 0), num(def.period, 240));
     }
     case 'spring':

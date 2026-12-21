@@ -1,3 +1,4 @@
+import { isAuthoredMillStore,MILL_STORE_LAYOUT,MILL_STORE_PURSE } from '../src/world/expedition-mill-store';
 import { isAuthoredHisorTower } from '../src/world/expedition-hisor-tower';
 import { isAuthoredReedSea,REED_SEA_LAYOUT,REED_SEA_PURSE } from '../src/world/expedition-reed-sea';
 import { expect, test } from 'vitest';
@@ -37,7 +38,10 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
           const [reedX,reedY]=REED_SEA_LAYOUT.purse;
           const reedPurse=isAuthoredReedSea(room)&&e.type==='coins'&&e.purse===true&&e.key===REED_SEA_PURSE&&
             e.x===reedX&&e.y===reedY&&map.get(reedX,reedY-1)===T.FAKE&&map.get(reedX,reedY)===T.FAKE;
-          expect(reedPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
+          const [millX,millY]=MILL_STORE_LAYOUT.purse;
+          const millPurse=isAuthoredMillStore(room)&&e.type==='coins'&&e.purse===true&&e.key===MILL_STORE_PURSE&&
+            e.x===millX&&e.y===millY&&map.get(millX,millY-1)===T.FAKE&&map.get(millX,millY)===T.FAKE;
+          expect(reedPurse||millPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
             e.x < s.x + Number(s.w) && y >= s.y && y < s.y + Number(s.h)), label).toBe(true);
         }
       }

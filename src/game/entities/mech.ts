@@ -1,3 +1,5 @@
+import { isAuthoredMillStore } from '../../world/expedition-mill-store';
+import { isAuthoredMillSluice,MILL_SLUICE_GATE } from '../../world/expedition-mill-sluice';
 import { HISOR_HALL_COUNT,HISOR_HALL_HOLD,HISOR_HALL_LAMPS,HISOR_HALL_OPEN,hisorHallLampCount,isAuthoredHisorHall } from '../../world/expedition-hisor-hall';
 import { HISOR_GATE_ALLEY_RULE,hisorSixWon,isLinkedHisorFace } from '../../world/expedition-hisor-gate';
 import { isAuthoredTugaiEdge,TUGAI_EDGE_GATE } from '../../world/expedition-tugai-edge';
@@ -146,7 +148,8 @@ export function gateOpen(p: Play, flag: string): boolean {
   if (flag === 'ab:wall') return p.has('wall');
   if (flag === 'ab:swim') return p.has('swim');
   if (flag===TUGAI_EDGE_GATE&&expedition&&!atlas&&p.def&&
-      (isAuthoredReedSea(p.def)||isAuthoredTugaiEdge(p.def))) return p.has('double');
+      (isAuthoredReedSea(p.def)||isAuthoredTugaiEdge(p.def)||
+        (flag===MILL_SLUICE_GATE&&(isAuthoredMillStore(p.def)||isAuthoredMillSluice(p.def))))) return p.has('double');
   if (flag === RELIEF_LEDGE_GATE && expedition && !atlas && p.def &&
       (isAuthoredHookShrine(p.def) || isAuthoredReliefLedge(p.def))) return p.has('hook');
   // An authentically opened public ledger need not earn its archived

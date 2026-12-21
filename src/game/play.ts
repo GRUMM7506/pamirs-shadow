@@ -1,3 +1,5 @@
+import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../world/expedition-mill-sluice';
+import { MILL_STORE_ROOM,isAuthoredMillStore } from '../world/expedition-mill-store';
 import { HISOR_THRONE_ROOM,isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
 import { hasHisorThroneCombatProof,hisorShadowWon } from '../world/hisor-throne-combat';
 import { authoredHisorThroneEndingAuthorized } from './entities/authored-hisor-throne-finale';
@@ -545,6 +547,10 @@ export class Play implements Scene, PlayerHost {
   }
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===MILL_SLUICE_ROOM&&!this.has('double')&&getRoom(MILL_STORE_ROOM)){
+      id=this.save.room=MILL_STORE_ROOM;
+      this.save.saveId='';
+    }
     const recoverHisor = expedition && !atlas && !this.rush && entry === 'save' &&
       (id===HISOR_GATE_ROOM||id===HISOR_SEAL_TRIAL_ROOM||id===HISOR_WATCH_CHANGE_ROOM||id===HISOR_WALL_ROOM||id===HISOR_TOWER_ROOM||id===HISOR_OPEN_LEDGER_ROOM||id===HISOR_HALL_ROOM||id===HISOR_DUNGEON_ROOM||id===HISOR_THRONE_ROOM) &&
       hisorGateCheckpoint(this.save,getRoom(HISOR_GATE_ROOM),getRoom(HISOR_GATE_ALLEY)) !== HISOR_GATE_ROOM;
@@ -1537,7 +1543,8 @@ export class Play implements Scene, PlayerHost {
     if (expedition && this.def.zone === 'varzob') {
       return addManualScenery({
         zid: 'varzob', seed: this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff),
-        items: [], architecture: varzobStreet(this.def),
+        items: [], architecture: !atlas && (isAuthoredMillStore(this.def)||isAuthoredMillSluice(this.def))
+          ? millArchitecture(this.def.id,true) : varzobStreet(this.def),
       }, this.def.decorations);
     }
     if (expedition && this.def.zone === 'city') {
