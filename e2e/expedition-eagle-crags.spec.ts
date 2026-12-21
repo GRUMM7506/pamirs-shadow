@@ -223,7 +223,7 @@ test('Орлиные скалы: фонарь запирает оба устья
   expect(returned.flags.v_upper_lantern).toBeFalsy();
 });
 
-test('Орлиные скалы: живой беркут предупреждает о броске, осколок сохраняется, Гнездо закрыто', async ({ page }, info) => {
+test('Орлиные скалы: живой беркут предупреждает о броске, осколок сохраняется, проход в Гнездо взаимный', async ({ page }, info) => {
   const j = await cragsJourney(page);
   const heart = 'heart:v_top:13,7';
   // Isolate the optional lower detour after arriving through the ordinary
@@ -247,17 +247,19 @@ test('Орлиные скалы: живой беркут предупрежда�
   await j.picture(info, 'crags-eagle-telegraph');
   await j.updates(15);
   await j.keys([right, 'KeyC'], 11);
-  await j.keys([right], 159, 12);
+  for(let i=0;i<42&&!(await j.read()).collected.includes(heart);i++)await j.keys([right],4);
+  await j.updates(8);
   const shard = await j.read();
   expect(shard).toMatchObject({ room: crags, y: 45, heartShards: 1, maxHp: 5, deaths: 0 });
   expect(shard.hp).toBeGreaterThan(0);
   expect(shard.collected).toContain(heart);
   await j.picture(info, 'crags-taken-heart');
   const east = await j.through(right, nest, 100);
-  expect(east).toMatchObject({ room: crags, y: 45, heartShards: 1, deaths: 0 });
-  expect(east.x).toBeGreaterThan(58);
-  expect((await j.preview()).neighbor).toBeUndefined();
-  expect(east.visited).not.toContain(nest);
+  expect(east).toMatchObject({ room: nest, y: 28, heartShards: 1, deaths: 0 });
+  expect(east.visited).toContain(nest);
+  const returned = await j.through(left, crags, 110);
+  expect(returned).toMatchObject({ room: crags, y: 45, heartShards: 1, deaths: 0 });
+  await j.walk(58.45,.21);
 
   // Return west while the eagle is live, then re-use the same braces to
   // leave via the Spring. No warp or healing is used in this detour.

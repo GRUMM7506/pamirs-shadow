@@ -182,6 +182,7 @@ export class FlagSpot extends Entity {
     tx: number,
     ty: number,
     readonly id: string,
+    readonly silentWithoutQuest=false,
   ) {
     super();
     this.w = 16;
@@ -199,7 +200,7 @@ export class FlagSpot extends Entity {
   override onTouch(p: Play): void {
     if (this.planted(p)) return;
     if (p.save.flags['q:flags'] !== 1) {
-      if (!this.told) p.toastMsg('Каменный тур. Кто-то отметил высоту — а флажка нет.', '#bff8ff');
+      if (!this.told&&!this.silentWithoutQuest)p.toastMsg('Каменный тур. Кто-то отметил высоту — а флажка нет.','#bff8ff');
       this.told = true;
       return;
     }
@@ -209,9 +210,15 @@ export class FlagSpot extends Entity {
     p.ring(this.cx, this.cy, 34, '#ff9ab8', 24);
     p.parts.burst(this.cx, this.y, 16, '#ff9ab8', 2, p.rng, 40, 0, 1, PK.GLOW);
     p.toastMsg(
-      n >= FLAG_SPOTS.length
-        ? 'Третий флажок! Мадина видит все три в бинокль.'
-        : `Флажок поставлен: ${n} из ${FLAG_SPOTS.length}`,
+      this.silentWithoutQuest
+        ? n>=FLAG_SPOTS.length
+          ? local('Третий флажок! Мадина видит все три в бинокль.',
+            'Парчами сеюм! Мадина ҳар серо бо дурбин мебинад.','Third flag! Madina can see all three through the binoculars.')
+          : local(`Флажок поставлен: ${n} из ${FLAG_SPOTS.length}`,
+            `Парчам гузошта шуд: ${n} аз ${FLAG_SPOTS.length}`,`Flag planted: ${n} of ${FLAG_SPOTS.length}`)
+        : n >= FLAG_SPOTS.length
+          ? 'Третий флажок! Мадина видит все три в бинокль.'
+          : `Флажок поставлен: ${n} из ${FLAG_SPOTS.length}`,
       '#ff9ab8',
     );
     p.autosave();

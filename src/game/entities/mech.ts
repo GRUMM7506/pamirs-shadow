@@ -1127,7 +1127,7 @@ const EXIT_NEAR = 44;
 /** Тайник: первый вход засчитывается и остаётся в сохранении. */
 export class SecretZone extends Entity {
   readonly key: string;
-  constructor(p: Play, tx: number, ty: number, tw: number, th: number, key = "") {
+  constructor(p: Play, tx: number, ty: number, tw: number, th: number, key = "",readonly concealSense=false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -1136,7 +1136,7 @@ export class SecretZone extends Entity {
     this.key = key || `secret:${p.def.id}:${tx},${ty}`;
   }
   override update(p: Play): void {
-    senseSpark(p, this, this.key);
+    if(!this.concealSense||p.fakeAlpha<.9)senseSpark(p,this,this.key);
   }
   override onTouch(p: Play): void {
     if (p.save.collected.includes(this.key)) return;

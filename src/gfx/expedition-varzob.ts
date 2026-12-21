@@ -251,6 +251,34 @@ export function varzobStreet(room: RoomDef) {
         box(px, py, 5 * T, 2, '#201e27');
         break;
       }
+      case 'v_eagle': {
+        if(room.footprint?.join('/')!=='111/100/100')break;
+        // The ladder leans into its actual stone rib. The single low lamp
+        // marks the safe pause, not the hidden east recess.
+        for(const [lo,hi,f] of [[12,18,43],[11,17,40],[13,19,37],[11,17,34],[12,18,31],[10,21,28],[14,23,10]]){
+          const p=lo*T+4,y=f*T;
+          box(p,y+4,(hi-lo+1)*T-8,3,'#534638');
+          for(let i=0;i<17;i++){
+            box(p+i,y+19-i,2,3,'#494049');
+            if(i%3)box(p+i,y+19-i,1,1,'#82715f');
+          }
+        }
+        lamp(36*T+8,10*T-27);
+        const floor=10*T,nest=71*T;
+        for(let i=0;i<54;i++){
+          const dx=((i*17)%69)-34,edge=Math.abs(dx)/34;
+          const y=floor-3-Math.round((1-edge*edge)*11)-((i*13)%6);
+          box(nest+dx,y,3+(i%9),1,i%3?'#775e43':'#9d8259');
+          if(i%7===0)box(nest+dx-2,y-1,4,1,'#504638');
+        }
+        for(const off of [-24,22])box(nest+off,floor-3,8,3,'#5b514e');
+        // Dark veins behind the fake wall, no trim, hint or source of light.
+        for(let y=8*T;y<10*T;y+=5)for(let x=82*T;x<88*T;x+=11){
+          box(x+(y%4),y,8,4,(x+y)%3?'#333039':'#423a3e');
+          box(x+1,y,6,1,'#51474a');
+        }
+        break;
+      }
       case 'v_top': {
         // Close, fractured walls and a far silhouette make the roost
         // legible without replacing the real terrain or the live bird.
@@ -513,6 +541,10 @@ export function varzobStreet(room: RoomDef) {
         // The old watch bracket is socketed into the west buttress. The
         // hanging plumb line and scraped rock tell the story without a switch.
         const floor = 28 * T, x = 6 * T + 4;
+        if(room.rows[17]?.[14]==='.')for(let y=18*T+7;y<25*T-1;y+=10){
+          box(11*T-1,y,7,3,'#544d4b');box(11*T+2,y+1,3,1,'#b0976e');
+          box(19*T-3,y+3,5,1,'#5d5755');
+        }
         box(x - 9, floor - 50, 18, 50, '#373944');
         box(x - 7, floor - 48, 2, 46, '#6f6a65');
         for (const y of [floor - 44, floor - 16]) {

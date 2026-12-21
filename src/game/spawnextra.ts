@@ -1,3 +1,4 @@
+import { isAuthoredEagleNest } from '../world/expedition-eagle-nest';
 import { isAuthoredMillDrying } from '../world/expedition-mill-drying';
 import { isAuthoredMillDrive } from '../world/expedition-mill-drive';
 import { isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
@@ -175,7 +176,7 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'lakeEcho':
       return new LakeEcho(def.x, def.y);
     case 'flagspot':
-      return new FlagSpot(def.x, def.y, String(def.id));
+      return new FlagSpot(def.x,def.y,String(def.id),def.silentWithoutQuest===true&&expedition&&!atlas&&isAuthoredEagleNest(p.def));
     case 'pen':
       return new LambPen(def.x, def.y, typeof def.w === 'number' ? def.w : 6);
     default:

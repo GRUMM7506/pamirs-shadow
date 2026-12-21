@@ -1,3 +1,4 @@
+import { EAGLE_NEST_LAYOUT,isAuthoredEagleNest } from '../../world/expedition-eagle-nest';
 import { isAuthoredWindLedge } from '../../world/expedition-wind-ledge';
 /** Враги: 19 видов с разным поведением и читаемыми телеграфами атак. */
 import { TILE, VIEW_H, VIEW_W } from '../../config';
@@ -1281,7 +1282,9 @@ export class Eagle extends Enemy {
     // In Expedition the upper lip and the inlet are marked safe retreats.
     // Do not reacquire through that rock; a committed dive still plays out.
     const perched = isAuthoredWindLedge(p.def);
-    const canHunt = !perched || (pl.cx > 54*TILE && pl.cx < 66*TILE && pl.cy > 37*TILE);
+    const [l,r,floor]=EAGLE_NEST_LAYOUT.hunt;
+    const canHunt = isAuthoredEagleNest(p.def)?pl.cx>l*TILE&&pl.cx<r*TILE&&pl.cy>floor*TILE
+      : !perched || (pl.cx > 54*TILE && pl.cx < 66*TILE && pl.cy > 37*TILE);
     if (!canHunt && this.state === 1) {
       this.windup = 0;
       this.setState(0);

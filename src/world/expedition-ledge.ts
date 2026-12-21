@@ -1,3 +1,4 @@
+import { EAGLE_NEST_WALL } from './expedition-eagle-nest';
 import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
 import { CLIFF as C } from './varzob-cliff';
@@ -9,21 +10,29 @@ export const ledge: RoomDef[] = [
     piers: [],
     blocks: [
       [0, 28, 8, 33], [0, 43, 7, 50], [20, 43, 29, 50],
+      // Stop the new wall above the old f31-to-f28 Bridge jump.
+      [10,18,10,24],[19,18,19,27],
       [25, 33, 29, 34], [37, 31, 46, 33], [54, 32, 59, 33],
       [60, 48, 89, 50], [61, 43, 64, 47], [69, 46, 77, 47],
       [78, 37, 89, 47], [80, 12, 88, 14],
     ],
     steps: [
       [11, 18, 46], [8, 14, 43], [13, 20, 40], [9, 15, 37], [12, 24, 34], [7, 14, 31],
+      [12, 17, 28], [12, 17, 25], [12, 17, 19],
       [64, 70, 45], [65, 68, 42], [61, 68, 39], [64, 71, 36], [62, 68, 33],
       [61, 68, 30], [67, 74, 27], [63, 70, 24], [69, 76, 21], [73, 79, 18], [77, 85, 15],
     ],
     pools: [[65, 68, 47]],
     pockets: [[78, 44, 82, 45]],
-    openings: [[12, 50, 17, 50], [0, 23, 0, 27]],
+    openings: [[12,50,17,50],[0,23,0,27],[12,17,17,17]],
   }, [
+    { type: 'gate', x:12,y:17,w:6,h:1,flag:EAGLE_NEST_WALL,style:'shutter' },
     { type: 'gate', x: 12, y: 50, w: 6, h: 1, flag: C.crossing, style: 'shutter' },
     { type: 'gate', x: 0, y: 23, h: 5, flag: C.crossing, style: 'bars' },
+    { type:'sign',x:12,y:30,dir:'up',wall:true,
+      text:'Над скобами люк к Гнезду. Между настилами — высокий уступ и насечки слева.',
+      textTg:'Даричаи Лона болои чангакҳост. Байни тахтаҳо рафи баланду нишонаҳои чап ҳаст.',
+      textEn:'The hatch to the Nest is above the braces. The tall gap has handholds on the left.' },
     { type: 'sign', x: 17, y: 45, dir: 'down',
       text: 'Обрыв: держи вниз на досках. К мосту — вверх и налево.',
       textTg: 'Ҷар: поёнро нигоҳ дор. Ба пул: боло ва чап.',

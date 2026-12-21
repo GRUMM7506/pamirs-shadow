@@ -24,7 +24,7 @@ export const crags: RoomDef[] = [
       [36,40,45], [39,46,48], [36,42,51], [39,46,54], [37,43,57], [39,46,60], [48,51,62],
     ],
     pockets: [[52,59,57,60]],
-    openings: [[0,6,0,10], [12,0,17,0]],
+    openings: [[0,6,0,10],[12,0,17,0],[59,40,59,44]],
   }, [
     { type:'gate', x:12, y:0, w:6, h:1, flag:UPPER_BEACON, style:'shutter' },
     { type:'sign', x:4, y:10, dir:'left',
@@ -54,9 +54,9 @@ export const crags: RoomDef[] = [
     { type:'enemy', kind:'eagle', x:51, y:37 },
     { type:'heart', key:'heart:v_top:13,7', x:55, y:44 },
     { type:'sign', x:57, y:44,
-      text:'Ход к Гнезду пока закрыт. Обратно — на запад.',
-      textTg:'Роҳ ба Лона ҳоло баста аст. Ба ғарб баргард.',
-      textEn:'The Nest passage is still closed. Return west.' },
+      text:'Восточный проход к Гнезду. Назад к Горячему ключу — по скобам.',
+      textTg:'Роҳи шарқӣ ба Лона мебарад. Ба Чашмаи гарм аз чангакҳо баргард.',
+      textEn:'East to the Nest. Take the braces back toward the Hot Spring.' },
     { type:'enemy', kind:'hopper', x:40, y:10, patrol:3 },
     ...cache('v_top:watch_sill',52,60,6,26),
   ], {

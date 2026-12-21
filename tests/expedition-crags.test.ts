@@ -28,8 +28,8 @@ test('the Crags have the exact reciprocal signal hatch and independent Spring do
     expect(routes.length).toBeGreaterThan(0);
     for (const r of routes) expect(r).toEqual(keys);
   }
-  expect(crags.rows.every(row => row[59]==='#')).toBe(true);
-  expect(EXPEDITION.some(r=>r.id==='v_eagle')).toBe(false);
+  expect(crags.rows.every((row,y)=>row[59]===(y>=40&&y<=44?'.':'#'))).toBe(true);
+  expect(previewPassages(crags,room('v_eagle'),2,2)).toEqual([[],[],[],[]]);
 });
 
 test('the original heart key and two enemies occupy the two distinct optional terraces', () => {
