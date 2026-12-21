@@ -1,3 +1,4 @@
+import {isAuthoredTugaiPoplars,poplarCacheEntered,TUGAI_POPLAR_PURSES} from '../world/tugai-poplar-route';
 import {CAMP_LEDGE_SEAL_FLAG,isPamirCampLedge,LEDGE_CAMP_FACE} from '../world/pamir-camp-route';
 import {CAMP_REST,isAuthoredRestCamp} from '../world/pamir-camp-rest';
 import {PamirCampCloth} from './entities/pamir-camp-cloth';
@@ -132,6 +133,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'coins': {
       const key = collected('coins');
       if(!key)return null;
+      const poplar=expedition&&!atlas&&isAuthoredTugaiPoplars(p.def)?TUGAI_POPLAR_PURSES.find(a=>a.key===key):undefined;
+      if(poplar)
+        return !p.rush&&def.concealed===true&&def.purse===true&&poplar.x===x&&poplar.y===y&&poplar.amount===def.amount
+          ?new CoinCache(x,y,poplar.amount,key,true,host=>poplarCacheEntered(host.player)):null;
       if(key===MINE_CACHE.purse.key&&expedition&&!atlas&&!p.rush&&isAuthoredMine(p.def)) {
         if(x!==MINE_CACHE.purse.x||y!==MINE_CACHE.purse.y||def.purse!==true||def.amount!==MINE_CACHE.purse.amount)return null;
         return new CoinCache(x,y,MINE_CACHE.purse.amount,key,true,host=>mineCacheEntered(host.player));

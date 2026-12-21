@@ -57,7 +57,11 @@ function earth(extra:readonly Box[]):Box[]{
   return out;
 }
 
-export function makeReedSea(campLink=false,edgeLink=false):RoomDef {
+export const REED_POPLAR_TREADS:readonly Span[]=[
+  [141,144,43],[141,144,46],[140,145,49],[140,145,52],[140,145,55],[140,145,58],[103,106,64],
+];
+
+export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false):RoomDef {
   const cuts:Box[]=[],openings:Box[]=[];
   const ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
@@ -86,9 +90,15 @@ export function makeReedSea(campLink=false,edgeLink=false):RoomDef {
     const [x,t,b]=a.edge;openings.push([x,t,x,b]);cuts.push([1,21,9,27]);
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:'ab:double',style:'shutter'});
   }
+  if(poplarLink){
+    const [l,r,y]=a.poplars;
+    openings.push([l,y,r,y]);
+    cuts.push([141,43,144,60],[101,54,146,60],[101,60,109,66]);
+  }
   return build(REED_SEA_ROOM,'Камышовое море',9,5,[...REED_SEA_MASK],{
-    piers:[],sealBoundaries:true,openings,blocks:[...earth(cuts),...floor,[119,19,121,23]],
-    steps:REED_SEA_TREADS.map(s=>[...s]),
+    piers:[],sealBoundaries:true,openings,blocks:[...earth(cuts),...floor.filter(b=>!poplarLink||b[0]!==137||b[1]!==43),
+      ...(poplarLink?[[137,43,140,43],[145,43,146,43],[101,61,102,66],[107,61,109,66]] as Box[]:[]),[119,19,121,23]],
+    steps:[...REED_SEA_TREADS,...(poplarLink?REED_POPLAR_TREADS:[])].map(s=>[...s]),
     pockets:[[126,48,129,48],[125,49,131,49],[124,50,131,51]],
     water:[[64,29,77,32],[120,33,129,33]],
   },ents,{zone:'tugai',indoor:false,sceneryDensity:.014,platformRating:4,puzzleRating:2,

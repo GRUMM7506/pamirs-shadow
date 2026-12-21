@@ -147,7 +147,8 @@ test('the Camp/Reed Sea pass is ungated; old Camp hall remains byte-identical fr
   for(const paths of [previewOpenings(camp,reeds,-1,0),previewOpenings(reeds,camp,5,1)]){
     expect(paths).toHaveLength(4);expect(paths.every(p=>!p.verticalTravel&&p.gates.length===0)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>['t_poplars','t_whisper'].includes(r.id))).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='t_poplars')).toBe(true);
+  expect(EXPEDITION.some(r=>r.id==='t_whisper')).toBe(false);
   const city=EXPEDITION.find(r=>r.id==='c_dispatch_switch')!;
   expect(previewOpenings(reeds,city,2,-1)).toEqual([]);
   expect(previewOpenings(city,reeds,reeds.x+2-city.x,reeds.y-city.y)).toEqual([]);

@@ -3142,7 +3142,7 @@ function reedState080(page:Page){
     return {seals:[23,24,25,26,27].every(y=>p.map.get(0,y)===0)&&
       [40,41,42,43,44].every(y=>p.map.get(149,y)===1)&&
       [73,74,75,76].every(x=>p.map.get(x,0)===1)&&
-      [103,104,105,106].every(x=>p.map.get(x,67)===1),
+      [103,104,105,106].every(x=>p.map.get(x,67)===0), // Only the new reciprocal Grove mouth opened.
       cue:p.toast?.text,hopper:hopper?{x:hopper.cx/16,state:hopper.state,windup:hopper.windup,vy:hopper.vy,
         hp:hopper.hp,dead:hopper.dead,visible:hopper.cx>=p.cam.x&&hopper.cx<=p.cam.x+p.cam.viewW}:null,
       cache:cache?{dead:cache.dead,veiled:p.map.get(127,51)===8&&p.fakeAlpha>.5}:null};

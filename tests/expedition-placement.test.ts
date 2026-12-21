@@ -14,6 +14,7 @@ import { MILL_COUNTERWEIGHT_LAYOUT,MILL_COUNTERWEIGHT_PURSE,isAuthoredMillCounte
 import { isAuthoredMillStore,MILL_STORE_LAYOUT,MILL_STORE_PURSE } from '../src/world/expedition-mill-store';
 import { isAuthoredHisorTower } from '../src/world/expedition-hisor-tower';
 import { isAuthoredReedSea,REED_SEA_LAYOUT,REED_SEA_PURSE } from '../src/world/expedition-reed-sea';
+import { isAuthoredTugaiPoplars, TUGAI_POPLAR_PURSES } from '../src/world/tugai-poplar-route';
 import { expect, test } from 'vitest';
 import { EXPEDITION } from '../src/world/expedition';
 import { CELL_H, CELL_W, parseRoom } from '../src/world/room';
@@ -93,6 +94,15 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         const {x,y}=DRIP_CACHE;
         expect([e.x,e.y,e.purse,e.amount,e.key],label).toEqual([x,y,true,5,'coins:k_drip:15,8']);
         expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
+        expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
+      if (isAuthoredTugaiPoplars(room) && e.type==='coins') {
+        const purse = TUGAI_POPLAR_PURSES.find(p => p.key===e.key);
+        expect(purse, label).toBeDefined();
+        expect([e.x,e.y,e.amount,e.purse,e.concealed], label).toEqual([purse?.x,purse?.y,5,true,true]);
+        expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)],label)
+          .toEqual([T.FAKE,T.FAKE,T.SOLID]);
         expect(ents.some(r=>r.type==='secret'),label).toBe(false);
         continue;
       }

@@ -1,3 +1,4 @@
+import {isAuthoredTugaiPoplars} from '../../world/tugai-poplar-route';
 import {isAuthoredWatchSaddle,WATCH_SADDLE_LAYOUT} from '../../world/watch-saddle-route';
 import {isAuthoredGlacier} from '../../world/expedition-glacier-heart';
 import {iceWolfLane} from '../../world/pamir-ice-lanes';
@@ -563,10 +564,12 @@ export class Hopper extends Enemy {
   override update(p: Play): void {
     if (!this.base(p)) return;
     const ground = this.onGround(p);
+    const grove=!!p.def&&isAuthoredTugaiPoplars(p.def);
+    const inLane= !grove || p.player.cx>=43*TILE&&p.player.cx<=55*TILE&&p.player.bottom>=22*TILE;
     if (this.state === 0) {
       this.anim = 'hopper0';
       this.vx *= 0.7;
-      if (ground && this.stateT > 50 && this.distToPlayer(p) < 160) {
+      if (inLane && ground && this.stateT > 50 && this.distToPlayer(p) < 160) {
         this.facing = p.player.cx > this.cx ? 1 : -1;
         this.setState(1);
         this.windup = 24;
@@ -585,7 +588,8 @@ export class Hopper extends Enemy {
         p.parts.burst(this.cx, this.y + this.h, 6, '#75625c', 1.5, p.rng, 16, 0.05);
       }
     }
-    const [hx] = this.move(p, this.vx, 0);
+    const stride=grove?(this.vx<0?Math.max(this.vx,Math.min(0,43*TILE-this.cx)):Math.min(this.vx,Math.max(0,54*TILE-this.cx))):this.vx;
+    const [hx] = this.move(p,stride,0);
     if (hx) this.vx = -this.vx * 0.5;
     this.gravity(p);
   }
