@@ -1,3 +1,4 @@
+import { isAuthoredRuinsWell } from '../src/world/expedition-ruins-well';
 import { isAuthoredHomeStairs,STAIRS_LAYOUT } from '../src/world/expedition-home-stairs';
 import { SPILLWAY_LATCH,isAuthoredPierSpillway } from '../src/world/expedition-pier-spillway';
 import { CAISSON_LATCH,isAuthoredPierCaissons } from '../src/world/expedition-pier-caissons';
@@ -27,6 +28,11 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       expect(e.x, label).toBeLessThan(room.w * CELL_W);
       expect(e.y, label).toBeLessThan(room.h * CELL_H);
       if (regions.has(e.type)) continue;
+      if(isAuthoredRuinsWell(room)&&e.type==='seal'){
+        expect([e.x,e.y,e.w,e.h,e.side],label).toEqual([28,13,1,2,'right']);
+        expect([map.get(28,13),map.get(28,14),map.get(28,15)],label).toEqual([T.BREAK,T.BREAK,T.SOLID]);
+        continue;
+      }
       if(isAuthoredHisorTower(room)&&e.type==='seal'){
         // Native plate occupies its own breakable tiles, not a free-standing sprite.
         expect([e.x,e.y,e.w,e.h,e.side],label).toEqual([3,26,1,2,'right']);

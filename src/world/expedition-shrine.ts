@@ -9,7 +9,7 @@ export const shrine = build('r_shrine','Святилище огня',-17,3,['11'
   sealBoundaries:true,
   piers:[
     [1,17,11], [18,24,12], [25,29,14],
-    [30,32,17], [33,35,20], [36,37,23], [38,45,28], [46,48,23],
+    [30,32,17], [33,35,20], [36,37,23], [38,45,28], [47,48,32],
     [49,50,20], [51,53,17], [54,58,14],
   ],
   // The middle pier and lintel carry the door. The wide ash-run beneath
@@ -17,10 +17,13 @@ export const shrine = build('r_shrine','Святилище огня',-17,3,['11'
   blocks:[[12,1,12,1],[17,1,17,1],[39,1,41,9],[40,14,40,14]],
   steps:[
     [11,18,2],[10,18,5],[9,17,8],
-    [30,39,14],[41,53,14], [46,48,20],[50,52,17], [38,45,23],[38,40,26],
+    [30,39,14],[41,53,14], [46,48,20],[50,52,17], [38,45,23],[38,40,26],[46,48,23],[46,48,26],[46,48,29],
   ],
   pockets:[[42,26,45,27]],
-  openings:[[SHRINE_MOUTH,0,SHRINE_MOUTH+3,0]],
+  openings:[
+    [SHRINE_MOUTH,0,SHRINE_MOUTH+3,0],
+    [43,30,46,33], // below (not through) the retained cooling jar recess
+  ],
 }, [
   {type:'start',x:7,y:10},
   {type:'sign',x:19,y:11,wall:true,

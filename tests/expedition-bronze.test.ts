@@ -40,11 +40,11 @@ test('the arena shutters are independent temporary combat grilles on a solid dry
   expect(startX).toBeLessThan(left-5);
 });
 
-test('Well stays sealed, the lower cut is scoped and lookout cache is off the combat floor',()=>{
+test('Well connects at the far-east mouth, the lower cut is scoped and lookout cache is off the combat floor',()=>{
   const {map,ents}=parseRoom(bronze);
   for(const b of boundaries(bronze)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const open=x===0&&y>=5&&y<12 || y===33&&x>=133&&x<=136;
+    const open=x===0&&y>=5&&y<12 || y===33&&x>=133&&x<=136 || x===239&&y>=6&&y<=10;
     expect(map.get(x,y),`${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
   for(const f of [13,14])expect(map.get(55,f)).toBe(T.FAKE);

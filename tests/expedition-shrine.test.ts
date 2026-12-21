@@ -23,7 +23,7 @@ test('the dry fire-shaft opens both ways without a permission gate', () => {
   }
   for (const b of boundaries(shrine)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0), y=b.y+(b.dx?i:0);
-    expect(s.map.get(x,y)).toBe(y===0&&x>=SHRINE_MOUTH&&x<SHRINE_MOUTH+4 ? T.EMPTY : T.SOLID);
+    expect(s.map.get(x,y)).toBe((y===0&&x>=SHRINE_MOUTH&&x<SHRINE_MOUTH+4 || y===33&&x>=43&&x<=46) ? T.EMPTY : T.SOLID);
   }
 });
 

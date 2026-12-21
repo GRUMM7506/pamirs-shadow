@@ -1,3 +1,4 @@
+import { isAuthoredRuinsWell,RUINS_WELL_BOWL } from './expedition-ruins-well';
 import { MILL_DRIVE_BRAKE,isAuthoredMillDrive } from './expedition-mill-drive';
 import { CAISSON_LATCH,isAuthoredPierCaissons } from './expedition-pier-caissons';
 import { isAuthoredHomeStairs,STAIRS_LAYOUT } from './expedition-home-stairs';
@@ -774,7 +775,10 @@ export function validateWorld(
         keyItems.push({room:ri,x:e.x,y:e.y-1,key:'flag:'+MILL_DRIVE_BRAKE,
           need:authored?['ab:pogo','flag:'+MILL_COUNTERWEIGHT_CLUTCH]:'ab:pogo'});
       }
-      if (e.type === 'lamp') {
+      if (e.type==='lamp' && isAuthoredRuinsWell(r.def) && e.flag==='well' &&
+          e.x===RUINS_WELL_BOWL.x && e.y===RUINS_WELL_BOWL.y && e.requiresLight===true)
+        keyItems.push({room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:well:open',need:'ab:light'});
+      if (e.type === 'lamp' && !isAuthoredRuinsWell(r.def)) {
         const hall = isAuthoredHisorHall(r.def) && e.flag===HISOR_HALL_COUNT;
         // One node per genuine authored bowl. Duplicate or misplaced imports
         // cannot substitute for one of the distinct persisted lamp identities.

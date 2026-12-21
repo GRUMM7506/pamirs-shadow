@@ -311,35 +311,58 @@ for(const [name,flags,bosses,target] of [
   });
 }
 
-async function futureShut(j:Journey,page:Page){
+async function annexRisers(j:Journey,target:number){
+  const dir=(await j.read()).x<target?right:left;
+  const done=(x:number)=>dir===right?x>=target:x<=target;
+  for(let i=0;i<140;i++){
+    const before=await j.read();
+    if(done(before.x)){await j.updates(8);return;}
+    await j.keys([dir],8);
+    const after=await j.read();
+    expect(after,JSON.stringify(after)).toMatchObject({room:arena,hp:5});
+    if(before.grounded&&after.grounded&&Math.abs(before.x-after.x)<.20){
+      await j.keys([dir,jump],17);
+      await j.keys([dir],8);
+    }
+  }
+  throw new Error('Cannot reach the active east annex platform: '+JSON.stringify(await j.read()));
+}
+
+async function wellStillNeedsItsBowl(j:Journey,page:Page){
+  const assumed=await j.read();
+  expect(assumed.flags['well:open']??0).toBe(0);
+  expect(assumed.flags[shutters]).toBe(1);
   const closed=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    // Deep is now authored and exercised by the separate Ruins Deep suite.
-    return Array.from({length:5},(_,i)=>p.map.get(239,7+i));
+    // In 103 the masonry was replaced by a real unlit two-condition shutter.
+    return p.map.solidRect(239*16+3,8*16+3,8,8);
   });
-  expect(closed).toEqual(Array(5).fill(1));
+  expect(closed).toBe(true);
   await j.walk(85.5,.22);
   expect(await j.stepJump(right,10,24)).toMatchObject({room:arena,y:10,grounded:true,hp:5});
   await j.walk(146.8,.26);
+  await annexRisers(j,234.4);
   const out=await j.through(right,'r_well',100);
-  expect(out,JSON.stringify(out)).toMatchObject({room:arena,y:12,hp:5,wet:false,grounded:true});
-  expect(out.x).toBeCloseTo(149.69,1);
-  expect((await j.preview()).neighbor).toBeUndefined();
+  expect(out,JSON.stringify(out)).toMatchObject({room:arena,y:11,hp:5,wet:false,grounded:true});
+  expect(out.x).toBeGreaterThan(238);
+  expect(out.x).toBeLessThan(239);
   expect(out.visited).not.toContain('r_well');
   expect(out.visited).not.toContain('r_deep');
+  await annexRisers(j,146.8);
 }
+
 for(const [name,flags,bosses] of [
   ['из архивного списка',route,['nahang','bronze']],
   ['по прямой архивной метке',{...route,[won]:1},['nahang']],
 ] as const){
-  test('Зал стража: победа '+name+' не повторяет бой или награду и не открывает Колодец',async({page})=>{
-    const j=await bronzeJourney(page,kit,arena,{...flags,'well:open':1},[...bosses]);
+  test('Зал стража: победа '+name+' не повторяет бой или награду и не заменяет чашу Колодца',async({page})=>{
+    const j=await bronzeJourney(page,kit,arena,{...flags},[...bosses]);
     expect(j.resumed).toMatchObject({room:arena,y:12,hp:5,coins:41,wet:false,grounded:true,locked:false});
     expect(await nativeBoss(page)).toBeNull();
     await j.walk(30.5,.25);
     await j.updates(165);
     expect((await j.read()).arenaBoss).toBeNull();
-    await futureShut(j,page);
+    await wellStillNeedsItsBowl(j,page);
     expect(await nativeBoss(page)).toBeNull();
     expect(await raw(page)).toMatchObject({coins:41});
     await retreat(j);
@@ -521,7 +544,7 @@ test('Зал стража: нормальный бой живыми приёма
   await j.walk(40,.26);
   await j.updates(141);
   expect(await j.read()).toMatchObject({room:arena,hp:5,coins:81,arenaBoss:null,locked:false});
-  await futureShut(j,page);
+  await wellStillNeedsItsBowl(j,page);
   await retreat(j,info);
   await j.walk(57.15,.22);
   expect(await j.through(right,arena,87)).toMatchObject({room:arena,y:12,hp:5,coins:81,locked:false});

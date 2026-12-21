@@ -308,20 +308,17 @@ test('Святилище огня: восточная шахта и полный
   await noCharm(j,page);
 });
 
-test('Святилище огня: даже найденный свет не открывает будущие Пальмы и Колодец',async({page})=>{
+test('Святилище огня: даже найденный свет не открывает будущие Пальмы',async({page})=>{
   const j=await shrineJourney(page,[...kit,'light'],'l_cave',win,['nahang']);
   await j.place(shrine,4.5,11);
   expect(await j.through(left,'r_palm',80,[lightKey])).toMatchObject({room:shrine,hp:5,wet:false,deaths:0});
   expect((await j.preview()).neighbor).toBeUndefined();
   const boundary=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [
-      ...Array.from({length:5},(_,i)=>p.map.get(0,6+i)),
-      ...Array.from({length:6},(_,i)=>p.map.get(42+i,p.map.h-1)),
-    ];
+    return Array.from({length:5},(_,i)=>p.map.get(0,6+i));
   });
-  expect(boundary).toEqual(Array(11).fill(1));
-  for(const id of ['r_palm','r_well']) expect((await j.read()).visited).not.toContain(id);
+  expect(boundary).toEqual(Array(5).fill(1));
+  expect((await j.read()).visited).not.toContain('r_palm');
 });
 
 async function shrineWestFloor(j:Journey){

@@ -1,4 +1,7 @@
+import { isAuthoredWell, restoreWellBowlFlags, WELL_BOWL, wellBowlSolved } from '../../world/well-bowl';
 import type { HitKind } from '../entity';
+import { RUINS_WELL_REAR } from '../../world/expedition-ruins-well';
+import { bronzeAlreadyWon } from '../../world/bronze-route';
 import { CAISSON_LATCH, isAuthoredPierCaissons } from '../../world/expedition-pier-caissons';
 import { SPILLWAY_LATCH, isAuthoredPierSpillway } from '../../world/expedition-pier-spillway';
 import { isAuthoredMillStore } from '../../world/expedition-mill-store';
@@ -142,6 +145,8 @@ export class NeonSign extends Entity {
 export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
+  if (flag===RUINS_WELL_REAR && expedition && !atlas && p.def?.id==='r_boss' && p.def.w===8)
+    return bronzeAlreadyWon(p.save.flags,p.save.bosses);
   if(flag===HISOR_GATE_ALLEY_RULE&&expedition&&!atlas&&isLinkedHisorFace(p.def))
     return hisorSixWon(p.save.flags,p.save.bosses);
   if(isSurveyCampRule(flag))return expedition&&!atlas&&surveyCampPasses(flag,key=>(p.save.flags[key]??0)>0);
@@ -443,6 +448,9 @@ export class Lamp extends Entity {
   private lastNamesLight = -Infinity;
   private readonly expeditionHall: boolean;
   private lastHallLight = -Infinity;
+  private readonly expeditionWell: boolean;
+  private readonly invalidExpeditionWell: boolean;
+  private lastWellLight = -Infinity;
   constructor(
     p: Play,
     tx: number,
@@ -466,20 +474,30 @@ export class Lamp extends Entity {
       need === 1 && legacyKey === SOGD_NAMES.lampKey;
     this.expeditionHall = scoped && isAuthoredHisorHall(p.def) && flag === HISOR_HALL_COUNT &&
       need === HISOR_HALL_LAMPS.length && HISOR_HALL_LAMPS.some(([x,y,key])=>x===tx&&y===ty&&key===legacyKey);
-    this.key = this.expeditionCrypt || this.expeditionNames || this.expeditionHall ? legacyKey : `lamp:${p.def.id}:${tx},${ty}`;
+    const authoredWell = expedition && !atlas && isAuthoredWell(p.def) && flag === WELL_BOWL.count;
+    this.expeditionWell = authoredWell && requiresLight && persist && !p.rush &&
+      need === 1 && legacyKey === WELL_BOWL.key && tx === WELL_BOWL.x && ty === WELL_BOWL.y;
+    this.invalidExpeditionWell = authoredWell && !this.expeditionWell;
+    this.key = this.expeditionCrypt || this.expeditionNames || this.expeditionHall || this.expeditionWell
+      ? legacyKey : `lamp:${p.def.id}:${tx},${ty}`;
     this.expeditionTemple = scoped && p.def.id === 'r_temple' && flag === TEMPLE_LAMP && need === 1;
-    this.lit = this.expeditionNames ? publicNames(p.save.flags)
+    this.lit = this.expeditionWell ? wellBowlSolved(p.save.flags)
+      : this.expeditionNames ? publicNames(p.save.flags)
       : this.expeditionTemple ? templeLampSolved(p.save)
       : (this.expeditionCrypt && cryptLampsSolved(p.save.flags)) ||
         (this.expeditionHall && (p.save.flags[HISOR_HALL_OPEN]??0)>0) || (p.save.flags[this.key] ?? 0) > 0;
+    if (this.expeditionWell && this.lit) restoreWellBowlFlags(p.save.flags);
   }
   key: string;
   private seesHeldLight(p: Play): boolean {
     if (!p.has('light') || !p.input.down('light')) return false;
+    return this.clearLightLine(p, this.expeditionNames || this.expeditionHall || this.expeditionWell ? 1 : 5);
+  }
+  private clearLightLine(p: Play, spacing: number): boolean {
     const dx = this.cx - p.player.cx, dy = this.cy - p.player.cy;
-    // Archive lamps keep their original sample spacing. The story lamp
-    // must not accept a beam through even a thin active shutter.
-    const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (this.expeditionNames || this.expeditionHall ? 1 : 5)));
+    // Archive lamps keep their original spacing. Authored bowls cannot take
+    // even a tiny light-ray shortcut through an active shutter.
+    const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy) / spacing));
     for (let i = 1; i < samples; i++) {
       const t = i / samples;
       if (p.map.solidRect(p.player.cx + dx * t, p.player.cy + dy * t, 1, 1)) return false;
@@ -531,7 +549,28 @@ export class Lamp extends Entity {
     sound.sfx('lamp');
     p.parts.burst(this.cx,this.cy,16,'#ffd46b',1.25,p.rng,26,0,1,PK.GLOW);
   }
+  private nearWell(p: Play): boolean {
+    return p.player.state === 'normal' && p.player.onGround && !p.player.inWater &&
+      Math.abs(p.player.bottom - (this.y + TILE)) < 8 &&
+      Math.abs(p.player.cx - this.cx) <= TILE * 1.45;
+  }
+  private chargeWell(p: Play): void {
+    if (this.lit || p.modal || !p.lighting || p.light <= 0 || this.lastWellLight === p.time ||
+        !this.nearWell(p) || !this.seesHeldLight(p) ||
+        !this.requires.every(flag => (p.save.flags[flag] ?? 0) > 0)) return;
+    if (p.time !== this.lastWellLight + 1) this.charge = 0;
+    this.lastWellLight = p.time;
+    if (++this.charge < WELL_BOWL.hold) return;
+    this.lit = true;
+    restoreWellBowlFlags(p.save.flags);
+    p.autosave();
+    p.toastMsg(local('В нижней чаше горит огонь.', 'Дар косаи поён оташ фурӯзон аст.', 'The lower bowl is lit.'), '#edb985');
+    sound.sfx('lamp');
+    p.parts.burst(this.cx, this.cy, 12, '#edb985', 1.15, p.rng, 24, 0, 1, PK.GLOW);
+  }
   override onLit(p: Play): void {
+    if (this.invalidExpeditionWell) return;
+    if (this.expeditionWell) { this.chargeWell(p); return; }
     if (this.expeditionNames) { this.chargeNames(p); return; }
     if (this.expeditionHall) { this.chargeHall(p); return; }
     if (this.lit || (this.expeditionCrypt && (p.save.flags[this.key] ?? 0) > 0) ||
@@ -557,14 +596,35 @@ export class Lamp extends Entity {
     }
   }
   override update(p: Play): void {
-    if (this.expeditionNames || this.expeditionHall) {
-      if (!this.lit && p.time > (this.expeditionHall ? this.lastHallLight : this.lastNamesLight) + 1) this.charge = 0;
+    if (this.expeditionWell || this.expeditionNames || this.expeditionHall) {
+      if (!this.lit && p.time > (this.expeditionWell ? this.lastWellLight : this.expeditionHall ? this.lastHallLight : this.lastNamesLight) + 1)
+        this.charge = 0;
       return;
     }
     if (!this.lit && this.charge > 0) this.charge -= 0.5;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     drawSprite(ctx, this.lit ? 'lamp_on' : 'lamp_off', x + 5, y + 16);
+    if (this.expeditionWell) {
+      // A terracotta rim and two teal painted bands distinguish the working
+      // bowl from the bronze mechanism and ordinary ruin lanterns.
+      ctx.fillStyle = '#4a2b29'; ctx.fillRect(x - 4, y + 9, 18, 6);
+      ctx.fillStyle = this.lit ? '#d39162' : '#a36a54'; ctx.fillRect(x - 3, y + 9, 16, 2);
+      ctx.fillStyle = '#786859'; ctx.fillRect(x - 1, y + 14, 12, 2);
+      ctx.fillStyle = '#4a9090'; ctx.fillRect(x - 2, y + 12, 2, 1); ctx.fillRect(x + 10, y + 12, 2, 1);
+      if (!this.lit && this.charge > 0) {
+        ctx.fillStyle = '#edb985';
+        ctx.fillRect(x, y - 4, Math.round((this.charge / WELL_BOWL.hold) * 10), 2);
+      }
+      if (!this.lit && !p.modal && this.nearWell(p) && this.clearLightLine(p, 1)) {
+        const words = !p.has('light')
+          ? local('Нужен дар Света', 'Бахши Нур лозим аст', 'The Light ability is needed')
+          : p.light <= 0 ? local('Чароғ пуст', 'Чароғ холист', 'Your charog is empty')
+          : fillKeys(local('Держи {light} у чаши', 'Назди коса {light}-ро нигоҳ дор', 'Hold {light} by the bowl'), p.input);
+        promptLabel(p, x + 5, y - 30, words, null);
+      }
+      return;
+    }
     if (!this.lit && this.charge > 0) {
       ctx.fillStyle = '#ffd46b';
       ctx.fillRect(x, y - 4, Math.round((this.charge / (this.expeditionNames ? SOGD_NAMES.holdTicks : this.expeditionHall ? HISOR_HALL_HOLD : 60)) * 10), 2);
@@ -593,6 +653,11 @@ export class Lamp extends Entity {
     }
   }
   override lights(p: Play): void {
+    if (this.expeditionWell) {
+      if (this.lit) p.lightLayer.add(this.cx, this.cy, 53, '#edb985', 0.46, 0.08, true);
+      else p.lightLayer.add(this.cx, this.cy, 12, '#87614d', 0.12, 0, true);
+      return;
+    }
     if (this.lit) p.lightLayer.add(this.cx, this.cy, 80, '#ffcf5a', 0.55, 0.1);
     else p.lightLayer.add(this.cx, this.cy, 18, '#8a6a3a', 0.2);
   }
