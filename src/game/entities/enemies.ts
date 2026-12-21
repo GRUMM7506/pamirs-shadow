@@ -1183,10 +1183,13 @@ export class CrystalBug extends Enemy {
 
 // 15. Огонёк-тень: летит к герою, свет его жжёт.
 export class Wisp extends Enemy {
+  /** Bound only the two authored Grotto wisps to their parts of the vault. */
+  grottoRoost=false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 6, 6, 2);
     this.anim = 'wisp';
     this.mobLook = 'wisp';
+    this.homeY=this.cy;
     this.flies = true;
     this.coins = 2;
   }
@@ -1209,15 +1212,21 @@ export class Wisp extends Enemy {
   override update(p: Play): void {
     if (!this.base(p)) return;
     const pl = p.player;
-    const d = this.distToPlayer(p) || 1;
-    const lit = p.lighting && d < p.lightRadius();
-    const s = lit ? -0.12 : d < 200 ? 0.06 : 0;
-    this.vx += ((pl.cx - this.cx) / d) * s + Math.sin(this.t * 0.1) * 0.03;
-    this.vy += ((pl.cy - this.cy) / d) * s + Math.cos(this.t * 0.13) * 0.03;
+    const home=this.homeX+this.w/2,reach=8*TILE;
+    const hunts=!this.grottoRoost||Math.abs(pl.cx-home)<reach&&pl.cy<11*TILE;
+    const tx=hunts?pl.cx:home,ty=hunts?pl.cy:this.homeY;
+    const playerDistance=this.distToPlayer(p)||1;
+    const d=Math.hypot(tx-this.cx,ty-this.cy)||1;
+    const lit=p.lighting&&playerDistance<p.lightRadius();
+    const s=lit && hunts ? -0.12 : (!hunts || d < 200) ? 0.06 : 0;
+    this.vx += ((tx - this.cx) / d) * s + Math.sin(this.t * 0.1) * 0.03;
+    this.vy += ((ty - this.cy) / d) * s + Math.cos(this.t * 0.13) * 0.03;
     this.vx *= 0.96;
     this.vy *= 0.96;
     this.facing = this.vx > 0 ? 1 : -1;
-    this.move(p, this.vx, this.vy);
+    const vx=this.grottoRoost?Math.max(home-reach-this.cx,Math.min(home+reach-this.cx,this.vx)):this.vx;
+    const vy=this.grottoRoost?Math.max(this.homeY-2*TILE-this.cy,Math.min(11*TILE-this.h/2-this.cy,this.vy)):this.vy;
+    this.move(p,vx,vy);
     if (lit && this.t % 30 === 0) this.onHit(p, 1, 0, 'light');
   }
   override lights(p: Play): void {

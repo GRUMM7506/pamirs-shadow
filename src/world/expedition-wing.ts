@@ -8,6 +8,7 @@ export const WING_LAYOUT={
   upperTreads:[2,5,8],
   floor:11,
   mazeMouth:[0,6,10],
+  glowMouth:[89,6,10],
   start:[21,10],
   dais:[25,9,35,10],
   shrine:[30,8],
@@ -33,7 +34,7 @@ export const wingShrine=build('k_shrine','Святилище крыльев',-11
     [...w.practice],
     ...w.serviceTreads.map((f):[number,number,number]=>[...w.service,f]),
   ],
-  openings:[[w.mouth,0,w.mouth+3,0],[w.mazeMouth[0],w.mazeMouth[1],w.mazeMouth[0],w.mazeMouth[2]]],
+  openings:[[w.mouth,0,w.mouth+3,0],[w.mazeMouth[0],w.mazeMouth[1],w.mazeMouth[0],w.mazeMouth[2]],[w.glowMouth[0],w.glowMouth[1],w.glowMouth[0],w.glowMouth[2]]],
 },[
   {type:'start',x:w.start[0],y:w.start[1]},
   {type:'gate',x:w.mouth,y:w.shutter,w:4,h:1,flag:SOGD_PUBLIC,style:'shutter'},

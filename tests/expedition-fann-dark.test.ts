@@ -3,11 +3,12 @@ import { T } from '../src/engine/tilemap';
 import { roots, ROOTS_LAYOUT as R } from '../src/world/expedition-roots';
 import { fannDark as dark, DARK_LAYOUT as D } from '../src/world/expedition-fann-dark';
 import { DARK_ARENA as A, FANN_DARK_MASK, isAuthoredFannDark } from '../src/world/fann-dark';
+import { GLOW_ECHO_ONLY } from '../src/world/glow-canonical';
 import { FANN_ECHO_FLAG } from '../src/world/fann-echo';
 import { previewOpenings } from '../src/world/preview-passages';
 import { boundaries, CELL_H, CELL_W, parseRoom } from '../src/world/room';
 
-test('both seam faces share an Echo-gated opening and no neighboring floor leaks from the closed roof', () => {
+test('both seam faces share an Echo-gated opening while only the authentic Glow roof opens', () => {
   const { map } = parseRoom(dark);
   const rootMap = parseRoom(roots).map;
   const [rx, rt, rb] = R.darkMouth;
@@ -33,12 +34,12 @@ test('both seam faces share an Echo-gated opening and no neighboring floor leaks
   for (const edge of boundaries(dark)) for (let j = 0; j < edge.length; j++) {
     const x = edge.x + (edge.dy ? j : 0);
     const y = edge.y + (edge.dx ? j : 0);
-    expect(map.get(x, y), `tile ${x},${y}`).toBe(x === dx && y >= dt && y <= db ? T.EMPTY : T.SOLID);
+    expect(map.get(x, y), `tile ${x},${y}`).toBe((x === dx && y >= dt && y <= db || y===0 && x>=D.glowRoof[0] && x<=D.glowRoof[1]) ? T.EMPTY : T.SOLID);
   }
-  for (let y=1;y<A.floor;y++) expect(map.get(D.backfill,y)).toBe(T.SOLID);
-  expect(map.data.includes(T.ONEWAY)).toBe(false);
+  for (let y=1;y<A.floor;y++) expect(map.get(D.massif[0],y)).toBe(T.SOLID);
+  for(let x=0;x<=A.shutterRight;x++) for(let y=0;y<A.floor;y++) expect(map.get(x,y)).not.toBe(T.ONEWAY);
   const [gl, gr, gy] = D.glowRoof;
-  for (let x = gl; x <= gr; x++) expect(map.get(x, gy)).toBe(T.SOLID);
+  for (let x = gl; x <= gr; x++) expect(map.get(x, gy)).toBe(T.EMPTY);
 });
 
 test('spawn, refill, telegraphs and both battle bars share one real spine, without inventing a collectible', () => {
@@ -47,6 +48,7 @@ test('spawn, refill, telegraphs and both battle bars share one real spine, witho
     { type: 'gate', x: D.westGate, y: D.west[1], h: 5, flag: FANN_ECHO_FLAG, style: 'light' },
     { type: 'gate', x: A.shutterLeft, y: 6, h: 5, flag: 'boss:dark', style: 'bars' },
     { type: 'gate', x: A.shutterRight, y: 6, h: 5, flag: 'boss:dark', style: 'bars' },
+    { type: 'gate', x: D.glowRoof[0], y: 1,w:4,h:1,flag:GLOW_ECHO_ONLY,style:'light' },
   ]);
   expect(ents.filter(ent => ent.type === 'boss')).toEqual([
     { type: 'boss', x: D.boss[0], y: D.boss[1], boss: 'dark' },

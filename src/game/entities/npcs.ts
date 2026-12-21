@@ -1,3 +1,4 @@
+import {GLOW_FRESCO,isAuthoredGlow} from '../../world/glow-canonical';
 import { isAuthoredBats,isAuthoredVadimSomon } from '../../world/bats-vadim';
 import { VADIM_WORDS,vadimLines,vadimSongLines,vadimWestLinked } from '../../story/expedition-vadim';
 import { frescoClose, frescoProgress, frescoPrompt, frescoTranscription, frescoWindow, isAuthoredFrescoHall, isFrescoPairId } from '../../story/expedition-fresco';
@@ -668,7 +669,7 @@ export function frescoArt(id: string, w = 160, h = 120): HTMLCanvasElement {
 
 export class FrescoModal implements Modal {
   done = false;
-  // Only these two Expedition transcriptions are full-focus reading windows.
+  // Authored Expedition transcriptions are full-focus reading windows.
   // Existing dialog tap handling turns a fresh canvas tap into Confirm and
   // removes the gameplay buttons and movement stick, even over the journal.
   get quietHud(): boolean { return this.expeditionPair; }
@@ -754,7 +755,10 @@ export class Fresco extends Entity {
     return Math.abs(pl.cx - this.cx) < 26 && pl.bottom > this.y && pl.bottom < this.y + this.h + 24;
   }
   private expeditionPanel(p: Play): boolean {
-    return expedition && !atlas && !p.rush && !!p.def && isAuthoredFrescoHall(p.def) && isFrescoPairId(this.id);
+    return expedition&&!atlas&&!p.rush&&!!p.def&&
+      ((isAuthoredFrescoHall(p.def)&&isFrescoPairId(this.id))||
+        (isAuthoredGlow(p.def)&&this.id===GLOW_FRESCO.id&&this.cx===(GLOW_FRESCO.x+.5)*TILE&&
+          this.y+40===(GLOW_FRESCO.y+1)*TILE));
   }
 
   private visibleFromHero(p: Play): boolean {
@@ -787,7 +791,8 @@ export class Fresco extends Entity {
         0,
         PK.GLOW,
       );
-    if ((!local || (!p.modal && inSight)) && this.near(p) && p.player.onGround &&
+    const trueFloor=!local||this.id!==GLOW_FRESCO.id||Math.abs(p.player.bottom-(this.y+40))<=2&&!p.player.inWater;
+    if (trueFloor&&(!local || (!p.modal && inSight)) && this.near(p) && p.player.onGround &&
         p.input.pressed('up') && p.player.state === 'normal') {
       const def = FRESCOES[this.id];
       if (!def) return;
@@ -807,7 +812,8 @@ export class Fresco extends Entity {
     // всегда непрозрачна: полупрозрачная фреска бледнела в тумане комнаты; неизученную выдаёт свет
     ctx.drawImage(frescoArt(this.id, 40, 30), x, y);
     const local = this.expeditionPanel(p);
-    if (this.near(p) && (!local || (!p.modal && this.visibleFromHero(p))))
+    const trueFloor=!local||this.id!==GLOW_FRESCO.id||Math.abs(p.player.bottom-(this.y+40))<=2&&!p.player.inWater;
+    if (trueFloor&&this.near(p) && (!local || (!p.modal && this.visibleFromHero(p))))
       prompt(p, x + 20, y - 14, local ? frescoPrompt(have) : have ? 'Рассмотреть' : 'Изучить фреску');
   }
   override lights(p: Play): void {

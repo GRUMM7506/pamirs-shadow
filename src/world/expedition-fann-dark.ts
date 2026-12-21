@@ -1,5 +1,6 @@
 import { DARK_ARENA, FANN_DARK_MASK } from './fann-dark';
 import { build } from './expedition-build';
+import { GLOW_ECHO_ONLY } from './glow-canonical';
 
 export const DARK_LAYOUT={
   west:[0,6,10,11],
@@ -17,7 +18,8 @@ export const DARK_LAYOUT={
   rockBrow:[[1,1,1,5],[4,1,13,3],[19,1,22,5],[59,1,62,5]],
   backfill:74,
   glowRoof:[103,106,0],
-  massif:[74,1,208,16],
+  massif:[108,1,208,16],
+  glowTreads:[2,5,8],
 } as const;
 
 const d=DARK_LAYOUT;
@@ -25,9 +27,11 @@ export const fannDark=build('k_boss','Сердце тьмы',-11,17,[...FANN_DAR
   sealBoundaries:true,piers:[],
   blocks:[
     [0,d.floor,209,16],[180,17,209,32],[...d.massif],
+    [74,1,101,4],[80,9,87,10],
     ...d.rockBrow.map(([l,t,r,b]):[number,number,number,number]=>[l,t,r,b]),
   ],
-  openings:[[d.west[0],d.west[1],d.west[0],d.west[2]]],
+  steps:d.glowTreads.map((y):[number,number,number]=>[102,107,y]),
+  openings:[[d.west[0],d.west[1],d.west[0],d.west[2]],[d.glowRoof[0],d.glowRoof[2],d.glowRoof[1],d.glowRoof[2]]],
 },[
   {type:'start',x:d.start[0],y:d.start[1]},
   {type:'crystal',x:d.crystal[0],y:d.crystal[1]},
@@ -35,6 +39,7 @@ export const fannDark=build('k_boss','Сердце тьмы',-11,17,[...FANN_DAR
   {type:'gate',x:d.westGate,y:d.west[1],h:d.west[2]-d.west[1]+1,flag:d.proof,style:'light'},
   {type:'gate',x:d.leftGate,y:6,h:5,flag:d.fight,style:'bars'},
   {type:'gate',x:d.rightGate,y:6,h:5,flag:d.fight,style:'bars'},
+  {type:'gate',x:d.glowRoof[0],y:1,w:4,h:1,flag:GLOW_ECHO_ONLY,style:'light'},
   {type:'sign',x:7,y:10,wall:true,
     text:'Кристалл справа восстановит Свет от удара. До метки на полу можно вернуться к самовару в Корнях.',
     textTg:'Булӯри рост аз зарба Рӯшноиро бармегардонад. То нишони фарш ба самовори Решаҳо баргаштан мумкин.',
@@ -44,9 +49,9 @@ export const fannDark=build('k_boss','Сердце тьмы',-11,17,[...FANN_DAR
     textTg:'Паси нишона Дили торикӣ бедор мешавад. Дурахш аз зарба огоҳ мекунад.',
     textEn:'Beyond the mark, the Heart of Darkness wakes. A flash warns of its attack.'},
   {type:'sign',x:67,y:10,wall:true,
-    text:'Восточный подъём обвалился. Сухой путь к самовару в Корнях — налево.',
-    textTg:'Роҳи болоии шарқӣ фурӯ рехт. Роҳи хушки самовори Решаҳо аз чап аст.',
-    textEn:'The east climb has collapsed. Take the dry path left to the Roots samovar.'},
+    text:'Справа под сводом мерцает грот. За решёткой слышно, ответило ли эхо.',
+    textTg:'Аз рост зери сақф ғор медурахшад. Паси панҷара шунидан мумкин аст, ки акси садо ҷавоб дод ё не.',
+    textEn:'The grotto flickers beneath the vault on the right. The grille carries an answered echo.'},
 ],{
   zone:'caves',indoor:true,dark:.93,sceneryDensity:.017,music:'boss5',boss:'dark',platformRating:6,
   note:'Перед боевой чертой есть сухой берег и кристалл. Настил не прерывается внутри двух решёток.',

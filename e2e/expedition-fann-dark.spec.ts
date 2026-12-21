@@ -5,15 +5,15 @@ import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
 import type { Title } from '../src/ui/title';
 import type { DarkHeart } from '../src/game/entities/bosses';
-import type { BossBot } from '../src/bot';
 import type { EchoDial } from '../src/game/entities/echo-dial';
 import type { Gate } from '../src/game/entities/mech';
 import { BIT } from '../src/engine/input';
 import { auditTouches, type FannWindow } from './fann-input';
+import {playActualNormalDark} from './fixtures/dark-fight';
 
 test.use({ serviceWorkers: 'block' });
 
-type W = Window & { __game: Game; __loop: Loop; __BossBot: typeof BossBot; __darkWrites:number };
+type W = Window & { __game: Game; __loop: Loop; __darkWrites:number };
 const gallery='k_fann_gallery',echo='k_fann_echo',well='k_fann_return',ascent='k_fann_ascent';
 const roots='k_root', arena='k_boss', glow='k_glow', dark='boss:dark';
 const flag='fann_echo_addressed';
@@ -256,22 +256,23 @@ async function wake(page:Page,j:J){
   expect(a).toMatchObject({boss:{awake:true,phase:1},active:true,locked:true});
   expect(a.gates).toEqual(expect.arrayContaining([{x:20,y:6,active:true,open:0},{x:61,y:6,active:true,open:0}]));
 }
-async function closedEast(page:Page,j:J,info:TestInfo){
-  await j.walk(70.25,.24);
+async function noHorizontalExit(page:Page,j:J,info:TestInfo){
+  await j.walk(76.55,.24);
   await feet(j,arena,11);
-  await j.cross([right,dash],glow,125);
+  await j.cross([right,dash],glow,100);
   const stopped=await feet(j,arena,11);
-  expect(stopped.x).toBeGreaterThan(73);
-  expect(stopped.x).toBeLessThan(74);
+  // Up the new roof is a different exit. Holding/dashing horizontally in
+  // the annex does not cross into the grotto or preview its interior.
+  expect(stopped.x).toBeGreaterThan(78);
+  expect(stopped.x).toBeLessThan(80);
   expect(stopped.visited).not.toContain(glow);
   expect(await j.preview()).toBeUndefined();
   const stone=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return {wall:Array.from({length:5},(_,i)=>p.map.get(74,6+i)),
-      futureRoof:Array.from({length:4},(_,i)=>p.map.get(103+i,0))};
+    return Array.from({length:5},(_,i)=>p.map.get(108,6+i));
   });
-  expect(stone).toEqual({wall:[1,1,1,1,1],futureRoof:[1,1,1,1]});
-  await j.snap(info,'dark-future-glow-rock-without-filler-climb');
+  expect(stone).toEqual([1,1,1,1,1]);
+  await j.snap(info,'dark-east-brow-has-no-horizontal-teleport-to-glow');
 }
 
 test('Сердце тьмы: похожие старые отметки не открывают Корни и не будят Стража',async({page},info)=>{
@@ -368,69 +369,7 @@ test('Сердце тьмы: настоящая победа на обычной
   expect(initial).toMatchObject({difficulty:'normal',abilities:kit,coins:72,hp:5,locked:true});
   expect(initial.flags[dark]??0).toBe(0);
   await countSlotWrites(page);
-  const outcome=await page.evaluate(({dark,bit})=>{
-    const w=window as unknown as W,g=w.__game,p=g.scene as Play;
-    const bot=new w.__BossBot();
-    const b=p.bossActive as DarkHeart;
-    const oldInput=g.input.playback,oldIndex=g.input.playIndex;
-    const start=b.hp;
-    let previous=start, ticks=0, attacks=0, lightFrames=0, dashFrames=0;
-    let recenter=false, lastHp=p.hp, healing=false, recoverSide=0, healFrames=0, castFrames=0;
-    const hits:{tick:number;hp:number;x:number;bx:number;state:number}[]=[];
-    const phases=new Set<number>(),moves=new Set<number>();
-    try{
-      while(ticks<23000&&p.save.deaths===0&&!p.save.flags[dark]){
-        // This existing controller supplies input bits only to the actual
-        // Normal encounter; no developer boss command or health mutation.
-        let mask=bot.step(p);
-        const pl=p.player,x=pl.cx/16;
-        // The general controller only knows about the outer room boundary.
-        // In this arena a player also backs away from the two closer shutters.
-        recenter=(recenter&&Math.abs(x-41)>5)||x<25||x>56;
-        if(recenter&&b.introT===0&&b.dyingT===0&&p.focusT===0){
-          const heading=x<41?bit.right:bit.left;
-          mask=(mask&~(bit.left|bit.right|bit.attack|bit.heal|bit.dash))|heading;
-          if(pl.dashCd===0&&pl.dashAvail&&Math.abs(b.cx-pl.cx)<62)mask|=bit.dash;
-        }
-        const dx=b.cx-pl.cx,dy=b.cy-pl.cy,gap=Math.hypot(dx,dy);
-        healing=b.hp>3&&((healing&&p.hp<4&&(p.light>=1||p.focusT>0))||p.hp<=3&&p.light>=1);
-        if(healing&&b.introT===0&&b.dyingT===0){
-          if(!recoverSide)recoverSide=x<b.cx/16?-1:1;
-          const imminent=b.tentacles.some(t=>t.t>22&&t.t<71&&Math.abs(pl.cx-t.x)<18)||
-            p.ents.some(e=>e!==b&&!e.dead&&e.touchDamage>0&&Math.abs(e.cx-pl.cx)<48&&Math.abs(e.cy-pl.cy)<42);
-          if(p.focusT>0&&!imminent||pl.onGround&&gap>112&&!imminent&&b.windup===0){
-            mask=bit.heal;
-          }else{
-            if((x<23&&recoverSide<0||x>59&&recoverSide>0)&&gap<115)recoverSide=-recoverSide;
-            const toward=recoverSide<0?bit.left:bit.right;
-            mask=toward;
-            if(pl.dashAvail&&pl.dashCd===0&&(imminent||gap<85))mask|=bit.dash;
-          }
-        }else{
-          recoverSide=0;
-          // A horizontal cast is only useful on an actual aligned target,
-          // and reserve enough Light for the native one-heart heal.
-          if((p.hp>=4&&p.light>=1.9||b.hp<=3&&p.light>=1)&&p.castCd===0&&b.introT===0&&b.dyingT===0&&
-            Math.abs(dy)<14&&Math.abs(dx)>45&&Math.abs(dx)<155&&pl.facing===Math.sign(dx)&&ticks%2===0&&!(mask&bit.dash)){
-            mask=(mask&~bit.attack)|bit.cast;
-          }
-        }
-        if(mask&bit.heal)healFrames++;
-        if(mask&bit.cast)castFrames++;
-        if(mask&bit.light)lightFrames++;
-        if(mask&bit.dash)dashFrames++;
-        g.input.playback=[mask];g.input.playIndex=0;
-        g.update();ticks++;
-        if(b.hp<previous){attacks++;previous=b.hp;}
-        if(p.hp!==lastHp){hits.push({tick:ticks,hp:p.hp,x:pl.cx/16,bx:b.cx/16,state:b.state});lastHp=p.hp;}
-        phases.add(b.phase);
-        if(b.windup>0)moves.add(b.state);
-      }
-    }finally{g.input.playback=oldInput;g.input.playIndex=oldIndex;}
-    return {ticks,start,bossHp:b.hp,playerHp:p.hp,won:p.save.flags[dark]??0,deaths:p.save.deaths,coins:p.save.coins,
-      locked:p.lockedDoors,phaseList:[...phases],moves:[...moves],attacks,lightFrames,dashFrames,
-      x:p.player.cx/16,bossX:b.cx/16,bossY:b.cy/16,light:p.light,victory:p.victory?.title,hits,healFrames,castFrames};
-  },{dark,bit:BIT});
+  const outcome=await playActualNormalDark(page);
   expect(outcome,JSON.stringify(outcome)).toMatchObject({bossHp:0,playerHp:5,won:1,deaths:0,coins:112,locked:false,
     phaseList:[1,2,3],victory:'Сердце тьмы'});
   expect(outcome.attacks).toBeGreaterThan(5);
@@ -446,7 +385,7 @@ test('Сердце тьмы: настоящая победа на обычной
   await j.tick(46);
   expect((await encounter(page)).gates).toEqual(expect.arrayContaining([{x:20,y:6,active:false,open:1},{x:61,y:6,active:false,open:1}]));
   await j.snap(info,'dark-real-native-victory-open-arena');
-  await closedEast(page,j,info);
+  await noHorizontalExit(page,j,info);
   await leave(j,info);
   await j.boot();
   expect(await feet(j,roots,28)).toMatchObject({flags:{[flag]:1,[dark]:1},coins:112,abilities:kit,collected:oldProgress.collected});

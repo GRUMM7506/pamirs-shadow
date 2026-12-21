@@ -1,3 +1,4 @@
+import {GLOW_FRESCO,isAuthoredGlow} from '../world/glow-canonical';
 import {isAuthoredTrailRope,TRAIL_ROPE} from '../world/trail-rope-fixture';
 import {isAuthoredTrailMirror,TRAIL_MIRROR} from '../world/trail-mirror-ray';
 import {FAULT_RIM,isAuthoredTrailFault} from '../world/trail-fault-rim';
@@ -83,6 +84,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return new Npc(p, def.x, def.y, id);
     }
     case 'fresco':
+      if(expedition&&!atlas&&!p.rush&&isAuthoredGlow(p.def)&&def.id===GLOW_FRESCO.id&&
+        (def.x!==GLOW_FRESCO.x||def.y!==GLOW_FRESCO.y))return null;
       return new Fresco(p, def.x, def.y, String(def.id));
     case 'merchant':
       return new Merchant(p, def.x, def.y, typeof def.shop === 'string' ? def.shop : 'city');

@@ -3,7 +3,7 @@ import {trailMirrorJournal} from '../story/expedition-trail-mirror';
 import {trailFaultJournal} from '../story/expedition-trail-fault';
 import {trailMarksJournal} from '../story/expedition-trail-marks';
 import { VADIM_WORDS,vadimWestLinked } from '../story/expedition-vadim';
-import { frescoProgress, frescoReadMenu, frescoSearch, frescoTranscription, frescoUnknown, isFrescoPairId } from '../story/expedition-fresco';
+import { frescoProgress, frescoReadMenu, frescoSearch, frescoTranscription, frescoUnknown, isExpeditionFrescoId } from '../story/expedition-fresco';
 import { ROUTE_GUIDANCE_MODES,routeGuidanceEnabled,routeGuidanceMode } from '../game/route-guidance';
 import { drawRouteGuidance,hasAuthoredRouteGuidance,requestedRouteGuidance,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize,routeGuidanceRegion } from './route-guidance';
 import { atlas, expedition } from '../world/expedition-mode';
@@ -141,8 +141,8 @@ export class PauseMenu implements Modal {
         if (ok && this.tab === 0) {
           const id = FRESCO_IDS[this.sub]!;
           if (p.save.frescoes.includes(id)) {
-            const pair = expedition && !atlas && !p.rush && isFrescoPairId(id);
-            const m = new FrescoModal(id, frescoTranscription(id, FRESCOES[id]!, pair), false, pair);
+            const scoped = expedition&&!atlas&&!p.rush&&isExpeditionFrescoId(id);
+            const m = new FrescoModal(id,frescoTranscription(id,FRESCOES[id]!,scoped),false,scoped);
             const orig = m.update.bind(m);
             m.update = (pl: Play): void => {
               orig(pl);

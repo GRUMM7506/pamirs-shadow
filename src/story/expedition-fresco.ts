@@ -13,17 +13,25 @@ const transcriptions = {
     textTg: 'Сурудро мисли мерос тақсим карданд: ба яке як сатр, ба дигаре ду сатр. Баъд сатрҳо гум шуданд. Нур ҳамаро даъват кардан гирифт.',
     textEn: 'They divided the song like an inheritance: a line to one, two to another. In time they lost the lines, and the light began to call to anyone at all.',
   },
+  caves_glow: {
+    titleTg:'Бекасон', titleEn:'The Unclaimed',
+    textTg:'Онҳое, ки касе онҳоро интизор набуд, ба поён рафтанду ба як дил ҷамъ шуданд. Бо ҳам дард камтар буд.',
+    textEn:'Those no one was waiting for went below and gathered into a single heart. Together, it hurt less.',
+  },
 } as const;
 
-export function isFrescoPairId(id: string): id is keyof typeof transcriptions {
+export function isFrescoPairId(id: string): id is 'ruins_hall_a'|'ruins_hall_b' {
   return id === 'ruins_hall_a' || id === 'ruins_hall_b';
+}
+export function isExpeditionFrescoId(id:string):id is keyof typeof transcriptions {
+  return isFrescoPairId(id)||id==='caves_glow';
 }
 export function isAuthoredFrescoHall(r: Pick<RoomDef, 'id' | 'x' | 'y' | 'w' | 'h' | 'footprint'>): boolean {
   return r.id === 'r_frescoes' && r.x === -21 && r.y === 3 && r.w === 3 && r.h === 2 &&
     r.footprint?.join('/') === '111/100';
 }
 export function frescoTranscription(id: string, base: FrescoDef, scoped: boolean): FrescoDef {
-  if (!scoped || !isFrescoPairId(id)) return base;
+  if (!scoped || !isExpeditionFrescoId(id)) return base;
   const t = transcriptions[id];
   return { ...base, title: local(base.title, t.titleTg, t.titleEn), text: local(base.text, t.textTg, t.textEn) };
 }

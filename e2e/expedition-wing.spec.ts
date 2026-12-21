@@ -16,7 +16,7 @@ const left = 'ArrowLeft', right = 'ArrowRight', down = 'ArrowDown';
 const jump = 'Space', sword = 'KeyX', dash = 'KeyC';
 const kit = ['dash','pogo','swim'];
 const publicProof = 'sogd_public:open';
-const future=['k_maze','k_glow'];
+const neighbors=['k_maze','k_glow'];
 const evidence={'sogd_edict:open':1,'sogd_cloth:open':1,'lamp:r_sogd_names:23,14':1,sogd_public:2};
 
 async function journey(page:Page, {abilities=kit, rewards={}, spawn=cave, extra={},lang='ru'}:{
@@ -348,7 +348,7 @@ test('Святилище: две улики и старый счёт оглаш�
   await j.snap(info,'wing-evidence-only-reciprocal-shutter');
 });
 
-test('Святилище: старые Крылья сохраняются, проход на Развилку открыт, Свечение остаётся за камнем',async({page},info)=>{
+test('Святилище: старые Крылья сохраняются, ходы к Развилке и Гроту не меняют архив',async({page},info)=>{
   const equipped=[...kit,'double','wall','hook','light'];
   const j=await journey(page,{spawn:wing,abilities:equipped,
     rewards:{fann_echo_addressed:1,h_hatch:1,'boss:shadow':1,q_old_wing:7},
@@ -360,23 +360,23 @@ test('Святилище: старые Крылья сохраняются, пр
   await j.walk(30.5,.2);
   expect(await feet(j,wing,9)).toMatchObject({abilities:equipped,modal:false});
   await j.walk(85.4,.22);
-  expect(await j.cross(right,future[1],85)).toMatchObject({room:wing,y:11,hp:5,grounded:true});
-  expect(await j.preview()).toBeUndefined();
-  await j.snap(info,'wing-actual-closed-glow-side');
+  expect(await j.cross(right,neighbors[1],85)).toMatchObject({room:neighbors[1],y:11,hp:5,grounded:true});
+  await j.snap(info,'wing-archived-wings-actual-glow-entry');
+  expect(await j.cross(left,wing,85)).toMatchObject({room:wing,y:11,hp:5,grounded:true});
   await j.walk(36.54,.2);
   await feet(j,wing,11);
   await aimJump(page,j,left,9,21);
   await feet(j,wing,9);
   await j.walk(4.4,.2);
-  const west=await j.cross(left,future[0],85);
-  expect(west,JSON.stringify(west)).toMatchObject({room:future[0],y:28,hp:5,grounded:true});
+  const west=await j.cross(left,neighbors[0],85);
+  expect(west,JSON.stringify(west)).toMatchObject({room:neighbors[0],y:28,hp:5,grounded:true});
   const back=await j.cross(right,wing,90);
   expect(back,JSON.stringify(back)).toMatchObject({room:wing,y:11,hp:5,grounded:true});
-  expect(back.visited).not.toContain(future[1]);
+  expect(back.visited).toContain(neighbors[1]);
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return [0,89].map(x=>Array.from({length:5},(_,i)=>p.map.get(x,6+i)));
-  })).toEqual([[0,0,0,0,0],[1,1,1,1,1]]);
+  })).toEqual([[0,0,0,0,0],[0,0,0,0,0]]);
   expect(await raw(page)).toEqual(before);
   await j.snap(info,'wing-actual-return-from-maze-side');
 });

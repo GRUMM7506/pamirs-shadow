@@ -17,7 +17,10 @@ test('Both e655/e656 physical collars and previews require only raw Public',()=>
   expect(right-left+1).toBe(4);
   for(const [room,other,x,mouth,gate,i,j,treads] of sides){
     const {map,ents}=parseRoom(room);
-    expect(ents.filter(e=>e.type==='gate')).toEqual([{type:'gate',x,y:gate,w:4,h:1,flag:SOGD_PUBLIC,style:'shutter'}]);
+    expect(ents.filter(e=>e.type==='gate')).toEqual([
+      ...(room.id===crystalWalk.id?[{type:'gate',x:0,y:40,h:5,flag:'all:ab:double,fann_echo_addressed',style:'bars'}]:[]),
+      {type:'gate',x,y:gate,w:4,h:1,flag:SOGD_PUBLIC,style:'shutter'},
+    ]);
     for(let u=x;u<x+4;u++){
       expect(map.get(u,mouth)).toBe(T.EMPTY);
       for(const f of treads)expect(map.get(u,f)).toBe(T.ONEWAY);
@@ -62,7 +65,7 @@ test('Native Wing shrine and optional practice have dry support and no unfinishe
   for(const b of boundaries(wingShrine))for(let k=0;k<b.length;k++){
     const x=b.x+(b.dy?k:0),y=b.y+(b.dx?k:0);
     const [west,top,bottom]=W.mazeMouth;
-    const open=y===0 && x>=W.mouth && x<W.mouth+4 || x===west && y>=top && y<=bottom;
+    const open=y===0 && x>=W.mouth && x<W.mouth+4 || (x===west||x===W.glowMouth[0]) && y>=top && y<=bottom;
     expect(map.get(x,y),`Wing boundary ${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
 });
