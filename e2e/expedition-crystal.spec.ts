@@ -17,7 +17,7 @@ const left = 'ArrowLeft', right = 'ArrowRight', down = 'ArrowDown';
 const jump = 'Space', sword = 'KeyX', light = 'KeyV';
 const kit = ['dash','pogo','swim'];
 const publicProof = 'sogd_public:open';
-const future = ['k_drip','k_bats','h_open_ledger'];
+const future = ['k_bats','h_open_ledger'];
 const futureFlags = { fann_echo_addressed:1, h_hatch:1, 'boss:shadow':1, hisor_watch_kept:1, h_ledger_witnessed:1 };
 
 async function journey(page:Page, {abilities=kit, rewards={}, spawn=cave, extra={}}:{
@@ -249,11 +249,11 @@ test('Кристальный ход: преждевременный удар н�
   await j.snap(info,'crystal-upper-reflection-held-light');
 });
 
-test('Кристальный ход: поздние способности не меняют три ещё не проложенные грани и не открывают вырез',async({page},info)=>{
+test('Кристальный ход: поздние способности не открывают будущие грани и вырез, ход в Капель двусторонний',async({page},info)=>{
   const j=await journey(page,{abilities:[...kit,'light','wall','double','hook'],rewards:futureFlags});
   await enter(page,j);
   const map=await sampleSolid(page);
-  expect(map).toMatchObject({open:[0,0,0,0,0],drip:[1,1,1,1,1],bats:[1,1,1,1,1],
+  expect(map).toMatchObject({open:[0,0,0,0,0],drip:[0,0,0,0,0],bats:[1,1,1,1,1],
     maze:[0,0,0,0],shrine:[0,0,0,0],ledger:[1,1,1,1],throat:{inside:1,voidCell:'0',collider:1}});
   await stepToBridge(page,j);
   await j.walk(83.4,.23);
@@ -268,11 +268,10 @@ test('Кристальный ход: поздние способности не 
   await j.walk(105.45,.21);
   for(const f of [20,23,26,28])await downFeet(j,crystal,f);
   await j.walk(146.5,.24);
-  const sealed=await j.cross(right,'k_drip',90);
-  expect(sealed,JSON.stringify(sealed)).toMatchObject({room:crystal,y:28,hp:5,grounded:true,wet:false});
-  expect(sealed.x).toBeCloseTo(148.69,1);
-  expect(await j.preview()).toBeUndefined();
-  await j.snap(info,'crystal-actual-sealed-east-at-drip');
+  const connected=await j.cross(right,'k_drip',90);
+  expect(connected,JSON.stringify(connected)).toMatchObject({room:'k_drip',y:11,hp:5,grounded:true,wet:false});
+  expect(await j.cross(left,crystal,95)).toMatchObject({room:crystal,y:28,hp:5,grounded:true,wet:false});
+  await j.snap(info,'crystal-actual-west-return-from-drip');
   await j.walk(105.45,.21);
   for(const f of [26,23,20,17,14])await jumpFeet(j,crystal,f);
   await j.walk(103.4,.2);

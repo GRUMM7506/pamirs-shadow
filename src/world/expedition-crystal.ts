@@ -26,7 +26,8 @@ export const CRYSTAL_LAYOUT={
   crystals:[[24,27],[69,11],[135,42]],
   cbugs:[[14,42],[142,61]],
   bat:[127,45],
-  future:[[149,23,149,27],[0,40,0,44],[43,0,46,0]],
+  dripMouth:[149,23,27],
+  future:[[0,40,0,44],[43,0,46,0]],
 } as const;
 
 const c=CRYSTAL_LAYOUT;
@@ -52,7 +53,7 @@ export const crystalWalk=build('k_crystal','Кристальный ход',-15,1
     ...c.shrineTreads.map((f):[number,number,number]=>[c.shrineMouth[0],c.shrineMouth[1],f]),
     ...c.trench.map(([l,r,y]):[number,number,number]=>[l,r,y]),
   ],
-  openings:[[0,c.seam[0],0,c.seam[1]],[c.shrineMouth[0],c.shrineMouth[2],c.shrineMouth[1],c.shrineMouth[2]],
+  openings:[[0,c.seam[0],0,c.seam[1]],[c.dripMouth[0],c.dripMouth[1],c.dripMouth[0],c.dripMouth[2]],[c.shrineMouth[0],c.shrineMouth[2],c.shrineMouth[1],c.shrineMouth[2]],
     [c.mazeMouth[0],c.mazeMouth[2],c.mazeMouth[1],c.mazeMouth[2]]],
 },[
   {type:'start',x:c.start[0],y:c.start[1]},
@@ -73,9 +74,9 @@ export const crystalWalk=build('k_crystal','Кристальный ход',-15,1
     textTg:'Зарба ё Нур ҷилоро бармегардонад. Он такягоҳи болоиро нишон медиҳад.',
     textEn:'A strike or Light restores the glint. It picks out the upper support.'},
   {type:'sign',x:115,y:27,wall:true,
-    text:'Справа глухая стена. Нижняя штольня опасна; выйти можно по тем же настилам.',
-    textTg:'Аз рост девори баста аст. Нақби поён хатарнок аст; аз ҳамон тахтаҳо бозгард.',
-    textEn:'Stone seals the east wall. The lower drift is dangerous; the boards lead back up.'},
+    text:'В Капель — прямо по верхней полке. Нижняя штольня опасна; обратно ведут её настилы.',
+    textTg:'Ба Қатрарез аз рафи боло рост рав. Нақби поён хатарнок аст; роҳи бозгашт аз тахтаҳост.',
+    textEn:'Dripstone is straight along the upper shelf. The lower drift is dangerous; use its boards to climb back.'},
   {type:'sign',x:137,y:60,wall:true,afterFlag:SOGD_PUBLIC,
     text:'Крылья симурга — внизу за люком.',
     textTg:'Болҳои Симурғ аз дарича поёнанд.',

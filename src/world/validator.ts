@@ -604,7 +604,8 @@ export function validateWorld(
           ...(authoredWing || authoredHook ? { stand: { x: e.x, y: e.y } } : {}),
         });
       }
-      if (e.type === 'caveBrace' && e.span !== true) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CAVE_BRACE });
+      if (e.type === 'caveBrace' && e.span !== true) keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + CAVE_BRACE,
+        ...(e.authored===true && r.def.id==='k_drip' ? {stand:{x:e.x,y:e.y}} : {}) });
       if (e.type === 'turnPedal' && isAuthoredTurnPlatform(r.def)) keyItems.push({
         room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+TURN_REAR_FLAG,need:'flag:boss:dark',
       });

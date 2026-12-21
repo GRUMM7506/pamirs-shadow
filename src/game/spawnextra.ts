@@ -12,6 +12,8 @@ import { WatchSaddle } from './entities/watch-saddle';
 import { SogdEvacuation } from './entities/sogd-evacuation';
 import { CityName } from './entities/city-name';
 import { CaveBrace } from './entities/cave-brace';
+import { AuthoredCaveChock, AuthoredCaveDeck } from './entities/authored-cave-brace';
+import { DRIP_BRACE, isAuthoredDrip } from '../world/cave-brace';
 import { AshtWater } from './entities/asht-water';
 import { PanjakentThreshold } from './entities/panjakent-threshold';
 import { LastCall } from './entities/last-call';
@@ -89,8 +91,16 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       const found = courtLetter ? courtLetterResolved(p.save) : p.save.flags['qi:' + id];
       return found ? null : new QuestItem(def.x, def.y, id, def.concealed === true);
     }
-    case 'caveBrace':
+    case 'caveBrace': {
+      if(expedition&&!atlas&&!p.rush&&isAuthoredDrip(p.def)) {
+        const {chock,deck,rockMouth}=DRIP_BRACE;
+        if(def.authored!==true)return null;
+        if(def.span===true)
+          return def.x===deck.x&&def.y===deck.y?new AuthoredCaveDeck(p,deck.x,deck.y,deck.width,rockMouth):null;
+        return def.x===chock.x&&def.y===chock.y?new AuthoredCaveChock(chock.x,chock.y):null;
+      }
       return new CaveBrace(p, def.x, def.y, def.span === true);
+    }
     case 'ashtWater':
       return def.part === 'pin' || def.part === 'valve' || def.part === 'trough' ? new AshtWater(def.x, def.y, def.part, p) : null;
     case 'addressPlate':

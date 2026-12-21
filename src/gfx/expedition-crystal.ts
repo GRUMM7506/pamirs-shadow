@@ -136,6 +136,13 @@ export function crystalGalleryArchitecture(room:RoomDef) {
     sockets(c,room,102,113,[14,17,20,23,26]);
     strata(c,113.65*t,123.9*t,19.2*t,28*t,10);
     strata(c,128.3*t,145.8*t,20.2*t,28*t,11);
+    if(room.rows[25]?.[149]==='.') {
+      // Real dry lipped opening into Dripstone: match its iron/wood
+      // footing, without accenting the separate trench below.
+      column(c,148.55*t,23*t,28*t);
+      rect(c,iron,148.4*t,23*t-3,1.6*t,4);
+      rect(c,thin,148.45*t,28*t-2,1.55*t,2);
+    }
 
     strata(c,123.6*t,145.6*t,29.7*t,62*t,12);
     column(c,124.8*t,27.4*t,37*t+7);

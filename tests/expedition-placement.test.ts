@@ -1,3 +1,5 @@
+import { DRIP_BRACE,isAuthoredDrip } from '../src/world/cave-brace';
+import { DRIP_CACHE,DRIP_PURSE } from '../src/world/expedition-drip';
 import { isAuthoredRuinsWell } from '../src/world/expedition-ruins-well';
 import { isAuthoredHomeStairs,STAIRS_LAYOUT } from '../src/world/expedition-home-stairs';
 import { SPILLWAY_LATCH,isAuthoredPierSpillway } from '../src/world/expedition-pier-spillway';
@@ -28,6 +30,22 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       expect(e.x, label).toBeLessThan(room.w * CELL_W);
       expect(e.y, label).toBeLessThan(room.h * CELL_H);
       if (regions.has(e.type)) continue;
+      if (isAuthoredDrip(room) && e.type==='caveBrace' && e.span===true) {
+        const span=DRIP_BRACE.deck;
+        expect([e.authored,e.x,e.y,span.width],label).toEqual([true,57,12,3]);
+        for (let x=span.x;x<span.x+span.width;x++)
+          expect([map.get(x,span.y-1),map.get(x,span.y),map.get(x,span.y+1)],label).toEqual([T.EMPTY,T.EMPTY,T.EMPTY]);
+        for (const shoulder of [span.x-1,span.x+span.width])
+          expect([map.get(shoulder,span.y),map.get(shoulder,span.y+1)],label).toEqual([T.SOLID,T.SOLID]);
+        continue;
+      }
+      if (isAuthoredDrip(room) && e.type==='coins' && e.key===DRIP_PURSE) {
+        const {x,y}=DRIP_CACHE;
+        expect([e.x,e.y,e.purse,e.amount,e.key],label).toEqual([x,y,true,5,'coins:k_drip:15,8']);
+        expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
+        expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
       if(isAuthoredRuinsWell(room)&&e.type==='seal'){
         expect([e.x,e.y,e.w,e.h,e.side],label).toEqual([28,13,1,2,'right']);
         expect([map.get(28,13),map.get(28,14),map.get(28,15)],label).toEqual([T.BREAK,T.BREAK,T.SOLID]);
