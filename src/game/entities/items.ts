@@ -570,6 +570,7 @@ export class CoinCache extends Entity {
     readonly amount: number,
     readonly key: string,
     readonly purse = false,
+    private readonly revealed?: (p:Play)=>boolean,
   ) {
     super();
     this.x = tx * TILE + 3;
@@ -579,6 +580,7 @@ export class CoinCache extends Entity {
     this.hittable = true;
   }
   override onHit(p: Play): boolean {
+    if(this.revealed&&!this.revealed(p))return false;
     this.open(p);
     return true;
   }
@@ -586,7 +588,7 @@ export class CoinCache extends Entity {
     this.open(p);
   }
   open(p: Play): void {
-    if (this.dead) return;
+    if(this.dead||(this.revealed&&!this.revealed(p)))return;
     this.dead = true;
     p.save.collected.push(this.key);
     // The sealed purse is one transaction, even if the player immediately reloads.
@@ -598,12 +600,14 @@ export class CoinCache extends Entity {
     sound.sfx('chest');
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.revealed&&!this.revealed(p))return;
     // сундучок, окованный медью; по замку пробегает искра
     const c = chestArt();
     ctx.drawImage(c, x + 5 - Math.floor(c.width / 2), y + 10 - c.height);
     twinkle(ctx, x + 6, y + 3, (p.time + this.amount * 11) % 70);
   }
   override lights(p: Play): void {
+    if(this.revealed&&!this.revealed(p))return;
     if (this.purse && p.map.get(Math.floor(this.cx/TILE), Math.floor(this.cy/TILE)) === T.FAKE && p.fakeAlpha > 0.5) return;
     p.lightLayer.add(this.cx, this.cy, 26, '#ffd46b', 0.3, 0.2);
   }

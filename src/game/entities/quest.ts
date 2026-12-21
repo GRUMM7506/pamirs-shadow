@@ -1,3 +1,5 @@
+import { isAuthoredMine,mineCacheEntered,MINE_CACHE } from '../../world/mine-hatch';
+import { MINE_HATCH_COPY } from '../../story/expedition-old-mine';
 /** Предметы поручений: письма из сумки Рафика, поплавок рыбака и каменные туры под флажки Мадины. */
 import { TILE } from '../../config';
 import { local } from '../../story/lost-address';
@@ -128,8 +130,12 @@ export class QuestItem extends Entity {
         0.98,
       );
   }
+  private isMineLetter(p:Play):boolean {
+    return expedition&&!atlas&&!p.rush&&this.id===MINE_CACHE.letter.id&&isAuthoredMine(p.def);
+  }
   override onTouch(p: Play): void {
-    if (this.dead) return;
+    const mine=this.isMineLetter(p);
+    if(this.dead||(mine&&!mineCacheEntered(p.player)))return;
     this.dead = true;
     p.save.flags['qi:' + this.id] = 1;
     sound.sfx('chest');
@@ -146,7 +152,8 @@ export class QuestItem extends Entity {
       1,
       PK.GLOW,
     );
-    if (expedition && !atlas && p.def.id === 'v_pass' && this.id === 'let_baliqchi') {
+    if(mine)p.toastMsg(MINE_HATCH_COPY[p.game.settings.lang].letter,'#fff4d8');
+    else if (expedition && !atlas && p.def.id === 'v_pass' && this.id === 'let_baliqchi') {
       p.toastMsg(local('Письмо для рыбака Ҳамида.', 'Мактуб барои моҳигир Ҳамид.', 'A letter for Hamid the fisherman.'), '#fff4d8');
     } else if (expedition && !atlas && p.def.id === 'r_court' && this.id === ZUHRA_LETTER) {
       p.toastMsg(courtLetterToast(), '#fff4d8');
@@ -159,7 +166,8 @@ export class QuestItem extends Entity {
     } else p.toastMsg('Счастливый поплавок! Красный, с зазубриной. Отнеси рыбаку Ҳамиду.', '#ff9a7a');
     p.autosave();
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.isMineLetter(p)&&!mineCacheEntered(p.player))return;
     const bob = Math.round(Math.sin(this.t * 0.07) * 2);
     const s = sprite(this.kind);
     ctx.drawImage(

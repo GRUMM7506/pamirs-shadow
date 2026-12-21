@@ -34,7 +34,7 @@ const raw=build(POOL_ROOM,'Подземное озеро',-6,11,['111111','10000
   steps:POOL_LAYOUT.boardwalk.map(([l,r,y]):[number,number,number]=>[l,r,y]),
   water:[[10,12,28,31],[91,11,93,11],[151,12,176,31]],
   bells:[[...POOL_LAYOUT.westBell],[...POOL_LAYOUT.eastBell]],
-  openings:[[0,6,0,10]],
+  openings:[[0,6,0,10],[177,6,179,10]],
 },[
   {type:'start',x:5,y:10},
   {type:'sign',x:6,y:10,wall:true,...POOL_READINGS.shore},

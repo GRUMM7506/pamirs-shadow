@@ -1,3 +1,4 @@
+import { isAuthoredMine, MINE_HATCH, MINE_HATCH_FLAG } from './mine-hatch';
 import { MEASURE_PIVOT_PIN } from './expedition-measure-pivot';
 import { isAuthoredMeasureRoom } from './expedition-measure-workshop';
 import { isAuthoredRuinsWell,RUINS_WELL_BOWL } from './expedition-ruins-well';
@@ -618,7 +619,9 @@ export function validateWorld(
         const hydraulicSwim=(isAuthoredPierCaissons(r.def)&&e.flag===CAISSON_LATCH)||
           (isAuthoredPierSpillway(r.def)&&e.flag===SPILLWAY_LATCH);
         keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+String(e.flag),
-          ...(millPogo?{need:'ab:pogo' as const}:hydraulicSwim?{need:'ab:swim' as const}:{})});
+          ...(millPogo?{need:'ab:pogo' as const}:hydraulicSwim?{need:'ab:swim' as const}:
+            isAuthoredMine(r.def)&&e.mineHatch===true&&e.flag===MINE_HATCH_FLAG&&e.x===MINE_HATCH.x&&e.y===MINE_HATCH.y
+              ?{need:'ab:double' as const,stand:{x:e.x,y:e.y}}:{})});
       }
       if (e.type==='floodRecord' && e.display!==true && isAuthoredSettlingBasin(r.def))
         keyItems.push({room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+BASIN_RECORD,

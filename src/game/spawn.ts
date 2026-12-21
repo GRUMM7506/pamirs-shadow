@@ -1,3 +1,5 @@
+import { isAuthoredMine,mineCacheEntered,MINE_CACHE,MINE_HATCH,MINE_HATCH_FLAG } from '../world/mine-hatch';
+import { MineHatchLever } from './entities/mine-hatch-lever';
 import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY,poolHeartRevealed } from '../world/pool-heart';
 import { isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { isAuthoredRuinsWell } from '../world/expedition-ruins-well';
@@ -108,7 +110,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new SavePoint(x, y, str(def.id, p.def.id));
     case 'coins': {
       const key = collected('coins');
-      return key ? new CoinCache(x, y, num(def.amount, 5), key, def.purse === true) : null;
+      if(!key)return null;
+      if(key===MINE_CACHE.purse.key&&expedition&&!atlas&&!p.rush&&isAuthoredMine(p.def)) {
+        if(x!==MINE_CACHE.purse.x||y!==MINE_CACHE.purse.y||def.purse!==true||def.amount!==MINE_CACHE.purse.amount)return null;
+        return new CoinCache(x,y,MINE_CACHE.purse.amount,key,true,host=>mineCacheEntered(host.player));
+      }
+      return new CoinCache(x, y, num(def.amount, 5), key, def.purse === true);
     }
     case 'heart':
     case 'vessel': {
@@ -169,6 +176,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
         Array.isArray(def.requires) ? def.requires.filter((f): f is string => typeof f === 'string') : [],
         def.requiresLight === true, def.persist === true, str(def.legacyKey, ''));
     case 'lever':
+      if(expedition&&!atlas&&def.flag===MINE_HATCH_FLAG&&(def.mineHatch===true||isAuthoredMine(p.def)))
+        return !p.rush&&isAuthoredMine(p.def)&&def.mineHatch===true&&x===MINE_HATCH.x&&y===MINE_HATCH.y?new MineHatchLever():null;
       return new Lever(p,x,y,str(def.flag,'lever'),def.millPogo===true&&def.flag===MILL_COUNTERWEIGHT_CLUTCH&&
         expedition&&!atlas&&isAuthoredMillCounterweight(p.def),def.millPrep===true&&def.flag===MILL_DRIVE_RETURN&&
         expedition&&!atlas&&isAuthoredMillDrive(p.def));
@@ -191,8 +200,15 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return null;
     case 'whisper':
       return new Whisper(x, y, num(def.w, 1), num(def.h, 2), str(def.key, ''));
-    case 'secret':
-      return new SecretZone(p,x,y,num(def.w,2),num(def.h,2),str(def.key,""),def.concealSense===true&&expedition&&!atlas&&(isAuthoredEagleNest(p.def)||isAuthoredPierCaissons(p.def)||isAuthoredRuinsWell(p.def)));
+    case 'secret': {
+      const key=str(def.key,""),w=num(def.w,2),h=num(def.h,2);
+      if(key===MINE_CACHE.zone.key&&expedition&&!atlas&&!p.rush&&isAuthoredMine(p.def)) {
+        const a=MINE_CACHE.zone;
+        if(x!==a.x||y!==a.y||w!==a.w||h!==a.h||def.concealSense!==true)return null;
+        return new SecretZone(p,x,y,w,h,key,true,host=>mineCacheEntered(host.player));
+      }
+      return new SecretZone(p,x,y,w,h,key,def.concealSense===true&&expedition&&!atlas&&(isAuthoredEagleNest(p.def)||isAuthoredPierCaissons(p.def)||isAuthoredRuinsWell(p.def)));
+    }
     case 'hint': {
       const lang = p.game?.settings.lang;
       const translated = lang === 'tg' ? def.textTg : lang === 'en' ? def.textEn : def.text;

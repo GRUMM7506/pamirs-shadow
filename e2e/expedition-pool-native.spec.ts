@@ -5,6 +5,7 @@ import {BIT} from '../src/engine/input';
 import {FannTouch,type FannWindow} from './fann-input';
 import {acceptedTouch,auditTouches,dry,D,J,L,R,U} from './fixtures/well-native';
 import {cache,crystal,drip} from './fixtures/drip-native';
+import {mine,returnToPool} from './fixtures/mine-native';
 import {alignPool,approachDripEast,diveTo,enterPool,followDryTraverse,futureFaces,heart,leavePool,oldFutureFlags,pool,poolAxisX,poolBoot,readPool,surfaceAt,underBell} from './fixtures/pool-native';
 
 test.use({serviceWorkers:'block'});
@@ -16,7 +17,7 @@ test('Pool • old Drip leads through both real dry mouths without Swim or a rep
   await enterPool(j);
   const reached=await readPool(page,futureFaces);
   expect(reached).toMatchObject({room:pool,hp:5,deaths:0,air:600,wet:false,swimming:false,capabilities:[],
-    brace:0,visits:[],coins:41,shards:0,collected:[],stone:[true,true,true]});
+    brace:0,visits:[],coins:41,shards:0,collected:[],stone:[false,true,true]});
   expect(reached.collected).not.toContain(heart);
   expect(reached.collected).not.toContain(cache);
   await j.capture(info,'pool-real-no-swim-dry-entry-from-drip');
@@ -115,7 +116,7 @@ test('Pool • optional dive reaches real air, conceals the shard until delibera
   await enterPool(j);
   await followDryTraverse(page,j,155.5,R);
   expect(await readPool(page,futureFaces)).toMatchObject({
-    room:pool,air:600,wet:false,onGround:true,shards:0,coins:41,mapSecrets:1,stone:[true,true,true],visits:[],
+    room:pool,air:600,wet:false,onGround:true,shards:0,coins:41,mapSecrets:1,stone:[false,true,true],visits:[],
     enemies:expect.arrayContaining(['cbug','fish','jelly'].map(look=>expect.objectContaining({look}))),
   });
   await j.capture(info,'pool-dry-main-route-separate-from-optional-dive');
@@ -167,13 +168,13 @@ test('Pool • optional dive reaches real air, conceals the shard until delibera
 });
 
 for(const abilities of [['swim'],['double'],['swim','double','dash','pogo','hook','light']] as SaveData['abilities'][]){
-  test('Pool • future mouths are real stone with '+abilities.join('+'),async({page},info)=>{
+  test('Pool • two pending mouths stay real stone, with '+abilities.join('+'),async({page},info)=>{
     test.setTimeout(170_000);
     const j=await poolBoot(page,{abilities,flags:oldFutureFlags,routeGuidance:'explore'});
     await j.boot();
     await approachDripEast(page,j);
     await enterPool(j);
-    expect(await readPool(page,futureFaces)).toMatchObject({room:pool,stone:[true,true,true],visits:[],shards:0});
+    expect(await readPool(page,futureFaces)).toMatchObject({room:pool,stone:[false,true,true],visits:[],shards:0});
     await followDryTraverse(page,j,43.9,R);
     await j.walk(44.5,.23);
     await j.stand(pool,11);
@@ -188,18 +189,20 @@ for(const abilities of [['swim'],['double'],['swim','double','dash','pogo','hook
     await followDryTraverse(page,j,3,L);
     await leavePool(j);
     await enterPool(j);
-    await followDryTraverse(page,j,175.8,R);
-    await j.drive([R,'KeyC'],105);
-    expect(await readPool(page,futureFaces)).toMatchObject({room:pool,feet:11,air:600,stone:[true,true,true],visits:[]});
-    expect((await readPool(page)).x).toBeGreaterThan(175);
-    await j.capture(info,'pool-physical-east-mine-bulkhead-stays-stone');
+    await followDryTraverse(page,j,172.5,R);
+    await j.through([R],mine,100);
+    await j.drive([],48);
+    await j.stand(mine,79);
+    await j.capture(info,'pool-former-east-boundary-now-real-mine');
+    await returnToPool(j);
+    expect(await readPool(page,futureFaces)).toMatchObject({room:pool,feet:11,air:600,stone:[false,true,true],visits:[]});
 
     await followDryTraverse(page,j,155.5,L);
     await diveTo(j,28.4);
     await underBell(j,164.5,R);
     await j.drive([D],42);
     const lower=await readPool(page,futureFaces);
-    expect(lower).toMatchObject({room:pool,wet:true,swimming:true,hp:5,stone:[true,true,true],visits:[],shards:0});
+    expect(lower).toMatchObject({room:pool,wet:true,swimming:true,hp:5,stone:[false,true,true],visits:[],shards:0});
     expect(lower.feet).toBeGreaterThan(31);
     expect(lower.air).toBeGreaterThan(150);
     await j.capture(info,'pool-physical-underwater-chasm-bedrock');

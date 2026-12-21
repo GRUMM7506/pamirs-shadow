@@ -1,3 +1,4 @@
+import { isAuthoredMine,MINE_CACHE } from '../world/mine-hatch';
 import { basinRecordReachable,isAuthoredSettlingBasin } from '../world/expedition-pier-settling-basin';
 import { isAuthoredEagleNest } from '../world/expedition-eagle-nest';
 import { isAuthoredMillDrying } from '../world/expedition-mill-drying';
@@ -87,6 +88,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
     case 'qitem': {
       const id = String(def.id);
+      if(expedition&&!atlas&&!p.rush&&id===MINE_CACHE.letter.id&&isAuthoredMine(p.def)&&
+        (def.concealed!==true||def.x!==MINE_CACHE.letter.x||def.y!==MINE_CACHE.letter.y))return null;
       const courtLetter = expedition && !atlas && p.def.id === 'r_court' && id === ZUHRA_LETTER;
       const found = courtLetter ? courtLetterResolved(p.save) : p.save.flags['qi:' + id];
       return found ? null : new QuestItem(def.x, def.y, id, def.concealed === true);

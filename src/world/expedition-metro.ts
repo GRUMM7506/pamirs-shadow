@@ -1,4 +1,5 @@
 import { build, sign, cache } from './expedition-build';
+import { MINE_HATCH_FLAG } from './mine-hatch';
 
 // Live rails prevent walking around the gap. Both lips are safe retry points.
 export const metro = build(
@@ -76,17 +77,19 @@ export const depot = build(
   ['1'],
   {
     piers: [[0, 29, 11]],
-    steps: [[18, 20, 8]],
+    shafts: [[13, 11, 16, 15]],
+    steps: [[18, 20, 8], [13, 16, 11]],
     blocks: [[1, 1, 7, 8], [24, 1, 28, 6]],
     pockets: [
       [24, 4, 28, 5],
       [3, 6, 7, 7],
     ],
-    openings: [[0, 6, 0, 10], [29, 6, 29, 10]],
+    openings: [[0, 6, 0, 10], [29, 6, 29, 10], [13, 16, 16, 16]],
   },
   [
     { type: 'enemy', kind: 'drone', x: 12, y: 4 },
     sign(9, 4, 8, 'ДЕПО · 01', '#e2aa67'),
+    { type: 'gate', x: 13, y: 13, w: 4, h: 1, flag: MINE_HATCH_FLAG, style: 'bars' },
     sign(18, 3, 5, 'ПОЧТА', '#55efdb', 300),
     {
       type: 'sign',

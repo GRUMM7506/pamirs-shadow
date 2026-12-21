@@ -1,5 +1,6 @@
 import { build, sign } from './expedition-build';
 import type { RoomDef } from './room';
+import { MINE_YARD_RULE } from './mine-hatch';
 
 // All side thresholds share floor 11. Three-tile stair rises allow a held
 // ordinary jump; one-way treads also give a safe down+jump return route.
@@ -74,9 +75,11 @@ export const lanterns: RoomDef[] = [
         [13, 0, 16, 0],
         [13, 33, 16, 33],
         [29, 6, 29, 10],
+        [0, 6, 0, 10],
       ],
     },
     [
+      { type: 'gate', x: 0, y: 6, h: 5, flag: MINE_YARD_RULE, style: 'bars' },
       sign(2, 4, 8, 'ЧАРОҒ', '#ffc56a'),
       { ...sign(21, 4, 7, 'МАСТЕР', '#ffa0b7', 250), steadyFlag: 'c_house_lit' },
       { type: 'save', id: 'c_lamplighters_yard', x: 7, y: 10 },

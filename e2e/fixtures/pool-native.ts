@@ -12,7 +12,7 @@ import {drip,dripBoot,enterDrip,jumpOpenGap,toDripChock} from './drip-native';
 
 export const pool='k_pool';
 export const heart='heart:k_pool:27,9';
-export const future=['k_exit','k_chasm','k_glass'];
+export const future=['k_chasm','k_glass'];
 export const futureFaces=[[179,6,1,5],[163,33,4,1],[43,16,4,1]] as const;
 export const oldFutureFlags={'map:secrets':1,fann_echo_addressed:1,h_hatch:1,
   'design:discover_k_glass':1,k_pool_open:1,k_glass_open:1,k_chasm_open:1,k_exit_open:1};

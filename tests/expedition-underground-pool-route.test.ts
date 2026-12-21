@@ -150,7 +150,7 @@ function walkUnder(j:Walker,dir:'left'|'right',to:number){
   j.until(()=>dir==='left'?j.x()<=to:j.x()>=to,170,dir,'down');
 }
 
-test('108 one actual paired dry passage, native threats and hidden key, no accidental future mouths',()=>{
+test('108 paired dry passages, native threats and hidden key, no accidental future mouths',()=>{
   expect(checkRoomShape(undergroundPool)).toEqual([]);
   expect([undergroundPool.x,undergroundPool.y,undergroundPool.footprint]).toEqual([-6,11,['111111','100001']]);
   for(const openings of [previewOpenings(drip,undergroundPool,4,0),previewOpenings(undergroundPool,drip,-1,0)]){
@@ -160,9 +160,9 @@ test('108 one actual paired dry passage, native threats and hidden key, no accid
   const {map,ents}=parseRoom(undergroundPool);
   for(const b of boundaries(undergroundPool))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),x+','+y).toBe(x===0&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((x===0||x===179)&&y>=6&&y<=10?T.EMPTY:T.SOLID);
   }
-  for(const key of ['k_exit','k_chasm','k_glass'])expect(EXPEDITION.some(r=>r.id===key)).toBe(false);
+  for(const key of ['k_chasm','k_glass'])expect(EXPEDITION.some(r=>r.id===key)).toBe(false);
   expect(ents.filter(e=>e.type==='heart')).toEqual([{type:'heart',x:169,y:25,key:POOL_HEART_KEY,concealed:true}]);
   expect(ents.some(e=>['current','gate','secret'].includes(e.type))).toBe(false);
   expect([map.get(169,24),map.get(169,25),map.get(169,26)]).toEqual([T.FAKE,T.FAKE,T.SOLID]);
