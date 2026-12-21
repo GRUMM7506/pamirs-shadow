@@ -1,3 +1,4 @@
+import {isAuthoredWatchSaddle,WATCH_SADDLE_BAG,WATCH_SADDLE_DONE,WATCH_SADDLE_LAYOUT} from './watch-saddle-route';
 import { CAMP_LEDGE_SEAL,CAMP_LEDGE_SEAL_FLAG,isAuthoredPamirCamp,isPamirCampLedge,LEDGE_CAMP_FACE } from './pamir-camp-route';
 import { FANN_BOLT_LEVER,isAuthoredFannBolt } from './fann-bolt';
 import { FANN_DRAIN_LATCH } from './fann-drain';
@@ -738,6 +739,12 @@ export function validateWorld(
       if (r.def.id === 'p_star' && e.type === 'npc' && e.id === 'astronom')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.quest, need: ['ab:hook', 'ab:light'],
           ...(isAuthoredObservatory(r.def)?{stand:{x:e.x,y:e.y}}:{}) });
+      if(isAuthoredWatchSaddle(r.def)){
+        if(e.type==='watchSaddle'&&e.x===WATCH_SADDLE_LAYOUT.watch[0]&&e.y===WATCH_SADDLE_LAYOUT.watch[1])
+          keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+WATCH_SADDLE_DONE,stand:{x:e.x,y:e.y},need:'ab:hook'});
+        if(e.type==='watchSaddleBasket'&&e.x===WATCH_SADDLE_LAYOUT.basket[0]&&e.y===WATCH_SADDLE_LAYOUT.basket[1])
+          keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+WATCH_SADDLE_BAG,stand:{x:e.x,y:e.y},need:['flag:'+PR.sent,'flag:'+WATCH_SADDLE_DONE]});
+      }
       if (e.type === 'observatory' && e.part === 'shutter')
         keyItems.push({ room:ri,x:e.x,y:e.y,key:'flag:'+O.shutter,
           need:isAuthoredObservatoryShutter(r.def)?['flag:'+O.quest,'ab:hook']:'flag:'+O.quest,

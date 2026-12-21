@@ -15,7 +15,8 @@ import { GalleryEcho } from './entities/gallery-echo';
 import { galleryRole, isAuthoredFannGallery } from '../world/fann-gallery';
 import { courtLetterResolved, ZUHRA_LETTER } from '../story/expedition-court';
 import { atlas, expedition } from '../world/expedition-mode';
-import { WatchSaddle } from './entities/watch-saddle';
+import {isAuthoredWatchSaddle,WATCH_SADDLE_LAYOUT} from '../world/watch-saddle-route';
+import { WatchSaddle,WatchSaddleBasket } from './entities/watch-saddle';
 import { SogdEvacuation } from './entities/sogd-evacuation';
 import { CityName } from './entities/city-name';
 import { CaveBrace } from './entities/cave-brace';
@@ -161,7 +162,14 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       if (def.panel === 'edict' || def.panel === 'cloth' || def.panel === 'names' || def.panel === 'witnessGate') return new SogdMemory(p, def.x, def.y, def.panel);
       return null;
     case 'reliefReturnAnchor': return p.save.flags.pamir_relief_done ? new Anchor(def.x, def.y) : null;
-    case 'watchSaddle': return !p.rush ? new WatchSaddle(def.x, def.y) : null;
+    case 'watchSaddle': {
+      const authored=expedition&&!atlas&&isAuthoredWatchSaddle(p.def);
+      return !p.rush ? new WatchSaddle(def.x,def.y,authored) : null;
+    }
+    case 'watchSaddleBasket':
+      return !p.rush&&expedition&&!atlas&&isAuthoredWatchSaddle(p.def)&&
+        def.x===WATCH_SADDLE_LAYOUT.basket[0]&&def.y===WATCH_SADDLE_LAYOUT.basket[1]
+          ?new WatchSaddleBasket(def.x,def.y):null;
     case 'returnVane': return new ReturnVane(def.x, def.y);
     case 'returnWindow': return new ReturnWindow(def.x, def.y, def.hisor === true);
     case 'rescueAnchor': return new RescueAnchor(def.x, def.y);

@@ -2074,9 +2074,12 @@ test('Сигнальный выступ: старый адрес без спас
   expect((await j.raw()).flags[sent070]).toBeUndefined();
   expect(await page.evaluate(()=>{
     const m=((window as unknown as W).__game.scene as Play).map;
-    return [0,1].flatMap(i=>[13,14,15,16].map(x=>m.get(x+i*30,0)))
-      .concat([6,7,8,9,10,23,24,25,26,27].map(y=>m.get(119,y)));
-  })).toEqual(Array(18).fill(1));
+    return {
+      unrelatedRoof:[0,1].flatMap(i=>[13,14,15,16].map(x=>m.get(x+i*30,0))),
+      actualOptionalSaddle:[6,7,8,9,10].map(y=>m.get(119,y)),
+      unrelatedTurn:[23,24,25,26,27].map(y=>m.get(119,y)),
+    };
+  })).toEqual({unrelatedRoof:Array(8).fill(1),actualOptionalSaddle:Array(5).fill(0),unrelatedTurn:Array(5).fill(1)});
 });
 
 const shelter071='p_relief_shelter';

@@ -1,4 +1,6 @@
+import {WATCH_SADDLE_ROOM,watchSaddleReturnReady} from '../world/watch-saddle-route';
 import { expeditionObservatoryBeaconArchitecture, expeditionWatchBeaconBraces } from '../gfx/expedition-observatory-beacon';
+import { expeditionTurnSaddleBraces, expeditionWatchSaddleArchitecture } from '../gfx/expedition-watch-saddle';
 import { expeditionObservatoryShutterArchitecture } from '../gfx/expedition-observatory-shutter';
 import {CAMP_LEDGE_PASSAGE_KEY,CAMP_LEDGE_SEAL,CAMP_LEDGE_SEAL_FLAG,campLedgeSealOpen,isAuthoredPamirCamp,PAMIR_CAMP_ROOM} from '../world/pamir-camp-route';
 import {pamirChasmPeakUnlocked} from '../world/expedition-pamir-chasm';
@@ -697,6 +699,7 @@ export class Play implements Scene, PlayerHost {
                                                                             : id === RELIEF_LEDGE_ROOM ? reliefLedgeCheckpoint(this.save)
                                                                               : id === RELIEF_WINCH_ROOM ? reliefWinchCheckpoint(this.save)
                                                                                 : id === RETURN_VANE_ROOM ? returnVaneCheckpoint(this.save)
+                                                                                    : id === WATCH_SADDLE_ROOM ? (returnVaneCheckpoint(this.save)===RETURN_VANE_ROOM||watchSaddleReturnReady(this.save)?id:returnVaneCheckpoint(this.save))
                                                                                   : id === RELIEF_SHELTER_ROOM ? reliefShelterCheckpoint(this.save)
                                                                                     : id === PAMIR_CHASM_ROOM ? pamirChasmCheckpoint(this.save)
                                                                                       : id === PAMIR_PEAK_ROOM ? pamirPeakCheckpoint(this.save)
@@ -918,7 +921,9 @@ export class Play implements Scene, PlayerHost {
       const sy = sp ? (sp.y + 1) * TILE - MOVE.hitboxH : alleyDry ? af*TILE-MOVE.hitboxH : alleyFallback ? 15 * TILE - MOVE.hitboxH : 40;
       const archivedRear=expedition&&!atlas&&!this.rush&&entry==='save'&&id===WATCH_REAR_ROOM&&
         snowBowlCheckpoint(this.save)!==SNOW_BOWL_ROOM&&observatoryBackReady(this.save);
-      const restore=archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
+      const archivedTurn=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TURN_PLATFORM_ROOM&&
+        snowBowlCheckpoint(this.save)!==SNOW_BOWL_ROOM&&watchSaddleReturnReady(this.save);
+      const restore=archivedTurn?{x:74.5,floor:5}:archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
         ? {x:BAT_HALL_LAYOUT.vadim.x+3.5,floor:BAT_HALL_LAYOUT.vadim.y+1}
         : recoverFaultToMarks?{x:TRAIL_MARKS_LAYOUT.crystal.x-.5,floor:TRAIL_MARKS_LAYOUT.shelterFloor}
           : recoverMirrorToFault?{x:TRAIL_FAULT_LAYOUT.refill.x-1.5,floor:TRAIL_FAULT_LAYOUT.refill.y+1}:null;
@@ -1688,7 +1693,7 @@ export class Play implements Scene, PlayerHost {
   private planScene(back: Uint8Array | null): ScenePlan | null {
     // The authored Gallery shares an ID with the archive painter; select it before that fallback.
     const galleryArt = expedition && !atlas && !this.rush
-      ? expeditionObservatoryShutterArchitecture(this.def) ?? expeditionObservatoryBeaconArchitecture(this.def)
+      ? expeditionObservatoryShutterArchitecture(this.def) ?? expeditionObservatoryBeaconArchitecture(this.def) ?? expeditionWatchSaddleArchitecture(this.def)
       : undefined;
     const roomArt = galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
@@ -1728,6 +1733,8 @@ export class Play implements Scene, PlayerHost {
         ?expeditionPamirRoadArchitecture(this.def)??expeditionPamirIceArchitecture(this.def)??expeditionPamirGlacierArchitecture(this.def)??expeditionPamirCampArchitecture(this.def)??
           (this.def.id===WATCH_REAR_ROOM?expeditionWatchBeaconBraces(this.def,getRoom(OBSERVATORY_BEACON_ROOM)):undefined)
         :undefined);
+    if(expedition&&!atlas&&!this.rush&&this.def.id===TURN_PLATFORM_ROOM)
+      scene.architecture??=expeditionTurnSaddleBraces(this.def,getRoom(WATCH_SADDLE_ROOM));
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.
       scene.items = [];

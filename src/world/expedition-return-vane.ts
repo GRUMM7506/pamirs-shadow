@@ -34,11 +34,12 @@ const chambers:readonly Box[]=[
   [1,5,17,10], [10,4,20,10], [18,2,28,14],
   [27,4,30,11], [29,4,42,8],
 ];
-function stone():Box[]{
+function stone(saddleLink:boolean):Box[]{
+  const air=[...chambers,...(saddleLink?[[43,5,118,10] as Box]:[])];
   const blocks:Box[]=[];
   for(let y=1;y<2*CELL_H-1;y++){
     const row=RETURN_VANE_MASK[Math.floor(y/CELL_H)]!;
-    const filled=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!chambers.some(([l,t,r,d])=>x>=l&&x<=r&&y>=t&&y<=d);
+    const filled=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!air.some(([l,t,r,d])=>x>=l&&x<=r&&y>=t&&y<=d);
     for(let x=1;x<4*CELL_W-1;){
       if(!filled(x)){x++;continue;}
       const l=x++;
@@ -50,7 +51,7 @@ function stone():Box[]{
 }
 
 const a=RETURN_VANE_LAYOUT;
-export function makePamirReturnVane(winchLink=false):RoomDef {
+export function makePamirReturnVane(winchLink=false,saddleLink=false):RoomDef {
   const ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'returnVane',x:a.ring[0],y:a.ring[1]},
@@ -60,14 +61,14 @@ export function makePamirReturnVane(winchLink=false):RoomDef {
       textTg:'Аз лаба Риштаро ба ҳалқаи сурх парто. Агар нарасӣ, рафи поён туро медорад. Ҷавоби Ҳисор дар равзанаи рост аст.',
       textEn:'Use the Thread from the lip to reach the red ring. The lower shelf catches a miss. The right window receives Hisor’s reply.'},
     {type:'sign',x:40,y:8,wall:true,
-      text:winchLink?'За оконцем скала. На станцию возвращайся налево через настил.':'За оконцем скала. Левый проход пока в породе.',
-      textTg:winchLink?'Паси равзана санг аст. Ба истгоҳ аз рӯи тахтаи чап баргард.':'Паси равзана санг аст. Гузаргоҳи чап ҳоло баста аст.',
-      textEn:winchLink?'Only rock past the window. Take the deck left to return to the station.':'Only rock past the window. Stone still seals the left passage.'},
+      text:saddleLink?'За оконцем вправо к Дозорному седлу. На станцию — налево.':winchLink?'За оконцем скала. На станцию возвращайся налево через настил.':'За оконцем скала. Левый проход пока в породе.',
+      textTg:saddleLink?'Паси равзана ба рост, сӯи Зини дидбонӣ. Ба истгоҳ ба чап.':winchLink?'Паси равзана санг аст. Ба истгоҳ аз рӯи тахтаи чап баргард.':'Паси равзана санг аст. Гузаргоҳи чап ҳоло баста аст.',
+      textEn:saddleLink?'The Watch Saddle is right past the window. The station is left.':winchLink?'Only rock past the window. Take the deck left to return to the station.':'Only rock past the window. Stone still seals the left passage.'},
   ];
   if(winchLink)ents.push({type:'gate',x:0,y:6,w:1,h:5,flag:RETURN_VANE_WINCH_GATE,style:'shutter'});
   return build(RETURN_VANE_ROOM,'Сигнальный выступ',19,-7,[...RETURN_VANE_MASK],{
-    piers:[],sealBoundaries:true,openings:winchLink?[[0,6,0,10]]:[],
-    blocks:stone(),
+    piers:[],sealBoundaries:true,openings:[...(winchLink?[[0,6,0,10] as Box]:[]),...(saddleLink?[[119,6,119,10] as Box]:[])],
+    blocks:stone(saddleLink),
     steps:[[...a.westBrace],[...a.eastBrace]],
   },ents,{
     zone:'pamir',indoor:false,sceneryDensity:.016,platformRating:6,puzzleRating:2,

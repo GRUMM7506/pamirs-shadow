@@ -1,3 +1,4 @@
+import {isAuthoredWatchSaddle,WATCH_SADDLE_LAYOUT} from '../../world/watch-saddle-route';
 import {isAuthoredGlacier} from '../../world/expedition-glacier-heart';
 import {iceWolfLane} from '../../world/pamir-ice-lanes';
 import {CHASM_VOLLEY} from '../../world/chasm-route';
@@ -1292,7 +1293,8 @@ export class Wolf extends Enemy {
     if (!this.base(p)) return;
     const pl = p.player;
     const ground = this.onGround(p);
-    const lane=iceWolfLane(p.def,this.homeX+this.w/2,this.homeY+this.h);
+    const [left,right,ty]=WATCH_SADDLE_LAYOUT.wolfLane;
+    const lane=this.challengeOnly&&isAuthoredWatchSaddle(p.def)?{left,right,ty}:iceWolfLane(p.def,this.homeX+this.w/2,this.homeY+this.h);
     const clampLane=(dx:number)=>!lane?dx:dx<0
       ?Math.max(dx,Math.min(0,lane.left*TILE-this.cx))
       :Math.min(dx,Math.max(0,lane.right*TILE-this.cx));
@@ -1361,7 +1363,10 @@ export class Eagle extends Enemy {
     const perched = isAuthoredWindLedge(p.def);
     const [l,r,floor]=EAGLE_NEST_LAYOUT.hunt;
     const localGlacier=isAuthoredGlacier(p.def)&&this.homeX+this.w/2===49.5*TILE&&this.homeY+this.h===7*TILE;
-    const canHunt = isAuthoredEagleNest(p.def)?pl.cx>l*TILE&&pl.cx<r*TILE&&pl.cy>floor*TILE
+    const saddle=this.challengeOnly&&isAuthoredWatchSaddle(p.def);
+    const [saddleLeft,saddleRight]=WATCH_SADDLE_LAYOUT.eagleLane;
+    const canHunt = saddle?pl.cx>=saddleLeft*TILE&&pl.cx<=saddleRight*TILE
+      : isAuthoredEagleNest(p.def)?pl.cx>l*TILE&&pl.cx<r*TILE&&pl.cy>floor*TILE
       : localGlacier?pl.cx>43*TILE&&pl.cx<56*TILE&&pl.cy>7.5*TILE&&pl.bottom<=11.25*TILE
       : !perched || (pl.cx > 54*TILE && pl.cx < 66*TILE && pl.cy > 37*TILE);
     if (!canHunt && this.state === 1) {
@@ -1385,8 +1390,9 @@ export class Eagle extends Enemy {
         this.setState(2);
       }
     } else {
-      const [hx, hy] = this.move(p, this.vx, this.vy);
-      if (hx || hy || this.stateT > 50) {
+      const vx=saddle?(this.vx<0?Math.max(this.vx,Math.min(0,saddleLeft*TILE-this.cx)):Math.min(this.vx,Math.max(0,saddleRight*TILE-this.cx))):this.vx;
+      const [hx,hy]=this.move(p,vx,this.vy);
+      if(hx||hy||saddle&&vx===0||this.stateT>50){
         this.vy = -2;
         this.vx *= 0.5;
         this.setState(0);

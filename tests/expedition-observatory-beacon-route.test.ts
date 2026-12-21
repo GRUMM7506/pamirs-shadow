@@ -199,7 +199,7 @@ test('authored Beacon is exactly two body-clear seams with reciprocal canonical 
     const active=(x===0&&y>=6&&y<=10)||(x===59&&y>=23&&y<=27);
     expect(map.get(x,y),`${x},${y}`).toBe(active?T.EMPTY:T.SOLID);
   }
-  expect(get('p_watch_saddle')).toBeUndefined();
+  expect(get('p_watch_saddle')).toBeDefined(); // separate room; no Beacon edge opened
   expect(get('p_lens')).toBeUndefined();
   expect(observatoryBeaconLinked(g,d)).toBe(true);
   expect(d.ents?.filter(e=>e.type==='gate').map(e=>e.flag)).toEqual([O.shutter,OBSERVATORY_BACK_GATE]);

@@ -1,3 +1,6 @@
+import {isAuthoredWatchSaddle,WATCH_SADDLE_LAYOUT,watchSaddleReturnReady} from '../../world/watch-saddle-route';
+import {TURN_PLATFORM_ROOM} from '../../world/expedition-turn-platform';
+import {guidanceLocale} from '../route-guidance';
 import {isAuthoredObservatoryBeacon,OBSERVATORY_BACK_GATE,observatoryBackReady} from '../../world/observatory-beacon-route';
 import {CAMP_LEDGE_SEAL_FLAG,campLedgeSealOpen,isAuthoredPamirCamp,isPamirCampLedge} from '../../world/pamir-camp-route';
 import {GLACIER_LEDGE_GATE,GLACIER_SHRINE_GATE,glacierLedgeReady,glacierShrineReady,isAuthoredGlacier,isGlacierLedgeGateFace} from '../../world/pamir-glacier-route';
@@ -1161,11 +1164,21 @@ export class ExitMark extends Entity {
       for (let ty = edgeY / TILE - 1; ty >= edgeY / TILE - 6; ty--) if (p.map.get(tx, ty) === T.ONEWAY) this.plank = ty * TILE;
     }
   }
+  private saddleHatch(p:Play):boolean{
+    const [left,right,floor]=WATCH_SADDLE_LAYOUT.turn;
+    return expedition&&!atlas&&!p.rush&&this.dir===1&&this.to===TURN_PLATFORM_ROOM&&this.edgeY===(floor+1)*TILE&&
+      this.cx>=left*TILE&&this.cx<(right+1)*TILE&&isAuthoredWatchSaddle(p.def);
+  }
+
   /**
    * Шевроны — подсказка для того, кто застрял, а не указатель с порога:
    * появляются, если герой давно в комнате или мнётся у самого проёма, и только пока за проёмом не был.
    */
   override update(p: Play): void {
+    if(this.saddleHatch(p)&&!watchSaddleReturnReady(p.save)){
+      this.vis=this.tip=this.nearT=0;
+      return;
+    }
     this.t++;
     const pl = p.player;
     const known = p.save.visited.includes(this.to);
@@ -1183,6 +1196,8 @@ export class ExitMark extends Entity {
     return this.vis > 0.5;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    const saddle=this.saddleHatch(p);
+    if(saddle&&!watchSaddleReturnReady(p.save))return;
     const cx = Math.round(x + this.w / 2);
     if (this.vis > 0.03)
       for (let i = 0; i < 3; i++) {
@@ -1202,10 +1217,16 @@ export class ExitMark extends Entity {
       }
     if (this.tip > 0.05) {
       const ty = Math.round(this.plank - p.cam.y - 44 + (y - (this.y - p.cam.y)));
-      promptLabel(p, cx, ty, fillKeys('Держи {down} — вниз', p.input), null, this.tip);
+      const text=saddle?guidanceLocale(p.game.settings.lang,[
+        'Удерживай {down}, чтобы спуститься',
+        'Барои фуромадан {down}-ро нигоҳ дор',
+        'Hold {down} to drop',
+      ]):'Держи {down} — вниз';
+      promptLabel(p, cx, ty, fillKeys(text, p.input), null, this.tip);
     }
   }
   override lights(p: Play): void {
+    if(this.saddleHatch(p)&&!watchSaddleReturnReady(p.save))return;
     if (this.vis > 0.05) p.lightLayer.add(this.cx, this.dir > 0 ? this.y + this.h - 22 : 22, 34, '#ffd46b', 0.35 * this.vis, 0.1);
   }
 }

@@ -1,3 +1,5 @@
+import {SNOW_BOWL_ROOM,snowBowlCheckpoint} from './expedition-snow-bowl';
+import {WATCH_SADDLE_BAG_GATE,watchSaddleReturnReady} from './watch-saddle-route';
 import { WATCH_REAR_ROOM, watchRearCheckpoint } from './expedition-watch-rear';
 import { build } from './expedition-build';
 import { darkWon } from './fann-dark';
@@ -19,7 +21,7 @@ export function isAuthoredTurnPlatform(r:Pick<RoomDef,'id'|'w'|'h'|'footprint'>)
 }
 export function turnPlatformCheckpoint(save:Parameters<typeof watchRearCheckpoint>[0]):string {
   const upstream=watchRearCheckpoint(save);
-  return upstream===WATCH_REAR_ROOM ? TURN_PLATFORM_ROOM : upstream;
+  return watchSaddleReturnReady(save)||upstream===WATCH_REAR_ROOM&&snowBowlCheckpoint(save)===SNOW_BOWL_ROOM?TURN_PLATFORM_ROOM:upstream;
 }
 export function rearPlatformReady(save:{flags:Record<string,number>}):boolean {
   return (save.flags[TURN_REAR_FLAG]??0)>0;
@@ -51,8 +53,8 @@ const postalTreads:readonly Span[]=[
   [73,76,100],[82,84,100],
 ];
 
-function stone(board:boolean,scree:boolean):Box[] {
-  const air=[...cuts,...(board?[[1,55,12,61] as Box]:[]),...(scree?postalCut:[])];
+function stone(board:boolean,scree:boolean,saddle:boolean):Box[] {
+  const air=[...cuts,...(board?[[1,55,12,61] as Box]:[]),...(scree?postalCut:[]),...(saddle?[[71,1,78,9] as Box]:[])];
   const boxes:Box[]=[];
   for(let y=1;y<TURN_PLATFORM_MASK.length*CELL_H-1;y++){
     const row=TURN_PLATFORM_MASK[Math.floor(y/CELL_H)]!;
@@ -67,7 +69,7 @@ function stone(board:boolean,scree:boolean):Box[] {
   return boxes;
 }
 
-export function makeTurnPlatform(backLink=false,boardLink=false,screeLink=false):RoomDef {
+export function makeTurnPlatform(backLink=false,boardLink=false,screeLink=false,saddleLink=false):RoomDef {
   const openings:Box[]=[],ents:EntDef[]=[
     {type:'start',x:a.entry[0],y:a.entry[1]},
     {type:'sign',x:152,y:7,wall:true,
@@ -110,10 +112,15 @@ export function makeTurnPlatform(backLink=false,boardLink=false,screeLink=false)
       textTg:'Даричаи чап дутарафа аст. Ҷӯяки рост фақат ба поён мебарад; аз даричаи чап баргард.',
       textEn:'The left hatch goes both ways. The right chute only drops down; take the left hatch back.'});
   }
+  if(saddleLink){
+    const [l,r,y]=a.saddle;
+    openings.push([l,y,r,y]);
+    ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:WATCH_SADDLE_BAG_GATE,style:'shutter'});
+  }
   return build(TURN_PLATFORM_ROOM,'Оборотная площадка',21,-6,[...TURN_PLATFORM_MASK],{
     piers:[],sealBoundaries:true,openings,
-    blocks:[...stone(boardLink,screeLink),[156,5,171,7],[82,13,86,14],[15,53,15,55]],
-    steps:[...braces,...(screeLink?postalTreads:[])].map(s=>[...s]),
+    blocks:[...stone(boardLink,screeLink,saddleLink),[156,5,171,7],[82,13,86,14],[15,53,15,55]],
+    steps:[...braces,...(screeLink?postalTreads:[]),...(saddleLink?[[73,76,2],[73,77,5],[73,77,8]] as Span[]:[])].map(s=>[...s]),
   },ents,{zone:'pamir',indoor:false,sceneryDensity:.017,platformRating:6,puzzleRating:2,
     note:'Оборотный настил над верхней полкой жёлоба, сухой возврат по скобам.',
   });
