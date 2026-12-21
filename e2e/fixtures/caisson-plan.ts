@@ -16,11 +16,35 @@ export interface CaissonProofPlan {
   upperToLowerCurrent: readonly WetPoint[];
   refugeToLatch: readonly SwimAxis[];
   latchToRefuge: readonly SwimAxis[];
-  refugeToWestWall: readonly WetPoint[];
-  attemptWestDash: readonly string[];
-  westWallToRefuge: readonly WetPoint[];
   strike: readonly string[];
 }
+
+const L='ArrowLeft',R='ArrowRight',U='ArrowUp',D='ArrowDown';
+// Local centroids, not map points. The one-axis steps reproduce the headless
+// input trace of authored 6505145; every test starts via Continue at a samovar.
+export const caissonRoute:CaissonProofPlan={
+  cabinMouth:[[17.5,11.38],[17.5,18.85]],
+  wreckToCentralBell:[[17.5,23.45],[28.8,23.45],[28.8,26.2],[42.1,26.2],[42.1,23.15],[38.5,23.38]],
+  wreckBellToIntake:[[42.2,23.38],[42.2,27.25],[44.3,27.25],[44.3,49.5]],
+  wreckIntakeToBell:[[44.3,44.35],[41.88,44.35],[41.88,23.25],[38.5,23.38]],
+  wreckBellToCabin:[[42,23.38],[42,26.1],[28.8,26.1],[28.8,23.45],[17.5,23.45],[17.5,11.35],[19.7,11.38]],
+  caissonToRefuge:[[D,'y','more',10.45,100],[L,'x','less',10.3,65],[U,'y','less',8.35,52,true]],
+  caissonRefugeToRoof:[[D,'y','more',10.55,86],[R,'x','more',14.05,64],[U,'y','less',1.8,140]],
+  refugeToUpperCurrent:[[9.6,11.65],[19.6,11.65]],
+  upperToLowerCurrent:[[18.7,11.7],[18.7,15.32],[20.4,15.32]],
+  refugeToLatch:[
+    [D,'y','more',10.6,87],[R,'x','more',13.4,65],[D,'y','more',30.45,245],
+    [R,'x','more',16.5,57],[D,'y','more',37.25,85],[R,'x','more',19.35,52],
+    [U,'y','less',34.25,74,true],[R,'x','more',21.15,44],
+  ],
+  latchToRefuge:[
+    [D,'y','more',36.7,90],[L,'x','less',16.65,68],[U,'y','less',34.9,64],
+    [L,'x','less',14.9,58],[U,'y','less',12.55,270],[L,'x','less',10.25,67],
+    [U,'y','less',8.4,58,true],
+  ],
+  strike:['KeyX'],
+};
+
 
 const unchanged = {hp:5,coins:41,deaths:0,collected:[]};
 
@@ -89,15 +113,6 @@ export async function caissonFlowAndLatch(j:CaissonNative,p:CaissonProofPlan,inf
   // Same wet coordinates as the physical drift test; query the runtime
   // channels after the strike and actual return, without another deep dive.
   expect(await j.flowLanes()).toEqual([{wet:true,flow:0},{wet:true,flow:-1.15}]);
-  await j.waterLeg('Approach the future spillway seal',caisson,p.refugeToWestWall);
-  await j.drive(['ArrowLeft'],20);
-  expect(await j.state()).toMatchObject({room:caisson,hp:5,latch:1});
-  await j.waterLeg('Return from west seal',caisson,p.westWallToRefuge);
-  expect((await j.state()).wet).toBe(false); // native dash starts on dry boards, not underwater
-  await j.drive([],4);
-  await j.drive([...p.attemptWestDash],12);
-  expect(await j.state()).toMatchObject({room:caisson,hp:5,latch:1});
-  await j.waterLeg('Align with the entry refuge opening after testing the wall',caisson,[[9.55,8.38]]);
   await leave(j,p);
   expect((await j.save()).flags[latch]).toBe(1);
   expect(await j.boot()).toMatchObject({...unchanged,room:wreck,latch:1}); // real reload + Continue

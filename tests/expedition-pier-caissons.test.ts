@@ -76,7 +76,7 @@ function wreckBell(j:Swimmer){
   j.until(()=>headDry(j)&&j.y()<24.05,138,'up');
 }
 
-test('098 builds the full reciprocal wet collar, with only the real plan aperture and all other faces stone',()=>{
+test('098/099 retain the Wreck throat and add only the authorized west mouth',()=>{
   expect(checkRoomShape(pier)).toEqual([]);
   expect(roomInfos().get(CAISSON_ROOM)?.hintedSecrets).toEqual([]);
   expect([pier.x,pier.y,pier.footprint]).toEqual([-12,-2,['111','101','100']]);
@@ -86,7 +86,7 @@ test('098 builds the full reciprocal wet collar, with only the real plan apertur
   const map=parseRoom(pier).map;
   for(const b of boundaries(pier)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe(y===0&&x>=13&&x<=16?T.WATER:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((y===0&&x>=13&&x<=16||x===0&&y>=6&&y<=10)?T.WATER:T.SOLID);
   }
   const bottom=parseRoom(wreck).map;
   for(let y=42;y<=50;y++)for(let x=43;x<=46;x++)expect(bottom.get(x,y)).toBe(T.WATER);

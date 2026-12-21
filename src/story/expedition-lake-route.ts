@@ -1,6 +1,7 @@
 import type { SaveData } from '../game/save';
 import { local } from './lost-address';
 import { CAISSON_ROOM } from '../world/expedition-pier-caissons';
+import { SPILLWAY_ROOM } from '../world/expedition-pier-spillway';
 
 const lakeRooms = new Set([
   'l_aqueduct', 'l_shallows', 'l_shore', 'l_cliffs', 'l_village', 'l_pier',
@@ -34,6 +35,10 @@ export function expeditionLakeGoal(s: SaveData, room?: string, stepsBuilt = fals
     'Поднимись к глиняной башне. Обратно к Подводному ходу — через нижний проём справа.',
     'Ба бурҷи гилин баро. Ба Гузаргоҳи зериобӣ аз даричаи поёнии рост баргард.',
     'Climb towards the clay tower. Use the lower right opening to return to the Underwater Passage.');
+  if (room === SPILLWAY_ROOM) return goal(CAISSON_ROOM,
+    'Нижняя струя несёт к Кессонам. В правой чаше всплыви к проёму; под колпаком можно вдохнуть.',
+    'Ҷараёни поён ба Кессонҳо мебарад. Дар ҳавзи рост ба сӯйи гузаргоҳ боло шино; зери тоқ нафас гир.',
+    'The lower current leads back to the caissons. In the right basin, rise to the opening; the hood has air.');
   if (room === CAISSON_ROOM) return goal('l_wreck',
     'К Катеру — через верхний люк у первого воздушного кармана. Это боковая ветка.',
     'Ба Қаиқ аз даричаи болои назди нахустин паноҳгоҳи ҳавоӣ баргард. Ин шохаи ҷудогона аст.',

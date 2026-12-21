@@ -9,7 +9,7 @@ export const CAISSON_SECRET = 'secret:l_pier_caissons:54,12';
 const built = build(CAISSON_ROOM, 'Кессоны пристани', -12, -2, ['111', '101', '100'], {
   piers: [],
   blocks: [
-    // The inlet drops past the work bell; the west spillway cheek stays shut.
+    // The inlet drops past the work bell, above the drowned elbow to Spillway.
     [1, 1, 12, 3], [17, 1, 27, 4], [1, 11, 6, 16], [1, 17, 8, 28], [1, 29, 10, 45],
     // Silt bank and a jacketed intake make a broad turning pool, not a straight 50-tile shaft.
     [16, 16, 28, 21], [19, 22, 28, 27], [24, 28, 28, 36],
@@ -21,7 +21,11 @@ const built = build(CAISSON_ROOM, 'Кессоны пристани', -12, -2, ['
     [60, 17, 68, 32], [69, 30, 74, 32], [86, 16, 88, 22], [75, 30, 88, 32],
     [85, 26, 88, 29], [82, 22, 88, 25],
   ],
-  openings: [[13, 0, 16, 0]],
+  openings: [
+    [13, 0, 16, 0],
+    [0, 6, 2, 10],  // body-clear west mouth to the gallery
+    [1, 10, 7, 14], // turn under the supported air bell, not through it
+  ],
   water: [[0, 0, 89, 50]],
   bells: [
     [4, 5, 11, 8, 8],

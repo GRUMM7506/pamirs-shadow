@@ -15,11 +15,11 @@ export const latch = 'lake_caisson_latch';
 const slotKey = 'expedition4:pamir_shadow_slot_0';
 const L = 'ArrowLeft', R = 'ArrowRight', U = 'ArrowUp', D = 'ArrowDown';
 // Waypoints use player's center in local tiles, not the bottom or atlas coordinates.
-export type WetPoint = readonly [x: number, y: number, toleranceX?: number, toleranceY?: number];
-export type SwimAxis = readonly [key: string, axis: 'x'|'y', direction: 'less'|'more', limit: number, frames: number, dry?: true];
+export type WetPoint = readonly [x: number, y: number, toleranceX?: number, toleranceY?: number, frameBudget?: number];
+export type SwimAxis = readonly [key: string|readonly string[], axis: 'x'|'y', direction: 'less'|'more', limit: number, frames: number, dry?: true];
 
-export async function caissonNative(page: Page, victory: 'flag'|'history'|'none' = 'history') {
-  await page.addInitScript(({ slotKey, victory }) => {
+export async function caissonNative(page: Page, victory: 'flag'|'history'|'none' = 'history', savedOverrides:Partial<SaveData>={}) {
+  await page.addInitScript(({ slotKey, victory, savedOverrides }) => {
     let loop: Loop;
     Object.defineProperty(window, '__loop', {
       configurable: true, get: () => loop,
@@ -33,10 +33,11 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
       version:3, room:'l_wreck', saveId:'l_wreck', difficulty:'normal', coins:41,
       abilities:['dash','pogo','swim'], visited:['l_cave','l_tunnel','l_wreck','l_deep'],
       bosses:victory === 'history' ? ['nahang'] : [],
+      ...savedOverrides,
       flags:{l_supply_live:1,l_guide_done:1,l_lantern_lit:1,l_hold_drained:1,l_boat_log:1,
-        ...(victory === 'flag' ? {'boss:nahang':1} : {})},
+        ...(victory === 'flag' ? {'boss:nahang':1} : {}),...savedOverrides.flags},
     }));
-  }, { slotKey, victory });
+  }, { slotKey, victory, savedOverrides });
 
   const state = () => page.evaluate(({ tile, latch }) => {
     const p = (window as unknown as W).__game.scene as Play;
@@ -101,9 +102,9 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
   };
   const waterLeg = async (label:string, expectedRoom:string, points:readonly WetPoint[], precise=false) => {
     let minimumAir:number = MOVE.airMax;
-    for(const [x,y,tx=.24,ty=.22] of points){
+    for(const [x,y,tx=.24,ty=.22,frameBudget] of points){
       let succeeded=false;
-      for(let step=0;step<(precise?175:125);step++){
+      for(let step=0;step<(frameBudget??(precise?175:125));step++){
         const s=await state();
         if(s.room!==expectedRoom||s.hp<=0||s.deaths!==0)
           throw Error(label+' lost its route: '+JSON.stringify(s));
@@ -121,7 +122,8 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
   };
   const axes = async (label:string, room:string, steps:readonly SwimAxis[]) => {
     for(const [key,axis,direction,limit,frames,dry] of steps){
-      await page.keyboard.down(key);
+      const keys=typeof key==='string'?[key]:key;
+      for(const k of keys)await page.keyboard.down(k);
       let result;
       try {
         result=await page.evaluate(({tile,room,axis,direction,limit,frames,dry})=>{
@@ -139,7 +141,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
           }
           return {ok,s,minimumAir,damage};
         },{tile:TILE,room,axis,direction,limit,frames,dry});
-      }finally{await page.keyboard.up(key);}
+      }finally{for(const k of keys)await page.keyboard.up(k);}
       if(result.damage)console.log(label+' damage '+JSON.stringify(result));
       expect(result.ok,`${label}: ${key} until ${axis} ${direction} ${limit}, ${JSON.stringify(result)}`).toBe(true);
       expect(result.minimumAir,`${label}: no oxygen loss to drowning`).toBeGreaterThan(0);

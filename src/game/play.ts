@@ -2,6 +2,7 @@ import { MILL_BAG_CHUTE_ROOM,isAuthoredMillBagChute } from '../world/expedition-
 import { MILL_DRYING_ROOM,isAuthoredMillDrying } from '../world/expedition-mill-drying';
 import { MILL_DRIVE_ROOM,isAuthoredMillDrive,millDriveDryingReady } from '../world/expedition-mill-drive';
 import { CAISSON_ROOM, isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
+import { SPILLWAY_ROOM, isAuthoredPierSpillway } from '../world/expedition-pier-spillway';
 import { MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
 import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../world/expedition-mill-sluice';
 import { MILL_STORE_ROOM,isAuthoredMillStore } from '../world/expedition-mill-store';
@@ -436,7 +437,7 @@ export class Play implements Scene, PlayerHost {
   get sustainedSwimCurrent(): boolean { return expedition && !atlas && !!this.def && isAuthoredFannSiphon(this.def); }
   get plungePool(): boolean { return expedition && !!fallsLayout[this.def?.id]; }
   current(x: number, y: number): number {
-    if ((this.sustainedSwimCurrent || (expedition && !atlas && !!this.def && isAuthoredPierCaissons(this.def))) && this.map.at(x, y) !== T.WATER) return 0;
+    if ((this.sustainedSwimCurrent || (expedition && !atlas && !!this.def && (isAuthoredPierCaissons(this.def)||isAuthoredPierSpillway(this.def)))) && this.map.at(x, y) !== T.WATER) return 0;
     const falls = expedition && fallsLayout[this.def.id];
     if (falls && y >= falls.surface*TILE && this.map.at(x,y) === T.WATER) {
       for (const [center,width] of falls.streams) {
@@ -592,7 +593,7 @@ export class Play implements Scene, PlayerHost {
     // Older transferred slots could record the Cove without its required
     // swim gift. Restore the dry Cave samovar now that both faces are gated.
     const recoverDiver = expedition && !atlas && entry === 'save' &&
-      (id === 'l_guide_inlet' || id === CAISSON_ROOM) && !this.has('swim');
+      (id === 'l_guide_inlet' || id === CAISSON_ROOM || id === SPILLWAY_ROOM) && !this.has('swim');
     if (recoverDiver) id = this.save.room = this.save.saveId = 'l_cave';
     // An old cave checkpoint without the actual public opening would have
     // both of today's return passages shut. Reuse the safe Hall approach

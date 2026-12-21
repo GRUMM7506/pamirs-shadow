@@ -1,5 +1,6 @@
 import type { HitKind } from '../entity';
 import { CAISSON_LATCH, isAuthoredPierCaissons } from '../../world/expedition-pier-caissons';
+import { SPILLWAY_LATCH, isAuthoredPierSpillway } from '../../world/expedition-pier-spillway';
 import { isAuthoredMillStore } from '../../world/expedition-mill-store';
 import { isAuthoredMillSluice,MILL_SLUICE_GATE } from '../../world/expedition-mill-sluice';
 import { HISOR_HALL_COUNT,HISOR_HALL_HOLD,HISOR_HALL_LAMPS,HISOR_HALL_OPEN,hisorHallLampCount,isAuthoredHisorHall } from '../../world/expedition-hisor-hall';
@@ -625,7 +626,8 @@ export class Lever extends Entity {
   override onHit(p:Play,_dmg?:number,_dir?:number,kind?:HitKind):boolean {
     if (this.on) return false;
     const caisson = expedition && !atlas && this.flag === CAISSON_LATCH && isAuthoredPierCaissons(p.def);
-    if (caisson && !p.has('swim')) return false;
+    const spillway = expedition && !atlas && this.flag === SPILLWAY_LATCH && isAuthoredPierSpillway(p.def);
+    if ((caisson || spillway) && !p.has('swim')) return false;
     if(this.millPogo&&(kind!=='pogo'||!p.has('pogo'))){
       p.toastMsg(local('Рукоять поддаётся удару сверху.','Даста танҳо бо зарбаи боло поён меравад.','Strike the handle from above.'),'#d4ad79');
       return false;
@@ -643,8 +645,10 @@ export class Lever extends Entity {
     this.on = true;
     p.save.flags[this.flag] = 1;
     sound.sfx('lever');
-    if (caisson) {
-      p.toastMsg(local('Верхняя струя стихла.', 'Ҷараёни боло ором шуд.', 'The upper stream is still.'), '#9ae8ff');
+    if (caisson || spillway) {
+      p.toastMsg(spillway
+        ? local('Колесо встало. Нижний отвод работает.', 'Чарх истод. Ҷӯйи поён кор мекунад.', 'The wheel has stopped. The lower outflow still runs.')
+        : local('Верхняя струя стихла.', 'Ҷараёни боло ором шуд.', 'The upper stream is still.'), '#9ae8ff');
       p.autosave();
       return true;
     }

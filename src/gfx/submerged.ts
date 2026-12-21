@@ -1,4 +1,5 @@
 import { TILE } from '../config';
+import { isAuthoredPierSpillway } from '../world/expedition-pier-spillway';
 import { isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { DEEP_ARENA as N } from '../world/expedition-nahang';
 import type { RoomDef } from '../world/room';
@@ -123,6 +124,31 @@ export function submergedStreet(room: RoomDef) {
       // A dim rescued lamp remains clear of the save point and the survivor.
       box(cab + 49, y - 47, 5, 8, '#d4ae70');
       lights.push({ x: cab + 51, y: y - 43, r: 36, a: 0.16, color: '#d4ae70', flicker: 0.02 });
+    }
+    if (isAuthoredPierSpillway(room)) {
+      // Shallow iron jackets hang from the real roof, open below each dry booth.
+      for (const [l,r,mouth] of [[18,27,21],[49,56,52],[78,85,80]] as const) {
+        const x=l*t,w=(r-l+1)*t;
+        box(x,3*t,w,5,'#554f43');
+        box(x,3*t+1,w,1,'#bb9b6e');
+        for(let u=x+7;u<x+w-4;u+=12)box(u,3*t+3,2,2,'#8b795b');
+        for(const u of [mouth*t,(mouth+4)*t-5]){
+          box(u,8*t-4,5,4,'#6c6752');
+          box(u+1,8*t-3,3,1,'#b29b74');
+        }
+        lights.push({x:(mouth+2)*t,y:3*t+9,r:40,a:.24,color:'#e4b878',flicker:.015});
+      }
+      // Unbroken sheet piles and fasteners clearly separate the opposed ribbons.
+      for(const [l,r] of [[30,44],[50,59],[65,76]] as const){
+        const x=l*t,y=11*t,w=(r-l+1)*t;
+        box(x,y-3,w,2,'#736751');
+        for(let u=x+6;u<x+w-3;u+=16)box(u,y-4,2,3,'#a98e66');
+      }
+      // The brake's dry mounting plate sits directly above the submerged wheel.
+      const bx=25*t, by=8*t;
+      box(bx-9,by-29,28,18,'#4a4f4d');box(bx-7,by-26,24,1,'#a38d67');
+      for(let dx=-6;dx<16;dx+=20)box(bx+dx,by-24,2,2,'#d4ab78');
+      box(bx+10,by+1,3,6,'#897356');
     }
     if (isAuthoredPierCaissons(room)) {
       // Brass rims pick out the actual mouths without throwing light into the hide.

@@ -1,3 +1,4 @@
+import { SPILLWAY_LATCH,isAuthoredPierSpillway } from '../src/world/expedition-pier-spillway';
 import { CAISSON_LATCH,isAuthoredPierCaissons } from '../src/world/expedition-pier-caissons';
 import { MILL_DRIVE_LAYOUT,isAuthoredMillDrive } from '../src/world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_LAYOUT,MILL_COUNTERWEIGHT_PURSE,isAuthoredMillCounterweight } from '../src/world/expedition-mill-counterweight';
@@ -60,7 +61,10 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect(map.get(e.x,e.y-2),label).toBe(T.SOLID); // backdrop support above the mill axle
         continue;
       }
-      if (isAuthoredPierCaissons(room) && e.type === 'floodMachinery' && e.flag === CAISSON_LATCH) {
+      if (e.type === 'floodMachinery' && (
+        isAuthoredPierCaissons(room) && e.flag === CAISSON_LATCH ||
+        isAuthoredPierSpillway(room) && e.flag === SPILLWAY_LATCH
+      )) {
         // The mechanism is four tiles tall and takes its load on the sump floor.
         for (let x=e.x;x<e.x+4;x++) {
           for (let y=e.y;y<e.y+4;y++) expect(map.get(x,y),label).toBe(T.WATER);
