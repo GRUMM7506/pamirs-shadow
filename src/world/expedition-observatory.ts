@@ -8,6 +8,9 @@ export const OBSERVATORY_PEAK_GATE=PAMIR_PEAK_VICTORY;
 export const OBSERVATORY_HEART='heart:p_star:4,14';
 export const OBSERVATORY_PURSE='coins:p_star:23,14';
 export const OBSERVATORY_SECRET='secret:p_star:21,13';
+// The original post-Leopard mover is shared with Classic. Keep her data
+// and stage; this alternate stage has a different footprint and dry floor.
+export const OBSERVATORY_MADINA={x:70,y:41} as const;
 export const OBSERVATORY_LAYOUT={
   peak:[30,40,44], start:[34,44], deck:[43,48,43], dome:[56,41],
   marker:[61,41], fresco:[66,41], grate:[42,46,45],

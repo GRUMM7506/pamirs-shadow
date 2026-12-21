@@ -54,7 +54,7 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_mill_store','v_mill_sluice','v_mill_counterweight','v_mill_drive','v_mill_drying','v_mill_bag_chute','v_spring','v_upper_channel','v_upper_beacon','v_top','v_eagle','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','l_pier_caissons','l_pier_spillway','l_pier_settling_basin','l_home_kitchen','l_home_stairs','r_well','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_measure_workshop','r_measure_pivot','r_market','r_frescoes','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_bats','k_trail_marks','k_trail_fault','k_trail_mirror','k_trail_rope','k_crystal','k_drip','k_pool','k_exit','k_shrine','k_glow','k_chasm','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_fann_air','k_fann_bolt','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge','p_peak','p_star','p_star_eaves','p_scree','t_basket','t_survey_lookout','t_camp','t_reeds','t_edge','h_gate','h_seal_test','h_watch_change','h_wall','h_tower','h_open_ledger','h_hall','h_dungeon','h_throne'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_mill_store','v_mill_sluice','v_mill_counterweight','v_mill_drive','v_mill_drying','v_mill_bag_chute','v_spring','v_upper_channel','v_upper_beacon','v_top','v_eagle','v_river','v_falls','v_spray','v_camp','p_kishlak','p_road','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','l_pier_caissons','l_pier_spillway','l_pier_settling_basin','l_home_kitchen','l_home_stairs','r_well','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_measure_workshop','r_measure_pivot','r_market','r_frescoes','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_bats','k_trail_marks','k_trail_fault','k_trail_mirror','k_trail_rope','k_crystal','k_drip','k_pool','k_exit','k_shrine','k_glow','k_chasm','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_fann_air','k_fann_bolt','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge','p_peak','p_star','p_star_eaves','p_scree','t_basket','t_survey_lookout','t_camp','t_reeds','t_edge','h_gate','h_seal_test','h_watch_change','h_wall','h_tower','h_open_ledger','h_hall','h_dungeon','h_throne'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
@@ -358,7 +358,8 @@ test('Expedition unlocks all 158 rooms through the six Hisor Guardian seals', ()
       expect(stand.has('v_eagle')).toBe(stand.has('v_top')||(stand.has('v_ledge')&&keys.has('ab:wall')));
       if (keys.has('flag:v_upper_lantern')) expect(keys.has('ab:wall')).toBe(true);
       if (keys.has('flag:boss:dev')) expect(keys.has('flag:v_river_crossing')).toBe(true);
-      expect(stand.has('p_road')).toBe(false);
+      expect(stand.has('p_road')).toBe(keys.has('ab:double')&&(stand.has('c_tower')||stand.has('p_kishlak')));
+      expect(stand.has('p_ice')).toBe(false);
       expect(stand.has('c_boss')).toBe(keys.has('flag:c_caller_met') && keys.has('flag:c_dispatch_done'));
       for (const id of ['c_underpass', 'c_metro', 'c_depot']) expect(stand.has(id)).toBe(keys.has('ab:dash'));
       if (!keys.has('ab:dash')) {
@@ -397,7 +398,7 @@ test('Expedition unlocks all 158 rooms through the six Hisor Guardian seals', ()
   expect(lastKeys.has('flag:k_trail_rim')).toBe(true);
   expect(lastKeys.has('flag:k_trail_aligned')).toBe(true);
   expect(lastKeys.has('flag:k_trail_rope')).toBe(true);
-  expect(stages.at(-1)).toBe(168);
+  expect(stages.at(-1)).toBe(169);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, EXPEDITION_GRAPH_TEST_TIMEOUT);
 

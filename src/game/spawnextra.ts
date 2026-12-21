@@ -1,3 +1,4 @@
+import {MADINA_LETTER,PAMIR_ROAD_CACHE,isAuthoredPamirRoad,madinaLetterResolved} from '../world/pamir-road-letter';
 import {GLOW_FRESCO,isAuthoredGlow} from '../world/glow-canonical';
 import {isAuthoredTrailRope,TRAIL_ROPE} from '../world/trail-rope-fixture';
 import {isAuthoredTrailMirror,TRAIL_MIRROR} from '../world/trail-mirror-ray';
@@ -95,6 +96,11 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
     case 'qitem': {
       const id = String(def.id);
+      if(expedition&&!atlas&&id===MADINA_LETTER){
+        const a=PAMIR_ROAD_CACHE.letter;
+        if(p.rush||!isAuthoredPamirRoad(p.def)||def.concealed!==true||def.x!==a.x||def.y!==a.y||madinaLetterResolved(p.save.flags))return null;
+        return new QuestItem(a.x,a.y,id,true);
+      }
       if(expedition&&!atlas&&!p.rush&&id===MINE_CACHE.letter.id&&isAuthoredMine(p.def)&&
         (def.concealed!==true||def.x!==MINE_CACHE.letter.x||def.y!==MINE_CACHE.letter.y))return null;
       const courtLetter = expedition && !atlas && p.def.id === 'r_court' && id === ZUHRA_LETTER;

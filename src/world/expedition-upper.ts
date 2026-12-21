@@ -1,6 +1,8 @@
+import { PAMIR_ROAD_SIGNS } from '../story/expedition-pamir-road';
 import type { RoomDef } from './room';
 import { HISOR_GATE_ALLEY_RULE } from './expedition-hisor-gate';
 import { build, sign } from './expedition-build';
+import { PAMIR_ROAD_DOOR_RULE as tractRule,PAMIR_ROAD_SEAMS as tract } from './expedition-pamir-road';
 
 export const upper: RoomDef[] = [
   build(
@@ -71,9 +73,10 @@ export const upper: RoomDef[] = [
       ],
       blocks: [[53, 1, 59, 8]],
       pockets: [[53, 6, 57, 7]],
-      openings: [[0, 6, 0, 10]],
+      openings: [[0, 6, 0, 10], [53,2,58,4], [58,5,58,6], [tract.tower[0],tract.tower[1],tract.tower[0],tract.tower[2]]],
     },
     [
+      {type:'gate',x:tract.tower[0],y:tract.tower[1],h:tract.tower[2]-tract.tower[1]+1,flag:tractRule,style:'bars'},
       { type: 'enemy', kind: 'drone', x: 31, y: 4 },
       sign(20, 11, 3, 'ТОК', '#ff5577', 167),
       { type: 'heart', key: 'heart:c_tower:24,6', x: 48, y: 10 },
@@ -89,7 +92,7 @@ export const upper: RoomDef[] = [
         type: 'sign',
         x: 51,
         y: 10,
-        text: 'Восточная арка заложена. На кирпиче — оборванный провод четвёртой линии.',
+        ...PAMIR_ROAD_SIGNS.tower,
       },
       sign(47, 4, 8, 'СМЕНА', '#eac06b'),
     ],

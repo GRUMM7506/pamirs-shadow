@@ -1,6 +1,8 @@
+import { PAMIR_ROAD_SIGNS } from '../story/expedition-pamir-road';
 import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
 import { CLIFF } from './varzob-cliff';
+import { PAMIR_ROAD_DOOR_RULE as tractRule,PAMIR_ROAD_SEAMS as tract } from './expedition-pamir-road';
 
 // Board coordinates also anchor the authored, non-colliding trestles.
 export const KISHLAK_TREADS: [number, number, number][] = [
@@ -8,8 +10,8 @@ export const KISHLAK_TREADS: [number, number, number][] = [
   [24, 28, 11], [21, 25, 14], [23, 27, 17], [20, 24, 20], [23, 27, 23], [19, 24, 26],
 ];
 
-// e641/e642 share the upper lintel. The lower east quarter is a closed rock
-// face until the route to p_road and its ab:double threshold are authored.
+// e641/e642 share the upper lintel. The lower doorway is only for the
+// Tract threshold; it does not alter the original approach to the samovar.
 export const kishlak: RoomDef[] = [
   build('p_kishlak', 'Кишлак Мургаб', 6, 2, ['1', '1'], {
     piers: [[0, 9, 11], [0, 29, 28]],
@@ -20,8 +22,9 @@ export const kishlak: RoomDef[] = [
     ],
     steps: KISHLAK_TREADS,
     pockets: [[10, 25, 14, 27]],
-    openings: [[0, 6, 0, 10]],
+    openings: [[0, 6, 0, 10],[tract.kishlak[0],tract.kishlak[1],tract.kishlak[0],tract.kishlak[2]]],
   }, [
+    {type:'gate',x:tract.kishlak[0],y:tract.kishlak[1],h:5,flag:tractRule,style:'bars'},
     { type: 'gate', x: 0, y: 6, h: 5, flag: CLIFF.crossing, style: 'bars' },
     { type: 'sign', x: 2, y: 10, dir: 'left',
       text: 'Стоянка слева. Самовар у Давлата, на каменной террасе справа.',
@@ -32,9 +35,7 @@ export const kishlak: RoomDef[] = [
     { type: 'npc', id: 'chopon', x: 21, y: 7 },
     { type: 'merchant', x: 25, y: 7, shop: 'pamir' },
     { type: 'sign', x: 26, y: 27,
-      text: 'Тракт закрыт. К самовару можно подняться по настилам, а к Стоянке — налево от него.',
-      textTg: 'Роҳ баста аст. Аз тахтаҳо ба самовор баро; баъд ба чап рав, то ба истгоҳ бирасӣ.',
-      textEn: 'The road is closed. Climb the boards to the samovar, then head left to camp.' },
+      ...PAMIR_ROAD_SIGNS.kishlak },
     ...cache('p_kishlak:stone-sill', 10, 27, 3, 22),
   ], {
     zone: 'pamir', sceneryDensity: 0, platformRating: 2,

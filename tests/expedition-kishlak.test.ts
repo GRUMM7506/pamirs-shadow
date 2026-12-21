@@ -13,14 +13,16 @@ const room = (id: string) => EXPEDITION.find(r => r.id === id)!;
 const village = room('p_kishlak');
 const camp = room('v_camp');
 
-test('the Camp and Murghab seam uses only the secured deck; the lower eastern edge remains rock', () => {
+test('the Camp and Murghab seam uses only the secured deck; the separate lower eastern edge requires real Double', () => {
   for (const [from, to, direction] of [[camp, village, 1], [village, camp, -1]] as const) {
     const routes = previewPassages(from, to, direction, 0);
     expect(routes).toHaveLength(4);
     expect(routes.every(r => r.length === 1 && r[0] === CLIFF.crossing)).toBe(true);
   }
-  expect(village.rows.every(row => row.at(-1) === '#')).toBe(true);
-  expect(EXPEDITION.some(r => r.id === 'p_road')).toBe(false);
+  expect(village.rows.flatMap((row,y)=>row.at(-1)==='#'?[]:[y])).toEqual([23,24,25,26,27]);
+  const road=room('p_road');
+  for(const [from,to,i,j] of [[village,road,1,1],[road,village,0,0]] as const)
+    expect(previewPassages(from,to,i,j)).toEqual(Array.from({length:4},()=>['ab:double']));
 });
 
 test('the refuge provides separate safe interaction points and the prize is under the masonry', () => {

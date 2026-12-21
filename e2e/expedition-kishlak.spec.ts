@@ -263,22 +263,24 @@ test('Мургаб: Рафик приезжает после Пещер один
   expect((await afterSix.interact()).lines.map(line => line.text).join(' ')).not.toContain('Спроси его сам');
 });
 
-test('Мургаб: будущий выход закрыт, а за монетами надо свернуть отдельно', async ({ page }, info) => {
-  for (const extraAbilities of [[], ['double']]) {
+test('Мургаб: без двойного прыжка тракт закрыт, а за монетами надо свернуть отдельно', async ({ page }, info) => {
+  for (const extraAbilities of [[], ['wall','hook']]) {
     const j = await journey(page, { extraAbilities });
     await j.enter();
     await j.ascend();
-    await j.keys(['ArrowRight'], 140, 20);
-    // The first trestle is one-way; deliberately crouch through it and keep
-    // walking east to probe the future threshold at the *lower* boundary.
-    const east = await j.keys(['ArrowDown', 'ArrowRight'], 65, 12);
-    expect(east.room).toBe(village);
-    expect(east.grounded).toBe(true);
+    await j.walkTo(28.5);
+    await j.tick(16);
+    expect(await j.tick()).toMatchObject({room:village,y:11,grounded:true,hp:5});
+    // Descend from the real one-way terrace before testing the lower gate.
+    // A prolonged Down+Right mingles the falling and gate approach steps.
+    await j.keys(['ArrowDown','Space'], 55, 18);
+    const east = await j.keys(['ArrowRight'], 75, 12);
+    expect(east).toMatchObject({room:village,grounded:true,hp:5});
     expect(east.y).toBe(28);
     expect(east.x).toBeGreaterThan(28);
     expect(east.collected).not.toContain(purse);
     expect(east.visited).not.toContain('p_road');
-    await j.picture(info, extraAbilities.length ? 'sealed-with-double' : 'sealed-before-double');
+    await j.picture(info, extraAbilities.length ? 'sealed-with-wall-and-hook' : 'sealed-before-double');
 
     const found = await j.keys(['ArrowLeft'], 135, 12);
     expect(found.room).toBe(village);

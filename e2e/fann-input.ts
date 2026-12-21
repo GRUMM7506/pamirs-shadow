@@ -93,11 +93,12 @@ export class FannTouch {
     await this.page.waitForFunction((bits) => ((window as unknown as FannWindow).__game.input.touchMask & bits) === bits, bits);
   }
 
-  async release(cancel = false): Promise<void> {
+  async release(cancel = false, tick?: (count: number) => Promise<unknown>): Promise<void> {
     this.points.clear();
     await this.send(cancel ? 'touchCancel' : 'touchEnd');
     // Take the counter after dispatch: an old idle frame must not satisfy release.
     const after = await this.page.evaluate(() => (window as unknown as FannWindow).__game.input.frame);
+    if (tick) await tick(2);
     await this.page.waitForFunction((after) => {
       const i = (window as unknown as FannWindow).__game.input;
       return i.frame >= after + 2 && i.touchMask === 0 && i.cur === 0 && i.queue.length === 0;

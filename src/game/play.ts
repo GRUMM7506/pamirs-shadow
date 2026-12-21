@@ -1,3 +1,4 @@
+import { expeditionPamirRoadArchitecture } from '../gfx/expedition-pamir-road';
 import {isAuthoredFannAir} from '../world/fann-air-pockets';
 import {chasmArchitecture} from '../gfx/expedition-chasm';
 import { BAT_HALL, BAT_HALL_LAYOUT } from '../world/expedition-bat-hall';
@@ -43,7 +44,7 @@ import { POST_BASKET_ROOM,postBasketCheckpoint } from '../world/expedition-post-
 import { PAMIR_SCREE_ROOM,pamirScreeCheckpoint,pamirScreeDropOnly,pamirScreeShieldInView } from '../world/expedition-pamir-scree';
 import { expeditionPamirScreeArchitecture } from '../gfx/expedition-pamir-scree';
 import { OBSERVATORY_EAVES_ROOM,observatoryEavesCheckpoint } from '../world/expedition-observatory-eaves';
-import { OBSERVATORY_ROOM,observatoryCheckpoint } from '../world/expedition-observatory';
+import { OBSERVATORY_MADINA,OBSERVATORY_ROOM,isAuthoredObservatory,observatoryCheckpoint } from '../world/expedition-observatory';
 import { expeditionDomeEavesArchitecture,expeditionObservatoryArchitecture } from '../gfx/expedition-observatory';
 import { isAuthoredPamirPeak, PAMIR_PEAK_ROOM, pamirLeopardWon, pamirPeakCheckpoint } from '../world/expedition-pamir-peak';
 import { expeditionPamirPeakArchitecture } from '../gfx/expedition-pamir-peak';
@@ -145,6 +146,7 @@ import { THRESHOLD, YARD_BELL_GATE } from '../world/panjakent-threshold';
 import { lineTerminal } from '../gfx/line-terminal';
 import { atlas, expedition } from '../world/expedition-mode';
 import { CLIFF } from '../world/varzob-cliff';
+import { PAMIR_ROAD_ROOM,pamirRoadFallback } from '../world/expedition-pamir-road';
 import { LakeLegend, ShoreApple } from './entities/lake-legend';
 import { shoreVisit } from './shore-visit';
 /** Сцена игры: комната, герой, сущности, бой, переходы, свет, HUD. */
@@ -601,6 +603,8 @@ export class Play implements Scene, PlayerHost {
     const recoverHisorThrone=expedition&&!atlas&&!this.rush&&entry==='save'&&id===HISOR_THRONE_ROOM&&
       !hasHisorThroneCombatProof(this.save);
     if(recoverHisorThrone)id=this.save.room=this.save.saveId=hisorHallDungeonReady(this.save.flags)?HISOR_DUNGEON_ROOM:HISOR_GATE_ROOM;
+    const recoverPamirRoad=expedition&&!atlas&&!this.rush&&entry==='save'&&id===PAMIR_ROAD_ROOM&&!this.has('double');
+    if(recoverPamirRoad)id=this.save.room=this.save.saveId=pamirRoadFallback(this.save.flags);
     // A transferred pre-Expedition checkpoint may have the same address but no
     // deck flag. Start at the previous samovar, not inside a sealed Kishlak.
     if (expedition && !atlas && entry === 'save' && id === 'p_kishlak' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0) {
@@ -819,7 +823,11 @@ export class Play implements Scene, PlayerHost {
     for (const who of MOVERS) {
       const at = npcPlace(this.save, who);
       if(at&&at.room===id){
-        const spot=who==='spelunker'&&expedition&&!atlas&&!this.rush&&isAuthoredVadimSomon(def)?VADIM_SOMON:at;
+        const authoredMover=expedition&&!atlas&&!this.rush;
+        const madina=authoredMover&&who==='alpinist'&&isAuthoredObservatory(def);
+        if(madina&&!pamirLeopardWon(this.save))continue;
+        const spot=madina?OBSERVATORY_MADINA
+          :authoredMover&&who==='spelunker'&&isAuthoredVadimSomon(def)?VADIM_SOMON:at;
         this.ents.push(new Npc(this,spot.x,spot.y,who));
       }
     }
@@ -886,7 +894,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
@@ -1655,7 +1663,8 @@ export class Play implements Scene, PlayerHost {
     // scaffold must not inherit the archive's painted water and stairs.
     const sogd = atlas && (this.def.id === 'r_sogd_cistern' || this.def.id === NAMES_ROOM) ? undefined : sogdArchitecture(this.def.id);
     const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogd ?? (expedition&&!atlas?hisorDungeonIntakeArchitecture(this.def):undefined) ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
-    scene.architecture = architecture ?? varzobArchitecture(this.def.id);
+    scene.architecture = architecture ?? varzobArchitecture(this.def.id) ??
+      (expedition&&!atlas&&!this.rush?expeditionPamirRoadArchitecture(this.def):undefined);
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.
       scene.items = [];

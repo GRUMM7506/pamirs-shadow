@@ -129,6 +129,7 @@ import { channel } from './expedition-upper-channel';
 import { beacon } from './expedition-upper-beacon';
 import { crags } from './expedition-crags';
 import { kishlak } from './expedition-kishlak';
+import { pamirRoad } from './expedition-pamir-road';
 import { falls } from './expedition-falls';
 import { lowerVarzob } from './expedition-varzob';
 import { road } from './expedition-road';
@@ -733,6 +734,6 @@ export const EXPEDITION: RoomDef[] = [
   ...upper,
   ...lanterns,
   ...bridge,
-  ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, ...ledge, ...devBridge, ...wall, ...pass, makeMillStore(true), makeMillSluice(true,true), makeMillCounterweight(true), makeMillDrive(true,true), makeMillDrying(), makeMillBagChute(), ...spring, ...channel, ...beacon, ...crags, makeEagleNest(),
+  ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, pamirRoad, ...ledge, ...devBridge, ...wall, ...pass, makeMillStore(true), makeMillSluice(true,true), makeMillCounterweight(true), makeMillDrive(true,true), makeMillDrying(), makeMillBagChute(), ...spring, ...channel, ...beacon, ...crags, makeEagleNest(),
   ...lake, ...shore, ...diver, ...reeds, ...buoys, ...deep, pierCaissons, pierSpillway, settlingBasin, homeKitchen, homeStairs, ruinsWell, stair, watch, yard, hall, frescoHall, shrine, court, temple, rail, daylight, measureWorkshop, measurePivotRoom, market, crypt, bronze, ruinDrop, edict, cloth, westGate, gateInside, cistern, names, caveMouth, batHall, trailMarks, trailFault, trailMirror, trailRope, crystalWalk, drip, undergroundPool, oldMine, wingShrine, glowGrotto, chasmPass, maze, roots, ascent, gallery, echo, fannReturn, fannDark, fannDrain, fannAir, fannBolt, fannSiphon, fannBellows, fannBucket, makeFannSaltLift(true), fannScale, waterGauge, waterlineRock, brokenSpur, makeLakeThreads(true,true), makeUpperPierRoom(true,true,true), ordinaryLadder, makeBeachOverlook(true,true,true), makeCloudWheel(true,true), makeMillRoof(true,true), makeAvalancheRibs(true,true), makeStoneShelter(true,true), makeFabricSail(true,true), makeWindWhistle(true,true), makeSnowBowl(true,true), makeWatchRear(true,true), makeTurnPlatform(true,true,true), makeWatchBoard(true,true), makeIceGully(true,true), makeWindLedge(true,true), makeHookShrine(true,true), makeReliefLedge(true,true), makeReliefWinch(true,true,true,false), makePamirReturnVane(true), makeReliefShelter(true,true), makePamirChasm(true,true,false), makePamirPeak(true,false,true), makePamirObservatory(true,true), makeObservatoryEaves(true), makePamirScree(true,true,true), makePostBasket(true,true), makeSurveyLookout(true,true), makeTugaiCamp(true,true), makeReedSea(true,true), makeTugaiEdge(true), makeHisorGate(true,true,true), makeHisorSealTrial(true,true), makeHisorWatchChange(true,true), makeHisorWall(true,true), makeHisorTower(true,true,true), makeHisorOpenLedger(true,true), makeHisorHall(true,true,true), makeHisorDungeon(true,true), makeHisorThrone(true,true,HISOR_THRONE_POST_ENTS),
 ];

@@ -1,3 +1,4 @@
+import {isPamirRoadDoorFace,PAMIR_ROAD_DOOR_RULE} from '../../world/expedition-pamir-road';
 import { BAT_CRYSTAL_GATE, isBatCrystalFace } from '../../world/expedition-bat-hall';
 import { isAuthoredWell, restoreWellBowlFlags, WELL_BOWL, wellBowlSolved } from '../../world/well-bowl';
 import type { HitKind } from '../entity';
@@ -150,6 +151,7 @@ export function gateOpen(p: Play, flag: string): boolean {
     return bronzeAlreadyWon(p.save.flags,p.save.bosses);
   if(flag===BAT_CRYSTAL_GATE&&expedition&&!atlas&&p.def&&isBatCrystalFace(p.def))
     return p.has('double')&&(p.save.flags[FANN_ECHO_FLAG]??0)>0;
+  if(flag===PAMIR_ROAD_DOOR_RULE&&expedition&&!atlas&&p.def&&isPamirRoadDoorFace(p.def))return p.has('double');
   if(flag===HISOR_GATE_ALLEY_RULE&&expedition&&!atlas&&isLinkedHisorFace(p.def))
     return hisorSixWon(p.save.flags,p.save.bosses);
   if(isSurveyCampRule(flag))return expedition&&!atlas&&surveyCampPasses(flag,key=>(p.save.flags[key]??0)>0);
@@ -1208,7 +1210,7 @@ const EXIT_NEAR = 44;
 export class SecretZone extends Entity {
   readonly key: string;
   constructor(p: Play, tx: number, ty: number, tw: number, th: number, key = "",readonly concealSense=false,
-    private readonly entered?: (p:Play)=>boolean) {
+    private readonly entered?: (p:Play)=>boolean,private readonly notice?: (p:Play)=>string) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -1224,7 +1226,7 @@ export class SecretZone extends Entity {
     if((this.entered&&!this.entered(p))||p.save.collected.includes(this.key))return;
     p.save.collected.push(this.key);
     const [n, total] = secretsFound(p.save);
-    p.toastMsg(`Тайник! Найдено ${n} из ${total}`, '#ffd46b');
+    p.toastMsg(this.notice?.(p)??`Тайник! Найдено ${n} из ${total}`, '#ffd46b');
     p.ring(this.cx, this.cy, 30, '#ffd46b', 20);
     sound.sfx('secret');
     if(this.entered)p.autosave();

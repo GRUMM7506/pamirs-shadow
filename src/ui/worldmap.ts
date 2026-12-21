@@ -1,3 +1,4 @@
+import {PAMIR_ROAD_CACHE,isAuthoredPamirRoad} from '../world/pamir-road-letter';
 import { isAuthoredRuinsWell,RUINS_WELL_SECRET } from '../world/expedition-ruins-well';
 import { CAISSON_SECRET,isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { HISOR_GATE_ALLEY,HISOR_GATE_ROOM,hisorGateCheckpoint } from '../world/expedition-hisor-gate';
@@ -86,7 +87,8 @@ export function roomInfos(): Map<string, RoomInfo> {
     }
     const secrets = pr.ents.filter((e) => e.type === 'secret').map((e) => typeof e.key === 'string' ? e.key : `secret:${def.id}:${e.x},${e.y}`);
     const concealed = expedition && !atlas && (isAuthoredFannRoots(def) ? ROOTS_SECRET
-      : isAuthoredPierCaissons(def) ? CAISSON_SECRET : isAuthoredRuinsWell(def) ? RUINS_WELL_SECRET : null);
+      : isAuthoredPierCaissons(def) ? CAISSON_SECRET : isAuthoredRuinsWell(def) ? RUINS_WELL_SECRET
+        : isAuthoredPamirRoad(def) ? PAMIR_ROAD_CACHE.zone.key : null);
     infos.set(def.id, {
       def,
       doors,

@@ -1,3 +1,5 @@
+import {MADINA_LETTER_WORDS} from '../../story/expedition-pamir-road';
+import {MADINA_LETTER,isAuthoredPamirRoad,madinaLetterResolved,pamirRoadCacheEntered} from '../../world/pamir-road-letter';
 import { isAuthoredMine,mineCacheEntered,MINE_CACHE } from '../../world/mine-hatch';
 import { MINE_HATCH_COPY } from '../../story/expedition-old-mine';
 /** Предметы поручений: письма из сумки Рафика, поплавок рыбака и каменные туры под флажки Мадины. */
@@ -133,9 +135,13 @@ export class QuestItem extends Entity {
   private isMineLetter(p:Play):boolean {
     return expedition&&!atlas&&!p.rush&&this.id===MINE_CACHE.letter.id&&isAuthoredMine(p.def);
   }
+  private isMadinaLetter(p:Play):boolean {
+    return expedition&&!atlas&&!p.rush&&this.id===MADINA_LETTER&&isAuthoredPamirRoad(p.def);
+  }
   override onTouch(p: Play): void {
-    const mine=this.isMineLetter(p);
-    if(this.dead||(mine&&!mineCacheEntered(p.player)))return;
+    const mine=this.isMineLetter(p),road=this.isMadinaLetter(p);
+    if(this.dead||(mine&&!mineCacheEntered(p.player))||
+      (road&&(!pamirRoadCacheEntered(p.player)||madinaLetterResolved(p.save.flags))))return;
     this.dead = true;
     p.save.flags['qi:' + this.id] = 1;
     sound.sfx('chest');
@@ -152,7 +158,8 @@ export class QuestItem extends Entity {
       1,
       PK.GLOW,
     );
-    if(mine)p.toastMsg(MINE_HATCH_COPY[p.game.settings.lang].letter,'#fff4d8');
+    if(road)p.toastMsg(MADINA_LETTER_WORDS[p.game.settings.lang].found,'#fff4d8');
+    else if(mine)p.toastMsg(MINE_HATCH_COPY[p.game.settings.lang].letter,'#fff4d8');
     else if (expedition && !atlas && p.def.id === 'v_pass' && this.id === 'let_baliqchi') {
       p.toastMsg(local('Письмо для рыбака Ҳамида.', 'Мактуб барои моҳигир Ҳамид.', 'A letter for Hamid the fisherman.'), '#fff4d8');
     } else if (expedition && !atlas && p.def.id === 'r_court' && this.id === ZUHRA_LETTER) {
@@ -167,7 +174,8 @@ export class QuestItem extends Entity {
     p.autosave();
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
-    if(this.isMineLetter(p)&&!mineCacheEntered(p.player))return;
+    if((this.isMineLetter(p)&&!mineCacheEntered(p.player))||
+      (this.isMadinaLetter(p)&&!pamirRoadCacheEntered(p.player)))return;
     const bob = Math.round(Math.sin(this.t * 0.07) * 2);
     const s = sprite(this.kind);
     ctx.drawImage(

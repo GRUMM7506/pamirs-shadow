@@ -1,3 +1,6 @@
+import {MADINA_LETTER_WORDS} from '../story/expedition-pamir-road';
+import {PamirRoadTruck} from './entities/pamir-road-truck';
+import {PAMIR_ROAD_CACHE,PAMIR_ROAD_TRUCK,isAuthoredPamirRoad,pamirRoadCacheEntered} from '../world/pamir-road-letter';
 import {FANN_BOLT_LEVER,isAuthoredFannBolt} from '../world/fann-bolt';
 import {FANN_DRAIN_LATCH} from '../world/fann-drain';
 import {FannBoltLever} from './entities/fann-bolt-lever';
@@ -68,6 +71,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'pamirRoadTruck':
+      return expedition&&!atlas&&!p.rush&&isAuthoredPamirRoad(p.def)&&x===PAMIR_ROAD_TRUCK.x&&y===PAMIR_ROAD_TRUCK.y
+        ?new PamirRoadTruck(x,y):null;
     case 'reedRustle': return expedition&&!atlas&&isAuthoredReedSea(p.def)?new ReedRustle(x,y):null;
     case 'postBasket':
       return expedition&&!atlas&&isAuthoredPostBasket(p.def)?new PostBasket(p,x,y):null;
@@ -233,6 +239,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new Whisper(x, y, num(def.w, 1), num(def.h, 2), str(def.key, ''));
     case 'secret': {
       const key=str(def.key,""),w=num(def.w,2),h=num(def.h,2);
+      if(key===PAMIR_ROAD_CACHE.zone.key&&expedition&&!atlas) {
+        const a=PAMIR_ROAD_CACHE.zone;
+        if(p.rush||!isAuthoredPamirRoad(p.def)||x!==a.x||y!==a.y||w!==a.w||h!==a.h||def.concealSense!==true)return null;
+        return new SecretZone(p,x,y,w,h,key,true,host=>pamirRoadCacheEntered(host.player),
+          host=>MADINA_LETTER_WORDS[host.game.settings.lang].cache);
+      }
       if(key===MINE_CACHE.zone.key&&expedition&&!atlas&&!p.rush&&isAuthoredMine(p.def)) {
         const a=MINE_CACHE.zone;
         if(x!==a.x||y!==a.y||w!==a.w||h!==a.h||def.concealSense!==true)return null;
