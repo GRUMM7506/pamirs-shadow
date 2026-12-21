@@ -1,4 +1,5 @@
 import { TILE } from '../config';
+import { isAuthoredHomeStairs } from '../world/expedition-home-stairs';
 import { KITCHEN_GUIDE_ROOM,isAuthoredKitchen } from '../world/expedition-home-kitchen';
 import { isAuthoredSettlingBasin } from '../world/expedition-pier-settling-basin';
 import { isAuthoredPierSpillway } from '../world/expedition-pier-spillway';
@@ -134,9 +135,31 @@ export function submergedStreet(room: RoomDef) {
       box(2*t+3,17*t+1,8*t-6,1,'#a48c64');
       lights.push({x:6*t,y:17*t+10,r:38,a:.22,color:'#cda479',flicker:.014});
     }
+    if (isAuthoredHomeStairs(room)) {
+      // The settled shutter fills the missing tread between these two runner rails.
+      for(const x of [34,40]){
+        const bx=x*t;
+        box(bx,19*t,5,24*t,'#554c41');
+        box(bx+1,19*t,1,24*t,'#a18b5e');
+        for(let v=19*t+9;v<43*t;v+=24)box(bx-2,v,9,3,'#777260');
+      }
+      for(const [l,r,y] of [[46,54,3],[34,42,19]] as const){
+        const x=l*t,w=(r-l+1)*t;
+        box(x,y*t,w,5,'#5b4d3a');
+        box(x+4,y*t+1,w-8,1,'#ad9368');
+        for(let dx=6;dx<w-4;dx+=18)box(x+dx,y*t+3,2,2,'#a6946d');
+        lights.push({x:x+w/2,y:y*t+13,r:42,a:.25,color:'#d9aa6d',flicker:.015});
+      }
+      // The family marker hangs from the original landing; the empty space
+      // beneath it stays visibly unwalkable until the buoyant leaf rises.
+      const j=37.5*t;
+      box(j-2,19*t,4,4*t,'#685641');
+      box(j-3,23*t,6,3,'#a17e51');
+      for(let u=42*t;u<45*t;u+=10)box(u,29*t-3,8,3,'#907757');
+    }
     if (isAuthoredKitchen(room)) {
       // Household braces, pottery and the misaligned pantry shelves stand on real feet.
-      for (const [l,r,roof,mouth] of [[78,85,3,80],[43,55,3,46],[8,22,22,15]] as const) {
+      for (const [l,r,roof,mouth] of [[78,85,3,80],[43,55,3,46],[12,20,3,14],[8,22,22,15]] as const) {
         const x=l*t, y=roof*t, w=(r-l+1)*t;
         box(x,y,w,5,'#584c3c');box(x+3,y+1,w-6,1,'#ad926a');
         for(let u=x+9;u<x+w-5;u+=18) box(u,y+3,2,2,'#b7a176');

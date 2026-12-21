@@ -977,6 +977,16 @@ function paint(kind: StoryProp, state: number): Art {
       break;
     }
     case 'markedJamb': {
+      if (state & 2) {
+        // A new, freestanding growth board on the Bell deck; the old frame stays in the house.
+        a.wood(-9, -45, 18, 43, true);
+        a.wood(-13, -4, 26, 4);
+        a.bolt(0, -40); a.bolt(0, -6);
+        a.line(-8, -20, 2, -20, PAPER);
+        a.line(-8, -31, 5, -31, TEAL);
+        a.dot(5, -29, TEAL);
+        break;
+      }
       a.wood(-18, -45, 9, 45, true); a.wood(10, -45, 7, 45, true);
       a.wood(-20, -48, 39, 6);
       a.rect(-9, -40, 19, 40, '#352b36');

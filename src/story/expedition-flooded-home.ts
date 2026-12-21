@@ -47,3 +47,47 @@ export const homeAfterKitchen = () => local(
   'Пас, ӯ интизор буд, ки ман аз кӯча баргардам. Раҳмат, ки пиёларо дар ҷояш мондӣ.',
   'Then she was expecting me home. Thank you for leaving the cup where it was.',
 );
+
+export const homeReleasePin = () => local('Отцепить створку', 'Палларо раҳо кардан', 'Release the shutter');
+export const homeTakeRubbing = () => local('Снять оттиск', 'Нақшро ба коғаз гирифтан', 'Take a rubbing');
+export const homePinReleased = () => local(
+  'Скоба отпущена. Дай створке всплыть, потом встань на неё под отметками.',
+  'Қулфак кушода шуд. Мон, ки палла боло барояд; баъд болои палла зери нишонаҳо биист.',
+  'The catch is free. Let the shutter rise, then stand on it beneath the marks.',
+);
+export const homeRubbingTaken = () => local(
+  'Девять отметок на бумаге. Косяк остался на месте. Вернись к Гулчехре через кухню.',
+  'Нӯҳ нишона дар коғаз. Чаҳорчӯба дар ҷояш монд. Аз ошхона назди Гулчеҳра баргард.',
+  'Nine marks on the paper. The doorframe stayed in place. Return to Gulchehra through the kitchen.',
+);
+
+export function homeReturnLines() {
+  return [
+    { who: 'hero', speakerName: homeCourierName(), text: local(
+      'Косяк остался в доме. На бумаге девять чёрточек. У седьмой — «Гулчехра, в обуви».',
+      'Чаҳорчӯба дар хона монд. Дар коғаз нӯҳ хатча ҳаст. Назди ҳафтум — «Гулчеҳра, бо пойафзол».',
+      'I left the doorframe in the house. There are nine marks on the paper. Beside the seventh: “Gulchehra, shoes on.”',
+    ) },
+    { who: 'gulchehra', speakerName: homeBellName(), text: local(
+      'Мамин почерк. Вот хитрая: я на цыпочки, а она приписала про туфли.',
+      'Хатти модарам. Ман ба нӯги по хеста будам, ӯ бошад «бо пойафзол» навиштааст.',
+      'Mother’s handwriting. I stood on tiptoe, and she went and wrote down that I was wearing shoes.',
+    ) },
+    { who: 'gulchehra', speakerName: homeBellName(), text: local(
+      'Перенесу её черту на новую доску. Внучка вечно просит померить её без туфель. Смеюсь: вся в бабушку.',
+      'Хатти ӯро ба тахтаи нав мегузаронам. Набераам ҳамеша хоҳиш мекунад, ки қадашро бе кафш чен кунам. Механдаму мегӯям: ба бибиаш рафтааст.',
+      'I’ll copy her mark onto a new board. My granddaughter always asks to be measured barefoot. Takes after her grandmother, I tell her.',
+    ) },
+  ];
+}
+
+export const homeCompleteLine = () => local(
+  'На новой доске отметка внучки уже выше моей. А ту доску пусть хранит дом.',
+  'Дар тахтаи нав хатти набераам аллакай аз хатти ман болотар аст. Тахтаи кӯҳна дар хона бимонад.',
+  'My granddaughter’s mark on the new board is already higher than mine. Let the house keep the old one.',
+);
+export const homeCompletion = (coins: number) => local(
+  'Поручение завершено. Доска роста у Гулчехры. +' + coins + ' монет.',
+  'Супориш анҷом ёфт. Тахтаи қад назди Гулчеҳра аст. +' + coins + ' танга.',
+  'Errand complete. The growth board is beside Gulchehra. +' + coins + ' coins.',
+);

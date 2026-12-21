@@ -14,7 +14,7 @@ import { ASHT_WATER as A, ASHT_WATER_ID, ASHT_WATER_REWARD } from '../world/asht
 import { OBSERVATORY as O, OBSERVATORY_REWARD } from '../world/observatory';
 import { FANN_TRAIL as F, FANN_TRAIL_REWARD } from '../world/fann-trail';
 import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
-import { HOME as H, HOME_REWARD } from '../world/flooded-home';
+import { HOME as H, HOME_REWARD, isExpeditionHomeStairs } from '../world/flooded-home';
 import { RATING as R, RATING_REWARD } from '../world/rafik-rating';
 import { SURVEY as Q, SURVEY_REWARD } from '../world/tugai-survey';
 import { SOGD_SHUTTERS } from '../world/sogd-shutters';
@@ -461,17 +461,35 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
 }, {
   id: 'flooded_home', giver: 'gulchehra',
   get name() { return local('Затопленный дом', 'Хонаи зери об', 'The Flooded House'); },
-  known: s => !atlas && flag(s, H.quest) > 0,
+  known: s => !atlas && (flag(s, H.quest) > 0 || flag(s, H.rubbing) > 0),
   done: s => !atlas && finished(s, 'flooded_home'),
-  hint: s => flag(s, H.kitchen)
-    ? local('Ты осмотрел полку. Вернись к Гулчехре тем же подводным ходом, к звонку.',
-      'Рафро дидӣ. Аз ҳамон роҳи зери об назди Гулчеҳра ва занг баргард.',
-      'You inspected the shelf. Take the same underwater passage back to Gulchehra at the bell.')
-    : local('Нырни за калиткой слева от звонка. В кухне выйди на сухую полку и осмотри чашку.',
+  hint: s => {
+    if (flag(s, H.rubbing)) return local(
+      'Верни бумажный оттиск Гулчехре у звонка. Косяк остаётся в доме.',
+      'Нақши коғазиро назди занг ба Гулчеҳра баргардон. Чаҳорчӯба дар хона мемонад.',
+      'Bring the paper rubbing to Gulchehra at the bell. The doorframe stays in the house.');
+    if (!flag(s, H.kitchen)) return local(
+      'Нырни за калиткой слева от звонка. В кухне выйди на сухую полку и осмотри чашку.',
       'Паси даричаи чапи занг ғӯта зан. Дар ошхона ба рафи хушк баро ва пиёларо аз назар гузарон.',
-      'Dive beyond the gate left of the bell. In the kitchen, climb onto the dry ledge and inspect the cup.'),
-  get after() { return local('Гулчехра сохранила память о доме.', 'Гулчеҳра ёди хонаашро нигоҳ дошт.', 'Gulchehra kept the memory of home.'); },
-  get reward() { return local('Семейная память', 'Ёди хонавода', 'A family memory'); },
+      'Dive beyond the gate left of the bell. In the kitchen, climb onto the dry ledge and inspect the cup.');
+    const stairs = getRoom('l_home_stairs');
+    if (!stairs || !isExpeditionHomeStairs(stairs)) return local(
+      'Ты осмотрел полку. Вернись к Гулчехре тем же подводным ходом, к звонку.',
+      'Рафро дидӣ. Аз ҳамон роҳи зери об назди Гулчеҳра ва занг баргард.',
+      'You inspected the shelf. Take the same underwater passage back to Gulchehra at the bell.');
+    if (flag(s, H.raised)) return local(
+      'Дождись, пока створка всплывёт. Встань на неё под отметками и сними оттиск.',
+      'То боло баромадани палла мунтазир шав. Болои он, зери нишонаҳо, истода нақшро ба коғаз гир.',
+      'Wait for the shutter to reach the top. Stand on it below the marks to take a rubbing.');
+    return local(
+      'На лестнице западнее кухни нырни к скобе под створкой. Отцепи её под водой.',
+      'Дар зинаҳои ғарби ошхона ба қулфаки зери палла ғӯта зан. Онро зери об раҳо кун.',
+      'At the stairs west of the kitchen, dive to the catch beneath the shutter and release it underwater.');
+  },
+  get after() { return local('На новой доске отмечен рост внучки; старый косяк остался в доме.',
+    'Дар тахтаи нав қади наберааш нишон шудааст; чаҳорчӯбаи кӯҳна дар хона монд.',
+    'The new board marks her granddaughter’s height. The old doorframe stayed in the house.'); },
+  get reward() { return local('65 монет и доска роста у звонка', '65 танга ва тахтаи қад назди занг', '65 coins and a growth board at the bell'); },
 }, {
   id: 'flood_record', giver: 'sitora',
   get name() { return local('Девятая строка', 'Сатри нӯҳум', 'The Ninth Line'); },

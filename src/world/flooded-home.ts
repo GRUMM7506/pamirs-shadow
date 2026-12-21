@@ -21,3 +21,8 @@ export function isExpeditionHomeKitchen(r: HomeRoom): boolean {
   return r.id === 'l_home_kitchen' && r.x === -25 && r.y === -7 && r.w === 3 && r.h === 2 &&
     r.footprint?.join('/') === '111/101';
 }
+
+export function isExpeditionHomeStairs(r: HomeRoom): boolean {
+  return r.id === 'l_home_stairs' && r.x === -27 && r.y === -7 && r.w === 2 && r.h === 3 &&
+    r.footprint?.join('/') === '11/01/01';
+}

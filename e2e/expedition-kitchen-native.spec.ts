@@ -1,77 +1,13 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { MOVE } from '../src/config';
 import { BIT } from '../src/engine/input';
 import { HOME } from '../src/world/flooded-home';
 import { auditTouches,FannTouch,type FannWindow } from './fann-input';
-import type { CaissonNative } from './fixtures/caisson-native';
-import { bell,bellSlot,kitchen,kitchenAdvance,kitchenBoot,kitchenDialog,kitchenJournal,kitchenRead,kitchenUp,L,R,talkGulchehra,U,type KitchenRoute } from './fixtures/kitchen-native';
+import { bell,bellSlot,kitchen,kitchenAdvance,kitchenBoot,kitchenDialog,kitchenJournal,kitchenRead,kitchenUp,L,R,talkGulchehra } from './fixtures/kitchen-native';
+
+import { dry,enterKitchenViaBell,kitchenRoute as route,returnToGulchehraFromKitchenEast } from './fixtures/kitchen-plan';
 
 test.use({serviceWorkers:'block'});
-const dry={wet:false,flow:0,air:MOVE.airMax,hp:5,deaths:0};
-const route:KitchenRoute={
-  // Player-centre waypoints from the native route. Test inputs keep to water
-  // between real dry air stops; they never place the player.
-  deckToBellAir:async j=>{
-    await j.axes('Bell east deck to the existing raised stair',bell,[[L,'x','less',37.55,130]]);
-    await j.drive([L,'Space'],16);
-    await j.axes('Jump over old Bell stair into its main column',bell,[[L,'x','less',32.3,95]]);
-    await j.waterLeg('Approach new west air from the live upper column',bell,
-      [[13.65,11.75,.36,.23,235],[13.65,23.85,.34,.23],[5.8,23.85,.34,.23]],true);
-    return j.pocket('Bell west dry refuel before Kitchen');
-  },
-  bellAirToSeam:j=>j.waterLeg('Leave Bell west air after a real breath',bell,[[5.8,25.25,.35,.23],[2.1,25.25,.33,.23]],true),
-  bellSeamToAir:async j=>{
-    await j.waterLeg('Travel inward from the Guide Bell west seam',bell,[[5.8,25.25,.36,.23]],true);
-    return j.pocket('Bell west air after Kitchen return');
-  },
-  kitchenSeamToAir:async j=>{
-    await j.waterLeg('Swim in at east mouth below the first kitchen refuge',kitchen,[[81.75,9.72,.39,.25]],true);
-    return j.pocket('First Kitchen dry air');
-  },
-  kitchenAirToSeam:j=>j.waterLeg('Leave the kitchen air by the wet eastern throat',kitchen,[[81.75,9.98,.36,.13],[87.3,9.98,.34,.14]],true),
-  entryToUnderStove:async j=>{
-    await kitchenEastToMiddle(j);
-    await j.pocket('Kitchen middle amber hood before west leg');
-    return j.waterLeg('Descend below the workbench instead of passing through its wall',kitchen,
-      [[47.75,10.55,.38,.24],[25.2,10.55,.4,.25,265],[25.2,29.8,.34,.24,225],[16.85,29.8,.4,.24]],true);
-  },
-  underStoveToShelf:async j=>{
-    // Jump with the head dry while feet are still wet. Waiting for
-    // inWater=false here misses the legitimate swim-jump window.
-    await j.axes('Swim up under the real stove opening',kitchen,[[U,'y','less',27.8,130]]);
-    await j.drive([R,'Space'],15);
-    await j.axes('Voluntary stove reading from dry floor',kitchen,[[R,'x','more',20.6,115]]);
-    await j.drive([],18);
-    return j.pocket('Dry stove shelf before touching the prop');
-  },
-  shelfToEntryAir:async j=>{
-    await j.waterLeg('Stove shelf to middle amber hood',kitchen,
-      [[16.85,30.05,.37,.13],[25.2,30.05,.36,.14],[25.2,16.1,.38,.24],[41.8,10.45,.4,.24,230],[47.75,10.45,.41,.24]],true);
-    await j.pocket('Refill intermediate air before returning east');
-    await j.waterLeg('Middle air around the east lintel',kitchen,[[47.75,10.35,.38,.24],[71.25,10.35,.4,.24,285],[72.15,12.9,.39,.25],[81.75,12.9,.4,.24]],true);
-    return j.pocket('Refill fully at departing Kitchen hood');
-  },
-};
-
-function kitchenEastToMiddle(j:CaissonNative){
-  return j.waterLeg('Kitchen east air around the lintel to the middle collar',kitchen,
-    [[81.75,12.9,.38,.24],[72.15,12.9,.39,.24],[71.25,10.35,.4,.23],[47.75,10.35,.4,.24,285]],true);
-}
-
-async function enterAndSurface(j:CaissonNative,info:TestInfo){
-  await route.deckToBellAir(j);
-  await route.bellAirToSeam(j);
-  expect(await j.state()).toMatchObject({room:bell,wet:true,hp:5,deaths:0});
-  await j.through([L],kitchen,76);
-  await j.capture(info,'kitchen-wet-mouth-physical-entry');
-  expect(await route.kitchenSeamToAir(j)).toMatchObject({room:kitchen,...dry});
-}
-
-async function stone(page:Page){
-  // The future side is behind the intact thick west wall. It is not a
-  // long, visible, breathable branch for the player to run into.
-  expect(await kitchenRead(page)).toMatchObject({room:kitchen,westStone:true,visitedStairs:false});
-}
 
 test('Kitchen • an unfinished talk leaves the actual Bell west grille closed',async({page},info)=>{
   const j=await kitchenBoot(page,{routeGuidance:'help'});
@@ -106,7 +42,7 @@ test('Kitchen • actual Gulchehra acceptance and dry reading survive a complete
   expect((await j.save()).flags[HOME.quest]).toBe(1);
   expect(await kitchenJournal(page,j,'quest')).toMatchObject({page:'journal',
     home:[{name:'Затопленный дом',hint:expect.stringMatching(/калиткой слева от звонка.*сухую полку/u),done:false}]});
-  await enterAndSurface(j,info);
+  await enterKitchenViaBell(j,info);
   await j.capture(info,'kitchen-first-air-on-native-entry');
 
   await route.entryToUnderStove(j);
@@ -117,7 +53,7 @@ test('Kitchen • actual Gulchehra acceptance and dry reading survive a complete
   await route.underStoveToShelf(j);
   expect(await kitchenRead(page)).toMatchObject({room:kitchen,wet:false,headWet:false,grounded:true,seen:0});
   await j.capture(info,'kitchen-dry-stove-before-voluntary-reading');
-  expect(await kitchenRead(page)).toMatchObject({westStone:true,visitedStairs:false});
+  expect(await kitchenRead(page)).toMatchObject({westStone:false,visitedStairs:false});
   await kitchenUp(j);
   expect((await kitchenDialog(page))?.size).toBe(2);
   await kitchenAdvance(page,j,true);
@@ -126,20 +62,9 @@ test('Kitchen • actual Gulchehra acceptance and dry reading survive a complete
   await kitchenAdvance(page,j);
   expect(await kitchenRead(page)).toMatchObject({quest:1,seen:1,coins:before.coins,protectedFlags:before.protectedFlags});
   expect((await j.save()).flags[HOME.kitchen]).toBe(1);
-  await stone(page);
+  expect(await kitchenRead(page)).toMatchObject({visitedStairs:false});
   await route.shelfToEntryAir(j);
-  await route.kitchenAirToSeam(j);
-  expect(await j.through([R],bell,75)).toMatchObject({room:bell,hp:5,deaths:0});
-  expect(await route.bellSeamToAir(j)).toMatchObject({room:bell,...dry});
-  await j.capture(info,'guide-bell-air-after-kitchen-return');
-  await j.waterLeg('From the optional west air back to the old guided deck',bell,[
-    [5.8,23.85,.34,.24],[13.65,23.85,.34,.24],[13.65,11.75,.35,.23],[31.7,11.65,.38,.24,235],
-  ],true);
-  await j.axes('Surface with feet wet beside the original main Bell deck',bell,[[U,'y','less',10.15,120]]);
-  await j.drive([R,'Space'],19);
-  await j.axes('Jump back over old Bell seawall onto the f10 board',bell,[[R,'x','more',36.8,130]]);
-  await j.axes('Walk back to Gulchehra along the original deck',bell,[[R,'x','more',50.85,145]]);
-  await j.drive([],13);
+  await returnToGulchehraFromKitchenEast(j,info);
   expect(await kitchenRead(page)).toMatchObject({room:bell,...dry,quest:1,seen:1,grounded:true});
   expect((await talkGulchehra(page,j))?.lines[0]).toMatch(/ждала, что я вернусь/u);
   await j.capture(info,'kitchen-real-round-trip-back-to-gulchehra');
@@ -148,7 +73,7 @@ test('Kitchen • actual Gulchehra acceptance and dry reading survive a complete
   expect(j.minAir(),'both directions keep a grace period before oxygen exhaustion').toBeGreaterThanOrEqual(60);
   await j.boot();
   expect(await kitchenRead(page)).toMatchObject({quest:1,seen:1,hp:5,coins:before.coins,protectedFlags:before.protectedFlags});
-  expect(await kitchenJournal(page,j,'quest')).toMatchObject({page:'journal',home:[{hint:expect.stringMatching(/Вернись к Гулчехре.*к звонку/u),done:false}]});
+  expect(await kitchenJournal(page,j,'quest')).toMatchObject({page:'journal',home:[{hint:expect.stringMatching(/лестнице западнее кухни.*скобе/u),done:false}]});
   expect(await kitchenRead(page)).toMatchObject({quest:1,seen:1,coins:before.coins,protectedFlags:before.protectedFlags});
 });
 

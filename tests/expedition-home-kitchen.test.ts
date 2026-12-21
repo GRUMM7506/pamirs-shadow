@@ -128,11 +128,11 @@ test('101 exact quest-gated faces keep every future Kitchen exit solid and the a
   const marks=previewOpenings(bell,kitchen,-1,1);
   expect(marks.map(o=>[o.verticalTravel,o.x,o.y,o.gates])).toEqual([23,24,25,26].map(y=>[false,-1,y,[KITCHEN_GATE]]));
   expect(previewOpenings(kitchen,bell,3,0).map(o=>[o.x,o.y,o.gates])).toEqual([6,7,8,9].map(y=>[89,y,[KITCHEN_GATE]]));
-  expect(roomInfos().get(KITCHEN_ROOM)?.doors.map(d=>d.to)).toEqual([KITCHEN_GUIDE_ROOM]);
+  expect(roomInfos().get(KITCHEN_ROOM)?.doors.map(d=>d.to).sort()).toEqual([KITCHEN_GUIDE_ROOM,'l_home_stairs'].sort());
   const map=parseRoom(kitchen).map;
   for(const b of boundaries(kitchen))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===89&&y>=6&&y<=10?T.WATER:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x===89||x===0)&&y>=6&&y<=10?T.WATER:T.SOLID);
   }
   const prior=parseRoom(bell);
   for(let y=23;y<=27;y++)for(let x=0;x<=10;x++)expect(prior.map.get(x,y)).toBe(T.WATER);
@@ -191,12 +191,12 @@ test('valid completed address remains escapable; incompatible imports recover dr
   expect([withoutSwim.p.def.id,withoutSwim.p.player.inWater,save.flags[KITCHEN_GATE],save.coins]).toEqual(['l_cave',false,2,63]);
 });
 
-test('future Stairs are physical rock even after comparison and a deliberate west Dash',()=>{
+test('the Stairs collar shoulders remain physical rock after comparison and a deliberate west Dash',()=>{
   const save=newSave();save.abilities.push('swim','dash');save.flags[KITCHEN_GATE]=1;save.flags[HOME.kitchen]=1;
-  const j=fixture(save,KITCHEN_ROOM,12.75,10.15,false);
+  const j=fixture(save,KITCHEN_ROOM,12.75,13.15,false);
   j.tick(40,'left');j.tick(1,'left','dash');j.tick(28,'left');
   expect(j.p.def.id,j.status()).toBe(KITCHEN_ROOM);expect(j.p.hp,j.status()).toBe(5);
-  for(let y=6;y<=10;y++)expect(j.p.map.get(0,y)).toBe(T.SOLID);
+  for(const y of [4,5,11,12])expect(j.p.map.get(0,y)).toBe(T.SOLID);
 });
 
 test('the new return pocket leads safely back up to Gulchehra on the original deck',()=>{
@@ -222,11 +222,12 @@ test('a bounded validator sees the real Swim/quest gate and the dry inspection s
       :y===84?r.slice(0,13)+'####'+r.slice(17):r),
     ents:bell.ents!.filter(e=>e.type!=='gate'||e.flag===KITCHEN_GATE),
   };
-  const blocked=validateWorld([room,kitchen],{start:KITCHEN_GUIDE_ROOM,final:KITCHEN_ROOM});
+  const kitchenOnly={...kitchen,rows:kitchen.rows.map((r,y)=>y>=6&&y<=10?'#'+r.slice(1):r),ents:kitchen.ents!.filter(e=>!(e.type==='gate'&&e.x===0))};
+  const blocked=validateWorld([room,kitchenOnly],{start:KITCHEN_GUIDE_ROOM,final:KITCHEN_ROOM});
   expect(blocked.reachableRooms).toBe(1);
   room.ents.push({type:'shrine',x:49,y:10,ability:'swim'});
   let keys:ReadonlySet<string>=new Set();
-  const ready=validateWorld([room,kitchen],{start:KITCHEN_GUIDE_ROOM,final:KITCHEN_ROOM,onReach:k=>{keys=k;}});
+  const ready=validateWorld([room,kitchenOnly],{start:KITCHEN_GUIDE_ROOM,final:KITCHEN_ROOM,onReach:k=>{keys=k;}});
   expect(ready.errors).toEqual([]);
   expect(ready.reachableRooms).toBe(2);
   expect(keys.has('flag:'+KITCHEN_GATE)).toBe(true);

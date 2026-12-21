@@ -1,3 +1,4 @@
+import { isAuthoredHomeStairs,STAIRS_LAYOUT } from '../src/world/expedition-home-stairs';
 import { SPILLWAY_LATCH,isAuthoredPierSpillway } from '../src/world/expedition-pier-spillway';
 import { CAISSON_LATCH,isAuthoredPierCaissons } from '../src/world/expedition-pier-caissons';
 import { MILL_DRIVE_LAYOUT,isAuthoredMillDrive } from '../src/world/expedition-mill-drive';
@@ -70,6 +71,13 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
           for (let y=e.y;y<e.y+4;y++) expect(map.get(x,y),label).toBe(T.WATER);
           expect(map.get(x,e.y+4),label).toBe(T.SOLID);
         }
+        continue;
+      }
+      if (isAuthoredHomeStairs(room)&&e.type==='floodedHome'&&e.part==='rubbing') {
+        const {rubbing,raft}=STAIRS_LAYOUT;
+        expect([e.x,e.y,rubbing.y+1],label).toEqual([rubbing.x,rubbing.y,raft.top]);
+        expect(map.get(e.x,raft.top),label).toBe(T.EMPTY);
+        expect(ents.some(r=>r.type==='homeRaft'&&r.x===raft.x&&r.y===raft.bottom),label).toBe(true);
         continue;
       }
       if (!suspended.has(e.type))

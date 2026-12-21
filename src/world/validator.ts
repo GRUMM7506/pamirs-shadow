@@ -1,5 +1,6 @@
 import { MILL_DRIVE_BRAKE,isAuthoredMillDrive } from './expedition-mill-drive';
 import { CAISSON_LATCH,isAuthoredPierCaissons } from './expedition-pier-caissons';
+import { isAuthoredHomeStairs,STAIRS_LAYOUT } from './expedition-home-stairs';
 import { isAuthoredKitchen,KITCHEN_GUIDE_ROOM } from './expedition-home-kitchen';
 import { SPILLWAY_LATCH,isAuthoredPierSpillway } from './expedition-pier-spillway';
 import { BASIN_LATCHES,BASIN_RECORD,isAuthoredSettlingBasin } from './expedition-pier-settling-basin';
@@ -417,8 +418,10 @@ function buildVRoom(def: RoomDef): VRoom {
       for (let i = 0; i < CAVE_BRACE_W; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + CAVE_BRACE);
     if (e.type === 'cliffStep')
       for (let i = 0; i < CLIFF_STEP_WIDTH; i++) extraSupport.set(`${e.x + i},${e.y}`, 'flag:' + (e.manual === true ? CLIFF.crossing : CLIFF.braced));
-    if (e.type === 'homeRaft')
-      for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${HOME_RAFT_Y}`, 'flag:' + H.raised);
+    if (e.type === 'homeRaft') {
+      const top=isAuthoredHomeStairs(def)?STAIRS_LAYOUT.raft.top:HOME_RAFT_Y;
+      for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${top}`, 'flag:' + H.raised);
+    }
     if (e.type === 'anchor' || e.type === 'rescueAnchor' || e.type === 'returnVane')
       anchors.push({ x: e.x, y: e.y, ...(e.type==='returnVane'&&isAuthoredReturnVane(def)?{vane:true}: {}) });
     if (e.type === 'reliefReturnAnchor') anchors.push({ x: e.x, y: e.y, requires: 'flag:pamir_relief_done' });
@@ -706,8 +709,10 @@ export function validateWorld(
           ...(r.def.id===KITCHEN_GUIDE_ROOM&&r.def.footprint?.[1]==='10'?{stand:{x:e.x,y:e.y}}:{}) });
         if (e.part === 'kitchen') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.kitchen,
           ...(isAuthoredKitchen(r.def)?{need:['ab:swim','flag:'+H.quest],stand:{x:e.x,y:e.y}}:{need:'flag:' + H.quest}) });
-        if (e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.raised, need: 'flag:' + H.kitchen });
-        if (e.part === 'rubbing') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.rubbing, need: 'flag:' + H.raised });
+        if (e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.raised,
+          need:isAuthoredHomeStairs(r.def)?['ab:swim','flag:'+H.quest,'flag:'+H.kitchen]:'flag:'+H.kitchen });
+        if (e.part === 'rubbing') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.rubbing,
+          ...(isAuthoredHomeStairs(r.def)?{need:['ab:swim','flag:'+H.quest,'flag:'+H.kitchen,'flag:'+H.raised],stand:{x:e.x,y:e.y}}:{need:'flag:'+H.raised}) });
       }
       if (e.type === 'rafikRating') {
         if (e.part === 'phone') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + R.quest });
