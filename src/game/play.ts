@@ -1,3 +1,4 @@
+import {isAuthoredFannAir} from '../world/fann-air-pockets';
 import {chasmArchitecture} from '../gfx/expedition-chasm';
 import { BAT_HALL, BAT_HALL_LAYOUT } from '../world/expedition-bat-hall';
 import { TRAIL_MARKS_LAYOUT, TRAIL_MARKS_ROOM } from '../world/expedition-trail-marks';
@@ -69,6 +70,7 @@ import { WING_SHRINE_ROOM, wingCheckpoint } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM, mazeCheckpoint } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM, rootsCheckpoint } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM, ascentCheckpoint, isAuthoredFannAscent } from '../world/fann-ascent';
+import { FANN_AIR_ROOM, airCheckpoint } from '../world/expedition-fann-air';
 import { FANN_DRAIN_ROOM, drainCheckpoint, isAuthoredFannDrain } from '../world/fann-drain';
 import { FANN_SIPHON_ROOM, isAuthoredFannSiphon, siphonCheckpoint } from '../world/fann-siphon';
 import { FANN_BELLOWS_ROOM, bellowsCheckpoint } from '../world/fann-bellows';
@@ -455,7 +457,7 @@ export class Play implements Scene, PlayerHost {
   get sustainedSwimCurrent(): boolean { return expedition && !atlas && !!this.def && isAuthoredFannSiphon(this.def); }
   get plungePool(): boolean { return expedition && !!fallsLayout[this.def?.id]; }
   current(x: number, y: number): number {
-    if ((this.sustainedSwimCurrent || (expedition && !atlas && !!this.def && (isAuthoredPierCaissons(this.def)||isAuthoredPierSpillway(this.def)||isAuthoredSettlingBasin(this.def)))) && this.map.at(x, y) !== T.WATER) return 0;
+    if ((this.sustainedSwimCurrent || (expedition && !atlas && !!this.def && (isAuthoredPierCaissons(this.def)||isAuthoredPierSpillway(this.def)||isAuthoredSettlingBasin(this.def)||isAuthoredFannAir(this.def)))) && this.map.at(x, y) !== T.WATER) return 0;
     const falls = expedition && fallsLayout[this.def.id];
     if (falls && y >= falls.surface*TILE && this.map.at(x,y) === T.WATER) {
       for (const [center,width] of falls.streams) {
@@ -636,6 +638,7 @@ export class Play implements Scene, PlayerHost {
                     : id === FANN_ECHO_ROOM ? echoCheckpoint(this.save.flags)
                       : id === FANN_WELL_ROOM ? wellCheckpoint(this.save.flags, this.save.bosses)
                         : id === FANN_DARK_ROOM ? darkCheckpoint(this.save.flags, this.save.bosses)
+                          : id === FANN_AIR_ROOM ? airCheckpoint(this.save.flags, this.save.bosses)
                           : id === FANN_DRAIN_ROOM ? drainCheckpoint(this.save.flags, this.save.bosses)
                             : id === FANN_SIPHON_ROOM ? siphonCheckpoint(this.save)
                               : id === FANN_BELLOWS_ROOM ? bellowsCheckpoint(this.save)

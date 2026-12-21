@@ -24,7 +24,7 @@ test('the original Drain roof is a dry reciprocal hatch without a secret, abilit
   }
   for(const edge of boundaries(drain))for(let i=0;i<edge.length;i++){
     const x=edge.x+(edge.dy?i:0),ty=edge.y+(edge.dx?i:0);
-    expect(dm.get(x,ty),`tile ${x},${ty}`).toBe((ty===y&&x>=l&&x<=r)||(ty===50&&x>=13&&x<=16)?T.EMPTY:T.SOLID);
+    expect(dm.get(x,ty),`tile ${x},${ty}`).toBe((ty===y&&x>=l&&x<=r)||(ty===50&&x>=13&&x<=16)||(x===59&&ty>=23&&ty<=27)?T.EMPTY:T.SOLID);
   }
 });
 

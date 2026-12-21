@@ -5,7 +5,8 @@ import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
 import type { Title } from '../src/ui/title';
 import { BIT } from '../src/engine/input';
-import { auditTouches, type FannWindow } from './fann-input';
+import { auditTouches, FannTouch, type FannWindow } from './fann-input';
+import { T } from '../src/engine/tilemap';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -95,7 +96,11 @@ async function journey(page:Page,{spawn=well,abilities=kit,proof=1,rewards={},la
     return (p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id;
   });
   const landed=await boot();
-  return {tick,read,keys,advance,cross,walk,preview,snap,boot,landed};
+  const live=(run:boolean)=>page.evaluate(run=>{
+    const loop=(window as unknown as W).__loop;
+    if(run)loop.start();else loop.stop();
+  },run);
+  return {tick,read,keys,advance,cross,walk,preview,snap,boot,landed,live};
 }
 type J=Awaited<ReturnType<typeof journey>>;
 const raw=(page:Page)=>page.evaluate(slot=>localStorage.getItem(slot),slot);
@@ -252,11 +257,11 @@ test('Отвод ручья: старое оглашение нельзя под
 
 type Sample={x:number;y:number;hp:number;air:number;wet:boolean;swimming:boolean;current:number};
 type Stroke=(keys:string[],n:number)=>Promise<unknown>;
-async function swimTo(j:J,stroke:Stroke,x:number,y:number,trace:Sample[]){
+async function swimTo(j:J,stroke:Stroke,x:number,y:number,trace:Sample[],room=drain){
   for(let i=0;i<100;i++){
     const s=await j.read(),dx=x-s.x,dy=y-s.y;
     trace.push(s);
-    if(s.room!==drain||s.hp!==5)throw new Error('The attempted swim left the dry/wet room or lost hearts: '+JSON.stringify(s));
+    if(s.room!==room||s.hp!==5)throw new Error('The attempted swim left the dry/wet room or lost hearts: '+JSON.stringify(s));
     const keys=[];
     if(Math.abs(dx)>.35)keys.push(dx<0?left:right);
     if(Math.abs(dy)>.26)keys.push(dy<0?up:down);
@@ -295,7 +300,7 @@ async function westDry(j:J,trace:Sample[]){
   await feet(j,drain,33);
 }
 
-test('Отвод ручья: настоящий заплыв под камнем туда и назад с воздухом, тихой находкой и запечатанными гранями',async({page},info)=>{
+test('Отвод ручья: настоящий заплыв под камнем туда и назад с воздухом, тихой находкой и прежним нижним бортом',async({page},info)=>{
   test.setTimeout(80000);
   const j=await journey(page,{abilities:advanced,rewards:{...legacy,'boss:dark':0}});
   const before=await raw(page),prev=await j.read();
@@ -334,8 +339,9 @@ test('Отвод ручья: настоящий заплыв под камнем
   await j.snap(info,'fann-drain-real-f45-basin-floor-future-siphon-stone');
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [Array.from({length:5},(_,i)=>p.map.get(59,23+i)),Array.from({length:4},(_,i)=>p.map.get(44+i,45))];
-  })).toEqual([[1,1,1,1,1],[1,1,1,1]]);
+    // The new Air lane is deliberately ABOVE this old bench and basin floor.
+    return [Array.from({length:5},(_,i)=>p.map.get(59,23+i)),p.map.get(59,35),Array.from({length:4},(_,i)=>p.map.get(44+i,45))];
+  })).toEqual([[0,0,0,0,0],1,[1,1,1,1]]);
   // The deliberate bottom inspection is not part of the ordinary west dive.
   // Take fresh air on the right before measuring that return leg.
   await swimTo(j,j.keys,49.9,36.7,inspection);
@@ -387,7 +393,11 @@ test('Отвод ручья: доверенный одиночный стик с
       const x=keys.includes(left)?-1:keys.includes(right)?1:0,y=keys.includes(up)?-1:keys.includes(down)?1:0;
       const bits=(x<0?BIT.left:x>0?BIT.right:0)|(y<0?BIT.up:y>0?BIT.down:0);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[coords[x+','+y]!]});
-      expect(await page.evaluate(bits=>(window as unknown as W).__game.input.touchMask&bits,bits)).toBe(bits);
+      // CDP dispatch can resolve before the real touchmove reaches the input
+      // source. Do not step the game until all requested directions arrived.
+      const directions=BIT.left|BIT.right|BIT.up|BIT.down;
+      await page.waitForFunction(({bits,directions})=>
+        ((window as unknown as W).__game.input.touchMask&directions)===bits,{bits,directions},{timeout:2500});
       await j.tick(n);
     };
     await wellToMouth(page,j);
@@ -422,4 +432,335 @@ test('Отвод ручья: доверенный одиночный стик с
     expect((await hardware()).trusted.pointerdown).toBe(2);
     await j.snap(info,'fann-drain-trusted-touch-swim-and-refill');
   }finally{await context.close();}
+});
+
+const bolt='k_fann_bolt',negative='x_negative';
+const ceilingMouth=[103,0,4,1] as const;
+const negativeMouth=[119,6,1,5] as const;
+const noFuture=[bolt,negative,siphon];
+const dryAir={room:airPocket,hp:5,air:600,ground:true,wet:false,swimming:false,deaths:0,current:0};
+
+async function approachAir(j:J){
+  await inlet(j);
+  await j.walk(shaftX,.24);
+  await j.tick(17);
+  await feet(j,drain,12);
+  for(const f of [15,18,21,24,27])await descend(j,drain,f);
+  return feet(j,drain,27);
+}
+
+/** Native grounded steering as used by the measured new inspection deck. */
+async function airHop(page:Page,j:J,target:number,floor:number,room=airPocket){
+  await j.tick(2);
+  await page.keyboard.down(jump);
+  try{
+    for(let i=0;i<24;i++){
+      const s=await j.read(),dx=target-s.x;
+      await j.keys(Math.abs(dx)<.19?[]:[dx>0?right:left],1);
+    }
+  }finally{await page.keyboard.up(jump);}
+  for(let i=0;i<32;i++){
+    const s=await j.read(),dx=target-s.x;
+    if(s.ground&&s.y===floor&&Math.abs(dx)<.35){await j.tick(6);return feet(j,room,floor);}
+    await j.keys(Math.abs(dx)<.19?[]:[dx>0?right:left],1);
+  }
+  return feet(j,room,floor);
+}
+async function towardEastAir(page:Page,j:J,target:number){
+  for(const [x,f] of [[22.2,11],[25.4,9],[48.35,11],[51.3,10],[71.1,11],[74.45,9]]){
+    if(x>target)break;
+    if(f===11){await j.walk(x,.22);await feet(j,airPocket,11);}
+    else await airHop(page,j,x,f);
+  }
+  await j.walk(target,.22);
+  return feet(j,airPocket,11);
+}
+async function towardWestAir(page:Page,j:J){
+  for(const [from,to,f] of [[85.3,81.05,9],[60.1,56.25,10],[36.95,33.1,9]]){
+    await j.walk(from,.25);
+    await airHop(page,j,to,f);
+  }
+  await j.walk(4.8,.24);
+  return feet(j,airPocket,11);
+}
+
+async function enterAir(j:J){
+  await approachAir(j);
+  await j.cross(right,airPocket,220);
+  await j.tick(24);
+  return feet(j,airPocket,11);
+}
+
+async function leaveAir(j:J){
+  await j.cross(left,drain,220);
+  await j.tick(24);
+  return feet(j,drain,28);
+}
+
+type Box=readonly [number,number,number,number];
+/** Observe actual painted bubble pixels while forwarding every Canvas call. */
+async function bubblePixels(page:Page){
+  return page.evaluate(()=>{
+    let visible=0;
+    const context=CanvasRenderingContext2D.prototype;
+    const original=context.fillRect;
+    context.fillRect=function(x,y,w,h){
+      if(w===1&&h===1&&(this.fillStyle==='#a9d5d3'||this.fillStyle==='#658f96'))visible++;
+      original.call(this,x,y,w,h);
+    };
+    try{(window as unknown as W).__game.render(1);}finally{context.fillRect=original;}
+    return visible;
+  });
+}
+
+async function readAir(page:Page,boxes:readonly Box[]=[]){
+  return page.evaluate(({boxes,water,solid,future})=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const z=p.player;
+    const bubbles=p.ents.filter(e=>!e.dead&&'bubbles'in e&&'renderEmit'in e)
+      .map(e=>e as unknown as {x:number;y:number;bubbles:{x:number;y:number;age:number}[]})
+      .flatMap(e=>e.bubbles.map(b=>({x:b.x/16,y:b.y/16,age:b.age,
+        wet:p.map.at(b.x,b.y)===water,blocked:p.map.solidRect(b.x,b.y,1,1)})));
+    const rock=(x:number,y:number,w:number,h:number)=>Array.from({length:w*h},(_,i)=>
+      p.map.get(x+i%w,y+Math.floor(i/w))).every(t=>t===solid);
+    const sign=p.ents.filter(e=>!e.dead&&'show'in e&&'text'in e)
+      .map(e=>e as unknown as {show:number;text:string}).filter(e=>e.show>.65).map(e=>e.text);
+    return {room:p.def.id,headWet:p.map.at(z.cx,z.body.y+4)===water,air:z.air,wet:z.inWater,swimming:z.swimming,
+      center:z.cy/16,foot:z.bottom/16,x:z.cx/16,hp:p.hp,deaths:p.save.deaths,lighting:p.lighting,
+      flow:p.current(z.cx,z.cy),visited:p.save.visited.filter(r=>future.includes(r)),
+      newObjects:p.def.ents?.filter(e=>['gate','enemy','coins','heart','vessel','shrine','save','chest'].includes(e.type)).map(e=>e.type)??[],
+      sign,bubbles,rock:boxes.map(([x,y,w,h])=>rock(x,y,w,h)),lockedCamera:!!p.cam.lock};
+  },{boxes,water:T.WATER,solid:T.SOLID,future:noFuture});
+}
+
+test('Воздушный карман: старые доски Отвода ведут в настоящую сухую штольню без навыков и обратно',async({page},info)=>{
+  const j=await journey(page,{abilities:[],lang:'ru'});
+  const before=await raw(page);
+  expect(j.landed).toMatchObject({room:well,abilities:[],air:600,...oldProgress});
+  await enterDrain(page,j,info);
+  await approachAir(j);
+  expect((await j.read()).visited).not.toContain(airPocket);
+  await j.walk(54.3,.23);
+  expect(await feet(j,drain,28)).toMatchObject({current:0});
+  const collar=await readAir(page,[[43,23,17,5],[44,22,16,1],[43,28,17,1]]);
+  expect(collar).toMatchObject({rock:[false,true,true],headWet:false,flow:0});
+  await j.snap(info,'fann-air-native-old-rock-is-now-a-walkable-dry-collar');
+  await j.cross(right,airPocket,145);
+  await j.tick(24);
+  expect(await feet(j,airPocket,11)).toMatchObject({...dryAir,abilities:[],...oldProgress});
+  expect(await readAir(page)).toMatchObject({newObjects:[],flow:0,visited:[],lockedCamera:false});
+  await j.snap(info,'fann-air-real-dry-arrival-with-no-abilities');
+  await towardEastAir(page,j,94.45);
+  for(const f of [14,17,20])await descend(j,airPocket,f);
+  await j.snap(info,'fann-air-dry-bank-without-swim');
+  for(const f of [17,14,11])await hop(j,airPocket,f);
+  await j.walk(115.25,.22);
+  for(const f of [14,17,20])await descend(j,airPocket,f);
+  for(const f of [17,14,11])await hop(j,airPocket,f);
+  await towardWestAir(page,j);
+  await leaveAir(j);
+  await j.walk(44.85,.23);
+  await airHop(page,j,40.65,27,drain);
+  await northHatch(page,j);
+  await outToWell(j);
+  expect(await raw(page)).toBe(before);
+  await j.snap(info,'fann-air-real-return-through-original-drain-checkpoint-route');
+});
+
+test('Воздушный карман: старый защёлкнутый засов не даёт новых выходов или наград',async({page},info)=>{
+  const historic={...legacy,k_fann_chain:8,'boss:dark':1,'map:secrets':1,'design:discover_x_negative':1};
+  const j=await journey(page,{spawn:drain,abilities:advanced,rewards:historic,lang:'tg'});
+  const before=await raw(page);
+  await enterAir(j);
+  const observed=await readAir(page,[ceilingMouth,negativeMouth]);
+  expect(observed).toMatchObject({rock:[true,true],visited:[],newObjects:[]});
+  expect(await j.read()).toMatchObject({flags:historic,abilities:advanced,...oldProgress});
+  await towardEastAir(page,j,104.55);
+  await j.tick(75);
+  expect((await readAir(page)).bubbles.some(b=>b.wet)).toBe(true);
+  expect(await bubblePixels(page)).toBe(0);
+  await j.keys([jump],34,20);
+  expect(await feet(j,airPocket,11)).toMatchObject({abilities:advanced});
+  await j.walk(117.65,.23);
+  await j.cross([right,dash],negative,95);
+  expect(await feet(j,airPocket,11)).toMatchObject({flags:historic});
+  expect(await readAir(page,[ceilingMouth,negativeMouth])).toMatchObject({rock:[true,true],visited:[]});
+  await j.snap(info,'fann-air-historical-slot-keeps-both-future-faces-in-stone');
+  await towardWestAir(page,j);
+  await leaveAir(j);
+  expect(await raw(page)).toBe(before);
+});
+
+test('Воздушный карман: доверенный стик пересекает сухой проём в обе стороны',async({browser,baseURL},info)=>{
+  const context=await browser.newContext({viewport:{width:667,height:375},isMobile:true,hasTouch:true,
+    deviceScaleFactor:1,serviceWorkers:'block',baseURL});
+  try{
+    const page=await context.newPage();
+    await auditTouches(page);
+    const j=await journey(page,{spawn:drain,lang:'tg',abilities:[]});
+    await approachAir(j);
+    await j.walk(53.5,.22);
+    const touch=new FannTouch(page,await context.newCDPSession(page));
+    const stats=()=>page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
+    const initial=await stats();
+    await j.live(true);
+    try{
+      await touch.stick(43,0);
+      await touch.mask(BIT.right);
+      await expect.poll(async()=>(await j.read()).room,{timeout:9000}).toBe(airPocket);
+      await touch.release();
+      await expect.poll(async()=>(await j.read()).ground).toBe(true);
+      await j.snap(info,'fann-air-mobile-real-one-thumb-entry');
+      await touch.stick(-43,0);
+      await touch.mask(BIT.left);
+      await expect.poll(async()=>(await j.read()).room,{timeout:9000}).toBe(drain);
+      await touch.release();
+      await expect.poll(async()=>(await j.read()).ground).toBe(true);
+    }finally{await j.live(false);}
+    expect(await feet(j,drain,28)).toMatchObject({hp:5,deaths:0,abilities:[]});
+    const done=await stats();
+    expect(done).toMatchObject({synthetic:0,maxActive:1,keyboard:initial.keyboard});
+    expect(done.trusted.pointerdown??0).toBeGreaterThanOrEqual(2);
+    expect(done.trusted.pointermove??0).toBeGreaterThanOrEqual(2);
+    await j.snap(info,'fann-air-mobile-one-thumb-real-return-to-drain');
+  }finally{await context.close();}
+});
+
+/** Observe successive real air ticks, not synthetic low-air writes or a decorative timer. */
+async function holdUntilAir(page:Page,j:J,key:string,predicate:(s:Awaited<ReturnType<typeof readAir>>)=>boolean,
+    label:string,limit=220){
+  await page.keyboard.down(key);
+  try{
+    let s=await readAir(page);
+    for(let i=0;i<limit;i++){
+      if(predicate(s))return s;
+      await j.tick(1);
+      s=await readAir(page);
+      expect(s,label).toMatchObject({room:airPocket,hp:5,deaths:0});
+    }
+    throw new Error(label+': '+JSON.stringify(s));
+  }finally{await page.keyboard.up(key);}
+}
+
+async function holdRealAirLevel(page:Page,limit:number){
+  await page.keyboard.down(down);
+  try{
+    const observed=await page.evaluate(({result,room})=>{
+      const g=(window as unknown as W).__game;
+      let p=g.scene as Play,z=p.player,ticks=0;
+      while(ticks<575&&p.def.id===room&&p.hp===5&&z.inWater&&z.air>result){
+        ticks++;g.update();p=g.scene as Play;z=p.player;
+      }
+      return {room:p.def.id,ticks,air:z.air,hp:p.hp,deaths:p.save.deaths,wet:z.inWater,swimming:z.swimming};
+    },{result:limit,room:airPocket});
+    expect(observed).toMatchObject({room:airPocket,air:limit,hp:5,deaths:0,wet:true,swimming:true});
+    expect(observed.ticks).toBeGreaterThan(0);
+    return observed;
+  }finally{await page.keyboard.up(down);}
+}
+
+/** Directional swimmer input holds through the physical route, without teleporting or modifying air. */
+async function swimAirX(page:Page,to:number,dir:typeof left|typeof right){
+  await page.keyboard.down(dir);await page.keyboard.down(down);
+  try{
+    const spent=await page.evaluate(({to,dir,room})=>{
+      const g=(window as unknown as W).__game;
+      let p=g.scene as Play,ticks=0,minAir=p.player.air;
+      const done=()=>dir==='ArrowRight'?p.player.cx/16>=to:p.player.cx/16<=to;
+      while(ticks<175&&p.def.id===room&&p.hp===5&&!done()){
+        g.update();p=g.scene as Play;ticks++;
+        minAir=Math.min(minAir,p.player.air);
+      }
+      return {room:p.def.id,x:p.player.cx/16,ok:done(),minAir,hp:p.hp,deaths:p.save.deaths};
+    },{to,dir,room:airPocket});
+    expect(spent,JSON.stringify(spent)).toMatchObject({ok:true,room:airPocket,hp:5,deaths:0});
+    expect(spent.minAir).toBeGreaterThan(45);
+    return spent.minAir;
+  }finally{await page.keyboard.up(dir);await page.keyboard.up(down);}
+}
+
+async function diveBankAndBreathe(page:Page,j:J,info:TestInfo,east:boolean){
+  await holdUntilAir(page,j,east?left:right,s=>east?s.x<=110.75:s.x>=98.45,'physical bank departure');
+  await holdUntilAir(page,j,down,s=>s.center>=27.4&&s.headWet,'descend into the '+(east?'eastern':'western')+' water lane');
+  await holdRealAirLevel(page,170);
+  const low=await readAir(page);
+  expect(low).toMatchObject({air:170,headWet:true,wet:true});
+  expect(low.bubbles.length).toBeGreaterThan(0);
+  expect(low.bubbles.every(b=>b.wet&&!b.blocked)).toBe(true);
+  const spending=await swimAirX(page,104.55,east?left:right);
+  await j.keys([down],4);
+  expect(await bubblePixels(page)).toBeGreaterThan(0);
+  await j.snap(info,'fann-air-genuine-low-air-and-live-wet-bubbles-'+(east?'east':'west'));
+  const breath=await holdUntilAir(page,j,up,s=>!s.headWet,'breathable head under the stone bell');
+  expect(breath).toMatchObject({wet:true,hp:5,deaths:0});
+  expect(breath.air).toBeGreaterThan(45);
+  expect(breath.air).toBeLessThan(170);
+  await j.keys([up],3);
+  expect(await readAir(page)).toMatchObject({headWet:false,wet:true,air:breath.air+18});
+  await j.keys([left,jump],17,26);
+  await j.walk(102.45,.22);
+  await j.tick(80);
+  const refilling=await readAir(page);
+  expect(refilling).toMatchObject({room:airPocket,foot:24,air:600,headWet:false,wet:false,flow:0});
+  expect(refilling.air).toBeGreaterThan(breath.air);
+  expect(refilling.sign).toEqual([expect.stringMatching(/Catch your breath/iu)]);
+  expect(refilling.bubbles.every(b=>b.wet&&!b.blocked)).toBe(true);
+  await j.snap(info,'fann-air-native-dry-refill-in-stone-bell-'+(east?'east':'west'));
+  return Math.min(spending,breath.air);
+}
+
+async function outwardWetBank(page:Page,j:J,east:boolean){
+  await holdUntilAir(page,j,right,s=>s.x>=104.55,'walk into the bell mouth');
+  await holdUntilAir(page,j,down,s=>s.center>=26.25&&s.headWet,'dive out of the restored bell');
+  const air=await swimAirX(page,east?110.8:98.45,east?right:left);
+  const breath=await holdUntilAir(page,j,up,s=>!s.headWet,'actual exterior-water surface');
+  expect(breath.air).toBeGreaterThan(45);
+  await j.keys([east?right:left,jump],18,25);
+  await feet(j,airPocket,20);
+  await j.walk(east?115.25:94.45,.22);
+  return Math.min(air,breath.air);
+}
+
+test('Воздушный карман: два настоящих нырка с низким воздухом, сухой отдых и возврат без нового ключа',async({page},info)=>{
+  test.setTimeout(150_000);
+  const j=await journey(page,{spawn:drain,abilities:['swim'],lang:'en'});
+  const before=await raw(page);
+  await enterAir(j);
+  await towardEastAir(page,j,94.45);
+  for(const f of [14,17,20])await descend(j,airPocket,f);
+  expect(await readAir(page)).toMatchObject({air:600,headWet:false,wet:false,flow:0,lighting:false});
+  await j.snap(info,'fann-air-real-dry-bank-before-the-dive');
+  const west=await diveBankAndBreathe(page,j,info,false);
+  const east=await outwardWetBank(page,j,true);
+  const eastBack=await diveBankAndBreathe(page,j,info,true);
+  const westBack=await outwardWetBank(page,j,false);
+  expect(Math.min(west,east,eastBack,westBack)).toBeGreaterThan(45);
+  for(const f of [17,14,11])await hop(j,airPocket,f);
+  await towardWestAir(page,j);
+  await leaveAir(j);
+  expect(await raw(page)).toBe(before);
+  const evidence=info.outputPath('air-native-measured-reserves.json');
+  await writeFile(evidence,JSON.stringify({west,east,eastBack,westBack,full:600,prePocket:170,headGainPerFrame:6}));
+  await info.attach('real-air-and-native-refill',{path:evidence,contentType:'application/json'});
+});
+
+test('Воздушный карман: законное старое сохранение даёт сухой возврат, несовместимое не выдаёт эхо',async({browser,baseURL},info)=>{
+  const home=await browser.newContext({baseURL,serviceWorkers:'block'});
+  const stale=await browser.newContext({baseURL,serviceWorkers:'block'});
+  try{
+    const page=await home.newPage();
+    const j=await journey(page,{spawn:airPocket,abilities:[],rewards:{...legacy,'boss:dark':0},lang:'ru'});
+    const before=await raw(page);
+    expect(j.landed).toMatchObject({...dryAir,abilities:[],...oldProgress});
+    await j.keys([],85);
+    expect(await readAir(page)).toMatchObject({air:600,wet:false,headWet:false,flow:0,hp:5,deaths:0});
+    await leaveAir(j);
+    expect(await raw(page)).toBe(before);
+    await j.snap(info,'fann-air-legal-old-checkpoint-leaves-through-the-same-stone-collar');
+    const lost=await stale.newPage();
+    const old={...legacy,[flag]:0,'boss:dark':0,archive_air_pocket:5};
+    const recovered=await journey(lost,{spawn:airPocket,abilities:advanced,rewards:old,lang:'en'});
+    expect(recovered.landed).toMatchObject({room:ascent,hp:5,air:600,flags:old,...oldProgress});
+    expect(JSON.parse((await raw(lost))!)).toMatchObject({room:ascent,saveId:ascent,flags:old,...oldProgress});
+  }finally{await home.close();await stale.close();}
 });

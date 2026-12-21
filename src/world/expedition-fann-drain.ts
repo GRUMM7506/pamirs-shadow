@@ -10,7 +10,7 @@ export const FANN_DRAIN_LAYOUT = {
   basin: [34, 36, 51, 44],
   dryBench: [52, 36, 54, 44],
   note: [54, 35],
-  futureAir: [59, 24, 27],
+  airMouth: [59, 23, 27],
   siphon: [13, 16, 50],
   siphonShaft: [55, 58, 36],
 } as const;
@@ -26,7 +26,7 @@ export const fannDrain = build('k_fann_drain', 'Отвод ручья', -19, 22,
     [31, 45, 54, 45],
   ],
   steps: [[...d.catch], ...d.dryTreads.map(([a,b,y]):[number,number,number] => [a,b,y]), [55,58,38], [55,58,41], [55,58,44], [55,58,47], [12,17,48]],
-  openings: [[d.returnMouth[0],d.returnMouth[2],d.returnMouth[1],d.returnMouth[2]], [d.siphon[0],d.siphon[2],d.siphon[1],d.siphon[2]]],
+  openings: [[d.returnMouth[0],d.returnMouth[2],d.returnMouth[1],d.returnMouth[2]], [d.siphon[0],d.siphon[2],d.siphon[1],d.siphon[2]], [43,d.airMouth[1],d.airMouth[0],d.airMouth[2]]],
   water: [[...d.basin]],
 }, [
   { type: 'start', x: 15, y: 1 },

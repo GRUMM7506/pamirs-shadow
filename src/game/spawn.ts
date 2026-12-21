@@ -1,3 +1,5 @@
+import {FANN_AIR_EMITTER,isAuthoredFannAir} from '../world/fann-air-pockets';
+import {FannAirBubbles} from './entities/fann-air-bubbles';
 import {CHASM_SENTRY,isAuthoredChasm} from '../world/chasm-route';
 import {GLOW_CACHE,glowCacheEntered,isAuthoredGlow} from '../world/glow-canonical';
 import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../world/expedition-bat-hall';
@@ -215,6 +217,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     }
     case 'spring':
       return new HotSpring(x, y, num(def.w, 4), num(def.h, 1));
+    case 'fannAirBubbles':
+      return expedition&&!atlas&&!p.rush&&isAuthoredFannAir(p.def)&&x===FANN_AIR_EMITTER.x&&y===FANN_AIR_EMITTER.y
+        ?new FannAirBubbles(x,y):null;
     case 'bubbles':
       return new Bubbles(x, y, num(def.w, 2));
     case 'seal':

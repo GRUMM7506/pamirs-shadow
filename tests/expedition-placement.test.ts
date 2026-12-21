@@ -1,3 +1,4 @@
+import { FANN_AIR_EMITTER, isAuthoredFannAir } from '../src/world/fann-air-pockets';
 import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../src/world/expedition-bat-hall';
 import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY } from '../src/world/pool-heart';
 import { DRIP_BRACE,isAuthoredDrip } from '../src/world/cave-brace';
@@ -33,6 +34,16 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       expect(e.y, label).toBeGreaterThanOrEqual(0);
       expect(e.x, label).toBeLessThan(room.w * CELL_W);
       expect(e.y, label).toBeLessThan(room.h * CELL_H);
+      if(e.type==='fannAirBubbles'){
+        // Only the exact submerged chimney is a suspended emitter: a long
+        // air gap or a blocked mouth here would give a false water cue.
+        const {x,y}=FANN_AIR_EMITTER;
+        expect(isAuthoredFannAir(room),label).toBe(true);
+        expect([e.x,e.y],label).toEqual([x,y]);
+        expect([map.get(x,y-3),map.get(x,y-2),map.get(x,y-1),map.get(x,y)],label)
+          .toEqual([T.EMPTY,T.WATER,T.WATER,T.WATER]);
+        continue;
+      }
       if (regions.has(e.type)) continue;
       if(isAuthoredBatHall(room)&&e.type==='enemy'&&e.kind==='bat'&&e.hallRoost===true) {
         expect(BAT_HALL_LAYOUT.roosts.some(([x,y])=>e.x===x&&e.y===y),label).toBe(true);

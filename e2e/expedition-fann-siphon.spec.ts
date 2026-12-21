@@ -373,7 +373,11 @@ test('Сифон: одним доверенным пальцем можно ны
       const x=keys.includes(left)?-1:keys.includes(right)?1:0,y=keys.includes(up)?-1:keys.includes(down)?1:0;
       const bits=(x<0?BIT.left:x>0?BIT.right:0)|(y<0?BIT.up:y>0?BIT.down:0);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[coords[x+','+y]!]});
-      expect(await page.evaluate(bits=>(window as unknown as W).__game.input.touchMask&bits,bits)).toBe(bits);
+      // Input can arrive just after CDP acknowledges a move, especially
+      // when a player changes from a cardinal to a diagonal stroke.
+      const directions=BIT.left|BIT.right|BIT.up|BIT.down;
+      await page.waitForFunction(({bits,directions})=>
+        ((window as unknown as W).__game.input.touchMask&directions)===bits,{bits,directions},{timeout:2500});
       await j.tick(n);
     };
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[coords['0,0']!]});
