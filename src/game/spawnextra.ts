@@ -1,3 +1,4 @@
+import {isAuthoredTrailMarks,MARKS_CHALK} from '../world/marks-chalk';
 import { isAuthoredMine,MINE_CACHE } from '../world/mine-hatch';
 import { basinRecordReachable,isAuthoredSettlingBasin } from '../world/expedition-pier-settling-basin';
 import { isAuthoredEagleNest } from '../world/expedition-eagle-nest';
@@ -179,6 +180,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return def.part === 'shutter' || def.part === 'beacon' || def.part === 'marker'
         ? new Observatory(def.x, def.y, def.part) : null;
     case 'fannTrail':
+      if(expedition&&!atlas&&!p.rush&&isAuthoredTrailMarks(p.def))
+        return def.part==='chalk'&&def.x===MARKS_CHALK.x&&def.y===MARKS_CHALK.y?new FannTrail(def.x,def.y,'chalk',true):null;
       return def.part === 'chalk' || def.part === 'rim' || def.part === 'mirror' || def.part === 'rope' || def.part === 'ledger'
         ? new FannTrail(def.x, def.y, def.part) : null;
     case 'cliffStep': return new CliffStep(p, def.x, def.y, def.manual === true);

@@ -1,5 +1,6 @@
 import { build } from './expedition-build';
 import { FANN_ECHO_FLAG } from './fann-echo';
+import { FANN_TRAIL } from './fann-trail';
 import type { RoomDef } from './room';
 
 export const BAT_HALL='k_bats';
@@ -7,7 +8,7 @@ export const BAT_CRYSTAL_GATE='all:ab:double,'+FANN_ECHO_FLAG;
 export const BAT_PURSE='coins:k_bats:12,11';
 export const BAT_HALL_LAYOUT={
   mask:['001111','111001'],
-  mouth:[163,166,0],maze:[179,23,27],crystal:[179,6,10],
+  mouth:[163,166,0],maze:[179,23,27],crystal:[179,6,10],marks:[0,23,27],
   vadim:{x:31,y:27},purse:{x:8,y:30},cache:[5,29,11,30],
   roosts:[[126,4],[105,6],[84,6]],
 } as const;
@@ -48,9 +49,11 @@ export const batHall=build(BAT_HALL,'Мышиный зал',-21,12,[...b.mask],{
     [12,18,28],
   ],
   pockets:[[...b.cache]],
-  openings:[[163,0,166,0],[179,23,179,27],[179,6,179,10]],
+  // Dry collar directly above the old cache; y28 remains a stone ceiling.
+  openings:[[163,0,166,0],[179,23,179,27],[179,6,179,10],[0,23,11,27]],
 },[
   {type:'start',x:166,y:8},
+  {type:'gate',x:b.marks[0],y:b.marks[1],h:5,flag:FANN_TRAIL.quest,style:'bars'},
   {type:'gate',x:179,y:6,h:5,flag:BAT_CRYSTAL_GATE,style:'bars'},
   {type:'npc',id:'spelunker',...b.vadim},
   {type:'coins',...b.purse,key:BAT_PURSE,purse:true,amount:5},

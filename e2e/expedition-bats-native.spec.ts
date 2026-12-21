@@ -10,8 +10,10 @@ test('Bats • genuine lower Cave Mouth hatch and upper return need no Light or 
   const j=await batsBoot(page,entry,{routeGuidance:'explore'});
   expect(await j.boot()).toMatchObject({room:entry,...dry});
   await joinBats(j);
-  expect(await readBats(page,[[0,23,1,5]])).toMatchObject({room:bats,feet:3,hp:5,abilities:[],
-    flags:{[F.quest]:0,[echo]:0,[song]:0},stone:[true],npcRoomHasMarks:false,locked:false,coins:41});
+  const first=await readBats(page);
+  expect(first).toMatchObject({room:bats,feet:3,hp:5,abilities:[],
+    flags:{[F.quest]:0,[echo]:0,[song]:0},npcRoomHasMarks:false,locked:false,coins:41});
+  expect(first.activeGates).toEqual(expect.arrayContaining([expect.objectContaining({x:0,y:23,h:5})]));
   await j.capture(info,'bats-ordinary-real-cave-mouth-drop');
   await j.drive([],155);
   expect(await j.state()).toMatchObject({room:bats,bottom:3,hp:5,deaths:0});
@@ -103,7 +105,7 @@ test('Bats • a genuine old Somon slot keeps the Old Mine letter independent of
   await advanceTalk(page,j);
   expect(await readBats(page)).toMatchObject({flags:{[reply]:1,[F.quest]:0,[song]:1},coins:66});
   const offer=await approachActor(page,j,somon);
-  expect(offer?.lines.join(' ')).toMatch(/Мавлуда/u);
+  expect(offer?.lines.join(' ')).toMatch(/насечки Мавлуды.+Возьми схему/u);
   if(await actualTalk(page))await advanceTalk(page,j);
   expect(await readBats(page)).toMatchObject({flags:{[reply]:1,[F.quest]:1,[song]:1},coins:66});
   await j.capture(info,'bats-somon-old-letter-stays-distinct-from-scheme');
@@ -224,7 +226,7 @@ test('Bats • trusted Down and Jump use the real Cave Mouth faces at touch size
   }finally{await c.close();}
 });
 
-test('Bats • a true local Vadim visit with no Light cannot take the scheme or open the stone',async({page},info)=>{
+test('Bats • a true local Vadim visit with no Light cannot take the scheme or open the bars',async({page},info)=>{
   test.setTimeout(150_000);
   const j=await batsBoot(page,entry,{routeGuidance:'explore'});
   await j.boot();
@@ -236,9 +238,10 @@ test('Bats • a true local Vadim visit with no Light cannot take the scheme or 
   const talk=await approachActor(page,j);
   expect(talk?.lines.join(' ')).not.toMatch(/запиши.*насеч|Возьми схему|Take my sketch/iu);
   await advanceTalk(page,j);
-  const there=await readBats(page,[[0,23,1,5]]);
-  expect(there).toMatchObject({room:bats,feet:28,flags:{[F.quest]:0,[scheme]:0,[F.rope]:0,[song]:0},stone:[true],coins:41,
+  const there=await readBats(page);
+  expect(there).toMatchObject({room:bats,feet:28,flags:{[F.quest]:0,[scheme]:0,[F.rope]:0,[song]:0},coins:41,
     npcRoomHasMarks:false,abilities:[]});
+  expect(there.activeGates).toEqual(expect.arrayContaining([expect.objectContaining({x:0,y:23,h:5})]));
   await j.walk(34.3,.23);
   await j.stand(bats,28);
   await j.capture(info,'bats-no-light-safe-vadim-and-unoffered-sketch');
@@ -267,10 +270,14 @@ test('Bats • an interrupted imported offer with acquired but empty Light retri
   const retry=await approachActor(page,j);
   expect(retry?.lines).toEqual(first?.lines);
   await advanceTalk(page,j);
-  expect(await readBats(page,[[0,23,1,5]])).toMatchObject({flags:{[F.quest]:1,[scheme]:1,[F.rope]:0,[song]:0},stone:[true],
+  expect(await readBats(page)).toMatchObject({flags:{[F.quest]:1,[scheme]:1,[F.rope]:0,[song]:0},
     room:bats,coins:41,npcRoomHasMarks:false});
+  await j.drive([],37); // Let the real metal shutter finish retracting after the saved offer.
+  const marked=await readBats(page);
+  expect(marked.activeGates).not.toEqual(expect.arrayContaining([expect.objectContaining({x:0,y:23,h:5})]));
+  expect(marked.activeGates).toEqual(expect.arrayContaining([expect.objectContaining({x:179,y:6,h:5})]));
   expect(await j.save()).toMatchObject({flags:{[F.quest]:1,[scheme]:1},coins:41});
-  await j.capture(info,'bats-actual-finished-vadim-scheme-does-not-mint-a-door');
+  await j.capture(info,'bats-actual-finished-vadim-scheme-opens-only-the-west-route');
   const repeated=await approachActor(page,j);
   expect(repeated?.lines).not.toEqual(first?.lines);
   await advanceTalk(page,j);
@@ -291,7 +298,7 @@ test('Bats • before Dark the carried Old Mine letter pays just +25, before the
   await advanceTalk(page,j);
   expect(await readBats(page)).toMatchObject({flags:{[reply]:1,[F.quest]:0,[letter]:1},coins:66});
   const offer=await approachActor(page,j);
-  expect(offer?.lines.join(' ')).toMatch(/Мавлуда/u);
+  expect(offer?.lines.join(' ')).toMatch(/насечки Мавлуды.+Возьми схему/u);
   await advanceTalk(page,j);
   expect(await readBats(page)).toMatchObject({flags:{[reply]:1,[F.quest]:1,[F.rope]:0},coins:66});
   await j.capture(info,'bats-native-letter-separated-from-sketch-in-local-refuge');

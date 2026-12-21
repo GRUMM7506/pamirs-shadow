@@ -1,3 +1,5 @@
+import { FANN_TRAIL } from '../src/world/fann-trail';
+import { trailMarks } from '../src/world/expedition-trail-marks';
 import { SOGD_PUBLIC } from '../src/world/sogd-evacuation';
 import { expect,test,vi } from 'vitest';
 import { TILE } from '../src/config';
@@ -117,7 +119,7 @@ function roofReturn(j:Walker){
   j.tick(26);
   expect([foot(j),j.p.hp,j.p.save.deaths],j.status()).toEqual([28,5,0]);
 }
-test('110 authored footprint matches exactly three pairs; only Crystal needs Double and answered Echo',()=>{
+test('Bat Hall retains three earlier pairs and a separate west scheme gate',()=>{
   expect(checkRoomShape(batHall)).toEqual([]);
   expect([batHall.x,batHall.y,batHall.footprint]).toEqual([-21,12,['001111','111001']]);
   const routes=[
@@ -130,9 +132,13 @@ test('110 authored footprint matches exactly three pairs; only Crystal needs Dou
     expect(mouths,a.id+' → '+b.id).toHaveLength(n);
     for(const m of mouths)expect(m.gates).toEqual(guarded?[BAT_CRYSTAL_GATE]:[]);
   }
+  for(const mouths of [previewOpenings(batHall,trailMarks,-1,1),previewOpenings(trailMarks,batHall,3,0)]){
+    expect(mouths).toHaveLength(4);
+    expect(mouths.every(m=>m.gates.length===1&&m.gates[0]===FANN_TRAIL.quest)).toBe(true);
+  }
   for(const b of boundaries(batHall))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    const open=x===179&&((y>=6&&y<=10)||(y>=23&&y<=27))||y===0&&x>=163&&x<=166;
+    const open=x===179&&((y>=6&&y<=10)||(y>=23&&y<=27))||y===0&&x>=163&&x<=166||x===0&&y>=23&&y<=27;
     expect(batHall.rows[y][x],x+','+y).toBe(open?'.':'#');
   }
 });
@@ -187,7 +193,7 @@ function towardVadim(j:Walker){
 }
 test('native No-Light trip from Cave Mouth passes three live roosts to the genuinely quiet refuge',()=>{
   const j=fromMouth();hallFloor(j);towardVadim(j);
-  expect(j.p.map.get(0,24)).not.toBe(0);
+  expect(j.p.ents.some(e=>e instanceof Gate&&e.flag===FANN_TRAIL.quest&&e.solid.active)).toBe(true);
   align(j,76.35);
   for(const y of [26,23,20,17,14,11])jump(j,76.35,y);
   walk(j,124.65);

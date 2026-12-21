@@ -1,3 +1,6 @@
+import {CHALK_COPY} from '../../story/expedition-trail-marks';
+import {isAuthoredTrailMarks,MARKS_CHALK} from '../../world/marks-chalk';
+import {routeGuidanceMode} from '../route-guidance';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { actionLabel } from '../../engine/input';
@@ -89,6 +92,7 @@ function mirrorNiche(ctx: CanvasRenderingContext2D, x: number, y: number, n: num
 
 export class FannTrail extends Entity {
   private warm = 0;
+  private chalkFrame=-1;
   /** Разведка обвала живёт только в комнате; в слот пишется уже проверенная опора. */
   private surveyed = false;
   private wetNotice = false;
@@ -96,7 +100,7 @@ export class FannTrail extends Entity {
   private angle = 0;
   private reflectionT = 0;
 
-  constructor(tx: number, ty: number, readonly part: FannTrailPart) {
+  constructor(tx: number, ty: number, readonly part: FannTrailPart,private readonly authoredChalk=false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -130,7 +134,35 @@ export class FannTrail extends Entity {
     return true;
   }
 
+  private seesChalk(p:Play):boolean {
+    const hero=p.player;
+    const tx=this.x+8,ty=this.y-3;
+    if(Math.abs(hero.cx-tx)>=38||Math.abs(hero.bottom-(this.y+TILE))>2||!hero.onGround||
+      hero.inWater||hero.state!=='normal'||!isAuthoredTrailMarks(p.def)||p.rush)return false;
+    const dx=tx-hero.cx,dy=ty-hero.cy,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)));
+    for(let i=1;i<=steps;i++)if(p.map.solidRect(hero.cx+dx*i/steps,hero.cy+dy*i/steps,1,1))return false;
+    return true;
+  }
+
+  private realChalkLight(p:Play):boolean {
+    return p.lighting&&(p.perk('starjump')||(p.has('light')&&p.light>0&&p.input.down('light')));
+  }
+
+  private updateChalk(p:Play):void {
+    const f=p.save.flags,frame=p.input.frame;
+    if((f[F.chalk]??0)>0)return;
+    if(p.modal||(f[F.quest]??0)<=0||!this.seesChalk(p)||!this.realChalkLight(p)){
+      this.warm=0;this.chalkFrame=-1;return;
+    }
+    if(frame===this.chalkFrame)return; // one exposure per actual input update
+    if(frame!==this.chalkFrame+1)this.warm=0; // a pause, release or lost input breaks the read
+    this.chalkFrame=frame;
+    if(++this.warm>=MARKS_CHALK.ticks)this.set(p,F.chalk,CHALK_COPY[p.game.settings.lang].read);
+  }
+
   override update(p: Play): void {
+    if(this.authoredChalk){this.updateChalk(p);return;}
+
     if (this.part === 'ledger') return;
     if (this.reflectionT > 0) this.reflectionT--;
     const f = p.save.flags;
@@ -282,9 +314,10 @@ export class FannTrail extends Entity {
     }
 
     const rim = this.part === 'rim';
-    const seen = !!f[F[this.part]];
+    const sameFace=this.authoredChalk&&this.seesChalk(p);
+    const seen = this.authoredChalk?(f[F.chalk]??0)>0:!!f[F[this.part]];
     const revealed = seen || (rim && this.surveyed);
-    const lighting = this.near(p) && p.lighting;
+    const lighting = this.authoredChalk?sameFace&&this.realChalkLight(p):this.near(p)&&p.lighting;
     rock(ctx, x, y, rim);
     // Крупная старая стрелка видна и в темноте. Под ней — мелкая, до света почти стёртая запись.
     ctx.fillStyle = '#96876e';
@@ -310,7 +343,7 @@ export class FannTrail extends Entity {
         ctx.fillRect(dryCenter - 5, y + 20, 3, 2);
         ctx.fillRect(dryCenter + 1, y + 22, 3, 2);
       }
-    } else {
+    } else if(!this.authoredChalk||(sameFace&&(seen||((f[F.quest]??0)>0&&lighting)))) {
       const alpha = revealed ? 1 : lighting ? 0.35 + 0.65 * this.warm / MARK_FRAMES : 0.15;
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -320,7 +353,12 @@ export class FannTrail extends Entity {
       ctx.fillRect(x + 11, y + 6, 1, 1);
       ctx.restore();
     }
-    if (!revealed && this.near(p) && !p.lighting)
+    if(this.authoredChalk){
+      if(!seen&&sameFace&&!p.modal&&!lighting&&(f[F.quest]??0)>0&&routeGuidanceMode(p.save.routeGuidance)!=='explore'){
+        const copy=CHALK_COPY[p.game.settings.lang];
+        promptLabel(p,x+8,y-40,p.has('light')&&p.light<=0?copy.empty:copy.pale,null);
+      }
+    }else if (!revealed && this.near(p) && !p.lighting)
       promptLabel(p, x + 8, y - 40, `Держи ${actionLabel(p.input, 'light')}`, null);
   }
 

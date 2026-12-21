@@ -1,3 +1,4 @@
+import { isAuthoredTrailMarks } from './expedition-trail-marks';
 import { isAuthoredBatHall } from './expedition-bat-hall';
 import { isAuthoredMine, MINE_HATCH, MINE_HATCH_FLAG } from './mine-hatch';
 import { MEASURE_PIVOT_PIN } from './expedition-measure-pivot';
@@ -702,7 +703,8 @@ export function validateWorld(
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.beacon, need: ['ab:light', 'flag:' + O.shutter] });
       if (e.type === 'fannTrail') {
         if (e.part === 'chalk')
-          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.chalk, need: ['ab:light', 'flag:' + F.quest] });
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.chalk, need: ['ab:light', 'flag:' + F.quest],
+            ...(isAuthoredTrailMarks(r.def)?{stand:{x:e.x+1,y:e.y,w:2}}:{}) });
         if (e.part === 'rim') {
           const dry = { x: e.x + FANN_RIM_DRY_DX, y: e.y, w: FANN_RIM_DRY_W };
           for (let i = 0; i < dry.w; i++)
