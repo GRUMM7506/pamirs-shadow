@@ -1,5 +1,5 @@
 import { ROUTE_GUIDANCE_MODES,routeGuidanceEnabled,routeGuidanceMode } from '../game/route-guidance';
-import { drawRouteGuidance,requestedRouteGuidance,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize,routeGuidanceRegion } from './route-guidance';
+import { drawRouteGuidance,hasAuthoredRouteGuidance,requestedRouteGuidance,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize,routeGuidanceRegion } from './route-guidance';
 import { atlas, expedition } from '../world/expedition-mode';
 import { roomInfos } from './worldmap';
 import { cityRoute } from '../game/city-route';
@@ -219,7 +219,7 @@ export class PauseMenu implements Modal {
         this.renderJournal(ctx, p);
         break;
       case 'guidance':
-        drawRouteGuidance(ctx,p.input,p.game.settings.lang,this.sub,routeGuidanceMode(p.save.routeGuidance),true,this.guidanceText,p.def.id==='v_cliff');
+        drawRouteGuidance(ctx,p.input,p.game.settings.lang,this.sub,routeGuidanceMode(p.save.routeGuidance),true,this.guidanceText,hasAuthoredRouteGuidance(p));
         break;
       case 'settings':
         this.settings!.render(ctx);

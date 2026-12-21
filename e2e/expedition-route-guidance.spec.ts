@@ -23,9 +23,9 @@ const cache='secret:v_cliff:dry-seam';
 const oldSave={version:3,room:camp,saveId:camp,abilities:['dash','pogo'],coins:57,difficulty:'normal',
   flags:{v_road_brief:1,v_road_signal:1,v_road_done:1,'boss:serpent':1,c_depot_gate:1,'fixture:unrelated':1},visited:['v_foot',camp,falls,cliff],collected:[],ending:null};
 
-async function boot(page:Page,mode:{fresh?:boolean;world?:World;lang?:Lang}={}){
+async function boot(page:Page,mode:{fresh?:boolean;world?:World;lang?:Lang;save?:Partial<SaveData>}={}){
   const world=mode.world??'expedition';
-  await page.addInitScript(({oldSave,oldKey,otherKey,classicKey,atlasKey,fresh,lang})=>{
+  await page.addInitScript(({oldSave,oldKey,otherKey,classicKey,atlasKey,fresh,lang,fixture})=>{
     let loop:Loop;
     Object.defineProperty(window,'__loop',{configurable:true,get:()=>loop,set(v:Loop){loop=v;v.stop();}});
     const settings=JSON.stringify({lang,sfx:0,music:0,shake:false,keysAsked:true});
@@ -34,11 +34,11 @@ async function boot(page:Page,mode:{fresh?:boolean;world?:World;lang?:Lang}={}){
       localStorage.setItem(prefix+'pamir_shadow_settings',settings);
     }
     const seed=(key:string,x:unknown)=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(x));};
-    if(!fresh)seed(oldKey,oldSave);
+    if(!fresh)seed(oldKey,{...oldSave,...fixture});
     seed(otherKey,{...oldSave,coins:19,routeGuidance:'explore',flags:{'other:slot':1}});
     seed(classicKey,{...oldSave,coins:25});
     seed(atlasKey,{...oldSave,coins:28});
-  },{oldSave,oldKey,otherKey,classicKey,atlasKey,fresh:!!mode.fresh,lang:mode.lang??'ru'});
+  },{oldSave,oldKey,otherKey,classicKey,atlasKey,fresh:!!mode.fresh,lang:mode.lang??'ru',fixture:mode.save});
   const tick=(n:number)=>page.evaluate(n=>{const g=(window as unknown as W).__game;for(let i=0;i<n;i++)g.update();},n);
   const key=async(keys:string[],n=1,settle=1)=>{
     for(const k of keys)await page.keyboard.down(k);
@@ -300,19 +300,77 @@ test.describe('narrow mobile route guidance',()=>{
   for(const [lang,word] of [['ru','под воду'],['tg','зери об'],['en','under water']] as const){
     test(`guidance pilot: actual touch requests a local observation in ${lang}`,async({page},info)=>{
       const j=await boot(page,{lang});await j.continueSlot();await enterCliff(j);await j.guidance();
-      const point=await page.evaluate(()=>{
-        const w=window as unknown as W;
-        // The renderer swaps tap lists at the start of a frame.
-        w.__game.render(1);w.__game.render(1);
-        const frame=w.__view(),rect=document.querySelector('canvas#game')!.getBoundingClientRect();
-        const x=(frame.ox+100)/frame.w,y=(frame.oy+163)/frame.h;
-        return frame.rot?[rect.right-rect.width*y,rect.top+rect.height*x]:[rect.left+rect.width*x,rect.top+rect.height*y];
-      });
-      await page.touchscreen.tap(point[0],point[1]);
-      await j.tick(20);
+      await touchAsk(page,j);
       expect(await j.modal()).toMatchObject({page:'guidance',sub:3,text:expect.stringContaining(word)});
       expect((await j.state()).lang).toBe(lang);
       await j.picture(info,`guidance-touch-observation-${lang}`);
+    });
+  }
+});
+
+
+async function touchAsk(page:Page,j:Harness){
+  const point=await page.evaluate(()=>{
+    const w=window as unknown as W;
+    // The renderer swaps tap lists at the start of a frame.
+    w.__game.render(1);w.__game.render(1);
+    const frame=w.__view(),rect=document.querySelector('canvas#game')!.getBoundingClientRect();
+    const x=(frame.ox+100)/frame.w,y=(frame.oy+163)/frame.h;
+    return frame.rot?[rect.right-rect.width*y,rect.top+rect.height*x]:[rect.left+rect.width*x,rect.top+rect.height*y];
+  });
+  await page.touchscreen.tap(point[0],point[1]);
+  await j.tick(20);
+}
+
+const lakeSave:Partial<SaveData>={
+  room:'l_wreck',saveId:'l_wreck',abilities:['dash','pogo','swim'],
+  visited:['l_cave','l_tunnel','l_wreck'],flags:{l_guide_done:1,l_hold_drained:1,l_boat_log:1},
+  bosses:[],
+};
+
+test('lake guidance: pre-victory Tunnel shows a localized region, not the closed grille',async({page})=>{
+  const j=await boot(page,{lang:'en',save:{...lakeSave,routeGuidance:'help'}});
+  await j.continueSlot();
+  await j.park('l_tunnel',75.5,10);
+  await j.guidance();
+  expect(await j.row(3)).toBe('Route region: Lake Iskanderkul.');
+  expect((await j.state()).flags['boss:nahang']).toBeUndefined();
+});
+
+test.describe('narrow mobile lake guidance',()=>{
+  test.use({viewport:{width:667,height:375},isMobile:true,hasTouch:true});
+  for(const [lang,hint,cabin,under,tunnel,grille] of [
+    ['ru','разрыв в настиле','люк в полу рубки','влево под верхней рубкой','вдоль воздушных карманов','нижнюю решётку слева'],
+    ['tg','шикоф дида мешавад','даричаи фарши кабина','Зери кабинаи боло','ба дигараш шино кун','панҷараи поёнии чап'],
+    ['en','gap in the cabin floor','hatch in the cabin floor','left under the upper cabin','following the air pockets','lower-left grille'],
+  ] as const){
+    test(`lake guidance: explicit local steps and no automatic answer in ${lang}`,async({page},info)=>{
+      // Numeric victory on two slots, historical bosses[] only on another.
+      const victory=lang==='en'?{bosses:['nahang']}:{flags:{...lakeSave.flags,'boss:nahang':1}};
+      const j=await boot(page,{lang,save:{...lakeSave,...victory}});
+      await j.continueSlot();expect((await j.state()).room).toBe('l_wreck');
+      const before=await j.storage();
+      await j.guidance();expect((await j.modal())?.text).toBeNull();
+      await touchAsk(page,j);expect((await j.modal())?.text).toContain(hint);
+      await j.row(0);expect((await j.modal())?.text).toBeNull();
+      await j.row(3);expect((await j.modal())?.page).toBe('main'); // no request row in Exploration
+      await j.main(menu);await j.row(2);expect((await j.modal())?.text).toBeNull();
+      await touchAsk(page,j);expect((await j.modal())?.text).toContain(cabin);
+      await j.picture(info,`guidance-lake-cabin-${lang}`);
+      await j.resume();
+      await j.park('l_wreck',17.5,19.5);
+      await j.guidance();expect(await j.row(3)).toContain(under);
+      await j.resume();
+      await j.park('l_tunnel',75.5,10);
+      await j.guidance();expect(await j.row(3)).toContain(tunnel);
+      await j.resume();
+      await j.park('l_tunnel',8.5,43.5);
+      await j.guidance();
+      expect(await j.row(3)).toContain(grille);
+      await j.picture(info,`guidance-lake-grille-${lang}`);
+      const after=await j.storage();
+      for(const key of [otherKey,classicKey,atlasKey])expect(after[key]).toBe(before[key]);
+      expect(await j.save()).toMatchObject({coins:57,collected:[],routeGuidance:'help'});
     });
   }
 });
