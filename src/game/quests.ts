@@ -1,3 +1,4 @@
+import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
 import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../world/expedition-mill-sluice';
 /**
  * Поручения: побочные задания. Только данные и чтение состояния из сохранения.
@@ -474,6 +475,14 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
       'Зубчатый лоток над подъёмником склада, нужен двойной прыжок. Выше путь к колесу пока завален.',
       'Новаи дандонадор болои бардораки анбор аст; ҷаҳиши дугона лозим. Роҳи боло ба чарх ҳанӯз баста аст.',
       'Use Double Jump above the store hoist to enter the Toothed Sluice. The way to the wheel beyond it is still blocked.');
+    const shaft=getRoom(MILL_COUNTERWEIGHT_ROOM);
+    if(shaft&&isAuthoredMillCounterweight(shaft)&&shaft.rows[8]?.[59]==='#')return flag(s,MILL_COUNTERWEIGHT_CLUTCH)>0
+      ? local('Муфта включена. До привода ещё не добраться; можно вернуться к Халиму через Лоток.',
+        'Муфта фаъол аст. Роҳи гардонанда ҳанӯз баста аст; аз нова назди Ҳалим баргард.',
+        'The coupling is engaged. The drive is still inaccessible; return to Halim through the tray room.')
+      : local('Над Зубчатым лотком есть Шахта противовеса. Муфта ждёт на верхней площадке.',
+        'Болои новаи дандонадор нақби борсанг аст. Муфта дар рафи боло аст.',
+        'The counterweight shaft is above the Toothed Sluice. The coupling is at the upper station.');
     return questById('mill_flour')!.hint(s);
   },
   get after(){return local('Халим приготовил хлеб для людей у моста и сам позвонил сыну.',

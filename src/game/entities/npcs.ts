@@ -1,3 +1,4 @@
+import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../../world/expedition-mill-counterweight';
 import shoreStory from '../../../docs/first-journey/production/lake.json';
 /** NPC, фрески и торговец. Фигурки и портреты собираются кодом из описаний в lore.ts. */
 import { TILE, UI_H as VIEW_H, UI_W as VIEW_W } from '../../config';
@@ -93,6 +94,15 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
       ];
       const taken=s.flags['q:mill_flour']===1;
       return {lines:taken?[lead[1]!]:lead,gift:taken?undefined:q.gift,key:'talk:'+q.id};
+    }
+    const shaft=getRoom(MILL_COUNTERWEIGHT_ROOM);
+    if(wheelLinked&&shaft&&isAuthoredMillCounterweight(shaft)&&shaft.rows[8]?.[59]==='#'){
+      const set=(s.flags[MILL_COUNTERWEIGHT_CLUTCH]??0)>0,taken=s.flags['q:mill_flour']===1;
+      const line=lang==='tg'?(set?'Муфта кашишро нигоҳ медорад. Роҳи гардонанда ҳанӯз баста аст.':'Шахта болои нова аст. Дар боло муфтаи кӯҳнаи мо мондааст.')
+        :lang==='en'?(set?'The coupling holds. The way to the drive is still blocked.':'The shaft lies above the tray. Our old coupling is on the upper deck.')
+        :(set?'Муфта держит. Проход к приводу всё ещё завален.':'Шахта над лотком. На верхней площадке осталась наша муфта.');
+      return {lines:taken?[['halim',line]]:[q.lines[0]!,['halim',line]],
+        gift:taken?undefined:q.gift,key:'talk:'+q.id};
     }
     if(!linked){
       if(s.flags['q:mill_flour']===1){

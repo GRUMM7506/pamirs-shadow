@@ -5,14 +5,16 @@ import type {Play} from '../src/game/play';
 import type {SaveData} from '../src/game/save';
 import type {Title} from '../src/ui/title';
 import type {DialogModal} from '../src/ui/dialog';
-import type {Gate, MovingPlatform} from '../src/game/entities/mech';
+import type {Gate, Lever, MovingPlatform} from '../src/game/entities/mech';
+import type {MillBalance} from '../src/game/entities/mill';
 import type {AdjacentCells} from '../src/gfx/adjacent-cells';
 
 type Native=Window & {__game:Game;__loop:Loop};
 const slot='expedition4:pamir_shadow_slot_0';
-const pass='v_pass',store='v_mill_store',sluice='v_mill_sluice';
+const pass='v_pass',store='v_mill_store',sluice='v_mill_sluice',shaft='v_mill_counterweight';
 const left='ArrowLeft',right='ArrowRight',up='ArrowUp',down='ArrowDown',jump='Space';
 const quest='q:mill_flour',sack='qi:mill_flour',purse='coins:v_mill_store:26,10';
+const clutch='mill_clutch',shaftPurse='coins:v_mill_counterweight:25,3';
 
 type Fixture={room?:string;abilities?:SaveData['abilities'];flags?:Record<string,number>;legacy?:boolean};
 async function boot(page:Page,mode:Fixture|boolean=false){
@@ -41,6 +43,8 @@ async function boot(page:Page,mode:Fixture|boolean=false){
     const hopper=foe&&'state' in foe&&'windup' in foe?{x:foe.cx/16,state:foe.state,windup:foe.windup}:null;
     const gate=p.ents.find(e=>'flag' in e&&e.flag==='ab:double') as Gate|undefined;
     const carrier=p.ents.find(e=>'dxT' in e&&'dyT' in e) as MovingPlatform|undefined;
+    const cage=p.ents.find(e=>'low' in e&&'high' in e&&'target' in e&&'solid' in e) as MillBalance|undefined;
+    const lever=p.ents.find(e=>'flag' in e&&e.flag==='mill_clutch'&&'on' in e) as Lever|undefined;
     const margin=(p as unknown as {adjacent?:AdjacentCells}).adjacent?.margin(false,p.save.visited,
       flag=>p.ents.some(e=>'flag' in e&&e.flag===flag&&(e as Gate).isOpen(p)),p.player.cx,p.player.cy);
     const solid=(x:number,y:number)=>p.map.get(x,y)===1;
@@ -50,8 +54,14 @@ async function boot(page:Page,mode:Fixture|boolean=false){
       carrier:carrier?{t:carrier.t,x:carrier.x/16,y:carrier.y/16,riding:p.player.bottom===carrier.y&&
         p.player.x+p.player.body.w>carrier.x&&p.player.x<carrier.x+carrier.w}:null,
       preview:margin&&'selected' in margin?{x:margin.x,y:margin.y,known:margin.selected?.room.id}:null,
+      cage:cage?{f:cage.y/16,target:cage.target/16,low:cage.low/16,high:cage.high/16}:null,
+      clutchLever:lever?.on,
+      shaftEast:p.def.id==='v_mill_counterweight'&&[6,7,8,9,10].every(y=>solid(59,y)),
+      shaftLower:p.def.id==='v_mill_counterweight'&&Array.from({length:60},(_,x)=>
+        x>=43&&x<=46?p.map.get(x,67)===0:solid(x,67)).every(Boolean),
+      sluiceRoof:p.def.id==='v_mill_sluice'&&Array.from({length:60},(_,x)=>
+        x>=13&&x<=16?p.map.get(x,0)===0:solid(x,0)).every(Boolean),
       future:p.def.id==='v_mill_sluice'&&[
-        [13,14,15,16].every(x=>solid(x,0)),
         [6,7,8,9,10].every(y=>solid(59,y)),
         [23,24,25,26,27].every(y=>solid(0,y)),
         [40,41,42,43,44].every(y=>solid(59,y)),
@@ -108,17 +118,32 @@ async function boot(page:Page,mode:Fixture|boolean=false){
   };
   const finish=async()=>{for(let n=0;n<10&&(await read()).dialog;n++)await next();expect((await read()).dialog).toBeNull();};
   await start();
-  const waitNative=async(criteria:'boardHoist'|'topHoist'|'trayLeft'|'trayRight'|'trayCarryLeft'|'ground',limit:number)=>{
+  const waitNative=async(criteria:'boardHoist'|'topHoist'|'trayLeft'|'trayRight'|'trayCarryLeft'|'ground'|
+    'serviceBoard'|'serviceTop'|'cageLow'|'cageHigh'|'cageFirstFrame'|'cageSecondFrame'|'cageScale'|'clutchWindup'|'brakeFloor',limit:number)=>{
     const found=await page.evaluate(({criteria,limit})=>{
       const g=(window as unknown as Native).__game,p=g.scene as Play;
-      const e=p.ents.find(e=>'dxT' in e&&'dyT' in e) as MovingPlatform|undefined;
-      const riding=()=>!!e&&p.player.bottom===e.y&&p.player.cx>=e.x&&p.player.cx<=e.x+e.w;
-      const matched=()=>criteria==='ground'?p.player.onGround:!e?false:
-        criteria==='boardHoist'?p.player.onGround&&riding():
-        criteria==='topHoist'?p.player.onGround&&riding()&&p.player.bottom/16<=6.95:
-        criteria==='trayLeft'?e.x/16<29:
-        criteria==='trayRight'?e.t%200<5:
-        e.x/16<23&&riding();
+      const service=criteria==='serviceBoard'||criteria==='serviceTop';
+      const e=p.ents.find(e=>'dxT' in e&&'dyT' in e&&(!service||e.dyT===-34)) as MovingPlatform|undefined;
+      const cage=p.ents.find(e=>'low' in e&&'high' in e&&'target' in e&&'solid' in e) as MillBalance|undefined;
+      const r=p.player;
+      const riding=()=>!!e&&r.bottom===e.y&&r.cx>=e.x&&r.cx<=e.x+e.w;
+      const matched=()=>{
+        if(criteria==='ground')return r.onGround;
+        if(criteria==='clutchWindup')return r.body.vy>0&&r.bottom/16>=9.05&&!r.onGround;
+        if(criteria==='brakeFloor')return r.bottom===39*16&&r.onGround;
+        if(criteria==='cageLow')return !!cage&&cage.y===cage.low;
+        if(criteria==='cageHigh')return !!cage&&cage.y===cage.high;
+        if(criteria==='cageFirstFrame')return !!cage&&cage.y/16<=40&&cage.y/16>=38&&r.bottom===cage.y;
+        if(criteria==='cageSecondFrame')return !!cage&&cage.y/16<=34&&cage.y/16>=32&&r.bottom===cage.y;
+        if(criteria==='cageScale')return !!cage&&r.bottom===cage.y&&r.onGround&&r.bottom/16<43.8;
+        if(!e)return false;
+        if(criteria==='boardHoist'||criteria==='serviceBoard')return r.onGround&&riding();
+        if(criteria==='topHoist')return r.onGround&&riding()&&r.bottom/16<=6.95;
+        if(criteria==='serviceTop')return r.onGround&&riding()&&r.bottom/16<5.55;
+        if(criteria==='trayLeft')return e.x/16<29;
+        if(criteria==='trayRight')return e.t%200<5;
+        return e.x/16<23&&riding();
+      };
       for(let i=0;i<limit&&!matched();i++)g.update();
       return matched();
     },{criteria,limit});
@@ -192,7 +217,7 @@ test('091 Mill Store: Pass Hopper and both walking seams, only a deliberate nich
 test('091 Mill Store: leave unfinished Halim conversation, finish the order only voluntarily',async({page},info)=>{
   const j=await boot(page);
   await approach(j);await arrive(j);await counter(j);await open(j);
-  expect((await j.read()).dialog?.lines.join(' ')).toContain('Выше шахта к колесу пока завалена');
+  expect((await j.read()).dialog?.lines.join(' ')).toContain('Шахта над лотком');
   await j.next();await j.photo(info,'091-halim-first-order');
   expect((await j.raw()).flags[quest]).toBeUndefined();
   // Abandon the pending dialogue by leaving the play session. It has not
@@ -238,7 +263,7 @@ test('092 Sluice: actual Wings, late tray miss, full carry and brake shelf, dry 
   await j.photo(info,'092-store-lip-and-open-grille');
   await j.leap();await j.stand(store,4); // An ordinary jump alone cannot cross the open grille.
   await double(j);await j.stand(sluice,48);
-  expect(await j.read()).toMatchObject({gate:true,future:true,coins:11,items:[],abilities:['double']});
+  expect(await j.read()).toMatchObject({gate:true,future:true,sluiceRoof:true,coins:11,items:[],abilities:['double']});
   await j.photo(info,'092-first-arrival-and-return');
   await j.walk(41);await j.leap();await j.stand(sluice,46);
   await j.photo(info,'092-loading-dock-and-tray-tell');
@@ -250,8 +275,8 @@ test('092 Sluice: actual Wings, late tray miss, full carry and brake shelf, dry 
   await j.waitNative('trayCarryLeft',105);
   expect((await j.read()).x).toBeLessThan(29);
   await j.photo(info,'092-live-carriage-to-shoulder');
-  await double(j,left);await j.stand(sluice,39);await j.walk(17.5);
-  await j.photo(info,'092-brake-shelf-and-sealed-ceiling');
+  await double(j,left);await j.stand(sluice,39);await j.walk(19.6);
+  await j.photo(info,'092-brake-shelf');
   await j.key([right],50,36);await j.walk(44.5);await j.stand(sluice,48);
   await j.drop();await j.waitNative('ground',30);await j.stand(store,4);
   expect(await j.read()).toMatchObject({coins:11,items:[],abilities:['double'],gate:true});
@@ -281,7 +306,108 @@ test('092 Sluice: fake flags cannot open the roof and invalid Continue lands on 
 
 test('092 Sluice: legitimate old Wings Continue keeps earlier quest and can return through the same low seam',async({page})=>{
   const j=await boot(page,{room:sluice,legacy:true,abilities:['double']});
-  await j.stand(sluice,48);expect(await j.read()).toMatchObject({future:true,gate:true,flags:{[quest]:1,[sack]:1}});
+  await j.stand(sluice,48);expect(await j.read()).toMatchObject({future:true,sluiceRoof:true,gate:true,flags:{[quest]:1,[sack]:1}});
   await j.walk(44.5);await j.drop();await j.waitNative('ground',30);await j.stand(store,4);
   expect(await j.read()).toMatchObject({flags:{[quest]:1,[sack]:1},abilities:['double'],coins:11,items:[]});
+});
+
+async function serviceShaft(j:J,info:TestInfo){
+  await j.stand(sluice,48);
+  expect(await j.read()).toMatchObject({future:true,sluiceRoof:true,abilities:['double']});
+  await j.walk(41);await j.leap();await j.stand(sluice,46);
+  await j.waitNative('trayRight',230);await j.key([jump,left],17);await j.key([jump],18);
+  expect((await j.read()).carrier?.riding).toBe(true);
+  await j.waitNative('trayCarryLeft',105);
+  // Late-game Wings are already owned for the regular lower route. From
+  // the service cage up onward, only an ordinary first jump is ever sent.
+  await double(j,left);await j.stand(sluice,39);await j.walk(14.5);
+  await j.waitNative('serviceBoard',400);
+  await j.photo(info,'093-sluice-service-hoist-at-the-dock');
+  await j.waitNative('serviceTop',220);
+  await j.leap();await j.stand(sluice,3);
+  await j.photo(info,'093-sluice-open-roof-no-new-gate');
+  await j.leap();await j.stand(shaft,64);
+  expect(await j.read()).toMatchObject({shaftLower:true,shaftEast:true,abilities:['double'],coins:11,
+    items:[],cage:{f:64,target:64},clutchLever:false});
+}
+async function cageTo(j:J,to:11|64){
+  await j.key([up],1);await j.waitNative(to===11?'cageHigh':'cageLow',200);
+  await j.stand(shaft,to);
+}
+async function closeShaft(j:J){
+  await j.walk(44.3);await j.drop();await j.waitNative('ground',65);
+  await j.stand(sluice,3);
+  expect(await j.read()).toMatchObject({sluiceRoof:true,future:true});
+  await j.drop();await j.waitNative('brakeFloor',420);await j.stand(sluice,39);
+}
+async function strikeClutch(j:J){
+  await j.walk(51.5);
+  await j.key([jump],15);await j.waitNative('clutchWindup',35);
+  await j.key([down,'KeyX'],13,38);
+}
+
+test('093 Counterweight: real Sluice seams, upper call and opposed load, no new ability or ordinary payout',async({page},info)=>{
+  const j=await boot(page,{room:sluice,abilities:['double']});
+  await serviceShaft(j,info);
+  await j.walk(41.5);await j.tick(40);await j.stand(shaft,64);
+  expect((await j.read()).cage).toMatchObject({target:64,f:64});
+  await j.key([up],1);
+  await j.waitNative('cageFirstFrame',130);await j.photo(info,'093-counterweight-above-the-rising-cage');
+  await j.waitNative('cageSecondFrame',60);await j.photo(info,'093-counterweight-below-the-rising-cage');
+  await j.waitNative('cageHigh',140);await j.stand(shaft,11);
+  // Send the cage down while stepping onto the backed upper dock. With it
+  // genuinely absent, the upper call must return it without input down below.
+  await j.walk(44.6,.12);await j.stand(shaft,11);
+  await j.key([up,right],1);await j.key([right,jump],22,30);await j.stand(shaft,11);
+  expect((await j.read()).x).toBeGreaterThan(46);
+  await j.waitNative('cageLow',185);await j.stand(shaft,11);
+  await j.key([up],1);await j.waitNative('cageHigh',185);await j.stand(shaft,11);
+  await strikeClutch(j);
+  expect(await j.read()).toMatchObject({shaftEast:true,clutchLever:false,coins:11,items:[]});
+  expect((await j.raw()).flags[clutch]).toBeUndefined();
+  await j.photo(info,'093-upper-coupling-unearned-and-east-stone');
+  await j.walk(41.5);await cageTo(j,64);
+  await closeShaft(j);await j.photo(info,'093-return-from-shaft-to-dry-sluice');
+  expect(await j.read()).toMatchObject({coins:11,items:[],abilities:['double']});
+});
+
+test('093 Counterweight: optional scale recess +45 once, dry missed cage, and only genuine Pogo writes clutch',async({page},info)=>{
+  const j=await boot(page,{room:shaft,abilities:['double','pogo'],flags:{'talk:unrelated':1}});
+  await j.stand(shaft,64);await j.walk(38.8);
+  await j.key([up],1);await j.waitNative('cageScale',100);
+  await j.key([left],25,24);await j.walk(21);await j.stand(shaft,44);
+  expect(await j.read()).toMatchObject({fake:1,coins:11,items:[]});
+  await j.photo(info,'093-regular-scale-ledge-keeps-purse-hidden');
+  await j.walk(17.5);await j.stand(shaft,44);
+  expect((await j.read()).fake).toBeLessThan(.9);
+  expect(await j.raw()).toMatchObject({coins:56,collected:[shaftPurse]});
+  await j.photo(info,'093-deliberate-scale-purse');
+  // Leaving the recess after the cage went up drops into a dry incised bay.
+  await j.key([right],145,80);await j.stand(shaft,64);
+  expect((await j.read()).cage).toMatchObject({f:11,target:11});
+  await j.walk(37.4);await j.key([up],1);await j.waitNative('cageLow',185);
+  await j.walk(41.5);await cageTo(j,11);
+  await j.walk(50.35);await j.key([right],1);await j.key(['KeyX'],1,32);
+  expect(await j.read()).toMatchObject({clutchLever:false,coins:56});
+  expect((await j.raw()).flags[clutch]).toBeUndefined();
+  await strikeClutch(j);
+  expect(await j.read()).toMatchObject({clutchLever:true,shaftEast:true,coins:56,items:[shaftPurse]});
+  expect(await j.raw()).toMatchObject({flags:{[clutch]:1,'talk:unrelated':1},coins:56,collected:[shaftPurse]});
+  for(const f of [sack,'mill_brake','mill_return'])expect((await j.raw()).flags[f]).toBeUndefined();
+  await strikeClutch(j);expect((await j.raw()).coins).toBe(56);
+  await j.key([right],55,10);await j.stand(shaft,11);
+  await j.photo(info,'093-legitimate-clutch-east-still-closed');
+  await j.start();await j.stand(shaft,64);
+  expect(await j.read()).toMatchObject({clutchLever:true,shaftEast:true,coins:56,items:[shaftPurse]});
+  await j.walk(38.8);await j.key([up],1);await j.waitNative('cageScale',100);
+  await j.key([left],25,24);await j.walk(17.5);await j.stand(shaft,44);
+  expect(await j.raw()).toMatchObject({flags:{[clutch]:1},coins:56,collected:[shaftPurse]});
+});
+
+test('093 Counterweight: an old unsupported Continue preserves real progress but restores the dry Store',async({page})=>{
+  const j=await boot(page,{room:shaft,abilities:['pogo'],flags:{[clutch]:1,[sack]:1,'ab:double':1}});
+  await j.stand(store,32);
+  expect(await j.read()).toMatchObject({saveRoom:store,saveId:'',abilities:['pogo'],coins:11,
+    flags:{[clutch]:1,[sack]:1,'ab:double':1}});
+  await j.start();await j.stand(store,32);
 });

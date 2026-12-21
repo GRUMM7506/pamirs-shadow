@@ -1,3 +1,4 @@
+import { MILL_COUNTERWEIGHT_LAYOUT,MILL_COUNTERWEIGHT_PURSE,isAuthoredMillCounterweight } from '../src/world/expedition-mill-counterweight';
 import { isAuthoredMillStore,MILL_STORE_LAYOUT,MILL_STORE_PURSE } from '../src/world/expedition-mill-store';
 import { isAuthoredHisorTower } from '../src/world/expedition-hisor-tower';
 import { isAuthoredReedSea,REED_SEA_LAYOUT,REED_SEA_PURSE } from '../src/world/expedition-reed-sea';
@@ -41,7 +42,10 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
           const [millX,millY]=MILL_STORE_LAYOUT.purse;
           const millPurse=isAuthoredMillStore(room)&&e.type==='coins'&&e.purse===true&&e.key===MILL_STORE_PURSE&&
             e.x===millX&&e.y===millY&&map.get(millX,millY-1)===T.FAKE&&map.get(millX,millY)===T.FAKE;
-          expect(reedPurse||millPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
+          const [shaftX,shaftY]=MILL_COUNTERWEIGHT_LAYOUT.purse;
+          const shaftPurse=isAuthoredMillCounterweight(room)&&e.type==='coins'&&e.purse===true&&e.key===MILL_COUNTERWEIGHT_PURSE&&
+            e.x===shaftX&&e.y===shaftY&&map.get(shaftX,shaftY-1)===T.FAKE&&map.get(shaftX,shaftY)===T.FAKE;
+          expect(reedPurse||millPurse||shaftPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
             e.x < s.x + Number(s.w) && y >= s.y && y < s.y + Number(s.h)), label).toBe(true);
         }
       }

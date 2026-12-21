@@ -142,6 +142,28 @@ export function millArchitecture(id: string, expeditionStore=false): ((ctx: Canv
       rail(37, 68, 76);
       notch(134, 165, 0);
       notch(263, 181, 0);
+    } else if(id==='v_mill_counterweight'&&expeditionStore){
+      const left=38*16,right=44*16,top=7*16,bottom=64*16;
+      for(const x of [left-5,right,47*16-6]){
+        timber(x,top,bottom,6);
+        for(let y=top+8;y<bottom;y+=47){
+          rect('#57505e',x-2,y,10,5);rect('#9e8b74',x+1,y+1,3,1);
+        }
+      }
+      rail(left-10,top,10*16);
+      for(const x of [left+5,right-5,47*16]) {
+        rect('#362b35',x-6,top-5,11,11);
+        rect('#b38b67',x-3,top-3,5,5);
+        rect('#655050',x-1,top-1,2,2);
+      }
+      for(const [x,fy] of [[45,64],[46,11]]){
+        const b=x*16,y=fy*16;
+        rect('#3c3942',b,y-8,15,8);rect('#a68c69',b+2,y-7,11,2);
+        rect('#68544e',b+6,y-5,3,3);
+      }
+      rack(20*16,40*16,89,64);
+      for(let j=0;j<5;j++)rect('#8e7560',22*16+j*8,43*16-5-j,5,1);
+      for(let i=0;i<3;i++)notch(51*16-10,11*16-3+i*4,0);
     } else if (id === 'v_mill_counterweight') {
       timber(136, 20, 239);
       timber(203, 20, 239);

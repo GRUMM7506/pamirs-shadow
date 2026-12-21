@@ -9,7 +9,7 @@ import { Gate } from '../src/game/entities/mech';
 import { MillHoist,MillTray } from '../src/game/entities/mill';
 import { EXPEDITION } from '../src/world/expedition';
 import { MILL_STORE_ROOM } from '../src/world/expedition-mill-store';
-import { MILL_SLUICE_GATE,MILL_SLUICE_ROOM,MILL_SLUICE_LAYOUT as a } from '../src/world/expedition-mill-sluice';
+import { MILL_SLUICE_GATE,MILL_SLUICE_ROOM,MILL_SLUICE_LAYOUT as a,makeMillSluice } from '../src/world/expedition-mill-sluice';
 import { previewPassages } from '../src/world/preview-passages';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
 import { mask } from './helpers';
@@ -81,8 +81,8 @@ function pressRoof(j:Fixture){expect(j.f()).toBe(4);useDouble(j);}
 test('092 sole matching Double Jump seam at atlas midpoints; no other live rooms or collectible',()=>{
   expect(checkRoomShape(sluice)).toEqual([]);
   expect([sluice.x,sluice.y,sluice.w,sluice.h,sluice.footprint]).toEqual([-1,-14,2,3,['11','11','11']]);
-  const {map,ents}=parseRoom(sluice),holes=[];
-  for(const b of boundaries(sluice))for(let i=0;i<b.length;i++){
+  const frontier=makeMillSluice(),{map,ents}=parseRoom(frontier),holes=[];
+  for(const b of boundaries(frontier))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
     if(map.get(x,y)!==T.SOLID)holes.push([x,y]);
   }
@@ -143,7 +143,7 @@ test('092 moving native tray carries courier across the bay; failed timing safel
   j.until(()=>tray.x/TILE<23&&j.p.player.bottom===tray.y,105);
   expect(j.x()).toBeLessThan(29);
   useDouble(j,'left');j.stand(39);
-  j.walk(17.5);j.stand(39);
+  j.walk(19.6);j.stand(39);
   j.tick(50,'right');j.tick(36);
   expect(j.p.hp).toBe(5);
   j.walk(44.5);j.stand(48);j.drop();

@@ -1,3 +1,5 @@
+import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_LAYOUT,isAuthoredMillCounterweight } from './expedition-mill-counterweight';
+import { MILL_SLUICE_LAYOUT,isAuthoredMillSluice } from './expedition-mill-sluice';
 import { MILL_STORE_LAYOUT,isAuthoredMillStore } from './expedition-mill-store';
 import { HISOR_GUARDIANS } from '../game/save';
 import { HISOR_THRONE_READY,HISOR_THRONE_HATCH,hisorThroneHatchPaired } from '../game/hisor-throne-ending';
@@ -368,8 +370,22 @@ function buildVRoom(def: RoomDef): VRoom {
       const hoist=MILL_STORE_LAYOUT.hoist;
       const millCarrier=isAuthoredMillStore(def)&&e.millHoist===true&&e.x===hoist.x&&e.y===hoist.y&&
         e.w===hoist.w&&e.dy===hoist.dy;
-      const verticalCarrier = e.suspended || isAuthoredFannBucket(def) || isAuthoredFannScale(def) || millCarrier;
+      const service=MILL_SLUICE_LAYOUT.serviceHoist;
+      const sluiceCarrier=isAuthoredMillSluice(def)&&e.millHoist===true&&e.x===service.x&&e.y===service.y&&
+        e.w===service.w&&e.dy===service.dy;
+      const balance=MILL_COUNTERWEIGHT_LAYOUT.car;
+      const counterCarrier=isAuthoredMillCounterweight(def)&&e.millBalance===true&&e.x===balance.x&&e.y===balance.y&&
+        e.w===balance.w&&e.dy===balance.top-balance.y;
+      const verticalCarrier=e.suspended||isAuthoredFannBucket(def)||isAuthoredFannScale(def)||millCarrier||sluiceCarrier||counterCarrier;
       const rise = e.type === 'platform' && !e.dx && verticalCarrier ? Number(e.dy ?? 0) : 0;
+      const tray=MILL_SLUICE_LAYOUT.tray;
+      // The measured horizontal ride delivers the same grounded courier
+      // across a clear rail before they jump to the upper service gallery.
+      if(isAuthoredMillSluice(def)&&e.millTray===true&&e.x===tray.x&&e.y===tray.y&&e.w===tray.w&&e.dx===tray.dx){
+        for(let x=tray.x+tray.dx;x<tray.x+tray.w;x++)
+          if(pr.map.get(x,tray.y-1)!==T.SOLID&&pr.map.get(x,tray.y-2)!==T.SOLID)
+            extraSupport.set(`${x},${tray.y}`,null);
+      }
       for (let i = 0; i < w; i++) {
         for (let h = 0; h <= Math.min(pr.map.h, Math.abs(rise)); h++) {
           const floor = e.y + h * Math.sign(rise);
@@ -583,7 +599,10 @@ export function validateWorld(
         room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+POST_BASKET_FLAG,
         need:['ab:hook','flag:boss:leopard'],postCarry:true,
       });
-      if (e.type === 'lever') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + String(e.flag) });
+      if(e.type==='lever'){
+        const millPogo=isAuthoredMillCounterweight(r.def)&&e.millPogo===true&&e.flag===MILL_COUNTERWEIGHT_CLUTCH;
+        keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+String(e.flag),...(millPogo?{need:'ab:pogo' as const}:{})});
+      }
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
       if (e.type === 'pamirWatchRoute' && e.part === 'pin')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.clear, need: 'ab:pogo' });
@@ -1142,6 +1161,22 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   vrooms.forEach((r, ri) => {
     for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) if (standable(ri, x, y)) g.node(ri, 'g', x, y);
   });
+  vrooms.forEach((r,ri)=>{
+    const car=MILL_COUNTERWEIGHT_LAYOUT.car;
+    if(!isAuthoredMillCounterweight(r.def)||!r.ents.some(e=>e.type==='platform'&&e.millBalance===true&&
+      e.x===car.x&&e.y===car.y&&e.w===car.w&&e.dy===car.top-car.y))return;
+    for(let x=car.x;x<car.x+car.w;x++){
+      const path=Array.from({length:car.y-car.top+1},(_v,i)=>car.top+i);
+      // Project only the exact, collision-clear cabin path. States midway
+      // are a rider on the moving floor, not unsupported static perches.
+      // A rider reaches a dock in either phase, then can call the return.
+      if(path.some(f=>!extra(ri,x,f)||!standable(ri,x,f-1)))continue;
+      const stop=(f:number)=>g.node(ri,'g',x,f-1);
+      for(const f of path){
+        g.edge(stop(f),stop(car.y));g.edge(stop(f),stop(car.top));
+      }
+    }
+  });
   // Replay the authored test on this exact map. Never grant a key, teleport or
   // mark a node reached: both ends must already exist as standing nodes.
   type ReplayStep = (input: number, ticks?: number) => void;
@@ -1219,6 +1254,15 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     else g.edge(from, to);
   }
   vrooms.forEach((r, ri) => {
+    if(isAuthoredMillSluice(r.def)&&r.ents.some(e=>e.type==='platform'&&e.millHoist===true)&&r.def.rows[0]?.[14]==='.'){
+      // Wait at the roof lip until the real service lift is below, then
+      // release the one-way deck. Swept support nodes model the ascent,
+      // but cannot model this dry free fall while the cabin is elsewhere.
+      replay(ri,14,2,(p,step)=>{
+        step(0,4);step(BIT.down|BIT.jump);step(0,145);
+        return p.bottom===39*TILE;
+      });
+    }
     if (ab.has('pogo') && !keys.has('flag:' + W.clear) && isAuthoredIceGully(r.def)) {
       const pin = r.ents.find(e => e.type === 'pamirWatchRoute' && e.part === 'pin');
       if (pin) replay(ri, pin.x, pin.y, (z, step) => {

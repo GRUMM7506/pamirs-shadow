@@ -1,3 +1,4 @@
+import type { HitKind } from '../entity';
 import { isAuthoredMillStore } from '../../world/expedition-mill-store';
 import { isAuthoredMillSluice,MILL_SLUICE_GATE } from '../../world/expedition-mill-sluice';
 import { HISOR_HALL_COUNT,HISOR_HALL_HOLD,HISOR_HALL_LAMPS,HISOR_HALL_OPEN,hisorHallLampCount,isAuthoredHisorHall } from '../../world/expedition-hisor-hall';
@@ -603,6 +604,7 @@ export class Lever extends Entity {
     tx: number,
     ty: number,
     readonly flag: string,
+    readonly millPogo=false,
   ) {
     super();
     this.x = tx * TILE + 3;
@@ -618,8 +620,12 @@ export class Lever extends Entity {
     if ((phase === 5 || phase === 16) && Math.abs(p.player.cx - this.cx) < TILE * 24)
       sound.sfx('menu', phase === 5 ? 1.27 : 1.52, 0.38);
   }
-  override onHit(p: Play): boolean {
+  override onHit(p:Play,_dmg?:number,_dir?:number,kind?:HitKind):boolean {
     if (this.on) return false;
+    if(this.millPogo&&(kind!=='pogo'||!p.has('pogo'))){
+      p.toastMsg(local('Рукоять поддаётся удару сверху.','Даста танҳо бо зарбаи боло поён меравад.','Strike the handle from above.'),'#d4ad79');
+      return false;
+    }
     if (expedition && this.flag === 'l_guide_done' && !bellReady(p.time)) {
       sound.sfx('neon_off');
       p.toastMsg(local('Ударь, когда язык коснётся правой метки.', 'Вақте забона ба аломати рост мерасад, бизан.', 'Strike as the clapper touches the right mark.'),'#ffe199');
@@ -696,7 +702,7 @@ export class Lever extends Entity {
       ctx.fillRect(x + 18, end - 4, 1, 4);
     }
     if (this.flag === 'mill_clutch' || this.flag === 'mill_return') {
-      if (this.flag === 'mill_clutch') {
+      if (this.flag === 'mill_clutch' && !this.millPogo) {
         const rope = x + 5 - 121, top = y - 20, lower = y + (this.on ? 123 : 82);
         ctx.fillStyle = '#3d3037';
         ctx.fillRect(rope - 1, top, 4, lower - 31 - top);

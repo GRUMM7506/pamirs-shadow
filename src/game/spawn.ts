@@ -1,6 +1,7 @@
+import { MILL_COUNTERWEIGHT_CLUTCH,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
 import { isAuthoredMillSluice } from '../world/expedition-mill-sluice';
 import { isAuthoredMillStore } from '../world/expedition-mill-store';
-import { MillHoist,MillTray } from './entities/mill';
+import { MillBalance,MillHoist,MillTray } from './entities/mill';
 import { ReedRustle } from './entities/reed-rustle';
 import { isAuthoredReedSea } from '../world/expedition-reed-sea';
 import { PostBasket,PostBasketLever } from './entities/post-basket';
@@ -158,14 +159,16 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
         Array.isArray(def.requires) ? def.requires.filter((f): f is string => typeof f === 'string') : [],
         def.requiresLight === true, def.persist === true, str(def.legacyKey, ''));
     case 'lever':
-      return new Lever(p, x, y, str(def.flag, 'lever'));
+      return new Lever(p,x,y,str(def.flag,'lever'),def.millPogo===true&&def.flag===MILL_COUNTERWEIGHT_CLUTCH&&
+        expedition&&!atlas&&isAuthoredMillCounterweight(p.def));
     case 'current':
       return new Current(x, y, num(def.w, 4), num(def.h, 2), num(def.flow, 1), str(def.stopFlag, '') || null, str(def.reverseFlag, '') || null, def.readable === true, num(def.period, 0));
     case 'rocks':
       return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90), str(def.stopFlag, '') || null);
     case 'platform': {
+      if(def.millBalance===true&&expedition&&!atlas&&isAuthoredMillCounterweight(p.def))return new MillBalance(p);
       const Platform = def.millTray===true&&expedition&&!atlas&&isAuthoredMillSluice(p.def)
-        ? MillTray : def.millHoist===true&&expedition&&!atlas&&isAuthoredMillStore(p.def) ? MillHoist
+        ? MillTray : def.millHoist===true&&expedition&&!atlas&&(isAuthoredMillStore(p.def)||isAuthoredMillSluice(p.def)) ? MillHoist
           : def.suspended ? PostCradle : MovingPlatform;
       return new Platform(p, x, y, num(def.w, 3), num(def.dx, 0), num(def.dy, 0), num(def.period, 240));
     }

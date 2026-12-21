@@ -1,3 +1,5 @@
+import { MILL_COUNTERWEIGHT_LAYOUT } from '../../world/expedition-mill-counterweight';
+import type { Solid } from '../../engine/tilemap';
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
@@ -33,6 +35,61 @@ export class MillHoist extends MovingPlatform {
       }
     }
     super.render(c,p,x,y);
+  }
+}
+
+/**
+ * Calling uses the native action button at either permanent dock. Moving
+ * off the cage never commits a key; both docks keep their own dry footing.
+ */
+export class MillBalance extends Entity {
+  readonly solid:Solid;
+  readonly low=MILL_COUNTERWEIGHT_LAYOUT.car.y*TILE;
+  readonly high=MILL_COUNTERWEIGHT_LAYOUT.car.top*TILE;
+  target=this.low;
+  constructor(p:Play){
+    super();
+    this.x=MILL_COUNTERWEIGHT_LAYOUT.car.x*TILE;this.y=this.low;
+    this.w=MILL_COUNTERWEIGHT_LAYOUT.car.w*TILE;this.h=8;
+    this.solid={x:this.x,y:this.y,w:this.w,h:this.h,active:true,oneWay:true,dx:0,dy:0};
+    p.map.solids.push(this.solid);
+  }
+  override update(p:Play):void {
+    const pl=p.player;
+    const rides=pl.bottom===this.y&&pl.x+pl.body.w>this.x&&pl.x<this.x+this.w&&pl.body.vy>=0;
+    const a=MILL_COUNTERWEIGHT_LAYOUT;
+    if(p.input.pressed('up')&&pl.onGround&&pl.state==='normal'&&this.y===this.target){
+      const x=pl.cx/TILE,f=pl.bottom/TILE;
+      const at=([l,r,feet]:readonly [number,number,number])=>x>=l&&x<r&&f===feet;
+      const next=rides?(this.y===this.low?this.high:this.low):at(a.upperCall)?this.high:at(a.lowerCall)?this.low:null;
+      if(next!==null&&next!==this.y){this.target=next;sound.sfx('lever');}
+    }
+    const dy=Math.sign(this.target-this.y)*Math.min(5,Math.abs(this.target-this.y));
+    this.y+=dy;this.solid.y=this.y;this.solid.dy=dy;
+    if(rides&&dy!==0){
+      pl.body.moveY(p.map,dy);
+      if(dy<0)pl.body.y=this.y-pl.body.h;
+    }
+    if(dy&&this.y===this.target)sound.sfx('clink');
+  }
+  override render(c:CanvasRenderingContext2D,_p:Play,x:number,y:number):void {
+    const top=y+7*TILE-this.y;
+    const axle=x+9*TILE,weightY=y+this.high+this.low-2*this.y;
+    c.fillStyle='#4f4247';c.fillRect(x+5,top,3,Math.max(0,y-top));
+    c.fillRect(x+this.w-8,top,3,Math.max(0,y-top));c.fillRect(axle,top,2,Math.max(0,weightY-top));
+    c.fillStyle='#a58d6d';
+    for(const edge of [x+6,x+this.w-7]){
+      c.fillRect(edge,top,1,Math.max(0,y-top));
+      for(let j=top+5;j<y;j+=10)c.fillRect(edge,j,1,2);
+    }
+    drawStoryProp(c,'millCounterweight',axle,weightY);
+    c.fillStyle='#302531';c.fillRect(x,y,this.w,9);
+    c.fillStyle='#a98761';c.fillRect(x+1,y,this.w-2,2);
+    c.fillStyle='#685048';c.fillRect(x+1,y+2,this.w-2,5);
+    for(const dx of [3,this.w-7]){
+      c.fillStyle='#756a6e';c.fillRect(x+dx,y-6,4,12);
+      c.fillStyle='#aa947c';c.fillRect(x+dx+1,y,2,2);
+    }
   }
 }
 

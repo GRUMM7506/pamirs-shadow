@@ -128,12 +128,12 @@ test('091 actual Play/Input crosses both ways with no abilities, no pickup or qu
 test('091 Halim starts only at the final line; incomplete legacy return can resume and awards +70 once',async()=>{
   const j=fixture();enterStore(j);reachHalim(j);
   const order=await talk(j);
-  expect(order.script.some(line=>line.text.includes('завален')||line.text.toLowerCase().includes('лоток'))).toBe(true);
+  expect(order.script.some(line=>line.text.includes('завален')||/лоток|лотком/i.test(line.text))).toBe(true);
   advance(j);expect(j.save.flags['q:mill_flour']).toBeUndefined();
   finish(j);expect(j.save.flags['q:mill_flour']).toBe(1);
   expect(j.save.flags['qi:mill_flour']).toBeUndefined();
   const q=questsForJournal().find(q=>q.id==='mill_flour')!;
-  expect(questState(j.save,q)).toBe('active');expect(q.hint(j.save)).toMatch(/лоток|лотка/i);
+  expect(questState(j.save,q)).toBe('active');expect(q.hint(j.save)).toMatch(/лоток|лотка|Шахта противовеса/i);
   const save=deserialize(serialize(j.save));
   save.flags['qi:mill_flour']=1;save.flags['talk:q_mill_return']=1;save.coins=11;
   const k=fixture(save,'v_mill_store',7.4,23);k.tick(10);
