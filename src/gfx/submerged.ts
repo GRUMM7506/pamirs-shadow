@@ -1,4 +1,5 @@
 import { TILE } from '../config';
+import { isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { DEEP_ARENA as N } from '../world/expedition-nahang';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
@@ -122,6 +123,28 @@ export function submergedStreet(room: RoomDef) {
       // A dim rescued lamp remains clear of the save point and the survivor.
       box(cab + 49, y - 47, 5, 8, '#d4ae70');
       lights.push({ x: cab + 51, y: y - 43, r: 36, a: 0.16, color: '#d4ae70', flicker: 0.02 });
+    }
+    if (isAuthoredPierCaissons(room)) {
+      // Brass rims pick out the actual mouths without throwing light into the hide.
+      for (const [l, r, roof, mouth] of [[4,11,5,8],[18,23,30,18],[33,40,5,35],[56,63,5,58]] as const) {
+        const x=l*t, y=roof*t, width=(r-l+1)*t;
+        box(x,y,width,4,'#554d3d'); box(x,y+2,width,1,'#baa276');
+        for (let dx=6;dx<width-4;dx+=13) box(x+dx,y+4,2,2,'#7f795d');
+        const bottom=(roof===30?35:9)*t;
+        for (const m of [mouth*t,(mouth+4)*t-5]) box(m,bottom-2,5,2,'#967f5b');
+        lights.push({x:(mouth+2)*t,y:y+9,r:39,a:.25,color:'#d4ab72',flicker:.016});
+      }
+      // The stone does the work; a few riveted timber knees show its load path.
+      for (const [l,r] of [[21,33],[38,53],[59,73]] as const) {
+        const x=l*t,y=13*t,w=(r-l+1)*t;
+        box(x,y-4,w,3,'#524e3e'); box(x,y-4,w,1,'#8f8260');
+        for(let u=x+8;u<x+w-6;u+=22)box(u,y-3,2,2,'#bf9f6b');
+      }
+      // A faint flood notch belongs to the public landing, not to the hiding place.
+      const x=75*t, y=26*t;
+      post(x,y,48);
+      box(x-3,y-33,19,2,'#ac8053'); box(x+8,y-31,4,2,'#695640');
+      lights.push({x:x+12,y:y-38,r:34,a:.19,color:'#b69f77',flicker:.012});
     }
     if (room.id === 'l_deep' && room.ents?.some(e => e.type === 'gate' && e.flag === N.flag)) {
       // The bell is worked copper on a stone-roof mounting, not a prop

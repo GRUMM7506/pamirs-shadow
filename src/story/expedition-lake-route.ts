@@ -1,5 +1,6 @@
 import type { SaveData } from '../game/save';
 import { local } from './lost-address';
+import { CAISSON_ROOM } from '../world/expedition-pier-caissons';
 
 const lakeRooms = new Set([
   'l_aqueduct', 'l_shallows', 'l_shore', 'l_cliffs', 'l_village', 'l_pier',
@@ -33,6 +34,10 @@ export function expeditionLakeGoal(s: SaveData, room?: string, stepsBuilt = fals
     'Поднимись к глиняной башне. Обратно к Подводному ходу — через нижний проём справа.',
     'Ба бурҷи гилин баро. Ба Гузаргоҳи зериобӣ аз даричаи поёнии рост баргард.',
     'Climb towards the clay tower. Use the lower right opening to return to the Underwater Passage.');
+  if (room === CAISSON_ROOM) return goal('l_wreck',
+    'К Катеру — через верхний люк у первого воздушного кармана. Это боковая ветка.',
+    'Ба Қаиқ аз даричаи болои назди нахустин паноҳгоҳи ҳавоӣ баргард. Ин шохаи ҷудогона аст.',
+    'The upper hatch by the first air pocket returns to the wreck. This is a side branch.');
   if (!lakeRooms.has(room)) return null;
   const f = s.flags;
   const won = (f['boss:nahang'] ?? 0) > 0 || s.bosses.includes('nahang');

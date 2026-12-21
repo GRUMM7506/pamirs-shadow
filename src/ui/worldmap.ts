@@ -1,3 +1,4 @@
+import { CAISSON_SECRET,isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { HISOR_GATE_ALLEY,HISOR_GATE_ROOM,hisorGateCheckpoint } from '../world/expedition-hisor-gate';
 /** Отрисовка карты мира: комнаты, проходы, маркеры. Общая для экрана карты и мини-карты. */
 import { T } from '../engine/tilemap';
@@ -83,7 +84,8 @@ export function roomInfos(): Map<string, RoomInfo> {
       run(veiled,hidden);
     }
     const secrets = pr.ents.filter((e) => e.type === 'secret').map((e) => typeof e.key === 'string' ? e.key : `secret:${def.id}:${e.x},${e.y}`);
-    const concealed = expedition && !atlas && isAuthoredFannRoots(def);
+    const concealed = expedition && !atlas && (isAuthoredFannRoots(def) ? ROOTS_SECRET
+      : isAuthoredPierCaissons(def) ? CAISSON_SECRET : null);
     infos.set(def.id, {
       def,
       doors,
@@ -94,7 +96,7 @@ export function roomInfos(): Map<string, RoomInfo> {
       shrine: pr.ents.some((e) => e.type === 'shrine'),
       fresco: pr.ents.filter((e) => e.type === 'fresco').map((e) => String(e.id)),
       secrets,
-      hintedSecrets: concealed ? secrets.filter(k => k !== ROOTS_SECRET) : secrets,
+      hintedSecrets: concealed ? secrets.filter(k => k !== concealed) : secrets,
     });
   }
   return infos;

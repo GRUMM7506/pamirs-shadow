@@ -1,4 +1,5 @@
 import { MILL_DRIVE_BRAKE,isAuthoredMillDrive } from './expedition-mill-drive';
+import { CAISSON_LATCH,isAuthoredPierCaissons } from './expedition-pier-caissons';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_LAYOUT,isAuthoredMillCounterweight } from './expedition-mill-counterweight';
 import { MILL_SLUICE_LAYOUT,isAuthoredMillSluice } from './expedition-mill-sluice';
 import { MILL_STORE_LAYOUT,isAuthoredMillStore } from './expedition-mill-store';
@@ -602,7 +603,9 @@ export function validateWorld(
       });
       if(e.type==='lever'){
         const millPogo=isAuthoredMillCounterweight(r.def)&&e.millPogo===true&&e.flag===MILL_COUNTERWEIGHT_CLUTCH;
-        keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+String(e.flag),...(millPogo?{need:'ab:pogo' as const}:{})});
+        const caissonSwim=isAuthoredPierCaissons(r.def)&&e.flag===CAISSON_LATCH;
+        keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+String(e.flag),
+          ...(millPogo?{need:'ab:pogo' as const}:caissonSwim?{need:'ab:swim' as const}:{})});
       }
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
       if (e.type === 'pamirWatchRoute' && e.part === 'pin')

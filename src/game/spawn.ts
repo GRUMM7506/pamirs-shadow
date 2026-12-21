@@ -1,3 +1,4 @@
+import { isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { isAuthoredEagleNest } from '../world/expedition-eagle-nest';
 import { MILL_DRIVE_RETURN,isAuthoredMillDrive } from '../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
@@ -184,7 +185,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'whisper':
       return new Whisper(x, y, num(def.w, 1), num(def.h, 2), str(def.key, ''));
     case 'secret':
-      return new SecretZone(p,x,y,num(def.w,2),num(def.h,2),str(def.key,""),def.concealSense===true&&expedition&&!atlas&&isAuthoredEagleNest(p.def));
+      return new SecretZone(p,x,y,num(def.w,2),num(def.h,2),str(def.key,""),def.concealSense===true&&expedition&&!atlas&&(isAuthoredEagleNest(p.def)||isAuthoredPierCaissons(p.def)));
     case 'hint': {
       const lang = p.game?.settings.lang;
       const translated = lang === 'tg' ? def.textTg : lang === 'en' ? def.textEn : def.text;

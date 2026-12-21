@@ -1,3 +1,4 @@
+import { CAISSON_LATCH,isAuthoredPierCaissons } from '../src/world/expedition-pier-caissons';
 import { MILL_DRIVE_LAYOUT,isAuthoredMillDrive } from '../src/world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_LAYOUT,MILL_COUNTERWEIGHT_PURSE,isAuthoredMillCounterweight } from '../src/world/expedition-mill-counterweight';
 import { isAuthoredMillStore,MILL_STORE_LAYOUT,MILL_STORE_PURSE } from '../src/world/expedition-mill-store';
@@ -57,6 +58,14 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       if(isAuthoredMillDrive(room)&&e.type==='millDrive'&&e.authoredDrive===true){
         expect([e.x,e.y],label).toEqual(MILL_DRIVE_LAYOUT.mechanism);
         expect(map.get(e.x,e.y-2),label).toBe(T.SOLID); // backdrop support above the mill axle
+        continue;
+      }
+      if (isAuthoredPierCaissons(room) && e.type === 'floodMachinery' && e.flag === CAISSON_LATCH) {
+        // The mechanism is four tiles tall and takes its load on the sump floor.
+        for (let x=e.x;x<e.x+4;x++) {
+          for (let y=e.y;y<e.y+4;y++) expect(map.get(x,y),label).toBe(T.WATER);
+          expect(map.get(x,e.y+4),label).toBe(T.SOLID);
+        }
         continue;
       }
       if (!suspended.has(e.type))

@@ -1,4 +1,5 @@
 import type { HitKind } from '../entity';
+import { CAISSON_LATCH, isAuthoredPierCaissons } from '../../world/expedition-pier-caissons';
 import { isAuthoredMillStore } from '../../world/expedition-mill-store';
 import { isAuthoredMillSluice,MILL_SLUICE_GATE } from '../../world/expedition-mill-sluice';
 import { HISOR_HALL_COUNT,HISOR_HALL_HOLD,HISOR_HALL_LAMPS,HISOR_HALL_OPEN,hisorHallLampCount,isAuthoredHisorHall } from '../../world/expedition-hisor-hall';
@@ -623,6 +624,8 @@ export class Lever extends Entity {
   }
   override onHit(p:Play,_dmg?:number,_dir?:number,kind?:HitKind):boolean {
     if (this.on) return false;
+    const caisson = expedition && !atlas && this.flag === CAISSON_LATCH && isAuthoredPierCaissons(p.def);
+    if (caisson && !p.has('swim')) return false;
     if(this.millPogo&&(kind!=='pogo'||!p.has('pogo'))){
       p.toastMsg(local('Рукоять поддаётся удару сверху.','Даста танҳо бо зарбаи боло поён меравад.','Strike the handle from above.'),'#d4ad79');
       return false;
@@ -640,6 +643,11 @@ export class Lever extends Entity {
     this.on = true;
     p.save.flags[this.flag] = 1;
     sound.sfx('lever');
+    if (caisson) {
+      p.toastMsg(local('Верхняя струя стихла.', 'Ҷараёни боло ором шуд.', 'The upper stream is still.'), '#9ae8ff');
+      p.autosave();
+      return true;
+    }
     if (expedition && (this.flag === 'l_guide_done' || this.flag === 'l_hold_drained')) {
       const bell=this.flag === 'l_guide_done';
       sound.sfx(bell?'chest':'gate');

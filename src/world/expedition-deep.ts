@@ -138,6 +138,7 @@ export const deep: RoomDef[] = [
         // Keep the lower route, but level off the narrow, empty keel pit.
         [52, 46, 60, 49],
         [46, 39, 48, 42],
+        [46, 33, 46, 38], // return riser stays behind the lowest patrol's bulkhead
         [49, 44, 51, 49],
         [31, 39, 36, 49],
         [35, 41, 40, 42],
@@ -166,6 +167,8 @@ export const deep: RoomDef[] = [
         [0, 6, 0, 10],
         [89, 23, 89, 27],
         [6, 19, 7, 19], // bevel the submerged inside elbow beside the cabin
+        [41, 41, 46, 46], // drowned foundation collar to the old pier
+        [43, 47, 46, 50], // uninterrupted wet throat (not just a seam tile)
       ],
     },
     [
@@ -178,6 +181,7 @@ export const deep: RoomDef[] = [
         text: 'Журнал вахты. Четвёртый рейс. Манижа забрала детей, Саодат осталась спускать шлюпку.',
       },
       { type: 'sign', x: 38, y: 23, text: 'Восточнее шпангоутов есть воздух. Всплывай через проём в полу.' },
+      { type: 'bubbles', x: 43, y: 49, w: 4 },
       { type: 'current', x: 53, y: 27, w: 20, h: 5, flow: 0.75, readable: true },
       { type: 'enemy', kind: 'jelly', x: 59, y: 30 },
       { type: 'enemy', kind: 'fish', x: 49, y: 37 },
