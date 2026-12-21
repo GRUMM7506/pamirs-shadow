@@ -1,4 +1,6 @@
+import { FANN_BOLT_SIGNS } from '../story/expedition-fann-bolt';
 import { build } from './expedition-build';
+import { FANN_DRAIN_LATCH } from './fann-drain';
 
 export const FANN_RETURN_LAYOUT={
   west:[0,6,10,11],
@@ -41,11 +43,13 @@ export const fannReturn=build('k_fann_return','Колодец ответа',-20,
     [w.west[0],w.west[1],w.west[0],w.west[2]],
     [w.north[0],w.north[2],w.north[1],w.north[2]],
     [w.drain[0],w.drain[2],w.drain[1],w.drain[2]],
+    [w.bolt[0],w.bolt[1],w.bolt[0],w.bolt[2]],
   ],
 },[
   {type:'start',x:w.start[0],y:w.start[1]},
   {type:'gate',x:w.westGate,y:w.west[1],h:w.west[2]-w.west[1]+1,flag:w.proof,style:'light'},
   {type:'gate',x:w.north[0],y:w.northGate,w:4,h:1,flag:w.proof,style:'shutter'},
+  {type:'gate',x:w.bolt[0],y:w.bolt[1],h:5,flag:FANN_DRAIN_LATCH,style:'bars'},
   {type:'heart',x:w.heart[0],y:w.heart[1],key:w.heartKey},
   {type:'sign',x:7,y:10,wall:true,
     text:'К Камере отзвука — налево. К сломанному трапу — направо, потом вверх по настилам.',
@@ -59,10 +63,8 @@ export const fannReturn=build('k_fann_return','Колодец ответа',-20,
     text:'Шахта — над настилами, старый водосбор — под ними.',
     textTg:'Нақб болои тахтаҳост, обгири кӯҳна зери онҳост.',
     textEn:'The shaft is above the boards. The old catchment is below.'},
-  {type:'sign',x:85,y:27,wall:true,
-    text:'Сухую штольню впереди заложили. Назад — по настилам слева.',
-    textTg:'Нақби хушки пешро маҳкам кардаанд. Аз тахтаҳои чап баргард.',
-    textEn:'The dry drift ahead was bricked up. The boards on the left lead back.'},
+  {type:'sign',x:85,y:27,wall:true,unlessFlag:FANN_DRAIN_LATCH,...FANN_BOLT_SIGNS.closed},
+  {type:'sign',x:85,y:27,wall:true,afterFlag:FANN_DRAIN_LATCH,...FANN_BOLT_SIGNS.open},
   {type:'sign',x:42,y:43,wall:true,
     text:'Отвод ручья — через доски внизу. К колодцу поднимайся направо.',
     textTg:'Обпартои ҷӯй аз тахтаҳои поён аст. Ба чоҳ аз рост боло баро.',

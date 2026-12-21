@@ -203,7 +203,7 @@ test('only the intended pair is open and no dry cell or stone receives the curre
   const {map,ents}=parseRoom(fannAir),d=parseRoom(fannDrain).map;
   for(const b of boundaries(fannAir))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(x===0&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((x===0&&y>=6&&y<=10||y===0&&x>=103&&x<=106)?T.EMPTY:T.SOLID);
   }
   for(let y=23;y<=27;y++)for(let x=43;x<=59;x++)expect(d.get(x,y)).toBe(T.EMPTY);
   for(let x=43;x<=59;x++)expect(d.get(x,28)).toBe(T.SOLID);
@@ -212,14 +212,14 @@ test('only the intended pair is open and no dry cell or stone receives the curre
     expect(map.get(x,y),x+','+y).toBe(T.WATER);
   expect(map.get(FANN_AIR_LAYOUT.bubbles.x,FANN_AIR_LAYOUT.bubbles.y)).toBe(T.WATER);
   expect([map.get(102,23),map.get(102,24)]).toEqual([T.EMPTY,T.SOLID]);
-  expect(EXPEDITION.some(r=>r.id==='k_fann_bolt'||r.id==='x_negative')).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='x_negative')).toBe(false);
   expect(ents.filter(e=>['gate','coins','heart','quest','secret','enemy','lever'].includes(e.type))).toEqual([]);
 });
-test('legacy positive latch and largest kit leave both future faces hard stone in live room',()=>{
+test('legacy positive latch and largest kit cannot open the separate future Negative face',()=>{
   const s=newSave();s.abilities=['dash','wall','pogo','swim','double','hook','light'];
   s.flags[SOGD_PUBLIC]=1;s.flags[FANN_ECHO_FLAG]=1;s.flags[FANN_DRAIN_LATCH]=9;s.flags['boss:dark']=1;
   const j=fixture(s,FANN_AIR_ROOM);
-  for(let x=103;x<=106;x++)expect(j.p.map.get(x,0)).toBe(T.SOLID);
+  for(let x=103;x<=106;x++)expect(j.p.map.get(x,0)).toBe(T.EMPTY);
   for(let y=6;y<=10;y++)expect(j.p.map.get(119,y)).toBe(T.SOLID);
   runDry(j,115.25);j.tick(40,'right','dash');
   expect([j.p.def.id,j.p.hp,s.flags[FANN_DRAIN_LATCH]]).toEqual([FANN_AIR_ROOM,5,9]);

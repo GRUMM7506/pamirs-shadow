@@ -102,10 +102,8 @@ export async function dialState(page:Page){
   });
 }
 
-/** Actual Echo earned in the prior Gallery, to Dry Roots, Maze and Wing Shrine.
- * This does not import or set the proof in the mid-route.
- */
-export async function earnEchoThenReachWing(page:Page,j:WellNative){
+/** Actual Echo earned from the prior Gallery, then the old Well arrival. */
+export async function earnEchoThenReachWell(page:Page,j:WellNative){
   await j.walk(52.5,.25);
   await j.stand(gallery,28);
   for(const f of [31,34,37,40,43,46,49,52,55,58,61])await stepDown(j,gallery,f);
@@ -135,7 +133,12 @@ export async function earnEchoThenReachWing(page:Page,j:WellNative){
   expect((await j.save()).flags[answered]).toBe(1);
   await j.through([R],well,220);
   await j.drive([],36);
-  await j.stand(well,11);
+  return j.stand(well,11);
+}
+
+/** Continue the same real Echo path to Dry Roots, Maze and Wing Shrine. */
+export async function earnEchoThenReachWing(page:Page,j:WellNative){
+  await earnEchoThenReachWell(page,j);
   await j.walk(27.3,.22);
   await j.hop(R,8,22,24);
   await j.stand(well,9);

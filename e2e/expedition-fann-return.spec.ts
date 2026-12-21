@@ -349,9 +349,9 @@ for(const [label,rewards,bosses] of [
   });
 }
 
-test('Колодец: засов не открывает сухую штольню, нижний водослив доступен без расхода Света',async({page},info)=>{
+test('Колодец: без засова сухая штольня закрыта, нижний водослив доступен без расхода Света',async({page},info)=>{
   test.setTimeout(65000);
-  const j=await journey(page,{spawn:well,rewards:{...late,[flag]:1},abilities:[...both,'wall','hook']});
+  const j=await journey(page,{spawn:well,rewards:{...late,[flag]:1,k_fann_drain_latch:0},abilities:[...both,'wall','hook']});
   const bytes=await raw(page);
   await acrossWell(page,j,true);
   await j.walk(75.5,.23);
@@ -374,7 +374,7 @@ test('Колодец: засов не открывает сухую штольн
   expect(await j.preview()).toBe(drain);
   await j.cross([down,jump],drain,100);
   const lower=await feet(j,drain,2);
-  expect(lower.flags.k_fann_drain_latch).toBe(1);
+  expect(lower.flags.k_fann_drain_latch).toBe(0);
   expect(lower.light).toBe(0);
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;

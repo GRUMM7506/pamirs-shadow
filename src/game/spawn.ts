@@ -1,3 +1,6 @@
+import {FANN_BOLT_LEVER,isAuthoredFannBolt} from '../world/fann-bolt';
+import {FANN_DRAIN_LATCH} from '../world/fann-drain';
+import {FannBoltLever} from './entities/fann-bolt-lever';
 import {FANN_AIR_EMITTER,isAuthoredFannAir} from '../world/fann-air-pockets';
 import {FannAirBubbles} from './entities/fann-air-bubbles';
 import {CHASM_SENTRY,isAuthoredChasm} from '../world/chasm-route';
@@ -199,6 +202,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
         Array.isArray(def.requires) ? def.requires.filter((f): f is string => typeof f === 'string') : [],
         def.requiresLight === true, def.persist === true, str(def.legacyKey, ''));
     case 'lever':
+      if(expedition&&!atlas&&def.flag===FANN_DRAIN_LATCH)
+        return !p.rush&&isAuthoredFannBolt(p.def)&&x===FANN_BOLT_LEVER.x&&y===FANN_BOLT_LEVER.y?new FannBoltLever():null;
       if(expedition&&!atlas&&def.flag===MINE_HATCH_FLAG&&(def.mineHatch===true||isAuthoredMine(p.def)))
         return !p.rush&&isAuthoredMine(p.def)&&def.mineHatch===true&&x===MINE_HATCH.x&&y===MINE_HATCH.y?new MineHatchLever():null;
       return new Lever(p,x,y,str(def.flag,'lever'),def.millPogo===true&&def.flag===MILL_COUNTERWEIGHT_CLUTCH&&

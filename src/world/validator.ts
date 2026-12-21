@@ -1,3 +1,6 @@
+import { FANN_BOLT_LEVER,isAuthoredFannBolt } from './fann-bolt';
+import { FANN_DRAIN_LATCH } from './fann-drain';
+import { FANN_ECHO_FLAG } from './fann-echo';
 import { isAuthoredTrailRope } from './trail-rope-fixture';
 import { isAuthoredTrailMirror } from './expedition-trail-mirror';
 import { isAuthoredTrailFault } from './expedition-trail-fault';
@@ -620,11 +623,12 @@ export function validateWorld(
         need:['ab:hook','flag:boss:leopard'],postCarry:true,
       });
       if(e.type==='lever'){
+        const bolt=isAuthoredFannBolt(r.def)&&e.flag===FANN_DRAIN_LATCH&&e.x===FANN_BOLT_LEVER.x&&e.y===FANN_BOLT_LEVER.y;
         const millPogo=isAuthoredMillCounterweight(r.def)&&e.millPogo===true&&e.flag===MILL_COUNTERWEIGHT_CLUTCH;
         const hydraulicSwim=(isAuthoredPierCaissons(r.def)&&e.flag===CAISSON_LATCH)||
           (isAuthoredPierSpillway(r.def)&&e.flag===SPILLWAY_LATCH);
         keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+String(e.flag),
-          ...(millPogo?{need:'ab:pogo' as const}:hydraulicSwim?{need:'ab:swim' as const}:
+          ...(bolt?{need:'flag:'+FANN_ECHO_FLAG,stand:{x:e.x-1,y:e.y,w:3}}:millPogo?{need:'ab:pogo' as const}:hydraulicSwim?{need:'ab:swim' as const}:
             isAuthoredMine(r.def)&&e.mineHatch===true&&e.flag===MINE_HATCH_FLAG&&e.x===MINE_HATCH.x&&e.y===MINE_HATCH.y
               ?{need:'ab:double' as const,stand:{x:e.x,y:e.y}}:{})});
       }

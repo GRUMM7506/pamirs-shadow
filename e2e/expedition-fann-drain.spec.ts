@@ -567,25 +567,24 @@ test('Воздушный карман: старые доски Отвода ве
   await j.snap(info,'fann-air-real-return-through-original-drain-checkpoint-route');
 });
 
-test('Воздушный карман: старый защёлкнутый засов не даёт новых выходов или наград',async({page},info)=>{
+test('Воздушный карман: старый защёлкнутый засов не открывает Изнанку и не даёт наград',async({page},info)=>{
   const historic={...legacy,k_fann_chain:8,'boss:dark':1,'map:secrets':1,'design:discover_x_negative':1};
   const j=await journey(page,{spawn:drain,abilities:advanced,rewards:historic,lang:'tg'});
   const before=await raw(page);
   await enterAir(j);
   const observed=await readAir(page,[ceilingMouth,negativeMouth]);
-  expect(observed).toMatchObject({rock:[true,true],visited:[],newObjects:[]});
+  expect(observed).toMatchObject({rock:[false,true],visited:[],newObjects:[]});
   expect(await j.read()).toMatchObject({flags:historic,abilities:advanced,...oldProgress});
   await towardEastAir(page,j,104.55);
   await j.tick(75);
   expect((await readAir(page)).bubbles.some(b=>b.wet)).toBe(true);
   expect(await bubblePixels(page)).toBe(0);
-  await j.keys([jump],34,20);
-  expect(await feet(j,airPocket,11)).toMatchObject({abilities:advanced});
+  await feet(j,airPocket,11);
   await j.walk(117.65,.23);
   await j.cross([right,dash],negative,95);
   expect(await feet(j,airPocket,11)).toMatchObject({flags:historic});
-  expect(await readAir(page,[ceilingMouth,negativeMouth])).toMatchObject({rock:[true,true],visited:[]});
-  await j.snap(info,'fann-air-historical-slot-keeps-both-future-faces-in-stone');
+  expect(await readAir(page,[ceilingMouth,negativeMouth])).toMatchObject({rock:[false,true],visited:[]});
+  await j.snap(info,'fann-air-historical-slot-keeps-the-negative-in-stone');
   await towardWestAir(page,j);
   await leaveAir(j);
   expect(await raw(page)).toBe(before);

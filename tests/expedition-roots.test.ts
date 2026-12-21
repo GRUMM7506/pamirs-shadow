@@ -1,3 +1,4 @@
+import { FANN_DRAIN_LATCH } from '../src/world/fann-drain';
 import { expect, test } from 'vitest';
 import { T } from '../src/engine/tilemap';
 import { maze, MAZE_LAYOUT as M } from '../src/world/expedition-maze';
@@ -43,10 +44,13 @@ test('the actual roof, mine and guarded arena connect; quiet checkpoint and old 
   const { map, ents } = parseRoom(roots);
   for (const b of boundaries(roots)) for (let k = 0; k < b.length; k++) {
     const x = b.x + (b.dy ? k : 0), y = b.y + (b.dx ? k : 0);
-    const open = y === 0 && x >= R.roof[0] && x <= R.roof[1] || x===0 && y>=23 && y<=27 || x===149 && y>=23 && y<=27;
+    const open = y === 0 && x >= R.roof[0] && x <= R.roof[1] || x===0 && y>=23 && y<=27 || x===149 && y>=23 && y<=27 || y===R.bolt[2] && x>=R.bolt[0] && x<=R.bolt[1];
     expect(map.get(x,y), `tile ${x},${y}`).toBe(open ? T.EMPTY : T.SOLID);
   }
-  expect(ents.filter(e => e.type === 'gate')).toEqual([{type:'gate',x:148,y:23,h:5,flag:'fann_echo_addressed',style:'light'}]);
+  expect(ents.filter(e => e.type === 'gate')).toEqual([
+    {type:'gate',x:148,y:23,h:5,flag:'fann_echo_addressed',style:'light'},
+    {type:'gate',x:R.bolt[0],y:R.bolt[2]-1,w:4,h:1,flag:FANN_DRAIN_LATCH,style:'bars'},
+  ]);
   expect(ents.filter(e => e.type === 'start' || e.type === 'save')).toEqual([
     {type:'start',x:R.rest[0],y:R.rest[1]},
     {type:'save',x:R.rest[0],y:R.rest[1]},

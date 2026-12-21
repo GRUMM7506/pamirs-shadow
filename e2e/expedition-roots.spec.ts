@@ -235,8 +235,8 @@ async function eastSill(page:Page,j:J){
   await feet(j,roots,26);
 }
 
-test('Корни гор: Шахта открыта, решётка ждёт отклика, будущие грани под камнем',async({page},info)=>{
-  const j=await journey(page,{spawn:roots,abilities:[...kit,'double','wall','hook'],rewards:{...late,'boss:dark':0,fann_echo_addressed:0},
+test('Корни гор: старая шахта открыта, два других хода ждут своих условий',async({page},info)=>{
+  const j=await journey(page,{spawn:roots,abilities:[...kit,'double','wall','hook'],rewards:{...late,'boss:dark':0,fann_echo_addressed:0,k_fann_drain_latch:0},
     extra:{bosses:['nahang','bronze','shadow']}});
   expect(j.landed).toMatchObject({room:roots,y:28,hp:5});
   await westSill(page,j);
@@ -259,7 +259,7 @@ test('Корни гор: Шахта открыта, решётка ждёт от
     const h=(x:number)=>Array.from({length:4},(_,i)=>p.map.get(x+i,50));
     return {ascent:v(0),arena:v(149),bolt:h(13),drop:h(133)};
   });
-  expect(map).toEqual({ascent:[0,0,0,0,0],arena:[0,0,0,0,0],bolt:[1,1,1,1],drop:[1,1,1,1]});
+  expect(map).toEqual({ascent:[0,0,0,0,0],arena:[0,0,0,0,0],bolt:[0,0,0,0],drop:[1,1,1,1]});
   for(const neighbor of [arena,bolt,hidden])expect(east.visited).not.toContain(neighbor);
   await j.walk(131.4,.22);
   for(const f of [31,34,37,40,43,46,48])await downFeet(j,roots,f);

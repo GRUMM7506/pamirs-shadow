@@ -1,4 +1,5 @@
 import { build } from './expedition-build';
+import { FANN_DRAIN_LATCH } from './fann-drain';
 
 export const ROOTS_LAYOUT={
   roof:[103,106,0],
@@ -23,7 +24,7 @@ export const ROOTS_LAYOUT={
   purse:[141,44],
   darkMouth:[149,23,27],
   darkGate:148,
-  future:[[13,50,16,50],[133,50,136,50]],
+  bolt:[13,16,50],boltTreads:[46,48],future:[[133,50,136,50]],
 } as const;
 
 const r=ROOTS_LAYOUT;
@@ -33,10 +34,11 @@ export const roots=build('k_root','Корни гор',-16,16,['00011','11111','1
     [91,1,96,5],[113,1,119,6],[136,1,148,3],[148,17,148,22],
     [90,11,100,16],[110,11,134,16],[...r.vesselFoot],
     [0,28,20,33],[27,28,71,33],[...r.rise],[80,28,127,33],[136,28,149,33],
-    [1,46,28,49],[121,48,148,49],
+    [1,46,12,49],[17,46,28,49],[121,48,148,49],
     [137,45,148,47],[137,38,148,42],[144,43,148,44],
   ],
   steps:[
+    ...r.boltTreads.map((f):[number,number,number]=>[r.bolt[0],r.bolt[1],f]),
     ...r.roofTreads.map((f):[number,number,number]=>[...r.roofSides,f]),
     ...r.westTreads.map((f):[number,number,number]=>[...r.west,f]),
     ...r.eastTreads.map((f):[number,number,number]=>[...r.east,f]),
@@ -44,11 +46,12 @@ export const roots=build('k_root','Корни гор',-16,16,['00011','11111','1
   pockets:[[...r.niche]],
   openings:[[r.roof[0],r.roof[2],r.roof[1],r.roof[2]],
     [r.ascentMouth[0],r.ascentMouth[1],r.ascentMouth[0],r.ascentMouth[2]],
-    [r.darkMouth[0],r.darkMouth[1],r.darkMouth[0],r.darkMouth[2]]],
+    [r.darkMouth[0],r.darkMouth[1],r.darkMouth[0],r.darkMouth[2]], [r.bolt[0],r.bolt[2],r.bolt[1],r.bolt[2]]],
 },[
   {type:'start',x:r.rest[0],y:r.rest[1]},
   {type:'save',x:r.rest[0],y:r.rest[1]},
   {type:'gate',x:r.darkGate,y:r.darkMouth[1],h:r.darkMouth[2]-r.darkMouth[1]+1,flag:'fann_echo_addressed',style:'light'},
+  {type:'gate',x:r.bolt[0],y:r.bolt[2]-1,w:4,h:1,flag:FANN_DRAIN_LATCH,style:'bars'},
   {type:'songEcho',x:r.song[0],y:r.song[1],afterBoss:'dark'},
   {type:'vessel',x:r.vessel[0],y:r.vessel[1],key:'vessel:k_root:39,8'},
   {type:'enemy',kind:'cbug',x:r.cbug[0],y:r.cbug[1]},

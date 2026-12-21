@@ -70,6 +70,7 @@ import { WING_SHRINE_ROOM, wingCheckpoint } from '../world/wing-shrine';
 import { FANN_MAZE_ROOM, mazeCheckpoint } from '../world/fann-maze';
 import { FANN_ROOTS_ROOM, rootsCheckpoint } from '../world/fann-roots';
 import { FANN_ASCENT_ROOM, ascentCheckpoint, isAuthoredFannAscent } from '../world/fann-ascent';
+import { FANN_BOLT_ROOM, boltCheckpoint } from '../world/expedition-fann-bolt';
 import { FANN_AIR_ROOM, airCheckpoint } from '../world/expedition-fann-air';
 import { FANN_DRAIN_ROOM, drainCheckpoint, isAuthoredFannDrain } from '../world/fann-drain';
 import { FANN_SIPHON_ROOM, isAuthoredFannSiphon, siphonCheckpoint } from '../world/fann-siphon';
@@ -638,6 +639,7 @@ export class Play implements Scene, PlayerHost {
                     : id === FANN_ECHO_ROOM ? echoCheckpoint(this.save.flags)
                       : id === FANN_WELL_ROOM ? wellCheckpoint(this.save.flags, this.save.bosses)
                         : id === FANN_DARK_ROOM ? darkCheckpoint(this.save.flags, this.save.bosses)
+                          : id === FANN_BOLT_ROOM ? boltCheckpoint(this.save.flags, this.save.bosses)
                           : id === FANN_AIR_ROOM ? airCheckpoint(this.save.flags, this.save.bosses)
                           : id === FANN_DRAIN_ROOM ? drainCheckpoint(this.save.flags, this.save.bosses)
                             : id === FANN_SIPHON_ROOM ? siphonCheckpoint(this.save)

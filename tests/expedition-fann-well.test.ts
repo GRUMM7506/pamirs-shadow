@@ -3,6 +3,7 @@ import { T } from '../src/engine/tilemap';
 import { ascent, ASCENT_LAYOUT as A } from '../src/world/expedition-ascent';
 import { echo, ECHO_LAYOUT as E } from '../src/world/expedition-echo';
 import { fannReturn as well, FANN_RETURN_LAYOUT as W } from '../src/world/expedition-fann-return';
+import { FANN_DRAIN_LATCH } from '../src/world/fann-drain';
 import { FANN_ECHO_FLAG } from '../src/world/fann-echo';
 import { FANN_WELL_HEART, isAuthoredFannWell } from '../src/world/fann-well';
 import { previewOpenings } from '../src/world/preview-passages';
@@ -37,14 +38,15 @@ test('Echo and Ascent seams align and every visible slice requires actual Fann p
   expect(ents.filter(e=>e.type==='gate')).toEqual([
     {type:'gate',x:W.westGate,y:W.west[1],h:5,flag:FANN_ECHO_FLAG,style:'light'},
     {type:'gate',x:W.north[0],y:W.northGate,w:4,h:1,flag:FANN_ECHO_FLAG,style:'shutter'},
+    {type:'gate',x:W.bolt[0],y:W.bolt[1],h:5,flag:FANN_DRAIN_LATCH,style:'bars'},
   ]);
 });
 
-test('only the new Drain hatch is open at the bottom; the original shard stays off the main deck',()=>{
+test('Drain and the new Bolt side are exact; the original shard remains off the main deck',()=>{
   const {map,ents}=parseRoom(well);
   for(const b of boundaries(well))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const open=(x===0&&y>=W.west[1]&&y<=W.west[2])||(y===0&&x>=W.north[0]&&x<=W.north[1])||(y===W.drain[2]&&x>=W.drain[0]&&x<=W.drain[1]);
+    const open=(x===0&&y>=W.west[1]&&y<=W.west[2])||(y===0&&x>=W.north[0]&&x<=W.north[1])||(y===W.drain[2]&&x>=W.drain[0]&&x<=W.drain[1])||(x===W.bolt[0]&&y>=W.bolt[1]&&y<=W.bolt[2]);
     expect(map.get(x,y),`tile ${x},${y}`).toBe(open?T.EMPTY:T.SOLID);
   }
   const [hx,hy]=W.heart;
