@@ -1,6 +1,7 @@
 import { BAT_HALL, BAT_HALL_LAYOUT } from '../world/expedition-bat-hall';
 import { TRAIL_MARKS_LAYOUT, TRAIL_MARKS_ROOM } from '../world/expedition-trail-marks';
-import { TRAIL_FAULT_ROOM } from '../world/expedition-trail-fault';
+import { TRAIL_FAULT_LAYOUT, TRAIL_FAULT_ROOM } from '../world/expedition-trail-fault';
+import { TRAIL_MIRROR_ROOM } from '../world/expedition-trail-mirror';
 import { FANN_TRAIL } from '../world/fann-trail';
 import { isAuthoredVadimSomon,VADIM_SOMON } from '../world/bats-vadim';
 import { MILL_BAG_CHUTE_ROOM,isAuthoredMillBagChute } from '../world/expedition-mill-bag-chute';
@@ -676,14 +677,19 @@ export class Play implements Scene, PlayerHost {
       : id;
     const recoverCaveMouth = id !== caveCheckpoint;
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;
-    // A direct archived Marks checkpoint can predate the scheme. Recover
-    // on the quiet side of Vadim's room without inventing quest progress.
+    // A direct archived trail checkpoint may predate the corresponding
+    // proof. Recover at its preceding dry landmark without inventing progress.
     const hasTrailScheme=(this.save.flags[FANN_TRAIL.quest]??0)>0;
-    const recoverFault=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TRAIL_FAULT_ROOM&&
-      (!hasTrailScheme||(this.save.flags[FANN_TRAIL.chalk]??0)<=0);
+    const hasTrailChalk=(this.save.flags[FANN_TRAIL.chalk]??0)>0;
+    const recoverMirror=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TRAIL_MIRROR_ROOM&&
+      (!hasTrailScheme||!hasTrailChalk||(this.save.flags[FANN_TRAIL.rim]??0)<=0);
+    const recoverMirrorToFault=recoverMirror&&hasTrailScheme&&hasTrailChalk;
+    const recoverFault=expedition&&!atlas&&!this.rush&&entry==='save'&&(id===TRAIL_FAULT_ROOM||recoverMirror)&&
+      (!hasTrailScheme||!hasTrailChalk);
     const recoverFaultToMarks=recoverFault&&hasTrailScheme;
     const recoverTrailMarks=expedition&&!atlas&&!this.rush&&entry==='save'&&
       (id===TRAIL_MARKS_ROOM||recoverFault)&&!hasTrailScheme;
+    if(recoverMirrorToFault)id=this.save.room=this.save.saveId=TRAIL_FAULT_ROOM;
     if(recoverFaultToMarks)id=this.save.room=this.save.saveId=TRAIL_MARKS_ROOM;
     if(recoverTrailMarks)id=this.save.room=this.save.saveId=BAT_HALL;
     // Imported workshop addresses may predate the request or either way out
@@ -852,7 +858,8 @@ export class Play implements Scene, PlayerHost {
       const sy = sp ? (sp.y + 1) * TILE - MOVE.hitboxH : alleyDry ? af*TILE-MOVE.hitboxH : alleyFallback ? 15 * TILE - MOVE.hitboxH : 40;
       const restore=recoverTrailMarks
         ? {x:BAT_HALL_LAYOUT.vadim.x+3.5,floor:BAT_HALL_LAYOUT.vadim.y+1}
-        : recoverFaultToMarks?{x:TRAIL_MARKS_LAYOUT.crystal.x-.5,floor:TRAIL_MARKS_LAYOUT.shelterFloor}:null;
+        : recoverFaultToMarks?{x:TRAIL_MARKS_LAYOUT.crystal.x-.5,floor:TRAIL_MARKS_LAYOUT.shelterFloor}
+          : recoverMirrorToFault?{x:TRAIL_FAULT_LAYOUT.refill.x-1.5,floor:TRAIL_FAULT_LAYOUT.refill.y+1}:null;
       p.place(restore?restore.x*TILE-MOVE.hitboxW/2:sx,restore?restore.floor*TILE-MOVE.hitboxH:sy);
       p.body.vx = 0;
       p.body.vy = 0;
@@ -867,7 +874,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverTrailMarks || recoverFaultToMarks || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();

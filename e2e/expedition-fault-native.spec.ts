@@ -264,7 +264,7 @@ test('Fault • old late proofs cannot make the upper stone into the GateInside 
 
 
 for(const archive of [false,true] as const){
-  test('Fault • real optional sump out/back '+(archive?'keeps old Mirror sealed':'never certifies the wet body'),async({page},info)=>{
+  test('Fault • real optional sump out/back '+(archive?'cannot bypass the dry Mirror route by swimming':'never certifies the wet body'),async({page},info)=>{
     const flags:Record<string,number>=archive?{[F.quest]:2,[F.chalk]:1,[F.rim]:1,[F.aligned]:1,[F.rope]:1}:{[F.quest]:1,[F.chalk]:1};
     const j=await faultBoot(page,{abilities:['light','swim'],flags});
     await j.boot();

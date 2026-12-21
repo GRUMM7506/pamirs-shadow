@@ -121,7 +121,9 @@ export async function surveyStance(j:WellNative){
 }
 export const surveyGround={room:fault,foot:16,grounded:true,wet:false,hp:5,deaths:0} as const;
 
-export const faultFuture=[[43,0,4,1],[43,50,4,1]] as const;
+// The e654 roof and sump bed remain stone; the lower, separate dry atlas
+// face at y50 is now a real rim gate and validated in the new Mirror scenario.
+export const faultFuture=[[43,0,4,1],[43,45,4,1]] as const;
 
 
 export async function westPoolBank(j:WellNative){

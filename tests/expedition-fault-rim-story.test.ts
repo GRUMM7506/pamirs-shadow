@@ -194,14 +194,18 @@ test('Classic legacy rim still surveys independently of authored chalk; no dialo
 });
 
 test('journal honours existing chalk/rim even if future Rope/Mirror flags are imported but mouths still stone',()=>{
-  if(!getRoom(room.id))putRoom({...room,rows:Array.from({length:51},()=> '#'.repeat(90))});
-  for(const lang of ['ru','tg','en'] as const){
-    const s=eligible();
-    s.flags[F.aligned]=1;s.flags[F.rope]=1;
-    expect(trailFaultJournal(s,lang)).toBe(RIM_COPY[lang].approach);
-    s.flags[F.rim]=1;
-    expect(trailFaultJournal(s,lang)).toBe(RIM_COPY[lang].logged);
-    s.routeGuidance='explore';
-    expect(trailFaultJournal(s,lang)).toBe(RIM_COPY[lang].known);
-  }
+  const previous=getRoom(room.id);
+  // The sealed 112 situation remains a regression after a real Mirror is linked.
+  putRoom({...room,rows:Array.from({length:51},()=> '#'.repeat(90))});
+  try{
+    for(const lang of ['ru','tg','en'] as const){
+      const s=eligible();
+      s.flags[F.aligned]=1;s.flags[F.rope]=1;
+      expect(trailFaultJournal(s,lang)).toBe(RIM_COPY[lang].approach);
+      s.flags[F.rim]=1;
+      expect(trailFaultJournal(s,lang)).toBe(RIM_COPY[lang].logged);
+      s.routeGuidance='explore';
+      expect(trailFaultJournal(s,lang)).toBe(RIM_COPY[lang].known);
+    }
+  }finally{if(previous)putRoom(previous);}
 });

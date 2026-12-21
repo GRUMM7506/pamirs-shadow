@@ -1,3 +1,4 @@
+import {trailMirrorJournal} from '../story/expedition-trail-mirror';
 import {trailFaultJournal} from '../story/expedition-trail-fault';
 import {trailMarksJournal} from '../story/expedition-trail-marks';
 import { VADIM_WORDS,vadimWestLinked } from '../story/expedition-vadim';
@@ -511,7 +512,7 @@ export class PauseMenu implements Modal {
         } else drawText(ctx, 'в пути', x + 58, 85, { color: UI.text });
         drawDivider(ctx, x, 116, 210);
         const publishedRoute=q.id==='expedition_price_of_light'&&routeGuidanceEnabled(this.rush);
-        const marks=vadim&&!sealed?(trailMarksJournal(s,getLang())??trailFaultJournal(s,getLang())):null;
+        const marks=vadim&&!sealed?(trailMarksJournal(s,getLang())??trailFaultJournal(s,getLang())??trailMirrorJournal(s,getLang())):null;
         const chalk=marks&&done?vadim?.after:marks;
         const text=chalk??(sealed&&vadim?(done?vadim.after:vadim.recorded):null)??(done?q.after:publishedRoute?
           (routeGuidanceMode(s.routeGuidance)==='explore'?p.def.name??ZONES[p.def.zone].name:t('Ориентир можно запросить в паузе.')):q.hint(s));

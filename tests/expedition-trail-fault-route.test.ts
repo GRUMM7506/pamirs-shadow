@@ -1,3 +1,4 @@
+import { trailMirror } from '../src/world/expedition-trail-mirror';
 import { expect,test,vi } from 'vitest';
 import { TILE } from '../src/config';
 import { Input,type Action } from '../src/engine/input';
@@ -119,7 +120,7 @@ function returnEast(j:Walker){
   j.until(()=>j.p.def.id===TRAIL_MARKS_ROOM,160,'right');
   expect([foot(j),j.p.hp],j.status()).toEqual([11,5]);
 }
-test('112 exact seam is the only active opening; both future stone caps align with the atlas',()=>{
+test('Fault retains its chalk side, true rim hatch, and closed GateInside cap',()=>{
   expect(checkRoomShape(trailFault)).toEqual([]);
   expect([trailFault.x,trailFault.y,trailFault.footprint]).toEqual([-27,12,['110','011','010']]);
   for(const mouths of [previewOpenings(trailMarks,trailFault,-1,0),previewOpenings(trailFault,trailMarks,3,1)]) {
@@ -133,9 +134,13 @@ test('112 exact seam is the only active opening; both future stone caps align wi
   const {map,ents}=parseRoom(trailFault);
   for(const b of boundaries(trailFault))for(let k=0;k<b.length;k++){
     const x=b.x+(b.dy?k:0),y=b.y+(b.dx?k:0);
-    expect(map.get(x,y),x+','+y).toBe(x===89&&y>=23&&y<=27?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((x===89&&y>=23&&y<=27||y===50&&x>=43&&x<=46)?T.EMPTY:T.SOLID);
   }
-  expect(EXPEDITION.some(r=>r.id==='k_trail_mirror')).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='k_trail_mirror')).toBe(true);
+  for(const mouths of [previewOpenings(trailFault,trailMirror,1,3),previewOpenings(trailMirror,trailFault,2,-1)]){
+    expect(mouths).toHaveLength(3);
+    expect(mouths.every(m=>m.verticalTravel&&m.gates.length===1&&m.gates[0]===F.rim)).toBe(true);
+  }
   const {rim,refill,proof:[first,last,floor]}=TRAIL_FAULT_LAYOUT;
   for(const x of [rim.x,first,last,refill.x]){
     expect(map.get(x,floor)).toBe(T.SOLID);
