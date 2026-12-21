@@ -142,8 +142,16 @@ test('the Camp/Reed Sea pass is ungated; old Camp hall remains byte-identical fr
   const {makeTugaiCamp}=await import('../src/world/expedition-tugai-camp');
   const {previewOpenings}=await import('../src/world/preview-passages');
   const camp=EXPEDITION.find(r=>r.id==='t_camp')!,reeds=EXPEDITION.find(r=>r.id==='t_reeds')!;
-  const prior=makeTugaiCamp(true,false);
+  const prior=makeTugaiCamp(true,false,true);
+  // Opening Reed Sea still changes nothing from the samovar east, even
+  // after adding the independent descent to the Mire.
   for(let y=0;y<camp.rows.length;y++)expect(camp.rows[y]?.slice(18)).toBe(prior.rows[y]?.slice(18));
+  const beforeMire=makeTugaiCamp(true,true,false), diffs: [number,number][]=[];
+  for(let y=0;y<camp.rows.length;y++)for(let x=0;x<camp.rows[y].length;x++)
+    if (camp.rows[y][x]!==beforeMire.rows[y][x]) diffs.push([x,y]);
+  const descent=[[63,24,70,45],[57,38,68,45],[48,41,65,46],[42,43,50,49],[43,50,46,50]];
+  expect(diffs.length).toBeGreaterThan(4);
+  expect(diffs.filter(([x,y])=>!descent.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b))).toEqual([]);
   for(const paths of [previewOpenings(camp,reeds,-1,0),previewOpenings(reeds,camp,5,1)]){
     expect(paths).toHaveLength(4);expect(paths.every(p=>!p.verticalTravel&&p.gates.length===0)).toBe(true);
   }

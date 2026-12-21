@@ -15,6 +15,8 @@ import { isAuthoredMillStore,MILL_STORE_LAYOUT,MILL_STORE_PURSE } from '../src/w
 import { isAuthoredHisorTower } from '../src/world/expedition-hisor-tower';
 import { isAuthoredReedSea,REED_SEA_LAYOUT,REED_SEA_PURSE } from '../src/world/expedition-reed-sea';
 import { isAuthoredTugaiPoplars, TUGAI_POPLAR_PURSES } from '../src/world/tugai-poplar-route';
+import { isAuthoredTugaiCamp, TUGAI_CAMP_LAYOUT } from '../src/world/expedition-tugai-camp';
+import { isAuthoredTugaiSwamp, TUGAI_SWAMP_LAYOUT, TUGAI_SWAMP_HEART } from '../src/world/tugai-swamp-route';
 import { expect, test } from 'vitest';
 import { EXPEDITION } from '../src/world/expedition';
 import { CELL_H, CELL_W, parseRoom } from '../src/world/room';
@@ -97,6 +99,15 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect(ents.some(r=>r.type==='secret'),label).toBe(false);
         continue;
       }
+      if (isAuthoredTugaiSwamp(room) && e.type==='heart') {
+        const [x,y]=TUGAI_SWAMP_LAYOUT.heart;
+        expect([e.key,e.x,e.y,e.concealed],label).toEqual([TUGAI_SWAMP_HEART,x,y,true]);
+        expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label)
+          .toEqual([T.FAKE,T.FAKE,T.SOLID]);
+        expect(ents.filter(r=>r.type==='heart'),label).toHaveLength(1);
+        expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
       if (isAuthoredTugaiPoplars(room) && e.type==='coins') {
         const purse = TUGAI_POPLAR_PURSES.find(p => p.key===e.key);
         expect(purse, label).toBeDefined();
@@ -162,6 +173,15 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect([e.x,e.y,rubbing.y+1],label).toEqual([rubbing.x,rubbing.y,raft.top]);
         expect(map.get(e.x,raft.top),label).toBe(T.EMPTY);
         expect(ents.some(r=>r.type==='homeRaft'&&r.x===raft.x&&r.y===raft.bottom),label).toBe(true);
+        continue;
+      }
+      if (isAuthoredTugaiCamp(room) && e.type==='sign' && e.wall===true && e.x===65 && e.y===25) {
+        // This inscription is engraved on the face of the new descent board,
+        // not a post standing on the tile below it.
+        expect([map.get(65,24),map.get(65,25),map.get(65,26)],label)
+          .toEqual([T.EMPTY,T.ONEWAY,T.EMPTY]);
+        const [lo,hi,base]=TUGAI_CAMP_LAYOUT.swamp;
+        for (let x=lo;x<=hi;x++) expect(map.get(x,base),label).toBe(T.EMPTY);
         continue;
       }
       if(isAuthoredPamirCamp(room)&&e.type==='sign'&&e.wall===true){

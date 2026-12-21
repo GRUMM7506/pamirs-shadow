@@ -3005,7 +3005,7 @@ const camp079='t_camp',rangerRoute079='t_survey_route';
 async function campStone079(page:Page){
   return page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [43,44,45,46].every(x=>p.map.get(x,50)===1)&&[13,14,15,16].every(x=>p.map.get(x,16)===1);
+    return [43,44,45,46].every(x=>p.map.get(x,50)===0)&&[13,14,15,16].every(x=>p.map.get(x,16)===1); // Only the reciprocal Swamp mouth opens.
   });
 }
 

@@ -179,7 +179,7 @@ test('valid old Tugai quest checkpoint retains balance, receipts and safe footin
   }
 });
 
-test('live grove has exact narrow map faces and precise reciprocal Reed geometry only',async()=>{
+test('live grove has exact narrow map faces and preserves the precise reciprocal Reed geometry',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,checkRoomShape,parseRoom}=await import('../src/world/room');
   const {previewOpenings}=await import('../src/world/preview-passages');
@@ -189,12 +189,12 @@ test('live grove has exact narrow map faces and precise reciprocal Reed geometry
   expect(checkRoomShape(d)).toEqual([]);
   for(const b of boundaries(d))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe(x>=73&&x<=76&&y===0?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x>=73&&x<=76&&y===0)||(x===119&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
   }
   expect(ents.filter(e=>e.type==='enemy')).toMatchObject([{kind:'hopper',x:51,y:25}]);
   expect(ents.filter(e=>e.type==='coins').map(e=>e.key)).toEqual(TUGAI_POPLAR_PURSES.map(p=>p.key));
   expect(ents.some(e=>e.type==='secret'||e.type==='save')).toBe(false);
-  expect(['t_den','t_swamp','t_oxbow'].map(get)).toEqual([undefined,undefined,undefined]);
+  expect(['t_den','t_oxbow'].map(get)).toEqual([undefined,undefined]);
   for(const seam of [previewOpenings(reeds,d,3,4),previewOpenings(d,reeds,2,-1)]){
     expect(seam).toHaveLength(3);
     expect(seam.every(s=>s.verticalTravel&&s.gates.length===0)).toBe(true);

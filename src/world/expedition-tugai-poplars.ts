@@ -12,11 +12,12 @@ const clear:readonly Box[]=[
 export const TUGAI_POPLARS_TREADS=[
   [73,76,2],[71,77,5],[68,78,8],[54,63,11],[47,55,14],[44,53,17],[42,50,20],[39,47,23],[40,54,26],
 ] as const;
-function earth():Box[]{
+export const TUGAI_POPLARS_EAST_CUT=[89,6,118,10] as const;
+function earth(swampLink:boolean):Box[]{
   const out:Box[]=[];
   for(let y=1;y<MASK.length*CELL_H-1;y++){
     const solid=(x:number)=>MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'&&
-      !clear.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+      ![...clear,...(swampLink?[TUGAI_POPLARS_EAST_CUT]:[])].some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<4*CELL_W-1;){
       if(!solid(x)){x++;continue;}
       const left=x++;
@@ -27,17 +28,17 @@ function earth():Box[]{
   return out;
 }
 const [l,r,roof]=a.reeds;
-export function makeTugaiPoplars(reedsLink=false):RoomDef{
+export function makeTugaiPoplars(reedsLink=false,swampLink=false):RoomDef{
   return build(ROOM,'Туранговая роща',10,9,[...MASK],{
     piers:[],sealBoundaries:true,
     blocks:[
-      ...earth(),[14,28,42,32],[43,30,43,32],[64,11,92,13],[54,30,54,32],[55,28,58,32],
+      ...earth(swampLink),[14,28,42,32],[43,30,43,32],[64,11,92,13],[54,30,54,32],[55,28,58,32],
       [14,23,24,23], // top of the pocket; not a silhouette suggesting the cache
     ],
     steps:TUGAI_POPLARS_TREADS.map(s=>[...s]),
     pockets:[[...a.blind]],
     water:[[a.mud[0],a.mud[2],a.mud[1],a.mud[2]]],
-    openings:reedsLink?[[l,roof,r,roof]]:[],
+    openings:[...(reedsLink?[[l,roof,r,roof] as Box]:[]),...(swampLink?[[119,6,119,10] as Box]:[])],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'enemy',kind:'hopper',x:a.hopper[0],y:a.hopper[1],patrol:5},

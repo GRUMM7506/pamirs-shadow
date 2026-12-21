@@ -5,11 +5,11 @@ import {healthy} from './fixtures/camp-native';
 import {
   LIGHT,DASH,actualHopperTell,camp,campIntoReeds,den,groveBackAcrossRoof,groveCacheBack,groveCacheOuter,groveLowerBank,groveQuietBankToRoof,retreatHopper,
   mudSlipAndDryRight,oldPouches,oxbow,poplars,poplarsBoot,postal,readPoplars,reeds,reedsBackToCamp,reedsDownToGroveMouth,
-  reedsIntoGrove,survey,swamp,
+  reedsIntoGrove,survey,
 } from './fixtures/poplars-native';
 import {L} from './fixtures/well-native';
 
-const future=[den,swamp,oxbow];
+const future=[den,oxbow];
 test.use({serviceWorkers:'block'});
 
 test('Turanga Grove • actual no-ability old Camp and Reeds entrance, dry over mud and real return',async({page},info)=>{
@@ -22,7 +22,7 @@ test('Turanga Grove • actual no-ability old Camp and Reeds entrance, dry over 
   expect(reedsBefore).toMatchObject({room:reeds,stones:{reeds:false,reedFoliage:true,reedCity:true},oldReedPurseExists:true});
   await reedsIntoGrove(j,()=>j.capture(info,'126-actual-reeds-lower-shaft-and-supported-reciprocal-treads'));
   const arrived=await readPoplars(page);
-  expect(arrived).toMatchObject({room:poplars,stones:{grove:false,den:true,swamp:true,oxbow:true},abilities:[],coins:old.coins,
+  expect(arrived).toMatchObject({room:poplars,stones:{grove:false,den:true,swamp:false,oxbow:true},abilities:[],coins:old.coins,
     collected:old.collected,...healthy});
   expect(arrived.pouches.map(e=>e.key).sort()).toEqual([...oldPouches].sort());
   expect(arrived.pouches.every(e=>e.concealed)).toBe(true);
@@ -54,14 +54,14 @@ test('Turanga Grove • earned and historical Dash do not force unreleased Den o
   await j.walk(15.5,.24);
   await j.drive([L],62);
   const walked=await readPoplars(page);
-  expect(walked).toMatchObject({room:poplars,stones:{den:true,swamp:true,oxbow:true},...healthy});
+  expect(walked).toMatchObject({room:poplars,stones:{den:true,swamp:false,oxbow:true},...healthy});
   await j.drive([],7);
   await j.drive([L,DASH],1);
   const pulse=await readPoplars(page);
   expect(pulse.dashCooldown).toBeGreaterThan(walked.dashCooldown);
   await j.drive([L],45);
   const dashed=await readPoplars(page);
-  expect(dashed).toMatchObject({room:poplars,stones:{den:true,swamp:true,oxbow:true},...healthy});
+  expect(dashed).toMatchObject({room:poplars,stones:{den:true,swamp:false,oxbow:true},...healthy});
   expect(dashed.flags[survey]).toBe(0);
   expect(dashed.visits).not.toContain(den);
   expect(dashed.preview).not.toBe(den);
@@ -96,7 +96,7 @@ test('Turanga Grove • trusted Tajik one-thumb Down passes the real Reeds apert
     for(let i=0;i<16&&(await readPoplars(page)).room!==poplars;i++)await advance(6);
     await touch.release(false,advance);
     await j.drive([],20);
-    expect(await readPoplars(page)).toMatchObject({room:poplars,stones:{grove:false,den:true,swamp:true,oxbow:true},...healthy});
+    expect(await readPoplars(page)).toMatchObject({room:poplars,stones:{grove:false,den:true,swamp:false,oxbow:true},...healthy});
     const after=await read();
     expect(after).toMatchObject({synthetic:0,keyboard:before.keyboard,maxActive:1});
     expect(after.trusted.pointerdown??0).toBeGreaterThan(before.trusted.pointerdown??0);

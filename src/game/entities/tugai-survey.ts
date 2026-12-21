@@ -1,3 +1,7 @@
+import { SWAMP_SURVEY_RECAP, swampSurveyRecorded } from '../../story/expedition-tugai-swamp';
+import { isAuthoredTugaiSwamp, TUGAI_SWAMP_LAYOUT } from '../../world/tugai-swamp-route';
+import { guidanceLocale, routeGuidanceMode } from '../route-guidance';
+import { promptLabel } from '../../ui/labels';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
@@ -152,6 +156,16 @@ export class TugaiSurvey extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     const done = !!f[Q.route];
+    if(this.part==='trail'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiSwamp(p.def)&&
+      this.x===TUGAI_SWAMP_LAYOUT.trail[0]*TILE&&this.y===TUGAI_SWAMP_LAYOUT.trail[1]*TILE){
+      if(!swampSurveyRecorded(f))return;
+      paintSwampRecap(ctx,x,y);
+      const hero=p.player,mode=routeGuidanceMode(p.save.routeGuidance);
+      if(mode!=='explore'&&hero.onGround&&!hero.inWater&&this.near(p)&&Math.abs(hero.bottom-this.y-TILE)<2){
+        promptLabel(p,x+8,y-40,guidanceLocale(p.game.settings.lang,SWAMP_SURVEY_RECAP),null);
+      }
+      return;
+    }
     if (this.part === 'arzu') {
       const sprite = npcSprite(this.id, NPCS.arzu!.face);
       const newArzu=expedition&&!atlas&&p.def&&isAuthoredTugaiCamp(p.def);
@@ -241,6 +255,27 @@ export class TugaiSurvey extends Entity {
   }
 }
 
+
+/** A piece of Arzu’s field notation, not a route arrow or a new quest prompt. */
+function paintSwampRecap(c:CanvasRenderingContext2D,x:number,y:number):void {
+  const ink=(color:string,dx:number,dy:number,w:number,h:number)=>{
+    c.fillStyle=color;c.fillRect(x+dx,y+dy,w,h);
+  };
+  ink('#413632',4,-5,7,21);ink('#857051',5,-3,2,17);
+  ink('#5f4d3c',1,13,14,3);
+  for(let i=0;i<15;i++){
+    const cut=i<2?2-i:i>12?i-12:0;
+    ink('#3f342f',-10+cut,-20+i,36-cut*2,1);
+    ink(i%5===2?'#80684f':'#6b5746',-9+cut,-19+i,34-cut*2,1);
+  }
+  ink('#817455',-7,-10,29,2);
+  ink('#b09d70',-7,-11,28,1);
+  for(const [dx,dy,h] of [[8,-16,5],[11,-16,4],[15,-17,6],[17,-15,4]] as const){
+    ink('#454e38',dx,dy,1,h);
+    ink('#8c885d',dx,dy-1,2,2);
+  }
+  ink('#a68463',-7,-17,2,2);ink('#a68463',21,-17,2,2);
+}
 
 type Px = (ink: string, x: number, y: number, w: number, h: number) => void;
 

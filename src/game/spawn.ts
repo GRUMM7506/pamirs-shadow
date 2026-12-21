@@ -1,3 +1,4 @@
+import {isAuthoredTugaiSwamp,swampHeartEntered,TUGAI_SWAMP_HEART,TUGAI_SWAMP_LAYOUT} from '../world/tugai-swamp-route';
 import {isAuthoredTugaiPoplars,poplarCacheEntered,TUGAI_POPLAR_PURSES} from '../world/tugai-poplar-route';
 import {CAMP_LEDGE_SEAL_FLAG,isPamirCampLedge,LEDGE_CAMP_FACE} from '../world/pamir-camp-route';
 import {CAMP_REST,isAuthoredRestCamp} from '../world/pamir-camp-rest';
@@ -157,6 +158,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'vessel': {
       const key = collected(def.type);
       if(!key)return null;
+      if(def.type==='heart'&&key===TUGAI_SWAMP_HEART&&expedition&&!atlas&&isAuthoredTugaiSwamp(p.def)){
+        const [hx,hy]=TUGAI_SWAMP_LAYOUT.heart;
+        if(p.rush||def.concealed!==true||x!==hx||y!==hy)return null;
+        return new Upgrade(x,y,'heart',key,host=>!host.save.collected.includes(key)&&swampHeartEntered(host.player));
+      }
       if(def.type==='heart'&&key===GLACIER_HEART.key&&expedition&&!atlas){
         if(p.rush||!isAuthoredGlacier(p.def)||x!==GLACIER_HEART.x||y!==GLACIER_HEART.y)return null;
         return new Upgrade(x,y,'heart',key,host=>!host.save.collected.includes(key)&&glacierHeartRevealed(host.player,host.map));
