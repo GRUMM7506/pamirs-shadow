@@ -1,3 +1,4 @@
+import { isAuthoredTrailRope } from './trail-rope-fixture';
 import { isAuthoredTrailMirror } from './expedition-trail-mirror';
 import { isAuthoredTrailFault } from './expedition-trail-fault';
 import { isAuthoredTrailMarks } from './expedition-trail-marks';
@@ -717,7 +718,8 @@ export function validateWorld(
         if (e.part === 'mirror') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.aligned,
           need: ['ab:light', 'flag:' + F.chalk, 'flag:' + F.rim],
           ...(isAuthoredTrailMirror(r.def)?{stand:{x:e.x+1,y:e.y}}:{}) });
-        if (e.part === 'rope') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rope, need: 'flag:' + F.aligned });
+        if (e.part === 'rope') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rope, need: 'flag:' + F.aligned,
+          ...(isAuthoredTrailRope(r.def)?{stand:{x:e.x,y:e.y,w:2}}:{}) });
       }
       if (e.type === 'npc' && e.id === 'umed') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.quest, need: 'ab:swim' });
       if (e.type === 'ashtWater' && e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.pin, need: ['ab:swim', 'flag:' + AW.quest] });

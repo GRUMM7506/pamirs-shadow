@@ -1,3 +1,4 @@
+import {isAuthoredTrailRope,TRAIL_ROPE} from '../world/trail-rope-fixture';
 import {isAuthoredTrailMirror,TRAIL_MIRROR} from '../world/trail-mirror-ray';
 import {FAULT_RIM,isAuthoredTrailFault} from '../world/trail-fault-rim';
 import {isAuthoredTrailMarks,MARKS_CHALK} from '../world/marks-chalk';
@@ -188,6 +189,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
         return def.part==='rim'&&def.x===FAULT_RIM.x&&def.y===FAULT_RIM.y?new FannTrail(def.x,def.y,'rim',false,true):null;
       if(expedition&&!atlas&&!p.rush&&isAuthoredTrailMirror(p.def))
         return def.part==='mirror'&&def.x===TRAIL_MIRROR.x&&def.y===TRAIL_MIRROR.y?new FannTrail(def.x,def.y,'mirror',false,false,true):null;
+      if(expedition&&!atlas&&!p.rush&&isAuthoredTrailRope(p.def))
+        return def.part==='rope'&&def.x===TRAIL_ROPE.x&&def.y===TRAIL_ROPE.y?new FannTrail(def.x,def.y,'rope',false,false,false,true):null;
       return def.part === 'chalk' || def.part === 'rim' || def.part === 'mirror' || def.part === 'rope' || def.part === 'ledger'
         ? new FannTrail(def.x, def.y, def.part) : null;
     case 'cliffStep': return new CliffStep(p, def.x, def.y, def.manual === true);

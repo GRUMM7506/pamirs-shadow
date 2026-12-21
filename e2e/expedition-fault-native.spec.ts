@@ -4,7 +4,7 @@ import {BIT} from '../src/engine/input';
 import {FannTouch,type FannWindow} from './fann-input';
 import {FANN_TRAIL as F} from '../src/world/fann-trail';
 import {useAllFuel} from './fixtures/bats-native';
-import {marks,reachMarksLadder} from './fixtures/chalk-native';
+import {futureRects,marks,reachMarksLadder} from './fixtures/chalk-native';
 import {acceptedTouch,auditTouches,L,R} from './fixtures/well-native';
 import {ascendFaultBench,attack,clearBothRimTiles,crossFault,crossFaultSump,descendFaultBench,dropFaultBench,eastFaultRidge,earnChalk,fault,faultBoot,faultFuture,fromDryChalkToMarksLadder,light,observeFault,reachMarks,returnMarks,surveyGround,surveyStance,westFaultRidge,westPoolBank,westPoolReturn} from './fixtures/fault-native';
 
@@ -17,9 +17,9 @@ test('Fault • only a genuinely read chalk opens the direct west passage, and t
   await reachMarks(j);
   await reachMarksLadder(j);
   await j.drive([L],180);
-  const closed=await observeFault(page,[[13,33,4,1]]);
+  const closed=await observeFault(page,futureRects);
   expect(closed,JSON.stringify(closed)).toMatchObject({room:marks,foot:11,x:expect.any(Number),
-    hp:5,deaths:0,flags:{[F.quest]:1,[F.chalk]:0,[F.rim]:1,[F.rope]:1},rocks:[true],visited:[marks]});
+    hp:5,deaths:0,flags:{[F.quest]:1,[F.chalk]:0,[F.rim]:1,[F.rope]:1},rocks:[true,true],visited:[marks]});
   expect(closed.x).toBeLessThan(1.4);
   expect(closed.gates).toEqual(expect.arrayContaining([expect.objectContaining({x:0,y:6,w:1,h:5})]));
   await j.capture(info,'fault-west-grille-rejects-advanced-flags-without-chalk');

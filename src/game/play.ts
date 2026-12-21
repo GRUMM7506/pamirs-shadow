@@ -2,6 +2,7 @@ import { BAT_HALL, BAT_HALL_LAYOUT } from '../world/expedition-bat-hall';
 import { TRAIL_MARKS_LAYOUT, TRAIL_MARKS_ROOM } from '../world/expedition-trail-marks';
 import { TRAIL_FAULT_LAYOUT, TRAIL_FAULT_ROOM } from '../world/expedition-trail-fault';
 import { TRAIL_MIRROR_ROOM } from '../world/expedition-trail-mirror';
+import { TRAIL_ROPE_ROOM } from '../world/expedition-trail-rope';
 import { FANN_TRAIL } from '../world/fann-trail';
 import { isAuthoredVadimSomon,VADIM_SOMON } from '../world/bats-vadim';
 import { MILL_BAG_CHUTE_ROOM,isAuthoredMillBagChute } from '../world/expedition-mill-bag-chute';
@@ -681,14 +682,19 @@ export class Play implements Scene, PlayerHost {
     // proof. Recover at its preceding dry landmark without inventing progress.
     const hasTrailScheme=(this.save.flags[FANN_TRAIL.quest]??0)>0;
     const hasTrailChalk=(this.save.flags[FANN_TRAIL.chalk]??0)>0;
-    const recoverMirror=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TRAIL_MIRROR_ROOM&&
-      (!hasTrailScheme||!hasTrailChalk||(this.save.flags[FANN_TRAIL.rim]??0)<=0);
+    const staleRope=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TRAIL_ROPE_ROOM&&
+      (!hasTrailScheme||[FANN_TRAIL.aligned,FANN_TRAIL.rope].every(key=>(this.save.flags[key]??0)<=0));
+    const hasTrailRim=(this.save.flags[FANN_TRAIL.rim]??0)>0;
+    const recoverRopeToMirror=staleRope&&hasTrailScheme&&hasTrailChalk&&hasTrailRim;
+    const recoverMirror=expedition&&!atlas&&!this.rush&&entry==='save'&&(id===TRAIL_MIRROR_ROOM||staleRope)&&
+      (!hasTrailScheme||!hasTrailChalk||!hasTrailRim);
     const recoverMirrorToFault=recoverMirror&&hasTrailScheme&&hasTrailChalk;
     const recoverFault=expedition&&!atlas&&!this.rush&&entry==='save'&&(id===TRAIL_FAULT_ROOM||recoverMirror)&&
       (!hasTrailScheme||!hasTrailChalk);
     const recoverFaultToMarks=recoverFault&&hasTrailScheme;
     const recoverTrailMarks=expedition&&!atlas&&!this.rush&&entry==='save'&&
       (id===TRAIL_MARKS_ROOM||recoverFault)&&!hasTrailScheme;
+    if(recoverRopeToMirror)id=this.save.room=this.save.saveId=TRAIL_MIRROR_ROOM;
     if(recoverMirrorToFault)id=this.save.room=this.save.saveId=TRAIL_FAULT_ROOM;
     if(recoverFaultToMarks)id=this.save.room=this.save.saveId=TRAIL_MARKS_ROOM;
     if(recoverTrailMarks)id=this.save.room=this.save.saveId=BAT_HALL;
@@ -874,7 +880,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();

@@ -1,3 +1,5 @@
+import {ropeMarksLinked,TRAIL_ROPE_COPY} from '../../story/expedition-trail-rope';
+import {isAuthoredTrailRope,ROPE_CLEAT} from '../../world/trail-rope-fixture';
 import {TRAIL_MIRROR_COPY} from '../../story/expedition-trail-mirror';
 import {isAuthoredTrailMirror,MIRROR_EMITTER,MIRROR_RECEIVERS} from '../../world/trail-mirror-ray';
 import {RIM_COPY} from '../../story/expedition-trail-fault';
@@ -104,7 +106,7 @@ export class FannTrail extends Entity {
   private angle = 0;
   private reflectionT = 0;
 
-  constructor(tx: number, ty: number, readonly part: FannTrailPart,private readonly authoredChalk=false,private readonly authoredRim=false,private readonly authoredMirror=false) {
+  constructor(tx: number, ty: number, readonly part: FannTrailPart,private readonly authoredChalk=false,private readonly authoredRim=false,private readonly authoredMirror=false,private readonly authoredRope=false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -260,7 +262,58 @@ export class FannTrail extends Entity {
     }else p.toastMsg(this.angle===1?copy.single:copy.wet,AMBER);
   }
 
+  private ropeCanUse(p:Play):boolean {
+    const hero=p.player;
+    return !p.modal&&isAuthoredTrailRope(p.def)&&!p.rush&&hero.state==='normal'&&hero.onGround&&!hero.inWater&&
+      Math.abs(hero.cx-this.cx)<=30&&Math.abs(hero.bottom-(this.y+TILE))<=2&&
+      !p.map.touches(hero.x,hero.y,hero.body.w,hero.body.h,T.WATER)&&
+      this.clearSight(p,this.x+8,this.y-5);
+  }
+
+  private updateAuthoredRope(p:Play):void {
+    const f=p.save.flags;
+    if((f[F.rope]??0)>0||!this.ropeCanUse(p)||!p.input.pressed('up'))return;
+    const copy=TRAIL_ROPE_COPY[p.game.settings.lang];
+    p.input.consume();
+    if((f[F.aligned]??0)<=0){
+      p.toastMsg(copy.waiting,AMBER);
+      return;
+    }
+    // The tied rope is the old proof. Its associated gate animates separately.
+    this.set(p,F.rope,ropeMarksLinked()?copy.opening:copy.fixed);
+  }
+
+  private drawAuthoredRope(ctx:CanvasRenderingContext2D,p:Play,x:number,y:number):void {
+    const fixed=(p.save.flags[F.rope]??0)>0;
+    const hookX=x+ROPE_CLEAT.x*TILE-this.x,hookY=y+ROPE_CLEAT.y*TILE-this.y;
+    // Iron eye planted in the workdeck and a second shoe attached to the roof collar.
+    ctx.fillStyle='#332f39';ctx.fillRect(x-4,y+11,25,5);ctx.fillRect(x+2,y-8,12,20);
+    ctx.fillStyle='#8b7663';ctx.fillRect(x-3,y+11,23,1);ctx.fillRect(x+4,y-8,7,18);
+    ctx.fillStyle='#d4ba98';ring(ctx,x+8,y-5,4);
+    cuts(ctx,x+17,y-4,2,CHALK);
+    ctx.fillStyle='#3b3338';ctx.fillRect(Math.round(hookX-12),Math.round(hookY-6),17,8);
+    ctx.fillStyle='#9f896e';ctx.fillRect(Math.round(hookX-12),Math.round(hookY-6),16,2);
+    if(fixed){
+      for(const [color,width] of [[INK,3],['#c3aa82',1]] as const){
+        ctx.fillStyle=color;
+        line(ctx,x+8,y-5,hookX-6,y-15,width);
+        line(ctx,hookX-6,y-15,hookX,hookY,width);
+      }
+      ctx.fillStyle=BLUE;
+      ctx.fillRect(x+6,y-6,5,2);ctx.fillRect(Math.round(hookX-2),Math.round(hookY-2),4,2);
+    }else{
+      ctx.fillStyle=INK;disc(ctx,x+17,y+6,8);
+      ctx.fillStyle='#bc9b73';ring(ctx,x+17,y+6,7);ring(ctx,x+17,y+6,4);
+      line(ctx,x+8,y-5,x+13,y+2);line(ctx,x+19,y+10,x+24,y+13);
+      if(this.ropeCanUse(p)){
+        const copy=TRAIL_ROPE_COPY[p.game.settings.lang];
+        prompt(p,x+8,y-24,p.game.input.device==='touch'?copy.touchTie:copy.tie);
+      }
+    }
+  }
+
   override update(p: Play): void {
+    if(this.authoredRope){this.updateAuthoredRope(p);return;}
     if(this.authoredMirror){this.updateAuthoredMirror(p);return;}
     if(this.authoredRim){this.updateAuthoredRim(p);return;}
     if(this.authoredChalk){this.updateChalk(p);return;}
@@ -338,6 +391,7 @@ export class FannTrail extends Entity {
       return;
     }
     if (this.part === 'rope') {
+      if(this.authoredRope){this.drawAuthoredRope(ctx,p,x,y);return;}
       const fixed = !!f[F.rope];
       // Скоба забита в старую крепь, бухта лежит на полке; ни один конец не висит сам по себе.
       ctx.fillStyle = INK;

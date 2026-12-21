@@ -36,27 +36,35 @@ const plan = JSON.parse(readFileSync('docs/WORLD_4_EXPEDITION.json', 'utf8')) as
   walk: { room: string; via: string; add: string[] }[];
 };
 
+test('Grounded atlas actors have both body tiles clear', () => {
+  for (const r of EXPEDITION) {
+    const { map, ents } = parseRoom(r);
+    for (const e of ents)
+      if (['start', 'save', 'npc', 'merchant', 'shrine', 'lever', 'coins'].includes(e.type)) {
+        const tile = e.type === 'coins' && e.purse && map.get(e.x, e.y) === T.FAKE ? T.FAKE : T.EMPTY;
+        expect([map.get(e.x, e.y - 1), map.get(e.x, e.y)], r.id+' '+e.type+' '+e.x+','+e.y).toEqual([tile, tile]);
+        expect([T.SOLID, T.ONEWAY]).toContain(map.get(e.x, e.y + 1));
+      }
+  }
+});
+
 test('Exact masks and openings at atlas midpoints, including boundaries inside cutouts', () => {
   const ids = EXPEDITION.map((r) => r.id);
   const end = plan.walk.findIndex((s) => s.room === 'c_depot');
   const spine = [...new Set(plan.walk.slice(0, end + 1).map((s) => s.room))];
   expect(ids.slice(0, spine.length)).toEqual(spine);
   expect(ids.slice(spine.length).sort()).toEqual(plan.rooms.map(r => r.id)
-    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_mill_store','v_mill_sluice','v_mill_counterweight','v_mill_drive','v_mill_drying','v_mill_bag_chute','v_spring','v_upper_channel','v_upper_beacon','v_top','v_eagle','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','l_pier_caissons','l_pier_spillway','l_pier_settling_basin','l_home_kitchen','l_home_stairs','r_well','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_measure_workshop','r_measure_pivot','r_market','r_frescoes','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_bats','k_trail_marks','k_trail_fault','k_trail_mirror','k_crystal','k_drip','k_pool','k_exit','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge','p_peak','p_star','p_star_eaves','p_scree','t_basket','t_survey_lookout','t_camp','t_reeds','t_edge','h_gate','h_seal_test','h_watch_change','h_wall','h_tower','h_open_ledger','h_hall','h_dungeon','h_throne'].includes(id)) && !spine.includes(id)).sort());
+    .filter(id => (id.startsWith('c_') || ['v_foot','v_road_canopies','v_road_transfer','v_gorge','v_cliff','v_ledge','v_bridge','v_wall','v_pass','v_mill_store','v_mill_sluice','v_mill_counterweight','v_mill_drive','v_mill_drying','v_mill_bag_chute','v_spring','v_upper_channel','v_upper_beacon','v_top','v_eagle','v_river','v_falls','v_spray','v_camp','p_kishlak','l_aqueduct','l_shallows','l_shore','l_cliffs','l_village','l_pier','l_ruinsub','l_cave','l_reflect','l_reeds','l_guide_inlet','l_guide_current','l_guide_bell','l_tunnel','l_wreck','l_deep','l_pier_caissons','l_pier_spillway','l_pier_settling_basin','l_home_kitchen','l_home_stairs','r_well','r_stair','r_watch','r_threshold_yard','r_hall1','r_shrine','r_court','r_temple','r_sogd_rail','r_sogd_daylight','r_measure_workshop','r_measure_pivot','r_market','r_frescoes','r_crypt','r_boss','r_deep','r_sogd_edict','r_sogd_cloth','r_sogd_gate_top','r_sogd_gate_inside','r_sogd_cistern','r_sogd_names','k_entry','k_bats','k_trail_marks','k_trail_fault','k_trail_mirror','k_trail_rope','k_crystal','k_drip','k_pool','k_exit','k_shrine','k_maze','k_root','k_fann_ascent','k_fann_gallery','k_fann_echo','k_fann_return','k_boss','k_fann_drain','k_siphon','k_bellows','k_bucket','k_lift','k_scale','l_weight','l_rock','l_spur','l_threads','l_crown','l_ladder','l_beach','l_wheel','v_roof','v_ribs','p_shelter','p_sail','p_whistle','p_bowl','p_back','p_turn','p_watch_board','p_watch_gully','p_wind','p_shrine','p_relief_ledge','p_relief_winch','p_return_vane','p_relief_shelter','p_bridge','p_peak','p_star','p_star_eaves','p_scree','t_basket','t_survey_lookout','t_camp','t_reeds','t_edge','h_gate','h_seal_test','h_watch_change','h_wall','h_tower','h_open_ledger','h_hall','h_dungeon','h_throne'].includes(id)) && !spine.includes(id)).sort());
   for (const r of EXPEDITION) {
     const source = plan.rooms.find((s) => s.id === r.id)!;
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
-    const { map, ents } = parseRoom(r);
-    for (const e of ents)
-      if (['start', 'save', 'npc', 'merchant', 'shrine', 'lever', 'coins'].includes(e.type)) {
-        const tile = e.type === 'coins' && e.purse && map.get(e.x, e.y) === T.FAKE ? T.FAKE : T.EMPTY;
-        expect([map.get(e.x, e.y - 1), map.get(e.x, e.y)]).toEqual([tile, tile]);
-        expect([T.SOLID, T.ONEWAY]).toContain(map.get(e.x, e.y + 1));
-      }
+    const { map } = parseRoom(r);
     // Both ends exist, but these separate discoveries are still unbuilt:
     // Including the separate Reed Sea roof and Underpass shortcuts (e869/e870 and d027/d360).
+    // Rope proof is now playable, but the separate Sogd–Fault shortcut
+    // (e653/e654) still has no authored reciprocal bypass.
     // An accidental tile opening still fails the expected-edge assertion.
-    const sealedFuture = new Set(['e689','e690','d544','d545','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d027','d360','d338','d343','e867','e868','e645','e646','d592','d593','d458','d459','e699','e700','e863','e864','d186','d347','e681','e682']);
+    const sealedFuture = new Set(['e689','e690','d544','d545','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d027','d360','d338','d343','e867','e868','e645','e646','d592','d593','d458','d459','e699','e700','e863','e864','e653','e654','d186','d347','e681','e682']);
     const expected = plan.edges.filter((e) => !e.archiveOnly && e.a === r.id && ids.includes(e.b) &&
       !sealedFuture.has(e.id));
     const seen: string[] = [];
@@ -217,7 +225,8 @@ test('Expedition unlocks all 158 rooms through the six Hisor Guardian seals', ()
       expect(stand.has('k_trail_mirror')).toBe(keys.has('flag:k_trail_rim'));
       if(keys.has('flag:k_trail_aligned'))expect(stand.has('k_trail_mirror')&&keys.has('ab:light')).toBe(true);
       expect(stand.has('k_resonance_01')).toBe(false);
-      expect(stand.has('k_trail_rope')).toBe(false);
+      expect(stand.has('k_trail_rope')).toBe(keys.has('flag:k_trail_aligned'));
+      if(keys.has('flag:k_trail_rope'))expect(stand.has('k_trail_rope')&&keys.has('flag:k_trail_aligned')).toBe(true);
       expect(stand.has('k_drip')).toBe(stand.has('k_crystal'));
       expect(stand.has('k_pool')).toBe(stand.has('k_drip'));
       expect(stand.has('k_exit')).toBe(stand.has('k_pool'));
@@ -382,7 +391,8 @@ test('Expedition unlocks all 158 rooms through the six Hisor Guardian seals', ()
   expect(lastKeys.has('flag:k_trail_chalk')).toBe(true);
   expect(lastKeys.has('flag:k_trail_rim')).toBe(true);
   expect(lastKeys.has('flag:k_trail_aligned')).toBe(true);
-  expect(stages.at(-1)).toBe(163);
+  expect(lastKeys.has('flag:k_trail_rope')).toBe(true);
+  expect(stages.at(-1)).toBe(164);
   expect(stages).toEqual([...stages].sort((a,b)=>a-b));
 }, EXPEDITION_GRAPH_TEST_TIMEOUT);
 

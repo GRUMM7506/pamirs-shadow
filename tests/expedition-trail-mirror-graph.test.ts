@@ -1,3 +1,4 @@
+import { trailRope } from '../src/world/expedition-trail-rope';
 import { trailMirror } from '../src/world/expedition-trail-mirror';
 import { trailFault } from '../src/world/expedition-trail-fault';
 import { expect,test } from 'vitest';
@@ -24,7 +25,7 @@ const arrival=build('validation_cave_arrival','Previous approach',-20,10,['1'],{
   ...(['dash','pogo','wall','swim','light'] as const).map((ability,i)=>({type:'shrine',ability,x:8+i,y:10})),
   {type:'lever',flag:SOGD_PUBLIC,x:15,y:10},
 ],{zone:'caves'});
-const section=[arrival,caveMouth,batHall,trailMarks,trailFault,trailMirror,crystalWalk,maze];
+const section=[arrival,caveMouth,batHall,trailMarks,trailFault,trailMirror,trailRope,crystalWalk,maze];
 function sealedOutside(room:RoomDef):RoomDef {
   const rows=room.rows.map(row=>row.split(''));
   for(const b of boundaries(room)){
@@ -36,7 +37,7 @@ function sealedOutside(room:RoomDef):RoomDef {
   return {...room,rows:rows.map(row=>row.join(''))};
 }
 
-test('Mirror, the Fault subfloor, and all six adjacent test-world bodies have no reachable trap before or after Double',()=>{
+test('Rope, Mirror, the Fault subfloor, and all six adjacent test-world bodies have no reachable trap before or after Double',()=>{
   const rooms=section.map(sealedOutside);
   const mouth=rooms.find(r=>r.id===caveMouth.id)!;
   mouth.ents=[
@@ -50,7 +51,8 @@ test('Mirror, the Fault subfloor, and all six adjacent test-world bodies have no
   const bypass=[[32,27],[32,30],[32,33],[32,36],[32,39],[32,42],[32,45],[32,48],[44,48]];
   const optics=[[74,2],[74,5],[74,8],[74,10],[74,13],[74,16],[74,19],[74,22],[74,25],
     [74,26],[65,26],[48,10]];
-  let beforeRim=false,beforeDouble=false,late=false;
+  const shaft=[[3,27],[9,30],[9,32],[9,34],[23,31],[23,28],[23,25],[23,22],[23,19],[34,22],[40,24],[44,24],[44,21],[24,13]];
+  let beforeRim=false,beforeDouble=false,beforeTie=false,late=false;
   const report=validateWorld(rooms,{
     start:arrival.id,final:maze.id,
     onReach(keys,stand){
@@ -63,9 +65,17 @@ test('Mirror, the Fault subfloor, and all six adjacent test-world bodies have no
           beforeRim=true;
         }
       }
+      const rope=stand.get(trailRope.id);
+      if (rope) {
+        expect(keys.has('flag:'+F.aligned)).toBe(true);
+        for(const [x,y] of shaft)expect(rope.has(x+','+y),x+','+y).toBe(true);
+        if(keys.has('flag:'+F.rope))expect(rope.has('44,18')).toBe(true);
+        else beforeTie=true;
+      }
       const mirror=stand.get(trailMirror.id);
       if(mirror){
         expect(keys.has('flag:'+F.rim)).toBe(true);
+        if(!keys.has('flag:'+F.aligned))expect(stand.has(trailRope.id)).toBe(false);
         for(const [x,y] of optics)expect(mirror.has(x+','+y),x+','+y).toBe(true);
         beforeDouble||=keys.has('ab:wall')&&keys.has('ab:pogo')&&keys.has('ab:light')&&!keys.has('ab:double');
         late||=keys.has('ab:double')&&keys.has('flag:'+FANN_ECHO_FLAG)&&keys.has('flag:'+F.aligned);
@@ -73,6 +83,6 @@ test('Mirror, the Fault subfloor, and all six adjacent test-world bodies have no
     },
   });
   expect(report.errors).toEqual([]);
-  expect(report.reachableRooms).toBe(8);
-  expect([beforeRim,beforeDouble,late]).toEqual([true,true,true]);
+  expect(report.reachableRooms).toBe(9);
+  expect([beforeRim,beforeDouble,beforeTie,late]).toEqual([true,true,true,true]);
 },120_000);

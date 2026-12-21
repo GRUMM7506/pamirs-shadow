@@ -135,7 +135,7 @@ function backToMarks(j:Walker) {
   j.until(()=>j.p.def.id===TRAIL_MARKS_ROOM,170,'right');
   expect([foot(j),j.p.hp,j.p.save.deaths],j.status()).toEqual([11,5,0]);
 }
-test('113 vertical pair real, old water bed intact, each receiver ray clear and both future faces stone',()=>{
+test('113 vertical pair real, old water bed intact, each receiver ray clear and only the authentic Rope face and roof open',()=>{
   expect(checkRoomShape(trailMirror)).toEqual([]);
   expect([trailMirror.x,trailMirror.y,trailMirror.footprint]).toEqual([-28,15,['111','001']]);
   for(const edges of [previewOpenings(trailFault,trailMirror,1,3),previewOpenings(trailMirror,trailFault,2,-1)]) {
@@ -149,9 +149,9 @@ test('113 vertical pair real, old water bed intact, each receiver ray clear and 
   }
   for(const b of boundaries(trailMirror))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(y===0&&x>=73&&x<=76?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((y===0&&x>=73&&x<=76||x===89&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
   }
-  for(const id of ['k_trail_rope','k_resonance_01'])expect(EXPEDITION.some(r=>r.id===id)).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='k_resonance_01')).toBe(false);
   const x=TRAIL_MIRROR.x*TILE,y=TRAIL_MIRROR.y*TILE;
   expect(map.get(TRAIL_MIRROR.x,TRAIL_MIRROR.y+1)).toBe(T.SOLID);
   for(const r of MIRROR_RECEIVERS)for(let i=0;i<=100;i++){
@@ -218,7 +218,7 @@ test('old Mirror Continue addresses restore safely without rewriting proof, coin
       .toEqual([quest,chalk,rim,2,7,37,['light','pogo'],['archival-item'],{room:TRAIL_MIRROR_ROOM,x:152,y:211,amount:9}]);
   }
 });
-test('old positive unrelated mirror proofs and the strongest kit still do not open either future face or a missing rim roof gate',()=>{
+test('old positive unrelated mirror proofs and the strongest kit do not open future Resonance or a missing rim roof gate',()=>{
   const s=newSave();s.abilities=['dash','double','wall','pogo','light'];s.flags[F.quest]=2;s.flags[F.chalk]=1;
   s.flags[F.aligned]=1;s.flags[F.rope]=1;s.flags[SOGD_PUBLIC]=1;
   const j=fixture(s,TRAIL_MIRROR_ROOM,74.5,5.375,false);
@@ -228,6 +228,7 @@ test('old positive unrelated mirror proofs and the strongest kit still do not op
   const corridor=fixture(s,TRAIL_MIRROR_ROOM,70.8,10.375,false);
   corridor.tick(300,'left');
   expect([corridor.p.def.id,foot(corridor),corridor.p.hp],corridor.status()).toEqual([TRAIL_MIRROR_ROOM,11,5]);
-  corridor.tick(380,'right');
-  expect([corridor.p.def.id,foot(corridor),corridor.p.hp],corridor.status()).toEqual([TRAIL_MIRROR_ROOM,11,5]);
+  corridor.until(()=>corridor.p.def.id==='k_trail_rope',475,'right');
+  corridor.tick(8);
+  expect([corridor.p.def.id,foot(corridor),corridor.p.hp],corridor.status()).toEqual(['k_trail_rope',28,5]);
 });

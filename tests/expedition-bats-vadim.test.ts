@@ -15,6 +15,7 @@ import {DialogModal} from '../src/ui/dialog';
 import {VADIM_BATS,VADIM_SOMON} from '../src/world/bats-vadim';
 import {FANN_TRAIL as F} from '../src/world/fann-trail';
 import type {RoomDef} from '../src/world/room';
+import {getRoom,putRoom} from '../src/world/world';
 import {mask,TestHost} from './helpers';
 
 const mode=vi.hoisted(()=>({expedition:true,atlas:false}));
@@ -87,7 +88,9 @@ test.each(['ru','tg','en'] as const)('native %s schema: acquired Light with no f
   const offer=await j.open();
   expect(offer.script).toHaveLength(3);
   expect(offer.lines.every(lines=>lines.length<=4)).toBe(true);
-  expect(vadimWestLinked()).toBe(false);
+  expect(vadimWestLinked()).toBe(true);
+  const linked={ru:'сверяй её с тем',tg:'нишонаҳои рӯи санг',en:'check it against the marks'} as const;
+  expect(offer.script.at(-1)?.text).toContain(linked[lang]);
   j.step();
   expect(j.s.flags['talk:q_fann_trail_start']).toBeUndefined();
   expect(j.s.flags[F.quest]).toBeUndefined();
@@ -184,4 +187,16 @@ test('Classic and an unrelated lookalike room retain the baseline dispatch rules
     s.flags['talk:q_let_spelunker']=1;s.abilities=[];
     expect(pickTalk(j.p,'spelunker').lines).toEqual(NPCS.spelunker!.talks[0]!.lines);
   }finally{mode.expedition=true;}
+});
+
+
+test('a physically sealed pre-link Bats wall keeps the historical closed-passage offer',()=>{
+  const live=getRoom('k_bats')!;
+  putRoom({...live,rows:live.rows.map(row=>'#'+row.slice(1))});
+  try{
+    expect(vadimWestLinked()).toBe(false);
+    const s=newSave();s.abilities.push('light');
+    const j=fixture(s);
+    expect(pickTalk(j.p,'spelunker').lines.at(-1)?.[1]).toContain('Rock still seals the west passage.');
+  }finally{putRoom(live);}
 });

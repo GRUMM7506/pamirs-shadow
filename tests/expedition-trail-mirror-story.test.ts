@@ -195,12 +195,15 @@ test('both previous canonical proofs are necessary; Classic still uses the origi
 });
 
 test('imported alignment and even Rope flag do not make journal promise a currently sealed neighbor',()=>{
-  if(!getRoom(room.id))putRoom({...room,rows:Array.from({length:34},()=> '#'.repeat(90))});
-  const s=eligible();s.flags[F.aligned]=1;s.flags[F.rope]=1;
-  for(const lang of ['ru','tg','en'] as const){
-    s.routeGuidance='help';
-    expect(trailMirrorJournal(s,lang)).toBe(TRAIL_MIRROR_COPY[lang].logged);
-    s.routeGuidance='explore';
-    expect(trailMirrorJournal(s,lang)).toBe(TRAIL_MIRROR_COPY[lang].known);
-  }
+  const previous=getRoom(room.id);
+  putRoom({...room,rows:Array.from({length:34},()=> '#'.repeat(90))});
+  try{
+    const s=eligible();s.flags[F.aligned]=1;s.flags[F.rope]=1;
+    for(const lang of ['ru','tg','en'] as const){
+      s.routeGuidance='help';
+      expect(trailMirrorJournal(s,lang)).toBe(TRAIL_MIRROR_COPY[lang].logged);
+      s.routeGuidance='explore';
+      expect(trailMirrorJournal(s,lang)).toBe(TRAIL_MIRROR_COPY[lang].known);
+    }
+  }finally{if(previous)putRoom(previous);}
 });
