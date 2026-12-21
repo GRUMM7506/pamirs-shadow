@@ -291,7 +291,7 @@ test('Колонный зал: без свидетельства решётки 
   }
 });
 
-test('Колонный зал: Ходы ко Двору и к чаше открыты, граница Фресок остаётся камнем',async({page})=>{
+test('Колонный зал: Ходы ко Двору, к чаше и к Фрескам имеют только настоящие проёмы',async({page})=>{
   const j=await hallJourney(page,kit,'l_cave',win,['nahang']);
   await j.place(hall,2.6,11);
   const boundary=await page.evaluate(()=>{
@@ -302,7 +302,7 @@ test('Колонный зал: Ходы ко Двору и к чаше откр�
       ...Array.from({length:6},(_,i)=>p.map.get(132+i,p.map.h-1)),
     ];
   });
-  expect(boundary).toEqual([...Array(5).fill(0),...Array(6).fill(1),1,0,0,0,0,1]);
+  expect(boundary).toEqual([...Array(5).fill(0),1,0,0,0,0,1,1,0,0,0,0,1]);
   for(const id of ['r_shrine','r_court','r_frescoes']) expect((await j.read()).visited).not.toContain(id);
 });
 

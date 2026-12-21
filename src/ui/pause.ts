@@ -1,3 +1,4 @@
+import { frescoProgress, frescoReadMenu, frescoSearch, frescoTranscription, frescoUnknown, isFrescoPairId } from '../story/expedition-fresco';
 import { ROUTE_GUIDANCE_MODES,routeGuidanceEnabled,routeGuidanceMode } from '../game/route-guidance';
 import { drawRouteGuidance,hasAuthoredRouteGuidance,requestedRouteGuidance,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize,routeGuidanceRegion } from './route-guidance';
 import { atlas, expedition } from '../world/expedition-mode';
@@ -135,7 +136,8 @@ export class PauseMenu implements Modal {
         if (ok && this.tab === 0) {
           const id = FRESCO_IDS[this.sub]!;
           if (p.save.frescoes.includes(id)) {
-            const m = new FrescoModal(id, FRESCOES[id]!, false);
+            const pair = expedition && !atlas && !p.rush && isFrescoPairId(id);
+            const m = new FrescoModal(id, frescoTranscription(id, FRESCOES[id]!, pair), false, pair);
             const orig = m.update.bind(m);
             m.update = (pl: Play): void => {
               orig(pl);
@@ -449,22 +451,23 @@ export class PauseMenu implements Modal {
       ctx.translate(sh, 0);
     }
     if (this.tab === 0) {
+      const localized = expedition && !atlas && !p.rush;
       FRESCO_IDS.forEach((id, i) => {
         const has = s.frescoes.includes(id);
-        menuItem(ctx, has ? FRESCOES[id]!.title : '— не найдена —', LX, 54 + i * 19, i === this.sub, { disabled: !has, icon: 'fresco', barW: 196 });
+        menuItem(ctx, has ? frescoTranscription(id, FRESCOES[id]!, localized).title : localized ? frescoUnknown() : '— не найдена —', LX, 54 + i * 19, i === this.sub, { disabled: !has, icon: 'fresco', barW: 196 });
       });
       const id = FRESCO_IDS[this.sub]!;
       if (s.frescoes.includes(id)) {
         drawFramed(ctx, frescoArt(id), 262, 58, 160, 120);
-        drawText(ctx, FRESCOES[id]!.title, 342, 186, { align: 'center', color: UI.sel });
-        drawText(ctx, 'Выбор — прочитать', 342, 200, { align: 'center', color: UI.dim });
+        drawText(ctx, frescoTranscription(id, FRESCOES[id]!, localized).title, 342, 186, { align: 'center', color: UI.sel });
+        drawText(ctx, localized ? frescoReadMenu() : 'Выбор — прочитать', 342, 200, { align: 'center', color: UI.dim });
       } else {
         ctx.fillStyle = 'rgba(255,255,255,0.03)';
         ctx.fillRect(262, 58, 160, 120);
         drawIcon(ctx, 'fresco', 342, 112, DIM);
-        drawText(ctx, 'Ищи на стенах старых мест.', 342, 186, { align: 'center', color: K.faint });
+        drawText(ctx, localized ? frescoSearch() : 'Ищи на стенах старых мест.', 342, 186, { align: 'center', color: K.faint });
       }
-      drawText(ctx, `Найдено ${s.frescoes.length} из ${FRESCO_IDS.length}`, LX - 8, VIEW_H - 44, { color: UI.dim });
+      drawText(ctx, localized ? frescoProgress(s.frescoes) : `Найдено ${s.frescoes.length} из ${FRESCO_IDS.length}`, LX - 8, VIEW_H - 44, { color: UI.dim });
     } else if (this.tab === 1) {
       const list = this.errands(p);
       if (list.length === 0) {

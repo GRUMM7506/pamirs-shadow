@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { FRESCO_HALL_HATCH } from '../src/world/expedition-frescoes';
 import { T } from '../src/engine/tilemap';
 import { hall, HALL_CACHE, HALL_MOUTHS, HALL_SHRINE_MOUTH } from '../src/world/expedition-hall';
 import { stair } from '../src/world/expedition-stair';
@@ -32,7 +33,7 @@ test('Hall archive reward stays separate from future exits and its deliberate we
   for (const b of boundaries(hall)) for(let i=0;i<b.length;i++) {
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
     if(y===0&&HALL_MOUTHS.some(m=>x>=m&&x<m+4)) continue;
-    if(y===50&&x>=HALL_SHRINE_MOUTH&&x<HALL_SHRINE_MOUTH+4) continue;
+    if(y===50&&[HALL_SHRINE_MOUTH,FRESCO_HALL_HATCH].some(m=>x>=m&&x<m+4)) continue;
     if(x===0&&y>=6&&y<=10) continue;
     expect(map.get(x,y),`${x},${y}`).toBe(T.SOLID);
   }

@@ -40,7 +40,7 @@ test('the Market has a safe real samovar and separate quiet native cast, guard, 
   expect(ents).toContainEqual({type:'coins',key:'coins:'+MARKET.cache,purse:true,x:139,y:44,amount:32});
   for(const b of boundaries(market)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    const cut=x===0&&y>=23&&y<=27 || y===17&&x>=MARKET.courtMouth&&x<MARKET.courtMouth+4 || y===50&&x>=CRYPT_MOUTH&&x<CRYPT_MOUTH+4;
+    const cut=(x===0||x===149)&&y>=23&&y<=27 || y===17&&x>=MARKET.courtMouth&&x<MARKET.courtMouth+4 || y===50&&x>=CRYPT_MOUTH&&x<CRYPT_MOUTH+4;
     expect(map.get(x,y),`${x},${y}`).toBe(cut?T.EMPTY:T.SOLID);
   }
 });

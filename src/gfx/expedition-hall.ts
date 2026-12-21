@@ -1,3 +1,4 @@
+import { HALL_FRESCO_TREADS } from '../world/expedition-hall';
 import { TILE } from '../config';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
@@ -92,6 +93,12 @@ export function hallArchitecture(room: RoomDef) {
     // western low gallery. Keep the false wall outside these light pools.
     pier(10*t+5,7,41*t,46*t,'cool');
     pier(13*t+4,7,43*t,46*t,'cool');
+    if(room.rows[50]?.[13]==='.')for(const [l,r,y] of HALL_FRESCO_TREADS) {
+      const fy=y*t;
+      box(l*t,fy+1,(r-l+1)*t,4,dark);
+      box(l*t+2,fy+1,(r-l+1)*t-4,1,glaze);
+      for(const x of [l,r+.55])box(x*t,fy+3,7,9,clay);
+    }
     for(const [x,y] of [[22,14],[24,20],[18,26],[10,35]]) {
       pier(x!*t,8,y!*t,(y!+3)*t,'cool');
       lights.push({x:x!*t+5,y:y!*t-7,r:31,a:.16,color:'#93b5b0',flicker:.008});

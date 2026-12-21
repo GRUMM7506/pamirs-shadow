@@ -29,7 +29,7 @@ export const market=build('r_market','Согдийский рынок',-26,2,['0
     [131,136,37],[132,137,40],[133,136,43],
   ],
   pockets:[[137,43,141,44]],
-  openings:[[0,23,0,27],[MARKET.courtMouth,17,MARKET.courtMouth+3,17],[CRYPT_MOUTH,50,CRYPT_MOUTH+3,50]],
+  openings:[[0,23,0,27],[149,23,149,27],[MARKET.courtMouth,17,MARKET.courtMouth+3,17],[CRYPT_MOUTH,50,CRYPT_MOUTH+3,50]],
 }, [
   {type:'start',x:MARKET.samovar[0],y:MARKET.samovar[1]},
   {type:'save',x:MARKET.samovar[0],y:MARKET.samovar[1]},
@@ -61,5 +61,5 @@ export const market=build('r_market','Согдийский рынок',-26,2,['0
   ...cache(MARKET.cache,137,44,5,32),
 ], {
   zone:'ruins',indoor:true,dark:.29,sceneryDensity:.035,platformRating:5,
-  note:'Под навесами работают Нанай, торговец и Заррина. Во Двор путь открыт, к дневным ставням только через их свет; нижнее хранилище необязательно.',
+  note:'Под навесами работают Нанай, торговец и Заррина. Во Двор путь открыт, к дневным ставням только через их свет; у верхнего восточного ряда доступен зал росписей, нижнее хранилище необязательно.',
 });

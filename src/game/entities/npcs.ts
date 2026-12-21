@@ -1,3 +1,4 @@
+import { frescoClose, frescoProgress, frescoPrompt, frescoTranscription, frescoWindow, isAuthoredFrescoHall, isFrescoPairId } from '../../story/expedition-fresco';
 import { isAuthoredExpeditionPier } from '../../world/expedition-diver';
 import { expeditionFloodTalk } from '../../story/expedition-flood-record';
 import { MILL_DRYING_ROOM,millDryingLinked } from '../../world/expedition-mill-drying';
@@ -629,12 +630,18 @@ export function frescoArt(id: string, w = 160, h = 120): HTMLCanvasElement {
 
 export class FrescoModal implements Modal {
   done = false;
+  // Only these two Expedition transcriptions are full-focus reading windows.
+  // Existing dialog tap handling turns a fresh canvas tap into Confirm and
+  // removes the gameplay buttons and movement stick, even over the journal.
+  get quietHud(): boolean { return this.expeditionPair; }
+  get tapAdvance(): boolean { return this.expeditionPair; }
   t = 0;
   lines: string[];
   constructor(
     readonly id: string,
     readonly f: FrescoDef,
     readonly fresh: boolean,
+    readonly expeditionPair = false,
   ) {
     this.lines = wrapText(f.text, 250);
   }
@@ -660,18 +667,29 @@ export class FrescoModal implements Modal {
     const h = 196 + this.lines.length * 11;
     const x = (VIEW_W - w) / 2;
     const y = (VIEW_H - h) / 2;
-    drawFrame(ctx, x, y, w, h, this.fresh ? 'Найдена фреска' : 'Фреска');
+    drawFrame(ctx, x, y, w, h, this.expeditionPair ? frescoWindow(this.fresh) : this.fresh ? 'Найдена фреска' : 'Фреска');
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(frescoArt(this.id), VIEW_W / 2 - 80, y + 20);
     drawText(ctx, this.f.title, VIEW_W / 2, y + 146, { align: 'center', color: UI.sel });
     this.lines.forEach((l, i) => drawText(ctx, l, VIEW_W / 2, y + 160 + i * 11, { align: 'center' }));
-    drawText(
-      ctx,
-      `Фресок: ${p.save.frescoes.length} из ${Object.keys(FRESCOES).length}`,
-      VIEW_W / 2,
-      y + h - 16,
-      { align: 'center', color: UI.dim },
-    );
+    if (this.expeditionPair) {
+      drawText(ctx, frescoProgress(p.save.frescoes), x + 22, y + h - 22, { color: UI.dim });
+      const bw = 104, bh = 32, bx = x + w - bw - 12, by = y + h - bh - 4;
+      const ready = this.t > 30;
+      ctx.fillStyle = ready ? UI.goldD : UI.dim;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = ready ? '#302033' : UI.bg;
+      ctx.fillRect(bx + 1, by + 1, bw - 2, bh - 2);
+      drawText(ctx, frescoClose(), bx + bw / 2, by + 12, { align: 'center', color: ready ? UI.sel : UI.dim });
+    } else {
+      drawText(
+        ctx,
+        `Фресок: ${p.save.frescoes.length} из ${Object.keys(FRESCOES).length}`,
+        VIEW_W / 2,
+        y + h - 16,
+        { align: 'center', color: UI.dim },
+      );
+    }
   }
 }
 
@@ -697,9 +715,29 @@ export class Fresco extends Entity {
     const pl = p.player;
     return Math.abs(pl.cx - this.cx) < 26 && pl.bottom > this.y && pl.bottom < this.y + this.h + 24;
   }
+  private expeditionPanel(p: Play): boolean {
+    return expedition && !atlas && !p.rush && !!p.def && isAuthoredFrescoHall(p.def) && isFrescoPairId(this.id);
+  }
+
+  private visibleFromHero(p: Play): boolean {
+    const dx = this.cx - p.player.cx, dy = this.cy - p.player.cy;
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dy)));
+    for (let i = 1; i < n; i++) {
+      if (p.map.solidRect(p.player.cx + dx * i / n, p.player.cy + dy * i / n, 1, 1)) return false;
+    }
+    return true;
+  }
+
+  private closeSight(p: Play): boolean {
+    return Math.abs(p.player.cx - this.cx) < 84 && Math.abs(p.player.cy - this.cy) < 84 && this.visibleFromHero(p);
+  }
+
   override update(p: Play): void {
     const have = p.save.frescoes.includes(this.id);
-    if (!have && this.t % 10 === 0)
+    const local = this.expeditionPanel(p);
+    // In the hall, particles must not advertise a panel through masonry.
+    const inSight = !local || this.closeSight(p);
+    if (!have && this.t % 10 === 0 && inSight)
       p.parts.spawn(
         this.x + p.rng.range(0, 40),
         this.y + p.rng.range(0, 30),
@@ -711,7 +749,8 @@ export class Fresco extends Entity {
         0,
         PK.GLOW,
       );
-    if (this.near(p) && p.player.onGround && p.input.pressed('up') && p.player.state === 'normal') {
+    if ((!local || (!p.modal && inSight)) && this.near(p) && p.player.onGround &&
+        p.input.pressed('up') && p.player.state === 'normal') {
       const def = FRESCOES[this.id];
       if (!def) return;
       p.input.consume();
@@ -722,18 +761,24 @@ export class Fresco extends Entity {
         p.flashColor = '#ffe9a8';
         p.autosave();
       } else sound.sfx('menu');
-      p.modal = new FrescoModal(this.id, def, !have);
+      p.modal = new FrescoModal(this.id, frescoTranscription(this.id, def, local), !have, local);
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const have = p.save.frescoes.includes(this.id);
     // всегда непрозрачна: полупрозрачная фреска бледнела в тумане комнаты; неизученную выдаёт свет
     ctx.drawImage(frescoArt(this.id, 40, 30), x, y);
-    if (this.near(p)) prompt(p, x + 20, y - 14, have ? 'Рассмотреть' : 'Изучить фреску');
+    const local = this.expeditionPanel(p);
+    if (this.near(p) && (!local || (!p.modal && this.visibleFromHero(p))))
+      prompt(p, x + 20, y - 14, local ? frescoPrompt(have) : have ? 'Рассмотреть' : 'Изучить фреску');
   }
   override lights(p: Play): void {
-    if (!p.save.frescoes.includes(this.id))
-      p.lightLayer.add(this.cx, this.cy + 10, 44, '#ffd46b', 0.22, 0.12);
+    if (p.save.frescoes.includes(this.id)) return;
+    if (this.expeditionPanel(p)) {
+      // Low shadow-quality presets can disable renderer occlusion. Don't
+      // submit this unread marker at all when masonry cuts off the panel.
+      if (this.closeSight(p)) p.lightLayer.add(this.cx, this.cy + 10, 24, '#ddb58d', 0.15, 0.06, true);
+    } else p.lightLayer.add(this.cx, this.cy + 10, 44, '#ffd46b', 0.22, 0.12);
   }
 }
 

@@ -491,10 +491,10 @@ test('Рынок: тихий ряд не выдаёт скрытые 32 моне
   }
   await ascendMarketStall(j);
   await j.walk(145.5,.3);
-  const wall=await j.through(right,'r_frescoes',105);
-  expect(wall).toMatchObject({room:market,y:28,hp:5,deaths:0,wet:false,grounded:true});
-  expect(wall.visited).not.toContain('r_frescoes');
-  expect((await j.preview()).neighbor).toBeUndefined();
+  const fresco=await j.through(right,'r_frescoes',105);
+  expect(fresco).toMatchObject({room:'r_frescoes',y:11,hp:5,deaths:0,wet:false,grounded:true});
+  expect(await j.through(left,market,105)).toMatchObject({room:market,y:28,hp:5,deaths:0,wet:false,grounded:true});
+  expect((await j.read()).collected).toEqual(expect.arrayContaining([secret,purse]));
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return Array.from({length:6},(_,i)=>p.map.get(12+i,p.map.h-1));

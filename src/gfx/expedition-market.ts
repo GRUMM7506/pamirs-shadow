@@ -101,6 +101,14 @@ export function marketArchitecture(room:RoomDef) {
     // The masonry throat to the Crypt carries actual drop boards.
     for(const x of [CRYPT_MOUTH,CRYPT_MOUTH+4])post(x*t+1,42*t,50*t,8,'#5f5853');
     for(const f of [43,45,48])box(CRYPT_MOUTH*t+1,f*t+2,10,3,brass);
+    // Matching brass and dull cream plaster identify the actual upper
+    // gallery mouth without highlighting the concealed lower canopy.
+    if(room.rows[25]?.[149]==='.') {
+      lintel(147*t,150*t,23*t-5,'#725441','#c4a181');
+      post(148*t,23*t,28*t,10,'#775a46');
+      box(149*t-3,28*t-2,19,2,brass);
+      lights.push({x:148*t,y:24*t,r:36,a:.24,color:'#e8be8a',flicker:.014});
+    }
     // Old western storeroom, clearly separate from trading and tea.
     lintel(5*t,12*t,38*t,'#534139','#89705a');
     post(5*t+3,38*t,43*t,10);
