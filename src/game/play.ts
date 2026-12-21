@@ -1,3 +1,4 @@
+import { MILL_BAG_CHUTE_ROOM,isAuthoredMillBagChute } from '../world/expedition-mill-bag-chute';
 import { MILL_DRYING_ROOM,isAuthoredMillDrying } from '../world/expedition-mill-drying';
 import { MILL_DRIVE_ROOM,isAuthoredMillDrive,millDriveDryingReady } from '../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
@@ -550,7 +551,7 @@ export class Play implements Scene, PlayerHost {
   }
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
-    if(expedition&&!atlas&&!this.rush&&entry==='save'&&(id===MILL_SLUICE_ROOM||id===MILL_COUNTERWEIGHT_ROOM||id===MILL_DRIVE_ROOM||id===MILL_DRYING_ROOM)&&!this.has('double')&&getRoom(MILL_STORE_ROOM)){
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&(id===MILL_SLUICE_ROOM||id===MILL_COUNTERWEIGHT_ROOM||id===MILL_DRIVE_ROOM||id===MILL_DRYING_ROOM||id===MILL_BAG_CHUTE_ROOM)&&!this.has('double')&&getRoom(MILL_STORE_ROOM)){
       id=this.save.room=MILL_STORE_ROOM;
       this.save.saveId='';
     }
@@ -1551,8 +1552,8 @@ export class Play implements Scene, PlayerHost {
     if (expedition && this.def.zone === 'varzob') {
       return addManualScenery({
         zid: 'varzob', seed: this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff),
-        items: [], architecture: !atlas && (isAuthoredMillStore(this.def)||isAuthoredMillSluice(this.def)||isAuthoredMillCounterweight(this.def)||isAuthoredMillDrive(this.def)||isAuthoredMillDrying(this.def))
-          ? millArchitecture(this.def.id,true) : varzobStreet(this.def),
+        items: [], architecture: !atlas && (isAuthoredMillStore(this.def)||isAuthoredMillSluice(this.def)||isAuthoredMillCounterweight(this.def)||isAuthoredMillDrive(this.def)||isAuthoredMillDrying(this.def)||isAuthoredMillBagChute(this.def))
+          ? millArchitecture(this.def.id,true,this.def.rows[8]?.[59]==='.') : varzobStreet(this.def),
       }, this.def.decorations);
     }
     if (expedition && this.def.zone === 'city') {

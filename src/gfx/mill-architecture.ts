@@ -1,9 +1,11 @@
 /** The mill is cut into the rock. Draw its carpentry once behind the collision layer. */
 import { hash2 } from '../engine/rng';
+import { MILL_BAG_CHUTE_LAYOUT } from '../world/expedition-mill-bag-chute';
+import { MILL_SLUICE_LAYOUT } from '../world/expedition-mill-sluice';
 import { MILL_DRYING_LAYOUT } from '../world/expedition-mill-drying';
 import { MILL_DRIVE_LAYOUT } from '../world/expedition-mill-drive';
 
-export function millArchitecture(id: string, expeditionStore=false): ((ctx: CanvasRenderingContext2D) => void) | undefined {
+export function millArchitecture(id: string, expeditionStore=false, bagShoulder=false): ((ctx: CanvasRenderingContext2D) => void) | undefined {
   if (!id.startsWith('v_mill_')) return;
   return (c) => {
     const rect = (color: string, x: number, y: number, w: number, h: number) => {
@@ -126,6 +128,14 @@ export function millArchitecture(id: string, expeditionStore=false): ((ctx: Canv
       line('#5d4d52',ax+13,ay+16,ax+13,y+12,4);
       rect('#a57c53',x0-9,y-35,2,30);
       for(let i=0;i<3;i++)rect('#b89666',x0-14,y-27+i*6,7-i,1);
+      if(bagShoulder)for(const [l,r,f] of MILL_SLUICE_LAYOUT.bagDecks){
+        const x=l*16,y=f*16,edge=(r+1)*16;
+        rail(x,y-5,edge-x);
+        for(const post of [x+6,edge-11]){
+          timber(post,6*16,y,5);
+          rect('#91806b',post-2,y-6,9,2);
+        }
+      }
     } else if (id === 'v_mill_sluice') {
       // Worn stone and dark water behind the two grates, with landing edges picked out in brass.
       for (const [left, y, width] of [[142, 162, 48], [281, 226, 78]] as const) {
@@ -269,6 +279,20 @@ export function millArchitecture(id: string, expeditionStore=false): ((ctx: Canv
       }
       rack(347, 38, 87, 41);
       rail(348, 60, 91);
+    } else if(id==='v_mill_bag_chute'&&expeditionStore){
+      // Burnished upper edges and paired carrying rails follow the real
+      // diagonal floor. Lighting only the treads keeps the next catch clear.
+      for(const [l,r,f] of MILL_BAG_CHUTE_LAYOUT.spans){
+        const x=l*16,y=f*16,w=(r-l+1)*16;
+        rail(x,y-4,w);
+        rect('#836947',x+5,y-10,4,6);
+        rect('#b39563',x+6,y-10,2,2);
+        for(const yy of [y-14,y-27])
+          line('#725745',x+3,yy,x+w-4,yy-((f===3||f===45)?0:25),2);
+        if(f>=9)timber(x+w-6,Math.max(16,y-79),y,5);
+      }
+      const [l,r]=MILL_BAG_CHUTE_LAYOUT.drive,roof=(r+1)*16;
+      rope(l*16-5,9,3*16);rope(roof+3,9,3*16);
     } else {
       // The stepped walkway follows the diagonal sledge rails down to the unloading cradle.
       for (const [x, y, end] of [[76, 164, 240], [153, 114, 238], [238, 64, 238], [291, 28, 236]] as const) timber(x, y, end, 7);

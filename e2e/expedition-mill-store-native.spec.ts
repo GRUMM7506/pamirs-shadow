@@ -66,7 +66,7 @@ async function boot(page:Page,mode:Fixture|boolean=false){
       sluiceRoof:p.def.id==='v_mill_sluice'&&Array.from({length:60},(_,x)=>
         x>=13&&x<=16?p.map.get(x,0)===0:solid(x,0)).every(Boolean),
       future:p.def.id==='v_mill_sluice'&&[
-        [6,7,8,9,10].every(y=>solid(59,y)),
+        [5,11,12].every(y=>solid(59,y)),
         [23,24,25,26,27].every(y=>solid(0,y)),
         [40,41,42,43,44].every(y=>solid(59,y)),
       ].every(Boolean),
@@ -318,7 +318,7 @@ test('092 Sluice: legitimate old Wings Continue keeps earlier quest and can retu
   expect(await j.read()).toMatchObject({flags:{[quest]:1,[sack]:1},abilities:['double'],coins:11,items:[]});
 });
 
-async function serviceShaft(j:J,info:TestInfo){
+async function sluiceServiceRest(j:J,info:TestInfo,label:string){
   await j.stand(sluice,48);
   expect(await j.read()).toMatchObject({future:true,sluiceRoof:true,abilities:['double']});
   await j.walk(41);await j.leap();await j.stand(sluice,46);
@@ -329,9 +329,12 @@ async function serviceShaft(j:J,info:TestInfo){
   // the service cage up onward, only an ordinary first jump is ever sent.
   await double(j,left);await j.stand(sluice,39);await j.walk(14.5);
   await j.waitNative('serviceBoard',400);
-  await j.photo(info,'093-sluice-service-hoist-at-the-dock');
+  await j.photo(info,label+'-sluice-service-hoist-at-the-dock');
   await j.waitNative('serviceTop',220);
   await j.leap();await j.stand(sluice,3);
+}
+async function serviceShaft(j:J,info:TestInfo){
+  await sluiceServiceRest(j,info,'093');
   await j.photo(info,'093-sluice-open-roof-no-new-gate');
   await j.leap();await j.stand(shaft,64);
   expect(await j.read()).toMatchObject({shaftLower:true,shaftEast:false,abilities:['double'],coins:11,
@@ -457,14 +460,15 @@ async function downOnRatchet(j:J){
   await j.stand(drive,11);
 }
 
-async function sealedDriveEdges(page:Page){
+async function driveSeamState(page:Page){
   return page.evaluate(()=>{
     const p=(window as unknown as Native).__game.scene as Play;
     const eastGate=p.ents.find(e=>'flag' in e&&e.flag==='all:mill_clutch,mill_brake'&&'isOpen' in e) as Gate|undefined;
     return {
       eastSeam:[6,7,8,9,10].every(y=>p.map.get(119,y)===0),
       eastLocked:eastGate?.isOpen(p)===false,
-      bottom:[73,74,75,76].every(x=>p.map.get(x,33)===1),
+      chute:[73,74,75,76].every(x=>p.map.get(x,33)===0),
+      bottomCollar:[72,77].every(x=>p.map.get(x,33)===1),
     };
   });
 }
@@ -494,7 +498,7 @@ test('094 Drive: real free entry and retreat, brake needs earned clutch, side st
   expect((await j.raw()).flags).toMatchObject({[clutch]:1,[brake]:1});
   expect((await j.raw()).flags[sackWinch]).toBeUndefined();
   await j.photo(info,'094-ratchet-released-and-lower-mouth-remains-stone');
-  expect(await sealedDriveEdges(page)).toEqual({eastSeam:true,eastLocked:false,bottom:true});
+  expect(await driveSeamState(page)).toEqual({eastSeam:true,eastLocked:false,chute:true,bottomCollar:true});
   await driveBrakeDock(j,false);await driveSeam(j,false);
   expect(await j.read()).toMatchObject({room:shaft,hp:5,deaths:0,coins:11,items:[]});
   await j.start();expect((await j.raw()).flags).toMatchObject({[clutch]:1,[brake]:1});
@@ -503,7 +507,7 @@ test('094 Drive: real free entry and retreat, brake needs earned clutch, side st
 test('094 Drive: imported brake-only state is preserved without granting clutch or opening the grille',async({page})=>{
   const j=await boot(page,{room:shaft,abilities:['double'],flags:{[brake]:1,[sack]:1,'talk:unrelated':1}});
   await j.walk(41.5);await cageTo(j,11);await j.walk(56.5);await driveSeam(j,true);
-  expect(await sealedDriveEdges(page)).toEqual({eastSeam:true,eastLocked:true,bottom:true});
+  expect(await driveSeamState(page)).toEqual({eastSeam:true,eastLocked:true,chute:true,bottomCollar:true});
   expect(await j.read()).toMatchObject({flags:{[brake]:1,[sack]:1,'talk:unrelated':1},coins:11,items:[]});
   expect((await j.raw()).flags[clutch]).toBeUndefined();
   await driveSeam(j,false);
@@ -521,7 +525,7 @@ test('094 Drive: loading station preparation and real ascent do not bypass galle
   expect((await j.raw()).flags[sackWinch]).toBe(1);
   expect((await j.raw()).flags[brake]).toBeUndefined();
   expect((await j.raw()).flags[clutch]).toBeUndefined();
-  expect(await sealedDriveEdges(page)).toEqual({eastSeam:true,eastLocked:true,bottom:true});
+  expect(await driveSeamState(page)).toEqual({eastSeam:true,eastLocked:true,chute:true,bottomCollar:true});
   await j.photo(info,'094-loading-linkage-and-stone-floor');
   for(let i=0;i<24&&(await j.read()).x>=59;i++)await j.key([jump,left],14,29);
   await j.walk(54.5);await j.stand(drive,10);
@@ -709,5 +713,145 @@ test('095 Gallery: trusted touch crosses the formerly tight upper turn without a
     expect((await j.read()).x).toBeGreaterThan(60.3);
     expect(await audit()).toMatchObject({keyboard,synthetic:0,maxActive:2});
     await j.photo(info,'095-trusted-touch-upper-turn');
+  }finally{await context.close();}
+});
+const chute='v_mill_bag_chute';
+async function gotoChuteLoading(j:J){
+  await j.stand(drive,11);
+  await driveBrakeDock(j,true);
+  await j.walk(37.6);await j.key([jump,right],24,26);
+  await j.walk(74.2);await j.stand(drive,29);
+}
+async function chuteDrop(j:J){
+  await gotoChuteLoading(j);
+  await j.key([down],38,20);
+  const landing=await j.read();
+  expect(landing).toMatchObject({room:chute,ground:true,wet:false,hp:5,deaths:0});
+  expect(landing.x).toBeGreaterThan(30); // entrance is in the second cell, not the lower west exit
+}
+async function chuteWestGate(page:Page){
+  return page.evaluate(()=>{
+    const p=(window as unknown as Native).__game.scene as Play;
+    const g=p.ents.find(e=>'flag' in e&&e.flag==='mill_return'&&'isOpen' in e) as Gate|undefined;
+    return g?{open:g.isOpen(p),active:g.solid.active}:null;
+  });
+}
+async function chuteLeft(j:J){
+  await j.walk(1.8);await j.waitNative('ground',32);await j.stand(chute,45);
+}
+async function chuteTop(j:J){
+  for(let i=0;i<36&&(await j.read()).x<42.7;i++)await j.key([right,jump],16,28);
+  await j.walk(44.5,.2);await j.stand(chute,3);
+}
+async function chuteClimb(j:J){
+  await chuteTop(j);await j.leap();await j.stand(drive,29);
+}
+test('096 Chute: native Down descent and ascent before the return linkage, with only Wings',async({page},info)=>{
+  test.setTimeout(120000);
+  const j=await boot(page,{room:drive,abilities:['double']});
+  await chuteDrop(j);await j.photo(info,'096-arrival-at-open-drive-throat');
+  expect(await chuteWestGate(page)).toEqual({open:false,active:true});
+  await chuteLeft(j);await j.key([left],95,20);await j.stand(chute,45);
+  await j.photo(info,'096-closed-west-and-return-stair');
+  await chuteClimb(j);await j.photo(info,'096-physical-return-to-loading-boards');
+  expect(await j.read()).toMatchObject({abilities:['double'],coins:11,items:[]});
+  expect((await j.raw()).flags[sackWinch]).toBeUndefined();
+});
+test('096 Chute: actual Drive linkage opens both directions without granting clutch or brake',async({page},info)=>{
+  test.setTimeout(120000);
+  const j=await boot(page,{room:drive,abilities:['double'],legacy:true});
+  await gotoChuteLoading(j);
+  await j.key([right],1);await j.key(['KeyX'],1,28);
+  expect((await j.raw()).flags).toMatchObject({[sackWinch]:1,[quest]:1,[sack]:1});
+  expect((await j.raw()).flags[clutch]).toBeUndefined();
+  expect((await j.raw()).flags[brake]).toBeUndefined();
+  await j.key([down],38,20);await j.stand(chute,3);
+  await chuteLeft(j);expect(await chuteWestGate(page)).toEqual({open:true,active:false});
+  await j.key([left],18,16);await j.stand(sluice,11);
+  expect(await chuteWestGate(page)).toEqual({open:true,active:false});
+  await j.photo(info,'096-actual-shortcut-sluice-side');
+  await j.key([right],39,15);await j.stand(chute,45);
+  await chuteClimb(j);expect((await j.raw()).flags).toMatchObject({[sackWinch]:1,[quest]:1,[sack]:1});
+  await j.photo(info,'096-reciprocal-loop');
+  await j.walk(74.8,.2);await j.key([down],38,20);await j.stand(chute,3);
+  await chuteLeft(j);await j.key([left],18,16);await j.stand(sluice,11);
+  await j.walk(40.5);await j.stand(sluice,12);
+  await j.walk(27.7);await j.stand(sluice,14);
+  await j.key([left,jump],25,34);await j.stand(sluice,11);
+  await j.walk(14.5);
+  if((await j.read()).f<39)await j.drop();
+  await j.waitNative('brakeFloor',420);await j.stand(sluice,39);
+  await j.key([right],50,36);await j.walk(44.5);await j.stand(sluice,48);
+  await j.drop();await j.waitNative('ground',30);await j.stand(store,4);
+  for(let i=0;i<8&&(await j.read()).f<23;i++)await j.drop();
+  await j.stand(store,23);await j.walk(7.4);
+  await open(j);await j.finish();
+  expect(await j.raw()).toMatchObject({coins:81,flags:{[quest]:2,[sackWinch]:1,'talk:unrelated':1}});
+  expect((await j.raw()).flags[sack]).toBeUndefined();
+  await j.photo(info,'096-halim-return-through-the-shortcut');
+});
+
+test('096 Chute: legacy Chute checkpoint without Wings recovers at Store without mutating cargo or unrelated bits',async({page})=>{
+  const j=await boot(page,{room:chute,abilities:['wall'],legacy:true,flags:{'talk:other':1}});
+  await j.stand(store,32);
+  expect(await j.read()).toMatchObject({saveRoom:store,saveId:'',abilities:['wall'],coins:11,flags:{
+    [quest]:1,[sack]:1,'talk:unrelated':1,'talk:other':1,
+  }});
+  expect((await j.read()).flags[sackWinch]).toBeUndefined();
+});
+
+test('096 Chute: the Sluice side cannot enter before the linkage and the Store return remains open',async({page},info)=>{
+  test.setTimeout(120000);
+  const j=await boot(page,{room:sluice,abilities:['double'],flags:{[clutch]:1,[brake]:1}});
+  await sluiceServiceRest(j,info,'096');
+  await j.walk(24);await j.waitNative('ground',32);await j.stand(sluice,11);
+  await j.walk(35);await j.waitNative('ground',32);await j.stand(sluice,14);
+  await millUpward(j,right,48.5);
+  await j.walk(55.5);await j.stand(sluice,11);
+  expect(await chuteWestGate(page)).toEqual({open:false,active:true});
+  await j.key([right],70,22);await j.stand(sluice,11);
+  expect((await j.read()).x).toBeGreaterThan(57);
+  expect((await j.raw()).flags[sackWinch]).toBeUndefined();
+  await j.photo(info,'096-sluice-locked-from-the-west');
+  await j.walk(40.5);await j.stand(sluice,12);
+  await j.walk(27.7);await j.stand(sluice,14);
+  await j.key([left,jump],25,34);await j.stand(sluice,11);
+  await j.walk(14.5);
+  if((await j.read()).f<39)await j.drop();
+  await j.waitNative('brakeFloor',420);await j.stand(sluice,39);
+  await j.key([right],50,36);await j.walk(44.5);await j.stand(sluice,48);
+  await j.drop();await j.waitNative('ground',30);await j.stand(store,4);
+});
+
+test('096 Chute: trusted touch holds Down, then jumps through the return hatch with one finger',async({browser,baseURL},info)=>{
+  test.setTimeout(120000);
+  const context=await browser.newContext({viewport:{width:667,height:375},hasTouch:true,isMobile:true,baseURL});
+  try{
+    const page=await context.newPage();await auditTouches(page);
+    const j=await boot(page,{room:drive,abilities:['double']});
+    await gotoChuteLoading(j);
+    const cdp=await context.newCDPSession(page);
+    const [baseStick,downStick,jumpTouch]=await page.evaluate(()=>{
+      const w=window as unknown as FannWindow,v=w.__view(),rect=document.getElementById('game')!.getBoundingClientRect();
+      const button=w.__touch.buttons().find(b=>b.id==='jump')!;
+      const stickY=v.h-v.it-v.ib-55;
+      return [[64,stickY,1],[64,stickY+20,1],[button.x,button.y,2]].map(([x,y,id])=>{
+        const u=(x!+v.il)/v.w,k=(y!+v.it)/v.h;
+        return v.rot?{id,x:rect.right-k*rect.width,y:rect.top+u*rect.height}:
+          {id,x:rect.left+u*rect.width,y:rect.top+k*rect.height};
+      });
+    });
+    const audit=()=>page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
+    const keyboard=(await audit()).keyboard;
+    const send=(type:'touchStart'|'touchMove'|'touchEnd',points:(typeof jumpTouch)[])=>
+      cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map(p=>p!)});
+    await send('touchStart',[baseStick]);await send('touchMove',[downStick]);await j.tick(38);
+    expect(await page.evaluate(mask=>((window as unknown as Native).__game.input.touchMask&mask)!==0,BIT.down)).toBe(true);
+    await send('touchEnd',[]);await j.tick(20);
+    await j.stand(chute,3);await j.photo(info,'096-touch-at-chute-hatch');
+    await send('touchStart',[jumpTouch]);await j.tick(32);await send('touchEnd',[]);await j.tick(22);
+    await j.stand(drive,29);await j.photo(info,'096-touch-return');
+    expect(await audit()).toMatchObject({keyboard,synthetic:0,maxActive:1});
+    expect((await j.raw()).flags[sackWinch]).toBeUndefined();
   }finally{await context.close();}
 });

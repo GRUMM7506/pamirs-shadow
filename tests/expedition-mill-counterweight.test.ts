@@ -10,7 +10,7 @@ import { MillHoist,MillBalance } from '../src/game/entities/mill';
 import { CoinCache } from '../src/game/entities/items';
 import { EXPEDITION } from '../src/world/expedition';
 import { MILL_STORE_ROOM } from '../src/world/expedition-mill-store';
-import { MILL_SLUICE_ROOM,MILL_SLUICE_LAYOUT } from '../src/world/expedition-mill-sluice';
+import { MILL_SLUICE_ROOM,MILL_SLUICE_LAYOUT,makeMillSluice } from '../src/world/expedition-mill-sluice';
 import { MILL_COUNTERWEIGHT_ROOM,MILL_COUNTERWEIGHT_LAYOUT as a,MILL_COUNTERWEIGHT_PURSE,MILL_COUNTERWEIGHT_CLUTCH,makeMillCounterweight } from '../src/world/expedition-mill-counterweight';
 import { validateWorld } from '../src/world/validator';
 import { previewPassages } from '../src/world/preview-passages';
@@ -171,12 +171,13 @@ test('093 stale address without actual Double falls back safely to Store and ret
 });
 
 test('093 regional validator requires real Pogo while the physically reachable room and return do not',()=>{
-  const pass=room('v_pass'),store=room(MILL_STORE_ROOM);
+  // This fixture models only Pass → Store → Sluice → Shaft; keep the later 096 branch sealed.
+  const pass=room('v_pass'),store=room(MILL_STORE_ROOM),isolatedSluice=makeMillSluice(true);
   for(const pogo of [false,true]){
     const local={...pass,rows:pass.rows.map((row,y)=>y===33?'#'.repeat(row.length):'#'+row.slice(1,-1)+'#'),
       ents:[...pass.ents!.filter(e=>e.type!=='gate'),{type:'start',x:42,y:10},
         {type:'shrine',x:40,y:10,ability:'double'},...(pogo?[{type:'shrine',x:38,y:10,ability:'pogo'}]:[])]};
-    const rep=validateWorld([local,store,sluice,makeMillCounterweight()],{start:pass.id,final:shaft.id});
+    const rep=validateWorld([local,store,isolatedSluice,makeMillCounterweight()],{start:pass.id,final:shaft.id});
     expect(rep.reachableRooms).toBe(4);expect(rep.warnings).toEqual([]);
     expect(rep.errors).toEqual(pogo?[]:['Ключ недостижим: flag:mill_clutch в v_mill_counterweight']);
     expect(rep.order.includes('flag:mill_clutch (v_mill_counterweight)')).toBe(pogo);

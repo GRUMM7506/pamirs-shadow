@@ -87,13 +87,13 @@ test('094 keeps reciprocal d107/d109 and the new wheel grille, not a false futur
     const x=b.x+Number(Boolean(b.dy))*i,y=b.y+Number(Boolean(b.dx))*i;
     if(map.get(x,y)!==T.SOLID)holes.push([x,y]);
   }
-  expect(holes.sort()).toEqual([0,119].flatMap(x=>[6,7,8,9,10].map(y=>[x,y])).sort());
+  expect(holes.sort()).toEqual([...([0,119].flatMap(x=>[6,7,8,9,10].map(y=>[x,y]))),...([73,74,75,76].map(x=>[x,33]))].sort());
   expect(ents.filter(e=>e.type==='gate')).toEqual([{type:'gate',x:119,y:6,h:5,style:'bars',flag:MILL_DRIVE_DRYING_GATE}]);
   expect(ents.filter(e=>['millDrive','millBrake','lever'].includes(e.type)).map(e=>[e.type,e.x,e.y])).toEqual([
     ['millDrive',...a.mechanism],['millBrake',...a.brake],['lever',...a.release],
   ]);
   expect(ents.some(e=>['save','coins','secret','platform','enemy','shrine'].includes(e.type))).toBe(false);
-  const open=new Set(drive.rows.flatMap((row,y)=>Array.from(row, (ch,x)=>ch==='.'?y*120+x:-1).filter(n=>n>=0)));
+  const open=new Set(drive.rows.flatMap((row,y)=>Array.from(row, (ch,x)=>ch==='.'||ch==='='?y*120+x:-1).filter(n=>n>=0)));
   const q=[840];
   for(let i=0;i<q.length;i++){
     const n=q[i]!;
@@ -148,7 +148,8 @@ test('094 dry lower station can be reached and left on either stair, and ready r
   expect(s.flags[MILL_DRIVE_BRAKE]).toBe(1);
   expect(s.flags[MILL_COUNTERWEIGHT_CLUTCH]).toBeUndefined();
   expect(j.recorded.filter(raw=>deserialize(raw).flags[MILL_DRIVE_RETURN]===1)).toHaveLength(1);
-  j.tick(40,'down','jump');j.tick(12);j.stand(driveId,29);
+  // The loading boards now lead to the bag chute. This route stays on the deck.
+  j.stand(driveId,29);
   j.walk(77.1);
   for(const [x,f] of [[79,27],[81,24],[83,21],[85,18],[87,15],[89,12],[91,10]])j.hop(x,f);
   j.walk(113);j.tick(70,'right');j.stand(driveId,11);

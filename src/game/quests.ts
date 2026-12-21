@@ -1,5 +1,6 @@
+import { MILL_BAG_CHUTE_ROOM,millBagChuteLinked } from '../world/expedition-mill-bag-chute';
 import { MILL_DRYING_ROOM,millDryingLinked } from '../world/expedition-mill-drying';
-import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,MILL_DRIVE_ROOM,isAuthoredMillDrive } from '../world/expedition-mill-drive';
+import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,MILL_DRIVE_RETURN,MILL_DRIVE_ROOM,isAuthoredMillDrive } from '../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
 import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../world/expedition-mill-sluice';
 /**
@@ -463,10 +464,14 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
   known:s=>!atlas&&(flag(s,'q:mill_flour')>0||item(s,'mill_flour')),
   done:s=>!atlas&&finished(s,'mill_flour'),
   hint:s=>{
-    if(item(s,'mill_flour'))return local(
-      'Верни мешок Халиму. Мельничный склад над Перевалом, по деревянным настилам.',
-      'Халтаро ба Ҳалим баргардон. Анбори осиёб болои Ағба аст; аз тахтаҳо боло рав.',
-      'Return the sack to Halim in the mill store. Climb the boards above the Pass.');
+    if(item(s,'mill_flour'))return flag(s,MILL_DRIVE_RETURN)>0&&
+      millBagChuteLinked(getRoom(MILL_DRIVE_ROOM),getRoom(MILL_BAG_CHUTE_ROOM),getRoom(MILL_SLUICE_ROOM))
+      ? local('Верни мешок Халиму на склад. Из Привода мешочный спуск выводит к Лотку.',
+        'Халтаро ба анбор, назди Ҳалим баргардон. Новаи халтаҳо аз Гардонанда ба новаи дандонадор мебарад.',
+        'Return the sack to Halim at the Store. The sack chute leads from the Drive to the Sluice.')
+      : local('Верни мешок Халиму. Мельничный склад над Перевалом, по деревянным настилам.',
+        'Халтаро ба Ҳалим баргардон. Анбори осиёб болои Ағба аст; аз тахтаҳо боло рав.',
+        'Return the sack to Halim in the mill store. Climb the boards above the Pass.');
     const store=getRoom(MILL_STORE_ROOM);
     if(store&&isAuthoredMillStore(store)&&store.rows[0]?.[14]==='#')return local(
       'Заказ взят. Верхний лоток пока завален. От Халима можно спуститься на Перевал по средним доскам.',

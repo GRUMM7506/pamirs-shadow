@@ -1,6 +1,8 @@
+import { MILL_BAG_CHUTE_ROOM,millBagChuteLinked } from '../../world/expedition-mill-bag-chute';
+import { MILL_SLUICE_ROOM } from '../../world/expedition-mill-sluice';
 import { MILL_DRYING_ROOM,millDryingLinked } from '../../world/expedition-mill-drying';
 import { getRoom } from '../../world/world';
-import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,millDriveDryingReady } from '../../world/expedition-mill-drive';
+import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,MILL_DRIVE_RETURN,MILL_DRIVE_ROOM,millDriveDryingReady } from '../../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_LAYOUT } from '../../world/expedition-mill-counterweight';
 import type { Solid } from '../../engine/tilemap';
 import { TILE } from '../../config';
@@ -163,8 +165,13 @@ export class MillCargo extends Entity {
     p.save.flags['qi:mill_flour'] = 1;
     p.questNote = { head: this.authoredDrying?local('Мешок снят с сушилки','Халта аз хушккунак гирифта шуд','Sack taken from the drying rack'):'Мешок снят с сушилки',
       name: this.authoredDrying?local('Последний помол','Охирин ордкунӣ','The Last Milling'):'Последний помол', color: '#ffd46b', t: 0 };
+    const shortcut=this.authoredDrying&&(p.save.flags[MILL_DRIVE_RETURN]??0)>0&&
+      millBagChuteLinked(getRoom(MILL_DRIVE_ROOM),getRoom(MILL_BAG_CHUTE_ROOM),getRoom(MILL_SLUICE_ROOM));
     p.toastMsg(this.authoredDrying
-      ? local('На мешке имена Халима и Юсуфа. Вернись на запад: Привод, Шахта, Лоток, Склад.',
+      ? shortcut?local('На мешке имена Халима и Юсуфа. Из Привода к Лотку открыт мешочный спуск.',
+        'Дар халта номи Ҳалим ва Юсуф аст. Аз Гардонанда то нова роҳи халтаҳо боз аст.',
+        'Halim and Yusuf are named on the sack. The sack chute from the Drive to the Sluice is open.')
+      : local('На мешке имена Халима и Юсуфа. Вернись на запад: Привод, Шахта, Лоток, Склад.',
         'Дар халта номи Ҳалим ва Юсуф аст. Ба ғарб баргард: Гардонанда, Нақб, Нова, Анбор.',
         'Halim and Yusuf are named on the sack. Head back west: Drive, Shaft, Tray, Store.')
       : 'На мешке два имени: Халим и Юсуф. Вернись к Халиму на склад. В приводе есть спуск.', '#ffd46b');

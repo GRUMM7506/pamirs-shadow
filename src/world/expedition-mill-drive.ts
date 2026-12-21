@@ -25,16 +25,22 @@ export function isAuthoredMillDrive(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footpri
   return r.id===MILL_DRIVE_ROOM&&r.x===0&&r.y===-18&&r.w===4&&r.h===2&&r.footprint?.join('/')==='1111/0010';
 }
 
-export function makeMillDrive(gallery=false):RoomDef {
-  const a=MILL_DRIVE_LAYOUT,[sx,st,sb]=a.shaft,[gx,gt,gb]=a.drying;
+export function makeMillDrive(gallery=false,bagChute=false):RoomDef {
+  const a=MILL_DRIVE_LAYOUT,[sx,st,sb]=a.shaft,[gx,gt,gb]=a.drying,[bl,br,by]=a.chute;
+  const floors=a.floors.flatMap(([l,r,f]):[number,number,number,number][]=>{
+    const bottom=l>=60&&r<90?32:16;
+    return bagChute&&l<=bl&&r>=br&&f===29?[[l,f,bl-1,bottom],[br+1,f,r,bottom]]:[[l,f,r,bottom]];
+  });
   return build(MILL_DRIVE_ROOM,'Привод колеса',0,-18,footprint,{
     piers:[],sealBoundaries:true,
     blocks:[
       [1,1,13,5],[14,1,23,4],[24,1,38,2],[39,1,58,3],[59,1,91,4],
       [92,1,118,5], ...(gallery?[[115,11,118,16] as [number,number,number,number]]:[[115,1,118,16] as [number,number,number,number]]),
-      ...a.floors.map(([l,r,f]):[number,number,number,number]=>[l,f,r,l>=60&&r<90?32:16]),
+      ...floors,
     ],
-    openings:[[sx,st,sx,sb],...(gallery?[[gx,gt,gx,gb] as [number,number,number,number]]:[])],
+    steps:bagChute?[[bl,br,29]]:[],
+    openings:[[sx,st,sx,sb],...(gallery?[[gx,gt,gx,gb] as [number,number,number,number]]:[]),
+      ...(bagChute?[[bl,by,br,by] as [number,number,number,number]]:[])],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'millDrive',x:a.mechanism[0],y:a.mechanism[1],authoredDrive:true},
@@ -50,13 +56,19 @@ export function makeMillDrive(gallery=false):RoomDef {
       textTg:'Болои боздор фурӯрафтааст. Бе тасмаи кашида чарх намегардад.',
       textEn:'The chock is dented on top. The wheel will not turn with a slack belt.'},
     {type:'sign',x:72,y:28,wall:true,unlessFlag:MILL_DRIVE_RETURN,
-      text:'Станция мешков. Тяга ещё не заведена, нижний спуск заложен камнем.',
-      textTg:'Ҷойи халтаҳо. Фишанг ҳанӯз омода нест; роҳи поён сангбанд аст.',
-      textEn:'Sack station. The linkage is not set, and the lower chute is blocked by stone.'},
+      text:bagChute?'Под досками мешочный спуск. Западная решётка внизу связана с этой тягой.':
+        'Станция мешков. Тяга ещё не заведена, нижний спуск заложен камнем.',
+      textTg:bagChute?'Зери тахтаҳо новаи халтаҳост. Панҷараи ғарбӣ дар поён ба ин фишанг пайваст аст.':
+        'Ҷойи халтаҳо. Фишанг ҳанӯз омода нест; роҳи поён сангбанд аст.',
+      textEn:bagChute?'The sack chute is below the boards. This linkage works the western grille below.':
+        'Sack station. The linkage is not set, and the lower chute is blocked by stone.'},
     {type:'sign',x:72,y:28,wall:true,afterFlag:MILL_DRIVE_RETURN,
-      text:'Тяга заведена. Нижний спуск всё ещё закрыт камнем; назад по ступеням.',
-      textTg:'Фишанг омода аст. Роҳи поён ҳанӯз сангбанд аст; аз зинаҳо баргард.',
-      textEn:'Linkage set. The lower chute is still blocked; take the steps back.'},
+      text:bagChute?'Доски над спуском пропускают вниз. Решётка внизу открыта; можно вернуться к Лотку.':
+        'Тяга заведена. Нижний спуск всё ещё закрыт камнем; назад по ступеням.',
+      textTg:bagChute?'Аз байни тахтаҳо ба поён фаро. Панҷараи поён боз аст; ба нова баргаштан мумкин.':
+        'Фишанг омода аст. Роҳи поён ҳанӯз сангбанд аст; аз зинаҳо баргард.',
+      textEn:bagChute?'The boards let you drop into the chute. Its open grille leads back to the Sluice.':
+        'Linkage set. The lower chute is still blocked; take the steps back.'},
     {type:'sign',x:110,y:10,wall:true,
       text:gallery?'За решёткой сушат зерно. Тяга решётки идёт от колеса.':'Кромка сушильни за кладкой. Восточного выхода нет.',
       textTg:gallery?'Паси панҷара ғалла хушк мешавад. Панҷара ба чарх пайваст аст.':'Хушкхона паси девори сангист. Ба шарқ роҳ нест.',
@@ -64,7 +76,8 @@ export function makeMillDrive(gallery=false):RoomDef {
   ],{
     zone:'varzob',indoor:true,dark:.24,sceneryDensity:0,platformRating:4,puzzleRating:2,
     decorations:[{kind:'lantern',x:8,y:11},{kind:'lantern',x:30,y:11},{kind:'lantern',x:55,y:10},{kind:'lantern',x:73,y:29},{kind:'lantern',x:108,y:11}],
-    note:gallery?'Механика колеса поднимает восточную решётку. Западный выход в Шахту открыт; под погрузкой спуск ещё заложен.'
+    note:bagChute?'Привод поднимает восточную решётку. Нижние доски ведут к мешочному жёлобу, западный проход — в Шахту.'
+      :gallery?'Механика колеса поднимает восточную решётку. Западный выход в Шахту открыт; под погрузкой спуск ещё заложен.'
       :'Стопор большого колеса и тяга погрузки. Западный выход в Шахту открыт; кладка с востока и под погрузкой остаётся закрытой.',
   });
 }
