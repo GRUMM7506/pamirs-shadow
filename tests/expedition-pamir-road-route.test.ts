@@ -201,15 +201,9 @@ test('archived Tract checkpoints either retain the lawful route or restore the p
     }
   }
 });
-test('inactive future ice remains capped even with all available movement, and all four adjacent faces match exactly',()=>{
-  const s=prepare();s.abilities=['double','dash','wall','swim','light','pogo','hook'];
-  s.flags.p_ice=99;s.flags['boss:leopard']=1;
-  const j=fixture(s,'p_road',40.52,10.3125,false);
-  j.tick(10);j.tick(20,'right','jump');j.tick(2);j.tick(22,'jump');j.tick(22);
-  expect(j.p.def.id).toBe('p_road');
-  expect(j.p.hp).toBe(5);
+test('four gated Tract faces still match independently of the active ungated Ice roof',()=>{
+  const {map}=parseRoom(pamirRoad);
   const village=EXPEDITION.find(r=>r.id==='p_kishlak')!,tower=EXPEDITION.find(r=>r.id==='c_tower')!;
-  expect(EXPEDITION.some(r=>r.id==='p_ice')).toBe(false);
   expect(checkRoomShape(pamirRoad)).toEqual([]);
   for(const [from,to,i,k,width] of [[tower,pamirRoad,2,0,5],[pamirRoad,tower,-1,1,5],[village,pamirRoad,1,1,4],[pamirRoad,village,0,0,4]] as const){
     const o=previewOpenings(from,to,i,k);
@@ -218,12 +212,11 @@ test('inactive future ice remains capped even with all available movement, and a
   }
   for(const b of boundaries(pamirRoad))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(j.p.map.get(x,y),x+','+y).toBe(x===0&&y>=18&&y<=23||x===30&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(x===0&&y>=18&&y<=23||x===30&&y>=6&&y<=10||y===0&&x>=43&&x<=46?T.EMPTY:T.SOLID);
   }
   const towerMap=parseRoom(tower).map;
   for(let y=6;y<=7;y++)for(let x=53;x<=57;x++)expect(towerMap.get(x,y)).toBe(T.FAKE);
-  for(let x=PAMIR_ROAD_SEAMS.ice[0];x<=PAMIR_ROAD_SEAMS.ice[1];x++)for(let y=0;y<=4;y++)
-    expect(j.p.map.get(x,y)).toBe(T.SOLID);
+  for(let x=PAMIR_ROAD_SEAMS.ice[0];x<=PAMIR_ROAD_SEAMS.ice[1];x++)expect(map.get(x,0)).toBe(T.EMPTY);
 });
 test('purposeful concealed descent has real dry return; the native wolf is in a separate visible bay',()=>{
   const j=fixture(prepare(),'p_road');j.tick(10);

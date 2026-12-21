@@ -32,12 +32,12 @@ export const pamirRoad=build(PAMIR_ROAD_ROOM,'Памирский тракт',6,3
   // The upper windbreak and lower ice-cut are different elevations, not
   // adjacent doors on one facade. The deck stands over a safe receiving bay.
   blocks:[
-    [31,1,58,4],[51,5,58,10],[54,11,58,18],
+    [31,1,42,4],[47,1,58,4],[51,5,58,10],[54,11,58,18],
     [30,11,35,16],
     [45,18,48,21],[43,24,44,26],[56,19,58,26],
     [0,32,58,32],
   ],
-  steps:[[36,42,11],[36,42,15],[37,45,19],[37,42,24],[37,42,28]],
+  steps:[[43,46,2],[43,47,5],[43,47,8],[36,47,11],[36,42,15],[37,45,19],[37,42,24],[37,42,28]],
   // Dig out the usable chamber beneath the lower road cut; a fake jamb is
   // applied after the excavation and no foreground prop marks its seam.
   pockets:[[43,29,44,31]],
@@ -45,6 +45,7 @@ export const pamirRoad=build(PAMIR_ROAD_ROOM,'Памирский тракт',6,3
     [a.tractLower[0],a.tractLower[1],a.tractLower[0],a.tractLower[2]],
     [a.tractUpper[0],a.tractUpper[1],a.tractUpper[0],a.tractUpper[2]],
     [45,29,55,31],
+    [a.ice[0],a.ice[2],a.ice[1],a.ice[2]],
   ],
 },[
   {type:'start',x:7,y:23},

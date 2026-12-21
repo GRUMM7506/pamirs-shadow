@@ -1,3 +1,4 @@
+import {iceWolfLane} from '../../world/pamir-ice-lanes';
 import {CHASM_VOLLEY} from '../../world/chasm-route';
 import { EAGLE_NEST_LAYOUT,isAuthoredEagleNest } from '../../world/expedition-eagle-nest';
 import { isAuthoredWindLedge } from '../../world/expedition-wind-ledge';
@@ -1290,12 +1291,20 @@ export class Wolf extends Enemy {
     if (!this.base(p)) return;
     const pl = p.player;
     const ground = this.onGround(p);
+    const lane=iceWolfLane(p.def,this.homeX+this.w/2,this.homeY+this.h);
+    const clampLane=(dx:number)=>!lane?dx:dx<0
+      ?Math.max(dx,Math.min(0,lane.left*TILE-this.cx))
+      :Math.min(dx,Math.max(0,lane.right*TILE-this.cx));
+    // The belt and snow catch are for practice. Each pack member watches its
+    // own shelf, and a committed lunge still plays out beneath the beams.
+    const bay=!lane||(pl.cx>=lane.left*TILE&&pl.cx<=lane.right*TILE&&
+      pl.bottom>(lane.ty-1)*TILE&&pl.bottom<=(lane.ty+1.5)*TILE);
     if (this.state === 0) {
       this.anim = 'wolf';
       const dx = pl.cx - this.cx;
-      if (Math.abs(dx) < 220 && Math.abs(pl.cy - this.cy) < 80) {
+      if (bay && Math.abs(dx) < 220 && Math.abs(pl.cy - this.cy) < 80) {
         this.facing = dx > 0 ? 1 : -1;
-        if (!this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing)) this.move(p, this.facing * 1.5 * this.ngMul, 0);
+        if (!this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing)) this.move(p, clampLane(this.facing * 1.5 * this.ngMul), 0);
         if (Math.abs(dx) < 80 && ground && this.stateT > 40) {
           this.setState(1);
           this.windup = 18;
@@ -1310,7 +1319,9 @@ export class Wolf extends Enemy {
         this.setState(2);
       }
     } else {
-      const [hx] = this.move(p, this.vx, 0);
+      const stride=clampLane(this.vx);
+      const [hx] = this.move(p,stride,0);
+      if(lane&&stride===0)this.vx=0;
       if (hx) this.vx = 0;
       if (ground && this.stateT > 6) {
         this.vx = 0;

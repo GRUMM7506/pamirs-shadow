@@ -34,7 +34,7 @@ test('Tract • actual Tower-to-road lower crossing uses Double and never advert
   await runner.capture(info,'tract-tower-native-double-above-untouched-old-cache');
   await roadFromTower(runner);
   const entered=await readRoad(page,[roadEdge.roadTower,roadEdge.roadVillage,roadEdge.ice]);
-  expect(entered).toMatchObject({...dryRoad,feet:24,filled:[false,false,true],secrets:[],...withoutRoad,...oldParcel});
+  expect(entered).toMatchObject({...dryRoad,feet:24,filled:[false,false,false],secrets:[],...withoutRoad,...oldParcel});
   expect(entered.visits).not.toContain(village);
   expect(entered.visits).not.toContain(ice);
   await runner.capture(info,'tract-lower-west-face-enters-from-tower-not-kishlak');
@@ -86,9 +86,17 @@ test('Tract • the original crossing and Murghab samovar work before Double, bu
   await r.drive([U],1);
   await r.drive([],22);
   const rested=await readRoad(page);
-  expect(rested).toMatchObject({room:village,choice:village,flags:{[crossFlag]:1},abilities:strong});
+  expect(rested).toMatchObject({room:village,choice:village,flags:{[crossFlag]:1},abilities:strong,mode:'sit'});
+  // The real tea menu is a lazy chunk. Do not spend Escape before it mounts
+  // and its ordinary input guard opens, especially in a cold Chromium run.
+  await page.waitForFunction(()=>{
+    const p=(window as unknown as {__game:Game}).__game.scene as Play;
+    return !!p.modal&&'sp' in p.modal;
+  });
+  await r.drive([],12);
   await r.drive(['Escape'],2);
   await r.drive([],16);
+  expect(await readRoad(page)).toMatchObject({room:village,mode:'normal',grounded:true});
   await r.capture(info,'tract-old-no-double-murghab-samovar-remains-live');
   await villageRoadApproach(r);
   await r.drive([R,dash],130);
@@ -107,7 +115,7 @@ test('Tract • Murghab reaches the separate inset upper mouth, both then return
   await villageRoadApproach(r);
   await roadFromVillage(r);
   const approach=await readRoad(page,[roadEdge.roadTower,roadEdge.roadVillage,roadEdge.ice]);
-  expect(approach).toMatchObject({...dryRoad,feet:11,filled:[false,false,true],secrets:[],...oldParcel});
+  expect(approach).toMatchObject({...dryRoad,feet:11,filled:[false,false,false],secrets:[],...oldParcel});
   expect(approach.x).toBeGreaterThan(30);
   await r.capture(info,'tract-inset-upper-seam-at-different-world-height-from-tower');
   await roadToVillage(r);
