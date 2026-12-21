@@ -85,7 +85,7 @@ import { FANN_GALLERY_ROOM, galleryCheckpoint, isAuthoredFannGallery } from '../
 import { CRYSTAL_ROOM, crystalCheckpoint, isAuthoredCrystal } from '../world/crystal-route';
 import { CAVE_MOUTH_ROOM, caveMouthCheckpoint } from '../world/cave-mouth';
 import { BRONZE_ROOM, bronzeWestReady, CISTERN_ROOM, CLOTH_ROOM, EDICT_ROOM, GATE_INSIDE_ROOM, NAMES_ROOM, postBronzeCheckpoint, RUIN_DROP_ROOM, WEST_GATE_ROOM } from '../world/bronze-route';
-import { SOGD_DAYLIGHT, SOGD_RAIL } from '../world/sogd-shutters';
+import { SOGD_DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { bilgeWindow } from '../gfx/submerged';
 import { lakeBed } from '../gfx/lake-bed';
 import { boatReply, lakeStreet } from '../gfx/expedition-lake';
@@ -99,6 +99,9 @@ import { shrineArchitecture } from '../gfx/expedition-shrine';
 import { courtArchitecture } from '../gfx/expedition-court';
 import { templeArchitecture } from '../gfx/expedition-temple';
 import { railArchitecture } from '../gfx/expedition-rail';
+import { MEASURE_WORKSHOP_ROOM } from '../world/expedition-measure-workshop';
+import { MEASURE } from '../world/market-measure';
+import { measureWorkshopArchitecture } from '../gfx/expedition-measure-workshop';
 import { daylightArchitecture } from '../gfx/expedition-daylight';
 import { marketArchitecture } from '../gfx/expedition-market';
 import { cryptArchitecture } from '../gfx/expedition-crypt';
@@ -664,6 +667,12 @@ export class Play implements Scene, PlayerHost {
       : id;
     const recoverCaveMouth = id !== caveCheckpoint;
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;
+    // Imported workshop addresses may predate the request or either way out
+    // of Daylight. Let the existing Panjakent recovery choose the safe shore.
+    const recoverMeasureWorkshop=expedition&&!atlas&&!this.rush&&entry==='save'&&
+      id===MEASURE_WORKSHOP_ROOM&&((this.save.flags[MEASURE.quest]??0)<=0||
+        ((this.save.flags[SOGD_RAIL]??0)<=0&&(this.save.flags[SOGD_SHUTTERS]??0)<=0));
+    if(recoverMeasureWorkshop)id=this.save.room=this.save.saveId=SOGD_DAYLIGHT;
     // An imported Panjakent room address can predate the witnessed shutters.
     // Recover at the safe approach without inventing a victory or testimony.
     const hallSave = expedition && !atlas && !this.rush && entry === 'save' &&
@@ -830,7 +839,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverHomeStairs || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasureWorkshop || recoverCaveMouth || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();
@@ -1566,7 +1575,7 @@ export class Play implements Scene, PlayerHost {
 
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
-    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
+    const roomArt = (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

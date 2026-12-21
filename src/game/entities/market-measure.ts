@@ -3,10 +3,17 @@ import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
 import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
-import { marketMeasureRoute, marketMeasureScene, marketMeasureStage, SOGD_MARKET } from '../../story/expedition-market';
+import {
+  marketMeasureRoute, marketMeasureScene, marketMeasureStage, marketMeasureStatus, measureFirstSample,
+  measureNoStandard, measurePanLabel, measureRechecked, measureRepeatSample, publicWeighingSign, zarrinaName,
+} from '../../story/expedition-market';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { getRoom } from '../../world/world';
-import { MEASURE as M, MEASURE_REWARD } from '../../world/market-measure';
+import {
+  MEASURE as M, MEASURE_PIVOT, MEASURE_REWARD, MEASURE_WORKSHOP, isAuthoredMeasureMarket,
+  isAuthoredMeasureWorkshop, measurePivotLinked, measureWorkshopLinked,
+} from '../../world/market-measure';
+import { SOGD_DAYLIGHT } from '../../world/sogd-shutters';
 import { Entity, type HitKind } from '../entity';
 import { NPCS } from '../lore';
 import type { Play } from '../play';
@@ -56,7 +63,9 @@ export class MarketMeasure extends Entity {
     const f = p.save.flags;
     if (this.part === 'beam') {
       // Без клина балка свободна; пока он на месте, даже проба слева не меняет сторону перекоса.
-      const target = f[M.pin] ? 0 : f[M.sample] === 1 ? 12 : f[M.sample] === 2 ? 18 : f[M.left] || f[M.right] ? 15 : 0;
+      const repaired = f[M.pin] && (!expedition || atlas || !isAuthoredMeasureWorkshop(p.def) ||
+        !!f[M.verified] || measurePivotLinked(p.def, getRoom(MEASURE_PIVOT)));
+      const target = repaired ? 0 : f[M.sample] === 1 ? 12 : f[M.sample] === 2 ? 18 : f[M.left] || f[M.right] ? 15 : 0;
       this.tilt += (target - this.tilt) * 0.16;
     }
     if (this.part === 'pin') {
@@ -67,12 +76,14 @@ export class MarketMeasure extends Entity {
     if (this.part === 'beam' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
     p.input.consume();
     if (this.part === 'zarrina') {
-      if (expedition && !atlas && p.def.id === SOGD_MARKET) {
-        const stage = marketMeasureStage(p.save), workshop = !!getRoom('r_measure_workshop');
+      if (expedition && !atlas && !p.rush && isAuthoredMeasureMarket(p.def)) {
+        const site = getRoom(MEASURE_WORKSHOP);
+        const workshop = measureWorkshopLinked(site, getRoom(SOGD_DAYLIGHT));
+        const stage = marketMeasureStage(p.save);
         if (stage !== 'active') {
           p.modal = new DialogModal(marketMeasureScene(stage, workshop),
             stage === 'offer' ? scene => {
-              if (scene.save.flags[M.quest]) return;
+              if (marketMeasureStage(scene.save) !== 'offer') return;
               remember(scene, M.quest);
               scene.toastMsg(marketMeasureRoute.took(), LIGHT);
             } : stage === 'return' ? scene => {
@@ -83,10 +94,8 @@ export class MarketMeasure extends Entity {
             } : undefined);
           return;
         }
-        if (!workshop) {
-          p.toastMsg(marketMeasureRoute.waiting(), LIGHT);
-          return;
-        }
+        p.toastMsg(marketMeasureStatus(p.save, workshop, measurePivotLinked(site, getRoom(MEASURE_PIVOT))), LIGHT);
+        return;
       }
       if (f[M.quest] === 2) {
         p.modal = new DialogModal([{ who: 'zarrina', text: 'Смотри, покупатель сам меняет чаши местами. Раньше я просила верить на слово.' }]);
@@ -115,6 +124,33 @@ export class MarketMeasure extends Entity {
       return;
     }
 
+    if (expedition && !atlas && !p.rush && isAuthoredMeasureWorkshop(p.def)) {
+      if (!p.player.onGround || p.player.inWater) return;
+      if (!f[M.quest]) {
+        p.toastMsg(measureNoStandard(), LIGHT);
+        return;
+      }
+      const key = M[this.part], sample = this.part === 'left' ? 1 : 2;
+      const pivot = measurePivotLinked(p.def, getRoom(MEASURE_PIVOT));
+      if (f[M.verified] || f[M.quest] === 2) {
+        p.toastMsg(measureRechecked(), TEAL);
+        return;
+      }
+      if (f[M.left] && f[M.right] && f[M.pin] && pivot) {
+        f[M.sample] = sample;
+        remember(p, M.verified);
+        p.toastMsg(measureRechecked(), TEAL);
+        return;
+      }
+      const fresh = !f[key];
+      f[M.sample] = sample;
+      if (fresh) remember(p, key);
+      else sound.sfx('blip');
+      p.toastMsg(f[M.left] && f[M.right]
+        ? marketMeasureStatus(p.save, true, pivot)
+        : fresh ? measureFirstSample() : measureRepeatSample(), LIGHT);
+      return;
+    }
     if (!f[M.quest]) {
       p.toastMsg('Без эталона вес не проверить. Его держит Заррина на рынке.', LIGHT);
     } else if (f[M.pin]) {
@@ -205,14 +241,16 @@ export class MarketMeasure extends Entity {
       ctx.fillRect(x + 21, y + 6, 18, 10);
       ctx.fillStyle = done ? TEAL : '#a27a58';
       ctx.fillRect(x + 19, y + 4, 23, 3);
+      const authored = expedition && !atlas && isAuthoredMeasureMarket(p.def);
       if (done) {
         // Эталон выложен на виду; две чаши и табличка остаются при повторном входе.
         ctx.fillRect(x + 22, y - 2, 4, 5);
         ctx.fillRect(x + 32, y - 2, 4, 5);
         ctx.fillRect(x - 20, y - 27, 63, 10);
-        drawText(ctx, 'ПРОВЕРЬ САМ', x + 11, y - 24, { align: 'center', color: '#233040', shadow: null });
+        drawText(ctx, authored ? publicWeighingSign() : 'ПРОВЕРЬ САМ', x + 11, y - 24, { align: 'center', color: '#233040', shadow: null });
       }
-      if (this.near(p)) prompt(p, x + 8, y - 45, 'Заррина');
+      if (this.near(p)) prompt(p, x + 8, y - 45,
+        authored ? zarrinaName() : 'Заррина');
       return;
     }
 
@@ -220,7 +258,8 @@ export class MarketMeasure extends Entity {
     if (this.part === 'beam') {
       const by = y - 76;
       const offset = Math.round(this.tilt);
-      const balanced = !!f[M.pin];
+      const balanced = !!f[M.pin] && (!expedition || atlas || !isAuthoredMeasureWorkshop(p.def) ||
+        !!f[M.verified] || measurePivotLinked(p.def, getRoom(MEASURE_PIVOT)));
       ctx.fillStyle = '#5d4645';
       ctx.fillRect(bx - 6, by - 31, 12, 100);
       ctx.fillStyle = '#9c795c';
@@ -282,7 +321,12 @@ export class MarketMeasure extends Entity {
     ctx.fillRect(bx - 11, y + 4, 22, 2);
     ctx.fillStyle = lit ? TEAL : GOLD;
     ctx.fillRect(bx - 5, y + 3, 10, 1);
-    if (this.near(p)) prompt(p, bx, y - 19, f[M.pin] ? 'Проверить вес' : this.part === 'left' ? 'Подать эталон слева' : 'Подать эталон справа');
+    if (this.near(p)) {
+      const scoped = expedition && !atlas && isAuthoredMeasureWorkshop(p.def);
+      const repaired = !!f[M.pin] && measurePivotLinked(p.def, getRoom(MEASURE_PIVOT));
+      prompt(p, bx, y - 19, scoped ? measurePanLabel(this.part, repaired) :
+        f[M.pin] ? 'Проверить вес' : this.part === 'left' ? 'Подать эталон слева' : 'Подать эталон справа');
+    }
   }
 
   override lights(p: Play): void {

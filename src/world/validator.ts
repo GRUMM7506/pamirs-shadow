@@ -1,3 +1,4 @@
+import { isAuthoredMeasureRoom } from './expedition-measure-workshop';
 import { isAuthoredRuinsWell,RUINS_WELL_BOWL } from './expedition-ruins-well';
 import { MILL_DRIVE_BRAKE,isAuthoredMillDrive } from './expedition-mill-drive';
 import { CAISSON_LATCH,isAuthoredPierCaissons } from './expedition-pier-caissons';
@@ -52,7 +53,7 @@ import { ROAD as D, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } f
 import { HOME as H, HOME_RAFT_W, HOME_RAFT_Y } from './flooded-home';
 import { RATING as R, WHEEL_END_TILE } from './rafik-rating';
 import { SURVEY as Q } from './tugai-survey';
-import { MEASURE as M } from './market-measure';
+import { MEASURE as M, MEASURE_PIVOT, measurePivotLinked } from './market-measure';
 import { RAIL_STEPS, SOGD_RAIL, SOGD_SHUTTERS } from './sogd-shutters';
 import { SOGD_EDICT, isAuthoredEdict } from './sogd-edict';
 import { SOGD_CLOTH, isAuthoredCloth } from './sogd-cloth';
@@ -527,6 +528,7 @@ export function validateWorld(
       }
   });
   if (errors.length) return { errors, warnings, order: [], reachableRooms: 0, totalRooms: rooms.length, stats: {} };
+  const measurePivot = rooms.find(r => r.id === MEASURE_PIVOT);
   const vrooms = rooms.map(buildVRoom);
   const roomAt = (cx: number, cy: number): number => cell.get(`${cx},${cy}`) ?? -1;
 
@@ -739,8 +741,14 @@ export function validateWorld(
           ...(r.def.id === 'r_market' && r.def.footprint?.length === 3 ? { need: 'ab:light' } : {}),
         });
         if (e.part === 'left' || e.part === 'right') {
-          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M[e.part], need: 'flag:' + M.quest });
-          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.verified, need: 'flag:' + M.pin });
+          const authored = isAuthoredMeasureRoom(r.def);
+          const stand = authored ? { stand:{x:e.x,y:e.y} } : {};
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M[e.part], need: 'flag:' + M.quest, ...stand });
+          // In the authored workshop a post-repair reading exists only after
+          // both faces to the real Pivot are connected, matching MarketMeasure.
+          if (!authored || measurePivotLinked(r.def, measurePivot))
+            keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.verified,
+              need: authored ? ['flag:' + M.quest, 'flag:' + M.left, 'flag:' + M.right, 'flag:' + M.pin] : 'flag:' + M.pin, ...stand });
         }
         if (e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + M.pin, need: ['flag:' + M.left, 'flag:' + M.right, 'ab:pogo'] });
       }

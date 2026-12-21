@@ -1,3 +1,5 @@
+import { MEASURE_WORKSHOP_SEAM } from './expedition-measure-workshop';
+import { MEASURE } from './market-measure';
 import { build } from './expedition-build';
 import { SOGD_RAIL,SOGD_SHUTTERS } from './sogd-shutters';
 
@@ -27,9 +29,10 @@ export const daylight=build('r_sogd_daylight','Шахта дневного ок�
     ...DAYLIGHT.shaft.map(([l,r,y]):[number,number,number]=>[l,r,y]),
     [34,39,45], ...DAYLIGHT.service.map(([l,r,y]):[number,number,number]=>[l,r,y]),
   ],
-  openings:[[DAYLIGHT.mouth,0,DAYLIGHT.mouth+3,0],[59,40,59,44]],
+  openings:[[DAYLIGHT.mouth,0,DAYLIGHT.mouth+3,0],[59,40,59,44],[0,MEASURE_WORKSHOP_SEAM.top,0,MEASURE_WORKSHOP_SEAM.floor-1]],
 }, [
   {type:'start',x:7,y:10},
+  {type:'gate',x:0,y:MEASURE_WORKSHOP_SEAM.top,h:5,flag:MEASURE.quest,style:'shutter'},
   {type:'gate',x:DAYLIGHT.mouth,y:1,w:4,h:1,flag:SOGD_RAIL,style:'shutter'},
   {type:'gate',x:58,y:40,h:5,flag:SOGD_SHUTTERS,style:'shutter'},
   {type:'sogdDaylight',x:DAYLIGHT.control[0],y:DAYLIGHT.control[1]},
@@ -53,5 +56,5 @@ export const daylight=build('r_sogd_daylight','Шахта дневного ок�
     textEn:'Service passage. The wisp backs away from the charog; climb back out behind the crystal.' },
 ], {
   zone:'ruins',indoor:true,dark:.61,sceneryDensity:.035,platformRating:6,
-  note:'От двустороннего люка с зажжённой жилкой вниз к действующему противовесу. Подсобная ниша с огоньком необязательна, Рынок доступен после ставней, Мастерская пока за камнем.',
+  note:'От двустороннего люка с зажжённой жилкой вниз к действующему противовесу. Подсобная ниша с огоньком необязательна, Рынок доступен после ставней, Западную решётку Мастерской открывает поручение Заррины.',
 });

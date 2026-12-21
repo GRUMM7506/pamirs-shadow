@@ -13,15 +13,15 @@ import { isAuthoredMillStore,MILL_STORE_ROOM } from '../world/expedition-mill-st
 import { ASHT_WATER as A, ASHT_WATER_ID, ASHT_WATER_REWARD } from '../world/asht-water';
 import { OBSERVATORY as O, OBSERVATORY_REWARD } from '../world/observatory';
 import { FANN_TRAIL as F, FANN_TRAIL_REWARD } from '../world/fann-trail';
-import { MEASURE as M, MEASURE_REWARD } from '../world/market-measure';
+import { MEASURE as M, MEASURE_PIVOT, MEASURE_REWARD, MEASURE_WORKSHOP, measurePivotLinked, measureWorkshopLinked } from '../world/market-measure';
 import { HOME as H, HOME_REWARD, isExpeditionHomeStairs } from '../world/flooded-home';
 import { RATING as R, RATING_REWARD } from '../world/rafik-rating';
 import { SURVEY as Q, SURVEY_REWARD } from '../world/tugai-survey';
-import { SOGD_SHUTTERS } from '../world/sogd-shutters';
+import { SOGD_DAYLIGHT, SOGD_SHUTTERS } from '../world/sogd-shutters';
 import { registerCounter, test } from '../story/cond';
 import type { SaveData } from './save';
 import { atlas, expedition } from '../world/expedition-mode';
-import { marketMeasureRoute } from '../story/expedition-market';
+import { marketMeasureRoute, marketMeasureStatus, measureName } from '../story/expedition-market';
 import { getRoom } from '../world/world';
 import { addressRoute, firstBusRoute, local } from '../story/lost-address';
 import { floatGoal, roadGoal } from '../story/varzob';
@@ -458,6 +458,21 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
           : local('Иди из Деревни на запад к пирсу. Спустись в грот и найди слева чашу пловца.', 'Ба ғарби деҳа рав. Дар ғор аз чап косаро ёб.', 'Go west to the pier. Descend into the grotto and find the swimmer’s bowl to the left.'),
   get after(){return local('На обороте листа — лестница Пенджикента.', 'Пушти роҳхат зинаҳои Панҷакент аст.', 'The back of the sheet shows the Panjakent steps.');},
   get reward(){return local('Осколок сердца и путь на Отмели','Пораи дил ва роҳи соҳил','Heart shard and shortcut to the Shallows');},
+}, {
+  id: 'market_measure', giver: 'zarrina',
+  get name() { return measureName(); },
+  known: s => !atlas && (flag(s, M.quest) > 0 || flag(s, M.verified) > 0),
+  done: s => !atlas && finished(s, 'market_measure'),
+  progress: s => [Number(!!flag(s, M.left)) + Number(!!flag(s, M.right)), 2],
+  hint: s => {
+    const shop = getRoom(MEASURE_WORKSHOP);
+    return marketMeasureStatus(s, measureWorkshopLinked(shop, getRoom(SOGD_DAYLIGHT)),
+      measurePivotLinked(shop, getRoom(MEASURE_PIVOT)));
+  },
+  get after() { return local('Заррина оставила эталон на прилавке и подписала правило своим именем.',
+    'Заррина меъёрро рӯи пештахта гузошт ва қоидаро бо номи худ имзо кард.',
+    'Zarrina left the standard on the stall and put her own name on the rule.'); },
+  get reward() { return local('Проверка веса у прилавка', 'Санҷиши вазн назди пештахта', 'Public weighing at the stall'); },
 }, {
   id: 'flooded_home', giver: 'gulchehra',
   get name() { return local('Затопленный дом', 'Хонаи зери об', 'The Flooded House'); },

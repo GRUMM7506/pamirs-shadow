@@ -395,7 +395,7 @@ test('Рынок: полный разговор выдаёт эталон, пр�
   const current=await j.read();
   expect(current).toMatchObject({coins:41,flags:{[q]:1,[shutters]:1},collected:[],hp:5,deaths:0});
   await j.keys([up],2,15);
-  expect((await j.read()).toast).toMatch(/мастерская.+закрыта/iu);
+  expect((await j.read()).toast).toMatch(/Мастерская слева от дневного окна/iu);
   expect((await raw(page)).flags[q]).toBe(1);
   expect((await j.read()).coins).toBe(41);
 

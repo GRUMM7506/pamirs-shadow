@@ -1,3 +1,4 @@
+import { routeGuidanceMode } from '../game/route-guidance';
 import type { SaveData } from '../game/save';
 import { MEASURE, MEASURE_REWARD } from '../world/market-measure';
 import type { Line } from '../ui/dialog';
@@ -30,6 +31,59 @@ export const marketMeasureRoute = {
     '“The Weight of a Word” is complete. Check the scales at the stall. +' + MEASURE_REWARD + ' coins.',
   ),
 } as const;
+
+export const measureName = () => local('Вес слова', 'Вазни сухан', 'The Weight of a Word');
+export const zarrinaName = () => local('Заррина', 'Заррина', 'Zarrina');
+export const publicWeighingSign = () => local('ПРОВЕРЬ САМ', 'ХУД САНҶ', 'CHECK HERE');
+export const measurePanLabel = (part: 'left' | 'right', repaired: boolean) => repaired
+  ? local('Проверить вес', 'Вазнро санҷидан', 'Check the weight')
+  : part === 'left' ? local('Положить эталон слева', 'Меъёрро ба паллаи чап мондан', 'Set the weight on the left pan')
+    : local('Положить эталон справа', 'Меъёрро ба паллаи рост мондан', 'Set the weight on the right pan');
+export const measureNoStandard = () => local(
+  'Без эталона вес не проверить.', 'Бе санги меъёр вазнро санҷида намешавад.', 'You need the standard to compare the pans.');
+export const measureFirstSample = () => local(
+  'Первая проба: стрелка отклонилась вправо.', 'Санҷиши аввал: ақраба ба рост майл кард.', 'First weighing: the needle leaned right.');
+export const measureRepeatSample = () => local(
+  'На этой чаше результат прежний.', 'Натиҷаи ин палла дигар нашуд.', 'This pan gives the same reading.');
+export const measureRechecked = () => local(
+  'Чаши вровень. Эталон можно вернуть Заррине.', 'Паллаҳо баробаранд. Меъёрро ба Заррина баргардондан мумкин.',
+  'The pans are level. The standard can go back to Zarrina.');
+
+export function marketMeasureStatus(s: SaveData, workshop: boolean, pivot: boolean): string {
+  const f = s.flags;
+  const mode = routeGuidanceMode(s.routeGuidance);
+  if (f[MEASURE.verified]) return local('Верни эталон Заррине на рынок.', 'Меъёрро ба Заррина дар бозор баргардон.', 'Return the standard to Zarrina at the market.');
+  if (!workshop) return marketMeasureRoute.waiting();
+  if (f[MEASURE.left] && f[MEASURE.right]) {
+    if (!pivot) return mode === 'explore'
+      ? local('Обе пробы: стрелка клонится вправо. На западе сплошная кладка.',
+        'Ҳар ду санҷиш: ақраба ба рост майл кард. Дар ғарб девори яклухти сангин аст.',
+        'Both weighings: the needle leans right. Solid masonry to the west.')
+      : local('Обе пробы дали крен вправо. На западе камень; обратно через Шахту дневного окна.',
+        'Ҳар ду санҷиш майл ба ростро нишон доданд. Дар ғарб санг аст; аз Шахтаи равзанаи рӯз баргард.',
+        'Both weighings lean right. The west is solid stone; return through the Daylight Shaft.');
+    if (f[MEASURE.pin]) return local('После ремонта повтори замер на любой чаше.',
+      'Пас аз таъмир санҷишро дар яке аз паллаҳо такрор кун.', 'After the repair, weigh either pan again.');
+    if (mode === 'explore') return local(
+      'От двух проб стрелка отклонилась в одну сторону.', 'Аз ду санҷиш ақраба ба як тараф майл кард.',
+      'Both weighings tilted the needle the same way.');
+    if (mode === 'help') return local(
+      'Западный проход ведёт к оси. У клина под балкой видны следы удара сверху.',
+      'Роҳи ғарбӣ ба меҳвар мебарад. Дар фонаки зери болор изи зарба аз боло ҳаст.',
+      'The west passage leads to the axle. The wedge below the beam bears a strike mark on top.');
+    return local('От двух проб одинаковый крен. На западе слышен скрип оси.',
+      'Ҳар ду санҷиш як майл доданд. Аз ғарб ғиҷири меҳвар меояд.', 'Both weighings gave the same tilt. An axle creaks to the west.');
+  }
+  if (f[MEASURE.left] || f[MEASURE.right]) {
+    return mode === 'explore' ? measureFirstSample() : local(
+      'Одна проба записана. На другой чаше нужен тот же эталон.',
+      'Як санҷиш сабт шуд. Дар паллаи дигар ҳамон меъёрро истифода бар.',
+      'One weighing is recorded. Use the same standard on the other pan.');
+  }
+  return local('Обе чаши проверяются одной гирей. Мастерская слева от дневного окна.',
+    'Ҳар ду палла бо як санг санҷида мешаванд. Коргоҳ аз чапи равзанаи рӯз аст.',
+    'Both pans use the same weight. The workshop is left of the daylight window.');
+}
 
 export function marketMeasureStage(save: SaveData): 'done' | 'return' | 'active' | 'no-light' | 'offer' {
   const f = save.flags;

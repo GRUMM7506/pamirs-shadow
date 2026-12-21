@@ -148,7 +148,7 @@ const raw=(page:Page)=>page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)
   flags:Record<string,number>; abilities:string[]; room:string; saveId:string; coins:number;
 },slot);
 const templeLit={temple:1,[litFlag]:1,[lampFlag]:1};
-const shutters='r_sogd_shutters', marketQuest='q:market_measure';
+const shutters='r_sogd_shutters';
 async function lightRail(j:Journey,page:Page){
   await j.walk(43.5,.23);
   await feet(j,rail,45);
@@ -303,13 +303,15 @@ async function sealedSide(j:Journey,room:string,dir:typeof left|typeof right,y:n
 }
 
 test('Шахта дневного окна: действие у колеса открывает западные ворота Рынка, но не Мастерскую',async({page},info)=>{
-  const j=await dayJourney(page,kit,rail,{...win,...templeLit,...solvedRail,[marketQuest]:1},['nahang']);
+  const j=await dayJourney(page,kit,rail,{...win,...templeLit,...solvedRail},['nahang']);
   await lowerRail(j);
   await enterDay(j,info);
   await dayUpperFloor(j);
-  // Future workshop remains stone even for an imported active market quest.
+  // The upper Workshop grille requires its own order, independent of the lower wheel.
   await j.walk(4.6,.31);
-  await sealedSide(j,'r_measure_workshop',left,11,1.3125);
+  expect(await j.through(left,'r_measure_workshop',130)).toMatchObject({room:day,y:11,hp:5,deaths:0,wet:false,grounded:true});
+  expect((await j.preview()).neighbor).toBeUndefined();
+  expect((await j.read()).visited).not.toContain('r_measure_workshop');
   await lowerDay(j);
   await sealedSide(j,'r_market',right,45,57.6875);
   await j.walk(controlX,.24);
@@ -331,7 +333,7 @@ test('Шахта дневного окна: действие у колеса о�
   const released=(await weight(page))!;
   expect(released.solved).toBe(true);
   expect(released.t).toBeGreaterThanOrEqual(34);
-  expect((await raw(page)).flags).toMatchObject({[solvedFlag]:1,[shutters]:1,[marketQuest]:1});
+  expect((await raw(page)).flags).toMatchObject({[solvedFlag]:1,[shutters]:1});
   expect((await j.read()).abilities).not.toContain('light');
   await j.updates(48);
   expect(await weight(page)).toMatchObject({t:0,solved:true});
@@ -346,9 +348,11 @@ test('Шахта дневного окна: действие у колеса о�
   expect(returned).toMatchObject({room:day,y:45,hp:5,wet:false,deaths:0});
   await upperDay(j);
   await j.walk(4.6,.3);
-  await sealedSide(j,'r_measure_workshop',left,11,1.3125);
+  expect(await j.through(left,'r_measure_workshop',130)).toMatchObject({room:day,y:11,hp:5,deaths:0,wet:false,grounded:true});
+  expect((await j.preview()).neighbor).toBeUndefined();
+  expect((await j.read()).visited).not.toContain('r_measure_workshop');
   await closeOnRail(j,info);
-  expect(await j.continueSlot()).toMatchObject({room:rail,saveRoom:rail,coins:41,flags:{[solvedFlag]:1,[shutters]:1,[marketQuest]:1}});
+  expect(await j.continueSlot()).toMatchObject({room:rail,saveRoom:rail,coins:41,flags:{[solvedFlag]:1,[shutters]:1}});
   await lowerRail(j);
   await enterDay(j);
   expect(await weight(page)).toMatchObject({t:0,solved:true});
