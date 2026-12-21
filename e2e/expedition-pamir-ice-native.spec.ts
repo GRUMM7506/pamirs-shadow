@@ -17,7 +17,7 @@ test('Ice • real Murghab climb, both dry seams and the unclaimed Tract letter 
   expect(original.visited).not.toContain(ice);
   await roadToIce(j);
   const first=await readIce(page,[iceEdge.ice,iceEdge.wind,iceEdge.glacier]);
-  expect(first).toMatchObject({...dryIce,feet:48,abilities:doubleOnly,stone:[false,true,true],...ledger});
+  expect(first).toMatchObject({...dryIce,feet:48,abilities:doubleOnly,stone:[false,true,false],...ledger});
   expect(first.visited).toContain(ice);
   expect(first.visited).not.toContain(wind);
   expect(first.visited).not.toContain(glacier);
@@ -149,7 +149,7 @@ test('Ice • both wolves belong to later shelves, warning gives real time to re
   const j=await stageEstablishedTract(page,[...iceKit],'ru',{flags});
   await roadToIce(j);
   const entry=await readIce(page,[iceEdge.wind,iceEdge.glacier]);
-  expect(entry).toMatchObject({...dryIce,flags,stone:[true,true],abilities:iceKit});
+  expect(entry).toMatchObject({...dryIce,flags,stone:[true,false],abilities:iceKit});
   expect(entry.wolves).toHaveLength(2);
   expect(entry.wolves.every(w=>w.state===0&&w.tell===0)).toBe(true);
   await overPracticeLedge(page,j);
@@ -177,16 +177,19 @@ test('Ice • both wolves belong to later shelves, warning gives real time to re
   await toUpperIceShelf(page,j);
   await observe(1,80.05,78.6,30);
   await overUpperWolf(page,j);
-  await j.walk(105.3,.22);
+  await j.walk(119.5,.22);
+  await hopToward(page,j,ice,123.5,29);
+  await j.walk(137.1,.22);
   await j.drive([R,dash],26);
   await j.drive([R,J],25);
   await j.drive([R],2);
   await j.drive([R,J],25);
   await j.drive([],30);
   const wall=await readIce(page,[iceEdge.wind,iceEdge.glacier]);
-  expect(wall).toMatchObject({...dryIce,feet:30,stone:[true,true],preview:null,...ledger});
-  expect(wall.x).toBeGreaterThan(105);
-  expect(wall.x).toBeLessThan(107);
+  // Jumps now catch the added outer f27 collar, but the actual east rock stays sealed.
+  expect(wall).toMatchObject({...dryIce,feet:27,stone:[true,false],preview:null,...ledger});
+  expect(wall.x).toBeGreaterThan(137);
+  expect(wall.x).toBeLessThan(139);
   expect(wall.visited).not.toContain(wind);
   expect(wall.visited).not.toContain(glacier);
   await j.capture(info,'ice-no-visible-future-door-when-pressing-into-real-east-stone');

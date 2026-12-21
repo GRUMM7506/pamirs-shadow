@@ -29,10 +29,11 @@ test('the paired Cliff hatch requires the finished deck alone and lands safely a
 });
 
 test('the Nest hatch opens only in its own inset; the Cliff and hidden cache stay intact', () => {
-  for (const id of ['p_camp', 'p_glacier']) {
-    expect(EXPEDITION.some(r => r.id === id)).toBe(false);
-  }
-  expect(ledge.rows.every((row, y) => row[0] === (y >= 23 && y <= 27 ? '.' : '#') && row[89] === '#')).toBe(true);
+  expect(EXPEDITION.some(r => r.id === 'p_camp')).toBe(false);
+  expect(ledge.rows.every((row,y)=>[0,89].every(x=>row[x]===(y>=23&&y<=27?'.':'#')))).toBe(true);
+  const glacier=room('p_glacier');
+  expect(previewPassages(ledge,glacier,3,1)).toEqual(Array.from({length:4},()=>['all:boss:leopard,ab:hook']));
+  expect(previewPassages(glacier,ledge,-1,0)).toEqual(Array.from({length:4},()=>['all:boss:leopard,ab:hook']));
   expect(ledge.rows[17].slice(12,18)).toBe('......');
   const paths=previewPassages(ledge,room('v_eagle'),0,0);
   expect(paths).toHaveLength(5);

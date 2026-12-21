@@ -6,7 +6,7 @@ import type { RoomDef } from './room';
 export {PAMIR_ICE_ROOM} from './pamir-ice-lanes';
 export const PAMIR_ICE_LAYOUT={
   mask:PAMIR_ICE_MASK,
-  road:[13,16,50],ready:[24,35,45],catch:[36,39,49],
+  road:[13,16,50],glacier:[133,136,17],ready:[24,35,45],catch:[36,39,49],
   returnFloor:48,
 } as const;
 
@@ -23,16 +23,18 @@ const room=build(PAMIR_ICE_ROOM,'Ледяной склон',7,0,[...a.mask],{
     // Only the actual four-wide collar continues into the Road.
     [12,49,12,50],[17,49,18,50],
     // The old avalanche settled well beyond the inhabited shelves.
-    [31,1,88,16],[60,17,75,23],[76,17,106,22],[107,17,148,32],
+    [31,1,88,16],[60,17,75,23],[76,17,106,22],
+    [107,17,132,23],[107,30,138,32],[137,17,138,23],[139,17,148,32],
+    [110,24,116,24],[121,29,125,29],[128,24,131,27],
     [72,30,106,32],[79,33,89,42],[75,37,78,42],
     [0,40,4,47],
   ],
   steps:[
     [12,18,48],[36,39,47], // practice catch has two independent ways out
     [44,64,42],[61,71,39],[65,75,36],[65,71,33],
-    [79,92,27],
+    [79,92,27], [132,138,27],[133,136,24],[133,136,21],[133,136,19],
   ],
-  openings:[[a.road[0],a.road[2],a.road[1],a.road[2]]],
+  openings:[[a.road[0],a.road[2],a.road[1],a.road[2]],[a.glacier[0],a.glacier[2],a.glacier[1],a.glacier[2]]],
 },[
   {type:'start',x:17,y:47},
   {type:'sign',x:8,y:47,...PAMIR_ICE_SIGNS.return},

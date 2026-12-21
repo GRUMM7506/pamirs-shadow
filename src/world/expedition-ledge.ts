@@ -1,6 +1,7 @@
 import { EAGLE_NEST_WALL } from './expedition-eagle-nest';
 import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
+import {GLACIER_LEDGE_GATE} from './pamir-glacier-route';
 import { CLIFF as C } from './varzob-cliff';
 
 // d088/d092 meet at the hatch over the Cliff. The western path and eastern
@@ -20,12 +21,13 @@ export const ledge: RoomDef[] = [
       [11, 18, 46], [8, 14, 43], [13, 20, 40], [9, 15, 37], [12, 24, 34], [7, 14, 31],
       [12, 17, 28], [12, 17, 25], [12, 17, 19],
       [64, 70, 45], [65, 68, 42], [61, 68, 39], [64, 71, 36], [62, 68, 33],
-      [61, 68, 30], [67, 74, 27], [63, 70, 24], [69, 76, 21], [73, 79, 18], [77, 85, 15],
+      [61, 68, 30], [67, 74, 27], [63, 70, 24], [69, 76, 21], [73, 79, 18], [77, 85, 15], [75,89,28],
     ],
     pools: [[65, 68, 47]],
     pockets: [[78, 44, 82, 45]],
-    openings: [[12,50,17,50],[0,23,0,27],[12,17,17,17]],
+    openings: [[12,50,17,50],[0,23,0,27],[12,17,17,17],[89,23,89,27]],
   }, [
+    {type:'gate',x:89,y:23,h:5,flag:GLACIER_LEDGE_GATE,style:'shutter'},
     { type: 'gate', x:12,y:17,w:6,h:1,flag:EAGLE_NEST_WALL,style:'shutter' },
     { type: 'gate', x: 12, y: 50, w: 6, h: 1, flag: C.crossing, style: 'shutter' },
     { type: 'gate', x: 0, y: 23, h: 5, flag: C.crossing, style: 'bars' },

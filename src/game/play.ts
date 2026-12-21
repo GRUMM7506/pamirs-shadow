@@ -1,3 +1,4 @@
+import { expeditionPamirGlacierArchitecture } from '../gfx/expedition-pamir-glacier';
 import { expeditionPamirIceArchitecture } from '../gfx/expedition-pamir-ice';
 import { expeditionPamirRoadArchitecture } from '../gfx/expedition-pamir-road';
 import {isAuthoredFannAir} from '../world/fann-air-pockets';
@@ -149,6 +150,7 @@ import { atlas, expedition } from '../world/expedition-mode';
 import { CLIFF } from '../world/varzob-cliff';
 import { PAMIR_ROAD_ROOM,pamirRoadFallback } from '../world/expedition-pamir-road';
 import { PAMIR_ICE_ROOM } from '../world/expedition-pamir-ice';
+import {glacierLedgeReady,glacierShrineReady,PAMIR_GLACIER_ROOM} from '../world/pamir-glacier-route';
 import { LakeLegend, ShoreApple } from './entities/lake-legend';
 import { shoreVisit } from './shore-visit';
 /** Сцена игры: комната, герой, сущности, бой, переходы, свет, HUD. */
@@ -605,7 +607,8 @@ export class Play implements Scene, PlayerHost {
     const recoverHisorThrone=expedition&&!atlas&&!this.rush&&entry==='save'&&id===HISOR_THRONE_ROOM&&
       !hasHisorThroneCombatProof(this.save);
     if(recoverHisorThrone)id=this.save.room=this.save.saveId=hisorHallDungeonReady(this.save.flags)?HISOR_DUNGEON_ROOM:HISOR_GATE_ROOM;
-    const recoverPamirRoad=expedition&&!atlas&&!this.rush&&entry==='save'&&(id===PAMIR_ROAD_ROOM||id===PAMIR_ICE_ROOM)&&!this.has('double');
+    const glacierStranded=id===PAMIR_GLACIER_ROOM&&!glacierShrineReady(this.save)&&!glacierLedgeReady(this.save,this.has('hook'));
+    const recoverPamirRoad=expedition&&!atlas&&!this.rush&&entry==='save'&&(id===PAMIR_ROAD_ROOM||id===PAMIR_ICE_ROOM||glacierStranded)&&!this.has('double');
     if(recoverPamirRoad)id=this.save.room=this.save.saveId=pamirRoadFallback(this.save.flags);
     // A transferred pre-Expedition checkpoint may have the same address but no
     // deck flag. Start at the previous samovar, not inside a sealed Kishlak.
@@ -1666,7 +1669,9 @@ export class Play implements Scene, PlayerHost {
     const sogd = atlas && (this.def.id === 'r_sogd_cistern' || this.def.id === NAMES_ROOM) ? undefined : sogdArchitecture(this.def.id);
     const architecture = cityArchitecture(this.def.id, this.map) ?? millArchitecture(this.def.id) ?? sogd ?? (expedition&&!atlas?hisorDungeonIntakeArchitecture(this.def):undefined) ?? hisorArchitecture(this.def.id) ?? tugaiSurveyArchitecture(this.def.id);
     scene.architecture = architecture ?? varzobArchitecture(this.def.id) ??
-      (expedition&&!atlas&&!this.rush?expeditionPamirRoadArchitecture(this.def)??expeditionPamirIceArchitecture(this.def):undefined);
+      (expedition&&!atlas&&!this.rush
+        ?expeditionPamirRoadArchitecture(this.def)??expeditionPamirIceArchitecture(this.def)??expeditionPamirGlacierArchitecture(this.def)
+        :undefined);
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.
       scene.items = [];

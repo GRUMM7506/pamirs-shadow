@@ -10,6 +10,7 @@ import {Wolf} from '../src/game/entities/enemies';
 import {EXPEDITION} from '../src/world/expedition';
 import {pamirIce,PAMIR_ICE_LAYOUT} from '../src/world/expedition-pamir-ice';
 import {pamirRoad} from '../src/world/expedition-pamir-road';
+import {pamirGlacier} from '../src/world/expedition-pamir-glacier';
 import {boundaries,checkRoomShape,parseRoom} from '../src/world/room';
 import {previewOpenings} from '../src/world/preview-passages';
 vi.mock('../src/world/expedition-mode',()=>({expedition:true,atlas:false}));
@@ -187,13 +188,13 @@ test('allowed Dash fast approach to the same ordinary return has a safe Road lan
 });
 
 
-test('exact Ice shape and future rock are compatible with both sides and archived maximum kit',()=>{
+test('exact Ice shape connects Glacier while Wind stays physical stone with archived maximum kit',()=>{
   expect([pamirIce.x,pamirIce.y,pamirIce.footprint]).toEqual([7,0,['01100','00111','11100','01100']]);
   expect(checkRoomShape(pamirIce)).toEqual([]);
   const {map,ents}=parseRoom(pamirIce);
   for(const b of boundaries(pamirIce))for(let n=0;n<b.length;n++){
     const x=b.x+(b.dy?n:0),y=b.y+(b.dx?n:0);
-    expect(map.get(x,y),x+','+y).toBe(y===50&&x>=13&&x<=16?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(y===50&&x>=13&&x<=16||y===17&&x>=133&&x<=136?T.EMPTY:T.SOLID);
   }
   for(const [from,to,x,y] of [[pamirRoad,pamirIce,1,-1],[pamirIce,pamirRoad,0,3]] as const){
     const open=previewOpenings(from,to,x,y);
@@ -201,17 +202,17 @@ test('exact Ice shape and future rock are compatible with both sides and archive
     expect(open.every(x=>x.verticalTravel&&x.gates.length===0)).toBe(true);
   }
   const wind=EXPEDITION.find(r=>r.id==='p_wind')!;
-  expect(EXPEDITION.some(r=>r.id==='p_glacier')).toBe(false);
+  expect(previewOpenings(pamirIce,pamirGlacier,4,0).map(o=>o.gates)).toEqual([[],[],[]]);
   for(let y=57;y<=61;y++)expect(parseRoom(wind).map.get(0,y)).toBe(T.SOLID);
   const [l,r,f]=PAMIR_ICE_LAYOUT.ready;
   for(let x=l;x<=r;x++)expect(map.get(x,f)).toBe(T.ICE);
   expect(ents.filter(e=>['secret','coins','qitem','heart','lever','gate'].includes(e.type))).toEqual([]);
   const s=newSave();s.abilities=['dash','wall','double','light','swim','pogo','hook'];
   s.flags={p_ice:9,p_wind:9,p_glacier:9,'boss:leopard':1};
-  const j=fixture(s,'p_ice',102.5,29.3125,false);j.tick(10);
+  const j=fixture(s,'p_ice',136.9,29.3125,false);j.tick(10);
   j.tick(11,'right','dash');j.tick(20,'right','jump');j.tick(1,'right');j.tick(20,'right','jump');j.tick(25);
-  expect([j.p.def.id,foot(j),j.p.hp],j.status()).toEqual(['p_ice',30,5]);
-  expect(j.x()).toBeLessThan(107);
+  expect([j.p.def.id,foot(j),j.p.hp],j.status()).toEqual(['p_ice',27,5]);
+  expect(j.x()).toBeLessThan(139);
 });
 test('old Ice Continue keeps true Double or repairs the address without touching the inventory or progress',()=>{
   for(const [double,cross,destination,floor] of [[true,0,'p_ice',48],[false,1,'p_kishlak',8],[false,0,'v_camp',30]] as const){

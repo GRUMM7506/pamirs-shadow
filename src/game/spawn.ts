@@ -1,3 +1,4 @@
+import {GLACIER_HEART,glacierHeartRevealed,isAuthoredGlacier} from '../world/expedition-glacier-heart';
 import {MADINA_LETTER_WORDS} from '../story/expedition-pamir-road';
 import {PamirRoadTruck} from './entities/pamir-road-truck';
 import {PAMIR_ROAD_CACHE,PAMIR_ROAD_TRUCK,isAuthoredPamirRoad,pamirRoadCacheEntered} from '../world/pamir-road-letter';
@@ -145,6 +146,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'vessel': {
       const key = collected(def.type);
       if(!key)return null;
+      if(def.type==='heart'&&key===GLACIER_HEART.key&&expedition&&!atlas){
+        if(p.rush||!isAuthoredGlacier(p.def)||x!==GLACIER_HEART.x||y!==GLACIER_HEART.y)return null;
+        return new Upgrade(x,y,'heart',key,host=>!host.save.collected.includes(key)&&glacierHeartRevealed(host.player,host.map));
+      }
       if(def.type==='heart'&&key===POOL_HEART_KEY&&expedition&&!atlas&&!p.rush&&isAuthoredPool(p.def)) {
         if(def.concealed!==true||x!==POOL_HEART.x||y!==POOL_HEART.y)return null;
         return new Upgrade(x,y,'heart',key,host=>poolHeartRevealed(host.player));

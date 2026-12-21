@@ -1,3 +1,4 @@
+import {isAuthoredGlacier} from '../../world/expedition-glacier-heart';
 import {iceWolfLane} from '../../world/pamir-ice-lanes';
 import {CHASM_VOLLEY} from '../../world/chasm-route';
 import { EAGLE_NEST_LAYOUT,isAuthoredEagleNest } from '../../world/expedition-eagle-nest';
@@ -1359,7 +1360,9 @@ export class Eagle extends Enemy {
     // Do not reacquire through that rock; a committed dive still plays out.
     const perched = isAuthoredWindLedge(p.def);
     const [l,r,floor]=EAGLE_NEST_LAYOUT.hunt;
+    const localGlacier=isAuthoredGlacier(p.def)&&this.homeX+this.w/2===49.5*TILE&&this.homeY+this.h===7*TILE;
     const canHunt = isAuthoredEagleNest(p.def)?pl.cx>l*TILE&&pl.cx<r*TILE&&pl.cy>floor*TILE
+      : localGlacier?pl.cx>43*TILE&&pl.cx<56*TILE&&pl.cy>7.5*TILE&&pl.bottom<=11.25*TILE
       : !perched || (pl.cx > 54*TILE && pl.cx < 66*TILE && pl.cy > 37*TILE);
     if (!canHunt && this.state === 1) {
       this.windup = 0;

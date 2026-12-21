@@ -35,8 +35,8 @@ const voids:readonly Box[]=[
   [8,6,23,49], [18,4,36,10], [30,5,53,10], [50,6,62,10],
 ];
 const stairs=Array.from({length:12},(_,i):Span=>i%2===0?[8,17,12+i*3]:[14,23,12+i*3]);
-function stone(relief:boolean):Box[]{
-  const air:readonly Box[]=relief?[...voids,[59,5,88,10]]:voids;
+function stone(relief:boolean,glacier:boolean):Box[]{
+  const air:readonly Box[]=[...voids,...(relief?[[59,5,88,10] as Box]:[]),...(glacier?[[1,6,7,10] as Box]:[])];
   const b:Box[]=[];
   for(let y=1;y<3*CELL_H-1;y++){
     const row=HOOK_SHRINE_MASK[Math.floor(y/CELL_H)]!;
@@ -51,7 +51,7 @@ function stone(relief:boolean):Box[]{
   return b;
 }
 
-export function makeHookShrine(windLink=false,reliefLink=false):RoomDef {
+export function makeHookShrine(windLink=false,reliefLink=false,glacierLink=false):RoomDef {
   const [l,r,y]=a.wind,[right,t,b]=a.relief;
   const openings:Box[]=windLink?[[l,y,r,y]]:[];
   const ents:EntDef[]=[
@@ -76,9 +76,14 @@ export function makeHookShrine(windLink=false,reliefLink=false):RoomDef {
     openings.push([right,t,right,b]);
     ents.push({type:'gate',x:right,y:t,w:1,h:b-t+1,flag:'ab:hook',style:'shutter'});
   }
+  if(glacierLink){
+    const [west,top,bottom]=a.glacier;
+    openings.push([west,top,west,bottom]);
+    ents.push({type:'gate',x:west,y:top,h:bottom-top+1,flag:HOOK_SHRINE_GATE,style:'shutter'});
+  }
   return build(HOOK_SHRINE_ROOM,'Святилище крюка',12,-5,[...HOOK_SHRINE_MASK],{
     piers:[],sealBoundaries:true,openings,
-    blocks:[...stone(reliefLink),[20,11,23,11],[8,48,12,49],[17,48,23,49]],
+    blocks:[...stone(reliefLink,glacierLink),[20,11,23,11],[8,48,12,49],[17,48,23,49]],
     steps:[...stairs,[...a.catch]],
   },ents,{
     zone:'pamir',indoor:true,dark:.24,sceneryDensity:.016,platformRating:5,puzzleRating:1,

@@ -1,3 +1,4 @@
+import {GLACIER_LEDGE_GATE,GLACIER_SHRINE_GATE,glacierLedgeReady,glacierShrineReady,isAuthoredGlacier,isGlacierLedgeGateFace} from '../../world/pamir-glacier-route';
 import {isPamirRoadDoorFace,PAMIR_ROAD_DOOR_RULE} from '../../world/expedition-pamir-road';
 import { BAT_CRYSTAL_GATE, isBatCrystalFace } from '../../world/expedition-bat-hall';
 import { isAuthoredWell, restoreWellBowlFlags, WELL_BOWL, wellBowlSolved } from '../../world/well-bowl';
@@ -147,6 +148,10 @@ export class NeonSign extends Entity {
 export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
+  if(expedition&&!atlas&&p.def){
+    if(flag===GLACIER_LEDGE_GATE&&isGlacierLedgeGateFace(p.def))return glacierLedgeReady(p.save,p.has('hook'));
+    if(flag===GLACIER_SHRINE_GATE&&isAuthoredGlacier(p.def))return glacierShrineReady(p.save);
+  }
   if (flag===RUINS_WELL_REAR && expedition && !atlas && p.def?.id==='r_boss' && p.def.w===8)
     return bronzeAlreadyWon(p.save.flags,p.save.bosses);
   if(flag===BAT_CRYSTAL_GATE&&expedition&&!atlas&&p.def&&isBatCrystalFace(p.def))
