@@ -98,13 +98,23 @@ function overWest(j:Walker,dir:'left'|'right'){
   j.tick(28,dir,'jump');j.tick(22);
   expect(foot(j),j.status()).toBe(11);
 }
-function overBug(j:Walker,dir:'left'|'right'){
+function overBug(j:Walker,dir:'left'|'right',readVolley=false){
   align(j,dir==='right'?53.2:73.6);
   j.tick(17,dir,'jump');j.tick(23);
   expect(foot(j),j.status()).toBe(10);
   if(dir==='left') {
     // The right-hand boards put us over a beetle which can aim upward.
     // Jump again to let its already-aimed volley pass below our boots.
+    if(readVolley){
+      const beetle=j.p.ents.find((e):e is CrystalBug=>e instanceof CrystalBug&&!e.dead);
+      expect(beetle).toBeDefined();
+      if(beetle){
+        // Wait on the eastern board to see the real bright tell. Start
+        // the already-established return jump as the fan leaves its shell.
+        j.until(()=>beetle.windup>0,240);
+        j.until(()=>beetle.windup===0,45);
+      }
+    }
     j.until(()=>j.x()<=66.15,35,'left','jump');
     j.tick(8,'right');j.tick(26);
     expect(foot(j),j.status()).toBe(10);
@@ -125,9 +135,9 @@ function goEast(j:Walker,x=155.5){
   roughWalk(j,x);j.tick(10);
   expect(foot(j),j.status()).toBe(11);
 }
-function goWest(j:Walker){
+function goWest(j:Walker,readVolley=false){
   roughWalk(j,99.5);
-  overFord(j,'left');overBug(j,'left');overWest(j,'left');
+  overFord(j,'left');overBug(j,'left',readVolley);overWest(j,'left');
   j.until(()=>j.p.def.id===DRIP_ROOM,250,'left');
   expect(foot(j),j.status()).toBe(11);
 }
@@ -160,9 +170,12 @@ test('108 paired dry passages, native threats and hidden key, no accidental futu
   const {map,ents}=parseRoom(undergroundPool);
   for(const b of boundaries(undergroundPool))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),x+','+y).toBe((x===0||x===179)&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(((x===0||x===179)&&y>=6&&y<=10||y===33&&x>=163&&x<=166)?T.EMPTY:T.SOLID);
   }
-  for(const key of ['k_chasm','k_glass'])expect(EXPEDITION.some(r=>r.id===key)).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='k_glass')).toBe(false);
+  for(let x=155;x<=167;x++){
+    expect([map.get(x,28),map.get(x,29),map.get(x,30)]).toEqual([T.WATER,T.WATER,T.SOLID]);
+  }
   expect(ents.filter(e=>e.type==='heart')).toEqual([{type:'heart',x:169,y:25,key:POOL_HEART_KEY,concealed:true}]);
   expect(ents.some(e=>['current','gate','secret'].includes(e.type))).toBe(false);
   expect([map.get(169,24),map.get(169,25),map.get(169,26)]).toEqual([T.FAKE,T.FAKE,T.SOLID]);
@@ -211,6 +224,8 @@ test('the real wet eastern route reaches a stable hidden heart jaw and returns w
   enter(j);goEast(j,155.5);
   j.until(()=>j.y()>=28.4,235,'down');
   walkUnder(j,'right',165.25);
+  expect(j.y(),j.status()).toBeGreaterThanOrEqual(28.4);
+  expect(foot(j),j.status()).toBeLessThanOrEqual(30);
   pushToAir(j,162.45,26);
   expect(s.collected).not.toContain(POOL_HEART_KEY);
   align(j,163.35);
@@ -224,8 +239,8 @@ test('the real wet eastern route reaches a stable hidden heart jaw and returns w
   climbSurface(j);
   expect([foot(j),j.p.hp,s.deaths]).toEqual([11,5,0]);
   expect(j.minAir()).toBeGreaterThan(180);
-  goWest(j);
-  expect([j.p.hp,j.p.save.deaths]).toEqual([5,0]);
+  goWest(j,true);
+  expect([j.p.hp,j.p.save.deaths],j.status()).toEqual([5,0]);
   const old=deserialize(j.recorded.at(-1)!);
   const resumed=fixture(old,POOL_ROOM);
   expect(resumed.p.ents.some(e=>e instanceof Upgrade&&e.key===POOL_HEART_KEY)).toBe(false);

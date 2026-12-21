@@ -221,9 +221,9 @@ test('both authentic pairs match atlas coordinates, and the absent Glass/Chasm h
   const {map,ents}=parseRoom(glowGrotto);
   for(const b of boundaries(glowGrotto))for(let k=0;k<b.length;k++){
     const x=b.x+(b.dy?k:0),y=b.y+(b.dx?k:0);
-    expect(map.get(x,y),x+','+y).toBe((x===0&&y>=6&&y<=10||y===50&&x>=13&&x<=16)?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((x===0&&y>=6&&y<=10||y===50&&x>=13&&x<=16||y===0&&x>=133&&x<=136)?T.EMPTY:T.SOLID);
   }
-  for(const id of ['k_glass','k_chasm'])expect(EXPEDITION.some(r=>r.id===id)).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='k_glass')).toBe(false);
   expect(ents.filter(e=>e.type==='coins')).toEqual([{
     type:'coins',x:GLOW_CACHE.x,y:GLOW_CACHE.y,amount:GLOW_CACHE.amount,key:GLOW_CACHE.key,purse:true,concealed:true,
   }]);

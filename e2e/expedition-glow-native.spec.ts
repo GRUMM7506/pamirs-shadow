@@ -42,7 +42,7 @@ test('Glow • ordinary Shrine loop grants no ability, no hidden gift and opens 
   await enterGlow(page,j);
   const arrived=await readGlow(page,glowFuture);
   expect(arrived,JSON.stringify(arrived)).toMatchObject({...dry,room:glow,foot:11,skills:[],modal:false,
-    coins:41,collected:[],known:[],futureVisited:[],rocks:[true,true],cameraLocked:false});
+    coins:41,collected:[],known:[],futureVisited:[],rocks:[true],cameraLocked:false});
   expect(arrived.flags[answered]??0).toBe(0);
   expect(arrived.flags[dark]??0).toBe(0);
   await j.capture(info,'glow-real-quiet-dry-shrine-arrival');
@@ -108,7 +108,7 @@ test('Glow • a historic Dark victory alone does not lower the strict east Glow
   await j.drive([],23);
   const blocked=await readGlow(page,[glowFloorMouth,...glowFuture]);
   expect(blocked,JSON.stringify(blocked)).toMatchObject({...dry,room:glow,flags:{[answered]:0,[dark]:1},
-    rocks:[false,true,true],futureVisited:[],active:false,preview:null});
+    rocks:[false,true],futureVisited:[],active:false,preview:null});
   expect(blocked.visited).not.toContain(arena);
   expect(blocked.gates.some(([x,y])=>x===13&&y>45)).toBe(true);
   await j.walk(13.55,.16);
@@ -272,7 +272,7 @@ test('Glow • present wisps patrol their real shores, but the old cache never p
   await enterGlow(page,j);
   const start=await readGlow(page,glowFuture);
   expect(start).toMatchObject({...dry,room:glow,coins:41,
-    cache:[expect.objectContaining({amount:5,canExpose:false})],rocks:[true,true],futureVisited:[]});
+    cache:[expect.objectContaining({amount:5,canExpose:false})],rocks:[true],futureVisited:[]});
   expect(start.mobs).toHaveLength(2);
   // Look at genuine motion during the same measured guarded traverse,
   // rather than stopping to take an artificial hit under a live roost.

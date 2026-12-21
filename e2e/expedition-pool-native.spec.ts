@@ -168,7 +168,7 @@ test('Pool • optional dive reaches real air, conceals the shard until delibera
 });
 
 for(const abilities of [['swim'],['double'],['swim','double','dash','pogo','hook','light']] as SaveData['abilities'][]){
-  test('Pool • two pending mouths stay real stone, with '+abilities.join('+'),async({page},info)=>{
+  test('Pool • the Glass mouth and submerged cap stay real stone, with '+abilities.join('+'),async({page},info)=>{
     test.setTimeout(170_000);
     const j=await poolBoot(page,{abilities,flags:oldFutureFlags,routeGuidance:'explore'});
     await j.boot();
@@ -198,14 +198,18 @@ for(const abilities of [['swim'],['double'],['swim','double','dash','pogo','hook
     expect(await readPool(page,futureFaces)).toMatchObject({room:pool,feet:11,air:600,stone:[false,true,true],visits:[]});
 
     await followDryTraverse(page,j,155.5,L);
+    // A westbound run can settle on the dry sill at x155.125. Center above
+    // the existing swim intake before pressing Down, as on the eastbound dive.
+    await j.walk(155.55,.16);
     await diveTo(j,28.4);
     await underBell(j,164.5,R);
     await j.drive([D],42);
     const lower=await readPool(page,futureFaces);
     expect(lower).toMatchObject({room:pool,wet:true,swimming:true,hp:5,stone:[false,true,true],visits:[],shards:0});
-    expect(lower.feet).toBeGreaterThan(31);
+    expect(lower.feet).toBeGreaterThan(29);
+    expect(lower.feet).toBeLessThan(31);
     expect(lower.air).toBeGreaterThan(150);
-    await j.capture(info,'pool-physical-underwater-chasm-bedrock');
+    await j.capture(info,'pool-physical-underwater-cap-above-dry-chasm');
     // The optional floor inspection spends extra breath; use the genuine
     // nearby suspended bell before making the long return from this detour.
     await poolAxisX(j,165.25);

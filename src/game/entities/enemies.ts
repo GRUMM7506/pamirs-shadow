@@ -1,3 +1,4 @@
+import {CHASM_VOLLEY} from '../../world/chasm-route';
 import { EAGLE_NEST_LAYOUT,isAuthoredEagleNest } from '../../world/expedition-eagle-nest';
 import { isAuthoredWindLedge } from '../../world/expedition-wind-ledge';
 /** Враги: 19 видов с разным поведением и читаемыми телеграфами атак. */
@@ -1145,8 +1146,21 @@ export class Lurker extends Enemy {
   }
 }
 
+function inChasmVolley(x:number,y:number):boolean {
+  const {west,east,ceiling,floor}=CHASM_VOLLEY;
+  return x>=west*TILE&&x<=east*TILE&&y>=ceiling*TILE&&y<floor*TILE;
+}
+
+class ChasmCrystalShot extends Shot {
+  override update(p:Play):void {
+    super.update(p);
+    if(!this.friendly&&!inChasmVolley(this.cx,this.cy))this.dead=true;
+  }
+}
+
 // 14. Кристальный жук: веер осколков.
 export class CrystalBug extends Enemy {
+  chasmSentry=false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 13, 7, 3);
     this.light = true;
@@ -1160,23 +1174,41 @@ export class CrystalBug extends Enemy {
     if (this.state === 1) return f['wind']![0]!;
     return cyc(f['walk']!, this.animT, 7);
   }
+  private seesChasmTarget(p:Play):boolean {
+    const pl=p.player;
+    if(!inChasmVolley(pl.cx,pl.cy))return false;
+    const dx=pl.cx-this.cx,dy=pl.cy-this.cy,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/2));
+    for(let i=1;i<=steps;i++)if(p.map.solidRect(this.cx+dx*i/steps,this.cy+dy*i/steps,1,1))return false;
+    return true;
+  }
+  override shoot(p:Play,speed:number,spread=0,grav=0,color='#ff3d8b'):void {
+    if(!this.chasmSentry){super.shoot(p,speed,spread,grav,color);return;}
+    const a=Math.atan2(p.player.cy-this.cy,p.player.cx-this.cx)+spread;
+    p.ents.push(new ChasmCrystalShot(this.cx,this.cy,Math.cos(a)*speed,Math.sin(a)*speed,grav,color));
+    sound.sfx('shoot',1,.6);
+  }
   override update(p: Play): void {
     if (!this.base(p)) return;
     if (this.state === 0) {
       if (this.edgeAhead(p, this.facing) || this.wallAhead(p, this.facing)) this.facing *= -1;
       this.move(p, this.facing * 0.4, 0);
-      if (this.distToPlayer(p) < 150 && this.stateT > 110) {
+      if (this.distToPlayer(p) < 150 && this.stateT > 110 && (!this.chasmSentry||this.seesChasmTarget(p))) {
         this.setState(1);
         this.windup = 30;
         this.facing = p.player.cx > this.cx ? 1 : -1;
       }
     } else if (this.state === 1 && this.stateT >= 30) {
-      for (let i = -1; i <= 1; i++) this.shoot(p, 2.4, i * 0.3, 0, '#7ff0e0');
+      if(!this.chasmSentry||this.seesChasmTarget(p))
+        for (let i = -1; i <= 1; i++) this.shoot(p, 2.4, i * 0.3, 0, '#7ff0e0');
       this.setState(0);
     }
     this.gravity(p);
   }
+  override renderEmit(ctx:CanvasRenderingContext2D,p:Play,x:number,y:number):void {
+    if(!this.chasmSentry||this.seesChasmTarget(p))super.renderEmit(ctx,p,x,y);
+  }
   override lights(p: Play): void {
+    if(this.chasmSentry&&!this.seesChasmTarget(p))return;
     p.lightLayer.add(this.cx, this.y, 26, '#a88cff', this.windup > 0 ? 0.8 : 0.3);
   }
 }

@@ -1,3 +1,4 @@
+import {CHASM_SENTRY,isAuthoredChasm} from '../world/chasm-route';
 import {GLOW_CACHE,glowCacheEntered,isAuthoredGlow} from '../world/glow-canonical';
 import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../world/expedition-bat-hall';
 import { isAuthoredMine,mineCacheEntered,MINE_CACHE,MINE_HATCH,MINE_HATCH_FLAG } from '../world/mine-hatch';
@@ -45,7 +46,7 @@ import type { EntDef } from '../world/room';
 import type { Entity } from './entity';
 import type { Play } from './play';
 import type { Ability } from './player';
-import { Bat, ENEMY_TYPES, Wisp } from './entities/enemies';
+import { Bat, CrystalBug, ENEMY_TYPES, Wisp } from './entities/enemies';
 import { Anchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
 import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, Bubbles, HotSpring, Whisper, SecretZone, type GateStyle } from './entities/mech';
 import { spawnExtra } from './spawnextra';
@@ -169,6 +170,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if (typeof def.patrol === 'number') enemy.patrolRadius = def.patrol * TILE;
       if (enemy instanceof Bat && def.hallRoost===true && expedition && !atlas && isAuthoredBatHall(p.def) &&
           BAT_HALL_LAYOUT.roosts.some(([rx,ry])=>x===rx&&y===ry)) enemy.hallRoost=true;
+      if(enemy instanceof CrystalBug&&x===CHASM_SENTRY.x&&y===CHASM_SENTRY.y&&expedition&&!atlas&&!p.rush&&isAuthoredChasm(p.def)){
+        enemy.chasmSentry=true;
+        enemy.patrolRadius=CHASM_SENTRY.patrol*TILE;
+      }
       if (enemy instanceof Wisp && y===7 && (x===34 || x===95) && expedition && !atlas && !p.rush && isAuthoredGlow(p.def))
         enemy.grottoRoost=true;
       return tuneEnemy(kind, enemy);

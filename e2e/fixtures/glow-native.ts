@@ -19,7 +19,7 @@ export const gallery='k_fann_gallery',echo='k_fann_echo',well='k_fann_return',as
 export const answered='fann_echo_addressed',dark='boss:dark',panel='caves_glow',purse='coins:k_glow:24,8';
 export const kit=['dash','pogo','wall','swim','light','double'] as const;
 export const dry={grounded:true,wet:false,air:600,hp:5,deaths:0} as const;
-const future=['k_glass','k_chasm'];
+const future=['k_glass'];
 type Rect=readonly [number,number,number,number];
 type W=Window&{__game:Game;__dripSaveWrites:number};
 
@@ -174,7 +174,7 @@ export async function earnEchoThenReachWing(page:Page,j:WellNative){
   return j.stand(wing,11);
 }
 
-export const glowFuture=[[73,0,4,1],[133,0,4,1]] as const;
+export const glowFuture=[[73,0,4,1]] as const;
 export const glowFloorMouth=[13,50,4,1] as const;
 export const darkRoofMouth=[103,0,4,1] as const;
 
