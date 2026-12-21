@@ -18,12 +18,24 @@ test('expedition journal hides classic errands, including stale imported flags',
   const s = newSave();
   s.flags['q:letters'] = 1;
   s.flags['q:hunt'] = 2;
-  expect(questsForJournal().map((q) => q.id)).toEqual(['expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus','expedition_day_flag','expedition_blue_float','expedition_last_boat','expedition_three_knocks','mill_flour']);
-  const mill = questsForJournal().find((q) => q.id === 'mill_flour')!;
+  s.flags.p_observatory_shutter = 1; // old mechanism receipt alone is not Farhod's acceptance
+  const journal = questsForJournal();
+  expect(journal.map((q) => q.id)).toEqual([
+    'expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus',
+    'expedition_day_flag', 'expedition_blue_float', 'expedition_last_boat', 'expedition_three_knocks',
+    'market_measure', 'flooded_home', 'flood_record', 'mill_flour', 'observatory',
+  ]);
+  const mill = journal.find((q) => q.id === 'mill_flour')!;
+  const observatory = journal.find((q) => q.id === 'observatory')!;
   expect(mill.known(s)).toBe(false);
-  expect(questsDone(s)).toEqual([0, 8]);
+  expect(observatory.known(s)).toBe(false);
+  expect(questsDone(s)).toEqual([0, 12]);
   s.flags['q:mill_flour'] = 2;
-  expect(questsDone(s)).toEqual([1, 8]);
+  expect(questsDone(s)).toEqual([1, 12]);
+  s.flags['q:observatory'] = 1;
+  expect(questState(s, observatory)).toBe('active');
+  expect(observatory.progress!(s)).toEqual([1, 2]);
+  expect(questsDone(s)).toEqual([1, 12]);
 });
 
 test('classic journal keeps its original 21 errands', async () => {

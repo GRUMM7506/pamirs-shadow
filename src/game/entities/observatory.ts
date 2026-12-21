@@ -1,9 +1,14 @@
+import { drawGalleryShutter } from '../../gfx/expedition-observatory-shutter';
 import { mix } from '../../gfx/canvas';
 import { drawStoryProp } from '../../gfx/story-props';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
 import { OBSERVATORY as O } from '../../world/observatory';
+import { isAuthoredObservatoryShutter, OBSERVATORY_SHUTTER_LAYOUT } from '../../world/observatory-shutter-route';
+import { STAR_SHUTTER_COPY } from '../../story/expedition-observatory-shutter';
+import { T } from '../../engine/tilemap';
+import { guidanceLocale, routeGuidanceEnabled, routeGuidanceMode } from '../route-guidance';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { windGust } from '../player';
@@ -28,6 +33,23 @@ export class Observatory extends Entity {
     return Math.abs(this.cx - p.player.cx) < 29 && Math.abs(this.cy - p.player.cy) < 23;
   }
 
+  private authoredShutter(p: Play): boolean {
+    return this.part === 'shutter' && routeGuidanceEnabled(!!p.rush) && isAuthoredObservatoryShutter(p.def) &&
+      this.x === OBSERVATORY_SHUTTER_LAYOUT.station[0] * TILE && this.y === OBSERVATORY_SHUTTER_LAYOUT.station[1] * TILE;
+  }
+
+  private workFooting(p: Play): boolean {
+    const hero = p.player;
+    const floor = this.y + TILE;
+    if (!this.near(p) || !hero.onGround || hero.inWater || hero.state !== 'normal' || Math.abs(hero.bottom - floor) > 1) return false;
+    const left = Math.floor(hero.body.x / TILE), right = Math.floor((hero.body.x + hero.body.w - 0.01) / TILE);
+    for (let tx = left; tx <= right; tx++) if (p.map.get(tx, floor / TILE) !== T.SOLID) return false;
+    const dx = this.cx - hero.cx, dy = this.y + 3 - hero.cy;
+    const count = Math.max(1, Math.ceil(Math.hypot(dx, dy)));
+    for (let i = 1; i <= count; i++) if (p.map.solidRect(hero.cx + dx * i / count, hero.cy + dy * i / count, 1, 1)) return false;
+    return true;
+  }
+
   private set(p: Play, flag: string, line: string): void {
     p.save.flags[flag] = 1;
     p.autosave();
@@ -37,6 +59,17 @@ export class Observatory extends Entity {
 
   override update(p: Play): void {
     const f = p.save.flags;
+    if (this.authoredShutter(p)) {
+      if (f[O.shutter] > 0 || !this.workFooting(p) || !p.input.pressed('up')) return;
+      p.input.consume();
+      const l = p.game.settings.lang, c = STAR_SHUTTER_COPY;
+      if (!(f[O.quest] > 0)) p.toastMsg(guidanceLocale(l, c.mission), WARM);
+      else if (!p.has('hook')) p.toastMsg(guidanceLocale(l, c.hook), WARM);
+      else if (windGust(p.time) > CALM) {
+        p.toastMsg(guidanceLocale(l, routeGuidanceMode(p.save.routeGuidance) === 'help' ? c.gustHelp : c.gust), WARM);
+      } else this.set(p, O.shutter, guidanceLocale(l, c.settled));
+      return;
+    }
     if (this.part === 'marker' || f[O[this.part]]) return;
     const near = this.near(p);
     if (this.part === 'shutter') {
@@ -57,15 +90,15 @@ export class Observatory extends Entity {
     if (this.warm >= CHARGE) this.set(p, O.beacon, 'За перевалом появился тёплый огонь. Внизу ответили двумя вспышками.');
   }
 
-  private vane(ctx: CanvasRenderingContext2D, x: number, y: number, gust: number, time: number): void {
+  private vane(ctx: CanvasRenderingContext2D, x: number, y: number, gust: number, time: number, height = 40): void {
     const strength = Math.max(0, Math.min(1, (gust - 0.5) * 2));
     const width = 13 + Math.round(strength * 26);
     const drop = Math.round((1 - strength) * 16);
     const calm = gust <= CALM;
     ctx.fillStyle = '#465369';
-    ctx.fillRect(x, y, 3, 40);
+    ctx.fillRect(x, y, 3, height);
     ctx.fillStyle = '#c1bba9';
-    ctx.fillRect(x, y, 1, 38);
+    ctx.fillRect(x, y, 1, height - 2);
     for (let i = 0; i < width; i++) {
       const bend = Math.round(drop * (i / width) ** 2 + Math.sin(time / 5 + i / 6) * i / 16);
       const h = 8 - Math.floor(i * 5 / width);
@@ -120,9 +153,14 @@ export class Observatory extends Entity {
     const cx = x + 8;
     if (this.part === 'shutter') {
       const gust = windGust(p.time);
-      const fixed = !!f[O.shutter];
+      const gallery = this.authoredShutter(p);
+      const fixed = gallery ? f[O.shutter] > 0 : !!f[O.shutter];
+      if (gallery) drawGalleryShutter(ctx, cx, y + TILE, gust, p.time, fixed);
       drawStoryProp(ctx, 'winch', cx, y + 16, +fixed);
-      this.vane(ctx, x + 112, y - 90, gust, p.time);
+      if (gallery) {
+        // A real stone apron lies just below the fixed mast, not a floating prop.
+        this.vane(ctx, x + 112, y - 90, gust, p.time, 42);
+      } else this.vane(ctx, x + 112, y - 90, gust, p.time);
       // Левая окрашенная секция точно соответствует порогу затишья.
       const needle = cx - 8 + Math.round(Math.max(0, Math.min(1, (gust - 0.5) * 2)) * 16);
       ctx.fillStyle = '#8ebbaf';
@@ -133,7 +171,12 @@ export class Observatory extends Entity {
       ctx.fillRect(needle, y - 11, 1, 8);
       ctx.fillStyle = WARM;
       ctx.fillRect(needle, y - 10, 1, 2);
-      if (!fixed && this.near(p)) prompt(p, cx, y - 26, gust <= CALM ? 'Зафиксировать ставню' : 'Подождать затишья');
+      if (!fixed && gallery && this.workFooting(p)) {
+        const mode = routeGuidanceMode(p.save.routeGuidance), c = STAR_SHUTTER_COPY;
+        prompt(p, cx, y - 26, guidanceLocale(p.game.settings.lang, mode === 'explore' ? c.action : mode === 'help' && gust <= CALM ? c.ready : c.watch));
+      } else if (!fixed && !gallery && this.near(p)) {
+        prompt(p, cx, y - 26, gust <= CALM ? 'Зафиксировать ставню' : 'Подождать затишья');
+      }
       return;
     }
     const lit = !!f[O.beacon];

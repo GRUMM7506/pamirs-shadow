@@ -1,3 +1,7 @@
+import { previewPassages } from '../world/preview-passages';
+import { STAR_SHUTTER_JOURNAL } from '../story/expedition-observatory-shutter';
+import { isAuthoredObservatoryShutter, observatoryBeaconLinked } from '../world/observatory-shutter-route';
+import { guidanceLocale, routeGuidanceMode } from './route-guidance';
 import { MILL_BAG_CHUTE_ROOM,millBagChuteLinked } from '../world/expedition-mill-bag-chute';
 import { MILL_DRYING_ROOM,millDryingLinked } from '../world/expedition-mill-drying';
 import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,MILL_DRIVE_RETURN,MILL_DRIVE_ROOM,isAuthoredMillDrive } from '../world/expedition-mill-drive';
@@ -103,6 +107,20 @@ export interface QuestDef {
   reward: string;
 }
 
+const OBSERVATORY_QUEST: QuestDef = {
+    id: 'observatory', name: 'Огонь для тех, кто внизу', giver: 'astronom',
+    known: (s) => flag(s, O.quest) > 0,
+    done: (s) => finished(s, 'observatory'),
+    progress: (s) => [flag(s, O.shutter) + flag(s, O.beacon), 2],
+    hint: (s) => {
+      if (flag(s, O.beacon)) return 'Сигнальный огонь горит. Вернись к Фарходу в обсерваторию.';
+      if (flag(s, O.shutter)) return 'Поднимись к линзе за ставней и удерживай чароғ, стоя на площадке.';
+      return 'Пройди карниз по двум кольцам. В галерее закрепи ставню, когда стрелка войдёт в бирюзовый сектор.';
+    },
+    after: 'Фарход вписал сигнальный огонь в журнал наблюдений. Теперь фонарь показывает людям тропу.',
+    reward: OBSERVATORY_REWARD + ' монет и горящие фонари на карнизе',
+  };
+
 export const QUESTS: QuestDef[] = [
   {
     id: ASHT_WATER_ID, name: 'Вода для тех, кто вернулся', giver: 'umed',
@@ -115,19 +133,7 @@ export const QUESTS: QuestDef[] = [
     after: 'Умед снова поит ягнят. Он попросил мать научить его чинить кран.',
     reward: ASHT_WATER_REWARD + ' монет и чистая вода в поилке',
   },
-  {
-    id: 'observatory', name: 'Огонь для тех, кто внизу', giver: 'astronom',
-    known: (s) => flag(s, O.quest) > 0,
-    done: (s) => finished(s, 'observatory'),
-    progress: (s) => [flag(s, O.shutter) + flag(s, O.beacon), 2],
-    hint: (s) => {
-      if (flag(s, O.beacon)) return 'Сигнальный огонь горит. Вернись к Фарходу в обсерваторию.';
-      if (flag(s, O.shutter)) return 'Поднимись к линзе за ставней и удерживай чароғ, стоя на площадке.';
-      return 'Пройди карниз по двум кольцам. В галерее закрепи ставню, когда стрелка войдёт в бирюзовый сектор.';
-    },
-    after: 'Фарход вписал сигнальный огонь в журнал наблюдений. Теперь фонарь показывает людям тропу.',
-    reward: OBSERVATORY_REWARD + ' монет и горящие фонари на карнизе',
-  },
+  OBSERVATORY_QUEST,
   {
     id: 'fann_trail', name: 'Две насечки', giver: 'spelunker',
     known: (s) => flag(s, F.quest) > 0,
@@ -576,8 +582,30 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
   get reward(){return local('70 монет и хлеб на складе','70 танга ва нон дар анбор','70 coins and bread at the store');},
 }];
 
+function linkedObservatoryGallery() {
+  const gallery=getRoom('p_star_shutter'), eaves=getRoom('p_star_eaves');
+  if(!gallery||!eaves||!isAuthoredObservatoryShutter(gallery))return undefined;
+  return previewPassages(eaves,gallery,2,0).length&&previewPassages(gallery,eaves,-1,1).length?gallery:undefined;
+}
+
+const EXPEDITION_OBSERVATORY_JOURNAL:QuestDef={
+  ...OBSERVATORY_QUEST,
+  get name(){return guidanceLocale(getLang(),STAR_SHUTTER_JOURNAL.title);},
+  progress:s=>[+(flag(s,O.shutter)>0)+ +(flag(s,O.beacon)>0),2],
+  hint:s=>{
+    const lang=getLang();
+    if(flag(s,O.beacon)>0)return guidanceLocale(lang,STAR_SHUTTER_JOURNAL.beacon);
+    if(observatoryBeaconLinked(getRoom('p_star_shutter'),getRoom('p_star_beacon')))return OBSERVATORY_QUEST.hint(s);
+    return guidanceLocale(lang,routeGuidanceMode(s.routeGuidance)==='explore'?STAR_SHUTTER_JOURNAL.explore:
+      flag(s,O.shutter)>0?STAR_SHUTTER_JOURNAL.recorded:STAR_SHUTTER_JOURNAL.hint);
+  },
+  get after(){return guidanceLocale(getLang(),STAR_SHUTTER_JOURNAL.after);},
+  get reward(){return local(OBSERVATORY_REWARD+' монет',OBSERVATORY_REWARD+' танга',OBSERVATORY_REWARD+' coins');},
+};
+
 export function questsForJournal(): QuestDef[] {
-  return expedition ? EXPEDITION_QUESTS : QUESTS;
+  if(!expedition)return QUESTS;
+  return !atlas&&linkedObservatoryGallery()?[...EXPEDITION_QUESTS,EXPEDITION_OBSERVATORY_JOURNAL]:EXPEDITION_QUESTS;
 }
 
 export type QuestState = 'unknown' | 'active' | 'done';

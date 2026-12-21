@@ -34,6 +34,7 @@ import { isAuthoredPostBasket, POST_BASKET_FLAG } from './expedition-post-basket
 import { PostBasketMotion } from './post-basket-motion';
 import { pamirScreeDropOnly } from './expedition-pamir-scree';
 import { isAuthoredPamirPeak } from './expedition-pamir-peak';
+import { isAuthoredObservatoryShutter } from './observatory-shutter-route';
 import { isAuthoredObservatory } from './expedition-observatory';
 import { isAuthoredIceGully } from './expedition-ice-gully';
 import { isAuthoredReturnVane,returnVaneHasClearPull } from './expedition-return-vane';
@@ -737,7 +738,9 @@ export function validateWorld(
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.quest, need: ['ab:hook', 'ab:light'],
           ...(isAuthoredObservatory(r.def)?{stand:{x:e.x,y:e.y}}:{}) });
       if (e.type === 'observatory' && e.part === 'shutter')
-        keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.shutter, need: 'flag:' + O.quest });
+        keyItems.push({ room:ri,x:e.x,y:e.y,key:'flag:'+O.shutter,
+          need:isAuthoredObservatoryShutter(r.def)?['flag:'+O.quest,'ab:hook']:'flag:'+O.quest,
+          ...(isAuthoredObservatoryShutter(r.def)?{stand:{x:e.x,y:e.y}}:{}) });
       if (e.type === 'observatory' && e.part === 'beacon')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + O.beacon, need: ['ab:light', 'flag:' + O.shutter] });
       if (e.type === 'fannTrail') {

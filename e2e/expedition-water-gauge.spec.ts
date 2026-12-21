@@ -2512,11 +2512,13 @@ test('Обсерватория: победа старым списком, вза
   expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
   await j.keys([up],1,18);
   await page.waitForFunction(()=>!!((window as unknown as W).__game.scene as Play).modal);
-  expect(await sceneDialog074(page)).toMatchObject({line:0,length:2});
+  expect(await sceneDialog074(page)).toMatchObject({line:0,length:3});
   await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,12);
-  expect(await sceneDialog074(page)).toMatchObject({line:1,text:expect.stringContaining('пока в породе')});
+  expect(await sceneDialog074(page)).toMatchObject({line:1,text:expect.stringContaining('Галерея')});
+  await j.keys(['Enter'],1,2);await j.keys(['Enter'],1,12);
+  expect(await sceneDialog074(page)).toMatchObject({line:2,text:expect.stringContaining('Дальше пока не пройти')});
   expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
-  await j.snapshot(info,'074-sealed-eaves-ordinary-dialogue');
+  await j.snapshot(info,'074-gallery-connected-without-claiming-beacon');
   await resume069(page,j);await feet(j,peak073,14);
   expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
   await enterObservatory074(j);
@@ -2603,8 +2605,8 @@ async function eavesState075(page:Page) {
       aim:p.player.aimAnchor(p)?.x===undefined?null:p.player.aimAnchor(p)!.x/16,
       target:p.player.state==='hook'?p.player.hookTarget!.x/16:null,
       marker:p.def.ents?.some(e=>e.type==='observatory'&&e.part==='marker'),
-      futureStone:[6,7,8,9,10].every(y=>p.map.get(59,y)===1)&&
-        [43,44,45,46].every(x=>p.map.get(x,50)===1),
+      galleryOpen:[6,7,8,9,10].every(y=>p.map.get(59,y)===0),
+      futureStone:[43,44,45,46].every(x=>p.map.get(x,50)===1),
     };
   });
 }
@@ -2630,7 +2632,7 @@ test('Карниз купола: из Пика через оба кольца, �
   await enterObservatory074(j);await enterEaves075(j);
   await toEavesLaunch075(j);
   const aim=await eavesState075(page);
-  expect(aim).toMatchObject({aim:15.5,futureStone:true,marker:true});
+  expect(aim).toMatchObject({aim:15.5,galleryOpen:true,futureStone:true,marker:true});
   await j.snapshot(info,'075-two-rings-and-catch');
   await j.keys([right,up,thread075],1,5);
   expect((await eavesState075(page)).target).toBe(15.5);
@@ -2640,11 +2642,13 @@ test('Карниз купола: из Пика через оба кольца, �
   for(let i=0;i<20&&(await j.read()).x<44.5;i++)await j.keys([right],20);
   await j.tick(8);await feet(j,eaves075,11);
   expect((await j.read()).x).toBeGreaterThan(44);
-  await j.keys([right],80,4);
-  expect(await j.preview()).toBeUndefined();
-  expect(await eavesState075(page)).toMatchObject({futureStone:true,marker:true});
-  expect((await j.read()).x).toBeLessThan(50);
-  await j.snapshot(info,'075-backed-marker-and-sealed-end');
+  // 123 opens only the east Gallery mouth. The separate southern Vane
+  // aperture remains stone and the independently measured catch still works.
+  await until(j,right,s=>s.x>=54.25);
+  await feet(j,eaves075,11);
+  expect(await eavesState075(page)).toMatchObject({galleryOpen:true,futureStone:true,marker:true});
+  expect((await j.read()).x).toBeGreaterThan(52);
+  await j.snapshot(info,'075-backed-marker-under-new-gallery-mouth');
   await j.walk(30.6,.35);
   await j.keys([left],33,15);await catchAndRecover075(j);
   await backFromEaves075(j);
@@ -2664,7 +2668,7 @@ test('Карниз купола: старый адрес без Нити не в
   await j.fixture(observatory074,86.5,45);await j.tick(10);
   await until(j,right,s=>s.room===eaves075);await j.tick(12);
   await until(j,right,s=>s.x>15.9);await j.tick(25);
-  expect(await eavesState075(page)).toMatchObject({aim:null,target:null,futureStone:true});
+  expect(await eavesState075(page)).toMatchObject({aim:null,target:null,galleryOpen:true,futureStone:true});
   await catchAndRecover075(j);
   await backFromEaves075(j);
   expect((await j.raw()).abilities).toEqual(originals.abilities);

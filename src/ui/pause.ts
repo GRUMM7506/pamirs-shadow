@@ -1,3 +1,5 @@
+import { STAR_SHUTTER_JOURNAL } from '../story/expedition-observatory-shutter';
+import { guidanceLocale } from '../game/route-guidance';
 import {trailRopeJournal} from '../story/expedition-trail-rope';
 import {trailMirrorJournal} from '../story/expedition-trail-mirror';
 import {trailFaultJournal} from '../story/expedition-trail-fault';
@@ -501,14 +503,15 @@ export class PauseMenu implements Modal {
         if (face) drawFramed(ctx, face, x + 2, 60, 48, 48);
         const vadim=q.id==='fann_trail'?vadimWords:null;
         const sealed=!!vadim&&!vadimWestLinked();
+        const observatory=q.id==='observatory'&&expedition&&!atlas&&!this.rush?STAR_SHUTTER_JOURNAL:null;
         drawText(ctx, vadim?.quest??q.name, x + 58, 60, { color: UI.sel });
-        drawText(ctx, vadim?.name??NPCS[q.giver]?.name ?? '', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
+        drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.giver) : vadim?.name??NPCS[q.giver]?.name ?? '', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
         const pr = q.progress?.(s);
         if (done) {
           drawIcon(ctx, 'check', x + 63, 90);
-          drawText(ctx, 'выполнено', x + 70, 85, { color: UI.teal });
+          drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.done) : 'выполнено', x + 70, 85, { color: UI.teal });
         } else if (pr) {
-          drawText(ctx, `${pr[0]} из ${pr[1]}`, x + 58, 85, { color: UI.text });
+          drawText(ctx, `${pr[0]} ${observatory ? guidanceLocale(getLang(), observatory.of) : 'из'} ${pr[1]}`, x + 58, 85, { color: UI.text });
           drawBar(ctx, x + 100, 89, 100, pr[0] / Math.max(1, pr[1]));
         } else drawText(ctx, 'в пути', x + 58, 85, { color: UI.text });
         drawDivider(ctx, x, 116, 210);
@@ -521,7 +524,7 @@ export class PauseMenu implements Modal {
         body.forEach((l, k) => drawText(ctx, l, x + 2, 124 + k * 11, { color: UI.text }));
         const ry = 130 + body.length * 11;
         drawIcon(ctx, 'coin', x + 7, ry + 5, done ? DIM : undefined);
-        drawText(ctx, `Награда: ${(sealed||chalk)&&vadim?vadim.reward:q.reward}`, x + 16, ry, { color: done ? UI.dim : K.coin });
+        drawText(ctx, `${observatory ? guidanceLocale(getLang(), observatory.reward) : 'Награда:'} ${(sealed||chalk)&&vadim?vadim.reward:q.reward}`, x + 16, ry, { color: done ? UI.dim : K.coin });
       }
       const [qd, qn] = questsDone(s);
       drawText(ctx, `Выполнено ${qd} из ${qn}`, LX - 8, VIEW_H - 44, { color: UI.dim });

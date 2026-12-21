@@ -1,3 +1,5 @@
+import { STAR_SHUTTER_FARHOD } from '../../story/expedition-observatory-shutter';
+import { observatoryBeaconLinked } from '../../world/observatory-shutter-route';
 import {CAMP_REST_WORDS,campMadinaTalk,campZuhraTalk} from '../../story/expedition-pamir-camp';
 import {isAuthoredRestCamp} from '../../world/pamir-camp-rest';
 import {darkWon} from '../../world/fann-dark';
@@ -234,6 +236,10 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
     const eaves=getRoom(OBSERVATORY_EAVES_ROOM),shutter=getRoom('p_star_shutter');
     const eavesOpen=observatoryEavesOpen(p.def);
     const routeOpen=eavesOpen&&eaves&&shutter&&previewPassages(eaves,shutter,2,0).length>0;
+    if(routeOpen&&!observatoryBeaconLinked(shutter,getRoom('p_star_beacon'))){
+      const lines:Talk=STAR_SHUTTER_FARHOD[lang].map(text=>['astronom',text]);
+      return {lines,gift:q.gift,key:'talk:'+q.id,commitOnFinish:true};
+    }
     if(!routeOpen){
       const lines:Talk=lang==='tg'?[
         ['astronom','Худам аз Мадина хостам, ки чароғи поёнро хомӯш кунад. Дудаш ба дурбин медаромад. Вақте пурсид, ки дар барф роҳро чӣ тавр ёбанд, ҷавоб надодам.'],
@@ -566,7 +572,8 @@ export class Npc extends Entity {
         ([, m]) =>
           new m.DialogModal(lines, (pl) => {
             if(t.commitOnFinish&&t.key){
-              if(!(authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id))||
+              const shutterOffer=this.id==='astronom'&&t.key==='talk:q_observatory_start'&&authoredObservatory(pl);
+              if(!(shutterOffer||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id))||
                 pickTalk(pl,this.id).key!==t.key)return;
               pl.save.flags[t.key]=1;
             }

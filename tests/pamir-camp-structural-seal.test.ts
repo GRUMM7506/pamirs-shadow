@@ -50,7 +50,7 @@ test.each([
   ['inverted seal',ledge,edit(camp,seal,{side:'left'})],
   ['no Wings requirement',ledge,edit(camp,seal,{need:undefined})],
   ['no directional seal',ledge,{...camp,ents:camp.ents?.filter(e=>!seal(e))}],
-] as const)('rejects a corrupt Camp passage: %s',(_name,left,right)=>{
+] satisfies [string, RoomDef, RoomDef][])('rejects a corrupt Camp passage: %s',(_name,left,right)=>{
   const errors=issues(left,right);
   expect(errors).toContain(malformed);
   expect(errors.some(e=>e.includes('несогласованный проход'))).toBe(true);
