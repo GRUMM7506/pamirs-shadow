@@ -1,3 +1,4 @@
+import { basinRecordReachable,isAuthoredSettlingBasin } from '../world/expedition-pier-settling-basin';
 import { isAuthoredEagleNest } from '../world/expedition-eagle-nest';
 import { isAuthoredMillDrying } from '../world/expedition-mill-drying';
 import { isAuthoredMillDrive } from '../world/expedition-mill-drive';
@@ -94,7 +95,9 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'addressPlate':
       return new AddressPlate(def.x, def.y, typeof def.number === 'number' ? def.number : null);
     case 'floodRecord':
-      return new FloodRecord(def.x, def.y, def.display === true);
+      return new FloodRecord(def.x, def.y, def.display === true,
+        expedition && !atlas && def.display !== true && isAuthoredSettlingBasin(p.def)
+          ? (host) => host.has('swim') && basinRecordReachable(host.save.flags) : undefined);
     case 'floodMachinery':
       return new FloodMachinery(def.x, def.y, String(def.flag));
     case 'millBrake': return new MillBrake(def.x,def.y,def.needsClutch===true&&expedition&&!atlas&&isAuthoredMillDrive(p.def));

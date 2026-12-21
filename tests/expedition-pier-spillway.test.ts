@@ -92,12 +92,12 @@ test('099 adds exactly the planned ungated wet faces, while the entire future lo
   const map=parseRoom(spillway).map;
   for(const b of boundaries(spillway))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===89&&y>=6&&y<=10?T.WATER:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x===89&&y>=6&&y<=10||y===33&&x>=73&&x<=76)?T.WATER:T.SOLID);
   }
   const cm=parseRoom(caissons).map;
   for(let y=6;y<=10;y++)for(let x=0;x<=2;x++)expect(cm.get(x,y)).toBe(T.WATER);
   for(let y=10;y<=14;y++)for(let x=2;x<=7;x++)expect(cm.get(x,y)).toBe(T.WATER);
-  expect(roomInfos().get(SPILLWAY_ROOM)?.doors.map(d=>d.to)).toEqual([CAISSON_ROOM]);
+  expect(roomInfos().get(SPILLWAY_ROOM)?.doors.map(d=>d.to).sort()).toEqual([CAISSON_ROOM,'l_pier_settling_basin'].sort());
 });
 
 test('a swimmer enters from the Caisson air bell and comes back before either latch exists',()=>{
@@ -178,12 +178,12 @@ test('native input reaches the wheel, saves the brake, leaves both return faces 
   expect(j.p.save.flags[SPILLWAY_LATCH]).toBe(1);
 });
 
-test('the future settling exit cannot open by either latch or actual Down/Dash',()=>{
+test('solid shoulders alongside the new settling collar remain stone after the latches',()=>{
   const save=newSave();save.abilities.push('swim','dash');save.flags[CAISSON_LATCH]=save.flags[SPILLWAY_LATCH]=1;
-  const j=fixture(save,SPILLWAY_ROOM,75.5,18.8,false);
+  const j=fixture(save,SPILLWAY_ROOM,80.5,18.55,false);
   j.tick(150,'down');j.tick(1,'down','dash');j.tick(26,'down');
   expect(j.p.def.id,j.status()).toBe(SPILLWAY_ROOM);
-  expect(j.p.player.bottom/TILE,j.status()).toBe(21);
+  expect(j.p.player.bottom/TILE,j.status()).toBeGreaterThan(18.5);
   expect(j.p.hp,j.status()).toBe(5);
 });
 

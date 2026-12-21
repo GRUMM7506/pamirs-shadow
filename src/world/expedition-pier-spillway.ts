@@ -13,16 +13,21 @@ export const pierSpillway = build(SPILLWAY_ROOM, 'Галерея водосбр�
     // Fixed sheet piles separate the jets. The three clear wells allow level changes.
     [30, 11, 44, 11], [50, 11, 59, 11], [65, 11, 76, 11],
     [15, 14, 16, 14], [17, 14, 19, 14],
-    // The east return basin has a deep floor with the settling face still in stone.
+    // The east return basin drains through its central stone collar.
     [60, 17, 67, 32], [68, 19, 73, 32], [74, 21, 88, 32], [82, 19, 88, 20],
     [87, 13, 88, 16],
   ],
   water: [[0, 0, 89, 33]],
-  openings: [[89, 6, 89, 10]],
+  openings: [
+    [89, 6, 89, 10],
+    [73, 18, 76, 33],
+    [76, 28, 82, 30], // air bypass beside the neck, not another entrance
+  ],
   bells: [
     [18, 3, 27, 7, 21],
     [49, 3, 56, 7, 52],
     [78, 3, 85, 7, 80],
+    [78, 22, 85, 26, 79],
   ],
 }, [
   // A transferred checkpoint with Swim returns to a real dry shelf, not the closed lower face.
@@ -34,6 +39,7 @@ export const pierSpillway = build(SPILLWAY_ROOM, 'Галерея водосбр�
   { type: 'bubbles', x: 21, y: 10, w: 4 },
   { type: 'bubbles', x: 52, y: 10, w: 4 },
   { type: 'bubbles', x: 80, y: 10, w: 4 },
+  { type: 'bubbles', x: 79, y: 29, w: 4 },
   { type: 'sign', x: 84, y: 7,
     text: 'Верхняя струя тянет к колесу. Нижняя несёт обратно, к Кессонам. Под колпаком есть воздух.',
     textTg: 'Ҷараёни боло ба чарх мекашад. Ҷараёни поён ба Кессонҳо бармегардонад. Зери тоқ ҳаво ҳаст.',

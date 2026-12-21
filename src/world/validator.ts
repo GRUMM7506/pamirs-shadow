@@ -1,6 +1,7 @@
 import { MILL_DRIVE_BRAKE,isAuthoredMillDrive } from './expedition-mill-drive';
 import { CAISSON_LATCH,isAuthoredPierCaissons } from './expedition-pier-caissons';
 import { SPILLWAY_LATCH,isAuthoredPierSpillway } from './expedition-pier-spillway';
+import { BASIN_LATCHES,BASIN_RECORD,isAuthoredSettlingBasin } from './expedition-pier-settling-basin';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_LAYOUT,isAuthoredMillCounterweight } from './expedition-mill-counterweight';
 import { MILL_SLUICE_LAYOUT,isAuthoredMillSluice } from './expedition-mill-sluice';
 import { MILL_STORE_LAYOUT,isAuthoredMillStore } from './expedition-mill-store';
@@ -609,6 +610,9 @@ export function validateWorld(
         keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+String(e.flag),
           ...(millPogo?{need:'ab:pogo' as const}:hydraulicSwim?{need:'ab:swim' as const}:{})});
       }
+      if (e.type==='floodRecord' && e.display!==true && isAuthoredSettlingBasin(r.def))
+        keyItems.push({room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+BASIN_RECORD,
+          need:['ab:swim',...BASIN_LATCHES.map(flag=>'flag:'+flag)]});
       // Стопор бьют в прыжке сверху; боковой удар и свет его не освобождают.
       if (e.type === 'pamirWatchRoute' && e.part === 'pin')
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + W.clear, need: 'ab:pogo' });

@@ -12,7 +12,57 @@ import { caissonRoute,prepareWreckIntake } from './caisson-plan';
 export const spillway='l_pier_spillway';
 export const spillwayLatch='lake_spillway_latch';
 const purse=['coins:l_pier_caissons:54,12','secret:l_pier_caissons:54,12'];
-const L='ArrowLeft',R='ArrowRight',D='ArrowDown';
+
+const U='ArrowUp', D='ArrowDown', L='ArrowLeft', R='ArrowRight';
+// Real collision coordinates of the drafted 099 d149/d151 collar. Keyboard
+// paths begin at the Wreck checkpoint, and no path parks at a destination.
+export const spillwayRoute:SpillwayProofPlan={
+  caissonToMouth:j=>j.waterLeg('Around Caissons first bell',caisson,[
+    [9.5,11.85,.34,.23],[1.8,11.85,.34,.23],[1.8,8.45,.34,.23],
+  ],true),
+  entryToDryRefuge:async j=>{
+    await j.waterLeg('Wet collar below Gallery first bell',spillway,[[82,9.8,.4,.23]],true);
+    return j.axes('First Gallery air',spillway,[[U,'y','less',7.35,70,true]]);
+  },
+  dryRefugeToMouth:j=>j.waterLeg('Under Gallery first bell to its eastern collar',spillway,[
+    [82,9.75,.34,.23],[87,9.65,.34,.23],
+  ],true),
+  caissonMouthToDryRefuge:async j=>{
+    await j.waterLeg('Under Caissons bell on return',caisson,[[1.75,8.5,.34,.23],[1.75,11.85,.34,.23],[9.5,11.85,.34,.23]],true);
+    return j.axes('First Caissons air on return',caisson,[[U,'y','less',8.35,65,true]]);
+  },
+  refugeToUpper:async j=>{
+    await j.waterLeg('Descend under the entrance rim',spillway,[[82,9.8,.34,.23]],true);
+    return j.axes('Travel in the west-flowing upper lane',spillway,[[L,'x','less',75.55,120]]);
+  },
+  upperToWorkingFall:j=>j.axes('Drop through the wide gap with, not against, the current',spillway,[
+    [L,'x','less',64.35,100],[[R,D],'y','more',13.55,80],[R,'x','more',72.8,110],
+  ]),
+  latchDryApproach:async j=>{
+    await j.waterLeg('From entrance to middle breather',spillway,[[82,9.75,.34,.23],[54.7,9.75,.42,.23]],true);
+    await j.axes('Surface before continuing west',spillway,[[U,'y','less',7.35,70,true]]);
+    await j.pocket('Central hood before the working bell');
+    await j.axes('Drop below the middle hood before riding west',spillway,[[D,'y','more',9.65,125]]);
+    await j.waterLeg('From middle breather to workbell',spillway,[[22.5,9.75,.34,.23,250]],true);
+    // Surface jump is intentionally initiated while the head is dry but
+    // feet still touch water. Waiting until fully airborne loses the stroke.
+    await j.axes('Workbell just at the swimming surface',spillway,[[U,'y','less',7.76,80]]);
+    await j.drive([R,'Space'],14);
+    await j.axes('Reach the solid workbench right of the lever',spillway,[[R,'x','more',26.55,65]]);
+    await j.drive([],12);
+    return j.drive([L],1);
+  },
+  latchStrike:['KeyX'],
+  latchToEntranceAir:async j=>{
+    await j.axes('Return from the right work shelf to the mouth',spillway,[[L,'x','less',23.9,60]]);
+    await j.waterLeg('Forward return on the unaffected lower lane',spillway,[
+      [23.1,9.85,.34,.23],[26.3,13.65,.34,.23],[82,13.65,.5,.23,355],
+    ],true);
+    return j.axes('Fill at entrance after the lower lane',spillway,[[U,'y','less',7.35,120,true]]);
+  },
+  upperSpot:[75,9.75],lowerSpot:[73.5,13.5],
+};
+
 
 type W=Window & {__game:Game};
 type Leg=(j:CaissonNative)=>Promise<unknown>;
@@ -30,12 +80,8 @@ export interface SpillwayProofPlan {
   latchDryApproach:Leg;
   latchStrike:readonly string[];
   latchToEntranceAir:Leg;
-  refugeToBasinFace:Leg;
-  /** Validated reverse lane with a real air stop before d151 if needed. */
-  basinFaceToRefuge:Leg;
   upperSpot:Point;
   lowerSpot:Point;
-  basinWall:Point;
 }
 
 const state=(page:Page)=>page.evaluate(({key,caissonKey,tile})=>{
@@ -50,7 +96,7 @@ const lane=(page:Page,[x,y]:Point)=>page.evaluate(({x,y,tile,water})=>{
   return {wet:p.map.at(x*tile,y*tile)===water,flow:p.current(x*tile,y*tile)};
 },{x,y,tile:TILE,water:T.WATER});
 
-async function startCaissons(j:CaissonNative) {
+export async function startCaissons(j:CaissonNative) {
   const start=await j.boot();
   expect(start).toMatchObject({room:wreck,checkpoint:wreck,hp:5,won:1,deaths:0});
   await prepareWreckIntake(j,caissonRoute);
@@ -61,7 +107,7 @@ async function startCaissons(j:CaissonNative) {
   return ready;
 }
 
-async function enterGallery(j:CaissonNative,p:SpillwayProofPlan) {
+export async function enterGallery(j:CaissonNative,p:SpillwayProofPlan) {
   await p.caissonToMouth(j);
   expect(await j.through([L],spillway)).toMatchObject({hp:5,deaths:0});
   await p.entryToDryRefuge(j);
@@ -116,18 +162,7 @@ export async function spillwayAct(page:Page,p:SpillwayProofPlan,info:TestInfo) {
   expect(await lane(page,p.upperSpot)).toEqual({wet:true,flow:0});
   expect(await lane(page,p.lowerSpot)).toEqual({wet:true,flow:3});
 
-  // Check the separate settling pocket from renewed east air, not by
-  // adding an artificial deep detour to the one-breath lower return.
-  await p.refugeToBasinFace(j);
-  const tile=await page.evaluate(({point})=>
-    ((window as unknown as W).__game.scene as Play).map.get(point[0],point[1]),{point:p.basinWall});
-  expect(tile,'future Basin face stays real stone, even with both latches').toBe(T.SOLID);
-  await j.drive([D],15);
-  await j.drive([D,'KeyC'],1);
-  await j.drive([D],8);
-  expect(await state(page)).toMatchObject({room:spillway,hp:5,spillwayLatch:1});
-  await p.basinFaceToRefuge(j);
-  expect(await j.pocket('Gallery air after reading the sealed Basin face')).toMatchObject({hp:5,air:MOVE.airMax});
+
 }
 
 export async function spillwayDrifts(page:Page,p:SpillwayProofPlan,info:TestInfo) {

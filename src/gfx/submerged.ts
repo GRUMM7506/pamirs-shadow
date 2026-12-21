@@ -1,4 +1,5 @@
 import { TILE } from '../config';
+import { isAuthoredSettlingBasin } from '../world/expedition-pier-settling-basin';
 import { isAuthoredPierSpillway } from '../world/expedition-pier-spillway';
 import { isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { DEEP_ARENA as N } from '../world/expedition-nahang';
@@ -125,6 +126,24 @@ export function submergedStreet(room: RoomDef) {
       box(cab + 49, y - 47, 5, 8, '#d4ae70');
       lights.push({ x: cab + 51, y: y - 43, r: 36, a: 0.16, color: '#d4ae70', flicker: 0.02 });
     }
+    if (isAuthoredSettlingBasin(room)) {
+      // Each warm rim actually contains air. The beam and the two supports
+      // describe the hood's load path even when read through bubbles.
+      for (const [l,r,roof,mouth,base] of [[24,36,4,30,9],[34,41,23,37,29],[48,55,38,50,44],[37,55,54,38,62]] as const) {
+        const x=l*t, y=roof*t, w=(r-l+1)*t, f=base*t;
+        box(x,y,w,4,'#62513c'); box(x+2,y+1,w-4,1,'#ba9765');
+        for(let u=x+7;u<x+w-5;u+=19)box(u,y+3,2,2,'#b59362');
+        for (const z of [mouth*t,(mouth+4)*t-5]) box(z,f-3,5,3,'#9c8059');
+        lights.push({x:(mouth+2)*t,y:y+10,r:43,a:.29,color:'#e1ab66',flicker:.014});
+      }
+      // The ledger shelf remains a functional structure, not a second secret.
+      const gx=49*t, top=54*t, floor=62*t;
+      box(gx-6,top,28,5,'#79705c');box(gx-4,top+4,4,floor-top-4,'#57564d');
+      box(gx+16,top+4,4,floor-top-4,'#57564d');
+      for(let z=top+9;z<floor-5;z+=17){
+        box(gx-4,z,3,2,'#b29c70');box(gx+17,z,3,2,'#b29c70');
+      }
+    }
     if (isAuthoredPierSpillway(room)) {
       // Shallow iron jackets hang from the real roof, open below each dry booth.
       for (const [l,r,mouth] of [[18,27,21],[49,56,52],[78,85,80]] as const) {
@@ -143,6 +162,15 @@ export function submergedStreet(room: RoomDef) {
         const x=l*t,y=11*t,w=(r-l+1)*t;
         box(x,y-3,w,2,'#736751');
         for(let u=x+6;u<x+w-3;u+=16)box(u,y-4,2,3,'#a98e66');
+      }
+      // The inspection hood breaks the long return into two real breaths.
+      box(78*t,22*t,8*t,5,'#514636');box(78*t+2,22*t+1,8*t-4,1,'#a88d61');
+      for(let u=78*t+6;u<86*t-5;u+=17)box(u,22*t+4,2,2,'#c4a477');
+      lights.push({x:81*t,y:22*t+11,r:39,a:.27,color:'#d8a46b',flicker:.012});
+      // Wet rivet cheeks mark the actual intake collar without an arrow or a fake hatch.
+      for(const u of [73*t-5,77*t]){
+        box(u,20*t,5,13*t,'#625846');
+        for(let v=20*t+8;v<33*t;v+=23)box(u+1,v,3,2,'#b59663');
       }
       // The brake's dry mounting plate sits directly above the submerged wheel.
       const bx=25*t, by=8*t;

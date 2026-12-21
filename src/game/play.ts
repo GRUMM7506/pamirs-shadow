@@ -3,6 +3,7 @@ import { MILL_DRYING_ROOM,isAuthoredMillDrying } from '../world/expedition-mill-
 import { MILL_DRIVE_ROOM,isAuthoredMillDrive,millDriveDryingReady } from '../world/expedition-mill-drive';
 import { CAISSON_ROOM, isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
 import { SPILLWAY_ROOM, isAuthoredPierSpillway } from '../world/expedition-pier-spillway';
+import { BASIN_ROOM, isAuthoredSettlingBasin } from '../world/expedition-pier-settling-basin';
 import { MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../world/expedition-mill-counterweight';
 import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../world/expedition-mill-sluice';
 import { MILL_STORE_ROOM,isAuthoredMillStore } from '../world/expedition-mill-store';
@@ -437,7 +438,7 @@ export class Play implements Scene, PlayerHost {
   get sustainedSwimCurrent(): boolean { return expedition && !atlas && !!this.def && isAuthoredFannSiphon(this.def); }
   get plungePool(): boolean { return expedition && !!fallsLayout[this.def?.id]; }
   current(x: number, y: number): number {
-    if ((this.sustainedSwimCurrent || (expedition && !atlas && !!this.def && (isAuthoredPierCaissons(this.def)||isAuthoredPierSpillway(this.def)))) && this.map.at(x, y) !== T.WATER) return 0;
+    if ((this.sustainedSwimCurrent || (expedition && !atlas && !!this.def && (isAuthoredPierCaissons(this.def)||isAuthoredPierSpillway(this.def)||isAuthoredSettlingBasin(this.def)))) && this.map.at(x, y) !== T.WATER) return 0;
     const falls = expedition && fallsLayout[this.def.id];
     if (falls && y >= falls.surface*TILE && this.map.at(x,y) === T.WATER) {
       for (const [center,width] of falls.streams) {
@@ -593,7 +594,7 @@ export class Play implements Scene, PlayerHost {
     // Older transferred slots could record the Cove without its required
     // swim gift. Restore the dry Cave samovar now that both faces are gated.
     const recoverDiver = expedition && !atlas && entry === 'save' &&
-      (id === 'l_guide_inlet' || id === CAISSON_ROOM || id === SPILLWAY_ROOM) && !this.has('swim');
+      (id === 'l_guide_inlet' || id === CAISSON_ROOM || id === SPILLWAY_ROOM || id === BASIN_ROOM) && !this.has('swim');
     if (recoverDiver) id = this.save.room = this.save.saveId = 'l_cave';
     // An old cave checkpoint without the actual public opening would have
     // both of today's return passages shut. Reuse the safe Hall approach
@@ -962,12 +963,16 @@ export class Play implements Scene, PlayerHost {
     let dir: 'l' | 'r' | 'u' | 'd' | null = null;
     // Cross water at the swimmer's centre before the last wet pixels
     // leave the body. Otherwise a submerged ceiling acts like a surface.
-    // Caissons and Wreck share a submerged throat, not a jump-out ledge.
+    // The drowned harbor throats are continuous water, not jump-out ledges.
     // Player tracks active swimming separately from its animation/action state.
-    const caissonMouth = expedition && !atlas && (this.def.id === CAISSON_ROOM &&
-      oldY < 2*TILE && p.cx >= 13*TILE && p.cx < 17*TILE || this.def.id === 'l_wreck' &&
-      oldY > this.map.ph - 2*TILE && p.cx >= 43*TILE && p.cx < 47*TILE);
-    const swimming = p.state === 'swim' || (caissonMouth && p.swimming);
+    const xTile = p.cx / TILE;
+    const topFace = oldY < 2*TILE;
+    const bottomFace = oldY > this.map.ph - 2*TILE;
+    const wetThroat = expedition && !atlas && (
+      this.def.id === CAISSON_ROOM && topFace && xTile >= 13 && xTile < 17 ||
+      (this.def.id === 'l_wreck' && bottomFace || this.def.id === BASIN_ROOM && topFace) && xTile >= 43 && xTile < 47 ||
+      this.def.id === SPILLWAY_ROOM && bottomFace && xTile >= 73 && xTile < 77);
+    const swimming = p.state === 'swim' || (wetThroat && p.swimming);
     if (swimming && p.cy < 0 && this.map.at(p.cx,0) === T.WATER) dir = 'u';
     else if (swimming && p.cy > this.map.ph && this.map.at(p.cx,this.map.ph-1) === T.WATER) dir = 'd';
     else if (b.x + b.w / 2 < 0) dir = 'l';

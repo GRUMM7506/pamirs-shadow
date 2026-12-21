@@ -1,3 +1,5 @@
+import { isAuthoredExpeditionPier } from '../../world/expedition-diver';
+import { expeditionFloodTalk } from '../../story/expedition-flood-record';
 import { MILL_DRYING_ROOM,millDryingLinked } from '../../world/expedition-mill-drying';
 import { MILL_DRIVE_BRAKE,MILL_DRIVE_LAYOUT,MILL_DRIVE_ROOM,isAuthoredMillDrive } from '../../world/expedition-mill-drive';
 import { MILL_COUNTERWEIGHT_CLUTCH,MILL_COUNTERWEIGHT_ROOM,isAuthoredMillCounterweight } from '../../world/expedition-mill-counterweight';
@@ -39,9 +41,17 @@ function authoredObservatory(p:Play):boolean {
 function authoredHalim(p:Play,id:string):boolean {
   return id==='halim'&&expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredMillStore(p.def);
 }
+function authoredSitora(p: Play, id: string): boolean {
+  return id === 'sitora' && expedition && !atlas && !p.rush && !!p.def && isAuthoredExpeditionPier(p.def);
+}
 function currentQuest(p: Play, id: string) {
   const s=p.save;
   if (!expedition) return questTalk(s, id);
+  if (id === 'sitora') {
+    if (!authoredSitora(p, id)) return undefined;
+    // Opening a modal records its talk key; only the final line hands over the book.
+    return QUEST_TALKS.sitora?.find(q => q.id === 'q_flood_return' && test(q.when, s));
+  }
   if(authoredHalim(p,id)){
     // A dialogue-opening marker does not mean he received the sack. An
     // interrupted delivery must remain replayable until the original quest is done.
@@ -189,7 +199,7 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   }
   if (q)
     return {
-      lines: (expedition ? expeditionQuestLines(q.id, lang) : null) ?? q.lines,
+      lines: (expedition ? expeditionFloodTalk(q.id, lang) ?? expeditionQuestLines(q.id, lang) : null) ?? q.lines,
       gift: q.gift,
       key: 'talk:' + q.id,
     };
@@ -199,6 +209,11 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
     return { ...adapted, gift: d.talks.find((t) => 'talk:' + t.id === adapted.key)?.gift };
   }
   if (adapted && (id === 'sitora' || id === 'm_lake')) {
+    if (!adapted.key && authoredSitora(p, id) && s.flags.lake_names_restored &&
+        s.flags['q:flood_record'] === 2 && !s.flags['talk:q_flood_after']) {
+      const after = QUEST_TALKS.sitora?.find(q => q.id === 'q_flood_after');
+      if (after) return {lines: expeditionFloodTalk(after.id, lang) ?? after.lines, key: 'talk:' + after.id};
+    }
     if (id === 'm_lake' && s.flags.l_hold_drained && !s.flags.l_boat_log)
       return {...adapted,gift:{flag:'l_boat_log',shard:true}};
     return adapted;

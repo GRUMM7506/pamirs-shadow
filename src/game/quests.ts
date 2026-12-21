@@ -458,7 +458,19 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
           : local('Иди из Деревни на запад к пирсу. Спустись в грот и найди слева чашу пловца.', 'Ба ғарби деҳа рав. Дар ғор аз чап косаро ёб.', 'Go west to the pier. Descend into the grotto and find the swimmer’s bowl to the left.'),
   get after(){return local('На обороте листа — лестница Пенджикента.', 'Пушти роҳхат зинаҳои Панҷакент аст.', 'The back of the sheet shows the Panjakent steps.');},
   get reward(){return local('Осколок сердца и путь на Отмели','Пораи дил ва роҳи соҳил','Heart shard and shortcut to the Shallows');},
-},{
+}, {
+  id: 'flood_record', giver: 'sitora',
+  get name() { return local('Девятая строка', 'Сатри нӯҳум', 'The Ninth Line'); },
+  known: s => !atlas && item(s, 'flood_record'),
+  done: s => !atlas && item(s, 'flood_record') && finished(s, 'flood_record'),
+  hint: () => local('Отнеси найденный журнал Ситоре на Пирс.',
+    'Дафтари ёфтаатро ба Ситора дар бандар баргардон.', 'Bring the recovered logbook to Sitora at the Pier.'),
+  get after() { return local('Ситора вернула вычеркнутое имя в список спасённых.',
+    'Ситора номи хатзадаро ба рӯйхати наҷотёфтагон баргардонд.',
+    'Sitora restored the crossed-out name to the list of survivors.'); },
+  get reward() { return local('60 монет, стенд памяти на Пирсе',
+    '60 танга ва лавҳаи ёдбуд дар бандар', '60 coins and the memorial at the Pier'); },
+}, {
   id:'mill_flour',giver:'halim',
   get name(){return local('Последний помол','Охирин ордкунӣ','The Last Milling');},
   known:s=>!atlas&&(flag(s,'q:mill_flour')>0||item(s,'mill_flour')),

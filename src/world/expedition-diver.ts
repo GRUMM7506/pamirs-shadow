@@ -4,6 +4,11 @@ import type { RoomDef } from './room';
 
 // The evacuation pier stays dry. The little basins below the broken deck
 // are shallow enough to cross before finding the swimmer's shrine.
+export function isAuthoredExpeditionPier(r: Pick<RoomDef, 'id' | 'x' | 'y' | 'w' | 'h' | 'footprint'>): boolean {
+  return r.id === 'l_pier' && r.x === -14 && r.y === -10 && r.w === 4 && r.h === 2 &&
+    r.footprint?.join('/') === '0111/1110';
+}
+
 const pier = build(
   'l_pier',
   'Пирс',
@@ -66,6 +71,7 @@ const pier = build(
     { type: 'enemy', kind: 'crawler', x: 47, y: 10 },
     { type: 'enemy', kind: 'crab', x: 27, y: 29 },
     { type: 'npc', id: 'sitora', x: 90, y: 10 },
+    { type: 'floodRecord', display: true, x: 99, y: 10 },
     { type: 'save', id: 'l_pier', x: 85, y: 10 },
     { type: 'gate', x: 103, y: 15, w: 4, h: 1, flag: 'ab:swim' },
     {

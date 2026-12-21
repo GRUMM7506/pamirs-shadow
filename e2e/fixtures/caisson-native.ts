@@ -6,6 +6,7 @@ import type { Loop } from '../../src/engine/loop';
 import type { Game } from '../../src/game/game';
 import type { Play } from '../../src/game/play';
 import type { SaveData } from '../../src/game/save';
+import type { Lang } from '../../src/game/settings';
 import type { Title } from '../../src/ui/title';
 
 type W = Window & { __game: Game; __loop: Loop };
@@ -18,8 +19,8 @@ const L = 'ArrowLeft', R = 'ArrowRight', U = 'ArrowUp', D = 'ArrowDown';
 export type WetPoint = readonly [x: number, y: number, toleranceX?: number, toleranceY?: number, frameBudget?: number];
 export type SwimAxis = readonly [key: string|readonly string[], axis: 'x'|'y', direction: 'less'|'more', limit: number, frames: number, dry?: true];
 
-export async function caissonNative(page: Page, victory: 'flag'|'history'|'none' = 'history', savedOverrides:Partial<SaveData>={}) {
-  await page.addInitScript(({ slotKey, victory, savedOverrides }) => {
+export async function caissonNative(page: Page, victory: 'flag'|'history'|'none' = 'history', savedOverrides:Partial<SaveData>={},lang:Lang='ru') {
+  await page.addInitScript(({ slotKey, victory, savedOverrides, lang }) => {
     let loop: Loop;
     Object.defineProperty(window, '__loop', {
       configurable: true, get: () => loop,
@@ -28,7 +29,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
     const prefix = 'expedition4:';
     localStorage.setItem(prefix+'pamir_shadow_last', '0');
     localStorage.setItem(prefix+'pamir_shadow_settings',
-      JSON.stringify({lang:'ru',music:0,sfx:0,shake:false,keysAsked:true}));
+      JSON.stringify({lang,music:0,sfx:0,shake:false,keysAsked:true}));
     if (!localStorage.getItem(slotKey)) localStorage.setItem(slotKey, JSON.stringify({
       version:3, room:'l_wreck', saveId:'l_wreck', difficulty:'normal', coins:41,
       abilities:['dash','pogo','swim'], visited:['l_cave','l_tunnel','l_wreck','l_deep'],
@@ -37,7 +38,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
       flags:{l_supply_live:1,l_guide_done:1,l_lantern_lit:1,l_hold_drained:1,l_boat_log:1,
         ...(victory === 'flag' ? {'boss:nahang':1} : {}),...savedOverrides.flags},
     }));
-  }, { slotKey, victory, savedOverrides });
+  }, { slotKey, victory, savedOverrides, lang });
 
   const state = () => page.evaluate(({ tile, latch }) => {
     const p = (window as unknown as W).__game.scene as Play;
@@ -49,6 +50,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
       boss:!!p.bossActive, locked:p.lockedDoors, toast:p.toast?.text ?? null,
     };
   }, {tile:TILE,latch});
+  let minimumObservedAir=Infinity;
   const safeAdvance = async (frames:number, destination?:string) => page.evaluate(({frames,destination}) => {
     const g = (window as unknown as W).__game;
     let minimumAir = Infinity;
@@ -71,6 +73,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
     try { record=await safeAdvance(frames,destination); }
     finally { for(const key of keys) await page.keyboard.up(key); }
     if(record.damage)console.log('caisson native damage during '+keys.join('+')+': '+JSON.stringify(record.damage));
+    if(record.air!==null)minimumObservedAir=Math.min(minimumObservedAir,record.air);
     return record.air;
   };
   const through = async (keys: string[], to: string, frames=180) => {
@@ -144,6 +147,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
       }finally{for(const k of keys)await page.keyboard.up(k);}
       if(result.damage)console.log(label+' damage '+JSON.stringify(result));
       expect(result.ok,`${label}: ${key} until ${axis} ${direction} ${limit}, ${JSON.stringify(result)}`).toBe(true);
+      minimumObservedAir=Math.min(minimumObservedAir,result.minimumAir);
       expect(result.minimumAir,`${label}: no oxygen loss to drowning`).toBeGreaterThan(0);
     }
     return state();
@@ -151,6 +155,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
   const pocket = async (label:string) => {
     const before = await state();
     expect(before, label+' must spend some air before refill').toMatchObject({deaths:0});
+    minimumObservedAir=Math.min(minimumObservedAir,before.air);
     await page.keyboard.down(U);
     try {
       await page.evaluate(max=>{
@@ -178,6 +183,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
     }));
   },{tile:TILE,water:T.WATER});
   const runLive=() => page.evaluate(() => (window as unknown as W).__loop.start());
-  return {boot,state,drive,through,waterLeg,axes,pocket,save,capture,flowLanes,runLive};
+  const minAir=()=>minimumObservedAir;
+  return {boot,state,drive,through,waterLeg,axes,pocket,save,capture,flowLanes,runLive,minAir};
 }
 export type CaissonNative = Awaited<ReturnType<typeof caissonNative>>;
