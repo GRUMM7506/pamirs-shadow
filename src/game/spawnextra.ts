@@ -1,3 +1,4 @@
+import {FAULT_RIM,isAuthoredTrailFault} from '../world/trail-fault-rim';
 import {isAuthoredTrailMarks,MARKS_CHALK} from '../world/marks-chalk';
 import { isAuthoredMine,MINE_CACHE } from '../world/mine-hatch';
 import { basinRecordReachable,isAuthoredSettlingBasin } from '../world/expedition-pier-settling-basin';
@@ -182,6 +183,8 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'fannTrail':
       if(expedition&&!atlas&&!p.rush&&isAuthoredTrailMarks(p.def))
         return def.part==='chalk'&&def.x===MARKS_CHALK.x&&def.y===MARKS_CHALK.y?new FannTrail(def.x,def.y,'chalk',true):null;
+      if(expedition&&!atlas&&!p.rush&&isAuthoredTrailFault(p.def))
+        return def.part==='rim'&&def.x===FAULT_RIM.x&&def.y===FAULT_RIM.y?new FannTrail(def.x,def.y,'rim',false,true):null;
       return def.part === 'chalk' || def.part === 'rim' || def.part === 'mirror' || def.part === 'rope' || def.part === 'ledger'
         ? new FannTrail(def.x, def.y, def.part) : null;
     case 'cliffStep': return new CliffStep(p, def.x, def.y, def.manual === true);

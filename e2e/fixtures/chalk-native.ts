@@ -51,7 +51,7 @@ export function chalkProbe(page:Page,rects:readonly Rect[]=[]){
   },{tile:TILE,stone:T.SOLID,flags:chalkFlags,rooms:[marks,fault,ropeRoom],rects});
 }
 export const markGrounded={room:marks,foot:27,wet:false,hp:5,deaths:0,grounded:true} as const;
-export const futureRects=[[0,6,1,5],[13,33,4,1]] as const;
+export const futureRects=[[13,33,4,1]] as const;
 
 export async function reachVadim(j:WellNative){
   await joinBats(j);

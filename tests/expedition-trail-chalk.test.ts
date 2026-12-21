@@ -185,15 +185,18 @@ test('authored coordinates reject stray objects; Classic and other rooms keep th
 
 test('localized journal never promises future Fault; Explore only states room/known outcome',()=>{
   const previous=getRoom(marks.id);
-  if(!previous)putRoom({...marks,rows:Array.from({length:34},()=> '#'.repeat(90))});
-  const s=eligible();
-  for(const lang of ['ru','tg','en'] as const){
-    s.routeGuidance='explore';
-    s.flags[F.chalk]=0;
-    expect(trailMarksJournal(s,lang)).toBe(CHALK_COPY[lang].room);
-    s.flags[F.chalk]=1;
-    expect(trailMarksJournal(s,lang)).toBe(CHALK_COPY[lang].known);
-    s.routeGuidance='help';s.flags[F.rope]=1;
-    expect(trailMarksJournal(s,lang)).toBe(CHALK_COPY[lang].logged);
-  }
+  // This is the sealed-111 scenario even after a live later chapter opens the west seam.
+  putRoom({...marks,rows:Array.from({length:34},()=> '#'.repeat(90))});
+  try{
+    const s=eligible();
+    for(const lang of ['ru','tg','en'] as const){
+      s.routeGuidance='explore';
+      s.flags[F.chalk]=0;
+      expect(trailMarksJournal(s,lang)).toBe(CHALK_COPY[lang].room);
+      s.flags[F.chalk]=1;
+      expect(trailMarksJournal(s,lang)).toBe(CHALK_COPY[lang].known);
+      s.routeGuidance='help';s.flags[F.rope]=1;
+      expect(trailMarksJournal(s,lang)).toBe(CHALK_COPY[lang].logged);
+    }
+  }finally{if(previous)putRoom(previous);}
 });

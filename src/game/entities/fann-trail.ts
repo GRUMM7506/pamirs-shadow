@@ -1,3 +1,5 @@
+import {RIM_COPY} from '../../story/expedition-trail-fault';
+import {FAULT_RIM_SURVEY_TICKS,isAuthoredTrailFault} from '../../world/trail-fault-rim';
 import {CHALK_COPY} from '../../story/expedition-trail-marks';
 import {isAuthoredTrailMarks,MARKS_CHALK} from '../../world/marks-chalk';
 import {routeGuidanceMode} from '../route-guidance';
@@ -100,7 +102,7 @@ export class FannTrail extends Entity {
   private angle = 0;
   private reflectionT = 0;
 
-  constructor(tx: number, ty: number, readonly part: FannTrailPart,private readonly authoredChalk=false) {
+  constructor(tx: number, ty: number, readonly part: FannTrailPart,private readonly authoredChalk=false,private readonly authoredRim=false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -134,24 +136,29 @@ export class FannTrail extends Entity {
     return true;
   }
 
-  private seesChalk(p:Play):boolean {
+  private clearSight(p:Play,tx:number,ty:number):boolean {
     const hero=p.player;
-    const tx=this.x+8,ty=this.y-3;
-    if(Math.abs(hero.cx-tx)>=38||Math.abs(hero.bottom-(this.y+TILE))>2||!hero.onGround||
-      hero.inWater||hero.state!=='normal'||!isAuthoredTrailMarks(p.def)||p.rush)return false;
     const dx=tx-hero.cx,dy=ty-hero.cy,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)));
     for(let i=1;i<=steps;i++)if(p.map.solidRect(hero.cx+dx*i/steps,hero.cy+dy*i/steps,1,1))return false;
     return true;
   }
 
-  private realChalkLight(p:Play):boolean {
+  private seesChalk(p:Play):boolean {
+    const hero=p.player;
+    const tx=this.x+8,ty=this.y-3;
+    if(Math.abs(hero.cx-tx)>=38||Math.abs(hero.bottom-(this.y+TILE))>2||!hero.onGround||
+      hero.inWater||hero.state!=='normal'||!isAuthoredTrailMarks(p.def)||p.rush)return false;
+    return this.clearSight(p,tx,ty);
+  }
+
+  private realTrailLight(p:Play):boolean {
     return p.lighting&&(p.perk('starjump')||(p.has('light')&&p.light>0&&p.input.down('light')));
   }
 
   private updateChalk(p:Play):void {
     const f=p.save.flags,frame=p.input.frame;
     if((f[F.chalk]??0)>0)return;
-    if(p.modal||(f[F.quest]??0)<=0||!this.seesChalk(p)||!this.realChalkLight(p)){
+    if(p.modal||(f[F.quest]??0)<=0||!this.seesChalk(p)||!this.realTrailLight(p)){
       this.warm=0;this.chalkFrame=-1;return;
     }
     if(frame===this.chalkFrame)return; // one exposure per actual input update
@@ -160,7 +167,54 @@ export class FannTrail extends Entity {
     if(++this.warm>=MARKS_CHALK.ticks)this.set(p,F.chalk,CHALK_COPY[p.game.settings.lang].read);
   }
 
+  private rimSurveyVisible(p:Play):boolean {
+    const px=this.x+16,py=this.y-8,hero=p.player;
+    return isAuthoredTrailFault(p.def)&&!p.rush&&Math.abs(hero.cx-px)<42&&
+      Math.abs(hero.cy-py)<30&&this.clearSight(p,px,py);
+  }
+
+  private rimDryEdgeVisible(p:Play):boolean {
+    const x=this.x+(FANN_RIM_DRY_DX+FANN_RIM_DRY_W/2)*TILE,y=this.y+10;
+    return Math.hypot(p.player.cx-x,p.player.cy-y)<150&&this.clearSight(p,x,y);
+  }
+
+  private rimCanRead(p:Play):boolean {
+    const hero=p.player;
+    return hero.onGround&&!hero.inWater&&hero.state==='normal'&&Math.abs(hero.bottom-(this.y+TILE))<=2&&
+      this.rimSurveyVisible(p);
+  }
+
+  private updateAuthoredRim(p:Play):void {
+    const f=p.save.flags,frame=p.input.frame,copy=RIM_COPY[p.game.settings.lang],hero=p.player;
+    if((f[F.rim]??0)>0)return;
+    if(!isAuthoredTrailFault(p.def)||p.rush||(f[F.quest]??0)<=0||(f[F.chalk]??0)<=0){
+      this.surveyed=false;this.warm=0;this.chalkFrame=-1;return;
+    }
+    if(p.modal){
+      this.warm=0;this.chalkFrame=-1;return;
+    }
+    if(!this.surveyed){
+      if(!this.rimCanRead(p)||!this.realTrailLight(p)){
+        this.warm=0;this.chalkFrame=-1;return;
+      }
+      if(frame===this.chalkFrame)return;
+      if(frame!==this.chalkFrame+1)this.warm=0;
+      this.chalkFrame=frame;
+      if(++this.warm<FAULT_RIM_SURVEY_TICKS)return;
+      this.surveyed=true;
+      sound.sfx('blip',.8,.6);
+      p.toastMsg(copy.glimpse,AMBER);
+    }
+    // Light discloses the survey, but does not certify a footing. Both
+    // stone tiles support the full body, and no trapped water touches it.
+    if(hero.state==='normal'&&this.onDryRim(p)&&
+      !p.map.touches(hero.x,hero.y,hero.body.w,hero.body.h,T.WATER)){
+      this.set(p,F.rim,copy.read);
+    }
+  }
+
   override update(p: Play): void {
+    if(this.authoredRim){this.updateAuthoredRim(p);return;}
     if(this.authoredChalk){this.updateChalk(p);return;}
 
     if (this.part === 'ledger') return;
@@ -315,9 +369,10 @@ export class FannTrail extends Entity {
 
     const rim = this.part === 'rim';
     const sameFace=this.authoredChalk&&this.seesChalk(p);
-    const seen = this.authoredChalk?(f[F.chalk]??0)>0:!!f[F[this.part]];
+    const seen = this.authoredChalk||this.authoredRim?(f[F[this.part]]??0)>0:!!f[F[this.part]];
     const revealed = seen || (rim && this.surveyed);
-    const lighting = this.authoredChalk?sameFace&&this.realChalkLight(p):this.near(p)&&p.lighting;
+    const lighting = this.authoredRim?this.rimSurveyVisible(p)&&this.realTrailLight(p)
+      :this.authoredChalk?sameFace&&this.realTrailLight(p):this.near(p)&&p.lighting;
     rock(ctx, x, y, rim);
     // Крупная старая стрелка видна и в темноте. Под ней — мелкая, до света почти стёртая запись.
     ctx.fillStyle = '#96876e';
@@ -325,19 +380,21 @@ export class FannTrail extends Entity {
     line(ctx, x - 6, y - 11, x - 1, y - 17);
     line(ctx, x - 6, y - 11, x, y - 6);
     if (rim) {
-      ctx.fillStyle = lighting || revealed ? '#8faab5' : '#414d65';
+      const showSurvey=!this.authoredRim||this.rimSurveyVisible(p);
+      const showDry=!this.authoredRim||this.rimDryEdgeVisible(p);
+      ctx.fillStyle = lighting || (revealed&&showSurvey) ? '#8faab5' : '#414d65';
       line(ctx, x + 19, y - 21, x + 14, y - 13);
       line(ctx, x + 14, y - 13, x + 20, y - 5);
       line(ctx, x + 20, y - 5, x + 14, y + 11);
       const drop = Math.floor(this.t / 5) % 13;
       ctx.fillRect(x + 16, y + 1 + drop, 1, 2);
-      cuts(ctx, x - 8, y + 2, 1, revealed ? '#a8b6bc' : '#5c596c');
+      if(showSurvey)cuts(ctx, x - 8, y + 2, 1, revealed ? '#a8b6bc' : '#5c596c');
       const dry = x + FANN_RIM_DRY_DX * TILE;
       const dryCenter = dry + FANN_RIM_DRY_W * TILE / 2;
-      ctx.fillStyle = seen ? '#a8c6b5' : '#5c596c';
+      ctx.fillStyle = seen&&showDry ? '#a8c6b5' : '#5c596c';
       ctx.fillRect(dry + 1, y + 15, FANN_RIM_DRY_W * TILE - 2, 1);
-      cuts(ctx, dryCenter - 3, y + 10, 2, revealed ? CHALK : '#656174');
-      if (revealed) {
+      if(showDry&&(!this.authoredRim||revealed))cuts(ctx, dryCenter - 3, y + 10, 2, revealed ? CHALK : '#656174');
+      if (revealed&&showDry) {
         // Две отметки на самом несущем камне, а не над люком. Свет только показывает выбор.
         ctx.fillStyle = seen ? BLUE : '#a2b4ad';
         ctx.fillRect(dryCenter - 5, y + 20, 3, 2);
@@ -358,13 +415,20 @@ export class FannTrail extends Entity {
         const copy=CHALK_COPY[p.game.settings.lang];
         promptLabel(p,x+8,y-40,p.has('light')&&p.light<=0?copy.empty:copy.pale,null);
       }
+    }else if(this.authoredRim){
+      if(!revealed&&!p.modal&&!lighting&&this.rimCanRead(p)&&(f[F.quest]??0)>0&&(f[F.chalk]??0)>0&&
+        routeGuidanceMode(p.save.routeGuidance)!=='explore'){
+        const copy=RIM_COPY[p.game.settings.lang];
+        promptLabel(p,x+8,y-40,p.has('light')&&p.light<=0?copy.empty:copy.pale,null);
+      }
     }else if (!revealed && this.near(p) && !p.lighting)
       promptLabel(p, x + 8, y - 40, `Держи ${actionLabel(p.input, 'light')}`, null);
   }
 
   override lights(p: Play): void {
     if (this.part === 'mirror' && p.save.flags[F.aligned]) p.lightLayer.add(this.x + 63, this.y - 43, 73, BLUE, 0.4);
-    if (this.part === 'rim' && (this.surveyed || p.save.flags[F.rim]))
+    if (this.part === 'rim' && (this.surveyed || (this.authoredRim?(p.save.flags[F.rim]??0)>0:p.save.flags[F.rim]))&&
+      (!this.authoredRim||this.rimDryEdgeVisible(p)))
       p.lightLayer.add(this.x + (FANN_RIM_DRY_DX + FANN_RIM_DRY_W / 2) * TILE, this.y + 13, 27, BLUE, 0.18);
   }
 }

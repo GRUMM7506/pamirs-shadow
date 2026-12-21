@@ -1,5 +1,6 @@
 import { BAT_HALL, BAT_HALL_LAYOUT } from '../world/expedition-bat-hall';
-import { TRAIL_MARKS_ROOM } from '../world/expedition-trail-marks';
+import { TRAIL_MARKS_LAYOUT, TRAIL_MARKS_ROOM } from '../world/expedition-trail-marks';
+import { TRAIL_FAULT_ROOM } from '../world/expedition-trail-fault';
 import { FANN_TRAIL } from '../world/fann-trail';
 import { isAuthoredVadimSomon,VADIM_SOMON } from '../world/bats-vadim';
 import { MILL_BAG_CHUTE_ROOM,isAuthoredMillBagChute } from '../world/expedition-mill-bag-chute';
@@ -677,8 +678,13 @@ export class Play implements Scene, PlayerHost {
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;
     // A direct archived Marks checkpoint can predate the scheme. Recover
     // on the quiet side of Vadim's room without inventing quest progress.
+    const hasTrailScheme=(this.save.flags[FANN_TRAIL.quest]??0)>0;
+    const recoverFault=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TRAIL_FAULT_ROOM&&
+      (!hasTrailScheme||(this.save.flags[FANN_TRAIL.chalk]??0)<=0);
+    const recoverFaultToMarks=recoverFault&&hasTrailScheme;
     const recoverTrailMarks=expedition&&!atlas&&!this.rush&&entry==='save'&&
-      id===TRAIL_MARKS_ROOM&&(this.save.flags[FANN_TRAIL.quest]??0)<=0;
+      (id===TRAIL_MARKS_ROOM||recoverFault)&&!hasTrailScheme;
+    if(recoverFaultToMarks)id=this.save.room=this.save.saveId=TRAIL_MARKS_ROOM;
     if(recoverTrailMarks)id=this.save.room=this.save.saveId=BAT_HALL;
     // Imported workshop addresses may predate the request or either way out
     // of Daylight. Let the existing Panjakent recovery choose the safe shore.
@@ -844,8 +850,10 @@ export class Play implements Scene, PlayerHost {
         this.map.get(Math.floor(ax),af) === T.SOLID && !this.map.solidRect(ax*TILE-MOVE.hitboxW/2,af*TILE-MOVE.hitboxH,MOVE.hitboxW,MOVE.hitboxH);
       const sx = sp ? sp.x * TILE + TILE / 2 - MOVE.hitboxW / 2 : alleyDry ? ax*TILE-MOVE.hitboxW/2 : alleyFallback ? 3 * TILE : 40;
       const sy = sp ? (sp.y + 1) * TILE - MOVE.hitboxH : alleyDry ? af*TILE-MOVE.hitboxH : alleyFallback ? 15 * TILE - MOVE.hitboxH : 40;
-      p.place(recoverTrailMarks?(BAT_HALL_LAYOUT.vadim.x+3.5)*TILE-MOVE.hitboxW/2:sx,
-        recoverTrailMarks?(BAT_HALL_LAYOUT.vadim.y+1)*TILE-MOVE.hitboxH:sy);
+      const restore=recoverTrailMarks
+        ? {x:BAT_HALL_LAYOUT.vadim.x+3.5,floor:BAT_HALL_LAYOUT.vadim.y+1}
+        : recoverFaultToMarks?{x:TRAIL_MARKS_LAYOUT.crystal.x-.5,floor:TRAIL_MARKS_LAYOUT.shelterFloor}:null;
+      p.place(restore?restore.x*TILE-MOVE.hitboxW/2:sx,restore?restore.floor*TILE-MOVE.hitboxH:sy);
       p.body.vx = 0;
       p.body.vy = 0;
       p.state = 'normal';
@@ -859,7 +867,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverTrailMarks || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverTrailMarks || recoverFaultToMarks || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
       this.save.flags.fj_sharif_open = 1;
       this.autosave();

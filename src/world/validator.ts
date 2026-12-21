@@ -1,3 +1,4 @@
+import { isAuthoredTrailFault } from './expedition-trail-fault';
 import { isAuthoredTrailMarks } from './expedition-trail-marks';
 import { isAuthoredBatHall } from './expedition-bat-hall';
 import { isAuthoredMine, MINE_HATCH, MINE_HATCH_FLAG } from './mine-hatch';
@@ -709,7 +710,8 @@ export function validateWorld(
           const dry = { x: e.x + FANN_RIM_DRY_DX, y: e.y, w: FANN_RIM_DRY_W };
           for (let i = 0; i < dry.w; i++)
             if (r.tiles[(dry.y + 1) * r.w + dry.x + i] !== T.SOLID) errors.push(`Нет сухой опоры у обвала (${r.def.id})`);
-          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rim, need: ['ab:light', 'flag:' + F.quest], stand: dry });
+          keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rim,
+            need: ['ab:light', 'flag:' + F.quest, ...(isAuthoredTrailFault(r.def)?['flag:'+F.chalk]:[])], stand: dry });
         }
         if (e.part === 'mirror') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.aligned, need: ['ab:light', 'flag:' + F.chalk, 'flag:' + F.rim] });
         if (e.part === 'rope') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + F.rope, need: 'flag:' + F.aligned });

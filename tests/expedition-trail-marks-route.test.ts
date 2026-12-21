@@ -1,3 +1,4 @@
+import { trailFault } from '../src/world/expedition-trail-fault';
 import { expect,test,vi } from 'vitest';
 import { TILE } from '../src/config';
 import { Input,type Action } from '../src/engine/input';
@@ -115,12 +116,16 @@ function returnHall(j:Walker){
   j.until(()=>j.p.def.id===BAT_HALL,290,'right');
   expect([foot(j),j.p.hp,j.wetFrames()],j.status()).toEqual([28,5,0]);
 }
-test('111 exact two-way authored seam, cache roof contiguous, and future boundaries remain hard stone',()=>{
+test('Marks keeps both real gated routes, old cache roof, and future Rope stone',()=>{
   expect(checkRoomShape(trailMarks)).toEqual([]);
   expect([trailMarks.x,trailMarks.y,trailMarks.footprint]).toEqual([-24,13,['111','100']]);
   for(const mouths of [previewOpenings(batHall,trailMarks,-1,1),previewOpenings(trailMarks,batHall,3,0)]) {
     expect(mouths).toHaveLength(4);
     expect(mouths.every(m=>m.gates.length===1&&m.gates[0]===F.quest&&!m.verticalTravel)).toBe(true);
+  }
+  for(const mouths of [previewOpenings(trailMarks,trailFault,-1,0),previewOpenings(trailFault,trailMarks,3,1)]){
+    expect(mouths).toHaveLength(4);
+    expect(mouths.every(m=>m.gates.length===1&&m.gates[0]===F.chalk&&!m.verticalTravel)).toBe(true);
   }
   const bats=parseRoom(batHall).map,{map,ents}=parseRoom(trailMarks);
   for(let x=0;x<=11;x++){
@@ -130,9 +135,9 @@ test('111 exact two-way authored seam, cache roof contiguous, and future boundar
   for(let x=5;x<=11;x++)for(let y=29;y<=30;y++)expect(bats.get(x,y)).toBe(T.FAKE);
   for(const b of boundaries(trailMarks))for(let k=0;k<b.length;k++){
     const x=b.x+(b.dy?k:0),y=b.y+(b.dx?k:0);
-    expect(map.get(x,y),x+','+y).toBe(x===89&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((x===89||x===0)&&y>=6&&y<=10?T.EMPTY:T.SOLID);
   }
-  for(const id of ['k_trail_fault','k_trail_rope'])expect(EXPEDITION.some(r=>r.id===id)).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='k_trail_rope')).toBe(false);
   for(const {x,y} of [TRAIL_MARKS_LAYOUT.chalk,TRAIL_MARKS_LAYOUT.crystal]){
     expect(map.get(x,y+1)).toBe(T.SOLID);
     for(const d of [0,1,2])expect(map.get(x,y-d)).toBe(T.EMPTY);
@@ -206,7 +211,7 @@ test('stale direct continue puts only missing, zero or negative schemes in Vadim
       .toEqual([43,[BAT_PURSE],['wall','light'],q,1,7,{room:TRAIL_MARKS_ROOM,x:33,y:229,amount:4}]);
   }
 });
-test('historical Fault and Rope flags do not puncture either future face or trap the live return',()=>{
+test('historical Rope flag cannot puncture the lower future face or trap the live return',()=>{
   const s=newSave();s.abilities=['dash','wall','pogo','light'];s.flags[F.quest]=2;
   for(const key of [F.chalk,F.rim,F.aligned,F.rope])s.flags[key]=1;
   const j=batApproach(s);

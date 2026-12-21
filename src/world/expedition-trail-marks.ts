@@ -6,7 +6,7 @@ export { isAuthoredTrailMarks } from './marks-chalk';
 export const TRAIL_MARKS_ROOM='k_trail_marks';
 export const TRAIL_MARKS_LAYOUT={
   mask:['111','100'],
-  entrance:[89,6,10], chalk:{x:MARKS_CHALK.x,y:MARKS_CHALK.y}, crystal:{x:16,y:26},
+  entrance:[89,6,10], fault:[0,6,10], chalk:{x:MARKS_CHALK.x,y:MARKS_CHALK.y}, crystal:{x:16,y:26},
   shelterFloor:27, stairs:[11,14,17,20,23,26],
 } as const;
 
@@ -14,8 +14,8 @@ const m=TRAIL_MARKS_LAYOUT;
 export const trailMarks=build(TRAIL_MARKS_ROOM,'Камни с мелом',-24,13,[...m.mask],{
   piers:[],sealBoundaries:true,
   blocks:[
-    // A broad abutment plugs the old direction before the open bend, not
-    // at the far side of a false corridor. No mouth to the Fault or Rope yet.
+    // The broad abutment and floor frame the single dry collar to the Fault.
+    // The lower face to the Rope remains bedrock.
     [1,1,17,16],[18,1,31,4],[32,1,50,5],[51,1,67,4],[68,1,88,5],
     [27,11,88,16],[58,9,65,10],
     [1,17,6,32],[7,17,17,22],[27,17,28,26],[7,27,28,32],
@@ -23,9 +23,10 @@ export const trailMarks=build(TRAIL_MARKS_ROOM,'Камни с мелом',-24,13
   // The small ledge at f26 makes the near edge of the reading floor a
   // practical ordinary-jump return, even with an empty lamp.
   steps:m.stairs.map((floor):[number,number,number]=>[floor===26?20:18,26,floor]),
-  openings:[[m.entrance[0],m.entrance[1],m.entrance[0],m.entrance[2]]],
+  openings:[[m.entrance[0],m.entrance[1],m.entrance[0],m.entrance[2]],[m.fault[0],m.fault[1],17,m.fault[2]]],
 },[
   {type:'start',x:82,y:10},
+  {type:'gate',x:m.fault[0],y:m.fault[1],h:5,flag:FANN_TRAIL.chalk,style:'bars'},
   {type:'gate',x:m.entrance[0],y:m.entrance[1],h:5,flag:FANN_TRAIL.quest,style:'bars'},
   {type:'fannTrail',...m.chalk,part:'chalk'},
   {type:'crystal',...m.crystal},

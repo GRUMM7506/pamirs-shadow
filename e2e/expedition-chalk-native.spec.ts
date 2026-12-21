@@ -7,7 +7,7 @@ import {BIT} from '../src/engine/input';
 import {FannTouch,type FannWindow} from './fann-input';
 import {acceptedTouch,auditTouches} from './fixtures/well-native';
 import {advanceTalk,approachActor,bats,entry,L,R,readBats,scheme,useAllFuel} from './fixtures/bats-native';
-import {attack,backToBats,chalkBoot,chalkProbe,crossToMarks,descendToMark,dryCharge,futureRects,light,markGrounded,marks,markStance,reachMarksLadder,reachVadim,riseFromMark} from './fixtures/chalk-native';
+import {attack,backToBats,chalkBoot,chalkProbe,crossToMarks,descendToMark,dryCharge,futureRects,light,markGrounded,marks,markStance,reachVadim,riseFromMark} from './fixtures/chalk-native';
 
 test.use({serviceWorkers:'block'});
 
@@ -39,7 +39,7 @@ test('Chalk • the real western gate stays closed through the last unconfirmed 
   await crossToMarks(j);
   const there=await chalkProbe(page,futureRects);
   expect(there,JSON.stringify(there)).toMatchObject({room:marks,foot:11,hp:5,coins:41,flags:{[F.quest]:1,[F.chalk]:0,[F.rope]:0},
-    stone:[true,true],visited:[marks],collected:[]});
+    stone:[true],visited:[marks],collected:[]});
   await j.capture(info,'chalk-real-arrival-with-vadim-scheme-no-other-witness');
   await backToBats(j);
   expect(await readBats(page)).toMatchObject({room:bats,feet:28,hp:5,coins:41,collected:[]});
@@ -53,7 +53,7 @@ for(const progress of [1,2] as const){
     await crossToMarks(j);
     await j.drive([],73);
     expect(await chalkProbe(page,futureRects)).toMatchObject({room:marks,foot:11,skills:[],lit:false,coins:41,hp:5,
-      flags:{[F.quest]:progress,[F.chalk]:0,[F.rim]:0,[F.rope]:0},stone:[true,true],visited:[marks],collected:[]});
+      flags:{[F.quest]:progress,[F.chalk]:0,[F.rim]:0,[F.rope]:0},stone:[true],visited:[marks],collected:[]});
     await backToBats(j);
     await j.capture(info,'chalk-archive-scheme-'+progress+'-real-native-return');
   });
@@ -127,7 +127,7 @@ test('Chalk • 19 native lit ticks never commit, a dark tick and walking away r
   await markStance(j);
   const dark=await chalkProbe(page,futureRects);
   expect(dark,JSON.stringify(dark)).toMatchObject({...markGrounded,lit:false,lang:'tg',mark:{warm:0,sameFace:true},
-    flags:{[F.quest]:1,[F.chalk]:0,[F.rope]:0},stone:[true,true]});
+    flags:{[F.quest]:1,[F.chalk]:0,[F.rope]:0},stone:[true]});
   await j.capture(info,'chalk-unreadable-before-active-light-on-same-footing');
 
   const short=await dryCharge(page,j,19,19);
@@ -144,7 +144,7 @@ test('Chalk • 19 native lit ticks never commit, a dark tick and walking away r
   expect(before).toMatchObject({flags:{[F.chalk]:0,[F.rim]:0,[F.aligned]:0,[F.rope]:0},writes:dark.writes});
   await dryCharge(page,j,1,20);
   const read=await chalkProbe(page,futureRects);
-  expect(read,JSON.stringify(read)).toMatchObject({...markGrounded,coins:41,collected:[],stone:[true,true],
+  expect(read,JSON.stringify(read)).toMatchObject({...markGrounded,coins:41,collected:[],stone:[true],
     flags:{[F.quest]:1,[F.chalk]:1,[F.rim]:0,[F.aligned]:0,[F.rope]:0},writes:dark.writes+1});
   expect(read.toast).toMatch(/нишон|ду/iu);
   await j.drive([],8);
@@ -161,7 +161,7 @@ test('Chalk • 19 native lit ticks never commit, a dark tick and walking away r
   await descendToMark(j);
   await markStance(j);
   const restored=await chalkProbe(page,futureRects);
-  expect(restored).toMatchObject({...markGrounded,lit:false,flags:{[F.chalk]:1,[F.rope]:0},stone:[true,true],visited:[marks],coins:41});
+  expect(restored).toMatchObject({...markGrounded,lit:false,flags:{[F.chalk]:1,[F.rope]:0},stone:[true],visited:[marks],coins:41});
   await j.capture(info,'chalk-permanent-marks-restored-on-actual-revisit');
 });
 
@@ -190,7 +190,7 @@ test('Chalk • empty charog cannot mark until a real nearby crystal strike refi
   await markStance(j);
   await dryCharge(page,j,20,20);
   const read=await chalkProbe(page,futureRects);
-  expect(read).toMatchObject({room:marks,lang:'en',flags:{[F.quest]:1,[F.chalk]:1,[F.rope]:0},stone:[true,true]});
+  expect(read).toMatchObject({room:marks,lang:'en',flags:{[F.quest]:1,[F.chalk]:1,[F.rope]:0},stone:[true]});
   expect(read.toast).toMatch(/notches|chalk|marks/iu);
   await j.capture(info,'chalk-english-read-after-real-refill');
 });
@@ -220,27 +220,19 @@ test('Chalk • actual opposite upper ledge blocks passive Star, but proper face
   await markStance(j);
   await j.drive([],30);
   const proper=await chalkProbe(page,futureRects);
-  expect(proper,JSON.stringify(proper)).toMatchObject({...markGrounded,star:true,lit:true,skills:[],stone:[true,true],
+  expect(proper,JSON.stringify(proper)).toMatchObject({...markGrounded,star:true,lit:true,skills:[],stone:[true],
     mark:{sameFace:true,rayBlocked:false,warm:20},flags:{[F.quest]:1,[F.chalk]:1,[F.rim]:0,[F.rope]:0}});
   expect(await j.save()).toMatchObject({flags:{[F.chalk]:1},abilities:[]});
   await j.capture(info,'chalk-passive-star-on-the-true-face-only');
 });
 
 for(const have of ['neither','old-complete'] as const){
-  test('Chalk • actual future faces remain stone with '+have+' old proof',async({page},info)=>{
+  test('Chalk • actual future Rope face remains stone with '+have+' old proof',async({page},info)=>{
     const flags:Record<string,number>=have==='old-complete'?{[F.quest]:2,[F.chalk]:1,[F.rim]:1,[F.aligned]:1,[F.rope]:1}:{[F.quest]:1};
     const j=await chalkBoot(page,{abilities:['light','dash','pogo','wall','double','swim'],flags});
     await j.boot();
     await reachVadim(j);
     await crossToMarks(j);
-    await reachMarksLadder(j);
-    await j.walk(19.25,.22);
-    await j.drive([L,'KeyC'],25);
-    const top=await chalkProbe(page,futureRects);
-    expect(top,JSON.stringify(top)).toMatchObject({room:marks,foot:11,stone:[true,true],visited:[marks],hp:5});
-    expect(top.x).toBeLessThan(19.1);
-    expect(top.x).toBeGreaterThan(17.9);
-    await j.capture(info,'chalk-west-fault-is-a-stone-abutment-'+have);
     await descendToMark(j,23);
     await j.walk(18.55,.21);
     await j.drive([light],37);
@@ -260,7 +252,7 @@ for(const have of ['neither','old-complete'] as const){
     await j.drive(['ArrowDown','KeyX'],24);
     await j.drive([],28);
     const lower=await chalkProbe(page,futureRects);
-    expect(lower,JSON.stringify(lower)).toMatchObject({...markGrounded,stone:[true,true],visited:[marks],flags});
+    expect(lower,JSON.stringify(lower)).toMatchObject({...markGrounded,stone:[true],visited:[marks],flags});
     await j.capture(info,'chalk-floor-remains-stone-over-future-rope-'+have);
     await riseFromMark(j);
     await backToBats(j);
