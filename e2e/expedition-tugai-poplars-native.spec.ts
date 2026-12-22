@@ -22,7 +22,7 @@ test('Turanga Grove • actual no-ability old Camp and Reeds entrance, dry over 
   expect(reedsBefore).toMatchObject({room:reeds,stones:{reeds:false,reedFoliage:true,reedCity:true},oldReedPurseExists:true});
   await reedsIntoGrove(j,()=>j.capture(info,'126-actual-reeds-lower-shaft-and-supported-reciprocal-treads'));
   const arrived=await readPoplars(page);
-  expect(arrived).toMatchObject({room:poplars,stones:{grove:false,den:false,swamp:false,oxbow:true},abilities:[],coins:old.coins,
+  expect(arrived).toMatchObject({room:poplars,stones:{grove:false,den:false,swamp:false,oxbow:false},abilities:[],coins:old.coins,
     collected:old.collected,...healthy});
   expect(arrived.pouches.map(e=>e.key).sort()).toEqual([...oldPouches].sort());
   expect(arrived.pouches.every(e=>e.concealed)).toBe(true);
@@ -54,14 +54,14 @@ test('Turanga Grove • the old purse corridor cannot bypass the real Den entran
   await j.walk(15.5,.24);
   await j.drive([L],62);
   const walked=await readPoplars(page);
-  expect(walked).toMatchObject({room:poplars,stones:{den:false,swamp:false,oxbow:true},...healthy});
+  expect(walked).toMatchObject({room:poplars,stones:{den:false,swamp:false,oxbow:false},...healthy});
   await j.drive([],7);
   await j.drive([L,DASH],1);
   const pulse=await readPoplars(page);
   expect(pulse.dashCooldown).toBeGreaterThan(walked.dashCooldown);
   await j.drive([L],45);
   const dashed=await readPoplars(page);
-  expect(dashed).toMatchObject({room:poplars,stones:{den:false,swamp:false,oxbow:true},...healthy});
+  expect(dashed).toMatchObject({room:poplars,stones:{den:false,swamp:false,oxbow:false},...healthy});
   expect(dashed.x).toBeCloseTo(14.3125,1);
   expect(dashed.flags[survey]).toBe(0);
   expect(dashed.visits).not.toContain(den);
@@ -97,7 +97,7 @@ test('Turanga Grove • trusted Tajik one-thumb Down passes the real Reeds apert
     for(let i=0;i<16&&(await readPoplars(page)).room!==poplars;i++)await advance(6);
     await touch.release(false,advance);
     await j.drive([],20);
-    expect(await readPoplars(page)).toMatchObject({room:poplars,stones:{grove:false,den:false,swamp:false,oxbow:true},...healthy});
+    expect(await readPoplars(page)).toMatchObject({room:poplars,stones:{grove:false,den:false,swamp:false,oxbow:false},...healthy});
     const after=await read();
     expect(after).toMatchObject({synthetic:0,keyboard:before.keyboard,maxActive:1});
     expect(after.trusted.pointerdown??0).toBeGreaterThan(before.trusted.pointerdown??0);

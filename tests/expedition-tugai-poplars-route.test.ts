@@ -142,10 +142,15 @@ test('voluntary search reveals only the two historic +5 purses; old keys preserv
     const r=fixture(deserialize(serialize(s)),'t_poplars',16.5,27.375,false);r.tick(14);
     expect(r.p.ents.filter(e=>e instanceof CoinCache)).toHaveLength(0);
     expect(r.p.save.coins).toBe(s.coins);
-    if(!prior){
-      walk(j,32.5);
-      expect([j.p.hp,foot(j)],j.status()).toEqual([5,28]);
+    // Walk the old shelf all the way back, including the mouth of the new
+    // shaft. Only deliberate Down may leave this level.
+    const feet:number[]=[];
+    for(let i=0;i<220&&j.x()<40.5;i++){
+      j.tick(1,'right');feet.push(foot(j));
     }
+    expect(j.x(),j.status()).toBeGreaterThanOrEqual(40.5);
+    expect([...new Set(feet)],j.status()).toEqual([28]);
+    expect([j.p.hp,j.p.player.inWater],j.status()).toEqual([5,false]);
   }
 },25000);
 
@@ -216,17 +221,20 @@ test('live grove has exact narrow map faces and preserves the precise reciprocal
   const {boundaries,checkRoomShape,parseRoom}=await import('../src/world/room');
   const {previewOpenings}=await import('../src/world/preview-passages');
   const get=(id:string)=>EXPEDITION.find(r=>r.id===id);
-  const d=get('t_poplars')!,reeds=get('t_reeds')!,den=get('t_den')!,{map,ents}=parseRoom(d);
+  const d=get('t_poplars')!,reeds=get('t_reeds')!,den=get('t_den')!,oxbow=get('t_oxbow')!,{map,ents}=parseRoom(d);
   expect([d.x,d.y,d.footprint]).toEqual([10,9,['0111','1100','0111']]);
   expect(checkRoomShape(d)).toEqual([]);
   for(const b of boundaries(d))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe((x>=73&&x<=76&&y===0)||(x===119&&y>=6&&y<=10)||(x===0&&y>=23&&y<=27)?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x>=73&&x<=76&&y===0)||(x===119&&y>=6&&y<=10)||(x===0&&y>=23&&y<=27)||(y===50&&x>=43&&x<=46)?T.EMPTY:T.SOLID);
   }
   expect(ents.filter(e=>e.type==='enemy')).toMatchObject([{kind:'hopper',x:51,y:25}]);
   expect(ents.filter(e=>e.type==='coins').map(e=>e.key)).toEqual(TUGAI_POPLAR_PURSES.map(p=>p.key));
   expect(ents.some(e=>e.type==='secret'||e.type==='save')).toBe(false);
-  expect(get('t_oxbow')).toBeUndefined();
+  for(const seam of [previewOpenings(d,oxbow,1,3),previewOpenings(oxbow,d,0,-1)]){
+    expect(seam).toHaveLength(3);
+    expect(seam.every(s=>s.verticalTravel&&s.gates.length===0)).toBe(true);
+  }
   for(const seam of [previewOpenings(d,den,-1,1),previewOpenings(den,d,3,0)]){
     expect(seam).toHaveLength(4);
     expect(seam.every(s=>!s.verticalTravel&&s.gates.length===0)).toBe(true);

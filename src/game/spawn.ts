@@ -1,3 +1,4 @@
+import {isAuthoredTugaiOxbow,oxbowCacheEntered,oxbowVesselEntered,TUGAI_OXBOW_COINS,TUGAI_OXBOW_LAYOUT,TUGAI_OXBOW_SECRET,TUGAI_OXBOW_VESSEL} from '../world/tugai-oxbow-route';
 import {isAuthoredTugaiDen,tugaiBoarWon,tugaiDenHeartEntered,TUGAI_DEN_HEART,TUGAI_DEN_LAYOUT} from '../world/tugai-den-route';
 import {isAuthoredTugaiSwamp,swampHeartEntered,TUGAI_SWAMP_HEART,TUGAI_SWAMP_LAYOUT} from '../world/tugai-swamp-route';
 import {isAuthoredTugaiPoplars,poplarCacheEntered,TUGAI_POPLAR_PURSES} from '../world/tugai-poplar-route';
@@ -139,6 +140,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if(poplar)
         return !p.rush&&def.concealed===true&&def.purse===true&&poplar.x===x&&poplar.y===y&&poplar.amount===def.amount
           ?new CoinCache(x,y,poplar.amount,key,true,host=>poplarCacheEntered(host.player)):null;
+      if(key===TUGAI_OXBOW_COINS&&expedition&&!atlas&&isAuthoredTugaiOxbow(p.def)){
+        const [px,py]=TUGAI_OXBOW_LAYOUT.purse;
+        if(p.rush||x!==px||y!==py||def.amount!==40||def.purse!==true||def.concealed!==true)return null;
+        return new CoinCache(x,y,40,key,true,host=>oxbowCacheEntered(host.player));
+      }
       if(key===MINE_CACHE.purse.key&&expedition&&!atlas&&!p.rush&&isAuthoredMine(p.def)) {
         if(x!==MINE_CACHE.purse.x||y!==MINE_CACHE.purse.y||def.purse!==true||def.amount!==MINE_CACHE.purse.amount)return null;
         return new CoinCache(x,y,MINE_CACHE.purse.amount,key,true,host=>mineCacheEntered(host.player));
@@ -159,6 +165,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'vessel': {
       const key = collected(def.type);
       if(!key)return null;
+      if(def.type==='vessel'&&key===TUGAI_OXBOW_VESSEL&&expedition&&!atlas&&isAuthoredTugaiOxbow(p.def)){
+        const [vx,vy]=TUGAI_OXBOW_LAYOUT.vessel;
+        if(p.rush||x!==vx||y!==vy||def.concealed!==true)return null;
+        return new Upgrade(x,y,'vessel',key,host=>host.has('swim')&&oxbowVesselEntered(host.player));
+      }
       if(def.type==='heart'&&key===TUGAI_DEN_HEART&&expedition&&!atlas&&isAuthoredTugaiDen(p.def)){
         const [hx,hy]=TUGAI_DEN_LAYOUT.heart;
         if(p.rush||def.concealed!==true||x!==hx||y!==hy)return null;
@@ -270,6 +281,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new Whisper(x, y, num(def.w, 1), num(def.h, 2), str(def.key, ''));
     case 'secret': {
       const key=str(def.key,""),w=num(def.w,2),h=num(def.h,2);
+      if(key===TUGAI_OXBOW_SECRET&&expedition&&!atlas&&isAuthoredTugaiOxbow(p.def)){
+        const [l,t,r,b]=TUGAI_OXBOW_LAYOUT.blind;
+        if(p.rush||x!==l||y!==t||w!==r-l+1||h!==b-t+1||def.concealSense!==true)return null;
+        return new SecretZone(p,x,y,w,h,key,true,host=>oxbowCacheEntered(host.player));
+      }
       if(key===PAMIR_ROAD_CACHE.zone.key&&expedition&&!atlas) {
         const a=PAMIR_ROAD_CACHE.zone;
         if(p.rush||!isAuthoredPamirRoad(p.def)||x!==a.x||y!==a.y||w!==a.w||h!==a.h||def.concealSense!==true)return null;

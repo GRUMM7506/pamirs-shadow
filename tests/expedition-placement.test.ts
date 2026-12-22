@@ -16,6 +16,7 @@ import { isAuthoredHisorTower } from '../src/world/expedition-hisor-tower';
 import { isAuthoredReedSea,REED_SEA_LAYOUT,REED_SEA_PURSE } from '../src/world/expedition-reed-sea';
 import { isAuthoredTugaiPoplars, TUGAI_POPLAR_PURSES } from '../src/world/tugai-poplar-route';
 import { isAuthoredTugaiCamp, TUGAI_CAMP_LAYOUT } from '../src/world/expedition-tugai-camp';
+import {isAuthoredTugaiOxbow,TUGAI_OXBOW_COINS,TUGAI_OXBOW_LAYOUT,TUGAI_OXBOW_SECRET,TUGAI_OXBOW_VESSEL} from '../src/world/tugai-oxbow-route';
 import { isAuthoredTugaiDen,TUGAI_DEN_HEART,TUGAI_DEN_LAYOUT } from '../src/world/tugai-den-route';
 import { isAuthoredTugaiSwamp, TUGAI_SWAMP_LAYOUT, TUGAI_SWAMP_HEART } from '../src/world/tugai-swamp-route';
 import { expect, test } from 'vitest';
@@ -98,6 +99,23 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect([e.x,e.y,e.purse,e.amount,e.key],label).toEqual([x,y,true,5,'coins:k_drip:15,8']);
         expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
         expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
+      if(isAuthoredTugaiOxbow(room)&&['coins','secret','vessel'].includes(e.type)){
+        if(e.type==='coins'){
+          const [x,y]=TUGAI_OXBOW_LAYOUT.purse;
+          expect([e.x,e.y,e.key,e.amount,e.purse,e.concealed],label).toEqual([x,y,TUGAI_OXBOW_COINS,40,true,true]);
+          expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
+        }else if(e.type==='vessel'){
+          const [x,y]=TUGAI_OXBOW_LAYOUT.vessel;
+          expect([e.x,e.y,e.key,e.concealed],label).toEqual([x,y,TUGAI_OXBOW_VESSEL,true]);
+          expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
+        }else{
+          const [l,t,r,b]=TUGAI_OXBOW_LAYOUT.blind;
+          expect([e.x,e.y,e.w,e.h,e.key,e.concealSense],label).toEqual([l,t,r-l+1,b-t+1,TUGAI_OXBOW_SECRET,true]);
+          for(let y=t;y<=b;y++)for(let x=l;x<=r;x++)expect(map.get(x,y),label).toBe(T.FAKE);
+        }
+        expect(ents.filter(o=>o.type===e.type),label).toHaveLength(1);
         continue;
       }
       if (isAuthoredTugaiDen(room) && e.type==='heart' && e.key===TUGAI_DEN_HEART) {
