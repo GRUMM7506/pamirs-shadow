@@ -1,3 +1,5 @@
+import { SitoraLens,SpyShoreGate } from './entities/sitora-lens';
+import { SPY_LAYOUT,isAuthoredSpy } from '../world/spy-route';
 import { RiggerKnot,RiggerFloatPost } from './entities/rigger';
 import { RIGGER_LAYOUT,isAuthoredRigger } from '../world/rigger-route';
 import { FannOiler,FannOilerBell } from './entities/fann-oiler';
@@ -69,7 +71,7 @@ import { isAuthoredStoneShelter } from '../world/expedition-stone-shelter';
 import { ShelterRibbons } from './entities/shelter-ribbons';
 import { isAuthoredBeachOverlook } from '../world/expedition-beach-overlook';
 import { BeachSafety, BeachShoreWindow } from './entities/beach-safety';
-import { isAuthoredUpperPier } from '../world/expedition-upper-pier';
+import { isAuthoredUpperPier,UPPER_PIER_NET } from '../world/expedition-upper-pier';
 import { UpperPierCrane } from './entities/upper-pier-crane';
 import { WaterGaugeRope } from './entities/water-gauge-rope';
 import { FannSaltCage, FannSaltCall } from './entities/fann-salt-lift';
@@ -97,6 +99,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'spyLens': {
+      const [tx,ty]=SPY_LAYOUT.lens;
+      return expedition&&!atlas&&!p.rush&&isAuthoredSpy(p.def)&&x===tx&&y===ty?new SitoraLens(x,y):null;
+    }
     case 'riggerKnot': {
       const [tx,ty]=RIGGER_LAYOUT.knot;
       return expedition&&!atlas&&!p.rush&&isAuthoredRigger(p.def)&&x===tx&&y===ty?new RiggerKnot(x,y):null;
@@ -317,6 +323,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0),
         def.always === true || (typeof def.steadyFlag === 'string' && !!p.save.flags[def.steadyFlag]));
     case 'gate': {
+      if(expedition&&!atlas&&!p.rush&&def.flag===UPPER_PIER_NET){
+        const face=isAuthoredSpy(p.def)?SPY_LAYOUT.beach.spy:isAuthoredBeachOverlook(p.def)?SPY_LAYOUT.beach.beach:null;
+        if(face&&x===face[0]&&y===face[1]&&def.h===face[2]-y+1&&(def.w??1)===1)
+          return new SpyShoreGate(p,x,y,face[2]-y+1,UPPER_PIER_NET,'shutter');
+      }
       if(def.concealedCampSeal===true&&def.flag===CAMP_LEDGE_SEAL_FLAG&&expedition&&!atlas&&
         isPamirCampLedge(p.def)&&x===LEDGE_CAMP_FACE[0]&&y===LEDGE_CAMP_FACE[1])
         return new ConcealedCampGate(p,x,y,LEDGE_CAMP_FACE[2]-y+1,CAMP_LEDGE_SEAL_FLAG,'stone');

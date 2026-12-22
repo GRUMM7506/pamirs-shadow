@@ -1,4 +1,5 @@
 import { build } from './expedition-build';
+import { SPY_LAYOUT as S } from './spy-route';
 import { UPPER_PIER_NET, UPPER_PIER_ROOM, upperPierCheckpoint } from './expedition-upper-pier';
 import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
 
@@ -8,7 +9,7 @@ export const BEACH_OVERLOOK_MASK=['111000','001000','111110','000011','000001','
 export const BEACH_OVERLOOK_LAYOUT={
   crown:[0,40,44], entry:[6,44], windows:[119,128,139], edge:[138,48],
   safety:[160,95], cliffs:[163,166,101], cliffsCatch:[163,166,99],
-  futureHorn:[13,16,0],futureSpy:[150,74,78],futureWheel:[179,57,61],
+  futureHorn:[13,16,0],futureSpy:S.beach.beach,futureWheel:[179,57,61],
 } as const;
 
 export function isAuthoredBeachOverlook(d:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
@@ -29,8 +30,12 @@ const chambers:readonly Box[]=[
   [139,43,148,58],[142,49,160,59],[150,54,170,61],
   [157,57,170,95],[156,91,172,95],
 ];
-function stoneFor(cliffsLink:boolean,wheelLink:boolean):Box[] {
- const cut=[...chambers,...(cliffsLink?[[163,96,166,100] as Box]:[]),...(wheelLink?[[168,55,178,61] as Box]:[])];
+function stoneFor(cliffsLink:boolean,wheelLink:boolean,spyLink:boolean):Box[] {
+ const cut=[...chambers,
+   ...(cliffsLink?[[163,96,166,100] as Box]:[]),
+   ...(wheelLink?[[168,55,178,61] as Box]:[]),
+   ...(spyLink?[[151,74,152,78],[153,71,156,78]] as Box[]:[]),
+ ];
  const stone:Box[]=[];
  for(let y=1;y<6*CELL_H-1;y++){
   const own=(x:number)=>BEACH_OVERLOOK_MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1';
@@ -45,7 +50,7 @@ function stoneFor(cliffsLink:boolean,wheelLink:boolean):Box[] {
  return stone;
 }
 
-export function makeBeachOverlook(crownLink=false,cliffsLink=false,wheelLink=false):RoomDef {
+export function makeBeachOverlook(crownLink=false,cliffsLink=false,wheelLink=false,spyLink=false):RoomDef {
   const [cx,ct,cb]=a.crown,[cl,cr,cf]=a.cliffs;
   const openings:Box[]=[];
   const ents:EntDef[]=[
@@ -78,6 +83,11 @@ export function makeBeachOverlook(crownLink=false,cliffsLink=false,wheelLink=fal
         textTg:'Ба Чарх аз чангаки боло ба рост гузар. Таноби муҳофиз аз рафи чап поёнтар аст.',
         textEn:'Take the upper brace right to the Wheel. The separate safety line is below the left ledge.'});
   }
+  if(spyLink){
+    const [x,t,b]=S.beach.beach;
+    openings.push([x,t,x,b]);
+    ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:UPPER_PIER_NET,style:'shutter'});
+  }
   if(cliffsLink){
     openings.push([cl,cf,cr,cf]);
     ents.push({type:'gate',x:cl,y:cf,w:cr-cl+1,h:1,flag:BEACH_OVERLOOK_CLIFF,style:'shutter'});
@@ -88,11 +98,12 @@ export function makeBeachOverlook(crownLink=false,cliffsLink=false,wheelLink=fal
       textEn:'Solid rock underfoot. Use the braces to climb back to the deck.'});
   }
   return build(BEACH_OVERLOOK_ROOM,'Козырёк берега',-12,-18,[...BEACH_OVERLOOK_MASK],{
-    piers:[],sealBoundaries:true,blocks:[...stoneFor(cliffsLink,wheelLink),[70,45,78,46]],openings,
+    piers:[],sealBoundaries:true,blocks:[...stoneFor(cliffsLink,wheelLink,spyLink),[70,45,78,46]],openings,
     steps:[
       [139,144,51],[143,148,54],[146,150,57],[151,158,59],
       [157,164,65],[164,170,70],[158,164,75],[164,170,80],
       [158,164,85],[164,170,90],[158,164,93],
+      ...(spyLink?[[...S.beach.step]] as [number,number,number][]:[]),
       // East route catches a walk from the upper brace without covering the
       // separate marked descent at x161 to the old safety line.
       ...(wheelLink?[[162,170,62]] as [number,number,number][]:[]),
