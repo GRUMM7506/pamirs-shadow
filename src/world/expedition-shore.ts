@@ -1,3 +1,4 @@
+import { FLUME_LAYOUT, FLUME_SHORE_GATE } from './flume-route';
 import { BEACH_OVERLOOK_CLIFF } from './expedition-beach-overlook';
 import { build, cache } from './expedition-build';
 import { UPPER_BEACON } from './varzob-cliff';
@@ -5,18 +6,23 @@ import type { RoomDef } from './room';
 
 // Dry, traversable strand above the flooded lake. The switchbacks keep every
 // ascent within an ordinary jump; the broken causeways reward a measured dash.
-const strand = build('l_shore', 'Берег', -4, -10, ['110','011','001'], {
+export const FLUME_SHORE_ROOF=FLUME_LAYOUT.shore.shore;
+const shoreTreads: [number,number,number][]=[[43,46,11],[39,42,8],[43,46,5],[43,46,2]];
+export function makeShoreStrand(flume=false):RoomDef {
+ const [fl,fr,fy]=FLUME_SHORE_ROOF;
+ return build('l_shore', 'Берег', -4, -10, ['110','011','001'], {
   piers: [[0,14,11],[23,42,11],[43,47,14],[48,52,17],[53,57,20],
     [58,63,23],[64,89,28],[60,89,50]],
   pits: [[15,22,15]],
   shafts: [[61,28,87,49]],
   steps: [[64,69,25],[61,87,28],[73,76,47],[62,67,31],[69,74,34],[78,84,37],[72,77,40],
-    [64,69,43],[69,72,46],[78,85,48]],
+    [64,69,43],[69,72,46],[78,85,48],...(flume?shoreTreads:[])],
   blocks: [[1,1,7,4],[28,1,36,4],[49,1,58,5],[85,18,89,22],
     [60,34,62,42],[85,42,89,46]],
   pockets: [[85,43,88,45]],
-  openings: [[0,6,0,10],[73,48,76,50],[89,23,89,27]],
+  openings: [[0,6,0,10],[73,48,76,50],[89,23,89,27],...(flume?[[fl,fy,fr,fy] as [number,number,number,number]]:[])],
 }, [
+  ...(flume?[{type:'gate', x:fl,y:fy,w:fr-fl+1,h:1,flag:FLUME_SHORE_GATE,style:'shutter'}]:[]),
   { type:'enemy', kind:'crawler', x:36,y:10 },
   { type:'enemy', kind:'bat', x:76,y:35 },
   { type:'sign', x:30,y:10, text:'Деревня — по сухим камням на запад. К водоводу — вниз по ступеням. Вода под настилом глубже, чем кажется.' },
@@ -33,6 +39,7 @@ const strand = build('l_shore', 'Берег', -4, -10, ['110','011','001'], {
   ...cache('l_shore:watermark',86,45,3,35),
 ], {zone:'lake',platformRating:7,sceneryDensity:0.25,
   note:'Сухой берег и спуск к отмелям.'});
+}
 
 // The western and eastern landings are at the same height. Above them a
 // sheltered survey trail reaches a cache; below lies a second optional nook.
@@ -86,4 +93,4 @@ const village = build('l_village', 'Деревня', -10, -10, ['111','100'], {
 ], {zone:'lake',platformRating:7,puzzleRating:4,sceneryDensity:0.2,
   note:'Последняя лодка Манижи. Фонарь над пустой пристанью.'});
 
-export const shore: RoomDef[] = [strand, cliffs, village];
+export const expeditionShore = (flume=false):RoomDef[] => [makeShoreStrand(flume), cliffs, village];

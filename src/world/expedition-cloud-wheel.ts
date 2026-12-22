@@ -1,4 +1,5 @@
 import { build } from './expedition-build';
+import { FLUME_LAYOUT as F,FLUME_WHEEL_GATE } from './flume-route';
 import { UPPER_PIER_NET, UPPER_PIER_ROOM, upperPierCheckpoint } from './expedition-upper-pier';
 import type { EntDef, RoomDef } from './room';
 
@@ -9,7 +10,7 @@ export const CLOUD_WHEEL_LAYOUT = {
   beach:[0,125,129],
   roof:[149,6,10],
   futureHorn:[0,23,27],
-  futureFlume:[73,76,84],
+  futureFlume:F.wheel.wheel,
   start:[5,129],
   lift:{x:11,width:7,low:130,high:11,period:792},
   basinFloor:133,
@@ -29,7 +30,7 @@ export function cloudWheelCheckpoint(save: Parameters<typeof upperPierCheckpoint
 type Box=[number,number,number,number];
 const l=CLOUD_WHEEL_LAYOUT;
 
-export function makeCloudWheel(beachLinked: boolean, roofLinked: boolean): RoomDef {
+export function makeCloudWheel(beachLinked:boolean,roofLinked:boolean,flumeLink=false): RoomDef {
   const [bx,bt,bb]=l.beach, [rx,rt,rb]=l.roof;
   const m=l.lift;
   const openings:Box[]=[
@@ -61,6 +62,13 @@ export function makeCloudWheel(beachLinked: boolean, roofLinked: boolean): RoomD
     openings.push([rx,rt,rx,rb]);
     ents.push({type:'gate',x:rx,y:rt,w:1,h:rb-rt+1,style:'shutter',flag:CLOUD_WHEEL_ROOF_GATE});
   }
+  if(flumeLink){
+    const [l,r,y]=F.wheel.wheel;
+    for(const [a,b,f] of F.wheelBanks)openings.push([a,73,b,f-1]);
+    openings.push([l,77,r,83],[l,y,r,y]);
+    ents.push({type:'flumeDrive',x:F.drive[0],y:F.drive[1]},
+      {type:'gate',x:l,y,w:r-l+1,h:1,flag:FLUME_WHEEL_GATE,style:'shutter'});
+  }
   const room=build(CLOUD_WHEEL_ROOM,'Колесо облаков',-6,-22,[...CLOUD_WHEEL_MASK],{
     // Keep every inactive branch filled. The entire west shaft has a
     // permanent dry catch, independently of the native suspended cage.
@@ -72,6 +80,9 @@ export function makeCloudWheel(beachLinked: boolean, roofLinked: boolean): RoomD
     [8,10,11],[18,21,11], // flush upper dock shoulders: the cage occupies x11..17
     [42,47,13],[84,89,13], // rough lower ties for misses under the drive
     [49,53,11],[89,95,11], // visible upper bars, not decoration-only footing
+    // This shoulder is outside the original cage (x11..17). An ordinary
+    // step never drops from its top dock; the deliberate fall is caught.
+    ...(flumeLink?[[...F.wheelCatch],[...F.wheelTread]] as [number,number,number][]:[]),
   ];
   for (const [x,yEnd,row] of treads) {
     const line=room.rows[row]!;

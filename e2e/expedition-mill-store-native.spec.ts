@@ -52,6 +52,12 @@ async function boot(page:Page,mode:Fixture|boolean=false){
     const margin=(p as unknown as {adjacent?:AdjacentCells}).adjacent?.margin(false,p.save.visited,
       flag=>p.ents.some(e=>'flag' in e&&e.flag===flag&&(e as Gate).isOpen(p)),p.player.cx,p.player.cy);
     const solid=(x:number,y:number)=>p.map.get(x,y)===1;
+    // Card 148 authored the two west faces. Probe the real physical lock
+    // across the former rock span; the unaffected east borders stay rock.
+    const westGate=p.map.solids.find(s=>!s.oneWay&&s.x===0&&s.w===16&&s.h===80&&
+      s.y===(p.def.id==='v_mill_store'?6:23)*16);
+    const west=(a:number,b:number)=>!!westGate&&
+      Array.from({length:b-a+1},(_,i)=>p.map.get(0,a+i)===0).every(Boolean)&&westGate.active;
     return {room:p.def.id,x:p.player.cx/16,f:p.player.bottom/16,ground:p.player.onGround,wet:p.player.inWater,
       hp:p.hp,deaths:p.save.deaths,flags:p.save.flags,coins:p.save.coins,items:p.save.collected,abilities:p.save.abilities,
       saveRoom:p.save.room,saveId:p.save.saveId,gate:gate?.isOpen(p),twinGate:twin?.isOpen(p),
@@ -67,13 +73,13 @@ async function boot(page:Page,mode:Fixture|boolean=false){
         x>=13&&x<=16?p.map.get(x,0)===0:solid(x,0)).every(Boolean),
       future:p.def.id==='v_mill_sluice'&&[
         [5,11,12].every(y=>solid(59,y)),
-        [23,24,25,26,27].every(y=>solid(0,y)),
+        west(23,27),
         [40,41,42,43,44].every(y=>solid(59,y)),
       ].every(Boolean),
       hopper,
       passage:p.def.id==='v_mill_store'?{
         roof:[13,14,15,16].every(x=>solid(x,0)||p.map.solids.some(s=>s.x<=x*16&&s.x+s.w>x*16&&s.y===0&&s.active&&!s.oneWay)),
-        west:[6,7,8,9,10].every(y=>p.map.get(0,y)===1),
+        west:west(6,10),
         hall:[13,14,15,16].every(x=>p.map.get(x,33)===0),
       }:null,
       fake:p.fakeAlpha,
@@ -296,7 +302,7 @@ test('092 Sluice: fake flags cannot open the roof and invalid Continue lands on 
   try{
     const early=await boot(await ctx.newPage(),{flags:forged,abilities:['pogo','wall','swim','dash','hook']});
     await approach(early);await early.leap();await early.walk(14.5);await counter(early);
-    await riseStore(early);expect(await early.read()).toMatchObject({gate:false,passage:{roof:true,west:true,hall:true}});
+    await riseStore(early);expect(await early.read()).toMatchObject({gate:false,passage:{roof:true,west:false,hall:true}}); // Swim legitimately opens only the new west face
     await double(early);await early.stand(store,4);
     expect(await early.read()).toMatchObject({gate:false,coins:11,items:[],flags:forged});
     await early.photo(info,'092-roof-shut-despite-forged-flags');

@@ -1,3 +1,4 @@
+import { flumeGateProof } from '../../story/expedition-flume-pairs';
 import { SILL_ARCH_GATE,SILL_GALLERY_GATE,isAuthoredSill } from '../../world/sill-route';
 import { isAuthoredFannGallery } from '../../world/fann-gallery';
 import { WATERMARK_FLAG,watermarkOpened } from '../../story/expedition-watermark';
@@ -163,6 +164,10 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
   if(expedition&&!atlas&&p.def){
+    if(!p.rush){
+      const flume=flumeGateProof(p.def,flag,p.save);
+      if(flume!==undefined)return flume;
+    }
     if(!p.rush){
       const sill=isAuthoredSill(p.def);
       if(flag===SILL_ARCH_GATE&&(sill||isAuthoredSharifArch(p.def)))return p.has('double')&&p.has('dash');
@@ -1173,6 +1178,7 @@ export class ExitMark extends Entity {
     /** Комната за проёмом. */
     readonly to = '',
     private readonly edgeY = dir > 0 ? p.map.ph : 0,
+    private readonly available?: (p:Play)=>boolean,
   ) {
     super();
     this.w = 4 * TILE;
@@ -1196,7 +1202,7 @@ export class ExitMark extends Entity {
    * появляются, если герой давно в комнате или мнётся у самого проёма, и только пока за проёмом не был.
    */
   override update(p: Play): void {
-    if(this.saddleHatch(p)&&!watchSaddleReturnReady(p.save)){
+    if((this.saddleHatch(p)&&!watchSaddleReturnReady(p.save))||this.available?.(p)===false){
       this.vis=this.tip=this.nearT=0;
       return;
     }
@@ -1218,7 +1224,7 @@ export class ExitMark extends Entity {
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const saddle=this.saddleHatch(p);
-    if(saddle&&!watchSaddleReturnReady(p.save))return;
+    if((saddle&&!watchSaddleReturnReady(p.save))||this.available?.(p)===false)return;
     const cx = Math.round(x + this.w / 2);
     if (this.vis > 0.03)
       for (let i = 0; i < 3; i++) {
@@ -1238,7 +1244,7 @@ export class ExitMark extends Entity {
       }
     if (this.tip > 0.05) {
       const ty = Math.round(this.plank - p.cam.y - 44 + (y - (this.y - p.cam.y)));
-      const text=saddle?guidanceLocale(p.game.settings.lang,[
+      const text=saddle||this.available?guidanceLocale(p.game.settings.lang,[
         'Удерживай {down}, чтобы спуститься',
         'Барои фуромадан {down}-ро нигоҳ дор',
         'Hold {down} to drop',

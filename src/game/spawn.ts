@@ -1,3 +1,6 @@
+import { FlumeDrive,FlumeLowerShaft } from './entities/flume-drive';
+import { isAuthoredCloudWheel } from '../world/expedition-cloud-wheel';
+import { FLUME_LAYOUT,isAuthoredFlume } from '../world/flume-route';
 import { SitoraLens,SpyShoreGate } from './entities/sitora-lens';
 import { SPY_LAYOUT,isAuthoredSpy } from '../world/spy-route';
 import { RiggerKnot,RiggerFloatPost } from './entities/rigger';
@@ -99,6 +102,14 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'flumeDrive': {
+      const [tx,ty]=FLUME_LAYOUT.drive;
+      return expedition&&!atlas&&!p.rush&&isAuthoredCloudWheel(p.def)&&x===tx&&y===ty?new FlumeDrive(x,y):null;
+    }
+    case 'flumeLowerShaft': {
+      const [tx,ty]=FLUME_LAYOUT.shaft;
+      return expedition&&!atlas&&!p.rush&&isAuthoredFlume(p.def)&&x===tx&&y===ty?new FlumeLowerShaft(x,y):null;
+    }
     case 'spyLens': {
       const [tx,ty]=SPY_LAYOUT.lens;
       return expedition&&!atlas&&!p.rush&&isAuthoredSpy(p.def)&&x===tx&&y===ty?new SitoraLens(x,y):null;

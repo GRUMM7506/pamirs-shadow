@@ -1,3 +1,4 @@
+import { FLUME_LAYOUT, FLUME_SLUICE_GATE } from './flume-route';
 import { build } from './expedition-build';
 import { MILL_DRIVE_RETURN } from './expedition-mill-drive';
 import type { RoomDef } from './room';
@@ -5,7 +6,7 @@ import type { RoomDef } from './room';
 export const MILL_SLUICE_ROOM='v_mill_sluice';
 export const MILL_SLUICE_GATE='ab:double';
 export const MILL_SLUICE_LAYOUT={
-  counterweightRoof:[13,16,0], bagChute:[59,6,10],
+  counterweightRoof:[13,16,0], flume:FLUME_LAYOUT.sluice.sluice, bagChute:[59,6,10],
   bagDecks:[[18,26,11],[27,37,14],[38,46,12],[47,58,11]], serviceHoist:{x:12,y:39,w:6,dy:-34,period:370},
   store:[43,46,50], catch:[42,47,48],
   yard:[44,47], lowerDock:[38,43,46], brake:[18,38],
@@ -22,10 +23,10 @@ const cuts:Box[]=[
   [22,38,56,47], [16,37,22,38],                             // the single wide working bay
   [42,48,47,49],                                             // the native return collar
 ];
-function millStone(counterweight:boolean,bagChute:boolean):Box[] {
+function millStone(counterweight:boolean,bagChute:boolean,flume:boolean):Box[] {
   const shoulder=MILL_SLUICE_LAYOUT.bagDecks.map(([l,r,f],i):Box=>[l,i===0?5:4,r,f-1]);
   const active=[...cuts,...(counterweight?[[10,1,19,35] as Box,[12,39,17,39] as Box]:[]),
-    ...(bagChute?shoulder:[])];
+    ...(bagChute?shoulder:[]),...(flume?[[1,23,9,27] as Box]:[])];
   const blocks:Box[]=[];
   for(let y=1;y<50;y++){
     const solid=(x:number)=>!active.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
@@ -39,16 +40,17 @@ function millStone(counterweight:boolean,bagChute:boolean):Box[] {
   return blocks;
 }
 
-export function makeMillSluice(counterweight=false,bagChute=false):RoomDef {
-  const a=MILL_SLUICE_LAYOUT,[l,r,y]=a.store,[bx,bt,bb]=a.bagChute;
+export function makeMillSluice(counterweight=false,bagChute=false,flume=false):RoomDef {
+  const a=MILL_SLUICE_LAYOUT,[l,r,y]=a.store,[bx,bt,bb]=a.bagChute,[fx,ft,fb]=a.flume;
   return build(MILL_SLUICE_ROOM,'Зубчатый лоток',-1,-14,['11','11','11'],{
     piers:[],sealBoundaries:true,
-    openings:[[l,y,r,y],...(counterweight?[[13,0,16,0] as Box]:[]),...(bagChute?[[bx,bt,bx,bb] as Box]:[])],
-    blocks:[...millStone(counterweight,bagChute),...(bagChute?[[18,11,19,11] as Box]:[]),[22,46,26,48],[27,47,31,48]],
+    openings:[[l,y,r,y],...(counterweight?[[13,0,16,0] as Box]:[]),...(bagChute?[[bx,bt,bx,bb] as Box]:[]),...(flume?[[fx,ft,fx,fb] as Box]:[])],
+    blocks:[...millStone(counterweight,bagChute,flume),...(bagChute?[[18,11,19,11] as Box]:[]),[22,46,26,48],[27,47,31,48]],
     steps:[[...a.catch],[...a.lowerDock],...(counterweight?[[12,18,3],[12,17,39]] as [number,number,number][]:[])],
   },[
     {type:'start',x:a.yard[0],y:a.yard[1]},
     {type:'gate',x:l,y,w:r-l+1,h:1,flag:MILL_SLUICE_GATE,style:'shutter'},
+    ...(flume?[{type:'gate',x:fx,y:ft,w:1,h:fb-ft+1,flag:FLUME_SLUICE_GATE,style:'shutter'}]:[]),
     ...(bagChute?[{type:'gate',x:bx,y:bt,h:5,flag:MILL_DRIVE_RETURN,style:'bars'},
       {type:'sign',x:24,y:10,wall:true,
         text:'К Лотку и складу — вниз по левой шахте. Полка справа ведёт к мешочной решётке.',

@@ -1,3 +1,5 @@
+import { FLUME_DRIVE_FLAG,FLUME_LAYOUT,FLUME_ROOM,isAuthoredFlume } from './flume-route';
+import { flumeLinked } from '../story/expedition-flume-pairs';
 import { isAuthoredSill,SILL_LAYOUT,SILL_WATERMARK } from './sill-route';
 import { sharifShopPairLinked } from '../story/expedition-sharif-shop-receipt';
 import { SHARIF_ARCH_ROOM } from './sharif-arch-route';
@@ -588,6 +590,7 @@ export function validateWorld(
       }
   });
   if (errors.length) return { errors, warnings, order: [], reachableRooms: 0, totalRooms: rooms.length, stats: {} };
+  const flume = rooms.find(r=>r.id===FLUME_ROOM);
   const measurePivot = rooms.find(r => r.id === MEASURE_PIVOT);
   const measureWorkshop = rooms.find(isAuthoredMeasureRoom);
   const vrooms = rooms.map(buildVRoom);
@@ -874,6 +877,10 @@ export function validateWorld(
       if (e.type === 'echoDial') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:fann_echo_addressed', need: ['ab:light', 'ab:double'] });
       if (e.type === 'fannSaltCall' && e.brake === true && isAuthoredFannSaltLift(r.def))
         keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + FANN_SALT_LIFT_BRAKE, need: 'flag:boss:dark' });
+      if(e.type==='flumeDrive'&&e.x===FLUME_LAYOUT.drive[0]&&e.y===FLUME_LAYOUT.drive[1]&&
+        r.ents.filter(x=>x.type==='flumeDrive').length===1&&flumeLinked(flume,r.def,'wheel')&&
+        r.tiles[(e.y+1)*r.w+e.x]===T.SOLID&&r.tiles[e.y*r.w+e.x]===T.EMPTY&&r.tiles[(e.y-1)*r.w+e.x]===T.EMPTY)
+        keyItems.push({room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+FLUME_DRIVE_FLAG,need:'ab:swim'});
       if (e.type === 'beachSafety' && isAuthoredBeachOverlook(r.def)) keyItems.push({
         room:ri, x:e.x, y:e.y, stand:{x:e.x,y:e.y}, key:'flag:'+BEACH_OVERLOOK_CLIFF, need:'flag:'+UPPER_PIER_NET,
       });
@@ -1332,6 +1339,29 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       const stop=(f:number)=>g.node(ri,'g',x,f-1);
       for(const f of path){
         g.edge(stop(f),stop(car.y));g.edge(stop(f),stop(car.top));
+      }
+    }
+  });
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredFlume(r.def))return;
+    for(const car of [FLUME_LAYOUT.upper,FLUME_LAYOUT.lower]){
+      const actor=r.ents.filter(e=>e.type==='platform'&&e.suspended===true&&
+        e.x===car.x&&e.y===car.y&&e.w===car.w&&e.dy===car.dy&&e.period===car.period&&
+        (e.dx===undefined||e.dx===0));
+      if(actor.length!==1)continue;
+      const top=car.y+car.dy;
+      const path=Array.from({length:car.y-top+1},(_v,i)=>top+i);
+      for(let x=car.x;x<car.x+car.w;x++){
+        // The swept supports are positions of an oscillating platform, not
+        // separate perches. Staying aboard carries this same footing to either
+        // dock. Only project a complete, dry, collision-clear native column.
+        if(path.some(f=>!extra(ri,x,f)||!standable(ri,x,f-1)||
+          ![f,f-1,f-2].every(y=>free(ri,x,y,false))))continue;
+        const feet=(f:number)=>g.node(ri,'g',x,f-1);
+        for(const f of path){
+          g.edge(feet(f),feet(top));
+          g.edge(feet(f),feet(car.y));
+        }
       }
     }
   });

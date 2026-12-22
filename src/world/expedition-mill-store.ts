@@ -1,3 +1,4 @@
+import { FLUME_LAYOUT, FLUME_STORE_GATE } from './flume-route';
 import { MILL_SLUICE_GATE } from './expedition-mill-sluice';
 import { build } from './expedition-build';
 import type { RoomDef } from './room';
@@ -7,7 +8,7 @@ export const MILL_STORE_PURSE = 'coins:v_mill_store:26,10';
 export const MILL_STORE_MASK = ['1','1'] as const;
 export const MILL_STORE_LAYOUT = {
   pass: [13,16,33], passRoof: [43,46,0],
-  entry:[14,31], counter:[7,22], sack:[4,22], crystal:[10,22],
+  flume:FLUME_LAYOUT.store.store, entry:[14,31], counter:[7,22], sack:[4,22], crystal:[10,22],
   purse:[27,16], sluice:[13,16,0], hoist:{x:12,y:20,w:5,dy:-14,period:240},
 } as const;
 
@@ -26,8 +27,8 @@ const cuts:Box[] = [
   [21,12,25,19],              // optional stepped inspection bay
   [24,13,28,16],              // blind retaining-wall recess (no further doorway)
 ];
-function stone(sluice:boolean):Box[] {
-  const active=sluice?[...cuts,[11,1,18,17] as Box]:cuts;
+function stone(sluice:boolean,flume:boolean):Box[] {
+  const active=[...cuts,...(sluice?[[11,1,18,17] as Box]:[]),...(flume?[[1,6,10,10] as Box]:[])];
   const blocks:Box[]=[];
   for(let y=1;y<33;y++){
     const solid=(x:number)=>!active.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
@@ -41,11 +42,11 @@ function stone(sluice:boolean):Box[] {
   return blocks;
 }
 
-export function makeMillStore(sluice=false):RoomDef {
-  const a=MILL_STORE_LAYOUT;
+export function makeMillStore(sluice=false,flume=false):RoomDef {
+  const a=MILL_STORE_LAYOUT,[fx,ft,fb]=a.flume;
   return build(MILL_STORE_ROOM,'Мельничный склад',0,-11,[...MILL_STORE_MASK],{
-    piers:[],sealBoundaries:true,blocks:stone(sluice),
-    openings:[[a.pass[0],a.pass[2],a.pass[1],a.pass[2]],...(sluice?[[13,0,16,0] as Box]:[])],
+    piers:[],sealBoundaries:true,blocks:stone(sluice,flume),
+    openings:[[a.pass[0],a.pass[2],a.pass[1],a.pass[2]],...(sluice?[[13,0,16,0] as Box]:[]),...(flume?[[fx,ft,fx,fb] as Box]:[])],
     steps:[[7,21,23],[9,17,26],[13,20,29],[12,17,32],[21,25,20],[22,25,17],...(sluice?[[12,18,4],[11,18,20]] as [number,number,number][]:[])],
     pockets:[[25,13,28,16]],
   },[
@@ -57,6 +58,7 @@ export function makeMillStore(sluice=false):RoomDef {
         textTg:'Бардорак ба новаи дандонадор мебарад. Аз тахтаи боло ба дарича ҷаҳ. Панҷара танҳо бо ҷаҳиши дугона мекушояд.',
         textEn:'The hoist leads to the Toothed Sluice. Jump from the top board into the hatch. The grille requires Double Jump.'},
     ]:[]),
+    ...(flume?[{type:'gate',x:fx,y:ft,h:fb-ft+1,w:1,style:'shutter',flag:FLUME_STORE_GATE}]:[]),
     {type:'start',x:a.entry[0],y:a.entry[1]},
     {type:'npc',id:'halim',x:a.counter[0],y:a.counter[1]},
     {type:'millCargo',x:a.sack[0],y:a.sack[1],display:true},

@@ -1,3 +1,7 @@
+import { flumeArchitecture,shoreFlumeArchitecture } from '../gfx/expedition-flume';
+import { FLUME_ROOM } from '../world/flume-route';
+import { flumeCheckpoint } from '../story/expedition-flume-checkpoint';
+import { flumeAllows,flumeCrossingMatches,flumePairBranch } from '../story/expedition-flume-pairs';
 import { beachSpyApronArchitecture,lakeSpyglassArchitecture } from '../gfx/expedition-spyglass';
 import { SPY_ROOM,SPY_LAYOUT,isAuthoredSpy } from '../world/spy-route';
 import { spyCheckpoint,spyLinked,spyNetReady } from '../story/expedition-spy-checkpoint';
@@ -735,6 +739,11 @@ export class Play implements Scene, PlayerHost {
     // An old cave checkpoint without the actual public opening would have
     // both of today's return passages shut. Reuse the safe Hall approach
     // and its existing legacy checks rather than inventing an opening.
+    const flumeResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===FLUME_ROOM
+      ?flumeCheckpoint(this.save,getRoom(id),getRoom(CLOUD_WHEEL_ROOM),getRoom(MILL_STORE_ROOM),
+        getRoom(MILL_SLUICE_ROOM),getRoom('l_shore')):id;
+    const recoverFlume=flumeResume!==id;
+    if(recoverFlume)id=this.save.room=this.save.saveId=flumeResume;
     const spyResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SPY_ROOM
       ?spyCheckpoint(this.save,getRoom(id),getRoom(BEACH_OVERLOOK_ROOM),getRoom(UPPER_PIER_ROOM)):id;
     const recoverSpy=spyResume!==id;
@@ -1017,9 +1026,14 @@ export class Play implements Scene, PlayerHost {
       for (const dr of roomInfos().get(id)?.doors ?? []) {
         if (dr.side !== 'u' && dr.side !== 'd') continue;
         if (authoredPeak && !roomBossWon && dr.to !== PAMIR_CHASM_ROOM) continue;
-        if (getRoom(dr.to)?.secret && !this.save.visited.includes(dr.to)) continue;
+        const other=getRoom(dr.to);
+        if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
-        this.ents.push(new ExitMark(this, dr.pos * this.map.pw, dr.side === 'd' ? 1 : -1, dr.to, edgeY));
+        const cx=dr.pos*this.map.pw;
+        const flume=expedition&&!atlas&&!this.rush&&other?flumePairBranch(def,other):null;
+        if(flume&&other&&!flumeCrossingMatches(def,other,flume,dr.side,Math.floor(cx/TILE),0))continue;
+        this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
+          flume?p=>flumeAllows(flume,p.save):undefined));
       }
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
@@ -1072,7 +1086,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1292,6 +1306,14 @@ export class Play implements Scene, PlayerHost {
           b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
           return;
         }
+      }
+    }
+    if(expedition&&!atlas&&!this.rush){
+      const branch=flumePairBranch(this.def,next);
+      if(branch&&(!flumeAllows(branch,this.save)||
+          !flumeCrossingMatches(this.def,next,branch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+        return;
       }
     }
     let opensSharifShop=false;
@@ -1936,13 +1958,13 @@ export class Play implements Scene, PlayerHost {
       ? expeditionUnderDropArchitecture(this.def) ?? expeditionUnderHallArchitecture(this.def) ?? expeditionUnderStageArchitecture(this.def) : undefined;
     const resonanceArt=expedition&&!atlas&&!this.rush?
       expeditionResonanceLiftArchitecture(this.def) ?? expeditionSharifArchArchitecture(this.def) ??
-      expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def) ?? fannOilerArchitecture(this.def) ?? lakeRiggerArchitecture(this.def) ?? lakeSpyglassArchitecture(this.def):undefined;
+      expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def) ?? fannOilerArchitecture(this.def) ?? lakeRiggerArchitecture(this.def) ?? lakeSpyglassArchitecture(this.def) ?? flumeArchitecture(this.def):undefined;
     const roomArt = resonanceArt || underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
       const lakeArt=lakeStreet(this.def);
-      const architecture=!atlas&&!this.rush ? beachSpyApronArchitecture(this.def,lakeArt) : lakeArt;
+      const architecture=!atlas&&!this.rush ? shoreFlumeArchitecture(this.def,beachSpyApronArchitecture(this.def,lakeArt)) : lakeArt;
       return addManualScenery({zid:'lake',seed:hashStr(this.def.id) & 0xffff,items:[],architecture},this.def.decorations);
     }
     if (expedition && this.def.zone === 'varzob') {
