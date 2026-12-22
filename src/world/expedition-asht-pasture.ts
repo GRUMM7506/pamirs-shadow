@@ -6,7 +6,7 @@ import {ASHT_PASTURE_LAYOUT as a,ASHT_PASTURE_MASK as MASK,ASHT_PASTURE_PURSE,AS
 type Box=[number,number,number,number];
 type Span=[number,number,number];
 // Three connected uses: eastern receiving stone, the grazed bench across the
-// ram lane, and a narrow service drop. The unbuilt orchard and fold stay rock.
+// ram lane, and a narrow service drop. The unbuilt orchard stays rock.
 const air:readonly Box[]=[
   [106,22,118,27],[74,23,111,30],
   [48,21,76,27],[34,25,48,30],
@@ -18,11 +18,15 @@ export const ASHT_PASTURE_TREADS:readonly Span[]=[
   [37,47,25],
   [103,108,31],[102,108,34],[101,108,37],[101,108,40],[101,108,43],
 ];
-function earth():Box[]{
-  const rock:Box[]=[];
+// Backtrack from the flock's existing upper shelf. Intermediate treads are
+// short and staggered; above them the actual bedrock bench leads to the fold.
+export const ASHT_PASTURE_CAMP_TREADS:readonly Span[]=[[38,46,22],[44,52,19],[39,47,16],[43,51,13]];
+const campAir:readonly Box[]=[[1,6,43,10],[36,5,54,24]];
+function earth(campLink:boolean):Box[]{
+  const rock:Box[]=[],cuts=campLink?[...air,...campAir]:air;
   for(let y=1;y<3*CELL_H-1;y++){
     const solid=(x:number)=>MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'&&
-      !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+      !cuts.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<4*CELL_W-1;){
       if(!solid(x)){x++;continue;}
       const l=x++;
@@ -32,13 +36,13 @@ function earth():Box[]{
   }
   return rock;
 }
-export function makeAshtPasture(trailLink=false):RoomDef{
-  const [x,t,b]=a.trail;
+export function makeAshtPasture(trailLink=false,campLink=false):RoomDef{
+  const [x,t,b]=a.trail,[west,wt,wb]=a.camp;
   return build(ROOM,'Джайляу',-23,-11,[...MASK],{
-    piers:[],sealBoundaries:true,openings:trailLink?[[x,t,x,b]]:[],
+    piers:[],sealBoundaries:true,openings:[...(trailLink?[[x,t,x,b] as Box]:[]),...(campLink?[[west,wt,west,wb] as Box]:[])],
     // Intact cap over the inherited purse means it cannot be seen from above.
-    blocks:[...earth(),[109,28,118,28],[48,28,76,28],[74,31,102,31],[94,42,100,42]],
-    steps:ASHT_PASTURE_TREADS.map(s=>[...s]),pockets:[[...a.blind]],
+    blocks:[...earth(campLink),...(campLink?[[1,11,42,11] as Box]:[]),[109,28,118,28],[48,28,76,28],[74,31,102,31],[94,42,100,42]],
+    steps:[...ASHT_PASTURE_TREADS,...(campLink?ASHT_PASTURE_CAMP_TREADS:[])].map(s=>[...s]),pockets:[[...a.blind]],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'sign',x:a.note[0],y:a.note[1],wall:true,...ASHT_PASTURE_FIELD_NOTE},

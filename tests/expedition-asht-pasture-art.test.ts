@@ -11,11 +11,13 @@ import type {Lang} from '../src/game/settings';
 import type {AdjacentCells} from '../src/gfx/adjacent-cells';
 import {PASTURE_CLAY,PASTURE_FELT,PASTURE_HOOF_TELL,PASTURE_LIP,PASTURE_PIN,PASTURE_POCKET_BACK,
   PASTURE_ROCK_BRACES,TRAIL_ROCK_LANDINGS} from '../src/gfx/expedition-asht-pasture';
+import {CAMP_COPPER,expeditionAshtCampArchitecture} from '../src/gfx/expedition-asht-camp';
 import {TRAIL_SOCKET,TRAIL_WOOL} from '../src/gfx/expedition-asht-trail';
 import {paintScenery,type SceneGlow,type ScenePlan} from '../src/gfx/scenery';
 import * as tiles from '../src/gfx/tiles';
 import {ASHT_PASTURE_FIELD_NOTE} from '../src/story/expedition-asht-pasture';
 import {ASHT_PASTURE_LAYOUT as P,ASHT_PASTURE_PURSE,ASHT_PASTURE_ROOM} from '../src/world/asht-pasture-route';
+import {ASHT_CAMP_LAYOUT as CAMP,ASHT_CAMP_ROOM} from '../src/world/asht-camp-route';
 import {ASHT_TRAIL_ROOM} from '../src/world/asht-trail-route';
 import {makeAshtPasture} from '../src/world/expedition-asht-pasture';
 import {previewOpenings} from '../src/world/preview-passages';
@@ -120,7 +122,7 @@ test('only the ordinary pair after both visits previews its dry lips; before dis
   }finally{putRoom(pasture.def);}
 });
 
-test('the exact old +5 has no exterior visual or lamp and future mouths stay solid',()=>{
+test('the exact old +5 has no exterior visual or lamp after the Camp opens; Orchard stays solid',()=>{
   const {p}=load(),a=active(p),[l,t,r,b]=P.blind;
   expect(a.rects.filter(r=>r.color===PASTURE_POCKET_BACK)).toEqual([
     {x:l*TILE,y:t*TILE,w:(r-l+1)*TILE,h:(b-t+1)*TILE,color:PASTURE_POCKET_BACK},
@@ -133,9 +135,46 @@ test('the exact old +5 has no exterior visual or lamp and future mouths stay sol
   purse.render(outside.canvas,p,purse.x,purse.y);purse.lights(p);
   expect(outside.drawImage).not.toHaveBeenCalled();expect(outside.rects).toEqual([]);expect(add).not.toHaveBeenCalled();
   const [x,topy,by]=P.camp;
-  for(let y=topy;y<=by;y++)expect(p.map.get(x,y)).toBe(T.SOLID);
+  for(let y=topy;y<=by;y++)expect(p.map.get(x,y)).toBe(T.EMPTY);
   const [ol,or,y]=P.orchard;
   for(let tx=ol;tx<=or;tx++)expect(p.map.get(tx,y)).toBe(T.SOLID);
+});
+
+test('the Camp kettle stands on real dry stone beside Umed without adding a preview light',()=>{
+  const [npc,feet]=CAMP.umed,x=npc+2,f=feet+1;
+  const {p}=load(ASHT_CAMP_ROOM,npc+.5,f),a=active(p);
+  const kettle=a.rects.filter(r=>r.color===CAMP_COPPER);
+  expect(kettle).toEqual([{x:(x+.5)*TILE-4,y:f*TILE-14,w:7,h:2,color:CAMP_COPPER}]);
+  for(let xx=x-1;xx<=x+1;xx++){
+    expect(p.map.get(xx,f)).toBe(T.SOLID);
+    expect(p.map.get(xx,f-1)).toBe(T.EMPTY);
+  }
+  expect(a.glows).toEqual([]);
+  expect(expeditionAshtCampArchitecture({...p.def,footprint:['11','11']})).toBeUndefined();
+  const rows=[...p.def.rows];
+  rows[f]=rows[f]!.slice(0,x)+'.'+rows[f]!.slice(x+1);
+  expect(expeditionAshtCampArchitecture({...p.def,rows})).toBeUndefined();
+});
+
+test('Camp and Pasture preview only their verified upper seam after mutual discovery',()=>{
+  const camp=load(ASHT_CAMP_ROOM,57.5,11).p,pasture=load(ASHT_PASTURE_ROOM,2.5,11).p;
+  const known=[ASHT_CAMP_ROOM,ASHT_PASTURE_ROOM];
+  const campView=(v:readonly string[])=>preview(camp,v,32*TILE,0,59.2,9.5);
+  const pastureView=(v:readonly string[])=>preview(pasture,v,-4*TILE,0,.7,9.5);
+  expect(previewOpenings(camp.def,pasture.def,2,0)).toEqual([]);
+  expect(previewOpenings(pasture.def,camp.def,-1,0)).toEqual([]);
+  expect(campView([ASHT_CAMP_ROOM]).drawImage).not.toHaveBeenCalled();
+  expect(pastureView([ASHT_PASTURE_ROOM]).drawImage).not.toHaveBeenCalled();
+  for(const shot of [campView(known),pastureView(known)]){
+    expect(shot.drawImage).toHaveBeenCalledTimes(1);
+    expect(shot.rects.some(r=>r.color===CAMP_COPPER)).toBe(false);
+    expect(shot.glows).toEqual([]);
+  }
+  expect(preview(camp,known,32*TILE,0,59.2,15).drawImage).not.toHaveBeenCalled();
+  try{
+    putRoom(makeAshtPasture(true,false));
+    expect(preview(load(ASHT_CAMP_ROOM,57.5,11).p,known,32*TILE,0,59.2,9.5).drawImage).not.toHaveBeenCalled();
+  }finally{putRoom(pasture.def);}
 });
 
 test('only the real ram wind-up scuffs its dry lane; early shelter, released charge and other modes receive no new cue',()=>{

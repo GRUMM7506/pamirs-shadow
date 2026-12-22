@@ -19,7 +19,7 @@ test('133 Pasture • concealed real Pier origin, both dry seams and full ordina
   await stepWestOnTrail(j,false);
   const arrived=await pastureRead(page,true);
   expect(arrived).toMatchObject({room:pasture,feet:28,...healthy,abilities:[],coins:old.coins,shards:old.heartShards,lambFlags:{},
-    reward:{hidden:true,drawn:false,glow:0},seals:{camp:true,orchard:true},noFutureVisits:true});
+    reward:{hidden:true,drawn:false,glow:0},seals:{camp:false,orchard:true},noFutureVisits:true});
   expect(arrived.collected).toContain(secret);
   expect(arrived.collected).not.toContain(cache);
   expect(arrived.preview).toBe(trail);
@@ -94,17 +94,17 @@ test('133 Pasture • old +5 purse is invisible to map, Light or Sense outside a
   expect(await pastureRead(page)).toMatchObject({coins:old.coins+5,reward:null,lambFlags:{}});
 });
 
-test('133 Pasture • old receipts, flags and future stone cannot be bypassed even with later movement',async({page},info)=>{
+test('133 Pasture • old receipts stay distinct and the future Orchard stays stone even with later movement',async({page},info)=>{
   const j=await pastureBoot(page,{abilities:['dash','double','pogo'],coins:97,
     flags:{[pastureLamb]:1,[trailLamb]:1,'lamb:orchard':1},collected:[secret,cache,'coins:l_pier:deck']});
   await stepWestOnTrail(j);
   expect(await pastureRead(page)).toMatchObject({room:pasture,coins:97,reward:null,lambs:[],
-    lambFlags:{[pastureLamb]:1,[trailLamb]:1,'lamb:orchard':1},seals:{camp:true,orchard:true},noFutureVisits:true});
+    lambFlags:{[pastureLamb]:1,[trailLamb]:1,'lamb:orchard':1},seals:{camp:false,orchard:true},noFutureVisits:true});
   await checkFutureRock(page,j);
   await j.capture(info,'133-late-abilities-cannot-force-the-closed-branches');
   const state=await pastureRead(page,true);
   expect(state.visits).not.toContain(camp);expect(state.visits).not.toContain(orchard);
-  expect(state).toMatchObject({room:pasture,hp:5,deaths:0,coins:97,lambs:[],reward:null,noFutureVisits:true,seals:{camp:true,orchard:true}});
+  expect(state).toMatchObject({room:pasture,hp:5,deaths:0,coins:97,lambs:[],reward:null,noFutureVisits:true,seals:{camp:false,orchard:true}});
 });
 
 test('133 Pasture • trusted single-thumb crosses both ordinary new mouths without touching either lamb',async({browser,baseURL},info)=>{

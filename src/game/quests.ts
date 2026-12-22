@@ -1,3 +1,5 @@
+import {ASHT_CAMP_JOURNAL,ASHT_CAMP_WORDS} from '../story/expedition-asht-camp';
+import {ASHT_CAMP_ROOM,isAuthoredAshtCamp} from '../world/asht-camp-route';
 import { SURVEY_FORK_JOURNAL } from '../story/expedition-tugai-fork';
 import { SURVEY_LOOKOUT_ROOM } from '../world/expedition-survey-lookout';
 import { surveyForkLookoutLinked } from '../world/survey-fork-connection';
@@ -625,13 +627,39 @@ const EXPEDITION_SURVEY_FORK_JOURNAL:QuestDef={
   get reward(){return local(SURVEY_REWARD+' монет',SURVEY_REWARD+' танга',SURVEY_REWARD+' coins');},
 };
 
+const ashtCampKnown=(s:SaveData)=>s.visited.includes(ASHT_CAMP_ROOM);
+const campLambs=(s:SaveData)=>LAMB_IDS.filter(id=>flag(s,'lamb:'+id)>0).length;
+const EXPEDITION_ASHT_CAMP_JOURNAL:QuestDef[]=[
+  {
+    id:'lambs',giver:'umed',known:s=>ashtCampKnown(s)&&flag(s,'talk:u1')>0,
+    done:s=>ashtCampKnown(s)&&flag(s,'lambs:reward')>0,
+    progress:s=>[campLambs(s),LAMB_IDS.length],
+    get name(){return ASHT_CAMP_JOURNAL.flock[getLang()];},
+    hint:s=>(campLambs(s)===LAMB_IDS.length?ASHT_CAMP_JOURNAL.flockReady:ASHT_CAMP_JOURNAL.flockNow)[getLang()],
+    get after(){return ASHT_CAMP_JOURNAL.flockDone[getLang()];},
+    get reward(){return ASHT_CAMP_WORDS[getLang()].heart;},
+  },
+  {
+    id:ASHT_WATER_ID,giver:'umed',known:s=>ashtCampKnown(s)&&flag(s,A.quest)>0,
+    done:s=>ashtCampKnown(s)&&finished(s,ASHT_WATER_ID),
+    progress:s=>[+(flag(s,A.pin)>0)+ +(flag(s,A.flowing)>0),2],
+    get name(){return ASHT_CAMP_WORDS[getLang()].quest;},
+    hint:s=>(flag(s,A.flowing)>0?ASHT_CAMP_JOURNAL.flowing:ASHT_CAMP_JOURNAL.still)[getLang()],
+    get after(){return ASHT_CAMP_JOURNAL.reported[getLang()];},
+    get reward(){return ASHT_CAMP_WORDS[getLang()].coins;},
+  },
+];
+
 export function questsForJournal(): QuestDef[] {
   if(!expedition)return QUESTS;
   if(atlas)return EXPEDITION_QUESTS;
   const survey=surveyForkLookoutLinked(getRoom(SURVEY_FORK_ROOM),getRoom(SURVEY_LOOKOUT_ROOM));
   const observatory=linkedObservatoryGallery();
-  if(!survey&&!observatory)return EXPEDITION_QUESTS;
-  return [...EXPEDITION_QUESTS,...(observatory?[EXPEDITION_OBSERVATORY_JOURNAL]:[]),...(survey?[EXPEDITION_SURVEY_FORK_JOURNAL]:[])];
+  const camp=getRoom(ASHT_CAMP_ROOM);
+  const asht=!!camp&&isAuthoredAshtCamp(camp);
+  if(!survey&&!observatory&&!asht)return EXPEDITION_QUESTS;
+  return [...EXPEDITION_QUESTS,...(observatory?[EXPEDITION_OBSERVATORY_JOURNAL]:[]),
+    ...(survey?[EXPEDITION_SURVEY_FORK_JOURNAL]:[]),...(asht?EXPEDITION_ASHT_CAMP_JOURNAL:[])];
 }
 
 export type QuestState = 'unknown' | 'active' | 'done';

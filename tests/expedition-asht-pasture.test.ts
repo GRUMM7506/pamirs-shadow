@@ -162,7 +162,7 @@ test('deliberate lower drift reaches the unmarked +5; old keys do not reissue an
   expect(loaded.p.ents.some(e=>e instanceof CoinCache)).toBe(false);
 },15000);
 
-test('registry has one exact ungated dry mouth and all future perimeters stay solid',async()=>{
+test('registry has only exact Trail and Camp mouths and all future perimeters stay solid',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const {roomInfos}=await import('../src/ui/worldmap');
@@ -172,14 +172,15 @@ test('registry has one exact ungated dry mouth and all future perimeters stay so
   const {map,ents}=parseRoom(pasture),tm=parseRoom(trail).map;
   for(const b of boundaries(pasture))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(x===119&&y>=23&&y<=27?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((x===119&&y>=23&&y<=27||x===0&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
     if(x===119&&y>=23&&y<=27)expect(tm.get(0,y)).toBe(T.EMPTY);
   }
-  for(let y=6;y<=10;y++)expect(map.get(0,y)).toBe(T.SOLID);
+  const cm=parseRoom(EXPEDITION.find(r=>r.id==='a_camp')!).map;
+  for(let y=6;y<=10;y++)expect(cm.get(59,y)).toBe(T.EMPTY);
   for(let x=43;x<=46;x++)expect(map.get(x,0)).toBe(T.SOLID);
   expect(ents.some(e=>e.type==='gate'||e.type==='secret'||e.type==='whisper'||e.type==='npc')).toBe(false);
   const i=roomInfos().get(pasture.id)!;
-  expect(i.doors.map(d=>[d.to,d.side])).toEqual([['a_trail','r']]);
+  expect(i.doors.map(d=>[d.to,d.side]).sort()).toEqual([['a_camp','l'],['a_trail','r']]);
   expect(i.hidden).toEqual([]);expect(i.hintedSecrets).toEqual([]);
 });
 

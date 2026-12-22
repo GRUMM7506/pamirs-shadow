@@ -14,7 +14,7 @@ import {dryDrop,dryRise} from './oxbow-native';
 
 export const camp='a_camp',orchard='a_orchard',pastureLamb='lamb:pasture',trailLamb='lamb:trail',cache='coins:a_pasture:40,9';
 type W=Window&{__game:Game};
-type PastureNative=WellNative&{page:Page};
+export type PastureNative=WellNative&{page:Page};
 type Cache=Play['ents'][number]&{key:string;revealed?:(p:Play)=>boolean};
 
 export const pastureRead=(page:Page,render=false)=>page.evaluate(({render,tile,stone,cache,camp,orchard,pasture,pier,trail})=>{
@@ -157,11 +157,11 @@ export async function cacheReturn(j:PastureNative){
 }
 export async function checkFutureRock(page:Page,j:PastureNative){
   await lambFooting(j,false);
-  // The not-yet-built routes have no fake ladder. Inspect both real boundary strips
+  // The not-yet-built Orchard has no false ladder. Inspect both boundary strips
   // and use the normal optional lookout's low rock to check directional attempts.
   await hop(j,pasture,49.5,45.9,25);
   await j.drive([J],18);await j.drive([],2);await j.drive([J],19);await j.drive([],22);
-  expect(await pastureRead(page,true)).toMatchObject({room:pasture,preview:null,seals:{camp:true,orchard:true}});
+  expect(await pastureRead(page,true)).toMatchObject({room:pasture,preview:null,seals:{camp:false,orchard:true}});
   await j.walk(38.5,.24);await j.drive([L,'KeyC'],15);await j.drive([],18);
 }
 export async function mapMarks(page:Page,j:WellNative){

@@ -1,3 +1,6 @@
+import {ASHT_CAMP_WORDS} from '../../story/expedition-asht-camp';
+import {ASHT_CAMP_LAYOUT,isAuthoredAshtCamp} from '../../world/asht-camp-route';
+import {atlas,expedition} from '../../world/expedition-mode';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { ASHT_WATER as A } from '../../world/asht-water';
@@ -20,17 +23,28 @@ export class AshtWater extends Entity {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
-    this.opened = p.save.flags[A.flowing] ? 1 : 0;
+    this.opened = this.flowing(p) ? 1 : 0;
+  }
+
+  private campTrough(p:Play):boolean {
+    const [x,y]=ASHT_CAMP_LAYOUT.trough;
+    return this.part==='trough'&&expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredAshtCamp(p.def)&&this.x===x*TILE&&this.y===y*TILE;
+  }
+
+  private flowing(p:Play):boolean {
+    return this.campTrough(p)?(p.save.flags[A.flowing]??0)>0:!!p.save.flags[A.flowing];
   }
 
   private near(p: Play): boolean {
     const pl = p.player;
+    if(this.campTrough(p))return pl.onGround&&!pl.inWater&&pl.bottom===this.y+TILE&&Math.abs(pl.cx-this.cx)<26;
     if (this.part === 'pin') return pl.swimming && Math.abs(pl.cx - this.cx) < 22 && Math.abs(pl.cy - this.cy) < 20;
     return pl.onGround && Math.abs(pl.cx - this.cx) < 26 && Math.abs(pl.bottom - (this.y + this.h)) < 10;
   }
 
   private label(p: Play): string | null {
     const f = p.save.flags;
+    if(this.campTrough(p))return ASHT_CAMP_WORDS[p.game.settings.lang].trough;
     if (this.part === 'pin') return f[A.pin] ? null : f[A.quest] ? 'Взять чеку' : 'Осмотреть чеку';
     if (this.part === 'valve') return f[A.flowing] ? null : f[A.pin] ? 'Поставить чеку и открыть' : 'Осмотреть кран';
     return null;
@@ -38,9 +52,14 @@ export class AshtWater extends Entity {
 
   override update(p: Play): void {
     const f = p.save.flags;
-    if (f[A.flowing] && this.opened < 1) this.opened = Math.min(1, this.opened + 0.035);
+    if (this.flowing(p) && this.opened < 1) this.opened = Math.min(1, this.opened + 0.035);
     if (p.modal || !this.near(p) || !this.label(p) || !p.input.pressed('up')) return;
     p.input.consume();
+    if(this.campTrough(p)){
+      const words=ASHT_CAMP_WORDS[p.game.settings.lang],flowing=this.flowing(p);
+      p.toastMsg(flowing?words.wet:words.dry,flowing?FOAM:WARN);
+      return;
+    }
     if (!f[A.quest]) {
       p.toastMsg('Умед у загона знает, что здесь случилось.', WARN);
       return;

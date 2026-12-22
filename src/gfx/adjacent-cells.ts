@@ -1,3 +1,4 @@
+import {expeditionAshtCampApron,isAshtCampPreviewPair} from './expedition-asht-camp';
 import { expeditionPastureTrailApron,isAshtPasturePreviewPair } from './expedition-asht-pasture';
 import { expeditionHeartApron } from './expedition-tugai-heart';
 import { expeditionOxbowApron } from './expedition-tugai-oxbow';
@@ -61,12 +62,12 @@ const MAX_MARGIN = TILE * 4;
 const saturate = (x: number): number => Math.max(0, Math.min(1, x));
 
 type Cell = {
-  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean;
+  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean;
 };
 
 // One composited static cell with a one-tile apron. No second simulation,
 // neighboring NPCs, reflected actors, collection, or map discovery.
-function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, authoredFrom?: RoomDef) {
+function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, authoredFrom?: RoomDef, dryFoldSkirt = false) {
   // At an exterior threshold only the nearest four tiles can enter frame. A
   // narrow strip can cover an extra cell along each side of the same room
   // without drawing empty bands where the camera straddles two map cells.
@@ -91,7 +92,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
       wall[y * cell.w + x] = 1;
   }
   const apron = dy === -1 ? expeditionLookoutForkApron(room,authoredFrom) : undefined;
-  const paint = apron ?? expeditionPastureTrailApron(room,authoredFrom,dx) ?? expeditionHeartApron(room,authoredFrom,dx) ?? expeditionOxbowApron(room,authoredFrom,dy) ?? expeditionDenDoorPreview(room,authoredFrom,dx) ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
+  const paint = apron ?? expeditionAshtCampApron(room,authoredFrom,dx) ?? expeditionPastureTrailApron(room,authoredFrom,dx) ?? expeditionHeartApron(room,authoredFrom,dx) ?? expeditionOxbowApron(room,authoredFrom,dy) ?? expeditionDenDoorPreview(room,authoredFrom,dx) ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);
@@ -109,7 +110,11 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
     .map(e => ({ ...e, x: e.x - ox * TILE, gy: e.gy - oy * TILE, tx: e.tx - ox, ty: e.ty - oy }))
     .filter(e => e.x + e.st.hw >= 0 && e.x - e.st.hw < cell.pw && e.gy + e.st.h >= 0 && e.gy - e.st.h < cell.ph);
   const layers = bakeRoom(cell, room.zone, wall, room.x * 31 + room.y * 17, scenery);
-  const img = makeCanvas(cols * TILE, rows * TILE), c = img.getContext('2d')!;
+  // Below the joined fold neither destination has an owned continuation cell.
+  // Continue the already painted bottom stone into the camera margin, not the
+  // neighboring room map (which would expose a false window in the rock).
+  const bodyH = rows * TILE, skirtH = dryFoldSkirt ? MAX_MARGIN : 0;
+  const img = makeCanvas(cols * TILE, bodyH + skirtH), c = img.getContext('2d')!;
   const zone = ZONES[room.zone];
   if (room.indoor) {
     c.fillStyle = mix(zone.rock[0], '#000000', .3);
@@ -133,6 +138,10 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   }
   c.drawImage(layers.front, -TILE, -TILE);
   if (layers.fake) c.drawImage(layers.fake, -TILE, -TILE);
+  if (skirtH) {
+    c.imageSmoothingEnabled = false;
+    c.drawImage(img, 0, bodyH - 1, img.width, 1, 0, bodyH, img.width, skirtH);
+  }
   return { img, shiftX: shiftX * TILE, shiftY: shiftY * TILE };
 }
 
@@ -158,13 +167,15 @@ export class AdjacentCells {
       seen.add(key);
       const next = roomAtCell(room.x + i, room.y + j);
       if (!next || next.id === room.id) continue;
-      const visitedAshtPair=this.authoredRouteScenery&&isAshtPasturePreviewPair(room,next,i,j);
-      // This one ordinary door may preview once both hidden rooms are known.
+      const visitedCampPair=this.authoredRouteScenery&&isAshtCampPreviewPair(room,next,i,j);
+      const visitedAshtPair=visitedCampPair||this.authoredRouteScenery&&isAshtPasturePreviewPair(room,next,i,j);
+      const dryFoldSkirt=visitedCampPair&&!ownsCell(next,room.x+i-next.x,room.y+j+1-next.y);
+      // These ordinary Asht paths may preview once both hidden rooms are known.
       // Use a snapshot-only descriptor: discovery, maps and all other secret faces stay unchanged.
       const routes = previewOpenings(room, visitedAshtPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({
-        x: i * W, y: j * H, room: next, routes, visitedAshtPair,
+        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt,
         dx: i < 0 ? -1 : i >= room.w ? 1 : 0, dy: j < 0 ? -1 : j >= room.h ? 1 : 0,
       });
     }
@@ -260,7 +271,7 @@ export class AdjacentCells {
     // Keep one image warm when backing away from the same doorway.
     if (this.baked !== cell || !this.image) {
       const { img, shiftX, shiftY } = snapshot(cell.room, this.room.x + cell.x / W - cell.room.x,
-        this.room.y + cell.y / H - cell.room.y, cell.dx, cell.dy, this.authoredRouteScenery ? this.room : undefined);
+        this.room.y + cell.y / H - cell.room.y, cell.dx, cell.dy, this.authoredRouteScenery ? this.room : undefined, cell.dryFoldSkirt);
       this.image = img;
       this.imageX = shiftX;
       this.imageY = shiftY;

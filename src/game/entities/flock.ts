@@ -1,3 +1,4 @@
+import {isAuthoredAshtCamp} from '../../world/asht-camp-route';
 import {drawPastureHoofTell} from '../../gfx/expedition-asht-pasture';
 import {isAuthoredAshtPasture} from '../../world/asht-pasture-route';
 import {atlas,expedition} from '../../world/expedition-mode';
@@ -298,8 +299,10 @@ export class LambPen extends Entity {
     this.z = -2;
   }
   override update(p: Play): void {
-    if (p.save.flags[ASHT_WATER.flowing] && this.watering < 1) this.watering = Math.min(1, this.watering + 0.014);
-    if (this.t % 30 === 1) this.n = lambCount(p.save);
+    const camp=expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredAshtCamp(p.def);
+    const flow=p.save.flags[ASHT_WATER.flowing]??0;
+    if ((camp?flow>0:!!flow) && this.watering < 1) this.watering = Math.min(1, this.watering + 0.014);
+    if (this.t % 30 === 1) this.n = camp?LAMB_IDS.filter(id=>(p.save.flags['lamb:'+id]??0)>0).length:lambCount(p.save);
     if (this.n > 0 && this.t % 240 === 120 && Math.abs(p.player.cx - this.cx) < 140) sound.sfx('bleat', 1.5 + (this.t % 7) * 0.05, 0.35);
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {

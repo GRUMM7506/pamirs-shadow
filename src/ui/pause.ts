@@ -1,3 +1,4 @@
+import {ASHT_CAMP_WORDS} from '../story/expedition-asht-camp';
 import { STAR_SHUTTER_JOURNAL } from '../story/expedition-observatory-shutter';
 import { guidanceLocale } from '../game/route-guidance';
 import {trailRopeJournal} from '../story/expedition-trail-rope';
@@ -505,7 +506,7 @@ export class PauseMenu implements Modal {
         const sealed=!!vadim&&!vadimWestLinked();
         const observatory=q.id==='observatory'&&expedition&&!atlas&&!this.rush?STAR_SHUTTER_JOURNAL:null;
         drawText(ctx, vadim?.quest??q.name, x + 58, 60, { color: UI.sel });
-        drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.giver) : vadim?.name??NPCS[q.giver]?.name ?? '', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
+        drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.giver) : vadim?.name??(expedition&&!atlas&&q.giver==='umed'?ASHT_CAMP_WORDS[getLang()].name:NPCS[q.giver]?.name)??'', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
         const pr = q.progress?.(s);
         if (done) {
           drawIcon(ctx, 'check', x + 63, 90);
