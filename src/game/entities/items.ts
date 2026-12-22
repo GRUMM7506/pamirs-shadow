@@ -1,5 +1,6 @@
 import {drawCampSamovar} from '../../gfx/expedition-pamir-camp';
 import {CAMP_REST_WORDS} from '../../story/expedition-pamir-camp';
+import {SHARIF_ARCH_ROOM,isAuthoredSharifArch} from '../../world/sharif-arch-route';
 import {isAuthoredRestCamp} from '../../world/pamir-camp-rest';
 import { canTakeHook, hookShrineUnlocked, isAuthoredHookShrine } from '../../world/expedition-hook-shrine';
 import { expeditionHookLesson } from '../../story/expedition-hook';
@@ -383,6 +384,9 @@ export class SavePoint extends Entity {
   private campTea(p:Play) {
     return expedition&&!atlas&&!p.rush&&this.saveId==='p_camp'&&isAuthoredRestCamp(p.def)?CAMP_REST_WORDS[p.game.settings.lang]:null;
   }
+  private sharifTea(p:Play) {
+    return expedition&&!atlas&&!p.rush&&this.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)?CAMP_REST_WORDS[p.game.settings.lang]:null;
+  }
   rest(p: Play): void {
     if (!p.rush && p.def.zone !== 'lake' && p.save.flags.fj_rare_isk)
       p.save.flags.fj_rare_isk = shoreVisit(p.save.flags.fj_rare_isk, 'rest');
@@ -400,7 +404,7 @@ export class SavePoint extends Entity {
     p.save.saveId = this.saveId;
     p.autosave();
     const tea = expedition && !atlas && isAuthoredCaveMouth(p.def) ? MOUTH_TEA[p.game.settings.lang] : undefined;
-    p.toastMsg(this.campTea(p)?.saved ?? tea?.saved ?? (expedition && this.saveId === 'l_wreck'
+    p.toastMsg(this.campTea(p)?.saved ?? this.sharifTea(p)?.saved ?? tea?.saved ?? (expedition && this.saveId === 'l_wreck'
       ? 'Воздух восстановлен. Игра сохранена.' : 'Чай налит. Игра сохранена.'), '#ffd46b');
     sound.sfx('save');
     sound.intensity(-1);
@@ -464,7 +468,7 @@ export class SavePoint extends Entity {
     const pl = p.player;
     if (!this.sitting && Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20) {
       const tea = expedition && !atlas && isAuthoredCaveMouth(p.def) ? MOUTH_TEA[p.game.settings.lang] : undefined;
-      prompt(p, x + this.w / 2, y - 32, tea ? p.game.input.device === 'touch' ? tea.touch : tea.prompt : 'Отдохнуть');
+      prompt(p, x + this.w / 2, y - 32, this.sharifTea(p)?.prompt ?? (tea ? p.game.input.device === 'touch' ? tea.touch : tea.prompt : 'Отдохнуть'));
     }
   }
   override lights(p: Play): void {

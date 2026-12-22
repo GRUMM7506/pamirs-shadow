@@ -12,6 +12,7 @@ import {RESONANCE_LIFT_BOTTOM_NOTE,RESONANCE_LIFT_TOP_NOTE} from '../src/story/e
 import {roomInfos,travelStops} from '../src/ui/worldmap';
 import {FANN_TRAIL as F} from '../src/world/fann-trail';
 import {previewOpenings} from '../src/world/preview-passages';
+import {makeResonanceLift} from '../src/world/expedition-resonance-lift';
 import {RESONANCE_LIFT_LAYOUT as R} from '../src/world/resonance-lift-route';
 import {SHARIF} from '../src/world/rooms/sharif';
 import {getRoom,putRoom} from '../src/world/world';
@@ -55,7 +56,7 @@ test('the ordinary west stretch and return require no ability or Echo flags; no 
   expect(mirror.ents?.filter(e=>['fannTrail','crystal','gate'].includes(e.type)).map(e=>[e.type,e.x,e.y,e.flag])).toEqual([
     ['gate',73,1,F.rim],['gate',89,6,F.aligned],['fannTrail',47,10,undefined],['crystal',65,26,undefined],
   ]);
-  expect(roomInfos().get(lift.id)!.doors.map(d=>[d.side,d.to])).toEqual([['r',mirror.id]]);
+  expect(roomInfos().get(lift.id)!.doors.map(d=>[d.side,d.to])).toEqual([['r',mirror.id],['r','k_sharif_arch']]);
   expect(previewOpenings(mirror,lift,-1,0).every(p=>p.gates.length===0)).toBe(true);
   expect(previewOpenings(mirror,lift,-1,0)).toHaveLength(4);
   expect(previewOpenings(lift,mirror,3,1)).toHaveLength(4);
@@ -63,9 +64,11 @@ test('the ordinary west stretch and return require no ability or Echo flags; no 
   expect(travelStops([lift.id]).some(r=>r.id===lift.id)).toBe(false);
   j.cross(lift.id,'left');expect([j.feet(),j.p.hp,j.p.player.inWater]).toEqual([28,5,false]);
   expect(j.p.ents.some(e=>e instanceof Workshop||e instanceof SavePoint)).toBe(false);
-  const [x,top,bottom]=R.future;
-  for(let y=top;y<=bottom;y++)expect(lift.rows[y]?.[x]).toBe('#');
-  expect(getRoom('k_sharif_arch')).toBeUndefined();
+  const [x,top,bottom]=R.arch,sealed=makeResonanceLift(true,false);
+  for(let y=top;y<=bottom;y++){
+    expect(sealed.rows[y]?.[x]).toBe('#');
+    expect(lift.rows[y]?.[x]).toBe('.');
+  }
   j.cross(mirror.id,'right');expect([j.feet(),j.p.hp,j.p.player.inWater]).toEqual([11,5,false]);
   expect([s.abilities,s.flags,s.collected,s.coins]).toEqual([[],{},[],0]);
 },25000);

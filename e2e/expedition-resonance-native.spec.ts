@@ -6,7 +6,7 @@ import {FANN_TRAIL as F} from '../src/world/fann-trail';
 import {boardCabin,deck,dry,enterResonance,exitResonance,future,lowerArrived,mirror,proof,readResonance,
   receipts,resonance,resonanceBoot,rideLift,upperArrived,waitLift} from './fixtures/resonance-native';
 
-import {D,J,R} from './fixtures/well-native';
+import {D,J,L,R} from './fixtures/well-native';
 
 test.use({serviceWorkers:'block'});
 
@@ -49,16 +49,21 @@ test('141: без навыков из Зеркала, безопасный пр�
   await j.drive([],24);
   const bottom=await readResonance(page,true);
   expect(bottom).toMatchObject({room:resonance,feet:deck.bottom,...dry,lit:false,sfx:0,flashes:false,next:null,
-    future:true,reachedFuture:false,coins:37,collected:receipts,proof:[1,1,1,0,0]});
+    future:false,reachedFuture:false,coins:37,collected:receipts,proof:[1,1,1,0,0]});
   expect(bottom.sign).toEqual(expect.arrayContaining([expect.objectContaining({x:57.5,y:61,text:expect.stringMatching(/on its own.*mirror/i)})]));
   expect(bottom.sign.find(s=>s.x===57.5)?.show).toBeGreaterThan(.8);
-  await j.capture(info,'141-readable-dry-lower-pier-and-sealed-future-no-preview');
+  await j.capture(info,'142-readable-dry-lower-pier-before-actual-first-Arch-entry');
 
-  await j.drive([R],150);
-  const wall=await readResonance(page,true);
-  expect(wall).toMatchObject({room:resonance,feet:deck.bottom,ground:true,...dry,next:null,future:true,reachedFuture:false});
-  expect(wall.x).toBeCloseTo(73.6875,2);
-  await j.capture(info,'141-live-lower-wall-stops-right-input-before-the-unbuilt-room');
+  // 142 replaces the old lower end wall with a real ungated counterpart;
+  // verify the physical join without removing the lift's two-way regression.
+  await j.through([R],future,270);
+  await j.drive([],16);
+  expect(await readResonance(page,true)).toMatchObject({room:future,feet:11,ground:true,...dry,abilities:[]});
+  await j.capture(info,'142-real-arch-after-physical-lower-guide-heel-door');
+  await j.through([L],resonance,120);
+  await j.drive([],16);
+  expect(await readResonance(page,true)).toMatchObject({room:resonance,feet:deck.bottom,ground:true,...dry,
+    reachedFuture:true,future:false,proof:[1,1,1,0,0]});
   await j.walk(deck.waitX,.22);
   await waitLift(j,lowerArrived);
   await boardCabin(j,deck.bottom);
@@ -67,7 +72,7 @@ test('141: без навыков из Зеркала, безопасный пр�
   console.log('141 native reciprocal lift '+JSON.stringify({down,up}));
   const back=await exitResonance(j);
   expect(back).toMatchObject({room:mirror,feet:11,...dry,ground:true,coins:37,collected:receipts,proof:[1,1,1,0,0],
-    checkpoint:mirror,abilities:[],reachedFuture:false});
+    checkpoint:mirror,abilities:[],reachedFuture:true});
   await j.capture(info,'141-real-d399-back-in-Mirror-now-facing-a-real-weathered-exit');
 });
 
@@ -126,7 +131,7 @@ test('141: прежний действительный адрес возвращ
   await j.boot();await j.drive([],40);
   const live=await readResonance(page,true);
   expect(live).toMatchObject({room:resonance,feet:deck.top,...dry,ground:true,coins:76,collected:receipts,
-    flags:{[F.aligned]:1,[F.rope]:1,'old:unrelated':2},next:null,future:true,reachedFuture:false});
+    flags:{[F.aligned]:1,[F.rope]:1,'old:unrelated':2},next:null,future:false,reachedFuture:false});
   expect(live.x).toBeCloseTo(78.5,1);
   await j.capture(info,'141-genuine-old-room-continues-at-the-dry-supported-top');
   expect(await exitResonance(j)).toMatchObject({room:mirror,ground:true,feet:11,...dry,coins:76,proof:[1,1,1,1,1]});

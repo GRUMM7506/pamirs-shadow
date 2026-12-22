@@ -56,10 +56,11 @@ export const upperArrived=(s:ResonanceState)=>!!s.deck&&s.deck.y===deck.top&&s.d
 export const lowerArrived=(s:ResonanceState)=>!!s.deck&&s.deck.y===deck.bottom&&s.deck.phase>=305&&s.deck.phase<=345;
 export async function waitLift(j:Native,rule:(s:ResonanceState)=>boolean,budget=deck.period+60,batch=3){
   let s=await readResonance(j.page);
+  const discovered=s.reachedFuture;
   for(let n=0;n<budget&&!rule(s);n+=batch){
     await j.drive([],batch);
     s=await readResonance(j.page);
-    expect(s,JSON.stringify(s)).toMatchObject({room:resonance,...dry,reachedFuture:false});
+    expect(s,JSON.stringify(s)).toMatchObject({room:resonance,...dry,reachedFuture:discovered});
   }
   expect(rule(s),'Could not reach the requested actual automatic lift phase: '+JSON.stringify(s)).toBe(true);
   return s;
@@ -117,7 +118,7 @@ export async function enterResonance(j:Native){
   await j.through([L],resonance,105);
   await j.drive([],15);
   expect(await readResonance(j.page,true)).toMatchObject({room:resonance,feet:deck.top,...dry,ground:true,
-    lifts:1,east:Array(5).fill(T.EMPTY),future:true,reachedFuture:false});
+    lifts:1,east:Array(5).fill(T.EMPTY),future:false,reachedFuture:false});
   return side;
 }
 

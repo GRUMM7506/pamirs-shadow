@@ -2,6 +2,9 @@ import {underStageWon} from '../story/expedition-under-stage';
 import {isUnderStagePair,underStageLinked} from '../story/expedition-under-stage-progress';
 import {UNDER_STAGE_ROOM,isAuthoredUnderStage} from '../world/under-stage-route';
 import {isUnderHallPair,underHallLinked,underHallTravelReady} from '../story/expedition-under-hall-progress';
+import {sharifArchTravelReady} from '../story/expedition-sharif-checkpoint';
+import {SHARIF_ARCH_ROOM} from '../world/sharif-arch-route';
+import {RESONANCE_LIFT_ROOM} from '../world/resonance-lift-route';
 import {UNDER_HALL_ROOM} from '../world/under-hall-route';
 import {isUnderDropPair,underDropPassKnown,underDropSeamKey} from '../story/expedition-under-drop-receipt';
 import {UNDER_DROP_ROOM} from '../world/under-drop-route';
@@ -123,6 +126,7 @@ export function travelStops(visited: readonly string[], flags: Record<string, nu
     // short ride into an Expedition samovar whose two gates are both shut.
     if (expedition && !atlas && isAuthoredCaveMouth(info.def) && caveMouthCheckpoint(flags) !== CAVE_MOUTH_ROOM) continue;
     if (expedition && !atlas && isAuthoredFannRoots(info.def) && rootsCheckpoint(flags) !== FANN_ROOTS_ROOM) continue;
+    if(expedition&&!atlas&&info.def.id===SHARIF_ARCH_ROOM&&!sharifArchTravelReady(visited,info.def,getRoom(RESONANCE_LIFT_ROOM)))continue;
     if(expedition&&!atlas&&info.def.id===UNDER_HALL_ROOM&&!underHallTravelReady(visited,info.def,getRoom(UNDER_DROP_ROOM)))continue;
     if (expedition && !atlas && info.def.id===HISOR_GATE_ROOM &&
         hisorGateCheckpoint({flags,bosses},info.def,getRoom(HISOR_GATE_ALLEY))!==HISOR_GATE_ROOM) continue;

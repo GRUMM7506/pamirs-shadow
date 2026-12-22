@@ -160,13 +160,13 @@ test('only live face matches, every owned platform/rider tile is clear, and Mirr
   const {map,ents}=parseRoom(res),m=parseRoom(mir).map;
   for(const b of boundaries(res))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(x===89&&y>=23&&y<=27?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(x===89&&((y>=23&&y<=27)||(y>=57&&y<=61))?T.EMPTY:T.SOLID);
   }
   for(let x=A.shaft[0];x<=A.shaft[2];x++){
     for(let y=A.shaft[1];y<=A.shaft[3];y++)expect(map.get(x,y),x+','+y).toBe(T.EMPTY);
     expect(map.get(x,A.bottom)).toBe(T.SOLID);
   }
-  for(const [l,r,f] of [A.upperDock,A.lowerDock])for(let x=l;x<=r;x++)
+  for(const [l,r,f] of [A.upperDock,A.lowerDock,A.archApron])for(let x=l;x<=r;x++)
     expect([map.get(x,f-2),map.get(x,f-1),map.get(x,f)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
   expect(ents.filter(e=>e.type==='platform')).toEqual([{type:'platform',...A.lift,liftResonance:true}]);
   expect(ents.map(e=>e.type).sort()).toEqual(['platform','sign','sign','start']);

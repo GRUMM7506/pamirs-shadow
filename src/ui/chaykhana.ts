@@ -1,4 +1,5 @@
 import {CAMP_REST_WORDS} from '../story/expedition-pamir-camp';
+import {SHARIF_ARCH_ROOM,isAuthoredSharifArch} from '../world/sharif-arch-route';
 import {isAuthoredRestCamp} from '../world/pamir-camp-rest';
 import {atlas,expedition} from '../world/expedition-mode';
 /** Меню чайханы: амулеты, дорога к другой чайхане, встать. */
@@ -27,8 +28,10 @@ export class ChaykhanaMenu implements Modal {
     out.push('Встать');
     return out;
   }
-  private campMenu(p:Play) {
-    return expedition&&!atlas&&!p.rush&&this.sp.saveId==='p_camp'&&isAuthoredRestCamp(p.def)?CAMP_REST_WORDS[p.game.settings.lang]:null;
+  private localMenu(p:Play) {
+    if(!expedition||atlas||p.rush)return null;
+    return (this.sp.saveId==='p_camp'&&isAuthoredRestCamp(p.def)||this.sp.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def))
+      ? CAMP_REST_WORDS[p.game.settings.lang] : null;
   }
   update(p: Play): void {
     this.t++;
@@ -53,7 +56,7 @@ export class ChaykhanaMenu implements Modal {
       } else if (it === 'В путь') {
         p.modal = new TravelView(p, () => {
           p.modal = this;
-        },this.campMenu(p));
+        },this.localMenu(p));
       } else if (it === 'Встать') {
         this.done = true;
         this.sp.standUp(p);
@@ -74,7 +77,7 @@ export class ChaykhanaMenu implements Modal {
     const h = 24 + items.length * 15;
     const x = VIEW_W - w - 16;
     const y = 52;
-    const camp=this.campMenu(p);
+    const camp=this.localMenu(p);
     const labels=camp?{Амулеты:camp.amulets,'Отдохнуть ещё':camp.stay,'В путь':camp.travel,Встать:camp.stand}:null;
     drawPanel(ctx, x, y, w, h, { title: camp?.title??'Чайхана' });
     items.forEach((it, i) => menuItem(ctx, labels?.[it as keyof typeof labels]??it, x + 24, y + 16 + i * 15, i === this.sel, { icon: ICONS[it], barW: w - 12 }));
