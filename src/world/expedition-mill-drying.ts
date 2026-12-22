@@ -1,6 +1,7 @@
+import { BRAKE_DRYING_GATE } from './brake-route';
 import { build } from './expedition-build';
 import { isAuthoredMillDrive,MILL_DRIVE_DRYING_GATE,MILL_DRIVE_LAYOUT } from './expedition-mill-drive';
-import type { RoomDef } from './room';
+import type { EntDef,RoomDef } from './room';
 
 export const MILL_DRYING_ROOM='v_mill_drying';
 export const MILL_DRYING_LAYOUT={
@@ -26,19 +27,23 @@ export function millDryingLinked(d:RoomDef|undefined,g:RoomDef|undefined):boolea
     &&[d,g].every((r,i)=>r.ents?.some(e=>e.type==='gate'&&e.flag===MILL_DRIVE_DRYING_GATE&&e.x===(i?gx:dx)&&e.y===(i?gy:dy)&&e.h===5));
 }
 
-export function makeMillDrying():RoomDef {
-  const a=MILL_DRYING_LAYOUT,[x,t,b]=a.drive;
+export function makeMillDrying(brakeLink=false):RoomDef {
+  type Box=[number,number,number,number];
+  const a=MILL_DRYING_LAYOUT,[x,t,b]=a.drive,[bx,bt,bb]=a.brake;
+  const shutters:EntDef[]=brakeLink?[{type:'gate',x:bx,y:bt,w:1,h:bb-bt+1,flag:BRAKE_DRYING_GATE,style:'shutter'}]:[];
+  const endWall:Box[]=brakeLink?[[85,1,88,5],[85,11,88,33]]:[[85,1,88,33]];
   return build(MILL_DRYING_ROOM,'Сушильная галерея',4,-19,footprint,{
     piers:[],sealBoundaries:true,
     blocks:[
       [1,18,8,22],[9,18,25,23],[26,18,41,21],[42,18,52,19],
-      [61,1,73,2],[74,1,85,3],[85,1,88,33],
+      [61,1,73,2],[74,1,85,3],...endWall,
       ...a.floors.map(([l,r,f]):[number,number,number,number]=>[l,f,r,r<30?49:33]),
     ],
-    openings:[[x,t,x,b]],
+    openings:[[x,t,x,b],...(brakeLink?[[bx,bt,bx,bb] as Box]:[])],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'gate',x,y:t,h:5,flag:MILL_DRIVE_DRYING_GATE,style:'bars'},
+    ...shutters,
     {type:'millCargo',x:a.cargo[0],y:a.cargo[1],authoredDrying:true},
     {type:'sign',x:6,y:27,dir:'left',wall:true,
       text:'Назад — Привод. Снизу сухой приёмник; по светлым скобам идут к сушильным рамам.',

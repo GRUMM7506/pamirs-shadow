@@ -1,3 +1,4 @@
+import {BRAKE_LAYOUT as BRAKE,isAuthoredBrake} from '../src/world/brake-route';
 import {UNDER_HALL_LAYOUT,UNDER_HALL_PURSE,isAuthoredUnderHall} from '../src/world/under-hall-route';
 import {ASHT_FOLD_LAYOUT,ASHT_FOLD_HEART,isAuthoredAshtFold} from '../src/world/asht-fold-route';
 import {ASHT_ORCHARD_PURSES,isAuthoredAshtOrchard} from '../src/world/asht-orchard-route';
@@ -47,6 +48,22 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       expect(e.y, label).toBeGreaterThanOrEqual(0);
       expect(e.x, label).toBeLessThan(room.w * CELL_W);
       expect(e.y, label).toBeLessThan(room.h * CELL_H);
+      if(isAuthoredBrake(room)&&e.type==='dryerGear'){
+        expect([e.x,e.y],label).toEqual(BRAKE.gear);
+        expect(map.get(e.x,e.y-3),label).toBe(T.SOLID);
+        for(let y=e.y-2;y<=e.y+2;y++)expect(map.get(e.x,y),label).toBe(T.EMPTY);
+        expect(map.get(e.x,BRAKE.ladder.bottom),label).toBe(T.SOLID);
+        continue;
+      }
+      if(isAuthoredBrake(room)&&e.type==='dryerLadder'){
+        const {span:[l,r],treads,top,bottom}=BRAKE.ladder;
+        expect([e.x,e.y],label).toEqual([l,treads.at(-1)]);
+        for(let x=l;x<=r;x++){
+          expect([map.get(x,top),map.get(x,bottom)],label).toEqual([T.ONEWAY,T.SOLID]);
+          for(const y of treads)expect(map.get(x,y),label).toBe(T.EMPTY);
+        }
+        continue;
+      }
       if(isAuthoredPamirCamp(room)&&e.type==='pamirCampCloth'){
         const {x,y,w}=CAMP_REST.cloth;
         expect([e.x,e.y,e.w],label).toEqual([x,y,w]);

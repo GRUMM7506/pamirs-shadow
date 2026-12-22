@@ -642,12 +642,16 @@ test('095 Gallery: actual sack, dry unbroken return to Halim, and payout cannot 
   await j.walk(80.3);await j.stand(gallery,10);
   expect((await j.raw()).flags[sack]).toBe(1);
   expect((await j.raw()).coins).toBe(11);
-  const futureStone=await page.evaluate(()=>{
+  const boundaries=await page.evaluate(()=>{
     const p=(window as unknown as Native).__game.scene as Play;
-    return [6,7,8,9,10].every(y=>p.map.get(89,y)===1)
-      &&[13,14,15,16].every(x=>p.map.get(x,17)===1);
+    const east=p.ents.find(e=>'flag'in e&&e.flag==='all:mill_brake,mill_clutch,ab:double'&&'solid'in e) as Gate|undefined;
+    return {
+      // Card 149's newly connected face stays independent of Halim's sack.
+      brakeFace:[6,7,8,9,10].every(y=>p.map.get(89,y)===0)&&!!east&&east.isOpen(p)&&!east.solid.active,
+      linenStillStone:[13,14,15,16].every(x=>p.map.get(x,17)===1),
+    };
   });
-  expect(futureStone).toBe(true);
+  expect(boundaries).toEqual({brakeFace:true,linenStillStone:true});
   await j.photo(info,'095-ready-grain-rack');
   await galleryBack(j);await returnEastDriveToHalim(j);
   await open(j);await j.finish();

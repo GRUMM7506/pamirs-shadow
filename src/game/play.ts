@@ -1,4 +1,7 @@
+import { dryingBrakeAllows,dryingBrakeCheckpoint,dryingBrakeCrossing,dryingBrakePair } from '../story/expedition-drying-brake-checkpoint';
+import { BRAKE_ROOM } from '../world/brake-route';
 import { flumeArchitecture,shoreFlumeArchitecture } from '../gfx/expedition-flume';
+import { brakeRouteArchitecture } from '../gfx/expedition-drying-brake';
 import { FLUME_ROOM } from '../world/flume-route';
 import { flumeCheckpoint } from '../story/expedition-flume-checkpoint';
 import { flumeAllows,flumeCrossingMatches,flumePairBranch } from '../story/expedition-flume-pairs';
@@ -744,6 +747,10 @@ export class Play implements Scene, PlayerHost {
         getRoom(MILL_SLUICE_ROOM),getRoom('l_shore')):id;
     const recoverFlume=flumeResume!==id;
     if(recoverFlume)id=this.save.room=this.save.saveId=flumeResume;
+    const brakeResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===BRAKE_ROOM
+      ?dryingBrakeCheckpoint(this.save,getRoom(id),getRoom(AVALANCHE_RIBS_ROOM),getRoom(MILL_DRYING_ROOM),getRoom(MILL_DRIVE_ROOM)):id;
+    const recoverDryingBrake=brakeResume!==id;
+    if(recoverDryingBrake)id=this.save.room=this.save.saveId=brakeResume;
     const spyResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SPY_ROOM
       ?spyCheckpoint(this.save,getRoom(id),getRoom(BEACH_OVERLOOK_ROOM),getRoom(UPPER_PIER_ROOM)):id;
     const recoverSpy=spyResume!==id;
@@ -1032,8 +1039,10 @@ export class Play implements Scene, PlayerHost {
         const cx=dr.pos*this.map.pw;
         const flume=expedition&&!atlas&&!this.rush&&other?flumePairBranch(def,other):null;
         if(flume&&other&&!flumeCrossingMatches(def,other,flume,dr.side,Math.floor(cx/TILE),0))continue;
+        const brake=expedition&&!atlas&&!this.rush&&other?dryingBrakePair(def,other):undefined;
+        if(brake&&other&&!dryingBrakeCrossing(def,other,brake,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          flume?p=>flumeAllows(flume,p.save):undefined));
+          flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):undefined));
       }
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
@@ -1086,7 +1095,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1312,6 +1321,14 @@ export class Play implements Scene, PlayerHost {
       const branch=flumePairBranch(this.def,next);
       if(branch&&(!flumeAllows(branch,this.save)||
           !flumeCrossingMatches(this.def,next,branch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+        return;
+      }
+    }
+    if(expedition&&!atlas&&!this.rush){
+      const branch=dryingBrakePair(this.def,next);
+      if(branch&&(!dryingBrakeAllows(branch,this.save)||
+          !dryingBrakeCrossing(this.def,next,branch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
@@ -1971,7 +1988,7 @@ export class Play implements Scene, PlayerHost {
       return addManualScenery({
         zid: 'varzob', seed: this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff),
         items: [], architecture: !atlas && (isAuthoredMillStore(this.def)||isAuthoredMillSluice(this.def)||isAuthoredMillCounterweight(this.def)||isAuthoredMillDrive(this.def)||isAuthoredMillDrying(this.def)||isAuthoredMillBagChute(this.def))
-          ? millArchitecture(this.def.id,true,this.def.rows[8]?.[59]==='.') : varzobStreet(this.def),
+          ? millArchitecture(this.def.id,true,this.def.rows[8]?.[59]==='.') : atlas||this.rush ? varzobStreet(this.def) : brakeRouteArchitecture(this.def,varzobStreet(this.def)),
       }, this.def.decorations);
     }
     if (expedition && this.def.zone === 'city') {

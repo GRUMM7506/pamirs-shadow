@@ -1,3 +1,4 @@
+import { dryingBrakeGateProof } from '../../story/expedition-drying-brake-checkpoint';
 import { flumeGateProof } from '../../story/expedition-flume-pairs';
 import { SILL_ARCH_GATE,SILL_GALLERY_GATE,isAuthoredSill } from '../../world/sill-route';
 import { isAuthoredFannGallery } from '../../world/fann-gallery';
@@ -167,6 +168,8 @@ export function gateOpen(p: Play, flag: string): boolean {
     if(!p.rush){
       const flume=flumeGateProof(p.def,flag,p.save);
       if(flume!==undefined)return flume;
+      const brake=dryingBrakeGateProof(p.def,flag,p.save);
+      if(brake!==undefined)return brake;
     }
     if(!p.rush){
       const sill=isAuthoredSill(p.def);

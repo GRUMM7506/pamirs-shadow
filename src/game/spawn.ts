@@ -1,3 +1,5 @@
+import { DryerBelt, DryerGear, DryerLadder } from './entities/dryer-mechanism';
+import { BRAKE_LAYOUT, isAuthoredBrake } from '../world/brake-route';
 import { FlumeDrive,FlumeLowerShaft } from './entities/flume-drive';
 import { isAuthoredCloudWheel } from '../world/expedition-cloud-wheel';
 import { FLUME_LAYOUT,isAuthoredFlume } from '../world/flume-route';
@@ -102,6 +104,17 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'dryerBelt':
+    case 'dryerGear':
+    case 'dryerLadder': {
+      if (!expedition || atlas || p.rush || !isAuthoredBrake(p.def)) return null;
+      if (def.type === 'dryerBelt')
+        return x === BRAKE_LAYOUT.belt[0] && y === BRAKE_LAYOUT.belt[1] ? new DryerBelt(x, y) : null;
+      if (def.type === 'dryerGear')
+        return x === BRAKE_LAYOUT.gear[0] && y === BRAKE_LAYOUT.gear[1] ? new DryerGear(x, y) : null;
+      const { span, treads } = BRAKE_LAYOUT.ladder;
+      return x === span[0] && y === treads.at(-1) ? new DryerLadder(p, span, treads) : null;
+    }
     case 'flumeDrive': {
       const [tx,ty]=FLUME_LAYOUT.drive;
       return expedition&&!atlas&&!p.rush&&isAuthoredCloudWheel(p.def)&&x===tx&&y===ty?new FlumeDrive(x,y):null;
