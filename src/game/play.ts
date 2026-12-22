@@ -43,6 +43,8 @@ import { HISOR_THRONE_ROOM,isAuthoredHisorThrone } from '../world/expedition-his
 import { hasHisorThroneCombatProof,hisorShadowWon } from '../world/hisor-throne-combat';
 import { authoredHisorThroneEndingAuthorized } from './entities/authored-hisor-throne-finale';
 import { SONG } from './lore';
+import {ashtOrchardCheckpoint} from '../story/expedition-asht-orchard-progress';
+import {ASHT_ORCHARD_ROOM} from '../world/asht-orchard-route';
 import { hisorThroneDawn } from './hisor-throne-ending';
 import { HISOR_DUNGEON_ROOM } from '../world/expedition-hisor-dungeon';
 import { HISOR_HALL_COUNT,HISOR_HALL_LAMPS,HISOR_HALL_OPEN,HISOR_HALL_ROOM,hisorHallDungeonReady,hisorHallLampCount,isAuthoredHisorHall } from '../world/expedition-hisor-hall';
@@ -58,6 +60,7 @@ import { isAuthoredTugaiOxbow } from '../world/tugai-oxbow-route';
 import { expeditionAshtTrailArchitecture } from '../gfx/expedition-asht-trail';
 import { expeditionAshtCampArchitecture } from '../gfx/expedition-asht-camp';
 import { expeditionAshtSaltArchitecture } from '../gfx/expedition-asht-salt';
+import { expeditionAshtOrchardArchitecture } from '../gfx/expedition-asht-orchard';
 import { expeditionAshtPastureArchitecture, expeditionAshtTrailPastureBank } from '../gfx/expedition-asht-pasture';
 import { expeditionOxbowHeartCrown, expeditionTugaiHeartArchitecture, HEART_WATER } from '../gfx/expedition-tugai-heart';
 import { expeditionGroveWithDenArchitecture, expeditionTugaiDenArchitecture } from '../gfx/expedition-tugai-den';
@@ -741,6 +744,7 @@ export class Play implements Scene, PlayerHost {
                                                                                                           : id === TUGAI_DEN_ROOM ? (tugaiBoarWon(this.save)||reedSeaCheckpoint(this.save)===REED_SEA_ROOM?id:reedSeaCheckpoint(this.save))
                                                                                                             : id === TUGAI_OXBOW_ROOM ? (reedSeaCheckpoint(this.save)===REED_SEA_ROOM?id:reedSeaCheckpoint(this.save))
                                                                                                             : id === TUGAI_HEART_ROOM ? (tugaiAlbastyWon(this.save)||reedSeaCheckpoint(this.save)===REED_SEA_ROOM?id:reedSeaCheckpoint(this.save))
+                                                                                                              : id === ASHT_ORCHARD_ROOM ? ashtOrchardCheckpoint(this.save)
                                                                                                               : id === ASHT_SALT_ROOM ? ashtSaltCheckpoint(this.save)
                                                                                                               : id === ASHT_PASTURE_ROOM ? ashtPastureCheckpoint(this.save)
                                                                                                               : id === ASHT_TRAIL_ROOM ? ashtTrailCheckpoint(this.save)
@@ -1758,7 +1762,7 @@ export class Play implements Scene, PlayerHost {
       : undefined;
     const ashtTrailArt=expedition&&!atlas&&!this.rush
       ? this.def.id===ASHT_PASTURE_ROOM ? expeditionAshtPastureArchitecture(this.def)
-        : expeditionAshtCampArchitecture(this.def) ?? expeditionAshtSaltArchitecture(this.def) ?? expeditionAshtTrailPastureBank(this.def,getRoom(ASHT_PASTURE_ROOM),expeditionAshtTrailArchitecture(this.def))
+        : expeditionAshtCampArchitecture(this.def) ?? expeditionAshtSaltArchitecture(this.def) ?? expeditionAshtOrchardArchitecture(this.def) ?? expeditionAshtTrailPastureBank(this.def,getRoom(ASHT_PASTURE_ROOM),expeditionAshtTrailArchitecture(this.def))
       : undefined;
     const galleryArt = expedition && !atlas && !this.rush
       ? expeditionObservatoryShutterArchitecture(this.def) ?? expeditionObservatoryBeaconArchitecture(this.def) ?? expeditionWatchSaddleArchitecture(this.def) ?? expeditionTugaiPoplarsArchitecture(this.def) ?? expeditionTugaiSwampArchitecture(this.def)

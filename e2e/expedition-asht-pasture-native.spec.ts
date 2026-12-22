@@ -3,7 +3,8 @@ import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {healthy,pasture,pier,secret,trail,trailCloseMap,trailMap,trailStored} from './fixtures/asht-trail-native';
 import {V} from './fixtures/well-native';
-import {byInput,cache,camp,cacheFloor,cacheReturn,checkFutureRock,lambFooting,leaveRamRefuge,mapMarks,onTrail,orchard,pastureBoot,
+import {toPastureOrchardHatch} from './fixtures/asht-orchard-native';
+import {byInput,cache,camp,cacheFloor,cacheReturn,lambFooting,leaveRamRefuge,mapMarks,onTrail,orchard,pastureBoot,
   pastureLamb,pastureRead,ramFloor,ramRefuge,returnAllWayToPier,returnTrail,stageTrailMouth,stepWestOnTrail,trailLamb} from './fixtures/asht-pasture-native';
 
 test.use({serviceWorkers:'block'});
@@ -19,7 +20,7 @@ test('133 Pasture • concealed real Pier origin, both dry seams and full ordina
   await stepWestOnTrail(j,false);
   const arrived=await pastureRead(page,true);
   expect(arrived).toMatchObject({room:pasture,feet:28,...healthy,abilities:[],coins:old.coins,shards:old.heartShards,lambFlags:{},
-    reward:{hidden:true,drawn:false,glow:0},seals:{camp:false,orchard:true},noFutureVisits:true});
+    reward:{hidden:true,drawn:false,glow:0},seals:{camp:false,orchard:false},noFutureVisits:true});
   expect(arrived.collected).toContain(secret);
   expect(arrived.collected).not.toContain(cache);
   expect(arrived.preview).toBe(trail);
@@ -94,17 +95,18 @@ test('133 Pasture • old +5 purse is invisible to map, Light or Sense outside a
   expect(await pastureRead(page)).toMatchObject({coins:old.coins+5,reward:null,lambFlags:{}});
 });
 
-test('133 Pasture • old receipts stay distinct and the future Orchard stays stone even with later movement',async({page},info)=>{
+test('133 Pasture • old receipts stay distinct and do not reveal Orchard before physical entry',async({page},info)=>{
   const j=await pastureBoot(page,{abilities:['dash','double','pogo'],coins:97,
     flags:{[pastureLamb]:1,[trailLamb]:1,'lamb:orchard':1},collected:[secret,cache,'coins:l_pier:deck']});
   await stepWestOnTrail(j);
   expect(await pastureRead(page)).toMatchObject({room:pasture,coins:97,reward:null,lambs:[],
-    lambFlags:{[pastureLamb]:1,[trailLamb]:1,'lamb:orchard':1},seals:{camp:false,orchard:true},noFutureVisits:true});
-  await checkFutureRock(page,j);
-  await j.capture(info,'133-late-abilities-cannot-force-the-closed-branches');
+    lambFlags:{[pastureLamb]:1,[trailLamb]:1,'lamb:orchard':1},seals:{camp:false,orchard:false},noFutureVisits:true});
+  await lambFooting(j,false);
+  await toPastureOrchardHatch(j);
+  await j.capture(info,'133-historical-receipts-do-not-visit-the-unentered-Orchard');
   const state=await pastureRead(page,true);
   expect(state.visits).not.toContain(camp);expect(state.visits).not.toContain(orchard);
-  expect(state).toMatchObject({room:pasture,hp:5,deaths:0,coins:97,lambs:[],reward:null,noFutureVisits:true,seals:{camp:false,orchard:true}});
+  expect(state).toMatchObject({room:pasture,hp:5,deaths:0,coins:97,lambs:[],reward:null,preview:null,noFutureVisits:true,seals:{camp:false,orchard:false}});
 });
 
 test('133 Pasture • trusted single-thumb crosses both ordinary new mouths without touching either lamb',async({browser,baseURL},info)=>{

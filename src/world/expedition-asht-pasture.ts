@@ -6,7 +6,7 @@ import {ASHT_PASTURE_LAYOUT as a,ASHT_PASTURE_MASK as MASK,ASHT_PASTURE_PURSE,AS
 type Box=[number,number,number,number];
 type Span=[number,number,number];
 // Three connected uses: eastern receiving stone, the grazed bench across the
-// ram lane, and a narrow service drop. The unbuilt orchard stays rock.
+// ram lane, and a narrow service drop. The orchard continues up from a separate branch.
 const air:readonly Box[]=[
   [106,22,118,27],[74,23,111,30],
   [48,21,76,27],[34,25,48,30],
@@ -22,8 +22,10 @@ export const ASHT_PASTURE_TREADS:readonly Span[]=[
 // short and staggered; above them the actual bedrock bench leads to the fold.
 export const ASHT_PASTURE_CAMP_TREADS:readonly Span[]=[[38,46,22],[44,52,19],[39,47,16],[43,51,13]];
 const campAir:readonly Box[]=[[1,6,43,10],[36,5,54,24]];
-function earth(campLink:boolean):Box[]{
-  const rock:Box[]=[],cuts=campLink?[...air,...campAir]:air;
+export const ASHT_PASTURE_ORCHARD_TREADS:readonly Span[]=[[42,48,10],[42,48,7],[43,47,4],[43,46,2]];
+const orchardAir:readonly Box[]=[[39,1,49,12]];
+function earth(campLink:boolean,orchardLink:boolean):Box[]{
+  const rock:Box[]=[],cuts=[...air,...(campLink?campAir:[]),...(orchardLink?orchardAir:[])];
   for(let y=1;y<3*CELL_H-1;y++){
     const solid=(x:number)=>MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'&&
       !cuts.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
@@ -36,13 +38,13 @@ function earth(campLink:boolean):Box[]{
   }
   return rock;
 }
-export function makeAshtPasture(trailLink=false,campLink=false):RoomDef{
-  const [x,t,b]=a.trail,[west,wt,wb]=a.camp;
+export function makeAshtPasture(trailLink=false,campLink=false,orchardLink=false):RoomDef{
+  const [x,t,b]=a.trail,[west,wt,wb]=a.camp,[ol,or,oy]=a.orchard;
   return build(ROOM,'Джайляу',-23,-11,[...MASK],{
-    piers:[],sealBoundaries:true,openings:[...(trailLink?[[x,t,x,b] as Box]:[]),...(campLink?[[west,wt,west,wb] as Box]:[])],
+    piers:[],sealBoundaries:true,openings:[...(trailLink?[[x,t,x,b] as Box]:[]),...(campLink?[[west,wt,west,wb] as Box]:[]),...(orchardLink?[[ol,oy,or,oy] as Box]:[])],
     // Intact cap over the inherited purse means it cannot be seen from above.
-    blocks:[...earth(campLink),...(campLink?[[1,11,42,11] as Box]:[]),[109,28,118,28],[48,28,76,28],[74,31,102,31],[94,42,100,42]],
-    steps:[...ASHT_PASTURE_TREADS,...(campLink?ASHT_PASTURE_CAMP_TREADS:[])].map(s=>[...s]),pockets:[[...a.blind]],
+    blocks:[...earth(campLink,orchardLink),...(campLink?[[1,11,42,11] as Box]:[]),[109,28,118,28],[48,28,76,28],[74,31,102,31],[94,42,100,42]],
+    steps:[...ASHT_PASTURE_TREADS,...(campLink?ASHT_PASTURE_CAMP_TREADS:[]),...(orchardLink?ASHT_PASTURE_ORCHARD_TREADS:[])].map(s=>[...s]),pockets:[[...a.blind]],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'sign',x:a.note[0],y:a.note[1],wall:true,...ASHT_PASTURE_FIELD_NOTE},

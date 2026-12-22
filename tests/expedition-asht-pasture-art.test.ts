@@ -124,7 +124,7 @@ test('only the ordinary pair after both visits previews its dry lips; before dis
   }finally{putRoom(pasture.def);}
 });
 
-test('the exact old +5 has no exterior visual or lamp after the Camp opens; Orchard stays solid',()=>{
+test('the exact old +5 has no exterior visual or lamp after Camp and Orchard open; the unlinked form stays solid',()=>{
   const {p}=load(),a=active(p),[l,t,r,b]=P.blind;
   expect(a.rects.filter(r=>r.color===PASTURE_POCKET_BACK)).toEqual([
     {x:l*TILE,y:t*TILE,w:(r-l+1)*TILE,h:(b-t+1)*TILE,color:PASTURE_POCKET_BACK},
@@ -139,7 +139,10 @@ test('the exact old +5 has no exterior visual or lamp after the Camp opens; Orch
   const [x,topy,by]=P.camp;
   for(let y=topy;y<=by;y++)expect(p.map.get(x,y)).toBe(T.EMPTY);
   const [ol,or,y]=P.orchard;
-  for(let tx=ol;tx<=or;tx++)expect(p.map.get(tx,y)).toBe(T.SOLID);
+  for(let tx=ol;tx<=or;tx++){
+    expect(p.map.get(tx,y)).toBe(T.EMPTY);
+    expect(makeAshtPasture(true,true).rows[y]![tx]).toBe('#');
+  }
 });
 
 test('the Camp kettle stands on real dry stone beside Umed without adding a preview light',()=>{

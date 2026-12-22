@@ -4,6 +4,7 @@ import type {RoomDef} from '../world/room';
 import {isAuthoredAshtPasture,ASHT_PASTURE_LAYOUT as P} from '../world/asht-pasture-route';
 import {isAuthoredAshtTrail} from '../world/asht-trail-route';
 import {line} from './bossfx';
+import {drawOrchardKnees,ORCHARD_SPUR_KNEES} from './expedition-asht-orchard';
 import type {SceneGlow} from './scenery';
 
 const px=(t:number)=>Math.round(t*TILE);
@@ -93,6 +94,7 @@ export function expeditionAshtPastureArchitecture(room:RoomDef):Painter|undefine
   if(!isAuthoredAshtPasture(room))return undefined;
   return layer((c,ink)=>{
     braces(c,ink,room,PASTURE_ROCK_BRACES);
+    if(at(room,43,0)==='.')drawOrchardKnees(c,room,ORCHARD_SPUR_KNEES);
     earthenLip(c,ink,room,117,28,29);
     for(const [x,f,seed] of PASTURE_GRASS_EDGE)earthenLip(c,ink,room,x,f,seed);
     flockBank(c,ink,room,55,61,28);

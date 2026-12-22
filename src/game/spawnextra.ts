@@ -1,3 +1,4 @@
+import {ASHT_ORCHARD_LAMB,ASHT_ORCHARD_LAYOUT,isAuthoredAshtOrchard} from '../world/asht-orchard-route';
 import {ASHT_SALT_LAMB,ASHT_SALT_LAYOUT,isAuthoredAshtSalt} from '../world/asht-salt-route';
 import {ASHT_PASTURE_LAMB,ASHT_PASTURE_LAYOUT,isAuthoredAshtPasture} from '../world/asht-pasture-route';
 import {isAuthoredAshtTrail,ASHT_TRAIL_LAMB,ASHT_TRAIL_LAYOUT} from '../world/asht-trail-route';
@@ -101,6 +102,11 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
         const [x,y]=ASHT_TRAIL_LAYOUT.lamb;
         if(p.rush||def.x!==x||def.y!==y||(p.save.flags[ASHT_TRAIL_LAMB]??0)>0)return null;
         return new Lamb(x,y,'trail',true);
+      }
+      if(def.id==='orchard'&&expedition&&!atlas&&isAuthoredAshtOrchard(p.def)){
+        const [x,y]=ASHT_ORCHARD_LAYOUT.lamb;
+        if(p.rush||def.x!==x||def.y!==y||(p.save.flags[ASHT_ORCHARD_LAMB]??0)>0)return null;
+        return new Lamb(x,y,'orchard',true);
       }
       if(def.id==='salt'&&expedition&&!atlas&&isAuthoredAshtSalt(p.def)){
         const [x,y]=ASHT_SALT_LAYOUT.lamb;

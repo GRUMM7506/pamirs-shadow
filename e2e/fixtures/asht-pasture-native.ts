@@ -155,15 +155,6 @@ export async function cacheReturn(j:PastureNative){
   for(const f of [43,40,37,34,31])await dryRise(j,pasture,f);
   await hop(j,pasture,107.5,110.5,28);
 }
-export async function checkFutureRock(page:Page,j:PastureNative){
-  await lambFooting(j,false);
-  // The not-yet-built Orchard has no false ladder. Inspect both boundary strips
-  // and use the normal optional lookout's low rock to check directional attempts.
-  await hop(j,pasture,49.5,45.9,25);
-  await j.drive([J],18);await j.drive([],2);await j.drive([J],19);await j.drive([],22);
-  expect(await pastureRead(page,true)).toMatchObject({room:pasture,preview:null,seals:{camp:false,orchard:true}});
-  await j.walk(38.5,.24);await j.drive([L,'KeyC'],15);await j.drive([],18);
-}
 export async function mapMarks(page:Page,j:WellNative){
   await trailMap(page,j);
   return page.evaluate(()=>{
