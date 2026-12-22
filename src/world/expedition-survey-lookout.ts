@@ -3,10 +3,11 @@ import { build } from './expedition-build';
 import { POST_BASKET_FLAG,POST_BASKET_ROOM,postBasketCheckpoint } from './expedition-post-basket';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 import { SURVEY as Q } from './tugai-survey';
+import { SURVEY_FORK_NORTH_GATE } from './tugai-survey-fork-route';
 
 export const SURVEY_LOOKOUT_ROOM='t_survey_lookout';
 export const SURVEY_LOOKOUT_MASK=['1100','1111','1001','1111'] as const;
-export const SURVEY_LOOKOUT_FORK_GATE=`all:${Q.bridge},${Q.reeds}`;
+export const SURVEY_LOOKOUT_FORK_GATE=SURVEY_FORK_NORTH_GATE;
 // Explicit future, directed Camp rule. Do not teach global gates to accept arbitrary OR strings.
 export const SURVEY_LOOKOUT_CAMP_GATE='tugai:lookout-camp-out';
 export const SURVEY_LOOKOUT_LAYOUT={
@@ -59,11 +60,11 @@ const rockFloors:readonly Box[]=[
   [92,45,118,45],[2,45,28,45],
 ];
 const forkAir:readonly Box[]=[
-  [12,43,19,57],[13,53,46,62],[42,59,48,66],
+  [24,38,31,60],[27,51,47,62],[38,55,48,66],
 ];
-const forkTreads:readonly Span[]=[
-  [13,19,45],[14,19,48],[13,19,51],[14,19,54],[14,38,57],
-  [35,46,60],[42,47,63],[43,46,66],
+export const SURVEY_LOOKOUT_FORK_TREADS:readonly Span[]=[
+  [24,29,45],[24,29,48],[24,30,51],[24,31,54],[24,38,57],
+  [34,47,60],[40,47,63],[43,46,66],
 ];
 
 function stone(extra:readonly Box[]):Box[] {
@@ -112,12 +113,16 @@ export function makeSurveyLookout(basketLink=false,campLink=false,forkLink=false
   if(forkLink){
     const [l,r,y]=a.fork;
     openings.push([l,y,r,y]);extra.push(...forkAir);
+    ents.push({type:'sign',x:26,y:44,
+      text:'Скобы ведут к трём тропам. Для спуска нужны обе записи со створов.',
+      textTg:'Чангаҳо ба се пайраҳа мебаранд. Барои фуромадан ҳар ду сабти дидгоҳ лозиманд.',
+      textEn:'These rungs lead to three trails. You need both sightline notes to go down.'});
     ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:SURVEY_LOOKOUT_FORK_GATE,style:'shutter'});
   }
-  const solids=forkLink?rockFloors.map(([l,t,r,b]):Box=>l===2?[2,t,12,b]:[l,t,r,b]):rockFloors;
+  const solids=forkLink?rockFloors.map(([l,t,r,b]):Box=>l===2?[2,t,23,b]:[l,t,r,b]):rockFloors;
   return build(SURVEY_LOOKOUT_ROOM,'Два створа',17,5,[...SURVEY_LOOKOUT_MASK],{
     piers:[],sealBoundaries:true,openings,blocks:[...stone(extra),...solids],
-    steps:[...SURVEY_LOOKOUT_TREADS,...(forkLink?forkTreads:[])].map(s=>[...s]),
+    steps:[...SURVEY_LOOKOUT_TREADS,...(forkLink?SURVEY_LOOKOUT_FORK_TREADS:[])].map(s=>[...s]),
     water:[[a.nearWater[0],a.nearWater[2],a.nearWater[1],a.nearWater[3]],
       [a.oldChannel[0],a.oldChannel[2],a.oldChannel[1],a.oldChannel[3]]],
   },ents,{zone:'tugai',indoor:false,platformRating:3,puzzleRating:2,sceneryDensity:.012,

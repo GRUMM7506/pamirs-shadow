@@ -1,3 +1,7 @@
+import { SURVEY_FORK_JOURNAL } from '../story/expedition-tugai-fork';
+import { SURVEY_LOOKOUT_ROOM } from '../world/expedition-survey-lookout';
+import { surveyForkLookoutLinked } from '../world/survey-fork-connection';
+import { SURVEY_FORK_ROOM } from '../world/tugai-survey-fork-route';
 import { STAR_BEACON_COPY } from '../story/expedition-observatory-beacon';
 import { previewPassages } from '../world/preview-passages';
 import { STAR_SHUTTER_JOURNAL } from '../story/expedition-observatory-shutter';
@@ -607,9 +611,27 @@ const EXPEDITION_OBSERVATORY_JOURNAL:QuestDef={
   get reward(){return local(OBSERVATORY_REWARD+' монет',OBSERVATORY_REWARD+' танга',OBSERVATORY_REWARD+' coins');},
 };
 
+const EXPEDITION_SURVEY_FORK_JOURNAL:QuestDef={
+  id:'tugai_survey',giver:'arzu',known:s=>flag(s,Q.quest)>0,done:s=>finished(s,'tugai_survey'),
+  get name(){return guidanceLocale(getLang(),SURVEY_FORK_JOURNAL.title);},
+  progress:s=>[+(flag(s,Q.bridge)>0)+ +(flag(s,Q.reeds)>0)+ +(flag(s,Q.route)>0),3],
+  hint:s=>{
+    const mode=routeGuidanceMode(s.routeGuidance);
+    const key=flag(s,Q.route)>0&&flag(s,Q.bridge)>0&&flag(s,Q.reeds)>0?'report':
+      !(flag(s,Q.bridge)>0&&flag(s,Q.reeds)>0)?'lookout':mode==='explore'?'explore':mode==='help'?'help':'notes';
+    return guidanceLocale(getLang(),SURVEY_FORK_JOURNAL[key]);
+  },
+  get after(){return guidanceLocale(getLang(),SURVEY_FORK_JOURNAL.after);},
+  get reward(){return local(SURVEY_REWARD+' монет',SURVEY_REWARD+' танга',SURVEY_REWARD+' coins');},
+};
+
 export function questsForJournal(): QuestDef[] {
   if(!expedition)return QUESTS;
-  return !atlas&&linkedObservatoryGallery()?[...EXPEDITION_QUESTS,EXPEDITION_OBSERVATORY_JOURNAL]:EXPEDITION_QUESTS;
+  if(atlas)return EXPEDITION_QUESTS;
+  const survey=surveyForkLookoutLinked(getRoom(SURVEY_FORK_ROOM),getRoom(SURVEY_LOOKOUT_ROOM));
+  const observatory=linkedObservatoryGallery();
+  if(!survey&&!observatory)return EXPEDITION_QUESTS;
+  return [...EXPEDITION_QUESTS,...(observatory?[EXPEDITION_OBSERVATORY_JOURNAL]:[]),...(survey?[EXPEDITION_SURVEY_FORK_JOURNAL]:[])];
 }
 
 export type QuestState = 'unknown' | 'active' | 'done';

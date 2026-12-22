@@ -37,6 +37,7 @@ export async function readSwamp(page:Page){
       alive:p.hp>0,grounded:z.onGround,cameraLocked:!!p.cam.lock,lighting:p.lighting,light:p.light,sense:p.save.equipped.includes('sense'),hits:p.hitsTaken,mode:z.state,dashCd:z.dashCd,
       deaths:p.save.deaths,coins:p.save.coins,shards:p.save.heartShards,abilities:[...p.save.abilities],
       flags:{...p.save.flags},collected:[...p.save.collected],visits:[...p.save.visited],writes:w.__dripSaveWrites,
+      forkGate:p.map.solids.find(g=>!g.oneWay&&g.x===119*16&&g.y===6*16&&g.w===16&&g.h===5*16)?.active??null,
       preview:adj??null,toast:p.toast?.raw??p.toast?.text??null,
       modal:modal?{line:modal.i,count:modal.script?.length}:null,fakeAlpha:p.fakeAlpha,
       heart:item?{x:item.cx/16,y:item.cy/16,hidden:item.poolRevealed?!item.poolRevealed(p):false}:null,

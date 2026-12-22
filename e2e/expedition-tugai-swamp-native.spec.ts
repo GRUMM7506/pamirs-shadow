@@ -19,7 +19,7 @@ test('Swamp • old ranger camp descent, safe dry reach and full ordinary return
   const before=await readSwamp(page);
   expect(before).toMatchObject({room:camp,abilities:[],flags:{[survey]:1,[postal]:0},solid:{camp:false,campWhisper:true}});
   await campIntoSwamp127(page,j);
-  expect(await readSwamp(page)).toMatchObject({room:swamp,solid:{swampCamp:false,swampGrove:false,swampFork:true,swampWhisper:true},
+  expect(await readSwamp(page)).toMatchObject({room:swamp,solid:{swampCamp:false,swampGrove:false,swampFork:false,swampWhisper:true},
     abilities:[],coins:before.coins,shards:before.shards,...healthy});
   await j.capture(info,'127-real-camp-roof-to-swamp-arrival-with-no-kit');
   await swampRoofDrop127(j);
@@ -49,9 +49,9 @@ test('Swamp • real Grove east detour across the dry bank and never discloses o
   await j.capture(info,'127-dry-swamp-to-grove-reciprocal');
 });
 
-test('Swamp • historical route stub and true Dash cannot force future Fork or Whisper or grant Arzu’s map',async({page},info)=>{
+test('Swamp • negative historical route and true Dash cannot force the locked Fork, Whisper or Arzu’s map',async({page},info)=>{
   const j=await swampBoot(page,camp,{abilities:['dash','double','light','pogo','swim','wall','hook'],
-    flags:{[survey]:0,[bridge]:1,[reeds]:1,[trail]:1,'design:discover_t_whisper':1}});
+    flags:{[survey]:0,[bridge]:1,[reeds]:1,[trail]:-1,'design:discover_t_whisper':1}});
   await j.boot();
   await campIntoSwamp127(page,j);
   await swampRoofDrop127(j);
@@ -60,21 +60,21 @@ test('Swamp • historical route stub and true Dash cannot force future Fork or 
   await j.capture(info,'127-unproven-route-has-no-published-map-board');
   await j.drive([R],85);
   const held=await readSwamp(page);
-  expect(held).toMatchObject({room:swamp,solid:{swampFork:true,swampWhisper:true},flags:{[survey]:0},...healthy});
+  expect(held).toMatchObject({room:swamp,solid:{swampFork:false,swampWhisper:true},flags:{[survey]:0},forkGate:true,...healthy});
   await j.drive([],10);
   await j.drive([R,'KeyC'],1);
   expect((await readSwamp(page)).dashCd).toBeGreaterThan(held.dashCd);
   await j.drive([R],40);
   const dash=await readSwamp(page);
-  expect(dash).toMatchObject({room:swamp,solid:{swampFork:true,swampWhisper:true},flags:held.flags,coins:held.coins,writes:held.writes,...healthy});
+  expect(dash).toMatchObject({room:swamp,solid:{swampFork:false,swampWhisper:true},flags:held.flags,coins:held.coins,writes:held.writes,...healthy});
   for(const future of [fork,whisper]){
     expect(dash.visits).not.toContain(future);
     expect(dash.preview).not.toBe(future);
   }
-  await j.capture(info,'127-stale-survey-does-not-open-future-stone-even-with-dash');
+  await j.capture(info,'127-stale-survey-keeps-the-new-real-grille-closed-even-with-dash');
 });
 
-test('Swamp • real last-line Arzu map, legitimate historic trail and dry closed future survey fork coexist',async({page},info)=>{
+test('Swamp • real last-line Arzu map, legitimate historic trail unlocks the new dry Fork but not Whisper',async({page},info)=>{
   const j=await swampBoot(page,camp,{abilities:['dash','double','light','pogo','swim','wall','hook'],flags:{[survey]:0,[bridge]:1,[reeds]:1,[trail]:1}});
   await j.boot();
   const old=await readSwamp(page);
@@ -86,15 +86,19 @@ test('Swamp • real last-line Arzu map, legitimate historic trail and dry close
   await j.walk(99.5,.23);
   await j.stand(swamp,11);
   const before=await readSwamp(page);
-  expect(before).toMatchObject({room:swamp,solid:{swampFork:true,swampWhisper:true},coins:old.coins,
+  expect(before).toMatchObject({room:swamp,solid:{swampFork:false,swampWhisper:true},coins:old.coins,
     flags:accepted.flags,...healthy});
   expect(await trailPaint127(page)).toBe(true);
   await j.capture(info,'127-legitimate-old-route-note-without-a-future-door');
   await j.drive([U],1);
   const after=await readSwamp(page);
   expect(after).toMatchObject({modal:null,flags:before.flags,writes:before.writes,coins:before.coins});
-  await j.drive([R],95);
-  expect(await readSwamp(page)).toMatchObject({room:swamp,solid:{swampFork:true,swampWhisper:true},...healthy});
+  await j.through([R],fork,160);
+  await j.drive([],20);
+  expect(await readSwamp(page)).toMatchObject({room:fork,flags:accepted.flags,...healthy});
+  await j.through([L],swamp,160);
+  await j.drive([],20);
+  expect(await readSwamp(page)).toMatchObject({room:swamp,solid:{swampFork:false,swampWhisper:true},forkGate:false,...healthy});
 });
 
 test('Swamp • trusted one-thumb movement descends the actual Camp aperture in Tajik slot emulation',async({browser,baseURL},info)=>{

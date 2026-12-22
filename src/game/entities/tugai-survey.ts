@@ -1,3 +1,5 @@
+import { SURVEY_FORK_ARZU,SURVEY_FORK_WORDS } from '../../story/expedition-tugai-fork';
+import { isAuthoredSurveyFork,SURVEY_FORK_LAYOUT,surveyForkCanMark,surveyForkStanding } from '../../world/tugai-survey-fork-route';
 import { SWAMP_SURVEY_RECAP, swampSurveyRecorded } from '../../story/expedition-tugai-swamp';
 import { isAuthoredTugaiSwamp, TUGAI_SWAMP_LAYOUT } from '../../world/tugai-swamp-route';
 import { guidanceLocale, routeGuidanceMode } from '../route-guidance';
@@ -72,6 +74,30 @@ export class TugaiSurvey extends Entity {
 
   override update(p: Play): void {
     if (this.part === 'trail' || p.modal || !this.near(p) || !p.input.pressed('up')) return;
+    const part=this.part;
+    const localized=(line:readonly [string,string,string])=>guidanceLocale(p.game?.settings.lang??'ru',line);
+    if((part==='ford'||part==='brush'||part==='bank')&&expedition&&!atlas&&!p.rush&&p.def&&isAuthoredSurveyFork(p.def)){
+      if(!surveyForkStanding(part,p.player))return;
+      p.input.consume();
+      const f=p.save.flags;
+      if(part==='bank'&&(f[Q.route]??0)>0){
+        p.toastMsg(localized(SURVEY_FORK_WORDS.already),JADE);
+        return;
+      }
+      if(!surveyForkCanMark(p.save)){
+        p.toastMsg(localized((f[Q.quest]??0)<=0?SURVEY_FORK_WORDS.map:SURVEY_FORK_WORDS.missing),OCHRE);
+        return;
+      }
+      if(part!=='bank'){
+        p.toastMsg(localized(part==='ford'?SURVEY_FORK_WORDS.wrongFord:SURVEY_FORK_WORDS.wrongBrush),OCHRE);
+        return;
+      }
+      f[Q.route]=1;
+      p.autosave();
+      sound.sfx('lever');
+      p.toastMsg(localized(SURVEY_FORK_WORDS.marked),JADE);
+      return;
+    }
     const newSights=expedition&&!atlas&&p.def&&isAuthoredSurveyLookout(p.def);
     if(newSights&&(this.part==='bridge'||this.part==='reeds')&&!surveyLookoutStanding(this.part,p.player))return;
     const newArzu=this.part==='arzu'&&expedition&&!atlas&&p.def&&isAuthoredTugaiCamp(p.def);
@@ -84,22 +110,24 @@ export class TugaiSurvey extends Entity {
       // A completed legacy stage is still recognized below.
       const canTurnIn=(flags:typeof f)=>!newArzu||[Q.quest,Q.bridge,Q.reeds,Q.route].every(key=>(flags[key]??0)>0);
       if (f[Q.quest] === 2) {
-        p.modal = new DialogModal([{ who: 'arzu', text: 'Две семьи уже прошли по валу. Обе не заходили в камыш. Зухра получит только эту линию.' }]);
+        p.modal = new DialogModal([{ who: 'arzu', text:newArzu?localized(SURVEY_FORK_ARZU.finished):'Две семьи уже прошли по валу. Обе не заходили в камыш. Зухра получит только эту линию.' }]);
       } else if (valid(Q.route)&&canTurnIn(f)) {
         p.modal = new DialogModal([
-          { who: 'hero', text: 'Под мостом нет опоры. В лазу гнёзда. Отметил сухой вал.' },
-          { who: 'arzu', text: 'Вот почему моя бабушка рисовала путь по кромке листа. Я думала, у неё не хватило бумаги.' },
-          { who: 'arzu', text: 'Верну на карту дорогу, но не гнёзда. Теперь можно и людей проводить, и камыш не тревожить.' },
+          { who: 'hero', text:newArzu?localized(SURVEY_FORK_ARZU.report[0]):'Под мостом нет опоры. В лазу гнёзда. Отметил сухой вал.' },
+          { who: 'arzu', text:newArzu?localized(SURVEY_FORK_ARZU.report[1]):'Вот почему моя бабушка рисовала путь по кромке листа. Я думала, у неё не хватило бумаги.' },
+          { who: 'arzu', text:newArzu?localized(SURVEY_FORK_ARZU.report[2]):'Верну на карту дорогу, но не гнёзда. Теперь можно и людей проводить, и камыш не тревожить.' },
         ], (scene) => {
           if (scene.save.flags[Q.quest] === 2 || !canTurnIn(scene.save.flags)) return;
           scene.save.coins += SURVEY_REWARD;
           scene.save.flags[Q.quest] = 2;
           scene.autosave();
           sound.sfx('chest');
-          scene.toastMsg('«Белое пятно» завершено. Карта на кордоне обновлена. +' + SURVEY_REWARD + ' монет.', JADE);
+          scene.toastMsg(newArzu?localized(SURVEY_FORK_ARZU.receipt):'«Белое пятно» завершено. Карта на кордоне обновлена. +' + SURVEY_REWARD + ' монет.', JADE);
         });
       } else if (valid(Q.quest)) {
-        p.toastMsg(valid(Q.bridge) && valid(Q.reeds) ? 'Арзу: «На развилке отметь дорогу, по которой можно вести людей».' : 'Арзу: «На восточной вышке две смотровые площадки. Нужны обе».', OCHRE);
+        const observed=valid(Q.bridge)&&valid(Q.reeds);
+        p.toastMsg(newArzu?localized(observed?SURVEY_FORK_ARZU.ready:SURVEY_FORK_ARZU.observing):
+          observed?'Арзу: «На развилке отметь дорогу, по которой можно вести людей».':'Арзу: «На восточной вышке две смотровые площадки. Нужны обе».',OCHRE);
       } else {
         const lang=p.game?.settings.lang;
         p.modal = new DialogModal(newArzu?[
@@ -206,6 +234,15 @@ export class TugaiSurvey extends Entity {
       if (this.near(p)&&(!newArzu||tugaiCampArzuStanding(p.player))) prompt(p, x + 7, y - 39, 'Арзу');
       return;
     }
+    if(expedition&&!atlas&&!p.rush&&isAuthoredSurveyFork(p.def)&&
+      (this.part==='ford'||this.part==='brush'||this.part==='bank')){
+      const part=this.part,[tx,ty]=SURVEY_FORK_LAYOUT[part];
+      if(this.x!==tx*TILE||this.y!==ty*TILE)return;
+      paintForkMarker(ctx,x,y,part,part==='bank'&&(f[Q.route]??0)>0);
+      if(this.near(p)&&surveyForkStanding(part,p.player))
+        prompt(p,x+8,y-33,guidanceLocale(p.game.settings.lang,SURVEY_FORK_WORDS[part]));
+      return;
+    }
     if (this.part === 'trail' && !done) return;
     const observation = this.part === 'bridge' || this.part === 'reeds';
     if (observation) {
@@ -255,6 +292,36 @@ export class TugaiSurvey extends Entity {
   }
 }
 
+
+// Readable carved samples, not directions. A strip of field paper is added after real marking.
+function paintForkMarker(c:CanvasRenderingContext2D,x:number,y:number,part:'ford'|'brush'|'bank',marked:boolean):void{
+  const ink=(color:string,dx:number,dy:number,w:number,h:number)=>{
+    c.fillStyle=color;c.fillRect(x+dx,y+dy,w,h);
+  };
+  ink('#413832',5,-7,7,23);ink('#73644c',6,-7,2,21);
+  ink('#514837',1,13,15,3);
+  for(let row=0;row<18;row++){
+    const cut=row<3?3-row:row>15?row-15:0;
+    ink('#433732',-9+cut,-23+row,34-cut*2,1);
+    ink(row%5===2?'#765c45':'#6b5543',-8+cut,-22+row,32-cut*2,1);
+  }
+  ink('#9a7e59',-6,-19,2,2);ink('#9a7e59',20,-12,2,2);
+  if(part==='ford'){
+    ink('#ceb68e',-2,-17,7,2);ink('#ceb68e',11,-17,8,2);
+    ink('#aa8c69',0,-15,2,5);ink('#aa8c69',16,-15,2,5);
+    ink('#90a294',4,-10,10,1);
+  }else if(part==='brush'){
+    for(let i=0;i<4;i++){
+      ink('#a9ab76',i*4,-17+(i%2),1,7-i%2);
+      ink('#c0a077',i*4+1,-18+(i%2),2,2);
+    }
+  }else{
+    for(const [dx,dy,w] of [[-1,-11,7],[4,-13,7],[9,-15,8],[15,-16,4]] as const)ink('#c7b58c',dx,dy,w,2);
+    if(marked){
+      ink('#b5b58f',12,-22,8,7);ink('#76947d',13,-19,6,1);ink('#76947d',14,-17,4,1);
+    }
+  }
+}
 
 /** A piece of Arzu’s field notation, not a route arrow or a new quest prompt. */
 function paintSwampRecap(c:CanvasRenderingContext2D,x:number,y:number):void {

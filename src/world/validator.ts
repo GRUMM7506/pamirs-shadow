@@ -1,3 +1,4 @@
+import {isAuthoredSurveyFork} from './tugai-survey-fork-route';
 import {isAuthoredWatchSaddle,WATCH_SADDLE_BAG,WATCH_SADDLE_DONE,WATCH_SADDLE_LAYOUT} from './watch-saddle-route';
 import { CAMP_LEDGE_SEAL,CAMP_LEDGE_SEAL_FLAG,isAuthoredPamirCamp,isPamirCampLedge,LEDGE_CAMP_FACE } from './pamir-camp-route';
 import { FANN_BOLT_LEVER,isAuthoredFannBolt } from './fann-bolt';
@@ -801,7 +802,12 @@ export function validateWorld(
             keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+Q[e.part],need:'flag:'+Q.quest,
               ...(authored?{stand:{x:e.x,y:e.y}}:{})});
         }
-        if (e.part === 'bank') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + Q.route, need: ['flag:' + Q.bridge, 'flag:' + Q.reeds] });
+        if (e.part === 'bank') {
+          const authored=isAuthoredSurveyFork(r.def);
+          keyItems.push({room:ri,x:e.x,y:e.y,key:'flag:'+Q.route,
+            need:[...(authored?['flag:'+Q.quest]:[]),'flag:'+Q.bridge,'flag:'+Q.reeds],
+            ...(authored?{stand:{x:e.x,y:e.y}}:{})});
+        }
       }
       if (e.type === 'marketMeasure') {
         if (e.part === 'zarrina') keyItems.push({

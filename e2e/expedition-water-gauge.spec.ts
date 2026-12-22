@@ -2902,7 +2902,8 @@ async function surveyFork078(page:Page){
   return page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return {west:[40,41,42,43,44].every(y=>p.map.get(0,y)===1),
-      fork:[43,44,45,46].every(x=>p.map.get(x,67)===1),
+      forkMouth:[43,44,45,46].every(x=>p.map.get(x,67)===0),
+      forkGate:p.map.solids.find(g=>!g.oneWay&&g.x===43*16&&g.y===67*16&&g.w===4*16&&g.h===16)?.active,
       shutter:p.map.solids.find(g=>!g.oneWay&&g.x===119*16&&g.y===40*16)?.active,toasted:p.toast?.text};
   });
 }
@@ -2956,7 +2957,9 @@ test('Два створа: открыть почтовый ход настоящ
   const won=await j.raw();
   expect(won.flags).toMatchObject({[postalFlag077]:1,[quest078]:1,[near078]:1,[far078]:1});
   expect(won).toMatchObject({coins:opening.coins,abilities:opening.abilities,bosses:opening.bosses,collected:opening.collected});
-  expect(await surveyFork078(page)).toMatchObject({west:false,fork:true,shutter:false,toasted:expect.stringContaining('Птица')});
+  // The bottom gate does not update its collider from this distant high ledge.
+  // The new native Fork spec physically walks to the grate and crosses after both observations.
+  expect(await surveyFork078(page)).toMatchObject({west:false,forkMouth:true,shutter:false,toasted:expect.stringContaining('Птица')});
   await j.snapshot(info,'078-high-sight-nests');
   await j.keys([up],1,8);expect(await j.raw()).toEqual(won);
   await surveyFall078(j);await surveyToBasket078(j);
@@ -2996,7 +2999,7 @@ test('Два створа: старый адрес без почты и карт
   expect(await j.preview()).not.toBe(survey078);
   await j.fixture(survey078,116.5,45);await j.tick(10);
   await j.keys([right],85,12);await feet(j,survey078,45);
-  expect(await surveyFork078(page)).toMatchObject({west:false,fork:true,shutter:true});
+  expect(await surveyFork078(page)).toMatchObject({west:false,forkMouth:true,forkGate:true,shutter:true});
   expect(await j.preview()).not.toBe(basket077);
   expect(await j.raw()).toEqual(recovered);
 });

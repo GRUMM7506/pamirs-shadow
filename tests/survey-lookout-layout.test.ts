@@ -153,7 +153,7 @@ test('the post seam stays reciprocal and only the actual Camp supplies Arzu’s 
     expect(seams).toHaveLength(4);
     expect(seams.every(s=>!s.verticalTravel&&s.gates.join('|')===POST_BASKET_FLAG)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>r.id==='t_survey_fork')).toBe(false);
+  expect(EXPEDITION.some(r=>r.id==='t_survey_fork')).toBe(true);
   expect(surveyLookoutHasQuestSource(EXPEDITION)).toBe(true);
   const reserved={id:'t_camp',w:3,h:3,footprint:['111','001','011'],ents:[]};
   const arzu={type:'tugaiSurvey',x:2,y:3,part:'arzu'};

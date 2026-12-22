@@ -1,3 +1,4 @@
+import { expeditionLookoutForkApron } from './expedition-tugai-fork';
 import { lakeStreet } from './expedition-lake';
 import { stairArchitecture } from './expedition-stair';
 import { watchArchitecture } from './expedition-watch';
@@ -61,7 +62,7 @@ type Cell = {
 
 // One composited static cell with a one-tile apron. No second simulation,
 // neighboring NPCs, reflected actors, collection, or map discovery.
-function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number) {
+function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, authoredFrom?: RoomDef) {
   // At an exterior threshold only the nearest four tiles can enter frame. A
   // narrow strip can cover an extra cell along each side of the same room
   // without drawing empty bands where the camera straddles two map cells.
@@ -85,7 +86,8 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number) {
     if (room.indoor || (sx >= 0 && sx < map.w && sy >= 0 && sy < map.h && back[sy * map.w + sx]))
       wall[y * cell.w + x] = 1;
   }
-  const paint = stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
+  const apron = dy === -1 ? expeditionLookoutForkApron(room,authoredFrom) : undefined;
+  const paint = apron ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);
@@ -141,7 +143,7 @@ export class AdjacentCells {
   private imageY = 0;
   private mask?: Path2D;
 
-  constructor(private readonly room: RoomDef, exterior = false) {
+  constructor(private readonly room: RoomDef, exterior = false, private readonly authoredRouteScenery = false) {
     const seen = new Set<string>();
     for (const b of boundaries(room)) {
       const i = b.i + b.dx, j = b.j + b.dy;
@@ -250,7 +252,7 @@ export class AdjacentCells {
     // Keep one image warm when backing away from the same doorway.
     if (this.baked !== cell || !this.image) {
       const { img, shiftX, shiftY } = snapshot(cell.room, this.room.x + cell.x / W - cell.room.x,
-        this.room.y + cell.y / H - cell.room.y, cell.dx, cell.dy);
+        this.room.y + cell.y / H - cell.room.y, cell.dx, cell.dy, this.authoredRouteScenery ? this.room : undefined);
       this.image = img;
       this.imageX = shiftX;
       this.imageY = shiftY;
