@@ -1,3 +1,4 @@
+import {isAuthoredTugaiHeart,tugaiAlbastyWon} from '../../world/tugai-heart-route';
 import {isAuthoredTugaiDen,tugaiBoarWon} from '../../world/tugai-den-route';
 import {isAuthoredWatchSaddle,WATCH_SADDLE_LAYOUT,watchSaddleReturnReady} from '../../world/watch-saddle-route';
 import {TURN_PLATFORM_ROOM} from '../../world/expedition-turn-platform';
@@ -195,6 +196,7 @@ export function gateOpen(p: Play, flag: string): boolean {
       (isAuthoredTurnPlatform(p.def)||isAuthoredPamirScree(p.def)||isAuthoredPostBasket(p.def)))return pamirScreeUnlocked(p.save);
   if(flag===OBSERVATORY_PEAK_GATE&&expedition&&!atlas&&p.def&&
       (isAuthoredPamirPeak(p.def)||isAuthoredObservatory(p.def)||isAuthoredPamirCamp(p.def)))return pamirLeopardWon(p.save);
+  if(flag==='all:boss:albasty'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiHeart(p.def))return tugaiAlbastyWon(p.save);
   if(flag==='all:boss:boar'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiDen(p.def))return tugaiBoarWon(p.save);
   if (flag.startsWith('all:')) return flag.slice(4).split(',').every(f => {
     const key = f.trim();

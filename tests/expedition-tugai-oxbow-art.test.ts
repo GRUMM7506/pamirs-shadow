@@ -103,7 +103,12 @@ test('actual Play scene reads dry high return, wet bed and sheltered air as diff
     expect(p.current((x+.5)*TILE,(y+.5)*TILE)).toBe(0);
   }
   const [hx,ht,hb]=O.heart;
-  for(let y=ht;y<=hb;y++)expect(p.map.get(hx,y)).toBe(T.SOLID);
+  for(let y=ht;y<=hb;y++)expect(p.map.get(hx,y)).toBe(T.EMPTY); // the newly authored paired Heart entrance
+  try{
+    putRoom(makeTugaiOxbow(true,false));
+    const sealed=load();
+    for(let y=ht;y<=hb;y++)expect(sealed.map.get(hx,y)).toBe(T.SOLID);
+  }finally{putRoom(p.def);}
   const [wl,wr,wy]=O.willow;
   for(let x=wl;x<=wr;x++)expect(p.map.get(x,wy)).toBe(T.SOLID);
 });

@@ -1,3 +1,4 @@
+import {isAuthoredTugaiHeart,tugaiAlbastyWon} from '../../world/tugai-heart-route';
 import {isAuthoredTugaiDen,tugaiBoarWon} from '../../world/tugai-den-route';
 import { hasHisorThroneEnding } from '../hisor-throne-ending';
 /**
@@ -950,7 +951,7 @@ export abstract class Boss extends Enemy {
 
   finish(p: Play): void {
     this.dead = true;
-    if (p.hitsTaken === this.hitsAtWake && !(this.bossId==='boar'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiDen(p.def))) unlockAchievement('flawless');
+    if (p.hitsTaken === this.hitsAtWake && !(expedition&&!atlas&&!p.rush&&(this.bossId==='boar'&&isAuthoredTugaiDen(p.def)||this.bossId==='albasty'&&isAuthoredTugaiHeart(p.def)))) unlockAchievement('flawless');
     p.save.flags['boss:' + this.bossId] = 1;
     if (!p.save.bosses.includes(this.bossId)) p.save.bosses.push(this.bossId);
     p.bossActive = null;
@@ -4814,7 +4815,8 @@ export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | n
   const authoredPeak = id==='leopard' && expedition && !atlas && !p.rush && isAuthoredPamirPeak(p.def);
   const authoredShadow = id==='shadow' && expedition && !atlas && !p.rush && isAuthoredHisorThrone(p.def);
   const authoredBoar=id==='boar'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiDen(p.def);
-  if (authoredBoar?tugaiBoarWon(p.save):authoredDark ? darkWon(p.save.flags,p.save.bosses)
+  const authoredAlbasty=id==='albasty'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiHeart(p.def);
+  if (authoredAlbasty?tugaiAlbastyWon(p.save):authoredBoar?tugaiBoarWon(p.save):authoredDark ? darkWon(p.save.flags,p.save.bosses)
     : authoredPeak ? pamirLeopardWon(p.save) : authoredShadow ? hisorShadowWon(p.save)||hasHisorThroneEnding(p.save) : p.save.flags['boss:' + id]) return null;
   // Direct room reloads and list-only older Expedition slots agree, even
   // when the constructor migration has not rehydrated the equivalent flag.

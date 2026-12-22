@@ -16,6 +16,7 @@ import { isAuthoredHisorTower } from '../src/world/expedition-hisor-tower';
 import { isAuthoredReedSea,REED_SEA_LAYOUT,REED_SEA_PURSE } from '../src/world/expedition-reed-sea';
 import { isAuthoredTugaiPoplars, TUGAI_POPLAR_PURSES } from '../src/world/tugai-poplar-route';
 import { isAuthoredTugaiCamp, TUGAI_CAMP_LAYOUT } from '../src/world/expedition-tugai-camp';
+import {isAuthoredTugaiHeart,TUGAI_HEART_LAYOUT,TUGAI_HEART_COINS,TUGAI_HEART_VESSEL} from '../src/world/tugai-heart-route';
 import {isAuthoredTugaiOxbow,TUGAI_OXBOW_COINS,TUGAI_OXBOW_LAYOUT,TUGAI_OXBOW_SECRET,TUGAI_OXBOW_VESSEL} from '../src/world/tugai-oxbow-route';
 import { isAuthoredTugaiDen,TUGAI_DEN_HEART,TUGAI_DEN_LAYOUT } from '../src/world/tugai-den-route';
 import { isAuthoredTugaiSwamp, TUGAI_SWAMP_LAYOUT, TUGAI_SWAMP_HEART } from '../src/world/tugai-swamp-route';
@@ -99,6 +100,23 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect([e.x,e.y,e.purse,e.amount,e.key],label).toEqual([x,y,true,5,'coins:k_drip:15,8']);
         expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
         expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
+      if(isAuthoredTugaiHeart(room)&&e.type==='boss'&&e.boss==='albasty'){
+        const [x,y]=TUGAI_HEART_LAYOUT.boss;
+        expect([e.x,e.y],label).toEqual([x,y]);
+        // Albasty actually hovers, unlike the grounded Boar. Verify her
+        // clear launch volume and the native protected pool right below.
+        for(let j=y-2;j<=y+2;j++)expect(map.get(x,j),label).toBe(T.EMPTY);
+        expect([map.get(x,14),map.get(x,15),map.get(x,16)],label).toEqual([T.ONEWAY,T.WATER,T.SOLID]);
+        continue;
+      }
+      if(isAuthoredTugaiHeart(room)&&(e.type==='coins'||e.type==='vessel')){
+        const [x,y]=e.type==='coins'?TUGAI_HEART_LAYOUT.coins:TUGAI_HEART_LAYOUT.vessel;
+        expect([e.x,e.y,e.key,e.concealed],label).toEqual([x,y,e.type==='coins'?TUGAI_HEART_COINS:TUGAI_HEART_VESSEL,true]);
+        expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
+        expect(ents.filter(o=>o.type===e.type),label).toHaveLength(1);
+        if(e.type==='coins')expect([e.purse,e.amount],label).toEqual([true,5]);
         continue;
       }
       if(isAuthoredTugaiOxbow(room)&&['coins','secret','vessel'].includes(e.type)){

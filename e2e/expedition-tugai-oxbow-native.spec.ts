@@ -49,7 +49,7 @@ test('130 Oxbow • real reciprocal Grove shaft and the dry upper bank without a
   await crossDown(j,info);await oxbowDown(j);
   await j.walk(40.5,.25);
   const bank=await readOxbow(page);
-  expect(bank).toMatchObject({room:oxbow,feet:26,...dry,abilities:[],coins:41,seen:[],future:{heart:true,willow:true}});
+  expect(bank).toMatchObject({room:oxbow,feet:26,...dry,abilities:[],coins:41,seen:[],future:{heart:false,willow:true}});
   expect(bank.visits).not.toContain(heart);expect(bank.visits).not.toContain(willow);
   expect(bank.loot.find(e=>e?.id===coins)).toMatchObject({hidden:true,drawn:false,glow:0});
   await j.capture(info,'130-quiet-dry-upper-bank-over-the-water');
@@ -185,7 +185,7 @@ test('130 Oxbow • concealed purse stays dark under Sense and Light, then pays 
   await j.walk(107.75,.20);
   await j.drive(['KeyV'],26);
   const outside=await readOxbow(page);
-  expect(outside).toMatchObject({coins:41,seen:[],lighting:true,flow:0,future:{heart:true,willow:true}});
+  expect(outside).toMatchObject({coins:41,seen:[],lighting:true,flow:0,future:{heart:false,willow:true}});
   expect(outside.fakeAlpha).toBeGreaterThan(.99);
   expect(outside.loot.find(e=>e?.id===coins)).toMatchObject({hidden:true,drawn:false,glow:0});
   expect(outside.visits).not.toContain(heart);expect(outside.visits).not.toContain(willow);
@@ -201,7 +201,7 @@ test('130 Oxbow • concealed purse stays dark under Sense and Light, then pays 
   await j.capture(info,'130-one-intentional-classic-purse-exactly-40');
   await j.walk(104.5,.22);await j.drive([D],56);await j.stand(oxbow,47);
   const stopped=await readOxbow(page);
-  expect(stopped).toMatchObject({future:{heart:true,willow:true},preview:null});
+  expect(stopped).toMatchObject({future:{heart:false,willow:true},preview:null});
   expect(stopped.visits).not.toContain(willow);
   await eastBack(j);await oxbowUp(j);await crossBack(j);
   await j.boot();await toHatch(j);await crossDown(j);

@@ -15,11 +15,12 @@ const air:readonly Box[]=[
   [61,22,82,29],[76,24,99,29],[91,22,112,30],
   [93,28,112,46],
 ];
-function earth():Box[]{
+export const TUGAI_OXBOW_HEART_TREAD=[92,111,28] as const;
+function earth(heartLink:boolean):Box[]{
   const rock:Box[]=[];
   for(let y=1;y<3*CELL_H-1;y++){
     const solid=(x:number)=>MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'&&
-      !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+      ![...air,...(heartLink?[[87,22,118,27] as Box]:[])].some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<4*CELL_W-1;){
       if(!solid(x)){x++;continue;}
       const l=x++;
@@ -29,12 +30,12 @@ function earth():Box[]{
   }
   return rock;
 }
-export function makeTugaiOxbow(groveLink=false):RoomDef{
+export function makeTugaiOxbow(groveLink=false,heartLink=false):RoomDef{
   const [sx,ex,y]=a.grove,[x0,t,x1,b]=a.blind;
   return build(ROOM,'Старица',11,12,[...MASK],{
-    piers:[],sealBoundaries:true,openings:groveLink?[[sx,y,ex,y]]:[],
-    blocks:[...earth(),[44,26,50,26],[45,30,50,33],[26,28,26,32],[58,28,58,32],[109,42,115,42]],
-    steps:TUGAI_OXBOW_TREADS.map(s=>[...s]),
+    piers:[],sealBoundaries:true,openings:[...(groveLink?[[sx,y,ex,y] as Box]:[]),...(heartLink?[[119,23,119,27] as Box]:[])],
+    blocks:[...earth(heartLink),...(heartLink?[[112,28,118,28] as Box]:[]),[44,26,50,26],[45,30,50,33],[26,28,26,32],[58,28,58,32],[109,42,115,42]],
+    steps:[...TUGAI_OXBOW_TREADS,...(heartLink?[TUGAI_OXBOW_HEART_TREAD]:[])].map(s=>[...s]),
     water:[[...a.leftWater],[...a.rightWater]],pockets:[[...a.blind]],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},

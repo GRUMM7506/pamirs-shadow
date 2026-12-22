@@ -1,3 +1,4 @@
+import {isAuthoredTugaiHeart,tugaiAlbastyWon,tugaiHeartCacheEntered,TUGAI_HEART_COINS,TUGAI_HEART_LAYOUT,TUGAI_HEART_VESSEL} from '../world/tugai-heart-route';
 import {isAuthoredTugaiOxbow,oxbowCacheEntered,oxbowVesselEntered,TUGAI_OXBOW_COINS,TUGAI_OXBOW_LAYOUT,TUGAI_OXBOW_SECRET,TUGAI_OXBOW_VESSEL} from '../world/tugai-oxbow-route';
 import {isAuthoredTugaiDen,tugaiBoarWon,tugaiDenHeartEntered,TUGAI_DEN_HEART,TUGAI_DEN_LAYOUT} from '../world/tugai-den-route';
 import {isAuthoredTugaiSwamp,swampHeartEntered,TUGAI_SWAMP_HEART,TUGAI_SWAMP_LAYOUT} from '../world/tugai-swamp-route';
@@ -140,6 +141,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if(poplar)
         return !p.rush&&def.concealed===true&&def.purse===true&&poplar.x===x&&poplar.y===y&&poplar.amount===def.amount
           ?new CoinCache(x,y,poplar.amount,key,true,host=>poplarCacheEntered(host.player)):null;
+      if(key===TUGAI_HEART_COINS&&expedition&&!atlas&&isAuthoredTugaiHeart(p.def)){
+        const [px,py]=TUGAI_HEART_LAYOUT.coins;
+        if(p.rush||x!==px||y!==py||def.amount!==5||def.purse!==true||def.concealed!==true)return null;
+        return new CoinCache(x,y,5,key,true,host=>tugaiAlbastyWon(host.save)&&tugaiHeartCacheEntered(host.player));
+      }
       if(key===TUGAI_OXBOW_COINS&&expedition&&!atlas&&isAuthoredTugaiOxbow(p.def)){
         const [px,py]=TUGAI_OXBOW_LAYOUT.purse;
         if(p.rush||x!==px||y!==py||def.amount!==40||def.purse!==true||def.concealed!==true)return null;
@@ -165,6 +171,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'vessel': {
       const key = collected(def.type);
       if(!key)return null;
+      if(def.type==='vessel'&&key===TUGAI_HEART_VESSEL&&expedition&&!atlas&&isAuthoredTugaiHeart(p.def)){
+        const [vx,vy]=TUGAI_HEART_LAYOUT.vessel;
+        if(p.rush||x!==vx||y!==vy||def.concealed!==true)return null;
+        return new Upgrade(x,y,'vessel',key,host=>tugaiAlbastyWon(host.save)&&tugaiHeartCacheEntered(host.player));
+      }
       if(def.type==='vessel'&&key===TUGAI_OXBOW_VESSEL&&expedition&&!atlas&&isAuthoredTugaiOxbow(p.def)){
         const [vx,vy]=TUGAI_OXBOW_LAYOUT.vessel;
         if(p.rush||x!==vx||y!==vy||def.concealed!==true)return null;

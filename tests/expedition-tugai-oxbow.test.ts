@@ -176,7 +176,7 @@ test('right pool holds real low air, then the other bank can enter the refuge',(
   expect([j.p.hp,j.p.player.air],j.status()).toEqual([5,600]);
 });
 
-test('only the reciprocal live seam exists; completed and no-kit saves cannot reveal either future door',async()=>{
+test('the two present seams are exact; completed and no-kit saves cannot reveal the future Willow door',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const {roomInfos}=await import('../src/ui/worldmap');
@@ -186,15 +186,13 @@ test('only the reciprocal live seam exists; completed and no-kit saves cannot re
   const {map}=parseRoom(r);
   for(const b of boundaries(r))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),[x,y].join()).toBe(y===0&&x>=13&&x<=16?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),[x,y].join()).toBe((y===0&&x>=13&&x<=16)||(x===119&&y>=23&&y<=27)?T.EMPTY:T.SOLID);
   }
   expect(roomInfos().get(r.id)?.hintedSecrets).toEqual([]);
-  expect(EXPEDITION.some(room=>room.id==='t_heart'||room.id==='t_willow')).toBe(false);
+  expect(EXPEDITION.some(room=>room.id==='t_willow')).toBe(false);
   for(const full of [false,true]){
     const s=newSave();
     if(full){s.abilities=['double','dash'];s.flags['boss:albasty']=1;}
-    const e=fixture(s,'t_oxbow',110.5,30.375,false);e.tick(10);e.tick(65,'right');e.tick(2);e.tick(1,'right','dash');e.tick(15,'right');
-    expect(e.p.def.id).toBe(r.id);
     const w=fixture(s,'t_oxbow',104.5,46.375,false);w.tick(14);w.tick(65,'down');w.tick(1,'down','jump');w.tick(35);
     expect(w.p.def.id).toBe(r.id);
     expect(w.p.save.collected).toEqual([]);
