@@ -4,7 +4,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {hopToward} from './fixtures/road-native';
 import {T} from '../src/engine/tilemap';
 import {advanceOnce,arch,archWestLanding,dry,eastAcrossArch,eastLiftRise,enterShopEast,finishShopSpeech,keeper,keys,mirror,noBoot,passLanes,proof,readShop,receipts,
-  resonance,shop,shopBoot,shopToEast,shopToWest,speakAtUsto,toArchBench,toRightOfArchBoard,toUsto,westToShop,workshop} from './fixtures/sharif-shop-native';
+  resonance,shop,sill,shopBoot,shopToEast,shopToWest,speakAtUsto,toArchBench,toRightOfArchBoard,toUsto,westToShop,workshop} from './fixtures/sharif-shop-native';
 import {J,L,R} from './fixtures/well-native';
 
 test.use({serviceWorkers:'block'});
@@ -17,11 +17,11 @@ test('143: без двойного прыжка обычный прыжок к �
   await j.boot();
   const before=await readShop(page,true);
   expect(before).toMatchObject({room:arch,x:keeper,feet:15,ground:true,...dry,abilities:[],proof:noBoot,
-    future:true,futureVisit:false,east:empty,west:empty});
+    future:false,futureVisit:false,east:empty,west:empty});
   expect(before.visits).not.toContain(shop);
   await j.walk(35.5,.22);await j.drive([R,J],35);await j.drive([],30);
   const missed=await readShop(page,true);
-  expect(missed).toMatchObject({room:arch,feet:15,ground:true,...dry,proof:noBoot,future:true,next:null});
+  expect(missed).toMatchObject({room:arch,feet:15,ground:true,...dry,proof:noBoot,future:false,next:null});
   expect(missed.x).toBeLessThan(38.05);
   await j.capture(info,'143-native-normal-jump-cannot-fake-the-eastern-upper-landing');
   await archWestLanding(j);
@@ -55,7 +55,7 @@ test('143: настоящий старый открытый слот сохра�
   expect(closed(east.gates)).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:double'})]));
   await j.capture(info,'143-valid-legacy-room-keeps-real-eastern-Double-shutter');
   const west=await shopToWest(j);
-  expect(west).toMatchObject({coin:73,items:receipts,abilities:[],flags:old,future:true});
+  expect(west).toMatchObject({coin:73,items:receipts,abilities:[],flags:old,future:false});
   await westToShop(j);
   expect(await j.save()).toMatchObject({coins:73,collected:receipts,flags:old});
 });
@@ -88,7 +88,7 @@ test('143: честный двойной прыжок, реальное вост
   await eastLiftRise(j);
   await j.capture(info,'143-actual-Double-clears-the-old-five-tile-Arch-rise');
   const approach=await eastAcrossArch(j);
-  expect(approach).toMatchObject({room:arch,feet:28,ground:true,...dry,proof:noBoot,future:true,abilities:['double','dash']});
+  expect(approach).toMatchObject({room:arch,feet:28,ground:true,...dry,proof:noBoot,future:false,abilities:['double','dash']});
   expect((await j.save()).flags[keys.open]??0).toBe(0);
   expect(approach.visits).not.toContain(shop);
   const first=await enterShopEast(j);
@@ -97,10 +97,10 @@ test('143: честный двойной прыжок, реальное вост
   expect(await j.save()).toMatchObject({room:arch,saveId:arch,coins:37,collected:receipts,flags:{[keys.open]:1}});
   await j.capture(info,'143-real-d403-eastern-arrival-before-touching-the-workbench-at-1x');
 
-  expect(await shopToEast(j)).toMatchObject({room:arch,feet:28,ground:true,...dry,future:true,futureVisit:false});
-  await j.drive([R,'KeyC'],80);
-  expect(await readShop(page,true)).toMatchObject({room:arch,feet:28,ground:true,...dry,future:true,futureVisit:false,next:null});
-  await j.capture(info,'143-the-loaded-Double-and-Dash-do-not-open-the-Watermark-Sill');
+  expect(await shopToEast(j)).toMatchObject({room:arch,feet:28,ground:true,...dry,future:false,futureVisit:false});
+  // The new Sill seam is now authored further right. This regression
+  // intentionally returns to the Workshop rather than taking the new route.
+  expect((await readShop(page)).visits).not.toContain(sill);
   await enterShopEast(j);
   await toUsto(j);
   await j.drive([],70);

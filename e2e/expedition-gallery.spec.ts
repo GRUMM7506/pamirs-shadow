@@ -304,10 +304,10 @@ for(const abilities of [kit,[...kit,'light','double']] as const){
       await j.snap(info,'gallery-min-light-native-cast-before-listening');
     }
     await middle(j);
-    await j.keys([left],115,12);
-    expect((await feet(j,gallery,43)).x).toBe(28.3125);
-    await invisible(j);
-    await j.snap(info,'gallery-plain-rock-no-fake-sill');
+    await j.walk(30.5,.25);
+    await feet(j,gallery,43);
+    expect((await j.read()).visited).not.toContain(sill);
+    await j.snap(info,'gallery-the-old-listening-floor-does-not-cross-e657');
     await lower(j);
     await j.keys([right],80,12);
     expect((await feet(j,gallery,61)).x).toBe(67.6875);
@@ -320,7 +320,7 @@ for(const abilities of [kit,[...kit,'light','double']] as const){
       const p=(window as unknown as W).__game.scene as Play;
       return [[13,50],[43,67]].map(([x,y])=>Array.from({length:4},(_,i)=>p.map.get(x!+i,y!)));
     });
-    expect(tiles).toEqual([[1,1,1,1],[0,0,0,0]]);
+    expect(tiles).toEqual([[0,0,0,0],[0,0,0,0]]);
     expect((await j.read()).visited).not.toContain(echo);
     await j.snap(info,'gallery-echo-open-shaft-catches');
     for(const f of [64,61])await hop(j,gallery,f);

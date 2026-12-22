@@ -1,4 +1,6 @@
 import {T} from '../src/engine/tilemap';
+import {sillPairLinked} from '../src/story/expedition-sill-pairs';
+import {SILL_ROOM} from '../src/world/sill-route';
 import {SHARIF_SHOP_LAYOUT as S, SHARIF_SHOP_OPEN as OPEN, SHARIF_SHOP_ROOM as SHOP,isAuthoredSharifShop} from '../src/world/sharif-shop-route';
 import {boundaries,parseRoom} from '../src/world/room';
 import {RESONANCE_LIFT_ROOM as LIFT} from '../src/world/resonance-lift-route';
@@ -157,6 +159,5 @@ test('exact paired seam geometry, two separate full gates, one grounded workshop
   expect(ents.filter(e=>e.type!=='gate')).toEqual([{type:'start',x:45,y:13},{type:'sharifWorkshop',x:43,y:13}]);
   for(const e of ents.filter(e=>e.type!=='gate'))
     expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
-  for(let y=23;y<=27;y++)expect(A.map.get(149,y)).toBe(T.SOLID);
-  expect(getRoom('k_sill_01')).toBeUndefined();
+  expect(sillPairLinked(getRoom(SILL_ROOM),arch,'arch')).toBe(true);
 });

@@ -1,3 +1,6 @@
+import { SILL_ARCH_GATE,SILL_GALLERY_GATE,isAuthoredSill } from '../../world/sill-route';
+import { isAuthoredFannGallery } from '../../world/fann-gallery';
+import { WATERMARK_FLAG,watermarkOpened } from '../../story/expedition-watermark';
 import { SHARIF_SHOP_OPEN,sharifShopOpened } from '../../story/expedition-sharif-shop-receipt';
 import { isAuthoredSharifArch } from '../../world/sharif-arch-route';
 import { isAuthoredSharifShop } from '../../world/sharif-shop-route';
@@ -160,6 +163,12 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
   if(expedition&&!atlas&&p.def){
+    if(!p.rush){
+      const sill=isAuthoredSill(p.def);
+      if(flag===SILL_ARCH_GATE&&(sill||isAuthoredSharifArch(p.def)))return p.has('double')&&p.has('dash');
+      if(flag===SILL_GALLERY_GATE&&(sill||isAuthoredFannGallery(p.def)))return p.has('light')&&p.has('double');
+      if(flag===WATERMARK_FLAG&&sill)return watermarkOpened(p.save.flags);
+    }
     if(!p.rush&&(flag===SHARIF_SHOP_OPEN||flag==='ab:double')&&
         (isAuthoredSharifArch(p.def)||isAuthoredSharifShop(p.def)))
       return flag===SHARIF_SHOP_OPEN?sharifShopOpened(p.save.flags):p.has('double');

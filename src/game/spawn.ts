@@ -1,3 +1,6 @@
+import { SILL_LAYOUT, isAuthoredSill } from '../world/sill-route';
+import { WATERMARK_COINS,WATERMARK_PURSE,watermarkOpened } from '../story/expedition-watermark';
+import { SillEchoes } from './entities/sill-echoes';
 import { RESONANCE_LIFT_LAYOUT, isAuthoredResonanceLift } from '../world/resonance-lift-route';
 import { ResonanceLift } from './entities/resonance-lift';
 import {UNDER_HALL_LAYOUT,UNDER_HALL_PURSE,isAuthoredUnderHall,underHallCacheEntered} from '../world/under-hall-route';
@@ -90,6 +93,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'sillEchoes': {
+      const [tx,ty]=SILL_LAYOUT.echoes[1];
+      return expedition&&!atlas&&!p.rush&&isAuthoredSill(p.def)&&x===tx&&y===ty?new SillEchoes(x,y):null;
+    }
     case 'sharifWorkshop':
       return expedition&&!atlas&&!p.rush&&isAuthoredSharifShop(p.def)&&x===SHARIF_SHOP_LAYOUT.workbench[0]&&y===SHARIF_SHOP_LAYOUT.workbench[1]
         ?new ExpeditionSharif(x,y):null;
@@ -150,6 +157,15 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'coins': {
       const key = collected('coins');
       if(!key)return null;
+      if(expedition&&!atlas&&isAuthoredSill(p.def)){
+        const [tx,ty]=SILL_LAYOUT.cache;
+        if(p.rush||key!==WATERMARK_PURSE||x!==tx||y!==ty||def.amount!==WATERMARK_COINS||def.purse!==true||def.concealed!==true)return null;
+        return new CoinCache(x,y,WATERMARK_COINS,key,true,host=>{
+          const [gate,top,bottom]=SILL_LAYOUT.gate,pl=host.player;
+          return watermarkOpened(host.save.flags)&&pl.x>=(gate+1)*TILE&&
+            pl.cx<(tx+2)*TILE&&pl.cy>=top*TILE&&pl.bottom<=(bottom+1)*TILE;
+        });
+      }
       const poplar=expedition&&!atlas&&isAuthoredTugaiPoplars(p.def)?TUGAI_POPLAR_PURSES.find(a=>a.key===key):undefined;
       if(poplar)
         return !p.rush&&def.concealed===true&&def.purse===true&&poplar.x===x&&poplar.y===y&&poplar.amount===def.amount

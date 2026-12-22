@@ -2,6 +2,7 @@ import {T} from '../src/engine/tilemap';
 import {MovingPlatform} from '../src/game/entities/mech';
 import {SavePoint} from '../src/game/entities/items';
 import {makeSharifArch} from '../src/world/expedition-sharif-arch';
+import {SILL_ARCH_GATE,SILL_LAYOUT,SILL_ROOM} from '../src/world/sill-route';
 import {SHARIF_SHOP_LAYOUT as S} from '../src/world/sharif-shop-route';
 import {makeResonanceLift} from '../src/world/expedition-resonance-lift';
 import {boundaries,parseRoom} from '../src/world/room';
@@ -132,15 +133,15 @@ test('only deliberate Down+Jump can reach the guarded board catch, and ordinary 
   leave(j);
 },18000);
 
-test('neither historical repair nor owned movement abilities create a Sill aperture',()=>{
+test('an old repair does not turn the lower Arch path into a shortcut to Sill',()=>{
   const s=newSave();s.abilities=['double','dash','wall','light','pogo','swim','hook'];
   s.flags={fj_sharif_open:1,fj_sharif_fixed:1,fj_watermark:3};
   const j=fixture(s,LIFT,82.5,61.375,false);j.tick(12);
   enter(j);j.tick(400,'right');
   expect([j.p.def.id,j.x(),foot(j),j.p.hp],j.status()).toEqual([ARCH,37.6875,15,5]);
-  for(const [x,t,b] of A.future)for(let y=t;y<=b;y++)
-    expect(j.p.map.get(x,y),x+','+y).toBe(T.SOLID);
-  expect(getRoom('k_sill_01')).toBeUndefined();
+  const [x,t,b]=SILL_LAYOUT.arch.arch;
+  expect(j.p.def.ents?.filter(e=>e.x===x&&e.y===t)).toEqual([{type:'gate',x,y:t,w:1,h:b-t+1,flag:SILL_ARCH_GATE,style:'shutter'}]);
+  expect(getRoom(SILL_ROOM)).toBeDefined();
   expect(s.flags).toMatchObject({fj_sharif_open:1,fj_sharif_fixed:1,fj_watermark:3});
 },20000);
 
@@ -151,7 +152,7 @@ test('exact atlas shape: only the physically founded reciprocal door is empty an
   expect([room.x,room.y,room.footprint]).toEqual([-28,17,['11111','10001','10001']]);
   for(const b of boundaries(room))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe([[0,6,10],S.west.arch,S.east.arch].some(([a,t,z])=>x===a&&y>=t&&y<=z)?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe([[0,6,10],S.west.arch,S.east.arch,SILL_LAYOUT.arch.arch].some(([a,t,z])=>x===a&&y>=t&&y<=z)?T.EMPTY:T.SOLID);
   }
   for(let y=57;y<=61;y++){
     expect([L.get(R.arch[0],y),closed.get(R.arch[0],y)]).toEqual([T.EMPTY,T.SOLID]);

@@ -1,3 +1,4 @@
+import { isAuthoredSill,SILL_LAYOUT,SILL_WATERMARK } from './sill-route';
 import { sharifShopPairLinked } from '../story/expedition-sharif-shop-receipt';
 import { SHARIF_ARCH_ROOM } from './sharif-arch-route';
 import { SHARIF_SHOP_LAYOUT, SHARIF_SHOP_OPEN, SHARIF_SHOP_ROOM } from './sharif-shop-route';
@@ -380,6 +381,23 @@ function matchesCampLedgeSeal(ledge: VRoom, camp: VRoom): boolean {
     camp.tiles[(s.y-1)*camp.w+s.x]===T.SOLID&&camp.tiles[s.floor*camp.w+s.x]===T.SOLID;
 }
 
+/** The three native Up contacts form one action only on the continuous
+ * dry sounding bank. Unopened bars and the purse are separate nodes. */
+function hasSillSoundingBank(r:VRoom):boolean {
+  if(!isAuthoredSill(r.def))return false;
+  const {echoes,station,floor,gate:[gx,gt,gb]}=SILL_LAYOUT;
+  const stations=r.ents.filter(e=>e.type==='sillEchoes');
+  const bars=r.ents.filter(e=>e.type==='gate'&&e.flag===SILL_WATERMARK);
+  if(stations.length!==1||stations[0]!.x!==station[0]||stations[0]!.y!==station[1]||
+    bars.length!==1||bars[0]!.x!==gx||bars[0]!.y!==gt||(bars[0]!.w??1)!==1||
+    bars[0]!.h!==gb-gt+1||bars[0]!.style!=='bars'||bars[0]!.need!==undefined)return false;
+  for(let x=echoes[0][0];x<=echoes[2][0];x++){
+    if(r.tiles[floor*r.w+x]!==T.SOLID||r.tiles[(floor-1)*r.w+x]!==T.EMPTY||
+      r.tiles[(floor-2)*r.w+x]!==T.EMPTY)return false;
+  }
+  return true;
+}
+
 /** Клетка, с которой печать ломается: вплотную к ней с нужной стороны, у пола. */
 function sealSpot(e: EntDef): { x: number; y: number } {
   const w = Number(e.w ?? 1);
@@ -630,6 +648,7 @@ export function validateWorld(
     postCarry?: boolean;
     /** Некоторые действия завершаются только на опоре, а не при пролёте рядом. */
     stand?: { x: number; y: number; w?: number };
+    standAll?: readonly (readonly [number, number])[];
   }
   const keyItems: KeyItem[] = [];
   const surveyQuestInstalled=surveyLookoutHasQuestSource(rooms);
@@ -641,7 +660,10 @@ export function validateWorld(
   const collectibles: { room: number; x: number; y: number; what: string }[] = [];
   const saves: { room: number; x: number; y: number }[] = [];
   vrooms.forEach((r, ri) => {
+    const sill=hasSillSoundingBank(r);
     for (const e of r.ents) {
+      if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,
+        key:'flag:'+SILL_WATERMARK,standAll:SILL_LAYOUT.echoes});
       if (e.type === 'shrine') {
         const authoredWing = e.ability === 'double' && isAuthoredWingShrine(r.def);
         const authoredHook = e.ability === 'hook' && isAuthoredHookShrine(r.def);
@@ -983,8 +1005,9 @@ export function validateWorld(
         if (ki.key === pinKey && isAuthoredIceGully(vrooms[ki.room]!.def)) continue;
         if (ki.need && !(Array.isArray(ki.need) ? ki.need : [ki.need]).every((key) => keys.has(key))) continue;
         if (ki.stand && !graph.stands(reach, ki.room, ki.stand.x, ki.stand.y, ki.stand.w)) continue;
+        if (ki.standAll && !ki.standAll.every(([x,y])=>graph.stands(reach,ki.room,x,y))) continue;
         if (ki.hookContact ? graph.hooked(reach,ki.room,ki.x,ki.y)
-          : ki.postCarry ? graph.deliveredPost(reach,ki.room,ki.x,ki.y) : graph.touches(reach,ki.room,ki.x,ki.y)) {
+          : ki.postCarry ? graph.deliveredPost(reach,ki.room,ki.x,ki.y) : !!ki.standAll || graph.touches(reach,ki.room,ki.x,ki.y)) {
           keys.add(ki.key);
           order.push(`${ki.key} (${rooms[ki.room]!.id})`);
           gained = true;
@@ -1222,7 +1245,16 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   for (const k of keys) if (k.startsWith('ab:')) ab.add(k.slice(3) as Ability);
   const moves = new Set([...ab].filter((a) => ALL_MOVE.includes(a)));
   // ветреная комната: шаблоны сняты при одной силе порыва; остальные — отдельными прогонами (validateWinds)
-  const tplOf = vrooms.map((r) => templatesFor(moves, isAuthoredBrokenSpur(r.def) ? 0 : (r.def.wind ?? 0) * gust));
+  const tplOf = vrooms.map(r => {
+    const wind=isAuthoredBrokenSpur(r.def) ? 0 : (r.def.wind ?? 0)*gust;
+    const usual=templatesFor(moves,wind);
+    if(!isAuthoredSill(r.def)||!moves.has('double')||!moves.has('dash'))return usual;
+    // Sample the calibrated late burst with real Player physics, rather than
+    // injecting an edge or declaring the authored spike bed walkable.
+    const late=record(moves,'ground',f=>mask('right')|
+      (f<21||f>=22&&f<=50?mask('jump'):0)|(f===51?mask('dash'):0),100,'sillLateBurst',0,wind);
+    return {...usual,ground:[...usual.ground,late]};
+  });
   const g = new Graph(contactPoints);
   const grids = vrooms.map((r) => passGrid(r, keys));
   const HH = heroH();
