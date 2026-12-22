@@ -1,3 +1,4 @@
+import {ASHT_TRAIL_LAYOUT,veilAshtTrailFace} from './asht-trail-route';
 import { build, cache } from './expedition-build';
 import { UPPER_PIER_NET } from './expedition-upper-pier';
 import type { RoomDef } from './room';
@@ -53,7 +54,7 @@ const pier = build(
       [54, 14, 62, 16],
       [69, 14, 77, 16],
     ],
-    pockets: [[5, 23, 10, 24]],
+    pockets: [[5, 23, 10, 24],[30,6,32,10]],
     water: [
       [54, 13, 62, 13],
       [69, 13, 77, 13],
@@ -101,6 +102,8 @@ const pier = build(
     note: 'Причал эвакуации. Верёвка Манижи уходит в грот.',
   },
 );
+
+veilAshtTrailFace(pier.rows,ASHT_TRAIL_LAYOUT.pier);
 
 for(const y of [8,5,2]){
   const row=pier.rows[y]!;

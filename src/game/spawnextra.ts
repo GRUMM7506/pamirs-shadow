@@ -1,3 +1,4 @@
+import {isAuthoredAshtTrail,ASHT_TRAIL_LAMB,ASHT_TRAIL_LAYOUT} from '../world/asht-trail-route';
 import {MADINA_LETTER,PAMIR_ROAD_CACHE,isAuthoredPamirRoad,madinaLetterResolved} from '../world/pamir-road-letter';
 import {GLOW_FRESCO,isAuthoredGlow} from '../world/glow-canonical';
 import {isAuthoredTrailRope,TRAIL_ROPE} from '../world/trail-rope-fixture';
@@ -94,6 +95,11 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
     case 'sheep':
       return new Sheep(p, def.x, def.y);
     case 'lamb':
+      if(def.id==='trail'&&expedition&&!atlas&&isAuthoredAshtTrail(p.def)){
+        const [x,y]=ASHT_TRAIL_LAYOUT.lamb;
+        if(p.rush||def.x!==x||def.y!==y||(p.save.flags[ASHT_TRAIL_LAMB]??0)>0)return null;
+        return new Lamb(x,y,'trail',true);
+      }
       return p.save.flags['lamb:' + String(def.id)] ? null : new Lamb(def.x, def.y, String(def.id));
     case 'qitem': {
       const id = String(def.id);

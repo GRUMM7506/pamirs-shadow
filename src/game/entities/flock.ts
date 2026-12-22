@@ -1,3 +1,5 @@
+import {ashtTrailLambNote} from '../../story/expedition-asht-trail';
+import {Body} from '../../engine/tilemap';
 /**
  * Отара Ашта: овцы (на спину можно запрыгнуть — подбросит), потерянные ягнята, загон в коше и баран-кочкор.
  * Овцы и ягнята — не враги: их нельзя убить, и свет с них не копится.
@@ -209,10 +211,12 @@ export class Lamb extends Entity {
   private found = 0;
   private vy = 0;
   private dir = 1;
+  private departure:Body|null=null;
   constructor(
     tx: number,
     ty: number,
     readonly id: string,
+    readonly groundedTrail=false,
   ) {
     super();
     this.w = 12;
@@ -223,6 +227,16 @@ export class Lamb extends Entity {
   }
   override update(p: Play): void {
     if (this.found > 0) {
+      if(this.departure){
+        const b=this.departure;
+        this.found++;
+        b.moveX(p.map,1.6);
+        this.vy=Math.min(this.vy+0.3,4);
+        if(b.moveY(p.map,this.vy))this.vy=this.found%16<3?-1.65:0;
+        this.x=b.x;this.y=b.y;
+        if(this.found>70)this.dead=true;
+        return;
+      }
       // вприпрыжку прочь и тает
       this.found++;
       this.x += this.dir * 1.6;
@@ -237,16 +251,21 @@ export class Lamb extends Entity {
   }
   override onTouch(p: Play): void {
     if (this.found > 0) return;
+    if(this.groundedTrail){
+      if(!p.player.onGround||p.player.inWater||p.player.bottom!==this.y+this.h||(p.save.flags['lamb:'+this.id]??0)>0)return;
+      this.departure=new Body(this.w,this.h);
+      this.departure.x=this.x;this.departure.y=this.y;
+    }
     this.found = 1;
     this.vy = -2.6;
-    this.dir = p.player.cx < this.cx ? 1 : -1;
+    this.dir = this.groundedTrail||p.player.cx < this.cx ? 1 : -1;
     p.save.flags['lamb:' + this.id] = 1;
     const n = lambCount(p.save);
     sound.sfx('bleat', 1.6, 0.9);
     sound.sfx('chest');
     p.ring(this.cx, this.cy, 26, '#ffd8e4', 20);
     for (let i = 0; i < 8; i++) p.parts.spawn(this.cx + p.vrng.range(-8, 8), this.y, p.vrng.range(-0.5, 0.5), p.vrng.range(-1.4, -0.5), 40, i % 2 ? '#ff9ab8' : '#fff4f0', 2, 0.01, PK.GLOW, 0.96);
-    p.toastMsg(n >= LAMB_IDS.length ? 'Вся отара дома! Загляни в кош к Умеду.' : `Ягнёнок побежал домой: ${n} из ${LAMB_IDS.length}`, '#ffd8e4');
+    p.toastMsg(this.groundedTrail?ashtTrailLambNote(p.game.settings.lang,n,LAMB_IDS.length):n >= LAMB_IDS.length ? 'Вся отара дома! Загляни в кош к Умеду.' : `Ягнёнок побежал домой: ${n} из ${LAMB_IDS.length}`, '#ffd8e4');
     p.autosave();
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {

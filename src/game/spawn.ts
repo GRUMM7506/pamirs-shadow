@@ -1,3 +1,4 @@
+import {isAuthoredAshtTrail,ashtTrailEntered,ASHT_TRAIL_LAYOUT,ASHT_TRAIL_SECRET} from '../world/asht-trail-route';
 import {isAuthoredTugaiHeart,tugaiAlbastyWon,tugaiHeartCacheEntered,TUGAI_HEART_COINS,TUGAI_HEART_LAYOUT,TUGAI_HEART_VESSEL} from '../world/tugai-heart-route';
 import {isAuthoredTugaiOxbow,oxbowCacheEntered,oxbowVesselEntered,TUGAI_OXBOW_COINS,TUGAI_OXBOW_LAYOUT,TUGAI_OXBOW_SECRET,TUGAI_OXBOW_VESSEL} from '../world/tugai-oxbow-route';
 import {isAuthoredTugaiDen,tugaiBoarWon,tugaiDenHeartEntered,TUGAI_DEN_HEART,TUGAI_DEN_LAYOUT} from '../world/tugai-den-route';
@@ -292,6 +293,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new Whisper(x, y, num(def.w, 1), num(def.h, 2), str(def.key, ''));
     case 'secret': {
       const key=str(def.key,""),w=num(def.w,2),h=num(def.h,2);
+      if(key===ASHT_TRAIL_SECRET&&expedition&&!atlas&&isAuthoredAshtTrail(p.def)){
+        const [l,t,r,b]=ASHT_TRAIL_LAYOUT.veil;
+        if(p.rush||x!==l||y!==t||w!==r-l+1||h!==b-t+1||def.concealSense!==true)return null;
+        return new SecretZone(p,x,y,w,h,key,true,host=>ashtTrailEntered(host.player));
+      }
       if(key===TUGAI_OXBOW_SECRET&&expedition&&!atlas&&isAuthoredTugaiOxbow(p.def)){
         const [l,t,r,b]=TUGAI_OXBOW_LAYOUT.blind;
         if(p.rush||x!==l||y!==t||w!==r-l+1||h!==b-t+1||def.concealSense!==true)return null;
