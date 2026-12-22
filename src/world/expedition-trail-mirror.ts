@@ -6,18 +6,20 @@ export { isAuthoredTrailMirror } from './trail-mirror-ray';
 export const TRAIL_MIRROR_ROOM='k_trail_mirror';
 export const TRAIL_MIRROR_LAYOUT={
   mask:['111','001'],
-  hatch:[73,76,0], rope:[89,6,10], optics:TRAIL_MIRROR, refill:{x:65,y:26},
+  hatch:[73,76,0], rope:[89,6,10], resonance:[0,6,10], optics:TRAIL_MIRROR, refill:{x:65,y:26},
   headTreads:[3,6,9,11], serviceTreads:[14,17,20,23,26],
   benchFloor:11, serviceFloor:27,
 } as const;
 
 const m=TRAIL_MIRROR_LAYOUT;
-export const trailMirror=build(TRAIL_MIRROR_ROOM,'Камера отражений',-28,15,[...m.mask],{
+export function makeTrailMirror(resonanceLink=false) {
+const [west,wt,wb]=m.resonance;
+return build(TRAIL_MIRROR_ROOM,'Камера отражений',-28,15,[...m.mask],{
   piers:[],sealBoundaries:true,
   blocks:[
     // Keep all three reflected rays clear while retaining the stone
     // shoulder and the ordinary approach to the east bars.
-    [1,1,28,16],[29,1,39,4],[40,1,54,3],[55,1,68,4],[80,1,88,5],
+    ...(resonanceLink?[[1,1,28,5],[1,11,28,16]] as [number,number,number,number][]:[[1,1,28,16] as [number,number,number,number]]),[29,1,39,4],[40,1,54,3],[55,1,68,4],[80,1,88,5],
     [29,11,69,16],[79,11,88,16],
     // A separate grounded service bay has the only native refill crystal.
     [61,17,67,22],[81,16,88,32],[61,27,80,32],
@@ -26,7 +28,7 @@ export const trailMirror=build(TRAIL_MIRROR_ROOM,'Камера отражени�
     ...m.headTreads.map((y):[number,number,number]=>[y===11?70:71,78,y]),
     ...m.serviceTreads.map((y):[number,number,number]=>[70,78,y]),
   ],
-  openings:[[m.hatch[0],m.hatch[2],m.hatch[1],m.hatch[2]],[m.rope[0],m.rope[1],m.rope[0],m.rope[2]]],
+  openings:[...(resonanceLink?[[west,wt,west,wb] as [number,number,number,number]]:[]),[m.hatch[0],m.hatch[2],m.hatch[1],m.hatch[2]],[m.rope[0],m.rope[1],m.rope[0],m.rope[2]]],
 },[
   {type:'start',x:74,y:10},
   {type:'gate',x:m.hatch[0],y:1,w:4,h:1,flag:F.rim,style:'bars'},
@@ -50,3 +52,6 @@ export const trailMirror=build(TRAIL_MIRROR_ROOM,'Камера отражени�
   ],
   note:'Три отражения в сухой камере. Вниз ведёт обслуживающий настил к кристаллу, та же шахта возвращает в Обвал.',
 });
+
+}
+export const trailMirror=makeTrailMirror();

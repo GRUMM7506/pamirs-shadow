@@ -135,23 +135,25 @@ function backToMarks(j:Walker) {
   j.until(()=>j.p.def.id===TRAIL_MARKS_ROOM,170,'right');
   expect([foot(j),j.p.hp,j.p.save.deaths],j.status()).toEqual([11,5,0]);
 }
-test('113 vertical pair real, old water bed intact, each receiver ray clear and only the authentic Rope face and roof open',()=>{
+test('113 vertical pair, old water bed and each receiver ray stay clear alongside the exact Resonance mouth',()=>{
+  const liveMirror=EXPEDITION.find(r=>r.id===TRAIL_MIRROR_ROOM)!;
   expect(checkRoomShape(trailMirror)).toEqual([]);
   expect([trailMirror.x,trailMirror.y,trailMirror.footprint]).toEqual([-28,15,['111','001']]);
   for(const edges of [previewOpenings(trailFault,trailMirror,1,3),previewOpenings(trailMirror,trailFault,2,-1)]) {
     expect(edges).toHaveLength(3);
     expect(edges.every(e=>e.verticalTravel&&e.gates.length===1&&e.gates[0]===F.rim)).toBe(true);
   }
-  const fault=parseRoom(trailFault).map,{map,ents}=parseRoom(trailMirror);
+  const fault=parseRoom(trailFault).map,{map,ents}=parseRoom(liveMirror);
   for(let x=38;x<=53;x++){
     for(let y=39;y<=44;y++)expect(fault.get(x,y),x+','+y).toBe(T.WATER);
     expect(fault.get(x,45),x+',45').toBe(T.SOLID);
   }
-  for(const b of boundaries(trailMirror))for(let i=0;i<b.length;i++){
+  for(const b of boundaries(liveMirror))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe((y===0&&x>=73&&x<=76||x===89&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((y===0&&x>=73&&x<=76||(x===0||x===89)&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
   }
-  expect(EXPEDITION.some(r=>r.id==='k_resonance_01')).toBe(false);
+  const resonance=parseRoom(EXPEDITION.find(r=>r.id==='k_resonance_01')!).map;
+  for(let y=6;y<=10;y++)expect(resonance.get(89,y+17)).toBe(T.EMPTY);
   const x=TRAIL_MIRROR.x*TILE,y=TRAIL_MIRROR.y*TILE;
   expect(map.get(TRAIL_MIRROR.x,TRAIL_MIRROR.y+1)).toBe(T.SOLID);
   for(const r of MIRROR_RECEIVERS)for(let i=0;i<=100;i++){

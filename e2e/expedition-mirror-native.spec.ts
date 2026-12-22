@@ -3,10 +3,10 @@ import type {Loop} from '../src/engine/loop';
 import {BIT} from '../src/engine/input';
 import {FannTouch,liveFrames,type FannWindow} from './fann-input';
 import {FANN_TRAIL as F} from '../src/world/fann-trail';
-import {acceptedTouch,auditTouches,D,L,U} from './fixtures/well-native';
+import {acceptedTouch,auditTouches,D,L,R,U} from './fixtures/well-native';
 import {useAllFuel} from './fixtures/bats-native';
 import {attack,fault} from './fixtures/fault-native';
-import {earnRim,enterMirror,exitMirror,faultHatchToMarks,inspectMirror,mirror,mirrorBoot,mirrorFuture,mirrorRefillBench,
+import {earnRim,enterMirror,exitMirror,faultHatchToMarks,inspectMirror,mirror,mirrorBoot,mirrorWestMouth,mirrorRefillBench,resonance,
   mirrorStance,mirrorUpperDeck,reachDryFaultHatch,reachFaultFromCave,turnMirror,upperAfterRefill,verifyMirror} from './fixtures/mirror-native';
 
 test.use({serviceWorkers:'block'});
@@ -32,9 +32,9 @@ test('Mirror • real dry descent rejects an unverified rim, then earned rim sup
   await earnRim(page,j);
   await reachDryFaultHatch(j);
   await enterMirror(j);
-  const there=await inspectMirror(page,mirrorFuture);
+  const there=await inspectMirror(page,mirrorWestMouth);
   expect(there,JSON.stringify(there)).toMatchObject({room:mirror,foot:3,grounded:true,wet:false,air:600,hp:5,
-    rocks:[true],visited:[fault,mirror],flags:{[F.rim]:1,[F.aligned]:1,[F.rope]:1},skills:['light']});
+    rocks:[false],visited:[fault,mirror],flags:{[F.rim]:1,[F.aligned]:1,[F.rope]:1},skills:['light']});
   await j.drive([],90);
   expect(await inspectMirror(page)).toMatchObject({room:mirror,foot:3,wet:false,hp:5,cameraLocked:false});
   await j.capture(info,'mirror-safe-ordinary-dry-upper-entry');
@@ -51,10 +51,10 @@ test('Mirror • an actual old verified slot keeps alignment, leaves without Lig
   expect(await inspectMirror(page)).toMatchObject({room:mirror,hp:5,wet:false,coins:74,skills:[],
     flags:{[F.rim]:1,[F.aligned]:1,[F.rope]:1,'qi:let_spelunker':1}});
   await mirrorStance(j);
-  const prior=await inspectMirror(page,mirrorFuture);
+  const prior=await inspectMirror(page,mirrorWestMouth);
   await turnMirror(j);
   await verifyMirror(page,j);
-  expect(await inspectMirror(page,mirrorFuture)).toMatchObject({room:mirror,puzzle:{transient:0},rocks:[true],
+  expect(await inspectMirror(page,mirrorWestMouth)).toMatchObject({room:mirror,puzzle:{transient:0},rocks:[false],
     writes:prior.writes,coins:74,flags:{[F.rim]:1,[F.aligned]:1,[F.rope]:1}});
   await j.capture(info,'mirror-persisted-old-canonical-receiver-without-acquired-light');
   await exitMirror(j);
@@ -121,9 +121,9 @@ test('Mirror • the wet and single-notch detents never save; only the deliberat
   await turnMirror(j);
   expect(await inspectMirror(page)).toMatchObject({lit:false,puzzle:{angle:2,transient:0},flags:{[F.aligned]:0},writes:start.writes});
   await verifyMirror(page,j);
-  const accepted=await inspectMirror(page,mirrorFuture);
+  const accepted=await inspectMirror(page,mirrorWestMouth);
   expect(accepted,JSON.stringify(accepted)).toMatchObject({room:mirror,foot:11,grounded:true,wet:false,hp:5,puzzle:{angle:2},
-    rocks:[true],coins:41,collected:[],flags:{[F.chalk]:1,[F.rim]:1,[F.aligned]:1,[F.rope]:0},writes:start.writes+1});
+    rocks:[false],coins:41,collected:[],flags:{[F.chalk]:1,[F.rim]:1,[F.aligned]:1,[F.rope]:0},writes:start.writes+1});
   expect(await j.save()).toMatchObject({flags:{[F.aligned]:1},coins:41});
   await j.capture(info,'mirror-real-double-notch-receiver-and-english-result');
   await j.drive([],40);
@@ -133,7 +133,7 @@ test('Mirror • the wet and single-notch detents never save; only the deliberat
   await enterMirror(j);
   await mirrorUpperDeck(j);
   await mirrorStance(j);
-  expect(await inspectMirror(page,mirrorFuture)).toMatchObject({flags:{[F.aligned]:1,[F.rope]:0},rocks:[true],
+  expect(await inspectMirror(page,mirrorWestMouth)).toMatchObject({flags:{[F.aligned]:1,[F.rope]:0},rocks:[false],
     visited:[fault,mirror],coins:41});
   await j.capture(info,'mirror-persisted-verified-reflection-after-real-door-loop');
 });
@@ -260,7 +260,7 @@ test('Mirror • trusted two-thumb check aims the real double-notch beam, not a 
   }
 });
 
-test('Mirror • the future Resonance side remains physical stone and the lower bay cannot aim or reveal through it',async({page},info)=>{
+test('Mirror • the real ungated Resonance seam does not open or disturb the active optical proof',async({page},info)=>{
   const j=await mirrorBoot(page,{abilities:['light','dash','pogo','wall','double','swim'],
     flags:{[F.quest]:2,[F.rim]:1,[F.aligned]:1,[F.rope]:1,'sogd_public:open':1}});
   await j.boot();
@@ -268,14 +268,18 @@ test('Mirror • the future Resonance side remains physical stone and the lower 
   await reachDryFaultHatch(j);
   await enterMirror(j);
   await mirrorUpperDeck(j);
-  await j.drive([L,'KeyC'],2);
-  await j.axes('Reach the actual west stone face under native input',mirror,[[L,'x','less',29.6,430,true]]);
-  await j.drive([L],20);
-  const west=await inspectMirror(page,mirrorFuture);
-  expect(west,JSON.stringify(west)).toMatchObject({room:mirror,foot:11,rocks:[true],visited:[fault,mirror],hp:5});
-  expect(west.x).toBeLessThan(30);
-  expect(west.x).toBeGreaterThan(28.9);
-  await j.capture(info,'mirror-old-verified-resonance-face-is-real-stone');
+  await j.walk(3.5,.22);
+  const west=await inspectMirror(page,mirrorWestMouth);
+  expect(west,JSON.stringify(west)).toMatchObject({room:mirror,foot:11,rocks:[false],visited:[fault,mirror],hp:5,
+    flags:{[F.aligned]:1,[F.rope]:1}});
+  await j.capture(info,'141-mirror-actual-west-lip-with-dash-owned');
+  await j.through([L,'KeyC'],resonance,50);
+  await j.drive([],16);
+  const arrived=await inspectMirror(page);
+  expect(arrived).toMatchObject({room:resonance,foot:28,wet:false,hp:5,flags:{[F.aligned]:1,[F.rope]:1}});
+  await j.through([R],mirror,100);
+  await j.drive([],15);
+  await j.stand(mirror,11);
 
   await mirrorRefillBench(j);
   await j.walk(65.3,.22);

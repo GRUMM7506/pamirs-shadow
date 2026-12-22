@@ -75,7 +75,7 @@ export async function verifyMirror(page:Page,j:WellNative){
 }
 
 
-export const mirrorFuture=[[0,6,1,5]] as const;
+export const mirrorWestMouth=[[0,6,1,5]] as const;
 export async function reachDryFaultHatch(j:WellNative){
   await westFaultRidge(j);
   await j.walk(32.6,.21);

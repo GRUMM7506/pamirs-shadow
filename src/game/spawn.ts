@@ -1,3 +1,5 @@
+import { RESONANCE_LIFT_LAYOUT, isAuthoredResonanceLift } from '../world/resonance-lift-route';
+import { ResonanceLift } from './entities/resonance-lift';
 import {UNDER_HALL_LAYOUT,UNDER_HALL_PURSE,isAuthoredUnderHall,underHallCacheEntered} from '../world/under-hall-route';
 import {ASHT_FOLD_HEART,ASHT_FOLD_LAYOUT,ashtFoldHeartEntered,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../world/asht-fold-route';
 import {ASHT_ORCHARD_PURSES,ashtOrchardCacheEntered,isAuthoredAshtOrchard} from '../world/asht-orchard-route';
@@ -304,6 +306,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'rocks':
       return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90), str(def.stopFlag, '') || null);
     case 'platform': {
+      if(def.liftResonance===true){
+        const lift=RESONANCE_LIFT_LAYOUT.lift;
+        return expedition&&!atlas&&!p.rush&&isAuthoredResonanceLift(p.def)&&x===lift.x&&y===lift.y&&
+          def.w===lift.w&&def.dy===lift.dy&&def.period===lift.period&&(def.dx===undefined||def.dx===0)
+          ?new ResonanceLift(p,x,y,lift.w,lift.dy,lift.period):null;
+      }
       if(def.millBalance===true&&expedition&&!atlas&&isAuthoredMillCounterweight(p.def))return new MillBalance(p);
       const Platform = def.millTray===true&&expedition&&!atlas&&isAuthoredMillSluice(p.def)
         ? MillTray : def.millHoist===true&&expedition&&!atlas&&(isAuthoredMillStore(p.def)||isAuthoredMillSluice(p.def)) ? MillHoist
