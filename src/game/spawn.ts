@@ -1,3 +1,4 @@
+import {UNDER_HALL_LAYOUT,UNDER_HALL_PURSE,isAuthoredUnderHall,underHallCacheEntered} from '../world/under-hall-route';
 import {ASHT_FOLD_HEART,ASHT_FOLD_LAYOUT,ashtFoldHeartEntered,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../world/asht-fold-route';
 import {ASHT_ORCHARD_PURSES,ashtOrchardCacheEntered,isAuthoredAshtOrchard} from '../world/asht-orchard-route';
 import {ASHT_SALT_LAYOUT,ASHT_SALT_PURSE,ashtSaltCacheEntered,isAuthoredAshtSalt} from '../world/asht-salt-route';
@@ -160,6 +161,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
         const [px,py]=ASHT_PASTURE_LAYOUT.purse;
         if(p.rush||x!==px||y!==py||def.amount!==5||def.purse!==true||def.concealed!==true)return null;
         return new CoinCache(x,y,5,key,true,host=>ashtPastureCacheEntered(host.player));
+      }
+      if(key===UNDER_HALL_PURSE&&expedition&&!atlas&&isAuthoredUnderHall(p.def)){
+        const [px,py]=UNDER_HALL_LAYOUT.purse;
+        if(p.rush||x!==px||y!==py||def.amount!==15||def.purse!==true||def.concealed!==true)return null;
+        return new CoinCache(x,y,15,key,true,host=>underHallCacheEntered(host.player));
       }
       if(key===TUGAI_HEART_COINS&&expedition&&!atlas&&isAuthoredTugaiHeart(p.def)){
         const [px,py]=TUGAI_HEART_LAYOUT.coins;

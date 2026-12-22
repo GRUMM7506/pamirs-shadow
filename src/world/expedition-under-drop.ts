@@ -13,11 +13,12 @@ export const UNDER_DROP_TREADS:readonly Span[]=[
   [43,46,2],[42,49,5],[39,47,8],[42,50,11],
   [38,47,14],[42,50,17],[43,51,20],
 ];
-function earth():Box[]{
+function earth(hallLink:boolean):Box[]{
+  const cuts:readonly Box[]=hallLink?[...air,[79,23,88,27]]:air;
   const rock:Box[]=[];
   for(let y=1;y<3*CELL_H-1;y++){
     const solid=(x:number)=>MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'&&
-      !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+      !cuts.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<3*CELL_W-1;){
       if(!solid(x)){x++;continue;}
       const l=x++;
@@ -27,13 +28,13 @@ function earth():Box[]{
   }
   return rock;
 }
-export function makeUnderDrop(rootsLink=false):RoomDef{
-  const [l,r,y]=a.roof;
+export function makeUnderDrop(rootsLink=false,hallLink=false):RoomDef{
+  const [l,r,y]=a.roof,[ex,et,eb]=a.hall;
   const room=build(ROOM,'Ниже карты',-13,19,[...MASK],{
-    piers:[],sealBoundaries:true,openings:rootsLink?[[l,y,r,y]]:[],
+    piers:[],sealBoundaries:true,openings:[...(rootsLink?[[l,y,r,y] as Box]:[]),...(hallLink?[[ex,et,ex,eb] as Box]:[])],
     // The familiar dry walk dislocates at the second floor. Both banks
     // remain standable at normal jump height; only the far bank has foes.
-    blocks:[...earth(),[40,23,53,26],[54,25,57,26],[58,27,78,30]],
+    blocks:[...earth(hallLink),[40,23,53,26],[54,25,57,26],[58,27,78,30]],
     steps:UNDER_DROP_TREADS.map(s=>[...s]),
   },[
     {type:'start',x:a.start[0],y:a.start[1]},

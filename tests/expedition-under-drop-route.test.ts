@@ -111,12 +111,13 @@ test('real Drop perimeters and both fake seam spans match while old Roots reward
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const {previewOpenings}=await import('../src/world/preview-passages');
-  const root=EXPEDITION.find(r=>r.id==='k_root')!,o=EXPEDITION.find(r=>r.id==='x_drop')!;
+  const root=EXPEDITION.find(r=>r.id==='k_root')!,o=EXPEDITION.find(r=>r.id==='x_drop')!,hall=parseRoom(EXPEDITION.find(r=>r.id==='x_hall')!).map;
   expect([o.x,o.y,o.footprint,o.secret]).toEqual([-13,19,['111','011','011'],true]);
   const {map,ents}=parseRoom(o),r=parseRoom(root);
   for(const b of boundaries(o))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(y===0&&x>=43&&x<=46?T.FAKE:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(y===0&&x>=43&&x<=46?T.FAKE:x===89&&y>=23&&y<=27?T.EMPTY:T.SOLID);
+    if(x===89&&y>=23&&y<=27)expect(hall.get(0,y-17)).toBe(T.EMPTY);
   }
   const [xl,xr,y]=ROOTS_DROP_FACE;
   for(let x=xl;x<=xr;x++)

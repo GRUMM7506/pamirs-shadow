@@ -1,0 +1,47 @@
+import {UNDER_HALL_WALL_NOTE} from '../story/expedition-under-hall';
+import {build} from './expedition-build';
+import {CELL_H,CELL_W,type RoomDef} from './room';
+import {UNDER_HALL_LAYOUT as a,UNDER_HALL_MASK as MASK,UNDER_HALL_PURSE,UNDER_HALL_ROOM as ROOM} from './under-hall-route';
+
+type Box=[number,number,number,number];
+type Span=[number,number,number];
+const air:readonly Box[]=[
+  [1,5,29,10],[11,10,18,22],
+  [24,5,45,13],[39,5,74,13],[66,4,91,10],
+  [86,6,100,12],[96,5,108,10],
+];
+export const UNDER_HALL_TREADS:readonly Span[]=[
+  [11,15,11],[12,17,14],[11,16,17],[12,17,20],
+  [46,51,11],[57,63,11],
+];
+function earth():Box[]{
+  const rock:Box[]=[];
+  for(let y=1;y<2*CELL_H-1;y++){
+    const solid=(x:number)=>MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'&&
+      !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+    for(let x=1;x<4*CELL_W-1;){
+      if(!solid(x)){x++;continue;}
+      const l=x++;
+      while(x<4*CELL_W-1&&solid(x))x++;
+      rock.push([l,y,x-1,y]);
+    }
+  }
+  return rock;
+}
+export function makeUnderHall(dropLink=false):RoomDef{
+  const [x,t,b]=a.drop;
+  return build(ROOM,'Недописанный зал',-10,20,[...MASK],{
+    piers:[],sealBoundaries:true,openings:dropLink?[[x,t,x,b]]:[],
+    // The catch lies only three tiles below either real bank. No earlier
+    // landing commits a visitor to combat or to a non-returnable descent.
+    blocks:[...earth(),[16,11,24,13],[31,11,40,13],[71,11,86,13],[97,11,108,12],[5,19,10,19]],
+    steps:UNDER_HALL_TREADS.map(s=>[...s]),pockets:[[...a.blind]],
+  },[
+    {type:'start',x:a.start[0],y:a.start[1]},
+    {type:'save',x:a.save[0],y:a.save[1]},
+    {type:'sign',x:a.note[0],y:a.note[1],wall:true,...UNDER_HALL_WALL_NOTE},
+    {type:'enemy',kind:'echo',x:a.echo[0],y:a.echo[1]},
+    {type:'coins',x:a.purse[0],y:a.purse[1],key:UNDER_HALL_PURSE,amount:15,purse:true,concealed:true},
+  ],{zone:'under',secret:true,indoor:true,sceneryDensity:0,platformRating:4,puzzleRating:1,
+    note:'На первой сухой полке можно отдохнуть. Дальше под разорванными штрихами остаются настоящие опоры.'});
+}

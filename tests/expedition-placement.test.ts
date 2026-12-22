@@ -1,3 +1,4 @@
+import {UNDER_HALL_LAYOUT,UNDER_HALL_PURSE,isAuthoredUnderHall} from '../src/world/under-hall-route';
 import {ASHT_FOLD_LAYOUT,ASHT_FOLD_HEART,isAuthoredAshtFold} from '../src/world/asht-fold-route';
 import {ASHT_ORCHARD_PURSES,isAuthoredAshtOrchard} from '../src/world/asht-orchard-route';
 import {ASHT_SALT_LAYOUT,ASHT_SALT_PURSE,isAuthoredAshtSalt} from '../src/world/asht-salt-route';
@@ -213,7 +214,11 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
           const orchardPurse=isAuthoredAshtOrchard(room)&&e.type==='coins'&&e.purse===true&&e.concealed===true&&e.amount===5&&
             ASHT_ORCHARD_PURSES.some(c=>c.key===e.key&&c.x===e.x&&c.y===e.y)&&
             map.get(e.x,e.y-1)===T.FAKE&&map.get(e.x,e.y)===T.FAKE&&map.get(e.x,e.y+1)===T.SOLID;
-          expect(reedPurse||millPurse||shaftPurse||pasturePurse||saltPurse||orchardPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
+          const [hallX,hallY]=UNDER_HALL_LAYOUT.purse;
+          const hallPurse=isAuthoredUnderHall(room)&&e.type==='coins'&&e.purse===true&&e.concealed===true&&e.amount===15&&
+            e.key===UNDER_HALL_PURSE&&e.x===hallX&&e.y===hallY&&
+            map.get(e.x,e.y-1)===T.FAKE&&map.get(e.x,e.y)===T.FAKE&&map.get(e.x,e.y+1)===T.SOLID;
+          expect(reedPurse||millPurse||shaftPurse||pasturePurse||saltPurse||orchardPurse||hallPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
             e.x < s.x + Number(s.w) && y >= s.y && y < s.y + Number(s.h)), label).toBe(true);
         }
       }

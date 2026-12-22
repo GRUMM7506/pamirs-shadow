@@ -72,7 +72,7 @@ test('138: обычный спуск к красному шву и длинны�
   await downToRed(j);
   await j.walk(48.5,.23);
   expect(await underRead(page,true)).toMatchObject({room:drop,feet:23,...dry,abilities:[],preview:null,known:true,pass:1,
-    authoredKinds:['static','pixel'],hall:Array(5).fill(T.SOLID),frame:Array(4).fill(T.SOLID),inaccessible:[]});
+    authoredKinds:['static','pixel'],hall:Array(5).fill(T.EMPTY),frame:Array(4).fill(T.SOLID),inaccessible:[]});
   await j.capture(info,'138-return-landmark-red-seam-on-real-inner-rock');
   await upToHatch(j);
   await j.through([J],roots,95);
@@ -112,7 +112,7 @@ for(const [name,abilities,drain] of [
   ['без обоих условий',[],0],['только свет',['light'],0],
   ['только засов',[],1],['свет и засов',['light'],1],
 ] as const){
-  test('138: Зал и Рама остаются камнем — '+name,async({page},info)=>{
+  test('138: Рама остаётся камнем, открытый Зал не выдаётся до перехода — '+name,async({page},info)=>{
     const j=await bootUnder(page,roots,{abilities:[...abilities],flags:{[latch]:drain}});
     await approachDrop(j);
     await enterDrop(j);
@@ -121,11 +121,11 @@ for(const [name,abilities,drain] of [
     await j.drive([...(abilities.length?[V]:[]),D,J],2);
     await j.drive(abilities.length?[V]:[],25);
     const checked=await underRead(page,true);
-    expect(checked).toMatchObject({room:drop,...dry,pass:1,preview:null,hall:Array(5).fill(T.SOLID),
+    expect(checked).toMatchObject({room:drop,...dry,pass:1,preview:null,hall:Array(5).fill(T.EMPTY),
       frame:Array(4).fill(T.SOLID),inaccessible:[],abilities:[...abilities],lit:!!abilities.length});
     expect(checked.visits).not.toContain(hall);
     expect(checked.visits).not.toContain(frame);
-    if(drain&&abilities.length)await j.capture(info,'138-real-rock-masks-even-with-both-future-requirements');
+    if(drain&&abilities.length)await j.capture(info,'138-real-frame-rock-mask-even-with-both-future-requirements');
     await upToHatch(j);
     await j.through([J],roots,95);
   });

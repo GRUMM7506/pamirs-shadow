@@ -60,6 +60,19 @@ describe('the return seam is a grounded interior mineral mark', () => {
     expect(record(room).some(q => q.x > 75 * TILE)).toBe(false);
   });
 
+  it('moves the fossil onto the stone roof only after the entire east seam is cut', () => {
+    const room = fixture();
+    const set = (y: number, x: number, tiles: string) =>
+      room.rows[y] = room.rows[y]!.slice(0, x) + tiles + room.rows[y]!.slice(x + tiles.length);
+    set(22, 79, '###');
+    set(25, 89, '#');
+    expect(record(room).some(q => q.ink === '#66545a')).toBe(false);
+    set(25, 89, '.');
+    const face = record(room).filter(q => q.ink === '#66545a');
+    expect(face.length).toBeGreaterThan(8);
+    expect(face.every(q => q.x >= 79*TILE && q.x + q.w < 83*TILE && q.y>=23*TILE && q.y+q.h<=25*TILE)).toBe(true);
+  });
+
   it('places the cue, seated knees, and fault on the live Expedition room', () => {
     const drop = EXPEDITION.find(r => r.id === 'x_drop');
     expect(drop).toBeDefined();
@@ -70,7 +83,8 @@ describe('the return seam is a grounded interior mineral mark', () => {
     const knees = marks.filter(q => q.ink === '#5b5058' && q.y % TILE === 3);
     for (const row of [5, 8, 11, 14, 20])
       expect(knees.some(q => Math.floor(q.y / TILE) === row)).toBe(true);
-    expect(marks.some(q => q.ink === '#645257' && q.x > 75 * TILE)).toBe(true);
+    expect(marks.some(q => q.ink === '#66545a' && q.x > 79 * TILE)).toBe(true);
+    expect(marks.some(q => q.ink === '#645257' && q.x > 75 * TILE)).toBe(false);
     const feet = marks.filter(q => q.ink === '#78666a');
     expect(feet.map(q => [q.x, q.y + q.h])).toEqual([46, 49].map(x => [(x + .5) * TILE - 5, 23 * TILE]));
     for (const x of [46, 49]) {

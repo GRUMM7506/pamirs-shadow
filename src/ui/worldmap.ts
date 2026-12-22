@@ -1,3 +1,5 @@
+import {isUnderHallPair,underHallLinked,underHallTravelReady} from '../story/expedition-under-hall-progress';
+import {UNDER_HALL_ROOM} from '../world/under-hall-route';
 import {isUnderDropPair,underDropPassKnown,underDropSeamKey} from '../story/expedition-under-drop-receipt';
 import {UNDER_DROP_ROOM} from '../world/under-drop-route';
 import {isAuthoredAshtTrail,ASHT_TRAIL_SECRET} from '../world/asht-trail-route';
@@ -118,6 +120,7 @@ export function travelStops(visited: readonly string[], flags: Record<string, nu
     // short ride into an Expedition samovar whose two gates are both shut.
     if (expedition && !atlas && isAuthoredCaveMouth(info.def) && caveMouthCheckpoint(flags) !== CAVE_MOUTH_ROOM) continue;
     if (expedition && !atlas && isAuthoredFannRoots(info.def) && rootsCheckpoint(flags) !== FANN_ROOTS_ROOM) continue;
+    if(expedition&&!atlas&&info.def.id===UNDER_HALL_ROOM&&!underHallTravelReady(visited,info.def,getRoom(UNDER_DROP_ROOM)))continue;
     if (expedition && !atlas && info.def.id===HISOR_GATE_ROOM &&
         hisorGateCheckpoint({flags,bosses},info.def,getRoom(HISOR_GATE_ALLEY))!==HISOR_GATE_ROOM) continue;
     out.push(info.def);
@@ -167,6 +170,8 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
   const cur = p.def.id;
   const all = roomInfos();
   const under=expedition&&!atlas&&!p.rush;
+  const hallDiscovered=under&&p.save.visited.includes(UNDER_DROP_ROOM)&&p.save.visited.includes(UNDER_HALL_ROOM)&&
+    underHallLinked(all.get(UNDER_HALL_ROOM)?.def,all.get(UNDER_DROP_ROOM)?.def);
   const underSeam=under?underDropSeamKey(all.get(FANN_ROOTS_ROOM)?.def,all.get(UNDER_DROP_ROOM)?.def):undefined;
   for (const info of all.values()) {
     const d = info.def;
@@ -223,6 +228,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       bridge(dr);
     }
     for (const dr of info.doors) {
+      if(under&&isUnderHallPair(d.id,dr.to)&&!hallDiscovered)continue;
       const other = all.get(dr.to);
       const ko = other ? known(p, other.def) : null;
       // дверь в тайную комнату молчит, пока в ней не побывали

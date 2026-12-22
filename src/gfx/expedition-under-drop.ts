@@ -112,6 +112,26 @@ function fossilEnd(ctx: CanvasRenderingContext2D, room: RoomDef): void {
   }
 }
 
+/** Once the real east cut is live, the old fault survives as a cross-section
+ * at its roof, not as a painted stone plug across the new walkway. */
+function fossilAcrossOpenCut(ctx: CanvasRenderingContext2D, room: RoomDef): void {
+  const [edge, top, bottom] = UNDER_DROP_LAYOUT.hall;
+  if (!Array.from({length:bottom - top + 1},(_,i)=>rowClear(room,edge,top+i)).every(Boolean)) return;
+  for (const x of [79,80,81]) {
+    if (room.rows[top - 1]?.[x] !== '#' || !rowClear(room,x,top) || !rowClear(room,x,top + 1)) return;
+  }
+  const ax = 80 * TILE + TILE / 2, start = top * TILE;
+  for (let v = 0; v < 24; v++) {
+    const bend = Math.floor(v * v / 48), width = 15 - Math.floor(v / 2);
+    ctx.fillStyle = '#3e363f';
+    ctx.fillRect(ax - Math.floor(width / 2) + bend, start+v, width, 1);
+    if (v % 4 < 2) {
+      ctx.fillStyle = '#66545a';
+      ctx.fillRect(ax + bend - 2, start+v, 3, 1);
+    }
+  }
+}
+
 export function expeditionUnderDropArchitecture(room: RoomDef): Paint | undefined {
   const [left, right, y] = UNDER_DROP_LAYOUT.roof;
   if (!isAuthoredUnderDrop(room) || room.zone !== 'under' || !room.secret ||
@@ -131,6 +151,7 @@ export function expeditionUnderDropArchitecture(room: RoomDef): Paint | undefine
     backTheTreads(ctx, room);
     landMiddleTread(ctx, room);
     fossilEnd(ctx, room);
+    fossilAcrossOpenCut(ctx, room);
     const originX = site.x * TILE + TILE / 2, baseY = site.floor * TILE;
     const chip = (u: number, v: number, w: number, h: number, ink: string) => {
       ctx.fillStyle = ink;

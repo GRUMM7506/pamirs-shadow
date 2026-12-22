@@ -6,7 +6,7 @@ import {T} from '../../src/engine/tilemap';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {SaveData} from '../../src/game/save';
-import type {Lang} from '../../src/game/settings';
+import type {Lang,Settings} from '../../src/game/settings';
 import type {Loop} from '../../src/engine/loop';
 import {auditTouches,FannTouch,type FannWindow} from '../fann-input';
 import {caissonNative,type CaissonNative} from './caisson-native';
@@ -74,7 +74,7 @@ export const readWell=(page:Page)=>page.evaluate(({tile,keys,open,daylight,lampK
   };
 },{tile:TILE,keys:preserved,open,daylight,lampKey,solid:T.SOLID,cacheKeys});
 
-export async function wellBoot(page:Page,options:Partial<SaveData>={},lang:Lang='ru',star=false){
+export async function wellBoot(page:Page,options:Partial<SaveData>={},lang:Lang='ru',star=false,settings:Partial<Settings>={}){
   if(star)await page.addInitScript(()=>{
     localStorage.setItem('expedition4:pamir_shadow_ach',JSON.stringify(['allstars']));
     localStorage.setItem('expedition4:pamir_shadow_skin','star');
@@ -83,7 +83,7 @@ export async function wellBoot(page:Page,options:Partial<SaveData>={},lang:Lang=
     room:shrine,saveId:shrine,coins:41,abilities:[...core],
     visited:['l_pier','l_cave','l_tunnel','r_threshold_yard','r_hall1'],
     ...options,flags:{r_threshold_lifted:1,r_threshold_witnessed:1,...options.flags},
-  },lang);
+  },lang,settings);
 
   const walk=async (x:number,tolerance=.22)=>{
     for(let i=0;i<46;i++){

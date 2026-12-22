@@ -6,7 +6,7 @@ import type { Loop } from '../../src/engine/loop';
 import type { Game } from '../../src/game/game';
 import type { Play } from '../../src/game/play';
 import type { SaveData } from '../../src/game/save';
-import type { Lang } from '../../src/game/settings';
+import type { Lang,Settings } from '../../src/game/settings';
 import type { Title } from '../../src/ui/title';
 
 type W = Window & { __game: Game; __loop: Loop };
@@ -19,8 +19,8 @@ const L = 'ArrowLeft', R = 'ArrowRight', U = 'ArrowUp', D = 'ArrowDown';
 export type WetPoint = readonly [x: number, y: number, toleranceX?: number, toleranceY?: number, frameBudget?: number];
 export type SwimAxis = readonly [key: string|readonly string[], axis: 'x'|'y', direction: 'less'|'more', limit: number, frames: number, dry?: true];
 
-export async function caissonNative(page: Page, victory: 'flag'|'history'|'none' = 'history', savedOverrides:Partial<SaveData>={},lang:Lang='ru') {
-  await page.addInitScript(({ slotKey, victory, savedOverrides, lang }) => {
+export async function caissonNative(page: Page, victory: 'flag'|'history'|'none' = 'history', savedOverrides:Partial<SaveData>={},lang:Lang='ru',settings:Partial<Settings>={}) {
+  await page.addInitScript(({ slotKey, victory, savedOverrides, lang,settings }) => {
     let loop: Loop;
     Object.defineProperty(window, '__loop', {
       configurable: true, get: () => loop,
@@ -29,7 +29,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
     const prefix = 'expedition4:';
     localStorage.setItem(prefix+'pamir_shadow_last', '0');
     localStorage.setItem(prefix+'pamir_shadow_settings',
-      JSON.stringify({lang,music:0,sfx:0,shake:false,keysAsked:true}));
+      JSON.stringify({lang,music:0,sfx:0,shake:false,keysAsked:true,...settings}));
     if (!localStorage.getItem(slotKey)) localStorage.setItem(slotKey, JSON.stringify({
       version:3, room:'l_wreck', saveId:'l_wreck', difficulty:'normal', coins:41,
       abilities:['dash','pogo','swim'], visited:['l_cave','l_tunnel','l_wreck','l_deep'],
@@ -38,7 +38,7 @@ export async function caissonNative(page: Page, victory: 'flag'|'history'|'none'
       flags:{l_supply_live:1,l_guide_done:1,l_lantern_lit:1,l_hold_drained:1,l_boat_log:1,
         ...(victory === 'flag' ? {'boss:nahang':1} : {}),...savedOverrides.flags},
     }));
-  }, { slotKey, victory, savedOverrides, lang });
+  }, { slotKey, victory, savedOverrides, lang,settings });
 
   const state = () => page.evaluate(({ tile, latch }) => {
     const p = (window as unknown as W).__game.scene as Play;
