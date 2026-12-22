@@ -79,7 +79,7 @@ export function packSize(p: GamePack): number {
 export const ENT_TYPES = new Set([
   'start', 'save', 'coins', 'heart', 'vessel', 'shrine', 'anchor', 'crystal', 'sign', 'enemy', 'neon', 'gate', 'lamp', 'lever', 'current', 'rocks', 'platform',
   'cloth', 'marketLift', 'addressPlate', 'ashtWater', 'caveBrace', 'lakeEcho', 'floodRecord', 'floodMachinery', 'millBrake', 'millCargo', 'millDrive', 'millScenery', 'songEcho', 'sogdEvacuation', 'sogdMemory', 'sogdRail', 'threshold', 'sogdDaylight', 'marketMeasure', 'tugaiSurvey', 'rafikRating', 'floodedHome', 'homeRaft', 'cityName', 'roadToVarzob', 'roadCarriage', 'echoDial', 'rescueAnchor', 'reliefReturnAnchor', 'rescueWinch', 'rescueShelter', 'sealTrial', 'hisorLedger', 'hisorAfterwatch', 'watchRelief', 'finaleKeeper', 'dispatchBoard', 'lastCall', 'dispatchPad', 'dispatchSprint', 'riverBrake', 'riverSignal', 'cliffBrace', 'cliffStep', 'fannTrail', 'observatory', 'pamirWatchRoute', 'returnVane', 'returnWindow', 'watchSaddle', 'lakeGuide',
-  'dryerBelt', 'dryerGear', 'dryerLadder',
+  'dryerBelt', 'dryerGear', 'dryerLadder', 'vaneMeasure', 'vaneWeight', 'vaneCounterweight',
   'spring', 'bubbles', 'seal', 'whisper', 'secret', 'hint', 'lightbolt', 'shade', 'boss', 'npc', 'fresco', 'merchant', 'sheep', 'lamb', 'qitem', 'flagspot', 'pen',
 ]);
 /** Самая большая комната — столько клеток карты в ширину и высоту. */

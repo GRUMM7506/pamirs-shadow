@@ -1,3 +1,5 @@
+import { VaneDock, VaneMeasure } from './entities/shepherd-vane';
+import { VANE_LAYOUT, isAuthoredVane } from '../world/vane-route';
 import { DryerBelt, DryerGear, DryerLadder } from './entities/dryer-mechanism';
 import { BRAKE_LAYOUT, isAuthoredBrake } from '../world/brake-route';
 import { FlumeDrive,FlumeLowerShaft } from './entities/flume-drive';
@@ -104,6 +106,17 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'vaneMeasure':
+    case 'vaneWeight':
+    case 'vaneCounterweight': {
+      if (!expedition || atlas || p.rush || !isAuthoredVane(p.def)) return null;
+      const station = VANE_LAYOUT;
+      if (def.type === 'vaneMeasure') return x === station.vane[0] && y === station.vane[1]
+        ? new VaneMeasure(p, station.vane, station.weight, station.deposit) : null;
+      const source = def.type === 'vaneWeight';
+      const dock = source ? station.weight : station.deposit;
+      return x === dock[0] && y === dock[1] ? new VaneDock(x, y, source ? 'source' : 'receiver') : null;
+    }
     case 'dryerBelt':
     case 'dryerGear':
     case 'dryerLadder': {
