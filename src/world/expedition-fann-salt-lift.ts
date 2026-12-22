@@ -1,4 +1,5 @@
 import { build } from './expedition-build';
+import { OILER_LAYOUT as O } from './oiler-route';
 import { FANN_SIPHON_GATE } from './fann-siphon';
 import { FANN_SALT_LIFT_BRAKE, FANN_SALT_LIFT_MASK, FANN_SALT_LIFT_ROOM, SALT_LIFT_LAYOUT as l } from './fann-salt-lift';
 import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
@@ -12,20 +13,27 @@ const cuts: readonly Cut[] = [
   [92, 42, 114, 161], [91, 100, 116, 106],
   [85, 151, 117, 158], [70, 155, 97, 161], [70, 162, 81, 168],
 ];
-const rubble: Cut[] = [];
-for (let y = 1; y < FANN_SALT_LIFT_MASK.length * CELL_H - 1; y++) {
-  const owned = FANN_SALT_LIFT_MASK[Math.floor(y / CELL_H)]!;
-  for (let x = 1; x < owned.length * CELL_W - 1;) {
-    const fill = (i: number): boolean => owned[Math.floor(i / CELL_W)] === '1' &&
-      !cuts.some(([a,t,b,d]) => i >= a && i <= b && y >= t && y <= d);
-    if (!fill(x)) { x++; continue; }
-    const left = x;
-    while (x < owned.length * CELL_W - 1 && fill(x)) x++;
-    rubble.push([left,y,x-1,y]);
+function rubbleFor(clear:readonly Cut[]): Cut[] {
+  const rubble:Cut[]=[];
+  for (let y = 1; y < FANN_SALT_LIFT_MASK.length * CELL_H - 1; y++) {
+    const owned = FANN_SALT_LIFT_MASK[Math.floor(y / CELL_H)]!;
+    for (let x = 1; x < owned.length * CELL_W - 1;) {
+      const fill = (i: number): boolean => owned[Math.floor(i / CELL_W)] === '1' &&
+        !clear.some(([a,t,b,d]) => i >= a && i <= b && y >= t && y <= d);
+      if (!fill(x)) { x++; continue; }
+      const left = x;
+      while (x < owned.length * CELL_W - 1 && fill(x)) x++;
+      rubble.push([left,y,x-1,y]);
+    }
   }
+  return rubble;
 }
+const rubble=rubbleFor(cuts);
+const maintenance=rubbleFor([...cuts,
+  [67,36,70,40],[58,38,66,43],[49,40,57,46],[43,43,48,48],[O.liftReturn[0],O.liftReturn[2],O.liftReturn[1],O.liftReturn[2]],
+]);
 
-export function makeFannSaltLift(scaleConnected: boolean): RoomDef {
+export function makeFannSaltLift(scaleConnected: boolean,oilerLink=false): RoomDef {
   const openings: Cut[] = [[l.bucket[0],l.bucket[2],l.bucket[1],l.bucket[2]]];
   const ents: EntDef[] = [
     {type:'start',x:75,y:165},
@@ -52,10 +60,16 @@ export function makeFannSaltLift(scaleConnected: boolean): RoomDef {
     text:'Верхняя площадка. Вызови клеть правой рукоятью или спустись на той же клети.',
     textTg:'Майдони боло. Бо дастаи рост қафасро ҷеғ зан ё бо ҳамон қафас поён рав.',
     textEn:'Upper dock. Use the right handle to call the cage, or ride it back down.'});
-  const nextSteps: [number,number,number][] = scaleConnected ? [[71,82,38],[83,91,40],[92,97,42]] : [];
+  if(oilerLink){
+    const [ol,or,oy]=O.lift.lift;
+    openings.push([ol,oy,or,oy]);
+    ents.push({type:'fannOilerBell',x:O.bell[0],y:O.bell[1]});
+    ents.push({type:'fannSaltCall',x:O.returnCall[0],y:O.returnCall[1],dock:2});
+  }
+  const nextSteps: [number,number,number][] = scaleConnected||oilerLink ? [[71,82,38],[83,91,40],[92,97,42]] : [];
   return build(FANN_SALT_LIFT_ROOM,'Шахта соляных вёдер',-36,8,[...FANN_SALT_LIFT_MASK],{
-    sealBoundaries:true,piers:[],blocks:scaleConnected ? rubble : [...rubble,[71,35,96,44]],
-    steps:[[72,78,166],[76,82,163],[80,97,159],[106,116,107],[106,114,42],...nextSteps],
+    sealBoundaries:true,piers:[],blocks:oilerLink ? maintenance : scaleConnected ? rubble : [...rubble,[71,35,96,44]],
+    steps:[[72,78,166],[76,82,163],[80,97,159],[106,116,107],[106,114,42],...nextSteps,...(oilerLink?[[...O.liftReturn] as [number,number,number]]:[])],
     openings,
   },ents,{zone:'caves',indoor:true,dark:.45,sceneryDensity:.009,platformRating:3,puzzleRating:1,
     note:'Рабочая клеть связывает причалы. Стопор снимается на средней полке.'});

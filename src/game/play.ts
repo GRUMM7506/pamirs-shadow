@@ -1,3 +1,7 @@
+import { OILER_LAYOUT,OILER_ROOM,isAuthoredOiler } from '../world/oiler-route';
+import { FannOilerBell } from './entities/fann-oiler';
+import { oilerRepaired } from '../story/expedition-oiler';
+import { oilerCheckpointReady,oilerLinked } from '../story/expedition-oiler-checkpoint';
 import { isAuthoredSill,SILL_ROOM } from '../world/sill-route';
 import { sillCrossingMatches,sillPairBranch } from '../story/expedition-sill-pairs';
 import { sillCheckpoint } from '../story/expedition-watermark-checkpoint';
@@ -91,6 +95,7 @@ import { expeditionResonanceLiftArchitecture } from '../gfx/expedition-resonance
 import { expeditionSharifArchArchitecture } from '../gfx/expedition-sharif-arch';
 import { expeditionSharifShopArchitecture } from '../gfx/expedition-sharif-shop';
 import { waterGaugeSillArchitecture } from '../gfx/expedition-sill';
+import { fannOilerArchitecture } from '../gfx/expedition-oiler';
 import { expeditionAshtPastureArchitecture, expeditionAshtTrailPastureBank } from '../gfx/expedition-asht-pasture';
 import { expeditionOxbowHeartCrown, expeditionTugaiHeartArchitecture, HEART_WATER } from '../gfx/expedition-tugai-heart';
 import { expeditionGroveWithDenArchitecture, expeditionTugaiDenArchitecture } from '../gfx/expedition-tugai-den';
@@ -722,6 +727,9 @@ export class Play implements Scene, PlayerHost {
     // An old cave checkpoint without the actual public opening would have
     // both of today's return passages shut. Reuse the safe Hall approach
     // and its existing legacy checks rather than inventing an opening.
+    const recoverOiler=expedition&&!atlas&&!this.rush&&entry==='save'&&id===OILER_ROOM&&
+      !oilerCheckpointReady(this.save,getRoom(id),getRoom(FANN_SALT_LIFT_ROOM));
+    if(recoverOiler)id=this.save.room=this.save.saveId=FANN_SALT_LIFT_ROOM;
     const caveCheckpoint = expedition && !atlas && !this.rush && entry === 'save'
       ? id === CAVE_MOUTH_ROOM ? caveMouthCheckpoint(this.save.flags)
         : id === CRYSTAL_ROOM ? crystalCheckpoint(this.save.flags)
@@ -982,7 +990,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...ngExtras(this));
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&isAuthoredSill(def)))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1049,7 +1057,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1303,10 +1311,15 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if (p.state==='hook') {p.state='normal';p.hookTarget=null;}
+    const [oilerLeft,oilerRight]=OILER_LAYOUT.lift.oiler;
+    const oilerReturn=expedition&&!atlas&&!this.rush&&dir==='u'&&isAuthoredOiler(this.def)&&
+      xTile>=oilerLeft&&xTile<oilerRight+1&&oilerRepaired(this.save.flags)&&oilerLinked(next,this.def);
     const stageDiscovery=expedition&&!atlas&&!this.rush&&dir==='r'&&underStageLinked(next,this.def)&&!this.save.visited.includes(UNDER_STAGE_ROOM);
     this.loadRoom(next.id, { x: nx, y: ny }, true);
     // Record the optional visit, not a new resting place. Death still uses the Hall samovar if chosen.
     if(stageDiscovery)this.autosave();
+    if(oilerReturn&&this.def.id===FANN_SALT_LIFT_ROOM)
+      this.ents.find(e=>e instanceof FannOilerBell)?.returned(this);
     if(opensSharifShop&&this.def.id===SHARIF_SHOP_ROOM){
       this.save.flags[SHARIF_SHOP_OPEN]=1;
       this.autosave();
@@ -1884,7 +1897,7 @@ export class Play implements Scene, PlayerHost {
       ? expeditionUnderDropArchitecture(this.def) ?? expeditionUnderHallArchitecture(this.def) ?? expeditionUnderStageArchitecture(this.def) : undefined;
     const resonanceArt=expedition&&!atlas&&!this.rush?
       expeditionResonanceLiftArchitecture(this.def) ?? expeditionSharifArchArchitecture(this.def) ??
-      expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def):undefined;
+      expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def) ?? fannOilerArchitecture(this.def):undefined;
     const roomArt = resonanceArt || underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;

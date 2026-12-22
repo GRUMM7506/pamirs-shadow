@@ -1,3 +1,5 @@
+import { FannOiler,FannOilerBell } from './entities/fann-oiler';
+import { OILER_LAYOUT,isAuthoredOiler } from '../world/oiler-route';
 import { SILL_LAYOUT, isAuthoredSill } from '../world/sill-route';
 import { WATERMARK_COINS,WATERMARK_PURSE,watermarkOpened } from '../story/expedition-watermark';
 import { SillEchoes } from './entities/sill-echoes';
@@ -93,6 +95,14 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'fannOiler': {
+      const [tx,ty]=OILER_LAYOUT.bench;
+      return expedition&&!atlas&&!p.rush&&isAuthoredOiler(p.def)&&x===tx&&y===ty?new FannOiler(x,y):null;
+    }
+    case 'fannOilerBell': {
+      const [tx,ty]=OILER_LAYOUT.bell;
+      return expedition&&!atlas&&!p.rush&&isAuthoredFannSaltLift(p.def)&&x===tx&&y===ty?new FannOilerBell(x,y):null;
+    }
     case 'sillEchoes': {
       const [tx,ty]=SILL_LAYOUT.echoes[1];
       return expedition&&!atlas&&!p.rush&&isAuthoredSill(p.def)&&x===tx&&y===ty?new SillEchoes(x,y):null;
