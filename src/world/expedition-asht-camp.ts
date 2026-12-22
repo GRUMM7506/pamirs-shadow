@@ -24,10 +24,10 @@ function earth():Box[]{
   }
   return rock;
 }
-export function makeAshtCamp(pastureLink=false):RoomDef{
-  const [x,t,b]=a.pasture;
+export function makeAshtCamp(pastureLink=false,saltLink=false):RoomDef{
+  const [x,t,b]=a.pasture,[west,wt,wb]=a.salt;
   return build(ROOM,'Кош',-25,-11,[...MASK],{
-    piers:[],sealBoundaries:true,openings:pastureLink?[[x,t,x,b]]:[],
+    piers:[],sealBoundaries:true,openings:[...(pastureLink?[[x,t,x,b] as Box]:[]),...(saltLink?[[west,wt,west,wb] as Box]:[])],
     blocks:[...earth(),[1,11,21,11]],steps:ASHT_CAMP_TREADS.map(s=>[...s]),
   },[
     {type:'start',x:a.start[0],y:a.start[1]},

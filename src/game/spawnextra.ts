@@ -1,3 +1,4 @@
+import {ASHT_SALT_LAMB,ASHT_SALT_LAYOUT,isAuthoredAshtSalt} from '../world/asht-salt-route';
 import {ASHT_PASTURE_LAMB,ASHT_PASTURE_LAYOUT,isAuthoredAshtPasture} from '../world/asht-pasture-route';
 import {isAuthoredAshtTrail,ASHT_TRAIL_LAMB,ASHT_TRAIL_LAYOUT} from '../world/asht-trail-route';
 import {MADINA_LETTER,PAMIR_ROAD_CACHE,isAuthoredPamirRoad,madinaLetterResolved} from '../world/pamir-road-letter';
@@ -100,6 +101,11 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
         const [x,y]=ASHT_TRAIL_LAYOUT.lamb;
         if(p.rush||def.x!==x||def.y!==y||(p.save.flags[ASHT_TRAIL_LAMB]??0)>0)return null;
         return new Lamb(x,y,'trail',true);
+      }
+      if(def.id==='salt'&&expedition&&!atlas&&isAuthoredAshtSalt(p.def)){
+        const [x,y]=ASHT_SALT_LAYOUT.lamb;
+        if(p.rush||def.x!==x||def.y!==y||(p.save.flags[ASHT_SALT_LAMB]??0)>0)return null;
+        return new Lamb(x,y,'salt',true);
       }
       if(def.id==='pasture'&&expedition&&!atlas&&isAuthoredAshtPasture(p.def)){
         const [x,y]=ASHT_PASTURE_LAYOUT.lamb;

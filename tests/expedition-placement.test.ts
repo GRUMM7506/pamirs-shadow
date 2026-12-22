@@ -1,3 +1,4 @@
+import {ASHT_SALT_LAYOUT,ASHT_SALT_PURSE,isAuthoredAshtSalt} from '../src/world/asht-salt-route';
 import {ASHT_PASTURE_LAYOUT,ASHT_PASTURE_PURSE,isAuthoredAshtPasture} from '../src/world/asht-pasture-route';
 import { CAMP_LEDGE_SEAL, isAuthoredPamirCamp } from '../src/world/pamir-camp-route';
 import { CAMP_REST } from '../src/world/pamir-camp-rest';
@@ -198,7 +199,11 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
           const pasturePurse=isAuthoredAshtPasture(room)&&e.type==='coins'&&e.purse===true&&e.concealed===true&&
             e.key===ASHT_PASTURE_PURSE&&e.amount===5&&e.x===pastureX&&e.y===pastureY&&
             map.get(e.x,e.y-1)===T.FAKE&&map.get(e.x,e.y)===T.FAKE&&map.get(e.x,e.y+1)===T.SOLID;
-          expect(reedPurse||millPurse||shaftPurse||pasturePurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
+          const [saltX,saltY]=ASHT_SALT_LAYOUT.purse;
+          const saltPurse=isAuthoredAshtSalt(room)&&e.type==='coins'&&e.purse===true&&e.concealed===true&&
+            e.key===ASHT_SALT_PURSE&&e.amount===5&&e.x===saltX&&e.y===saltY&&
+            map.get(e.x,e.y-1)===T.FAKE&&map.get(e.x,e.y)===T.FAKE&&map.get(e.x,e.y+1)===T.SOLID;
+          expect(reedPurse||millPurse||shaftPurse||pasturePurse||saltPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
             e.x < s.x + Number(s.w) && y >= s.y && y < s.y + Number(s.h)), label).toBe(true);
         }
       }

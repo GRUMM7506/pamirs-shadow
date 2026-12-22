@@ -1,4 +1,5 @@
-import {ASHT_CAMP_JOURNAL,ASHT_CAMP_WORDS} from '../story/expedition-asht-camp';
+import {ASHT_SALT_JOURNAL} from '../story/expedition-asht-salt';
+import {ASHT_CAMP_JOURNAL,ASHT_CAMP_WORDS,ashtSaltLinked} from '../story/expedition-asht-camp';
 import {ASHT_CAMP_ROOM,isAuthoredAshtCamp} from '../world/asht-camp-route';
 import { SURVEY_FORK_JOURNAL } from '../story/expedition-tugai-fork';
 import { SURVEY_LOOKOUT_ROOM } from '../world/expedition-survey-lookout';
@@ -644,7 +645,14 @@ const EXPEDITION_ASHT_CAMP_JOURNAL:QuestDef[]=[
     done:s=>ashtCampKnown(s)&&finished(s,ASHT_WATER_ID),
     progress:s=>[+(flag(s,A.pin)>0)+ +(flag(s,A.flowing)>0),2],
     get name(){return ASHT_CAMP_WORDS[getLang()].quest;},
-    hint:s=>(flag(s,A.flowing)>0?ASHT_CAMP_JOURNAL.flowing:ASHT_CAMP_JOURNAL.still)[getLang()],
+    hint:s=>{
+      const lang=getLang();
+      if(flag(s,A.flowing)>0)return ASHT_CAMP_JOURNAL.flowing[lang];
+      if(!ashtSaltLinked(getRoom(ASHT_CAMP_ROOM),getRoom('a_salt')))return ASHT_CAMP_JOURNAL.still[lang];
+      const mode=routeGuidanceMode(s.routeGuidance),pin=flag(s,A.pin)>0;
+      const note=pin?(mode==='help'?'socketHelp':'socket'):mode==='help'?'pinHelp':mode==='hints'?'pin':'problem';
+      return ASHT_SALT_JOURNAL[note][lang];
+    },
     get after(){return ASHT_CAMP_JOURNAL.reported[getLang()];},
     get reward(){return ASHT_CAMP_WORDS[getLang()].coins;},
   },

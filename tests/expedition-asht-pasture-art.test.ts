@@ -12,12 +12,14 @@ import type {AdjacentCells} from '../src/gfx/adjacent-cells';
 import {PASTURE_CLAY,PASTURE_FELT,PASTURE_HOOF_TELL,PASTURE_LIP,PASTURE_PIN,PASTURE_POCKET_BACK,
   PASTURE_ROCK_BRACES,TRAIL_ROCK_LANDINGS} from '../src/gfx/expedition-asht-pasture';
 import {CAMP_COPPER,expeditionAshtCampArchitecture} from '../src/gfx/expedition-asht-camp';
+import {SALT_CRUST,SALT_PILE,expeditionAshtSaltArchitecture} from '../src/gfx/expedition-asht-salt';
 import {TRAIL_SOCKET,TRAIL_WOOL} from '../src/gfx/expedition-asht-trail';
 import {paintScenery,type SceneGlow,type ScenePlan} from '../src/gfx/scenery';
 import * as tiles from '../src/gfx/tiles';
 import {ASHT_PASTURE_FIELD_NOTE} from '../src/story/expedition-asht-pasture';
 import {ASHT_PASTURE_LAYOUT as P,ASHT_PASTURE_PURSE,ASHT_PASTURE_ROOM} from '../src/world/asht-pasture-route';
 import {ASHT_CAMP_LAYOUT as CAMP,ASHT_CAMP_ROOM} from '../src/world/asht-camp-route';
+import {ASHT_SALT_ROOM} from '../src/world/asht-salt-route';
 import {ASHT_TRAIL_ROOM} from '../src/world/asht-trail-route';
 import {makeAshtPasture} from '../src/world/expedition-asht-pasture';
 import {previewOpenings} from '../src/world/preview-passages';
@@ -198,4 +200,35 @@ test('only the real ram wind-up scuffs its dry lane; early shelter, released cha
   }finally{mode.atlas=false;mode.expedition=true;}
   j.until(()=>r.state===2,40);
   expect(traces()).toEqual([]);
+});
+
+
+test('Oqsukon crust lies on real dry banks and mutual preview never gives early knowledge',()=>{
+  const salt=load(ASHT_SALT_ROOM,87.5,28).p,camp=load(ASHT_CAMP_ROOM,2.5,11).p;
+  const marks=active(salt).rects.filter(r=>r.color===SALT_CRUST);
+  expect(marks.length).toBeGreaterThan(10);
+  expect(marks.every(r=>salt.map.get(Math.floor(r.x/TILE),Math.ceil(r.y/TILE))===T.SOLID)).toBe(true);
+  const piles=active(salt).rects.filter(r=>r.color===SALT_PILE);
+  expect(piles).toHaveLength(8);
+  for(const q of piles){
+    const tx=Math.floor(q.x/TILE),t=Math.floor(q.y/TILE),b=Math.floor((q.y+q.h)/TILE);
+    expect([T.SOLID,T.ONEWAY]).toContain(salt.map.get(tx,t));
+    expect(salt.map.get(tx,b)).toBe(T.SOLID);
+  }
+  expect(piles.filter(q=>q.y>32*TILE).map(q=>Math.floor(q.x/TILE))).toEqual([44,50]);
+
+  expect(expeditionAshtSaltArchitecture({...salt.def,footprint:['111','111','111']})).toBeUndefined();
+  const known=[ASHT_CAMP_ROOM,ASHT_SALT_ROOM];
+  const fromCamp=(v:readonly string[])=>preview(camp,v,-4*TILE,0,.7,9.5);
+  const fromSalt=(v:readonly string[])=>preview(salt,v,65*TILE,18*TILE,89.2,26.5);
+  expect(previewOpenings(camp.def,salt.def,-1,0)).toEqual([]);
+  expect(previewOpenings(salt.def,camp.def,3,1)).toEqual([]);
+  expect(fromCamp([ASHT_CAMP_ROOM]).drawImage).not.toHaveBeenCalled();
+  expect(fromSalt([ASHT_SALT_ROOM]).drawImage).not.toHaveBeenCalled();
+  const viewIntoSalt=fromCamp(known);
+  for(const shot of [viewIntoSalt,fromSalt(known)]){
+    expect(shot.drawImage).toHaveBeenCalledTimes(1);expect(shot.glows).toEqual([]);
+    expect(shot.rects.some(r=>r.color===CAMP_COPPER)).toBe(false);
+  }
+  expect(viewIntoSalt.rects.some(r=>r.color===SALT_CRUST)).toBe(true);
 });

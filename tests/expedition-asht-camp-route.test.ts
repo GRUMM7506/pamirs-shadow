@@ -116,7 +116,7 @@ test('genuine no-kit Pasture staircase reaches Camp; real Ram death returns to i
   expect([foot(j),j.p.hp,j.p.player.onGround,s.saveId]).toEqual([11,5,true,'a_camp']);
 },30000);
 
-test('deliberate pen stairs lead to grounded props with ordinary return; walking and dashing at future Salt leaves stone intact',()=>{
+test('deliberate pen stairs lead to grounded props with ordinary return; walk and Dash cross the ungated Salt seam in the live map',()=>{
   const s=newSave();s.room=s.saveId='a_camp';
   s.abilities=['dash'];
   const j=fixture(s,'a_camp');j.tick(10);
@@ -128,23 +128,25 @@ test('deliberate pen stairs lead to grounded props with ordinary return; walking
   align(j,18.5);jump(j,20.5,17);
   align(j,23.5);jump(j,24.5,14);jump(j,27.5,11);
   align(j,26.5);jump(j,20.5,11);
-  j.tick(240,'left');j.tick(2);j.tick(1,'left','dash');j.tick(30,'left');
-  expect([j.p.def.id,foot(j),j.p.hp,s.visited.includes('a_salt')],j.status()).toEqual(['a_camp',11,5,false]);
-  expect(j.x()).toBeGreaterThan(1);
+  align(j,6.5);j.tick(1,'left','dash');
+  j.until(()=>j.p.def.id==='a_salt',140,'left');j.tick(6);
+  expect([foot(j),j.p.hp,s.visited.includes('a_salt')],j.status()).toEqual([28,5,true]);
+  j.until(()=>j.p.def.id==='a_camp',110,'right');
+  expect(foot(j),j.status()).toBe(11);
 },30000);
 
-test('exact Camp footprint carries one reciprocal opening, dry grounded pen and checkpoint; no invented gate, reward or enemy',async()=>{
+test('exact Camp footprint carries only its two reciprocal openings, dry grounded pen and checkpoint; no invented gate, reward or enemy',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const {roomInfos}=await import('../src/ui/worldmap');
   const {T}=await import('../src/engine/tilemap');
   const camp=EXPEDITION.find(r=>r.id==='a_camp')!,pasture=EXPEDITION.find(r=>r.id==='a_pasture')!;
   expect([camp.x,camp.y,camp.footprint,camp.secret]).toEqual([-25,-11,['11','10'],true]);
-  const {map,ents}=parseRoom(camp),pm=parseRoom(pasture).map;
+  const {map,ents}=parseRoom(camp),pm=parseRoom(pasture).map,sm=parseRoom(EXPEDITION.find(r=>r.id==='a_salt')!).map;
   for(const b of boundaries(camp))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(x===59&&y>=6&&y<=10?T.EMPTY:T.SOLID);
-    if(x===59&&y>=6&&y<=10)expect(pm.get(0,y)).toBe(T.EMPTY);
+    expect(map.get(x,y),x+','+y).toBe((x===59||x===0)&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    if((x===59||x===0)&&y>=6&&y<=10)expect(x===59?pm.get(0,y):sm.get(89,y+17)).toBe(T.EMPTY);
   }
   for(const e of ents){
     expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
@@ -153,6 +155,6 @@ test('exact Camp footprint carries one reciprocal opening, dry grounded pen and 
   }
   expect(ents.map(e=>e.type).sort()).toEqual(['ashtWater','npc','pen','save','start']);
   const i=roomInfos().get(camp.id)!;
-  expect(i.doors.map(d=>[d.to,d.side])).toEqual([['a_pasture','r']]);
+  expect(i.doors.map(d=>[d.to,d.side]).sort()).toEqual([['a_pasture','r'],['a_salt','l']]);
   expect(i.hintedSecrets).toEqual([]);expect(i.hidden).toEqual([]);
 });

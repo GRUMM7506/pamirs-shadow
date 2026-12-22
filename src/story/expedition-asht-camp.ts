@@ -1,5 +1,6 @@
+import {ASHT_SALT_LAYOUT,isAuthoredAshtSalt} from '../world/asht-salt-route';
 import {ASHT_CAMP_LAYOUT,isAuthoredAshtCamp} from '../world/asht-camp-route';
-import {CELL_H,CELL_W,type RoomDef} from '../world/room';
+import {type RoomDef} from '../world/room';
 import type {Talk} from '../game/lore';
 import type {Lang} from '../game/settings';
 
@@ -11,7 +12,7 @@ export const ASHT_CAMP_WORDS = {
 
 const SCENES = {
   first:{
-    ru:[['umed','Садись ближе к чайнику. Только за ручку не берись, она горячая.'],['hero','Что ты считаешь?'],['umed','Барят. Я недосчитался пятерых. Если встретишь, просто коснись: обратно они дорогу знают.']],
+    ru:[['umed','Садись ближе к чайнику. Только за ручку не берись, она горячая.'],['hero','Что ты считаешь?'],['umed','Ягнят. Я недосчитался пятерых. Если встретишь, просто коснись: обратно они дорогу знают.']],
     tg:[['umed','Наздики чойник шин. Дастаашро нагир, гарм аст.'],['hero','Чиро мешуморӣ?'],['umed','Барраҳоро. Панҷто намерасад. Агар онҳоро ёбӣ, даст расон: роҳи бозгаштро медонанд.']],
     en:[['umed','Sit by the kettle. Mind the handle. It is hot.'],['hero','What are you counting?'],['umed','Lambs. Five are missing. If you find one, just touch it. They know their way home.']],
   },
@@ -26,7 +27,7 @@ const SCENES = {
     en:[['umed','Mum trusted me to open the water. I dropped the pin and the handle will not stay up.'],['hero','Where did it fall?'],['umed','In the salt basin at Oqsukon. Fresh water is in a separate cistern. Only the pin is in the lake. Will you help?']],
   },
   report:{
-    ru:[['hero','В поилку пошла пресная вода. Рассол остался в озере.'],['umed','Я хотел починить кран и ничего маме не говорить.'],['hero','А теперь?'],['umed','Попрошу её показать, как чинить самой. Я уже вторую пиалу ей налил, слышишь, как вода по жёлобу стучит?']],
+    ru:[['hero','В поилку пошла пресная вода. Рассол остался в озере.'],['umed','Я хотел починить кран и ничего маме не говорить.'],['hero','А теперь?'],['umed','Попрошу её показать, как она чинит кран. Я уже вторую пиалу ей налил, слышишь, как вода по жёлобу стучит?']],
     tg:[['hero','Ба обхӯра оби ширин расид. Оби шӯр дар кӯл монд.'],['umed','Мехостам ҷумакро таъмир кунам ва ба модарам чизе нагӯям.'],['hero','Ҳоло чӣ?'],['umed','Хоҳиш мекунам нишон диҳад, ки чӣ хел таъмир мекунад. Барояш пиёлаи дуюмро рехтам. Садои оби новаро мешунавӣ?']],
     en:[['hero','Fresh water reached the trough. The brine stayed in the lake.'],['umed','I wanted to fix the tap without telling Mum.'],['hero','And now?'],['umed','I will ask her to show me how she fixes it. I poured her a second cup. Can you hear the water in the channel?']],
   },
@@ -52,13 +53,15 @@ export const ashtCampLines=(beat:AshtCampBeat,lang:Lang):Talk=>SCENES[beat][lang
 
 
 export function ashtSaltLinked(camp:RoomDef|undefined,salt:RoomDef|undefined):boolean {
-  if(!camp||!isAuthoredAshtCamp(camp)||!salt||salt.id!=='a_salt')return false;
+  if(!camp||!isAuthoredAshtCamp(camp)||!salt||!isAuthoredAshtSalt(salt))return false;
   const [left,first,last]=ASHT_CAMP_LAYOUT.salt;
   // Atlas d388/d390: west Camp upper face meets Salt's east lower face.
-  return salt.x+salt.w===camp.x&&salt.y+1===camp.y&&salt.w===3&&!!salt.footprint&&
-    ['pin','valve'].every(part=>salt.ents?.some(e=>e.type==='ashtWater'&&e.part===part))&&
-    Array.from({length:last-first+1},(_,i)=>first+i).every(y=>
-      camp.rows[y]?.[left]==='.'&&salt.rows[y+CELL_H]?.[salt.w*CELL_W-1]==='.');
+  const [right,lower,lastLower]=ASHT_SALT_LAYOUT.camp;
+  return last-first===lastLower-lower&&
+    (['pin','valve'] as const).every(part=>salt.ents?.some(e=>
+      e.type==='ashtWater'&&e.part===part&&e.x===ASHT_SALT_LAYOUT[part][0]&&e.y===ASHT_SALT_LAYOUT[part][1]))&&
+    Array.from({length:last-first+1},(_,i)=>i).every(i=>
+      camp.rows[first+i]?.[left]==='.'&&salt.rows[lower+i]?.[right]==='.');
 }
 
 export const ASHT_CAMP_JOURNAL={

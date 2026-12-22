@@ -1,3 +1,4 @@
+import {expeditionAshtSaltApron,isAshtSaltPreviewPair} from './expedition-asht-salt';
 import {expeditionAshtCampApron,isAshtCampPreviewPair} from './expedition-asht-camp';
 import { expeditionPastureTrailApron,isAshtPasturePreviewPair } from './expedition-asht-pasture';
 import { expeditionHeartApron } from './expedition-tugai-heart';
@@ -92,7 +93,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
       wall[y * cell.w + x] = 1;
   }
   const apron = dy === -1 ? expeditionLookoutForkApron(room,authoredFrom) : undefined;
-  const paint = apron ?? expeditionAshtCampApron(room,authoredFrom,dx) ?? expeditionPastureTrailApron(room,authoredFrom,dx) ?? expeditionHeartApron(room,authoredFrom,dx) ?? expeditionOxbowApron(room,authoredFrom,dy) ?? expeditionDenDoorPreview(room,authoredFrom,dx) ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
+  const paint = apron ?? expeditionAshtSaltApron(room,authoredFrom,dx) ?? expeditionAshtCampApron(room,authoredFrom,dx) ?? expeditionPastureTrailApron(room,authoredFrom,dx) ?? expeditionHeartApron(room,authoredFrom,dx) ?? expeditionOxbowApron(room,authoredFrom,dy) ?? expeditionDenDoorPreview(room,authoredFrom,dx) ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);
@@ -168,7 +169,7 @@ export class AdjacentCells {
       const next = roomAtCell(room.x + i, room.y + j);
       if (!next || next.id === room.id) continue;
       const visitedCampPair=this.authoredRouteScenery&&isAshtCampPreviewPair(room,next,i,j);
-      const visitedAshtPair=visitedCampPair||this.authoredRouteScenery&&isAshtPasturePreviewPair(room,next,i,j);
+      const visitedAshtPair=visitedCampPair||this.authoredRouteScenery&&(isAshtPasturePreviewPair(room,next,i,j)||isAshtSaltPreviewPair(room,next,i,j));
       const dryFoldSkirt=visitedCampPair&&!ownsCell(next,room.x+i-next.x,room.y+j+1-next.y);
       // These ordinary Asht paths may preview once both hidden rooms are known.
       // Use a snapshot-only descriptor: discovery, maps and all other secret faces stay unchanged.

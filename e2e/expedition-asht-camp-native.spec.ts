@@ -49,7 +49,7 @@ test('134 Camp • true concealed Pier approach via Pasture and ordinary dry rec
   await j.capture(info,'134-Pasture-before-hidden-Camp-no-aperture-preview');
   await enterCamp(j);
   const s=await campRead(page,true);
-  expect(s).toMatchObject({room:camp,...healthy,hidden:true,futureSolid:true,saltVisited:false,
+  expect(s).toMatchObject({room:camp,...healthy,hidden:true,futureSolid:false,saltVisited:false,
     enemies:0,coins:41,shards:0,ghostLoot:[],flags:{[first]:0,[lambPrize]:0,[water.quest]:0}});
   expect(s.visited).toContain(camp);
   expect(await trailMap(page,j)).toMatchObject({cells:20});
@@ -164,24 +164,23 @@ test('134 Camp • imported real flock/flow rewards wait for the last line and n
   expect(await campRead(page)).toMatchObject({coins:paidGold,maxHp:done.maxHp,shards:done.shards,flags:{[water.quest]:2,[lambPrize]:1}});
 });
 
-test('134 Camp • future Salt is real stone at walking and Dash speeds; a later kit cannot create its water errand',async({page},info)=>{
-  const j=await oldCampBoot(page,{abilities:['dash','double','pogo','swim','light'],amulets:['sense'],equipped:['sense'],
+test('134 Camp • the new Salt mouth does not grant Swim or start the water errand for a non-swimmer',async({page},info)=>{
+  const j=await oldCampBoot(page,{abilities:['dash','double','pogo','light'],amulets:['sense'],equipped:['sense'],
     flags:{[first]:1,[water.quest]:0,[water.pin]:1}});
   const reply=await openUmed(page,j);
   expect(reply.lines.join(' ')).not.toMatch(/Оқсукон|Хуршед|чек[ау]/iu);
   await finishUmed(page,j);
   expect(await campRead(page)).toMatchObject({flags:{[water.quest]:0,[water.pin]:1,[water.flowing]:0},coins:41});
   await j.walk(26.5,.24);await hopToward(page,j,camp,20.5,11);
-  await j.drive([L],145);
-  const slow=await campRead(page,true);
-  expect(slow).toMatchObject({room:camp,...healthy,futureSolid:true,saltVisited:false,preview:null});
-  await j.drive([L,'KeyC'],35);await j.drive([],12);
-  const fast=await campRead(page,true);
-  expect(fast).toMatchObject({room:camp,...healthy,futureSolid:true,saltVisited:false,preview:null});
-  // Make sure the real wall stopped the body, not that our approach was too far away.
-  expect(slow.x).toBeLessThan(1.9);expect(fast.x).toBeCloseTo(slow.x,2);
-  expect(fast.visited).not.toContain(salt);
-  await j.capture(info,'134-no-counterfeit-open-Salt-border');
+  await j.walk(2.3,.23);await j.drive([],12);
+  expect(await campRead(page,true)).toMatchObject({room:camp,...healthy,futureSolid:false,saltVisited:false,preview:null});
+  await j.through([L],salt,100);await j.drive([],22);
+  const saltState=await campRead(page,true);
+  expect(saltState).toMatchObject({room:salt,...healthy,feet:28,saltVisited:true,coins:41,flags:{[water.quest]:0,[water.pin]:1,[water.flowing]:0}});
+  expect(saltState.abilities).not.toContain('swim');
+  await j.through([R],camp,130);await j.drive([],20);
+  expect(await campRead(page)).toMatchObject({room:camp,...healthy,feet:11,coins:41});
+  await j.capture(info,'134-real-Salt-return-with-no-swimming-gift');
 });
 
 test('134 Camp • trusted Tajik one-thumb at both mouths, native kettle interaction and locale',async({browser,baseURL},info)=>{

@@ -1,3 +1,6 @@
+import {T} from '../../engine/tilemap';
+import {ASHT_SALT_WORDS} from '../../story/expedition-asht-salt';
+import {ASHT_SALT_LAYOUT,isAuthoredAshtSalt} from '../../world/asht-salt-route';
 import {ASHT_CAMP_WORDS} from '../../story/expedition-asht-camp';
 import {ASHT_CAMP_LAYOUT,isAuthoredAshtCamp} from '../../world/asht-camp-route';
 import {atlas,expedition} from '../../world/expedition-mode';
@@ -31,12 +34,41 @@ export class AshtWater extends Entity {
     return this.part==='trough'&&expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredAshtCamp(p.def)&&this.x===x*TILE&&this.y===y*TILE;
   }
 
+  private authoredSalt(p:Play):boolean {
+    return this.part!=='trough'&&expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredAshtSalt(p.def);
+  }
+
+  private saltAnchor():boolean {
+    if(this.part==='trough')return false;
+    const [x,y]=ASHT_SALT_LAYOUT[this.part];
+    return this.x===x*TILE&&this.y===y*TILE;
+  }
+
   private flowing(p:Play):boolean {
-    return this.campTrough(p)?(p.save.flags[A.flowing]??0)>0:!!p.save.flags[A.flowing];
+    return this.campTrough(p)||this.authoredSalt(p)?(p.save.flags[A.flowing]??0)>0:!!p.save.flags[A.flowing];
+  }
+
+  private saltReach(p:Play):boolean {
+    if(!this.saltAnchor())return false;
+    const pl=p.player;
+    if(pl.state!=='normal'||Math.abs(pl.cx-this.cx)>24)return false;
+    const x=this.x+(this.part==='pin'?9:5),y=this.y+(this.part==='pin'?8:4);
+    // Use the post-movement head position, not merely the previous frame swimming bit.
+    if(this.part==='pin'){
+      if(!p.has('swim')||!pl.swimming||p.map.at(pl.cx,pl.y+2)!==T.WATER||
+        p.map.at(pl.cx,pl.cy)!==T.WATER||p.map.at(x,y)!==T.WATER||Math.abs(pl.cy-y)>20)return false;
+    }else if(!pl.onGround||pl.inWater||pl.bottom!==this.y+TILE||
+      !p.map.solidRect(pl.body.x,pl.bottom,1,1)||!p.map.solidRect(pl.body.x+pl.body.w-1,pl.bottom,1,1))return false;
+    const dx=x-pl.cx,dy=y-pl.cy,count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/3));
+    for(let i=1;i<=count;i++){
+      if(p.map.solidRect(pl.cx+dx*i/count,pl.cy+dy*i/count,1,1))return false;
+    }
+    return true;
   }
 
   private near(p: Play): boolean {
     const pl = p.player;
+    if(this.authoredSalt(p))return this.saltReach(p);
     if(this.campTrough(p))return pl.onGround&&!pl.inWater&&pl.bottom===this.y+TILE&&Math.abs(pl.cx-this.cx)<26;
     if (this.part === 'pin') return pl.swimming && Math.abs(pl.cx - this.cx) < 22 && Math.abs(pl.cy - this.cy) < 20;
     return pl.onGround && Math.abs(pl.cx - this.cx) < 26 && Math.abs(pl.bottom - (this.y + this.h)) < 10;
@@ -44,6 +76,12 @@ export class AshtWater extends Entity {
 
   private label(p: Play): string | null {
     const f = p.save.flags;
+    if(this.authoredSalt(p)){
+      if(!this.saltAnchor()||this.flowing(p)||(f[A.quest]??0)>=2)return null;
+      const words=ASHT_SALT_WORDS[p.game.settings.lang];
+      if(this.part==='pin')return (f[A.pin]??0)>0?null:f[A.quest]===1?words.takePin:words.inspectPin;
+      return f[A.quest]===1&&(f[A.pin]??0)>0?words.fitPin:words.inspectValve;
+    }
     if(this.campTrough(p))return ASHT_CAMP_WORDS[p.game.settings.lang].trough;
     if (this.part === 'pin') return f[A.pin] ? null : f[A.quest] ? 'Взять чеку' : 'Осмотреть чеку';
     if (this.part === 'valve') return f[A.flowing] ? null : f[A.pin] ? 'Поставить чеку и открыть' : 'Осмотреть кран';
@@ -55,6 +93,22 @@ export class AshtWater extends Entity {
     if (this.flowing(p) && this.opened < 1) this.opened = Math.min(1, this.opened + 0.035);
     if (p.modal || !this.near(p) || !this.label(p) || !p.input.pressed('up')) return;
     p.input.consume();
+    if(this.authoredSalt(p)){
+      const words=ASHT_SALT_WORDS[p.game.settings.lang];
+      if(f[A.quest]!==1){p.toastMsg(words.noErrand,WARN);return;}
+      if(this.part==='pin'){
+        f[A.pin]=1;
+        p.toastMsg(words.found,FOAM);
+      }else if((f[A.pin]??0)<=0){p.toastMsg(words.loose,WARN);return;}
+      else{
+        f[A.flowing]=1;
+        sound.sfx('splash',0.9,0.3);
+        p.toastMsg(words.running,FOAM);
+      }
+      sound.sfx('lever');
+      p.autosave();
+      return;
+    }
     if(this.campTrough(p)){
       const words=ASHT_CAMP_WORDS[p.game.settings.lang],flowing=this.flowing(p);
       p.toastMsg(flowing?words.wet:words.dry,flowing?FOAM:WARN);
@@ -81,12 +135,16 @@ export class AshtWater extends Entity {
   }
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    const scopedSalt=this.authoredSalt(p);
+    if(scopedSalt&&!this.saltAnchor())return;
     const rect = (c: string, dx: number, dy: number, w: number, h: number) => {
       ctx.fillStyle = c;
       ctx.fillRect(Math.round(x + dx), Math.round(y + dy), w, h);
     };
     if (this.part === 'pin') {
-      if (p.save.flags[A.pin]) return;
+      if(scopedSalt){
+        if((p.save.flags[A.pin]??0)>0||this.flowing(p)||(p.save.flags[A.quest]??0)>=2)return;
+      }else if(p.save.flags[A.pin])return;
       const blink = this.t % 100 < 12;
       // Солёный налёт на гальке. Скоба получается из контура, а не светлой плитки.
       rect('#44757a', 0, 12, 17, 4);
