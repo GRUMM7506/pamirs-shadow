@@ -1,3 +1,6 @@
+import { sharifShopPairLinked } from '../story/expedition-sharif-shop-receipt';
+import { SHARIF_ARCH_ROOM } from './sharif-arch-route';
+import { SHARIF_SHOP_LAYOUT, SHARIF_SHOP_OPEN, SHARIF_SHOP_ROOM } from './sharif-shop-route';
 import {isAuthoredSurveyFork} from './tugai-survey-fork-route';
 import {isAuthoredWatchSaddle,WATCH_SADDLE_BAG,WATCH_SADDLE_DONE,WATCH_SADDLE_LAYOUT} from './watch-saddle-route';
 import { CAMP_LEDGE_SEAL,CAMP_LEDGE_SEAL_FLAG,isAuthoredPamirCamp,isPamirCampLedge,LEDGE_CAMP_FACE } from './pamir-camp-route';
@@ -924,7 +927,9 @@ export function validateWorld(
   };
   let pending: { iter: number; had: string; landing: string; soft: SoftRooms } | undefined;
   const contactPoints = [...keyItems.filter(ki=>!ki.hookContact&&!ki.postCarry), ...lamps, ...collectibles];
-  const stages = 1 + new Set([pinKey, ...keyItems.map(item => item.key), ...lamps.map(lamp => lamp.key)]).size;
+  const sharifOpen = 'flag:' + SHARIF_SHOP_OPEN;
+  const canEarnShop = sharifShopPairLinked(rooms.find(r=>r.id===SHARIF_ARCH_ROOM),rooms.find(r=>r.id===SHARIF_SHOP_ROOM),'east');
+  const stages = 1 + new Set([pinKey, ...(canEarnShop?[sharifOpen]:[]), ...keyItems.map(item => item.key), ...lamps.map(lamp => lamp.key)]).size;
   for (let iter = 0; iter < stages; iter++) {
     // Do not retain completed stages while constructing their replacements.
     reach.clear();
@@ -968,6 +973,11 @@ export function validateWorld(
       order.push(`${pinKey} (${rooms[graph.roomOf(action.from)]!.id})`);
       gained = true;
     } else {
+      if(canEarnShop&&!keys.has(sharifOpen)&&[...graph.sharifEastOrigins].some(n=>reach.has(String(n)))) {
+        keys.add(sharifOpen);
+        order.push(`${sharifOpen} (${SHARIF_SHOP_ROOM})`);
+        gained=true;
+      }
       for (const ki of keyItems) {
         if (keys.has(ki.key)) continue;
         if (ki.key === pinKey && isAuthoredIceGully(vrooms[ki.room]!.def)) continue;
@@ -1092,6 +1102,7 @@ class Graph {
   constructor(contacts:readonly ContactPoint[]) { this.contacted=new ContactIndex(contacts); }
   count = 0;
   watchPin?: { from: number; landing: string };
+  readonly sharifEastOrigins = new Set<number>();
 
   node(room: number, kind: NodeRef['kind'], x: number, y: number, side = 0): number {
     const k = `${room}|${kind}|${x},${y},${side}`;
@@ -1901,7 +1912,15 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           const ni=roomAt(d.x+Math.floor(x/CELL_W),d.y+Math.floor(r.y/CELL_H));
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
-          if(standable(ni,tx,ty))g.edge(n,g.node(ni,'g',tx,ty));
+          if(standable(ni,tx,ty)) {
+            g.edge(n,g.node(ni,'g',tx,ty));
+            // Record the actual dry inset edge, never a Shop start node
+            // or a generic arrival on an arbitrary reachable coordinate.
+            if(dx===-1&&d.id===SHARIF_ARCH_ROOM&&dest.id===SHARIF_SHOP_ROOM&&ab.has('double')) {
+              const [sx,top,bottom]=SHARIF_SHOP_LAYOUT.east.shop;
+              if(tx===sx&&ty>=top&&ty<=bottom&&sharifShopPairLinked(d,dest,'east'))g.sharifEastOrigins.add(n);
+            }
+          }
         }
         break;
       case 'w': {

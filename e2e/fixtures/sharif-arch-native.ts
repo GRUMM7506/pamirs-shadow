@@ -79,7 +79,7 @@ export async function intoArch(j:ArchNative){
   await j.drive([],15);
   const arrived=await readArch(j.page,true);
   expect(arrived).toMatchObject({room:arch,feet:11,ground:true,...dry,shape:'11111/10001/10001',
-    mouth:Array(5).fill(T.EMPTY),future:[true,true,true],futureVisits:[]});
+    mouth:Array(5).fill(T.EMPTY),future:[false,false,true],futureVisits:[]});
   return arrived;
 }
 export async function toSamovar(j:ArchNative){

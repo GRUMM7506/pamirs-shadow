@@ -1,3 +1,6 @@
+import { TILE } from "../../config";
+import { SHARIF_BOOT, sharifBootProof } from "../../story/expedition-sharif-boot";
+import { SHARIF_FAMILY_CALL, SHARIF_SHOP_WORDS, sharifShopDialogue } from "../../story/expedition-sharif-shop";
 import { Entity } from "../entity";
 import type { Play } from "../play";
 import { DialogModal, registerSpeaker } from "../../ui/dialog";
@@ -140,9 +143,9 @@ function sharifFrame(nod: boolean, blink: boolean, fixed: boolean, calling: bool
   sharifFrames.set(key, image);
   return image;
 }
-function drawSharif(c: C, t: number, fixed: boolean, calling: boolean): void {
+function drawSharif(c: C, t: number, fixed: boolean, calling: boolean, x=281, y=163): void {
   const frame = sharifFrame(t % 56 >= 28, t % 173 < 5, fixed, calling);
-  c.drawImage(frame, 281, 163, 36, 44);
+  c.drawImage(frame, x, y, 36, 44);
 }
 
 const parts = ["Дуб", "Сланец", "Медь"];
@@ -158,6 +161,77 @@ export function strike(notes: number[], value: number) {
   notes.length = 0;
   return ok ? "open" : "retry";
 }
+function registerSharifSpeakers(): void {
+  registerFace("sharif", { skin: "#ca946a", hair: "#736660", beard: "short", beardColor: "#a99b8c", hat: "tubeteika", hatColor: "#386467", hatColor2: "#e7b879", cloth: "#95613f", cloth2: "#bdb79e", old: true, smile: true }, warm);
+  registerSpeaker("sharif", "Шариф", warm, 0.84);
+  registerSpeaker("grandchild", "Внучка", cold, 1.3);
+}
+
+class SharifConversation extends DialogModal {
+  constructor(script:ConstructorParameters<typeof DialogModal>[0],complete:(p:Play)=>void,private readonly cancel:()=>void) {
+    super(script,complete);
+  }
+  override update(p:Play):void {
+    if(p.input.pressed('back')){
+      this.done=true;
+      this.cancel();
+      p.input.consume();
+      return;
+    }
+    super.update(p);
+  }
+}
+
+/** The single grounded Expedition actor; fixtures are painted by the room. */
+export class ExpeditionSharif extends Entity {
+  readonly id='sharif';
+  talking=false;
+  constructor(tx:number,ty:number){
+    super();
+    this.w=36;this.h=44;
+    this.px=this.x=(tx+.5)*TILE-this.w/2;
+    this.py=this.y=(ty+1)*TILE-this.h;
+    registerSharifSpeakers();
+  }
+  private inReach(p:Play):boolean {
+    const pl=p.player;
+    return pl.state==='normal'&&pl.onGround&&!pl.inWater&&Math.abs(pl.bottom-(this.y+this.h))<=2&&Math.abs(pl.cx-this.cx)<39;
+  }
+  override update(p:Play):void {
+    if(p.modal||!p.input.pressed('up')||!this.inReach(p))return;
+    const f=p.save.flags,words=SHARIF_SHOP_WORDS[p.game.settings.lang];
+    const fixed=sharifBootProof(f[SHARIF_BOOT.fixed]),called=sharifBootProof(f[SHARIF_FAMILY_CALL]);
+    if(called||fixed&&!sharifBootProof(f[SHARIF_BOOT.tested])){
+      p.input.consume();
+      p.toastMsg(called?words.done:words.waiting,warm);
+      return;
+    }
+    const phase=fixed?'family':'repair';
+    this.talking=true;
+    p.input.consume();
+    p.modal=new SharifConversation(sharifShopDialogue(p.game.settings.lang,phase,f),host=>{
+      this.talking=false;
+      const flags=host.save.flags;
+      if(!sharifBootProof(flags[SHARIF_FAMILY_CALL])){
+        if(phase==='repair'&&!sharifBootProof(flags[SHARIF_BOOT.fixed])){
+          // A legacy test without a repaired boot cannot attest this new repair.
+          if(sharifBootProof(flags[SHARIF_BOOT.tested]))Reflect.deleteProperty(flags,SHARIF_BOOT.tested);
+          flags[SHARIF_BOOT.fixed]=1;
+        }else if(phase==='family'&&sharifBootProof(flags[SHARIF_BOOT.fixed])&&sharifBootProof(flags[SHARIF_BOOT.tested])){
+          flags[SHARIF_FAMILY_CALL]=1;
+        }else return;
+        host.autosave();
+        sound.sfx('clink',0.9,0.35);
+      }
+    },()=>{this.talking=false;});
+  }
+  override render(c:C,p:Play,x:number,y:number):void {
+    const flags=p.save.flags;
+    drawSharif(c,this.t,sharifBootProof(flags[SHARIF_BOOT.fixed]),sharifBootProof(flags[SHARIF_FAMILY_CALL]),x,y);
+    if(!p.modal&&this.inReach(p))prompt(p,x+this.w/2,y-4,SHARIF_SHOP_WORDS[p.game.settings.lang].talk);
+  }
+}
+
 export class Workshop extends Entity {
   private spoken = 0;
   private next = 0;
@@ -168,9 +242,7 @@ export class Workshop extends Entity {
   private returned = false;
   constructor(private firstVisit: boolean) {
     super();
-    registerFace("sharif", { skin: "#ca946a", hair: "#736660", beard: "short", beardColor: "#a99b8c", hat: "tubeteika", hatColor: "#386467", hatColor2: "#e7b879", cloth: "#95613f", cloth2: "#bdb79e", old: true, smile: true }, warm);
-    registerSpeaker("sharif", "Шариф", warm, 0.84);
-    registerSpeaker("grandchild", "Внучка", cold, 1.3);
+    registerSharifSpeakers();
   }
   private near(p: Play, x: number, y: number, r = 23) {
     return Math.abs(p.player.cx - x) < r && Math.abs(p.player.bottom - y) < 16;

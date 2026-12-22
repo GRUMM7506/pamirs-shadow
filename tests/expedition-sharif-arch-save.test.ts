@@ -12,6 +12,8 @@ import {sharifArchCheckpointReady,sharifArchLinked,sharifArchTravelReady} from '
 import {ChaykhanaMenu} from '../src/ui/chaykhana';
 import {TravelView} from '../src/ui/travel';
 import {roomInfos,travelStops} from '../src/ui/worldmap';
+import {makeSharifArch} from '../src/world/expedition-sharif-arch';
+import {SHARIF_SHOP_LAYOUT} from '../src/world/sharif-shop-route';
 import {FANN_TRAIL as F} from '../src/world/fann-trail';
 import {previewOpenings} from '../src/world/preview-passages';
 import {SHARIF} from '../src/world/rooms/sharif';
@@ -116,14 +118,18 @@ test('an address or old boot receipts alone do not admit the checkpoint; existin
   expect([j.p.def.id,j.x(),j.feet()]).toEqual([archId,31.5,15]);
 },25000);
 
-test('old boot, shop, watermark and all abilities cannot expose any of the three future contacts or a false checkpoint',()=>{
+test('old proof and all abilities cannot expose the future Sill or create a false checkpoint',()=>{
   const s=newSave();s.room=s.saveId=archId;s.visited=[archId];s.abilities=['dash','double','light','wall','swim','hook','pogo'];
   s.flags={fj_sharif_open:1,fj_sharif_fixed:1,fj_sharif_tested:1,fj_watermark:1};
   const j=run(s,archId,'save'),arch=j.p.def,lift=getRoom(liftId)!;
-  expect(roomInfos().get(archId)!.doors.map(a=>a.to)).toEqual([liftId]);
+  expect(roomInfos().get(archId)!.doors.map(a=>a.to)).toEqual([liftId,'k_sharif_shop','k_sharif_shop']);
   expect(roomInfos().get(archId)!.hintedSecrets).toEqual([]);
-  expect(getRoom('k_sharif_shop')).toBeUndefined();expect(getRoom('k_sill_01')).toBeUndefined();
-  for(const [x,top,bottom] of A.future)for(let y=top;y<=bottom;y++)expect(arch.rows[y]?.[x]).toBe('#');
+  expect(getRoom('k_sill_01')).toBeUndefined();
+  const sealed=makeSharifArch(true,false);
+  for(const [x,top,bottom] of [SHARIF_SHOP_LAYOUT.west.arch,SHARIF_SHOP_LAYOUT.east.arch]){
+    for(let y=top;y<=bottom;y++)expect(sealed.rows[y]?.[x]).toBe('#');
+  }
+  for(let y=23;y<=27;y++)expect(arch.rows[y]?.[149]).toBe('#');
   const [sx,sy]=A.save,rows=[...arch.rows],line=rows[sy+1]!;
   rows[sy+1]=line.slice(0,sx-1)+'.'+line.slice(sx);
   expect(sharifArchTravelReady(s.visited,arch,lift)).toBe(true);

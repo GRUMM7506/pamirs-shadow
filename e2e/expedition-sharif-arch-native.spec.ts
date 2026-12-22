@@ -78,7 +78,7 @@ test('142: импорт ремонта проверяют настоящими �
   await j.drive([],9);
   const passed=await readArch(page,true);
   expect(passed).toMatchObject({room:arch,feet:11,ground:true,...dry,proof:{...noSharif,fixed:1,open:1,tested:1},
-    flags:carried,funds:37,items:receipts,checkpoint:mirror,future:[true,true,true],futureVisits:[]});
+    flags:carried,funds:37,items:receipts,checkpoint:mirror,future:[false,false,true],futureVisits:[]});
   const tested=properSteps((await archEvents(page)).slice(audioBefore.length));
   expect(tested.some(e=>e.n==='step'&&e.pitch<.95)).toBe(true);
   expect(tested.every(e=>e.n!=='clink')).toBe(true);
@@ -158,7 +158,7 @@ for(const [label,visits,flags,expected] of [
   });
 }
 
-test('142: двойной прыжок, рывок, свет и все старые флаги не заменят три физических будущих двери',async({page},info)=>{
+test('142: двойной прыжок, рывок, свет и все старые флаги не открывают будущий Порог',async({page},info)=>{
   test.setTimeout(95000);
   const flags={...proof,[keys.open]:1,[keys.fixed]:1,[keys.tested]:1,[keys.call]:1,'sogd_public:open':1,'fann_old_bolt_open':1};
   const j=await archBoot(page,{flags,abilities:['double','dash','light','wall','pogo','swim','hook']});
@@ -166,10 +166,10 @@ test('142: двойной прыжок, рывок, свет и все стар�
   await j.walk(35.5,.22);
   await j.drive([R,'KeyC','KeyV'],100);
   const end=await readArch(page,true);
-  expect(end).toMatchObject({room:arch,feet:bench,...dry,ground:true,future:[true,true,true],futureVisits:[],next:null,flags,
+  expect(end).toMatchObject({room:arch,feet:bench,...dry,ground:true,future:[false,false,true],futureVisits:[],next:null,flags,
     funds:37,items:receipts,proof:{heard:0,fixed:1,tested:1,open:1,call:1}});
   expect(end.x).toBeCloseTo(37.6875,2);
-  await j.capture(info,'142-all-three-future-atlas-faces-still-stone-under-full-prerequisites');
+  await j.capture(info,'143-the-two-Shop-faces-are-real-but-the-Watermark-Sill-stays-stone');
   await leaveArch(j);
 });
 

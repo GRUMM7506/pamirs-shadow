@@ -52,6 +52,8 @@ import { isAuthoredCrystal } from '../world/crystal-route';
 import { MarketLift, Cloth, PostCradle } from './entities/expedition';
 import { isAuthoredFannSaltLift } from '../world/fann-salt-lift';
 import { isAuthoredWaterGauge } from '../world/expedition-water-gauge';
+import {isAuthoredSharifShop,SHARIF_SHOP_LAYOUT} from '../world/sharif-shop-route';
+import {ExpeditionSharif} from './entities/sharif';
 import { isAuthoredMillRoof } from '../world/expedition-mill-roof';
 import { MillRoofRig } from './entities/mill-roof-rig';
 import { isAuthoredWindWhistle } from '../world/expedition-wind-whistle';
@@ -88,6 +90,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'sharifWorkshop':
+      return expedition&&!atlas&&!p.rush&&isAuthoredSharifShop(p.def)&&x===SHARIF_SHOP_LAYOUT.workbench[0]&&y===SHARIF_SHOP_LAYOUT.workbench[1]
+        ?new ExpeditionSharif(x,y):null;
     case 'pamirRoadTruck':
       return expedition&&!atlas&&!p.rush&&isAuthoredPamirRoad(p.def)&&x===PAMIR_ROAD_TRUCK.x&&y===PAMIR_ROAD_TRUCK.y
         ?new PamirRoadTruck(x,y):null;

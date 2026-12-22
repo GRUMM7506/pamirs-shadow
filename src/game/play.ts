@@ -55,6 +55,8 @@ import {underStageCheckpoint,underStageLinked} from '../story/expedition-under-s
 import {UNDER_STAGE_ROOM,isAuthoredUnderStage} from '../world/under-stage-route';
 import {sharifArchCheckpointReady,sharifArchTravelReady} from '../story/expedition-sharif-checkpoint';
 import {SHARIF_ARCH_ROOM} from '../world/sharif-arch-route';
+import {SHARIF_SHOP_ROOM,isAuthoredSharifShop} from '../world/sharif-shop-route';
+import {sharifShopCheckpointReady} from '../story/expedition-sharif-shop-checkpoint';
 import {underHallCheckpoint,underHallTravelReady} from '../story/expedition-under-hall-progress';
 import {UNDER_HALL_ROOM} from '../world/under-hall-route';
 import {isUnderDropPair,underDropCheckpoint,underDropSeamKey} from '../story/expedition-under-drop-receipt';
@@ -84,6 +86,7 @@ import { expeditionUnderHallArchitecture } from '../gfx/expedition-under-hall';
 import { expeditionUnderStageArchitecture } from '../gfx/expedition-under-stage';
 import { expeditionResonanceLiftArchitecture } from '../gfx/expedition-resonance-lift';
 import { expeditionSharifArchArchitecture } from '../gfx/expedition-sharif-arch';
+import { expeditionSharifShopArchitecture } from '../gfx/expedition-sharif-shop';
 import { expeditionAshtPastureArchitecture, expeditionAshtTrailPastureBank } from '../gfx/expedition-asht-pasture';
 import { expeditionOxbowHeartCrown, expeditionTugaiHeartArchitecture, HEART_WATER } from '../gfx/expedition-tugai-heart';
 import { expeditionGroveWithDenArchitecture, expeditionTugaiDenArchitecture } from '../gfx/expedition-tugai-den';
@@ -260,6 +263,7 @@ import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef }
 import { Workshop } from './entities/sharif';
 import { SHARIF } from '../world/rooms/sharif';
 import { crossing, openSeams } from '../world/threshold';
+import { isSharifShopPair, SHARIF_SHOP_OPEN, sharifShopCrossedBranch, sharifShopOpened } from '../story/expedition-sharif-shop-receipt';
 import { getRoom, roomAtCell, worldRevision } from '../world/world';
 import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import type { Entity } from './entity';
@@ -789,6 +793,14 @@ export class Play implements Scene, PlayerHost {
     if (recoverCaveMouth) id = this.save.room = this.save.saveId = caveCheckpoint;
     // A direct archived trail checkpoint may predate the corresponding
     // proof. Recover at its preceding dry landmark without inventing progress.
+    const recoverSharifShop=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SHARIF_SHOP_ROOM&&
+      !sharifShopCheckpointReady(this.save,getRoom(id),getRoom(SHARIF_ARCH_ROOM));
+    if(recoverSharifShop){
+      // A known earlier tea save remains eligible even if an unsupported import put the current address in the shop.
+      const prior=this.save.saveId===SHARIF_ARCH_ROOM?{...this.save,room:SHARIF_ARCH_ROOM}:this.save;
+      id=this.save.room=this.save.saveId=sharifArchCheckpointReady(prior,getRoom(SHARIF_ARCH_ROOM),getRoom(RESONANCE_LIFT_ROOM))
+        ?SHARIF_ARCH_ROOM:RESONANCE_LIFT_ROOM;
+    }
     const recoverSharifArch=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SHARIF_ARCH_ROOM&&
       !sharifArchCheckpointReady(this.save,getRoom(id),getRoom(RESONANCE_LIFT_ROOM));
     if(recoverSharifArch)id=this.save.room=this.save.saveId=RESONANCE_LIFT_ROOM;
@@ -954,10 +966,10 @@ export class Play implements Scene, PlayerHost {
         this.ents.push(new Npc(this,spot.x,spot.y,who));
       }
     }
-    // The rebuilt lift and Arch stage their own physical props. The other
+    // The rebuilt lift, Arch and shop stage their own physical props. The other
     // Workshop scenes, including the Classic room with this ID, stay native.
     if (SHARIF.some((r) => r.id === id)&&!(expedition&&!atlas&&!this.rush&&
-      (isAuthoredResonanceLift(def)||isAuthoredSharifArch(def))))
+      (isAuthoredResonanceLift(def)||isAuthoredSharifArch(def)||isAuthoredSharifShop(def))))
       this.ents.push(new Workshop(!this.save.visited.includes(id)));
     this.ents.push(...ngExtras(this));
     this.ents.push(...placeProps(this));
@@ -1027,9 +1039,9 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
-    if (id === 'k_sharif_shop' && !this.save.flags.fj_sharif_open) {
-      this.save.flags.fj_sharif_open = 1;
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
+      this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
     }
     if (!this.rush) {
@@ -1229,6 +1241,15 @@ export class Play implements Scene, PlayerHost {
         b.x=inside-b.w/2;b.vx=0;return;
       }
     }
+    let opensSharifShop=false;
+    if(expedition&&!atlas&&!this.rush&&isSharifShopPair(this.def,next)){
+      const branch=sharifShopCrossedBranch(this.def,next,dir,oldX,p.cx,p.cy);
+      if(!branch||(branch==='east'?!this.has('double'):!sharifShopOpened(this.save.flags))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+        return;
+      }
+      opensSharifShop=branch==='east'&&next.id===SHARIF_SHOP_ROOM&&!sharifShopOpened(this.save.flags);
+    }
     let nx = wx - next.x * ROOM_PX_W;
     let ny = wy - next.y * ROOM_PX_H;
     const nw = (cx-next.x+1) * ROOM_PX_W;
@@ -1268,6 +1289,10 @@ export class Play implements Scene, PlayerHost {
     this.loadRoom(next.id, { x: nx, y: ny }, true);
     // Record the optional visit, not a new resting place. Death still uses the Hall samovar if chosen.
     if(stageDiscovery)this.autosave();
+    if(opensSharifShop&&this.def.id===SHARIF_SHOP_ROOM){
+      this.save.flags[SHARIF_SHOP_OPEN]=1;
+      this.autosave();
+    }
     b.vx = vx;
     b.vy = vy;
     if (dir === 'u') {
@@ -1840,7 +1865,8 @@ export class Play implements Scene, PlayerHost {
     const underArt = expedition && !atlas && !this.rush
       ? expeditionUnderDropArchitecture(this.def) ?? expeditionUnderHallArchitecture(this.def) ?? expeditionUnderStageArchitecture(this.def) : undefined;
     const resonanceArt=expedition&&!atlas&&!this.rush?
-      expeditionResonanceLiftArchitecture(this.def) ?? expeditionSharifArchArchitecture(this.def):undefined;
+      expeditionResonanceLiftArchitecture(this.def) ?? expeditionSharifArchArchitecture(this.def) ??
+      expeditionSharifShopArchitecture(this.def):undefined;
     const roomArt = resonanceArt || underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;

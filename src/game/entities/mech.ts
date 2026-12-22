@@ -1,3 +1,6 @@
+import { SHARIF_SHOP_OPEN,sharifShopOpened } from '../../story/expedition-sharif-shop-receipt';
+import { isAuthoredSharifArch } from '../../world/sharif-arch-route';
+import { isAuthoredSharifShop } from '../../world/sharif-shop-route';
 import {ashtFoldKhurshedWon,isAuthoredAshtFold} from '../../world/asht-fold-route';
 import {isAuthoredTugaiHeart,tugaiAlbastyWon} from '../../world/tugai-heart-route';
 import {isAuthoredTugaiDen,tugaiBoarWon} from '../../world/tugai-den-route';
@@ -157,6 +160,9 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string): boolean {
   if(expedition&&!atlas&&p.def){
+    if(!p.rush&&(flag===SHARIF_SHOP_OPEN||flag==='ab:double')&&
+        (isAuthoredSharifArch(p.def)||isAuthoredSharifShop(p.def)))
+      return flag===SHARIF_SHOP_OPEN?sharifShopOpened(p.save.flags):p.has('double');
     if(flag===OBSERVATORY_BACK_GATE&&(isAuthoredObservatoryBeacon(p.def)||isAuthoredWatchRear(p.def)))
       return observatoryBackReady(p.save);
     if(flag===CAMP_LEDGE_SEAL_FLAG&&isPamirCampLedge(p.def))return !p.rush&&campLedgeSealOpen(p.save);

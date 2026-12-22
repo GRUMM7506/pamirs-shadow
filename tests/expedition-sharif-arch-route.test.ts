@@ -1,6 +1,8 @@
 import {T} from '../src/engine/tilemap';
 import {MovingPlatform} from '../src/game/entities/mech';
 import {SavePoint} from '../src/game/entities/items';
+import {makeSharifArch} from '../src/world/expedition-sharif-arch';
+import {SHARIF_SHOP_LAYOUT as S} from '../src/world/sharif-shop-route';
 import {makeResonanceLift} from '../src/world/expedition-resonance-lift';
 import {boundaries,parseRoom} from '../src/world/room';
 import {RESONANCE_LIFT_LAYOUT as R,RESONANCE_LIFT_ROOM as LIFT} from '../src/world/resonance-lift-route';
@@ -130,7 +132,7 @@ test('only deliberate Down+Jump can reach the guarded board catch, and ordinary 
   leave(j);
 },18000);
 
-test('neither historical repair nor owned movement abilities create a future aperture',()=>{
+test('neither historical repair nor owned movement abilities create a Sill aperture',()=>{
   const s=newSave();s.abilities=['double','dash','wall','light','pogo','swim','hook'];
   s.flags={fj_sharif_open:1,fj_sharif_fixed:1,fj_watermark:3};
   const j=fixture(s,LIFT,82.5,61.375,false);j.tick(12);
@@ -138,7 +140,6 @@ test('neither historical repair nor owned movement abilities create a future ape
   expect([j.p.def.id,j.x(),foot(j),j.p.hp],j.status()).toEqual([ARCH,37.6875,15,5]);
   for(const [x,t,b] of A.future)for(let y=t;y<=b;y++)
     expect(j.p.map.get(x,y),x+','+y).toBe(T.SOLID);
-  expect(getRoom('k_sharif_shop')).toBeUndefined();
   expect(getRoom('k_sill_01')).toBeUndefined();
   expect(s.flags).toMatchObject({fj_sharif_open:1,fj_sharif_fixed:1,fj_watermark:3});
 },20000);
@@ -150,7 +151,7 @@ test('exact atlas shape: only the physically founded reciprocal door is empty an
   expect([room.x,room.y,room.footprint]).toEqual([-28,17,['11111','10001','10001']]);
   for(const b of boundaries(room))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(x===0&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe([[0,6,10],S.west.arch,S.east.arch].some(([a,t,z])=>x===a&&y>=t&&y<=z)?T.EMPTY:T.SOLID);
   }
   for(let y=57;y<=61;y++){
     expect([L.get(R.arch[0],y),closed.get(R.arch[0],y)]).toEqual([T.EMPTY,T.SOLID]);
@@ -162,8 +163,11 @@ test('exact atlas shape: only the physically founded reciprocal door is empty an
     expect([map.get(x,10),map.get(x,11),map.get(x,12),map.get(x,13),map.get(x,14)])
       .toEqual([T.EMPTY,T.ONEWAY,T.EMPTY,T.EMPTY,T.SOLID]);
   expect(map.get(18,11)).toBe(T.SOLID);
-  expect(ents.map(e=>[e.type,e.x,e.y])).toEqual([['start',31,14],['save',31,14],['sign',34,14]]);
-  for(const e of ents)expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)])
+  const quiet=ents.filter(e=>e.type!=='gate');
+  expect(quiet.map(e=>[e.type,e.x,e.y])).toEqual([['start',31,14],['save',31,14],['sign',34,14]]);
+  const previous=parseRoom(makeSharifArch(true)).map;
+  for(const [x,t,b] of [S.west.arch,S.east.arch,...A.future])for(let y=t;y<=b;y++)expect(previous.get(x,y)).toBe(T.SOLID);
+  for(const e of quiet)expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)])
     .toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
   expect(map.get(30,15)).toBe(T.SOLID);
 });
