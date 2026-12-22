@@ -1,4 +1,5 @@
 import { build } from './expedition-build';
+import { RIGGER_LAYOUT as R } from './rigger-route';
 import { LAKE_THREADS_ROOM, threadsCheckpoint } from './expedition-lake-threads';
 import { WATER_GAUGE_WEST } from './expedition-water-gauge';
 import { CELL_H, CELL_W, type RoomDef } from './room';
@@ -52,7 +53,7 @@ function stoneFor(beach:boolean):Box[] {
  return stone;
 }
 
-export function makeUpperPierRoom(threadsLink=false,ladderLink=false,beachLink=false): RoomDef {
+export function makeUpperPierRoom(threadsLink=false,ladderLink=false,beachLink=false,riggerLink=false): RoomDef {
   const [x,t,b]=a.threads;
   const [hx,hr,hy]=a.hatch,[bx,bt,bb]=a.futureBeach;
   const room=build(UPPER_PIER_ROOM,'Верхняя пристань',-19,-17,[...UPPER_PIER_MASK],{
@@ -85,6 +86,7 @@ export function makeUpperPierRoom(threadsLink=false,ladderLink=false,beachLink=f
       textTg:'Пирси кӯҳна дар поён монд. Тахтаҳои боло ба кран мебаранд. Ба Риштаҳо — чап.',
       textEn:'The old pier is below. The upper deck leads to the crane. Left returns to the Threads.'},
     {type:'upperPierCrane',x:a.crane[0],y:a.crane[1]},
+    ...(riggerLink?[{type:'riggerFloatPost',x:R.float[0],y:R.float[1]}]:[]),
     {type:'sign',x:83,y:22,wall:true,
       text:'Прыгай к правой опоре. Если не дотянешься, настил внизу выведет назад к крану.',
       textTg:'Ба такягоҳи рост ҷаҳ. Агар нарасӣ, тахтаҳои поён ба кран бармегардонанд.',
@@ -108,6 +110,12 @@ export function makeUpperPierRoom(threadsLink=false,ladderLink=false,beachLink=f
   if(ladderLink)for(const fy of [40,43,46,49,52,55,58,61,64,66]){
     const row=room.rows[fy]!;
     room.rows[fy]=row.slice(0,192)+'====='+row.slice(197);
+  }
+  if(riggerLink){
+    // This is the crane's existing ground-level retry deck. Keep its
+    // weight-bearing surface: only a deliberate drop passes this tread.
+    const [left,right,y]=R.crown.crown,row=room.rows[y]!;
+    room.rows[y]=row.slice(0,left)+'='.repeat(right-left+1)+row.slice(right+1);
   }
   return room;
 }

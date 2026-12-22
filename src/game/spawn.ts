@@ -1,3 +1,5 @@
+import { RiggerKnot,RiggerFloatPost } from './entities/rigger';
+import { RIGGER_LAYOUT,isAuthoredRigger } from '../world/rigger-route';
 import { FannOiler,FannOilerBell } from './entities/fann-oiler';
 import { OILER_LAYOUT,isAuthoredOiler } from '../world/oiler-route';
 import { SILL_LAYOUT, isAuthoredSill } from '../world/sill-route';
@@ -95,6 +97,14 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'riggerKnot': {
+      const [tx,ty]=RIGGER_LAYOUT.knot;
+      return expedition&&!atlas&&!p.rush&&isAuthoredRigger(p.def)&&x===tx&&y===ty?new RiggerKnot(x,y):null;
+    }
+    case 'riggerFloatPost': {
+      const [tx,ty]=RIGGER_LAYOUT.float;
+      return expedition&&!atlas&&!p.rush&&isAuthoredUpperPier(p.def)&&x===tx&&y===ty?new RiggerFloatPost(x,y):null;
+    }
     case 'fannOiler': {
       const [tx,ty]=OILER_LAYOUT.bench;
       return expedition&&!atlas&&!p.rush&&isAuthoredOiler(p.def)&&x===tx&&y===ty?new FannOiler(x,y):null;
