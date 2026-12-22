@@ -8,22 +8,85 @@
  * Когда кажется, что всё кончено, — ещё нет: он встаёт, говорит и достаёт мяч.
  * В овертайме к прежним приёмам добавляются шесть новых — с мячом. Мяч можно отбить ударом: он летит в хозяина.
  */
-import { VIEW_H, VIEW_W } from '../../config';
+import { TILE, VIEW_H, VIEW_W } from '../../config';
 import { sound } from '../../audio/sound';
 import { PK } from '../../gfx/particles';
 import { LOOKS } from '../../gfx/looks';
 import { registerFace } from '../../gfx/portraits';
+import { T } from '../../engine/tilemap';
+import { actionLabel } from '../../engine/input';
+import { promptLabel } from '../../ui/labels';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { isAuthoredUnderStage, UNDER_STAGE_LAYOUT } from '../../world/under-stage-route';
+import { underStageWon, UNDER_STAGE_WORDS } from '../../story/expedition-under-stage';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
+import { coinLuck } from '../skins';
 import { Beam, Boss, BOSS_TYPES, BossShot, Shockwave } from './bosses';
 import { deflectAim, deflectFx, deflectHit } from './items';
 import { ASH, CYAN, noise2, RED, RED2 } from './under';
+
+type StageDeck = Readonly<{x:readonly [number,number];top:number;floor:number;pad:number}>;
+const STAGE_DECK:StageDeck = {
+  x:[UNDER_STAGE_LAYOUT.lane[0] * TILE, (UNDER_STAGE_LAYOUT.lane[1] + 1) * TILE],
+  top:UNDER_STAGE_LAYOUT.retreat[1] * TILE, floor:UNDER_STAGE_LAYOUT.lane[2] * TILE,
+  pad:(UNDER_STAGE_LAYOUT.wake + .5) * TILE,
+};
+function stageX(deck:StageDeck,x:number,pad=0):number {
+  return Math.max(deck.x[0]+pad,Math.min(deck.x[1]-pad,x));
+}
+function stageY(deck:StageDeck,y:number,pad=0):number {
+  return Math.max(deck.top+pad,Math.min(deck.floor-pad,y));
+}
+function stageClip(ctx:CanvasRenderingContext2D,deck:StageDeck|undefined,offsetX:number,offsetY:number):void {
+  if(!deck)return;
+  ctx.save();ctx.beginPath();
+  ctx.rect(deck.x[0]+offsetX,deck.top+offsetY,deck.x[1]-deck.x[0],deck.floor-deck.top);
+  ctx.clip();
+}
+function stageUnclip(ctx:CanvasRenderingContext2D,deck:StageDeck|undefined):void {
+  if(deck)ctx.restore();
+}
+function stageLight(deck:StageDeck|undefined,x:number,r:number):number {
+  return deck ? Math.max(0,Math.min(r,x-deck.x[0],deck.x[1]-x)) : r;
+}
+function stageShot(shot:BossShot,deck:StageDeck|undefined):BossShot {
+  if(deck){
+    shot.x=stageX(deck,shot.cx,shot.r)-shot.r;
+    shot.y=stageY(deck,shot.cy,shot.r)-shot.r;
+    shot.horizontalBounds=deck.x;
+    shot.verticalBounds=[deck.top,deck.floor];
+    shot.clipToAperture=true;
+  }
+  return shot;
+}
+function stageWave(x:number,y:number,dir:number,speed:number,color:string,deck?:StageDeck):Shockwave {
+  const start=deck?Math.max(deck.x[0],Math.min(deck.x[1]-10,x)):x;
+  return new Shockwave(start,y,dir,speed,color,deck?.x);
+}
+class StageBeam extends Beam {
+  constructor(x:number,y:number,w:number,h:number,color:string,tell:number,burn:number,private readonly deck:StageDeck){
+    super(x,y,w,h,color,tell,burn);
+  }
+  override render(ctx:CanvasRenderingContext2D,p:Play,x:number,y:number):void {
+    stageClip(ctx,this.deck,x-this.x,y-this.y);
+    super.render(ctx,p,x,y);
+    stageUnclip(ctx,this.deck);
+  }
+  override lights(p:Play):void {
+    const radius=stageLight(this.deck,this.cx,Math.min(120,Math.max(this.w,this.h)));
+    if(this.life>=this.tell&&radius>0)p.lightLayer.add(this.cx,this.cy,radius,this.color,.7);
+  }
+}
 
 /** Приёмы. 0 — передышка: он стоит, руки в карманах, и ждёт. */
 const M = { rest: 0, line: 1, rhyme: 2, dash: 3, slam: 4, rain: 5, ring: 6, spiral: 7, echo: 8, silence: 9, lag: 10, mines: 11, under: 12, pull: 13, fake: 14, dribble: 15, three: 16, dunk: 17, spin: 18, pass: 19, halo: 20 } as const;
 
 /** Откат: во сколько раз замедляются снаряды, пока картинка «висит». */
 const LAG_SLOW = 0.15;
+/** Keep all native moves but shorten the two long health bars on the authored Stage. */
+const STAGE_OPENING_HP = 90;
+const STAGE_OVERTIME_HP = 0.75;
 
 /** Связки по раундам. Первая — знакомство по одному приёму, дальше — сцепки. */
 const COMBOS: readonly (readonly number[][])[] = [
@@ -129,19 +192,20 @@ export class Ball extends Entity {
     private readonly lo = 16,
     private readonly hi = 944,
     private readonly maxLife = 480,
+    private readonly deck?: StageDeck,
   ) {
     super();
     this.w = this.h = 12;
-    this.x = x - 6;
-    this.y = y - 6;
+    this.x = (deck?stageX(deck,x,6):x) - 6;
+    this.y = (deck?stageY(deck,y,6):y) - 6;
     this.touchDamage = 1;
     this.z = 2;
     this.hittable = true;
   }
   /** Навесной бросок: через T кадров мяч ляжет на пол в точке tx. */
-  static lob(x: number, y: number, tx: number, floor: number, T: number, g: number, lo: number, hi: number): Ball {
-    const b = new Ball(x, y, (tx - x) / T, (floor - 6 - y) / T - (g * (T + 1)) / 2, floor, 0, 0, g, 0, lo, hi);
-    b.markX = tx;
+  static lob(x: number, y: number, tx: number, floor: number, T: number, g: number, lo: number, hi: number, deck?:StageDeck): Ball {
+    const b = new Ball(x, y, (tx - x) / T, (floor - 6 - y) / T - (g * (T + 1)) / 2, floor, 0, 0, g, 0, lo, hi, 480, deck);
+    b.markX = deck ? stageX(deck,tx,6) : tx;
     return b;
   }
   private pop(p: Play): void {
@@ -154,6 +218,10 @@ export class Ball extends Entity {
     if (this.friendly) {
       this.x += this.vx;
       this.y += this.vy;
+      if(this.deck&&(this.x<this.lo||this.x+this.w>this.hi||this.y<this.deck.top||this.y+this.h>this.deck.floor)){
+        this.dead=true;
+        return;
+      }
       this.spin += 0.5;
       if (this.life % 2 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#fff3c4', 1, 0, PK.GLOW);
       if (deflectHit(p, this, 3, this.vx) || this.life > 120 || this.x < this.lo - 20 || this.x > this.hi + 8 || this.y < 0 || this.y > this.floor) this.pop(p);
@@ -167,6 +235,10 @@ export class Ball extends Entity {
     this.vy += this.grav;
     this.x += this.vx;
     this.y += this.vy;
+    if(this.deck&&(this.y<this.deck.top||this.y+this.h>this.deck.floor&&this.floor!==this.deck.floor)){
+      this.dead=true;
+      return;
+    }
     this.spin += this.vx * 0.11 + 0.05;
     if (this.x < this.lo || this.x + this.w > this.hi) {
       if (this.walls-- <= 0) return this.pop(p);
@@ -180,7 +252,7 @@ export class Ball extends Entity {
       if (this.wave) {
         this.wave = false;
         p.shake(3, 8);
-        p.ents.push(new Shockwave(this.cx + 2, this.floor, 1, 2.6, RED), new Shockwave(this.cx - 12, this.floor, -1, 2.6, RED));
+        p.ents.push(stageWave(this.cx + 2, this.floor, 1, 2.6, RED,this.deck), stageWave(this.cx - 12, this.floor, -1, 2.6, RED,this.deck));
       }
       if (this.bounces-- <= 0) return this.pop(p);
       this.vy = -(this.rebound || this.vy * 0.86);
@@ -202,6 +274,7 @@ export class Ball extends Entity {
     return true;
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    stageClip(ctx,this.deck,x-this.x,y-this.y);
     if (this.markX >= 0 && !this.friendly) {
       // куда ляжет: скобки на полу сходятся, пока мяч летит
       const mx = Math.round(x + 6 + this.markX - this.cx);
@@ -214,9 +287,11 @@ export class Ball extends Entity {
       ctx.fillRect(mx + g + 3, my - 4, 1, 3);
     }
     drawBall(ctx, x + 6, y + 6, this.spin, this.hot, this.friendly);
+    stageUnclip(ctx,this.deck);
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 18, this.friendly ? '#fff3c4' : this.hot ? RED : ASH[3], 0.45);
+    const radius=stageLight(this.deck,this.cx,18);
+    if(radius>0)p.lightLayer.add(this.cx, this.cy, radius, this.friendly ? '#fff3c4' : this.hot ? RED : ASH[3], 0.45);
   }
 }
 
@@ -230,6 +305,7 @@ export class Slash extends Entity {
     h: number,
     readonly tell = 20,
     readonly burn = 8,
+    private readonly deck?:StageDeck,
   ) {
     super();
     this.x = x;
@@ -248,6 +324,7 @@ export class Slash extends Entity {
     if (this.life > this.tell + this.burn + 5) this.dead = true;
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    stageClip(ctx,this.deck,x-this.x,y-this.y);
     const X = Math.round(x);
     const Y = Math.round(y);
     if (this.life < this.tell) {
@@ -260,6 +337,7 @@ export class Slash extends Entity {
       const m = Math.round((this.w / 2) * (1 - k));
       ctx.fillRect(X + m, Y + (this.h >> 1), this.w - m * 2, 1);
       ctx.globalAlpha = 1;
+      stageUnclip(ctx,this.deck);
       return;
     }
     const k = Math.max(0, 1 - (this.life - this.tell) / (this.burn + 5));
@@ -270,10 +348,12 @@ export class Slash extends Entity {
     ctx.fillRect(X, Y, this.w, 2);
     ctx.fillRect(X, Y + this.h - 2, this.w, 2);
     ctx.globalAlpha = 1;
+    stageUnclip(ctx,this.deck);
   }
   override lights(p: Play): void {
     const hot = this.life >= this.tell;
-    p.lightLayer.add(this.cx, this.cy, hot ? this.w * 0.7 : 26 + (this.life / this.tell) * 22, hot ? '#ffffff' : RED, hot ? 0.9 : 0.55);
+    const radius=stageLight(this.deck,this.cx,hot ? this.w * 0.7 : 26 + (this.life / this.tell) * 22);
+    if(radius>0)p.lightLayer.add(this.cx,this.cy,radius,hot ? '#ffffff' : RED,hot ? 0.9 : 0.55);
   }
 }
 
@@ -286,6 +366,7 @@ export class Shade extends Entity {
     readonly vx: number,
     readonly delay: number,
     readonly dist: number,
+    private readonly deck?:StageDeck,
   ) {
     super();
     this.w = 14;
@@ -300,19 +381,26 @@ export class Shade extends Entity {
     if (this.life < this.delay) return;
     this.touchDamage = 1;
     this.x += this.vx;
+    if(this.deck&&(this.x<this.deck.x[0]||this.x+this.w>this.deck.x[1])){
+      this.dead=true;
+      return;
+    }
     this.gone += Math.abs(this.vx);
     if (this.life % 2 === 0) p.parts.spawn(this.cx, this.y + p.vrng.range(2, this.h), -this.vx * 0.1, 0, 12, RED2, 2, 0, PK.SQUARE, 0.9);
     if (this.gone >= this.dist) this.dead = true;
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    stageClip(ctx,this.deck,x-this.x,y-this.y);
     const wait = this.life < this.delay;
     // пока ждёт — мерцающий контур на старте: видно, сколько их и когда пойдут
     ctx.globalAlpha = wait ? 0.2 + 0.25 * (this.life / this.delay) + (this.life % 4 < 2 ? 0.1 : 0) : 0.8;
     figure(ctx, x + this.w / 2, y + this.h, Math.sign(this.vx) || 1, 2, this.life, false, wait ? RED2 : RED);
     ctx.globalAlpha = 1;
+    stageUnclip(ctx,this.deck);
   }
   override lights(p: Play): void {
-    if (this.life >= this.delay) p.lightLayer.add(this.cx, this.cy, 24, RED, 0.5);
+    const radius=stageLight(this.deck,this.cx,24);
+    if (radius>0&&this.life>=this.delay)p.lightLayer.add(this.cx,this.cy,radius,RED,0.5);
   }
 }
 
@@ -327,6 +415,7 @@ export class Mine extends Entity {
     private readonly tx: number,
     private readonly floor: number,
     private readonly fuse: number,
+    private readonly deck?:StageDeck,
   ) {
     super();
     this.w = 8;
@@ -342,6 +431,7 @@ export class Mine extends Entity {
       const k = this.life / fly;
       this.x = this.x0 + (this.tx - 4 - this.x0) * k;
       this.y = this.y0 + (this.floor - 8 - this.y0) * k - Math.sin(k * Math.PI) * 46;
+      if(this.deck)this.y=Math.max(this.deck.top,this.y);
       return;
     }
     const left = fly + this.fuse - this.life;
@@ -351,9 +441,9 @@ export class Mine extends Entity {
     sound.sfx('fire', 1.1, 0.6);
     p.shake(2, 6);
     p.parts.burst(this.cx, this.cy, 10, RED, 2.4, p.vrng, 18, 0.05, 2, PK.GLOW);
-    for (let i = -2; i <= 2; i++) p.ents.push(new BossShot(this.cx, this.cy - 4, i * 0.85, -3.5 + Math.abs(i) * 0.35, i === 0 ? ASH[4] : RED, 3, 0.12, false, 150));
+    for (let i = -2; i <= 2; i++) p.ents.push(stageShot(new BossShot(this.cx, this.cy - 4, i * 0.85, -3.5 + Math.abs(i) * 0.35, i === 0 ? ASH[4] : RED, 3, 0.12, false, 150),this.deck));
     const pl = p.player;
-    if (Math.hypot(pl.cx - this.cx, pl.cy - this.cy) < 18) p.damage(1, this.cx);
+    if ((!this.deck||pl.cx>=this.deck.x[0]&&pl.cx<this.deck.x[1])&&Math.hypot(pl.cx - this.cx, pl.cy - this.cy) < 18) p.damage(1, this.cx);
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     const X = Math.round(x);
@@ -369,7 +459,8 @@ export class Mine extends Entity {
     ctx.fillRect(X + 2, Y + 5, 3, 1);
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 16, RED, 0.4);
+    const radius=stageLight(this.deck,this.cx,16);
+    if(radius>0)p.lightLayer.add(this.cx,this.cy,radius,RED,0.4);
   }
 }
 
@@ -465,6 +556,7 @@ export class Tigran extends Boss {
   readonly sub = 'Тише. Здесь говорят по одному';
   override readonly color = RED;
   override victoryHead: string | undefined = 'Занавес';
+  readonly battleDeck?:StageDeck;
   protected override heavyStates: readonly number[] = [M.dash, M.slam, M.echo, M.dunk];
   /** Взрыв в конце притяжения — два сердца. */
   protected override heavyTells: readonly number[] = [M.pull];
@@ -474,7 +566,7 @@ export class Tigran extends Boss {
 
   /** Верх пола арены и её края (px). */
   private readonly floor: number;
-  private readonly left = 30;
+  private readonly left: number;
   private readonly right: number;
   /** Раунд 1–3 — по здоровью, 4 — овертайм. */
   private encore = false;
@@ -498,6 +590,12 @@ export class Tigran extends Boss {
   /** Где герой был раньше: 96 кадров истории для отката. */
   private readonly hist = new Float32Array(192);
   private hi = 0;
+  private histCount = 0;
+  private histTick = -1;
+  private lagPoint:readonly [number,number]|null=null;
+  get lagDestination():readonly [number,number]|null {
+    return this.state===M.lag&&this.mt<36?this.lagPoint:null;
+  }
   // рабочие переменные приёмов
   private side = 1;
   private ax = 0;
@@ -519,10 +617,18 @@ export class Tigran extends Boss {
 
   private readonly play: Play;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 16, 30, 120);
-    this.play = p;
-    this.floor = this.y + this.h;
-    this.right = p.map.pw - 30;
+    const deck=expedition&&!atlas&&!p.rush&&isAuthoredUnderStage(p.def)?STAGE_DECK:undefined;
+    super(p,tx,ty,16,30,deck?STAGE_OPENING_HP:120);
+    this.play=p;
+    this.battleDeck=deck;
+    this.floor=this.battleDeck?.floor??this.y+this.h;
+    this.left=this.battleDeck?this.battleDeck.x[0]+this.w/2+1:30;
+    this.right=this.battleDeck?this.battleDeck.x[1]-this.w/2-1:p.map.pw-30;
+    if(this.battleDeck){
+      this.victoryHead=UNDER_STAGE_WORDS[p.game.settings.lang].victory;
+      this.touchDamage=0;
+      this.hittable=false;
+    }
     this.facing = 1;
   }
 
@@ -532,7 +638,13 @@ export class Tigran extends Boss {
   }
 
   /** Он не начинает, пока к нему не подойдут. */
+  private atPad(p:Play):boolean {
+    const pl=p.player;
+    return !!this.battleDeck&&pl.state==='normal'&&pl.onGround&&
+      Math.abs(pl.bottom-this.floor)<=1&&!pl.inWater&&Math.abs(pl.cx-this.battleDeck.pad)<TILE*1.5;
+  }
   override shouldWake(p: Play): boolean {
+    if(this.battleDeck)return this.atPad(p)&&p.input.pressed('up')&&!underStageWon(p.save);
     return p.player.onGround && Math.abs(p.player.cx - this.cx) < 250;
   }
 
@@ -547,6 +659,12 @@ export class Tigran extends Boss {
     });
   }
 
+  override update(p:Play):void {
+    const wasIntro=this.introT>0;
+    super.update(p);
+    if(this.battleDeck&&wasIntro&&this.introT===0)this.show();
+  }
+
   override idle(p: Play): void {
     // до боя стоит спиной; на заставке медленно оборачивается
     const away = p.player.cx < this.cx ? 1 : -1;
@@ -557,17 +675,21 @@ export class Tigran extends Boss {
   // ─────────── помощники ───────────
   /** Стены арены для мяча. */
   private get wallL(): number {
-    return 16;
+    return this.battleDeck?.x[0]??16;
   }
   private get wallR(): number {
-    return this.right + 14;
+    return this.battleDeck?.x[1]??this.right+14;
   }
+  private get mid():number {return this.battleDeck?(this.wallL+this.wallR)/2:this.play.map.pw/2;}
   private clampX(x: number): number {
     return Math.max(this.left, Math.min(this.right, x));
   }
   private put(cx: number, foot: number): void {
-    this.x = cx - this.w / 2;
-    this.y = foot - this.h;
+    const nextX=(this.battleDeck?this.clampX(cx):cx)-this.w/2;
+    const nextY=(this.battleDeck?Math.max(this.battleDeck.top+this.h,Math.min(this.floor,foot)):foot)-this.h;
+    if(this.battleDeck&&this.play.map.solidRect(nextX,nextY,this.w,this.h))return;
+    this.x=nextX;
+    this.y=nextY;
   }
   /** Скачок: был там — стал здесь. */
   private blink(p: Play, cx: number, foot: number): void {
@@ -580,9 +702,60 @@ export class Tigran extends Boss {
     p.glitch = Math.max(p.glitch, 0.25);
   }
   private shot(p: Play, x: number, y: number, vx: number, vy: number, color: string = ASH[4], r = 3, grav = 0, life = 260): BossShot {
-    const s = new BossShot(x, y, vx, vy, color, r, grav, false, life);
+    const s=stageShot(new BossShot(x,y,vx,vy,color,r,grav,false,life),this.battleDeck);
     p.ents.push(s);
     return s;
+  }
+  private wave(x:number,dir:number,speed:number,color:string):Shockwave {
+    return stageWave(x,this.floor,dir,speed,color,this.battleDeck);
+  }
+  private beam(x:number,y:number,w:number,h:number,color:string,tell:number,burn:number):Beam {
+    const d=this.battleDeck;
+    return d?new StageBeam(x,y,w,h,color,tell,burn,d):new Beam(x,y,w,h,color,tell,burn);
+  }
+  private ring(p:Play,x:number,y:number,r:number,color:string,life:number):void {
+    const radius=stageLight(this.battleDeck,x,r);
+    if(radius>0)p.ring(x,y,radius,color,life);
+  }
+  private actorInDeck(p:Play):boolean {
+    return !this.battleDeck||p.player.cx>=this.wallL&&p.player.cx<this.wallR;
+  }
+  private safeRecall(p:Play,x:number,y:number,checkThreats:boolean):boolean {
+    const deck=this.battleDeck;
+    const {w,h}=p.player.body;
+    if(!deck||!Number.isFinite(x)||!Number.isFinite(y)||x<deck.x[0]+4||x+w>deck.x[1]-4||
+      y<deck.top||Math.abs(y+h-deck.floor)>.5||p.map.solidRect(x,y,w,h)||
+      !p.map.solidRect(x+1,y+h,w-2,1)||
+      p.map.touches(x,y,w,h,T.SPIKE)||p.map.touches(x,y,w,h,T.WATER))return false;
+    if(!checkThreats)return true;
+    const pad=8;
+    return !p.ents.some(e=>{
+      if(e.dead||(e instanceof Ball||e instanceof BossShot)&&e.friendly)return false;
+      if(e.touchDamage<=0&&!(e instanceof Beam||e instanceof Slash||e instanceof Mine||e instanceof Shade))return false;
+      return e.x<x+w+pad&&e.x+e.w>x-pad&&e.y<y+h+pad&&e.y+e.h>y-pad;
+    });
+  }
+  private recordHistory(p:Play):void {
+    const b=p.player.body;
+    if(this.battleDeck&&this.histTick===p.time)return;
+    this.histTick=p.time;
+    const valid=!this.battleDeck||p.player.onGround&&p.player.state==='normal'&&this.safeRecall(p,b.x,b.y,false);
+    this.hist[this.hi*2]=valid?b.x:NaN;
+    this.hist[this.hi*2+1]=valid?b.y:NaN;
+    this.hi=(this.hi+1)%96;
+    this.histCount=Math.min(this.histCount+1,96);
+  }
+  private chooseRecall(p:Play):readonly [number,number]|null {
+    // If the exact old sample was airborne, use the nearest earlier supported
+    // sample in the same short replay window. Never invent a point across the gate.
+    for(const [start,end] of [[70,96],[58,69]] as const){
+      for(let age=start;age<=Math.min(end,this.histCount);age++){
+        const j=((this.hi-age+96)%96)*2;
+        const x=this.hist[j]!,y=this.hist[j+1]!;
+        if(this.safeRecall(p,x,y,true))return [x,y];
+      }
+    }
+    return null;
   }
   private fireAt(p: Play, tx: number, ty: number, speed: number, color: string, r = 3): void {
     const dx = tx - this.cx;
@@ -613,7 +786,8 @@ export class Tigran extends Boss {
   }
   private announce(p: Play): void {
     const r = this.round - 1;
-    p.banner = { title: ROUND_NAME[r]!, sub: ROUND_LINE[r]!, t: 0 };
+    const words=this.battleDeck?UNDER_STAGE_WORDS[p.game.settings.lang]:undefined;
+    p.banner={title:(words?.roundNames??ROUND_NAME)[r]!,sub:(words?.roundLines??ROUND_LINE)[r]!,t:0};
   }
 
   // ─────────── колода ───────────
@@ -645,7 +819,7 @@ export class Tigran extends Boss {
   /** Начать приём: встать куда нужно и объявить удар. */
   private start(p: Play, m: number): void {
     const pl = p.player;
-    const mid = p.map.pw / 2;
+    const mid=this.mid;
     const k = this.round;
     this.setState(m);
     this.mt = 0;
@@ -676,7 +850,7 @@ export class Tigran extends Boss {
         if (m === M.echo) {
           const delays = k >= 3 ? [12, 24, 44, 56, 76] : [12, 24, 36];
           const dist = Math.abs(this.ax - this.cx);
-          for (const d of delays) p.ents.push(new Shade(this.x, this.y, -this.side * 8, 26 + d, dist));
+          for (const d of delays) p.ents.push(new Shade(this.x, this.y, -this.side * 8, 26 + d, dist,this.battleDeck));
         }
         break;
       case M.slam:
@@ -711,11 +885,12 @@ export class Tigran extends Boss {
       case M.lag: {
         // куда вернёт: где герой стоял чуть больше секунды назад
         const j = ((this.hi - 70 + 96) % 96) * 2;
-        this.ax = this.hist[j]!;
-        this.ay = this.hist[j + 1]!;
+        this.lagPoint=this.battleDeck?this.chooseRecall(p):null;
+        this.ax=this.battleDeck?(this.lagPoint?.[0]??Number.NaN):this.hist[j]!;
+        this.ay=this.battleDeck?(this.lagPoint?.[1]??Number.NaN):this.hist[j+1]!;
         this.slowed = [];
         for (const e of p.ents)
-          if (e instanceof BossShot && !e.friendly) {
+          if(e instanceof BossShot&&!e.friendly&&(!this.battleDeck||e.horizontalBounds===this.battleDeck.x)){
             e.vx *= LAG_SLOW;
             e.vy *= LAG_SLOW;
             this.slowed.push(e);
@@ -853,8 +1028,8 @@ export class Tigran extends Boss {
             } else {
               // третий — наискось, в то место, где герой сейчас
               this.put(this.cx, this.floor - 96);
-              this.ax = pl.cx;
-              this.ay = pl.cy;
+              this.ax=this.battleDeck?this.clampX(pl.cx):pl.cx;
+              this.ay=this.battleDeck?stageY(this.battleDeck,pl.cy,this.h/2):pl.cy;
               this.tell(16, 1.3);
             }
           }
@@ -887,9 +1062,9 @@ export class Tigran extends Boss {
             p.shake(6, 14);
             sound.sfx('slam', 0.7, 0.9);
             p.parts.burst(this.cx, this.floor - 2, 16, ASH[3], 2.6, p.vrng, 22, 0.1, 2);
-            p.ents.push(new Shockwave(this.cx + 6, this.floor, 1, 3.2, RED), new Shockwave(this.cx - 16, this.floor, -1, 3.2, RED));
+            p.ents.push(this.wave(this.cx + 6, 1, 3.2, RED), this.wave(this.cx - 16, -1, 3.2, RED));
             if (k >= 2) for (let i = -2; i <= 2; i++) this.shot(p, this.cx, this.floor - 10, i * 1.1, -4.3 + Math.abs(i) * 0.4, i & 1 ? RED : ASH[4], 3, 0.14, 170);
-            if (k >= 4) p.ents.push(new Shockwave(this.cx + 6, this.floor, 1, 1.9, ASH[3]), new Shockwave(this.cx - 16, this.floor, -1, 1.9, ASH[3]));
+            if (k >= 4) p.ents.push(this.wave(this.cx + 6, 1, 1.9, ASH[3]), this.wave(this.cx - 16, -1, 1.9, ASH[3]));
           }
           return false;
         }
@@ -906,8 +1081,9 @@ export class Tigran extends Boss {
           for (let j = 0; j < 15; j++) {
             if ((j + w) % step === 0) continue;
             const x = this.ax + j * 32;
-            if (x < 16 || x > p.map.pw - 32) continue;
-            p.ents.push(new Beam(x, 16, 16, this.floor - 16, j & 1 ? RED : ASH[3], 30, 12));
+            if(this.battleDeck?x<this.wallL||x+16>this.wallR:x<16||x>p.map.pw-32)continue;
+            const top=this.battleDeck?.top??16;
+            p.ents.push(this.beam(x,top,16,this.floor-top,j&1?RED:ASH[3],30,12));
           }
           sound.sfx('charge', 1.2, 0.5);
         }
@@ -924,7 +1100,7 @@ export class Tigran extends Boss {
             const a = this.ay + ((j + (i % 2) * 0.5) / cnt) * Math.PI * 2;
             this.shot(p, this.cx, this.cy, Math.cos(a) * sp, Math.sin(a) * sp, i % 2 ? RED : ASH[4], 3, 0, 220);
           }
-          p.ring(this.cx, this.cy, 40, RED, 16);
+          this.ring(p,this.cx,this.cy, 40, RED, 16);
           sound.sfx('fire', 0.8 + i * 0.15, 0.7);
         }
         return u > rings * 22 + 10;
@@ -953,13 +1129,15 @@ export class Tigran extends Boss {
           this.n++;
           // низом — перепрыгнуть, верхом — не прыгать. Подряд одно и то же не бывает.
           const low = this.pick(p, 2) === 0;
-          p.ents.push(new Slash(pl.cx - 50, low ? this.floor - 20 : this.floor - 76, 100, low ? 20 : 32, 22, 8));
+          const l=this.battleDeck?Math.max(this.wallL,pl.cx-50):pl.cx-50;
+          const r=this.battleDeck?Math.min(this.wallR,pl.cx+50):pl.cx+50;
+          if(r>l)p.ents.push(new Slash(l,low?this.floor-20:this.floor-76,r-l,low?20:32,22,8,this.battleDeck));
           sound.sfx('windup', low ? 0.7 : 1.5, 0.5);
         }
         if (t > end) this.setDark(p, Math.max(0, 1 - (t - end) / 20));
         if (t === end) {
           this.show();
-          this.blink(p, pl.cx + (pl.cx < p.map.pw / 2 ? 120 : -120), this.floor);
+          this.blink(p, pl.cx + (pl.cx < this.mid ? 120 : -120), this.floor);
           this.stance = 0;
         }
         return t > end + 20;
@@ -969,7 +1147,9 @@ export class Tigran extends Boss {
         if (t === 36) {
           // откат: героя возвращает туда, где он был. Снаряды «догоняют» пропущенное время.
           const b = pl.body;
-          if (pl.state === 'normal' && !p.map.solidRect(this.ax, this.ay, b.w, b.h)) {
+          const safe=this.battleDeck?!!this.lagPoint&&this.safeRecall(p,this.ax,this.ay,true):
+            !p.map.solidRect(this.ax,this.ay,b.w,b.h);
+          if(pl.state==='normal'&&safe){
             p.parts.burst(pl.cx, pl.cy, 10, CYAN, 2, p.vrng, 14, 0, 2);
             b.x = this.ax;
             b.y = this.ay;
@@ -979,10 +1159,12 @@ export class Tigran extends Boss {
           }
           for (const e of this.slowed)
             if (!e.dead && !e.friendly) {
-              e.vx *= 8;
-              e.vy *= 8;
+              const rebound=this.battleDeck?1/LAG_SLOW:8;
+              e.vx*=rebound;
+              e.vy*=rebound;
             }
           this.slowed = [];
+          this.lagPoint=null;
           p.glitch = 1;
           p.shake(4, 10);
           sound.sfx('zap', 0.6, 0.8);
@@ -1001,8 +1183,9 @@ export class Tigran extends Boss {
         const u = t - 22;
         if (u >= 0 && u % 8 === 0 && this.n < cnt) {
           const i = this.n++;
-          const tx = Math.max(24, Math.min(p.map.pw - 24, this.bx + (i - (cnt - 1) / 2) * 44 + p.rng.range(-8, 8)));
-          p.ents.push(new Mine(this.cx, this.y + 6, tx, this.floor, 44 + i * 5));
+          const target=this.bx+(i-(cnt-1)/2)*44+p.rng.range(-8,8);
+          const tx=this.battleDeck?stageX(this.battleDeck,target,12):Math.max(24,Math.min(p.map.pw-24,target));
+          p.ents.push(new Mine(this.cx,this.y+6,tx,this.floor,44+i*5,this.battleDeck));
           sound.sfx('swing', 1.3, 0.4);
         }
         this.stance = u >= 0 && u < cnt * 8 ? 1 : 0;
@@ -1017,8 +1200,9 @@ export class Tigran extends Boss {
           const v = this.pick(p, 3);
           const y = v === 0 ? this.floor - 16 : v === 1 ? this.floor - 68 : this.floor - 116;
           const h = v === 0 ? 16 : 30;
-          const x0 = Math.max(16, this.bx - 270);
-          p.ents.push(new Beam(x0, y, Math.min(p.map.pw - 16, this.bx + 270) - x0, h, v === 0 ? RED : ASH[3], 28, 12));
+          const x0=Math.max(this.wallL,this.bx-270);
+          const x1=Math.min(this.battleDeck?this.wallR:p.map.pw-16,this.bx+270);
+          if(x1>x0)p.ents.push(this.beam(x0,y,x1-x0,h,v===0?RED:ASH[3],28,12));
           sound.sfx('charge', 0.8 + v * 0.25, 0.5);
         }
         this.stance = 1;
@@ -1029,7 +1213,7 @@ export class Tigran extends Boss {
         if (t < 92) {
           // тянет к себе: уйти можно рывком или просто не стоять
           const d = this.cx - pl.cx;
-          if (Math.abs(d) < 320) pl.pullX = Math.sign(d) * (1.05 + k * 0.08);
+          if (this.actorInDeck(p)&&Math.abs(d)<320) pl.pullX = Math.sign(d) * (1.05 + k * 0.08);
           if (t % 3 === 0) {
             const a = p.vrng.range(0, Math.PI * 2);
             p.parts.spawn(this.cx + Math.cos(a) * 80, this.cy + Math.sin(a) * 50, -Math.cos(a) * 2.6, -Math.sin(a) * 1.6, 26, t % 6 ? ASH[3] : RED, 2, 0, PK.SQUARE, 1);
@@ -1039,11 +1223,11 @@ export class Tigran extends Boss {
         }
         if (t === 92) {
           const reach = 62;
-          p.ring(this.cx, this.cy, reach + 12, '#ffffff', 14);
-          p.ring(this.cx, this.cy, reach, RED, 22);
+          this.ring(p,this.cx,this.cy, reach + 12, '#ffffff', 14);
+          this.ring(p,this.cx,this.cy, reach, RED, 22);
           p.shake(6, 14);
           sound.sfx('slam', 1.1, 0.9);
-          if (pl.state !== 'dead' && this.reach(pl.cx, pl.cy) < reach) {
+          if (this.actorInDeck(p)&&pl.state!=='dead'&&this.reach(pl.cx,pl.cy)<reach) {
             p.damage(this.hit(p), this.cx);
             pl.body.vx = Math.sign(pl.cx - this.cx || 1) * 3.8;
             pl.body.vy = Math.min(pl.body.vy, -2.6);
@@ -1064,7 +1248,7 @@ export class Tigran extends Boss {
           const i = this.n++;
           const dir = -this.side;
           const [sp, rb] = DRIBBLE[(i + this.ay) % 4]!;
-          p.ents.push(new Ball(this.cx + dir * 10, this.floor - 22, dir * sp, 2, this.floor, 12, rb, 0.24, 0, this.wallL, this.wallR));
+          p.ents.push(new Ball(this.cx + dir * 10, this.floor - 22, dir * sp, 2, this.floor, 12, rb, 0.24, 0, this.wallL, this.wallR, 480, this.battleDeck));
           sound.sfx('swing', 0.9, 0.5);
         }
         this.stance = 5;
@@ -1077,7 +1261,7 @@ export class Tigran extends Boss {
           const i = this.n++;
           const T = 60;
           const tx = Math.max(this.wallL + 12, Math.min(this.wallR - 12, i === 0 ? pl.cx : i === 1 ? pl.cx + pl.body.vx * T * 0.7 : pl.cx + p.rng.range(-36, 36)));
-          const b = Ball.lob(this.cx + this.facing * 9, this.y - 2, tx, this.floor, T, 0.2, this.wallL, this.wallR);
+          const b = Ball.lob(this.cx + this.facing * 9, this.y - 2, tx, this.floor, T, 0.2, this.wallL, this.wallR,this.battleDeck);
           b.wave = true;
           p.ents.push(b);
           sound.sfx('swing', 0.7, 0.6);
@@ -1100,10 +1284,10 @@ export class Tigran extends Boss {
             p.shake(7, 16);
             sound.sfx('slam', 0.6, 1);
             p.parts.burst(this.cx, this.floor - 2, 18, ASH[3], 2.8, p.vrng, 22, 0.1, 2);
-            p.ents.push(new Shockwave(this.cx + 6, this.floor, 1, 3.4, RED), new Shockwave(this.cx - 16, this.floor, -1, 3.4, RED));
+            p.ents.push(this.wave(this.cx + 6, 1, 3.4, RED), this.wave(this.cx - 16, -1, 3.4, RED));
             // мяч отлетает от пола и идёт за героем: ещё два скачка
             const T = 54;
-            const b = Ball.lob(this.cx, this.floor - 12, Math.max(this.wallL + 12, Math.min(this.wallR - 12, pl.cx + pl.body.vx * T * 0.6)), this.floor, T, 0.22, this.wallL, this.wallR);
+            const b = Ball.lob(this.cx, this.floor - 12, Math.max(this.wallL + 12, Math.min(this.wallR - 12, pl.cx + pl.body.vx * T * 0.6)), this.floor, T, 0.22, this.wallL, this.wallR,this.battleDeck);
             b.hot = true;
             b.bounces = 2;
             b.rebound = 4.6;
@@ -1131,7 +1315,7 @@ export class Tigran extends Boss {
           if (t >= this.t1) {
             const y = this.low ? this.floor - 9 : this.floor - 42;
             // от дальней стены мяч вернётся: увернуться надо дважды
-            p.ents.push(new Ball(this.cx + this.facing * 10, y, this.facing * 5.4, 0, this.floor + 999, 0, 0, 0, 1, this.wallL, this.wallR, 300));
+            p.ents.push(new Ball(this.cx + this.facing * 10, y, this.facing * 5.4, 0, this.floor + 999, 0, 0, 0, 1, this.wallL, this.wallR, 300,this.battleDeck));
             sound.sfx('shoot', 0.7, 0.7);
             this.n++;
             this.pass = 0;
@@ -1168,7 +1352,7 @@ export class Tigran extends Boss {
           const dx = this.bx - this.ax;
           const dy = this.by - this.ay;
           const F = Math.max(4, Math.ceil(Math.hypot(dx, dy) / 9));
-          p.ents.push(new Ball(this.ax, this.ay, dx / F, dy / F, this.floor + 999, 0, 0, 0, 0, this.wallL, this.wallR, F));
+          p.ents.push(new Ball(this.ax, this.ay, dx / F, dy / F, this.floor + 999, 0, 0, 0, 0, this.wallL, this.wallR, F,this.battleDeck));
           sound.sfx('swing', 1.4, 0.5);
           this.pass = 2;
           this.t1 = t + F;
@@ -1205,10 +1389,10 @@ export class Tigran extends Boss {
             if (da < 0.44) continue;
             const x = cx + Math.cos(a) * R;
             const y = cy + Math.sin(a) * R;
-            if (y > this.floor - 4 || y < 20 || x < this.wallL || x > this.wallR) continue;
+            if (y > this.floor - 4 || y < (this.battleDeck?this.battleDeck.top+3:20) || x < this.wallL || x > this.wallR) continue;
             this.shot(p, x, y, -Math.cos(a) * sp, -Math.sin(a) * sp, j & 1 ? RED : ASH[4], 3, 0, Math.ceil(R / sp) + 8);
           }
-          p.ring(cx, cy, R, ASH[3], 18);
+          this.ring(p,cx,cy,R, ASH[3], 18);
           sound.sfx('charge', 0.6 + i * 0.2, 0.6);
         }
         this.stance = 4;
@@ -1225,8 +1409,11 @@ export class Tigran extends Boss {
     this.talkS = 1;
     this.talking = true;
     p.input.consume();
+    const words=this.battleDeck?UNDER_STAGE_WORDS[p.game.settings.lang]:undefined;
+    const lines=(this.battleDeck?(p.save.flags[HEARD]??0)>0:!!p.save.flags[HEARD])
+      ?words?.again??TALK_AGAIN:words?.first??TALK;
     p.modal = new m.DialogModal(
-      (p.save.flags[HEARD] ? TALK_AGAIN : TALK).map(([who, text]) => ({ who, text })),
+      lines.map(([who, text]) => ({ who, text })),
       () => {
         p.save.flags[HEARD] = 1;
         this.talkS = 2;
@@ -1239,7 +1426,10 @@ export class Tigran extends Boss {
   private runFake(p: Play, t: number): boolean {
     const pl = p.player;
     if (t < 170) this.stance = 3;
-    if (t === 76 && !p.rush) p.victory = { title: this.title, t: 0, color: this.color, head: 'Страж повержен' };
+    if(t===76&&!p.rush){
+      if(this.battleDeck)p.banner={title:UNDER_STAGE_WORDS[p.game.settings.lang].interlude,sub:'',t:0};
+      else p.victory={title:this.title,t:0,color:this.color,head:'Страж повержен'};
+    }
     if (t > 120 && t < 170) p.glitch = Math.max(p.glitch, (t - 120) / 50);
     if (t === 170) {
       p.victory = null;
@@ -1271,7 +1461,7 @@ export class Tigran extends Boss {
       // в овертайме он быстрее
       this.tempo *= 1.1;
       this.announce(p);
-      p.ring(this.cx, this.cy, 180, RED, 40);
+      this.ring(p,this.cx,this.cy, 180, RED, 40);
       p.parts.burst(this.cx + this.facing * 8, this.y - 6, 14, BALL[3], 2.2, p.vrng, 20, 0, 2, PK.GLOW);
     }
     if (t > 200) {
@@ -1292,9 +1482,7 @@ export class Tigran extends Boss {
       this.announce(p);
     }
     // история положений героя (для отката)
-    this.hist[this.hi * 2] = pl.body.x;
-    this.hist[this.hi * 2 + 1] = pl.body.y;
-    this.hi = (this.hi + 1) % 96;
+    this.recordHistory(p);
     if (this.vis < 1) this.vis = Math.min(1, this.vis + 0.14);
     if (this.jit > 0) this.jit--;
     if (this.state === M.rest) {
@@ -1308,7 +1496,12 @@ export class Tigran extends Boss {
       return;
     }
     this.mt++;
-    if (this.run(p, this.mt)) {
+    const done=this.run(p,this.mt);
+    if(this.battleDeck){
+      this.x=this.clampX(this.cx)-this.w/2;
+      this.y=Math.max(this.battleDeck.top,Math.min(this.floor-this.h,this.y));
+    }
+    if(done){
       const r = this.round - 1;
       this.setState(M.rest);
       this.restT = this.queue.length ? GAP[r]! : REST[r]!;
@@ -1327,6 +1520,7 @@ export class Tigran extends Boss {
   private reset(p: Play): void {
     this.queue = [];
     this.bag = [];
+    this.lagPoint=null;
     // откат оборван на полпути: замедленные снаряды летят дальше как летели, а не ползут
     for (const e of this.slowed)
       if (!e.dead && !e.friendly) {
@@ -1350,6 +1544,7 @@ export class Tigran extends Boss {
     if (!this.encore) {
       // первый раз он падает не до конца
       this.encore = true;
+      if(this.battleDeck)this.maxHp=Math.round(this.maxHp*STAGE_OVERTIME_HP);
       this.reset(p);
       for (const e of p.ents) if (e instanceof BossShot || e instanceof Shockwave || e instanceof Beam) e.dead = true;
       this.hp = 1;
@@ -1364,7 +1559,7 @@ export class Tigran extends Boss {
       p.slowmo = 90;
       p.flash = 12;
       p.flashColor = '#ffffff';
-      p.ring(this.cx, this.cy, 120, '#ffffff', 26);
+      this.ring(p,this.cx,this.cy, 120, '#ffffff', 26);
       sound.sfx('kill', 0.5);
       sound.sfx('shatter', 0.6);
       sound.music(null);
@@ -1374,7 +1569,15 @@ export class Tigran extends Boss {
     super.die(p);
   }
 
+  protected override grantVictoryCoins(p:Play):void {
+    // The same 40-coin legacy reward takes part in the actual victory save;
+    // leaving the dark room before gathering drops cannot spend it forever.
+    if(this.battleDeck)p.save.coins+=Math.round(40*coinLuck());
+    else super.grantVictoryCoins(p);
+  }
+
   override finish(p: Play): void {
+    if(this.battleDeck&&(!this.encore||this.dyingT<=110||this.dead||underStageWon(p.save)))return;
     this.setDark(p, 0);
     super.finish(p);
   }
@@ -1385,6 +1588,15 @@ export class Tigran extends Boss {
 
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     if (this.gone) return;
+    // The dormant boss is in the ordinary entity layer, not bossActive/renderFx.
+    // Register the cue before clipping the figure; Play draws these labels in the HUD layer.
+    if(this.battleDeck&&!this.awake&&this.atPad(p)){
+      const words=UNDER_STAGE_WORDS[p.game.settings.lang];
+      const touch=p.input.device==='touch';
+      promptLabel(p,Math.round(this.battleDeck.pad+x-this.x),Math.round(this.floor+y-this.y-40),
+        touch?words.challengeTouch:words.challenge,touch?null:actionLabel(p.input,'up'));
+    }
+    stageClip(ctx,this.battleDeck,x-this.x,y-this.y);
     const cx = x + this.w / 2;
     const foot = y + this.h;
     const t = this.animT;
@@ -1394,8 +1606,9 @@ export class Tigran extends Boss {
       ctx.globalAlpha = 0.05 + 0.02 * Math.sin(t * 0.05);
       ctx.fillStyle = ASH[4];
       ctx.beginPath();
-      ctx.moveTo(cx - 5, 0);
-      ctx.lineTo(cx + 5, 0);
+      const top=this.battleDeck?this.battleDeck.top+y-this.y:0;
+      ctx.moveTo(cx - 5, top);
+      ctx.lineTo(cx + 5, top);
       ctx.lineTo(cx + 22, foot);
       ctx.lineTo(cx - 22, foot);
       ctx.fill();
@@ -1448,24 +1661,29 @@ export class Tigran extends Boss {
     this.eyeY = Math.round(foot) - 26 + (pose === 3 ? 7 : 0);
     this.mark(x, y);
     if (!dying) this.bang(ctx, cx, y - 10);
+    stageUnclip(ctx,this.battleDeck);
     void p;
   }
 
   override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
-    super.renderFx(ctx, p, camX, camY);
+    stageClip(ctx,this.battleDeck,-camX,-camY);
+    super.renderFx(ctx,p,camX,camY);
     ctx.globalCompositeOperation = 'source-over';
     const t = this.animT;
-    if (this.state === M.lag && this.mt < 36) {
+    if (this.state === M.lag && this.mt < 36 && (!this.battleDeck||this.lagPoint)) {
       // куда вернёт: мерцающий контур героя на прежнем месте
       const b = p.player.body;
       const x = Math.round(this.ax - camX);
       const y = Math.round(this.ay - camY);
       ctx.globalAlpha = 0.4 + 0.4 * (this.mt / 36);
-      ctx.strokeStyle = t % 4 < 2 ? RED : CYAN;
+      ctx.strokeStyle=this.battleDeck?CYAN:t%4<2?RED:CYAN;
       ctx.lineWidth = 1;
       ctx.strokeRect(x - 1.5, y - 1.5, b.w + 3, b.h + 3);
-      ctx.fillStyle = t % 4 < 2 ? CYAN : RED;
-      ctx.fillRect(x + (t % 6 < 3 ? -2 : 2), y + ((t * 3) % b.h), b.w, 2);
+      ctx.fillStyle=this.battleDeck?CYAN:t%4<2?CYAN:RED;
+      if(this.battleDeck){
+        ctx.fillRect(x-3,y+b.h+1,b.w+6,2);
+        ctx.fillRect(x+(b.w>>1)-1,y-5,2,4);
+      }else ctx.fillRect(x+(t%6<3?-2:2),y+((t*3)%b.h),b.w,2);
       ctx.globalAlpha = 1;
     }
     if ((this.state === M.slam || this.state === M.dunk) && this.pass === 0) {
@@ -1519,16 +1737,20 @@ export class Tigran extends Boss {
     if (this.state === M.silence && this.gone && this.mt % 34 > 6) {
       // в темноте — только два огонька где-то у края
       ctx.fillStyle = RED;
-      const ex = (noise2(this.mt >> 5, 1) * (VIEW_W - 40) + 20) | 0;
-      const ey = (noise2(this.mt >> 5, 2) * (VIEW_H * 0.4) + 30) | 0;
+      const ex=this.battleDeck?Math.round(stageX(this.battleDeck,p.player.cx+(noise2(this.mt>>5,1)-.5)*180,8)-camX):
+        (noise2(this.mt>>5,1)*(VIEW_W-40)+20)|0;
+      const ey=this.battleDeck?Math.round(this.battleDeck.top+12+noise2(this.mt>>5,2)*44-camY):
+        (noise2(this.mt>>5,2)*(VIEW_H*.4)+30)|0;
       ctx.fillRect(ex, ey, 2, 1);
       ctx.fillRect(ex + 5, ey, 1, 1);
     }
+    stageUnclip(ctx,this.battleDeck);
   }
 
   override lights(p: Play): void {
     if (this.gone) return;
-    p.lightLayer.add(this.cx, this.cy - 4, this.state === M.rest ? 54 : 40, this.windup > 0 ? RED : ASH[3], 0.5);
+    const radius=stageLight(this.battleDeck,this.cx,this.state===M.rest?54:40);
+    if(radius>0)p.lightLayer.add(this.cx,this.cy-4,radius,this.windup>0?RED:ASH[3],.5);
   }
 }
 

@@ -208,7 +208,7 @@ for(const [label,abilities,drain] of [
   ['без обоих условий',[],0],['только двойной прыжок',['double'],0],
   ['только свет и засов',['light'],1],['двойной, свет и засов',['double','light'],1],
 ] as const){
-  test('139: Сцена и Рама пока камень — '+label,async({page},info)=>{
+  test('140: Сцена открыта, Рама остаётся камнем — '+label,async({page},info)=>{
     test.setTimeout(65000);
     const j=await hallBoot(page,hall,{...oldFound,abilities:[...abilities],flags:{...oldFound.flags,[latch]:drain}});
     await j.walk(13.5,.21);
@@ -217,7 +217,7 @@ for(const [label,abilities,drain] of [
     const double=abilities.some(a=>a==='double');
     await j.drive(lit?[D,V]:[D],65);
     const lower=await hallRead(page,true);
-    expect(lower).toMatchObject({room:hall,feet:23,...safe,futureFrame:true,futureStage:true,futureVisits:[],
+    expect(lower).toMatchObject({room:hall,feet:23,...safe,futureFrame:true,futureStage:false,futureVisits:[],
       got:false,flags:{[latch]:drain},abilities:[...abilities],adjacent:null,lit});
     if(drain&&double)await j.capture(info,'139-Frame-owned-kit-stone-and-no-mark');
     await riseCache(j);
@@ -231,17 +231,19 @@ for(const [label,abilities,drain] of [
     await hopToward(page,j,hall,72.25,11);
     await j.walk(94.5,.22);await j.drive([],16);await j.stand(hall,13);
     await j.walk(95.5,.22);await hopToward(page,j,hall,99.5,11);
-    if(double){
-      await j.drive([R,J],15);await j.drive([R],2);await j.drive([R,J],24);
-    }
-    await j.drive(lit?[R,V]:[R],90);
-    const stone=await hallRead(page,true);
-    expect(stone).toMatchObject({room:hall,feet:11,...safe,futureFrame:true,futureStage:true,futureVisits:[],
-      flags:{[latch]:drain},abilities:[...abilities],adjacent:null,lit});
-    expect(stone.x).toBeCloseTo(108.6875,2);
-    expect(stone.visits).not.toContain(frame);
-    expect(stone.visits).not.toContain(stage);
-    if(drain&&double)await j.capture(info,'139-Stage-owned-kit-solid-stone-in-live-play');
+    await j.walk(116.5,.22);
+    const before=await hallRead(page,true);
+    expect(before).toMatchObject({room:hall,feet:11,...safe,futureFrame:true,futureStage:false,futureVisits:[],
+      flags:{[latch]:drain},abilities:[...abilities],adjacent:null});
+    expect(before.visits).not.toContain(frame);
+    expect(before.visits).not.toContain(stage);
+    await walkingCross(j,R,stage,90);
+    await j.drive([],20);
+    expect(await hallRead(page,true)).toMatchObject({room:stage,feet:11,...safe,abilities:[...abilities]});
+    if(drain&&double)await j.capture(info,'140-real-Stage-connected-with-Frame-still-stone');
+    await walkingCross(j,L,hall,100);
+    await j.drive([],20);
+    expect(await hallRead(page,true)).toMatchObject({room:hall,feet:11,...safe,abilities:[...abilities]});
     if(!abilities.length&&!drain){
       await j.walk(87.5,.21);await j.stand(hall,13);
       await hopToward(page,j,hall,84.5,11);

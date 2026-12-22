@@ -44,6 +44,9 @@ import { hasHisorThroneCombatProof,hisorShadowWon } from '../world/hisor-throne-
 import { authoredHisorThroneEndingAuthorized } from './entities/authored-hisor-throne-finale';
 import {ashtFoldCheckpoint} from '../story/expedition-asht-fold-progress';
 import {ASHT_FOLD_ROOM,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../world/asht-fold-route';
+import {underStageWon} from '../story/expedition-under-stage';
+import {underStageCheckpoint,underStageLinked} from '../story/expedition-under-stage-progress';
+import {UNDER_STAGE_ROOM,isAuthoredUnderStage} from '../world/under-stage-route';
 import {underHallCheckpoint,underHallTravelReady} from '../story/expedition-under-hall-progress';
 import {UNDER_HALL_ROOM} from '../world/under-hall-route';
 import {isUnderDropPair,underDropCheckpoint,underDropSeamKey} from '../story/expedition-under-drop-receipt';
@@ -70,6 +73,7 @@ import { expeditionAshtOrchardArchitecture } from '../gfx/expedition-asht-orchar
 import { expeditionAshtFoldArchitecture } from '../gfx/expedition-asht-fold';
 import { expeditionUnderDropArchitecture } from '../gfx/expedition-under-drop';
 import { expeditionUnderHallArchitecture } from '../gfx/expedition-under-hall';
+import { expeditionUnderStageArchitecture } from '../gfx/expedition-under-stage';
 import { expeditionAshtPastureArchitecture, expeditionAshtTrailPastureBank } from '../gfx/expedition-asht-pasture';
 import { expeditionOxbowHeartCrown, expeditionTugaiHeartArchitecture, HEART_WATER } from '../gfx/expedition-tugai-heart';
 import { expeditionGroveWithDenArchitecture, expeditionTugaiDenArchitecture } from '../gfx/expedition-tugai-den';
@@ -699,6 +703,7 @@ export class Play implements Scene, PlayerHost {
         : id === CRYSTAL_ROOM ? crystalCheckpoint(this.save.flags)
           : id === WING_SHRINE_ROOM ? wingCheckpoint(this.save.flags)
             : id === FANN_MAZE_ROOM ? mazeCheckpoint(this.save.flags)
+              : id === UNDER_STAGE_ROOM ? underStageCheckpoint(this.save,getRoom(id),getRoom(UNDER_HALL_ROOM),getRoom(UNDER_DROP_ROOM),getRoom(FANN_ROOTS_ROOM))
               : id === UNDER_HALL_ROOM ? underHallCheckpoint(this.save,getRoom(id),getRoom(UNDER_DROP_ROOM),getRoom(FANN_ROOTS_ROOM))
               : id === UNDER_DROP_ROOM ? underDropCheckpoint(this.save,underDropSeamKey(getRoom(FANN_ROOTS_ROOM),getRoom(id)))
               : id === FANN_ROOTS_ROOM ? rootsCheckpoint(this.save.flags)
@@ -932,6 +937,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
+      : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredAshtFold(def)?ashtFoldKhurshedWon(this.save)
       : expedition && !atlas && !this.rush && isAuthoredFannDark(def)
         ? darkWon(this.save.flags,this.save.bosses) : this.save.flags['boss:' + def.boss]);
@@ -1232,7 +1238,10 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if (p.state==='hook') {p.state='normal';p.hookTarget=null;}
+    const stageDiscovery=expedition&&!atlas&&!this.rush&&dir==='r'&&underStageLinked(next,this.def)&&!this.save.visited.includes(UNDER_STAGE_ROOM);
     this.loadRoom(next.id, { x: nx, y: ny }, true);
+    // Record the optional visit, not a new resting place. Death still uses the Hall samovar if chosen.
+    if(stageDiscovery)this.autosave();
     b.vx = vx;
     b.vy = vy;
     if (dir === 'u') {
@@ -1662,6 +1671,10 @@ export class Play implements Scene, PlayerHost {
 
   /** Тропа чайханщиков: перенестись к чайхане, где герой уже бывал. */
   travel(id: string): void {
+    if(expedition&&!atlas&&!this.rush&&id===UNDER_STAGE_ROOM){
+      sound.sfx('deny');
+      return;
+    }
     if(expedition&&!atlas&&!this.rush&&id===UNDER_HALL_ROOM&&
       !underHallTravelReady(this.save.visited,getRoom(id),getRoom(UNDER_DROP_ROOM))){
       sound.sfx('deny');
@@ -1793,7 +1806,7 @@ export class Play implements Scene, PlayerHost {
       ? expeditionObservatoryShutterArchitecture(this.def) ?? expeditionObservatoryBeaconArchitecture(this.def) ?? expeditionWatchSaddleArchitecture(this.def) ?? expeditionTugaiPoplarsArchitecture(this.def) ?? expeditionTugaiSwampArchitecture(this.def)
       : undefined;
     const underArt = expedition && !atlas && !this.rush
-      ? expeditionUnderDropArchitecture(this.def) ?? expeditionUnderHallArchitecture(this.def) : undefined;
+      ? expeditionUnderDropArchitecture(this.def) ?? expeditionUnderHallArchitecture(this.def) ?? expeditionUnderStageArchitecture(this.def) : undefined;
     const roomArt = underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;

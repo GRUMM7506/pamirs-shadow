@@ -125,28 +125,29 @@ test('both shores of the separate dry cache shaft have ordinary body return and 
   expect([foot(j),j.p.hp,s.coins,s.collected],j.status()).toEqual([11,5,0,[UNDER_HALL_PURSE]]);
 },25000);
 
-test('the far work bank and intermediate shelf are ordinary two-way terrain before real stone',()=>{
+test('the far work bank and intermediate shelf are ordinary two-way terrain to the Stage apron',()=>{
   const s=newSave(),j=fixture(s,'x_hall',82.5,10.375,false);j.tick(12);
   align(j,94.5);expect(foot(j),j.status()).toBe(13);
   align(j,95.5);jump(j,99.5,11);
-  j.tick(150,'right');j.tick(12);
-  expect([j.p.def.id,foot(j),j.p.hp,s.abilities],j.status()).toEqual(['x_hall',11,5,[]]);
-  expect(j.x()).toBeLessThan(109);
+  j.until(()=>j.p.def.id==='x_stage',210,'right');j.tick(8);
+  expect([foot(j),j.p.hp,s.abilities],j.status()).toEqual([11,5,[]]);
+  j.until(()=>j.p.def.id==='x_hall',90,'left');j.tick(8);
   align(j,89.5);expect(foot(j),j.status()).toBe(13);
   align(j,87.5);jump(j,84.5,11);
   expect([foot(j),j.p.hp,s.collected],j.status()).toEqual([11,5,[]]);
 },15000);
 
-test('real seam is the only clear Hall boundary while future Stage and Frame remain solid',async()=>{
+test('both reciprocal Hall seams are real while future Frame stays solid',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
-  const hall=EXPEDITION.find(r=>r.id==='x_hall')!,drop=parseRoom(EXPEDITION.find(r=>r.id==='x_drop')!).map;
+  const hall=EXPEDITION.find(r=>r.id==='x_hall')!,drop=parseRoom(EXPEDITION.find(r=>r.id==='x_drop')!).map,stage=parseRoom(EXPEDITION.find(r=>r.id==='x_stage')!).map;
   expect([hall.x,hall.y,hall.footprint,hall.secret]).toEqual([-10,20,['1111','1001'],true]);
   const {map,ents}=parseRoom(hall);
   for(const b of boundaries(hall))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(x===0&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((x===0||x===119)&&y>=6&&y<=10?T.EMPTY:T.SOLID);
     if(x===0&&y>=6&&y<=10)expect(drop.get(89,y+17)).toBe(T.EMPTY);
+    if(x===119&&y>=6&&y<=10)expect(stage.get(0,y)).toBe(T.EMPTY);
   }
   expect([map.get(19,11),map.get(20,11)]).toEqual([T.SOLID,T.SOLID]);
   expect(ents.filter(e=>e.type==='enemy').map(e=>[e.kind,e.x,e.y])).toEqual([['echo',...A.echo]]);

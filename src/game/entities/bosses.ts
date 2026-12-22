@@ -1,3 +1,5 @@
+import { isAuthoredUnderStage, UNDER_STAGE_LAYOUT } from '../../world/under-stage-route';
+import { underStageWon } from '../../story/expedition-under-stage';
 import {ASHT_FOLD_LAYOUT,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../../world/asht-fold-route';
 import {isAuthoredTugaiHeart,tugaiAlbastyWon} from '../../world/tugai-heart-route';
 import {isAuthoredTugaiDen,tugaiBoarWon} from '../../world/tugai-den-route';
@@ -65,6 +67,8 @@ export class BossShot extends Entity {
   friendly = false;
   // Authored attacks must obey the exact jambs, including after a parry.
   horizontalBounds?: BattleSpan;
+  /** A fully enclosed authored aperture may bound the outer projectile, not only its stone probe. */
+  verticalBounds?: BattleSpan;
   /** Shadow paints long trailing sparks; its bound also clips those tails. */
   clipToAperture=false;
   constructor(
@@ -91,7 +95,8 @@ export class BossShot extends Entity {
     this.hittable = true;
   }
   private outsideBattle(): boolean {
-    return !!this.horizontalBounds && (this.x < this.horizontalBounds[0] || this.x+this.w > this.horizontalBounds[1]);
+    return !!this.horizontalBounds&&(this.x<this.horizontalBounds[0]||this.x+this.w>this.horizontalBounds[1])||
+      !!this.verticalBounds&&(this.y<this.verticalBounds[0]||this.y+this.h>this.verticalBounds[1]);
   }
   override update(p: Play): void {
     this.life++;
@@ -4812,6 +4817,12 @@ export const BOSS_TYPES: Record<string, new (p: Play, tx: number, ty: number) =>
 };
 
 export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | null {
+  if(id==='tigran'&&expedition&&!atlas&&!p.rush&&isAuthoredUnderStage(p.def)){
+    const [x,y]=UNDER_STAGE_LAYOUT.boss;
+    if(tx!==x||ty!==y||underStageWon(p.save))return null;
+    const C=BOSS_TYPES.tigran;
+    return C?new C(p,tx,ty):null;
+  }
   if(id==='khurshed'&&expedition&&!atlas&&!p.rush&&isAuthoredAshtFold(p.def)){
     const [x,y]=ASHT_FOLD_LAYOUT.boss;
     if(tx!==x||ty!==y||ashtFoldKhurshedWon(p.save))return null;

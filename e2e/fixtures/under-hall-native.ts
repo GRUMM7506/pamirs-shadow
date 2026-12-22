@@ -3,6 +3,7 @@ import {expect,type Page} from '@playwright/test';
 import {T} from '../../src/engine/tilemap';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
+import type {Lang} from '../../src/game/settings';
 import type {SaveData} from '../../src/game/save';
 import type {SavePoint} from '../../src/game/entities/items';
 import {D,L,R,U,wellBoot,type WellNative} from './well-native';
@@ -14,10 +15,10 @@ export const safe={hp:5,ground:true,clip:false,wet:false,air:600,deathT:0,respaw
 type W=Window&{__game:Game};
 type NativePurse=Play['ents'][number]&{key:string;revealed?:(p:Play)=>boolean};
 
-export async function hallBoot(page:Page,from=roots,options:Partial<SaveData>={}){
+export async function hallBoot(page:Page,from=roots,options:Partial<SaveData>={},lang:Lang='ru'){
   const j=await wellBoot(page,{room:from,saveId:from,coins:41,collected:[keep],abilities:[],
     bosses:['nahang','bronze'],routeGuidance:'explore',visited:[from],...options,
-    flags:{'sogd_public:open':1,'map:caves':1,'map:under':1,'map:secrets':1,'fixture:unrelated':9,...options.flags}},'ru',false,{flashes:false});
+    flags:{'sogd_public:open':1,'map:caves':1,'map:under':1,'map:secrets':1,'fixture:unrelated':9,...options.flags}},lang,false,{flashes:false});
   await j.boot();
   return {...j,page};
 }

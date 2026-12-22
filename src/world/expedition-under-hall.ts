@@ -14,11 +14,12 @@ export const UNDER_HALL_TREADS:readonly Span[]=[
   [11,15,11],[12,17,14],[11,16,17],[12,17,20],
   [46,51,11],[57,63,11],
 ];
-function earth():Box[]{
+function earth(stageLink:boolean):Box[]{
+  const cuts:readonly Box[]=stageLink?[...air,[109,6,118,10]]:air;
   const rock:Box[]=[];
   for(let y=1;y<2*CELL_H-1;y++){
     const solid=(x:number)=>MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'&&
-      !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+      !cuts.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<4*CELL_W-1;){
       if(!solid(x)){x++;continue;}
       const l=x++;
@@ -28,13 +29,13 @@ function earth():Box[]{
   }
   return rock;
 }
-export function makeUnderHall(dropLink=false):RoomDef{
-  const [x,t,b]=a.drop;
+export function makeUnderHall(dropLink=false,stageLink=false):RoomDef{
+  const [x,t,b]=a.drop,[ex,et,eb]=a.stage;
   return build(ROOM,'Недописанный зал',-10,20,[...MASK],{
-    piers:[],sealBoundaries:true,openings:dropLink?[[x,t,x,b]]:[],
+    piers:[],sealBoundaries:true,openings:[...(dropLink?[[x,t,x,b] as Box]:[]),...(stageLink?[[ex,et,ex,eb] as Box]:[])],
     // The catch lies only three tiles below either real bank. No earlier
     // landing commits a visitor to combat or to a non-returnable descent.
-    blocks:[...earth(),[16,11,24,13],[31,11,40,13],[71,11,86,13],[97,11,108,12],[5,19,10,19]],
+    blocks:[...earth(stageLink),[16,11,24,13],[31,11,40,13],[71,11,86,13],[97,11,108,12],[5,19,10,19]],
     steps:UNDER_HALL_TREADS.map(s=>[...s]),pockets:[[...a.blind]],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},

@@ -1,3 +1,6 @@
+import {underStageWon} from '../story/expedition-under-stage';
+import {isUnderStagePair,underStageLinked} from '../story/expedition-under-stage-progress';
+import {UNDER_STAGE_ROOM,isAuthoredUnderStage} from '../world/under-stage-route';
 import {isUnderHallPair,underHallLinked,underHallTravelReady} from '../story/expedition-under-hall-progress';
 import {UNDER_HALL_ROOM} from '../world/under-hall-route';
 import {isUnderDropPair,underDropPassKnown,underDropSeamKey} from '../story/expedition-under-drop-receipt';
@@ -172,6 +175,8 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
   const under=expedition&&!atlas&&!p.rush;
   const hallDiscovered=under&&p.save.visited.includes(UNDER_DROP_ROOM)&&p.save.visited.includes(UNDER_HALL_ROOM)&&
     underHallLinked(all.get(UNDER_HALL_ROOM)?.def,all.get(UNDER_DROP_ROOM)?.def);
+  const stageDiscovered=under&&p.save.visited.includes(UNDER_HALL_ROOM)&&p.save.visited.includes(UNDER_STAGE_ROOM)&&
+    underStageLinked(all.get(UNDER_STAGE_ROOM)?.def,all.get(UNDER_HALL_ROOM)?.def);
   const underSeam=under?underDropSeamKey(all.get(FANN_ROOTS_ROOM)?.def,all.get(UNDER_DROP_ROOM)?.def):undefined;
   for (const info of all.values()) {
     const d = info.def;
@@ -229,6 +234,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     }
     for (const dr of info.doors) {
       if(under&&isUnderHallPair(d.id,dr.to)&&!hallDiscovered)continue;
+      if(under&&isUnderStagePair(d.id,dr.to)&&!stageDiscovered)continue;
       const other = all.get(dr.to);
       const ko = other ? known(p, other.def) : null;
       // дверь в тайную комнату молчит, пока в ней не побывали
@@ -257,7 +263,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     const cx=x+Math.floor(d.footprint?ax*cw-1:w/2);
     const cy=y+Math.floor(d.footprint?ay*ch-1:h/2);
     if (d.boss) {
-      const beaten = !!p.save.flags['boss:' + d.boss];
+      const beaten=under&&isAuthoredUnderStage(d)?underStageWon(p.save):!!p.save.flags['boss:' + d.boss];
       ctx.fillStyle = beaten ? '#6a5a7a' : '#ff3d6b';
       ctx.fillRect(cx - 2, cy - 2, 5, 4);
       ctx.fillRect(cx - 1, cy + 2, 3, 1);
