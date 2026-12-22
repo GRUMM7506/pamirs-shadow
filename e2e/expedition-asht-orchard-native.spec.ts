@@ -25,7 +25,7 @@ test('136 Orchard • real concealed route from Pier by ordinary jumps, delibera
   await j.capture(info,'136-Pasture-hatch-has-no-unvisited-Orchard-preview');
   await enterOrchard(j);
   const entered=await orchardRead(page,true);
-  expect(entered).toMatchObject({room:orchard,...healthy,feet:49,abilities:[],coins:41,hidden:true,preview:pasture,futureStone:[true,true],futureVisit:[]});
+  expect(entered).toMatchObject({room:orchard,...healthy,feet:49,abilities:[],coins:41,hidden:true,preview:pasture,futureStone:[false,true],futureVisit:[]});
   expect(entered.visits).toContain(orchard);
   expect(entered.flags[orchardLamb]??0).toBe(0);expect(entered.flags['q:asht_water']??0).toBe(0);
   expect(entered.collected.filter(k=>oldOrchardCoins.some(o=>o===k))).toEqual([]);
@@ -150,7 +150,7 @@ test('136 Orchard • imported lamb does not pay the separately hidden old lower
   expect(await orchardRead(page,true)).toMatchObject({coins:46,lambs:[],reward:{[oldOrchardCoins[0]]:null}});
 });
 
-test('136 Orchard • the upper old purse is deliberate and independent; both future exits remain physically closed',async({page},info)=>{
+test('136 Orchard • the upper old purse is deliberate and independent; the old cache cannot accidentally enter the separate Fold approach',async({page},info)=>{
   const runner=await oldCampBoot(page,{coins:53,abilities:['dash','pogo','light','double'],amulets:['sense'],equipped:['sense'],
     lightMax:7,flags:{[orchardLamb]:1,'design:net':1,a_water_flowing:1},collected:[oldOrchardCoins[0]]});
   const j={...runner,page};
@@ -159,7 +159,7 @@ test('136 Orchard • the upper old purse is deliberate and independent; both fu
   await orchardHop(j,orchard,20.5,17.5,13);
   await j.walk(15.5,.23);await j.drive([V],37);
   expect(await orchardRead(page,true)).toMatchObject({room:orchard,...healthy,coins:53,lighting:true,sense:true,senseGlints:0,
-    futureStone:[true,true],futureVisit:[],reward:{[oldOrchardCoins[0]]:null,[oldOrchardCoins[1]]:{allowed:false,glow:0,paint:false}}});
+    futureStone:[false,true],futureVisit:[],reward:{[oldOrchardCoins[0]]:null,[oldOrchardCoins[1]]:{allowed:false,glow:0,paint:false}}});
   expect(await mapMarks(page,j)).toBe(oldMarks);await trailCloseMap(j);
   await j.capture(info,'136-upper-wall-does-not-reveal-a-purse-with-Light-and-Sense');
   await j.walk(10.5,.23);await j.drive([],14);
@@ -168,15 +168,18 @@ test('136 Orchard • the upper old purse is deliberate and independent; both fu
   expect((await trailStored(page)).collected.filter((k:string)=>oldOrchardCoins.some(o=>o===k))).toEqual([...oldOrchardCoins]);
   await j.drive([L,'KeyC'],39);await j.drive([],17);
   const west=await orchardRead(page,true);
-  expect(west).toMatchObject({room:orchard,...healthy,preview:null,futureStone:[true,true],futureVisit:[],coins:58});
+  expect(west).toMatchObject({room:orchard,...healthy,preview:null,futureStone:[false,true],futureVisit:[],coins:58});
   expect(west.x).toBeGreaterThan(6);
-  await j.capture(info,'136-no-fake-Fold-transition-after-real-upper-purse');
-  await orchardHop(j,orchard,17.5,21.5,14);
+  await j.capture(info,'136-lower-cache-does-not-auto-enter-the-separate-Fold-route');
+  // The Fold route now adds a separate board above the old upper purse.
+  // Exit its lower shelf by the ordinary walk, not a jump onto that board.
+  await j.walk(21.5,.23);await j.drive([],18);
+  expect(await orchardRead(page)).toMatchObject({room:orchard,...healthy,feet:14,coins:58,futureVisit:[]});
   await j.walk(36.5,.23);await j.drive([],14);
   await orchardDownFromFork(j);
   await orchardBackToHatch(j);await returnOrchard(j);
   await j.boot();await campToOrchard(j);
-  expect(await orchardRead(page,true)).toMatchObject({room:orchard,...healthy,coins:58,futureStone:[true,true],futureVisit:[],
+  expect(await orchardRead(page,true)).toMatchObject({room:orchard,...healthy,coins:58,futureStone:[false,true],futureVisit:[],
     flags:{'design:net':1,a_water_flowing:1},reward:{[oldOrchardCoins[0]]:null,[oldOrchardCoins[1]]:null}});
 });
 
@@ -203,7 +206,7 @@ test('136 Orchard • optional Ram telegraphs on the upper bank and ordinary jum
   await orchardUntil(j,[],s=>s.ground,'rest on the genuine far lip',30);
   await orchardHop(j,orchard,70.5,74.5,11);
   await j.drive([R],110);await j.drive([],16);
-  expect(await orchardRead(page,true)).toMatchObject({room:orchard,...healthy,preview:null,futureStone:[true,true],futureVisit:[],
+  expect(await orchardRead(page,true)).toMatchObject({room:orchard,...healthy,preview:null,futureStone:[false,true],futureVisit:[],
     coins:41,flags:{'design:net':1,a_water_flowing:1}});
   await j.capture(info,'136-Crown-wall-does-not-open-with-the-two-old-flags');
   await j.walk(66.5,.23);await j.drive([],18);
@@ -270,7 +273,7 @@ test('136 Orchard • one genuine held upper purse admits the historical checkpo
   const j=await trailBoot(page,{room:orchard,saveId:orchard,visited:[pier,trail,pasture],coins,flags,collected:[upper]});
   const before=await orchardRead(page,true);
   expect(before).toMatchObject({room:orchard,...healthy,feet:46,checkpoint:orchard,coins,flags,
-    futureStone:[true,true],futureVisit:[],lambs:[expect.objectContaining({id:'orchard'})],
+    futureStone:[false,true],futureVisit:[],lambs:[expect.objectContaining({id:'orchard'})],
     reward:{[lower]:{allowed:false,glow:0,paint:false},[upper]:null}});
   expect(before.x).toBeGreaterThan(17);expect(before.x).toBeLessThan(20);
   expect(before.collected).toContain(upper);expect(before.collected).not.toContain(lower);

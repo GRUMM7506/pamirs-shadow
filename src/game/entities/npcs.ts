@@ -1,6 +1,8 @@
 import {ASHT_CAMP_WORDS,ashtCampLines,ashtSaltLinked} from '../../story/expedition-asht-camp';
 import {isAuthoredAshtCamp} from '../../world/asht-camp-route';
 import {ASHT_WATER as A,ASHT_WATER_ID} from '../../world/asht-water';
+import {ASHT_BROTHER_ANSWERED,ASHT_BROTHER_INVITED,ASHT_BROTHER_INVITE_TALK,ASHT_BROTHER_REPLY_TALK,ASHT_FOLD_WORDS,ashtFoldLines,ashtKhurshedWon,type FoldBeat} from '../../story/expedition-asht-fold';
+import {isAuthoredAshtFold} from '../../world/asht-fold-route';
 import { STAR_BEACON_END, STAR_BEACON_OFFER } from '../../story/expedition-observatory-beacon';
 import { OBSERVATORY as O } from '../../world/observatory';
 import { STAR_SHUTTER_FARHOD } from '../../story/expedition-observatory-shutter';
@@ -83,6 +85,30 @@ function ashtUmedTalk(p:Play,lang:'ru'|'tg'|'en'):ReturnType<typeof pickTalk> {
     return line('offer','talk:q_asht_water_start',quest('q_asht_water_start'));
   return line(flowing?'settled':water===1?'waiting':'rest');
 }
+function authoredFoldTea(p:Play,id:string):boolean {
+  return id==='khurshed'&&expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredAshtFold(p.def)&&ashtKhurshedWon(p.save);
+}
+function authoredDavlat(p:Play,id:string):boolean {
+  const r=p.def;
+  return id==='chopon'&&expedition&&!atlas&&!p.rush&&r?.id==='p_kishlak'&&r.x===6&&r.y===2&&
+    r.w===1&&r.h===2&&r.footprint?.join('/')==='1/1';
+}
+function ashtDavlatReplyReady(p:Play):boolean {
+  const s=p.save,f=s.flags;
+  return (f['talk:h1']??0)>0&&(f[ASHT_BROTHER_INVITED]??0)>0&&(f[ASHT_BROTHER_ANSWERED]??0)<=0&&
+    !NPCS.chopon!.talks.some(t=>t.gift?.song==='wind'&&test(t.when,s)&&!f['talk:'+t.id]);
+}
+function foldedTea(p:Play,lang:'ru'|'tg'|'en'):ReturnType<typeof pickTalk> {
+  const s=p.save,f=s.flags;
+  const line=(beat:FoldBeat,key:string|null=null,flag?:string)=>
+    ({lines:ashtFoldLines(beat,lang),key,gift:flag?{flag}:undefined,commitOnFinish:!!key});
+  if((f['talk:kh1']??0)<=0)return line('tea','talk:kh1');
+  if((f['talk:kh2']??0)<=0)return line('acknowledge','talk:kh2');
+  if(f[A.quest]===2&&(f[ASHT_BROTHER_INVITED]??0)<=0&&(f[ASHT_BROTHER_ANSWERED]??0)<=0)
+    return line('invite',ASHT_BROTHER_INVITE_TALK,ASHT_BROTHER_INVITED);
+  if(((f['boss:shadow']??0)>0||s.bosses.includes('shadow'))&&(f['talk:kh3']??0)<=0)return line('namesake','talk:kh3');
+  return line('quiet');
+}
 function authoredHalim(p:Play,id:string):boolean {
   return id==='halim'&&expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredMillStore(p.def);
 }
@@ -150,6 +176,12 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   const s = p.save;
   const lang = p.game?.settings.lang ?? 'ru';
   if(authoredAshtUmed(p,id))return ashtUmedTalk(p,lang);
+  if(authoredFoldTea(p,id))return foldedTea(p,lang);
+  const davlat=authoredDavlat(p,id);
+  const original=davlat?d.talks.filter(t=>t.id!=='davlat_open_door'):d.talks;
+  if(davlat&&ashtDavlatReplyReady(p)){
+    return {lines:ashtFoldLines('reply',lang),key:ASHT_BROTHER_REPLY_TALK,gift:{flag:ASHT_BROTHER_ANSWERED},commitOnFinish:true};
+  }
   // поручения — вперёд: с ними пришли по делу
   const q = currentQuest(p, id);
   if(q?.id===MADINA_LETTER_TALK&&authoredMadinaLetter(p,id))
@@ -326,15 +358,15 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   // exchange also yields to b_past rather than postponing that revelation.
   const essential =
     expedition &&
-    d.talks.find((t) => (t.gift || t.id === 'b_past') && test(t.when, s) && !s.flags['talk:' + t.id]);
+    original.find((t) => (t.gift || t.id === 'b_past') && test(t.when, s) && !s.flags['talk:' + t.id]);
   if (essential) return { lines: essential.lines, gift: essential.gift, key: 'talk:' + essential.id };
   if (adapted && id === 'baliqchi' && s.flags.v_float_line && !s.flags.v_float_delivered) {
     return { ...adapted, gift: { flag: 'v_float_delivered', shard: true } };
   }
-  if (adapted) return { ...adapted, gift: d.idleGift?.(s) };
-  const ok = d.talks.filter((t) => test(t.when, s));
+  if (adapted) return { ...adapted, gift: d.idleGift?.(s), ...(davlat&&adapted.key==='talk:h1'?{commitOnFinish:true}:{}) };
+  const ok = original.filter((t) => test(t.when, s));
   const fresh = ok.find((t) => !s.flags['talk:' + t.id]);
-  if (fresh) return { lines: fresh.lines, gift: fresh.gift, key: 'talk:' + fresh.id };
+  if (fresh) return { lines: fresh.lines, gift: fresh.gift, key: 'talk:' + fresh.id, ...(davlat&&fresh.id==='h1'?{commitOnFinish:true}:{}) };
   const n = (s.flags['idle:' + id] ?? 0) + 1;
   s.flags['idle:' + id] = n;
   const line = d.idle[n % Math.max(1, d.idle.length)] ?? '...';
@@ -507,17 +539,20 @@ export class Npc extends Entity {
         this.news=talk.key?(talk.key.startsWith('talk:q_')?2:1):0;
         return;
       }
+      const davlat=authoredDavlat(p,this.id);
+      if(davlat&&ashtDavlatReplyReady(p)){this.news=1;return;}
+      const talks=davlat?this.d.talks.filter(t=>t.id!=='davlat_open_door'):this.d.talks;
       const adapted = expedition ? expeditionConversation(p.save, this.id, undefined, p.def.id) : null;
       this.news = currentQuest(p, this.id)
         ? 2
         : (
               adapted
                 ? !!adapted.key ||
-                  this.d.talks.some(
+                  talks.some(
                     (t) =>
                       (t.gift || t.id === 'b_past') && test(t.when, p.save) && !p.save.flags['talk:' + t.id],
                   )
-                : this.d.talks.some((t) => test(t.when, p.save) && !p.save.flags['talk:' + t.id])
+                : talks.some((t) => test(t.when, p.save) && !p.save.flags['talk:' + t.id])
             )
           ? 1
           : 0;
@@ -583,6 +618,7 @@ export class Npc extends Entity {
     const t = pickTalk(p, this.id);
     const words=authoredVadim(p,this.id)?VADIM_WORDS[p.game.settings.lang]
       :t.key===MADINA_LETTER_REPORTED&&authoredMadinaLetter(p,this.id)?MADINA_LETTER_WORDS[p.game.settings.lang]:null;
+    const fold=authoredFoldTea(p,this.id)||t.key===ASHT_BROTHER_REPLY_TALK&&authoredDavlat(p,this.id)?ASHT_FOLD_WORDS[p.game.settings.lang]:null;
     const umed=authoredAshtUmed(p,this.id)?ASHT_CAMP_WORDS[p.game.settings.lang]:null;
     const camp=authoredCampNarrator(p,this.id)?CAMP_REST_WORDS[p.game.settings.lang]:null;
     // Only replace an idle line. Main conversations, quests and gifts keep priority.
@@ -604,7 +640,7 @@ export class Npc extends Entity {
           text: row[lang === 'tg' ? 2 : lang === 'en' ? 3 : 1]!,
         }))
       : t.lines.map(([who, text]) => ({ who, text, speakerName:words?(who==='hero'?words.hero:words.name)
-        :camp?(who==='hero'?camp.hero:who==='alpinist'?camp.madina:camp.bolo):umed?(who==='hero'?umed.hero:umed.name):undefined }));
+        :camp?(who==='hero'?camp.hero:who==='alpinist'?camp.madina:camp.bolo):umed?(who==='hero'?umed.hero:umed.name):fold?(who==='hero'?fold.hero:who==='chopon'?fold.davlat:fold.khurshed):undefined }));
     this.openLazy(
       p,
       Promise.all([registerCast(), import('../../ui/dialog')]).then(
@@ -613,12 +649,13 @@ export class Npc extends Entity {
             if(t.commitOnFinish&&t.key){
               const farhod=this.id==='astronom'&&authoredObservatory(pl)&&
                 (t.key==='talk:q_observatory_start'||t.key==='talk:q_observatory_done'&&observatoryHasLiveBeacon());
-              if(!(farhod||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id))||
+              const ashtFold=authoredFoldTea(pl,this.id)||authoredDavlat(pl,this.id)&&(t.key===ASHT_BROTHER_REPLY_TALK||t.key==='talk:h1');
+              if(!(farhod||ashtFold||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id))||
                 pickTalk(pl,this.id).key!==t.key)return;
               pl.save.flags[t.key]=1;
             }
             applyGift(pl, t.gift, this.cx, this.y);
-            if((camp||umed)&&t.commitOnFinish&&t.key&&!t.gift)pl.autosave();
+            if((camp||umed||fold||authoredDavlat(pl,this.id))&&t.commitOnFinish&&t.key&&!t.gift)pl.autosave();
             if (echo) {
               pl.save.flags[echo === 'isk.apple' ? 'fj_isk_apple' : 'fj_isk_rumor'] = 1;
               pl.autosave();

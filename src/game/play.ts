@@ -42,6 +42,8 @@ import { MILL_STORE_ROOM,isAuthoredMillStore } from '../world/expedition-mill-st
 import { HISOR_THRONE_ROOM,isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
 import { hasHisorThroneCombatProof,hisorShadowWon } from '../world/hisor-throne-combat';
 import { authoredHisorThroneEndingAuthorized } from './entities/authored-hisor-throne-finale';
+import {ashtFoldCheckpoint} from '../story/expedition-asht-fold-progress';
+import {ASHT_FOLD_ROOM,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../world/asht-fold-route';
 import { SONG } from './lore';
 import {ashtOrchardCheckpoint} from '../story/expedition-asht-orchard-progress';
 import {ASHT_ORCHARD_ROOM} from '../world/asht-orchard-route';
@@ -61,6 +63,7 @@ import { expeditionAshtTrailArchitecture } from '../gfx/expedition-asht-trail';
 import { expeditionAshtCampArchitecture } from '../gfx/expedition-asht-camp';
 import { expeditionAshtSaltArchitecture } from '../gfx/expedition-asht-salt';
 import { expeditionAshtOrchardArchitecture } from '../gfx/expedition-asht-orchard';
+import { expeditionAshtFoldArchitecture } from '../gfx/expedition-asht-fold';
 import { expeditionAshtPastureArchitecture, expeditionAshtTrailPastureBank } from '../gfx/expedition-asht-pasture';
 import { expeditionOxbowHeartCrown, expeditionTugaiHeartArchitecture, HEART_WATER } from '../gfx/expedition-tugai-heart';
 import { expeditionGroveWithDenArchitecture, expeditionTugaiDenArchitecture } from '../gfx/expedition-tugai-den';
@@ -744,6 +747,7 @@ export class Play implements Scene, PlayerHost {
                                                                                                           : id === TUGAI_DEN_ROOM ? (tugaiBoarWon(this.save)||reedSeaCheckpoint(this.save)===REED_SEA_ROOM?id:reedSeaCheckpoint(this.save))
                                                                                                             : id === TUGAI_OXBOW_ROOM ? (reedSeaCheckpoint(this.save)===REED_SEA_ROOM?id:reedSeaCheckpoint(this.save))
                                                                                                             : id === TUGAI_HEART_ROOM ? (tugaiAlbastyWon(this.save)||reedSeaCheckpoint(this.save)===REED_SEA_ROOM?id:reedSeaCheckpoint(this.save))
+                                                                                                              : id === ASHT_FOLD_ROOM ? ashtFoldCheckpoint(this.save)
                                                                                                               : id === ASHT_ORCHARD_ROOM ? ashtOrchardCheckpoint(this.save)
                                                                                                               : id === ASHT_SALT_ROOM ? ashtSaltCheckpoint(this.save)
                                                                                                               : id === ASHT_PASTURE_ROOM ? ashtPastureCheckpoint(this.save)
@@ -918,6 +922,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
+      : expedition&&!atlas&&!this.rush&&isAuthoredAshtFold(def)?ashtFoldKhurshedWon(this.save)
       : expedition && !atlas && !this.rush && isAuthoredFannDark(def)
         ? darkWon(this.save.flags,this.save.bosses) : this.save.flags['boss:' + def.boss]);
     // вертикальные проходы в соседние комнаты помечены шевронами: дыра в полу — дорога, а не пропасть
@@ -1762,7 +1767,7 @@ export class Play implements Scene, PlayerHost {
       : undefined;
     const ashtTrailArt=expedition&&!atlas&&!this.rush
       ? this.def.id===ASHT_PASTURE_ROOM ? expeditionAshtPastureArchitecture(this.def)
-        : expeditionAshtCampArchitecture(this.def) ?? expeditionAshtSaltArchitecture(this.def) ?? expeditionAshtOrchardArchitecture(this.def) ?? expeditionAshtTrailPastureBank(this.def,getRoom(ASHT_PASTURE_ROOM),expeditionAshtTrailArchitecture(this.def))
+        : expeditionAshtCampArchitecture(this.def) ?? expeditionAshtSaltArchitecture(this.def) ?? expeditionAshtOrchardArchitecture(this.def) ?? expeditionAshtFoldArchitecture(this.def) ?? expeditionAshtTrailPastureBank(this.def,getRoom(ASHT_PASTURE_ROOM),expeditionAshtTrailArchitecture(this.def))
       : undefined;
     const galleryArt = expedition && !atlas && !this.rush
       ? expeditionObservatoryShutterArchitecture(this.def) ?? expeditionObservatoryBeaconArchitecture(this.def) ?? expeditionWatchSaddleArchitecture(this.def) ?? expeditionTugaiPoplarsArchitecture(this.def) ?? expeditionTugaiSwampArchitecture(this.def)

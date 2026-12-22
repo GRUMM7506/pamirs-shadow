@@ -1,3 +1,4 @@
+import {ASHT_FOLD_LAYOUT,ASHT_FOLD_HEART,isAuthoredAshtFold} from '../src/world/asht-fold-route';
 import {ASHT_ORCHARD_PURSES,isAuthoredAshtOrchard} from '../src/world/asht-orchard-route';
 import {ASHT_SALT_LAYOUT,ASHT_SALT_PURSE,isAuthoredAshtSalt} from '../src/world/asht-salt-route';
 import {ASHT_PASTURE_LAYOUT,ASHT_PASTURE_PURSE,isAuthoredAshtPasture} from '../src/world/asht-pasture-route';
@@ -156,6 +157,11 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
           .toEqual([T.FAKE,T.FAKE,T.SOLID]);
         expect(ents.filter(r=>r.type==='heart'),label).toHaveLength(1);
         expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
+      if(isAuthoredAshtFold(room)&&e.type==='heart'){
+        expect([e.key,e.x,e.y,e.concealed],label).toEqual([ASHT_FOLD_HEART,...ASHT_FOLD_LAYOUT.heart,true]);
+        expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
         continue;
       }
       if (isAuthoredTugaiPoplars(room) && e.type==='coins') {

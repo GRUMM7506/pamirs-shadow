@@ -1,3 +1,4 @@
+import {ASHT_FOLD_LAMB,ASHT_FOLD_LAYOUT,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../world/asht-fold-route';
 import {ASHT_ORCHARD_LAMB,ASHT_ORCHARD_LAYOUT,isAuthoredAshtOrchard} from '../world/asht-orchard-route';
 import {ASHT_SALT_LAMB,ASHT_SALT_LAYOUT,isAuthoredAshtSalt} from '../world/asht-salt-route';
 import {ASHT_PASTURE_LAMB,ASHT_PASTURE_LAYOUT,isAuthoredAshtPasture} from '../world/asht-pasture-route';
@@ -86,6 +87,10 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       const id = String(def.id);
       if (id === 'rafik' && rafikRoom(p.save) !== p.def.id) return null;
       // чабан садится пить чай только после боя
+      if(id==='khurshed'&&expedition&&!atlas&&isAuthoredAshtFold(p.def)){
+        const [x,y]=ASHT_FOLD_LAYOUT.tea;
+        return !p.rush&&def.x===x&&def.y===y&&ashtFoldKhurshedWon(p.save)?new KhurshedNpc(p,x,y):null;
+      }
       if (id === 'khurshed') return p.save.flags['boss:khurshed'] ? new KhurshedNpc(p, def.x, def.y) : null;
       return new Npc(p, def.x, def.y, id);
     }
@@ -102,6 +107,11 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
         const [x,y]=ASHT_TRAIL_LAYOUT.lamb;
         if(p.rush||def.x!==x||def.y!==y||(p.save.flags[ASHT_TRAIL_LAMB]??0)>0)return null;
         return new Lamb(x,y,'trail',true);
+      }
+      if(def.id==='fold'&&expedition&&!atlas&&isAuthoredAshtFold(p.def)){
+        const [x,y]=ASHT_FOLD_LAYOUT.lamb;
+        if(p.rush||def.x!==x||def.y!==y||(p.save.flags[ASHT_FOLD_LAMB]??0)>0)return null;
+        return new Lamb(x,y,'fold',true);
       }
       if(def.id==='orchard'&&expedition&&!atlas&&isAuthoredAshtOrchard(p.def)){
         const [x,y]=ASHT_ORCHARD_LAYOUT.lamb;

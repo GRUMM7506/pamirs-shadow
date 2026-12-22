@@ -15,11 +15,15 @@ export const ASHT_ORCHARD_TREADS:readonly Span[]=[
   [41,51,25],[37,46,22],[41,51,19],[37,44,16],
   [...a.ramRefuge],
 ];
-function earth():Box[]{
-  const rock:Box[]=[];
+// Go over the old pocket’s real cap; its left retaining wall stays solid so
+// the gate approach can never reveal the hidden purse from the other side.
+const foldAir:readonly Box[]=[[1,6,7,10],[7,4,18,7],[15,6,19,12]];
+export const ASHT_ORCHARD_FOLD_TREADS:readonly Span[]=[[15,19,10]];
+function earth(foldLink:boolean):Box[]{
+  const rock:Box[]=[],cuts=foldLink?[...air,...foldAir]:air;
   for(let y=1;y<3*CELL_H-1;y++){
     const solid=(x:number)=>MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'&&
-      !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+      !cuts.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<3*CELL_W-1;){
       if(!solid(x)){x++;continue;}
       const l=x++;
@@ -29,12 +33,12 @@ function earth():Box[]{
   }
   return rock;
 }
-export function makeAshtOrchard(pastureLink=false):RoomDef{
-  const [l,r,y]=a.pasture;
+export function makeAshtOrchard(pastureLink=false,foldLink=false):RoomDef{
+  const [l,r,y]=a.pasture,[wx,wt,wb]=a.fold;
   return build(ROOM,'Урюковый сад',-22,-14,[...MASK],{
-    piers:[],sealBoundaries:true,openings:pastureLink?[[l,y,r,y]]:[],
-    blocks:[...earth(),[8,8,14,8],[8,13,18,13],[19,14,36,14],[44,14,71,14],[72,11,85,13],[28,43,55,43],[7,44,12,44]],
-    steps:ASHT_ORCHARD_TREADS.map(s=>[...s]),pockets:ASHT_ORCHARD_PURSES.map(c=>[...c.blind]),
+    piers:[],sealBoundaries:true,openings:[...(pastureLink?[[l,y,r,y] as Box]:[]),...(foldLink?[[wx,wt,wx,wb] as Box]:[])],
+    blocks:[...earth(foldLink),...(foldLink?[[7,9,7,12] as Box]:[]),[8,8,14,8],[8,13,18,13],[19,14,36,14],[44,14,71,14],[72,11,85,13],[28,43,55,43],[7,44,12,44]],
+    steps:[...ASHT_ORCHARD_TREADS,...(foldLink?ASHT_ORCHARD_FOLD_TREADS:[])].map(s=>[...s]),pockets:ASHT_ORCHARD_PURSES.map(c=>[...c.blind]),
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'sign',x:a.note[0],y:a.note[1],wall:true,...ASHT_ORCHARD_FIELD_NOTE},

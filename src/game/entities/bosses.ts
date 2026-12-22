@@ -1,3 +1,4 @@
+import {ASHT_FOLD_LAYOUT,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../../world/asht-fold-route';
 import {isAuthoredTugaiHeart,tugaiAlbastyWon} from '../../world/tugai-heart-route';
 import {isAuthoredTugaiDen,tugaiBoarWon} from '../../world/tugai-den-route';
 import { hasHisorThroneEnding } from '../hisor-throne-ending';
@@ -4811,6 +4812,12 @@ export const BOSS_TYPES: Record<string, new (p: Play, tx: number, ty: number) =>
 };
 
 export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | null {
+  if(id==='khurshed'&&expedition&&!atlas&&!p.rush&&isAuthoredAshtFold(p.def)){
+    const [x,y]=ASHT_FOLD_LAYOUT.boss;
+    if(tx!==x||ty!==y||ashtFoldKhurshedWon(p.save))return null;
+    const C=BOSS_TYPES.khurshed;
+    return C?new C(p,tx,ty):null; // Malformed negative raw flags must not suppress the optional fight.
+  }
   const authoredDark = id==='dark' && expedition && !atlas && !p.rush && isAuthoredFannDark(p.def);
   const authoredPeak = id==='leopard' && expedition && !atlas && !p.rush && isAuthoredPamirPeak(p.def);
   const authoredShadow = id==='shadow' && expedition && !atlas && !p.rush && isAuthoredHisorThrone(p.def);

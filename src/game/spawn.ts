@@ -1,3 +1,4 @@
+import {ASHT_FOLD_HEART,ASHT_FOLD_LAYOUT,ashtFoldHeartEntered,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../world/asht-fold-route';
 import {ASHT_ORCHARD_PURSES,ashtOrchardCacheEntered,isAuthoredAshtOrchard} from '../world/asht-orchard-route';
 import {ASHT_SALT_LAYOUT,ASHT_SALT_PURSE,ashtSaltCacheEntered,isAuthoredAshtSalt} from '../world/asht-salt-route';
 import {ASHT_PASTURE_LAYOUT,ASHT_PASTURE_PURSE,ashtPastureCacheEntered,isAuthoredAshtPasture} from '../world/asht-pasture-route';
@@ -199,6 +200,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
         const [vx,vy]=TUGAI_OXBOW_LAYOUT.vessel;
         if(p.rush||x!==vx||y!==vy||def.concealed!==true)return null;
         return new Upgrade(x,y,'vessel',key,host=>host.has('swim')&&oxbowVesselEntered(host.player));
+      }
+      if(def.type==='heart'&&key===ASHT_FOLD_HEART&&expedition&&!atlas&&isAuthoredAshtFold(p.def)){
+        const [hx,hy]=ASHT_FOLD_LAYOUT.heart;
+        if(p.rush||def.concealed!==true||x!==hx||y!==hy)return null;
+        return new Upgrade(x,y,'heart',key,host=>ashtFoldKhurshedWon(host.save)&&ashtFoldHeartEntered(host.player));
       }
       if(def.type==='heart'&&key===TUGAI_DEN_HEART&&expedition&&!atlas&&isAuthoredTugaiDen(p.def)){
         const [hx,hy]=TUGAI_DEN_LAYOUT.heart;

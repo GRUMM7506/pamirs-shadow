@@ -110,17 +110,18 @@ test('ordinary separate spur reaches the lower orchard and the same Pasture fork
   expect([foot(j),j.p.hp],j.status()).toEqual([11,5]);
 },20000);
 
-test('only the precise bottom/roof seam opens; Fold and both real Crown faces remain physically sealed',async()=>{
+test('only the precise bottom and Fold mouths open; both real Crown faces remain physically sealed',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const room=(id:string)=>EXPEDITION.find(r=>r.id===id)!;
-  const o=room('a_orchard'),p=parseRoom(room('a_pasture')).map,c=parseRoom(room('l_crown')).map;
+  const o=room('a_orchard'),p=parseRoom(room('a_pasture')).map,c=parseRoom(room('l_crown')).map,fold=parseRoom(room('a_fold')).map;
   expect([o.x,o.y,o.footprint,o.secret]).toEqual([-22,-14,['111','010','110'],true]);
   const {map,ents}=parseRoom(o);
   for(const b of boundaries(o))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(y===50&&x>=13&&x<=16?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((y===50&&x>=13&&x<=16||x===0&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
     if(y===50&&x>=13&&x<=16)expect(p.get(x+30,0)).toBe(T.EMPTY);
+    if(x===0&&y>=6&&y<=10)expect(fold.get(119,y)).toBe(T.EMPTY);
   }
   for(let y=57;y<=61;y++)expect(c.get(0,y)).toBe(T.SOLID);
   expect(ents.filter(e=>e.type==='lamb').map(e=>[e.x,e.y,e.id])).toEqual([[...A.lamb,'orchard']]);
@@ -158,6 +159,8 @@ test('the lower and upper purse envelopes have independent dry ground and physic
   align(j,42.5);jump(j,42.5,16);align(j,38.5);jump(j,35.5,14);
   align(j,20.5);jump(j,17.5,13);align(j,12.5);
   expect(j.p.map.get(Math.floor(j.x()),12),j.status()).toBe(T.FAKE);
-  align(j,17.5);jump(j,21.5,14);
+  align(j,17.5);align(j,21.5);
+  expect(j.p.def.id).toBe('a_orchard');
+  expect(s.visited).not.toContain('a_fold');
   expect([foot(j),j.p.hp,s.coins,s.collected],j.status()).toEqual([14,5,0,ASHT_ORCHARD_PURSES.map(e=>e.key)]);
 },20000);

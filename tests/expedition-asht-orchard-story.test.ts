@@ -82,7 +82,9 @@ test('the two live purses are independently invisible and unaffected by Light an
   expect(j.purses().map(e=>e.key).sort()).toEqual(P.map(a=>a.key).sort());
   const passes=roomInfos().get('a_orchard')!;
   expect(passes.hintedSecrets).toEqual([]);
-  expect(passes.doors.map(d=>d.to)).toEqual(['a_pasture']);
+  expect(passes.doors.map(d=>[d.side,d.to])).toEqual([['l','a_fold'],['d','a_pasture']]);
+  expect(passes.hidden).toEqual([]);
+  expect(s.visited).not.toContain('a_fold');
   for(const entity of j.purses()){
     light.mockClear();
     entity.render(canvas,j.p,entity.x,entity.y);entity.lights(j.p);
@@ -126,7 +128,7 @@ test('a bare archived Orchard address does not open a secret; recover to the las
   expect(ashtOrchardCheckpoint({...s,visited:[],flags:{[ASHT_ORCHARD_LAMB]:1}})).toBe('a_orchard');
 });
 
-test.each(['ru','tg','en'] as const)('actual %s sign says nothing about the closed Fold or Upper Pier',lang=>{
+test.each(['ru','tg','en'] as const)('actual %s sign orients the player without revealing either optional route',lang=>{
   const j=scout(newSave(),'start',lang);
   const sign=j.p.ents.find((e):e is Sign=>e instanceof Sign);
   expect(sign?.text).toBe(lang==='tg'?ASHT_ORCHARD_FIELD_NOTE.textTg:lang==='en'?ASHT_ORCHARD_FIELD_NOTE.textEn:ASHT_ORCHARD_FIELD_NOTE.text);
