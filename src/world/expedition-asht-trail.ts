@@ -8,11 +8,21 @@ type Span=[number,number,number];
 export const ASHT_TRAIL_TREADS:readonly Span[]=[
   [151,162,31],[143,149,34],[136,147,37],[130,142,40],
 ];
-function earth(pierLink:boolean):Box[]{
+// Built only with the actual Pasture connection: staggered cuts in the rock,
+// not a sequence of detached platforms or a new false mouth.
+export const ASHT_TRAIL_WEST_ROCK:readonly Span[]=[
+  [1,17,28],[18,35,31],[36,53,29],[54,70,26],[71,91,28],
+  [92,95,31],[96,99,34],[100,103,37],[104,107,40],[108,112,43],
+];
+function earth(pierLink:boolean,pastureLink:boolean):Box[]{
   const air:readonly Box[]=[
     [157,22,pierLink?178:175,27], [151,24,163,31],
     [142,27,155,34], [135,31,149,37], [127,34,146,40],
     [113,38,138,42],
+    ...(pastureLink?([
+      [1,22,22,30],[16,25,42,30],[32,22,60,28],[50,20,76,27],
+      [68,22,94,30],[90,25,102,36],[95,31,110,39],[102,35,119,42],
+    ] as Box[]):[]),
   ];
   const rock:Box[]=[];
   for(let y=1;y<3*CELL_H-1;y++){
@@ -27,11 +37,11 @@ function earth(pierLink:boolean):Box[]{
   }
   return rock;
 }
-export function makeAshtTrail(pierLink=false):RoomDef{
-  const [x,t,b]=a.trail,[l,vt,r,vb]=a.veil;
+export function makeAshtTrail(pierLink=false,pastureLink=false):RoomDef{
+  const [x,t,b]=a.trail,[l,vt,r,vb]=a.veil,[west,wt,wb]=a.pasture;
   const room=build(ROOM,'Овечья тропа',-19,-11,[...MASK],{
-    piers:[],sealBoundaries:true,openings:pierLink?[[x,t,x,b]]:[],
-    blocks:earth(pierLink),steps:ASHT_TRAIL_TREADS.map(s=>[...s]),
+    piers:[],sealBoundaries:true,openings:[...(pierLink?[[x,t,x,b] as Box]:[]),...(pastureLink?[[west,wt,west,wb] as Box]:[])],
+    blocks:[...earth(pierLink,pastureLink),...(pastureLink?ASHT_TRAIL_WEST_ROCK.map(([l,r,y]):Box=>[l,y,r,Math.max(y,r<=89?33:42)]):[])],steps:ASHT_TRAIL_TREADS.map(s=>[...s]),
     pockets:pierLink?[[...a.veil]]:[],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},

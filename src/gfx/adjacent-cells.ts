@@ -1,3 +1,4 @@
+import { expeditionPastureTrailApron,isAshtPasturePreviewPair } from './expedition-asht-pasture';
 import { expeditionHeartApron } from './expedition-tugai-heart';
 import { expeditionOxbowApron } from './expedition-tugai-oxbow';
 import { expeditionDenDoorPreview } from './expedition-tugai-den';
@@ -60,7 +61,7 @@ const MAX_MARGIN = TILE * 4;
 const saturate = (x: number): number => Math.max(0, Math.min(1, x));
 
 type Cell = {
-  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number;
+  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean;
 };
 
 // One composited static cell with a one-tile apron. No second simulation,
@@ -90,7 +91,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
       wall[y * cell.w + x] = 1;
   }
   const apron = dy === -1 ? expeditionLookoutForkApron(room,authoredFrom) : undefined;
-  const paint = apron ?? expeditionHeartApron(room,authoredFrom,dx) ?? expeditionOxbowApron(room,authoredFrom,dy) ?? expeditionDenDoorPreview(room,authoredFrom,dx) ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
+  const paint = apron ?? expeditionPastureTrailApron(room,authoredFrom,dx) ?? expeditionHeartApron(room,authoredFrom,dx) ?? expeditionOxbowApron(room,authoredFrom,dy) ?? expeditionDenDoorPreview(room,authoredFrom,dx) ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);
@@ -157,10 +158,13 @@ export class AdjacentCells {
       seen.add(key);
       const next = roomAtCell(room.x + i, room.y + j);
       if (!next || next.id === room.id) continue;
-      const routes = previewOpenings(room, next, i, j);
+      const visitedAshtPair=this.authoredRouteScenery&&isAshtPasturePreviewPair(room,next,i,j);
+      // This one ordinary door may preview once both hidden rooms are known.
+      // Use a snapshot-only descriptor: discovery, maps and all other secret faces stay unchanged.
+      const routes = previewOpenings(room, visitedAshtPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({
-        x: i * W, y: j * H, room: next, routes,
+        x: i * W, y: j * H, room: next, routes, visitedAshtPair,
         dx: i < 0 ? -1 : i >= room.w ? 1 : 0, dy: j < 0 ? -1 : j >= room.h ? 1 : 0,
       });
     }
@@ -171,6 +175,7 @@ export class AdjacentCells {
   }
 
   private eligible(cell: Cell, visited: readonly string[], open: GateReader, playerX: number, playerY: number) {
+    if(cell.visitedAshtPair&&(!visited.includes(this.room.id)||!visited.includes(cell.room.id)))return [];
     const known = this.known(cell, visited);
     return cell.routes.filter(route => {
       // The clay quay can be seen before the first visit, but only through

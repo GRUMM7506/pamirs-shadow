@@ -1,3 +1,4 @@
+import {ASHT_PASTURE_LAYOUT,ASHT_PASTURE_PURSE,ashtPastureCacheEntered,isAuthoredAshtPasture} from '../world/asht-pasture-route';
 import {isAuthoredAshtTrail,ashtTrailEntered,ASHT_TRAIL_LAYOUT,ASHT_TRAIL_SECRET} from '../world/asht-trail-route';
 import {isAuthoredTugaiHeart,tugaiAlbastyWon,tugaiHeartCacheEntered,TUGAI_HEART_COINS,TUGAI_HEART_LAYOUT,TUGAI_HEART_VESSEL} from '../world/tugai-heart-route';
 import {isAuthoredTugaiOxbow,oxbowCacheEntered,oxbowVesselEntered,TUGAI_OXBOW_COINS,TUGAI_OXBOW_LAYOUT,TUGAI_OXBOW_SECRET,TUGAI_OXBOW_VESSEL} from '../world/tugai-oxbow-route';
@@ -142,6 +143,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if(poplar)
         return !p.rush&&def.concealed===true&&def.purse===true&&poplar.x===x&&poplar.y===y&&poplar.amount===def.amount
           ?new CoinCache(x,y,poplar.amount,key,true,host=>poplarCacheEntered(host.player)):null;
+      if(key===ASHT_PASTURE_PURSE&&expedition&&!atlas&&isAuthoredAshtPasture(p.def)){
+        const [px,py]=ASHT_PASTURE_LAYOUT.purse;
+        if(p.rush||x!==px||y!==py||def.amount!==5||def.purse!==true||def.concealed!==true)return null;
+        return new CoinCache(x,y,5,key,true,host=>ashtPastureCacheEntered(host.player));
+      }
       if(key===TUGAI_HEART_COINS&&expedition&&!atlas&&isAuthoredTugaiHeart(p.def)){
         const [px,py]=TUGAI_HEART_LAYOUT.coins;
         if(p.rush||x!==px||y!==py||def.amount!==5||def.purse!==true||def.concealed!==true)return null;

@@ -1,3 +1,4 @@
+import {ASHT_PASTURE_LAYOUT,ASHT_PASTURE_PURSE,isAuthoredAshtPasture} from '../src/world/asht-pasture-route';
 import { CAMP_LEDGE_SEAL, isAuthoredPamirCamp } from '../src/world/pamir-camp-route';
 import { CAMP_REST } from '../src/world/pamir-camp-rest';
 import { FANN_AIR_EMITTER, isAuthoredFannAir } from '../src/world/fann-air-pockets';
@@ -191,7 +192,13 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
           const [shaftX,shaftY]=MILL_COUNTERWEIGHT_LAYOUT.purse;
           const shaftPurse=isAuthoredMillCounterweight(room)&&e.type==='coins'&&e.purse===true&&e.key===MILL_COUNTERWEIGHT_PURSE&&
             e.x===shaftX&&e.y===shaftY&&map.get(shaftX,shaftY-1)===T.FAKE&&map.get(shaftX,shaftY)===T.FAKE;
-          expect(reedPurse||millPurse||shaftPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
+          const [pastureX,pastureY]=ASHT_PASTURE_LAYOUT.purse;
+          // This inherited purse is not a separate SecretZone; hiding it from the
+          // map is intentional. Require the exact body cover and a grounded pocket.
+          const pasturePurse=isAuthoredAshtPasture(room)&&e.type==='coins'&&e.purse===true&&e.concealed===true&&
+            e.key===ASHT_PASTURE_PURSE&&e.amount===5&&e.x===pastureX&&e.y===pastureY&&
+            map.get(e.x,e.y-1)===T.FAKE&&map.get(e.x,e.y)===T.FAKE&&map.get(e.x,e.y+1)===T.SOLID;
+          expect(reedPurse||millPurse||shaftPurse||pasturePurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
             e.x < s.x + Number(s.w) && y >= s.y && y < s.y + Number(s.h)), label).toBe(true);
         }
       }

@@ -1,5 +1,8 @@
+import {drawPastureHoofTell} from '../../gfx/expedition-asht-pasture';
+import {isAuthoredAshtPasture} from '../../world/asht-pasture-route';
+import {atlas,expedition} from '../../world/expedition-mode';
 import {ashtTrailLambNote} from '../../story/expedition-asht-trail';
-import {Body} from '../../engine/tilemap';
+import {Body,T} from '../../engine/tilemap';
 /**
  * Отара Ашта: овцы (на спину можно запрыгнуть — подбросит), потерянные ягнята, загон в коше и баран-кочкор.
  * Овцы и ягнята — не враги: их нельзя убить, и свет с них не копится.
@@ -216,7 +219,7 @@ export class Lamb extends Entity {
     tx: number,
     ty: number,
     readonly id: string,
-    readonly groundedTrail=false,
+    readonly groundedRescue=false,
   ) {
     super();
     this.w = 12;
@@ -251,21 +254,21 @@ export class Lamb extends Entity {
   }
   override onTouch(p: Play): void {
     if (this.found > 0) return;
-    if(this.groundedTrail){
+    if(this.groundedRescue){
       if(!p.player.onGround||p.player.inWater||p.player.bottom!==this.y+this.h||(p.save.flags['lamb:'+this.id]??0)>0)return;
       this.departure=new Body(this.w,this.h);
       this.departure.x=this.x;this.departure.y=this.y;
     }
     this.found = 1;
     this.vy = -2.6;
-    this.dir = this.groundedTrail||p.player.cx < this.cx ? 1 : -1;
+    this.dir = this.groundedRescue||p.player.cx < this.cx ? 1 : -1;
     p.save.flags['lamb:' + this.id] = 1;
     const n = lambCount(p.save);
     sound.sfx('bleat', 1.6, 0.9);
     sound.sfx('chest');
     p.ring(this.cx, this.cy, 26, '#ffd8e4', 20);
     for (let i = 0; i < 8; i++) p.parts.spawn(this.cx + p.vrng.range(-8, 8), this.y, p.vrng.range(-0.5, 0.5), p.vrng.range(-1.4, -0.5), 40, i % 2 ? '#ff9ab8' : '#fff4f0', 2, 0.01, PK.GLOW, 0.96);
-    p.toastMsg(this.groundedTrail?ashtTrailLambNote(p.game.settings.lang,n,LAMB_IDS.length):n >= LAMB_IDS.length ? 'Вся отара дома! Загляни в кош к Умеду.' : `Ягнёнок побежал домой: ${n} из ${LAMB_IDS.length}`, '#ffd8e4');
+    p.toastMsg(this.groundedRescue?ashtTrailLambNote(p.game.settings.lang,n,LAMB_IDS.length):n >= LAMB_IDS.length ? 'Вся отара дома! Загляни в кош к Умеду.' : `Ягнёнок побежал домой: ${n} из ${LAMB_IDS.length}`, '#ffd8e4');
     p.autosave();
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
@@ -395,7 +398,11 @@ export class Ram extends Enemy {
     }
     this.gravity(p);
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(expedition&&!atlas&&!p.rush&&isAuthoredAshtPasture(p.def)&&this.state===1&&this.windup>0){
+      drawPastureHoofTell(ctx,x+this.w/2,y+this.h,this.cx,this.y+this.h,this.facing,this.stateT,
+        (wx,wy)=>p.map.at(wx,wy+1)===T.SOLID&&p.map.at(wx,wy-2)===T.EMPTY);
+    }
     const white = this.flashT > 0 || (this.windup > 0 && this.windup % 8 < 3);
     const low = this.state === 1 || this.state === 2 ? 3 : this.state === 3 ? 5 : 0;
     const ox = this.windup > 0 ? (this.windup % 4 < 2 ? 1 : -1) : 0;

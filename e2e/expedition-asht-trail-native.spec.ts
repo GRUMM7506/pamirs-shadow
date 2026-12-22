@@ -69,7 +69,7 @@ test('132 Trail • real native sheep and lamb are distinct; contact flags only 
   expect((await trailStored(page)).flags[lamb]).toBe(1);
   await j.walk(113.6,.28);await j.drive([L],56);
   const west=await trailRead(page,true);
-  expect(west).toMatchObject({room:trail,seal:true,preview:null,neverPasture:true,...healthy});
+  expect(west).toMatchObject({room:trail,seal:false,preview:null,neverPasture:true,...healthy});
   await trailFlockToExit(j);await returnPier(j);await j.capture(info,'132-return-into-dry-Pier-after-an-actual-lamb-rescue');
   await j.boot();await toPierCover(j);await enterTrail(j);await trailWalkToFlock(j);await j.walk(116.5,.23);
   expect(await trailRead(page)).toMatchObject({lamb:1,young:[],progress:{'lamb:pasture':1,[lamb]:1},
@@ -77,13 +77,13 @@ test('132 Trail • real native sheep and lamb are distinct; contact flags only 
   expect((await trailStored(page)).collected.filter((k:string)=>k===secret)).toEqual([secret]);
 });
 
-test('132 Trail • archived lamb and receipt do not unlock a neighbor or add another reward',async({page})=>{
+test('132 Trail • archived lamb and receipt do not discover the open western neighbor or add another reward',async({page})=>{
   const j=await trailBoot(page,{coins:109,heartShards:2,collected:['historic:other-slot-item','coins:l_pier:deck',secret],
     flags:{[lamb]:1,'lamb:pasture':1}});
   const old=await trailStored(page);
   await toPierCover(j);await enterTrail(j);await trailWalkToFlock(j);
   expect(await trailRead(page,true)).toMatchObject({room:trail,feet:43,...healthy,headcount:[expect.any(Object),expect.any(Object)],
-    young:[],secret:true,lamb:1,coins:109,shards:2,collected:old.collected,seal:true,neverPasture:true});
+    young:[],secret:true,lamb:1,coins:109,shards:2,collected:old.collected,seal:false,neverPasture:true});
   await trailFlockToExit(j);await returnPier(j);
   expect((await trailStored(page)).collected.filter((k:string)=>k===secret)).toEqual([secret]);
 });

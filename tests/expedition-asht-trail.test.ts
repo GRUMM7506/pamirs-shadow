@@ -130,7 +130,7 @@ test('both authored false faces are dry, hide previews and never show a map secr
   const {map,ents}=parseRoom(trail), pm=parseRoom(pier).map;
   for(const b of boundaries(trail))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),x+','+y).toBe(x===179&&y>=23&&y<=27?T.FAKE:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(y>=23&&y<=27&&x===179?T.FAKE:y>=23&&y<=27&&x===0?T.EMPTY:T.SOLID);
   }
   expect(ents.filter(x=>x.type==='lamb')).toMatchObject([{id:'trail',x:116,y:42}]);
   expect(ents.filter(x=>x.type==='secret')).toMatchObject([{key:ASHT_TRAIL_SECRET,x:175,y:23,w:5,h:5,concealSense:true}]);
@@ -146,7 +146,7 @@ test('both authored false faces are dry, hide previews and never show a map secr
   expect(discovered).toBeTypeOf('string');
   expect(discovered).toBe(back.hidden.find(d=>d.to===pier.id)?.key);
   expect(back.hintedSecrets).toEqual([]);
-  expect(EXPEDITION.some(r=>r.id==='a_pasture')).toBe(false);
+  expect(back.doors.filter(d=>d.to==='a_pasture')).toHaveLength(1);
 });
 
 
@@ -168,9 +168,11 @@ test('legacy Continue preserves completed receipts, and unverified address retur
   }
 },25000);
 
-test('the last reachable western pocket remains a wall even with an old lamb and Dash owned',()=>{
+test('Trail flock west now has the ordinary dry Pasture path, even in a legacy Dash save',()=>{
   const s=newSave();s.abilities=['dash'];s.flags[ASHT_TRAIL_LAMB]=1;
-  const j=fixture(s,'a_trail',114.5,42.375,false);j.tick(10);j.tick(30,'left');j.tick(2);j.tick(1,'left','dash');j.tick(60,'left');
-  expect([j.p.def.id,j.p.hp,j.p.save.collected],j.status()).toEqual(['a_trail',5,[]]);
-  expect(j.x()).toBeGreaterThan(113);
+  const j=fixture(s,'a_trail',8.5,27.375,false);j.tick(10);j.tick(1,'left','dash');
+  j.until(()=>j.p.def.id==='a_pasture',110,'left');
+  expect([j.p.def.id,foot(j),j.p.hp,j.p.save.collected],j.status()).toEqual(['a_pasture',28,5,[]]);
+  j.until(()=>j.p.def.id==='a_trail',100,'right');
+  expect(foot(j),j.status()).toBe(28);
 });
