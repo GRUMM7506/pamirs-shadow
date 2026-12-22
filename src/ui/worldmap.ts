@@ -1,3 +1,5 @@
+import {isUnderDropPair,underDropPassKnown,underDropSeamKey} from '../story/expedition-under-drop-receipt';
+import {UNDER_DROP_ROOM} from '../world/under-drop-route';
 import {isAuthoredAshtTrail,ASHT_TRAIL_SECRET} from '../world/asht-trail-route';
 import {isAuthoredTugaiOxbow,TUGAI_OXBOW_SECRET} from '../world/tugai-oxbow-route';
 import {PAMIR_ROAD_CACHE,isAuthoredPamirRoad} from '../world/pamir-road-letter';
@@ -164,6 +166,8 @@ export const MAP_SECRET = '#ff8ad0';
 export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy: number, cw: number, ch: number, t: number, markers: boolean): void {
   const cur = p.def.id;
   const all = roomInfos();
+  const under=expedition&&!atlas&&!p.rush;
+  const underSeam=under?underDropSeamKey(all.get(FANN_ROOTS_ROOM)?.def,all.get(UNDER_DROP_ROOM)?.def):undefined;
   for (const info of all.values()) {
     const d = info.def;
     const k = known(p, d);
@@ -212,7 +216,9 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     };
     // тайные ходы — рыжие перемычки, и только те, которыми уже ходили
     for (const dr of info.hidden) {
-      if (!p.save.flags[dr.key ?? passKey(d.id, dr.to)]) continue;
+      if(under&&isUnderDropPair(d.id,dr.to)){
+        if(dr.key!==underSeam||!underDropPassKnown(p.save.flags,underSeam))continue;
+      }else if(!p.save.flags[dr.key??passKey(d.id,dr.to)])continue;
       ctx.fillStyle = MAP_SECRET;
       bridge(dr);
     }

@@ -173,7 +173,7 @@ const px = (c: C2, x: number, y: number, col: string, w = 1, h = 1): void => {
 };
 
 /** Запечь слои комнаты: задний (стены-фон) и передний (твёрдая масса, платформы, шипы, декор). */
-export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null, softenBack = false): RoomLayers {
+export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null, softenBack = false, bareFakeSurface?: readonly [left:number,right:number,y:number]): RoomLayers {
   const z = ZONES[zid];
   const W = map.pw;
   const H = map.ph;
@@ -748,7 +748,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         }
         // предметы на поверхности
         // предметы стоят позади героя — в заднем слое
-        if (above === T.EMPTY) topDecor(bc, z, zid, tx, ty, X, Y, seed, glows, solidAt, salty(tx, ty), z.material === 'adobe' && openSky(tx, ty));
+        const undecoratedVeil=t===T.FAKE&&bareFakeSurface&&ty===bareFakeSurface[2]&&tx>=bareFakeSurface[0]&&tx<=bareFakeSurface[1];
+        if(above===T.EMPTY&&!undecoratedVeil)topDecor(bc,z,zid,tx,ty,X,Y,seed,glows,solidAt,salty(tx,ty),z.material==='adobe'&&openSky(tx,ty));
         if (z.material === 'brick' && tx % 5 === 2) glows.push({ x: X + 8, y: Y + 1, r: 34, color: top0, a: 0.17, flicker: 0 });
       }
       if (openBot && below === T.EMPTY) {

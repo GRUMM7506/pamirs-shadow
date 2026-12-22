@@ -21,7 +21,7 @@ export function boltBoot(page:Page,room=air,save:Partial<SaveData>={},lang:Lang=
 }
 
 export function readBolt(page:Page,boxes:readonly Rect[]=[]){
-  return page.evaluate(({boxes,rock,water,latch,answered,dark,negative})=>{
+  return page.evaluate(({boxes,rock,water,fake,latch,answered,dark,negative,roots})=>{
     const w=window as unknown as W,p=w.__game.scene as Play,z=p.player;
     const gear=p.ents.filter(e=>!e.dead&&e.hittable&&Math.floor(e.x/16)===55&&Math.floor(e.y/16)===13)
       .map(e=>({x:e.x/16,y:e.y/16,cx:e.cx/16,cy:e.cy/16,hittable:e.hittable}));
@@ -37,10 +37,11 @@ export function readBolt(page:Page,boxes:readonly Rect[]=[]){
       collected:[...p.save.collected],ch:!!p.cam.lock,toast:p.toast?.raw??p.toast?.text??null,gear,signs,writes:w.__dripSaveWrites,
       prizes:p.def.ents?.filter(e=>['save','coins','heart','vessel','secret','shrine','merchant','chest'].includes(e.type)).map(e=>e.type)??[],
       camera:[p.cam.x/16,p.cam.y/16],
+      rootsDropConcealed:p.def.id===roots&&Array.from({length:4},(_,i)=>p.map.get(133+i,50)).every(t=>t===fake),
       buffers:boxes.map(([x,y,n,m])=>Array.from({length:n*m},(_,i)=>p.map.get(x+i%n,y+Math.floor(i/n))).every(v=>v===rock)),
       gates:p.map.solids.filter(s=>s.active&&!s.oneWay).map(s=>[s.x/16,s.y/16,s.w/16,s.h/16]),
     };
-  },{boxes,rock:T.SOLID,water:T.WATER,latch,answered,dark,negative});
+  },{boxes,rock:T.SOLID,water:T.WATER,fake:T.FAKE,latch,answered,dark,negative,roots});
 }
 
 export async function jumpTo(page:Page,j:WellNative,room:string,target:number,floor:number){

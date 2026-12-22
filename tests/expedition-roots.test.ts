@@ -1,8 +1,9 @@
+import {ROOTS_DROP_FACE} from '../src/world/under-drop-route';
 import { FANN_DRAIN_LATCH } from '../src/world/fann-drain';
 import { expect, test } from 'vitest';
 import { T } from '../src/engine/tilemap';
 import { maze, MAZE_LAYOUT as M } from '../src/world/expedition-maze';
-import { roots, ROOTS_LAYOUT as R } from '../src/world/expedition-roots';
+import { roots, makeFannRoots, ROOTS_LAYOUT as R } from '../src/world/expedition-roots';
 import { FANN_ROOTS_MASK, ROOTS_PURSE, ROOTS_SECRET, ROOTS_VESSEL, isAuthoredFannRoots } from '../src/world/fann-roots';
 import { previewOpenings } from '../src/world/preview-passages';
 import { boundaries, CELL_H, CELL_W, ownsTile, parseRoom } from '../src/world/room';
@@ -37,6 +38,7 @@ test('native d259 and d270 meet at the identical world seam and require no new k
 });
 
 test('the actual roof, mine and guarded arena connect; quiet checkpoint and old permanent rewards have real supports', () => {
+  const roots=makeFannRoots(true);
   expect(isAuthoredFannRoots(roots)).toBe(true);
   expect(roots.footprint).toEqual(FANN_ROOTS_MASK);
   expect(ownsTile(roots, 53, 38)).toBe(false);
@@ -45,7 +47,8 @@ test('the actual roof, mine and guarded arena connect; quiet checkpoint and old 
   for (const b of boundaries(roots)) for (let k = 0; k < b.length; k++) {
     const x = b.x + (b.dy ? k : 0), y = b.y + (b.dx ? k : 0);
     const open = y === 0 && x >= R.roof[0] && x <= R.roof[1] || x===0 && y>=23 && y<=27 || x===149 && y>=23 && y<=27 || y===R.bolt[2] && x>=R.bolt[0] && x<=R.bolt[1];
-    expect(map.get(x,y), `tile ${x},${y}`).toBe(open ? T.EMPTY : T.SOLID);
+    const [dropL,dropR,dropY]=ROOTS_DROP_FACE;
+    expect(map.get(x,y), `tile ${x},${y}`).toBe(y===dropY&&x>=dropL&&x<=dropR?T.FAKE:open?T.EMPTY:T.SOLID);
   }
   expect(ents.filter(e => e.type === 'gate')).toEqual([
     {type:'gate',x:148,y:23,h:5,flag:'fann_echo_addressed',style:'light'},

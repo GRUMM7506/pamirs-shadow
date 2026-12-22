@@ -101,7 +101,7 @@ test('Old Bolt • earn Echo in the actual Gallery, travel from Air and open bot
   expect(await readBolt(page)).toMatchObject({latch:1,writes:released.writes,...stable});
 
   await northToRoots(j);
-  expect(await readBolt(page,[edge.rootsBottom,edge.rootsOther])).toMatchObject({room:roots,buffers:[false,true],latch:1,echo:1,...stable});
+  expect(await readBolt(page,[edge.rootsBottom,edge.rootsOther])).toMatchObject({room:roots,buffers:[false,false],rootsDropConcealed:true,latch:1,echo:1,...stable});
   await expectGates(page,true,rootsGate);
   await j.capture(info,'bolt-root-genuine-reciprocal-after-release');
   await backFromRoots(j);
@@ -159,7 +159,7 @@ test('Old Bolt • Echo alone cannot enter from either old exterior; the origina
     await rootsToLower(rp,r);
     await r.drive([D,J],2);
     await r.drive([],42);
-    expect(await readBolt(rp,[edge.rootsBottom,edge.rootsOther])).toMatchObject({room:roots,feet:49,buffers:[false,true],echo:1,latch:0,...stable});
+    expect(await readBolt(rp,[edge.rootsBottom,edge.rootsOther])).toMatchObject({room:roots,feet:49,buffers:[false,false],rootsDropConcealed:true,echo:1,latch:0,...stable});
     expect((await readBolt(rp)).visited).not.toContain(bolt);
     await expectGates(rp,false,rootsGate);
     await r.capture(info,'bolt-roots-closed-plate-catches-real-drop');

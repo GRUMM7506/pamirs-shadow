@@ -44,6 +44,8 @@ import { hasHisorThroneCombatProof,hisorShadowWon } from '../world/hisor-throne-
 import { authoredHisorThroneEndingAuthorized } from './entities/authored-hisor-throne-finale';
 import {ashtFoldCheckpoint} from '../story/expedition-asht-fold-progress';
 import {ASHT_FOLD_ROOM,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../world/asht-fold-route';
+import {isUnderDropPair,underDropCheckpoint,underDropSeamKey} from '../story/expedition-under-drop-receipt';
+import {ROOTS_DROP_FACE,UNDER_DROP_ROOM} from '../world/under-drop-route';
 import { SONG } from './lore';
 import {ashtOrchardCheckpoint} from '../story/expedition-asht-orchard-progress';
 import {ASHT_ORCHARD_ROOM} from '../world/asht-orchard-route';
@@ -64,6 +66,7 @@ import { expeditionAshtCampArchitecture } from '../gfx/expedition-asht-camp';
 import { expeditionAshtSaltArchitecture } from '../gfx/expedition-asht-salt';
 import { expeditionAshtOrchardArchitecture } from '../gfx/expedition-asht-orchard';
 import { expeditionAshtFoldArchitecture } from '../gfx/expedition-asht-fold';
+import { expeditionUnderDropArchitecture } from '../gfx/expedition-under-drop';
 import { expeditionAshtPastureArchitecture, expeditionAshtTrailPastureBank } from '../gfx/expedition-asht-pasture';
 import { expeditionOxbowHeartCrown, expeditionTugaiHeartArchitecture, HEART_WATER } from '../gfx/expedition-tugai-heart';
 import { expeditionGroveWithDenArchitecture, expeditionTugaiDenArchitecture } from '../gfx/expedition-tugai-den';
@@ -280,13 +283,15 @@ const desktopCity = expedition && typeof navigator !== 'undefined' &&
   typeof matchMedia !== 'undefined' && matchMedia('(pointer: fine)').matches;
 const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers',
   desktopCity ? RENDER_CACHE_BUDGET.cityDesktop : RENDER_CACHE_BUDGET.rooms, { track: true });
-function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: number, scenery: ScenePlan | null): RoomLayers {
+function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: number, scenery: ScenePlan | null, rush=false): RoomLayers {
   const { id, zone, sceneryDensity } = def;
   const showVoid = expedition && !atlas && isAuthoredCrystal(def);
+  const quietVeil=expedition&&!atlas&&!rush&&id===FANN_ROOTS_ROOM&&underDropSeamKey(def,getRoom(UNDER_DROP_ROOM))
+    ?ROOTS_DROP_FACE:undefined;
   let h = 0x811c9dc5;
   for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
   if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
-  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}:${showVoid ? 'cutout' : '-'}`;
+  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}:${showVoid ? 'cutout' : '-'}${quietVeil?':quiet-drop':''}`;
   const hit = BAKED.get(key);
   if (hit) return hit;
   // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
@@ -295,7 +300,7 @@ function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: n
   const mine = isFannMine(id);
   const distances = (map.pw + TILE * 2) * (map.ph + TILE * 2) * 4 + (mine ? map.pw * map.ph * 2 : 0);
   BAKED.prepare(pixels * 2 + distances);
-  const layers = bakeRoom(map, zone, back, seed, scenery, mine);
+  const layers = bakeRoom(map, zone, back, seed, scenery, mine,quietVeil);
   // The classic painter uses fixed local beams in this room. The authored
   // mine bakes the new supports from its own geometry instead.
   if (!(expedition && (isAuthoredFannAscent(def) || isAuthoredFannGallery(def) || (!atlas && (isAuthoredFannEcho(def) || isAuthoredFannWell(def) || isAuthoredFannDark(def) || isAuthoredFannDrain(def)))))) paintFannMine(layers, id, map);
@@ -691,6 +696,7 @@ export class Play implements Scene, PlayerHost {
         : id === CRYSTAL_ROOM ? crystalCheckpoint(this.save.flags)
           : id === WING_SHRINE_ROOM ? wingCheckpoint(this.save.flags)
             : id === FANN_MAZE_ROOM ? mazeCheckpoint(this.save.flags)
+              : id === UNDER_DROP_ROOM ? underDropCheckpoint(this.save,underDropSeamKey(getRoom(FANN_ROOTS_ROOM),getRoom(id)))
               : id === FANN_ROOTS_ROOM ? rootsCheckpoint(this.save.flags)
                 : id === FANN_ASCENT_ROOM ? ascentCheckpoint(this.save.flags)
                   : id === FANN_GALLERY_ROOM ? galleryCheckpoint(this.save.flags)
@@ -860,7 +866,7 @@ export class Play implements Scene, PlayerHost {
       for(let y=s.y;y<s.y+s.h;y++)if(this.map.get(s.x,y)===T.BREAK)this.map.set(s.x,y,T.EMPTY);
     }
     this.scenery = this.planScene(back);
-    this.layers = bakeCached(def, this.map, back, def.x * 31 + def.y * 17, this.scenery);
+    this.layers = bakeCached(def, this.map, back, def.x * 31 + def.y * 17, this.scenery,!!this.rush);
     // В помещении дальний фон закрыт стенами; его запечка и удержание здесь не нужны.
     this.bg = def.indoor ? null : getBackground(def.zone);
     // Подготовка соседней зоны могла вытеснить запись из кеша, но активный слой ещё у сцены.
@@ -1208,7 +1214,12 @@ export class Play implements Scene, PlayerHost {
     const hidden=roomInfos().get(this.def.id)?.hidden.find(h=>h.side===dir&&h.to===next.id&&Math.abs(h.pos-along)<span &&
       (h.edge===undefined||h.edge===(dir==='l'?cx+1-this.def.x:dir==='r'?cx-this.def.x:dir==='u'?cy+1-this.def.y:cy-this.def.y)));
     if(hidden){
-      this.save.flags[hidden.key??passKey(this.def.id,next.id)]=1;
+      const key=hidden.key??passKey(this.def.id,next.id);
+      const under=expedition&&!atlas&&!this.rush&&isUnderDropPair(this.def.id,next.id);
+      if(!under)this.save.flags[key]=1;
+      else if((this.save.flags[key]??0)<=0&&
+        key===underDropSeamKey(this.def.id===FANN_ROOTS_ROOM?this.def:next,this.def.id===UNDER_DROP_ROOM?this.def:next))
+        this.save.flags[key]=1;
       const campPass=expedition&&!atlas&&!this.rush&&campLedgeSealOpen(this.save)&&
         (isAuthoredPamirCamp(this.def)&&next.id==='v_ledge'||this.def.id==='v_ledge'&&isAuthoredPamirCamp(next));
       if(campPass&&!this.save.collected.includes(CAMP_LEDGE_PASSAGE_KEY)){
@@ -1772,7 +1783,8 @@ export class Play implements Scene, PlayerHost {
     const galleryArt = expedition && !atlas && !this.rush
       ? expeditionObservatoryShutterArchitecture(this.def) ?? expeditionObservatoryBeaconArchitecture(this.def) ?? expeditionWatchSaddleArchitecture(this.def) ?? expeditionTugaiPoplarsArchitecture(this.def) ?? expeditionTugaiSwampArchitecture(this.def)
       : undefined;
-    const roomArt = ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
+    const underArt = expedition && !atlas && !this.rush ? expeditionUnderDropArchitecture(this.def) : undefined;
+    const roomArt = underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     if (roomArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: roomArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
@@ -1828,7 +1840,7 @@ export class Play implements Scene, PlayerHost {
       back = new Uint8Array(back.length);
       for (let i = 0; i < back.length; i++) back[i] = this.room.map.data[i] === T.SOLID ? 0 : 1;
     }
-    this.layers = bakeCached(this.def, this.map, back, this.def.x * 31 + this.def.y * 17, this.scenery);
+    this.layers = bakeCached(this.def, this.map, back, this.def.x * 31 + this.def.y * 17, this.scenery,!!this.rush);
     this.measureRoom();
   }
 
@@ -2345,6 +2357,9 @@ export class Play implements Scene, PlayerHost {
               this.player.cy > y - TILE && this.player.cy < y + h + TILE) continue;
           ctx.drawImage(this.layers.fake, x, y, w, h, x - camX, y - camY, w, h);
         }
+        // Entering the old Roots alcove must not dissolve the separate hidden floor.
+        if(!atlas&&!this.rush&&this.def.id===FANN_ROOTS_ROOM&&underDropSeamKey(this.def,getRoom(UNDER_DROP_ROOM)))
+          keepRootsDropVeil(ctx,this.layers.fake,this.player.body,camX,camY);
       }
     }
     // Маскировка тайника получает тот же туман, что обычная стена: проём не выдаёт себя пятном.
@@ -2524,6 +2539,15 @@ export class Play implements Scene, PlayerHost {
         if (this.map.data[ty * this.map.w + tx] === T.LAVA && this.map.get(tx, ty - 1) !== T.LAVA) L.add(tx * TILE + 8, ty * TILE, 64, '#ff6a1a', 0.5, 0.2);
       }
   }
+}
+
+/** Repaint at most the four original FAKE tiles, never bake/storage-allocate another room layer. */
+export function keepRootsDropVeil(ctx:CanvasRenderingContext2D,fake:HTMLCanvasElement,
+  body:{x:number;y:number;w:number;h:number},camX:number,camY:number):void {
+  const [l,r,y]=ROOTS_DROP_FACE,left=l*TILE,top=y*TILE,right=(r+1)*TILE,bottom=top+TILE;
+  if(body.x<right&&body.x+body.w>left&&body.y<bottom&&body.y+body.h>top)return;
+  const sx=Math.max(left,camX),sy=Math.max(top,camY),w=Math.min(right,camX+VIEW_W+1)-sx,h=Math.min(bottom,camY+VIEW_H+1)-sy;
+  if(w>0&&h>0)ctx.drawImage(fake,sx,sy,w,h,sx-camX,sy-camY,w,h);
 }
 
 /** Отрисовать видимую часть запечённого слоя. */
