@@ -15,6 +15,11 @@ export const POPLARS_ROOTS=[
   [53,14,59,15],[53,17,59,18],[44,17,37,16],[42,20,37,19],[40,23,37,19],
   [41,26,41,32],[52,26,55,29],
 ] as const;
+// The Den trail passes through the old x37/f19 socket. Both beams still land on its real sill.
+export const POPLARS_DEN_CROWN_ROOTS=[
+  [42,20,38,23],[40,23,37,23],
+] as const;
+type RootSocket=readonly [number,number,number,number];
 export const POPLARS_TREES=[[69,11,48,.92],[87,11,91,.71]] as const;
 export const POPLARS_POCKET_BACK='#292419';
 
@@ -50,7 +55,13 @@ export function expeditionTugaiPoplarsArchitecture(room:RoomDef){
   if(!isAuthoredTugaiPoplars(room))return undefined;
   const tile=(x:number,y:number)=>room.rows[y]?.[x];
   const trees=POPLARS_TREES.filter(([x,f])=>tile(x,f)==='#'&&tile(x,f-1)==='.');
-  const roots=POPLARS_ROOTS.filter(([x,f,sock,rock])=>tile(x,f)==='='&&tile(sock,rock)==='#');
+  const roots=POPLARS_ROOTS.flatMap((k):RootSocket[]=>{
+    const [x,f,sock,rock]=k;
+    if(tile(x,f)!=='=')return [];
+    if(tile(sock,rock)==='#')return [k];
+    const sill=POPLARS_DEN_CROWN_ROOTS.find(([ax,ay,sx,sy])=>x===ax&&f===ay&&tile(sx,sy)==='#');
+    return sill?[sill]:[];
+  });
   const [bl,bt,br,bb]=L.blind;
   const pocket=Array.from({length:bb-bt+1},(_,i)=>bt+i).every(y=>
     Array.from({length:br-bl+1},(_,i)=>bl+i).every(x=>tile(x,y)==='?'));
@@ -69,7 +80,7 @@ export function expeditionTugaiPoplarsArchitecture(room:RoomDef){
     for(const [x,f,seed,size] of trees)drawTuranga(c,at(x+.5),at(f),seed,size);
     for(const [x,f,rock,y] of roots){
       const left=rock<x;
-      const ax=at(x+.5),ay=at(f)+5,sx=at(rock+(left?.97:.12)),sy=at(y+.42);
+      const ax=at(x+.5),ay=at(f)+5,sx=at(rock+(left?.97:.12)),sy=at(y+(f===23&&x===40&&y===23&&rock===37?.8:.42));
       // Narrow, matte works behind player; a broken edge remains visibly real and passable.
       c.fillStyle='#4a4438';line(c,ax,ay,sx,sy,6);
       c.fillStyle='#796c52';line(c,ax,ay-1,sx,sy-1,1);

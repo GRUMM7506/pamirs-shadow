@@ -72,7 +72,8 @@ function jump(j:Walker,to:number,floor:number,doubleAt=0){
 
 import {T} from '../src/engine/tilemap';
 import {Hopper} from '../src/game/entities/enemies';
-import {CoinCache} from '../src/game/entities/items';
+import {CoinCache,Upgrade} from '../src/game/entities/items';
+import {TUGAI_DEN_HEART} from '../src/world/tugai-den-route';
 import {TUGAI_POPLAR_PURSES} from '../src/world/tugai-poplar-route';
 
 function drop(j:Walker,floor:number){
@@ -159,11 +160,42 @@ test('Hopper gives a true windup before the leap, and backing on the dry root st
   expect(hopper.cx/TILE).toBeGreaterThanOrEqual(43);
 },25000);
 
-test('Den remains stone under walking and native Dash',()=>{
-  const s=newSave();s.abilities=['dash'];s.flags['boss:boar']=1;
+test('the new Den seam accepts native walking and Dash without disturbing the old purses',()=>{
+  for(const dash of [false,true]){
+    const s=newSave();
+    if(dash)s.abilities=['dash'];
+    const j=fixture(s,'t_poplars',11.5,22.375,false);j.tick(8);
+    expect(foot(j),j.status()).toBe(23);
+    align(j,5.5);
+    expect(foot(j),j.status()).toBe(25);
+    drop(j,28);
+    if(dash){j.tick(2);j.tick(1,'left','dash');expect(j.p.player.state).toBe('dash');}
+    j.until(()=>j.p.def.id==='t_den',95,'left');j.tick(18);
+    expect([foot(j),j.p.hp,j.p.lockedDoors],j.status()).toEqual([11,5,false]);
+    j.until(()=>j.p.def.id==='t_poplars',120,'right');j.tick(10);
+    expect([foot(j),j.p.hp,s.collected,s.coins],j.status()).toEqual([28,5,[],0]);
+  }
+},25000);
+
+test('the old Boar receipt lets a real walker reach the supported shard inside cover only',()=>{
+  const s=newSave();s.bosses=['boar'];
+  const j=fixture(s,'t_poplars',6.5,27.375,false);j.tick(10);
+  j.until(()=>j.p.def.id==='t_den',95,'left');j.tick(12);
+  const item=j.p.ents.find((e):e is Upgrade=>e instanceof Upgrade)!;
+  expect(item.key).toBe(TUGAI_DEN_HEART);
+  const glow=vi.spyOn(j.p.lightLayer,'add');
+  item.lights(j.p);
+  expect(glow).not.toHaveBeenCalled();
+  expect(s.heartShards).toBe(0);
+  walk(j,15.5,650);j.tick(25);
+  expect([foot(j),j.p.hp,s.heartShards,s.collected],j.status()).toEqual([15,5,1,[TUGAI_DEN_HEART]]);
+},25000);
+
+test('the Den path goes above, not through, the original cache wall',()=>{
+  const s=newSave();s.abilities=['dash'];
   const j=fixture(s,'t_poplars',24.5,27.375,false);j.tick(10);
   j.tick(130,'left');j.tick(3);j.tick(1,'left','dash');j.tick(52,'left');
-  expect([j.p.def.id,j.p.hp,j.p.map.get(0,25)],j.status()).toEqual(['t_poplars',5,T.SOLID]);
+  expect([j.p.def.id,j.p.hp,j.p.map.get(10,25)],j.status()).toEqual(['t_poplars',5,T.SOLID]);
 },25000);
 
 test('valid old Tugai quest checkpoint retains balance, receipts and safe footing, invalid address uses the Reed fallback',async()=>{
@@ -184,17 +216,21 @@ test('live grove has exact narrow map faces and preserves the precise reciprocal
   const {boundaries,checkRoomShape,parseRoom}=await import('../src/world/room');
   const {previewOpenings}=await import('../src/world/preview-passages');
   const get=(id:string)=>EXPEDITION.find(r=>r.id===id);
-  const d=get('t_poplars')!,reeds=get('t_reeds')!,{map,ents}=parseRoom(d);
+  const d=get('t_poplars')!,reeds=get('t_reeds')!,den=get('t_den')!,{map,ents}=parseRoom(d);
   expect([d.x,d.y,d.footprint]).toEqual([10,9,['0111','1100','0111']]);
   expect(checkRoomShape(d)).toEqual([]);
   for(const b of boundaries(d))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe((x>=73&&x<=76&&y===0)||(x===119&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe((x>=73&&x<=76&&y===0)||(x===119&&y>=6&&y<=10)||(x===0&&y>=23&&y<=27)?T.EMPTY:T.SOLID);
   }
   expect(ents.filter(e=>e.type==='enemy')).toMatchObject([{kind:'hopper',x:51,y:25}]);
   expect(ents.filter(e=>e.type==='coins').map(e=>e.key)).toEqual(TUGAI_POPLAR_PURSES.map(p=>p.key));
   expect(ents.some(e=>e.type==='secret'||e.type==='save')).toBe(false);
-  expect(['t_den','t_oxbow'].map(get)).toEqual([undefined,undefined]);
+  expect(get('t_oxbow')).toBeUndefined();
+  for(const seam of [previewOpenings(d,den,-1,1),previewOpenings(den,d,3,0)]){
+    expect(seam).toHaveLength(4);
+    expect(seam.every(s=>!s.verticalTravel&&s.gates.length===0)).toBe(true);
+  }
   for(const seam of [previewOpenings(reeds,d,3,4),previewOpenings(d,reeds,2,-1)]){
     expect(seam).toHaveLength(3);
     expect(seam.every(s=>s.verticalTravel&&s.gates.length===0)).toBe(true);

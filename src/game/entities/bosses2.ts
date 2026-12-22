@@ -1,3 +1,8 @@
+import {TILE} from '../../config';
+import {T} from '../../engine/tilemap';
+import {paintDenHoofTell} from '../../gfx/expedition-tugai-den';
+import {expedition,atlas} from '../../world/expedition-mode';
+import {isAuthoredTugaiDen,TUGAI_DEN_LAYOUT} from '../../world/tugai-den-route';
 /**
  * Стражи вне песни — Тигровая балка. Они не нужны для концовки: это испытание для тех, кто свернул с тропы.
  * Секач берёт напором (таран, комья, клыки, подсвинки), Албасты — хитростью (нырок, огни, трясина, колья).
@@ -152,9 +157,17 @@ export class Boar extends Boss {
   private runs = 0;
   private last = -1;
   private squeals = 0;
+  readonly authored:boolean;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 46, 30, 62);
+    const authored=expedition&&!atlas&&!p.rush&&isAuthoredTugaiDen(p.def);
+    super(p, tx, ty, 46, 30, authored?27:62);
+    this.authored=authored;
+    if(authored)this.touchDamage=0;
   }
+  override shouldWake(p:Play):boolean{
+    return this.authored?p.player.cx<TUGAI_DEN_LAYOUT.wake*TILE&&p.player.bottom===TUGAI_DEN_LAYOUT.lane[2]*TILE&&p.player.onGround:super.shouldWake(p);
+  }
+
   override fight(p: Play): void {
     const pl = p.player;
     const dx = pl.cx - this.cx;
@@ -243,7 +256,7 @@ export class Boar extends Boss {
         const n = this.phase;
         if (this.stateT >= 34 && this.squeals < n && (this.stateT - 34) % 32 === 0) {
           const fromL = this.squeals % 2 === 0 ? pl.cx > p.map.pw / 2 : pl.cx <= p.map.pw / 2;
-          p.ents.push(new Piglet(fromL ? 150 : p.map.pw - 40, floor, fromL ? 1 : -1));
+          p.ents.push(new Piglet(this.authored?(fromL?33:72)*TILE:fromL ? 150 : p.map.pw - 40, floor, fromL ? 1 : -1));
           this.squeals++;
           sound.sfx('screech', 1.8, 0.4);
         }
@@ -253,7 +266,7 @@ export class Boar extends Boss {
       case 5:
         // оглушён: искры из глаз, окно для ударов
         if (this.stateT % 8 === 0) p.parts.spawn(this.cx + this.facing * 12 + p.rng.range(-6, 6), this.y - 2, p.rng.range(-0.5, 0.5), -0.9, 24, '#ffd46b', 1, 0.04, PK.GLOW);
-        if (this.stateT > 74 - this.phase * 8) this.setState(0);
+        if (this.stateT > (this.authored?106:74) - this.phase * 8) this.setState(0);
         break;
       case 6:
         if (this.stateT > 30 - this.phase * 4) this.setState(0);
@@ -273,6 +286,7 @@ export class Boar extends Boss {
     const st0 = this.state;
     const f0 = this.facing;
     super.update(p);
+    if(this.authored)this.touchDamage=this.awake&&this.introT===0&&this.dyingT===0&&this.state===1&&this.stateT>=36?1:0;
     this.dress(p, st0, f0);
   }
   override onHit(p: Play, dmg: number, dir: number, kind: Parameters<Boss['onHit']>[3]): boolean {
@@ -349,6 +363,13 @@ export class Boar extends Boss {
     p.lightLayer.add(ex, ey, this.phase === 3 ? 20 : 16, c, this.windup > 0 ? 1 : 0.75, 0.1);
     // тёплый отсвет на холке: в тёмном логове туша не тонет в лесу
     p.lightLayer.add(this.cx + this.facing * 2, this.y + this.h - 26, 40, '#e0b078', 0.06, 0, false, true);
+  }
+  override renderFx(ctx:CanvasRenderingContext2D,p:Play,camX:number,camY:number):void {
+    super.renderFx(ctx,p,camX,camY);
+    if(!expedition||atlas||p.rush||p.bossActive!==this||!isAuthoredTugaiDen(p.def)||
+      !this.awake||this.introT>0||this.dyingT>0||this.state!==1||this.stateT>=36)return;
+    paintDenHoofTell(ctx,this.cx,this.y+this.h,this.facing,this.stateT,camX,camY,
+      (x,f)=>p.map.get(x,f)===T.SOLID&&p.map.get(x,f-1)===T.EMPTY);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;

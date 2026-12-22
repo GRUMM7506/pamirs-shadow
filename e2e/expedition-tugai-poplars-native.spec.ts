@@ -22,7 +22,7 @@ test('Turanga Grove • actual no-ability old Camp and Reeds entrance, dry over 
   expect(reedsBefore).toMatchObject({room:reeds,stones:{reeds:false,reedFoliage:true,reedCity:true},oldReedPurseExists:true});
   await reedsIntoGrove(j,()=>j.capture(info,'126-actual-reeds-lower-shaft-and-supported-reciprocal-treads'));
   const arrived=await readPoplars(page);
-  expect(arrived).toMatchObject({room:poplars,stones:{grove:false,den:true,swamp:false,oxbow:true},abilities:[],coins:old.coins,
+  expect(arrived).toMatchObject({room:poplars,stones:{grove:false,den:false,swamp:false,oxbow:true},abilities:[],coins:old.coins,
     collected:old.collected,...healthy});
   expect(arrived.pouches.map(e=>e.key).sort()).toEqual([...oldPouches].sort());
   expect(arrived.pouches.every(e=>e.concealed)).toBe(true);
@@ -41,32 +41,33 @@ test('Turanga Grove • actual no-ability old Camp and Reeds entrance, dry over 
   for(const neighbor of future)expect(back.visits).not.toContain(neighbor);
 });
 
-test('Turanga Grove • earned and historical Dash do not force unreleased Den or alternate faces',async({page},info)=>{
+test('Turanga Grove • the old purse corridor cannot bypass the real Den entrance, even with Dash',async({page},info)=>{
   test.setTimeout(100_000);
   const j=await poplarsBoot(page,reeds,{abilities:['dash','double','hook','light','swim','wall','pogo'],
     flags:{[survey]:0,[postal]:1,'boss:boar':1,t_survey_route:1},collected:['old-pamir-unrelated',...oldPouches]});
   await j.boot();
   await reedsIntoGrove(j);
   await groveLowerBank(j);
-  await groveCacheOuter(page,j);
-  // The true stopper starts at x13. Walking and a real Dash cannot cross
-  // it to the project's farther Den face. This slot owns both old packs.
+  await groveCacheOuter(j);
+  // The true stopper starts at x13 inside the purse recess. The open Den
+  // belongs to a separate lower-bank descent from the crown.
   await j.walk(15.5,.24);
   await j.drive([L],62);
   const walked=await readPoplars(page);
-  expect(walked).toMatchObject({room:poplars,stones:{den:true,swamp:false,oxbow:true},...healthy});
+  expect(walked).toMatchObject({room:poplars,stones:{den:false,swamp:false,oxbow:true},...healthy});
   await j.drive([],7);
   await j.drive([L,DASH],1);
   const pulse=await readPoplars(page);
   expect(pulse.dashCooldown).toBeGreaterThan(walked.dashCooldown);
   await j.drive([L],45);
   const dashed=await readPoplars(page);
-  expect(dashed).toMatchObject({room:poplars,stones:{den:true,swamp:false,oxbow:true},...healthy});
+  expect(dashed).toMatchObject({room:poplars,stones:{den:false,swamp:false,oxbow:true},...healthy});
+  expect(dashed.x).toBeCloseTo(14.3125,1);
   expect(dashed.flags[survey]).toBe(0);
   expect(dashed.visits).not.toContain(den);
   expect(dashed.preview).not.toBe(den);
   expect(dashed.collected).toEqual(walked.collected);
-  await j.capture(info,'126-actual-closed-den-stone-even-with-dash');
+  await j.capture(info,'129-grove-purse-stone-does-not-bypass-authored-den');
 });
 
 test('Turanga Grove • unsupported historic address does not unlock the Grove or spring either old reward',async({page})=>{
@@ -96,7 +97,7 @@ test('Turanga Grove • trusted Tajik one-thumb Down passes the real Reeds apert
     for(let i=0;i<16&&(await readPoplars(page)).room!==poplars;i++)await advance(6);
     await touch.release(false,advance);
     await j.drive([],20);
-    expect(await readPoplars(page)).toMatchObject({room:poplars,stones:{grove:false,den:true,swamp:false,oxbow:true},...healthy});
+    expect(await readPoplars(page)).toMatchObject({room:poplars,stones:{grove:false,den:false,swamp:false,oxbow:true},...healthy});
     const after=await read();
     expect(after).toMatchObject({synthetic:0,keyboard:before.keyboard,maxActive:1});
     expect(after.trusted.pointerdown??0).toBeGreaterThan(before.trusted.pointerdown??0);
@@ -111,7 +112,7 @@ test('Turanga Grove • hidden purse does not appear or mint money on the main l
   await j.boot();
   await reedsIntoGrove(j);
   await groveLowerBank(j);
-  await groveCacheOuter(page,j);
+  await groveCacheOuter(j);
   await j.walk(22.45,.15);
   const before=await readPoplars(page);
   expect(before).toMatchObject({room:poplars,coins:41,sense:true});
@@ -129,7 +130,7 @@ test('Turanga Grove • intentional blind-root entry pays exactly the two separa
   await j.boot();
   await reedsIntoGrove(j);
   await groveLowerBank(j);
-  await groveCacheOuter(page,j);
+  await groveCacheOuter(j);
   await j.walk(25.65,.15);
   await j.drive([LIGHT],56); // Outside the fake tile, with actual lamp and Sense.
   const exterior=await readPoplars(page);
@@ -165,7 +166,7 @@ test('Turanga Grove • intentional blind-root entry pays exactly the two separa
   await j.boot();
   await reedsIntoGrove(j);
   await groveLowerBank(j);
-  await groveCacheOuter(page,j);
+  await groveCacheOuter(j);
   await j.walk(16.5,.22);
   expect(await readPoplars(page)).toMatchObject({room:poplars,pouches:[],coins:51,collected:both.collected,...healthy});
 });

@@ -1,3 +1,4 @@
+import {isAuthoredTugaiDen,tugaiBoarWon} from '../../world/tugai-den-route';
 import { hasHisorThroneEnding } from '../hisor-throne-ending';
 /**
  * Стражи — 6 боссов + финальный. У каждого: арена с запертыми дверями, полноэкранное имя,
@@ -949,7 +950,7 @@ export abstract class Boss extends Enemy {
 
   finish(p: Play): void {
     this.dead = true;
-    if (p.hitsTaken === this.hitsAtWake) unlockAchievement('flawless');
+    if (p.hitsTaken === this.hitsAtWake && !(this.bossId==='boar'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiDen(p.def))) unlockAchievement('flawless');
     p.save.flags['boss:' + this.bossId] = 1;
     if (!p.save.bosses.includes(this.bossId)) p.save.bosses.push(this.bossId);
     p.bossActive = null;
@@ -4812,7 +4813,8 @@ export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | n
   const authoredDark = id==='dark' && expedition && !atlas && !p.rush && isAuthoredFannDark(p.def);
   const authoredPeak = id==='leopard' && expedition && !atlas && !p.rush && isAuthoredPamirPeak(p.def);
   const authoredShadow = id==='shadow' && expedition && !atlas && !p.rush && isAuthoredHisorThrone(p.def);
-  if (authoredDark ? darkWon(p.save.flags,p.save.bosses)
+  const authoredBoar=id==='boar'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiDen(p.def);
+  if (authoredBoar?tugaiBoarWon(p.save):authoredDark ? darkWon(p.save.flags,p.save.bosses)
     : authoredPeak ? pamirLeopardWon(p.save) : authoredShadow ? hisorShadowWon(p.save)||hasHisorThroneEnding(p.save) : p.save.flags['boss:' + id]) return null;
   // Direct room reloads and list-only older Expedition slots agree, even
   // when the constructor migration has not rehydrated the equivalent flag.

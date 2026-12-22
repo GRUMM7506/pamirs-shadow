@@ -146,9 +146,12 @@ export async function groveQuietBankToRoof(page:Page,j:WellNative){
   await j.walk(74.5,.23);
   return straightUp(j,poplars,8);
 }
-export async function groveCacheOuter(page:Page,j:WellNative){
+export async function groveCacheOuter(j:WellNative){
   await j.walk(40.6,.23);
-  await hopToward(page,j,poplars,34.5,28);
+  // Walk down from the old undercut instead of jumping onto the new crown.
+  await j.walk(38.5,.22);
+  await j.drive([],22);
+  await j.stand(poplars,28);
   await j.walk(24.55,.22);
   return j.stand(poplars,28);
 }

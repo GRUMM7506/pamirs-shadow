@@ -16,6 +16,7 @@ import { isAuthoredHisorTower } from '../src/world/expedition-hisor-tower';
 import { isAuthoredReedSea,REED_SEA_LAYOUT,REED_SEA_PURSE } from '../src/world/expedition-reed-sea';
 import { isAuthoredTugaiPoplars, TUGAI_POPLAR_PURSES } from '../src/world/tugai-poplar-route';
 import { isAuthoredTugaiCamp, TUGAI_CAMP_LAYOUT } from '../src/world/expedition-tugai-camp';
+import { isAuthoredTugaiDen,TUGAI_DEN_HEART,TUGAI_DEN_LAYOUT } from '../src/world/tugai-den-route';
 import { isAuthoredTugaiSwamp, TUGAI_SWAMP_LAYOUT, TUGAI_SWAMP_HEART } from '../src/world/tugai-swamp-route';
 import { expect, test } from 'vitest';
 import { EXPEDITION } from '../src/world/expedition';
@@ -96,6 +97,16 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         const {x,y}=DRIP_CACHE;
         expect([e.x,e.y,e.purse,e.amount,e.key],label).toEqual([x,y,true,5,'coins:k_drip:15,8']);
         expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
+        expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
+      if (isAuthoredTugaiDen(room) && e.type==='heart' && e.key===TUGAI_DEN_HEART) {
+        // Same geometric rule as other deliberate pockets: two masked body
+        // tiles above genuine stone, with exactly one upgraded legacy shard.
+        const [x,y]=TUGAI_DEN_LAYOUT.heart;
+        expect([e.x,e.y,e.concealed,e.key],label).toEqual([x,y,true,'heart:t_den:3,14']);
+        expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.FAKE,T.FAKE,T.SOLID]);
+        expect(ents.filter(r=>r.type==='heart'),label).toHaveLength(1);
         expect(ents.some(r=>r.type==='secret'),label).toBe(false);
         continue;
       }

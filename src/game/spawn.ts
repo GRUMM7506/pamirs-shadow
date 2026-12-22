@@ -1,3 +1,4 @@
+import {isAuthoredTugaiDen,tugaiBoarWon,tugaiDenHeartEntered,TUGAI_DEN_HEART,TUGAI_DEN_LAYOUT} from '../world/tugai-den-route';
 import {isAuthoredTugaiSwamp,swampHeartEntered,TUGAI_SWAMP_HEART,TUGAI_SWAMP_LAYOUT} from '../world/tugai-swamp-route';
 import {isAuthoredTugaiPoplars,poplarCacheEntered,TUGAI_POPLAR_PURSES} from '../world/tugai-poplar-route';
 import {CAMP_LEDGE_SEAL_FLAG,isPamirCampLedge,LEDGE_CAMP_FACE} from '../world/pamir-camp-route';
@@ -158,6 +159,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'vessel': {
       const key = collected(def.type);
       if(!key)return null;
+      if(def.type==='heart'&&key===TUGAI_DEN_HEART&&expedition&&!atlas&&isAuthoredTugaiDen(p.def)){
+        const [hx,hy]=TUGAI_DEN_LAYOUT.heart;
+        if(p.rush||def.concealed!==true||x!==hx||y!==hy)return null;
+        return new Upgrade(x,y,'heart',key,host=>tugaiBoarWon(host.save)&&!host.save.collected.includes(key)&&tugaiDenHeartEntered(host.player));
+      }
       if(def.type==='heart'&&key===TUGAI_SWAMP_HEART&&expedition&&!atlas&&isAuthoredTugaiSwamp(p.def)){
         const [hx,hy]=TUGAI_SWAMP_LAYOUT.heart;
         if(p.rush||def.concealed!==true||x!==hx||y!==hy)return null;
