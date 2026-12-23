@@ -1,3 +1,5 @@
+import { restArchitecture } from './expedition-rest';
+import { REST_ROOM } from '../world/rest-route';
 import { vaultArchitecture } from './expedition-vault';
 import { VAULT_ROOM } from '../world/vault-route';
 import { lineArchitecture } from './expedition-line';
@@ -135,7 +137,8 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   // Preview only the authored static stone/wood; no local shadow actors or saved trace.
   const linePaint=authoredFrom?lineArchitecture(room,getRoom(LINE_ROOM),{
     yard:getRoom('r_threshold_yard'),rail:getRoom('r_sogd_rail'),stairs:getRoom('l_home_stairs')},basePaint):basePaint;
-  const paint=authoredFrom?vaultArchitecture(room,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),linePaint):linePaint;
+  const vaultPaint=authoredFrom?vaultArchitecture(room,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),linePaint):linePaint;
+  const paint=authoredFrom?restArchitecture(room,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultPaint):vaultPaint;
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {

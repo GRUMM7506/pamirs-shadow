@@ -41,7 +41,7 @@ test('163 Vault: earn the real Threshold witness before Light, then cross Yard a
   expect(atDoor.tiles).toEqual([Array(5).fill(T.EMPTY)]);
   await j.capture(info,'163-pre-Light-native-west-Line-connector-distinct-from-Rail');
   await enterVault(j);
-  expect(await vaultRead(page,true)).toMatchObject({...near,opened:0,restFaceAllStone:true,grip:0});
+  expect(await vaultRead(page,true)).toMatchObject({...near,opened:0,restFaceAllAir:true,grip:0});
   expect((await lineRead(page)).visits).toContain(VAULT);
   await j.capture(info,'163-real-first-early-workshop-vault-entry');
   await j.walk(95.5,.22);await lineAt(j,VAULT,11);
@@ -74,7 +74,8 @@ test('163 Vault: both native witness colliders deny all unrelated proof and do n
   await j.capture(info,'163-Line-west-native-shutter-ignores-unrelated-proof');
   await verifyBlocked(j,{room:VAULT,x:114.5,feet:11,input:[R],side:'right',gate:[119,6,1,5],other:LINE});
   const wall=await lineRead(page,[[13,33,4,1]],true);
-  expect(wall.tiles).toEqual([Array(4).fill(T.SOLID)]);
+  expect(wall.tiles).toEqual([Array(4).fill(T.EMPTY)]);
+  expect(wall.gates).toContainEqual(expect.objectContaining({x:13,y:33,w:4,h:1,closed:true}));
   expect(wall.preview).not.toBe(REST);
   expect(wall.visits).not.toContain(REST);
   expect((await j.save()).flags[WITNESS]).toBe(-1);
@@ -162,7 +163,7 @@ test('163 Vault: real opposite airborne contacts, grounded left beam, one durabl
   expect((await vaultRead(page)).note?.show).toBe(0);
   await vaultToRealQuench(j);
   const quench=await vaultRead(page,true);
-  expect(quench).toMatchObject({room:VAULT,feet:31,opened:1,restFaceAllStone:true,hp:5,deaths:0,note:{
+  expect(quench).toMatchObject({room:VAULT,feet:31,opened:1,restFaceAllAir:true,hp:5,deaths:0,note:{
     text:'The tongs nicked the rim. After quenching, the water drained into a groove away from the walkway.',
   }});
   expect(quench.note!.show).toBeGreaterThan(.85);

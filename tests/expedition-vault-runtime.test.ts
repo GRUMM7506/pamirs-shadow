@@ -1,3 +1,4 @@
+import {REST_GATE,REST_ROOM} from '../src/world/rest-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -99,15 +100,18 @@ function twoGripsAndExit(r:ReturnType<typeof run>):void{
   expect([r.p.player.bottom/TILE,r.p.player.facing,actor(r.p).armed]).toEqual([11,-1,true]);
 }
 
-test('the sole Vault seam is strictly witnessed; Rest is stone and the local receipt is never a world gate',()=>{
+test('Vault keeps its strictly witnessed old seam and the new Rest hatch has its own physical mount',()=>{
   const r=run(),s=r.p.save,v=getRoom(VAULT_ROOM)!,l=getRoom(LINE_ROOM)!;
   expect(vaultLinked(v,l)).toBe(true);
   expect(vaultWorkshopMounted(v)).toBe(true);
   expect(vaultCrossing(v,l,'r',8)).toBe(true);
   expect(vaultCrossing(l,v,'l',8)).toBe(true);
   expect(vaultCrossing(l,v,'l',11)).toBe(false);
-  const [a,b,y]=V.rest;expect(v.rows[y]?.slice(a,b+1)).toBe('####');
-  expect(roomInfos().get(VAULT_ROOM)?.doors.map(e=>e.to)).toEqual([LINE_ROOM]);
+  const [a,b,y]=V.rest;
+  expect(v.rows[y]?.slice(a,b+1)).toBe('....');
+  expect(v.rows[y-2]?.slice(a,b+1)).toBe('====');
+  expect(v.ents?.find(e=>e.type==='gate'&&e.x===a&&e.y===y)).toMatchObject({w:b-a+1,h:1,flag:REST_GATE});
+  expect(roomInfos().get(VAULT_ROOM)?.doors.map(e=>e.to).sort()).toEqual([LINE_ROOM,REST_ROOM].sort());
   expect(travelStops([VAULT_ROOM]).some(e=>e.id===VAULT_ROOM)).toBe(false);
   const workshopPos=C.gate;
   for(const [room,[x,y]] of [[v,V.line.vault],[l,V.line.line]] as const){

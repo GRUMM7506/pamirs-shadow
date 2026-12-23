@@ -80,7 +80,7 @@ export async function lineVaultMouthToEast(j:LineJourney){
 }
 
 export function vaultRead(page:Page,draw=false){
-  return page.evaluate(({draw,key,stone})=>{
+  return page.evaluate(({draw,key,stone,air})=>{
     const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player;
     if(draw)g.render(1);
     const native=p.ents.find(e=>'gripMask'in e&&'exposure'in e) as
@@ -94,9 +94,9 @@ export function vaultRead(page:Page,draw=false){
     return {room:p.def.id,x:q.cx/16,feet:q.bottom/16,grounded:q.onGround,wet:q.inWater,state:q.state,time:p.time,
       wallDir:q.wallDir,side:q.facing,hp:p.hp,air:q.air,deaths:p.save.deaths,light:p.light,lighting:p.lighting,
       grip:native?.gripMask??null,exposure:native?.exposure??null,armed:native?.armed??null,
-      opened:p.save.flags[key]??0,gates,restFaceAllStone:roof.every(t=>t===stone),wrongNiche,note:note?{text:note.text,show:note.show}:null,
+      opened:p.save.flags[key]??0,gates,restFaceAllAir:roof.every(t=>t===air),wrongNiche,note:note?{text:note.text,show:note.show}:null,
       modal:!!modal,words:modal?.script?.map(l=>l.text).join(' ')??null,toast:p.toast?.raw??p.toast?.text??null};
-  },{draw,key:WORKSHOP,stone:T.SOLID});
+  },{draw,key:WORKSHOP,stone:T.SOLID,air:T.EMPTY});
 }
 export async function vaultToCatch(j:LineJourney){
   await j.walk(vaultShaft,.20);await lineAt(j,VAULT,11);

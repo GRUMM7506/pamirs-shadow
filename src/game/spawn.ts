@@ -1,3 +1,5 @@
+import { REST_LAYOUT,isAuthoredRest } from '../world/rest-route';
+import { PotterRest } from './entities/potter-rest';
 import { VAULT_LAYOUT,isAuthoredVault } from '../world/vault-route';
 import { VaultWorkshop } from './entities/vault-workshop';
 import { LINE_LAYOUT,isAuthoredLine } from '../world/line-route';
@@ -133,6 +135,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'potterRest': {
+      const [sx,sy]=REST_LAYOUT.bench;
+      if(!expedition||atlas||p.rush||!isAuthoredRest(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new PotterRest();
+    }
     case 'vaultWorkshop': {
       const [sx,sy]=VAULT_LAYOUT.challenge.aim;
       if(!expedition||atlas||p.rush||!isAuthoredVault(p.def)||x!==sx||y!==sy||

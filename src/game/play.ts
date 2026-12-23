@@ -1,3 +1,6 @@
+import { restArchitecture } from '../gfx/expedition-rest';
+import { restAllows,restCheckpointReady,restCheckpointFallback,restCrossing,restPair } from '../story/expedition-rest-route';
+import { REST_ROOM,isAuthoredRest } from '../world/rest-route';
 import { vaultAllows,vaultCheckpointReady,vaultCheckpointFallback,vaultCrossing,vaultPair } from '../story/expedition-vault-route';
 import { VAULT_ROOM,isAuthoredVault } from '../world/vault-route';
 import { vaultArchitecture } from '../gfx/expedition-vault';
@@ -770,6 +773,9 @@ export class Play implements Scene, PlayerHost {
     const recoverDevBridge = expedition && !atlas && !this.rush && entry === 'save' &&
       id === 'v_bridge' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0;
     if (recoverDevBridge) id = this.save.room = this.save.saveId = 'v_camp';
+    const recoverRest=expedition&&!atlas&&!this.rush&&entry==='save'&&id===REST_ROOM&&
+      !restCheckpointReady(this.save,getRoom(id),getRoom(VAULT_ROOM));
+    if(recoverRest)id=this.save.room=this.save.saveId=restCheckpointFallback(this.save,getRoom(id),getRoom(VAULT_ROOM),getRoom(this.save.saveId));
     // The optional upper workshop never authorizes the external return.
     const recoverVault=expedition&&!atlas&&!this.rush&&entry==='save'&&id===VAULT_ROOM&&
       !vaultCheckpointReady(this.save,getRoom(id),getRoom(LINE_ROOM));
@@ -1132,7 +1138,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...ngExtras(this));
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1156,6 +1162,8 @@ export class Play implements Scene, PlayerHost {
         if(vane&&other&&!shepherdVaneCrossing(def,other,dr.side,Math.floor(cx/TILE)))continue;
         const low=expedition&&!atlas&&!this.rush&&other?nestLedgePair(def,other):undefined;
         if(low&&other&&!nestLedgeCrossing(def,other,low,dr.side,Math.floor(cx/TILE)))continue;
+        const rest=expedition&&!atlas&&!this.rush&&other&&restPair(def,other);
+        if(rest&&other&&!restCrossing(def,other,dr.side,Math.floor(cx/TILE)))continue;
         const line=expedition&&!atlas&&!this.rush&&other?linePair(def,other):undefined;
         if(line&&other&&!lineCrossing(def,other,line,dr.side,Math.floor(cx/TILE),0))continue;
         const dye=expedition&&!atlas&&!this.rush&&other?dyePair(def,other):undefined;
@@ -1169,7 +1177,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -1225,7 +1233,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1505,6 +1513,11 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    if(expedition&&!atlas&&!this.rush&&restPair(this.def,next)&&
+      (!restAllows(this.save)||!restCrossing(this.def,next,dir,Math.floor(p.cx/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+      return;
     }
     if(expedition&&!atlas&&!this.rush&&vaultPair(this.def,next)&&
       (!vaultAllows(this.save)||!vaultCrossing(this.def,next,dir,Math.floor(p.cy/TILE)))){
@@ -2218,7 +2231,8 @@ export class Play implements Scene, PlayerHost {
     const dyeArt=expedition&&!atlas&&!this.rush?dyeArchitecture(this.def,getRoom(DYE_ROOM),getRoom(CLAY_ROOM),getRoom(GATE_INSIDE_ROOM),ashArt||undefined):ashArt;
     const lineArt=expedition&&!atlas&&!this.rush?lineArchitecture(this.def,getRoom(LINE_ROOM),
       {yard:getRoom('r_threshold_yard'),rail:getRoom(SOGD_RAIL),stairs:getRoom(STAIRS_ROOM)},dyeArt||undefined):dyeArt;
-    const authoredArt=expedition&&!atlas&&!this.rush?vaultArchitecture(this.def,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),lineArt||undefined):lineArt;
+    const vaultArt=expedition&&!atlas&&!this.rush?vaultArchitecture(this.def,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),lineArt||undefined):lineArt;
+    const authoredArt=expedition&&!atlas&&!this.rush?restArchitecture(this.def,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultArt||undefined):vaultArt;
     if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: authoredArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

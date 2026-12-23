@@ -1,6 +1,7 @@
 import type {SaveData} from '../game/save';
 import {LINE_ROOM,isAuthoredLine} from '../world/line-route';
 import {THRESHOLD} from '../world/panjakent-threshold';
+import {REST_LAYOUT} from '../world/rest-route';
 import {CELL_H,CELL_W,type RoomDef} from '../world/room';
 import {VAULT_GATE,VAULT_LAYOUT as V,VAULT_ROOM,VAULT_WORKSHOP_OPEN,isAuthoredVault} from '../world/vault-route';
 import {clayPositive} from './expedition-clay';
@@ -36,10 +37,24 @@ export function vaultWorkshopMounted(room:RoomDef):boolean{
   return room.rows[y-1]?.[x]==='#'&&room.rows[y+h]?.[x]==='#'&&shutter(room,x,y,w,h,VAULT_WORKSHOP_OPEN);
 }
 
-export function vaultGateProof(room:RoomDef,flag:string,s:Progress):boolean|undefined{
+/** The optional lower grille is just the other mouth into the old workshop,
+ * never the approach to the Potter's Shelter. Both mounts share its old flag. */
+export function vaultLowerGrilleMounted(room:RoomDef):boolean{
+  if(!vaultWorkshopMounted(room))return false;
+  const [x,y,w,h]=REST_LAYOUT.workshopGrille;
+  for(let tx=x;tx<x+w;tx++)if(room.rows[y]?.[tx]!=='.'||
+    room.rows[y-1]?.[tx]!=='='||room.rows[y+2]?.[tx]!=='=')return false;
+  return shutter(room,x,y,w,h,VAULT_WORKSHOP_OPEN);
+}
+
+export function vaultGateProof(room:RoomDef,flag:string,s:Progress,at?:readonly [number,number]):boolean|undefined{
   if(flag===VAULT_GATE&&(isAuthoredVault(room)&&mouth(room,V.line.vault,-1)||
       isAuthoredLine(room)&&mouth(room,V.line.line,1)))return vaultAllows(s);
-  if(flag===VAULT_WORKSHOP_OPEN&&vaultWorkshopMounted(room))return vaultWorkshopOpened(s);
+  if(flag===VAULT_WORKSHOP_OPEN){
+    const [ux,uy]=V.challenge.gate,[lx,ly]=REST_LAYOUT.workshopGrille;
+    if(isAuthoredVault(room)&&at?.[0]===lx&&at[1]===ly)return vaultLowerGrilleMounted(room)&&vaultWorkshopOpened(s);
+    if((!at||at[0]===ux&&at[1]===uy)&&vaultWorkshopMounted(room))return vaultWorkshopOpened(s);
+  }
   return undefined;
 }
 

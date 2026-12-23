@@ -1,3 +1,4 @@
+import { restGateProof } from '../../story/expedition-rest-route';
 import { vaultGateProof } from '../../story/expedition-vault-route';
 import { lineGateProof } from '../../story/expedition-line-route';
 import { dyeGateProof } from '../../story/expedition-dye-route';
@@ -177,7 +178,7 @@ export class NeonSign extends Entity {
 /** Ворота: твёрдые, пока не выставлен флаг. */
 export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
-export function gateOpen(p: Play, flag: string): boolean {
+export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
       const flume=flumeGateProof(p.def,flag,p.save);
@@ -190,7 +191,9 @@ export function gateOpen(p: Play, flag: string): boolean {
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
-      const vault=vaultGateProof(p.def,flag,p.save);
+      const rest=restGateProof(p.def,flag,p.save);
+      if(rest!==undefined)return rest;
+      const vault=vaultGateProof(p.def,flag,p.save,at);
       if(vault!==undefined)return vault;
       const line=lineGateProof(p.def,flag,p.save);
       if(line!==undefined)return line;
@@ -297,7 +300,7 @@ export class Gate extends Entity {
     }
   }
   isOpen(p: Play): boolean {
-    return gateOpen(p, this.flag);
+    return gateOpen(p, this.flag, [this.x/TILE,this.y/TILE]);
   }
   override update(p: Play): void {
     const want = this.isOpen(p) ? 1 : 0;
