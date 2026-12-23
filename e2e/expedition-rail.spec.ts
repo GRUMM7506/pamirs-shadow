@@ -433,7 +433,7 @@ test('Медная жилка: доверенные два пальца веду
   }
 });
 
-test('Медная жилка: до розжига люк в Шахту закрыт, а верх Прямой остаётся камнем',async({page})=>{
+test('Медная жилка: до розжига нижний люк физически закрыт, а верх Прямой не разведан',async({page})=>{
   const j=await railJourney(page,[...kit,'light'],rail,{...win,...templeLit},['nahang']);
   expect(await localGrille(page)).toMatchObject({solid:true});
   // Compare the actual descent from the lower ledge independently of the
@@ -448,11 +448,11 @@ test('Медная жилка: до розжига люк в Шахту закр
   const walls=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return [
-      ...Array.from({length:6},(_,i)=>p.map.get(12+i,0)),
+      p.map.get(12,0),p.map.get(17,0),
       ...Array.from({length:4},(_,i)=>p.map.solidRect((13+i)*16,50*16,16,16)),
     ];
   });
-  expect(walls).toEqual([1,1,1,1,1,1,true,true,true,true]);
+  expect(walls).toEqual([1,1,true,true,true,true]);
   await j.keys([jump],31,15);
   await feet(j,rail,48);
 });

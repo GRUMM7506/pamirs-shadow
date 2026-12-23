@@ -1,3 +1,4 @@
+import { LINE_HOME_GATE,LINE_LAYOUT } from '../src/world/line-route';
 import {REED_LAYOUT,isAuthoredReedBundles} from '../src/world/reed-bundles-route';
 import {BRAKE_LAYOUT as BRAKE,isAuthoredBrake} from '../src/world/brake-route';
 import {UNDER_HALL_LAYOUT,UNDER_HALL_PURSE,isAuthoredUnderHall} from '../src/world/under-hall-route';
@@ -331,9 +332,16 @@ test('Lake water is contained and inspection hatches have solid mounts', () => {
   for (const r of EXPEDITION.filter(room => room.zone === 'lake')) {
     for (const [y,row] of r.rows.entries()) for (const pool of row.matchAll(/~+/g)) {
       const start = pool.index, end = start + pool[0].length;
-      expect(row[start-1],r.id).not.toBe('.');
-      expect(row[end],r.id).not.toBe('.');
-      expect(r.rows[y+1]?.slice(start,end) ?? '',r.id).not.toContain('.');
+      // A mapped air refuge is deliberately dry below the water in 162. Only
+      // its four-tile inlet, with a mounted real shutter and three solid treads,
+      // may contact the wet tiles; every other water edge remains contained.
+      const [l,h,edge]=LINE_LAYOUT.home.home,C=LINE_LAYOUT.homeCollar;
+      const mounted=isAuthoredHomeStairs(r)&&r.ents?.some(e=>
+        e.type==='gate'&&e.flag===LINE_HOME_GATE&&e.x===l&&e.y===edge&&e.w===h-l+1&&e.h===1)&&
+        C.treads.every(f=>r.rows[f]?.slice(l,h+1)==='='.repeat(h-l+1));
+      const dryRefuge=(x:number,t:number)=>mounted&&x>=l&&x<=h&&t>=C.top&&t<C.treads[0]&&r.rows[t]?.slice(l,h+1)==='.'.repeat(h-l+1);
+      for(const x of [start-1,end])if(!dryRefuge(x,y))expect(row[x],r.id).not.toBe('.');
+      for(let x=start;x<end;x++)if(!dryRefuge(x,y+1))expect(r.rows[y+1]?.[x],r.id).not.toBe('.');
       // Standalone wading pools have stone beds. Deep channels can meet
       // another pool or continue through an atlas seam.
       if (r.rows[y-1]?.slice(start,end).includes('~') || r.rows[y+1]?.slice(start,end).includes('~')) continue;

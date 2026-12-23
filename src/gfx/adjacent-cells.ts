@@ -1,3 +1,5 @@
+import { lineArchitecture } from './expedition-line';
+import { LINE_ROOM } from '../world/line-route';
 import { hasExpeditionSubmergedSpikes } from '../world/expedition-buoy-spikes';
 import {expeditionAshtFoldApron,isAshtFoldPreviewPair} from './expedition-asht-fold';
 import {expeditionAshtOrchardApron,isAshtOrchardPreviewPair} from './expedition-asht-orchard';
@@ -97,11 +99,14 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
       wall[y * cell.w + x] = 1;
   }
   const apron = dy === -1 ? expeditionLookoutForkApron(room,authoredFrom) : undefined;
-  const paint = apron ?? expeditionAshtFoldApron(room,authoredFrom,dx) ?? expeditionAshtOrchardApron(room,authoredFrom,dy) ?? expeditionAshtSaltApron(room,authoredFrom,dx) ?? expeditionAshtCampApron(room,authoredFrom,dx) ?? expeditionPastureTrailApron(room,authoredFrom,dx) ?? expeditionHeartApron(room,authoredFrom,dx) ?? expeditionOxbowApron(room,authoredFrom,dy) ?? expeditionDenDoorPreview(room,authoredFrom,dx) ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
+  const basePaint = apron ?? expeditionAshtFoldApron(room,authoredFrom,dx) ?? expeditionAshtOrchardApron(room,authoredFrom,dy) ?? expeditionAshtSaltApron(room,authoredFrom,dx) ?? expeditionAshtCampApron(room,authoredFrom,dx) ?? expeditionPastureTrailApron(room,authoredFrom,dx) ?? expeditionHeartApron(room,authoredFrom,dx) ?? expeditionOxbowApron(room,authoredFrom,dy) ?? expeditionDenDoorPreview(room,authoredFrom,dx) ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
       : room.zone === 'varzob' ? varzobStreet(room)
         : room.zone === 'lake' ? lakeStreet(room) : undefined);
 
+  // Preview only the authored static stone/wood; no local shadow actors or saved trace.
+  const paint=authoredFrom?lineArchitecture(room,getRoom(LINE_ROOM),{
+    yard:getRoom('r_threshold_yard'),rail:getRoom('r_sogd_rail'),stairs:getRoom('l_home_stairs')},basePaint):basePaint;
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {

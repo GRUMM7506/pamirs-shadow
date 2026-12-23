@@ -1,6 +1,7 @@
+import { LINE_HOME_GATE,LINE_LAYOUT as L } from './line-route';
 import { build } from './expedition-build';
 import { HOME, HOME_RAFT_W } from './flooded-home';
-import type { RoomDef } from './room';
+import type { EntDef, RoomDef } from './room';
 
 export const STAIRS_ROOM = 'l_home_stairs';
 export const STAIRS_GATE = HOME.kitchen;
@@ -11,7 +12,10 @@ export const STAIRS_LAYOUT = {
 } as const;
 
 const R = STAIRS_LAYOUT;
-export const homeStairs = build(STAIRS_ROOM, 'Лестница с отметками', -27, -7, ['11', '01', '01'], {
+export function makeHomeStairs(lineLink=false): RoomDef {
+  const [left,right,edge]=L.home.home,C=L.homeCollar;
+  const gates:EntDef[]=lineLink?[{type:'gate',x:left,y:edge,w:right-left+1,h:1,flag:LINE_HOME_GATE,style:'stone'}]:[];
+  const def = build(STAIRS_ROOM, 'Лестница с отметками', -27, -7, ['11', '01', '01'], {
   piers: [],
   blocks: [
     // The footings of the sealed west house hold the upper landing.
@@ -32,6 +36,7 @@ export const homeStairs = build(STAIRS_ROOM, 'Лестница с отметка
   ],
   bells: [[46,3,54,7,48]],
 }, [
+  ...gates,
   { type:'start',x:52,y:7 },
   { type:'gate',x:59,y:6,w:1,h:5,flag:STAIRS_GATE,style:'bars' },
   { type:'bubbles',x:48,y:10,w:4 },
@@ -43,6 +48,15 @@ export const homeStairs = build(STAIRS_ROOM, 'Лестница с отметка
   zone:'lake',indoor:true,dark:.41,sceneryDensity:.10,platformRating:7,puzzleRating:2,
   note:'Старую створку удерживает скоба под ступенями. Она встаёт напротив мерок на деревянном косяке.',
 });
+
+  if(lineLink)for(let y:number=C.top;y<=edge;y++){
+    const row=def.rows[y]!, ch=C.treads.some(f=>f===y)?'=':'.';
+    def.rows[y]=row.slice(0,left)+ch.repeat(right-left+1)+row.slice(right+1);
+  }
+  return def;
+}
+
+export const homeStairs=makeHomeStairs();
 
 export const isAuthoredHomeStairs = (room: RoomDef): boolean =>
   room.id===STAIRS_ROOM&&room.x===-27&&room.y===-7&&room.footprint?.join('/')==='11/01/01';

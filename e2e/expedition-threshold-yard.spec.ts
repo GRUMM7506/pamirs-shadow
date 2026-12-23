@@ -340,27 +340,39 @@ test('Yard Bell bore returns both ways and recovers actual breath after testimon
 test('Yard: the ledger cache is optional and pays its new +26 once',async({page},info)=>{
   const j=await yardJourney(page,['dash','pogo','swim'],'l_cave',{l_guide_done:1,'boss:nahang':1,[lifted]:1,[witnessed]:1});
   await j.place(yard,20.5,14);
-  await j.walk(16.75,.4);
+  await j.walk(16.4,.24);
   await j.keys(['Space'],10);
-  await j.keys([left,'Space'],21,13);
+  await j.keys([left,'Space'],11,34);
+  await j.walk(15.5,.24);
   expect(await j.read()).toMatchObject({room:yard,y:11,coins:41,grounded:true});
-  await j.picture(info,'ledger-cache-hidden-before-turn');
-  await j.keys([left],42,13);
+  await j.keys(['Space'],31,18);
+  expect(await j.read()).toMatchObject({room:yard,y:8,coins:41,grounded:true});
+  await j.walk(12.2,.24);
+  await j.picture(info,'ledger-cache-covered-before-deliberate-east-descent');
+  await j.keys(['ArrowDown','Space'],2,32);
+  await j.walk(9,.22);
   const purse=await j.read();
   expect(purse).toMatchObject({room:yard,y:11,coins:67});
   expect(purse.collected).toEqual(expect.arrayContaining(['secret:r_threshold_yard:under-ledger','coins:r_threshold_yard:under-ledger']));
   await j.picture(info,'historical-ledger-niche');
-  await j.walk(18.5,.57);
+  await j.walk(12.2,.22);
+  await j.keys(['Space'],31,18);
+  expect(await j.read()).toMatchObject({room:yard,y:8,coins:67,grounded:true});
+  await j.walk(18.5,.40);
+  await j.updates(21);
   expect(await j.read()).toMatchObject({room:yard,y:14,coins:67});
   expect(await j.continueSlot()).toMatchObject({coins:67,collected:expect.arrayContaining(['secret:r_threshold_yard:under-ledger','coins:r_threshold_yard:under-ledger'])});
 });
 
-test('Yard: both dry room hatches are cut, the unbuilt Line remains closed',async({page})=>{
-  const j=await yardJourney(page,['dash','pogo','swim'],'l_cave',{l_guide_done:1,'boss:nahang':1,[lifted]:1,[witnessed]:1});
+test('Yard: both old dry room hatches stay cut and the new west shutter rejects missing testimony',async({page})=>{
+  const j=await yardJourney(page,['dash','pogo','swim'],'l_cave',{l_guide_done:1,'boss:nahang':1,[lifted]:1,[witnessed]:-1});
+  // Only the guard is arranged on the inaccessible side; authorized travel
+  // and the cache bypass are covered from the ordinary east arrival.
   await j.place(yard,2.45,11);
   const leftEnd=await j.through(left,'r_line',65);
   expect(leftEnd).toMatchObject({room:yard,y:11,wet:false,hp:5});
-  expect(leftEnd.x).toBeGreaterThan(1);
+  expect(leftEnd.x).toBeCloseTo(1+5/16,1);
+  expect(leftEnd.visited).not.toContain('r_line');
   expect((await j.preview()).neighbor).toBeUndefined();
   const floor=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;

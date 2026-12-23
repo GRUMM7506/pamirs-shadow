@@ -15,6 +15,7 @@ import { KITCHEN_GUIDE_ROOM,KITCHEN_ROOM } from '../src/world/expedition-home-ki
 import { HOME } from '../src/world/flooded-home';
 import { validateWorld } from '../src/world/validator';
 import { STAIRS_GATE,STAIRS_LAYOUT,STAIRS_ROOM } from '../src/world/expedition-home-stairs';
+import { LINE_ROOM,LINE_HOME_GATE,LINE_LAYOUT } from '../src/world/line-route';
 import { mask } from './helpers';
 
 vi.mock('../src/world/expedition-mode',()=>({expedition:true,atlas:false}));
@@ -114,16 +115,22 @@ function toKitchen(j:Swimmer){
   j.at(10.55,9.65);j.at(10.65,10.75);j.at(15.75,10.75);j.air(15.75);
 }
 
-test('102 verifies paired gated wet collars, an actual missing tread and all hard future faces',()=>{
+test('102 preserves the paired gated wet collar plus the independent 162 dry Line mouth',()=>{
   expect(checkRoomShape(stairs)).toEqual([]);
   expect([stairs.x,stairs.y,stairs.footprint]).toEqual([-27,-7,['11','01','01']]);
   expect(previewOpenings(stairs,kitchen,2,0).map(o=>[o.x,o.y,o.gates])).toEqual([6,7,8,9].map(y=>[59,y,[STAIRS_GATE]]));
   expect(previewOpenings(kitchen,stairs,-1,0).map(o=>[o.x,o.y,o.gates])).toEqual([6,7,8,9].map(y=>[-1,y,[STAIRS_GATE]]));
-  expect(roomInfos().get(STAIRS_ROOM)?.doors.map(d=>d.to)).toEqual([KITCHEN_ROOM]);
+  expect(roomInfos().get(STAIRS_ROOM)?.doors.map(d=>d.to).sort()).toEqual([KITCHEN_ROOM,LINE_ROOM].sort());
+  const line=EXPEDITION.find(r=>r.id===LINE_ROOM)!;
+  const [l,r,edge]=LINE_LAYOUT.home.home;
+  expect(stairs.ents?.filter(e=>e.type==='gate'&&e.flag===LINE_HOME_GATE))
+    .toEqual([{type:'gate',x:l,y:edge,w:r-l+1,h:1,flag:LINE_HOME_GATE,style:'stone'}]);
+  expect(previewOpenings(stairs,line,1,3).map(o=>o.gates)).toEqual(Array(3).fill([LINE_HOME_GATE]));
+  expect(previewOpenings(line,stairs,2,-1).map(o=>o.gates)).toEqual(Array(3).fill([LINE_HOME_GATE]));
   const map=parseRoom(stairs).map;
   for(const b of boundaries(stairs))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===59&&y>=6&&y<=10?T.WATER:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe(x===59&&y>=6&&y<=10?T.WATER:y===edge&&x>=l&&x<=r?T.EMPTY:T.SOLID);
   }
   for(let x=R.raft.x;x<R.raft.x+R.raft.width;x++)for(let y=R.raft.top-2;y<=R.raft.bottom;y++)
     expect([T.WATER,T.EMPTY]).toContain(map.get(x,y));

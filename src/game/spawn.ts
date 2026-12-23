@@ -1,3 +1,5 @@
+import { LINE_LAYOUT,isAuthoredLine } from '../world/line-route';
+import { LineSighting } from './entities/line-sighting';
 import { DYE_LAYOUT,isAuthoredDye } from '../world/dye-route';
 import { isAuthoredGateInside } from '../world/sogd-evacuation';
 import { DyeTable,DyeWestNotice } from './entities/dye-table';
@@ -129,6 +131,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'lineSighting': {
+      const [sx,sy]=LINE_LAYOUT.station;
+      if(!expedition||atlas||p.rush||!isAuthoredLine(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new LineSighting();
+    }
     case 'dyeTable': {
       const [fx,fy]=DYE_LAYOUT.frame;
       if(!expedition||atlas||p.rush||!isAuthoredDye(p.def)||x!==fx||y!==fy)return null;
