@@ -1,3 +1,7 @@
+import { KilnTrial } from './entities/kiln-trial';
+import { kilnArchitecture } from '../gfx/expedition-kiln';
+import { kilnAllows,kilnCheckpointReady,kilnCheckpointFallback,kilnCrossing,kilnPair } from '../story/expedition-kiln-route';
+import { KILN_ROOM,isAuthoredKiln } from '../world/kiln-route';
 import { restArchitecture } from '../gfx/expedition-rest';
 import { restAllows,restCheckpointReady,restCheckpointFallback,restCrossing,restPair } from '../story/expedition-rest-route';
 import { REST_ROOM,isAuthoredRest } from '../world/rest-route';
@@ -773,6 +777,9 @@ export class Play implements Scene, PlayerHost {
     const recoverDevBridge = expedition && !atlas && !this.rush && entry === 'save' &&
       id === 'v_bridge' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0;
     if (recoverDevBridge) id = this.save.room = this.save.saveId = 'v_camp';
+    const recoverKiln=expedition&&!atlas&&!this.rush&&entry==='save'&&id===KILN_ROOM&&
+      !kilnCheckpointReady(this.save,getRoom(id),getRoom(WATER_GAUGE_ROOM));
+    if(recoverKiln)id=this.save.room=this.save.saveId=kilnCheckpointFallback(this.save,getRoom(this.save.saveId));
     const recoverRest=expedition&&!atlas&&!this.rush&&entry==='save'&&id===REST_ROOM&&
       !restCheckpointReady(this.save,getRoom(id),getRoom(VAULT_ROOM));
     if(recoverRest)id=this.save.room=this.save.saveId=restCheckpointFallback(this.save,getRoom(id),getRoom(VAULT_ROOM),getRoom(this.save.saveId));
@@ -1138,7 +1145,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...ngExtras(this));
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1233,7 +1240,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1514,6 +1521,11 @@ export class Play implements Scene, PlayerHost {
         return;
       }
     }
+    if(expedition&&!atlas&&!this.rush&&kilnPair(this.def,next)&&
+      (!kilnAllows(this.save)||!kilnCrossing(this.def,next,dir,Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+      return;
+    }
     if(expedition&&!atlas&&!this.rush&&restPair(this.def,next)&&
       (!restAllows(this.save)||!restCrossing(this.def,next,dir,Math.floor(p.cx/TILE)))){
       b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
@@ -1699,6 +1711,7 @@ export class Play implements Scene, PlayerHost {
     this.deathT = 1;
     p.state = 'dead';
     this.lighting = false;
+    for(const e of this.ents)if(e instanceof KilnTrial)e.stopOnDeath();
     p.anim = 'hero_die';
     p.animT = 0;
     sound.sfx('die');
@@ -2232,7 +2245,8 @@ export class Play implements Scene, PlayerHost {
     const lineArt=expedition&&!atlas&&!this.rush?lineArchitecture(this.def,getRoom(LINE_ROOM),
       {yard:getRoom('r_threshold_yard'),rail:getRoom(SOGD_RAIL),stairs:getRoom(STAIRS_ROOM)},dyeArt||undefined):dyeArt;
     const vaultArt=expedition&&!atlas&&!this.rush?vaultArchitecture(this.def,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),lineArt||undefined):lineArt;
-    const authoredArt=expedition&&!atlas&&!this.rush?restArchitecture(this.def,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultArt||undefined):vaultArt;
+    const restArt=expedition&&!atlas&&!this.rush?restArchitecture(this.def,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultArt||undefined):vaultArt;
+    const authoredArt=expedition&&!atlas&&!this.rush?kilnArchitecture(this.def,getRoom(KILN_ROOM),getRoom(WATER_GAUGE_ROOM),restArt||undefined):restArt;
     if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: authoredArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

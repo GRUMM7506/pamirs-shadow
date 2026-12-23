@@ -1,3 +1,5 @@
+import { KILN_LAYOUT,isAuthoredKiln } from '../world/kiln-route';
+import { KilnTrial } from './entities/kiln-trial';
 import { REST_LAYOUT,isAuthoredRest } from '../world/rest-route';
 import { PotterRest } from './entities/potter-rest';
 import { VAULT_LAYOUT,isAuthoredVault } from '../world/vault-route';
@@ -135,6 +137,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'kilnTrial': {
+      const [sx,sy]=KILN_LAYOUT.gong;
+      if(!expedition||atlas||p.rush||!isAuthoredKiln(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new KilnTrial();
+    }
     case 'potterRest': {
       const [sx,sy]=REST_LAYOUT.bench;
       if(!expedition||atlas||p.rush||!isAuthoredRest(p.def)||x!==sx||y!==sy||

@@ -1,3 +1,6 @@
+import { kilnArchitecture } from './expedition-kiln';
+import { KILN_ROOM } from '../world/kiln-route';
+import { WATER_GAUGE_ROOM } from '../world/expedition-water-gauge';
 import { restArchitecture } from './expedition-rest';
 import { REST_ROOM } from '../world/rest-route';
 import { vaultArchitecture } from './expedition-vault';
@@ -138,7 +141,8 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   const linePaint=authoredFrom?lineArchitecture(room,getRoom(LINE_ROOM),{
     yard:getRoom('r_threshold_yard'),rail:getRoom('r_sogd_rail'),stairs:getRoom('l_home_stairs')},basePaint):basePaint;
   const vaultPaint=authoredFrom?vaultArchitecture(room,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),linePaint):linePaint;
-  const paint=authoredFrom?restArchitecture(room,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultPaint):vaultPaint;
+  const restPaint=authoredFrom?restArchitecture(room,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultPaint):vaultPaint;
+  const paint=authoredFrom?kilnArchitecture(room,getRoom(KILN_ROOM),getRoom(WATER_GAUGE_ROOM),restPaint):restPaint;
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {

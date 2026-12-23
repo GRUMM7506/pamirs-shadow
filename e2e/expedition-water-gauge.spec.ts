@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { BossBot } from '../src/bot';
 import type { Leopard } from '../src/game/entities/bosses';
 import { BIT as peakBits } from '../src/engine/input';
+import {GLYPH_CHARS,GLYPH_H,glyphDef} from '../src/gfx/font';
 import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
 import type { Loop } from '../src/engine/loop';
@@ -107,6 +108,10 @@ async function bell(j:J,f:number) {
   const low=await stroke(j,17,f+2.4);
   const surface=await rise(j,f+.82);
   await j.keys([left,jump],18,64);
+  if(f===31&&(await j.read()).f===28){
+    await j.walk(14.5,.20);
+    await j.keys([down,jump],2,30);
+  }
   await feet(j,gauge,f);
   return Math.min(low,surface.air);
 }
@@ -183,9 +188,9 @@ test('real reciprocal d434/d435, both breaths and the dry gauge rope survive a r
   expect(await j.preview()).not.toBe('r_kiln');
   const stone=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [[43,0],[44,0],[45,0],[46,0],[0,24],[0,25],[0,26],[0,27]].map(([x,y])=>p.map.get(x!,y!));
+    return [[43,0],[44,0],[45,0],[46,0],[0,22],[0,23],[0,24],[0,25],[0,26],[0,27],[0,28]].map(([x,y])=>p.map.get(x!,y!));
   });
-  expect(stone).toEqual([0,0,0,0,1,1,1,1]);
+  expect(stone).toEqual([0,0,0,0,1,0,0,0,0,0,1]);
   await roof();
   await j.keys([jump],24,45);
   expect(await j.read()).toMatchObject({room:rock,air:600,hp:5,wet:false,deaths:0});
@@ -850,53 +855,185 @@ test('Над жерновами: поддерживаемое старое со�
   expect(await j.raw()).toMatchObject({...originals,room:'v_roof',saveId:'v_roof'});
 });
 
-async function pauseJournalSummary(page:Page,j:J):Promise<number[]>{
-  await j.keys(['Escape'],2,8);
-  await page.waitForFunction(()=>((window as unknown as W).__game.scene as Play).modal!==null);
-  for(let i=0;i<3;i++)await j.keys([down],1,3);
-  await j.keys(['Enter'],1,5);
-  await j.keys([left],1,3);
-  await page.evaluate(()=>(window as unknown as W).__game.render(1));
-  await j.tick(18);
-  return page.evaluate(()=>{
-    const g=(window as unknown as W).__game;
-    const m=(g.scene as Play).modal as {page?:string;tab?:number}|null;
-    if(m?.page!=='journal'||m.tab!==4)throw Error('Did not open the native Journal summary: '+JSON.stringify({page:m?.page,tab:m?.tab,sel:(m as {sel?:number}|null)?.sel}));
-    const rows=new Set<number>(), ctx=g.ctx, old=ctx.drawImage;
-    // Bitmap text uses a nine-argument glyph draw. Record actual foreground
-    // glyphs at the start of the right-hand route lines (not their shadows).
+// Decode actual canvas glyph runs using the shipped alphabet. This tests the
+// words the player sees, independent of wrapping, screen coordinates and layout.
+const journalAlphabet:Record<number,{char:string;w:number}>={};
+let journalAtlasWidth=8;
+for(const char of new Set(GLYPH_CHARS())){
+  const glyph=glyphDef(char)!;
+  journalAlphabet[journalAtlasWidth-8]={char,w:glyph.w};
+  journalAtlasWidth+=glyph.w+1;
+}
+
+async function visiblePauseWords(page:Page):Promise<string[]>{
+  return page.evaluate(({glyphs,width,height})=>{
+    const g=(window as unknown as W).__game,ctx=g.ctx,old=ctx.drawImage;
+    const words:string[]=[];
+    let run:{image:CanvasImageSource;y:number;next:number;index:number}|null=null;
     ctx.drawImage=new Proxy(old,{apply(draw,context,args){
-      if(args.length===9&&args[5]===250&&[68,79,90,101].includes(args[6]))rows.add(args[6]);
+      const [image,sx,sy,sw,sh,x,y,dw,dh]=args;
+      const c=glyphs[Number(sx)];
+      const font=image as {width?:number;height?:number};
+      if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&dh===height&&c&&c.w===sw&&dw===sw){
+        const gap=run?Number(x)-run.next:-1;
+        if(run&&run.image===image&&run.y===y&&(gap===0||gap===3)){
+          words[run.index]=words[run.index]!+(gap?' ':'')+c.char;
+          run.next=Number(x)+c.w+1;
+        }else{
+          words.push(c.char);
+          run={image,y,next:Number(x)+c.w+1,index:words.length-1};
+        }
+      }else run=null;
       return Reflect.apply(draw,context,args);
     }});
     try{g.render(1);}finally{ctx.drawImage=old;}
-    return [...rows].sort((a,b)=>a-b);
+    return [...new Set(words)];
+  },{glyphs:journalAlphabet,width:journalAtlasWidth,height:GLYPH_H});
+}
+
+async function pauseState(page:Page){
+  return page.evaluate(()=>{
+    const m=((window as unknown as W).__game.scene as Play).modal as
+      {page:string;tab:number;sel:number;sub:number;items():string[];guidanceText?:string|null}|null;
+    return m&&{page:m.page,tab:m.tab,sel:m.sel,sub:m.sub,items:m.items(),text:m.guidanceText??null};
   });
 }
 
-test('Подсказка в паузе: путь из Мехов и направление назад видны целиком',async({page},info)=>{
-  const j=await boot(page,'k_bellows',1,1);
-  const rows=await pauseJournalSummary(page,j);
-  expect(rows.length).toBeGreaterThan(2);
-  await j.snapshot(info,'journal-bellows-forward-and-retreat');
+async function selectPauseItem(page:Page,j:J,name:string):Promise<void>{
+  const state=await pauseState(page);
+  expect(state?.page).toBe('main');
+  const dest=state?.items.indexOf(name)??-1;
+  expect(dest,name).toBeGreaterThanOrEqual(0);
+  const move=dest-(state?.sel??0);
+  for(let i=0;i<Math.abs(move);i++)await j.keys([move<0?up:down],1,3);
+  await j.keys(['Enter'],1,5);
+}
+
+async function assertNeutralJournal(page:Page,j:J,region:string,forbidden:RegExp):Promise<void>{
+  await j.keys(['Escape'],2,8);
+  // First use lazily imports the native Pause modal; wait for actual readiness,
+  // not a fixed number of simulated world frames or another Escape edge.
+  await expect.poll(async()=>(await pauseState(page))?.page,{timeout:12000}).toBe('main');
+  await selectPauseItem(page,j,'Журнал');
+  const state=await pauseState(page);
+  const turns=((state?.tab??0)+1)%5;
+  for(let i=0;i<turns;i++)await j.keys([left],1,3);
+  await page.evaluate(()=>(window as unknown as W).__game.render(1));
+  await j.tick(18);
+  expect(await pauseState(page)).toMatchObject({page:'journal',tab:4});
+  const journal=await visiblePauseWords(page);
+  expect(journal).toContain('Подсказки пути');
+  expect(journal).toContain(region);
+  expect(journal).not.toContain('Куда идти');
+  expect(journal.join(' ')).not.toMatch(forbidden);
+}
+
+async function assertRequestedRegion(page:Page,j:J,region:string,forbidden:RegExp):Promise<void>{
+  await j.keys(['Escape'],2,5); // Journal → Pause.
+  await selectPauseItem(page,j,'Подсказки пути');
+  const before=await pauseState(page);
+  expect(before).toMatchObject({page:'guidance',sub:1,text:null});
+  const menu=await visiblePauseWords(page);
+  expect(menu).toContain('Запросить ориентир');
+  expect(menu.join(' ')).not.toMatch(forbidden);
+  await j.keys([down],1,3);await j.keys([down],1,3);
+  await j.keys(['Enter'],1,5);
+  const asked=await pauseState(page);
+  expect(asked).toMatchObject({page:'guidance',text:'Область маршрута: '+region+'.'});
+  const rendered=(await visiblePauseWords(page)).join(' ');
+  expect(rendered).toContain('Область маршрута: '+region+'.');
+  expect(rendered).not.toMatch(forbidden);
+  await j.keys(['Escape'],2,5); // Guidance → Pause.
+  await j.keys(['Escape'],2,5); // Resume.
+  expect(await pauseState(page)).toBeNull();
+}
+
+test('Подсказка в паузе: общий регион без раскрытия ходов и оба настоящих выхода Мехов',async({page},info)=>{
+  const bellows='k_bellows',siphon='k_siphon',bucket='k_bucket';
+  const j=await boot(page,bellows,1,1);
+  const region='Пещеры Фанских гор',raw=/К Черпаку — налево по сухому ходу|Обратно в Сифон — направо/;
+  await feet(j,bellows,28);
+  const initial=await j.raw();
+  await assertNeutralJournal(page,j,region,raw);
+  await j.snapshot(info,'journal-bellows-neutral');
+  await assertRequestedRegion(page,j,region,raw);
+  expect(await j.raw()).toEqual(initial);
+  // Reach both live old neighbors and return through the real dry service
+  // approach; the neutral summary does not need to give the directions away.
+  await until(j,right,s=>s.room===siphon);await j.tick(14);await feet(j,siphon,11);
+  await j.snapshot(info,'journal-bellows-native-Siphon-entry');
+  await until(j,left,s=>s.room===bellows);await j.tick(14);await feet(j,bellows,28);
+  const hopLeft=async(delay:number,travel:number)=>{
+    await page.keyboard.down(jump);
+    try{await j.tick(delay);await j.keys([left],travel);}finally{await page.keyboard.up(jump);}
+    await j.tick(23);
+  };
+  await j.walk(216.5,.30);await j.tick(32);await feet(j,bellows,32);
+  await j.walk(205.6,.24);await hopLeft(7,17);await feet(j,bellows,29);
+  await hopLeft(10,22);await feet(j,bellows,26);
+  await j.walk(201.5,.16);
+  await j.walk(96,.9);await feet(j,bellows,26);
+  for(const f of [25,22,19,16,13]){
+    await j.keys([jump],39,11);await feet(j,bellows,f);
+  }
+  await j.walk(92.5,.7);await hopLeft(6,26);await feet(j,bellows,10);
+  await j.walk(30.2,.6);await feet(j,bellows,12);
+  await hopLeft(6,24);await feet(j,bellows,11);
+  await until(j,left,s=>s.room===bucket);await j.tick(14);await feet(j,bucket,113);
+  await j.snapshot(info,'journal-bellows-native-Bucket-entry');
+  await until(j,right,s=>s.room===bellows);await j.tick(14);await feet(j,bellows,11);
+  expect(await j.raw()).toEqual(initial);
 });
 
-test('Подсказка в паузе: Водомер меняет следующий шаг после действия с верёвкой',async({page},info)=>{
-  const j=await boot(page,gauge,1,0);
-  await j.fixture(gauge,50.5,15);
-  await j.tick(6);
-  const initial=await pauseJournalSummary(page,j);
-  expect(initial.length).toBeGreaterThan(2);
+test('Подсказка в паузе: общий регион не выдаёт действие, настоящая верёвка открывает ход к Камню',async({page},info)=>{
+  const j=await boot(page,gauge,1,0),rock='l_rock';
+  const region='Озеро Искандеркуль',raw=/Всплыви у двух колоколов|потяни верёвку|Скоба поднята\. С сухой полки/;
+  await j.walk(15.5);await feet(j,gauge,65);
+  for(const f of [62,59]){await j.keys([jump],38,12);await feet(j,gauge,f);}
+  await until(j,[right,jump],s=>s.x>=23.3);
+  await rise(j,47.8);await bell(j,45);
+  await bellOut(j,45);await rise(j,33.8);await bell(j,31);
+  await bellOut(j,31);await rise(j,22.5);await stroke(j,37.2,22.5);
+  await rise(j,15.82);await until(j,right,s=>s.x>=39.3);
+  await j.keys([right,jump],20,50);await j.walk(50.5);await feet(j,gauge,15);
+  const roof=async()=>{
+    await j.walk(44.5,.42);
+    for(const f of [12,9,6,3]){
+      await j.keys([jump],38,12);
+      await feet(j,gauge,f);
+    }
+  };
+  const initial=await j.raw();
+  expect(initial.flags[west]).toBe(0);
+  await assertNeutralJournal(page,j,region,raw);
   await j.snapshot(info,'journal-gauge-before-real-rope');
-  await j.keys(['Escape'],2,5); // Journal -> pause menu.
-  await j.keys(['Escape'],2,5); // Resume native gameplay.
-  await feet(j,gauge,15);
+  await assertRequestedRegion(page,j,region,raw);
+  expect(await j.raw()).toEqual(initial);
+  await roof();
+  await j.keys([jump],38,12);
+  expect(await j.read()).toMatchObject({room:gauge,lifted:false});
+  expect(await j.preview()).not.toBe(rock);
+  for(const f of [6,9,12,15]){
+    await j.keys([down,jump],2,30);await feet(j,gauge,f);
+  }
+  await j.walk(50.5,.27);
   await j.keys([up],1,12);
-  expect((await j.raw()).flags[west]).toBe(1);
-  const after=await pauseJournalSummary(page,j);
-  expect(after).toContain(79);
-  expect(after.length).toBeLessThan(initial.length);
+  const earned=await j.raw();
+  expect(earned.flags[west]).toBe(1);
+  expect(earned).toMatchObject(originals);
+  await assertNeutralJournal(page,j,region,raw);
   await j.snapshot(info,'journal-gauge-after-real-rope');
+  await assertRequestedRegion(page,j,region,raw);
+  expect(await j.raw()).toEqual(earned);
+  await roof();
+  await j.keys([jump],24,45);
+  expect(await j.read()).toMatchObject({room:rock,air:600,hp:5,wet:false,deaths:0});
+  await j.snapshot(info,'journal-gauge-native-stone-entry');
+  await j.walk(14.5,.43);
+  for(let i=0;i<4&&(await j.read()).room===rock;i++)await j.keys([down,jump],2,38);
+  expect(await j.read()).toMatchObject({room:gauge,air:600,hp:5,wet:false,deaths:0});
+  await j.snapshot(info,'journal-stone-native-dry-gauge-return');
+  expect(await j.raw()).toEqual(earned);
 });
 
 test('Рёбра и Навес: естественный путь из Мельницы, ленты, самовар и сухой возврат',async({page},info)=>{

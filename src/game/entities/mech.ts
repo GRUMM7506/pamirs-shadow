@@ -1,3 +1,4 @@
+import { kilnGateProof } from '../../story/expedition-kiln-route';
 import { restGateProof } from '../../story/expedition-rest-route';
 import { vaultGateProof } from '../../story/expedition-vault-route';
 import { lineGateProof } from '../../story/expedition-line-route';
@@ -191,6 +192,8 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
+      const kiln=kilnGateProof(p.def,flag,p.save,at);
+      if(kiln!==undefined)return kiln;
       const rest=restGateProof(p.def,flag,p.save);
       if(rest!==undefined)return rest;
       const vault=vaultGateProof(p.def,flag,p.save,at);

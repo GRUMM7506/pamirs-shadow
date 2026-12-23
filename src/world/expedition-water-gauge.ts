@@ -1,7 +1,8 @@
+import { KILN_GATE,KILN_LAYOUT as K } from './kiln-route';
 import { build } from './expedition-build';
 import { FANN_SALT_LIFT_BRAKE } from './fann-salt-lift';
 import { FANN_SCALE_ROOM, scaleCheckpoint } from './fann-scale';
-import { CELL_H, CELL_W, type RoomDef } from './room';
+import { CELL_H, CELL_W, type EntDef,type RoomDef } from './room';
 
 export const WATER_GAUGE_ROOM = 'l_weight';
 export const WATER_GAUGE_WEST = 'design:west';
@@ -9,7 +10,7 @@ export const WATER_GAUGE_MASK = ['011','110','100','110'] as const;
 export const WATER_GAUGE_LAYOUT = {
   scale: [13,16,67],
   rock: [43,46,0],
-  kiln: [0,24,27],
+  kiln: K.gauge.gauge,
   catch: [10,18,65],
   dryFoot: [10,17,62],
   entry: [12,17,59],
@@ -53,7 +54,10 @@ for (let y=1;y<WATER_GAUGE_MASK.length*CELL_H-1;y++) {
   }
 }
 
-export const waterGauge=build(WATER_GAUGE_ROOM,'Окна водомера',-33,-11,[...WATER_GAUGE_MASK],{
+export function makeWaterGauge(kilnLink=false):RoomDef{
+  const [x,t,b]=K.gauge.gauge;
+  const locks:EntDef[]=kilnLink?[{type:'gate',x,y:t,w:1,h:b-t+1,flag:KILN_GATE,style:'light'}]:[];
+  const room=build(WATER_GAUGE_ROOM,'Окна водомера',-33,-11,[...WATER_GAUGE_MASK],{
   sealBoundaries:true,piers:[],
   blocks:[...walls,[17,56,17,60],[21,52,21,55]],
   steps:[[...a.catch],[...a.dryFoot],[...a.entry],[43,46,12],[43,46,9],[43,46,6],[43,46,3]],
@@ -65,6 +69,7 @@ export const waterGauge=build(WATER_GAUGE_ROOM,'Окна водомера',-33,-
   ],
   bells:[[...a.lowerBell],[...a.upperBell]],
 },[
+  ...locks,
   {type:'start',x:15,y:64},
   {type:'gate',x:a.scale[0],y:a.scale[2],w:4,h:1,flag:FANN_SALT_LIFT_BRAKE,style:'shutter'},
   {type:'sign',x:15,y:64,wall:true,
@@ -97,3 +102,24 @@ export const waterGauge=build(WATER_GAUGE_ROOM,'Окна водомера',-33,-
   zone:'lake',indoor:true,dark:.4,sceneryDensity:.022,platformRating:4,puzzleRating:2,
   note:'Два потока, два воздушных колокола и сухое окно на нижний настил Пирса.',
 });
+  if(kilnLink){
+    const {collar,throat:neck,perch,returnTread}=K.upperApproach;
+    const [start,end,top,bottom]=collar,[throat,innerTop,innerBottom]=neck,[l,r,f]=perch;
+    const [tl,tr]=returnTread;
+    for(let y:number=top;y<=bottom;y++){
+      // The bell builder lays its rim after ordinary openings.
+      // Cut only its left upper cheek, leaving the lower bell and wet keel exactly as before.
+      const row=room.rows[y]!, last=y>=innerTop&&y<=innerBottom?throat:end;
+      room.rows[y]='.'.repeat(last-start+2)+row.slice(last+1);
+    }
+    const row=room.rows[f]!;
+    room.rows[f]=row.slice(0,l)+'#'.repeat(r-l+1)+row.slice(r+1);
+    // Stop over the old dry bell tile before a deliberate drop; going blind
+    // past the hard lip previously overshot that tile into the wet keel.
+    const rim=room.rows[f]!;
+    room.rows[f]=rim.slice(0,tl)+'='.repeat(tr-tl+1)+rim.slice(tr+1);
+  }
+  return room;
+}
+
+export const waterGauge=makeWaterGauge();
