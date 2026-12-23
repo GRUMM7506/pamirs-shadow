@@ -1,3 +1,4 @@
+import { hasExpeditionSubmergedSpikes } from '../world/expedition-buoy-spikes';
 import {expeditionAshtFoldApron,isAshtFoldPreviewPair} from './expedition-asht-fold';
 import {expeditionAshtOrchardApron,isAshtOrchardPreviewPair} from './expedition-asht-orchard';
 import {expeditionAshtSaltApron,isAshtSaltPreviewPair} from './expedition-asht-salt';
@@ -57,7 +58,7 @@ import { varzobStreet } from './expedition-varzob';
 import { expeditionReliefWinchArchitecture, pamirArchitecture } from './pamir-architecture';
 import { addManualScenery, type ScenePlan } from './scenery';
 import { hexRgb, makeCanvas, mix } from './canvas';
-import { liquidRects, paintLiquidPixels } from './liquid-textures';
+import { liquidRects, paintLiquidPixels, submergedSpikeWater } from './liquid-textures';
 import { waterTops } from './water';
 
 const W = CELL_W * TILE, H = CELL_H * TILE;
@@ -86,6 +87,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   const { map, back } = parseRoom(room);
   openSeams(room, map);
   const cell = new Tilemap(cols + 2, rows + 2);
+  const wetSpikeVisuals = !!authoredFrom && hasExpeditionSubmergedSpikes(room);
   const wall = new Uint8Array(cell.data.length);
   const ox = i * CELL_W + shiftX - 1, oy = j * CELL_H + shiftY - 1;
   for (let y = 0; y < cell.h; y++) for (let x = 0; x < cell.w; x++) {
@@ -112,7 +114,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   scenery.items = scenery.items
     .map(e => ({ ...e, x: e.x - ox * TILE, gy: e.gy - oy * TILE, tx: e.tx - ox, ty: e.ty - oy }))
     .filter(e => e.x + e.st.hw >= 0 && e.x - e.st.hw < cell.pw && e.gy + e.st.h >= 0 && e.gy - e.st.h < cell.ph);
-  const layers = bakeRoom(cell, room.zone, wall, room.x * 31 + room.y * 17, scenery);
+  const layers = bakeRoom(cell, room.zone, wall, room.x * 31 + room.y * 17, scenery, false, undefined, wetSpikeVisuals);
   // Below the joined fold neither destination has an owned continuation cell.
   // Continue the already painted bottom stone into the camera margin, not the
   // neighboring room map (which would expose a false window in the rock).
@@ -127,14 +129,15 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
 
   // Quiet, still water establishes the receiving bank before arrival; no
   // renderer-side wakes/caustics or gameplay state from the neighboring room.
-  const liquid = liquidRects(cell);
+  const liquidMap = submergedSpikeWater(cell, wetSpikeVisuals);
+  const liquid = liquidRects(liquidMap);
   if (liquid.length) {
-    const top = waterTops(cell), rgb = hexRgb(zone.water), dark = hexRgb(mix(zone.water, '#020814', .72));
+    const top = waterTops(liquidMap), rgb = hexRgb(zone.water), dark = hexRgb(mix(zone.water, '#020814', .72));
     const water = makeCanvas(cell.pw, cell.ph);
     const wc = water.getContext('2d')!;
     for (const r of liquid) {
       const pixels = wc.createImageData(r.w, r.h);
-      paintLiquidPixels(cell, top, r, rgb, dark, pixels.data, r.w, false);
+      paintLiquidPixels(liquidMap, top, r, rgb, dark, pixels.data, r.w, false);
       wc.putImageData(pixels, r.x, r.y);
     }
     c.drawImage(water, -TILE, -TILE);

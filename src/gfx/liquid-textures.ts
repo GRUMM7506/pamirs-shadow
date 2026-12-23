@@ -1,7 +1,7 @@
 /** Статические пиксели жидкости: небольшие обрезанные участки вместо холста на всю комнату. */
 import { TILE } from '../config';
 import { hash2 } from '../engine/rng';
-import { T, type Tilemap } from '../engine/tilemap';
+import { isSolid, T, Tilemap } from '../engine/tilemap';
 
 /** Максимум 256×256 пикселей: один временный RGBA-буфер переиспользуется для всех участков. */
 export const LIQUID_CHUNK_TILES = 16;
@@ -12,6 +12,23 @@ export interface LiquidRect {
   w: number;
   h: number;
   water: boolean;
+}
+
+/** Only floor-mounted teeth directly below real water receive the wet finish. */
+export function isSubmergedFloorSpike(map: Tilemap, x: number, y: number): boolean {
+  return map.raw(x,y)===T.SPIKE && map.raw(x,y-1)===T.WATER && isSolid(map.raw(x,y+1,T.EMPTY));
+}
+
+/** The water bake gets a temporary visual copy; the gameplay map is never changed. */
+export function submergedSpikeWater(map: Tilemap, enabled: boolean): Tilemap {
+  if (!enabled) return map;
+  let pixels: Uint8Array | undefined;
+  for (let i = 0; i < map.data.length; i++) {
+    if (map.data[i] !== T.SPIKE || !isSubmergedFloorSpike(map,i % map.w,Math.floor(i / map.w))) continue;
+    pixels ??= map.data.slice();
+    pixels[i] = T.WATER;
+  }
+  return pixels ? new Tilemap(map.w, map.h, pixels) : map;
 }
 
 /** Каждый непустой участок дополнительно обрезается до занятых тайлов. */

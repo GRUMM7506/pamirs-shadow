@@ -10,7 +10,7 @@ import { T, type Tilemap } from '../engine/tilemap';
 import { hexRgb, makeCanvas, mix, rgba } from './canvas';
 import { bakeScale, HD } from './hd';
 import { graphics } from './graphics';
-import { liquidRects, paintLiquidPixels, type LiquidRect } from './liquid-textures';
+import { liquidRects, paintLiquidPixels, submergedSpikeWater, type LiquidRect } from './liquid-textures';
 import { drawTiledImage, reserveTiledImage, tiledImageBytes } from './tiled-image';
 import { renderGpuCaustics } from './water-gpu';
 
@@ -125,8 +125,9 @@ export class Liquids {
   private caustic: HTMLCanvasElement | null = null;
   private causticK = 0;
 
-  constructor(map: Tilemap, water: string) {
+  constructor(source: Tilemap, water: string, wetSpikeVisuals = false) {
     const started = performance.now();
+    const map = submergedSpikeWater(source, wetSpikeVisuals);
     this.light = mix(water, '#ffffff', 0.65);
     this.foam = mix(water, '#ffffff', 0.88);
     const { w, h, data } = map;

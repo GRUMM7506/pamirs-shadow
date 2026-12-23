@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from 'node:fs/promises';
 import type { BossBot } from '../src/bot';
 import { BIT } from '../src/engine/input';
 import type { AdjacentCells } from '../src/gfx/adjacent-cells';
@@ -30,23 +31,23 @@ const throne='h_throne',SHADOW='boss:shadow',READY='hisor_finale_ready',HATCH='h
 const towerCoin='coins:h_tower:24,6',towerSecret='secret:h_tower:24,9',towerLetter='qi:let_astronom';
 const payload={coins:117,collected:['coins:k_root:31,14','heart:p_star:4,14'],frescoes:['pamir_star'],
   equipped:[],amulets:['anchor'],maxHp:5,lightMax:3,deaths:0};
-type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean;withoutReport?:boolean;collected?:string[];swim?:boolean;visited?:string[];abilities?:SaveData['abilities'];noSideGear?:boolean};
+type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean;withoutReport?:boolean;collected?:string[];swim?:boolean;visited?:string[];abilities?:SaveData['abilities'];noSideGear?:boolean;quiet?:boolean};
 
 async function boot(page:Page,opts:Options={}) {
   const room=opts.room??gate,flags:Record<string,number>={...oldFlags,...opts.flags},bosses=opts.bosses??oldList;
   if(opts.withoutReport)delete flags.p_return_report_sent;
   const abilities:SaveData['abilities']=opts.abilities??(opts.withoutLight?[]:['light']);
   if(opts.swim)abilities.push('swim');
-  await page.addInitScript(({slot,room,flags,bosses,abilities,payload,visited})=>{
+  await page.addInitScript(({slot,room,flags,bosses,abilities,payload,visited,quiet})=>{
     let loop:Loop;
     Object.defineProperty(window,'__loop',{configurable:true,get:()=>loop,set(v:Loop){loop=v;v.stop();}});
     localStorage.setItem('expedition4:pamir_shadow_last','0');
-    localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang:'ru',sfx:0,music:0}));
+    localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang:'ru',sfx:0,music:0,...(quiet?{flashes:false,shake:false,quality:1}:{})}));
     if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify({
       version:3,room,saveId:room,...payload,flags,bosses,abilities,visited:['c_teahouse','c_alley','h_gate',room,...visited],
       ending:null,difficulty:'normal',
     }));
-  },{slot,room,flags,bosses,abilities,visited:opts.visited??[],payload:{...payload,...(opts.collected?{collected:opts.collected}:{}),
+  },{slot,room,flags,bosses,abilities,quiet:!!opts.quiet,visited:opts.visited??[],payload:{...payload,...(opts.collected?{collected:opts.collected}:{}),
     ...(opts.noSideGear?{collected:[],frescoes:[],amulets:[]}:{}),}});
   const tick=(n:number)=>page.evaluate(n=>{const g=(window as unknown as W).__game;for(let i=0;i<n;i++)g.update();},n);
   const key=async(keys:string[],n:number,after=0)=>{
@@ -1187,6 +1188,21 @@ test('090 Throne: actual attack and death return to the Gate samovar without end
   await h.snapshot(info,'090-death-real-gate-samovar');
 });
 
+test('090 Throne: a live Shadow warning remains in view with flashes and shake switched off',async({page},info)=>{
+  const h=await boot(page,{room:gate,flags:{...throneProof,[HATCH]:1},withoutReport:true,abilities:coreKit,quiet:true});
+  await h.standing(gate,15);await gateThroughThroneRoof(h);await wakeShadow(h);
+  const warning=await page.evaluate(()=>{
+    const g=(window as unknown as W).__game,p=g.scene as Play,b=p.bossActive as Shadow;
+    const visible=()=>b.cx>=p.cam.x+12&&b.cx<=p.cam.x+p.cam.viewW-12&&b.cy>p.cam.y&&b.cy<p.cam.y+p.cam.viewH;
+    for(let i=0;i<290&&(b.windup<9||!visible());i++)g.update();
+    return {flashes:g.settings.flashes,shake:g.settings.shake,actualShake:p.cam.shakeEnabled,quality:g.settings.quality,
+      windup:b.windup,visible:visible(),phase:b.phase,hp:p.hp,victory:p.save.flags['boss:shadow']??0};
+  });
+  expect(warning).toMatchObject({flashes:false,shake:false,actualShake:false,quality:1,visible:true,phase:1,hp:5,victory:0});
+  expect(warning.windup).toBeGreaterThanOrEqual(9);
+  await h.snapshot(info,'090-live-shadow-warning-flashes-and-shake-off');
+});
+
 test('090 Throne: Normal input-only Shadow victory leaves the real finale choices to the player',async({page},info)=>{
   const h=await boot(page,{room:dungeon,flags:throneProof,withoutReport:true,abilities:coreKit,noSideGear:true});
   await intoThrone(h);await throneClimb(h);
@@ -1223,6 +1239,18 @@ test('090 Throne: Normal input-only Shadow victory leaves the real finale choice
     const old=g.input.playback,index=g.input.playIndex;
     let air=0,rainBrake=0,brakes=0,ticks=0,firstWarning:unknown;
     const phases=new Set<number>(),moves=new Set<number>();
+    const frames: { kind:string; png:string; phase:number; move:number; windup:number; age:number }[]=[];
+    const frameKinds=new Set<string>();
+    const frame=(kind:string)=>{
+      if(frameKinds.has(kind))return;
+      const c=p.cam;
+      if(b.cx<c.x+16||b.cx>c.x+c.viewW-16||b.cy<c.y+16||b.cy>c.y+c.viewH-16)return;
+      // Keep the actual whole frame including camera, boss HUD and other
+      // threats. Read the composited game canvas, not a separate boss sprite.
+      g.render(1);
+      frames.push({kind,png:g.canvas.toDataURL('image/png'),phase:b.phase,move:b.state,windup:b.windup,age:b.stateT});
+      frameKinds.add(kind);
+    };
     const snapshot=(damage=false)=>{
       const q=p.player;
       return {t:ticks,bhp:b.hp,hp:p.hp,x:q.cx,y:q.bottom,vx:q.body.vx,vy:q.body.vy,rx:q.body.rx,ry:q.body.ry,
@@ -1284,18 +1312,26 @@ test('090 Throne: Normal input-only Shadow victory leaves the real finale choice
         g.input.playback=[mask];g.input.playIndex=0;g.update();
         if(p.hp!==prior.hp)hits.push(snapshot(true));
         phases.add(b.phase);
+        if(b.introT>0 && b.introT<50)frame('arrival');
         if(b.windup>0){
           if(!firstWarning)firstWarning={prior,current:snapshot()};
           moves.add(b.state);
+          if(b.windup>=6)frame('phase-'+b.phase+'-warning');
         }
+        if(b.phase===3 && b.state!==0 && b.windup===0 && b.stateT>=12 && b.hp>0)frame('phase-3-motion');
       }
     }finally{g.input.playback=old;g.input.playIndex=index;}
     return {ticks,wake,firstWarning,hits,brakes,final:snapshot(),phases:[...phases],moves:[...moves],hp:p.hp,coins:p.save.coins,
-      ending:p.save.ending,locked:p.lockedDoors,deaths:p.save.deaths,flags:p.save.flags};
+      ending:p.save.ending,locked:p.lockedDoors,deaths:p.save.deaths,flags:p.save.flags,frames};
   },{bit:BIT});
-  console.log('090 battle',JSON.stringify(result));
-  await info.attach('090-native-normal-input-only',{body:JSON.stringify(result,null,2),contentType:'application/json'});
-  expect(result,JSON.stringify(result)).toMatchObject({final:{bhp:0},phases:[1,2,3],deaths:0,coins:payload.coins+40,
+  const {frames,...battle}=result;
+  console.log('090 battle',JSON.stringify(battle));
+  await info.attach('090-native-normal-input-only',{body:JSON.stringify({...battle,frames:frames.map(({png,...meta})=>({...meta,pngBytes:png.length}))},null,2),contentType:'application/json'});
+  await mkdir(info.outputDir,{recursive:true});
+  for(const {kind,png} of frames)await writeFile(info.outputPath('090-shadow-'+kind+'.png'),
+    Buffer.from(png.slice('data:image/png;base64,'.length),'base64'));
+  expect(frames.map(({kind})=>kind)).toEqual(expect.arrayContaining(['phase-1-warning','phase-2-warning','phase-3-warning','phase-3-motion']));
+  expect(battle,JSON.stringify(battle)).toMatchObject({final:{bhp:0},phases:[1,2,3],deaths:0,coins:payload.coins+40,
     ending:null,locked:false,flags:{[SHADOW]:1}});
   expect(result.moves.sort()).toEqual([1,2,3,5,6,7]);
   expect(result.flags[READY]).toBeUndefined();expect(result.flags[HATCH]).toBeUndefined();

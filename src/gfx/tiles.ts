@@ -4,6 +4,7 @@
  * в черноту, по кромкам растёт трава и лежит снег, под карнизами висят корни и сосульки.
  * Столкновения остаются на сетке тайлов; рисунок отходит от неё не больше чем на 1–2 пикселя.
  */
+import { isSubmergedFloorSpike } from './liquid-textures';
 import { TILE } from '../config';
 import { hash2, noise2 } from '../engine/rng';
 import { T, type Tilemap } from '../engine/tilemap';
@@ -105,8 +106,8 @@ function chamfer(d: Uint16Array, w: number, h: number): void {
 const tileCache = new Map<string, HTMLCanvasElement>();
 
 /** Forged steel traps: a fixed silhouette makes the existing central hitbox readable. */
-function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number): HTMLCanvasElement {
-  const key = `${zid}|spike|${dir}|${v}`;
+function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number, submerged = false): HTMLCanvasElement {
+  const key = `${zid}|spike|${dir}|${v}|${submerged ? 1 : 0}`;
   let c = tileCache.get(key);
   if (c) return c;
   const p = new Pix(TILE, TILE);
@@ -114,9 +115,9 @@ function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number
   // Steel stays steel in every zone; only its reflected ambient light changes.
   const cold = zid === 'pamir' || zid === 'caves';
   const warm = zid === 'ruins' || zid === 'asht' || zid === 'tugai';
-  const shadow = cold ? '#354e68' : warm ? '#514951' : '#3b4558';
-  const steel = cold ? '#8caabd' : warm ? '#a49b93' : '#97a3b3';
-  const light = cold ? '#d2ecf1' : warm ? '#e4d9c5' : '#dbe4ed';
+  const shadow = submerged ? '#314d59' : cold ? '#354e68' : warm ? '#514951' : '#3b4558';
+  const steel = submerged ? '#91b7bb' : cold ? '#8caabd' : warm ? '#a49b93' : '#97a3b3';
+  const light = submerged ? '#d5efdf' : cold ? '#d2ecf1' : warm ? '#e4d9c5' : '#dbe4ed';
   const put = (x: number, y: number, col: string): void => {
     if (dir === 'up') p.set(x, y, col);
     else if (dir === 'down') p.set(x, TILE - 1 - y, col);
@@ -155,7 +156,7 @@ function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number
     put(x, 13, edge);
     put(x, 14, '#40343a');
     put(x, 15, edge);
-    if (x > 1 && x < TILE - 2) put(x, 14, (x + v * 2) % 6 < 3 ? '#bd653e' : '#704034');
+    if (x > 1 && x < TILE - 2) put(x, 14, (x + v * 2) % 6 < 3 ? (submerged ? '#d28a58' : '#bd653e') : '#704034');
   }
   for (const x of [1, TILE - 2]) {
     put(x, 13, '#a0a8b1');
@@ -173,7 +174,7 @@ const px = (c: C2, x: number, y: number, col: string, w = 1, h = 1): void => {
 };
 
 /** Запечь слои комнаты: задний (стены-фон) и передний (твёрдая масса, платформы, шипы, декор). */
-export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null, softenBack = false, bareFakeSurface?: readonly [left:number,right:number,y:number]): RoomLayers {
+export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null, softenBack = false, bareFakeSurface?: readonly [left:number,right:number,y:number], wetSpikeVisuals = false): RoomLayers {
   const z = ZONES[zid];
   const W = map.pw;
   const H = map.ph;
@@ -569,7 +570,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
           else if (solidAt(tx, ty - 1)) dir = 'down';
           else if (solidAt(tx - 1, ty)) dir = 'right';
           else if (solidAt(tx + 1, ty)) dir = 'left';
-          fc.drawImage(spikeTile(zid, dir, Math.floor(hash2(tx, ty, seed) * 3)), X, Y);
+          fc.drawImage(spikeTile(zid, dir, Math.floor(hash2(tx, ty, seed) * 3), wetSpikeVisuals && isSubmergedFloorSpike(map,tx,ty)), X, Y);
           // A restrained warning reflection keeps the steel readable in dark caves.
           if (zid === 'caves' && (tx + ty) % 4 === 0) glows.push({ x: X + 8, y: Y + 8, r: 18, color: '#d88b57', a: 0.16, flicker: 0 });
         }

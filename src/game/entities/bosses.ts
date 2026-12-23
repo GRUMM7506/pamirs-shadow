@@ -29,6 +29,7 @@ import { bakeScale } from '../../gfx/hd';
 import { drawLeo, gallopPose, LEO, mixPose, walkPose, type LeoAnchors, type LeoPose } from '../../gfx/leopardart';
 import { drawSerpentHead, drawSerpentSign, drawSerpentClaws, drawSerpentSignGlow, drawSerpentHeadGlow } from '../../gfx/serpentart';
 import { drawDevArt, drawDevVeins } from '../../gfx/devart';
+import { drawShadow, drawShadowAfterimage, drawShadowSeal, shadowPose, type ShadowFrame } from '../../gfx/shadowart';
 import { crack, dashed, disc, fr, halo, line, noise, ring, rows } from '../../gfx/bossfx';
 import { T } from '../../engine/tilemap';
 import type { HitKind } from '../entity';
@@ -4591,7 +4592,7 @@ export class Shadow extends Boss {
       ctx.fillRect(x1 - 1, y1 - 1, 2, 2);
     }
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  private renderLegacy(ctx: CanvasRenderingContext2D, x: number, y: number): void {
     beginBattleClip(ctx,this.battleBounds,x-this.x);
     this.mark(x, y);
     const ox = x - this.x;
@@ -4642,12 +4643,7 @@ export class Shadow extends Boss {
     this.bang(ctx, x + this.w / 2, y - 8 + S.crouch);
     endBattleClip(ctx,this.battleBounds);
   }
-  override renderFx(ctx:CanvasRenderingContext2D,p:Play,camX:number,camY:number):void {
-    beginBattleClip(ctx,this.battleBounds,-camX);
-    super.renderFx(ctx,p,camX,camY);
-    endBattleClip(ctx,this.battleBounds);
-  }
-  protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+  private glowLegacy(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
     const t = this.animT;
     const S = this.shadePose();
@@ -4665,6 +4661,86 @@ export class Shadow extends Boss {
     if ((this.state === 3 || this.state === 5 || (this.state === 1 && this.phase >= 2 && this.stateT > 30)) && this.windup === 0) {
       halo(ctx, '#ff3d8b', cx + f * 8, foot - 12, 6 + Math.sin(t * 0.6) * 2, 0.7);
       halo(ctx, '#ffffff', cx + f * 8, foot - 12, 2, 0.9);
+    }
+    // дождь искр: столб в небо из поднятых рук
+    if (this.state === 6) {
+      const k = Math.min(1, this.stateT / 40);
+      ctx.globalAlpha = 0.3 * k;
+      ctx.fillStyle = '#a88cff';
+      ctx.fillRect(cx - 1, 0, 3, foot - 22);
+      halo(ctx, '#a88cff', cx, foot - 24, 14, 0.5 * k);
+    }
+    // рывок: линия, куда понесётся
+    if (this.state === 1 && this.windup > 0) {
+      const k = 1 - this.windup / 22;
+      ctx.fillStyle = '#ff3d8b';
+      const ph = (t * 4) % 12;
+      for (let i = 0; i < 9; i++) {
+        ctx.globalAlpha = (0.2 + k * 0.6) * (1 - i / 9);
+        fr(ctx, f, cx, 8 + i * 12 + ph, foot - 11, 6, 1);
+      }
+    }
+    // прыжок с ударом вниз: метка на полу под ней
+    if (this.state === 2 && this.stateT > 22 && this.vy !== 0) {
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = '#ff3d8b';
+      const fy = Math.round(this.floorY - this.y + y);
+      ctx.fillRect(cx - 10, fy - 1, 21, 1);
+      ctx.fillRect(cx - 4, fy - 2, 9, 1);
+    }
+    void p;
+  }
+  /** Read-only presentation state; never advance timers, trails, or simulation RNG here. */
+  private shadowFrame(): ShadowFrame {
+    return {
+      time:this.animT, attack:this.state, tick:this.stateT, windup:this.windup, phase:this.phase,
+      phaseFlash:this.phaseFlash, intro:this.introT, hurt:this.flashT, dying:this.dyingT,
+      retort:this.retortT, dx:this.x-this.px, vy:this.vy, white:this.white,
+    };
+  }
+
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if(!this.battleBounds){this.renderLegacy(ctx,x,y);return;}
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
+    this.mark(x, y);
+    const ox = x - this.x;
+    const oy = y - this.y;
+    const f = this.facing;
+    for (const tr of this.trail)
+      drawShadowAfterimage(ctx,tr.x+ox+this.w/2,tr.y+oy+this.h,f,tr.t);
+    const s=this.shadowFrame(),pose=shadowPose(s);
+    const cx=Math.round(x+this.w/2)+this.quake;
+    const foot=Math.round(y+this.h);
+    drawShadow(ctx,cx,foot,f,s,pose);
+    // Same true telegraph, above the raised hood rather than through its crown.
+    this.bang(ctx,cx+f*pose.lean,foot-32+pose.sink);
+    endBattleClip(ctx,this.battleBounds);
+  }
+  override renderFx(ctx:CanvasRenderingContext2D,p:Play,camX:number,camY:number):void {
+    beginBattleClip(ctx,this.battleBounds,-camX);
+    super.renderFx(ctx,p,camX,camY);
+    endBattleClip(ctx,this.battleBounds);
+  }
+  protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(!this.battleBounds){this.glowLegacy(ctx,p,x,y);return;}
+    const f = this.facing;
+    const t = this.animT;
+    const s=this.shadowFrame(),pose=shadowPose(s);
+    const cx = Math.round(x + 6) + this.quake;
+    const foot = Math.round(y + 22);
+    const pink = this.phase === 3 ? '#ff7ab0' : '#ff3d8b';
+    // кайма и глаза
+    halo(ctx, pink, cx, foot - 11, 16, 0.1 + 0.04 * this.phase);
+    halo(ctx, pink, cx+f*(pose.lean+3), foot-19+pose.sink, this.windup > 0 ? 7 : 4, 0.8);
+    this.cue(cx+f*(pose.lean+3), foot-19+pose.sink);
+    // фонарь: тёмно-розовое пламя
+    const lx=cx+f*(pose.lean-5-Math.abs(Math.round(Math.sin(t*.16))));
+    halo(ctx,'#a88cff',lx,foot-7+pose.sink,5+Math.sin(t*.3),0.38*(1-pose.fall));
+    // свет в руке перед выстрелом
+    if (pose.palm && (this.state === 3 || this.state === 5 || (this.state === 1 && this.phase >= 2))) {
+      const px=cx+f*pose.front[0],py=foot+pose.front[1];
+      halo(ctx,'#ff3d8b',px,py,pose.palm===2?7:4,.54);
+      if(pose.palm===2)halo(ctx,'#ffffff',px,py,2,.87);
     }
     // дождь искр: столб в небо из поднятых рук
     if (this.state === 6) {
@@ -4725,6 +4801,7 @@ export class Shadow extends Boss {
     const top = base - Math.round(210 * r) + br + Math.round(die * die * 150);
     const X = gx - GS_OX;
     const Y = top - GS_OY;
+    if(this.battleBounds)drawShadowSeal(ctx,gx,top+45,t,r,this.phase,this.dyingT);
     // ореол, силуэт со снегом на гребнях, раскалённая кайма — три готовых слоя
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.18 * r;

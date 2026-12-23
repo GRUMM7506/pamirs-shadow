@@ -1,3 +1,4 @@
+import { hasExpeditionSubmergedSpikes } from '../world/expedition-buoy-spikes';
 import { ASH_POTTER_MARK,ashReturnKnown,ashStampKnown } from '../story/expedition-ash';
 import { ashAllows,ashCheckpointReady,ashCrossing,ashPair } from '../story/expedition-ash-route';
 import { ASH_ROOM } from '../world/ash-route';
@@ -364,13 +365,14 @@ const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers',
   desktopCity ? RENDER_CACHE_BUDGET.cityDesktop : RENDER_CACHE_BUDGET.rooms, { track: true });
 function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: number, scenery: ScenePlan | null, rush=false): RoomLayers {
   const { id, zone, sceneryDensity } = def;
+  const wetSpikeVisuals = expedition && !atlas && !rush && hasExpeditionSubmergedSpikes(def);
   const showVoid = expedition && !atlas && isAuthoredCrystal(def);
   const quietVeil=expedition&&!atlas&&!rush&&id===FANN_ROOTS_ROOM&&underDropSeamKey(def,getRoom(UNDER_DROP_ROOM))
     ?ROOTS_DROP_FACE:undefined;
   let h = 0x811c9dc5;
   for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
   if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
-  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}:${showVoid ? 'cutout' : '-'}${quietVeil?':quiet-drop':''}`;
+  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}:${showVoid ? 'cutout' : '-'}${quietVeil?':quiet-drop':''}${wetSpikeVisuals?':wet-teeth':''}`;
   const hit = BAKED.get(key);
   if (hit) return hit;
   // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
@@ -379,7 +381,7 @@ function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: n
   const mine = isFannMine(id);
   const distances = (map.pw + TILE * 2) * (map.ph + TILE * 2) * 4 + (mine ? map.pw * map.ph * 2 : 0);
   BAKED.prepare(pixels * 2 + distances);
-  const layers = bakeRoom(map, zone, back, seed, scenery, mine,quietVeil);
+  const layers = bakeRoom(map, zone, back, seed, scenery, mine,quietVeil,wetSpikeVisuals);
   // The classic painter uses fixed local beams in this room. The authored
   // mine bakes the new supports from its own geometry instead.
   if (!(expedition && (isAuthoredFannAscent(def) || isAuthoredFannGallery(def) || (!atlas && (isAuthoredFannEcho(def) || isAuthoredFannWell(def) || isAuthoredFannDark(def) || isAuthoredFannDrain(def)))))) paintFannMine(layers, id, map);
@@ -1043,6 +1045,7 @@ export class Play implements Scene, PlayerHost {
       const s=CAMP_LEDGE_SEAL;
       for(let y=s.y;y<s.y+s.h;y++)if(this.map.get(s.x,y)===T.BREAK)this.map.set(s.x,y,T.EMPTY);
     }
+    const wetSpikeVisuals = expedition && !atlas && !this.rush && hasExpeditionSubmergedSpikes(def);
     this.scenery = this.planScene(back);
     this.layers = bakeCached(def, this.map, back, def.x * 31 + def.y * 17, this.scenery,!!this.rush);
     // В помещении дальний фон закрыт стенами; его запечка и удержание здесь не нужны.
@@ -1052,7 +1055,7 @@ export class Play implements Scene, PlayerHost {
     const wetColor=expedition&&!atlas&&!this.rush
       ? isAuthoredWaves(def)?WAVES_POOL_COLOR:isAuthoredWillow(def)?WILLOW_WATER:isAuthoredTugaiPoplars(def)?POPLAR_MUD_COLOR:isAuthoredTugaiSwamp(def)?SWAMP_WATER:isAuthoredTugaiOxbow(def)?OXBOW_WATER:isAuthoredTugaiHeart(def)?HEART_WATER:this.zone.water
       : this.zone.water;
-    this.liquids = new Liquids(this.map, wetColor);
+    this.liquids = new Liquids(this.map, wetColor, wetSpikeVisuals);
     this.moteColor = mix(this.zone.accent, '#ffffff', 0.5);
     this.measureRoom();
     this.ents = [];

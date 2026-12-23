@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {Khurshed} from '../../src/game/entities/bosses3';
+import type {KhurshedRam} from '../../src/game/entities/khurshed-rams';
 import {BIT} from '../../src/engine/input';
 import {victory} from './asht-fold-native';
 
@@ -23,9 +24,21 @@ export async function playFoldSwordOnly(page:Page){
     const oldInput=g.input.playback,oldIndex=g.input.playIndex;
     const hits:Sample[]=[],wounds:Sample[]=[],moves=new Set<number>(),phases=new Set<number>();
     const faults:Sample[]=[];
-    const start=b.hp,initialHp=p.hp,allowed=bit.left|bit.right|bit.jump|bit.attack|bit.heal;
+    const rams=new Map<KhurshedRam,{phase:number;firstHarm:number;warning:number;warnDamage:boolean;passes:number;minHp:number;killed:boolean;outside:boolean}>();
+    const calls=new Map<number,{lead:number;mouths:number;interval:number}>();
+    const pictures:{kind:string;png:string}[]=[];
+    const take=(kind:string,x:number,y:number)=>{
+      if(pictures.some(f=>f.kind===kind))return;
+      const c=p.cam;
+      if(x<c.x+12||x>c.x+c.viewW-12||y<c.y+12||y>c.y+c.viewH-12)return;
+      g.render(1);
+      pictures.push({kind,png:g.canvas.toDataURL('image/png')});
+    };
+    const isRam=(e:Play['ents'][number]):e is KhurshedRam=>'mouth' in e&&'owner' in e&&e.owner===b&&'age' in e;
+    const start=b.hp,initialHp=p.hp,initialCoins=p.save.coins,allowed=bit.left|bit.right|bit.jump|bit.attack|bit.heal;
     let n=0,jump=0,lockedDir=0,previous=0,attackAgo=-99,enteredPhase=0,attacks=0;
-    let lastMove=-1,flopSide=0,heals=0,healFrames=0,retreat=0;
+    let lastMove=-1,flopSide=0,heals=0,healFrames=0,retreat=0,ramAttack=-99;
+    let prematureCoins=0;
     const sample=()=>({tick:n,phase:b.phase,state:b.state,t:b.stateT,hp:p.hp,bossHp:b.hp,x:pl.cx/16,bossX:b.cx/16});
     try{
       for(;n<22000&&p.save.deaths===0&&!(p.save.flags[win]>0);n++){
@@ -34,6 +47,21 @@ export async function playFoldSwordOnly(page:Page){
         const margin=side>0?pl.cx-l:r-pl.cx;
         const movingAtPlayer=Math.sign(pl.cx-b.cx)===b.facing;
         const wasBossHp=b.hp,wasHp=p.hp;
+        const summon=b.ramSummon;
+        const livingRams=p.ents.filter(isRam).filter(z=>!z.dead);
+        const previousRams=livingRams.map(z=>({z,side:Math.sign(z.cx-pl.cx),hp:z.hp}));
+        if(summon?.phase==='call'&&!calls.has(b.phase)){
+          calls.set(b.phase,{lead:summon.duration,mouths:summon.mouths.length,
+            interval:(summon.mouths[1]?.delay??summon.duration)-summon.duration});
+        }
+        if(summon?.phase==='call'&&n%3===0)take('phase-'+b.phase+'-call',b.cx,b.cy);
+        for(const z of livingRams){
+          const row=rams.get(z)??{phase:b.phase,firstHarm:0,warning:0,warnDamage:false,passes:0,minHp:z.hp,killed:false,outside:false};
+          if(z.state===1){row.warning++;row.warnDamage||=z.touchDamage>0;take('phase-'+row.phase+'-horns',z.cx,z.cy);}
+          if(z.touchDamage>0&&row.firstHarm===0)row.firstHarm=z.age;
+          row.outside||=z.x<l||z.x+z.w>r;
+          rams.set(z,row);
+        }
         if(b.phase!==enteredPhase){phases.add(b.phase);enteredPhase=b.phase;}
         if(b.windup>0)moves.add(b.state);
         let m=0;
@@ -87,7 +115,33 @@ export async function playFoldSwordOnly(page:Page){
             }
           }
           if(p.focusT>0&&!low&&gap>47)m=bit.heal;
-          if(low&&pl.onGround&&jump===0&&!(previous&bit.jump)){
+          if(summon){
+            attack=false;
+            // Give the summons time to play through even on a strong punish.
+            // A ram's grounded run crosses a normal jump. Its breath afterward
+            // is a separate sword window, not a damage trade with the boss.
+            const hazard=livingRams.filter(z=>z.state===2&&z.facing*(pl.cx-z.cx)>0)
+              .sort((a,b)=>Math.abs(a.cx-pl.cx)-Math.abs(b.cx-pl.cx))[0];
+            const ram=livingRams.filter(z=>z.state===4||
+              (z.state===2&&z.facing*(pl.cx-z.cx)<0))
+              .sort((a,b)=>Math.abs(a.cx-pl.cx)-Math.abs(b.cx-pl.cx))[0];
+            // A held basic sword winds up a charged strike while the visible
+            // call is running. Release from the rear or against a resting ram.
+            m=bit.attack;
+            if(hazard&&Math.abs(hazard.cx-pl.cx)<51){
+              if(jump===0&&pl.onGround&&!(previous&bit.jump)){jump=24;lockedDir=0;}
+            }else if(ram&&p.focusT===0){
+              const side=Math.sign(ram.cx-pl.cx),close=Math.abs(ram.cx-pl.cx);
+              const go=side>0?bit.right:bit.left;
+              if(close>20||pl.facing!==side)m|=go;
+              if(close>4&&close<=32&&pl.facing===side&&pl.bottom>=ram.y+6&&pl.attackLock===0&&
+                p.chargeT>=36&&(previous&bit.attack)){m&=~bit.attack;ramAttack=n;}
+              else if(n-ramAttack<3)m&=~bit.attack;
+            }else if(summon.phase==='recovery'&&p.hp<5&&p.light>=1&&pl.onGround){
+              m=bit.heal;
+            }
+          }
+          if(!summon&&low&&pl.onGround&&jump===0&&!(previous&bit.jump)){
             jump=18;lockedDir=0;
           }
           if(jump>0){
@@ -104,6 +158,14 @@ export async function playFoldSwordOnly(page:Page){
         if(m&bit.heal)healFrames++;
         g.input.playback=[m];g.input.playIndex=0;
         g.update();previous=m;
+        if(!p.save.flags[win])prematureCoins=Math.max(prematureCoins,p.save.coins-initialCoins);
+        for(const {z,side:before,hp} of previousRams){
+          const row=rams.get(z)!;
+          row.minHp=Math.min(row.minHp,z.hp);
+          if(z.hp<hp&&z.hp<=0&&z.dead)row.killed=true;
+          if(z.state===2&&z.touchDamage>0&&Math.sign(z.cx-pl.cx)!==before&&
+            pl.bottom<z.y&&p.hp===wasHp){row.passes++;take('phase-'+row.phase+'-jump-over',z.cx,z.cy);}
+        }
         if(b.hp<wasBossHp)hits.push(sample());
         if(p.hp<wasHp)wounds.push(sample());
         if(p.hp>wasHp)heals++;
@@ -112,6 +174,9 @@ export async function playFoldSwordOnly(page:Page){
     }finally{g.input.playback=oldInput;g.input.playIndex=oldIndex;}
     return {ticks:n,start,initialHp,bossHp:b.hp,hp:p.hp,coins:p.save.coins,deaths:p.save.deaths,won:p.save.flags[win]??0,
       bosses:p.save.bosses,locked:p.lockedDoors,phases:[...phases],moves:[...moves],faults,wounds,hitCount:hits.length,
-      attacks,heals,healFrames,light:p.light,firstHits:hits.slice(0,5),lastHits:hits.slice(-12),position:sample()};
+      attacks,heals,healFrames,light:p.light,prematureCoins,
+      victoryCash:p.save.coins-initialCoins+p.ents.filter(e=>!e.dead&&e.constructor.name==='Coin'&&'value' in e&&typeof e.value==='number')
+        .reduce((total,e)=>total+Number((e as unknown as {value:number}).value),0),calls:[...calls].map(([phase,details])=>({phase,...details})),
+      rams:[...rams.values()],remainingRams:p.ents.filter(isRam).filter(z=>!z.dead).length,pictures,firstHits:hits.slice(0,5),lastHits:hits.slice(-12),position:sample()};
   },{bit:BIT,win:victory});
 }

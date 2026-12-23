@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { T } from '../src/engine/tilemap';
 import type { Loop } from '../src/engine/loop';
 import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
@@ -12,8 +13,8 @@ const slot = 'expedition4:pamir_shadow_slot_0';
 const left = 'ArrowLeft', right = 'ArrowRight';
 type Direction = typeof left | typeof right;
 
-async function inletJourney(page: Page, abilities: string[], spawn: string, completed = false) {
-  await page.addInitScript(({ abilities, slot, spawn, completed }) => {
+async function inletJourney(page: Page, abilities: string[], spawn: string, completed = false, quality?:number) {
+  await page.addInitScript(({ abilities, slot, spawn, completed, quality }) => {
     let loop: Loop;
     Object.defineProperty(window, '__loop', {
       configurable: true,
@@ -21,13 +22,14 @@ async function inletJourney(page: Page, abilities: string[], spawn: string, comp
       set(v: Loop) { loop = v; v.stop(); },
     });
     localStorage.setItem('expedition4:pamir_shadow_last', '0');
+    if(quality!==undefined)localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({quality,music:0,sfx:0,flashes:false}));
     if (!localStorage.getItem(slot)) localStorage.setItem(slot, JSON.stringify({
       version: 3, room: spawn, saveId: spawn,
       abilities, coins: 41, visited: ['l_village', 'l_pier', spawn],
       flags: { l_supply_live: 1, l_lantern_lit: 1, v_float_line: 1, q_old_inlet_note: 1, ...(completed ? { l_guide_done: 1 } : {}) },
       bosses: [],
     }));
-  }, { abilities, slot, spawn, completed });
+  }, { abilities, slot, spawn, completed, quality });
 
   const updates = (n: number) => page.evaluate(n => {
     const g = (window as unknown as W).__game;
@@ -224,4 +226,69 @@ test('Бухта: старый звон сохраняется, подсказк
   await j.picture(info, 'inlet-completed-return-cue');
   expect(await j.through(right, cave, 170)).toMatchObject({ room: cave, hp: 5, coins: 41, flags: { l_guide_done: 1 } });
   expect((await j.continueSlot()).flags.l_guide_done).toBe(1);
+});
+
+
+for(const [quality,label] of [[1,'Low'],[3,'High']] as const)
+test('Бухта: подводные шипы не вырезают сухой квадрат, но ранят при настоящем погружении ('+label+')', async ({page},info) => {
+  // Established saved Inlet samovar and owned Swim; no warp, hp or breath edits.
+  const j=await inletJourney(page,['swim'],inlet,true,quality);
+  const up='ArrowUp',down='ArrowDown';
+  expect(j.resumed).toMatchObject({room:inlet,y:28,hp:5,wet:false,abilities:['swim']});
+  await j.walk(43.6);
+  await j.keys(['Space'],39,12);
+  expect(await j.read()).toMatchObject({room:inlet,y:26,grounded:true,hp:5});
+  await j.keys(['Space'],10);
+  await j.keys([left,'Space'],20,15);
+  expect(await j.read()).toMatchObject({room:inlet,y:24,grounded:true,hp:5});
+  await j.walk(37.5,.32);
+  await j.keys([down],24,6);
+  expect(await j.read()).toMatchObject({room:inlet,hp:5,wet:true});
+  const sample=await page.evaluate(({water,spike,rock})=>{
+    const g=(window as unknown as W).__game,p=g.scene as Play;
+    // Inspect the real baked body/back used in Play, not a second generator.
+    // At the rock-adjacent bottom the spike-tip cell stays a hazard tile;
+    // composition fills that cell's transparent surrounding water separately.
+    type Chunk = {x:number;y:number;w:number;h:number;body:HTMLCanvasElement;back:HTMLCanvasElement|null};
+    const liquid=p.liquids as unknown as {chunks:Chunk[]};
+    const at=(x:number,y:number)=>{
+      const found=liquid.chunks.find(c=>x>=c.x&&x<c.x+c.w&&y>=c.y&&y<c.y+c.h);
+      const alpha=(canvas:HTMLCanvasElement|null|undefined)=>!found||!canvas?0:
+        canvas.getContext('2d')!.getImageData(x-found.x,y-found.y,1,1).data[3];
+      return {body:alpha(found?.body),back:alpha(found?.back)};
+    };
+    const x=32,y=32;
+    g.render(1);
+    return {preset:g.settings.quality,floor:p.map.get(x,y)===spike,beneath:p.map.get(x,y+1)===rock,above:p.map.get(x,y-1)===water,
+      spikeCell:at(x*16+2,y*16+3),aboveCell:at(x*16+2,(y-1)*16+3)};
+  },{water:T.WATER,spike:T.SPIKE,rock:T.SOLID});
+  expect(sample).toMatchObject({preset:quality,floor:true,beneath:true,above:true});
+  expect(sample.aboveCell.body).toBeGreaterThan(0);expect(sample.aboveCell.back).toBeGreaterThan(0);
+  expect(sample.spikeCell.body).toBeGreaterThan(0);expect(sample.spikeCell.back).toBeGreaterThan(0);
+  await page.screenshot({path:info.outputPath('wet-spike-bed-no-dry-pixel-hole.png')});
+
+  const swim=async(inputs:string[],until:'above-bed'|'switch-lane'|'contact'|'surface')=>{
+    for(const k of inputs)await page.keyboard.down(k);
+    try{
+      return await page.evaluate(({until,water})=>{
+        const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player;
+        const pose=()=>({x:q.cx/16,feet:q.bottom/16,hp:p.hp,wet:q.inWater,headWet:p.map.at(q.cx,q.y+2)===water,
+          collision:p.map.spikeHit(q.body.x+1,q.body.y+2,q.body.w-2,q.body.h-2),air:q.air,deaths:p.save.deaths,room:p.def.id});
+        let s=pose(),minAir=s.air;
+        const met=()=>until==='above-bed'?s.feet<=29.6:until==='switch-lane'?s.x<=32.7:until==='contact'?s.hp<5:
+          !s.headWet&&s.air===600&&s.hp===4;
+        for(let i=0;i<190&&!met();i++){g.update();s=pose();minAir=Math.min(minAir,s.air);}
+        return {...s,minAir,met:met()};
+      },{until,water:T.WATER});
+    }finally{for(const k of inputs)await page.keyboard.up(k);}
+  };
+  await swim([up],'above-bed');  // surface enough for a clean sideways crossing above the real tips
+  const over=await swim([left],'switch-lane');
+  expect(over).toMatchObject({met:true,hp:5,wet:true,collision:false});
+  expect(over.feet).toBeLessThan(32);
+  const hit=await swim([down],'contact');
+  expect(hit).toMatchObject({met:true,hp:4,wet:true,collision:true,deaths:0,room:inlet});
+  expect(hit.minAir).toBeLessThan(600);
+  const recover=await swim([up],'surface');
+  expect(recover).toMatchObject({met:true,hp:4,air:600,deaths:0,room:inlet});
 });

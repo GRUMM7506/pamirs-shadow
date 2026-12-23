@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -219,26 +220,43 @@ test('137 Fold • genuine Normal sword-only victory has three phases and leaves
   const j={...runner,page};await foldFromCamp(j);await agreeToFight(j);
   await foldUntil(j,[],s=>!!s.boss&&s.boss.intro===0&&s.boss.tell>0,'live Normal fight shows its first tell',285,1);
   await j.capture(info,'137-Normal-sword-only-attack-starts-off-camera');
-  const done=await playFoldSwordOnly(page);
+  const {pictures,...done}=await playFoldSwordOnly(page);
   console.log('137 actual sword-only',JSON.stringify(done));
-  expect(done,JSON.stringify(done)).toMatchObject({initialHp:5,won:1,deaths:0,bossHp:0,locked:false,phases:[1,2,3],faults:[]});
+  await mkdir(info.outputDir,{recursive:true});
+  for(const {kind,png} of pictures)await writeFile(info.outputPath('137-Khurshed-'+kind+'.png'),
+    Buffer.from(png.slice('data:image/png;base64,'.length),'base64'));
+  expect(done,JSON.stringify(done)).toMatchObject({initialHp:5,won:1,deaths:0,bossHp:0,locked:false,phases:[1,2,3],faults:[],prematureCoins:0,victoryCash:40});
   expect(done.hp).toBeGreaterThan(0);expect(done.hitCount).toBeGreaterThan(10);
   expect(done.moves.length).toBeGreaterThanOrEqual(3);
+  expect(done.calls).toEqual([{phase:2,lead:60,mouths:1,interval:0},{phase:3,lead:60,mouths:2,interval:74}]);
+  expect(done.rams.map(z=>z.phase)).toEqual([2,3,3]);
+  for(const z of done.rams){
+    expect(z).toMatchObject({outside:false,warnDamage:false});
+    expect(z.warning).toBeGreaterThanOrEqual(15);
+    expect(z.firstHarm).toBeGreaterThanOrEqual(16);
+  }
+  // A separate real ordinary-jump run verifies evasion without choosing the
+  // earlier charged kill shown here.
+  expect(done.rams.some(z=>z.killed)).toBe(true);
+  expect(done.remainingRams).toBe(0);
   expect(done.bosses.filter(k=>k===khurshed)).toEqual([khurshed]);
-  await j.drive([],45);
+  await foldUntil(j,[],s=>s.coins===81,'the original victory coins reach the player once',1550,35);
   const after=await foldRead(page,true);
   expect(after).toMatchObject({room:fold,locked:false,boss:null,shards:0,abilities:[],people:[expect.objectContaining({id:khurshed})],
     lambs:[expect.objectContaining({feet:12})],reward:{allowed:false,paint:false,glow:0}});
   expect(after.collected).not.toContain(foldShard);expect(after.flags[foldLamb]??0).toBe(0);
   expect((await trailStored(page)).flags).toMatchObject({[victory]:1});
+  expect(after.coins).toBe(81);
   await j.capture(info,'137-genuine-victory-clears-the-combat-deck');
   const tea=await talkAt(j,khurshed);
   expect(tea.lines.join(' ')).toMatch(/чай/iu);
   await j.capture(info,'137-real-winner-speaks-with-the-seated-shepherd');
   await finishFoldTalk(j);
-  expect(await foldRead(page)).toMatchObject({room:fold,shards:0,flags:{[victory]:1,'talk:kh1':1}});
+  expect(await foldRead(page)).toMatchObject({room:fold,coins:81,shards:0,flags:{[victory]:1,'talk:kh1':1}});
+  expect((await trailStored(page)).coins).toBe(81);
   await leaveFoldArena(j);await enterFold(j);
-  expect(await foldRead(page)).toMatchObject({room:fold,...healthy,boss:null,shards:0,flags:{[victory]:1,'talk:kh1':1},
+  expect(await foldRead(page)).toMatchObject({room:fold,...healthy,boss:null,coins:81,shards:0,flags:{[victory]:1,'talk:kh1':1},
     bosses:[khurshed],people:[expect.objectContaining({id:khurshed})]});
-
+  await j.boot();
+  expect(await foldRead(page)).toMatchObject({room:camp,checkpoint:camp,coins:81,flags:{[victory]:1,'talk:kh1':1},bosses:[khurshed]});
 });

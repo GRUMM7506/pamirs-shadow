@@ -74,7 +74,8 @@ function jump(j:Walker,to:number,floor:number,doubleAt=0){
 
 
 import {ASHT_FOLD_LAYOUT as A} from '../src/world/asht-fold-route';
-import {Crook,K,Khurshed,StampedeSheep,TossedSheep} from '../src/game/entities/bosses3';
+import {Crook,K,Khurshed,KhurshedNpc,StampedeSheep,TossedSheep} from '../src/game/entities/bosses3';
+import {KHURSHED_RAM_TIERS,KhurshedRam,khurshedRamMouths} from '../src/game/entities/khurshed-rams';
 import {Shockwave} from '../src/game/entities/bosses';
 import {Gate} from '../src/game/entities/mech';
 
@@ -169,3 +170,105 @@ test('a single ordinary held jump clears the low roll in the authored lane',()=>
   expect(j.p.player.cx+j.p.player.body.w/2).toBeLessThan(j.b.x);
   expect(j.p.hp).toBe(5);
 });
+
+const deploy= (j:ReturnType<typeof start>,phase:2|3)=>{
+  const fraction=phase===2?.49:.23;
+  const damage=j.b.hp-Math.floor(j.b.maxHp*fraction);
+  expect(j.b.onHit(j.p,damage,1,'light'),j.status()).toBe(true);
+  j.until(()=>j.b.phase===phase,120);
+  j.until(()=>j.b.state===K.summon&&j.b.ramSummon!==null,720);
+  return j.b.ramSummon!;
+};
+const liveRams=(j:Walker)=>j.p.ents.filter((e):e is KhurshedRam=>e instanceof KhurshedRam&&!e.dead);
+const beginArena=(save=newSave())=>{
+  const j=start(save);
+  j.until(()=>j.b.awake,550,'left');
+  j.until(()=>j.b.introT===0,260);
+  return j;
+};
+
+test('the scoped ram plan opens later and leaves more time on Easy, not extra boss HP or mandatory kill gates',()=>{
+  const p=KHURSHED_RAM_TIERS,at=62*TILE;
+  for(const tier of Object.values(p))expect(khurshedRamMouths(tier,1,at)).toEqual([]);
+  expect(khurshedRamMouths(p.easy,2,at)).toEqual([]);
+  expect(khurshedRamMouths(p.easy,3,at).map(m=>m.delay)).toEqual([68]);
+  expect(khurshedRamMouths(p.normal,2,at).map(m=>m.delay)).toEqual([60]);
+  expect(khurshedRamMouths(p.normal,3,at).map(m=>[m.x/TILE,m.direction,m.delay]))
+    .toEqual([[42.5,1,60],[81.5,-1,134]]);
+  expect(khurshedRamMouths(p.hard,2,at).map(m=>m.delay)).toEqual([52,114]);
+  expect([p.easy.hoof,p.normal.hoof,p.hard.hoof]).toEqual([18,16,13]);
+  expect(p.hardcore).toBe(p.hard);
+});
+
+test('actual Normal call and lowered horns warn before one ordinary jump clears the grounded ram and it withdraws unharmed',()=>{
+  const j=beginArena();
+  const maxHp=j.b.maxHp;
+  const cue=deploy(j,2);
+  expect([cue.phase,cue.mouths.length,liveRams(j).length,j.b.touchDamage]).toEqual(['call',1,0,0]);
+  const mouth=cue.mouths[0]!;
+  const old=j.p.save;
+  const target=mouth.x/TILE+mouth.direction*10;
+  // Controlled distance on the real dry deck; jump and charging hitbox are genuine.
+  j.p.player.place(target*TILE-j.p.player.body.w/2,15*TILE-j.p.player.body.h);
+  j.until(()=>j.b.ramSummon!.elapsed===cue.duration-1,90);
+  expect(liveRams(j)).toHaveLength(0);
+  j.until(()=>liveRams(j).length===1,8);
+  const ram=liveRams(j)[0]!;
+  expect([ram.state,ram.touchDamage,ram.facing,ram.challengeOnly]).toEqual([1,0,mouth.direction,true]);
+  j.until(()=>ram.state===2&&Math.abs(ram.cx-j.p.player.cx)<53,100);
+  j.tick(25,'jump');
+  j.until(()=>j.p.player.onGround,55);
+  expect([j.p.hp,old.abilities,j.b.maxHp]).toEqual([5,[],maxHp]);
+  expect((ram.cx-j.p.player.cx)*mouth.direction).toBeGreaterThan(0);
+  j.until(()=>ram.dead,230);
+  expect([ram.hp,ram.touchDamage,old.coins,old.flags['boss:khurshed']]).toEqual([3,0,0,undefined]);
+  j.until(()=>j.b.ramSummon?.phase==='recovery',10);
+},85000);
+
+test('a phase shift clears the older ram, later horns alternate without multiplying, and the same-frame boss hit retires all without drops',()=>{
+  const j=beginArena(),save=j.p.save,old={...save.flags};
+  deploy(j,2);j.until(()=>liveRams(j).length===1,95);
+  const first=liveRams(j)[0]!;
+  const next=deploy(j,3);
+  expect([first.dead,first.touchDamage,next.mouths.length]).toEqual([true,0,2]);
+  j.until(()=>liveRams(j).length===1,95);
+  const a=liveRams(j)[0]!;
+  expect([a.age<5,a.cx/TILE]).toEqual([true,next.mouths[0]!.x/TILE]);
+  j.until(()=>liveRams(j).length===2,125);
+  const b=liveRams(j)[1]!;
+  expect(b.mouth.direction).toBe(-a.mouth.direction);
+  for(const ram of [a,b])expect([ram.owner===j.b,ram.x>=j.b.foldDeck![0],ram.x+ram.w<=j.b.foldDeck![1]]).toEqual([true,true,true]);
+  // Use the real Enemy.onHit and Boss.onHit without advancing the shared frame between the kills.
+  expect(a.onHit(j.p,a.hp,a.facing,'melee')).toBe(true);
+  expect(j.b.onHit(j.p,j.b.hp,1,'light')).toBe(true);
+  expect([a.dead,a.hp,b.dead,b.hp,b.touchDamage,j.b.ramSummon]).toEqual([true,0,true,3,0,null]);
+  expect([save.flags,save.coins]).toEqual([old,0]);
+  j.until(()=>j.b.dead,410);
+  expect([save.flags['boss:khurshed'],save.bosses.filter(v=>v==='khurshed').length,liveRams(j).length]).toEqual([1,1,0]);
+  expect(j.p.ents.some(e=>e instanceof KhurshedNpc)).toBe(true);
+},85000);
+
+test('player death after a genuine ram call leaves no ram, win, or extra loot in the restored Fold',()=>{
+  const save=newSave();save.saveId=save.room='a_camp';
+  const j=beginArena(save);
+  deploy(j,2);j.until(()=>liveRams(j).length===1,95);
+  j.p.damage(99,j.p.player.cx,true);
+  j.until(()=>j.p.def.id==='a_camp',140);
+  expect([save.deaths,save.coins,save.flags['boss:khurshed'],liveRams(j).length,j.p.bossActive]).toEqual([1,0,undefined,0,null]);
+  const later=start(save);
+  expect([later.b.awake,later.b.ramSummon,liveRams(later).length,later.gate.solid.active]).toEqual([false,null,0,false]);
+},85000);
+
+test('ignoring the actual warned charge on the dry floor costs one heart, not a phantom hit during the call',()=>{
+  const j=beginArena();
+  const tell=deploy(j,2),mouth=tell.mouths[0]!;
+  const target=mouth.x/TILE+mouth.direction*7;
+  j.p.player.place(target*TILE-j.p.player.body.w/2,15*TILE-j.p.player.body.h);
+  j.until(()=>liveRams(j).length===1,95);
+  const ram=liveRams(j)[0]!;
+  j.until(()=>ram.state===2,35);
+  expect([j.p.hp,j.p.hitsTaken,j.b.touchDamage]).toEqual([5,0,0]);
+  j.until(()=>j.p.hp<5,105);
+  expect([j.p.hp,j.p.hitsTaken,ram.state,ram.touchDamage]).toEqual([4,1,2,1]);
+  expect(j.p.save.flags['boss:khurshed']).toBeUndefined();
+},85000);
