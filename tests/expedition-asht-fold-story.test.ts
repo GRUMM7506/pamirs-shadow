@@ -60,7 +60,7 @@ function walker(s=newSave(),room='a_fold',lang:Lang='en',entry:'start'|'save'='s
   };
   const step=()=>{tick(12);tick(1,'confirm');tick(1);tick(1,'confirm');tick(1);};
   const actors=()=>p.ents.filter((e):e is KhurshedNpc=>e instanceof KhurshedNpc);
-  return {s,p,saved,tick,place,until,open,step,actors};
+  return {s,p,saved,tick,place,until,open,step,actors,status};
 }
 function legacyWon(){
   const s=newSave();s.bosses=['khurshed'];s.flags['boss:khurshed']=-1;return s;
@@ -183,18 +183,40 @@ test('Davlat finishes his original greeting, keeps the wind-song, then answers o
 },25000);
 
 test('the hidden old shard and grounded lamb are separate native rewards; neither requires a conversation',()=>{
-  const j=walker(legacyWon());
+  const old=legacyWon();old.flags[A.flowing]=1;
+  const j=walker(old);
   const shard=j.p.ents.find((e):e is Upgrade=>e instanceof Upgrade&&e.key===HEART)!;
   const lamb=j.p.ents.find((e):e is Lamb=>e instanceof Lamb&&e.id==='fold')!;
   const add=vi.spyOn(j.p.lightLayer,'add');
   shard.lights(j.p);expect(add).not.toHaveBeenCalled();
   expect(lamb.groundedRescue).toBe(true);
-  j.place(15.5,15);
+  type Walker=ReturnType<typeof walker>;
+  const jumpTo=(w:Walker,x:number,floor:number)=>{
+    const reached=()=>w.p.def.id==='a_fold'&&w.p.player.onGround&&w.p.player.bottom/TILE===floor&&
+      Math.abs(w.p.player.cx/TILE-x)<.2;
+    w.tick(2);
+    for(let i=0;i<55&&(i===0||!reached());i++){
+      const dx=w.p.player.cx/TILE-x,keys:Action[]=[];
+      if(Math.abs(dx)>=.2)keys.push(dx<0?'right':'left');
+      if(i<24)keys.push('jump');
+      w.tick(1,...keys);
+    }
+    expect(reached(),w.status()).toBe(true);
+    w.tick(5);
+  };
+  // Start at the dry east shoulder, not inside the newly working hatch.
+  // With water on, both ordinary hops must stay in Fold.
+  j.place(18.5,15);
+  jumpTo(j,15.5,14);
+  j.until(()=>j.p.player.cx/TILE<=14.25,25,'left');
+  j.tick(10);
+  jumpTo(j,12.5,15);
   j.until(()=>j.s.collected.includes(HEART),70,'left');
   expect([j.s.heartShards,j.s.flags[LAMB],j.s.flags['talk:kh1'],j.s.coins]).toEqual([1,undefined,undefined,0]);
   const resume=walker(deserialize(j.saved.at(-1)!),'a_fold','en','save');
   expect(resume.p.ents.some(e=>e instanceof Upgrade&&e.key===HEART)).toBe(false);
-  resume.place(L.lamb[0]+1.5,L.lamb[1]+1);
+  resume.place(20.5,15);
+  jumpTo(resume,L.lamb[0]+.5,L.lamb[1]+1);
   resume.until(()=>resume.s.flags[LAMB]===1,30,'left');
   expect([resume.s.heartShards,resume.s.collected,resume.s.flags['lambs:reward'],resume.s.flags[INVITE]]).toEqual([1,[HEART],undefined,undefined]);
   const both=walker(deserialize(resume.saved.at(-1)!),'a_fold','en','save');

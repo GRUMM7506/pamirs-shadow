@@ -12,7 +12,8 @@ import {
 import {orchardHop,toPastureOrchardHatch,enterOrchard} from './fixtures/asht-orchard-native';
 import {camp,lambFooting,orchard,pastureBoot,stepWestOnTrail} from './fixtures/asht-pasture-native';
 import {healthy,pasture,trailBoot,trailStored} from './fixtures/asht-trail-native';
-import {D,J,L,R,V} from './fixtures/well-native';
+import {hopToward} from './fixtures/road-native';
+import {L,R,V} from './fixtures/well-native';
 
 test.use({serviceWorkers:'block'});
 
@@ -153,24 +154,36 @@ test('137 Fold • exact grounded commitment locks the retreat; real damage revi
   expect(await foldRead(page)).toMatchObject({room:fold,deaths:1,hp:5,boss:{awake:true,active:true,phase:1},locked:true});
 });
 
-test('137 Fold • old held lamb does not mint the hidden shard; real shelf entry earns it once and Wool stays solid',async({page},info)=>{
+test('137 Fold • old held lamb does not mint the hidden shard; real shelf across the open new hatch still earns it once',async({page},info)=>{
   const runner=await oldCampBoot(page,{bosses:['khurshed'],abilities:['light'],amulets:['sense'],equipped:['sense'],lightMax:9,
     flags:{'lamb:orchard':1,[foldLamb]:1,[water.quest]:1,[water.flowing]:1},coins:41});
   const j={...runner,page};await foldFromCamp(j);
-  await j.walk(15.6,.21);await j.drive([V],48);
+  // Preserve the genuinely open water proof. Use the dry shoulders above it
+  // rather than the now-deliberate Down+Jump into Wool.
+  const ontoShoulder=async(dir:string,from:number,to:number)=>{
+    if(dir===L)await j.walk(20.5,.24);
+    await foldUntil(j,[dir],s=>dir===L?s.x<=from:s.x>=from,'align at the edge under the cap',100,1);
+    await j.drive([],10);
+    expect(await foldRead(page)).toMatchObject({room:fold,feet:15,...healthy});
+    return hopToward(page,j,fold,to,14);
+  };
+  await ontoShoulder(L,18.5,15.5);await j.drive([V],48);
   const outside=await foldRead(page,true);
   expect(outside).toMatchObject({room:fold,...healthy,shards:0,coins:41,lighting:true,sense:true,senseGlints:0,lambs:[],
-    woolRock:true,woolVisit:false,reward:{allowed:false,paint:false,glow:0}});
+    woolRock:false,woolHatchClosed:false,woolVisit:false,reward:{allowed:false,paint:false,glow:0}});
   expect(outside.collected).not.toContain(foldShard);
   await j.capture(info,'137-masonry-hides-the-earned-shard-until-body-entry');
-  await j.drive([D,J],28);await j.drive([],16);
-  expect(await foldRead(page,true)).toMatchObject({room:fold,...healthy,shards:0,woolRock:true,woolVisit:false,preview:null});
+  await j.drive([],40);
+  expect(await foldRead(page,true)).toMatchObject({room:fold,...healthy,feet:14,shards:0,woolRock:false,woolHatchClosed:false,woolVisit:false,preview:null});
+  await orchardHop(j,fold,14.25,12.5,15);
   await j.walk(10.5,.21);await j.drive([],15);
   expect(await foldRead(page,true)).toMatchObject({room:fold,...healthy,shards:1,coins:41,flags:{[foldLamb]:1},lambs:[],
     reward:null,collected:expect.arrayContaining([foldShard])});
   expect((await trailStored(page)).collected.filter((k:string)=>k===foldShard)).toEqual([foldShard]);
   await j.capture(info,'137-actual-old-shard-in-a-dark-shelf-backdrop');
+  await ontoShoulder(R,12.5,14.5);await orchardHop(j,fold,16.5,18.5,15);
   await leaveFoldArena(j);await j.boot();await foldFromCamp(j);
+  await ontoShoulder(L,18.5,15.5);await orchardHop(j,fold,14.25,12.5,15);
   await j.walk(10.5,.22);await j.drive([],16);
   expect(await foldRead(page,true)).toMatchObject({room:fold,...healthy,shards:1,coins:41,lambs:[],reward:null});
 });

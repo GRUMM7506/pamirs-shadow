@@ -1,3 +1,4 @@
+import {WOOL_FOLD_GATE} from '../src/world/wool-route';
 import { LINE_HOME_GATE,LINE_LAYOUT } from '../src/world/line-route';
 import {REED_LAYOUT,isAuthoredReedBundles} from '../src/world/reed-bundles-route';
 import {BRAKE_LAYOUT as BRAKE,isAuthoredBrake} from '../src/world/brake-route';
@@ -362,7 +363,24 @@ test('Gates occupy clear openings and vertical grilles span rock to rock', () =>
       expect(r.rows[y].slice(e.x,e.x+w), label).not.toContain('#');
     if (h > 1) {
       expect(r.rows[e.y-1][e.x],label).toBe('#');
-      expect(r.rows[e.y+h][e.x],label).toBe('#');
+      const fold=ASHT_FOLD_LAYOUT, collar=fold.woolCollar;
+      const foldJamb=isAuthoredAshtFold(r)&&e.flag==='all:boss:khurshed'&&e.style==='stone'&&
+        collar.jambs.some(([x,y,jw,jh])=>e.x===x&&e.y===y&&w===jw&&h===jh);
+      if(foldJamb){
+        const [left,right,hatch]=fold.wool, [cl,cr,cap]=collar.cap, [dl,dr,deck]=collar.deck;
+        expect(r.ents?.filter(g=>g.type==='gate'&&g.flag===WOOL_FOLD_GATE).map(g=>[g.x,g.y,g.w,g.h]),label)
+          .toEqual([[left,hatch,right-left+1,1]]);
+        expect(r.rows[cap].slice(cl,cr+1),label).toBe('#'.repeat(cr-cl+1));
+        expect(r.rows[deck].slice(dl,dr+1),label).toBe('='.repeat(dr-dl+1));
+        // The victor-only internal cheeks terminate immediately above the
+        // water gate's actual shaft; neither side of that shaft is excavated.
+        expect(e.y+h,label).toBe(hatch-1);
+        for(const y of [hatch-1,hatch]){
+          expect(r.rows[y].slice(left-1,right+2),label).toBe('#....#');
+        }
+        const [fl,ft,fr,fb]=fold.blind;
+        for(let y=ft;y<=fb;y++)expect(r.rows[y].slice(fl,fr+1),label).toBe('?'.repeat(fr-fl+1));
+      } else expect(r.rows[e.y+h][e.x],label).toBe('#');
     }
   }
 });

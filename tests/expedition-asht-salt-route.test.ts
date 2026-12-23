@@ -77,6 +77,8 @@ import {T} from '../src/engine/tilemap';
 import {Lamb} from '../src/game/entities/flock';
 import {Wolf} from '../src/game/entities/enemies';
 import {CoinCache,Upgrade} from '../src/game/entities/items';
+import {makeAshtSalt} from '../src/world/expedition-asht-salt';
+import {WOOL_LAYOUT,WOOL_ROOM,WOOL_WEST_GATE} from '../src/world/wool-route';
 import {ASHT_SALT_LAMB,ASHT_SALT_PURSE,ASHT_SALT_VESSEL,ASHT_SALT_LAYOUT as A} from '../src/world/asht-salt-route';
 
 function enter(j:Walker){
@@ -150,25 +152,53 @@ test('ordinary steps and native Swim reach the actual wet pin coordinates, use t
   expect(s.flags.a_water_flowing).toBeUndefined();
 },25000);
 
-test('exact solid future faces and one reciprocal seam, all brine stays in collision basin, dry valve and flock are grounded',async()=>{
+test('exact Camp and Wool faces; future faces are solid, brine stays in its basin and the dry actors are grounded',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const salt=EXPEDITION.find(r=>r.id==='a_salt')!,camp=EXPEDITION.find(r=>r.id==='a_camp')!;
   expect([salt.x,salt.y,salt.footprint,salt.secret]).toEqual([-28,-12,['001','111','111'],true]);
-  const {map,ents}=parseRoom(salt),cm=parseRoom(camp).map;
+  const wool=EXPEDITION.find(r=>r.id===WOOL_ROOM)!;
+  const {map,ents}=parseRoom(salt),cm=parseRoom(camp).map,wm=parseRoom(wool).map;
+  const old=parseRoom(makeAshtSalt(true)).map;
+  const [sl,sr,sy]=A.wool,[wl,wr,wy]=WOOL_LAYOUT.salt.wool;
   for(const b of boundaries(salt))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(x===89&&y>=23&&y<=27?T.EMPTY:T.SOLID);
-    if(x===89&&y>=23&&y<=27)expect(cm.get(0,y-17)).toBe(T.EMPTY);
+    const campside=x===89&&y>=23&&y<=27,roof=x>=sl&&x<=sr&&y===sy;
+    expect(old.get(x,y),x+','+y).toBe(campside?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(campside||roof?T.EMPTY:T.SOLID);
+    if(campside)expect(cm.get(0,y-17)).toBe(T.EMPTY);
+    if(roof)expect(wm.get(wl+x-sl,wy)).toBe(T.EMPTY);
   }
   expect(map.get(A.pin[0],A.pin[1])).toBe(T.WATER);
   for(const [x,y] of [A.valve,A.lamb,A.sheep])expect([map.get(x,y),map.get(x,y+1)]).toEqual([T.EMPTY,T.SOLID]);
   for(let y=0;y<map.h;y++)for(let x=0;x<map.w;x++)if(map.get(x,y)===T.WATER){
     const [l,t,r,b]=A.water;expect(x>=l&&x<=r&&y>=t&&y<=b).toBe(true);
   }
-  expect(ents.some(e=>e.type==='gate'||e.type==='secret'||e.type==='whisper')).toBe(false);
+  expect(ents.some(e=>e.type==='secret'||e.type==='whisper')).toBe(false);
+  expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual([[sl,sy,sr-sl+1,1,WOOL_WEST_GATE]]);
+  expect(wool.ents?.filter(e=>e.type==='gate'&&e.y===wy).map(e=>[e.x,e.w,e.h,e.flag])).toEqual([[wl,wr-wl+1,1,WOOL_WEST_GATE]]);
   expect(ents.filter(e=>e.type==='ashtWater').map(e=>[e.part,e.x,e.y])).toEqual([['valve',...A.valve],['pin',...A.pin]]);
 });
+
+test('Salt roof opens for the canonical west proof, not restored fresh water or a stale negative west flag',()=>{
+  for(const west of [-1,1]){
+    const s=newSave();s.flags[WOOL_WEST_GATE]=west;s.flags.a_water_flowing=1;
+    const j=fixture(s,'a_salt',74.5,2.375,false);j.tick(4);
+    expect([foot(j),j.p.player.onGround]).toEqual([3,true]);
+    if(west<0){
+      j.tick(48,'jump');
+      expect([j.p.def.id,foot(j),j.p.hp]).toEqual(['a_salt',3,5]);
+      drop(j,6);
+      expect(j.p.def.id).toBe('a_salt');
+    }else{
+      j.until(()=>j.p.def.id===WOOL_ROOM,42,'jump');j.tick(6);
+      expect([foot(j),j.p.player.inWater,j.p.hp]).toEqual([14,false,5]);
+      j.tick(2);j.tick(1,'down','jump');j.until(()=>j.p.def.id==='a_salt',80);
+      j.until(()=>j.p.player.onGround&&foot(j)===3,30);
+      expect([foot(j),j.p.player.inWater,j.p.hp]).toEqual([3,false,5]);
+    }
+  }
+},25000);
 
 test('legacy saved collection remains independent and continues on dry Salt or fallback Camp without adding progress',()=>{
   for(const found of [false,true]){

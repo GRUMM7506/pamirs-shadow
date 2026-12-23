@@ -46,6 +46,7 @@ export const foldRead=(page:Page,render=false)=>page.evaluate(({tile,stone,khurs
     hidden:p.def.secret===true,preview,lighting:p.lighting,sense:p.save.equipped.includes('sense'),
     senseGlints:p.parts.life.reduce((n,life,i)=>n+(life>0&&p.parts.colors[p.parts.col[i]!]=== '#7dffb0'?1:0),0),
     woolRock:p.def.id===fold&&[13,14,15,16].every(x=>p.map.get(x,16)===stone),
+    woolHatchClosed:p.def.id===fold?p.map.solids.find(s=>!s.oneWay&&s.x===13*tile&&s.y===16*tile&&s.w===4*tile&&s.h===tile)?.active??null:null,
     woolVisit:p.save.visited.includes(wool),
     boss:boss?{x:boss.cx/tile,y:boss.cy/tile,feet:(boss.y+boss.h)/tile,face:boss.facing,awake:boss.awake,
       intro:boss.introT,phase:boss.phase,hp:boss.hp,max:boss.maxHp,move:boss.state,t:boss.stateT,tell:boss.windup,

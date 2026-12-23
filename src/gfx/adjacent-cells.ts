@@ -1,3 +1,8 @@
+import { woolArchitecture } from './expedition-wool';
+import { WOOL_ROOM } from '../world/wool-route';
+import { WATERLINE_ROCK_ROOM } from '../world/expedition-waterline-rock';
+import { ASHT_FOLD_ROOM } from '../world/asht-fold-route';
+import { ASHT_SALT_ROOM } from '../world/asht-salt-route';
 import { kilnArchitecture } from './expedition-kiln';
 import { KILN_ROOM } from '../world/kiln-route';
 import { WATER_GAUGE_ROOM } from '../world/expedition-water-gauge';
@@ -142,7 +147,8 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
     yard:getRoom('r_threshold_yard'),rail:getRoom('r_sogd_rail'),stairs:getRoom('l_home_stairs')},basePaint):basePaint;
   const vaultPaint=authoredFrom?vaultArchitecture(room,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),linePaint):linePaint;
   const restPaint=authoredFrom?restArchitecture(room,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultPaint):vaultPaint;
-  const paint=authoredFrom?kilnArchitecture(room,getRoom(KILN_ROOM),getRoom(WATER_GAUGE_ROOM),restPaint):restPaint;
+  const kilnPaint=authoredFrom?kilnArchitecture(room,getRoom(KILN_ROOM),getRoom(WATER_GAUGE_ROOM),restPaint):restPaint;
+  const paint=authoredFrom?woolArchitecture(room,getRoom(WOOL_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),salt:getRoom(ASHT_SALT_ROOM),fold:getRoom(ASHT_FOLD_ROOM)},kilnPaint):kilnPaint;
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {
@@ -203,7 +209,8 @@ export class AdjacentCells {
   private imageY = 0;
   private mask?: Path2D;
 
-  constructor(private readonly room: RoomDef, exterior = false, private readonly authoredRouteScenery = false) {
+  constructor(private readonly room: RoomDef, exterior = false, private readonly authoredRouteScenery = false,
+    private readonly allowAuthoredPair?: (next: RoomDef) => boolean) {
     const seen = new Set<string>();
     for (const b of boundaries(room)) {
       const i = b.i + b.dx, j = b.j + b.dy;
@@ -235,6 +242,9 @@ export class AdjacentCells {
   }
 
   private eligible(cell: Cell, visited: readonly string[], open: GateReader, playerX: number, playerY: number) {
+    // A scoped route can be stricter than the generic flag used by older
+    // gates. Both camera lead and visible pixels must use the same proof.
+    if(this.allowAuthoredPair&&!this.allowAuthoredPair(cell.room))return [];
     if(cell.visitedAshtPair&&(!visited.includes(this.room.id)||!visited.includes(cell.room.id)))return [];
     const known = this.known(cell, visited);
     return cell.routes.filter(route => {

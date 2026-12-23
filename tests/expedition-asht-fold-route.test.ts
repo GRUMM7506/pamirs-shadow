@@ -77,6 +77,9 @@ import {ASHT_FOLD_LAYOUT as A,ASHT_FOLD_HEART} from '../src/world/asht-fold-rout
 import {ASHT_ORCHARD_PURSES} from '../src/world/asht-orchard-route';
 import {T} from '../src/engine/tilemap';
 import {Khurshed} from '../src/game/entities/bosses3';
+import {Gate} from '../src/game/entities/mech';
+import {makeAshtFold} from '../src/world/expedition-asht-fold';
+import {WOOL_FOLD_GATE,WOOL_LAYOUT} from '../src/world/wool-route';
 
 function enter(j:Walker){
   align(j,20.5);jump(j,17.5,13);jump(j,16.5,10);
@@ -116,22 +119,24 @@ test('an old winner can leave the actual Fold nook without taking the old Orchar
   retreat(j);
 },20000);
 
-test('post-win dry cache and separately accessible sheep ledge do not depend on jumping over a reward',()=>{
+test.each([0,1])('post-win dry cache and separately accessible sheep ledge with water proof %i',water=>{
   const s=newSave();s.flags['boss:khurshed']=1;s.collected=[ASHT_FOLD_HEART];s.flags['lamb:fold']=1;
+  if(water)s.flags[WOOL_FOLD_GATE]=water;
   const j=fixture(s,'a_orchard',23.5,13.375,false);j.tick(10);enter(j);
-  align(j,78.5);align(j,16.5);expect(foot(j),j.status()).toBe(15);
-  align(j,11.5);
+  align(j,78.5);align(j,18.5);expect(foot(j),j.status()).toBe(15);
+  // Cross the new open load hatch on its ordinary dry ledge, never drop into Wool.
+  jump(j,15.5,14);align(j,14.25);jump(j,12.5,15);align(j,11.5);
   expect(j.p.map.get(Math.floor(j.x()),14),j.status()).toBe(T.FAKE);
-  align(j,20.5);jump(j,24.5,12);
+  align(j,12.5);jump(j,14.5,14);align(j,16.5);jump(j,18.5,15);align(j,20.5);jump(j,24.5,12);
   expect([foot(j),j.p.hp,s.abilities,s.collected],j.status()).toEqual([12,5,[],[ASHT_FOLD_HEART]]);
   walk(j,32.5);j.tick(12);
   expect([foot(j),j.p.hp],j.status()).toEqual([15,5]);
 },20000);
 
-test('only the true Orchard seam opens; rooted native gate volume, receiving, tea and hidden reward placement',async()=>{
+test('the closed builder preserves the Orchard seam, old gate volumes, tea and hidden reward placement',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
-  const f=EXPEDITION.find(r=>r.id==='a_fold')!,o=parseRoom(EXPEDITION.find(r=>r.id==='a_orchard')!).map;
+  const f=makeAshtFold(true),o=parseRoom(EXPEDITION.find(r=>r.id==='a_orchard')!).map;
   const {map,ents}=parseRoom(f);
   expect([f.x,f.y,f.footprint,f.secret]).toEqual([-26,-14,['1111','0001'],true]);
   for(const b of boundaries(f))for(let i=0;i<b.length;i++){
@@ -150,3 +155,74 @@ test('only the true Orchard seam opens; rooted native gate volume, receiving, te
   expect(ents.filter(e=>e.type==='heart').map(e=>[e.key,e.concealed])).toEqual([[ASHT_FOLD_HEART,true]]);
   expect(ents.some(e=>e.type==='save'||e.type==='secret'||e.type==='whisper')).toBe(false);
 });
+
+test('the authored Fold hatch changes only the intended opening and collar; all old reward and encounter anchors remain',async()=>{
+  const {EXPEDITION}=await import('../src/world/expedition');
+  const {parseRoom}=await import('../src/world/room');
+  const active=EXPEDITION.find(r=>r.id==='a_fold')!;
+  const before=makeAshtFold(true),{map,ents}=parseRoom(active);
+  expect(active).toEqual(makeAshtFold(true,true));
+  expect(ents.filter(e=>!('flag' in e&&(
+    e.flag===WOOL_FOLD_GATE||A.woolCollar.jambs.some(([x,y])=>e.x===x&&e.y===y)
+  )))).toEqual(before.ents);
+  const [left,right,row]=A.wool;
+  expect(active.rows.slice(row-1,row+1).map(r=>r.slice(left,right+1))).toEqual(['....','....']);
+  const [dl,dr,dy]=A.woolCollar.deck;
+  for(let x=dl;x<=dr;x++)expect([map.get(x,dy-2),map.get(x,dy-1),map.get(x,dy)])
+    .toEqual([T.EMPTY,T.EMPTY,T.ONEWAY]);
+  for(let y=A.blind[1];y<=A.blind[3];y++)for(let x=A.blind[0];x<=A.blind[2];x++){
+    expect(map.get(x,y),x+','+y).toBe(T.FAKE);
+  }
+  for(let y=0;y<active.rows.length;y++)for(let x=0;x<active.rows[y].length;x++){
+    if(x>=left&&x<=right&&y>=row-1&&y<=row||x>=dl&&x<=dr&&y===dy||
+       x>=A.woolCollar.cap[0]&&x<=A.woolCollar.cap[1]&&y===A.woolCollar.cap[2])continue;
+    expect(active.rows[y][x],x+','+y).toBe(before.rows[y][x]);
+  }
+});
+
+test('each Wool roof column enters the dry Fold collar before victory and returns by actual input',()=>{
+  const [left,right]=WOOL_LAYOUT.fold.wool;
+  for(let x=left;x<=right;x++){
+    const s=newSave();
+    s.flags[WOOL_FOLD_GATE]=1;
+    const j=fixture(s,'a_wool',x+.5,3-.625,false);
+    j.tick(5);
+    expect(foot(j),j.status()).toBe(3);
+    j.tick(1,x%2?'left':'right');j.tick(2);
+    expect(Math.floor(j.x()),j.status()).toBe(x);
+    j.until(()=>j.p.def.id==='a_fold',35,'jump');
+    j.tick(15);
+    const boss=j.p.ents.find((e):e is Khurshed=>e instanceof Khurshed)!;
+    const gates=j.p.ents.filter((e):e is Gate=>e instanceof Gate);
+    for(const [gx,gy] of A.woolCollar.jambs)
+      expect(gates.find(g=>g.x/TILE===gx&&g.y/TILE===gy)?.solid.active).toBe(true);
+    expect([foot(j),j.p.player.onGround,boss.awake,j.p.lockedDoors],j.status()).toEqual([14,true,false,false]);
+    for(const action of ['left','right'] as const){
+      j.tick(45,action);j.tick(24,action,'jump');j.tick(20);
+      expect(j.p.def.id,j.status()).toBe('a_fold');
+      expect(j.p.player.x>=15*TILE&&j.p.player.x+j.p.player.body.w<=17*TILE,j.status()).toBe(true);
+      expect([foot(j),boss.awake,j.p.lockedDoors],j.status()).toEqual([14,false,false]);
+    }
+    j.tick(1,'down','jump');
+    j.until(()=>j.p.def.id==='a_wool',60);
+    expect([j.p.hp,j.p.save.coins,j.p.save.collected,j.p.save.bosses,s.flags['lamb:fold'],s.flags['boss:khurshed']],j.status())
+      .toEqual([5,0,[],[],undefined,undefined]);
+    expect(j.p.save.abilities).toEqual([]);
+  }
+},20000);
+
+test('only the actual water proof opens the outside hatch, and historical Khurshed enables only the internal shutters',()=>{
+  const s=newSave();s.bosses.push('khurshed');
+  const j=fixture(s,'a_fold',15.5,14-.625,false);
+  const gates=j.p.ents.filter((e):e is Gate=>e instanceof Gate);
+  const external=gates.find(g=>g.flag===WOOL_FOLD_GATE)!;
+  expect(external.solid.active).toBe(true);
+  const jambs=A.woolCollar.jambs.map(([x,y])=>gates.find(g=>g.x/TILE===x&&g.y/TILE===y)!);
+  expect(jambs.every(g=>g.flag==='all:boss:khurshed'&&!g.solid.active)).toBe(true);
+  expect(j.p.ents.some(e=>e instanceof Khurshed)).toBe(false);
+  j.tick(5);
+  j.tick(1,'down','jump');
+  j.tick(35);
+  expect(j.p.def.id,j.status()).toBe('a_fold');
+  expect([j.p.hp,s.flags[WOOL_FOLD_GATE],s.flags['boss:khurshed'],s.collected]).toEqual([5,undefined,undefined,[]]);
+},20000);

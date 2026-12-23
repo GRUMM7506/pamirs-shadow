@@ -38,7 +38,7 @@ test('135 Salt • dry ordinary Camp in/out; map, glow and neighboring view stay
   await j.capture(info,'135-unknown-Salt-not-projected-from-Camp');
   await enterSalt(page,j);
   const arriving=await saltRead(page,true);
-  expect(arriving).toMatchObject({room:salt,...healthy,preview:camp,coins:41,abilities:[],futureRock:[true,true],
+  expect(arriving).toMatchObject({room:salt,...healthy,preview:camp,coins:41,abilities:[],futureRock:[false,true],woolRoofClosed:true,
     flags:{[water.quest]:0,[water.pin]:0,[water.flowing]:0,[saltLamb]:0}});
   expect(arriving.collected).not.toContain(saltPurse);expect(arriving.visited).toContain(salt);
   const into='135-real-Salt-bank-shows-only-the-known-Camp-seam';
@@ -141,14 +141,14 @@ test('135 Salt • old active water proof without a surviving pin remains valid 
   await j.capture(info,'135-legacy-english-payment-is-not-minted-again');
 });
 
-test('135 Salt • old objects stay hidden outside and future Wool and Closet are physically rock',async({page},info)=>{
+test('135 Salt • old objects stay hidden outside, earned Wool roof gives no leak, and the future Closet is physically rock',async({page},info)=>{
   const j=await oldCampBoot(page,{coins:41,abilities:['dash','pogo','swim','light','double'],amulets:['sense'],equipped:['sense'],
     lightMax:8,flags:{'design:west':1,'design:discover_a_closet':1,[water.quest]:2,[water.flowing]:1}});
   await campSaltMouth(page,j);await enterSalt(page,j);await valveStance(page,j);
   await j.drive([V],48);
   const outside=await saltRead(page,true);
   expect(outside).toMatchObject({room:salt,...healthy,lighting:true,sense:true,senseGlints:0,coins:41,flow:0,
-    loot:{purse:{allowed:false,glow:0,paint:false}},futureRock:[true,true],futureVisit:false});
+    loot:{purse:{allowed:false,glow:0,paint:false}},futureRock:[false,true],woolRoofClosed:false,futureVisit:false});
   expect(outside.visited).not.toContain(wool);expect(outside.visited).not.toContain(closet);expect(outside.collected).not.toContain(saltPurse);
   await j.capture(info,'135-no-outside-glow-new-map-marker-or-fake-future-route');
   await saltToCamp(page,j);
@@ -181,7 +181,7 @@ test('135 Salt • actual Wolf warning, old optional vessel and purse, one real 
     flags:{[water.quest]:0,[water.flowing]:0,[saltLamb]:1}});
   expect(found.collected.filter(x=>x===saltPurse)).toEqual([saltPurse]);
   expect((await trailStored(page)).collected).toEqual(expect.arrayContaining([saltVessel,saltPurse]));
-  expect(found).toMatchObject({futureRock:[true,true],futureVisit:false,preview:null});
+  expect(found).toMatchObject({futureRock:[false,true],woolRoofClosed:true,futureVisit:false,preview:null});
   await j.capture(info,'135-true-hidden-pocket-and-no-false-Closet-exit-under-it');
   const survived=await leaveSaltQuarry(page,j);await saltToCamp(page,j,survived);
   expect(await saltRead(page)).toMatchObject({room:camp,coins:46,lightMax:9,hp:survived,deaths:0});

@@ -1,5 +1,6 @@
 import { build } from './expedition-build';
 import { WATER_GAUGE_ROOM, WATER_GAUGE_WEST, waterGaugeCheckpoint } from './expedition-water-gauge';
+import { WOOL_LAYOUT, WOOL_WEST_GATE } from './wool-route';
 import type { RoomDef } from './room';
 
 export const WATERLINE_ROCK_ROOM='l_rock';
@@ -29,39 +30,47 @@ export function waterlineRockCheckpoint(save:Parameters<typeof waterGaugeCheckpo
 }
 
 const r=WATERLINE_ROCK_LAYOUT;
-export const waterlineRock=build(WATERLINE_ROCK_ROOM,'Камень с ватерлинией',-32,-13,[...WATERLINE_ROCK_MASK],{
-  sealBoundaries:true,piers:[],
-  blocks:[
-    [90,1,118,17],[1,18,7,32],[8,18,39,21],[40,18,101,19],[102,18,118,32],
-    [8,30,10,32],[19,30,24,32],[25,29,31,32],[32,27,47,32],[65,27,101,32],
-    [...r.sill],[90,33,118,83],
-  ],
-  steps:[[...r.catch]],
-  openings:[[r.gauge[0],r.gauge[2],r.gauge[1],r.gauge[2]],
-    [r.spur[0],r.spur[2],r.spur[1],r.spur[2]],[102,1,109,26]],
-  water:[[...r.basin]],
-},[
-  {type:'start',x:15,y:29},
-  {type:'gate',x:r.spur[0],y:r.spur[2],w:4,h:1,flag:WATER_GAUGE_WEST,style:'shutter'},
-  {type:'sign',x:97,y:26,wall:true,
-    text:'К Гребню поднимайся по правым доскам. За камнем ветер; вниз к Водомеру возвращайся под оконным сводом.',
-    textTg:'Ба Теға аз тахтаҳои рост боло рав. Паси санг шамол аст; ба Обсанҷ аз зери тоқ баргард.',
-    textEn:'Climb the boards on the right for the Spur. The wind is beyond the rock; return to the Gauge under the window arch.'},
-  {type:'gate',x:r.gauge[0],y:r.gauge[2],w:4,h:1,flag:WATER_GAUGE_WEST,style:'shutter'},
-  {type:'sign',x:38,y:26,wall:true,
-    text:'Ситора отметила прежний уровень на дощечке. Смотри выше нынешней воды: тёмная полоса идёт к оконному своду. Под сводом нырни, за ним — сухой камень.',
-    textTg:'Ситора сатҳи пешинаро рӯйи тахтача қайд кардааст. Хати тира аз оби имрӯза боло, то тоқ меравад. Зери тоқ ғӯта зан, он тараф санг хушк аст.',
-    textEn:'Sitora marked the old level on a board. Look above today’s water: the dark line reaches the window arch. Dive under it; the far bank is dry.'},
-  {type:'current',x:50,y:30,w:12,h:3,flow:.45,readable:true},
-  {type:'sign',x:72,y:26,wall:true,
-    text:'Тёмная полоса выше нижнего окна. Вода стояла у подоконника: этот дом затопило ещё до обвала. Назад плыви под тем же камнем; к Водомеру — через доски в конце берега.',
-    textTg:'Хати тира аз равзанаи поён баландтар аст. Об то лаби равзана мерасид: хона пеш аз фурӯравӣ зери об мондааст. Аз зери ҳамон санг баргард.',
-    textEn:'The dark line sits above the lower window. Water reached the sill before the fall. Swim back under the same arch; the boards at the shore lead to the Gauge.'},
-],{zone:'lake',indoor:true,dark:.37,sceneryDensity:.015,platformRating:4,puzzleRating:1,
-  note:'Тёмная ватерлиния над коротким подводным сводом. Сухие берега по обе стороны.'});
+export function makeWaterlineRock(woolLink=false):RoomDef{
+  const [x,t,b]=WOOL_LAYOUT.rock.rock;
+  const room=build(WATERLINE_ROCK_ROOM,'Камень с ватерлинией',-32,-13,[...WATERLINE_ROCK_MASK],{
+    sealBoundaries:true,piers:[],
+    blocks:[
+      [90,1,118,17],[1,18,7,32],[8,18,39,21],[40,18,101,19],[102,18,118,32],
+      [8,30,10,32],[19,30,24,32],[25,29,31,32],[32,27,47,32],[65,27,101,32],
+      [...r.sill],[90,33,118,83],
+    ],
+    steps:[[...r.catch]],
+    openings:[[r.gauge[0],r.gauge[2],r.gauge[1],r.gauge[2]],
+      [r.spur[0],r.spur[2],r.spur[1],r.spur[2]],[102,1,109,26],
+      ...(woolLink?[[x,t,x,b],[...WOOL_LAYOUT.rock.collar]] as [number,number,number,number][]:[])],
+    water:[[...r.basin]],
+  },[
+    {type:'start',x:15,y:29},
+    ...(woolLink?[{type:'gate',x,y:t,w:1,h:b-t+1,flag:WOOL_WEST_GATE,style:'shutter'}]:[]),
+    {type:'gate',x:r.spur[0],y:r.spur[2],w:4,h:1,flag:WATER_GAUGE_WEST,style:'shutter'},
+    {type:'sign',x:97,y:26,wall:true,
+      text:'К Гребню поднимайся по правым доскам. За камнем ветер; вниз к Водомеру возвращайся под оконным сводом.',
+      textTg:'Ба Теға аз тахтаҳои рост боло рав. Паси санг шамол аст; ба Обсанҷ аз зери тоқ баргард.',
+      textEn:'Climb the boards on the right for the Spur. The wind is beyond the rock; return to the Gauge under the window arch.'},
+    {type:'gate',x:r.gauge[0],y:r.gauge[2],w:4,h:1,flag:WATER_GAUGE_WEST,style:'shutter'},
+    {type:'sign',x:38,y:26,wall:true,
+      text:'Ситора отметила прежний уровень на дощечке. Смотри выше нынешней воды: тёмная полоса идёт к оконному своду. Под сводом нырни, за ним — сухой камень.',
+      textTg:'Ситора сатҳи пешинаро рӯйи тахтача қайд кардааст. Хати тира аз оби имрӯза боло, то тоқ меравад. Зери тоқ ғӯта зан, он тараф санг хушк аст.',
+      textEn:'Sitora marked the old level on a board. Look above today’s water: the dark line reaches the window arch. Dive under it; the far bank is dry.'},
+    {type:'current',x:50,y:30,w:12,h:3,flow:.45,readable:true},
+    {type:'sign',x:72,y:26,wall:true,
+      text:'Тёмная полоса выше нижнего окна. Вода стояла у подоконника: этот дом затопило ещё до обвала. Назад плыви под тем же камнем; к Водомеру — через доски в конце берега.',
+      textTg:'Хати тира аз равзанаи поён баландтар аст. Об то лаби равзана мерасид: хона пеш аз фурӯравӣ зери об мондааст. Аз зери ҳамон санг баргард.',
+      textEn:'The dark line sits above the lower window. Water reached the sill before the fall. Swim back under the same arch; the boards at the shore lead to the Gauge.'},
+  ],{zone:'lake',indoor:true,dark:.37,sceneryDensity:.015,platformRating:4,puzzleRating:1,
+    note:'Тёмная ватерлиния над коротким подводным сводом. Сухие берега по обе стороны.'});
 
-// These short treads are fixed to the cut rock, not detached steps in a void.
-for(const y of [24,21,18,15,12,9,6,3]){
-  const row=waterlineRock.rows[y]!;
-  waterlineRock.rows[y]=row.slice(0,103)+'======'+row.slice(109);
+  // These short treads are fixed to the cut rock, not detached steps in a void.
+  for(const y of [24,21,18,15,12,9,6,3]){
+    const row=room.rows[y]!;
+    const tread=y===12&&woolLink?'=======':'======';
+    room.rows[y]=row.slice(0,103)+tread+row.slice(103+tread.length);
+  }
+  return room;
 }
+export const waterlineRock=makeWaterlineRock();

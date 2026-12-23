@@ -45,6 +45,7 @@ export const saltRead=(page:Page,render=false)=>page.evaluate(({tile,solid,water
     abilities:p.save.abilities,visited:p.save.visited,collected:p.save.collected,
     flags:Object.fromEntries([water.quest,water.pin,water.flowing,lamb,'talk:u1','fixture:unrelated'].map(k=>[k,p.save.flags[k]??0])),
     futureVisit:p.save.visited.some(h=>h===wool||h===closet),futureRock:p.def.id===salt&&[stone(73,0,4),stone(13,50,4)],
+    woolRoofClosed:p.def.id===salt?p.map.solids.find(s=>!s.oneWay&&s.x===73*tile&&s.y===0&&s.w===4*tile&&s.h===tile)?.active??null:null,
     hidden:p.def.secret===true,preview,cover:p.fakeAlpha,lighting:p.lighting,sense:p.save.equipped.includes('sense'),
     senseGlints:p.parts.life.reduce((r,n,i)=>r+(n>0&&p.parts.colors[p.parts.col[i]!]=== '#7dffb0'?1:0),0),
     campWall:p.def.id===camp&&[6,7,8,9,10].every(y=>p.map.get(0,y)===solid),
