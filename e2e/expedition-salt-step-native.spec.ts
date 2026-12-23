@@ -4,7 +4,7 @@ import {verifyBlocked} from './fixtures/flume-native';
 import {dropLine,riseLine,TRUE} from './fixtures/line-native';
 import {D,J,L,R,U} from './fixtures/well-native';
 import {
-  advanceTo,backDownToOldRockCatch,bodySnapshot,climbStepShaft,doorAt,enterSlickStrip,GAUGE,HISTORIC_KIT,isApparentCollision,leaveStepToRock,oldSpurCatchToSeam,OPEN,PATH,
+  advanceTo,backDownToOldRockCatch,bodySnapshot,climbStepShaft,doorAt,enterSlickStrip,GAUGE,HISTORIC_KIT,leaveStepToRock,oldSpurCatchToSeam,OPEN,PATH,
   realRockWallEntry,returnSpurCatch,ROCK,SATCHEL,SOLID,SPUR,STEP,STEP_KIT,stepAt,stepBoot,stepRead,studyNote,wallSnapshot,WEST,
 } from './fixtures/salt-step-native';
 
@@ -91,18 +91,17 @@ test('167 Step: forged old address falls back dry while a valid recorded Step vi
   }finally{await c.close();}
 });
 
-test('167 Step: the future Satchel opening remains solid even with late abilities and ignored story proofs',async({page},info)=>{
-  const j=await stepBoot(page,STEP,{abilities:['wall','double','dash','swim','light','pogo','hook'],
-    flags:{[WEST]:1,'boss:khurshed':1,a_water_flowing:1,a_wool_canopy:1}});
+test('167 Step: the new Satchel mouth stays physically shut without owned Wall and does not reveal its room',async({page},info)=>{
+  const j=await stepBoot(page,STEP,{abilities:['double','dash','swim','light','pogo','hook'],
+    flags:{[WEST]:1,'ab:wall':1,'boss:khurshed':1,a_water_flowing:1,a_wool_canopy:1}});
   await j.boot();
   const s=await stepRead(page,[PATH.satchel],true);
-  expect(s.tiles).toEqual([Array(5).fill(SOLID)]);
-  for(let y=6;y<=10;y++)expect(await isApparentCollision(page,[30,y,1,1])).toBe(true);
-  expect(s.gates).not.toContainEqual(expect.objectContaining({x:30,y:6}));
+  expect(s.tiles).toEqual([Array(5).fill(OPEN)]);
+  expect(s.gates).toContainEqual(doorAt(PATH.satchel,true));
   expect(s.visits).not.toContain(SATCHEL);expect(s.preview).not.toBe(SATCHEL);
-  await j.capture(info,'167-future-Satchel-not-an-open-or-discovered-room');
+  await verifyBlocked(j,{room:STEP,x:34.5,feet:11,gate:PATH.satchel,side:'left',input:[L],other:SATCHEL});
+  await j.capture(info,'167-Satchel-now-linked-but-real-missing-Wall-shutter');
 });
-
 
 test('167 Step: from the old dry Gauge berth at Stone, genuinely grip the wall and return to the old catch',async({page},info)=>{
   const j=await stepBoot(page,ROCK,{abilities:HISTORIC_KIT,visited:[GAUGE,ROCK]});

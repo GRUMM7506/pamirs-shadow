@@ -1,3 +1,5 @@
+import {makeSaltStep} from '../src/world/expedition-salt-step';
+import {SATCHEL_ROOM,SATCHEL_GATE} from '../src/world/satchel-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -69,7 +71,7 @@ function actualGate(p:Play,x:number,y:number):Gate{
   return found;
 }
 
-test('two exact Salt Step pairs use independent scopes, exact faces, and a solid future Satchel border',()=>{
+test('old Salt Step pairs keep independent scopes and the new Satchel face stays solid when not linked',()=>{
   const step=getRoom(STEP_ROOM)!,{rock,spur}=peers();
   expect([saltStepLinked(step,spur,'spur'),saltStepLinked(step,rock,'rock')]).toEqual([true,true]);
   expect([saltStepPair(step,spur!),saltStepPair(rock!,step)]).toEqual(['spur','rock']);
@@ -81,10 +83,15 @@ test('two exact Salt Step pairs use independent scopes, exact faces, and a solid
     saltStepCrossing(step,spur!,'spur','r',89,39),saltStepCrossing(spur!,step,'spur','r',0,59),
     saltStepCrossing(rock!,step,'rock','u',17,17),saltStepCrossing(step,rock!,'rock','u',44,67),
   ]).toEqual([false,false,false,false]);
-  expect(roomInfos().get(STEP_ROOM)?.doors.map(d=>d.to).sort()).toEqual([BROKEN_SPUR_ROOM,WATERLINE_ROCK_ROOM].sort());
+  expect(roomInfos().get(STEP_ROOM)?.doors.map(d=>d.to).sort()).toEqual([BROKEN_SPUR_ROOM,WATERLINE_ROCK_ROOM,SATCHEL_ROOM].sort());
   expect(travelStops([STEP_ROOM]).some(s=>s.id===STEP_ROOM)).toBe(false);
   const [sx,st,sb]=S.satchel;
-  for(let y=st;y<=sb;y++)expect(step.rows[y]?.[sx]).toBe('#');
+  const unlinked=makeSaltStep(true,true);
+  for(let y=st;y<=sb;y++) {
+    expect(unlinked.rows[y]?.[sx]).toBe('#');
+    expect(step.rows[y]?.[sx]).toBe('.');
+  }
+  expect(step.ents?.filter(e=>e.type==='gate'&&e.x===sx&&e.y===st).map(e=>[e.w,e.h,e.flag])).toEqual([[1,5,SATCHEL_GATE]]);
 
   const s=slot();s.flags[STEP_ROCK_GATE]=1;s.flags['ab:wall']=1;
   expect([saltStepAllows('spur',s),saltStepAllows('rock',s)]).toEqual([true,false]);

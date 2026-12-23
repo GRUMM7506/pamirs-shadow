@@ -1,3 +1,4 @@
+import { satchelGateProof } from '../../story/expedition-satchel-route';
 import { saltStepGateProof } from '../../story/expedition-salt-step-route';
 import { woolGateProof } from '../../story/expedition-wool-route';
 import { kilnGateProof } from '../../story/expedition-kiln-route';
@@ -194,6 +195,8 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
+      const satchel=satchelGateProof(p.def,flag,p.save,at);
+      if(satchel!==undefined)return satchel;
       const saltStep=saltStepGateProof(p.def,flag,p.save,at);
       if(saltStep!==undefined)return saltStep;
       const wool=woolGateProof(p.def,flag,p.save,at);

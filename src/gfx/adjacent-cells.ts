@@ -1,3 +1,6 @@
+import { satchelArchitecture } from './expedition-satchel';
+import { SATCHEL_ROOM } from '../world/satchel-route';
+import { satchelPair,satchelLinked } from '../story/expedition-satchel-route';
 import { saltStepArchitecture } from './expedition-salt-step';
 import { STEP_LAYOUT, STEP_ROOM } from '../world/salt-step-route';
 import { saltStepLinked } from '../story/expedition-salt-step-route';
@@ -165,7 +168,8 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   const restPaint=authoredFrom?restArchitecture(room,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultPaint):vaultPaint;
   const kilnPaint=authoredFrom?kilnArchitecture(room,getRoom(KILN_ROOM),getRoom(WATER_GAUGE_ROOM),restPaint):restPaint;
   const woolPaint=authoredFrom?woolArchitecture(room,getRoom(WOOL_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),salt:getRoom(ASHT_SALT_ROOM),fold:getRoom(ASHT_FOLD_ROOM)},kilnPaint):kilnPaint;
-  const paint=authoredFrom?saltStepArchitecture(room,getRoom(STEP_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)},woolPaint):woolPaint;
+  const stepPaint=authoredFrom?saltStepArchitecture(room,getRoom(STEP_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)},woolPaint):woolPaint;
+  const paint=authoredFrom?satchelArchitecture(room,getRoom(STEP_ROOM),getRoom(SATCHEL_ROOM),stepPaint):stepPaint;
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {
@@ -239,7 +243,9 @@ export class AdjacentCells {
       const next = roomAtCell(room.x + i, room.y + j);
       if (!next || next.id === room.id) continue;
       const visitedCampPair=this.authoredRouteScenery&&isAshtCampPreviewPair(room,next,i,j);
-      const visitedAshtPair=visitedCampPair||this.authoredRouteScenery&&(isAshtPasturePreviewPair(room,next,i,j)||isAshtSaltPreviewPair(room,next,i,j)||isAshtOrchardPreviewPair(room,next,i,j)||isAshtFoldPreviewPair(room,next,i,j));
+      const visitedSatchelPair=this.authoredRouteScenery&&satchelPair(room,next)&&satchelLinked(
+        room.id===STEP_ROOM?room:next,room.id===STEP_ROOM?next:room);
+      const visitedAshtPair=visitedSatchelPair||visitedCampPair||this.authoredRouteScenery&&(isAshtPasturePreviewPair(room,next,i,j)||isAshtSaltPreviewPair(room,next,i,j)||isAshtOrchardPreviewPair(room,next,i,j)||isAshtFoldPreviewPair(room,next,i,j));
       const dryFoldSkirt=visitedCampPair&&!ownsCell(next,room.x+i-next.x,room.y+j+1-next.y);
       const yardLineFoot=this.authoredRouteScenery&&i===-1&&j===0&&hasYardLineFoot(room,next,i,j,
         !!roomAtCell(room.x+i,room.y+j+1));
