@@ -1,0 +1,47 @@
+import { CLAY_TRACE } from '../story/expedition-clay';
+import { build } from './expedition-build';
+import type { EntDef, RoomDef } from './room';
+import { CLAY_LAYOUT as C, CLAY_LIFT_GATE, CLAY_MASK, CLAY_ROOM, CLAY_WEST_GATE } from './clay-route';
+
+type Box = [number, number, number, number];
+type Span = [number, number, number];
+
+export function makeClay(liftLink = false, gateLink = false): RoomDef {
+  const [ml, mr, my] = C.lift.clay, [gx, gt, gb] = C.gate.clay;
+  const R = C.receiving, E = C.eastShaft;
+  const openings: Box[] = [];
+  const ents: EntDef[] = [
+    { type: 'start', x: C.start[0], y: C.start[1] },
+    { type: 'clayMatrix', x: C.matrix[0], y: C.matrix[1] },
+    { type: 'sign', x: C.trace[0], y: C.trace[1], wall: true, clayInside: true, ...CLAY_TRACE },
+  ];
+  if (liftLink) {
+    openings.push([ml, my, mr, my]);
+    ents.push({ type: 'gate', x: ml, y: my, w: mr - ml + 1, h: 1, flag: CLAY_LIFT_GATE, style: 'stone' });
+  }
+  if (gateLink) {
+    openings.push([gx, gt, gx, gb]);
+    ents.push({ type: 'gate', x: gx, y: gt, w: 1, h: gb - gt + 1, flag: CLAY_WEST_GATE, style: 'stone' });
+  }
+  const room = build(CLAY_ROOM, 'Лоток гончаров', -31, 7, [...CLAY_MASK], {
+    piers: [[1, 88, 1]], sealBoundaries: true, openings,
+    shafts: [[13, 3, 20, 15], [21, 3, 65, 10],
+      [E.span[0], 11, E.span[1], E.floor - 1], [61, 20, 88, E.floor - 1]],
+    steps: [
+      ...R.mouthTreads.map((f): Span => [ml, mr, f]),
+      ...R.shoulderTreads.map((f): Span => [R.landing[0], R.landing[1], f]),
+      [...R.eastStep],
+      ...E.treads.map((f): Span => [E.span[0], E.span[1], f]),
+    ],
+    blocks: [
+      [21, 8, 25, 8], [21, 9, 21, 10],
+      [26, 7, 26, 8], // The kiln cap is the normal route above the unmarked optional repair.
+    ],
+  }, ents, { zone: 'ruins', indoor: true, dark: .20, sceneryDensity: 0, platformRating: 4, puzzleRating: 2 });
+  const [x, top, , bottom] = C.plug;
+  for (let y = top; y <= bottom; y++) {
+    const row = room.rows[y]!;
+    room.rows[y] = row.slice(0, x) + '%' + row.slice(x + 1);
+  }
+  return room;
+}

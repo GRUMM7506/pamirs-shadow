@@ -1,3 +1,6 @@
+import { claySkin } from '../story/expedition-clay-route';
+import { CLAY_LAYOUT,isAuthoredClay } from '../world/clay-route';
+import { ClayMatrix } from './entities/clay-matrix';
 import { HISOR_TOWER_LAYOUT,hisorTowerStorySeal } from '../world/expedition-hisor-tower';
 import { WAVES_LAYOUT,isAuthoredWaves } from '../world/waves-route';
 import { TugaiWavesTrial } from './entities/tugai-waves';
@@ -121,6 +124,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'clayMatrix': {
+      const [mx,my]=CLAY_LAYOUT.matrix;
+      if(!expedition||atlas||p.rush||!isAuthoredClay(p.def)||x!==mx||y!==my||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new ClayMatrix(x,y);
+    }
     case 'tugaiWaves': {
       const [gx,gy]=WAVES_LAYOUT.gong,[rx,ry]=WAVES_LAYOUT.rope;
       if(!expedition||atlas||p.rush||!isAuthoredWaves(p.def)||x!==gx||y!==gy)return null;
@@ -411,7 +420,14 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if(towerInside&&(!expedition||atlas||p.rush||!hisorTowerStorySeal(p.def)||
           x!==HISOR_TOWER_LAYOUT.sealTrace[0]||y!==HISOR_TOWER_LAYOUT.sealTrace[1]))return null;
       const [towerX,towerTop,towerBottom]=HISOR_TOWER_LAYOUT.seal;
-      const visible = towerInside
+      const clayInside=def.clayInside===true;
+      if(clayInside&&(!expedition||atlas||p.rush||!claySkin(p.def)||x!==CLAY_LAYOUT.trace[0]||y!==CLAY_LAYOUT.trace[1]))return null;
+      const [clayX,clayTop,,clayBottom]=CLAY_LAYOUT.plug;
+      const visible = clayInside
+        ? (host:Play)=>host.player.onGround&&!host.player.inWater&&host.player.bottom===(y+1)*TILE&&
+            host.player.x>=21*TILE&&host.player.x+host.player.body.w<=clayX*TILE&&
+            host.map.get(clayX,clayTop)===T.EMPTY&&host.map.get(clayX,clayBottom)===T.EMPTY
+        : towerInside
         ? (host:Play)=>host.player.onGround&&!host.player.inWater&&host.player.bottom===(y+1)*TILE&&
             host.player.x>=TILE&&host.player.x+host.player.body.w<=towerX*TILE&&
             host.map.get(towerX,towerTop)===T.EMPTY&&host.map.get(towerX,towerBottom)===T.EMPTY

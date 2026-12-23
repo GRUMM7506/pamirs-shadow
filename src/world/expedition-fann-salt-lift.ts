@@ -1,4 +1,5 @@
 import { build } from './expedition-build';
+import { CLAY_LAYOUT as C, CLAY_LIFT_GATE } from './clay-route';
 import { OILER_LAYOUT as O } from './oiler-route';
 import { FANN_SIPHON_GATE } from './fann-siphon';
 import { FANN_SALT_LIFT_BRAKE, FANN_SALT_LIFT_MASK, FANN_SALT_LIFT_ROOM, SALT_LIFT_LAYOUT as l } from './fann-salt-lift';
@@ -29,11 +30,19 @@ function rubbleFor(clear:readonly Cut[]): Cut[] {
   return rubble;
 }
 const rubble=rubbleFor(cuts);
-const maintenance=rubbleFor([...cuts,
+const maintenanceCuts: Cut[] = [
   [67,36,70,40],[58,38,66,43],[49,40,57,46],[43,43,48,48],[O.liftReturn[0],O.liftReturn[2],O.liftReturn[1],O.liftReturn[2]],
-]);
+];
+const maintenance=rubbleFor([...cuts,...maintenanceCuts]);
+const A = C.liftApproach;
+const clayCuts: Cut[] = [
+  [115,35,127,41], [A.west[0],7,A.west[1],41], [128,7,169,A.loft-1],
+  [A.east[0],1,A.east[1],6],
+];
+const clayRubble=rubbleFor([...cuts,...clayCuts]);
+const maintenanceAndClay=rubbleFor([...cuts,...maintenanceCuts,...clayCuts]);
 
-export function makeFannSaltLift(scaleConnected: boolean,oilerLink=false): RoomDef {
+export function makeFannSaltLift(scaleConnected: boolean,oilerLink=false,clayLink=false): RoomDef {
   const openings: Cut[] = [[l.bucket[0],l.bucket[2],l.bucket[1],l.bucket[2]]];
   const ents: EntDef[] = [
     {type:'start',x:75,y:165},
@@ -66,10 +75,20 @@ export function makeFannSaltLift(scaleConnected: boolean,oilerLink=false): RoomD
     ents.push({type:'fannOilerBell',x:O.bell[0],y:O.bell[1]});
     ents.push({type:'fannSaltCall',x:O.returnCall[0],y:O.returnCall[1],dock:2});
   }
+  if (clayLink) {
+    const [cl,cr,cy]=C.lift.lift;
+    openings.push([cl,cy,cr,cy]);
+    ents.push({type:'gate',x:cl,y:cy,w:cr-cl+1,h:1,flag:CLAY_LIFT_GATE,style:'stone'});
+  }
+  const claySteps: [number,number,number][] = clayLink ? [
+    ...A.westTreads.map((f):[number,number,number]=>[A.west[0],A.west[1],f]),
+    ...A.eastTreads.map((f):[number,number,number]=>[A.east[0],A.east[1],f]),
+  ] : [];
   const nextSteps: [number,number,number][] = scaleConnected||oilerLink ? [[71,82,38],[83,91,40],[92,97,42]] : [];
   return build(FANN_SALT_LIFT_ROOM,'Шахта соляных вёдер',-36,8,[...FANN_SALT_LIFT_MASK],{
-    sealBoundaries:true,piers:[],blocks:oilerLink ? maintenance : scaleConnected ? rubble : [...rubble,[71,35,96,44]],
-    steps:[[72,78,166],[76,82,163],[80,97,159],[106,116,107],[106,114,42],...nextSteps,...(oilerLink?[[...O.liftReturn] as [number,number,number]]:[])],
+    sealBoundaries:true,piers:[],blocks:oilerLink ? (clayLink ? maintenanceAndClay : maintenance) :
+      scaleConnected ? (clayLink ? clayRubble : rubble) : [...(clayLink ? clayRubble : rubble),[71,35,96,44]],
+    steps:[[72,78,166],[76,82,163],[80,97,159],[106,116,107],[106,114,42],...nextSteps,...claySteps,...(oilerLink?[[...O.liftReturn] as [number,number,number]]:[])],
     openings,
   },ents,{zone:'caves',indoor:true,dark:.45,sceneryDensity:.009,platformRating:3,puzzleRating:1,
     note:'Рабочая клеть связывает причалы. Стопор снимается на средней полке.'});

@@ -3,6 +3,7 @@ import type { Loop } from '../src/engine/loop';
 import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
 import type { Title } from '../src/ui/title';
+import type { Gate } from '../src/game/entities/mech';
 import { BIT } from '../src/engine/input';
 import { auditTouches, FannTouch, liveFrames, type FannWindow } from './fann-input';
 
@@ -291,7 +292,7 @@ async function climbGallery(j:Journey){
 }
 
 for(const opened of [false,true]){
-  test('Ворота: Лоток за камнем, внизу виден только настоящий вход под ворота '+(opened?'при открытой записи':'без открытой записи'),async({page},info)=>{
+  test('Ворота: у Лотка настоящий публичный затвор, внизу сохранён вход под ворота '+(opened?'при открытой записи':'без открытой записи'),async({page},info)=>{
     const proofs={[edictProof]:1,[clothProof]:1,...(opened?{[publicProof]:1}:{})};
     const j=await gateJourney(page,withoutLight,cloth,{...earlier,...proofs},['nahang','bronze']);
     await enterGate(j);
@@ -299,24 +300,32 @@ for(const opened of [false,true]){
     await j.keys([left,dash],3);
     expect(await page.evaluate(()=>((window as unknown as W).__game.scene as Play).player.state)).toBe('dash');
     const west=await j.through(left,clay,125);
-    expect(west,JSON.stringify(west)).toMatchObject({room:gate,y:28,grounded:true,hp:5});
-    expect(west.x).toBeCloseTo(1.31,1);
-    expect((await j.preview()).neighbor).toBeUndefined();
-    await j.picture(info,'west-gate-potter-stone');
+    if(opened){
+      expect(west,JSON.stringify(west)).toMatchObject({room:clay,y:28,grounded:true,hp:5});
+      await j.picture(info,'west-gate-potter-real-arrival-with-public-proof');
+      const back=await j.through(right,gate,125);
+      expect(back).toMatchObject({room:gate,y:28,grounded:true,hp:5});
+    }else{
+      expect(west,JSON.stringify(west)).toMatchObject({room:gate,y:28,grounded:true,hp:5});
+      expect(west.x).toBeCloseTo(1.31,1);
+      expect((await j.preview()).neighbor).toBeUndefined();
+      await j.picture(info,'west-gate-potter-shutter-really-closed-without-public-proof');
+    }
     await lowerGallery(j);
     await j.walk(14.7,.18);
     const bottom=await feet(j,gate,48);
     expect(bottom).toMatchObject({grounded:true,hp:5});
-    expect(bottom.visited).not.toContain(clay);
+    expect(bottom.visited.includes(clay)).toBe(opened);
     expect(bottom.visited).not.toContain(under);
     await previewOpen(j,under);
     expect(await page.evaluate(()=>{
       const p=(window as unknown as W).__game.scene as Play;
       return {potter:Array.from({length:5},(_,i)=>p.map.get(0,23+i)),
+        potterActive:(p.ents.find(e=>e.x===0&&e.y===23*16&&e.w===16&&e.h===80&&'isOpen' in e&&'solid' in e) as Gate|undefined)?.solid.active,
         underside:Array.from({length:4},(_,i)=>p.map.get(13+i,50)),
         sill:[p.map.get(12,50),p.map.get(17,50)],
         secrets:p.ents.filter(e=>'key' in e&&/^(secret|coins):r_sogd_gate_top:/.test(String(e.key))).length};
-    })).toEqual({potter:[1,1,1,1,1],underside:[0,0,0,0],sill:[1,1],secrets:0});
+    })).toEqual({potter:[0,0,0,0,0],potterActive:!opened,underside:[0,0,0,0],sill:[1,1],secrets:0});
     await j.picture(info,'west-gate-underpass-open-preview');
     await climbGallery(j);
     await leaveGate(j,info);
