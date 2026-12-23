@@ -1,6 +1,7 @@
 import { build } from './expedition-build';
 import { WATER_GAUGE_ROOM, WATER_GAUGE_WEST, waterGaugeCheckpoint } from './expedition-water-gauge';
 import { WOOL_LAYOUT, WOOL_WEST_GATE } from './wool-route';
+import { STEP_LAYOUT, STEP_ROCK_GATE } from './salt-step-route';
 import type { RoomDef } from './room';
 
 export const WATERLINE_ROCK_ROOM='l_rock';
@@ -29,23 +30,30 @@ export function waterlineRockCheckpoint(save:Parameters<typeof waterGaugeCheckpo
   return upstream===WATER_GAUGE_ROOM&&(save.flags[WATER_GAUGE_WEST]??0)>0 ? WATERLINE_ROCK_ROOM : upstream;
 }
 
+type Box=[number,number,number,number];
 const r=WATERLINE_ROCK_LAYOUT;
-export function makeWaterlineRock(woolLink=false):RoomDef{
+export function makeWaterlineRock(woolLink=false,stepLink=false):RoomDef{
   const [x,t,b]=WOOL_LAYOUT.rock.rock;
+  const [stLeft,stRight,stRoof]=STEP_LAYOUT.rock.rock,[jl,jr,jt,jb]=STEP_LAYOUT.rock.jambs;
+  const shoulder:Box[]=stepLink?[[8,21,12,21],[17,21,39,21]]:[[8,21,39,21]];
   const room=build(WATERLINE_ROCK_ROOM,'Камень с ватерлинией',-32,-13,[...WATERLINE_ROCK_MASK],{
     sealBoundaries:true,piers:[],
     blocks:[
-      [90,1,118,17],[1,18,7,32],[8,18,39,21],[40,18,101,19],[102,18,118,32],
+      [90,1,118,17],[1,18,7,32],[8,18,39,20],
+      ...shoulder,[40,18,101,19],[102,18,118,32],
       [8,30,10,32],[19,30,24,32],[25,29,31,32],[32,27,47,32],[65,27,101,32],
       [...r.sill],[90,33,118,83],
+      ...(stepLink?[[jl,jt,jl,jb],[jr,jt,jr,jb]] as Box[]:[]),
     ],
-    steps:[[...r.catch]],
+    steps:[[...r.catch],...(stepLink?STEP_LAYOUT.rock.catchTreads.map((f):[number,number,number]=>[stLeft,stRight,f]):[])],
     openings:[[r.gauge[0],r.gauge[2],r.gauge[1],r.gauge[2]],
       [r.spur[0],r.spur[2],r.spur[1],r.spur[2]],[102,1,109,26],
-      ...(woolLink?[[x,t,x,b],[...WOOL_LAYOUT.rock.collar]] as [number,number,number,number][]:[])],
+      ...(woolLink?[[x,t,x,b],[...WOOL_LAYOUT.rock.collar]] as Box[]:[]),
+      ...(stepLink?[[stLeft,stRoof,stRight,stRoof],[...STEP_LAYOUT.rock.shaft]] as Box[]:[])],
     water:[[...r.basin]],
   },[
     {type:'start',x:15,y:29},
+    ...(stepLink?[{type:'gate',x:stLeft,y:stRoof,w:stRight-stLeft+1,h:1,flag:STEP_ROCK_GATE,style:'stone'}]:[]),
     ...(woolLink?[{type:'gate',x,y:t,w:1,h:b-t+1,flag:WOOL_WEST_GATE,style:'shutter'}]:[]),
     {type:'gate',x:r.spur[0],y:r.spur[2],w:4,h:1,flag:WATER_GAUGE_WEST,style:'shutter'},
     {type:'sign',x:97,y:26,wall:true,

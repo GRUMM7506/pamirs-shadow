@@ -1,3 +1,7 @@
+import { saltStepArchitecture } from './expedition-salt-step';
+import { STEP_LAYOUT, STEP_ROOM } from '../world/salt-step-route';
+import { saltStepLinked } from '../story/expedition-salt-step-route';
+import { BROKEN_SPUR_ROOM } from '../world/expedition-broken-spur';
 import { woolArchitecture } from './expedition-wool';
 import { WOOL_ROOM } from '../world/wool-route';
 import { WATERLINE_ROCK_ROOM } from '../world/expedition-waterline-rock';
@@ -81,7 +85,7 @@ const MAX_MARGIN = TILE * 4;
 const saturate = (x: number): number => Math.max(0, Math.min(1, x));
 
 type Cell = {
-  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean; yardLineFoot: boolean;
+  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean; yardLineFoot: boolean; stepSpurFoot: boolean;
 };
 
 /** Only the original west Yard window into the physically backed east Line cell. */
@@ -94,6 +98,18 @@ export function hasYardLineFoot(yard:RoomDef,line:RoomDef,i:number,j:number,occu
   // not a one-way, hidden cut or prop painted on transparent air.
   for(let y=LINE_LAYOUT.yard.line[2]+1;y<base;y++)
     if(line.rows[y]?.slice(edge-MAX_MARGIN/TILE,edge)!=='#'.repeat(MAX_MARGIN/TILE))return false;
+  return true;
+}
+
+/** The outdoor Salt Step can borrow the Spur's last lower cell,
+ * but not the unowned slot underneath its verified solid landing. */
+export function hasStepSpurFoot(step:RoomDef,spur:RoomDef,i:number,j:number,occupiedBelow:boolean):boolean {
+  if(i!==3||j!==2||occupiedBelow||step.indoor||spur.indoor||!saltStepLinked(step,spur,'spur'))return false;
+  const u=step.x+i-spur.x,v=step.y+j-spur.y;
+  if(u!==0||v!==3||!ownsCell(spur,u,v)||ownsCell(spur,u,v+1)||ownsCell(step,i-1,j+1))return false;
+  const width=MAX_MARGIN/TILE,base=(v+1)*CELL_H,stone='#'.repeat(width);
+  for(let y=STEP_LAYOUT.spur.spur[2]+1;y<base;y++)
+    if(spur.rows[y]?.slice(0,width)!==stone)return false;
   return true;
 }
 
@@ -148,7 +164,8 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   const vaultPaint=authoredFrom?vaultArchitecture(room,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),linePaint):linePaint;
   const restPaint=authoredFrom?restArchitecture(room,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultPaint):vaultPaint;
   const kilnPaint=authoredFrom?kilnArchitecture(room,getRoom(KILN_ROOM),getRoom(WATER_GAUGE_ROOM),restPaint):restPaint;
-  const paint=authoredFrom?woolArchitecture(room,getRoom(WOOL_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),salt:getRoom(ASHT_SALT_ROOM),fold:getRoom(ASHT_FOLD_ROOM)},kilnPaint):kilnPaint;
+  const woolPaint=authoredFrom?woolArchitecture(room,getRoom(WOOL_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),salt:getRoom(ASHT_SALT_ROOM),fold:getRoom(ASHT_FOLD_ROOM)},kilnPaint):kilnPaint;
+  const paint=authoredFrom?saltStepArchitecture(room,getRoom(STEP_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)},woolPaint):woolPaint;
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {
@@ -226,12 +243,14 @@ export class AdjacentCells {
       const dryFoldSkirt=visitedCampPair&&!ownsCell(next,room.x+i-next.x,room.y+j+1-next.y);
       const yardLineFoot=this.authoredRouteScenery&&i===-1&&j===0&&hasYardLineFoot(room,next,i,j,
         !!roomAtCell(room.x+i,room.y+j+1));
+      const stepSpurFoot=this.authoredRouteScenery&&i===3&&j===2&&hasStepSpurFoot(room,next,i,j,
+        !!roomAtCell(room.x+i,room.y+j+1));
       // These ordinary Asht paths may preview once both hidden rooms are known.
       // Use a snapshot-only descriptor: discovery, maps and all other secret faces stay unchanged.
       const routes = previewOpenings(room, visitedAshtPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({
-        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt, yardLineFoot,
+        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt, yardLineFoot, stepSpurFoot,
         dx: i < 0 ? -1 : i >= room.w ? 1 : 0, dy: j < 0 ? -1 : j >= room.h ? 1 : 0,
       });
     }
@@ -351,7 +370,7 @@ export class AdjacentCells {
       drawBackground(c, getBackground(cell.room.zone), this.room.x * W + fx, Math.max(0, bottom - viewH - fy), time, true);
       c.restore();
     }
-    if (cell.yardLineFoot) drawYardLineFoot(c,this.image,drawX,drawY,fy-y,viewH);
+    if (cell.yardLineFoot||cell.stepSpurFoot) drawYardLineFoot(c,this.image,drawX,drawY,fy-y,viewH);
     // Otherwise both rooms share the ordinary background. Preserve alpha
     // rather than adding a dark rectangle to matched outdoor vistas.
     c.drawImage(this.image, drawX, drawY);

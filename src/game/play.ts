@@ -1,3 +1,6 @@
+import { saltStepArchitecture } from '../gfx/expedition-salt-step';
+import { STEP_ROOM,isAuthoredSaltStep } from '../world/salt-step-route';
+import { saltStepAllows,saltStepCrossing,saltStepPair,saltStepLinked,saltStepCheckpoint,saltStepCheckpointFallback } from '../story/expedition-salt-step-route';
 import { woolArchitecture } from '../gfx/expedition-wool';
 import { woolAllows,woolCrossing,woolPair,woolLinked,woolCheckpoint,woolCheckpointFallback,woolFoldResume,woolFoldNeedsRecovery,woolFoldArchiveFallback,WOOL_FOLD_ENTERED } from '../story/expedition-wool-route';
 import { WOOL_ROOM,isAuthoredWool } from '../world/wool-route';
@@ -780,6 +783,10 @@ export class Play implements Scene, PlayerHost {
     const recoverDevBridge = expedition && !atlas && !this.rush && entry === 'save' &&
       id === 'v_bridge' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0;
     if (recoverDevBridge) id = this.save.room = this.save.saveId = 'v_camp';
+    const stepNeighbors={rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)};
+    const recoverSaltStep=expedition&&!atlas&&!this.rush&&entry==='save'&&id===STEP_ROOM&&
+      !saltStepCheckpoint(this.save,getRoom(id),stepNeighbors);
+    if(recoverSaltStep)id=this.save.room=this.save.saveId=saltStepCheckpointFallback(this.save,getRoom(this.save.saveId));
     const woolNeighbors={rock:getRoom(WATERLINE_ROCK_ROOM),salt:getRoom(ASHT_SALT_ROOM),fold:getRoom(ASHT_FOLD_ROOM)};
     const recoverWoolFold=expedition&&!atlas&&!this.rush&&entry==='save'&&id===ASHT_FOLD_ROOM&&
       woolFoldNeedsRecovery(this.save,getRoom(WOOL_ROOM),woolNeighbors.fold);
@@ -1054,6 +1061,11 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        const saltStep=saltStepPair(def,next);
+        if(saltStep){
+          const leaving=def.id===STEP_ROOM;
+          return saltStepAllows(saltStep,this.save)&&saltStepLinked(leaving?def:next,leaving?next:def,saltStep);
+        }
         const branch=woolPair(def,next);
         if(!branch)return true;
         const leaving=def.id===WOOL_ROOM;
@@ -1161,7 +1173,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...ngExtras(this));
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1177,6 +1189,8 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const saltStep=expedition&&!atlas&&!this.rush&&other?saltStepPair(def,other):undefined;
+        if(saltStep&&other&&(!saltStepAllows(saltStep,this.save)||!saltStepCrossing(def,other,saltStep,dr.side,Math.floor(cx/TILE),0)))continue;
         const wool=expedition&&!atlas&&!this.rush&&other?woolPair(def,other):undefined;
         if(wool&&other&&(!woolAllows(wool,this.save)||!woolCrossing(def,other,wool,dr.side,Math.floor(cx/TILE),0)))continue;
         const flume=expedition&&!atlas&&!this.rush&&other?flumePairBranch(def,other):null;
@@ -1242,8 +1256,10 @@ export class Play implements Scene, PlayerHost {
       const woolStand=expedition&&!atlas&&!this.rush&&entry==='save'?
         (id===WOOL_ROOM?woolCheckpoint(this.save,getRoom(WOOL_ROOM),woolNeighbors):
           id===ASHT_FOLD_ROOM?woolFoldResume(this.save,getRoom(WOOL_ROOM),woolNeighbors.fold):undefined):undefined;
+      const stepStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===STEP_ROOM?
+        saltStepCheckpoint(this.save,getRoom(id),stepNeighbors):undefined;
       const clayStand=id===CLAY_ROOM?clayArchive?.stand:undefined;
-      const restore=woolStand?{x:woolStand[0]+.5,floor:woolStand[1]+1}:clayStand?{x:clayStand[0]+.5,floor:clayStand[1]+1}:archivedTurn?{x:74.5,floor:5}:archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
+      const restore=stepStand?{x:stepStand[0]+.5,floor:stepStand[1]+1}:woolStand?{x:woolStand[0]+.5,floor:woolStand[1]+1}:clayStand?{x:clayStand[0]+.5,floor:clayStand[1]+1}:archivedTurn?{x:74.5,floor:5}:archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
         ? {x:BAT_HALL_LAYOUT.vadim.x+3.5,floor:BAT_HALL_LAYOUT.vadim.y+1}
         : recoverFaultToMarks?{x:TRAIL_MARKS_LAYOUT.crystal.x-.5,floor:TRAIL_MARKS_LAYOUT.shelterFloor}
           : recoverMirrorToFault?{x:TRAIL_FAULT_LAYOUT.refill.x-1.5,floor:TRAIL_FAULT_LAYOUT.refill.y+1}:null;
@@ -1261,7 +1277,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1541,6 +1557,11 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    const saltStepBranch=expedition&&!atlas&&!this.rush?saltStepPair(this.def,next):undefined;
+    if(saltStepBranch&&(!saltStepAllows(saltStepBranch,this.save)||
+      !saltStepCrossing(this.def,next,saltStepBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
     }
     const woolBranch=expedition&&!atlas&&!this.rush?woolPair(this.def,next):undefined;
     if(woolBranch&&(!woolAllows(woolBranch,this.save)||!woolCrossing(this.def,next,woolBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
@@ -2283,7 +2304,8 @@ export class Play implements Scene, PlayerHost {
     const vaultArt=expedition&&!atlas&&!this.rush?vaultArchitecture(this.def,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),lineArt||undefined):lineArt;
     const restArt=expedition&&!atlas&&!this.rush?restArchitecture(this.def,getRoom(REST_ROOM),getRoom(VAULT_ROOM),vaultArt||undefined):vaultArt;
     const kilnArt=expedition&&!atlas&&!this.rush?kilnArchitecture(this.def,getRoom(KILN_ROOM),getRoom(WATER_GAUGE_ROOM),restArt||undefined):restArt;
-    const authoredArt=expedition&&!atlas&&!this.rush?woolArchitecture(this.def,getRoom(WOOL_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),salt:getRoom(ASHT_SALT_ROOM),fold:getRoom(ASHT_FOLD_ROOM)},kilnArt||undefined):kilnArt;
+    const woolArt=expedition&&!atlas&&!this.rush?woolArchitecture(this.def,getRoom(WOOL_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),salt:getRoom(ASHT_SALT_ROOM),fold:getRoom(ASHT_FOLD_ROOM)},kilnArt||undefined):kilnArt;
+    const authoredArt=expedition&&!atlas&&!this.rush?saltStepArchitecture(this.def,getRoom(STEP_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)},woolArt||undefined):woolArt;
     if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: authoredArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

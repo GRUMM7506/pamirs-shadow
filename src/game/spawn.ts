@@ -1,3 +1,5 @@
+import { STEP_LAYOUT,isAuthoredSaltStep } from '../world/salt-step-route';
+import { SaltStudy } from './entities/salt-study';
 import { WOOL_LAYOUT,isAuthoredWool } from '../world/wool-route';
 import { WoolYard } from './entities/wool-yard';
 import { KILN_LAYOUT,isAuthoredKiln } from '../world/kiln-route';
@@ -139,6 +141,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'saltStudy': {
+      const [sx,sy]=STEP_LAYOUT.study;
+      if(!expedition||atlas||p.rush||!isAuthoredSaltStep(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new SaltStudy();
+    }
     case 'woolYarn': {
       const [sx,sy]=WOOL_LAYOUT.loom;
       if(!expedition||atlas||p.rush||!isAuthoredWool(p.def)||x!==sx||y!==sy||
