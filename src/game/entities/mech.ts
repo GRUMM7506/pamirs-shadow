@@ -1,3 +1,4 @@
+import { vaultGateProof } from '../../story/expedition-vault-route';
 import { lineGateProof } from '../../story/expedition-line-route';
 import { dyeGateProof } from '../../story/expedition-dye-route';
 import { ashGateProof } from '../../story/expedition-ash-route';
@@ -189,6 +190,8 @@ export function gateOpen(p: Play, flag: string): boolean {
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
+      const vault=vaultGateProof(p.def,flag,p.save);
+      if(vault!==undefined)return vault;
       const line=lineGateProof(p.def,flag,p.save);
       if(line!==undefined)return line;
       const dye=dyeGateProof(p.def,flag,p.save);

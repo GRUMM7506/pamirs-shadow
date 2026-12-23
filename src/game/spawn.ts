@@ -1,3 +1,5 @@
+import { VAULT_LAYOUT,isAuthoredVault } from '../world/vault-route';
+import { VaultWorkshop } from './entities/vault-workshop';
 import { LINE_LAYOUT,isAuthoredLine } from '../world/line-route';
 import { LineSighting } from './entities/line-sighting';
 import { DYE_LAYOUT,isAuthoredDye } from '../world/dye-route';
@@ -131,6 +133,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'vaultWorkshop': {
+      const [sx,sy]=VAULT_LAYOUT.challenge.aim;
+      if(!expedition||atlas||p.rush||!isAuthoredVault(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new VaultWorkshop();
+    }
     case 'lineSighting': {
       const [sx,sy]=LINE_LAYOUT.station;
       if(!expedition||atlas||p.rush||!isAuthoredLine(p.def)||x!==sx||y!==sy||

@@ -191,16 +191,17 @@ test('162 Line: canonical old Bronze history and Kitchen alone permit both Stair
   await j.capture(info,'162-Line-ordinary-return-from-dry-Stairs-shaft');
 });
 
-test('162 Line: one missing Stair proof closes both colliders; future Vault is unpreviewable stone',async({page},info)=>{
+test('162 Line: one missing Stair proof closes both colliders; unearned Vault stays closed with no false preview',async({page},info)=>{
   const j=await lineBoot(page,LINE,{visited:['l_cave',LINE,YARD],abilities:['light'],bosses:['bronze'],
-    flags:{[WITNESS]:TRUE,[KITCHEN]:-1,[TRACE]:1}});await j.boot();
+    flags:{[WITNESS]:-1,[SHUTTERS]:TRUE,[KITCHEN]:-1,[TRACE]:1}});await j.boot();
   const roof={room:LINE,x:74.5,feet:3,input:[J],side:'up',gate:[73,0,4,1],other:STAIRS} as const;
   const stairs={room:STAIRS,x:44.5,feet:48,input:[D,J],side:'down',gate:[43,50,4,1],other:LINE} as const;
   await verifyBlocked(j,{...roof,input:[...roof.input]});
   await verifyBlocked(j,{...stairs,input:[...stairs.input]});
   await j.boot();
   const future=await lineRead(page,[[0,6,1,5]],true);
-  expect(future.tiles).toEqual([Array(5).fill(T.SOLID)]);
+  expect(future.tiles).toEqual([Array(5).fill(T.EMPTY)]);
+  expect(future.gates).toContainEqual(expect.objectContaining({x:0,y:6,w:1,h:5,closed:true}));
   expect(future.preview).not.toBe(VAULT);
   expect(future.visits).not.toContain(VAULT);
   expect(future.flags[KITCHEN]).toBe(-1);
@@ -254,7 +255,10 @@ test('162 Line: ordinary no-kit Yard arrival and both real faces bypass the unto
   expect(lineInventory(arrived)).toEqual(lineInventory(prior));
   await j.walk(145.5,.23);await j.drive([],40);await lineAt(j,LINE,28);
   await j.capture(info,'162-Line-first-real-entry-from-Yard');
-  await lineEastToYard(j);await yardWestOntoLedgerBypass(j);
+  await lineEastToYard(j);
+  await j.drive([],24);await lineAt(j,YARD,11);
+  await j.capture(info,'163-Yard-return-visible-seam-after-native-transition-fade');
+  await yardWestOntoLedgerBypass(j);
   await j.walk(18,.25);await untilPhysical(j,[],YARD,14);
   const back=await lineAt(j,YARD,14);
   expect(back.flags).toEqual(prior.flags);

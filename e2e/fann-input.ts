@@ -93,6 +93,12 @@ export class FannTouch {
     await this.page.waitForFunction((bits) => ((window as unknown as FannWindow).__game.input.touchMask & bits) === bits, bits);
   }
 
+  /** End the native gesture; fixed-step witnesses may sample the very next frame themselves. */
+  async releaseAtNextFrame(): Promise<void> {
+    this.points.clear();
+    await this.send('touchEnd');
+  }
+
   async release(cancel = false, tick?: (count: number) => Promise<unknown>): Promise<void> {
     this.points.clear();
     await this.send(cancel ? 'touchCancel' : 'touchEnd');

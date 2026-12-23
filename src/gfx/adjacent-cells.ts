@@ -1,3 +1,5 @@
+import { vaultArchitecture } from './expedition-vault';
+import { VAULT_ROOM } from '../world/vault-route';
 import { lineArchitecture } from './expedition-line';
 import { LINE_ROOM } from '../world/line-route';
 import { hasExpeditionSubmergedSpikes } from '../world/expedition-buoy-spikes';
@@ -105,8 +107,9 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
         : room.zone === 'lake' ? lakeStreet(room) : undefined);
 
   // Preview only the authored static stone/wood; no local shadow actors or saved trace.
-  const paint=authoredFrom?lineArchitecture(room,getRoom(LINE_ROOM),{
+  const linePaint=authoredFrom?lineArchitecture(room,getRoom(LINE_ROOM),{
     yard:getRoom('r_threshold_yard'),rail:getRoom('r_sogd_rail'),stairs:getRoom('l_home_stairs')},basePaint):basePaint;
+  const paint=authoredFrom?vaultArchitecture(room,getRoom(VAULT_ROOM),getRoom(LINE_ROOM),linePaint):linePaint;
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {

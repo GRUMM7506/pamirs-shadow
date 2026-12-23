@@ -1,3 +1,4 @@
+import {VAULT_GATE,VAULT_ROOM,VAULT_WORKSHOP_OPEN} from '../src/world/vault-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -69,7 +70,7 @@ function actor(p:Play):LineSighting{
   return table;
 }
 
-test('six physical Line shutters check their exact proofs without changing older gates or exposing Vault',()=>{
+test('six original Line shutters keep their exact proofs and the new Vault has a real guarded face',()=>{
   const line=getRoom(LINE_ROOM)!,yard=getRoom(YARD_ROOM)!,rail=getRoom(SOGD_RAIL)!,home=getRoom(HOME_ROOM)!;
   for(const [branch,other,away,toward,x,y] of [
     ['yard',yard,'r','l',149,25],
@@ -84,8 +85,13 @@ test('six physical Line shutters check their exact proofs without changing older
   }
   expect(lineCrossing(line,yard,'yard','r',149,28)).toBe(false);
   expect(lineCrossing(line,home,'home','u',77,0)).toBe(false);
-  expect(line.rows[8]?.[L.vault[0]]).toBe('#');
-  expect(roomInfos().get(LINE_ROOM)?.doors.map(e=>e.to).sort()).toEqual([YARD_ROOM,SOGD_RAIL,HOME_ROOM].sort());
+  expect(line.rows[8]?.[L.vault[0]]).toBe('.');
+  const [west,top,bottom]=L.vault;
+  expect(line.ents?.find(e=>e.type==='gate'&&e.x===west&&e.y===top))
+    .toMatchObject({flag:VAULT_GATE,w:1,h:bottom-top+1});
+  expect(line.rows[top-1]?.[west]).toBe('#');
+  expect(line.rows[bottom+1]?.[west]).toBe('#');
+  expect(roomInfos().get(LINE_ROOM)?.doors.map(e=>e.to).sort()).toEqual([YARD_ROOM,SOGD_RAIL,HOME_ROOM,VAULT_ROOM].sort());
   expect(travelStops([LINE_ROOM]).some(e=>e.id===LINE_ROOM)).toBe(false);
   const r=run(), s=r.p.save;
   const old={[THRESHOLD.lifted]:1,[SOGD_RAIL]:1,[HOME.rubbing]:1,[LINE_SHADOW_TRACE]:1,temple:1};
@@ -118,6 +124,13 @@ test('six physical Line shutters check their exact proofs without changing older
       }
     }
   }
+  r.at(LINE_ROOM,L.start);
+  const vaultGate=r.p.ents.find(e=>e instanceof Gate&&e.flag===VAULT_GATE&&e.x===west*TILE&&e.y===top*TILE);
+  if(!(vaultGate instanceof Gate))throw new Error('missing mounted western Vault threshold');
+  s.flags={...old,[SOGD_SHUTTERS]:1,[HOME.kitchen]:1,[VAULT_WORKSHOP_OPEN]:1};s.bosses=['bronze'];
+  expect(vaultGate.isOpen(r.p)).toBe(false);
+  s.flags[THRESHOLD.witnessed]=1;
+  expect(vaultGate.isOpen(r.p)).toBe(true);
   expect(lineGateProof(yard,THRESHOLD.witnessed,s)).toBeUndefined();
   expect(lineGateProof(rail,SOGD_RAIL,s)).toBeUndefined();
   const corrupt={...line,rows:line.rows.slice()};
