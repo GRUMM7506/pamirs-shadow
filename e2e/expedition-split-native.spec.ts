@@ -18,9 +18,9 @@ test('Протоки: настоящий повторный спуск из Св
   await j.through([D,J],SPLIT_ROOM,100);await j.drive([],17);await j.stand(SPLIT_ROOM,3);
   await j.capture(info,'154-authentic-d562-receiving-tread');
   await reachSplitFloor(j);await toSplitMarkDry(j);
-  expect(await readSplit(page)).toMatchObject({shape:SPLIT_SHAPE,nestClosed:true,nestKnown:false,abilities:['double'],mark:0,hp:5,death:0,air:600,wet:false,clip:false,actor:{near:true}});
+  expect(await readSplit(page)).toMatchObject({shape:SPLIT_SHAPE,nestMouth:true,nestKnown:false,abilities:['double'],mark:0,hp:5,death:0,air:600,wet:false,clip:false,actor:{near:true}});
   const topology=await splitTopology(page);
-  expect(topology.doors).toEqual([REED]);expect(topology.travel).not.toContain(NEST);expect(topology.travel).not.toContain(SPLIT_ROOM);
+  expect([...topology.doors].sort()).toEqual([REED,NEST].sort());expect(topology.travel).not.toContain(NEST);expect(topology.travel).not.toContain(SPLIT_ROOM);
   await j.capture(info,'154-dry-feather-mark-before-any-action');
   await splitMarkToRoof(j);
   await j.through([J],REED,95);await j.drive([],26);
@@ -91,7 +91,7 @@ test('Протоки: необязательная вода проходит л�
     await j.drive([],3);await j.drive([D,J],2);await j.drive([],30);await j.stand(SPLIT_ROOM,f);
   }
   await walkSplitWet(j);
-  expect(await readSplit(page)).toMatchObject({hp:5,mark:0,air:600,wet:false,nestClosed:true});
+  expect(await readSplit(page)).toMatchObject({hp:5,mark:0,air:600,wet:false,nestMouth:true});
   await j.capture(info,'154-optional-ford-ends-at-authentic-dry-bank');
 });
 

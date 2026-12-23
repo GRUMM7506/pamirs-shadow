@@ -2,6 +2,8 @@ import {TILE} from '../config';
 import {isAuthoredPostBasket,POST_BASKET_LAYOUT} from '../world/expedition-post-basket';
 import {REED_LAYOUT as R,isAuthoredReedBundles} from '../world/reed-bundles-route';
 import {SPLIT_LAYOUT as S,isAuthoredSplit} from '../world/split-route';
+import {EMPTY_NEST_LAYOUT as N,isAuthoredEmptyNest} from '../world/empty-nest-route';
+import {SPLIT_NEST_TREADS} from '../world/expedition-split-channels';
 import type {RoomDef} from '../world/room';
 import {line} from './bossfx';
 import type {SceneGlow} from './scenery';
@@ -9,11 +11,30 @@ import type {SceneGlow} from './scenery';
 type Paint=(c:CanvasRenderingContext2D,lights:SceneGlow[])=>void;
 const tile=(r:RoomDef,x:number,y:number)=>r.rows[y]?.[x];
 
+function bankBrace(r:RoomDef,c:CanvasRenderingContext2D,x:number,dir:number,f:number):void{
+  if(tile(r,x,f)!=='='||tile(r,x+dir,f+1)!=='#')return;
+  const edge=(x+(dir>0?1:0))*TILE,y=f*TILE;
+  c.fillStyle='#3c4739';line(c,edge-dir*10,y+3,edge+dir,y+13,4);
+  c.fillStyle='#6a6b50';line(c,edge-dir*8,y+4,edge-dir,y+11);
+  c.fillStyle='#8c785c';c.fillRect(edge-dir*3-1,y+8,2,2);
+}
+
+function rootFan(r:RoomDef,c:CanvasRenderingContext2D,x:number,f:number,count:number):void{
+  if(tile(r,x,f)!=='#'||tile(r,x,f-1)!=='.')return;
+  const px=x*TILE+8,y=f*TILE;
+  for(let i=0;i<count;i++){
+    c.fillStyle=i%2===0?'#4e6249':'#687254';
+    line(c,px,y,px+(i-Math.floor(count/2))*4,y-6-((x+i*3)%9));
+  }
+  c.fillStyle='#72684a';c.fillRect(px-4,y-1,9,1);
+}
+
 export function reedBundlesArchitecture(r:RoomDef,base?:Paint):Paint|undefined{
   const baskets=isAuthoredPostBasket(r)&&tile(r,POST_BASKET_LAYOUT.reeds[0],POST_BASKET_LAYOUT.reeds[2])==='.';
   const reeds=isAuthoredReedBundles(r);
   const split=isAuthoredSplit(r);
-  if(!baskets&&!reeds&&!split)return base;
+  const nest=isAuthoredEmptyNest(r);
+  if(!baskets&&!reeds&&!split&&!nest)return base;
   return (c,lights)=>{
     base?.(c,lights);c.save();
     if(baskets){
@@ -48,6 +69,41 @@ export function reedBundlesArchitecture(r:RoomDef,base?:Paint):Paint|undefined{
         const px=(x+(d>0?1:0))*TILE,py=f*TILE;
         c.fillStyle='#43493e';c.fillRect(px-(d>0?8:2),py+4,10,5);
         c.fillStyle='#8f876b';c.fillRect(px-(d>0?4:1),py+6,2,2);
+      }
+    }
+    if(split&&tile(r,0,25)==='.'){
+      for(const f of SPLIT_NEST_TREADS)bankBrace(r,c,11,1,f);
+      for(const [x,f] of [[15,11],[28,12],[49,10],[62,8]] as const)rootFan(r,c,x,f,4);
+    }
+    if(nest){
+      for(const bank of [N.perchStairs,N.lowerStairs]){
+        const [l,rr]=bank.span;
+        for(const f of bank.treads){bankBrace(r,c,l,-1,f);bankBrace(r,c,rr,1,f);}
+      }
+      for(const [x,f,rank] of [[79,28,3],[72,25,3],[52,22,5],[38,21,4],[15,11,5],[25,11,4],[63,46,2],[83,43,3]] as const){
+        rootFan(r,c,x,f,rank);
+      }
+      // The lowest deck has open air to the right; seat a narrow rear
+      // brace on the real f46 bank without masking the animal on it.
+      const foot=N.boarLane[2],deck=N.lowerStairs.treads.at(-1)!,right=N.lowerStairs.span[1];
+      if(tile(r,right,deck)==='='&&tile(r,right,foot)==='#'){
+        const px=right*TILE+9,y=deck*TILE,ground=foot*TILE;
+        c.fillStyle='#404537';line(c,px-7,y+4,px,ground-2,5);
+        c.fillStyle='#68654d';line(c,px-6,y+5,px,ground-4);
+        c.fillStyle='#515342';c.fillRect(px-4,ground-3,9,3);
+      }
+      // Dark old growth behind the landing, rooted on the same rock as
+      // the nest; the far tugai crowns sit behind it, not at a fake exit.
+      const px=16*TILE,py=11*TILE;
+      if(tile(r,16,11)==='#'&&tile(r,16,10)==='.'){
+        c.fillStyle='#293b35';line(c,px+3,py,px+12,py-47,8);
+        line(c,px+11,py-40,px+29,py-55,4);
+        line(c,px+12,py-29,px-11,py-46,5);
+        c.fillStyle='#3a4a3b';line(c,px+4,py-2,px+12,py-44,2);
+        for(const [x,y,w] of [[-16,-48,8],[-9,-52,13],[2,-54,15],[18,-59,12],[26,-56,10]] as const){
+          c.fillStyle='#34493e';c.fillRect(px+x,py+y,w,3);
+          c.fillStyle='#465546';c.fillRect(px+x+2,py+y-2,w-4,2);
+        }
       }
     }
     if(reeds){

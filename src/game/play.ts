@@ -1,3 +1,5 @@
+import { emptyNestAllowed,emptyNestCheckpoint,emptyNestCrossing,emptyNestPair } from '../story/expedition-tugai-nest-checkpoint';
+import { EMPTY_NEST_ROOM } from '../world/empty-nest-route';
 import { splitShoreAllowed,splitShoreCheckpoint,splitShoreCrossing,splitShorePair } from '../story/expedition-split-shore-checkpoint';
 import { SPLIT_ROOM } from '../world/split-route';
 import { reedBundlesAllowed,reedBundlesCheckpoint,reedBundlesCrossing,reedBundlesPair } from '../story/expedition-reed-bundles-checkpoint';
@@ -788,6 +790,10 @@ export class Play implements Scene, PlayerHost {
       ?splitShoreCheckpoint(this.save,getRoom(id),getRoom(REED_ROOM),getRoom(POST_BASKET_ROOM)):id;
     const recoverSplitShore=splitResume!==id;
     if(recoverSplitShore)id=this.save.room=this.save.saveId=splitResume;
+    const nestResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===EMPTY_NEST_ROOM
+      ?emptyNestCheckpoint(this.save,getRoom(id),getRoom(SPLIT_ROOM),getRoom(REED_ROOM),getRoom(POST_BASKET_ROOM)):id;
+    const recoverEmptyNest=nestResume!==id;
+    if(recoverEmptyNest)id=this.save.room=this.save.saveId=nestResume;
     const spyResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SPY_ROOM
       ?spyCheckpoint(this.save,getRoom(id),getRoom(BEACH_OVERLOOK_ROOM),getRoom(UPPER_PIER_ROOM)):id;
     const recoverSpy=spyResume!==id;
@@ -1144,7 +1150,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1409,6 +1415,11 @@ export class Play implements Scene, PlayerHost {
     }
     if(expedition&&!atlas&&!this.rush&&splitShorePair(this.def,next)&&
         (!splitShoreAllowed(this.save)||!splitShoreCrossing(this.def,next,dir,Math.floor(p.cx/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+      return;
+    }
+    if(expedition&&!atlas&&!this.rush&&emptyNestPair(this.def,next)&&
+        (!emptyNestAllowed(this.save)||!emptyNestCrossing(this.def,next,dir,Math.floor(p.cy/TILE)))){
       b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
       return;
     }

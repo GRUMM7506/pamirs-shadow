@@ -1,3 +1,5 @@
+import { TugaiNestBoar, TugaiNestPerch, TugaiNestTwigs } from './entities/tugai-nest';
+import { EMPTY_NEST_LAYOUT, isAuthoredEmptyNest } from '../world/empty-nest-route';
 import { SplitShoreMark } from './entities/split-shore-mark';
 import { SPLIT_LAYOUT, isAuthoredSplit } from '../world/split-route';
 import { ReedBundle } from './entities/reed-bundle';
@@ -115,6 +117,19 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'tugaiNestTwigs':
+    case 'tugaiNestPerch':
+    case 'tugaiNestBoar': {
+      if(!expedition||atlas||p.rush||!isAuthoredEmptyNest(p.def))return null;
+      const layout=EMPTY_NEST_LAYOUT;
+      const anchor=def.type==='tugaiNestTwigs'?layout.twigs:def.type==='tugaiNestPerch'?layout.perch:layout.boar;
+      if(x!==anchor[0]||y!==anchor[1]||p.map.get(x,y)!==T.EMPTY)return null;
+      const ground=p.map.get(x,y+1);
+      if(!isSolid(ground)&&ground!==T.ONEWAY)return null;
+      if(def.type==='tugaiNestTwigs')return new TugaiNestTwigs();
+      if(def.type==='tugaiNestPerch')return new TugaiNestPerch();
+      return new TugaiNestBoar(x,y,[layout.boarLane[0],layout.boarLane[1]]);
+    }
     case 'splitShoreMark': {
       const [tx,ty]=SPLIT_LAYOUT.shoreMark;
       return expedition&&!atlas&&!p.rush&&isAuthoredSplit(p.def)&&x===tx&&y===ty&&

@@ -1,3 +1,5 @@
+import {EMPTY_NEST_ROOM} from '../src/world/empty-nest-route';
+import {makeSplitChannels} from '../src/world/expedition-split-channels';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -53,7 +55,7 @@ function run(s:Slot,lang:Lang='en'){
   return {p,at,up,tick,writes};
 }
 
-test('Double is the only live Split permission, both directions match the exact paired aperture, and Nest stays stone',()=>{
+test('Double is the only live Split permission, both directions match the exact paired aperture, and the Nest face opens only in the linked variant',()=>{
   const [split,reed]=live(),s=archive();
   expect(splitShoreLinked(split,reed)).toBe(true);
   expect(splitShoreCrossing(reed,split,'d',44)).toBe(true);
@@ -63,10 +65,10 @@ test('Double is the only live Split permission, both directions match the exact 
   expect(splitShoreAllowed(s)).toBe(true);
   s.flags[SPLIT_SHORE_MARK]=1;s.abilities=['swim','hook'];
   expect(splitShoreAllowed(s)).toBe(false);
-  expect(roomInfos().get(SPLIT_ROOM)?.doors.map(d=>d.to)).toEqual([REED_ROOM]);
+  expect(roomInfos().get(SPLIT_ROOM)?.doors.map(d=>d.to).sort()).toEqual([REED_ROOM,EMPTY_NEST_ROOM].sort());
   const [x,t,b]=S.nest.split;
-  expect(split.rows.slice(t,b+1).every(row=>row[x]==='#')).toBe(true);
-  expect(getRoom('t_nest')).toBeUndefined();
+  expect(makeSplitChannels(true,false).rows.slice(t,b+1).every(row=>row[x]==='#')).toBe(true);
+  expect(split.rows.slice(t,b+1).every(row=>row[x]==='.')).toBe(true);
 });
 
 test('safe Continue uses a known Split and real dry return, never a lone local mark, and creates no Travel stop',()=>{

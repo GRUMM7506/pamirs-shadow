@@ -16,17 +16,17 @@ export const SPLIT_SHAPE='111/101';
 export const OBSERVED={'q:tugai_survey':1,t_survey_bridge:1,t_survey_reeds:1};
 type WB=Window&{__game:Game;__reedWrites?:number};
 export function readSplit(page:Page){
-  return page.evaluate(({s,n,solid,tile,mark})=>{
+  return page.evaluate(({s,n,empty,tile,mark})=>{
     const w=window as unknown as WB,p=w.__game.scene as Play,h=p.player;
     const actor=p.ents.find(e=>'nearMark'in e) as unknown as {cx:number;base:number;nearMark(p:Play):boolean}|undefined;
     return {room:p.def.id,x:h.cx/tile,feet:h.bottom/tile,ground:h.onGround,hp:p.hp,death:p.save.deaths,
       shape:p.def.footprint?.join('/'),wet:h.inWater,wading:h.wading,air:h.air,current:p.current(h.cx,h.cy),
-      nestClosed:p.def.id===s&&[23,24,25,26,27].every(y=>p.map.get(0,y)===solid),
+      nestMouth:p.def.id===s&&[23,24,25,26,27].every(y=>p.map.get(0,y)===empty),
       nestKnown:p.save.visited.includes(n),mark:p.save.flags[mark]??0,visits:[...p.save.visited],
       flags:{...p.save.flags},clip:p.map.solidRect(h.body.x,h.body.y,h.body.w,h.body.h),writes:w.__reedWrites??0,
       actor:actor&&{x:actor.cx/tile,feet:actor.base/tile,near:actor.nearMark(p)},toast:p.toast?.text??null,
       abilities:[...p.save.abilities]};
-  },{s:SPLIT_ROOM,n:NEST,solid:T.SOLID,tile:TILE,mark:SHORE});
+  },{s:SPLIT_ROOM,n:NEST,empty:T.EMPTY,tile:TILE,mark:SHORE});
 }
 
 export async function reedToLowerSplitHatch(j:ReedNative){
