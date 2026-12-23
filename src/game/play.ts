@@ -1,3 +1,5 @@
+import { splitShoreAllowed,splitShoreCheckpoint,splitShoreCrossing,splitShorePair } from '../story/expedition-split-shore-checkpoint';
+import { SPLIT_ROOM } from '../world/split-route';
 import { reedBundlesAllowed,reedBundlesCheckpoint,reedBundlesCrossing,reedBundlesPair } from '../story/expedition-reed-bundles-checkpoint';
 import { REED_ROOM } from '../world/reed-bundles-route';
 import { opticsShaftCheckpoint,opticsShaftCrossing,opticsShaftPair } from '../story/expedition-optics-shaft-checkpoint';
@@ -782,6 +784,10 @@ export class Play implements Scene, PlayerHost {
       ?reedBundlesCheckpoint(this.save,getRoom(id),getRoom(POST_BASKET_ROOM)):id;
     const recoverReedBundles=reedResume!==id;
     if(recoverReedBundles)id=this.save.room=this.save.saveId=reedResume;
+    const splitResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SPLIT_ROOM
+      ?splitShoreCheckpoint(this.save,getRoom(id),getRoom(REED_ROOM),getRoom(POST_BASKET_ROOM)):id;
+    const recoverSplitShore=splitResume!==id;
+    if(recoverSplitShore)id=this.save.room=this.save.saveId=splitResume;
     const spyResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SPY_ROOM
       ?spyCheckpoint(this.save,getRoom(id),getRoom(BEACH_OVERLOOK_ROOM),getRoom(UPPER_PIER_ROOM)):id;
     const recoverSpy=spyResume!==id;
@@ -1080,10 +1086,12 @@ export class Play implements Scene, PlayerHost {
         if(lens&&other&&!opticsShaftCrossing(def,other,lens,dr.side,Math.floor(cx/TILE),0))continue;
         const reed=expedition&&!atlas&&!this.rush&&other&&reedBundlesPair(def,other);
         if(reed&&other&&!reedBundlesCrossing(def,other,dr.side,Math.floor(cx/TILE)))continue;
+        const split=expedition&&!atlas&&!this.rush&&other&&splitShorePair(def,other);
+        if(split&&other&&!splitShoreCrossing(def,other,dr.side,Math.floor(cx/TILE)))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
           flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
-              reed?p=>reedBundlesAllowed(p.save):undefined));
+              reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):undefined));
       }
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
@@ -1136,7 +1144,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1396,6 +1404,11 @@ export class Play implements Scene, PlayerHost {
     }
     if(expedition&&!atlas&&!this.rush&&reedBundlesPair(this.def,next)&&
         (!reedBundlesAllowed(this.save)||!reedBundlesCrossing(this.def,next,dir,Math.floor(p.cx/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+      return;
+    }
+    if(expedition&&!atlas&&!this.rush&&splitShorePair(this.def,next)&&
+        (!splitShoreAllowed(this.save)||!splitShoreCrossing(this.def,next,dir,Math.floor(p.cx/TILE)))){
       b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
       return;
     }

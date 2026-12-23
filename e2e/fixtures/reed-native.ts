@@ -1,7 +1,6 @@
 /** Independent card 153 proof. All positive seams use real keyboard or Chromium touch. */
 import {expect,type Page} from '@playwright/test';
 import {TILE} from '../../src/config';
-import {T} from '../../src/engine/tilemap';
 import type {Play} from '../../src/game/play';
 import type {Game} from '../../src/game/game';
 import type {SaveData} from '../../src/game/save';
@@ -30,7 +29,7 @@ export type ReedNative=Awaited<ReturnType<typeof reedBoot>>;
 
 type Browser=Window&{__game:Game;__reedWrites?:number};
 export function readReeds(page:Page){
-  return page.evaluate(({tile,future,solid})=>{
+  return page.evaluate(({tile,future})=>{
     const w=(window as unknown as Browser),p=w.__game.scene as Play,h=p.player;
     type Bundle={kind:'light'|'heavy';phase:string;solid:{x:number;y:number;w:number;active:boolean};contactTicks:number;released:number};
     const actors=p.ents.filter(e=>'phase'in e&&'contactTicks'in e&&'released'in e) as unknown as Bundle[];
@@ -40,13 +39,13 @@ export function readReeds(page:Page){
       abilities:[...p.save.abilities],flags:{...p.save.flags},visits:[...p.save.visited],toast:p.toast?.text??null,
       clip:p.map.solidRect(h.body.x,h.body.y,h.body.w,h.body.h),writes:w.__reedWrites??0,
       nativeNosave:!(p.def.ents??[]).some(e=>e.type==='save'),
-      futureClosed:p.def.id==='t_reed'&&[43,44,45,46].every(x=>p.map.get(x,84)===solid),
+      splitMouth:p.def.id==='t_reed'&&[43,44,45,46].every(x=>p.map.get(x,84)===0),
       futureKnown:p.save.visited.includes(future),post:gear&&{delivered:gear.delivered,x:gear.deck.x/tile,y:gear.deck.y/tile},
       bundles:actors.map(b=>({kind:b.kind,phase:b.phase,x:b.solid.x/tile,feet:b.solid.y/tile,w:b.solid.w/tile,
         active:b.solid.active,contacts:b.contactTicks,released:b.released,
         riding:h.onGround&&b.solid.active&&h.bottom===b.solid.y&&h.cx>b.solid.x&&h.cx<b.solid.x+b.solid.w})),
     };
-  },{tile:TILE,future:SPLIT,solid:T.SOLID});
+  },{tile:TILE,future:SPLIT});
 }
 
 export const reedInventory=(s:SaveData)=>({coins:s.coins,collected:s.collected,abilities:s.abilities,

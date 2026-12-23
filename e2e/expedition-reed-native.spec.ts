@@ -29,14 +29,14 @@ test('Камыш: старый адрес без посещения откаты
   expect(s.flags[POSTED]).toBe(1);
 });
 
-test('Камыш: известный отдельный карман загружается сухим только с настоящими Крыльями, будущая Развилка за камнем',async({page},info)=>{
+test('Камыш: известный отдельный карман загружается сухим только с настоящими Крыльями, новый ход виден без точки быстрого пути',async({page},info)=>{
   const j=await reedBoot(page,REED,{abilities:['double'],visited:['l_cave',REED,SPLIT]});
   await j.boot();await j.stand(REED,8);
-  expect(await readReeds(page)).toMatchObject({room:REED,x:17.5,feet:8,hp:5,shape:REED_MASK,nativeNosave:true,futureClosed:true,abilities:['double']});
+  expect(await readReeds(page)).toMatchObject({room:REED,x:17.5,feet:8,hp:5,shape:REED_MASK,nativeNosave:true,splitMouth:true,abilities:['double']});
   const map=await reedTravel(page);
-  expect(map.doors).toEqual([POST]);
+  expect([...map.doors].sort()).toEqual([POST,SPLIT].sort());
   expect(map.stops).not.toContain(SPLIT);expect(map.stops).not.toContain(REED);
-  await j.capture(info,'153-archived-dry-bank-no-phantom-split');
+  await j.capture(info,'153-archived-dry-bank-with-154-linked-split');
 });
 
 test('Камыш: настоящая корзина, ходьба и рывок не проваливают настил, намеренный спуск и сухой возврат независимы от задвижки',async({page},info)=>{
@@ -97,8 +97,8 @@ test('Камыш: светлая перевязь остаётся опорой,
   const [drawing]=await openRealReedDrawing(page);
   expect(drawing?.[0]).toContain('Short strokes mark the shallows');
   expect(Number(drawing?.[1])).toBeGreaterThan(0);
-  expect(await readReeds(page)).toMatchObject({futureClosed:true,futureKnown:false,hp:5,writes:nt});
-  expect((await reedTravel(page)).doors).toEqual([POST]);
+  expect(await readReeds(page)).toMatchObject({splitMouth:true,futureKnown:false,hp:5,writes:nt});
+  expect([...(await reedTravel(page)).doors].sort()).toEqual([POST,SPLIT].sort());
   expect(await j.save()).toEqual(before);
   await j.capture(info,'153-real-dry-river-drawing-no-fictional-gate');
 });

@@ -1,3 +1,5 @@
+import { SplitShoreMark } from './entities/split-shore-mark';
+import { SPLIT_LAYOUT, isAuthoredSplit } from '../world/split-route';
 import { ReedBundle } from './entities/reed-bundle';
 import { REED_LAYOUT, isAuthoredReedBundles } from '../world/reed-bundles-route';
 import { OpticsShaftControl, OpticsShaftStatus } from './entities/optics-shaft';
@@ -100,7 +102,7 @@ import { Bat, CrystalBug, ENEMY_TYPES, Wisp } from './entities/enemies';
 import { Anchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
 import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, Bubbles, HotSpring, Whisper, SecretZone, type GateStyle } from './entities/mech';
 import { spawnExtra } from './spawnextra';
-import { isSolid } from '../engine/tilemap';
+import { isSolid, T } from '../engine/tilemap';
 import { tuneEnemy } from './tune';
 
 const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
@@ -113,6 +115,17 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'splitShoreMark': {
+      const [tx,ty]=SPLIT_LAYOUT.shoreMark;
+      return expedition&&!atlas&&!p.rush&&isAuthoredSplit(p.def)&&x===tx&&y===ty&&
+        p.map.get(x,y)===T.EMPTY&&p.map.get(x,y+1)===T.SOLID?new SplitShoreMark(x,y):null;
+    }
+    case 'splitRootCurrent': {
+      const {left,right,row}=SPLIT_LAYOUT.shallows,width=right-left+1;
+      return expedition&&!atlas&&!p.rush&&isAuthoredSplit(p.def)&&x===left&&y===row&&def.w===width&&def.h===1&&
+        Array.from({length:width},(_,i)=>p.map.get(x+i,y)).every(t=>t===T.WATER)
+        ?new Current(x,y,width,1,.3,null,null,true):null;
+    }
     case 'reedHeavyBundle':
     case 'reedLightBundle': {
       if(!expedition||atlas||p.rush||!isAuthoredReedBundles(p.def))return null;

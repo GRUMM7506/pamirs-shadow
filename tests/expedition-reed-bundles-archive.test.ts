@@ -1,3 +1,4 @@
+import {SPLIT_ROOM} from '../src/world/split-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input} from '../src/engine/input';
@@ -60,8 +61,8 @@ test('the only actual Reed opening is a reciprocal exact Double gate, not a Hook
   s.abilities=['swim','hook'];expect(reedBundlesAllowed(s)).toBe(false);
   const torn={...basket,ents:basket.ents?.filter(e=>e.flag!==REED_GATE)};
   expect(reedBundlesLinked(reed,torn)).toBe(false);
-  expect(roomInfos().get(REED_ROOM)?.doors.map(d=>d.to)).toEqual([POST_BASKET_ROOM]);
-  expect(getRoom('t_split')).toBeUndefined();
+  expect(roomInfos().get(REED_ROOM)?.doors.map(d=>d.to).sort()).toEqual([POST_BASKET_ROOM,SPLIT_ROOM].sort());
+  expect(getRoom(SPLIT_ROOM)).toBeDefined();
 });
 
 test('the archive needs known reeds and its genuine dry reciprocal return, not the old survey marker',()=>{

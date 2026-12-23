@@ -1,4 +1,6 @@
-import { REED_LAYOUT } from './reed-bundles-route';
+import { REED_LAYOUT,isAuthoredReedBundles } from './reed-bundles-route';
+import { SPLIT_LAYOUT } from './split-route';
+import { REED_SPLIT_HATCHES } from './expedition-reed-bundles';
 import { LENS_GATE,LENS_LAYOUT,LENS_ROOM,isAuthoredLens } from './lens-route';
 import { opticsShaftLinked } from '../story/expedition-optics-shaft-checkpoint';
 import { MILL_ROOF_LAYOUT,isAuthoredMillRoof } from './expedition-mill-roof';
@@ -1359,7 +1361,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       isAuthoredLow(r.def)?[LOW_LAYOUT.upper,LOW_LAYOUT.lower]:
       isAuthoredBrake(r.def)?[LOW_LAYOUT.brakeCabin]:
       isAuthoredLens(r.def)?[LENS_LAYOUT.cabin]:
-      isAuthoredPostBasket(r.def)?[REED_LAYOUT.basketCabin]:[];
+      isAuthoredPostBasket(r.def)?[REED_LAYOUT.basketCabin]:
+      isAuthoredReedBundles(r.def)?[SPLIT_LAYOUT.reedUpper,SPLIT_LAYOUT.reedLower]:[];
     for(const car of lifts){
       const actor=r.ents.filter(e=>e.type==='platform'&&e.suspended===true&&
         e.x===car.x&&e.y===car.y&&e.w===car.w&&e.dy===car.dy&&e.period===car.period&&
@@ -2030,14 +2033,16 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         for (const t of list) play(n, ri, r.x, r.y, t);
         break;
       }
-      case 'air':
+      case 'air': {
         if (standable(ri, r.x, r.y)) g.edge(n, g.node(ri, 'g', r.x, r.y));
-        if(isAuthoredLens(vrooms[ri]!.def)&&cellAt(ri,r.x,r.y)===4&&
-          LENS_LAYOUT.frame.boards.some(([l,right,f])=>r.y===f&&r.x>=l&&r.x<=right)){
-          // A deliberate drop below one of the exterior frame boards may
-          // be longer than the airborne templates. Follow only this real
-          // dry column to its first static floor; never jump to another dock.
-          for(let y=r.y+1;y<LENS_LAYOUT.frame.catch;y++){
+        const room=vrooms[ri]!.def;
+        const highDrop=isAuthoredLens(room)?LENS_LAYOUT.frame.boards:
+          isAuthoredReedBundles(room)?REED_SPLIT_HATCHES.slice(0,2):[];
+        const bottom=isAuthoredLens(room)?LENS_LAYOUT.frame.catch:vrooms[ri]!.h-1;
+        if(cellAt(ri,r.x,r.y)===4&&highDrop.some(([l,right,f])=>r.y===f&&r.x>=l&&r.x<=right)){
+          // Authored long release: the free-fall template alone may end
+          // before landing. Follow the real dry column to its first floor.
+          for(let y=r.y+1;y<bottom;y++){
             if(!free(ri,r.x,y,false)||!free(ri,r.x,y-1,false))break;
             const floor=cellAt(ri,r.x,y+1);
             if((floor===1||floor===4)&&standable(ri,r.x,y)){
@@ -2048,6 +2053,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         }
         for (const t of tpl.air) play(n, ri, r.x, r.y, t);
         break;
+      }
       case 'up':
         for (const t of tpl.airup) play(n, ri, r.x, r.y, t);
         break;

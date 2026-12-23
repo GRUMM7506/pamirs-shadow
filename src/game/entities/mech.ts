@@ -1,3 +1,4 @@
+import { splitShoreGateProof } from '../../story/expedition-split-shore-checkpoint';
 import { reedBundlesGateProof } from '../../story/expedition-reed-bundles-checkpoint';
 import { opticsShaftGateProof } from '../../story/expedition-optics-shaft-checkpoint';
 import { nestLedgeGateProof } from '../../story/expedition-nest-ledge-checkpoint';
@@ -180,6 +181,8 @@ export function gateOpen(p: Play, flag: string): boolean {
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
+      const split=splitShoreGateProof(p.def,flag,p.save);
+      if(split!==undefined)return split;
       const reed=reedBundlesGateProof(p.def,flag,p.save);
       if(reed!==undefined)return reed;
     }
