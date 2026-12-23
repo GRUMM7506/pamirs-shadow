@@ -1,5 +1,5 @@
 import {expect,test,vi} from 'vitest';
-import {TILE} from '../src/config';
+import {TILE,UI_W} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
 import {Khurshed,KhurshedNpc} from '../src/game/entities/bosses3';
 import {Lamb} from '../src/game/entities/flock';
@@ -11,7 +11,9 @@ import {NPCS} from '../src/game/lore';
 import {Play} from '../src/game/play';
 import {deserialize,newSave,serialize} from '../src/game/save';
 import type {Lang} from '../src/game/settings';
-import {ASHT_BROTHER_ANSWERED as ANSWER,ASHT_BROTHER_INVITED as INVITE,ASHT_BROTHER_INVITE_TALK as INVITE_TALK,ASHT_BROTHER_REPLY_TALK as REPLY_TALK,ashtFoldLines} from '../src/story/expedition-asht-fold';
+import {hasGlyph,textWidth,wrapText} from '../src/gfx/font';
+import {ashtCampLines} from '../src/story/expedition-asht-camp';
+import {ASHT_BROTHER_ANSWERED as ANSWER,ASHT_BROTHER_INVITED as INVITE,ASHT_BROTHER_INVITE_TALK as INVITE_TALK,ASHT_BROTHER_REPLY_TALK as REPLY_TALK,ASHT_FOLD_CHALLENGE,ashtFoldLines} from '../src/story/expedition-asht-fold';
 import {DialogModal} from '../src/ui/dialog';
 import {ASHT_FOLD_HEART as HEART,ASHT_FOLD_LAMB as LAMB,ASHT_FOLD_LAYOUT as L} from '../src/world/asht-fold-route';
 import {ASHT_WATER as A} from '../src/world/asht-water';
@@ -63,6 +65,54 @@ function walker(s=newSave(),room='a_fold',lang:Lang='en',entry:'start'|'save'='s
 function legacyWon(){
   const s=newSave();s.bosses=['khurshed'];s.flags['boss:khurshed']=-1;return s;
 }
+
+test.each(['ru','tg','en'] as const)('%s authored challenge is shown only at a grounded voluntary crossing and is not a modal or receipt',lang=>{
+  const j=walker(newSave(),'a_fold',lang);
+  const b=j.p.ents.find((e):e is Khurshed=>e instanceof Khurshed)!;
+  j.place(L.wake+1,L.lane[2]);j.tick(20);
+  expect([b.awake,j.p.bossIntro,j.p.lockedDoors,j.p.modal]).toEqual([false,null,false,null]);
+  j.until(()=>b.awake,40,'left');
+  expect(j.p.player.onGround).toBe(true);
+  expect(j.p.bossIntro?.sub).toBe(ASHT_FOLD_CHALLENGE[lang]);
+  expect(j.p.bossActive).toBe(b);
+  expect(j.p.modal).toBeNull();
+  expect(j.s.flags['boss:khurshed']).toBeUndefined();
+  expect(j.s.flags['talk:kh1']).toBeUndefined();
+  expect(j.s.flags[INVITE]).toBeUndefined();
+
+  const won=walker(legacyWon(),'a_fold',lang,'save');
+  won.place(L.wake+1,L.lane[2]);won.tick(30,'left');
+  expect(won.p.bossIntro).toBeNull();
+  expect(won.p.ents.some(e=>e instanceof Khurshed)).toBe(false);
+});
+
+test('Classic and Rush keep the previous boss card even if a developer loads the authored map',()=>{
+  const j=walker();
+  try {
+    mode.expedition=false;
+    const classic=new Khurshed(j.p,L.boss[0],L.boss[1]);
+    classic.wake(j.p);
+    expect(j.p.bossIntro?.sub).toBe(classic.sub);
+  } finally{mode.expedition=true;}
+  Object.assign(j.p,{rush:{}});
+  const rush=new Khurshed(j.p,L.boss[0],L.boss[1]);
+  rush.wake(j.p);
+  expect(j.p.bossIntro?.sub).toBe(rush.sub);
+});
+
+test.each(['ru','tg','en'] as const)('%s revised story uses the actual pixel glyphs and safe card width',lang=>{
+  const scenes=['tea','acknowledge','namesake','invite','reply','quiet'] as const;
+  expect(scenes.map(s=>ashtFoldLines(s,lang).length)).toEqual([3,2,2,4,4,1]);
+  for(const [,line] of [...scenes.flatMap(beat=>ashtFoldLines(beat,lang)),...ashtCampLines('report',lang)]){
+    const box=wrapText(line,UI_W-120);
+    expect(box.length,line).toBeLessThanOrEqual(2);
+    expect(box.every(row=>textWidth(row)<=UI_W-120),line).toBe(true);
+    expect([...line].filter(c=>!hasGlyph(c)),line).toEqual([]);
+  }
+  const title=ASHT_FOLD_CHALLENGE[lang];
+  expect([...title].filter(c=>!hasGlyph(c))).toEqual([]);
+  expect(textWidth(title)).toBeLessThanOrEqual(UI_W-88);
+});
 
 test('a real legacy shepherd victory spawns exactly one tea NPC and opens the shard gate, not another boss',()=>{
   const s=legacyWon(),j=walker(s,'a_fold','en','save');

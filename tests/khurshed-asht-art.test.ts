@@ -1,6 +1,6 @@
 import {expect,test} from 'vitest';
 import {
-  drawKhurshedAsht,drawKhurshedAshtRam,drawKhurshedPendingTracks,KHURSHED_ASHT_EYE,
+  drawKhurshedAsht,drawKhurshedAshtRam,drawKhurshedPendingTracks,drawKhurshedStandSweep,KHURSHED_ASHT_EYE,
   type KhurshedAshtOptions,type KhurshedAshtPose,
 } from '../src/gfx/khurshed-asht';
 
@@ -75,4 +75,37 @@ test('The new ram hoof, stride and retreat shapes stay clear of the ground, and 
   expect(marks(59,60)).toHaveLength(8);
   expect(marks(60,60)).toEqual([]);
   expect(marks(60,134)).toHaveLength(6); // the other mouth remains pending during first release
+});
+
+test('The late-stage low/high/whistle and open recovery remain distinct at neutral brightness and on the same mirrored rig',()=>{
+  const snapshots=new Set<string>();
+  for(const [beat,phase,duration] of [
+    ['low','tell',42],['high','tell',42],['ram','tell',56],
+    ['low','active',56],['high','active',56],['open','open',104],
+  ] as const){
+    for(const elapsed of [0,5,12,29,duration-1]){
+      const o:KhurshedAshtOptions={crook:true,finalStand:{beat,phase,elapsed,duration}};
+      const r=frame('stand',20+elapsed,o);
+      const [l,t,x,b]=bounds(r);
+      assertMirror(r,frame('stand',20+elapsed,o,-1));
+      expect([l!>=-42,t!>=-128,x!<=48,b!<=0]).toEqual([true,true,true,true]);
+      expect(r.every(m=>m.ink!=='#ffffff')).toBe(true);
+      expect(r.length).toBeLessThan(1800);
+      if(elapsed===12)snapshots.add(JSON.stringify(r));
+    }
+  }
+  expect(snapshots.size).toBe(6);
+});
+
+test('Late sweep previews mirror at the exact lane heights and never outlast the pending beat',()=>{
+  const sweep=(height:number,dir:number,to:number,elapsed=25)=>
+    nativePixels(c=>drawKhurshedStandSweep(c,0,to,height,dir,elapsed,42));
+  const low=sweep(-10,1,155),high=sweep(-46,1,155);
+  expect(low.length).toBe(12);
+  expect(high).toEqual(low.map(k=>({...k,y:k.y-36})));
+  assertMirror(low,sweep(-10,-1,-155));
+  const rail=sweep(-10,1,0);
+  expect(rail).toHaveLength(3);
+  expect(rail.every(k=>k.x>=-12&&k.x+k.w<=12)).toBe(true); // within the native 24px-wide launch frame
+  expect(sweep(-10,1,155,42)).toEqual([]);
 });

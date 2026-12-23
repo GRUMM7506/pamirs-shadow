@@ -7,6 +7,12 @@ export interface KhurshedSummonPose {
   readonly elapsed:number;
   readonly duration:number;
 }
+export interface KhurshedStandPose {
+  readonly beat:'low'|'high'|'ram'|'open';
+  readonly phase:'tell'|'active'|'gap'|'open';
+  readonly elapsed:number;
+  readonly duration:number;
+}
 export interface KhurshedAshtOptions {
   readonly white?:boolean; readonly crook?:boolean; readonly spin?:number;
   readonly dizzy?:boolean; readonly tea?:boolean; readonly face?:Face;
@@ -14,6 +20,7 @@ export interface KhurshedAshtOptions {
   readonly cock?:boolean; readonly wave?:number; readonly red?:boolean;
   readonly sip?:boolean; readonly blink?:boolean;
   readonly summon?:KhurshedSummonPose|null;
+  readonly finalStand?:KhurshedStandPose|null;
 }
 type Point=readonly [number,number];
 const INK='#231d26', COAT0='#263339', COAT1='#34525a', COAT2='#427079', COAT3='#668783',
@@ -178,25 +185,50 @@ function staff(hx:number,hy:number,tx:number,ty:number,bx:number,by:number):void
 
 function stand(pose:KhurshedAshtPose,t:number,o:KhurshedAshtOptions):void{
   const squat=pose==='squat',air=pose==='air',bump=pose==='bump',throwing=pose==='throw';
+  const last=o.finalStand;
+  const low=last?.beat==='low',high=last?.beat==='high',ram=last?.beat==='ram';
+  const telling=last?.phase==='tell',striking=last?.phase==='active',open=last?.phase==='open';
+  const raise=telling?Math.min(1,last.elapsed/10):1;
   const call=o.summon?.phase==='call',release=o.summon?.phase==='release',recover=o.summon?.phase==='recovery';
   const c=call?Math.min(1,(o.summon?.elapsed??0)/Math.max(1,o.summon?.duration??1)):0;
-  const push=bump?8:throwing?5:air?1:call?-3:release?4:0;
+  const push=last?(open?7:telling&&low?6:striking?5:0):bump?8:throwing?5:air?1:call?-3:release?4:0;
   const step=o.walk?Math.sin(t*.18):0, sway=breathe(t,.09);
-  const shift=(squat?13:air?-5:bump?6:recover?5:call?6-Math.round(c*4):0)-Math.round(Math.abs(step)*2);
+  const shift=(last?(open?11:low&&telling?10:ram&&telling?3:striking?5:0):squat?13:air?-5:bump?6:recover?5:call?6-Math.round(c*4):0)-Math.round(Math.abs(step)*2);
   const upper=-70+shift-sway,hem=-10+(air?-9:squat?4:0),wide=34+(squat?2:bump?2:0);
   const yBoot=air?-8:0;
   boot(-19+(squat?-4:Math.round(step*5)),yBoot-18,Math.min(0,yBoot-Math.round(Math.max(0,step)*3)),true);
   boot(9+(squat?4:-Math.round(step*5)),yBoot-17,Math.min(0,yBoot-Math.round(Math.max(0,-step)*4)),false);
-  const farx=air?-30:bump?-26:release?-38:-25, farY=air?upper-7:release?upper-3:upper+25;
+  const farx=open?-12:telling&&high?-19:air?-30:bump?-26:release?-38:-25, farY=open?-23:telling&&high?upper-7:air?upper-7:release?upper-3:upper+25;
   sleeve(-20+push,upper+9,farx+7,farY-8,farx,farY,true);
   jacket(push,upper,hem,wide,air?2:bump?3:0,t);
   collar(push,upper+2);
   sash(push,-34+shift,wide,sway+t,air?-5:bump?-4:-2);
-  const hx=5+push+(air?1:bump?-5:0),hy=upper-11+(bump?3:0)+(release?-2:0);
+  const hx=5+push+(air?1:bump?-5:0),hy=upper-11+(bump?3:0)+(release?-2:0)+(open?3:0);
   face(hx,hy,t,
-    o.face??(air?'o':bump?'squeeze':squat?'grit':recover?'bliss':call?'puff':release?'o':'smile'),o);
+    o.face??(open?'squeeze':telling&&ram?'puff':last?'grit':air?'o':bump?'squeeze':squat?'grit':recover?'bliss':call?'puff':release?'o':'smile'),o);
   const shoulder=19+push,sy=upper+10;
-  if(o.lamb){
+  if(open){
+    // Upper body sags onto the planted crook. No spark needed to signal the real punish window.
+    if(o.crook)staff(23,-41,22,-76,33,-3);
+    sleeve(shoulder,sy,30,-35,23,-41);
+  }else if(telling&&low){
+    // The bent knees and diagonal grip visibly point down before the low flight.
+    const hand=25+Math.round(raise*8),handY=upper+24+Math.round(raise*15);
+    if(o.crook)staff(hand,handY,hand+10,Math.min(-10,handY+11),hand-24,handY-24);
+    sleeve(shoulder,sy,shoulder+10,handY-8,hand,handY);
+  }else if(telling&&high){
+    // Project the same wool-and-wood silhouette upward, not just in a different color.
+    const hand=25,handY=upper+14-Math.round(raise*31);
+    if(o.crook)staff(hand,handY,hand+10,handY-23,hand-13,handY+28);
+    sleeve(shoulder,sy,34,upper-3,hand,handY);
+  }else if(telling&&ram){
+    const hand=hx+11,handY=hy+7;
+    if(o.crook)staff(22,upper+25,33,upper-14,22,-3);
+    sleeve(shoulder,sy,32,handY+17,hand,handY);
+  }else if(striking&&(low||high)){
+    const hand=37,handY=low?-23:-53;
+    sleeve(shoulder,sy,27,handY-8,hand,handY);
+  }else if(o.lamb){
     sleeve(shoulder,sy,21+push,upper-10,14+push,upper-29);
     drawFluffy(8+push,upper-30,1,t,.72,0,false,true);
   }else if(release){
@@ -346,5 +378,21 @@ export function drawKhurshedPendingTracks(ctx:CanvasRenderingContext2D,x:number,
     const p=elapsed%5;
     D(-7-p,-2-(p>>1),'#b89370');
     D(1-p,-4-(p>>1),'#94765a');
+  }
+}
+
+
+/** Draw short, steady notches along the actual flight. A rail can shorten it to the
+ * initial projectile only; even then the launch position remains visibly announced. */
+export function drawKhurshedStandSweep(ctx:CanvasRenderingContext2D,from:number,to:number,y:number,
+  dir:number,elapsed:number,duration:number):void{
+  if(elapsed<0||elapsed>=duration)return;
+  penAt(ctx,Math.round(from),Math.round(y),dir);
+  const ready=duration-elapsed<=10,reach=Math.abs(to-from);
+  const ink=ready?'#e2bf92':'#b18c6c';
+  for(let a=0;a<=reach;a+=43){
+    R(a-5,-1,9,3,'#443231');
+    R(a-5,0,8,1,ink);
+    D(a+4,-1,ink);
   }
 }

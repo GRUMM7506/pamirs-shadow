@@ -9,36 +9,103 @@ export const ASHT_BROTHER_INVITE_TALK='talk:kh_open_door';
 export const ASHT_BROTHER_REPLY_TALK='talk:davlat_open_door';
 
 export type FoldBeat='tea'|'acknowledge'|'namesake'|'invite'|'reply'|'quiet';
+// Existing boss card only. Revealed when the player actually takes the lower challenge.
+export const ASHT_FOLD_CHALLENGE={
+  ru:'К ягнятам? Дальше только через меня.',
+  tg:'Ба назди барраҳо? Аввал аз ман гузар.',
+  en:"After the lambs? You'll have to get past me.",
+} satisfies Record<Lang,string>;
+
 const SCRIPT={
   tea:{
-    ru:[['khurshed','Садись. Я чай налил ещё до боя. Не думал, что остыть успеет.'],['hero','Я не за барашками. Я с лампой.'],['khurshed','Хуршед я. Не тот, что в крепости. Нас обоих назвали в честь деда. Ты пей, пока совсем не остыл.']],
-    tg:[['khurshed','Шин. Чойро пеш аз ҷанг рехта будам. Гумон намекардам сард шавад.'],['hero','Ман барои барраҳо наомадаам. Чароғ овардам.'],['khurshed','Ман Хуршедам. На он Хуршеди қалъа. Номи бобоямонро ба ҳар ду додаанд. Нӯш, ки тамоман сард нашавад.']],
-    en:[['khurshed','Sit. I poured the tea before we fought. I did not think it would get cold.'],['hero','I did not come for the lambs. I brought a lamp.'],['khurshed','I am Khurshed, not the one in the fortress. We were both named for our grandfather. Drink before the tea goes cold.']],
+    ru:[
+      ['khurshed','Две пиалы. Поставил, как заслышал шаги. А у загона посох схватил, даже не окликнул.'],
+      ['hero','Я только с дороги. За ягнятами не пришёл.'],
+      ['khurshed','Знаю теперь. Прости, что сначала посохом спросил. Садись, чай ещё тёплый.'],
+    ],
+    tg:[
+      ['khurshed','Вақте садои қадамҳоро шунидам, ду пиёла мондам. Назди оғил туро дида, асоямро гирифтам.'],
+      ['hero','Ман аз роҳ омадам. Барои барраҳо наомадаам.'],
+      ['khurshed','Акнун фаҳмидам. Бубахш, аввал ба асо даст бурдам. Шин, чой ҳанӯз гарм аст.'],
+    ],
+    en:[
+      ['khurshed','Two cups. I set them out when I heard footsteps. Then I saw you at the pen and grabbed my crook.'],
+      ['hero','I\'m just passing through. I\'m not after your lambs.'],
+      ['khurshed','I know that now. Sorry I reached for the crook before I asked. Sit. Your tea\'s still warm.'],
+    ],
   },
   acknowledge:{
-    ru:[['khurshed','Я как-то нашёл на солончаке осколок сердца. Оставил за камнем. Ты честно дрался. Больно, но честно.'],['khurshed','А Умедова ягнёнка я не крал. Сам пришёл на запах сена.']],
-    tg:[['khurshed','Боре аз шӯразор пораи дил ёфтам. Паси санг мондам. Ту ҳалол ҷангидӣ. Дард кард, вале ҳалол буд.'],['khurshed','Барраи Умедро ҳам надуздидам. Худаш аз бӯйи хасбеда омад.']],
-    en:[['khurshed','I once found a heart shard on the salt flats. I left it behind the stone. You fought fair. It hurt, but it was fair.'],['khurshed','And I did not steal that lamb. It came on its own, following the smell of hay.']],
+    ru:[
+      ['khurshed','Ягнёнка Умеда я не уводил. Сам пришёл на запах сена. Тебе я тоже сперва не поверил.'],
+      ['khurshed','Осколок с солончака я за камнем оставил. Найдёшь — забери. Уже забрал — и хорошо.'],
+    ],
+    tg:[
+      ['khurshed','Барраи Умедро ман набурдаам. Аз бӯйи хасбеда худаш омад. Ба ту ҳам аввал бовар накардам.'],
+      ['khurshed','Пораи дилро аз шӯразор ёфтаму паси санг мондам. Ёбӣ, бигир. Агар гирифта бошӣ, хуб кардаӣ.'],
+    ],
+    en:[
+      ['khurshed','I didn\'t take Umed\'s lamb. It followed the smell of hay. I was quick to think the worst of you, too.'],
+      ['khurshed','I left a shard from the salt flats behind a stone. Take it if you find it. If you already have it, good.'],
+    ],
   },
   namesake:{
-    ru:[['khurshed','Говорят, тёзка мой в крепости наконец отстоял своё. Сорок лет на ногах.'],['khurshed','Я бы на третий день сдался: барашки бы хватились. Хорошо, когда тебя есть кому хватиться.']],
-    tg:[['khurshed','Мегӯянд, ҳамноми ман дар қалъа навбаташро тамом кардааст. Чиҳил сол рост истод.'],['khurshed','Ман рӯзи сеюм таслим мешудам: барраҳо маро мекофтанд. Хуб аст, ки касе туро ёд мекунад.']],
-    en:[['khurshed','They say my namesake at the fortress finally finished his watch. Forty years on his feet.'],['khurshed','I would have given up on the third day. The lambs would come looking. It is good to have someone miss you.']],
+    ru:[
+      ['khurshed','У меня в Хисоре тёзка. Дедово имя обоим досталось. Говорят, он сорок лет простоял на посту.'],
+      ['khurshed','Мне и одной ночи долго бывает. Тогда ставлю чайник. Вдруг кто постучит.'],
+    ],
+    tg:[
+      ['khurshed','Дар Хисор ҳамном дорам. Ба ҳар ду номи бобоямонро додаанд. Мегӯянд, чил сол посбонӣ кард.'],
+      ['khurshed','Ба ман як шаб ҳам дароз менамояд. Чойник мемонам. Шояд касе дарро бикӯбад.'],
+    ],
+    en:[
+      ['khurshed','My namesake in Hisor and I were both named for our grandfather. They say he kept watch for forty years.'],
+      ['khurshed','One night can feel long enough to me. I put the kettle on. Someone might knock.'],
+    ],
   },
   invite:{
-    ru:[['khurshed','Умед сам рассказал про кран. Говорит, теперь хочет научиться чинить его вместе с мамой.'],['khurshed','Давлат отдал моего лучшего барана по дедову уговору. Я сказал: придёшь без барана, дверь не открою. Двадцать лет не открывал.'],['hero','Он, наверное, всё ещё помнит.'],['khurshed','Если будешь в Мургабе, скажи Давлату: до первого снега дверь не запираю. Пусть барана не тащит. Пусть тёплую куртку захватит.']],
-    tg:[['khurshed','Умед худаш дар бораи ҷумак гуфт. Акнун мехоҳад бо модараш таъмир карданро ёд гирад.'],['khurshed','Давлат беҳтарин қӯчқори маро аз рӯйи аҳди бобо дод. Гуфтам, бе қӯчқор биёӣ, дарро намекушоям. Бист сол накушодам.'],['hero','Шояд ҳанӯз дар ёдаш бошад.'],['khurshed','Агар ба Мурғоб равӣ, ба Давлат бигӯ: то барфи аввал дарро қулф намекунам. Қӯчқор наорад. Камзӯли гарм гирад.']],
-    en:[['khurshed','Umed told me about the tap himself. Now he wants his mum to teach him how to mend it.'],['khurshed','Davlat gave away my best ram to keep the bargain Grandfather made. I said if he came without it, I would shut the door. I have kept it shut for twenty years.'],['hero','He probably still remembers.'],['khurshed','If you go to Murghab, tell Davlat my door stays unlocked until the first snow. No ram. Tell him to bring a warm coat.']],
+    ru:[
+      ['khurshed','Умед сам рассказал, как уронил чеку. Теперь хочет, чтобы мать научила его чинить кран.'],
+      ['khurshed','Давлат отдал моего лучшего барана по дедову уговору. Я сказал: без барана не приходи. Двадцать лет тишина.'],
+      ['hero','А если он всё ещё думает, что ты ждёшь барана?'],
+      ['khurshed','Передай ему в Мургабе: до первого снега дверь не запираю. Барана не надо. Пусть возьмёт тёплую куртку.'],
+    ],
+    tg:[
+      ['khurshed','Умед худаш гуфт, ки мехчаро афтондааст. Акнун мехоҳад аз модараш таъмири ҷумакро ёд гирад.'],
+      ['khurshed','Давлат аз рӯйи аҳди бобо беҳтарин қӯчқори маро дод. Гуфтам, бе қӯчқор наё. Бист сол шуд.'],
+      ['hero','Шояд ӯ ҳоло ҳам гумон дорад, ки ту интизори қӯчқор ҳастӣ?'],
+      ['khurshed','Дар Мурғоб бигӯ: то барфи аввал дарро қулф намекунам. Бе қӯчқор биёяд. Камзӯли гарм гирад.'],
+    ],
+    en:[
+      ['khurshed','Umed told me himself how he dropped the pin. Now he wants his mum to show him how to fix the tap.'],
+      ['khurshed','Davlat gave away my best ram to keep Grandfather\'s bargain. I told him not to come back without it. Twenty years ago.'],
+      ['hero','What if he still thinks you\'re waiting for the ram?'],
+      ['khurshed','Tell him in Murghab I\'ll leave the door unlocked until the first snow. No ram. Bring a warm coat.'],
+    ],
   },
   reply:{
-    ru:[['hero','Хуршед просил передать: до первого снега дверь не запрёт. Даже если ты придёшь без барана.'],['chopon','Я двадцать лет откладывал. Сначала стадо маленькое, потом дорога долгая. А правда в том, что я его барана отдал за свою отару.'],['hero','Он про барана не спрашивал. Сказал принести тёплую куртку.'],['chopon','Я её ещё тогда сложил. Достану. На этот раз хорошей погоды ждать не стану.']],
-    tg:[['hero','Хуршед гуфт, то барфи аввал дарро қулф намекунад. Ҳатто агар бе қӯчқор биёӣ.'],['chopon','Бист сол ба таъхир андохтам. Аввал рама хурд, баъд роҳ дур. Росташ, қӯчқори ӯро барои рамаи худам додам.'],['hero','Ӯ қӯчқор напурсид. Гуфт камзӯли гарм биёр.'],['chopon','Камзӯлро ҳамон вақт қат карда будам. Мегирам. Ин дафъа ҳавои хубро интизор намешавам.']],
-    en:[['hero','Khurshed says his door stays unlocked until the first snow. Even if you come without the ram.'],['chopon','I put it off for twenty years. First my flock was small, then the way was long. The truth is, I gave away his ram to save my own flock.'],['hero','He did not ask for the ram. He said to bring a warm coat.'],['chopon','I folded that coat back then. I will get it out. This time I will not wait for good weather.']],
+    ru:[
+      ['hero','Хуршед просил передать: до первого снега дверь не запрёт. Барана, говорит, не приводи.'],
+      ['chopon','По уговору отдать надо было одного. Я выбрал его барана, чтобы спасти своё стадо. Всё собирался вернуться.'],
+      ['hero','Сейчас он просит только тёплую куртку.'],
+      ['chopon','Я её ещё тогда сложил. Так в сундуке и лежит. Достану. Хорошей погоды ждать не стану.'],
+    ],
+    tg:[
+      ['hero','Хуршед мегӯяд, то барфи аввал дарро қулф намекунад. Қӯчқорро ҳам набиёр, гуфт.'],
+      ['chopon','Аз рӯйи аҳд як қӯчқор додан лозим буд. Аз они ӯро додам, то рамаи худамро нигоҳ дорам. Ҳар сол нияти бозгашт доштам.'],
+      ['hero','Ин дафъа фақат гуфт, ки камзӯли гарм биёрӣ.'],
+      ['chopon','Камзӯлро ҳамон вақт қат карда будам. Ҳанӯз дар сандуқ аст. Мегирам. Дигар ҳавои хубро интизор намешавам.'],
+    ],
+    en:[
+      ['hero','Khurshed says he\'ll leave the door unlocked until the first snow. He says not to bring the ram.'],
+      ['chopon','We owed one ram. I gave away his to save my own flock. I kept meaning to go back.'],
+      ['hero','All he asked you to bring was a warm coat.'],
+      ['chopon','I folded it back then. It\'s still in the chest. I\'ll get it out. No more waiting for fair weather.'],
+    ],
   },
   quiet:{
-    ru:[['khurshed','Вторая пиала чистая. Я её теперь всегда на стол ставлю.']],
-    tg:[['khurshed','Пиёлаи дуюм тоза аст. Акнун онро ҳамеша рӯйи дастархон мегузорам.']],
-    en:[['khurshed','The second cup is clean. I always put it on the table now.']],
+    ru:[['khurshed','Вторую пиалу больше не убираю. Даже если до вечера никто не зайдёт.']],
+    tg:[['khurshed','Пиёлаи дуюмро дигар аз рӯйи дастархон намебардорам. Ҳатто агар то бегоҳ касе наояд.']],
+    en:[['khurshed','I leave the second cup out now. Even when nobody comes by all day.']],
   },
 } satisfies Record<FoldBeat,Record<Lang,Talk>>;
 

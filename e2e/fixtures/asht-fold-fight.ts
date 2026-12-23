@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {Khurshed} from '../../src/game/entities/bosses3';
+import type {KhurshedStandSweep} from '../../src/game/entities/khurshed-last-stand';
 import type {KhurshedRam} from '../../src/game/entities/khurshed-rams';
 import {BIT} from '../../src/engine/input';
 import {victory} from './asht-fold-native';
@@ -26,6 +27,10 @@ export async function playFoldSwordOnly(page:Page){
     const faults:Sample[]=[];
     const rams=new Map<KhurshedRam,{phase:number;firstHarm:number;warning:number;warnDamage:boolean;passes:number;minHp:number;killed:boolean;outside:boolean}>();
     const calls=new Map<number,{lead:number;mouths:number;interval:number}>();
+    const standBeats=new Map<string,{beat:string;round:number;step:number;duration:number;at:number}>();
+    const evaded={low:0,high:0};
+    let standOpenHits=0,bracedHits=0,bracedDamage=0,simultaneous=0,standAt=0;
+    const guardAttacks=new Set<NonNullable<Play['attack']>>();
     const pictures:{kind:string;png:string}[]=[];
     const take=(kind:string,x:number,y:number)=>{
       if(pictures.some(f=>f.kind===kind))return;
@@ -35,20 +40,34 @@ export async function playFoldSwordOnly(page:Page){
       pictures.push({kind,png:g.canvas.toDataURL('image/png')});
     };
     const isRam=(e:Play['ents'][number]):e is KhurshedRam=>'mouth' in e&&'owner' in e&&e.owner===b&&'age' in e;
+    const isSweep=(e:Play['ents'][number]):e is KhurshedStandSweep=>'lane' in e&&'distance' in e&&'owner' in e&&e.owner===b;
     const start=b.hp,initialHp=p.hp,initialCoins=p.save.coins,allowed=bit.left|bit.right|bit.jump|bit.attack|bit.heal;
     let n=0,jump=0,lockedDir=0,previous=0,attackAgo=-99,enteredPhase=0,attacks=0;
     let lastMove=-1,flopSide=0,heals=0,healFrames=0,retreat=0,ramAttack=-99;
     let prematureCoins=0;
-    const sample=()=>({tick:n,phase:b.phase,state:b.state,t:b.stateT,hp:p.hp,bossHp:b.hp,x:pl.cx/16,bossX:b.cx/16});
+    const sample=()=>({tick:n,phase:b.encounterPhase,state:b.state,t:b.stateT,hp:p.hp,bossHp:b.hp,x:pl.cx/16,bossX:b.cx/16});
     try{
       for(;n<22000&&p.save.deaths===0&&!(p.save.flags[win]>0);n++){
         const dx=b.cx-pl.cx,side=dx>=0?1:-1;
         const gap=Math.abs(dx)-b.w/2,toward=side>0?bit.right:bit.left,away=side>0?bit.left:bit.right;
         const margin=side>0?pl.cx-l:r-pl.cx;
         const movingAtPlayer=Math.sign(pl.cx-b.cx)===b.facing;
-        const wasBossHp=b.hp,wasHp=p.hp;
-        const summon=b.ramSummon;
+        const wasBossHp=b.hp,wasHp=p.hp,prevSwing=p.attack,prevSwingHit=p.attack?.hit.has(b);
+        const summon=b.ramSummon,stand=b.standTell;
+        const sweeps=p.ents.filter(isSweep).filter(z=>!z.dead);
+        const crossing=sweeps.map(z=>({z,was:(pl.cx-z.cx)*z.direction}));
+        if(stand){
+          if(!standAt)standAt=n;
+          const k=stand.round+'-'+stand.step+'-'+stand.beat+'-'+stand.phase;
+          if((stand.phase==='tell'||stand.phase==='open')&&!standBeats.has(k)){
+            standBeats.set(k,{beat:stand.beat,round:stand.round,step:stand.step,duration:stand.duration,at:n});
+          }
+          if(stand.round<=1&&(stand.phase==='tell'||stand.phase==='open')){
+            take('final-'+stand.beat,b.cx,b.cy);
+          }
+        }
         const livingRams=p.ents.filter(isRam).filter(z=>!z.dead);
+        if(stand)simultaneous=Math.max(simultaneous,sweeps.length+livingRams.filter(z=>z.touchDamage>0).length);
         const previousRams=livingRams.map(z=>({z,side:Math.sign(z.cx-pl.cx),hp:z.hp}));
         if(summon?.phase==='call'&&!calls.has(b.phase)){
           calls.set(b.phase,{lead:summon.duration,mouths:summon.mouths.length,
@@ -56,13 +75,13 @@ export async function playFoldSwordOnly(page:Page){
         }
         if(summon?.phase==='call'&&n%3===0)take('phase-'+b.phase+'-call',b.cx,b.cy);
         for(const z of livingRams){
-          const row=rams.get(z)??{phase:b.phase,firstHarm:0,warning:0,warnDamage:false,passes:0,minHp:z.hp,killed:false,outside:false};
+          const row=rams.get(z)??{phase:b.encounterPhase,firstHarm:0,warning:0,warnDamage:false,passes:0,minHp:z.hp,killed:false,outside:false};
           if(z.state===1){row.warning++;row.warnDamage||=z.touchDamage>0;take('phase-'+row.phase+'-horns',z.cx,z.cy);}
           if(z.touchDamage>0&&row.firstHarm===0)row.firstHarm=z.age;
           row.outside||=z.x<l||z.x+z.w>r;
           rams.set(z,row);
         }
-        if(b.phase!==enteredPhase){phases.add(b.phase);enteredPhase=b.phase;}
+        if(b.encounterPhase!==enteredPhase){phases.add(b.encounterPhase);enteredPhase=b.encounterPhase;}
         if(b.windup>0)moves.add(b.state);
         let m=0;
         if(b.introT===0&&b.dyingT===0&&pl.state!=='dead'){
@@ -141,7 +160,47 @@ export async function playFoldSwordOnly(page:Page){
               m=bit.heal;
             }
           }
-          if(!summon&&low&&pl.onGround&&jump===0&&!(previous&bit.jump)){
+          if(stand){
+            // The stone-footed staff has one real horizontal pass. Low staff
+            // is jumped; high staff is crossed on the ground. Only open
+            // recovery is a boss damage window.
+            const launched=sweeps[0];
+            const target=stand.flight
+              ?stand.flight.from+(stand.flight.to-stand.flight.from)*.30
+              :Math.max(l+31,Math.min(r-31,stand.x+stand.direction*112));
+            const staffGap=launched?(pl.cx-launched.cx)*launched.direction:Number.POSITIVE_INFINITY;
+            m=0;attack=false;
+            if(stand.phase==='open'){
+              attack=true;
+              if(gap>25||pl.facing!==side)m=toward;
+              else if(gap<11)m=away;
+              if(p.focusT>0||(p.hp<=2&&stand.elapsed<25&&pl.onGround&&p.light>=1))m=bit.heal;
+            }else if((stand.beat==='low'||stand.beat==='high')&&stand.phase==='tell'){
+              if(bracedHits===0&&stand.elapsed<29){
+                // Deliberately touch the actual guard with one close-range
+                // swing, before retreating to read the safe staffed lane.
+                attack=true;
+                if(gap>17||pl.facing!==side)m=toward;
+                if(gap<8)m=away;
+              }else if(Math.abs(pl.cx-target)>12)m=pl.cx<target?bit.right:bit.left;
+            }else if(launched?.lane==='low'&&staffGap>=0&&staffGap<57&&pl.onGround&&jump===0&&
+              !(previous&bit.jump)){
+              jump=25;lockedDir=0;
+            }else if(stand.beat==='ram'){
+              const advancing=livingRams.find(z=>z.state===2&&z.facing*(pl.cx-z.cx)>0&&Math.abs(z.cx-pl.cx)<49);
+              const flank=livingRams.find(z=>z.state===4||z.state===2&&z.facing*(pl.cx-z.cx)<0);
+              m=bit.attack;
+              if(advancing&&pl.onGround&&jump===0&&!(previous&bit.jump)){jump=25;lockedDir=0;}
+              else if(!advancing&&flank){
+                const ramDx=flank.cx-pl.cx,close=Math.abs(ramDx),ramDir=Math.sign(ramDx);
+                if(close>20||pl.facing!==ramDir)m|=ramDx>0?bit.right:bit.left;
+                if(close>4&&close<=32&&pl.facing===ramDir&&pl.bottom>=flank.y+6&&pl.attackLock===0&&
+                  p.chargeT>=36&&(previous&bit.attack)){m&=~bit.attack;ramAttack=n;}
+                else if(n-ramAttack<3)m&=~bit.attack;
+              }
+            }
+          }
+          if(!stand&&!summon&&low&&pl.onGround&&jump===0&&!(previous&bit.jump)){
             jump=18;lockedDir=0;
           }
           if(jump>0){
@@ -158,6 +217,20 @@ export async function playFoldSwordOnly(page:Page){
         if(m&bit.heal)healFrames++;
         g.input.playback=[m];g.input.playIndex=0;
         g.update();previous=m;
+        for(const {z,was} of crossing){
+          if(was>0&&(pl.cx-z.cx)*z.direction<=0&&p.hp===wasHp&&!z.dead){
+            if(z.lane==='low'&&pl.bottom<z.y)evaded.low++;
+            if(z.lane==='high'&&pl.onGround&&pl.y>z.y+z.h)evaded.high++;
+            take('final-'+z.lane+'-evaded',z.cx,z.cy);
+          }
+        }
+        if(stand){
+          if(stand.phase==='open'&&b.hp<wasBossHp)standOpenHits++;
+          if(stand.phase!=='open'&&p.attack?.hit.has(b)&&(!prevSwingHit||p.attack!==prevSwing)&&!guardAttacks.has(p.attack)){
+            guardAttacks.add(p.attack);bracedHits++;
+            if(b.hp<wasBossHp)bracedDamage++;
+          }
+        }
         if(!p.save.flags[win])prematureCoins=Math.max(prematureCoins,p.save.coins-initialCoins);
         for(const {z,side:before,hp} of previousRams){
           const row=rams.get(z)!;
@@ -177,6 +250,7 @@ export async function playFoldSwordOnly(page:Page){
       attacks,heals,healFrames,light:p.light,prematureCoins,
       victoryCash:p.save.coins-initialCoins+p.ents.filter(e=>!e.dead&&e.constructor.name==='Coin'&&'value' in e&&typeof e.value==='number')
         .reduce((total,e)=>total+Number((e as unknown as {value:number}).value),0),calls:[...calls].map(([phase,details])=>({phase,...details})),
-      rams:[...rams.values()],remainingRams:p.ents.filter(isRam).filter(z=>!z.dead).length,pictures,firstHits:hits.slice(0,5),lastHits:hits.slice(-12),position:sample()};
+      rams:[...rams.values()],standAt,standBeats:[...standBeats.values()],evaded,standOpenHits,bracedHits,bracedDamage,simultaneous,
+      remainingSweeps:p.ents.filter(isSweep).filter(z=>!z.dead).length,remainingRams:p.ents.filter(isRam).filter(z=>!z.dead).length,pictures,firstHits:hits.slice(0,5),lastHits:hits.slice(-12),position:sample()};
   },{bit:BIT,win:victory});
 }

@@ -76,6 +76,7 @@ function jump(j:Walker,to:number,floor:number,doubleAt=0){
 import {ASHT_FOLD_LAYOUT as A} from '../src/world/asht-fold-route';
 import {Crook,K,Khurshed,KhurshedNpc,StampedeSheep,TossedSheep} from '../src/game/entities/bosses3';
 import {KHURSHED_RAM_TIERS,KhurshedRam,khurshedRamMouths} from '../src/game/entities/khurshed-rams';
+import {KHURSHED_STAND_TIERS,KhurshedStandSweep,standFlight} from '../src/game/entities/khurshed-last-stand';
 import {Shockwave} from '../src/game/entities/bosses';
 import {Gate} from '../src/game/entities/mech';
 
@@ -272,3 +273,110 @@ test('ignoring the actual warned charge on the dry floor costs one heart, not a 
   expect([j.p.hp,j.p.hitsTaken,ram.state,ram.touchDamage]).toEqual([4,1,2,1]);
   expect(j.p.save.flags['boss:khurshed']).toBeUndefined();
 },85000);
+
+const finalArena=()=>{
+  const j=beginArena();
+  const tier=KHURSHED_STAND_TIERS.normal;
+  const hp=Math.floor(j.b.maxHp*tier.threshold)-1;
+  // Controlled phase setup using the real boss hit API, not damage flags.
+  expect(j.b.onHit(j.p,j.b.hp-hp,1,'light')).toBe(true);
+  j.until(()=>j.b.encounterPhase===4,140);
+  expect([j.b.phase,j.b.state,j.b.touchDamage,j.p.save.abilities]).toEqual([3,K.finalStand,0,[]]);
+  return j;
+};
+const activeStand=(j:ReturnType<typeof finalArena>)=>
+  j.p.ents.filter(e=>!e.dead&&(e instanceof KhurshedStandSweep||e instanceof KhurshedRam));
+function standAt(j:Walker,pixels:number){
+  j.p.player.place(pixels-j.p.player.body.w/2,15*TILE-j.p.player.body.h);
+  j.tick(3);
+}
+function hitOpenWithSword(j:ReturnType<typeof finalArena>){
+  standAt(j,j.b.cx+j.b.w/2+13);
+  for(let k=0;k<7&&j.b.standTell?.phase==='open'&&j.b.dyingT===0;k++){
+    j.p.player.facing=-1;
+    j.tick(1,'attack');j.tick(17);
+  }
+}
+
+test('authored final stand has actual low/high/staged ram, quiet gaps and safe ability-free responses without stacking',()=>{
+  const j=finalArena(),tier=KHURSHED_STAND_TIERS.normal;
+  const low=j.b.standTell!;
+  expect([low.beat,low.phase,low.duration,low.count,activeStand(j).length]).toEqual(['low','tell',42,3,0]);
+  expect([low.flight?.y,low.floor]).toEqual([15*TILE-10,15*TILE]);
+  standAt(j,j.b.cx+j.b.w/2+13);
+  const hp=j.b.hp;j.p.player.facing=-1;
+  j.tick(1,'attack');j.tick(18);
+  expect(j.b.hp).toBe(hp); // real Sword against the braced tell, before danger
+  standAt(j,low.x+low.direction*115);
+  j.until(()=>j.b.standTell?.phase==='active',60);
+  const staff=activeStand(j).find(e=>e instanceof KhurshedStandSweep);
+  if(!staff)throw new Error('missing real low sweep');
+  expect([staff.lane,staff.cy,staff.direction]).toEqual(['low',low.flight?.y,low.direction]);
+  j.until(()=>Math.abs(staff.cx-j.p.player.cx)<52,35);
+  j.tick(25,'jump');j.until(()=>j.p.player.onGround,60);
+  expect(j.p.hp).toBe(5);
+  j.until(()=>j.b.standTell?.phase==='gap',115);
+  expect([j.b.standTell?.duration,activeStand(j).length]).toEqual([tier.gap,0]);
+
+  j.until(()=>j.b.standTell?.beat==='high'&&j.b.standTell.phase==='tell',40);
+  const high=j.b.standTell!;
+  standAt(j,high.x+high.direction*115);
+  j.until(()=>j.b.standTell?.phase==='active',60);
+  const overhead=activeStand(j).find(e=>e instanceof KhurshedStandSweep);
+  if(!overhead)throw new Error('missing real high sweep');
+  expect([overhead.lane,overhead.cy,overhead.direction]).toEqual(['high',high.floor-46,high.direction]);
+  j.until(()=>Math.abs(overhead.cx-j.p.player.cx)<12,42);
+  expect([j.p.hp,j.p.player.onGround]).toEqual([5,true]);
+  j.until(()=>j.b.standTell?.beat==='ram'&&j.b.standTell.phase==='tell',120);
+  const cue=j.b.standTell!;
+  expect([cue.duration,cue.mouth!==undefined,activeStand(j).length]).toEqual([56,true,0]);
+  standAt(j,cue.mouth!+cue.direction*10*TILE);
+  j.until(()=>liveRams(j).length===1,75);
+  const ram=liveRams(j)[0]!;
+  expect([activeStand(j).length,ram.state,ram.touchDamage,ram.facing]).toEqual([1,1,0,cue.direction]);
+  j.until(()=>ram.state===2&&Math.abs(ram.cx-j.p.player.cx)<53,105);
+  j.tick(25,'jump');j.until(()=>j.p.player.onGround,60);
+  j.until(()=>j.b.standTell?.phase==='open',250);
+  expect([j.b.standTell?.duration,j.p.hp,j.p.save.abilities,activeStand(j).length]).toEqual([104,5,[],0]);
+  hitOpenWithSword(j);
+  expect(j.b.hp).toBeLessThan(hp);
+  expect(j.p.save.flags['boss:khurshed']).toBeUndefined();
+},85000);
+
+test('the final low lane deals real damage if missed; guarded repeat rotates, remains bounded and can be finished with the basic Sword',()=>{
+  const j=finalArena(),initial=j.b.hp,tell=j.b.standTell!;
+  standAt(j,tell.x+tell.direction*115);
+  j.until(()=>j.p.hp<5,130);
+  expect([j.p.hp,j.b.encounterPhase,j.p.hitsTaken]).toEqual([4,4,1]);
+  // Keep moving out behind the far side of the actual phase deck is a safe
+  // fallback; stage directly there to test the repeat and punish windows.
+  standAt(j,32.5*TILE);
+  j.until(()=>j.b.standTell?.phase==='open',680);
+  expect([j.b.standTell?.round,activeStand(j).length,j.b.hp]).toEqual([0,0,initial]);
+  j.until(()=>j.b.standTell?.round===1&&j.b.standTell.phase==='tell',130);
+  expect([j.b.standTell?.beat,j.b.standTell?.step]).toEqual(['high',0]);
+  const hits=j.p.hitsTaken;
+  for(let round=0;round<4&&j.b.dyingT===0;round++){
+    standAt(j,32.5*TILE);
+    j.until(()=>j.b.standTell?.phase==='open',750);
+    hitOpenWithSword(j);
+  }
+  expect(j.b.dyingT).toBeGreaterThan(0);
+  expect([j.b.standTell,j.p.hitsTaken,activeStand(j).length,j.p.save.abilities]).toEqual([null,hits,0,[]]);
+  j.until(()=>j.b.dead,425);
+  expect([j.p.save.flags['boss:khurshed'],j.p.save.bosses.filter(id=>id==='khurshed').length])
+    .toEqual([1,1]);
+  expect(j.p.ents.filter(e=>e instanceof KhurshedNpc)).toHaveLength(1);
+},85000);
+
+test('the scoped endurance profile is distinct per difficulty and the two staff trajectories are real bounded lanes',()=>{
+  const t=KHURSHED_STAND_TIERS;
+  expect(t.easy.sequence).toEqual(['low','high']);
+  expect(t.normal.sequence).toEqual(['low','high','ram']);
+  expect(t.hard.sequence).toEqual(['high','low','ram','low']);
+  expect([t.easy.open,t.normal.open,t.hard.open]).toEqual([128,104,89]);
+  expect(t.hardcore).toBe(t.hard);
+  const a=standFlight(62.5*TILE,'low',1,t.normal.reach);
+  const b=standFlight(32*TILE,'high',-1,t.normal.reach);
+  expect([a.from-62.5*TILE,a.to-a.from,a.y,b.from,b.to,b.y]).toEqual([42,352,230,31*TILE+12,31*TILE+12,194]);
+});

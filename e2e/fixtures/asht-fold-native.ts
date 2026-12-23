@@ -42,6 +42,7 @@ export const foldRead=(page:Page,render=false)=>page.evaluate(({tile,stone,khurs
   return {room:p.def.id,x:z.cx/tile,y:z.cy/tile,feet:z.bottom/tile,ground:z.onGround,wet:z.inWater,hp:p.hp,air:z.air,
     deaths:p.save.deaths,coins:p.save.coins,shards:p.save.heartShards,abilities:p.save.abilities,
     visits:p.save.visited,flags:p.save.flags,bosses:p.save.bosses,collected:p.save.collected,checkpoint:p.save.saveId,
+    introLine:p.bossIntro?.sub??null,flashes:g.settings.flashes,shake:g.settings.shake,actualShake:p.cam.shakeEnabled,
     hidden:p.def.secret===true,preview,lighting:p.lighting,sense:p.save.equipped.includes('sense'),
     senseGlints:p.parts.life.reduce((n,life,i)=>n+(life>0&&p.parts.colors[p.parts.col[i]!]=== '#7dffb0'?1:0),0),
     woolRock:p.def.id===fold&&[13,14,15,16].every(x=>p.map.get(x,16)===stone),

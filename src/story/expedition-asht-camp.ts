@@ -27,9 +27,9 @@ const SCENES = {
     en:[['umed','Mum trusted me to open the water. I dropped the pin and the handle will not stay up.'],['hero','Where did it fall?'],['umed','In the salt basin at Oqsukon. Fresh water is in a separate cistern. Only the pin is in the lake. Will you help?']],
   },
   report:{
-    ru:[['hero','В поилку пошла пресная вода. Рассол остался в озере.'],['umed','Я хотел починить кран и ничего маме не говорить.'],['hero','А теперь?'],['umed','Попрошу её показать, как она чинит кран. Я уже вторую пиалу ей налил, слышишь, как вода по жёлобу стучит?']],
-    tg:[['hero','Ба обхӯра оби ширин расид. Оби шӯр дар кӯл монд.'],['umed','Мехостам ҷумакро таъмир кунам ва ба модарам чизе нагӯям.'],['hero','Ҳоло чӣ?'],['umed','Хоҳиш мекунам нишон диҳад, ки чӣ хел таъмир мекунад. Барояш пиёлаи дуюмро рехтам. Садои оби новаро мешунавӣ?']],
-    en:[['hero','Fresh water reached the trough. The brine stayed in the lake.'],['umed','I wanted to fix the tap without telling Mum.'],['hero','And now?'],['umed','I will ask her to show me how she fixes it. I poured her a second cup. Can you hear the water in the channel?']],
+    ru:[['hero','В поилку пошла пресная вода. Рассол остался в озере.'],['umed','Я хотел починить кран и ничего маме не говорить.'],['hero','А теперь?'],['umed','Попрошу маму показать, как чинят кран. Вот её пиала, уже налил. Как придёт, всё расскажу сам.']],
+    tg:[['hero','Ба обхӯра оби ширин расид. Оби шӯр дар кӯл монд.'],['umed','Мехостам ҷумакро таъмир кунам ва ба модарам чизе нагӯям.'],['hero','Ҳоло чӣ?'],['umed','Аз модарам мепурсам, ки таъмири ҷумакро нишон диҳад. Ин пиёлаи ӯст. Биёяд, худам ҳамаашро мегӯям.']],
+    en:[['hero','Fresh water reached the trough. The brine stayed in the lake.'],['umed','I wanted to fix the tap without telling Mum.'],['hero','And now?'],['umed','I will ask her to show me how to mend it. That\'s her cup. When she gets here, I will tell her myself.']],
   },
   waiting:{
     ru:[['umed','Поилка ещё сухая. Подожду здесь, у чайника.']],

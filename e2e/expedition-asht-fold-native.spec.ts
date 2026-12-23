@@ -215,7 +215,7 @@ test('137 Fold • trusted one-thumb crosses both dry mouths without consenting 
   }finally{await ctx.close();}
 });
 
-test('137 Fold • genuine Normal sword-only victory has three phases and leaves the real tea and two independent rewards',async({page},info)=>{
+test('137 Fold • genuine Normal sword-only victory clears the expanded last stand and keeps the old reward/tea',async({page},info)=>{
   const runner=await oldCampBoot(page,{bosses:[],coins:41,flags:{'lamb:orchard':1,[water.quest]:0}});
   const j={...runner,page};await foldFromCamp(j);await agreeToFight(j);
   await foldUntil(j,[],s=>!!s.boss&&s.boss.intro===0&&s.boss.tell>0,'live Normal fight shows its first tell',285,1);
@@ -225,18 +225,29 @@ test('137 Fold • genuine Normal sword-only victory has three phases and leaves
   await mkdir(info.outputDir,{recursive:true});
   for(const {kind,png} of pictures)await writeFile(info.outputPath('137-Khurshed-'+kind+'.png'),
     Buffer.from(png.slice('data:image/png;base64,'.length),'base64'));
-  expect(done,JSON.stringify(done)).toMatchObject({initialHp:5,won:1,deaths:0,bossHp:0,locked:false,phases:[1,2,3],faults:[],prematureCoins:0,victoryCash:40});
+  expect(done,JSON.stringify(done)).toMatchObject({initialHp:5,won:1,deaths:0,bossHp:0,locked:false,phases:[1,2,3,4],faults:[],prematureCoins:0,victoryCash:40});
   expect(done.hp).toBeGreaterThan(0);expect(done.hitCount).toBeGreaterThan(10);
   expect(done.moves.length).toBeGreaterThanOrEqual(3);
   expect(done.calls).toEqual([{phase:2,lead:60,mouths:1,interval:0},{phase:3,lead:60,mouths:2,interval:74}]);
-  expect(done.rams.map(z=>z.phase)).toEqual([2,3,3]);
+  expect(done.rams.filter(z=>z.phase<4).map(z=>z.phase)).toEqual([2,3,3]);
+  expect(done.rams.some(z=>z.phase===4)).toBe(true);
+  expect(done.start).toBeGreaterThan(86); // measured exact prior Normal budget
+  expect(done.standAt).toBeGreaterThan(0);
+  const rhythm=done.standBeats.slice(0,4).map(({beat,duration})=>[beat,duration]);
+  expect(rhythm).toEqual([['low',42],['high',42],['ram',56],['open',104]]);
+  expect(done.standOpenHits).toBeGreaterThan(0);
+  expect(done.bracedHits).toBeGreaterThan(0);expect(done.bracedDamage).toBe(0);
+  expect(done.simultaneous).toBe(1);
+  expect(done.evaded.low).toBeGreaterThan(0);
+  expect(done.evaded.high).toBeGreaterThan(0);
+  expect(done.remainingSweeps).toBe(0);
   for(const z of done.rams){
     expect(z).toMatchObject({outside:false,warnDamage:false});
     expect(z.warning).toBeGreaterThanOrEqual(15);
     expect(z.firstHarm).toBeGreaterThanOrEqual(16);
   }
-  // A separate real ordinary-jump run verifies evasion without choosing the
-  // earlier charged kill shown here.
+  // Ordinary older-rams evasion was separately proven; here at least one real
+  // charged kill and actual fourth-stage staff evasion are independently sampled.
   expect(done.rams.some(z=>z.killed)).toBe(true);
   expect(done.remainingRams).toBe(0);
   expect(done.bosses.filter(k=>k===khurshed)).toEqual([khurshed]);
