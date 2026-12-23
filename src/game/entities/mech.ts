@@ -1,3 +1,4 @@
+import { ashGateProof } from '../../story/expedition-ash-route';
 import { clayGateProof } from '../../story/expedition-clay-route';
 import { wavesGateProof } from '../../story/expedition-waves-checkpoint';
 import { spoorGateProof } from '../../story/expedition-spoor-checkpoint';
@@ -186,6 +187,8 @@ export function gateOpen(p: Play, flag: string): boolean {
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
+      const ash=ashGateProof(p.def,flag,p.save);
+      if(ash!==undefined)return ash;
       const clay=clayGateProof(p.def,flag,p.save);
       if(clay!==undefined)return clay;
       const waves=wavesGateProof(p.def,flag,p.save);

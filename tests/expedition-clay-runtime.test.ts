@@ -75,11 +75,13 @@ test('actual Clay doors respect the independent proofs and safe archive landing 
   expect(clayCrossing(w,g,'gate','r',89,25)).toBe(true);
   expect(clayCrossing(g,w,'gate','l',0,24)).toBe(true);
   expect(clayCrossing(g,w,'gate','l',0,17)).toBe(false);
-  expect(roomInfos().get(CLAY_ROOM)?.doors.map(r=>r.to).sort()).toEqual([FANN_SALT_LIFT_ROOM,SOGD_GATE_TOP].sort());
+  expect(roomInfos().get(CLAY_ROOM)?.doors.map(r=>r.to).sort()).toEqual([FANN_SALT_LIFT_ROOM,SOGD_GATE_TOP,'r_ash'].sort());
   expect(roomInfos().get(CLAY_ROOM)?.hidden).toEqual([]);
   expect(roomInfos().get(CLAY_ROOM)?.hintedSecrets).toEqual([]);
   expect(travelStops(s.visited).some(r=>r.id===CLAY_ROOM)).toBe(false);
-  for(const [l,rr,y] of [C.ash,C.dye])expect(w.rows[y]?.slice(l,rr+1)).toBe('####');
+  const [al,ar,ay]=C.ash,[dl,dr,dy]=C.dye;
+  expect(w.rows[ay]?.slice(al,ar+1)).toBe('....');
+  expect(w.rows[dy]?.slice(dl,dr+1)).toBe('####');
   const r=run(s);
   const controls=[
     [FANN_SALT_LIFT_ROOM,C.lift.lift,CLAY_LIFT_GATE], [CLAY_ROOM,C.lift.clay,CLAY_LIFT_GATE],

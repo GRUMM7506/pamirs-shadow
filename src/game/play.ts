@@ -1,3 +1,7 @@
+import { ASH_POTTER_MARK,ashReturnKnown,ashStampKnown } from '../story/expedition-ash';
+import { ashAllows,ashCheckpointReady,ashCrossing,ashPair } from '../story/expedition-ash-route';
+import { ASH_ROOM } from '../world/ash-route';
+import { ashArchitecture } from '../gfx/expedition-ash';
 import { clayAllows,clayCheckpoint,clayCrossing,clayPair,claySkin } from '../story/expedition-clay-route';
 import { clayFrescoArchitecture } from '../gfx/expedition-clay-fresco';
 import { CLAY_LAYOUT,CLAY_ROOM } from '../world/clay-route';
@@ -811,11 +815,16 @@ export class Play implements Scene, PlayerHost {
         split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
     const recoverWillow=willowResume!==id;
     if(recoverWillow)id=this.save.room=this.save.saveId=willowResume;
+    const recoverAsh=expedition&&!atlas&&!this.rush&&entry==='save'&&id===ASH_ROOM&&
+      !ashCheckpointReady(this.save,getRoom(id),getRoom(CLAY_ROOM));
+    // Clay applies its own physical approach and old progress recovery next.
+    if(recoverAsh)id=CLAY_ROOM;
     const clayArchive=expedition&&!atlas&&!this.rush&&entry==='save'&&id===CLAY_ROOM
       ?clayCheckpoint(this.save,getRoom(id),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),getRoom(this.save.saveId))
       :undefined;
     const recoverClay=!!clayArchive&&clayArchive.id!==id;
     if(recoverClay)id=this.save.room=this.save.saveId=clayArchive.id;
+    else if(recoverAsh)this.save.room=this.save.saveId=id;
     const wavesResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===WAVES_ROOM
       ?wavesCheckpoint(this.save,getRoom(id),getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),{nest:getRoom(EMPTY_NEST_ROOM),oxbow:getRoom(TUGAI_OXBOW_ROOM),
         split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
@@ -1189,7 +1198,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1470,6 +1479,11 @@ export class Play implements Scene, PlayerHost {
         return;
       }
     }
+    const onAshPair=expedition&&!atlas&&!this.rush&&ashPair(this.def,next);
+    if(onAshPair&&(!ashAllows(this.save)||!ashCrossing(this.def,next,dir,Math.floor(p.cx/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+      return;
+    }
     if(expedition&&!atlas&&!this.rush){
       const branch=clayPair(this.def,next);
       if(branch&&(!clayAllows(this.save,branch)||!clayCrossing(this.def,next,branch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
@@ -1538,10 +1552,16 @@ export class Play implements Scene, PlayerHost {
     const installFloat=expedition&&!atlas&&!this.rush&&dir==='u'&&isAuthoredRigger(this.def)&&
       xTile>=riggerLeft&&xTile<riggerRight+1&&riggerFloatReady(this.save.flags)&&
       !riggerFloatPlaced(this.save.flags)&&riggerLinked(next,this.def);
+    // Both the physical reciprocal seam and real outward direction were checked above.
+    const returnsAsh=onAshPair&&this.def.id===ASH_ROOM&&dir==='d'&&ashStampKnown(this.save)&&!ashReturnKnown(this.save);
     const stageDiscovery=expedition&&!atlas&&!this.rush&&dir==='r'&&underStageLinked(next,this.def)&&!this.save.visited.includes(UNDER_STAGE_ROOM);
     this.loadRoom(next.id, { x: nx, y: ny }, true);
     // Record the optional visit, not a new resting place. Death still uses the Hall samovar if chosen.
     if(stageDiscovery)this.autosave();
+    if(returnsAsh&&this.def.id===CLAY_ROOM){
+      this.save.flags[ASH_POTTER_MARK]=2;
+      this.autosave();
+    }
     if(installFloat&&this.def.id===UPPER_PIER_ROOM){
       const post=this.ents.find(e=>e instanceof RiggerFloatPost);
       if(post){
@@ -2147,7 +2167,8 @@ export class Play implements Scene, PlayerHost {
       expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def) ?? fannOilerArchitecture(this.def) ?? lakeRiggerArchitecture(this.def) ?? lakeSpyglassArchitecture(this.def) ?? flumeArchitecture(this.def):undefined;
     const roomArt = resonanceArt || underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     const priorArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,roomArt||undefined))||undefined)||undefined)||undefined):roomArt;
-    const authoredArt=expedition&&!atlas&&!this.rush?clayFrescoArchitecture(this.def,getRoom(CLAY_ROOM),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),priorArt||undefined):priorArt;
+    const clayArt=expedition&&!atlas&&!this.rush?clayFrescoArchitecture(this.def,getRoom(CLAY_ROOM),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),priorArt||undefined):priorArt;
+    const authoredArt=expedition&&!atlas&&!this.rush?ashArchitecture(this.def,getRoom(ASH_ROOM),getRoom(CLAY_ROOM),clayArt||undefined):clayArt;
     if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: authoredArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

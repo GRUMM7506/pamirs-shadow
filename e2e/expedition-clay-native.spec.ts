@@ -13,7 +13,7 @@ test.use({serviceWorkers:'block'});
 test.setTimeout(260_000);
 const oldBosses=['nahang','bronze','dark'] as const;
 const westFlags={[PUBLIC]:1};
-const futureClosed={ashStone:true,dyeStone:true,futureMark:false};
+const linkedWorld={ashMouth:true,dyeStone:true,futureMark:false};
 const wallKeys=['wall:r_clay:26,9','wall:r_clay:26,10'];
 
 test('159 Clay: actual old list-only Dark and Public, upper native Lift right-bank route then both genuine Clay exits',async({page},info)=>{
@@ -27,7 +27,7 @@ test('159 Clay: actual old list-only Dark and Public, upper native Lift right-ba
   expect(liftGates(await clayRead(page))).toEqual(expect.arrayContaining([expect.objectContaining({closed:false,face:[163,0,4,1]})]));
   await j.capture(info,'159-lift-real-upper-shaft-arch-at-f3-before-first-visit');
   await enterClayFromLift(j);
-  expect(await clayRead(page)).toMatchObject({room:CLAY,...dryClay,...futureClosed,shape:'111/001/011',imprint:0});
+  expect(await clayRead(page)).toMatchObject({room:CLAY,...dryClay,...linkedWorld,shape:'111/001/011',imprint:0});
   await j.capture(info,'159-genuine-d436-safe-first-Clay-floor');
   await clayShaftToUpper(j);
   await clayUpperToEast(j);await leaveClayViaGate(j);await enterClayFromGate(j);
@@ -43,7 +43,7 @@ test('159 Clay: actual old list-only Dark and Public, upper native Lift right-ba
 test('159 Clay: Public alone opens both West Gate faces, yet its actual Lift solid blocks descent',async({page},info)=>{
   const j=await clayBoot(page,GATE,{flags:westFlags});await j.boot();
   await enterClayFromGate(j);
-  expect(await clayRead(page)).toMatchObject({room:CLAY,feet:28,...dryClay,...futureClosed,imprint:0});
+  expect(await clayRead(page)).toMatchObject({room:CLAY,feet:28,...dryClay,...linkedWorld,imprint:0});
   await j.capture(info,'159-real-west-gate-to-Clay-before-Dark-or-matrix');
   await clayEastToUpper(j);await upperClayToD437(j);
   await j.drive([D,J],2);await j.drive([],32);
@@ -70,7 +70,7 @@ test('159 Clay: even canonical old Dark, raw substitute puzzle and owned Light c
 
 test('159 Clay: authentic archive with public-only enters safe east, stale proof cannot bootstrap the room',async({page,browser,baseURL},info)=>{
   const good=await clayBoot(page,CLAY,{visited:[...known,CLAY],flags:westFlags});await good.boot();
-  expect(await clayRead(page)).toMatchObject({room:CLAY,x:85.5,feet:28,...dryClay,...futureClosed});
+  expect(await clayRead(page)).toMatchObject({room:CLAY,x:85.5,feet:28,...dryClay,...linkedWorld});
   await jNeutral(good);
   await good.capture(info,'159-public-only-valid-archive-no-mandatory-puzzle');
   const context=await browser.newContext({baseURL,serviceWorkers:'block'});
@@ -108,7 +108,7 @@ test('159 Clay: wrong detents and a released beam stay unfinished, then actual s
   await j.drive([],3);
   expect(await clayRead(page)).toMatchObject({matrix:{detent:2,warm:0},imprint:0});
   await j.drive([V],34);await j.drive([],8);
-  expect(await clayRead(page)).toMatchObject({imprint:1,...dryClay,...futureClosed});
+  expect(await clayRead(page)).toMatchObject({imprint:1,...dryClay,...linkedWorld});
   await j.capture(info,'159-correct-matrix-imprint-uses-actual-light');
   await j.walk(37.5,.24);await j.drive([],16);await j.stand(CLAY,11);
   await j.capture(info,'159-visible-imprint-without-hero-or-reading-label-over-it');

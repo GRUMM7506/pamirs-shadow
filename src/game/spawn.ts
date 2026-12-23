@@ -1,3 +1,5 @@
+import { ASH_LAYOUT,isAuthoredAsh } from '../world/ash-route';
+import { AshSamples,AshWorkbench } from './entities/ash-workbench';
 import { claySkin } from '../story/expedition-clay-route';
 import { CLAY_LAYOUT,isAuthoredClay } from '../world/clay-route';
 import { ClayMatrix } from './entities/clay-matrix';
@@ -124,6 +126,16 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'ashSamples':
+    case 'ashWorkbench': {
+      if(!expedition||atlas||p.rush)return null;
+      const samples=def.type==='ashSamples';
+      const [ax,ay]=samples?ASH_LAYOUT.charred:ASH_LAYOUT.gloss;
+      if(x!==ax||y!==ay||!(samples?isAuthoredAsh(p.def):isAuthoredClay(p.def)))return null;
+      const supported=(px:number,py:number)=>p.map.get(px,py)===T.EMPTY&&p.map.get(px,py+1)===T.SOLID;
+      if(!supported(ax,ay)||samples&&!supported(...ASH_LAYOUT.shard))return null;
+      return samples?new AshSamples():new AshWorkbench();
+    }
     case 'clayMatrix': {
       const [mx,my]=CLAY_LAYOUT.matrix;
       if(!expedition||atlas||p.rush||!isAuthoredClay(p.def)||x!==mx||y!==my||

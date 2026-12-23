@@ -1,3 +1,4 @@
+import { ASH_GATE, ASH_LAYOUT as A } from './ash-route';
 import { CLAY_TRACE } from '../story/expedition-clay';
 import { build } from './expedition-build';
 import type { EntDef, RoomDef } from './room';
@@ -6,7 +7,7 @@ import { CLAY_LAYOUT as C, CLAY_LIFT_GATE, CLAY_MASK, CLAY_ROOM, CLAY_WEST_GATE 
 type Box = [number, number, number, number];
 type Span = [number, number, number];
 
-export function makeClay(liftLink = false, gateLink = false): RoomDef {
+export function makeClay(liftLink = false, gateLink = false, ashLink = false): RoomDef {
   const [ml, mr, my] = C.lift.clay, [gx, gt, gb] = C.gate.clay;
   const R = C.receiving, E = C.eastShaft;
   const openings: Box[] = [];
@@ -23,14 +24,22 @@ export function makeClay(liftLink = false, gateLink = false): RoomDef {
     openings.push([gx, gt, gx, gb]);
     ents.push({ type: 'gate', x: gx, y: gt, w: 1, h: gb - gt + 1, flag: CLAY_WEST_GATE, style: 'stone' });
   }
+  const [al, ar, ay] = A.clay.clay;
+  if (ashLink) {
+    openings.push([al, ay, ar, ay]);
+    ents.push({ type: 'gate', x: al, y: ay, w: ar - al + 1, h: 1, flag: ASH_GATE, style: 'stone' });
+    ents.push({ type: 'ashWorkbench', x: A.gloss[0], y: A.gloss[1] });
+  }
   const room = build(CLAY_ROOM, 'Лоток гончаров', -31, 7, [...CLAY_MASK], {
     piers: [[1, 88, 1]], sealBoundaries: true, openings,
     shafts: [[13, 3, 20, 15], [21, 3, 65, 10],
-      [E.span[0], 11, E.span[1], E.floor - 1], [61, 20, 88, E.floor - 1]],
+      [E.span[0], 11, E.span[1], E.floor - 1], [61, 20, 88, E.floor - 1],
+      ...(ashLink ? [[al, 1, ar, 2] as Box] : [])],
     steps: [
       ...R.mouthTreads.map((f): Span => [ml, mr, f]),
       ...R.shoulderTreads.map((f): Span => [R.landing[0], R.landing[1], f]),
       [...R.eastStep],
+      ...(ashLink ? A.clayTreads.map((f): Span => [al, ar, f]) : []),
       ...E.treads.map((f): Span => [E.span[0], E.span[1], f]),
     ],
     blocks: [
