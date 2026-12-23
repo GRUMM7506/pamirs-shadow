@@ -11,10 +11,13 @@ import {mix} from '../src/gfx/canvas';
 import {DEN_ROOT_RIM} from '../src/gfx/expedition-tugai-den';
 import {GROVE_OXBOW_ROOTS,OXBOW_AIR_ROOT,OXBOW_BEND_ROOTS,OXBOW_BLIND_BACK,OXBOW_BOLT,
   OXBOW_DRY_CLAY,OXBOW_ROOF_ROOTS,OXBOW_WATER,OXBOW_WET_SILT} from '../src/gfx/expedition-tugai-oxbow';
+import {drawWillowPoolRipples, willowArchitecture} from '../src/gfx/expedition-willow';
 import {POPLARS_POCKET_BACK} from '../src/gfx/expedition-tugai-poplars';
 import {paintScenery,type SceneGlow,type ScenePlan} from '../src/gfx/scenery';
 import * as tiles from '../src/gfx/tiles';
 import {OXBOW_BANK_NOTE} from '../src/story/expedition-tugai-oxbow';
+import {makeWillow} from '../src/world/expedition-willow';
+import {WILLOW_LAYOUT as W} from '../src/world/willow-route';
 import {makeTugaiOxbow} from '../src/world/expedition-tugai-oxbow';
 import {TUGAI_OXBOW_COINS,TUGAI_OXBOW_LAYOUT as O,TUGAI_OXBOW_ROOM,TUGAI_OXBOW_VESSEL} from '../src/world/tugai-oxbow-route';
 import {TUGAI_POPLARS_ROOM} from '../src/world/tugai-poplar-route';
@@ -45,7 +48,7 @@ function load(room:string=TUGAI_OXBOW_ROOM,x=19.5,f=26,rush=false){
 function frame(plan?:ScenePlan|null){
   const rects:{x:number;y:number;w:number;h:number;color:string}[]=[],glows:SceneGlow[]=[];
   const c={fillStyle:'',strokeStyle:'',drawImage:vi.fn(),save(){},restore(){},translate(){},
-    beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},
+    beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},rect(){},clip(){},
     fillRect(x:number,y:number,w:number,h:number){rects.push({x,y,w,h,color:this.fillStyle});}};
   const canvas=c as unknown as CanvasRenderingContext2D;
   if(plan)paintScenery(canvas,plan,glows);
@@ -110,7 +113,15 @@ test('actual Play scene reads dry high return, wet bed and sheltered air as diff
     for(let y=ht;y<=hb;y++)expect(sealed.map.get(hx,y)).toBe(T.SOLID);
   }finally{putRoom(p.def);}
   const [wl,wr,wy]=O.willow;
-  for(let x=wl;x<=wr;x++)expect(p.map.get(x,wy)).toBe(T.SOLID);
+  for(let x=wl;x<=wr;x++){
+    expect(p.map.get(x,wy)).toBe(T.EMPTY); // the real branch opens only on the linked runtime
+    expect(p.map.get(x,W.oxbowBoard[2])).toBe(T.ONEWAY);
+  }
+  try{
+    putRoom(makeTugaiOxbow(true,true,false));
+    const standalone=load();
+    for(let x=wl;x<=wr;x++)expect(standalone.map.get(x,wy)).toBe(T.SOLID);
+  }finally{putRoom(p.def);}
 });
 
 test('reciprocal static previews mount only the exposed threshold treads and preserve both old Grove treatments',()=>{
@@ -158,4 +169,32 @@ test('only exact hidden skin gets matte backing; the old optional items emit no 
     putRoom({...original,rows:original.rows.map((row,y)=>y===t?row.slice(0,l)+'.'+row.slice(l+1):row)});
     expect(active(load()).rects.some(p=>p.color===OXBOW_BLIND_BACK)).toBe(false);
   }finally{mode.expedition=true;mode.atlas=false;putRoom(original);}
+});
+
+test('Willow art marks only actual supported wood and wet cells, not its sealed future face or old Oxbow cache',()=>{
+  const willow=makeWillow(true,true),oxbow=makeTugaiOxbow(true,true,true);
+  const planted=frame(),oldArchive=vi.fn();
+  willowArchitecture(willow,willow,undefined,oxbow,oldArchive)?.(planted.canvas,planted.glows);
+  expect(oldArchive).not.toHaveBeenCalled();
+  expect(planted.rects.some(r=>r.color==='#66634a'&&r.y>23*TILE)).toBe(true); // trunk reaches its dry root
+  expect(planted.glows).toEqual([]);
+  for(let y=23;y<=27;y++)expect(willow.rows[y]?.[0]).toBe('#');
+  const dry=frame();
+  const dryRows=willow.rows.map((r,y)=>y===W.shallows[1]?r.replaceAll('~','.'):r);
+  drawWillowPoolRipples(dry.canvas,{...willow,rows:dryRows},0,0,12);
+  expect(dry.rects).toEqual([]);
+  const wet=frame();
+  drawWillowPoolRipples(wet.canvas,willow,0,0,12);
+  expect(wet.rects.length).toBeGreaterThan(0);
+  expect(wet.rects.every(r=>willow.rows[Math.floor(r.y/TILE)]?.[Math.floor(r.x/TILE)]==='~')).toBe(true);
+
+  const apron=frame(),base=vi.fn();
+  willowArchitecture(oxbow,willow,undefined,oxbow,base)?.(apron.canvas,apron.glows);
+  expect(base).toHaveBeenCalledOnce();
+  expect(apron.rects.some(r=>r.color==='#827252'&&r.y>46*TILE)).toBe(true);
+  expect(apron.rects.every(r=>r.x+r.w<109*TILE)).toBe(true);
+  expect(apron.glows).toEqual([]);
+  const sealed=frame(),closedOxbow=makeTugaiOxbow(true,true,false);
+  willowArchitecture(closedOxbow,willow,undefined,closedOxbow,base)?.(sealed.canvas,sealed.glows);
+  expect(sealed.rects).toEqual([]);
 });

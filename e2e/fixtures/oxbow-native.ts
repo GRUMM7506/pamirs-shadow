@@ -46,6 +46,7 @@ export async function readOxbow(page:Page){
       fakeAlpha:p.fakeAlpha,writes:w.__dripSaveWrites,loot,seen:stored.filter(k=>p.save.collected.includes(k)),
       preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null,
       future:p.def.id===oxbow?{heart:futureStone(119,23,1,5),willow:futureStone(103,50,4,1)}:null,
+      willowClosed:p.def.id===oxbow?p.map.solids.some(s=>s.x===103*16&&s.y===50*16&&s.w===4*16&&s.h===16&&s.active):null,
       enemy:enemy.map(e=>({kind:e.mobLook,x:e.cx/16,y:e.cy/16,move:e.state,t:e.stateT,tell:e.windup,vx:e.vx,vy:e.vy,hp:e.hp})),
       toast:p.toast?.raw??p.toast?.text??null};
   },{oxbow,ids:[vessel,coins],stored:[vessel,coins,secret],solid:T.SOLID,water:T.WATER});

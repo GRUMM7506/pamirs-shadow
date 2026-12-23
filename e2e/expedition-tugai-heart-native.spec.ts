@@ -34,12 +34,12 @@ test('131 Heart • actual dry d380/d382, rooted preview and dormant retreat wit
   const j=await atHeart(page),before=await storedHeart(page);
   await j.walk(117.85,.23);await j.drive([],12);
   await j.capture(info,'131-actual-Oxbow-collar-and-Heart-preview');
-  expect(await readHeart(page)).toMatchObject({room:oxbow,feet:28,...dry,abilities:[],willStayStone:true,preview:heart});
+  expect(await readHeart(page)).toMatchObject({room:oxbow,feet:28,...dry,abilities:[],willowClosed:true,preview:heart});
   await crossHeart(j,'in');await j.walk(18.5,.2);await j.drive([],95);
   expect(await readHeart(page)).toMatchObject({room:heart,feet:11,...dry,armor:'normal',abilities:[],locked:false,victory:0,boss:{awake:false},
     rewards:[],coins:before.coins});
   await j.capture(info,'131-quiet-rooted-receiving-bank-before-aggro');
-  await crossHeart(j,'out');expect(await readHeart(page)).toMatchObject({room:oxbow,feet:28,...dry,willStayStone:true});
+  await crossHeart(j,'out');expect(await readHeart(page)).toMatchObject({room:oxbow,feet:28,...dry,willowClosed:true});
   expect(await storedHeart(page)).toEqual(before);
 });
 

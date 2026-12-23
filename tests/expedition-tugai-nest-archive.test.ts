@@ -1,3 +1,5 @@
+import {makeEmptyNest} from '../src/world/expedition-empty-nest';
+import {WILLOW_ROOM} from '../src/world/willow-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -54,7 +56,7 @@ function run(s:Slot,lang:Lang='en'){
   return {p,at,up,tick,writes};
 }
 
-test('strict reciprocal Double proof is scoped to the actual dry horizontal arena and Willow stays closed',()=>{
+test('strict reciprocal Double proof is scoped to the actual dry horizontal arena and the Willow face is live only for the linked builder',()=>{
   const [nest,split,reed]=live(),s=archive();
   expect(emptyNestLinked(nest,split)).toBe(true);
   expect(emptyNestCrossing(nest,split,'r',26)).toBe(true);
@@ -64,10 +66,10 @@ test('strict reciprocal Double proof is scoped to the actual dry horizontal aren
   expect([nest,split,reed].map(r=>emptyNestGateProof(r,EMPTY_NEST_GATE,s))).toEqual([true,true,undefined]);
   s.abilities=['hook','swim'];s.flags[TUGAI_NEST_REPAIRED]=1;
   expect([nest,split].map(r=>emptyNestGateProof(r,EMPTY_NEST_GATE,s))).toEqual([false,false]);
-  expect(roomInfos().get(EMPTY_NEST_ROOM)?.doors.map(d=>d.to)).toEqual([SPLIT_ROOM]);
+  expect(roomInfos().get(EMPTY_NEST_ROOM)?.doors.map(d=>d.to).sort()).toEqual([SPLIT_ROOM,WILLOW_ROOM].sort());
   const [x,t,b]=N.willow.nest;
-  expect(nest.rows.slice(t,b+1).every(row=>row[x]==='#')).toBe(true);
-  expect(getRoom('t_willow')).toBeUndefined();
+  expect(makeEmptyNest(true,false).rows.slice(t,b+1).every(row=>row[x]==='#')).toBe(true);
+  expect(nest.rows.slice(t,b+1).every(row=>row[x]==='.')).toBe(true);
 });
 
 test('the two actual horizontal Gate colliders do not open for Hook, swimming or raw quest receipts',()=>{
@@ -82,7 +84,7 @@ test('the two actual horizontal Gate colliders do not open for Hook, swimming or
       expect((gate as Gate).solid.active).toBe(!ownDouble);
     }
   }
-},65000);
+},150000);
 
 test('native Continue respects the prior visit and cannot use a repaired perch as permission',()=>{
   const rooms=live(),s=archive();

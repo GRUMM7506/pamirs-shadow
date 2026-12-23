@@ -1,3 +1,4 @@
+import { willowGateProof } from '../../story/expedition-willow-checkpoint';
 import { emptyNestGateProof } from '../../story/expedition-tugai-nest-checkpoint';
 import { splitShoreGateProof } from '../../story/expedition-split-shore-checkpoint';
 import { reedBundlesGateProof } from '../../story/expedition-reed-bundles-checkpoint';
@@ -182,6 +183,8 @@ export function gateOpen(p: Play, flag: string): boolean {
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
+      const willow=willowGateProof(p.def,flag,p.save);
+      if(willow!==undefined)return willow;
       const emptyNest=emptyNestGateProof(p.def,flag,p.save);
       if(emptyNest!==undefined)return emptyNest;
       const split=splitShoreGateProof(p.def,flag,p.save);

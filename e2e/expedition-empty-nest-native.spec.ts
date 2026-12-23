@@ -16,10 +16,10 @@ test('Гнездо: из настоящих Проток туда и обрат�
   const j=await reedBoot(page,SPLIT_ROOM,{abilities:['double'],visited:[REED,POST,SPLIT_ROOM],flags:observed});await j.boot();
   const before=reedInventory(await j.save());await splitHighToNest(j);
   await j.capture(info,'155-authentic-d564-entrance-no-aggression');
-  expect(await readNest(page)).toMatchObject({shape:NEST_SHAPE,abilities:['double'],willowStone:true,unrelated:[],hp:5,wet:false,
+  expect(await readNest(page)).toMatchObject({shape:NEST_SHAPE,abilities:['double'],willowStone:false,unrelated:[],hp:5,wet:false,
     clip:false,claim:0,carry:{carrying:false,arrival:0,losses:0},boar:{phase:'patrol'}});
   const map=await splitTopology(page);
-  expect(map.doors).toEqual([SPLIT_ROOM]);expect(map.travel).not.toContain(WILLOW);expect(map.travel).not.toContain(NEST);
+  expect([...map.doors].sort()).toEqual([SPLIT_ROOM,WILLOW].sort());expect(map.travel).not.toContain(WILLOW);expect(map.travel).not.toContain(NEST);
   await nestIntoSplit(j);await climbSplitWest(j);
   expect(reedInventory(await j.save())).toEqual(before);
   await j.capture(info,'155-real-return-d565-and-up-original-split-bank');
@@ -43,14 +43,14 @@ test('Гнездо: прутья действительно несутся по 
   await twigToPerch(j);await j.capture(info,'155-grounded-empty-perch-before-weaving');
   await j.drive([U],1);
   const now=await readNest(page),paid=await j.save();
-  expect(now).toMatchObject({claim:1,hp:5,wet:false,deaths:0,willowStone:true,unrelated:[],
+  expect(now).toMatchObject({claim:1,hp:5,wet:false,deaths:0,willowStone:false,unrelated:[],
     carry:{carrying:false,losses:0},writes:loaded.writes+1,toast:expect.stringContaining('The twigs are secure')});
   expect(now.carry!.arrival).toBeGreaterThan(0);
   expect(Object.entries(now.flags).filter(([k,v])=>loaded.flags[k]!==v)).toEqual([[NEST_PAYOFF,1]]);
   expect(reedInventory(paid)).toEqual(reedInventory(before));
   await j.drive([],45);await j.drive([U],1);await j.drive([],5);
   expect(await readNest(page)).toMatchObject({claim:1,writes:loaded.writes+1,carry:{arrival:0}});
-  expect((await splitTopology(page)).doors).toEqual([SPLIT_ROOM]);
+  expect([...(await splitTopology(page)).doors].sort()).toEqual([SPLIT_ROOM,WILLOW].sort());
   await j.capture(info,'155-finished-local-perch-bird-visible-no-fake-door');
   await j.walk(23.5,.22);await j.stand(NEST,11);
   await j.capture(info,'155-repaired-bird-unobstructed-by-hero-or-prompt');
@@ -84,7 +84,7 @@ test('Гнездо: упавшие прутья можно взять занов
   expect(await readNest(page)).toMatchObject({claim:0,hp:5,carry:{carrying:true,losses:1},writes:init});
 });
 
-test('Гнездо: старый неподтверждённый адрес и местный ремонт не дают забытый переход к Иве или Старице',async({page})=>{
+test('Гнездо: старый неподтверждённый адрес и местный ремонт не заменяют посещение Гнезда',async({page})=>{
   const j=await reedBoot(page,NEST,{abilities:['double'],visited:[POST,REED,SPLIT_ROOM],coins:128,
     flags:{...observed,[NEST_PAYOFF]:1,'q:tugai_survey':2,t_survey_route:1}});
   await j.boot();const state=await readFlume(page,true),s=await j.save();

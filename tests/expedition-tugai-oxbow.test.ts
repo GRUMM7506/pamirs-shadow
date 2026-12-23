@@ -176,26 +176,31 @@ test('right pool holds real low air, then the other bank can enter the refuge',(
   expect([j.p.hp,j.p.player.air],j.status()).toEqual([5,600]);
 });
 
-test('the two present seams are exact; completed and no-kit saves cannot reveal the future Willow door',async()=>{
+test('the live three Oxbow seams are exact and Willow only opens with genuine Double',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
+  const {makeTugaiOxbow}=await import('../src/world/expedition-tugai-oxbow');
   const {roomInfos}=await import('../src/ui/worldmap');
   const {T}=await import('../src/engine/tilemap');
   const r=EXPEDITION.find(e=>e.id==='t_oxbow')!;
   expect([r.x,r.y,r.footprint]).toEqual([11,12,['1000','1111','0001']]);
-  const {map}=parseRoom(r);
+  const {map}=parseRoom(r),closed=parseRoom(makeTugaiOxbow(true,true)).map;
   for(const b of boundaries(r))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),[x,y].join()).toBe((y===0&&x>=13&&x<=16)||(x===119&&y>=23&&y<=27)?T.EMPTY:T.SOLID);
+    const existing=(y===0&&x>=13&&x<=16)||(x===119&&y>=23&&y<=27);
+    const willow=y===50&&x>=103&&x<=106;
+    expect(map.get(x,y),[x,y].join()).toBe(existing||willow?T.EMPTY:T.SOLID);
+    expect(closed.get(x,y),[x,y].join()).toBe(existing?T.EMPTY:T.SOLID);
   }
   expect(roomInfos().get(r.id)?.hintedSecrets).toEqual([]);
-  expect(EXPEDITION.some(room=>room.id==='t_willow')).toBe(false);
   for(const full of [false,true]){
     const s=newSave();
-    if(full){s.abilities=['double','dash'];s.flags['boss:albasty']=1;}
-    const w=fixture(s,'t_oxbow',104.5,46.375,false);w.tick(14);w.tick(65,'down');w.tick(1,'down','jump');w.tick(35);
-    expect(w.p.def.id).toBe(r.id);
-    expect(w.p.save.collected).toEqual([]);
+    if(full)s.abilities=['double'];
+    const w=fixture(s,'t_oxbow',104.5,45.375,false);w.tick(14);
+    w.until(()=>w.p.player.onGround&&foot(w)===48,100,'down');w.tick(3);
+    w.until(()=>full?w.p.def.id==='t_willow':w.p.player.onGround&&foot(w)===50,90,'down');
+    expect(w.p.def.id).toBe(full?'t_willow':r.id);
+    expect([w.p.hp,w.p.save.collected,w.p.save.flags['boss:albasty']]).toEqual([5,[],undefined]);
   }
 });
 

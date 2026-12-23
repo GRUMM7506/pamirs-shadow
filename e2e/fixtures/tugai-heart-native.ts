@@ -44,7 +44,8 @@ export const readHeart=(page:Page)=>page.evaluate(({hero,flag,rewards,oxbow,will
   const preview=(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null;
   return {room:p.def.id,x:z.cx/tile,y:z.cy/tile,feet:z.bottom/tile,ground:z.onGround,wet:z.inWater,
     headWet:p.map.at(z.cx,z.body.y+2)===water,air:z.air,locked:p.lockedDoors,preview,
-    willStayStone:p.def.id===oxbow&&willow.every(x=>p.map.get(x,50)===stone),
+    willowClosed:p.def.id===oxbow&&willow.every(x=>p.map.get(x,50)!==stone)&&
+      gates.some(g=>g.flag==='ab:double'&&g.x===103&&g.y===50&&g.w===4&&g.h===1&&g.active),
     armor:p.save.difficulty,abilities:p.save.abilities,hp:p.hp,hits:p.hitsTaken,deaths:p.save.deaths,checkpoint:p.save.saveId,
     coins:p.save.coins,light:p.light,lightMax:p.save.lightMax,lighting:p.lighting,sense:p.save.equipped.includes('sense'),
     cover:p.fakeAlpha,collected:p.save.collected,bosses:p.save.bosses,visits:p.save.visited,writes:w.__dripSaveWrites,
