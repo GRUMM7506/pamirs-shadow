@@ -1,3 +1,5 @@
+import { CLOUD_PASTURE_LAYOUT,isAuthoredCloudPasture } from '../world/cloud-pasture-route';
+import { CloudLookout } from './entities/cloud-lookout';
 import { SHEARS_LAYOUT,isAuthoredShears } from '../world/shears-route';
 import { ShearsYard } from './entities/shears-yard';
 import { SATCHEL_LAYOUT,isAuthoredSatchel } from '../world/satchel-route';
@@ -145,6 +147,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'cloudLookout': {
+      const [sx,sy]=CLOUD_PASTURE_LAYOUT.lookout;
+      if(!expedition||atlas||p.rush||!isAuthoredCloudPasture(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new CloudLookout();
+    }
     case 'shearsYard': {
       const [sx,sy]=SHEARS_LAYOUT.station;
       if(!expedition||atlas||p.rush||!isAuthoredShears(p.def)||x!==sx||y!==sy||

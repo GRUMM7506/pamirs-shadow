@@ -1,3 +1,6 @@
+import { cloudPastureArchitecture } from '../gfx/expedition-cloud-pasture';
+import { CLOUD_PASTURE_ROOM,isAuthoredCloudPasture } from '../world/cloud-pasture-route';
+import { cloudPastureAllows,cloudPasturePair,cloudPastureLinked,cloudPastureCrossing,cloudPastureCheckpoint,cloudPastureCheckpointFallback } from '../story/expedition-cloud-pasture-route';
 import { shearsArchitecture } from '../gfx/expedition-shears';
 import { SHEARS_ROOM,isAuthoredShears } from '../world/shears-route';
 import { shearsAllows,shearsPair,shearsLinked,shearsCrossing,shearsCheckpoint,shearsCheckpointFallback } from '../story/expedition-shears-route';
@@ -792,6 +795,10 @@ export class Play implements Scene, PlayerHost {
     const stepNeighbors={rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)};
     const satchelNeighbors={step:getRoom(STEP_ROOM),satchel:getRoom(SATCHEL_ROOM)};
     const shearsNeighbors={satchel:getRoom(SATCHEL_ROOM),shears:getRoom(SHEARS_ROOM)};
+    const cloudNeighbors={shears:getRoom(SHEARS_ROOM),cloud:getRoom(CLOUD_PASTURE_ROOM)};
+    const recoverCloudPasture=expedition&&!atlas&&!this.rush&&entry==='save'&&id===CLOUD_PASTURE_ROOM&&
+      !cloudPastureCheckpoint(this.save,cloudNeighbors.shears,cloudNeighbors.cloud);
+    if(recoverCloudPasture)id=this.save.room=this.save.saveId=cloudPastureCheckpointFallback(this.save,getRoom(this.save.saveId),cloudNeighbors.shears,shearsNeighbors.satchel,satchelNeighbors.step,stepNeighbors);
     const recoverShears=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SHEARS_ROOM&&
       !shearsCheckpoint(this.save,shearsNeighbors.satchel,shearsNeighbors.shears);
     if(recoverShears)id=this.save.room=this.save.saveId=shearsCheckpointFallback(this.save,getRoom(this.save.saveId),shearsNeighbors.satchel,satchelNeighbors.step,stepNeighbors);
@@ -1075,6 +1082,8 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(cloudPasturePair(def,next))return cloudPastureAllows(this.save)&&cloudPastureLinked(
+          def.id===SHEARS_ROOM?def:next,def.id===SHEARS_ROOM?next:def);
         if(shearsPair(def,next))return shearsAllows(this.save)&&shearsLinked(
           def.id===SATCHEL_ROOM?def:next,def.id===SATCHEL_ROOM?next:def);
         if(satchelPair(def,next))return satchelAllows(this.save)&&satchelLinked(
@@ -1191,7 +1200,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...ngExtras(this));
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1278,12 +1287,14 @@ export class Play implements Scene, PlayerHost {
           id===ASHT_FOLD_ROOM?woolFoldResume(this.save,getRoom(WOOL_ROOM),woolNeighbors.fold):undefined):undefined;
       const stepStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===STEP_ROOM?
         saltStepCheckpoint(this.save,getRoom(id),stepNeighbors):undefined;
+      const cloudStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===CLOUD_PASTURE_ROOM?
+        cloudPastureCheckpoint(this.save,cloudNeighbors.shears,cloudNeighbors.cloud):undefined;
       const shearsStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SHEARS_ROOM?
         shearsCheckpoint(this.save,shearsNeighbors.satchel,shearsNeighbors.shears):undefined;
       const satchelStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SATCHEL_ROOM?
         satchelCheckpoint(this.save,satchelNeighbors.step,satchelNeighbors.satchel):undefined;
       const clayStand=id===CLAY_ROOM?clayArchive?.stand:undefined;
-      const restore=shearsStand?{x:shearsStand[0]+.5,floor:shearsStand[1]+1}:satchelStand?{x:satchelStand[0]+.5,floor:satchelStand[1]+1}:stepStand?{x:stepStand[0]+.5,floor:stepStand[1]+1}:woolStand?{x:woolStand[0]+.5,floor:woolStand[1]+1}:clayStand?{x:clayStand[0]+.5,floor:clayStand[1]+1}:archivedTurn?{x:74.5,floor:5}:archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
+      const restore=cloudStand?{x:cloudStand[0]+.5,floor:cloudStand[1]+1}:shearsStand?{x:shearsStand[0]+.5,floor:shearsStand[1]+1}:satchelStand?{x:satchelStand[0]+.5,floor:satchelStand[1]+1}:stepStand?{x:stepStand[0]+.5,floor:stepStand[1]+1}:woolStand?{x:woolStand[0]+.5,floor:woolStand[1]+1}:clayStand?{x:clayStand[0]+.5,floor:clayStand[1]+1}:archivedTurn?{x:74.5,floor:5}:archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
         ? {x:BAT_HALL_LAYOUT.vadim.x+3.5,floor:BAT_HALL_LAYOUT.vadim.y+1}
         : recoverFaultToMarks?{x:TRAIL_MARKS_LAYOUT.crystal.x-.5,floor:TRAIL_MARKS_LAYOUT.shelterFloor}
           : recoverMirrorToFault?{x:TRAIL_FAULT_LAYOUT.refill.x-1.5,floor:TRAIL_FAULT_LAYOUT.refill.y+1}:null;
@@ -1301,7 +1312,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverCloudPasture || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1581,6 +1592,14 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    // The pasture's real ambient wind can carry a stationary newcomer back
+    // over this one threshold. A return is intentional, not a room-bounce
+    // from a gust. Keep the same physical lip, velocity and input elsewhere.
+    if(expedition&&!atlas&&!this.rush&&cloudPasturePair(this.def,next)&&
+      (!cloudPastureAllows(this.save)||!cloudPastureCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))||
+        (this.def.id===CLOUD_PASTURE_ROOM&&dir==='l'&&!this.input.down('left')))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
     }
     if(expedition&&!atlas&&!this.rush&&shearsPair(this.def,next)&&
       (!shearsAllows(this.save)||!shearsCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
@@ -2339,7 +2358,8 @@ export class Play implements Scene, PlayerHost {
     const woolArt=expedition&&!atlas&&!this.rush?woolArchitecture(this.def,getRoom(WOOL_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),salt:getRoom(ASHT_SALT_ROOM),fold:getRoom(ASHT_FOLD_ROOM)},kilnArt||undefined):kilnArt;
     const stepArt=expedition&&!atlas&&!this.rush?saltStepArchitecture(this.def,getRoom(STEP_ROOM),{rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)},woolArt||undefined):woolArt;
     const satchelArt=expedition&&!atlas&&!this.rush?satchelArchitecture(this.def,getRoom(STEP_ROOM),getRoom(SATCHEL_ROOM),stepArt||undefined):stepArt;
-    const authoredArt=expedition&&!atlas&&!this.rush?shearsArchitecture(this.def,getRoom(SATCHEL_ROOM),getRoom(SHEARS_ROOM),satchelArt||undefined):satchelArt;
+    const shearsArt=expedition&&!atlas&&!this.rush?shearsArchitecture(this.def,getRoom(SATCHEL_ROOM),getRoom(SHEARS_ROOM),satchelArt||undefined):satchelArt;
+    const authoredArt=expedition&&!atlas&&!this.rush?cloudPastureArchitecture(this.def,getRoom(SHEARS_ROOM),getRoom(CLOUD_PASTURE_ROOM),shearsArt||undefined):shearsArt;
     if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: authoredArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

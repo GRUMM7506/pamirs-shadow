@@ -2,7 +2,7 @@ import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {verifyBlocked} from './fixtures/flume-native';
 import {isApparentCollision} from './fixtures/salt-step-native';
-import {D,J,L,U} from './fixtures/well-native';
+import {D,J,L,R,U} from './fixtures/well-native';
 import {
   bodySnapshot,CLOUD,GAUGE,HISTORIC_KIT,ROCK,SATCHEL,SHEARS,SHEARS_MOUTHS,SPUR,STEP,STEP_KIT,WEST,WHEEL,
   quietUntil,satchelWholeAscent,SETTLED,shearsBoot,shearsRead,shearsReturn,stepAt,stepRead,toStation,
@@ -37,18 +37,17 @@ test('169 Shears: raw archived address without known real visit falls back to it
   await j.capture(info,'169-stale-unvisited-Shears-recovers-to-dry-Satchel');
 });
 
-test('169 Shears: genuine archive stays on a dry authored stance and both future boundaries still physically solid',async({page},info)=>{
-  const j=await shearsBoot(page,SHEARS,{visited:[GAUGE,ROCK,STEP,SATCHEL,SHEARS],
-    abilities:['wall','double','dash','swim','pogo','light','hook'],flags:{[WEST]:1,'boss:khurshed':1,a_shears_settled:1}});
+test('169 Shears: Cloud is now physically guarded without Wall, Nomad Wheel remains stone',async({page},info)=>{
+  const j=await shearsBoot(page,SHEARS,{visited:[GAUGE,ROCK,STEP,SATCHEL,SHEARS],saveId:SATCHEL,
+    abilities:['double','dash','swim','pogo','light','hook'],flags:{[WEST]:1,'ab:wall':1,'boss:khurshed':1,a_shears_settled:1}});
   await j.boot();
+  await verifyBlocked(j,{room:SHEARS,x:114.5,feet:11,gate:SHEARS_MOUTHS.cloud,side:'right',input:[R],other:CLOUD});
   const s=await stepRead(page,[SHEARS_MOUTHS.cloud,SHEARS_MOUTHS.wheel],true);
-  expect(s).toMatchObject({room:SHEARS,grounded:true,hp:5,wet:false,deaths:0});
-  expect(s.tiles).toEqual([Array(5).fill(T.SOLID),Array(4).fill(T.SOLID)]);
-  for(const y of [6,7,8,9,10])expect(await isApparentCollision(page,[119,y,1,1])).toBe(true);
+  expect(s.tiles).toEqual([Array(5).fill(T.EMPTY),Array(4).fill(T.SOLID)]);
   for(const x of [103,104,105,106])expect(await isApparentCollision(page,[x,50,1,1])).toBe(true);
   expect(s.visits).not.toContain(CLOUD);expect(s.visits).not.toContain(WHEEL);
   expect([CLOUD,WHEEL]).not.toContain(s.preview);
-  await j.capture(info,'169-no-future-Cloud-or-Nomad-Wheel');
+  await j.capture(info,'169-new-Cloud-shutter-real-and-Nomad-Wheel-stone');
 });
 
 test('169 Shears: complete real first old Step → Satchel → tall owned spine → Shears → Step before any rhythm or bag repair',async({page},info)=>{
