@@ -1,3 +1,5 @@
+import { SHEARS_LAYOUT,isAuthoredShears } from '../world/shears-route';
+import { ShearsYard } from './entities/shears-yard';
 import { SATCHEL_LAYOUT,isAuthoredSatchel } from '../world/satchel-route';
 import { ShepherdSatchel } from './entities/shepherd-satchel';
 import { STEP_LAYOUT,isAuthoredSaltStep } from '../world/salt-step-route';
@@ -143,6 +145,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'shearsYard': {
+      const [sx,sy]=SHEARS_LAYOUT.station;
+      if(!expedition||atlas||p.rush||!isAuthoredShears(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new ShearsYard();
+    }
     case 'shepherdSatchel': {
       const [sx,sy]=SATCHEL_LAYOUT.bag;
       if(!expedition||atlas||p.rush||!isAuthoredSatchel(p.def)||x!==sx||y!==sy||

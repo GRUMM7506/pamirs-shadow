@@ -2,7 +2,7 @@ import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {verifyBlocked} from './fixtures/flume-native';
 import {riseLine,TRUE} from './fixtures/line-native';
-import {advanceTo,backDownToOldRockCatch,climbStepShaft,isApparentCollision,leaveStepToRock,realRockWallEntry} from './fixtures/salt-step-native';
+import {advanceTo,backDownToOldRockCatch,climbStepShaft,leaveStepToRock,realRockWallEntry} from './fixtures/salt-step-native';
 import {J,L,R,U} from './fixtures/well-native';
 import {
   backToLowerSatchelMouth,bodySnapshot,crossIntoSatchel,doorAt,FREED,GAUGE,HISTORIC_KIT,MOUTHS,readBag,reachShelf,reachStrap,returnToStep,ROCK,SATCHEL,satchelBoot,
@@ -85,20 +85,18 @@ test('168 Satchel: unknown archived address does not create a legal visit or tel
   await j.capture(info,'168-stale-Satchel-recovers-to-actually-known-Step');
 });
 
-test('168 Satchel: stable real archived lower stance, no future Shears even with full late kit',async({page},info)=>{
-  const j=await satchelBoot(page,SATCHEL,{visited:[STEP,SPUR,SATCHEL],
-    abilities:['wall','double','dash','pogo','swim','light','hook'],flags:{[WEST]:TRUE,'boss:khurshed':1,a_water_flowing:1}});
-  await j.boot();const before=await stepAt(j,SATCHEL,79);
-  expect(before.x).toBeCloseTo(145.5,0);
+test('168 Satchel: real Shears roof remains physically guarded without owned Wall and unvisited view stays private',async({page},info)=>{
+  const j=await satchelBoot(page,SATCHEL,{visited:[STEP,SPUR,SATCHEL],saveId:STEP,
+    abilities:['double','dash','pogo','swim','light','hook'],flags:{[WEST]:TRUE,'ab:wall':1,'boss:khurshed':1,a_water_flowing:1}});
+  await j.boot();
+  expect((await stepRead(page)).visits).not.toContain(SHEARS);
+  await verifyBlocked(j,{room:SATCHEL,x:164.5,feet:4,gate:MOUTHS.shears,side:'up',input:[J],other:SHEARS});
   const s=await stepRead(page,[MOUTHS.shears],true);
-  expect(s.tiles).toEqual([Array(4).fill(T.SOLID)]);
-  for(const x of [163,164,165,166])expect(await isApparentCollision(page,[x,0,1,1])).toBe(true);
-  const layout=await shapeRead(page);
-  expect(layout.footprint).toEqual(['011111','010000','110000','010000','011110']);
+  expect(s.tiles).toEqual([Array(4).fill(T.EMPTY)]);
+  expect(s.gates).toContainEqual(doorAt(MOUTHS.shears,true));
   expect(s.visits).not.toContain(SHEARS);expect(s.preview).not.toBe(SHEARS);
-  await returnToStep(j);
-  expect(bodySnapshot(await stepAt(j,STEP,11))).toEqual(bodySnapshot(before));
-  await j.capture(info,'168-no-future-Shears-preview-or-created-progress');
+  expect((await shapeRead(page)).footprint).toEqual(['011111','010000','110000','010000','011110']);
+  await j.capture(info,'168-Shears-now-linked-but-actual-owned-Wall-still-required');
 });
 
 test('168 Satchel: bad leap and late slip land dry; only grounded Up from the actual strap frees the bag once',async({page,browser,baseURL},info)=>{

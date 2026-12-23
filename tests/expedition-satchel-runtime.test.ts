@@ -1,3 +1,5 @@
+import {SHEARS_GATE,SHEARS_ROOM} from '../src/world/shears-route';
+import {makeSatchel} from '../src/world/expedition-satchel';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -105,9 +107,14 @@ test('168 exact reciprocal side seam and physical positions need learned Wall an
   expect([satchelCrossing(step,satchel,'l',29,8),satchelCrossing(satchel,step,'r',150,76)]).toEqual([true,true]);
   expect([satchelCrossing(step,satchel,'r',29,8),satchelCrossing(step,satchel,'l',28,8),
     satchelCrossing(satchel,step,'r',150,79)]).toEqual([false,false,false]);
-  expect(roomInfos().get(SATCHEL_ROOM)?.doors.map(d=>d.to)).toEqual([STEP_ROOM]);
+  expect(roomInfos().get(SATCHEL_ROOM)?.doors.map(d=>d.to).sort()).toEqual([STEP_ROOM,SHEARS_ROOM].sort());
   expect(travelStops([SATCHEL_ROOM]).some(t=>t.id===SATCHEL_ROOM)).toBe(false);
-  for(let x=S.future[0];x<=S.future[1];x++)expect(satchel.rows[S.future[2]]?.[x]).toBe('#');
+  const unlinked=makeSatchel(true);
+  for(let x=S.future[0];x<=S.future[1];x++){
+    expect(unlinked.rows[S.future[2]]?.[x]).toBe('#');
+    expect(satchel.rows[S.future[2]]?.[x]).toBe('.');
+  }
+  expect(satchel.ents?.filter(e=>e.type==='gate'&&e.x===S.future[0]&&e.y===S.future[2]).map(e=>[e.w,e.h,e.flag])).toEqual([[4,1,SHEARS_GATE]]);
 
   const s=slot();expect(satchelAllows(s)).toBe(true);
   s.flags['ab:wall']=1;s.flags[SATCHEL_GATE]=1;s.abilities=['double','light'];

@@ -1,3 +1,4 @@
+import { shearsGateProof } from '../../story/expedition-shears-route';
 import { satchelGateProof } from '../../story/expedition-satchel-route';
 import { saltStepGateProof } from '../../story/expedition-salt-step-route';
 import { woolGateProof } from '../../story/expedition-wool-route';
@@ -195,6 +196,8 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
+      const shears=shearsGateProof(p.def,flag,p.save,at);
+      if(shears!==undefined)return shears;
       const satchel=satchelGateProof(p.def,flag,p.save,at);
       if(satchel!==undefined)return satchel;
       const saltStep=saltStepGateProof(p.def,flag,p.save,at);
