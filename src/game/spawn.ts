@@ -1,3 +1,6 @@
+import { OpticsShaftControl, OpticsShaftStatus } from './entities/optics-shaft';
+import { LENS_GATE, LENS_LAYOUT, isAuthoredLens } from '../world/lens-route';
+import { isAuthoredObservatory } from '../world/expedition-observatory';
 import { NestLedgeLantern } from './entities/nest-ledge-lantern';
 import { LOW_LAYOUT, isAuthoredLow } from '../world/low-route';
 import { VaneDock, VaneMeasure } from './entities/shepherd-vane';
@@ -108,6 +111,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'lensShutterControl': {
+      const [tx,ty]=LENS_LAYOUT.control,[left,right,row]=LENS_LAYOUT.star.star;
+      return expedition&&!atlas&&!p.rush&&isAuthoredObservatory(p.def)&&x===tx&&y===ty&&
+        p.def.ents?.some(e=>e.type==='gate'&&e.flag===LENS_GATE&&e.x===left&&e.y===row&&e.w===right-left+1)
+        ?new OpticsShaftControl(LENS_LAYOUT.control):null;
+    }
+    case 'lensShaftSignal':
+    case 'lensShaftShutter': {
+      const [tx,ty]=def.type==='lensShaftSignal'?LENS_LAYOUT.signal:LENS_LAYOUT.shutter;
+      return expedition&&!atlas&&!p.rush&&isAuthoredLens(p.def)&&x===tx&&y===ty&&
+        isSolid(p.map.get(x,y+1))?new OpticsShaftStatus(x,y):null;
+    }
     case 'nestLedgeLantern': {
       const [tx,ty]=LOW_LAYOUT.lantern;
       return expedition&&!atlas&&!p.rush&&isAuthoredLow(p.def)&&x===tx&&y===ty?new NestLedgeLantern():null;

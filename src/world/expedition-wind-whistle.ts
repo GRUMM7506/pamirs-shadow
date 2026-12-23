@@ -1,3 +1,4 @@
+import {LENS_GATE,LENS_LAYOUT} from './lens-route';
 import { TILE } from '../config';
 import { build } from './expedition-build';
 import { FABRIC_SAIL_ROOM,fabricSailCheckpoint } from './expedition-fabric-sail';
@@ -44,8 +45,10 @@ const chambers:readonly Box[]=[
   [114,3,139,15],[121,10,144,44],
 ];
 
-function stoneFor(bowl:boolean):Box[] {
-  const air=bowl?[...chambers,[141,38,148,44] as Box]:chambers;
+export const WHISTLE_LENS_TREADS=[[8,15,10],[8,11,13],[12,15,16],[8,11,19],[12,15,22],[8,11,25]] as const;
+function stoneFor(bowl:boolean,lens:boolean):Box[] {
+  const air=[...chambers,...(bowl?[[141,38,148,44] as Box]:[]),
+    ...(lens?[[8,10,15,27] as Box,[1,23,15,27] as Box]:[])];
   const stone:Box[]=[];
   for(let y=1;y<3*CELL_H-1;y++){
     const solid=(x:number)=>WIND_WHISTLE_MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'
@@ -60,7 +63,7 @@ function stoneFor(bowl:boolean):Box[] {
   return stone;
 }
 
-export function makeWindWhistle(sailLink=false,bowlLink=false):RoomDef {
+export function makeWindWhistle(sailLink=false,bowlLink=false,lensLink=false):RoomDef {
   const openings:Box[]=[], ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'sign',x:25,y:9,wall:true,
@@ -89,11 +92,17 @@ export function makeWindWhistle(sailLink=false,bowlLink=false):RoomDef {
     openings.push([x,t,x,b]);
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:WIND_WHISTLE_GATE,style:'shutter'});
   }
+  if(lensLink){
+    const [x,t,b]=LENS_LAYOUT.whistle.whistle;
+    openings.push([x,t,x,b]);
+    ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:LENS_GATE,style:'shutter'});
+  }
   return build(WIND_WHISTLE_ROOM,'Свисток смены',17,-18,[...WIND_WHISTLE_MASK],{
     piers:[],sealBoundaries:true,
-    blocks:[...stoneFor(bowlLink),[33,10,39,15],[46,8,53,15],[54,10,58,15],[69,10,71,15],[78,10,96,15],[114,10,122,15]],
+    blocks:[...stoneFor(bowlLink,lensLink),[33,10,39,15],[46,8,53,15],[54,10,58,15],[69,10,71,15],[78,10,96,15],[114,10,122,15]],
     steps:[
       [...a.entryCatch],...(sailLink?[[...a.roofStep]] as [number,number,number][]:[]),
+      ...(lensLink?WHISTLE_LENS_TREADS.map(([l,r,f]):[number,number,number]=>[l,r,f]):[]),
       [39,42,13],[72,75,13],
       [124,135,14],[132,143,19],[125,135,24],[132,143,29],[125,135,34],[132,143,39],
     ],openings,

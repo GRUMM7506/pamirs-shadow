@@ -1,3 +1,4 @@
+import { opticsShaftGateProof } from '../../story/expedition-optics-shaft-checkpoint';
 import { nestLedgeGateProof } from '../../story/expedition-nest-ledge-checkpoint';
 import { shepherdVaneGateProof } from '../../story/expedition-shepherd-vane-checkpoint';
 import { dryingBrakeGateProof } from '../../story/expedition-drying-brake-checkpoint';
@@ -176,6 +177,8 @@ export function gateOpen(p: Play, flag: string): boolean {
       if(vane!==undefined)return vane;
       const low=nestLedgeGateProof(p.def,flag,p.save);
       if(low!==undefined)return low;
+      const lens=opticsShaftGateProof(p.def,flag,p.save);
+      if(lens!==undefined)return lens;
     }
     if(!p.rush){
       const sill=isAuthoredSill(p.def);

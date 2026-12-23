@@ -1155,11 +1155,12 @@ test('Свисток смены: настоящий люк в обе сторо�
     await j.walk(x);await j.tick(13);await feet(j,whistle,f);
   }
   await j.walk(140.5);await feet(j,whistle,45);
-  const stillStone=await page.evaluate(()=>{
+  const stillLocked=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [23,24,25,26,27].map(y=>p.map.get(0,y));
+    return [23,24,25,26,27].every(y=>p.map.get(0,y)===0)&&
+      p.map.solids.some(s=>s.active&&!s.oneWay&&s.x===0&&s.y===23*16&&s.w===16&&s.h===5*16);
   });
-  expect(stillStone).toEqual(Array(5).fill(1));
+  expect(stillLocked).toBe(true);
   await j.snapshot(info,'060-windward-view');
   async function doubleHop(){
     await j.keys([jump],19,1);await j.keys([jump],38,12);
@@ -2273,7 +2274,9 @@ function peakState(page:Page){
     return {room:p.def.id,locked:p.lockedDoors,boss:boss?{
       hp:boss.hp,awake:boss.awake,intro:boss.introT,windup:boss.windup,x:boss.cx/16,death:boss.dyingT,
     }:null,shutter:p.map.solids.find(s=>s.x===156*16&&s.y===6*16&&!s.oneWay)?.active,
-      sealed:[43,44,45,46].every(x=>p.map.get(x,33)===1),starGeometry:[6,7,8,9,10].every(y=>p.map.get(209,y)===0),
+      campGeometry:[43,44,45,46].every(x=>p.map.get(x,33)===0),
+      campLocked:p.map.solids.find(s=>s.x===43*16&&s.y===33*16&&s.w===4*16&&s.h===16&&!s.oneWay)?.active,
+      starGeometry:[6,7,8,9,10].every(y=>p.map.get(209,y)===0),
       starLocked:p.map.solids.find(s=>s.x===209*16&&s.y===6*16&&!s.oneWay)?.active};
   });
 }
@@ -2321,7 +2324,7 @@ test('Пик: настоящий вход, возврат до агро, поб�
   await peakChasmClimb(page,j);
   await enterPeak073(j);
   await j.walk(174);
-  expect(await peakState(page)).toMatchObject({locked:false,boss:{awake:false},shutter:false,sealed:true});
+  expect(await peakState(page)).toMatchObject({locked:false,boss:{awake:false},shutter:false,campGeometry:true,campLocked:true});
   await j.snapshot(info,'073-dry-precombat-shelf');
   await returnPeak073(j);
   await enterPeak073(j);
@@ -2393,7 +2396,7 @@ test('Пик: настоящий вход, возврат до агро, поб�
   // Replay the real hatch from the last safe deck; fight and reward are absent.
   await j.fixture(chasm072,74.5,4);await j.tick(12);
   await enterPeak073(j);
-  expect(await peakState(page)).toMatchObject({locked:false,boss:null,shutter:false,sealed:true});
+  expect(await peakState(page)).toMatchObject({locked:false,boss:null,shutter:false,campGeometry:true,campLocked:false});
   expect(await j.raw()).toEqual(won);
 });
 
@@ -2420,7 +2423,7 @@ for(const old of ['flag','list'] as const)test('Пик: старый форма�
   await feet(j,peak073,14);
   const before=await j.raw();
   await j.walk(152);await feet(j,peak073,14);
-  expect(await peakState(page)).toMatchObject({locked:false,boss:null,shutter:false,sealed:true});
+  expect(await peakState(page)).toMatchObject({locked:false,boss:null,shutter:false,campGeometry:true,campLocked:false});
   await returnPeak073(j);
   await enterPeak073(j);
   await resume069(page,j);await feet(j,peak073,14);
@@ -2481,11 +2484,12 @@ async function sceneDialog074(page:Page){
     return m?.script?{line:m.i,length:m.script.length,text:m.script[m.i??0]?.text}:null;
   });
 }
-async function observatoryOnlyEaves075(page:Page){
+async function observatoryNativeUnopenedShaft152(page:Page){
   return page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return [40,41,42,43,44].every(y=>p.map.get(89,y)===0)&&
-      [43,44,45,46].every(x=>p.map.get(x,17)===1)&&
+      [43,44,45,46].every(x=>p.map.get(x,17)===0)&&
+      p.map.solids.some(s=>s.active&&!s.oneWay&&s.x===43*16&&s.y===17*16&&s.w===4*16&&s.h===16)&&
       [73,74,75,76].every(x=>p.map.get(x,67)===1);
   });
 }
@@ -2508,7 +2512,7 @@ test('Обсерватория: победа старым списком, вза
   expect(await peakState(page)).toMatchObject({boss:null,starGeometry:true,starLocked:false});
   await enterObservatory074(j);
   expect(await j.preview()).toBe(peak073);
-  expect(await observatoryOnlyEaves075(page)).toBe(true);
+  expect(await observatoryNativeUnopenedShaft152(page)).toBe(true);
   await farhodFloor074(j);
   await j.snapshot(info,'074-dome-and-farhod');
   expect(await sceneDialog074(page)).toBeNull(); // No forced meeting on entry.
@@ -2551,7 +2555,7 @@ test('Обсерватория: старый флаг открывает обе 
   await page.waitForFunction(()=>!!((window as unknown as W).__game.scene as Play).modal);
   await finishScene074(page,j);
   expect((await j.raw()).flags[farhodQuest074]).toBeUndefined();
-  expect(await observatoryOnlyEaves075(page)).toBe(true);
+  expect(await observatoryNativeUnopenedShaft152(page)).toBe(true);
   await leaveObservatory074(j);
 });
 
@@ -2566,7 +2570,7 @@ test('Обсерватория: невыигранный Пик закрыт в 
   await j.fixture(observatory074,32.5,45);await j.tick(8);
   expect(await j.preview()).toBeUndefined();
   await j.keys([left],45,18);await feet(j,observatory074,45);
-  expect(await observatoryOnlyEaves075(page)).toBe(true);
+  expect(await observatoryNativeUnopenedShaft152(page)).toBe(true);
 });
 
 test('Обсерватория: одна лампа без Нити не создаёт поручения и не меняет старый архивный прогресс',async({page})=>{

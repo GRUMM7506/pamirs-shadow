@@ -1,3 +1,5 @@
+import { LENS_GATE,LENS_LAYOUT,LENS_ROOM,isAuthoredLens } from './lens-route';
+import { opticsShaftLinked } from '../story/expedition-optics-shaft-checkpoint';
 import { MILL_ROOF_LAYOUT,isAuthoredMillRoof } from './expedition-mill-roof';
 import { LOW_LAYOUT,isAuthoredLow } from './low-route';
 import { isAuthoredBrake } from './brake-route';
@@ -594,6 +596,7 @@ export function validateWorld(
   });
   if (errors.length) return { errors, warnings, order: [], reachableRooms: 0, totalRooms: rooms.length, stats: {} };
   const flume = rooms.find(r=>r.id===FLUME_ROOM);
+  const lens = rooms.find(r=>r.id===LENS_ROOM);
   const measurePivot = rooms.find(r => r.id === MEASURE_PIVOT);
   const measureWorkshop = rooms.find(isAuthoredMeasureRoom);
   const vrooms = rooms.map(buildVRoom);
@@ -884,6 +887,11 @@ export function validateWorld(
         r.ents.filter(x=>x.type==='flumeDrive').length===1&&flumeLinked(flume,r.def,'wheel')&&
         r.tiles[(e.y+1)*r.w+e.x]===T.SOLID&&r.tiles[e.y*r.w+e.x]===T.EMPTY&&r.tiles[(e.y-1)*r.w+e.x]===T.EMPTY)
         keyItems.push({room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+FLUME_DRIVE_FLAG,need:'ab:swim'});
+      if(e.type==='lensShutterControl'&&isAuthoredObservatory(r.def)&&
+        e.x===LENS_LAYOUT.control[0]&&e.y===LENS_LAYOUT.control[1]&&
+        r.ents.filter(x=>x.type==='lensShutterControl').length===1&&opticsShaftLinked(lens,r.def,'star')&&
+        r.tiles[(e.y+1)*r.w+e.x]===T.SOLID&&r.tiles[e.y*r.w+e.x]===T.EMPTY&&r.tiles[(e.y-1)*r.w+e.x]===T.EMPTY)
+        keyItems.push({room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+LENS_GATE,need:'flag:boss:leopard'});
       if (e.type === 'beachSafety' && isAuthoredBeachOverlook(r.def)) keyItems.push({
         room:ri, x:e.x, y:e.y, stand:{x:e.x,y:e.y}, key:'flag:'+BEACH_OVERLOOK_CLIFF, need:'flag:'+UPPER_PIER_NET,
       });
@@ -1348,7 +1356,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   vrooms.forEach((r,ri)=>{
     const lifts=isAuthoredFlume(r.def)?[FLUME_LAYOUT.upper,FLUME_LAYOUT.lower]:
       isAuthoredLow(r.def)?[LOW_LAYOUT.upper,LOW_LAYOUT.lower]:
-      isAuthoredBrake(r.def)?[LOW_LAYOUT.brakeCabin]:[];
+      isAuthoredBrake(r.def)?[LOW_LAYOUT.brakeCabin]:
+      isAuthoredLens(r.def)?[LENS_LAYOUT.cabin]:[];
     for(const car of lifts){
       const actor=r.ents.filter(e=>e.type==='platform'&&e.suspended===true&&
         e.x===car.x&&e.y===car.y&&e.w===car.w&&e.dy===car.dy&&e.period===car.period&&
@@ -2021,6 +2030,20 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       }
       case 'air':
         if (standable(ri, r.x, r.y)) g.edge(n, g.node(ri, 'g', r.x, r.y));
+        if(isAuthoredLens(vrooms[ri]!.def)&&cellAt(ri,r.x,r.y)===4&&
+          LENS_LAYOUT.frame.boards.some(([l,right,f])=>r.y===f&&r.x>=l&&r.x<=right)){
+          // A deliberate drop below one of the exterior frame boards may
+          // be longer than the airborne templates. Follow only this real
+          // dry column to its first static floor; never jump to another dock.
+          for(let y=r.y+1;y<LENS_LAYOUT.frame.catch;y++){
+            if(!free(ri,r.x,y,false)||!free(ri,r.x,y-1,false))break;
+            const floor=cellAt(ri,r.x,y+1);
+            if((floor===1||floor===4)&&standable(ri,r.x,y)){
+              g.edge(n,g.node(ri,'g',r.x,y));
+              break;
+            }
+          }
+        }
         for (const t of tpl.air) play(n, ri, r.x, r.y, t);
         break;
       case 'up':

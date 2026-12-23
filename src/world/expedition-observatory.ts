@@ -1,3 +1,4 @@
+import {LENS_GATE,LENS_LAYOUT} from './lens-route';
 import { build } from './expedition-build';
 import { PAMIR_PEAK_ROOM,PAMIR_PEAK_VICTORY,pamirPeakCheckpoint,pamirLeopardWon } from './expedition-pamir-peak';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
@@ -37,8 +38,10 @@ const chambers:readonly Box[]=[
   [42,45,46,53], [43,50,62,53],
 ];
 const eavesSteps:[number,number,number][]=[[74,77,42],[78,81,43]];
-function stone(eavesLink:boolean):Box[]{
-  const air:readonly Box[]=eavesLink?[...chambers,[74,38,88,44]]:chambers;
+export const STAR_LENS_TREADS=[20,23,26,29,32,35,38,40] as const;
+function stone(eavesLink:boolean,lensLink:boolean):Box[]{
+  const air:readonly Box[]=[...chambers,...(eavesLink?[[74,38,88,44] as Box]:[]),
+    ...(lensLink?[[43,18,46,40] as Box]:[])];
   const blocks:Box[]=[];
   for(let y=1;y<4*CELL_H-1;y++){
     const row=OBSERVATORY_MASK[Math.floor(y/CELL_H)]!;
@@ -53,7 +56,7 @@ function stone(eavesLink:boolean):Box[]{
   return blocks;
 }
 
-export function makePamirObservatory(peakLink=false,eavesLink=false):RoomDef {
+export function makePamirObservatory(peakLink=false,eavesLink=false,lensLink=false):RoomDef {
   const a=OBSERVATORY_LAYOUT,openings:Box[]=[],ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'npc',x:a.dome[0],y:a.dome[1],id:'astronom'},
@@ -77,10 +80,18 @@ export function makePamirObservatory(peakLink=false,eavesLink=false):RoomDef {
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:OBSERVATORY_PEAK_GATE,style:'shutter'});
   }
   if(eavesLink){const [x,t,b]=a.eaves;openings.push([x,t,x,b]);}
+  if(lensLink){
+    const [l,r,y]=LENS_LAYOUT.star.star;
+    const [cx,cy]=LENS_LAYOUT.control;
+    openings.push([l,y,r,y]);
+    ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:LENS_GATE,style:'shutter'},
+      {type:'lensShutterControl',x:cx,y:cy});
+  }
   return build(OBSERVATORY_ROOM,'Обсерватория',15,-12,[...OBSERVATORY_MASK],{
     piers:[],sealBoundaries:true,openings,
-    blocks:stone(eavesLink),
-    steps:[[...a.deck],[...a.grate],[42,46,48],[42,46,51],...(eavesLink?eavesSteps:[])],
+    blocks:stone(eavesLink,lensLink),
+    steps:[[...a.deck],[...a.grate],[42,46,48],[42,46,51],...(eavesLink?eavesSteps:[]),
+      ...(lensLink?STAR_LENS_TREADS.map((f):[number,number,number]=>[43,46,f]):[])],
     pockets:[[63,52,69,53]],
   },ents,{
     zone:'pamir',indoor:true,dark:.12,sceneryDensity:.014,platformRating:4,puzzleRating:1,
