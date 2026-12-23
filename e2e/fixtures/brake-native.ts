@@ -25,17 +25,17 @@ export type BrakeNative=Awaited<ReturnType<typeof bootBrake>>;
 export const readBrake=(page:Page,draw=false)=>readFlume(page,draw);
 
 export function readBrakeGeometry(page:Page){
-  return page.evaluate(({brake,ribs,low,tile,rock})=>{
+  return page.evaluate(({brake,ribs,low,tile,rock,empty})=>{
     const p=(window as unknown as W).__game.scene as Play,b=p.player.body;
     const wall=(left:number,right:number,y:number)=>Array.from({length:right-left+1},(_,i)=>p.map.get(left+i,y)===rock).every(Boolean);
     return {room:p.def.id,x:p.player.cx/tile,top:p.player.y/tile,feet:p.player.bottom/tile,
       hp:p.hp,deaths:p.save.deaths,air:p.player.air,wet:p.player.inWater,ground:p.player.onGround,
       bodyClear:!p.map.solidRect(b.x,b.y,b.w,b.h),owned:p.def.footprint?.join('/'),
-      lowStone:p.def.id===brake?wall(43,46,p.map.h-1):null,
+      lowMouth:p.def.id===brake?[43,44,45,46].every(x=>p.map.get(x,p.map.h-1)===empty):null,
       vaneStone:p.def.id===ribs?wall(133,136,16):null,
       lowKnown:p.save.visited.includes(low),
     };
-  },{brake:BRAKE,ribs:RIBS,low:LOW,tile:TILE,rock:T.SOLID});
+  },{brake:BRAKE,ribs:RIBS,low:LOW,tile:TILE,rock:T.SOLID,empty:T.EMPTY});
 }
 export const oldMillInventory=(s:SaveData)=>({...rewardState(s),brake:s.flags[OLD_BRAKE]??0,clutch:s.flags[CLUTCH]??0});
 

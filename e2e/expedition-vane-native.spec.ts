@@ -16,7 +16,7 @@ test('Флюгер: настоящий спуск с Рёбер, сухой во
   const before=await j.save();
   await ribsToVane(j);
   expect(await readFlume(page,true)).toMatchObject(at(VANE,3));
-  expect(await vaneProof(page)).toMatchObject({futureStone:true,knownLow:false,stamp:0,carrying:false,sheltered:false,knownVane:true});
+  expect(await vaneProof(page)).toMatchObject({lowMouth:true,knownLow:false,stamp:0,carrying:false,sheltered:false,knownVane:true});
   await j.capture(info,'150-actual-d528-vane-receiving-tread');
   await vaneToWeight(j);
   const stage=await readFlume(page,true);
@@ -53,13 +53,13 @@ test('Флюгер: старый адрес и даже честная отме�
   expect(await vaneProof(page)).toMatchObject({knownVane:false,stamp:1});
 });
 
-test('Флюгер: известный обратный путь даёт сухой Continue без награды и недоступный Нижний уступ',async({page},info)=>{
+test('Флюгер: известный обратный путь даёт сухой Continue, нижний ход не виден со старого настила',async({page},info)=>{
   const known=await bootVane(page,VANE,{abilities:['swim'],visited:[...OLD_VISITS,VANE]});
   await known.boot();
   const fresh=await readFlume(page,true);
   expect(fresh).toMatchObject({...at(VANE,20),abilities:['swim']});
   expect(fresh.x).toBeCloseTo(19.5,1);
-  expect(await vaneProof(page)).toMatchObject({futureStone:true,knownLow:false,stamp:0,sheltered:false,knownVane:true});
+  expect(await vaneProof(page)).toMatchObject({lowMouth:true,knownLow:false,stamp:0,sheltered:false,knownVane:true});
   expect(fresh.preview).not.toBe(LOW);expect(fresh.lookahead?.room).not.toBe(LOW);
   const recorded=await known.save();
   await known.drive([],190);
@@ -121,7 +121,7 @@ test('Флюгер: предупреждение и порыв возвраща�
   expect(aboard.x).toBeGreaterThan(27);expect(aboard.x).toBeLessThan(30);
   await j.capture(info,'150-hero-foot-on-rooted-live-grate-after-shelter');
   await j.boot();
-  expect(await vaneProof(page)).toMatchObject({stamp:1,sheltered:true,carrying:false,hp:5,futureStone:true});
+  expect(await vaneProof(page)).toMatchObject({stamp:1,sheltered:true,carrying:false,hp:5,lowMouth:true});
   expect(await j.save()).toEqual(saved);
 });
 

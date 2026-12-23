@@ -60,7 +60,7 @@ export async function vaneToRibs(j:BrakeNative){
 type W=Window&{__game:Game};
 
 export function vaneProof(page:Page,render=false){
-  return page.evaluate(({tile,mark,low,solid,render})=>{
+  return page.evaluate(({tile,mark,low,empty,render})=>{
     const g=(window as unknown as W).__game,p=g.scene as Play;
     if(render)g.render(1);
     type Actor={x:number;carrying:boolean;bridge:{active:boolean}};
@@ -68,9 +68,9 @@ export function vaneProof(page:Page,render=false){
     const {player:b}=p;
     return {feet:b.bottom/tile,room:p.def.id,x:b.cx/tile,air:b.air,ground:b.onGround,hp:p.hp,wet:b.inWater,
       phase:p.roomTime%168,pull:b.pullX,carrying:part?.carrying??false,sheltered:part?.bridge.active??false,stamp:p.save.flags[mark]??0,
-      kit:[...p.save.abilities],futureStone:p.def.id==='v_vane'&&[13,14,15,16].every(x=>p.map.get(x,101)===solid),
+      kit:[...p.save.abilities],lowMouth:p.def.id==='v_vane'&&[13,14,15,16].every(x=>p.map.get(x,101)===empty),
       knownLow:p.save.visited.includes(low),knownVane:p.save.visited.includes('v_vane')};
-  },{tile:TILE,mark:MARK,low:LOW,solid:T.SOLID,render});
+  },{tile:TILE,mark:MARK,low:LOW,empty:T.EMPTY,render});
 }
 
 export async function seekVanePhase(j:BrakeNative,target:number){

@@ -1,3 +1,4 @@
+import { nestLedgeGateProof } from '../../story/expedition-nest-ledge-checkpoint';
 import { shepherdVaneGateProof } from '../../story/expedition-shepherd-vane-checkpoint';
 import { dryingBrakeGateProof } from '../../story/expedition-drying-brake-checkpoint';
 import { flumeGateProof } from '../../story/expedition-flume-pairs';
@@ -173,6 +174,8 @@ export function gateOpen(p: Play, flag: string): boolean {
       if(brake!==undefined)return brake;
       const vane=shepherdVaneGateProof(p.def,flag,p.save);
       if(vane!==undefined)return vane;
+      const low=nestLedgeGateProof(p.def,flag,p.save);
+      if(low!==undefined)return low;
     }
     if(!p.rush){
       const sill=isAuthoredSill(p.def);

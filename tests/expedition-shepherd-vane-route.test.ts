@@ -1,4 +1,5 @@
 import {T} from '../src/engine/tilemap';
+import {LOW_VANE_GATE} from '../src/world/low-route';
 import {VANE_LAYOUT as V,VANE_ROOM as ROOM,VANE_RIBS_GATE,isAuthoredVane} from '../src/world/vane-route';
 import {makeShepherdVane} from '../src/world/expedition-shepherd-vane';
 import {boundaries,parseRoom} from '../src/world/room';
@@ -145,16 +146,16 @@ test('each missing old proof leaves the real physical threshold closed in both d
   }
 },65000);
 
-test('only the exact paired roof is cut: actual bank mounts, deterministic catch and future stone',()=>{
+test('exact paired roof and service hatch are cut only in live Vane; bank mounts and catch stay intact',()=>{
   const room=getRoom(ROOM)!,ribs=getRoom('v_ribs')!;
   const {map,ents}=parseRoom(room),closed=parseRoom(makeShepherdVane()).map;
   expect(isAuthoredVane(room)).toBe(true);
   for(const b of boundaries(room))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(y===0&&x>=13&&x<=16?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((y===0||y===101)&&x>=13&&x<=16?T.EMPTY:T.SOLID);
     expect(closed.get(x,y)).toBe(T.SOLID);
   }
-  expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual([[13,0,4,1,VANE_RIBS_GATE]]);
+  expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual([[13,0,4,1,VANE_RIBS_GATE],[13,101,4,1,LOW_VANE_GATE]]);
   expect(ents.filter(e=>e.type!=='gate').map(e=>[e.type,e.x,e.y])).toEqual([
     ['start',...V.start],['vaneMeasure',...V.vane],['vaneWeight',...V.weight],['vaneCounterweight',...V.deposit],
   ]);
@@ -162,8 +163,36 @@ test('only the exact paired roof is cut: actual bank mounts, deterministic catch
   for(const f of V.north.treads)for(let x=13;x<=16;x++)expect(map.get(x,f)).toBe(T.ONEWAY);
   for(const [l,r,f] of V.recovery)for(let x=l;x<=r;x++)expect(map.get(x,f)).toBe(T.ONEWAY);
   expect([map.get(28,23),map.get(28,25),map.get(28,26)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
-  expect(getRoom('v_low')).toBeUndefined();
+  const old=makeShepherdVane(true);
+  for(let y=0;y<26;y++)for(let x=0;x<60;x++){
+    const isEntry=y>=22&&x>=42&&x<=45;
+    const entry=y===22||y===25?'=':'.';
+    expect(room.rows[y]?.[x],x+','+y).toBe(isEntry?entry:old.rows[y]?.[x]);
+  }
+  for(const f of V.service.eastTreads)for(let x=42;x<=45;x++)expect(map.get(x,f)).toBe(T.ONEWAY);
+  for(const f of V.service.westTreads)for(let x=13;x<=16;x++)expect(map.get(x,f)).toBe(T.ONEWAY);
+  for(let x=13;x<=16;x++)expect(map.get(x,100)).toBe(T.EMPTY);
   const rm=parseRoom(ribs).map;
   for(let x=133;x<=136;x++)expect([rm.get(x,11),rm.get(x,14),rm.get(x,16)]).toEqual([T.ONEWAY,T.ONEWAY,T.EMPTY]);
   expect([rm.get(132,11),rm.get(137,11)]).toEqual([T.SOLID,T.SOLID]);
 });
+
+test('old Vane catch stays solid while deliberate far-bank plank leads through both real service shafts',()=>{
+  const s=onlySwim(),j=fromRibs(s);
+  enterVane(j);reachMeasure(j);
+  align(j,21.5);walk(j,26.15);
+  j.until(()=>j.p.player.onGround&&j.x()>=29.7&&foot(j)===22,50,'right','jump');
+  align(j,46.5);floor(j,22);
+  align(j,43.5);floor(j,22);
+  for(const f of [...V.service.eastTreads.slice(1),V.service.turn])drop(j,f);
+  align(j,14.5);floor(j,V.service.turn);
+  for(const f of V.service.westTreads.slice(1))drop(j,f);
+  floor(j,99);
+  for(const f of [...V.service.westTreads.slice(0,-1)].reverse())jump(j,14.5,f);
+  align(j,43.5);floor(j,V.service.turn);
+  for(const f of [...V.service.eastTreads].reverse())jump(j,43.5,f);
+  align(j,30.15);j.tick(15);floor(j,23);drop(j,26);
+  jump(j,27.5,23);jump(j,24.5,20);
+  returnRibs(j);
+  expect([j.p.hp,s.coins,s.collected,s.deaths,s.abilities]).toEqual([5,0,[],0,['swim']]);
+},90000);

@@ -1,3 +1,5 @@
+import {makeShepherdVane} from '../src/world/expedition-shepherd-vane';
+import {LOW_ROOM} from '../src/world/low-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input} from '../src/engine/input';
@@ -49,7 +51,7 @@ function enter(s:Slot){
   return play;
 }
 
-test('only both real mouths on the isolated Vane seam participate; Low is not a neighbor',()=>{
+test('both real mouths on the older Vane seam remain independent of the later Low link',()=>{
   const [vane,ribs]=live();
   expect(shepherdVaneLinked(vane,ribs)).toBe(true);
   expect(shepherdVaneCrossing(vane,ribs,'u',14)).toBe(true);
@@ -57,9 +59,10 @@ test('only both real mouths on the isolated Vane seam participate; Low is not a 
   expect(shepherdVaneCrossing(ribs,vane,'d',74)).toBe(false);
   expect(shepherdVaneCrossing(vane,ribs,'d',14)).toBe(false);
   expect(shepherdVaneLinked(vane,{...ribs,ents:ribs.ents?.filter(e=>e.flag!==VANE_RIBS_GATE)})).toBe(false);
-  expect(roomInfos().get(ID)?.doors.map(d=>d.to)).toEqual([RIBS]);
+  expect(roomInfos().get(ID)?.doors.map(d=>d.to).sort()).toEqual([RIBS,LOW_ROOM].sort());
   const [x,right,y]=V.low.vane;
-  expect(vane.rows[y]?.slice(x,right+1)).toBe('####');
+  expect(makeShepherdVane(true,false).rows[y]?.slice(x,right+1)).toBe('####');
+  expect(vane.rows[y]?.slice(x,right+1)).toBe('....');
 });
 
 test('real Swimming and the upper lantern, not weight or old Brake values, permit the Vane door',()=>{

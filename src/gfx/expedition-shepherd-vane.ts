@@ -35,6 +35,19 @@ export function vaneRouteArchitecture(r:RoomDef,base:Painter):Painter{
         for(const f of V.north.treads)if(tile(r,x,f)==='=')fitting(px/TILE,f,0);
         c.fillStyle='#585654';c.fillRect(px-3,floor*TILE-4,9,4);
       }
+      const [out,,edge]=V.low.vane;
+      if(tile(r,out,edge)==='.'){
+        // Recessed single cleats bolt alternate service treads into actual
+        // opposing rock faces rather than implying another free ledge.
+        for(const [span,treads] of [[V.service.east,V.service.eastTreads],[V.service.west,V.service.westTreads]] as const){
+          const [left,right]=span;
+          treads.forEach((f,i)=>{
+            const a=i%2===0;
+            const side=a?left:right;
+            if(tile(r,side,f)==='='&&tile(r,side+(a?-1:1),f+1)==='#')fitting(a?left:right+1,f,a?1:-1);
+          });
+        }
+      }
       for(const [l,rr,f] of V.recovery){
         if(tile(r,l-1,f+1)==='#'&&tile(r,l,f)==='=')fitting(l,f,1);
         if(tile(r,rr+1,f+1)==='#'&&tile(r,rr,f)==='=')fitting(rr+1,f,-1);

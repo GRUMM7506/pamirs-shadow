@@ -1,3 +1,4 @@
+import { LOW_EAGLE_GATE,LOW_LAYOUT } from './low-route';
 import { build } from './expedition-build';
 import type { RoomDef } from './room';
 
@@ -20,11 +21,13 @@ const air:Box[]=[
   [1,23,8,27],[9,20,23,27],[10,28,19,49],[11,7,22,27],
   [20,7,39,9],[40,7,51,11],[52,4,59,12],[60,4,67,11],[68,5,81,9],
 ];
-function cliffStone():Box[] {
+export const EAGLE_LOW_TREADS = [[13,16,3],[13,16,6],[13,16,8]] as const;
+function cliffStone(lowLink:boolean):Box[] {
   const boxes:Box[]=[];
   for(let y=1;y<50;y++){
     const fill=(x:number)=>footprint[Math.floor(y/17)]?.[Math.floor(x/30)]==='1'&&
-      !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+      !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)&&
+      !(lowLink&&x>=13&&x<=16&&y<=6);
     for(let x=1;x<89;){
       if(!fill(x)){x++;continue;}
       const l=x++;
@@ -39,19 +42,21 @@ export function isAuthoredEagleNest(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footpri
   return r.id===EAGLE_NEST_ROOM&&r.x===7&&r.y===-8&&r.w===3&&r.h===3&&r.footprint?.join('/')==='111/100/100';
 }
 
-export function makeEagleNest():RoomDef {
-  const a=EAGLE_NEST_LAYOUT,[l,r,y]=a.ledge,[x,t,b]=a.crags;
+export function makeEagleNest(lowLink=false):RoomDef {
+  const a=EAGLE_NEST_LAYOUT,[l,r,y]=a.ledge,[x,t,b]=a.crags,[ll,lr,ly]=LOW_LAYOUT.eagle.eagle;
   return build(EAGLE_NEST_ROOM,'Гнездо',7,-8,footprint,{
     piers:[],sealBoundaries:true,
     // Recess the shut grille by a tile: the no-Wall landing then sits
     // three, not four, tiles below the return board. No player is trapped.
-    blocks:[...cliffStone(),[10,a.raisedShutter,11,a.raisedShutter],[18,a.raisedShutter,19,a.raisedShutter]],
+    blocks:[...cliffStone(lowLink),[10,a.raisedShutter,11,a.raisedShutter],[18,a.raisedShutter,19,a.raisedShutter]],
     steps:[...a.lowerTreads.map(([l,r,f]):[number,number,number]=>[l,r,f]),
-      ...a.upperTreads.map(([l,r,f]):[number,number,number]=>[l,r,f]),[...a.hatchDeck]],
-    openings:[[l,y,r,y],[x,t,x,b]],
+      ...a.upperTreads.map(([l,r,f]):[number,number,number]=>[l,r,f]),[...a.hatchDeck],
+      ...(lowLink?EAGLE_LOW_TREADS.map(([l,r,f]):[number,number,number]=>[l,r,f]):[])],
+    openings:[[l,y,r,y],[x,t,x,b],...(lowLink?[[ll,ly,lr,ly] as Box]:[])],
     pockets:[[82,8,87,9]],
   },[
     {type:'start',x:6,y:27},
+    ...(lowLink?[{type:'gate',x:ll,y:ly,w:lr-ll+1,h:1,flag:LOW_EAGLE_GATE,style:'shutter'}]:[]),
     {type:'gate',x:l,y:a.raisedShutter,w:r-l+1,h:1,flag:EAGLE_NEST_WALL,style:'shutter'},
     {type:'enemy',kind:'eagle',x:a.eagle[0],y:a.eagle[1]},
     {type:'flagspot',x:a.flag[0],y:a.flag[1],id:'eagle',silentWithoutQuest:true},

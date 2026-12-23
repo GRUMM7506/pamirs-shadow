@@ -1,3 +1,5 @@
+import { NestLedgeLantern } from './entities/nest-ledge-lantern';
+import { LOW_LAYOUT, isAuthoredLow } from '../world/low-route';
 import { VaneDock, VaneMeasure } from './entities/shepherd-vane';
 import { VANE_LAYOUT, isAuthoredVane } from '../world/vane-route';
 import { DryerBelt, DryerGear, DryerLadder } from './entities/dryer-mechanism';
@@ -106,6 +108,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'nestLedgeLantern': {
+      const [tx,ty]=LOW_LAYOUT.lantern;
+      return expedition&&!atlas&&!p.rush&&isAuthoredLow(p.def)&&x===tx&&y===ty?new NestLedgeLantern():null;
+    }
     case 'vaneMeasure':
     case 'vaneWeight':
     case 'vaneCounterweight': {

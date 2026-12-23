@@ -1,3 +1,6 @@
+import { MILL_ROOF_LAYOUT,isAuthoredMillRoof } from './expedition-mill-roof';
+import { LOW_LAYOUT,isAuthoredLow } from './low-route';
+import { isAuthoredBrake } from './brake-route';
 import { FLUME_DRIVE_FLAG,FLUME_LAYOUT,FLUME_ROOM,isAuthoredFlume } from './flume-route';
 import { flumeLinked } from '../story/expedition-flume-pairs';
 import { isAuthoredSill,SILL_LAYOUT,SILL_WATERMARK } from './sill-route';
@@ -1343,8 +1346,10 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     }
   });
   vrooms.forEach((r,ri)=>{
-    if(!isAuthoredFlume(r.def))return;
-    for(const car of [FLUME_LAYOUT.upper,FLUME_LAYOUT.lower]){
+    const lifts=isAuthoredFlume(r.def)?[FLUME_LAYOUT.upper,FLUME_LAYOUT.lower]:
+      isAuthoredLow(r.def)?[LOW_LAYOUT.upper,LOW_LAYOUT.lower]:
+      isAuthoredBrake(r.def)?[LOW_LAYOUT.brakeCabin]:[];
+    for(const car of lifts){
       const actor=r.ents.filter(e=>e.type==='platform'&&e.suspended===true&&
         e.x===car.x&&e.y===car.y&&e.w===car.w&&e.dy===car.dy&&e.period===car.period&&
         (e.dx===undefined||e.dx===0));
@@ -1442,6 +1447,20 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     else g.edge(from, to);
   }
   vrooms.forEach((r, ri) => {
+    if(isAuthoredMillRoof(r.def)&&ab.has('wall')&&!ab.has('double')){
+      const [,right,catchFloor]=MILL_ROOF_LAYOUT.catch;
+      const [gearLeft,gearRight,gearFloor]=MILL_ROOF_LAYOUT.gear;
+      // Nest Ledge can lead to the Wheel before Double Jump. Reproduce the
+      // already possible Wall Grip climb out of the Roof catch on real tiles.
+      replay(ri,right-3,catchFloor-1,(p,step)=>{
+        const atGear=()=>p.cx>=(gearLeft+.25)*TILE&&p.cx<(gearRight+1)*TILE&&p.bottom===gearFloor*TILE;
+        const lip=(right+.6)*TILE;
+        for(let i=0;i<32&&p.cx<lip;i++)step(BIT.right);
+        if(p.cx<lip)return false;
+        for(let i=0;i<144&&!atGear();i++)step(i%12===11?BIT.right:BIT.right|BIT.jump);
+        return atGear();
+      });
+    }
     if(isAuthoredMillSluice(r.def)&&r.ents.some(e=>e.type==='platform'&&e.millHoist===true)&&r.def.rows[0]?.[14]==='.'){
       // Wait at the roof lip until the real service lift is below, then
       // release the one-way deck. Swept support nodes model the ascent,

@@ -6,6 +6,13 @@ export const VANE_RIBS_GATE='all:ab:swim,v_upper_lantern';
 export const VANE_LAYOUT={
   ribs:{ribs:[133,136,16],vane:[13,16,0]},
   low:{low:[43,46,0],vane:[13,16,101]},
+  service:{
+    east:[42,45], west:[13,16], turn:79,
+    // Both spans stay entirely in their respective occupied atlas column;
+    // the dry crossover runs within the shared band below row 68.
+    eastTreads:[22,25,28,31,34,37,40,43,46,49,52,55,58,61,64,67,70,73,76],
+    westTreads:[79,82,85,88,91,94,97,99],
+  },
   start:[19,19],
   vane:[20,19],
   weight:[22,19],

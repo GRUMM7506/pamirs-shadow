@@ -1,3 +1,5 @@
+import {makeDryingBrake} from '../src/world/expedition-drying-brake';
+import {LOW_ROOM} from '../src/world/low-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input} from '../src/engine/input';
@@ -50,7 +52,7 @@ function enter(s:Slot){
   return play;
 }
 
-test('the two exact reciprocal apertures are independent and the Low mouth stays literal stone',()=>{
+test('the two older reciprocal apertures are independent and the optional Low face is explicit',()=>{
   const [room,ribs,drying]=rooms();const s=archive();
   expect(dryingBrakeLinked(room,ribs,'ribs')).toBe(true);
   expect(dryingBrakeLinked(room,drying,'drying')).toBe(true);
@@ -60,9 +62,10 @@ test('the two exact reciprocal apertures are independent and the Low mouth stays
   expect(dryingBrakeCrossing(drying,room,'drying','r',89,9)).toBe(true);
   expect(dryingBrakeCrossing(room,ribs,'ribs','u',17,0)).toBe(false);
   expect(dryingBrakeCrossing(room,drying,'drying','l',30,28)).toBe(false);
-  expect(roomInfos().get(ID)?.doors.map(d=>d.to).sort()).toEqual([DRYING,RIBS].sort());
+  expect(roomInfos().get(ID)?.doors.map(d=>d.to).sort()).toEqual([DRYING,RIBS,LOW_ROOM].sort());
   const [x,r,y]=B.low.brake;
-  expect(room.rows[y]?.slice(x,r+1)).toBe('####');
+  expect(makeDryingBrake(true,true,false).rows[y]?.slice(x,r+1)).toBe('####');
+  expect(room.rows[y]?.slice(x,r+1)).toBe('....');
   expect(dryingBrakeAllows('ribs',s)||dryingBrakeAllows('drying',s)).toBe(false);
   s.abilities=['swim']; Object.assign(s.flags,{[LANTERN]:'1',[BRAKE]:1,[CLUTCH]:1});
   expect(dryingBrakeGateProof(room,BRAKE_CANYON_GATE,s)).toBe(false);

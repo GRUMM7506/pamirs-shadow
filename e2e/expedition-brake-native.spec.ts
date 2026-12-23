@@ -25,8 +25,8 @@ test('Тяга: известная комната с живым выходом �
   expect(s.x).toBeCloseTo(32.5,1);
   expect(s.flags.v_dryer_shortcut??0).toBe(0);
   expect(s.lookahead?.room).not.toBe(LOW);
-  expect(await readBrakeGeometry(page)).toMatchObject({owned:'11/01/01/11',lowStone:true,lowKnown:false});
-  await j.capture(info,'149-authored-dry-continue-no-low-or-shortcut');
+  expect(await readBrakeGeometry(page)).toMatchObject({owned:'11/01/01/11',lowMouth:true,lowKnown:false});
+  await j.capture(info,'149-authored-dry-continue-without-low-visit-or-shortcut');
 });
 
 for(const missing of ['swim',BEACON] as const){
@@ -76,7 +76,7 @@ test('Тяга: настоящий спуск с Рёбер и обычный о
   await descendRibsToBrake(j);await j.capture(info,'149-actual-ribs-to-brake-receiving-tread');
   await brakeBay(j);await j.capture(info,'149-ordinary-reversible-brake-mid-bay');
   const prior=await readBrakeGeometry(page);
-  expect(prior).toMatchObject({room:BRAKE,feet:28,hp:5,lowStone:true,lowKnown:false,owned:'11/01/01/11'});
+  expect(prior).toMatchObject({room:BRAKE,feet:28,hp:5,lowMouth:true,lowKnown:false,owned:'11/01/01/11'});
   await j.drive([D,J],45);await j.drive([],22);
   const still=await readBrake(page,true);
   expect(still).toMatchObject(at(BRAKE,28));expect(still.preview).not.toBe(LOW);
