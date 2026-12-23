@@ -1,3 +1,4 @@
+import {REED_LAYOUT,isAuthoredReedBundles} from '../src/world/reed-bundles-route';
 import {BRAKE_LAYOUT as BRAKE,isAuthoredBrake} from '../src/world/brake-route';
 import {UNDER_HALL_LAYOUT,UNDER_HALL_PURSE,isAuthoredUnderHall} from '../src/world/under-hall-route';
 import {ASHT_FOLD_LAYOUT,ASHT_FOLD_HEART,isAuthoredAshtFold} from '../src/world/asht-fold-route';
@@ -48,6 +49,18 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       expect(e.y, label).toBeGreaterThanOrEqual(0);
       expect(e.x, label).toBeLessThan(room.w * CELL_W);
       expect(e.y, label).toBeLessThan(room.h * CELL_H);
+      if(isAuthoredReedBundles(room)&&(e.type==='reedHeavyBundle'||e.type==='reedLightBundle')){
+        const heavy=e.type==='reedHeavyBundle',bundle=heavy?REED_LAYOUT.heavy:REED_LAYOUT.light;
+        expect([e.x,e.y,e.w],label).toEqual([bundle.x,bundle.y,bundle.w]);
+        const {surface,bed}=REED_LAYOUT.pool;
+        for(let x=bundle.x;x<bundle.x+bundle.w;x++){
+          for(let y=bundle.y-1;y<surface;y++)expect(map.get(x,y),label).toBe(T.EMPTY);
+          expect([map.get(x,surface),map.get(x,bed)],label).toEqual([T.WATER,T.SOLID]);
+        }
+        const [lo,hi,f]=heavy?REED_LAYOUT.west:REED_LAYOUT.east;
+        expect(map.get(heavy?hi:lo,f),label).toBe(T.SOLID);
+        continue;
+      }
       if(isAuthoredBrake(room)&&e.type==='dryerGear'){
         expect([e.x,e.y],label).toEqual(BRAKE.gear);
         expect(map.get(e.x,e.y-3),label).toBe(T.SOLID);

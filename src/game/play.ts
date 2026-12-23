@@ -1,3 +1,5 @@
+import { reedBundlesAllowed,reedBundlesCheckpoint,reedBundlesCrossing,reedBundlesPair } from '../story/expedition-reed-bundles-checkpoint';
+import { REED_ROOM } from '../world/reed-bundles-route';
 import { opticsShaftCheckpoint,opticsShaftCrossing,opticsShaftPair } from '../story/expedition-optics-shaft-checkpoint';
 import { opticsShaftAuthorized } from '../story/expedition-optics-shaft';
 import { LENS_ROOM } from '../world/lens-route';
@@ -13,6 +15,7 @@ import { brakeRouteArchitecture } from '../gfx/expedition-drying-brake';
 import { vaneRouteArchitecture } from '../gfx/expedition-shepherd-vane';
 import { nestLedgeArchitecture } from '../gfx/expedition-nest-ledge';
 import { opticsShaftArchitecture } from '../gfx/expedition-optics-shaft';
+import { reedBundlesArchitecture } from '../gfx/expedition-reed-bundles';
 import { FLUME_ROOM } from '../world/flume-route';
 import { flumeCheckpoint } from '../story/expedition-flume-checkpoint';
 import { flumeAllows,flumeCrossingMatches,flumePairBranch } from '../story/expedition-flume-pairs';
@@ -775,6 +778,10 @@ export class Play implements Scene, PlayerHost {
       ?opticsShaftCheckpoint(this.save,getRoom(id),getRoom(OBSERVATORY_ROOM),getRoom(WIND_WHISTLE_ROOM)):id;
     const recoverOpticsShaft=lensResume!==id;
     if(recoverOpticsShaft)id=this.save.room=this.save.saveId=lensResume;
+    const reedResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===REED_ROOM
+      ?reedBundlesCheckpoint(this.save,getRoom(id),getRoom(POST_BASKET_ROOM)):id;
+    const recoverReedBundles=reedResume!==id;
+    if(recoverReedBundles)id=this.save.room=this.save.saveId=reedResume;
     const spyResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SPY_ROOM
       ?spyCheckpoint(this.save,getRoom(id),getRoom(BEACH_OVERLOOK_ROOM),getRoom(UPPER_PIER_ROOM)):id;
     const recoverSpy=spyResume!==id;
@@ -1071,9 +1078,12 @@ export class Play implements Scene, PlayerHost {
         if(low&&other&&!nestLedgeCrossing(def,other,low,dr.side,Math.floor(cx/TILE)))continue;
         const lens=expedition&&!atlas&&!this.rush&&other?opticsShaftPair(def,other):undefined;
         if(lens&&other&&!opticsShaftCrossing(def,other,lens,dr.side,Math.floor(cx/TILE),0))continue;
+        const reed=expedition&&!atlas&&!this.rush&&other&&reedBundlesPair(def,other);
+        if(reed&&other&&!reedBundlesCrossing(def,other,dr.side,Math.floor(cx/TILE)))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
           flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
-            vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):undefined));
+            vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
+              reed?p=>reedBundlesAllowed(p.save):undefined));
       }
     // Рафик бродит по чайханам вслед за героем
     if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
@@ -1126,7 +1136,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1383,6 +1393,11 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    if(expedition&&!atlas&&!this.rush&&reedBundlesPair(this.def,next)&&
+        (!reedBundlesAllowed(this.save)||!reedBundlesCrossing(this.def,next,dir,Math.floor(p.cx/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+      return;
     }
     let opensSharifShop=false;
     if(expedition&&!atlas&&!this.rush&&isSharifShopPair(this.def,next)){
@@ -2028,7 +2043,7 @@ export class Play implements Scene, PlayerHost {
       expeditionResonanceLiftArchitecture(this.def) ?? expeditionSharifArchArchitecture(this.def) ??
       expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def) ?? fannOilerArchitecture(this.def) ?? lakeRiggerArchitecture(this.def) ?? lakeSpyglassArchitecture(this.def) ?? flumeArchitecture(this.def):undefined;
     const roomArt = resonanceArt || underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
-    const authoredArt=expedition&&!atlas&&!this.rush?opticsShaftArchitecture(this.def,roomArt||undefined):roomArt;
+    const authoredArt=expedition&&!atlas&&!this.rush?reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,roomArt||undefined)):roomArt;
     if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: authoredArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

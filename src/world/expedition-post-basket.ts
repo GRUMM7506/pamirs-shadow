@@ -1,3 +1,4 @@
+import {REED_GATE,REED_LAYOUT} from './reed-bundles-route';
 import { build } from './expedition-build';
 import { PAMIR_SCREE_GATE,PAMIR_SCREE_ROOM,pamirScreeCheckpoint,pamirScreeUnlocked } from './expedition-pamir-scree';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
@@ -26,11 +27,13 @@ type Box=[number,number,number,number];
 type Span=[number,number,number];
 const a=POST_BASKET_LAYOUT;
 
-function rocks(screeLink:boolean,surveyLink:boolean):Box[]{
+export const POST_BASKET_REED_TREADS=[[13,16,11],[13,16,48]] as const;
+function rocks(screeLink:boolean,surveyLink:boolean,reedLink:boolean):Box[]{
   const air:Box[]=[
     [surveyLink?1:3,6,36,10],[31,4,36,10],[37,4,59,13],
     [60,7,86,10],[70,screeLink?1:2,79,13],
     [37,14,59,15],
+    ...(reedLink?[[13,11,16,49] as Box,[17,12,20,47] as Box]:[]),
   ];
   const rocks:Box[]=[];
   for(let y=1;y<3*CELL_H-1;y++){
@@ -46,7 +49,7 @@ function rocks(screeLink:boolean,surveyLink:boolean):Box[]{
   return rocks;
 }
 
-export function makePostBasket(screeLink=false,surveyLink=false):RoomDef{
+export function makePostBasket(screeLink=false,surveyLink=false,reedLink=false):RoomDef{
   const openings:Box[]=[],ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'postBasket',x:a.pull[0],y:a.pull[1]},
@@ -65,9 +68,15 @@ export function makePostBasket(screeLink=false,surveyLink=false):RoomDef{
   };
   if(screeLink){const [l,r,y]=a.scree;add([l,y,r,y],PAMIR_SCREE_GATE);}
   if(surveyLink){const [x,t,b]=a.survey;add([x,t,x,b],POST_BASKET_FLAG);}
+  if(reedLink){
+    const [l,r,y]=a.reeds;
+    add([l,y,r,y],REED_GATE);
+    ents.push({type:'platform',...REED_LAYOUT.basketCabin,suspended:true});
+  }
   return build(POST_BASKET_ROOM,'Плетёная почта',21,7,[...POST_BASKET_MASK],{
-    piers:[],sealBoundaries:true,openings,blocks:rocks(screeLink,surveyLink),
-    steps:[[...a.entry],...a.hatchSteps.map(t=>[...t] as Span),[70,79,11],[57,60,12],[...a.catch]],
+    piers:[],sealBoundaries:true,openings,blocks:rocks(screeLink,surveyLink,reedLink),
+    steps:[[...a.entry],...a.hatchSteps.map(t=>[...t] as Span),[70,79,11],[57,60,12],[...a.catch],
+      ...(reedLink?POST_BASKET_REED_TREADS.map(x=>[...x] as Span):[])],
     water:[[a.pool[0],a.pool[2],a.pool[1],a.pool[2]]],
   },ents,{zone:'tugai',platformRating:4,puzzleRating:2,sceneryDensity:.014,
     note:'Крюк приводит корзину в движение только после посадки. Под ней сухая страховочная полка; нижняя грань в породе.'});

@@ -1,3 +1,5 @@
+import { ReedBundle } from './entities/reed-bundle';
+import { REED_LAYOUT, isAuthoredReedBundles } from '../world/reed-bundles-route';
 import { OpticsShaftControl, OpticsShaftStatus } from './entities/optics-shaft';
 import { LENS_GATE, LENS_LAYOUT, isAuthoredLens } from '../world/lens-route';
 import { isAuthoredObservatory } from '../world/expedition-observatory';
@@ -111,6 +113,14 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'reedHeavyBundle':
+    case 'reedLightBundle': {
+      if(!expedition||atlas||p.rush||!isAuthoredReedBundles(p.def))return null;
+      const kind=def.type==='reedHeavyBundle'?'heavy':'light',anchor=REED_LAYOUT[kind];
+      return x===anchor.x&&y===anchor.y&&def.w===anchor.w
+        ?new ReedBundle(p,x,y,anchor.w,REED_LAYOUT.pool.surface,kind,
+          kind==='heavy'?REED_LAYOUT.west:REED_LAYOUT.east):null;
+    }
     case 'lensShutterControl': {
       const [tx,ty]=LENS_LAYOUT.control,[left,right,row]=LENS_LAYOUT.star.star;
       return expedition&&!atlas&&!p.rush&&isAuthoredObservatory(p.def)&&x===tx&&y===ty&&

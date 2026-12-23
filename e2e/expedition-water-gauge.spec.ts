@@ -2805,7 +2805,8 @@ function basketState077(page:Page){
       {delivered:boolean;deck:{x:number;y:number};cx:number}|undefined;
     return {x:b?b.deck.x/16:null,f:b?b.deck.y/16:null,ring:b?b.cx/16:null,delivered:b?.delivered,
       sealed:[6,7,8,9,10].every(y=>p.map.solidRect(0,y*16,8,8)),
-      reedsSealed:[13,14,15,16].every(x=>p.map.get(x,50)===1)};
+      reedsMouth:[13,14,15,16].every(x=>p.map.get(x,50)===0),
+      reedsLocked:p.map.solids.find(s=>!s.oneWay&&s.x===13*16&&s.y===50*16&&s.w===4*16&&s.h===16)?.active};
   });
 }
 async function upperToPostal077(page:Page,j:J){
@@ -2870,7 +2871,9 @@ test('Плетёная почта: с Осыпи через люк, настоя
   const earned=await j.raw();
   expect(earned.flags[postalFlag077]).toBe(1);
   expect(earned).toMatchObject({coins:before.coins,bosses:before.bosses,abilities:before.abilities,collected:before.collected,saveId:scree076});
-  expect(await basketState077(page)).toMatchObject({sealed:false,reedsSealed:true});
+  // The persisted latch is immediate; the native shutter collider stays until 20+ opening ticks.
+  for(let n=0;n<10&&(await basketState077(page)).sealed;n++)await j.tick(4);
+  expect(await basketState077(page)).toMatchObject({sealed:false,reedsMouth:true,reedsLocked:false});
   await j.keys([up],1,5);
   expect(await j.raw()).toEqual(earned);
   await j.walk(42.5);await feet(j,basket077,14);
@@ -2945,7 +2948,7 @@ test('Два створа: открыть почтовый ход настоящ
   await j.walk(33.5);await j.keys([up],1,24);
   const opening=await j.raw();
   expect(opening.flags).toMatchObject({[postalFlag077]:1,[quest078]:1});
-  expect(await basketState077(page)).toMatchObject({sealed:false,reedsSealed:true});
+  expect(await basketState077(page)).toMatchObject({sealed:false,reedsMouth:true,reedsLocked:false});
   await surveyFromBasket078(j);
   await j.walk(106.5);await j.keys([up],1,7);
   const near=await j.raw();
@@ -2999,7 +3002,7 @@ test('Два створа: старый адрес без почты и карт
   // Independent closed-face probe after checking actual Continue recovery.
   await j.fixture(basket077,3.5,11);await j.tick(8);
   await j.keys([left],85,12);await feet(j,basket077,11);
-  expect(await basketState077(page)).toMatchObject({sealed:true,reedsSealed:true});
+  expect(await basketState077(page)).toMatchObject({sealed:true,reedsMouth:true,reedsLocked:false});
   expect(await j.preview()).not.toBe(survey078);
   await j.fixture(survey078,116.5,45);await j.tick(10);
   await j.keys([right],85,12);await feet(j,survey078,45);

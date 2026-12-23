@@ -1,3 +1,4 @@
+import { REED_LAYOUT } from './reed-bundles-route';
 import { LENS_GATE,LENS_LAYOUT,LENS_ROOM,isAuthoredLens } from './lens-route';
 import { opticsShaftLinked } from '../story/expedition-optics-shaft-checkpoint';
 import { MILL_ROOF_LAYOUT,isAuthoredMillRoof } from './expedition-mill-roof';
@@ -1357,7 +1358,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const lifts=isAuthoredFlume(r.def)?[FLUME_LAYOUT.upper,FLUME_LAYOUT.lower]:
       isAuthoredLow(r.def)?[LOW_LAYOUT.upper,LOW_LAYOUT.lower]:
       isAuthoredBrake(r.def)?[LOW_LAYOUT.brakeCabin]:
-      isAuthoredLens(r.def)?[LENS_LAYOUT.cabin]:[];
+      isAuthoredLens(r.def)?[LENS_LAYOUT.cabin]:
+      isAuthoredPostBasket(r.def)?[REED_LAYOUT.basketCabin]:[];
     for(const car of lifts){
       const actor=r.ents.filter(e=>e.type==='platform'&&e.suspended===true&&
         e.x===car.x&&e.y===car.y&&e.w===car.w&&e.dy===car.dy&&e.period===car.period&&
