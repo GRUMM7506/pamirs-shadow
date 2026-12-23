@@ -130,18 +130,27 @@ test('086 concealed stash is intentionally reached and left with plain jumps; or
   expect(resumed.save.coins).toBe(5);expect(resumed.save.collected).toEqual(save.collected);
 });
 
-test('086 a real west-to-east hit cannot break the plate; east hit exposes the inscription but only stone beyond after real map reload',async()=>{
+test('086 a real west-to-east hit cannot break the plate; the east strike saves before the inscription can be read',async()=>{
   const {Play}=await import('../src/game/play');
   const {Sign}=await import('../src/game/entities/items');
+  const {spawnEntity}=await import('../src/game/spawn');
   const j=tower(),save=newSave(),[x,t,b]=a.seal;
-  const hint=vi.fn();
+  save.room=save.saveId=j.def.id;
+  save.abilities=['light','dash'];j.host.abilities=[...save.abilities];
+  save.coins=17;
+  const hint=vi.fn(),recorded:string[]=[];
+  const autosave=vi.fn(()=>recorded.push(serialize(save)));
+  const game={input:j.host.input,settings:{lang:'en'}};
   const ctx=Object.assign(Object.create(Play.prototype),{
-    def:j.def,room:j.room,map:j.map,zone:ZONES.hisor,save,player:j.player,game:{input:j.host.input},
+    def:j.def,room:j.room,map:j.map,zone:ZONES.hisor,save,player:j.player,game,autosave,
     ents:[],parts:{burst:vi.fn()},rng:{},time:12,attack:null,attackCd:0,comboT:0,castCd:0,comboN:0,
     focusT:0,chargeT:0,rebake:vi.fn(),shake:vi.fn(),hintOnce:hint,
   }) as Play;
   const updateCombat=(Play.prototype as unknown as {updateCombat(this:Play):void}).updateCombat;
-  j.updates(()=>updateCombat.call(ctx));
+  const detail=j.room.ents.find(e=>e.type==='sign'&&e.towerInside===true)!;
+  const trace=spawnEntity(detail,ctx);
+  if(!(trace instanceof Sign))throw new Error('missing native Tower inscription');
+  j.updates(()=>{updateCombat.call(ctx);trace.update(ctx);});
   const hit=(from:number,facing:1|-1)=>{
     j.place(from,28);j.player.facing=facing;
     j.tick(1,'attack');j.tick(21);
@@ -149,31 +158,60 @@ test('086 a real west-to-east hit cannot break the plate; east hit exposes the i
   hit(1.65,1);
   expect(j.map.get(x,t)).toBe(T.BREAK);expect(j.map.get(x,b)).toBe(T.BREAK);
   expect(save.collected).toEqual([]);expect(hint).toHaveBeenCalled();
-  j.place(5,28);j.tick(50,'left');j.stand(28);
-  const trace=new Sign(...a.sealTrace,'Дальше сплошной камень.',true);
-  trace.update(ctx);expect(trace.show).toBe(0);
+  expect(trace.isVisible(ctx)).toBe(false);
+  expect(autosave).not.toHaveBeenCalled();
+  j.place(5,28);j.tick(50,'left','light');j.stand(28);
+  j.tick(1,'left','dash');j.tick(25);
+  expect(j.x()).toBeGreaterThan(4);
+  expect([j.map.get(x,t),j.map.get(x,b)]).toEqual([T.BREAK,T.BREAK]);
+  expect([trace.isVisible(ctx),trace.show]).toEqual([false,0]);
+  expect(autosave).not.toHaveBeenCalled();
   hit(4.9,-1);
   expect(j.map.get(x,t)).toBe(T.EMPTY);expect(j.map.get(x,b)).toBe(T.EMPTY);
   expect(j.map.get(0,t)).toBe(T.SOLID);expect(j.map.get(0,b)).toBe(T.SOLID);
   expect(save.collected).toEqual([`wall:h_tower:${x},${t}`]);expect(save.flags).toEqual({});
-  j.walk(1.65);j.stand(28);trace.update(ctx);expect(trace.show).toBeGreaterThan(0);
-  j.walk(5);j.stand(28);
+  expect(trace.isVisible(ctx)).toBe(false);
+  expect(autosave).toHaveBeenCalledTimes(1);
+  expect(recorded).toHaveLength(1);
 
   const stop=new Error('room colliders restored; stop before canvas bake');
-  const eligible=deserialize(serialize(save));
+  const eligible=deserialize(recorded[0]!);
   eligible.bosses=[...HISOR_GUARDIANS];
   eligible.flags.hisor_trace_read=1;
   eligible.flags.hisor_watch_kept=1;
   const resumed=Object.assign(Object.create(Play.prototype),{
     save:eligible,planScene:()=>{throw stop;},
   }) as Play;
-  loadFixture.def=j.def;
-  try {
-    expect(()=>resumed.loadRoom(j.def.id,'save')).toThrow(stop);
-  }finally{loadFixture.def=null;}
-  expect([resumed.map.get(x,t),resumed.map.get(x,b),resumed.map.get(0,t),resumed.map.get(0,b)])
-    .toEqual([T.EMPTY,T.EMPTY,T.SOLID,T.SOLID]);
-  expect(resumed.save.flags).toEqual({hisor_trace_read:1,hisor_watch_kept:1});expect(resumed.save.ending).toBeNull();
+  const restore=()=>{
+    loadFixture.def=j.def;
+    try {
+      expect(()=>resumed.loadRoom(j.def.id,'save')).toThrow(stop);
+    }finally{loadFixture.def=null;}
+    expect([resumed.map.get(x,t),resumed.map.get(x,b),resumed.map.get(0,t),resumed.map.get(0,b)])
+      .toEqual([T.EMPTY,T.EMPTY,T.SOLID,T.SOLID]);
+    expect(resumed.save.flags).toEqual({hisor_trace_read:1,hisor_watch_kept:1});
+    expect([resumed.save.coins,resumed.save.ending,resumed.save.bosses]).toEqual([17,null,HISOR_GUARDIANS]);
+  };
+  restore(); // snapshot from the actual hit, still outside the recess
+  eligible.collected=['wall:h_tower:'+x+','+b];restore(); // historical lower tile key
+  expect(eligible.collected).toEqual(['wall:h_tower:'+x+','+b]);
+
+  j.walk(1.65);j.stand(28);
+  expect(trace.isVisible(ctx)).toBe(true);
+  expect(trace.show).toBeGreaterThan(0);
+  expect(trace.text).toContain('"You can no longer hear the water. The passage is filled."');
+  expect(trace.text).toContain('the next watchkeeper');
+  for(const [lang,quote] of [['ru','Воды больше не слышно. Проход засыпан'],['tg','Овози об дигар намеояд. Роҳ зери санг монд']] as const){
+    const local=spawnEntity(detail,{...ctx,game:{...game,settings:{lang}}} as unknown as Play);
+    expect(local).toBeInstanceOf(Sign);
+    if(!(local instanceof Sign))throw new Error('missing localized Tower inscription');
+    expect(local.text).toContain(quote);
+  }
+  expect(spawnEntity({...detail,x:5},ctx)).toBeNull();
+  j.tick(4,'jump');expect(trace.isVisible(ctx)).toBe(false);
+  j.tick(40);j.walk(5);j.stand(28);
+  expect(trace.isVisible(ctx)).toBe(false);
+  expect(autosave).toHaveBeenCalledTimes(1);
 });
 
 test('086 a real Knight telegraphs and lunges while the courier evades, reaches the plate and can cross back',async()=>{

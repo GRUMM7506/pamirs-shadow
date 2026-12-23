@@ -13,6 +13,7 @@ import type { Gate,Lamp } from '../src/game/entities/mech';
 import type { Eagle,Knight,Golem,Fish,Jelly } from '../src/game/entities/enemies';
 import type { BossShot, GiantHand, Phantom, Shadow } from '../src/game/entities/bosses';
 import type { Sign } from '../src/game/entities/items';
+import { T } from '../src/engine/tilemap';
 import type { TouchControls } from '../src/ui/touch';
 
 test.use({serviceWorkers:'block',viewport:{width:960,height:540}});
@@ -137,7 +138,7 @@ async function boot(page:Page,opts:Options={}) {
       wetFoes,air:p.player.air,headWater:p.map.at(p.player.cx,p.player.y+3)===4,
       hallCollar:p.def.id==='h_hall'?[13,14,15,16].map(x=>p.map.get(x,17)):[],
       bowls:bowls.map(l=>[l.lit,l.charge]),golem:golem?{state:golem.state,windup:golem.windup,dead:golem.dead}:null,
-      carving:carving?.show,plate:[p.map.get(3,26),p.map.get(3,27)],
+      carving:carving?.show,carvingVisible:carving?.isVisible(p),dashCd:p.player.dashCd,plate:[p.map.get(3,26),p.map.get(3,27)],
       towerClosed:p.def.id!=='h_tower'||[23,24,25,26,27].every(y=>p.map.get(0,y)===1)
         &&[43,44,45,46].every(x=>p.map.get(x,0)===1),
       archiveClosed:p.def.id!=='h_open_ledger'||[6,7,8,9,10].every(y=>p.map.get(0,y)===1)
@@ -571,33 +572,50 @@ async function ascendTowerSecret(h:H){
   await h.walk(93.3);await h.standing(tower,28);
 }
 
-test('086 Tower: real Wall mouth, both Knight warnings, east-facing strike and no fake route or pickup',async({page},info)=>{
-  const h=await boot(page,{room:wall,flags:{[READ]:1,[KEPT]:9},withoutLight:true});
+test('086 Tower: a physical side cut persists before discovering the inscription, with no route or pickup',async({page},info)=>{
+  test.setTimeout(230_000);
+  const h=await boot(page,{room:wall,flags:{[READ]:1,[KEPT]:9},abilities:['light','dash']});
   await intoTower(h);
   await h.snapshot(info,'086-real-east-seam');
   await towerMain(h);
   await h.walk(47);await passKnight(h,left,info);
   await h.walk(5);await h.standing(tower,28);
-  const before=await h.read();
-  expect(before).toMatchObject({towerClosed:true,carving:0,coins:payload.coins,collected:payload.collected});
-  expect(before.plate.every(n=>n!==0&&n!==1)).toBe(true);
+  const before=await h.raw(),canonical=(await h.read()).flags;
+  await h.key([left],38,6);
+  await h.key([left,'KeyC'],1);
+  expect((await h.read()).dashCd).toBeGreaterThan(0);
+  await h.tick(35);
+  await h.key([light],40);
+  expect(await h.read()).toMatchObject({towerClosed:true,plate:[T.BREAK,T.BREAK],carving:0,carvingVisible:false,lit:true,
+    coins:payload.coins,collected:payload.collected});
+  expect(await h.raw()).toEqual(before);
+  await h.snapshot(info,'086-intact-plate-no-hidden-inscription-even-with-light');
   await h.walk(5.4);await h.key([left],5,8);await h.key(['KeyX'],1,23);
-  expect(await h.read()).toMatchObject({towerClosed:true,plate:[0,0],coins:payload.coins,ending:null});
-  await h.walk(1.65);await h.standing(tower,28);
+  expect(await h.read()).toMatchObject({towerClosed:true,plate:[0,0],carving:0,carvingVisible:false,coins:payload.coins,ending:null});
+  const cut=await h.raw();
+  const marks=cut.collected.slice(payload.collected.length);
+  expect(marks).toEqual([expect.stringMatching(/^wall:h_tower:3,2[67]$/)]);
+  expect(cut.flags).toEqual(canonical);
+  expect(cut.coins).toBe(before.coins);
+  await h.snapshot(info,'086-real-side-cut-saved-before-inside-reading');
+  await h.reload();await h.standing(wall,12);
+  await intoTower(h);await towerMain(h);
+  await h.walk(47);await passKnight(h,left);
+  await h.walk(5);await h.standing(tower,28);
+  expect(await h.read()).toMatchObject({towerClosed:true,plate:[0,0],carving:0,carvingVisible:false});
+  await h.walk(1.65);await h.standing(tower,28);await h.tick(24);
   const revealed=await h.read();
-  expect(revealed.carving).toBeGreaterThan(0);
-  expect(revealed.collected.slice(payload.collected.length)).toEqual([expect.stringMatching(/^wall:h_tower:3,2[67]$/)]);
+  expect(revealed.carving).toBeGreaterThan(.6);
+  expect(revealed.carvingVisible).toBe(true);
+  expect(revealed.collected.slice(payload.collected.length)).toEqual(marks);
   for(const k of ['sim:well','h_hatch','hisor_finale_ready',towerLetter])expect(revealed.flags[k]).toBeUndefined();
-  await h.snapshot(info,'086-east-seal-closed-wall');
+  await h.key([left],36,4);
+  expect(await h.read()).toMatchObject({room:tower,towerClosed:true,plate:[0,0],coins:payload.coins,ending:null});
+  await h.snapshot(info,'086-restored-inscription-and-solid-dead-end-after-Continue');
   await h.walk(5);await passKnight(h,right,info);
   await towerHome(h);
-  await intoTowerFromLip(h);
-  expect(await h.read()).toMatchObject({towerClosed:true,plate:[0,0],coins:payload.coins,collected:revealed.collected});
+  expect(await h.raw()).toEqual(cut);
 });
-async function intoTowerFromLip(h:H){
-  await h.standing(wall,11);
-  await h.enter(left,tower);await h.tick(9);await h.standing(tower,28);
-}
 
 test('086 Tower: deliberately hidden +5 and archived letter persist exactly once through native Continue',async({page})=>{
   const h=await boot(page,{room:wall,flags:{[READ]:1,[KEPT]:1},withoutLight:true});

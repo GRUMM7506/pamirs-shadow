@@ -18,6 +18,7 @@ import {roomInfos,travelStops} from '../src/ui/worldmap';
 import {SURVEY as Q} from '../src/world/tugai-survey';
 import {SPOOR_LAYOUT,SPOOR_ROOM,SPOOR_GATE} from '../src/world/spoor-route';
 import {WILLOW_ROOM} from '../src/world/willow-route';
+import {WAVES_ROOM} from '../src/world/waves-route';
 import {getRoom} from '../src/world/world';
 import {mask} from './helpers';
 
@@ -55,7 +56,7 @@ function run(s:Slot,lang:Lang='en'){
   return {p,at,up,tick,writes};
 }
 
-test('Spoor has one exact physical Double pair, no fake marker gate or future exit',()=>{
+test('Spoor keeps the exact Willow Double pair and opens only the authored lower Waves seam',()=>{
   const w=getRoom(WILLOW_ROOM)!,sp=getRoom(SPOOR_ROOM)!,s=archive();
   expect(spoorLinked(sp,w)).toBe(true);
   expect(spoorCrossing(w,sp,'l',25)).toBe(true);
@@ -65,8 +66,9 @@ test('Spoor has one exact physical Double pair, no fake marker gate or future ex
   const [sx,t,b]=SPOOR_LAYOUT.willow.spoor;
   const torn={...sp,ents:sp.ents?.filter(e=>e.type!=='gate'||e.x!==sx||e.y!==t)};
   expect(spoorLinked(torn,w)).toBe(false);
-  expect(roomInfos().get(SPOOR_ROOM)?.doors.map(d=>d.to)).toEqual([WILLOW_ROOM]);
-  for(const y of [6,7,8,9,10,40,41,42,43,44])expect(sp.rows[y]?.[0]).toBe('#');
+  expect(roomInfos().get(SPOOR_ROOM)?.doors.map(d=>d.to)).toEqual([WILLOW_ROOM,WAVES_ROOM]);
+  for(const y of [6,7,8,9,10])expect(sp.rows[y]?.[0]).toBe('#');
+  for(const y of [40,41,42,43,44])expect(sp.rows[y]?.[0]).toBe('.');
   for(const mode of ['explore','hints','help'] as const){
     s.routeGuidance=mode;
     expect(JSON.stringify(whereNext(s,SPOOR_ROOM))).not.toMatch(/t_net|t_waves|Сеть|Волны/i);

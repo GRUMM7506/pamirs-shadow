@@ -22,7 +22,7 @@ export async function bootAtWillow(page:Page){
   await j.stand(WILLOW,10);return j;
 }
 export function readSpoor(page:Page){
-  return page.evaluate(({room,net,waves,solid})=>{
+  return page.evaluate(({room,net,empty,solid})=>{
     const g=(window as unknown as W).__game,p=g.scene as Play,h=p.player;
     const col=(a:number,b:number)=>Array.from({length:b-a+1},(_,i)=>p.map.get(0,a+i));
     const adjacent=(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null;
@@ -35,12 +35,12 @@ export function readSpoor(page:Page){
       shape:p.def.footprint?.join('/'),abilities:[...p.save.abilities],coins:p.save.coins,
       collected:[...p.save.collected],flags:{...p.save.flags},bosses:[...p.save.bosses],visited:[...p.save.visited],
       adjacent,netRock:p.def.id===room&&col(6,10).every(t=>t===solid),
-      wavesRock:p.def.id===room&&col(40,44).every(t=>t===solid),
-      falseMark:p.ents.some(e=>'to'in e&&(e.to===net||e.to===waves)),
+      wavesMouth:p.def.id===room&&col(40,44).every(t=>t===empty),
+      falseMark:p.ents.some(e=>'to'in e&&e.to===net),
       plug:p.def.id===room?[p.map.get(12,26),p.map.get(12,27)]:[],
       boar:boar?{phase:boar.phase,x:boar.cx/16,touch:boar.touchDamage}:null,
       track:track?{show:track.show,text:track.text}:null,sketch:sketch?{show:sketch.show,text:sketch.text,visible:sketch.isVisible?.(p)??true}:null,modal:p.modal!==null,toast:p.toast?.text??null};
-  },{room:SPOOR,net:NET,waves:WAVES,solid:T.SOLID});
+  },{room:SPOOR,net:NET,empty:T.EMPTY,solid:T.SOLID});
 }
 export async function willowWest(j:ReedNative){
   await j.walk(20.5,.23);

@@ -1,3 +1,6 @@
+import { HISOR_TOWER_LAYOUT,hisorTowerStorySeal } from '../world/expedition-hisor-tower';
+import { WAVES_LAYOUT,isAuthoredWaves } from '../world/waves-route';
+import { TugaiWavesTrial } from './entities/tugai-waves';
 import { SPOOR_LAYOUT,isAuthoredSpoor } from '../world/spoor-route';
 import { TugaiNestBoar, TugaiNestPerch, TugaiNestTwigs } from './entities/tugai-nest';
 import { EMPTY_NEST_LAYOUT, isAuthoredEmptyNest } from '../world/empty-nest-route';
@@ -118,6 +121,13 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'tugaiWaves': {
+      const [gx,gy]=WAVES_LAYOUT.gong,[rx,ry]=WAVES_LAYOUT.rope;
+      if(!expedition||atlas||p.rush||!isAuthoredWaves(p.def)||x!==gx||y!==gy)return null;
+      if(p.map.get(gx,gy)!==T.EMPTY||p.map.get(gx,gy+1)!==T.SOLID||
+         p.map.get(rx,ry)!==T.EMPTY||p.map.get(rx,ry+1)!==T.SOLID)return null;
+      return new TugaiWavesTrial();
+    }
     case 'tugaiSpoorBoar': {
       const [bx,by]=SPOOR_LAYOUT.boar,[l,r,f]=SPOOR_LAYOUT.boarLane;
       if(!expedition||atlas||p.rush||!isAuthoredSpoor(p.def)||x!==bx||y!==by||y+1!==f||p.map.get(x,y)!==T.EMPTY)return null;
@@ -397,7 +407,15 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       const [sx,sy]=SPOOR_LAYOUT.sketch,[plugX,plugTop,,plugBottom]=SPOOR_LAYOUT.plug;
       const spoorInside=def.spoorInside===true;
       if(spoorInside&&(!expedition||atlas||p.rush||!isAuthoredSpoor(p.def)||x!==sx||y!==sy))return null;
-      const visible = spoorInside
+      const towerInside=def.towerInside===true;
+      if(towerInside&&(!expedition||atlas||p.rush||!hisorTowerStorySeal(p.def)||
+          x!==HISOR_TOWER_LAYOUT.sealTrace[0]||y!==HISOR_TOWER_LAYOUT.sealTrace[1]))return null;
+      const [towerX,towerTop,towerBottom]=HISOR_TOWER_LAYOUT.seal;
+      const visible = towerInside
+        ? (host:Play)=>host.player.onGround&&!host.player.inWater&&host.player.bottom===(y+1)*TILE&&
+            host.player.x>=TILE&&host.player.x+host.player.body.w<=towerX*TILE&&
+            host.map.get(towerX,towerTop)===T.EMPTY&&host.map.get(towerX,towerBottom)===T.EMPTY
+        : spoorInside
         ? (host:Play)=>host.player.onGround&&host.player.bottom===(sy+1)*TILE&&host.player.x+host.player.body.w<=plugX*TILE&&
             Array.from({length:plugBottom-plugTop+1},(_,i)=>host.map.get(plugX,plugTop+i)).every(t=>t===T.EMPTY)
         : [after, unless, afterFlag, unlessFlag].some((v) => typeof v === 'string')

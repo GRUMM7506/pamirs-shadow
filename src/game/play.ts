@@ -1,3 +1,6 @@
+import { wavesCheckpoint,wavesCrossing,wavesPair } from '../story/expedition-waves-checkpoint';
+import { WAVES_ROOM,isAuthoredWaves } from '../world/waves-route';
+import { wavesArchitecture,WAVES_POOL_COLOR } from '../gfx/expedition-waves';
 import { spoorAllowed,spoorCheckpoint,spoorCrossing,spoorPair } from '../story/expedition-spoor-checkpoint';
 import { SPOOR_LAYOUT,SPOOR_ROOM,isAuthoredSpoor } from '../world/spoor-route';
 import { willowAllowed,willowCheckpoint,willowCrossing,willowPair } from '../story/expedition-willow-checkpoint';
@@ -113,7 +116,7 @@ import { hisorThroneDawn } from './hisor-throne-ending';
 import { HISOR_DUNGEON_ROOM } from '../world/expedition-hisor-dungeon';
 import { HISOR_HALL_COUNT,HISOR_HALL_LAMPS,HISOR_HALL_OPEN,HISOR_HALL_ROOM,hisorHallDungeonReady,hisorHallLampCount,isAuthoredHisorHall } from '../world/expedition-hisor-hall';
 import { HISOR_OPEN_LEDGER_ROOM } from '../world/expedition-hisor-ledger';
-import { HISOR_TOWER_ROOM } from '../world/expedition-hisor-tower';
+import { HISOR_TOWER_LAYOUT,HISOR_TOWER_ROOM,hisorTowerStorySeal } from '../world/expedition-hisor-tower';
 import { HISOR_WALL_ROOM } from '../world/expedition-hisor-wall';
 import { HISOR_WATCH_CHANGE_KEPT,HISOR_WATCH_CHANGE_ROOM } from '../world/expedition-hisor-watch-change';
 import { HISOR_SEAL_TRIAL_READ,HISOR_SEAL_TRIAL_ROOM } from '../world/expedition-hisor-seal-test';
@@ -805,6 +808,11 @@ export class Play implements Scene, PlayerHost {
         split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
     const recoverWillow=willowResume!==id;
     if(recoverWillow)id=this.save.room=this.save.saveId=willowResume;
+    const wavesResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===WAVES_ROOM
+      ?wavesCheckpoint(this.save,getRoom(id),getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),{nest:getRoom(EMPTY_NEST_ROOM),oxbow:getRoom(TUGAI_OXBOW_ROOM),
+        split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
+    const recoverWaves=wavesResume!==id;
+    if(recoverWaves)id=this.save.room=this.save.saveId=wavesResume;
     const spoorResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SPOOR_ROOM
       ?spoorCheckpoint(this.save,getRoom(id),getRoom(WILLOW_ROOM),{nest:getRoom(EMPTY_NEST_ROOM),oxbow:getRoom(TUGAI_OXBOW_ROOM),
         split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
@@ -1025,7 +1033,7 @@ export class Play implements Scene, PlayerHost {
     // Подготовка соседней зоны могла вытеснить запись из кеша, но активный слой ещё у сцены.
     if (this.atmos?.zid !== def.zone || this.atmos.k !== bakeScale()) this.atmos = getAtmos(def.zone);
     const wetColor=expedition&&!atlas&&!this.rush
-      ? isAuthoredWillow(def)?WILLOW_WATER:isAuthoredTugaiPoplars(def)?POPLAR_MUD_COLOR:isAuthoredTugaiSwamp(def)?SWAMP_WATER:isAuthoredTugaiOxbow(def)?OXBOW_WATER:isAuthoredTugaiHeart(def)?HEART_WATER:this.zone.water
+      ? isAuthoredWaves(def)?WAVES_POOL_COLOR:isAuthoredWillow(def)?WILLOW_WATER:isAuthoredTugaiPoplars(def)?POPLAR_MUD_COLOR:isAuthoredTugaiSwamp(def)?SWAMP_WATER:isAuthoredTugaiOxbow(def)?OXBOW_WATER:isAuthoredTugaiHeart(def)?HEART_WATER:this.zone.water
       : this.zone.water;
     this.liquids = new Liquids(this.map, wetColor);
     this.moteColor = mix(this.zone.accent, '#ffffff', 0.5);
@@ -1172,7 +1180,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1452,6 +1460,11 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    if(expedition&&!atlas&&!this.rush&&wavesPair(this.def,next)&&
+        (!spoorAllowed(this.save)||!wavesCrossing(this.def,next,dir,Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
+      return;
     }
     if(expedition&&!atlas&&!this.rush&&spoorPair(this.def,next)&&
         (!spoorAllowed(this.save)||!spoorCrossing(this.def,next,dir,Math.floor(p.cy/TILE)))){
@@ -2030,7 +2043,12 @@ export class Play implements Scene, PlayerHost {
     const seal = this.sealAt(tx, ty);
     const campSeal=expedition&&!atlas&&!this.rush&&isAuthoredPamirCamp(this.def)&&
       seal?.x===CAMP_LEDGE_SEAL.x&&seal.y===CAMP_LEDGE_SEAL.y;
-    if (seal && (!this.sealOpenFrom(seal)||campSeal&&(!this.has('double')||!this.player.onGround||this.attack?.dir!=='side'||this.player.facing!==-1))) {
+    const [towerX,towerTop,towerBottom]=HISOR_TOWER_LAYOUT.seal;
+    const towerSeal=expedition&&!atlas&&!this.rush&&tx===towerX&&ty>=towerTop&&ty<=towerBottom&&
+      seal?.x===towerX&&seal.y===towerTop&&seal.side==='right'&&Number(seal.w??1)===1&&Number(seal.h??2)===2&&
+      hisorTowerStorySeal(this.def);
+    if (seal && (!this.sealOpenFrom(seal)||campSeal&&(!this.has('double')||!this.player.onGround||this.attack?.dir!=='side'||this.player.facing!==-1)||
+      towerSeal&&(this.attack?.dir!=='side'||this.attack.facing!==-1))) {
       this.sealThud(tx, ty);
       return;
     }
@@ -2051,13 +2069,14 @@ export class Play implements Scene, PlayerHost {
       this.parts.burst(x * TILE + 8, y * TILE + 8, 6, this.zone.rock[3], 2.5, this.rng, 30, 0.15, 2);
       stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }
+    if(towerSeal&&!n)return;
     const key = `wall:${this.def.id}:${tx},${ty}`;
     if (!this.save.collected.includes(key)) this.save.collected.push(key);
     if(campSeal&&n){
       this.save.flags[CAMP_LEDGE_SEAL_FLAG]=1;
       this.autosave();
     }else if(hallSkin&&n)this.autosave();
-    if(spoorPlug&&n)this.autosave();
+    if((spoorPlug||towerSeal)&&n)this.autosave();
     this.rebake();
     this.shake(3, 10);
     sound.sfx('break');
@@ -2108,7 +2127,7 @@ export class Play implements Scene, PlayerHost {
       expeditionResonanceLiftArchitecture(this.def) ?? expeditionSharifArchArchitecture(this.def) ??
       expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def) ?? fannOilerArchitecture(this.def) ?? lakeRiggerArchitecture(this.def) ?? lakeSpyglassArchitecture(this.def) ?? flumeArchitecture(this.def):undefined;
     const roomArt = resonanceArt || underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
-    const authoredArt=expedition&&!atlas&&!this.rush?spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,roomArt||undefined))||undefined)||undefined):roomArt;
+    const authoredArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,roomArt||undefined))||undefined)||undefined)||undefined):roomArt;
     if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: authoredArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {

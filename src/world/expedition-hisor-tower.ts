@@ -21,6 +21,12 @@ export function isAuthoredHisorTower(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footpr
   return r.id===HISOR_TOWER_ROOM&&r.x===-14&&r.y===4&&r.w===7&&r.h===4&&r.footprint?.join('/')===HISOR_TOWER_MASK.join('/');
 }
 
+/** Exact story recess only: never treat another room or a different skin as this seal. */
+export function hisorTowerStorySeal(r:RoomDef):boolean {
+  const [x,top,bottom]=HISOR_TOWER_LAYOUT.seal;
+  return isAuthoredHisorTower(r)&&r.rows[top]?.[x]==='%'&&r.rows[bottom]?.[x]==='%';
+}
+
 type Box=[number,number,number,number];
 type Tread=[number,number,number];
 const chambers:readonly Box[]=[
@@ -64,15 +70,13 @@ export function makeHisorTower(wallLink=false,ledgerLink=false,hallLink=false):R
     {type:'qitem',x:a.letter[0],y:a.letter[1],id:HISOR_TOWER_LETTER,concealed:true},
     {type:'coins',x:a.purse[0],y:a.purse[1],key:HISOR_TOWER_COIN,amount:5,purse:true},
     {type:'sign',x:8,y:27,wall:true,
-      text:'Пробная плита поддаётся удару с этой стороны. За ней каменная забутовка, лаза в Колодец пока нет.',
-      textTg:'Лавҳаи санҷишӣ аз ин тараф бо зарба мешиканад. Паси он сангреза аст, роҳ ба Чоҳ ҳоло нест.',
-      textEn:'The facing plate can be struck from this side. Solid stone fill lies behind it. The Well passage is not open.'},
-    // The native short-range sign cannot be read before the facing is broken:
-    // the player's collision stops two tile centers east of the inner carving.
-    {type:'sign',x:a.sealTrace[0],y:a.sealTrace[1],wall:true,
-      text:'«Воды больше не слышно. Проход засыпан». Зарубка отвеса упирается в сплошную породу.',
-      textTg:'«Овози об дигар намеояд. Роҳ зери санг монд». Хати шоқул ба санги яклухт мерасад.',
-      textEn:'“You can no longer hear the water. The passage is filled.” The plumb mark ends at solid stone.'},
+      text:'Западную плиту подогнали отдельно от кладки.',
+      textTg:'Лавҳаи ғарбиро ҷудо аз сангчинӣ ҷо кардаанд.',
+      textEn:'The west slab was fitted separately from the masonry.'},
+    {type:'sign',x:a.sealTrace[0],y:a.sealTrace[1],wall:true,towerInside:true,
+      text:'«Воды больше не слышно. Проход засыпан». У зарубки оставили место для отметки сменщика.',
+      textTg:'«Овози об дигар намеояд. Роҳ зери санг монд». Канори хат барои нишони посбони навбатӣ ҷой мондааст.',
+      textEn:'"You can no longer hear the water. The passage is filled." Beside the notch is room for the next watchkeeper to leave a mark.'},
     {type:'sign',x:34,y:27,wall:true,
       text:'Рыцарь задерживает клинок над плечом перед выпадом. Дай ему взмахнуть и пройди мимо; драться необязательно.',
       textTg:'Савора пеш аз ҳамла теғро болои китф нигоҳ медорад. Бигузор зарба занад ва аз паҳлӯ гузар; ҷанг шарт нест.',
