@@ -185,20 +185,17 @@ export const EXPEDITION: RoomDef[] = [
       piers: [
         [0, 17, 22],
         [22, 24, 24],
-        [34, 43, 24],
-        // The first miss lands on a two-step service roof. Both exits are jumpable.
-        [44, 45, 26],
-        [46, 47, 25],
-        [48, 53, 22],
-        [58, 62, 24],
-        [67, 69, 26],
+        // Learn to walk on the service terrace, then tap Jump for one tile.
+        // East of the ridge a low normal roof catches every missed jump.
+        [34, 46, 24],
+        [47, 53, 23],
+        [54, 62, 25],
+        [63, 69, 26],
         [70, 89, 29],
       ],
       pits: [
         [18, 21, 27],
         [25, 33, 28],
-        [54, 57, 27],
-        [63, 66, 29],
       ],
       blocks: [
         [30, 0, 30, 16],
@@ -217,19 +214,20 @@ export const EXPEDITION: RoomDef[] = [
         [11, 20, 15, 21],
         [30, 21, 33, 22],
       ],
-      // A low masonry seam rewards a jump back from the starting ridge.
+      // Natural descent to Market; leave the reciprocal shaft unchanged.
       openings: [[73, 29, 76, 33]],
     },
     [
-      { type: 'enemy', kind: 'drone', x: 54, y: 15 },
-      { type: 'enemy', kind: 'crawler', x: 84, y: 28, patrol: 3 },
       { type: 'start', x: 35, y: 23 },
       { type: 'save', id: 'c_roof', x: 39, y: 23 },
-      { type: 'hint', x: 40, y: 21, w: 4, h: 3, text: '{left} {right} — идти, {jump} — прыжок' },
-      { type: 'hint', x: 48, y: 19, w: 6, h: 3, text: 'Когда дрон замрёт, уходи с линии атаки. Удар — {attack}.' },
-      { type: 'coins', key: 'coins:c_roof:ridge', x: 51, y: 21, amount: 5 },
+      { type: 'hint', x: 35, y: 21, w: 5, h: 3, text: 'Иди вправо. Дальше будет низкая ступень.',
+        textTg: 'Ба рост рав. Дар пеш зинаи паст аст.',
+        textEn: 'Walk right. There is a low step ahead.' },
+      { type: 'hint', x: 43, y: 22, w: 4, h: 2, text: 'У ступени коротко нажми {jump}.',
+        textTg: 'Ба зина бо як ҷаҳиши кӯтоҳ баро.',
+        textEn: 'Use a short jump to get onto the step.' },
+      { type: 'coins', key: 'coins:c_roof:ridge', x: 51, y: 22, amount: 5 },
       { type: 'secret', key: 'secret:c_roof:letter', x: 11, y: 20, w: 5, h: 2 },
-      { type: 'hint', x: 44, y: 24, w: 4, h: 2, text: 'Удерживай {jump}, чтобы прыгнуть выше' },
       sign(48, 18, 4, 'БОМ', cold),
       sign(40, 14, 3, 'МОҲ', hot, 210),
       ...cache('c_roof:moon', 30, 22, 4, 15),
@@ -237,7 +235,7 @@ export const EXPEDITION: RoomDef[] = [
       { type: 'cloth', x: 16, y: 19, w: 9, kind: 'letter' },
       { type: 'cloth', x: 72, y: 22, w: 8, kind: 'market' },
     ],
-    { platformRating: 3, dark: 0.32 },
+    { platformRating: 2, dark: 0.30 },
   ),
   build(
     'c_market',

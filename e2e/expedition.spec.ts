@@ -69,10 +69,13 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
     await page.waitForFunction(() => !!(window as unknown as W).__loop);
     await page.evaluate(() => (window as unknown as W).__loop.stop());
   }
-  const tick = async (n: number) =>
-    page.evaluate((n) => {
+  const tick = async (n: number, hpBefore?: number) =>
+    page.evaluate(({ n, hpBefore }) => {
       const g = (window as unknown as W).__game;
-      for (let i = 0; i < n; i++) g.update();
+      for (let i = 0; i < n; i++) {
+        g.update();
+        if (hpBefore !== undefined && (g.scene as Play).hp < hpBefore) break;
+      }
       const z = g.scene as Play,
         pl = z.player;
       return {
@@ -92,8 +95,8 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
         save: z.save?.saveId,
         device: g.input.device,
       };
-    }, n);
-  async function run(script: string) {
+    }, { n, hpBefore });
+  async function run(script: string, hpBefore?: number) {
     let s = await tick(0);
     for (const a of script.split(/ +/)) {
       if (a.startsWith('@')) {
@@ -120,7 +123,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
         await contact('touchStart', move ? [[102,436], ...fingers] : fingers);
         if (move) await contact('touchMove', [move, ...fingers]);
       } else for (const k of buttons) await page.keyboard.down(bindings[k]);
-      s = await tick(Number(n || 1));
+      s = await tick(Number(n || 1), hpBefore);
       if (gesture) {
         await contact('touchEnd', []);
         expect(s.device).toBe('touch');
@@ -302,11 +305,23 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
     coins: 73,
     abilities: [],
   });
-  expect(await run('r39 60')).toMatchObject({ room: 'c_roof', y: 26, hp: 5 });
-  const reset = await run('rj44 r30 90 @20-retry');
-  expect(reset).toMatchObject({ room: 'c_roof', y: 22, hp: 4 });
-  expect(reset.x).toBeLessThan(54);
-  for (let i = 0; i < 4; i++) await run('r22 90');
+  // The old eastern drone and pits are gone. Walking into the low step and
+  // tapping Jump from its foot is now safe on the copied legacy checkpoint.
+  expect(await run('r110 60')).toMatchObject({ room: 'c_roof', x: 46.6875, y: 24, hp: 5, deaths: 0 });
+  expect(await run('rj1 r24 20 @20-short-hop')).toMatchObject({ room: 'c_roof', y: 23, hp: 5, deaths: 0 });
+  // Holding Left stops harmlessly at the west wall. Deliberately take the
+  // hidden Moon ledge, then walk off its outer edge into the old spikes.
+  expect(await run('l180 10')).toMatchObject({ room: 'c_roof', x: 34.3125, y: 24, hp: 5 });
+  expect(await run('lj8 l20 10')).toMatchObject({ room: 'c_roof', y: 23, hp: 5 });
+  const wound = await run('l100', 5);
+  expect(wound).toMatchObject({ room: 'c_roof', hp: 4, deaths: 0, state: 'frozen' });
+  expect(wound.x).toBeLessThan(34);
+  expect(wound.y).toBeGreaterThan(28);
+  expect(await run('90 @20-retry')).toMatchObject({ room: 'c_roof', y: 23, hp: 4, state: 'normal' });
+  for (let hp = 4; hp > 0; hp--) {
+    expect(await run('l100', hp)).toMatchObject({ room: 'c_roof', hp: hp - 1 });
+    if (hp > 1) await run('90');
+  }
   expect(await run('150 @21-respawn')).toMatchObject({ room: 'c_roof', x: 39.5, y: 24, deaths: 1, hp: 5 });
   expect(await page.evaluate((k) => localStorage.getItem(k), slot)).toBe(old);
   expect(await page.evaluate(() => localStorage.getItem('pamir_shadow_last'))).toBe('0');
