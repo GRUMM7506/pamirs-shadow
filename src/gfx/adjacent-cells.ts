@@ -1,7 +1,8 @@
 import { vaultArchitecture } from './expedition-vault';
 import { VAULT_ROOM } from '../world/vault-route';
 import { lineArchitecture } from './expedition-line';
-import { LINE_ROOM } from '../world/line-route';
+import { LINE_LAYOUT, LINE_ROOM } from '../world/line-route';
+import { lineLinked } from '../story/expedition-line-route';
 import { hasExpeditionSubmergedSpikes } from '../world/expedition-buoy-spikes';
 import {expeditionAshtFoldApron,isAshtFoldPreviewPair} from './expedition-asht-fold';
 import {expeditionAshtOrchardApron,isAshtOrchardPreviewPair} from './expedition-asht-orchard';
@@ -70,8 +71,33 @@ const MAX_MARGIN = TILE * 4;
 const saturate = (x: number): number => Math.max(0, Math.min(1, x));
 
 type Cell = {
-  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean;
+  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean; yardLineFoot: boolean;
 };
+
+/** Only the original west Yard window into the physically backed east Line cell. */
+export function hasYardLineFoot(yard:RoomDef,line:RoomDef,i:number,j:number,occupiedBelow:boolean):boolean {
+  if(i!==-1||j!==0||occupiedBelow||yard.indoor||!line.indoor||!lineLinked(line,yard,'yard'))return false;
+  const u=yard.x+i-line.x,v=yard.y+j-line.y;
+  if(!ownsCell(line,u,v)||ownsCell(line,u,v+1)||ownsCell(yard,0,j+1))return false;
+  const edge=(u+1)*CELL_W,base=(v+1)*CELL_H;
+  // The borrowed four-tile strip must end in continuous real masonry,
+  // not a one-way, hidden cut or prop painted on transparent air.
+  for(let y=LINE_LAYOUT.yard.line[2]+1;y<base;y++)
+    if(line.rows[y]?.slice(edge-MAX_MARGIN/TILE,edge)!=='#'.repeat(MAX_MARGIN/TILE))return false;
+  return true;
+}
+
+/** Fill only the visible slice below the existing opaque snapshot, capped at
+ * the next empty cell. Reuse its edge pixels; no new imagery or bitmap. */
+export function drawYardLineFoot(c:CanvasRenderingContext2D,img:HTMLCanvasElement,x:number,y:number,
+  viewTop:number,viewH:number):void {
+  const edge=y+img.height,top=Math.max(edge,viewTop),bottom=Math.min(edge+H,viewTop+viewH);
+  if(bottom<=top)return;
+  c.save();
+  c.imageSmoothingEnabled=false;
+  c.drawImage(img,0,img.height-1,img.width,1,x,top,img.width,bottom-top);
+  c.restore();
+}
 
 // One composited static cell with a one-tile apron. No second simulation,
 // neighboring NPCs, reflected actors, collection, or map discovery.
@@ -184,12 +210,14 @@ export class AdjacentCells {
       const visitedCampPair=this.authoredRouteScenery&&isAshtCampPreviewPair(room,next,i,j);
       const visitedAshtPair=visitedCampPair||this.authoredRouteScenery&&(isAshtPasturePreviewPair(room,next,i,j)||isAshtSaltPreviewPair(room,next,i,j)||isAshtOrchardPreviewPair(room,next,i,j)||isAshtFoldPreviewPair(room,next,i,j));
       const dryFoldSkirt=visitedCampPair&&!ownsCell(next,room.x+i-next.x,room.y+j+1-next.y);
+      const yardLineFoot=this.authoredRouteScenery&&i===-1&&j===0&&hasYardLineFoot(room,next,i,j,
+        !!roomAtCell(room.x+i,room.y+j+1));
       // These ordinary Asht paths may preview once both hidden rooms are known.
       // Use a snapshot-only descriptor: discovery, maps and all other secret faces stay unchanged.
       const routes = previewOpenings(room, visitedAshtPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({
-        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt,
+        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt, yardLineFoot,
         dx: i < 0 ? -1 : i >= room.w ? 1 : 0, dy: j < 0 ? -1 : j >= room.h ? 1 : 0,
       });
     }
@@ -306,6 +334,7 @@ export class AdjacentCells {
       drawBackground(c, getBackground(cell.room.zone), this.room.x * W + fx, Math.max(0, bottom - viewH - fy), time, true);
       c.restore();
     }
+    if (cell.yardLineFoot) drawYardLineFoot(c,this.image,drawX,drawY,fy-y,viewH);
     // Otherwise both rooms share the ordinary background. Preserve alpha
     // rather than adding a dark rectangle to matched outdoor vistas.
     c.drawImage(this.image, drawX, drawY);
