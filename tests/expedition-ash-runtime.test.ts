@@ -16,6 +16,7 @@ import {DialogModal} from '../src/ui/dialog';
 import {roomInfos,travelStops} from '../src/ui/worldmap';
 import {ASH_GATE,ASH_LAYOUT as A,ASH_ROOM} from '../src/world/ash-route';
 import {CLAY_LAYOUT,CLAY_ROOM} from '../src/world/clay-route';
+import {DYE_GATE,DYE_ROOM} from '../src/world/dye-route';
 import {SOGD_CLOTH} from '../src/world/sogd-cloth';
 import {SOGD_EDICT} from '../src/world/sogd-edict';
 import {SOGD_PUBLIC} from '../src/world/sogd-evacuation';
@@ -73,7 +74,11 @@ test('the only physical Ash pair checks old public strictly from both sides and 
   expect(roomInfos().get(ASH_ROOM)?.hintedSecrets).toEqual([]);
   expect(travelStops(s.visited).some(d=>d.id===ASH_ROOM)).toBe(false);
   const [dl,dr,dy]=CLAY_LAYOUT.dye;
-  expect(c.rows[dy]?.slice(dl,dr+1)).toBe('####');
+  // 161 opens Dye on the separate lower lip, but Ash must still land above a solid floor.
+  expect(c.rows[dy]?.slice(dl,dr+1)).toBe('....');
+  expect(c.rows[11]?.slice(dl,dr+1)).toBe('####');
+  expect(c.ents?.find(e=>e.type==='gate'&&e.x===dl&&e.y===dy)).toMatchObject({w:4,h:1,flag:DYE_GATE});
+  expect(s.visited).not.toContain(DYE_ROOM);
   const r=run(s);
   for(const [id,[l,,y]] of [[ASH_ROOM,A.clay.ash],[CLAY_ROOM,A.clay.clay]] as const){
     r.at(id,id===ASH_ROOM?A.start:CLAY_LAYOUT.start);

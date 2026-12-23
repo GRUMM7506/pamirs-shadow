@@ -1,3 +1,6 @@
+import { DYE_LAYOUT,isAuthoredDye } from '../world/dye-route';
+import { isAuthoredGateInside } from '../world/sogd-evacuation';
+import { DyeTable,DyeWestNotice } from './entities/dye-table';
 import { ASH_LAYOUT,isAuthoredAsh } from '../world/ash-route';
 import { AshSamples,AshWorkbench } from './entities/ash-workbench';
 import { claySkin } from '../story/expedition-clay-route';
@@ -126,6 +129,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'dyeTable': {
+      const [fx,fy]=DYE_LAYOUT.frame;
+      if(!expedition||atlas||p.rush||!isAuthoredDye(p.def)||x!==fx||y!==fy)return null;
+      const supported=([tx,ty]:readonly [number,number])=>p.map.get(tx,ty)===T.EMPTY&&p.map.get(tx,ty+1)===T.SOLID;
+      if(![DYE_LAYOUT.basin,DYE_LAYOUT.frame,DYE_LAYOUT.copy].every(supported))return null;
+      return new DyeTable();
+    }
+    case 'dyeRoute':{
+      const [sx,sy]=DYE_LAYOUT.insideNotice;
+      return expedition&&!atlas&&!p.rush&&isAuthoredGateInside(p.def)&&p.def.x===-28&&p.def.y===10&&x===sx&&y===sy
+        ?new DyeWestNotice(x,y,p):null;
+    }
     case 'ashSamples':
     case 'ashWorkbench': {
       if(!expedition||atlas||p.rush)return null;

@@ -28,7 +28,7 @@ export function ashRead(page:Page,draw=false){
       toast:p.toast?.raw??p.toast?.text??null,preview:adj?.current?.room.id??null,
       validAshMouth:p.def.id===ash&&row(13,16,33).every(t=>t===empty),
       validClayMouth:p.def.id===clay&&row(43,46,0).every(t=>t===empty),
-      dyeStone:p.def.id===clay&&row(43,46,50).every(t=>t===solid),fakeDye:p.ents.some(e=>'to'in e&&e.to===dye)};
+      ashSeparate:p.def.id===clay&&row(43,46,11).every(t=>t===solid),dyeMouth:p.def.id===clay&&row(43,46,50).every(t=>t===empty),previewDye:adj?.current?.room.id===dye};
   },{draw,ash:ASH,clay:CLAY,dye:DYE,mark:MARK,solid:T.SOLID,empty:T.EMPTY});
 }
 export async function clayFloorToAshRoof(j:ClayKeys){

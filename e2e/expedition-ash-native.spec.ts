@@ -17,7 +17,7 @@ test('160 Ash: genuine old Public boolean, no abilities, both actual mouths and 
   const j=await clayBoot(page,CLAY,{visited:clayKnown,abilities:[],flags:{[PUBLIC]:true as unknown as number}});await j.boot();
   const original=await j.save();expect(original.flags[PUBLIC]).toBe(true);
   await clayFloorToAshRoof(j);
-  expect(await ashRead(page)).toMatchObject({room:CLAY,feet:3,...safeAsh,abilities:[],validClayMouth:true,dyeStone:true,fakeDye:false});
+  expect(await ashRead(page)).toMatchObject({room:CLAY,feet:3,...safeAsh,abilities:[],validClayMouth:true,ashSeparate:true,dyeMouth:true,previewDye:false});
   expect((await ashRead(page)).visited).not.toContain(ASH);
   await j.capture(info,'160-real-public-Clay-roof-before-Ash-is-visited');
   await enterAsh(j);
@@ -27,7 +27,7 @@ test('160 Ash: genuine old Public boolean, no abilities, both actual mouths and 
   expect(await ashRead(page)).toMatchObject({room:ASH,feet:11,...safeAsh,mark:0,rejected:0});
   await j.capture(info,'160-real-separate-Ash-sample-tables-before-any-stamp');
   await samplesToLowerAsh(j);await ashExit(j);await ashFallToWorkbench(j);
-  expect(await ashUp(j,52.5)).toMatchObject({room:CLAY,feet:11,...safeAsh,mark:0,modal:false,dyeStone:true,fakeDye:false});
+  expect(await ashUp(j,52.5)).toMatchObject({room:CLAY,feet:11,...safeAsh,mark:0,modal:false,ashSeparate:true,dyeMouth:true,previewDye:false});
   const returned=await j.save();
   expect(clayInventory(returned)).toEqual(clayInventory(original));
   for(const k of [MARK,DARK,IMPRINT])expect(returned.flags[k]).toBeUndefined();
@@ -67,7 +67,7 @@ test('160 Ash: wrong live sample then real dry gray stamp, actual return advance
   expect((await j.save()).flags).toEqual({...canonical,[MARK]:2});
   await ashFallToWorkbench(j);
   const reading=await ashUp(j,52.5,11,20);
-  expect(reading).toMatchObject({room:CLAY,feet:11,...safeAsh,mark:2,modal:true,dyeStone:true,fakeDye:false});
+  expect(reading).toMatchObject({room:CLAY,feet:11,...safeAsh,mark:2,modal:true,ashSeparate:true,dyeMouth:true,previewDye:false});
   expect(reading.words).toMatch(localWords.cord);expect(reading.words).not.toMatch(localWords.hands);
   await j.capture(info,'160-real-return-unlocks-only-cord-gloss-without-prior-matrix');
   await j.boot();

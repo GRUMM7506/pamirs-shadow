@@ -13,7 +13,7 @@ test.use({serviceWorkers:'block'});
 test.setTimeout(260_000);
 const oldBosses=['nahang','bronze','dark'] as const;
 const westFlags={[PUBLIC]:1};
-const linkedWorld={ashMouth:true,dyeStone:true,futureMark:false};
+const linkedWorld={ashMouth:true,dyeMouth:true,ashSeparate:true};
 const wallKeys=['wall:r_clay:26,9','wall:r_clay:26,10'];
 
 test('159 Clay: actual old list-only Dark and Public, upper native Lift right-bank route then both genuine Clay exits',async({page},info)=>{

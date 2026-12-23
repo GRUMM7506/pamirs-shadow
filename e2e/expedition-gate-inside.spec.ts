@@ -305,7 +305,7 @@ for(const [name,abilities,flags,bosses,target] of [
 }
 
 for(const opened of [false,true]){
-  test('Изнутри: Двор доступен, Стол красильщика и нижняя Щель закрыты при '+(opened?'старом публичном флаге, верёвке и двойном скачке':'отсутствии публичного флага'),async({page},info)=>{
+  test('Изнутри: Двор и нижняя Щель прежние, Стол красильщика '+(opened?'реально открыт старым публичным флагом':'закрыт без публичного флага'),async({page},info)=>{
     const flags={...earlier,...(opened?{[publicProof]:1,k_trail_rope:1}:{}),[clothProof]:1,[edictProof]:1};
     const abilities=opened?[...kit,'double']:withoutLight;
     const j=await insideJourney(page,abilities,outside,flags,['nahang','bronze']);
@@ -314,10 +314,21 @@ for(const opened of [false,true]){
     await j.walk(4.4,.20);
     await j.keys([left,dash],3);
     const lowWest=await j.through(left,dye,117);
-    expect(lowWest).toMatchObject({room:inside,y:11,hp:5,grounded:true});
-    expect(lowWest.x).toBeCloseTo(1.31,1);
-    expect((await j.preview()).neighbor).toBeUndefined();
-    await j.picture(info,'inside-dye-sealed');
+    if(opened){
+      expect(lowWest).toMatchObject({room:dye,y:11,hp:5,grounded:true,wet:false,deaths:0});
+      expect(lowWest.visited).toContain(dye);
+      await j.picture(info,'inside-dye-actual-west-crossing');
+      expect(await j.through(right,inside,100)).toMatchObject({room:inside,y:11,hp:5,grounded:true,wet:false,deaths:0});
+    }else{
+      expect(lowWest).toMatchObject({room:inside,y:11,hp:5,grounded:true,wet:false,deaths:0});
+      expect(lowWest.x).toBeCloseTo(1.31,1);
+      expect((await j.preview()).neighbor).toBeUndefined();
+      expect(await page.evaluate(()=>{
+        const p=(window as unknown as W).__game.scene as Play;
+        return p.map.solids.some(q=>q.active&&!q.oneWay&&q.x===0&&q.y===6*16&&q.h===5*16);
+      })).toBe(true);
+      await j.picture(info,'inside-dye-physical-closed-shutter');
+    }
     await j.walk(84.5,.23);
     await previewOpen(j,cistern);
     const lowEast=await j.through(right,cistern,106);
@@ -338,8 +349,9 @@ for(const opened of [false,true]){
         cistern:Array.from({length:5},(_,i)=>p.map.get(89,6+i)),
         fault:Array.from({length:4},(_,i)=>p.map.get(73+i,33)),
         secrets:p.ents.filter(e=>'key' in e&&/^(secret|coins):r_sogd_gate_inside:/.test(String(e.key))).length};
-    })).toEqual({dye:[1,1,1,1,1],cistern:[0,0,0,0,0],fault:[1,1,1,1],secrets:0});
-    for(const neighbor of [dye,fault])expect(lower.visited).not.toContain(neighbor);
+    })).toEqual({dye:[0,0,0,0,0],cistern:[0,0,0,0,0],fault:[1,1,1,1],secrets:0});
+    expect(lower.visited.includes(dye)).toBe(opened);
+    expect(lower.visited).not.toContain(fault);
     for(const floor of [26,23,20,17,14,11])await upTo(j,inside,floor);
     await backAbove(j);
     await leaveSurvey(j);

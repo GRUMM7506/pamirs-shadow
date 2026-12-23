@@ -27,7 +27,7 @@ export async function clayBoot(page:Page,room:string,extra:Partial<SaveData>={})
   return {...j,page};
 }
 export function clayRead(page:Page,draw=false){
-  return page.evaluate(({draw,clay,dye,empty,stone,key})=>{
+  return page.evaluate(({draw,clay,empty,stone,key})=>{
     const g=(window as unknown as W).__game,p=g.scene as Play,h=p.player;
     if(draw)g.render(1);
     const matrix=p.ents.find(e=>'detent'in e&&'warm'in e) as {detent:number;warm:number;cx:number;cy:number}|undefined;
@@ -42,9 +42,9 @@ export function clayRead(page:Page,draw=false){
       bosses:[...p.save.bosses],flags:{...p.save.flags},visited:[...p.save.visited],coins:p.save.coins,collected:[...p.save.collected],
       lighting:p.lighting,charge:p.light,imprint:p.save.flags[key]??0,gates,matrix:matrix?{detent:matrix.detent,warm:matrix.warm,x:matrix.cx/16,y:matrix.cy/16}:null,
       plug:p.def.id===clay?[p.map.get(26,9),p.map.get(26,10)]:[],note:note?{show:note.show,visible:note.isVisible?.(p)??true,text:note.text}:null,
-      ashMouth:p.def.id===clay&&[43,44,45,46].every(x=>p.map.get(x,0)===empty),dyeStone:p.def.id===clay&&stoneRow(50),futureMark:p.ents.some(e=>'to'in e&&e.to===dye),
+      ashMouth:p.def.id===clay&&[43,44,45,46].every(x=>p.map.get(x,0)===empty),dyeMouth:p.def.id===clay&&[43,44,45,46].every(x=>p.map.get(x,50)===empty),ashSeparate:p.def.id===clay&&stoneRow(11),
       preview:adj?.current?.room.id??null,toast:p.toast?.raw??p.toast?.text??null};
-  },{draw,clay:CLAY,dye:DYE,empty:T.EMPTY,stone:T.SOLID,key:IMPRINT});
+  },{draw,clay:CLAY,empty:T.EMPTY,stone:T.SOLID,key:IMPRINT});
 }
 export const clayInventory=(s:SaveData)=>({coins:s.coins,collected:s.collected,heartShards:s.heartShards,abilities:s.abilities,bosses:s.bosses,
   brake:s.flags[brake]??0,oil:s.flags.k_oiler_repaired??0,edict:s.flags['sogd_edict:open']??0,cloth:s.flags['sogd_cloth:open']??0,
