@@ -1,3 +1,4 @@
+import { SPOOR_LAYOUT,isAuthoredSpoor } from '../world/spoor-route';
 import { TugaiNestBoar, TugaiNestPerch, TugaiNestTwigs } from './entities/tugai-nest';
 import { EMPTY_NEST_LAYOUT, isAuthoredEmptyNest } from '../world/empty-nest-route';
 import { SplitShoreMark } from './entities/split-shore-mark';
@@ -117,6 +118,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'tugaiSpoorBoar': {
+      const [bx,by]=SPOOR_LAYOUT.boar,[l,r,f]=SPOOR_LAYOUT.boarLane;
+      if(!expedition||atlas||p.rush||!isAuthoredSpoor(p.def)||x!==bx||y!==by||y+1!==f||p.map.get(x,y)!==T.EMPTY)return null;
+      for(let tx=l;tx<=r;tx++)if(p.map.get(tx,f)!==T.SOLID||p.map.get(tx,f-1)!==T.EMPTY)return null;
+      return new TugaiNestBoar(x,y,[l,r]);
+    }
     case 'tugaiNestTwigs':
     case 'tugaiNestPerch':
     case 'tugaiNestBoar': {
@@ -387,7 +394,13 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       const after = def.afterBoss, unless = def.unlessBoss;
       const beaten = (p: Play, boss: string) => !!p.save.flags['boss:' + boss] || p.save.bosses.some((b) => b === boss);
       const { afterFlag, unlessFlag } = def;
-      const visible = [after, unless, afterFlag, unlessFlag].some((v) => typeof v === 'string')
+      const [sx,sy]=SPOOR_LAYOUT.sketch,[plugX,plugTop,,plugBottom]=SPOOR_LAYOUT.plug;
+      const spoorInside=def.spoorInside===true;
+      if(spoorInside&&(!expedition||atlas||p.rush||!isAuthoredSpoor(p.def)||x!==sx||y!==sy))return null;
+      const visible = spoorInside
+        ? (host:Play)=>host.player.onGround&&host.player.bottom===(sy+1)*TILE&&host.player.x+host.player.body.w<=plugX*TILE&&
+            Array.from({length:plugBottom-plugTop+1},(_,i)=>host.map.get(plugX,plugTop+i)).every(t=>t===T.EMPTY)
+        : [after, unless, afterFlag, unlessFlag].some((v) => typeof v === 'string')
         ? (p: Play) =>
           (typeof after !== 'string' || beaten(p, after)) && (typeof unless !== 'string' || !beaten(p, unless)) &&
           (typeof afterFlag !== 'string' || (p.save.flags[afterFlag] ?? 0) > 0) &&

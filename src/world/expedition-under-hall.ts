@@ -1,7 +1,7 @@
 import {UNDER_HALL_WALL_NOTE} from '../story/expedition-under-hall';
 import {build} from './expedition-build';
 import {CELL_H,CELL_W,type RoomDef} from './room';
-import {UNDER_HALL_LAYOUT as a,UNDER_HALL_MASK as MASK,UNDER_HALL_PURSE,UNDER_HALL_ROOM as ROOM} from './under-hall-route';
+import {UNDER_HALL_LAYOUT as a,UNDER_HALL_MASK as MASK,UNDER_HALL_PURSE,UNDER_HALL_CACHE_SKIN,UNDER_HALL_ROOM as ROOM} from './under-hall-route';
 
 type Box=[number,number,number,number];
 type Span=[number,number,number];
@@ -31,7 +31,7 @@ function earth(stageLink:boolean):Box[]{
 }
 export function makeUnderHall(dropLink=false,stageLink=false):RoomDef{
   const [x,t,b]=a.drop,[ex,et,eb]=a.stage;
-  return build(ROOM,'Недописанный зал',-10,20,[...MASK],{
+  const hall=build(ROOM,'Недописанный зал',-10,20,[...MASK],{
     piers:[],sealBoundaries:true,openings:[...(dropLink?[[x,t,x,b] as Box]:[]),...(stageLink?[[ex,et,ex,eb] as Box]:[])],
     // The catch lies only three tiles below either real bank. No earlier
     // landing commits a visitor to combat or to a non-returnable descent.
@@ -45,4 +45,7 @@ export function makeUnderHall(dropLink=false,stageLink=false):RoomDef{
     {type:'coins',x:a.purse[0],y:a.purse[1],key:UNDER_HALL_PURSE,amount:15,purse:true,concealed:true},
   ],{zone:'under',secret:true,indoor:true,sceneryDensity:0,platformRating:4,puzzleRating:1,
     note:'На первой сухой полке можно отдохнуть. Дальше под разорванными штрихами остаются настоящие опоры.'});
+  const {x:skinX,top,bottom}=UNDER_HALL_CACHE_SKIN;
+  for(let y=top;y<=bottom;y++)hall.rows[y]=hall.rows[y]!.slice(0,skinX)+'%'+hall.rows[y]!.slice(skinX+1);
+  return hall;
 }

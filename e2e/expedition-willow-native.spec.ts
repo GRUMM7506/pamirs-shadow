@@ -17,7 +17,7 @@ test.setTimeout(300_000);
 const history=[POST,REED,SPLIT_ROOM,NEST];
 const oldRoute={...OBSERVED,t_survey_route:0,[NEST_PAYOFF]:1};
 const archive={coins:73,bosses:[...beforeAlbasty.bosses],abilities:['double'] as const,visited:history,flags:oldRoute};
-const receiptSafe={futureStone:true,falseSpoorMark:false,samovar:false,enemy:0,abilities:['double']};
+const receiptSafe={futureStone:false,falseSpoorMark:false,samovar:false,enemy:0,abilities:['double']};
 
 test('156 Willow • authentic Nest→Willow→Oxbow before Albasty, dry missed first hop and ordinary rooted recovery',async({page},info)=>{
   const j=await reedBoot(page,NEST,{...archive,abilities:['double']});await j.boot();
@@ -35,10 +35,12 @@ test('156 Willow • authentic Nest→Willow→Oxbow before Albasty, dry missed 
   const bottom=await readWillow(page);
   expect(bottom).toMatchObject({room:WILLOW,feet:25,...WILLOW_DRY,...receiptSafe});
   await j.capture(info,'156-root-terraces-to-the-dry-pocket');
-  await j.drive([L],100);await j.drive([],10);
-  const blind=await readWillow(page);
-  expect(blind).toMatchObject({room:WILLOW,feet:25,...WILLOW_DRY,futureStone:true,falseSpoorMark:false});
-  expect(blind.x).toBeLessThan(12);expect(blind.adjacent).not.toBe(SPOOR);
+  // Stop on the old upper edge of the lower bank. The separate Spoor
+  // scenario takes the real new f28 apron and d570 all the way west.
+  await j.walk(12.5,.22);await j.drive([],10);
+  const edge=await readWillow(page);
+  expect(edge).toMatchObject({room:WILLOW,feet:25,...WILLOW_DRY,futureStone:false,falseSpoorMark:false});
+  expect(edge.visited).not.toContain(SPOOR);
   await j.walk(20.5,.22);
   await j.drive([J],1);await j.drive([],45);await j.stand(WILLOW,25);
   for(const f of [22,19,16,13,10])await straightUp(j,WILLOW,f);

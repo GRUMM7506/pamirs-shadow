@@ -12,6 +12,8 @@ import {approachDrop,downToRed,enterDrop,mapEvidence,untilTell,walkDropEast} fro
 import {awaitNewRed,discovery,drop,hall,frame,hallBoot,hallMapStroke,hallRead,hallWalkWest,keep,latch,mouth,nativeUntil,purse,
   restAtBed,roots,safe,stage,standFromBed,travelList,travelTo,walkingCross,type HallNative} from './fixtures/under-hall-native';
 
+import {expectClearHallSkin,HALL_WALL_KEYS,swingAtHallSkin} from './fixtures/hall-break-wall-native';
+
 test.use({serviceWorkers:'block'});
 type W=Window&{__game:Game;__loop:Loop};
 const open=Array(5).fill(T.EMPTY);
@@ -136,15 +138,19 @@ test('139: нижний старый кошель +15 скрыт до намер
   await j.drive([V],40);
   expect(await hallRead(page,true)).toMatchObject({lit:true,senseGlints:0,got:false,reward:{paint:false,glow:0,revealed:false}});
   await j.capture(info,'139-hidden-purse-no-light-or-sense-outside-cover');
+  await swingAtHallSkin(j);
+  const wall=(await hallRead(page)).collected.filter(k=>HALL_WALL_KEYS.includes(k));
+  expect(wall).toHaveLength(1);
+  const paid=[keep,...wall,purse];
   await j.walk(8.5,.22);
-  expect(await hallRead(page,true)).toMatchObject({room:hall,feet:23,...safe,coins:56,collected:[keep,purse],got:true,reward:null});
+  expect(await hallRead(page,true)).toMatchObject({room:hall,feet:23,...safe,coins:56,collected:paid,got:true,reward:null});
   await j.capture(info,'139-intentional-old-purse-collected-once');
   await riseCache(j);await exitHall(j);
-  expect(await j.save()).toMatchObject({coins:56,collected:[keep,purse]});
+  expect(await j.save()).toMatchObject({coins:56,collected:paid});
   await j.boot();
   expect(await hallRead(page)).toMatchObject({room:hall,feet:11,...safe,coins:56,got:true});
-  await descendCache(j);await j.walk(8.5,.22);
-  expect(await hallRead(page,true)).toMatchObject({coins:56,collected:[keep,purse],reward:null});
+  await descendCache(j);await expectClearHallSkin(j);await j.walk(8.5,.22);
+  expect(await hallRead(page,true)).toMatchObject({coins:56,collected:paid,reward:null});
   await riseCache(j);
 });
 

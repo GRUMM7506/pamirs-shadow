@@ -1,3 +1,5 @@
+import {makeWillow} from '../src/world/expedition-willow';
+import {SPOOR_ROOM} from '../src/world/spoor-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -60,7 +62,7 @@ function run(s:Slot,lang:Lang='en'){
   return {p,at,up,tick,writes};
 }
 
-test('the two active Willow door pairs have no Albasty or item proof, and the Spoor face stays stone',()=>{
+test('the two active Willow door pairs have no Albasty or item proof, and the Spoor face opens only in the linked variant',()=>{
   const room=willow(),{nest,oxbow,reed}=old(),s=archive();
   expect(willowLinked(room,nest,'nest')).toBe(true);
   expect(willowLinked(room,oxbow,'oxbow')).toBe(true);
@@ -79,10 +81,10 @@ test('the two active Willow door pairs have no Albasty or item proof, and the Sp
     expect(route.gates.every(g=>willowGateProof(room,g,{abilities:[]})===true)).toBe(false);
     expect(route.gates.every(g=>willowGateProof(room,g,s)===true)).toBe(true);
   }
-  expect(roomInfos().get(WILLOW_ROOM)?.doors.map(d=>d.to).sort()).toEqual([EMPTY_NEST_ROOM,TUGAI_OXBOW_ROOM].sort());
+  expect(roomInfos().get(WILLOW_ROOM)?.doors.map(d=>d.to).sort()).toEqual([EMPTY_NEST_ROOM,TUGAI_OXBOW_ROOM,SPOOR_ROOM].sort());
   const [x,t,b]=W.spoor.willow;
-  expect(room.rows.slice(t,b+1).every(row=>row[x]==='#')).toBe(true);
-  expect(getRoom('t_spoor')).toBeUndefined();
+  expect(makeWillow(true,true,false).rows.slice(t,b+1).every(row=>row[x]==='#')).toBe(true);
+  expect(room.rows.slice(t,b+1).every(row=>row[x]==='.')).toBe(true);
 });
 
 test('both physical face styles reject raw Double and Albasty flags; a genuinely owned Double opens without either',()=>{

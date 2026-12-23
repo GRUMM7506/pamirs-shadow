@@ -1,13 +1,16 @@
 import { expect, test, vi } from 'vitest';
 import { TILE } from '../src/config';
 import { Input, type Action } from '../src/engine/input';
+import { T } from '../src/engine/tilemap';
 import { CoinCache, SavePoint, Shot, Sign } from '../src/game/entities/items';
 import { ASH, Echo, RED } from '../src/game/entities/under';
 import type { Game } from '../src/game/game';
 import { Play } from '../src/game/play';
 import { deserialize, newSave, serialize } from '../src/game/save';
 import { UNDER_HALL_WALL_NOTE } from '../src/story/expedition-under-hall';
-import { UNDER_HALL_LAYOUT, UNDER_HALL_PURSE } from '../src/world/under-hall-route';
+import { UNDER_HALL_CACHE_SKIN, UNDER_HALL_LAYOUT, UNDER_HALL_PURSE, underHallCacheOpeningKnown, underHallCacheSkin } from '../src/world/under-hall-route';
+import { getRoom } from '../src/world/world';
+import { roomInfos } from '../src/ui/worldmap';
 import { SOGD_PUBLIC } from '../src/world/sogd-evacuation';
 import { mask } from './helpers';
 
@@ -26,7 +29,7 @@ vi.hoisted(() => {
   };
 });
 
-function field(earlierPurse=false,lightAndSense=false) {
+function field(earlierPurse=false,lightAndSense=false,archive?:string,room='x_drop') {
   const old = newSave();
   old.room = old.saveId = 'x_drop';
   old.visited = ['k_root','x_drop'];
@@ -38,14 +41,14 @@ function field(earlierPurse=false,lightAndSense=false) {
     old.amulets=['sense'];
   }
   if(earlierPurse)old.collected=[UNDER_HALL_PURSE];
-  const save = deserialize(serialize(old));
+  const save = deserialize(archive??serialize(old));
   const input = new Input();
   const game = {input,settings:{shake:false,vibrate:false,flashes:false,lang:'tg'},
     fadeTo:(_frames:number,fn:()=>void)=>fn(),setScene:vi.fn()} as unknown as Game;
   const p = new Play(game,save,-1),recorded:string[]=[];
   Object.assign(p,{weather:()=>{},prepareSeamCamera:()=>{},autosave:vi.fn(()=>recorded.push(serialize(save))),hintOnce:()=>{}});
   vi.spyOn(p.heroView,'update').mockImplementation(()=>{});
-  p.loadRoom('x_drop','save');
+  p.loadRoom(room,'save');
   const x = () => p.player.cx/TILE, floor = () => p.player.bottom/TILE;
   const tick = (n:number,...actions:Action[]) => {
     for(let i=0;i<n;i++){input.feed(mask(...actions));p.update();}
@@ -104,7 +107,7 @@ function hallCache(j:Walk):CoinCache|undefined{
 function outsidePurse(j:Walk){
   walk(j,14.5);
   for(const f of [14,17,20,23])drop(j,f);
-  walk(j,10.9);
+  walk(j,11.55);
 }
 function leave(j:Walk) {
   j.until(()=>j.p.def.id==='x_drop',320,'left');
@@ -150,7 +153,7 @@ test('the real Echo keeps a stable warning with flashes off and actual paired at
   expect([j.p.save.abilities,j.p.save.deaths,j.p.save.coins]).toEqual([[],0,20]);
 });
 
-test('the Hall purse does not paint, glow or respond outside; true entry awards the old +15 once',()=>{
+test('the Hall skin is physical until a real sword swing; old +15 and opening save separately exactly once',()=>{
   const j=field(false,true); enter(j);
   const cache=hallCache(j)!;
   expect([cache.amount,cache.purse,cache.cx/TILE]).toEqual([15,true,UNDER_HALL_LAYOUT.purse[0]+.5]);
@@ -163,6 +166,23 @@ test('the Hall purse does not paint, glow or respond outside; true entry awards 
   cache.lights(j.p);
   expect([drawImage.mock.calls.length,add.mock.calls.length,cache.onHit(j.p),j.p.save.coins]).toEqual([0,0,false,20]);
   expect(j.p.save.collected).not.toContain(UNDER_HALL_PURSE);
+  const skin=UNDER_HALL_CACHE_SKIN;
+  const broken=()=>[skin.top,skin.top+1,skin.bottom].every(y=>j.p.map.get(skin.x,y)===T.EMPTY);
+  expect([skin.top,skin.top+1,skin.bottom].every(y=>j.p.map.get(skin.x,y)===T.BREAK)).toBe(true);
+  j.p.save.abilities.push('dash');
+  j.tick(1,'left','dash');j.tick(18,'left');j.tick(12);
+  expect(j.x()).toBeGreaterThanOrEqual(11);
+  expect(broken()).toBe(false);
+  expect(j.recorded).toHaveLength(0);
+  j.tick(1,'attack');j.until(broken,40);
+  expect([j.p.save.coins,j.p.save.collected]).toEqual([20,[expect.stringMatching(/^wall:x_hall:10,2[0-2]$/)]]);
+  expect(j.recorded).toHaveLength(1);
+  const snapshot=j.recorded[0]!;
+  const archived=field(false,false,snapshot,'x_hall');
+  archived.tick(6);
+  expect([archived.p.def.id,archived.floor(),archived.p.hp]).toEqual(['x_hall',11,5]);
+  expect([skin.top,skin.top+1,skin.bottom].every(y=>archived.p.map.get(skin.x,y)===T.EMPTY)).toBe(true);
+  expect([hallCache(archived)?.key,archived.p.save.coins,archived.recorded.length]).toEqual([UNDER_HALL_PURSE,20,0]);
   walk(j,9.85,10);
   expect(j.p.save.coins,j.status()).toBe(20);
   cache.render(ctx,j.p,60,40);
@@ -178,7 +198,21 @@ test('the Hall purse does not paint, glow or respond outside; true entry awards 
   j.until(()=>j.p.def.id==='x_hall',85,'right');j.tick(16);
   outsidePurse(j);walk(j,8.5);
   expect([hallCache(j),j.p.save.coins,j.p.save.collected.filter(k=>k===UNDER_HALL_PURSE)]).toEqual([undefined,35,[UNDER_HALL_PURSE]]);
-});
+},120000);
+
+test('legacy real payout or raw wall proof reopens only this exact authored skin without adding receipts',()=>{
+  const hall=getRoom('x_hall')!,skin=UNDER_HALL_CACHE_SKIN;
+  expect(underHallCacheSkin(hall)).toBe(true);
+  expect(underHallCacheOpeningKnown(['secret:x_hall:31,7','wall:x_hall:9,22','wall:x_hall:10,23'])).toBe(false);
+  expect(underHallCacheOpeningKnown(['wall:x_drop:10,22'])).toBe(false);
+  for(const y of [20,21,22])expect(underHallCacheOpeningKnown([`wall:x_hall:10,${y}`])).toBe(true);
+  const old=field(true);enter(old);
+  expect(old.p.map.get(skin.x,skin.bottom)).toBe(T.EMPTY);
+  expect(old.p.save.collected).toEqual([UNDER_HALL_PURSE]);
+  expect([hallCache(old),old.p.save.coins,old.recorded.length]).toEqual([undefined,20,0]);
+  expect(roomInfos().get('x_hall')?.hintedSecrets).toEqual([]);
+  expect(roomInfos().get('x_hall')?.doors.map(d=>d.to).sort()).toEqual(['x_drop','x_stage']);
+},65000);
 
 test('a serialized older +15 Hall receipt is not paid or drawn again in the same physical recess',()=>{
   const j=field(true);enter(j);outsidePurse(j);walk(j,8.5,30);
