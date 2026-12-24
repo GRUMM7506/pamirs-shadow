@@ -1,3 +1,7 @@
+import {FANN_TOOLS_ROOM} from '../world/fann-tools';
+import {toolsAllows,toolsPair,toolsLinked,toolsCrossing,toolsCheckpoint} from '../story/expedition-fann-tools-route';
+import {FANN_SUMP_ROOM,FANN_SUMP_LAYOUT,isAuthoredFannSump} from '../world/fann-sump';
+import {sumpAllows,sumpPair,sumpLinked,sumpCrossing,sumpCheckpoint} from '../story/expedition-fann-sump-route';
 import {UNDER_LAMP_ROOM,isAuthoredUnderLamp} from '../world/under-lamp-route';
 import {underLampArchitecture} from '../gfx/expedition-under-lamp';
 import {underLampAllows,underLampPair,underLampLinked,underLampCrossing} from '../story/expedition-under-lamp-route';
@@ -317,6 +321,8 @@ import { cisternArchitecture } from '../gfx/expedition-cistern';
 import { fannDrainArchitecture } from '../gfx/expedition-fann-drain';
 import { fannSiphonArchitecture } from '../gfx/expedition-fann-siphon';
 import { fannBellowsArchitecture } from '../gfx/expedition-fann-bellows';
+import {fannSumpArchitecture} from '../gfx/expedition-fann-sump';
+import {fannToolsArchitecture} from '../gfx/expedition-fann-tools';
 import { fannDarkArchitecture } from '../gfx/expedition-fann-dark';
 import { fannWellArchitecture } from '../gfx/expedition-fann-well';
 import { fannEchoArchitecture } from '../gfx/expedition-echo';
@@ -655,7 +661,7 @@ export class Play implements Scene, PlayerHost {
     return w * gust * (amuletOn(this, 'anchor') ? WIND_ANCHOR : 1);
   }
   get lakeCurrents(): boolean { return expedition && this.def?.zone === 'lake'; }
-  get sustainedSwimCurrent(): boolean { return expedition && !atlas && !!this.def && isAuthoredFannSiphon(this.def); }
+  get sustainedSwimCurrent(): boolean { return expedition && !atlas && !!this.def && (isAuthoredFannSiphon(this.def)||(!this.rush&&isAuthoredFannSump(this.def))); }
   get plungePool(): boolean { return expedition && !!fallsLayout[this.def?.id]; }
   current(x: number, y: number): number {
     if ((this.sustainedSwimCurrent || (expedition && !atlas && !!this.def && (isAuthoredPierCaissons(this.def)||isAuthoredPierSpillway(this.def)||isAuthoredSettlingBasin(this.def)||isAuthoredFannAir(this.def)))) && this.map.at(x, y) !== T.WATER) return 0;
@@ -1014,6 +1020,8 @@ export class Play implements Scene, PlayerHost {
                           : id === FANN_AIR_ROOM ? airCheckpoint(this.save.flags, this.save.bosses)
                           : id === FANN_DRAIN_ROOM ? drainCheckpoint(this.save.flags, this.save.bosses)
                             : id === FANN_SIPHON_ROOM ? siphonCheckpoint(this.save)
+                              : id === FANN_TOOLS_ROOM ? toolsCheckpoint(this.save,getRoom(id),getRoom(FANN_SUMP_ROOM),getRoom(FANN_BELLOWS_ROOM),getRoom(this.save.saveId))
+                              : id === FANN_SUMP_ROOM ? sumpCheckpoint(this.save,getRoom(id),getRoom(FANN_BELLOWS_ROOM),getRoom(this.save.saveId))
                               : id === FANN_BELLOWS_ROOM ? bellowsCheckpoint(this.save)
                                 : id === FANN_BUCKET_ROOM ? bucketCheckpoint(this.save)
                                   : id === FANN_SALT_LIFT_ROOM ? saltLiftCheckpoint(this.save)
@@ -1160,6 +1168,8 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(toolsPair(def,next))return toolsAllows(this.save)&&toolsLinked(def.id===FANN_TOOLS_ROOM?def:next,def.id===FANN_TOOLS_ROOM?next:def);
+        if(sumpPair(def,next))return sumpAllows(this.save)&&sumpLinked(def.id===FANN_SUMP_ROOM?def:next,def.id===FANN_SUMP_ROOM?next:def);
         const lampBranch=underLampPair(def,next);
         if(lampBranch)return underLampAllows(this.save)&&underLampLinked(def.id===UNDER_LAMP_ROOM?def:next,def.id===UNDER_LAMP_ROOM?next:def,lampBranch);
         const cutBranch=underCutPair(def,next);
@@ -1299,7 +1309,7 @@ export class Play implements Scene, PlayerHost {
       this.ents.push(new UnderLampLetter());
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1315,6 +1325,8 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const sump=expedition&&!atlas&&!this.rush&&other?sumpPair(def,other):false;
+        if(sump&&other&&(!sumpAllows(this.save)||!sumpLinked(def.id===FANN_SUMP_ROOM?def:other,def.id===FANN_SUMP_ROOM?other:def)))continue;
         const lampBranch=expedition&&!atlas&&!this.rush&&other?underLampPair(def,other):undefined;
         if(lampBranch&&other&&(!underLampAllows(this.save)||!underLampLinked(def.id===UNDER_LAMP_ROOM?def:other,def.id===UNDER_LAMP_ROOM?other:def,lampBranch)))continue;
         const cutBranch=expedition&&!atlas&&!this.rush&&other?underCutPair(def,other):undefined;
@@ -1364,7 +1376,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -1598,7 +1610,16 @@ export class Play implements Scene, PlayerHost {
     const xTile = p.cx / TILE;
     const topFace = oldY < 2*TILE;
     const bottomFace = oldY > this.map.ph - 2*TILE;
-    const wetThroat = expedition && !atlas && (
+    const [sumpL,sumpR]=FANN_SUMP_LAYOUT.roof,[bellowsL,bellowsR]=FANN_SUMP_LAYOUT.bellows;
+    // Both mouths of this authored spur are actual continuous water.
+    // A normal swim uses the centre, not the full body's land-jump exit;
+    // the latter would inject a large upward impulse into the return bell.
+    const sumpWetThroat=expedition&&!atlas&&!this.rush&&p.swimming&&sumpAllows(this.save)&&(
+      this.def.id===FANN_SUMP_ROOM&&topFace&&xTile>=sumpL&&xTile<sumpR+1&&this.map.at(p.cx,0)===T.WATER&&
+        sumpLinked(this.def,getRoom(FANN_BELLOWS_ROOM))||
+      this.def.id===FANN_BELLOWS_ROOM&&bottomFace&&xTile>=bellowsL&&xTile<bellowsR+1&&this.map.at(p.cx,this.map.ph-1)===T.WATER&&
+        sumpLinked(getRoom(FANN_SUMP_ROOM),this.def));
+    const wetThroat = sumpWetThroat || expedition && !atlas && (
       this.def.id === CAISSON_ROOM && topFace && xTile >= 13 && xTile < 17 ||
       (this.def.id === 'l_wreck' && bottomFace || this.def.id === BASIN_ROOM && topFace) && xTile >= 43 && xTile < 47 ||
       this.def.id === SPILLWAY_ROOM && bottomFace && xTile >= 73 && xTile < 77);
@@ -1729,6 +1750,14 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    if(expedition&&!atlas&&!this.rush&&toolsPair(this.def,next)&&
+      (!toolsAllows(this.save)||!toolsCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+    }
+    if(expedition&&!atlas&&!this.rush&&sumpPair(this.def,next)&&
+      (!sumpAllows(this.save)||!sumpCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
     }
     const lampBranch=expedition&&!atlas&&!this.rush?underLampPair(this.def,next):undefined;
     if(lampBranch&&(!underLampAllows(this.save)||!underLampCrossing(this.def,next,lampBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
@@ -2547,7 +2576,9 @@ export class Play implements Scene, PlayerHost {
       expeditionResonanceLiftArchitecture(this.def) ?? expeditionSharifArchArchitecture(this.def) ??
       expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def) ?? fannOilerArchitecture(this.def) ?? lakeRiggerArchitecture(this.def) ?? lakeSpyglassArchitecture(this.def) ?? flumeArchitecture(this.def):undefined;
     const roomArt = resonanceArt || underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
-    const priorArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,roomArt||undefined))||undefined)||undefined)||undefined):roomArt;
+    const sumpArt=expedition&&!atlas&&!this.rush?fannSumpArchitecture(this.def,getRoom(FANN_SUMP_ROOM),getRoom(FANN_BELLOWS_ROOM),roomArt||undefined):roomArt;
+    const toolsArt=expedition&&!atlas&&!this.rush?fannToolsArchitecture(this.def,getRoom(FANN_TOOLS_ROOM),getRoom(FANN_SUMP_ROOM),sumpArt||undefined):sumpArt;
+    const priorArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,toolsArt||undefined))||undefined)||undefined)||undefined):toolsArt;
     const clayArt=expedition&&!atlas&&!this.rush?clayFrescoArchitecture(this.def,getRoom(CLAY_ROOM),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),priorArt||undefined):priorArt;
     const ashArt=expedition&&!atlas&&!this.rush?ashArchitecture(this.def,getRoom(ASH_ROOM),getRoom(CLAY_ROOM),clayArt||undefined):clayArt;
     const dyeArt=expedition&&!atlas&&!this.rush?dyeArchitecture(this.def,getRoom(DYE_ROOM),getRoom(CLAY_ROOM),getRoom(GATE_INSIDE_ROOM),ashArt||undefined):ashArt;

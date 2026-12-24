@@ -1,3 +1,8 @@
+import {FANN_TOOLS_ROOM,isAuthoredFannTools} from '../world/fann-tools';
+import {toolsAllows,toolsLinked} from './expedition-fann-tools-route';
+import {FANN_SUMP_ROOM,isAuthoredFannSump} from '../world/fann-sump';
+import {FANN_BELLOWS_ROOM} from '../world/fann-bellows';
+import {sumpAllows,sumpLinked} from './expedition-fann-sump-route';
 import { isSurveyCampRule,surveyCampPasses } from '../world/survey-camp-seam';
 import { SURVEY as SIGHTS } from '../world/tugai-survey';
 import { PAMIR_SCREE_GATE,pamirScreeUnlocked } from '../world/expedition-pamir-scree';
@@ -338,6 +343,30 @@ function canOpen(s:SaveData,gate:string):boolean {
 
 export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomLookup):Goal|null {
   if(!room)return null;
+  if(room===FANN_TOOLS_ROOM){
+    const tools=lookup(room),sump=lookup(FANN_SUMP_ROOM);
+    if(!tools||!isAuthoredFannTools(tools)||!toolsLinked(tools,sump))return null;
+    return toolsAllows(s)?{zone:'caves',room:FANN_SUMP_ROOM,text:local(
+      'В Затвор шахтёров — налево из верхней галереи. Молотки и записка — необязательная находка.',
+      'Ба Дарвозаи конканон аз гузаргоҳи боло ба чап рав. Болғаҳо ва ёддошт ихтиёрӣ ҳастанд.',
+      'Return to the Miners’ Sluice through the left upper gallery. Hammers and note are optional.'),detailed:true}
+      :{zone:'caves',room:FANN_TOOLS_ROOM,text:local(
+        'Левый проход требует дара пловца. Молотки его не заменяют.',
+        'Барои гузаргоҳи чап ҳунари шиновар лозим аст. Болғаҳо онро иваз намекунанд.',
+        'The left passage requires the swimming gift. Hammers cannot replace it.'),detailed:true};
+  }
+  if(room===FANN_SUMP_ROOM){
+    const sump=lookup(room),bellows=lookup(FANN_BELLOWS_ROOM);
+    if(!sump||!isAuthoredFannSump(sump)||!sumpLinked(sump,bellows))return null;
+    return sumpAllows(s)?{zone:'caves',room:FANN_BELLOWS_ROOM,text:local(
+      'В Меха — через водослив в верхнем бассейне. Из нижней галереи вернись по сухим скобам.',
+      'Ба Дам — аз обрави ҳавзи боло. Аз гузаргоҳи поён бо чангаҳои хушк баргард.',
+      'The upper pool hatch returns to the Bellows. From the lower gallery, take the dry braces back up.'),detailed:true}
+      :{zone:'caves',room:FANN_SUMP_ROOM,text:local(
+        'Верхний водослив требует дара пловца. Запасная цепь не заменяет его.',
+        'Барои обрави боло ҳунари шиновар лозим аст. Занҷири эҳтиётӣ онро иваз намекунад.',
+        'The upper hatch requires the swimming gift. The spare chain does not replace it.'),detailed:true};
+  }
   const from=lookup(room),stop=route[room];
   if(!from||!stop)return null;
   const go=([target,...text]:Step):Goal|null=>{

@@ -6,7 +6,11 @@
  * достижение стоят в одной верхней полосе друг под другом. Анимации идут по игровому времени
  * (`p.time`): на экране 120 Гц они не ускоряются, а на снимках с остановленным циклом — предсказуемы.
  */
-import { expedition } from '../world/expedition-mode';
+import { expedition, atlas } from '../world/expedition-mode';
+import { FANN_SUMP_ROOM, isAuthoredFannSump } from '../world/fann-sump';
+import { FANN_BELLOWS_ROOM } from '../world/fann-bellows';
+import { sumpAllows, sumpLinked } from '../story/expedition-fann-sump-route';
+import { getRoom } from '../world/world';
 import { FRAME, MOVE, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { charWidth, drawText, textWidth } from '../gfx/font';
 import { fitToast, type ToastFit } from './toastfit';
@@ -254,8 +258,12 @@ export function hudLayout(p: Play): void {
 
   // блок здоровья: сердца, свет, монеты и строки под ними
   let row = 40;
-  L.rowAir = expedition && p.def?.zone === 'lake' && p.has('swim') &&
-    (p.player.swimming || p.player.air < MOVE.airMax) ? row : 0;
+  const oxygenActive = p.player.swimming || p.player.air < MOVE.airMax;
+  // Preserve the original lake HUD; the new genuinely authored wet mine
+  // uses the same oxygen meter, including its dry recovery countdown.
+  const mineAir = expedition && !atlas && !p.rush && oxygenActive && sumpAllows(s) && !!p.def &&
+    (isAuthoredFannSump(p.def) || (p.def.id === FANN_BELLOWS_ROOM && sumpLinked(getRoom(FANN_SUMP_ROOM), p.def)));
+  L.rowAir = (expedition && p.def?.zone === 'lake' && p.has('swim') && oxygenActive) || mineAir ? row : 0;
   if (L.rowAir) row += 11;
   L.rowHard = p.permadeath ? row : 0;
   if (p.permadeath) row += 11;

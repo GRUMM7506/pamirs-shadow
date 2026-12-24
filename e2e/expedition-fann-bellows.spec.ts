@@ -361,7 +361,7 @@ async function climbEast(page:Page,j:J){
   await feet(j,bellows,28);
 }
 
-test('Меха: отстойник остаётся породой, пока открыт сухой ход к Черпаку',async({page})=>{
+test('Меха: прежний сухой ход к Черпаку и новый отдельный затвор Плавания',async({page})=>{
   const j=await journey(page,{spawn:bellows,rewards:{k_fann_drain_latch:1,'boss:shadow':1,h_hatch:1}});
   await feet(j,bellows,28);
   expect((await j.read()).visited).not.toContain('k_sump');
@@ -370,8 +370,9 @@ test('Меха: отстойник остаётся породой, пока о�
     return [
       Array.from({length:5},(_,i)=>p.map.get(0,6+i)),
       Array.from({length:4},(_,i)=>p.map.get(73+i,50)),
+      p.map.solids.find(s=>s.x===73*16&&s.y===50*16&&s.w===4*16&&s.h===16)?.active,
     ];
-  })).toEqual([[0,0,0,0,0],[1,1,1,1]]);
+  })).toEqual([[0,0,0,0,0],[4,4,4,4],false]);
 });
 
 test.describe('Сенсорные меха',()=>{

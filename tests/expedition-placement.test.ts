@@ -11,6 +11,7 @@ import {ASHT_PASTURE_LAYOUT,ASHT_PASTURE_PURSE,isAuthoredAshtPasture} from '../s
 import { CAMP_LEDGE_SEAL, isAuthoredPamirCamp } from '../src/world/pamir-camp-route';
 import { CAMP_REST } from '../src/world/pamir-camp-rest';
 import { FANN_AIR_EMITTER, isAuthoredFannAir } from '../src/world/fann-air-pockets';
+import { FANN_SUMP_LAYOUT, isAuthoredFannSump } from '../src/world/fann-sump';
 import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../src/world/expedition-bat-hall';
 import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY } from '../src/world/pool-heart';
 import { DRIP_BRACE,isAuthoredDrip } from '../src/world/cave-brace';
@@ -97,9 +98,16 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
       if(e.type==='fannAirBubbles'){
         // Only the exact submerged chimney is a suspended emitter: a long
         // air gap or a blocked mouth here would give a false water cue.
-        const {x,y}=FANN_AIR_EMITTER;
-        expect(isAuthoredFannAir(room),label).toBe(true);
+        const sump=isAuthoredFannSump(room);
+        expect(sump||isAuthoredFannAir(room),label).toBe(true);
+        const [x,y]=sump?FANN_SUMP_LAYOUT.bubbles:[FANN_AIR_EMITTER.x,FANN_AIR_EMITTER.y];
         expect([e.x,e.y],label).toEqual([x,y]);
+        if(sump){
+          const [cx,cy,cw,ch]=FANN_SUMP_LAYOUT.current;
+          expect(ents.filter(a=>a.type==='fannAirBubbles'),label).toHaveLength(1);
+          expect(ents.filter(a=>a.type==='current'&&a.x===cx&&a.y===cy&&a.w===cw&&a.h===ch&&a.readable===true),label).toHaveLength(1);
+          expect(x>=cx&&x<cx+cw&&y>=cy&&y<cy+ch,label).toBe(true);
+        }
         expect([map.get(x,y-3),map.get(x,y-2),map.get(x,y-1),map.get(x,y)],label)
           .toEqual([T.EMPTY,T.WATER,T.WATER,T.WATER]);
         continue;

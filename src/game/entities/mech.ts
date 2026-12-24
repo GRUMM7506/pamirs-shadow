@@ -1,3 +1,8 @@
+import {FANN_TOOLS_ROOM} from '../../world/fann-tools';
+import {FANN_SUMP_ROOM} from '../../world/fann-sump';
+import {getRoom} from '../../world/world';
+import {toolsGateProof} from '../../story/expedition-fann-tools-route';
+import {sumpGateProof} from '../../story/expedition-fann-sump-route';
 import {underLampGateProof} from '../../story/expedition-under-lamp-route';
 import {underCutGateProof} from '../../story/expedition-under-cut-route';
 import { underWavesGateProof } from '../../story/expedition-under-waves-route';
@@ -197,6 +202,10 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      const tools=toolsGateProof(p.def,flag,p.save,at,p.def.id===FANN_TOOLS_ROOM?getRoom(FANN_SUMP_ROOM):p.def.id===FANN_SUMP_ROOM?getRoom(FANN_TOOLS_ROOM):undefined);
+      if(tools!==undefined)return tools;
+      const sump=sumpGateProof(p.def,flag,p.save,at);
+      if(sump!==undefined)return sump;
       const flume=flumeGateProof(p.def,flag,p.save);
       if(flume!==undefined)return flume;
       const brake=dryingBrakeGateProof(p.def,flag,p.save);

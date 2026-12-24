@@ -1,3 +1,6 @@
+import {FANN_TOOLS_LAYOUT,isAuthoredFannTools} from '../world/fann-tools';
+import {FannToolsSort} from './entities/fann-tools-sort';
+import {isAuthoredFannSump,FANN_SUMP_LAYOUT} from '../world/fann-sump';
 import {isAuthoredUnderLamp,UNDER_LAMP_LAYOUT} from '../world/under-lamp-route';
 import {UnderLampTrial} from './entities/under-lamp-trial';
 import {isAuthoredUnderCut,UNDER_CUT_LAYOUT} from '../world/under-cut-route';
@@ -167,6 +170,13 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'fannToolsSort': {
+      const [sx,sy]=FANN_TOOLS_LAYOUT.tools[0];
+      if(!expedition||atlas||p.rush||!isAuthoredFannTools(p.def)||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='fannToolsSort').length!==1||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new FannToolsSort();
+    }
     case 'underLampTrial': {
       const [sx,sy]=UNDER_LAMP_LAYOUT.control;
       if(!expedition||atlas||p.rush||!isAuthoredUnderLamp(p.def)||!p.def.secret||x!==sx||y!==sy||
@@ -600,10 +610,22 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if(towerInside&&(!expedition||atlas||p.rush||!hisorTowerStorySeal(p.def)||
           x!==HISOR_TOWER_LAYOUT.sealTrace[0]||y!==HISOR_TOWER_LAYOUT.sealTrace[1]))return null;
       const [towerX,towerTop,towerBottom]=HISOR_TOWER_LAYOUT.seal;
+      const sumpChainInside=def.sumpChainInside===true;
+      if(sumpChainInside&&(!expedition||atlas||p.rush||!isAuthoredFannSump(p.def)||
+        x!==FANN_SUMP_LAYOUT.chain[0]||y!==FANN_SUMP_LAYOUT.chain[1]||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID))return null;
       const clayInside=def.clayInside===true;
       if(clayInside&&(!expedition||atlas||p.rush||!claySkin(p.def)||x!==CLAY_LAYOUT.trace[0]||y!==CLAY_LAYOUT.trace[1]))return null;
       const [clayX,clayTop,,clayBottom]=CLAY_LAYOUT.plug;
-      const visible = clayInside
+      const visible = sumpChainInside
+        ? (host:Play)=>{
+          const q=host.player,cx=(x+.5)*TILE,cy=(y+1)*TILE-14;
+          if(!q.onGround||q.inWater||q.bottom!==(y+1)*TILE||Math.abs(q.cx-cx)>42)return false;
+          const dx=cx-q.cx,dy=cy-q.cy,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/2));
+          for(let i=1;i<=n;i++)if(host.map.solidRect(q.cx+dx*i/n,q.cy+dy*i/n,1,1))return false;
+          return true;
+        }
+        : clayInside
         ? (host:Play)=>host.player.onGround&&!host.player.inWater&&host.player.bottom===(y+1)*TILE&&
             host.player.x>=21*TILE&&host.player.x+host.player.body.w<=clayX*TILE&&
             host.map.get(clayX,clayTop)===T.EMPTY&&host.map.get(clayX,clayBottom)===T.EMPTY
@@ -696,7 +718,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'spring':
       return new HotSpring(x, y, num(def.w, 4), num(def.h, 1));
     case 'fannAirBubbles':
-      return expedition&&!atlas&&!p.rush&&isAuthoredFannAir(p.def)&&x===FANN_AIR_EMITTER.x&&y===FANN_AIR_EMITTER.y
+      return expedition&&!atlas&&!p.rush&&(
+        isAuthoredFannAir(p.def)&&x===FANN_AIR_EMITTER.x&&y===FANN_AIR_EMITTER.y||
+        isAuthoredFannSump(p.def)&&x===FANN_SUMP_LAYOUT.bubbles[0]&&y===FANN_SUMP_LAYOUT.bubbles[1]&&p.map.raw(x,y)===T.WATER)
         ?new FannAirBubbles(x,y):null;
     case 'bubbles':
       return new Bubbles(x, y, num(def.w, 2));
