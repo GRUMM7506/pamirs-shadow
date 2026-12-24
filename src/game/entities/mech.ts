@@ -1,3 +1,6 @@
+import {TUGAI_MOOR_ROOM,TUGAI_MOOR_GATE,MOOR_FARE_GATE} from '../../world/moor-route';
+import {moorGateProof} from '../../story/expedition-tugai-moor-route';
+import {moorFareGateAllowed} from './tugai-moor-fare';
 import {TUGAI_COTTON_ROOM,TUGAI_COTTON_GATE} from '../../world/cotton-route';
 import {cottonGateProof} from '../../story/expedition-tugai-cotton-route';
 import {TUGAI_NET_GATE,TUGAI_NET_ROOM} from '../../world/net-route';
@@ -214,6 +217,11 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===MOOR_FARE_GATE)return moorFareGateAllowed(p,at);
+      if(flag===TUGAI_MOOR_GATE){
+        const moor=moorGateProof(p.def,flag,p.save,at,getRoom(TUGAI_MOOR_ROOM),getRoom(TUGAI_COTTON_ROOM));
+        if(moor!==undefined)return moor;
+      }
       if(flag===TUGAI_COTTON_GATE){
         const cotton=cottonGateProof(p.def,flag,p.save,at,getRoom(TUGAI_COTTON_ROOM),getRoom(TUGAI_NET_ROOM));
         if(cotton!==undefined)return cotton;

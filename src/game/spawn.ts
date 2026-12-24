@@ -1,3 +1,6 @@
+import {TUGAI_MOOR_LAYOUT} from '../world/moor-route';
+import {TugaiMoorTrial,moorTrialMounted} from './entities/tugai-moor-trial';
+import {MoorFare,moorFareMounted} from './entities/tugai-moor-fare';
 import {TUGAI_COTTON_LAYOUT} from '../world/cotton-route';
 import {TugaiCottonTrial,cottonTrialMounted} from './entities/tugai-cotton-trial';
 import {TUGAI_NET_LAYOUT} from '../world/net-route';
@@ -183,6 +186,17 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'moorFare': {
+      const [sx,sy]=TUGAI_MOOR_LAYOUT.fareControl;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||!moorFareMounted(p))return null;
+      return new MoorFare(p);
+    }
+    case 'tugaiMoorTrial': {
+      const [sx,sy]=TUGAI_MOOR_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='tugaiMoorTrial').length!==1||!moorTrialMounted(p))return null;
+      return new TugaiMoorTrial(p);
+    }
     case 'cottonBaleTrial': {
       const [sx,sy]=TUGAI_COTTON_LAYOUT.control;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||

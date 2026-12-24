@@ -1,3 +1,7 @@
+import {TUGAI_MOOR_ROOM,isAuthoredTugaiMoor} from '../world/moor-route';
+import {moorAllows,moorPair,moorLinked,moorCrossing,moorCheckpoint,MOOR_FARE_COST} from '../story/expedition-tugai-moor-route';
+import {MOOR_WORDS} from '../story/expedition-tugai-moor';
+import {moorFareGateAllowed} from './entities/tugai-moor-fare';
 import {TUGAI_COTTON_ROOM,isAuthoredTugaiCotton} from '../world/cotton-route';
 import {cottonAllows,cottonPair,cottonLinked,cottonCrossing,cottonCheckpoint} from '../story/expedition-tugai-cotton-route';
 import {TUGAI_NET_ROOM,isAuthoredTugaiNet} from '../world/net-route';
@@ -99,6 +103,7 @@ import { willowArchitecture, drawWillowPoolRipples, WILLOW_WATER } from '../gfx/
 import { spoorArchitecture } from '../gfx/expedition-spoor';
 import {tugaiNetArchitecture} from '../gfx/expedition-tugai-net';
 import {tugaiCottonArchitecture} from '../gfx/expedition-tugai-cotton';
+import {tugaiMoorArchitecture} from '../gfx/expedition-tugai-moor';
 import { emptyNestAllowed,emptyNestCheckpoint,emptyNestCrossing,emptyNestPair } from '../story/expedition-tugai-nest-checkpoint';
 import { EMPTY_NEST_ROOM } from '../world/empty-nest-route';
 import { splitShoreAllowed,splitShoreCheckpoint,splitShoreCrossing,splitShorePair } from '../story/expedition-split-shore-checkpoint';
@@ -513,6 +518,8 @@ const ROOM_PX_H = CELL_H * TILE;
 const AIR_SETTLE = 460;
 
 export class Play implements Scene, PlayerHost {
+  /** Synchronous receiving-gate authorization only for an actual paid Moor transfer. */
+  moorFareArrival=false;
   readonly id = 'Play';
   game: Game;
   save: SaveData;
@@ -1005,6 +1012,11 @@ export class Play implements Scene, PlayerHost {
     const recoverClay=!!clayArchive&&clayArchive.id!==id;
     if(recoverClay)id=this.save.room=this.save.saveId=clayArchive.id;
     else if(recoverAsh||recoverDye)this.save.room=this.save.saveId=id;
+    const moorResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TUGAI_MOOR_ROOM
+      ?moorCheckpoint(this.save,getRoom(id),getRoom(TUGAI_COTTON_ROOM),getRoom(TUGAI_NET_ROOM),getRoom(SPOOR_ROOM),getRoom(WAVES_ROOM),getRoom(WILLOW_ROOM),{nest:getRoom(EMPTY_NEST_ROOM),oxbow:getRoom(TUGAI_OXBOW_ROOM),
+        split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
+    const recoverMoor=moorResume!==id;
+    if(recoverMoor)id=this.save.room=this.save.saveId=moorResume;
     const cottonResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TUGAI_COTTON_ROOM
       ?cottonCheckpoint(this.save,getRoom(id),getRoom(TUGAI_NET_ROOM),getRoom(SPOOR_ROOM),getRoom(WAVES_ROOM),getRoom(WILLOW_ROOM),{nest:getRoom(EMPTY_NEST_ROOM),oxbow:getRoom(TUGAI_OXBOW_ROOM),
         split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
@@ -1200,6 +1212,9 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(moorPair(def,next))return moorAllows(this.save)&&
+          (moorLinked(def.id===TUGAI_MOOR_ROOM?def:next,def.id===TUGAI_MOOR_ROOM?next:def,'free')||
+            moorLinked(def.id===TUGAI_MOOR_ROOM?def:next,def.id===TUGAI_MOOR_ROOM?next:def,'fare'));
         if(cottonPair(def,next))return cottonAllows(this.save)&&cottonLinked(def.id===TUGAI_COTTON_ROOM?def:next,def.id===TUGAI_COTTON_ROOM?next:def);
         const netBranch=netPair(def,next);
         if(netBranch)return netAllows(this.save,netBranch)&&netLinked(def.id===TUGAI_NET_ROOM?def:next,def.id===TUGAI_NET_ROOM?next:def,netBranch);
@@ -1351,7 +1366,7 @@ export class Play implements Scene, PlayerHost {
       this.ents.push(new UnderLampLetter());
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredTugaiMoor(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1509,7 +1524,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverNet || recoverCotton || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverNet || recoverCotton || recoverMoor || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1524,7 +1539,9 @@ export class Play implements Scene, PlayerHost {
       } else if (keepVel) state = shoreVisit(state, prevZone === 'lake' ? 'away' : 'outside');
       if (state !== old) {
         this.save.flags.fj_rare_isk = state;
-        if (prevZone === def.zone || !prevZone) this.autosave();
+        // A real paid Moor arrival commits this old shore flag together
+        // with its fare, never as an intermediate full-wallet save.
+        if (!this.moorFareArrival&&(prevZone === def.zone || !prevZone)) this.autosave();
       }
       if (id === 'l_shore' && state === 3) this.ents.push(new LakeLegend());
       if (id === 'l_shore' && state === 4 && this.save.flags.fj_isk_apple) this.ents.push(new ShoreApple());
@@ -1807,6 +1824,14 @@ export class Play implements Scene, PlayerHost {
         return;
       }
     }
+    let paidMoor=false;
+    if(expedition&&!atlas&&!this.rush&&moorPair(this.def,next)){
+      const branch=moorCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
+      if(!branch||!moorAllows(this.save)||branch==='fare'&&!moorFareGateAllowed(this)){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
+      paidMoor=branch==='fare';
+    }
     if(expedition&&!atlas&&!this.rush&&cottonPair(this.def,next)&&
       (!cottonAllows(this.save)||!cottonCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
       b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
@@ -2028,7 +2053,15 @@ export class Play implements Scene, PlayerHost {
     // that cannot already use the old lower Wheel checkpoint. No mill proof.
     const recordLakeWheelArrival=lakeHornBranch==='wheel'&&this.def.id===LAKE_HORN_ROOM&&next.id===CLOUD_WHEEL_ROOM&&dir==='r'&&
       cloudWheelCheckpoint(this.save)!==CLOUD_WHEEL_ROOM&&this.save.flags[LAKE_HORN_WHEEL_ENTERED]!==1;
-    this.loadRoom(next.id, { x: nx, y: ny }, true);
+    if(paidMoor){
+      this.moorFareArrival=true;
+      try{this.loadRoom(next.id,{x:nx,y:ny},true);}
+      finally{this.moorFareArrival=false;}
+      // The coins are spent only after reaching the exact authored paid
+      // destination through the genuine physical one-way boundary.
+      this.save.coins-=MOOR_FARE_COST;this.autosave();
+      this.toastMsg(MOOR_WORDS[this.game.settings.lang].farePaid,'#ead4a0');
+    }else this.loadRoom(next.id, { x: nx, y: ny }, true);
     if(recordLakeWheelArrival&&this.def.id===CLOUD_WHEEL_ROOM&&lakeHornWheelArrival(this.save,getRoom(LAKE_HORN_ROOM),this.def)){
       this.save.flags[LAKE_HORN_WHEEL_ENTERED]=1;this.autosave();
     }
@@ -2663,7 +2696,8 @@ export class Play implements Scene, PlayerHost {
     const priorArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,fannWavesArt||undefined))||undefined)||undefined)||undefined):fannWavesArt;
     const netArt=expedition&&!atlas&&!this.rush?tugaiNetArchitecture(this.def,getRoom(TUGAI_NET_ROOM),{spoor:getRoom(SPOOR_ROOM),waves:getRoom(WAVES_ROOM)},priorArt||undefined):priorArt;
     const cottonArt=expedition&&!atlas&&!this.rush?tugaiCottonArchitecture(this.def,getRoom(TUGAI_COTTON_ROOM),getRoom(TUGAI_NET_ROOM),netArt||undefined):netArt;
-    const clayArt=expedition&&!atlas&&!this.rush?clayFrescoArchitecture(this.def,getRoom(CLAY_ROOM),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),cottonArt||undefined):cottonArt;
+    const moorArt=expedition&&!atlas&&!this.rush?tugaiMoorArchitecture(this.def,getRoom(TUGAI_MOOR_ROOM),getRoom(TUGAI_COTTON_ROOM),cottonArt||undefined):cottonArt;
+    const clayArt=expedition&&!atlas&&!this.rush?clayFrescoArchitecture(this.def,getRoom(CLAY_ROOM),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),moorArt||undefined):moorArt;
     const ashArt=expedition&&!atlas&&!this.rush?ashArchitecture(this.def,getRoom(ASH_ROOM),getRoom(CLAY_ROOM),clayArt||undefined):clayArt;
     const dyeArt=expedition&&!atlas&&!this.rush?dyeArchitecture(this.def,getRoom(DYE_ROOM),getRoom(CLAY_ROOM),getRoom(GATE_INSIDE_ROOM),ashArt||undefined):ashArt;
     const lineArt=expedition&&!atlas&&!this.rush?lineArchitecture(this.def,getRoom(LINE_ROOM),

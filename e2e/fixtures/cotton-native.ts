@@ -131,7 +131,10 @@ export async function cottonReturnToTurn(j:CottonNative){
  }
 }
 export async function cottonReturnTop(j:CottonNative){
- await cottonReturnToTurn(j);await cottonDryWalk(j,7.5,22);
+ await cottonReturnToTurn(j);return cottonTurnReturnTop(j);
+}
+export async function cottonTurnReturnTop(j:CottonNative){
+ await cottonDryWalk(j,7.5,22);
  const held=continuousKeys(j);
  await held([],3);await untilCotton(j,[J],s=>s.f<=18.95,50,held);
  await untilCotton(j,[R,J],s=>s.x>=9.5,45,held);await held([],20);

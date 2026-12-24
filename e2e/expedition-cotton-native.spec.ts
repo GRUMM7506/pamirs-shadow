@@ -24,7 +24,7 @@ test('188: genuine old Spoor route through Net knots and repair note to Cotton b
  await fromNetCotton(j);const entry=await cottonRead(page);
  expect(entry).toMatchObject({room:COTTON,f:11,...safeCotton,...stock,abilities:['double'],shape:'11/10/11',receipt:0,stops:0,actor:initial,moorMarker:false});
  expect(entry.cottonEast).toEqual(Array(5).fill(T.EMPTY));expect(entry.gates).toContainEqual(warm(59,6));
- expect(entry.moorUpper).toEqual(Array(3).fill(T.SOLID));expect(entry.moorLower).toEqual(Array(5).fill(T.SOLID));
+ expect(entry.moorUpper).toEqual(Array(3).fill(T.EMPTY));expect(entry.gates).toContainEqual(expect.objectContaining({flag:'moor:fare',x:0,y:19,h:3,closed:true,physical:true,allowed:false}));expect(entry.moorLower).toEqual(Array(5).fill(T.EMPTY));expect(entry.gates).toContainEqual(warm(0,23));
  await captureCotton(j,info,'188-actual-Cotton-east-arrival-no-bale-proof',16);
  await toNetCotton(j);expect(await cottonRead(page)).toMatchObject({room:NET,f:45,...safeCotton,...stock,receipt:0,saveId:SPOOR,abilities:['double']});
  await cottonReturnToOldRepair(j);await j.drive([],24);expect((await netRead(page)).repair?.show).toBeGreaterThan(.6);
@@ -78,17 +78,17 @@ test('188: legitimate old Net archives are unchanged; Cotton requires old root, 
  }
 });
 
-test('188: actual lawful old Net to lower Cotton shore with no bale launch, both future Moor faces sealed and ordinary complete dry return',async({page},info)=>{
+test('188: actual lawful old Net to lower Cotton shore with no bale launch, Moor free lower face and separate upper fare guard preserve ordinary complete dry return',async({page},info)=>{
  await watchNetWrites(page);const j=await oldNet(page),raw=await netRaw(page),count=await netWrites(page);
  await netRightUp(j);await startKnots(j,'right');
  for(let t=0;t<35&&(await netRead(page)).trial?.phase!=='firm';t++)await j.drive([],1);
  await crossKnots(j,'right',continuousKeys(j));await netLeftDown(j);await netRepairVisit(j);
  await cottonApproach(j);await fromNetCotton(j);await cottonToTurn(j);
  await j.drive([L],100);await j.drive([],12);const blocked=await cottonRead(page,true);
- expect(blocked.x).toBeGreaterThan(4);expect(blocked.x).toBeLessThan(6);
+ expect(blocked.x).toBeGreaterThan(0);expect(blocked.x).toBeLessThan(6);
  expect(blocked).toMatchObject({room:COTTON,f:22,...safeCotton,receipt:0,actor:initial,preview:null,moorMarker:false});
- expect(blocked.moorUpper).toEqual(Array(3).fill(T.SOLID));expect(blocked.moorLower).toEqual(Array(5).fill(T.SOLID));expect(blocked.visits).not.toContain(MOOR);
- await captureCotton(j,info,'188-actual-Cotton-west-turn-both-future-stone');
+ expect(blocked.moorUpper).toEqual(Array(3).fill(T.EMPTY));expect(blocked.gates).toContainEqual(expect.objectContaining({flag:'moor:fare',x:0,y:19,h:3,closed:true,physical:true,allowed:false}));expect(blocked.moorLower).toEqual(Array(5).fill(T.EMPTY));expect(blocked.gates).toContainEqual(warm(0,23));expect(blocked.visits).not.toContain(MOOR);
+ await captureCotton(j,info,'188-actual-Cotton-west-turn-closed-fare-free-below');
  await cottonDryWalk(j,6.5,22);await cottonTurnToCatch(j);const bank=await cottonRead(page);
  expect(bank).toMatchObject({room:COTTON,f:43,...safeCotton,receipt:0,actor:initial});await captureCotton(j,info,'188-actual-dry-catch-near-shallow-water-without-launch',12);
  await cottonReturnTop(j);await toNetCotton(j);await cottonReturnToOldRepair(j);await netRepairReturn(j);await netToWaves(j);await wavesRoofDown(j);
