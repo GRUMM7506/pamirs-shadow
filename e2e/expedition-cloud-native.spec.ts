@@ -45,12 +45,11 @@ test('170 Cloud: unknown address falls back to known dry Shears without creating
   await j.capture(info,'170-stale-archive-recovered-at-existing-Shears');
 });
 
-test('170 Cloud: real archive with Wall and West leaves future Horn and Rim stone even with all late skills',async({page})=>{
+test('170 Cloud: real archive with Wall and West still leaves Rim stone and cannot preview undiscovered Horn',async({page})=>{
   const j=await cloudBoot(page,CLOUD,{visited:[STEP,SATCHEL,SHEARS,CLOUD],abilities:['wall','double','dash','swim','pogo','hook','light'],flags:{[WEST]:1,'boss:khurshed':1}});
   await j.boot();await stepAt(j,CLOUD,28);
   const s=await stepRead(page,[CLOUD_MOUTHS.horn,CLOUD_MOUTHS.rim],true);
-  expect(s.tiles).toEqual([Array(5).fill(T.SOLID),Array(4).fill(T.SOLID)]);
-  for(let y=6;y<=10;y++)expect(await isApparentCollision(page,[149,y,1,1])).toBe(true);
+  expect(s.tiles).toEqual([Array(5).fill(T.EMPTY),Array(4).fill(T.SOLID)]);
   for(let x=103;x<=106;x++)expect(await isApparentCollision(page,[x,0,1,1])).toBe(true);
   expect(s.visits).not.toContain(HORN);expect(s.visits).not.toContain(RIM);
   expect([HORN,RIM]).not.toContain(s.preview);

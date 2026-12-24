@@ -1,5 +1,6 @@
 import { build } from './expedition-build';
 import { WATER_GAUGE_ROOM, WATER_GAUGE_WEST, waterGaugeCheckpoint } from './expedition-water-gauge';
+import { HORN_LAYOUT,HORN_THREADS_GATE } from './horn-route';
 import type { EntDef, RoomDef } from './room';
 
 export const LAKE_THREADS_ROOM = 'l_threads';
@@ -22,7 +23,7 @@ export function threadsCheckpoint(save: Parameters<typeof waterGaugeCheckpoint>[
 type Rect = [number,number,number,number];
 const t = LAKE_THREADS_LAYOUT;
 
-export function makeLakeThreads(westConnected: boolean, eastConnected: boolean): RoomDef {
+export function makeLakeThreads(westConnected: boolean, eastConnected: boolean,hornLink=false): RoomDef {
   const mouths: Rect[] = [];
   const ents: EntDef[] = [
     {type:'start',x:t.entry[0],y:t.entry[1]},
@@ -49,6 +50,12 @@ export function makeLakeThreads(westConnected: boolean, eastConnected: boolean):
     ents.push({type:'gate',x,y:a,w:1,h:b-a+1,style:'shutter',flag:WATER_GAUGE_WEST});
   }
 
+  const [hl,hr,hy]=HORN_LAYOUT.threads.threads;
+  if(hornLink){
+    mouths.push([hl,hy,hr,hy],[hl,1,hr,4]);
+    ents.push({type:'gate',x:hl,y:hy,w:hr-hl+1,h:1,flag:HORN_THREADS_GATE,style:'stone'});
+  }
+
   // One visible working row: the upper lines are backing, never collision.
   // In water a missed jump can be retried from the mooring or the nearest float.
   const room = build(LAKE_THREADS_ROOM,'Расстеленные сети',-25,-17,[...LAKE_THREADS_MASK],{
@@ -64,7 +71,7 @@ export function makeLakeThreads(westConnected: boolean, eastConnected: boolean):
     note:'Низкие поплавки ведут через воду к сухому настилу. По скобам можно вернуться в обе стороны.'});
 
   // Place the free-standing floats after cutting the space out of the rock.
-  for (const [l,r,y] of [...t.floats,...t.loftTreads]) {
+  for (const [l,r,y] of [...t.floats,...t.loftTreads,...(hornLink?HORN_LAYOUT.threadsRoofTreads.map(f=>[hl,hr,f] as const):[])]) {
     const row = room.rows[y]!;
     room.rows[y] = row.slice(0,l) + '='.repeat(r-l+1) + row.slice(r+1);
   }

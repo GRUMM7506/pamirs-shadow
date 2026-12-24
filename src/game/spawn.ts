@@ -1,3 +1,5 @@
+import { HORN_LAYOUT,isAuthoredHorn } from '../world/horn-route';
+import { HornCall } from './entities/horn-call';
 import { CLOUD_PASTURE_LAYOUT,isAuthoredCloudPasture } from '../world/cloud-pasture-route';
 import { CloudLookout } from './entities/cloud-lookout';
 import { SHEARS_LAYOUT,isAuthoredShears } from '../world/shears-route';
@@ -147,6 +149,13 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'hornCall': {
+      if(def.part!=='upper'&&def.part!=='lower')return null;
+      const [sx,sy]=def.part==='upper'?HORN_LAYOUT.upperCall:HORN_LAYOUT.lowerCall;
+      if(!expedition||atlas||p.rush||!isAuthoredHorn(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new HornCall(def.part);
+    }
     case 'cloudLookout': {
       const [sx,sy]=CLOUD_PASTURE_LAYOUT.lookout;
       if(!expedition||atlas||p.rush||!isAuthoredCloudPasture(p.def)||x!==sx||y!==sy||
