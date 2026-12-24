@@ -1,3 +1,4 @@
+import { LAKE_HORN_GATE, LAKE_HORN_LAYOUT as H } from './lake-horn-route';
 import { build } from './expedition-build';
 import { FLUME_LAYOUT as F,FLUME_WHEEL_GATE } from './flume-route';
 import { UPPER_PIER_NET, UPPER_PIER_ROOM, upperPierCheckpoint } from './expedition-upper-pier';
@@ -30,7 +31,7 @@ export function cloudWheelCheckpoint(save: Parameters<typeof upperPierCheckpoint
 type Box=[number,number,number,number];
 const l=CLOUD_WHEEL_LAYOUT;
 
-export function makeCloudWheel(beachLinked:boolean,roofLinked:boolean,flumeLink=false): RoomDef {
+export function makeCloudWheel(beachLinked:boolean,roofLinked:boolean,flumeLink=false,hornLink=false): RoomDef {
   const [bx,bt,bb]=l.beach, [rx,rt,rb]=l.roof;
   const m=l.lift;
   const openings:Box[]=[
@@ -54,6 +55,11 @@ export function makeCloudWheel(beachLinked:boolean,roofLinked:boolean,flumeLink=
       textTg:roofLinked?'Роҳи болои сангҳои осиёб аз рост аст. Барои гузаштан Шиноварӣ ва Дастҳои часпанда лозиманд. Ба қафас аз чап баргард.':'Гардонанда зери санг садо медиҳад. Ба қафас аз чап баргард.',
       textEn:roofLinked?'The Mill Roof is right. Crossing requires Swimming and Wall Grip. Left returns to the cage.':'The drive hums behind the rock. Head left to return to the cage.'},
   ];
+  if(hornLink){
+    const [x,t,b]=H.wheel;
+    openings.push([x,t,7,b]);
+    ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:LAKE_HORN_GATE,style:'shutter'});
+  }
   if (beachLinked) {
     openings.push([bx,bt,bx,bb]);
     ents.push({type:'gate',x:bx,y:bt,w:1,h:bb-bt+1,style:'shutter',flag:UPPER_PIER_NET});
@@ -76,6 +82,7 @@ export function makeCloudWheel(beachLinked:boolean,roofLinked:boolean,flumeLink=
   },ents,{zone:'lake',indoor:true,dark:.35,sceneryDensity:.013,platformRating:4,
     note:'Колесо поднимает сухую клеть. Каменное дно под клетями и перемычками позволяет повторить прыжок.'});
   const treads:readonly [number,number,number][]=[
+    ...(hornLink?[[...H.wheelShoulder]] as [number,number,number][]:[]),
     [8,10,130],[18,21,130],[8,10,131],[18,21,131], // dry catch returns to bottom dock
     [8,10,11],[18,21,11], // flush upper dock shoulders: the cage occupies x11..17
     [42,47,13],[84,89,13], // rough lower ties for misses under the drive

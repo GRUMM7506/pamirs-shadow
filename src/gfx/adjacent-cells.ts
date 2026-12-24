@@ -1,3 +1,7 @@
+import { lakeHornPreviewArchitecture } from './expedition-lake-horn';
+import { lakeHornLinked } from '../story/expedition-lake-horn-route';
+import { LAKE_HORN_LAYOUT } from '../world/lake-horn-route';
+import { birdPreviewArchitecture } from './expedition-bird';
 import { teaArchitecture } from './expedition-tea';
 import { TEA_ROOM } from '../world/tea-route';
 import { teaPair,teaLinked } from '../story/expedition-tea-route';
@@ -101,7 +105,7 @@ const MAX_MARGIN = TILE * 4;
 const saturate = (x: number): number => Math.max(0, Math.min(1, x));
 
 type Cell = {
-  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean; yardLineFoot: boolean; stepSpurFoot: boolean; cloudHornFoot: boolean; hornTeaShoulder: boolean;
+  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean; yardLineFoot: boolean; stepSpurFoot: boolean; cloudHornFoot: boolean; hornTeaShoulder: boolean; lakeHornBirdFoot: boolean;
 };
 
 /** Only the original west Yard window into the physically backed east Line cell. */
@@ -141,6 +145,21 @@ export function hasCloudHornFoot(cloud:RoomDef,horn:RoomDef,i:number,j:number,oc
   const edge=i*CELL_W;
   for(let y=HORN_LAYOUT.cloud.cloud[2]+1;y<(j+2)*CELL_H;y++)
     if(cloud.rows[y]?.slice(edge-width,edge)!==stone)return false;
+  return true;
+}
+
+/** The Watcher's Horn western view borrows Bird's final top cell.
+ * Below its true floor neither Bird nor another room owns the left void;
+ * continue the verified rock foot, not the panorama. */
+export function hasLakeHornBirdFoot(horn:RoomDef,bird:RoomDef,i:number,j:number,occupiedBelow:boolean):boolean {
+  if(i!==-1||j!==1||occupiedBelow||horn.indoor||bird.indoor||!lakeHornLinked(horn,bird,'bird'))return false;
+  const u=horn.x+i-bird.x,v=horn.y+j-bird.y;
+  if(u!==2||v!==0||!ownsCell(bird,u,v)||ownsCell(bird,u,v+1)||!ownsCell(horn,i+1,j+1))return false;
+  const width=MAX_MARGIN/TILE,edge=(u+1)*CELL_W,base=(v+1)*CELL_H,stone='#'.repeat(width);
+  for(let y=LAKE_HORN_LAYOUT.bird[2]+1;y<base;y++)
+    if(bird.rows[y]?.slice(edge-width,edge)!==stone)return false;
+  for(let y=LAKE_HORN_LAYOUT.hornBird[2]+1;y<(j+2)*CELL_H;y++)
+    if(horn.rows[y]?.slice(0,width)!==stone)return false;
   return true;
 }
 
@@ -228,7 +247,9 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   const shearsPaint=authoredFrom?shearsArchitecture(room,getRoom(SATCHEL_ROOM),getRoom(SHEARS_ROOM),satchelPaint):satchelPaint;
   const cloudPaint=authoredFrom?cloudPastureArchitecture(room,getRoom(SHEARS_ROOM),getRoom(CLOUD_PASTURE_ROOM),shearsPaint):shearsPaint;
   const hornPaint=authoredFrom?hornArchitecture(room,getRoom(HORN_ROOM),{cloud:getRoom(CLOUD_PASTURE_ROOM),threads:getRoom(LAKE_THREADS_ROOM)},cloudPaint):cloudPaint;
-  const paint=authoredFrom?teaArchitecture(room,getRoom(HORN_ROOM),getRoom(TEA_ROOM),hornPaint):hornPaint;
+  const teaPaint=authoredFrom?teaArchitecture(room,getRoom(HORN_ROOM),getRoom(TEA_ROOM),hornPaint):hornPaint;
+  const birdPaint=birdPreviewArchitecture(room,authoredFrom,teaPaint);
+  const paint=lakeHornPreviewArchitecture(room,authoredFrom,birdPaint);
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {
@@ -322,12 +343,14 @@ export class AdjacentCells {
         !!roomAtCell(room.x+i,room.y+j+1));
       const hornTeaShoulder=this.authoredRouteScenery&&i===1&&j===-1&&hasHornTeaShoulder(room,next,i,j,
         !!roomAtCell(room.x+i-1,room.y+j));
+      const lakeHornBirdFoot=this.authoredRouteScenery&&i===-1&&j===1&&hasLakeHornBirdFoot(room,next,i,j,
+        !!roomAtCell(room.x+i,room.y+j+1));
       // These ordinary Asht paths may preview once both hidden rooms are known.
       // Use a snapshot-only descriptor: discovery, maps and all other secret faces stay unchanged.
       const routes = previewOpenings(room, visitedAshtPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({
-        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt, yardLineFoot, stepSpurFoot, cloudHornFoot, hornTeaShoulder,
+        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt, yardLineFoot, stepSpurFoot, cloudHornFoot, hornTeaShoulder, lakeHornBirdFoot,
         dx: i < 0 ? -1 : i >= room.w ? 1 : 0, dy: j < 0 ? -1 : j >= room.h ? 1 : 0,
       });
     }
@@ -447,7 +470,7 @@ export class AdjacentCells {
       drawBackground(c, getBackground(cell.room.zone), this.room.x * W + fx, Math.max(0, bottom - viewH - fy), time, true);
       c.restore();
     }
-    if (cell.yardLineFoot||cell.stepSpurFoot||cell.cloudHornFoot) drawYardLineFoot(c,this.image,drawX,drawY,fy-y,viewH);
+    if (cell.yardLineFoot||cell.stepSpurFoot||cell.cloudHornFoot||cell.lakeHornBirdFoot) drawYardLineFoot(c,this.image,drawX,drawY,fy-y,viewH);
     if(cell.hornTeaShoulder)drawHornTeaShoulder(c,this.image,drawX,drawY,fx-x);
     // Otherwise both rooms share the ordinary background. Preserve alpha
     // rather than adding a dark rectangle to matched outdoor vistas.

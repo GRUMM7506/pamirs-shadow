@@ -1,3 +1,4 @@
+import { BIRD_GATE, BIRD_LAYOUT as B } from './bird-route';
 import { build } from './expedition-build';
 import { RIGGER_LAYOUT as R } from './rigger-route';
 import { LAKE_THREADS_ROOM, threadsCheckpoint } from './expedition-lake-threads';
@@ -53,9 +54,10 @@ function stoneFor(beach:boolean):Box[] {
  return stone;
 }
 
-export function makeUpperPierRoom(threadsLink=false,ladderLink=false,beachLink=false,riggerLink=false): RoomDef {
+export function makeUpperPierRoom(threadsLink=false,ladderLink=false,beachLink=false,riggerLink=false,birdLink=false): RoomDef {
   const [x,t,b]=a.threads;
   const [hx,hr,hy]=a.hatch,[bx,bt,bb]=a.futureBeach;
+  const [bl,br,by]=B.crown;
   const room=build(UPPER_PIER_ROOM,'Верхняя пристань',-19,-17,[...UPPER_PIER_MASK],{
     piers:[],sealBoundaries:true,
     blocks:[...stoneFor(beachLink),[78,23,88,23],[96,21,97,32],...(beachLink?[[199,28,208,28] as Box]:[])],
@@ -66,12 +68,14 @@ export function makeUpperPierRoom(threadsLink=false,ladderLink=false,beachLink=f
       ...(beachLink?[[196,198,30]] as [number,number,number][]:[]),
     ],
     openings:[
+      ...(birdLink?[[bl,by,br,by+2] as Box]:[]),
       ...(threadsLink?[[x,t,x,b] as Box]:[]),
       ...(beachLink?[[bx,bt,bx,bb] as Box]:[]),
       ...(ladderLink?[[195,35,206,39],[192,40,196,66],[202,40,204,66],[193,67,196,67],[202,67,204,67]] as Box[]:[]),
     ],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
+    ...(birdLink?[{type:'gate',x:bl,y:by,w:br-bl+1,h:1,flag:BIRD_GATE,style:'shutter'}]:[]),
     ...(threadsLink?[{type:'gate',x,y:t,w:1,h:b-t+1,flag:WATER_GAUGE_WEST,style:'shutter'}]:[]),
     {type:'gate',x:hx,y:hy,w:hr-hx+1,h:1,flag:UPPER_PIER_NET,style:'shutter'},
     ...(beachLink?[
@@ -110,6 +114,10 @@ export function makeUpperPierRoom(threadsLink=false,ladderLink=false,beachLink=f
   if(ladderLink)for(const fy of [40,43,46,49,52,55,58,61,64,66]){
     const row=room.rows[fy]!;
     room.rows[fy]=row.slice(0,192)+'====='+row.slice(197);
+  }
+  if(birdLink)for(const f of B.crownTreads){
+    const row=room.rows[f]!;
+    room.rows[f]=row.slice(0,bl)+'='.repeat(br-bl+1)+row.slice(br+1);
   }
   if(riggerLink){
     // This is the crane's existing ground-level retry deck. Keep its

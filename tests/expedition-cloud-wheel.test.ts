@@ -167,3 +167,15 @@ test('at the upper reversal the real cage lets the player jump right onto the fi
   expect(p.bottom/TILE).toBe(l.high);
   expect(p.onGround).toBe(true);
 });
+
+test('live Wheel-Horn reciprocal shoulder uses only Net, not either prior eastward key',async()=>{
+  const {EXPEDITION}=await import('../src/world/expedition');
+  const {previewOpenings}=await import('../src/world/preview-passages');
+  const wheel=EXPEDITION.find(r=>r.id==='l_wheel')!,horn=EXPEDITION.find(r=>r.id==='l_horn')!;
+  expect(wheel.rows[28]!.slice(0,11)).toBe('########===');
+  for(const p of [previewOpenings(horn,wheel,6,0),previewOpenings(wheel,horn,-1,1)]){
+    expect(p).toHaveLength(4);
+    expect(p.every(o=>!o.verticalTravel&&o.gates.join()===UPPER_PIER_NET)).toBe(true);
+  }
+  expect(wheel.ents?.filter(e=>e.type==='gate'&&e.x===0&&e.y===23).map(e=>e.flag)).toEqual([UPPER_PIER_NET]);
+});

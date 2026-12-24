@@ -1,3 +1,7 @@
+import { isAuthoredLakeHorn,LAKE_HORN_LAYOUT } from '../world/lake-horn-route';
+import { LakeHornEcho } from './entities/lake-horn-echo';
+import { isAuthoredBird,BIRD_LAYOUT } from '../world/bird-route';
+import { BirdLookout } from './entities/bird-lookout';
 import { TEA_LAYOUT,isAuthoredTea } from '../world/tea-route';
 import { TeaRest } from './entities/tea-rest';
 import { HORN_LAYOUT,isAuthoredHorn } from '../world/horn-route';
@@ -151,6 +155,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'lakeHornEcho': {
+      const [sx,sy]=LAKE_HORN_LAYOUT.horn;
+      if(!expedition||atlas||p.rush||!isAuthoredLakeHorn(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new LakeHornEcho();
+    }
+    case 'birdLookout': {
+      const [sx,sy]=BIRD_LAYOUT.perch;
+      if(!expedition||atlas||p.rush||!isAuthoredBird(p.def)||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new BirdLookout();
+    }
     case 'teaRest': {
       const [sx,sy]=TEA_LAYOUT.kettle;
       if(!expedition||atlas||p.rush||!isAuthoredTea(p.def)||x!==sx||y!==sy||

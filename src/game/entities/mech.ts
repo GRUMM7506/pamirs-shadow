@@ -1,3 +1,5 @@
+import { lakeHornGateProof } from '../../story/expedition-lake-horn-route';
+import { birdGateProof } from '../../story/expedition-bird-route';
 import { teaGateProof } from '../../story/expedition-tea-route';
 import { hornGateProof } from '../../story/expedition-horn-route';
 import { cloudPastureGateProof } from '../../story/expedition-cloud-pasture-route';
@@ -199,6 +201,10 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
+      const lakeHorn=lakeHornGateProof(p.def,flag,p.save,at);
+      if(lakeHorn!==undefined)return lakeHorn;
+      const bird=birdGateProof(p.def,flag,p.save,at);
+      if(bird!==undefined)return bird;
       const tea=teaGateProof(p.def,flag,p.save,at);
       if(tea!==undefined)return tea;
       const horn=hornGateProof(p.def,flag,p.save,at);

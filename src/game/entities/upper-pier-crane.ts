@@ -1,3 +1,4 @@
+import { spyNetReady } from '../../story/expedition-spy-checkpoint';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { promptLabel } from '../../ui/labels';
@@ -21,7 +22,7 @@ export class UpperPierCrane extends Entity {
   }
 
   deployed(p:Pick<Play,'save'>):boolean {
-    return (p.save.flags[UPPER_PIER_NET]??0)>0;
+    return spyNetReady(p.save.flags);
   }
 
   private beside(p:Play):boolean {
@@ -41,7 +42,8 @@ export class UpperPierCrane extends Entity {
       return;
     }
     if(this.deployed(p))return;
-    if((p.save.flags[WATER_GAUGE_WEST]??0)<=0){
+    const west:unknown=p.save.flags[WATER_GAUGE_WEST];
+    if(!(west===true||typeof west==='number'&&Number.isFinite(west)&&west>0)){
       p.toastMsg(c[4],'#cfb18a');
       return;
     }

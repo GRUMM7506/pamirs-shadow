@@ -1,3 +1,4 @@
+import { LAKE_HORN_GATE, LAKE_HORN_LAYOUT as L } from './lake-horn-route';
 import { build } from './expedition-build';
 import { SPY_LAYOUT as S } from './spy-route';
 import { UPPER_PIER_NET, UPPER_PIER_ROOM, upperPierCheckpoint } from './expedition-upper-pier';
@@ -30,11 +31,12 @@ const chambers:readonly Box[]=[
   [139,43,148,58],[142,49,160,59],[150,54,170,61],
   [157,57,170,95],[156,91,172,95],
 ];
-function stoneFor(cliffsLink:boolean,wheelLink:boolean,spyLink:boolean):Box[] {
+function stoneFor(cliffsLink:boolean,wheelLink:boolean,spyLink:boolean,hornLink:boolean):Box[] {
  const cut=[...chambers,
    ...(cliffsLink?[[163,96,166,100] as Box]:[]),
    ...(wheelLink?[[168,55,178,61] as Box]:[]),
    ...(spyLink?[[151,74,152,78],[153,71,156,78]] as Box[]:[]),
+   ...(hornLink?[[61,26,64,46],[61,20,76,25],[73,11,76,25],[13,5,76,10],[13,1,16,4]] as Box[]:[]),
  ];
  const stone:Box[]=[];
  for(let y=1;y<6*CELL_H-1;y++){
@@ -50,7 +52,7 @@ function stoneFor(cliffsLink:boolean,wheelLink:boolean,spyLink:boolean):Box[] {
  return stone;
 }
 
-export function makeBeachOverlook(crownLink=false,cliffsLink=false,wheelLink=false,spyLink=false):RoomDef {
+export function makeBeachOverlook(crownLink=false,cliffsLink=false,wheelLink=false,spyLink=false,hornLink=false):RoomDef {
   const [cx,ct,cb]=a.crown,[cl,cr,cf]=a.cliffs;
   const openings:Box[]=[];
   const ents:EntDef[]=[
@@ -70,6 +72,11 @@ export function makeBeachOverlook(crownLink=false,cliffsLink=false,wheelLink=fal
       textEn:'You can turn around at the braces. Save your second jump for the taller steps on the way up.'},
     {type:'beachSafety',x:a.safety[0],y:a.safety[1],flag:BEACH_OVERLOOK_CLIFF,need:UPPER_PIER_NET},
   ];
+  if(hornLink){
+    const [l,r,y]=L.beach;
+    openings.push([l,y,r,y]);
+    ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:LAKE_HORN_GATE,style:'shutter'});
+  }
   if(crownLink){
     openings.push([cx,ct,cx,cb]);
     ents.push({type:'gate',x:cx,y:ct,w:1,h:cb-ct+1,flag:UPPER_PIER_NET,style:'shutter'});
@@ -98,8 +105,9 @@ export function makeBeachOverlook(crownLink=false,cliffsLink=false,wheelLink=fal
       textEn:'Solid rock underfoot. Use the braces to climb back to the deck.'});
   }
   return build(BEACH_OVERLOOK_ROOM,'Козырёк берега',-12,-18,[...BEACH_OVERLOOK_MASK],{
-    piers:[],sealBoundaries:true,blocks:[...stoneFor(cliffsLink,wheelLink,spyLink),[70,45,78,46]],openings,
+    piers:[],sealBoundaries:true,blocks:[...stoneFor(cliffsLink,wheelLink,spyLink,hornLink),[70,45,78,46]],openings,
     steps:[
+      ...(hornLink?[L.beachLower,L.beachUpper,L.beachRoof].flatMap(v=>v.treads.map((f):[number,number,number]=>[v.shaft[0],v.shaft[1],f])):[]),
       [139,144,51],[143,148,54],[146,150,57],[151,158,59],
       [157,164,65],[164,170,70],[158,164,75],[164,170,80],
       [158,164,85],[164,170,90],[158,164,93],

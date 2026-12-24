@@ -130,7 +130,8 @@ test('the only new contour and gates match the two exact claimed faces, with the
   const spy=getRoom(SPY_ROOM)!,beach=getRoom(BEACH)!;
   expect(isAuthoredSpy(spy)).toBe(true);
   expect([spy.x,spy.y,spy.footprint]).toEqual([-9,-14,['11']]);
-  const {map,ents}=parseRoom(spy),b=parseRoom(beach),old=makeBeachOverlook(true,true,true);
+  // Isolate the original Spy apron delta while retaining the later independent Horn roof route.
+  const {map,ents}=parseRoom(spy),b=parseRoom(beach),old=makeBeachOverlook(true,true,true,false,true);
   const sealed=parseRoom(makeSpy()).map;
   for(const edge of boundaries(spy))for(let i=0;i<edge.length;i++){
     const x=edge.x+(edge.dx?0:i),y=edge.y+(edge.dx?i:0);

@@ -142,7 +142,15 @@ test('installed Nets and Pier have only the matching five-tile physical threshol
   const rigger=EXPEDITION.find(r=>r.id==='l_rigger')!;
   expect(previewOpenings(pier,rigger,2,2).every(o=>o.verticalTravel&&o.gates.length===0)).toBe(true);
   expect(previewOpenings(pier,rigger,2,2)).toHaveLength(3);
-  expect(EXPEDITION.some(r=>['l_bird'].includes(r.id))).toBe(false);
+  const bird=EXPEDITION.find(r=>r.id==='l_bird')!;
+  expect(previewOpenings(pier,bird,5,0)).toHaveLength(3);
+  expect(previewOpenings(pier,bird,5,0).every(o=>o.verticalTravel&&o.gates.join()===UPPER_PIER_NET)).toBe(true);
+  expect(EXPEDITION.some(r=>r.id==='l_chime')).toBe(false);
+  const horn=EXPEDITION.find(r=>r.id==='l_horn')!;
+  for(const p of [previewOpenings(bird,horn,3,0),previewOpenings(horn,bird,-1,1)]){
+    expect(p).toHaveLength(4);
+    expect(p.every(o=>!o.verticalTravel&&o.gates.join()===UPPER_PIER_NET)).toBe(true);
+  }
   // The already built Orchard is not connected to Crown by this work.
   for(let y=57;y<=61;y++)expect(parseRoom(pier).map.get(0,y)).toBe(T.SOLID);
   const s={flags:{'sogd_public:open':1,fann_echo_addressed:1,'design:lift':1},bosses:['dark'],abilities:['swim','double']};

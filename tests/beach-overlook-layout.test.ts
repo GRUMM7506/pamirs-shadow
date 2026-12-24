@@ -146,6 +146,11 @@ test('installed reciprocal mouths are exact and preserve the old Shore caches an
   const c=EXPEDITION.find(r=>r.id==='l_crown')!;
   const d=EXPEDITION.find(r=>r.id==='l_beach')!;
   const e=EXPEDITION.find(r=>r.id==='l_cliffs')!;
+  const horn=EXPEDITION.find(r=>r.id==='l_horn')!;
+  for(const p of [previewOpenings(d,horn,0,-1),previewOpenings(horn,d,0,3)]){
+    expect(p).toHaveLength(3);
+    expect(p.every(q=>q.verticalTravel&&q.gates.join()===net)).toBe(true);
+  }
   for(const p of [previewOpenings(c,d,7,1),previewOpenings(d,c,-1,2)]){
     expect(p).toHaveLength(4);
     expect(p.every(q=>!q.verticalTravel&&q.gates.join()===net)).toBe(true);
