@@ -1,3 +1,7 @@
+import {TILE} from '../src/config';
+import {pamirRoadCacheEntered} from '../src/world/pamir-road-letter';
+import {ashtTrailEntered} from '../src/world/asht-trail-route';
+import {oxbowCacheEntered} from '../src/world/tugai-oxbow-route';
 import {RIGGER_LAYOUT} from '../src/world/rigger-route';
 import { EAGLE_NEST_PURSE, EAGLE_NEST_SECRET } from '../src/world/expedition-eagle-nest';
 import { HISOR_TOWER_COIN, HISOR_TOWER_SECRET } from '../src/world/expedition-hisor-tower';
@@ -250,10 +254,17 @@ test('Expedition unlocks every authored room through the six Hisor Guardian seal
       if(keys.has('flag:k_trail_chalk'))expect(stand.has('k_trail_marks')&&keys.has('ab:light')).toBe(true);
       expect(stand.has('k_trail_fault')).toBe(keys.has('flag:k_trail_chalk'));
       if(keys.has('flag:k_trail_rim'))expect(stand.has('k_trail_fault')&&keys.has('ab:light')).toBe(true);
-      expect(stand.has('k_trail_mirror')).toBe(keys.has('flag:k_trail_rim'));
-      if(keys.has('flag:k_trail_aligned'))expect(stand.has('k_trail_mirror')&&keys.has('ab:light')).toBe(true);
-      expect(stand.has('k_resonance_01')).toBe(stand.has('k_trail_mirror'));
-      expect(stand.has('k_sharif_arch')).toBe(stand.has('k_resonance_01'));
+      // The existing reverse Gallery → Sill → Sharif → Resonance → Mirror
+      // route is also genuine: Gallery/Sill requires Light+Double, and
+      // Sill/Sharif requires Double+Dash. Visiting is not aligning.
+      const reverseGallery=stand.has('k_fann_gallery')&&['ab:light','ab:double','ab:dash'].every(k=>keys.has(k));
+      if(reverseGallery)expect(stand.has('k_sill_01')&&stand.has('k_sharif_shop')).toBe(true);
+      const mirrorReach=keys.has('flag:k_trail_rim')||reverseGallery;
+      expect(stand.has('k_trail_mirror')).toBe(mirrorReach);
+      expect(stand.has('k_resonance_01')).toBe(mirrorReach);
+      expect(stand.has('k_sharif_arch')).toBe(mirrorReach);
+      if(keys.has('flag:k_trail_aligned'))expect(stand.has('k_trail_mirror')&&keys.has('ab:light')&&
+        keys.has('flag:k_trail_chalk')&&keys.has('flag:k_trail_rim')).toBe(true);
       expect(stand.has('k_sharif_shop')).toBe(stand.has('k_sharif_arch')&&keys.has('ab:double'));
       expect(stand.has('k_trail_rope')).toBe(keys.has('flag:k_trail_aligned'));
       if(keys.has('flag:k_trail_rope'))expect(stand.has('k_trail_rope')&&keys.has('flag:k_trail_aligned')).toBe(true);
@@ -283,7 +294,8 @@ test('Expedition unlocks every authored room through the six Hisor Guardian seal
       expect(stand.has('k_bellows')).toBe(stand.has('k_siphon'));
       expect(stand.has('k_bucket')).toBe(stand.has('k_bellows'));
       expect(stand.has('k_lift')).toBe(stand.has('k_bucket'));
-      if (stand.has('k_oiler')) expect(stand.has('k_lift') && keys.has('flag:design:lift')).toBe(true);
+      // The maintenance spur is two-way and does not require repairing the lift.
+      expect(stand.has('k_oiler')).toBe(stand.has('k_lift'));
       expect(stand.has('k_scale')).toBe(keys.has('flag:design:lift'));
       expect(stand.has('l_weight')).toBe(keys.has('flag:design:lift'));
       expect(stand.has('l_rock')).toBe(keys.has('flag:design:west'));
@@ -339,8 +351,13 @@ test('Expedition unlocks every authored room through the six Hisor Guardian seal
       if(stand.has('t_nest'))expect(stand.has('t_split')&&keys.has('ab:double')).toBe(true);
       // The existing Willow is now reachable from either authored dry spur, only with Double.
       expect(stand.has('t_willow')).toBe(keys.has('ab:double')&&(stand.has('t_nest')||stand.has('t_oxbow')));
-      expect(stand.has('t_survey_lookout')).toBe(stand.has('t_basket')&&keys.has('flag:design:post'));
-      expect(stand.has('t_camp')).toBe(stand.has('t_survey_lookout'));
+      // The dry Double route through Willow/Oxbow reaches camp without the post.
+      // Camp can return to the lookout only after Arzu actually gives the field map.
+      const tugaiBasket=stand.has('t_basket'),tugaiDouble=keys.has('ab:double'),tugaiPost=keys.has('flag:design:post'),tugaiQuest=keys.has('flag:'+SIGHTS.quest);
+      const campReach=tugaiBasket&&(tugaiDouble||tugaiPost);
+      const lookoutReach=(tugaiBasket&&tugaiPost)||(campReach&&tugaiQuest);
+      expect(stand.has('t_camp')).toBe(campReach);
+      expect(stand.has('t_survey_lookout')).toBe(lookoutReach);
       expect(stand.has('t_reeds')).toBe(stand.has('t_camp'));
       expect(stand.has('t_poplars')).toBe(stand.has('t_reeds'));
       expect(stand.has('t_swamp')).toBe(stand.has('t_camp'));
@@ -577,6 +594,66 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
         expect(reward.y >= zone.y && reward.y < zone.y + Number(zone.h)).toBe(true);
         continue;
       }
+      if (r.id==='p_road') {
+        // Madina's old letter is the reward, not a concealed purse.
+        // The real jamb is six fake tiles outside the dry pocket itself.
+        expect(r.zone).toBe('pamir');
+        expect(zone).toEqual({type:'secret',x:46,y:29,w:10,h:3,key:'secret:p_road:1,13',concealSense:true});
+        const letter=ents.filter(e=>e.type==='qitem'&&e.id==='let_alpinist');
+        expect(letter).toEqual([{type:'qitem',x:49,y:31,id:'let_alpinist',concealed:true}]);
+        expect([map.get(49,30),map.get(49,31),map.get(49,32)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
+        for(let y=29;y<=31;y++){
+          expect(r.rows[y]?.slice(43,45)).toBe('??');
+          for(let x=43;x<=44;x++)expect(map.get(x,y)).toBe(T.FAKE);
+        }
+        for(let x=43;x<56;x++)expect(map.get(x,32)).toBe(T.SOLID);
+        const inside=ents.filter(e=>e.x>=46&&e.x<56&&e.y>=29&&e.y<32);
+        expect(inside).toHaveLength(2);
+        expect(inside).toEqual(expect.arrayContaining([zone,letter[0]]));
+        expect(pamirRoadCacheEntered({cx:49.5*TILE,cy:31.5*TILE})).toBe(true);
+        expect(pamirRoadCacheEntered({cx:44.5*TILE,cy:31.5*TILE})).toBe(false);
+        expect(ents.some(e=>e.type==='coins'||e.purse||e.key==='coins:p_road:1,13')).toBe(false);
+        continue;
+      }
+      if (r.id==='a_trail') {
+        // This old secret receipt discovers the passage, and the rescued
+        // lamb is a separate real objective on its own dry terrace.
+        expect(zone).toEqual({type:'secret',x:175,y:23,w:5,h:5,key:'secret:a_trail:23,9',concealSense:true});
+        expect(r.zone).toBe('asht');
+        const lamb=ents.filter(e=>e.type==='lamb');
+        expect(lamb).toEqual([{type:'lamb',x:116,y:42,id:'trail'}]);
+        expect([map.get(116,41),map.get(116,42),map.get(116,43)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
+        const pier=EXPEDITION.find(room=>room.id==='l_pier')!;
+        const pierMap=parseRoom(pier).map;
+        for(let y=23;y<=27;y++)for(let x=175;x<=179;x++)expect(map.get(x,y)).toBe(T.FAKE);
+        for(let y=6;y<=10;y++)expect(pierMap.get(30,y)).toBe(T.FAKE);
+        for(let x=175;x<=179;x++)expect(map.get(x,28)).toBe(T.SOLID);
+        expect(pierMap.get(30,11)).toBe(T.SOLID);
+        expect(ashtTrailEntered({cx:177.5*TILE,cy:26.5*TILE})).toBe(true);
+        expect(ashtTrailEntered({cx:179.5*TILE,cy:26.5*TILE})).toBe(false);
+        expect(ents.filter(e=>e.x>=175&&e.x<180&&e.y>=23&&e.y<28)).toEqual([zone]);
+        expect(ents.some(e=>e.type==='coins'||e.purse||e.key==='coins:a_trail:23,9')).toBe(false);
+        continue;
+      }
+      if (r.id==='t_oxbow') {
+        // The old +40 cache and vessel retain independent historical keys.
+        // Unlike the ordinary 2-row pockets, this four-row blind ends
+        // on a deeper dry floor; still prove the exact concealed purse.
+        expect(zone).toEqual({type:'secret',x:109,y:43,w:7,h:4,key:'secret:t_oxbow:37,13',concealSense:true});
+        expect(r.zone).toBe('tugai');
+        const purse=ents.filter(e=>e.type==='coins'||e.purse);
+        expect(purse).toEqual([{type:'coins',x:112,y:46,key:'coins:t_oxbow:41,14',amount:40,purse:true,concealed:true}]);
+        expect(ents.filter(e=>e.type==='vessel')).toEqual([{type:'vessel',x:48,y:29,key:'vessel:t_oxbow:2,10',concealed:true}]);
+        for(let y=43;y<=46;y++)for(let x=109;x<=115;x++)expect(map.get(x,y)).toBe(T.FAKE);
+        for(let x=109;x<=115;x++)expect(map.get(x,47)).toBe(T.SOLID);
+        expect(oxbowCacheEntered({cx:112.5*TILE,cy:46.5*TILE})).toBe(true);
+        expect(oxbowCacheEntered({cx:108.5*TILE,cy:46.5*TILE})).toBe(false);
+        const inside=ents.filter(e=>e.x>=109&&e.x<116&&e.y>=43&&e.y<47);
+        expect(inside).toHaveLength(2);
+        expect(inside).toEqual(expect.arrayContaining([zone,purse[0]]));
+        expect(ents.some(e=>e.key==='coins:t_oxbow:37,13')).toBe(false);
+        continue;
+      }
       if (r.id==='r_well'&&key==='secret:r_well:28,13') {
         expect([map.get(28,13),map.get(28,14)]).toEqual([T.BREAK,T.BREAK]);
         expect(map.get(zone.x,zone.y)).toBe(T.FAKE);
@@ -597,6 +674,11 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
       expect(purse.y).toBe(zone.y + 1);
     }
   }
+  // Parse of historical commit 51ab885 produces the preceding 63 unique
+  // keys. All are retained in the current map, plus the exact three
+  // historically recovered receipts, not three new purses.
+  for(const key of ['secret:a_trail:23,9','secret:p_road:1,13','secret:t_oxbow:37,13'])
+    expect(keys.delete(key),key).toBe(true);
   expect(keys.size).toBe(63);
 });
 

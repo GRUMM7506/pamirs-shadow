@@ -5,7 +5,7 @@ export { isAuthoredTrailMirror } from './trail-mirror-ray';
 
 export const TRAIL_MIRROR_ROOM='k_trail_mirror';
 export const TRAIL_MIRROR_LAYOUT={
-  mask:['111','001'],
+  mask:['111','001'], start:[69,10],
   hatch:[73,76,0], rope:[89,6,10], resonance:[0,6,10], optics:TRAIL_MIRROR, refill:{x:65,y:26},
   headTreads:[3,6,9,11], serviceTreads:[14,17,20,23,26],
   benchFloor:11, serviceFloor:27,
@@ -30,7 +30,7 @@ return build(TRAIL_MIRROR_ROOM,'Камера отражений',-28,15,[...m.ma
   ],
   openings:[...(resonanceLink?[[west,wt,west,wb] as [number,number,number,number]]:[]),[m.hatch[0],m.hatch[2],m.hatch[1],m.hatch[2]],[m.rope[0],m.rope[1],m.rope[0],m.rope[2]]],
 },[
-  {type:'start',x:74,y:10},
+  {type:'start',x:m.start[0],y:m.start[1]},
   {type:'gate',x:m.hatch[0],y:1,w:4,h:1,flag:F.rim,style:'bars'},
   {type:'gate',x:m.rope[0],y:m.rope[1],h:5,flag:F.aligned,style:'bars'},
   {type:'fannTrail',...m.optics,part:'mirror'},

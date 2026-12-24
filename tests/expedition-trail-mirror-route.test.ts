@@ -10,7 +10,7 @@ import { Gate } from '../src/game/entities/mech';
 import { BAT_HALL } from '../src/world/expedition-bat-hall';
 import { TRAIL_MARKS_ROOM } from '../src/world/expedition-trail-marks';
 import { TRAIL_FAULT_ROOM,trailFault } from '../src/world/expedition-trail-fault';
-import { TRAIL_MIRROR_ROOM,trailMirror } from '../src/world/expedition-trail-mirror';
+import { TRAIL_MIRROR_LAYOUT,TRAIL_MIRROR_ROOM,trailMirror } from '../src/world/expedition-trail-mirror';
 import { MIRROR_EMITTER,MIRROR_RECEIVERS,TRAIL_MIRROR } from '../src/world/trail-mirror-ray';
 import { FANN_TRAIL as F } from '../src/world/fann-trail';
 import { SOGD_PUBLIC } from '../src/world/sogd-evacuation';
@@ -163,6 +163,22 @@ test('113 vertical pair, old water bed and each receiver ray stay clear alongsid
   }
   expect(ents.filter(e=>['coins','secret','enemy','heart','vessel','current'].includes(e.type))).toEqual([]);
 });
+test('Mirror Continue stands on the dry bench with both body tiles free before an ordinary shaft jump',()=>{
+  const s=newSave();s.room=s.saveId=TRAIL_MIRROR_ROOM;
+  s.flags[F.quest]=1;s.flags[F.chalk]=1;s.flags[F.rim]=1;
+  const j=fixture(s),[x,y]=TRAIL_MIRROR_LAYOUT.start;
+  expect([x,y]).toEqual([69,10]);
+  const marker=j.p.def.ents?.filter(e=>e.type==='start');
+  expect(marker).toEqual([{type:'start',x,y}]);
+  expect([j.p.map.get(x,y-1),j.p.map.get(x,y),j.p.map.get(x,y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
+  const p=j.p.player;
+  j.tick(60);
+  expect([j.x(),foot(j),p.onGround,p.inWater,j.p.hp,j.wetFrames()]).toEqual([69.5,11,true,false,5,0]);
+  expect(j.p.map.solidRect(p.body.x,p.body.y,p.body.w,p.body.h)).toBe(false);
+  align(j,74.5);jump(j,74.5,9);drop(j,11);
+  align(j,69.5);expect([foot(j),p.onGround,j.p.hp]).toEqual([11,true,5]);
+});
+
 test('the dry hatch works both ways from a genuine Fault start with older positive rim and no abilities',()=>{
   const s=newSave();s.flags[F.rim]=3;
   const j=faultApproach(s);
@@ -207,7 +223,7 @@ test('old Mirror Continue addresses restore safely without rewriting proof, coin
     [undefined,1,1,BAT_HALL,34.5,28],[-1,1,3,BAT_HALL,34.5,28],
     [2,undefined,1,TRAIL_MARKS_ROOM,15.5,27],[2,0,1,TRAIL_MARKS_ROOM,15.5,27],
     [2,1,undefined,TRAIL_FAULT_ROOM,43.5,16],[2,1,-1,TRAIL_FAULT_ROOM,43.5,16],
-    [2,1,3,TRAIL_MIRROR_ROOM,74.5,11],
+    [2,1,3,TRAIL_MIRROR_ROOM,69.5,11],
   ] as const) {
     const s=newSave();s.room=s.saveId=TRAIL_MIRROR_ROOM;s.coins=37;s.abilities=['light','pogo'];s.collected=['archival-item'];
     if(quest!==undefined)s.flags[F.quest]=quest;
