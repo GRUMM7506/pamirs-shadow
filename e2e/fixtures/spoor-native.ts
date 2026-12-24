@@ -35,6 +35,8 @@ export function readSpoor(page:Page){
       shape:p.def.footprint?.join('/'),abilities:[...p.save.abilities],coins:p.save.coins,
       collected:[...p.save.collected],flags:{...p.save.flags},bosses:[...p.save.bosses],visited:[...p.save.visited],
       adjacent,netRock:p.def.id===room&&col(6,10).every(t=>t===solid),
+      netMouth:p.def.id===room&&col(6,10).every(t=>t===empty),
+      netShutter:p.def.id===room&&p.map.solidRect(1,6*16+1,14,5*16-2),
       wavesMouth:p.def.id===room&&col(40,44).every(t=>t===empty),
       falseMark:p.ents.some(e=>'to'in e&&e.to===net),
       plug:p.def.id===room?[p.map.get(12,26),p.map.get(12,27)]:[],

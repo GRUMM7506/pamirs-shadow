@@ -19,7 +19,7 @@ test('157 Spoor: genuine Willow roundtrip with Double only, dry short-jump retry
   await j.capture(info,'157-real-willow-approach-to-the-double-shutter');
   await enterSpoor(j);
   expect(await readSpoor(page)).toMatchObject({room:SPOOR,shape:'111/100/100',feet:11,...safeSpoor,
-    abilities:['double'],netRock:true,wavesMouth:true,falseMark:false});
+    abilities:['double'],netMouth:true,netShutter:false,wavesMouth:true,falseMark:false});
   await j.capture(info,'157-real-d570-arrival-without-albasty');
   await reachSpoorTracks(j);
   const tracks=await readSpoor(page);

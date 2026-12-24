@@ -19,6 +19,9 @@ import {SURVEY as Q} from '../src/world/tugai-survey';
 import {SPOOR_LAYOUT,SPOOR_ROOM,SPOOR_GATE} from '../src/world/spoor-route';
 import {WILLOW_ROOM} from '../src/world/willow-route';
 import {WAVES_ROOM} from '../src/world/waves-route';
+import {TUGAI_NET_ROOM,TUGAI_NET_GATE,TUGAI_NET_LAYOUT} from '../src/world/net-route';
+import {makeTugaiSpoor} from '../src/world/expedition-tugai-spoor';
+import {netLinked} from '../src/story/expedition-tugai-net-route';
 import {getRoom} from '../src/world/world';
 import {mask} from './helpers';
 
@@ -56,7 +59,7 @@ function run(s:Slot,lang:Lang='en'){
   return {p,at,up,tick,writes};
 }
 
-test('Spoor keeps the exact Willow Double pair and opens only the authored lower Waves seam',()=>{
+test('Spoor keeps the exact Willow Double pair and opens authored lower Waves and High Net seams',()=>{
   const w=getRoom(WILLOW_ROOM)!,sp=getRoom(SPOOR_ROOM)!,s=archive();
   expect(spoorLinked(sp,w)).toBe(true);
   expect(spoorCrossing(w,sp,'l',25)).toBe(true);
@@ -66,8 +69,16 @@ test('Spoor keeps the exact Willow Double pair and opens only the authored lower
   const [sx,t,b]=SPOOR_LAYOUT.willow.spoor;
   const torn={...sp,ents:sp.ents?.filter(e=>e.type!=='gate'||e.x!==sx||e.y!==t)};
   expect(spoorLinked(torn,w)).toBe(false);
-  expect(roomInfos().get(SPOOR_ROOM)?.doors.map(d=>d.to)).toEqual([WILLOW_ROOM,WAVES_ROOM]);
-  for(const y of [6,7,8,9,10])expect(sp.rows[y]?.[0]).toBe('#');
+  expect(roomInfos().get(SPOOR_ROOM)?.doors.map(d=>d.to).sort()).toEqual([WILLOW_ROOM,WAVES_ROOM,TUGAI_NET_ROOM].sort());
+  const legacy=makeTugaiSpoor(true,true),[nx,nt,nb]=TUGAI_NET_LAYOUT.spoor;
+  for(const y of [6,7,8,9,10]){
+    expect(legacy.rows[y]?.[0]).toBe('#');
+    expect(sp.rows[y]?.[0]).toBe('.');
+  }
+  expect(netLinked(getRoom(TUGAI_NET_ROOM),sp,'spoor')).toBe(true);
+  expect(sp.ents?.filter(e=>e.type==='gate'&&e.x===nx&&e.y===nt)).toEqual([
+    expect.objectContaining({w:1,h:nb-nt+1,flag:TUGAI_NET_GATE}),
+  ]);
   for(const y of [40,41,42,43,44])expect(sp.rows[y]?.[0]).toBe('.');
   for(const mode of ['explore','hints','help'] as const){
     s.routeGuidance=mode;

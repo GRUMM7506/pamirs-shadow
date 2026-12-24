@@ -1,3 +1,8 @@
+import {TUGAI_COTTON_ROOM,TUGAI_COTTON_GATE} from '../../world/cotton-route';
+import {cottonGateProof} from '../../story/expedition-tugai-cotton-route';
+import {TUGAI_NET_GATE,TUGAI_NET_ROOM} from '../../world/net-route';
+import {SPOOR_ROOM} from '../../world/spoor-route';
+import {netGateProof} from '../../story/expedition-tugai-net-route';
 import {LAKE_DOOR_GATE,LAKE_DOOR_ROOM,LAKE_DOOR_LAYOUT} from '../../world/lake-door';
 import {WATERLINE_ROCK_ROOM} from '../../world/expedition-waterline-rock';
 import {STAIRS_ROOM} from '../../world/expedition-home-stairs';
@@ -209,6 +214,14 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===TUGAI_COTTON_GATE){
+        const cotton=cottonGateProof(p.def,flag,p.save,at,getRoom(TUGAI_COTTON_ROOM),getRoom(TUGAI_NET_ROOM));
+        if(cotton!==undefined)return cotton;
+      }
+      if(flag===TUGAI_NET_GATE){
+        const net=netGateProof(p.def,flag,p.save,at,getRoom(TUGAI_NET_ROOM),getRoom(SPOOR_ROOM));
+        if(net!==undefined)return net;
+      }
       if(flag===LAKE_DOOR_GATE){
         const door=lakeDoorGateProof(p.def,flag,p.save,at,{door:getRoom(LAKE_DOOR_ROOM),rock:getRoom(WATERLINE_ROCK_ROOM),stairs:getRoom(STAIRS_ROOM)});
         if(door!==undefined)return door;

@@ -18,13 +18,13 @@ test('158 Yard: real Double-only e667/e668 and the dry walkable retreat without 
   expect((await yardTerrain(page)).visited).not.toContain(WAVES);
   await j.capture(info,'158-spoor-dry-approach-to-e667-above-the-live-boar');
   await enterYard(j);
-  expect(await yardTerrain(page)).toMatchObject({room:WAVES,feet:11,...safeYard,netRock:true,futureMark:false,locked:false});
+  expect(await yardTerrain(page)).toMatchObject({room:WAVES,feet:11,...safeYard,netMouth:true,netMark:true,locked:false});
   await j.walk(73.5,.22);await j.drive([],90);
   expect(await yardActor(page)).toMatchObject({phase:'idle',wave:[],pattern:0,locked:false});
   await j.capture(info,'158-gong-dormant-and-white-rope-at-real-safe-entrance');
   await leaveYard(j);await climbSpoorFromYard(j);
   expect(await yardTerrain(page)).toMatchObject({room:SPOOR,feet:11,...safeYard});
-  expect(await readSpoor(page)).toMatchObject({netRock:true,sketch:{show:0,visible:false}});
+  expect(await readSpoor(page)).toMatchObject({netMouth:true,netShutter:false,sketch:{show:0,visible:false}});
   expect(reedInventory(await j.save())).toEqual(before);
   expect((await j.save()).flags['boss:albasty']).toBeUndefined();
   expect((await j.save()).flags[BELT_PATTERN]).toBeUndefined();
@@ -44,7 +44,7 @@ test('158 Yard: fake raw Double cannot pass either real shutter; a known valid a
 test('158 Yard: old lawful visit continues dry and idle; a local flag alone cannot manufacture a visit',async({page,browser,baseURL})=>{
   const known=await reedBoot(page,WAVES,{...spoorArchive,visited:[...yardHistory,WAVES],abilities:['double']});
   await known.boot();
-  expect(await yardTerrain(page)).toMatchObject({room:WAVES,x:86.5,feet:11,...safeYard,netRock:true,futureMark:false});
+  expect(await yardTerrain(page)).toMatchObject({room:WAVES,x:86.5,feet:11,...safeYard,netMouth:true,netMark:true});
   await known.drive([],120);
   expect(await yardActor(page)).toMatchObject({phase:'idle',pattern:0,wave:[],x:86.5,hp:5});
   const ctx=await browser.newContext({baseURL,serviceWorkers:'block'});

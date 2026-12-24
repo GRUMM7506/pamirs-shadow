@@ -22,16 +22,17 @@ export async function yardFromSpoor(page:Page){
 }
 
 export function yardTerrain(page:Page){
-  return page.evaluate(({yard,roof,stone})=>{
+  return page.evaluate(({yard,roof,stone,empty})=>{
     const p=(window as unknown as W).__game.scene as Play,h=p.player;
     const adj=(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent;
     return {room:p.def.id,x:h.cx/16,y:h.cy/16,feet:h.bottom/16,ground:h.onGround,wet:h.inWater,
       hp:p.hp,clip:p.map.solidRect(h.body.x,h.body.y,h.body.w,h.body.h),deaths:p.save.deaths,
       abilities:[...p.save.abilities],flags:{...p.save.flags},coins:p.save.coins,visited:[...p.save.visited],
       ending:p.save.ending,locked:p.lockedDoors,preview:adj?.current?.room.id??null,
-      futureMark:p.ents.some(e=>'to'in e&&e.to==='t_net'),netRock:p.def.id===yard&&roof.every(x=>p.map.get(x,0)===stone),
+      netMark:p.ents.some(e=>'to'in e&&e.to==='t_net'),netRock:p.def.id===yard&&roof.every(x=>p.map.get(x,0)===stone),
+      netMouth:p.def.id===yard&&roof.every(x=>p.map.get(x,0)===empty),
       toast:p.toast?.text??null,modal:p.modal!==null};
-  },{yard:WAVES,roof:netRoof,stone:T.SOLID});
+  },{yard:WAVES,roof:netRoof,stone:T.SOLID,empty:T.EMPTY});
 }
 
 export async function spoorEastToYardBank(j:ReedNative){

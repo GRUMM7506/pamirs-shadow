@@ -1,3 +1,7 @@
+import {TUGAI_COTTON_LAYOUT} from '../world/cotton-route';
+import {TugaiCottonTrial,cottonTrialMounted} from './entities/tugai-cotton-trial';
+import {TUGAI_NET_LAYOUT} from '../world/net-route';
+import {TugaiNetTrial,netTrialMounted} from './entities/tugai-net-trial';
 import {LAKE_DOOR_LAYOUT,isAuthoredLakeDoor} from '../world/lake-door';
 import {LakeDoorHook,LakeDoorTrial,lakeDoorTrialMounted} from './entities/lake-door-trial';
 import {lakeDoorHookMounted} from '../story/expedition-lake-door-route';
@@ -179,6 +183,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'cottonBaleTrial': {
+      const [sx,sy]=TUGAI_COTTON_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='cottonBaleTrial').length!==1||!cottonTrialMounted(p))return null;
+      return new TugaiCottonTrial(p);
+    }
+    case 'tugaiNetTrial': {
+      const [sx,sy]=TUGAI_NET_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='tugaiNetTrial').length!==1||!netTrialMounted(p))return null;
+      return new TugaiNetTrial(p);
+    }
     case 'lakeDoorHook': {
       const [sx,sy]=LAKE_DOOR_LAYOUT.hook;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||!lakeDoorHookMounted(p.def))return null;

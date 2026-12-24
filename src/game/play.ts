@@ -1,3 +1,7 @@
+import {TUGAI_COTTON_ROOM,isAuthoredTugaiCotton} from '../world/cotton-route';
+import {cottonAllows,cottonPair,cottonLinked,cottonCrossing,cottonCheckpoint} from '../story/expedition-tugai-cotton-route';
+import {TUGAI_NET_ROOM,isAuthoredTugaiNet} from '../world/net-route';
+import {netAllows,netPair,netLinked,netCrossing,netCheckpoint} from '../story/expedition-tugai-net-route';
 import {LAKE_DOOR_ROOM,isAuthoredLakeDoor} from '../world/lake-door';
 import {lakeDoorAllows,lakeDoorPair,lakeDoorLinked,lakeDoorCrossing,lakeDoorCheckpoint} from '../story/expedition-lake-door-route';
 import {FANN_WAVES_ROOM,isAuthoredFannWaves} from '../world/fann-waves';
@@ -93,6 +97,8 @@ import { willowAllowed,willowCheckpoint,willowCrossing,willowPair } from '../sto
 import { WILLOW_ROOM, isAuthoredWillow } from '../world/willow-route';
 import { willowArchitecture, drawWillowPoolRipples, WILLOW_WATER } from '../gfx/expedition-willow';
 import { spoorArchitecture } from '../gfx/expedition-spoor';
+import {tugaiNetArchitecture} from '../gfx/expedition-tugai-net';
+import {tugaiCottonArchitecture} from '../gfx/expedition-tugai-cotton';
 import { emptyNestAllowed,emptyNestCheckpoint,emptyNestCrossing,emptyNestPair } from '../story/expedition-tugai-nest-checkpoint';
 import { EMPTY_NEST_ROOM } from '../world/empty-nest-route';
 import { splitShoreAllowed,splitShoreCheckpoint,splitShoreCrossing,splitShorePair } from '../story/expedition-split-shore-checkpoint';
@@ -999,6 +1005,16 @@ export class Play implements Scene, PlayerHost {
     const recoverClay=!!clayArchive&&clayArchive.id!==id;
     if(recoverClay)id=this.save.room=this.save.saveId=clayArchive.id;
     else if(recoverAsh||recoverDye)this.save.room=this.save.saveId=id;
+    const cottonResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TUGAI_COTTON_ROOM
+      ?cottonCheckpoint(this.save,getRoom(id),getRoom(TUGAI_NET_ROOM),getRoom(SPOOR_ROOM),getRoom(WAVES_ROOM),getRoom(WILLOW_ROOM),{nest:getRoom(EMPTY_NEST_ROOM),oxbow:getRoom(TUGAI_OXBOW_ROOM),
+        split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
+    const recoverCotton=cottonResume!==id;
+    if(recoverCotton)id=this.save.room=this.save.saveId=cottonResume;
+    const netResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===TUGAI_NET_ROOM
+      ?netCheckpoint(this.save,getRoom(id),getRoom(SPOOR_ROOM),getRoom(WAVES_ROOM),getRoom(WILLOW_ROOM),{nest:getRoom(EMPTY_NEST_ROOM),oxbow:getRoom(TUGAI_OXBOW_ROOM),
+        split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
+    const recoverNet=netResume!==id;
+    if(recoverNet)id=this.save.room=this.save.saveId=netResume;
     const wavesResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===WAVES_ROOM
       ?wavesCheckpoint(this.save,getRoom(id),getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),{nest:getRoom(EMPTY_NEST_ROOM),oxbow:getRoom(TUGAI_OXBOW_ROOM),
         split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)}):id;
@@ -1184,6 +1200,9 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(cottonPair(def,next))return cottonAllows(this.save)&&cottonLinked(def.id===TUGAI_COTTON_ROOM?def:next,def.id===TUGAI_COTTON_ROOM?next:def);
+        const netBranch=netPair(def,next);
+        if(netBranch)return netAllows(this.save,netBranch)&&netLinked(def.id===TUGAI_NET_ROOM?def:next,def.id===TUGAI_NET_ROOM?next:def,netBranch);
         const doorBranch=lakeDoorPair(def,next);
         if(doorBranch)return lakeDoorAllows(this.save)&&lakeDoorLinked(def.id===LAKE_DOOR_ROOM?def:next,def.id===LAKE_DOOR_ROOM?next:def,doorBranch);
         const fannWaveBranch=fannWavesPair(def,next);
@@ -1332,7 +1351,7 @@ export class Play implements Scene, PlayerHost {
       this.ents.push(new UnderLampLetter());
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1348,6 +1367,8 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const netBranch=expedition&&!atlas&&!this.rush&&other?netPair(def,other):undefined;
+        if(netBranch&&other&&(!netAllows(this.save,netBranch)||!netLinked(def.id===TUGAI_NET_ROOM?def:other,def.id===TUGAI_NET_ROOM?other:def,netBranch)))continue;
         const doorBranch=expedition&&!atlas&&!this.rush&&other?lakeDoorPair(def,other):undefined;
         if(doorBranch&&other&&(!lakeDoorAllows(this.save)||!lakeDoorLinked(def.id===LAKE_DOOR_ROOM?def:other,def.id===LAKE_DOOR_ROOM?other:def,doorBranch)))continue;
         const pipeBranch=expedition&&!atlas&&!this.rush&&other?pipePair(def,other):undefined;
@@ -1488,7 +1509,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverNet || recoverCotton || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1785,6 +1806,14 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    if(expedition&&!atlas&&!this.rush&&cottonPair(this.def,next)&&
+      (!cottonAllows(this.save)||!cottonCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+    }
+    const netBranch=expedition&&!atlas&&!this.rush?netPair(this.def,next):undefined;
+    if(netBranch&&(!netAllows(this.save,netBranch)||!netCrossing(this.def,next,netBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
     }
     const doorBranch=expedition&&!atlas&&!this.rush?lakeDoorPair(this.def,next):undefined;
     if(doorBranch&&(!lakeDoorAllows(this.save)||!lakeDoorCrossing(this.def,next,doorBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
@@ -2632,7 +2661,9 @@ export class Play implements Scene, PlayerHost {
     const chainArt=expedition&&!atlas&&!this.rush?fannChainArchitecture(this.def,getRoom(FANN_CHAIN_ROOM),getRoom(FANN_BUCKET_ROOM),pipeArt||undefined):pipeArt;
     const fannWavesArt=expedition&&!atlas&&!this.rush?fannWavesArchitecture(this.def,getRoom(FANN_WAVES_ROOM),{chain:getRoom(FANN_CHAIN_ROOM),sump:getRoom(FANN_SUMP_ROOM)},chainArt||undefined):chainArt;
     const priorArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,fannWavesArt||undefined))||undefined)||undefined)||undefined):fannWavesArt;
-    const clayArt=expedition&&!atlas&&!this.rush?clayFrescoArchitecture(this.def,getRoom(CLAY_ROOM),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),priorArt||undefined):priorArt;
+    const netArt=expedition&&!atlas&&!this.rush?tugaiNetArchitecture(this.def,getRoom(TUGAI_NET_ROOM),{spoor:getRoom(SPOOR_ROOM),waves:getRoom(WAVES_ROOM)},priorArt||undefined):priorArt;
+    const cottonArt=expedition&&!atlas&&!this.rush?tugaiCottonArchitecture(this.def,getRoom(TUGAI_COTTON_ROOM),getRoom(TUGAI_NET_ROOM),netArt||undefined):netArt;
+    const clayArt=expedition&&!atlas&&!this.rush?clayFrescoArchitecture(this.def,getRoom(CLAY_ROOM),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),cottonArt||undefined):cottonArt;
     const ashArt=expedition&&!atlas&&!this.rush?ashArchitecture(this.def,getRoom(ASH_ROOM),getRoom(CLAY_ROOM),clayArt||undefined):clayArt;
     const dyeArt=expedition&&!atlas&&!this.rush?dyeArchitecture(this.def,getRoom(DYE_ROOM),getRoom(CLAY_ROOM),getRoom(GATE_INSIDE_ROOM),ashArt||undefined):ashArt;
     const lineArt=expedition&&!atlas&&!this.rush?lineArchitecture(this.def,getRoom(LINE_ROOM),
