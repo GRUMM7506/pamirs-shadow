@@ -37,17 +37,18 @@ test('169 Shears: raw archived address without known real visit falls back to it
   await j.capture(info,'169-stale-unvisited-Shears-recovers-to-dry-Satchel');
 });
 
-test('169 Shears: Cloud is now physically guarded without Wall, Nomad Wheel remains stone',async({page},info)=>{
+test('169 Shears: Cloud remains strictly guarded without Wall, Nomad Wheel now independently accepts West',async({page},info)=>{
   const j=await shearsBoot(page,SHEARS,{visited:[GAUGE,ROCK,STEP,SATCHEL,SHEARS],saveId:SATCHEL,
     abilities:['double','dash','swim','pogo','light','hook'],flags:{[WEST]:1,'ab:wall':1,'boss:khurshed':1,a_shears_settled:1}});
   await j.boot();
   await verifyBlocked(j,{room:SHEARS,x:114.5,feet:11,gate:SHEARS_MOUTHS.cloud,side:'right',input:[R],other:CLOUD});
   const s=await stepRead(page,[SHEARS_MOUTHS.cloud,SHEARS_MOUTHS.wheel],true);
-  expect(s.tiles).toEqual([Array(5).fill(T.EMPTY),Array(4).fill(T.SOLID)]);
-  for(const x of [103,104,105,106])expect(await isApparentCollision(page,[x,50,1,1])).toBe(true);
+  expect(s.tiles).toEqual([Array(5).fill(T.EMPTY),Array(4).fill(T.EMPTY)]);
+  expect(s.gates).toContainEqual(expect.objectContaining({flag:WEST,x:103,y:50,w:4,h:1,closed:false}));
+  for(const x of [103,104,105,106])expect(await isApparentCollision(page,[x,50,1,1])).toBe(false);
   expect(s.visits).not.toContain(CLOUD);expect(s.visits).not.toContain(WHEEL);
   expect([CLOUD,WHEEL]).not.toContain(s.preview);
-  await j.capture(info,'169-new-Cloud-shutter-real-and-Nomad-Wheel-stone');
+  await j.capture(info,'169-old-Cloud-shutter-real-and-new-West-only-Wheel');
 });
 
 test('169 Shears: complete real first old Step → Satchel → tall owned spine → Shears → Step before any rhythm or bag repair',async({page},info)=>{

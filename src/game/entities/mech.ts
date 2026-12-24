@@ -1,3 +1,12 @@
+import {LAKE_CHIME_ROOM,LAKE_CHIME_GATE} from '../../world/lake-chime-route';
+import {lakeChimeGateProof,lakeChimeHatch,type ChimeNeighbors} from '../../story/expedition-lake-chime-route';
+import {BIRD_ROOM} from '../../world/bird-route';
+import {LAKE_HORN_ROOM} from '../../world/lake-horn-route';
+import {ASHT_WHEEL_ROOM,ASHT_WHEEL_GATE} from '../../world/asht-wheel-route';
+import {ashtWheelGateProof,ashtWheelHatch,type WheelNeighbors} from '../../story/expedition-asht-wheel-route';
+import {SHEARS_ROOM} from '../../world/shears-route';
+import {SATCHEL_ROOM} from '../../world/satchel-route';
+import {BROKEN_SPUR_ROOM} from '../../world/expedition-broken-spur';
 import {TUGAI_MOOR_ROOM,TUGAI_MOOR_GATE,MOOR_FARE_GATE} from '../../world/moor-route';
 import {moorGateProof} from '../../story/expedition-tugai-moor-route';
 import {moorFareGateAllowed} from './tugai-moor-fare';
@@ -212,11 +221,25 @@ export class NeonSign extends Entity {
 }
 
 /** Ворота: твёрдые, пока не выставлен флаг. */
+function chimeNeighbors():ChimeNeighbors{
+  return {chime:getRoom(LAKE_CHIME_ROOM),bird:getRoom(BIRD_ROOM),horn:getRoom(LAKE_HORN_ROOM),crown:undefined,threads:undefined,hornNeighbors:{}};
+}
+function ashtWheelNeighbors():WheelNeighbors{
+  return {wheel:getRoom(ASHT_WHEEL_ROOM),shears:getRoom(SHEARS_ROOM),spur:getRoom(BROKEN_SPUR_ROOM),satchel:getRoom(SATCHEL_ROOM)};
+}
 export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===LAKE_CHIME_GATE){
+        const chime=lakeChimeGateProof(p.def,flag,p.save,at,chimeNeighbors());
+        if(chime!==undefined)return chime;
+      }
+      if(flag===ASHT_WHEEL_GATE){
+        const wheel=ashtWheelGateProof(p.def,flag,p.save,at,ashtWheelNeighbors());
+        if(wheel!==undefined)return wheel;
+      }
       if(flag===MOOR_FARE_GATE)return moorFareGateAllowed(p,at);
       if(flag===TUGAI_MOOR_GATE){
         const moor=moorGateProof(p.def,flag,p.save,at,getRoom(TUGAI_MOOR_ROOM),getRoom(TUGAI_COTTON_ROOM));
@@ -418,7 +441,11 @@ export class Gate extends Entity {
           p.def.id===WATERLINE_ROCK_ROOM&&this.x===LAKE_DOOR_LAYOUT.rock[0]*TILE&&
           this.y===LAKE_DOOR_LAYOUT.rock[2]*TILE&&lakeDoorLinked(getRoom(LAKE_DOOR_ROOM),p.def,'rock')
         );
-      const overlaps=overlapsX&&(!hatch||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const wheelHatch=this.flag===ASHT_WHEEL_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&
+        ashtWheelHatch(p.def,[this.x/TILE,this.y/TILE],ashtWheelNeighbors())===true;
+      const chimeHatch=this.flag===LAKE_CHIME_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&
+        lakeChimeHatch(p.def,[this.x/TILE,this.y/TILE],chimeNeighbors())===true;
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -491,7 +518,11 @@ export class Gate extends Entity {
           ctx.fillRect(left + 5, top + 6, 2, 2);
         } else {
           conditions.forEach((flag, i) => {
-            const lit = this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
+            const wheel=this.flag===ASHT_WHEEL_GATE&&expedition&&!atlas&&!p.rush&&
+              ashtWheelHatch(p.def,[this.x/TILE,this.y/TILE],ashtWheelNeighbors())===true;
+            const chime=this.flag===LAKE_CHIME_GATE&&expedition&&!atlas&&!p.rush&&
+              lakeChimeHatch(p.def,[this.x/TILE,this.y/TILE],chimeNeighbors())===true;
+            const lit = (wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
             ctx.fillStyle = '#111622';
             ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);
             ctx.fillStyle = lit ? '#6ee3bd' : '#d5855e';

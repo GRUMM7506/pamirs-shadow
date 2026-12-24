@@ -1,3 +1,4 @@
+import { ASHT_WHEEL_GATE,ASHT_WHEEL_LAYOUT as W } from './asht-wheel-route';
 import { TILE } from '../config';
 import { windGust } from '../game/player';
 import { build } from './expedition-build';
@@ -55,9 +56,10 @@ for(let y=1;y<BROKEN_SPUR_MASK.length*CELL_H-1;y++){
   }
 }
 
-export function makeBrokenSpur(stepLink=false):RoomDef {
+export function makeBrokenSpur(stepLink=false,wheelLink=false):RoomDef {
   const [x,t,b]=STEP_LAYOUT.spur.spur,[jl,jr,jf]=STEP_LAYOUT.spur.join;
-  return build(BROKEN_SPUR_ROOM,'Сломанный гребень',-30,-17,[...BROKEN_SPUR_MASK],{
+  const [wl,wr,wy]=W.spur;
+  const room=build(BROKEN_SPUR_ROOM,'Сломанный гребень',-30,-17,[...BROKEN_SPUR_MASK],{
     sealBoundaries:true,piers:[],
     blocks:[
       ...stone,[...s.nose],[77,11,86,12],[94,10,105,15],[93,11,93,13],
@@ -70,9 +72,11 @@ export function makeBrokenSpur(stepLink=false):RoomDef {
       [87,90,14],
     ],
     openings:[[s.rock[0],s.rock[2],s.rock[1],s.rock[2]], [s.threads[0],s.threads[1],s.threads[0],s.threads[2]],
-      ...(stepLink?[[x,t,x,b],[...STEP_LAYOUT.spur.collar]] as Box[]:[])],
+      ...(stepLink?[[x,t,x,b],[...STEP_LAYOUT.spur.collar]] as Box[]:[]),
+      ...(wheelLink?[[wl,wy,wr,3]] as Box[]:[])],
   },[
     {type:'start',x:45,y:64},
+    ...(wheelLink?[{type:'gate',x:wl,y:wy,w:wr-wl+1,h:1,flag:ASHT_WHEEL_GATE,style:'shutter'}]:[]),
     ...(stepLink?[{type:'gate',x,y:t,w:1,h:b-t+1,flag:STEP_SPUR_GATE,style:'stone'}]:[]),
     {type:'gate',x:s.rock[0],y:s.rock[2],w:4,h:1,flag:WATER_GAUGE_WEST,style:'shutter'},
     {type:'gate',x:s.threads[0],y:s.threads[1],w:1,h:5,flag:WATER_GAUGE_WEST,style:'shutter'},
@@ -100,5 +104,9 @@ export function makeBrokenSpur(stepLink=false):RoomDef {
     zone:'lake',indoor:false,dark:.18,wind:-.48,sceneryDensity:.014,platformRating:6,puzzleRating:1,
     note:'Нижний Пирс виден далеко справа. Каменный нос гасит порыв над сухим ковшом.',
   });
+  if(wheelLink)for(const f of W.spurShaft.treads){
+    const row=room.rows[f]!;room.rows[f]=row.slice(0,wl)+'='.repeat(wr-wl+1)+row.slice(wr+1);
+  }
+  return room;
 }
 export const brokenSpur=makeBrokenSpur();

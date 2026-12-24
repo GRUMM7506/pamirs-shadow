@@ -312,6 +312,11 @@ export const LOOKS: Record<string, Look> = {
     dir: 1,
     idle: 'подбрасывает палку и ловит',
   },
+  asht_wheel_shearer: {
+    build: 'man', garment: 'vest', stripe: '#c2a17d', sash: '#8c6651',
+    pants: '#4e4940', boots: '#5b4030', prop: 'none', apron: true,
+    brows: 'thick', wrinkles: 1, face: 'square', bg: 'meadow', dir: -1,
+  },
   khurshed: {
     build: 'stout',
     garment: 'chapan',

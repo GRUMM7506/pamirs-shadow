@@ -3,6 +3,7 @@ import {T} from '../src/engine/tilemap';
 import {verifyBlocked} from './fixtures/flume-native';
 import {D,J,L,R,U} from './fixtures/well-native';
 import {TRUE} from './fixtures/line-native';
+import {isApparentCollision} from './fixtures/salt-step-native';
 import {crown,net,threads,west} from './fixtures/rigger-native';
 import {BIRD,CHIME,HORN,BEACH,WHEEL,MILL,RECEIPT,FACES,at,beachFromRoof,beachRoof,beachToHorn,birdArchive,birdToHorn,bootRigger,cycleAt,echoRead,hornLower,hornRiseLower,hornToBeach,hornToBird,hornToWheel,hornTraverse,hornUpper,hornUpperBack,inventory,missHornGap,readRigger,removeOldWestProof,wheelCageShelf,wheelDropOldDock,wheelToHorn} from './fixtures/lake-horn-native';
 
@@ -18,7 +19,9 @@ test('174 Lake Horn: lawful old Beach, all three native reciprocal faces and ret
   await hornRiseLower(j);await hornToBird(j);await j.drive([],18);await at(j,BIRD,11);await j.capture(info,'174-actual-Horn-to-Bird-side');
   await birdToHorn(j);await j.drive([],20);await at(j,HORN,28);await j.capture(info,'174-actual-Bird-to-Horn-side');await page.setViewportSize({width:960,height:720});await j.drive([],10);await j.capture(info,'174-Bird-to-Horn-side-720');await page.setViewportSize({width:960,height:540});await j.drive([],10);
   await hornUpper(j);await missHornGap(j);await j.capture(info,'174-dry-catch-retry-after-actual-missed-gap');await hornTraverse(j);await j.walk(152.5,.23);await j.drive([],10);await at(j,HORN,11);
-  expect((await echoRead(page,true)).chime).toEqual(Array(4).fill(T.SOLID));expect((await echoRead(page)).visited).not.toContain(CHIME);
+  expect((await echoRead(page,true)).chime).toEqual(Array(4).fill(T.EMPTY));
+  for(const x of [13,14,15,16])expect(await isApparentCollision(page,[x,17,1,1])).toBe(false);
+  expect((await echoRead(page)).visited).not.toContain(CHIME);
   await hornToWheel(j);await j.drive([],18);await at(j,WHEEL,28);await j.capture(info,'174-actual-Horn-to-Wheel-shelf-540');
   await page.setViewportSize({width:960,height:720});await j.drive([],10);await j.capture(info,'174-Wheel-shelf-Horn-preview-720');await page.setViewportSize({width:960,height:540});await j.drive([],10);
   expect((await echoRead(page)).flags[RECEIPT]??0).toBe(0); // legal legacy Wheel remains eligible

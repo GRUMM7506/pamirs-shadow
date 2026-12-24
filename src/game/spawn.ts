@@ -1,3 +1,7 @@
+import {LAKE_CHIME_LAYOUT} from '../world/lake-chime-route';
+import {LakeChimeTrial,lakeChimeMounted} from './entities/lake-chime-trial';
+import {ASHT_WHEEL_LAYOUT} from '../world/asht-wheel-route';
+import {AshtWheelTrial,ashtWheelTrialMounted} from './entities/asht-wheel-trial';
 import {TUGAI_MOOR_LAYOUT} from '../world/moor-route';
 import {TugaiMoorTrial,moorTrialMounted} from './entities/tugai-moor-trial';
 import {MoorFare,moorFareMounted} from './entities/tugai-moor-fare';
@@ -186,6 +190,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'lakeChimeTrial': {
+      const [sx,sy]=LAKE_CHIME_LAYOUT.receiver;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='lakeChimeTrial').length!==1||!lakeChimeMounted(p))return null;
+      return new LakeChimeTrial();
+    }
+    case 'ashtWheelTrial': {
+      const [sx,sy]=ASHT_WHEEL_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='ashtWheelTrial').length!==1||!ashtWheelTrialMounted(p))return null;
+      return new AshtWheelTrial(p);
+    }
     case 'moorFare': {
       const [sx,sy]=TUGAI_MOOR_LAYOUT.fareControl;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||!moorFareMounted(p))return null;

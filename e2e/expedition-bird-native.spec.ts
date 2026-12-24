@@ -2,6 +2,7 @@ import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {verifyBlocked} from './fixtures/flume-native';
 import {TRUE} from './fixtures/line-native';
+import {isApparentCollision} from './fixtures/salt-step-native';
 import {D,J,U} from './fixtures/well-native';
 import {BIRD,CHIME,HORN,MOUTHS,at,birdArchive,birdLower,birdRead,birdToCrown,birdUpper,bootRigger,crown,crownFromHatch,crownHatch,crownToBird,inventory,ladder,ladderToCrown,net,oldCraneToWinch,readRigger,stripHistoricalKit,waitBird,west} from './fixtures/bird-native';
 import {floatReceipt,rigger,threads} from './fixtures/rigger-native';
@@ -19,9 +20,10 @@ for(const proof of [2,TRUE])test('173 Bird: real lawful prior Ladder, ordinary C
   await j.capture(info,'173-actual-first-Bird-arrival-from-old-Ladder');
   if(proof===2){await page.setViewportSize({width:960,height:720});await j.drive([],10);await j.capture(info,'173-known-Bird-lower-Crown-720');await page.setViewportSize({width:960,height:540});await j.drive([],10);}
   await birdUpper(j);await j.walk(72.5,.23);await j.drive([],10);await at(j,BIRD,11);
-  const top=await birdRead(page,true);expect(top.tiles).toEqual([Array(4).fill(T.SOLID),Array(5).fill(T.EMPTY)]);
+  const top=await birdRead(page,true);expect(top.tiles).toEqual([Array(4).fill(T.EMPTY),Array(5).fill(T.EMPTY)]);
+  for(const x of [43,44,45,46])expect(await isApparentCollision(page,[x,0,1,1])).toBe(false);
   expect(top.visited).not.toContain(CHIME);expect(top.visited).not.toContain(HORN);
-  await j.capture(info,'173-actual-dry-high-lookout-Chime-stone-Horn-built');
+  await j.capture(info,'173-actual-dry-high-lookout-Chime-and-Horn-linked');
   const archive=await birdArchive(page);expect(archive.visited).toContain(BIRD);
   await birdLower(j);await birdToCrown(j);await j.drive([],18);await at(j,crown,20);
   if(proof===2){await j.capture(info,'173-known-Crown-roof-return-540');await page.setViewportSize({width:960,height:720});await j.drive([],10);await j.capture(info,'173-known-Crown-roof-return-720');await page.setViewportSize({width:960,height:540});await j.drive([],10);}
