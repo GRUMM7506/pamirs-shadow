@@ -23,7 +23,7 @@ test('184: legal Bucket Continue, dry slow reciprocal, real interrupted counterw
  expect(start.buckets.map(b=>b.x)).toEqual(expect.arrayContaining([71,45,38]));
  expect(start.seam).toEqual(Array(5).fill(T.EMPTY));
  await fromBucket(j);const entry=await chainRead(page,true);
- expect(entry).toMatchObject({room:chain,f:11,...dry,...original,shape:'11/10/10/11',actor:initial,stops:0,seam:Array(5).fill(T.EMPTY),future:Array(5).fill(T.SOLID)});
+ expect(entry).toMatchObject({room:chain,f:11,...dry,...original,shape:'11/10/10/11',actor:initial,stops:0,seam:Array(5).fill(T.EMPTY),future:Array(5).fill(T.EMPTY)});
  expect(entry.gates).toEqual([]);await capture(j,info,'184-real-Bucket-to-Chain-inset-minimum-light',16);
  await toBucket(j);await expectOldGates(page);expect(await chainRead(page)).toMatchObject({room:bucket,f:113,...dry,...original,flags:start.flags});
  await fromBucket(j);await downChain(j,f=>capture(j,info,'184-real-hinged-lower-stair-f'+f,10));const reset=await chainRead(page);
@@ -68,9 +68,9 @@ test('184: legal Bucket Continue, dry slow reciprocal, real interrupted counterw
  expect(read).toMatchObject({room:chain,f:62,...dry,...original,flags:start.flags,bosses:start.bosses,abilities:start.abilities,amulets:start.amulets,light:start.light,saveId:bucket});
  await capture(j,info,'184-grounded-read-real-name-on-dry-link',16);
  await fresh(j,[U],20);expect((await chainRead(page)).toast).toBe(readText);
- await j.walk(56.5,.22);await j.drive([R],75);await j.drive([],12);
- const future=await chainRead(page,true);expect(future).toMatchObject({room:chain,f:62,...dry,future:Array(5).fill(T.SOLID),preview:null});
- expect(future.visits).not.toContain('k_waves');await capture(j,info,'184-Waves-unbuilt-physical-stone');
+ await j.walk(56.5,.22);await j.drive([],12);
+ const future=await chainRead(page,true);expect(future).toMatchObject({room:chain,f:62,...dry,future:Array(5).fill(T.EMPTY)});
+ expect(future.visits).not.toContain('k_waves');await capture(j,info,'184-Waves-connected-dry-seam');
  await upChain(j);await capture(j,info,'184-true-upper-dry-recovery',12);
  await toBucket(j);const back=await chainRead(page);
  expect(back).toMatchObject({room:bucket,f:113,...dry,...original,flags:start.flags,bosses:start.bosses,abilities:start.abilities,amulets:start.amulets,light:start.light,saveId:bucket});

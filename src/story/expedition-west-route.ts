@@ -1,3 +1,9 @@
+import {LAKE_DOOR_ROOM,isAuthoredLakeDoor} from '../world/lake-door';
+import {STAIRS_ROOM} from '../world/expedition-home-stairs';
+import {WATERLINE_ROCK_ROOM} from '../world/expedition-waterline-rock';
+import {lakeDoorAllows,lakeDoorLinked} from './expedition-lake-door-route';
+import {FANN_WAVES_ROOM,isAuthoredFannWaves} from '../world/fann-waves';
+import {fannWavesLinked} from './expedition-fann-waves-route';
 import {FANN_CHAIN_ROOM,isAuthoredFannChain} from '../world/fann-chain';
 import {FANN_BUCKET_ROOM} from '../world/fann-bucket';
 import {chainLinked} from './expedition-fann-chain-route';
@@ -348,6 +354,30 @@ function canOpen(s:SaveData,gate:string):boolean {
 
 export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomLookup):Goal|null {
   if(!room)return null;
+  if(room===LAKE_DOOR_ROOM){
+    const door=lookup(room),rock=lookup(WATERLINE_ROCK_ROOM),stairs=lookup(STAIRS_ROOM);
+    if(!door||!isAuthoredLakeDoor(door))return null;
+    const toRock=lakeDoorLinked(door,rock,'rock'),toStairs=lakeDoorLinked(door,stairs,'stairs');
+    if(!toRock&&!toStairs)return null;
+    return lakeDoorAllows(s)?{zone:'lake',room:toStairs?STAIRS_ROOM:WATERLINE_ROCK_ROOM,text:local(
+      'К Лестнице — по нижней галерее направо. К Камню — вверх по доскам. Спальня — необязательная находка.',
+      'Ба Зина аз гузаргоҳи поён ба рост рав. Ба Санг аз тахтаҳо боло баро. Хонаи хоб бозёфти ихтиёрӣ аст.',
+      'The Stairs are through the lower gallery to the right. The Rock is up the boards. The bedroom is optional.'),detailed:true}
+      :{zone:'lake',room:LAKE_DOOR_ROOM,text:local(
+        'Оба прохода требуют внутреннего крючка дома и отдельного западного затвора.',
+        'Ҳар ду гузаргоҳ чангаки даруни хона ва даричаи ҷудогонаи ғарбиро мехоҳанд.',
+        'Both passages require the inside hook and the separate western shutter.'),detailed:true};
+  }
+  if(room===FANN_WAVES_ROOM){
+    const waves=lookup(room),chain=lookup(FANN_CHAIN_ROOM),sump=lookup(FANN_SUMP_ROOM);
+    if(!waves||!isAuthoredFannWaves(waves))return null;
+    const west=fannWavesLinked(waves,chain,'chain'),east=fannWavesLinked(waves,sump,'sump');
+    if(!west&&!east)return null;
+    return {zone:'caves',room:west?FANN_CHAIN_ROOM:FANN_SUMP_ROOM,text:local(
+      'Верхняя галерея ведёт налево к Цепи, направо к Затвору. Нижний бой необязателен; цепь у входа прекращает его.',
+      'Гузаргоҳи боло аз чап ба Занҷир ва аз рост ба Дарвоза мебарад. Ҷанги поён ихтиёрӣ аст; занҷири даромад онро қатъ мекунад.',
+      'The upper gallery leads left to the Chain and right to the Sluice. The lower fight is optional; the entrance chain calls it off.'),detailed:true};
+  }
   if(room===FANN_CHAIN_ROOM){
     const chain=lookup(room),bucket=lookup(FANN_BUCKET_ROOM);
     if(!chain||!isAuthoredFannChain(chain)||!chainLinked(chain,bucket))return null;

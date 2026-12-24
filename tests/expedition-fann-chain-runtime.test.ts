@@ -11,6 +11,9 @@ import {chainCrossing,chainLinked,chainPair,chainCheckpoint} from '../src/story/
 import {CHAIN_WORDS,CHAIN_WIND_TICKS} from '../src/story/expedition-fann-chain';
 import {expeditionWestGoal} from '../src/story/expedition-west-route';
 import {FANN_CHAIN_ROOM,FANN_CHAIN_LAYOUT as L} from '../src/world/fann-chain';
+import {makeFannChain} from '../src/world/expedition-fann-chain';
+import {FANN_WAVES_ROOM,FANN_WAVES_LAYOUT as W} from '../src/world/fann-waves';
+import {fannWavesLinked,fannWavesCrossing} from '../src/story/expedition-fann-waves-route';
 import {FANN_BUCKET_ROOM} from '../src/world/fann-bucket';
 import {FANN_BELLOWS_ROOM} from '../src/world/fann-bellows';
 import {FANN_SIPHON_GATE} from '../src/world/fann-siphon';
@@ -141,7 +144,17 @@ test('exact ungated dry pair, true faces, no incidental route and old lawful arc
   expect(chainLinked(c,bad)).toBe(false);
   const fakeGate={...b,ents:[...(b.ents??[]),{type:'gate',x:60,y:108,w:1,h:5,flag:'fake'}]};
   expect(chainLinked(c,fakeGate)).toBe(false);expect(chainLinked({...c,x:c.x+1},b)).toBe(false);
-  expect(c.rows[59]?.[59]).toBe('#');expect(c.ents?.filter(e=>e.type==='gate'||e.type==='save')).toEqual([]);
+  const unlinked=makeFannChain(true,false),waves=getRoom(FANN_WAVES_ROOM)!,[ex,et,eb]=W.chain;
+  for(let y=et;y<=eb;y++){
+    expect(unlinked.rows[y]?.[ex]).toBe('#');
+    expect(c.rows[y]?.[ex]).toBe('.');
+    expect(c.rows[y]?.[ex-1]).toBe('.');
+  }
+  expect(fannWavesLinked(waves,c,'chain')).toBe(true);
+  expect(fannWavesLinked(waves,unlinked,'chain')).toBe(false);
+  expect(fannWavesCrossing(c,waves,'chain','r',ex+1,eb)).toBe(true);
+  expect(fannWavesCrossing(c,waves,'chain','r',ex+1,eb+1)).toBe(false);
+  expect(c.ents?.filter(e=>e.type==='gate'||e.type==='save')).toEqual([]);
   const good=slot();good.room=chain;good.visited.push(chain);
   expect(chainCheckpoint(good,c,b,getRoom('l_cave'))).toBe(chain);
   const forged=slot();forged.room=chain;forged.visited.push(chain);forged.abilities=[];
@@ -195,7 +208,12 @@ test('real old Bucket→Chain no-kit, full stair circuit, interrupt and rewind, 
   j.tick(1);j.walk(41.5);j.stand(chain,62);expect(a.nameVisible(j.p)).toBe(true);
   j.up();expect(j.p.toast?.text).toBe(CHAIN_WORDS.en.name);
   expect([j.s.flags,j.s.coins,j.s.collected,j.s.saveId,j.p.light,j.p.hp,j.writes.length]).toEqual([old,71,['older-item'],'l_cave',light,5,0]);
-  j.tick(130,'right');j.stand(chain,62);expect(j.x()).toBeLessThan(59); // future Waves stone.
+  // The previously sealed face is now a genuine dry shortcut. Stop before
+  // the new seam to verify the old counterweight remains docked on this visit.
+  j.walk(57.5);j.stand(chain,62);expect(j.x()).toBeLessThan(59);
+  expect(j.p.map.raw(W.chain[0],W.chain[1])).toBe(T.EMPTY);
+  expect(j.p.map.raw(W.chain[0],W.chain[2]+1)).toBe(T.SOLID);
+  expect(a.phase).toBe('docked');
   ascend(j);expect(a.nameVisible(j.p)).toBe(false);expect(a.phase).toBe('docked');
   intoBucket(j);bucketReturn(j);
   bucketApproach(j);intoChain(j);expect([actor(j).phase,actor(j).weightX]).toEqual(['idle',wet]);

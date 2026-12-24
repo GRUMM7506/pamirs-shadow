@@ -52,7 +52,7 @@ export function registerStairsTests(route:StairCourse){
     expect(await readStairs(page)).toMatchObject({quest:1,seen:1,raised:0,rubbing:0,unrelated:before.unrelated,coins:before.coins});
     await route.kitchenStoveToWestAir(j);
     await enterStairs(page,j,route,info);
-    expect(await readStairs(page)).toMatchObject({stairsStone:[true,true],lineShutter:true,design:[0,0],visitedFuture:[]});
+    expect(await readStairs(page)).toMatchObject({stairsStone:[false,true],doorShutter:true,lineShutter:true,design:[0,0],visitedFuture:[]});
     await armRaft(page,j,route,info);
     await takeRubbing(page,j,route,info);
     await leaveStairs(page,j,route,info);
@@ -104,7 +104,7 @@ export function registerStairsTests(route:StairCourse){
     await j.drive([],2);
     await j.drive([L,'KeyZ','KeyC'],12);
     await kitchenUp(j);
-    expect(await readStairs(page)).toMatchObject({room:stairs,raised:0,rubbing:0,stairsStone:[true,true],lineShutter:false,design:[0,0],visitedFuture:[]});
+    expect(await readStairs(page)).toMatchObject({room:stairs,raised:0,rubbing:0,stairsStone:[false,true],doorShutter:true,lineShutter:false,design:[0,0],visitedFuture:[]});
     await j.capture(info,'stairs-extra-moves-cannot-earn-rubbing-without-plank');
   });
 
@@ -139,14 +139,14 @@ export function registerStairsTests(route:StairCourse){
     expect(await readStairs(page)).toMatchObject({rubbing:0,hp:5,deaths:0});
   });
 
-  test('Stairs • real Bronze archive opens only the new Line face, not the two remaining future faces',async({page})=>{
+  test('Stairs • real Bronze archive opens Line and Door with both proofs, upper Closet remains stone',async({page})=>{
     const j=await bellSlot(page,{room:stairs,saveId:stairs,abilities:[...lateSkills],bosses:oldWins,
       flags:{[HOME.quest]:2,[HOME.kitchen]:1,[HOME.raised]:1,[HOME.rubbing]:1,'design:room':1,'design:west':1,'boss:bronze':1}});
     expect(await j.boot()).toMatchObject({room:stairs,...stairsDry});
-    expect(await readStairs(page)).toMatchObject({stairsStone:[true,true],lineShutter:false,design:[1,1],visitedFuture:[],quest:2});
+    expect(await readStairs(page)).toMatchObject({stairsStone:[false,true],doorShutter:false,lineShutter:false,design:[1,1],visitedFuture:[],quest:2});
     await route.airToRaft(j);
     expect(isStandingOnRaft(await readStairs(page))).toBe(true);
-    expect(await readStairs(page)).toMatchObject({stairsStone:[true,true],lineShutter:false,visitedFuture:[]});
+    expect(await readStairs(page)).toMatchObject({stairsStone:[false,true],doorShutter:false,lineShutter:false,visitedFuture:[]});
   });
 
   test('Stairs • trusted thumb covers both wet seams and a fair raft landing',async({browser},info)=>{

@@ -197,7 +197,8 @@ test('real reciprocal d434/d435, both breaths and the dry gauge rope survive a r
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     return [[103,0],[104,0],[105,0],[106,0],[103,84],[104,84],[105,84],[106,84]].map(([x,y])=>p.map.get(x!,y!));
-  })).toEqual([0,0,0,0,1,1,1,1]);
+  })).toEqual([0,0,0,0,0,0,0,0]);
+  expect(await page.evaluate(()=>{const p=(window as unknown as W).__game.scene as Play;return p.map.solidRect(103*16+1,84*16+1,4*16-2,14);})).toBe(true);
   await j.snapshot(info,'rock-dry-gauge-entrance');
   await j.walk(14.5,.43);
   for(let i=0;i<4&&(await j.read()).room===rock;i++)await j.keys([down,jump],2,38);

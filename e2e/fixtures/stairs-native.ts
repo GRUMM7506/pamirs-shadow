@@ -54,6 +54,7 @@ export const readStairs=(page:Page)=>page.evaluate(({size,keys,home,project,futu
       ownsCollider:p.map.solids.includes(entity.solid)}:null,
     pin:pinned&&[pinned.x,pinned.y],mark:marked&&[marked.x,marked.y],
     stairsStone:[solidRect(0,6,1,5),solidRect(13,0,4,1)],
+    doorShutter:p.def.id==='l_home_stairs'?p.map.solidRect(1,6*size+1,size-2,5*size-2):null,
     lineShutter:p.map.solids.find(s=>!s.oneWay&&s.x===43*size&&s.y===50*size&&s.w===4*size&&s.h===size)?.active??null,
     toast:p.toast?.text??null,
   };
@@ -137,7 +138,7 @@ export async function takeRubbing(page:Page,j:CaissonNative,p:StairCourse,info?:
   await kitchenUp(j);
   if(await kitchenDialog(page))await kitchenAdvance(page,j);
   const read=await readStairs(page);
-  expect(read).toMatchObject({room:stairs,raised:1,rubbing:1,coins:before.coins,design:[0,0],visitedFuture:[],stairsStone:[true,true],lineShutter:true});
+  expect(read).toMatchObject({room:stairs,raised:1,rubbing:1,coins:before.coins,design:[0,0],visitedFuture:[],stairsStone:[false,true],doorShutter:true,lineShutter:true});
   expect((await j.save()).flags[HOME.rubbing]).toBe(1);
   await kitchenUp(j); // one rubbing; an extra request at the marks pays nothing
   expect(await readStairs(page)).toMatchObject({rubbing:1,coins:before.coins});

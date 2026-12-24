@@ -1,3 +1,8 @@
+import {LAKE_DOOR_LAYOUT,isAuthoredLakeDoor} from '../world/lake-door';
+import {LakeDoorHook,LakeDoorTrial,lakeDoorTrialMounted} from './entities/lake-door-trial';
+import {lakeDoorHookMounted} from '../story/expedition-lake-door-route';
+import {FANN_WAVES_LAYOUT,isAuthoredFannWaves} from '../world/fann-waves';
+import {FannWavesTrial,fannWavesMountValid} from './entities/fann-waves-trial';
 import {FANN_CHAIN_LAYOUT,isAuthoredFannChain} from '../world/fann-chain';
 import {FannChainTrial} from './entities/fann-chain-trial';
 import {FANN_PIPE_LAYOUT,isAuthoredFannPipe} from '../world/fann-pipe';
@@ -174,6 +179,24 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'lakeDoorHook': {
+      const [sx,sy]=LAKE_DOOR_LAYOUT.hook;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||!lakeDoorHookMounted(p.def))return null;
+      return new LakeDoorHook();
+    }
+    case 'lakeDoorTrial': {
+      const [sx,sy]=LAKE_DOOR_LAYOUT.cord;
+      if(!expedition||atlas||p.rush||!isAuthoredLakeDoor(p.def)||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='lakeDoorTrial').length!==1||!lakeDoorTrialMounted(p))return null;
+      return new LakeDoorTrial(p);
+    }
+    case 'fannWavesTrial': {
+      const [sx,sy]=FANN_WAVES_LAYOUT.control;
+      if(!expedition||atlas||p.rush||!isAuthoredFannWaves(p.def)||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='fannWavesTrial').length!==1||
+        !fannWavesMountValid(p))return null;
+      return new FannWavesTrial(p);
+    }
     case 'fannChainTrial': {
       const [sx,sy]=FANN_CHAIN_LAYOUT.control;
       if(!expedition||atlas||p.rush||!isAuthoredFannChain(p.def)||x!==sx||y!==sy||

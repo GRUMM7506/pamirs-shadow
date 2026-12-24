@@ -1,5 +1,10 @@
+import {LAKE_DOOR_ROOM,isAuthoredLakeDoor} from '../world/lake-door';
+import {lakeDoorAllows,lakeDoorPair,lakeDoorLinked,lakeDoorCrossing,lakeDoorCheckpoint} from '../story/expedition-lake-door-route';
+import {FANN_WAVES_ROOM,isAuthoredFannWaves} from '../world/fann-waves';
+import {fannWavesPair,fannWavesLinked,fannWavesCrossing} from '../story/expedition-fann-waves-route';
+import {FannWavesTrial,FannWaveShade} from './entities/fann-waves-trial';
 import {FANN_CHAIN_ROOM} from '../world/fann-chain';
-import {chainPair,chainLinked,chainCrossing,chainCheckpoint} from '../story/expedition-fann-chain-route';
+import {chainPair,chainLinked,chainCrossing} from '../story/expedition-fann-chain-route';
 import {FANN_PIPE_ROOM,FANN_PIPE_LAYOUT} from '../world/fann-pipe';
 import {pipeAllows,pipePair,pipeLinked,pipeCrossing,mineCheckpoint} from '../story/expedition-fann-pipe-route';
 import {FANN_TOOLS_ROOM} from '../world/fann-tools';
@@ -28,6 +33,7 @@ import { frameArchitecture } from '../gfx/expedition-frame';
 import { FRAME_ROOM } from '../world/frame-route';
 import { frameAllows,framePair,frameLinked,frameCrossing,frameCheckpointFallback } from '../story/expedition-frame-route';
 import { lakeHornArchitecture } from '../gfx/expedition-lake-horn';
+import { lakeDoorArchitecture } from '../gfx/expedition-lake-door';
 import { LAKE_HORN_ROOM } from '../world/lake-horn-route';
 import { lakeHornAllows,lakeHornPair,lakeHornLinked,lakeHornCrossing,lakeHornCheckpoint,lakeHornCheckpointFallback,lakeHornWheelArrival,lakeHornWheelResume,LAKE_HORN_WHEEL_ENTERED } from '../story/expedition-lake-horn-route';
 import { birdArchitecture } from '../gfx/expedition-bird';
@@ -329,6 +335,7 @@ import {fannSumpArchitecture} from '../gfx/expedition-fann-sump';
 import {fannToolsArchitecture} from '../gfx/expedition-fann-tools';
 import {fannPipeArchitecture} from '../gfx/expedition-fann-pipe';
 import {fannChainArchitecture} from '../gfx/expedition-fann-chain';
+import {fannWavesArchitecture} from '../gfx/expedition-fann-waves';
 import { fannDarkArchitecture } from '../gfx/expedition-fann-dark';
 import { fannWellArchitecture } from '../gfx/expedition-fann-well';
 import { fannEchoArchitecture } from '../gfx/expedition-echo';
@@ -919,6 +926,10 @@ export class Play implements Scene, PlayerHost {
     const recoverLine=expedition&&!atlas&&!this.rush&&entry==='save'&&id===LINE_ROOM&&
       !lineCheckpointReady(this.save,getRoom(id),getRoom('r_threshold_yard'),getRoom(SOGD_RAIL),getRoom(STAIRS_ROOM));
     if(recoverLine)id=this.save.room=this.save.saveId=lineCheckpointFallback(this.save,getRoom(id),getRoom('r_threshold_yard'),getRoom(SOGD_RAIL),getRoom(STAIRS_ROOM),getRoom(this.save.saveId));
+    const doorResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===LAKE_DOOR_ROOM
+      ?lakeDoorCheckpoint(this.save,getRoom(id),getRoom(WATERLINE_ROCK_ROOM),getRoom(STAIRS_ROOM),getRoom(this.save.saveId)):id;
+    const recoverDoor=doorResume!==id;
+    if(recoverDoor)id=this.save.room=this.save.saveId=doorResume;
     // Older transferred slots could record the Cove without its required
     // swim gift. Restore the dry Cave samovar now that both faces are gated.
     const recoverDiver = expedition && !atlas && entry === 'save' &&
@@ -1026,9 +1037,8 @@ export class Play implements Scene, PlayerHost {
                           : id === FANN_AIR_ROOM ? airCheckpoint(this.save.flags, this.save.bosses)
                           : id === FANN_DRAIN_ROOM ? drainCheckpoint(this.save.flags, this.save.bosses)
                             : id === FANN_SIPHON_ROOM ? siphonCheckpoint(this.save)
-                              : id === FANN_PIPE_ROOM||id === FANN_TOOLS_ROOM||id === FANN_SUMP_ROOM ? mineCheckpoint(this.save,id,getRoom,getRoom(this.save.saveId))
+                              : id === FANN_PIPE_ROOM||id === FANN_TOOLS_ROOM||id === FANN_SUMP_ROOM||id === FANN_CHAIN_ROOM||id === FANN_WAVES_ROOM ? mineCheckpoint(this.save,id,getRoom,getRoom(this.save.saveId))
                               : id === FANN_BELLOWS_ROOM ? bellowsCheckpoint(this.save)
-                                : id === FANN_CHAIN_ROOM ? chainCheckpoint(this.save,getRoom(id),getRoom(FANN_BUCKET_ROOM),getRoom(this.save.saveId))
                                 : id === FANN_BUCKET_ROOM ? bucketCheckpoint(this.save)
                                   : id === FANN_SALT_LIFT_ROOM ? saltLiftCheckpoint(this.save)
                                   : id === FANN_SCALE_ROOM ? scaleCheckpoint(this.save)
@@ -1174,6 +1184,10 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        const doorBranch=lakeDoorPair(def,next);
+        if(doorBranch)return lakeDoorAllows(this.save)&&lakeDoorLinked(def.id===LAKE_DOOR_ROOM?def:next,def.id===LAKE_DOOR_ROOM?next:def,doorBranch);
+        const fannWaveBranch=fannWavesPair(def,next);
+        if(fannWaveBranch)return fannWavesLinked(def.id===FANN_WAVES_ROOM?def:next,def.id===FANN_WAVES_ROOM?next:def,fannWaveBranch);
         if(chainPair(def,next))return chainLinked(def.id===FANN_CHAIN_ROOM?def:next,def.id===FANN_CHAIN_ROOM?next:def);
         const pipeBranch=pipePair(def,next);
         if(pipeBranch)return pipeAllows(this.save)&&pipeLinked(def.id===FANN_PIPE_ROOM?def:next,def.id===FANN_PIPE_ROOM?next:def,pipeBranch);
@@ -1318,7 +1332,7 @@ export class Play implements Scene, PlayerHost {
       this.ents.push(new UnderLampLetter());
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1334,6 +1348,8 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const doorBranch=expedition&&!atlas&&!this.rush&&other?lakeDoorPair(def,other):undefined;
+        if(doorBranch&&other&&(!lakeDoorAllows(this.save)||!lakeDoorLinked(def.id===LAKE_DOOR_ROOM?def:other,def.id===LAKE_DOOR_ROOM?other:def,doorBranch)))continue;
         const pipeBranch=expedition&&!atlas&&!this.rush&&other?pipePair(def,other):undefined;
         if(pipeBranch&&other&&(!pipeAllows(this.save)||!pipeLinked(def.id===FANN_PIPE_ROOM?def:other,def.id===FANN_PIPE_ROOM?other:def,pipeBranch)))continue;
         const sump=expedition&&!atlas&&!this.rush&&other?sumpPair(def,other):false;
@@ -1472,7 +1488,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1770,6 +1786,14 @@ export class Play implements Scene, PlayerHost {
         return;
       }
     }
+    const doorBranch=expedition&&!atlas&&!this.rush?lakeDoorPair(this.def,next):undefined;
+    if(doorBranch&&(!lakeDoorAllows(this.save)||!lakeDoorCrossing(this.def,next,doorBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+    }
+    const fannWaveBranch=expedition&&!atlas&&!this.rush?fannWavesPair(this.def,next):undefined;
+    if(fannWaveBranch&&!fannWavesCrossing(this.def,next,fannWaveBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+    }
     if(expedition&&!atlas&&!this.rush&&chainPair(this.def,next)&&!chainCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){
       b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
     }
@@ -2065,7 +2089,7 @@ export class Play implements Scene, PlayerHost {
     this.deathT = 1;
     p.state = 'dead';
     this.lighting = false;
-    for(const e of this.ents)if(e instanceof KilnTrial||e instanceof UnderWavesTrial)e.stopOnDeath();
+    for(const e of this.ents)if(e instanceof KilnTrial||e instanceof UnderWavesTrial||e instanceof FannWavesTrial)e.stopOnDeath();
     p.anim = 'hero_die';
     p.animT = 0;
     sound.sfx('die');
@@ -2293,13 +2317,13 @@ export class Play implements Scene, PlayerHost {
       const ok = e.onHit(this, dmg, dir, a.dir === 'down' ? 'pogo' : 'melee');
       if (ok) {
         hitSomething = true;
-        if (++this.hitsN === 8 && !this.rush && !this.bossActive) this.hintOnce('hint:charge', 'Держи {attack} и отпусти — тяжёлый удар.');
+        if (!(e instanceof FannWaveShade) && ++this.hitsN === 8 && !this.rush && !this.bossActive) this.hintOnce('hint:charge', 'Держи {attack} и отпусти — тяжёлый удар.');
         this.hitstop = Math.max(this.hitstop, a.kind === 'heavy' ? 9 : a.combo === 2 ? 6 : 4);
         if (a.kind === 'heavy') {
           this.shake(3, 9);
           this.ring(e.cx, e.cy, 34, '#fff3c4', 16);
         }
-        if(!(e instanceof UnderWavesShadow))this.gainLight(amuletOn(this, 'moth') ? 0.5 : 0.34);
+        if(!(e instanceof UnderWavesShadow||e instanceof FannWaveShade))this.gainLight(amuletOn(this, 'moth') ? 0.5 : 0.34);
         this.parts.burst(e.cx, e.cy, 8, '#fff3c4', 2.2, this.rng, 14, 0.05, 1, PK.GLOW);
         this.impact((e.cx + p.cx) / 2 + (a.dir === 'side' ? a.facing * 6 : 0), a.dir === 'side' ? e.cy : (e.cy + p.cy) / 2, a.dir === 'side' ? a.facing : 0);
         // искры летят по направлению удара
@@ -2606,7 +2630,8 @@ export class Play implements Scene, PlayerHost {
     const toolsArt=expedition&&!atlas&&!this.rush?fannToolsArchitecture(this.def,getRoom(FANN_TOOLS_ROOM),getRoom(FANN_SUMP_ROOM),sumpArt||undefined):sumpArt;
     const pipeArt=expedition&&!atlas&&!this.rush?fannPipeArchitecture(this.def,getRoom(FANN_PIPE_ROOM),{tools:getRoom(FANN_TOOLS_ROOM),siphon:getRoom(FANN_SIPHON_ROOM)},toolsArt||undefined):toolsArt;
     const chainArt=expedition&&!atlas&&!this.rush?fannChainArchitecture(this.def,getRoom(FANN_CHAIN_ROOM),getRoom(FANN_BUCKET_ROOM),pipeArt||undefined):pipeArt;
-    const priorArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,chainArt||undefined))||undefined)||undefined)||undefined):chainArt;
+    const fannWavesArt=expedition&&!atlas&&!this.rush?fannWavesArchitecture(this.def,getRoom(FANN_WAVES_ROOM),{chain:getRoom(FANN_CHAIN_ROOM),sump:getRoom(FANN_SUMP_ROOM)},chainArt||undefined):chainArt;
+    const priorArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,fannWavesArt||undefined))||undefined)||undefined)||undefined):fannWavesArt;
     const clayArt=expedition&&!atlas&&!this.rush?clayFrescoArchitecture(this.def,getRoom(CLAY_ROOM),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),priorArt||undefined):priorArt;
     const ashArt=expedition&&!atlas&&!this.rush?ashArchitecture(this.def,getRoom(ASH_ROOM),getRoom(CLAY_ROOM),clayArt||undefined):clayArt;
     const dyeArt=expedition&&!atlas&&!this.rush?dyeArchitecture(this.def,getRoom(DYE_ROOM),getRoom(CLAY_ROOM),getRoom(GATE_INSIDE_ROOM),ashArt||undefined):ashArt;
@@ -2625,14 +2650,16 @@ export class Play implements Scene, PlayerHost {
     const birdArt=expedition&&!atlas&&!this.rush&&teaArt?birdArchitecture(this.def,getRoom(UPPER_PIER_ROOM),getRoom(BIRD_ROOM),teaArt):teaArt;
     const lakeHornArt=(base:typeof birdArt)=>lakeHornArchitecture(this.def,getRoom(LAKE_HORN_ROOM),
       {beach:getRoom(BEACH_OVERLOOK_ROOM),bird:getRoom(BIRD_ROOM),wheel:getRoom(CLOUD_WHEEL_ROOM)},base||undefined);
-    const authoredArt=expedition&&!atlas&&!this.rush&&birdArt?lakeHornArt(birdArt):birdArt;
+    const doorArt=(base:typeof birdArt)=>lakeDoorArchitecture(this.def,getRoom(LAKE_DOOR_ROOM),
+      {rock:getRoom(WATERLINE_ROCK_ROOM),stairs:getRoom(STAIRS_ROOM)},base||undefined);
+    const authoredArt=expedition&&!atlas&&!this.rush&&birdArt?doorArt(lakeHornArt(birdArt)):birdArt;
     if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: authoredArt }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
       const lakeArt=lakeStreet(this.def);
       const base=!atlas&&!this.rush ? shoreFlumeArchitecture(this.def,beachSpyApronArchitecture(this.def,lakeArt)) : lakeArt;
       const birdBase=!atlas&&!this.rush ? birdArchitecture(this.def,getRoom(UPPER_PIER_ROOM),getRoom(BIRD_ROOM),base) : base;
-      const architecture=!atlas&&!this.rush?lakeHornArt(birdBase):birdBase;
+      const architecture=!atlas&&!this.rush?doorArt(lakeHornArt(birdBase)):birdBase;
       return addManualScenery({zid:'lake',seed:hashStr(this.def.id) & 0xffff,items:[],architecture},this.def.decorations);
     }
     if (expedition && this.def.zone === 'varzob') {
@@ -2766,6 +2793,11 @@ export class Play implements Scene, PlayerHost {
     if (this.rings.some((r) => r.t > r.max)) this.rings = this.rings.filter((r) => r.t <= r.max);
     if (this.victory && ++this.victory.t > 260) this.victory = null;
     if (this.rushWait && this.deathT === 0 && this.respawnT === 0 && --this.rushWait.t <= 0) this.rushFlush();
+    // Only the authored mine trial's safe cancel chain is allowed during
+    // its combat hit-stop. It must beat deferred confirmed final kills;
+    // no generic input/pause or other encounter behavior is changed.
+    if((this.hitstop>0||this.slowmo>0)&&this.input.pressed('up')&&expedition&&!atlas&&!this.rush&&isAuthoredFannWaves(this.def))
+      for(const e of this.ents)if(e instanceof FannWavesTrial)e.tryCancelInput(this);
     if (this.slowmo > 0) {
       this.slowmo--;
       if (this.slowmo % 3 !== 0) {

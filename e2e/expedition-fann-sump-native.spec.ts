@@ -1,10 +1,11 @@
+import {sumpCollarToOldBank} from './fixtures/fann-waves-native';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {coldPage,coldDrive,coldCapture} from './fixtures/under-cut-native';
 import {oldBellows,sumpRead,sump,bellows,drain,siphon,bucket,kit,original,oldBosses,oldFlags,dry,L,R,U,D,J,
- bellowsApproach,isolateOwnedSwim,raw,until,capture,throughBellows,deepAirRefuge,toTopBank,toDeepPool,behindStopper,returnStopper,riseToTop,toEntryWater,backBellows,airHudPixels,type Stroke} from './fixtures/fann-sump-native';
+ bellowsApproach,isolateOwnedSwim,raw,until,capture,throughBellows,deepAirRefuge,toDeepPool,behindStopper,returnStopper,riseToTop,toEntryWater,backBellows,airHudPixels,type Stroke} from './fixtures/fann-sump-native';
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);
@@ -62,9 +63,12 @@ test('181: legal Bellows Continue, idle pump, native Swim passage, actual low-ai
  await capture(j,info,'181-real-head-clear-refuge-restored-air');
  await j.drive([L,D],8);await j.drive([D],25);await j.drive([L],35);
  const west=await sumpRead(page,true);
- expect(west).toMatchObject({room:sump,hp:5,deaths:0,preview:null});expect(west.future?.[0]).toEqual(Array(5).fill(T.SOLID));
- await capture(j,info,'181-Waves-closed-rock-no-preview');
- await toTopBank(j);expect(await sumpRead(page)).toMatchObject({room:sump,f:11,...dry});
+ expect(west).toMatchObject({room:sump,hp:5,deaths:0});expect(west.future?.[0]).toEqual(Array(5).fill(T.EMPTY));
+ expect(west.visits).not.toContain('k_waves');await capture(j,info,'181-wet-refuge-does-not-enter-Waves-dry-seam');
+ // The old west probe now emerges onto the real raised dry shoulder.
+ // Return via its ordinary f8 lip and the same actual wet basin, not a swim command against the new dry wall.
+ await j.drive([],25);await j.walk(4.5,.22);await j.drive([],12);await j.stand(sump,11);
+ await sumpCollarToOldBank(j);expect(await sumpRead(page)).toMatchObject({room:sump,f:11,...dry});
  await assertAirHud(page,'dry');await capture(j,info,'181-real-dry-bank-after-swimming');
  await toDeepPool(j);
  await j.walk(112.5,.23);await j.drive([],15);

@@ -1,3 +1,4 @@
+import { LAKE_DOOR_GATE,LAKE_DOOR_LAYOUT as D } from './lake-door';
 import { LINE_HOME_GATE,LINE_LAYOUT as L } from './line-route';
 import { build } from './expedition-build';
 import { HOME, HOME_RAFT_W } from './flooded-home';
@@ -12,7 +13,7 @@ export const STAIRS_LAYOUT = {
 } as const;
 
 const R = STAIRS_LAYOUT;
-export function makeHomeStairs(lineLink=false): RoomDef {
+export function makeHomeStairs(lineLink=false,doorLink=false): RoomDef {
   const [left,right,edge]=L.home.home,C=L.homeCollar;
   const gates:EntDef[]=lineLink?[{type:'gate',x:left,y:edge,w:right-left+1,h:1,flag:LINE_HOME_GATE,style:'stone'}]:[];
   const def = build(STAIRS_ROOM, 'Лестница с отметками', -27, -7, ['11', '01', '01'], {
@@ -52,6 +53,15 @@ export function makeHomeStairs(lineLink=false): RoomDef {
   if(lineLink)for(let y:number=C.top;y<=edge;y++){
     const row=def.rows[y]!, ch=C.treads.some(f=>f===y)?'=':'.';
     def.rows[y]=row.slice(0,left)+ch.repeat(right-left+1)+row.slice(right+1);
+  }
+  if(doorLink){
+    for(let y=5;y<=10;y++){
+      const row=def.rows[y]!;
+      const dryEnd=y>=8?17:20;
+      def.rows[y]=row.slice(0,1)+'.'.repeat(dryEnd)+(y>=8?'###':'')+(y>=6?'~~~~':'####')+row.slice(25);
+    }
+    for(let y=6;y<=10;y++)def.rows[y]='.'+def.rows[y]!.slice(1);
+    def.ents!.push({type:'gate',x:0,y:6,w:1,h:5,flag:LAKE_DOOR_GATE,style:'shutter'},{type:'lakeDoorHook',x:D.hook[0],y:D.hook[1]});
   }
   return def;
 }

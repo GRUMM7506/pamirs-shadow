@@ -1,3 +1,4 @@
+import {lakeDoorHookMounted,LAKE_DOOR_ROOM_PROOF} from '../story/expedition-lake-door-route';
 import { REED_LAYOUT,isAuthoredReedBundles } from './reed-bundles-route';
 import { SPLIT_LAYOUT } from './split-route';
 import { REED_SPLIT_HATCHES } from './expedition-reed-bundles';
@@ -813,6 +814,8 @@ export function validateWorld(
       if (e.type === 'npc' && e.id === 'umed') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.quest, need: 'ab:swim' });
       if (e.type === 'ashtWater' && e.part === 'pin') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.pin, need: ['ab:swim', 'flag:' + AW.quest] });
       if (e.type === 'ashtWater' && e.part === 'valve') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + AW.flowing, need: 'flag:' + AW.pin });
+      if(e.type==='lakeDoorHook'&&lakeDoorHookMounted(r.def))
+        keyItems.push({room:ri,x:e.x,y:e.y,stand:{x:e.x,y:e.y},key:'flag:'+LAKE_DOOR_ROOM_PROOF,need:'flag:'+H.quest});
       if (e.type === 'floodedHome') {
         if (e.part === 'gulchehra') keyItems.push({ room: ri, x: e.x, y: e.y, key: 'flag:' + H.quest, need: 'ab:swim',
           ...(r.def.id===KITCHEN_GUIDE_ROOM&&r.def.footprint?.[1]==='10'?{stand:{x:e.x,y:e.y}}:{}) });

@@ -1,3 +1,4 @@
+import { LAKE_DOOR_GATE, LAKE_DOOR_LAYOUT as D } from './lake-door';
 import { build } from './expedition-build';
 import { WATER_GAUGE_ROOM, WATER_GAUGE_WEST, waterGaugeCheckpoint } from './expedition-water-gauge';
 import { WOOL_LAYOUT, WOOL_WEST_GATE } from './wool-route';
@@ -32,7 +33,7 @@ export function waterlineRockCheckpoint(save:Parameters<typeof waterGaugeCheckpo
 
 type Box=[number,number,number,number];
 const r=WATERLINE_ROCK_LAYOUT;
-export function makeWaterlineRock(woolLink=false,stepLink=false):RoomDef{
+export function makeWaterlineRock(woolLink=false,stepLink=false,doorLink=false):RoomDef{
   const [x,t,b]=WOOL_LAYOUT.rock.rock;
   const [stLeft,stRight,stRoof]=STEP_LAYOUT.rock.rock,[jl,jr,jt,jb]=STEP_LAYOUT.rock.jambs;
   const shoulder:Box[]=stepLink?[[8,21,12,21],[17,21,39,21]]:[[8,21,39,21]];
@@ -49,10 +50,12 @@ export function makeWaterlineRock(woolLink=false,stepLink=false):RoomDef{
     openings:[[r.gauge[0],r.gauge[2],r.gauge[1],r.gauge[2]],
       [r.spur[0],r.spur[2],r.spur[1],r.spur[2]],[102,1,109,26],
       ...(woolLink?[[x,t,x,b],[...WOOL_LAYOUT.rock.collar]] as Box[]:[]),
-      ...(stepLink?[[stLeft,stRoof,stRight,stRoof],[...STEP_LAYOUT.rock.shaft]] as Box[]:[])],
+      ...(stepLink?[[stLeft,stRoof,stRight,stRoof],[...STEP_LAYOUT.rock.shaft]] as Box[]:[]),
+      ...(doorLink?[[102,27,111,83],[D.rock[0],84,D.rock[1],84]] as Box[]:[])],
     water:[[...r.basin]],
   },[
     {type:'start',x:15,y:29},
+    ...(doorLink?[{type:'gate',x:D.rock[0],y:D.rock[2],w:4,h:1,flag:LAKE_DOOR_GATE,style:'shutter'}]:[]),
     ...(stepLink?[{type:'gate',x:stLeft,y:stRoof,w:stRight-stLeft+1,h:1,flag:STEP_ROCK_GATE,style:'stone'}]:[]),
     ...(woolLink?[{type:'gate',x,y:t,w:1,h:b-t+1,flag:WOOL_WEST_GATE,style:'shutter'}]:[]),
     {type:'gate',x:r.spur[0],y:r.spur[2],w:4,h:1,flag:WATER_GAUGE_WEST,style:'shutter'},
@@ -78,6 +81,18 @@ export function makeWaterlineRock(woolLink=false,stepLink=false):RoomDef{
     const row=room.rows[y]!;
     const tread=y===12&&woolLink?'=======':'======';
     room.rows[y]=row.slice(0,103)+tread+row.slice(103+tread.length);
+  }
+  if(doorLink){
+    const put=(l:number,r:number,y:number,ch:string)=>{const row=room.rows[y]!;room.rows[y]=row.slice(0,l)+ch.repeat(r-l+1)+row.slice(r+1);};
+    put(102,111,27,'#');put(...D.rockShaft.mouth,'=');
+    for(const f of D.rockShaft.treads){
+      if(f===45){put(102,106,f,'=');put(107,111,f,'#');}
+      else if(f===63){put(102,106,f,'#');put(107,111,f,'=');}
+      else if(f===81)put(107,111,f,'=');
+      else if(f===82)put(102,106,f,'=');
+      else if(f%6===0)put(102,109,f,'=');
+      else put(104,111,f,'=');
+    }
   }
   return room;
 }

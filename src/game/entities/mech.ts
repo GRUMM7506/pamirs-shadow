@@ -1,3 +1,7 @@
+import {LAKE_DOOR_GATE,LAKE_DOOR_ROOM,LAKE_DOOR_LAYOUT} from '../../world/lake-door';
+import {WATERLINE_ROCK_ROOM} from '../../world/expedition-waterline-rock';
+import {STAIRS_ROOM} from '../../world/expedition-home-stairs';
+import {lakeDoorGateProof,lakeDoorLinked} from '../../story/expedition-lake-door-route';
 import {FANN_PIPE_ROOM} from '../../world/fann-pipe';
 import {FANN_SIPHON_ROOM} from '../../world/fann-siphon';
 import {pipeGateProof} from '../../story/expedition-fann-pipe-route';
@@ -205,6 +209,10 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===LAKE_DOOR_GATE){
+        const door=lakeDoorGateProof(p.def,flag,p.save,at,{door:getRoom(LAKE_DOOR_ROOM),rock:getRoom(WATERLINE_ROCK_ROOM),stairs:getRoom(STAIRS_ROOM)});
+        if(door!==undefined)return door;
+      }
       if(p.def.id===FANN_PIPE_ROOM||p.def.id===FANN_TOOLS_ROOM||p.def.id===FANN_SIPHON_ROOM){
         const pipe=pipeGateProof(p.def,flag,p.save,at,{pipe:getRoom(FANN_PIPE_ROOM),tools:getRoom(FANN_TOOLS_ROOM),siphon:getRoom(FANN_SIPHON_ROOM)});
         if(pipe!==undefined)return pipe;
@@ -378,7 +386,19 @@ export class Gate extends Entity {
     } else if (want === 0 && this.open > 0) {
       // закрыться (арена босса) — только если герой не внутри
       const pl = p.player;
-      if (!(pl.x < this.x + this.w && pl.x + pl.body.w > this.x)) {
+      const overlapsX=pl.x<this.x+this.w&&pl.x+pl.body.w>this.x;
+      // Door's two horizontal hatches have actual safe treads in the same
+      // column. X alignment alone is not occupancy, but never close on a
+      // body actually crossing the grate. Preserve all older gate behavior.
+      const hatch=this.flag===LAKE_DOOR_GATE&&expedition&&!atlas&&!p.rush&&
+        this.w===4*TILE&&this.h===TILE&&(
+          p.def.id===LAKE_DOOR_ROOM&&this.x===LAKE_DOOR_LAYOUT.roof[0]*TILE&&
+          this.y===LAKE_DOOR_LAYOUT.roof[2]*TILE&&lakeDoorLinked(p.def,getRoom(WATERLINE_ROCK_ROOM),'rock')||
+          p.def.id===WATERLINE_ROCK_ROOM&&this.x===LAKE_DOOR_LAYOUT.rock[0]*TILE&&
+          this.y===LAKE_DOOR_LAYOUT.rock[2]*TILE&&lakeDoorLinked(getRoom(LAKE_DOOR_ROOM),p.def,'rock')
+        );
+      const overlaps=overlapsX&&(!hatch||pl.y<this.y+this.h&&pl.bottom>this.y);
+      if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
         sound.sfx('gate');

@@ -13,6 +13,8 @@ import { CAMP_REST } from '../src/world/pamir-camp-rest';
 import { FANN_AIR_EMITTER, isAuthoredFannAir } from '../src/world/fann-air-pockets';
 import { FANN_SUMP_LAYOUT, isAuthoredFannSump } from '../src/world/fann-sump';
 import { FANN_PIPE_LAYOUT, isAuthoredFannPipe } from '../src/world/fann-pipe';
+import { LAKE_DOOR_GATE, LAKE_DOOR_LAYOUT } from '../src/world/lake-door';
+import { lakeDoorHookMounted } from '../src/story/expedition-lake-door-route';
 import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../src/world/expedition-bat-hall';
 import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY } from '../src/world/pool-heart';
 import { DRIP_BRACE,isAuthoredDrip } from '../src/world/cave-brace';
@@ -383,7 +385,18 @@ test('Lake water is contained and inspection hatches have solid mounts', () => {
         e.type==='gate'&&e.flag===LINE_HOME_GATE&&e.x===l&&e.y===edge&&e.w===h-l+1&&e.h===1)&&
         C.treads.every(f=>r.rows[f]?.slice(l,h+1)==='='.repeat(h-l+1));
       const dryRefuge=(x:number,t:number)=>mounted&&x>=l&&x<=h&&t>=C.top&&t<C.treads[0]&&r.rows[t]?.slice(l,h+1)==='.'.repeat(h-l+1);
-      for(const x of [start-1,end])if(!dryRefuge(x,y))expect(row[x],r.id).not.toBe('.');
+      // The new authored shoulder deliberately meets the old upper pool
+      // at its raised dry lip. Require the exact supported lip/two wet rows
+      // and actual mounted doorway/hook; never waive below-water checks.
+      const [dx,dt,db]=LAKE_DOOR_LAYOUT.stairs,[dl,dr,df]=LAKE_DOOR_LAYOUT.stairsLip;
+      const [wl,wr,wt,wb]=LAKE_DOOR_LAYOUT.stairsWet;
+      const mountedShoulder=isAuthoredHomeStairs(r)&&lakeDoorHookMounted(r)&&
+        r.ents?.some(e=>e.type==='gate'&&e.flag===LAKE_DOOR_GATE&&e.x===dx&&e.y===dt&&e.w===1&&e.h===db-dt+1)&&
+        r.rows[df]?.slice(dl,dr+1)==='#'.repeat(dr-dl+1)&&
+        [wt,wt+1].every(t=>r.rows[t]?.slice(dl,wr+1)==='.'.repeat(dr-dl+1)+'~'.repeat(wr-wl+1))&&
+        Array.from({length:wb-wt+1},(_,i)=>wt+i).every(t=>r.rows[t]?.slice(wl,wr+1)==='~'.repeat(wr-wl+1));
+      const shoulder=(x:number,t:number)=>mountedShoulder&&x===dr&&t>=wt&&t<df;
+      for(const x of [start-1,end])if(!dryRefuge(x,y)&&!shoulder(x,y))expect(row[x],r.id).not.toBe('.');
       for(let x=start;x<end;x++)if(!dryRefuge(x,y+1))expect(r.rows[y+1]?.[x],r.id).not.toBe('.');
       // Standalone wading pools have stone beds. Deep channels can meet
       // another pool or continue through an atlas seam.

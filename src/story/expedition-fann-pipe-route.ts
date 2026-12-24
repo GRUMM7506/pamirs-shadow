@@ -1,3 +1,8 @@
+import {FANN_CHAIN_ROOM,FANN_CHAIN_LAYOUT} from '../world/fann-chain';
+import {FANN_BUCKET_ROOM} from '../world/fann-bucket';
+import {FANN_WAVES_ROOM,FANN_WAVES_LAYOUT} from '../world/fann-waves';
+import {chainCheckpoint} from './expedition-fann-chain-route';
+import {fannWavesLinked} from './expedition-fann-waves-route';
 import type {SaveData} from '../game/save';
 import {CELL_H,CELL_W,type RoomDef} from '../world/room';
 import {FANN_PIPE_ROOM,FANN_PIPE_GATE,FANN_PIPE_LAYOUT as L,isAuthoredFannPipe} from '../world/fann-pipe';
@@ -82,23 +87,29 @@ function dryStart(room:RoomDef|undefined,[x,y]:readonly[number,number]):boolean{
 export function mineCheckpoints(s:Archive,lookup:MineLookup):Readonly<Record<string,boolean>>{
   const visited=Array.isArray(s.visited)?s.visited:[];
   const pipe=lookup(FANN_PIPE_ROOM),tools=lookup(FANN_TOOLS_ROOM),sump=lookup(FANN_SUMP_ROOM),bellows=lookup(FANN_BELLOWS_ROOM),siphon=lookup(FANN_SIPHON_ROOM);
+  const chain=lookup(FANN_CHAIN_ROOM),bucket=lookup(FANN_BUCKET_ROOM),waves=lookup(FANN_WAVES_ROOM);
   const valid:Record<string,boolean>={};
   if(!pipeAllows(s)||!Array.isArray(s.bosses))return valid;
   if(sumpCheckpoint(s,sump,bellows)===FANN_SUMP_ROOM)valid[FANN_SUMP_ROOM]=true;
   if(toolsCheckpoint(s,tools,sump,bellows)===FANN_TOOLS_ROOM)valid[FANN_TOOLS_ROOM]=true;
   if(visited.includes(FANN_SIPHON_ROOM)&&siphon&&authoredSiphon(siphon)&&siphonCheckpoint(s)===FANN_SIPHON_ROOM)
     valid[FANN_SIPHON_ROOM]=true;
+  if(chainCheckpoint(s,chain,bucket)===FANN_CHAIN_ROOM)valid[FANN_CHAIN_ROOM]=true;
   const edges=[
     [FANN_SUMP_ROOM,FANN_TOOLS_ROOM,toolsLinked(tools,sump)] as const,
     [FANN_TOOLS_ROOM,FANN_PIPE_ROOM,pipeLinked(pipe,tools,'tools')] as const,
     [FANN_PIPE_ROOM,FANN_SIPHON_ROOM,pipeLinked(pipe,siphon,'siphon')] as const,
+    [FANN_CHAIN_ROOM,FANN_WAVES_ROOM,fannWavesLinked(waves,chain,'chain')] as const,
+    [FANN_WAVES_ROOM,FANN_SUMP_ROOM,fannWavesLinked(waves,sump,'sump')] as const,
   ];
   const starts:Record<string,boolean>={
     [FANN_SUMP_ROOM]:dryStart(sump,FANN_SUMP_LAYOUT.start),
     [FANN_TOOLS_ROOM]:dryStart(tools,FANN_TOOLS_LAYOUT.start),
     [FANN_PIPE_ROOM]:dryStart(pipe,L.start),
+    [FANN_CHAIN_ROOM]:dryStart(chain,FANN_CHAIN_LAYOUT.start),
+    [FANN_WAVES_ROOM]:dryStart(waves,FANN_WAVES_LAYOUT.start),
   };
-  for(let round=0;round<3;round++)for(const [a,b,linked] of edges)if(linked){
+  for(let round=0;round<5;round++)for(const [a,b,linked] of edges)if(linked){
     if(valid[a]&&visited.includes(b)&&starts[b])valid[b]=true;
     if(valid[b]&&visited.includes(a)&&starts[a])valid[a]=true;
   }
@@ -108,9 +119,11 @@ export function mineCheckpoint(s:Archive,id:string,lookup:MineLookup,prior?:Room
   const valid=mineCheckpoints(s,lookup);
   if(valid[id])return id;
   const visited=Array.isArray(s.visited)?s.visited:[];
-  if(prior&&![FANN_PIPE_ROOM,FANN_TOOLS_ROOM,FANN_SUMP_ROOM].includes(prior.id)&&visited.includes(prior.id)&&prior.ents?.some(e=>e.type==='save'))return prior.id;
+  if(prior&&![FANN_PIPE_ROOM,FANN_TOOLS_ROOM,FANN_SUMP_ROOM,FANN_CHAIN_ROOM,FANN_WAVES_ROOM].includes(prior.id)&&visited.includes(prior.id)&&prior.ents?.some(e=>e.type==='save'))return prior.id;
   // Preserve original Sump/Tools fallback when no new alternate rooted path.
-  if(id===FANN_SUMP_ROOM)return valid[FANN_TOOLS_ROOM]?FANN_TOOLS_ROOM:sumpCheckpoint(s,lookup(FANN_SUMP_ROOM),lookup(FANN_BELLOWS_ROOM),prior);
+  if(id===FANN_CHAIN_ROOM)return valid[FANN_WAVES_ROOM]?FANN_WAVES_ROOM:chainCheckpoint(s,lookup(FANN_CHAIN_ROOM),lookup(FANN_BUCKET_ROOM),prior);
+  if(id===FANN_WAVES_ROOM)return valid[FANN_CHAIN_ROOM]?FANN_CHAIN_ROOM:valid[FANN_SUMP_ROOM]?FANN_SUMP_ROOM:chainCheckpoint(s,lookup(FANN_CHAIN_ROOM),lookup(FANN_BUCKET_ROOM),prior);
+  if(id===FANN_SUMP_ROOM)return valid[FANN_TOOLS_ROOM]?FANN_TOOLS_ROOM:valid[FANN_WAVES_ROOM]?FANN_WAVES_ROOM:sumpCheckpoint(s,lookup(FANN_SUMP_ROOM),lookup(FANN_BELLOWS_ROOM),prior);
   if(id===FANN_TOOLS_ROOM)return valid[FANN_PIPE_ROOM]?FANN_PIPE_ROOM:toolsCheckpoint(s,lookup(FANN_TOOLS_ROOM),lookup(FANN_SUMP_ROOM),lookup(FANN_BELLOWS_ROOM),prior);
   if(valid[FANN_TOOLS_ROOM])return FANN_TOOLS_ROOM;
   if(valid[FANN_SIPHON_ROOM])return FANN_SIPHON_ROOM;
