@@ -131,7 +131,7 @@ export function settleFullSky(): boolean {
 
 /** Проверка по сохранению (в игре — раз в секунду) и показ новых. */
 export function checkAchievements(p: Play): void {
-  if (p.rush) return;
+  if (p.rush || p.disposablePreview) return;
   const set = unlockedSet();
   for (const a of ACHIEVEMENTS) if (a.check && !set.has(a.id) && a.check(p.save)) unlockAchievement(a.id);
   if (pending.length && !p.toast) {

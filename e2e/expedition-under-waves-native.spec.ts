@@ -16,8 +16,8 @@ test('178: true old Retake Double-only reciprocal Waves and voluntary decline/ca
  const j=await oldRetake(page),before=await wavesRead(page);
  expect(before).toMatchObject({room:retake,f:11,...dry,...old});expect(before.x).toBeCloseTo(98.5,1);
  await retakeToWaves(j);const entry=await wavesRead(page);
- expect(entry).toMatchObject({room:waves,f:3,...dry,...old,roof:Array(4).fill(T.EMPTY),cut:true,stops:0,proof:0,actor:{phase:'idle'}});
- expect(entry.visits).not.toContain('x_cut');await j.capture(info,'178-real-Retake-to-Waves-roof');
+ expect(entry).toMatchObject({room:waves,f:3,...dry,...old,roof:Array(4).fill(T.EMPTY),cut:false,stops:0,proof:0,actor:{phase:'idle'}});
+ expect(entry.gates).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:double',x:0,y:6,w:1,h:5,closed:false})]));expect(entry.visits).not.toContain('x_cut');await j.capture(info,'178-real-Retake-to-Waves-roof');
  await wavesLower(j);const idle=await wavesRead(page);
  expect(idle).toMatchObject({room:waves,f:31,...dry,actor:{phase:'idle',wave:[]},proof:0,locked:false});
  await j.drive([],100);expect((await wavesRead(page)).actor?.phase).toBe('idle');

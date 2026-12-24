@@ -1,3 +1,5 @@
+import {underLampGateProof} from '../../story/expedition-under-lamp-route';
+import {underCutGateProof} from '../../story/expedition-under-cut-route';
 import { underWavesGateProof } from '../../story/expedition-under-waves-route';
 import { retakeGateProof } from '../../story/expedition-retake-route';
 import { chalkGateProof } from '../../story/expedition-chalk-route';
@@ -205,6 +207,10 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
       if(low!==undefined)return low;
       const lens=opticsShaftGateProof(p.def,flag,p.save);
       if(lens!==undefined)return lens;
+      const underLamp=underLampGateProof(p.def,flag,p.save,at);
+      if(underLamp!==undefined)return underLamp;
+      const underCut=underCutGateProof(p.def,flag,p.save,at);
+      if(underCut!==undefined)return underCut;
       const underWaves=underWavesGateProof(p.def,flag,p.save,at);
       if(underWaves!==undefined)return underWaves;
       const retake=retakeGateProof(p.def,flag,p.save,at);

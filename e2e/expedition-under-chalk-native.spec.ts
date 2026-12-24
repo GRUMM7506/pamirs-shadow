@@ -23,8 +23,8 @@ test('176: real Hall→Frame→Chalk, watch both repeats, wrong board retry, act
   await j.capture(info,'176-Frame-real-side-mouth-before-Chalk-discovery');
   await enterChalk(j);
   const entry=await chalkRead(page);
-  expect(entry).toMatchObject({room:chalk,f:11,...dry,...old,mouth:Array(5).fill(T.EMPTY),future:[false,true],stops:0,actor:{observed:false,solved:false}});
-  expect(entry.gates).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:double',x:89,y:6,closed:false})]));
+  expect(entry).toMatchObject({room:chalk,f:11,...dry,...old,mouth:Array(5).fill(T.EMPTY),future:[false,false],stops:0,actor:{observed:false,solved:false}});
+  expect(entry.gates).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:double',x:89,y:6,closed:false}),expect.objectContaining({flag:'ab:double',x:73,y:33,w:4,h:1,closed:false})]));
   expect(entry.visits).toContain(chalk);expect(entry.visits.filter(v=>unvisited.includes(v))).toEqual([]);
   await j.capture(info,'176-real-Chalk-entry-opaque-reciprocal');
   await chalkLower(j);
@@ -45,7 +45,7 @@ test('176: real Hall→Frame→Chalk, watch both repeats, wrong board retry, act
   await chalkMiss(j);await j.capture(info,'176-real-safe-f32-catch');
   await chalkRetry(j);await j.walk(81.5,.22);const correct=await chalkUp(j);
   expect(correct.actor).toMatchObject({observed:true,solved:true});expect(correct.toast).toBe(words.silent);
-  expect(correct).toMatchObject({room:chalk,f:29,...dry,...old,stops:0,boss:false,future:[false,true],flags:before.flags,bosses:before.bosses});
+  expect(correct).toMatchObject({room:chalk,f:29,...dry,...old,stops:0,boss:false,future:[false,false],flags:before.flags,bosses:before.bosses});
   await j.drive([],16);await j.capture(info,'176-real-silent-pad-earned-contour-access');
   await j.walk(84.5,.22);expect((await chalkUp(j)).toast).toBe(words.contour);await j.drive([],15);
   await j.capture(info,'176-real-local-old-stage-contour');

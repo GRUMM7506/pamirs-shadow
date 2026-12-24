@@ -192,7 +192,7 @@ if (directPlay) {
   // Direct room/ability links are disposable previews, not a selected save.
   // Editor drafts alone retain their existing isolated preview storage.
   const draftPreview = import.meta.env.DEV && query.get('pack') === 'draft';
-  game.setScene(new Play(game, newSave(), draftPreview ? 0 : -1));
+  game.setScene(new Play(game, newSave(), draftPreview ? 0 : -1, true));
   const queryRoom = getRoom(query.get('room') ?? 'c_roof');
   if (queryRoom) await prepareAtmos(queryRoom.zone);
 }

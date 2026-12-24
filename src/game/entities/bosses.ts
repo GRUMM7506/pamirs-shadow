@@ -958,7 +958,7 @@ export abstract class Boss extends Enemy {
 
   finish(p: Play): void {
     this.dead = true;
-    if (p.hitsTaken === this.hitsAtWake && !(expedition&&!atlas&&!p.rush&&(this.bossId==='boar'&&isAuthoredTugaiDen(p.def)||this.bossId==='albasty'&&isAuthoredTugaiHeart(p.def)))) unlockAchievement('flawless');
+    if (!p.disposablePreview && p.hitsTaken === this.hitsAtWake && !(expedition&&!atlas&&!p.rush&&(this.bossId==='boar'&&isAuthoredTugaiDen(p.def)||this.bossId==='albasty'&&isAuthoredTugaiHeart(p.def)))) unlockAchievement('flawless');
     p.save.flags['boss:' + this.bossId] = 1;
     if (!p.save.bosses.includes(this.bossId)) p.save.bosses.push(this.bossId);
     p.bossActive = null;

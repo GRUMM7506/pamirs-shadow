@@ -13,8 +13,8 @@ test.use({serviceWorkers:'block'});
 test.setTimeout(240_000);
 const futureRooms=['x_chalk','x_lamp','x_negative'];
 const signedEn=FRAME_WORDS.en.signed;
-// Chalk is now a legitimate Double-gated aperture. Other future faces stay stone.
-const rock=[true,true,false,true];
+// Chalk and Lamp are legitimate Double-gated apertures. Other future faces stay stone.
+const rock=[true,true,false,false];
 
 test('175: old Hall Continue, true Double-only lower Frame, missed ridge and safe catch, authentic signature and reciprocal return',async({page},info)=>{
   const j=await frameBoot(page),before=await frameRead(page);
@@ -25,7 +25,7 @@ test('175: old Hall Continue, true Double-only lower Frame, missed ridge and saf
   await enterFrame(j);
   const entry=await frameRead(page);
   expect(entry).toMatchObject({room:frame,f:3,...good,saveId:hall,coins:56,collected:[keep,purse],frameRoof:Array(4).fill(T.EMPTY),future:rock,stops:0});
-  expect(entry.guards).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:double',x:89,y:23,w:1,h:5,closed:false})]));
+  expect(entry.guards).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:double',x:89,y:23,w:1,h:5,closed:false}),expect.objectContaining({flag:'ab:double',x:43,y:50,w:4,h:1,closed:false})]));
   expect(entry.visits).toContain(frame);
   expect(entry.visits.filter(r=>futureRooms.includes(r))).toEqual([]);
   await j.capture(info,'175-actual-Hall-to-Frame-opaque-roof');
