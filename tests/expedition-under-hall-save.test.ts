@@ -83,7 +83,7 @@ test('plain reciprocal doorway exists but the new secret stop and map line wait 
   const j=run(s),drop=j.p.def,hall=getRoom('x_hall')!;
   expect(underHallLinked(hall,drop)).toBe(true);
   expect(roomInfos().get('x_drop')!.doors.map(d=>[d.to,d.side])).toEqual([['x_hall','r']]);
-  expect(roomInfos().get('x_hall')!.doors.map(d=>[d.to,d.side])).toEqual([['x_drop','l'],['x_stage','r']]);
+  expect(roomInfos().get('x_hall')!.doors.map(d=>[d.to,d.side])).toEqual([['x_drop','l'],['x_stage','r'],['x_frame','d']]);
   expect(roomInfos().get('x_hall')!.hintedSecrets).toEqual([]);
   expect(known(j.p,hall)).toBeNull();
   expect(travelStops(s.visited).map(d=>d.id)).not.toContain('x_hall');
@@ -150,7 +150,8 @@ test('Continue rejects a raw Hall address and any imagined Stage proof; preserve
   expect([archived.p.def.id,archived.x(),archived.f(),archived.s.coins,archived.s.collected]).toEqual(['x_hall',20.5,11,41,[UNDER_HALL_PURSE]]);
   expect(archived.p.ents.some(e=>e instanceof CoinCache&&e.key===UNDER_HALL_PURSE)).toBe(false);
   expect(archived.s.visited.includes('x_stage')).toBe(false);
-  expect(roomInfos().get('x_hall')!.doors.some(d=>d.to==='x_frame')).toBe(false);
+  expect(roomInfos().get('x_hall')!.doors.filter(d=>d.to==='x_frame').map(d=>[d.side,d.edge])).toEqual([['d',2]]);
+  expect(archived.s.visited.includes('x_frame')).toBe(false);
   const hall=getRoom('x_hall')!,drop=getRoom('x_drop')!,rows=[...hall.rows],start=H.drop[1];
   rows[start]='#'+rows[start]!.slice(1);
   expect(underHallLinked({...hall,rows},drop)).toBe(false);

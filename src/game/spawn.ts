@@ -1,3 +1,7 @@
+import { isAuthoredChalk,CHALK_LAYOUT } from '../world/chalk-route';
+import { ChalkEcho } from './entities/chalk-echo';
+import { isAuthoredFrame,FRAME_LAYOUT } from '../world/frame-route';
+import { FrameView } from './entities/frame-view';
 import { isAuthoredLakeHorn,LAKE_HORN_LAYOUT } from '../world/lake-horn-route';
 import { LakeHornEcho } from './entities/lake-horn-echo';
 import { isAuthoredBird,BIRD_LAYOUT } from '../world/bird-route';
@@ -155,6 +159,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'chalkEcho': {
+      const [sx,sy]=CHALK_LAYOUT.observer;
+      if(!expedition||atlas||p.rush||!isAuthoredChalk(p.def)||!p.def.secret||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new ChalkEcho();
+    }
+    case 'frameView': {
+      const [sx,sy]=FRAME_LAYOUT.view;
+      if(!expedition||atlas||p.rush||!isAuthoredFrame(p.def)||!p.def.secret||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new FrameView();
+    }
     case 'lakeHornEcho': {
       const [sx,sy]=LAKE_HORN_LAYOUT.horn;
       if(!expedition||atlas||p.rush||!isAuthoredLakeHorn(p.def)||x!==sx||y!==sy||

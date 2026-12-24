@@ -21,6 +21,7 @@ for (const [index, outcome] of (['duty', 'defer', 'dawn'] as const).entries()) {
       const { __dev: d, __loop: loop, __game: game } = window as unknown as GameWindow;
       loop.stop();
       const p = d.play()!;
+      p.slot = 0; // Explicit disposable slot for ending persistence.
       d.tp('h_throne', 21, 14);
       p.save.flags.hisor_watch_kept = 1;
       if (index !== 0) {

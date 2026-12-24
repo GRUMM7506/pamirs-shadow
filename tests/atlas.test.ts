@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { checkAtlas } from '../src/world/check-atlas';
 import { buildAtlas } from '../src/world/atlas';
 import { EXPEDITION } from '../src/world/expedition';
-import { boundaries, CELL_H, CELL_W, checkRoomShape, ownsCell } from '../src/world/room';
+import { CAMP_LEDGE_SEAL_FLAG } from '../src/world/pamir-camp-route';
+import { boundaries, CELL_H, CELL_W, checkRoomShape, ownsCell, type EntDef, type RoomDef } from '../src/world/room';
 import plan from '../src/world/atlas-plan.json';
 
 test('the atlas covers the full plan without editing the story world', () => {
@@ -41,10 +42,21 @@ test('the atlas covers the full plan without editing the story world', () => {
     }
   }
   expect(errors.slice(0,15)).toEqual([]);
+  // Explicitly deferred authored pairs from the Expedition structural contract.
+  // Provisional neighbors still use the planned scaffold, even on these edges.
+  const sealedFuture = new Set(['e685','e686','e689','e690','d544','d545','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d027','d360','d338','d343','e867','e868','e645','e646','d592','d593','d458','d459','e699','e700','e653','e654','d186','d347','e681','e682','d297','d299','e673','e674']);
+  const authored = new Set(EXPEDITION.map(r=>r.id));
+  const deferred = new Set<string>(source.edges.filter((e:{id:string;a:string;b:string})=>
+    sealedFuture.has(e.id) && authored.has(e.a) && authored.has(e.b)).map((e:{a:string;b:string})=>e.a+'|'+e.b));
   for (const p of plan) {
     const original = source.rooms.find((r: {id:string}) => r.id === p.id);
     expect(original.doors.map((d:{side:string;at:number[];to:string})=>[d.side,...d.at,d.to])).toEqual(p.doors);
-    for (const d of p.doors) expect(adjacency.get(p.id)?.has(String(d[3])),p.id+' → '+d[3]).toBe(true);
+    const expected = p.doors.map(d=>String(d[3])).filter(to=>!deferred.has(p.id+'|'+to));
+    expect([...adjacency.get(p.id)!].sort(),p.id+' reciprocal expected neighbors').toEqual([...new Set(expected)].sort());
+    for(const d of p.doors) {
+      const to=String(d[3]);
+      expect(deferred.has(p.id+'|'+to),p.id+' reciprocal sealed contract').toBe(deferred.has(to+'|'+p.id));
+    }
   }
   const seen = new Set(['c_roof']);
   for (const id of seen) for (const n of adjacency.get(id)!) seen.add(n);
@@ -75,4 +87,55 @@ test('atlas has its own draft, slot and world registry', async () => {
     vi.unstubAllEnvs();
     vi.resetModules();
   }
+});
+
+
+function isolate(rooms:readonly RoomDef[]):RoomDef[]{
+  return rooms.map(d=>{
+    const rows=d.rows.map(r=>r.split(''));
+    for(const b of boundaries(d)){
+      const x=d.x+b.i+b.dx,y=d.y+b.j+b.dy;
+      if(rooms.some(n=>ownsCell(n,x-n.x,y-n.y)))continue;
+      for(let i=0;i<b.length;i++)rows[b.y+(b.dx?i:0)]![b.x+(b.dy?i:0)]='#';
+    }
+    return {...d,rows:rows.map(r=>r.join(''))};
+  });
+}
+function tile(room:RoomDef,x:number,y:number,value:string):RoomDef{
+  return {...room,rows:room.rows.map((r,i)=>i===y?r.slice(0,x)+value+r.slice(x+1):r)};
+}
+function edit(room:RoomDef,select:(e:EntDef)=>boolean,patch:Partial<EntDef>):RoomDef{
+  return {...room,ents:room.ents?.map(e=>select(e)?{...e,...patch}:e)};
+}
+const gate=(e:EntDef)=>e.type==='gate'&&e.flag===CAMP_LEDGE_SEAL_FLAG;
+const seal=(e:EntDef)=>e.type==='seal';
+const ledge=EXPEDITION.find(r=>r.id==='v_ledge')!,camp=EXPEDITION.find(r=>r.id==='p_camp')!;
+const malformed='v_ledge → p_camp: не совпадают обе стороны скрытой печати';
+
+test('the exact authored Camp seal connects the Atlas structurally from both sides',()=>{
+  const rooms=isolate([ledge,camp]);
+  for(const start of ['v_ledge','p_camp'])expect(checkAtlas(rooms,start)).toMatchObject({reachableRooms:2,errors:[]});
+});
+
+test.each([
+  ['one sealed western tile',tile(ledge,89,7,'#'),camp],
+  ['one missing eastern break tile',ledge,tile(camp,0,42,'.')],
+  ['upper bypass',tile(ledge,89,5,'?'),tile(camp,0,39,'%')],
+  ['wrong proof',edit(ledge,gate,{flag:'a_different_flag'}),camp],
+  ['simulation-only proof override',edit(ledge,gate,{need:'ab:hook'}),camp],
+  ['missing actual gate', {...ledge,ents:ledge.ents?.filter(e=>!gate(e))},camp],
+  ['duplicate gate', {...ledge,ents:[...ledge.ents!,ledge.ents!.find(gate)!]},camp],
+  ['nonconcealed gate',edit(ledge,gate,{concealedCampSeal:false}),camp],
+  ['short gate',edit(ledge,gate,{h:4}),camp],
+  ['inverted seal',ledge,edit(camp,seal,{side:'left'})],
+  ['no Wings requirement',ledge,edit(camp,seal,{need:undefined})],
+  ['no directional seal',ledge,{...camp,ents:camp.ents?.filter(e=>!seal(e))}],
+] satisfies [string, RoomDef, RoomDef][])('Atlas also rejects a corrupt Camp passage: %s',(_name,left,right)=>{
+  expect(checkAtlas(isolate([left,right]),'v_ledge').errors).toContain(malformed);
+});
+
+test('an ordinary Glacier passage with a BREAK tile is not a structural Atlas link',()=>{
+  const glacier=EXPEDITION.find(r=>r.id==='p_glacier')!;
+  expect(checkAtlas(isolate([glacier,camp]),'p_camp').errors).toEqual([]);
+  expect(checkAtlas(isolate([tile(glacier,13,0,'%'),camp]),'p_camp').errors).toContain('p_camp → p_glacier — разрыв в 13,50');
 });

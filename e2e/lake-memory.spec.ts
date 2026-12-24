@@ -54,6 +54,7 @@ test('Ситора решает, а ставня движется только �
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
+    p.slot = 0; // Explicit writable disposable fixture for the journal assertion.
     const step = (keys = '', n = 1) => d.drive([[keys, n]]);
     const talk = () => {
       step('up'); step('', 2);

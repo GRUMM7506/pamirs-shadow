@@ -58,6 +58,8 @@ export function hallRead(page:Page,render=false){
       hallWest:p.def.id===hall?col(0,6):null,dropEast:p.def.id===drop?col(89,23):null,
       futureStage:p.def.id===hall?col(119,6).every(v=>v===tile):null,
       futureFrame:p.def.id===hall?row(13,33).every(v=>v===tile):null,
+      frameAperture:p.def.id===hall?row(13,33):null,
+      frameGate:p.def.id===hall?p.map.solids.find(s=>s.x===13*16&&s.y===33*16&&s.w===4*16&&s.h===16)?.active??null:null,
       futureVisits:p.save.visited.filter(id=>id===stage||id===frame),mob,
       shots:p.ents.flatMap(e=>!e.dead&&'friendly'in e&&'grav'in e&&e.w===6&&'color'in e?[String(e.color)]:[])};
   },{render,hall,drop,frame,stage,purse,tile:T.SOLID});

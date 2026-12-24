@@ -467,7 +467,7 @@ test('сложность: на лёгком страж как раньше, вы
 
 test('хардкор: гибель стирает сохранение и ведёт на экран «Свет погас», оттуда — в меню', async ({ page }) => {
   await go(page, 'room=c_roof&diff=hardcore');
-  await page.evaluate("(() => { const p = __game.scene; p.autosave(); })()");
+  await page.evaluate("(() => { const p = __game.scene; p.slot = 0; p.autosave(); })()");
   expect(await page.evaluate("localStorage.getItem('pamir_shadow_slot_0')")).not.toBeNull();
   expect(await page.evaluate('__game.scene.permadeath')).toBe(true);
   // обычная гибель: урон до нуля

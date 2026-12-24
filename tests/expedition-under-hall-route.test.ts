@@ -137,20 +137,22 @@ test('the far work bank and intermediate shelf are ordinary two-way terrain to t
   expect([foot(j),j.p.hp,s.collected],j.status()).toEqual([11,5,[]]);
 },15000);
 
-test('both reciprocal Hall seams are real while future Frame stays solid',async()=>{
+test('three reciprocal Hall seams are real while other future faces stay solid',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const hall=EXPEDITION.find(r=>r.id==='x_hall')!,drop=parseRoom(EXPEDITION.find(r=>r.id==='x_drop')!).map,stage=parseRoom(EXPEDITION.find(r=>r.id==='x_stage')!).map;
   expect([hall.x,hall.y,hall.footprint,hall.secret]).toEqual([-10,20,['1111','1001'],true]);
-  const {map,ents}=parseRoom(hall);
+  const {map,ents}=parseRoom(hall),frame=parseRoom(EXPEDITION.find(r=>r.id==='x_frame')!).map;
   for(const b of boundaries(hall))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe((x===0||x===119)&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe((x===0||x===119)&&y>=6&&y<=10||x>=13&&x<=16&&y===33?T.EMPTY:T.SOLID);
     if(x===0&&y>=6&&y<=10)expect(drop.get(89,y+17)).toBe(T.EMPTY);
     if(x===119&&y>=6&&y<=10)expect(stage.get(0,y)).toBe(T.EMPTY);
+    if(x>=13&&x<=16&&y===33)expect(frame.get(x+60,0)).toBe(T.EMPTY);
   }
   expect([map.get(19,11),map.get(20,11)]).toEqual([T.SOLID,T.SOLID]);
   expect(ents.filter(e=>e.type==='enemy').map(e=>[e.kind,e.x,e.y])).toEqual([['echo',...A.echo]]);
   expect(ents.filter(e=>e.type==='coins').map(e=>[e.key,e.amount,e.concealed])).toEqual([[UNDER_HALL_PURSE,15,true]]);
-  expect(ents.some(e=>['whisper','secret','heart','gate'].includes(e.type))).toBe(false);
+  expect(ents.some(e=>['whisper','secret','heart'].includes(e.type))).toBe(false);
+  expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual([[13,33,4,1,'ab:double']]);
 });

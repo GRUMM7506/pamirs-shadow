@@ -63,7 +63,8 @@ test('ordinary discovery is durable only after the native west seam; it never sh
   const j=run(s),stage=getRoom('x_stage')!,hall=j.p.def;
   expect(underStageLinked(stage,hall)).toBe(true);
   expect(known(j.p,stage)).toBeNull();
-  expect(roomInfos().get('x_hall')!.doors.map(d=>[d.to,d.side])).toEqual([['x_drop','l'],['x_stage','r']]);
+  expect(roomInfos().get('x_hall')!.doors.map(d=>[d.to,d.side])).toEqual([['x_drop','l'],['x_stage','r'],['x_frame','d']]);
+  expect(known(j.p,getRoom('x_frame')!)).toBeNull();
   expect(roomInfos().get('x_stage')!.doors.map(d=>[d.to,d.side])).toEqual([['x_hall','l']]);
   expect(roomInfos().get('x_stage')!.hintedSecrets).toEqual([]);
   expect(paint(j.p)).toEqual({door:[],boss:[]});

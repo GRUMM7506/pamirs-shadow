@@ -19,6 +19,7 @@ test('Капель: ворот можно отпустить, а после за
     w.__loop.stop();
     d.tp('k_drip', 8, 14);
     const p = d.play()!;
+    p.slot = 0; // Disposable slot for the actual latch save assertion.
     const step = (keys = '', n = 1) => d.drive([[keys, n]]);
     const stone = () => p.ents.some((e) => !e.dead && 'warn' in e && 'friendly' in e);
     const hasDeck = () => p.map.oneWayCross(234, 177, 201, 10) === 192;

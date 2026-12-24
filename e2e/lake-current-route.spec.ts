@@ -28,7 +28,11 @@ async function speakToSitora(page: Page): Promise<void> {
 test('Пристань: смена течений, вдох в воздушных карманах и возврат с аварийной полки', async ({ page }) => {
   await page.goto('/?room=l_pier_caissons&ab=swim&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
-  await page.evaluate(() => (window as unknown as GameWindow).__loop.stop());
+  await page.evaluate(() => {
+    const w = window as unknown as GameWindow;
+    w.__loop.stop();
+    w.__dev.play()!.slot = 0; // Disposable persistence fixture, not ordinary preview.
+  });
   await speakToSitora(page);
   expect(await page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.save.flags['q:flood_record'])).toBe(1);
   const result = await page.evaluate(() => {

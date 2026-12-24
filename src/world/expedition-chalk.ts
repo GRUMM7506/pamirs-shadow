@@ -1,0 +1,22 @@
+import {build} from './expedition-build';
+import {CHALK_LAYOUT as C,CHALK_GATE,CHALK_MASK,CHALK_ROOM} from './chalk-route';
+import type {EntDef,RoomDef} from './room';
+
+type Span=[number,number,number];
+export function makeChalk(frameLink=false):RoomDef{
+  const [x,t,b]=C.chalk,[l,r]=C.shaft.span,[a,z,f]=C.gap;
+  const ents:EntDef[]=[{type:'start',x:C.start[0],y:C.start[1]},
+    {type:'chalkEcho',x:C.observer[0],y:C.observer[1]}];
+  if(frameLink)ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:CHALK_GATE,style:'stone'});
+  return build(CHALK_ROOM,'Меловая кулиса',-9,23,[...CHALK_MASK],{
+    piers:[[1,88,1]],sealBoundaries:true,
+    openings:frameLink?[[x,t,x,b]]:[],
+    shafts:[
+      [1,5,22,10],[23,5,47,12],[48,5,70,10],
+      [l,11,r,28],[62,22,86,28],
+      [a,29,z,f-1],
+    ],
+    steps:[[l,r,11],...C.shaft.treads.slice(0,-1).map((v):Span=>[l,r,v])],
+  },ents,{zone:'under',secret:true,indoor:true,sceneryDensity:0,platformRating:4,puzzleRating:3,
+    note:'Разные настилы слышатся по-разному. Под разрывом сухая страховка, возврат по прежним опорам.'});
+}

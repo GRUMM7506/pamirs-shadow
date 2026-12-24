@@ -15,6 +15,7 @@ test('Дозорное седло: донесение, две волны чер�
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
+    p.slot = 0; // Explicit disposable arena reward persistence.
     const step = (keys: string, n = 1) => d.drive([[keys, n]]);
     const enemies = () => p.ents.filter((e): e is Enemy => e.enemy && !e.dead);
     const status = () => ({ ...d.state(), toast: p.toast?.text, enemies: enemies().map((e) => [e.mobLook, e.hp, e.cx, e.cy]) });

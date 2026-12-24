@@ -188,8 +188,12 @@ const directPlay = atlas || /[?&](room|ab|play)=/.test(location.search);
 if (directPlay) {
   // Dev-переход ждёт свою графику до публикации __dev: проверяющий видит уже готовую сцену.
   await initialAtmos;
-  game.setScene(new Play(game, newSave(), 0));
-  const queryRoom = getRoom(new URLSearchParams(location.search).get('room') ?? 'c_roof');
+  const query = new URLSearchParams(location.search);
+  // Direct room/ability links are disposable previews, not a selected save.
+  // Editor drafts alone retain their existing isolated preview storage.
+  const draftPreview = import.meta.env.DEV && query.get('pack') === 'draft';
+  game.setScene(new Play(game, newSave(), draftPreview ? 0 : -1));
+  const queryRoom = getRoom(query.get('room') ?? 'c_roof');
   if (queryRoom) await prepareAtmos(queryRoom.zone);
 }
 const api = installDev(game);

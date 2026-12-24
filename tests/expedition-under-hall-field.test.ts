@@ -211,7 +211,7 @@ test('legacy real payout or raw wall proof reopens only this exact authored skin
   expect(old.p.save.collected).toEqual([UNDER_HALL_PURSE]);
   expect([hallCache(old),old.p.save.coins,old.recorded.length]).toEqual([undefined,20,0]);
   expect(roomInfos().get('x_hall')?.hintedSecrets).toEqual([]);
-  expect(roomInfos().get('x_hall')?.doors.map(d=>d.to).sort()).toEqual(['x_drop','x_stage']);
+  expect(roomInfos().get('x_hall')?.doors.map(d=>d.to).sort()).toEqual(['x_drop','x_frame','x_stage']);
 },65000);
 
 test('a serialized older +15 Hall receipt is not paid or drawn again in the same physical recess',()=>{

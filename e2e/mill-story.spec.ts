@@ -35,6 +35,7 @@ test('Последний помол: привод, сушильня, корот�
   await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
+    dev.play()!.slot = 0; // Disposable slot for the saved one-time delivery.
     dev.tp('v_mill_store', 4, 14);
   });
   await speak(page, 'начальный разговор с Халимом');
@@ -124,6 +125,7 @@ test('Стопор требует удар сверху, решётка — об
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = dev.play()!;
+    p.slot = 0; // Disposable slot intentionally reloaded through Title.
     const closed = () => p.map.solidRect(28 * 16, 12 * 16, 8, 8);
     const initial = closed();
     dev.tp('v_mill_drive', 8, 14);
