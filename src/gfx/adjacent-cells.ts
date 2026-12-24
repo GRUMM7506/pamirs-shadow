@@ -1,3 +1,6 @@
+import { teaArchitecture } from './expedition-tea';
+import { TEA_ROOM } from '../world/tea-route';
+import { teaPair,teaLinked } from '../story/expedition-tea-route';
 import { hornArchitecture } from './expedition-horn';
 import { HORN_LAYOUT, HORN_ROOM } from '../world/horn-route';
 import { LAKE_THREADS_ROOM } from '../world/expedition-lake-threads';
@@ -98,7 +101,7 @@ const MAX_MARGIN = TILE * 4;
 const saturate = (x: number): number => Math.max(0, Math.min(1, x));
 
 type Cell = {
-  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean; yardLineFoot: boolean; stepSpurFoot: boolean; cloudHornFoot: boolean;
+  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean; yardLineFoot: boolean; stepSpurFoot: boolean; cloudHornFoot: boolean; hornTeaShoulder: boolean;
 };
 
 /** Only the original west Yard window into the physically backed east Line cell. */
@@ -139,6 +142,33 @@ export function hasCloudHornFoot(cloud:RoomDef,horn:RoomDef,i:number,j:number,oc
   for(let y=HORN_LAYOUT.cloud.cloud[2]+1;y<(j+2)*CELL_H;y++)
     if(cloud.rows[y]?.slice(edge-width,edge)!==stone)return false;
   return true;
+}
+
+/** The Horn roof continues solid across the left edge of the borrowed
+ * Tea cell. Cover only the camera margin over that verified stone shoulder,
+ * not the unowned world cell beside it. */
+export function hasHornTeaShoulder(horn:RoomDef,tea:RoomDef,i:number,j:number,occupiedLeft:boolean):boolean {
+  if(i!==1||j!==-1||occupiedLeft||horn.indoor||tea.indoor||!teaLinked(horn,tea))return false;
+  const u=horn.x+i-tea.x,v=horn.y+j-tea.y;
+  if(u!==0||v!==1||!ownsCell(tea,u,v)||ownsCell(tea,u-1,v)||
+      !ownsCell(horn,i,j+1)||!ownsCell(horn,i-1,j+1))return false;
+  const depth=MAX_MARGIN/TILE,base=(v+1)*CELL_H,edge=i*CELL_W;
+  for(let y=base-depth;y<base;y++)
+    if(tea.rows[y]?.slice(0,depth)!=='#'.repeat(depth))return false;
+  for(let y=0;y<=5;y++)
+    if(horn.rows[y]?.slice(edge-depth,edge+depth)!=='#'.repeat(2*depth))return false;
+  return true;
+}
+
+/** Reuse the already painted solid edge only over the visible left sliver. */
+export function drawHornTeaShoulder(c:CanvasRenderingContext2D,img:HTMLCanvasElement,x:number,y:number,
+  viewLeft:number):void {
+  const left=Math.max(x-MAX_MARGIN,viewLeft);
+  if(left>=x)return;
+  c.save();
+  c.imageSmoothingEnabled=false;
+  c.drawImage(img,0,0,1,img.height,left,y,x-left,img.height);
+  c.restore();
 }
 
 /** Fill only the visible slice below the existing opaque snapshot, capped at
@@ -197,7 +227,8 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   const satchelPaint=authoredFrom?satchelArchitecture(room,getRoom(STEP_ROOM),getRoom(SATCHEL_ROOM),stepPaint):stepPaint;
   const shearsPaint=authoredFrom?shearsArchitecture(room,getRoom(SATCHEL_ROOM),getRoom(SHEARS_ROOM),satchelPaint):satchelPaint;
   const cloudPaint=authoredFrom?cloudPastureArchitecture(room,getRoom(SHEARS_ROOM),getRoom(CLOUD_PASTURE_ROOM),shearsPaint):shearsPaint;
-  const paint=authoredFrom?hornArchitecture(room,getRoom(HORN_ROOM),{cloud:getRoom(CLOUD_PASTURE_ROOM),threads:getRoom(LAKE_THREADS_ROOM)},cloudPaint):cloudPaint;
+  const hornPaint=authoredFrom?hornArchitecture(room,getRoom(HORN_ROOM),{cloud:getRoom(CLOUD_PASTURE_ROOM),threads:getRoom(LAKE_THREADS_ROOM)},cloudPaint):cloudPaint;
+  const paint=authoredFrom?teaArchitecture(room,getRoom(HORN_ROOM),getRoom(TEA_ROOM),hornPaint):hornPaint;
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {
@@ -271,6 +302,8 @@ export class AdjacentCells {
       const next = roomAtCell(room.x + i, room.y + j);
       if (!next || next.id === room.id) continue;
       const visitedCampPair=this.authoredRouteScenery&&isAshtCampPreviewPair(room,next,i,j);
+      const visitedTeaPair=this.authoredRouteScenery&&teaPair(room,next)&&teaLinked(
+        room.id===HORN_ROOM?room:next,room.id===HORN_ROOM?next:room);
       const hornBranch=this.authoredRouteScenery?hornPair(room,next):undefined;
       const visitedHornPair=!!hornBranch&&hornLinked(room.id===HORN_ROOM?room:next,room.id===HORN_ROOM?next:room,hornBranch);
       const visitedCloudPair=this.authoredRouteScenery&&cloudPasturePair(room,next)&&cloudPastureLinked(
@@ -279,7 +312,7 @@ export class AdjacentCells {
         room.id===SATCHEL_ROOM?room:next,room.id===SATCHEL_ROOM?next:room);
       const visitedSatchelPair=this.authoredRouteScenery&&satchelPair(room,next)&&satchelLinked(
         room.id===STEP_ROOM?room:next,room.id===STEP_ROOM?next:room);
-      const visitedAshtPair=visitedHornPair||visitedCloudPair||visitedShearsPair||visitedSatchelPair||visitedCampPair||this.authoredRouteScenery&&(isAshtPasturePreviewPair(room,next,i,j)||isAshtSaltPreviewPair(room,next,i,j)||isAshtOrchardPreviewPair(room,next,i,j)||isAshtFoldPreviewPair(room,next,i,j));
+      const visitedAshtPair=visitedTeaPair||visitedHornPair||visitedCloudPair||visitedShearsPair||visitedSatchelPair||visitedCampPair||this.authoredRouteScenery&&(isAshtPasturePreviewPair(room,next,i,j)||isAshtSaltPreviewPair(room,next,i,j)||isAshtOrchardPreviewPair(room,next,i,j)||isAshtFoldPreviewPair(room,next,i,j));
       const dryFoldSkirt=visitedCampPair&&!ownsCell(next,room.x+i-next.x,room.y+j+1-next.y);
       const yardLineFoot=this.authoredRouteScenery&&i===-1&&j===0&&hasYardLineFoot(room,next,i,j,
         !!roomAtCell(room.x+i,room.y+j+1));
@@ -287,12 +320,14 @@ export class AdjacentCells {
         !!roomAtCell(room.x+i,room.y+j+1));
       const cloudHornFoot=this.authoredRouteScenery&&i===5&&j===0&&hasCloudHornFoot(room,next,i,j,
         !!roomAtCell(room.x+i,room.y+j+1));
+      const hornTeaShoulder=this.authoredRouteScenery&&i===1&&j===-1&&hasHornTeaShoulder(room,next,i,j,
+        !!roomAtCell(room.x+i-1,room.y+j));
       // These ordinary Asht paths may preview once both hidden rooms are known.
       // Use a snapshot-only descriptor: discovery, maps and all other secret faces stay unchanged.
       const routes = previewOpenings(room, visitedAshtPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({
-        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt, yardLineFoot, stepSpurFoot, cloudHornFoot,
+        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt, yardLineFoot, stepSpurFoot, cloudHornFoot, hornTeaShoulder,
         dx: i < 0 ? -1 : i >= room.w ? 1 : 0, dy: j < 0 ? -1 : j >= room.h ? 1 : 0,
       });
     }
@@ -413,6 +448,7 @@ export class AdjacentCells {
       c.restore();
     }
     if (cell.yardLineFoot||cell.stepSpurFoot||cell.cloudHornFoot) drawYardLineFoot(c,this.image,drawX,drawY,fy-y,viewH);
+    if(cell.hornTeaShoulder)drawHornTeaShoulder(c,this.image,drawX,drawY,fx-x);
     // Otherwise both rooms share the ordinary background. Preserve alpha
     // rather than adding a dark rectangle to matched outdoor vistas.
     c.drawImage(this.image, drawX, drawY);

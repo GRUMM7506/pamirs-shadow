@@ -46,15 +46,15 @@ for(const missing of ['wall','west','string-west'] as const)test('171 Horn: both
   await verifyBlocked(j,{room:HORN,x:4.5,feet:11,gate:MOUTHS.hornCloud,side:'left',input:[L],other:CLOUD});
   await j.capture(info,'171-actual-shut-Horn-Cloud-'+missing);
 });
-test('171 Horn: future Tea roof remains raw and actual stone even with complete late-game skills',async({page},info)=>{
-  const j=await hornBoot(page,HORN,{visited:[CLOUD,HORN],abilities:['wall','double','dash','pogo','swim','hook','light'],flags:{[WEST]:TRUE,'boss:khurshed':1}});
+test('171 Horn: built Tea roof is raw open but actual stone without owned Wall',async({page},info)=>{
+  const j=await hornBoot(page,HORN,{visited:[CLOUD,HORN],abilities:['double','dash','pogo','swim','hook','light'],flags:{[WEST]:TRUE,'boss:khurshed':1}});
   await j.boot();
+  await verifyBlocked(j,{room:HORN,x:44.5,feet:3,gate:MOUTHS.tea,side:'up',input:[J],other:TEA});
   const s=await stepRead(page,[MOUTHS.tea],true);
-  expect(s.room).toBe(HORN);
-  expect(s.tiles).toEqual([Array(4).fill(T.SOLID)]);
+  expect(s.room).toBe(HORN);expect(s.tiles).toEqual([Array(4).fill(T.EMPTY)]);
   for(let x=43;x<=46;x++)expect(await isApparentCollision(page,[x,0,1,1])).toBe(true);
   expect(s.visits).not.toContain(TEA);expect(s.preview).not.toBe(TEA);
-  await j.capture(info,'171-future-Tea-not-disclosed');
+  await j.capture(info,'171-built-Tea-stays-closed-without-Wall');
 });
 
 test('171 Horn: West-only archive reaches real Threads and comes back without Wall, old chain or call',async({page},info)=>{
