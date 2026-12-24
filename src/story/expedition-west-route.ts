@@ -1,3 +1,8 @@
+import {FANN_CHAIN_ROOM,isAuthoredFannChain} from '../world/fann-chain';
+import {FANN_BUCKET_ROOM} from '../world/fann-bucket';
+import {chainLinked} from './expedition-fann-chain-route';
+import {FANN_PIPE_ROOM,isAuthoredFannPipe} from '../world/fann-pipe';
+import {pipeAllows,pipeLinked} from './expedition-fann-pipe-route';
 import {FANN_TOOLS_ROOM,isAuthoredFannTools} from '../world/fann-tools';
 import {toolsAllows,toolsLinked} from './expedition-fann-tools-route';
 import {FANN_SUMP_ROOM,isAuthoredFannSump} from '../world/fann-sump';
@@ -17,7 +22,7 @@ import { isWatchGullyRule, watchGullyPasses } from '../world/watch-gully-seam';
 import { TURN_REAR_FLAG } from '../world/expedition-turn-platform';
 import { shelterSailUnlocked, STONE_SHELTER_SAIL_GATE } from '../world/expedition-stone-shelter';
 import type { SaveData } from '../game/save';
-import { FANN_SIPHON_GATE, siphonUnlocked } from '../world/fann-siphon';
+import { FANN_SIPHON_ROOM, FANN_SIPHON_GATE, siphonUnlocked } from '../world/fann-siphon';
 import { previewPassages } from '../world/preview-passages';
 import { boundaries, ownsCell, type RoomDef } from '../world/room';
 import { local } from './lost-address';
@@ -343,6 +348,28 @@ function canOpen(s:SaveData,gate:string):boolean {
 
 export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomLookup):Goal|null {
   if(!room)return null;
+  if(room===FANN_CHAIN_ROOM){
+    const chain=lookup(room),bucket=lookup(FANN_BUCKET_ROOM);
+    if(!chain||!isAuthoredFannChain(chain)||!chainLinked(chain,bucket))return null;
+    return {zone:'caves',room:FANN_BUCKET_ROOM,text:local(
+      'К Черпаку — правым проходом верхней галереи. Нижняя лебёдка — необязательная находка.',
+      'Ба Кафлез аз гузаргоҳи рости галереяи боло баргард. Чархи поён бозёфти ихтиёрӣ аст.',
+      'The Bucket is through the right passage of the upper gallery. The lower winch is optional.'),detailed:true};
+  }
+  if(room===FANN_PIPE_ROOM){
+    const pipe=lookup(room),tools=lookup(FANN_TOOLS_ROOM),siphon=lookup(FANN_SIPHON_ROOM);
+    if(!pipe||!isAuthoredFannPipe(pipe))return null;
+    const linkedTools=pipeLinked(pipe,tools,'tools'),linkedSiphon=pipeLinked(pipe,siphon,'siphon');
+    if(!linkedTools&&!linkedSiphon)return null;
+    if(!pipeAllows(s))return {zone:'caves',room:FANN_PIPE_ROOM,text:local(
+      'Оба водосливных прохода требуют дара пловца. Скоба — отдельное испытание.',
+      'Ҳар ду обрав ҳунари шиноварро металабанд. Чанга озмоиши ҷудогона аст.',
+      'Both drains require the swimming gift. The bracket is a separate challenge.'),detailed:true};
+    return {zone:'caves',room:linkedTools?FANN_TOOLS_ROOM:FANN_SIPHON_ROOM,text:local(
+      'К Стеллажу — левой дверью нижней галереи. В Сифон — через мокрое верхнее устье. Высокая скоба необязательна.',
+      'Ба Раф аз дари чапи гузаргоҳи поён. Ба Сифон аз даҳонаи тар дар боло. Чангаи баланд ихтиёрӣ аст.',
+      'The Rack is through the lower gallery’s left door. The Siphon is through the wet upper mouth. The high bracket is optional.'),detailed:true};
+  }
   if(room===FANN_TOOLS_ROOM){
     const tools=lookup(room),sump=lookup(FANN_SUMP_ROOM);
     if(!tools||!isAuthoredFannTools(tools)||!toolsLinked(tools,sump))return null;

@@ -12,6 +12,9 @@ import {TOOLS_WORDS} from '../src/story/expedition-fann-tools';
 import {expeditionWestGoal} from '../src/story/expedition-west-route';
 import {FANN_TOOLS_ROOM,FANN_TOOLS_GATE,FANN_TOOLS_LAYOUT as L} from '../src/world/fann-tools';
 import {FANN_SUMP_ROOM} from '../src/world/fann-sump';
+import {makeFannTools} from '../src/world/expedition-fann-tools';
+import {FANN_PIPE_GATE,FANN_PIPE_LAYOUT as P,FANN_PIPE_ROOM} from '../src/world/fann-pipe';
+import {pipeLinked,pipeGateProof} from '../src/story/expedition-fann-pipe-route';
 import {FANN_BELLOWS_ROOM} from '../src/world/fann-bellows';
 import {getRoom} from '../src/world/world';
 import {hasGlyph,wrapText,textWidth} from '../src/gfx/font';
@@ -135,7 +138,17 @@ test('182 exact dry physical pair and ownership, no alternative fake proof or fu
   expect(toolsLinked(t,damaged)).toBe(false);expect(toolsGateProof(t,FANN_TOOLS_GATE,warm,[0,6],damaged)).toBe(false);
   const bad={...t,x:t.x+1};expect(toolsLinked(bad,s)).toBe(false);
   expect(toolsGateProof(bad,FANN_TOOLS_GATE,warm,[0,6],s)).toBe(false);
-  expect(t.rows[8]?.[89]).toBe('#');expect(t.rows[16]?.slice(13,17)).toBe('####');
+  const [ex,et,eb]=P.tools,unlinked=makeFannTools(true,false),pipe=getRoom(FANN_PIPE_ROOM);
+  for(let y=et;y<=eb;y++){
+    expect(unlinked.rows[y]?.[ex]).toBe('#');
+    expect(t.rows[y]?.[ex]).toBe('.');
+  }
+  expect(unlinked.ents?.filter(e=>e.type==='gate'&&e.x===ex&&e.y===et)).toEqual([]);
+  expect(t.ents?.filter(e=>e.type==='gate'&&e.x===ex&&e.y===et)).toMatchObject([{w:1,h:eb-et+1,flag:FANN_PIPE_GATE}]);
+  expect(pipeLinked(pipe,t,'tools')).toBe(true);
+  expect(pipeGateProof(t,FANN_PIPE_GATE,cold,[ex,et],{pipe})).toBe(false);
+  expect(pipeGateProof(t,FANN_PIPE_GATE,warm,[ex,et],{pipe})).toBe(true);
+  expect(t.rows[16]?.slice(13,17)).toBe('####');
   expect(t.ents?.filter(e=>e.type==='save')).toEqual([]);
 });
 

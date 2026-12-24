@@ -34,7 +34,8 @@ test('182: genuine legacy Sump entry, two tools wrong and swapped, fresh held in
  await fromSump(j);const entered=await toolsRead(page,true);
  expect(entered).toMatchObject({room:tools,f:11,...dry,...original,shape:'111/001',actor:initialSort,saveId:sump,lighting:false,stops:0,seam:Array(5).fill(T.EMPTY)});
  expect(entered.gates).toEqual(expect.arrayContaining([expect.objectContaining(openTools)]));
- expect(entered.future).toEqual([Array(5).fill(T.SOLID),Array(4).fill(T.SOLID)]);
+ expect(entered.future).toEqual([Array(5).fill(T.EMPTY),Array(4).fill(T.SOLID)]);
+ expect(entered.gates).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:swim',x:89,y:6,w:1,h:5,closed:false,physical:false})]));
  await capture(j,info,'182-real-Sump-to-Tools-doorway-minimum-light');
  // The optional task cannot become a gate: return immediately before touching either item.
  await toSump(j);expect(await toolsRead(page)).toMatchObject({room:sump,f:41,...dry,...original,flags:before.flags});
@@ -65,9 +66,9 @@ test('182: genuine legacy Sump entry, two tools wrong and swapped, fresh held in
  // Swap the right tool into the upper rack; wrong tool returns to hand, no duplicates.
  await toStation(j,station.rackUp);expect((await fresh(j)).actor).toMatchObject({spots:[-1,2],held:0,solved:false});
  await capture(j,info,'182-corrected-upper-rack-one-tool-still-missing');
- await toStation(j,87.5);await j.drive([R],45);await j.drive([],12);
- const pipeShut=await toolsRead(page,true);expect(pipeShut).toMatchObject({room:tools,f:11,...dry,preview:null});
- expect(pipeShut.future?.[0]).toEqual(Array(5).fill(T.SOLID));await capture(j,info,'182-future-Pipe-closed-rock-no-preview');
+ await toStation(j,86.5);await j.drive([],12);
+ const pipeOpen=await toolsRead(page,true);expect(pipeOpen).toMatchObject({room:tools,f:11,...dry});
+ expect(pipeOpen.future?.[0]).toEqual(Array(5).fill(T.EMPTY));expect(pipeOpen.gates).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:swim',x:89,y:6,w:1,h:5,closed:false,physical:false})]));await capture(j,info,'182-Pipe-connected-open-dry-seam');
  await downShaft(j);await j.walk(station.note,.22);await j.stand(tools,29);
  const premature=await fresh(j);expect(premature.actor).toMatchObject({spots:[-1,2],held:0,solved:false});
  expect(premature.actor?.noteVisible).toBe(false);expect(premature.toast).toBe(closedNote);await capture(j,info,'182-premature-note-not-revealed-with-only-one-correct-tool');

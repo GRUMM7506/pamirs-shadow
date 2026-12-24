@@ -1,5 +1,8 @@
 import { build } from './expedition-build';
 import { FANN_SIPHON_MASK, FANN_SIPHON_ROOM, SIPHON_PHASE, FANN_SIPHON_GATE } from './fann-siphon';
+import {FANN_PIPE_GATE,FANN_PIPE_LAYOUT as P} from './fann-pipe';
+import type {EntDef,RoomDef} from './room';
+type Box=[number,number,number,number];
 
 export const SIPHON_LAYOUT = {
   roof: [133, 136, 0],
@@ -11,7 +14,15 @@ export const SIPHON_LAYOUT = {
   stonePipe: [13, 16, 50],
 } as const;
 const s = SIPHON_LAYOUT;
-export const fannSiphon = build(FANN_SIPHON_ROOM, 'Сифон с двумя горлами', -23, 25, [...FANN_SIPHON_MASK], {
+export function makeFannSiphon(pipeLink=false):RoomDef{
+  const [l,r,y]=P.siphon,[a,z,g]=P.intake,[,,deck]=P.intakeDeck;
+  const pipeOpenings:Box[]=pipeLink?[[...P.siphonShaft],[...P.siphonElbow],[...P.siphonThroat],[...P.siphonAirPassage]]:[];
+  const pipeWater:Box[]=pipeLink?[[a,g+1,z,26],[...P.siphonElbow],[...P.siphonThroat],[...P.siphonAirPassage]]:[];
+  const pipeGates:EntDef[]=pipeLink?[
+    {type:'gate',x:a,y:g,w:z-a+1,h:1,style:'stone',flag:FANN_PIPE_GATE},
+    {type:'gate',x:l,y,w:r-l+1,h:1,style:'stone',flag:FANN_PIPE_GATE},
+  ]:[];
+  const room=build(FANN_SIPHON_ROOM, 'Сифон с двумя горлами', -23, 25, [...FANN_SIPHON_MASK], {
   sealBoundaries: true,
   piers: [],
   blocks: [
@@ -25,8 +36,9 @@ export const fannSiphon = build(FANN_SIPHON_ROOM, 'Сифон с двумя го
     [1, 17, 29, 49], [150, 17, 178, 33], [30, 34, 58, 49],
   ],
   steps: [[...s.catch], [127, 132, 8]],
-  openings: [[s.roof[0], 0, s.roof[1], 0], [s.bellows[0],s.bellows[1],s.bellows[0],s.bellows[2]]],
-  water: [[...s.east.water], [...s.west.water]],
+  openings: [[s.roof[0], 0, s.roof[1], 0], [s.bellows[0],s.bellows[1],s.bellows[0],s.bellows[2]],...pipeOpenings],
+  water: [[...s.east.water], [...s.west.water],...pipeWater],
+  bells:pipeLink?[[...P.siphonAir]]:[],
 }, [
   { type: 'start', x: 134, y: 4 },
   { type: 'gate', x: s.roof[0], y: 0, w: 4, h: 1, flag: FANN_SIPHON_GATE, style: 'stone' },
@@ -49,6 +61,24 @@ export const fannSiphon = build(FANN_SIPHON_ROOM, 'Сифон с двумя го
     text: 'Щуп цел: вода достаёт только до нижней черты. Надпись мастера: «Не поднимайте общий затвор, пока люди ещё внизу». К мехам иди вдоль трубы налево. Назад — через сухой клюв.',
     textTg: 'Мила солим аст: об фақат то хатти поён мерасад. Навиштаи усто: «То одамон дар поёнанд, даричаи асосиро накушоед». Аз назди қубур ба чап ба сӯи дам рав. Бозгашт аз минқори хушк аст.',
     textEn: 'The gauge is intact; water only reaches the lower mark. A mason wrote: “Do not raise the main sluice with people still below.” Follow the pipe left to the bellows. Return via the dry beak.' },
+  ...pipeGates,
 ], { zone: 'caves', indoor: true, dark: .50, sceneryDensity: .012, platformRating: 5,
   note: 'Под двумя каменными горлами меняется струя. Между ними сухая полка; на дальней стенке старая отметка воды.',
 });
+
+if(pipeLink){
+  // Keep the old dry walkway. Only a deliberate fresh drop opens the spur.
+  const row=room.rows[deck]!;
+  room.rows[deck]=row.slice(0,a)+'='.repeat(z-a+1)+row.slice(z+1);
+  // At the true water surface a native Swim jump peaks just below f12.
+  // The extra one-way f13 catches that leap, allowing a simple hop home.
+  const catchRow=room.rows[P.intakeCatch[2]]!;
+  room.rows[P.intakeCatch[2]]=catchRow.slice(0,a)+'='.repeat(z-a+1)+catchRow.slice(z+1);
+  // The bell's shell must leave a genuine two-tile underwater approach.
+  const lip=room.rows[47]!;
+  room.rows[47]=lip.slice(0,17)+'~'+lip.slice(18);
+}
+return room;
+}
+
+export const fannSiphon=makeFannSiphon();

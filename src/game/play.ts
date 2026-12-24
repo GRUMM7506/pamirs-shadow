@@ -1,7 +1,11 @@
+import {FANN_CHAIN_ROOM} from '../world/fann-chain';
+import {chainPair,chainLinked,chainCrossing,chainCheckpoint} from '../story/expedition-fann-chain-route';
+import {FANN_PIPE_ROOM,FANN_PIPE_LAYOUT} from '../world/fann-pipe';
+import {pipeAllows,pipePair,pipeLinked,pipeCrossing,mineCheckpoint} from '../story/expedition-fann-pipe-route';
 import {FANN_TOOLS_ROOM} from '../world/fann-tools';
-import {toolsAllows,toolsPair,toolsLinked,toolsCrossing,toolsCheckpoint} from '../story/expedition-fann-tools-route';
+import {toolsAllows,toolsPair,toolsLinked,toolsCrossing} from '../story/expedition-fann-tools-route';
 import {FANN_SUMP_ROOM,FANN_SUMP_LAYOUT,isAuthoredFannSump} from '../world/fann-sump';
-import {sumpAllows,sumpPair,sumpLinked,sumpCrossing,sumpCheckpoint} from '../story/expedition-fann-sump-route';
+import {sumpAllows,sumpPair,sumpLinked,sumpCrossing} from '../story/expedition-fann-sump-route';
 import {UNDER_LAMP_ROOM,isAuthoredUnderLamp} from '../world/under-lamp-route';
 import {underLampArchitecture} from '../gfx/expedition-under-lamp';
 import {underLampAllows,underLampPair,underLampLinked,underLampCrossing} from '../story/expedition-under-lamp-route';
@@ -323,6 +327,8 @@ import { fannSiphonArchitecture } from '../gfx/expedition-fann-siphon';
 import { fannBellowsArchitecture } from '../gfx/expedition-fann-bellows';
 import {fannSumpArchitecture} from '../gfx/expedition-fann-sump';
 import {fannToolsArchitecture} from '../gfx/expedition-fann-tools';
+import {fannPipeArchitecture} from '../gfx/expedition-fann-pipe';
+import {fannChainArchitecture} from '../gfx/expedition-fann-chain';
 import { fannDarkArchitecture } from '../gfx/expedition-fann-dark';
 import { fannWellArchitecture } from '../gfx/expedition-fann-well';
 import { fannEchoArchitecture } from '../gfx/expedition-echo';
@@ -1020,9 +1026,9 @@ export class Play implements Scene, PlayerHost {
                           : id === FANN_AIR_ROOM ? airCheckpoint(this.save.flags, this.save.bosses)
                           : id === FANN_DRAIN_ROOM ? drainCheckpoint(this.save.flags, this.save.bosses)
                             : id === FANN_SIPHON_ROOM ? siphonCheckpoint(this.save)
-                              : id === FANN_TOOLS_ROOM ? toolsCheckpoint(this.save,getRoom(id),getRoom(FANN_SUMP_ROOM),getRoom(FANN_BELLOWS_ROOM),getRoom(this.save.saveId))
-                              : id === FANN_SUMP_ROOM ? sumpCheckpoint(this.save,getRoom(id),getRoom(FANN_BELLOWS_ROOM),getRoom(this.save.saveId))
+                              : id === FANN_PIPE_ROOM||id === FANN_TOOLS_ROOM||id === FANN_SUMP_ROOM ? mineCheckpoint(this.save,id,getRoom,getRoom(this.save.saveId))
                               : id === FANN_BELLOWS_ROOM ? bellowsCheckpoint(this.save)
+                                : id === FANN_CHAIN_ROOM ? chainCheckpoint(this.save,getRoom(id),getRoom(FANN_BUCKET_ROOM),getRoom(this.save.saveId))
                                 : id === FANN_BUCKET_ROOM ? bucketCheckpoint(this.save)
                                   : id === FANN_SALT_LIFT_ROOM ? saltLiftCheckpoint(this.save)
                                   : id === FANN_SCALE_ROOM ? scaleCheckpoint(this.save)
@@ -1168,6 +1174,9 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(chainPair(def,next))return chainLinked(def.id===FANN_CHAIN_ROOM?def:next,def.id===FANN_CHAIN_ROOM?next:def);
+        const pipeBranch=pipePair(def,next);
+        if(pipeBranch)return pipeAllows(this.save)&&pipeLinked(def.id===FANN_PIPE_ROOM?def:next,def.id===FANN_PIPE_ROOM?next:def,pipeBranch);
         if(toolsPair(def,next))return toolsAllows(this.save)&&toolsLinked(def.id===FANN_TOOLS_ROOM?def:next,def.id===FANN_TOOLS_ROOM?next:def);
         if(sumpPair(def,next))return sumpAllows(this.save)&&sumpLinked(def.id===FANN_SUMP_ROOM?def:next,def.id===FANN_SUMP_ROOM?next:def);
         const lampBranch=underLampPair(def,next);
@@ -1325,6 +1334,8 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const pipeBranch=expedition&&!atlas&&!this.rush&&other?pipePair(def,other):undefined;
+        if(pipeBranch&&other&&(!pipeAllows(this.save)||!pipeLinked(def.id===FANN_PIPE_ROOM?def:other,def.id===FANN_PIPE_ROOM?other:def,pipeBranch)))continue;
         const sump=expedition&&!atlas&&!this.rush&&other?sumpPair(def,other):false;
         if(sump&&other&&(!sumpAllows(this.save)||!sumpLinked(def.id===FANN_SUMP_ROOM?def:other,def.id===FANN_SUMP_ROOM?other:def)))continue;
         const lampBranch=expedition&&!atlas&&!this.rush&&other?underLampPair(def,other):undefined;
@@ -1619,7 +1630,15 @@ export class Play implements Scene, PlayerHost {
         sumpLinked(this.def,getRoom(FANN_BELLOWS_ROOM))||
       this.def.id===FANN_BELLOWS_ROOM&&bottomFace&&xTile>=bellowsL&&xTile<bellowsR+1&&this.map.at(p.cx,this.map.ph-1)===T.WATER&&
         sumpLinked(getRoom(FANN_SUMP_ROOM),this.def));
-    const wetThroat = sumpWetThroat || expedition && !atlas && (
+    const [pipeL,pipeR]=FANN_PIPE_LAYOUT.roof,[siphonL,siphonR]=FANN_PIPE_LAYOUT.siphon;
+    // The same native centre crossing is needed for these genuinely linked
+    // continuous wet mouths, otherwise the land exit injects vy=-7.125.
+    const pipeWetThroat=expedition&&!atlas&&!this.rush&&p.swimming&&pipeAllows(this.save)&&(
+      this.def.id===FANN_PIPE_ROOM&&topFace&&xTile>=pipeL&&xTile<pipeR+1&&this.map.at(p.cx,0)===T.WATER&&
+        pipeLinked(this.def,getRoom(FANN_SIPHON_ROOM),'siphon')||
+      this.def.id===FANN_SIPHON_ROOM&&bottomFace&&xTile>=siphonL&&xTile<siphonR+1&&this.map.at(p.cx,this.map.ph-1)===T.WATER&&
+        pipeLinked(getRoom(FANN_PIPE_ROOM),this.def,'siphon'));
+    const wetThroat = pipeWetThroat || sumpWetThroat || expedition && !atlas && (
       this.def.id === CAISSON_ROOM && topFace && xTile >= 13 && xTile < 17 ||
       (this.def.id === 'l_wreck' && bottomFace || this.def.id === BASIN_ROOM && topFace) && xTile >= 43 && xTile < 47 ||
       this.def.id === SPILLWAY_ROOM && bottomFace && xTile >= 73 && xTile < 77);
@@ -1750,6 +1769,13 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    if(expedition&&!atlas&&!this.rush&&chainPair(this.def,next)&&!chainCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+    }
+    const pipeBranch=expedition&&!atlas&&!this.rush?pipePair(this.def,next):undefined;
+    if(pipeBranch&&(!pipeAllows(this.save)||!pipeCrossing(this.def,next,pipeBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
     }
     if(expedition&&!atlas&&!this.rush&&toolsPair(this.def,next)&&
       (!toolsAllows(this.save)||!toolsCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
@@ -2578,7 +2604,9 @@ export class Play implements Scene, PlayerHost {
     const roomArt = resonanceArt || underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
     const sumpArt=expedition&&!atlas&&!this.rush?fannSumpArchitecture(this.def,getRoom(FANN_SUMP_ROOM),getRoom(FANN_BELLOWS_ROOM),roomArt||undefined):roomArt;
     const toolsArt=expedition&&!atlas&&!this.rush?fannToolsArchitecture(this.def,getRoom(FANN_TOOLS_ROOM),getRoom(FANN_SUMP_ROOM),sumpArt||undefined):sumpArt;
-    const priorArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,toolsArt||undefined))||undefined)||undefined)||undefined):toolsArt;
+    const pipeArt=expedition&&!atlas&&!this.rush?fannPipeArchitecture(this.def,getRoom(FANN_PIPE_ROOM),{tools:getRoom(FANN_TOOLS_ROOM),siphon:getRoom(FANN_SIPHON_ROOM)},toolsArt||undefined):toolsArt;
+    const chainArt=expedition&&!atlas&&!this.rush?fannChainArchitecture(this.def,getRoom(FANN_CHAIN_ROOM),getRoom(FANN_BUCKET_ROOM),pipeArt||undefined):pipeArt;
+    const priorArt=expedition&&!atlas&&!this.rush?wavesArchitecture(this.def,getRoom(WAVES_ROOM),getRoom(SPOOR_ROOM),spoorArchitecture(this.def,getRoom(SPOOR_ROOM),getRoom(WILLOW_ROOM),willowArchitecture(this.def,getRoom(WILLOW_ROOM),getRoom(EMPTY_NEST_ROOM),getRoom(TUGAI_OXBOW_ROOM),reedBundlesArchitecture(this.def,opticsShaftArchitecture(this.def,chainArt||undefined))||undefined)||undefined)||undefined):chainArt;
     const clayArt=expedition&&!atlas&&!this.rush?clayFrescoArchitecture(this.def,getRoom(CLAY_ROOM),getRoom(FANN_SALT_LIFT_ROOM),getRoom(WEST_GATE_ROOM),priorArt||undefined):priorArt;
     const ashArt=expedition&&!atlas&&!this.rush?ashArchitecture(this.def,getRoom(ASH_ROOM),getRoom(CLAY_ROOM),clayArt||undefined):clayArt;
     const dyeArt=expedition&&!atlas&&!this.rush?dyeArchitecture(this.def,getRoom(DYE_ROOM),getRoom(CLAY_ROOM),getRoom(GATE_INSIDE_ROOM),ashArt||undefined):ashArt;

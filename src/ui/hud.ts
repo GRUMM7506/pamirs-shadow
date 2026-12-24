@@ -1,3 +1,6 @@
+import {FANN_PIPE_ROOM} from '../world/fann-pipe';
+import {FANN_SIPHON_ROOM} from '../world/fann-siphon';
+import {pipeLinked} from '../story/expedition-fann-pipe-route';
 /**
  * HUD: сердца, свет, монеты, таймеры, мини-карта, баннер зоны, подсказки, достижения, поручения.
  *
@@ -11,7 +14,7 @@ import { FANN_SUMP_ROOM, isAuthoredFannSump } from '../world/fann-sump';
 import { FANN_BELLOWS_ROOM } from '../world/fann-bellows';
 import { sumpAllows, sumpLinked } from '../story/expedition-fann-sump-route';
 import { getRoom } from '../world/world';
-import { FRAME, MOVE, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
+import { FRAME, MOVE, TILE, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { charWidth, drawText, textWidth } from '../gfx/font';
 import { fitToast, type ToastFit } from './toastfit';
 import type { Play } from '../game/play';
@@ -262,7 +265,10 @@ export function hudLayout(p: Play): void {
   // Preserve the original lake HUD; the new genuinely authored wet mine
   // uses the same oxygen meter, including its dry recovery countdown.
   const mineAir = expedition && !atlas && !p.rush && oxygenActive && sumpAllows(s) && !!p.def &&
-    (isAuthoredFannSump(p.def) || (p.def.id === FANN_BELLOWS_ROOM && sumpLinked(getRoom(FANN_SUMP_ROOM), p.def)));
+    (isAuthoredFannSump(p.def) || (p.def.id === FANN_BELLOWS_ROOM && sumpLinked(getRoom(FANN_SUMP_ROOM), p.def)) ||
+      (p.def.id===FANN_PIPE_ROOM&&pipeLinked(p.def,getRoom(FANN_SIPHON_ROOM),'siphon')) ||
+      (p.def.id===FANN_SIPHON_ROOM&&p.player.cx>=12*TILE&&p.player.cx<=27*TILE&&p.player.cy>=11*TILE&&
+        pipeLinked(getRoom(FANN_PIPE_ROOM),p.def,'siphon')));
   L.rowAir = (expedition && p.def?.zone === 'lake' && p.has('swim') && oxygenActive) || mineAir ? row : 0;
   if (L.rowAir) row += 11;
   L.rowHard = p.permadeath ? row : 0;

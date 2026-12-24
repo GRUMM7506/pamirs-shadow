@@ -97,3 +97,27 @@ test('real touch control reservations avoid status gauge on a narrow safe frame'
   p.player.swimming=false;p.player.air=MOVE.airMax;
   expect(frame(p).reserved[0]?.h).toBe(42);
 });
+
+test('linked Pipe and the new Siphon west shaft share the oxygen gauge, not other Siphon pools or modes',()=>{
+  const {p,save,settings,touch}=fixture('k_pipe'),pipe=p.def,siphon=getRoom('k_siphon')!;
+  const lake=getRoom('l_cave')!;
+  setView(480,270,60,15,30,20);settings.minimap=true;settings.touchSize=1.5;
+  Object.assign(p.game.input,{device:'touch'});touch.active=true;
+  for(const def of [pipe,siphon]){
+    p.def=def;Object.assign(p.player,{cx:14.5*16,cy:48*16,swimming:true,air:600});
+    const full=frame(p);expect(colors(full)).toEqual(Array(10).fill('#58e4fc'));
+    expect(full.reserved[0]).toEqual({x:0,y:0,w:74,h:53});
+    for(const b of full.bubbles)expect(full.reserved.slice(1).some(z=>overlap(b.x,b.y,b.w,b.h,z.x,z.y,z.w,z.h))).toBe(false);
+    p.player.air=60;expect(colors(frame(p))[0]).toBe('#ff4867');
+    p.player.swimming=false;expect(colors(frame(p))[0]).toBe('#ff4867');
+    p.player.air=600;expect(colors(frame(p))).toEqual([]);
+    p.player.swimming=true;save.abilities=[];save.flags['ab:swim']=1;expect(colors(frame(p))).toEqual([]);save.abilities=['swim'];
+    mode.expedition=false;expect(colors(frame(p))).toEqual([]);mode.expedition=true;
+    mode.atlas=true;expect(colors(frame(p))).toEqual([]);mode.atlas=false;
+    Object.assign(p,{rush:{}});expect(colors(frame(p))).toEqual([]);p.rush=null;
+  }
+  Object.assign(p.player,{cx:70*16,cy:13*16});expect(colors(frame(p))).toEqual([]);
+  Object.assign(p.player,{cx:14.5*16,cy:48*16});p.def={...siphon,rows:siphon.rows.map((r,y)=>y===50?r.replace(/~/g,'#'):r)};
+  expect(colors(frame(p))).toEqual([]);
+  p.def=lake;expect(colors(frame(p))).toEqual(Array(10).fill('#58e4fc'));
+});

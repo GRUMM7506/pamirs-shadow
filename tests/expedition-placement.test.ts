@@ -12,6 +12,7 @@ import { CAMP_LEDGE_SEAL, isAuthoredPamirCamp } from '../src/world/pamir-camp-ro
 import { CAMP_REST } from '../src/world/pamir-camp-rest';
 import { FANN_AIR_EMITTER, isAuthoredFannAir } from '../src/world/fann-air-pockets';
 import { FANN_SUMP_LAYOUT, isAuthoredFannSump } from '../src/world/fann-sump';
+import { FANN_PIPE_LAYOUT, isAuthoredFannPipe } from '../src/world/fann-pipe';
 import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../src/world/expedition-bat-hall';
 import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY } from '../src/world/pool-heart';
 import { DRIP_BRACE,isAuthoredDrip } from '../src/world/cave-brace';
@@ -323,6 +324,25 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
           for(let y=e.y-1;y<net;y++)expect(map.get(x,y),label).toBe(T.EMPTY);
           expect([map.get(x,net),map.get(x,RETAKE_LAYOUT.gapFloor)],label).toEqual([T.ONEWAY,T.SOLID]);
         }
+        continue;
+      }
+      if(e.type==='fannPipeTrial'){
+        // The percussion head hangs from the true solid roof, not from a
+        // floor; the landing bracket and water below are literal geometry.
+        const [sx,sy,w]=FANN_PIPE_LAYOUT.strike,[l,r,f]=FANN_PIPE_LAYOUT.high;
+        expect(isAuthoredFannPipe(room),label).toBe(true);
+        expect([e.x,e.y,e.w],label).toEqual([sx,sy,w]);
+        expect(ents.filter(q=>q.type==='fannPipeTrial'),label).toHaveLength(1);
+        for(let x=sx;x<sx+w;x++){
+          expect(map.get(x,18),label).toBe(T.SOLID);
+          for(let y=19;y<=sy+1;y++)expect(map.get(x,y),label).toBe(T.EMPTY);
+          expect(map.get(x,FANN_PIPE_LAYOUT.water[1]),label).toBe(T.WATER);
+        }
+        for(let x=l;x<=r;x++){
+          expect(map.get(x,f-1),label).toBe(T.EMPTY);
+          expect(map.get(x,f),label).toBe(T.ONEWAY);
+        }
+        expect(map.get(r+1,f),label).toBe(T.SOLID);
         continue;
       }
       if (!suspended.has(e.type))

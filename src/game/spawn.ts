@@ -1,3 +1,7 @@
+import {FANN_CHAIN_LAYOUT,isAuthoredFannChain} from '../world/fann-chain';
+import {FannChainTrial} from './entities/fann-chain-trial';
+import {FANN_PIPE_LAYOUT,isAuthoredFannPipe} from '../world/fann-pipe';
+import {FannPipeTrial} from './entities/fann-pipe-trial';
 import {FANN_TOOLS_LAYOUT,isAuthoredFannTools} from '../world/fann-tools';
 import {FannToolsSort} from './entities/fann-tools-sort';
 import {isAuthoredFannSump,FANN_SUMP_LAYOUT} from '../world/fann-sump';
@@ -170,6 +174,19 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'fannChainTrial': {
+      const [sx,sy]=FANN_CHAIN_LAYOUT.control;
+      if(!expedition||atlas||p.rush||!isAuthoredFannChain(p.def)||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='fannChainTrial').length!==1||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new FannChainTrial();
+    }
+    case 'fannPipeTrial': {
+      const [sx,sy,w]=FANN_PIPE_LAYOUT.strike;
+      if(!expedition||atlas||p.rush||!isAuthoredFannPipe(p.def)||x!==sx||y!==sy||def.w!==w||
+        p.def.ents?.filter(e=>e.type==='fannPipeTrial').length!==1||p.map.get(x,y)!==T.EMPTY)return null;
+      return new FannPipeTrial();
+    }
     case 'fannToolsSort': {
       const [sx,sy]=FANN_TOOLS_LAYOUT.tools[0];
       if(!expedition||atlas||p.rush||!isAuthoredFannTools(p.def)||x!==sx||y!==sy||

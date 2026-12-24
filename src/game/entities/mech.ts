@@ -1,3 +1,6 @@
+import {FANN_PIPE_ROOM} from '../../world/fann-pipe';
+import {FANN_SIPHON_ROOM} from '../../world/fann-siphon';
+import {pipeGateProof} from '../../story/expedition-fann-pipe-route';
 import {FANN_TOOLS_ROOM} from '../../world/fann-tools';
 import {FANN_SUMP_ROOM} from '../../world/fann-sump';
 import {getRoom} from '../../world/world';
@@ -202,6 +205,10 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(p.def.id===FANN_PIPE_ROOM||p.def.id===FANN_TOOLS_ROOM||p.def.id===FANN_SIPHON_ROOM){
+        const pipe=pipeGateProof(p.def,flag,p.save,at,{pipe:getRoom(FANN_PIPE_ROOM),tools:getRoom(FANN_TOOLS_ROOM),siphon:getRoom(FANN_SIPHON_ROOM)});
+        if(pipe!==undefined)return pipe;
+      }
       const tools=toolsGateProof(p.def,flag,p.save,at,p.def.id===FANN_TOOLS_ROOM?getRoom(FANN_SUMP_ROOM):p.def.id===FANN_SUMP_ROOM?getRoom(FANN_TOOLS_ROOM):undefined);
       if(tools!==undefined)return tools;
       const sump=sumpGateProof(p.def,flag,p.save,at);

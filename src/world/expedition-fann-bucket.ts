@@ -1,6 +1,9 @@
 import { build } from './expedition-build';
 import { FANN_BUCKET_ROOM, FANN_BUCKET_MASK } from './fann-bucket';
 import { FANN_SIPHON_GATE } from './fann-siphon';
+import {FANN_CHAIN_LAYOUT as C} from './fann-chain';
+import type {RoomDef} from './room';
+type Box=[number,number,number,number];
 
 export const BUCKET_LAYOUT={
   seam:[89,108,112],
@@ -10,7 +13,10 @@ export const BUCKET_LAYOUT={
   buckets:[[71,113,5,-29,430],[45,83,5,-31,420],[38,51,5,-33,430]],
 } as const;
 const b=BUCKET_LAYOUT;
-export const fannBucket=build(FANN_BUCKET_ROOM,'Черпак машиниста',-34,18,[...FANN_BUCKET_MASK],{
+export function makeFannBucket(chainLink=false):RoomDef{
+const [cx,ct,cb]=C.bucket;
+const chainOpening:Box[]=chainLink?[[cx,ct,65,cb]]:[];
+const room=build(FANN_BUCKET_ROOM,'Черпак машиниста',-34,18,[...FANN_BUCKET_MASK],{
   piers:[[1,88,1]],
   sealBoundaries:true,
   openings:[
@@ -18,7 +24,7 @@ export const fannBucket=build(FANN_BUCKET_ROOM,'Черпак машиниста'
     [70,81,76,113], [49,80,69,83],
     [44,49,50,83], [36,48,43,51],
     [37,15,43,51],[16,7,36,12],[34,13,43,18],
-    [13,1,21,12],[b.liftMouth[0],0,b.liftMouth[1],0],
+    [13,1,21,12],[b.liftMouth[0],0,b.liftMouth[1],0],...chainOpening,
   ],
 },[
   {type:'start',x:b.entry[0],y:b.entry[1]-1},
@@ -38,6 +44,10 @@ export const fannBucket=build(FANN_BUCKET_ROOM,'Черпак машиниста'
 // The upper elbow has short timber stairs; the rest of the drop route is
 // separated into three landing bays by real stone floors.
 for(const [l,r,y] of [[34,40,16],[34,37,13],[13,17,11],[13,17,8],[13,17,5],[13,17,2]]){
-  const row=fannBucket.rows[y]!;
-  fannBucket.rows[y]=row.slice(0,l)+'='.repeat(r-l+1)+row.slice(r+1);
+  const row=room.rows[y]!;
+  room.rows[y]=row.slice(0,l)+'='.repeat(r-l+1)+row.slice(r+1);
 }
+return room;
+}
+
+export const fannBucket=makeFannBucket();
