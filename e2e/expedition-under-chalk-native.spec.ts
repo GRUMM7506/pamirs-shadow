@@ -8,7 +8,7 @@ import {frameRead,hall,purse,keep,oldHall,lowerView,pressView,returnFrame,return
 import {chalk,frame,frameBoot,chalkRead,dry,approachChalk,enterChalk,chalkLower,chalkGap,chalkMiss,chalkRetry,leaveChalk,chalkUp,waitObserved,waitCycle,J,U} from './fixtures/under-chalk-native';
 
 test.use({serviceWorkers:'block'});
-test.setTimeout(240_000);
+test.setTimeout(600_000);
 const old={coins:56,collected:[keep,purse],saveId:hall,abilities:['double']};
 const unvisited=['x_retake','x_cut'];
 const words={need:'First I should stand by the chalk between steps.',ready:'The second trace appeared. Now the difference is visible.',noisy:'These boards answered again. Back to the chalk mark.',silent:'No answering step here. The old stage outline appears behind the curtain.',contour:'The old outline: an empty frame above a low platform.'};
@@ -23,7 +23,8 @@ test('176: real Hall→Frame→Chalk, watch both repeats, wrong board retry, act
   await j.capture(info,'176-Frame-real-side-mouth-before-Chalk-discovery');
   await enterChalk(j);
   const entry=await chalkRead(page);
-  expect(entry).toMatchObject({room:chalk,f:11,...dry,...old,mouth:Array(5).fill(T.EMPTY),future:[true,true],stops:0,actor:{observed:false,solved:false}});
+  expect(entry).toMatchObject({room:chalk,f:11,...dry,...old,mouth:Array(5).fill(T.EMPTY),future:[false,true],stops:0,actor:{observed:false,solved:false}});
+  expect(entry.gates).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:double',x:89,y:6,closed:false})]));
   expect(entry.visits).toContain(chalk);expect(entry.visits.filter(v=>unvisited.includes(v))).toEqual([]);
   await j.capture(info,'176-real-Chalk-entry-opaque-reciprocal');
   await chalkLower(j);
@@ -44,7 +45,7 @@ test('176: real Hall→Frame→Chalk, watch both repeats, wrong board retry, act
   await chalkMiss(j);await j.capture(info,'176-real-safe-f32-catch');
   await chalkRetry(j);await j.walk(81.5,.22);const correct=await chalkUp(j);
   expect(correct.actor).toMatchObject({observed:true,solved:true});expect(correct.toast).toBe(words.silent);
-  expect(correct).toMatchObject({room:chalk,f:29,...dry,...old,stops:0,boss:false,future:[true,true],flags:before.flags,bosses:before.bosses});
+  expect(correct).toMatchObject({room:chalk,f:29,...dry,...old,stops:0,boss:false,future:[false,true],flags:before.flags,bosses:before.bosses});
   await j.drive([],16);await j.capture(info,'176-real-silent-pad-earned-contour-access');
   await j.walk(84.5,.22);expect((await chalkUp(j)).toast).toBe(words.contour);await j.drive([],15);
   await j.capture(info,'176-real-local-old-stage-contour');

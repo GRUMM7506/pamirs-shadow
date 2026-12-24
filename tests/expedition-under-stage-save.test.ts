@@ -65,7 +65,8 @@ test('ordinary discovery is durable only after the native west seam; it never sh
   expect(known(j.p,stage)).toBeNull();
   expect(roomInfos().get('x_hall')!.doors.map(d=>[d.to,d.side])).toEqual([['x_drop','l'],['x_stage','r'],['x_frame','d']]);
   expect(known(j.p,getRoom('x_frame')!)).toBeNull();
-  expect(roomInfos().get('x_stage')!.doors.map(d=>[d.to,d.side])).toEqual([['x_hall','l']]);
+  expect(roomInfos().get('x_stage')!.doors.map(d=>[d.to,d.side])).toEqual([['x_hall','l'],['x_retake','d']]);
+  expect(known(j.p,getRoom('x_retake')!)).toBeNull();
   expect(roomInfos().get('x_stage')!.hintedSecrets).toEqual([]);
   expect(paint(j.p)).toEqual({door:[],boss:[]});
   expect(previewOpenings(hall,stage,4,0)).toEqual([]);
@@ -101,11 +102,11 @@ test('archived real visit or win uses the dry west apron without inventing a sav
     expect(j.p.ents.some(e=>e instanceof SavePoint)).toBe(false);
     expect(j.p.save.flags[UNDER_STAGE_WIN]).toBe(s.flags[UNDER_STAGE_WIN]);
     expect(j.p.save.bosses).toEqual(s.bosses);
-    expect(roomInfos().get('x_stage')!.doors.map(d=>d.to)).toEqual(['x_hall']);
+    expect(roomInfos().get('x_stage')!.doors.map(d=>d.to).sort()).toEqual(['x_hall','x_retake']);
     const [left,right,floor]=S.retake;
-    for(let x=left;x<=right;x++)expect(j.p.def.rows[floor]?.[x]).toBe('#');
+    for(let x=left;x<=right;x++)expect(j.p.def.rows[floor]?.[x]).toBe('.');
     expect(j.p.save.visited).not.toContain('x_retake');
-    expect(getRoom('x_retake')).toBeUndefined();
+    expect(getRoom('x_retake')?.secret).toBe(true);
     j.cross('x_hall','left');
   }
 },25000);

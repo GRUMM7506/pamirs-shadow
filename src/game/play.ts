@@ -1,3 +1,10 @@
+import { wavesArchitecture as underWavesArchitecture } from '../gfx/expedition-under-waves';
+import { UNDER_WAVES_ROOM,isAuthoredUnderWaves } from '../world/under-waves-route';
+import { underWavesAllows,underWavesPair,underWavesLinked,underWavesCrossing,underWavesCheckpoint,underWavesCheckpointFallback } from '../story/expedition-under-waves-route';
+import { UnderWavesTrial,UnderWavesShadow } from './entities/under-waves-trial';
+import { retakeArchitecture } from '../gfx/expedition-retake';
+import { RETAKE_ROOM } from '../world/retake-route';
+import { retakePair,retakeAllows,retakeLinked,retakeCrossing,retakeCheckpoint,retakeCheckpointFallback } from '../story/expedition-retake-route';
 import { chalkArchitecture } from '../gfx/expedition-chalk';
 import { CHALK_ROOM } from '../world/chalk-route';
 import { chalkAllows,chalkPair,chalkLinked,chalkCrossing,chalkCheckpoint,chalkCheckpointFallback } from '../story/expedition-chalk-route';
@@ -662,6 +669,8 @@ export class Play implements Scene, PlayerHost {
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
     switch (e) {
       case 'jump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredUnderWaves(this.def))
+          for(const e of this.ents)if(e instanceof UnderWavesTrial)e.recordTakeoff(this,x,y);
         for (let i = 0; i < 5; i++) this.parts.spawn(x + r.range(-5, 5), y - 1, r.range(-0.8, 0.8), r.range(-0.6, -0.1), 18, dust, 2, 0.02);
         sound.sfx('jump');
         break;
@@ -820,6 +829,14 @@ export class Play implements Scene, PlayerHost {
     const birdRoom=getRoom(BIRD_ROOM),birdCrown=getRoom(UPPER_PIER_ROOM);
     const frameRoom=getRoom(FRAME_ROOM),frameHall=getRoom(UNDER_HALL_ROOM),frameDrop=getRoom(UNDER_DROP_ROOM),frameRoots=getRoom(FANN_ROOTS_ROOM);
     const chalkRoom=getRoom(CHALK_ROOM);
+    const retakeRoom=getRoom(RETAKE_ROOM),retakeNeighbors={chalk:chalkRoom,stage:getRoom(UNDER_STAGE_ROOM),hall:frameHall,frame:frameRoom,drop:frameDrop,roots:frameRoots};
+    const underWavesRoom=getRoom(UNDER_WAVES_ROOM),underWavesNeighbors={retake:retakeRoom,...retakeNeighbors};
+    const recoverUnderWaves=expedition&&!atlas&&!this.rush&&entry==='save'&&id===UNDER_WAVES_ROOM&&
+      !underWavesCheckpoint(this.save,underWavesRoom,underWavesNeighbors);
+    if(recoverUnderWaves)id=this.save.room=this.save.saveId=underWavesCheckpointFallback(this.save,getRoom(this.save.saveId),underWavesNeighbors);
+    const recoverRetake=expedition&&!atlas&&!this.rush&&entry==='save'&&id===RETAKE_ROOM&&
+      !retakeCheckpoint(this.save,retakeRoom,retakeNeighbors);
+    if(recoverRetake)id=this.save.room=this.save.saveId=retakeCheckpointFallback(this.save,getRoom(this.save.saveId),retakeRoom,retakeNeighbors);
     const recoverChalk=expedition&&!atlas&&!this.rush&&entry==='save'&&id===CHALK_ROOM&&
       !chalkCheckpoint(this.save,frameHall,frameRoom,chalkRoom,frameDrop,frameRoots);
     if(recoverChalk)id=this.save.room=this.save.saveId=chalkCheckpointFallback(this.save,getRoom(this.save.saveId),frameHall,frameRoom,frameDrop,frameRoots);
@@ -1127,6 +1144,9 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(underWavesPair(def,next))return underWavesAllows(this.save)&&underWavesLinked(def.id===RETAKE_ROOM?def:next,def.id===UNDER_WAVES_ROOM?def:next);
+        const retakeBranch=retakePair(def,next);
+        if(retakeBranch)return retakeAllows(retakeBranch,this.save)&&retakeLinked(def.id===RETAKE_ROOM?def:next,def.id===RETAKE_ROOM?next:def,retakeBranch);
         if(chalkPair(def,next))return chalkAllows(this.save)&&chalkLinked(def.id===FRAME_ROOM?def:next,def.id===FRAME_ROOM?next:def);
         if(framePair(def,next))return frameAllows(this.save)&&frameLinked(def.id===UNDER_HALL_ROOM?def:next,def.id===UNDER_HALL_ROOM?next:def);
         const lakeBranch=lakeHornPair(def,next);
@@ -1255,7 +1275,7 @@ export class Play implements Scene, PlayerHost {
     this.ents.push(...ngExtras(this));
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1271,6 +1291,10 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        if(expedition&&!atlas&&!this.rush&&other&&underWavesPair(def,other)&&(!underWavesAllows(this.save)||
+          !underWavesLinked(def.id===RETAKE_ROOM?def:other,def.id===UNDER_WAVES_ROOM?def:other)))continue;
+        const retakeBranch=expedition&&!atlas&&!this.rush&&other?retakePair(def,other):undefined;
+        if(retakeBranch&&other&&(!retakeAllows(retakeBranch,this.save)||!retakeLinked(def.id===RETAKE_ROOM?def:other,def.id===RETAKE_ROOM?other:def,retakeBranch)))continue;
         if(expedition&&!atlas&&!this.rush&&other&&chalkPair(def,other)&&(!chalkAllows(this.save)||
           !chalkLinked(def.id===FRAME_ROOM?def:other,def.id===FRAME_ROOM?other:def)))continue;
         if(expedition&&!atlas&&!this.rush&&other&&framePair(def,other)&&(!frameAllows(this.save)||
@@ -1354,6 +1378,8 @@ export class Play implements Scene, PlayerHost {
           id===ASHT_FOLD_ROOM?woolFoldResume(this.save,getRoom(WOOL_ROOM),woolNeighbors.fold):undefined):undefined;
       const stepStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===STEP_ROOM?
         saltStepCheckpoint(this.save,getRoom(id),stepNeighbors):undefined;
+      const wavesStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===UNDER_WAVES_ROOM?underWavesCheckpoint(this.save,underWavesRoom,underWavesNeighbors):undefined;
+      const retakeStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===RETAKE_ROOM?retakeCheckpoint(this.save,retakeRoom,retakeNeighbors):undefined;
       const chalkStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===CHALK_ROOM?
         chalkCheckpoint(this.save,frameHall,frameRoom,chalkRoom,frameDrop,frameRoots):undefined;
       const frameStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===FRAME_ROOM?
@@ -1377,7 +1403,7 @@ export class Play implements Scene, PlayerHost {
       const satchelStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===SATCHEL_ROOM?
         satchelCheckpoint(this.save,satchelNeighbors.step,satchelNeighbors.satchel):undefined;
       const clayStand=id===CLAY_ROOM?clayArchive?.stand:undefined;
-      const restore=chalkStand?{x:chalkStand[0]+.5,floor:chalkStand[1]+1}:frameStand?{x:frameStand[0]+.5,floor:frameStand[1]+1}:lakeHornStand?{x:lakeHornStand[0]+.5,floor:lakeHornStand[1]+1}:lakeWheelStand?{x:lakeWheelStand[0]+.5,floor:lakeWheelStand[1]+1}:birdStand?{x:birdStand[0]+.5,floor:birdStand[1]+1}:teaStand?{x:teaStand[0]+.5,floor:teaStand[1]+1}:hornStand?{x:hornStand[0]+.5,floor:hornStand[1]+1}:hornThreadsStand?{x:hornThreadsStand[0]+.5,floor:hornThreadsStand[1]+1}:cloudStand?{x:cloudStand[0]+.5,floor:cloudStand[1]+1}:shearsStand?{x:shearsStand[0]+.5,floor:shearsStand[1]+1}:satchelStand?{x:satchelStand[0]+.5,floor:satchelStand[1]+1}:stepStand?{x:stepStand[0]+.5,floor:stepStand[1]+1}:woolStand?{x:woolStand[0]+.5,floor:woolStand[1]+1}:clayStand?{x:clayStand[0]+.5,floor:clayStand[1]+1}:archivedTurn?{x:74.5,floor:5}:archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
+      const restore=wavesStand?{x:wavesStand[0]+.5,floor:wavesStand[1]+1}:retakeStand?{x:retakeStand[0]+.5,floor:retakeStand[1]+1}:chalkStand?{x:chalkStand[0]+.5,floor:chalkStand[1]+1}:frameStand?{x:frameStand[0]+.5,floor:frameStand[1]+1}:lakeHornStand?{x:lakeHornStand[0]+.5,floor:lakeHornStand[1]+1}:lakeWheelStand?{x:lakeWheelStand[0]+.5,floor:lakeWheelStand[1]+1}:birdStand?{x:birdStand[0]+.5,floor:birdStand[1]+1}:teaStand?{x:teaStand[0]+.5,floor:teaStand[1]+1}:hornStand?{x:hornStand[0]+.5,floor:hornStand[1]+1}:hornThreadsStand?{x:hornThreadsStand[0]+.5,floor:hornThreadsStand[1]+1}:cloudStand?{x:cloudStand[0]+.5,floor:cloudStand[1]+1}:shearsStand?{x:shearsStand[0]+.5,floor:shearsStand[1]+1}:satchelStand?{x:satchelStand[0]+.5,floor:satchelStand[1]+1}:stepStand?{x:stepStand[0]+.5,floor:stepStand[1]+1}:woolStand?{x:woolStand[0]+.5,floor:woolStand[1]+1}:clayStand?{x:clayStand[0]+.5,floor:clayStand[1]+1}:archivedTurn?{x:74.5,floor:5}:archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
         ? {x:BAT_HALL_LAYOUT.vadim.x+3.5,floor:BAT_HALL_LAYOUT.vadim.y+1}
         : recoverFaultToMarks?{x:TRAIL_MARKS_LAYOUT.crystal.x-.5,floor:TRAIL_MARKS_LAYOUT.shelterFloor}
           : recoverMirrorToFault?{x:TRAIL_FAULT_LAYOUT.refill.x-1.5,floor:TRAIL_FAULT_LAYOUT.refill.y+1}:null;
@@ -1395,7 +1421,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverCloudPasture || recoverHorn || recoverTea || recoverChalk || recoverFrame || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverCloudPasture || recoverHorn || recoverTea || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1676,6 +1702,14 @@ export class Play implements Scene, PlayerHost {
         return;
       }
     }
+    if(expedition&&!atlas&&!this.rush&&underWavesPair(this.def,next)&&
+      (!underWavesAllows(this.save)||!underWavesCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+    }
+    const retakeBranch=expedition&&!atlas&&!this.rush?retakePair(this.def,next):undefined;
+    if(retakeBranch&&(!retakeAllows(retakeBranch,this.save)||!retakeCrossing(this.def,next,retakeBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+    }
     if(expedition&&!atlas&&!this.rush&&chalkPair(this.def,next)&&
       (!chalkAllows(this.save)||!chalkCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
       b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
@@ -1940,7 +1974,7 @@ export class Play implements Scene, PlayerHost {
     this.deathT = 1;
     p.state = 'dead';
     this.lighting = false;
-    for(const e of this.ents)if(e instanceof KilnTrial)e.stopOnDeath();
+    for(const e of this.ents)if(e instanceof KilnTrial||e instanceof UnderWavesTrial)e.stopOnDeath();
     p.anim = 'hero_die';
     p.animT = 0;
     sound.sfx('die');
@@ -2174,7 +2208,7 @@ export class Play implements Scene, PlayerHost {
           this.shake(3, 9);
           this.ring(e.cx, e.cy, 34, '#fff3c4', 16);
         }
-        this.gainLight(amuletOn(this, 'moth') ? 0.5 : 0.34);
+        if(!(e instanceof UnderWavesShadow))this.gainLight(amuletOn(this, 'moth') ? 0.5 : 0.34);
         this.parts.burst(e.cx, e.cy, 8, '#fff3c4', 2.2, this.rng, 14, 0.05, 1, PK.GLOW);
         this.impact((e.cx + p.cx) / 2 + (a.dir === 'side' ? a.facing * 6 : 0), a.dir === 'side' ? e.cy : (e.cy + p.cy) / 2, a.dir === 'side' ? a.facing : 0);
         // искры летят по направлению удара
@@ -2462,9 +2496,11 @@ export class Play implements Scene, PlayerHost {
       ? expeditionObservatoryShutterArchitecture(this.def) ?? expeditionObservatoryBeaconArchitecture(this.def) ?? expeditionWatchSaddleArchitecture(this.def) ?? expeditionTugaiPoplarsArchitecture(this.def) ?? expeditionTugaiSwampArchitecture(this.def)
       : undefined;
     const underArt = expedition && !atlas && !this.rush
-      ? chalkArchitecture(this.def,getRoom(FRAME_ROOM),getRoom(CHALK_ROOM),
-        frameArchitecture(this.def,getRoom(UNDER_HALL_ROOM),getRoom(FRAME_ROOM),
-          expeditionUnderDropArchitecture(this.def) ?? expeditionUnderHallArchitecture(this.def) ?? expeditionUnderStageArchitecture(this.def))) : undefined;
+      ? underWavesArchitecture(this.def,getRoom(RETAKE_ROOM),getRoom(UNDER_WAVES_ROOM),
+        retakeArchitecture(this.def,getRoom(RETAKE_ROOM),{chalk:getRoom(CHALK_ROOM),stage:getRoom(UNDER_STAGE_ROOM)},
+          chalkArchitecture(this.def,getRoom(FRAME_ROOM),getRoom(CHALK_ROOM),
+            frameArchitecture(this.def,getRoom(UNDER_HALL_ROOM),getRoom(FRAME_ROOM),
+              expeditionUnderDropArchitecture(this.def) ?? expeditionUnderHallArchitecture(this.def) ?? expeditionUnderStageArchitecture(this.def))))) : undefined;
     const resonanceArt=expedition&&!atlas&&!this.rush?
       expeditionResonanceLiftArchitecture(this.def) ?? expeditionSharifArchArchitecture(this.def) ??
       expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def) ?? fannOilerArchitecture(this.def) ?? lakeRiggerArchitecture(this.def) ?? lakeSpyglassArchitecture(this.def) ?? flumeArchitecture(this.def):undefined;

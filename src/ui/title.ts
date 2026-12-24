@@ -17,7 +17,7 @@ import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
 import { Prologue } from './prologue';
 import { Play } from '../game/play';
-import { deleteSlot, exportSave, loadSlot, newSave, ngPlusSave, pickSaveFile, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData } from '../game/save';
+import { deleteSlot, deserialize, exportSave, loadSlot, newSave, ngPlusSave, pickSaveFile, SLOTS, slotSnapshot, sameSlotSnapshot, storage, STORE, storeSet, writeSlot, type SaveData, type SlotSnapshot } from '../game/save';
 import { readSaveFile } from '../game/transfer';
 import { completion, formatTime } from '../game/completion';
 import { skinOwned } from '../game/skins';
@@ -78,7 +78,9 @@ export function lastSlot(): number {
 
 export function startGame(game: Game, save: SaveData, slot: number, fresh = false): void {
   storeSet(LAST_KEY, String(slot));
-  writeSlot(slot, save);
+  // An existing slot is read at activation, not written back just for opening.
+  // Only explicitly confirmed new games need an initial durable save.
+  if (fresh) writeSlot(slot, save);
   sound.unlock();
   // Подготовка идёт во время прежнего затемнения; медленная сеть не блокирует вход.
   warmSaveAtmos(save);
@@ -110,6 +112,8 @@ export class Title implements Scene {
   private pending: SaveData | null = null;
   /** Сохранение из файла, которое ждёт ответа «заменить слот?» (страница confirm). */
   private incoming: SaveData | null = null;
+  private slotSnapshots: SlotSnapshot[] = [];
+  private pendingSlot: {slot:number; snapshot:SlotSnapshot} | null = null;
   settings: SettingsPanel | null = null;
   transfer: TransferPanel | null = null;
   slots: (SaveData | null)[] = [];
@@ -159,7 +163,47 @@ export class Title implements Scene {
   }
   refresh(): void {
     this.slots = [];
-    for (let i = 0; i < SLOTS; i++) this.slots.push(loadSlot(i));
+    this.slotSnapshots = [];
+    for (let i = 0; i < SLOTS; i++) {
+      const snapshot = slotSnapshot(i);
+      this.slotSnapshots.push(snapshot);
+      let save:SaveData|null = null;
+      if(snapshot.save !== null)try{save=deserialize(snapshot.save);}catch{/* Corrupt/unreadable save stays unavailable. */}
+      this.slots.push(save);
+    }
+  }
+  /** A menu snapshot can become stale while a second tab plays or deletes a slot.
+   * Do not resurrect, replace or erase storage based on what the menu used to show.
+   * This is an action-time guard, not a lock for two concurrent Play sessions. */
+  private slotChanged(page:'slots'|'main'='slots'): void {
+    this.pending=null;
+    this.incoming=null;
+    this.pendingSlot=null;
+    this.refresh();
+    this.page=page;
+    this.sel=0;
+    this.slotMenuSel=0;
+    sound.sfx('deny');
+    this.say(t('Слот изменился. Выбери заново.'),240);
+    this.game.input.consume();
+  }
+  private armSlot(i:number):boolean{
+    const before=this.slotSnapshots[i];
+    if(!before||!sameSlotSnapshot(before,slotSnapshot(i))){this.slotChanged();return false;}
+    this.pendingSlot={slot:i,snapshot:before};
+    return true;
+  }
+  private checkArmedSlot():boolean{
+    const op=this.pendingSlot;
+    if(!op||op.slot!==this.slotSel||!sameSlotSnapshot(op.snapshot,slotSnapshot(op.slot))){
+      this.slotChanged();return false;
+    }
+    return true;
+  }
+  private resumeSlot(i:number,page:'main'|'slots'):void{
+    const current=Number.isInteger(i)&&i>=0&&i<SLOTS?loadSlot(i):null;
+    if(!current){this.slotChanged(page);return;}
+    startGame(this.game,current,i);
   }
   mainItems(): string[] {
     const out: string[] = [];
@@ -281,6 +325,7 @@ export class Title implements Scene {
             sound.sfx('deny');
             this.say('Хардкор откроется после первого прохождения.');
           } else if (this.pending) {
+            if(!this.checkArmedSlot())break;
             sound.sfx('menu');
             this.pending.difficulty = d;
             // первая игра с клавиатуры: спросить, как удобнее (стрелки, WASD + мышь, WASD + J K L)
@@ -291,11 +336,13 @@ export class Title implements Scene {
             } else {
               startGame(g, this.pending, this.slotSel, true);
               this.pending = null;
+              this.pendingSlot = null;
             }
           }
         } else if (back) {
           this.page = 'slot';
           this.pending = null;
+          this.pendingSlot = null;
         }
         break;
       }
@@ -318,6 +365,7 @@ export class Title implements Scene {
       case 'keys': {
         this.keysSel = this.nav(this.keysSel, 3);
         if (ok && this.pending) {
+          if(!this.checkArmedSlot())break;
           sound.sfx('menu');
           const g = this.game;
           g.settings.keysAsked = true;
@@ -327,12 +375,14 @@ export class Title implements Scene {
           g.saveSettings();
           startGame(g, this.pending, this.slotSel, true);
           this.pending = null;
+          this.pendingSlot = null;
         } else if (back) this.page = 'diff';
         break;
       }
       case 'confirm':
         this.slotMenuSel = this.nav(this.slotMenuSel, 2);
         if (ok) {
+          if(this.slotMenuSel===0&&!this.checkArmedSlot())break;
           if (this.slotMenuSel === 0 && this.incoming) this.putImported(this.slotSel, this.incoming);
           else if (this.slotMenuSel === 0) {
             deleteSlot(this.slotSel);
@@ -341,9 +391,11 @@ export class Title implements Scene {
             this.say('Слот стёрт.');
           }
           this.incoming = null;
+          this.pendingSlot = null;
           this.page = 'slots';
         } else if (back) {
           this.incoming = null;
+          this.pendingSlot = null;
           this.page = 'slot';
         }
         break;
@@ -375,12 +427,11 @@ export class Title implements Scene {
     sound.sfx('menu');
     switch (it) {
       case 'Продолжить': {
-        const i = lastSlot();
-        const s = this.slots[i];
-        if (s) startGame(this.game, s, i);
+        this.resumeSlot(lastSlot(),'main');
         break;
       }
       case 'Играть':
+        this.refresh();
         this.page = 'slots';
         this.slotSel = Math.max(0, lastSlot());
         warmSaveAtmos(this.slots[this.slotSel]);
@@ -459,13 +510,14 @@ export class Title implements Scene {
     const s = this.slots[i];
     switch (it) {
       case 'Новая игра':
+        if(s||!this.armSlot(i))break;
         this.pickDifficulty(newSave(), 'normal');
         break;
       case 'Играть':
-        if (s) startGame(this.game, s, i);
+        this.resumeSlot(i,'slots');
         break;
       case 'Новая игра+': {
-        if (!s) break;
+        if (!s||!s.flags.cleared||!this.armSlot(i)) break;
         this.pickDifficulty(ngPlusSave(s), s.difficulty);
         break;
       }
@@ -487,15 +539,20 @@ export class Title implements Scene {
           }
           this.refresh();
           this.slotSel = i;
+          if(!this.armSlot(i))return;
           if (this.slots[i]) {
             // слот занят — сначала спросить: чужой файл не должен молча стереть игру
             this.incoming = d;
             this.page = 'confirm';
             this.slotMenuSel = 1;
-          } else this.putImported(i, d);
+          } else if(this.checkArmedSlot()){
+            this.putImported(i,d);
+            this.pendingSlot=null;
+          }
         });
         break;
       case 'Стереть':
+        if(!s||!this.armSlot(i))break;
         this.page = 'confirm';
         this.slotMenuSel = 1;
         break;

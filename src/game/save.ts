@@ -219,6 +219,19 @@ export function maxHearts(s: Pick<SaveData, 'maxHp' | 'equipped'>): number {
   return s.maxHp + (s.equipped.includes('pomegranate') ? 1 : 0);
 }
 
+/** Exact local bytes seen by a title-menu operation. Never compare migrated
+ * objects: another tab may have saved a new version or a new ghost trail. */
+export interface SlotSnapshot {
+  readonly save: string | null;
+  readonly trail: string | null;
+}
+export function slotSnapshot(slot: number, st = storage()): SlotSnapshot {
+  return { save: storeGet(KEY(slot), st), trail: storeGet('pamir_shadow_trail_' + slot, st) };
+}
+export function sameSlotSnapshot(a: SlotSnapshot, b: SlotSnapshot): boolean {
+  return a.save === b.save && a.trail === b.trail;
+}
+
 export function loadSlot(slot: number, st = storage()): SaveData | null {
   const t = storeGet(KEY(slot), st);
   if (!t) return null;

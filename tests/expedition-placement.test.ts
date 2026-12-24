@@ -1,3 +1,4 @@
+import {RETAKE_LAYOUT,isAuthoredRetake} from '../src/world/retake-route';
 import {WOOL_FOLD_GATE} from '../src/world/wool-route';
 import { LINE_HOME_GATE,LINE_LAYOUT } from '../src/world/line-route';
 import {REED_LAYOUT,isAuthoredReedBundles} from '../src/world/reed-bundles-route';
@@ -302,6 +303,19 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
             .toEqual([T.ONEWAY,T.EMPTY,T.SOLID]);
           continue;
         }
+      }
+      if(e.type==='retakeTrace'){
+        // The trace is a moving non-solid reflection over the real gap, not
+        // a grounded object. Its exact mounted net and both banks are required.
+        expect(isAuthoredRetake(room)&&room.secret,label).toBe(true);
+        expect([e.x,e.y],label).toEqual(RETAKE_LAYOUT.trace);
+        const [left,right,net]=RETAKE_LAYOUT.gap;
+        expect([map.get(left-1,e.y+1),map.get(right+1,e.y+1)],label).toEqual([T.SOLID,T.SOLID]);
+        for(let x=left;x<=right;x++){
+          for(let y=e.y-1;y<net;y++)expect(map.get(x,y),label).toBe(T.EMPTY);
+          expect([map.get(x,net),map.get(x,RETAKE_LAYOUT.gapFloor)],label).toEqual([T.ONEWAY,T.SOLID]);
+        }
+        continue;
       }
       if (!suspended.has(e.type))
         expect([T.SOLID, T.ONEWAY], label).toContain(map.get(e.x, e.y + 1));

@@ -76,6 +76,8 @@ function jump(j:Walker,to:number,floor:number,doubleAt=0){
 
 
 
+import {RETAKE_LAYOUT as R,RETAKE_STAGE_GATE,RETAKE_STAGE_NEED} from '../src/world/retake-route';
+import {makeUnderStage} from '../src/world/expedition-under-stage';
 import {UNDER_STAGE_LAYOUT as A} from '../src/world/under-stage-route';
 import {T} from '../src/engine/tilemap';
 import {Tigran} from '../src/game/entities/tigran';
@@ -110,19 +112,19 @@ test('walking beyond the pad without accepting never starts or locks the arena',
   withdraw(j);
 },25000);
 
-test('a canonical old win can walk across the entire true deck, but cannot leave it through planned Retake',()=>{
+test('a canonical old win can walk across the entire true deck and retreat before entering Retake',()=>{
   const s=newSave();s.flags['boss:tigran']=1;
   const j=fixture(s,'x_hall',105.5,10.375,false);j.tick(8);enter(j);
   align(j,28.5);align(j,78.5);
-  j.tick(150,'right');j.tick(8);
+  align(j,87.5);j.tick(8);
   expect([j.p.def.id,foot(j),j.p.hp,s.coins,s.collected]).toEqual(['x_stage',15,5,0,[]]);
-  expect(j.x()).toBeLessThan(89);
+  expect(j.x()).toBeGreaterThan(87);
   expect(s.visited.includes('x_retake')).toBe(false);
   align(j,40.5);
   withdraw(j);
 },25000);
 
-test('matching Hall edges, physically fail-closed Retake and rooted native gate over a full solid lane',async()=>{
+test('matching Hall edges, mounted Retake victory gate and rooted native gate over the unchanged battle lane',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const stage=EXPEDITION.find(r=>r.id==='x_stage')!,hall=parseRoom(EXPEDITION.find(r=>r.id==='x_hall')!).map;
@@ -130,7 +132,7 @@ test('matching Hall edges, physically fail-closed Retake and rooted native gate 
   const {map,ents}=parseRoom(stage);
   for(const b of boundaries(stage))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(x===0&&y>=6&&y<=10?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(x===0&&y>=6&&y<=10||y===33&&x>=103&&x<=106?T.EMPTY:T.SOLID);
     if(x===0&&y>=6&&y<=10)expect(hall.get(119,y)).toBe(T.EMPTY);
   }
   const [gx,top,bottom]=A.retreat;
@@ -142,6 +144,10 @@ test('matching Hall edges, physically fail-closed Retake and rooted native gate 
     for(let y=4;y<f;y++)expect(map.get(x,y)).toBe(T.EMPTY);
   }
   for(const [x,y] of [A.start,A.boss])expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
-  expect(ents.map(e=>e.type).sort()).toEqual(['boss','gate','start']);
+  expect(ents.map(e=>e.type).sort()).toEqual(['boss','gate','gate','gate','start']);
+  for(const [x,y,w,h] of [[R.stage[0],R.stage[2],4,1],[R.curtain[0],R.curtain[1],1,7]])
+    expect(ents.find(e=>e.type==='gate'&&e.x===x&&e.y===y)).toMatchObject({flag:RETAKE_STAGE_GATE,need:RETAKE_STAGE_NEED,w,h});
+  const sealed=makeUnderStage(true);
+  expect(sealed.rows[33]!.slice(103,107)).toBe('####');expect(sealed.rows[10]![89]).toBe('#');
   expect(ents.find(e=>e.type==='gate')).toMatchObject({flag:'boss:tigran',x:gx,y:top,h:bottom-top+1});
 });

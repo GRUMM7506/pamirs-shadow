@@ -1,3 +1,7 @@
+import { isAuthoredUnderWaves,UNDER_WAVES_LAYOUT } from '../world/under-waves-route';
+import { UnderWavesTrial } from './entities/under-waves-trial';
+import { isAuthoredRetake,RETAKE_LAYOUT } from '../world/retake-route';
+import { RetakeTrace } from './entities/retake-trace';
 import { isAuthoredChalk,CHALK_LAYOUT } from '../world/chalk-route';
 import { ChalkEcho } from './entities/chalk-echo';
 import { isAuthoredFrame,FRAME_LAYOUT } from '../world/frame-route';
@@ -159,6 +163,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'underWavesTrial': {
+      const [sx,sy]=UNDER_WAVES_LAYOUT.clapper;
+      if(!expedition||atlas||p.rush||!isAuthoredUnderWaves(p.def)||!p.def.secret||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY||p.map.get(x,y+1)!==T.SOLID)return null;
+      return new UnderWavesTrial();
+    }
+    case 'retakeTrace': {
+      const [sx,sy]=RETAKE_LAYOUT.trace;
+      if(!expedition||atlas||p.rush||!isAuthoredRetake(p.def)||!p.def.secret||x!==sx||y!==sy||
+        p.map.get(x,y)!==T.EMPTY||p.map.get(x,y-1)!==T.EMPTY)return null;
+      return new RetakeTrace();
+    }
     case 'chalkEcho': {
       const [sx,sy]=CHALK_LAYOUT.observer;
       if(!expedition||atlas||p.rush||!isAuthoredChalk(p.def)||!p.def.secret||x!==sx||y!==sy||

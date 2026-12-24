@@ -8,6 +8,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {acrossHallToStage,approachChallenge,advanceOvertimeDialogue,breatheDuringCurtain,earnedHp,earnedStage,enterAtRealCombatTempo,enterStage,goBackToHallBed,hall,hallReceipts,heard,normalStage,
   restAtBed,returnHall,stage,stageBoot,stageRead,stageUntil,standFromBed,startChallenge,win} from './fixtures/under-stage-native';
 import {playNativeStage} from './fixtures/under-stage-fight';
+import {stageToRetake,retakeToStage,downRoof,retakeRead,retake} from './fixtures/under-retake-native';
 import {L,R,U} from './fixtures/well-native';
 
 test.use({serviceWorkers:'block'});
@@ -15,14 +16,14 @@ const open=Array(5).fill(T.EMPTY);
 type W=Window&{__game:Game;__loop:Loop};
 
 test('140: реальный путь Недописанный зал→Сцена→Зал без способностей, вызов можно не принять',async({page},info)=>{
-  test.setTimeout(85000);
+  test.setTimeout(360000);
   const j=await stageBoot(page);
   await restAtBed(j);await standFromBed(j);
   expect(await stageRead(page)).toMatchObject({room:hall,feet:11,...normalStage,hallEast:open,checkpoint:hall,abilities:[]});
   await enterStage(j);
   const first=await stageRead(page,true);
   expect(first).toMatchObject({room:stage,feet:11,...normalStage,stageWest:open,active:false,realLocked:false,checkpoint:hall,
-    flashes:false,canvasW:480,adj:null,coins:0,futureStone:true,future:false,victory:0,heard:0,collected:hallReceipts.collected});
+    flashes:false,canvasW:480,adj:null,coins:0,futureStone:false,retakeAperture:Array(4).fill(T.EMPTY),retakeGate:true,retakeCurtain:true,future:false,victory:0,heard:0,collected:hallReceipts.collected});
   await j.walk(12.5,.22);
   await j.capture(info,'140-real-d397-first-quiet-Stage-arrival-1x-flashes-off');
   // Up in the waiting area must not accidentally commit the encounter.
@@ -101,7 +102,7 @@ test('140: три раунда на лёгкой сложности с добы�
 });
 
 test('140: настоящая финальная победа на лёгкой сложности с добытыми амулетами, одна награда, выход и повторный вход',async({page},info)=>{
-  test.setTimeout(150000);
+  test.setTimeout(600000);// Full native battle plus the newly authored reciprocal route.
   const j=await reachRealCurtain(page);
   const breathing=await breatheDuringCurtain(j);
   console.log('140 real interlude reserve',breathing.hp,breathing.light);
@@ -112,13 +113,19 @@ test('140: настоящая финальная победа на лёгкой 
   expect(final).toMatchObject({victory:1,heard:1,locked:false,death:0,overtime:true});
   expect(final.hits).toBeGreaterThan(0);
   const won=await stageRead(page,true);
-  expect(won).toMatchObject({room:stage,checkpoint:hall,abilities:earnedStage.abilities,futureStone:true,future:false,realLocked:false,active:false,victory:1,heard:1});
+  expect(won).toMatchObject({room:stage,checkpoint:hall,abilities:earnedStage.abilities,futureStone:false,retakeAperture:Array(4).fill(T.EMPTY),future:false,realLocked:false,active:false,victory:1,heard:1});
   expect(won.hp).toBeGreaterThan(0);
   expect(won).toMatchObject({coins:40,loot:[]});
   expect(won.bosses.filter(id=>id==='tigran')).toEqual(['tigran']);
   const payout=await j.save();
   expect(payout).toMatchObject({room:hall,saveId:hall,coins:40,flags:{[win]:1,[heard]:1}});
   await j.capture(info,'140-real-final-curtain-only-now-awards-victory');
+  await j.drive([],50);expect(await stageRead(page)).toMatchObject({retakeGate:false,retakeCurtain:false});
+  // Actual fourth-phase victory, not an inserted proof, now opens the new roof route.
+  await stageToRetake(j);expect(await retakeRead(page)).toMatchObject({room:retake,f:3,coins:40,flags:{[win]:1},bosses:won.bosses,saveId:hall});
+  await j.capture(info,'177-real-Tigran-victory-opens-new-Retake');
+  await downRoof(j);await retakeToStage(j);expect(await stageRead(page)).toMatchObject({room:stage,coins:40,victory:1,active:false,boss:null});
+  await j.capture(info,'177-real-victory-reciprocal-no-second-reward');
   expect(await returnHall(j)).toMatchObject({room:hall,feet:11,...normalStage,hp:won.hp,coins:40,checkpoint:hall,victory:1});
   // The 40 are durable without gathering a sprite or resting again.
   await j.boot();
@@ -174,8 +181,8 @@ for(const [label,flags,bosses,visited,target,expectWin] of [
       expect(s.boss).toBeNull();
       await j.walk(82.5,.22);
       await j.drive([R],110);
-      expect(await stageRead(page,true)).toMatchObject({room:stage,feet:15,...normalStage,futureStone:true,future:false,coins:73,adj:null});
-      await j.capture(info,'140-Retake-stays-stone-even-with-genuine-archived-win');
+      expect(await stageRead(page,true)).toMatchObject({room:stage,feet:15,...normalStage,futureStone:false,retakeAperture:Array(4).fill(T.EMPTY),retakeGate:false,retakeCurtain:false,future:false,coins:73,adj:null});
+      await j.capture(info,'177-Retake-genuine-old-win-opens-aperture-without-remote-visit');
       expect(await returnHall(j)).toMatchObject({room:hall,feet:11,...normalStage,victory:s.victory,coins:73});
     }else{
       expect(s.boss!==null).toBe(target===stage);

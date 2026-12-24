@@ -17,6 +17,8 @@ import { isBrightEnding, isPriceEnding, PRICE_FINALE, type PriceEnding } from '.
 import { ENDING } from '../game/lore';
 import { writeSlot } from '../game/save';
 import { completion, formatTime } from '../game/completion';
+import { underWavesCompleted } from '../story/expedition-under-waves';
+import { drawUnderWavesCredit } from '../gfx/under-waves-credit';
 
 const epilogue = (s: SaveData): string[] => [s.flags['song:all'] ? ENDING.song : ENDING.noSong, ...ENDING.epilogue];
 /** Титры: заголовок и строка, или ряд портретов (id жителя и короткое имя), или стражи. */
@@ -73,6 +75,7 @@ export class Ending implements Scene {
   readonly text: string[][];
   readonly isTrue: boolean;
   readonly variant: PriceEnding | null;
+  readonly spectatorCredit: boolean;
   constructor(
     readonly game: Game,
     readonly save: SaveData,
@@ -80,6 +83,7 @@ export class Ending implements Scene {
     authoredHisorThrone=false,
   ) {
     this.variant = isPriceEnding(save.ending) ? save.ending : null;
+    this.spectatorCredit = authoredHisorThrone && this.variant!==null && underWavesCompleted(save);
     this.isTrue = isBrightEnding(save);
     // портреты жителей для титров: в концовку могли прийти, не встретив никого в этой сессии
     void import('../game/entities/npcs').then((m) => m.registerCast());
@@ -301,6 +305,10 @@ export class Ending implements Scene {
         if ('sub' in c) wrapText(c.sub, 380).forEach((l, k) => drawText(ctx, l, VIEW_W / 2, 56 + k * 12 + rise, { align: 'center' }));
         else if ('cast' in c) this.cast(ctx, c.cast, lt, a, rise);
         else this.guards(ctx, lt, a, rise);
+        // The optional theatre witness sits within the existing last credit;
+        // it does not add duration or participate in the ending's conditions.
+        if(this.spectatorCredit&&ci===CREDITS.length-1)
+          drawUnderWavesCredit(ctx,VIEW_W/2,76+rise,this.game.settings.lang);
       }
       ctx.globalAlpha = 1;
       return;

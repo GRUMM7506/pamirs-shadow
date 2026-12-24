@@ -12,6 +12,7 @@ export function getLang(): Lang {
 const DICT: Record<string, [tg: string, en: string]> = {
   '4.0 · Экспедиция · отдельные слоты': ['4.0 · Экспедитсия · ҷойҳои ҷудо', '4.0 · Expedition · separate saves'],
   'Подсказки пути': ['Роҳнамо', 'Route guidance'],
+  'Слот изменился. Выбери заново.': ['Ҷойи сабт тағйир ёфт. Аз нав интихоб кун.', 'Save slot changed. Choose again.'],
   'Выбор можно изменить в паузе.': ['Ин интихобро дар таваққуф иваз кардан мумкин.', 'You can change this in the pause menu.'],
   'Подсказки не меняют сложность и управление.': ['Роҳнамо душворӣ ва идораро иваз намекунад.', 'Guidance does not change difficulty or controls.'],
   'Неоновый Душанбе': ['Душанбеи неонӣ', 'Neon Dushanbe'],
