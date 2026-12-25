@@ -1,3 +1,5 @@
+import {RIM_RIDGE_LAYOUT} from '../world/ridge-route';
+import {RimRidgeTrial,ridgeTrialMounted} from './entities/rim-ridge-trial';
 import {FannPaperTrial,paperTrialMounted} from './entities/fann-paper-trial';
 import {FANN_PAPER_LAYOUT} from '../world/paper-route';
 import {TugaiWhisperTrial,whisperTrialMounted} from './entities/tugai-whisper-trial';
@@ -230,6 +232,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'rimRidgeTrial': {
+      const [sx,sy]=RIM_RIDGE_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='rimRidgeTrial').length!==1||!ridgeTrialMounted(p))return null;
+      return new RimRidgeTrial(p);
+    }
     case 'fannPaperTrial': {
       const [sx,sy]=FANN_PAPER_LAYOUT.control;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='fannPaperTrial').length!==1||!paperTrialMounted(p))return null;

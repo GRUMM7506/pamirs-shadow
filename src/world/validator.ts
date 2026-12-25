@@ -1,3 +1,5 @@
+import {RIM_RIDGE_LAYOUT as RIDGE_LAYOUT,RIM_RIDGE_APPROACH,RIM_RIDGE_ROOM,isAuthoredRimRidge} from './ridge-route';
+import {replayRidge,replayRidgeReturn} from './ridge-replay';
 import {FANN_PAPER_LAYOUT as PAPER_LAYOUT,FANN_PAPER_ROOM,isAuthoredFannPaper,FANN_PAPER_EXIT_GATE} from './paper-route';
 import {replayPaper} from './paper-replay';
 import {TUGAI_WHISPER_LAYOUT as WHISPER_LAYOUT,TUGAI_WHISPER_ROOM,isAuthoredTugaiWhisper,TUGAI_WHISPER_EXIT_GATE} from './whisper-route';
@@ -788,6 +790,12 @@ export function validateWorld(
       if(isAuthoredFannPaper(r.def)&&replayPaper(r.def,parseRoom(r.def).map))
         keyItems.push({room:ri,x,y,key:'flag:'+FANN_PAPER_EXIT_GATE,need:['flag:boss:leopard','flag:'+HISOR_WATCH_CHANGE_KEPT,'flag:'+HL.done],standAll:[PAPER_LAYOUT.control,PAPER_LAYOUT.page,PAPER_LAYOUT.latch]});
       else errors.push(`${r.def.id}: лампа, лист и нижний засов не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_RIDGE_ROOM){
+      const [x,y]=RIDGE_LAYOUT.read;
+      if(isAuthoredRimRidge(r.def)&&replayRidge(r.def,parseRoom(r.def).map,new Set<Ability>(['wall'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_RIDGE_APPROACH,need:['ab:wall','flag:boss:dev'],standAll:[RIDGE_LAYOUT.control,RIDGE_LAYOUT.read]});
+      else errors.push(`${r.def.id}: два настоящих отскока и прыжок с разбега не подтверждены реальным вводом`);
     }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,
@@ -1830,6 +1838,17 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
     if(from===undefined||to===undefined)return;
     if(replayCoin(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+  });
+
+  // Actual directed squeeze/jump proof and independent dry reverse escape.
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimRidge(r.def))return;
+    const [sx,sy]=RIDGE_LAYOUT.control,[mx,my]=RIDGE_LAYOUT.read;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('wall')&&keys.has('flag:boss:dev')&&from!==undefined&&to!==undefined&&replayRidge(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const ribs=vrooms.findIndex(v=>v.def.id==='v_ribs');
+    const [rx,ry]=RIDGE_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${ribs}|g|75,18,0`);
+    if(ribs>=0&&escape!==undefined&&land!==undefined&&replayRidgeReturn(r.def,vrooms[ribs]!.def,ab))g.edge(escape,land);
   });
 
   // прогулка влево/вправо

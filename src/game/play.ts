@@ -1,3 +1,7 @@
+import {rimRidgeArchitecture} from '../gfx/expedition-varzob-ridge';
+import {RIM_RIDGE_ROOM,isAuthoredRimRidge} from '../world/ridge-route';
+import {ridgePair,ridgeLinked,ridgeTraversal,ridgeCrossing,ridgeArchive,ridgeFallback} from '../story/expedition-ridge-route';
+import {RimRidgeTrial} from './entities/rim-ridge-trial';
 import {FANN_PAPER_ROOM,isAuthoredFannPaper} from '../world/paper-route';
 import {fannPaperArchitecture} from '../gfx/expedition-fann-paper';
 import {paperPair,paperAllows,paperLinked,paperCrossing,paperCheckpoint} from '../story/expedition-paper-route';
@@ -603,6 +607,7 @@ const AIR_SETTLE = 460;
 
 export class Play implements Scene, PlayerHost {
   /** Synchronous receiving-gate authorization only for an actual paid Moor transfer. */
+  ridgeReturnArrival=false;
   moorFareArrival=false;
   readonly id = 'Play';
   game: Game;
@@ -805,6 +810,11 @@ export class Play implements Scene, PlayerHost {
   event(e: PlayerEvent, x: number, y: number, dir = 0): void {
     const r = this.rng;
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimRidge(this.def))for(const actor of this.ents)if(actor instanceof RimRidgeTrial){
+      if(e==='walljump')actor.recordWallJump(this,x,y,dir);
+      else if(e==='jump')actor.recordTakeoff(this,x,y);
+      else if(e==='djump'||e==='dash'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')actor.recordInterruption(this);
+    }
     if(expedition&&!atlas&&!this.rush&&isAuthoredFannGlass(this.def)){
       for(const actor of this.ents)if(actor instanceof FannGlassTrial){
         if(e==='jump')actor.recordSurface(this,x,y);
@@ -1260,6 +1270,7 @@ export class Play implements Scene, PlayerHost {
         getRoom(MILL_SLUICE_ROOM),getRoom('l_shore')):id;
     const recoverFlume=flumeResume!==id;
     if(recoverFlume)id=this.save.room=this.save.saveId=flumeResume;
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_RIDGE_ROOM&&!ridgeArchive(this.save,getRoom(RIM_RIDGE_ROOM),getRoom(AVALANCHE_RIBS_ROOM)))id=this.save.room=this.save.saveId=ridgeFallback(this.save,getRoom(AVALANCHE_RIBS_ROOM));
     const brakeResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===BRAKE_ROOM
       ?dryingBrakeCheckpoint(this.save,getRoom(id),getRoom(AVALANCHE_RIBS_ROOM),getRoom(MILL_DRYING_ROOM),getRoom(MILL_DRIVE_ROOM)):id;
     const recoverDryingBrake=brakeResume!==id;
@@ -1507,6 +1518,7 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(ridgePair(def,next))return ridgeTraversal(def,next,this.save);
         const paperBranch=paperPair(def,next);
         if(paperBranch)return paperAllows(paperBranch,this.save)&&paperLinked(def.id===FANN_PAPER_ROOM?def:next,def.id===FANN_PAPER_ROOM?next:def,paperBranch);
         const whisperBranch=whisperPair(def,next);
@@ -1698,7 +1710,7 @@ export class Play implements Scene, PlayerHost {
       this.ents.push(new UnderLampLetter());
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredAshtWheel(def)||isAuthoredTugaiMoor(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredAshtWheel(def)||isAuthoredTugaiMoor(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredRimRidge(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1714,6 +1726,8 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const ridge=expedition&&!atlas&&!this.rush&&!!other&&ridgePair(def,other);
+        if(ridge&&other&&!ridgeLinked(def.id===RIM_RIDGE_ROOM?def:other,def.id===RIM_RIDGE_ROOM?other:def))continue;
         const paperBranch=expedition&&!atlas&&!this.rush&&other?paperPair(def,other):undefined;
         if(paperBranch&&other&&!paperLinked(def.id===FANN_PAPER_ROOM?def:other,def.id===FANN_PAPER_ROOM?other:def,paperBranch))continue;
         const whisperBranch=expedition&&!atlas&&!this.rush&&other?whisperPair(def,other):undefined;
@@ -1805,7 +1819,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          paperBranch?p=>paperAllows(paperBranch,p.save):whisperBranch?p=>whisperAllows(whisperBranch,p.save):mailbagBranch?p=>mailbagAllows(mailbagBranch,p.save):copperBranch?p=>copperAllows(copperBranch,p.save):negativeBranch?p=>negativeAllows(negativeBranch,p.save):glassBranch?p=>glassAllows(glassBranch,p.save):palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          ridge&&other?p=>ridgeTraversal(def,other,p.save):paperBranch?p=>paperAllows(paperBranch,p.save):whisperBranch?p=>whisperAllows(whisperBranch,p.save):mailbagBranch?p=>mailbagAllows(mailbagBranch,p.save):copperBranch?p=>copperAllows(copperBranch,p.save):negativeBranch?p=>negativeAllows(negativeBranch,p.save):glassBranch?p=>glassAllows(glassBranch,p.save):palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -2191,6 +2205,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      if(ridgePair(this.def,next)&&!ridgeCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       const paperBranch=paperPair(this.def,next);
       if(paperBranch&&(!paperAllows(paperBranch,this.save)||!paperCrossing(this.def,next,paperBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
@@ -2513,7 +2528,12 @@ export class Play implements Scene, PlayerHost {
     // that cannot already use the old lower Wheel checkpoint. No mill proof.
     const recordLakeWheelArrival=lakeHornBranch==='wheel'&&this.def.id===LAKE_HORN_ROOM&&next.id===CLOUD_WHEEL_ROOM&&dir==='r'&&
       cloudWheelCheckpoint(this.save)!==CLOUD_WHEEL_ROOM&&this.save.flags[LAKE_HORN_WHEEL_ENTERED]!==1;
-    if(paidMoor){
+    const ridgeInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_ROOM&&next.id===AVALANCHE_RIBS_ROOM&&ridgeCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
+    if(ridgeInbound){
+      this.ridgeReturnArrival=true;
+      try{this.loadRoom(next.id,{x:nx,y:ny},true);}
+      finally{this.ridgeReturnArrival=false;}
+    }else if(paidMoor){
       this.moorFareArrival=true;
       try{this.loadRoom(next.id,{x:nx,y:ny},true);}
       finally{this.moorFareArrival=false;}
@@ -3222,7 +3242,7 @@ export class Play implements Scene, PlayerHost {
         ? millArchitecture(this.def.id,true,this.def.rows[8]?.[59]==='.') : atlas||this.rush ? varzobStreet(this.def) : nestLedgeArchitecture(this.def,vaneRouteArchitecture(this.def,brakeRouteArchitecture(this.def,varzobStreet(this.def))));
       return addManualScenery({
         zid: 'varzob', seed: this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff),
-        items: [], architecture: linenArt(base)||undefined,
+        items: [], architecture: (!atlas&&!this.rush?rimRidgeArchitecture(this.def,getRoom(RIM_RIDGE_ROOM),getRoom(AVALANCHE_RIBS_ROOM),linenArt(base)||undefined):linenArt(base))||undefined,
       }, this.def.decorations);
     }
     if (expedition && this.def.zone === 'city') {
