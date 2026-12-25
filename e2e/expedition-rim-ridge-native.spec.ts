@@ -1,5 +1,6 @@
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
+import type {SaveData} from '../src/game/save';
 import type {Play} from '../src/game/play';
 import {auditTouches,type FannWindow} from './fann-input';
 import {captureTrack,netRaw,netWrites,watchNetWrites,safeTrack,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
@@ -31,4 +32,9 @@ test('213: actual weighted crumble catches safely and restores, early gap cannot
  await watchNetWrites(page);const j=await roadBoot(page),h=ridgeKeys(j);await roadControl(j,h);const raw=await netRaw(page),writes=await netWrites(page);
  await sixFine(j,55.5,15,h);await h([J],18);await waitRidge(j,h,[],s=>s.ground&&s.f===13,80);await waitRidge(j,h,[],s=>s.trial?.crumbleActive===false,30);await shot(j,info,'actual-crumble-open');await stay(j,h,15);await waitRidge(j,h,[],s=>s.trial?.crumbleActive===true,100);await shot(j,info,'actual-crumble-restored');
  await ridgeWall(j,h);await sixFine(j,60.5,8,h);await h([],3);await h([R,J],30);await waitRidge(j,h,[R],s=>s.ground&&s.f===15,100);await sixFine(j,55.5,15,h);expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);await earn(j,h,info);
+});
+test('213: lawful old rooted Road archive and malformed missing visit fallback, no counterfeit receipt or writes',async({browser,baseURL})=>{
+ for(const [label,extra,want] of [['lawful',{},ROAD],['no Dev',{bosses:['serpent','nahang','bronze','dark']},RIBS],['no Road visit',{visited:['l_cave','r_sogd_names','l_crown','l_beach','l_wheel','v_wall','v_roof',RIBS]},RIBS]] as const){
+  const c=await browser.newContext({baseURL,serviceWorkers:'block'});try{const page=await c.newPage();await watchNetWrites(page);const j=await roadBoot(page,extra as unknown as Partial<SaveData>);const s=await ridgeRead(page);expect(s,label).toMatchObject({room:want,...safeTrack});expect(s.flags[APPROACH]).toBeUndefined();const raw=await netRaw(page);await j.boot();expect(await ridgeRead(page)).toMatchObject({room:want,...safeTrack});expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(0);}finally{await c.close();}
+ }
 });

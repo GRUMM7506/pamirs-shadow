@@ -53,9 +53,28 @@ export async function ridgeWall(j:TrackNative,h:Stroke,hold=4){
  await sixFine(j,55.5,15,h);await h([],3);
  await waitRidge(j,h,[R,J],s=>s.wallDir===1,65);await h([R],hold);if(hold>=4)expect((await ridgeRead(j.page)).trial?.gripTicks).toBeGreaterThanOrEqual(4);await waitRidge(j,h,[L,J],s=>s.wallDir===-1,65);await h([L],hold);if(hold>=4)expect((await ridgeRead(j.page)).trial?.gripTicks).toBeGreaterThanOrEqual(4);await waitRidge(j,h,[R,J],s=>s.ground&&s.f===8,100);await h([],2);
 }
-export async function ridgeGap(j:TrackNative,h:Stroke,x=64.5){await sixFine(j,61.5,8,h);await untilTen(j,[R],s=>s.x>=x,100,h,1);await h([R,J],2);await waitRidge(j,h,[R,J],s=>s.ground&&s.f===8&&s.x>=69,120);await sixFine(j,74.5,8,h);}
+export async function ridgeGap(j:TrackNative,h:Stroke,x=64.85){await sixFine(j,61.5,8,h);await untilTen(j,[R],s=>s.x>=x,100,h,1);await h([R,J],2);await waitRidge(j,h,[R,J],s=>s.ground&&s.f===8&&s.x>=69,120);await sixFine(j,74.5,8,h);}
 export async function ridgeEarn(j:TrackNative,h:Stroke){await ridgeWall(j,h);expect((await ridgeRead(j.page)).trial).toMatchObject({wallJumps:2});await ridgeGap(j,h);expect((await ridgeRead(j.page)).trial).toMatchObject({gapWitness:true});await pressUp(j,h);expect(await ridgeRead(j.page)).toMatchObject({flags:{[APPROACH]:1},trial:{earned:true}});}
 export async function farReturn(j:TrackNative,h:Stroke){await untilTen(j,[L],s=>s.x<=67.5,100,h,1);await h([],2);await stay(j,h,15);await sixFine(j,55.5,15,h);}
 export async function endRoof(j:TrackNative,h:Stroke){await sixFine(j,74.5,8,h);for(const f of [5,3])await sixHop(j,74.5,f,h);}
 export async function endControl(j:TrackNative,h:Stroke){await sixFine(j,74.5,30,h);for(const f of [27,24,21,18,15,12])await sixHop(j,74.5,f,h);await sixFine(j,73.5,12,h);await h([],2);await untilTen(j,[J],s=>s.f<=10.95,50,h,1);await untilTen(j,[L,J],s=>s.x<=71.5,70,h,1);await stay(j,h,11);await sixFine(j,68.5,11,h);}
 export async function endReturn(j:TrackNative,h:Stroke){await untilTen(j,[R],s=>s.x>=74.5,150,h,1);await stay(j,h,12);await sixFine(j,74.5,12,h);for(const f of [15,18,21,24,27,30,32])await drop(j,h,f);await down(j,h,ROAD,3);for(const f of [5,8])await drop(j,h,f);}
+/** Actual ordinary sword fallback; never changes boss state, HP, timing, or player position. */
+export async function startCapricorn(j:TrackNative,h:Stroke){await sixFine(j,68.5,11,h);await pressUp(j,h);expect((await ridgeRead(j.page)).boss).toMatchObject({awake:true,victorious:false});}
+export async function baitCapricorn(j:TrackNative,h:Stroke){await sixFine(j,45.5,11,h);await waitRidge(j,h,[],s=>s.boss?.phase==='scratch'&&s.boss.lockedBait,250);}
+export async function swordCapricorn(j:TrackNative,h:Stroke,witness?:(name:string)=>Promise<void>){
+ let s=await ridgeRead(j.page);const initial=s.boss?.hp??0;expect(initial).toBeGreaterThan(0);
+ for(let cycle=0;cycle<12&&!s.boss?.victorious;cycle++){
+  await baitCapricorn(j,h);if(witness&&cycle===0)await witness('actual-scratch-locked-crack');
+  await sixFine(j,43.2,11,h);await h([R],1);await h([],3);
+  s=await waitRidge(j,h,[],v=>v.boss?.phase==='stagger'||v.boss?.phase==='open',140);if(witness&&cycle===0)await witness('actual-crack-stagger');
+  for(let n=0;n<180&&!s.boss?.victorious&&(s.boss?.phase==='stagger'||s.boss?.phase==='open');n++){
+   if(s.attackCd<=0&&s.hitstop===0){await h([A],1);await h([],1);}else await h([],1);s=await ridgeRead(j.page);
+  }
+  if(!s.boss?.victorious){await waitRidge(j,h,[],v=>v.boss?.phase==='recover'||v.boss?.phase==='idle'||v.boss?.phase==='scratch',120);s=await ridgeRead(j.page);}
+ }
+ expect(s.boss).toMatchObject({victorious:true,hp:0});expect(s.boss?.nativeHits).toBeGreaterThan(0);expect(s.boss?.crackCharges).toBeGreaterThan(0);return s;
+}
+export async function pogoCapricorn(j:TrackNative,h:Stroke){
+ await baitCapricorn(j,h);await sixHop(j,41.5,8,h);await waitRidge(j,h,[],s=>s.boss?.phase==='stagger',100);await waitRidge(j,h,[R],s=>s.x>=43.5&&!s.ground&&s.vy>0,100);await h([R,D,A],1);const s=await waitRidge(j,h,[R,D],s=>(s.boss?.nativePogos??0)>0,15);expect(s.boss?.phase).toBe('open');expect(s.vy).toBeLessThan(0);return s;
+}
