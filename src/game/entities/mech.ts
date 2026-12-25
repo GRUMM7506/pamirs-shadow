@@ -1,3 +1,7 @@
+import {PAMIR_TRACK08_ROOM} from '../../world/pamir-track08-route';
+import {trackEightGateFace,trackEightGateProof} from '../../story/expedition-pamir-track-eight-route';
+import {PAMIR_TRACK07_ROOM} from '../../world/pamir-track07-route';
+import {trackSevenGateFace,trackSevenGateProof} from '../../story/expedition-pamir-track-seven-route';
 import {PAMIR_TRACK06_ROOM} from '../../world/pamir-track06-route';
 import {trackSixGateFace,trackSixGateProof} from '../../story/expedition-pamir-track-six-route';
 import {PAMIR_TRACK05_ROOM} from '../../world/pamir-track05-route';
@@ -245,6 +249,10 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
       if(flag===PAMIR_TRACK_GATE){
+        const eight=trackEightGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM));
+        if(eight!==undefined)return eight;
+        const seven=trackSevenGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM));
+        if(seven!==undefined)return seven;
         const six=trackSixGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM));
         if(six!==undefined)return six;
         const five=trackFiveGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM));
@@ -477,7 +485,9 @@ export class Gate extends Entity {
           trackThreeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM))===true||
           trackFourGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM))===true||
           trackFiveGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM))===true||
-          trackSixGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM))===true);
+          trackSixGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM))===true||
+          trackSevenGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM))===true||
+          trackEightGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM))===true);
       const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
@@ -561,7 +571,9 @@ export class Gate extends Entity {
           trackThreeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM))===true||
           trackFourGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM))===true||
           trackFiveGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM))===true||
-          trackSixGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM))===true);
+          trackSixGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM))===true||
+          trackSevenGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM))===true||
+          trackEightGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM))===true);
             const lit = track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
             ctx.fillStyle = '#111622';
             ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);

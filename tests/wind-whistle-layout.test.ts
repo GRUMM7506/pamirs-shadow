@@ -181,10 +181,14 @@ test('installed Sail, Whistle, Bowl and Rear preserve their paired openings and 
     ['p_track_05','p_track_04',3,0,4,false,'all:ab:hook,boss:leopard'],
     ['p_track_05','p_track_06',1,3,3,true,'all:ab:hook,boss:leopard'],
     ['p_track_06','p_track_05',0,-1,3,true,'all:ab:hook,boss:leopard'],
+    ['p_track_06','p_track_07',2,3,3,true,'all:ab:hook,boss:leopard'],
+    ['p_track_07','p_track_06',2,-1,3,true,'all:ab:hook,boss:leopard'],
+    ['p_track_07','p_track_08',-1,2,4,false,'all:ab:hook,boss:leopard'],
+    ['p_track_08','p_track_07',4,1,4,false,'all:ab:hook,boss:leopard'],
   ] as const){
     const openings=previewOpenings(by(a),by(b),i,j);
     expect(openings).toHaveLength(count);
     expect(openings.every(o=>o.verticalTravel===vertical&&o.gates.join('|')===gate)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>['p_track_07','p_rope'].includes(r.id))).toBe(false);
+  expect(EXPEDITION.some(r=>['p_track_09','p_rope','rim_wind_road'].includes(r.id))).toBe(false);
 });

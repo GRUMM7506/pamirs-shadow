@@ -1,3 +1,7 @@
+import {PamirTrackShadow,trackShadowMounted} from './entities/pamir-track-shadow';
+import {PAMIR_TRACK08_LAYOUT} from '../world/pamir-track08-route';
+import {PamirTrackContinuous,trackContinuousMounted} from './entities/pamir-track-continuous';
+import {PAMIR_TRACK07_LAYOUT} from '../world/pamir-track07-route';
 import {PamirTrackRings,trackRingsMounted} from './entities/pamir-track-rings';
 import {PAMIR_TRACK06_LAYOUT} from '../world/pamir-track06-route';
 import {PamirTrackIceRebound,trackIceReboundMounted} from './entities/pamir-track-ice-rebound';
@@ -202,6 +206,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'pamirTrackShadow': {
+      const [sx,sy]=PAMIR_TRACK08_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='pamirTrackShadow').length!==1||!trackShadowMounted(p))return null;
+      return new PamirTrackShadow();
+    }
+    case 'pamirTrackContinuous': {
+      const [sx,,sy]=PAMIR_TRACK07_LAYOUT.facet;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='pamirTrackContinuous').length!==1||!trackContinuousMounted(p))return null;
+      return new PamirTrackContinuous();
+    }
     case 'pamirTrackRings': {
       const [sx,sy]=PAMIR_TRACK06_LAYOUT.control;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||

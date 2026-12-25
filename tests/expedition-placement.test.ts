@@ -1,3 +1,4 @@
+import {PAMIR_TRACK07_LAYOUT,isAuthoredPamirTrack07} from '../src/world/pamir-track07-route';
 import {PAMIR_TRACK05_LAYOUT,isAuthoredPamirTrack05} from '../src/world/pamir-track05-route';
 import {RETAKE_LAYOUT,isAuthoredRetake} from '../src/world/retake-route';
 import {WOOL_FOLD_GATE} from '../src/world/wool-route';
@@ -217,6 +218,18 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)],label)
           .toEqual([T.FAKE,T.FAKE,T.SOLID]);
         expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
+      if(isAuthoredPamirTrack07(room)&&e.type==='pamirTrackContinuous'){
+        // Continuous-series strike collider is physically mounted on the
+        // actual narrow wall/facet, not in a free-standing actor tile.
+        const [l,r,f]=PAMIR_TRACK07_LAYOUT.facet;
+        expect([e.x,e.y,e.w],label).toEqual([l,f,r-l+1]);
+        expect(ents.filter(o=>o.type===e.type),label).toHaveLength(1);
+        for(let x=l;x<=r;x++){
+          expect([map.get(x,f-2),map.get(x,f-1),map.get(x,f),map.get(x,f+1)],label)
+            .toEqual([T.EMPTY,T.EMPTY,T.ICE,T.SOLID]);
+        }
         continue;
       }
       if(isAuthoredPamirTrack05(room)&&e.type==='pamirTrackIceRebound'){

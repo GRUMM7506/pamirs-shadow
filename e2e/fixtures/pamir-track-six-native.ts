@@ -21,7 +21,7 @@ export async function lawfulTrackFive(page:Page,fromFour=false){
  const j=await oldTrackFive(page);await isolateTrackKit(page,true);return j;
 }
 export function trackSixRead(page:Page,rects:readonly Rect[]=[],render=false){
- return page.evaluate(({rects,render,TRACK7,ROPE})=>{
+ return page.evaluate(({rects,render,ROPE})=>{
   const g=(window as unknown as W).__game,p=g.scene as Play,h=p.player;
   if(render)g.render(1);
   const aim=h.aimAnchor(p);
@@ -40,8 +40,8 @@ export function trackSixRead(page:Page,rects:readonly Rect[]=[],render=false){
    tiles:rects.map(([x,y,w,h])=>Array.from({length:w*h},(_,i)=>p.map.get(x+i%w,y+Math.floor(i/w)))),
    preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null,
    toast:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,stops:(p.def.ents??[]).filter(e=>e.type==='save').length,
-   futureMarkers:p.ents.filter(e=>'to'in e&&(e.to===TRACK7||e.to===ROPE)).length};
- },{rects,render,TRACK7,ROPE});
+   futureMarkers:p.ents.filter(e=>'to'in e&&e.to===ROPE).length};
+ },{rects,render,ROPE});
 }
 export type TrackSixState=Awaited<ReturnType<typeof trackSixRead>>;
 export async function untilSix(j:TrackNative,keys:string[],want:(s:TrackSixState)=>boolean,limit:number,stroke:Stroke=j.drive,step=3){

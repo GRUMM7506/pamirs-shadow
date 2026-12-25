@@ -3,7 +3,7 @@ import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {BOSS,HOOK,oldBosses,historic,oldHistory,oldFlags,safeTrack,netRaw,netWrites,watchNetWrites,trackGate,rawOpen,revokeTrackProof,restoreTrackProof,captureTrack,riseTrack,continuousTrackKeys,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
 import {oldTrackFive,trackFiveRead,fiveInitial} from './fixtures/pamir-track-five-native';
-import {BACK,TRACK,TRACK2,TRACK3,TRACK4,TRACK5,TRACK6,TRACK7,BEACON,D,L,R,J,U,T,C,oldTrackSix,trackSixRead,lawfulTrackFive,fiveToMouth,fiveToSix,sixToControl,sixControlToRoof,sixToFive,fiveMouthReturn,sixInventory,sixInitial,untilSix,sixFine,ringsRetry,ringStart,ringFirst,ringSecond} from './fixtures/pamir-track-six-native';
+import {BACK,TRACK,TRACK2,TRACK3,TRACK4,TRACK5,TRACK6,TRACK7,BEACON,D,L,R,J,U,C,oldTrackSix,trackSixRead,lawfulTrackFive,fiveToMouth,fiveToSix,sixToControl,sixControlToRoof,sixToFive,fiveMouthReturn,sixInventory,sixInitial,untilSix,sixFine,ringsRetry,ringStart,ringFirst,ringSecond} from './fixtures/pamir-track-six-native';
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 
 test('197: genuine old Track Five independent Continue and strict sixth rooted visits from both historical Bowl and Beacon, no forged Hook or Leopard',async({browser,baseURL})=>{
@@ -57,13 +57,13 @@ for(const missing of ['hook','leopard'] as const)test('197: actual prior ice bot
  expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
 });
 
-test('197: genuine old lawful Track Five lower ordinary route without Pogo proof and real reciprocal Hook-only paired rings travel, future Track Seven still stone',async({page},info)=>{
+test('197: genuine old lawful Track Five lower ordinary route without Pogo proof and real reciprocal Hook-only paired rings travel, new strict Track Seven bottom and future route sealed',async({page},info)=>{
  await watchNetWrites(page);const j=await lawfulTrackFive(page,true),raw=await netRaw(page),writes=await netWrites(page),old=await trackSixRead(page);
  await fiveToMouth(j);expect((await trackFiveRead(page))).toMatchObject({room:TRACK5,f:47,...safeTrack,actor:fiveInitial});
  await captureTrack(j,info,'197-actual-old-ice-catch-new-bottom-mouth');
  await fiveToSix(j);const entered=await trackSixRead(page,[FACES.six,FACES.seven],true);
  expect(entered).toMatchObject({room:TRACK6,f:3,...safeTrack,abilities:['hook'],shape:'111/001/001',stops:0,futureMarkers:0,actor:sixInitial});
- expect(entered.tiles).toEqual([rawOpen(FACES.six),Array(4).fill(T.SOLID)]);expect(entered.gates).toContainEqual(trackGate(FACES.six,false));expect(entered.visits).not.toContain(TRACK7);
+ expect(entered.tiles).toEqual([rawOpen(FACES.six),rawOpen(FACES.seven)]);expect(entered.gates).toContainEqual(trackGate(FACES.six,false));expect(entered.gates).toContainEqual(trackGate(FACES.seven,false));expect(entered.visits).not.toContain(TRACK7);
  expect(entered.anchors).toEqual([[48.5,7.5,true],[57.5,9.5,true]]);
  await captureTrack(j,info,'197-actual-first-paired-rings-roof-arrival');
  await sixToControl(j);await captureTrack(j,info,'197-actual-two-true-mounted-ring-anchors');

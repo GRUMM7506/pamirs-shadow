@@ -1,8 +1,16 @@
+import {PamirTrackShadow} from './entities/pamir-track-shadow';
+import {PAMIR_TRACK08_ROOM,isAuthoredPamirTrack08} from '../world/pamir-track08-route';
+import {trackEightPair,trackEightLinked,trackEightCrossing,trackEightCheckpoint} from '../story/expedition-pamir-track-eight-route';
+import {PamirTrackContinuous} from './entities/pamir-track-continuous';
+import {PAMIR_TRACK07_ROOM,isAuthoredPamirTrack07} from '../world/pamir-track07-route';
+import {trackSevenPair,trackSevenLinked,trackSevenCrossing,trackSevenCheckpoint} from '../story/expedition-pamir-track-seven-route';
 import {PamirTrackRings} from './entities/pamir-track-rings';
 import {PAMIR_TRACK06_ROOM,isAuthoredPamirTrack06} from '../world/pamir-track06-route';
 import {trackSixPair,trackSixLinked,trackSixCrossing,trackSixCheckpoint} from '../story/expedition-pamir-track-six-route';
 import {pamirTrackIceReboundArchitecture} from '../gfx/expedition-pamir-ice-rebound';
 import {pamirTrackRingsArchitecture} from '../gfx/expedition-pamir-rings';
+import {pamirTrackContinuousArchitecture} from '../gfx/expedition-pamir-continuous';
+import {pamirTrackShadowArchitecture} from '../gfx/expedition-pamir-shadow';
 import {PamirTrackIceRebound} from './entities/pamir-track-ice-rebound';
 import {PAMIR_TRACK05_ROOM,isAuthoredPamirTrack05} from '../world/pamir-track05-route';
 import {trackFivePair,trackFiveLinked,trackFiveCrossing,trackFiveCheckpoint} from '../story/expedition-pamir-track-five-route';
@@ -741,6 +749,8 @@ export class Play implements Scene, PlayerHost {
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
     switch (e) {
       case 'jump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack08(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackShadow)e.recordTakeoff(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack05(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackIceRebound)e.recordTakeoff(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack04(this.def))
@@ -759,6 +769,10 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('jump');
         break;
       case 'djump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack08(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackShadow)e.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack07(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackContinuous)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack06(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackRings)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack05(this.def))
@@ -772,6 +786,10 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('djump');
         break;
       case 'walljump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack08(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackShadow)e.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack07(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackContinuous)e.recordWallJump(this,x,y,dir);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack06(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackRings)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack05(this.def))
@@ -801,6 +819,10 @@ export class Play implements Scene, PlayerHost {
         }
         break;
       case 'dash':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack08(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackShadow)e.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack07(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackContinuous)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack06(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackRings)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack05(this.def))
@@ -812,6 +834,10 @@ export class Play implements Scene, PlayerHost {
         if (++this.dashesN === 4 && !this.rush && !this.bossActive) this.hintOnce('hint:thrust', 'Удар в рывке ({attack}) — выпад сквозь врага.', '#9ae8ff');
         break;
       case 'blink':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack08(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackShadow)e.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack07(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackContinuous)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack06(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackRings)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack05(this.def))
@@ -821,6 +847,10 @@ export class Play implements Scene, PlayerHost {
         this.dashesN++;
         break;
       case 'hook':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack08(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackShadow)e.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack07(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackContinuous)e.recordHook(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack06(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackRings)e.recordHook(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack05(this.def))
@@ -854,6 +884,8 @@ export class Play implements Scene, PlayerHost {
         this.toastMsg('Нужен воздух! Всплывай.', '#9ae8ff');
         break;
       case 'pogo':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack08(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackShadow)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack06(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackRings)e.recordInterruption(this);
         break;
@@ -938,7 +970,9 @@ export class Play implements Scene, PlayerHost {
         id===PAMIR_TRACK03_ROOM?trackThreeCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM)):
         id===PAMIR_TRACK04_ROOM?trackFourCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM)):
         id===PAMIR_TRACK05_ROOM?trackFiveCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM)):
-        id===PAMIR_TRACK06_ROOM?trackSixCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM)):id):id;
+        id===PAMIR_TRACK06_ROOM?trackSixCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM)):
+        id===PAMIR_TRACK07_ROOM?trackSevenCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM)):
+        id===PAMIR_TRACK08_ROOM?trackEightCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM)):id):id;
     const recoverTrack=trackResume!==id;
     if(recoverTrack)id=this.save.room=this.save.saveId=trackResume;
     const stepNeighbors={rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)};
@@ -1300,6 +1334,8 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(trackEightPair(def,next))return trackAllows(this.save)&&trackEightLinked(def.id===PAMIR_TRACK07_ROOM?def:next,def.id===PAMIR_TRACK08_ROOM?def:next);
+        if(trackSevenPair(def,next))return trackAllows(this.save)&&trackSevenLinked(def.id===PAMIR_TRACK06_ROOM?def:next,def.id===PAMIR_TRACK07_ROOM?def:next);
         if(trackSixPair(def,next))return trackAllows(this.save)&&trackSixLinked(def.id===PAMIR_TRACK05_ROOM?def:next,def.id===PAMIR_TRACK06_ROOM?def:next);
         if(trackFivePair(def,next))return trackAllows(this.save)&&trackFiveLinked(def.id===PAMIR_TRACK04_ROOM?def:next,def.id===PAMIR_TRACK05_ROOM?def:next);
         if(trackFourPair(def,next))return trackAllows(this.save)&&trackFourLinked(def.id===PAMIR_TRACK03_ROOM?def:next,def.id===PAMIR_TRACK04_ROOM?def:next);
@@ -1480,6 +1516,8 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const trackSeven=expedition&&!atlas&&!this.rush&&other?trackSevenPair(def,other):false;
+        if(trackSeven&&other&&(!trackAllows(this.save)||!trackSevenLinked(def.id===PAMIR_TRACK06_ROOM?def:other,def.id===PAMIR_TRACK07_ROOM?def:other)))continue;
         const trackSix=expedition&&!atlas&&!this.rush&&other?trackSixPair(def,other):false;
         if(trackSix&&other&&(!trackAllows(this.save)||!trackSixLinked(def.id===PAMIR_TRACK05_ROOM?def:other,def.id===PAMIR_TRACK06_ROOM?def:other)))continue;
         const trackFour=expedition&&!atlas&&!this.rush&&other?trackFourPair(def,other):false;
@@ -1547,7 +1585,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -1931,6 +1969,14 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    if(expedition&&!atlas&&!this.rush&&trackEightPair(this.def,next)&&
+      (!trackAllows(this.save)||!trackEightCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+    }
+    if(expedition&&!atlas&&!this.rush&&trackSevenPair(this.def,next)&&
+      (!trackAllows(this.save)||!trackSevenCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
     }
     if(expedition&&!atlas&&!this.rush&&trackSixPair(this.def,next)&&
       (!trackAllows(this.save)||!trackSixCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
@@ -2834,7 +2880,9 @@ export class Play implements Scene, PlayerHost {
     const overhangArt=expedition&&!atlas&&!this.rush?pamirTrackOverhangArchitecture(this.def,getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),mittenArt||undefined):mittenArt;
     const iceReboundArt=expedition&&!atlas&&!this.rush?pamirTrackIceReboundArchitecture(this.def,getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),overhangArt||undefined):overhangArt;
     const ringsArt=expedition&&!atlas&&!this.rush?pamirTrackRingsArchitecture(this.def,getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM),iceReboundArt||undefined):iceReboundArt;
-    const sumpArt=expedition&&!atlas&&!this.rush?fannSumpArchitecture(this.def,getRoom(FANN_SUMP_ROOM),getRoom(FANN_BELLOWS_ROOM),ringsArt||undefined):ringsArt;
+    const continuousArt=expedition&&!atlas&&!this.rush?pamirTrackContinuousArchitecture(this.def,getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM),ringsArt||undefined):ringsArt;
+    const shadowArt=expedition&&!atlas&&!this.rush?pamirTrackShadowArchitecture(this.def,getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM),continuousArt||undefined):continuousArt;
+    const sumpArt=expedition&&!atlas&&!this.rush?fannSumpArchitecture(this.def,getRoom(FANN_SUMP_ROOM),getRoom(FANN_BELLOWS_ROOM),shadowArt||undefined):shadowArt;
     const toolsArt=expedition&&!atlas&&!this.rush?fannToolsArchitecture(this.def,getRoom(FANN_TOOLS_ROOM),getRoom(FANN_SUMP_ROOM),sumpArt||undefined):sumpArt;
     const pipeArt=expedition&&!atlas&&!this.rush?fannPipeArchitecture(this.def,getRoom(FANN_PIPE_ROOM),{tools:getRoom(FANN_TOOLS_ROOM),siphon:getRoom(FANN_SIPHON_ROOM)},toolsArt||undefined):toolsArt;
     const chainArt=expedition&&!atlas&&!this.rush?fannChainArchitecture(this.def,getRoom(FANN_CHAIN_ROOM),getRoom(FANN_BUCKET_ROOM),pipeArt||undefined):pipeArt;
