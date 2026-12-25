@@ -1,3 +1,7 @@
+import {coinPair,coinLinked} from '../story/expedition-coin-route';
+import {RUINS_COIN_ROOM} from '../world/coin-route';
+import {palmPair,palmLinked} from '../story/expedition-palm-route';
+import {RUINS_PALM_ROOM} from '../world/palm-route';
 import {closetPair,closetLinked} from '../story/expedition-asht-closet-route';
 import {ASHT_CLOSET_ROOM} from '../world/asht-closet-route';
 import {linenPair,linenLinked} from '../story/expedition-linen-route';
@@ -354,7 +358,11 @@ export class AdjacentCells {
       const linenBranch=this.authoredRouteScenery?linenPair(room,next):undefined;
       const closetBranch=this.authoredRouteScenery?closetPair(room,next):undefined;
       const visitedClosetPair=!!closetBranch&&closetLinked(room.id===ASHT_CLOSET_ROOM?room:next,room.id===ASHT_CLOSET_ROOM?next:room,closetBranch);
-      const visitedLinenPair=visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
+      const palmBranch=this.authoredRouteScenery?palmPair(room,next):undefined;
+      const visitedPalmPair=!!palmBranch&&palmLinked(room.id===RUINS_PALM_ROOM?room:next,room.id===RUINS_PALM_ROOM?next:room,palmBranch);
+      const coinBranch=this.authoredRouteScenery?coinPair(room,next):undefined;
+      const visitedCoinPair=!!coinBranch&&coinLinked(room.id===RUINS_COIN_ROOM?room:next,room.id===RUINS_COIN_ROOM?next:room,coinBranch);
+      const visitedLinenPair=visitedCoinPair||visitedPalmPair||visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
       const routes = previewOpenings(room, visitedAshtPair||visitedLinenPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({

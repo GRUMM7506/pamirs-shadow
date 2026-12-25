@@ -12,7 +12,8 @@ import { boundaries,checkRoomShape,parseRoom,type RoomDef } from '../src/world/r
 import { validateWorld } from '../src/world/validator';
 import { previewOpenings } from '../src/world/preview-passages';
 import { MEASURE_WORKSHOP_ROOM as WORKSHOP, MEASURE_WORKSHOP_SIDESTEPS } from '../src/world/expedition-measure-workshop';
-import { MEASURE_PIVOT_GATE,MEASURE_PIVOT_PIN } from '../src/world/expedition-measure-pivot';
+import {RUINS_COIN_ROOM,RUINS_COIN_LAYOUT as COIN,RUINS_COIN_ENTRY_GATE} from '../src/world/coin-route';
+import { MEASURE_PIVOT_GATE,MEASURE_PIVOT_PIN,makeMeasurePivot } from '../src/world/expedition-measure-pivot';
 import { MEASURE as M, MEASURE_PIVOT as PIVOT } from '../src/world/market-measure';
 import { THRESHOLD } from '../src/world/panjakent-threshold';
 import { SOGD_DAYLIGHT as DAYLIGHT, SOGD_RAIL, SOGD_SHUTTERS } from '../src/world/sogd-shutters';
@@ -112,10 +113,20 @@ function descendLeft(j:Walker){
 }
 const use=(j:Walker)=>{j.tick(11);j.tick(1,'up');j.tick(1);};
 
-test('105 reciprocal independent readings, actual mount geometry, and no Coin boundary or false chamber',()=>{
+test('105 original independent readings and pin stay exact; live Coin aperture is distinct and hidden',()=>{
   expect(checkRoomShape(pivot)).toEqual([]);
   expect([pivot.x,pivot.y,pivot.footprint]).toEqual([-32,0,['10','11','10']]);
-  expect(EXPEDITION.some(r=>r.id==='r_coin')).toBe(false);
+  const coin=EXPEDITION.find(r=>r.id===RUINS_COIN_ROOM)!;
+  expect(coin.secret).toBe(true);
+  const [px,pt,pb]=COIN.pivot,[ex,et,eb]=COIN.east;
+  expect(pivot.ents?.filter(e=>e.type==='gate'&&e.flag===RUINS_COIN_ENTRY_GATE)).toEqual([{type:'gate',x:px,y:pt,w:1,h:pb-pt+1,flag:RUINS_COIN_ENTRY_GATE,style:'stone'}]);
+  expect(coin.ents?.filter(e=>e.type==='gate'&&e.flag===RUINS_COIN_ENTRY_GATE)).toEqual([{type:'gate',x:ex,y:et,w:1,h:eb-et+1,flag:RUINS_COIN_ENTRY_GATE,style:'stone'}]);
+  expect(previewOpenings(pivot,coin,-1,0)).toEqual([]);
+  expect(previewOpenings(coin,pivot,2,1).map(o=>o.gates)).toEqual(Array(4).fill([RUINS_COIN_ENTRY_GATE]));
+  const historical=makeMeasurePivot(),old=parseRoom(historical);
+  for(const b of boundaries(historical))for(let i=0;i<b.length;i++){const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
+    expect(old.map.get(x,y),`old ${x},${y}`).toBe(x===59&&y>=23&&y<=27?T.EMPTY:T.SOLID);
+  }
   for(const openings of [previewOpenings(workshop,pivot,-1,0),previewOpenings(pivot,workshop,2,1)]){
     expect(openings.length).toBeGreaterThan(0);
     expect(openings.map(o=>o.gates)).toEqual(openings.map(()=>[MEASURE_PIVOT_GATE]));
@@ -123,10 +134,11 @@ test('105 reciprocal independent readings, actual mount geometry, and no Coin bo
   const {map,ents}=parseRoom(pivot);
   for(const b of boundaries(pivot)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===59&&y>=23&&y<=27?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe(x===59&&y>=23&&y<=27||x===px&&y>=pt&&y<=pb?T.EMPTY:T.SOLID);
   }
   const {x,y}=MEASURE_PIVOT_PIN;
   expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
+  expect(ents.filter(e=>e.flag!==RUINS_COIN_ENTRY_GATE)).toEqual(old.ents);
   expect(ents.filter(e=>e.type==='marketMeasure')).toEqual([{type:'marketMeasure',x,y,part:'pin'}]);
   expect(ents.some(e=>['save','coins','secret','enemy','shrine'].includes(e.type))).toBe(false);
   const workshopMap=parseRoom(workshop).map;
@@ -215,7 +227,9 @@ test('the reciprocal maintenance door uses only the two readings and still opens
   const old=fixture(s,PIVOT);old.tick(1);
   expect(gate(old)?.solid.active).toBe(false);
   expect(acted(old).hittable).toBe(false);
-  expect(old.p.map.get(0,8)).toBe(T.SOLID);
+  expect(parseRoom(makeMeasurePivot()).map.get(0,8)).toBe(T.SOLID);
+  expect(old.p.map.get(0,8)).toBe(T.EMPTY);
+  expect(old.p.ents.find((e):e is Gate=>e instanceof Gate&&e.flag===RUINS_COIN_ENTRY_GATE)?.isOpen(old.p)).toBe(true);
   old.until(()=>old.p.def.id===WORKSHOP,90,'right');
   expect([s.flags[M.quest],s.flags[M.pin],s.flags[M.verified]]).toEqual([2,1,1]);
 });
@@ -231,7 +245,7 @@ test.each([false,true])('bounded graph reaches both rooms without requiring Pogo
       ...(pogo?[{type:'shrine',x:52,y:10,ability:'pogo'}]:[])],
   };
   let proofs:ReadonlySet<string>=new Set();
-  const report=validateWorld([approach,pivot],{start:WORKSHOP,final:PIVOT,onReach:keys=>{proofs=keys;}});
+  const report=validateWorld([approach,makeMeasurePivot()],{start:WORKSHOP,final:PIVOT,onReach:keys=>{proofs=keys;}});
   expect(report.reachableRooms).toBe(2);
   for(const key of [M.left,M.right])expect(proofs.has('flag:'+key)).toBe(true);
   for(const key of [M.pin,M.verified])expect(proofs.has('flag:'+key)).toBe(pogo);

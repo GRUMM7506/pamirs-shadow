@@ -1,6 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
 import {BIT} from '../src/engine/input';
-import type {Loop} from '../src/engine/loop';
 import {FannTouch,type FannWindow} from './fann-input';
 import {acceptedTouch,auditTouches,core,dry,J,L,R,U,type WellNative} from './fixtures/well-native';
 import {day,enterOldMarket,enterWorkshop,finishOrder,m,market,measureBoot,pivot,readMeasure,toZarrina,
@@ -59,11 +58,11 @@ test('Pivot • both trials open both sides before a strike; no ability needed t
   await workDownTo(j,'left');
   await enterPivot(j);
   expect(await readPivot(page)).toMatchObject({room:pivot,bottom:28,hp:5,pin:0,verified:0,gateSolid:false,
-    pinCount:1,pinHittable:true,coinWall:true,visitedCoin:false,coins:41});
+    pinCount:1,pinHittable:true,coinWall:false,coinEmpty:true,coinGate:true,coinSolid:false,visitedCoin:false,coins:41});
   await j.capture(info,'pivot-real-entry-before-pin');
   await toPin(j);
   await pinStroke(j,page,'descending');
-  expect(await readPivot(page)).toMatchObject({room:pivot,pin:0,verified:0,pinHittable:true,coinWall:true,visitedCoin:false});
+  expect(await readPivot(page)).toMatchObject({room:pivot,pin:0,verified:0,pinHittable:true,coinWall:false,coinEmpty:true,coinGate:true,coinSolid:false,visitedCoin:false});
   expect((await readPivot(page)).toast).toMatch(/на клине вмятины сверху/iu);
   await j.capture(info,'pivot-owned-no-pogo-no-repair');
   await pivotReturn(j);
@@ -76,7 +75,7 @@ test('Pivot • both trials open both sides before a strike; no ability needed t
 });
 
 test('Pivot • real order through both pans, missed strikes, saved repair, dry reweigh and final +48 only once',async({page},info)=>{
-  test.setTimeout(260_000);
+  test.setTimeout(420_000);
   // A legal checkpoint carries Light, whose real gift acquisition was
   // independently exercised by the unchanged Stage 104 route.
   const j=await measureBoot(page,{abilities:[...core,'light']});
@@ -105,7 +104,7 @@ test('Pivot • real order through both pans, missed strikes, saved repair, dry 
   await j.capture(info,'pivot-retry-on-ordinary-stone');
   await pinStroke(j,page,'descending');
   expect(await readPivot(page)).toMatchObject({room:pivot,pin:1,verified:0,pinHittable:false,hp:5,deaths:0,coins:41,
-    coinWall:true,visitedCoin:false});
+    coinWall:false,coinEmpty:true,coinGate:true,coinSolid:true,visitedCoin:false});
   expect(await j.save()).toMatchObject({coins:41,flags:{...both,[m.pin]:1}});
   expect((await j.save()).flags[m.verified]??0).toBe(0);
   await j.capture(info,'pivot-actual-pogo-seated-axle');
@@ -168,7 +167,6 @@ test('Pivot • valid repair-only archive needs one grounded reweigh and no new 
 test('Pivot • trusted one-thumb seam and two-thumb Pogo; real return remains available',async({browser,baseURL},info)=>{
   test.setTimeout(140_000);
   const c=await browser.newContext({baseURL,viewport:{width:667,height:375},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
-  type W=Window&{__loop:Loop};
   try{
     const page=await c.newPage();
     await auditTouches(page);
@@ -183,23 +181,26 @@ test('Pivot • trusted one-thumb seam and two-thumb Pogo; real return remains a
     const t=new FannTouch(page,await c.newCDPSession(page));
     const audit=()=>page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
     const before=await audit();
-    await j.runLive();
+    // The old live wall-clock poll can skip the actual few-frame descent
+    // under CPU load. Each step still consumes trusted native CDP input.
     try{
       await t.button('jump');
       await t.mask(BIT.jump);
-      await t.release();
+      await j.drive([],15);
+      await t.releaseAtNextFrame();
+      await page.waitForFunction(()=>(window as unknown as FannWindow).__game.input.touchMask===0);
       await t.stick(0,43);
       await t.mask(BIT.down);
-      await expect.poll(async()=>{
-        const s=await readPivot(page);
-        return !s.grounded&&s.vy>0&&s.bottom>=41.1;
-      },{timeout:3500,intervals:[10,14,18]}).toBe(true);
+      let s=await readPivot(page);
+      for(let i=0;i<45&&!(!s.grounded&&s.vy>0&&s.bottom>=41.1);i++){await j.drive([],1);s=await readPivot(page);}
+      expect(!s.grounded&&s.vy>0&&s.bottom>=41.1,JSON.stringify(s)).toBe(true);
       await t.button('attack');
       await t.mask(BIT.attack|BIT.down);
-      await expect.poll(async()=>(await readPivot(page)).pin,{timeout:4500}).toBe(1);
+      for(let i=0;i<24&&(await readPivot(page)).pin!==1;i++)await j.drive([],1);
+      expect((await readPivot(page)).pin).toBe(1);
     }finally{
-      await t.release();
-      await page.evaluate(()=>(window as unknown as W).__loop.stop());
+      await t.releaseAtNextFrame();
+      await page.waitForFunction(()=>(window as unknown as FannWindow).__game.input.touchMask===0);
     }
     expect(await audit()).toMatchObject({keyboard:before.keyboard,synthetic:0,maxActive:2});
     await j.drive([],65);

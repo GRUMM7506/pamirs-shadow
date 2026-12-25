@@ -1,3 +1,7 @@
+import {RuinsCoinTrial,coinTrialMounted} from './entities/ruins-coin-trial';
+import {RUINS_COIN_LAYOUT} from '../world/coin-route';
+import {RuinsPalmTrial,palmTrialMounted} from './entities/ruins-palm-trial';
+import {RUINS_PALM_LAYOUT} from '../world/palm-route';
 import {AshtClosetTrial,closetTrialMounted} from './entities/asht-closet-trial';
 import {ASHT_CLOSET_LAYOUT} from '../world/asht-closet-route';
 import {VarzobLinenTrial,linenTrialMounted} from './entities/varzob-linen-trial';
@@ -214,6 +218,16 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'ruinsCoinTrial': {
+      const [sx,sy]=RUINS_COIN_LAYOUT.pickup;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='ruinsCoinTrial').length!==1||!coinTrialMounted(p))return null;
+      return new RuinsCoinTrial(p);
+    }
+    case 'ruinsPalmTrial': {
+      const [sx,sy]=RUINS_PALM_LAYOUT.stance;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='ruinsPalmTrial').length!==1||!palmTrialMounted(p))return null;
+      return new RuinsPalmTrial();
+    }
     case 'ashtClosetTrial': {
       const [sx,sy]=ASHT_CLOSET_LAYOUT.hinge;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='ashtClosetTrial').length!==1||!closetTrialMounted(p))return null;

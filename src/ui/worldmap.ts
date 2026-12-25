@@ -1,3 +1,7 @@
+import {coinPair,coinLinked,coinAllows} from '../story/expedition-coin-route';
+import {RUINS_COIN_ROOM} from '../world/coin-route';
+import {palmPair,palmLinked,palmAllows} from '../story/expedition-palm-route';
+import {RUINS_PALM_ROOM} from '../world/palm-route';
 import {closetPair,closetLinked,closetAllows} from '../story/expedition-asht-closet-route';
 import {ASHT_CLOSET_ROOM} from '../world/asht-closet-route';
 import {linenPair,linenLinked,linenAllows} from '../story/expedition-linen-route';
@@ -244,6 +248,12 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       if(under&&isUnderHallPair(d.id,dr.to)&&!hallDiscovered)continue;
       if(under&&isUnderStagePair(d.id,dr.to)&&!stageDiscovered)continue;
       const other = all.get(dr.to);
+      const coinBranch=expedition&&!atlas&&!p.rush&&other?coinPair(d,other.def):undefined;
+      if(coinBranch&&other&&(!coinAllows(coinBranch,p.save)||!p.save.visited.includes(RUINS_COIN_ROOM)||
+        !coinLinked(d.id===RUINS_COIN_ROOM?d:other.def,d.id===RUINS_COIN_ROOM?other.def:d,coinBranch)))continue;
+      const palmBranch=expedition&&!atlas&&!p.rush&&other?palmPair(d,other.def):undefined;
+      if(palmBranch&&other&&(!palmAllows(palmBranch,p.save)||!p.save.visited.includes(RUINS_PALM_ROOM)||
+        !palmLinked(d.id===RUINS_PALM_ROOM?d:other.def,d.id===RUINS_PALM_ROOM?other.def:d,palmBranch)))continue;
       const closetBranch=expedition&&!atlas&&!p.rush&&other?closetPair(d,other.def):undefined;
       if(closetBranch&&other&&(!closetAllows(closetBranch,p.save)||!p.save.visited.includes(ASHT_CLOSET_ROOM)||
         !closetLinked(d.id===ASHT_CLOSET_ROOM?d:other.def,d.id===ASHT_CLOSET_ROOM?other.def:d,closetBranch)))continue;

@@ -1,3 +1,4 @@
+import {RUINS_PALM_ENTRY_GATE} from './palm-route';
 import { build, cache } from './expedition-build';
 import { THRESHOLD } from './panjakent-threshold';
 
@@ -5,7 +6,7 @@ export const SHRINE_MOUTH = 13;
 export const SHRINE_RETURN = 'r_shrine_return';
 export const SHRINE_CACHE = 'r_shrine:under-cooling-jar';
 
-export const shrine = build('r_shrine','Святилище огня',-17,3,['11','01'], {
+export function makeShrine(palmLink=false){return build('r_shrine','Святилище огня',-17,3,['11','01'], {
   sealBoundaries:true,
   piers:[
     [1,17,11], [18,24,12], [25,29,14],
@@ -22,6 +23,7 @@ export const shrine = build('r_shrine','Святилище огня',-17,3,['11'
   pockets:[[42,26,45,27]],
   openings:[
     [SHRINE_MOUTH,0,SHRINE_MOUTH+3,0],
+    ...(palmLink?[[0,6,0,10] as [number,number,number,number]]:[]),
     [43,30,46,33], // below (not through) the retained cooling jar recess
   ],
 }, [
@@ -42,7 +44,9 @@ export const shrine = build('r_shrine','Святилище огня',-17,3,['11'
     textTg:'Ба Толори сутунҳо аз даричаи боло баргард. Барои баромадан рӯшноӣ лозим нест.',
     textEn:'Use the upper opening to return to the Hall. You do not need Light to leave.' },
   ...cache(SHRINE_CACHE,42,27,4,28),
+  ...(palmLink?[{type:'gate',x:0,y:6,w:1,h:5,flag:RUINS_PALM_ENTRY_GATE,style:'stone'}]:[]),
 ], {
   zone:'ruins',dark:.43,indoor:true,sceneryDensity:.045,platformRating:6,
   note:'Дар света у чаши после свидетельства. Нижний обход всегда открыт; боковая лампа открывает прямую дорогу назад.',
-});
+});}
+export const shrine=makeShrine();

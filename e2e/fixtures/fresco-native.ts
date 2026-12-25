@@ -30,7 +30,7 @@ export async function frescoBoot(page:Page,room=hall,options:Partial<SaveData>={
 }
 
 export function readFresco(page:Page){
-  return page.evaluate(({tracked,left,right,solid,palm,hallCache,purse})=>{
+  return page.evaluate(({tracked,left,right,solid,empty,palm,hallCache,purse})=>{
     const w=window as unknown as W;
     const p=w.__game.scene as Play;
     const f=p.modal as unknown as {id?:string;f?:{title:string;text:string};fresh?:boolean}|null;
@@ -48,10 +48,12 @@ export function readFresco(page:Page){
       light:p.light,lighting:p.lighting,learnedLight:p.save.abilities.includes('light'),
       modal:!!p.modal,painting:f?.id??null,title:f?.f?.title??null,copy:f?.f?.text??null,fresh:f?.fresh??null,
       futureRock:Array.from({length:4},(_,i)=>p.map.get(73+i,0)).every(t=>t===solid),
+      palmRoofOpen:Array.from({length:4},(_,i)=>p.map.get(73+i,0)).every(t=>t===empty),
+      palmRoofClosed:p.map.solids.find(s=>!s.oneWay&&s.x===73*16&&s.y===0&&s.w===4*16&&s.h===16)?.active??null,
       futureVisited:p.save.visited.includes(palm),preview:adjacent?.current?.room.id??null,
       cache:[hallCache,purse].filter(k=>p.save.collected.includes(k)),writes:w.__frescoSaves,
     };
-  },{tracked,left:leftPainting,right:rightPainting,solid:T.SOLID,palm,hallCache,purse:hallPurse});
+  },{tracked,left:leftPainting,right:rightPainting,solid:T.SOLID,empty:T.EMPTY,palm,hallCache,purse:hallPurse});
 }
 
 export async function throughMarketEast(j:WellNative){

@@ -1,3 +1,7 @@
+import {RUINS_COIN_ROOM,RUINS_COIN_ENTRY_GATE,RUINS_COIN_EXIT_GATE} from '../../world/coin-route';
+import {coinGateProof,coinGateFace} from '../../story/expedition-coin-route';
+import {RUINS_PALM_ROOM,RUINS_PALM_ENTRY_GATE,RUINS_PALM_EXIT_GATE} from '../../world/palm-route';
+import {palmGateFace,palmGateProof} from '../../story/expedition-palm-route';
 import {ASHT_CLOSET_ROOM,ASHT_CLOSET_ENTRY_GATE,ASHT_CLOSET_EXIT_GATE} from '../../world/asht-closet-route';
 import {closetGateFace,closetGateProof} from '../../story/expedition-asht-closet-route';
 import {VARZOB_LINEN_ROOM,VARZOB_LINEN_ENTRY_GATE,VARZOB_LINEN_EXIT_GATE} from '../../world/linen-route';
@@ -261,6 +265,11 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===RUINS_COIN_ENTRY_GATE||flag===RUINS_COIN_EXIT_GATE)return coinGateProof(p.def,flag,p.save,at,getRoom(RUINS_COIN_ROOM),getRoom('r_measure_pivot'),getRoom('k_scale'))===true;
+      if(flag===RUINS_PALM_ENTRY_GATE||flag===RUINS_PALM_EXIT_GATE){
+        const palm=palmGateProof(p.def,flag,p.save,at,getRoom(RUINS_PALM_ROOM),getRoom('r_shrine'),getRoom('r_frescoes'));
+        if(palm!==undefined)return palm;
+      }
       if(flag===ASHT_CLOSET_ENTRY_GATE||flag===ASHT_CLOSET_EXIT_GATE)return closetGateProof(p.def,flag,p.save,at,getRoom(ASHT_CLOSET_ROOM),getRoom(STAIRS_ROOM),getRoom('a_salt'))===true;
       if(flag===VARZOB_LINEN_ENTRY_GATE||flag===VARZOB_LINEN_EXIT_GATE)return linenGateProof(p.def,flag,p.save,at,getRoom(VARZOB_LINEN_ROOM),getRoom(MILL_DRYING_ROOM),getRoom(MILL_ROOF_ROOM))===true;
       if(flag===PAMIR_ROPE_GATE)return ropeTrailGateProof(p.def,p.save,at,getRoom(PAMIR_ROPE_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_TRACK_ROOM));
@@ -516,7 +525,11 @@ export class Gate extends Entity {
         linenGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(VARZOB_LINEN_ROOM),getRoom(MILL_DRYING_ROOM),getRoom(MILL_ROOF_ROOM))!==undefined;
       const closetFace=(this.flag===ASHT_CLOSET_ENTRY_GATE||this.flag===ASHT_CLOSET_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&
         closetGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(ASHT_CLOSET_ROOM),getRoom(STAIRS_ROOM),getRoom('a_salt'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const palmFace=this.flag===RUINS_PALM_EXIT_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&
+        palmGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RUINS_PALM_ROOM),getRoom('r_shrine'),getRoom('r_frescoes'))!==undefined;
+      const coinFace=(this.flag===RUINS_COIN_ENTRY_GATE||this.flag===RUINS_COIN_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&
+        coinGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RUINS_COIN_ROOM),getRoom('r_measure_pivot'),getRoom('k_scale'))!==undefined;
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -608,7 +621,9 @@ export class Gate extends Entity {
               ropeTrailGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_ROPE_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_TRACK_ROOM))===true;
             const linen=(this.flag===VARZOB_LINEN_ENTRY_GATE||this.flag===VARZOB_LINEN_EXIT_GATE)&&expedition&&!atlas&&!p.rush;
             const closet=(this.flag===ASHT_CLOSET_ENTRY_GATE||this.flag===ASHT_CLOSET_EXIT_GATE)&&expedition&&!atlas&&!p.rush;
-            const lit = (linen||closet)?this.isOpen(p):rope?(flag==='ab:hook'?p.has('hook'):flag==='boss:leopard'?trackLeopardWon(p.save):trackSnowReleased(p.save)):track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
+            const palm=this.flag===RUINS_PALM_EXIT_GATE&&expedition&&!atlas&&!p.rush;
+            const coin=(this.flag===RUINS_COIN_ENTRY_GATE||this.flag===RUINS_COIN_EXIT_GATE)&&expedition&&!atlas&&!p.rush;
+            const lit = (linen||closet||palm||coin)?this.isOpen(p):rope?(flag==='ab:hook'?p.has('hook'):flag==='boss:leopard'?trackLeopardWon(p.save):trackSnowReleased(p.save)):track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
             ctx.fillStyle = '#111622';
             ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);
             ctx.fillStyle = lit ? '#6ee3bd' : '#d5855e';

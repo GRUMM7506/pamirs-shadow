@@ -10,7 +10,7 @@ export const coinRoom='r_coin';
 const X='KeyX';
 export const both={ [m.quest]:1,[m.left]:1,[m.right]:1 };
 
-export const readPivot=(page:Page)=>page.evaluate(({pivot,shop,coin,t,m})=>{
+export const readPivot=(page:Page)=>page.evaluate(({pivot,shop,coin,t,empty,m})=>{
   const p=(window as unknown as Window&{__game:Game}).__game.scene as Play;
   const pins=p.ents.filter(e=>'part' in e&&e.part==='pin');
   const leftSide=p.def.id===shop;
@@ -25,10 +25,13 @@ export const readPivot=(page:Page)=>page.evaluate(({pivot,shop,coin,t,m})=>{
     pinBox:pins.map(e=>[e.cx/16,e.cy/16]),
     gateSolid:p.map.solidRect(x*16+4,y*16+4,8,8),
     coinWall:Array.from({length:5},(_,i)=>p.map.get(0,6+i)).every(tile=>tile===t),
+    coinEmpty:Array.from({length:5},(_,i)=>p.map.get(0,6+i)).every(tile=>tile===empty),
+    coinSolid:p.map.solidRect(4,6*16+4,8,8),
+    coinGate:p.ents.find(e=>'flag'in e&&e.flag==='all:sogd_public:open,design:lift,r_measure_left,r_measure_right')!=null,
     toast:p.toast?.raw??p.toast?.text??null,
     order:Number(p.save.flags[m.quest]??0),
   };
-},{pivot,shop:workshop,coin:coinRoom,t:T.SOLID,m});
+},{pivot,shop:workshop,coin:coinRoom,t:T.SOLID,empty:T.EMPTY,m});
 
 export const publicComparisonAge=(page:Page)=>page.evaluate(()=>{
   const p=(window as unknown as Window&{__game:Game}).__game.scene as Play;

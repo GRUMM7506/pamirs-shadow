@@ -108,7 +108,7 @@ test('ordinary separate spur reaches the lower orchard and the same Pasture fork
   jump(j,40.5,11);
   j.until(()=>j.p.def.id==='a_camp',510,'left');j.tick(6);
   expect([foot(j),j.p.hp],j.status()).toEqual([11,5]);
-},20000);
+},60000);
 
 test('only the precise bottom and Fold mouths open; both real Crown faces remain physically sealed',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');

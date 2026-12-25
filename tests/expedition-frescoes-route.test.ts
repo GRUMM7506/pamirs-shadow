@@ -8,6 +8,7 @@ import { FrescoModal } from '../src/game/entities/npcs';
 import { Play } from '../src/game/play';
 import { deserialize,newSave,serialize } from '../src/game/save';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
+import {RUINS_PALM_ROOM,RUINS_PALM_LAYOUT as PALM,RUINS_PALM_EXIT_GATE} from '../src/world/palm-route';
 import { FRESCO_HALL_PANELS, FRESCO_HALL_ROOM as HALLS, frescoHall } from '../src/world/expedition-frescoes';
 import { HALL_CACHE, hall } from '../src/world/expedition-hall';
 import { market } from '../src/world/expedition-market';
@@ -120,7 +121,7 @@ function over(j:Walker,dir:'left'|'right'){
   expect(foot(j),j.status()).toBe(11);
 }
 
-test('106 opens only the two exact ungated pairs, keeps Palm stone and preserves original caches',()=>{
+test('106 historical ungated pairs remain exact; live Palm hatch is separate and hidden, old murals/cache preserved',()=>{
   expect(checkRoomShape(frescoHall)).toEqual([]);
   expect([frescoHall.x,frescoHall.y,frescoHall.footprint]).toEqual([-21,3,['111','100']]);
   for(const openings of [previewOpenings(hall,frescoHall,0,3),previewOpenings(frescoHall,hall,0,-1),
@@ -128,7 +129,18 @@ test('106 opens only the two exact ungated pairs, keeps Palm stone and preserves
     expect(openings.length).toBeGreaterThan(0);
     expect(openings.every(o=>o.gates.length===0)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>r.id==='r_palm')).toBe(false);
+  const live=EXPEDITION.find(r=>r.id===HALLS)!,palm=EXPEDITION.find(r=>r.id===RUINS_PALM_ROOM)!;
+  expect(palm.secret).toBe(true);
+  const [hl,hr,hy]=PALM.hall,[pl,pr,py]=PALM.bottom;
+  expect(live.ents?.filter(e=>e.type==='gate'&&e.flag===RUINS_PALM_EXIT_GATE)).toEqual([{type:'gate',x:hl,y:hy,w:hr-hl+1,h:1,flag:RUINS_PALM_EXIT_GATE,style:'stone'}]);
+  expect(palm.ents?.filter(e=>e.type==='gate'&&e.flag===RUINS_PALM_EXIT_GATE)).toEqual([{type:'gate',x:pl,y:py,w:pr-pl+1,h:1,flag:RUINS_PALM_EXIT_GATE,style:'stone'}]);
+  expect(previewOpenings(live,palm,2,-1)).toEqual([]);
+  expect(previewOpenings(palm,live,0,1).map(o=>o.gates)).toEqual(Array(3).fill([RUINS_PALM_EXIT_GATE]));
+  const liveMap=parseRoom(live).map;
+  for(const b of boundaries(live))for(let i=0;i<b.length;i++){const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
+    const old=x===0&&y>=6&&y<=10||y===0&&x>=13&&x<=16;
+    expect(liveMap.get(x,y),`live ${x},${y}`).toBe(old||y===hy&&x>=hl&&x<=hr?T.EMPTY:T.SOLID);
+  }
   const {map,ents}=parseRoom(frescoHall);
   for(const b of boundaries(frescoHall))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
@@ -139,8 +151,11 @@ test('106 opens only the two exact ungated pairs, keeps Palm stone and preserves
   for(const e of Object.values(FRESCO_HALL_PANELS)){
     expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
     expect(ents).toContainEqual({type:'fresco',...e});
+    expect([liveMap.get(e.x,e.y-1),liveMap.get(e.x,e.y),liveMap.get(e.x,e.y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
+    expect(live.ents).toContainEqual({type:'fresco',...e});
   }
   expect(ents.filter(e=>e.type==='enemy')).toEqual([{type:'enemy',kind:'guardian',x:43,y:14}]);
+  expect(live.ents?.filter(e=>e.type==='enemy')).toEqual(ents.filter(e=>e.type==='enemy'));
   const h=parseRoom(hall);
   expect(h.map.get(8,44)).toBe(T.FAKE);
   expect(h.ents).toContainEqual({type:'coins',key:'coins:'+HALL_CACHE,purse:true,x:8,y:44,amount:30});

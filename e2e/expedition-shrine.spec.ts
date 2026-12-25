@@ -308,16 +308,16 @@ test('Святилище огня: восточная шахта и полный
   await noCharm(j,page);
 });
 
-test('Святилище огня: даже найденный свет не открывает будущие Пальмы',async({page})=>{
-  const j=await shrineJourney(page,[...kit,'light'],'l_cave',win,['nahang']);
+test('Святилище огня: без найденного света тайная Ладонь физически закрыта',async({page})=>{
+  const j=await shrineJourney(page,kit,'l_cave',win,['nahang']);
   await j.place(shrine,4.5,11);
   expect(await j.through(left,'r_palm',80,[lightKey])).toMatchObject({room:shrine,hp:5,wet:false,deaths:0});
   expect((await j.preview()).neighbor).toBeUndefined();
   const boundary=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return Array.from({length:5},(_,i)=>p.map.get(0,6+i));
+    return {raw:Array.from({length:5},(_,i)=>p.map.get(0,6+i)),physical:p.map.solidRect(1,6*16+1,14,5*16-2)};
   });
-  expect(boundary).toEqual(Array(5).fill(1));
+  expect(boundary).toEqual({raw:Array(5).fill(0),physical:true});
   expect((await j.read()).visited).not.toContain('r_palm');
 });
 

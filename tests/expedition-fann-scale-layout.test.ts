@@ -1,4 +1,6 @@
 import { expect,test } from 'vitest';
+import {EXPEDITION} from '../src/world/expedition';
+import {RUINS_COIN_ROOM,RUINS_COIN_LAYOUT as COIN,RUINS_COIN_EXIT_GATE} from '../src/world/coin-route';
 import { MOVE,TILE } from '../src/config';
 import { T } from '../src/engine/tilemap';
 import { Player } from '../src/game/player';
@@ -11,20 +13,36 @@ import { mask,TestHost } from './helpers';
 
 const {map,ents}=parseRoom(fannScale);
 
-test('Scale opens exactly the two built route mouths and keeps every other edge sealed',()=>{
+test('Scale historical mouths remain exact; live secret bay preserves five original cage tracks',()=>{
   expect([fannScale.x,fannScale.y,fannScale.w,fannScale.h]).toEqual([-35,-7,3,17]);
   for(const b of boundaries(fannScale))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
     expect(map.get(x,y),`edge x${x} y${y}`).toBe(((y===288&&x>=43&&x<=46)||(y===0&&x>=73&&x<=76))?T.EMPTY:T.SOLID);
   }
+  const live=EXPEDITION.find(r=>r.id===fannScale.id)!,coin=EXPEDITION.find(r=>r.id===RUINS_COIN_ROOM)!;
+  const current=parseRoom(live),[sx,st,sb]=COIN.scale,[wx,wt,wb]=COIN.west;
+  expect(coin.secret).toBe(true);
+  expect(live.ents?.filter(e=>e.type==='gate'&&e.flag===RUINS_COIN_EXIT_GATE)).toEqual([{type:'gate',x:sx,y:st,w:1,h:sb-st+1,flag:RUINS_COIN_EXIT_GATE,style:'stone'}]);
+  expect(coin.ents?.filter(e=>e.type==='gate'&&e.flag===RUINS_COIN_EXIT_GATE)).toEqual([{type:'gate',x:wx,y:wt,w:1,h:wb-wt+1,flag:RUINS_COIN_EXIT_GATE,style:'stone'}]);
+  expect(previewOpenings(live,coin,1,6)).toEqual([]);
+  expect(previewOpenings(coin,live,-1,0).map(o=>o.gates)).toEqual(Array(4).fill([RUINS_COIN_EXIT_GATE]));
+  for(const b of boundaries(live))for(let i=0;i<b.length;i++){
+    const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
+    expect(current.map.get(x,y),`live edge ${x}:${y}`).toBe(y===288&&x>=43&&x<=46||y===0&&x>=73&&x<=76||x===sx&&y>=st&&y<=sb?T.EMPTY:T.SOLID);
+  }
+  expect(current.ents.filter(e=>e.flag!==RUINS_COIN_EXIT_GATE)).toEqual(ents);
+  expect(current.map.get(18,113)).toBe(T.ONEWAY);expect(current.map.get(19,113)).toBe(T.ONEWAY);
+  expect(current.map.get(25,113)).toBe(T.SOLID);
   expect(ents.filter(e=>e.type==='platform')).toHaveLength(5);
   for(const [x,y,dy] of S.platforms){
     for(let tx:number=x;tx<x+5;tx++)for(let yy=y+dy;yy<=y;yy++){
       expect(map.get(tx,yy),`cage x${tx} y${yy}`).toBe(T.EMPTY);
+      expect(current.map.get(tx,yy),`live cage x${tx} y${yy}`).toBe(T.EMPTY);
       for(const headY of [yy-1,yy-2]){
         // The upper hatch lip is one-way, not a blocking ceiling.
         const upperLip=Number(tx)===73&&headY===6;
         expect(map.get(tx,headY),`head x${tx} y${headY}`).toBe(upperLip?T.ONEWAY:T.EMPTY);
+        expect(current.map.get(tx,headY),`live head x${tx} y${headY}`).toBe(upperLip?T.ONEWAY:T.EMPTY);
       }
     }
   }

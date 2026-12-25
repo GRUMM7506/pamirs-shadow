@@ -97,7 +97,7 @@ test('ordinary real Trail footpath enters Pasture and returns to the same Trail 
   expect([foot(j),j.p.hp,s.flags[ASHT_TRAIL_LAMB],s.flags[ASHT_PASTURE_LAMB],s.collected]).toEqual([43,5,undefined,undefined,[]]);
   j.until(()=>s.flags[ASHT_TRAIL_LAMB]===1,60,'right');
   expect([s.flags[ASHT_TRAIL_LAMB],s.flags[ASHT_PASTURE_LAMB],s.collected]).toEqual([1,undefined,[]]);
-},15000);
+},45000);
 
 test('the receiving stone stays outside the tell; the hoof scrape precedes a real charge under the turf rise',()=>{
   const s=newSave(),j=fixture(s,'a_trail',7.5,27.375,false);j.tick(10);

@@ -6,6 +6,10 @@ import {VARZOB_LINEN_LAYOUT as LINEN_LAYOUT,VARZOB_LINEN_ROOM,isAuthoredVarzobLi
 import {replayLinen} from './linen-replay';
 import {ASHT_CLOSET_LAYOUT as CLOSET_LAYOUT,ASHT_CLOSET_ROOM,isAuthoredAshtCloset,ASHT_CLOSET_EXIT_GATE} from './asht-closet-route';
 import {replayCloset} from './asht-closet-replay';
+import {RUINS_PALM_LAYOUT as PALM_LAYOUT,RUINS_PALM_ROOM,isAuthoredRuinsPalm,RUINS_PALM_EXIT_GATE} from './palm-route';
+import {replayPalm} from './palm-replay';
+import {RUINS_COIN_LAYOUT as COIN_LAYOUT,RUINS_COIN_ROOM,isAuthoredRuinsCoin,RUINS_COIN_EXIT_GATE} from './coin-route';
+import {replayCoin} from './coin-replay';
 import {TRACK_SNOW_KEY} from '../story/expedition-pamir-track-ten-route';
 import {lakeDoorHookMounted,LAKE_DOOR_ROOM_PROOF} from '../story/expedition-lake-door-route';
 import { REED_LAYOUT,isAuthoredReedBundles } from './reed-bundles-route';
@@ -711,6 +715,25 @@ export function validateWorld(
         keyItems.push({room:ri,x,y,key:'flag:'+ASHT_CLOSET_EXIT_GATE,
           need:['flag:l_home_kitchen_seen','ab:light','ab:swim'],standAll:[CLOSET_LAYOUT.light,CLOSET_LAYOUT.chest]});
       else errors.push(`${r.def.id}: открытие антресоли не подтверждено реальным вводом`);
+    }
+    // The fixed local shadow is an authored sequence: no fake generic
+    // light trigger, equipment override, or discovery by room visit.
+    if(r.def.id===RUINS_PALM_ROOM){
+      const [x,y]=PALM_LAYOUT.stance;
+      if(isAuthoredRuinsPalm(r.def)&&replayPalm(r.def,parseRoom(r.def).map,new Set<Ability>(['light'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RUINS_PALM_EXIT_GATE,
+          need:['ab:light'],standAll:[PALM_LAYOUT.control,PALM_LAYOUT.stance]});
+      else errors.push(`${r.def.id}: тень ладони не подтверждена реальным вводом`);
+    }
+    // Both local measures and the physically loaded moving cage, its
+    // actual rider travel, and the timed fresh jump/read license the proof.
+    if(r.def.id===RUINS_COIN_ROOM){
+      const [x,y]=COIN_LAYOUT.read;
+      if(isAuthoredRuinsCoin(r.def)&&replayCoin(r.def,parseRoom(r.def).map,new Set<Ability>()))
+        keyItems.push({room:ri,x,y,key:'flag:'+RUINS_COIN_EXIT_GATE,
+          need:['flag:sogd_public:open','flag:design:lift','flag:r_measure_left','flag:r_measure_right'],
+          standAll:[...COIN_LAYOUT.measures,COIN_LAYOUT.pickup,COIN_LAYOUT.read]});
+      else errors.push(`${r.def.id}: гирька и прыжок не подтверждены реальным вводом`);
     }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,
@@ -1737,6 +1760,22 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
     if(from===undefined||to===undefined)return;
     if(replayCloset(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+  });
+
+  if(ab.has('light'))vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRuinsPalm(r.def))return;
+    const [sx,sy]=PALM_LAYOUT.control,[mx,my]=PALM_LAYOUT.stance;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(from===undefined||to===undefined)return;
+    if(replayPalm(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+  });
+
+  if(['flag:sogd_public:open','flag:design:lift','flag:r_measure_left','flag:r_measure_right'].every(k=>keys.has(k as Key)))vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRuinsCoin(r.def))return;
+    const [sx,sy]=COIN_LAYOUT.measures[0],[mx,my]=COIN_LAYOUT.read;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(from===undefined||to===undefined)return;
+    if(replayCoin(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
   });
 
   // прогулка влево/вправо

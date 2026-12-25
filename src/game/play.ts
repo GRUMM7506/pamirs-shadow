@@ -1,3 +1,8 @@
+import {RuinsCoinTrial} from './entities/ruins-coin-trial';
+import {RUINS_COIN_ROOM,isAuthoredRuinsCoin} from '../world/coin-route';
+import {coinPair,coinAllows,coinLinked,coinCrossing,coinCheckpoint} from '../story/expedition-coin-route';
+import {RUINS_PALM_ROOM} from '../world/palm-route';
+import {palmPair,palmAllows,palmLinked,palmCrossing,palmCheckpoint} from '../story/expedition-palm-route';
 import {ASHT_CLOSET_ROOM} from '../world/asht-closet-route';
 import {closetPair,closetAllows,closetLinked,closetCrossing,closetCheckpoint} from '../story/expedition-asht-closet-route';
 import {VarzobLinenTrial,VarzobLinenSheetCue} from './entities/varzob-linen-trial';
@@ -447,6 +452,8 @@ import { sogdArchitecture } from '../gfx/sogd-architecture';
 import { hisorArchitecture,hisorDungeonIntakeArchitecture } from '../gfx/hisor-architecture';
 import { tugaiSurveyArchitecture } from '../gfx/tugai-architecture';
 import { millArchitecture } from '../gfx/mill-architecture';
+import {ruinsCoinArchitecture} from '../gfx/expedition-ruins-coin';
+import {ruinsPalmArchitecture} from '../gfx/expedition-ruins-palm';
 import {ashtClosetArchitecture} from '../gfx/expedition-asht-closet';
 import {varzobLinenArchitecture} from '../gfx/expedition-varzob-linen';
 import { varzobArchitecture } from '../gfx/varzob-architecture';
@@ -774,6 +781,12 @@ export class Play implements Scene, PlayerHost {
   event(e: PlayerEvent, x: number, y: number, dir = 0): void {
     const r = this.rng;
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRuinsCoin(this.def)){
+      for(const actor of this.ents)if(actor instanceof RuinsCoinTrial){
+        if(e==='jump')actor.recordTakeoff(this,x,y);
+        else if(e==='djump'||e==='walljump'||e==='dash'||e==='blink'||e==='hook'||e==='hazard'||e==='pogo')actor.recordInterruption(this);
+      }
+    }
     switch (e) {
       case 'jump':
         if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
@@ -997,6 +1010,14 @@ export class Play implements Scene, PlayerHost {
       !millDriveDryingReady(this.save.flags)&&getRoom(MILL_DRIVE_ROOM)){
       id=this.save.room=MILL_DRIVE_ROOM;
       this.save.saveId='';
+    }
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RUINS_COIN_ROOM){
+      const resume=coinCheckpoint(this.save,{coin:getRoom(RUINS_COIN_ROOM),pivot:getRoom(MEASURE_PIVOT),scale:getRoom(FANN_SCALE_ROOM),workshop:getRoom(MEASURE_WORKSHOP_ROOM)});
+      if(resume!==id)id=this.save.room=this.save.saveId=resume;
+    }
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RUINS_PALM_ROOM){
+      const resume=palmCheckpoint(this.save,{palm:getRoom(RUINS_PALM_ROOM),shrine:getRoom('r_shrine'),hall:getRoom('r_frescoes')});
+      if(resume!==id)id=this.save.room=this.save.saveId=resume;
     }
     const closetNeighbors={closet:getRoom(ASHT_CLOSET_ROOM),stairs:getRoom(STAIRS_ROOM),salt:getRoom(ASHT_SALT_ROOM)};
     if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===ASHT_CLOSET_ROOM){const resume=closetCheckpoint(this.save,closetNeighbors);if(resume!==id)id=this.save.room=this.save.saveId=resume;}
@@ -1415,6 +1436,10 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        const coinBranch=coinPair(def,next);
+        if(coinBranch)return coinAllows(coinBranch,this.save)&&coinLinked(def.id===RUINS_COIN_ROOM?def:next,def.id===RUINS_COIN_ROOM?next:def,coinBranch);
+        const palmBranch=palmPair(def,next);
+        if(palmBranch)return palmAllows(palmBranch,this.save)&&palmLinked(def.id===RUINS_PALM_ROOM?def:next,def.id===RUINS_PALM_ROOM?next:def,palmBranch);
         const closetBranch=closetPair(def,next);
         if(closetBranch)return closetAllows(closetBranch,this.save)&&closetLinked(def.id===ASHT_CLOSET_ROOM?def:next,def.id===ASHT_CLOSET_ROOM?next:def,closetBranch);
         const linenBranch=linenPair(def,next);
@@ -1606,6 +1631,8 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const palmBranch=expedition&&!atlas&&!this.rush&&other?palmPair(def,other):undefined;
+        if(palmBranch&&other&&!palmLinked(def.id===RUINS_PALM_ROOM?def:other,def.id===RUINS_PALM_ROOM?other:def,palmBranch))continue;
         const closetBranch=expedition&&!atlas&&!this.rush&&other?closetPair(def,other):undefined;
         if(closetBranch&&other&&!closetLinked(def.id===ASHT_CLOSET_ROOM?def:other,def.id===ASHT_CLOSET_ROOM?other:def,closetBranch))continue;
         const linenBranch=expedition&&!atlas&&!this.rush&&other?linenPair(def,other):undefined;
@@ -1683,7 +1710,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -2069,6 +2096,14 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      const coinBranch=coinPair(this.def,next);
+      if(coinBranch&&(!coinAllows(coinBranch,this.save)||!coinCrossing(this.def,next,coinBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
+      const palmBranch=palmPair(this.def,next);
+      if(palmBranch&&(!palmAllows(palmBranch,this.save)||!palmCrossing(this.def,next,palmBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
       const closetBranch=closetPair(this.def,next);
       if(closetBranch&&(!closetAllows(closetBranch,this.save)||!closetCrossing(this.def,next,closetBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
@@ -3042,7 +3077,11 @@ export class Play implements Scene, PlayerHost {
       ?varzobLinenArchitecture(this.def,getRoom(VARZOB_LINEN_ROOM),getRoom(MILL_DRYING_ROOM),getRoom(MILL_ROOF_ROOM),base||undefined):base;
     const closetArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush
       ?ashtClosetArchitecture(this.def,getRoom(ASHT_CLOSET_ROOM),getRoom(STAIRS_ROOM),getRoom(ASHT_SALT_ROOM),base||undefined):base;
-    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: closetArt(linenArt(authoredArt))||undefined }, this.def.decorations);
+    const palmArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush
+      ?ruinsPalmArchitecture(this.def,getRoom(RUINS_PALM_ROOM),getRoom('r_shrine'),getRoom('r_frescoes'),base||undefined):base;
+    const coinArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush
+      ?ruinsCoinArchitecture(this.def,getRoom(RUINS_COIN_ROOM),getRoom(MEASURE_PIVOT),getRoom(FANN_SCALE_ROOM),base||undefined):base;
+    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: coinArt(palmArt(closetArt(linenArt(authoredArt))))||undefined }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
       const lakeArt=lakeStreet(this.def);
@@ -3091,6 +3130,7 @@ export class Play implements Scene, PlayerHost {
       scene.architecture??=expeditionTurnSaddleBraces(this.def,getRoom(WATCH_SADDLE_ROOM));
     if(expedition&&!atlas&&!this.rush&&this.def.id===TUGAI_CAMP_ROOM)
       scene.architecture??=expeditionCampMireBraces(this.def,getRoom(TUGAI_SWAMP_ROOM));
+    scene.architecture=coinArt(palmArt(scene.architecture));
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.
       scene.items = [];

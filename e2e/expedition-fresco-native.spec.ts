@@ -31,7 +31,7 @@ test('Fresco • native Hall drop and west/east readings without Light, revisit 
   await fromLowerPainting(j);
   await reachEastPainting(j);
   await comparePainting(j,page,info,rightPainting,'Ночь без песни',true,'fresco-actual-read-night-ru');
-  expect(await readFresco(page)).toMatchObject({known:[leftPainting,rightPainting],flags:base.flags,futureRock:true,
+  expect(await readFresco(page)).toMatchObject({known:[leftPainting,rightPainting],flags:base.flags,futureRock:false,palmRoofOpen:true,palmRoofClosed:true,
     futureVisited:false,cache:[],coins:41,hp:5});
   await eastPaintingReturn(j);
   await marketBack(j);
@@ -53,14 +53,14 @@ test('Fresco • real Market entry, out-of-order read at real zero power, first 
   await drainCharog(j,page);
   await comparePainting(j,page,info,rightPainting,'A Night Without Song',true,'fresco-zero-light-night-en');
   expect(await readFresco(page)).toMatchObject({room:frescoRoom,known:[rightPainting],light:0,flags:base.flags,
-    futureRock:true,futureVisited:false,coins:41,cache:[]});
+    futureRock:false,palmRoofOpen:true,palmRoofClosed:false,futureVisited:false,coins:41,cache:[]});
   expect((await j.save()).flags['design:discover_r_palm']).toBe(1);
   for(let k=0;k<3;k++){
     await j.drive([J,U],9);
     await j.drive([],40);
   }
-  expect(await readFresco(page)).toMatchObject({room:frescoRoom,futureRock:true,futureVisited:false});
-  await j.capture(info,'fresco-east-roof-stone-even-with-design-flag');
+  expect(await readFresco(page)).toMatchObject({room:frescoRoom,futureRock:false,palmRoofOpen:true,palmRoofClosed:false,futureVisited:false});
+  await j.capture(info,'fresco-east-panel-jump-does-not-auto-enter-linked-secret');
   expect(await j.boot()).toMatchObject({room:market,bottom:28,...dry});
   await throughMarketEast(j);
   await towardLowerPainting(j);
@@ -85,20 +85,30 @@ test('Fresco • imported one-of-two in Tajik stays single per ID and does not g
   await comparePainting(j,page,info,rightPainting,'Шаби бесуруд',true,'fresco-tajik-missing-reading');
   expect(await readFresco(page)).toMatchObject({known:['pamir_star',leftPainting,rightPainting],flags:before.flags});
   const registered=await readFresco(page);
+  // Pause is a lazy-loaded native modal. Wait for the actual observed
+  // menu, then verify every genuine input advances the intended selection.
+  const menu=()=>page.evaluate(()=>{
+    const m=((window as unknown as FannWindow).__game.scene as import('../src/game/play').Play).modal as unknown as {page?:string;sel?:number;sub?:number;tab?:number;items?:()=>string[]} | null;
+    return m?{page:m.page,sel:m.sel,sub:m.sub,tab:m.tab,items:m.items?.()??[]}:null;
+  });
   await j.drive(['Escape'],2);
   await j.drive([],12);
-  for(let i=0;i<3;i++){
-    await j.drive([D],2);
-    await j.drive([],7);
+  await expect.poll(menu,{timeout:6000}).toMatchObject({page:'main',sel:0});
+  const main=await menu();
+  console.log('Actual loaded old pause menu',JSON.stringify(main));
+  const journal=main!.items.indexOf('Журнал');expect(journal).toBeGreaterThanOrEqual(0);
+  for(let i=1;i<=journal;i++){
+    await j.drive([D],2);await j.drive([],7);
+    expect(await menu()).toMatchObject({page:'main',sel:i});
   }
-  await j.drive(['Enter'],2);
-  await j.drive([],10);
-  for(let i=0;i<4;i++){
-    await j.drive([D],2);
-    await j.drive([],7);
+  await j.drive(['Enter'],2);await j.drive([],10);
+  expect(await menu()).toMatchObject({page:'journal',tab:0,sub:0});
+  for(let i=1;i<=4;i++){
+    await j.drive([D],2);await j.drive([],7);
+    expect(await menu()).toMatchObject({page:'journal',tab:0,sub:i});
   }
-  await j.drive(['Enter'],2);
-  await j.drive([],34);
+  console.log('Actual selected old B mural journal row',JSON.stringify(await menu()));
+  await j.drive(['Enter'],2);await j.drive([],34);
   expect(await readFresco(page)).toMatchObject({painting:rightPainting,title:'Шаби бесуруд',fresh:false,writes:registered.writes});
   await j.capture(info,'fresco-journal-reopens-the-same-tajik-record');
 });

@@ -1,4 +1,7 @@
 import { expect, test } from 'vitest';
+import {EXPEDITION} from '../src/world/expedition';
+import {RUINS_PALM_ROOM,RUINS_PALM_ENTRY_GATE,RUINS_PALM_LAYOUT as PALM} from '../src/world/palm-route';
+import {previewOpenings} from '../src/world/preview-passages';
 import { T } from '../src/engine/tilemap';
 import { hall, HALL_FIRE_TREADS, HALL_SHRINE_MOUTH } from '../src/world/expedition-hall';
 import { shrine, SHRINE_CACHE, SHRINE_MOUTH, SHRINE_RETURN } from '../src/world/expedition-shrine';
@@ -21,6 +24,19 @@ test('the dry fire-shaft opens both ways without a permission gate', () => {
     expect(h.map.get(134,f)).toBe(T.EMPTY);
     expect(h.map.get(142,f)).toBe(T.SOLID);
   }
+  const live=EXPEDITION.find(r=>r.id===shrine.id)!,palm=EXPEDITION.find(r=>r.id===RUINS_PALM_ROOM)!;
+  const [x,t,b]=PALM.shrine,[ex,et,eb]=PALM.east;
+  expect(palm.secret).toBe(true);
+  expect(live.ents?.filter(e=>e.type==='gate'&&e.flag===RUINS_PALM_ENTRY_GATE)).toEqual([{type:'gate',x,y:t,w:1,h:b-t+1,flag:RUINS_PALM_ENTRY_GATE,style:'stone'}]);
+  expect(palm.ents?.filter(e=>e.type==='gate'&&e.flag===RUINS_PALM_ENTRY_GATE)).toEqual([{type:'gate',x:ex,y:et,w:1,h:eb-et+1,flag:RUINS_PALM_ENTRY_GATE,style:'stone'}]);
+  expect(previewOpenings(live,palm,-1,0)).toEqual([]);
+  expect(previewOpenings(palm,live,2,1).map(o=>o.gates)).toEqual(Array(4).fill([RUINS_PALM_ENTRY_GATE]));
+  const current=parseRoom(live);
+  for(const edge of boundaries(live))for(let i=0;i<edge.length;i++){
+    const tx=edge.x+(edge.dx?0:i),ty=edge.y+(edge.dy?0:i);
+    expect(current.map.get(tx,ty),`live ${tx},${ty}`).toBe(ty===0&&tx>=SHRINE_MOUTH&&tx<SHRINE_MOUTH+4||ty===33&&tx>=43&&tx<=46||tx===x&&ty>=t&&ty<=b?T.EMPTY:T.SOLID);
+  }
+  expect(current.ents.filter(e=>e.flag!==RUINS_PALM_ENTRY_GATE)).toEqual(s.ents);
   for (const b of boundaries(shrine)) for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0), y=b.y+(b.dx?i:0);
     expect(s.map.get(x,y)).toBe((y===0&&x>=SHRINE_MOUTH&&x<SHRINE_MOUTH+4 || y===33&&x>=43&&x<=46) ? T.EMPTY : T.SOLID);

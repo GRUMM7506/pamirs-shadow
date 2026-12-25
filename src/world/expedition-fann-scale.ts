@@ -1,3 +1,4 @@
+import {RUINS_COIN_EXIT_GATE,RUINS_COIN_LAYOUT as C} from './coin-route';
 import { build } from './expedition-build';
 
 import { FANN_SCALE_MASK,FANN_SCALE_ROOM } from './fann-scale';
@@ -12,7 +13,8 @@ export const SCALE_LAYOUT={
 } as const;
 
 const S=SCALE_LAYOUT;
-export const fannScale=build(FANN_SCALE_ROOM,'Каменные весы',-35,-7,[...FANN_SCALE_MASK],{
+export function makeFannScale(coinLink=false){
+ const room=build(FANN_SCALE_ROOM,'Каменные весы',-35,-7,[...FANN_SCALE_MASK],{
   piers:[[1,88,1]],
   sealBoundaries:true,
   openings:[
@@ -23,6 +25,7 @@ export const fannScale=build(FANN_SCALE_ROOM,'Каменные весы',-35,-7,
     // Two pans, with a low floor and a way back on the right, not a death drop.
     [12,154,46,158],[26,159,46,162],[28,163,32,168],[12,155,19,159],
     [12,69,19,158],[12,69,48,74],
+    ...(coinLink?[[20,108,29,112] as [number,number,number,number]]:[]),
     [41,36,48,74],[41,36,76,42],[68,4,76,42],[63,4,82,8],[73,0,76,3],
   ],
 },[
@@ -41,6 +44,7 @@ export const fannScale=build(FANN_SCALE_ROOM,'Каменные весы',-35,-7,
     text:'К Окнам водомера поднимись по правым доскам. Назад спускайся на клетях; не прыгай мимо посадочной площадки.',
     textTg:'Ба Оинаҳои обсанҷ аз тахтаҳои рост боло баро. Аз қафасҳо поён рав; аз раф нагузар.',
     textEn:'Climb the right boards for the Gauge Windows. Ride the lifts back; do not jump past the landing.'},
+  ...(coinLink?[{type:'gate',x:29,y:108,w:1,h:5,flag:RUINS_COIN_EXIT_GATE,style:'stone'}]:[]),
   ...S.platforms.map(([x,y,dy,period])=>({type:'platform',x,y,w:5,dy,period})),
 ],{zone:'caves',indoor:true,dark:.46,sceneryDensity:.018,platformRating:6,puzzleRating:2,
   note:'Клети и сухие пересадки, взвешивающий траверс с безопасным возвратом через нижнюю полку.'});
@@ -48,6 +52,11 @@ export const fannScale=build(FANN_SCALE_ROOM,'Каменные весы',-35,-7,
 // The east face of the rescue pocket is a short backed ladder. The ascent
 // has clear body height and never runs across the hop between the two pans.
 for(const [l,r,y] of [[29,32,166],[43,46,286],[43,46,283],[73,76,6],[73,76,3]]){
-  const row=fannScale.rows[y]!;
-  fannScale.rows[y]=row.slice(0,l)+'='.repeat(r-l+1)+row.slice(r+1);
+  const row=room.rows[y]!;
+  room.rows[y]=row.slice(0,l)+'='.repeat(r-l+1)+row.slice(r+1);
 }
+
+ if(coinLink){const [l,r,y]=C.scaleLip;const row=room.rows[y]!;room.rows[y]=row.slice(0,l)+'='.repeat(r-l+1)+row.slice(r+1);}
+ return room;
+}
+export const fannScale=makeFannScale();
