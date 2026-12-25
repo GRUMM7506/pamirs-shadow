@@ -51,7 +51,13 @@ test('actual native Camp plan bolts the isolated Mire stairs to stone without to
       expect(j.p.map.get(rock,y)).toBe(T.SOLID);
       expect(j.bolts.some(r=>r.x===(x+.5)*TILE-2&&r.y===f*TILE+3)).toBe(true);
     }
-    expect(j.rects.every(r=>r.y>=43*TILE)).toBe(true);
+    // The separate Whisper hatch now has real near-side braces. Keep the
+    // old Mire painter confined to its distant shaft, and the new paint
+    // confined to the actual west collar, not the old camp/NPCs.
+    const newCollar=j.rects.filter(r=>r.y<43*TILE);
+    expect(newCollar.length).toBeGreaterThan(0);
+    expect(newCollar.every(r=>r.x>=12*TILE&&r.x+r.w<=18*TILE&&r.y>=10*TILE&&r.y+r.h<=18*TILE)).toBe(true);
+    expect(j.rects.filter(r=>!newCollar.includes(r)).every(r=>r.y>=43*TILE)).toBe(true);
     for(let x=43;x<=46;x++)expect(j.p.map.get(x,50)).toBe(T.EMPTY);
     expect(j.rects.some(r=>r.x+r.w>43*TILE&&r.x<47*TILE&&r.y+r.h>50*TILE)).toBe(false);
     putRoom(makeTugaiSwamp(false,true));

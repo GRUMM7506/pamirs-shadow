@@ -25,7 +25,11 @@ const mode=vi.hoisted(()=>({expedition:true,atlas:false}));
 vi.mock('../src/world/expedition-mode',()=>mode);
 vi.mock('../src/ui/achievements',()=>({unlockAchievement:vi.fn(),checkAchievements:vi.fn()}));
 vi.hoisted(()=>{
-  const sink:unknown=new Proxy(function(){},{get:(_t,k)=>k===Symbol.toPrimitive?()=>0:k==='length'?0:sink,set:()=>true,
+  // createImageData uses true native-sized byte storage, not the generic
+  // method sink. Every real bakeRoom pixel write still runs unchanged.
+  const sink:unknown=new Proxy(function(){},{get:(_t,k)=>k==='createImageData'
+    ?(w:number,h:number)=>({width:w,height:h,data:new Uint8ClampedArray(w*h*4)})
+    :k===Symbol.toPrimitive?()=>0:k==='length'?0:sink,set:()=>true,
     apply:()=>sink,construct:()=>sink as object});
   (globalThis as {OffscreenCanvas?:unknown}).OffscreenCanvas??=sink;
   (globalThis as {document?:unknown}).document??=sink;

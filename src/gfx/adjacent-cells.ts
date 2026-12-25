@@ -1,3 +1,7 @@
+import {paperPair,paperLinked} from '../story/expedition-paper-route';
+import {FANN_PAPER_ROOM} from '../world/paper-route';
+import {whisperPair,whisperLinked} from '../story/expedition-whisper-route';
+import {TUGAI_WHISPER_ROOM} from '../world/whisper-route';
 import {pamirMailbagArchitecture} from './expedition-pamir-mailbag';
 import {mailbagPair,mailbagLinked} from '../story/expedition-mailbag-route';
 import {PAMIR_MAILBAG_ROOM} from '../world/mailbag-route';
@@ -386,7 +390,11 @@ export class AdjacentCells {
       const visitedCopperPair=!!copperBranch&&copperLinked(room.id===PAMIR_COPPER_ROOM?room:next,room.id===PAMIR_COPPER_ROOM?next:room,copperBranch);
       const mailbagBranch=this.authoredRouteScenery?mailbagPair(room,next):undefined;
       const visitedMailbagPair=!!mailbagBranch&&mailbagLinked(room.id===PAMIR_MAILBAG_ROOM?room:next,room.id===PAMIR_MAILBAG_ROOM?next:room,mailbagBranch);
-      const visitedLinenPair=visitedMailbagPair||visitedCopperPair||visitedNegativePair||visitedGlassPair||visitedCoinPair||visitedPalmPair||visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
+      const whisperBranch=this.authoredRouteScenery?whisperPair(room,next):undefined;
+      const visitedWhisperPair=!!whisperBranch&&whisperLinked(room.id===TUGAI_WHISPER_ROOM?room:next,room.id===TUGAI_WHISPER_ROOM?next:room,whisperBranch);
+      const paperBranch=this.authoredRouteScenery?paperPair(room,next):undefined;
+      const visitedPaperPair=!!paperBranch&&paperLinked(room.id===FANN_PAPER_ROOM?room:next,room.id===FANN_PAPER_ROOM?next:room,paperBranch);
+      const visitedLinenPair=visitedPaperPair||visitedWhisperPair||visitedMailbagPair||visitedCopperPair||visitedNegativePair||visitedGlassPair||visitedCoinPair||visitedPalmPair||visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
       const routes = previewOpenings(room, visitedAshtPair||visitedLinenPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({

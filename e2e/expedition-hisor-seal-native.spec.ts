@@ -142,7 +142,8 @@ async function boot(page:Page,opts:Options={}) {
       carving:carving?.show,carvingVisible:carving?.isVisible(p),dashCd:p.player.dashCd,plate:[p.map.get(3,26),p.map.get(3,27)],
       towerClosed:p.def.id!=='h_tower'||[23,24,25,26,27].every(y=>p.map.get(0,y)===1)
         &&[43,44,45,46].every(x=>p.map.get(x,0)===1),
-      archiveClosed:p.def.id!=='h_open_ledger'||[6,7,8,9,10].every(y=>p.map.get(0,y)===1)
+      archiveClosed:p.def.id!=='h_open_ledger'||[6,7,8,9,10].every(y=>p.map.get(0,y)===0)
+        &&p.ents.some(e=>'flag'in e&&e.flag==='design:discover_k_paper'&&e.x===0&&e.y===6*16&&(e as Gate).solid.active&&!(e as Gate).isOpen(p))
         &&[13,14,15,16].every(x=>p.map.get(x,0)===1)
         &&[43,44,45,46].every(x=>p.map.get(x,33)===1),
       dialog:dialog?{i:dialog.i,len:dialog.script.length,text:dialog.script[dialog.i]?.text,age:dialog.t}:null,

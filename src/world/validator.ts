@@ -1,3 +1,7 @@
+import {FANN_PAPER_LAYOUT as PAPER_LAYOUT,FANN_PAPER_ROOM,isAuthoredFannPaper,FANN_PAPER_EXIT_GATE} from './paper-route';
+import {replayPaper} from './paper-replay';
+import {TUGAI_WHISPER_LAYOUT as WHISPER_LAYOUT,TUGAI_WHISPER_ROOM,isAuthoredTugaiWhisper,TUGAI_WHISPER_EXIT_GATE} from './whisper-route';
+import {replayWhisper} from './whisper-replay';
 import {PAMIR_MAILBAG_LAYOUT as MAILBAG_LAYOUT,PAMIR_MAILBAG_ROOM,isAuthoredPamirMailbag,PAMIR_MAILBAG_EXIT_GATE} from './mailbag-route';
 import {replayMailbag} from './mailbag-replay';
 import {PAMIR_COPPER_LAYOUT as COPPER_LAYOUT,PAMIR_COPPER_ROOM,isAuthoredPamirCopper,PAMIR_COPPER_EXIT_GATE} from './copper-route';
@@ -770,6 +774,20 @@ export function validateWorld(
       if(isAuthoredPamirMailbag(r.def)&&replayMailbag(r.def,parseRoom(r.def).map,new Set<Ability>(['hook'])))
         keyItems.push({room:ri,x,y,key:'flag:'+PAMIR_MAILBAG_EXIT_GATE,need:['ab:hook','flag:boss:leopard'],standAll:[MAILBAG_LAYOUT.control,MAILBAG_LAYOUT.read]});
       else errors.push(`${r.def.id}: почтовое кольцо и освобождение в полёте не подтверждены реальным вводом`);
+    }
+    // Genuine quiet root, far-side dive below the hard roots, fresh dry fence.
+    if(r.def.id===TUGAI_WHISPER_ROOM){
+      const [x,y]=WHISPER_LAYOUT.fence;
+      if(isAuthoredTugaiWhisper(r.def)&&replayWhisper(r.def,parseRoom(r.def).map,new Set<Ability>(['double','swim'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+TUGAI_WHISPER_EXIT_GATE,need:['ab:double','ab:swim'],standAll:[WHISPER_LAYOUT.root,WHISPER_LAYOUT.fence]});
+      else errors.push(`${r.def.id}: тихий корень и подводный обход не подтверждены реальным вводом`);
+    }
+    // Local lamp, actual carried sheet, and a grounded lower latch.
+    if(r.def.id===FANN_PAPER_ROOM){
+      const [x,y]=PAPER_LAYOUT.latch;
+      if(isAuthoredFannPaper(r.def)&&replayPaper(r.def,parseRoom(r.def).map))
+        keyItems.push({room:ri,x,y,key:'flag:'+FANN_PAPER_EXIT_GATE,need:['flag:boss:leopard','flag:'+HISOR_WATCH_CHANGE_KEPT,'flag:'+HL.done],standAll:[PAPER_LAYOUT.control,PAPER_LAYOUT.page,PAPER_LAYOUT.latch]});
+      else errors.push(`${r.def.id}: лампа, лист и нижний засов не подтверждены реальным вводом`);
     }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,

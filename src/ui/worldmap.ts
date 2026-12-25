@@ -1,3 +1,7 @@
+import {paperPair,paperLinked,paperAllows} from '../story/expedition-paper-route';
+import {FANN_PAPER_ROOM} from '../world/paper-route';
+import {whisperPair,whisperLinked,whisperAllows} from '../story/expedition-whisper-route';
+import {TUGAI_WHISPER_ROOM} from '../world/whisper-route';
 import {mailbagPair,mailbagLinked,mailbagAllows} from '../story/expedition-mailbag-route';
 import {PAMIR_MAILBAG_ROOM} from '../world/mailbag-route';
 import {copperPair,copperLinked,copperAllows} from '../story/expedition-copper-route';
@@ -256,6 +260,12 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       if(under&&isUnderHallPair(d.id,dr.to)&&!hallDiscovered)continue;
       if(under&&isUnderStagePair(d.id,dr.to)&&!stageDiscovered)continue;
       const other = all.get(dr.to);
+      const paperBranch=expedition&&!atlas&&!p.rush&&other?paperPair(d,other.def):undefined;
+      if(paperBranch&&other&&(!paperAllows(paperBranch,p.save)||!p.save.visited.includes(FANN_PAPER_ROOM)||
+        !paperLinked(d.id===FANN_PAPER_ROOM?d:other.def,d.id===FANN_PAPER_ROOM?other.def:d,paperBranch)))continue;
+      const whisperBranch=expedition&&!atlas&&!p.rush&&other?whisperPair(d,other.def):undefined;
+      if(whisperBranch&&other&&(!whisperAllows(whisperBranch,p.save)||!p.save.visited.includes(TUGAI_WHISPER_ROOM)||
+        !whisperLinked(d.id===TUGAI_WHISPER_ROOM?d:other.def,d.id===TUGAI_WHISPER_ROOM?other.def:d,whisperBranch)))continue;
       const mailbagBranch=expedition&&!atlas&&!p.rush&&other?mailbagPair(d,other.def):undefined;
       if(mailbagBranch&&other&&(!mailbagAllows(mailbagBranch,p.save)||!p.save.visited.includes(PAMIR_MAILBAG_ROOM)||
         !mailbagLinked(d.id===PAMIR_MAILBAG_ROOM?d:other.def,d.id===PAMIR_MAILBAG_ROOM?other.def:d,mailbagBranch)))continue;

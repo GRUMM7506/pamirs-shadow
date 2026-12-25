@@ -359,16 +359,18 @@ async function climbEastShelf(j:Journey){
   for(const f of [26,23,20,17,14,11])await upTo(j,cave,f);
 }
 
-test('Устье: Кристальный ход и Мышиный зал проходные, бумажный верх остаётся камнем',async({page},info)=>{
-  const j=await caveJourney(page,fullKit,names,{...both,[publicProof]:1,...later},['nahang','bronze','leopard']);
+test('Устье: Кристальный ход и Мышиный зал проходные, бумажный верх строго закрыт без свидетельства',async({page},info)=>{
+  const j=await caveJourney(page,fullKit,names,{...both,[publicProof]:1,...later,h_ledger_witnessed:0},['nahang','bronze','leopard']);
   await enterCave(j);
   await rise(page,j);
   await j.walk(74.4,.22);
-  await j.keys([jump],11,3);
+  await feet(j,cave,11);
+  for(const f of [8,6,3])await upTo(j,cave,f);
   await j.keys([jump],30,29);
-  expect(await feet(j,cave,11)).toMatchObject({hp:5});
+  expect(await feet(j,cave,3)).toMatchObject({hp:5});
   expect((await j.preview()).neighbor).toBeUndefined();
-  await j.picture(info,'cave-mouth-hidden-paper-roof-still-stone');
+  await j.picture(info,'cave-mouth-hidden-paper-roof-strict-closed');
+  for(const f of [6,8,11])await downTo(j,cave,f);
   await reachEastShelf(page,j,info);
   await j.walk(115.2,.22);
   await j.keys([right,dash],3);
@@ -384,10 +386,11 @@ test('Устье: Кристальный ход и Мышиный зал про�
   expect(await j.through(jump,cave,95)).toMatchObject({room:cave,y:28,grounded:true,hp:5});
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return {paper:Array.from({length:4},(_,i)=>p.map.get(73+i,0)),
+    const grate=p.ents.find(e=>'flag'in e&&e.flag==='all:boss:leopard,hisor_watch_kept,h_ledger_witnessed'&&e.x===73*16&&e.y===0) as unknown as {solid:{active:boolean};isOpen(p:Play):boolean}|undefined;
+    return {paper:Array.from({length:4},(_,i)=>p.map.get(73+i,0)),paperCold:!!grate&&grate.solid.active&&!grate.isOpen(p),
       bats:Array.from({length:4},(_,i)=>p.map.get(103+i,33)),
       secrets:p.ents.filter(e=>'key'in e&&/^(secret|coins):k_entry:/.test(String(e.key))).length};
-  })).toEqual({paper:[1,1,1,1],bats:[0,0,0,0],secrets:0});
+  })).toEqual({paper:[0,0,0,0],paperCold:true,bats:[0,0,0,0],secrets:0});
   expect((await j.read()).visited).not.toContain(paper);
   await climbEastShelf(j);
   await j.walk(71.52,.24);

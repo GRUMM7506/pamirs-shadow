@@ -1,3 +1,9 @@
+import {FANN_PAPER_ROOM,isAuthoredFannPaper} from '../world/paper-route';
+import {fannPaperArchitecture} from '../gfx/expedition-fann-paper';
+import {paperPair,paperAllows,paperLinked,paperCrossing,paperCheckpoint} from '../story/expedition-paper-route';
+import {TUGAI_WHISPER_ROOM,isAuthoredTugaiWhisper} from '../world/whisper-route';
+import {tugaiWhisperArchitecture} from '../gfx/expedition-tugai-whisper';
+import {whisperPair,whisperAllows,whisperLinked,whisperCrossing,whisperCheckpoint} from '../story/expedition-whisper-route';
 import {pamirMailbagArchitecture} from '../gfx/expedition-pamir-mailbag';
 import {PamirMailbagTrial} from './entities/pamir-mailbag-trial';
 import {PAMIR_MAILBAG_ROOM,isAuthoredPamirMailbag} from '../world/mailbag-route';
@@ -1052,6 +1058,14 @@ export class Play implements Scene, PlayerHost {
       id=this.save.room=MILL_DRIVE_ROOM;
       this.save.saveId='';
     }
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===FANN_PAPER_ROOM){
+      const resume=paperCheckpoint(this.save,{paper:getRoom(FANN_PAPER_ROOM),cave:getRoom(CAVE_MOUTH_ROOM),ledger:getRoom(HISOR_OPEN_LEDGER_ROOM)});
+      if(resume!==id)id=this.save.room=this.save.saveId=resume;
+    }
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===TUGAI_WHISPER_ROOM){
+      const resume=whisperCheckpoint(this.save,{whisper:getRoom(TUGAI_WHISPER_ROOM),reeds:getRoom(REED_SEA_ROOM),swamp:getRoom(TUGAI_SWAMP_ROOM),camp:getRoom(TUGAI_CAMP_ROOM)});
+      if(resume!==id)id=this.save.room=this.save.saveId=resume;
+    }
     if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===PAMIR_MAILBAG_ROOM){
       const resume=mailbagCheckpoint(this.save,{mailbag:getRoom(PAMIR_MAILBAG_ROOM),board:getRoom(WATCH_BOARD_ROOM),scree:getRoom(PAMIR_SCREE_ROOM)});
       if(resume!==id)id=this.save.room=this.save.saveId=resume;
@@ -1493,6 +1507,10 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        const paperBranch=paperPair(def,next);
+        if(paperBranch)return paperAllows(paperBranch,this.save)&&paperLinked(def.id===FANN_PAPER_ROOM?def:next,def.id===FANN_PAPER_ROOM?next:def,paperBranch);
+        const whisperBranch=whisperPair(def,next);
+        if(whisperBranch)return whisperAllows(whisperBranch,this.save)&&whisperLinked(def.id===TUGAI_WHISPER_ROOM?def:next,def.id===TUGAI_WHISPER_ROOM?next:def,whisperBranch);
         const mailbagBranch=mailbagPair(def,next);
         if(mailbagBranch)return mailbagAllows(mailbagBranch,this.save)&&mailbagLinked(def.id===PAMIR_MAILBAG_ROOM?def:next,def.id===PAMIR_MAILBAG_ROOM?next:def,mailbagBranch);
         const copperBranch=copperPair(def,next);
@@ -1696,6 +1714,10 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const paperBranch=expedition&&!atlas&&!this.rush&&other?paperPair(def,other):undefined;
+        if(paperBranch&&other&&!paperLinked(def.id===FANN_PAPER_ROOM?def:other,def.id===FANN_PAPER_ROOM?other:def,paperBranch))continue;
+        const whisperBranch=expedition&&!atlas&&!this.rush&&other?whisperPair(def,other):undefined;
+        if(whisperBranch&&other&&!whisperLinked(def.id===TUGAI_WHISPER_ROOM?def:other,def.id===TUGAI_WHISPER_ROOM?other:def,whisperBranch))continue;
         const mailbagBranch=expedition&&!atlas&&!this.rush&&other?mailbagPair(def,other):undefined;
         if(mailbagBranch&&other&&!mailbagLinked(def.id===PAMIR_MAILBAG_ROOM?def:other,def.id===PAMIR_MAILBAG_ROOM?other:def,mailbagBranch))continue;
         const copperBranch=expedition&&!atlas&&!this.rush&&other?copperPair(def,other):undefined;
@@ -1783,7 +1805,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          mailbagBranch?p=>mailbagAllows(mailbagBranch,p.save):copperBranch?p=>copperAllows(copperBranch,p.save):negativeBranch?p=>negativeAllows(negativeBranch,p.save):glassBranch?p=>glassAllows(glassBranch,p.save):palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          paperBranch?p=>paperAllows(paperBranch,p.save):whisperBranch?p=>whisperAllows(whisperBranch,p.save):mailbagBranch?p=>mailbagAllows(mailbagBranch,p.save):copperBranch?p=>copperAllows(copperBranch,p.save):negativeBranch?p=>negativeAllows(negativeBranch,p.save):glassBranch?p=>glassAllows(glassBranch,p.save):palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -2169,6 +2191,14 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      const paperBranch=paperPair(this.def,next);
+      if(paperBranch&&(!paperAllows(paperBranch,this.save)||!paperCrossing(this.def,next,paperBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
+      const whisperBranch=whisperPair(this.def,next);
+      if(whisperBranch&&(!whisperAllows(whisperBranch,this.save)||!whisperCrossing(this.def,next,whisperBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
       const mailbagBranch=mailbagPair(this.def,next);
       if(mailbagBranch&&(!mailbagAllows(mailbagBranch,this.save)||!mailbagCrossing(this.def,next,mailbagBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
@@ -3174,8 +3204,10 @@ export class Play implements Scene, PlayerHost {
     const negativeArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?underNegativeArchitecture(this.def,getRoom(UNDER_NEGATIVE_ROOM),getRoom(FANN_AIR_ROOM),getRoom(FRAME_ROOM),base||undefined):base;
     const copperArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?pamirCopperArchitecture(this.def,getRoom(PAMIR_COPPER_ROOM),getRoom(OBSERVATORY_SHUTTER_ROOM),getRoom(RETURN_VANE_ROOM),base||undefined):base;
     const mailbagArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?pamirMailbagArchitecture(this.def,getRoom(PAMIR_MAILBAG_ROOM),getRoom(WATCH_BOARD_ROOM),getRoom(PAMIR_SCREE_ROOM),base||undefined):base;
-    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: mailbagArt(copperArt(negativeArt(glassArt(coinArt(palmArt(closetArt(linenArt(authoredArt))))))))||undefined }, this.def.decorations);
-    const newSecretArt=isAuthoredFannGlass(this.def)?glassArt(undefined):isAuthoredUnderNegative(this.def)?negativeArt(undefined):isAuthoredPamirCopper(this.def)?copperArt(undefined):isAuthoredPamirMailbag(this.def)?mailbagArt(undefined):undefined;
+    const whisperArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?tugaiWhisperArchitecture(this.def,getRoom(TUGAI_WHISPER_ROOM),getRoom(REED_SEA_ROOM),getRoom(TUGAI_SWAMP_ROOM),getRoom(TUGAI_CAMP_ROOM),base||undefined):base;
+    const paperArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?fannPaperArchitecture(this.def,getRoom(FANN_PAPER_ROOM),getRoom(CAVE_MOUTH_ROOM),getRoom(HISOR_OPEN_LEDGER_ROOM),base||undefined):base;
+    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: paperArt(whisperArt(mailbagArt(copperArt(negativeArt(glassArt(coinArt(palmArt(closetArt(linenArt(authoredArt))))))))))||undefined }, this.def.decorations);
+    const newSecretArt=isAuthoredFannGlass(this.def)?glassArt(undefined):isAuthoredUnderNegative(this.def)?negativeArt(undefined):isAuthoredPamirCopper(this.def)?copperArt(undefined):isAuthoredPamirMailbag(this.def)?mailbagArt(undefined):isAuthoredTugaiWhisper(this.def)?whisperArt(undefined):isAuthoredFannPaper(this.def)?paperArt(undefined):undefined;
     if(newSecretArt)return addManualScenery({zid:this.def.zone,seed:this.def.scenerySeed??0,items:[],architecture:newSecretArt},this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
@@ -3225,7 +3257,7 @@ export class Play implements Scene, PlayerHost {
       scene.architecture??=expeditionTurnSaddleBraces(this.def,getRoom(WATCH_SADDLE_ROOM));
     if(expedition&&!atlas&&!this.rush&&this.def.id===TUGAI_CAMP_ROOM)
       scene.architecture??=expeditionCampMireBraces(this.def,getRoom(TUGAI_SWAMP_ROOM));
-    scene.architecture=mailbagArt(copperArt(negativeArt(glassArt(coinArt(palmArt(scene.architecture))))));
+    scene.architecture=paperArt(whisperArt(mailbagArt(copperArt(negativeArt(glassArt(coinArt(palmArt(scene.architecture))))))));
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.
       scene.items = [];

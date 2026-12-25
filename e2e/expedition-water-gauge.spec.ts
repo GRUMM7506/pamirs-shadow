@@ -3154,7 +3154,9 @@ const camp079='t_camp',rangerRoute079='t_survey_route';
 async function campStone079(page:Page){
   return page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [43,44,45,46].every(x=>p.map.get(x,50)===0)&&[13,14,15,16].every(x=>p.map.get(x,16)===1); // Only the reciprocal Swamp mouth opens.
+    const join=p.ents.find(e=>'flag'in e&&e.flag==='all:design:discover_t_whisper,ab:swim'&&e.x===13*16&&e.y===16*16) as unknown as {solid:{active:boolean};isOpen(p:Play):boolean}|undefined;
+    const allowed=p.has('swim')&&p.save.flags['design:discover_t_whisper']===1;
+    return [43,44,45,46].every(x=>p.map.get(x,50)===0)&&[13,14,15,16].every(x=>p.map.get(x,16)===0)&&!!join&&join.isOpen(p)===allowed&&join.solid.active!==allowed; // Real Swamp mouth plus strict new Whisper grate.
   });
 }
 
@@ -3288,10 +3290,12 @@ function reedState080(page:Page){
     const hopper=p.ents.find(e=>'mobLook' in e&&e.mobLook==='hopper') as
       {cx:number;state:number;windup:number;vy:number;hp:number;dead:boolean}|undefined;
     const cache=p.ents.find(e=>'key' in e&&e.key==='coins:t_reeds:42,9');
+    const join=p.ents.find(e=>'flag'in e&&e.flag==='all:ab:double,ab:swim'&&e.x===149*16&&e.y===40*16) as unknown as {solid:{active:boolean};isOpen(p:Play):boolean}|undefined;
+    const allowed=p.has('double')&&p.has('swim');
     return {seals:[23,24,25,26,27].every(y=>p.map.get(0,y)===0)&&
-      [40,41,42,43,44].every(y=>p.map.get(149,y)===1)&&
+      [40,41,42,43,44].every(y=>p.map.get(149,y)===0)&&!!join&&join.isOpen(p)===allowed&&join.solid.active!==allowed&&
       [73,74,75,76].every(x=>p.map.get(x,0)===1)&&
-      [103,104,105,106].every(x=>p.map.get(x,67)===0), // Only the new reciprocal Grove mouth opened.
+      [103,104,105,106].every(x=>p.map.get(x,67)===0), // Old Grove and new strict Whisper mouths are real; other frontier stays sealed.
       cue:p.toast?.text,hopper:hopper?{x:hopper.cx/16,state:hopper.state,windup:hopper.windup,vy:hopper.vy,
         hp:hopper.hp,dead:hopper.dead,visible:hopper.cx>=p.cam.x&&hopper.cx<=p.cam.x+p.cam.viewW}:null,
       cache:cache?{dead:cache.dead,veiled:p.map.get(127,51)===8&&p.fakeAlpha>.5}:null};

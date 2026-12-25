@@ -1,3 +1,4 @@
+import {TUGAI_WHISPER_CAMP_GATE,TUGAI_WHISPER_LAYOUT as W} from './whisper-route';
 import { TILE } from '../config';
 import { build } from './expedition-build';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
@@ -30,9 +31,10 @@ export const TUGAI_CAMP_SWAMP_TREADS=[
   [48,58,45],[43,48,47],[43,46,49],
 ] as const;
 
-function stone(lookoutLink:boolean,reedsLink:boolean,swampLink:boolean):Box[]{
+function stone(lookoutLink:boolean,reedsLink:boolean,swampLink:boolean,whisperLink:boolean):Box[]{
   const air:readonly Box[]=[
     [16,4,66,10],...(reedsLink?[[1,6,17,10] as Box]:[]),[55,9,77,16],[61,9,77,27],[74,20,lookoutLink?88:86,27],
+    ...(whisperLink?[[13,11,16,15] as Box]:[]),
     ...(swampLink?[[63,24,70,45],[57,38,68,45],[48,41,65,46],[42,43,50,49]] as Box[]:[]),
   ];
   const rock:Box[]=[];
@@ -49,7 +51,7 @@ function stone(lookoutLink:boolean,reedsLink:boolean,swampLink:boolean):Box[]{
   return rock;
 }
 
-export function makeTugaiCamp(lookoutLink=false,reedsLink=false,swampLink=false):RoomDef{
+export function makeTugaiCamp(lookoutLink=false,reedsLink=false,swampLink=false,whisperLink=false):RoomDef{
   const openings:Box[]=[];
   const ents:EntDef[]=[
     // The old samovar remains the room's first valid spawn / saved checkpoint.
@@ -80,6 +82,7 @@ export function makeTugaiCamp(lookoutLink=false,reedsLink=false,swampLink=false)
       textTg:'Баҳри қамиш аз чап аст; барои ин пайраҳа харитаи саҳроӣ лозим нест.',
       textEn:'The Reed Sea is left. This path does not require the field map.'});
   }
+  if(whisperLink){openings.push([13,16,16,16]);ents.push({type:'gate',x:13,y:16,w:4,h:1,flag:TUGAI_WHISPER_CAMP_GATE,style:'stone'});}
   if(swampLink){
     const [l,r,y]=a.swamp;
     openings.push([l,y,r,y]);
@@ -89,8 +92,8 @@ export function makeTugaiCamp(lookoutLink=false,reedsLink=false,swampLink=false)
       textEn:'The lower treads lead to the Mire. The same way leads back to camp.'});
   }
   return build(TUGAI_CAMP_ROOM,'Кордон егеря',14,6,[...TUGAI_CAMP_MASK],{
-    piers:[],sealBoundaries:true,openings,blocks:[...stone(lookoutLink,reedsLink,swampLink),[16,11,59,11]],
-    steps:[...treads,...(swampLink?TUGAI_CAMP_SWAMP_TREADS:[])].map(t=>[...t]),
+    piers:[],sealBoundaries:true,openings,blocks:[...stone(lookoutLink,reedsLink,swampLink,whisperLink),[whisperLink?17:16,11,59,11]],
+    steps:[...treads,...(swampLink?TUGAI_CAMP_SWAMP_TREADS:[]),...(whisperLink?W.campTreads.map((f):Span=>[13,16,f]):[])].map(t=>[...t]),
   },ents,{zone:'tugai',indoor:false,platformRating:2,puzzleRating:1,sceneryDensity:.013,
     note:'Сухие скобы, полевой стол Арзу, Сафар и самовар. Дальние проходы остаются в породе.'});
 }

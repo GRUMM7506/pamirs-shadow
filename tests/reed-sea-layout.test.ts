@@ -142,13 +142,13 @@ test('the Camp/Reed Sea pass is ungated; old Camp hall remains byte-identical fr
   const {makeTugaiCamp}=await import('../src/world/expedition-tugai-camp');
   const {previewOpenings}=await import('../src/world/preview-passages');
   const camp=EXPEDITION.find(r=>r.id==='t_camp')!,reeds=EXPEDITION.find(r=>r.id==='t_reeds')!;
-  const prior=makeTugaiCamp(true,false,true);
+  const prior=makeTugaiCamp(true,false,true),oldCamp=makeTugaiCamp(true,true,true),oldReeds=makeReedSea(true,true,true);
   // Opening Reed Sea still changes nothing from the samovar east, even
   // after adding the independent descent to the Mire.
   for(let y=0;y<camp.rows.length;y++)expect(camp.rows[y]?.slice(18)).toBe(prior.rows[y]?.slice(18));
   const beforeMire=makeTugaiCamp(true,true,false), diffs: [number,number][]=[];
   for(let y=0;y<camp.rows.length;y++)for(let x=0;x<camp.rows[y].length;x++)
-    if (camp.rows[y][x]!==beforeMire.rows[y][x]) diffs.push([x,y]);
+    if (oldCamp.rows[y][x]!==beforeMire.rows[y][x]) diffs.push([x,y]);
   const descent=[[63,24,70,45],[57,38,68,45],[48,41,65,46],[42,43,50,49],[43,50,46,50]];
   expect(diffs.length).toBeGreaterThan(4);
   expect(diffs.filter(([x,y])=>!descent.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b))).toEqual([]);
@@ -156,7 +156,34 @@ test('the Camp/Reed Sea pass is ungated; old Camp hall remains byte-identical fr
     expect(paths).toHaveLength(4);expect(paths.every(p=>!p.verticalTravel&&p.gates.length===0)).toBe(true);
   }
   expect(EXPEDITION.some(r=>r.id==='t_poplars')).toBe(true);
-  expect(EXPEDITION.some(r=>r.id==='t_whisper')).toBe(false);
+  const {TUGAI_WHISPER_ENTRY_GATE,TUGAI_WHISPER_CAMP_GATE}=await import('../src/world/whisper-route');
+  const {whisperLinked}=await import('../src/story/expedition-whisper-route');
+  const whisper=EXPEDITION.find(r=>r.id==='t_whisper')!;
+  expect(whisper.secret).toBe(true);
+  for(const [live,old,branch,flag] of [[reeds,oldReeds,'reeds',TUGAI_WHISPER_ENTRY_GATE],[camp,oldCamp,'camp',TUGAI_WHISPER_CAMP_GATE]] as const){
+    expect(whisperLinked(whisper,live,branch)).toBe(true);
+    expect(whisperLinked(whisper,old,branch)).toBe(false);
+    expect(live.ents?.filter(e=>e.flag!==flag)).toEqual(old.ents);
+    const cuts: [number,number][]=[];
+    for(let y=0;y<live.rows.length;y++)for(let x=0;x<live.rows[y].length;x++)if(live.rows[y]![x]!==old.rows[y]![x]){
+      expect(branch==='reeds'?x>=147&&x<=149&&y>=40&&y<=44:x>=13&&x<=16&&y>=11&&y<=16).toBe(true);
+      cuts.push([x,y]);
+    }
+    expect(cuts.length).toBeGreaterThan(4);
+  }
+  const rm=parseRoom(reeds).map,cm=parseRoom(camp).map,orm=parseRoom(oldReeds).map,ocm=parseRoom(oldCamp).map;
+  for(let y=40;y<=44;y++)expect([orm.get(149,y),rm.get(149,y),rm.get(148,y)]).toEqual([T.SOLID,T.EMPTY,T.EMPTY]);
+  expect([rm.get(149,45),rm.get(148,45)]).toEqual([T.SOLID,T.SOLID]);
+  for(let x=13;x<=16;x++)expect([ocm.get(x,16),cm.get(x,16),cm.get(x,15),cm.get(x,13),cm.get(x,11)]).toEqual([T.SOLID,T.EMPTY,T.ONEWAY,T.ONEWAY,T.ONEWAY]);
+  expect(reeds.ents?.filter(e=>e.flag===TUGAI_WHISPER_ENTRY_GATE)).toEqual([{type:'gate',x:149,y:40,w:1,h:5,flag:TUGAI_WHISPER_ENTRY_GATE,style:'stone'}]);
+  expect(camp.ents?.filter(e=>e.flag===TUGAI_WHISPER_CAMP_GATE)).toEqual([{type:'gate',x:13,y:16,w:4,h:1,flag:TUGAI_WHISPER_CAMP_GATE,style:'stone'}]);
+  expect(previewOpenings(reeds,whisper,5,2)).toEqual([]);
+  expect(previewOpenings(camp,whisper,0,1)).toEqual([]);
+  const toReeds=previewOpenings(whisper,reeds,-1,0),toCamp=previewOpenings(whisper,camp,0,-1);
+  expect(toReeds.map(o=>[o.x,o.y,o.w,o.h])).toEqual([6,7,8,9].map(y=>[-1,y,2,2]));
+  expect(toReeds.every(o=>!o.verticalTravel&&o.gates.join('|')===TUGAI_WHISPER_ENTRY_GATE)).toBe(true);
+  expect(toCamp.map(o=>[o.x,o.y,o.w,o.h])).toEqual([13,14,15].map(x=>[x,-1,2,2]));
+  expect(toCamp.every(o=>o.verticalTravel&&o.gates.join('|')===TUGAI_WHISPER_CAMP_GATE)).toBe(true);
   const city=EXPEDITION.find(r=>r.id==='c_dispatch_switch')!;
   expect(previewOpenings(reeds,city,2,-1)).toEqual([]);
   expect(previewOpenings(city,reeds,reeds.x+2-city.x,reeds.y-city.y)).toEqual([]);

@@ -1,3 +1,7 @@
+import {FannPaperTrial,paperTrialMounted} from './entities/fann-paper-trial';
+import {FANN_PAPER_LAYOUT} from '../world/paper-route';
+import {TugaiWhisperTrial,whisperTrialMounted} from './entities/tugai-whisper-trial';
+import {TUGAI_WHISPER_LAYOUT} from '../world/whisper-route';
 import {PamirMailbagTrial,mailbagTrialMounted} from './entities/pamir-mailbag-trial';
 import {PAMIR_MAILBAG_LAYOUT} from '../world/mailbag-route';
 import {PamirCopperTrial,copperTrialMounted} from './entities/pamir-copper-trial';
@@ -226,6 +230,16 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'fannPaperTrial': {
+      const [sx,sy]=FANN_PAPER_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='fannPaperTrial').length!==1||!paperTrialMounted(p))return null;
+      return new FannPaperTrial(p);
+    }
+    case 'tugaiWhisperTrial': {
+      const [sx,sy]=TUGAI_WHISPER_LAYOUT.root;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='tugaiWhisperTrial').length!==1||!whisperTrialMounted(p))return null;
+      return new TugaiWhisperTrial(p);
+    }
     case 'pamirMailbagTrial': {
       const [sx,sy]=PAMIR_MAILBAG_LAYOUT.control;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='pamirMailbagTrial').length!==1||!mailbagTrialMounted(p))return null;

@@ -44,6 +44,7 @@ export async function readPoplars(page:Page){
       flags:{...p.save.flags},abilities:[...p.save.abilities],coins:p.save.coins,writes:w.__dripSaveWrites,
       visits:[...p.save.visited],collected:[...p.save.collected],preview:adjacent?.current?.room.id??null,
       toast:p.toast?.raw??p.toast?.text??null,fakeAlpha:p.fakeAlpha,glimpseCache,
+      whisperGate:p.ents.filter(e=>'flag'in e&&'solid'in e&&typeof e.solid==='object'&&e.solid!==null&&'active'in e.solid&&e.flag==='all:ab:double,ab:swim'&&e.x===149*16&&e.y===40*16).map(e=>({flag:(e as unknown as {flag:string}).flag,closed:(e as unknown as {solid:{active:boolean}}).solid.active})),
       oldReedPurseExists:p.ents.some(e=>'key'in e&&e.key===reedPurse&&!e.dead),
       pouches:pouches.map(e=>({key:e.key,amount:e.amount,x:e.cx/16,y:e.cy/16,dead:e.dead,concealed:e.revealed?!e.revealed(p):false})),
       hiddenZones:hiddenZones.map(e=>({key:e.key,senseConcealed:!!e.concealSense})),

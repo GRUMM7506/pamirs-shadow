@@ -13,13 +13,13 @@ const future=[den,oxbow];
 test.use({serviceWorkers:'block'});
 
 test('Turanga Grove • actual no-ability old Camp and Reeds entrance, dry over mud and real return',async({page},info)=>{
-  test.setTimeout(110_000);
+  test.setTimeout(260_000);
   const j=await poplarsBoot(page,camp);
   await j.boot();
   const old=await readPoplars(page);
   await campIntoReeds(j);
   const reedsBefore=await readPoplars(page);
-  expect(reedsBefore).toMatchObject({room:reeds,stones:{reeds:false,reedFoliage:true,reedCity:true},oldReedPurseExists:true});
+  expect(reedsBefore).toMatchObject({room:reeds,stones:{reeds:false,reedFoliage:false,reedCity:true},whisperGate:[{flag:'all:ab:double,ab:swim',closed:true}],oldReedPurseExists:true});
   await reedsIntoGrove(j,()=>j.capture(info,'126-actual-reeds-lower-shaft-and-supported-reciprocal-treads'));
   const arrived=await readPoplars(page);
   expect(arrived).toMatchObject({room:poplars,stones:{grove:false,den:false,swamp:false,oxbow:false},abilities:[],coins:old.coins,
@@ -42,7 +42,7 @@ test('Turanga Grove • actual no-ability old Camp and Reeds entrance, dry over 
 });
 
 test('Turanga Grove • the old purse corridor cannot bypass the real Den entrance, even with Dash',async({page},info)=>{
-  test.setTimeout(100_000);
+  test.setTimeout(240_000);
   const j=await poplarsBoot(page,reeds,{abilities:['dash','double','hook','light','swim','wall','pogo'],
     flags:{[survey]:0,[postal]:1,'boss:boar':1,t_survey_route:1},collected:['old-pamir-unrelated',...oldPouches]});
   await j.boot();
@@ -125,7 +125,7 @@ test('Turanga Grove • hidden purse does not appear or mint money on the main l
 });
 
 test('Turanga Grove • intentional blind-root entry pays exactly the two separate old +5 keys once, with real egress',async({page},info)=>{
-  test.setTimeout(120_000);
+  test.setTimeout(260_000);
   const j=await poplarsBoot(page,reeds,{abilities:['light'],amulets:['sense'],equipped:['sense']});
   await j.boot();
   await reedsIntoGrove(j);

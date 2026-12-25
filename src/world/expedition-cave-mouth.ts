@@ -1,3 +1,4 @@
+import {FANN_PAPER_ENTRY_GATE,FANN_PAPER_LAYOUT as P} from './paper-route';
 import { build } from './expedition-build';
 import { SOGD_PUBLIC } from './sogd-evacuation';
 
@@ -15,7 +16,7 @@ export const CAVE_MOUTH_LAYOUT={
 } as const;
 
 const m=CAVE_MOUTH_LAYOUT;
-export const caveMouth=build('k_entry','Устье пещер',-19,10,['1111','0001'],{
+export function makeCaveMouth(paperLink=false){return build('k_entry','Устье пещер',-19,10,['1111','0001'],{
   sealBoundaries:true,piers:[],
   blocks:[
     [1,11,62,16],[63,9,70,16],[71,11,90,16],[101,1,118,16],
@@ -23,11 +24,13 @@ export const caveMouth=build('k_entry','Устье пещер',-19,10,['1111','0
     [91,28,101,32],[109,28,118,32],[102,29,102,32],[107,29,108,32],
   ],
   steps:[
+    ...(paperLink?P.caveTreads.map((y):[number,number,number]=>[73,76,y]):[]),
     ...m.roofTreads.map((y):[number,number,number]=>[42,47,y]),
     ...m.descent.map(([l,r,y]):[number,number,number]=>[l,r,y]),[...m.pitDeck],
   ],
-  openings:[[0,m.seamTop,0,m.floor-1],[m.roofMouth,0,m.roofMouth+3,0],[119,23,119,27],[m.batMouth[0],29,m.batMouth[1],m.batMouth[2]]],
+  openings:[...(paperLink?[[73,0,76,0] as [number,number,number,number]]:[]),[0,m.seamTop,0,m.floor-1],[m.roofMouth,0,m.roofMouth+3,0],[119,23,119,27],[m.batMouth[0],29,m.batMouth[1],m.batMouth[2]]],
 },[
+  ...(paperLink?[{type:'gate',x:73,y:0,w:4,h:1,flag:FANN_PAPER_ENTRY_GATE,style:'stone'}]:[]),
   {type:'start',x:m.save[0],y:m.save[1]},
   {type:'save',x:m.save[0],y:m.save[1]},
   {type:'gate',x:1,y:m.seamTop,h:5,flag:SOGD_PUBLIC,style:'shutter'},
@@ -55,4 +58,5 @@ export const caveMouth=build('k_entry','Устье пещер',-19,10,['1111','0
 ],{
   zone:'caves',indoor:true,dark:.42,sceneryDensity:.024,platformRating:6,
   note:'Укрытие с самоваром на сухом верхнем ходе. Кристальный ход открыт справа, лаз к мышам под нижними досками; обратные проходы в руины требуют оглашённых имён.',
-});
+});}
+export const caveMouth=makeCaveMouth();

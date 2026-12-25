@@ -1,3 +1,4 @@
+import {TUGAI_WHISPER_ENTRY_GATE,TUGAI_WHISPER_LAYOUT as W} from './whisper-route';
 import { build } from './expedition-build';
 import { TUGAI_CAMP_ROOM } from './expedition-tugai-camp';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
@@ -61,7 +62,7 @@ export const REED_POPLAR_TREADS:readonly Span[]=[
   [141,144,43],[141,144,46],[140,145,49],[140,145,52],[140,145,55],[140,145,58],[103,106,64],
 ];
 
-export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false):RoomDef {
+export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false,whisperLink=false):RoomDef {
   const cuts:Box[]=[],openings:Box[]=[];
   const ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
@@ -90,6 +91,7 @@ export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false):Room
     const [x,t,b]=a.edge;openings.push([x,t,x,b]);cuts.push([1,21,9,27]);
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:'ab:double',style:'shutter'});
   }
+  if(whisperLink){const [x,t,b]=W.reed;openings.push([x,t,x,b]);cuts.push([147,40,148,44]);ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:TUGAI_WHISPER_ENTRY_GATE,style:'stone'});}
   if(poplarLink){
     const [l,r,y]=a.poplars;
     openings.push([l,y,r,y]);

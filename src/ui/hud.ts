@@ -1,3 +1,4 @@
+import {isAuthoredTugaiWhisper} from '../world/whisper-route';
 import {isAuthoredFannGlass} from '../world/glass-route';
 import {FANN_PIPE_ROOM} from '../world/fann-pipe';
 import {FANN_SIPHON_ROOM} from '../world/fann-siphon';
@@ -271,7 +272,8 @@ export function hudLayout(p: Play): void {
       (p.def.id===FANN_SIPHON_ROOM&&p.player.cx>=12*TILE&&p.player.cx<=27*TILE&&p.player.cy>=11*TILE&&
         pipeLinked(getRoom(FANN_PIPE_ROOM),p.def,'siphon')));
   const glassAir=expedition&&!atlas&&!p.rush&&oxygenActive&&p.save.abilities.includes('swim')&&!!p.def&&isAuthoredFannGlass(p.def);
-  L.rowAir = (expedition && p.def?.zone === 'lake' && p.has('swim') && oxygenActive) || mineAir || glassAir ? row : 0;
+  const whisperAir=expedition&&!atlas&&!p.rush&&oxygenActive&&Array.isArray(p.save.abilities)&&p.save.abilities.includes('swim')&&!!p.def&&isAuthoredTugaiWhisper(p.def);
+  L.rowAir = (expedition && p.def?.zone === 'lake' && p.has('swim') && oxygenActive) || mineAir || glassAir || whisperAir ? row : 0;
   if (L.rowAir) row += 11;
   L.rowHard = p.permadeath ? row : 0;
   if (p.permadeath) row += 11;

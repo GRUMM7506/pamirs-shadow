@@ -9,6 +9,7 @@ import {TUGAI_SWAMP_HEART} from '../src/world/tugai-swamp-route';
 import {Fish} from '../src/game/entities/enemies';
 import {Upgrade} from '../src/game/entities/items';
 import {T} from '../src/engine/tilemap';
+import {parseRoom} from '../src/world/room';
 import {SURVEY as Q} from '../src/world/tugai-survey';
 
 vi.mock('../src/world/expedition-mode',()=>({expedition:true,atlas:false}));
@@ -178,15 +179,28 @@ test('native Fish never warns on dry treads, commits only after a wet player and
   }
 },25000);
 
-test('Whisper stays stone even after genuine survey or discovery flags',()=>{
-  for(const proof of [false,true]){
-    const s=newSave();s.abilities=['dash','double'];
-    if(proof)Object.assign(s.flags,{[Q.quest]:2,[Q.route]:1,[Q.bridge]:1,[Q.reeds]:1,'design:discover_t_whisper':1});
-    const w=fixture(s,'t_swamp',14.5,10.375,false);
-    w.tick(6);w.tick(24,'jump');w.tick(2);w.tick(24,'jump');w.tick(30);
-    expect(w.p.def.id,w.status()).toBe('t_swamp');
-    for(let x=13;x<=16;x++)expect(w.p.map.get(x,0)).toBe(T.SOLID);
-    expect(w.p.save.flags[Q.route]).toBe(proof?1:undefined);
+test('Whisper uses the actual strict discovery hatch; survey and malformed flags cannot open it',async()=>{
+  const { makeTugaiSwamp }=await import('../src/world/expedition-tugai-swamp');
+  const { TUGAI_WHISPER_EXIT_GATE }=await import('../src/world/whisper-route');
+  const old=parseRoom(makeTugaiSwamp(true,true,true)).map;
+  for(let x=13;x<=16;x++)expect(old.get(x,0)).toBe(T.SOLID);
+  for(const raw of [undefined,0,-1,2,'1',true,1] as const){
+    const s=newSave();s.abilities=[];
+    Object.assign(s.flags,{[Q.quest]:2,[Q.route]:1,[Q.bridge]:1,[Q.reeds]:1});
+    if(raw!==undefined)Object.assign(s.flags,{[TUGAI_WHISPER_EXIT_GATE]:raw});
+    const w=fixture(s,'t_swamp',14.5,10.375,false);w.tick(6);
+    for(const f of [8,6,3])jump(w,14.5,f);
+    if(raw===1){
+      w.until(()=>w.p.def.id==='t_whisper',65,'jump');w.until(()=>w.p.player.onGround&&foot(w)===32,85);
+      w.tick(2);w.tick(1,'down','jump');w.until(()=>w.p.def.id==='t_swamp',80);w.until(()=>w.p.player.onGround&&foot(w)===3,90);
+    }else{
+      w.tick(30,'jump');w.until(()=>w.p.player.onGround&&foot(w)===3,90);
+      expect(w.p.def.id,w.status()).toBe('t_swamp');
+    }
+    for(const f of [6,8,11])drop(w,f);
+    expect(w.p.def.id,w.status()).toBe('t_swamp');expect(w.p.hp).toBe(5);
+    expect(w.p.save.flags[Q.route]).toBe(1);
+    expect(w.p.save.flags[TUGAI_WHISPER_EXIT_GATE]).toBe(raw);
     expect(w.p.save.collected).toEqual([]);
   }
 });
@@ -208,23 +222,36 @@ test('historic heart receipts and survey proof survive Continue without fabricat
 
 test('exact published Swamp preserves both bank stitches and no quest-creating actor',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
-  const {boundaries,checkRoomShape,parseRoom}=await import('../src/world/room');
+  const {boundaries,checkRoomShape}=await import('../src/world/room');
   const {previewOpenings}=await import('../src/world/preview-passages');
   const get=(id:string)=>EXPEDITION.find(r=>r.id===id)!;
   const swamp=get('t_swamp'),camp=get('t_camp'),grove=get('t_poplars');
   expect([swamp.x,swamp.y,swamp.footprint]).toEqual([14,9,['1111','0001','0011']]);
   expect(checkRoomShape(swamp)).toEqual([]);
+  const {TUGAI_WHISPER_EXIT_GATE}=await import('../src/world/whisper-route');
+  const {whisperLinked}=await import('../src/story/expedition-whisper-route');
+  const {makeTugaiSwamp}=await import('../src/world/expedition-tugai-swamp');
+  const historical=makeTugaiSwamp(true,true,true),whisper=get('t_whisper');
   const {map,ents}=parseRoom(swamp);
   for(const b of boundaries(swamp))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),x+','+y).toBe(((x===0||x===119)&&y>=6&&y<=10)||(y===0&&x>=43&&x<=46)?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(((x===0||x===119)&&y>=6&&y<=10)||(y===0&&(x>=43&&x<=46||x>=13&&x<=16))?T.EMPTY:T.SOLID);
   }
   expect(ents.filter(e=>e.type==='heart')).toMatchObject([{x:76,y:46,key:TUGAI_SWAMP_HEART,concealed:true}]);
   expect(ents.filter(e=>e.type==='tugaiSurvey')).toMatchObject([{x:99,y:10,part:'trail'}]);
   expect(ents.filter(e=>e.type==='enemy')).toMatchObject([{kind:'fish',x:98,y:32}]);
-  expect(ents.filter(e=>e.type==='gate')).toMatchObject([{x:119,y:6,h:5,flag:Q.route}]);
+  expect(ents.filter(e=>e.type==='gate')).toMatchObject([{x:13,y:0,w:4,h:1,flag:TUGAI_WHISPER_EXIT_GATE},{x:119,y:6,h:5,flag:Q.route}]);
   expect(ents.some(e=>['secret','save'].includes(e.type))).toBe(false);
-  expect(get('t_whisper')).toBeUndefined();
+  expect(whisper.secret).toBe(true);
+  expect(whisperLinked(whisper,swamp,'swamp')).toBe(true);
+  expect(whisperLinked(whisper,historical,'swamp')).toBe(false);
+  expect(swamp.ents?.filter(e=>e.flag!==TUGAI_WHISPER_EXIT_GATE)).toEqual(historical.ents);
+  for(let y=0;y<swamp.rows.length;y++)for(let x=0;x<swamp.rows[y]!.length;x++)if(swamp.rows[y]![x]!==historical.rows[y]![x])expect(x>=13&&x<=16&&y<=8).toBe(true);
+  for(let x=13;x<=16;x++)expect([map.get(x,0),map.get(x,1),map.get(x,3),map.get(x,6),map.get(x,8)]).toEqual([T.EMPTY,T.EMPTY,T.ONEWAY,T.ONEWAY,T.ONEWAY]);
+  expect(previewOpenings(swamp,whisper,0,-1)).toEqual([]);
+  const reverse=previewOpenings(whisper,swamp,0,2);
+  expect(reverse.map(o=>[o.x,o.y,o.w,o.h])).toEqual([13,14,15].map(x=>[x,33,2,2]));
+  expect(reverse.every(o=>o.verticalTravel&&o.gates.join('|')===TUGAI_WHISPER_EXIT_GATE)).toBe(true);
   for(const openings of [previewOpenings(camp,swamp,1,3),previewOpenings(swamp,camp,1,-1)]){
     expect(openings).toHaveLength(3);
     expect(openings.every(edge=>edge.verticalTravel&&edge.gates.length===0)).toBe(true);

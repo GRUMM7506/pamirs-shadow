@@ -1,3 +1,4 @@
+import {FANN_PAPER_EXIT_GATE,FANN_PAPER_LAYOUT as P} from './paper-route';
 import { build } from './expedition-build';
 import { HISOR_WATCH_CHANGE_KEPT } from './expedition-hisor-watch-change';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
@@ -30,8 +31,8 @@ const supports:readonly Box[]=[
   [20,20,22,21],[37,18,39,19],[59,18,61,19],[67,18,68,19],
 ];
 const hallLanding:readonly Box[]=[[70,9,109,14],[101,1,108,14]];
-function stone(hallLink:boolean):Box[] {
-  const out:Box[]=[],cut=hallLink?[...chambers,...hallLanding]:chambers;
+function stone(hallLink:boolean,paperLink:boolean):Box[] {
+  const out:Box[]=[],cut=[...chambers,...(hallLink?hallLanding:[]),...(paperLink?[[1,6,13,10] as Box]:[])];
   for(let y=1;y<2*CELL_H-1;y++){
     const row=HISOR_OPEN_LEDGER_MASK[Math.floor(y/CELL_H)]!;
     const solid=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!cut.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
@@ -46,7 +47,7 @@ function stone(hallLink:boolean):Box[] {
 }
 
 /** The dry reading deck keeps the independent roof routes separate. */
-export function makeHisorOpenLedger(towerLink=false,hallLink=false):RoomDef {
+export function makeHisorOpenLedger(towerLink=false,hallLink=false,paperLink=false):RoomDef {
   const a=HISOR_OPEN_LEDGER_LAYOUT,[l,r,y]=a.tower;
   const openings:Box[]=towerLink?[[l,y,r,y]]:[];
   const ents:EntDef[]=[
@@ -68,6 +69,7 @@ export function makeHisorOpenLedger(towerLink=false,hallLink=false):RoomDef {
       textTg:'Китоби қабул дар рост, мизи муқоиса дар чап аст. Сатри холӣ маънои онро надорад, ки касе навбатро қабул кард.',
       textEn:'The arrival ledger is right and the witness desk left. A blank line is not proof that anyone took the watch.'},
   ];
+  if(paperLink){openings.push([0,6,0,10]);ents.push({type:'gate',x:0,y:6,w:1,h:5,flag:FANN_PAPER_EXIT_GATE,style:'stone'});}
   if(towerLink){
     ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:HISOR_OPEN_LEDGER_TOWER_GATE,style:'shutter'});
     ents.push({type:'sign',x:47,y:14,dir:'up',wall:true,
@@ -84,7 +86,7 @@ export function makeHisorOpenLedger(towerLink=false,hallLink=false):RoomDef {
       textEn:'Take the east treads up to the Dark Hall. The books can only be compared at the desk downstairs.'});
   }
   return build(HISOR_OPEN_LEDGER_ROOM,'Архив открытой смены',-15,8,[...HISOR_OPEN_LEDGER_MASK],{
-    piers:[],sealBoundaries:true,openings,blocks:[...stone(hallLink),...supports],
+    piers:[],sealBoundaries:true,openings,blocks:[...stone(hallLink,paperLink),...supports,...(paperLink?[[P.ledgerShelf[0],P.ledgerShelf[2],P.ledgerShelf[1],P.ledgerShelf[2]] as Box]:[])],
     steps:[...a.towerBraces,...a.libraryBraces,...(hallLink?[[101,108,3],[101,108,6],[101,108,9],[101,108,12]] as const:[]),a.westShelfReturn,[37,41,13] as const].map(t=>[...t] as Tread),
   },ents,{
     zone:'hisor',indoor:true,dark:.49,sceneryDensity:.012,platformRating:2,puzzleRating:2,
