@@ -1,3 +1,5 @@
+import {RIM_RIDGE_END_LAYOUT} from '../world/ridge-end-route';
+import {RimRidgeCapricorn,ridgeBossMounted} from './entities/rim-ridge-boss';
 import {RIM_RIDGE_LAYOUT} from '../world/ridge-route';
 import {RimRidgeTrial,ridgeTrialMounted} from './entities/rim-ridge-trial';
 import {FannPaperTrial,paperTrialMounted} from './entities/fann-paper-trial';
@@ -232,6 +234,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'rimRidgeBoss': {
+      const [sx,sy]=RIM_RIDGE_END_LAYOUT.boss;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='rimRidgeBoss').length!==1||!ridgeBossMounted(p))return null;
+      return new RimRidgeCapricorn(p);
+    }
     case 'rimRidgeTrial': {
       const [sx,sy]=RIM_RIDGE_LAYOUT.control;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='rimRidgeTrial').length!==1||!ridgeTrialMounted(p))return null;

@@ -1,4 +1,9 @@
+import {rimRidgeEndArchitecture} from '../gfx/expedition-varzob-ridge-end';
 import {rimRidgeArchitecture} from '../gfx/expedition-varzob-ridge';
+import {RIM_RIDGE_END_ROOM,isAuthoredRimRidgeEnd} from '../world/ridge-end-route';
+import {ridgeEndPair,ridgeEndLinked,ridgeEndTraversal,ridgeEndCrossing,ridgeEndArchive} from '../story/expedition-ridge-end-route';
+import {RimRidgeCapricorn} from './entities/rim-ridge-boss';
+import {nativeAttackBox,nativeStartMelee,nativeMeleeWindow,nativeMeleeHit} from './native-melee';
 import {RIM_RIDGE_ROOM,isAuthoredRimRidge} from '../world/ridge-route';
 import {ridgePair,ridgeLinked,ridgeTraversal,ridgeCrossing,ridgeArchive,ridgeFallback} from '../story/expedition-ridge-route';
 import {RimRidgeTrial} from './entities/rim-ridge-trial';
@@ -607,6 +612,7 @@ const AIR_SETTLE = 460;
 
 export class Play implements Scene, PlayerHost {
   /** Synchronous receiving-gate authorization only for an actual paid Moor transfer. */
+  ridgeEndReturnArrival=false;
   ridgeReturnArrival=false;
   moorFareArrival=false;
   readonly id = 'Play';
@@ -1270,7 +1276,11 @@ export class Play implements Scene, PlayerHost {
         getRoom(MILL_SLUICE_ROOM),getRoom('l_shore')):id;
     const recoverFlume=flumeResume!==id;
     if(recoverFlume)id=this.save.room=this.save.saveId=flumeResume;
-    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_RIDGE_ROOM&&!ridgeArchive(this.save,getRoom(RIM_RIDGE_ROOM),getRoom(AVALANCHE_RIBS_ROOM)))id=this.save.room=this.save.saveId=ridgeFallback(this.save,getRoom(AVALANCHE_RIBS_ROOM));
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&(id===RIM_RIDGE_ROOM||id===RIM_RIDGE_END_ROOM)){
+      const road=getRoom(RIM_RIDGE_ROOM),ribs=getRoom(AVALANCHE_RIBS_ROOM),rooted=ridgeArchive(this.save,road,ribs);
+      if(id===RIM_RIDGE_END_ROOM&&!ridgeEndArchive(this.save,getRoom(RIM_RIDGE_END_ROOM),road,rooted))id=this.save.room=this.save.saveId=rooted?RIM_RIDGE_ROOM:ridgeFallback(this.save,ribs);
+      if(id===RIM_RIDGE_ROOM&&!rooted)id=this.save.room=this.save.saveId=ridgeFallback(this.save,ribs);
+    }
     const brakeResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===BRAKE_ROOM
       ?dryingBrakeCheckpoint(this.save,getRoom(id),getRoom(AVALANCHE_RIBS_ROOM),getRoom(MILL_DRYING_ROOM),getRoom(MILL_DRIVE_ROOM)):id;
     const recoverDryingBrake=brakeResume!==id;
@@ -1518,6 +1528,7 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(ridgeEndPair(def,next))return ridgeEndTraversal(def,next,this.save);
         if(ridgePair(def,next))return ridgeTraversal(def,next,this.save);
         const paperBranch=paperPair(def,next);
         if(paperBranch)return paperAllows(paperBranch,this.save)&&paperLinked(def.id===FANN_PAPER_ROOM?def:next,def.id===FANN_PAPER_ROOM?next:def,paperBranch);
@@ -1710,7 +1721,7 @@ export class Play implements Scene, PlayerHost {
       this.ents.push(new UnderLampLetter());
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredAshtWheel(def)||isAuthoredTugaiMoor(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredRimRidge(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredAshtWheel(def)||isAuthoredTugaiMoor(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredRimRidgeEnd(def)||isAuthoredRimRidge(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -1726,6 +1737,8 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const ridgeEnd=expedition&&!atlas&&!this.rush&&!!other&&ridgeEndPair(def,other);
+        if(ridgeEnd&&other&&!ridgeEndLinked(def.id===RIM_RIDGE_END_ROOM?def:other,def.id===RIM_RIDGE_END_ROOM?other:def))continue;
         const ridge=expedition&&!atlas&&!this.rush&&!!other&&ridgePair(def,other);
         if(ridge&&other&&!ridgeLinked(def.id===RIM_RIDGE_ROOM?def:other,def.id===RIM_RIDGE_ROOM?other:def))continue;
         const paperBranch=expedition&&!atlas&&!this.rush&&other?paperPair(def,other):undefined;
@@ -1819,7 +1832,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          ridge&&other?p=>ridgeTraversal(def,other,p.save):paperBranch?p=>paperAllows(paperBranch,p.save):whisperBranch?p=>whisperAllows(whisperBranch,p.save):mailbagBranch?p=>mailbagAllows(mailbagBranch,p.save):copperBranch?p=>copperAllows(copperBranch,p.save):negativeBranch?p=>negativeAllows(negativeBranch,p.save):glassBranch?p=>glassAllows(glassBranch,p.save):palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          ridgeEnd&&other?p=>ridgeEndTraversal(def,other,p.save):ridge&&other?p=>ridgeTraversal(def,other,p.save):paperBranch?p=>paperAllows(paperBranch,p.save):whisperBranch?p=>whisperAllows(whisperBranch,p.save):mailbagBranch?p=>mailbagAllows(mailbagBranch,p.save):copperBranch?p=>copperAllows(copperBranch,p.save):negativeBranch?p=>negativeAllows(negativeBranch,p.save):glassBranch?p=>glassAllows(glassBranch,p.save):palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -2205,6 +2218,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      if(ridgeEndPair(this.def,next)&&!ridgeEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(ridgePair(this.def,next)&&!ridgeCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       const paperBranch=paperPair(this.def,next);
       if(paperBranch&&(!paperAllows(paperBranch,this.save)||!paperCrossing(this.def,next,paperBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
@@ -2528,8 +2542,13 @@ export class Play implements Scene, PlayerHost {
     // that cannot already use the old lower Wheel checkpoint. No mill proof.
     const recordLakeWheelArrival=lakeHornBranch==='wheel'&&this.def.id===LAKE_HORN_ROOM&&next.id===CLOUD_WHEEL_ROOM&&dir==='r'&&
       cloudWheelCheckpoint(this.save)!==CLOUD_WHEEL_ROOM&&this.save.flags[LAKE_HORN_WHEEL_ENTERED]!==1;
+    const ridgeEndInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_END_ROOM&&next.id===RIM_RIDGE_ROOM&&ridgeEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const ridgeInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_ROOM&&next.id===AVALANCHE_RIBS_ROOM&&ridgeCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
-    if(ridgeInbound){
+    if(ridgeEndInbound){
+      this.ridgeEndReturnArrival=true;
+      try{this.loadRoom(next.id,{x:nx,y:ny},true);}
+      finally{this.ridgeEndReturnArrival=false;}
+    }else if(ridgeInbound){
       this.ridgeReturnArrival=true;
       try{this.loadRoom(next.id,{x:nx,y:ny},true);}
       finally{this.ridgeReturnArrival=false;}
@@ -2760,11 +2779,8 @@ export class Play implements Scene, PlayerHost {
     else if (this.attackBuf > 0) this.attackBuf--;
     if (canAct && this.attackBuf > 0 && this.attackCd <= 0) {
       this.attackBuf = 0;
-      let dir: AttackState['dir'] = 'side';
-      if (inp.down('up')) dir = 'up';
-      else if (inp.down('down') && !p.onGround) dir = 'down';
-      const combo = dir === 'side' ? this.comboN % 3 : 0;
-      this.attack = { t: 0, dir, combo, facing: p.facing, hit: new Set(), pogoDone: false, kind: 'normal' };
+      this.attack=nativeStartMelee(p,inp,this.comboN);
+      const {dir,combo}=this.attack;
       this.attackCd = amuletOn(this, 'quick') ? 14 : 18;
       this.comboN = combo + 1;
       this.comboT = 32;
@@ -2847,25 +2863,21 @@ export class Play implements Scene, PlayerHost {
       return;
     }
     // удар вниз бьёт с первого же кадра и дольше обычного: в падении нет времени на замах
-    if (a.dir === 'down' ? a.t > 13 : a.t < 2 || a.t > 9) return;
+    if (!nativeMeleeWindow(a)) return;
     const box = this.attackBox(a);
     let hitSomething = false;
     for (const e of this.ents) {
-      if (!e.hittable || e.dead || a.hit.has(e)) continue;
-      if (!overlapXYWH(box.x, box.y, box.w, box.h, e.x, e.y, e.w, e.h)) continue;
-      a.hit.add(e);
-      const dmg = (a.kind === 'heavy' ? 3 : a.kind === 'thrust' || a.combo === 2 ? 2 : 1) + (amuletOn(this, 'blade') ? 1 : 0);
-      const dir = a.dir === 'side' ? a.facing : 0;
-      const ok = e.onHit(this, dmg, dir, a.dir === 'down' ? 'pogo' : 'melee');
+      const ok=nativeMeleeHit(this,a,e,box,amuletOn(this,'blade'));
+      if(ok===undefined)continue;
       if (ok) {
         hitSomething = true;
-        if (!(e instanceof FannWaveShade) && ++this.hitsN === 8 && !this.rush && !this.bossActive) this.hintOnce('hint:charge', 'Держи {attack} и отпусти — тяжёлый удар.');
+        if (!(e instanceof FannWaveShade||e instanceof RimRidgeCapricorn) && ++this.hitsN === 8 && !this.rush && !this.bossActive) this.hintOnce('hint:charge', 'Держи {attack} и отпусти — тяжёлый удар.');
         this.hitstop = Math.max(this.hitstop, a.kind === 'heavy' ? 9 : a.combo === 2 ? 6 : 4);
         if (a.kind === 'heavy') {
           this.shake(3, 9);
           this.ring(e.cx, e.cy, 34, '#fff3c4', 16);
         }
-        if(!(e instanceof UnderWavesShadow||e instanceof FannWaveShade))this.gainLight(amuletOn(this, 'moth') ? 0.5 : 0.34);
+        if(!(e instanceof UnderWavesShadow||e instanceof FannWaveShade||e instanceof RimRidgeCapricorn))this.gainLight(amuletOn(this, 'moth') ? 0.5 : 0.34);
         this.parts.burst(e.cx, e.cy, 8, '#fff3c4', 2.2, this.rng, 14, 0.05, 1, PK.GLOW);
         this.impact((e.cx + p.cx) / 2 + (a.dir === 'side' ? a.facing * 6 : 0), a.dir === 'side' ? e.cy : (e.cy + p.cy) / 2, a.dir === 'side' ? a.facing : 0);
         // искры летят по направлению удара
@@ -2982,17 +2994,7 @@ export class Play implements Scene, PlayerHost {
   }
 
   attackBox(a: AttackState): { x: number; y: number; w: number; h: number } {
-    const p = this.player;
-    const reach = amuletOn(this, 'long') ? 8 : 0;
-    const big = a.kind === 'heavy' ? 1 : 0;
-    if (a.kind === 'thrust') {
-      const w = 40 + reach;
-      return { x: a.facing > 0 ? p.cx : p.cx - w, y: p.y + 2, w, h: 16 };
-    }
-    if (a.dir === 'up') return { x: p.cx - 14 - big * 6, y: p.y - 22 - reach - big * 8, w: 28 + big * 12, h: 26 + reach + big * 8 };
-    if (a.dir === 'down') return { x: p.cx - 12 - big * 6, y: p.bottom - 4, w: 24 + big * 12, h: 24 + reach + big * 8 };
-    const w = 30 + reach + (a.combo === 2 ? 6 : 0) + big * 10;
-    return { x: a.facing > 0 ? p.cx + 2 : p.cx - 2 - w, y: p.y - 4 - big * 5, w, h: 26 + big * 10 };
+    return nativeAttackBox(this.player,a,amuletOn(this,'long')?8:0);
   }
 
   /** Тропа чайханщиков: перенестись к чайхане, где герой уже бывал. */
@@ -3242,7 +3244,7 @@ export class Play implements Scene, PlayerHost {
         ? millArchitecture(this.def.id,true,this.def.rows[8]?.[59]==='.') : atlas||this.rush ? varzobStreet(this.def) : nestLedgeArchitecture(this.def,vaneRouteArchitecture(this.def,brakeRouteArchitecture(this.def,varzobStreet(this.def))));
       return addManualScenery({
         zid: 'varzob', seed: this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff),
-        items: [], architecture: (!atlas&&!this.rush?rimRidgeArchitecture(this.def,getRoom(RIM_RIDGE_ROOM),getRoom(AVALANCHE_RIBS_ROOM),linenArt(base)||undefined):linenArt(base))||undefined,
+        items: [], architecture: (!atlas&&!this.rush?rimRidgeEndArchitecture(this.def,getRoom(RIM_RIDGE_END_ROOM),getRoom(RIM_RIDGE_ROOM),rimRidgeArchitecture(this.def,getRoom(RIM_RIDGE_ROOM),getRoom(AVALANCHE_RIBS_ROOM),linenArt(base)||undefined)||undefined):linenArt(base))||undefined,
       }, this.def.decorations);
     }
     if (expedition && this.def.zone === 'city') {
