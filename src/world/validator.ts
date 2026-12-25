@@ -1,5 +1,8 @@
 import {PAMIR_TRACK_LAYOUT as TRACK_LAYOUT,isAuthoredPamirTrack} from './pamir-track-route';
 import {replayTrackSled} from './pamir-track-replay';
+import {PAMIR_TRACK10_LAYOUT as SNOW_LAYOUT,PAMIR_TRACK10_ROOM,isAuthoredPamirTrack10} from './pamir-track10-route';
+import {replayTrackSnow} from './pamir-track-snow-replay';
+import {TRACK_SNOW_KEY} from '../story/expedition-pamir-track-ten-route';
 import {lakeDoorHookMounted,LAKE_DOOR_ROOM_PROOF} from '../story/expedition-lake-door-route';
 import { REED_LAYOUT,isAuthoredReedBundles } from './reed-bundles-route';
 import { SPLIT_LAYOUT } from './split-route';
@@ -676,6 +679,16 @@ export function validateWorld(
   const saves: { room: number; x: number; y: number }[] = [];
   vrooms.forEach((r, ri) => {
     const sill=hasSillSoundingBank(r);
+    // The final trail award is not a generic lever or a distance trigger.
+    // Only replaying the real Pogo, two Hook contacts, delayed Double and
+    // fresh release interaction licenses this progression key.
+    if(r.def.id===PAMIR_TRACK10_ROOM){
+      const [x,y]=SNOW_LAYOUT.rope;
+      if(isAuthoredPamirTrack10(r.def)&&replayTrackSnow(r.def,parseRoom(r.def).map,new Set<Ability>(['hook','pogo','double'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+TRACK_SNOW_KEY,
+          need:['ab:hook','ab:pogo','ab:double','flag:boss:leopard'],standAll:[SNOW_LAYOUT.control,SNOW_LAYOUT.rope]});
+      else errors.push(`${r.def.id}: серия испытаний не подтверждена реальным вводом`);
+    }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,
         key:'flag:'+SILL_WATERMARK,standAll:SILL_LAYOUT.echoes});
@@ -1671,6 +1684,18 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const {map}=parseRoom(r.def);
     grids[ri]!.forEach((v,i)=>{if(v===1)map.set(i%r.w,Math.floor(i/r.w),T.SOLID);});
     if(replayTrackSled(r.def,map,ab,(r.def.wind??0)*gust))g.edge(from,to);
+  });
+
+  // The authored snow sequence uses real ice and native anchors, so do
+  // not replace the parsed tiles with the simplified pass-grid. License
+  // this edge only when both real standing endpoints and the full native
+  // replay exist with the currently earned abilities.
+  if(ab.has('hook')&&ab.has('pogo')&&ab.has('double')&&keys.has('flag:boss:leopard'))vrooms.forEach((r,ri)=>{
+    if(!isAuthoredPamirTrack10(r.def))return;
+    const [sx,sy]=SNOW_LAYOUT.control,[mx,my]=SNOW_LAYOUT.rope;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(from===undefined||to===undefined)return;
+    if(replayTrackSnow(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
   });
 
   // прогулка влево/вправо

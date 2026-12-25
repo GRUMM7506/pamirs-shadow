@@ -1,3 +1,5 @@
+import {PAMIR_TRACK10_LAYOUT,isAuthoredPamirTrack10} from '../src/world/pamir-track10-route';
+import {PAMIR_TRACK09_LAYOUT,isAuthoredPamirTrack09} from '../src/world/pamir-track09-route';
 import {PAMIR_TRACK07_LAYOUT,isAuthoredPamirTrack07} from '../src/world/pamir-track07-route';
 import {PAMIR_TRACK05_LAYOUT,isAuthoredPamirTrack05} from '../src/world/pamir-track05-route';
 import {RETAKE_LAYOUT,isAuthoredRetake} from '../src/world/retake-route';
@@ -218,6 +220,32 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)],label)
           .toEqual([T.FAKE,T.FAKE,T.SOLID]);
         expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
+      if(isAuthoredPamirTrack10(room)&&e.type==='pamirTrackSnow'){
+        // A native downward strike has to hit the ice-mounted facet.
+        // Its single actor is not a generic exemption for solid tiles.
+        const [l,r,f]=PAMIR_TRACK10_LAYOUT.facet;
+        expect([e.x,e.y,e.w],label).toEqual([l,f,r-l+1]);
+        expect(ents.filter(o=>o.type===e.type),label).toHaveLength(1);
+        for(let x=l;x<=r;x++)expect([map.get(x,f-2),map.get(x,f-1),map.get(x,f)],label)
+          .toEqual([T.EMPTY,T.EMPTY,T.ICE]);
+        const [sx,sy]=PAMIR_TRACK10_LAYOUT.control,[rx,ry]=PAMIR_TRACK10_LAYOUT.rope;
+        for(const [x,y] of [[sx,sy],[rx,ry]] as const)
+          expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
+        continue;
+      }
+      if(isAuthoredPamirTrack09(room)&&e.type==='pamirTrackLee'){
+        // The actual start post stands on the real ice runway. Require
+        // exact authored coordinates and grounded ice, not a loose
+        // exemption for all objects on solid or slippery tiles.
+        const [x,y]=PAMIR_TRACK09_LAYOUT.control;
+        expect([e.x,e.y],label).toEqual([x,y]);
+        expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)],label)
+          .toEqual([T.EMPTY,T.EMPTY,T.ICE]);
+        expect(ents.filter(o=>o.type===e.type),label).toHaveLength(1);
+        const [l,r,f]=PAMIR_TRACK09_LAYOUT.ice;
+        for(let u=l;u<=r;u++)expect(map.get(u,f),label).toBe(T.ICE);
         continue;
       }
       if(isAuthoredPamirTrack07(room)&&e.type==='pamirTrackContinuous'){

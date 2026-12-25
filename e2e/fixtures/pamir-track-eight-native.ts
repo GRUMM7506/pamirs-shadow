@@ -22,7 +22,7 @@ export async function lawfulTrackSeven(page:Page,trialKit=false){
  const j=await oldTrackSeven(page);if(!trialKit)await isolateTrackKit(page,true);return j;
 }
 export function trackEightRead(page:Page,rects:readonly Rect[]=[],render=false){
- return page.evaluate(({rects,render,TRACK9,RIM})=>{
+ return page.evaluate(({rects,render,RIM})=>{
   const g=(window as unknown as W).__game,p=g.scene as Play,h=p.player;
   if(render)g.render(1);
   const aim=h.aimAnchor(p);
@@ -42,8 +42,8 @@ export function trackEightRead(page:Page,rects:readonly Rect[]=[],render=false){
    toast:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,stops:(p.def.ents??[]).filter(e=>e.type==='save').length,
    actor:a?{phase:a.phase,boardWitness:a.boardWitness,rideDistance:a.rideDistance,departureWitness:a.departureWitness,deckX:a.deckX,deckY:a.deckY,deckWidth:a.deckWidth,shadowX:a.shadowX,shadowY:a.shadowY,boardWindow:a.boardWindow,earned:a.earned}:null,
    bridge:b?{t:b.t,phase:b.t%220,x:b.solid.x,y:b.solid.y,w:b.solid.w,dx:b.solid.dx,active:b.solid.active,oneWay:b.solid.oneWay,riding:h.onGround&&h.bottom===b.solid.y&&h.x+h.body.w>b.solid.x&&h.x<b.solid.x+b.solid.w,carried:h.platformDx}:null,
-   anchors:p.anchors().map(a=>[a.x/16,a.y/16,a.active]),futureMarkers:p.ents.filter(e=>'to'in e&&(e.to===TRACK9||e.to===RIM)).length};
- },{rects,render,TRACK9,RIM});
+   anchors:p.anchors().map(a=>[a.x/16,a.y/16,a.active]),futureMarkers:p.ents.filter(e=>'to'in e&&(e.to===RIM)).length};
+ },{rects,render,RIM});
 }
 export type TrackEightState=Awaited<ReturnType<typeof trackEightRead>>;
 export async function untilEight(j:TrackNative,keys:string[],want:(s:TrackEightState)=>boolean,limit:number,stroke:Stroke=j.drive,step=3){

@@ -40,7 +40,7 @@ export class Ribbon {
     this.fall = lerp(this.fall, clamp(vy * 0.085, -0.32, 0.58) * drag, 0.27);
   }
 
-  render(ctx: CanvasRenderingContext2D, ax: number, ay: number, back: number, a: number, floorY: number, color: string, shade: string, outline: string, accent?: string): void {
+  render(ctx: CanvasRenderingContext2D, ax: number, ay: number, back: number, a: number, floorY: number, color: string, shade: string, outline: string, accent?: string, snowPattern = false): void {
     const stream = lerp(this.prevStream, this.stream, a);
     const fall = lerp(this.prevFall, this.fall, a);
     // Может отличаться только при смене позы под меню, когда шаг симуляции остановлен.
@@ -85,12 +85,30 @@ export class Ribbon {
       ctx.stroke();
       ctx.globalAlpha = alpha;
     }
+    if (snowPattern) this.snowHem(ctx);
   }
 
   /** Мягкая читаемость в тумане; повторяем складку за спрайтом, не залив её ярким цветом. */
-  renderLift(ctx: CanvasRenderingContext2D, color: string, shade: string): void {
+  renderLift(ctx: CanvasRenderingContext2D, color: string, shade: string, snowPattern = false): void {
     this.fill(ctx, -1, 1, 0, color);
     this.fill(ctx, -0.09, 1, 0, shade);
+    if (snowPattern) this.snowHem(ctx);
+  }
+
+  /** Two small crosswise woven threads of the Snow trail: always
+   * within the already-computed ribbon normals; never alter its
+   * trajectory or silhouette. The old default draw path is exact. */
+  private snowHem(ctx: CanvasRenderingContext2D): void {
+    const { x, y, nx, ny } = this;
+    ctx.save();
+    for (const [i, color] of [[2, '#d9cfb3'], [4, '#9bb8c5']] as const) {
+      const w = WIDTH[i]! * .5 * this.widthScale;
+      ctx.beginPath();
+      ctx.moveTo(x[i]! - nx[i]! * w * .70, y[i]! - ny[i]! * w * .70);
+      ctx.lineTo(x[i]! + nx[i]! * w * .65, y[i]! + ny[i]! * w * .65);
+      ctx.strokeStyle = color; ctx.lineWidth = .7; ctx.stroke();
+    }
+    ctx.restore();
   }
 
   private fill(ctx: CanvasRenderingContext2D, upper: number, lower: number, grow: number, color: string): void {

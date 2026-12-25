@@ -57,13 +57,13 @@ for(const missing of ['hook','leopard'] as const)test('199: actual old shelter w
  expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
 });
 
-test('199: actual old lawful Track Seven shelter and reciprocal Hook-only shadow bridge entry, no continuous chain proof, future gate and rim stay stone',async({page},info)=>{
+test('199: actual old lawful Track Seven shelter and reciprocal Hook-only shadow bridge entry, no continuous chain proof, live next strict gate and rim stay stone',async({page},info)=>{
  await watchNetWrites(page);const j=await lawfulTrackSeven(page),raw=await netRaw(page),writes=await netWrites(page);
  await sevenToEightMouth(j);const prior=await trackEightRead(page,[FACES.seven,FACES.rim],true);expect(await trackSevenRead(page)).toMatchObject({room:TRACK7,f:44,...safeTrack,actor:sevenInitial});expect(prior.tiles).toEqual([rawOpen(FACES.seven),Array(5).fill(T.SOLID)]);expect(prior.visits).not.toContain(RIM);
  await captureTrack(j,info,'199-actual-old-shelter-collar');
  await sevenToEight(j);const entered=await trackEightRead(page,[FACES.eight,FACES.future],true);
  expect(entered).toMatchObject({room:TRACK8,f:28,...safeTrack,abilities:['hook'],shape:'1000/1111',stops:0,futureMarkers:0,actor:eightInitial});
- expect(entered.tiles).toEqual([rawOpen(FACES.eight),Array(5).fill(T.SOLID)]);expect(entered.gates).toContainEqual(trackGate(FACES.eight,false));
+ expect(entered.tiles).toEqual([rawOpen(FACES.eight),rawOpen(FACES.future)]);expect(entered.gates).toContainEqual(trackGate(FACES.eight,false));expect(entered.gates).toContainEqual(trackGate(FACES.future,false));
  await captureTrack(j,info,'199-actual-first-shadow-east-arrival');expect(entered.visits).not.toContain(TRACK9);
  await eightToControl(j);exactShadow(await trackEightRead(page));await eightControlToEast(j);await eightToSeven(j);expect(await trackSevenRead(page)).toMatchObject({room:TRACK7,f:45,...safeTrack,actor:sevenInitial});
  await sevenMouthReturn(j);expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
