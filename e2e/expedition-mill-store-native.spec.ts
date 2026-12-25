@@ -645,13 +645,15 @@ test('095 Gallery: actual sack, dry unbroken return to Halim, and payout cannot 
   const boundaries=await page.evaluate(()=>{
     const p=(window as unknown as Native).__game.scene as Play;
     const east=p.ents.find(e=>'flag'in e&&e.flag==='all:mill_brake,mill_clutch,ab:double'&&'solid'in e) as Gate|undefined;
+    const linen=p.ents.find(e=>'flag'in e&&e.flag==='all:mill_clutch,mill_brake,ab:double'&&'solid'in e) as Gate|undefined;
     return {
       // Card 149's newly connected face stays independent of Halim's sack.
       brakeFace:[6,7,8,9,10].every(y=>p.map.get(89,y)===0)&&!!east&&east.isOpen(p)&&!east.solid.active,
-      linenStillStone:[13,14,15,16].every(x=>p.map.get(x,17)===1),
+      linenStrictFace:[13,14,15,16].every(x=>p.map.get(x,17)===0)&&!!linen&&linen.isOpen(p)&&!linen.solid.active,
+      linenUndiscovered:!p.save.visited.includes('v_linen')&&p.save.flags['design:discover_v_linen']===undefined&&!p.ents.some(e=>'to'in e&&e.to==='v_linen'),
     };
   });
-  expect(boundaries).toEqual({brakeFace:true,linenStillStone:true});
+  expect(boundaries).toEqual({brakeFace:true,linenStrictFace:true,linenUndiscovered:true});
   await j.photo(info,'095-ready-grain-rack');
   await galleryBack(j);await returnEastDriveToHalim(j);
   await open(j);await j.finish();

@@ -1,3 +1,4 @@
+import {VARZOB_LINEN_EXIT_GATE,VARZOB_LINEN_LAYOUT as L} from './linen-route';
 import { CLOUD_WHEEL_ROOM,cloudWheelCheckpoint } from './expedition-cloud-wheel';
 import { build } from './expedition-build';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
@@ -28,8 +29,8 @@ const chambers:readonly Box[]=[
   [1,5,26,10],[23,4,43,10],[40,4,62,10],[57,2,72,15],
   [70,2,79,7],[77,3,92,15],[89,4,108,9],[104,5,126,10],
 ];
-function stoneFor(ribs:boolean):Box[] {
-  const voids=ribs?[...chambers,[123,5,148,10] as Box]:chambers;
+function stoneFor(ribs:boolean,linen:boolean):Box[] {
+  const voids=[...chambers,...(ribs?[[123,5,148,10] as Box]:[]),...(linen?[[133,5,136,32] as Box,[137,28,140,31] as Box]:[])];
   const stone:Box[]=[];
   for(let y=1;y<2*CELL_H-1;y++){
     const solid=(x:number)=>MILL_ROOF_MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'
@@ -44,7 +45,7 @@ function stoneFor(ribs:boolean):Box[] {
   return stone;
 }
 
-export function makeMillRoof(wheelLink=false,ribsLink=false):RoomDef {
+export function makeMillRoof(wheelLink=false,ribsLink=false,linenLink=false):RoomDef {
   const openings:Box[]=[], ents:EntDef[]=[
     {type:'start',x:a.entry[0],y:a.entry[1]},
     {type:'sign',x:18,y:10,wall:true,
@@ -73,10 +74,11 @@ export function makeMillRoof(wheelLink=false,ribsLink=false):RoomDef {
     openings.push([x,t,x,b]);
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:MILL_ROOF_WHEEL_GATE,style:'shutter'});
   }
+  if(linenLink){openings.push([133,33,136,33]);ents.push({type:'gate',x:133,y:33,w:4,h:1,flag:VARZOB_LINEN_EXIT_GATE,style:'stone'});}
   return build(MILL_ROOF_ROOM,'Над жерновами',-1,-22,[...MILL_ROOF_MASK],{
     piers:[],sealBoundaries:true,
-    blocks:[...stoneFor(ribsLink),[53,11,60,15],[71,8,77,15],[82,10,93,15]],
-    steps:[[60,63,13],[79,83,13]],openings,
+    blocks:[...stoneFor(ribsLink,linenLink),[53,11,60,15],[71,8,77,15],[82,10,93,15]],
+    steps:[[60,63,13],[79,83,13],...(linenLink?L.roofSteps.map((f):[number,number,number]=>[133,136,f]):[])],openings,
   },ents,{zone:'varzob',indoor:false,platformRating:6,puzzleRating:2,
     sceneryDensity:.025,wind:.08,note:'Старый ремень, тихая шестерня и смотровая над жерновами.'});
 }

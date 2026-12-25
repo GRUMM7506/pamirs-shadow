@@ -1,3 +1,9 @@
+import {ASHT_CLOSET_ROOM,ASHT_CLOSET_ENTRY_GATE,ASHT_CLOSET_EXIT_GATE} from '../../world/asht-closet-route';
+import {closetGateFace,closetGateProof} from '../../story/expedition-asht-closet-route';
+import {VARZOB_LINEN_ROOM,VARZOB_LINEN_ENTRY_GATE,VARZOB_LINEN_EXIT_GATE} from '../../world/linen-route';
+import {linenGateFace,linenGateProof} from '../../story/expedition-linen-route';
+import {MILL_DRYING_ROOM} from '../../world/expedition-mill-drying';
+import {MILL_ROOF_ROOM} from '../../world/expedition-mill-roof';
 import {PAMIR_ROPE_ROOM,PAMIR_ROPE_GATE} from '../../world/pamir-rope-route';
 import {ropeTrailGateFace,ropeTrailGateProof} from '../../story/expedition-pamir-rope-route';
 import {trackSnowReleased} from '../../story/expedition-pamir-track-ten-route';
@@ -255,6 +261,8 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===ASHT_CLOSET_ENTRY_GATE||flag===ASHT_CLOSET_EXIT_GATE)return closetGateProof(p.def,flag,p.save,at,getRoom(ASHT_CLOSET_ROOM),getRoom(STAIRS_ROOM),getRoom('a_salt'))===true;
+      if(flag===VARZOB_LINEN_ENTRY_GATE||flag===VARZOB_LINEN_EXIT_GATE)return linenGateProof(p.def,flag,p.save,at,getRoom(VARZOB_LINEN_ROOM),getRoom(MILL_DRYING_ROOM),getRoom(MILL_ROOF_ROOM))===true;
       if(flag===PAMIR_ROPE_GATE)return ropeTrailGateProof(p.def,p.save,at,getRoom(PAMIR_ROPE_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_TRACK_ROOM));
       if(flag===PAMIR_TRACK_GATE){
         const ten=trackTenGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK09_ROOM),getRoom(PAMIR_TRACK10_ROOM));
@@ -504,7 +512,11 @@ export class Gate extends Entity {
           trackTenGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK09_ROOM),getRoom(PAMIR_TRACK10_ROOM))===true);
       const ropeFace=this.flag===PAMIR_ROPE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&
         ropeTrailGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_ROPE_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_TRACK_ROOM))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const linenFace=(this.flag===VARZOB_LINEN_ENTRY_GATE||this.flag===VARZOB_LINEN_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&
+        linenGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(VARZOB_LINEN_ROOM),getRoom(MILL_DRYING_ROOM),getRoom(MILL_ROOF_ROOM))!==undefined;
+      const closetFace=(this.flag===ASHT_CLOSET_ENTRY_GATE||this.flag===ASHT_CLOSET_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&
+        closetGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(ASHT_CLOSET_ROOM),getRoom(STAIRS_ROOM),getRoom('a_salt'))!==undefined;
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -594,7 +606,9 @@ export class Gate extends Entity {
           trackTenGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK09_ROOM),getRoom(PAMIR_TRACK10_ROOM))===true);
             const rope=this.flag===PAMIR_ROPE_GATE&&expedition&&!atlas&&!p.rush&&
               ropeTrailGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_ROPE_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_TRACK_ROOM))===true;
-            const lit = rope?(flag==='ab:hook'?p.has('hook'):flag==='boss:leopard'?trackLeopardWon(p.save):trackSnowReleased(p.save)):track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
+            const linen=(this.flag===VARZOB_LINEN_ENTRY_GATE||this.flag===VARZOB_LINEN_EXIT_GATE)&&expedition&&!atlas&&!p.rush;
+            const closet=(this.flag===ASHT_CLOSET_ENTRY_GATE||this.flag===ASHT_CLOSET_EXIT_GATE)&&expedition&&!atlas&&!p.rush;
+            const lit = (linen||closet)?this.isOpen(p):rope?(flag==='ab:hook'?p.has('hook'):flag==='boss:leopard'?trackLeopardWon(p.save):trackSnowReleased(p.save)):track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
             ctx.fillStyle = '#111622';
             ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);
             ctx.fillStyle = lit ? '#6ee3bd' : '#d5855e';

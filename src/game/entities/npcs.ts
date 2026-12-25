@@ -1,3 +1,5 @@
+import {CLOSET_UMED_LINES} from '../../story/expedition-asht-closet';
+import {closetDiscovered} from '../../story/expedition-asht-closet-route';
 import {ASHT_CAMP_WORDS,ashtCampLines,ashtSaltLinked} from '../../story/expedition-asht-camp';
 import {isAuthoredAshtCamp} from '../../world/asht-camp-route';
 import {ASHT_WATER as A,ASHT_WATER_ID} from '../../world/asht-water';
@@ -83,6 +85,7 @@ function ashtUmedTalk(p:Play,lang:'ru'|'tg'|'en'):ReturnType<typeof pickTalk> {
     return line('flock','talk:u3',NPCS.umed?.talks.find(t=>t.id==='u3')?.gift);
   if(!water&&!flowing&&s.abilities.includes('swim')&&ashtSaltLinked(p.def,getRoom('a_salt')))
     return line('offer','talk:q_asht_water_start',quest('q_asht_water_start'));
+  if(closetDiscovered(s)&&s.visited.includes('a_closet'))return {lines:CLOSET_UMED_LINES[lang].map(([who,text])=>[who,text]),key:null};
   return line(flowing?'settled':water===1?'waiting':'rest');
 }
 function authoredFoldTea(p:Play,id:string):boolean {

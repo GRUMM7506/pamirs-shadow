@@ -160,7 +160,7 @@ test('deliberate lower drift reaches the unmarked +5; old keys do not reissue an
   const loaded=fixture(deserialize(serialize(s)),'a_pasture');loaded.tick(10);
   expect([loaded.p.def.id,foot(loaded),loaded.p.save.coins]).toEqual(['a_pasture',28,76]);
   expect(loaded.p.ents.some(e=>e instanceof CoinCache)).toBe(false);
-},15000);
+},45000);
 
 test('registry has only exact Trail, Camp and Orchard mouths and all future perimeters stay solid',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');

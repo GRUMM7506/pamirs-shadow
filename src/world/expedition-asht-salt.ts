@@ -1,3 +1,4 @@
+import {ASHT_CLOSET_EXIT_GATE,ASHT_CLOSET_LAYOUT as C} from './asht-closet-route';
 import {build} from './expedition-build';
 import {WOOL_LAYOUT,WOOL_WEST_GATE} from './wool-route';
 import {CELL_H,CELL_W,type RoomDef} from './room';
@@ -16,11 +17,12 @@ export const ASHT_SALT_TREADS:readonly Span[]=[
   [31,38,28],[43,49,28],[54,61,28],
   [21,27,31],[20,27,34],[20,27,37],[19,27,40],[19,27,43],
 ];
-function earth(woolLink:boolean):Box[]{
+function earth(woolLink:boolean,closetLink:boolean):Box[]{
   const rock:Box[]=[];
   for(let y=1;y<3*CELL_H-1;y++){
     const solid=(x:number)=>MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'&&
       !(woolLink&&y<=21&&x>=WOOL_LAYOUT.salt.salt[0]&&x<=WOOL_LAYOUT.salt.salt[1])&&
+      !(closetLink&&(y>=47&&y<=48&&x>=3&&x<=20||y===49&&x>=13&&x<=16||y>=28&&y<=48&&x>=3&&x<=6))&&
       !air.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<3*CELL_W-1;){
       if(!solid(x)){x++;continue;}
@@ -31,19 +33,21 @@ function earth(woolLink:boolean):Box[]{
   }
   return rock;
 }
-export function makeAshtSalt(campLink=false,woolLink=false):RoomDef{
+export function makeAshtSalt(campLink=false,woolLink=false,closetLink=false):RoomDef{
   const [x,t,b]=a.camp,[wl,wr,wy]=WOOL_LAYOUT.salt.salt;
   const openings:Box[]=campLink?[[x,t,x,b]]:[];
   if(woolLink)openings.push([wl,wy,wr,wy]);
+  if(closetLink)openings.push([13,50,16,50]);
   return build(ROOM,'Оқсукон',-28,-12,[...MASK],{
     piers:[],sealBoundaries:true,openings,
     // A broken salt lip over the bell gives a short hop back from its
     // shallow roof. It rests on the bell cap; the air cavity stays clear.
-    blocks:[...earth(woolLink),[65,28,88,30],[23,28,28,28],[28,31,28,43],[48,30,50,31],[62,31,64,43],[39,42,39,42],[8,42,18,42]],
+    blocks:[...earth(woolLink,closetLink),[65,28,88,30],[23,28,28,28],[28,31,28,43],[48,30,50,31],[62,31,64,43],[39,42,39,42],[8,42,18,42]],
     steps:[...ASHT_SALT_TREADS.map((s):Span=>[...s]),
-      ...(woolLink?WOOL_LAYOUT.salt.chimney.map((y):Span=>[wl,wr,y]):[])],water:[[...a.water]],bells:[[...a.air,a.keel]],pockets:[[...a.blind]],
+      ...(woolLink?WOOL_LAYOUT.salt.chimney.map((y):Span=>[wl,wr,y]):[]),...(closetLink?C.saltSteps.map((s):Span=>[...s]):[])],water:[[...a.water]],bells:[[...a.air,a.keel]],pockets:[[...a.blind]],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
+    ...(closetLink?[{type:'gate',x:13,y:50,w:4,h:1,flag:ASHT_CLOSET_EXIT_GATE,style:'stone'}]:[]),
     ...(woolLink?[{type:'gate',x:wl,y:wy,w:wr-wl+1,h:1,flag:WOOL_WEST_GATE,style:'shutter'}]:[]),
     {type:'sign',x:a.note[0],y:a.note[1],wall:true,
       text:'Рассол внизу. По камню и доскам можно идти посуху.',

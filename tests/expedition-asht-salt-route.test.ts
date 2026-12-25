@@ -78,6 +78,8 @@ import {Lamb} from '../src/game/entities/flock';
 import {Wolf} from '../src/game/entities/enemies';
 import {CoinCache,Upgrade} from '../src/game/entities/items';
 import {makeAshtSalt} from '../src/world/expedition-asht-salt';
+import {ASHT_CLOSET_ROOM,ASHT_CLOSET_LAYOUT as CLOSET,ASHT_CLOSET_EXIT_GATE} from '../src/world/asht-closet-route';
+import {previewOpenings} from '../src/world/preview-passages';
 import {WOOL_LAYOUT,WOOL_ROOM,WOOL_WEST_GATE} from '../src/world/wool-route';
 import {ASHT_SALT_LAMB,ASHT_SALT_PURSE,ASHT_SALT_VESSEL,ASHT_SALT_LAYOUT as A} from '../src/world/asht-salt-route';
 
@@ -152,22 +154,26 @@ test('ordinary steps and native Swim reach the actual wet pin coordinates, use t
   expect(s.flags.a_water_flowing).toBeUndefined();
 },25000);
 
-test('exact Camp and Wool faces; future faces are solid, brine stays in its basin and the dry actors are grounded',async()=>{
+test('exact Camp, Wool and hidden Closet faces; unlinked variants stay sealed, brine and dry actors unchanged',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const salt=EXPEDITION.find(r=>r.id==='a_salt')!,camp=EXPEDITION.find(r=>r.id==='a_camp')!;
   expect([salt.x,salt.y,salt.footprint,salt.secret]).toEqual([-28,-12,['001','111','111'],true]);
   const wool=EXPEDITION.find(r=>r.id===WOOL_ROOM)!;
   const {map,ents}=parseRoom(salt),cm=parseRoom(camp).map,wm=parseRoom(wool).map;
-  const old=parseRoom(makeAshtSalt(true)).map;
+  const old=parseRoom(makeAshtSalt(true)).map,oldWool=parseRoom(makeAshtSalt(true,true)).map;
+  const closet=EXPEDITION.find(r=>r.id===ASHT_CLOSET_ROOM)!,closetMap=parseRoom(closet).map;
+  const [cl,cr,cy]=CLOSET.salt,[rl,rr,ry]=CLOSET.roof;
   const [sl,sr,sy]=A.wool,[wl,wr,wy]=WOOL_LAYOUT.salt.wool;
   for(const b of boundaries(salt))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    const campside=x===89&&y>=23&&y<=27,roof=x>=sl&&x<=sr&&y===sy;
+    const campside=x===89&&y>=23&&y<=27,roof=x>=sl&&x<=sr&&y===sy,hidden=x>=cl&&x<=cr&&y===cy;
     expect(old.get(x,y),x+','+y).toBe(campside?T.EMPTY:T.SOLID);
-    expect(map.get(x,y),x+','+y).toBe(campside||roof?T.EMPTY:T.SOLID);
+    expect(oldWool.get(x,y),x+','+y).toBe(campside||roof?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(campside||roof||hidden?T.EMPTY:T.SOLID);
     if(campside)expect(cm.get(0,y-17)).toBe(T.EMPTY);
     if(roof)expect(wm.get(wl+x-sl,wy)).toBe(T.EMPTY);
+    if(hidden)expect(closetMap.get(rl+x-cl,ry)).toBe(T.EMPTY);
   }
   expect(map.get(A.pin[0],A.pin[1])).toBe(T.WATER);
   for(const [x,y] of [A.valve,A.lamb,A.sheep])expect([map.get(x,y),map.get(x,y+1)]).toEqual([T.EMPTY,T.SOLID]);
@@ -175,7 +181,11 @@ test('exact Camp and Wool faces; future faces are solid, brine stays in its basi
     const [l,t,r,b]=A.water;expect(x>=l&&x<=r&&y>=t&&y<=b).toBe(true);
   }
   expect(ents.some(e=>e.type==='secret'||e.type==='whisper')).toBe(false);
-  expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual([[sl,sy,sr-sl+1,1,WOOL_WEST_GATE]]);
+  expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual([[cl,cy,cr-cl+1,1,ASHT_CLOSET_EXIT_GATE],[sl,sy,sr-sl+1,1,WOOL_WEST_GATE]]);
+  expect(closet.secret).toBe(true);
+  expect(closet.ents?.filter(e=>e.type==='gate'&&e.y===ry).map(e=>[e.x,e.w,e.h,e.flag])).toEqual([[rl,rr-rl+1,1,ASHT_CLOSET_EXIT_GATE]]);
+  expect(previewOpenings(salt,closet,0,3)).toEqual([]);
+  expect(previewOpenings(closet,salt,0,-1)).toEqual([]);
   expect(wool.ents?.filter(e=>e.type==='gate'&&e.y===wy).map(e=>[e.x,e.w,e.h,e.flag])).toEqual([[wl,wr-wl+1,1,WOOL_WEST_GATE]]);
   expect(ents.filter(e=>e.type==='ashtWater').map(e=>[e.part,e.x,e.y])).toEqual([['valve',...A.valve],['pin',...A.pin]]);
 });

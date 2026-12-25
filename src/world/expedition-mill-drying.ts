@@ -1,3 +1,4 @@
+import {VARZOB_LINEN_ENTRY_GATE,VARZOB_LINEN_LAYOUT as L} from './linen-route';
 import { BRAKE_DRYING_GATE } from './brake-route';
 import { build } from './expedition-build';
 import { isAuthoredMillDrive,MILL_DRIVE_DRYING_GATE,MILL_DRIVE_LAYOUT } from './expedition-mill-drive';
@@ -27,7 +28,7 @@ export function millDryingLinked(d:RoomDef|undefined,g:RoomDef|undefined):boolea
     &&[d,g].every((r,i)=>r.ents?.some(e=>e.type==='gate'&&e.flag===MILL_DRIVE_DRYING_GATE&&e.x===(i?gx:dx)&&e.y===(i?gy:dy)&&e.h===5));
 }
 
-export function makeMillDrying(brakeLink=false):RoomDef {
+export function makeMillDrying(brakeLink=false,linenLink=false):RoomDef {
   type Box=[number,number,number,number];
   const a=MILL_DRYING_LAYOUT,[x,t,b]=a.drive,[bx,bt,bb]=a.brake;
   const shutters:EntDef[]=brakeLink?[{type:'gate',x:bx,y:bt,w:1,h:bb-bt+1,flag:BRAKE_DRYING_GATE,style:'shutter'}]:[];
@@ -35,15 +36,17 @@ export function makeMillDrying(brakeLink=false):RoomDef {
   return build(MILL_DRYING_ROOM,'Сушильная галерея',4,-19,footprint,{
     piers:[],sealBoundaries:true,
     blocks:[
-      [1,18,8,22],[9,18,25,23],[26,18,41,21],[42,18,52,19],
+      [1,18,8,22],...(linenLink?[[9,18,12,23],[17,18,25,23]] as Box[]:[[9,18,25,23] as Box]),[26,18,41,21],[42,18,52,19],
       [61,1,73,2],[74,1,85,3],...endWall,
       ...a.floors.map(([l,r,f]):[number,number,number,number]=>[l,f,r,r<30?49:33]),
     ],
-    openings:[[x,t,x,b],...(brakeLink?[[bx,bt,bx,bb] as Box]:[])],
+    steps:linenLink?L.dryingSteps.map((a):[number,number,number]=>[...a]):[],
+    openings:[[x,t,x,b],...(linenLink?[[13,17,16,17] as Box]:[]),...(brakeLink?[[bx,bt,bx,bb] as Box]:[])],
   },[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'gate',x,y:t,h:5,flag:MILL_DRIVE_DRYING_GATE,style:'bars'},
     ...shutters,
+    ...(linenLink?[{type:'gate',x:13,y:17,w:4,h:1,flag:VARZOB_LINEN_ENTRY_GATE,style:'stone'}]:[]),
     {type:'millCargo',x:a.cargo[0],y:a.cargo[1],authoredDrying:true},
     {type:'sign',x:6,y:27,dir:'left',wall:true,
       text:'Назад — Привод. Снизу сухой приёмник; по светлым скобам идут к сушильным рамам.',

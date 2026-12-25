@@ -12,6 +12,8 @@ import { EXPEDITION } from '../src/world/expedition';
 import { MILL_COUNTERWEIGHT_CLUTCH as clutch } from '../src/world/expedition-mill-counterweight';
 import { MILL_DRIVE_ROOM as driveId,MILL_DRIVE_BRAKE as brake,MILL_DRIVE_RETURN as linkage,MILL_DRIVE_DRYING_GATE as gate } from '../src/world/expedition-mill-drive';
 import { MILL_DRYING_ROOM as galleryId,MILL_DRYING_LAYOUT as a,millDryingLinked } from '../src/world/expedition-mill-drying';
+import {VARZOB_LINEN_ENTRY_GATE} from '../src/world/linen-route';
+import {BRAKE_DRYING_GATE} from '../src/world/brake-route';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
 import { previewOpenings } from '../src/world/preview-passages';
 import { mask } from './helpers';
@@ -87,7 +89,7 @@ function backToDrive(j:J){
   j.seam(driveId,'left');j.stand(driveId,11);
 }
 
-test('095 authored gallery has one west mouth and has one real sack on a supported rack',()=>{
+test('095 authored gallery retains west sack route and exact installed east/secret roof mouths',()=>{
   expect(millDryingLinked(drive,gallery)).toBe(true);
   expect(checkRoomShape(gallery)).toEqual([]);
   expect([gallery.x,gallery.y,gallery.w,gallery.h,gallery.footprint]).toEqual([4,-19,3,3,['001','111','100']]);
@@ -98,11 +100,12 @@ test('095 authored gallery has one west mouth and has one real sack on a support
     const x=b.x+Number(Boolean(b.dy))*i,y=b.y+Number(Boolean(b.dx))*i;
     if(map.get(x,y)!==T.SOLID)holes.push([x,y]);
   }
-  expect(holes).toEqual([23,24,25,26,27].map(y=>[0,y]));
+  expect(holes.sort()).toEqual([...Array.from({length:5},(_,i)=>[89,6+i]),...Array.from({length:5},(_,i)=>[0,23+i]),...Array.from({length:4},(_,i)=>[13+i,17])].sort());
+  expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w??1,e.h,e.flag])).toEqual([[0,23,1,5,gate],[89,6,1,5,BRAKE_DRYING_GATE],[13,17,4,1,VARZOB_LINEN_ENTRY_GATE]]);
   expect(ents.filter(e=>e.type==='millCargo')).toEqual([{type:'millCargo',x:a.cargo[0],y:a.cargo[1],authoredDrying:true}]);
   expect(map.get(a.cargo[0],a.cargo[1]+1)).toBe(T.SOLID);
   expect(ents.some(e=>['save','shrine','coins','hint','platform','secret','enemy'].includes(e.type))).toBe(false);
-  const open=new Set(gallery.rows.flatMap((row,y)=>Array.from(row,(ch,x)=>ch==='.'?y*90+x:-1).filter(n=>n>=0)));
+  const open=new Set(gallery.rows.flatMap((row,y)=>Array.from(row,(ch,x)=>ch==='.'||ch==='='?y*90+x:-1).filter(n=>n>=0)));
   const queue=[23*90];
   for(let i=0;i<queue.length;i++){
     const n=queue[i]!;if(open.delete(n))queue.push(n-1,n+1,n-90,n+90);
@@ -128,12 +131,17 @@ test('095 each real saved flag required on both gate faces; linkage or a fake co
 
 test('095 real traversal reaches the rack, returns to Drive, and the old Halim gift consumes the authentic sack once',()=>{
   const s=newSave();s.abilities=['double'];s.coins=19;s.flags={[clutch]:1,[brake]:1,[order]:1};
+  const closed=newSave();closed.flags={[clutch]:1,[brake]:1};
+  const cold=fixture(closed,galleryId,84.5,10);
+  expect(cold.p.ents.find((e):e is Gate=>e instanceof Gate&&e.flag===BRAKE_DRYING_GATE)?.isOpen(cold.p)).toBe(false);
+  cold.tick(75,'right');expect(cold.p.def.id).toBe(galleryId);expect(cold.x()).toBeLessThan(89);
   const j=fixture(s);upperRack(j,true);
   j.walk(79.8);j.stand(galleryId,10);
   expect(s.flags[sack]).toBe(1);expect(j.p.toast?.text).toContain('Привод, Шахта, Лоток, Склад');
   expect([s.coins,s.collected]).toEqual([19,[]]);
   expect(j.recorded.filter(r=>deserialize(r).flags[sack]===1)).toHaveLength(1);
-  j.walk(83.5);j.tick(75,'right');j.stand(galleryId,10);expect(j.x()).toBeLessThan(85);
+  j.walk(83.5);j.seam('v_brake','right');j.stand('v_brake',28);
+  j.seam(galleryId,'left');j.stand(galleryId,11);j.hop(86.5,83.5,10);
   backToDrive(j);expect([s.flags[linkage],s.deaths]).toEqual([undefined,0]);
 
   // The real Halim completion callback is only available once. The

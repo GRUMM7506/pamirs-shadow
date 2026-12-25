@@ -2,6 +2,10 @@ import {PAMIR_TRACK_LAYOUT as TRACK_LAYOUT,isAuthoredPamirTrack} from './pamir-t
 import {replayTrackSled} from './pamir-track-replay';
 import {PAMIR_TRACK10_LAYOUT as SNOW_LAYOUT,PAMIR_TRACK10_ROOM,isAuthoredPamirTrack10} from './pamir-track10-route';
 import {replayTrackSnow} from './pamir-track-snow-replay';
+import {VARZOB_LINEN_LAYOUT as LINEN_LAYOUT,VARZOB_LINEN_ROOM,isAuthoredVarzobLinen,VARZOB_LINEN_EXIT_GATE} from './linen-route';
+import {replayLinen} from './linen-replay';
+import {ASHT_CLOSET_LAYOUT as CLOSET_LAYOUT,ASHT_CLOSET_ROOM,isAuthoredAshtCloset,ASHT_CLOSET_EXIT_GATE} from './asht-closet-route';
+import {replayCloset} from './asht-closet-replay';
 import {TRACK_SNOW_KEY} from '../story/expedition-pamir-track-ten-route';
 import {lakeDoorHookMounted,LAKE_DOOR_ROOM_PROOF} from '../story/expedition-lake-door-route';
 import { REED_LAYOUT,isAuthoredReedBundles } from './reed-bundles-route';
@@ -688,6 +692,25 @@ export function validateWorld(
         keyItems.push({room:ri,x,y,key:'flag:'+TRACK_SNOW_KEY,
           need:['ab:hook','ab:pogo','ab:double','flag:boss:leopard'],standAll:[SNOW_LAYOUT.control,SNOW_LAYOUT.rope]});
       else errors.push(`${r.def.id}: серия испытаний не подтверждена реальным вводом`);
+    }
+    // Discovery must come from the real weighted canvas, its genuine moving
+    // colliders and the correctly timed native Double. Visiting or reaching
+    // the final shelf through the maintenance shaft is not the award.
+    if(r.def.id===VARZOB_LINEN_ROOM){
+      const [x,y]=LINEN_LAYOUT.read;
+      if(isAuthoredVarzobLinen(r.def)&&replayLinen(r.def,parseRoom(r.def).map,new Set<Ability>(['double'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+VARZOB_LINEN_EXIT_GATE,
+          need:['flag:mill_clutch','flag:mill_brake','ab:double'],standAll:[LINEN_LAYOUT.pickup,LINEN_LAYOUT.read]});
+      else errors.push(`${r.def.id}: открытие скрытой сушильни не подтверждено реальным вводом`);
+    }
+    // A hidden door receipt requires physical illumination, real oxygen
+    // depletion and recovery, and the final grounded chest interaction.
+    if(r.def.id===ASHT_CLOSET_ROOM){
+      const [x,y]=CLOSET_LAYOUT.chest;
+      if(isAuthoredAshtCloset(r.def)&&replayCloset(r.def,parseRoom(r.def).map,new Set<Ability>(['light','swim'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+ASHT_CLOSET_EXIT_GATE,
+          need:['flag:l_home_kitchen_seen','ab:light','ab:swim'],standAll:[CLOSET_LAYOUT.light,CLOSET_LAYOUT.chest]});
+      else errors.push(`${r.def.id}: открытие антресоли не подтверждено реальным вводом`);
     }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,
@@ -1696,6 +1719,24 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
     if(from===undefined||to===undefined)return;
     if(replayTrackSnow(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+  });
+
+  // Both endpoints must be genuine grounded graph nodes; the moving
+  // linen support is not promoted to a static platform by the graph.
+  if(ab.has('double')&&keys.has('flag:mill_clutch')&&keys.has('flag:mill_brake'))vrooms.forEach((r,ri)=>{
+    if(!isAuthoredVarzobLinen(r.def))return;
+    const [sx,sy]=LINEN_LAYOUT.pickup,[mx,my]=LINEN_LAYOUT.read;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(from===undefined||to===undefined)return;
+    if(replayLinen(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+  });
+
+  if(ab.has('light')&&ab.has('swim')&&keys.has('flag:l_home_kitchen_seen'))vrooms.forEach((r,ri)=>{
+    if(!isAuthoredAshtCloset(r.def))return;
+    const [sx,sy]=CLOSET_LAYOUT.light,[mx,my]=CLOSET_LAYOUT.chest;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(from===undefined||to===undefined)return;
+    if(replayCloset(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
   });
 
   // прогулка влево/вправо

@@ -1,3 +1,6 @@
+import {Gate} from '../src/game/entities/mech';
+import {LOW_BRAKE_GATE,LOW_LAYOUT,LOW_ROOM} from '../src/world/low-route';
+import {nestLedgeLinked} from '../src/story/expedition-nest-ledge-checkpoint';
 import {T} from '../src/engine/tilemap';
 import {BRAKE_LAYOUT as B,BRAKE_ROOM as ROOM,BRAKE_CANYON_GATE,BRAKE_DRYING_GATE,isAuthoredBrake} from '../src/world/brake-route';
 import {makeDryingBrake} from '../src/world/expedition-drying-brake';
@@ -136,26 +139,38 @@ test('old Drying gate reaches the middle bank both ways without touching the opt
   expect([s.flags.mill_brake,s.flags.mill_clutch,s.flags.v_dryer_shortcut,s.coins,s.deaths,s.collected],j.status()).toEqual([1,1,undefined,0,0,[]]);
 },65000);
 
-test('the only live openings match both old flags; the Lower Ledge is truly not built',()=>{
+test('the installed three live mouths, old sealed variant and reciprocal Lower Ledge are exact',()=>{
   const room=getRoom(ROOM)!,ribs=getRoom('v_ribs')!,dry=getRoom('v_mill_drying')!;
   const {map,ents}=parseRoom(room),closed=parseRoom(makeDryingBrake()).map;
   expect(isAuthoredBrake(room)).toBe(true);
   for(const b of boundaries(room))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
-    expect(map.get(x,y),x+','+y).toBe(y===0&&x>=13&&x<=16||x===30&&y>=23&&y<=27?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),x+','+y).toBe(y===0&&x>=13&&x<=16||x===30&&y>=23&&y<=27||y===67&&x>=43&&x<=46?T.EMPTY:T.SOLID);
     expect(closed.get(x,y)).toBe(T.SOLID);
   }
-  expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual([[13,0,4,1,BRAKE_CANYON_GATE],[30,23,1,5,BRAKE_DRYING_GATE]]);
+  expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual([[13,0,4,1,BRAKE_CANYON_GATE],[30,23,1,5,BRAKE_DRYING_GATE],[43,67,4,1,LOW_BRAKE_GATE]]);
   expect(ents.filter(e=>e.type!=='gate').map(e=>[e.type,e.x,e.y])).toEqual([
-    ['start',...B.start],['dryerBelt',...B.belt],['dryerGear',...B.gear],['dryerLadder',34,26],
+    ['start',...B.start],['dryerBelt',...B.belt],['dryerGear',...B.gear],['dryerLadder',34,26],['platform',LOW_LAYOUT.brakeCabin.x,LOW_LAYOUT.brakeCabin.y],
   ]);
   for(const [x,y] of [B.start,B.belt])expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
   expect(map.get(B.gear[0],B.gear[1])).toBe(T.EMPTY);
   expect(map.get(B.gear[0],22)).toBe(T.SOLID);
   for(let x=34;x<=38;x++)for(const f of B.ladder.treads)expect(map.get(x,f)).toBe(T.EMPTY);
   for(let x=43;x<=46;x++)for(const f of B.steps.treads)expect(map.get(x,f)).toBe(T.ONEWAY);
-  for(let y=29;y<=67;y++)expect(room.rows[y]).toBe('#'.repeat(60));
-  expect(getRoom('v_low')).toBeUndefined();
+  const historical=makeDryingBrake(true,true);
+  for(let y=29;y<=67;y++)expect(historical.rows[y]).toBe('#'.repeat(60));
+  const low=getRoom(LOW_ROOM)!;expect(nestLedgeLinked(low,room,'brake')).toBe(true);
+  expect(room.rows[65]!.slice(43,47)).toBe('====');
+  expect(room.rows[66]!.slice(43,47)).toBe('....');
+  expect(ents.find(e=>e.type==='platform')).toMatchObject({...LOW_LAYOUT.brakeCabin,suspended:true});
+  for(const [id,x,y,gateX,gateY] of [[ROOM,44.5,64.375,43,67],[LOW_ROOM,14.5,2.375,13,0]] as const){
+    for(const [lantern,swim,want] of [[0,false,false],[1,false,false],[0,true,false],[1,true,true]] as const){
+      const s=newSave();s.flags.v_upper_lantern=lantern;s.abilities=swim?['swim']:[];
+      const j=fixture(s,id,x,y,false);
+      const door=j.p.ents.find(e=>e instanceof Gate&&e.x===gateX*TILE&&e.y===gateY*TILE) as Gate;
+      expect(door).toBeDefined();expect(door.isOpen(j.p)).toBe(want);expect(door.solid.active).toBe(!want);
+    }
+  }
   expect(parseRoom(ribs).map.get(74,50)).toBe(T.EMPTY);
   expect([parseRoom(dry).map.get(89,10),parseRoom(dry).map.get(89,11)]).toEqual([T.EMPTY,T.SOLID]);
 });

@@ -9,7 +9,7 @@ import { Lever } from '../src/game/entities/mech';
 import { MillHoist,MillBalance } from '../src/game/entities/mill';
 import { CoinCache } from '../src/game/entities/items';
 import { EXPEDITION } from '../src/world/expedition';
-import { MILL_STORE_ROOM } from '../src/world/expedition-mill-store';
+import { MILL_STORE_ROOM,makeMillStore } from '../src/world/expedition-mill-store';
 import { MILL_SLUICE_ROOM,MILL_SLUICE_LAYOUT,makeMillSluice } from '../src/world/expedition-mill-sluice';
 import { MILL_COUNTERWEIGHT_ROOM,MILL_COUNTERWEIGHT_LAYOUT as a,MILL_COUNTERWEIGHT_PURSE,MILL_COUNTERWEIGHT_CLUTCH,makeMillCounterweight } from '../src/world/expedition-mill-counterweight';
 import { validateWorld } from '../src/world/validator';
@@ -171,8 +171,11 @@ test('093 stale address without actual Double falls back safely to Store and ret
 });
 
 test('093 regional validator requires real Pogo while the physically reachable room and return do not',()=>{
-  // This fixture models only Pass → Store → Sluice → Shaft; keep the later 096 branch sealed.
-  const pass=room('v_pass'),store=room(MILL_STORE_ROOM),isolatedSluice=makeMillSluice(true);
+  // The isolated fixture contains only Pass → Store → Sluice → Shaft.
+  // Build the Store with Sluice open but its now-installed Flume mouth
+  // sealed, and Sluice without the later outside branch; otherwise the
+  // fixture introduces a genuine passage into an omitted room.
+  const pass=room('v_pass'),store=makeMillStore(true,false),isolatedSluice=makeMillSluice(true);
   for(const pogo of [false,true]){
     const local={...pass,rows:pass.rows.map((row,y)=>y===33?'#'.repeat(row.length):'#'+row.slice(1,-1)+'#'),
       ents:[...pass.ents!.filter(e=>e.type!=='gate'),{type:'start',x:42,y:10},

@@ -90,7 +90,10 @@ test('installed Wheel and Mill Roof have one real paired dry opening requiring b
   }
   for(const r of [wheel,roof])expect(parseRoom(r).map.data.includes(T.WATER)).toBe(false);
   expect(EXPEDITION.some(r=>r.id==='v_ribs')).toBe(true);
-  expect(EXPEDITION.some(r=>r.id==='v_linen')).toBe(false);
+  const linen=EXPEDITION.find(r=>r.id==='v_linen');
+  expect(linen?.secret).toBe(true);
+  // Before actual discovery the hidden room must never leak through a preview.
+  expect(previewOpenings(roof,linen!,4,2)).toEqual([]);
   const s={flags:{'sogd_public:open':1,fann_echo_addressed:1,'design:lift':1,'design:west':1},bosses:['dark'],abilities:['wall','swim','double']};
   expect(millRoofCheckpoint(s)).toBe('l_crown');
 });

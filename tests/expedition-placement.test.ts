@@ -10,6 +10,7 @@ import {BRAKE_LAYOUT as BRAKE,isAuthoredBrake} from '../src/world/brake-route';
 import {UNDER_HALL_LAYOUT,UNDER_HALL_PURSE,isAuthoredUnderHall} from '../src/world/under-hall-route';
 import {ASHT_FOLD_LAYOUT,ASHT_FOLD_HEART,isAuthoredAshtFold} from '../src/world/asht-fold-route';
 import {ASHT_ORCHARD_PURSES,isAuthoredAshtOrchard} from '../src/world/asht-orchard-route';
+import {ASHT_CLOSET_LAYOUT as CLOSET,isAuthoredAshtCloset} from '../src/world/asht-closet-route';
 import {ASHT_SALT_LAYOUT,ASHT_SALT_PURSE,isAuthoredAshtSalt} from '../src/world/asht-salt-route';
 import {ASHT_PASTURE_LAYOUT,ASHT_PASTURE_PURSE,isAuthoredAshtPasture} from '../src/world/asht-pasture-route';
 import { CAMP_LEDGE_SEAL, isAuthoredPamirCamp } from '../src/world/pamir-camp-route';
@@ -430,6 +431,38 @@ test('Waterfall props stay on the dry banks above the pool', () => {
 
 test('Lake water is contained and inspection hatches have solid mounts', () => {
   for (const r of EXPEDITION.filter(room => room.zone === 'lake')) {
+    // Closet is a shallow shore joined to a real submerged gallery, not
+    // a leaking water tile. Prove its entire wet footprint and all other
+    // containing borders before permitting only the six dry shore tiles.
+    const closet=isAuthoredAshtCloset(r);
+    const [pl,pt,pr,pb]=CLOSET.pool,[rl,rt,rr,rb]=CLOSET.poolRoof;
+    if(closet){
+      expect(r.secret).toBe(true);
+      expect([pl,pt,pr,pb,rl,rt,rr,rb]).toEqual([18,26,40,30,23,25,40,25]);
+      const wet=r.rows.flatMap((row,y)=>Array.from(row,(ch,x)=>ch==='~'?[x,y]:null).filter(v=>v!==null));
+      const expected=Array.from({length:rr-rl+1},(_,i)=>[rl+i,rt])
+        .concat(Array.from({length:pb-pt+1},(_,i)=>Array.from({length:pr-pl+1},(_,j)=>[pl+j,pt+i])).flat());
+      expect(wet,'Closet exact water tiles').toEqual(expected);
+      expect(r.rows[rt-1]?.slice(rl,rr+1)).toBe('#'.repeat(rr-rl+1));
+      expect(r.rows[rt]?.[rl-1]).toBe('#');
+      for(let y=pt;y<=pb;y++)expect(r.rows[y]?.[pl-1]).toBe('#');
+      expect(r.rows[pb+1]?.slice(pl,pr+3)).toBe('#'.repeat(pr-pl+3));
+      // Real dry shore a full two tiles wide, with hard floor below;
+      // the other end is a head-clear trapped air bell under the chest.
+      for(let y=rt;y<=pb;y++)expect(r.rows[y]?.slice(pr+1,pr+3)).toBe('..');
+      const [al,at,ar,ab]=CLOSET.bell;
+      expect([al,at,ar,ab]).toEqual([18,22,21,25]);
+      expect(r.rows[at-1]?.slice(al,ar+1)).toBe('#'.repeat(ar-al+1));
+      for(let y=at;y<=ab;y++){
+        expect(r.rows[y]?.slice(al,ar+1)).toBe('.'.repeat(ar-al+1));
+        expect([r.rows[y]?.[al-1],r.rows[y]?.[ar+1]]).toEqual(['#','#']);
+      }
+      expect(r.rows[ab+1]?.slice(al,ar+1)).toBe('~'.repeat(ar-al+1));
+      expect(r.ents?.filter(e=>e.type==='ashtClosetTrial').map(e=>[e.x,e.y])).toEqual([CLOSET.hinge]);
+      for(const [x,y] of [CLOSET.hinge,CLOSET.chest])
+        expect([r.rows[y-1]?.[x],r.rows[y]?.[x],r.rows[y+1]?.[x]]).toEqual(['.','.','#']);
+    }
+    const closetShore=(x:number,y:number)=>closet&&x===pr+1&&y>=rt&&y<=pb;
     for (const [y,row] of r.rows.entries()) for (const pool of row.matchAll(/~+/g)) {
       const start = pool.index, end = start + pool[0].length;
       // A mapped air refuge is deliberately dry below the water in 162. Only
@@ -451,7 +484,7 @@ test('Lake water is contained and inspection hatches have solid mounts', () => {
         [wt,wt+1].every(t=>r.rows[t]?.slice(dl,wr+1)==='.'.repeat(dr-dl+1)+'~'.repeat(wr-wl+1))&&
         Array.from({length:wb-wt+1},(_,i)=>wt+i).every(t=>r.rows[t]?.slice(wl,wr+1)==='~'.repeat(wr-wl+1));
       const shoulder=(x:number,t:number)=>mountedShoulder&&x===dr&&t>=wt&&t<df;
-      for(const x of [start-1,end])if(!dryRefuge(x,y)&&!shoulder(x,y))expect(row[x],r.id).not.toBe('.');
+      for(const x of [start-1,end])if(!dryRefuge(x,y)&&!shoulder(x,y)&&!closetShore(x,y))expect(row[x],r.id).not.toBe('.');
       for(let x=start;x<end;x++)if(!dryRefuge(x,y+1))expect(r.rows[y+1]?.[x],r.id).not.toBe('.');
       // Standalone wading pools have stone beds. Deep channels can meet
       // another pool or continue through an atlas seam.

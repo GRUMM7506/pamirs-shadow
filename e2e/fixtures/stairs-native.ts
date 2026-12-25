@@ -35,7 +35,7 @@ const independent=['q:flood_record','qi:flood_record','lake_names_restored','l_g
 const project=['design:room','design:west'];
 const future=['l_door','a_closet','r_line'];
 
-export const readStairs=(page:Page)=>page.evaluate(({size,keys,home,project,future,water,stone})=>{
+export const readStairs=(page:Page)=>page.evaluate(({size,keys,home,project,future,water,stone,empty})=>{
   const p=(window as unknown as W).__game.scene as Play;
   const saved=(k:string)=>p.save.flags[k]??0;
   const entity=p.ents.find(e=>'top' in e&&'solid' in e) as unknown as
@@ -54,11 +54,14 @@ export const readStairs=(page:Page)=>page.evaluate(({size,keys,home,project,futu
       ownsCollider:p.map.solids.includes(entity.solid)}:null,
     pin:pinned&&[pinned.x,pinned.y],mark:marked&&[marked.x,marked.y],
     stairsStone:[solidRect(0,6,1,5),solidRect(13,0,4,1)],
+    closetRoof:p.def.id==='l_home_stairs'?Array.from({length:4},(_,i)=>p.map.get(13+i,0)):null,
+    closetRoofOpen:p.def.id==='l_home_stairs'?[13,14,15,16].every(x=>p.map.get(x,0)===empty):null,
+    closetRoofClosed:p.map.solids.find(s=>!s.oneWay&&s.x===13*size&&s.y===0&&s.w===4*size&&s.h===size)?.active??null,
     doorShutter:p.def.id==='l_home_stairs'?p.map.solidRect(1,6*size+1,size-2,5*size-2):null,
     lineShutter:p.map.solids.find(s=>!s.oneWay&&s.x===43*size&&s.y===50*size&&s.w===4*size&&s.h===size)?.active??null,
     toast:p.toast?.text??null,
   };
-},{size:TILE,keys:independent,home:HOME,project,future,water:T.WATER,stone:T.SOLID});
+},{size:TILE,keys:independent,home:HOME,project,future,water:T.WATER,stone:T.SOLID,empty:T.EMPTY});
 
 export async function kitchenApproachSlot(page:Page,seen:boolean,lang:Lang='ru'){
   // Used only for scope-limited gate/touch tests. The full positive proof
@@ -138,7 +141,7 @@ export async function takeRubbing(page:Page,j:CaissonNative,p:StairCourse,info?:
   await kitchenUp(j);
   if(await kitchenDialog(page))await kitchenAdvance(page,j);
   const read=await readStairs(page);
-  expect(read).toMatchObject({room:stairs,raised:1,rubbing:1,coins:before.coins,design:[0,0],visitedFuture:[],stairsStone:[false,true],doorShutter:true,lineShutter:true});
+  expect(read).toMatchObject({room:stairs,raised:1,rubbing:1,coins:before.coins,design:[0,0],visitedFuture:[],stairsStone:[false,false],closetRoofOpen:true,closetRoofClosed:true,doorShutter:true,lineShutter:true});
   expect((await j.save()).flags[HOME.rubbing]).toBe(1);
   await kitchenUp(j); // one rubbing; an extra request at the marks pays nothing
   expect(await readStairs(page)).toMatchObject({rubbing:1,coins:before.coins});

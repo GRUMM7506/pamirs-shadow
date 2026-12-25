@@ -1,3 +1,7 @@
+import {AshtClosetTrial,closetTrialMounted} from './entities/asht-closet-trial';
+import {ASHT_CLOSET_LAYOUT} from '../world/asht-closet-route';
+import {VarzobLinenTrial,linenTrialMounted} from './entities/varzob-linen-trial';
+import {VARZOB_LINEN_LAYOUT} from '../world/linen-route';
 import {PamirTrackSnow,trackSnowMounted} from './entities/pamir-track-snow';
 import {PAMIR_TRACK10_LAYOUT} from '../world/pamir-track10-route';
 import {PamirTrackLee,trackLeeMounted} from './entities/pamir-track-lee';
@@ -210,6 +214,16 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'ashtClosetTrial': {
+      const [sx,sy]=ASHT_CLOSET_LAYOUT.hinge;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='ashtClosetTrial').length!==1||!closetTrialMounted(p))return null;
+      return new AshtClosetTrial();
+    }
+    case 'varzobLinenTrial': {
+      const [sx,sy]=VARZOB_LINEN_LAYOUT.pickup;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='varzobLinenTrial').length!==1||!linenTrialMounted(p))return null;
+      return new VarzobLinenTrial(p);
+    }
     case 'pamirTrackSnow': {
       const [sx,,sy]=PAMIR_TRACK10_LAYOUT.facet;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='pamirTrackSnow').length!==1||!trackSnowMounted(p))return null;

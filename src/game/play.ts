@@ -1,3 +1,8 @@
+import {ASHT_CLOSET_ROOM} from '../world/asht-closet-route';
+import {closetPair,closetAllows,closetLinked,closetCrossing,closetCheckpoint} from '../story/expedition-asht-closet-route';
+import {VarzobLinenTrial,VarzobLinenSheetCue} from './entities/varzob-linen-trial';
+import {VARZOB_LINEN_ROOM,isAuthoredVarzobLinen} from '../world/linen-route';
+import {linenPair,linenAllows,linenLinked,linenCrossing,linenCheckpoint,linenRoofResume} from '../story/expedition-linen-route';
 import {PAMIR_ROPE_ROOM} from '../world/pamir-rope-route';
 import {ropeTrailPair,ropeTrailAllows,ropeTrailLinked,ropeTrailCrossing,ropeTrailCheckpoint} from '../story/expedition-pamir-rope-route';
 import {PamirTrackSnow} from './entities/pamir-track-snow';
@@ -442,6 +447,8 @@ import { sogdArchitecture } from '../gfx/sogd-architecture';
 import { hisorArchitecture,hisorDungeonIntakeArchitecture } from '../gfx/hisor-architecture';
 import { tugaiSurveyArchitecture } from '../gfx/tugai-architecture';
 import { millArchitecture } from '../gfx/mill-architecture';
+import {ashtClosetArchitecture} from '../gfx/expedition-asht-closet';
+import {varzobLinenArchitecture} from '../gfx/expedition-varzob-linen';
 import { varzobArchitecture } from '../gfx/varzob-architecture';
 import { expeditionReliefShelterArchitecture, expeditionReturnVaneArchitecture, expeditionReliefWinchArchitecture, expeditionWatchBoardArchitecture, expeditionWindLedgeArchitecture, pamirArchitecture } from '../gfx/pamir-architecture';
 import { waterlineRockArchitecture } from '../gfx/expedition-waterline-rock';
@@ -769,6 +776,8 @@ export class Play implements Scene, PlayerHost {
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
     switch (e) {
       case 'jump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
+          for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordTakeoff(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackSnow)e.recordTakeoff(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack09(this.def))
@@ -793,6 +802,8 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('jump');
         break;
       case 'djump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
+          for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordSecond(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackSnow)e.recordSecond(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack09(this.def))
@@ -814,6 +825,8 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('djump');
         break;
       case 'walljump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
+          for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackSnow)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack09(this.def))
@@ -851,6 +864,8 @@ export class Play implements Scene, PlayerHost {
         }
         break;
       case 'dash':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
+          for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackSnow)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack09(this.def))
@@ -870,6 +885,8 @@ export class Play implements Scene, PlayerHost {
         if (++this.dashesN === 4 && !this.rush && !this.bossActive) this.hintOnce('hint:thrust', 'Удар в рывке ({attack}) — выпад сквозь врага.', '#9ae8ff');
         break;
       case 'blink':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
+          for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackSnow)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack09(this.def))
@@ -887,6 +904,8 @@ export class Play implements Scene, PlayerHost {
         this.dashesN++;
         break;
       case 'hook':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
+          for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackSnow)e.recordHook(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack09(this.def))
@@ -921,6 +940,8 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('slide', 1, 0.3);
         break;
       case 'hazard':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
+          for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackSnow)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack09(this.def))
@@ -977,6 +998,13 @@ export class Play implements Scene, PlayerHost {
       id=this.save.room=MILL_DRIVE_ROOM;
       this.save.saveId='';
     }
+    const closetNeighbors={closet:getRoom(ASHT_CLOSET_ROOM),stairs:getRoom(STAIRS_ROOM),salt:getRoom(ASHT_SALT_ROOM)};
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===ASHT_CLOSET_ROOM){const resume=closetCheckpoint(this.save,closetNeighbors);if(resume!==id)id=this.save.room=this.save.saveId=resume;}
+    const linenNeighbors={linen:getRoom(VARZOB_LINEN_ROOM),drying:getRoom(MILL_DRYING_ROOM),roof:getRoom(MILL_ROOF_ROOM),drive:getRoom(MILL_DRIVE_ROOM)};
+    const linenResume=expedition&&!atlas&&!this.rush&&entry==='save'&&id===VARZOB_LINEN_ROOM?linenCheckpoint(this.save,linenNeighbors):id;
+    const recoverLinen=linenResume!==id;
+    if(recoverLinen)id=this.save.room=this.save.saveId=linenResume;
+    const linenRoofStand=expedition&&!atlas&&!this.rush&&entry==='save'&&id===MILL_ROOF_ROOM?linenRoofResume(this.save,linenNeighbors):undefined;
     const recoverHisor = expedition && !atlas && !this.rush && entry === 'save' &&
       (id===HISOR_GATE_ROOM||id===HISOR_SEAL_TRIAL_ROOM||id===HISOR_WATCH_CHANGE_ROOM||id===HISOR_WALL_ROOM||id===HISOR_TOWER_ROOM||id===HISOR_OPEN_LEDGER_ROOM||id===HISOR_HALL_ROOM||id===HISOR_DUNGEON_ROOM||id===HISOR_THRONE_ROOM) &&
       hisorGateCheckpoint(this.save,getRoom(HISOR_GATE_ROOM),getRoom(HISOR_GATE_ALLEY)) !== HISOR_GATE_ROOM;
@@ -1253,7 +1281,7 @@ export class Play implements Scene, PlayerHost {
                                               : id === ORDINARY_LADDER_ROOM ? ordinaryLadderCheckpoint(this.save)
                                                 : id === BEACH_OVERLOOK_ROOM ? beachOverlookCheckpoint(this.save)
                                                   : id === CLOUD_WHEEL_ROOM ? (lakeHornWheelResume(this.save,lakeHornRoom,lakeHornNeighbors.wheel)?id:cloudWheelCheckpoint(this.save))
-                                                    : id === MILL_ROOF_ROOM ? millRoofCheckpoint(this.save)
+                                                    : id === MILL_ROOF_ROOM ? (linenRoofStand?id:millRoofCheckpoint(this.save))
                                                       : id === AVALANCHE_RIBS_ROOM ? avalancheRibsCheckpoint(this.save)
                                                         : id === STONE_SHELTER_ROOM ? stoneShelterCheckpoint(this.save)
                                                           : id === FABRIC_SAIL_ROOM ? fabricSailCheckpoint(this.save)
@@ -1387,6 +1415,10 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        const closetBranch=closetPair(def,next);
+        if(closetBranch)return closetAllows(closetBranch,this.save)&&closetLinked(def.id===ASHT_CLOSET_ROOM?def:next,def.id===ASHT_CLOSET_ROOM?next:def,closetBranch);
+        const linenBranch=linenPair(def,next);
+        if(linenBranch)return linenAllows(linenBranch,this.save)&&linenLinked(def.id===VARZOB_LINEN_ROOM?def:next,def.id===VARZOB_LINEN_ROOM?next:def,linenBranch);
         const ropeBranch=ropeTrailPair(def,next);
         if(ropeBranch)return ropeTrailAllows(this.save)&&ropeTrailLinked(def.id===PAMIR_ROPE_ROOM?def:next,def.id===PAMIR_ROPE_ROOM?next:def,ropeBranch);
         if(trackTenPair(def,next))return trackAllows(this.save)&&trackTenLinked(def.id===PAMIR_TRACK09_ROOM?def:next,def.id===PAMIR_TRACK10_ROOM?def:next);
@@ -1529,6 +1561,7 @@ export class Play implements Scene, PlayerHost {
         this.ents.push(ent);
       }
     }
+    if(expedition&&!atlas&&!this.rush&&isAuthoredMillDrying(def)&&linenLinked(getRoom(VARZOB_LINEN_ROOM),def,'drying'))this.ents.push(new VarzobLinenSheetCue());
     for (const who of MOVERS) {
       if(restCamp&&who==='bolo'){
         if(darkWon(this.save.flags,this.save.bosses))
@@ -1573,6 +1606,10 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const closetBranch=expedition&&!atlas&&!this.rush&&other?closetPair(def,other):undefined;
+        if(closetBranch&&other&&!closetLinked(def.id===ASHT_CLOSET_ROOM?def:other,def.id===ASHT_CLOSET_ROOM?other:def,closetBranch))continue;
+        const linenBranch=expedition&&!atlas&&!this.rush&&other?linenPair(def,other):undefined;
+        if(linenBranch&&other&&!linenLinked(def.id===VARZOB_LINEN_ROOM?def:other,def.id===VARZOB_LINEN_ROOM?other:def,linenBranch))continue;
         const ropeBranch=expedition&&!atlas&&!this.rush&&other?ropeTrailPair(def,other):undefined;
         if(ropeBranch&&other&&!ropeTrailLinked(def.id===PAMIR_ROPE_ROOM?def:other,def.id===PAMIR_ROPE_ROOM?other:def,ropeBranch))continue;
         const trackTen=expedition&&!atlas&&!this.rush&&other?trackTenPair(def,other):false;
@@ -1646,7 +1683,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -1713,7 +1750,7 @@ export class Play implements Scene, PlayerHost {
         satchelCheckpoint(this.save,satchelNeighbors.step,satchelNeighbors.satchel):undefined;
       const clayStand=id===CLAY_ROOM?clayArchive?.stand:undefined;
       const wheelStand=expedition&&!atlas&&!this.rush&&entry==='save'&&(id===ASHT_WHEEL_ROOM||id===BROKEN_SPUR_ROOM)?wheelAddresses[id]:undefined;
-      const restore=chimeStand?{x:chimeStand[0]+.5,floor:chimeStand[1]+1}:wheelStand?{x:wheelStand[0]+.5,floor:wheelStand[1]+1}:lampStand?{x:lampStand[0]+.5,floor:lampStand[1]+1}:cutStand?{x:cutStand[0]+.5,floor:cutStand[1]+1}:wavesStand?{x:wavesStand[0]+.5,floor:wavesStand[1]+1}:retakeStand?{x:retakeStand[0]+.5,floor:retakeStand[1]+1}:chalkStand?{x:chalkStand[0]+.5,floor:chalkStand[1]+1}:frameStand?{x:frameStand[0]+.5,floor:frameStand[1]+1}:lakeHornStand?{x:lakeHornStand[0]+.5,floor:lakeHornStand[1]+1}:lakeWheelStand?{x:lakeWheelStand[0]+.5,floor:lakeWheelStand[1]+1}:birdStand?{x:birdStand[0]+.5,floor:birdStand[1]+1}:teaStand?{x:teaStand[0]+.5,floor:teaStand[1]+1}:hornStand?{x:hornStand[0]+.5,floor:hornStand[1]+1}:hornThreadsStand?{x:hornThreadsStand[0]+.5,floor:hornThreadsStand[1]+1}:cloudStand?{x:cloudStand[0]+.5,floor:cloudStand[1]+1}:shearsStand?{x:shearsStand[0]+.5,floor:shearsStand[1]+1}:satchelStand?{x:satchelStand[0]+.5,floor:satchelStand[1]+1}:stepStand?{x:stepStand[0]+.5,floor:stepStand[1]+1}:woolStand?{x:woolStand[0]+.5,floor:woolStand[1]+1}:clayStand?{x:clayStand[0]+.5,floor:clayStand[1]+1}:archivedTurn?{x:74.5,floor:5}:archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
+      const restore=linenRoofStand?{x:linenRoofStand[0]+.5,floor:linenRoofStand[1]+1}:chimeStand?{x:chimeStand[0]+.5,floor:chimeStand[1]+1}:wheelStand?{x:wheelStand[0]+.5,floor:wheelStand[1]+1}:lampStand?{x:lampStand[0]+.5,floor:lampStand[1]+1}:cutStand?{x:cutStand[0]+.5,floor:cutStand[1]+1}:wavesStand?{x:wavesStand[0]+.5,floor:wavesStand[1]+1}:retakeStand?{x:retakeStand[0]+.5,floor:retakeStand[1]+1}:chalkStand?{x:chalkStand[0]+.5,floor:chalkStand[1]+1}:frameStand?{x:frameStand[0]+.5,floor:frameStand[1]+1}:lakeHornStand?{x:lakeHornStand[0]+.5,floor:lakeHornStand[1]+1}:lakeWheelStand?{x:lakeWheelStand[0]+.5,floor:lakeWheelStand[1]+1}:birdStand?{x:birdStand[0]+.5,floor:birdStand[1]+1}:teaStand?{x:teaStand[0]+.5,floor:teaStand[1]+1}:hornStand?{x:hornStand[0]+.5,floor:hornStand[1]+1}:hornThreadsStand?{x:hornThreadsStand[0]+.5,floor:hornThreadsStand[1]+1}:cloudStand?{x:cloudStand[0]+.5,floor:cloudStand[1]+1}:shearsStand?{x:shearsStand[0]+.5,floor:shearsStand[1]+1}:satchelStand?{x:satchelStand[0]+.5,floor:satchelStand[1]+1}:stepStand?{x:stepStand[0]+.5,floor:stepStand[1]+1}:woolStand?{x:woolStand[0]+.5,floor:woolStand[1]+1}:clayStand?{x:clayStand[0]+.5,floor:clayStand[1]+1}:archivedTurn?{x:74.5,floor:5}:archivedRear?WATCH_REAR_BEACON_ARRIVAL:recoverTrailMarks
         ? {x:BAT_HALL_LAYOUT.vadim.x+3.5,floor:BAT_HALL_LAYOUT.vadim.y+1}
         : recoverFaultToMarks?{x:TRAIL_MARKS_LAYOUT.crystal.x-.5,floor:TRAIL_MARKS_LAYOUT.shelterFloor}
           : recoverMirrorToFault?{x:TRAIL_FAULT_LAYOUT.refill.x-1.5,floor:TRAIL_FAULT_LAYOUT.refill.y+1}:null;
@@ -1731,7 +1768,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverNet || recoverCotton || recoverMoor || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverTrack || recoverAshtWheel || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverChime || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverLinen || recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverNet || recoverCotton || recoverMoor || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverTrack || recoverAshtWheel || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverChime || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -2032,6 +2069,14 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      const closetBranch=closetPair(this.def,next);
+      if(closetBranch&&(!closetAllows(closetBranch,this.save)||!closetCrossing(this.def,next,closetBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
+      const linenBranch=linenPair(this.def,next);
+      if(linenBranch&&(!linenAllows(linenBranch,this.save)||!linenCrossing(this.def,next,linenBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
       const ropeBranch=ropeTrailPair(this.def,next);
       if(ropeBranch&&(!ropeTrailAllows(this.save)||!ropeTrailCrossing(this.def,next,ropeBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
@@ -2993,20 +3038,25 @@ export class Play implements Scene, PlayerHost {
     const chimeArt=(base:typeof birdArt)=>lakeChimeArchitecture(this.def,getRoom(LAKE_CHIME_ROOM),
       {bird:getRoom(BIRD_ROOM),horn:getRoom(LAKE_HORN_ROOM)},base||undefined);
     const authoredArt=expedition&&!atlas&&!this.rush&&birdArt?chimeArt(doorArt(lakeHornArt(birdArt))):birdArt;
-    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: authoredArt }, this.def.decorations);
+    const linenArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush
+      ?varzobLinenArchitecture(this.def,getRoom(VARZOB_LINEN_ROOM),getRoom(MILL_DRYING_ROOM),getRoom(MILL_ROOF_ROOM),base||undefined):base;
+    const closetArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush
+      ?ashtClosetArchitecture(this.def,getRoom(ASHT_CLOSET_ROOM),getRoom(STAIRS_ROOM),getRoom(ASHT_SALT_ROOM),base||undefined):base;
+    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: closetArt(linenArt(authoredArt))||undefined }, this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
       const lakeArt=lakeStreet(this.def);
       const base=!atlas&&!this.rush ? shoreFlumeArchitecture(this.def,beachSpyApronArchitecture(this.def,lakeArt)) : lakeArt;
       const birdBase=!atlas&&!this.rush ? birdArchitecture(this.def,getRoom(UPPER_PIER_ROOM),getRoom(BIRD_ROOM),base) : base;
       const architecture=!atlas&&!this.rush?chimeArt(doorArt(lakeHornArt(birdBase))):birdBase;
-      return addManualScenery({zid:'lake',seed:hashStr(this.def.id) & 0xffff,items:[],architecture},this.def.decorations);
+      return addManualScenery({zid:'lake',seed:hashStr(this.def.id) & 0xffff,items:[],architecture:closetArt(architecture)||undefined},this.def.decorations);
     }
     if (expedition && this.def.zone === 'varzob') {
+      const base=!atlas && (isAuthoredMillStore(this.def)||isAuthoredMillSluice(this.def)||isAuthoredMillCounterweight(this.def)||isAuthoredMillDrive(this.def)||isAuthoredMillDrying(this.def)||isAuthoredMillBagChute(this.def))
+        ? millArchitecture(this.def.id,true,this.def.rows[8]?.[59]==='.') : atlas||this.rush ? varzobStreet(this.def) : nestLedgeArchitecture(this.def,vaneRouteArchitecture(this.def,brakeRouteArchitecture(this.def,varzobStreet(this.def))));
       return addManualScenery({
         zid: 'varzob', seed: this.def.scenerySeed ?? (hashStr(this.def.id) & 0xffff),
-        items: [], architecture: !atlas && (isAuthoredMillStore(this.def)||isAuthoredMillSluice(this.def)||isAuthoredMillCounterweight(this.def)||isAuthoredMillDrive(this.def)||isAuthoredMillDrying(this.def)||isAuthoredMillBagChute(this.def))
-          ? millArchitecture(this.def.id,true,this.def.rows[8]?.[59]==='.') : atlas||this.rush ? varzobStreet(this.def) : nestLedgeArchitecture(this.def,vaneRouteArchitecture(this.def,brakeRouteArchitecture(this.def,varzobStreet(this.def)))),
+        items: [], architecture: linenArt(base)||undefined,
       }, this.def.decorations);
     }
     if (expedition && this.def.zone === 'city') {

@@ -1,3 +1,7 @@
+import {closetPair,closetLinked} from '../story/expedition-asht-closet-route';
+import {ASHT_CLOSET_ROOM} from '../world/asht-closet-route';
+import {linenPair,linenLinked} from '../story/expedition-linen-route';
+import {VARZOB_LINEN_ROOM} from '../world/linen-route';
 import { lakeHornPreviewArchitecture } from './expedition-lake-horn';
 import { lakeHornLinked } from '../story/expedition-lake-horn-route';
 import { LAKE_HORN_LAYOUT } from '../world/lake-horn-route';
@@ -105,7 +109,7 @@ const MAX_MARGIN = TILE * 4;
 const saturate = (x: number): number => Math.max(0, Math.min(1, x));
 
 type Cell = {
-  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; dryFoldSkirt: boolean; yardLineFoot: boolean; stepSpurFoot: boolean; cloudHornFoot: boolean; hornTeaShoulder: boolean; lakeHornBirdFoot: boolean;
+  x: number; y: number; room: RoomDef; routes: PreviewOpening[]; dx: number; dy: number; visitedAshtPair: boolean; visitedLinenPair:boolean; dryFoldSkirt: boolean; yardLineFoot: boolean; stepSpurFoot: boolean; cloudHornFoot: boolean; hornTeaShoulder: boolean; lakeHornBirdFoot: boolean;
 };
 
 /** Only the original west Yard window into the physically backed east Line cell. */
@@ -347,10 +351,14 @@ export class AdjacentCells {
         !!roomAtCell(room.x+i,room.y+j+1));
       // These ordinary Asht paths may preview once both hidden rooms are known.
       // Use a snapshot-only descriptor: discovery, maps and all other secret faces stay unchanged.
-      const routes = previewOpenings(room, visitedAshtPair?{...next,secret:false}:next, i, j);
+      const linenBranch=this.authoredRouteScenery?linenPair(room,next):undefined;
+      const closetBranch=this.authoredRouteScenery?closetPair(room,next):undefined;
+      const visitedClosetPair=!!closetBranch&&closetLinked(room.id===ASHT_CLOSET_ROOM?room:next,room.id===ASHT_CLOSET_ROOM?next:room,closetBranch);
+      const visitedLinenPair=visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
+      const routes = previewOpenings(room, visitedAshtPair||visitedLinenPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({
-        x: i * W, y: j * H, room: next, routes, visitedAshtPair, dryFoldSkirt, yardLineFoot, stepSpurFoot, cloudHornFoot, hornTeaShoulder, lakeHornBirdFoot,
+        x: i * W, y: j * H, room: next, routes, visitedAshtPair, visitedLinenPair, dryFoldSkirt, yardLineFoot, stepSpurFoot, cloudHornFoot, hornTeaShoulder, lakeHornBirdFoot,
         dx: i < 0 ? -1 : i >= room.w ? 1 : 0, dy: j < 0 ? -1 : j >= room.h ? 1 : 0,
       });
     }
@@ -364,7 +372,7 @@ export class AdjacentCells {
     // A scoped route can be stricter than the generic flag used by older
     // gates. Both camera lead and visible pixels must use the same proof.
     if(this.allowAuthoredPair&&!this.allowAuthoredPair(cell.room))return [];
-    if(cell.visitedAshtPair&&(!visited.includes(this.room.id)||!visited.includes(cell.room.id)))return [];
+    if((cell.visitedAshtPair||cell.visitedLinenPair)&&(!visited.includes(this.room.id)||!visited.includes(cell.room.id)))return [];
     const known = this.known(cell, visited);
     return cell.routes.filter(route => {
       // The clay quay can be seen before the first visit, but only through

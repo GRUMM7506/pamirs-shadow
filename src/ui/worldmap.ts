@@ -1,3 +1,7 @@
+import {closetPair,closetLinked,closetAllows} from '../story/expedition-asht-closet-route';
+import {ASHT_CLOSET_ROOM} from '../world/asht-closet-route';
+import {linenPair,linenLinked,linenAllows} from '../story/expedition-linen-route';
+import {VARZOB_LINEN_ROOM} from '../world/linen-route';
 import {underStageWon} from '../story/expedition-under-stage';
 import {isUnderStagePair,underStageLinked} from '../story/expedition-under-stage-progress';
 import {UNDER_STAGE_ROOM,isAuthoredUnderStage} from '../world/under-stage-route';
@@ -240,6 +244,12 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       if(under&&isUnderHallPair(d.id,dr.to)&&!hallDiscovered)continue;
       if(under&&isUnderStagePair(d.id,dr.to)&&!stageDiscovered)continue;
       const other = all.get(dr.to);
+      const closetBranch=expedition&&!atlas&&!p.rush&&other?closetPair(d,other.def):undefined;
+      if(closetBranch&&other&&(!closetAllows(closetBranch,p.save)||!p.save.visited.includes(ASHT_CLOSET_ROOM)||
+        !closetLinked(d.id===ASHT_CLOSET_ROOM?d:other.def,d.id===ASHT_CLOSET_ROOM?other.def:d,closetBranch)))continue;
+      const linenBranch=expedition&&!atlas&&!p.rush&&other?linenPair(d,other.def):undefined;
+      if(linenBranch&&other&&(!linenAllows(linenBranch,p.save)||!p.save.visited.includes(VARZOB_LINEN_ROOM)||
+        !linenLinked(d.id===VARZOB_LINEN_ROOM?d:other.def,d.id===VARZOB_LINEN_ROOM?other.def:d,linenBranch)))continue;
       const ko = other ? known(p, other.def) : null;
       // дверь в тайную комнату молчит, пока в ней не побывали
       // (из уже найденной тайной комнаты в соседнюю тайную — показываем: зона найдена, дальше честная разведка)

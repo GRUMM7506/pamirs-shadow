@@ -15,6 +15,7 @@ import { KITCHEN_GUIDE_ROOM,KITCHEN_ROOM } from '../src/world/expedition-home-ki
 import { HOME } from '../src/world/flooded-home';
 import { validateWorld } from '../src/world/validator';
 import { STAIRS_GATE,STAIRS_LAYOUT,STAIRS_ROOM,makeHomeStairs } from '../src/world/expedition-home-stairs';
+import {ASHT_CLOSET_ROOM,ASHT_CLOSET_LAYOUT as CLOSET,ASHT_CLOSET_ENTRY_GATE} from '../src/world/asht-closet-route';
 import { LAKE_DOOR_ROOM,LAKE_DOOR_GATE } from '../src/world/lake-door';
 import { LINE_ROOM,LINE_HOME_GATE,LINE_LAYOUT } from '../src/world/line-route';
 import { mask } from './helpers';
@@ -116,12 +117,12 @@ function toKitchen(j:Swimmer){
   j.at(10.55,9.65);j.at(10.65,10.75);j.at(15.75,10.75);j.air(15.75);
 }
 
-test('102 preserves the paired gated wet collar plus the independent 162 dry Line mouth',()=>{
+test('102 preserves old wet/Line/Door collars and the independent hidden Closet roof',()=>{
   expect(checkRoomShape(stairs)).toEqual([]);
   expect([stairs.x,stairs.y,stairs.footprint]).toEqual([-27,-7,['11','01','01']]);
   expect(previewOpenings(stairs,kitchen,2,0).map(o=>[o.x,o.y,o.gates])).toEqual([6,7,8,9].map(y=>[59,y,[STAIRS_GATE]]));
   expect(previewOpenings(kitchen,stairs,-1,0).map(o=>[o.x,o.y,o.gates])).toEqual([6,7,8,9].map(y=>[-1,y,[STAIRS_GATE]]));
-  expect(roomInfos().get(STAIRS_ROOM)?.doors.map(d=>d.to).sort()).toEqual([KITCHEN_ROOM,LINE_ROOM,LAKE_DOOR_ROOM].sort());
+  expect(roomInfos().get(STAIRS_ROOM)?.doors.map(d=>d.to).sort()).toEqual([KITCHEN_ROOM,LINE_ROOM,LAKE_DOOR_ROOM,ASHT_CLOSET_ROOM].sort());
   const line=EXPEDITION.find(r=>r.id===LINE_ROOM)!;
   const [l,r,edge]=LINE_LAYOUT.home.home;
   expect(stairs.ents?.filter(e=>e.type==='gate'&&e.flag===LINE_HOME_GATE))
@@ -131,10 +132,23 @@ test('102 preserves the paired gated wet collar plus the independent 162 dry Lin
   const door=EXPEDITION.find(r=>r.id===LAKE_DOOR_ROOM)!;
   expect(previewOpenings(stairs,door,-1,0).map(o=>o.gates)).toEqual(Array(4).fill([LAKE_DOOR_GATE]));
   expect(previewOpenings(door,stairs,2,1).map(o=>o.gates)).toEqual(Array(4).fill([LAKE_DOOR_GATE]));
+  const closet=EXPEDITION.find(r=>r.id===ASHT_CLOSET_ROOM)!;
+  expect(closet.secret).toBe(true);
+  const [cl,cr,cy]=CLOSET.stairs;
+  const [bl,br,by]=CLOSET.bottom;
+  expect(stairs.ents?.filter(e=>e.type==='gate'&&e.flag===ASHT_CLOSET_ENTRY_GATE))
+    .toEqual([{type:'gate',x:cl,y:cy,w:cr-cl+1,h:1,flag:ASHT_CLOSET_ENTRY_GATE,style:'stone'}]);
+  expect(closet.ents?.filter(e=>e.type==='gate'&&e.flag===ASHT_CLOSET_ENTRY_GATE))
+    .toEqual([{type:'gate',x:bl,y:by,w:br-bl+1,h:1,flag:ASHT_CLOSET_ENTRY_GATE,style:'stone'}]);
+  expect(previewOpenings(stairs,closet,0,-1)).toEqual([]);
+  expect(previewOpenings(closet,stairs,1,2).map(o=>o.gates)).toEqual(Array(3).fill([ASHT_CLOSET_ENTRY_GATE]));
+  const historical=makeHomeStairs(true,true);
+  expect(historical.rows[cy]!.slice(cl,cr+1)).toBe('#'.repeat(cr-cl+1));
+  for(let y=8;y<=11;y++)expect(stairs.rows[y]!.slice(11,14)).toEqual(historical.rows[y]!.slice(11,14));
   const map=parseRoom(stairs).map;
   for(const b of boundaries(stairs))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe(x===59&&y>=6&&y<=10?T.WATER:(y===edge&&x>=l&&x<=r||x===0&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe(x===59&&y>=6&&y<=10?T.WATER:(y===edge&&x>=l&&x<=r||x===0&&y>=6&&y<=10||y===cy&&x>=cl&&x<=cr)?T.EMPTY:T.SOLID);
   }
   for(let x=R.raft.x;x<R.raft.x+R.raft.width;x++)for(let y=R.raft.top-2;y<=R.raft.bottom;y++)
     expect([T.WATER,T.EMPTY]).toContain(map.get(x,y));

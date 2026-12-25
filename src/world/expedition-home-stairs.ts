@@ -1,3 +1,4 @@
+import {ASHT_CLOSET_ENTRY_GATE,ASHT_CLOSET_LAYOUT as A} from './asht-closet-route';
 import { LAKE_DOOR_GATE,LAKE_DOOR_LAYOUT as D } from './lake-door';
 import { LINE_HOME_GATE,LINE_LAYOUT as L } from './line-route';
 import { build } from './expedition-build';
@@ -13,7 +14,7 @@ export const STAIRS_LAYOUT = {
 } as const;
 
 const R = STAIRS_LAYOUT;
-export function makeHomeStairs(lineLink=false,doorLink=false): RoomDef {
+export function makeHomeStairs(lineLink=false,doorLink=false,closetLink=false): RoomDef {
   const [left,right,edge]=L.home.home,C=L.homeCollar;
   const gates:EntDef[]=lineLink?[{type:'gate',x:left,y:edge,w:right-left+1,h:1,flag:LINE_HOME_GATE,style:'stone'}]:[];
   const def = build(STAIRS_ROOM, 'Лестница с отметками', -27, -7, ['11', '01', '01'], {
@@ -62,6 +63,13 @@ export function makeHomeStairs(lineLink=false,doorLink=false): RoomDef {
     }
     for(let y=6;y<=10;y++)def.rows[y]='.'+def.rows[y]!.slice(1);
     def.ents!.push({type:'gate',x:0,y:6,w:1,h:5,flag:LAKE_DOOR_GATE,style:'shutter'},{type:'lakeDoorHook',x:D.hook[0],y:D.hook[1]});
+  }
+  if(closetLink){
+    for(let y=0;y<=10;y++){
+      const row=def.rows[y]!, ch=Array.from({length:4},(_,i)=>A.stairsSteps.some(([l,r,f])=>y===f&&i+13>=l&&i+13<=r)?'=':'.').join('');
+      def.rows[y]=row.slice(0,13)+ch+row.slice(17);
+    }
+    def.ents!.push({type:'gate',x:13,y:0,w:4,h:1,flag:ASHT_CLOSET_ENTRY_GATE,style:'stone'});
   }
   return def;
 }
