@@ -16,10 +16,10 @@ export const RIBS='v_ribs',ROAD='rim_ridge_road',END='rim_ridge_end',CACHE='rim_
 export const APPROACH='design:rim_ridge_approach',PAYOFF='design:rim_ridge_payoff',ENTRY='all:ab:wall,boss:dev';
 type W=Window&{__game:Game};
 export async function ridgeBoot(page:Page,extra:Partial<SaveData>={}){
- const j=await bootBrake(page,RIBS,{abilities:['wall','swim'],bosses:['serpent','dev','nahang','bronze','dark'],visited:OLD_VISITS,...extra});await j.boot();return j;
+ const j=await bootBrake(page,RIBS,{abilities:['wall','swim','double'],bosses:['serpent','dev','nahang','bronze','dark'],visited:OLD_VISITS,...extra});await j.boot();return j;
 }
 export async function roadBoot(page:Page,extra:Partial<SaveData>={}){
- const j=await bootRigger(page,{room:ROAD,saveId:ROAD,abilities:['wall','swim'],bosses:['serpent','dev','nahang','bronze','dark'],visited:[...OLD_VISITS,ROAD],flags:{v_upper_lantern:1,'design:net':1},...extra});await j.boot();return j;
+ const j=await bootRigger(page,{room:ROAD,saveId:ROAD,abilities:['wall','swim','double'],bosses:['serpent','dev','nahang','bronze','dark'],visited:[...OLD_VISITS,ROAD],flags:{v_upper_lantern:1,'design:net':1},...extra});await j.boot();return j;
 }
 export type RidgeTrial={gripTicks:number;wallJumps:number;gapWitness:boolean;earned:boolean;crumbleProgress:number;crumb:{active:boolean}};
 export type Capricorn={phase:string;remaining:number;progress:number;tier:number;awake:boolean;lockedBait:boolean;crackWitness:boolean;nativeHits:number;nativePogos:number;crackCharges:number;missedCharges:number;victorious:boolean;rewardClaimed:boolean;hp:number;maxHp:number;cx:number;cy:number};
