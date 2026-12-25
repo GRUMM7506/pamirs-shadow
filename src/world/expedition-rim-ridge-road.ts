@@ -20,7 +20,7 @@ export function makeRimRidgeRoad(ribsLink=false):RoomDef{
    [L.rightWall[0],L.rightWall[1],L.rightWall[0],L.rightWall[2]],
    [L.ceiling[0],L.ceiling[2],L.ceiling[1],L.ceiling[2]],
    [L.launch[0],L.launch[2],L.launch[1],L.launch[2]],
-   [L.finish[0],L.finish[2],L.finish[1],L.finish[2]]],
+   [L.finish[0],L.finish[2],L.finish[1],L.finish[2]],[47,30,49,30]],
   openings:ribsLink?[[43,33,46,33]]:[],
  },ents,{zone:'varzob',indoor:false,dark:.14,sceneryDensity:0,platformRating:8,puzzleRating:2,
  note:'Две крепкие полосы камня, осыпающийся выступ и короткий сухой возврат к скобам.'});
