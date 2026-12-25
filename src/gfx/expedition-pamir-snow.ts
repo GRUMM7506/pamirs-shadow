@@ -93,6 +93,9 @@ function catchMesh(c:CanvasRenderingContext2D,r:RoomDef,a:number,b:number,f:numb
  * double peaks and crest taper down, no remote ring/portals. */
 function vista(c:CanvasRenderingContext2D,r:RoomDef,a:number,b:number,f:number):void{
   if(!dry(r,a,b,f,5))return;
+  drawVista(c,a,b,f);
+}
+function drawVista(c:CanvasRenderingContext2D,a:number,b:number,f:number):void{
   const x=p(a),v=p(f),w=p(b-a+1);
   const peaks=[[0,0],[.11,7],[.21,28],[.32,42],[.40,26],[.48,50],[.53,65],[.58,54],[.65,47],[.71,58],[.79,34],[.89,18],[1,0]] as const;
   const near=[[0,0],[.14,7],[.29,18],[.43,10],[.67,18],[.83,9],[1,0]] as const;
@@ -111,6 +114,19 @@ function vista(c:CanvasRenderingContext2D,r:RoomDef,a:number,b:number,f:number):
     }
     if(b<v){ink(c,'#53677a',x+i,b,1,v-b);ink(c,STONE,x+i,b,1,2);}
   }
+}
+
+/** The true new linked roof collar contains genuine one-way treads
+ * over the old panorama. Keep its exact previous background draw
+ * calls (terrain treads still render over it), without allowing an
+ * invented wall or unlinked scene to trigger the redraw. */
+export function snowLinkedPanorama(c:CanvasRenderingContext2D,r:RoomDef):void{
+  if(!isAuthoredPamirTrack10(r)||r.rows[0]?.slice(13,17)!=='....'||r.rows[1]?.slice(13,17)!=='....'||r.rows[3]?.slice(13,17)!=='====')return;
+  for(let x=6;x<=19;x++){
+    if(!solid(r,x,11))return;
+    for(let y=6;y<11;y++)if(at(r,x,y)!==(x>=13&&(y===6||y===8)?'=':'.'))return;
+  }
+  drawVista(c,6,19,11);
 }
 
 /** Real rope/iron attachment only to the existing native ring. */
@@ -187,9 +203,10 @@ function ropeMount(c:CanvasRenderingContext2D,r:RoomDef,tx:number,f:number):void
   stroke(c,DARK,u,top+4,u,y,4);stroke(c,STEEL,u+1,top+4,u+1,y);
   ink(c,DARK,u-5,y-3,11,8);ink(c,IRON,u-4,y-2,9,6);ink(c,STEEL,u-3,y-2,7);ink(c,HEMP,u-2,y+1,5,2);
 }
-function native(c:CanvasRenderingContext2D,r:RoomDef):void{
+function native(c:CanvasRenderingContext2D,r:RoomDef,linkedRoof:boolean):void{
   wear(c,r,6,19,11);wear(c,r,20,30,11);wear(c,r,35,53,11);wear(c,r,35,44,27);
-  vista(c,r,6,19,11);bench(c,r,16,11);bench(c,r,40,27);
+  if(linkedRoof) snowLinkedPanorama(c,r);else vista(c,r,6,19,11);
+  bench(c,r,16,11);bench(c,r,40,27);
   treads(c,r,L.shaft.span[0],L.shaft.span[1],L.shaft.treads);
   postMark(c,r,L.control[0],L.control[1]+1);
   postMark(c,r,L.retry1[0],L.retry1[1]+1);postMark(c,r,L.retry2[0],L.retry2[1]+1);
@@ -211,13 +228,13 @@ function prior(c:CanvasRenderingContext2D,r:RoomDef):void{
 }
 /** Exact authored reciprocal pair. Preserve previous windbreak
  * painter as prefix and add real roof hatch supports only. */
-export function pamirTrackSnowArchitecture(room:RoomDef,nine:RoomDef|undefined,ten:RoomDef|undefined,base?:Painter):Painter|undefined{
+export function pamirTrackSnowArchitecture(room:RoomDef,nine:RoomDef|undefined,ten:RoomDef|undefined,base?:Painter,linkedRoof=false):Painter|undefined{
   const local=isAuthoredPamirTrack10(room),old=isAuthoredPamirTrack09(room);
   if((!local&&!old)||!trackTenLinked(old?room:nine,local?room:ten))return base;
   return(c,lights)=>{
     if(old)base?.(c,lights);
     c.save();
-    if(local)native(c,room);
+    if(local)native(c,room,linkedRoof);
     else prior(c,room);
     c.restore();
   };

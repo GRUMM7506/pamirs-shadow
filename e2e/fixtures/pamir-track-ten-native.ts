@@ -36,7 +36,8 @@ export function trackTenRead(page:Page,rects:readonly Rect[]=[],render=false){
    tiles:rects.map(([x,y,w,h])=>Array.from({length:w*h},(_,i)=>p.map.get(x+i%w,y+Math.floor(i/w)))),
    preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null,
    toast:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,stops:(p.def.ents??[]).filter(e=>e.type==='save').length,
-   anchors:p.anchors().map(a=>[a.x/16,a.y/16,a.active]),futureMarkers:p.ents.filter(e=>'to'in e&&(e.to===ROPE||e.to===RIM)).length};
+   anchors:p.anchors().map(a=>[a.x/16,a.y/16,a.active]),futureMarkerEntities:p.ents.filter(e=>'to'in e&&(e.to===ROPE||e.to===RIM)).length,
+   futureMarkers:p.ents.filter(e=>'to'in e&&(e.to===ROPE||e.to===RIM)&&(e as unknown as {available?:(p:Play)=>boolean}).available?.(p)!==false).length};
  },{rects,render,ROPE,RIM});
 }
 export type TrackTenState=Awaited<ReturnType<typeof trackTenRead>>;

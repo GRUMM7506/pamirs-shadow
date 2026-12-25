@@ -1,9 +1,8 @@
 import {expect,test} from '@playwright/test';
-import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {BACK,TRACK,BEACON,TRACK2,ROPE,BOSS,HOOK,D,J,L,R,U,historic,oldBosses,oldHistory,oldFlags,
- oldRear,oldTrack,trackRead,trackInventory,safeTrack,trackGate,rawOpen,netRaw,netWrites,watchNetWrites,
+ oldRear,oldTrack,trackRead,trackInventory,safeTrack,trackGate,ropeGate,rawOpen,netRaw,netWrites,watchNetWrites,
  isolateTrackKit,revokeTrackProof,restoreTrackProof,captureTrack,dryTrackWalk,untilTrack,freshTrack,rearTrackApproach,rearTrackReturn,rearToTrack,trackToRear,trackLookout,fromTrackLookout,trackToLaunch,trackLaunchToUpper,trackInitial,startSled,boardSled,trackNetRecover,trackNetRecoverTouch,continuousTrackKeys,sledFalseRelease,sledWindow,sledLandMarker,readTrackMarker,markReturnLaunch,type Stroke} from './fixtures/pamir-track-native';
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 const FACES={back:[119,23,1,5],track:[0,6,1,5],track2:[59,40,1,5],rope:[13,50,4,1],
@@ -64,7 +63,7 @@ for(const missing of ['hook','leopard'] as const)test('192: real old Rear approa
  expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
 });
 
-test('192: from actual lawful old Watch Rear normal save, owned Hook and Leopard alone keep old side seam reciprocal with next strict mouth and future Rope stone',async({page},info)=>{
+test('192: from actual lawful old Watch Rear normal save, owned Hook and Leopard alone keep old side seam reciprocal with next strict mouth and earned-only Rope hatch',async({page},info)=>{
  await watchNetWrites(page);const j=await oldRear(page),raw=await netRaw(page),writes=await netWrites(page),old=await trackRead(page);
  expect(old).toMatchObject({room:BACK,f:11,...safeTrack});
  expect(old.gates).toEqual(expect.arrayContaining([
@@ -81,9 +80,9 @@ test('192: from actual lawful old Watch Rear normal save, owned Hook and Leopard
  ]));
  await rearTrackApproach(j);await captureTrack(j,info,'192-actual-old-Rear-new-dry-approach');
  await rearToTrack(j);const entered=await trackRead(page,[FACES.track,FACES.track2,FACES.rope],true);
- expect(entered).toMatchObject({room:TRACK,f:11,...safeTrack,abilities:['hook'],shape:'11/10/11',futureMarkers:0,stops:0});
- expect(entered.tiles).toEqual([rawOpen(FACES.track),rawOpen(FACES.track2),Array(4).fill(T.SOLID)]);
- expect(entered.gates).toContainEqual(trackGate(FACES.track,false));expect(entered.gates).toContainEqual(trackGate(FACES.track2,false));expect(entered.visits).not.toContain(TRACK2);expect(entered.visits).not.toContain(ROPE);
+ expect(entered).toMatchObject({room:TRACK,f:11,...safeTrack,abilities:['hook'],shape:'11/10/11',futureMarkers:0,futureMarkerEntities:1,stops:0});
+ expect(entered.tiles).toEqual([rawOpen(FACES.track),rawOpen(FACES.track2),rawOpen(FACES.rope)]);
+ expect(entered.gates).toContainEqual(ropeGate(FACES.rope,true));expect(entered.gates).toContainEqual(trackGate(FACES.track,false));expect(entered.gates).toContainEqual(trackGate(FACES.track2,false));expect(entered.visits).not.toContain(TRACK2);expect(entered.visits).not.toContain(ROPE);
  await captureTrack(j,info,'192-actual-first-Track-entry-Hook-only-before-trial');
  await trackToRear(j);await rearTrackReturn(j);
  expect(await trackRead(page)).toMatchObject({room:BACK,f:11,...safeTrack,abilities:['hook']});
@@ -155,8 +154,8 @@ test('192: actual sled unboarded timeout, early and reversed late ordinary jump 
  expect(changedKit(answer)).toEqual({...trackInventory(old),abilities:['hook']});
  await captureTrack(j,info,'192-actual-sled-mark-readable-no-durable-reward');
  const future=await trackRead(page,[FACES.track2,FACES.rope],true);
- expect(future.tiles).toEqual([rawOpen(FACES.track2),Array(4).fill(T.SOLID)]);
- expect(future.gates).toContainEqual(trackGate(FACES.track2,false));expect(future.visits).not.toContain(TRACK2);expect(future.visits).not.toContain(ROPE);expect(future.futureMarkers).toBe(0);
+ expect(future.tiles).toEqual([rawOpen(FACES.track2),rawOpen(FACES.rope)]);
+ expect(future.gates).toContainEqual(ropeGate(FACES.rope,true));expect(future.gates).toContainEqual(trackGate(FACES.track2,false));expect(future.visits).not.toContain(TRACK2);expect(future.visits).not.toContain(ROPE);expect(future.futureMarkers).toBe(0);
  await freshTrack(j,[U],1,10);expect((await trackRead(page)).toast).toContain('returning sled never travelled empty');
  expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
  await markReturnLaunch(j);await trackLaunchToUpper(j);await trackToRear(j);await rearToTrack(j);

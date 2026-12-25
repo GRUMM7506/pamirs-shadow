@@ -3,9 +3,9 @@ import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {sixFine,sixHop} from './fixtures/pamir-track-six-native';
 import {expect,test,type TestInfo} from '@playwright/test';
-import {BOSS,HOOK,oldBosses,historic,oldHistory,oldFlags,safeTrack,netRaw,netWrites,watchNetWrites,trackGate,rawOpen,revokeTrackProof,restoreTrackProof,captureTrack,riseTrack,continuousTrackKeys,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
+import {BOSS,HOOK,oldBosses,historic,oldHistory,oldFlags,safeTrack,netRaw,netWrites,watchNetWrites,trackGate,ropeGate,rawOpen,revokeTrackProof,restoreTrackProof,captureTrack,riseTrack,continuousTrackKeys,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
 import {oldTrackNine,trackNineRead,nineInitial} from './fixtures/pamir-track-nine-native';
-import {BACK,TRACK,TRACK2,TRACK3,TRACK4,TRACK5,TRACK6,TRACK7,TRACK8,TRACK9,TRACK10,BEACON,oldTrackTen,trackTenRead,lawfulTrackNine,untilTen,nineToTenRoof,nineRoofReturn,nineToTen,tenToNine,D,J,T,ROPE,SNOW,R,L,U,C,tenControl,tenBottom,snowSlot,snowArm,snowPogo,snowFirst,snowSecond,snowDouble,snowInitial} from './fixtures/pamir-track-ten-native';
+import {BACK,TRACK,TRACK2,TRACK3,TRACK4,TRACK5,TRACK6,TRACK7,TRACK8,TRACK9,TRACK10,BEACON,oldTrackTen,trackTenRead,lawfulTrackNine,untilTen,nineToTenRoof,nineRoofReturn,nineToTen,tenToNine,D,J,ROPE,SNOW,R,L,U,C,tenControl,tenBottom,snowSlot,snowArm,snowPogo,snowFirst,snowSecond,snowDouble,snowInitial} from './fixtures/pamir-track-ten-native';
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 
 test('201: genuine old Track Nine independent Continue and rooted Track Ten actual visits from both historical Bowl and Beacon, strict Hook/Leopard proof',async({browser,baseURL})=>{
@@ -59,13 +59,13 @@ for(const missing of ['hook','leopard'] as const)test('201: actual wind roof and
  expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
 });
 
-test('201: actual lawful old wind shaft without lee proof and reciprocal Hook-only snow room, future rope roof stays stone',async({page},info)=>{
+test('201: actual lawful old wind shaft without lee proof and reciprocal Hook-only snow room, rope roof remains physically closed before receipt',async({page},info)=>{
  await watchNetWrites(page);const j=await lawfulTrackNine(page),raw=await netRaw(page),writes=await netWrites(page);
  await nineToTenRoof(j);expect(await trackNineRead(page)).toMatchObject({room:TRACK9,f:3,...safeTrack,actor:nineInitial});
  await captureTrack(j,info,'201-actual-old-wind-roof-collar');
  await nineToTen(j);const entered=await trackTenRead(page,[FACES.ten,FACES.future],true);
- expect(entered).toMatchObject({room:TRACK10,f:49,...safeTrack,abilities:['hook'],shape:'110/010/011',stops:0,futureMarkers:0});
- expect(entered.tiles).toEqual([rawOpen(FACES.ten),Array(4).fill(T.SOLID)]);expect(entered.gates).toContainEqual(trackGate(FACES.ten,false));expect(entered.visits).not.toContain(ROPE);expect(entered.flags[SNOW]).toBeUndefined();
+ expect(entered).toMatchObject({room:TRACK10,f:49,...safeTrack,abilities:['hook'],shape:'110/010/011',stops:0,futureMarkers:0,futureMarkerEntities:1});
+ expect(entered.tiles).toEqual([rawOpen(FACES.ten),rawOpen(FACES.future)]);expect(entered.gates).toContainEqual(ropeGate(FACES.future,true));expect(entered.gates).toContainEqual(trackGate(FACES.ten,false));expect(entered.visits).not.toContain(ROPE);expect(entered.flags[SNOW]).toBeUndefined();
  await captureTrack(j,info,'201-actual-first-snow-arrival');
  await tenControl(j);expect(await trackTenRead(page)).toMatchObject({actor:snowInitial,f:45});await j.drive([U],1);expect((await trackTenRead(page)).actor).toMatchObject(snowInitial);await tenBottom(j);
  await tenToNine(j);expect(await trackNineRead(page)).toMatchObject({room:TRACK9,f:3,...safeTrack,actor:nineInitial});
@@ -159,7 +159,7 @@ async function snowPersist(j:TrackNative,h:Stroke,info:TestInfo,prefix:string){
  await captureTrack(j,info,'201-'+prefix+'-actual-released-rope');
  await h([U],30);await h([],2);await h([U],1);await h([],2);
  expect(await netWrites(page)).toBe(writes+1);expect(await netRaw(page)).toBe(after.raw);
- expect((await trackTenRead(page,[FACES.future])).tiles).toEqual([Array(4).fill(T.SOLID)]);
+ const open=await trackTenRead(page,[FACES.future],true);expect(open.tiles).toEqual([rawOpen(FACES.future)]);expect(open.gates).toContainEqual(ropeGate(FACES.future,false));expect(open.futureMarkerEntities).toBe(1);expect(open.futureMarkers).toBe(1);
  return after;
 }
 
@@ -221,7 +221,7 @@ test('201: strict scarf and rope imported numeric1 only, malformed and fresh NG+
    await oldTrackTen(page,{flags,ngPlus:value===undefined?1:0});
    const s=await trackTenRead(page,[FACES.future]);
    expect(s).toMatchObject({room:TRACK10,snowPattern:value===1,...safeTrack});
-   expect(s.tiles).toEqual([Array(4).fill(T.SOLID)]);expect(s.actor).toMatchObject(snowInitial);
+   expect(s.tiles).toEqual([rawOpen(FACES.future)]);expect(s.gates).toContainEqual(ropeGate(FACES.future,value!==1));expect(s.futureMarkerEntities).toBe(1);expect(s.futureMarkers).toBe(value===1?1:0);expect(s.actor).toMatchObject(snowInitial);
    const calls=await observedScarf(page);expect(calls.length).toBeGreaterThan(0);expect(calls.every(c=>c.pattern===(value===1&&c.color!=='#ffffff'))).toBe(true);
   }finally{await ctx.close();}
  }

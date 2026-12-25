@@ -51,7 +51,8 @@ export function trackRead(page:Page,rects:readonly Rect[]=[],render=false){
    tiles:rects.map(([x,y,w,h])=>Array.from({length:w*h},(_,i)=>p.map.get(x+i%w,y+Math.floor(i/w)))),
    preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null,
    toast:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,stops:(p.def.ents??[]).filter(e=>e.type==='save').length,
-   futureMarkers:p.ents.filter(e=>'to'in e&&e.to===ROPE).length};
+   futureMarkerEntities:p.ents.filter(e=>'to'in e&&e.to===ROPE).length,
+   futureMarkers:p.ents.filter(e=>'to'in e&&e.to===ROPE&&(e as unknown as {available?:(p:Play)=>boolean}).available?.(p)!==false).length};
  },{rects,render,ROPE});
 }
 export type TrackState=Awaited<ReturnType<typeof trackRead>>;
@@ -76,6 +77,7 @@ export const trackInventory=(s:TrackState)=>({abilities:s.abilities,coins:s.coin
  heartShards:s.heartShards,light:s.light,flags:s.flags});
 export const rawOpen=(r:Rect)=>Array(r[2]*r[3]).fill(T.EMPTY);
 export const trackGate=(r:Rect,closed:boolean)=>expect.objectContaining({flag:'all:ab:hook,boss:leopard',x:r[0],y:r[1],w:r[2],h:r[3],closed,physical:closed,allowed:!closed});
+export const ropeGate=(r:Rect,closed:boolean)=>expect.objectContaining({flag:'all:ab:hook,boss:leopard,design:snow',x:r[0],y:r[1],w:r[2],h:r[3],closed,physical:closed,allowed:!closed});
 export async function freshTrack(j:TrackNative,keys:string[],n=1,settle=3,stroke:Stroke=j.drive){
  await stroke([],3);await stroke(keys,n);if(settle)await stroke([],settle);return trackRead(j.page);
 }
@@ -172,8 +174,20 @@ export async function trackNetRecoverTouch(j:TrackNative,stroke:Stroke){
   await untilTrack(j,[J],s=>s.room===TRACK&&s.ground&&s.f===f,120,stroke);
   await stroke([],8);
  }
- const after=await trackRead(j.page);expect(after).toMatchObject({room:TRACK,f:43,...safeTrack,actor:{deckOpen:false}});
- expect(after.roomTime-begin.roomTime).toBeLessThan(300);
+ const landing=await trackRead(j.page);expect(landing).toMatchObject({room:TRACK,f:43,...safeTrack,actor:{deckOpen:false}});
+ // The real new Rope hatch uses x13..16 one-way at f43; a safe retry
+ // can land one tile left of the old hard winch support (x17).
+ // Move to the actual hard grounded control before a fresh Up.
+ const support=(await trackRead(j.page,[[Math.floor(landing.x),43,1,1]])).tiles[0]![0];
+ for(let t=0;t<100;t++){
+  const s=await trackRead(j.page),dx=17.5-s.x;
+  if(Math.abs(dx)<=.20&&Math.abs(s.vx)<=.45){await stroke([],3);break;}
+  await stroke(dx>.16?[R]:dx<-.16?[L]:[],1);
+ }
+ const after=await trackRead(j.page,[[17,43,1,1]]);
+ expect(after).toMatchObject({room:TRACK,f:43,...safeTrack,actor:{deckOpen:false}});expect(Math.floor(after.x)).toBe(17);
+ expect(after.tiles).toEqual([[T.SOLID]]);expect(after.roomTime-begin.roomTime).toBeLessThan(300);
+ console.log('Actual old sled retry hard control',JSON.stringify({landingX:landing.x,support,alignedX:after.x,f:after.f,ticks:after.roomTime-begin.roomTime}));
  await untilTrack(j,[],s=>s.actor?.phase==='idle',180,stroke);
 }
 export async function releaseSled(j:TrackNative,stroke:Stroke=j.drive){

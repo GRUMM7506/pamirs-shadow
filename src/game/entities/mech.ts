@@ -1,3 +1,6 @@
+import {PAMIR_ROPE_ROOM,PAMIR_ROPE_GATE} from '../../world/pamir-rope-route';
+import {ropeTrailGateFace,ropeTrailGateProof} from '../../story/expedition-pamir-rope-route';
+import {trackSnowReleased} from '../../story/expedition-pamir-track-ten-route';
 import {PAMIR_TRACK10_ROOM} from '../../world/pamir-track10-route';
 import {trackTenGateFace,trackTenGateProof} from '../../story/expedition-pamir-track-ten-route';
 import {PAMIR_TRACK09_ROOM} from '../../world/pamir-track09-route';
@@ -252,6 +255,7 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===PAMIR_ROPE_GATE)return ropeTrailGateProof(p.def,p.save,at,getRoom(PAMIR_ROPE_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_TRACK_ROOM));
       if(flag===PAMIR_TRACK_GATE){
         const ten=trackTenGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK09_ROOM),getRoom(PAMIR_TRACK10_ROOM));
         if(ten!==undefined)return ten;
@@ -498,7 +502,9 @@ export class Gate extends Entity {
           trackEightGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM))===true||
           trackNineGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK08_ROOM),getRoom(PAMIR_TRACK09_ROOM))===true||
           trackTenGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK09_ROOM),getRoom(PAMIR_TRACK10_ROOM))===true);
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const ropeFace=this.flag===PAMIR_ROPE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&
+        ropeTrailGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_ROPE_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_TRACK_ROOM))!==undefined;
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -586,7 +592,9 @@ export class Gate extends Entity {
           trackEightGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM))===true||
           trackNineGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK08_ROOM),getRoom(PAMIR_TRACK09_ROOM))===true||
           trackTenGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK09_ROOM),getRoom(PAMIR_TRACK10_ROOM))===true);
-            const lit = track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
+            const rope=this.flag===PAMIR_ROPE_GATE&&expedition&&!atlas&&!p.rush&&
+              ropeTrailGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_ROPE_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_TRACK_ROOM))===true;
+            const lit = rope?(flag==='ab:hook'?p.has('hook'):flag==='boss:leopard'?trackLeopardWon(p.save):trackSnowReleased(p.save)):track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
             ctx.fillStyle = '#111622';
             ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);
             ctx.fillStyle = lit ? '#6ee3bd' : '#d5855e';
