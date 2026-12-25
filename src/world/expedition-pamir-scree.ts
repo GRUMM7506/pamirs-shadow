@@ -1,3 +1,4 @@
+import {PAMIR_MAILBAG_EXIT_GATE,PAMIR_MAILBAG_LAYOUT as M} from './mailbag-route';
 import { TILE } from '../config';
 import { build } from './expedition-build';
 import { pamirLeopardWon } from './expedition-pamir-peak';
@@ -74,7 +75,7 @@ function stone(extra:readonly Box[]):Box[]{
 }
 
 /** The open return is reciprocal; the offset slide is deliberately one-way in topology. */
-export function makePamirScree(turnLink=false,dropLink=false,basketLink=false):RoomDef {
+export function makePamirScree(turnLink=false,dropLink=false,basketLink=false,mailbagLink=false):RoomDef {
   const openings:Box[]=[],extra:Box[]=[];
   const ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
@@ -104,10 +105,11 @@ export function makePamirScree(turnLink=false,dropLink=false,basketLink=false):R
   if(turnLink){gate(a.turn);extra.push([42,1,49,4]);}
   if(turnLink&&dropLink){gate(a.turnDrop);extra.push([50,1,55,8]);}
   if(basketLink){gate(a.basket);}
+  if(mailbagLink){openings.push([13,0,16,0]);extra.push([13,1,16,7]);ents.push({type:'gate',x:M.scree[0],y:M.scree[2],w:4,h:1,flag:PAMIR_MAILBAG_EXIT_GATE,style:'stone'});}
   return build(PAMIR_SCREE_ROOM,'Подвижная осыпь',22,0,[...PAMIR_SCREE_MASK],{
     piers:[],sealBoundaries:true,openings,
     blocks:stone(extra),
-    steps:[...main.map(s=>[...s] as Span),...(turnLink&&dropLink?[[50,55,9] as Span]:[])],
+    steps:[...main.map(s=>[...s] as Span),...(turnLink&&dropLink?[[50,55,9] as Span]:[]),...(mailbagLink?M.screeTreads.map((f):Span=>[13,16,f]):[])],
   },ents,{zone:'pamir',sceneryDensity:.013,platformRating:6,puzzleRating:1,indoor:false,
     note:'Щит осыпи поднимает к видимому кольцу; сухая ловчая сетка и скобы ведут обратно.'});
 }

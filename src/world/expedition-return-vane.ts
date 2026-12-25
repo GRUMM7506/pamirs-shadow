@@ -1,3 +1,4 @@
+import {PAMIR_COPPER_EXIT_GATE,PAMIR_COPPER_LAYOUT as C} from './copper-route';
 import { build } from './expedition-build';
 import { RELIEF_DONE_FLAG, RELIEF_WINCH_ROOM, reliefWinchCheckpoint } from './expedition-relief-winch';
 import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
@@ -34,8 +35,8 @@ const chambers:readonly Box[]=[
   [1,5,17,10], [10,4,20,10], [18,2,28,14],
   [27,4,30,11], [29,4,42,8],
 ];
-function stone(saddleLink:boolean):Box[]{
-  const air=[...chambers,...(saddleLink?[[43,5,118,10] as Box]:[])];
+function stone(saddleLink:boolean,copperLink:boolean):Box[]{
+  const air=[...chambers,...(saddleLink?[[43,5,118,10] as Box]:[]),...(copperLink?[[43,1,46,10] as Box]:[])];
   const blocks:Box[]=[];
   for(let y=1;y<2*CELL_H-1;y++){
     const row=RETURN_VANE_MASK[Math.floor(y/CELL_H)]!;
@@ -51,7 +52,7 @@ function stone(saddleLink:boolean):Box[]{
 }
 
 const a=RETURN_VANE_LAYOUT;
-export function makePamirReturnVane(winchLink=false,saddleLink=false):RoomDef {
+export function makePamirReturnVane(winchLink=false,saddleLink=false,copperLink=false):RoomDef {
   const ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'returnVane',x:a.ring[0],y:a.ring[1]},
@@ -65,11 +66,12 @@ export function makePamirReturnVane(winchLink=false,saddleLink=false):RoomDef {
       textTg:saddleLink?'Паси равзана ба рост, сӯи Зини дидбонӣ. Ба истгоҳ ба чап.':winchLink?'Паси равзана санг аст. Ба истгоҳ аз рӯи тахтаи чап баргард.':'Паси равзана санг аст. Гузаргоҳи чап ҳоло баста аст.',
       textEn:saddleLink?'The Watch Saddle is right past the window. The station is left.':winchLink?'Only rock past the window. Take the deck left to return to the station.':'Only rock past the window. Stone still seals the left passage.'},
   ];
+  if(copperLink)ents.push({type:'gate',x:C.vane[0],y:C.vane[2],w:4,h:1,flag:PAMIR_COPPER_EXIT_GATE,style:'stone'});
   if(winchLink)ents.push({type:'gate',x:0,y:6,w:1,h:5,flag:RETURN_VANE_WINCH_GATE,style:'shutter'});
   return build(RETURN_VANE_ROOM,'Сигнальный выступ',19,-7,[...RETURN_VANE_MASK],{
-    piers:[],sealBoundaries:true,openings:[...(winchLink?[[0,6,0,10] as Box]:[]),...(saddleLink?[[119,6,119,10] as Box]:[])],
-    blocks:stone(saddleLink),
-    steps:[[...a.westBrace],[...a.eastBrace]],
+    piers:[],sealBoundaries:true,openings:[...(winchLink?[[0,6,0,10] as Box]:[]),...(saddleLink?[[119,6,119,10] as Box]:[]),...(copperLink?[[43,0,46,0] as Box]:[])],
+    blocks:stone(saddleLink,copperLink),
+    steps:[[...a.westBrace],[...a.eastBrace],...(copperLink?C.vaneTreads.map((f):[number,number,number]=>[43,46,f]):[])],
   },ents,{
     zone:'pamir',indoor:false,sceneryDensity:.016,platformRating:6,puzzleRating:2,
     note:'Подъём полотна Нитью и подтверждение времени в окне; сухая страховочная полка под кольцом.',

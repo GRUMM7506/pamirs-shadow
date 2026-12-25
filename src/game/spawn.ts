@@ -1,3 +1,7 @@
+import {PamirMailbagTrial,mailbagTrialMounted} from './entities/pamir-mailbag-trial';
+import {PAMIR_MAILBAG_LAYOUT} from '../world/mailbag-route';
+import {PamirCopperTrial,copperTrialMounted} from './entities/pamir-copper-trial';
+import {PAMIR_COPPER_LAYOUT} from '../world/copper-route';
 import {UnderNegativeTrial,negativeTrialMounted} from './entities/under-negative-trial';
 import {UNDER_NEGATIVE_LAYOUT} from '../world/negative-route';
 import {FannGlassTrial,glassTrialMounted} from './entities/fann-glass-trial';
@@ -222,6 +226,16 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'pamirMailbagTrial': {
+      const [sx,sy]=PAMIR_MAILBAG_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='pamirMailbagTrial').length!==1||!mailbagTrialMounted(p))return null;
+      return new PamirMailbagTrial(p);
+    }
+    case 'pamirCopperTrial': {
+      const [sx,sy]=PAMIR_COPPER_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='pamirCopperTrial').length!==1||!copperTrialMounted(p))return null;
+      return new PamirCopperTrial();
+    }
     case 'underNegativeTrial': {
       const [sx,sy]=UNDER_NEGATIVE_LAYOUT.control;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='underNegativeTrial').length!==1||!negativeTrialMounted(p))return null;

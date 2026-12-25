@@ -192,5 +192,21 @@ test('only the Turn has both outbound previews; the alternate chute does not adv
     expect(seams.map(o=>[o.x,o.y,o.w,o.h])).toEqual([0,1,2].map(i=>[x+i,y,2,2]));
     expect(seams.every(o=>o.verticalTravel&&o.gates.join('|')===PAMIR_SCREE_GATE)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>r.id==='p_mailbag')).toBe(false);
+  // Mailbag is deliberately hidden from the old Scree vista. Once inside,
+  // the actual four-tile return hatch advertises only its discovery gate.
+  const {PAMIR_MAILBAG_EXIT_GATE}=await import('../src/world/mailbag-route');
+  const {mailbagLinked}=await import('../src/story/expedition-mailbag-route');
+  const mailbag=EXPEDITION.find(r=>r.id==='p_mailbag')!;
+  const old=makePamirScree(true,true,true),om=parseRoom(old).map,sm=parseRoom(scree).map;
+  expect(mailbag.secret).toBe(true);
+  expect(mailbagLinked(mailbag,scree,'scree')).toBe(true);
+  expect(mailbagLinked(mailbag,old,'scree')).toBe(false);
+  for(let x=13;x<=16;x++)expect([om.get(x,0),sm.get(x,0),sm.get(x,1),sm.get(x,3),sm.get(x,6),sm.get(x,8),sm.get(x,10)]).toEqual([T.SOLID,T.EMPTY,T.EMPTY,T.ONEWAY,T.ONEWAY,T.ONEWAY,T.ONEWAY]);
+  expect(scree.rows[13]).toBe(old.rows[13]);
+  expect(scree.ents?.filter(e=>e.flag!==PAMIR_MAILBAG_EXIT_GATE)).toEqual(old.ents);
+  expect(scree.ents?.filter(e=>e.flag===PAMIR_MAILBAG_EXIT_GATE)).toEqual([{type:'gate',x:13,y:0,w:4,h:1,flag:PAMIR_MAILBAG_EXIT_GATE,style:'stone'}]);
+  expect(previewOpenings(scree,mailbag,0,-1)).toEqual([]);
+  const reverse=previewOpenings(mailbag,scree,1,2);
+  expect(reverse.map(o=>[o.x,o.y,o.w,o.h])).toEqual([43,44,45].map(x=>[x,33,2,2]));
+  expect(reverse.every(o=>o.verticalTravel&&o.gates.join('|')===PAMIR_MAILBAG_EXIT_GATE)).toBe(true);
 });

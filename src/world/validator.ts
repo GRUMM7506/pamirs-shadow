@@ -1,3 +1,7 @@
+import {PAMIR_MAILBAG_LAYOUT as MAILBAG_LAYOUT,PAMIR_MAILBAG_ROOM,isAuthoredPamirMailbag,PAMIR_MAILBAG_EXIT_GATE} from './mailbag-route';
+import {replayMailbag} from './mailbag-replay';
+import {PAMIR_COPPER_LAYOUT as COPPER_LAYOUT,PAMIR_COPPER_ROOM,isAuthoredPamirCopper,PAMIR_COPPER_EXIT_GATE} from './copper-route';
+import {replayCopper} from './copper-replay';
 import {UNDER_NEGATIVE_LAYOUT as NEGATIVE_LAYOUT,UNDER_NEGATIVE_ROOM,isAuthoredUnderNegative,UNDER_NEGATIVE_EXIT_GATE} from './negative-route';
 import {replayNegative} from './negative-replay';
 import {FANN_GLASS_LAYOUT as GLASS_LAYOUT,FANN_GLASS_ROOM,isAuthoredFannGlass,FANN_GLASS_EXIT_GATE} from './glass-route';
@@ -752,6 +756,20 @@ export function validateWorld(
       if(isAuthoredUnderNegative(r.def)&&replayNegative(r.def,parseRoom(r.def).map,new Set<Ability>(['double'])))
         keyItems.push({room:ri,x,y,key:'flag:'+UNDER_NEGATIVE_EXIT_GATE,need:['ab:double','flag:'+FANN_DRAIN_LATCH],standAll:[NEGATIVE_LAYOUT.control,NEGATIVE_LAYOUT.read]});
       else errors.push(`${r.def.id}: обратный след и проявившийся настил не подтверждены реальным вводом`);
+    }
+    // Real native lower-ring Hook and reverse gust, independently owned.
+    if(r.def.id===PAMIR_COPPER_ROOM){
+      const [x,y]=COPPER_LAYOUT.read;
+      if(isAuthoredPamirCopper(r.def)&&replayCopper(r.def,parseRoom(r.def).map,new Set<Ability>(['hook'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+PAMIR_COPPER_EXIT_GATE,need:['ab:hook','flag:boss:leopard','flag:'+O.shutter],standAll:[COPPER_LAYOUT.control,COPPER_LAYOUT.read]});
+      else errors.push(`${r.def.id}: нижнее кольцо и обратный порыв не подтверждены реальным вводом`);
+    }
+    // Real postal Hook, fresh airborne clasp release and actual bridge landing.
+    if(r.def.id===PAMIR_MAILBAG_ROOM){
+      const [x,y]=MAILBAG_LAYOUT.read;
+      if(isAuthoredPamirMailbag(r.def)&&replayMailbag(r.def,parseRoom(r.def).map,new Set<Ability>(['hook'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+PAMIR_MAILBAG_EXIT_GATE,need:['ab:hook','flag:boss:leopard'],standAll:[MAILBAG_LAYOUT.control,MAILBAG_LAYOUT.read]});
+      else errors.push(`${r.def.id}: почтовое кольцо и освобождение в полёте не подтверждены реальным вводом`);
     }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,

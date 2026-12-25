@@ -1,3 +1,11 @@
+import {pamirMailbagArchitecture} from '../gfx/expedition-pamir-mailbag';
+import {PamirMailbagTrial} from './entities/pamir-mailbag-trial';
+import {PAMIR_MAILBAG_ROOM,isAuthoredPamirMailbag} from '../world/mailbag-route';
+import {mailbagPair,mailbagAllows,mailbagLinked,mailbagCrossing,mailbagCheckpoint} from '../story/expedition-mailbag-route';
+import {pamirCopperArchitecture} from '../gfx/expedition-pamir-copper';
+import {PamirCopperTrial} from './entities/pamir-copper-trial';
+import {PAMIR_COPPER_ROOM,PAMIR_COPPER_LAYOUT,isAuthoredPamirCopper,pamirCopperWind} from '../world/copper-route';
+import {copperPair,copperAllows,copperLinked,copperCrossing,copperCheckpoint} from '../story/expedition-copper-route';
 import {UNDER_NEGATIVE_ROOM,isAuthoredUnderNegative} from '../world/negative-route';
 import {underNegativeArchitecture} from '../gfx/expedition-under-negative';
 import {negativePair,negativeAllows,negativeLinked,negativeCrossing,negativeCheckpoint} from '../story/expedition-negative-route';
@@ -732,6 +740,7 @@ export class Play implements Scene, PlayerHost {
     return out;
   }
   wind(): number {
+    if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredPamirCopper(this.def))return pamirCopperWind(this.player.cx,this.player.cy,this.time)*(amuletOn(this,'anchor')?WIND_ANCHOR:1);
     if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredPamirTrack09(this.def)){
       const lee=this.ents.find(e=>e instanceof PamirTrackLee);
       return lee instanceof PamirTrackLee?lee.windSample?.effective??0:0;
@@ -751,6 +760,8 @@ export class Play implements Scene, PlayerHost {
     // The authored station sits below a real overhang, away from the wind.
     if(expedition&&!atlas&&this.def&&isAuthoredObservatoryShutter(this.def)){
       const x=this.player.cx/TILE,y=this.player.cy/TILE;
+      const [sl,sr,st,sb]=PAMIR_COPPER_LAYOUT.shutterShelter;
+      if(!this.rush&&x>=sl&&x<sr&&y>=st&&y<sb&&copperLinked(getRoom(PAMIR_COPPER_ROOM),this.def,'shutter'))return 0;
       if(OBSERVATORY_SHUTTER_SHELTERS.some(([left,right,top])=>x>=left&&x<right&&y>top))return 0;
     }else if(this.def.id===OBSERVATORY_SHUTTER_ROOM&&this.player.cx>=15*TILE&&this.player.cx<21*TILE&&this.player.cy>9*TILE)return 0;
     return this.ambientWind();
@@ -803,6 +814,8 @@ export class Play implements Scene, PlayerHost {
     }
     switch (e) {
       case 'jump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirMailbag(this.def))for(const a of this.ents)if(a instanceof PamirMailbagTrial)a.recordTakeoff(this,x,y);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCopper(this.def))for(const a of this.ents)if(a instanceof PamirCopperTrial)a.recordTakeoff(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
           for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordTakeoff(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
@@ -829,6 +842,8 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('jump');
         break;
       case 'djump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirMailbag(this.def))for(const a of this.ents)if(a instanceof PamirMailbagTrial)a.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCopper(this.def))for(const a of this.ents)if(a instanceof PamirCopperTrial)a.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
           for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordSecond(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
@@ -852,6 +867,8 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('djump');
         break;
       case 'walljump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirMailbag(this.def))for(const a of this.ents)if(a instanceof PamirMailbagTrial)a.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCopper(this.def))for(const a of this.ents)if(a instanceof PamirCopperTrial)a.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
           for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
@@ -891,6 +908,8 @@ export class Play implements Scene, PlayerHost {
         }
         break;
       case 'dash':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirMailbag(this.def))for(const a of this.ents)if(a instanceof PamirMailbagTrial)a.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCopper(this.def))for(const a of this.ents)if(a instanceof PamirCopperTrial)a.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
           for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
@@ -912,6 +931,8 @@ export class Play implements Scene, PlayerHost {
         if (++this.dashesN === 4 && !this.rush && !this.bossActive) this.hintOnce('hint:thrust', 'Удар в рывке ({attack}) — выпад сквозь врага.', '#9ae8ff');
         break;
       case 'blink':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirMailbag(this.def))for(const a of this.ents)if(a instanceof PamirMailbagTrial)a.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCopper(this.def))for(const a of this.ents)if(a instanceof PamirCopperTrial)a.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
           for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
@@ -931,6 +952,8 @@ export class Play implements Scene, PlayerHost {
         this.dashesN++;
         break;
       case 'hook':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirMailbag(this.def))for(const a of this.ents)if(a instanceof PamirMailbagTrial)a.recordHook(this,x,y);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCopper(this.def))for(const a of this.ents)if(a instanceof PamirCopperTrial)a.recordHook(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
           for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
@@ -967,6 +990,8 @@ export class Play implements Scene, PlayerHost {
         sound.sfx('slide', 1, 0.3);
         break;
       case 'hazard':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirMailbag(this.def))for(const a of this.ents)if(a instanceof PamirMailbagTrial)a.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCopper(this.def))for(const a of this.ents)if(a instanceof PamirCopperTrial)a.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredVarzobLinen(this.def))
           for(const e of this.ents)if(e instanceof VarzobLinenTrial)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack10(this.def))
@@ -980,6 +1005,8 @@ export class Play implements Scene, PlayerHost {
         this.toastMsg('Нужен воздух! Всплывай.', '#9ae8ff');
         break;
       case 'pogo':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirMailbag(this.def))for(const a of this.ents)if(a instanceof PamirMailbagTrial)a.recordInterruption(this);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCopper(this.def))for(const a of this.ents)if(a instanceof PamirCopperTrial)a.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack09(this.def))
           for(const e of this.ents)if(e instanceof PamirTrackLee)e.recordInterruption(this);
         if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack08(this.def))
@@ -1024,6 +1051,14 @@ export class Play implements Scene, PlayerHost {
       !millDriveDryingReady(this.save.flags)&&getRoom(MILL_DRIVE_ROOM)){
       id=this.save.room=MILL_DRIVE_ROOM;
       this.save.saveId='';
+    }
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===PAMIR_MAILBAG_ROOM){
+      const resume=mailbagCheckpoint(this.save,{mailbag:getRoom(PAMIR_MAILBAG_ROOM),board:getRoom(WATCH_BOARD_ROOM),scree:getRoom(PAMIR_SCREE_ROOM)});
+      if(resume!==id)id=this.save.room=this.save.saveId=resume;
+    }
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===PAMIR_COPPER_ROOM){
+      const resume=copperCheckpoint(this.save,{copper:getRoom(PAMIR_COPPER_ROOM),shutter:getRoom(OBSERVATORY_SHUTTER_ROOM),vane:getRoom(RETURN_VANE_ROOM)});
+      if(resume!==id)id=this.save.room=this.save.saveId=resume;
     }
     if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===UNDER_NEGATIVE_ROOM){
       const resume=negativeCheckpoint(this.save,{negative:getRoom(UNDER_NEGATIVE_ROOM),air:getRoom(FANN_AIR_ROOM),frame:getRoom(FRAME_ROOM),hall:getRoom(UNDER_HALL_ROOM),drop:getRoom(UNDER_DROP_ROOM),roots:getRoom(FANN_ROOTS_ROOM)});
@@ -1458,6 +1493,10 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        const mailbagBranch=mailbagPair(def,next);
+        if(mailbagBranch)return mailbagAllows(mailbagBranch,this.save)&&mailbagLinked(def.id===PAMIR_MAILBAG_ROOM?def:next,def.id===PAMIR_MAILBAG_ROOM?next:def,mailbagBranch);
+        const copperBranch=copperPair(def,next);
+        if(copperBranch)return copperAllows(copperBranch,this.save)&&copperLinked(def.id===PAMIR_COPPER_ROOM?def:next,def.id===PAMIR_COPPER_ROOM?next:def,copperBranch);
         const negativeBranch=negativePair(def,next);
         if(negativeBranch)return negativeAllows(negativeBranch,this.save)&&negativeLinked(def.id===UNDER_NEGATIVE_ROOM?def:next,def.id===UNDER_NEGATIVE_ROOM?next:def,negativeBranch);
         const glassBranch=glassPair(def,next);
@@ -1657,6 +1696,10 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const mailbagBranch=expedition&&!atlas&&!this.rush&&other?mailbagPair(def,other):undefined;
+        if(mailbagBranch&&other&&!mailbagLinked(def.id===PAMIR_MAILBAG_ROOM?def:other,def.id===PAMIR_MAILBAG_ROOM?other:def,mailbagBranch))continue;
+        const copperBranch=expedition&&!atlas&&!this.rush&&other?copperPair(def,other):undefined;
+        if(copperBranch&&other&&!copperLinked(def.id===PAMIR_COPPER_ROOM?def:other,def.id===PAMIR_COPPER_ROOM?other:def,copperBranch))continue;
         const negativeBranch=expedition&&!atlas&&!this.rush&&other?negativePair(def,other):undefined;
         if(negativeBranch&&other&&!negativeLinked(def.id===UNDER_NEGATIVE_ROOM?def:other,def.id===UNDER_NEGATIVE_ROOM?other:def,negativeBranch))continue;
         const glassBranch=expedition&&!atlas&&!this.rush&&other?glassPair(def,other):undefined;
@@ -1740,7 +1783,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          negativeBranch?p=>negativeAllows(negativeBranch,p.save):glassBranch?p=>glassAllows(glassBranch,p.save):palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          mailbagBranch?p=>mailbagAllows(mailbagBranch,p.save):copperBranch?p=>copperAllows(copperBranch,p.save):negativeBranch?p=>negativeAllows(negativeBranch,p.save):glassBranch?p=>glassAllows(glassBranch,p.save):palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -2126,6 +2169,14 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      const mailbagBranch=mailbagPair(this.def,next);
+      if(mailbagBranch&&(!mailbagAllows(mailbagBranch,this.save)||!mailbagCrossing(this.def,next,mailbagBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
+      const copperBranch=copperPair(this.def,next);
+      if(copperBranch&&(!copperAllows(copperBranch,this.save)||!copperCrossing(this.def,next,copperBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
       const negativeBranch=negativePair(this.def,next);
       if(negativeBranch&&(!negativeAllows(negativeBranch,this.save)||!negativeCrossing(this.def,next,negativeBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
@@ -3121,8 +3172,10 @@ export class Play implements Scene, PlayerHost {
       ?ruinsCoinArchitecture(this.def,getRoom(RUINS_COIN_ROOM),getRoom(MEASURE_PIVOT),getRoom(FANN_SCALE_ROOM),base||undefined):base;
     const glassArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?fannGlassArchitecture(this.def,getRoom(FANN_GLASS_ROOM),getRoom('k_pool'),getRoom('k_glow'),base||undefined):base;
     const negativeArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?underNegativeArchitecture(this.def,getRoom(UNDER_NEGATIVE_ROOM),getRoom(FANN_AIR_ROOM),getRoom(FRAME_ROOM),base||undefined):base;
-    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: negativeArt(glassArt(coinArt(palmArt(closetArt(linenArt(authoredArt))))))||undefined }, this.def.decorations);
-    const newSecretArt=isAuthoredFannGlass(this.def)?glassArt(undefined):isAuthoredUnderNegative(this.def)?negativeArt(undefined):undefined;
+    const copperArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?pamirCopperArchitecture(this.def,getRoom(PAMIR_COPPER_ROOM),getRoom(OBSERVATORY_SHUTTER_ROOM),getRoom(RETURN_VANE_ROOM),base||undefined):base;
+    const mailbagArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?pamirMailbagArchitecture(this.def,getRoom(PAMIR_MAILBAG_ROOM),getRoom(WATCH_BOARD_ROOM),getRoom(PAMIR_SCREE_ROOM),base||undefined):base;
+    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: mailbagArt(copperArt(negativeArt(glassArt(coinArt(palmArt(closetArt(linenArt(authoredArt))))))))||undefined }, this.def.decorations);
+    const newSecretArt=isAuthoredFannGlass(this.def)?glassArt(undefined):isAuthoredUnderNegative(this.def)?negativeArt(undefined):isAuthoredPamirCopper(this.def)?copperArt(undefined):isAuthoredPamirMailbag(this.def)?mailbagArt(undefined):undefined;
     if(newSecretArt)return addManualScenery({zid:this.def.zone,seed:this.def.scenerySeed??0,items:[],architecture:newSecretArt},this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
@@ -3172,7 +3225,7 @@ export class Play implements Scene, PlayerHost {
       scene.architecture??=expeditionTurnSaddleBraces(this.def,getRoom(WATCH_SADDLE_ROOM));
     if(expedition&&!atlas&&!this.rush&&this.def.id===TUGAI_CAMP_ROOM)
       scene.architecture??=expeditionCampMireBraces(this.def,getRoom(TUGAI_SWAMP_ROOM));
-    scene.architecture=negativeArt(glassArt(coinArt(palmArt(scene.architecture))));
+    scene.architecture=mailbagArt(copperArt(negativeArt(glassArt(coinArt(palmArt(scene.architecture))))));
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.
       scene.items = [];

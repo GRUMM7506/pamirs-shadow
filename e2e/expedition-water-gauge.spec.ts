@@ -2839,9 +2839,10 @@ function shield076(page:Page){
   return page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
     const shield=p.ents.find(e=>'period' in e&&e.w===96);
+    const mailbagGate=p.ents.find(e=>'flag'in e&&e.flag==='design:discover_p_mailbag'&&e.x===13*16&&e.y===0) as unknown as {solid:{active:boolean};isOpen(p:Play):boolean}|undefined;
     return {py:p.player.bottom/16,sy:shield?shield.y/16:0,target:p.player.hookTarget,
       ringOnScreen:392-p.cam.y>=12&&392-p.cam.y<p.cam.viewH&&360>p.cam.x&&360<p.cam.x+p.cam.viewW,
-      future:(p.map.get(44,118)===0&&p.map.get(14,0)===1)};
+      future:(p.map.get(44,118)===0&&[13,14,15,16].every(x=>p.map.get(x,0)===0)&&mailbagGate?.solid.active===true&&!mailbagGate.isOpen(p)&&p.map.solidRect(13*16+1,1,4*16-2,14))};
   });
 }
 

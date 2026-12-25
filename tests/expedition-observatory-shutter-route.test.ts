@@ -179,26 +179,37 @@ test('the supported north lookout has an ordinary safe descent and no future exi
   expect(j.p.hp).toBe(5);
 },30000);
 
-test('Gallery has only the exact Eaves and Beacon faces; the future Copper face stays stone',async()=>{
+test('historical Gallery retains Eaves and Beacon; live Copper inset is the separate hidden gated collar',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {T}=await import('../src/engine/tilemap');
   const {boundaries,checkRoomShape,parseRoom}=await import('../src/world/room');
   const {previewOpenings}=await import('../src/world/preview-passages');
+  const {makeObservatoryShutter}=await import('../src/world/expedition-observatory-shutter');
+  const {PAMIR_COPPER_ENTRY_GATE}=await import('../src/world/copper-route');
   const get=(id:string)=>EXPEDITION.find(r=>r.id===id);
-  const d=get('p_star_shutter')!,eaves=get('p_star_eaves')!,{map,ents}=parseRoom(d);
+  const d=get('p_star_shutter')!,eaves=get('p_star_eaves')!,copper=get('p_copper')!,{map,ents}=parseRoom(d);
+  const old=makeObservatoryShutter(true),oldMap=parseRoom(old).map;
   expect([d.x,d.y,d.footprint]).toEqual([20,-11,['011','110','010']]);
   expect(checkRoomShape(d)).toEqual([]);
   for(const b of boundaries(d))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
-    expect(map.get(x,y),`${x},${y}`).toBe((x===0&&y>=23&&y<=27)||(x===89&&y>=6&&y<=10)?T.EMPTY:T.SOLID);
+    const older=(x===0&&y>=23&&y<=27)||(x===89&&y>=6&&y<=10);
+    expect(oldMap.get(x,y),`${x},${y}`).toBe(older?T.EMPTY:T.SOLID);
+    expect(map.get(x,y),`${x},${y}`).toBe(older||y===33&&x>=13&&x<=16?T.EMPTY:T.SOLID);
   }
   for(const [x,y] of [a.start,a.station]){
     expect([map.get(x,y-1),map.get(x,y),map.get(x,y+1)]).toEqual([T.EMPTY,T.EMPTY,T.SOLID]);
   }
   for(const [l,r,y] of [[...a.copper]] as const)
-    for(let x=l;x<=r;x++)expect(map.get(x,y)).toBe(T.SOLID);
+    for(let x=l;x<=r;x++)expect([oldMap.get(x,y),map.get(x,y),map.get(x,y-1),map.get(x,31),map.get(x,28)]).toEqual([T.SOLID,T.EMPTY,T.EMPTY,T.ONEWAY,T.ONEWAY]);
   expect(get('p_star_beacon')).toBeDefined();
-  expect(get('p_copper')).toBeUndefined();
+  expect(copper.secret).toBe(true);
+  expect(d.ents?.filter(e=>e.flag===PAMIR_COPPER_ENTRY_GATE)).toEqual([{type:'gate',x:13,y:33,w:4,h:1,flag:PAMIR_COPPER_ENTRY_GATE,style:'stone'}]);
+  expect(d.ents?.filter(e=>e.flag!==PAMIR_COPPER_ENTRY_GATE)).toEqual(old.ents);
+  expect(previewOpenings(d,copper,0,2)).toEqual([]);
+  const reverse=previewOpenings(copper,d,0,-1);
+  expect(reverse).toHaveLength(3);
+  expect(reverse.every(s=>s.verticalTravel&&s.gates.length===1&&s.gates[0]===PAMIR_COPPER_ENTRY_GATE)).toBe(true);
   expect(ents.filter(e=>['coins','save','heart','secret','vessel'].includes(e.type))).toEqual([]);
   for(const seam of [previewOpenings(eaves,d,2,0),previewOpenings(d,eaves,-1,1)]){
     expect(seam).toHaveLength(4);

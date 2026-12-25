@@ -133,3 +133,30 @@ test('real ledger modal and handle preserve old keys and write once, never on ai
   ]);
   expect(toasts.at(-1)).toMatch(/площадку справа|Platform on the right|аз рост/i);
 });
+
+
+test('live Board adds only the dry secret postal collar; old ledger, handle and Turn/Gully faces are unchanged', async () => {
+  const {EXPEDITION}=await import('../src/world/expedition');
+  const {PAMIR_MAILBAG_ENTRY_GATE}=await import('../src/world/mailbag-route');
+  const {mailbagLinked}=await import('../src/story/expedition-mailbag-route');
+  const {previewOpenings}=await import('../src/world/preview-passages');
+  const old=makeWatchBoard(true,true),live=EXPEDITION.find(r=>r.id==='p_watch_board')!,mailbag=EXPEDITION.find(r=>r.id==='p_mailbag')!;
+  const om=parseRoom(old).map,lm=parseRoom(live).map;
+  expect(mailbag.secret).toBe(true);
+  expect(mailbagLinked(mailbag,live,'board')).toBe(true);
+  expect(mailbagLinked(mailbag,old,'board')).toBe(false);
+  const added: number[][]=[];
+  for(const d of boundaries(live))for(let i=0;i<d.length;i++){
+    const x=d.x+(d.dy?i:0),y=d.y+(d.dx?i:0);
+    if(lm.get(x,y)!==om.get(x,y))added.push([x,y]);
+  }
+  expect(added).toEqual([40,41,42,43,44].map(y=>[59,y]));
+  for(let y=40;y<=44;y++)expect([om.get(59,y),lm.get(59,y),lm.get(58,y)]).toEqual([T.SOLID,T.EMPTY,T.EMPTY]);
+  expect([lm.get(59,45),lm.get(58,45)]).toEqual([T.SOLID,T.SOLID]);
+  expect(live.ents?.filter(e=>e.flag!==PAMIR_MAILBAG_ENTRY_GATE)).toEqual(old.ents);
+  expect(live.ents?.filter(e=>e.flag===PAMIR_MAILBAG_ENTRY_GATE)).toEqual([{type:'gate',x:59,y:40,w:1,h:5,flag:PAMIR_MAILBAG_ENTRY_GATE,style:'stone'}]);
+  expect(previewOpenings(live,mailbag,2,2)).toEqual([]);
+  const reverse=previewOpenings(mailbag,live,-1,0);
+  expect(reverse.map(o=>[o.x,o.y,o.w,o.h])).toEqual([6,7,8,9].map(y=>[-1,y,2,2]));
+  expect(reverse.every(o=>!o.verticalTravel&&o.gates.join('|')===PAMIR_MAILBAG_ENTRY_GATE)).toBe(true);
+});

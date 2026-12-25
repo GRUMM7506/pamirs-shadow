@@ -30,6 +30,7 @@ export function readShutter(page:Page,boxes:readonly Rect[]=[]){
     const modal=p.modal as {i?:number;script?:{who:string;text:string}[]}|null;
     const adjacent=(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent;
     const shutters=p.ents.filter(e=>!e.dead&&'part'in e&&e.part==='shutter');
+    const copperGate=p.ents.find(e=>'flag'in e&&e.flag==='all:boss:leopard,p_observatory_shutter'&&e.x===13*16&&e.y===33*16) as unknown as {solid:{active:boolean};isOpen(p:Play):boolean}|undefined;
     return {room:p.def.id,checkpoint:p.save.saveId,x:z.cx/16,feet:z.bottom/16,grounded:z.onGround,
       hp:p.hp,deaths:p.save.deaths,wet:z.inWater,air:z.air,minLight:p.light,lit:p.lighting,time:p.time,
       wind:p.wind(),gust:.75+.25*Math.sin(p.time*.02),cameraLocked:!!p.cam.lock,hits:p.hitsTaken,
@@ -38,7 +39,7 @@ export function readShutter(page:Page,boxes:readonly Rect[]=[]){
       record:Object.fromEntries(keys.map(k=>[k,p.save.flags[k]??0])),
       coins:p.save.coins,collected:[...p.save.collected],shards:p.save.heartShards,writes:w.__dripSaveWrites,
       toast:p.toast?.raw??p.toast?.text??null,story:modal?.script??null,line:modal?.i??null,
-      preview:adjacent?.current?.room.id??null,shutters:shutters.map(e=>[e.cx/16,e.cy/16]),
+      preview:adjacent?.current?.room.id??null,copperGate:copperGate?{closed:copperGate.solid.active,physical:p.map.solidRect(13*16+1,33*16+1,4*16-2,14),allowed:copperGate.isOpen(p)}:null,shutters:shutters.map(e=>[e.cx/16,e.cy/16]),
       stone:boxes.map(([x,y,a,b])=>Array.from({length:a*b},(_,i)=>p.map.get(x+i%a,y+Math.floor(i/a))).every(t=>t===solid)),
       gates:p.map.solids.filter(s=>s.active&&!s.oneWay).map(s=>[s.x/16,s.y/16,s.w/16,s.h/16]),
     };

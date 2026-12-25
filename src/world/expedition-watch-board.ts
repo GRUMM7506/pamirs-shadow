@@ -1,3 +1,4 @@
+import {PAMIR_MAILBAG_ENTRY_GATE,PAMIR_MAILBAG_LAYOUT as M} from './mailbag-route';
 import { WATCH_ROUTE } from './pamir-watch-route';
 import { build } from './expedition-build';
 import { rearPlatformReady, TURN_PLATFORM_ROOM, TURN_REAR_FLAG as WATCH_BOARD_GATE, turnPlatformCheckpoint } from './expedition-turn-platform';
@@ -31,7 +32,7 @@ export function watchBoardCheckpoint(save: Parameters<typeof turnPlatformCheckpo
   return (save.flags[WATCH_ROUTE.clear]??0)>0||save.abilities.includes('pogo') ? WATCH_BOARD_ROOM : 'v_foot';
 }
 
-export function makeWatchBoard(turnLink = false, gullyLink = false): RoomDef {
+export function makeWatchBoard(turnLink = false, gullyLink = false, mailbagLink = false): RoomDef {
   const a = WATCH_BOARD_LAYOUT;
   const [x, t, b] = a.turn;
   const ents: EntDef[] = [
@@ -43,19 +44,22 @@ export function makeWatchBoard(turnLink = false, gullyLink = false): RoomDef {
       textTg: 'Қубур ва дафтар дар чап, зери соябонанд. Даста дар майдончаи боло аст.',
       textEn: 'The tube and ledger are left, under the eaves. The handle is on the upper deck.' },
   ];
+  if(mailbagLink)ents.push({type:'gate',x:M.board[0],y:M.board[1],w:1,h:5,flag:PAMIR_MAILBAG_ENTRY_GATE,style:'stone'});
   if (turnLink) ents.push({ type: 'gate', x, y: t, w: 1, h: b - t + 1, flag: WATCH_BOARD_GATE, style: 'shutter' });
   return build(WATCH_BOARD_ROOM, 'Пост дежурных', 19, -4, [...WATCH_BOARD_MASK], {
     piers: [[1, 58, 28]],
+    shafts:mailbagLink?[[50,28,54,44],[55,40,58,44]]:[],
     blocks: [
       [1, 1, 58, 15],
       [1, 16, 5, gullyLink ? 22 : 27], [6, 16, 11, 20], [12, 16, 23, 19],
       [24, 16, 29, 20], [30, 16, 45, 16], [51, 16, 58, 22],
       ...(!turnLink ? [[57, 23, 58, 27] as [number, number, number, number]] : []),
     ],
-    steps: [[...a.westStair], [...a.upper], [...a.eastStair]],
+    steps: [[...a.westStair], [...a.upper], [...a.eastStair],...(mailbagLink?M.boardShaft.treads.slice(0,-1).map((f):[number,number,number]=>[50,54,f]):[])],
     openings: [
       ...(turnLink ? [[x,t,x,b] as [number,number,number,number]] : []),
       ...(gullyLink ? [[0,23,0,27] as [number,number,number,number]] : []),
+      ...(mailbagLink?[[59,40,59,44] as [number,number,number,number]]:[]),
     ],
     sealBoundaries: true,
   }, ents, {

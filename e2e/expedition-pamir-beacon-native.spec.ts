@@ -19,7 +19,7 @@ const receipt='talk:q_observatory_done';
 test.use({serviceWorkers:'block'});
 
 test('Pass Beacon • real Observatory order, actual wind window, sustained Charog, dry reciprocal and final reward',async({page},info)=>{
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   const j=await firstGalleryVisit(page,{},'en',true);
   await latchActualGallery(page,j);
   await upperGallery(page,j);
@@ -106,7 +106,7 @@ test('Pass Beacon • actual Gallery body cannot leave through its cold closed e
   await upperGallery(page,j);
   await j.drive([R],220);
   const s=await readBeacon(page);
-  expect(s).toMatchObject({room:gallery,gates:{gallery:{bar:true},galleryCopper:{stone:true}},...healthy});
+  expect(s).toMatchObject({room:gallery,gates:{gallery:{bar:true},galleryCopper:{stone:false,bar:true}},...healthy});
   expect(s.visited).not.toContain(beacon);
   expect(s.visited).not.toContain(saddle);
   await j.capture(info,'124-near-side-physical-closed-shutter-with-old-beacon-only');

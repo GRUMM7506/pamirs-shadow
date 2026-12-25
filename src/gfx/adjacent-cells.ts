@@ -1,3 +1,9 @@
+import {pamirMailbagArchitecture} from './expedition-pamir-mailbag';
+import {mailbagPair,mailbagLinked} from '../story/expedition-mailbag-route';
+import {PAMIR_MAILBAG_ROOM} from '../world/mailbag-route';
+import {pamirCopperArchitecture} from './expedition-pamir-copper';
+import {copperPair,copperLinked} from '../story/expedition-copper-route';
+import {PAMIR_COPPER_ROOM} from '../world/copper-route';
 import {underNegativeArchitecture} from './expedition-under-negative';
 import {negativePair,negativeLinked} from '../story/expedition-negative-route';
 import {UNDER_NEGATIVE_ROOM} from '../world/negative-route';
@@ -265,7 +271,9 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   const birdPaint=birdPreviewArchitecture(room,authoredFrom,teaPaint);
   const priorPaint=lakeHornPreviewArchitecture(room,authoredFrom,birdPaint);
   const glassPaint=authoredFrom?fannGlassArchitecture(room,getRoom(FANN_GLASS_ROOM),getRoom('k_pool'),getRoom('k_glow'),priorPaint):priorPaint;
-  const paint=authoredFrom?underNegativeArchitecture(room,getRoom(UNDER_NEGATIVE_ROOM),getRoom('k_fann_air'),getRoom('x_frame'),glassPaint):glassPaint;
+  const negativePaint=authoredFrom?underNegativeArchitecture(room,getRoom(UNDER_NEGATIVE_ROOM),getRoom('k_fann_air'),getRoom('x_frame'),glassPaint):glassPaint;
+  const copperPaint=authoredFrom?pamirCopperArchitecture(room,getRoom(PAMIR_COPPER_ROOM),getRoom('p_star_shutter'),getRoom('p_return_vane'),negativePaint):negativePaint;
+  const paint=authoredFrom?pamirMailbagArchitecture(room,getRoom(PAMIR_MAILBAG_ROOM),getRoom('p_watch_board'),getRoom('p_scree'),copperPaint):copperPaint;
   const scenery: ScenePlan = addManualScenery({
     zid: room.zone, seed: room.scenerySeed ?? 0, items: [],
     architecture: paint && ((c) => {
@@ -374,7 +382,11 @@ export class AdjacentCells {
       const visitedGlassPair=!!glassBranch&&glassLinked(room.id===FANN_GLASS_ROOM?room:next,room.id===FANN_GLASS_ROOM?next:room,glassBranch);
       const negativeBranch=this.authoredRouteScenery?negativePair(room,next):undefined;
       const visitedNegativePair=!!negativeBranch&&negativeLinked(room.id===UNDER_NEGATIVE_ROOM?room:next,room.id===UNDER_NEGATIVE_ROOM?next:room,negativeBranch);
-      const visitedLinenPair=visitedNegativePair||visitedGlassPair||visitedCoinPair||visitedPalmPair||visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
+      const copperBranch=this.authoredRouteScenery?copperPair(room,next):undefined;
+      const visitedCopperPair=!!copperBranch&&copperLinked(room.id===PAMIR_COPPER_ROOM?room:next,room.id===PAMIR_COPPER_ROOM?next:room,copperBranch);
+      const mailbagBranch=this.authoredRouteScenery?mailbagPair(room,next):undefined;
+      const visitedMailbagPair=!!mailbagBranch&&mailbagLinked(room.id===PAMIR_MAILBAG_ROOM?room:next,room.id===PAMIR_MAILBAG_ROOM?next:room,mailbagBranch);
+      const visitedLinenPair=visitedMailbagPair||visitedCopperPair||visitedNegativePair||visitedGlassPair||visitedCoinPair||visitedPalmPair||visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
       const routes = previewOpenings(room, visitedAshtPair||visitedLinenPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({

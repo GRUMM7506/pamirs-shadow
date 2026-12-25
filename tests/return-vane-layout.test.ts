@@ -189,12 +189,14 @@ test('bounded authored validator acquires report through a visible Hook node, no
   }
 });
 
-test('installed Vane and Winch show only their paired rescue passage; Turn shortcut remains physically stone',async()=>{
+test('installed Vane and Winch keep their rescued passage; Copper roof is separate and Turn stays stone',async()=>{
   const { EXPEDITION }=await import('../src/world/expedition');
   const { previewOpenings }=await import('../src/world/preview-passages');
   const vane=EXPEDITION.find(r=>r.id==='p_return_vane')!;
   const winch=EXPEDITION.find(r=>r.id==='p_relief_winch')!;
   const turn=EXPEDITION.find(r=>r.id==='p_turn')!;
+  const copper=EXPEDITION.find(r=>r.id==='p_copper')!;
+  const {PAMIR_COPPER_EXIT_GATE}=await import('../src/world/copper-route');
   for(const openings of [previewOpenings(winch,vane,2,1),previewOpenings(vane,winch,-1,0)]){
     expect(openings).toHaveLength(4);
     expect(openings.every(o=>!o.verticalTravel&&o.gates.join('|')===rescue)).toBe(true);
@@ -204,4 +206,13 @@ test('installed Vane and Winch show only their paired rescue passage; Turn short
   for(const y of [23,24,25,26,27])expect(vm.get(119,y)).toBe(T.SOLID);
   expect(previewOpenings(vane,turn,4,1)).toEqual([]);
   expect(previewOpenings(turn,vane,1,0)).toEqual([]);
+  const old=makePamirReturnVane(true,true),om=parseRoom(old).map;
+  expect(copper.secret).toBe(true);
+  for(let x=43;x<=46;x++)expect([om.get(x,0),vm.get(x,0),vm.get(x,1),vm.get(x,3),vm.get(x,6),vm.get(x,8)]).toEqual([T.SOLID,T.EMPTY,T.EMPTY,T.ONEWAY,T.ONEWAY,T.ONEWAY]);
+  expect(vane.ents?.filter(e=>e.flag!==PAMIR_COPPER_EXIT_GATE)).toEqual(old.ents);
+  expect(vane.ents?.filter(e=>e.flag===PAMIR_COPPER_EXIT_GATE)).toEqual([{type:'gate',x:43,y:0,w:4,h:1,flag:PAMIR_COPPER_EXIT_GATE,style:'stone'}]);
+  expect(previewOpenings(vane,copper,1,-1)).toEqual([]);
+  const reverse=previewOpenings(copper,vane,0,2);
+  expect(reverse).toHaveLength(3);
+  expect(reverse.every(o=>o.verticalTravel&&o.gates.length===1&&o.gates[0]===PAMIR_COPPER_EXIT_GATE)).toBe(true);
 });

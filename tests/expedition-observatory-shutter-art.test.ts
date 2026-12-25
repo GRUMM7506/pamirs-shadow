@@ -23,7 +23,7 @@ import {makeObservatoryEaves} from '../src/world/expedition-observatory-eaves';
 import {makeObservatoryShutter,observatoryShutter} from '../src/world/expedition-observatory-shutter';
 import {parseRoom} from '../src/world/room';
 import {PAMIR} from '../src/world/rooms/pamir';
-import {putRoom} from '../src/world/world';
+import {getRoom,putRoom} from '../src/world/world';
 import {mask,TestHost} from './helpers';
 
 const mode=vi.hoisted(()=>({expedition:true,atlas:false}));
@@ -224,21 +224,40 @@ test.each([['ru',0],['tg',1],['en',2]] as const)('real Pause navigation opens th
 });
 
 test('Observatory roster requires both real Eaves faces, and Atlas and Classic keep prior rosters',()=>{
-  putRoom(makeObservatoryEaves(true,false));putRoom(observatoryShutter);
-  expect(questsForJournal()).toBe(EXPEDITION_QUESTS);
-  putRoom(makeObservatoryEaves(true,true));
-  expect(questsForJournal().filter(q=>q.id==='observatory')).toHaveLength(1);
-  mode.atlas=true;
-  try{expect(questsForJournal()).toBe(EXPEDITION_QUESTS);}finally{mode.atlas=false;}
-  mode.expedition=false;
+  const eaves=getRoom('p_star_eaves')!,gallery=getRoom('p_star_shutter')!;
+  const survey=getRoom('t_survey_fork')!,camp=getRoom('a_camp')!;
+  const base=EXPEDITION_QUESTS.map(q=>q.id);
+  const independent=['tugai_survey','lambs','asht_water'];
+  const ids=()=>questsForJournal().map(q=>q.id);
   try{
-    setLang('en');
-    const q=questsForJournal().find(q=>q.id==='observatory');
-    expect(q).toBe(questById('observatory'));
-    expect(q?.name).toBe('Огонь для тех, кто внизу');
-    const s=newSave();s.flags[O.shutter]=1;
-    expect(q?.hint(s)).toContain('Поднимись к линзе за ставней');
-  }finally{setLang('ru');mode.expedition=true;}
+    putRoom(makeObservatoryEaves(true,false));putRoom(observatoryShutter);
+    // The live world already has independent survey and camp journals.
+    // Closing Eaves must remove ONLY Observatory, not those other quests.
+    expect(ids()).toEqual([...base,...independent]);
+    expect(questsForJournal().slice(0,EXPEDITION_QUESTS.length)).toEqual(EXPEDITION_QUESTS);
+    // Preserve the old exact base-array identity predicate with the other
+    // authored sections absent, then restore the real independent rooms.
+    putRoom({...survey,x:survey.x+1000});putRoom({...camp,x:camp.x+1000});
+    expect(questsForJournal()).toBe(EXPEDITION_QUESTS);
+    putRoom(survey);putRoom(camp);
+    putRoom(makeObservatoryEaves(true,true));
+    expect(ids()).toEqual([...base,'observatory',...independent]);
+    expect(questsForJournal().filter(q=>q.id==='observatory')).toHaveLength(1);
+    // Copper's separate secret collar cannot change that journal roster.
+    putRoom(makeObservatoryShutter(true,true));
+    expect(ids()).toEqual([...base,'observatory',...independent]);
+    mode.atlas=true;
+    try{expect(questsForJournal()).toBe(EXPEDITION_QUESTS);}finally{mode.atlas=false;}
+    mode.expedition=false;
+    try{
+      setLang('en');
+      const q=questsForJournal().find(q=>q.id==='observatory');
+      expect(q).toBe(questById('observatory'));
+      expect(q?.name).toBe('Огонь для тех, кто внизу');
+      const s=newSave();s.flags[O.shutter]=1;
+      expect(q?.hint(s)).toContain('Поднимись к линзе за ставней');
+    }finally{setLang('ru');mode.expedition=true;}
+  }finally{mode.atlas=false;mode.expedition=true;putRoom(survey);putRoom(camp);putRoom(eaves);putRoom(gallery);}
 });
 
 test('actual Play room load selects the authored Gallery plan before the same-ID archive painter',()=>{

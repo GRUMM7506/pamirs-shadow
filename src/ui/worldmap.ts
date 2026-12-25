@@ -1,3 +1,7 @@
+import {mailbagPair,mailbagLinked,mailbagAllows} from '../story/expedition-mailbag-route';
+import {PAMIR_MAILBAG_ROOM} from '../world/mailbag-route';
+import {copperPair,copperLinked,copperAllows} from '../story/expedition-copper-route';
+import {PAMIR_COPPER_ROOM} from '../world/copper-route';
 import {negativePair,negativeLinked,negativeAllows} from '../story/expedition-negative-route';
 import {UNDER_NEGATIVE_ROOM} from '../world/negative-route';
 import {glassPair,glassLinked,glassAllows} from '../story/expedition-glass-route';
@@ -252,6 +256,12 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       if(under&&isUnderHallPair(d.id,dr.to)&&!hallDiscovered)continue;
       if(under&&isUnderStagePair(d.id,dr.to)&&!stageDiscovered)continue;
       const other = all.get(dr.to);
+      const mailbagBranch=expedition&&!atlas&&!p.rush&&other?mailbagPair(d,other.def):undefined;
+      if(mailbagBranch&&other&&(!mailbagAllows(mailbagBranch,p.save)||!p.save.visited.includes(PAMIR_MAILBAG_ROOM)||
+        !mailbagLinked(d.id===PAMIR_MAILBAG_ROOM?d:other.def,d.id===PAMIR_MAILBAG_ROOM?other.def:d,mailbagBranch)))continue;
+      const copperBranch=expedition&&!atlas&&!p.rush&&other?copperPair(d,other.def):undefined;
+      if(copperBranch&&other&&(!copperAllows(copperBranch,p.save)||!p.save.visited.includes(PAMIR_COPPER_ROOM)||
+        !copperLinked(d.id===PAMIR_COPPER_ROOM?d:other.def,d.id===PAMIR_COPPER_ROOM?other.def:d,copperBranch)))continue;
       const negativeBranch=expedition&&!atlas&&!p.rush&&other?negativePair(d,other.def):undefined;
       if(negativeBranch&&other&&(!negativeAllows(negativeBranch,p.save)||!p.save.visited.includes(UNDER_NEGATIVE_ROOM)||
         !negativeLinked(d.id===UNDER_NEGATIVE_ROOM?d:other.def,d.id===UNDER_NEGATIVE_ROOM?other.def:d,negativeBranch)))continue;
