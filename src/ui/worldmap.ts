@@ -1,3 +1,7 @@
+import {negativePair,negativeLinked,negativeAllows} from '../story/expedition-negative-route';
+import {UNDER_NEGATIVE_ROOM} from '../world/negative-route';
+import {glassPair,glassLinked,glassAllows} from '../story/expedition-glass-route';
+import {FANN_GLASS_ROOM} from '../world/glass-route';
 import {coinPair,coinLinked,coinAllows} from '../story/expedition-coin-route';
 import {RUINS_COIN_ROOM} from '../world/coin-route';
 import {palmPair,palmLinked,palmAllows} from '../story/expedition-palm-route';
@@ -248,6 +252,12 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       if(under&&isUnderHallPair(d.id,dr.to)&&!hallDiscovered)continue;
       if(under&&isUnderStagePair(d.id,dr.to)&&!stageDiscovered)continue;
       const other = all.get(dr.to);
+      const negativeBranch=expedition&&!atlas&&!p.rush&&other?negativePair(d,other.def):undefined;
+      if(negativeBranch&&other&&(!negativeAllows(negativeBranch,p.save)||!p.save.visited.includes(UNDER_NEGATIVE_ROOM)||
+        !negativeLinked(d.id===UNDER_NEGATIVE_ROOM?d:other.def,d.id===UNDER_NEGATIVE_ROOM?other.def:d,negativeBranch)))continue;
+      const glassBranch=expedition&&!atlas&&!p.rush&&other?glassPair(d,other.def):undefined;
+      if(glassBranch&&other&&(!glassAllows(glassBranch,p.save)||!p.save.visited.includes(FANN_GLASS_ROOM)||
+        !glassLinked(d.id===FANN_GLASS_ROOM?d:other.def,d.id===FANN_GLASS_ROOM?other.def:d,glassBranch)))continue;
       const coinBranch=expedition&&!atlas&&!p.rush&&other?coinPair(d,other.def):undefined;
       if(coinBranch&&other&&(!coinAllows(coinBranch,p.save)||!p.save.visited.includes(RUINS_COIN_ROOM)||
         !coinLinked(d.id===RUINS_COIN_ROOM?d:other.def,d.id===RUINS_COIN_ROOM?other.def:d,coinBranch)))continue;

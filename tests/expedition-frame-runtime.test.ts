@@ -10,6 +10,9 @@ import {frameAllows,frameCheckpoint,frameCheckpointFallback,frameCrossing,frameG
 import {FRAME_WORDS} from '../src/story/expedition-frame';
 import {underHallCheckpoint} from '../src/story/expedition-under-hall-progress';
 import {underStageWon,UNDER_STAGE_WORDS} from '../src/story/expedition-under-stage';
+import {makeFrame} from '../src/world/expedition-frame';
+import {UNDER_NEGATIVE_EXIT_GATE} from '../src/world/negative-route';
+import {negativeGateProof} from '../src/story/expedition-negative-route';
 import {FRAME_ROOM,FRAME_GATE,FRAME_LAYOUT as L} from '../src/world/frame-route';
 import {UNDER_HALL_ROOM,UNDER_HALL_PURSE} from '../src/world/under-hall-route';
 import {UNDER_DROP_ROOM} from '../src/world/under-drop-route';
@@ -104,6 +107,18 @@ test('strict Double only, two actual secret gate faces, strict Frame archive wit
   expect(frameCheckpoint({...s,visited:[UNDER_HALL_ROOM]},hall,frame,drop,roots)).toBeUndefined();
   expect(frameCheckpoint(s,hall,frame,undefined,roots)).toBeUndefined();
   expect(previewOpenings(hall,frame,0,2)).toEqual([]);expect(previewOpenings(frame,hall,2,-1)).toEqual([]);
+  // The historical Hall/Chalk/Lamp builder keeps the old west stone. The
+  // live fourth pair is a separate discovery, not another Double mouth.
+  const oldFrame=makeFrame(true,true,true),negative=getRoom('x_negative')!,air=getRoom('k_fann_air')!;
+  expect(negative.secret).toBe(true);
+  for(let y=6;y<=10;y++)expect([oldFrame.rows[y]![30],frame.rows[y]![30],frame.rows[y]![31]]).toEqual(['#','.','.']);
+  expect(frame.ents?.filter(e=>e.flag!==UNDER_NEGATIVE_EXIT_GATE)).toEqual(oldFrame.ents);
+  expect(frame.ents?.filter(e=>e.flag===UNDER_NEGATIVE_EXIT_GATE)).toEqual([{type:'gate',x:30,y:6,w:1,h:5,flag:UNDER_NEGATIVE_EXIT_GATE,style:'stone'}]);
+  expect(previewOpenings(frame,negative,0,0)).toEqual([]);expect(previewOpenings(negative,frame,2,0)).toEqual([]);
+  expect(negativeGateProof(frame,UNDER_NEGATIVE_EXIT_GATE,s,[30,6],negative,air,frame)).toBe(false);
+  const separate={...s,flags:{...s.flags,[UNDER_NEGATIVE_EXIT_GATE]:1},abilities:[]};
+  expect(negativeGateProof(frame,UNDER_NEGATIVE_EXIT_GATE,separate,[30,6],negative,air,frame)).toBe(true);
+  expect(frameGateProof(frame,FRAME_GATE,separate,[73,0])).toBe(false);
   const old={...s,visited:[],collected:[UNDER_HALL_PURSE],abilities:[]};
   expect(underHallCheckpoint(old,hall,drop,roots)).toBe(UNDER_HALL_ROOM);
   expect(frameCheckpointFallback(old,hall,hall,drop,roots)).toBe(UNDER_HALL_ROOM);

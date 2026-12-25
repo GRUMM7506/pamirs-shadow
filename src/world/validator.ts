@@ -1,3 +1,7 @@
+import {UNDER_NEGATIVE_LAYOUT as NEGATIVE_LAYOUT,UNDER_NEGATIVE_ROOM,isAuthoredUnderNegative,UNDER_NEGATIVE_EXIT_GATE} from './negative-route';
+import {replayNegative} from './negative-replay';
+import {FANN_GLASS_LAYOUT as GLASS_LAYOUT,FANN_GLASS_ROOM,isAuthoredFannGlass,FANN_GLASS_EXIT_GATE} from './glass-route';
+import {replayGlass} from './glass-replay';
 import {PAMIR_TRACK_LAYOUT as TRACK_LAYOUT,isAuthoredPamirTrack} from './pamir-track-route';
 import {replayTrackSled} from './pamir-track-replay';
 import {PAMIR_TRACK10_LAYOUT as SNOW_LAYOUT,PAMIR_TRACK10_ROOM,isAuthoredPamirTrack10} from './pamir-track10-route';
@@ -734,6 +738,20 @@ export function validateWorld(
           need:['flag:sogd_public:open','flag:design:lift','flag:r_measure_left','flag:r_measure_right'],
           standAll:[...COIN_LAYOUT.measures,COIN_LAYOUT.pickup,COIN_LAYOUT.read]});
       else errors.push(`${r.def.id}: гирька и прыжок не подтверждены реальным вводом`);
+    }
+    // A real dive and surface release, followed by an owned fresh double jump.
+    if(r.def.id===FANN_GLASS_ROOM){
+      const [x,y]=GLASS_LAYOUT.read;
+      if(isAuthoredFannGlass(r.def)&&replayGlass(r.def,parseRoom(r.def).map,new Set<Ability>(['double','swim'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+FANN_GLASS_EXIT_GATE,need:['ab:double','ab:swim'],standAll:[GLASS_LAYOUT.control,GLASS_LAYOUT.read]});
+      else errors.push(`${r.def.id}: нырок и второй прыжок не подтверждены реальным вводом`);
+    }
+    // The negative is physically supported only when the local reversal has finished.
+    if(r.def.id===UNDER_NEGATIVE_ROOM){
+      const [x,y]=NEGATIVE_LAYOUT.read;
+      if(isAuthoredUnderNegative(r.def)&&replayNegative(r.def,parseRoom(r.def).map,new Set<Ability>(['double'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+UNDER_NEGATIVE_EXIT_GATE,need:['ab:double','flag:'+FANN_DRAIN_LATCH],standAll:[NEGATIVE_LAYOUT.control,NEGATIVE_LAYOUT.read]});
+      else errors.push(`${r.def.id}: обратный след и проявившийся настил не подтверждены реальным вводом`);
     }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,

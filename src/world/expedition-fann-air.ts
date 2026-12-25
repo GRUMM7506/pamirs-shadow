@@ -1,5 +1,6 @@
 import { FANN_AIR_COPY } from '../story/expedition-fann-air';
 import { FANN_AIR_EMITTER,FANN_AIR_ROOM } from './fann-air-pockets';
+import {UNDER_NEGATIVE_ENTRY_GATE,UNDER_NEGATIVE_LAYOUT as N} from './negative-route';
 import { build } from './expedition-build';
 import { drainCheckpoint, FANN_DRAIN_ROOM } from './fann-drain';
 
@@ -20,7 +21,8 @@ export function airCheckpoint(flags:Record<string,number>,bosses:readonly string
 }
 
 const a=FANN_AIR_LAYOUT;
-export const fannAir=build(FANN_AIR_ROOM,'Воздушный карман',-17,23,[...a.mask],{
+export function makeFannAir(negativeLink=false){
+return build(FANN_AIR_ROOM,'Воздушный карман',-17,23,[...a.mask],{
   sealBoundaries:true,piers:[],
   blocks:[
     // Above the drowned well is a continuous dry inspection shelf.
@@ -37,9 +39,10 @@ export const fannAir=build(FANN_AIR_ROOM,'Воздушный карман',-17,2
   ],
   water:[[...a.basin]],
   bells:[[...a.bell]],
-  openings:[[a.drain[0],a.drain[1],a.drain[0],a.drain[2]],[a.bolt[0],a.bolt[2],a.bolt[1],a.bolt[2]]],
+  openings:[...(negativeLink?[[119,6,119,10] as [number,number,number,number]]:[]),[a.drain[0],a.drain[1],a.drain[0],a.drain[2]],[a.bolt[0],a.bolt[2],a.bolt[1],a.bolt[2]]],
 },[
   {type:'start',x:4,y:10},
+  ...(negativeLink?[{type:'gate',x:N.air[0],y:N.air[1],w:1,h:5,flag:UNDER_NEGATIVE_ENTRY_GATE,style:'stone'}]:[]),
   {type:'fannAirBubbles',...a.bubbles},
   {type:'sign',x:86,y:10,wall:true,...FANN_AIR_COPY.return},
   {type:'sign',x:a.refuge.x,y:a.refuge.y,wall:true,...FANN_AIR_COPY.breathe},
@@ -53,3 +56,6 @@ export const fannAir=build(FANN_AIR_ROOM,'Воздушный карман',-17,2
   ],
   note:'Два сухих берега служат входом и возвратом. Под каменным сводом между ними остаётся воздух.',
 });
+
+}
+export const fannAir=makeFannAir();

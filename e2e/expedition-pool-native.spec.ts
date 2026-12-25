@@ -17,7 +17,7 @@ test('Pool • old Drip leads through both real dry mouths without Swim or a rep
   await enterPool(j);
   const reached=await readPool(page,futureFaces);
   expect(reached).toMatchObject({room:pool,hp:5,deaths:0,air:600,wet:false,swimming:false,capabilities:[],
-    brace:0,visits:[],coins:41,shards:0,collected:[],stone:[false,true,true]});
+    brace:0,visits:[],coins:41,shards:0,collected:[],stone:[false,true,false],glassGate:true});
   expect(reached.collected).not.toContain(heart);
   expect(reached.collected).not.toContain(cache);
   await j.capture(info,'pool-real-no-swim-dry-entry-from-drip');
@@ -116,7 +116,7 @@ test('Pool • optional dive reaches real air, conceals the shard until delibera
   await enterPool(j);
   await followDryTraverse(page,j,155.5,R);
   expect(await readPool(page,futureFaces)).toMatchObject({
-    room:pool,air:600,wet:false,onGround:true,shards:0,coins:41,mapSecrets:1,stone:[false,true,true],visits:[],
+    room:pool,air:600,wet:false,onGround:true,shards:0,coins:41,mapSecrets:1,stone:[false,true,false],glassGate:true,visits:[],
     enemies:expect.arrayContaining(['cbug','fish','jelly'].map(look=>expect.objectContaining({look}))),
   });
   await j.capture(info,'pool-dry-main-route-separate-from-optional-dive');
@@ -168,22 +168,30 @@ test('Pool • optional dive reaches real air, conceals the shard until delibera
 });
 
 for(const abilities of [['swim'],['double'],['swim','double','dash','pogo','hook','light']] as SaveData['abilities'][]){
-  test('Pool • the Glass mouth and submerged cap stay real stone, with '+abilities.join('+'),async({page},info)=>{
+  test('Pool • actual Glass gate follows owned Double and Swim, submerged cap still real stone, with '+abilities.join('+'),async({page},info)=>{
     test.setTimeout(170_000);
     const j=await poolBoot(page,{abilities,flags:oldFutureFlags,routeGuidance:'explore'});
     await j.boot();
     await approachDripEast(page,j);
     await enterPool(j);
-    expect(await readPool(page,futureFaces)).toMatchObject({room:pool,stone:[false,true,true],visits:[],shards:0});
+    const both=abilities.includes('swim')&&abilities.includes('double');
+    expect(await readPool(page,futureFaces)).toMatchObject({room:pool,stone:[false,true,false],glassGate:!both,visits:[],shards:0});
     await followDryTraverse(page,j,43.9,R);
     await j.walk(44.5,.23);
     await j.stand(pool,11);
-    await j.drive([D,J],36);
-    await j.drive([],14);
-    expect(await readPool(page)).toMatchObject({room:pool,feet:11,swimming:false,visits:[],shards:0,air:600});
-    await j.capture(info,'pool-closed-glass-face-even-with-abilities');
-    if(!abilities.includes('swim')||!abilities.includes('double'))return;
-    // The long controlled prod at the Glass stone is not a good runway for
+    if(!both){
+      // Authored new one-way collar reaches the true cold shutter at floor16.
+      for(const f of [13,15,16]){await j.drive([],2);await j.drive([D,J],2);await j.drive([],25);await j.stand(pool,f);}
+      expect(await readPool(page)).toMatchObject({room:pool,feet:16,swimming:false,visits:[],shards:0,air:600,glassGate:true});
+      await j.capture(info,'pool-physically-closed-glass-face-without-both-owned-skills');
+      return;
+    }
+    // Warm authored collar is not an automatic secret entry; the old dry
+    // shoreline still supports all previous route and cap checks.
+    await j.drive([],36);
+    expect(await readPool(page)).toMatchObject({room:pool,feet:11,swimming:false,visits:[],shards:0,air:600,glassGate:false});
+    await j.capture(info,'pool-warm-new-Glass-face-with-old-dry-route');
+    // The new supported collar is not a good runway for
     // the real beetle timing. Return through the legitimate seam, then start
     // a fresh comparable traverse for the two far closure checks.
     await followDryTraverse(page,j,3,L);
@@ -195,7 +203,7 @@ for(const abilities of [['swim'],['double'],['swim','double','dash','pogo','hook
     await j.stand(mine,79);
     await j.capture(info,'pool-former-east-boundary-now-real-mine');
     await returnToPool(j);
-    expect(await readPool(page,futureFaces)).toMatchObject({room:pool,feet:11,air:600,stone:[false,true,true],visits:[]});
+    expect(await readPool(page,futureFaces)).toMatchObject({room:pool,feet:11,air:600,stone:[false,true,false],visits:[]});
 
     await followDryTraverse(page,j,155.5,L);
     // A westbound run can settle on the dry sill at x155.125. Center above
@@ -205,7 +213,7 @@ for(const abilities of [['swim'],['double'],['swim','double','dash','pogo','hook
     await underBell(j,164.5,R);
     await j.drive([D],42);
     const lower=await readPool(page,futureFaces);
-    expect(lower).toMatchObject({room:pool,wet:true,swimming:true,hp:5,stone:[false,true,true],visits:[],shards:0});
+    expect(lower).toMatchObject({room:pool,wet:true,swimming:true,hp:5,stone:[false,true,false],visits:[],shards:0});
     expect(lower.feet).toBeGreaterThan(29);
     expect(lower.feet).toBeLessThan(31);
     expect(lower.air).toBeGreaterThan(150);

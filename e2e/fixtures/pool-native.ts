@@ -45,6 +45,7 @@ export const readPool=(page:Page,closures:readonly Rect[]=[])=>page.evaluate(({h
     pinkShardGlow:p.lightLayer.lights.slice(0,(p.lightLayer as unknown as {n:number}).n)
       .some(l=>l.color==='#ff5a8a'&&l.r===40&&Math.abs(l.x/tile-169.5)<.1&&Math.abs(l.y/tile-25.5)<.1),
     stone:closures.map(stone),
+    glassGate:p.map.solids.find(s=>s.x===43*tile&&s.y===16*tile&&s.w===4*tile&&s.h===tile&&!s.oneWay)?.active??null,
     enemies:entity.filter(e=>e.mobLook&&['cbug','fish','jelly'].includes(e.mobLook))
       .map(e=>({look:e.mobLook,x:e.cx/tile,y:e.cy/tile,tell:e.windup??0,state:e.state??0})),
     hearts:entity.filter(e=>e.key===heart).map(e=>({x:e.cx/tile,y:e.cy/tile,concealed:!!e.concealSense})),

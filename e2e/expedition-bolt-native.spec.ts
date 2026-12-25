@@ -39,7 +39,7 @@ test('Old Bolt • earn Echo in the actual Gallery, travel from Air and open bot
   await earnEchoThenReachWell(page,j);
   expect(await readBolt(page)).toMatchObject({room:well,echo:1,latch:0,...stable});
   await fromWellToAir(j);
-  expect(await readBolt(page,[edge.airRoof,edge.airNegative])).toMatchObject({room:air,buffers:[false,true],echo:1,latch:0});
+  expect(await readBolt(page,[edge.airRoof,edge.airNegative])).toMatchObject({room:air,buffers:[false,false],negativeGate:true,echo:1,latch:0});
   await airRoof(page,j);
   await fromAir(j);
   expect(await readBolt(page,[edge.boltSouth,edge.boltWest,edge.boltRoof])).toMatchObject({...dryBolt,buffers:[false,false,false],
@@ -118,7 +118,7 @@ test('Old Bolt • earn Echo in the actual Gallery, travel from Air and open bot
   await workFromWest(j);
   await downBolt(j);
   await backToAir(j);
-  expect(await readBolt(page,[edge.airNegative])).toMatchObject({room:air,buffers:[true],echo:1,latch:1,...stable});
+  expect(await readBolt(page,[edge.airNegative])).toMatchObject({room:air,buffers:[false],negativeGate:false,echo:1,latch:1,...stable});
   await j.boot();
   expect(await j.save()).toMatchObject({flags:{[latch]:1,[answered]:1},coins:41,collected:[]});
 });

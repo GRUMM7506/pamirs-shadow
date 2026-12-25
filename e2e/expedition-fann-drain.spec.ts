@@ -528,7 +528,8 @@ async function readAir(page:Page,boxes:readonly Box[]=[]){
     return {room:p.def.id,headWet:p.map.at(z.cx,z.body.y+4)===water,air:z.air,wet:z.inWater,swimming:z.swimming,
       center:z.cy/16,foot:z.bottom/16,x:z.cx/16,hp:p.hp,deaths:p.save.deaths,lighting:p.lighting,
       flow:p.current(z.cx,z.cy),visited:p.save.visited.filter(r=>future.includes(r)),
-      newObjects:p.def.ents?.filter(e=>['gate','enemy','coins','heart','vessel','shrine','save','chest'].includes(e.type)).map(e=>e.type)??[],
+      newObjects:p.def.ents?.filter(e=>['gate','enemy','coins','heart','vessel','shrine','save','chest'].includes(e.type)&&!(p.def.id==='k_fann_air'&&e.type==='gate'&&e.x===119&&e.y===6&&e.w===1&&e.h===5&&e.flag==='all:ab:double,k_fann_drain_latch')).map(e=>e.type)??[],
+      negativeGate:p.map.solids.find(s=>s.x===119*16&&s.y===6*16&&s.w===16&&s.h===5*16&&!s.oneWay)?.active??null,
       sign,bubbles,rock:boxes.map(([x,y,w,h])=>rock(x,y,w,h)),lockedCamera:!!p.cam.lock};
   },{boxes,water:T.WATER,solid:T.SOLID,future:noFuture});
 }
@@ -567,14 +568,15 @@ test('Воздушный карман: старые доски Отвода ве
   await j.snap(info,'fann-air-real-return-through-original-drain-checkpoint-route');
 });
 
-test('Воздушный карман: старый защёлкнутый засов не открывает Изнанку и не даёт наград',async({page},info)=>{
+test('Воздушный карман: старый защёлкнутый засов без собственного двойного прыжка не открывает Изнанку и не даёт наград',async({page},info)=>{
   const historic={...legacy,k_fann_chain:8,'boss:dark':1,'map:secrets':1,'design:discover_x_negative':1};
-  const j=await journey(page,{spawn:drain,abilities:advanced,rewards:historic,lang:'tg'});
+  const coldKit=advanced.filter(a=>a!=='double');
+  const j=await journey(page,{spawn:drain,abilities:coldKit,rewards:historic,lang:'tg'});
   const before=await raw(page);
   await enterAir(j);
   const observed=await readAir(page,[ceilingMouth,negativeMouth]);
-  expect(observed).toMatchObject({rock:[false,true],visited:[],newObjects:[]});
-  expect(await j.read()).toMatchObject({flags:historic,abilities:advanced,...oldProgress});
+  expect(observed).toMatchObject({rock:[false,false],negativeGate:true,visited:[],newObjects:[]});
+  expect(await j.read()).toMatchObject({flags:historic,abilities:coldKit,...oldProgress});
   await towardEastAir(page,j,104.55);
   await j.tick(75);
   expect((await readAir(page)).bubbles.some(b=>b.wet)).toBe(true);
@@ -583,8 +585,8 @@ test('Воздушный карман: старый защёлкнутый за�
   await j.walk(117.65,.23);
   await j.cross([right,dash],negative,95);
   expect(await feet(j,airPocket,11)).toMatchObject({flags:historic});
-  expect(await readAir(page,[ceilingMouth,negativeMouth])).toMatchObject({rock:[false,true],visited:[]});
-  await j.snap(info,'fann-air-historical-slot-keeps-the-negative-in-stone');
+  expect(await readAir(page,[ceilingMouth,negativeMouth])).toMatchObject({rock:[false,false],negativeGate:true,visited:[]});
+  await j.snap(info,'fann-air-historical-slot-without-owned-Double-keeps-physical-negative-gate-closed');
   await towardWestAir(page,j);
   await leaveAir(j);
   expect(await raw(page)).toBe(before);

@@ -1,3 +1,4 @@
+import {FANN_GLASS_EXIT_GATE,FANN_GLASS_LAYOUT as G} from './glass-route';
 import { build } from './expedition-build';
 import { GLOW_CACHE,GLOW_ECHO_ONLY,GLOW_FRESCO } from './glow-canonical';
 
@@ -12,7 +13,8 @@ export const GLOW_LAYOUT={
 } as const;
 
 const g=GLOW_LAYOUT;
-export const glowGrotto=build(GLOW_ROOM,'Светлячковый грот',-8,14,[...g.mask],{
+export function makeGlowGrotto(glassLink=false){
+const room=build(GLOW_ROOM,'Светлячковый грот',-8,14,[...g.mask],{
   sealBoundaries:true,piers:[],
   blocks:[
     // Low shore, thick ribs, and three connected spans of the survey cut.
@@ -33,10 +35,11 @@ export const glowGrotto=build(GLOW_ROOM,'Светлячковый грот',-8,1
     ...g.chasmTreads.map((y):[number,number,number]=>[132,137,y]),
   ],
   pockets:[[105,14,107,16]],
-  openings:[[g.west[0],g.west[1],g.west[0],g.west[2]],[g.dark[0],g.dark[2],g.dark[1],g.dark[2]],[g.chasm[0],g.chasm[2],g.chasm[1],g.chasm[2]]],
+  openings:[...(glassLink?[[73,0,76,5] as [number,number,number,number]]:[]),[g.west[0],g.west[1],g.west[0],g.west[2]],[g.dark[0],g.dark[2],g.dark[1],g.dark[2]],[g.chasm[0],g.chasm[2],g.chasm[1],g.chasm[2]]],
 },[
   {type:'start',x:4,y:10},
   {type:'gate',x:g.dark[0],y:g.dark[2]-1,w:4,h:1,flag:GLOW_ECHO_ONLY,style:'light'},
+  ...(glassLink?[{type:'gate',x:G.glow[0],y:G.glow[2],w:4,h:1,flag:FANN_GLASS_EXIT_GATE,style:'stone'}]:[]),
   {type:'fresco',...g.fresco},
   {type:'coins',x:114,y:25,amount:5,key:'coins:k_glow:24,8',purse:true,concealed:true},
   ...g.wisps.map(([x,y])=>({type:'enemy',kind:'wisp',x,y})),
@@ -53,3 +56,8 @@ export const glowGrotto=build(GLOW_ROOM,'Светлячковый грот',-8,1
   ],
   note:'На сухом берегу у фрески видно мерцание грота. Левый шахтный ход откликается на уже услышанную песню.',
 });
+
+if(glassLink)for(const f of G.glowTreads)room.rows[f]=room.rows[f]!.slice(0,73)+'===='+room.rows[f]!.slice(77);
+return room;
+}
+export const glowGrotto=makeGlowGrotto();

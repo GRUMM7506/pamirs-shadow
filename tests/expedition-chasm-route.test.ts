@@ -14,6 +14,7 @@ import { previewOpenings } from '../src/world/preview-passages';
 import { CHASM_ROOM,chasmPass } from '../src/world/expedition-chasm';
 import { GLOW_ROOM,glowGrotto } from '../src/world/expedition-glow';
 import { mask } from './helpers';
+import {FANN_GLASS_ENTRY_GATE,FANN_GLASS_EXIT_GATE} from '../src/world/glass-route';
 
 vi.mock('../src/world/expedition-mode',()=>({expedition:true,atlas:false}));
 vi.mock('../src/ui/achievements',()=>({unlockAchievement:vi.fn(),checkAchievements:vi.fn()}));
@@ -222,12 +223,15 @@ test('a controlled Dash toward the lower mouth keeps the real vertical reciproca
   expect([j.p.hp,j.p.save.abilities,j.p.save.collected],j.status()).toEqual([5,['dash'],[]]);
 });
 
-test('only the two exact reciprocal dry mouths are open, with old Glass stone and no new progression key',()=>{
+test('only the two exact Chasm reciprocal mouths are open; live Glass is separate from the old routes',()=>{
   expect(checkRoomShape(chasmPass)).toEqual([]);
   expect([chasmPass.x,chasmPass.y,chasmPass.footprint]).toEqual([-4,13,['1111','0001']]);
+  const livePool=EXPEDITION.find(r=>r.id===POOL_ROOM)!,liveGlow=EXPEDITION.find(r=>r.id===GLOW_ROOM)!,glass=EXPEDITION.find(r=>r.id==='k_glass')!;
   for(const mouths of [
     previewOpenings(undergroundPool,chasmPass,5,2),previewOpenings(chasmPass,undergroundPool,3,-1),
     previewOpenings(glowGrotto,chasmPass,4,-1),previewOpenings(chasmPass,glowGrotto,0,1),
+    previewOpenings(livePool,chasmPass,5,2),previewOpenings(chasmPass,livePool,3,-1),
+    previewOpenings(liveGlow,chasmPass,4,-1),previewOpenings(chasmPass,liveGlow,0,1),
   ]){
     expect(mouths).toHaveLength(3);
     expect(mouths.every(m=>m.verticalTravel&&m.gates.length===0)).toBe(true);
@@ -237,7 +241,11 @@ test('only the two exact reciprocal dry mouths are open, with old Glass stone an
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
     expect(map.get(x,y),x+','+y).toBe((y===0&&x>=103&&x<=106||y===16&&x>=13&&x<=16)?T.EMPTY:T.SOLID);
   }
-  expect(EXPEDITION.some(r=>r.id==='k_glass')).toBe(false);
+  expect(glass.secret).toBe(true);
+  expect(previewOpenings(livePool,glass,1,1)).toEqual([]);
+  expect(previewOpenings(liveGlow,glass,2,-1)).toEqual([]);
+  expect(livePool.ents?.filter(e=>e.flag===FANN_GLASS_ENTRY_GATE)).toEqual([{type:'gate',x:43,y:16,w:4,h:1,flag:FANN_GLASS_ENTRY_GATE,style:'stone'}]);
+  expect(liveGlow.ents?.filter(e=>e.flag===FANN_GLASS_EXIT_GATE)).toEqual([{type:'gate',x:73,y:0,w:4,h:1,flag:FANN_GLASS_EXIT_GATE,style:'stone'}]);
   const pm=parseRoom(undergroundPool).map,gm=parseRoom(glowGrotto).map;
   for(let x=43;x<=46;x++)expect(pm.get(x,16)).toBe(T.SOLID);
   for(let x=73;x<=76;x++)expect(gm.get(x,0)).toBe(T.SOLID);

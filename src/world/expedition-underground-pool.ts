@@ -1,6 +1,7 @@
 import { POOL_READINGS } from '../story/expedition-underground-pool';
 import { build } from './expedition-build';
 import { POOL_HEART, POOL_HEART_KEY } from './pool-heart';
+import {FANN_GLASS_ENTRY_GATE,FANN_GLASS_LAYOUT as G} from './glass-route';
 import type { RoomDef } from './room';
 
 export const POOL_ROOM='k_pool';
@@ -18,6 +19,7 @@ export const POOL_LAYOUT={
   chasmTreads:[14,17,20,23,26,29,31],
 } as const;
 
+export function makeUndergroundPool(glassLink=false):RoomDef{
 const raw=build(POOL_ROOM,'Подземное озеро',-6,11,['111111','100001'],{
   sealBoundaries:true,
   piers:[[1,9,11],[10,28,32],[168,178,32]],
@@ -39,12 +41,13 @@ const raw=build(POOL_ROOM,'Подземное озеро',-6,11,['111111','10000
     ...POOL_LAYOUT.chasmTreads.map((y):[number,number,number]=>[151,153,y])],
   water:[[10,12,28,31],[91,11,93,11],[155,12,167,29],[168,12,176,31]],
   bells:[[...POOL_LAYOUT.westBell],[...POOL_LAYOUT.eastBell]],
-  openings:[[0,6,0,10],[177,6,179,10],[POOL_LAYOUT.chasm[0],33,POOL_LAYOUT.chasm[1],33]],
+  openings:[...(glassLink?[[43,11,46,16] as [number,number,number,number]]:[]),[0,6,0,10],[177,6,179,10],[POOL_LAYOUT.chasm[0],33,POOL_LAYOUT.chasm[1],33]],
 },[
   {type:'start',x:5,y:10},
   {type:'sign',x:6,y:10,wall:true,...POOL_READINGS.shore},
   {type:'sign',x:POOL_LAYOUT.survey[0],y:POOL_LAYOUT.survey[1],wall:true,...POOL_READINGS.survey},
   {type:'sign',x:153,y:10,wall:true,...POOL_READINGS.return},
+  ...(glassLink?[{type:'gate',x:G.pool[0],y:G.pool[2],w:4,h:1,flag:FANN_GLASS_ENTRY_GATE,style:'stone'}]:[]),
   {type:'heart',...POOL_HEART,key:POOL_HEART_KEY,concealed:true},
   {type:'enemy',kind:'cbug',x:POOL_LAYOUT.beetle[0],y:POOL_LAYOUT.beetle[1]},
   {type:'enemy',kind:'fish',x:POOL_LAYOUT.fish[0],y:POOL_LAYOUT.fish[1]},
@@ -57,6 +60,10 @@ const raw=build(POOL_ROOM,'Подземное озеро',-6,11,['111111','10000
 const [west,east,top,bottom]=POOL_LAYOUT.face;
 // The builder hollows the air bell last. Its innermost niche uses the same
 // floor and genuine stone backing, then gets a two-tile false plaster face.
-export const undergroundPool:RoomDef={
+if(glassLink)for(const f of G.poolTreads)raw.rows[f]=raw.rows[f]!.slice(0,43)+'===='+raw.rows[f]!.slice(47);
+return {
   ...raw,rows:raw.rows.map((row,y)=>y<top||y>bottom?row:row.slice(0,west)+'?'.repeat(east-west+1)+row.slice(east+1)),
 };
+
+}
+export const undergroundPool=makeUndergroundPool();

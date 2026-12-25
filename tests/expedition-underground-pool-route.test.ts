@@ -10,6 +10,7 @@ import { deserialize,newSave,serialize } from '../src/game/save';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
 import { drip, DRIP_ROOM } from '../src/world/expedition-drip';
 import { undergroundPool, POOL_LAYOUT, POOL_ROOM } from '../src/world/expedition-underground-pool';
+import {FANN_GLASS_ENTRY_GATE} from '../src/world/glass-route';
 import { POOL_HEART_KEY } from '../src/world/pool-heart';
 import { CAVE_BRACE } from '../src/world/cave-brace';
 import { SOGD_PUBLIC } from '../src/world/sogd-evacuation';
@@ -160,7 +161,7 @@ function walkUnder(j:Walker,dir:'left'|'right',to:number){
   j.until(()=>dir==='left'?j.x()<=to:j.x()>=to,170,dir,'down');
 }
 
-test('108 paired dry passages, native threats and hidden key, no accidental future mouths',()=>{
+test('108 historical dry passages, native threats and hidden key; live Glass gate is separate and hidden',()=>{
   expect(checkRoomShape(undergroundPool)).toEqual([]);
   expect([undergroundPool.x,undergroundPool.y,undergroundPool.footprint]).toEqual([-6,11,['111111','100001']]);
   for(const openings of [previewOpenings(drip,undergroundPool,4,0),previewOpenings(undergroundPool,drip,-1,0)]){
@@ -172,7 +173,16 @@ test('108 paired dry passages, native threats and hidden key, no accidental futu
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);
     expect(map.get(x,y),x+','+y).toBe(((x===0||x===179)&&y>=6&&y<=10||y===33&&x>=163&&x<=166)?T.EMPTY:T.SOLID);
   }
-  expect(EXPEDITION.some(r=>r.id==='k_glass')).toBe(false);
+  const live=EXPEDITION.find(r=>r.id===POOL_ROOM)!,glass=EXPEDITION.find(r=>r.id==='k_glass')!;
+  expect(glass.secret).toBe(true);
+  const liveMap=parseRoom(live).map;
+  for(let x=43;x<=46;x++)expect([map.get(x,16),liveMap.get(x,16),liveMap.get(x,15)]).toEqual([T.SOLID,T.EMPTY,T.ONEWAY]);
+  expect(live.ents?.filter(e=>e.type==='gate')).toEqual([{type:'gate',x:43,y:16,w:4,h:1,flag:FANN_GLASS_ENTRY_GATE,style:'stone'}]);
+  expect(live.ents?.filter(e=>e.type!=='gate')).toEqual(undergroundPool.ents);
+  expect(previewOpenings(live,glass,1,1)).toEqual([]);
+  const reverse=previewOpenings(glass,live,1,-1);
+  expect(reverse).toHaveLength(3);
+  expect(reverse.every(o=>o.verticalTravel&&o.gates.length===1&&o.gates[0]===FANN_GLASS_ENTRY_GATE)).toBe(true);
   for(let x=155;x<=167;x++){
     expect([map.get(x,28),map.get(x,29),map.get(x,30)]).toEqual([T.WATER,T.WATER,T.SOLID]);
   }

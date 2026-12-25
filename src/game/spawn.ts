@@ -1,3 +1,7 @@
+import {UnderNegativeTrial,negativeTrialMounted} from './entities/under-negative-trial';
+import {UNDER_NEGATIVE_LAYOUT} from '../world/negative-route';
+import {FannGlassTrial,glassTrialMounted} from './entities/fann-glass-trial';
+import {FANN_GLASS_LAYOUT} from '../world/glass-route';
 import {RuinsCoinTrial,coinTrialMounted} from './entities/ruins-coin-trial';
 import {RUINS_COIN_LAYOUT} from '../world/coin-route';
 import {RuinsPalmTrial,palmTrialMounted} from './entities/ruins-palm-trial';
@@ -218,6 +222,16 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'underNegativeTrial': {
+      const [sx,sy]=UNDER_NEGATIVE_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='underNegativeTrial').length!==1||!negativeTrialMounted(p))return null;
+      return new UnderNegativeTrial(p);
+    }
+    case 'fannGlassTrial': {
+      const [sx,sy]=FANN_GLASS_LAYOUT.read;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='fannGlassTrial').length!==1||!glassTrialMounted(p))return null;
+      return new FannGlassTrial();
+    }
     case 'ruinsCoinTrial': {
       const [sx,sy]=RUINS_COIN_LAYOUT.pickup;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='ruinsCoinTrial').length!==1||!coinTrialMounted(p))return null;

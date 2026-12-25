@@ -38,6 +38,7 @@ export function readBolt(page:Page,boxes:readonly Rect[]=[]){
       prizes:p.def.ents?.filter(e=>['save','coins','heart','vessel','secret','shrine','merchant','chest'].includes(e.type)).map(e=>e.type)??[],
       camera:[p.cam.x/16,p.cam.y/16],
       rootsDropConcealed:p.def.id===roots&&Array.from({length:4},(_,i)=>p.map.get(133+i,50)).every(t=>t===fake),
+      negativeGate:p.map.solids.find(s=>s.x===119*16&&s.y===6*16&&s.w===16&&s.h===5*16&&!s.oneWay)?.active??null,
       buffers:boxes.map(([x,y,n,m])=>Array.from({length:n*m},(_,i)=>p.map.get(x+i%n,y+Math.floor(i/n))).every(v=>v===rock)),
       gates:p.map.solids.filter(s=>s.active&&!s.oneWay).map(s=>[s.x/16,s.y/16,s.w/16,s.h/16]),
     };

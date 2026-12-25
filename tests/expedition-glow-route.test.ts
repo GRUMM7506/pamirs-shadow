@@ -7,6 +7,7 @@ import { newSave,serialize } from '../src/game/save';
 import { GLOW_ROOM,glowGrotto } from '../src/world/expedition-glow';
 import { fannDark } from '../src/world/expedition-fann-dark';
 import { wingShrine } from '../src/world/expedition-wing';
+import {FANN_GLASS_EXIT_GATE} from '../src/world/glass-route';
 import { GLOW_CACHE,GLOW_ECHO_ONLY } from '../src/world/glow-canonical';
 import { T } from '../src/engine/tilemap';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
@@ -207,7 +208,7 @@ test('a historic Dark-only win still leaves the actual new roof locked while wes
   expect([foot(j),j.p.hp,j.p.save.flags[FANN_ECHO_FLAG]],j.status()).toEqual([28,5,undefined]);
 });
 
-test('both authentic pairs match atlas coordinates, and the absent Glass/Chasm hold hard rock',()=>{
+test('old authentic Grotto pairs and historical rock; live Glass remains separate and hidden',()=>{
   expect(checkRoomShape(glowGrotto)).toEqual([]);
   expect([glowGrotto.x,glowGrotto.y,glowGrotto.footprint]).toEqual([-8,14,['11111','10010','10010']]);
   for(const edges of [previewOpenings(wingShrine,glowGrotto,3,0),previewOpenings(glowGrotto,wingShrine,-1,0)]){
@@ -223,7 +224,16 @@ test('both authentic pairs match atlas coordinates, and the absent Glass/Chasm h
     const x=b.x+(b.dy?k:0),y=b.y+(b.dx?k:0);
     expect(map.get(x,y),x+','+y).toBe((x===0&&y>=6&&y<=10||y===50&&x>=13&&x<=16||y===0&&x>=133&&x<=136)?T.EMPTY:T.SOLID);
   }
-  expect(EXPEDITION.some(r=>r.id==='k_glass')).toBe(false);
+  const live=EXPEDITION.find(r=>r.id===GLOW_ROOM)!,glass=EXPEDITION.find(r=>r.id==='k_glass')!;
+  expect(glass.secret).toBe(true);
+  const liveMap=parseRoom(live).map;
+  for(let x=73;x<=76;x++)expect([map.get(x,0),liveMap.get(x,0),liveMap.get(x,3)]).toEqual([T.SOLID,T.EMPTY,T.ONEWAY]);
+  expect(live.ents?.filter(e=>e.type==='gate'&&e.flag===FANN_GLASS_EXIT_GATE)).toEqual([{type:'gate',x:73,y:0,w:4,h:1,flag:FANN_GLASS_EXIT_GATE,style:'stone'}]);
+  expect(live.ents?.filter(e=>e.flag!==FANN_GLASS_EXIT_GATE)).toEqual(glowGrotto.ents);
+  expect(previewOpenings(live,glass,2,-1)).toEqual([]);
+  const reverse=previewOpenings(glass,live,0,2);
+  expect(reverse).toHaveLength(3);
+  expect(reverse.every(o=>o.verticalTravel&&o.gates.length===1&&o.gates[0]===FANN_GLASS_EXIT_GATE)).toBe(true);
   expect(ents.filter(e=>e.type==='coins')).toEqual([{
     type:'coins',x:GLOW_CACHE.x,y:GLOW_CACHE.y,amount:GLOW_CACHE.amount,key:GLOW_CACHE.key,purse:true,concealed:true,
   }]);

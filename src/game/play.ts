@@ -1,3 +1,10 @@
+import {UNDER_NEGATIVE_ROOM,isAuthoredUnderNegative} from '../world/negative-route';
+import {underNegativeArchitecture} from '../gfx/expedition-under-negative';
+import {negativePair,negativeAllows,negativeLinked,negativeCrossing,negativeCheckpoint} from '../story/expedition-negative-route';
+import {fannGlassArchitecture} from '../gfx/expedition-fann-glass';
+import {FannGlassTrial} from './entities/fann-glass-trial';
+import {FANN_GLASS_ROOM,isAuthoredFannGlass} from '../world/glass-route';
+import {glassPair,glassAllows,glassLinked,glassCrossing,glassCheckpoint} from '../story/expedition-glass-route';
 import {RuinsCoinTrial} from './entities/ruins-coin-trial';
 import {RUINS_COIN_ROOM,isAuthoredRuinsCoin} from '../world/coin-route';
 import {coinPair,coinAllows,coinLinked,coinCrossing,coinCheckpoint} from '../story/expedition-coin-route';
@@ -781,6 +788,13 @@ export class Play implements Scene, PlayerHost {
   event(e: PlayerEvent, x: number, y: number, dir = 0): void {
     const r = this.rng;
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
+    if(expedition&&!atlas&&!this.rush&&isAuthoredFannGlass(this.def)){
+      for(const actor of this.ents)if(actor instanceof FannGlassTrial){
+        if(e==='jump')actor.recordSurface(this,x,y);
+        else if(e==='djump')actor.recordSecond(this,x,y);
+        else if(e==='walljump'||e==='dash'||e==='blink'||e==='hook'||e==='hazard'||e==='pogo')actor.recordInterruption(this);
+      }
+    }
     if(expedition&&!atlas&&!this.rush&&isAuthoredRuinsCoin(this.def)){
       for(const actor of this.ents)if(actor instanceof RuinsCoinTrial){
         if(e==='jump')actor.recordTakeoff(this,x,y);
@@ -1010,6 +1024,14 @@ export class Play implements Scene, PlayerHost {
       !millDriveDryingReady(this.save.flags)&&getRoom(MILL_DRIVE_ROOM)){
       id=this.save.room=MILL_DRIVE_ROOM;
       this.save.saveId='';
+    }
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===UNDER_NEGATIVE_ROOM){
+      const resume=negativeCheckpoint(this.save,{negative:getRoom(UNDER_NEGATIVE_ROOM),air:getRoom(FANN_AIR_ROOM),frame:getRoom(FRAME_ROOM),hall:getRoom(UNDER_HALL_ROOM),drop:getRoom(UNDER_DROP_ROOM),roots:getRoom(FANN_ROOTS_ROOM)});
+      if(resume!==id)id=this.save.room=this.save.saveId=resume;
+    }
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===FANN_GLASS_ROOM){
+      const resume=glassCheckpoint(this.save,{glass:getRoom(FANN_GLASS_ROOM),pool:getRoom('k_pool'),glow:getRoom('k_glow')});
+      if(resume!==id)id=this.save.room=this.save.saveId=resume;
     }
     if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RUINS_COIN_ROOM){
       const resume=coinCheckpoint(this.save,{coin:getRoom(RUINS_COIN_ROOM),pivot:getRoom(MEASURE_PIVOT),scale:getRoom(FANN_SCALE_ROOM),workshop:getRoom(MEASURE_WORKSHOP_ROOM)});
@@ -1436,6 +1458,10 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        const negativeBranch=negativePair(def,next);
+        if(negativeBranch)return negativeAllows(negativeBranch,this.save)&&negativeLinked(def.id===UNDER_NEGATIVE_ROOM?def:next,def.id===UNDER_NEGATIVE_ROOM?next:def,negativeBranch);
+        const glassBranch=glassPair(def,next);
+        if(glassBranch)return glassAllows(glassBranch,this.save)&&glassLinked(def.id===FANN_GLASS_ROOM?def:next,def.id===FANN_GLASS_ROOM?next:def,glassBranch);
         const coinBranch=coinPair(def,next);
         if(coinBranch)return coinAllows(coinBranch,this.save)&&coinLinked(def.id===RUINS_COIN_ROOM?def:next,def.id===RUINS_COIN_ROOM?next:def,coinBranch);
         const palmBranch=palmPair(def,next);
@@ -1631,6 +1657,10 @@ export class Play implements Scene, PlayerHost {
         if (other?.secret && !this.save.visited.includes(dr.to)) continue;
         const edgeY = dr.edge === undefined ? undefined : dr.edge * ROOM_PX_H;
         const cx=dr.pos*this.map.pw;
+        const negativeBranch=expedition&&!atlas&&!this.rush&&other?negativePair(def,other):undefined;
+        if(negativeBranch&&other&&!negativeLinked(def.id===UNDER_NEGATIVE_ROOM?def:other,def.id===UNDER_NEGATIVE_ROOM?other:def,negativeBranch))continue;
+        const glassBranch=expedition&&!atlas&&!this.rush&&other?glassPair(def,other):undefined;
+        if(glassBranch&&other&&!glassLinked(def.id===FANN_GLASS_ROOM?def:other,def.id===FANN_GLASS_ROOM?other:def,glassBranch))continue;
         const palmBranch=expedition&&!atlas&&!this.rush&&other?palmPair(def,other):undefined;
         if(palmBranch&&other&&!palmLinked(def.id===RUINS_PALM_ROOM?def:other,def.id===RUINS_PALM_ROOM?other:def,palmBranch))continue;
         const closetBranch=expedition&&!atlas&&!this.rush&&other?closetPair(def,other):undefined;
@@ -1710,7 +1740,7 @@ export class Play implements Scene, PlayerHost {
         const willow=expedition&&!atlas&&!this.rush&&other?willowPair(def,other):undefined;
         if(willow&&other&&!willowCrossing(def,other,willow,dr.side,Math.floor(cx/TILE),0))continue;
         this.ents.push(new ExitMark(this,cx,dr.side==='d'?1:-1,dr.to,edgeY,
-          palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
+          negativeBranch?p=>negativeAllows(negativeBranch,p.save):glassBranch?p=>glassAllows(glassBranch,p.save):palmBranch?p=>palmAllows(palmBranch,p.save):closetBranch?p=>closetAllows(closetBranch,p.save):linenBranch?p=>linenAllows(linenBranch,p.save):ropeBranch?p=>ropeTrailAllows(p.save):trackSeven?p=>trackAllows(p.save):trackSix?p=>trackAllows(p.save):trackFour?p=>trackAllows(p.save):trackThree?p=>trackAllows(p.save):chime?p=>lakeChimeAllows(p.save):ashtWheel?p=>wheelAllows(p.save):sump?p=>sumpAllows(p.save):rest?p=>restAllows(p.save):line?p=>lineAllows(line,p.save):dye?d=>dyeAllows(d.save):flume?p=>flumeAllows(flume,p.save):brake?p=>dryingBrakeAllows(brake,p.save):
             vane?p=>shepherdVaneAllowed(p.save):low?p=>nestLedgeAllowed(p.save):lens?p=>opticsShaftAuthorized(p.save):
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
@@ -2096,6 +2126,14 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      const negativeBranch=negativePair(this.def,next);
+      if(negativeBranch&&(!negativeAllows(negativeBranch,this.save)||!negativeCrossing(this.def,next,negativeBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
+      const glassBranch=glassPair(this.def,next);
+      if(glassBranch&&(!glassAllows(glassBranch,this.save)||!glassCrossing(this.def,next,glassBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
       const coinBranch=coinPair(this.def,next);
       if(coinBranch&&(!coinAllows(coinBranch,this.save)||!coinCrossing(this.def,next,coinBranch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
@@ -3081,7 +3119,11 @@ export class Play implements Scene, PlayerHost {
       ?ruinsPalmArchitecture(this.def,getRoom(RUINS_PALM_ROOM),getRoom('r_shrine'),getRoom('r_frescoes'),base||undefined):base;
     const coinArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush
       ?ruinsCoinArchitecture(this.def,getRoom(RUINS_COIN_ROOM),getRoom(MEASURE_PIVOT),getRoom(FANN_SCALE_ROOM),base||undefined):base;
-    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: coinArt(palmArt(closetArt(linenArt(authoredArt))))||undefined }, this.def.decorations);
+    const glassArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?fannGlassArchitecture(this.def,getRoom(FANN_GLASS_ROOM),getRoom('k_pool'),getRoom('k_glow'),base||undefined):base;
+    const negativeArt=(base:typeof authoredArt)=>expedition&&!atlas&&!this.rush?underNegativeArchitecture(this.def,getRoom(UNDER_NEGATIVE_ROOM),getRoom(FANN_AIR_ROOM),getRoom(FRAME_ROOM),base||undefined):base;
+    if (authoredArt) return addManualScenery({ zid: this.def.zone, seed: this.def.scenerySeed ?? 0, items: [], architecture: negativeArt(glassArt(coinArt(palmArt(closetArt(linenArt(authoredArt))))))||undefined }, this.def.decorations);
+    const newSecretArt=isAuthoredFannGlass(this.def)?glassArt(undefined):isAuthoredUnderNegative(this.def)?negativeArt(undefined):undefined;
+    if(newSecretArt)return addManualScenery({zid:this.def.zone,seed:this.def.scenerySeed??0,items:[],architecture:newSecretArt},this.def.decorations);
     const ents = this.room.ents;
     if (expedition && this.def.zone === 'lake') {
       const lakeArt=lakeStreet(this.def);
@@ -3130,7 +3172,7 @@ export class Play implements Scene, PlayerHost {
       scene.architecture??=expeditionTurnSaddleBraces(this.def,getRoom(WATCH_SADDLE_ROOM));
     if(expedition&&!atlas&&!this.rush&&this.def.id===TUGAI_CAMP_ROOM)
       scene.architecture??=expeditionCampMireBraces(this.def,getRoom(TUGAI_SWAMP_ROOM));
-    scene.architecture=coinArt(palmArt(scene.architecture));
+    scene.architecture=negativeArt(glassArt(coinArt(palmArt(scene.architecture))));
     if (architecture) {
       // Deliberately staged interiors omit randomly placed scenery.
       scene.items = [];

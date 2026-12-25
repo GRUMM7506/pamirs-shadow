@@ -50,6 +50,7 @@ export function readGlow(page:Page,rects:readonly Rect[]=[]){
       active:!!p.bossActive,boss:boss?{awake:boss.awake,hp:boss.hp,max:boss.maxHp,intro:boss.introT,tell:boss.windup,phase:boss.phase,
         marks:boss.tentacles.map(t=>({...t}))}:null,
       gates:p.map.solids.filter(s=>s.active&&!s.oneWay).map(s=>[s.x/tile,s.y/tile,s.w/tile,s.h/tile]),
+      glassGate:p.map.solids.find(s=>s.x===73*tile&&s.y===0&&s.w===4*tile&&s.h===tile&&!s.oneWay)?.active??null,
       rocks:rects.map(([x,y,a,b])=>Array.from({length:a*b},(_,i)=>p.map.get(x+i%a,y+Math.floor(i/a))).every(v=>v===stone)),
       signs:p.ents.filter(e=>!e.dead&&'text'in e&&'show'in e).map(e=>e as Sign)
         .map(e=>({x:e.cx/tile,y:e.cy/tile,text:e.text,visible:e.isVisible(p),show:e.show})),

@@ -1,3 +1,4 @@
+import {isAuthoredFannGlass} from '../world/glass-route';
 import {FANN_PIPE_ROOM} from '../world/fann-pipe';
 import {FANN_SIPHON_ROOM} from '../world/fann-siphon';
 import {pipeLinked} from '../story/expedition-fann-pipe-route';
@@ -269,7 +270,8 @@ export function hudLayout(p: Play): void {
       (p.def.id===FANN_PIPE_ROOM&&pipeLinked(p.def,getRoom(FANN_SIPHON_ROOM),'siphon')) ||
       (p.def.id===FANN_SIPHON_ROOM&&p.player.cx>=12*TILE&&p.player.cx<=27*TILE&&p.player.cy>=11*TILE&&
         pipeLinked(getRoom(FANN_PIPE_ROOM),p.def,'siphon')));
-  L.rowAir = (expedition && p.def?.zone === 'lake' && p.has('swim') && oxygenActive) || mineAir ? row : 0;
+  const glassAir=expedition&&!atlas&&!p.rush&&oxygenActive&&p.save.abilities.includes('swim')&&!!p.def&&isAuthoredFannGlass(p.def);
+  L.rowAir = (expedition && p.def?.zone === 'lake' && p.has('swim') && oxygenActive) || mineAir || glassAir ? row : 0;
   if (L.rowAir) row += 11;
   L.rowHard = p.permadeath ? row : 0;
   if (p.permadeath) row += 11;
