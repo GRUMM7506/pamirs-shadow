@@ -1,3 +1,4 @@
+import {PAMIR_TRACK05_LAYOUT,isAuthoredPamirTrack05} from '../src/world/pamir-track05-route';
 import {RETAKE_LAYOUT,isAuthoredRetake} from '../src/world/retake-route';
 import {WOOL_FOLD_GATE} from '../src/world/wool-route';
 import { LINE_HOME_GATE,LINE_LAYOUT } from '../src/world/line-route';
@@ -216,6 +217,19 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect([map.get(e.x,e.y-1),map.get(e.x,e.y),map.get(e.x,e.y+1)],label)
           .toEqual([T.FAKE,T.FAKE,T.SOLID]);
         expect(ents.some(r=>r.type==='secret'),label).toBe(false);
+        continue;
+      }
+      if(isAuthoredPamirTrack05(room)&&e.type==='pamirTrackIceRebound'){
+        // Native strike target is a thin collider mounted on the actual ice,
+        // not a free-standing object. Require the exact ice face, clear
+        // approach volume, and stone substrate; no broad solid-tile exemption.
+        const [l,r,f]=PAMIR_TRACK05_LAYOUT.facet;
+        expect([e.x,e.y,e.w],label).toEqual([l,f,r-l+1]);
+        expect(ents.filter(o=>o.type===e.type),label).toHaveLength(1);
+        for(let x=l;x<=r;x++){
+          expect([map.get(x,f-2),map.get(x,f-1),map.get(x,f),map.get(x,f+1)],label)
+            .toEqual([T.EMPTY,T.EMPTY,T.ICE,T.SOLID]);
+        }
         continue;
       }
       if(isAuthoredRuinsWell(room)&&e.type==='seal'){

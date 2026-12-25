@@ -179,5 +179,18 @@ test('only the Turn has both outbound previews; the alternate chute does not adv
   expect(down).toHaveLength(5);expect(up).toHaveLength(3);
   expect(down.every(o=>o.verticalTravel&&o.gates.join('|')===PAMIR_SCREE_GATE)).toBe(true);
   expect(up.every(o=>o.verticalTravel&&o.gates.join('|')===PAMIR_SCREE_GATE)).toBe(true);
-  expect(EXPEDITION.some(r=>['t_basket','p_mailbag'].includes(r.id))).toBe(false);
+  // The basket post was implemented after this test was written. Preserve
+  // the alternate chute restriction above, but require the actual paired
+  // lower mouth and strict canonical gate instead of stale absence.
+  const basket=EXPEDITION.find(r=>r.id==='t_basket')!;
+  expect(basket).toBeDefined();
+  for(const [seams,x,y] of [
+    [previewOpenings(scree,basket,1,7),43,118],
+    [previewOpenings(basket,scree,2,-1),73,-1],
+  ] as const){
+    expect(seams).toHaveLength(3);
+    expect(seams.map(o=>[o.x,o.y,o.w,o.h])).toEqual([0,1,2].map(i=>[x+i,y,2,2]));
+    expect(seams.every(o=>o.verticalTravel&&o.gates.join('|')===PAMIR_SCREE_GATE)).toBe(true);
+  }
+  expect(EXPEDITION.some(r=>r.id==='p_mailbag')).toBe(false);
 });

@@ -25,7 +25,7 @@ export async function isolateOverhangKit(page:Page){
  p.save.abilities=p.save.abilities.filter(a=>a==='hook'||a==='double');return [...p.save.abilities];});
 }
 export function trackFourRead(page:Page,rects:readonly Rect[]=[],render=false){
- return page.evaluate(({rects,render,TRACK5,ROPE})=>{
+ return page.evaluate(({rects,render,ROPE})=>{
   const g=(window as unknown as W).__game,p=g.scene as Play,h=p.player;
   if(render)g.render(1);
   const a=p.ents.find(e=>'takeoffWitness'in e&&'emergenceWitness'in e) as PamirTrackOverhang|undefined;
@@ -41,8 +41,8 @@ export function trackFourRead(page:Page,rects:readonly Rect[]=[],render=false){
    tiles:rects.map(([x,y,w,h])=>Array.from({length:w*h},(_,i)=>p.map.get(x+i%w,y+Math.floor(i/w)))),
    preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null,
    toast:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,stops:(p.def.ents??[]).filter(e=>e.type==='save').length,
-   futureMarkers:p.ents.filter(e=>'to'in e&&(e.to===TRACK5||e.to===ROPE)).length};
- },{rects,render,TRACK5,ROPE});
+   futureMarkers:p.ents.filter(e=>'to'in e&&e.to===ROPE).length};
+ },{rects,render,ROPE});
 }
 export type TrackFourState=Awaited<ReturnType<typeof trackFourRead>>;
 export async function untilFour(j:TrackNative,keys:string[],want:(s:TrackFourState)=>boolean,limit:number,stroke:Stroke=j.drive,step=3){

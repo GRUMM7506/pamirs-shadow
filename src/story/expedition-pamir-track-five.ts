@@ -1,0 +1,32 @@
+export const TRACK_ICE_WORDS={
+  ru:{
+    start:'Осмотреть светлую грань',
+    need:'Для этой попытки нужен удар вниз. Обратно можно пройти по нижним опорам.',
+    armed:'На льду набери ход. Ударь вниз по светлой грани и развернись на отскоке.',
+    bounced:'Лёд отдал толчок. Теперь держи обратный угол.',
+    miss:'Мимо грани. Нижние опоры выдержат, можно повторить.',
+    earned:'В трещине виден настоящий угол склона.',
+    read:'Осмотреть трещину',
+    done:'Трещина уходит в обратную сторону от снежного следа. Тот, кто шёл первым, ошибался: под снегом склон смотрит не туда, куда ведут отпечатки.',
+  },
+  tg:{
+    start:'Қираи равшанро бин',
+    need:'Барои ин кӯшиш зарбаи поён лозим аст. Аз такягоҳҳои поён баргаштан мумкин.',
+    armed:'Дар ях суръат гир. Ба қираи равшан ба поён зарба зану ҳангоми отскок баргард.',
+    bounced:'Ях туро боло партофт. Акнун самти баръаксро нигоҳ дор.',
+    miss:'Ба қира нарасидӣ. Такягоҳҳои поён устуворанд, боз кӯшиш кун.',
+    earned:'Дар тарқиш кунҷи ҳақиқии нишебӣ намудор шуд.',
+    read:'Тарқишро бин',
+    done:'Тарқиш ба самти муқобили пайи барф меравад. Касе, ки аввал мерафт, хато карда буд: зери барф нишебӣ ба самти дигар аст.',
+  },
+  en:{
+    start:'Inspect the pale facet',
+    need:'This attempt needs the downward strike. The lower supports offer a return.',
+    armed:'Gain speed on ice. Strike down on the pale facet and turn during the rebound.',
+    bounced:'The ice returned the impulse. Hold the opposite angle now.',
+    miss:'You missed the facet. The lower supports will hold; try again.',
+    earned:'The crack reveals the true angle of the slope.',
+    read:'Examine the crack',
+    done:'The crack runs opposite to the footprints in the snow. The first traveller had been mistaken: beneath the snow, the slope led a different way.',
+  },
+} as const;

@@ -3,7 +3,7 @@ import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {BOSS,HOOK,oldBosses,historic,oldHistory,oldFlags,safeTrack,netRaw,netWrites,watchNetWrites,trackGate,rawOpen,revokeTrackProof,restoreTrackProof,captureTrack,riseTrack,dropTrack,dryTrackWalk,continuousTrackKeys,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
 import {oldTrackThree,trackThreeRead,threeInitial} from './fixtures/pamir-track-three-native';
-import {BACK,TRACK,TRACK2,TRACK3,TRACK4,TRACK5,BEACON,D,L,R,J,U,T,oldTrackFour,trackFourRead,lawfulTrackThree,threeToFarVista,threeVistaHatch,threeToFour,fourToStart,fourToControl,fourControlToRoof,fourToThree,threeFarToOld,fourInitial,startOverhang,fourInventory,untilFour,doubleAttempt,overhangRetry,fourFine} from './fixtures/pamir-track-four-native';
+import {BACK,TRACK,TRACK2,TRACK3,TRACK4,TRACK5,BEACON,D,L,R,J,U,oldTrackFour,trackFourRead,lawfulTrackThree,threeToFarVista,threeVistaHatch,threeToFour,fourToStart,fourToControl,fourControlToRoof,fourToThree,threeFarToOld,fourInitial,startOverhang,fourInventory,untilFour,doubleAttempt,overhangRetry,fourFine} from './fixtures/pamir-track-four-native';
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 
 test('195: genuine prior Track Three independent Continue and Track Four actual rooted chain from old Bowl or independent Beacon, canonical Hook plus Leopard required',async({browser,baseURL})=>{
@@ -58,7 +58,7 @@ for(const missing of ['hook','leopard'] as const)test('195: actual mittens botto
  expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
 });
 
-test('195: actual old lawful mitten floor and new ordinary far route without glove proof or Double, reciprocal overhang visit and future Track Five sealed',async({page},info)=>{
+test('195: actual old lawful mitten floor and new ordinary far route without glove proof or Double, reciprocal overhang visit and new strict Track Five internal mouth and future route sealed',async({page},info)=>{
  await watchNetWrites(page);const j=await lawfulTrackThree(page,true),raw=await netRaw(page),writes=await netWrites(page);
  const before=await trackFourRead(page);await threeToFarVista(j);
  expect(await trackThreeRead(page)).toMatchObject({room:TRACK3,f:11,...safeTrack,actor:threeInitial});
@@ -66,7 +66,7 @@ test('195: actual old lawful mitten floor and new ordinary far route without glo
  await threeVistaHatch(j);await threeToFour(j);
  const entered=await trackFourRead(page,[FACES.four,FACES.five],true);
  expect(entered).toMatchObject({room:TRACK4,f:3,...safeTrack,abilities:['hook'],shape:'11/01/01/01',actor:fourInitial,stops:0,futureMarkers:0});
- expect(entered.tiles).toEqual([rawOpen(FACES.four),Array(5).fill(T.SOLID)]);expect(entered.gates).toContainEqual(trackGate(FACES.four,false));
+ expect(entered.tiles).toEqual([rawOpen(FACES.four),rawOpen(FACES.five)]);expect(entered.gates).toContainEqual(trackGate(FACES.four,false));expect(entered.gates).toContainEqual(trackGate(FACES.five,false));
  expect(entered.visits).toContain(TRACK4);expect(entered.visits).not.toContain(TRACK5);
  await captureTrack(j,info,'195-actual-new-roof-entry');
  await fourToStart(j);await fourToControl(j);const denial=await startOverhang(j);
