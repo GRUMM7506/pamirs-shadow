@@ -1,3 +1,11 @@
+import {pamirTrackGustArchitecture} from '../gfx/expedition-pamir-gust';
+import {PamirTrackGust} from './entities/pamir-track-gust';
+import {PAMIR_TRACK02_ROOM,isAuthoredPamirTrack02,pamirTrack02Wind} from '../world/pamir-track02-route';
+import {trackTwoPair,trackTwoLinked,trackTwoCrossing,trackTwoCheckpoint} from '../story/expedition-pamir-track-two-route';
+import {PAMIR_TRACK_ROOM,isAuthoredPamirTrack} from '../world/pamir-track-route';
+import {pamirTrackArchitecture} from '../gfx/expedition-pamir-track';
+import {PamirTrackTrial} from './entities/pamir-track-trial';
+import {trackAllows,trackPair,trackLinked,trackCrossing,trackCheckpoint} from '../story/expedition-pamir-track-route';
 import {LAKE_CHIME_ROOM} from '../world/lake-chime-route';
 import {lakeChimeAllows,lakeChimePair,lakeChimeLinked,lakeChimeCrossing,lakeChimeCheckpoints,lakeChimeFallback} from '../story/expedition-lake-chime-route';
 import {ASHT_WHEEL_ROOM,isAuthoredAshtWheel} from '../world/asht-wheel-route';
@@ -668,6 +676,8 @@ export class Play implements Scene, PlayerHost {
     return out;
   }
   wind(): number {
+    if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredPamirTrack02(this.def))
+      return pamirTrack02Wind(this.player.cx,this.player.cy,this.time)*(amuletOn(this,'anchor')?WIND_ANCHOR:1);
     if (expedition && !atlas && this.def && isAuthoredWindLedge(this.def))
       return windLedgeWind(this.player.cx,this.player.cy,this.time) * (amuletOn(this,'anchor') ? WIND_ANCHOR : 1);
     if (expedition && !atlas && this.def && isAuthoredWindWhistle(this.def))
@@ -715,6 +725,10 @@ export class Play implements Scene, PlayerHost {
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
     switch (e) {
       case 'jump':
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack02(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackGust)e.recordTakeoff(this,x,y);
+        if(expedition&&!atlas&&!this.rush&&isAuthoredPamirTrack(this.def))
+          for(const e of this.ents)if(e instanceof PamirTrackTrial)e.recordTakeoff(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredUnderLamp(this.def))
           for(const e of this.ents)if(e instanceof UnderLampTrial)e.recordTakeoff(this,x,y);
         if(expedition&&!atlas&&!this.rush&&isAuthoredUnderWaves(this.def))
@@ -867,6 +881,12 @@ export class Play implements Scene, PlayerHost {
     const recoverDevBridge = expedition && !atlas && !this.rush && entry === 'save' &&
       id === 'v_bridge' && (this.save.flags[CLIFF.crossing] ?? 0) <= 0;
     if (recoverDevBridge) id = this.save.room = this.save.saveId = 'v_camp';
+    const trackNeighbors={rear:getRoom(WATCH_REAR_ROOM),track:getRoom(PAMIR_TRACK_ROOM),bowl:getRoom(SNOW_BOWL_ROOM),beacon:getRoom(OBSERVATORY_BEACON_ROOM)};
+    const trackResume=expedition&&!atlas&&!this.rush&&entry==='save'?
+      (id===PAMIR_TRACK_ROOM?trackCheckpoint(this.save,trackNeighbors):
+        id===PAMIR_TRACK02_ROOM?trackTwoCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM)):id):id;
+    const recoverTrack=trackResume!==id;
+    if(recoverTrack)id=this.save.room=this.save.saveId=trackResume;
     const stepNeighbors={rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)};
     const satchelNeighbors={step:getRoom(STEP_ROOM),satchel:getRoom(SATCHEL_ROOM)};
     const shearsNeighbors={satchel:getRoom(SATCHEL_ROOM),shears:getRoom(SHEARS_ROOM)};
@@ -1226,6 +1246,8 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(trackTwoPair(def,next))return trackAllows(this.save)&&trackTwoLinked(def.id===PAMIR_TRACK_ROOM?def:next,def.id===PAMIR_TRACK02_ROOM?def:next);
+        if(trackPair(def,next))return trackAllows(this.save)&&trackLinked(def.id===WATCH_REAR_ROOM?def:next,def.id===PAMIR_TRACK_ROOM?def:next);
         const ashtWheel=ashtWheelPair(def,next);
         if(ashtWheel)return wheelAllows(this.save)&&ashtWheelLinked(def.id===ASHT_WHEEL_ROOM?def:next,def.id===ASHT_WHEEL_ROOM?next:def,ashtWheel);
         if(moorPair(def,next))return moorAllows(this.save)&&
@@ -1546,7 +1568,7 @@ export class Play implements Scene, PlayerHost {
     this.cam.snap(p.cx, p.cy);
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
-    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverNet || recoverCotton || recoverMoor || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverAshtWheel || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverChime || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
+    if (recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverNet || recoverCotton || recoverMoor || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverTrack || recoverAshtWheel || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverChime || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
     if (!expedition && id === SHARIF_SHOP_ROOM && !this.save.flags[SHARIF_SHOP_OPEN]) {
       this.save.flags[SHARIF_SHOP_OPEN] = 1;
       this.autosave();
@@ -1845,6 +1867,14 @@ export class Play implements Scene, PlayerHost {
         b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;
         return;
       }
+    }
+    if(expedition&&!atlas&&!this.rush&&trackTwoPair(this.def,next)&&
+      (!trackAllows(this.save)||!trackTwoCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+    }
+    if(expedition&&!atlas&&!this.rush&&trackPair(this.def,next)&&
+      (!trackAllows(this.save)||!trackCrossing(this.def,next,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
+      b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
     }
     const ashtWheel=expedition&&!atlas&&!this.rush?ashtWheelPair(this.def,next):undefined;
     if(ashtWheel&&(!wheelAllows(this.save)||!ashtWheelCrossing(this.def,next,ashtWheel,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){
@@ -2718,7 +2748,9 @@ export class Play implements Scene, PlayerHost {
       expeditionResonanceLiftArchitecture(this.def) ?? expeditionSharifArchArchitecture(this.def) ??
       expeditionSharifShopArchitecture(this.def) ?? waterGaugeSillArchitecture(this.def) ?? fannOilerArchitecture(this.def) ?? lakeRiggerArchitecture(this.def) ?? lakeSpyglassArchitecture(this.def) ?? flumeArchitecture(this.def):undefined;
     const roomArt = resonanceArt || underArt || ashtTrailArt || nativeForkArt || heartArt || oxbowArt || denArt || galleryArt || (expedition && (stairArchitecture(this.def) ?? watchArchitecture(this.def) ?? yardArchitecture(this.def) ?? hallArchitecture(this.def) ?? (!atlas ? frescoHallArchitecture(this.def) : undefined) ?? shrineArchitecture(this.def) ?? courtArchitecture(this.def) ?? templeArchitecture(this.def) ?? railArchitecture(this.def) ?? daylightArchitecture(this.def) ?? (!atlas ? measureWorkshopArchitecture(this.def) ?? measurePivotArchitecture(this.def) : undefined) ?? marketArchitecture(this.def) ?? cryptArchitecture(this.def) ?? bronzeArchitecture(this.def) ?? deepRuinArchitecture(this.def) ?? edictArchitecture(this.def) ?? clothVaultArchitecture(this.def) ?? westGateArchitecture(this.def) ?? gateInsideArchitecture(this.def) ?? cisternArchitecture(this.def) ?? namesArchitecture(this.def) ?? caveMouthArchitecture(this.def) ?? crystalGalleryArchitecture(this.def) ?? (!atlas ? dripArchitecture(this.def) ?? undergroundPoolArchitecture(this.def) ?? chasmArchitecture(this.def) : undefined) ?? wingSanctuaryArchitecture(this.def) ?? fannMazeArchitecture(this.def) ?? fannRootsArchitecture(this.def) ?? fannAscentArchitecture(this.def) ?? fannGalleryArchitecture(this.def) ?? (!atlas && (expeditionReedSeaArchitecture(this.def) ?? expeditionTugaiEdgeArchitecture(this.def) ?? expeditionSurveyLookoutArchitecture(this.def) ?? expeditionPamirScreeArchitecture(this.def) ?? expeditionObservatoryArchitecture(this.def) ?? expeditionDomeEavesArchitecture(this.def) ?? expeditionPamirPeakArchitecture(this.def) ?? expeditionPamirChasmArchitecture(this.def) ?? expeditionReliefShelterArchitecture(this.def) ?? expeditionReturnVaneArchitecture(this.def) ?? expeditionReliefWinchArchitecture(this.def) ?? expeditionWindLedgeArchitecture(this.def) ?? expeditionWatchBoardArchitecture(this.def) ?? ordinaryLadderArchitecture(this.def) ?? waterlineRockArchitecture(this.def) ?? fannEchoArchitecture(this.def) ?? fannWellArchitecture(this.def) ?? fannDarkArchitecture(this.def) ?? fannDrainArchitecture(this.def) ?? fannSiphonArchitecture(this.def) ?? fannBellowsArchitecture(this.def))))) || pamirArchitecture(this.def.id, expedition);
-    const sumpArt=expedition&&!atlas&&!this.rush?fannSumpArchitecture(this.def,getRoom(FANN_SUMP_ROOM),getRoom(FANN_BELLOWS_ROOM),roomArt||undefined):roomArt;
+    const trackArt=expedition&&!atlas&&!this.rush&&this.def.id!==WATCH_REAR_ROOM?pamirTrackArchitecture(this.def,getRoom(WATCH_REAR_ROOM),getRoom(PAMIR_TRACK_ROOM),roomArt||undefined):roomArt;
+    const gustArt=expedition&&!atlas&&!this.rush?pamirTrackGustArchitecture(this.def,getRoom(PAMIR_TRACK_ROOM),getRoom(PAMIR_TRACK02_ROOM),trackArt||undefined):trackArt;
+    const sumpArt=expedition&&!atlas&&!this.rush?fannSumpArchitecture(this.def,getRoom(FANN_SUMP_ROOM),getRoom(FANN_BELLOWS_ROOM),gustArt||undefined):gustArt;
     const toolsArt=expedition&&!atlas&&!this.rush?fannToolsArchitecture(this.def,getRoom(FANN_TOOLS_ROOM),getRoom(FANN_SUMP_ROOM),sumpArt||undefined):sumpArt;
     const pipeArt=expedition&&!atlas&&!this.rush?fannPipeArchitecture(this.def,getRoom(FANN_PIPE_ROOM),{tools:getRoom(FANN_TOOLS_ROOM),siphon:getRoom(FANN_SIPHON_ROOM)},toolsArt||undefined):toolsArt;
     const chainArt=expedition&&!atlas&&!this.rush?fannChainArchitecture(this.def,getRoom(FANN_CHAIN_ROOM),getRoom(FANN_BUCKET_ROOM),pipeArt||undefined):pipeArt;
@@ -2792,6 +2824,9 @@ export class Play implements Scene, PlayerHost {
         ?expeditionPamirRoadArchitecture(this.def)??expeditionPamirIceArchitecture(this.def)??expeditionPamirGlacierArchitecture(this.def)??expeditionPamirCampArchitecture(this.def)??
           (this.def.id===WATCH_REAR_ROOM?expeditionWatchBeaconBraces(this.def,getRoom(OBSERVATORY_BEACON_ROOM)):undefined)
         :undefined);
+    // Rear retains the legacy scenery plan and its paired Beacon braces.
+    if(expedition&&!atlas&&!this.rush&&this.def.id===WATCH_REAR_ROOM)
+      scene.architecture=pamirTrackArchitecture(this.def,getRoom(WATCH_REAR_ROOM),getRoom(PAMIR_TRACK_ROOM),scene.architecture);
     if(expedition&&!atlas&&!this.rush&&this.def.id===TURN_PLATFORM_ROOM)
       scene.architecture??=expeditionTurnSaddleBraces(this.def,getRoom(WATCH_SADDLE_ROOM));
     if(expedition&&!atlas&&!this.rush&&this.def.id===TUGAI_CAMP_ROOM)

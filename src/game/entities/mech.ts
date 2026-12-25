@@ -1,3 +1,7 @@
+import {PAMIR_TRACK02_ROOM} from '../../world/pamir-track02-route';
+import {trackTwoGateFace,trackTwoGateProof} from '../../story/expedition-pamir-track-two-route';
+import {PAMIR_TRACK_ROOM,PAMIR_TRACK_GATE} from '../../world/pamir-track-route';
+import {trackGateProof,trackGateFace,trackLeopardWon} from '../../story/expedition-pamir-track-route';
 import {LAKE_CHIME_ROOM,LAKE_CHIME_GATE} from '../../world/lake-chime-route';
 import {lakeChimeGateProof,lakeChimeHatch,type ChimeNeighbors} from '../../story/expedition-lake-chime-route';
 import {BIRD_ROOM} from '../../world/bird-route';
@@ -101,7 +105,7 @@ import { isAuthoredWindLedge } from '../../world/expedition-wind-ledge';
 import { isWatchGullyRule, watchGullyPasses } from '../../world/watch-gully-seam';
 import { isAuthoredTurnPlatform } from '../../world/expedition-turn-platform';
 import { isAuthoredSnowBowl } from '../../world/expedition-snow-bowl';
-import { isAuthoredWatchRear } from '../../world/expedition-watch-rear';
+import { isAuthoredWatchRear,WATCH_REAR_ROOM } from '../../world/expedition-watch-rear';
 import { isAuthoredWindWhistle } from '../../world/expedition-wind-whistle';
 import { isAuthoredFabricSail } from '../../world/expedition-fabric-sail';
 import { isAuthoredStoneShelter, shelterSailUnlocked, STONE_SHELTER_SAIL_GATE } from '../../world/expedition-stone-shelter';
@@ -232,6 +236,12 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===PAMIR_TRACK_GATE){
+        const two=trackTwoGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK_ROOM),getRoom(PAMIR_TRACK02_ROOM));
+        if(two!==undefined)return two;
+        const track=trackGateProof(p.def,flag,p.save,at,getRoom(WATCH_REAR_ROOM),getRoom(PAMIR_TRACK_ROOM));
+        if(track!==undefined)return track;
+      }
       if(flag===LAKE_CHIME_GATE){
         const chime=lakeChimeGateProof(p.def,flag,p.save,at,chimeNeighbors());
         if(chime!==undefined)return chime;
@@ -445,7 +455,10 @@ export class Gate extends Entity {
         ashtWheelHatch(p.def,[this.x/TILE,this.y/TILE],ashtWheelNeighbors())===true;
       const chimeHatch=this.flag===LAKE_CHIME_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&
         lakeChimeHatch(p.def,[this.x/TILE,this.y/TILE],chimeNeighbors())===true;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const trackFace=this.flag===PAMIR_TRACK_GATE&&expedition&&!atlas&&!p.rush&&
+        (trackGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(WATCH_REAR_ROOM),getRoom(PAMIR_TRACK_ROOM))===true||
+          trackTwoGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK_ROOM),getRoom(PAMIR_TRACK02_ROOM))===true);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -522,7 +535,10 @@ export class Gate extends Entity {
               ashtWheelHatch(p.def,[this.x/TILE,this.y/TILE],ashtWheelNeighbors())===true;
             const chime=this.flag===LAKE_CHIME_GATE&&expedition&&!atlas&&!p.rush&&
               lakeChimeHatch(p.def,[this.x/TILE,this.y/TILE],chimeNeighbors())===true;
-            const lit = (wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
+            const track=this.flag===PAMIR_TRACK_GATE&&expedition&&!atlas&&!p.rush&&
+              (trackGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(WATCH_REAR_ROOM),getRoom(PAMIR_TRACK_ROOM))===true||
+          trackTwoGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK_ROOM),getRoom(PAMIR_TRACK02_ROOM))===true);
+            const lit = track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
             ctx.fillStyle = '#111622';
             ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);
             ctx.fillStyle = lit ? '#6ee3bd' : '#d5855e';

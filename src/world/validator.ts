@@ -1,3 +1,5 @@
+import {PAMIR_TRACK_LAYOUT as TRACK_LAYOUT,isAuthoredPamirTrack} from './pamir-track-route';
+import {replayTrackSled} from './pamir-track-replay';
 import {lakeDoorHookMounted,LAKE_DOOR_ROOM_PROOF} from '../story/expedition-lake-door-route';
 import { REED_LAYOUT,isAuthoredReedBundles } from './reed-bundles-route';
 import { SPLIT_LAYOUT } from './split-route';
@@ -1656,6 +1658,19 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       const ready=g.node(ri,'post',lever.x,lever.y);
       g.edge(from,ready);g.edge(ready,to);
     }
+  });
+
+  // The forward trail is reached by the real sled and folding deck, not a
+  // static rail or a free graph edge. Both endpoints must be actual standing
+  // nodes; replay the complete local runtime from the grounded winch.
+  if(ab.has('hook')&&keys.has('flag:boss:leopard'))vrooms.forEach((r,ri)=>{
+    if(!isAuthoredPamirTrack(r.def))return;
+    const [sx,sy]=TRACK_LAYOUT.control,[mx,my]=TRACK_LAYOUT.marker;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(from===undefined||to===undefined)return;
+    const {map}=parseRoom(r.def);
+    grids[ri]!.forEach((v,i)=>{if(v===1)map.set(i%r.w,Math.floor(i/r.w),T.SOLID);});
+    if(replayTrackSled(r.def,map,ab,(r.def.wind??0)*gust))g.edge(from,to);
   });
 
   // прогулка влево/вправо

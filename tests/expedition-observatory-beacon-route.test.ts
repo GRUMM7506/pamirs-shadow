@@ -200,7 +200,13 @@ test('authored Beacon is exactly two body-clear seams with reciprocal canonical 
     expect(map.get(x,y),`${x},${y}`).toBe(active?T.EMPTY:T.SOLID);
   }
   expect(get('p_watch_saddle')).toBeDefined(); // separate room; no Beacon edge opened
-  expect(get('p_lens')).toBeUndefined();
+  // Optics is now a separate real authored route; neither of its
+  // reciprocal mouths belongs to the Beacon's two openings above.
+  const {opticsShaftLinked}=await import('../src/story/expedition-optics-shaft-checkpoint');
+  const lens=get('p_lens');
+  expect(lens?.footprint).toEqual(['11','01','01','01','11','01']);
+  expect(opticsShaftLinked(lens,get('p_whistle'),'whistle')).toBe(true);
+  expect(opticsShaftLinked(lens,get('p_star'),'star')).toBe(true);
   expect(observatoryBeaconLinked(g,d)).toBe(true);
   expect(d.ents?.filter(e=>e.type==='gate').map(e=>e.flag)).toEqual([O.shutter,OBSERVATORY_BACK_GATE]);
   for(const [from,to,i,j,need] of [

@@ -145,7 +145,7 @@ test('the pocket is windless, and the three timed captions/chirps are local and 
   expect(state.autosave).not.toHaveBeenCalled();
 });
 
-test('installed Sail, Whistle, Bowl and Rear have only their paired openings; Lens and Turn stay sealed',async()=>{
+test('installed Sail, Whistle, Bowl and Rear preserve their paired openings and later exact reciprocal mouths',async()=>{
   const { EXPEDITION }=await import('../src/world/expedition');
   const { previewOpenings }=await import('../src/world/preview-passages');
   const sail=EXPEDITION.find(r=>r.id==='p_sail')!,whistle=EXPEDITION.find(r=>r.id==='p_whistle')!;
@@ -159,5 +159,24 @@ test('installed Sail, Whistle, Bowl and Rear have only their paired openings; Le
     expect(p).toHaveLength(4);
     expect(p.every(o=>!o.verticalTravel&&o.gates.join('|')===WIND_WHISTLE_GATE)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>['p_lens','p_turn','p_track_01','p_star_beacon'].includes(r.id))).toBe(false);
+  // Later authored rooms used to be intentionally absent. Confirm their
+  // actual reciprocal mouths rather than retaining the obsolete absence check.
+  const by=(id:string)=>EXPEDITION.find(r=>r.id===id)!;
+  for(const [a,b,i,j,count,vertical,gate] of [
+    ['p_lens','p_whistle',2,0,4,false,'design:lens'],
+    ['p_whistle','p_lens',-1,1,4,false,'design:lens'],
+    ['p_back','p_turn',2,10,3,true,WIND_WHISTLE_GATE],
+    ['p_turn','p_back',5,-1,3,true,WIND_WHISTLE_GATE],
+    ['p_back','p_star_beacon',0,6,4,false,'all:boss:leopard,p_observatory_shutter'],
+    ['p_star_beacon','p_back',2,1,4,false,'all:boss:leopard,p_observatory_shutter'],
+    ['p_back','p_track_01',4,1,4,false,'all:ab:hook,boss:leopard'],
+    ['p_track_01','p_back',-1,0,4,false,'all:ab:hook,boss:leopard'],
+    ['p_track_01','p_track_02',2,2,4,false,'all:ab:hook,boss:leopard'],
+    ['p_track_02','p_track_01',-1,1,4,false,'all:ab:hook,boss:leopard'],
+  ] as const){
+    const openings=previewOpenings(by(a),by(b),i,j);
+    expect(openings).toHaveLength(count);
+    expect(openings.every(o=>o.verticalTravel===vertical&&o.gates.join('|')===gate)).toBe(true);
+  }
+  expect(EXPEDITION.some(r=>['p_track_03','p_rope'].includes(r.id))).toBe(false);
 });

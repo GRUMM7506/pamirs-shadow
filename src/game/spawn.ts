@@ -1,3 +1,7 @@
+import {PAMIR_TRACK02_LAYOUT} from '../world/pamir-track02-route';
+import {PamirTrackGust,trackGustMounted} from './entities/pamir-track-gust';
+import {PAMIR_TRACK_LAYOUT} from '../world/pamir-track-route';
+import {PamirTrackTrial,trackTrialMounted} from './entities/pamir-track-trial';
 import {LAKE_CHIME_LAYOUT} from '../world/lake-chime-route';
 import {LakeChimeTrial,lakeChimeMounted} from './entities/lake-chime-trial';
 import {ASHT_WHEEL_LAYOUT} from '../world/asht-wheel-route';
@@ -190,6 +194,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'pamirTrackGust': {
+      const [sx,sy]=PAMIR_TRACK02_LAYOUT.first;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='pamirTrackGust').length!==1||!trackGustMounted(p))return null;
+      return new PamirTrackGust();
+    }
+    case 'pamirTrackTrial': {
+      const [sx,sy]=PAMIR_TRACK_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='pamirTrackTrial').length!==1||!trackTrialMounted(p))return null;
+      return new PamirTrackTrial(p);
+    }
     case 'lakeChimeTrial': {
       const [sx,sy]=LAKE_CHIME_LAYOUT.receiver;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||

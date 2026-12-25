@@ -1,3 +1,4 @@
+import {PAMIR_TRACK_GATE,PAMIR_TRACK_LAYOUT as T} from './pamir-track-route';
 import {OBSERVATORY_BACK_GATE,observatoryBackReady} from './observatory-beacon-route';
 import { build } from './expedition-build';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
@@ -33,8 +34,9 @@ const rooms:readonly Box[]=[
   [40,119,72,129],[68,123,84,164],[64,158,86,164],
 ];
 
-function stoneFor(turn:boolean,beacon:boolean):Box[] {
-  const air=[...rooms,...(turn?[[73,165,76,168]] as Box[]:[]),...(beacon?[[31,105,39,112]] as Box[]:[])];
+function stoneFor(turn:boolean,beacon:boolean,track:boolean):Box[] {
+  const air=[...rooms,...(turn?[[73,165,76,168]] as Box[]:[]),...(beacon?[[31,105,39,112]] as Box[]:[]),
+    ...(track?[[28,10,44,15],[45,7,62,12],[63,10,82,15],[83,7,96,12],[97,5,118,10],[104,11,112,27],[104,23,118,27]] as Box[]:[])];
   const stone:Box[]=[];
   for(let y=1;y<10*CELL_H-1;y++){
     const fill=(x:number)=>WATCH_REAR_MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'
@@ -53,7 +55,7 @@ function sides(floors:readonly number[],left:readonly [number,number],right:read
   return floors.map((f,i)=>[...(i%2===0?left:right),f]);
 }
 
-export function makeWatchRear(bowlLink=false,turnLink=false,beaconLink=false):RoomDef {
+export function makeWatchRear(bowlLink=false,turnLink=false,beaconLink=false,trackLink=false):RoomDef {
   const openings:Box[]=[], ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
     // The two poles meet the upper deck at f11; no free-floating banner.
@@ -91,9 +93,14 @@ export function makeWatchRear(bowlLink=false,turnLink=false,beaconLink=false):Ro
     ents.push({type:'gate',x,y:t,h:b-t+1,flag:OBSERVATORY_BACK_GATE,style:'shutter'},
       {type:'observatory',x:36,y:112,part:'marker'});
   }
+  if(trackLink){
+    const [x,t,b]=T.back;
+    openings.push([x,t,x,b]);
+    ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:PAMIR_TRACK_GATE,style:'stone'});
+  }
   return build(WATCH_REAR_ROOM,'Тыл дозора',24,-16,[...WATCH_REAR_MASK],{
     piers:[],sealBoundaries:true,
-    blocks:[...stoneFor(turnLink,beaconLink),[14,11,17,15]],
+    blocks:[...stoneFor(turnLink,beaconLink,trackLink),[14,11,17,15]],
     steps:[
       ...sides(a.north,[14,22],[20,27]),
       ...sides(a.middle,[39,48],[46,55]),
@@ -101,6 +108,7 @@ export function makeWatchRear(bowlLink=false,turnLink=false,beaconLink=false):Ro
       ...sides(a.south.slice(0,-1),[68,77],[75,84]),[75,86,161],
       ...(turnLink?[[...a.turnCatch]] as Span[]:[]),
       ...(beaconLink?[[40,44,113],[40,44,116]] as Span[]:[]),
+      ...(trackLink?[[...T.backFirst] as Span,[...T.backReturn] as Span,...T.backShaft.treads.slice(0,-1).map((f):Span=>[T.backShaft.span[0],T.backShaft.span[1],f])]:[]),
     ],
     openings,
   },ents,{
