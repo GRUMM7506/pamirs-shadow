@@ -1,3 +1,7 @@
+import {PAMIR_TRACK04_ROOM} from '../../world/pamir-track04-route';
+import {trackFourGateFace,trackFourGateProof} from '../../story/expedition-pamir-track-four-route';
+import {PAMIR_TRACK03_ROOM} from '../../world/pamir-track03-route';
+import {trackThreeGateFace,trackThreeGateProof} from '../../story/expedition-pamir-track-three-route';
 import {PAMIR_TRACK02_ROOM} from '../../world/pamir-track02-route';
 import {trackTwoGateFace,trackTwoGateProof} from '../../story/expedition-pamir-track-two-route';
 import {PAMIR_TRACK_ROOM,PAMIR_TRACK_GATE} from '../../world/pamir-track-route';
@@ -237,6 +241,10 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
       if(flag===PAMIR_TRACK_GATE){
+        const four=trackFourGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM));
+        if(four!==undefined)return four;
+        const three=trackThreeGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM));
+        if(three!==undefined)return three;
         const two=trackTwoGateProof(p.def,flag,p.save,at,getRoom(PAMIR_TRACK_ROOM),getRoom(PAMIR_TRACK02_ROOM));
         if(two!==undefined)return two;
         const track=trackGateProof(p.def,flag,p.save,at,getRoom(WATCH_REAR_ROOM),getRoom(PAMIR_TRACK_ROOM));
@@ -457,7 +465,9 @@ export class Gate extends Entity {
         lakeChimeHatch(p.def,[this.x/TILE,this.y/TILE],chimeNeighbors())===true;
       const trackFace=this.flag===PAMIR_TRACK_GATE&&expedition&&!atlas&&!p.rush&&
         (trackGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(WATCH_REAR_ROOM),getRoom(PAMIR_TRACK_ROOM))===true||
-          trackTwoGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK_ROOM),getRoom(PAMIR_TRACK02_ROOM))===true);
+          trackTwoGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK_ROOM),getRoom(PAMIR_TRACK02_ROOM))===true||
+          trackThreeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM))===true||
+          trackFourGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM))===true);
       const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
@@ -537,7 +547,9 @@ export class Gate extends Entity {
               lakeChimeHatch(p.def,[this.x/TILE,this.y/TILE],chimeNeighbors())===true;
             const track=this.flag===PAMIR_TRACK_GATE&&expedition&&!atlas&&!p.rush&&
               (trackGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(WATCH_REAR_ROOM),getRoom(PAMIR_TRACK_ROOM))===true||
-          trackTwoGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK_ROOM),getRoom(PAMIR_TRACK02_ROOM))===true);
+          trackTwoGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK_ROOM),getRoom(PAMIR_TRACK02_ROOM))===true||
+          trackThreeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM))===true||
+          trackFourGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM))===true);
             const lit = track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
             ctx.fillStyle = '#111622';
             ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);

@@ -30,7 +30,7 @@ export async function trackOneEarnedDeck(page:Page,fromRear=false){
  return j;
 }
 export function trackTwoRead(page:Page,rects:readonly Rect[]=[],render=false){
- return page.evaluate(({rects,render,TRACK3,ROPE})=>{
+ return page.evaluate(({rects,render,ROPE})=>{
   const g=(window as unknown as W).__game,p=g.scene as Play,h=p.player;
   if(render)g.render(1);
   const a=p.ents.find(e=>'turnWitness'in e&&'foldProgress'in e) as PamirTrackGust|undefined;
@@ -46,8 +46,8 @@ export function trackTwoRead(page:Page,rects:readonly Rect[]=[],render=false){
    tiles:rects.map(([x,y,w,h])=>Array.from({length:w*h},(_,i)=>p.map.get(x+i%w,y+Math.floor(i/w)))),
    preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null,
    toast:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,stops:(p.def.ents??[]).filter(e=>e.type==='save').length,
-   futureMarkers:p.ents.filter(e=>'to'in e&&(e.to===TRACK3||e.to===ROPE)).length};
- },{rects,render,TRACK3,ROPE});
+   futureMarkers:p.ents.filter(e=>'to'in e&&e.to===ROPE).length};
+ },{rects,render,ROPE});
 }
 export type TrackTwoState=Awaited<ReturnType<typeof trackTwoRead>>;
 export async function untilTwo(j:TrackNative,keys:string[],want:(s:TrackTwoState)=>boolean,limit:number,stroke:Stroke=j.drive,step=3){

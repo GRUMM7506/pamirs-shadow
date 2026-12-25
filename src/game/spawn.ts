@@ -1,3 +1,7 @@
+import {PamirTrackOverhang,trackOverhangMounted} from './entities/pamir-track-overhang';
+import {PAMIR_TRACK04_LAYOUT} from '../world/pamir-track04-route';
+import {PAMIR_TRACK03_LAYOUT} from '../world/pamir-track03-route';
+import {PamirTrackGlove,trackGloveMounted} from './entities/pamir-track-glove';
 import {PAMIR_TRACK02_LAYOUT} from '../world/pamir-track02-route';
 import {PamirTrackGust,trackGustMounted} from './entities/pamir-track-gust';
 import {PAMIR_TRACK_LAYOUT} from '../world/pamir-track-route';
@@ -194,6 +198,18 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'pamirTrackOverhang': {
+      const [sx,sy]=PAMIR_TRACK04_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='pamirTrackOverhang').length!==1||!trackOverhangMounted(p))return null;
+      return new PamirTrackOverhang(p);
+    }
+    case 'pamirTrackGlove': {
+      const [sx,sy]=PAMIR_TRACK03_LAYOUT.control;
+      if(!expedition||atlas||p.rush||x!==sx||y!==sy||
+        p.def.ents?.filter(e=>e.type==='pamirTrackGlove').length!==1||!trackGloveMounted(p))return null;
+      return new PamirTrackGlove();
+    }
     case 'pamirTrackGust': {
       const [sx,sy]=PAMIR_TRACK02_LAYOUT.first;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||

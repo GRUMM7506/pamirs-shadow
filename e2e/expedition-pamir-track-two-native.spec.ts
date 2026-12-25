@@ -60,14 +60,14 @@ for(const missing of ['hook','leopard'] as const)test('193: actual earned sled r
  expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
 });
 
-test('193: actual previous earned deck leads to genuine gust room; Hook-only cannot bypass old trial via net, safe reciprocal even after sled reset and future Track Three/Rope sealed',async({page},info)=>{
+test('193: actual previous earned deck leads to genuine gust room; Hook-only cannot bypass old trial via net, safe reciprocal even after sled reset and new strict Track Three roof and future Rope sealed',async({page},info)=>{
  await watchNetWrites(page);const j=await trackOneEarnedDeck(page,true),raw=await netRaw(page),writes=await netWrites(page);
  const before=await trackTwoRead(page,[FACES.one,FACES.rope],true);
  expect(before).toMatchObject({room:TRACK,f:40,...safeTrack,abilities:['hook'],stops:0});
  expect(before.tiles).toEqual([rawOpen(FACES.one),Array(4).fill(T.SOLID)]);expect(before.gates).toContainEqual(trackGate(FACES.one,false));
  await trackOneToTwo(j);const entered=await trackTwoRead(page,[FACES.two,FACES.track03],true);
  expect(entered).toMatchObject({room:TRACK2,f:28,...safeTrack,abilities:['hook'],shape:'0011/1110',stops:0,actor:twoInitial,futureMarkers:0});
- expect(entered.tiles).toEqual([rawOpen(FACES.two),Array(4).fill(T.SOLID)]);expect(entered.gates).toContainEqual(trackGate(FACES.two,false));
+ expect(entered.tiles).toEqual([rawOpen(FACES.two),rawOpen(FACES.track03)]);expect(entered.gates).toContainEqual(trackGate(FACES.two,false));expect(entered.gates).toContainEqual(trackGate(FACES.track03,false));
  expect(entered.visits).toContain(TRACK2);expect(entered.visits).not.toContain(TRACK3);expect(entered.visits).not.toContain(ROPE);
  await captureTrack(j,info,'193-actual-first-gust-room-arrival');
  await twoToOne(j);expect(await trackRead(page)).toMatchObject({room:TRACK,f:45,...safeTrack,actor:{phase:'idle',deckOpen:false,released:false}});
