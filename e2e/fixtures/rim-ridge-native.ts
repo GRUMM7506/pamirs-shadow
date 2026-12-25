@@ -22,14 +22,14 @@ export async function roadBoot(page:Page,extra:Partial<SaveData>={}){
  const j=await bootRigger(page,{room:ROAD,saveId:ROAD,abilities:['wall','swim','double'],bosses:['serpent','dev','nahang','bronze','dark'],visited:[...OLD_VISITS,ROAD],flags:{v_upper_lantern:1,'design:net':1},...extra});await j.boot();return j;
 }
 export type RidgeTrial={gripTicks:number;wallJumps:number;gapWitness:boolean;earned:boolean;crumbleProgress:number;crumb:{active:boolean}};
-export type Capricorn={phase:string;remaining:number;progress:number;tier:number;awake:boolean;lockedBait:boolean;crackWitness:boolean;nativeHits:number;nativePogos:number;crackCharges:number;missedCharges:number;victorious:boolean;rewardClaimed:boolean;hp:number;maxHp:number;cx:number;cy:number};
+export type Capricorn={phase:string;active:boolean;timer:number;chargeDirection:number;crackCharges:number;actualHits:number;pogoHits:number;earned:boolean;claimed:boolean;hp:number;maxHp:number;cx:number;cy:number};
 export async function ridgeRead(page:Page){
  const base=await trackTenRead(page);
  const local=await page.evaluate(()=>{const p=(window as unknown as W).__game.scene as Play;
   const a=p.ents.find(e=>'gripTicks'in e&&'gapWitness'in e) as unknown as RidgeTrial|undefined;
-  const b=p.ents.find(e=>'lockedBait'in e&&'crackCharges'in e) as unknown as Capricorn|undefined;
+  const b=p.ents.find(e=>'actualHits'in e&&'crackCharges'in e) as unknown as Capricorn|undefined;
   return {trial:a?{gripTicks:a.gripTicks,wallJumps:a.wallJumps,gapWitness:a.gapWitness,earned:a.earned,crumbleProgress:a.crumbleProgress,crumbleActive:a.crumb.active}:null,
-   boss:b?{phase:b.phase,remaining:b.remaining,progress:b.progress,tier:b.tier,awake:b.awake,lockedBait:b.lockedBait,crackWitness:b.crackWitness,nativeHits:b.nativeHits,nativePogos:b.nativePogos,crackCharges:b.crackCharges,missedCharges:b.missedCharges,victorious:b.victorious,rewardClaimed:b.rewardClaimed,hp:b.hp,maxHp:b.maxHp,cx:b.cx/16,cy:b.cy/16}:null,
+   boss:b?{phase:b.phase,timer:b.timer,chargeDirection:b.chargeDirection,awake:b.active,nativeHits:b.actualHits,nativePogos:b.pogoHits,crackCharges:b.crackCharges,victorious:b.earned,rewardClaimed:b.claimed,hp:b.hp,maxHp:b.maxHp,cx:b.cx/16,cy:b.cy/16}:null,
    facing:p.player.facing,attackCd:p.attackCd,hitstop:p.hitstop};});
  return {...base,...local};
 }
@@ -59,22 +59,27 @@ export async function farReturn(j:TrackNative,h:Stroke){await untilTen(j,[L],s=>
 export async function endRoof(j:TrackNative,h:Stroke){await sixFine(j,74.5,8,h);for(const f of [5,3])await sixHop(j,74.5,f,h);}
 export async function endControl(j:TrackNative,h:Stroke){await sixFine(j,74.5,30,h);for(const f of [27,24,21,18,15,12])await sixHop(j,74.5,f,h);await sixFine(j,73.5,12,h);await h([],2);await untilTen(j,[J],s=>s.f<=10.95,50,h,1);await untilTen(j,[L,J],s=>s.x<=71.5,70,h,1);await stay(j,h,11);await sixFine(j,68.5,11,h);}
 export async function endReturn(j:TrackNative,h:Stroke){await untilTen(j,[R],s=>s.x>=74.5,150,h,1);await stay(j,h,12);await sixFine(j,74.5,12,h);for(const f of [15,18,21,24,27,30,32])await drop(j,h,f);await down(j,h,ROAD,3);for(const f of [5,8])await drop(j,h,f);}
-/** Actual ordinary sword fallback; never changes boss state, HP, timing, or player position. */
-export async function startCapricorn(j:TrackNative,h:Stroke){await sixFine(j,68.5,11,h);await pressUp(j,h);expect((await ridgeRead(j.page)).boss).toMatchObject({awake:true,victorious:false});}
-export async function baitCapricorn(j:TrackNative,h:Stroke){await sixFine(j,45.5,11,h);await waitRidge(j,h,[],s=>s.boss?.phase==='scratch'&&s.boss.lockedBait,250);}
-export async function swordCapricorn(j:TrackNative,h:Stroke,witness?:(name:string)=>Promise<void>){
- let s=await ridgeRead(j.page);const initial=s.boss?.hp??0;expect(initial).toBeGreaterThan(0);
- for(let cycle=0;cycle<12&&!s.boss?.victorious;cycle++){
-  await baitCapricorn(j,h);if(witness&&cycle===0)await witness('actual-scratch-locked-crack');
-  await sixFine(j,43.2,11,h);await h([R],1);await h([],3);
-  s=await waitRidge(j,h,[],v=>v.boss?.phase==='stagger'||v.boss?.phase==='open',140);if(witness&&cycle===0)await witness('actual-crack-stagger');
-  for(let n=0;n<180&&!s.boss?.victorious&&(s.boss?.phase==='stagger'||s.boss?.phase==='open');n++){
-   if(s.attackCd<=0&&s.hitstop===0){await h([A],1);await h([],1);}else await h([],1);s=await ridgeRead(j.page);
-  }
-  if(!s.boss?.victorious){await waitRidge(j,h,[],v=>v.boss?.phase==='recover'||v.boss?.phase==='idle'||v.boss?.phase==='scratch',120);s=await ridgeRead(j.page);}
+/** Real ordinary sword fallback, same observed native motion as shared graph controller. */
+export async function startCapricorn(j:TrackNative,h:Stroke){await sixFine(j,68.5,11,h);await h([],3);await h([U],1);expect((await ridgeRead(j.page)).boss).toMatchObject({awake:true,victorious:false});}
+export async function approachCapricorn(j:TrackNative,h:Stroke,witness?:(name:string)=>Promise<void>){
+ let s=await ridgeRead(j.page),jumped=false,jumpHold=0;
+ for(let t=0;t<220&&s.x>41.5;t++){
+  if(s.boss?.phase==='scratch'&&s.boss.chargeDirection===1&&s.boss.timer>=22&&!jumped){jumped=true;jumpHold=34;if(witness)await witness('actual-eastward-scratch');await h([L,J],1);}else await h(jumpHold-->0?[L,J]:[L],1);s=await ridgeRead(j.page);
  }
- expect(s.boss).toMatchObject({victorious:true,hp:0});expect(s.boss?.nativeHits).toBeGreaterThan(0);expect(s.boss?.crackCharges).toBeGreaterThan(0);return s;
+ expect(jumped).toBe(true);await sixFine(j,41.5,11,h);
+}
+export async function swordCapricorn(j:TrackNative,h:Stroke,witness?:(name:string)=>Promise<void>){
+ await approachCapricorn(j,h,witness);let s=await ridgeRead(j.page),pressed=false,firstOpen=false,firstCharge=false;
+ for(let t=0;t<4000&&!s.boss?.victorious;t++){
+  expect(s.boss?.awake,JSON.stringify(s)).toBe(true);
+  if(witness&&s.boss?.phase==='charge'&&!firstCharge){firstCharge=true;await witness('actual-native-charge');}
+  if(witness&&s.boss?.phase==='open'&&!firstOpen){firstOpen=true;await witness('actual-crack-open');}
+  const target=s.boss?.phase==='open'?(s.boss.cx-2):41.5,dx=target-s.x;let keys:string[]=Math.abs(dx)>.2?[dx>0?R:L]:[];
+  if(s.boss?.phase==='open'&&Math.abs(dx)<.5&&s.ground&&s.f===11&&s.vy>=0&&s.attackCd<=0&&s.hitstop===0&&!pressed){if(s.facing===1){keys=[A];pressed=true;}else keys=[R];}else pressed=false;
+  await h(keys,1);s=await ridgeRead(j.page);
+ }
+ expect(s.boss).toMatchObject({victorious:true,hp:0});expect(s.boss?.nativeHits).toBeGreaterThan(0);expect(s.boss?.crackCharges).toBeGreaterThan(0);console.log('Actual sword proof',JSON.stringify(s.boss));return s;
 }
 export async function pogoCapricorn(j:TrackNative,h:Stroke){
- await baitCapricorn(j,h);await sixHop(j,41.5,8,h);await waitRidge(j,h,[],s=>s.boss?.phase==='stagger',100);await waitRidge(j,h,[R],s=>s.x>=43.5&&!s.ground&&s.vy>0,100);await h([R,D,A],1);const s=await waitRidge(j,h,[R,D],s=>(s.boss?.nativePogos??0)>0,15);expect(s.boss?.phase).toBe('open');expect(s.vy).toBeLessThan(0);return s;
+ await approachCapricorn(j,h);await sixHop(j,41.5,8,h);await waitRidge(j,h,[],s=>s.boss?.phase==='stagger',250);await waitRidge(j,h,[R],s=>s.x>=43.5&&!s.ground&&s.vy>0,100);await h([R,D,A],1);const s=await waitRidge(j,h,[R,D],s=>(s.boss?.nativePogos??0)>0,15);expect(s.boss?.phase).toBe('open');expect(s.vy).toBeLessThan(0);return s;
 }
