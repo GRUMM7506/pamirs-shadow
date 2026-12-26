@@ -114,7 +114,7 @@ async function boot(page:Page,opts:Options={}) {
     return {room:p.def.id,x:p.player.cx/16,f:p.player.bottom/16,g:p.player.onGround,vy:p.player.body.vy,wet:p.player.inWater,
       hp:p.hp,light:p.light,lit:p.lighting,ending:p.save.ending,deaths:p.save.deaths,
       flags:p.save.flags,toast:p.toast?.text,pulse:s?.pulse,charge:s?.charge,shift:w?.shift,
-      watchStone:p.def.id!=='h_watch_change'||[13,14,15,16].every(x=>p.map.get(x,0)===1),
+      watchStone:p.def.id!=='h_watch_change'||([13,14,15,16].every(x=>p.map.raw(x,0)===0)&&p.ents.some(e=>'flag'in e&&e.flag==='all:ab:hook,h_hatch'&&e.x===13*16&&e.y===0&&(e as Gate).solid.active&&!(e as Gate).isOpen(p)&&p.map.solidRect(e.x+1,e.y+1,e.w-2,e.h-2))),
       wallStone:p.def.id!=='h_wall'||[6,7,8,9,10].every(y=>p.map.get(119,y)===1)
         &&[13,14,15,16].every(x=>p.map.get(x,33)===1),
       gateWestStone:p.def.id!=='h_gate'||[6,7,8,9,10].every(y=>p.map.get(0,y)===1),

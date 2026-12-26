@@ -31,7 +31,7 @@ export function windRoadGateProof(room:RoomDef,s:Progress,at:readonly[number,num
  if(room.id!==PAMIR_TRACK07_ROOM||at&&(at[0]!==L.prior[0]||at[1]!==L.prior[1]))return;
  return windRoadGateFace(room,[L.prior[0],L.prior[1]],road)===true&&(inbound||windRoadAllows(s));
 }
-export function windRoadArchive(s:SaveData,road:RoomDef|undefined,prior:RoomDef|undefined,rooted:boolean){
+export function windRoadArchive(s:Pick<SaveData,'flags'|'abilities'|'bosses'|'visited'>,road:RoomDef|undefined,prior:RoomDef|undefined,rooted:boolean){
  if(!rooted||!Array.isArray(s.visited)||!s.visited.includes(RIM_WIND_ROAD_ROOM)||!s.visited.includes(PAMIR_TRACK07_ROOM)||!windRoadAllows(s)||!windRoadLinked(road,prior))return false;
  const [x,y]=L.start,a=road?.ents?.filter(e=>e.type==='start')??[];return a.length===1&&a[0]?.x===x&&a[0]?.y===y&&road?.rows[y-1]?.[x]==='.'&&road.rows[y]?.[x]==='.'&&road.rows[y+1]?.[x]==='#';
 }

@@ -1,3 +1,5 @@
+import {windCacheLinked} from '../story/expedition-wind-cache-route';
+import {RIM_WIND_CACHE_LAYOUT as C} from './wind-rim-cache-route';
 import {TILE} from '../config';
 import {Input,BIT} from '../engine/input';
 import {type Solid,type Tilemap} from '../engine/tilemap';
@@ -14,11 +16,11 @@ import {openSeams} from './threshold';
 import {windRoadController} from './wind-road-input';
 // Actual native player and two native Anchor instances; preview witness never writes.
 // Wind multiplier exercises identical normalized timing with no, normal or reduced force.
-export function replayWindRoad(def:RoomDef,map:Tilemap,ab:Set<Ability>,windScale=1){
+export function replayWindRoad(def:RoomDef,map:Tilemap,ab:Set<Ability>,windScale=1,cache?:RoomDef){
  if(!isAuthoredRimWindRoad(def)||!ab.has('hook')||!Number.isFinite(windScale)||windScale<0||map.solids.length!==0||(def.ents??[]).filter(e=>e.type==='rimWindRoadTrial').length!==1||!(def.ents??[]).some(e=>e.type==='rimWindRoadTrial'&&e.x===L.control[0]&&e.y===L.control[1]))return false;
  const player=new Player(),input=new Input(),save={abilities:[...ab],bosses:['leopard'],flags:{} as Record<string,number>,coins:0,visited:[def.id]};let unsafe=false,writes=0;
  const p={def,map,player,input,save,slot:-1,disposablePreview:true,hp:5,time:0,deathT:0,respawnT:0,modal:null,game:{settings:{lang:'en'}},toastMsg:()=>{},autosave:()=>{writes++;},has:(a:Ability)=>ab.has(a),ents:[]} as unknown as Play;
- if(!windRoadMounted(p))return false;const actor=new RimWindRoadTrial();p.ents=[new Anchor(...L.first),new Anchor(...L.second),actor];
+ if(!windRoadMounted(p,cache))return false;const actor=new RimWindRoadTrial(cache);p.ents=[new Anchor(...L.first),new Anchor(...L.second),...(windCacheLinked(cache,def)?[new Anchor(...C.ring)]:[]),actor];
  const host:PlayerHost={map,input,has:a=>ab.has(a),anchors:()=>p.ents.filter(e=>e instanceof Anchor).map(e=>({x:e.cx,y:e.cy,active:windRoadRingAvailable(e.cx,e.cy,p.time)})),wind:()=>rimWindRoadWind(player.cx,player.cy,p.time)*windScale,current:()=>0,event:(e,x,y)=>{if(e==='hook')actor.recordHook(p,x,y);else if(e==='dash'||e==='walljump'||e==='djump'||e==='blink'||e==='pogo'||e==='hazard'||e==='deep')actor.recordInterruption(p);if(e==='hazard'||e==='deep'||e==='drown')unsafe=true;}};
  player.place((L.control[0]+.5)*TILE-player.body.w/2,(L.control[1]+1)*TILE-player.body.h);
  const step=(m:number)=>{p.time++;input.feed(m);player.update(host);actor.update(p);return !unsafe&&!map.solidRect(player.x,player.y,player.body.w,player.body.h);};
