@@ -60,8 +60,14 @@ function helmets(c:C,r:RoomDef):void{
  helmet(c,x-14,y-4,0);helmet(c,x+13,y-4,1);
  stroke(c,DARK,x-18,v-6,x+20,y+3,3);stroke(c,WOOD,x-18,v-6,x+20,y+3);
 }
-function foldedCoat(c:C,r:RoomDef):void{
- const tx=80,f=L.restFloor[2];if(!dry(r,tx-1,tx+1,f,3))return;const x=p(tx+.5),v=p(f);
+function foldedCoat(c:C,r:RoomDef,linkedCache=false):void{
+ const tx=80,f=L.restFloor[2];
+ // The new exact linked drop substitutes a genuine one-way tread
+ // under the left old bench leg; the right leg still rests on hard rock.
+ // Preserve old pixels instead of deleting established rest scenery.
+ const linkedRest=linkedCache&&f===13&&r.rows[13]?.slice(76,80)==='===='&&r.rows[13]?.slice(80,82)==='##'&&
+   [10,11,12].every(y=>r.rows[y]?.slice(79,82)==='...')&&dry(r,80,81,f,3);
+ if(!dry(r,tx-1,tx+1,f,3)&&!linkedRest)return;const x=p(tx+.5),v=p(f);
  foot(c,x-17,v-13,v);foot(c,x+17,v-13,v);ink(c,DARK,x-23,v-17,47,5);ink(c,WOOD,x-22,v-16,45,4);ink(c,EDGE,x-21,v-17,43);
  for(let j=0;j<8;j++){const w=j<2?11:j>5?16:14;ink(c,DARK,x-w,v-25+j,2*w+1);ink(c,SLATE,x-w+1,v-25+j,2*w-1);if(j===3)ink(c,EDGE,x-w+3,v-25+j,w);}
  stroke(c,COPPER,x+1,v-24,x+4,v-18);
@@ -76,17 +82,17 @@ function stand(c:C,r:RoomDef):void{
  foot(c,x,y+17,v);ink(c,DARK,x-16,y,33,27);ink(c,IRON,x-15,y+1,31,25);ink(c,SLATE,x-13,y+3,27,21);ink(c,EDGE,x-13,y+3,27);rivet(c,x-14,y+5);rivet(c,x+13,y+5);
 }
 function wear(c:C,r:RoomDef,a:number,b:number,f:number):void{for(let x=a;x<=b;x++)if(dry(r,x,x,f)&&hash2(x,f,222)>.63){ink(c,DARK,p(x)+2,p(f)-2,11,2);ink(c,IRON,p(x)+3,p(f)-2,8);if(hash2(x,f,223)>.65)ink(c,EDGE,p(x)+5,p(f)-2,4);}}
-function local(c:C,r:RoomDef):void{
+function local(c:C,r:RoomDef,linkedCache=false):void{
  for(const f of L.roofTreads)ladder(c,r,L.roof[0],L.roof[1],f);
  for(const f of L.shaftTreads)ladder(c,r,L.shaft[0],L.shaft[1],f);
  for(const f of L.retryTreads)ladder(c,r,L.retry[0],L.retry[1],f);
  for(const s of [...L.good,...L.rotten])beamHang(c,r,s[0],s[1],s[2]);
  for(const s of L.retryLocal)retryBrace(c,r,s[0],s[1],s[2]);
  for(const s of [L.upper,L.restFloor,L.launch,L.ledge,L.catch])wear(c,r,s[0],s[1],s[2]);
- helmets(c,r);foldedCoat(c,r);coil(c,r,19);coil(c,r,47);stand(c,r);
+ helmets(c,r);foldedCoat(c,r,linkedCache);coil(c,r,19);coil(c,r,47);stand(c,r);
 }
-export function rimShiftRoadArchitecture(room:RoomDef,road:RoomDef|undefined,tools:RoomDef|undefined,base?:Painter):Painter|undefined{
+export function rimShiftRoadArchitecture(room:RoomDef,road:RoomDef|undefined,tools:RoomDef|undefined,base?:Painter,linkedCache=false):Painter|undefined{
  const here=isAuthoredRimShiftRoad(room),old=isAuthoredFannTools(room);
  if((!here&&!old)||!shiftRoadLinked(here?room:road,old?room:tools))return base;
- return(c,lights)=>{if(!here)base?.(c,lights);c.save();if(here)local(c,room);else for(const f of L.toolsTreads)ladder(c,room,L.tools[0],L.tools[1],f);c.restore();};
+ return(c,lights)=>{if(!here)base?.(c,lights);c.save();if(here)local(c,room,linkedCache);else for(const f of L.toolsTreads)ladder(c,room,L.tools[0],L.tools[1],f);c.restore();};
 }
