@@ -8,7 +8,7 @@ import type {Current} from '../../src/game/entities/mech';
 import {T} from '../../src/engine/tilemap';
 import {oldChime,CHIME,birdHistory,hornHistory,net,west,chimeRiseUpper,chimeEastTube,chimeEastToReceiver,chimeReceiverToWest,dryChimeWalk} from './lake-chime-native';
 import {type TrackNative,type Stroke,continuousTrackKeys} from './pamir-track-native';
-import {trackTenRead,untilTen,D,J,L,R,U} from './pamir-track-ten-native';
+import {trackTenRead,D,J,L,R,U} from './pamir-track-ten-native';
 import {sixFine,sixHop,stay,drop,up,down,pressUp,touchStroke} from './rim-ridge-native';
 export {CHIME,oldChime,birdHistory,hornHistory,net,west,D,J,L,R,U,T,sixFine,sixHop,stay,drop,up,down,pressUp,touchStroke};
 export const ROAD='rim_mirror_road',END='rim_mirror_end',CACHE='rim_mirror_cache',RECEIPT='design:rim_mirror_approach',GATE='all:ab:swim,ab:double,boss:nahang';
