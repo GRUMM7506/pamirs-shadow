@@ -6,16 +6,18 @@ import type {Play} from '../game/play';
 import {RimRidgeCacheSeam,RimRidgeCacheClaim,ridgeCacheSeamMounted,ridgeCacheClaimMounted} from '../game/entities/rim-ridge-cache';
 import {ridgeCacheLinked,ridgeCacheCrossing,ridgeCachePassKey} from '../story/expedition-ridge-cache-route';
 import {RIM_RIDGE_CACHE_LAYOUT as L,RIM_RIDGE_CACHE_RECEIPT} from './ridge-cache-route';
-import {parseRoom,type RoomDef,CELL_H,CELL_W} from './room';
+import {parseRoom,ownsCell,type RoomDef,CELL_H,CELL_W} from './room';
 import {openSeams} from './threshold';
 function run(road:RoomDef,cache:RoomDef,ab:Set<Ability>,out:boolean){
  if(!ridgeCacheLinked(cache,road)||out&&!ab.has('wall'))return false;
  if((road.ents??[]).filter(e=>e.type==='rimRidgeCacheSeam'&&e.x===L.control[0]&&e.y===L.control[1]).length!==1||(cache.ents??[]).filter(e=>e.type==='rimRidgeCacheClaim'&&e.x===L.claim[0]&&e.y===L.claim[1]).length!==1)return false;
- let def=out?road:cache,map=parseRoom(def).map,arrived=false,unsafe=false,writes=0;openSeams(def,map);
+ // Validator slices are explicit; the active UI world may be Classic or a different draft.
+ const lookup=(x:number,y:number)=>[road,cache].find(d=>ownsCell(d,x-d.x,y-d.y));
+ let def=out?road:cache,map=parseRoom(def).map,arrived=false,unsafe=false,writes=0;openSeams(def,map,lookup);
  const player=new Player(),input=new Input(),save={abilities:[...ab],bosses:out?['dev']:[],flags:{} as Record<string,number>,visited:[def.id],coins:0};
  const p={def,map,player,input,save,slot:-1,disposablePreview:true,time:0,roomTime:0,deathT:0,respawnT:0,modal:null,game:{settings:{lang:'en'}},ridgeCacheArrival:false,toastMsg:()=>{},autosave:()=>{writes++;}} as unknown as Play;
- let seam=out?new RimRidgeCacheSeam():undefined,claim:RimRidgeCacheClaim|undefined,gate:Solid|undefined;
- if(out&&!ridgeCacheSeamMounted(p))return false;
+ let seam=out?new RimRidgeCacheSeam(cache):undefined,claim:RimRidgeCacheClaim|undefined,gate:Solid|undefined;
+ if(out&&!ridgeCacheSeamMounted(p,cache))return false;
  const makeGate=(active:boolean)=>{gate={x:30*TILE,y:6*TILE,w:TILE,h:5*TILE,active,oneWay:false,dx:0,dy:0};map.solids.push(gate);};
  if(out)makeGate(true);
  const host:PlayerHost={map,input,has:a=>ab.has(a),anchors:()=>[],wind:()=>windGust(p.time)*(def.wind??0),current:()=>0,event:(e,x,y,dir=0)=>{
@@ -28,8 +30,8 @@ function run(road:RoomDef,cache:RoomDef,ab:Set<Ability>,out:boolean){
   if(!arrived&&((out&&player.cx<30*TILE)||(!out&&player.cx>60*TILE))){
    const next=out?cache:road;if(!ridgeCacheCrossing(def,next,p.save,out?'l':'r',Math.floor(player.cx/TILE),Math.floor(player.cy/TILE),seam?.canCross(p)))return false;
    const y=player.y+(def.y-next.y)*CELL_H*TILE,vx=player.body.vx,vy=player.body.vy;player.place(out?cache.w*CELL_W*TILE-player.body.w-1:30*TILE+1,y);player.body.vx=vx;player.body.vy=vy;
-   def=p.def=next;map=p.map=host.map=parseRoom(next).map;openSeams(next,map);arrived=true;seam=undefined;gate=undefined;
-   save.visited.push(next.id);if(out){save.flags[ridgeCachePassKey()]=1;p.ridgeCacheArrival=true;if(!ridgeCacheClaimMounted(p))return false;claim=new RimRidgeCacheClaim(p);}else makeGate(false);
+   def=p.def=next;map=p.map=host.map=parseRoom(next).map;openSeams(next,map,lookup);arrived=true;seam=undefined;gate=undefined;
+   save.visited.push(next.id);if(out){save.flags[ridgeCachePassKey()]=1;p.ridgeCacheArrival=true;if(!ridgeCacheClaimMounted(p,road))return false;claim=new RimRidgeCacheClaim(p,road);}else makeGate(false);
   }
   return !unsafe&&!map.solidRect(player.x,player.y,player.body.w,player.body.h);
  };

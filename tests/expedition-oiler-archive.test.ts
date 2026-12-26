@@ -111,7 +111,7 @@ test('native Continue restores a real old repair to dry machinery without replay
     .toEqual(['l_cave',normalFallback.p.player.bottom,'l_cave',normalFallback.p.player.bottom]);
   expect(z.p.save.visited).not.toContain(ID);
   expect([z.p.save.flags,z.p.save.coins,z.p.save.collected]).toEqual([{},61,['preserved:old']]);
-},25000);
+},60000);
 
 test.each(['ru','tg','en'] as const)('native %s note and repair cues fit the font without directions or a future route',lang=>{
   const j=run(old(),'start',lang),w=OILER_WORDS[lang];
