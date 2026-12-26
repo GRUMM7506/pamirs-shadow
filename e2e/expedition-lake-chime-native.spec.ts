@@ -156,8 +156,8 @@ test('191: muted real two-tube adjustments, one wrong reply, interruption and tr
  await captureChime(j,info,'191-actual-west-tube-correct-water-facing',8);
  await dryChimeWalk(j,CHIME,9.5,11);await j.drive([],25);
  const rim=await chimeRead(page,[FACES.rim],true);
- expect(rim.tiles).toEqual([Array(4).fill(T.SOLID)]);expect(rim.preview).not.toBe(RIM);expect(rim.visits).not.toContain(RIM);
- await captureChime(j,info,'191-actual-top-west-vista-future-Rim-stone');
+ expect(rim.tiles).toEqual([Array(4).fill(T.EMPTY)]);expect(rim.gates).toContainEqual(expect.objectContaining({flag:'all:ab:swim,ab:double,boss:nahang',x:13,y:0,w:4,h:1,closed:true,physical:true,allowed:false}));expect(rim.preview).not.toBe(RIM);expect(rim.visits).not.toContain(RIM);
+ await captureChime(j,info,'191-actual-top-west-vista-strict-cold-Rim');
  await dryChimeWalk(j,CHIME,33.5,11);await chimeWestToReceiver(j);
  await launchChime(j);
  await untilChime(j,[R],s=>s.x>=60.5,80);await j.drive([],6);

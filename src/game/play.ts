@@ -1,3 +1,7 @@
+import {rimMirrorRoadArchitecture} from '../gfx/expedition-lake-mirror-road';
+import {RIM_MIRROR_ROAD_ROOM,isAuthoredRimMirrorRoad} from '../world/mirror-road-route';
+import {mirrorRoadPair,mirrorRoadTraversal,mirrorRoadCrossing,mirrorRoadArchive} from '../story/expedition-mirror-road-route';
+import {RimMirrorRoadTrial,mirrorRoadCurrentDef} from './entities/rim-mirror-road-trial';
 import {rimRidgeCacheArchitecture} from '../gfx/expedition-varzob-ridge-cache';
 import {rimRidgeEndArchitecture} from '../gfx/expedition-varzob-ridge-end';
 import {rimRidgeArchitecture} from '../gfx/expedition-varzob-ridge';
@@ -534,7 +538,7 @@ import { canChoosePriceEnding, isPriceEnding, priceEndingPending, type PriceEndi
 import { checkAchievements, unlockAchievement } from '../ui/achievements';
 import { HUNT_GOAL } from './quests';
 import { Npc } from './entities/npcs';
-import { ExitMark, gateOpen, HintZone, Lever } from './entities/mech';
+import { ExitMark, gateOpen, HintZone, Lever, Current } from './entities/mech';
 import { Lamb } from './entities/flock';
 import { SavePoint } from './entities/items';
 import { FinaleKeeper } from './entities/finale-keeper';
@@ -616,6 +620,7 @@ const AIR_SETTLE = 460;
 
 export class Play implements Scene, PlayerHost {
   /** Synchronous receiving-gate authorization only for an actual paid Moor transfer. */
+  mirrorRoadReturnArrival=false;
   ridgeCacheArrival=false;
   ridgeCacheReturnArrival=false;
   get ridgeCacheSeam(){return this.ents.find(e=>e instanceof RimRidgeCacheSeam) as RimRidgeCacheSeam|undefined;}
@@ -806,6 +811,11 @@ export class Play implements Scene, PlayerHost {
   get sustainedSwimCurrent(): boolean { return expedition && !atlas && !!this.def && (isAuthoredFannSiphon(this.def)||(!this.rush&&isAuthoredFannSump(this.def))); }
   get plungePool(): boolean { return expedition && !!fallsLayout[this.def?.id]; }
   current(x: number, y: number): number {
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorRoad(this.def)){
+      if(!mirrorRoadCurrentDef(this)||this.map.at(x,y)!==T.WATER)return 0;
+      const c=this.ents.find(e=>e instanceof Current&&e.readable);
+      return c instanceof Current&&x>=c.x&&x<c.x+c.w&&y>=c.y&&y<c.y+c.h?c.flow:0;
+    }
     if ((this.sustainedSwimCurrent || (expedition && !atlas && !!this.def && (isAuthoredPierCaissons(this.def)||isAuthoredPierSpillway(this.def)||isAuthoredSettlingBasin(this.def)||isAuthoredFannAir(this.def)))) && this.map.at(x, y) !== T.WATER) return 0;
     const falls = expedition && fallsLayout[this.def.id];
     if (falls && y >= falls.surface*TILE && this.map.at(x,y) === T.WATER) {
@@ -823,6 +833,10 @@ export class Play implements Scene, PlayerHost {
   event(e: PlayerEvent, x: number, y: number, dir = 0): void {
     const r = this.rng;
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorRoad(this.def)){
+      const a=this.ents.find(e=>e instanceof RimMirrorRoadTrial);
+      if(a instanceof RimMirrorRoadTrial){if(e==='jump')a.recordSurface(this,x,y);else if(e==='djump')a.recordSecond(this,x,y);else if(e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a.recordInterruption(this);}
+    }
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimRidge(this.def)){
       const a=this.ridgeCacheSeam;if(e==='walljump')a?.recordWallJump(this,x,y,dir);else if(e==='jump'||e==='djump'||e==='dash'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a?.reset();
     }
@@ -1209,6 +1223,7 @@ export class Play implements Scene, PlayerHost {
     const lakeHornRoom=getRoom(LAKE_HORN_ROOM),lakeHornNeighbors={beach:getRoom(BEACH_OVERLOOK_ROOM),bird:birdRoom,wheel:getRoom(CLOUD_WHEEL_ROOM)};
     const chimeNeighbors={chime:getRoom(LAKE_CHIME_ROOM),bird:birdRoom,horn:lakeHornRoom,crown:birdCrown,threads:hornNeighbors.threads,hornNeighbors:lakeHornNeighbors};
     const chimeAddresses=expedition&&!atlas&&!this.rush&&entry==='save'?lakeChimeCheckpoints(this.save,chimeNeighbors):{};
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_MIRROR_ROAD_ROOM&&!mirrorRoadArchive(this.save,getRoom(RIM_MIRROR_ROAD_ROOM),chimeNeighbors.chime,!!chimeAddresses[LAKE_CHIME_ROOM]))id=this.save.room=this.save.saveId=chimeAddresses[LAKE_CHIME_ROOM]?LAKE_CHIME_ROOM:lakeChimeFallback(this.save,getRoom(this.save.saveId),chimeNeighbors);
     const recoverChime=expedition&&!atlas&&!this.rush&&entry==='save'&&id===LAKE_CHIME_ROOM&&!chimeAddresses[LAKE_CHIME_ROOM];
     if(recoverChime)id=this.save.room=this.save.saveId=lakeChimeFallback(this.save,getRoom(this.save.saveId),chimeNeighbors);
     const recoverLakeHorn=expedition&&!atlas&&!this.rush&&entry==='save'&&id===LAKE_HORN_ROOM&&
@@ -1539,6 +1554,7 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(mirrorRoadPair(def,next))return mirrorRoadTraversal(def,next,this.save);
         if(ridgeCachePair(def,next))return ridgeCacheDiscovered(this.save)&&ridgeCacheTraversal(def,next,this.save,this.ridgeCacheSeam?.gateReady);
         if(ridgeEndPair(def,next))return ridgeEndTraversal(def,next,this.save);
         if(ridgePair(def,next))return ridgeTraversal(def,next,this.save);
@@ -1733,7 +1749,7 @@ export class Play implements Scene, PlayerHost {
       this.ents.push(new UnderLampLetter());
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredAshtWheel(def)||isAuthoredTugaiMoor(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredRimRidgeCache(def)||isAuthoredRimRidgeEnd(def)||isAuthoredRimRidge(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredAshtWheel(def)||isAuthoredTugaiMoor(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredRimMirrorRoad(def)||isAuthoredRimRidgeCache(def)||isAuthoredRimRidgeEnd(def)||isAuthoredRimRidge(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -2230,6 +2246,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      if(mirrorRoadPair(this.def,next)&&!mirrorRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(ridgeCachePair(this.def,next)&&!ridgeCacheCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE),this.ridgeCacheSeam?.canCross(this))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(ridgeEndPair(this.def,next)&&!ridgeEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(ridgePair(this.def,next)&&!ridgeCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
@@ -2556,10 +2573,14 @@ export class Play implements Scene, PlayerHost {
     // that cannot already use the old lower Wheel checkpoint. No mill proof.
     const recordLakeWheelArrival=lakeHornBranch==='wheel'&&this.def.id===LAKE_HORN_ROOM&&next.id===CLOUD_WHEEL_ROOM&&dir==='r'&&
       cloudWheelCheckpoint(this.save)!==CLOUD_WHEEL_ROOM&&this.save.flags[LAKE_HORN_WHEEL_ENTERED]!==1;
+    const mirrorRoadInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_MIRROR_ROAD_ROOM&&next.id===LAKE_CHIME_ROOM&&mirrorRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const ridgeCacheMove=expedition&&!atlas&&!this.rush&&ridgeCachePair(this.def,next)&&ridgeCacheLinked(this.def.id===RIM_RIDGE_CACHE_ROOM?this.def:next,this.def.id===RIM_RIDGE_ROOM?this.def:next);
     const ridgeEndInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_END_ROOM&&next.id===RIM_RIDGE_ROOM&&ridgeEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const ridgeInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_ROOM&&next.id===AVALANCHE_RIBS_ROOM&&ridgeCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
-    if(ridgeCacheMove){
+    if(mirrorRoadInbound){
+      this.mirrorRoadReturnArrival=true;
+      try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorRoadReturnArrival=false;}
+    }else if(ridgeCacheMove){
       const outbound=next.id===RIM_RIDGE_CACHE_ROOM;
       this.ridgeCacheArrival=outbound;this.ridgeCacheReturnArrival=!outbound;
       if(outbound)this.save.flags[ridgeCachePassKey()]=1;
@@ -3258,7 +3279,7 @@ export class Play implements Scene, PlayerHost {
       const lakeArt=lakeStreet(this.def);
       const base=!atlas&&!this.rush ? shoreFlumeArchitecture(this.def,beachSpyApronArchitecture(this.def,lakeArt)) : lakeArt;
       const birdBase=!atlas&&!this.rush ? birdArchitecture(this.def,getRoom(UPPER_PIER_ROOM),getRoom(BIRD_ROOM),base) : base;
-      const architecture=!atlas&&!this.rush?chimeArt(doorArt(lakeHornArt(birdBase))):birdBase;
+      const architecture=!atlas&&!this.rush?rimMirrorRoadArchitecture(this.def,getRoom(RIM_MIRROR_ROAD_ROOM),getRoom(LAKE_CHIME_ROOM),chimeArt(doorArt(lakeHornArt(birdBase)))||undefined):birdBase;
       return addManualScenery({zid:'lake',seed:hashStr(this.def.id) & 0xffff,items:[],architecture:closetArt(architecture)||undefined},this.def.decorations);
     }
     if (expedition && this.def.zone === 'varzob') {
@@ -3493,6 +3514,10 @@ export class Play implements Scene, PlayerHost {
     if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredPamirTrack09(this.def)){
       const lee=this.ents.find(e=>e instanceof PamirTrackLee);
       if(lee instanceof PamirTrackLee)lee.sampleWind(this,amuletOn(this,'anchor')?WIND_ANCHOR:1);
+    }
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorRoad(this.def)){
+      const a=this.ents.find(e=>e instanceof RimMirrorRoadTrial),c=this.ents.find(e=>e instanceof Current&&e.readable);
+      if(a instanceof RimMirrorRoadTrial&&c instanceof Current)a.sampleCurrent(this,c.flow);
     }
     p.update(this);
     this.updateCombat();

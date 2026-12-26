@@ -1,3 +1,5 @@
+import {RIM_MIRROR_ROAD_ROOM,RIM_MIRROR_ROAD_GATE} from '../../world/mirror-road-route';
+import {mirrorRoadGateFace,mirrorRoadGateProof} from '../../story/expedition-mirror-road-route';
 import {RIM_RIDGE_CACHE_ROOM,RIM_RIDGE_CACHE_GATE} from '../../world/ridge-cache-route';
 import {ridgeCacheGateFace,ridgeCacheLinked,ridgeCacheDiscovered} from '../../story/expedition-ridge-cache-route';
 import {ridgeAllows} from '../../story/expedition-ridge-route';
@@ -286,6 +288,7 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===RIM_MIRROR_ROAD_GATE){const v=mirrorRoadGateProof(p.def,p.save,at,getRoom(RIM_MIRROR_ROAD_ROOM),getRoom(LAKE_CHIME_ROOM),p.mirrorRoadReturnArrival);if(v!==undefined)return v;}
       if(flag===RIM_RIDGE_CACHE_GATE){
         if(!at&&p.def.id===RIM_RIDGE_CACHE_ROOM)return ridgeCacheLinked(p.def,getRoom(RIM_RIDGE_ROOM))&&ridgeCacheDiscovered(p.save);
         const face=ridgeCacheGateFace(p.def,at??[30,6],getRoom(RIM_RIDGE_CACHE_ROOM));
@@ -577,6 +580,7 @@ export class Gate extends Entity {
       const mailbagFace=(this.flag===PAMIR_MAILBAG_ENTRY_GATE||this.flag===PAMIR_MAILBAG_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===PAMIR_MAILBAG_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         mailbagGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_MAILBAG_ROOM),getRoom('p_watch_board'),getRoom('p_scree'))!==undefined;
+      const mirrorRoadFace=this.flag===RIM_MIRROR_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&mirrorRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_ROAD_ROOM))!==undefined;
       const ridgeEndFace=this.flag===RIM_RIDGE_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&ridgeEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_END_ROOM))!==undefined;
       const ridgeFace=this.flag===RIM_RIDGE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&ridgeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_ROOM))!==undefined;
       const paperFace=(this.flag===FANN_PAPER_ENTRY_GATE||this.flag===FANN_PAPER_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&
@@ -585,7 +589,7 @@ export class Gate extends Entity {
       const whisperFace=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===TUGAI_WHISPER_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
