@@ -1,3 +1,6 @@
+import {getRoom} from '../world/world';
+import {RIM_SHIFT_END_ROOM,RIM_SHIFT_END_LAYOUT as SE} from '../world/shift-rim-end-route';
+import {RimShiftGul,shiftGulMounted} from './entities/rim-shift-gul';
 import {RIM_SHIFT_ROAD_LAYOUT as SR} from '../world/shift-rim-road-route';
 import {RimShiftRoadTrial,shiftRoadTrialMounted} from './entities/rim-shift-road-trial';
 import {RIM_KILN_CACHE_LAYOUT as KC} from '../world/kiln-rim-cache-route';
@@ -250,8 +253,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
-    case 'rimShiftRoadTrial':
-      return expedition&&!atlas&&!p.rush&&x===SR.control[0]&&y===SR.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftRoadTrial').length===1&&shiftRoadTrialMounted(p)?new RimShiftRoadTrial(p):null;
+    case 'rimShiftGul':
+      return expedition&&!atlas&&!p.rush&&x===SE.boss[0]&&y===SE.boss[1]&&p.def.ents?.filter(e=>e.type==='rimShiftGul').length===1&&shiftGulMounted(p)?new RimShiftGul(p):null;
+    case 'rimShiftRoadTrial': {
+      const end=getRoom(RIM_SHIFT_END_ROOM);
+      return expedition&&!atlas&&!p.rush&&x===SR.control[0]&&y===SR.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftRoadTrial').length===1&&shiftRoadTrialMounted(p,end)?new RimShiftRoadTrial(p,end):null;
+    }
     case 'rimKilnCacheTrial':
       return expedition&&!atlas&&!p.rush&&x===KC.control[0]&&y===KC.control[1]&&p.def.ents?.filter(e=>e.type==='rimKilnCacheTrial').length===1&&kilnCacheTrialMounted(p)?new RimKilnCacheTrial(p):null;
     case 'rimKilnEndTrial':

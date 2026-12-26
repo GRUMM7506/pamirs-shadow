@@ -11,11 +11,11 @@ import {parseRoom,ownsCell,type RoomDef} from './room';
 import {ledgeOnMap} from './ledge';
 import {openSeams} from './threshold';
 import {shiftRoadController} from './shift-road-input';
-export function replayShiftRoad(def:RoomDef,map:Tilemap,ab:Set<Ability>){
+export function replayShiftRoad(def:RoomDef,map:Tilemap,ab:Set<Ability>,end?:RoomDef){
  if(!isAuthoredRimShiftRoad(def)||!ab.has('light')||!ab.has('double')||map.solids.length!==0||(def.ents??[]).filter(e=>e.type==='rimShiftRoadTrial').length!==1||!(def.ents??[]).some(e=>e.type==='rimShiftRoadTrial'&&e.x===L.control[0]&&e.y===L.control[1]))return false;
  const player=new Player(),input=new Input(),save={abilities:[...ab],flags:{[FANN_ECHO_FLAG]:1},coins:0,visited:[RIM_SHIFT_ROAD_ROOM]};let unsafe=false,writes=0;
  const p={def,map,player,input,save,slot:-1,disposablePreview:true,hp:5,light:2,lighting:false,deathT:0,respawnT:0,modal:null,game:{settings:{lang:'en'}},toastMsg:()=>{},autosave:()=>{writes++;}} as unknown as Play;
- if(!shiftRoadTrialMounted(p))return false;const actor=new RimShiftRoadTrial(p),host:PlayerHost={map,input,has:a=>ab.has(a),anchors:()=>[],wind:()=>0,current:()=>0,event:(e,x,y)=>{if(e==='jump')actor.recordTakeoff(p,x,y);else if(e==='djump')actor.recordDouble(p,x,y);else if(e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')actor.recordInterruption(p);if(e==='hazard'||e==='deep'||e==='drown')unsafe=true;}};
+ if(!shiftRoadTrialMounted(p,end))return false;const actor=new RimShiftRoadTrial(p,end),host:PlayerHost={map,input,has:a=>ab.has(a),anchors:()=>[],wind:()=>0,current:()=>0,event:(e,x,y)=>{if(e==='jump')actor.recordTakeoff(p,x,y);else if(e==='djump')actor.recordDouble(p,x,y);else if(e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')actor.recordInterruption(p);if(e==='hazard'||e==='deep'||e==='drown')unsafe=true;}};
  player.place((L.control[0]+.5)*TILE-player.body.w/2,(L.control[1]+1)*TILE-player.body.h);
  const step=(m:number)=>{input.feed(m);p.lighting=ab.has('light')&&input.down('light')&&p.light>0;if(p.lighting)p.light=Math.max(0,p.light-.0025);actor.sample(p);player.update(host);actor.update(p);return !unsafe&&!map.solidRect(player.x,player.y,player.body.w,player.body.h);};
  for(let i=0;i<4;i++)if(!step(0))return false;

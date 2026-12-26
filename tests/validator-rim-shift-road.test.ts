@@ -45,9 +45,15 @@ test.each(['classic','expedition'])('native replay cannot borrow registry: %s',a
   const {getRoom}=await import('../src/world/world');
   const {replayShiftRoad:run,replayShiftRoadReturn:back}=await import('../src/world/shift-road-replay');
   const road=EXPEDITION.find(r=>r.id==='rim_shift_road')!,tools=EXPEDITION.find(r=>r.id==='k_tools')!;
+  const end=EXPEDITION.find(r=>r.id==='rim_shift_end')!;
   expect(!!getRoom(road.id)).toBe(mode==='expedition');
   const kit=new Set<Ability>(['light','double']);
-  expect(run(road,parseRoom(road).map,kit)).toBe(true);
+  expect(run(road,parseRoom(road).map,kit,end)).toBe(true);
+  // The old bridge catch has exactly four intentional soft tiles only with
+  // the supplied End; never borrow the intact active registry.
+  expect(run(road,parseRoom(road).map,kit)).toBe(false);
+  const blocked=structuredClone(end);change(blocked,43,0,'#');
+  expect(run(road,parseRoom(road).map,kit,blocked)).toBe(false);
   expect(back(road,tools)).toBe(true);
   const bad=structuredClone(tools);bad.ents!.find(e=>e.flag===RIM_SHIFT_ROAD_GATE)!.w=3;
   expect(shiftRoadLinked(road,bad)).toBe(false);expect(back(road,bad)).toBe(false);

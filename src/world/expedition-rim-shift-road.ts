@@ -1,8 +1,9 @@
 import {build} from './expedition-build';
 import {RIM_SHIFT_ROAD_LAYOUT as L,RIM_SHIFT_ROAD_MASK,RIM_SHIFT_ROAD_ROOM} from './shift-rim-road-route';
 import type {RoomDef,EntDef} from './room';
+import {RIM_SHIFT_END_GATE,RIM_SHIFT_END_LAYOUT as E} from './shift-rim-end-route';
 type Span=[number,number,number];
-export function makeRimShiftRoad(toolsLink=false):RoomDef{
+export function makeRimShiftRoad(toolsLink=false,endLink=false):RoomDef{
  const ents:EntDef[]=[
   {type:'start',x:L.start[0],y:L.start[1]},
   {type:'rimShiftRoadTrial',x:L.control[0],y:L.control[1]},
@@ -12,12 +13,13 @@ export function makeRimShiftRoad(toolsLink=false):RoomDef{
    textTg:'Кулоҳҳоро дар раф мемонданд, то навбатро шиносанд. Зери болори пӯсида роҳи эҳтиётӣ сохтаанд.',
    textEn:'Helmets on the shelf marked each shift. An emergency path runs under the rotten beam.'},
  ];
+ if(endLink)ents.push({type:'gate',x:E.road[0],y:E.road[2],w:4,h:1,flag:RIM_SHIFT_END_GATE,style:'stone'});
  return build(RIM_SHIFT_ROAD_ROOM,'Мост пустых касок',-26,30,[...RIM_SHIFT_ROAD_MASK],{
   piers:[[1,88,1]],sealBoundaries:true,
-  shafts:[[31,6,63,10],[60,6,83,12],[48,11,51,22],[7,19,58,30],...(toolsLink?[[43,1,46,5] as [number,number,number,number],[43,6,46,7] as [number,number,number,number]]:[])],
-  steps:[...L.retryLocal.map((s):Span=>[...s]),...L.shaftTreads.map((f):Span=>[L.shaft[0],L.shaft[1],f]),...L.retryTreads.map((f):Span=>[L.retry[0],L.retry[1],f]),...(toolsLink?L.roofTreads.map((f):Span=>[43,46,f]):[])],
+  shafts:[[31,6,63,10],[60,6,83,12],[48,11,51,22],[7,19,58,30],...(endLink?[[13,31,16,32] as [number,number,number,number]]:[]),...(toolsLink?[[43,1,46,5] as [number,number,number,number],[43,6,46,7] as [number,number,number,number]]:[])],
+  steps:[...(endLink?[[...E.roadTread] as Span]:[]),...L.retryLocal.map((s):Span=>[...s]),...L.shaftTreads.map((f):Span=>[L.shaft[0],L.shaft[1],f]),...L.retryTreads.map((f):Span=>[L.retry[0],L.retry[1],f]),...(toolsLink?L.roofTreads.map((f):Span=>[43,46,f]):[])],
   blocks:[[L.launch[0],L.launch[2],L.launch[1],L.launch[2]],[L.ledge[0],L.ledge[2],L.ledge[1],L.ledge[2]]],
-  openings:toolsLink?[[43,0,46,0]]:[],
+  openings:[...(toolsLink?[[43,0,46,0] as [number,number,number,number]]:[]),...(endLink?[[13,33,16,33] as [number,number,number,number]]:[])],
  },ents,{zone:'caves',indoor:true,dark:.42,sceneryDensity:0,platformRating:8,puzzleRating:2,
  note:'Две прочные балки, следы гнилых креплений и нижний сухой аварийный ход.'});
 }

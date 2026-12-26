@@ -1,3 +1,6 @@
+import {RIM_SHIFT_END_LAYOUT as SHIFT_END_LAYOUT,RIM_SHIFT_END_ROOM,RIM_SHIFT_END_RECEIPT,isAuthoredRimShiftEnd} from './shift-rim-end-route';
+import {replayShiftEnd,replayShiftEndReturn} from './shift-end-replay';
+import {shiftEndPair,shiftEndLinked} from '../story/expedition-shift-end-route';
 import {RIM_SHIFT_ROAD_LAYOUT as SHIFT_ROAD_LAYOUT,RIM_SHIFT_ROAD_ROOM,RIM_SHIFT_ROAD_RECEIPT,isAuthoredRimShiftRoad} from './shift-rim-road-route';
 import {replayShiftRoad,replayShiftRoadReturn} from './shift-road-replay';
 import {shiftRoadPair,shiftRoadLinked} from '../story/expedition-shift-road-route';
@@ -850,10 +853,16 @@ export function validateWorld(
       else errors.push(`${r.def.id}: скрытый водный маршрут и настоящая сухая посадка не подтверждены реальным вводом`);
     }
     if(r.def.id===RIM_SHIFT_ROAD_ROOM){
-      const [x,y]=SHIFT_ROAD_LAYOUT.read,tools=rooms.find(d=>d.id==='k_tools');
-      if(tools&&shiftRoadLinked(r.def,tools)&&replayShiftRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['light','double'])))
+      const [x,y]=SHIFT_ROAD_LAYOUT.read,tools=rooms.find(d=>d.id==='k_tools'),end=rooms.find(d=>d.id===RIM_SHIFT_END_ROOM);
+      if(tools&&shiftRoadLinked(r.def,tools)&&replayShiftRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['light','double']),end))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_SHIFT_ROAD_RECEIPT,need:['ab:light','ab:double','flag:fann_echo_addressed'],standAll:[SHIFT_ROAD_LAYOUT.control,SHIFT_ROAD_LAYOUT.read]});
       else errors.push(`${r.def.id}: два настоящих эха и три двойных прыжка не подтверждены вводом`);
+    }
+    if(r.def.id===RIM_SHIFT_END_ROOM){
+      const [x,y]=SHIFT_END_LAYOUT.claim,road=rooms.find(d=>d.id===RIM_SHIFT_ROAD_ROOM);
+      if(road&&shiftEndLinked(r.def,road)&&replayShiftEnd(r.def,parseRoom(r.def).map))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_SHIFT_END_RECEIPT,need:'flag:'+RIM_SHIFT_ROAD_RECEIPT,standAll:[SHIFT_END_LAYOUT.control,SHIFT_END_LAYOUT.claim]});
+      else errors.push(`${r.def.id}: осыпь по реальным ярусам и победа не подтверждены вводом`);
     }
     if(r.def.id===RIM_KILN_ROAD_ROOM){
       const [x,y]=KILN_ROAD_LAYOUT.read;
@@ -1992,11 +2001,28 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   vrooms.forEach((r,ri)=>{
     if(!isAuthoredRimShiftRoad(r.def))return;
     const tools=vrooms.findIndex(v=>v.def.id==='k_tools');if(tools<0||!shiftRoadLinked(r.def,vrooms[tools]!.def))return;
+    const end=vrooms.find(v=>v.def.id===RIM_SHIFT_END_ROOM)?.def;
     const [sx,sy]=SHIFT_ROAD_LAYOUT.control,[mx,my]=SHIFT_ROAD_LAYOUT.read;
     const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
-    if(ab.has('light')&&ab.has('double')&&keys.has('flag:fann_echo_addressed')&&from!==undefined&&to!==undefined&&replayShiftRoad(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    if(ab.has('light')&&ab.has('double')&&keys.has('flag:fann_echo_addressed')&&from!==undefined&&to!==undefined&&replayShiftRoad(r.def,parseRoom(r.def).map,ab,end))g.edge(from,to);
     const [rx,ry]=SHIFT_ROAD_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${tools}|g|18,10,0`);
     if(escape!==undefined&&land!==undefined&&replayShiftRoadReturn(r.def,vrooms[tools]!.def,ab))g.edge(escape,land);
+  });
+
+  const shiftEndGraphAllows=(d:RoomDef,n:RoomDef,dir:'l'|'r'|'u'|'d',x:number,y:number):boolean=>{
+    if(!shiftEndPair(d,n))return true;
+    if(d.id!==RIM_SHIFT_ROAD_ROOM||dir!=='d'||!shiftEndLinked(n,d))return false;
+    const [l,r,e]=SHIFT_END_LAYOUT.road;
+    return x>=l&&x<=r&&(y===e||y===e+1)&&keys.has('flag:'+RIM_SHIFT_ROAD_RECEIPT);
+  };
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimShiftEnd(r.def))return;
+    const road=vrooms.findIndex(v=>v.def.id===RIM_SHIFT_ROAD_ROOM);if(road<0||!shiftEndLinked(r.def,vrooms[road]!.def))return;
+    const [sx,sy]=SHIFT_END_LAYOUT.control,[mx,my]=SHIFT_END_LAYOUT.claim;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(keys.has('flag:'+RIM_SHIFT_ROAD_RECEIPT)&&from!==undefined&&to!==undefined&&replayShiftEnd(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const [rx,ry]=SHIFT_END_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${road}|g|18,30,0`);
+    if(escape!==undefined&&land!==undefined&&replayShiftEndReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
   });
 
   vrooms.forEach((r,ri)=>{
@@ -2242,7 +2268,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     }
     const n = vrooms[ni]!.def;
     if(ridgeCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
-    if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n)||!shiftRoadGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE)))return;
+    if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n)||!shiftRoadGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE))||!shiftEndGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE)))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
     const hasFlag=(key:string)=>keys.has('flag:'+key);
@@ -2375,7 +2401,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(!ridgeCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2388,7 +2414,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
           if(ridgeCachePair(d,dest))continue; // hidden seam requires the explicit native replay
-          if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest)||shiftRoadPair(d,dest))continue;
+          if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest)||shiftRoadPair(d,dest)||shiftEndPair(d,dest))continue;
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));
             // Record the actual dry inset edge, never a Shop start node

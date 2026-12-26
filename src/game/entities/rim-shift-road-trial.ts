@@ -1,6 +1,9 @@
 import {TILE} from '../../config';
 import {T,type Solid} from '../../engine/tilemap';
 import {shiftBeamFrame,shiftApproachFrame} from '../../gfx/fann-shift-road';
+import {shiftEndLinked} from '../../story/expedition-shift-end-route';
+import {RIM_SHIFT_END_LAYOUT as E} from '../../world/shift-rim-end-route';
+import type {RoomDef} from '../../world/room';
 import {shiftRoadAllows,shiftRoadEarned} from '../../story/expedition-shift-road-route';
 import {RIM_SHIFT_ROAD_ROOM,RIM_SHIFT_ROAD_RECEIPT,RIM_SHIFT_ROAD_LAYOUT as L,isAuthoredRimShiftRoad} from '../../world/shift-rim-road-route';
 import {Entity} from '../entity';
@@ -17,10 +20,12 @@ const words={
  tg:{hint:'Дар рӯшноӣ ба акси садои болорҳо гӯш деҳ.',ready:'Як акси садо хомӯш шуд, дигаре баргашт.',miss:'Рафи поён аз хато нигоҳ медорад.',read:'Пайвандро бин',done:'Болорҳои мустаҳкам ба нақб мебаранд.'},
  en:{hint:'Listen to the beams in the light.',ready:'One echo fades; the other returns.',miss:'The lower shelf catches a miss.',read:'Inspect the fastening',done:'Sound beams lead to the mine.'}
 } as const;
-export function shiftRoadTrialMounted(p:Pick<Play,'def'|'map'>){
+export function shiftRoadTrialMounted(p:Pick<Play,'def'|'map'>,end?:RoomDef){
  if(!isAuthoredRimShiftRoad(p.def))return false;
  for(const [x,y] of [L.control,L.read,L.crystal])if(p.map.raw(x,y)!==T.EMPTY||p.map.raw(x,y-1)!==T.EMPTY||p.map.raw(x,y+1)!==T.SOLID)return false;
- for(const [l,r,f] of [L.launch,L.ledge,L.catch])for(let x=l;x<=r;x++)if(p.map.raw(x,f)!==T.SOLID)return false;
+ for(const [l,r,f] of [L.launch,L.ledge])for(let x=l;x<=r;x++)if(p.map.raw(x,f)!==T.SOLID)return false;
+ const linked=shiftEndLinked(end,p.def);
+ for(let x=L.catch[0];x<=L.catch[1];x++){const soft=linked&&x>=E.roadTread[0]&&x<=E.roadTread[1];if(p.map.raw(x,L.catch[2])!==(soft?T.ONEWAY:T.SOLID))return false;}
  for(const [l,r,f] of L.retryLocal)for(let x=l;x<=r;x++)if(p.map.raw(x,f)!==T.ONEWAY)return false;
  for(const [l,r,f] of [...L.good,...L.rotten])for(let x=l;x<=r;x++)if(p.map.raw(x,f)!==T.EMPTY||p.map.raw(x,f-1)!==T.EMPTY||p.map.raw(x,f-2)!==T.EMPTY)return false;
  return true;
@@ -29,12 +34,12 @@ export class RimShiftRoadTrial extends Entity{
  readonly beams:readonly Beam[];
  private mode:Phase='idle';private order=0;private hold=0;private flight=0;private doubled=false;private priorAvail=false;private priorX=0;private priorY=0;private priorSupport=false;private origin=0;private done=false;
  get phase(){return this.mode;}get stage(){return this.order;}get holdTicks(){return this.hold;}get doubleWitness(){return this.doubled;}get heardCounts(){return this.beams.map(b=>b.heard);}get earned(){return this.done;}
- constructor(p:Play){
+ constructor(p:Play,private readonly linkedEnd?:RoomDef){
   super();this.x=L.control[0]*TILE;this.y=L.control[1]*TILE;
   const specs=[L.good[0],L.rotten[0],L.good[1],L.rotten[1]];
   this.beams=specs.map(([l,r,f],i)=>({solid:{x:l*TILE,y:f*TILE,w:(r-l+1)*TILE,h:4,active:true,oneWay:true,dx:0,dy:0},strong:i%2===0,stress:0,reset:0,heard:0,pulse:0}));p.map.solids.push(...this.beams.map(b=>b.solid));
  }
- private valid(p:Play){return shiftRoadTrialMounted(p)&&shiftRoadAllows(p.save);}
+ private valid(p:Play){return shiftRoadTrialMounted(p,this.linkedEnd)&&shiftRoadAllows(p.save);}
  private dryGround(p:Play){const q=p.player;return q.state==='normal'&&q.onGround&&q.body.vy>=0&&!q.inWater;}
  private hard(p:Play,[l,r,f]:Span){const q=p.player;if(!this.dryGround(p)||q.bottom!==f*TILE||q.cx<l*TILE||q.cx>=(r+1)*TILE)return false;return p.map.solidRect(q.x,q.bottom,q.body.w,1);}
  private on(p:Play,beam:Beam){const q=p.player,s=beam.solid;return s.active&&this.dryGround(p)&&q.bottom===s.y&&q.x<s.x+s.w&&q.x+q.body.w>s.x&&p.map.oneWayBelow(q.x,q.bottom,q.body.w);}
@@ -61,7 +66,7 @@ export class RimShiftRoadTrial extends Entity{
  }
  recordInterruption(p:Play){if(!this.done&&this.mode!=='miss'&&(this.order>0||this.mode==='flight'||this.mode==='ready'))this.fail(p);}
  override update(p:Play){
-  if(!shiftRoadTrialMounted(p)||p.modal)return;const q=p.player,w=words[p.game.settings.lang];
+  if(!shiftRoadTrialMounted(p,this.linkedEnd)||p.modal)return;const q=p.player,w=words[p.game.settings.lang];
   for(const b of this.beams){b.pulse=Math.max(0,b.pulse-1/8);if(b.strong)continue;
    if(b.solid.active){b.stress=this.on(p,b)?b.stress+1:0;if(b.stress>=10){b.solid.active=false;b.reset=0;}}
    else if(++b.reset>=65&&!(q.x<b.solid.x+b.solid.w&&q.x+q.body.w>b.solid.x&&q.y<b.solid.y+b.solid.h&&q.bottom>b.solid.y)){b.solid.active=true;b.stress=0;}
