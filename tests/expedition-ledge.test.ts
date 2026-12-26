@@ -4,7 +4,8 @@ import { T } from '../src/engine/tilemap';
 import { decorationIssues } from '../src/gfx/scenery';
 import { EXPEDITION } from '../src/world/expedition';
 import { ledgeOnMap } from '../src/world/ledge';
-import { previewPassages } from '../src/world/preview-passages';
+import { previewOpenings, previewPassages } from '../src/world/preview-passages';
+import { CAMP_LEDGE_SEAL, CAMP_LEDGE_SEAL_FLAG, isAuthoredPamirCamp, LEDGE_CAMP_FACE } from '../src/world/pamir-camp-route';
 import { parseRoom } from '../src/world/room';
 import { CLIFF as C } from '../src/world/varzob-cliff';
 
@@ -29,8 +30,18 @@ test('the paired Cliff hatch requires the finished deck alone and lands safely a
 });
 
 test('the Nest hatch opens only in its own inset; the Cliff and hidden cache stay intact', () => {
-  expect(EXPEDITION.some(r => r.id === 'p_camp')).toBe(false);
-  expect(ledge.rows.every((row,y)=>[0,89].every(x=>row[x]===(y>=23&&y<=27?'.':'#')))).toBe(true);
+  const camp = room('p_camp');
+  expect(isAuthoredPamirCamp(camp)).toBe(true);
+  const [campX, campTop, campBottom] = LEDGE_CAMP_FACE;
+  expect(ledge.rows.every((row,y)=>row[0]===(y>=23&&y<=27?'.':'#'))).toBe(true);
+  expect(ledge.rows.every((row,y)=>y>=campTop&&y<=campBottom?map.get(campX,y)===T.FAKE:row[campX]===(y>=23&&y<=27?'.':'#'))).toBe(true);
+  expect(ents.filter(e=>e.type==='gate'&&e.flag===CAMP_LEDGE_SEAL_FLAG)).toEqual([expect.objectContaining({x:campX,y:campTop,h:5,concealedCampSeal:true,style:'stone'})]);
+  expect(ents.find(e=>e.type==='gate'&&e.flag===CAMP_LEDGE_SEAL_FLAG)?.w??1).toBe(1);
+  const paired = parseRoom(camp);
+  expect(paired.ents.filter(e=>e.type==='seal'&&e.x===CAMP_LEDGE_SEAL.x&&e.y===CAMP_LEDGE_SEAL.y)).toEqual([expect.objectContaining({w:1,h:5,side:'right',need:'ab:double'})]);
+  for(let i=0;i<CAMP_LEDGE_SEAL.h;i++)expect(paired.map.get(CAMP_LEDGE_SEAL.x,CAMP_LEDGE_SEAL.y+i)).toBe(T.BREAK);
+  expect(previewOpenings(ledge,camp,3,0)).toEqual([]);
+  expect(previewOpenings(camp,ledge,-1,2)).toEqual([]);
   const glacier=room('p_glacier');
   expect(previewPassages(ledge,glacier,3,1)).toEqual(Array.from({length:4},()=>['all:boss:leopard,ab:hook']));
   expect(previewPassages(glacier,ledge,-1,0)).toEqual(Array.from({length:4},()=>['all:boss:leopard,ab:hook']));

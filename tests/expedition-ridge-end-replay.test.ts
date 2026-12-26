@@ -1,0 +1,12 @@
+import {expect,test} from 'vitest';
+import {makeRimRidgeRoad} from '../src/world/expedition-rim-ridge-road';
+import {makeRimRidgeEnd} from '../src/world/expedition-rim-ridge-end';
+import {parseRoom} from '../src/world/room';
+import {replayRidgeEnd,replayRidgeEndReturn} from '../src/world/ridge-end-replay';
+import {ridgeEndLinked,ridgeEndTraversal} from '../src/story/expedition-ridge-end-route';
+import {newSave} from '../src/game/save';
+import {T} from '../src/engine/tilemap';
+const road=makeRimRidgeRoad(true,true),end=makeRimRidgeEnd(true);
+test('actual native no-kit sword fight and voluntary claim',()=>{expect(ridgeEndLinked(end,road)).toBe(true);expect(replayRidgeEnd(end,parseRoom(end).map)).toBe(true);});
+test('mutated actual crack or actor cannot produce arena witness',()=>{const m=parseRoom(end).map;m.set(45,11,T.EMPTY);expect(replayRidgeEnd(end,m)).toBe(false);expect(replayRidgeEnd({...end,ents:end.ents?.filter(e=>e.type!=='rimRidgeBoss')},parseRoom(end).map)).toBe(false);});
+test('strict raw approach only outbound, actual no-kit return independent',()=>{const s=newSave();for(const v of [0,true,'1',2]){s.flags['design:rim_ridge_approach']=v as number;expect(ridgeEndTraversal(road,end,s)).toBe(false);expect(ridgeEndTraversal(end,road,s)).toBe(true);}s.flags['design:rim_ridge_approach']=1;expect(ridgeEndTraversal(road,end,s)).toBe(true);expect(replayRidgeEndReturn(end,road)).toBe(true);});

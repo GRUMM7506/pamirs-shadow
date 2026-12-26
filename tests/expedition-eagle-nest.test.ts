@@ -11,7 +11,9 @@ import { Play } from '../src/game/play';
 import { deserialize,newSave,serialize } from '../src/game/save';
 import { questsForJournal } from '../src/game/quests';
 import { EXPEDITION } from '../src/world/expedition';
-import { EAGLE_NEST_ROOM as nestId,EAGLE_NEST_WALL as need,EAGLE_NEST_LAYOUT as a,EAGLE_NEST_COINS as coins,EAGLE_NEST_PURSE as purse,EAGLE_NEST_SECRET as secret } from '../src/world/expedition-eagle-nest';
+import { makeEagleNest,EAGLE_NEST_ROOM as nestId,EAGLE_NEST_WALL as need,EAGLE_NEST_LAYOUT as a,EAGLE_NEST_COINS as coins,EAGLE_NEST_PURSE as purse,EAGLE_NEST_SECRET as secret } from '../src/world/expedition-eagle-nest';
+import {LOW_ROOM,LOW_EAGLE_GATE} from '../src/world/low-route';
+import {nestLedgeLinked,nestLedgeCrossing} from '../src/story/expedition-nest-ledge-checkpoint';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
 import { previewOpenings } from '../src/world/preview-passages';
 import { VARZOB } from '../src/world/rooms/varzob';
@@ -33,6 +35,7 @@ vi.hoisted(()=>{
 });
 
 const ledgeId='v_ledge',cragsId='v_top';
+const low=EXPEDITION.find(r=>r.id===LOW_ROOM)!;
 const nest=EXPEDITION.find(r=>r.id===nestId)!,ledge=EXPEDITION.find(r=>r.id===ledgeId)!,crags=EXPEDITION.find(r=>r.id===cragsId)!;
 
 function fixture(save=newSave(),room=ledgeId,px=13.8,floor=31){
@@ -68,19 +71,35 @@ function fixture(save=newSave(),room=ledgeId,px=13.8,floor=31){
   return {p,tick,x,f,walk,stand,seam,recorded,gate,bird,events,jump,drop,status};
 }
 
-test('097 the two reciprocal seams match the atlas and the future top hatch remains solid',()=>{
+test('097 old reciprocal seams and linked Low roof match atlas; historical unlinked roof remains solid',()=>{
   expect(checkRoomShape(nest)).toEqual([]);
   expect([nest.x,nest.y,nest.w,nest.h,nest.footprint]).toEqual([7,-8,3,3,['111','100','100']]);
   expect(previewOpenings(ledge,nest,0,0).map(o=>o.gates)).toEqual(Array.from({length:5},()=>[need]));
   expect(previewOpenings(nest,ledge,0,3).map(o=>o.gates)).toEqual(Array.from({length:5},()=>[need]));
   expect(previewOpenings(crags,nest,2,2).map(o=>o.gates)).toEqual(Array.from({length:4},()=>[]));
   expect(previewOpenings(nest,crags,-1,1).map(o=>o.gates)).toEqual(Array.from({length:4},()=>[]));
-  const {map,ents}=parseRoom(nest),holes=[];
-  for(const b of boundaries(nest))for(let i=0;i<b.length;i++){
-    const x=b.x+Number(Boolean(b.dy))*i,y=b.y+Number(Boolean(b.dx))*i;
-    if(map.get(x,y)!==T.SOLID)holes.push([x,y]);
-  }
-  expect(holes.sort()).toEqual([...([23,24,25,26,27].map(y=>[0,y])),...([12,13,14,15,16,17].map(x=>[x,50]))].sort());
+  const {map,ents}=parseRoom(nest);
+  const oldHoles=[...[23,24,25,26,27].map(y=>[0,y]),...[12,13,14,15,16,17].map(x=>[x,50])];
+  const holes=(room:typeof nest)=>{
+    const m=parseRoom(room).map,out:number[][]=[];
+    for(const b of boundaries(room))for(let i=0;i<b.length;i++){
+      const x=b.x+Number(Boolean(b.dy))*i,y=b.y+Number(Boolean(b.dx))*i;
+      if(m.get(x,y)!==T.SOLID)out.push([x,y]);
+    }
+    return out.sort();
+  };
+  const historical=makeEagleNest(false);
+  expect(holes(historical)).toEqual(oldHoles.slice().sort());
+  expect(historical.rows[0]!.slice(13,17)).toBe('####');
+  expect(historical.ents?.some(e=>e.flag===LOW_EAGLE_GATE)).toBe(false);
+  expect(holes(nest)).toEqual([...oldHoles,...[13,14,15,16].map(x=>[x,0])].sort());
+  expect(nestLedgeLinked(low,nest,'eagle')).toBe(true);
+  expect(nestLedgeLinked(low,historical,'eagle')).toBe(false);
+  expect(nestLedgeCrossing(nest,low,'eagle','u',14)).toBe(true);
+  expect(nestLedgeCrossing(low,nest,'eagle','d',14)).toBe(true);
+  expect(previewOpenings(nest,low,0,-1).map(o=>o.gates)).toEqual(Array.from({length:3},()=>[LOW_EAGLE_GATE]));
+  expect(previewOpenings(low,nest,0,8).map(o=>o.gates)).toEqual(Array.from({length:3},()=>[LOW_EAGLE_GATE]));
+  expect(ents.filter(e=>e.type==='gate'&&e.flag===LOW_EAGLE_GATE)).toEqual([{type:'gate',x:13,y:0,w:4,h:1,flag:LOW_EAGLE_GATE,style:'shutter'}]);
   expect(ents.filter(e=>e.type==='enemy')).toEqual([{type:'enemy',kind:'eagle',x:a.eagle[0],y:a.eagle[1]}]);
   expect(ents.filter(e=>e.type==='flagspot')).toEqual([{type:'flagspot',x:75,y:9,id:'eagle',silentWithoutQuest:true}]);
   expect(ents.some(e=>e.type==='save'||e.type==='shrine')).toBe(false);
@@ -130,6 +149,26 @@ test('097 fake Wall aliases cannot open the inset; unskilled Crags approach reac
   for(const f of [46,43,40,37,34,31,28]){j.jump();j.stand(nestId,f);}
   j.seam(cragsId,'left',180);j.stand(cragsId,45);
   expect([s.abilities,s.deaths,s.flags['qi:flag_eagle'],s.coins]).toEqual([[],0,undefined,0]);
+});
+
+test('097 real Crags walk reaches linked roof; cold owned Swim or beacon denial and true reciprocal Low hatch',()=>{
+  for(const owned of [false,true]){
+    const s=newSave();s.abilities=owned?['swim']:[];s.flags.v_upper_lantern=owned?0:1;s.flags['ab:swim']=1;
+    const j=fixture(s,nestId,14.5,3);
+    const gate=j.p.ents.find((e):e is Gate=>e instanceof Gate&&e.flag===LOW_EAGLE_GATE)!;
+    expect(gate.isOpen(j.p)).toBe(false);
+    j.jump();j.stand(nestId,3);
+  }
+  const s=newSave();s.abilities=['swim'];s.flags.v_upper_lantern=1;
+  const j=fixture(s,cragsId,57,45);j.seam(nestId,'right');j.stand(nestId,28);
+  j.walk(14.5,.2);for(const f of [25,22,19,16,13,10,8,6,3]){j.jump();j.stand(nestId,f);}
+  const gate=j.p.ents.find((e):e is Gate=>e instanceof Gate&&e.flag===LOW_EAGLE_GATE)!;
+  expect(gate.isOpen(j.p)).toBe(true);
+  j.seam(LOW_ROOM,'jump',90);j.stand(LOW_ROOM,133);
+  j.walk(14.5,.2);j.tick(2);j.tick(1,'down','jump');j.seam(nestId,'down',100);j.stand(nestId,3);
+  for(const f of [6,8,10,13,16,19,22,25,28]){j.drop();j.stand(nestId,f);}
+  j.seam(cragsId,'left',210);j.stand(cragsId,45);
+  expect([s.abilities,s.deaths,j.p.hp,s.coins,s.collected]).toEqual([['swim'],0,5,0,[]]);
 });
 
 test('097 safe wait and readable native eagle windup; retreat preserves health without killing the bird',()=>{

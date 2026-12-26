@@ -24,18 +24,84 @@ test('expedition journal hides classic errands, including stale imported flags',
     'expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus',
     'expedition_day_flag', 'expedition_blue_float', 'expedition_last_boat', 'expedition_three_knocks',
     'market_measure', 'flooded_home', 'flood_record', 'mill_flour', 'observatory',
+    'tugai_survey', 'lambs', 'asht_water',
   ]);
   const mill = journal.find((q) => q.id === 'mill_flour')!;
   const observatory = journal.find((q) => q.id === 'observatory')!;
   expect(mill.known(s)).toBe(false);
   expect(observatory.known(s)).toBe(false);
-  expect(questsDone(s)).toEqual([0, 12]);
+  expect(questsDone(s)).toEqual([0, 15]);
   s.flags['q:mill_flour'] = 2;
-  expect(questsDone(s)).toEqual([1, 12]);
+  expect(questsDone(s)).toEqual([1, 15]);
   s.flags['q:observatory'] = 1;
   expect(questState(s, observatory)).toBe('active');
   expect(observatory.progress!(s)).toEqual([1, 2]);
-  expect(questsDone(s)).toEqual([1, 12]);
+  expect(questsDone(s)).toEqual([1, 15]);
+});
+
+test('the installed survey and Camp journal entries require their actual observations, visits and acceptance receipts', async () => {
+  vi.stubEnv('PAMIR_WORLD', 'expedition');
+  vi.resetModules();
+  const { questsForJournal, questsDone } = await import('../src/game/quests');
+  const { getRoom } = await import('../src/world/world');
+  const { surveyForkLookoutLinked } = await import('../src/world/survey-fork-connection');
+  const { SURVEY_FORK_ROOM } = await import('../src/world/tugai-survey-fork-route');
+  const { SURVEY_LOOKOUT_ROOM } = await import('../src/world/expedition-survey-lookout');
+  const { ASHT_CAMP_ROOM, isAuthoredAshtCamp } = await import('../src/world/asht-camp-route');
+  const { SURVEY: Q } = await import('../src/world/tugai-survey');
+  const { ASHT_WATER: A } = await import('../src/world/asht-water');
+  const { LAMB_IDS } = await import('../src/game/lore');
+  const fork=getRoom(SURVEY_FORK_ROOM)!, lookout=getRoom(SURVEY_LOOKOUT_ROOM)!, camp=getRoom(ASHT_CAMP_ROOM)!;
+  expect(surveyForkLookoutLinked(fork,lookout)).toBe(true);
+  expect(surveyForkLookoutLinked({...fork,x:fork.x+1},lookout)).toBe(false);
+  expect(surveyForkLookoutLinked(fork,undefined)).toBe(false);
+  expect(isAuthoredAshtCamp(camp)).toBe(true);
+  expect(isAuthoredAshtCamp({...camp,footprint:['11','11']})).toBe(false);
+  const journal=questsForJournal();
+  expect(journal.slice(-4).map(q=>q.id)).toEqual(['observatory','tugai_survey','lambs','asht_water']);
+  const [survey,lambs,water]=journal.slice(-3);
+  const s=newSave();
+  const states=()=>[survey!,lambs!,water!].map(q=>questState(s,q));
+  expect(states()).toEqual(['unknown','unknown','unknown']);
+  expect(questsDone(s)).toEqual([0,15]);
+  // Real observations and mechanism receipts do not accept a quest or conclude the report.
+  s.flags[Q.bridge]=s.flags[Q.reeds]=s.flags[Q.route]=1;
+  s.flags[A.pin]=s.flags[A.flowing]=1;
+  for(const id of LAMB_IDS)s.flags['lamb:'+id]=1;
+  s.flags['talk:u1']=1;
+  expect(states()).toEqual(['unknown','unknown','unknown']);
+  expect(questsDone(s)).toEqual([0,15]);
+  s.flags[Q.quest]=1;
+  expect(questState(s,survey!)).toBe('active');
+  expect(survey!.progress!(s)).toEqual([3,3]);
+  expect(questsDone(s)).toEqual([0,15]);
+  s.flags[Q.quest]=2;
+  expect(questState(s,survey!)).toBe('done');
+  expect(questsDone(s)).toEqual([1,15]);
+  // Imported completed Camp receipts alone cannot reveal an unvisited Camp.
+  s.flags[A.quest]=2;s.flags['lambs:reward']=1;
+  expect(states()).toEqual(['done','unknown','unknown']);
+  expect(questsDone(s)).toEqual([1,15]);
+  delete s.flags['lambs:reward'];s.flags[A.quest]=0;delete s.flags['talk:u1'];
+  s.visited.push(ASHT_CAMP_ROOM);
+  expect(states()).toEqual(['done','unknown','unknown']);
+  s.flags['talk:u1']=1;s.flags[A.quest]=1;
+  expect(states()).toEqual(['done','active','active']);
+  expect(lambs!.progress!(s)).toEqual([5,5]);expect(water!.progress!(s)).toEqual([2,2]);
+  const before=structuredClone(s);
+  for(const q of [survey!,lambs!,water!]){q.hint(s);q.progress!(s);}
+  expect(s).toEqual(before);expect(questsDone(s)).toEqual([1,15]);
+  s.flags['lambs:reward']=1;s.flags[A.quest]=2;
+  expect(states()).toEqual(['done','done','done']);expect(questsDone(s)).toEqual([3,15]);
+});
+
+test('atlas planning does not offer installed Expedition side entries', async () => {
+  vi.stubEnv('PAMIR_WORLD', 'atlas');
+  vi.resetModules();
+  const { questsForJournal, EXPEDITION_QUESTS, questsDone } = await import('../src/game/quests');
+  expect(questsForJournal()).toBe(EXPEDITION_QUESTS);
+  for(const id of ['tugai_survey','lambs','asht_water'])expect(questsForJournal().map(q=>q.id)).not.toContain(id);
+  expect(questsDone(newSave())).toEqual([0,11]);
 });
 
 test('classic journal keeps its original 21 errands', async () => {

@@ -1,3 +1,8 @@
+import {RIM_RIDGE_END_GATE,RIM_RIDGE_END_ROOM} from '../../world/ridge-end-route';
+import {ridgeEndGateFace,ridgeEndGateProof} from '../../story/expedition-ridge-end-route';
+import {RIM_RIDGE_ROOM,RIM_RIDGE_GATE} from '../../world/ridge-route';
+import {ridgeGateFace,ridgeGateProof} from '../../story/expedition-ridge-route';
+import {AVALANCHE_RIBS_ROOM} from '../../world/expedition-avalanche-ribs';
 import {FANN_PAPER_ROOM,FANN_PAPER_ENTRY_GATE,FANN_PAPER_EXIT_GATE} from '../../world/paper-route';
 import {paperGateFace,paperGateProof} from '../../story/expedition-paper-route';
 import {TUGAI_WHISPER_ROOM,TUGAI_WHISPER_ENTRY_GATE,TUGAI_WHISPER_EXIT_GATE,TUGAI_WHISPER_CAMP_GATE} from '../../world/whisper-route';
@@ -277,6 +282,8 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===RIM_RIDGE_END_GATE){const end=ridgeEndGateProof(p.def,p.save,at,getRoom(RIM_RIDGE_END_ROOM),getRoom(RIM_RIDGE_ROOM),p.ridgeEndReturnArrival);if(end!==undefined)return end;}
+      if(flag===RIM_RIDGE_GATE){const ridge=ridgeGateProof(p.def,p.save,at,getRoom(RIM_RIDGE_ROOM),getRoom(AVALANCHE_RIBS_ROOM),p.ridgeReturnArrival);if(ridge!==undefined)return ridge;}
       if(flag===FANN_PAPER_ENTRY_GATE||flag===FANN_PAPER_EXIT_GATE)return paperGateProof(p.def,flag,p.save,at,getRoom(FANN_PAPER_ROOM),getRoom('k_entry'),getRoom('h_open_ledger'))===true;
       if(flag===TUGAI_WHISPER_ENTRY_GATE||flag===TUGAI_WHISPER_EXIT_GATE||flag===TUGAI_WHISPER_CAMP_GATE){const whisper=whisperGateProof(p.def,flag,p.save,at,getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'));if(whisper!==undefined)return whisper;}
       if(flag===PAMIR_MAILBAG_ENTRY_GATE||flag===PAMIR_MAILBAG_EXIT_GATE){const mailbag=mailbagGateProof(p.def,flag,p.save,at,getRoom(PAMIR_MAILBAG_ROOM),getRoom('p_watch_board'),getRoom('p_scree'));if(mailbag!==undefined)return mailbag;}
@@ -559,13 +566,15 @@ export class Gate extends Entity {
       const mailbagFace=(this.flag===PAMIR_MAILBAG_ENTRY_GATE||this.flag===PAMIR_MAILBAG_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===PAMIR_MAILBAG_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         mailbagGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_MAILBAG_ROOM),getRoom('p_watch_board'),getRoom('p_scree'))!==undefined;
+      const ridgeEndFace=this.flag===RIM_RIDGE_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&ridgeEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_END_ROOM))!==undefined;
+      const ridgeFace=this.flag===RIM_RIDGE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&ridgeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_ROOM))!==undefined;
       const paperFace=(this.flag===FANN_PAPER_ENTRY_GATE||this.flag===FANN_PAPER_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===FANN_PAPER_EXIT_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         paperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(FANN_PAPER_ROOM),getRoom('k_entry'),getRoom('h_open_ledger'))!==undefined;
       const whisperFace=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===TUGAI_WHISPER_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -663,9 +672,11 @@ export class Gate extends Entity {
             const negative=(this.flag===UNDER_NEGATIVE_ENTRY_GATE||this.flag===UNDER_NEGATIVE_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&negativeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(UNDER_NEGATIVE_ROOM),getRoom('k_fann_air'),getRoom('x_frame'))!==undefined;
             const copper=(this.flag===PAMIR_COPPER_ENTRY_GATE||this.flag===PAMIR_COPPER_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&copperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_COPPER_ROOM),getRoom('p_star_shutter'),getRoom('p_return_vane'))!==undefined;
             const mailbag=(this.flag===PAMIR_MAILBAG_ENTRY_GATE||this.flag===PAMIR_MAILBAG_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&mailbagGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_MAILBAG_ROOM),getRoom('p_watch_board'),getRoom('p_scree'))!==undefined;
+            const ridgeEnd=this.flag===RIM_RIDGE_END_GATE&&expedition&&!atlas&&!p.rush&&ridgeEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_END_ROOM))!==undefined;
+            const ridge=this.flag===RIM_RIDGE_GATE&&expedition&&!atlas&&!p.rush&&ridgeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_ROOM))!==undefined;
             const paper=(this.flag===FANN_PAPER_ENTRY_GATE||this.flag===FANN_PAPER_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&paperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(FANN_PAPER_ROOM),getRoom('k_entry'),getRoom('h_open_ledger'))!==undefined;
             const whisper=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-            const lit = (linen||closet||palm||coin||glass||negative||copper||mailbag||whisper||paper)?this.isOpen(p):rope?(flag==='ab:hook'?p.has('hook'):flag==='boss:leopard'?trackLeopardWon(p.save):trackSnowReleased(p.save)):track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
+            const lit = (linen||closet||palm||coin||glass||negative||copper||mailbag||whisper||paper||ridge||ridgeEnd)?this.isOpen(p):rope?(flag==='ab:hook'?p.has('hook'):flag==='boss:leopard'?trackLeopardWon(p.save):trackSnowReleased(p.save)):track?(flag==='ab:hook'?p.has('hook'):trackLeopardWon(p.save)):(wheel||chime)?this.isOpen(p):this.flag.startsWith('all:') && !flag.startsWith('ab:') ? (p.save.flags[flag] ?? 0) > 0 : gateOpen(p,flag);
             ctx.fillStyle = '#111622';
             ctx.fillRect(left + 2 + i * 5, top + 3, 4, 5);
             ctx.fillStyle = lit ? '#6ee3bd' : '#d5855e';

@@ -1,3 +1,4 @@
+import {RIM_RIDGE_GATE,RIM_RIDGE_LAYOUT as R} from './ridge-route';
 import { VANE_RIBS_GATE } from './vane-route';
 import { BRAKE_CANYON_GATE } from './brake-route';
 import { MILL_ROOF_WHEEL_GATE, millRoofCheckpoint } from './expedition-mill-roof';
@@ -35,9 +36,9 @@ export const RIBS_BRAKE_LANDINGS = [
   [72,75,39],[76,79,42],[72,75,45],[73,76,48],
 ] as const;
 export const RIBS_VANE_LANDINGS = [[133,136,11],[133,136,14]] as const;
-function wallStone(shelterLink: boolean,brakeLink:boolean,vaneLink:boolean): Box[] {
+function wallStone(shelterLink: boolean,brakeLink:boolean,vaneLink:boolean,ridgeLink:boolean): Box[] {
   const voids: readonly Box[] = [...cuts,...(shelterLink?[[132,5,148,10] as Box]:[]),
-    ...(brakeLink?[[72,24,79,49] as Box]:[]),...(vaneLink?[[133,11,136,15] as Box]:[])];
+    ...(brakeLink?[[72,24,79,49] as Box]:[]),...(vaneLink?[[133,11,136,15] as Box]:[]),...(ridgeLink?[[73,1,76,18] as Box]:[])];
   const stone: Box[] = [];
   for (let y=1;y<3*CELL_H-1;y++) {
     const filled=(x:number)=>AVALANCHE_RIBS_MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'
@@ -52,7 +53,7 @@ function wallStone(shelterLink: boolean,brakeLink:boolean,vaneLink:boolean): Box
   return stone;
 }
 
-export function makeAvalancheRibs(roofLink=false,shelterLink=false,brakeLink=false,vaneLink=false): RoomDef {
+export function makeAvalancheRibs(roofLink=false,shelterLink=false,brakeLink=false,vaneLink=false,ridgeLink=false): RoomDef {
   const openings: Box[] = [];
   const ents: EntDef[] = [
     {type:'start',x:4,y:27},
@@ -87,17 +88,19 @@ export function makeAvalancheRibs(roofLink=false,shelterLink=false,brakeLink=fal
     openings.push([l,y,r,y]);
     ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:VANE_RIBS_GATE,style:'shutter'});
   }
+  if(ridgeLink){openings.push([73,0,76,0]);ents.push({type:'gate',x:73,y:0,w:4,h:1,flag:RIM_RIDGE_GATE,style:'shutter'});}
   return build(AVALANCHE_RIBS_ROOM,'Рёбра лавины',4,-23,[...AVALANCHE_RIBS_MASK],{
     piers:[],sealBoundaries:true,openings,
     blocks:[
-      ...wallStone(shelterLink,brakeLink,vaneLink),
+      ...wallStone(shelterLink,brakeLink,vaneLink,ridgeLink),
       [27,27,43,27],[42,25,57,27],[56,23,70,27],[69,21,74,25],
       [80,18,87,20],[88,15,94,16],[94,11,99,14],
       [108,11,vaneLink?132:136,14],[109,3,111,4],[113,4,114,5],
     ],
     steps:[[75,80,19],[92,94,13],[100,107,15],[100,102,13],[105,107,13],
       ...(brakeLink?RIBS_BRAKE_LANDINGS.map(([l,r,f]):[number,number,number]=>[l,r,f]):[]),
-      ...(vaneLink?RIBS_VANE_LANDINGS.map(([l,r,f]):[number,number,number]=>[l,r,f]):[])],
+      ...(vaneLink?RIBS_VANE_LANDINGS.map(([l,r,f]):[number,number,number]=>[l,r,f]):[]),
+      ...(ridgeLink?R.ribsTreads.map((f):[number,number,number]=>[73,76,f]):[])],
   },ents,{
     zone:'varzob',indoor:false,sceneryDensity:.035,wind:.05,platformRating:6,puzzleRating:1,
     note:'Дорога над ущельем: каменные рёбра, полог и дальний снег.',

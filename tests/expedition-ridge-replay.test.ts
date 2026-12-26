@@ -1,0 +1,12 @@
+import {expect,test} from 'vitest';
+import {makeRimRidgeRoad} from '../src/world/expedition-rim-ridge-road';
+import {makeAvalancheRibs} from '../src/world/expedition-avalanche-ribs';
+import {parseRoom} from '../src/world/room';
+import {replayRidge,replayRidgeReturn} from '../src/world/ridge-replay';
+import {ridgeAllows,ridgeLinked} from '../src/story/expedition-ridge-route';
+import {newSave} from '../src/game/save';
+import {T} from '../src/engine/tilemap';
+const road=makeRimRidgeRoad(true),ribs=makeAvalancheRibs(true,true,true,true,true);
+test('actual opposed wall grips, native jumps, supported gap and fresh read',()=>{expect(ridgeLinked(road,ribs)).toBe(true);expect(replayRidge(road,parseRoom(road).map,new Set(['wall']))).toBe(true);});
+test('actual wall or actor mutation rejects proof',()=>{expect(replayRidge(road,parseRoom(road).map,new Set())).toBe(false);const m=parseRoom(road).map;m.set(58,9,T.EMPTY);expect(replayRidge(road,m,new Set(['wall']))).toBe(false);});
+test('canonical Dev and own Wall, free incoming no kit',()=>{const s=newSave();s.abilities=['wall'];s.bosses=[];for(const f of [0,'1',-1,NaN]){s.flags['boss:dev']=f as number;expect(ridgeAllows(s)).toBe(false);}s.bosses=['dev'];expect(ridgeAllows(s)).toBe(true);expect(replayRidgeReturn(road,ribs)).toBe(true);});
