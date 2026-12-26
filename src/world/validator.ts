@@ -1,3 +1,6 @@
+import {RIM_KILN_CACHE_LAYOUT as KILN_CACHE_LAYOUT,RIM_KILN_CACHE_ROOM,RIM_KILN_CACHE_RECEIPT,isAuthoredRimKilnCache} from './kiln-rim-cache-route';
+import {replayKilnCache,replayKilnCacheReturn} from './kiln-cache-replay';
+import {kilnCachePair,kilnCacheLinked} from '../story/expedition-kiln-cache-route';
 import {RIM_KILN_END_LAYOUT as KILN_END_LAYOUT,RIM_KILN_END_ROOM,RIM_KILN_END_RECEIPT,isAuthoredRimKilnEnd} from './kiln-rim-end-route';
 import {replayKilnEnd,replayKilnEndReturn} from './kiln-end-replay';
 import {RIM_KILN_ROAD_LAYOUT as KILN_ROAD_LAYOUT,RIM_KILN_ROAD_ROOM,RIM_KILN_ROAD_RECEIPT,isAuthoredRimKilnRoad} from './kiln-rim-road-route';
@@ -848,6 +851,12 @@ export function validateWorld(
       if(isAuthoredRimKilnRoad(r.def)&&replayKilnRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['light'])))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_KILN_ROAD_RECEIPT,need:['ab:light','flag:boss:bronze'],standAll:[KILN_ROAD_LAYOUT.control,KILN_ROAD_LAYOUT.read]});
       else errors.push(`${r.def.id}: две реальные тяги и сухие посадки не подтверждены вводом`);
+    }
+    if(r.def.id===RIM_KILN_CACHE_ROOM){
+      const [x,y]=KILN_CACHE_LAYOUT.claim;
+      if(isAuthoredRimKilnCache(r.def)&&replayKilnCache(r.def,parseRoom(r.def).map,new Set<Ability>(['light'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_KILN_CACHE_RECEIPT,need:['ab:light','flag:boss:bronze'],standAll:[KILN_CACHE_LAYOUT.control,KILN_CACHE_LAYOUT.claim]});
+      else errors.push(`${r.def.id}: косой свет, две съёмные плитки и реальный тайник не подтверждены вводом`);
     }
     if(r.def.id===RIM_KILN_END_ROOM){
       const [x,y]=KILN_END_LAYOUT.claim;
@@ -1984,6 +1993,20 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if(road>=0&&escape!==undefined&&land!==undefined&&replayKilnEndReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
   });
 
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimKilnCache(r.def))return;
+    const [sx,sy]=KILN_CACHE_LAYOUT.control,[mx,my]=KILN_CACHE_LAYOUT.claim;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('light')&&keys.has('flag:boss:bronze')&&from!==undefined&&to!==undefined&&replayKilnCache(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const road=vrooms.findIndex(v=>v.def.id===RIM_KILN_ROAD_ROOM);
+    const [rx,ry]=KILN_CACHE_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${road}|g|9,10,0`);
+    if(road>=0&&escape!==undefined&&land!==undefined&&replayKilnCacheReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
+  });
+  const kilnCacheGraphAllows=(d:RoomDef,n:RoomDef):boolean=>{
+    if(!kilnCachePair(d,n))return true;const out=d.id===RIM_KILN_ROAD_ROOM;
+    return kilnCacheLinked(out?n:d,out?d:n)&&(!out||(ab.has('light')&&keys.has('flag:boss:bronze')));
+  };
+
   // прогулка влево/вправо
   for (let n = 0; n < g.refs.length; n++) {
     const r = g.refs[n]!;
@@ -2193,7 +2216,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     }
     const n = vrooms[ni]!.def;
     if(ridgeCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
-    if(!mirrorCacheGraphAllows(d,n))return;
+    if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
     const hasFlag=(key:string)=>keys.has('flag:'+key);
@@ -2326,7 +2349,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(!ridgeCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2339,7 +2362,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
           if(ridgeCachePair(d,dest))continue; // hidden seam requires the explicit native replay
-          if(!mirrorCacheGraphAllows(d,dest))continue;
+          if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest))continue;
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));
             // Record the actual dry inset edge, never a Shop start node
