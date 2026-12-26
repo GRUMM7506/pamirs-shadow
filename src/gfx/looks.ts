@@ -82,6 +82,7 @@ export interface Look {
 }
 
 export const LOOKS: Record<string, Look> = {
+  river_end_ferryman:{build:'old',garment:'chapan',stripe:'#a7ab78',sash:'#b46c42',pants:'#4c4d46',boots:'#39312c',prop:'oar',brows:'bushy',wrinkles:2,face:'long',bg:'river',dir:1},
   // Nasiba is a city driver, not the generic male/chapan fallback.
   nasiba: {
     build: 'woman',

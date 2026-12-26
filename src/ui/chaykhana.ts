@@ -1,3 +1,4 @@
+import {RIM_RIVER_END_ROOM,isAuthoredRimRiverEnd} from '../world/river-rim-end-route';
 import {RIM_WIND_END_ROOM,isAuthoredRimWindEnd} from '../world/wind-rim-end-route';
 import {CAMP_REST_WORDS} from '../story/expedition-pamir-camp';
 import {SHARIF_ARCH_ROOM,isAuthoredSharifArch} from '../world/sharif-arch-route';
@@ -31,7 +32,7 @@ export class ChaykhanaMenu implements Modal {
   }
   private localMenu(p:Play) {
     if(!expedition||atlas||p.rush)return null;
-    return (this.sp.saveId==='p_camp'&&isAuthoredRestCamp(p.def)||this.sp.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)||this.sp.saveId===RIM_WIND_END_ROOM&&isAuthoredRimWindEnd(p.def))
+    return (this.sp.saveId==='p_camp'&&isAuthoredRestCamp(p.def)||this.sp.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)||this.sp.saveId===RIM_WIND_END_ROOM&&isAuthoredRimWindEnd(p.def)||this.sp.saveId===RIM_RIVER_END_ROOM&&isAuthoredRimRiverEnd(p.def))
       ? CAMP_REST_WORDS[p.game.settings.lang] : null;
   }
   update(p: Play): void {

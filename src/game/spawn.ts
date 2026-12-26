@@ -1,3 +1,6 @@
+import {RIM_RIVER_END_ROOM,RIM_RIVER_END_LAYOUT as RE} from '../world/river-rim-end-route';
+import {RiverEndSavePoint,riverEndMounted} from './entities/rim-river-end';
+import {RiverEndFerryman,riverEndFerrymanMounted} from './entities/rim-river-end-ferryman';
 import {RimRiverRoadTrial,riverRoadTrialMounted} from './entities/rim-river-road-trial';
 import {RIM_RIVER_ROAD_LAYOUT as RR} from '../world/river-rim-road-route';
 import {RimCourtCacheSeam,RimCourtCacheClaim,courtCacheSeamMounted,courtCacheClaimMounted} from './entities/rim-court-cache';
@@ -301,6 +304,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition&&!atlas&&!p.rush&&x===MC.control[0]&&y===MC.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorCacheTrial').length===1&&mirrorCacheTrialMounted(p)?new RimMirrorCacheTrial():null;
     case 'rimMirrorEndTrial':
       return expedition&&!atlas&&!p.rush&&x===ME.control[0]&&y===ME.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorEndTrial').length===1&&mirrorEndTrialMounted(p)?new RimMirrorEndTrial():null;
+    case 'rimRiverEndFerryman':
+      return expedition&&!atlas&&!p.rush&&x===RE.ferryman[0]&&y===RE.ferryman[1]&&riverEndFerrymanMounted(p)?new RiverEndFerryman():null;
     case 'rimRiverRoadTrial':
       return expedition&&!atlas&&!p.rush&&x===RR.control[0]&&y===RR.control[1]&&p.def.ents?.filter(e=>e.type==='rimRiverRoadTrial').length===1&&riverRoadTrialMounted(p)?new RimRiverRoadTrial():null;
     case 'rimMirrorRoadTrial':
@@ -815,6 +820,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'start':
       return null;
     case 'save':
+      if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_RIVER_END_ROOM)return x===RE.samovar[0]&&y===RE.samovar[1]&&str(def.id,p.def.id)===RIM_RIVER_END_ROOM&&riverEndMounted(p)?new RiverEndSavePoint(x,y,RIM_RIVER_END_ROOM):null;
       if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_WIND_END_ROOM)return x===WE.samovar[0]&&y===WE.samovar[1]&&str(def.id,p.def.id)===RIM_WIND_END_ROOM&&windEndMounted(p)?new WindEndSavePoint(x,y,RIM_WIND_END_ROOM):null;
       return new SavePoint(x, y, str(def.id, p.def.id));
     case 'coins': {

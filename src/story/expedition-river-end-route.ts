@@ -1,0 +1,23 @@
+import type {SaveData} from '../game/save';
+import {CELL_W,CELL_H,type RoomDef} from '../world/room';
+import {RIM_RIVER_ROAD_ROOM,isAuthoredRimRiverRoad} from '../world/river-rim-road-route';
+import {RIM_RIVER_END_ROOM,RIM_RIVER_END_GATE,RIM_RIVER_END_RECEIPT,RIM_RIVER_END_LAYOUT as L,isAuthoredRimRiverEnd} from '../world/river-rim-end-route';
+import {TUGAI_MOOR_ROOM} from '../world/moor-route';
+import {riverRoadArchive,riverRoadEarned} from './expedition-river-road-route';
+import {moorCheckpoint} from './expedition-tugai-moor-route';
+type Face=readonly[number,number,number];type Lookup=(id:string)=>RoomDef|undefined;
+type Progress=Pick<SaveData,'flags'|'visited'|'bosses'|'abilities'>&Partial<Pick<SaveData,'saveId'>>;
+export const riverEndPaid=(s:Pick<SaveData,'flags'>)=>s.flags[RIM_RIVER_END_RECEIPT]===1;
+export const riverEndLocalPaid=(s:Pick<SaveData,'flags'|'visited'>)=>riverEndPaid(s)&&riverRoadEarned(s)&&Array.isArray(s.visited)&&s.visited.includes(RIM_RIVER_ROAD_ROOM)&&s.visited.includes(RIM_RIVER_END_ROOM);
+export const riverEndPair=(a:RoomDef,b:RoomDef)=>a.id===RIM_RIVER_ROAD_ROOM&&b.id===RIM_RIVER_END_ROOM||b.id===RIM_RIVER_ROAD_ROOM&&a.id===RIM_RIVER_END_ROOM;
+function hatch(d:RoomDef,[l,r,y]:Face,inward:1|-1){for(let x=l;x<=r;x++)if(d.rows[y]?.[x]!=='.'||d.rows[y+inward]?.[x]!=='.')return false;return true;}
+function gates(d:RoomDef,[l,r,y]:Face){return(d.ents??[]).filter(e=>e.type==='gate'&&e.x<=r&&e.x+((e.w as number|undefined)??1)>l&&e.y<=y&&e.y+((e.h as number|undefined)??1)>y);}
+export function riverEndLinked(end?:RoomDef,road?:RoomDef){if(!end||!road||!isAuthoredRimRiverEnd(end)||!isAuthoredRimRiverRoad(road))return false;const a=L.road,b=L.bottom,g=gates(road,a);return road.x*CELL_W+a[0]===end.x*CELL_W+b[0]&&road.y*CELL_H+a[2]===end.y*CELL_H+b[2]+1&&a[1]-a[0]===b[1]-b[0]&&hatch(road,a,1)&&hatch(end,b,-1)&&gates(end,b).length===0&&g.length===1&&g[0]?.x===a[0]&&g[0]?.y===a[2]&&g[0]?.w===4&&g[0]?.h===1&&g[0]?.flag===RIM_RIVER_END_GATE;}
+export function riverEndTraversal(from:RoomDef,to:RoomDef,s:Pick<SaveData,'flags'>){const out=from.id===RIM_RIVER_ROAD_ROOM;return riverEndPair(from,to)&&riverEndLinked(out?to:from,out?from:to)&&(!out||riverRoadEarned(s));}
+export function riverEndCrossing(from:RoomDef,to:RoomDef,s:Pick<SaveData,'flags'>,dir:string,x:number,y:number){if(!riverEndTraversal(from,to,s))return false;const out=from.id===RIM_RIVER_ROAD_ROOM,[l,r,e]=out?L.road:L.bottom;return dir===(out?'u':'d')&&x>=l&&x<=r&&(y===e||y===e+(out?-1:1));}
+export function riverEndGateFace(room:RoomDef,at:readonly[number,number],end?:RoomDef):boolean|undefined{if(room.id===RIM_RIVER_ROAD_ROOM&&at[0]===L.road[0]&&at[1]===L.road[2])return riverEndLinked(end,room);}
+export function riverEndGateProof(room:RoomDef,s:Pick<SaveData,'flags'>,at:readonly[number,number]|undefined,end?:RoomDef,road?:RoomDef,inbound=false):boolean|undefined{if(!at&&room.id===RIM_RIVER_END_ROOM)return riverEndLinked(room,road);if(room.id!==RIM_RIVER_ROAD_ROOM||at&&(at[0]!==L.road[0]||at[1]!==L.road[2]))return;return riverEndGateFace(room,[L.road[0],L.road[2]],end)===true&&(inbound||riverRoadEarned(s));}
+export function riverEndSaveMounted(end?:RoomDef){if(!end||!isAuthoredRimRiverEnd(end))return false;const[x,y]=L.samovar,a=end.ents?.filter(e=>e.type==='save')??[];if(a.length!==1||a[0]?.x!==x||a[0]?.y!==y||(a[0]?.id!==undefined&&a[0]?.id!==RIM_RIVER_END_ROOM))return false;for(let j=y-2;j<=y;j++)for(let i=x-3;i<=x+3;i++)if(end.rows[j]?.[i]!=='.')return false;for(let i=x-3;i<=x+3;i++)if(end.rows[y+1]?.[i]!=='#')return false;return true;}
+export function riverEndArchive(s:Progress,end:RoomDef|undefined,road:RoomDef|undefined,rootedRoad:boolean){return rootedRoad&&riverEndLocalPaid(s)&&riverEndLinked(end,road)&&riverEndSaveMounted(end);}
+export function riverEndRootCheckpoint(s:Progress,lookup:Lookup){const safe={...s,saveId:typeof s.saveId==='string'?s.saveId:'',visited:Array.isArray(s.visited)?s.visited:[],bosses:Array.isArray(s.bosses)?s.bosses:[],abilities:Array.isArray(s.abilities)?s.abilities:[]};const moor=lookup(TUGAI_MOOR_ROOM),road=lookup(RIM_RIVER_ROAD_ROOM),end=lookup(RIM_RIVER_END_ROOM);const root=moorCheckpoint(safe,moor,lookup('t_cotton'),lookup('t_net'),lookup('t_spoor'),lookup('t_waves'),lookup('t_willow'),{nest:lookup('t_nest'),oxbow:lookup('t_oxbow'),split:lookup('t_split'),reed:lookup('t_reed'),basket:lookup('t_basket')});const roadReady=riverRoadArchive(safe,road,moor,root===TUGAI_MOOR_ROOM);return riverEndArchive(safe,end,road,roadReady)?RIM_RIVER_END_ROOM:roadReady?RIM_RIVER_ROAD_ROOM:root;}
+export const riverEndTravelReady=(s:Progress,lookup:Lookup)=>riverEndRootCheckpoint(s,lookup)===RIM_RIVER_END_ROOM;

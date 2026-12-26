@@ -1,3 +1,5 @@
+import {RIM_RIVER_END_ROOM} from '../world/river-rim-end-route';
+import {riverEndTravelReady} from '../story/expedition-river-end-route';
 import {courtCachePair,courtCacheLinked,courtCachePassKey,courtCacheDiscovered} from '../story/expedition-court-cache-route';
 import {RIM_COURT_CACHE_ROOM,isAuthoredRimCourtCache} from '../world/court-rim-cache-route';
 import {RIM_WIND_CACHE_ROOM,isAuthoredRimWindCache} from '../world/wind-rim-cache-route';
@@ -169,6 +171,7 @@ export function travelStops(visited: readonly string[], flags: Record<string, nu
     // short ride into an Expedition samovar whose two gates are both shut.
     if (expedition && !atlas && isAuthoredCaveMouth(info.def) && caveMouthCheckpoint(flags) !== CAVE_MOUTH_ROOM) continue;
     if (expedition && !atlas && isAuthoredFannRoots(info.def) && rootsCheckpoint(flags) !== FANN_ROOTS_ROOM) continue;
+    if(expedition&&!atlas&&info.def.id===RIM_RIVER_END_ROOM&&!riverEndTravelReady({visited:[...visited],flags,bosses:[...bosses],abilities:[...abilities]},getRoom))continue;
     if(expedition&&!atlas&&info.def.id===RIM_WIND_END_ROOM&&!windEndTravelReady({visited:[...visited],flags,bosses:[...bosses],abilities:[...abilities]},getRoom))continue;
     if(expedition&&!atlas&&info.def.id===SHARIF_ARCH_ROOM&&!sharifArchTravelReady(visited,info.def,getRoom(RESONANCE_LIFT_ROOM)))continue;
     if(expedition&&!atlas&&info.def.id===UNDER_HALL_ROOM&&!underHallTravelReady(visited,info.def,getRoom(UNDER_DROP_ROOM)))continue;
@@ -354,7 +357,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       ctx.fillStyle = '#0d0716';
       ctx.fillRect(cx - 1, cy - 1, 1, 1);
       ctx.fillRect(cx + 1, cy - 1, 1, 1);
-    } else if (info.save&&(!expedition||atlas||p.rush||!isAuthoredRimWindEnd(d)||windEndTravelReady(p.save,getRoom))) {
+    } else if (info.save&&(!expedition||atlas||p.rush||!isAuthoredRimWindEnd(d)||windEndTravelReady(p.save,getRoom))&&(!expedition||atlas||p.rush||d.id!==RIM_RIVER_END_ROOM||riverEndTravelReady(p.save,getRoom))) {
       // пиала
       ctx.fillStyle = '#ffd46b';
       ctx.fillRect(cx - 2, cy - 1, 5, 2);
