@@ -1,3 +1,5 @@
+import {RIM_WIND_ROAD_ROOM,RIM_WIND_ROAD_GATE} from '../../world/wind-rim-road-route';
+import {windRoadGateFace,windRoadGateProof} from '../../story/expedition-wind-road-route';
 import {RIM_SHIFT_CACHE_ROOM,RIM_SHIFT_CACHE_GATE} from '../../world/shift-rim-cache-route';
 import {shiftCacheGateFace,shiftCacheGateProof} from '../../story/expedition-shift-cache-route';
 import {shiftCacheRockFrame} from '../../gfx/fann-shift-cache';
@@ -310,6 +312,7 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===RIM_WIND_ROAD_GATE){const proof=windRoadGateProof(p.def,p.save,at,getRoom(RIM_WIND_ROAD_ROOM),getRoom('p_track_07'),p.windRoadReturnArrival);if(proof!==undefined)return proof;}
       if(flag===RIM_KILN_CACHE_GATE){
         if(!at&&p.def.id===RIM_KILN_CACHE_ROOM)return kilnCacheLinked(p.def,getRoom(RIM_KILN_ROAD_ROOM))&&kilnCacheDiscovered(p.save);
         const face=kilnCacheGateFace(p.def,at??[0,6],getRoom(RIM_KILN_CACHE_ROOM));if(face!==undefined)return face&&(p.kilnCacheReturnArrival||kilnRoadAllows(p.save));
@@ -618,6 +621,7 @@ export class Gate extends Entity {
         mailbagGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_MAILBAG_ROOM),getRoom('p_watch_board'),getRoom('p_scree'))!==undefined;
       const kilnCacheFace=this.flag===RIM_KILN_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&kilnCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_KILN_CACHE_ROOM))!==undefined;
       const kilnEndFace=this.flag===RIM_KILN_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&kilnEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_KILN_END_ROOM))!==undefined;
+      const windRoadFace=this.flag===RIM_WIND_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&windRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_WIND_ROAD_ROOM))!==undefined;
       const shiftCacheFace=this.flag===RIM_SHIFT_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&shiftCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_SHIFT_CACHE_ROOM))!==undefined;
       const shiftEndFace=this.flag===RIM_SHIFT_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&shiftEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_SHIFT_END_ROOM))!==undefined;
       const shiftRoadFace=this.flag===RIM_SHIFT_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&shiftRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_SHIFT_ROAD_ROOM))!==undefined;
@@ -633,7 +637,7 @@ export class Gate extends Entity {
       const whisperFace=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===TUGAI_WHISPER_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace||kilnCacheFace||shiftRoadFace||shiftEndFace||shiftCacheFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace||kilnCacheFace||shiftRoadFace||shiftEndFace||shiftCacheFace||windRoadFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;

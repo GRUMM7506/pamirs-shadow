@@ -3,7 +3,7 @@ import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {BOSS,HOOK,oldBosses,historic,oldHistory,oldFlags,safeTrack,netRaw,netWrites,watchNetWrites,trackGate,rawOpen,revokeTrackProof,restoreTrackProof,captureTrack,riseTrack,continuousTrackKeys,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
 import {oldTrackSix,trackSixRead,sixInitial,sixFine,sixHop} from './fixtures/pamir-track-six-native';
-import {BACK,TRACK,TRACK2,TRACK3,TRACK4,TRACK5,TRACK6,TRACK7,BEACON,TRACK8,RIM,T,D,L,R,J,U,A,C,oldTrackSeven,trackSevenRead,lawfulTrackSix,untilSeven,sevenInitial,sevenInventory,sixToSevenMouth,sixToSeven,sevenToControl,sevenControlToRoof,sevenToSix,sixMouthReturn,aerialStart,aerialSwap,aerialPogo,aerialFinish,aerialRetry} from './fixtures/pamir-track-seven-native';
+import {BACK,TRACK,TRACK2,TRACK3,TRACK4,TRACK5,TRACK6,TRACK7,BEACON,TRACK8,RIM,D,L,R,J,U,A,C,oldTrackSeven,trackSevenRead,lawfulTrackSix,untilSeven,sevenInitial,sevenInventory,sixToSevenMouth,sixToSeven,sevenToControl,sevenControlToRoof,sevenToSix,sixMouthReturn,aerialStart,aerialSwap,aerialPogo,aerialFinish,aerialRetry} from './fixtures/pamir-track-seven-native';
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 
 test('198: genuine old Track Six independent Continue and rooted Track Seven actual visits from both historical Bowl and Beacon, strict Hook/Leopard proof',async({browser,baseURL})=>{
@@ -56,13 +56,15 @@ for(const missing of ['hook','leopard'] as const)test('198: actual paired-rings 
  expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
 });
 
-test('198: genuine old lawful Track Six lower route without ring proof and actual reciprocal Hook-only seam, unowned trial denied and new strict west face and future rim sealed',async({page},info)=>{
+test('198: genuine old lawful Track Six lower route without ring proof and actual reciprocal Hook-only seam, unowned trial denied and new strict west face and exact linked rim gate',async({page},info)=>{
  await watchNetWrites(page);const j=await lawfulTrackSix(page),raw=await netRaw(page),writes=await netWrites(page),old=await trackSevenRead(page);
  await sixToSevenMouth(j);expect(await trackSixRead(page)).toMatchObject({room:TRACK6,f:47,...safeTrack,actor:sixInitial});
  await captureTrack(j,info,'198-actual-old-rings-new-lower-collar');
  await sixToSeven(j);const entered=await trackSevenRead(page,[FACES.seven,FACES.west,FACES.east],true);
  expect(entered).toMatchObject({room:TRACK7,f:3,...safeTrack,abilities:['hook'],shape:'111/100/111',stops:0,futureMarkers:0,actor:sevenInitial});
- expect(entered.tiles).toEqual([rawOpen(FACES.seven),rawOpen(FACES.west),Array(5).fill(T.SOLID)]);
+ expect(entered.tiles).toEqual([rawOpen(FACES.seven),rawOpen(FACES.west),rawOpen(FACES.east)]);
+ const rimGate=(closed:boolean)=>expect.objectContaining({flag:'all:boss:leopard,ab:hook',x:89,y:6,w:1,h:5,closed,physical:closed,allowed:!closed});
+ expect(entered.gates).toContainEqual(rimGate(false));await revokeTrackProof(page,'hook');await j.drive([],8);expect((await trackSevenRead(page,[FACES.east])).gates).toContainEqual(rimGate(true));await restoreTrackProof(page,'hook');await j.drive([],45);expect((await trackSevenRead(page,[FACES.east])).gates).toContainEqual(rimGate(false));
  expect(entered.gates).toContainEqual(trackGate(FACES.seven,false));expect(entered.gates).toContainEqual(trackGate(FACES.west,false));expect(entered.visits).not.toContain(TRACK8);expect(entered.visits).not.toContain(RIM);
  expect(entered.anchors).toEqual([[32.5,38.5,true]]);
  await captureTrack(j,info,'198-actual-new-roof-arrival');

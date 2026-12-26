@@ -1,3 +1,7 @@
+import {RIM_WIND_ROAD_ROOM,isAuthoredRimWindRoad,rimWindRoadWind} from '../world/wind-rim-road-route';
+import {windRoadRingAvailable} from '../world/wind-road-wind';
+import {RimWindRoadTrial,windRoadMounted} from './entities/rim-wind-road';
+import {windRoadPair,windRoadTraversal,windRoadCrossing,windRoadArchive} from '../story/expedition-wind-road-route';
 import {rimKilnCacheArchitecture} from '../gfx/expedition-ruins-kiln-cache';
 import {RIM_KILN_CACHE_ROOM,isAuthoredRimKilnCache} from '../world/kiln-rim-cache-route';
 import {kilnCachePair,kilnCacheLinked,kilnCacheTraversal,kilnCacheCrossing,kilnCacheArchive,kilnCacheDiscovered,kilnCachePassKey} from '../story/expedition-kiln-cache-route';
@@ -116,6 +120,7 @@ import {PAMIR_TRACK02_ROOM,isAuthoredPamirTrack02,pamirTrack02Wind} from '../wor
 import {trackTwoPair,trackTwoLinked,trackTwoCrossing,trackTwoCheckpoint} from '../story/expedition-pamir-track-two-route';
 import {PAMIR_TRACK_ROOM,isAuthoredPamirTrack} from '../world/pamir-track-route';
 import {pamirTrackArchitecture} from '../gfx/expedition-pamir-track';
+import {rimWindRoadArchitecture} from '../gfx/expedition-pamir-wind-road';
 import {PamirTrackTrial} from './entities/pamir-track-trial';
 import {trackAllows,trackPair,trackLinked,trackCrossing,trackCheckpoint} from '../story/expedition-pamir-track-route';
 import {LAKE_CHIME_ROOM} from '../world/lake-chime-route';
@@ -655,6 +660,8 @@ export class Play implements Scene, PlayerHost {
   shiftCacheReturnArrival=false;
   get shiftCacheSeam(){return this.ents.find(e=>e instanceof RimShiftCacheSeam) as RimShiftCacheSeam|undefined;}
   shiftEndReturnArrival=false;
+  windRoadReturnArrival=false;
+  get windRoadTrial(){return this.ents.find(e=>e instanceof RimWindRoadTrial) as RimWindRoadTrial|undefined;}
   shiftRoadReturnArrival=false;
   kilnRoadReturnArrival=false;
   mirrorCacheReturnArrival=false;
@@ -805,10 +812,12 @@ export class Play implements Scene, PlayerHost {
   }
   anchors(): { x: number; y: number; active: boolean }[] {
     const out: { x: number; y: number; active: boolean }[] = [];
-    for (const e of this.ents) if ((e as unknown as { anchor?: boolean }).anchor) out.push({ x: e.cx, y: e.cy, active: true });
+    const windRoad=expedition&&!atlas&&!this.rush&&!!this.def&&isAuthoredRimWindRoad(this.def);
+    for (const e of this.ents) if ((e as unknown as { anchor?: boolean }).anchor) out.push({ x: e.cx, y: e.cy, active: !windRoad||!!this.windRoadTrial&&windRoadMounted(this)&&windRoadRingAvailable(e.cx,e.cy,this.time) });
     return out;
   }
   wind(): number {
+    if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredRimWindRoad(this.def))return rimWindRoadWind(this.player.cx,this.player.cy,this.time)*(amuletOn(this,'anchor')?WIND_ANCHOR:1);
     if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredPamirCopper(this.def))return pamirCopperWind(this.player.cx,this.player.cy,this.time)*(amuletOn(this,'anchor')?WIND_ANCHOR:1);
     if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredPamirTrack09(this.def)){
       const lee=this.ents.find(e=>e instanceof PamirTrackLee);
@@ -876,6 +885,7 @@ export class Play implements Scene, PlayerHost {
   event(e: PlayerEvent, x: number, y: number, dir = 0): void {
     const r = this.rng;
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimWindRoad(this.def)){const a=this.windRoadTrial;if(e==='hook')a?.recordHook(this,x,y);else if(e==='dash'||e==='walljump'||e==='djump'||e==='blink'||e==='pogo'||e==='hazard'||e==='deep')a?.recordInterruption(this);}
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimShiftRoad(this.def)){const a=this.shiftCacheSeam;if(e==='jump')a?.recordTakeoff(this,x,y);else if(e==='djump')a?.recordDouble(this,x,y);else if(e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a?.recordInterruption();}
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimShiftRoad(this.def)){const a=this.ents.find(e=>e instanceof RimShiftRoadTrial);if(a instanceof RimShiftRoadTrial){if(e==='jump')a.recordTakeoff(this,x,y);else if(e==='djump')a.recordDouble(this,x,y);else if(e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a.recordInterruption(this);}}
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimKilnRoad(this.def)){const a=this.ents.find(e=>e instanceof RimKilnRoadTrial);if(a instanceof RimKilnRoadTrial){if(e==='jump')a.recordTakeoff(this,x,y);else if(e==='djump'||e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a.recordInterruption(this);}}
@@ -1236,8 +1246,11 @@ export class Play implements Scene, PlayerHost {
         id===PAMIR_TRACK09_ROOM?trackNineCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM),getRoom(PAMIR_TRACK09_ROOM)):
         id===PAMIR_TRACK10_ROOM?trackTenCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM),getRoom(PAMIR_TRACK09_ROOM),getRoom(PAMIR_TRACK10_ROOM)):
         id===PAMIR_ROPE_ROOM?ropeTrailCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM),getRoom(PAMIR_TRACK09_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_ROPE_ROOM)):id):id;
-    const recoverTrack=trackResume!==id;
-    if(recoverTrack)id=this.save.room=this.save.saveId=trackResume;
+    const windRoadPrior=expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_WIND_ROAD_ROOM?
+      trackSevenCheckpoint(this.save,trackNeighbors,getRoom(PAMIR_TRACK02_ROOM),getRoom(PAMIR_TRACK03_ROOM),getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM)):undefined;
+    const trackAddress=windRoadPrior!==undefined&&!windRoadArchive(this.save,getRoom(RIM_WIND_ROAD_ROOM),getRoom(PAMIR_TRACK07_ROOM),windRoadPrior===PAMIR_TRACK07_ROOM)?windRoadPrior:trackResume;
+    const recoverTrack=trackAddress!==id;
+    if(recoverTrack)id=this.save.room=this.save.saveId=trackAddress;
     const stepNeighbors={rock:getRoom(WATERLINE_ROCK_ROOM),spur:getRoom(BROKEN_SPUR_ROOM)};
     const satchelNeighbors={step:getRoom(STEP_ROOM),satchel:getRoom(SATCHEL_ROOM)};
     const shearsNeighbors={satchel:getRoom(SATCHEL_ROOM),shears:getRoom(SHEARS_ROOM)};
@@ -1646,6 +1659,7 @@ export class Play implements Scene, PlayerHost {
         if(linenBranch)return linenAllows(linenBranch,this.save)&&linenLinked(def.id===VARZOB_LINEN_ROOM?def:next,def.id===VARZOB_LINEN_ROOM?next:def,linenBranch);
         const ropeBranch=ropeTrailPair(def,next);
         if(ropeBranch)return ropeTrailAllows(this.save)&&ropeTrailLinked(def.id===PAMIR_ROPE_ROOM?def:next,def.id===PAMIR_ROPE_ROOM?next:def,ropeBranch);
+        if(windRoadPair(def,next))return windRoadTraversal(def,next,this.save);
         if(trackTenPair(def,next))return trackAllows(this.save)&&trackTenLinked(def.id===PAMIR_TRACK09_ROOM?def:next,def.id===PAMIR_TRACK10_ROOM?def:next);
         if(trackNinePair(def,next))return trackAllows(this.save)&&trackNineLinked(def.id===PAMIR_TRACK08_ROOM?def:next,def.id===PAMIR_TRACK09_ROOM?def:next);
         if(trackEightPair(def,next))return trackAllows(this.save)&&trackEightLinked(def.id===PAMIR_TRACK07_ROOM?def:next,def.id===PAMIR_TRACK08_ROOM?def:next);
@@ -1855,6 +1869,7 @@ export class Play implements Scene, PlayerHost {
         if(linenBranch&&other&&!linenLinked(def.id===VARZOB_LINEN_ROOM?def:other,def.id===VARZOB_LINEN_ROOM?other:def,linenBranch))continue;
         const ropeBranch=expedition&&!atlas&&!this.rush&&other?ropeTrailPair(def,other):undefined;
         if(ropeBranch&&other&&!ropeTrailLinked(def.id===PAMIR_ROPE_ROOM?def:other,def.id===PAMIR_ROPE_ROOM?other:def,ropeBranch))continue;
+        if(expedition&&!atlas&&!this.rush&&other&&windRoadPair(def,other)&&!windRoadTraversal(def,other,this.save))continue;
         const trackTen=expedition&&!atlas&&!this.rush&&other?trackTenPair(def,other):false;
         if(trackTen&&other&&(!trackAllows(this.save)||!trackTenLinked(def.id===PAMIR_TRACK09_ROOM?def:other,def.id===PAMIR_TRACK10_ROOM?def:other)))continue;
         const trackSeven=expedition&&!atlas&&!this.rush&&other?trackSevenPair(def,other):false;
@@ -2312,6 +2327,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      if(windRoadPair(this.def,next)&&!windRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(kilnCachePair(this.def,next)&&!kilnCacheCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(kilnEndPair(this.def,next)&&!kilnEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(shiftCachePair(this.def,next)&&!shiftCacheCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE),this.shiftCacheSeam?.canCross(this))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
@@ -2650,6 +2666,7 @@ export class Play implements Scene, PlayerHost {
     // that cannot already use the old lower Wheel checkpoint. No mill proof.
     const recordLakeWheelArrival=lakeHornBranch==='wheel'&&this.def.id===LAKE_HORN_ROOM&&next.id===CLOUD_WHEEL_ROOM&&dir==='r'&&
       cloudWheelCheckpoint(this.save)!==CLOUD_WHEEL_ROOM&&this.save.flags[LAKE_HORN_WHEEL_ENTERED]!==1;
+    const windRoadInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_WIND_ROAD_ROOM&&next.id===PAMIR_TRACK07_ROOM&&windRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const shiftCacheMove=expedition&&!atlas&&!this.rush&&shiftCachePair(this.def,next)&&shiftCacheLinked(this.def.id===RIM_SHIFT_CACHE_ROOM?this.def:next,this.def.id===RIM_SHIFT_CACHE_ROOM?next:this.def);
     const shiftEndInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_SHIFT_END_ROOM&&next.id===RIM_SHIFT_ROAD_ROOM&&shiftEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const shiftRoadInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_SHIFT_ROAD_ROOM&&next.id===FANN_TOOLS_ROOM&&shiftRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
@@ -2662,7 +2679,7 @@ export class Play implements Scene, PlayerHost {
     const ridgeCacheMove=expedition&&!atlas&&!this.rush&&ridgeCachePair(this.def,next)&&ridgeCacheLinked(this.def.id===RIM_RIDGE_CACHE_ROOM?this.def:next,this.def.id===RIM_RIDGE_ROOM?this.def:next);
     const ridgeEndInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_END_ROOM&&next.id===RIM_RIDGE_ROOM&&ridgeEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const ridgeInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_ROOM&&next.id===AVALANCHE_RIBS_ROOM&&ridgeCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
-    if(shiftCacheMove){const outbound=next.id===RIM_SHIFT_CACHE_ROOM;this.shiftCacheArrival=outbound;this.shiftCacheReturnArrival=!outbound;if(outbound)this.save.flags[shiftCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftCacheArrival=this.shiftCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(shiftEndInbound){this.shiftEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftEndReturnArrival=false;}}else if(shiftRoadInbound){this.shiftRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftRoadReturnArrival=false;}}else if(kilnCacheMove){const outbound=next.id===RIM_KILN_CACHE_ROOM;this.kilnCacheReturnArrival=!outbound;if(outbound)this.save.flags[kilnCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(kilnEndInbound){this.kilnEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnEndReturnArrival=false;}}else if(kilnRoadInbound){this.kilnRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnRoadReturnArrival=false;}}else if(mirrorCacheMove){const outbound=next.id===RIM_MIRROR_CACHE_ROOM;this.mirrorCacheReturnArrival=!outbound;if(outbound)this.save.flags[mirrorCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(mirrorEndInbound){this.mirrorEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorEndReturnArrival=false;}}else if(mirrorRoadInbound){
+    if(windRoadInbound){this.windRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.windRoadReturnArrival=false;}}else if(shiftCacheMove){const outbound=next.id===RIM_SHIFT_CACHE_ROOM;this.shiftCacheArrival=outbound;this.shiftCacheReturnArrival=!outbound;if(outbound)this.save.flags[shiftCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftCacheArrival=this.shiftCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(shiftEndInbound){this.shiftEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftEndReturnArrival=false;}}else if(shiftRoadInbound){this.shiftRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftRoadReturnArrival=false;}}else if(kilnCacheMove){const outbound=next.id===RIM_KILN_CACHE_ROOM;this.kilnCacheReturnArrival=!outbound;if(outbound)this.save.flags[kilnCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(kilnEndInbound){this.kilnEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnEndReturnArrival=false;}}else if(kilnRoadInbound){this.kilnRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnRoadReturnArrival=false;}}else if(mirrorCacheMove){const outbound=next.id===RIM_MIRROR_CACHE_ROOM;this.mirrorCacheReturnArrival=!outbound;if(outbound)this.save.flags[mirrorCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(mirrorEndInbound){this.mirrorEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorEndReturnArrival=false;}}else if(mirrorRoadInbound){
       this.mirrorRoadReturnArrival=true;
       try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorRoadReturnArrival=false;}
     }else if(ridgeCacheMove){
@@ -3305,7 +3322,8 @@ export class Play implements Scene, PlayerHost {
     const iceReboundArt=expedition&&!atlas&&!this.rush?pamirTrackIceReboundArchitecture(this.def,getRoom(PAMIR_TRACK04_ROOM),getRoom(PAMIR_TRACK05_ROOM),overhangArt||undefined):overhangArt;
     const ringsArt=expedition&&!atlas&&!this.rush?pamirTrackRingsArchitecture(this.def,getRoom(PAMIR_TRACK05_ROOM),getRoom(PAMIR_TRACK06_ROOM),iceReboundArt||undefined):iceReboundArt;
     const continuousArt=expedition&&!atlas&&!this.rush?pamirTrackContinuousArchitecture(this.def,getRoom(PAMIR_TRACK06_ROOM),getRoom(PAMIR_TRACK07_ROOM),ringsArt||undefined):ringsArt;
-    const shadowArt=expedition&&!atlas&&!this.rush?pamirTrackShadowArchitecture(this.def,getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM),continuousArt||undefined):continuousArt;
+    const windRoadArt=expedition&&!atlas&&!this.rush?rimWindRoadArchitecture(this.def,getRoom(RIM_WIND_ROAD_ROOM),getRoom(PAMIR_TRACK07_ROOM),continuousArt||undefined):continuousArt;
+    const shadowArt=expedition&&!atlas&&!this.rush?pamirTrackShadowArchitecture(this.def,getRoom(PAMIR_TRACK07_ROOM),getRoom(PAMIR_TRACK08_ROOM),windRoadArt||undefined):windRoadArt;
     const leeArt=expedition&&!atlas&&!this.rush?pamirTrackLeeArchitecture(this.def,getRoom(PAMIR_TRACK08_ROOM),getRoom(PAMIR_TRACK09_ROOM),shadowArt||undefined):shadowArt;
     const snowArt=expedition&&!atlas&&!this.rush?pamirTrackSnowArchitecture(this.def,getRoom(PAMIR_TRACK09_ROOM),getRoom(PAMIR_TRACK10_ROOM),leeArt||undefined,ropeTrailLinked(getRoom(PAMIR_ROPE_ROOM),this.def,'snow')):leeArt;
     const ropeArt=expedition&&!atlas&&!this.rush?pamirRopeArchitecture(this.def,getRoom(PAMIR_ROPE_ROOM),getRoom(PAMIR_TRACK10_ROOM),getRoom(PAMIR_TRACK_ROOM),snowArt||undefined):snowArt;

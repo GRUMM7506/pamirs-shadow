@@ -1,3 +1,7 @@
+import {RIM_WIND_ROAD_LAYOUT as WIND_ROAD_LAYOUT,RIM_WIND_ROAD_ROOM,RIM_WIND_ROAD_RECEIPT,isAuthoredRimWindRoad} from './wind-rim-road-route';
+import {PAMIR_TRACK07_ROOM,PAMIR_TRACK07_LAYOUT as TRACK07_LAYOUT} from './pamir-track07-route';
+import {replayWindRoad,replayWindRoadEntrance,replayWindRoadReturn} from './wind-road-replay';
+import {windRoadPair,windRoadLinked} from '../story/expedition-wind-road-route';
 import {RIM_SHIFT_CACHE_LAYOUT as SHIFT_CACHE_LAYOUT,RIM_SHIFT_CACHE_ROOM,RIM_SHIFT_CACHE_RECEIPT,isAuthoredRimShiftCache} from './shift-rim-cache-route';
 import {replayShiftCache,replayShiftCacheReturn} from './shift-cache-replay';
 import {shiftCachePair,shiftCacheLinked} from '../story/expedition-shift-cache-route';
@@ -854,6 +858,12 @@ export function validateWorld(
       if(isAuthoredRimMirrorCache(r.def)&&replayMirrorCache(r.def,parseRoom(r.def).map,new Set<Ability>(['swim','double'])))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_CACHE_RECEIPT,need:['ab:swim','ab:double','flag:boss:nahang'],standAll:[MIRROR_CACHE_LAYOUT.control,MIRROR_CACHE_LAYOUT.claim]});
       else errors.push(`${r.def.id}: скрытый водный маршрут и настоящая сухая посадка не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_WIND_ROAD_ROOM){
+      const [x,y]=WIND_ROAD_LAYOUT.read,prior=rooms.find(d=>d.id===PAMIR_TRACK07_ROOM);
+      if(prior&&windRoadLinked(r.def,prior)&&replayWindRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['hook']),opts.gust??WIND_PEAK))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_WIND_ROAD_RECEIPT,need:['ab:hook','flag:boss:leopard'],standAll:[WIND_ROAD_LAYOUT.control,WIND_ROAD_LAYOUT.stop,WIND_ROAD_LAYOUT.read]});
+      else errors.push(`${r.def.id}: два настоящих кольца в разных фазах ветра, опора и отметка не подтверждены вводом`);
     }
     if(r.def.id===RIM_SHIFT_ROAD_ROOM){
       const [x,y]=SHIFT_ROAD_LAYOUT.read,tools=rooms.find(d=>d.id==='k_tools'),end=rooms.find(d=>d.id===RIM_SHIFT_END_ROOM);
@@ -2000,6 +2010,20 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     return mirrorCacheLinked(out?n:d,out?d:n)&&(!out||(ab.has('swim')&&ab.has('double')&&keys.has('flag:boss:nahang')));
   };
 
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimWindRoad(r.def))return;
+    const prior=vrooms.findIndex(v=>v.def.id===PAMIR_TRACK07_ROOM);
+    if(prior<0||!windRoadLinked(r.def,vrooms[prior]!.def))return;
+    const [sx,sy]=WIND_ROAD_LAYOUT.start,[px,py]=TRACK07_LAYOUT.start,[cx,cy]=WIND_ROAD_LAYOUT.control,[mx,my]=WIND_ROAD_LAYOUT.read;
+    const old=g.ids.get(`${prior}|g|${px},${py},0`),entry=g.ids.get(`${ri}|g|${sx},${sy},0`);
+    const [wx,wy]=WIND_ROAD_LAYOUT.stop,from=g.ids.get(`${ri}|g|${cx},${cy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`),wait=g.ids.get(`${ri}|g|${wx},${wy},0`);
+    // These reciprocal native crossings are the only graph edges for the authored gate.
+    if(old!==undefined&&entry!==undefined){
+      if(ab.has('hook')&&keys.has('flag:boss:leopard')&&replayWindRoadEntrance(vrooms[prior]!.def,r.def,ab))g.edge(old,entry);
+      if(replayWindRoadReturn(r.def,vrooms[prior]!.def,ab))g.edge(entry,old);
+    }
+    if(ab.has('hook')&&keys.has('flag:boss:leopard')&&from!==undefined&&to!==undefined&&wait!==undefined&&replayWindRoad(r.def,parseRoom(r.def).map,ab,gust)){g.edge(from,wait);g.edge(from,to);}
+  });
   const shiftRoadGraphAllows=(d:RoomDef,n:RoomDef,dir:'l'|'r'|'u'|'d',x:number,y:number):boolean=>{
     if(!shiftRoadPair(d,n))return true;
     // Return is licensed by the native replay edge, not a generic reverse gate.
@@ -2288,7 +2312,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       return;
     }
     const n = vrooms[ni]!.def;
-    if(ridgeCachePair(d,n)||shiftCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
+    if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n))return; // explicit native directed replay above, never a generic walk-through
     if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n)||!shiftRoadGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE))||!shiftEndGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE)))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
@@ -2422,7 +2446,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&!windRoadPair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2434,7 +2458,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           const ni=roomAt(d.x+Math.floor(x/CELL_W),d.y+Math.floor(r.y/CELL_H));
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
-          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest))continue; // hidden seam requires the explicit native replay
+          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest)||windRoadPair(d,dest))continue; // hidden seam requires the explicit native replay
           if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest)||shiftRoadPair(d,dest)||shiftEndPair(d,dest))continue;
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));
