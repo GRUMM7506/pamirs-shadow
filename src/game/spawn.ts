@@ -1,3 +1,5 @@
+import {RimCloudRoadTrial,cloudRoadTrialMounted} from './entities/rim-cloud-road-trial';
+import {RIM_CLOUD_ROAD_LAYOUT as CL} from '../world/cloud-rim-road-route';
 import {RimRiverCacheSeam,RimRiverCacheClaim,riverCacheSeamMounted,riverCacheClaimMounted} from './entities/rim-river-cache';
 import {RIM_RIVER_CACHE_ROOM,RIM_RIVER_CACHE_LAYOUT as RVC} from '../world/river-rim-cache-route';
 import {RIM_RIVER_END_ROOM,RIM_RIVER_END_LAYOUT as RE} from '../world/river-rim-end-route';
@@ -310,6 +312,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition&&!atlas&&!p.rush&&x===RE.ferryman[0]&&y===RE.ferryman[1]&&riverEndFerrymanMounted(p)?new RiverEndFerryman():null;
     case 'rimRiverCacheSeam': {const cache=getRoom(RIM_RIVER_CACHE_ROOM);return expedition&&!atlas&&!p.rush&&x===RVC.control[0]&&y===RVC.control[1]&&p.def.ents?.filter(e=>e.type==='rimRiverCacheSeam').length===1&&riverCacheSeamMounted(p,cache)?new RimRiverCacheSeam(cache):null;}
     case 'rimRiverCacheClaim': {const road=getRoom('rim_river_road');return expedition&&!atlas&&!p.rush&&x===RVC.claim[0]&&y===RVC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimRiverCacheClaim').length===1&&riverCacheClaimMounted(p,road)?new RimRiverCacheClaim(p.riverCacheArrival,road):null;}
+    case 'rimCloudRoadTrial':
+      return expedition&&!atlas&&!p.rush&&x===CL.control[0]&&y===CL.control[1]&&p.def.ents?.filter(e=>e.type==='rimCloudRoadTrial').length===1&&cloudRoadTrialMounted(p)?new RimCloudRoadTrial():null;
     case 'rimRiverRoadTrial':
       return expedition&&!atlas&&!p.rush&&x===RR.control[0]&&y===RR.control[1]&&p.def.ents?.filter(e=>e.type==='rimRiverRoadTrial').length===1&&riverRoadTrialMounted(p)?new RimRiverRoadTrial():null;
     case 'rimMirrorRoadTrial':

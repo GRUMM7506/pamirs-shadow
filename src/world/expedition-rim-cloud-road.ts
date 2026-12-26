@@ -1,0 +1,15 @@
+import {build} from './expedition-build';
+import type {EntDef,RoomDef} from './room';
+import {RIM_CLOUD_ROAD_ROOM,RIM_CLOUD_ROAD_MASK,RIM_CLOUD_ROAD_LAYOUT as L} from './cloud-rim-road-route';
+export function makeRimCloudRoad(cloudLink=false):RoomDef{
+ const ents:EntDef[]=[
+  {type:'start',x:L.start[0],y:L.start[1]},
+  {type:'rimCloudRoadTrial',x:L.control[0],y:L.control[1]},
+  {type:'sign',x:20,y:24,wall:true,text:'Ветер поднимает шерстяную ленту у тёплой щели. Снизу оставили широкую полку.',textTg:'Дар назди шикофи гарм бод тасмаи пашминро боло мебардорад. Поён рафи васеъ мондааст.',textEn:'The wind lifts the woollen ribbon by the warm cleft. A wide shelf remains below.'},
+ ];
+ return build(RIM_CLOUD_ROAD_ROOM,'Тёплая трещина над выпасом',-26,-24,[...RIM_CLOUD_ROAD_MASK],{
+  piers:[[1,88,1]],sealBoundaries:true,shafts:[[4,22,55,30],[25,19,29,24],[30,13,35,30],[36,13,49,17],[50,11,55,15],[56,8,59,12],[60,5,88,10],[31,5,55,10],[43,31,46,32]],
+  blocks:[[17,25,27,26]],steps:[[11,14,28],[14,16,26],[...L.retryTread],[43,46,31],[50,55,11]],
+  openings:cloudLink?[[43,33,46,33]]:[],
+ },ents,{zone:'asht',indoor:false,dark:.07,sceneryDensity:0,platformRating:8,puzzleRating:2,note:'Восходящий тёплый поток натягивает верхнюю ленту; после точного второго прыжка открывается путь на сухой настил. Нижняя полка страхует промах.'});
+}

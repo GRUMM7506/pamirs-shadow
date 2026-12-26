@@ -1,3 +1,7 @@
+import {RIM_CLOUD_ROAD_LAYOUT as CLOUD_ROAD_LAYOUT,RIM_CLOUD_ROAD_ROOM,RIM_CLOUD_ROAD_RECEIPT,isAuthoredRimCloudRoad} from './cloud-rim-road-route';
+import {CLOUD_PASTURE_ROOM,CLOUD_PASTURE_LAYOUT} from './cloud-pasture-route';
+import {cloudRoadPair,cloudRoadLinked} from '../story/expedition-cloud-road-route';
+import {replayCloudRoad,replayCloudRoadEntrance,replayCloudRoadReturn,replayCloudRoadRetreat} from './cloud-road-replay';
 import {RIM_RIVER_CACHE_LAYOUT as RIVER_CACHE_LAYOUT,RIM_RIVER_CACHE_ROOM,RIM_RIVER_CACHE_RECEIPT,isAuthoredRimRiverCache} from './river-rim-cache-route';
 import {riverCachePair,riverCacheLinked} from '../story/expedition-river-cache-route';
 import {replayRiverCache,replayRiverCacheReturn,replayRiverCacheGalleryReturn} from './river-cache-replay';
@@ -883,6 +887,11 @@ export function validateWorld(
       if(isAuthoredRimMirrorCache(r.def)&&replayMirrorCache(r.def,parseRoom(r.def).map,new Set<Ability>(['swim','double'])))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_CACHE_RECEIPT,need:['ab:swim','ab:double','flag:boss:nahang'],standAll:[MIRROR_CACHE_LAYOUT.control,MIRROR_CACHE_LAYOUT.claim]});
       else errors.push(`${r.def.id}: скрытый водный маршрут и настоящая сухая посадка не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_CLOUD_ROAD_ROOM){
+      const[x,y]=CLOUD_ROAD_LAYOUT.read,cloud=rooms.find(d=>d.id===CLOUD_PASTURE_ROOM);
+      if(cloud&&cloudRoadLinked(r.def,cloud)&&replayCloudRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['double'])))keyItems.push({room:ri,x,y,key:'flag:'+RIM_CLOUD_ROAD_RECEIPT,need:['ab:double','flag:boss:khurshed'],standAll:[CLOUD_ROAD_LAYOUT.control,CLOUD_ROAD_LAYOUT.read]});
+      else errors.push(`${r.def.id}: настоящая тяга и своевременный двойной прыжок не подтверждены вводом`);
     }
     if(r.def.id===RIM_RIVER_ROAD_ROOM){
       const [x,y]=RIVER_ROAD_LAYOUT.read,moor=rooms.find(d=>d.id===TUGAI_MOOR_ROOM);
@@ -2100,6 +2109,15 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if(ab.has('hook')&&keys.has('flag:boss:leopard')&&from!==undefined&&to!==undefined&&wait!==undefined&&replayWindRoad(r.def,parseRoom(r.def).map,ab,gust,cache)){g.edge(from,wait);g.edge(from,to);}
   });
   vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimCloudRoad(r.def))return;
+    const cloud=vrooms.findIndex(v=>v.def.id===CLOUD_PASTURE_ROOM);if(cloud<0||!cloudRoadLinked(r.def,vrooms[cloud]!.def))return;
+    const[sx,sy]=CLOUD_ROAD_LAYOUT.start,[cx,cy]=CLOUD_ROAD_LAYOUT.control,[mx,my]=CLOUD_ROAD_LAYOUT.read,[px,py]=CLOUD_PASTURE_LAYOUT.lookout;
+    const old=g.ids.get(`${cloud}|g|${px},${py},0`),entry=g.ids.get(`${ri}|g|${sx},${sy},0`),from=g.ids.get(`${ri}|g|${cx},${cy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(old!==undefined&&entry!==undefined){if(ab.has('double')&&keys.has('flag:boss:khurshed')&&replayCloudRoadEntrance(vrooms[cloud]!.def,r.def,ab,gust))g.edge(old,entry);if(replayCloudRoadReturn(r.def,vrooms[cloud]!.def,gust))g.edge(entry,old);}
+    if(ab.has('double')&&keys.has('flag:boss:khurshed')&&from!==undefined&&to!==undefined&&replayCloudRoad(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    if(to!==undefined&&entry!==undefined&&replayCloudRoadRetreat(r.def,parseRoom(r.def).map))g.edge(to,entry);
+  });
+  vrooms.forEach((r,ri)=>{
     if(!isAuthoredRimRiverRoad(r.def))return;
     const moor=vrooms.findIndex(v=>v.def.id===TUGAI_MOOR_ROOM);
     if(moor<0||!riverRoadLinked(r.def,vrooms[moor]!.def))return;
@@ -2484,7 +2502,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       return;
     }
     const n = vrooms[ni]!.def;
-    if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n)||windEndPair(d,n)||windCachePair(d,n)||courtRoadPair(d,n)||courtEndPair(d,n)||courtCachePair(d,n)||riverRoadPair(d,n)||riverEndPair(d,n)||riverCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
+    if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n)||windEndPair(d,n)||windCachePair(d,n)||courtRoadPair(d,n)||courtEndPair(d,n)||courtCachePair(d,n)||riverRoadPair(d,n)||riverEndPair(d,n)||riverCachePair(d,n)||cloudRoadPair(d,n))return; // explicit native directed replay above, never a generic walk-through
     if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n)||!shiftRoadGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE))||!shiftEndGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE)))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
@@ -2618,7 +2636,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&!windRoadPair(d,dest)&&!windEndPair(d,dest)&&!windCachePair(d,dest)&&!courtRoadPair(d,dest)&&!courtEndPair(d,dest)&&!courtCachePair(d,dest)&&!riverRoadPair(d,dest)&&!riverEndPair(d,dest)&&!riverCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&!windRoadPair(d,dest)&&!windEndPair(d,dest)&&!windCachePair(d,dest)&&!courtRoadPair(d,dest)&&!courtEndPair(d,dest)&&!courtCachePair(d,dest)&&!riverRoadPair(d,dest)&&!riverEndPair(d,dest)&&!riverCachePair(d,dest)&&!cloudRoadPair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2630,7 +2648,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           const ni=roomAt(d.x+Math.floor(x/CELL_W),d.y+Math.floor(r.y/CELL_H));
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
-          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest)||windRoadPair(d,dest)||windEndPair(d,dest)||windCachePair(d,dest)||courtRoadPair(d,dest)||courtEndPair(d,dest)||courtCachePair(d,dest)||riverRoadPair(d,dest)||riverEndPair(d,dest)||riverCachePair(d,dest))continue; // hidden seam requires the explicit native replay
+          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest)||windRoadPair(d,dest)||windEndPair(d,dest)||windCachePair(d,dest)||courtRoadPair(d,dest)||courtEndPair(d,dest)||courtCachePair(d,dest)||riverRoadPair(d,dest)||riverEndPair(d,dest)||riverCachePair(d,dest)||cloudRoadPair(d,dest))continue; // hidden seam requires the explicit native replay
           if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest)||shiftRoadPair(d,dest)||shiftEndPair(d,dest))continue;
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));
