@@ -2,6 +2,7 @@ import {TILE} from '../config';
 import {hash2} from '../engine/rng';
 import {line} from './bossfx';
 import {TUGAI_MOOR_LAYOUT as L,isAuthoredTugaiMoor} from '../world/moor-route';
+import {RIM_RIVER_ROAD_LAYOUT as R} from '../world/river-rim-road-route';
 import {isAuthoredTugaiCotton} from '../world/cotton-route';
 import {moorLinked} from '../story/expedition-tugai-moor-route';
 import type {RoomDef} from '../world/room';
@@ -47,8 +48,27 @@ function bank(c:CanvasRenderingContext2D,r:RoomDef,l:number,h:number,f:number,we
     ink(c,wet?REED:EDGE,u+2+Math.floor(hash2(x,f,189)*5),v-2,5);
   }
 }
-function dryReeds(c:CanvasRenderingContext2D,r:RoomDef,x:number,f:number):void{
-  if(!ground(r,x-1,x+1,f,2))return;
+function dryReeds(c:CanvasRenderingContext2D,r:RoomDef,x:number,f:number,linkedRiver=false):void{
+  if(!ground(r,x-1,x+1,f,2)){
+    // The exact newly linked roof collar has a real one-way tread
+    // above these particular old reeds. Keep their visible dry parts,
+    // not an invented grove through the physical floor.
+    if(!linkedRiver||x!==16||f!==11||!R.moorTreads.every(y=>r.rows[y]?.slice(R.moor[0],R.moor[1]+1)==='===='))return;
+    for(let tx=x-1;tx<=x+1;tx++){
+      if(at(r,tx,f)!=='#')return;
+      for(let y=f-2;y<f;y++)if(at(r,tx,y)!=='.'&&!(at(r,tx,y)==='='&&y===9&&tx>=R.moor[0]&&tx<=R.moor[1]))return;
+    }
+    const real=c;c={
+      get fillStyle(){return real.fillStyle;},
+      set fillStyle(value:string|CanvasGradient|CanvasPattern){real.fillStyle=value;},
+      fillRect(x:number,y:number,w:number,h:number){
+        if(w<=0||h<=0)return;const endX=x+w,endY=y+h;
+        for(let ty=Math.floor(y/TILE);ty<=Math.floor((endY-1)/TILE);ty++)for(let tx=Math.floor(x/TILE);tx<=Math.floor((endX-1)/TILE);tx++)if(at(r,tx,ty)==='.'){
+          const l=Math.max(x,px(tx)),t=Math.max(y,px(ty)),u=Math.min(endX,px(tx+1)),v=Math.min(endY,px(ty+1));if(u>l&&v>t)real.fillRect(l,t,u-l,v-t);
+        }
+      },
+    } as CanvasRenderingContext2D;
+  }
   const u=px(x+.5),v=px(f);
   for(let k=0;k<7;k++){
     const a=u-12+k*4,h=12+Math.floor(hash2(x,k,189)*13);
@@ -233,7 +253,7 @@ function faceTrim(c:CanvasRenderingContext2D,r:RoomDef,x:number,t:number,b:numbe
   // Actual threshold only; no painted opening into the sealed roof.
   if(at(r,x+inward,b+1)==='#')bank(c,r,x+inward,x+inward,b+1);
 }
-function native(c:CanvasRenderingContext2D,r:RoomDef,free:boolean,fare:boolean):void{
+function native(c:CanvasRenderingContext2D,r:RoomDef,free:boolean,fare:boolean,linkedRiver:boolean):void{
   for(const [l,h,f] of [L.eastBank,L.westBank,L.launch,L.eastStep,L.pile,L.farePorch])deckLip(c,r,l,h,f);
   for(const [l,h,f] of L.recovery){
     if(r.rows[f]?.slice(l,h+1)==='='.repeat(h-l+1))tread(c,r,l,h,f);else deckLip(c,r,l,h,f);
@@ -250,7 +270,7 @@ function native(c:CanvasRenderingContext2D,r:RoomDef,free:boolean,fare:boolean):
   coil(c,r,3,45);bollard(c,r,8,45);returnBollard(c,r);dryReeds(c,r,2,45);
   // West shaft's two grounded short rest lips are visually separate.
   coil(c,r,9,18);coil(c,r,6,30);
-  dryReeds(c,r,16,11);dryReeds(c,r,33,8);crateRack(c,r,39,8);
+  dryReeds(c,r,16,11,linkedRiver);dryReeds(c,r,33,8);crateRack(c,r,39,8);
   farBank(c,r);
   // Native shallow water only, keep the real boat lane x14..23 clear.
   for(const [l,,h,b] of L.water){wetReeds(c,r,l,b);wetReeds(c,r,h,b);}
@@ -286,7 +306,7 @@ function cottonTrim(c:CanvasRenderingContext2D,r:RoomDef,free:boolean,fare:boole
 /** Only true reciprocal authored free/fare faces dress either room.
  * Preserve all old base calls; do not paint future Rim or dynamic
  * boat/carriage anywhere in adjacent terrain. */
-export function tugaiMoorArchitecture(room:RoomDef,moor:RoomDef|undefined,cotton:RoomDef|undefined,base?:Painter):Painter|undefined{
+export function tugaiMoorArchitecture(room:RoomDef,moor:RoomDef|undefined,cotton:RoomDef|undefined,base?:Painter,linkedRiver=false):Painter|undefined{
   const local=isAuthoredTugaiMoor(room),source=isAuthoredTugaiCotton(room);
   if(!local&&!source)return base;
   const m=local?room:moor,c=source?room:cotton;
@@ -294,6 +314,6 @@ export function tugaiMoorArchitecture(room:RoomDef,moor:RoomDef|undefined,cotton
   if(!free&&!fare)return base;
   return(ctx,lights)=>{
     if(source)base?.(ctx,lights);
-    ctx.save();if(local)native(ctx,room,free,fare);else cottonTrim(ctx,room,free,fare);ctx.restore();
+    ctx.save();if(local)native(ctx,room,free,fare,linkedRiver);else cottonTrim(ctx,room,free,fare);ctx.restore();
   };
 }

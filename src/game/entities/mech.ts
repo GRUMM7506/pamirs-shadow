@@ -1,3 +1,5 @@
+import {riverRoadGateFace,riverRoadGateProof} from '../../story/expedition-river-road-route';
+import {RIM_RIVER_ROAD_ROOM,RIM_RIVER_ROAD_GATE} from '../../world/river-rim-road-route';
 import {courtCacheGateFace,courtCacheGateProof,courtCacheDiscovered} from '../../story/expedition-court-cache-route';
 import {RIM_COURT_CACHE_GATE,RIM_COURT_CACHE_ROOM} from '../../world/court-rim-cache-route';
 import {courtCacheRockFrame} from '../../gfx/hisor-court-cache';
@@ -344,6 +346,7 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
         const face=mirrorCacheGateFace(p.def,at??[0,6],getRoom(RIM_MIRROR_CACHE_ROOM));if(face!==undefined)return face&&(p.mirrorCacheReturnArrival||mirrorRoadAllows(p.save));
       }
       if(flag===RIM_MIRROR_END_GATE){const v=mirrorEndGateProof(p.def,p.save,at,getRoom(RIM_MIRROR_END_ROOM),getRoom(RIM_MIRROR_ROAD_ROOM),p.mirrorEndReturnArrival);if(v!==undefined)return v;}
+      if(flag===RIM_RIVER_ROAD_GATE){const v=riverRoadGateProof(p.def,p.save,at,getRoom(RIM_RIVER_ROAD_ROOM),getRoom(TUGAI_MOOR_ROOM),p.riverRoadReturnArrival);if(v!==undefined)return v;}
       if(flag===RIM_MIRROR_ROAD_GATE){const v=mirrorRoadGateProof(p.def,p.save,at,getRoom(RIM_MIRROR_ROAD_ROOM),getRoom(LAKE_CHIME_ROOM),p.mirrorRoadReturnArrival);if(v!==undefined)return v;}
       if(flag===RIM_RIDGE_CACHE_GATE){
         if(!at&&p.def.id===RIM_RIDGE_CACHE_ROOM)return ridgeCacheLinked(p.def,getRoom(RIM_RIDGE_ROOM))&&ridgeCacheDiscovered(p.save);
@@ -650,6 +653,7 @@ export class Gate extends Entity {
       const kilnRoadFace=this.flag===RIM_KILN_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&kilnRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_KILN_ROAD_ROOM))!==undefined;
       const mirrorCacheFace=this.flag===RIM_MIRROR_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&mirrorCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_CACHE_ROOM))!==undefined;
       const mirrorEndFace=this.flag===RIM_MIRROR_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&mirrorEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_END_ROOM))!==undefined;
+      const riverRoadFace=this.flag===RIM_RIVER_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&riverRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIVER_ROAD_ROOM))!==undefined;
       const mirrorRoadFace=this.flag===RIM_MIRROR_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&mirrorRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_ROAD_ROOM))!==undefined;
       const ridgeEndFace=this.flag===RIM_RIDGE_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&ridgeEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_END_ROOM))!==undefined;
       const ridgeFace=this.flag===RIM_RIDGE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&ridgeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_ROOM))!==undefined;
@@ -659,7 +663,7 @@ export class Gate extends Entity {
       const whisperFace=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===TUGAI_WHISPER_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace||kilnCacheFace||shiftRoadFace||shiftEndFace||shiftCacheFace||windRoadFace||windEndFace||windCacheFace||courtRoadFace||courtEndFace||courtCacheFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace||kilnCacheFace||shiftRoadFace||shiftEndFace||shiftCacheFace||windRoadFace||windEndFace||windCacheFace||courtRoadFace||courtEndFace||courtCacheFace||riverRoadFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;

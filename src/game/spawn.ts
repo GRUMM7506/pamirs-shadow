@@ -1,3 +1,5 @@
+import {RimRiverRoadTrial,riverRoadTrialMounted} from './entities/rim-river-road-trial';
+import {RIM_RIVER_ROAD_LAYOUT as RR} from '../world/river-rim-road-route';
 import {RimCourtCacheSeam,RimCourtCacheClaim,courtCacheSeamMounted,courtCacheClaimMounted} from './entities/rim-court-cache';
 import {RIM_COURT_CACHE_ROOM,RIM_COURT_CACHE_LAYOUT as CC} from '../world/court-rim-cache-route';
 import {RimCourtEndTrial,courtEndMounted} from './entities/rim-court-end';
@@ -299,6 +301,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition&&!atlas&&!p.rush&&x===MC.control[0]&&y===MC.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorCacheTrial').length===1&&mirrorCacheTrialMounted(p)?new RimMirrorCacheTrial():null;
     case 'rimMirrorEndTrial':
       return expedition&&!atlas&&!p.rush&&x===ME.control[0]&&y===ME.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorEndTrial').length===1&&mirrorEndTrialMounted(p)?new RimMirrorEndTrial():null;
+    case 'rimRiverRoadTrial':
+      return expedition&&!atlas&&!p.rush&&x===RR.control[0]&&y===RR.control[1]&&p.def.ents?.filter(e=>e.type==='rimRiverRoadTrial').length===1&&riverRoadTrialMounted(p)?new RimRiverRoadTrial():null;
     case 'rimMirrorRoadTrial':
       return expedition&&!atlas&&!p.rush&&x===MR.control[0]&&y===MR.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorRoadTrial').length===1&&mirrorRoadTrialMounted(p)?new RimMirrorRoadTrial():null;
     case 'rimRidgeCacheSeam':
