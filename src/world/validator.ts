@@ -1,3 +1,6 @@
+import {RIM_WIND_CACHE_LAYOUT as WIND_CACHE_LAYOUT,RIM_WIND_CACHE_ROOM,RIM_WIND_CACHE_RECEIPT,isAuthoredRimWindCache} from './wind-rim-cache-route';
+import {replayWindCache,replayWindCacheReturn,replayWindCacheGalleryReturn} from './wind-cache-replay';
+import {windCachePair,windCacheLinked} from '../story/expedition-wind-cache-route';
 import {RIM_WIND_END_LAYOUT as WIND_END_LAYOUT,RIM_WIND_END_ROOM,RIM_WIND_END_RECEIPT,isAuthoredRimWindEnd} from './wind-rim-end-route';
 import {replayWindEnd,replayWindEndEntrance,replayWindEndReturn,replayWindEndTeaToStart} from './wind-end-replay';
 import {windEndPair,windEndLinked} from '../story/expedition-wind-end-route';
@@ -862,6 +865,12 @@ export function validateWorld(
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_CACHE_RECEIPT,need:['ab:swim','ab:double','flag:boss:nahang'],standAll:[MIRROR_CACHE_LAYOUT.control,MIRROR_CACHE_LAYOUT.claim]});
       else errors.push(`${r.def.id}: скрытый водный маршрут и настоящая сухая посадка не подтверждены реальным вводом`);
     }
+    if(r.def.id===RIM_WIND_CACHE_ROOM){
+      const [x,y]=WIND_CACHE_LAYOUT.claim,road=rooms.find(d=>d.id===RIM_WIND_ROAD_ROOM);
+      if(road&&windCacheLinked(r.def,road)&&replayWindCache(road,r.def,new Set<Ability>(['hook']),opts.gust??WIND_PEAK))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_WIND_CACHE_RECEIPT,need:['ab:hook','flag:boss:leopard'],stand:{x,y}});
+      else errors.push(`${r.def.id}: третье настоящее кольцо, посадка под бровкой и скрытый переход не подтверждены вводом`);
+    }
     if(r.def.id===RIM_WIND_END_ROOM){
       const [x,y]=WIND_END_LAYOUT.samovar,road=rooms.find(d=>d.id===RIM_WIND_ROAD_ROOM);
       if(road&&windEndLinked(r.def,road)&&replayWindEnd(r.def,parseRoom(r.def).map,new Set<Ability>(['hook'])))
@@ -869,8 +878,8 @@ export function validateWorld(
       else errors.push(`${r.def.id}: последнее кольцо, настоящий рычаг и нативный отдых не подтверждены реальным вводом`);
     }
     if(r.def.id===RIM_WIND_ROAD_ROOM){
-      const [x,y]=WIND_ROAD_LAYOUT.read,prior=rooms.find(d=>d.id===PAMIR_TRACK07_ROOM);
-      if(prior&&windRoadLinked(r.def,prior)&&replayWindRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['hook']),opts.gust??WIND_PEAK))
+      const [x,y]=WIND_ROAD_LAYOUT.read,prior=rooms.find(d=>d.id===PAMIR_TRACK07_ROOM),cache=rooms.find(d=>d.id===RIM_WIND_CACHE_ROOM);
+      if(prior&&windRoadLinked(r.def,prior)&&replayWindRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['hook']),opts.gust??WIND_PEAK,cache))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_WIND_ROAD_RECEIPT,need:['ab:hook','flag:boss:leopard'],standAll:[WIND_ROAD_LAYOUT.control,WIND_ROAD_LAYOUT.stop,WIND_ROAD_LAYOUT.read]});
       else errors.push(`${r.def.id}: два настоящих кольца в разных фазах ветра, опора и отметка не подтверждены вводом`);
     }
@@ -2033,7 +2042,19 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       if(ab.has('hook')&&keys.has('flag:boss:leopard')&&replayWindRoadEntrance(vrooms[prior]!.def,r.def,ab))g.edge(old,entry);
       if(replayWindRoadReturn(r.def,vrooms[prior]!.def,ab))g.edge(entry,old);
     }
-    if(ab.has('hook')&&keys.has('flag:boss:leopard')&&from!==undefined&&to!==undefined&&wait!==undefined&&replayWindRoad(r.def,parseRoom(r.def).map,ab,gust)){g.edge(from,wait);g.edge(from,to);}
+    const cache=vrooms.find(v=>v.def.id===RIM_WIND_CACHE_ROOM)?.def;
+    if(ab.has('hook')&&keys.has('flag:boss:leopard')&&from!==undefined&&to!==undefined&&wait!==undefined&&replayWindRoad(r.def,parseRoom(r.def).map,ab,gust,cache)){g.edge(from,wait);g.edge(from,to);}
+  });
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimWindCache(r.def))return;
+    const road=vrooms.findIndex(v=>v.def.id===RIM_WIND_ROAD_ROOM);
+    if(road<0||!windCacheLinked(r.def,vrooms[road]!.def))return;
+    const [cx,cy]=WIND_CACHE_LAYOUT.control,[mx,my]=WIND_CACHE_LAYOUT.claim,[sx,sy]=WIND_CACHE_LAYOUT.start;
+    const from=g.ids.get(`${road}|g|${cx},${cy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`),escape=g.ids.get(`${ri}|g|${sx},${sy},0`);
+    // A secret is a real directed native crossing; generic adjacent room edges cannot grant it.
+    if(ab.has('hook')&&keys.has('flag:boss:leopard')&&from!==undefined&&to!==undefined&&replayWindCache(vrooms[road]!.def,r.def,ab,gust))g.edge(from,to);
+    if(escape!==undefined&&from!==undefined&&replayWindCacheReturn(r.def,vrooms[road]!.def,ab,gust))g.edge(escape,from);
+    if(to!==undefined&&escape!==undefined&&replayWindCacheGalleryReturn(r.def,vrooms[road]!.def))g.edge(to,escape);
   });
   vrooms.forEach((r,ri)=>{
     if(!isAuthoredRimWindEnd(r.def))return;
@@ -2339,7 +2360,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       return;
     }
     const n = vrooms[ni]!.def;
-    if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n)||windEndPair(d,n))return; // explicit native directed replay above, never a generic walk-through
+    if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n)||windEndPair(d,n)||windCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
     if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n)||!shiftRoadGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE))||!shiftEndGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE)))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
@@ -2473,7 +2494,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&!windRoadPair(d,dest)&&!windEndPair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&!windRoadPair(d,dest)&&!windEndPair(d,dest)&&!windCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2485,7 +2506,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           const ni=roomAt(d.x+Math.floor(x/CELL_W),d.y+Math.floor(r.y/CELL_H));
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
-          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest)||windRoadPair(d,dest)||windEndPair(d,dest))continue; // hidden seam requires the explicit native replay
+          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest)||windRoadPair(d,dest)||windEndPair(d,dest)||windCachePair(d,dest))continue; // hidden seam requires the explicit native replay
           if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest)||shiftRoadPair(d,dest)||shiftEndPair(d,dest))continue;
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));

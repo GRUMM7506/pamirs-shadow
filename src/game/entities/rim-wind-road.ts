@@ -1,3 +1,7 @@
+import {windCacheRoadMountMap} from './rim-wind-cache';
+import type {RoomDef} from '../../world/room';
+import {windCacheLinked} from '../../story/expedition-wind-cache-route';
+import {RIM_WIND_CACHE_LAYOUT as C} from '../../world/wind-rim-cache-route';
 import {TILE,MOVE} from '../../config';
 import {T} from '../../engine/tilemap';
 import {windRoadStreamerFrame,windRoadBrakeFrame} from '../../gfx/pamir-wind-road';
@@ -19,10 +23,11 @@ const words={
 } as const;
 function mount(p:Pick<Play,'map'>,[x,y]:Pos){return p.map.raw(x,y)===T.EMPTY&&p.map.raw(x,y-1)===T.EMPTY&&p.map.raw(x,y+1)===T.SOLID;}
 function hard(p:Pick<Play,'map'>,[l,r,f]:Span){for(let x=l;x<=r;x++)if(p.map.raw(x,f)!==T.SOLID)return false;return true;}
-export function windRoadMounted(p:Pick<Play,'def'|'map'>){
+export function windRoadMounted(p:Pick<Play,'def'|'map'>,cache?:RoomDef){
  if(!isAuthoredRimWindRoad(p.def)||![L.control,L.stop,L.read].every(a=>mount(p,a))||![L.launch,L.middle,L.ledge,L.catch].every(a=>hard(p,a)))return false;
  const a=p.def.ents?.filter(e=>e.type==='anchor')??[];
- return a.length===2&&rings.every(([x,y],i)=>{
+ const linked=windCacheLinked(cache,p.def);
+ return a.length===(linked?3:2)&&(!linked||windCacheRoadMountMap(p)&&a.filter(e=>e.x===C.ring[0]&&e.y===C.ring[1]).length===1)&&rings.every(([x,y],i)=>{
   const [rx,roof]=i===0?L.firstRoof:L.secondRoof;
   if(rx!==x||p.map.raw(x,roof)!==T.SOLID||a.filter(e=>e.x===x&&e.y===y).length!==1)return false;
   for(let z=roof+1;z<=y;z++)if(p.map.raw(x,z)!==T.EMPTY)return false;
@@ -32,8 +37,9 @@ export function windRoadMounted(p:Pick<Play,'def'|'map'>){
 export class RimWindRoadTrial extends Entity{
  private mode:Phase='idle';private lower=false;private pop1=false;private stop=false;private upper=false;private pop2=false;private sample:{distance:number;t:number;released:boolean}|null=null;private buttonReleased=false;private elapsed=0;private hp=5;
  get phase(){return this.mode;}get lowerWitness(){return this.lower;}get lowerReleased(){return this.pop1;}get middleWitness(){return this.stop;}get upperWitness(){return this.upper;}get upperReleased(){return this.pop2;}get earned(){return this.mode==='earned';}
- constructor(){super();this.x=center(L.control[0]);this.y=feet(L.control[1]);}
- private valid(p:Play){if(!windRoadMounted(p))return false;const a=p.ents.filter(e=>e instanceof Anchor&&!e.dead);return a.length===2&&rings.every(([x,y])=>a.filter(e=>e.cx===center(x)&&e.cy===center(y)).length===1);}
+ constructor(private readonly cache?:RoomDef){super();this.x=center(L.control[0]);this.y=feet(L.control[1]);}
+ private valid(p:Play){if(!windRoadMounted(p,this.cache))return false;const a=p.ents.filter(e=>e instanceof Anchor&&!e.dead);const linked=windCacheLinked(this.cache,p.def);
+ return a.length===(linked?3:2)&&(!linked||a.filter(e=>e.cx===center(C.ring[0])&&e.cy===center(C.ring[1])).length===1)&&rings.every(([x,y])=>a.filter(e=>e.cx===center(x)&&e.cy===center(y)).length===1);}
  private allows(p:Play){return windRoadAllows(p.save)&&p.has('hook');}
  private ground(p:Play,[l,r,f]:Span){const q=p.player;return q.state==='normal'&&!q.inWater&&q.onGround&&q.body.vy>=0&&q.bottom===f*TILE&&q.cx>=l*TILE&&q.cx<(r+1)*TILE&&p.map.solidRect(q.x,q.bottom,q.body.w,1);}
  private near(p:Play,a:Pos,b:Span){return this.ground(p,b)&&Math.abs(p.player.cx-center(a[0]))<=18&&Math.abs(p.player.body.vx)<.8;}

@@ -1,3 +1,5 @@
+import {windCachePatchIcon} from '../gfx/pamir-wind-cache';
+import {WIND_CACHE_JOURNAL as WCJ,windCacheJournalEntry} from './wind-cache-journal';
 import {shiftLanternIcon} from '../gfx/fann-shift-end';
 import {SHIFT_LANTERN_JOURNAL as SLJ,shiftLanternJournalEntry} from './shift-lantern-journal';
 import {ASHT_CAMP_WORDS} from '../story/expedition-asht-camp';
@@ -654,6 +656,13 @@ export class PauseMenu implements Modal {
       }
       // Keep the paid Expedition keepsake below the last existing place row;
       // never add it to secret/fresco/amulet totals or reveal it before pickup.
+      const guidePatch=windCacheJournalEntry(s,guided,getLang());
+      if(guidePatch){
+        drawPanel(ctx,WCJ.x,WCJ.y,WCJ.w,WCJ.h,{style:'glass',accent:K.teal,flat:true});
+        windCachePatchIcon(ctx,WCJ.iconX,WCJ.iconY);
+        drawText(ctx,guidePatch.title,WCJ.textX,WCJ.titleY,{color:UI.sel});
+        drawText(ctx,guidePatch.detail,WCJ.textX,WCJ.detailY,{color:UI.dim});
+      }
       const lantern=shiftLanternJournalEntry(s,guided,getLang());
       if(lantern){
         drawPanel(ctx,SLJ.x,SLJ.y,SLJ.w,SLJ.h,{style:'glass',accent:K.teal,flat:true});

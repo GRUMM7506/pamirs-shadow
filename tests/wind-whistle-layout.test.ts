@@ -202,5 +202,8 @@ test('installed Sail, Whistle, Bowl and Rear preserve their paired openings and 
     expect(openings).toHaveLength(count);
     expect(openings.every(o=>o.verticalTravel===vertical&&o.gates.join('|')===gate)).toBe(true);
   }
-  expect(EXPEDITION.some(r=>['rim_wind_cache'].includes(r.id))).toBe(false);
+  expect(previewOpenings(by('rim_wind_road'),by('rim_wind_cache'),1,-1)).toEqual([]); // secret must not be previewed
+  const cacheReverse=previewOpenings(by('rim_wind_cache'),by('rim_wind_road'),0,2);
+  expect(cacheReverse).toHaveLength(3);
+  expect(cacheReverse.every(o=>o.verticalTravel&&o.gates.join('|')==='all:ab:hook,boss:leopard')).toBe(true);
 });

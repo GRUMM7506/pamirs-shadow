@@ -1,3 +1,5 @@
+import {RimWindCacheSeam,RimWindCacheClaim,windCacheSeamMounted,windCacheClaimMounted} from './entities/rim-wind-cache';
+import {RIM_WIND_CACHE_ROOM,RIM_WIND_CACHE_LAYOUT as WC} from '../world/wind-rim-cache-route';
 import {RIM_WIND_END_ROOM,RIM_WIND_END_LAYOUT as WE} from '../world/wind-rim-end-route';
 import {RimWindEndTrial,WindEndSavePoint,windEndMounted} from './entities/rim-wind-end';
 import {RIM_WIND_ROAD_LAYOUT as WR} from '../world/wind-rim-road-route';
@@ -263,10 +265,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition&&!atlas&&!p.rush&&x===SC.control[0]&&y===SC.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheSeam').length===1&&shiftCacheSeamMounted(p)?new RimShiftCacheSeam():null;
     case 'rimShiftCacheClaim':
       return expedition&&!atlas&&!p.rush&&x===SC.claim[0]&&y===SC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheClaim').length===1&&shiftCacheClaimMounted(p)?new RimShiftCacheClaim(p):null;
+    case 'rimWindCacheSeam': {const cache=getRoom(RIM_WIND_CACHE_ROOM);return expedition&&!atlas&&!p.rush&&x===WC.control[0]&&y===WC.control[1]&&p.def.ents?.filter(e=>e.type==='rimWindCacheSeam').length===1&&windCacheSeamMounted(p,cache)?new RimWindCacheSeam(cache):null;}
+    case 'rimWindCacheClaim': {const road=getRoom('rim_wind_road');return expedition&&!atlas&&!p.rush&&x===WC.claim[0]&&y===WC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimWindCacheClaim').length===1&&windCacheClaimMounted(p,road)?new RimWindCacheClaim(p,road):null;}
     case 'rimWindEndTrial':
       return expedition&&!atlas&&!p.rush&&x===WE.control[0]&&y===WE.control[1]&&p.def.ents?.filter(e=>e.type==='rimWindEndTrial').length===1&&windEndMounted(p)?new RimWindEndTrial(p):null;
     case 'rimWindRoadTrial':
-      return expedition&&!atlas&&!p.rush&&x===WR.control[0]&&y===WR.control[1]&&p.def.ents?.filter(e=>e.type==='rimWindRoadTrial').length===1&&windRoadMounted(p)?new RimWindRoadTrial():null;
+      return expedition&&!atlas&&!p.rush&&x===WR.control[0]&&y===WR.control[1]&&p.def.ents?.filter(e=>e.type==='rimWindRoadTrial').length===1&&windRoadMounted(p,getRoom(RIM_WIND_CACHE_ROOM))?new RimWindRoadTrial(getRoom(RIM_WIND_CACHE_ROOM)):null;
     case 'rimShiftGul':
       return expedition&&!atlas&&!p.rush&&x===SE.boss[0]&&y===SE.boss[1]&&p.def.ents?.filter(e=>e.type==='rimShiftGul').length===1&&shiftGulMounted(p)?new RimShiftGul(p):null;
     case 'rimShiftRoadTrial': {

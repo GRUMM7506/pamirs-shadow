@@ -1,3 +1,5 @@
+import {RIM_WIND_CACHE_ROOM,isAuthoredRimWindCache} from '../world/wind-rim-cache-route';
+import {windCachePair,windCacheLinked,windCachePassKey,windCacheDiscovered} from '../story/expedition-wind-cache-route';
 import {RIM_WIND_END_ROOM,isAuthoredRimWindEnd} from '../world/wind-rim-end-route';
 import {windEndTravelReady} from '../story/expedition-wind-end-route';
 import type {Ability} from '../game/player';
@@ -127,7 +129,8 @@ export function roomInfos(): Map<string, RoomInfo> {
           const mirrorCache=expedition&&!atlas&&key===mirrorCachePassKey()&&mirrorCachePair(def,n)&&mirrorCacheLinked(def.id===RIM_MIRROR_CACHE_ROOM?def:n,def.id===RIM_MIRROR_CACHE_ROOM?n:def);
           const kilnCache=expedition&&!atlas&&key===kilnCachePassKey()&&kilnCachePair(def,n)&&kilnCacheLinked(def.id===RIM_KILN_CACHE_ROOM?def:n,def.id===RIM_KILN_CACHE_ROOM?n:def);
           const shiftCache=expedition&&!atlas&&key===shiftCachePassKey()&&shiftCachePair(def,n)&&shiftCacheLinked(def.id===RIM_SHIFT_CACHE_ROOM?def:n,def.id===RIM_SHIFT_CACHE_ROOM?n:def);
-          (cache||mirrorCache||kilnCache||shiftCache?hidden:into).push({side:b.side,pos,to:n.id,edge,key});
+          const windCache=expedition&&!atlas&&key===windCachePassKey()&&windCachePair(def,n)&&windCacheLinked(def.id===RIM_WIND_CACHE_ROOM?def:n,def.id===RIM_WIND_CACHE_ROOM?n:def);
+          (cache||mirrorCache||kilnCache||shiftCache||windCache?hidden:into).push({side:b.side,pos,to:n.id,edge,key});
         });
       run(open,doors);
       run(veiled,hidden);
@@ -188,6 +191,7 @@ export function worldBounds(): { x0: number; y0: number; x1: number; y1: number 
 export type Known = 'visited' | 'mapped' | null;
 
 export function known(p: Play, def: RoomDef): Known {
+  if(expedition&&!atlas&&!p.rush&&isAuthoredRimWindCache(def))return windCacheDiscovered(p.save)?'visited':null;
   if(expedition&&!atlas&&!p.rush&&isAuthoredRimShiftCache(def))return shiftCacheDiscovered(p.save)?'visited':null;
   if(expedition&&!atlas&&!p.rush&&isAuthoredRimKilnCache(def))return kilnCacheDiscovered(p.save)?'visited':null;
   if(expedition&&!atlas&&!p.rush&&isAuthoredRimMirrorCache(def))return mirrorCacheDiscovered(p.save)?'visited':null;
@@ -270,7 +274,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     };
     // тайные ходы — рыжие перемычки, и только те, которыми уже ходили
     for (const dr of info.hidden) {
-      if(expedition&&!atlas&&!p.rush&&dr.key===shiftCachePassKey()){if(!shiftCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===kilnCachePassKey()){if(!kilnCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===mirrorCachePassKey()){if(!mirrorCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===ridgeCachePassKey()){if(!ridgeCacheDiscovered(p.save))continue;}else if(under&&isUnderDropPair(d.id,dr.to)){
+      if(expedition&&!atlas&&!p.rush&&dr.key===windCachePassKey()){if(!windCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===shiftCachePassKey()){if(!shiftCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===kilnCachePassKey()){if(!kilnCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===mirrorCachePassKey()){if(!mirrorCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===ridgeCachePassKey()){if(!ridgeCacheDiscovered(p.save))continue;}else if(under&&isUnderDropPair(d.id,dr.to)){
         if(dr.key!==underSeam||!underDropPassKnown(p.save.flags,underSeam))continue;
       }else if(!p.save.flags[dr.key??passKey(d.id,dr.to)])continue;
       ctx.fillStyle = MAP_SECRET;
