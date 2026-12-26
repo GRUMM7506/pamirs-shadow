@@ -1,4 +1,5 @@
 import { build } from './expedition-build';
+import {RIM_COURT_ROAD_GATE,RIM_COURT_ROAD_LAYOUT as C} from './court-rim-road-route';
 import { HISOR_SEAL_TRIAL_READ } from './expedition-hisor-seal-test';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
@@ -30,8 +31,8 @@ const dropBraces:readonly Box[]=[
   [71,5,76,6],[77,5,78,5],[94,5,103,6],[118,6,121,6],
   [125,4,127,5],[128,4,129,4],[143,4,144,5],
 ];
-function stone(wallLink:boolean):Box[] {
-  const out:Box[]=[],voids=wallLink?[...masonryVoids,[13,13,17,32] as Box]:masonryVoids;
+function stone(wallLink:boolean,courtLink:boolean):Box[] {
+  const out:Box[]=[],voids=[...masonryVoids,...(wallLink?[[13,13,17,32] as Box]:[]),...(courtLink?[[13,1,16,6] as Box]:[])];
   for(let y=1;y<2*CELL_H-1;y++){
     const row=HISOR_WATCH_CHANGE_MASK[Math.floor(y/CELL_H)]!;
     const solid=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!voids.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
@@ -45,7 +46,7 @@ function stone(wallLink:boolean):Box[] {
   return out;
 }
 
-export function makeHisorWatchChange(trialLink=false,wallLink=false):RoomDef {
+export function makeHisorWatchChange(trialLink=false,wallLink=false,courtLink=false):RoomDef {
   const a=HISOR_WATCH_CHANGE_LAYOUT,[x,t,b]=a.trial;
   const openings:Box[]=trialLink?[[x,t,x,b]]:[];
   const ents:EntDef[]=[
@@ -76,9 +77,10 @@ export function makeHisorWatchChange(trialLink=false,wallLink=false):RoomDef {
       textTg:'Пас аз қабули навбат аз тахтаҳо ба поён, сӯи Девор. {down}-ро нигоҳ дор ё {down} + {jump} зер кун.',
       textEn:'After Safar takes the watch, drop through these treads to the Wall. Hold {down} or press {down} + {jump}.'});
   }
+  if(courtLink){openings.push([13,0,16,0]);ents.push({type:'gate',x:13,y:0,w:4,h:1,flag:RIM_COURT_ROAD_GATE,style:'bars'});}
   return build(HISOR_WATCH_CHANGE_ROOM,'Пост сменщика',-7,3,[...HISOR_WATCH_CHANGE_MASK],{
-    piers:[],sealBoundaries:true,openings,blocks:[...stone(wallLink),...dropBraces],
-    steps:[...a.catches,...(wallLink?a.wallTreads:[])].map(span=>[...span]),
+    piers:[],sealBoundaries:true,openings,blocks:[...stone(wallLink,courtLink),...dropBraces],
+    steps:[...a.catches,...(wallLink?a.wallTreads:[]),...(courtLink?C.watchTreads.map(f=>[13,16,f] as const):[])].map(span=>[...span]),
   },ents,{
     zone:'hisor',indoor:true,dark:.32,sceneryDensity:.016,platformRating:3,puzzleRating:2,
     decorations:[{kind:'lantern',x:37,y:13},{kind:'lantern',x:75,y:11},{kind:'lantern',x:117,y:11},{kind:'lantern',x:145,y:11}],

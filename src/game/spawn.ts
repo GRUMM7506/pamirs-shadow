@@ -1,3 +1,5 @@
+import {RimCourtRoadTrial,courtRoadMounted} from './entities/rim-court-road';
+import {RIM_COURT_ROAD_LAYOUT as CR} from '../world/court-rim-road-route';
 import {RimWindCacheSeam,RimWindCacheClaim,windCacheSeamMounted,windCacheClaimMounted} from './entities/rim-wind-cache';
 import {RIM_WIND_CACHE_ROOM,RIM_WIND_CACHE_LAYOUT as WC} from '../world/wind-rim-cache-route';
 import {RIM_WIND_END_ROOM,RIM_WIND_END_LAYOUT as WE} from '../world/wind-rim-end-route';
@@ -265,6 +267,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition&&!atlas&&!p.rush&&x===SC.control[0]&&y===SC.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheSeam').length===1&&shiftCacheSeamMounted(p)?new RimShiftCacheSeam():null;
     case 'rimShiftCacheClaim':
       return expedition&&!atlas&&!p.rush&&x===SC.claim[0]&&y===SC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheClaim').length===1&&shiftCacheClaimMounted(p)?new RimShiftCacheClaim(p):null;
+    case 'rimCourtRoadTrial':
+      return expedition&&!atlas&&!p.rush&&x===CR.control[0]&&y===CR.control[1]&&p.def.ents?.filter(e=>e.type==='rimCourtRoadTrial').length===1&&courtRoadMounted(p)?new RimCourtRoadTrial():null;
     case 'rimWindCacheSeam': {const cache=getRoom(RIM_WIND_CACHE_ROOM);return expedition&&!atlas&&!p.rush&&x===WC.control[0]&&y===WC.control[1]&&p.def.ents?.filter(e=>e.type==='rimWindCacheSeam').length===1&&windCacheSeamMounted(p,cache)?new RimWindCacheSeam(cache):null;}
     case 'rimWindCacheClaim': {const road=getRoom('rim_wind_road');return expedition&&!atlas&&!p.rush&&x===WC.claim[0]&&y===WC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimWindCacheClaim').length===1&&windCacheClaimMounted(p,road)?new RimWindCacheClaim(p,road):null;}
     case 'rimWindEndTrial':
