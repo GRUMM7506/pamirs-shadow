@@ -2,7 +2,10 @@ import {RIM_RIVER_END_ROOM,isAuthoredRimRiverEnd} from '../world/river-rim-end-r
 import {riverEndPair,riverEndTraversal,riverEndCrossing,riverEndRootCheckpoint,riverEndTravelReady} from '../story/expedition-river-end-route';
 import {rimRiverEndArchitecture} from '../gfx/expedition-tugai-river-end';
 import {RimRiverRoadTrial,riverRoadCurrentDef} from './entities/rim-river-road-trial';
-import {RIM_RIVER_ROAD_ROOM,isAuthoredRimRiverRoad} from '../world/river-rim-road-route';
+import {RIM_RIVER_CACHE_ROOM,RIM_RIVER_CACHE_LAYOUT as RC} from '../world/river-rim-cache-route';
+import {RimRiverCacheSeam} from './entities/rim-river-cache';
+import {riverCachePair,riverCacheLinked,riverCacheTraversal,riverCacheCrossing,riverCacheRootCheckpoint,riverCachePassKey,riverCacheDiscovered} from '../story/expedition-river-cache-route';
+import {RIM_RIVER_ROAD_ROOM,RIM_RIVER_ROAD_LAYOUT as RR,isAuthoredRimRiverRoad} from '../world/river-rim-road-route';
 import {riverRoadPair,riverRoadTraversal,riverRoadCrossing,riverRoadArchive,riverRoadLinked} from '../story/expedition-river-road-route';
 import {RimCourtCacheSeam,courtCacheRing} from './entities/rim-court-cache';
 import {RIM_COURT_CACHE_ROOM,isAuthoredRimCourtCache} from '../world/court-rim-cache-route';
@@ -707,6 +710,9 @@ export class Play implements Scene, PlayerHost {
   kilnRoadReturnArrival=false;
   mirrorCacheReturnArrival=false;
   mirrorEndReturnArrival=false;
+  riverCacheArrival=false;
+  riverCacheReturnArrival=false;
+  get riverCacheSeam(){return this.ents.find(e=>e instanceof RimRiverCacheSeam) as RimRiverCacheSeam|undefined;}
   riverEndReturnArrival=false;
   riverRoadReturnArrival=false;
   get riverRoadTrial(){return this.ents.find(e=>e instanceof RimRiverRoadTrial) as RimRiverRoadTrial|undefined;}
@@ -906,7 +912,12 @@ export class Play implements Scene, PlayerHost {
   get sustainedSwimCurrent(): boolean { return expedition && !atlas && !!this.def && (isAuthoredFannSiphon(this.def)||(!this.rush&&isAuthoredFannSump(this.def))); }
   get plungePool(): boolean { return expedition && !!fallsLayout[this.def?.id]; }
   current(x: number, y: number): number {
-    if(expedition&&!atlas&&!this.rush&&isAuthoredRimRiverRoad(this.def)){if(!riverRoadCurrentDef(this)||this.map.at(x,y)!==T.WATER)return 0;const c=this.ents.find(e=>e instanceof Current&&e.readable);return c instanceof Current&&x>=c.x&&x<c.x+c.w&&y>=c.y&&y<c.y+c.h?c.flow:0;}
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimRiverRoad(this.def)){
+      if(!riverRoadCurrentDef(this)||this.map.at(x,y)!==T.WATER)return 0;
+      const at=([tx,ty,tw,th]:readonly[number,number,number,number],flow:number)=>this.ents.find(e=>e instanceof Current&&e.readable&&e.x===tx*TILE&&e.y===ty*TILE&&e.w===tw*TILE&&e.h===th*TILE&&e.flow===flow&&x>=e.x&&x<e.x+e.w&&y>=e.y&&y<e.y+e.h);
+      if(at(RR.current,RR.flow))return RR.flow;
+      return riverCacheLinked(getRoom(RIM_RIVER_CACHE_ROOM),this.def)&&at(RC.current,RC.flow)?RC.flow:0;
+    }
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorCache(this.def)){if(!mirrorCacheCurrentDefs(this)||this.map.at(x,y)!==T.WATER)return 0;return mirrorCacheCurrentAt(this.ents.filter((e):e is Current=>e instanceof Current&&e.readable),x,y);}
 
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorRoad(this.def)){
@@ -942,7 +953,7 @@ export class Play implements Scene, PlayerHost {
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorEnd(this.def)){
       const a=this.ents.find(e=>e instanceof RimMirrorEndTrial);if(a instanceof RimMirrorEndTrial){if(e==='jump')a.recordFirst(this,x,y);else if(e==='djump')a.recordSecond(this,x,y);else if(e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a.recordInterruption(this);}
     }
-    if(expedition&&!atlas&&!this.rush&&isAuthoredRimRiverRoad(this.def)){const a=this.riverRoadTrial;if(e==='jump')a?.recordSurface(this,x,y);else if(e==='dash'||e==='walljump'||e==='djump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep'||e==='drown')a?.recordInterruption(this);}
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimRiverRoad(this.def)){const a=this.riverRoadTrial,c=this.riverCacheSeam;if(e==='jump'){a?.recordSurface(this,x,y);c?.recordSurface(this,x,y);}else if(e==='dash'||e==='walljump'||e==='djump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep'||e==='drown'){a?.recordInterruption(this);c?.recordInterruption(this);}}
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorRoad(this.def)){
       const a=this.ents.find(e=>e instanceof RimMirrorRoadTrial);
       if(a instanceof RimMirrorRoadTrial){if(e==='jump')a.recordSurface(this,x,y);else if(e==='djump')a.recordSecond(this,x,y);else if(e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a.recordInterruption(this);}
@@ -1477,6 +1488,7 @@ export class Play implements Scene, PlayerHost {
     const recoverClay=!!clayArchive&&clayArchive.id!==id;
     if(recoverClay)id=this.save.room=this.save.saveId=clayArchive.id;
     else if(recoverAsh||recoverDye)this.save.room=this.save.saveId=id;
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_RIVER_CACHE_ROOM){const root=riverCacheRootCheckpoint(this.save,getRoom);if(root!==id)id=this.save.room=this.save.saveId=root;}
     if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_RIVER_END_ROOM){const root=riverEndRootCheckpoint(this.save,getRoom);if(root!==id)id=this.save.room=this.save.saveId=root;}
     if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_RIVER_ROAD_ROOM){
       const root=moorCheckpoint(this.save,getRoom(TUGAI_MOOR_ROOM),getRoom(TUGAI_COTTON_ROOM),getRoom(TUGAI_NET_ROOM),getRoom(SPOOR_ROOM),getRoom(WAVES_ROOM),getRoom(WILLOW_ROOM),{nest:getRoom(EMPTY_NEST_ROOM),oxbow:getRoom(TUGAI_OXBOW_ROOM),split:getRoom(SPLIT_ROOM),reed:getRoom(REED_ROOM),basket:getRoom(POST_BASKET_ROOM)});
@@ -1690,6 +1702,7 @@ export class Play implements Scene, PlayerHost {
         if(kilnRoadPair(def,next))return kilnRoadTraversal(def,next,this.save);
         if(mirrorCachePair(def,next))return mirrorCacheDiscovered(this.save)&&mirrorCacheTraversal(def,next,this.save);
         if(mirrorEndPair(def,next))return mirrorEndTraversal(def,next,this.save);
+        if(riverCachePair(def,next))return riverCacheDiscovered(this.save)&&riverCacheTraversal(def,next,this.save,this.riverCacheSeam?.gateReady);
         if(riverEndPair(def,next))return riverEndTraversal(def,next,this.save);
         if(riverRoadPair(def,next))return riverRoadTraversal(def,next,this.save);
         if(mirrorRoadPair(def,next))return mirrorRoadTraversal(def,next,this.save);
@@ -1933,6 +1946,7 @@ export class Play implements Scene, PlayerHost {
         if(linenBranch&&other&&!linenLinked(def.id===VARZOB_LINEN_ROOM?def:other,def.id===VARZOB_LINEN_ROOM?other:def,linenBranch))continue;
         const ropeBranch=expedition&&!atlas&&!this.rush&&other?ropeTrailPair(def,other):undefined;
         if(ropeBranch&&other&&!ropeTrailLinked(def.id===PAMIR_ROPE_ROOM?def:other,def.id===PAMIR_ROPE_ROOM?other:def,ropeBranch))continue;
+        if(expedition&&!atlas&&!this.rush&&other&&riverCachePair(def,other)&&(!riverCacheDiscovered(this.save)||!riverCacheTraversal(def,other,this.save,this.riverCacheSeam?.gateReady)))continue;
         if(expedition&&!atlas&&!this.rush&&other&&riverEndPair(def,other)&&!riverEndTraversal(def,other,this.save))continue;
         if(expedition&&!atlas&&!this.rush&&other&&riverRoadPair(def,other)&&!riverRoadTraversal(def,other,this.save))continue;
         if(expedition&&!atlas&&!this.rush&&other&&courtCachePair(def,other)&&(!courtCacheDiscovered(this.save)||!courtCacheTraversal(def,other,this.save,this.courtCacheSeam?.gateReady)))continue;
@@ -2412,6 +2426,7 @@ export class Play implements Scene, PlayerHost {
       if(kilnRoadPair(this.def,next)&&!kilnRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(mirrorCachePair(this.def,next)&&!mirrorCacheCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(mirrorEndPair(this.def,next)&&!mirrorEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
+      if(riverCachePair(this.def,next)&&!riverCacheCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE),this.riverCacheSeam?.canCross(this))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(riverEndPair(this.def,next)&&!riverEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(riverRoadPair(this.def,next)&&!riverRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(mirrorRoadPair(this.def,next)&&!mirrorRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
@@ -2708,9 +2723,10 @@ export class Play implements Scene, PlayerHost {
       const mirrorCacheHidden=expedition&&!atlas&&!this.rush&&mirrorCachePair(this.def,next)&&key===mirrorCachePassKey();
       const kilnCacheHidden=expedition&&!atlas&&!this.rush&&kilnCachePair(this.def,next)&&key===kilnCachePassKey();
       const shiftCacheHidden=expedition&&!atlas&&!this.rush&&shiftCachePair(this.def,next)&&key===shiftCachePassKey();
+      const riverCacheHidden=expedition&&!atlas&&!this.rush&&riverCachePair(this.def,next)&&key===riverCachePassKey();
       const courtCacheHidden=expedition&&!atlas&&!this.rush&&courtCachePair(this.def,next)&&key===courtCachePassKey();
       const windCacheHidden=expedition&&!atlas&&!this.rush&&windCachePair(this.def,next)&&key===windCachePassKey();
-      if(!courtCacheHidden&&!windCacheHidden&&!under&&!ridgeCacheHidden&&!mirrorCacheHidden&&!kilnCacheHidden&&!shiftCacheHidden)this.save.flags[key]=1;
+      if(!riverCacheHidden&&!courtCacheHidden&&!windCacheHidden&&!under&&!ridgeCacheHidden&&!mirrorCacheHidden&&!kilnCacheHidden&&!shiftCacheHidden)this.save.flags[key]=1;
       else if((this.save.flags[key]??0)<=0&&
         key===underDropSeamKey(this.def.id===FANN_ROOTS_ROOM?this.def:next,this.def.id===UNDER_DROP_ROOM?this.def:next))
         this.save.flags[key]=1;
@@ -2760,13 +2776,14 @@ export class Play implements Scene, PlayerHost {
     const kilnRoadInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_KILN_ROAD_ROOM&&next.id===KILN_ROOM&&kilnRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const mirrorCacheMove=expedition&&!atlas&&!this.rush&&mirrorCachePair(this.def,next)&&mirrorCacheLinked(this.def.id===RIM_MIRROR_CACHE_ROOM?this.def:next,this.def.id===RIM_MIRROR_ROAD_ROOM?this.def:next);
     const mirrorEndInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_MIRROR_END_ROOM&&next.id===RIM_MIRROR_ROAD_ROOM&&mirrorEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
+    const riverCacheMove=expedition&&!atlas&&!this.rush&&riverCachePair(this.def,next)&&riverCacheLinked(this.def.id===RIM_RIVER_CACHE_ROOM?this.def:next,this.def.id===RIM_RIVER_CACHE_ROOM?next:this.def);
     const riverEndInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIVER_END_ROOM&&next.id===RIM_RIVER_ROAD_ROOM&&riverEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const riverRoadInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIVER_ROAD_ROOM&&next.id===TUGAI_MOOR_ROOM&&riverRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const mirrorRoadInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_MIRROR_ROAD_ROOM&&next.id===LAKE_CHIME_ROOM&&mirrorRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const ridgeCacheMove=expedition&&!atlas&&!this.rush&&ridgeCachePair(this.def,next)&&ridgeCacheLinked(this.def.id===RIM_RIDGE_CACHE_ROOM?this.def:next,this.def.id===RIM_RIDGE_ROOM?this.def:next);
     const ridgeEndInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_END_ROOM&&next.id===RIM_RIDGE_ROOM&&ridgeEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const ridgeInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_ROOM&&next.id===AVALANCHE_RIBS_ROOM&&ridgeCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
-    if(riverEndInbound){this.riverEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.riverEndReturnArrival=false;}}else if(riverRoadInbound){this.riverRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.riverRoadReturnArrival=false;}}else if(courtCacheMove){const outbound=next.id===RIM_COURT_CACHE_ROOM;this.courtCacheArrival=outbound;this.courtCacheReturnArrival=!outbound;if(outbound)this.save.flags[courtCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.courtCacheArrival=this.courtCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(courtEndInbound){this.courtEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.courtEndReturnArrival=false;}}else if(courtRoadInbound){this.courtRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.courtRoadReturnArrival=false;}}else if(windCacheMove){const outbound=next.id===RIM_WIND_CACHE_ROOM;this.windCacheArrival=outbound;this.windCacheReturnArrival=!outbound;if(outbound)this.save.flags[windCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.windCacheArrival=this.windCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(windEndInbound){this.windEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.windEndReturnArrival=false;}}else if(windRoadInbound){this.windRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.windRoadReturnArrival=false;}}else if(shiftCacheMove){const outbound=next.id===RIM_SHIFT_CACHE_ROOM;this.shiftCacheArrival=outbound;this.shiftCacheReturnArrival=!outbound;if(outbound)this.save.flags[shiftCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftCacheArrival=this.shiftCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(shiftEndInbound){this.shiftEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftEndReturnArrival=false;}}else if(shiftRoadInbound){this.shiftRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftRoadReturnArrival=false;}}else if(kilnCacheMove){const outbound=next.id===RIM_KILN_CACHE_ROOM;this.kilnCacheReturnArrival=!outbound;if(outbound)this.save.flags[kilnCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(kilnEndInbound){this.kilnEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnEndReturnArrival=false;}}else if(kilnRoadInbound){this.kilnRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnRoadReturnArrival=false;}}else if(mirrorCacheMove){const outbound=next.id===RIM_MIRROR_CACHE_ROOM;this.mirrorCacheReturnArrival=!outbound;if(outbound)this.save.flags[mirrorCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(mirrorEndInbound){this.mirrorEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorEndReturnArrival=false;}}else if(mirrorRoadInbound){
+    if(riverCacheMove){const outbound=next.id===RIM_RIVER_CACHE_ROOM;this.riverCacheArrival=outbound;this.riverCacheReturnArrival=!outbound;if(outbound)this.save.flags[riverCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.riverCacheArrival=this.riverCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(riverEndInbound){this.riverEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.riverEndReturnArrival=false;}}else if(riverRoadInbound){this.riverRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.riverRoadReturnArrival=false;}}else if(courtCacheMove){const outbound=next.id===RIM_COURT_CACHE_ROOM;this.courtCacheArrival=outbound;this.courtCacheReturnArrival=!outbound;if(outbound)this.save.flags[courtCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.courtCacheArrival=this.courtCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(courtEndInbound){this.courtEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.courtEndReturnArrival=false;}}else if(courtRoadInbound){this.courtRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.courtRoadReturnArrival=false;}}else if(windCacheMove){const outbound=next.id===RIM_WIND_CACHE_ROOM;this.windCacheArrival=outbound;this.windCacheReturnArrival=!outbound;if(outbound)this.save.flags[windCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.windCacheArrival=this.windCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(windEndInbound){this.windEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.windEndReturnArrival=false;}}else if(windRoadInbound){this.windRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.windRoadReturnArrival=false;}}else if(shiftCacheMove){const outbound=next.id===RIM_SHIFT_CACHE_ROOM;this.shiftCacheArrival=outbound;this.shiftCacheReturnArrival=!outbound;if(outbound)this.save.flags[shiftCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftCacheArrival=this.shiftCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(shiftEndInbound){this.shiftEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftEndReturnArrival=false;}}else if(shiftRoadInbound){this.shiftRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.shiftRoadReturnArrival=false;}}else if(kilnCacheMove){const outbound=next.id===RIM_KILN_CACHE_ROOM;this.kilnCacheReturnArrival=!outbound;if(outbound)this.save.flags[kilnCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(kilnEndInbound){this.kilnEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnEndReturnArrival=false;}}else if(kilnRoadInbound){this.kilnRoadReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.kilnRoadReturnArrival=false;}}else if(mirrorCacheMove){const outbound=next.id===RIM_MIRROR_CACHE_ROOM;this.mirrorCacheReturnArrival=!outbound;if(outbound)this.save.flags[mirrorCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(mirrorEndInbound){this.mirrorEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorEndReturnArrival=false;}}else if(mirrorRoadInbound){
       this.mirrorRoadReturnArrival=true;
       try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorRoadReturnArrival=false;}
     }else if(ridgeCacheMove){
@@ -3720,7 +3737,7 @@ export class Play implements Scene, PlayerHost {
       const lee=this.ents.find(e=>e instanceof PamirTrackLee);
       if(lee instanceof PamirTrackLee)lee.sampleWind(this,amuletOn(this,'anchor')?WIND_ANCHOR:1);
     }
-    if(expedition&&!atlas&&!this.rush&&isAuthoredRimRiverRoad(this.def))this.riverRoadTrial?.sample(this);
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimRiverRoad(this.def)){this.riverRoadTrial?.sample(this);this.riverCacheSeam?.sample(this);}
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorRoad(this.def)){
       const a=this.ents.find(e=>e instanceof RimMirrorRoadTrial),c=this.ents.find(e=>e instanceof Current&&e.readable);
       if(a instanceof RimMirrorRoadTrial&&c instanceof Current)a.sampleCurrent(this,c.flow);

@@ -1,6 +1,8 @@
 import {TILE} from '../../config';
 import {T} from '../../engine/tilemap';
 import {riverRoadTraceFrame} from '../../gfx/tugai-river-road';
+import {riverCurrentMatches} from '../../story/expedition-river-cache-route';
+import {RIM_RIVER_CACHE_GATE,RIM_RIVER_CACHE_LAYOUT as C} from '../../world/river-rim-cache-route';
 import {riverRoadAllows,riverRoadEarned} from '../../story/expedition-river-road-route';
 import {RIM_RIVER_ROAD_ROOM,RIM_RIVER_ROAD_RECEIPT,RIM_RIVER_ROAD_LAYOUT as L,isAuthoredRimRiverRoad} from '../../world/river-rim-road-route';
 import {Entity} from '../entity';
@@ -17,7 +19,14 @@ const words={
 function fill(p:Pick<Play,'map'>,[l,t,r,b]:Box,tile:number){for(let y=t;y<=b;y++)for(let x=l;x<=r;x++)if(p.map.raw(x,y)!==tile)return false;return true;}
 function hard(p:Pick<Play,'map'>,[l,r,f]:Span){return fill(p,[l,f,r,f],T.SOLID);}
 function mount(p:Pick<Play,'map'>,[x,y]:Spot){return p.map.raw(x,y)===T.EMPTY&&p.map.raw(x,y-1)===T.EMPTY&&p.map.raw(x,y+1)===T.SOLID;}
-export function riverRoadCurrentDef(p:Pick<Play,'def'>){const a=p.def.ents?.filter(e=>e.type==='current')??[],[x,y,w,h]=L.current;return a.length===1&&a[0]?.x===x&&a[0]?.y===y&&a[0]?.w===w&&a[0]?.h===h&&a[0]?.flow===L.flow&&(a[0]?.period===undefined||a[0]?.period===0)&&a[0]?.readable===true;}
+export function riverRoadCurrentDef(p:Pick<Play,'def'>){
+ const a=p.def.ents?.filter(e=>e.type==='current')??[];
+ if(a.filter(e=>riverCurrentMatches(e,L.current,L.flow)).length!==1)return false;
+ if(a.length===1)return true;
+ // A second current is only permitted on the exact authored auxiliary western face.
+ const g=p.def.ents?.filter(e=>e.type==='gate'&&e.x===C.road[0]&&e.y===C.road[1])??[];
+ return a.length===2&&g.length===1&&g[0]?.flag===RIM_RIVER_CACHE_GATE&&g[0]?.w===1&&g[0]?.h===5&&a.filter(e=>riverCurrentMatches(e,C.current,C.flow)).length===1;
+}
 export function riverRoadTrialMounted(p:Pick<Play,'def'|'map'>){
  if(!isAuthoredRimRiverRoad(p.def)||!riverRoadCurrentDef(p)||!mount(p,L.control)||!mount(p,L.read)||!hard(p,L.launch)||!hard(p,L.bank)||!hard(p,L.ledge)||!fill(p,L.firstRoot,T.SOLID)||!fill(p,L.secondRoot,T.SOLID)||!fill(p,L.pocket,T.EMPTY)||!fill(p,L.surface,T.EMPTY)||!fill(p,L.under,T.WATER))return false;
  for(const [l,r] of [[20,23],[29,33],[39,48]])if(!fill(p,[l!,25,r!,26],T.WATER))return false;

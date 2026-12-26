@@ -1,3 +1,5 @@
+import {riverCacheJournalEntry,riverKeepsakeEntries} from './river-cache-journal';
+import {riverCacheBirdIcon} from '../gfx/tugai-river-cache';
 import {COURT_KEEPSAKE_BAND as CKB,courtKeepsakeCards} from './court-cache-journal';
 import {windCachePatchIcon} from '../gfx/pamir-wind-cache';
 import {WIND_CACHE_JOURNAL as WCJ,windCacheJournalEntry} from './wind-cache-journal';
@@ -137,7 +139,8 @@ export class PauseMenu implements Modal {
         if (back || ok) this.page = 'main';
         break;
       case 'journal': {
-        const tabs = 5;
+        const tabs = riverCacheJournalEntry(p.save,routeGuidanceEnabled(this.rush),getLang())?6:5;
+        if(this.tab>=tabs)this.tab=tabs-1;
         if (inp.pressed('left')) this.tab = (this.tab + tabs - 1) % tabs;
         if (inp.pressed('right')) this.tab = (this.tab + 1) % tabs;
         if (inp.pressed('left') || inp.pressed('right')) {
@@ -443,13 +446,17 @@ export class PauseMenu implements Modal {
   }
   renderJournal(ctx: CanvasRenderingContext2D, p: Play): void {
     drawPanel(ctx, 14, 14, VIEW_W - 28, VIEW_H - 28, { title: t('Журнал') });
-    drawTabs(ctx, [t('Фрески'), 'Поручения', 'Люди', 'Стражи', 'Итоги'], ['fresco', 'quest', 'people', 'guard', 'summary'], this.tab, 20, 28, 440);
+    const bird=riverCacheJournalEntry(p.save,routeGuidanceEnabled(this.rush),getLang()),tabs=bird?6:5;
+    if(this.tab>=tabs)this.tab=tabs-1;
+    const labels=[t('Фрески'),'Поручения','Люди','Стражи','Итоги',...(bird?[bird.tab]:[])];
+    const tabIcons:IconName[]=['fresco','quest','people','guard','summary',...(bird?['secret' as const]:[])];
+    drawTabs(ctx,labels,tabIcons,this.tab,20,28,440);
     drawDivider(ctx, 24, 46, VIEW_W - 48);
     const s = p.save;
     const LX = 36;
     // новая вкладка въезжает со стороны перелистывания и проявляется
     if (this.tab !== this.shownTab) {
-      this.flipDir = (this.tab - this.shownTab + 5) % 5 <= 2 ? 1 : -1;
+      this.flipDir = (this.tab - this.shownTab + tabs) % tabs <= Math.floor(tabs/2) ? 1 : -1;
       this.flipAt = this.t;
       this.shownTab = this.tab;
     }
@@ -570,6 +577,19 @@ export class PauseMenu implements Modal {
         drawText(ctx, 'Вне песни', VIEW_W / 2, 164, { align: 'center', color: UI.dim });
         aside.forEach((b, i) => this.bossCard(ctx, s, b, 31 + i * 106, 178));
       }
+    } else if(this.tab===5&&bird){
+      const finds=riverKeepsakeEntries(s,routeGuidanceEnabled(this.rush),getLang())??[];
+      finds.forEach((card,i)=>{
+        const x=30+(i%2)*216,y=58+Math.floor(i/2)*78;
+        drawPanel(ctx,x,y,204,65,{style:'glass',accent:K.teal,flat:true});
+        if(card.id==='guides')windCachePatchIcon(ctx,x+20,y+25);
+        else if(card.id==='lantern')shiftLanternIcon(ctx,x+20,y+25);
+        else if(card.id==='repair')drawIcon(ctx,'quest',x+20,y+25);
+        else riverCacheBirdIcon(ctx,x+20,y+26);
+        const title=wrapText(card.title,162),detail=wrapText(card.detail,162);
+        title.forEach((line,k)=>drawText(ctx,line,x+36,y+12+k*11,{color:UI.sel}));
+        detail.forEach((line,k)=>drawText(ctx,line,x+36,y+15+title.length*11+k*11,{color:UI.dim}));
+      });
     } else {
       const sx = 30;
       const sw = 190;
