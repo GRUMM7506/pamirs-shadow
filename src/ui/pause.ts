@@ -21,7 +21,7 @@ import type { Play } from '../game/play';
 import { ABILITIES } from '../game/player';
 import { ABILITY_INFO } from '../game/entities/items';
 import { BOSS_NAMES } from '../story/bosses';
-import { AMULETS, usedSlots } from '../game/amulets';
+import { amuletCatalog,ownedAmuletCount,expeditionAmuletMode,isExpeditionAmuletId, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
 import { BOSS_IDS, completion, roomsSeen, formatTime, HIDDEN_BOSSES, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
 import { SONG, songCount } from '../game/lore';
@@ -272,7 +272,7 @@ export class PauseMenu implements Modal {
     const cw = rw / 2 - 16;
     const sy = y + 40;
     const route = expedition ? cityRoute(s) : null;
-    const pc = route ? 100 * route.step / route.total : completion(s);
+    const pc = route ? 100 * route.step / route.total : completion(s,expeditionAmuletMode(p));
     statRow(ctx, 'time', t('Время'), formatTime(s.time), c1, sy, cw);
     statRow(ctx, 'coin', 'Монеты', String(s.coins), c2, sy, cw, K.coin);
     statRow(ctx, 'star', route ? 'Маршрут' : t('Пройдено'), route ? `${route.step}/${route.total}` : `${pc}%`, c1, sy + 12, cw, UI.sel);
@@ -343,19 +343,19 @@ export class PauseMenu implements Modal {
     // амулеты этого боя
     drawDivider(ctx, rx + 10, sy + 27, rw - 20);
     if (s.equipped.length === 0) drawText(ctx, 'Амулеты: налегке.', c1, sy + 33, { color: UI.dim });
-    const worn = AMULETS.filter((a) => s.equipped.includes(a.id));
+    const worn = amuletCatalog(expeditionAmuletMode(p)).filter((a) => s.equipped.includes(a.id));
     if (worn.length <= 4)
       worn.forEach((a, i) => {
         const ax = i % 2 ? c2 : c1;
         const ay = sy + 33 + (i >> 1) * 11;
         ctx.fillStyle = a.color;
         ctx.fillRect(ax + 1, ay + 3, 3, 3);
-        drawText(ctx, a.name, ax + 8, ay, { color: UI.text });
+        drawText(ctx, isExpeditionAmuletId(a.id)?t(a.name):a.name, ax + 8, ay, { color: UI.text });
       });
     else {
       // много — значками в ряд, как на экране правил
       drawText(ctx, `Амулетов: ${worn.length}`, c1, sy + 33, { color: UI.text });
-      drawText(ctx, `ячеек ${usedSlots(s.equipped)}`, rx + rw - 10, sy + 33, { align: 'right', color: UI.teal });
+      drawText(ctx, `ячеек ${usedSlots(s.equipped,expeditionAmuletMode(p))}`, rx + rw - 10, sy + 33, { align: 'right', color: UI.teal });
       worn.forEach((a, i) => drawIcon(ctx, 'amulet', c1 + 5 + i * 15, sy + 50, amuletPal(a.color, true)));
     }
     // приёмы
@@ -401,11 +401,11 @@ export class PauseMenu implements Modal {
     const x = 274;
     drawIcon(ctx, 'amulet', x + 5, 33);
     drawText(ctx, t('Амулеты'), x + 14, 28, { color: UI.sel });
-    const used = usedSlots(p.save.equipped);
+    const used = usedSlots(p.save.equipped,expeditionAmuletMode(p));
     // в бою со стражами ячеек бывает больше, чем влезает значков, — тогда числом
     if (p.save.slotsMax > GEAR_SLOT_ICONS) drawText(ctx, `${used}/${p.save.slotsMax}`, VIEW_W - 30, 28, { align: 'right', color: UI.teal });
     else for (let i = 0; i < p.save.slotsMax; i++) drawIcon(ctx, i < used ? 'slotOn' : 'slotOff', VIEW_W - 34 - (p.save.slotsMax - 1 - i) * 11, 33);
-    const own = AMULETS.filter((a) => p.save.amulets.includes(a.id));
+    const own = amuletCatalog(expeditionAmuletMode(p)).filter((a) => p.save.amulets.includes(a.id));
     if (own.length === 0) {
       drawText(ctx, 'Пока пусто.', x, 48, { color: UI.dim });
       drawText(ctx, 'Загляни к Мирзо на базар.', x, 59, { color: UI.dim });
@@ -417,9 +417,9 @@ export class PauseMenu implements Modal {
       const on = p.save.equipped.includes(a.id);
       const y = 46 + i * step;
       drawIcon(ctx, 'amulet', x + 5, y + (full ? 6 : 5), amuletPal(a.color, on));
-      drawText(ctx, a.name, x + 14, y, { color: on ? UI.text : UI.dim });
+      drawText(ctx, isExpeditionAmuletId(a.id)?t(a.name):a.name, x + 14, y, { color: on ? UI.text : UI.dim });
       if (on) drawIcon(ctx, 'check', VIEW_W - 30, y + 5);
-      if (full) drawText(ctx, a.desc, x + 14, y + 9, { color: '#6a5a8a', shadow: null });
+      if (full) drawText(ctx, isExpeditionAmuletId(a.id)?t(a.desc):a.desc, x + 14, y + 9, { color: '#6a5a8a', shadow: null });
     });
     // сердца, свет, осколки
     drawDivider(ctx, 30, VIEW_H - 36, VIEW_W - 60);
@@ -581,11 +581,11 @@ export class PauseMenu implements Modal {
         ['secret', 'Тайников', secretsFound(s).join(' из ')],
       ] : [
         ['time', t('Время'), formatTime(s.time)],
-        ['star', t('Пройдено'), `${completion(s)}%`, UI.sel],
+        ['star', t('Пройдено'), `${completion(s,expeditionAmuletMode(p))}%`, UI.sel],
         ['map', 'Комнат', String(s.visited.length)],
         ['heart', 'Падений', String(s.deaths), '#ff7a9a'],
         ['bolt', 'Способностей', `${s.abilities.length} из 7`],
-        ['amulet', 'Амулетов', `${s.amulets.length} из ${AMULETS.length}`],
+        ['amulet', 'Амулетов', `${ownedAmuletCount(s,expeditionAmuletMode(p))} из ${amuletCatalog(expeditionAmuletMode(p)).length}`],
         ['fresco', 'Фресок', `${s.frescoes.length} из 9`],
         ['quest', 'Поручений', questsDone(s).join(' из ')],
         ['secret', 'Тайников', secretsFound(s).join(' из ')],

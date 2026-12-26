@@ -4,13 +4,13 @@ import { boundaries, CELL_H, CELL_W, type RoomDef } from './room';
 import { roomAtCell } from './world';
 
 /** A thin collar lets the centre cross a matched seam. The rest of the hole stays rock. */
-export function openSeams(r: RoomDef, map: Tilemap): void {
+export function openSeams(r: RoomDef, map: Tilemap, lookup: typeof roomAtCell = roomAtCell): void {
   if (!r.footprint) return;
   for (const b of boundaries(r)) {
     const i = b.i + b.dx,
       j = b.j + b.dy;
     if (i < 0 || j < 0 || i >= r.w || j >= r.h) continue;
-    const next = roomAtCell(r.x + i, r.y + j);
+    const next = lookup(r.x + i, r.y + j);
     if (!next) continue;
     for (let t = 0; t < b.length; t++) {
       const x = b.x + (b.dx ? 0 : t),

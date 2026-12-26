@@ -4,7 +4,7 @@ import { SHARIF } from '../world/rooms/sharif';
 import { expedition } from '../world/expedition-mode';
 import { allRooms, worldRevision } from '../world/world';
 import { parseRoom } from '../world/room';
-import { AMULETS } from './amulets';
+import { amuletCatalog, ownedAmuletCount } from './amulets';
 import { FRESCO_IDS } from './lore';
 import { questsDone } from './quests';
 import type { SaveData } from './save';
@@ -75,7 +75,7 @@ export function roomsSeen(s: SaveData): [number, number] {
   return [s.visited.filter((id) => all.has(id)).length, all.size];
 }
 
-export function completion(s: SaveData): number {
+export function completion(s: SaveData,extraAmulets=false): number {
   const ups = s.collected.filter((k) => k.startsWith('heart:') || k.startsWith('vessel:')).length;
   const [seen, rooms] = roomsSeen(s);
   const parts: [number, number, number][] = [
@@ -84,7 +84,7 @@ export function completion(s: SaveData): number {
     [ups, Math.max(1, countUpgrades()), 18],
     [s.frescoes.length, FRESCO_IDS.length, 15],
     [seen, rooms, 8],
-    [s.amulets.length, AMULETS.length, 7],
+    [ownedAmuletCount(s,extraAmulets), amuletCatalog(extraAmulets).length, 7],
     [secretsFound(s)[0], Math.max(1, secretsFound(s)[1]), 5],
     [questsDone(s)[0], questsDone(s)[1], 5],
   ];

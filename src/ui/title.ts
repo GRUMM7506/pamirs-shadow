@@ -1,7 +1,7 @@
 import { ROUTE_GUIDANCE_MODES,routeGuidanceEnabled,routeGuidanceMode } from '../game/route-guidance';
 import { drawRouteGuidance,routeGuidanceName,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize } from './route-guidance';
 import { cityRoute } from '../game/city-route';
-import { expedition } from '../world/expedition-mode';
+import { expedition,atlas } from '../world/expedition-mode';
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
 import { addTap, beginTapFrame, lastTap } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
@@ -1050,7 +1050,7 @@ export class Title implements Scene {
       drawIcon(ctx, 'time', x + 14, ry + 5);
       drawText(ctx, formatTime(s.time), x + 22, ry, { color: UI.text });
       const route = expedition ? cityRoute(s) : null;
-      const pc = route ? route.step / route.total * 100 : completion(s);
+      const pc = route ? route.step / route.total * 100 : completion(s,expedition&&!atlas);
       drawText(ctx, route ? `${route.step}/${route.total}` : `${pc}%`, x + w - 10, ry, { align: 'right', color: UI.sel });
       drawBar(ctx, x + 10, ry + 13, w - 20, pc / 100, zone.accent, 2);
       // сердца и способности

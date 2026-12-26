@@ -10,6 +10,10 @@ export function getLang(): Lang {
 }
 
 const DICT: Record<string, [tg: string, en: string]> = {
+  'Тихая вода':['Оби ором','Still Water'],
+  'Тёплая глина':['Гили гарм','Warm Clay'],
+  'Дольше свет. Не складывается с фитилём.':['Рӯшноӣ дертар мемонад. Бо пилта ҷамъ намешавад.','Longer light. Does not stack with Wick.'],
+  'Под водой воздух расходуется медленнее.':['Зери об ҳаво дертар тамом мешавад.','Air lasts longer underwater.'],
   '4.0 · Экспедиция · отдельные слоты': ['4.0 · Экспедитсия · ҷойҳои ҷудо', '4.0 · Expedition · separate saves'],
   'Подсказки пути': ['Роҳнамо', 'Route guidance'],
   'Слот изменился. Выбери заново.': ['Ҷойи сабт тағйир ёфт. Аз нав интихоб кун.', 'Save slot changed. Choose again.'],

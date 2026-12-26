@@ -1,3 +1,20 @@
+import {RIM_KILN_END_ROOM,RIM_KILN_END_GATE} from '../../world/kiln-rim-end-route';
+import {kilnEndGateFace,kilnEndGateProof} from '../../story/expedition-kiln-end-route';
+import {KILN_ROOM} from '../../world/kiln-route';
+import {RIM_KILN_ROAD_ROOM,RIM_KILN_ROAD_GATE} from '../../world/kiln-rim-road-route';
+import {kilnRoadGateFace,kilnRoadGateProof} from '../../story/expedition-kiln-road-route';
+import {RIM_MIRROR_CACHE_ROOM,RIM_MIRROR_CACHE_GATE} from '../../world/mirror-cache-route';
+import {mirrorCacheGateFace,mirrorCacheLinked,mirrorCacheDiscovered} from '../../story/expedition-mirror-cache-route';
+import {mirrorRoadAllows} from '../../story/expedition-mirror-road-route';
+import {mirrorCacheRockFrame} from '../../gfx/lake-mirror-cache';
+import {RIM_MIRROR_END_ROOM,RIM_MIRROR_END_GATE} from '../../world/mirror-end-route';
+import {mirrorEndGateFace,mirrorEndGateProof} from '../../story/expedition-mirror-end-route';
+import {RIM_MIRROR_ROAD_ROOM,RIM_MIRROR_ROAD_GATE} from '../../world/mirror-road-route';
+import {mirrorRoadGateFace,mirrorRoadGateProof} from '../../story/expedition-mirror-road-route';
+import {RIM_RIDGE_CACHE_ROOM,RIM_RIDGE_CACHE_GATE} from '../../world/ridge-cache-route';
+import {ridgeCacheGateFace,ridgeCacheLinked,ridgeCacheDiscovered} from '../../story/expedition-ridge-cache-route';
+import {ridgeAllows} from '../../story/expedition-ridge-route';
+import {ridgeCacheRockFace} from '../../gfx/varzob-ridge-cache';
 import {RIM_RIDGE_END_GATE,RIM_RIDGE_END_ROOM} from '../../world/ridge-end-route';
 import {ridgeEndGateFace,ridgeEndGateProof} from '../../story/expedition-ridge-end-route';
 import {RIM_RIDGE_ROOM,RIM_RIDGE_GATE} from '../../world/ridge-route';
@@ -282,6 +299,19 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===RIM_KILN_END_GATE){const v=kilnEndGateProof(p.def,p.save,at,getRoom(RIM_KILN_END_ROOM),getRoom(RIM_KILN_ROAD_ROOM),p.kilnEndReturnArrival);if(v!==undefined)return v;}
+      if(flag===RIM_KILN_ROAD_GATE){const v=kilnRoadGateProof(p.def,p.save,at,getRoom(RIM_KILN_ROAD_ROOM),getRoom(KILN_ROOM),p.kilnRoadReturnArrival);if(v!==undefined)return v;}
+      if(flag===RIM_MIRROR_CACHE_GATE){
+        if(!at&&p.def.id===RIM_MIRROR_CACHE_ROOM)return mirrorCacheLinked(p.def,getRoom(RIM_MIRROR_ROAD_ROOM))&&mirrorCacheDiscovered(p.save);
+        const face=mirrorCacheGateFace(p.def,at??[0,6],getRoom(RIM_MIRROR_CACHE_ROOM));if(face!==undefined)return face&&(p.mirrorCacheReturnArrival||mirrorRoadAllows(p.save));
+      }
+      if(flag===RIM_MIRROR_END_GATE){const v=mirrorEndGateProof(p.def,p.save,at,getRoom(RIM_MIRROR_END_ROOM),getRoom(RIM_MIRROR_ROAD_ROOM),p.mirrorEndReturnArrival);if(v!==undefined)return v;}
+      if(flag===RIM_MIRROR_ROAD_GATE){const v=mirrorRoadGateProof(p.def,p.save,at,getRoom(RIM_MIRROR_ROAD_ROOM),getRoom(LAKE_CHIME_ROOM),p.mirrorRoadReturnArrival);if(v!==undefined)return v;}
+      if(flag===RIM_RIDGE_CACHE_GATE){
+        if(!at&&p.def.id===RIM_RIDGE_CACHE_ROOM)return ridgeCacheLinked(p.def,getRoom(RIM_RIDGE_ROOM))&&ridgeCacheDiscovered(p.save);
+        const face=ridgeCacheGateFace(p.def,at??[30,6],getRoom(RIM_RIDGE_CACHE_ROOM));
+        if(face!==undefined)return face&&(p.ridgeCacheReturnArrival||ridgeAllows(p.save)&&!!p.ridgeCacheSeam?.gateReady);
+      }
       if(flag===RIM_RIDGE_END_GATE){const end=ridgeEndGateProof(p.def,p.save,at,getRoom(RIM_RIDGE_END_ROOM),getRoom(RIM_RIDGE_ROOM),p.ridgeEndReturnArrival);if(end!==undefined)return end;}
       if(flag===RIM_RIDGE_GATE){const ridge=ridgeGateProof(p.def,p.save,at,getRoom(RIM_RIDGE_ROOM),getRoom(AVALANCHE_RIBS_ROOM),p.ridgeReturnArrival);if(ridge!==undefined)return ridge;}
       if(flag===FANN_PAPER_ENTRY_GATE||flag===FANN_PAPER_EXIT_GATE)return paperGateProof(p.def,flag,p.save,at,getRoom(FANN_PAPER_ROOM),getRoom('k_entry'),getRoom('h_open_ledger'))===true;
@@ -511,6 +541,8 @@ export class Gate extends Entity {
   }
   override update(p: Play): void {
     const want = this.isOpen(p) ? 1 : 0;
+    const cacheFace=this.flag===RIM_RIDGE_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&ridgeCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_CACHE_ROOM))!==undefined;
+    if(cacheFace&&want===1){this.open=1;this.solid.active=false;return;}
     if (want === 1 && this.open < 1) {
       if (this.open === 0) {
         sound.sfx('gate');
@@ -566,6 +598,11 @@ export class Gate extends Entity {
       const mailbagFace=(this.flag===PAMIR_MAILBAG_ENTRY_GATE||this.flag===PAMIR_MAILBAG_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===PAMIR_MAILBAG_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         mailbagGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_MAILBAG_ROOM),getRoom('p_watch_board'),getRoom('p_scree'))!==undefined;
+      const kilnEndFace=this.flag===RIM_KILN_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&kilnEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_KILN_END_ROOM))!==undefined;
+      const kilnRoadFace=this.flag===RIM_KILN_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&kilnRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_KILN_ROAD_ROOM))!==undefined;
+      const mirrorCacheFace=this.flag===RIM_MIRROR_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&mirrorCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_CACHE_ROOM))!==undefined;
+      const mirrorEndFace=this.flag===RIM_MIRROR_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&mirrorEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_END_ROOM))!==undefined;
+      const mirrorRoadFace=this.flag===RIM_MIRROR_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&mirrorRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_ROAD_ROOM))!==undefined;
       const ridgeEndFace=this.flag===RIM_RIDGE_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&ridgeEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_END_ROOM))!==undefined;
       const ridgeFace=this.flag===RIM_RIDGE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&ridgeGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_ROOM))!==undefined;
       const paperFace=(this.flag===FANN_PAPER_ENTRY_GATE||this.flag===FANN_PAPER_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&
@@ -574,7 +611,7 @@ export class Gate extends Entity {
       const whisperFace=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===TUGAI_WHISPER_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -584,6 +621,8 @@ export class Gate extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.flag===RIM_MIRROR_CACHE_GATE&&expedition&&!atlas&&!p.rush&&mirrorCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_CACHE_ROOM))===true){if(this.solid.active)mirrorCacheRockFrame(ctx,x,y);return;}
+    if(this.flag===RIM_RIDGE_CACHE_GATE&&expedition&&!atlas&&!p.rush&&ridgeCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_CACHE_ROOM))===true){if(this.solid.active)ridgeCacheRockFace(ctx,x,y);return;}
     this.drawPanel(ctx, p, x, y);
     if (expedition && (p.def.zone === 'city' || p.def.zone === 'varzob' || p.def.zone === 'lake') && (this.w > TILE || this.style === 'bars' || this.style === 'shutter')) {
       // Fixed masonry sockets and machinery remain after the moving grille retracts.

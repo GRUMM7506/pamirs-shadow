@@ -28,7 +28,7 @@ test('165 Kiln: genuine Gauge submersion and dry upper recovery, owned Light at 
   await j.capture(info,'165-gauge-perch-and-authorized-open-lip-without-Charog-charge');
   await enterKiln(j);
   await j.walk(GONG,.22);await j.drive([],100);
-  expect(await kilnPhysical(page,true)).toMatchObject({room:KILN,feet:11,wet:false,hp:5,light:0,locked:false,futureRim:true,
+  expect(await kilnPhysical(page,true)).toMatchObject({room:KILN,feet:11,wet:false,hp:5,light:0,locked:false,futureRim:Array(4).fill(T.EMPTY),gates:expect.arrayContaining([expect.objectContaining({flag:'all:ab:light,boss:bronze',x:13,y:0,w:4,h:1,closed:false})]),
     fakeRim:false,generic:[],flash:false,sound:0,saveId:GAUGE});
   expect((await lineRead(page)).flags).toEqual(initial.flags);
   expect(await kilnBattle(page)).toMatchObject({phase:'idle',wave:[],bolts:[],stamp:0});
@@ -73,7 +73,7 @@ test('165 Kiln: genuine known old return is dry; an address alone and Bronze do 
   await j.boot();const safe=await lineAt(j,KILN,11);
   expect(safe.x).toBeCloseTo(84.5,1);
   await j.drive([J],35);await j.drive([],110);
-  expect(await kilnPhysical(page)).toMatchObject({room:KILN,feet:11,hp:5,locked:false,futureRim:true,fakeRim:false});
+  expect(await kilnPhysical(page)).toMatchObject({room:KILN,feet:11,hp:5,locked:false,futureRim:Array(4).fill(T.EMPTY),gates:expect.arrayContaining([expect.objectContaining({flag:'all:ab:light,boss:bronze',x:13,y:0,w:4,h:1,closed:false})]),fakeRim:false});
   await leaveKiln(j);
   const other=await browser.newContext({baseURL,serviceWorkers:'block'});
   try{

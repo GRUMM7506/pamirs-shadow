@@ -1,3 +1,17 @@
+import {RIM_KILN_END_LAYOUT as KILN_END_LAYOUT,RIM_KILN_END_ROOM,RIM_KILN_END_RECEIPT,isAuthoredRimKilnEnd} from './kiln-rim-end-route';
+import {replayKilnEnd,replayKilnEndReturn} from './kiln-end-replay';
+import {RIM_KILN_ROAD_LAYOUT as KILN_ROAD_LAYOUT,RIM_KILN_ROAD_ROOM,RIM_KILN_ROAD_RECEIPT,isAuthoredRimKilnRoad} from './kiln-rim-road-route';
+import {replayKilnRoad,replayKilnRoadReturn} from './kiln-road-replay';
+import {RIM_MIRROR_CACHE_LAYOUT as MIRROR_CACHE_LAYOUT,RIM_MIRROR_CACHE_ROOM,RIM_MIRROR_CACHE_RECEIPT,isAuthoredRimMirrorCache} from './mirror-cache-route';
+import {replayMirrorCache,replayMirrorCacheReturn} from './mirror-cache-replay';
+import {mirrorCachePair,mirrorCacheLinked} from '../story/expedition-mirror-cache-route';
+import {RIM_MIRROR_END_LAYOUT as MIRROR_END_LAYOUT,RIM_MIRROR_END_ROOM,RIM_MIRROR_END_RECEIPT,isAuthoredRimMirrorEnd} from './mirror-end-route';
+import {replayMirrorEnd,replayMirrorEndReturn} from './mirror-end-replay';
+import {RIM_MIRROR_ROAD_LAYOUT as MIRROR_ROAD_LAYOUT,RIM_MIRROR_ROAD_ROOM,RIM_MIRROR_ROAD_RECEIPT,isAuthoredRimMirrorRoad} from './mirror-road-route';
+import {replayMirrorRoad,replayMirrorRoadReturn} from './mirror-road-replay';
+import {RIM_RIDGE_CACHE_LAYOUT as RIDGE_CACHE_LAYOUT,RIM_RIDGE_CACHE_ROOM,RIM_RIDGE_CACHE_RECEIPT,isAuthoredRimRidgeCache} from './ridge-cache-route';
+import {replayRidgeCache,replayRidgeCacheReturn} from './ridge-cache-replay';
+import {ridgeCachePair} from '../story/expedition-ridge-cache-route';
 import {RIM_RIDGE_END_LAYOUT as RIDGE_END_LAYOUT,RIM_RIDGE_PAYOFF,RIM_RIDGE_END_ROOM,isAuthoredRimRidgeEnd} from './ridge-end-route';
 import {replayRidgeEnd,replayRidgeEndReturn} from './ridge-end-replay';
 import {RIM_RIDGE_LAYOUT as RIDGE_LAYOUT,RIM_RIDGE_APPROACH,RIM_RIDGE_ROOM,isAuthoredRimRidge} from './ridge-route';
@@ -804,6 +818,42 @@ export function validateWorld(
       if(isAuthoredRimRidgeEnd(r.def)&&replayRidgeEnd(r.def,parseRoom(r.def).map))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_RIDGE_PAYOFF,need:'flag:'+RIM_RIDGE_APPROACH,standAll:[RIDGE_END_LAYOUT.control,RIDGE_END_LAYOUT.claim]});
       else errors.push(`${r.def.id}: победа в добровольном бою не подтверждена реальным вводом`);
+    }
+    if(r.def.id===RIM_RIDGE_CACHE_ROOM){
+      const [x,y]=RIDGE_CACHE_LAYOUT.claim,road=rooms.find(d=>d.id===RIM_RIDGE_ROOM);
+      if(road&&isAuthoredRimRidgeCache(r.def)&&replayRidgeCache(road,r.def,new Set<Ability>(['wall'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_RIDGE_CACHE_RECEIPT,need:['ab:wall','flag:boss:dev'],stand:{x,y}});
+      else errors.push(`${r.def.id}: скрытый отскок и награда не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_MIRROR_ROAD_ROOM){
+      const [x,y]=MIRROR_ROAD_LAYOUT.read;
+      if(isAuthoredRimMirrorRoad(r.def)&&replayMirrorRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['swim','double'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_ROAD_RECEIPT,need:['ab:swim','ab:double','flag:boss:nahang'],standAll:[MIRROR_ROAD_LAYOUT.control,MIRROR_ROAD_LAYOUT.read]});
+      else errors.push(`${r.def.id}: истинное течение, карман воздуха и поздний прыжок не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_MIRROR_END_ROOM){
+      const [x,y]=MIRROR_END_LAYOUT.claim;
+      if(isAuthoredRimMirrorEnd(r.def)&&replayMirrorEnd(r.def,parseRoom(r.def).map,new Set<Ability>(['double'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_END_RECEIPT,need:['ab:double','flag:'+RIM_MIRROR_ROAD_RECEIPT],standAll:[MIRROR_END_LAYOUT.control,MIRROR_END_LAYOUT.claim]});
+      else errors.push(`${r.def.id}: разворот после полного выхода и свежий двойной прыжок не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_MIRROR_CACHE_ROOM){
+      const [x,y]=MIRROR_CACHE_LAYOUT.claim;
+      if(isAuthoredRimMirrorCache(r.def)&&replayMirrorCache(r.def,parseRoom(r.def).map,new Set<Ability>(['swim','double'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_CACHE_RECEIPT,need:['ab:swim','ab:double','flag:boss:nahang'],standAll:[MIRROR_CACHE_LAYOUT.control,MIRROR_CACHE_LAYOUT.claim]});
+      else errors.push(`${r.def.id}: скрытый водный маршрут и настоящая сухая посадка не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_KILN_ROAD_ROOM){
+      const [x,y]=KILN_ROAD_LAYOUT.read;
+      if(isAuthoredRimKilnRoad(r.def)&&replayKilnRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['light'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_KILN_ROAD_RECEIPT,need:['ab:light','flag:boss:bronze'],standAll:[KILN_ROAD_LAYOUT.control,KILN_ROAD_LAYOUT.read]});
+      else errors.push(`${r.def.id}: две реальные тяги и сухие посадки не подтверждены вводом`);
+    }
+    if(r.def.id===RIM_KILN_END_ROOM){
+      const [x,y]=KILN_END_LAYOUT.claim;
+      if(isAuthoredRimKilnEnd(r.def)&&replayKilnEnd(r.def,parseRoom(r.def).map,new Set<Ability>(['light'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_KILN_END_RECEIPT,need:['ab:light','flag:'+RIM_KILN_ROAD_RECEIPT],standAll:[KILN_END_LAYOUT.control,KILN_END_LAYOUT.claim]});
+      else errors.push(`${r.def.id}: два одновременных реальных луча и физическая ниша не подтверждены вводом`);
     }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,
@@ -1869,6 +1919,71 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if(road>=0&&escape!==undefined&&land!==undefined&&replayRidgeEndReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
   });
 
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimRidgeCache(r.def))return;
+    const road=vrooms.findIndex(v=>v.def.id===RIM_RIDGE_ROOM);if(road<0)return;
+    const [cx,cy]=RIDGE_CACHE_LAYOUT.control,[mx,my]=RIDGE_CACHE_LAYOUT.claim,[sx,sy]=RIDGE_CACHE_LAYOUT.start;
+    const from=g.ids.get(`${road}|g|${cx},${cy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    // Only the actual authored wall-jump can license this hidden directed edge.
+    if(ab.has('wall')&&keys.has('flag:boss:dev')&&from!==undefined&&to!==undefined&&replayRidgeCache(vrooms[road]!.def,r.def,ab))g.edge(from,to);
+    const escape=g.ids.get(`${ri}|g|${sx},${sy},0`),land=g.ids.get(`${road}|g|34,14,0`);
+    if(escape!==undefined&&land!==undefined&&replayRidgeCacheReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
+  });
+
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimMirrorRoad(r.def))return;
+    const [sx,sy]=MIRROR_ROAD_LAYOUT.control,[mx,my]=MIRROR_ROAD_LAYOUT.read;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('swim')&&ab.has('double')&&keys.has('flag:boss:nahang')&&from!==undefined&&to!==undefined&&replayMirrorRoad(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const chime=vrooms.findIndex(v=>v.def.id==='l_chime');
+    const [rx,ry]=MIRROR_ROAD_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${chime}|g|9,10,0`);
+    if(chime>=0&&escape!==undefined&&land!==undefined&&replayMirrorRoadReturn(r.def,vrooms[chime]!.def,ab))g.edge(escape,land);
+  });
+
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimMirrorEnd(r.def))return;
+    const [sx,sy]=MIRROR_END_LAYOUT.control,[mx,my]=MIRROR_END_LAYOUT.claim;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('double')&&keys.has('flag:'+RIM_MIRROR_ROAD_RECEIPT)&&from!==undefined&&to!==undefined&&replayMirrorEnd(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const road=vrooms.findIndex(v=>v.def.id===RIM_MIRROR_ROAD_ROOM);
+    const [rx,ry]=MIRROR_END_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${road}|g|44,14,0`);
+    if(road>=0&&escape!==undefined&&land!==undefined&&replayMirrorEndReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
+  });
+
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimMirrorCache(r.def))return;
+    const [sx,sy]=MIRROR_CACHE_LAYOUT.control,[mx,my]=MIRROR_CACHE_LAYOUT.claim;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('swim')&&ab.has('double')&&keys.has('flag:boss:nahang')&&from!==undefined&&to!==undefined&&replayMirrorCache(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const road=vrooms.findIndex(v=>v.def.id===RIM_MIRROR_ROAD_ROOM);
+    const [rx,ry]=MIRROR_CACHE_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${road}|g|9,10,0`);
+    if(road>=0&&escape!==undefined&&land!==undefined&&replayMirrorCacheReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
+  });
+  const mirrorCacheGraphAllows=(d:RoomDef,n:RoomDef):boolean=>{
+    if(!mirrorCachePair(d,n))return true;const out=d.id===RIM_MIRROR_ROAD_ROOM;
+    return mirrorCacheLinked(out?n:d,out?d:n)&&(!out||(ab.has('swim')&&ab.has('double')&&keys.has('flag:boss:nahang')));
+  };
+
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimKilnRoad(r.def))return;
+    const [sx,sy]=KILN_ROAD_LAYOUT.control,[mx,my]=KILN_ROAD_LAYOUT.read;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('light')&&keys.has('flag:boss:bronze')&&from!==undefined&&to!==undefined&&replayKilnRoad(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const kiln=vrooms.findIndex(v=>v.def.id==='r_kiln');
+    const [rx,ry]=KILN_ROAD_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${kiln}|g|18,10,0`);
+    if(kiln>=0&&escape!==undefined&&land!==undefined&&replayKilnRoadReturn(r.def,vrooms[kiln]!.def,ab))g.edge(escape,land);
+  });
+
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimKilnEnd(r.def))return;
+    const [sx,sy]=KILN_END_LAYOUT.control,[mx,my]=KILN_END_LAYOUT.claim;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('light')&&keys.has('flag:'+RIM_KILN_ROAD_RECEIPT)&&from!==undefined&&to!==undefined&&replayKilnEnd(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const road=vrooms.findIndex(v=>v.def.id===RIM_KILN_ROAD_ROOM);
+    const [rx,ry]=KILN_END_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${road}|g|41,10,0`);
+    if(road>=0&&escape!==undefined&&land!==undefined&&replayKilnEndReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
+  });
+
   // прогулка влево/вправо
   for (let n = 0; n < g.refs.length; n++) {
     const r = g.refs[n]!;
@@ -2077,6 +2192,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       return;
     }
     const n = vrooms[ni]!.def;
+    if(ridgeCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
+    if(!mirrorCacheGraphAllows(d,n))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
     const hasFlag=(key:string)=>keys.has('flag:'+key);
@@ -2209,7 +2326,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2221,6 +2338,8 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           const ni=roomAt(d.x+Math.floor(x/CELL_W),d.y+Math.floor(r.y/CELL_H));
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
+          if(ridgeCachePair(d,dest))continue; // hidden seam requires the explicit native replay
+          if(!mirrorCacheGraphAllows(d,dest))continue;
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));
             // Record the actual dry inset edge, never a Shop start node

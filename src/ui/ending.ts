@@ -1,3 +1,4 @@
+import {expedition,atlas} from '../world/expedition-mode';
 /** Финал: рассвет над Памиром, текст концовки, титры, итоги. Две версии — обычная и истинная. */
 import { markCleared } from '../game/difficulty';
 import { FRAME, UI_H as VIEW_H, UI_W as VIEW_W, VIEW_MAX_W, VIEW_W as FULL_W } from '../config';
@@ -322,7 +323,7 @@ export class Ending implements Scene {
     drawPanel(ctx, x, 28, w, 118, { title: this.isTrue ? 'Истинная концовка' : 'Концовка' });
     const rows: [IconName, string, string, string?][] = [
       ['time', 'Время', formatTime(s.time)],
-      ['star', 'Пройдено', `${completion(s)}%`, K.sel],
+      ['star', 'Пройдено', `${completion(s,expedition&&!atlas)}%`, K.sel],
       ['heart', 'Падений', String(s.deaths), '#ff9ab0'],
       ['fresco', 'Фресок', `${s.frescoes.length} из 9`, this.isTrue ? K.sel : UI.dim],
     ];
