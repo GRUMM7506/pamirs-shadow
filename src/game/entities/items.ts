@@ -1,3 +1,4 @@
+import {RIM_RIVER_END_ROOM,isAuthoredRimRiverEnd} from '../../world/river-rim-end-route';
 import {RIM_WIND_END_ROOM,isAuthoredRimWindEnd} from '../../world/wind-rim-end-route';
 import {drawCampSamovar} from '../../gfx/expedition-pamir-camp';
 import {CAMP_REST_WORDS} from '../../story/expedition-pamir-camp';
@@ -15,6 +16,7 @@ import { shoreVisit } from '../shore-visit';
 import { POOL_HEART_NOTICE } from '../../story/expedition-underground-pool';
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
 import { TILE } from '../../config';
+import { ACTIONS, fillKeys, type Device, type Input } from '../../engine/input';
 import { animFrame, drawFrame, drawSprite, getAtlas } from '../../gfx/atlas';
 import { makeCanvas, mix, rgba } from '../../gfx/canvas';
 import { textWidth, wrapText } from '../../gfx/font';
@@ -28,6 +30,7 @@ import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import type { Ability } from '../player';
 import { amuletOn } from '../amulets';
+import { copperCacheVisible } from '../copper-glint';
 import { coinLuck } from '../skins';
 
 export function itemKey(p: Play, x: number, y: number, kind: string): string {
@@ -389,7 +392,7 @@ export class SavePoint extends Entity {
     return expedition&&!atlas&&!p.rush&&(this.saveId==='p_camp'&&isAuthoredRestCamp(p.def)||this.saveId===RIM_WIND_END_ROOM&&isAuthoredRimWindEnd(p.def))?CAMP_REST_WORDS[p.game.settings.lang]:null;
   }
   private sharifTea(p:Play) {
-    return expedition&&!atlas&&!p.rush&&this.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)?CAMP_REST_WORDS[p.game.settings.lang]:null;
+    return expedition&&!atlas&&!p.rush&&(this.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)||this.saveId===RIM_RIVER_END_ROOM&&isAuthoredRimRiverEnd(p.def))?CAMP_REST_WORDS[p.game.settings.lang]:null;
   }
   rest(p: Play): void {
     if (!p.rush && p.def.zone !== 'lake' && p.save.flags.fj_rare_isk)
@@ -635,6 +638,14 @@ export class CoinCache extends Entity {
     const c = chestArt();
     ctx.drawImage(c, x + 5 - Math.floor(c.width / 2), y + 10 - c.height);
     twinkle(ctx, x + 6, y + 3, (p.time + this.amount * 11) % 70);
+    // A small in-sprite clasp highlight, never a world-space beacon or a reveal.
+    if (!this.dead && copperCacheVisible(p,this.cx,this.cy) && !p.save.collected.includes(this.key)) {
+      ctx.save();
+      ctx.fillStyle=p.time%80<40?'#e8ad72':'#d49863';
+      ctx.fillRect(x+2,y+3,1,2);
+      ctx.fillRect(x+8,y+3,1,2);
+      ctx.restore();
+    }
   }
   override lights(p: Play): void {
     if(this.revealed&&!this.revealed(p))return;
@@ -893,10 +904,18 @@ export class Crystal extends Entity {
   }
 }
 
+// Compile once, without a global flag: unknown braces keep the legacy sign.
+const SIGN_KEY_TOKEN = new RegExp('\\{(?:' + ACTIONS.join('|') + ')\\}');
+
 /** Надпись на стене/табличка — текст появляется рядом. */
 export class Sign extends Entity {
   lines: string[];
   private boxW: number;
+  private readonly keyHints: boolean;
+  private keyInput?: Input;
+  private keyDevice?: Device;
+  private keyRevision = -1;
+  private resolvedText?: string;
   show = 0;
   constructor(
     tx: number,
@@ -913,6 +932,22 @@ export class Sign extends Entity {
     this.x = tx * TILE + 1;
     this.y = ty * TILE;
     this.lines = wrapText(text, 170);
+    this.boxW = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
+    this.keyHints = expedition && !atlas && SIGN_KEY_TOKEN.test(text);
+  }
+  /** Reflow only a dynamic Expedition sign, and only when its real
+   * device or input-label revision changes. Keep unchanged wraps alive. */
+  private refreshKeyHints(p: Play): void {
+    if (!this.keyHints || !expedition || atlas || p.rush) return;
+    const input = p.input;
+    if (!input || (this.keyInput === input && this.keyRevision === input.labelRev && this.keyDevice === input.device)) return;
+    this.keyInput = input;
+    this.keyRevision = input.labelRev;
+    this.keyDevice = input.device;
+    const resolved = fillKeys(this.text, input);
+    if (resolved === this.resolvedText) return;
+    this.resolvedText = resolved;
+    this.lines = wrapText(resolved, 170);
     this.boxW = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
   }
   override update(p: Play): void {
@@ -943,7 +978,10 @@ export class Sign extends Entity {
       ctx.globalAlpha = 1;
     }
     // текст — поверх стен и темноты, у края экрана не уезжает за край и уступает место HUD
-    if (this.show > 0.05) signLabel(p, x + 7, y - 6, this.lines, this.boxW, this.show);
+    if (this.show > 0.05) {
+      this.refreshKeyHints(p);
+      signLabel(p, x + 7, y - 6, this.lines, this.boxW, this.show);
+    }
   }
 }
 

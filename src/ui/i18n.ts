@@ -10,6 +10,9 @@ export function getLang(): Lang {
 }
 
 const DICT: Record<string, [tg: string, en: string]> = {
+  'Медный отблеск':['Ҷилои мис','Copper Glint'],
+  'Видимые тайники рядом мерцают.':['Махфигоҳҳои намоёни наздик ҷило медиҳанд.','Nearby, visible caches glint.'],
+  'Не хватает ячеек. Сними что-нибудь.':['Ҷой намерасад. Як тӯморро бигир.','Not enough slots. Remove an amulet.'],
   'Тихая вода':['Оби ором','Still Water'],
   'Тёплая глина':['Гили гарм','Warm Clay'],
   'Дольше свет. Не складывается с фитилём.':['Рӯшноӣ дертар мемонад. Бо пилта ҷамъ намешавад.','Longer light. Does not stack with Wick.'],

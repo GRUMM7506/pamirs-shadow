@@ -21,7 +21,7 @@ test('189: actual old Cotton archive reaches free lower Moor seam with Double, r
  await captureMoor(j,info,'189-actual-Cotton-free-lower-threshold',12);
  await fromCottonMoor(j);const arrived=await moorRead(page);
  expect(arrived).toMatchObject({room:MOOR,f:45,...safeMoor,...stock,shape:'11/10/11',receipt:0,abilities:['double'],stops:0,actor:initial,rimMarker:false});
- expect(arrived.moorMain).toEqual(Array(5).fill(T.EMPTY));expect(arrived.gates).toContainEqual(warm(59,40));expect(arrived.moorRim).toEqual(Array(4).fill(T.SOLID));
+ expect(arrived.moorMain).toEqual(Array(5).fill(T.EMPTY));expect(arrived.gates).toContainEqual(warm(59,40));expect(arrived.moorRim).toEqual(Array(4).fill(T.EMPTY));expect(arrived.gates).toContainEqual(expect.objectContaining({flag:'all:boss:boar,ab:swim',x:13,y:0,w:4,h:1,closed:true,physical:true}));
  await captureMoor(j,info,'189-actual-Moor-free-dry-east-arrival',16);
  await moorLaunch(j);await captureMoor(j,info,'189-actual-eastStep-brace-and-launch-supported',12);await moorDockFromLaunch(j);
  await toCottonMoor(j);expect(await moorRead(page)).toMatchObject({room:COTTON,f:28,...safeMoor,...stock,receipt:0,saveId:COTTON});
@@ -139,7 +139,7 @@ test('189: genuine old Waves→Cotton→Moor lower basin, dry pile, upper lookou
  await moorPileFromEast(j);const pile=await moorRead(page);expect(pile).toMatchObject({room:MOOR,f:42,...safeMoor,receipt:0,actor:initial});const noRide=await freshMoor(j,[U]);expect(noRide.actor).toMatchObject({phase:'idle',pileWitness:false});expect(noRide.toast).toContain('First drop');await captureMoor(j,info,'189-actual-unstarted-middle-pile-by-shallow-detour',12);
  await moorWestFromPile(j);await moorLookout(j);await j.drive([],35);
  const top=await moorRead(page,true);expect(top).toMatchObject({room:MOOR,f:8,...safeMoor,...stock,actor:initial,rimMarker:false,lookout:{visible:true}});
- expect(top.lookout?.show).toBeGreaterThan(.6);expect(top.lookout?.text).toContain('edge of the stage');expect(top.moorRim).toEqual(Array(4).fill(T.SOLID));expect(top.visits).not.toContain(RIM);
+ expect(top.lookout?.show).toBeGreaterThan(.6);expect(top.lookout?.text).toContain('edge of the stage');expect(top.moorRim).toEqual(Array(4).fill(T.EMPTY));expect(top.gates).toContainEqual(expect.objectContaining({flag:'all:boss:boar,ab:swim',x:13,y:0,w:4,h:1,closed:true,physical:true}));expect(top.visits).not.toContain(RIM);
  await captureMoor(j,info,'189-actual-upper-lookout-stage-edge-no-future-door',12);
  await moorReturnLookout(j);await moorPileFromWest(j);await moorEastFromPile(j);await toCottonMoor(j);await returnCottonTurn(j);
  expect(await moorRead(page)).toMatchObject({room:COTTON,f:22,...safeMoor,...stock,receipt:0,saveId:WAVES});

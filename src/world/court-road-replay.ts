@@ -1,3 +1,5 @@
+import {courtCacheLinked} from '../story/expedition-court-cache-route';
+import {RIM_COURT_CACHE_LAYOUT as C} from './court-rim-cache-route';
 import {TILE,MOVE} from '../config';
 import {Input,BIT} from '../engine/input';
 import {type Solid,type Tilemap} from '../engine/tilemap';
@@ -12,11 +14,11 @@ import {parseRoom,ownsCell,type RoomDef,CELL_W,CELL_H} from './room';
 import {openSeams} from './threshold';
 import {ledgeOnMap} from './ledge';
 import {courtRoadController} from './court-road-input';
-export function replayCourtRoad(def:RoomDef,map:Tilemap,ab:Set<Ability>){
+export function replayCourtRoad(def:RoomDef,map:Tilemap,ab:Set<Ability>,cache?:RoomDef){
  if(!isAuthoredRimCourtRoad(def)||!ab.has('hook')||map.solids.length!==0||(def.ents??[]).filter(e=>e.type==='rimCourtRoadTrial').length!==1||!(def.ents??[]).some(e=>e.type==='rimCourtRoadTrial'&&e.x===L.control[0]&&e.y===L.control[1]))return false;
  const player=new Player(),input=new Input(),save={abilities:[...ab],flags:{[HISOR_THRONE_HATCH]:1} as Record<string,number>,coins:0,visited:[def.id]};let unsafe=false,writes=0;
  const p={def,map,player,input,save,slot:-1,disposablePreview:true,hp:5,time:0,deathT:0,respawnT:0,modal:null,game:{settings:{lang:'en'}},toastMsg:()=>{},autosave:()=>{writes++;},has:(a:Ability)=>ab.has(a),ents:[]} as unknown as Play;
- if(!courtRoadMounted(p))return false;const actor=new RimCourtRoadTrial();p.ents=[new Anchor(...L.first),new Anchor(...L.second),actor];
+ if(!courtRoadMounted(p,cache))return false;const actor=new RimCourtRoadTrial(cache);p.ents=[new Anchor(...L.first),new Anchor(...L.second),...(courtCacheLinked(cache,def)?[new Anchor(...C.ring)]:[]),actor];
  const host:PlayerHost={map,input,has:a=>ab.has(a),anchors:()=>p.ents.filter(e=>e instanceof Anchor).map(e=>({x:e.cx,y:e.cy,active:actor.ringReady(p,e.cx,e.cy)})),wind:()=>0,current:()=>0,event:(e,x,y)=>{if(e==='hook')actor.recordHook(p,x,y);else if(e==='dash'||e==='walljump'||e==='djump'||e==='blink'||e==='pogo'||e==='hazard'||e==='deep')actor.recordInterruption(p);if(e==='hazard'||e==='deep'||e==='drown')unsafe=true;}};
  player.place((L.control[0]+.5)*TILE-player.body.w/2,(L.control[1]+1)*TILE-player.body.h);
  const step=(m:number)=>{p.time++;input.feed(m);player.update(host);actor.update(p);return !unsafe&&!map.solidRect(player.x,player.y,player.body.w,player.body.h);};
@@ -46,8 +48,8 @@ export const replayCourtRoadEntrance=(watch:RoomDef,road:RoomDef,ab:Set<Ability>
 export const replayCourtRoadReturn=(road:RoomDef,watch:RoomDef,ab:Set<Ability>=new Set())=>cross(watch,road,ab,false);
 
 /** Real ordinary retreat from the read ledge, independent of the two-hook proof. */
-export function replayCourtRoadRetreat(def:RoomDef,map:Tilemap){
- if(!courtRoadMounted({def,map})||map.solids.length!==0)return false;
+export function replayCourtRoadRetreat(def:RoomDef,map:Tilemap,cache?:RoomDef){
+ if(!courtRoadMounted({def,map},cache)||map.solids.length!==0)return false;
  const player=new Player(),input=new Input();let unsafe=false;
  const host:PlayerHost={map,input,has:()=>false,anchors:()=>[],wind:()=>0,current:()=>0,event:e=>{if(e==='hazard'||e==='deep'||e==='drown')unsafe=true;}};
  const [x,y]=L.read;player.place((x+.5)*TILE-player.body.w/2,(y+1)*TILE-player.body.h);

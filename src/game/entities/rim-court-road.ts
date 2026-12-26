@@ -1,3 +1,6 @@
+import {courtCacheLinked} from '../../story/expedition-court-cache-route';
+import {RIM_COURT_CACHE_LAYOUT as C} from '../../world/court-rim-cache-route';
+import type {RoomDef} from '../../world/room';
 import {TILE,MOVE} from '../../config';
 import {T} from '../../engine/tilemap';
 import {courtRoadBraceFrame} from '../../gfx/hisor-court-road';
@@ -17,18 +20,20 @@ const words={
 } as const;
 function mount(p:Pick<Play,'map'>,[x,y]:Pos){return p.map.raw(x,y)===T.EMPTY&&p.map.raw(x,y-1)===T.EMPTY&&p.map.raw(x,y+1)===T.SOLID;}
 function hard(p:Pick<Play,'map'>,[l,r,f]:Span){for(let x=l;x<=r;x++)if(p.map.raw(x,f)!==T.SOLID)return false;return true;}
-export function courtRoadMounted(p:Pick<Play,'def'|'map'>){
+export function courtRoadMounted(p:Pick<Play,'def'|'map'>,cache?:RoomDef){
  if(!isAuthoredRimCourtRoad(p.def)||![L.control,L.stop,L.read].every(a=>mount(p,a))||![L.launch,L.middle,L.ledge,L.catch].every(a=>hard(p,a)))return false;
  const a=p.def.ents?.filter(e=>e.type==='anchor')??[];
- return a.length===2&&rings.every(([x,y],i)=>{const [rx,roof]=i===0?L.firstRoof:L.secondRoof;
+ const linked=courtCacheLinked(cache,p.def);if(a.length!==(linked?3:2))return false;
+ if(linked){const [rx,ry]=C.ring,[hx,hy]=C.ringRoof;if(rx!==hx||p.map.raw(hx,hy)!==T.SOLID||a.filter(e=>e.x===rx&&e.y===ry).length!==1)return false;for(let z=hy+1;z<=ry;z++)if(p.map.raw(rx,z)!==T.EMPTY)return false;}
+ return rings.every(([x,y],i)=>{const [rx,roof]=i===0?L.firstRoof:L.secondRoof;
  if(rx!==x||p.map.raw(x,roof)!==T.SOLID||a.filter(e=>e.x===x&&e.y===y).length!==1)return false;
  for(let z=roof+1;z<=y;z++)if(p.map.raw(x,z)!==T.EMPTY)return false;return true;});
 }
 export class RimCourtRoadTrial extends Entity{
  private mode:Phase='idle';private first=false;private pop1=false;private middle=false;private stopped=false;private second=false;private pop2=false;private sample:{distance:number;t:number;released:boolean}|null=null;private buttonReleased=false;private elapsed=0;private hp=5;
  get phase(){return this.mode;}get firstWitness(){return this.first;}get firstReleased(){return this.pop1;}get middleWitness(){return this.middle;}get middleStopped(){return this.stopped;}get secondWitness(){return this.second;}get secondReleased(){return this.pop2;}get earned(){return this.mode==='earned';}
- constructor(){super();this.x=center(L.control[0]);this.y=feet(L.control[1]);}
- private valid(p:Play){if(!courtRoadMounted(p))return false;const a=p.ents.filter(e=>e instanceof Anchor&&!e.dead);return a.length===2&&rings.every(([x,y])=>a.filter(e=>e.cx===center(x)&&e.cy===center(y)).length===1);}
+ constructor(private readonly cache?:RoomDef){super();this.x=center(L.control[0]);this.y=feet(L.control[1]);}
+ private valid(p:Play){if(!courtRoadMounted(p,this.cache))return false;const a=p.ents.filter(e=>e instanceof Anchor&&!e.dead),actual=courtCacheLinked(this.cache,p.def)?[...rings,C.ring]:rings;return a.length===actual.length&&actual.every(([x,y])=>a.filter(e=>e.cx===center(x)&&e.cy===center(y)).length===1);}
  private allows(p:Play){return courtRoadAllows(p.save)&&p.has('hook');}
  private ground(p:Play,[l,r,f]:Span){const q=p.player;return q.state==='normal'&&!q.inWater&&q.onGround&&q.body.vy>=0&&q.bottom===f*TILE&&q.cx>=l*TILE&&q.cx<(r+1)*TILE&&p.map.solidRect(q.x,q.bottom,q.body.w,1);}
  private near(p:Play,a:Pos,b:Span){return this.ground(p,b)&&Math.abs(p.player.cx-center(a[0]))<=18&&Math.abs(p.player.body.vx)<.8;}
