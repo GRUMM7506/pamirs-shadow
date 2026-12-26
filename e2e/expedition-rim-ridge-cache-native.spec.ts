@@ -4,7 +4,7 @@ import type {Play} from '../src/game/play';
 import type {SaveData} from '../src/game/save';
 import {auditTouches,type FannWindow} from './fann-input';
 import {captureTrack,netRaw,netWrites,watchNetWrites,safeTrack,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
-import {snowSlot,trackTenRead,untilTen} from './fixtures/pamir-track-ten-native';
+import {snowSlot,untilTen} from './fixtures/pamir-track-ten-native';
 import {OLD_VISITS} from './fixtures/brake-native';
 import {touchStroke,pressUp} from './fixtures/rim-ridge-native';
 import {ROAD,CACHE,RECEIPT,PASS,GATE,J,L,R,U,cacheBoot,roadBoot,ridgeKeys,cacheRead,untilCache,cacheControl,gripCache,cacheEnter,cacheClaim,cacheBack,cacheLeave,sixFine,stay} from './fixtures/rim-ridge-cache-native';

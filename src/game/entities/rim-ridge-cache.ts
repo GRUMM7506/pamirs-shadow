@@ -27,7 +27,7 @@ export class RimRidgeCacheSeam extends Entity{
  reset(){this.launch=this.grip=0;}
  recordWallJump(p:Play,x:number,y:number,dir:number){const q=p.player;if(ridgeCacheSeamMounted(p)&&ridgeAllows(p.save)&&this.grip>=4&&dir===-1&&p.input.pressed('jump')&&p.input.axisX()===-1&&q.body.vy<0&&this.contact(p)&&x===q.x+q.body.w&&y===q.cy){this.launch=1;this.origin=q.cx;this.grip=0;p.toastMsg(words[p.game.settings.lang].grip,cream);}else this.reset();}
  override update(p:Play){const q=p.player;if(!ridgeCacheSeamMounted(p)||!ridgeAllows(p.save)||p.deathT||p.respawnT||q.state!=='normal'){this.reset();return;}if(this.launch){if(++this.launch>50||q.onGround&&q.body.vy>=0)this.reset();return;}this.grip=this.contact(p)&&p.input.axisX()===1?this.grip+1:0;if(Math.abs(q.cx-center(L.control[0]))<=18&&q.onGround&&p.input.pressed('up')){p.input.consume();p.toastMsg(words[p.game.settings.lang].hint,cream);}}
- override render(c:CanvasRenderingContext2D,p:Play,x:number,y:number){const cx=this.x-x,cy=this.y-y;ridgeCacheWoolFrame(c,35*TILE-cx,10.5*TILE-cy,-1,this.gateReady?'launch':this.grip?'grip':'idle',this.gateReady?this.launch/50:Math.min(1,this.grip/4));}
+ override render(c:CanvasRenderingContext2D,_p:Play,x:number,y:number){const cx=this.x-x,cy=this.y-y;ridgeCacheWoolFrame(c,35*TILE-cx,10.5*TILE-cy,-1,this.gateReady?'launch':this.grip?'grip':'idle',this.gateReady?this.launch/50:Math.min(1,this.grip/4));}
 }
 export class RimRidgeCacheClaim extends Entity{
  readonly entered:boolean;private done=false;
