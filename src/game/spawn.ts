@@ -1,3 +1,5 @@
+import {RIM_SHIFT_CACHE_LAYOUT as SC} from '../world/shift-rim-cache-route';
+import {RimShiftCacheSeam,RimShiftCacheClaim,shiftCacheSeamMounted,shiftCacheClaimMounted} from './entities/rim-shift-cache';
 import {getRoom} from '../world/world';
 import {RIM_SHIFT_END_ROOM,RIM_SHIFT_END_LAYOUT as SE} from '../world/shift-rim-end-route';
 import {RimShiftGul,shiftGulMounted} from './entities/rim-shift-gul';
@@ -253,6 +255,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'rimShiftCacheSeam':
+      return expedition&&!atlas&&!p.rush&&x===SC.control[0]&&y===SC.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheSeam').length===1&&shiftCacheSeamMounted(p)?new RimShiftCacheSeam():null;
+    case 'rimShiftCacheClaim':
+      return expedition&&!atlas&&!p.rush&&x===SC.claim[0]&&y===SC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheClaim').length===1&&shiftCacheClaimMounted(p)?new RimShiftCacheClaim(p):null;
     case 'rimShiftGul':
       return expedition&&!atlas&&!p.rush&&x===SE.boss[0]&&y===SE.boss[1]&&p.def.ents?.filter(e=>e.type==='rimShiftGul').length===1&&shiftGulMounted(p)?new RimShiftGul(p):null;
     case 'rimShiftRoadTrial': {
