@@ -1,3 +1,6 @@
+import {RIM_COURT_CACHE_LAYOUT as COURT_CACHE_LAYOUT,RIM_COURT_CACHE_ROOM,RIM_COURT_CACHE_RECEIPT,isAuthoredRimCourtCache} from './court-rim-cache-route';
+import {courtCachePair,courtCacheLinked} from '../story/expedition-court-cache-route';
+import {replayCourtCache,replayCourtCacheReturn,replayCourtCacheGalleryReturn} from './court-cache-replay';
 import {RIM_COURT_END_LAYOUT as COURT_END_LAYOUT,RIM_COURT_END_ROOM,RIM_COURT_END_RECEIPT,isAuthoredRimCourtEnd} from './court-rim-end-route';
 import {replayCourtEnd,replayCourtEndEntrance,replayCourtEndReturn,replayCourtEndRetreat} from './court-end-replay';
 import {courtEndPair,courtEndLinked} from '../story/expedition-court-end-route';
@@ -871,6 +874,12 @@ export function validateWorld(
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_CACHE_RECEIPT,need:['ab:swim','ab:double','flag:boss:nahang'],standAll:[MIRROR_CACHE_LAYOUT.control,MIRROR_CACHE_LAYOUT.claim]});
       else errors.push(`${r.def.id}: скрытый водный маршрут и настоящая сухая посадка не подтверждены реальным вводом`);
     }
+    if(r.def.id===RIM_COURT_CACHE_ROOM){
+      const [x,y]=COURT_CACHE_LAYOUT.claim,road=rooms.find(d=>d.id===RIM_COURT_ROAD_ROOM);
+      if(road&&courtCacheLinked(r.def,road)&&replayCourtCache(road,r.def,new Set<Ability>(['hook','light'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_COURT_CACHE_RECEIPT,need:['ab:hook','ab:light','flag:'+HISOR_THRONE_HATCH],stand:{x,y}});
+      else errors.push(`${r.def.id}: боковое кольцо, настоящий чарог и скрытый переход не подтверждены вводом`);
+    }
     if(r.def.id===RIM_COURT_END_ROOM){
       const [x,y]=COURT_END_LAYOUT.claim,road=rooms.find(d=>d.id===RIM_COURT_ROAD_ROOM);
       if(road&&courtEndLinked(r.def,road)&&replayCourtEnd(r.def,parseRoom(r.def).map,new Set<Ability>(['hook'])))
@@ -878,8 +887,8 @@ export function validateWorld(
       else errors.push(`${r.def.id}: поворот настоящим крюком, посадка и две линии отражения не подтверждены вводом`);
     }
     if(r.def.id===RIM_COURT_ROAD_ROOM){
-      const [x,y]=COURT_ROAD_LAYOUT.read,watch=rooms.find(d=>d.id===HISOR_WATCH_CHANGE_ROOM);
-      if(watch&&courtRoadLinked(r.def,watch)&&replayCourtRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['hook'])))
+      const [x,y]=COURT_ROAD_LAYOUT.read,watch=rooms.find(d=>d.id===HISOR_WATCH_CHANGE_ROOM),cache=rooms.find(d=>d.id===RIM_COURT_CACHE_ROOM);
+      if(watch&&courtRoadLinked(r.def,watch)&&replayCourtRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['hook']),cache))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_COURT_ROAD_RECEIPT,need:['ab:hook','flag:'+HISOR_THRONE_HATCH],standAll:[COURT_ROAD_LAYOUT.control,COURT_ROAD_LAYOUT.stop,COURT_ROAD_LAYOUT.read]});
       else errors.push(`${r.def.id}: два настоящих кольца с противоположным направлением и широкая остановка не подтверждены вводом`);
     }
@@ -2064,6 +2073,16 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if(ab.has('hook')&&keys.has('flag:boss:leopard')&&from!==undefined&&to!==undefined&&wait!==undefined&&replayWindRoad(r.def,parseRoom(r.def).map,ab,gust,cache)){g.edge(from,wait);g.edge(from,to);}
   });
   vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimCourtCache(r.def))return;
+    const road=vrooms.findIndex(v=>v.def.id===RIM_COURT_ROAD_ROOM);
+    if(road<0||!courtCacheLinked(r.def,vrooms[road]!.def))return;
+    const [cx,cy]=COURT_CACHE_LAYOUT.control,[mx,my]=COURT_CACHE_LAYOUT.claim,[sx,sy]=COURT_CACHE_LAYOUT.start;
+    const from=g.ids.get(`${road}|g|${cx},${cy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`),escape=g.ids.get(`${ri}|g|${sx},${sy},0`);
+    if(ab.has('hook')&&ab.has('light')&&keys.has('flag:'+HISOR_THRONE_HATCH)&&from!==undefined&&to!==undefined&&replayCourtCache(vrooms[road]!.def,r.def,ab))g.edge(from,to);
+    if(escape!==undefined&&from!==undefined&&replayCourtCacheReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,from);
+    if(to!==undefined&&escape!==undefined&&replayCourtCacheGalleryReturn(r.def,vrooms[road]!.def))g.edge(to,escape);
+  });
+  vrooms.forEach((r,ri)=>{
     if(!isAuthoredRimCourtEnd(r.def))return;
     const road=vrooms.findIndex(v=>v.def.id===RIM_COURT_ROAD_ROOM);
     if(road<0||!courtEndLinked(r.def,vrooms[road]!.def))return;
@@ -2086,8 +2105,9 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       if(ab.has('hook')&&keys.has('flag:'+HISOR_THRONE_HATCH)&&replayCourtRoadEntrance(vrooms[watch]!.def,r.def,ab))g.edge(old,entry);
       if(replayCourtRoadReturn(r.def,vrooms[watch]!.def,ab))g.edge(entry,old);
     }
-    if(ab.has('hook')&&keys.has('flag:'+HISOR_THRONE_HATCH)&&from!==undefined&&wait!==undefined&&to!==undefined&&replayCourtRoad(r.def,parseRoom(r.def).map,ab)){g.edge(from,wait);g.edge(from,to);}
-    if(to!==undefined&&entry!==undefined&&replayCourtRoadRetreat(r.def,parseRoom(r.def).map))g.edge(to,entry);
+    const cache=vrooms.find(v=>v.def.id===RIM_COURT_CACHE_ROOM)?.def;
+    if(ab.has('hook')&&keys.has('flag:'+HISOR_THRONE_HATCH)&&from!==undefined&&wait!==undefined&&to!==undefined&&replayCourtRoad(r.def,parseRoom(r.def).map,ab,cache)){g.edge(from,wait);g.edge(from,to);}
+    if(to!==undefined&&entry!==undefined&&replayCourtRoadRetreat(r.def,parseRoom(r.def).map,cache))g.edge(to,entry);
   });
   vrooms.forEach((r,ri)=>{
     if(!isAuthoredRimWindCache(r.def))return;
@@ -2404,7 +2424,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       return;
     }
     const n = vrooms[ni]!.def;
-    if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n)||windEndPair(d,n)||windCachePair(d,n)||courtRoadPair(d,n)||courtEndPair(d,n))return; // explicit native directed replay above, never a generic walk-through
+    if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n)||windEndPair(d,n)||windCachePair(d,n)||courtRoadPair(d,n)||courtEndPair(d,n)||courtCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
     if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n)||!shiftRoadGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE))||!shiftEndGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE)))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
@@ -2538,7 +2558,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&!windRoadPair(d,dest)&&!windEndPair(d,dest)&&!windCachePair(d,dest)&&!courtRoadPair(d,dest)&&!courtEndPair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&!windRoadPair(d,dest)&&!windEndPair(d,dest)&&!windCachePair(d,dest)&&!courtRoadPair(d,dest)&&!courtEndPair(d,dest)&&!courtCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2550,7 +2570,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           const ni=roomAt(d.x+Math.floor(x/CELL_W),d.y+Math.floor(r.y/CELL_H));
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
-          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest)||windRoadPair(d,dest)||windEndPair(d,dest)||windCachePair(d,dest)||courtRoadPair(d,dest)||courtEndPair(d,dest))continue; // hidden seam requires the explicit native replay
+          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest)||windRoadPair(d,dest)||windEndPair(d,dest)||windCachePair(d,dest)||courtRoadPair(d,dest)||courtEndPair(d,dest)||courtCachePair(d,dest))continue; // hidden seam requires the explicit native replay
           if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest)||shiftRoadPair(d,dest)||shiftEndPair(d,dest))continue;
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));

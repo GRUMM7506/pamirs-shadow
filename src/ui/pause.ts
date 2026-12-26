@@ -1,3 +1,4 @@
+import {COURT_KEEPSAKE_BAND as CKB,courtKeepsakeCards} from './court-cache-journal';
 import {windCachePatchIcon} from '../gfx/pamir-wind-cache';
 import {WIND_CACHE_JOURNAL as WCJ,windCacheJournalEntry} from './wind-cache-journal';
 import {shiftLanternIcon} from '../gfx/fann-shift-end';
@@ -275,7 +276,7 @@ export class PauseMenu implements Modal {
     const c2 = rx + rw / 2 + 4;
     const cw = rw / 2 - 16;
     const sy = y + 40;
-    const route = expedition ? cityRoute(s) : null;
+    const route = expedition && (atlas || p.def.zone === 'city') ? cityRoute(s) : null;
     const pc = route ? 100 * route.step / route.total : completion(s,expeditionAmuletMode(p));
     statRow(ctx, 'time', t('Время'), formatTime(s.time), c1, sy, cw);
     statRow(ctx, 'coin', 'Монеты', String(s.coins), c2, sy, cw, K.coin);
@@ -572,7 +573,7 @@ export class PauseMenu implements Modal {
     } else {
       const sx = 30;
       const sw = 190;
-      const route = expedition ? cityRoute(s) : null;
+      const route = expedition && (atlas || p.def.zone === 'city') ? cityRoute(s) : null;
       const rows: [IconName, string, string, string?][] = route ? [
         ['time', t('Время'), formatTime(s.time)],
         ['star', 'Маршрут', `${route.step} из ${route.total}`, UI.sel],
@@ -604,6 +605,8 @@ export class PauseMenu implements Modal {
       const tx = 250;
       // Expedition guides the current room; other worlds show the song objective.
       const guided=routeGuidanceEnabled(this.rush);
+      const courtKeepsakes=courtKeepsakeCards(s,guided,getLang());
+      const legacyKeepsake=!courtKeepsakes&&(windCacheJournalEntry(s,guided,getLang())||shiftLanternJournalEntry(s,guided,getLang()));
       let hy=86;
       if(guided){
         drawPanel(ctx,tx-6,50,VIEW_W-tx-20,29,{style:'glass',accent:ZONES[p.def.zone].accent,flat:true});
@@ -647,7 +650,7 @@ export class PauseMenu implements Modal {
         if (sp.length === 0) drawText(ctx, 'Пока ни одной новой зоны.', tx, hy + 15, { color: K.faint });
         sp.forEach(([zz, f], i) => {
           const zd = ZONES[zz as ZoneId];
-          const y = hy + 15 + i * 12;
+          const y = hy + 15 + i * (courtKeepsakes?11:legacyKeepsake?10:12);
           ctx.fillStyle = zd?.accent ?? UI.dim;
           ctx.fillRect(tx + 2, y + 3, 4, 4);
           drawText(ctx, zd?.name ?? zz, tx + 12, y, { color: UI.dim });
@@ -656,19 +659,35 @@ export class PauseMenu implements Modal {
       }
       // Keep the paid Expedition keepsake below the last existing place row;
       // never add it to secret/fresco/amulet totals or reveal it before pickup.
-      const guidePatch=windCacheJournalEntry(s,guided,getLang());
-      if(guidePatch){
-        drawPanel(ctx,WCJ.x,WCJ.y,WCJ.w,WCJ.h,{style:'glass',accent:K.teal,flat:true});
-        windCachePatchIcon(ctx,WCJ.iconX,WCJ.iconY);
-        drawText(ctx,guidePatch.title,WCJ.textX,WCJ.titleY,{color:UI.sel});
-        drawText(ctx,guidePatch.detail,WCJ.textX,WCJ.detailY,{color:UI.dim});
-      }
-      const lantern=shiftLanternJournalEntry(s,guided,getLang());
-      if(lantern){
-        drawPanel(ctx,SLJ.x,SLJ.y,SLJ.w,SLJ.h,{style:'glass',accent:K.teal,flat:true});
-        shiftLanternIcon(ctx,SLJ.iconX,SLJ.iconY);
-        drawText(ctx,lantern.title,SLJ.textX,SLJ.titleY,{color:UI.sel});
-        drawText(ctx,lantern.detail,SLJ.textX,SLJ.detailY,{color:UI.dim});
+      if(courtKeepsakes){
+        for(const card of courtKeepsakes){
+          drawPanel(ctx,card.x,CKB.y,CKB.w,CKB.h,{style:'glass',accent:K.teal,flat:true});
+          const symbolFits=Math.max(textWidth(card.title),textWidth(card.detail))<=CKB.w-32;
+          if(symbolFits){
+            if(card.id==='guides')windCachePatchIcon(ctx,card.x+13,CKB.y+12);
+            else if(card.id==='lantern')shiftLanternIcon(ctx,card.x+13,CKB.y+12);
+            else drawIcon(ctx,'quest',card.x+13,CKB.y+12);
+          }
+          const textX=symbolFits?card.x+25:card.x+CKB.w/2;
+          const align=symbolFits?'left':'center';
+          drawText(ctx,card.title,textX,CKB.titleY,{align,color:UI.sel});
+          drawText(ctx,card.detail,textX,CKB.detailY,{align,color:UI.dim});
+        }
+      }else{
+        const guidePatch=windCacheJournalEntry(s,guided,getLang());
+        if(guidePatch){
+          drawPanel(ctx,WCJ.x,WCJ.y,WCJ.w,WCJ.h,{style:'glass',accent:K.teal,flat:true});
+          windCachePatchIcon(ctx,WCJ.iconX,WCJ.iconY);
+          drawText(ctx,guidePatch.title,WCJ.textX,WCJ.titleY,{color:UI.sel});
+          drawText(ctx,guidePatch.detail,WCJ.textX,WCJ.detailY,{color:UI.dim});
+        }
+        const lantern=shiftLanternJournalEntry(s,guided,getLang());
+        if(lantern){
+          drawPanel(ctx,SLJ.x,SLJ.y,SLJ.w,SLJ.h,{style:'glass',accent:K.teal,flat:true});
+          shiftLanternIcon(ctx,SLJ.iconX,SLJ.iconY);
+          drawText(ctx,lantern.title,SLJ.textX,SLJ.titleY,{color:UI.sel});
+          drawText(ctx,lantern.detail,SLJ.textX,SLJ.detailY,{color:UI.dim});
+        }
       }
     }
     if (fk < 1) {

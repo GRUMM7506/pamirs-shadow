@@ -15,6 +15,7 @@ import { shoreVisit } from '../shore-visit';
 import { POOL_HEART_NOTICE } from '../../story/expedition-underground-pool';
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
 import { TILE } from '../../config';
+import { ACTIONS, fillKeys, type Device, type Input } from '../../engine/input';
 import { animFrame, drawFrame, drawSprite, getAtlas } from '../../gfx/atlas';
 import { makeCanvas, mix, rgba } from '../../gfx/canvas';
 import { textWidth, wrapText } from '../../gfx/font';
@@ -902,10 +903,18 @@ export class Crystal extends Entity {
   }
 }
 
+// Compile once, without a global flag: unknown braces keep the legacy sign.
+const SIGN_KEY_TOKEN = new RegExp('\\{(?:' + ACTIONS.join('|') + ')\\}');
+
 /** Надпись на стене/табличка — текст появляется рядом. */
 export class Sign extends Entity {
   lines: string[];
   private boxW: number;
+  private readonly keyHints: boolean;
+  private keyInput?: Input;
+  private keyDevice?: Device;
+  private keyRevision = -1;
+  private resolvedText?: string;
   show = 0;
   constructor(
     tx: number,
@@ -922,6 +931,22 @@ export class Sign extends Entity {
     this.x = tx * TILE + 1;
     this.y = ty * TILE;
     this.lines = wrapText(text, 170);
+    this.boxW = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
+    this.keyHints = expedition && !atlas && SIGN_KEY_TOKEN.test(text);
+  }
+  /** Reflow only a dynamic Expedition sign, and only when its real
+   * device or input-label revision changes. Keep unchanged wraps alive. */
+  private refreshKeyHints(p: Play): void {
+    if (!this.keyHints || !expedition || atlas || p.rush) return;
+    const input = p.input;
+    if (!input || (this.keyInput === input && this.keyRevision === input.labelRev && this.keyDevice === input.device)) return;
+    this.keyInput = input;
+    this.keyRevision = input.labelRev;
+    this.keyDevice = input.device;
+    const resolved = fillKeys(this.text, input);
+    if (resolved === this.resolvedText) return;
+    this.resolvedText = resolved;
+    this.lines = wrapText(resolved, 170);
     this.boxW = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
   }
   override update(p: Play): void {
@@ -952,7 +977,10 @@ export class Sign extends Entity {
       ctx.globalAlpha = 1;
     }
     // текст — поверх стен и темноты, у края экрана не уезжает за край и уступает место HUD
-    if (this.show > 0.05) signLabel(p, x + 7, y - 6, this.lines, this.boxW, this.show);
+    if (this.show > 0.05) {
+      this.refreshKeyHints(p);
+      signLabel(p, x + 7, y - 6, this.lines, this.boxW, this.show);
+    }
   }
 }
 
