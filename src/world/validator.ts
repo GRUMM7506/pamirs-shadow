@@ -1,3 +1,6 @@
+import {RIM_RIDGE_CACHE_LAYOUT as RIDGE_CACHE_LAYOUT,RIM_RIDGE_CACHE_ROOM,RIM_RIDGE_CACHE_RECEIPT,isAuthoredRimRidgeCache} from './ridge-cache-route';
+import {replayRidgeCache,replayRidgeCacheReturn} from './ridge-cache-replay';
+import {ridgeCachePair} from '../story/expedition-ridge-cache-route';
 import {RIM_RIDGE_END_LAYOUT as RIDGE_END_LAYOUT,RIM_RIDGE_PAYOFF,RIM_RIDGE_END_ROOM,isAuthoredRimRidgeEnd} from './ridge-end-route';
 import {replayRidgeEnd,replayRidgeEndReturn} from './ridge-end-replay';
 import {RIM_RIDGE_LAYOUT as RIDGE_LAYOUT,RIM_RIDGE_APPROACH,RIM_RIDGE_ROOM,isAuthoredRimRidge} from './ridge-route';
@@ -804,6 +807,12 @@ export function validateWorld(
       if(isAuthoredRimRidgeEnd(r.def)&&replayRidgeEnd(r.def,parseRoom(r.def).map))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_RIDGE_PAYOFF,need:'flag:'+RIM_RIDGE_APPROACH,standAll:[RIDGE_END_LAYOUT.control,RIDGE_END_LAYOUT.claim]});
       else errors.push(`${r.def.id}: победа в добровольном бою не подтверждена реальным вводом`);
+    }
+    if(r.def.id===RIM_RIDGE_CACHE_ROOM){
+      const [x,y]=RIDGE_CACHE_LAYOUT.claim,road=rooms.find(d=>d.id===RIM_RIDGE_ROOM);
+      if(road&&isAuthoredRimRidgeCache(r.def)&&replayRidgeCache(road,r.def,new Set<Ability>(['wall'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_RIDGE_CACHE_RECEIPT,need:['ab:wall','flag:boss:dev'],stand:{x,y}});
+      else errors.push(`${r.def.id}: скрытый отскок и награда не подтверждены реальным вводом`);
     }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,
@@ -1869,6 +1878,17 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if(road>=0&&escape!==undefined&&land!==undefined&&replayRidgeEndReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
   });
 
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimRidgeCache(r.def))return;
+    const road=vrooms.findIndex(v=>v.def.id===RIM_RIDGE_ROOM);if(road<0)return;
+    const [cx,cy]=RIDGE_CACHE_LAYOUT.control,[mx,my]=RIDGE_CACHE_LAYOUT.claim,[sx,sy]=RIDGE_CACHE_LAYOUT.start;
+    const from=g.ids.get(`${road}|g|${cx},${cy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    // Only the actual authored wall-jump can license this hidden directed edge.
+    if(ab.has('wall')&&keys.has('flag:boss:dev')&&from!==undefined&&to!==undefined&&replayRidgeCache(vrooms[road]!.def,r.def,ab))g.edge(from,to);
+    const escape=g.ids.get(`${ri}|g|${sx},${sy},0`),land=g.ids.get(`${road}|g|34,14,0`);
+    if(escape!==undefined&&land!==undefined&&replayRidgeCacheReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
+  });
+
   // прогулка влево/вправо
   for (let n = 0; n < g.refs.length; n++) {
     const r = g.refs[n]!;
@@ -2077,6 +2097,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       return;
     }
     const n = vrooms[ni]!.def;
+    if(ridgeCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
     const hasFlag=(key:string)=>keys.has('flag:'+key);
@@ -2209,7 +2230,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2221,6 +2242,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           const ni=roomAt(d.x+Math.floor(x/CELL_W),d.y+Math.floor(r.y/CELL_H));
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
+          if(ridgeCachePair(d,dest))continue; // hidden seam requires the explicit native replay
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));
             // Record the actual dry inset edge, never a Shop start node

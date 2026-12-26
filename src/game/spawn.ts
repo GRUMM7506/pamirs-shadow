@@ -1,3 +1,5 @@
+import {RIM_RIDGE_CACHE_LAYOUT as RC} from '../world/ridge-cache-route';
+import {RimRidgeCacheSeam,RimRidgeCacheClaim,ridgeCacheSeamMounted,ridgeCacheClaimMounted} from './entities/rim-ridge-cache';
 import {RIM_RIDGE_END_LAYOUT} from '../world/ridge-end-route';
 import {RimRidgeCapricorn,ridgeBossMounted} from './entities/rim-ridge-boss';
 import {RIM_RIDGE_LAYOUT} from '../world/ridge-route';
@@ -234,6 +236,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'rimRidgeCacheSeam':
+      return expedition&&!atlas&&!p.rush&&x===RC.control[0]&&y===RC.control[1]&&p.def.ents?.filter(e=>e.type==='rimRidgeCacheSeam').length===1&&ridgeCacheSeamMounted(p)?new RimRidgeCacheSeam():null;
+    case 'rimRidgeCacheClaim':
+      return expedition&&!atlas&&!p.rush&&x===RC.claim[0]&&y===RC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimRidgeCacheClaim').length===1&&ridgeCacheClaimMounted(p)?new RimRidgeCacheClaim(p):null;
     case 'rimRidgeBoss': {
       const [sx,sy]=RIM_RIDGE_END_LAYOUT.boss;
       if(!expedition||atlas||p.rush||x!==sx||y!==sy||p.def.ents?.filter(e=>e.type==='rimRidgeBoss').length!==1||!ridgeBossMounted(p))return null;

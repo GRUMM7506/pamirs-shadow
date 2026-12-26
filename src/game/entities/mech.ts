@@ -1,3 +1,7 @@
+import {RIM_RIDGE_CACHE_ROOM,RIM_RIDGE_CACHE_GATE} from '../../world/ridge-cache-route';
+import {ridgeCacheGateFace,ridgeCacheLinked,ridgeCacheDiscovered} from '../../story/expedition-ridge-cache-route';
+import {ridgeAllows} from '../../story/expedition-ridge-route';
+import {ridgeCacheRockFace} from '../../gfx/varzob-ridge-cache';
 import {RIM_RIDGE_END_GATE,RIM_RIDGE_END_ROOM} from '../../world/ridge-end-route';
 import {ridgeEndGateFace,ridgeEndGateProof} from '../../story/expedition-ridge-end-route';
 import {RIM_RIDGE_ROOM,RIM_RIDGE_GATE} from '../../world/ridge-route';
@@ -282,6 +286,11 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===RIM_RIDGE_CACHE_GATE){
+        if(!at&&p.def.id===RIM_RIDGE_CACHE_ROOM)return ridgeCacheLinked(p.def,getRoom(RIM_RIDGE_ROOM))&&ridgeCacheDiscovered(p.save);
+        const face=ridgeCacheGateFace(p.def,at??[30,6],getRoom(RIM_RIDGE_CACHE_ROOM));
+        if(face!==undefined)return face&&(p.ridgeCacheReturnArrival||ridgeAllows(p.save)&&!!p.ridgeCacheSeam?.gateReady);
+      }
       if(flag===RIM_RIDGE_END_GATE){const end=ridgeEndGateProof(p.def,p.save,at,getRoom(RIM_RIDGE_END_ROOM),getRoom(RIM_RIDGE_ROOM),p.ridgeEndReturnArrival);if(end!==undefined)return end;}
       if(flag===RIM_RIDGE_GATE){const ridge=ridgeGateProof(p.def,p.save,at,getRoom(RIM_RIDGE_ROOM),getRoom(AVALANCHE_RIBS_ROOM),p.ridgeReturnArrival);if(ridge!==undefined)return ridge;}
       if(flag===FANN_PAPER_ENTRY_GATE||flag===FANN_PAPER_EXIT_GATE)return paperGateProof(p.def,flag,p.save,at,getRoom(FANN_PAPER_ROOM),getRoom('k_entry'),getRoom('h_open_ledger'))===true;
@@ -511,6 +520,8 @@ export class Gate extends Entity {
   }
   override update(p: Play): void {
     const want = this.isOpen(p) ? 1 : 0;
+    const cacheFace=this.flag===RIM_RIDGE_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&ridgeCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_CACHE_ROOM))!==undefined;
+    if(cacheFace&&want===1){this.open=1;this.solid.active=false;return;}
     if (want === 1 && this.open < 1) {
       if (this.open === 0) {
         sound.sfx('gate');
@@ -574,7 +585,7 @@ export class Gate extends Entity {
       const whisperFace=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===TUGAI_WHISPER_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -584,6 +595,7 @@ export class Gate extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.flag===RIM_RIDGE_CACHE_GATE&&expedition&&!atlas&&!p.rush&&ridgeCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_CACHE_ROOM))===true){if(this.solid.active)ridgeCacheRockFace(ctx,x,y);return;}
     this.drawPanel(ctx, p, x, y);
     if (expedition && (p.def.zone === 'city' || p.def.zone === 'varzob' || p.def.zone === 'lake') && (this.w > TILE || this.style === 'bars' || this.style === 'shutter')) {
       // Fixed masonry sockets and machinery remain after the moving grille retracts.

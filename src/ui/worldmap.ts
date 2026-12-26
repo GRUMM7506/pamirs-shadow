@@ -1,3 +1,5 @@
+import {ridgeCachePair,ridgeCacheLinked,ridgeCachePassKey,ridgeCacheDiscovered} from '../story/expedition-ridge-cache-route';
+import {RIM_RIDGE_CACHE_ROOM,isAuthoredRimRidgeCache} from '../world/ridge-cache-route';
 import {paperPair,paperLinked,paperAllows} from '../story/expedition-paper-route';
 import {FANN_PAPER_ROOM} from '../world/paper-route';
 import {whisperPair,whisperLinked,whisperAllows} from '../story/expedition-whisper-route';
@@ -112,7 +114,8 @@ export function roomInfos(): Map<string, RoomInfo> {
           const pos=(offset+mid)/(b.dx?m.h:m.w);
           const key=def.footprint||n.footprint ? passKey(def.id,n.id)+'@'+(b.dx?'x':'y')+
             ((b.dx?def.x:def.y)+edge)+','+((b.dx?def.y*CELL_H:def.x*CELL_W)+offset+mid) : undefined;
-          into.push({side:b.side,pos,to:n.id,edge,key});
+          const cache=expedition&&!atlas&&key===ridgeCachePassKey()&&ridgeCachePair(def,n)&&ridgeCacheLinked(def.id===RIM_RIDGE_CACHE_ROOM?def:n,def.id===RIM_RIDGE_CACHE_ROOM?n:def);
+          (cache?hidden:into).push({side:b.side,pos,to:n.id,edge,key});
         });
       run(open,doors);
       run(veiled,hidden);
@@ -172,6 +175,7 @@ export function worldBounds(): { x0: number; y0: number; x1: number; y1: number 
 export type Known = 'visited' | 'mapped' | null;
 
 export function known(p: Play, def: RoomDef): Known {
+  if(expedition&&!atlas&&!p.rush&&isAuthoredRimRidgeCache(def))return ridgeCacheDiscovered(p.save)?'visited':null;
   if (p.save.visited.includes(def.id)) return 'visited';
   // тайную комнату карта зоны не показывает: её находят ногами
   if (p.save.flags['map:' + def.zone] && !def.secret) return 'mapped';
@@ -250,7 +254,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     };
     // тайные ходы — рыжие перемычки, и только те, которыми уже ходили
     for (const dr of info.hidden) {
-      if(under&&isUnderDropPair(d.id,dr.to)){
+      if(expedition&&!atlas&&!p.rush&&dr.key===ridgeCachePassKey()){if(!ridgeCacheDiscovered(p.save))continue;}else if(under&&isUnderDropPair(d.id,dr.to)){
         if(dr.key!==underSeam||!underDropPassKnown(p.save.flags,underSeam))continue;
       }else if(!p.save.flags[dr.key??passKey(d.id,dr.to)])continue;
       ctx.fillStyle = MAP_SECRET;
