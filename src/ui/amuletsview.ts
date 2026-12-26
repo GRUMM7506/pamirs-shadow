@@ -3,7 +3,7 @@ import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
-import { amuletCatalog,expeditionAmuletMode,isExpeditionAmuletId, usedSlots } from '../game/amulets';
+import { amuletCatalog,COPPER_GLINT_ID,expeditionAmuletMode,isExpeditionAmuletId, usedSlots } from '../game/amulets';
 import { navigate, UI } from './frame';
 import type { Modal } from './modal';
 import { drawDivider, drawFramed, drawHints, drawPanel, drawScrim, K, menuItem } from './kit';
@@ -43,7 +43,7 @@ export class AmuletView implements Modal {
         sound.sfx('equip');
       } else {
         sound.sfx('deny');
-        p.toastMsg('Не хватает ячеек. Сними что-нибудь.', '#ff7aa0');
+        p.toastMsg(a.id===COPPER_GLINT_ID?t('Не хватает ячеек. Сними что-нибудь.'):'Не хватает ячеек. Сними что-нибудь.', '#ff7aa0');
       }
     } else if (back) {
       p.input.consume();
@@ -104,7 +104,9 @@ export class AmuletView implements Modal {
         ['confirm', 'надеть / снять'],
         ['back', 'назад'],
       ],
-      VIEW_H - 42,
+      // The seventeenth row reaches y=237; keep the keyboard legend beneath it.
+      // At 18 items this layout will need scrolling, not a smaller touch target.
+      owned.length===17?VIEW_H-30:VIEW_H - 42,
     );
   }
 }

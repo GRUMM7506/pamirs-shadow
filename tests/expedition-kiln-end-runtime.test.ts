@@ -79,12 +79,12 @@ test('actual registered Play light-drain plain/off/forged401, clay556 and Wick83
  const regen=(gear:boolean)=>{const s=slot(road);if(gear){s.amulets=[WARM_CLAY_ID];s.equipped=[WARM_CLAY_ID];}const j=run(s);j.p.light=1;setHeroSkin('star');try{j.tick(100,'light');return j.p.light;}finally{setHeroSkin('courier');}};expect(regen(true)).toBeCloseTo(regen(false),10);expect(regen(true)).toBeGreaterThan(1);
 },85000);
 test('full 16-row AmuletView exact tap regions and localized labels; legacy 15 row geometry unchanged',()=>{
- const s=slot();s.amulets=amuletCatalog(true).map(a=>a.id);const j=run(s,0);const view=new AmuletView(()=>{});view.sel=0;const sink:unknown=new Proxy(function(){},{get:(_t,k)=>k===Symbol.toPrimitive?()=>0:k==='length'?0:sink,set:()=>true,apply:()=>sink,construct:()=>sink as object});
+ const s=slot();s.amulets=amuletCatalog(true).filter(a=>a.id!=='copper_glint').map(a=>a.id);const j=run(s,0);const view=new AmuletView(()=>{});view.sel=0;const sink:unknown=new Proxy(function(){},{get:(_t,k)=>k===Symbol.toPrimitive?()=>0:k==='length'?0:sink,set:()=>true,apply:()=>sink,construct:()=>sink as object});
  const ctx=sink as CanvasRenderingContext2D;
  for(const lang of ['ru','tg','en'] as const){setLang(lang);dropTaps();view.render(ctx,j.p);beginTapFrame();const rows=tapItems().filter(i=>i.ax===70);expect(rows).toHaveLength(16);for(let i=0;i<16;i++){const y=50+i*11,r=rows[i]!;expect([r.y0,r.y1,r.x0,r.x1]).toEqual([y,y+11,56,232]);for(const x of [70,226,232])for(const dy of [0,5,10]){const hit=hitTap(x,y+dy);expect(hit).toBe(r);expect(tapPlan(hit!,x)).toEqual([...Array.from({length:i},()=> 'down'),'confirm']);}if(i<15)expect(hitTap(226,y+11)).toBe(rows[i+1]);}
  for(const a of amuletCatalog(true).filter(a=>[QUIET_WATER_ID,WARM_CLAY_ID].includes(a.id))){const name=t(a.name),desc=t(a.desc);for(const c of name+desc)expect(hasGlyph(c),lang+' '+c).toBe(true);expect(textWidth(name)).toBeLessThan(150);expect(wrapText(desc,160).length).toBeLessThanOrEqual(3);}
  }
  const tap=hitTap(226,50+15*11+5)!;for(const key of tapPlan(tap,226)){j.input.feed(mask(key));view.update(j.p);j.input.feed(0);view.update(j.p);}expect(view.sel).toBe(15);expect(s.equipped).toEqual([WARM_CLAY_ID]);j.p.autosave();expect(loadSlot(0)?.equipped).toEqual([WARM_CLAY_ID]);
  s.amulets=s.amulets.filter(id=>id!==WARM_CLAY_ID);view.sel=0;dropTaps();view.render(ctx,j.p);beginTapFrame();const old=tapItems().filter(i=>i.ax===70);expect(old).toHaveLength(15);expect(old[0]?.ay).toBe(54);expect(old.every(i=>!i.preciseY)).toBe(true);setLang('ru');
- expect(AMULETS).toHaveLength(14);expect(amuletCatalog(true)).toHaveLength(16);expect(ownedAmuletCount(s,true)).toBe(15);expect(usedSlots([WARM_CLAY_ID],true)).toBe(1);
+ expect(AMULETS).toHaveLength(14);expect(amuletCatalog(true)).toHaveLength(17);expect(ownedAmuletCount(s,true)).toBe(15);expect(usedSlots([WARM_CLAY_ID],true)).toBe(1);
 });

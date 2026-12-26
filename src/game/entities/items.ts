@@ -28,6 +28,7 @@ import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import type { Ability } from '../player';
 import { amuletOn } from '../amulets';
+import { copperCacheVisible } from '../copper-glint';
 import { coinLuck } from '../skins';
 
 export function itemKey(p: Play, x: number, y: number, kind: string): string {
@@ -635,6 +636,14 @@ export class CoinCache extends Entity {
     const c = chestArt();
     ctx.drawImage(c, x + 5 - Math.floor(c.width / 2), y + 10 - c.height);
     twinkle(ctx, x + 6, y + 3, (p.time + this.amount * 11) % 70);
+    // A small in-sprite clasp highlight, never a world-space beacon or a reveal.
+    if (!this.dead && copperCacheVisible(p,this.cx,this.cy) && !p.save.collected.includes(this.key)) {
+      ctx.save();
+      ctx.fillStyle=p.time%80<40?'#e8ad72':'#d49863';
+      ctx.fillRect(x+2,y+3,1,2);
+      ctx.fillRect(x+8,y+3,1,2);
+      ctx.restore();
+    }
   }
   override lights(p: Play): void {
     if(this.revealed&&!this.revealed(p))return;

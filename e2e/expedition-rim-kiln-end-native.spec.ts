@@ -61,7 +61,7 @@ async function standTea(j:TrackNative,h:Stroke){
 async function drain(j:TrackNative,h:Stroke){await h([V],1);const start=await kilnRead(j.page);expect(start.lighting).toBe(true);await h([V],120);const end=await kilnRead(j.page);expect(end.lighting).toBe(true);expect(end.roomTime-start.roomTime).toBe(120);await h([],1);return start.light-end.light;}
 test('220 actual old samovar compact sixteen rows direct trusted adjacent taps, same-input drain and Wick not stacked',async({browser,baseURL},info)=>{
  const c=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});
- try{const page=await c.newPage();await auditTouches(page);const all=amuletCatalog(true).map(a=>a.id);expect(all).toHaveLength(16);
+ try{const page=await c.newPage();await auditTouches(page);const all=amuletCatalog(true).filter(a=>a.id!=='copper_glint').map(a=>a.id);expect(all).toHaveLength(16);
   const j=await bootRigger(page,{room:'l_cave',saveId:'l_cave',abilities:['light'],visited:['l_cave'],amulets:all,equipped:[],slotsMax:6,lightMax:3,flags:{[APPROACH]:1,[PAYOFF]:1,'design:rim_mirror_payoff':1}});await j.boot();const h=kilnKeys(j);
   expect(await kilnRead(page)).toMatchObject({room:'l_cave',owned:all,equipped:[]});await gear(j,h);await captureTrack(j,info,'220-actual-old-samovar-sixteen-gear-rows');
   await tapUi(page,j,110,220);expect(await kilnRead(page)).toMatchObject({modalSel:15,equipped:['warm_clay']});

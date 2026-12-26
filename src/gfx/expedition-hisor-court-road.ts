@@ -2,6 +2,7 @@ import {TILE} from '../config';
 import {hash2} from '../engine/rng';
 import {line} from './bossfx';
 import {isAuthoredRimCourtRoad,RIM_COURT_ROAD_LAYOUT as L} from '../world/court-rim-road-route';
+import {RIM_COURT_END_LAYOUT as E} from '../world/court-rim-end-route';
 import {isAuthoredHisorWatchChange} from '../world/expedition-hisor-watch-change';
 import {courtRoadLinked} from '../story/expedition-court-road-route';
 import type {RoomDef} from '../world/room';
@@ -76,9 +77,30 @@ function embrasure(c:C,r:RoomDef,tx:number,f:number):void{
 }
 /** Modest architectural frame for the actual upper far courtyard vista.
  * The sienna hills and small garden silhouette stay in real dry air. */
-function vista(c:C,r:RoomDef):void{
+function vista(c:C,r:RoomDef,linkedEnd=false):void{
  const [,b,f]=L.upper,tx=Math.min(b-4,L.vista[0]);
- if(!dry(r,tx-3,tx+3,f,5))return;
+ if(!dry(r,tx-3,tx+3,f,5)){
+  // A verified newly linked end deliberately adds two real one-way
+  // treads inside the old outlook. Permit precisely those, no rock
+  // mutation, then clip the entire existing vista to actual raw air.
+  if(!linkedEnd||![E.roadTop,...E.roadTreads].every(([a,b,y])=>r.rows[y]?.slice(a,b+1)==='='.repeat(b-a+1)))return;
+  for(let x=tx-3;x<=tx+3;x++){
+   if(at(r,x,f)!=='#')return;
+   for(let y=f-5;y<f;y++)if(at(r,x,y)!=='.'&&!(at(r,x,y)==='='&&E.roadTreads.some(([a,b,fy])=>y===fy&&x>=a&&x<=b)))return;
+  }
+  const real=c;
+  c={
+   get fillStyle(){return real.fillStyle;},
+   set fillStyle(value:string|CanvasGradient|CanvasPattern){real.fillStyle=value;},
+   fillRect(x:number,y:number,w:number,h:number){
+    if(w<=0||h<=0)return;
+    const rX=x+w,rY=y+h;
+    for(let ty=Math.floor(y/TILE);ty<=Math.floor((rY-1)/TILE);ty++)for(let tx=Math.floor(x/TILE);tx<=Math.floor((rX-1)/TILE);tx++)if(at(r,tx,ty)==='.'){
+     const l=Math.max(x,p(tx)),t=Math.max(y,p(ty)),u=Math.min(rX,p(tx+1)),v=Math.min(rY,p(ty+1));if(u>l&&v>t)real.fillRect(l,t,u-l,v-t);
+    }
+   },
+  } as C;
+ }
  const x=p(tx+.5),v=p(f),top=v-61;
  for(let j=-40;j<=40;j++){
   const rise=Math.floor(12*Math.sqrt(Math.max(0,1-(j/41)**2)));
@@ -111,7 +133,7 @@ function worn(c:C,r:RoomDef,a:number,b:number,f:number):void{
   const x=p(tx)+2,v=p(f);ink(c,DARK,x,v-2,12,2);ink(c,SILT,x+1,v-2,10);if(hash2(tx,f,229)>.61)ink(c,LIME,x+3,v-2,4);
  }
 }
-function local(c:C,r:RoomDef):void{
+function local(c:C,r:RoomDef,linkedEnd:boolean):void{
  ringMount(c,r,L.first[0],L.first[1],L.firstRoof[1],false);
  ringMount(c,r,L.second[0],L.second[1],L.secondRoof[1],true);
  for(const f of L.serviceTreads)tread(c,r,L.service[0],L.service[1],f);
@@ -120,10 +142,10 @@ function local(c:C,r:RoomDef):void{
  for(const s of [L.middle,L.ledge])brace(c,r,s[0],s[1],s[2],L.catch[2]);
  for(const s of [L.launch,L.middle,L.ledge,L.catch,L.upper,L.entry])worn(c,r,s[0],s[1],s[2]);
  embrasure(c,r,L.middle[0]+2,L.middle[2]);embrasure(c,r,L.middle[1]-2,L.middle[2]);
- readStand(c,r);vista(c,r);
+ readStand(c,r);vista(c,r,linkedEnd);
 }
-export function rimCourtRoadArchitecture(room:RoomDef,road:RoomDef|undefined,watch:RoomDef|undefined,base?:Painter):Painter|undefined{
+export function rimCourtRoadArchitecture(room:RoomDef,road:RoomDef|undefined,watch:RoomDef|undefined,base?:Painter,linkedEnd=false):Painter|undefined{
  const here=isAuthoredRimCourtRoad(room),old=isAuthoredHisorWatchChange(room);
  if((!here&&!old)||!courtRoadLinked(here?room:road,old?room:watch))return base;
- return(c,lights)=>{if(!here)base?.(c,lights);c.save();if(here)local(c,room);else watchCollar(c,room);c.restore();};
+ return(c,lights)=>{if(!here)base?.(c,lights);c.save();if(here)local(c,room,linkedEnd);else watchCollar(c,room);c.restore();};
 }
