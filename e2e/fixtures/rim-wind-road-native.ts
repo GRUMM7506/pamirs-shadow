@@ -98,7 +98,7 @@ export async function windFarBack(j:TrackNative,h:Stroke,detour=false,shot?:(n:s
  await windFine(j,h,42.5,18);await sixHop(j,45.5,17,h);
  if(detour){for(const f of [14,11])await sixHop(j,45.5,f,h);await windFine(j,h,51.5,11);if(shot)await shot('upper-view-real-dead-end');await windFine(j,h,45.5,11);for(const f of [14,17])await drop(j,h,f);}
  for(const f of [20,23,26,28])await drop(j,h,f);
- if(detour){await windFine(j,h,52.5,28);await h([R],80);await h([],4);expect(await windRoadRead(j.page)).toMatchObject({room:ROAD,ground:true,f:28});if(shot)await shot('sealed-future-east-actual');await windFine(j,h,45.5,28);}
+ if(detour){await windFine(j,h,52.5,28);await h([],45);const paid=(await windRoadRead(j.page)).flags[RECEIPT]===1;expect((await windRoadRead(j.page)).gates).toContainEqual(expect.objectContaining({flag:RECEIPT,x:59,y:23,w:1,h:5,closed:!paid,physical:!paid,allowed:paid}));if(paid)await windFine(j,h,57.5,28);else await h([R],80);await h([],4);expect(await windRoadRead(j.page)).toMatchObject({room:ROAD,ground:true,f:28});if(shot)await shot(paid?'linked-east-actual-warm':'linked-east-actual-cold');await windFine(j,h,45.5,28);}
  await windWait(j,h,[L],s=>s.x<=42.5,100);await windWait(j,h,[],s=>ground(s,29),100);await windFine(j,h,19.5,29);await sixHop(j,19.5,27,h);
  await h([],2);await windWait(j,h,[J],s=>s.f<=23.95,90);await windWait(j,h,[L,J],s=>s.x<=16.5,95);await windWait(j,h,[],s=>ground(s,24),100);await windFine(j,h,16.5,24);
  await windLeaveLaunch(j,h);

@@ -1,3 +1,5 @@
+import {RIM_WIND_END_ROOM,RIM_WIND_END_LAYOUT as WE} from '../world/wind-rim-end-route';
+import {RimWindEndTrial,WindEndSavePoint,windEndMounted} from './entities/rim-wind-end';
 import {RIM_WIND_ROAD_LAYOUT as WR} from '../world/wind-rim-road-route';
 import {RimWindRoadTrial,windRoadMounted} from './entities/rim-wind-road';
 import {RIM_SHIFT_CACHE_LAYOUT as SC} from '../world/shift-rim-cache-route';
@@ -261,6 +263,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition&&!atlas&&!p.rush&&x===SC.control[0]&&y===SC.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheSeam').length===1&&shiftCacheSeamMounted(p)?new RimShiftCacheSeam():null;
     case 'rimShiftCacheClaim':
       return expedition&&!atlas&&!p.rush&&x===SC.claim[0]&&y===SC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheClaim').length===1&&shiftCacheClaimMounted(p)?new RimShiftCacheClaim(p):null;
+    case 'rimWindEndTrial':
+      return expedition&&!atlas&&!p.rush&&x===WE.control[0]&&y===WE.control[1]&&p.def.ents?.filter(e=>e.type==='rimWindEndTrial').length===1&&windEndMounted(p)?new RimWindEndTrial(p):null;
     case 'rimWindRoadTrial':
       return expedition&&!atlas&&!p.rush&&x===WR.control[0]&&y===WR.control[1]&&p.def.ents?.filter(e=>e.type==='rimWindRoadTrial').length===1&&windRoadMounted(p)?new RimWindRoadTrial():null;
     case 'rimShiftGul':
@@ -791,6 +795,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'start':
       return null;
     case 'save':
+      if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_WIND_END_ROOM)return x===WE.samovar[0]&&y===WE.samovar[1]&&str(def.id,p.def.id)===RIM_WIND_END_ROOM&&windEndMounted(p)?new WindEndSavePoint(x,y,RIM_WIND_END_ROOM):null;
       return new SavePoint(x, y, str(def.id, p.def.id));
     case 'coins': {
       const key = collected('coins');

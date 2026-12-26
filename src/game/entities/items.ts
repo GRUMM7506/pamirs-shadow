@@ -1,3 +1,4 @@
+import {RIM_WIND_END_ROOM,isAuthoredRimWindEnd} from '../../world/wind-rim-end-route';
 import {drawCampSamovar} from '../../gfx/expedition-pamir-camp';
 import {CAMP_REST_WORDS} from '../../story/expedition-pamir-camp';
 import {SHARIF_ARCH_ROOM,isAuthoredSharifArch} from '../../world/sharif-arch-route';
@@ -363,6 +364,9 @@ export class SavePoint extends Entity {
   get near(): boolean {
     return false;
   }
+  // Ordinary samovars keep their existing behavior; the authored last-pass
+  // station may require its real local ladder witness before the same rest.
+  protected canRest(_p:Play):boolean {return true;}
   override update(p: Play): void {
     const pl = p.player;
     const near = Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20;
@@ -374,7 +378,7 @@ export class SavePoint extends Entity {
       }
       return;
     }
-    if (near && pl.onGround && p.input.pressed('up') && pl.state === 'normal') this.rest(p);
+    if (near && pl.onGround && p.input.pressed('up') && pl.state === 'normal' && this.canRest(p)) this.rest(p);
     if (this.t % 6 === 0 && !(expedition && this.saveId === 'l_wreck')) {
       const camp=this.campTea(p);
       p.parts.spawn(this.cx + (camp?23:29) + p.rng.range(-1, 1), this.y + (camp?8:3), p.rng.range(-0.1, 0.1), -0.35, 50, 'rgba(255,255,255,0.35)', 1, -0.002);
@@ -382,7 +386,7 @@ export class SavePoint extends Entity {
     }
   }
   private campTea(p:Play) {
-    return expedition&&!atlas&&!p.rush&&this.saveId==='p_camp'&&isAuthoredRestCamp(p.def)?CAMP_REST_WORDS[p.game.settings.lang]:null;
+    return expedition&&!atlas&&!p.rush&&(this.saveId==='p_camp'&&isAuthoredRestCamp(p.def)||this.saveId===RIM_WIND_END_ROOM&&isAuthoredRimWindEnd(p.def))?CAMP_REST_WORDS[p.game.settings.lang]:null;
   }
   private sharifTea(p:Play) {
     return expedition&&!atlas&&!p.rush&&this.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)?CAMP_REST_WORDS[p.game.settings.lang]:null;
@@ -402,13 +406,19 @@ export class SavePoint extends Entity {
     p.light = p.save.lightMax;
     p.save.room = p.def.id;
     p.save.saveId = this.saveId;
-    p.autosave();
+    this.persistRest(p);
     const tea = expedition && !atlas && isAuthoredCaveMouth(p.def) ? MOUTH_TEA[p.game.settings.lang] : undefined;
     p.toastMsg(this.campTea(p)?.saved ?? this.sharifTea(p)?.saved ?? tea?.saved ?? (expedition && this.saveId === 'l_wreck'
       ? 'Воздух восстановлен. Игра сохранена.' : 'Чай налит. Игра сохранена.'), '#ffd46b');
     sound.sfx('save');
     sound.intensity(-1);
     p.parts.burst(this.cx, this.y + 20, 20, '#ffd46b', 1.5, p.rng, 40, -0.02, 1, PK.GLOW);
+    this.openRestMenu(p);
+  }
+  /** Default samovar persistence, preserving legacy editor-draft behavior. */
+  protected persistRest(p:Play):void {p.autosave();}
+  /** Presentation only; native rest and persistence remain in rest(). */
+  protected openRestMenu(p:Play):void {
     void import('../../ui/chaykhana').then((m) => {
       // пока меню грузилось, могло открыться другое окно (пауза) — его не затираем
       if (this.sitting && !p.modal) p.modal = new m.ChaykhanaMenu(this);
@@ -444,7 +454,7 @@ export class SavePoint extends Entity {
     if(camp){
       drawCampSamovar(ctx,x+this.w/2,y+this.h,p.time);
       const pl=p.player;
-      if(!this.sitting&&Math.abs(pl.cx-this.cx)<36&&Math.abs(pl.bottom-this.y-this.h)<20)
+      if(!this.sitting&&this.canRest(p)&&Math.abs(pl.cx-this.cx)<36&&Math.abs(pl.bottom-this.y-this.h)<20)
         prompt(p,x+this.w/2,y-32,camp.prompt);
       return;
     }

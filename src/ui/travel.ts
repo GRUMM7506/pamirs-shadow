@@ -25,7 +25,7 @@ export class TravelView implements Modal {
     private readonly back: () => void,
     private readonly camp: Pick<(typeof CAMP_REST_WORDS)[keyof typeof CAMP_REST_WORDS],'road'|'here'|'away'|'go'|'back'>|null=null,
   ) {
-    this.stops = travelStops(p.save.visited, p.save.flags, p.save.bosses);
+    this.stops = travelStops(p.save.visited, p.save.flags, p.save.bosses, p.save.abilities);
     this.sel = Math.max(
       0,
       this.stops.findIndex((d) => d.id === p.def.id),

@@ -10,7 +10,7 @@ type W=Window&{__game:Game};
 test.use({serviceWorkers:'block'});test.setTimeout(480_000);
 const gate=(closed:boolean)=>expect.objectContaining({flag:GATE,x:89,y:6,w:1,h:5,closed,physical:closed,allowed:!closed});
 const shot=(j:TrackNative,info:TestInfo,n:string)=>captureTrack(j,info,'225-'+n);
-const futureStone={future:{end:Array(5).fill(T.SOLID),cache:Array(4).fill(T.SOLID)},futureMarkers:0};
+const futureStone={future:{end:Array(5).fill(T.EMPTY),cache:Array(4).fill(T.SOLID)},futureMarkers:0,gates:expect.arrayContaining([expect.objectContaining({flag:RECEIPT,x:59,y:23,w:1,h:5,closed:true,physical:true,allowed:false})])};
 async function low(j:TrackNative){await j.page.evaluate(()=>{const g=(window as unknown as FannWindow).__game;g.settings.quality=5;Object.assign(g.settings.customGraphics,{resolution:1,background:1,weather:0,particles:0,glow:0,bloom:0,fog:0,foreground:false,shafts:false});g.settings.music=0;g.settings.sfx=0;g.saveSettings();g.onQuality?.();});expect(await j.page.evaluate(()=>(window as unknown as FannWindow).__dev.renderStats().graphics.effective.weather)).toBe(0);}
 async function historicalHook(j:TrackNative){expect(await windRoadRead(j.page)).toMatchObject({room:TRACK7,abilities:['hook'],...safeTrack});}
 async function bootHook(page:Parameters<typeof windRoadBoot>[0],room=TRACK7,flags:Record<string,number>={}){
