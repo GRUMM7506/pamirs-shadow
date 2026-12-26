@@ -1,3 +1,14 @@
+import {RIM_WIND_ROAD_LAYOUT as WR} from '../world/wind-rim-road-route';
+import {RimWindRoadTrial,windRoadMounted} from './entities/rim-wind-road';
+import {RIM_SHIFT_CACHE_LAYOUT as SC} from '../world/shift-rim-cache-route';
+import {RimShiftCacheSeam,RimShiftCacheClaim,shiftCacheSeamMounted,shiftCacheClaimMounted} from './entities/rim-shift-cache';
+import {getRoom} from '../world/world';
+import {RIM_SHIFT_END_ROOM,RIM_SHIFT_END_LAYOUT as SE} from '../world/shift-rim-end-route';
+import {RimShiftGul,shiftGulMounted} from './entities/rim-shift-gul';
+import {RIM_SHIFT_ROAD_LAYOUT as SR} from '../world/shift-rim-road-route';
+import {RimShiftRoadTrial,shiftRoadTrialMounted} from './entities/rim-shift-road-trial';
+import {RIM_KILN_CACHE_LAYOUT as KC} from '../world/kiln-rim-cache-route';
+import {RimKilnCacheTrial,kilnCacheTrialMounted} from './entities/rim-kiln-cache-trial';
 import {RIM_KILN_END_LAYOUT as KE} from '../world/kiln-rim-end-route';
 import {RimKilnEndTrial,kilnEndTrialMounted} from './entities/rim-kiln-end-trial';
 import {RIM_KILN_ROAD_LAYOUT as KR} from '../world/kiln-rim-road-route';
@@ -246,6 +257,20 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'rimShiftCacheSeam':
+      return expedition&&!atlas&&!p.rush&&x===SC.control[0]&&y===SC.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheSeam').length===1&&shiftCacheSeamMounted(p)?new RimShiftCacheSeam():null;
+    case 'rimShiftCacheClaim':
+      return expedition&&!atlas&&!p.rush&&x===SC.claim[0]&&y===SC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheClaim').length===1&&shiftCacheClaimMounted(p)?new RimShiftCacheClaim(p):null;
+    case 'rimWindRoadTrial':
+      return expedition&&!atlas&&!p.rush&&x===WR.control[0]&&y===WR.control[1]&&p.def.ents?.filter(e=>e.type==='rimWindRoadTrial').length===1&&windRoadMounted(p)?new RimWindRoadTrial():null;
+    case 'rimShiftGul':
+      return expedition&&!atlas&&!p.rush&&x===SE.boss[0]&&y===SE.boss[1]&&p.def.ents?.filter(e=>e.type==='rimShiftGul').length===1&&shiftGulMounted(p)?new RimShiftGul(p):null;
+    case 'rimShiftRoadTrial': {
+      const end=getRoom(RIM_SHIFT_END_ROOM);
+      return expedition&&!atlas&&!p.rush&&x===SR.control[0]&&y===SR.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftRoadTrial').length===1&&shiftRoadTrialMounted(p,end)?new RimShiftRoadTrial(p,end):null;
+    }
+    case 'rimKilnCacheTrial':
+      return expedition&&!atlas&&!p.rush&&x===KC.control[0]&&y===KC.control[1]&&p.def.ents?.filter(e=>e.type==='rimKilnCacheTrial').length===1&&kilnCacheTrialMounted(p)?new RimKilnCacheTrial(p):null;
     case 'rimKilnEndTrial':
       return expedition&&!atlas&&!p.rush&&x===KE.control[0]&&y===KE.control[1]&&p.def.ents?.filter(e=>e.type==='rimKilnEndTrial').length===1&&kilnEndTrialMounted(p)?new RimKilnEndTrial(p):null;
     case 'rimKilnRoadTrial':

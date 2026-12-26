@@ -67,8 +67,14 @@ function mineral(c:CanvasRenderingContext2D,r:RoomDef,x:number,f:number):void{
 /** Two genuinely grounded cutting benches. Nothing shaped like the
  * pick-up hammer is baked: the actual actor draws the tool's current
  * position. Each bench is an ordinary worn furniture variation. */
-function sourceBench(c:CanvasRenderingContext2D,r:RoomDef,x:number,f:number,i:number):void{
-  if(!ground(r,x-2,x+2,f,3))return;
+function sourceBench(c:CanvasRenderingContext2D,r:RoomDef,x:number,f:number,i:number,linkedShift=false):void{
+  // The actual new descent leaves former hard tile x16 as one-way;
+  // both original bench posts remain on untouched hard x17..19.
+  // Only the exact linked authored pair may relax the old broad guard.
+  const oldGround=ground(r,x-2,x+2,f,3);
+  const linkedBench=linkedShift&&i===0&&x===18&&f===11&&r.rows[11]?.slice(13,17)==='===='&&r.rows[14]?.slice(13,17)==='===='&&
+    [8,9,10].every(y=>at(r,16,y)==='.')&&ground(r,17,20,f,3);
+  if(!oldGround&&!linkedBench)return;
   const u=px(x+.5),v=px(f),a=u-27,b=u+27;
   post(c,a+7,v-18,v);post(c,b-7,v-18,v);
   stroke(c,DARK,a+8,v-5,b-8,v-16,4);stroke(c,WOOD,a+8,v-5,b-8,v-16,2);
@@ -167,8 +173,8 @@ function approachTrim(c:CanvasRenderingContext2D,r:RoomDef):void{
   for(const [l,h,f] of S.sumpApproach)wear(c,r,l,h,f,true);
   wear(c,r,S.sump[0],S.sump[0],S.sump[2]+1,true);
 }
-function native(c:CanvasRenderingContext2D,r:RoomDef):void{
-  S.tools.forEach(([x,y],i)=>sourceBench(c,r,x,y+1,i));
+function native(c:CanvasRenderingContext2D,r:RoomDef,linkedShift=false):void{
+  S.tools.forEach(([x,y],i)=>sourceBench(c,r,x,y+1,i,linkedShift));
   S.shelves.forEach(([x,y],i)=>shelf(c,r,x,y+1,SHELF_NOTCHES[i]!));
   noteStand(c,r,S.note[0],S.note[1]+1);
   catchTrim(c,r,...S.recess);
@@ -182,13 +188,13 @@ function native(c:CanvasRenderingContext2D,r:RoomDef):void{
 /** Only an actually built dry Swim seam can have this native scenery.
  * The preceding Sump painter is preserved first, with narrow trim only
  * on the newly authored dry steps. The future openings remain blank. */
-export function fannToolsArchitecture(room:RoomDef,tools:RoomDef|undefined,sump:RoomDef|undefined,base?:Painter):Painter|undefined{
+export function fannToolsArchitecture(room:RoomDef,tools:RoomDef|undefined,sump:RoomDef|undefined,base?:Painter,linkedShift=false):Painter|undefined{
   const local=isAuthoredFannTools(room),source=isAuthoredFannSump(room);
   if((!local&&!source)||!toolsLinked(local?room:tools,source?room:sump))return base;
   return(c,lights)=>{
     if(source)base?.(c,lights);
     c.save();
-    if(local)native(c,room);
+    if(local)native(c,room,linkedShift);
     else approachTrim(c,room);
     c.restore();
   };

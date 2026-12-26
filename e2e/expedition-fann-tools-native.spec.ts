@@ -34,16 +34,18 @@ test('182: genuine legacy Sump entry, two tools wrong and swapped, fresh held in
  await fromSump(j);const entered=await toolsRead(page,true);
  expect(entered).toMatchObject({room:tools,f:11,...dry,...original,shape:'111/001',actor:initialSort,saveId:sump,lighting:false,stops:0,seam:Array(5).fill(T.EMPTY)});
  expect(entered.gates).toEqual(expect.arrayContaining([expect.objectContaining(openTools)]));
- expect(entered.future).toEqual([Array(5).fill(T.EMPTY),Array(4).fill(T.SOLID)]);
+ expect(entered.future).toEqual([Array(5).fill(T.EMPTY),Array(4).fill(T.EMPTY)]);
+ expect(entered.gates).toEqual(expect.arrayContaining([expect.objectContaining({flag:'all:ab:light,ab:double,fann_echo_addressed',x:13,y:16,w:4,h:1,closed:true,physical:true})]));
  expect(entered.gates).toEqual(expect.arrayContaining([expect.objectContaining({flag:'ab:swim',x:89,y:6,w:1,h:5,closed:false,physical:false})]));
  await capture(j,info,'182-real-Sump-to-Tools-doorway-minimum-light');
  // The optional task cannot become a gate: return immediately before touching either item.
  await toSump(j);expect(await toolsRead(page)).toMatchObject({room:sump,f:41,...dry,...original,flags:before.flags});
  await fromSump(j);expect((await toolsRead(page)).actor).toMatchObject(initialSort);
- // Future Rim aperture is stone even when dropping deliberately above it.
- await j.walk(14.5,.22);await j.stand(tools,11);await j.drive([D,J],35);await j.drive([],25);
- const rimShut=await toolsRead(page,true);expect(rimShut).toMatchObject({room:tools,f:11,...dry,preview:null});
- expect(rimShut.future?.[1]).toEqual(Array(4).fill(T.SOLID));await capture(j,info,'182-future-Rim-unchanged-stone');
+ // Linked Rim hatch stays physically cold without owned Light even on deliberate drops.
+ await j.walk(14.5,.22);await j.stand(tools,11);await j.drive([D,J],35);await j.drive([],25);await j.stand(tools,14);await j.drive([D,J],25);await j.drive([],25);
+ const rimShut=await toolsRead(page,true);expect(rimShut).toMatchObject({room:tools,f:16,...dry,preview:null});
+ expect(rimShut.future?.[1]).toEqual(Array(4).fill(T.EMPTY));expect(rimShut.gates).toEqual(expect.arrayContaining([expect.objectContaining({flag:'all:ab:light,ab:double,fann_echo_addressed',x:13,y:16,w:4,h:1,closed:true,physical:true})]));await capture(j,info,'182-linked-Rim-strict-cold-physical');
+ await hopToward(j.page,j,tools,14.5,14);await hopToward(j.page,j,tools,14.5,11);await j.stand(tools,11);
  // Empty-handed rack and a fresh but too-distant Up cannot place anything.
  await toStation(j,station.rackUp);expect((await fresh(j)).actor).toMatchObject(initialSort);
  await toStation(j,station.first-4);expect((await fresh(j)).actor).toMatchObject(initialSort);

@@ -1,3 +1,5 @@
+import {shiftLanternIcon} from '../gfx/fann-shift-end';
+import {SHIFT_LANTERN_JOURNAL as SLJ,shiftLanternJournalEntry} from './shift-lantern-journal';
 import {ASHT_CAMP_WORDS} from '../story/expedition-asht-camp';
 import { STAR_SHUTTER_JOURNAL } from '../story/expedition-observatory-shutter';
 import { guidanceLocale } from '../game/route-guidance';
@@ -649,6 +651,15 @@ export class PauseMenu implements Modal {
           drawText(ctx, zd?.name ?? zz, tx + 12, y, { color: UI.dim });
           drawText(ctx, formatTime(f), VIEW_W - 34, y, { align: 'right', color: UI.text });
         });
+      }
+      // Keep the paid Expedition keepsake below the last existing place row;
+      // never add it to secret/fresco/amulet totals or reveal it before pickup.
+      const lantern=shiftLanternJournalEntry(s,guided,getLang());
+      if(lantern){
+        drawPanel(ctx,SLJ.x,SLJ.y,SLJ.w,SLJ.h,{style:'glass',accent:K.teal,flat:true});
+        shiftLanternIcon(ctx,SLJ.iconX,SLJ.iconY);
+        drawText(ctx,lantern.title,SLJ.textX,SLJ.titleY,{color:UI.sel});
+        drawText(ctx,lantern.detail,SLJ.textX,SLJ.detailY,{color:UI.dim});
       }
     }
     if (fk < 1) {

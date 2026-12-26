@@ -2,9 +2,10 @@ import {build} from './expedition-build';
 import {PAMIR_TRACK07_GATE,PAMIR_TRACK07_LAYOUT as L,PAMIR_TRACK07_MASK,PAMIR_TRACK07_ROOM} from './pamir-track07-route';
 import {PAMIR_TRACK08_GATE} from './pamir-track08-route';
 import type {EntDef,RoomDef} from './room';
+import {RIM_WIND_ROAD_GATE,RIM_WIND_ROAD_LAYOUT as W} from './wind-rim-road-route';
 
 type Span=[number,number,number];
-export function makePamirTrack07(priorLink=false,track08Link=false):RoomDef{
+export function makePamirTrack07(priorLink=false,track08Link=false,windLink=false):RoomDef{
   const [l,r,y]=L.roof;
   const ents:EntDef[]=[
     {type:'start',x:L.start[0],y:L.start[1]},
@@ -15,8 +16,9 @@ export function makePamirTrack07(priorLink=false,track08Link=false):RoomDef{
   ];
   if(priorLink)ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:PAMIR_TRACK07_GATE,style:'stone'});
   if(track08Link)ents.push({type:'gate',x:0,y:40,w:1,h:5,flag:PAMIR_TRACK08_GATE,style:'stone'});
+  if(windLink)ents.push({type:'gate',x:W.track[0],y:W.track[1],w:1,h:5,flag:RIM_WIND_ROAD_GATE,style:'stone'});
   const rDef=build(PAMIR_TRACK07_ROOM,'Без земли',34,-5,[...PAMIR_TRACK07_MASK],{
-    piers:[[1,88,1]],sealBoundaries:true,openings:[...(priorLink?[[l,y,r,y] as [number,number,number,number]]:[]),...(track08Link?[[0,40,0,44] as [number,number,number,number]]:[])],
+    piers:[[1,88,1]],sealBoundaries:true,openings:[...(priorLink?[[l,y,r,y] as [number,number,number,number]]:[]),...(track08Link?[[0,40,0,44] as [number,number,number,number]]:[]),...(windLink?[[89,6,89,10] as [number,number,number,number]]:[])],
     shafts:[
       [4,4,9,10],[10,3,17,47],[18,4,29,10],[30,5,44,12],
       [45,3,59,9],[60,5,69,12],[70,4,88,10],[73,1,79,3],

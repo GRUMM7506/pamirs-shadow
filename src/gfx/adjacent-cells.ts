@@ -1,3 +1,7 @@
+import {shiftCachePair,shiftCacheLinked} from '../story/expedition-shift-cache-route';
+import {RIM_SHIFT_CACHE_ROOM} from '../world/shift-rim-cache-route';
+import {kilnCachePair,kilnCacheLinked} from '../story/expedition-kiln-cache-route';
+import {RIM_KILN_CACHE_ROOM} from '../world/kiln-rim-cache-route';
 import {mirrorCachePair,mirrorCacheLinked} from '../story/expedition-mirror-cache-route';
 import {RIM_MIRROR_CACHE_ROOM} from '../world/mirror-cache-route';
 import {ridgeCachePair,ridgeCacheLinked} from '../story/expedition-ridge-cache-route';
@@ -400,7 +404,9 @@ export class AdjacentCells {
       const visitedPaperPair=!!paperBranch&&paperLinked(room.id===FANN_PAPER_ROOM?room:next,room.id===FANN_PAPER_ROOM?next:room,paperBranch);
       const visitedCachePair=this.authoredRouteScenery&&ridgeCachePair(room,next)&&ridgeCacheLinked(room.id===RIM_RIDGE_CACHE_ROOM?room:next,room.id===RIM_RIDGE_CACHE_ROOM?next:room);
       const visitedMirrorCachePair=this.authoredRouteScenery&&mirrorCachePair(room,next)&&mirrorCacheLinked(room.id===RIM_MIRROR_CACHE_ROOM?room:next,room.id===RIM_MIRROR_CACHE_ROOM?next:room);
-      const visitedLinenPair=visitedMirrorCachePair||visitedCachePair||visitedPaperPair||visitedWhisperPair||visitedMailbagPair||visitedCopperPair||visitedNegativePair||visitedGlassPair||visitedCoinPair||visitedPalmPair||visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
+      const visitedKilnCachePair=this.authoredRouteScenery&&kilnCachePair(room,next)&&kilnCacheLinked(room.id===RIM_KILN_CACHE_ROOM?room:next,room.id===RIM_KILN_CACHE_ROOM?next:room);
+      const visitedShiftCachePair=this.authoredRouteScenery&&shiftCachePair(room,next)&&shiftCacheLinked(room.id===RIM_SHIFT_CACHE_ROOM?room:next,room.id===RIM_SHIFT_CACHE_ROOM?next:room);
+      const visitedLinenPair=visitedShiftCachePair||visitedKilnCachePair||visitedMirrorCachePair||visitedCachePair||visitedPaperPair||visitedWhisperPair||visitedMailbagPair||visitedCopperPair||visitedNegativePair||visitedGlassPair||visitedCoinPair||visitedPalmPair||visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
       const routes = previewOpenings(room, visitedAshtPair||visitedLinenPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({

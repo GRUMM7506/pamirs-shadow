@@ -1,3 +1,16 @@
+import {RIM_WIND_ROAD_ROOM,RIM_WIND_ROAD_GATE} from '../../world/wind-rim-road-route';
+import {windRoadGateFace,windRoadGateProof} from '../../story/expedition-wind-road-route';
+import {RIM_SHIFT_CACHE_ROOM,RIM_SHIFT_CACHE_GATE} from '../../world/shift-rim-cache-route';
+import {shiftCacheGateFace,shiftCacheGateProof} from '../../story/expedition-shift-cache-route';
+import {shiftCacheRockFrame} from '../../gfx/fann-shift-cache';
+import {RIM_SHIFT_END_ROOM,RIM_SHIFT_END_GATE} from '../../world/shift-rim-end-route';
+import {shiftEndGateFace,shiftEndGateProof} from '../../story/expedition-shift-end-route';
+import {RIM_SHIFT_ROAD_ROOM,RIM_SHIFT_ROAD_GATE} from '../../world/shift-rim-road-route';
+import {shiftRoadGateFace,shiftRoadGateProof} from '../../story/expedition-shift-road-route';
+import {RIM_KILN_CACHE_ROOM,RIM_KILN_CACHE_GATE} from '../../world/kiln-rim-cache-route';
+import {kilnCacheGateFace,kilnCacheLinked,kilnCacheDiscovered} from '../../story/expedition-kiln-cache-route';
+import {kilnRoadAllows} from '../../story/expedition-kiln-road-route';
+import {kilnCacheRockFrame} from '../../gfx/ruins-kiln-cache';
 import {RIM_KILN_END_ROOM,RIM_KILN_END_GATE} from '../../world/kiln-rim-end-route';
 import {kilnEndGateFace,kilnEndGateProof} from '../../story/expedition-kiln-end-route';
 import {KILN_ROOM} from '../../world/kiln-route';
@@ -299,7 +312,15 @@ export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
+      if(flag===RIM_WIND_ROAD_GATE){const proof=windRoadGateProof(p.def,p.save,at,getRoom(RIM_WIND_ROAD_ROOM),getRoom('p_track_07'),p.windRoadReturnArrival);if(proof!==undefined)return proof;}
+      if(flag===RIM_KILN_CACHE_GATE){
+        if(!at&&p.def.id===RIM_KILN_CACHE_ROOM)return kilnCacheLinked(p.def,getRoom(RIM_KILN_ROAD_ROOM))&&kilnCacheDiscovered(p.save);
+        const face=kilnCacheGateFace(p.def,at??[0,6],getRoom(RIM_KILN_CACHE_ROOM));if(face!==undefined)return face&&(p.kilnCacheReturnArrival||kilnRoadAllows(p.save));
+      }
       if(flag===RIM_KILN_END_GATE){const v=kilnEndGateProof(p.def,p.save,at,getRoom(RIM_KILN_END_ROOM),getRoom(RIM_KILN_ROAD_ROOM),p.kilnEndReturnArrival);if(v!==undefined)return v;}
+      if(flag===RIM_SHIFT_CACHE_GATE){const v=shiftCacheGateProof(p.def,p.save,at,getRoom(RIM_SHIFT_CACHE_ROOM),getRoom(RIM_SHIFT_ROAD_ROOM),p.shiftCacheReturnArrival,p.shiftCacheSeam?.gateReady);if(v!==undefined||p.def.id===RIM_SHIFT_ROAD_ROOM||p.def.id===RIM_SHIFT_CACHE_ROOM)return v===true;}
+      if(flag===RIM_SHIFT_END_GATE){const v=shiftEndGateProof(p.def,p.save,at,getRoom(RIM_SHIFT_END_ROOM),getRoom(RIM_SHIFT_ROAD_ROOM),p.shiftEndReturnArrival);if(v!==undefined)return v;}
+      if(flag===RIM_SHIFT_ROAD_GATE){const v=shiftRoadGateProof(p.def,p.save,at,getRoom(RIM_SHIFT_ROAD_ROOM),getRoom('k_tools'),p.shiftRoadReturnArrival);if(v!==undefined)return v;}
       if(flag===RIM_KILN_ROAD_GATE){const v=kilnRoadGateProof(p.def,p.save,at,getRoom(RIM_KILN_ROAD_ROOM),getRoom(KILN_ROOM),p.kilnRoadReturnArrival);if(v!==undefined)return v;}
       if(flag===RIM_MIRROR_CACHE_GATE){
         if(!at&&p.def.id===RIM_MIRROR_CACHE_ROOM)return mirrorCacheLinked(p.def,getRoom(RIM_MIRROR_ROAD_ROOM))&&mirrorCacheDiscovered(p.save);
@@ -598,7 +619,12 @@ export class Gate extends Entity {
       const mailbagFace=(this.flag===PAMIR_MAILBAG_ENTRY_GATE||this.flag===PAMIR_MAILBAG_EXIT_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===PAMIR_MAILBAG_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         mailbagGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(PAMIR_MAILBAG_ROOM),getRoom('p_watch_board'),getRoom('p_scree'))!==undefined;
+      const kilnCacheFace=this.flag===RIM_KILN_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&kilnCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_KILN_CACHE_ROOM))!==undefined;
       const kilnEndFace=this.flag===RIM_KILN_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&kilnEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_KILN_END_ROOM))!==undefined;
+      const windRoadFace=this.flag===RIM_WIND_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&windRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_WIND_ROAD_ROOM))!==undefined;
+      const shiftCacheFace=this.flag===RIM_SHIFT_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&shiftCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_SHIFT_CACHE_ROOM))!==undefined;
+      const shiftEndFace=this.flag===RIM_SHIFT_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&shiftEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_SHIFT_END_ROOM))!==undefined;
+      const shiftRoadFace=this.flag===RIM_SHIFT_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&shiftRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_SHIFT_ROAD_ROOM))!==undefined;
       const kilnRoadFace=this.flag===RIM_KILN_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&kilnRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_KILN_ROAD_ROOM))!==undefined;
       const mirrorCacheFace=this.flag===RIM_MIRROR_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&mirrorCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_CACHE_ROOM))!==undefined;
       const mirrorEndFace=this.flag===RIM_MIRROR_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&mirrorEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_END_ROOM))!==undefined;
@@ -611,7 +637,7 @@ export class Gate extends Entity {
       const whisperFace=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===TUGAI_WHISPER_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace||kilnCacheFace||shiftRoadFace||shiftEndFace||shiftCacheFace||windRoadFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -621,6 +647,8 @@ export class Gate extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.flag===RIM_SHIFT_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&shiftCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_SHIFT_CACHE_ROOM))===true){if(this.solid.active)shiftCacheRockFrame(ctx,x,y);return;}
+    if(this.flag===RIM_KILN_CACHE_GATE&&expedition&&!atlas&&!p.rush&&kilnCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_KILN_CACHE_ROOM))===true){if(this.solid.active)kilnCacheRockFrame(ctx,x,y);return;}
     if(this.flag===RIM_MIRROR_CACHE_GATE&&expedition&&!atlas&&!p.rush&&mirrorCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_CACHE_ROOM))===true){if(this.solid.active)mirrorCacheRockFrame(ctx,x,y);return;}
     if(this.flag===RIM_RIDGE_CACHE_GATE&&expedition&&!atlas&&!p.rush&&ridgeCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIDGE_CACHE_ROOM))===true){if(this.solid.active)ridgeCacheRockFace(ctx,x,y);return;}
     this.drawPanel(ctx, p, x, y);
