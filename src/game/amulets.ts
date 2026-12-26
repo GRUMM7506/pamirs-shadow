@@ -1,5 +1,7 @@
 /** Амулеты: пассивные эффекты, ограниченные слоты, продаются торговцем. */
 import type { Play } from './play';
+import {expedition,atlas} from '../world/expedition-mode';
+import type {SaveData} from './save';
 
 export interface AmuletDef {
   id: string;
@@ -27,13 +29,21 @@ export const AMULETS: AmuletDef[] = [
   { id: 'sense', name: 'Чуткий фитиль', desc: 'Рядом с тайником лампа искрит и звенит.', cost: 80, slots: 1, color: '#7dffb0' },
 ];
 
+export const QUIET_WATER_ID='quiet_water';
+export const QUIET_WATER:AmuletDef={id:QUIET_WATER_ID,name:'Тихая вода',desc:'Под водой воздух расходуется медленнее.',cost:0,slots:1,color:'#8edee6'};
+const EXPEDITION_AMULETS=[...AMULETS,QUIET_WATER];
+export const expeditionAmuletMode=(p:Pick<Play,'rush'>)=>expedition&&!atlas&&!p.rush;
+export const amuletCatalog=(extra=false):readonly AmuletDef[]=>extra?EXPEDITION_AMULETS:AMULETS;
+export const ownedAmuletCount=(s:Pick<SaveData,'amulets'>,extra=false)=>amuletCatalog(extra).filter(a=>s.amulets.includes(a.id)).length;
 export function amuletOn(p: Play, id: string): boolean {
+  if(id===QUIET_WATER_ID)return expeditionAmuletMode(p)&&Array.isArray(p.save.amulets)&&p.save.amulets.includes(id)&&Array.isArray(p.save.equipped)&&p.save.equipped.includes(id);
   return p.save.equipped.includes(id);
 }
 
-export function usedSlots(equipped: readonly string[]): number {
+
+export function usedSlots(equipped: readonly string[], extra=false): number {
   let n = 0;
-  for (const id of equipped) n += AMULETS.find((a) => a.id === id)?.slots ?? 0;
+  for (const id of equipped) n += amuletCatalog(extra).find((a) => a.id === id)?.slots ?? 0;
   return n;
 }
 

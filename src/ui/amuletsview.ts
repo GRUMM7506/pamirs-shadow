@@ -3,11 +3,12 @@ import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
-import { AMULETS, usedSlots } from '../game/amulets';
+import { amuletCatalog,expeditionAmuletMode,QUIET_WATER_ID, usedSlots } from '../game/amulets';
 import { navigate, UI } from './frame';
 import type { Modal } from './modal';
 import { drawDivider, drawFramed, drawHints, drawPanel, drawScrim, K, menuItem } from './kit';
 import { drawIcon, icon } from './icons';
+import {t} from './i18n';
 
 export class AmuletView implements Modal {
   done = false;
@@ -16,7 +17,7 @@ export class AmuletView implements Modal {
   constructor(readonly back: () => void) {}
   update(p: Play): void {
     this.t++;
-    const owned = AMULETS.filter((a) => p.save.amulets.includes(a.id));
+    const owned = amuletCatalog(expeditionAmuletMode(p)).filter((a) => p.save.amulets.includes(a.id));
     if (owned.length === 0) {
       this.back();
       return;
@@ -36,7 +37,7 @@ export class AmuletView implements Modal {
         // сняли зерно граната — лишнее сердце уходит вместе с ним
         p.hp = Math.min(p.hp, p.maxHearts);
         sound.sfx('blip', 0.8);
-      } else if (usedSlots(eq) + a.slots <= p.save.slotsMax) {
+      } else if (usedSlots(eq,expeditionAmuletMode(p)) + a.slots <= p.save.slotsMax) {
         eq.push(a.id);
         if (whole) p.hp = p.maxHearts;
         sound.sfx('equip');
@@ -51,21 +52,21 @@ export class AmuletView implements Modal {
   }
   render(ctx: CanvasRenderingContext2D, p: Play): void {
     drawScrim(ctx, 0.7);
-    const owned = AMULETS.filter((a) => p.save.amulets.includes(a.id));
+    const owned = amuletCatalog(expeditionAmuletMode(p)).filter((a) => p.save.amulets.includes(a.id));
     drawPanel(ctx, 30, 18, VIEW_W - 60, VIEW_H - 36, { title: 'Амулеты' });
     // ячейки: занятые светятся золотом
-    const used = usedSlots(p.save.equipped);
+    const used = usedSlots(p.save.equipped,expeditionAmuletMode(p));
     drawText(ctx, 'Ячейки', 48, 30, { color: UI.dim });
     for (let i = 0; i < p.save.slotsMax; i++) drawIcon(ctx, i < used ? 'slotOn' : 'slotOff', 92 + i * 11, 35);
     drawText(ctx, `${used}/${p.save.slotsMax}`, 98 + p.save.slotsMax * 11, 30, { color: UI.teal });
     drawDivider(ctx, 40, 46, VIEW_W - 80);
     // длинный список сжимается, чтобы уместиться в рамку
-    const step = owned.length > 12 ? 13 : 15;
+    const step = owned.length > 14 ? 11 : owned.length > 12 ? 13 : 15;
     owned.forEach((a, i) => {
       const on = p.save.equipped.includes(a.id);
       const y = 54 + i * step;
       drawIcon(ctx, 'amulet', 58, y + 5, on ? { t: a.color, T: a.color } : { t: a.color, T: a.color, g: '#7a6a8a', G: '#3a2e4a' });
-      menuItem(ctx, a.name, 70, y, i === this.sel, { barW: 176, color: on ? UI.text : UI.dim });
+      menuItem(ctx, a.id===QUIET_WATER_ID?t(a.name):a.name, 70, y, i === this.sel, { barW: 176, color: on ? UI.text : UI.dim });
       // цена в ячейках — точками справа
       for (let k = 0; k < a.slots; k++) {
         ctx.fillStyle = on ? K.sel : '#4a3e5a';
@@ -88,8 +89,8 @@ export class AmuletView implements Modal {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       drawFramed(ctx, ic, x + 88 - 16 - 1, 72 + bob, ic.width * 3, ic.height * 3, a.color);
-      drawText(ctx, a.name, x + 88, 116, { align: 'center', color: UI.sel });
-      wrapText(a.desc, 160)
+      drawText(ctx, a.id===QUIET_WATER_ID?t(a.name):a.name, x + 88, 116, { align: 'center', color: UI.sel });
+      wrapText(a.id===QUIET_WATER_ID?t(a.desc):a.desc, 160)
         .slice(0, 3)
         .forEach((l, i) => drawText(ctx, l, x + 88, 130 + i * 11, { align: 'center', color: UI.text }));
       drawText(ctx, `Ячеек: ${a.slots}`, x + 88, 168, { align: 'center', color: UI.dim });

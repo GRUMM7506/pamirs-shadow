@@ -1,4 +1,4 @@
-import { expedition } from '../world/expedition-mode';
+import { expedition,atlas } from '../world/expedition-mode';
 import { cityRoute } from '../game/city-route';
 /** Хардкор: герой погиб, сохранение стёрто. Итог пути — и назад, к титульному экрану. */
 import { UI_W as VIEW_W } from '../config';
@@ -30,7 +30,7 @@ export class GameOver implements Scene {
       ['Где', def ? `${ZONES[def.zone].name} — ${def.name}` : '—'],
       ['Время', formatTime(save.time)],
       route ? ['Комнаты', roomsSeen(save).join('/')] : ['Стражей усыплено', String(save.bosses.length)],
-      route ? ['Маршрут', `${route.step}/${route.total}`] : ['Пройдено', `${completion(save)}%`],
+      route ? ['Маршрут', `${route.step}/${route.total}`] : ['Пройдено', `${completion(save,expedition&&!atlas)}%`],
     ];
   }
   enter(): void {

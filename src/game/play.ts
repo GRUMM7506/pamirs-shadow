@@ -1,3 +1,11 @@
+import {rimMirrorCacheArchitecture} from '../gfx/expedition-lake-mirror-cache';
+import {RIM_MIRROR_CACHE_ROOM,isAuthoredRimMirrorCache} from '../world/mirror-cache-route';
+import {mirrorCachePair,mirrorCacheLinked,mirrorCacheTraversal,mirrorCacheCrossing,mirrorCacheArchive,mirrorCacheDiscovered,mirrorCachePassKey} from '../story/expedition-mirror-cache-route';
+import {RimMirrorCacheTrial,mirrorCacheCurrentDefs,mirrorCacheCurrentAt} from './entities/rim-mirror-cache-trial';
+import {rimMirrorEndArchitecture} from '../gfx/expedition-lake-mirror-end';
+import {RIM_MIRROR_END_ROOM,isAuthoredRimMirrorEnd} from '../world/mirror-end-route';
+import {mirrorEndPair,mirrorEndTraversal,mirrorEndCrossing,mirrorEndArchive} from '../story/expedition-mirror-end-route';
+import {RimMirrorEndTrial} from './entities/rim-mirror-end-trial';
 import {rimMirrorRoadArchitecture} from '../gfx/expedition-lake-mirror-road';
 import {RIM_MIRROR_ROAD_ROOM,isAuthoredRimMirrorRoad} from '../world/mirror-road-route';
 import {mirrorRoadPair,mirrorRoadTraversal,mirrorRoadCrossing,mirrorRoadArchive} from '../story/expedition-mirror-road-route';
@@ -543,7 +551,7 @@ import { Lamb } from './entities/flock';
 import { SavePoint } from './entities/items';
 import { FinaleKeeper } from './entities/finale-keeper';
 import { passKey, roomInfos } from '../ui/worldmap';
-import { amuletOn } from './amulets';
+import { amuletOn,QUIET_WATER_ID,expeditionAmuletMode } from './amulets';
 import { GhostTrail, loadBestGhost, loadTrail, offerBestGhost, saveTrail } from './ghost';
 
 /**
@@ -620,6 +628,8 @@ const AIR_SETTLE = 460;
 
 export class Play implements Scene, PlayerHost {
   /** Synchronous receiving-gate authorization only for an actual paid Moor transfer. */
+  mirrorCacheReturnArrival=false;
+  mirrorEndReturnArrival=false;
   mirrorRoadReturnArrival=false;
   ridgeCacheArrival=false;
   ridgeCacheReturnArrival=false;
@@ -744,6 +754,7 @@ export class Play implements Scene, PlayerHost {
     this.game = game;
     this.save = save;
     restoreGuardianFlags(this.save);
+    if(expedition&&!atlas&&!this.save.amulets.includes(QUIET_WATER_ID))this.save.equipped=this.save.equipped.filter(id=>id!==QUIET_WATER_ID);
     this.slot = slot;
     this.hp = maxHearts(save);
     this.light = save.lightMax;
@@ -806,11 +817,14 @@ export class Play implements Scene, PlayerHost {
     const gust = windGust(this.time);
     return w * gust * (amuletOn(this, 'anchor') ? WIND_ANCHOR : 1);
   }
+  get quietWaterAir(): boolean {return expeditionAmuletMode(this)&&!!this.def&&getRoom(this.def.id)===this.def&&amuletOn(this,QUIET_WATER_ID);}
   get snowPattern(): boolean { return expedition && !atlas && !this.rush && this.save.flags['design:snow'] === 1; }
   get lakeCurrents(): boolean { return expedition && this.def?.zone === 'lake'; }
   get sustainedSwimCurrent(): boolean { return expedition && !atlas && !!this.def && (isAuthoredFannSiphon(this.def)||(!this.rush&&isAuthoredFannSump(this.def))); }
   get plungePool(): boolean { return expedition && !!fallsLayout[this.def?.id]; }
   current(x: number, y: number): number {
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorCache(this.def)){if(!mirrorCacheCurrentDefs(this)||this.map.at(x,y)!==T.WATER)return 0;return mirrorCacheCurrentAt(this.ents.filter((e):e is Current=>e instanceof Current&&e.readable),x,y);}
+
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorRoad(this.def)){
       if(!mirrorRoadCurrentDef(this)||this.map.at(x,y)!==T.WATER)return 0;
       const c=this.ents.find(e=>e instanceof Current&&e.readable);
@@ -833,6 +847,10 @@ export class Play implements Scene, PlayerHost {
   event(e: PlayerEvent, x: number, y: number, dir = 0): void {
     const r = this.rng;
     const dust = mix(this.zone.rock[3], '#c8c0d8', 0.4);
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorCache(this.def)){const a=this.ents.find(e=>e instanceof RimMirrorCacheTrial);if(a instanceof RimMirrorCacheTrial){if(e==='jump')a.recordSurface(this,x,y);else if(e==='djump'||e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a.recordInterruption();}}
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorEnd(this.def)){
+      const a=this.ents.find(e=>e instanceof RimMirrorEndTrial);if(a instanceof RimMirrorEndTrial){if(e==='jump')a.recordFirst(this,x,y);else if(e==='djump')a.recordSecond(this,x,y);else if(e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a.recordInterruption(this);}
+    }
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorRoad(this.def)){
       const a=this.ents.find(e=>e instanceof RimMirrorRoadTrial);
       if(a instanceof RimMirrorRoadTrial){if(e==='jump')a.recordSurface(this,x,y);else if(e==='djump')a.recordSecond(this,x,y);else if(e==='dash'||e==='walljump'||e==='blink'||e==='hook'||e==='pogo'||e==='hazard'||e==='deep')a.recordInterruption(this);}
@@ -1223,6 +1241,8 @@ export class Play implements Scene, PlayerHost {
     const lakeHornRoom=getRoom(LAKE_HORN_ROOM),lakeHornNeighbors={beach:getRoom(BEACH_OVERLOOK_ROOM),bird:birdRoom,wheel:getRoom(CLOUD_WHEEL_ROOM)};
     const chimeNeighbors={chime:getRoom(LAKE_CHIME_ROOM),bird:birdRoom,horn:lakeHornRoom,crown:birdCrown,threads:hornNeighbors.threads,hornNeighbors:lakeHornNeighbors};
     const chimeAddresses=expedition&&!atlas&&!this.rush&&entry==='save'?lakeChimeCheckpoints(this.save,chimeNeighbors):{};
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_MIRROR_CACHE_ROOM&&!mirrorCacheArchive(this.save,getRoom(RIM_MIRROR_CACHE_ROOM),getRoom(RIM_MIRROR_ROAD_ROOM),mirrorRoadArchive(this.save,getRoom(RIM_MIRROR_ROAD_ROOM),chimeNeighbors.chime,!!chimeAddresses[LAKE_CHIME_ROOM])))id=this.save.room=this.save.saveId=RIM_MIRROR_ROAD_ROOM;
+    if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_MIRROR_END_ROOM&&!mirrorEndArchive(this.save,getRoom(RIM_MIRROR_END_ROOM),getRoom(RIM_MIRROR_ROAD_ROOM),mirrorRoadArchive(this.save,getRoom(RIM_MIRROR_ROAD_ROOM),chimeNeighbors.chime,!!chimeAddresses[LAKE_CHIME_ROOM])))id=this.save.room=this.save.saveId=RIM_MIRROR_ROAD_ROOM;
     if(expedition&&!atlas&&!this.rush&&entry==='save'&&id===RIM_MIRROR_ROAD_ROOM&&!mirrorRoadArchive(this.save,getRoom(RIM_MIRROR_ROAD_ROOM),chimeNeighbors.chime,!!chimeAddresses[LAKE_CHIME_ROOM]))id=this.save.room=this.save.saveId=chimeAddresses[LAKE_CHIME_ROOM]?LAKE_CHIME_ROOM:lakeChimeFallback(this.save,getRoom(this.save.saveId),chimeNeighbors);
     const recoverChime=expedition&&!atlas&&!this.rush&&entry==='save'&&id===LAKE_CHIME_ROOM&&!chimeAddresses[LAKE_CHIME_ROOM];
     if(recoverChime)id=this.save.room=this.save.saveId=lakeChimeFallback(this.save,getRoom(this.save.saveId),chimeNeighbors);
@@ -1554,6 +1574,8 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(mirrorCachePair(def,next))return mirrorCacheDiscovered(this.save)&&mirrorCacheTraversal(def,next,this.save);
+        if(mirrorEndPair(def,next))return mirrorEndTraversal(def,next,this.save);
         if(mirrorRoadPair(def,next))return mirrorRoadTraversal(def,next,this.save);
         if(ridgeCachePair(def,next))return ridgeCacheDiscovered(this.save)&&ridgeCacheTraversal(def,next,this.save,this.ridgeCacheSeam?.gateReady);
         if(ridgeEndPair(def,next))return ridgeEndTraversal(def,next,this.save);
@@ -1749,7 +1771,7 @@ export class Play implements Scene, PlayerHost {
       this.ents.push(new UnderLampLetter());
     // The authored gauge has no random foreground crystals or breakable loot:
     // these could light the concealed vault or yield coins at its shut grille.
-    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredAshtWheel(def)||isAuthoredTugaiMoor(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredRimMirrorRoad(def)||isAuthoredRimRidgeCache(def)||isAuthoredRimRidgeEnd(def)||isAuthoredRimRidge(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
+    if(!(expedition&&!atlas&&!this.rush&&(isAuthoredFannSump(def)||isAuthoredAshtWheel(def)||isAuthoredTugaiMoor(def)||isAuthoredTugaiCotton(def)||isAuthoredTugaiNet(def)||isAuthoredLakeDoor(def)||isAuthoredFannWaves(def)||isAuthoredUnderLamp(def)||isAuthoredUnderCut(def)||isAuthoredUnderWaves(def)||isAuthoredRimMirrorCache(def)||isAuthoredRimMirrorEnd(def)||isAuthoredRimMirrorRoad(def)||isAuthoredRimRidgeCache(def)||isAuthoredRimRidgeEnd(def)||isAuthoredRimRidge(def)||isAuthoredSill(def)||isAuthoredOiler(def)||isAuthoredRigger(def)||isAuthoredSpy(def)||isAuthoredVault(def)||isAuthoredRest(def)||isAuthoredKiln(def)||isAuthoredWool(def)||isAuthoredSaltStep(def)||isAuthoredSatchel(def)||isAuthoredShears(def)||isAuthoredCloudPasture(def)||isAuthoredHorn(def)||isAuthoredTea(def))))this.ents.push(...placeProps(this));
     const authoredPeak = expedition && !atlas && !this.rush && isAuthoredPamirPeak(def);
     const roomBossWon = def.boss && (expedition&&!atlas&&!this.rush&&isAuthoredHisorThrone(def)?hisorShadowWon(this.save):authoredPeak ? pamirLeopardWon(this.save)
       : expedition&&!atlas&&!this.rush&&isAuthoredUnderStage(def)?underStageWon(this.save)
@@ -2246,6 +2268,8 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      if(mirrorCachePair(this.def,next)&&!mirrorCacheCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
+      if(mirrorEndPair(this.def,next)&&!mirrorEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(mirrorRoadPair(this.def,next)&&!mirrorRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(ridgeCachePair(this.def,next)&&!ridgeCacheCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE),this.ridgeCacheSeam?.canCross(this))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
       if(ridgeEndPair(this.def,next)&&!ridgeEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE))){b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;}
@@ -2537,7 +2561,8 @@ export class Play implements Scene, PlayerHost {
       const key=hidden.key??passKey(this.def.id,next.id);
       const under=expedition&&!atlas&&!this.rush&&isUnderDropPair(this.def.id,next.id);
       const ridgeCacheHidden=expedition&&!atlas&&!this.rush&&ridgeCachePair(this.def,next)&&key===ridgeCachePassKey();
-      if(!under&&!ridgeCacheHidden)this.save.flags[key]=1;
+      const mirrorCacheHidden=expedition&&!atlas&&!this.rush&&mirrorCachePair(this.def,next)&&key===mirrorCachePassKey();
+      if(!under&&!ridgeCacheHidden&&!mirrorCacheHidden)this.save.flags[key]=1;
       else if((this.save.flags[key]??0)<=0&&
         key===underDropSeamKey(this.def.id===FANN_ROOTS_ROOM?this.def:next,this.def.id===UNDER_DROP_ROOM?this.def:next))
         this.save.flags[key]=1;
@@ -2573,11 +2598,13 @@ export class Play implements Scene, PlayerHost {
     // that cannot already use the old lower Wheel checkpoint. No mill proof.
     const recordLakeWheelArrival=lakeHornBranch==='wheel'&&this.def.id===LAKE_HORN_ROOM&&next.id===CLOUD_WHEEL_ROOM&&dir==='r'&&
       cloudWheelCheckpoint(this.save)!==CLOUD_WHEEL_ROOM&&this.save.flags[LAKE_HORN_WHEEL_ENTERED]!==1;
+    const mirrorCacheMove=expedition&&!atlas&&!this.rush&&mirrorCachePair(this.def,next)&&mirrorCacheLinked(this.def.id===RIM_MIRROR_CACHE_ROOM?this.def:next,this.def.id===RIM_MIRROR_ROAD_ROOM?this.def:next);
+    const mirrorEndInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_MIRROR_END_ROOM&&next.id===RIM_MIRROR_ROAD_ROOM&&mirrorEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const mirrorRoadInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_MIRROR_ROAD_ROOM&&next.id===LAKE_CHIME_ROOM&&mirrorRoadCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const ridgeCacheMove=expedition&&!atlas&&!this.rush&&ridgeCachePair(this.def,next)&&ridgeCacheLinked(this.def.id===RIM_RIDGE_CACHE_ROOM?this.def:next,this.def.id===RIM_RIDGE_ROOM?this.def:next);
     const ridgeEndInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_END_ROOM&&next.id===RIM_RIDGE_ROOM&&ridgeEndCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
     const ridgeInbound=expedition&&!atlas&&!this.rush&&this.def.id===RIM_RIDGE_ROOM&&next.id===AVALANCHE_RIBS_ROOM&&ridgeCrossing(this.def,next,this.save,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE));
-    if(mirrorRoadInbound){
+    if(mirrorCacheMove){const outbound=next.id===RIM_MIRROR_CACHE_ROOM;this.mirrorCacheReturnArrival=!outbound;if(outbound)this.save.flags[mirrorCachePassKey()]=1;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorCacheReturnArrival=false;}if(outbound&&this.slot>=0&&!this.disposablePreview)this.autosave();}else if(mirrorEndInbound){this.mirrorEndReturnArrival=true;try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorEndReturnArrival=false;}}else if(mirrorRoadInbound){
       this.mirrorRoadReturnArrival=true;
       try{this.loadRoom(next.id,{x:nx,y:ny},true);}finally{this.mirrorRoadReturnArrival=false;}
     }else if(ridgeCacheMove){
@@ -3279,7 +3306,7 @@ export class Play implements Scene, PlayerHost {
       const lakeArt=lakeStreet(this.def);
       const base=!atlas&&!this.rush ? shoreFlumeArchitecture(this.def,beachSpyApronArchitecture(this.def,lakeArt)) : lakeArt;
       const birdBase=!atlas&&!this.rush ? birdArchitecture(this.def,getRoom(UPPER_PIER_ROOM),getRoom(BIRD_ROOM),base) : base;
-      const architecture=!atlas&&!this.rush?rimMirrorRoadArchitecture(this.def,getRoom(RIM_MIRROR_ROAD_ROOM),getRoom(LAKE_CHIME_ROOM),chimeArt(doorArt(lakeHornArt(birdBase)))||undefined):birdBase;
+      const architecture=!atlas&&!this.rush?rimMirrorCacheArchitecture(this.def,getRoom(RIM_MIRROR_CACHE_ROOM),getRoom(RIM_MIRROR_ROAD_ROOM),rimMirrorEndArchitecture(this.def,getRoom(RIM_MIRROR_END_ROOM),getRoom(RIM_MIRROR_ROAD_ROOM),rimMirrorRoadArchitecture(this.def,getRoom(RIM_MIRROR_ROAD_ROOM),getRoom(LAKE_CHIME_ROOM),chimeArt(doorArt(lakeHornArt(birdBase)))||undefined)||undefined)||undefined):birdBase;
       return addManualScenery({zid:'lake',seed:hashStr(this.def.id) & 0xffff,items:[],architecture:closetArt(architecture)||undefined},this.def.decorations);
     }
     if (expedition && this.def.zone === 'varzob') {
@@ -3518,6 +3545,11 @@ export class Play implements Scene, PlayerHost {
     if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorRoad(this.def)){
       const a=this.ents.find(e=>e instanceof RimMirrorRoadTrial),c=this.ents.find(e=>e instanceof Current&&e.readable);
       if(a instanceof RimMirrorRoadTrial&&c instanceof Current)a.sampleCurrent(this,c.flow);
+    }
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorEnd(this.def)){const a=this.ents.find(e=>e instanceof RimMirrorEndTrial);if(a instanceof RimMirrorEndTrial)a.sample(this);}
+    if(expedition&&!atlas&&!this.rush&&isAuthoredRimMirrorCache(this.def)){
+      const a=this.ents.find(e=>e instanceof RimMirrorCacheTrial),s=this.ents.find(e=>e instanceof Current&&e.readable&&e.y===28*TILE),d=this.ents.find(e=>e instanceof Current&&e.readable&&e.y===29*TILE);
+      if(a instanceof RimMirrorCacheTrial&&s instanceof Current&&d instanceof Current)a.sampleCurrent(this,s.flow,d.flow,s.t);
     }
     p.update(this);
     this.updateCombat();

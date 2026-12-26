@@ -1,3 +1,5 @@
+import {mirrorCachePair,mirrorCacheLinked} from '../story/expedition-mirror-cache-route';
+import {RIM_MIRROR_CACHE_ROOM} from '../world/mirror-cache-route';
 import {ridgeCachePair,ridgeCacheLinked} from '../story/expedition-ridge-cache-route';
 import {RIM_RIDGE_CACHE_ROOM} from '../world/ridge-cache-route';
 import {paperPair,paperLinked} from '../story/expedition-paper-route';
@@ -397,7 +399,8 @@ export class AdjacentCells {
       const paperBranch=this.authoredRouteScenery?paperPair(room,next):undefined;
       const visitedPaperPair=!!paperBranch&&paperLinked(room.id===FANN_PAPER_ROOM?room:next,room.id===FANN_PAPER_ROOM?next:room,paperBranch);
       const visitedCachePair=this.authoredRouteScenery&&ridgeCachePair(room,next)&&ridgeCacheLinked(room.id===RIM_RIDGE_CACHE_ROOM?room:next,room.id===RIM_RIDGE_CACHE_ROOM?next:room);
-      const visitedLinenPair=visitedCachePair||visitedPaperPair||visitedWhisperPair||visitedMailbagPair||visitedCopperPair||visitedNegativePair||visitedGlassPair||visitedCoinPair||visitedPalmPair||visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
+      const visitedMirrorCachePair=this.authoredRouteScenery&&mirrorCachePair(room,next)&&mirrorCacheLinked(room.id===RIM_MIRROR_CACHE_ROOM?room:next,room.id===RIM_MIRROR_CACHE_ROOM?next:room);
+      const visitedLinenPair=visitedMirrorCachePair||visitedCachePair||visitedPaperPair||visitedWhisperPair||visitedMailbagPair||visitedCopperPair||visitedNegativePair||visitedGlassPair||visitedCoinPair||visitedPalmPair||visitedClosetPair||!!linenBranch&&linenLinked(room.id===VARZOB_LINEN_ROOM?room:next,room.id===VARZOB_LINEN_ROOM?next:room,linenBranch);
       const routes = previewOpenings(room, visitedAshtPair||visitedLinenPair?{...next,secret:false}:next, i, j);
       if (!routes.length) continue;
       this.cells.push({

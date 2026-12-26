@@ -1,3 +1,4 @@
+import {expedition,atlas} from '../world/expedition-mode';
 /**
  * Перенос прогресса на другое устройство: всё, что помнит это устройство, — одной строкой.
  * Сервера у игры нет, поэтому строку несёт сам игрок: ссылкой, кодом из буфера или файлом.
@@ -291,7 +292,7 @@ export interface SlotDiff {
   /** Здешний слот продвинут дальше пришедшего: стоит предупредить. */
   loses: boolean;
 }
-const brief = (s: SaveData | null): SlotDiff['come'] => (s ? { pct: completion(s), time: s.time, room: s.room } : null);
+const brief = (s: SaveData | null): SlotDiff['come'] => (s ? { pct: completion(s,expedition&&!atlas), time: s.time, room: s.room } : null);
 
 /** Что изменится, если принять перенос: по слотам. */
 export function diffBundle(b: Bundle, st: Storage | null = storage()): SlotDiff[] {

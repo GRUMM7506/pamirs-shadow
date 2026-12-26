@@ -1,3 +1,7 @@
+import {RIM_MIRROR_CACHE_LAYOUT as MC} from '../world/mirror-cache-route';
+import {RimMirrorCacheTrial,mirrorCacheTrialMounted} from './entities/rim-mirror-cache-trial';
+import {RIM_MIRROR_END_LAYOUT as ME} from '../world/mirror-end-route';
+import {RimMirrorEndTrial,mirrorEndTrialMounted} from './entities/rim-mirror-end-trial';
 import {RIM_MIRROR_ROAD_LAYOUT as MR} from '../world/mirror-road-route';
 import {RimMirrorRoadTrial,mirrorRoadTrialMounted} from './entities/rim-mirror-road-trial';
 import {RIM_RIDGE_CACHE_LAYOUT as RC} from '../world/ridge-cache-route';
@@ -238,6 +242,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'rimMirrorCacheTrial':
+      return expedition&&!atlas&&!p.rush&&x===MC.control[0]&&y===MC.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorCacheTrial').length===1&&mirrorCacheTrialMounted(p)?new RimMirrorCacheTrial():null;
+    case 'rimMirrorEndTrial':
+      return expedition&&!atlas&&!p.rush&&x===ME.control[0]&&y===ME.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorEndTrial').length===1&&mirrorEndTrialMounted(p)?new RimMirrorEndTrial():null;
     case 'rimMirrorRoadTrial':
       return expedition&&!atlas&&!p.rush&&x===MR.control[0]&&y===MR.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorRoadTrial').length===1&&mirrorRoadTrialMounted(p)?new RimMirrorRoadTrial():null;
     case 'rimRidgeCacheSeam':

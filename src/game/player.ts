@@ -34,6 +34,7 @@ export interface PlayerHost {
   readonly plungePool?: boolean;
   readonly lakeCurrents?: boolean;
   readonly sustainedSwimCurrent?: boolean;
+  readonly quietWaterAir?: boolean;
   /** Надет ли амулет, меняющий движение (например, 'updash'). */
   perk?(id: string): boolean;
   event(e: PlayerEvent, x: number, y: number, dir?: number): void;
@@ -93,6 +94,7 @@ export class Player {
   stateT = 0;
   invuln = 0;
   air: number = MOVE.airMax;
+  private airQuarter=0;
   inWater = false;
   /** Плывёт: в глубокой воде и умеет плавать. Без умения по дну ходят — позы и управление обычные. */
   swimming = false;
@@ -147,6 +149,7 @@ export class Player {
   }
 
   place(x: number, y: number): void {
+    this.airQuarter=0;
     this.body.x = Math.round(x);
     this.body.y = Math.round(y);
     this.body.rx = 0;
@@ -278,13 +281,14 @@ export class Player {
     if (this.inWater && h.has('swim')) {
       const headUnder = map.at(this.cx, b.y + 2) === T.WATER;
       if (headUnder) {
-        this.air--;
+        if(h.quietWaterAir){this.airQuarter+=3;if(this.airQuarter>=4){this.airQuarter-=4;this.air--;}}
+        else {this.airQuarter=0;this.air--;}
         if (this.air <= 0) {
-          this.air = MOVE.airMax;
+          this.air = MOVE.airMax;this.airQuarter=0;
           h.event('drown', this.cx, this.cy);
         }
-      } else this.air = Math.min(MOVE.airMax, this.air + 6);
-    } else this.air = Math.min(MOVE.airMax, this.air + 10);
+      } else {this.airQuarter=0;this.air = Math.min(MOVE.airMax, this.air + 6);}
+    } else {this.airQuarter=0;this.air = Math.min(MOVE.airMax, this.air + 10);}
 
     this.pickAnim(h);
   }
