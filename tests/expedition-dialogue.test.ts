@@ -6,6 +6,8 @@ import { Npc, pickTalk } from '../src/game/entities/npcs';
 import type { Play } from '../src/game/play';
 import { cityQuote, expeditionConversation, expeditionQuestLines } from '../src/story/expedition-dialogue';
 import { lineFour } from '../src/story/line-four';
+import { npcPlace, rafikRoom } from '../src/game/lore';
+import { getRoom } from '../src/world/world';
 
 describe('Цена света: городские собеседники', () => {
   it('завершает Первый рейс в Сомоне после Дева, не заслоняя признание Сафара', () => {
@@ -83,7 +85,11 @@ describe('Цена света: городские собеседники', () =>
 
   it('не начинает горную цепочку после Змея и не теряет песни импортированного сохранения', () => {
     const s = newSave();
-    const p = { save: s, game: { settings: { lang: 'ru' } } } as Play;
+    const tea = getRoom('c_teahouse')!;
+    expect(tea.ents?.some(e => e.type === 'npc' && e.id === 'bobo')).toBe(true);
+    s.room = tea.id;
+    s.visited.push(tea.id);
+    const p = { save: s, def: tea, game: { settings: { lang: 'ru' } } } as Play;
     s.bosses.push('serpent');
     s.flags['boss:serpent'] = 1;
     s.flags['talk:b1'] = 1;
@@ -96,12 +102,23 @@ describe('Цена света: городские собеседники', () =>
       s.bosses.push(boss);
       s.flags['boss:' + boss] = 1;
     }
+    // The six guardian receipt relocates Bobo to the real Hisor gate.
+    const destination = npcPlace(s, 'bobo');
+    expect(destination?.room).toBe('h_gate');
+    p.def = getRoom(destination!.room)!;
+    s.room = p.def.id;
+    s.visited.push(p.def.id);
     expect(pickTalk(p, 'bobo').gift).toEqual({ song: 'last' });
   });
 
   it('реальный селектор сохраняет приоритет поручения и его награду', () => {
     const s = newSave();
-    const p = { save: s, game: { settings: { lang: 'en' } } } as Play;
+    const market = getRoom('c_bazaar')!;
+    expect(rafikRoom(s)).toBe(market.id);
+    expect(market.ents?.some(e => e.type === 'npc' && e.id === 'rafik')).toBe(true);
+    s.room = market.id;
+    s.visited.push(market.id);
+    const p = { save: s, def: market, game: { settings: { lang: 'en' } } } as Play;
     expect(pickTalk(p, 'rafik').key).toBe('talk:r1');
     s.flags['talk:r1'] = 1;
     const letters = pickTalk(p, 'rafik');
@@ -113,6 +130,11 @@ describe('Цена света: городские собеседники', () =>
     s.flags.c_dispatch_done = 1;
     expect(pickTalk(p, 'rafik').key).toBe('talk:expedition:restored');
     s.flags['qi:let_bobo'] = 1;
+    const tea = getRoom('c_teahouse')!;
+    expect(tea.ents?.some(e => e.type === 'npc' && e.id === 'bobo')).toBe(true);
+    p.def = tea;
+    s.room = tea.id;
+    s.visited.push(tea.id);
     const delivery = pickTalk(p, 'bobo');
     expect(delivery.key).toBe('talk:q_let_bobo');
     expect(delivery.gift).toBeDefined();

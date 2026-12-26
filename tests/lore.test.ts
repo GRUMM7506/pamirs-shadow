@@ -94,6 +94,11 @@ describe('лор', () => {
     expect(completion(s)).toBe(99);
     s.visited.push('r_measure_workshop');
     expect(completion(s)).toBe(100);
+    expect(completion(s,true)).toBe(99);
+    s.amulets.push('quiet_water','unknown-id');
+    expect(completion(s)).toBe(100);expect(completion(s,true)).toBe(99);
+    s.amulets.push('warm_clay');
+    expect(completion(s)).toBe(100);expect(completion(s,true)).toBe(100);
   });
   it('песня: семь строк, каждую дарит свой персонаж', () => {
     expect(SONG.length).toBe(7);

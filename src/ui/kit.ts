@@ -357,6 +357,8 @@ export interface ItemOpts {
   twoStep?: boolean;
   /** Без звёздочки (у пункта свой значок). */
   noStar?: boolean;
+  /** Exact 11px row for the fully owned optional Expedition catalog. */
+  compactRow?: boolean;
 }
 
 /**
@@ -373,18 +375,18 @@ export function menuItem(ctx: CanvasRenderingContext2D, text: string, x: number,
   const a = o.alpha ?? 1;
   if (a < 1) ctx.globalAlpha = a;
   if (selected) {
-    const gy = glide(o.key ?? `${Math.round(x)}:${align}`, y) + dy;
+    const gy = (o.compactRow?y:glide(o.key ?? `${Math.round(x)}:${align}`, y)) + dy;
     const bw = o.barW ?? w + 28;
     const bx0 = align === 'center' ? x - bw / 2 : x0 - 14;
-    drawSelBar(ctx, bx0 + dx, bx0 + bw + dx, gy, align === 'center');
+    if(o.compactRow){ctx.save();ctx.beginPath();ctx.rect(bx0+dx,gy,bw,11);ctx.clip();drawSelBar(ctx,bx0+dx,bx0+bw+dx,gy,align==='center');ctx.restore();}else drawSelBar(ctx, bx0 + dx, bx0 + bw + dx, gy, align === 'center');
     if (!o.noStar) drawStar(ctx, (align === 'center' ? x0 - 9 : x0 - 8) + dx, gy + 5);
     if (align === 'center' && !o.noStar) drawStar(ctx, x0 + w + 9 + dx, gy + 5);
   }
   if (o.icon) drawIcon(ctx, o.icon, x0 + 5 + dx, y + 5 + dy, o.disabled ? DIM : undefined);
   const color = o.disabled ? K.faint : selected ? K.sel : (o.color ?? K.text);
-  drawText(ctx, text, x0 + iw + dx, y + dy, { color });
+  drawText(ctx, text, x0 + iw + dx, y + dy, { color, ...(o.compactRow?{shadow:null}:{}) });
   if (a < 1) ctx.globalAlpha = 1;
-  addTap({ x0: x0 - 10, x1: x0 + w, y0: y - 2, y1: y + 10, ax: x, ay: y, sel: selected, twoStep: o.twoStep });
+  addTap({ x0: o.compactRow?(align==='center'?x-(o.barW??w+28)/2:x0-14):x0-10, x1: o.compactRow?(align==='center'?x+(o.barW??w+28)/2:x0-14+(o.barW??w+28)):x0+w, y0: o.compactRow?y:y-2, y1: o.compactRow?y+11:y+10, ax: x, ay: y, sel: selected, twoStep: o.twoStep,...(o.compactRow?{preciseY:true}:{}) });
 }
 
 // ───────────── вкладки, полосы, подсказки ─────────────

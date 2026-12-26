@@ -1,3 +1,7 @@
+import {RIM_KILN_END_LAYOUT as KE} from '../world/kiln-rim-end-route';
+import {RimKilnEndTrial,kilnEndTrialMounted} from './entities/rim-kiln-end-trial';
+import {RIM_KILN_ROAD_LAYOUT as KR} from '../world/kiln-rim-road-route';
+import {RimKilnRoadTrial,kilnRoadTrialMounted} from './entities/rim-kiln-road-trial';
 import {RIM_MIRROR_CACHE_LAYOUT as MC} from '../world/mirror-cache-route';
 import {RimMirrorCacheTrial,mirrorCacheTrialMounted} from './entities/rim-mirror-cache-trial';
 import {RIM_MIRROR_END_LAYOUT as ME} from '../world/mirror-end-route';
@@ -242,6 +246,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'rimKilnEndTrial':
+      return expedition&&!atlas&&!p.rush&&x===KE.control[0]&&y===KE.control[1]&&p.def.ents?.filter(e=>e.type==='rimKilnEndTrial').length===1&&kilnEndTrialMounted(p)?new RimKilnEndTrial(p):null;
+    case 'rimKilnRoadTrial':
+      return expedition&&!atlas&&!p.rush&&x===KR.control[0]&&y===KR.control[1]&&p.def.ents?.filter(e=>e.type==='rimKilnRoadTrial').length===1&&kilnRoadTrialMounted(p)?new RimKilnRoadTrial():null;
     case 'rimMirrorCacheTrial':
       return expedition&&!atlas&&!p.rush&&x===MC.control[0]&&y===MC.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorCacheTrial').length===1&&mirrorCacheTrialMounted(p)?new RimMirrorCacheTrial():null;
     case 'rimMirrorEndTrial':

@@ -1,3 +1,7 @@
+import {RIM_KILN_END_LAYOUT as KILN_END_LAYOUT,RIM_KILN_END_ROOM,RIM_KILN_END_RECEIPT,isAuthoredRimKilnEnd} from './kiln-rim-end-route';
+import {replayKilnEnd,replayKilnEndReturn} from './kiln-end-replay';
+import {RIM_KILN_ROAD_LAYOUT as KILN_ROAD_LAYOUT,RIM_KILN_ROAD_ROOM,RIM_KILN_ROAD_RECEIPT,isAuthoredRimKilnRoad} from './kiln-rim-road-route';
+import {replayKilnRoad,replayKilnRoadReturn} from './kiln-road-replay';
 import {RIM_MIRROR_CACHE_LAYOUT as MIRROR_CACHE_LAYOUT,RIM_MIRROR_CACHE_ROOM,RIM_MIRROR_CACHE_RECEIPT,isAuthoredRimMirrorCache} from './mirror-cache-route';
 import {replayMirrorCache,replayMirrorCacheReturn} from './mirror-cache-replay';
 import {mirrorCachePair,mirrorCacheLinked} from '../story/expedition-mirror-cache-route';
@@ -838,6 +842,18 @@ export function validateWorld(
       if(isAuthoredRimMirrorCache(r.def)&&replayMirrorCache(r.def,parseRoom(r.def).map,new Set<Ability>(['swim','double'])))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_CACHE_RECEIPT,need:['ab:swim','ab:double','flag:boss:nahang'],standAll:[MIRROR_CACHE_LAYOUT.control,MIRROR_CACHE_LAYOUT.claim]});
       else errors.push(`${r.def.id}: скрытый водный маршрут и настоящая сухая посадка не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_KILN_ROAD_ROOM){
+      const [x,y]=KILN_ROAD_LAYOUT.read;
+      if(isAuthoredRimKilnRoad(r.def)&&replayKilnRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['light'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_KILN_ROAD_RECEIPT,need:['ab:light','flag:boss:bronze'],standAll:[KILN_ROAD_LAYOUT.control,KILN_ROAD_LAYOUT.read]});
+      else errors.push(`${r.def.id}: две реальные тяги и сухие посадки не подтверждены вводом`);
+    }
+    if(r.def.id===RIM_KILN_END_ROOM){
+      const [x,y]=KILN_END_LAYOUT.claim;
+      if(isAuthoredRimKilnEnd(r.def)&&replayKilnEnd(r.def,parseRoom(r.def).map,new Set<Ability>(['light'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_KILN_END_RECEIPT,need:['ab:light','flag:'+RIM_KILN_ROAD_RECEIPT],standAll:[KILN_END_LAYOUT.control,KILN_END_LAYOUT.claim]});
+      else errors.push(`${r.def.id}: два одновременных реальных луча и физическая ниша не подтверждены вводом`);
     }
     for (const e of r.ents) {
       if (sill&&e.type==='sillEchoes') keyItems.push({room:ri,x:e.x,y:e.y,
@@ -1947,6 +1963,26 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if(!mirrorCachePair(d,n))return true;const out=d.id===RIM_MIRROR_ROAD_ROOM;
     return mirrorCacheLinked(out?n:d,out?d:n)&&(!out||(ab.has('swim')&&ab.has('double')&&keys.has('flag:boss:nahang')));
   };
+
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimKilnRoad(r.def))return;
+    const [sx,sy]=KILN_ROAD_LAYOUT.control,[mx,my]=KILN_ROAD_LAYOUT.read;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('light')&&keys.has('flag:boss:bronze')&&from!==undefined&&to!==undefined&&replayKilnRoad(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const kiln=vrooms.findIndex(v=>v.def.id==='r_kiln');
+    const [rx,ry]=KILN_ROAD_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${kiln}|g|18,10,0`);
+    if(kiln>=0&&escape!==undefined&&land!==undefined&&replayKilnRoadReturn(r.def,vrooms[kiln]!.def,ab))g.edge(escape,land);
+  });
+
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimKilnEnd(r.def))return;
+    const [sx,sy]=KILN_END_LAYOUT.control,[mx,my]=KILN_END_LAYOUT.claim;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('light')&&keys.has('flag:'+RIM_KILN_ROAD_RECEIPT)&&from!==undefined&&to!==undefined&&replayKilnEnd(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const road=vrooms.findIndex(v=>v.def.id===RIM_KILN_ROAD_ROOM);
+    const [rx,ry]=KILN_END_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${road}|g|41,10,0`);
+    if(road>=0&&escape!==undefined&&land!==undefined&&replayKilnEndReturn(r.def,vrooms[road]!.def,ab))g.edge(escape,land);
+  });
 
   // прогулка влево/вправо
   for (let n = 0; n < g.refs.length; n++) {

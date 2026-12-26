@@ -31,12 +31,15 @@ export const AMULETS: AmuletDef[] = [
 
 export const QUIET_WATER_ID='quiet_water';
 export const QUIET_WATER:AmuletDef={id:QUIET_WATER_ID,name:'Тихая вода',desc:'Под водой воздух расходуется медленнее.',cost:0,slots:1,color:'#8edee6'};
-const EXPEDITION_AMULETS=[...AMULETS,QUIET_WATER];
+export const WARM_CLAY_ID='warm_clay';
+export const WARM_CLAY:AmuletDef={id:WARM_CLAY_ID,name:'Тёплая глина',desc:'Дольше свет. Не складывается с фитилём.',cost:0,slots:1,color:'#d9a577'};
+export const isExpeditionAmuletId=(id:string)=>id===QUIET_WATER_ID||id===WARM_CLAY_ID;
+const EXPEDITION_AMULETS=[...AMULETS,QUIET_WATER,WARM_CLAY];
 export const expeditionAmuletMode=(p:Pick<Play,'rush'>)=>expedition&&!atlas&&!p.rush;
 export const amuletCatalog=(extra=false):readonly AmuletDef[]=>extra?EXPEDITION_AMULETS:AMULETS;
 export const ownedAmuletCount=(s:Pick<SaveData,'amulets'>,extra=false)=>amuletCatalog(extra).filter(a=>s.amulets.includes(a.id)).length;
 export function amuletOn(p: Play, id: string): boolean {
-  if(id===QUIET_WATER_ID)return expeditionAmuletMode(p)&&Array.isArray(p.save.amulets)&&p.save.amulets.includes(id)&&Array.isArray(p.save.equipped)&&p.save.equipped.includes(id);
+  if(isExpeditionAmuletId(id))return expeditionAmuletMode(p)&&Array.isArray(p.save.amulets)&&p.save.amulets.includes(id)&&Array.isArray(p.save.equipped)&&p.save.equipped.includes(id);
   return p.save.equipped.includes(id);
 }
 

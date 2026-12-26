@@ -14,6 +14,7 @@ import {roomInfos,travelStops} from '../src/ui/worldmap';
 import {WATER_GAUGE_ROOM,waterGaugeCheckpoint} from '../src/world/expedition-water-gauge';
 import {FANN_SALT_LIFT_BRAKE} from '../src/world/fann-salt-lift';
 import {KILN_GATE,KILN_LAYOUT as L,KILN_ROOM} from '../src/world/kiln-route';
+import {RIM_KILN_ROAD_ROOM,RIM_KILN_ROAD_GATE} from '../src/world/kiln-rim-road-route';
 import {SOGD_PUBLIC} from '../src/world/sogd-evacuation';
 import {getRoom} from '../src/world/world';
 import {mask} from './helpers';
@@ -92,9 +93,9 @@ test('only the exact dry pair and actual learned Light admit an empty-charge her
   expect(kilnLinked(k,g)).toBe(true);
   expect(kilnCrossing(g,k,'l',25)).toBe(true);expect(kilnCrossing(g,k,'r',25)).toBe(false);
   expect(kilnCrossing(k,g,'r',8)).toBe(true);expect(kilnCrossing(k,g,'r',11)).toBe(false);
-  expect(roomInfos().get(KILN_ROOM)?.doors.map(d=>d.to)).toEqual([WATER_GAUGE_ROOM]);
+  expect(roomInfos().get(KILN_ROOM)?.doors.map(d=>d.to)).toEqual([RIM_KILN_ROAD_ROOM,WATER_GAUGE_ROOM]);
   expect(travelStops([KILN_ROOM]).some(x=>x.id===KILN_ROOM)).toBe(false);
-  expect(k.rows[0]?.slice(13,17)).toBe('####');
+  expect(k.rows[0]?.slice(13,17)).toBe('....');
   const bad={...g,rows:[...g.rows]};
   bad.rows[24]='#'+bad.rows[24]!.slice(1);
   expect(kilnLinked(k,bad)).toBe(false);
@@ -110,6 +111,7 @@ test('only the exact dry pair and actual learned Light admit an empty-charge her
   r.p.save.abilities.push('light');r.p.light=0;
   expect(gate.isOpen(r.p)).toBe(true);
   r.until(()=>r.p.def.id===KILN_ROOM,75,'left');r.tick(32);
+  const roof=r.p.ents.find(e=>e instanceof Gate&&e.flag===RIM_KILN_ROAD_GATE) as Gate;expect(roof).toBeInstanceOf(Gate);expect(roof.isOpen(r.p)).toBe(false);expect(roof.solid.active).toBe(true);
   expect([r.p.hp,r.p.light,r.p.player.inWater,r.trial().phase]).toEqual([5,0,false,'idle']);
   r.until(()=>r.p.def.id===WATER_GAUGE_ROOM,100,'right');
   expect([r.p.hp,r.p.save.bosses,r.p.save.flags[KILN_STAMP]]).toEqual([5,['dark'],undefined]);
@@ -127,7 +129,8 @@ test('actual Continue verifies a safe dry start, route kit and prior visits, wit
   const r=run(deserialize(serialize(s)));r.p.enter();r.tick(9);
   expect([r.p.def.id,r.p.player.cx/TILE,r.p.player.bottom/TILE,r.p.player.onGround,r.trial().phase])
     .toEqual([KILN_ROOM,L.start[0]+.5,11,true,'idle']);
-  expect(r.p.map.get(13,0)).toBe(T.SOLID);
+  expect(r.p.map.raw(13,0)).toBe(T.EMPTY);
+  const roof=r.p.ents.find(e=>e instanceof Gate&&e.flag===RIM_KILN_ROAD_GATE) as Gate;expect(roof).toBeInstanceOf(Gate);expect(roof.isOpen(r.p)).toBe(false);expect(roof.solid.active).toBe(true);
 },85000);
 
 test('only a new grounded Up starts two actual nonfarmable Crawlers; cancellation and lower retreat clean up',()=>{

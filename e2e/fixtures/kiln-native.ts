@@ -46,7 +46,7 @@ export function kilnPhysical(page:Page,draw=false){
       preview:adjacent?.current?.room.id??null,flash:g.settings.flashes,sound:g.settings.sfx,
       activeLighting:p.lighting,light:p.light,locked:p.lockedDoors,writes:w.__lineSlotWrites,
       saveId:p.save.saveId,flags:{...p.save.flags},visits:[...p.save.visited],coins:p.save.coins,abilities:[...p.save.abilities],
-      futureRim:p.def.id===kiln?tileRect(13,0,4,1).every(t=>t===tile.SOLID):false,
+      futureRim:p.def.id===kiln?tileRect(13,0,4,1):[],
       fakeRim:p.def.ents?.some(e=>e.to===rim)??false,oldRope:p.def.id===gauge&&p.ents.some(e=>'raised'in e),
       boundary:p.def.id===gauge?tileRect(0,23,1,5):p.def.id===kiln?tileRect(89,6,1,5):[],gates,
       generic:p.def.ents?.filter(e=>['save','coins','secret','boss','merchant'].includes(e.type))?.map(e=>e.type)??[]};

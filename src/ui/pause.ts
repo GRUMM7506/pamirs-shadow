@@ -21,7 +21,7 @@ import type { Play } from '../game/play';
 import { ABILITIES } from '../game/player';
 import { ABILITY_INFO } from '../game/entities/items';
 import { BOSS_NAMES } from '../story/bosses';
-import { amuletCatalog,ownedAmuletCount,expeditionAmuletMode,QUIET_WATER_ID, usedSlots } from '../game/amulets';
+import { amuletCatalog,ownedAmuletCount,expeditionAmuletMode,isExpeditionAmuletId, usedSlots } from '../game/amulets';
 import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
 import { BOSS_IDS, completion, roomsSeen, formatTime, HIDDEN_BOSSES, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
 import { SONG, songCount } from '../game/lore';
@@ -350,7 +350,7 @@ export class PauseMenu implements Modal {
         const ay = sy + 33 + (i >> 1) * 11;
         ctx.fillStyle = a.color;
         ctx.fillRect(ax + 1, ay + 3, 3, 3);
-        drawText(ctx, a.id===QUIET_WATER_ID?t(a.name):a.name, ax + 8, ay, { color: UI.text });
+        drawText(ctx, isExpeditionAmuletId(a.id)?t(a.name):a.name, ax + 8, ay, { color: UI.text });
       });
     else {
       // много — значками в ряд, как на экране правил
@@ -417,9 +417,9 @@ export class PauseMenu implements Modal {
       const on = p.save.equipped.includes(a.id);
       const y = 46 + i * step;
       drawIcon(ctx, 'amulet', x + 5, y + (full ? 6 : 5), amuletPal(a.color, on));
-      drawText(ctx, a.id===QUIET_WATER_ID?t(a.name):a.name, x + 14, y, { color: on ? UI.text : UI.dim });
+      drawText(ctx, isExpeditionAmuletId(a.id)?t(a.name):a.name, x + 14, y, { color: on ? UI.text : UI.dim });
       if (on) drawIcon(ctx, 'check', VIEW_W - 30, y + 5);
-      if (full) drawText(ctx, a.id===QUIET_WATER_ID?t(a.desc):a.desc, x + 14, y + 9, { color: '#6a5a8a', shadow: null });
+      if (full) drawText(ctx, isExpeditionAmuletId(a.id)?t(a.desc):a.desc, x + 14, y + 9, { color: '#6a5a8a', shadow: null });
     });
     // сердца, свет, осколки
     drawDivider(ctx, 30, VIEW_H - 36, VIEW_W - 60);

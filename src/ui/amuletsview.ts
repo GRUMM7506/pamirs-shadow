@@ -3,7 +3,7 @@ import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { drawText, wrapText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import type { Play } from '../game/play';
-import { amuletCatalog,expeditionAmuletMode,QUIET_WATER_ID, usedSlots } from '../game/amulets';
+import { amuletCatalog,expeditionAmuletMode,isExpeditionAmuletId, usedSlots } from '../game/amulets';
 import { navigate, UI } from './frame';
 import type { Modal } from './modal';
 import { drawDivider, drawFramed, drawHints, drawPanel, drawScrim, K, menuItem } from './kit';
@@ -61,12 +61,13 @@ export class AmuletView implements Modal {
     drawText(ctx, `${used}/${p.save.slotsMax}`, 98 + p.save.slotsMax * 11, 30, { color: UI.teal });
     drawDivider(ctx, 40, 46, VIEW_W - 80);
     // длинный список сжимается, чтобы уместиться в рамку
+    const compact=owned.length>15;
     const step = owned.length > 14 ? 11 : owned.length > 12 ? 13 : 15;
     owned.forEach((a, i) => {
       const on = p.save.equipped.includes(a.id);
-      const y = 54 + i * step;
+      const y = (compact?50:54) + i * step;
       drawIcon(ctx, 'amulet', 58, y + 5, on ? { t: a.color, T: a.color } : { t: a.color, T: a.color, g: '#7a6a8a', G: '#3a2e4a' });
-      menuItem(ctx, a.id===QUIET_WATER_ID?t(a.name):a.name, 70, y, i === this.sel, { barW: 176, color: on ? UI.text : UI.dim });
+      menuItem(ctx, isExpeditionAmuletId(a.id)?t(a.name):a.name, 70, y, i === this.sel, { barW: 176, color: on ? UI.text : UI.dim, compactRow:compact });
       // цена в ячейках — точками справа
       for (let k = 0; k < a.slots; k++) {
         ctx.fillStyle = on ? K.sel : '#4a3e5a';
@@ -89,8 +90,8 @@ export class AmuletView implements Modal {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
       drawFramed(ctx, ic, x + 88 - 16 - 1, 72 + bob, ic.width * 3, ic.height * 3, a.color);
-      drawText(ctx, a.id===QUIET_WATER_ID?t(a.name):a.name, x + 88, 116, { align: 'center', color: UI.sel });
-      wrapText(a.id===QUIET_WATER_ID?t(a.desc):a.desc, 160)
+      drawText(ctx, isExpeditionAmuletId(a.id)?t(a.name):a.name, x + 88, 116, { align: 'center', color: UI.sel });
+      wrapText(isExpeditionAmuletId(a.id)?t(a.desc):a.desc, 160)
         .slice(0, 3)
         .forEach((l, i) => drawText(ctx, l, x + 88, 130 + i * 11, { align: 'center', color: UI.text }));
       drawText(ctx, `Ячеек: ${a.slots}`, x + 88, 168, { align: 'center', color: UI.dim });
