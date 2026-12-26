@@ -1,3 +1,5 @@
+import {RIM_SHIFT_ROAD_LAYOUT as SR} from '../world/shift-rim-road-route';
+import {RimShiftRoadTrial,shiftRoadTrialMounted} from './entities/rim-shift-road-trial';
 import {RIM_KILN_CACHE_LAYOUT as KC} from '../world/kiln-rim-cache-route';
 import {RimKilnCacheTrial,kilnCacheTrialMounted} from './entities/rim-kiln-cache-trial';
 import {RIM_KILN_END_LAYOUT as KE} from '../world/kiln-rim-end-route';
@@ -248,6 +250,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'rimShiftRoadTrial':
+      return expedition&&!atlas&&!p.rush&&x===SR.control[0]&&y===SR.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftRoadTrial').length===1&&shiftRoadTrialMounted(p)?new RimShiftRoadTrial(p):null;
     case 'rimKilnCacheTrial':
       return expedition&&!atlas&&!p.rush&&x===KC.control[0]&&y===KC.control[1]&&p.def.ents?.filter(e=>e.type==='rimKilnCacheTrial').length===1&&kilnCacheTrialMounted(p)?new RimKilnCacheTrial(p):null;
     case 'rimKilnEndTrial':

@@ -1,3 +1,6 @@
+import {RIM_SHIFT_ROAD_LAYOUT as SHIFT_ROAD_LAYOUT,RIM_SHIFT_ROAD_ROOM,RIM_SHIFT_ROAD_RECEIPT,isAuthoredRimShiftRoad} from './shift-rim-road-route';
+import {replayShiftRoad,replayShiftRoadReturn} from './shift-road-replay';
+import {shiftRoadPair,shiftRoadLinked} from '../story/expedition-shift-road-route';
 import {RIM_KILN_CACHE_LAYOUT as KILN_CACHE_LAYOUT,RIM_KILN_CACHE_ROOM,RIM_KILN_CACHE_RECEIPT,isAuthoredRimKilnCache} from './kiln-rim-cache-route';
 import {replayKilnCache,replayKilnCacheReturn} from './kiln-cache-replay';
 import {kilnCachePair,kilnCacheLinked} from '../story/expedition-kiln-cache-route';
@@ -845,6 +848,12 @@ export function validateWorld(
       if(isAuthoredRimMirrorCache(r.def)&&replayMirrorCache(r.def,parseRoom(r.def).map,new Set<Ability>(['swim','double'])))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_CACHE_RECEIPT,need:['ab:swim','ab:double','flag:boss:nahang'],standAll:[MIRROR_CACHE_LAYOUT.control,MIRROR_CACHE_LAYOUT.claim]});
       else errors.push(`${r.def.id}: скрытый водный маршрут и настоящая сухая посадка не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_SHIFT_ROAD_ROOM){
+      const [x,y]=SHIFT_ROAD_LAYOUT.read,tools=rooms.find(d=>d.id==='k_tools');
+      if(tools&&shiftRoadLinked(r.def,tools)&&replayShiftRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['light','double'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_SHIFT_ROAD_RECEIPT,need:['ab:light','ab:double','flag:fann_echo_addressed'],standAll:[SHIFT_ROAD_LAYOUT.control,SHIFT_ROAD_LAYOUT.read]});
+      else errors.push(`${r.def.id}: два настоящих эха и три двойных прыжка не подтверждены вводом`);
     }
     if(r.def.id===RIM_KILN_ROAD_ROOM){
       const [x,y]=KILN_ROAD_LAYOUT.read;
@@ -1973,6 +1982,23 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     return mirrorCacheLinked(out?n:d,out?d:n)&&(!out||(ab.has('swim')&&ab.has('double')&&keys.has('flag:boss:nahang')));
   };
 
+  const shiftRoadGraphAllows=(d:RoomDef,n:RoomDef,dir:'l'|'r'|'u'|'d',x:number,y:number):boolean=>{
+    if(!shiftRoadPair(d,n))return true;
+    // Return is licensed by the native replay edge, not a generic reverse gate.
+    if(d.id!=='k_tools'||dir!=='d'||!shiftRoadLinked(n,d))return false;
+    const [l,r,e]=SHIFT_ROAD_LAYOUT.tools;
+    return x>=l&&x<=r&&(y===e||y===e+1)&&ab.has('light')&&ab.has('double')&&keys.has('flag:fann_echo_addressed');
+  };
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimShiftRoad(r.def))return;
+    const tools=vrooms.findIndex(v=>v.def.id==='k_tools');if(tools<0||!shiftRoadLinked(r.def,vrooms[tools]!.def))return;
+    const [sx,sy]=SHIFT_ROAD_LAYOUT.control,[mx,my]=SHIFT_ROAD_LAYOUT.read;
+    const from=g.ids.get(`${ri}|g|${sx},${sy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(ab.has('light')&&ab.has('double')&&keys.has('flag:fann_echo_addressed')&&from!==undefined&&to!==undefined&&replayShiftRoad(r.def,parseRoom(r.def).map,ab))g.edge(from,to);
+    const [rx,ry]=SHIFT_ROAD_LAYOUT.start,escape=g.ids.get(`${ri}|g|${rx},${ry},0`),land=g.ids.get(`${tools}|g|18,10,0`);
+    if(escape!==undefined&&land!==undefined&&replayShiftRoadReturn(r.def,vrooms[tools]!.def,ab))g.edge(escape,land);
+  });
+
   vrooms.forEach((r,ri)=>{
     if(!isAuthoredRimKilnRoad(r.def))return;
     const [sx,sy]=KILN_ROAD_LAYOUT.control,[mx,my]=KILN_ROAD_LAYOUT.read;
@@ -2216,7 +2242,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     }
     const n = vrooms[ni]!.def;
     if(ridgeCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
-    if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n))return;
+    if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n)||!shiftRoadGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE)))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
     const hasFlag=(key:string)=>keys.has('flag:'+key);
@@ -2349,7 +2375,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(!ridgeCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2362,7 +2388,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
           if(ridgeCachePair(d,dest))continue; // hidden seam requires the explicit native replay
-          if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest))continue;
+          if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest)||shiftRoadPair(d,dest))continue;
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));
             // Record the actual dry inset edge, never a Shop start node

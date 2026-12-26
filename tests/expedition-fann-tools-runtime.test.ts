@@ -15,6 +15,8 @@ import {FANN_SUMP_ROOM} from '../src/world/fann-sump';
 import {makeFannTools} from '../src/world/expedition-fann-tools';
 import {FANN_PIPE_GATE,FANN_PIPE_LAYOUT as P,FANN_PIPE_ROOM} from '../src/world/fann-pipe';
 import {pipeLinked,pipeGateProof} from '../src/story/expedition-fann-pipe-route';
+import {RIM_SHIFT_ROAD_ROOM,RIM_SHIFT_ROAD_GATE,RIM_SHIFT_ROAD_LAYOUT as R} from '../src/world/shift-rim-road-route';
+import {shiftRoadLinked,shiftRoadTraversal,shiftRoadCrossing,shiftRoadGateProof} from '../src/story/expedition-shift-road-route';
 import {FANN_BELLOWS_ROOM} from '../src/world/fann-bellows';
 import {getRoom} from '../src/world/world';
 import {hasGlyph,wrapText,textWidth} from '../src/gfx/font';
@@ -148,7 +150,23 @@ test('182 exact dry physical pair and ownership, no alternative fake proof or fu
   expect(pipeLinked(pipe,t,'tools')).toBe(true);
   expect(pipeGateProof(t,FANN_PIPE_GATE,cold,[ex,et],{pipe})).toBe(false);
   expect(pipeGateProof(t,FANN_PIPE_GATE,warm,[ex,et],{pipe})).toBe(true);
-  expect(t.rows[16]?.slice(13,17)).toBe('####');
+  // 182's previously reserved inset is now the real 222 shaft. The historical
+  // builder remains sealed, while the live face requires the exact new proof.
+  const oldRim=makeFannTools(true,true,false),road=getRoom(RIM_SHIFT_ROAD_ROOM)!;
+  expect(oldRim.rows[16]?.slice(13,17)).toBe('####');
+  expect(oldRim.ents?.filter(e=>e.flag===RIM_SHIFT_ROAD_GATE)).toEqual([]);
+  expect(t.rows[16]?.slice(13,17)).toBe('....');
+  expect(t.ents?.filter(e=>e.flag===RIM_SHIFT_ROAD_GATE)).toMatchObject([{type:'gate',x:13,y:16,w:4,h:1}]);
+  expect(shiftRoadLinked(road,t)).toBe(true);
+  const full=newSave();full.abilities=['light','double'];full.flags.fann_echo_addressed=1;
+  for(const s of [newSave(),{...full,abilities:['double'] as ('double')[]},{...full,abilities:['light'] as ('light')[]},{...full,flags:{}}]){
+    expect(shiftRoadTraversal(t,road,s)).toBe(false);
+    expect(shiftRoadGateProof(t,s,[R.tools[0],R.tools[2]],road,t)).toBe(false);
+    expect(shiftRoadCrossing(road,t,s,'u',44,-1)).toBe(true);
+  }
+  expect(shiftRoadGateProof(t,full,[R.tools[0],R.tools[2]],road,t)).toBe(true);
+  expect(shiftRoadCrossing(t,road,full,'d',14,17)).toBe(true);
+  expect(shiftRoadCrossing(t,road,full,'d',17,17)).toBe(false);
   expect(t.ents?.filter(e=>e.type==='save')).toEqual([]);
 });
 
