@@ -77,7 +77,7 @@ function bendAndLaunch(j:TugaiWalker,limb:number,bend:number,to:number,floor:num
   expect(j.foot(),j.status()).toBe(floor);
 }
 function toLoft(j:TugaiWalker){
-  j.jump(74.5,25);bendAndLaunch(j,0,44,71,17,26);
+  j.jump(74.5,25);bendAndLaunch(j,0,44,71,17,16);
   j.walk(70.9);j.jump(69,14);j.walk(69.2);bendAndLaunch(j,1,44,75.5,6);
 }
 test('Камыш: созревший изгиб поднимает на помост без новых способностей; спуск свободный',()=>{
@@ -166,7 +166,7 @@ test('Ива: затишье, укрытия за корнями и воздух
   expect(j.p.hp).toBe(5);j.jump(55,39);j.walk(56.3);claim(j,'willow','t_willow',56.3,39);
   j.walk(53.2);j.until(()=>j.p.player.inWater,40,'left');swim(j,52,45.6);swim(j,46.4,46);swim(j,45,38);swim(j,39.4,37.6);breathe(j);
   swim(j,31,38);swim(j,26,45.4);swim(j,20,45);swim(j,19.6,37.4);breathe(j);swim(j,15.5,38);
-  j.until(()=>j.p.player.cy/16<29.6,200,'up');j.jump(15.5,28,30,120);j.jump(18,25);
+  j.until(()=>j.p.player.cy/16<29.33,200,'up');j.jump(15.5,28,30,120);j.jump(18,25);
   expect([j.p.hp,j.p.player.inWater],j.status()).toEqual([5,false]);
 },90000);
 test('Ива: напор сносит только на струе, за корнем вода стоит',()=>{
