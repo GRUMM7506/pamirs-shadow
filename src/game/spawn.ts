@@ -1,3 +1,4 @@
+import {spawnTugaiRework,spawnTugaiSwing} from './entities/tugai-rework';
 import {NeonEndSavePoint,neonEndMounted} from './entities/rim-neon-end';
 import {NeonEndKeeper,neonEndKeeperMounted} from './entities/rim-neon-end-keeper';
 import {RIM_NEON_END_ROOM,RIM_NEON_END_LAYOUT as NE241} from '../world/neon-rim-end-route';
@@ -295,6 +296,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'tugaiRework': return expedition&&!atlas&&!p.rush?spawnTugaiRework(p,def.part,x,y):null;
+    case 'tugaiSwingRoot': return expedition&&!atlas&&!p.rush?spawnTugaiSwing(p,def.index):null;
     case 'rimShiftCacheSeam':
       return expedition&&!atlas&&!p.rush&&x===SC.control[0]&&y===SC.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheSeam').length===1&&shiftCacheSeamMounted(p)?new RimShiftCacheSeam():null;
     case 'rimShiftCacheClaim':

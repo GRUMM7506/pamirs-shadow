@@ -1,3 +1,4 @@
+import {reworkTugai} from './tugai-rework';
 import {TUGAI_WHISPER_ENTRY_GATE,TUGAI_WHISPER_LAYOUT as W} from './whisper-route';
 import { build } from './expedition-build';
 import { TUGAI_CAMP_ROOM } from './expedition-tugai-camp';
@@ -97,12 +98,12 @@ export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false,whisp
     openings.push([l,y,r,y]);
     cuts.push([141,43,144,60],[101,54,146,60],[101,60,109,66]);
   }
-  return build(REED_SEA_ROOM,'Камышовое море',9,5,[...REED_SEA_MASK],{
+  return reworkTugai(build(REED_SEA_ROOM,'Камышовое море',9,5,[...REED_SEA_MASK],{
     piers:[],sealBoundaries:true,openings,blocks:[...earth(cuts),...floor.filter(b=>!poplarLink||b[0]!==137||b[1]!==43),
       ...(poplarLink?[[137,43,140,43],[145,43,146,43],[101,61,102,66],[107,61,109,66]] as Box[]:[]),[119,19,121,23]],
     steps:[...REED_SEA_TREADS,...(poplarLink?REED_POPLAR_TREADS:[])].map(s=>[...s]),
     pockets:[[126,48,129,48],[125,49,131,49],[124,50,131,51]],
     water:[[64,29,77,32],[120,33,129,33]],
   },ents,{zone:'tugai',indoor:false,sceneryDensity:.014,platformRating:4,puzzleRating:2,
-    note:'Сухие берега и тихая нижняя кромка. Шорох в тростнике предупреждает о живом прыгуне.'});
+    note:'Сухие берега и тихая нижняя кромка. Шорох в тростнике предупреждает о живом прыгуне.'}));
 }

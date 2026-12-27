@@ -1,3 +1,4 @@
+import {reworkTugai} from './tugai-rework';
 import {SPOOR_GATE,SPOOR_LAYOUT} from './spoor-route';
 import {build} from './expedition-build';
 import type {EntDef,RoomDef} from './room';
@@ -23,7 +24,7 @@ export function makeWillow(nestLink=false,oxbowLink=false,spoorLink=false):RoomD
     openings.push([sx,st,sx,sb]);
     ents.push({type:'gate',x:sx,y:st,w:1,h:sb-st+1,flag:SPOOR_GATE,style:'shutter'});
   }
-  return build(WILLOW_ROOM,'Ива над омутом',14,15,[...WILLOW_MASK],{
+  return reworkTugai(build(WILLOW_ROOM,'Ива над омутом',14,15,[...WILLOW_MASK],{
     piers:[[1,88,1]],sealBoundaries:true,openings,
     shafts:[
       ...W.banks.map(([l,r,f]):Box=>[l,f-7,r,f-1]),
@@ -35,5 +36,5 @@ export function makeWillow(nestLink=false,oxbowLink=false,spoorLink=false):RoomD
       ...W.roots.treads.map((f):Span=>[rl,rr,f]),
     ],
     water:[[...W.shallows]],
-  },ents,{zone:'tugai',indoor:false,sceneryDensity:0,platformRating:4,puzzleRating:1});
+  },ents,{zone:'tugai',indoor:false,sceneryDensity:0,platformRating:4,puzzleRating:1}));
 }

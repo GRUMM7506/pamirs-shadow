@@ -1,3 +1,4 @@
+import {reworkTugai} from './tugai-rework';
 import {build} from './expedition-build';
 import {TUGAI_POPLARS_LAYOUT as a,TUGAI_POPLARS_MASK as MASK,TUGAI_POPLARS_ROOM as ROOM,TUGAI_POPLAR_PURSES} from './tugai-poplar-route';
 import {CELL_H,CELL_W,type RoomDef} from './room';
@@ -34,7 +35,7 @@ function earth(swampLink:boolean,denLink:boolean,oxbowLink:boolean):Box[]{
 }
 const [l,r,roof]=a.reeds;
 export function makeTugaiPoplars(reedsLink=false,swampLink=false,denLink=false,oxbowLink=false):RoomDef{
-  return build(ROOM,'Туранговая роща',10,9,[...MASK],{
+  return reworkTugai(build(ROOM,'Туранговая роща',10,9,[...MASK],{
     piers:[],sealBoundaries:true,
     blocks:[
       ...earth(swampLink,denLink,oxbowLink),...(denLink?[[8,23,38,23],[1,28,13,28]] as Box[]:[]),...(oxbowLink?[[14,28,33,32],[39,28,42,32]] as Box[]:[[14,28,42,32] as Box]),[43,30,43,32],[64,11,92,13],[54,30,54,32],[55,28,58,32],
@@ -51,5 +52,5 @@ export function makeTugaiPoplars(reedsLink=false,swampLink=false,denLink=false,o
   ],{
     zone:'tugai',indoor:false,sceneryDensity:0,platformRating:4,puzzleRating:1,
     note:'Сухие корни над мелкой грязью; под сводом шорох слышно раньше прыжка.',
-  });
+  }));
 }

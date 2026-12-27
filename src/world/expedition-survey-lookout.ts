@@ -1,3 +1,4 @@
+import {reworkTugai} from './tugai-rework';
 import { TILE } from '../config';
 import { build } from './expedition-build';
 import { POST_BASKET_FLAG,POST_BASKET_ROOM,postBasketCheckpoint } from './expedition-post-basket';
@@ -120,11 +121,11 @@ export function makeSurveyLookout(basketLink=false,campLink=false,forkLink=false
     ents.push({type:'gate',x:l,y,w:r-l+1,h:1,flag:SURVEY_LOOKOUT_FORK_GATE,style:'shutter'});
   }
   const solids=forkLink?rockFloors.map(([l,t,r,b]):Box=>l===2?[2,t,23,b]:[l,t,r,b]):rockFloors;
-  return build(SURVEY_LOOKOUT_ROOM,'Два створа',17,5,[...SURVEY_LOOKOUT_MASK],{
+  return reworkTugai(build(SURVEY_LOOKOUT_ROOM,'Два створа',17,5,[...SURVEY_LOOKOUT_MASK],{
     piers:[],sealBoundaries:true,openings,blocks:[...stone(extra),...solids],
     steps:[...SURVEY_LOOKOUT_TREADS,...(forkLink?SURVEY_LOOKOUT_FORK_TREADS:[])].map(s=>[...s]),
     water:[[a.nearWater[0],a.nearWater[2],a.nearWater[1],a.nearWater[3]],
       [a.oldChannel[0],a.oldChannel[2],a.oldChannel[1],a.oldChannel[3]]],
   },ents,{zone:'tugai',indoor:false,platformRating:3,puzzleRating:2,sceneryDensity:.012,
-    note:'Два сухих створа: сломанная опора и корень у воды, птичий лаз в камыше виден с верхней вышки.'});
+    note:'Два сухих створа: сломанная опора и корень у воды, птичий лаз в камыше виден с верхней вышки.'}));
 }
