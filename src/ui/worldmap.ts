@@ -1,3 +1,5 @@
+import {RIM_CLOUD_END_ROOM} from '../world/cloud-rim-end-route';
+import {cloudEndTravelReady} from '../story/expedition-cloud-end-route';
 import {riverCachePair,riverCacheLinked,riverCachePassKey,riverCacheDiscovered} from '../story/expedition-river-cache-route';
 import {RIM_RIVER_CACHE_ROOM,isAuthoredRimRiverCache} from '../world/river-rim-cache-route';
 import {RIM_RIVER_END_ROOM} from '../world/river-rim-end-route';
@@ -176,6 +178,7 @@ export function travelStops(visited: readonly string[], flags: Record<string, nu
     // short ride into an Expedition samovar whose two gates are both shut.
     if (expedition && !atlas && isAuthoredCaveMouth(info.def) && caveMouthCheckpoint(flags) !== CAVE_MOUTH_ROOM) continue;
     if (expedition && !atlas && isAuthoredFannRoots(info.def) && rootsCheckpoint(flags) !== FANN_ROOTS_ROOM) continue;
+    if(expedition&&!atlas&&info.def.id===RIM_CLOUD_END_ROOM&&!cloudEndTravelReady({visited:[...visited],flags,bosses:[...bosses],abilities:[...abilities]},getRoom))continue;
     if(expedition&&!atlas&&info.def.id===RIM_RIVER_END_ROOM&&!riverEndTravelReady({visited:[...visited],flags,bosses:[...bosses],abilities:[...abilities]},getRoom))continue;
     if(expedition&&!atlas&&info.def.id===RIM_WIND_END_ROOM&&!windEndTravelReady({visited:[...visited],flags,bosses:[...bosses],abilities:[...abilities]},getRoom))continue;
     if(expedition&&!atlas&&info.def.id===SHARIF_ARCH_ROOM&&!sharifArchTravelReady(visited,info.def,getRoom(RESONANCE_LIFT_ROOM)))continue;
@@ -363,7 +366,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       ctx.fillStyle = '#0d0716';
       ctx.fillRect(cx - 1, cy - 1, 1, 1);
       ctx.fillRect(cx + 1, cy - 1, 1, 1);
-    } else if (info.save&&(!expedition||atlas||p.rush||!isAuthoredRimWindEnd(d)||windEndTravelReady(p.save,getRoom))&&(!expedition||atlas||p.rush||d.id!==RIM_RIVER_END_ROOM||riverEndTravelReady(p.save,getRoom))) {
+    } else if (info.save&&(!expedition||atlas||p.rush||!isAuthoredRimWindEnd(d)||windEndTravelReady(p.save,getRoom))&&(!expedition||atlas||p.rush||d.id!==RIM_RIVER_END_ROOM||riverEndTravelReady(p.save,getRoom))&&(!expedition||atlas||p.rush||d.id!==RIM_CLOUD_END_ROOM||cloudEndTravelReady(p.save,getRoom))) {
       // пиала
       ctx.fillStyle = '#ffd46b';
       ctx.fillRect(cx - 2, cy - 1, 5, 2);
