@@ -1,3 +1,10 @@
+import {RimCloudCacheSeam,RimCloudCacheTrial,cloudCacheSeamMounted,cloudCacheTrialMounted} from './entities/rim-cloud-cache';
+import {RIM_CLOUD_CACHE_ROOM,RIM_CLOUD_CACHE_LAYOUT as CC236} from '../world/cloud-rim-cache-route';
+import {CloudEndKeeper,cloudEndKeeperMounted} from './entities/rim-cloud-end-keeper';
+import {RIM_CLOUD_END_ROOM,RIM_CLOUD_END_LAYOUT as CE235} from '../world/cloud-rim-end-route';
+import {CloudEndSavePoint,cloudEndMounted} from './entities/rim-cloud-end';
+import {RimCloudRoadTrial,cloudRoadTrialMounted} from './entities/rim-cloud-road-trial';
+import {RIM_CLOUD_ROAD_LAYOUT as CL} from '../world/cloud-rim-road-route';
 import {RimRiverCacheSeam,RimRiverCacheClaim,riverCacheSeamMounted,riverCacheClaimMounted} from './entities/rim-river-cache';
 import {RIM_RIVER_CACHE_ROOM,RIM_RIVER_CACHE_LAYOUT as RVC} from '../world/river-rim-cache-route';
 import {RIM_RIVER_END_ROOM,RIM_RIVER_END_LAYOUT as RE} from '../world/river-rim-end-route';
@@ -308,8 +315,14 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition&&!atlas&&!p.rush&&x===ME.control[0]&&y===ME.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorEndTrial').length===1&&mirrorEndTrialMounted(p)?new RimMirrorEndTrial():null;
     case 'rimRiverEndFerryman':
       return expedition&&!atlas&&!p.rush&&x===RE.ferryman[0]&&y===RE.ferryman[1]&&riverEndFerrymanMounted(p)?new RiverEndFerryman():null;
+    case 'rimCloudCacheSeam': {const cache=getRoom(RIM_CLOUD_CACHE_ROOM);return expedition&&!atlas&&!p.rush&&x===CC236.control[0]&&y===CC236.control[1]&&p.def.ents?.filter(e=>e.type==='rimCloudCacheSeam').length===1&&cloudCacheSeamMounted(p,cache)?new RimCloudCacheSeam(cache):null;}
+    case 'rimCloudCacheTrial': {const road=getRoom('rim_cloud_road');return expedition&&!atlas&&!p.rush&&x===CC236.belt[0]&&y===CC236.belt[1]&&p.def.ents?.filter(e=>e.type==='rimCloudCacheTrial').length===1&&cloudCacheTrialMounted(p,road)?new RimCloudCacheTrial(p.cloudCacheArrival,road):null;}
     case 'rimRiverCacheSeam': {const cache=getRoom(RIM_RIVER_CACHE_ROOM);return expedition&&!atlas&&!p.rush&&x===RVC.control[0]&&y===RVC.control[1]&&p.def.ents?.filter(e=>e.type==='rimRiverCacheSeam').length===1&&riverCacheSeamMounted(p,cache)?new RimRiverCacheSeam(cache):null;}
     case 'rimRiverCacheClaim': {const road=getRoom('rim_river_road');return expedition&&!atlas&&!p.rush&&x===RVC.claim[0]&&y===RVC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimRiverCacheClaim').length===1&&riverCacheClaimMounted(p,road)?new RimRiverCacheClaim(p.riverCacheArrival,road):null;}
+    case 'rimCloudEndKeeper':
+      return expedition&&!atlas&&!p.rush&&x===CE235.host[0]&&y===CE235.host[1]&&cloudEndKeeperMounted(p)?new CloudEndKeeper():null;
+    case 'rimCloudRoadTrial':
+      return expedition&&!atlas&&!p.rush&&x===CL.control[0]&&y===CL.control[1]&&p.def.ents?.filter(e=>e.type==='rimCloudRoadTrial').length===1&&cloudRoadTrialMounted(p)?new RimCloudRoadTrial():null;
     case 'rimRiverRoadTrial':
       return expedition&&!atlas&&!p.rush&&x===RR.control[0]&&y===RR.control[1]&&p.def.ents?.filter(e=>e.type==='rimRiverRoadTrial').length===1&&riverRoadTrialMounted(p)?new RimRiverRoadTrial():null;
     case 'rimMirrorRoadTrial':
@@ -824,6 +837,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'start':
       return null;
     case 'save':
+      if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_CLOUD_END_ROOM)return x===CE235.samovar[0]&&y===CE235.samovar[1]&&str(def.id,p.def.id)===RIM_CLOUD_END_ROOM&&cloudEndMounted(p)?new CloudEndSavePoint(x,y,RIM_CLOUD_END_ROOM):null;
       if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_RIVER_END_ROOM)return x===RE.samovar[0]&&y===RE.samovar[1]&&str(def.id,p.def.id)===RIM_RIVER_END_ROOM&&riverEndMounted(p)?new RiverEndSavePoint(x,y,RIM_RIVER_END_ROOM):null;
       if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_WIND_END_ROOM)return x===WE.samovar[0]&&y===WE.samovar[1]&&str(def.id,p.def.id)===RIM_WIND_END_ROOM&&windEndMounted(p)?new WindEndSavePoint(x,y,RIM_WIND_END_ROOM):null;
       return new SavePoint(x, y, str(def.id, p.def.id));

@@ -1,3 +1,8 @@
+import {cloudCachePair,cloudCacheLinked,cloudCachePassKey,cloudCacheDiscovered} from '../story/expedition-cloud-cache-route';
+import {RIM_CLOUD_CACHE_ROOM,isAuthoredRimCloudCache} from '../world/cloud-rim-cache-route';
+import {RIM_CLOUD_ROAD_ROOM} from '../world/cloud-rim-road-route';
+import {RIM_CLOUD_END_ROOM} from '../world/cloud-rim-end-route';
+import {cloudEndTravelReady} from '../story/expedition-cloud-end-route';
 import {riverCachePair,riverCacheLinked,riverCachePassKey,riverCacheDiscovered} from '../story/expedition-river-cache-route';
 import {RIM_RIVER_CACHE_ROOM,isAuthoredRimRiverCache} from '../world/river-rim-cache-route';
 import {RIM_RIVER_END_ROOM} from '../world/river-rim-end-route';
@@ -135,6 +140,9 @@ export function roomInfos(): Map<string, RoomInfo> {
           const mirrorCache=expedition&&!atlas&&key===mirrorCachePassKey()&&mirrorCachePair(def,n)&&mirrorCacheLinked(def.id===RIM_MIRROR_CACHE_ROOM?def:n,def.id===RIM_MIRROR_CACHE_ROOM?n:def);
           const kilnCache=expedition&&!atlas&&key===kilnCachePassKey()&&kilnCachePair(def,n)&&kilnCacheLinked(def.id===RIM_KILN_CACHE_ROOM?def:n,def.id===RIM_KILN_CACHE_ROOM?n:def);
           const shiftCache=expedition&&!atlas&&key===shiftCachePassKey()&&shiftCachePair(def,n)&&shiftCacheLinked(def.id===RIM_SHIFT_CACHE_ROOM?def:n,def.id===RIM_SHIFT_CACHE_ROOM?n:def);
+          const cloudPair=expedition&&!atlas&&cloudCachePair(def,n);
+          const cloudCache=cloudPair&&key===cloudCachePassKey()&&cloudCacheLinked(def.id===RIM_CLOUD_CACHE_ROOM?def:n,def.id===RIM_CLOUD_CACHE_ROOM?n:def);
+          if(cloudPair&&!cloudCache)return;
           const riverPair=expedition&&!atlas&&riverCachePair(def,n);
           const riverCache=riverPair&&key===riverCachePassKey()&&riverCacheLinked(def.id===RIM_RIVER_CACHE_ROOM?def:n,def.id===RIM_RIVER_CACHE_ROOM?n:def);
           if(riverPair&&!riverCache)return;
@@ -142,7 +150,7 @@ export function roomInfos(): Map<string, RoomInfo> {
           const courtCache=courtPair&&key===courtCachePassKey()&&courtCacheLinked(def.id===RIM_COURT_CACHE_ROOM?def:n,def.id===RIM_COURT_CACHE_ROOM?n:def);
           if(courtPair&&!courtCache)return;
           const windCache=expedition&&!atlas&&key===windCachePassKey()&&windCachePair(def,n)&&windCacheLinked(def.id===RIM_WIND_CACHE_ROOM?def:n,def.id===RIM_WIND_CACHE_ROOM?n:def);
-          (cache||mirrorCache||kilnCache||shiftCache||windCache||courtCache||riverCache?hidden:into).push({side:b.side,pos,to:n.id,edge,key});
+          (cache||mirrorCache||kilnCache||shiftCache||windCache||courtCache||riverCache||cloudCache?hidden:into).push({side:b.side,pos,to:n.id,edge,key});
         });
       run(open,doors);
       run(veiled,hidden);
@@ -176,6 +184,7 @@ export function travelStops(visited: readonly string[], flags: Record<string, nu
     // short ride into an Expedition samovar whose two gates are both shut.
     if (expedition && !atlas && isAuthoredCaveMouth(info.def) && caveMouthCheckpoint(flags) !== CAVE_MOUTH_ROOM) continue;
     if (expedition && !atlas && isAuthoredFannRoots(info.def) && rootsCheckpoint(flags) !== FANN_ROOTS_ROOM) continue;
+    if(expedition&&!atlas&&info.def.id===RIM_CLOUD_END_ROOM&&!cloudEndTravelReady({visited:[...visited],flags,bosses:[...bosses],abilities:[...abilities]},getRoom))continue;
     if(expedition&&!atlas&&info.def.id===RIM_RIVER_END_ROOM&&!riverEndTravelReady({visited:[...visited],flags,bosses:[...bosses],abilities:[...abilities]},getRoom))continue;
     if(expedition&&!atlas&&info.def.id===RIM_WIND_END_ROOM&&!windEndTravelReady({visited:[...visited],flags,bosses:[...bosses],abilities:[...abilities]},getRoom))continue;
     if(expedition&&!atlas&&info.def.id===SHARIF_ARCH_ROOM&&!sharifArchTravelReady(visited,info.def,getRoom(RESONANCE_LIFT_ROOM)))continue;
@@ -204,6 +213,7 @@ export function worldBounds(): { x0: number; y0: number; x1: number; y1: number 
 export type Known = 'visited' | 'mapped' | null;
 
 export function known(p: Play, def: RoomDef): Known {
+  if(expedition&&!atlas&&!p.rush&&def.id===RIM_CLOUD_CACHE_ROOM)return isAuthoredRimCloudCache(def)&&cloudCacheLinked(def,getRoom(RIM_CLOUD_ROAD_ROOM))&&cloudCacheDiscovered(p.save)?'visited':null;
   if(expedition&&!atlas&&!p.rush&&def.id===RIM_RIVER_CACHE_ROOM)return isAuthoredRimRiverCache(def)&&riverCacheLinked(def,getRoom('rim_river_road'))&&riverCacheDiscovered(p.save)?'visited':null;
   if(expedition&&!atlas&&!p.rush&&def.id===RIM_COURT_CACHE_ROOM)return isAuthoredRimCourtCache(def)&&courtCacheLinked(def,getRoom('rim_court_road'))&&courtCacheDiscovered(p.save)?'visited':null;
   if(expedition&&!atlas&&!p.rush&&isAuthoredRimWindCache(def))return windCacheDiscovered(p.save)?'visited':null;
@@ -289,7 +299,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     };
     // тайные ходы — рыжие перемычки, и только те, которыми уже ходили
     for (const dr of info.hidden) {
-      if(expedition&&!atlas&&!p.rush&&dr.key===riverCachePassKey()){if(!riverCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===courtCachePassKey()){if(!courtCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===windCachePassKey()){if(!windCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===shiftCachePassKey()){if(!shiftCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===kilnCachePassKey()){if(!kilnCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===mirrorCachePassKey()){if(!mirrorCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===ridgeCachePassKey()){if(!ridgeCacheDiscovered(p.save))continue;}else if(under&&isUnderDropPair(d.id,dr.to)){
+      if(expedition&&!atlas&&!p.rush&&dr.key===cloudCachePassKey()){if(!cloudCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===riverCachePassKey()){if(!riverCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===courtCachePassKey()){if(!courtCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===windCachePassKey()){if(!windCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===shiftCachePassKey()){if(!shiftCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===kilnCachePassKey()){if(!kilnCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===mirrorCachePassKey()){if(!mirrorCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===ridgeCachePassKey()){if(!ridgeCacheDiscovered(p.save))continue;}else if(under&&isUnderDropPair(d.id,dr.to)){
         if(dr.key!==underSeam||!underDropPassKnown(p.save.flags,underSeam))continue;
       }else if(!p.save.flags[dr.key??passKey(d.id,dr.to)])continue;
       ctx.fillStyle = MAP_SECRET;
@@ -363,7 +373,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       ctx.fillStyle = '#0d0716';
       ctx.fillRect(cx - 1, cy - 1, 1, 1);
       ctx.fillRect(cx + 1, cy - 1, 1, 1);
-    } else if (info.save&&(!expedition||atlas||p.rush||!isAuthoredRimWindEnd(d)||windEndTravelReady(p.save,getRoom))&&(!expedition||atlas||p.rush||d.id!==RIM_RIVER_END_ROOM||riverEndTravelReady(p.save,getRoom))) {
+    } else if (info.save&&(!expedition||atlas||p.rush||!isAuthoredRimWindEnd(d)||windEndTravelReady(p.save,getRoom))&&(!expedition||atlas||p.rush||d.id!==RIM_RIVER_END_ROOM||riverEndTravelReady(p.save,getRoom))&&(!expedition||atlas||p.rush||d.id!==RIM_CLOUD_END_ROOM||cloudEndTravelReady(p.save,getRoom))) {
       // пиала
       ctx.fillStyle = '#ffd46b';
       ctx.fillRect(cx - 2, cy - 1, 5, 2);

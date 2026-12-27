@@ -1,3 +1,4 @@
+import {cloudEndJournalEntry,cloudEndJournalTabs} from './cloud-end-journal';
 import {riverCacheJournalEntry,riverKeepsakeEntries} from './river-cache-journal';
 import {riverCacheBirdIcon} from '../gfx/tugai-river-cache';
 import {COURT_KEEPSAKE_BAND as CKB,courtKeepsakeCards} from './court-cache-journal';
@@ -139,7 +140,8 @@ export class PauseMenu implements Modal {
         if (back || ok) this.page = 'main';
         break;
       case 'journal': {
-        const tabs = riverCacheJournalEntry(p.save,routeGuidanceEnabled(this.rush),getLang())?6:5;
+        const native=routeGuidanceEnabled(this.rush),lang=getLang();
+        const tabs = 5+Number(!!riverCacheJournalEntry(p.save,native,lang))+Number(!!cloudEndJournalEntry(p.save,native,lang));
         if(this.tab>=tabs)this.tab=tabs-1;
         if (inp.pressed('left')) this.tab = (this.tab + tabs - 1) % tabs;
         if (inp.pressed('right')) this.tab = (this.tab + 1) % tabs;
@@ -446,11 +448,14 @@ export class PauseMenu implements Modal {
   }
   renderJournal(ctx: CanvasRenderingContext2D, p: Play): void {
     drawPanel(ctx, 14, 14, VIEW_W - 28, VIEW_H - 28, { title: t('Журнал') });
-    const bird=riverCacheJournalEntry(p.save,routeGuidanceEnabled(this.rush),getLang()),tabs=bird?6:5;
+    const bird=riverCacheJournalEntry(p.save,routeGuidanceEnabled(this.rush),getLang()),panorama=cloudEndJournalEntry(p.save,routeGuidanceEnabled(this.rush),getLang()),tabs=5+Number(!!bird)+Number(!!panorama);
     if(this.tab>=tabs)this.tab=tabs-1;
-    const labels=[t('Фрески'),'Поручения','Люди','Стражи','Итоги',...(bird?[bird.tab]:[])];
-    const tabIcons:IconName[]=['fresco','quest','people','guard','summary',...(bird?['secret' as const]:[])];
-    drawTabs(ctx,labels,tabIcons,this.tab,20,28,440);
+    const baseLabels=panorama?cloudEndJournalTabs(getLang()):[t('Фрески'),'Поручения','Люди','Стражи','Итоги'];
+    const labels=[...baseLabels,...(bird?[bird.tab]:[]),...(panorama?[panorama.tab]:[])];
+    const tabIcons:IconName[]=['fresco','quest','people','guard','summary',...(bird?['secret' as const]:[]),...(panorama?['map' as const]:[])];
+    // With the panorama, the extra tab uses the same tap centers and text-only
+    // labels, keeping every translated label and selection inside the panel.
+    drawTabs(ctx,labels,panorama?null:tabIcons,this.tab,20,28,440);
     drawDivider(ctx, 24, 46, VIEW_W - 48);
     const s = p.save;
     const LX = 36;
@@ -577,6 +582,12 @@ export class PauseMenu implements Modal {
         drawText(ctx, 'Вне песни', VIEW_W / 2, 164, { align: 'center', color: UI.dim });
         aside.forEach((b, i) => this.bossCard(ctx, s, b, 31 + i * 106, 178));
       }
+    } else if(panorama&&this.tab===(bird?6:5)){
+      drawPanel(ctx,30,58,VIEW_W-60,118,{style:'glass',accent:ZONES.asht.accent,flat:true});
+      drawIcon(ctx,'map',56,86,DIM);
+      drawText(ctx,panorama.title,84,70,{color:UI.sel});
+      drawText(ctx,panorama.thanks,84,90,{color:UI.dim});
+      wrapText(panorama.detail,VIEW_W-100).forEach((line,i)=>drawText(ctx,line,48,116+i*12,{color:UI.text}));
     } else if(this.tab===5&&bird){
       const finds=riverKeepsakeEntries(s,routeGuidanceEnabled(this.rush),getLang())??[];
       finds.forEach((card,i)=>{

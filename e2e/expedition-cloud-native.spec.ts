@@ -45,12 +45,20 @@ test('170 Cloud: unknown address falls back to known dry Shears without creating
   await j.capture(info,'170-stale-archive-recovered-at-existing-Shears');
 });
 
-test('170 Cloud: real archive with Wall and West still leaves Rim stone and cannot preview undiscovered Horn',async({page})=>{
-  const j=await cloudBoot(page,CLOUD,{visited:[STEP,SATCHEL,SHEARS,CLOUD],abilities:['wall','double','dash','swim','pogo','hook','light'],flags:{[WEST]:1,'boss:khurshed':1}});
-  await j.boot();await stepAt(j,CLOUD,28);
+// The roof mouth is an authored opening now, not raw stone. Its dynamic
+// gate physically retains the original closed route unless both new proofs exist.
+for(const missing of ['double','khurshed','none'] as const)test('170 Cloud: real archive roof gate '+missing+' and no preview of undiscovered Horn or Rim',async({page})=>{
+  const fullKit=['wall','double','dash','swim','pogo','hook','light'] as const;
+  const closed=missing!=='none';
+  const j=await cloudBoot(page,CLOUD,{visited:[STEP,SATCHEL,SHEARS,CLOUD],
+    abilities:fullKit.filter(a=>missing!=='double'||a!=='double'),
+    bosses:missing==='khurshed'?[]:['khurshed'],
+    flags:{[WEST]:1,'boss:khurshed':missing==='khurshed'?0:1}});
+  await j.boot();await j.drive([],45);await stepAt(j,CLOUD,28);
   const s=await stepRead(page,[CLOUD_MOUTHS.horn,CLOUD_MOUTHS.rim],true);
-  expect(s.tiles).toEqual([Array(5).fill(T.EMPTY),Array(4).fill(T.SOLID)]);
-  for(let x=103;x<=106;x++)expect(await isApparentCollision(page,[x,0,1,1])).toBe(true);
+  expect(s.tiles).toEqual([Array(5).fill(T.EMPTY),Array(4).fill(T.EMPTY)]);
+  expect(s.gates).toContainEqual({flag:'all:ab:double,boss:khurshed',x:103,y:0,w:4,h:1,closed});
+  for(let x=103;x<=106;x++)expect(await isApparentCollision(page,[x,0,1,1])).toBe(closed);
   expect(s.visits).not.toContain(HORN);expect(s.visits).not.toContain(RIM);
   expect([HORN,RIM]).not.toContain(s.preview);
   await returnShears(j);
