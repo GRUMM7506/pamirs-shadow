@@ -88,6 +88,7 @@ const pier = build(
       text: 'Красный фонарь открывает ворота деревни. К гроту — вниз по сухой кладке.',
     },
     { type: 'coins', key: 'coins:l_pier:deck', x: 66, y: 10, amount: 10 },
+    { type: 'waterlineMark', part: 'post', x: 110, y: 10 },
     ...cache('l_pier:mooring', 5, 24, 6, 35),
   ],
   {

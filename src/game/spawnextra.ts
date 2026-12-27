@@ -59,6 +59,8 @@ import { FifthRating } from './entities/fifth-rating';
 import { isFifthRoom } from '../world/fifth-rating';
 import { PotterBowls } from './entities/potter-bowls';
 import { isBowlMarket } from '../world/potter-bowls';
+import { WaterlineMark } from './entities/waterline-mark';
+import { isWaterlinePier, isWaterlineRock } from '../world/waterline-mark';
 import { TugaiSurvey } from './entities/tugai-survey';
 import { MarketMeasure } from './entities/market-measure';
 import { SogdMemory } from './entities/sogd-memory';
@@ -189,6 +191,12 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       return (part==='tape'||part==='wheel'||part==='lift')&&isFifthRoom(p.def,'scan')?new FifthRating(def.x,def.y,part,p):null;
     }
     case 'potterBowls': return expedition&&!atlas&&!p.rush&&isBowlMarket(p.def)?new PotterBowls():null;
+    case 'waterlineMark': {
+      const part=def.part;
+      if(!expedition||atlas||p.rush)return null;
+      if(part==='post')return isWaterlinePier(p.def)?new WaterlineMark(def.x,def.y,part):null;
+      return (part==='west'||part==='east')&&isWaterlineRock(p.def)?new WaterlineMark(def.x,def.y,part):null;
+    }
     case 'rafikRating':
       return def.part === 'phone' || def.part === 'receipt' || def.part === 'wheel' || def.part === 'route'
         ? new RafikRating(def.x, def.y, def.part, p) : null;

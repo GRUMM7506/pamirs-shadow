@@ -1,3 +1,5 @@
+import {GIFT_WORDS,millSpeaker,millTalk} from '../../story/expedition-mill-return';
+import {WATERLINE_DONE,WATERLINE_START,waterlineSpeaker,waterlineTalk} from '../../story/expedition-waterline';
 import {CLOSET_UMED_LINES} from '../../story/expedition-asht-closet';
 import {closetDiscovered} from '../../story/expedition-asht-closet-route';
 import {ASHT_CAMP_WORDS,ashtCampLines,ashtSaltLinked} from '../../story/expedition-asht-camp';
@@ -38,7 +40,7 @@ import { sound } from '../../audio/sound';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { FRESCOES, LAMB_IDS, NPCS, SONG, songCount, type FrescoDef, type Gift, type NpcDef, type Talk } from '../lore';
-import { applyQuestGift, ITEM_NAMES, questById, questTalk, QUEST_TALKS } from '../quests';
+import { applyQuestGift, ITEM_NAMES, questTalk, questTitle, QUEST_TALKS } from '../quests';
 import { prompt } from './items';
 import { markLabel } from '../../ui/labels';
 import { SHOPS } from '../amulets';
@@ -117,6 +119,10 @@ function authoredHalim(p:Play,id:string):boolean {
 }
 function authoredSitora(p: Play, id: string): boolean {
   return id === 'sitora' && expedition && !atlas && !p.rush && !!p.def && isAuthoredExpeditionPier(p.def);
+}
+/** Разговор о ватерлинии записывается только после последней реплики. */
+function waterlineCommit(p:Play,id:string,key:string|null):boolean {
+  return (key===WATERLINE_START||key===WATERLINE_DONE)&&authoredSitora(p,id);
 }
 function authoredVadim(p:Play,id:string):boolean {
   if(id!=='spelunker'||!expedition||atlas||p.rush||!p.def)return false;
@@ -327,7 +333,7 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   }
   if (q)
     return {
-      lines: (expedition ? expeditionFloodTalk(q.id, lang) ?? expeditionQuestLines(q.id, lang) : null) ?? q.lines,
+      lines: (expedition ? expeditionFloodTalk(q.id, lang) ?? expeditionQuestLines(q.id, lang) ?? millTalk(q.id, lang) : null) ?? q.lines,
       gift: q.gift,
       key: 'talk:' + q.id,
     };
@@ -352,6 +358,10 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
         s.flags['q:flood_record'] === 2 && !s.flags['talk:q_flood_after']) {
       const after = QUEST_TALKS.sitora?.find(q => q.id === 'q_flood_after');
       if (after) return {lines: expeditionFloodTalk(after.id, lang) ?? after.lines, key: 'talk:' + after.id};
+    }
+    if (!adapted.key && authoredSitora(p, id)) {
+      const water = waterlineTalk(s, lang);
+      if (water) return water;
     }
     if (id === 'm_lake' && s.flags.l_hold_drained && !s.flags.l_boat_log)
       return {...adapted,gift:{flag:'l_boat_log',shard:true}};
@@ -379,9 +389,10 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
 export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): void {
   if (!g) return;
   const asht=authoredAshtUmed(p,'umed')?ASHT_CAMP_WORDS[p.game.settings.lang]:null;
+  const words=GIFT_WORDS[expedition?p.game.settings.lang:'ru'];
   if (g.coins) {
     p.save.coins += g.coins;
-    p.toastMsg(asht&&g.done===ASHT_WATER_ID?asht.coins:`+${g.coins} монет`, '#ffe9a8');
+    p.toastMsg(asht&&g.done===ASHT_WATER_ID?asht.coins:words.coins(g.coins), '#ffe9a8');
     sound.sfx('coin');
   }
   if (g.light) {
@@ -398,7 +409,7 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
   if (g.heal) {
     p.heal(99);
     p.parts.burst(x, y, 18, '#ff9ab8', 1.6, p.rng, 40, 0, 1, PK.GLOW);
-    if (!g.coins && !g.song) p.toastMsg('Накормили: здоровье полное', '#ff9ab8');
+    if (!g.coins && !g.song) p.toastMsg(words.fed, '#ff9ab8');
     sound.sfx('healed');
   }
   if (g.heart) {
@@ -438,9 +449,9 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
   }
   if (g.quest && fresh) {
     p.questNote = {
-      head: g.quest===ASHT_WATER_ID&&asht?asht.accepted:g.quest==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].newQuest : 'Новое поручение',
+      head: g.quest===ASHT_WATER_ID&&asht?asht.accepted:g.quest==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].newQuest : words.taken,
       name: g.quest===ASHT_WATER_ID&&asht?asht.quest:g.quest==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].quest
-        : expedition && g.quest === 'letters' ? 'Письмо из Депо' : questById(g.quest)?.name ?? g.quest,
+        : expedition && g.quest === 'letters' ? 'Письмо из Депо' : questTitle(g.quest),
       t: 0,
       color: '#9ae8ff',
     };
@@ -448,8 +459,8 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
   }
   if (g.done) {
     p.questNote = {
-      head: g.done===ASHT_WATER_ID&&asht?asht.done:g.done==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].doneQuest : 'Поручение выполнено',
-      name: g.done===ASHT_WATER_ID&&asht?asht.quest:g.done==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].quest : questById(g.done)?.name ?? g.done,
+      head: g.done===ASHT_WATER_ID&&asht?asht.done:g.done==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].doneQuest : words.done,
+      name: g.done===ASHT_WATER_ID&&asht?asht.quest:g.done==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].quest : questTitle(g.done),
       t: 0,
       color: '#ffd46b',
     };
@@ -537,6 +548,7 @@ export class Npc extends Entity {
     this.wasNear = near;
     if (this.greetT > 0) this.greetT--;
     if (this.t % 15 === 0) {
+      if(authoredSitora(p,this.id)&&waterlineCommit(p,this.id,pickTalk(p,this.id).key)){this.news=2;return;}
       if(authoredAshtUmed(p,this.id)||authoredCampNarrator(p,this.id)){
         const talk=pickTalk(p,this.id);
         this.news=talk.key?(talk.key.startsWith('talk:q_')?2:1):0;
@@ -643,7 +655,9 @@ export class Npc extends Entity {
           text: row[lang === 'tg' ? 2 : lang === 'en' ? 3 : 1]!,
         }))
       : t.lines.map(([who, text]) => ({ who, text, speakerName:words?(who==='hero'?words.hero:words.name)
-        :camp?(who==='hero'?camp.hero:who==='alpinist'?camp.madina:camp.bolo):umed?(who==='hero'?umed.hero:umed.name):fold?(who==='hero'?fold.hero:who==='chopon'?fold.davlat:fold.khurshed):undefined }));
+        :camp?(who==='hero'?camp.hero:who==='alpinist'?camp.madina:camp.bolo):umed?(who==='hero'?umed.hero:umed.name):fold?(who==='hero'?fold.hero:who==='chopon'?fold.davlat:fold.khurshed)
+        :authoredHalim(p,this.id)?millSpeaker(who,p.game.settings.lang)
+        :waterlineCommit(p,this.id,t.key)?waterlineSpeaker(who,p.game.settings.lang):undefined }));
     this.openLazy(
       p,
       Promise.all([registerCast(), import('../../ui/dialog')]).then(
@@ -653,7 +667,7 @@ export class Npc extends Entity {
               const farhod=this.id==='astronom'&&authoredObservatory(pl)&&
                 (t.key==='talk:q_observatory_start'||t.key==='talk:q_observatory_done'&&observatoryHasLiveBeacon());
               const ashtFold=authoredFoldTea(pl,this.id)||authoredDavlat(pl,this.id)&&(t.key===ASHT_BROTHER_REPLY_TALK||t.key==='talk:h1');
-              if(!(farhod||ashtFold||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id))||
+              if(!(farhod||ashtFold||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id)||waterlineCommit(pl,this.id,t.key))||
                 pickTalk(pl,this.id).key!==t.key)return;
               pl.save.flags[t.key]=1;
             }

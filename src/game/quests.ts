@@ -41,6 +41,7 @@ import { cityRoute } from './city-route';
 import { getLang } from '../ui/i18n';
 import { FIFTH, FIFTH_REWARD, fifthHint } from '../story/expedition-rating';
 import { STONE, STONE_REWARD, stoneHint, stoneProgress } from '../story/expedition-stone';
+import { WATERLINE, WATERLINE_REWARD, waterlineHint, waterlineProgress } from '../story/expedition-waterline';
 
 const flag = (s: SaveData, k: string): number => s.flags[k] ?? 0;
 const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
@@ -403,6 +404,15 @@ export const EXPEDITION_SIDE_JOURNAL:QuestDef[]=[
       'Дар косаи умумӣ номи Меҳрдод аст. Он назди Заррина бо об барои роҳгузарон меистад.',
       'The shared bowl bears Mehrdod’s name. Zarrina keeps it full of water for travelers.');},
     get reward(){return local(STONE_REWARD+' монет и подпись на чаше',STONE_REWARD+' танга ва имзо дар коса',STONE_REWARD+' coins and a name on the bowl');},
+  },
+  {
+    id:'line',giver:'sitora',known:s=>!atlas&&flag(s,WATERLINE.quest)>0,done:s=>!atlas&&finished(s,'line'),
+    get name(){return local('Старая ватерлиния','Хати кӯҳнаи об','The Old Waterline');},
+    progress:waterlineProgress,hint:waterlineHint,
+    get after(){return local('На свае Пирса две черты. Верхнюю подписала Ситора: «Досюда нас поднимали на руках».',
+      'Дар сутуни Бандар ду хат аст. Болоиро Ситора навишт: «То ин ҷо моро дастбардор карда буданд».',
+      'There are two lines on the pier pile. Sitora worded the top one: "They held us up this high."');},
+    get reward(){return local(WATERLINE_REWARD+' монет и две черты на свае',WATERLINE_REWARD+' танга ва ду хат дар сутун',WATERLINE_REWARD+' coins and two lines on the pile');},
   },
 ];
 

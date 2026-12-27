@@ -68,6 +68,8 @@ export function makeWaterlineRock(woolLink=false,stepLink=false,doorLink=false):
       text:'Ситора отметила прежний уровень на дощечке. Смотри выше нынешней воды: тёмная полоса идёт к оконному своду. Под сводом нырни, за ним — сухой камень.',
       textTg:'Ситора сатҳи пешинаро рӯйи тахтача қайд кардааст. Хати тира аз оби имрӯза боло, то тоқ меравад. Зери тоқ ғӯта зан, он тараф санг хушк аст.',
       textEn:'Sitora marked the old level on a board. Look above today’s water: the dark line reaches the window arch. Dive under it; the far bank is dry.'},
+    {type:'waterlineMark',part:'west',x:43,y:26},
+    {type:'waterlineMark',part:'east',x:68,y:26},
     {type:'current',x:50,y:30,w:12,h:3,flow:.45,readable:true},
     {type:'sign',x:72,y:26,wall:true,
       text:'Тёмная полоса выше нижнего окна. Вода стояла у подоконника: этот дом затопило ещё до обвала. Назад плыви под тем же камнем; к Водомеру — через доски в конце берега.',
