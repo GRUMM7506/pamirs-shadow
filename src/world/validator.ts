@@ -692,6 +692,8 @@ export function validateWorld(
     onReach?: (keys: ReadonlySet<string>, stand: Map<string, Set<string>>) => void;
     /** Сила порыва в ветреных комнатах, доля от ветра комнаты. По умолчанию самый сильный порыв. */
     gust?: number;
+    /** false — разбирать все комнаты заново на каждом шаге (для сверки с повторным использованием). */
+    memo?: boolean;
   } = {},
 ): ValidationReport {
   const errors: string[] = [];
@@ -1341,7 +1343,7 @@ export function validateWorld(
   const startPos = { x: startEnt.x, y: startEnt.y };
   const keys = new Set<Key>();
   const order: string[] = [];
-  let reach = new Set<string>();
+  let reach = new Set<number>();
   let finalGraph: Graph | undefined;
   const pinKey = 'flag:' + W.clear;
   type SoftNode = { description: string; canAct: boolean };
@@ -1357,10 +1359,12 @@ export function validateWorld(
   const sharifOpen = 'flag:' + SHARIF_SHOP_OPEN;
   const canEarnShop = sharifShopPairLinked(rooms.find(r=>r.id===SHARIF_ARCH_ROOM),rooms.find(r=>r.id===SHARIF_SHOP_ROOM),'east');
   const stages = 1 + new Set([pinKey, ...(canEarnShop?[sharifOpen]:[]), ...keyItems.map(item => item.key), ...lamps.map(lamp => lamp.key)]).size;
+  // Разобранная геометрия живёт ровно одну проверку: набор комнат, ветер и числа движения в ней неизменны.
+  const memo = new StageMemo(vrooms, roomAt, contactPoints, opts.memo ?? true);
   for (let iter = 0; iter < stages; iter++) {
     // Do not retain completed stages while constructing their replacements.
     reach.clear();
-    const graph = buildGraph(vrooms, keys, roomAt, opts.gust ?? WIND_PEAK, contactPoints);
+    const graph = buildGraph(vrooms, keys, roomAt, opts.gust ?? WIND_PEAK, memo);
     const starts = graph.startNodes(startIdx, startPos.x, startPos.y);
     if (!starts.length) {
       errors.push(`Стартовая точка (${startPos.x},${startPos.y}) в комнате ${startId} не стоит на полу`);
@@ -1370,7 +1374,7 @@ export function validateWorld(
     if (opts.onReach) {
       const stand = new Map<string, Set<string>>();
       for (const id of reach) {
-        const r = graph.refs[Number(id)]!;
+        const r = graph.refs[id]!;
         if (r.kind !== 'g') continue;
         const rid = rooms[r.room]!.id;
         if (!stand.has(rid)) stand.set(rid, new Set());
@@ -1389,10 +1393,10 @@ export function validateWorld(
     if (pending) {
       const landed = graph.ids.get(pending.landing);
       reportSoftlocks(pending.iter, pending.had, pending.soft,
-        keys.has(pinKey) && landed !== undefined && reach.has(String(landed)) && back.has(String(landed)));
+        keys.has(pinKey) && landed !== undefined && reach.has(landed) && back.has(landed));
       pending = undefined;
     }
-    const action = !keys.has(pinKey) && graph.watchPin && reach.has(String(graph.watchPin.from)) ? graph.watchPin : undefined;
+    const action = !keys.has(pinKey) && graph.watchPin && reach.has(graph.watchPin.from) ? graph.watchPin : undefined;
     let gained = false;
     if (action) {
       // Evaluate this irreversible pin as its own stage, never together with
@@ -1402,7 +1406,7 @@ export function validateWorld(
       order.push(`${pinKey} (${rooms[graph.roomOf(action.from)]!.id})`);
       gained = true;
     } else {
-      if(canEarnShop&&!keys.has(sharifOpen)&&[...graph.sharifEastOrigins].some(n=>reach.has(String(n)))) {
+      if(canEarnShop&&!keys.has(sharifOpen)&&[...graph.sharifEastOrigins].some(n=>reach.has(n))) {
         keys.add(sharifOpen);
         order.push(`${sharifOpen} (${SHARIF_SHOP_ROOM})`);
         gained=true;
@@ -1482,39 +1486,77 @@ export function validateWorld(
 
 type ContactPoint = { room: number; x: number; y: number };
 
-/** Only keys, lamps and collectibles ever query contacts. Store the exact
- * previous y±1 evidence for those positions, indexed by tile rather than by
- * source node. Other swept tiles still use the same collision/exit checks. */
-class ContactIndex {
-  private readonly rooms = new Map<number,Map<number,Map<number,Set<number>>>>();
+/** Only keys, lamps and collectibles ever query contacts. Number the exact
+ * previous y±1 evidence cells of those positions once per validation; each
+ * stage then stores its own witnesses. Other swept tiles still use the same
+ * collision/exit checks. */
+class ContactCells {
+  private readonly inside: (Int32Array | undefined)[];
+  /** Points an imported map may place outside its own room. */
+  private readonly outside = new Map<string, number>();
+  count = 0;
 
-  constructor(points: readonly ContactPoint[]) {
-    for (const {room,x,y} of points) {
-      let cols=this.rooms.get(room);
-      if (!cols) this.rooms.set(room, cols=new Map());
-      let rows=cols.get(x);
-      if (!rows) cols.set(x, rows=new Map());
-      for (const t of [y,y-1,y+1]) if (!rows.has(t)) rows.set(t,new Set());
-    }
+  constructor(private readonly rooms: readonly VRoom[], points: readonly ContactPoint[]) {
+    this.inside = rooms.map(() => undefined);
+    for (const { room, x, y } of points)
+      for (const t of [y, y - 1, y + 1]) {
+        if (this.slot(room, x, t) >= 0) continue;
+        const r = rooms[room]!;
+        if (inRoom(r, x, t)) (this.inside[room] ??= new Int32Array(r.w * r.h))[t * r.w + x] = ++this.count;
+        else this.outside.set(`${room}|${x},${t}`, ++this.count);
+      }
   }
 
-  add(node:number,room:number,x:number,y:number):void {
-    this.rooms.get(room)?.get(x)?.get(y)?.add(node);
-  }
-
-  has(reach:Set<string>,room:number,x:number,y:number):boolean {
-    const rows=this.rooms.get(room)?.get(x);
-    if (!rows) return false;
-    for (const t of [y,y-1,y+1]) {
-      const nodes=rows.get(t);
-      if (nodes) for (const node of nodes) if (reach.has(String(node))) return true;
-    }
-    return false;
+  /** Number of the evidence cell, or −1 when nothing ever asks about it. */
+  slot(room: number, x: number, y: number): number {
+    const r = this.rooms[room]!;
+    if (inRoom(r, x, y)) return (this.inside[room]?.[y * r.w + x] ?? 0) - 1;
+    return this.outside.size ? (this.outside.get(`${room}|${x},${y}`) ?? 0) - 1 : -1;
   }
 }
 
+const inRoom = (r: VRoom, x: number, y: number): boolean =>
+  Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < r.w && y >= 0 && y < r.h;
+
+/** Узлы по клеткам: числовые плоскости вместо строк на каждый узел. Строковый ключ остаётся для точечных запросов. */
+const NODE_PLANES = ['g', 'air', 'up', 's', 'a', 'post'] as const;
+class NodeIds {
+  private readonly planes: (Int32Array | undefined)[] = [];
+  private readonly outside = new Map<string, number>();
+
+  constructor(private readonly rooms: readonly VRoom[]) {}
+
+  private plane(kind: NodeRef['kind'], side: number): number {
+    if (kind === 'w') return side === -1 ? 6 : side === 1 ? 7 : -1;
+    return side === 0 ? NODE_PLANES.indexOf(kind) : -1;
+  }
+  find(room: number, kind: NodeRef['kind'], x: number, y: number, side: number): number | undefined {
+    const r = this.rooms[room], p = this.plane(kind, side);
+    if (!r || p < 0 || !inRoom(r, x, y)) return this.outside.get(`${room}|${kind}|${x},${y},${side}`);
+    const v = this.planes[room * 8 + p]?.[y * r.w + x];
+    return v ? v - 1 : undefined; // в плоскости номер + 1: ноль — «узла нет»
+  }
+  add(room: number, kind: NodeRef['kind'], x: number, y: number, side: number, id: number): void {
+    const r = this.rooms[room]!, p = this.plane(kind, side);
+    if (p < 0 || !inRoom(r, x, y)) this.outside.set(`${room}|${kind}|${x},${y},${side}`, id);
+    else (this.planes[room * 8 + p] ??= new Int32Array(r.w * r.h))[y * r.w + x] = id + 1;
+  }
+  get(key: string): number | undefined {
+    const [room, kind, at] = key.split('|');
+    const [x, y, side] = at!.split(',');
+    return this.find(Number(room), kind as NodeRef['kind'], Number(x), Number(y), Number(side));
+  }
+  has(key: string): boolean {
+    return this.get(key) !== undefined;
+  }
+}
+
+interface NodeSet {
+  has(n: number): boolean;
+}
+
 class Graph {
-  ids = new Map<string, number>();
+  readonly ids: NodeIds;
   refs: NodeRef[] = [];
   adj: number[][] = [];
   /**
@@ -1527,25 +1569,27 @@ class Graph {
   hurt: boolean[] = [];
   /** Узел-источник для назначения home новым узлам. */
   ctx = -1;
-  private readonly contacted: ContactIndex;
+  /** Для каждой клетки-свидетеля — узлы, чей путь через неё проходит. */
+  private readonly witnesses: number[][];
 
-  constructor(contacts:readonly ContactPoint[]) { this.contacted=new ContactIndex(contacts); }
+  constructor(rooms: readonly VRoom[], private readonly contacts: ContactCells) {
+    this.ids = new NodeIds(rooms);
+    this.witnesses = Array.from({ length: contacts.count }, () => []);
+  }
   count = 0;
   watchPin?: { from: number; landing: string };
   readonly sharifEastOrigins = new Set<number>();
 
   node(room: number, kind: NodeRef['kind'], x: number, y: number, side = 0): number {
-    const k = `${room}|${kind}|${x},${y},${side}`;
-    let id = this.ids.get(k);
-    if (id === undefined) {
-      id = this.refs.length;
-      this.ids.set(k, id);
-      this.refs.push({ room, kind, x, y, side });
-      this.home.push(kind === 'g' || kind === 'air' || kind === 'up' || this.ctx < 0 ? id : this.home[this.ctx]!);
-      this.hurt.push(false);
-      this.adj.push([]);
-      this.count++;
-    }
+    const known = this.ids.find(room, kind, x, y, side);
+    if (known !== undefined) return known;
+    const id = this.refs.length;
+    this.ids.add(room, kind, x, y, side, id);
+    this.refs.push({ room, kind, x, y, side });
+    this.home.push(kind === 'g' || kind === 'air' || kind === 'up' || this.ctx < 0 ? id : this.home[this.ctx]!);
+    this.hurt.push(false);
+    this.adj.push([]);
+    this.count++;
     return id;
   }
   edge(a: number, b: number): void {
@@ -1560,8 +1604,8 @@ class Graph {
     this.hurt[n] = true;
   }
   /** Общий узел: своей опоры для возврата у него нет (стена, вода, якорь, воздух под настилом). */
-  shared(n: string | number): boolean {
-    return this.home[Number(n)] !== Number(n);
+  shared(n: number): boolean {
+    return this.home[n] !== n;
   }
   /** Общие узлы, из которых можно получить урон с возвратом. */
   hurtShared(): number[] {
@@ -1570,16 +1614,20 @@ class Graph {
     return out;
   }
   touch(n: number, room: number, x: number, y: number): void {
-    this.contacted.add(n, room, x, y);
+    const slot = this.contacts.slot(room, x, y);
+    if (slot >= 0) this.witness(n, slot);
   }
-  roomOf(n: string | number): number {
-    return this.refs[Number(n)]!.room;
+  witness(n: number, slot: number): void {
+    this.witnesses[slot]!.push(n);
   }
-  describe(n: string | number): string {
-    const r = this.refs[Number(n)]!;
+  roomOf(n: number): number {
+    return this.refs[n]!.room;
+  }
+  describe(n: number): string {
+    const r = this.refs[n]!;
     return `${ROOM_NAMES[r.room]} (${r.x},${r.y}) [${r.kind}]`;
   }
-  reachFrom(starts: number[]): Set<string> {
+  reachFrom(starts: number[]): Set<number> {
     const seen = new Set<number>(starts);
     const q = [...starts];
     while (q.length) {
@@ -1589,23 +1637,34 @@ class Graph {
         q.push(m);
       }
     }
-    return new Set([...seen].map(String));
+    return seen;
   }
-  reachToBoth(first:number[], second:number[]):[Set<string>,Set<string>] {
-    const radj: number[][] = this.adj.map(() => []);
-    this.adj.forEach((list, a) => list.forEach((b) => radj[b]!.push(a)));
-    const reach=(targets:number[])=>{
-      const seen=new Set<number>(targets), q=[...targets];
+  /** Откуда можно дойти до first и откуда — до second. Обратные рёбра лежат подряд: по узлам назначения. */
+  reachToBoth(first: number[], second: number[]): [NodeSet, NodeSet] {
+    const at = new Int32Array(this.count + 1);
+    for (const list of this.adj) for (const b of list) at[b + 1]!++;
+    for (let n = 0; n < this.count; n++) at[n + 1]! += at[n]!;
+    const next = at.slice();
+    const from = new Int32Array(at[this.count]!);
+    this.adj.forEach((list, a) => {
+      for (const b of list) from[next[b]!++] = a;
+    });
+    const reach = (targets: number[]): NodeSet => {
+      const seen = new Uint8Array(this.count);
+      const q = [...targets];
+      for (const n of targets) seen[n] = 1;
       while (q.length) {
-        const n=q.pop()!;
-        for (const m of radj[n]!) if (!seen.has(m)) {
-          seen.add(m);
+        const n = q.pop()!;
+        for (let i = at[n]!; i < at[n + 1]!; i++) {
+          const m = from[i]!;
+          if (seen[m]) continue;
+          seen[m] = 1;
           q.push(m);
         }
       }
-      return new Set([...seen].map(String));
+      return { has: (n) => seen[n] === 1 };
     };
-    return [reach(first),reach(second)];
+    return [reach(first), reach(second)];
   }
   startNodes(room: number, x: number, y: number): number[] {
     const id = this.ids.get(`${room}|g|${x},${y},0`);
@@ -1621,24 +1680,28 @@ class Graph {
     }
     return out;
   }
-  touches(reach: Set<string>, room: number, x: number, y: number): boolean {
-    return this.contacted.has(reach, room, x, y);
+  touches(reach: Set<number>, room: number, x: number, y: number): boolean {
+    for (const t of [y, y - 1, y + 1]) {
+      const slot = this.contacts.slot(room, x, t);
+      if (slot >= 0 && this.witnesses[slot]!.some((n) => reach.has(n))) return true;
+    }
+    return false;
   }
 
-  hooked(reach:Set<string>,room:number,x:number,y:number):boolean {
+  hooked(reach:Set<number>,room:number,x:number,y:number):boolean {
     const id=this.ids.get(`${room}|a|${x},${y},0`);
-    return id!==undefined&&reach.has(String(id));
+    return id!==undefined&&reach.has(id);
   }
 
-  deliveredPost(reach:Set<string>,room:number,x:number,y:number):boolean {
+  deliveredPost(reach:Set<number>,room:number,x:number,y:number):boolean {
     const id=this.ids.get(`${room}|post|${x},${y},0`);
-    return id!==undefined&&reach.has(String(id));
+    return id!==undefined&&reach.has(id);
   }
 
-  stands(reach: Set<string>, room: number, x: number, y: number, width = 1): boolean {
+  stands(reach: Set<number>, room: number, x: number, y: number, width = 1): boolean {
     for (let i = 0; i < width; i++) {
       const node = this.ids.get(`${room}|g|${x + i},${y},0`);
-      if (node !== undefined && reach.has(String(node))) return true;
+      if (node !== undefined && reach.has(node)) return true;
     }
     return false;
   }
@@ -1646,7 +1709,160 @@ class Graph {
 
 let ROOM_NAMES: string[] = [];
 
-function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: number) => number, gust: number, contactPoints: readonly ContactPoint[]): Graph {
+/** Разобранная геометрия одной комнаты при одном сочетании способностей, ворот и условных опор. */
+interface RoomState {
+  /** Шаблоны движений. Тот же объект — те же способности, та же сила ветра и те же числа движения. */
+  tpl: Record<StartKind, Template[]>;
+  /** Закрытые ворота, действующие условные опоры и включённые якоря. */
+  signature: string;
+  /** Клетки шва верхних выходов: зависят и от ворот соседа. */
+  seam: Set<number> | undefined;
+  seamKey: string;
+  grid: Uint8Array;
+  /** Та же сетка битами: 1 << клетка; TRACKED — через клетку кто-то проверяет касание. */
+  bits: Uint8Array;
+  /** Опоры вне тайлов, действующие при этих ключах. */
+  extra: Uint8Array;
+  /** Где герой может стоять. */
+  stand: Uint8Array;
+  /** Метка связной воды для каждой клетки; нет воды — нет и таблицы. */
+  water: Int32Array | undefined;
+  /** Записанные пути: `trackKey` → действия над графом. */
+  tracks: Map<number, number[]>;
+}
+
+/** Действия записанного пути. В числе: младшие три бита — вид, остальное — клетка или номер. */
+const TRACK = { stand: 0, water: 1, wallL: 2, wallR: 3, anchor: 4, harm: 5, touch: 6, exit: 7 } as const;
+const EXITS = ['l', 'r', 'u', 'd'] as const;
+const ROCK = 1 << 1, HAZARD = 1 << 2, WATER = 1 << 3, TRACKED = 1 << 5;
+const START_KINDS: readonly StartKind[] = ['ground', 'wallL', 'wallR', 'air', 'airup', 'pop', 'water'];
+
+/**
+ * Что сохраняется между шагами прогрессии внутри ОДНОЙ проверки мира.
+ *
+ * Ключ открывает ворота в одной-двух комнатах, а разбирались заново все. Сетка, опоры, вода и пути по шаблонам
+ * зависят только от тайлов (они неизменны) и от входов, перечисленных в RoomState: шаблоны (способности, ветер),
+ * ворота, условные опоры, якоря, шов. Любой из них изменился — комната разбирается заново. Прежнее состояние
+ * не хранится, поэтому памяти нужно на один экземпляр мира, сколько бы ни было шагов.
+ *
+ * НЕ сохраняются: прогоны настоящего героя (`replay*`: движущиеся платформы, ветровые испытания, сценарные ходы),
+ * переходы между комнатами (`exitTo` — зависят от ключей и соседа), сам граф, его порядок и достижимость.
+ */
+class StageMemo {
+  private readonly rooms: (RoomState | undefined)[];
+  readonly contacts: ContactCells;
+  /** Где у комнаты с вырезом возможен шов: своя клетка, клетка соседа, клетка шва. */
+  readonly seams: { x: number; y: number; ni: number; tx: number; ty: number; at: number }[][];
+  /** Горящие буквы, сквозь которые можно спрыгнуть. */
+  readonly neon: EntDef[][];
+
+  constructor(readonly vrooms: readonly VRoom[], roomAt: (cx: number, cy: number) => number, points: readonly ContactPoint[], readonly reuse: boolean) {
+    this.rooms = vrooms.map(() => undefined);
+    this.contacts = new ContactCells(vrooms, points);
+    this.neon = vrooms.map((r) => r.ents.filter((e) => e.type === 'neon'));
+    this.seams = vrooms.map(({ def: d, w }) => {
+      const out: StageMemo['seams'][number] = [];
+      if (!d.footprint || d.h < 2) return out;
+      for (const b of boundaries(d)) {
+        if (b.dy !== -1 || b.j === 0) continue;
+        const ni = roomAt(d.x + b.i, d.y + b.j - 1);
+        if (ni < 0) continue;
+        const dest = vrooms[ni]!.def;
+        for (let x = b.x; x < b.x + b.length; x++)
+          out.push({ x, y: b.y, ni, tx: x + (d.x - dest.x) * CELL_W, ty: b.y - 1 + (d.y - dest.y) * CELL_H, at: (b.y - 1) * w + x });
+      }
+      return out;
+    });
+  }
+
+  room(ri: number, keys: Set<Key>, tpl: Record<StartKind, Template[]>): RoomState {
+    const r = this.vrooms[ri]!;
+    let signature = '';
+    for (const gate of r.gates) signature += gate.need.some((k) => !keys.has(k)) ? '1' : '0';
+    signature += '|';
+    for (const key of r.extraSupport.values()) if (key !== null) signature += holds(key, keys) ? '1' : '0';
+    signature += '|';
+    for (const a of r.anchors) if (a.requires) signature += keys.has(a.requires) ? '1' : '0';
+    const old = this.rooms[ri];
+    if (this.reuse && old && old.tpl === tpl && old.signature === signature) return old;
+    const grid = passGrid(r, keys);
+    const extra = new Uint8Array(r.w * r.h);
+    for (const [at, key] of r.extraSupport) {
+      const [x, y] = at.split(',').map(Number) as [number, number];
+      if (inRoom(r, x, y) && holds(key, keys)) extra[y * r.w + x] = 1;
+    }
+    return this.rooms[ri] = {
+      tpl, signature, seam: undefined, seamKey: '', grid, extra,
+      bits: grid.map((c, i) => 1 << c | (this.contacts.slot(ri, i % r.w, Math.floor(i / r.w)) >= 0 ? TRACKED : 0)),
+      stand: standGrid(r, grid, extra), water: waterLabels(r, grid), tracks: new Map(),
+    };
+  }
+}
+
+/** Записать действие, если из этой точки его ещё не было. */
+function emit(out: number[], seen: Set<number>, code: number): void {
+  if (seen.has(code)) return;
+  seen.add(code);
+  out.push(code);
+}
+
+/** Биты всех клеток под хитбоксом. За краем комнаты тайлы продолжаются; клетки шва (если задан) не в счёт. */
+function sweep(bits: Uint8Array, w: number, h: number, x0: number, x1: number, y0: number, y1: number, seam?: Set<number>): number {
+  let all = 0;
+  for (let y = y0; y <= y1; y++) {
+    const row = (y < 0 ? 0 : y >= h ? h - 1 : y) * w;
+    for (let x = x0; x <= x1; x++) {
+      if (seam && x >= 0 && x < w && seam.has(y * w + x)) continue;
+      all |= bits[row + (x < 0 ? 0 : x >= w ? w - 1 : x)]!;
+    }
+  }
+  return all;
+}
+
+/** Действует ли условная опора: null — всегда, «!ключ» — пока ключа нет. */
+const holds = (key: Key | null, keys: Set<Key>): boolean =>
+  key === null || (key.startsWith('!') ? !keys.has(key.slice(1)) : keys.has(key));
+
+/** Клетки, где герой стоит: место для тела и опора под ногами. */
+function standGrid(r: VRoom, grid: Uint8Array, extra: Uint8Array): Uint8Array {
+  const out = new Uint8Array(r.w * r.h);
+  for (let y = 0; y < r.h; y++)
+    for (let x = 0; x < r.w; x++) {
+      const i = y * r.w + x;
+      const c0 = grid[i]!;
+      // за краем комнаты тайлы продолжаются (см. Tilemap.get)
+      const c1 = y > 0 ? grid[i - r.w]! : c0;
+      if (!(c0 === 0 || c0 === 4 || c0 === 3) || !(c1 === 0 || c1 === 4)) continue;
+      const under = y + 1 < r.h ? grid[i + r.w]! : c0;
+      if (under === 3) continue;
+      if (under === 1 || under === 4 || (y + 1 < r.h && extra[i + r.w])) out[i] = 1;
+    }
+  return out;
+}
+
+/** Водоёмы: метка связной воды (первая её клетка в порядке чтения) для каждой клетки, −1 — не вода. */
+function waterLabels(r: VRoom, grid: Uint8Array): Int32Array | undefined {
+  if (!grid.includes(3)) return undefined;
+  const lab = new Int32Array(r.w * r.h).fill(-1);
+  const q: number[] = [];
+  for (let start = 0; start < grid.length; start++) {
+    if (lab[start]! >= 0 || grid[start] !== 3) continue;
+    q.push(start);
+    while (q.length) {
+      const i = q.pop()!;
+      if (lab[i]! >= 0 || grid[i] !== 3) continue;
+      lab[i] = start;
+      const x = i % r.w;
+      if (x + 1 < r.w) q.push(i + 1);
+      if (x > 0) q.push(i - 1);
+      if (i + r.w < grid.length) q.push(i + r.w);
+      if (i >= r.w) q.push(i - r.w);
+    }
+  }
+  return lab;
+}
+
+function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: number) => number, gust: number, memo: StageMemo): Graph {
   ROOM_NAMES = vrooms.map((r) => r.def.id);
   const ab = new Set<Ability>();
   for (const k of keys) if (k.startsWith('ab:')) ab.add(k.slice(3) as Ability);
@@ -1662,8 +1878,9 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       (f<21||f>=22&&f<=50?mask('jump'):0)|(f===51?mask('dash'):0),100,'sillLateBurst',0,wind);
     return {...usual,ground:[...usual.ground,late]};
   });
-  const g = new Graph(contactPoints);
-  const grids = vrooms.map((r) => passGrid(r, keys));
+  const g = new Graph(vrooms, memo.contacts);
+  const states = vrooms.map((_r, ri) => memo.room(ri, keys, tplOf[ri]!));
+  const grids = states.map((s) => s.grid);
   const HH = heroH();
 
   const cellAt = (ri: number, x: number, y: number): number => {
@@ -1673,8 +1890,10 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     return grids[ri]![cy * r.w + cx]!;
   };
   const extra = (ri: number, x: number, y: number): boolean => {
-    const key = vrooms[ri]!.extraSupport.get(`${x},${y}`);
-    return key === null || (key !== undefined && (key.startsWith('!') ? !keys.has(key.slice(1)) : keys.has(key)));
+    const r = vrooms[ri]!;
+    if (inRoom(r, x, y)) return states[ri]!.extra[y * r.w + x] === 1;
+    const key = r.extraSupport.get(`${x},${y}`);
+    return key !== undefined && holds(key, keys);
   };
   const support = (ri: number, x: number, y: number): boolean => {
     const c = cellAt(ri, x, y);
@@ -1688,38 +1907,21 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   };
   const standable = (ri: number, x: number, y: number): boolean => {
     const r = vrooms[ri]!;
-    if (x < 0 || x >= r.w || y < 0 || y >= r.h) return false;
-    const c0 = cellAt(ri, x, y);
-    const c1 = cellAt(ri, x, y - 1);
-    if (!(c0 === 0 || c0 === 4 || c0 === 3) || !(c1 === 0 || c1 === 4)) return false;
-    if (c0 === 3 && !ab.has('swim') && cellAt(ri, x, y - 1) === 3) return false;
-    return support(ri, x, y + 1) && cellAt(ri, x, y + 1) !== 3;
+    return inRoom(r, x, y) && states[ri]!.stand[y * r.w + x] === 1;
   };
 
-  // Водоёмы: метка связной воды для каждой клетки
-  const bodies = vrooms.map((r, ri) => {
-    const lab = new Int32Array(r.w * r.h).fill(-1);
-    for (let y0 = 0; y0 < r.h; y0++)
-      for (let x0 = 0; x0 < r.w; x0++) {
-        if (lab[y0 * r.w + x0]! >= 0 || cellAt(ri, x0, y0) !== 3) continue;
-        const q: [number, number][] = [[x0, y0]];
-        while (q.length) {
-          const [x, y] = q.pop()!;
-          if (x < 0 || y < 0 || x >= r.w || y >= r.h) continue;
-          if (lab[y * r.w + x]! >= 0 || cellAt(ri, x, y) !== 3) continue;
-          lab[y * r.w + x] = y0 * r.w + x0;
-          q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
-        }
-      }
-    return lab;
-  });
-  const swimNode = (ri: number, x: number, y: number): number => {
+  /** Клетка-представитель водоёма, которому принадлежит клетка. */
+  const waterCell = (ri: number, x: number, y: number): number => {
     const r = vrooms[ri]!;
     const cx = Math.max(0, Math.min(r.w - 1, x));
     const cy = Math.max(0, Math.min(r.h - 1, y));
-    const rep = bodies[ri]![cy * r.w + cx]!;
-    if (rep < 0) return g.node(ri, 's', cx, cy);
-    return g.node(ri, 's', rep % r.w, Math.floor(rep / r.w));
+    const rep = states[ri]!.water?.[cy * r.w + cx] ?? -1;
+    return rep < 0 ? cy * r.w + cx : rep;
+  };
+  const swimNode = (ri: number, x: number, y: number): number => {
+    const { w } = vrooms[ri]!;
+    const rep = waterCell(ri, x, y);
+    return g.node(ri, 's', rep % w, Math.floor(rep / w));
   };
 
   // Узлы стояния
@@ -2480,45 +2682,61 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
 
   // Mirror openSeams for upward jumps into an inset cell. A single row
   // must admit the head before the player's centre crosses the seam.
-  const upperSeams = vrooms.map(({ def: d, w }, ri) => {
-    if (!d.footprint || d.h < 2) return;
-    const collar = new Set<number>();
-    for (const b of boundaries(d)) {
-      if (b.dy !== -1 || b.j === 0) continue;
-      const ni = roomAt(d.x + b.i, d.y + b.j - 1);
-      if (ni < 0) continue;
-      const dest = vrooms[ni]!.def;
-      for (let x = b.x; x < b.x + b.length; x++) {
-        const tx = x + (d.x - dest.x) * CELL_W, ty = b.y - 1 + (d.y - dest.y) * CELL_H;
-        if (cellAt(ri, x, b.y) === 0 && cellAt(ni, tx, ty) === 0)
-          collar.add((b.y - 1) * w + x);
-      }
-    }
-    return collar.size ? collar : undefined;
+  states.forEach((state, ri) => {
+    const collar: number[] = [];
+    for (const s of memo.seams[ri]!) if (cellAt(ri, s.x, s.y) === 0 && cellAt(s.ni, s.tx, s.ty) === 0) collar.push(s.at);
+    const seamKey = collar.join();
+    if (seamKey === state.seamKey) return;
+    state.seam = collar.length ? new Set(collar) : undefined;
+    state.seamKey = seamKey;
+    state.tracks.clear();
   });
 
-  /** Проиграть шаблон из позиции (ri, sx, sy). */
-  const play = (from: number, ri: number, sx0: number, sy: number, t: Template): void => {
+  /** Проиграть все шаблоны вида kind из позиции (ri, sx, sy) — или повторить запись того же пути. */
+  const play = (from: number, ri: number, sx: number, sy: number, kind: StartKind): void => {
+    const state = states[ri]!, list = state.tpl[kind];
+    if (!list.length) return;
+    g.ctx = from;
+    const { w, h, anchors } = vrooms[ri]!;
+    const trackKey = ((sy * w) + sx) * START_KINDS.length + START_KINDS.indexOf(kind);
+    // якорь за пределами комнаты (набор с ошибкой) не имеет однозначного номера клетки
+    const own = memo.reuse && sx >= 0 && sx < w && sy >= 0 && sy <= h;
+    let track = own ? state.tracks.get(trackKey) : undefined;
+    if (!track) {
+      track = [];
+      const seen = new Set<number>();
+      for (const t of list) trace(track, seen, ri, sx, sy, t);
+      if (own) state.tracks.set(trackKey, track);
+    }
+    for (let i = 0; i < track.length; i++) {
+      const code = track[i]!, at = code >>> 3;
+      switch (code & 7) {
+        case TRACK.stand: g.edge(from, g.node(ri, 'g', at % w, Math.floor(at / w))); break;
+        case TRACK.water: g.edge(from, g.node(ri, 's', at % w, Math.floor(at / w))); break;
+        case TRACK.wallL: g.edge(from, g.node(ri, 'w', at % w, Math.floor(at / w), -1)); break;
+        case TRACK.wallR: g.edge(from, g.node(ri, 'w', at % w, Math.floor(at / w), 1)); break;
+        case TRACK.anchor: g.edge(from, g.node(ri, 'a', anchors[at]!.x, anchors[at]!.y)); break;
+        case TRACK.harm: g.harm(from); break;
+        case TRACK.touch: g.witness(from, at); break;
+        case TRACK.exit: exitTo(from, ri, track[++i]!, track[++i]!, EXITS[at & 3]!, at > 3); break;
+      }
+    }
+  };
+
+  /**
+   * Проиграть шаблон из позиции (ri, sx0, sy) и записать, что он даёт графу, в порядке появления.
+   * Повтор того же ребра, касания или урона из одной точки граф не меняет, поэтому записан один раз.
+   */
+  const trace = (out: number[], seen: Set<number>, ri: number, sx0: number, sy: number, t: Template): void => {
     const r = vrooms[ri]!;
+    const { w, h } = r;
     const swim = ab.has('swim');
+    const wall = ab.has('wall');
+    const hook = ab.has('hook');
+    const { bits, seam } = states[ri]!;
     let prevStep: Step | null = null;
     let shift = 0;
     let wallGone = false;
-    g.ctx = from;
-    const seam = upperSeams[ri];
-    const isBlocked = (ax0: number, ax1: number, ay0: number, ay1: number): boolean => {
-      for (let y = ay0; y <= ay1; y++)
-        for (let x = ax0; x <= ax1; x++) {
-          const c = cellAt(ri, x, y);
-          if (seam && x >= 0 && x < r.w && seam.has(y * r.w + x)) continue;
-          if (c === 1 || c === 2) return true;
-        }
-      return false;
-    };
-    const isHazard = (ax0: number, ax1: number, ay0: number, ay1: number): boolean => {
-      for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) if (cellAt(ri, x, y) === 2) return true;
-      return false;
-    };
     for (const s of t.steps) {
       let sx = sx0 + shift;
       let ax0 = sx + s.x0;
@@ -2529,31 +2747,29 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       if (!Number.isNaN(s.landRow)) {
         const row = sy + s.landRow;
         const ccol = Math.floor((sx * TILE + s.cx) / TILE);
-        let landed = false;
         for (const c of [ccol, ax0, ax1]) {
-          if (support(ri, c, row) && standable(ri, c, row - 1) && !isBlocked(c, c, row - 2, row - 1)) {
-            g.edge(from, g.node(ri, 'g', c, row - 1));
-            landed = true;
-            break;
+          if (standable(ri, c, row - 1) && support(ri, c, row) && !(sweep(bits, w, h, c, c, row - 2, row - 1, seam) & (ROCK | HAZARD))) {
+            emit(out, seen, ((row - 1) * w + c) * 8 + TRACK.stand);
+            return;
           }
         }
-        if (landed) return;
       }
-      if (isBlocked(ax0, ax1, ay0, ay1)) {
+      let cells = sweep(bits, w, h, ax0, ax1, ay0, ay1);
+      if (cells & (ROCK | HAZARD) && (!seam || sweep(bits, w, h, ax0, ax1, ay0, ay1, seam) & (ROCK | HAZARD))) {
         // упёрлись боком — «скользим» вдоль стены (сдвиг на тайл назад)
         let ok = false;
         if (s.dir !== 0 || (prevStep && prevStep.dir !== 0)) {
           const d = s.dir !== 0 ? s.dir : prevStep!.dir;
-          if (ab.has('wall') && prevStep) {
+          if (wall && prevStep) {
             const side = d;
             const px = sx0 + shift + (side > 0 ? prevStep.x1 : prevStep.x0);
             const py = sy + prevStep.y1;
             const wx = px + side;
-            if (py >= 1 && py < r.h && px >= 0 && px < r.w && cellAt(ri, wx, py) === 1 && cellAt(ri, wx, py - 1) === 1 && free(ri, px, py, swim) && free(ri, px, py - 1, swim)) {
-              g.edge(from, g.node(ri, 'w', px, py, side));
+            if (py >= 1 && py < h && px >= 0 && px < w && cellAt(ri, wx, py) === 1 && cellAt(ri, wx, py - 1) === 1 && free(ri, px, py, swim) && free(ri, px, py - 1, swim)) {
+              emit(out, seen, (py * w + px) * 8 + (side < 0 ? TRACK.wallL : TRACK.wallR));
             }
           }
-          if (!isBlocked(ax0 - d, ax1 - d, ay0, ay1)) {
+          if (!(sweep(bits, w, h, ax0 - d, ax1 - d, ay0, ay1, seam) & (ROCK | HAZARD))) {
             shift -= d;
             sx -= d;
             ax0 -= d;
@@ -2563,25 +2779,25 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
         }
         if (!ok) {
           // шипы — урон и возврат на последнюю опору
-          if (isHazard(ax0, ax1, ay0, ay1)) g.harm(from);
+          if (cells & HAZARD) emit(out, seen, TRACK.harm);
           return;
         }
+        cells = sweep(bits, w, h, ax0, ax1, ay0, ay1);
       }
       // выход за край комнаты
       const pcx = sx * TILE + s.cx;
       const pcy = sy * TILE + s.cy;
-      if (seam && pcx >= 0 && pcx < r.w * TILE &&
-          seam.has(Math.floor(pcy / TILE) * r.w + Math.floor(pcx / TILE))) {
-        exitTo(from, ri, pcx, pcy, 'u', true);
+      if (seam && pcx >= 0 && pcx < w * TILE &&
+          seam.has(Math.floor(pcy / TILE) * w + Math.floor(pcx / TILE))) {
+        out.push((EXITS.indexOf('u') + 4) * 8 + TRACK.exit, pcx, pcy);
         return;
       }
-      if (pcx < 0 || pcx >= r.w * TILE || pcy + HH / 2 < 0 || pcy - HH / 2 > r.h * TILE) {
-        exitTo(from, ri, pcx, pcy, pcy + HH / 2 < 0 ? 'u' : pcy - HH / 2 > r.h * TILE ? 'd' : pcx < 0 ? 'l' : 'r');
+      if (pcx < 0 || pcx >= w * TILE || pcy + HH / 2 < 0 || pcy - HH / 2 > h * TILE) {
+        const dir = pcy + HH / 2 < 0 ? 'u' : pcy - HH / 2 > h * TILE ? 'd' : pcx < 0 ? 'l' : 'r';
+        out.push(EXITS.indexOf(dir) * 8 + TRACK.exit, pcx, pcy);
         return;
       }
-      let water = false;
-      for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) if (cellAt(ri, x, y) === 3) water = true;
-      if (water) {
+      if (cells & WATER) {
         const topWater = cellAt(ri, ax0, ay0) === 3 || cellAt(ri, ax1, ay0) === 3;
         if (swim && topWater) {
           let wx = -1;
@@ -2593,12 +2809,12 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
                 wy = y;
                 break;
               }
-          g.edge(from, swimNode(ri, wx, wy));
+          emit(out, seen, waterCell(ri, wx, wy) * 8 + TRACK.water);
           return;
         }
         if (topWater) {
           // глубоко без умения плавать — утонул, возврат на опору
-          g.harm(from);
+          emit(out, seen, TRACK.harm);
           return;
         }
       }
@@ -2613,14 +2829,17 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           wallGone = true;
         }
       }
-      for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) g.touch(from, ri, x, y);
+      // бит — только у клеток комнаты; хитбокс, вышедший за край, сверяем поклеточно
+      if (cells & TRACKED || ax0 < 0 || ax1 >= w || ay0 < 0 || ay1 >= h) for (let y = ay0; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) {
+        const slot = memo.contacts.slot(ri, x, y);
+        if (slot >= 0) emit(out, seen, slot * 8 + TRACK.touch);
+      }
       // крюк в полёте
-      if (ab.has('hook')) {
-        for (const a of r.anchors) {
-          if (a.requires && !keys.has(a.requires)) continue;
-          if (Math.hypot(a.x * TILE + 8 - pcx, a.y * TILE + 8 - pcy) < MOVE.grappleRange - 8 && anchorSight(ri,a,pcx,pcy)) {
-            g.edge(from, g.node(ri, 'a', a.x, a.y));
-          }
+      if (hook) {
+        for (let i = 0; i < r.anchors.length; i++) {
+          const a = r.anchors[i]!, code = i * 8 + TRACK.anchor;
+          if (seen.has(code) || a.requires && !keys.has(a.requires)) continue;
+          if (Math.hypot(a.x * TILE + 8 - pcx, a.y * TILE + 8 - pcy) < MOVE.grappleRange - 8 && anchorSight(ri,a,pcx,pcy)) emit(out, seen, code);
         }
       }
       prevStep = s;
@@ -2773,15 +2992,14 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
   for (let n = 0; n < g.refs.length; n++) {
     const r = g.refs[n]!;
     const ri = r.room;
-    const tpl = tplOf[ri]!;
     switch (r.kind) {
       case 'g':
-        for (const t of tpl.ground) play(n, ri, r.x, r.y, t);
+        play(n, ri, r.x, r.y, 'ground');
         // A lit neon letter is a one-way Solid in the game. Down + Jump
         // drops through it, just like a wooden deck, onto the floor below.
         // Do not apply this to arbitrary supports or make a new exit at a seam.
-        if (cellAt(ri, r.x, r.y + 1) === 4 || vrooms[ri]!.ents.some((e) =>
-          e.type === 'neon' && e.y === r.y + 1 && r.x >= e.x && r.x < e.x + Number(e.w ?? 3))) {
+        if (cellAt(ri, r.x, r.y + 1) === 4 || memo.neon[ri]!.some((e) =>
+          e.y === r.y + 1 && r.x >= e.x && r.x < e.x + Number(e.w ?? 3))) {
           for (let y = r.y + 1; y < vrooms[ri]!.h; y++) {
             const tile = cellAt(ri, r.x, y);
             if (tile !== 0 && tile !== 4) break;
@@ -2837,8 +3055,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           g.edge(n, g.node(ri, 'g', r.x, y));
           break;
         }
-        const list = r.side < 0 ? tpl.wallL : tpl.wallR;
-        for (const t of list) play(n, ri, r.x, r.y, t);
+        play(n, ri, r.x, r.y, r.side < 0 ? 'wallL' : 'wallR');
         break;
       }
       case 'air': {
@@ -2859,16 +3076,16 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             }
           }
         }
-        for (const t of tpl.air) play(n, ri, r.x, r.y, t);
+        play(n, ri, r.x, r.y, 'air');
         break;
       }
       case 'up':
-        for (const t of tpl.airup) play(n, ri, r.x, r.y, t);
+        play(n, ri, r.x, r.y, 'airup');
         break;
       case 'post': break; // The replay already recorded its real dry landing.
       case 'a': {
         const room = vrooms[ri]!;
-        for (const t of tpl.pop) play(n, ri, r.x, r.y + 1, t);
+        play(n, ri, r.x, r.y + 1, 'pop');
         const nativeLanding = shrineRingLanding(ri, r.x, r.y);
         if (nativeLanding !== undefined) g.edge(n, nativeLanding);
         for (const a of room.anchors) {
@@ -2904,7 +3121,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
           const above = cellAt(ri, x, y - 1);
           if (above === 0 || above === 4) {
-            for (const t of tpl.water) play(n, ri, x, y, t);
+            play(n, ri, x, y, 'water');
             if (standable(ri, x, y)) g.edge(n, g.node(ri, 'g', x, y));
           }
           // под водой пусто (ложное дно) — герой проваливается сквозь него
