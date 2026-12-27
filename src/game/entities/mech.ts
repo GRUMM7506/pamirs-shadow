@@ -1,3 +1,5 @@
+import {cloudCacheGateFace,cloudCacheGateProof} from '../../story/expedition-cloud-cache-route';
+import {RIM_CLOUD_CACHE_GATE,RIM_CLOUD_CACHE_ROOM} from '../../world/cloud-rim-cache-route';
 import {cloudEndGateFace,cloudEndGateProof} from '../../story/expedition-cloud-end-route';
 import {RIM_CLOUD_END_GATE,RIM_CLOUD_END_ROOM} from '../../world/cloud-rim-end-route';
 import {cloudRoadGateFace,cloudRoadGateProof} from '../../story/expedition-cloud-road-route';
@@ -358,6 +360,7 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
       if(flag===RIM_RIVER_END_GATE&&(p.def.id===RIM_RIVER_ROAD_ROOM||p.def.id===RIM_RIVER_END_ROOM))return riverEndGateProof(p.def,p.save,at,getRoom(RIM_RIVER_END_ROOM),getRoom(RIM_RIVER_ROAD_ROOM),p.riverEndReturnArrival)===true;
       if(flag===RIM_RIVER_CACHE_GATE){if(!at&&p.def.id===RIM_RIVER_CACHE_ROOM&&!riverCacheDiscovered(p.save))return false;const v=riverCacheGateProof(p.def,p.save,at,getRoom(RIM_RIVER_CACHE_ROOM),getRoom(RIM_RIVER_ROAD_ROOM),p.riverCacheReturnArrival,p.riverCacheSeam?.gateReady);if(v!==undefined)return v;}
       if(flag===RIM_CLOUD_END_GATE&&(p.def.id===RIM_CLOUD_ROAD_ROOM||p.def.id===RIM_CLOUD_END_ROOM))return cloudEndGateProof(p.def,p.save,at,getRoom(RIM_CLOUD_END_ROOM),getRoom(RIM_CLOUD_ROAD_ROOM),p.cloudEndReturnArrival)===true;
+      if(flag===RIM_CLOUD_CACHE_GATE){const v=cloudCacheGateProof(p.def,p.save,at,getRoom(RIM_CLOUD_CACHE_ROOM),getRoom(RIM_CLOUD_ROAD_ROOM),p.cloudCacheInbound,p.cloudCacheSeam?.gateReady);if(v!==undefined)return v;if(at&&(p.def.id===RIM_CLOUD_ROAD_ROOM||p.def.id===RIM_CLOUD_CACHE_ROOM))return false;}
       if(flag===RIM_CLOUD_ROAD_GATE){const v=cloudRoadGateProof(p.def,p.save,at,getRoom(RIM_CLOUD_ROAD_ROOM),getRoom('a_cloud'),p.cloudRoadReturnArrival);if(v!==undefined)return v;}
       if(flag===RIM_RIVER_ROAD_GATE){const v=riverRoadGateProof(p.def,p.save,at,getRoom(RIM_RIVER_ROAD_ROOM),getRoom(TUGAI_MOOR_ROOM),p.riverRoadReturnArrival);if(v!==undefined)return v;}
       if(flag===RIM_MIRROR_ROAD_GATE){const v=mirrorRoadGateProof(p.def,p.save,at,getRoom(RIM_MIRROR_ROAD_ROOM),getRoom(LAKE_CHIME_ROOM),p.mirrorRoadReturnArrival);if(v!==undefined)return v;}
@@ -668,6 +671,7 @@ export class Gate extends Entity {
       const mirrorEndFace=this.flag===RIM_MIRROR_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&mirrorEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_MIRROR_END_ROOM))!==undefined;
       const riverEndFace=this.flag===RIM_RIVER_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&riverEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIVER_END_ROOM))!==undefined;
       const riverCacheFace=this.flag===RIM_RIVER_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&riverCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIVER_CACHE_ROOM))!==undefined;
+      const cloudCacheFace=this.flag===RIM_CLOUD_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&cloudCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_CLOUD_CACHE_ROOM))!==undefined;
       const cloudEndFace=this.flag===RIM_CLOUD_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&cloudEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_CLOUD_END_ROOM))!==undefined;
       const cloudRoadFace=this.flag===RIM_CLOUD_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&cloudRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_CLOUD_ROAD_ROOM))!==undefined;
       const riverRoadFace=this.flag===RIM_RIVER_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&riverRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIVER_ROAD_ROOM))!==undefined;
@@ -680,7 +684,7 @@ export class Gate extends Entity {
       const whisperFace=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===TUGAI_WHISPER_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace||kilnCacheFace||shiftRoadFace||shiftEndFace||shiftCacheFace||windRoadFace||windEndFace||windCacheFace||courtRoadFace||courtEndFace||courtCacheFace||riverRoadFace||riverEndFace||riverCacheFace||cloudRoadFace||cloudEndFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace||kilnCacheFace||shiftRoadFace||shiftEndFace||shiftCacheFace||windRoadFace||windEndFace||windCacheFace||courtRoadFace||courtEndFace||courtCacheFace||riverRoadFace||riverEndFace||riverCacheFace||cloudRoadFace||cloudEndFace||cloudCacheFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -690,6 +694,10 @@ export class Gate extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.flag===RIM_CLOUD_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&cloudCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_CLOUD_CACHE_ROOM))!==undefined){
+      if(this.solid.active){const z=p.zone;ctx.fillStyle=z.rock[1];ctx.fillRect(x,y,TILE,this.h);for(let yy=1;yy<this.h;yy+=5){const k=(yy*7)%11;ctx.fillStyle=z.rock[2];ctx.fillRect(x+1,y+yy,TILE-2,2);ctx.fillStyle=z.rock[3];ctx.fillRect(x+k,y+yy+1,Math.min(5,TILE-k),1);}}
+      return;
+    }
     if(this.flag===RIM_RIVER_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&riverCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIVER_CACHE_ROOM))===true){if(this.solid.active)riverCacheRootGate(ctx,x,y);return;}
     if(this.flag===RIM_COURT_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&courtCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_COURT_CACHE_ROOM))===true){if(this.solid.active)courtCacheRockFrame(ctx,x,y);return;}
     if(this.flag===RIM_WIND_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&windCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_WIND_CACHE_ROOM))===true){if(this.solid.active)windCacheRockFrame(ctx,x,y);return;}
