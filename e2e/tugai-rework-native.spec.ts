@@ -46,15 +46,15 @@ const COURSES:Record<string,(j:TugaiJourney)=>Promise<void>>={
     await j.drop(8);for(const [x,f] of [[65.5,11],[51.5,14],[45.5,17]] as const){await j.walk(x);await j.until(()=>j.on(f),60);}
     await j.walk(42.5);for(const f of [20,23,26,28])if(j.s.f<f)await j.drop(f);
     await j.walk(37.5);for(const f of [31,34,37,40,43])await j.drop(f);
-    await j.walk(44.5);await j.drop(46);await j.jump(50.5,46);await j.walk(56);
+    await j.walk(44.5);await j.drop(46);await j.jump(50.5,44);await j.walk(56);
     const hook=async()=>{await j.tick(1,'right','dash');expect(j.s.mode,j.say()).toBe('hook');await j.until(()=>j.s.mode!=='hook',60,['right']);};
     const land=async(x:number,f:number)=>{for(let i=0;i<90&&!j.s.ground;i++)await j.tick(1,...j.toward(x));expect([j.s.f,j.s.hp],j.say()).toEqual([f,5]);};
-    await hook();await j.tick(10,'right');await hook();await land(75,45);await j.walk(75.4);
+    await hook();await j.tick(10,'right');await hook();await land(75,44);await j.walk(75.4);
     await j.until(()=>{const a=j.s.swings[0]!;return a.dx>0&&a.x>79.9&&a.x<80.9;},420);
-    await hook();await j.tick(10,'right');await hook();await land(95,45);
+    await hook();await j.tick(10,'right');await hook();await land(95,44);
     await j.walk(95.4);await hook();await j.tick(10,'right');await hook();await land(114,40);
     await j.walk(115.3);await j.claim('design:tugai_poplars_find',60);
-    await j.walk(110);await j.until(()=>j.on(45),60);await j.walk(57.5);await j.walk(50);
+    await j.walk(110);await j.until(()=>j.on(44),60);await j.walk(57.5);await j.walk(50);
     await j.jump(46.4,46);await j.drop(49);await j.until(()=>j.s.room==='t_oxbow',80,['down']);await j.tick(20);
     await j.until(()=>j.s.room==='t_poplars',90,['jump']);await j.tick(16);expect(j.s.hp).toBe(5);
   },

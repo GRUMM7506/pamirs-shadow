@@ -37,15 +37,15 @@ export const REED_LOFT={
   limbs:[[73,4,25],[66,4,14]],ripe:42,crack:68,rest:54,
 } as const;
 
-/** Ход под корнями туранги. */
+/** Ход под корнями туранги. Камень x49, y44–48 держит прежние скобы шахты и поэтому цел. */
 export const POPLAR_ROOTWAY={
-  mouth:[49,43,55,45],hall:[56,36,117,47],bank:[49,56,46],snags:48,
-  isles:[[72,75,45],[90,95,45]],shelf:[111,117,40],shelfFoot:[114,117],
+  mouth:[49,41,55,43],hall:[56,36,117,47],bank:[49,56,44],snags:48,
+  isles:[[72,75,44],[90,95,44]],shelf:[111,117,40],shelfFoot:[114,117],
   find:[115,39],
   rings:[[61,41],[67,40],[100,41],[106,39]],
   /** Качающиеся корни: ось, верх, длина и полуразмах в тайлах, сдвиг фазы. */
   swings:[[80.5,36,5,2.6,0],[87,36,5,2.6,.5]],period:210,
-  bridge:[57,110,45],
+  bridge:[57,110,44],
 } as const;
 
 /** Подпол под нижней ямой с кабаном. */
@@ -82,7 +82,7 @@ const CUTS:Readonly<Record<TugaiReworkPart,Cut>>={
   reeds:{air:[REED_LOFT.throat,REED_LOFT.hall],rock:[[74,6,78,7]]},
   poplars:{
     air:[POPLAR_ROOTWAY.mouth,POPLAR_ROOTWAY.hall],
-    rock:[[56,46,56,48],[72,45,75,48],[90,45,95,48],[111,40,117,41],[114,42,117,48]],
+    rock:[[56,44,56,48],[72,44,75,48],[90,44,95,48],[111,40,117,41],[114,42,117,48]],
     spikes:[[57,48,71,48],[76,48,89,48],[96,48,113,48]],
   },
   nest:{air:[[63,46,64,46],NEST_CELLAR.tunnel],treads:[NEST_CELLAR.step]},
@@ -115,9 +115,6 @@ export function reworkTugai(room:RoomDef):RoomDef{
   for(const b of cut.plug??[])fill(b,'%');
   for(const [l,r,y] of cut.treads??[])fill([l,y,r,y],'=');
   const [x,y]=findAt(part),ents:EntDef[]=[...(room.ents??[]),{type:'tugaiRework',x,y,part}];
-  if(part==='poplars'){
-    for(const [ax,ay] of POPLAR_ROOTWAY.rings)ents.push({type:'anchor',x:ax,y:ay});
-    POPLAR_ROOTWAY.swings.forEach(([sx,sy],index)=>ents.push({type:'tugaiSwingRoot',x:Math.floor(sx),y:sy,index}));
-  }
+  if(part==='poplars')for(const [ax,ay] of POPLAR_ROOTWAY.rings)ents.push({type:'anchor',x:ax,y:ay});
   return {...room,rows:grid.map(r=>r.join('')),ents};
 }

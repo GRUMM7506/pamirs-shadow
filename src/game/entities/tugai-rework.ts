@@ -176,7 +176,12 @@ export class PoplarRootway extends TugaiRework{
   }
   get lowered(){return this.bridge.active;}
   protected override claimed():void{this.bridge.active=true;}
-  protected step():void{}
+  /** Качающиеся корни висят в воздухе и принадлежат этому ходу, поэтому в данных комнаты их нет. */
+  private hung=false;
+  protected step(p:Play):void{
+    if(this.hung)return;
+    this.hung=true;POPLAR_ROOTWAY.swings.forEach((_,i)=>p.ents.push(new TugaiSwingRoot(i)));
+  }
   override render(c:CanvasRenderingContext2D,p:Play,x:number,y:number):void{
     art.poplarRootway(c,x-this.x,y-this.y,this.lowered,this.t);this.label(p,x,y);
   }
@@ -332,7 +337,4 @@ export function spawnTugaiRework(p:Play,part:unknown,x:number,y:number):Entity|n
     :part==='nest'?new NestCellar(p):part==='willow'?new WillowPool():part==='lookout'?new LookoutChimney(p):null;
   if(!made||made.x!==x*TILE||made.y!==y*TILE)return null;
   return made;
-}
-export function spawnTugaiSwing(p:Play,index:unknown):Entity|null{
-  return tugaiReworkPart(p.def)==='poplars'&&(index===0||index===1)?new TugaiSwingRoot(index):null;
 }

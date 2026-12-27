@@ -99,22 +99,27 @@ test('Камыш: ранний прыжок обычный, передержан
 function hook(j:TugaiWalker,dir:'right'|'left'='right'){j.tick(1,dir,'dash');expect(j.p.player.state,j.status()).toBe('hook');j.until(()=>j.p.player.state!=='hook',60,dir);}
 function land(j:TugaiWalker,x:number,f:number){j.until(()=>j.p.player.onGround,90,...(j.cx()<x?['right' as const]:['left' as const]));expect(j.foot(),j.status()).toBe(f);}
 function toHollow(j:TugaiWalker){
-  j.jump(50.5,46);j.walk(56);hook(j);j.tick(10,'right');hook(j);land(j,75,45);
+  j.jump(50.5,44);j.walk(56);hook(j);j.tick(10,'right');hook(j);land(j,75,44);
   j.walk(75.4);const [a]=j.p.ents.filter((e):e is TugaiSwingRoot=>e instanceof TugaiSwingRoot);
-  j.until(()=>a!.x>a!.px&&a!.cx/16>79.9&&a!.cx/16<80.9,420);hook(j);j.tick(10,'right');hook(j);land(j,95,45);
+  j.until(()=>a!.x>a!.px&&a!.cx/16>79.9&&a!.cx/16<80.9,420);hook(j);j.tick(10,'right');hook(j);land(j,95,44);
   j.walk(95.4);hook(j);j.tick(10,'right');hook(j);land(j,114,40);
 }
 test('Роща: цепочка через два качающихся корня, дупло и спущенный корень для возврата',()=>{
   const j=tugaiWalker('t_poplars',45,46,kit('hook'));toHollow(j);expect(j.p.hp).toBe(5);
   j.walk(115.3);claim(j,'poplars','t_poplars',115.3,40);
-  j.walk(110);j.until(()=>j.on(45),60);j.walk(57.5,900);j.walk(50);
-  expect([j.foot(),j.p.hp],j.status()).toEqual([46,5]);j.jump(46.4,46);
+  j.walk(110);j.until(()=>j.on(44),60);j.walk(57.5,900);j.walk(50);
+  expect([j.foot(),j.p.hp],j.status()).toEqual([44,5]);j.jump(46.4,46);
   j.jump(45,43);expect(j.p.def.id).toBe('t_poplars');
 },60000);
+test('Роща: с первой кочки можно уйти назад теми же корнями, не добравшись до дупла',()=>{
+  const j=tugaiWalker('t_poplars',45,46,kit('hook'));j.jump(50.5,44);j.walk(56);hook(j);j.tick(10,'right');hook(j);land(j,75,44);
+  j.walk(72.6);hook(j,'left');j.tick(10,'left');hook(j,'left');land(j,54,44);
+  j.walk(50);j.jump(46.4,46);expect([j.p.hp,j.save.coins,j.save.flags]).toEqual([5,20,{}]);
+},30000);
 test('Роща: без Нити ход тупиковый и безопасный, срыв возвращает на последнюю кочку',()=>{
-  const j=tugaiWalker('t_poplars',45,46,kit('dash'));j.jump(50.5,46);j.walk(56);
+  const j=tugaiWalker('t_poplars',45,46,kit('dash'));j.jump(50.5,44);j.walk(56);
   j.tick(2);j.tick(30,'right','jump');j.until(()=>j.p.hp===4,90,'right');
-  j.until(()=>j.p.player.state==='normal'&&j.on(46),90);expect(j.cx()).toBeLessThan(57);
+  j.until(()=>j.p.player.state==='normal'&&j.on(44),90);expect(j.cx()).toBeLessThan(57);
   j.walk(50);j.jump(46.4,46);expect([j.foot(),j.save.flags[tugaiFindFlag('poplars')]]).toEqual([46,undefined]);
   expect(get(j,PoplarRootway).lowered).toBe(false);
 },30000);
