@@ -3,6 +3,7 @@ import { NAHANG_ROUTE } from './expedition-nahang';
 import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
 import { KITCHEN_GATE } from './expedition-home-kitchen';
+import { refitLake } from './expedition-lake-refit';
 
 const inlet = build(
   'l_guide_inlet',
@@ -283,4 +284,4 @@ const bell = build(
   { zone: 'lake', indoor: true, dark: 0.48, sceneryDensity: 0.1, platformRating: 8 },
 );
 
-export const buoys: RoomDef[] = [inlet, current, bell];
+export const buoys: RoomDef[] = [inlet, refitLake(current), bell];
