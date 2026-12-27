@@ -1,13 +1,52 @@
 import { touchPoints } from './touch-points';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import type { Game } from '../src/game/game';
+import type { Title } from '../src/ui/title';
 
-interface GameWindow { __dev: DevApi; __loop: Loop }
+interface GameWindow { __dev: DevApi; __loop: Loop; __game: Game }
+
+// Direct room links are deliberately disposable. The persistence regression
+// must start by selecting a real Classic slot, and reload those exact bytes.
+async function seedClassic(page:Page,slot:Record<string,unknown>){
+  await page.addInitScript((initial)=>{
+    if(localStorage.getItem('pamir_shadow_slot_0')===null){
+      localStorage.setItem('pamir_shadow_slot_0',JSON.stringify(initial));
+      localStorage.setItem('pamir_shadow_last','0');
+    }
+  },slot);
+}
+async function continueClassic(page:Page){
+  await page.goto('/?world=classic&hd=1');
+  await page.waitForFunction(()=>!!(window as unknown as GameWindow).__loop);
+  const menu=await page.evaluate(()=>{
+    const {__dev:d,__loop:loop,__game:g}=window as unknown as GameWindow;
+    loop.stop();d.drive([['',70],['confirm',1],['',5]]);
+    if((g.scene as Title).page==='news')d.drive([['back',1],['',5]]);
+    const title=g.scene as Title;
+    return {id:title.id,page:title.page,first:title.mainItems()[0]};
+  });
+  expect(menu).toEqual({id:'Title',page:'main',first:'Продолжить'});
+  await page.evaluate(()=>{
+    const {__dev:d}=window as unknown as GameWindow;
+    d.drive([['confirm',1],['',80]]);
+  });
+  await page.waitForFunction(()=>{
+    const {__dev:d,__game:g}=window as unknown as GameWindow;
+    if(!d.play())g.update();
+    return !!d.play();
+  });
+  const selected=await page.evaluate(()=>{
+    const p=(window as unknown as GameWindow).__dev.play()!;
+    return {slot:p.slot,preview:p.disposablePreview};
+  });
+  expect(selected).toEqual({slot:0,preview:false});
+}
 
 test('Дежурная: заслонка, безопасный тайм-аут, доставка голоса и проход на Площадь', async ({ page }) => {
-  await page.goto('/?room=c_teahouse&ab=dash&hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  await seedClassic(page,{version:3,room:'c_teahouse',saveId:'c_teahouse',abilities:['dash']});
+  await continueClassic(page);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
@@ -122,7 +161,6 @@ test('Дежурная: заслонка, безопасный тайм-аут, 
     at(232);
     enter('', 'c_underpass');
     enter('left', 'c_boss');
-    localStorage.setItem('pamir_shadow_last', '0');
     return { started, spoke, walked, ran, timeout, late, ranPast, signalled, safe, switchRoom, called, beforeReply, reply, blocked, shutter, met, caller, lap, room: p.def.id };
   });
   expect(result).toMatchObject({
@@ -132,12 +170,16 @@ test('Дежурная: заслонка, безопасный тайм-аут, 
   });
   expect(result.lap).toBeGreaterThan(100);
 
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const durable=await page.evaluate(()=>({
+    save:JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!),
+    expedition:localStorage.getItem('expedition4:pamir_shadow_slot_0'),
+  }));
+  expect(durable.save.flags).toMatchObject({c_dispatch_done:1,c_caller_met:1,c_dispatch_lap_frames:result.lap});
+  expect(durable.expedition).toBeNull();
+  await continueClassic(page);
   const loaded = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
-    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     d.tp('c_underpass', 14, 14);
     return { open: !p.map.solidRect(3, 12 * 16, 8, 8), lap: p.save.flags.c_dispatch_lap_frames };
@@ -146,7 +188,7 @@ test('Дежурная: заслонка, безопасный тайм-аут, 
 });
 
 test('Доступ к Змею закрыт с обеих сторон до вызова, но старому слоту его не запирают', async ({ page }) => {
-  await page.goto('/?room=c_underpass&ab=dash&hd=1');
+  await page.goto('/?world=classic&room=c_underpass&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const doors = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -166,19 +208,14 @@ test('Доступ к Змею закрыт с обеих сторон до вы
 });
 
 test('Старый слот после Змея загружается и сохраняет доступ к Площади', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+  await seedClassic(page,{
       version: 3, room: 'c_teahouse', abilities: ['dash'], coins: 73,
       flags: { 'boss:serpent': 1, c_depot_gate: 1 }, bosses: ['serpent'],
-    }));
-    localStorage.setItem('pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  await continueClassic(page);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
-    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     d.tp('c_underpass', 4, 14);
     d.drive([['left', 50]]);
@@ -188,7 +225,7 @@ test('Старый слот после Змея загружается и сох
 });
 
 test('Принятый звонок не заменяет встречу; старый слот с посещённой ареной не блокируется', async ({ page }) => {
-  await page.goto('/?room=c_teahouse&ab=dash&hd=1');
+  await page.goto('/?world=classic&room=c_teahouse&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const check = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -211,7 +248,7 @@ test('Принятый звонок не заменяет встречу; ста
 
 
 test('Промах над тягой не запирает курьера справа от закрытой заслонки', async ({ page }) => {
-  await page.goto('/?room=c_last_call&ab=dash&hd=1');
+  await page.goto('/?world=classic&room=c_last_call&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const recovered = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -232,7 +269,7 @@ test('Тач: стик и скольжение с прыжка на рывок �
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    const url = new URL('/?room=c_dispatch_yard&tx=6&ty=14&ab=dash&hd=1', baseURL ?? `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    const url = new URL('/?world=classic&room=c_dispatch_yard&tx=6&ty=14&ab=dash&hd=1', baseURL ?? `http://localhost:${process.env.E2E_PORT ?? 4173}`);
     await page.goto(url.href);
     await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
     await expect.poll(() => page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.player.bottom)).toBe(240);
@@ -274,19 +311,14 @@ test('Тач: стик и скольжение с прыжка на рывок �
 });
 
 test('Старый слот с замкнутой линией не требует тянуть рычаг заново', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+  await seedClassic(page,{
       version: 3, room: 'c_dispatch_yard', x: 17 * 16, y: 14 * 16, abilities: ['dash'], coins: 41,
       flags: { c_dispatch_dash: 1, c_dispatch_signal: 1 },
-    }));
-    localStorage.setItem('pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  await continueClassic(page);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
-    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     const before = p.def.id;
     // The relay now has two spike pits after the receiver.
@@ -299,7 +331,7 @@ test('Старый слот с замкнутой линией не требуе
 });
 
 test('Авторский Последний звонок: тяга доступна с обычным рывком', async ({ page }) => {
-  await page.goto('/?room=c_last_call&tx=14&ty=14&ab=dash&hd=1');
+  await page.goto('/?world=classic&room=c_last_call&tx=14&ty=14&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const route = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

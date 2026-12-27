@@ -1,3 +1,4 @@
+import {travelWindow,fitTravelName} from './travel-window';
 import type {CAMP_REST_WORDS} from '../story/expedition-pamir-camp';
 /** Тропа чайханщиков: быстрый путь между чайханами, где герой уже бывал. */
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
@@ -25,7 +26,7 @@ export class TravelView implements Modal {
     private readonly back: () => void,
     private readonly camp: Pick<(typeof CAMP_REST_WORDS)[keyof typeof CAMP_REST_WORDS],'road'|'here'|'away'|'go'|'back'>|null=null,
   ) {
-    this.stops = travelStops(p.save.visited, p.save.flags, p.save.bosses, p.save.abilities);
+    this.stops = travelStops(p.save.visited, p.save.flags, p.save.bosses, p.save.abilities, p.save.collected);
     this.sel = Math.max(
       0,
       this.stops.findIndex((d) => d.id === p.def.id),
@@ -42,8 +43,8 @@ export class TravelView implements Modal {
     if (this.t < 10) return;
     const act = okOrBack(inp);
     if (act === 'ok') {
-      const to = this.stops[this.sel]!;
-      if (to.id === p.def.id) {
+      const to = this.stops[this.sel];
+      if (!to || to.id === p.def.id) {
         sound.sfx('deny');
         return;
       }
@@ -61,7 +62,7 @@ export class TravelView implements Modal {
     // карта слева: видно, куда едем
     const f = fitCam(AREA, p);
     const m = drawWorldMap(ctx, p, AREA, f.cw, f.ch, f.cam, this.t, false);
-    const to = this.stops[this.sel]!;
+    const to = this.stops[this.sel] ?? p.def;
     const here = p.def;
     // дорога: пунктир от этой чайханы к выбранной, бежит
     const cx = (d: RoomDef): number => m.ox + (d.x + mapAnchor(d)[0]) * m.cw;
@@ -99,16 +100,17 @@ export class TravelView implements Modal {
     // список справа
     const lx = 340;
     const ly = 36;
-    const step = this.stops.length > 13 ? 13 : 15;
+    const {start,end,step,scroll}=travelWindow(this.stops.length,this.sel);
     // вертикальная золотая нить
     ctx.fillStyle = 'rgba(216,168,74,0.35)';
     ctx.fillRect(318, 30, 1, VIEW_H - 64);
-    this.stops.forEach((d, i) => {
-      const z = ZONES[d.zone];
+    this.stops.slice(start,end).forEach((d, row) => {
+      const i=start+row,y=ly+row*step,z=ZONES[d.zone];
       ctx.fillStyle = z.accent;
-      ctx.fillRect(lx - 16, ly + i * step + 3, 3, 3);
-      menuItem(ctx, d.name ?? d.id, lx, ly + i * step, i === this.sel, { disabled: d.id === p.def.id, barW: 122, icon: 'tea' });
+      ctx.fillRect(lx - 16, y + 3, 3, 3);
+      menuItem(ctx, fitTravelName(d.name ?? d.id), lx, y, i === this.sel, { disabled: d.id === p.def.id, barW: scroll?140:122, icon: 'tea', ...(scroll?{twoStep:true,compactRow:true}:{}) });
     });
+    if(scroll)drawText(ctx,`${start+1}-${end} / ${this.stops.length}`,405,224,{align:'center',color:UI.dim});
     const z = ZONES[to.zone];
     drawDivider(ctx, 18, VIEW_H - 44, 290);
     drawIcon(ctx, 'tea', 25, VIEW_H - 33);

@@ -40,7 +40,7 @@ export class Ribbon {
     this.fall = lerp(this.fall, clamp(vy * 0.085, -0.32, 0.58) * drag, 0.27);
   }
 
-  render(ctx: CanvasRenderingContext2D, ax: number, ay: number, back: number, a: number, floorY: number, color: string, shade: string, outline: string, accent?: string, snowPattern = false): void {
+  render(ctx: CanvasRenderingContext2D, ax: number, ay: number, back: number, a: number, floorY: number, color: string, shade: string, outline: string, accent?: string, snowPattern = false, echoPattern = false): void {
     const stream = lerp(this.prevStream, this.stream, a);
     const fall = lerp(this.prevFall, this.fall, a);
     // Может отличаться только при смене позы под меню, когда шаг симуляции остановлен.
@@ -86,13 +86,15 @@ export class Ribbon {
       ctx.globalAlpha = alpha;
     }
     if (snowPattern) this.snowHem(ctx);
+    if (echoPattern) this.echoHem(ctx);
   }
 
   /** Мягкая читаемость в тумане; повторяем складку за спрайтом, не залив её ярким цветом. */
-  renderLift(ctx: CanvasRenderingContext2D, color: string, shade: string, snowPattern = false): void {
+  renderLift(ctx: CanvasRenderingContext2D, color: string, shade: string, snowPattern = false, echoPattern = false): void {
     this.fill(ctx, -1, 1, 0, color);
     this.fill(ctx, -0.09, 1, 0, shade);
     if (snowPattern) this.snowHem(ctx);
+    if (echoPattern) this.echoHem(ctx);
   }
 
   /** Two small crosswise woven threads of the Snow trail: always
@@ -111,6 +113,11 @@ export class Ribbon {
     ctx.restore();
   }
 
+  private echoHem(ctx:CanvasRenderingContext2D):void{
+    const {x,y,nx,ny}=this,i=3,w=WIDTH[i]!*0.5*this.widthScale;
+    const dx=x[i+1]!-x[i-1]!,dy=y[i+1]!-y[i-1]!,d=Math.hypot(dx,dy)||1,tx=dx/d,ty=dy/d;
+    ctx.save();ctx.beginPath();ctx.moveTo(x[i]!-nx[i]!*w*.70-tx*.35,y[i]!-ny[i]!*w*.70-ty*.35);ctx.lineTo(x[i]!+tx*.35,y[i]!+ty*.35);ctx.lineTo(x[i]!+nx[i]!*w*.65-tx*.35,y[i]!+ny[i]!*w*.65-ty*.35);ctx.strokeStyle='#d3a38c';ctx.lineWidth=.7;ctx.stroke();ctx.restore();
+  }
   private fill(ctx: CanvasRenderingContext2D, upper: number, lower: number, grow: number, color: string): void {
     const { x, y, nx, ny } = this;
     const sense = Math.sign(x[LAST]! - x[0]!);

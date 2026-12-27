@@ -1,3 +1,5 @@
+import {neonCacheJournalEntry,neonCachePlateIcon} from './neon-cache-journal';
+import {echoCacheJournalEntry,echoAlbumPhoto} from './echo-cache-journal';
 import {cloudEndJournalEntry,cloudEndJournalTabs} from './cloud-end-journal';
 import {riverCacheJournalEntry,riverKeepsakeEntries} from './river-cache-journal';
 import {riverCacheBirdIcon} from '../gfx/tugai-river-cache';
@@ -141,7 +143,8 @@ export class PauseMenu implements Modal {
         break;
       case 'journal': {
         const native=routeGuidanceEnabled(this.rush),lang=getLang();
-        const tabs = 5+Number(!!riverCacheJournalEntry(p.save,native,lang))+Number(!!cloudEndJournalEntry(p.save,native,lang));
+        const visual=echoCacheJournalEntry(p.save,native,lang)||cloudEndJournalEntry(p.save,native,lang);
+        const tabs=5+Number(!!(riverCacheJournalEntry(p.save,native,lang)||neonCacheJournalEntry(p.save,native,lang)))+Number(!!visual);
         if(this.tab>=tabs)this.tab=tabs-1;
         if (inp.pressed('left')) this.tab = (this.tab + tabs - 1) % tabs;
         if (inp.pressed('right')) this.tab = (this.tab + 1) % tabs;
@@ -448,14 +451,15 @@ export class PauseMenu implements Modal {
   }
   renderJournal(ctx: CanvasRenderingContext2D, p: Play): void {
     drawPanel(ctx, 14, 14, VIEW_W - 28, VIEW_H - 28, { title: t('Журнал') });
-    const bird=riverCacheJournalEntry(p.save,routeGuidanceEnabled(this.rush),getLang()),panorama=cloudEndJournalEntry(p.save,routeGuidanceEnabled(this.rush),getLang()),tabs=5+Number(!!bird)+Number(!!panorama);
+    const native=routeGuidanceEnabled(this.rush),lang=getLang();
+    const bird=riverCacheJournalEntry(p.save,native,lang),plate=neonCacheJournalEntry(p.save,native,lang),findsEntry=bird||plate,panorama=cloudEndJournalEntry(p.save,native,lang),album=echoCacheJournalEntry(p.save,native,lang),visual=album||panorama,tabs=5+Number(!!findsEntry)+Number(!!visual);
     if(this.tab>=tabs)this.tab=tabs-1;
-    const baseLabels=panorama?cloudEndJournalTabs(getLang()):[t('Фрески'),'Поручения','Люди','Стражи','Итоги'];
-    const labels=[...baseLabels,...(bird?[bird.tab]:[]),...(panorama?[panorama.tab]:[])];
-    const tabIcons:IconName[]=['fresco','quest','people','guard','summary',...(bird?['secret' as const]:[]),...(panorama?['map' as const]:[])];
+    const baseLabels=visual?cloudEndJournalTabs(lang):[t('Фрески'),'Поручения','Люди','Стражи','Итоги'];
+    const labels=[...baseLabels,...(findsEntry?[findsEntry.tab]:[]),...(visual?[visual.tab]:[])];
+    const tabIcons:IconName[]=['fresco','quest','people','guard','summary',...(findsEntry?['secret' as const]:[]),...(visual?['map' as const]:[])];
     // With the panorama, the extra tab uses the same tap centers and text-only
     // labels, keeping every translated label and selection inside the panel.
-    drawTabs(ctx,labels,panorama?null:tabIcons,this.tab,20,28,440);
+    drawTabs(ctx,labels,visual?null:tabIcons,this.tab,20,28,440);
     drawDivider(ctx, 24, 46, VIEW_W - 48);
     const s = p.save;
     const LX = 36;
@@ -582,25 +586,42 @@ export class PauseMenu implements Modal {
         drawText(ctx, 'Вне песни', VIEW_W / 2, 164, { align: 'center', color: UI.dim });
         aside.forEach((b, i) => this.bossCard(ctx, s, b, 31 + i * 106, 178));
       }
-    } else if(panorama&&this.tab===(bird?6:5)){
-      drawPanel(ctx,30,58,VIEW_W-60,118,{style:'glass',accent:ZONES.asht.accent,flat:true});
-      drawIcon(ctx,'map',56,86,DIM);
-      drawText(ctx,panorama.title,84,70,{color:UI.sel});
-      drawText(ctx,panorama.thanks,84,90,{color:UI.dim});
-      wrapText(panorama.detail,VIEW_W-100).forEach((line,i)=>drawText(ctx,line,48,116+i*12,{color:UI.text}));
-    } else if(this.tab===5&&bird){
+    } else if(visual&&this.tab===(findsEntry?6:5)){
+      if(panorama){
+        drawPanel(ctx,30,58,VIEW_W-60,album?77:118,{style:'glass',accent:ZONES.asht.accent,flat:true});
+        drawIcon(ctx,'map',56,album?83:86,DIM);
+        drawText(ctx,panorama.title,84,album?66:70,{color:UI.sel});
+        drawText(ctx,panorama.thanks,84,album?80:90,{color:UI.dim});
+        wrapText(panorama.detail,VIEW_W-100).forEach((line,i)=>drawText(ctx,line,48,(album?99:116)+i*12,{color:UI.text}));
+      }
+      if(album){
+        const y=panorama?145:66;
+        drawPanel(ctx,30,y,VIEW_W-60,76,{style:'glass',accent:K.teal,flat:true});
+        echoAlbumPhoto(ctx,43,y+12);
+        drawText(ctx,album.title,135,y+11,{color:UI.sel});
+        drawText(ctx,album.detail,135,y+24,{color:UI.dim});
+        wrapText(album.caption,294).forEach((line,i)=>drawText(ctx,line,135,y+41+i*12,{color:UI.text}));
+      }
+    } else if(this.tab===5&&findsEntry){
       const finds=riverKeepsakeEntries(s,routeGuidanceEnabled(this.rush),getLang())??[];
       finds.forEach((card,i)=>{
-        const x=30+(i%2)*216,y=58+Math.floor(i/2)*78;
-        drawPanel(ctx,x,y,204,65,{style:'glass',accent:K.teal,flat:true});
+        const x=30+(i%2)*216,y=58+Math.floor(i/2)*(plate?58:78);
+        drawPanel(ctx,x,y,204,plate?54:65,{style:'glass',accent:K.teal,flat:true});
         if(card.id==='guides')windCachePatchIcon(ctx,x+20,y+25);
         else if(card.id==='lantern')shiftLanternIcon(ctx,x+20,y+25);
         else if(card.id==='repair')drawIcon(ctx,'quest',x+20,y+25);
         else riverCacheBirdIcon(ctx,x+20,y+26);
         const title=wrapText(card.title,162),detail=wrapText(card.detail,162);
-        title.forEach((line,k)=>drawText(ctx,line,x+36,y+12+k*11,{color:UI.sel}));
-        detail.forEach((line,k)=>drawText(ctx,line,x+36,y+15+title.length*11+k*11,{color:UI.dim}));
+        title.forEach((line,k)=>drawText(ctx,line,x+36,y+(plate?5:12)+k*11,{color:UI.sel}));
+        detail.forEach((line,k)=>drawText(ctx,line,x+36,y+(plate?7:15)+title.length*11+k*11,{color:UI.dim}));
       });
+      if(plate){
+        const y=finds.length>2?178:finds.length?120:66;
+        drawPanel(ctx,30,y,VIEW_W-60,finds.length?54:61,{style:'glass',accent:K.teal,flat:true});
+        neonCachePlateIcon(ctx,59,y+21);
+        drawText(ctx,plate.title,84,y+7,{color:UI.sel});
+        wrapText(plate.detail,340).forEach((line,i)=>drawText(ctx,line,84,y+20+i*12,{color:UI.dim}));
+      }
     } else {
       const sx = 30;
       const sw = 190;

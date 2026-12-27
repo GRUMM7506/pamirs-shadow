@@ -35,7 +35,7 @@ export function cutRead(page:Page){
   const actor=p.ents.find(e=>'playing'in e&&'tick'in e&&'seen'in e&&'choosing'in e&&'solved'in e) as unknown as Actor|undefined;
   const rock=(x:number,y:number,w:number,h:number)=>Array.from({length:w*h},(_,i)=>p.map.get(x+i%w,y+Math.floor(i/w))).every(c=>c===T.SOLID);
   const gates=p.ents.flatMap(e=>'flag'in e&&'solid'in e&&typeof e.solid==='object'&&e.solid!==null&&'active'in e.solid?
-    [{flag:e.flag,x:e.x/16,y:e.y/16,w:e.w/16,h:e.h/16,closed:e.solid.active}]:[]);
+    [{flag:e.flag,x:e.x/16,y:e.y/16,w:e.w/16,h:e.h/16,closed:e.solid.active,physical:p.map.solidRect(e.x+1,e.y+1,e.w-2,e.h-2)}]:[]);
   return {room:p.def.id,x:z.cx/16,f:z.bottom/16,ground:z.onGround,wet:z.inWater,air:z.air,hp:p.hp,deaths:p.save.deaths,clip:p.map.solidRect(z.x,z.y,z.body.w,z.body.h),
    mode:z.state,double:z.doubleAvail,velocity:z.body.vx,coins:p.save.coins,collected:[...p.save.collected],flags:{...p.save.flags},bosses:[...p.save.bosses],abilities:[...p.save.abilities],amulets:[...p.save.amulets],light:p.light,
    visits:[...p.save.visited],saveId:p.save.saveId,saveRoom:p.save.room,stops:p.ents.filter(e=>'saveId'in e&&'sitting'in e).length,

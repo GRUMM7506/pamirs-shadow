@@ -5,19 +5,24 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {oldWaves,oldChalk,oldCut,cutRead,positions,safe,cut,chalk,waves,retake,hall,keep,purse,frame,D,J,L,R,U,
  fromWaves,toWaves,fromChalk,toChalk,downRoof,acrossDip,choosePosition,freshUp,watchRecording,lower,lowerReturn,chalkRetry,coldPage,coldDrive,coldCapture,liftDouble} from './fixtures/under-cut-native';
 import {chalkUp,waitObserved,chalkGap} from './fixtures/under-chalk-native';
+import type {Game} from '../src/game/game';
+import type {Play} from '../src/game/play';
+import {watchNetWrites,netRaw,netWrites} from './fixtures/pamir-track-native';
+import {ROAD as ECHO_ROAD,RECEIPT as ECHO_RECEIPT,echoControl,echoRead,continuousTrackKeys} from './fixtures/rim-echo-road-native';
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);
 const idle={playing:null,seen:[false,false,false],choosing:false,solved:false};
 const gates=[{flag:'ab:double',x:149,y:6,w:1,h:5,closed:false},{flag:'ab:double',x:73,y:0,w:4,h:1,closed:false},{flag:'ab:double',x:0,y:6,w:1,h:5,closed:false}];
 const old={coins:56,collected:[keep,purse],abilities:['double']};
+const echoCold=expect.objectContaining({flag:'all:ab:light,ab:hook',x:73,y:16,w:4,h:1,closed:true,physical:true});
 
 test('179: legal old Waves Double-only to Cut, physical three records with wrong choice and correct local cue, actual return and reset',async({page},info)=>{
  const j=await oldWaves(page),before=await cutRead(page);
  expect(before).toMatchObject({room:waves,f:11,...safe,...old,saveId:waves,waveProof:0});
  await fromWaves(j);const entry=await cutRead(page);
- expect(entry).toMatchObject({room:cut,f:11,...safe,...old,saveId:waves,frame:'11111/10000/11000',future:[false,true],cutDoor:[false,false],stops:0,actor:idle,preview:null});
- expect(entry.gates).toEqual(expect.arrayContaining(gates.map(g=>expect.objectContaining(g))));
+ expect(entry).toMatchObject({room:cut,f:11,...safe,...old,saveId:waves,frame:'11111/10000/11000',future:[false,false],cutDoor:[false,false],stops:0,actor:idle,preview:null});
+ expect(entry.gates).toEqual(expect.arrayContaining([...gates.map(g=>expect.objectContaining(g)),echoCold]));
  expect(entry.visits).toContain(cut);expect(entry.visits).not.toContain('x_lamp');expect(entry.visits).not.toContain('rim_echo_road');
  await j.capture(info,'179-real-Waves-to-Cut-entry-opaque');
  await choosePosition(j,positions.stations[0]);
@@ -29,13 +34,16 @@ test('179: legal old Waves Double-only to Cut, physical three records with wrong
  await acrossDip(j,false,true);await j.capture(info,'179-real-recess-miss-and-ordinary-retry');
  await choosePosition(j,positions.choice);expect((await freshUp(j)).actor).toMatchObject(idle);
  // The newly authored Lamp exit is open with owned Double and tests for it live
- // in 180. Approaching the opaque secret doorway does not visit it. Rim remains stone.
+ // in 180. Approaching the opaque secret doorway does not visit it. New Rim gate remains physically closed.
  await j.walk(2.5,.22);await j.drive([],8);
- expect(await cutRead(page)).toMatchObject({room:cut,f:11,...safe,future:[false,true],preview:null});
+ expect(await cutRead(page)).toMatchObject({room:cut,f:11,...safe,future:[false,false],preview:null});
  expect((await cutRead(page)).visits).not.toContain('x_lamp');
  await j.walk(positions.roof,.22);await j.drive([D,J],35);await j.drive([],55);
- expect(await cutRead(page)).toMatchObject({room:cut,f:11,...safe,future:[false,true]});
- expect((await cutRead(page)).visits).not.toContain('rim_echo_road');
+ const coldRim=await cutRead(page);expect(coldRim).toMatchObject({room:cut,...safe,future:[false,false],preview:null});expect(coldRim.gates).toContainEqual(echoCold);
+ expect([14,16]).toContain(coldRim.f);expect(coldRim.visits).not.toContain('rim_echo_road');
+ // Restore actual previous floor via new dry treads before continuing old recording/cue tests.
+ if(coldRim.f===16){await j.drive([J],24);await j.drive([],35);await j.stand(cut,14);}
+ await j.drive([J],24);await j.drive([],35);await j.stand(cut,11);
  // No prior local recognition: lower cue should be inert and return reachable.
  await lower(j);const tooEarly=await freshUp(j);expect(tooEarly.actor).toMatchObject({solved:false,cue:false});expect(tooEarly.toast).toBe('There is nothing discernible on the lower frame yet.');
  await j.capture(info,'179-unearned-lower-cue-hidden');await lowerReturn(j);
@@ -76,7 +84,7 @@ test('179: genuine older Chalk entrance, former f32 miss catch, fresh Down+Jump,
  const j=await oldChalk(page),before=await cutRead(page);
  expect(before).toMatchObject({room:chalk,f:11,...safe,...old,saveId:chalk});
  await fromChalk(j);const entry=await cutRead(page);
- expect(entry).toMatchObject({room:cut,f:3,...safe,...old,saveId:chalk,actor:idle,cutDoor:[false,false],future:[false,true],preview:null});
+ expect(entry).toMatchObject({room:cut,f:3,...safe,...old,saveId:chalk,actor:idle,cutDoor:[false,false],future:[false,false],preview:null});expect(entry.gates).toContainEqual(echoCold);
  await j.capture(info,'179-real-Chalk-to-Cut-roof');
  await downRoof(j);await j.walk(positions.stations[1],.22);expect((await freshUp(j)).actor?.playing).toBe(1);await j.drive([],112);
  expect((await cutRead(page)).actor?.seen).toEqual([false,true,false]);
@@ -93,6 +101,49 @@ test('179: genuine older Chalk entrance, former f32 miss catch, fresh Down+Jump,
  await downRoof(j);await acrossDip(j,true);await toWaves(j);expect(await cutRead(page)).toMatchObject({room:waves,f:11,...safe,...old,waveProof:0,saveId:chalk});
  expect((await cutRead(page)).visits).toContain(waves);
  await j.boot();await j.drive([],20);expect(await cutRead(page)).toMatchObject({room:chalk,f:11,...safe,...old,flags:before.flags});
+});
+
+test('179/237: full-kit old Chalk roof stops on the old Cut corridor, fresh deliberate descent alone enters Echo, no-kit return settles on the corridor',async({page},info)=>{
+ await watchNetWrites(page);
+ // A normal old Chalk Continue with genuinely owned skills. No forged gate/receipt flags.
+ const abilities=['double','light','hook'] as const;
+ const j=await oldChalk(page,{abilities:[...abilities]}),h=continuousTrackKeys(j),c=echoControl(j,h);
+ const before=await cutRead(page),raw=await netRaw(page),writes=await netWrites(page);
+ expect(before).toMatchObject({room:chalk,saveId:chalk,abilities:[...abilities],...safe});
+ expect(before.visits).not.toContain(ECHO_ROAD);
+ expect(before.flags[ECHO_RECEIPT]).toBeUndefined();
+ await fromChalk(j);
+ expect(await cutRead(page)).toMatchObject({room:cut,f:3,abilities:[...abilities],...safe,actor:idle});
+ await j.walk(positions.roof,.22);
+ // First old roof tread, using the same physical move as downRoof.
+ await j.drive([D,J],2);await j.drive([],25);await j.stand(cut,7);
+ // The previous descent is deliberately held longer than the original helper:
+ // it must not be mistaken for a fresh request to enter the new Gallery.
+ await h([],3);await h([D,J],70);
+ const held=await cutRead(page);expect(held).toMatchObject({room:cut,f:11,...safe,abilities:[...abilities],actor:idle});
+ expect(held.visits).not.toContain(ECHO_ROAD);
+ await h([D],30);expect(await cutRead(page)).toMatchObject({room:cut,f:11,...safe});
+ await h([],20);
+ const settled=await cutRead(page);expect(settled).toMatchObject({room:cut,f:11,...safe,actor:idle});
+ expect(settled.gates).toContainEqual(expect.objectContaining({flag:'all:ab:light,ab:hook',x:73,y:16,w:4,h:1,closed:false,physical:false}));
+ expect(settled.visits).not.toContain(ECHO_ROAD);await j.capture(info,'179-237-full-kit-held-old-descent-stays-corridor');
+ // Both directions physically cross the new shaft on the old f11 corridor.
+ for(const x of [positions.stations[1],positions.stations[2],positions.stations[1],positions.roof]){
+  await j.walk(x,.22);await j.drive([],10);await j.stand(cut,11);
+  const s=await cutRead(page);expect(s).toMatchObject({room:cut,f:11,...safe,actor:idle});expect(Math.abs(s.x-x)).toBeLessThan(.35);expect(s.visits).not.toContain(ECHO_ROAD);
+ }
+ expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
+ // Only these fresh deliberate inputs descend through f14 and the actual new e785.
+ await c.oldLip();expect(await cutRead(page)).toMatchObject({room:cut,f:14,...safe});expect((await cutRead(page)).visits).not.toContain(ECHO_ROAD);
+ await c.enter();expect(await echoRead(page)).toMatchObject({room:ECHO_ROAD,f:11,...safe,abilities:[...abilities],trial:{phase:'idle',earned:false}});expect((await echoRead(page)).flags[ECHO_RECEIPT]).toBeUndefined();
+ await j.capture(info,'179-237-fresh-intentional-Gallery-crossing');
+ // Only isolate the already lawfully entered player's kit, not a flag, location or proof.
+ await page.evaluate(()=>{const p=(window as unknown as {__game:Game}).__game.scene as Play;p.save.abilities=[];});
+ await c.leave();
+ const returned=await cutRead(page);expect(returned).toMatchObject({room:cut,f:11,...safe,abilities:[],actor:idle});expect(returned.gates).toContainEqual(echoCold);expect(returned.flags[ECHO_RECEIPT]).toBeUndefined();
+ for(const x of [positions.stations[1],positions.stations[2]]){await j.walk(x,.22);await j.drive([],10);await j.stand(cut,11);expect(await cutRead(page)).toMatchObject({room:cut,f:11,...safe,actor:idle});}
+ expect(await netRaw(page)).toBe(raw);expect(await netWrites(page)).toBe(writes);
+ await j.capture(info,'179-237-no-kit-return-old-corridor');
 });
 
 test('179: physical no-kit gates in explicit scratch negative fixture, cold Chalk old net and actual ordinary escape',async({browser,baseURL},info)=>{

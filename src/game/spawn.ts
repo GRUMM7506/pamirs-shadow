@@ -1,3 +1,17 @@
+import {NeonEndSavePoint,neonEndMounted} from './entities/rim-neon-end';
+import {NeonEndKeeper,neonEndKeeperMounted} from './entities/rim-neon-end-keeper';
+import {RIM_NEON_END_ROOM,RIM_NEON_END_LAYOUT as NE241} from '../world/neon-rim-end-route';
+import {RimNeonCacheSeam,RimNeonCacheClaim,neonCacheSeamMounted,neonCacheClaimMounted} from './entities/rim-neon-cache';
+import {RIM_NEON_CACHE_ROOM,RIM_NEON_CACHE_LAYOUT as NC242} from '../world/neon-rim-cache-route';
+import {RimNeonRoadTrial,neonRoadMounted} from './entities/rim-neon-road';
+import {RIM_NEON_ROAD_LAYOUT as NR240} from '../world/neon-rim-road-route';
+import {neonRoadLinked} from '../story/expedition-neon-road-route';
+import {RimEchoCacheSeam,RimEchoCacheTrial,echoCacheSeamMounted,echoCacheTrialMounted} from './entities/rim-echo-cache';
+import {RIM_ECHO_CACHE_ROOM,RIM_ECHO_CACHE_LAYOUT as EC239} from '../world/echo-rim-cache-route';
+import {RimEchoEndTrial,echoEndMounted} from './entities/rim-echo-end';
+import {RIM_ECHO_END_LAYOUT as EE238} from '../world/echo-rim-end-route';
+import {RimEchoRoadTrial,echoRoadMounted} from './entities/rim-echo-road';
+import {RIM_ECHO_ROAD_LAYOUT as ER237} from '../world/echo-rim-road-route';
 import {RimCloudCacheSeam,RimCloudCacheTrial,cloudCacheSeamMounted,cloudCacheTrialMounted} from './entities/rim-cloud-cache';
 import {RIM_CLOUD_CACHE_ROOM,RIM_CLOUD_CACHE_LAYOUT as CC236} from '../world/cloud-rim-cache-route';
 import {CloudEndKeeper,cloudEndKeeperMounted} from './entities/rim-cloud-end-keeper';
@@ -315,10 +329,19 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition&&!atlas&&!p.rush&&x===ME.control[0]&&y===ME.control[1]&&p.def.ents?.filter(e=>e.type==='rimMirrorEndTrial').length===1&&mirrorEndTrialMounted(p)?new RimMirrorEndTrial():null;
     case 'rimRiverEndFerryman':
       return expedition&&!atlas&&!p.rush&&x===RE.ferryman[0]&&y===RE.ferryman[1]&&riverEndFerrymanMounted(p)?new RiverEndFerryman():null;
+    case 'rimNeonRoadTrial': return expedition&&!atlas&&!p.rush&&x===NR240.control[0]&&y===NR240.control[1]&&p.def.ents?.filter(e=>e.type==='rimNeonRoadTrial').length===1&&neonRoadLinked(p.def,getRoom('c_last_call'))&&neonRoadMounted(p)?new RimNeonRoadTrial():null;
+    case 'rimNeonCacheSeam':{const cache=getRoom(RIM_NEON_CACHE_ROOM);return expedition&&!atlas&&!p.rush&&x===NC242.control[0]&&y===NC242.control[1]&&neonCacheSeamMounted(p,cache)?new RimNeonCacheSeam(cache):null;}
+    case 'rimNeonCacheClaim':{const road=getRoom('rim_neon_road');return expedition&&!atlas&&!p.rush&&x===NC242.claim[0]&&y===NC242.claim[1]&&neonCacheClaimMounted(p,road)?new RimNeonCacheClaim(p.neonCacheArrival,road):null;}
+    case 'rimEchoCacheSeam': {const cache=getRoom(RIM_ECHO_CACHE_ROOM);return expedition&&!atlas&&!p.rush&&x===EC239.controlRoad[0]&&y===EC239.controlRoad[1]&&p.def.ents?.filter(e=>e.type==='rimEchoCacheSeam').length===1&&echoCacheSeamMounted(p,cache)?new RimEchoCacheSeam(cache):null;}
+    case 'rimEchoCacheTrial': {const road=getRoom('rim_echo_road');return expedition&&!atlas&&!p.rush&&x===EC239.turn[0]&&y===EC239.turn[1]&&p.def.ents?.filter(e=>e.type==='rimEchoCacheTrial').length===1&&echoCacheTrialMounted(p,road)?new RimEchoCacheTrial(p.echoCacheArrival,road):null;}
+    case 'rimEchoEndTrial': {const road=getRoom('rim_echo_road');return expedition&&!atlas&&!p.rush&&x===EE238.control[0]&&y===EE238.control[1]&&p.def.ents?.filter(e=>e.type==='rimEchoEndTrial').length===1&&echoEndMounted(p,road)?new RimEchoEndTrial(p,road):null;}
+    case 'rimEchoRoadTrial':
+      return expedition&&!atlas&&!p.rush&&x===ER237.control[0]&&y===ER237.control[1]&&p.def.ents?.filter(e=>e.type==='rimEchoRoadTrial').length===1&&echoRoadMounted(p)?new RimEchoRoadTrial():null;
     case 'rimCloudCacheSeam': {const cache=getRoom(RIM_CLOUD_CACHE_ROOM);return expedition&&!atlas&&!p.rush&&x===CC236.control[0]&&y===CC236.control[1]&&p.def.ents?.filter(e=>e.type==='rimCloudCacheSeam').length===1&&cloudCacheSeamMounted(p,cache)?new RimCloudCacheSeam(cache):null;}
     case 'rimCloudCacheTrial': {const road=getRoom('rim_cloud_road');return expedition&&!atlas&&!p.rush&&x===CC236.belt[0]&&y===CC236.belt[1]&&p.def.ents?.filter(e=>e.type==='rimCloudCacheTrial').length===1&&cloudCacheTrialMounted(p,road)?new RimCloudCacheTrial(p.cloudCacheArrival,road):null;}
     case 'rimRiverCacheSeam': {const cache=getRoom(RIM_RIVER_CACHE_ROOM);return expedition&&!atlas&&!p.rush&&x===RVC.control[0]&&y===RVC.control[1]&&p.def.ents?.filter(e=>e.type==='rimRiverCacheSeam').length===1&&riverCacheSeamMounted(p,cache)?new RimRiverCacheSeam(cache):null;}
     case 'rimRiverCacheClaim': {const road=getRoom('rim_river_road');return expedition&&!atlas&&!p.rush&&x===RVC.claim[0]&&y===RVC.claim[1]&&p.def.ents?.filter(e=>e.type==='rimRiverCacheClaim').length===1&&riverCacheClaimMounted(p,road)?new RimRiverCacheClaim(p.riverCacheArrival,road):null;}
+    case 'rimNeonEndKeeper':return expedition&&!atlas&&!p.rush&&x===NE241.host[0]&&y===NE241.host[1]&&neonEndKeeperMounted(p)?new NeonEndKeeper():null;
     case 'rimCloudEndKeeper':
       return expedition&&!atlas&&!p.rush&&x===CE235.host[0]&&y===CE235.host[1]&&cloudEndKeeperMounted(p)?new CloudEndKeeper():null;
     case 'rimCloudRoadTrial':
@@ -837,6 +860,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'start':
       return null;
     case 'save':
+      if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_NEON_END_ROOM)return x===NE241.samovar[0]&&y===NE241.samovar[1]&&str(def.id,p.def.id)===RIM_NEON_END_ROOM&&neonEndMounted(p)?new NeonEndSavePoint(x,y,RIM_NEON_END_ROOM):null;
       if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_CLOUD_END_ROOM)return x===CE235.samovar[0]&&y===CE235.samovar[1]&&str(def.id,p.def.id)===RIM_CLOUD_END_ROOM&&cloudEndMounted(p)?new CloudEndSavePoint(x,y,RIM_CLOUD_END_ROOM):null;
       if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_RIVER_END_ROOM)return x===RE.samovar[0]&&y===RE.samovar[1]&&str(def.id,p.def.id)===RIM_RIVER_END_ROOM&&riverEndMounted(p)?new RiverEndSavePoint(x,y,RIM_RIVER_END_ROOM):null;
       if(expedition&&!atlas&&!p.rush&&p.def.id===RIM_WIND_END_ROOM)return x===WE.samovar[0]&&y===WE.samovar[1]&&str(def.id,p.def.id)===RIM_WIND_END_ROOM&&windEndMounted(p)?new WindEndSavePoint(x,y,RIM_WIND_END_ROOM):null;

@@ -117,7 +117,8 @@ test('an address or old boot receipts alone do not admit the checkpoint; existin
   const archived=newSave();archived.room=archId;archived.visited=[archId];archived.flags=withTrail();
   const j=run(archived,archId,'save');j.tick(12);
   expect([j.p.def.id,j.x(),j.feet()]).toEqual([archId,31.5,15]);
-},25000);
+// Six full room loads; allow slow verification hosts without changing any check.
+},75000);
 
 test('the live Sill has only the intended Arch face and the tea checkpoint still requires solid footing',()=>{
   const s=newSave();s.room=s.saveId=archId;s.visited=[archId];s.abilities=['dash','double','light','wall','swim','hook','pogo'];

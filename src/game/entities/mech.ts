@@ -1,3 +1,15 @@
+import {neonEndGateProof,neonEndGateFace} from '../../story/expedition-neon-end-route';
+import {RIM_NEON_END_GATE,RIM_NEON_END_ROOM} from '../../world/neon-rim-end-route';
+import {neonCacheGateProof,neonCacheGateFace} from '../../story/expedition-neon-cache-route';
+import {RIM_NEON_CACHE_GATE,RIM_NEON_CACHE_ROOM} from '../../world/neon-rim-cache-route';
+import {neonRoadGateProof,neonRoadGateFace} from '../../story/expedition-neon-road-route';
+import {RIM_NEON_ROAD_GATE,RIM_NEON_ROAD_ROOM} from '../../world/neon-rim-road-route';
+import {echoCacheGateFace,echoCacheGateProof} from '../../story/expedition-echo-cache-route';
+import {RIM_ECHO_CACHE_GATE,RIM_ECHO_CACHE_INNER_GATE,RIM_ECHO_CACHE_ROOM} from '../../world/echo-rim-cache-route';
+import {echoEndGateFace,echoEndGateProof} from '../../story/expedition-echo-end-route';
+import {RIM_ECHO_END_GATE,RIM_ECHO_END_ROOM} from '../../world/echo-rim-end-route';
+import {echoRoadGateFace,echoRoadGateProof} from '../../story/expedition-echo-road-route';
+import {RIM_ECHO_ROAD_GATE,RIM_ECHO_ROAD_ROOM} from '../../world/echo-rim-road-route';
 import {cloudCacheGateFace,cloudCacheGateProof} from '../../story/expedition-cloud-cache-route';
 import {RIM_CLOUD_CACHE_GATE,RIM_CLOUD_CACHE_ROOM} from '../../world/cloud-rim-cache-route';
 import {cloudEndGateFace,cloudEndGateProof} from '../../story/expedition-cloud-end-route';
@@ -359,6 +371,12 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
       if(flag===RIM_MIRROR_END_GATE){const v=mirrorEndGateProof(p.def,p.save,at,getRoom(RIM_MIRROR_END_ROOM),getRoom(RIM_MIRROR_ROAD_ROOM),p.mirrorEndReturnArrival);if(v!==undefined)return v;}
       if(flag===RIM_RIVER_END_GATE&&(p.def.id===RIM_RIVER_ROAD_ROOM||p.def.id===RIM_RIVER_END_ROOM))return riverEndGateProof(p.def,p.save,at,getRoom(RIM_RIVER_END_ROOM),getRoom(RIM_RIVER_ROAD_ROOM),p.riverEndReturnArrival)===true;
       if(flag===RIM_RIVER_CACHE_GATE){if(!at&&p.def.id===RIM_RIVER_CACHE_ROOM&&!riverCacheDiscovered(p.save))return false;const v=riverCacheGateProof(p.def,p.save,at,getRoom(RIM_RIVER_CACHE_ROOM),getRoom(RIM_RIVER_ROAD_ROOM),p.riverCacheReturnArrival,p.riverCacheSeam?.gateReady);if(v!==undefined)return v;}
+      if(flag===RIM_NEON_CACHE_GATE)return neonCacheGateProof(p.def,p.save,at,getRoom(RIM_NEON_CACHE_ROOM),getRoom(RIM_NEON_ROAD_ROOM),p.neonCacheInbound,p.neonCacheSeam?.gateReady)===true;
+      if(flag===RIM_NEON_END_GATE&&(p.def.id===RIM_NEON_ROAD_ROOM||p.def.id===RIM_NEON_END_ROOM))return neonEndGateProof(p.def,p.save,at,getRoom(RIM_NEON_END_ROOM),getRoom(RIM_NEON_ROAD_ROOM),p.neonEndReturnArrival,p.neonEndPreviewApproach)===true;
+      if(flag===RIM_NEON_ROAD_GATE)return neonRoadGateProof(p.def,p.save,at,getRoom(RIM_NEON_ROAD_ROOM),getRoom('c_last_call'),p.neonRoadReturnArrival)===true;
+      if(flag===RIM_ECHO_CACHE_GATE||flag===RIM_ECHO_CACHE_INNER_GATE)return echoCacheGateProof(p.def,p.save,flag,at,getRoom(RIM_ECHO_CACHE_ROOM),getRoom(RIM_ECHO_ROAD_ROOM),p.echoCacheInbound,p.echoCacheSeam?.gateReady,p.echoCacheTrial?.gateReady)===true;
+      if(flag===RIM_ECHO_END_GATE&&(p.def.id==='rim_echo_road'||p.def.id===RIM_ECHO_END_ROOM))return echoEndGateProof(p.def,p.save,at,getRoom(RIM_ECHO_END_ROOM),getRoom('rim_echo_road'),p.echoEndReturnArrival,p.echoEndPreviewApproach)===true;
+      if(flag===RIM_ECHO_ROAD_GATE&&(p.def.id==='x_cut'||p.def.id===RIM_ECHO_ROAD_ROOM))return echoRoadGateProof(p.def,p.save,at,getRoom(RIM_ECHO_ROAD_ROOM),getRoom('x_cut'),p.echoRoadReturnArrival)===true;
       if(flag===RIM_CLOUD_END_GATE&&(p.def.id===RIM_CLOUD_ROAD_ROOM||p.def.id===RIM_CLOUD_END_ROOM))return cloudEndGateProof(p.def,p.save,at,getRoom(RIM_CLOUD_END_ROOM),getRoom(RIM_CLOUD_ROAD_ROOM),p.cloudEndReturnArrival)===true;
       if(flag===RIM_CLOUD_CACHE_GATE){const v=cloudCacheGateProof(p.def,p.save,at,getRoom(RIM_CLOUD_CACHE_ROOM),getRoom(RIM_CLOUD_ROAD_ROOM),p.cloudCacheInbound,p.cloudCacheSeam?.gateReady);if(v!==undefined)return v;if(at&&(p.def.id===RIM_CLOUD_ROAD_ROOM||p.def.id===RIM_CLOUD_CACHE_ROOM))return false;}
       if(flag===RIM_CLOUD_ROAD_GATE){const v=cloudRoadGateProof(p.def,p.save,at,getRoom(RIM_CLOUD_ROAD_ROOM),getRoom('a_cloud'),p.cloudRoadReturnArrival);if(v!==undefined)return v;}
@@ -672,6 +690,12 @@ export class Gate extends Entity {
       const riverEndFace=this.flag===RIM_RIVER_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&riverEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIVER_END_ROOM))!==undefined;
       const riverCacheFace=this.flag===RIM_RIVER_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&riverCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIVER_CACHE_ROOM))!==undefined;
       const cloudCacheFace=this.flag===RIM_CLOUD_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&cloudCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_CLOUD_CACHE_ROOM))!==undefined;
+      const echoCacheFace=(this.flag===RIM_ECHO_CACHE_GATE||this.flag===RIM_ECHO_CACHE_INNER_GATE)&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===(this.flag===RIM_ECHO_CACHE_GATE?5:7)*TILE&&echoCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_ECHO_CACHE_ROOM),getRoom(RIM_ECHO_ROAD_ROOM))===true;
+      const echoEndFace=this.flag===RIM_ECHO_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&echoEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_ECHO_END_ROOM))!==undefined;
+      const neonCacheFace=this.flag===RIM_NEON_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&neonCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_NEON_CACHE_ROOM))===true;
+      const neonEndFace=this.flag===RIM_NEON_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&neonEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_NEON_END_ROOM))===true;
+      const neonRoadFace=this.flag===RIM_NEON_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&neonRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_NEON_ROAD_ROOM))===true;
+      const echoRoadFace=this.flag===RIM_ECHO_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&echoRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_ECHO_ROAD_ROOM))!==undefined;
       const cloudEndFace=this.flag===RIM_CLOUD_END_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&cloudEndGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_CLOUD_END_ROOM))!==undefined;
       const cloudRoadFace=this.flag===RIM_CLOUD_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&cloudRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_CLOUD_ROAD_ROOM))!==undefined;
       const riverRoadFace=this.flag===RIM_RIVER_ROAD_GATE&&expedition&&!atlas&&!p.rush&&this.w===4*TILE&&this.h===TILE&&riverRoadGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_RIVER_ROAD_ROOM))!==undefined;
@@ -684,7 +708,7 @@ export class Gate extends Entity {
       const whisperFace=(this.flag===TUGAI_WHISPER_ENTRY_GATE||this.flag===TUGAI_WHISPER_EXIT_GATE||this.flag===TUGAI_WHISPER_CAMP_GATE)&&expedition&&!atlas&&!p.rush&&
         (this.flag===TUGAI_WHISPER_ENTRY_GATE?this.w===TILE&&this.h===5*TILE:this.w===4*TILE&&this.h===TILE)&&
         whisperGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(TUGAI_WHISPER_ROOM),getRoom('t_reeds'),getRoom('t_swamp'),getRoom('t_camp'))!==undefined;
-      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace||kilnCacheFace||shiftRoadFace||shiftEndFace||shiftCacheFace||windRoadFace||windEndFace||windCacheFace||courtRoadFace||courtEndFace||courtCacheFace||riverRoadFace||riverEndFace||riverCacheFace||cloudRoadFace||cloudEndFace||cloudCacheFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
+      const overlaps=overlapsX&&(!(hatch||wheelHatch||chimeHatch||trackFace||ropeFace||linenFace||closetFace||palmFace||coinFace||glassFace||negativeFace||copperFace||mailbagFace||whisperFace||paperFace||ridgeFace||ridgeEndFace||cacheFace||mirrorRoadFace||mirrorEndFace||mirrorCacheFace||kilnRoadFace||kilnEndFace||kilnCacheFace||shiftRoadFace||shiftEndFace||shiftCacheFace||windRoadFace||windEndFace||windCacheFace||courtRoadFace||courtEndFace||courtCacheFace||riverRoadFace||riverEndFace||riverCacheFace||cloudRoadFace||cloudEndFace||cloudCacheFace||echoCacheFace||echoRoadFace||echoEndFace||neonRoadFace||neonCacheFace||neonEndFace)||pl.y<this.y+this.h&&pl.bottom>this.y);
       if (!overlaps) {
         this.open = 0;
         this.solid.active = true;
@@ -694,6 +718,8 @@ export class Gate extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.flag===RIM_NEON_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&neonCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_NEON_CACHE_ROOM))===true){if(this.solid.active){const z=p.zone;ctx.fillStyle=z.rock[1];ctx.fillRect(x,y,TILE,this.h);for(let yy=1;yy<this.h;yy+=5){const k=(yy*7)%11;ctx.fillStyle=z.rock[2];ctx.fillRect(x+1,y+yy,TILE-2,2);ctx.fillStyle=z.rock[3];ctx.fillRect(x+k,y+yy+1,Math.min(5,TILE-k),1);}}return;}
+    if(this.flag===RIM_ECHO_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&echoCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_ECHO_CACHE_ROOM),getRoom(RIM_ECHO_ROAD_ROOM))===true){if(this.solid.active){const z=p.zone;ctx.fillStyle=z.rock[1];ctx.fillRect(x,y,TILE,this.h);for(let yy=1;yy<this.h;yy+=5){const k=(yy*7)%11;ctx.fillStyle=z.rock[2];ctx.fillRect(x+1,y+yy,TILE-2,2);ctx.fillStyle=z.rock[3];ctx.fillRect(x+k,y+yy+1,Math.min(5,TILE-k),1);}}return;}
     if(this.flag===RIM_CLOUD_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&cloudCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_CLOUD_CACHE_ROOM))!==undefined){
       if(this.solid.active){const z=p.zone;ctx.fillStyle=z.rock[1];ctx.fillRect(x,y,TILE,this.h);for(let yy=1;yy<this.h;yy+=5){const k=(yy*7)%11;ctx.fillStyle=z.rock[2];ctx.fillRect(x+1,y+yy,TILE-2,2);ctx.fillStyle=z.rock[3];ctx.fillRect(x+k,y+yy+1,Math.min(5,TILE-k),1);}}
       return;

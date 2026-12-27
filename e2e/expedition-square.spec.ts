@@ -55,7 +55,8 @@ async function start(page: Page, room: string, x: number, floor: number, flags: 
 }
 
 test('Expedition • all city and gorge encounters spawn outside walls', async ({ page }) => {
-  test.setTimeout(60000);
+  // Full city and gorge room census; allow the normal browser budget as the map grows.
+  test.setTimeout(240_000);
   await start(page, 'c_roof', 568, 384);
   const rooms = EXPEDITION.filter((r) => r.zone === 'city' || r.zone === 'varzob');
   const expected = rooms

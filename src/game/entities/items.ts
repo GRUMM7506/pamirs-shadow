@@ -1,3 +1,4 @@
+import {RIM_NEON_END_ROOM,isAuthoredRimNeonEnd} from '../../world/neon-rim-end-route';
 import {RIM_CLOUD_END_ROOM,isAuthoredRimCloudEnd} from '../../world/cloud-rim-end-route';
 import {RIM_RIVER_END_ROOM,isAuthoredRimRiverEnd} from '../../world/river-rim-end-route';
 import {RIM_WIND_END_ROOM,isAuthoredRimWindEnd} from '../../world/wind-rim-end-route';
@@ -393,7 +394,7 @@ export class SavePoint extends Entity {
     return expedition&&!atlas&&!p.rush&&(this.saveId==='p_camp'&&isAuthoredRestCamp(p.def)||this.saveId===RIM_WIND_END_ROOM&&isAuthoredRimWindEnd(p.def))?CAMP_REST_WORDS[p.game.settings.lang]:null;
   }
   private sharifTea(p:Play) {
-    return expedition&&!atlas&&!p.rush&&(this.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)||this.saveId===RIM_RIVER_END_ROOM&&isAuthoredRimRiverEnd(p.def)||this.saveId===RIM_CLOUD_END_ROOM&&isAuthoredRimCloudEnd(p.def))?CAMP_REST_WORDS[p.game.settings.lang]:null;
+    return expedition&&!atlas&&!p.rush&&(this.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)||this.saveId===RIM_RIVER_END_ROOM&&isAuthoredRimRiverEnd(p.def)||this.saveId===RIM_CLOUD_END_ROOM&&isAuthoredRimCloudEnd(p.def)||this.saveId===RIM_NEON_END_ROOM&&isAuthoredRimNeonEnd(p.def))?CAMP_REST_WORDS[p.game.settings.lang]:null;
   }
   rest(p: Play): void {
     if (!p.rush && p.def.zone !== 'lake' && p.save.flags.fj_rare_isk)

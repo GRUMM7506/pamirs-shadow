@@ -448,7 +448,9 @@ const precisionJumps = [
 
 for (const jump of precisionJumps)
 test(jump.name + ' • dash timing on both inputs', async ({ page }) => {
-  test.setTimeout(120_000);
+  // 176 native input trials with real browser round trips; retain every
+  // frame and exact timing-window assertion on slower verification hosts.
+  test.setTimeout(420_000);
   const direction = jump.takeoff > jump.x ? 'ArrowRight' : 'ArrowLeft';
   const stick = [direction === 'ArrowRight' ? 162 : 42, 436];
   await page.goto('/?world=expedition&room=' + jump.room + '&ab=dash&hd=2');

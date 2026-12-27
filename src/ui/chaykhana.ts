@@ -1,3 +1,4 @@
+import {RIM_NEON_END_ROOM,isAuthoredRimNeonEnd} from '../world/neon-rim-end-route';
 import {RIM_CLOUD_END_ROOM,isAuthoredRimCloudEnd} from '../world/cloud-rim-end-route';
 import {RIM_RIVER_END_ROOM,isAuthoredRimRiverEnd} from '../world/river-rim-end-route';
 import {RIM_WIND_END_ROOM,isAuthoredRimWindEnd} from '../world/wind-rim-end-route';
@@ -27,13 +28,13 @@ export class ChaykhanaMenu implements Modal {
     const out = ['Отдохнуть ещё'];
     if (p.save.amulets.length > 0) out.unshift('Амулеты');
     // дорога открывается, когда есть куда ехать
-    if (travelStops(p.save.visited, p.save.flags, p.save.bosses, p.save.abilities).length > 1) out.push('В путь');
+    if (travelStops(p.save.visited, p.save.flags, p.save.bosses, p.save.abilities, p.save.collected).length > 1) out.push('В путь');
     out.push('Встать');
     return out;
   }
   private localMenu(p:Play) {
     if(!expedition||atlas||p.rush)return null;
-    return (this.sp.saveId==='p_camp'&&isAuthoredRestCamp(p.def)||this.sp.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)||this.sp.saveId===RIM_WIND_END_ROOM&&isAuthoredRimWindEnd(p.def)||this.sp.saveId===RIM_RIVER_END_ROOM&&isAuthoredRimRiverEnd(p.def)||this.sp.saveId===RIM_CLOUD_END_ROOM&&isAuthoredRimCloudEnd(p.def))
+    return (this.sp.saveId==='p_camp'&&isAuthoredRestCamp(p.def)||this.sp.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)||this.sp.saveId===RIM_WIND_END_ROOM&&isAuthoredRimWindEnd(p.def)||this.sp.saveId===RIM_RIVER_END_ROOM&&isAuthoredRimRiverEnd(p.def)||this.sp.saveId===RIM_CLOUD_END_ROOM&&isAuthoredRimCloudEnd(p.def)||this.sp.saveId===RIM_NEON_END_ROOM&&isAuthoredRimNeonEnd(p.def))
       ? CAMP_REST_WORDS[p.game.settings.lang] : null;
   }
   update(p: Play): void {

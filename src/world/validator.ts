@@ -1,3 +1,22 @@
+import {RIM_NEON_END_LAYOUT as NEON_END_LAYOUT,RIM_NEON_END_ROOM,RIM_NEON_END_RECEIPT,isAuthoredRimNeonEnd} from './neon-rim-end-route';
+import {neonEndPair,neonEndLinked} from '../story/expedition-neon-end-route';
+import {replayNeonEnd,replayNeonEndEntrance,replayNeonEndReturn,replayNeonEndTeaReturn} from './neon-end-replay';
+import {RIM_NEON_CACHE_LAYOUT as NEON_CACHE_LAYOUT,RIM_NEON_CACHE_ROOM,RIM_NEON_CACHE_RECEIPT,isAuthoredRimNeonCache} from './neon-rim-cache-route';
+import {neonCachePair,neonCacheLinked} from '../story/expedition-neon-cache-route';
+import {replayNeonCache,replayNeonCacheEntrance,replayNeonCacheReturn,replayNeonCacheClaimReturn} from './neon-cache-replay';
+import {RIM_NEON_ROAD_LAYOUT as NEON_ROAD_LAYOUT,RIM_NEON_ROAD_ROOM,RIM_NEON_ROAD_RECEIPT,isAuthoredRimNeonRoad} from './neon-rim-road-route';
+import {neonRoadPair,neonRoadLinked} from '../story/expedition-neon-road-route';
+import {replayNeonRoad,replayNeonRoadEntrance,replayNeonRoadReturn,replayNeonRoadReadReturn} from './neon-road-replay';
+import {RIM_ECHO_CACHE_LAYOUT as ECHO_CACHE_LAYOUT,RIM_ECHO_CACHE_ROOM,RIM_ECHO_CACHE_RECEIPT,isAuthoredRimEchoCache} from './echo-rim-cache-route';
+import {echoCachePair,echoCacheLinked} from '../story/expedition-echo-cache-route';
+import {replayEchoCache,replayEchoCacheEntrance,replayEchoCacheReturn,replayEchoCacheClaimReturn} from './echo-cache-replay';
+import {RIM_ECHO_END_LAYOUT as ECHO_END_LAYOUT,RIM_ECHO_END_ROOM,RIM_ECHO_END_RECEIPT,isAuthoredRimEchoEnd} from './echo-rim-end-route';
+import {echoEndPair,echoEndLinked} from '../story/expedition-echo-end-route';
+import {replayEchoEndEntrance,replayEchoEndReturn,replayEchoEndControlReturn,replayEchoEndLowerReturn,replayEchoEndFarReturn} from './echo-end-replay';
+import {replayEchoEndCombat} from './echo-end-combat-replay';
+import {RIM_ECHO_ROAD_LAYOUT as ECHO_ROAD_LAYOUT,RIM_ECHO_ROAD_ROOM,RIM_ECHO_ROAD_RECEIPT,isAuthoredRimEchoRoad} from './echo-rim-road-route';
+import {echoRoadPair,echoRoadLinked} from '../story/expedition-echo-road-route';
+import {replayEchoRoad,replayEchoRoadEntrance,replayEchoRoadReturn,replayEchoRoadRetreat} from './echo-road-replay';
 import {RIM_CLOUD_CACHE_LAYOUT as CLOUD_CACHE_LAYOUT,RIM_CLOUD_CACHE_ROOM,RIM_CLOUD_CACHE_RECEIPT,isAuthoredRimCloudCache} from './cloud-rim-cache-route';
 import {cloudCachePair,cloudCacheLinked} from '../story/expedition-cloud-cache-route';
 import {replayCloudCache,replayCloudCacheEntrance,replayCloudCacheReturn,replayCloudCacheGalleryReturn} from './cloud-cache-replay';
@@ -893,6 +912,42 @@ export function validateWorld(
       if(isAuthoredRimMirrorCache(r.def)&&replayMirrorCache(r.def,parseRoom(r.def).map,new Set<Ability>(['swim','double'])))
         keyItems.push({room:ri,x,y,key:'flag:'+RIM_MIRROR_CACHE_RECEIPT,need:['ab:swim','ab:double','flag:boss:nahang'],standAll:[MIRROR_CACHE_LAYOUT.control,MIRROR_CACHE_LAYOUT.claim]});
       else errors.push(`${r.def.id}: скрытый водный маршрут и настоящая сухая посадка не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_NEON_CACHE_ROOM){
+      const [x,y]=NEON_CACHE_LAYOUT.claim,road=rooms.find(d=>d.id===RIM_NEON_ROAD_ROOM);
+      if(road&&neonCacheLinked(r.def,road)&&replayNeonCache(road,r.def,new Set<Ability>(['double'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_NEON_CACHE_RECEIPT,need:['ab:double','flag:c_dispatch_done'],stand:{x,y}});
+      else errors.push(r.def.id+': отражение, настоящий второй прыжок, опора и скрытый чердак не подтверждены реальным вводом');
+    }
+    if(r.def.id===RIM_NEON_END_ROOM){
+      const [x,y]=NEON_END_LAYOUT.samovar,road=rooms.find(d=>d.id===RIM_NEON_ROAD_ROOM);
+      if(road&&neonEndLinked(r.def,road)&&replayNeonEnd(r.def,parseRoom(r.def).map,road))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_NEON_END_RECEIPT,need:'flag:'+RIM_NEON_ROAD_RECEIPT,stand:{x,y}});
+      else errors.push(`${r.def.id}: три сухие лестницы и настоящий отдых не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_NEON_ROAD_ROOM){
+      const [x,y]=NEON_ROAD_LAYOUT.read,call=rooms.find(d=>d.id==='c_last_call');
+      if(call&&neonRoadLinked(r.def,call)&&replayNeonRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['dash','double'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_NEON_ROAD_RECEIPT,need:['ab:dash','ab:double','flag:c_dispatch_done'],stand:{x,y}});
+      else errors.push(`${r.def.id}: настоящий рывок, второй прыжок и сухой карниз не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_ECHO_CACHE_ROOM){
+      const [x,y]=ECHO_CACHE_LAYOUT.claim,road=rooms.find(d=>d.id===RIM_ECHO_ROAD_ROOM);
+      if(road&&echoCacheLinked(r.def,road)&&replayEchoCache(road,r.def,new Set<Ability>(['light','hook'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_ECHO_CACHE_RECEIPT,need:['ab:light','ab:hook'],stand:{x,y}});
+      else errors.push(`${r.def.id}: настоящий поворот с чарогом, тень и скрытая комната не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_ECHO_END_ROOM){
+      const [x,y]=ECHO_END_LAYOUT.claim,road=rooms.find(d=>d.id===RIM_ECHO_ROAD_ROOM);
+      if(road&&echoEndLinked(r.def,road)&&replayEchoEndCombat(r.def,parseRoom(r.def).map,road))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_ECHO_END_RECEIPT,need:['flag:'+RIM_ECHO_ROAD_RECEIPT,'ab:hook'],stand:{x,y}});
+      else errors.push(`${r.def.id}: настоящий дубль, смена маршрута и победа не подтверждены реальным вводом`);
+    }
+    if(r.def.id===RIM_ECHO_ROAD_ROOM){
+      const [x,y]=ECHO_ROAD_LAYOUT.read,cut=rooms.find(d=>d.id==='x_cut');
+      if(cut&&echoRoadLinked(r.def,cut)&&replayEchoRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['light','hook'])))
+        keyItems.push({room:ri,x,y,key:'flag:'+RIM_ECHO_ROAD_RECEIPT,need:['ab:light','ab:hook'],standAll:[ECHO_ROAD_LAYOUT.control,ECHO_ROAD_LAYOUT.read]});
+      else errors.push(`${r.def.id}: настоящий свет, зацеп и посадка не подтверждены вводом`);
     }
     if(r.def.id===RIM_CLOUD_CACHE_ROOM){
       const [x,y]=CLOUD_CACHE_LAYOUT.note,road=rooms.find(d=>d.id===RIM_CLOUD_ROAD_ROOM);
@@ -2127,6 +2182,72 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     if(ab.has('hook')&&keys.has('flag:boss:leopard')&&from!==undefined&&to!==undefined&&wait!==undefined&&replayWindRoad(r.def,parseRoom(r.def).map,ab,gust,cache)){g.edge(from,wait);g.edge(from,to);}
   });
   vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimNeonCache(r.def))return;
+    const road=vrooms.findIndex(v=>v.def.id===RIM_NEON_ROAD_ROOM);if(road<0||!neonCacheLinked(r.def,vrooms[road]!.def))return;
+    const[cx,cy]=NEON_CACHE_LAYOUT.control,[sx,sy]=NEON_CACHE_LAYOUT.start,[mx,my]=NEON_CACHE_LAYOUT.claim;
+    const old=g.ids.get(road+'|g|'+cx+','+cy+',0'),entry=g.ids.get(ri+'|g|'+sx+','+sy+',0'),claim=g.ids.get(ri+'|g|'+mx+','+my+',0');
+    if(old!==undefined&&ab.has('double')&&keys.has('flag:c_dispatch_done')){
+      if(entry!==undefined&&replayNeonCacheEntrance(vrooms[road]!.def,r.def,new Set<Ability>(['double'])))g.edge(old,entry);
+      if(claim!==undefined&&replayNeonCache(vrooms[road]!.def,r.def,new Set<Ability>(['double'])))g.edge(old,claim);
+    }
+    if(entry!==undefined&&old!==undefined&&replayNeonCacheReturn(r.def,vrooms[road]!.def))g.edge(entry,old);
+    if(claim!==undefined&&entry!==undefined&&replayNeonCacheClaimReturn(r.def,vrooms[road]!.def))g.edge(claim,entry);
+  });
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimNeonEnd(r.def))return;
+    const road=vrooms.findIndex(v=>v.def.id===RIM_NEON_ROAD_ROOM);if(road<0||!neonEndLinked(r.def,vrooms[road]!.def))return;
+    const [ox,oy]=NEON_ROAD_LAYOUT.read,[sx,sy]=NEON_END_LAYOUT.start,[mx,my]=NEON_END_LAYOUT.samovar;
+    const old=g.ids.get(`${road}|g|${ox},${oy},0`),entry=g.ids.get(`${ri}|g|${sx},${sy},0`),tea=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(old!==undefined&&entry!==undefined&&keys.has('flag:'+RIM_NEON_ROAD_RECEIPT)&&replayNeonEndEntrance(vrooms[road]!.def,r.def))g.edge(old,entry);
+    if(entry!==undefined&&tea!==undefined&&keys.has('flag:'+RIM_NEON_ROAD_RECEIPT)&&replayNeonEnd(r.def,parseRoom(r.def).map,vrooms[road]!.def))g.edge(entry,tea);
+    if(entry!==undefined&&old!==undefined&&replayNeonEndReturn(r.def,vrooms[road]!.def))g.edge(entry,old);
+    if(tea!==undefined&&old!==undefined&&replayNeonEndTeaReturn(r.def,vrooms[road]!.def))g.edge(tea,old);
+  });
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimNeonRoad(r.def))return;
+    const call=vrooms.findIndex(v=>v.def.id==='c_last_call');if(call<0||!neonRoadLinked(r.def,vrooms[call]!.def))return;
+    const [cx,cy]=NEON_ROAD_LAYOUT.oldStart,[sx,sy]=NEON_ROAD_LAYOUT.start,[mx,my]=NEON_ROAD_LAYOUT.read;
+    const old=g.ids.get(`${call}|g|${cx},${cy},0`),entry=g.ids.get(`${ri}|g|${sx},${sy},0`),read=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(old!==undefined&&entry!==undefined&&ab.has('dash')&&ab.has('double')&&keys.has('flag:c_dispatch_done')&&replayNeonRoadEntrance(vrooms[call]!.def,r.def,ab))g.edge(old,entry);
+    if(entry!==undefined&&read!==undefined&&ab.has('dash')&&ab.has('double')&&keys.has('flag:c_dispatch_done')&&replayNeonRoad(r.def,parseRoom(r.def).map,ab,gust))g.edge(entry,read);
+    if(entry!==undefined&&old!==undefined&&replayNeonRoadReturn(r.def,vrooms[call]!.def))g.edge(entry,old);
+    if(read!==undefined&&old!==undefined&&replayNeonRoadReadReturn(r.def,vrooms[call]!.def))g.edge(read,old);
+  });
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimEchoCache(r.def))return;
+    const road=vrooms.findIndex(v=>v.def.id===RIM_ECHO_ROAD_ROOM);if(road<0||!echoCacheLinked(r.def,vrooms[road]!.def))return;
+    const [cx,cy]=ECHO_ROAD_LAYOUT.read,[sx,sy]=ECHO_CACHE_LAYOUT.start,[mx,my]=ECHO_CACHE_LAYOUT.claim;
+    const old=g.ids.get(`${road}|g|${cx},${cy},0`),entry=g.ids.get(`${ri}|g|${sx},${sy},0`),claim=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(old!==undefined&&ab.has('light')&&ab.has('hook')){
+      if(entry!==undefined&&replayEchoCacheEntrance(vrooms[road]!.def,r.def,ab))g.edge(old,entry);
+      if(claim!==undefined&&replayEchoCache(vrooms[road]!.def,r.def,ab))g.edge(old,claim);
+    }
+    if(entry!==undefined&&old!==undefined&&replayEchoCacheReturn(r.def,vrooms[road]!.def))g.edge(entry,old);
+    if(claim!==undefined&&old!==undefined&&replayEchoCacheClaimReturn(r.def,vrooms[road]!.def))g.edge(claim,old);
+  });
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimEchoEnd(r.def))return;
+    const road=vrooms.findIndex(v=>v.def.id===RIM_ECHO_ROAD_ROOM);if(road<0||!echoEndLinked(r.def,vrooms[road]!.def))return;
+    const [ox,oy]=ECHO_ROAD_LAYOUT.read,[rx,ry]=ECHO_ROAD_LAYOUT.start,[sx,sy]=ECHO_END_LAYOUT.start,[cx,cy]=ECHO_END_LAYOUT.control,[mx,my]=ECHO_END_LAYOUT.claim;
+    const old=g.ids.get(`${road}|g|${ox},${oy},0`),back=g.ids.get(`${road}|g|${rx},${ry},0`),entry=g.ids.get(`${ri}|g|${sx},${sy},0`),control=g.ids.get(`${ri}|g|${cx},${cy},0`),claim=g.ids.get(`${ri}|g|${mx},${my},0`),lower=g.ids.get(`${ri}|g|45,48,0`);
+    if(old!==undefined&&control!==undefined&&keys.has('flag:'+RIM_ECHO_ROAD_RECEIPT)&&replayEchoEndEntrance(vrooms[road]!.def,r.def))g.edge(old,control);
+    if(entry!==undefined&&back!==undefined&&replayEchoEndReturn(r.def,vrooms[road]!.def))g.edge(entry,back);
+    if(control!==undefined&&back!==undefined&&replayEchoEndControlReturn(r.def,vrooms[road]!.def))g.edge(control,back);
+    if(lower!==undefined&&back!==undefined&&replayEchoEndLowerReturn(r.def,vrooms[road]!.def))g.edge(lower,back);
+    if(claim!==undefined&&back!==undefined&&replayEchoEndFarReturn(r.def,vrooms[road]!.def))g.edge(claim,back);
+    if(control!==undefined&&claim!==undefined&&ab.has('hook')&&keys.has('flag:'+RIM_ECHO_ROAD_RECEIPT)&&replayEchoEndCombat(r.def,parseRoom(r.def).map,vrooms[road]!.def))g.edge(control,claim);
+  });
+  vrooms.forEach((r,ri)=>{
+    if(!isAuthoredRimEchoRoad(r.def))return;
+    const cut=vrooms.findIndex(v=>v.def.id==='x_cut');if(cut<0||!echoRoadLinked(r.def,vrooms[cut]!.def))return;
+    const[sx,sy]=ECHO_ROAD_LAYOUT.start,[cx,cy]=ECHO_ROAD_LAYOUT.control,[mx,my]=ECHO_ROAD_LAYOUT.read;
+    const old=g.ids.get(`${cut}|g|135,10,0`),oldReturn=g.ids.get(`${cut}|g|78,10,0`),entry=g.ids.get(`${ri}|g|${sx},${sy},0`),from=g.ids.get(`${ri}|g|${cx},${cy},0`),to=g.ids.get(`${ri}|g|${mx},${my},0`);
+    if(old!==undefined&&entry!==undefined&&ab.has('light')&&ab.has('hook')&&replayEchoRoadEntrance(vrooms[cut]!.def,r.def,ab))g.edge(old,entry);
+    if(entry!==undefined&&oldReturn!==undefined&&replayEchoRoadReturn(r.def,vrooms[cut]!.def))g.edge(entry,oldReturn);
+    if(ab.has('light')&&ab.has('hook')&&from!==undefined&&to!==undefined&&replayEchoRoad(r.def,parseRoom(r.def).map,new Set<Ability>(['light','hook'])))g.edge(from,to);
+    if(to!==undefined&&entry!==undefined&&replayEchoRoadRetreat(r.def,parseRoom(r.def).map))g.edge(to,entry);
+  });
+  vrooms.forEach((r,ri)=>{
     if(!isAuthoredRimCloudCache(r.def))return;
     const road=vrooms.findIndex(v=>v.def.id===RIM_CLOUD_ROAD_ROOM);if(road<0||!cloudCacheLinked(r.def,vrooms[road]!.def))return;
     const[cx,cy]=CLOUD_CACHE_LAYOUT.control,[mx,my]=CLOUD_CACHE_LAYOUT.note,[sx,sy]=CLOUD_CACHE_LAYOUT.start;
@@ -2546,7 +2667,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
       return;
     }
     const n = vrooms[ni]!.def;
-    if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n)||windEndPair(d,n)||windCachePair(d,n)||courtRoadPair(d,n)||courtEndPair(d,n)||courtCachePair(d,n)||riverRoadPair(d,n)||riverEndPair(d,n)||riverCachePair(d,n)||cloudRoadPair(d,n)||cloudEndPair(d,n)||cloudCachePair(d,n))return; // explicit native directed replay above, never a generic walk-through
+    if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n)||windEndPair(d,n)||windCachePair(d,n)||courtRoadPair(d,n)||courtEndPair(d,n)||courtCachePair(d,n)||riverRoadPair(d,n)||riverEndPair(d,n)||riverCachePair(d,n)||cloudRoadPair(d,n)||cloudEndPair(d,n)||cloudCachePair(d,n)||echoRoadPair(d,n)||echoEndPair(d,n)||echoCachePair(d,n)||neonRoadPair(d,n)||neonCachePair(d,n)||neonEndPair(d,n))return; // explicit native directed replay above, never a generic walk-through
     if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n)||!shiftRoadGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE))||!shiftEndGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE)))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
@@ -2680,7 +2801,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
             if(ni>=0){
               const dest=vrooms[ni]!.def;
               const tx=r.x+(d.x-dest.x)*CELL_W,ty=(d.y+row-dest.y)*CELL_H;
-              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&!windRoadPair(d,dest)&&!windEndPair(d,dest)&&!windCachePair(d,dest)&&!courtRoadPair(d,dest)&&!courtEndPair(d,dest)&&!courtCachePair(d,dest)&&!riverRoadPair(d,dest)&&!riverEndPair(d,dest)&&!riverCachePair(d,dest)&&!cloudRoadPair(d,dest)&&!cloudEndPair(d,dest)&&!cloudCachePair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
+              if(!ridgeCachePair(d,dest)&&!shiftCachePair(d,dest)&&!windRoadPair(d,dest)&&!windEndPair(d,dest)&&!windCachePair(d,dest)&&!courtRoadPair(d,dest)&&!courtEndPair(d,dest)&&!courtCachePair(d,dest)&&!riverRoadPair(d,dest)&&!riverEndPair(d,dest)&&!riverCachePair(d,dest)&&!cloudRoadPair(d,dest)&&!cloudEndPair(d,dest)&&!cloudCachePair(d,dest)&&!echoRoadPair(d,dest)&&!echoEndPair(d,dest)&&!echoCachePair(d,dest)&&!neonRoadPair(d,dest)&&!neonCachePair(d,dest)&&!neonEndPair(d,dest)&&mirrorCacheGraphAllows(d,dest)&&kilnCacheGraphAllows(d,dest)&&shiftRoadGraphAllows(d,dest,'d',r.x,r.y+1)&&shiftEndGraphAllows(d,dest,'d',r.x,r.y+1)&&cellAt(ni,tx,ty)===0 && cellAt(ni,tx,ty+1)===0)
                 g.edge(n,g.node(ni,'air',tx,ty+1));
             }
           }
@@ -2692,7 +2813,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
           const ni=roomAt(d.x+Math.floor(x/CELL_W),d.y+Math.floor(r.y/CELL_H));
           if(ni<0)continue;
           const dest=vrooms[ni]!.def,tx=x+(d.x-dest.x)*CELL_W,ty=r.y+(d.y-dest.y)*CELL_H;
-          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest)||windRoadPair(d,dest)||windEndPair(d,dest)||windCachePair(d,dest)||courtRoadPair(d,dest)||courtEndPair(d,dest)||courtCachePair(d,dest)||riverRoadPair(d,dest)||riverEndPair(d,dest)||riverCachePair(d,dest)||cloudRoadPair(d,dest)||cloudEndPair(d,dest)||cloudCachePair(d,dest))continue; // hidden seam requires the explicit native replay
+          if(ridgeCachePair(d,dest)||shiftCachePair(d,dest)||windRoadPair(d,dest)||windEndPair(d,dest)||windCachePair(d,dest)||courtRoadPair(d,dest)||courtEndPair(d,dest)||courtCachePair(d,dest)||riverRoadPair(d,dest)||riverEndPair(d,dest)||riverCachePair(d,dest)||cloudRoadPair(d,dest)||cloudEndPair(d,dest)||cloudCachePair(d,dest)||echoRoadPair(d,dest)||echoEndPair(d,dest)||echoCachePair(d,dest)||neonRoadPair(d,dest)||neonCachePair(d,dest)||neonEndPair(d,dest))continue; // hidden seam requires the explicit native replay
           if(!mirrorCacheGraphAllows(d,dest)||!kilnCacheGraphAllows(d,dest)||shiftRoadPair(d,dest)||shiftEndPair(d,dest))continue;
           if(standable(ni,tx,ty)) {
             g.edge(n,g.node(ni,'g',tx,ty));
