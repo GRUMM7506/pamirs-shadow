@@ -39,6 +39,7 @@ import { addressRoute, firstBusRoute, local } from '../story/lost-address';
 import { floatGoal, roadGoal } from '../story/varzob';
 import { cityRoute } from './city-route';
 import { getLang } from '../ui/i18n';
+import { FIFTH, FIFTH_REWARD, fifthHint } from '../story/expedition-rating';
 
 const flag = (s: SaveData, k: string): number => s.flags[k] ?? 0;
 const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
@@ -382,6 +383,19 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
+/** Побочные истории, у которых раньше был только замысел или классическая версия. */
+export const EXPEDITION_SIDE_JOURNAL:QuestDef[]=[
+  {
+    id:'rafik_rating',giver:'rafik',known:s=>!atlas&&flag(s,FIFTH.quest)>0,done:s=>!atlas&&finished(s,'rafik_rating'),
+    get name(){return local('Пятый рейтинг','Рейтинги панҷум','The Fifth Rating');},
+    progress:s=>[+(flag(s,FIFTH.tape)>0)+ +(flag(s,FIFTH.wheel)>0),2],hint:fifthHint,
+    get after(){return local('Рафик подписал поправку своим именем. В Ночном дворе висит обход до грузового лифта.',
+      'Рафик ислоҳро бо номи худ имзо кард. Дар Ҳавлии шабона роҳи бе зина то лифти боркаш нишон дода шудааст.',
+      'Rafik signed the correction with his own name. A board in the Night Yard shows the step-free way to the freight lift.');},
+    get reward(){return local(FIFTH_REWARD+' монет и щит с обходом',FIFTH_REWARD+' танга ва лавҳаи роҳ',FIFTH_REWARD+' coins and the route board');},
+  },
+];
+
 /** Only the playable expedition arc belongs in this journal. Classic rewards stay in QUESTS. */
 export const EXPEDITION_QUESTS: QuestDef[] = [{
   id: 'expedition_price_of_light',
@@ -588,7 +602,7 @@ export const EXPEDITION_QUESTS: QuestDef[] = [{
     'Ҳалим барои мардуми назди пул нон пухт ва худаш ба писараш занг зад.',
     'Halim baked bread for the people by the bridge and called his son himself.');},
   get reward(){return local('70 монет и хлеб на складе','70 танга ва нон дар анбор','70 coins and bread at the store');},
-}];
+}, ...EXPEDITION_SIDE_JOURNAL];
 
 function linkedObservatoryGallery() {
   const gallery=getRoom('p_star_shutter'), eaves=getRoom('p_star_eaves');
@@ -657,6 +671,11 @@ const EXPEDITION_ASHT_CAMP_JOURNAL:QuestDef[]=[
     get reward(){return ASHT_CAMP_WORDS[getLang()].coins;},
   },
 ];
+
+/** Название для всплывающей карточки: как в журнале текущего мира. */
+export function questTitle(id:string):string{
+  return (expedition?questsForJournal().find(q=>q.id===id):undefined)?.name??questById(id)?.name??id;
+}
 
 export function questsForJournal(): QuestDef[] {
   if(!expedition)return QUESTS;

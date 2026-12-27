@@ -1,5 +1,6 @@
 import type { RoomDef } from './room';
 import { build, cache, sign } from './expedition-build';
+import { FIFTH_LAYOUT as FIFTH } from './fifth-rating';
 
 // Coordinates remain in the expedition plan. Inset boundaries are deliberately
 // sealed: only the four-tile collars below may join another room.
@@ -113,6 +114,9 @@ export const bridge: RoomDef[] = [
         h: 4,
         text: 'За провалом — склад. Печать на решётке погаснет, когда заработают колесо и люк.',
       },
+      { type: 'fifthRating', part: 'lift', x: FIFTH.lift[0], y: FIFTH.lift[1] },
+      { type: 'fifthRating', part: 'tape', x: FIFTH.tape[0], y: FIFTH.tape[1] },
+      { type: 'fifthRating', part: 'wheel', x: FIFTH.wheel[0], y: FIFTH.wheel[1] },
       sign(3, 3, 9, 'СВЕРКА / 04', '#55efdb', 240),
       sign(34, 2, 7, 'ИМЯ: …', '#ffd23f'),
     ],
