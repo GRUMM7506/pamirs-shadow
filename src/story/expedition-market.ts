@@ -28,7 +28,7 @@ export const marketMeasureRoute = {
   returned: () => local(
     '«Вес слова» завершено. Теперь вес можно проверить у прилавка. +' + MEASURE_REWARD + ' монет.',
     '«Вазни сухан» анҷом ёфт. Акнун вазнро назди пештахта санҷидан мумкин. +' + MEASURE_REWARD + ' танга.',
-    '“The Weight of a Word” is complete. Check the scales at the stall. +' + MEASURE_REWARD + ' coins.',
+    '"The Weight of a Word" is complete. Check the scales at the stall. +' + MEASURE_REWARD + ' coins.',
   ),
 } as const;
 

@@ -1,6 +1,7 @@
 import {TILE} from '../../config';
 import {T} from '../../engine/tilemap';
 import {REST_WORDS,restReading} from '../../story/expedition-rest';
+import {STONE,STONE_WORDS,stoneNameReady} from '../../story/expedition-stone';
 import {DialogModal} from '../../ui/dialog';
 import {REST_LAYOUT as R,isAuthoredRest} from '../../world/rest-route';
 import {Entity} from '../entity';
@@ -17,7 +18,14 @@ function occupied(p:Play,left:number,bottom:number):boolean{
 
 export class PotterRestDialog extends DialogModal {
   constructor(p:Play,readonly stand:(p:Play)=>void){
-    super(restReading(p.save,p.game.settings.lang),stand);
+    // Имя записывается только дочитанным. Встать раньше можно, надпись останется на месте.
+    super(restReading(p.save,p.game.settings.lang),host=>{
+      stand(host);
+      if(!stoneNameReady(host.save))return;
+      host.save.flags[STONE.name]=1;
+      host.autosave();
+      host.toastMsg(STONE_WORDS.named(),'#a0d7c2');
+    });
   }
 
   override update(p:Play):void{

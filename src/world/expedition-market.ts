@@ -1,3 +1,4 @@
+import { BOWLS_LAYOUT } from './potter-bowls';
 import { build,cache } from './expedition-build';
 import { SOGD_SHUTTERS } from './sogd-shutters';
 import { CRYPT_MOUTH } from './expedition-crypt';
@@ -37,6 +38,7 @@ export const market=build('r_market','Согдийский рынок',-26,2,['0
   {type:'npc',x:MARKET.nanay[0],y:MARKET.nanay[1],id:'sogdian'},
   {type:'merchant',x:MARKET.merchant[0],y:MARKET.merchant[1],shop:'ruins'},
   {type:'marketMeasure',x:MARKET.zarrina[0],y:MARKET.zarrina[1],part:'zarrina'},
+  {type:'potterBowls',x:BOWLS_LAYOUT.shelf[0],y:BOWLS_LAYOUT.shelf[1]},
   {type:'enemy',kind:'shield',x:8,y:45,patrol:2},
   {type:'sign',x:5,y:27,wall:true,unlessFlag:SOGD_SHUTTERS,
     text:'К Дневному окну решётка закрыта. Во Двор можно подняться через люк над восточным рядом.',

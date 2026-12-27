@@ -3,6 +3,7 @@ import type {Lang} from '../game/settings';
 import type {Line} from '../ui/dialog';
 import {clayImprintKnown} from './expedition-clay';
 import {dyeCopyKnown} from './expedition-dye';
+import {stoneRestLines} from './expedition-stone';
 
 export type RestPrints='none'|'clay'|'lining'|'both';
 
@@ -43,5 +44,6 @@ export function restReading(s:Pick<SaveData,'flags'>,lang:Lang):Line[]{
   return [
     {who:'potterNote',speakerName:words.host,text:words.note,silent:true},
     {who:'hero',speakerName:words.hero,text:words[restPrints(s)],silent:true},
+    ...stoneRestLines(s,lang,words.host,words.hero),
   ];
 }

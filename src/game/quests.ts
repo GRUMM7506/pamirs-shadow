@@ -40,6 +40,7 @@ import { floatGoal, roadGoal } from '../story/varzob';
 import { cityRoute } from './city-route';
 import { getLang } from '../ui/i18n';
 import { FIFTH, FIFTH_REWARD, fifthHint } from '../story/expedition-rating';
+import { STONE, STONE_REWARD, stoneHint, stoneProgress } from '../story/expedition-stone';
 
 const flag = (s: SaveData, k: string): number => s.flags[k] ?? 0;
 const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
@@ -393,6 +394,15 @@ export const EXPEDITION_SIDE_JOURNAL:QuestDef[]=[
       'Рафик ислоҳро бо номи худ имзо кард. Дар Ҳавлии шабона роҳи бе зина то лифти боркаш нишон дода шудааст.',
       'Rafik signed the correction with his own name. A board in the Night Yard shows the step-free way to the freight lift.');},
     get reward(){return local(FIFTH_REWARD+' монет и щит с обходом',FIFTH_REWARD+' танга ва лавҳаи роҳ',FIFTH_REWARD+' coins and the route board');},
+  },
+  {
+    id:'stone',giver:'zarrina',known:s=>!atlas&&flag(s,STONE.quest)>0,done:s=>!atlas&&finished(s,'stone'),
+    get name(){return local('Клеймо мастера','Нишони усто','The Maker’s Mark');},
+    progress:stoneProgress,hint:stoneHint,
+    get after(){return local('На общей чаше имя Мехрдода. Она стоит у Заррины с водой для тех, кто с дороги.',
+      'Дар косаи умумӣ номи Меҳрдод аст. Он назди Заррина бо об барои роҳгузарон меистад.',
+      'The shared bowl bears Mehrdod’s name. Zarrina keeps it full of water for travelers.');},
+    get reward(){return local(STONE_REWARD+' монет и подпись на чаше',STONE_REWARD+' танга ва имзо дар коса',STONE_REWARD+' coins and a name on the bowl');},
   },
 ];
 
