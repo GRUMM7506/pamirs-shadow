@@ -93,6 +93,26 @@ function brokenCases(): Case[] {
   });
 }
 
+/** Верхний шов комнаты с вырезом открывает рычаг, а ворота стоят у соседа: в самой комнате ничего не меняется. */
+function seamCase(): Case {
+  const low = Array.from({ length: 34 }, (_v, y) =>
+    Array.from({ length: 60 }, (_u, x) => {
+      const inside = y >= 17 ? x > 0 && x < 59 : x > 0 && x < 29;
+      if (y === 0 || y === 33 || !inside) return '#';
+      if (y === 17) return x < 30 || (x >= 40 && x < 46) ? '.' : '#';
+      return (y === 20 && x >= 36 && x < 52) || (y > 20 && y % 3 === 0 && x >= 30 && x < 34) ? '=' : '.';
+    }).join(''));
+  const top = Array.from({ length: 17 }, (_v, y) =>
+    Array.from({ length: 30 }, (_u, x) => (y === 0 || x === 0 || x === 29 || (y === 16 && (x < 10 || x >= 16)) ? '#' : '.')).join(''));
+  return {
+    name: 'ворота соседа закрывают верхний шов', opts: { start: 'low', gust: 1 },
+    rooms: [
+      { id: 'low', zone: 'varzob', x: 0, y: 0, w: 2, h: 2, footprint: ['10', '11'], rows: low, ents: [{ type: 'start', x: 5, y: 32 }, { type: 'save', x: 7, y: 32 }, { type: 'lever', x: 12, y: 32, flag: 'hatch' }] },
+      { id: 'top', zone: 'varzob', x: 1, y: 0, w: 1, h: 1, rows: top, ents: [{ type: 'gate', x: 10, y: 16, w: 6, h: 1, flag: 'hatch' }] },
+    ],
+  };
+}
+
 /** Повторяемая случайность: номер случая полностью задаёт карту. */
 function dice(seed: number): () => number {
   let s = seed | 0;
@@ -160,7 +180,7 @@ const sha = (text: string): string => createHash('sha256').update(text).digest('
 async function child(module: string, set: string, memo: boolean, out: string): Promise<void> {
   const { validateWorld } = (await import(pathToFileURL(module).href)) as typeof import('../src/world/validator');
   const [kind, a, b] = set.split(':');
-  const cases: Case[] = kind === 'broken' ? brokenCases()
+  const cases: Case[] = kind === 'broken' ? [...brokenCases(), seamCase()]
     : kind === 'random' ? Array.from({ length: Number(b) }, (_v, i) => randomCase(Number(a) + i))
     : [{ name: `вся карта, ветер ${a}`, rooms: EXPEDITION, opts: { ...START, gust: Number(a) } }];
   const results = cases.map(({ name, rooms, opts }): Result => {
