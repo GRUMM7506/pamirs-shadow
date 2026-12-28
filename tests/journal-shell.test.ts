@@ -68,8 +68,8 @@ test('The localized shell must not replace the Yarn card title, giver, outcome o
       expect(textWidth(w.rewardLabel+' '+w.reward)).toBeLessThanOrEqual(192);
       s.flags[YARN_QUEST]=1;
       for(const stage of [w.unwoven,w.loom,w.flock,w.end]){
-        for(const [i,mode] of (['explore','hints','help'] as const).entries()){
-          s.routeGuidance=mode;expect(yarn.hint(s)).toBe(stage[i]);
+        for(const mode of ['explore','hints','help'] as const){
+          s.routeGuidance=mode;expect(yarn.hint(s)).toBe(stage===w.unwoven?stage[1]:stage[0]+' '+stage[1]);
         }
         if(stage===w.unwoven)s.flags.a_wool_canopy=1;
         if(stage===w.loom)s.flags[YARN_TWIST]=1;

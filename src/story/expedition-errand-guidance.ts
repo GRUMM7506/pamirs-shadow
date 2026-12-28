@@ -3,6 +3,9 @@ import type {SaveData} from '../game/save';
 import {fifthHint,fifthNote,fifthStage} from './expedition-rating';
 import {stoneHint,stoneNote,stoneStage} from './expedition-stone';
 import {waterlineHint,waterlineNote,waterlineStage} from './expedition-waterline';
+import {fannJournalGuidance} from './expedition-fann-journal';
+import {sharifJournalGuidance} from './expedition-sharif-journal';
+import {yarnJournalGuidance} from './expedition-yarn-quest';
 
 const live=(stage:string)=>stage==='active'||stage==='return';
 
@@ -15,14 +18,20 @@ function localErrand(s:SaveData,room:string){
 }
 
 export function hasLocalErrandGuidance(s:SaveData,room:string):boolean{
-  return localErrand(s,room)!==null;
+  return localErrand(s,room)!==null||newJournalGuidance(s,room,'hints')!==null;
 }
 
+function newJournalGuidance(s:SaveData,room:string,mode:RouteGuidanceMode):string|null{
+  if(room.startsWith('k_trail_')||room==='k_bats'||room==='c_teahouse')return fannJournalGuidance(s,room,mode);
+  if(room==='k_sharif_arch'||room==='k_sharif_shop')return sharifJournalGuidance(s,room,mode);
+  if(room==='a_wool'||room==='a_shears'||room==='a_camp')return yarnJournalGuidance(s,room,mode);
+  return null;
+}
 export function requestedErrandGuidance(s:SaveData,room:string,mode:RouteGuidanceMode):string|null{
   if(mode==='explore')return null;
   const which=localErrand(s,room);
   if(which==='rating')return mode==='help'?fifthHint(s):fifthNote(s);
   if(which==='stone')return mode==='help'?stoneHint(s):stoneNote(s);
   if(which==='waterline')return mode==='help'?waterlineHint(s):waterlineNote(s);
-  return null;
+  return newJournalGuidance(s,room,mode);
 }

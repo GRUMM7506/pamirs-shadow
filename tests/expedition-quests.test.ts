@@ -270,7 +270,7 @@ test('live authored Fann journal follows canonical earned steps and historical r
  for(const lang of ['ru','tg','en'] as const){
   setLang(lang);s.routeGuidance='explore';const vague=q.hint(s);
   s.routeGuidance='hints';const hinted=q.hint(s);s.routeGuidance='help';const help=q.hint(s);
-  expect(new Set([vague,hinted,help]).size).toBe(3);
+  expect(new Set([vague,hinted,help]).size).toBe(1);
   const before=structuredClone(s);texts.add(q.name);q.hint(s);q.progress!(s);expect(s).toEqual(before);
   for(const copy of [q.name,q.reward,q.after,vague,hinted,help]){
    expect([...copy].filter(c=>c!==' '&&!glyphDef(c))).toEqual([]);expect(wrapText(copy,200).length).toBeLessThanOrEqual(7);

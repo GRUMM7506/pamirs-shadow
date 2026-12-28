@@ -32,7 +32,7 @@ test('native Sharif journal derives only prior repair, real step and family rece
  const names=new Set<string>();
  for(const lang of ['ru','tg','en'] as const){setLang(lang);names.add(q.name);const ui=sharifJournalUi(),variants=new Set<string>();
   for(const mode of ['explore','hints','help'] as const){s.routeGuidance=mode;const before=structuredClone(s);variants.add(q.hint(s));expect(s).toEqual(before);}
-  expect(variants.size).toBe(3);
+  expect(variants.size).toBe(1);
   for(const label of [q.name,ui.giver,ui.done,ui.of,ui.rewardLabel,q.reward,q.after,q.hint(s)])for(const c of label.replaceAll(' ',''))expect(glyphDef(c),c).toBeDefined();
   expect(textWidth(ui.rewardLabel+' '+q.reward)).toBeLessThanOrEqual(192);expect(wrapText(q.after,200).length).toBeLessThanOrEqual(7);
  }

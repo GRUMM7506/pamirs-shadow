@@ -13,6 +13,7 @@ import { whereNext } from './wherenext';
 import { t } from './i18n';
 import { lastTap } from './taps';
 import { hasLocalErrandGuidance, requestedErrandGuidance } from '../story/expedition-errand-guidance';
+import { tugaiReturnLeg,tugaiReturnWords } from '../story/expedition-tugai-return-guidance';
 
 type Words=readonly [string,string,string];
 const NAMES={
@@ -71,8 +72,12 @@ function hasLakeClue(p:Play):boolean {
   return !!steps&&!steps.secret&&!!tunnel&&!tunnel.secret;
 }
 
+function localTugaiReturn(p:Play){
+  return tugaiReturnLeg(p.save,p.def.id,id=>id===p.def.id?p.def:getRoom(id));
+}
+
 export function hasAuthoredRouteGuidance(p:Play):boolean {
-  return routeGuidanceEnabled(!!p.rush)&&(p.def.id==='v_cliff'||hasLakeClue(p)||hasLocalErrandGuidance(p.save,p.def.id));
+  return routeGuidanceEnabled(!!p.rush)&&(p.def.id==='v_cliff'||hasLakeClue(p)||!!localTugaiReturn(p)||hasLocalErrandGuidance(p.save,p.def.id));
 }
 
 function lakeGuidance(p:Play,mode:'help'|'hints',lang:Lang):string {
@@ -103,6 +108,8 @@ export function requestedRouteGuidance(p:Play):string|null {
     return cliffGuidance(p.save,anchor?.isTaut(p)??false,mode,lang);
   }
   if(hasLakeClue(p))return lakeGuidance(p,mode,lang);
+  const tugai=localTugaiReturn(p);
+  if(tugai)return guidanceLocale(lang,tugaiReturnWords(tugai,mode,p.player.bottom/TILE));
   const errand=requestedErrandGuidance(p.save,p.def.id,mode);
   if(errand)return errand;
   if(p.def.id==='c_roof'&&!p.save.visited.includes('c_market'))return guidanceLocale(lang,[

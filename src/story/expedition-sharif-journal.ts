@@ -1,6 +1,6 @@
 import type {QuestDef} from '../game/quests';
 import type {SaveData} from '../game/save';
-import {routeGuidanceMode} from '../game/route-guidance';
+import type {RouteGuidanceMode} from '../game/route-guidance';
 import {getLang} from '../ui/i18n';
 import {getRoom} from '../world/world';
 import {atlas,expedition} from '../world/expedition-mode';
@@ -59,6 +59,24 @@ export const SHARIF_JOURNAL_COPY={
   report:['The step sounds different. Sharif has yet to hear it up close.','Return to Sharif in the workshop.','Descend to the open west entrance and finish the conversation with Sharif.'],
  }
 } as const;
+function sharifStage(s:SaveData):'find'|'visit'|'test'|'report'{
+ const n=sharifJournalProgress(s)[0];
+ return n===2?'report':n===1?'test':sharifShopOpened(s.flags)?'visit':'find';
+}
+const localAction={
+ ru:{visit:'У верстака попроси Шарифа починить каблук.',test:'Поднимись к доскам и пройдись по ним обычным шагом.',report:'Дослушай разговор с Шарифом у верстака.'},
+ tg:{visit:'Назди мизи корӣ аз Шариф хоҳиш кун, ки пошнаро таъмир кунад.',test:'Ба тахтаҳо боло раву бо қадами одӣ аз рӯяшон бигзар.',report:'Суҳбати назди мизи кори Шарифро то охир гӯш кун.'},
+ en:{visit:'Ask Sharif at his workbench to repair the heel.',test:'Climb to the boards and walk across them normally.',report:'Hear Sharif out at the workbench.'},
+} as const;
+export function sharifJournalGuidance(s:SaveData,room:string,mode:RouteGuidanceMode):string|null{
+ if(mode==='explore'||!enabled()||(!heard(s)&&sharifJournalProgress(s)[0]===0)||sharifJournalProgress(s)[0]===3)return null;
+ if(room!==SHARIF_ARCH_ROOM&&room!==SHARIF_SHOP_ROOM)return null;
+ const stage=sharifStage(s),lang=getLang(),words=SHARIF_JOURNAL_COPY[lang][stage];
+ if(stage==='find'&&(room!==SHARIF_ARCH_ROOM||!s.abilities.includes('double')))return null;
+ if(mode==='hints')return words[1];
+ if((stage==='visit'||stage==='report')&&room===SHARIF_SHOP_ROOM||stage==='test'&&room===SHARIF_ARCH_ROOM)return localAction[lang][stage];
+ return words[2];
+}
 export const EXPEDITION_SHARIF_JOURNAL:QuestDef={
  id:'boot',giver:'sharif',
  get name(){return SHARIF_JOURNAL_COPY[getLang()].title;},
@@ -69,9 +87,8 @@ export const EXPEDITION_SHARIF_JOURNAL:QuestDef={
   const w=SHARIF_JOURNAL_COPY[getLang()],n=sharifJournalProgress(s)[0];
   if(n===3)return w.after;
   if(!heard(s)&&n===0)return w.title;
-  const key=n===2?'report':n===1?'test':sharifShopOpened(s.flags)?'visit':'find';
-  const mode=routeGuidanceMode(s.routeGuidance);
-  return w[key][mode==='explore'?0:mode==='hints'?1:2];
+  const words=w[sharifStage(s)];
+  return words[0]+' '+words[1];
  },
  get after(){return SHARIF_JOURNAL_COPY[getLang()].after;},
  get reward(){return SHARIF_JOURNAL_COPY[getLang()].reward;},

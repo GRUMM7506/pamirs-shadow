@@ -89,10 +89,10 @@ test('Yarn: three localized, fitted journal modes do not alter save state',async
     setLang(lang);expect(q.name).toBe(w.title);
     expect(Reflect.deleteProperty(s.flags,T)).toBe(true);expect(Reflect.deleteProperty(s.flags,F)).toBe(true);delete s.flags.a_wool_canopy;
     for(const stage of [w.unwoven,w.loom,w.flock,w.end]){
-      for(const [i,mode] of (['explore','hints','help'] as const).entries()){
+      for(const mode of ['explore','hints','help'] as const){
         s.routeGuidance=mode;
         const before=structuredClone(s);const hint=q.hint(s);
-        expect(hint).toBe(stage[i]);
+        expect(hint).toBe(stage===w.unwoven?stage[1]:stage[0]+' '+stage[1]);
         expect(wrapText(hint,200).length).toBeLessThanOrEqual(6);
         expect(s).toEqual(before);
       }

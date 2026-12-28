@@ -1,5 +1,5 @@
 import type {QuestDef} from '../game/quests';
-import {routeGuidanceMode} from '../game/route-guidance';
+import type {RouteGuidanceMode} from '../game/route-guidance';
 import type {SaveData} from '../game/save';
 import {getLang} from '../ui/i18n';
 import {ASHT_CAMP_LAYOUT,isAuthoredAshtCamp} from '../world/asht-camp-route';
@@ -166,6 +166,27 @@ export const YARN_COPY={
     end:['Tell Umed what you saw.','Umed is by the kettle in the camp.','Return to the camp. Speak to Umed separately about the yarn and the flock.'],
   },
 } as const;
+type YarnStage='unwoven'|'loom'|'flock'|'end';
+function yarnStage(s:Proof):YarnStage{
+ return !yarnTwistMatched(s)?(woolCanopyDone(s)?'loom':'unwoven'):!yarnFlockWatched(s)?'flock':'end';
+}
+const localAction={
+ ru:{rhythm:'У ножниц сделай два коротких щелчка, второй — когда они снова раскроются.',settled:'Тихо постой у дальней правой ограды, пока овцы не опустят головы и не разойдутся.',report:'Отдельно расскажи Умеду о пряже и стаде.'},
+ tg:{rhythm:'Қайчиро ду бор кӯтоҳ ҷарс зан: бори дуюм, вақте ки боз кушода мешавад.',settled:'Назди панҷараи дури рост ором ист, то гӯсфандон сар хам кунанд ва пароканда шаванд.',report:'Ба Умед ҷудогона дар бораи ришта ва рама нақл кун.'},
+ en:{rhythm:'Make two short clicks at the shears, the second when they open again.',settled:'Wait quietly at the far right fence until the sheep lower their heads and spread out.',report:'Tell Umed separately about the yarn and the flock.'},
+} as const;
+/** Both observations may be earned independently; local guidance follows the current site. */
+export function yarnJournalGuidance(s:Archive,room:string,mode:RouteGuidanceMode):string|null{
+ if(mode==='explore'||!yarnActive(s)||!live())return null;
+ const lang=getLang(),w=YARN_COPY[lang],action=localAction[lang];
+ if(room==='a_wool'&&!yarnTwistMatched(s)){
+  const words=w[woolCanopyDone(s)?'loom':'unwoven'];
+  return words[mode==='help'?2:1];
+ }
+ if(room==='a_shears'&&!yarnFlockWatched(s)&&shearsAllows(s))return mode==='help'?(shearsSettled(s)?action.settled:action.rhythm):w.flock[1];
+ if(room==='a_camp'&&yarnReady(s))return mode==='help'?action.report:w.end[1];
+ return null;
+}
 export const EXPEDITION_YARN_JOURNAL:QuestDef={
   id:'yarn',giver:'umed',
   get name(){return YARN_COPY[getLang()].title;},
@@ -176,9 +197,9 @@ export const EXPEDITION_YARN_JOURNAL:QuestDef={
     const w=YARN_COPY[getLang()];
     if(yarnCompleted(s))return w.after;
     if(!yarnActive(s))return w.title;
-    const lines=!yarnTwistMatched(s)?(woolCanopyDone(s)?w.loom:w.unwoven):!yarnFlockWatched(s)?w.flock:w.end;
-    const mode=routeGuidanceMode(s.routeGuidance);
-    return lines[mode==='explore'?0:mode==='hints'?1:2];
+    const stage=yarnStage(s),words=w[stage];
+    // The folded sample line already states both the cause and its place.
+    return stage==='unwoven'?words[1]:words[0]+' '+words[1];
   },
   get after(){return YARN_COPY[getLang()].after;},
   get reward(){return YARN_COPY[getLang()].reward;},

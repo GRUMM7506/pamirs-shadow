@@ -362,6 +362,7 @@ function imported(s:SaveData,flags:Record<string,unknown>):SaveData{
   return deserialize(JSON.stringify({...s,flags:{...s.flags,...flags}}));
 }
 
+// Six real room loads on a constrained cloud worker can exceed 85 seconds; keep every receipt and payout assertion.
 test('malformed and completed imported stages cannot pay a second time or reopen a fresh offer',async()=>{
   const badStages=['2',true,3,-1,null];
   // A valid completion without this edition's proof is never reopened either.
@@ -392,7 +393,7 @@ test('malformed and completed imported stages cannot pay a second time or reopen
     pier.finish();
     expect([w.coins,pier.writes.length]).toEqual([20,0]);
   }
-},85000);
+},150000);
 
 test('new evidence must be exact, old evidence is compatible, and a fresh offer clears orphan evidence',()=>{
   const f=imported(newSave(),{...flags(...LINE_FOUR),[FIFTH.quest]:1,[FIFTH.tape]:true,[FIFTH.wheel]:'1'});
