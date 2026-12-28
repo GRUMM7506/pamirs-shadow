@@ -1,3 +1,5 @@
+import {fannJournalLinked} from '../story/expedition-fann-journal';
+import {sharifJournalUi} from '../story/expedition-sharif-journal';
 import {neonCacheJournalEntry,neonCachePlateIcon} from './neon-cache-journal';
 import {echoCacheJournalEntry,echoAlbumPhoto} from './echo-cache-journal';
 import {cloudEndJournalEntry,cloudEndJournalTabs} from './cloud-end-journal';
@@ -524,29 +526,32 @@ export class PauseMenu implements Modal {
         const face = getPortrait(q.giver);
         if (face) drawFramed(ctx, face, x + 2, 60, 48, 48);
         const vadim=q.id==='fann_trail'?vadimWords:null;
-        const sealed=!!vadim&&!vadimWestLinked();
+        const oldVadim=!!vadim&&!fannJournalLinked();
+        const sealed=oldVadim&&!vadimWestLinked();
+        const sharif=q.id==='boot'&&expedition&&!atlas&&!this.rush?sharifJournalUi():null;
+        const vadimStatus=vadim&&getLang()==='tg'?{done:'иҷро шуд',of:'аз',reward:'Мукофот:',active:'дар роҳ'}:vadim&&getLang()==='en'?{done:'complete',of:'of',reward:'Reward:',active:'in progress'}:null;
         const observatory=q.id==='observatory'&&expedition&&!atlas&&!this.rush?STAR_SHUTTER_JOURNAL:null;
         drawText(ctx, vadim?.quest??q.name, x + 58, 60, { color: UI.sel });
-        drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.giver) : vadim?.name??(expedition&&!atlas&&q.giver==='umed'?ASHT_CAMP_WORDS[getLang()].name:NPCS[q.giver]?.name)??'', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
+        drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.giver) : sharif?.giver??vadim?.name??(expedition&&!atlas&&q.giver==='umed'?ASHT_CAMP_WORDS[getLang()].name:NPCS[q.giver]?.name)??'', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
         const pr = q.progress?.(s);
         if (done) {
           drawIcon(ctx, 'check', x + 63, 90);
-          drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.done) : 'выполнено', x + 70, 85, { color: UI.teal });
+          drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.done) : sharif?.done??vadimStatus?.done??'выполнено', x + 70, 85, { color: UI.teal });
         } else if (pr) {
-          drawText(ctx, `${pr[0]} ${observatory ? guidanceLocale(getLang(), observatory.of) : 'из'} ${pr[1]}`, x + 58, 85, { color: UI.text });
+          drawText(ctx, `${pr[0]} ${observatory ? guidanceLocale(getLang(), observatory.of) : sharif?.of??vadimStatus?.of??'из'} ${pr[1]}`, x + 58, 85, { color: UI.text });
           drawBar(ctx, x + 100, 89, 100, pr[0] / Math.max(1, pr[1]));
-        } else drawText(ctx, 'в пути', x + 58, 85, { color: UI.text });
+        } else drawText(ctx, sharif?.active??vadimStatus?.active??'в пути', x + 58, 85, { color: UI.text });
         drawDivider(ctx, x, 116, 210);
         const publishedRoute=q.id==='expedition_price_of_light'&&routeGuidanceEnabled(this.rush);
-        const marks=vadim&&!sealed?(trailMarksJournal(s,getLang())??trailFaultJournal(s,getLang())??trailMirrorJournal(s,getLang())??trailRopeJournal(s,getLang())):null;
+        const marks=oldVadim&&vadim&&!sealed?(trailMarksJournal(s,getLang())??trailFaultJournal(s,getLang())??trailMirrorJournal(s,getLang())??trailRopeJournal(s,getLang())):null;
         const chalk=marks&&done?vadim?.after:marks;
         const text=chalk??(sealed&&vadim?(done?vadim.after:vadim.recorded):null)??(done?q.after:publishedRoute?
           (routeGuidanceMode(s.routeGuidance)==='explore'?p.def.name??ZONES[p.def.zone].name:t('Ориентир можно запросить в паузе.')):q.hint(s));
         const body=wrapText(text,200).slice(0,7);
         body.forEach((l, k) => drawText(ctx, l, x + 2, 124 + k * 11, { color: UI.text }));
         const ry = 130 + body.length * 11;
-        drawIcon(ctx, 'coin', x + 7, ry + 5, done ? DIM : undefined);
-        drawText(ctx, `${observatory ? guidanceLocale(getLang(), observatory.reward) : 'Награда:'} ${(sealed||chalk)&&vadim?vadim.reward:q.reward}`, x + 16, ry, { color: done ? UI.dim : K.coin });
+        drawIcon(ctx, sharif?'quest':'coin', x + 7, ry + 5, done ? DIM : undefined);
+        drawText(ctx, `${observatory ? guidanceLocale(getLang(), observatory.reward) : sharif?.rewardLabel??vadimStatus?.reward??'Награда:'} ${(sealed||chalk)&&vadim?vadim.reward:q.reward}`, x + 16, ry, { color: done||sharif ? UI.dim : K.coin });
       }
       const [qd, qn] = questsDone(s);
       drawText(ctx, `Выполнено ${qd} из ${qn}`, LX - 8, VIEW_H - 44, { color: UI.dim });

@@ -271,8 +271,8 @@ import { isAuthoredMillRoof } from '../world/expedition-mill-roof';
 import { MillRoofRig } from './entities/mill-roof-rig';
 import { isAuthoredWindWhistle } from '../world/expedition-wind-whistle';
 import { WindWhistlePost, WindWhistleVeil } from './entities/wind-whistle-post';
-import { isAuthoredStoneShelter } from '../world/expedition-stone-shelter';
-import { ShelterRibbons } from './entities/shelter-ribbons';
+import { SHELTER_REPAIR_NOOK,isAuthoredStoneShelter,shelterRepairNookMounted } from '../world/expedition-stone-shelter';
+import { ShelterRepairMarks,ShelterRibbons } from './entities/shelter-ribbons';
 import { isAuthoredBeachOverlook } from '../world/expedition-beach-overlook';
 import { BeachSafety, BeachShoreWindow } from './entities/beach-safety';
 import { isAuthoredUpperPier,UPPER_PIER_NET } from '../world/expedition-upper-pier';
@@ -847,6 +847,11 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'windWhistleVeil':
       return expedition && !atlas && isAuthoredWindWhistle(p.def) ? new WindWhistleVeil(x,y,def.second===true) : null;
     case 'shelterRibbons':
+      // The static wall fitting uses the existing editor-recognised actor
+      // descriptor. A misplaced fitting must never become interactive ribbons.
+      if(def.part==='repair-marks')
+        return expedition&&!p.rush&&x===SHELTER_REPAIR_NOOK.art[0]&&y===SHELTER_REPAIR_NOOK.art[1]&&shelterRepairNookMounted(p.def)
+          ?new ShelterRepairMarks():null;
       return expedition && !atlas && isAuthoredStoneShelter(p.def) ? new ShelterRibbons(x,y) : null;
     case 'millRoofRig':
       return expedition && !atlas && isAuthoredMillRoof(p.def) &&

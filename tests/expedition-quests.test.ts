@@ -24,20 +24,20 @@ test('expedition journal hides classic errands, including stale imported flags',
     'expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus',
     'expedition_day_flag', 'expedition_blue_float', 'expedition_last_boat', 'expedition_three_knocks',
     'market_measure', 'flooded_home', 'flood_record', 'mill_flour',
-    'rafik_rating', 'stone', 'line', 'observatory',
+    'rafik_rating', 'stone', 'line', 'fann_trail', 'boot', 'observatory',
     'tugai_survey', 'lambs', 'asht_water',
   ]);
   const mill = journal.find((q) => q.id === 'mill_flour')!;
   const observatory = journal.find((q) => q.id === 'observatory')!;
   expect(mill.known(s)).toBe(false);
   expect(observatory.known(s)).toBe(false);
-  expect(questsDone(s)).toEqual([0, 18]);
+  expect(questsDone(s)).toEqual([0, 20]);
   s.flags['q:mill_flour'] = 2;
-  expect(questsDone(s)).toEqual([1, 18]);
+  expect(questsDone(s)).toEqual([1, 20]);
   s.flags['q:observatory'] = 1;
   expect(questState(s, observatory)).toBe('active');
   expect(observatory.progress!(s)).toEqual([1, 2]);
-  expect(questsDone(s)).toEqual([1, 18]);
+  expect(questsDone(s)).toEqual([1, 20]);
 });
 
 test('the installed survey and Camp journal entries require their actual observations, visits and acceptance receipts', async () => {
@@ -64,25 +64,25 @@ test('the installed survey and Camp journal entries require their actual observa
   const s=newSave();
   const states=()=>[survey!,lambs!,water!].map(q=>questState(s,q));
   expect(states()).toEqual(['unknown','unknown','unknown']);
-  expect(questsDone(s)).toEqual([0,18]);
+  expect(questsDone(s)).toEqual([0,20]);
   // Real observations and mechanism receipts do not accept a quest or conclude the report.
   s.flags[Q.bridge]=s.flags[Q.reeds]=s.flags[Q.route]=1;
   s.flags[A.pin]=s.flags[A.flowing]=1;
   for(const id of LAMB_IDS)s.flags['lamb:'+id]=1;
   s.flags['talk:u1']=1;
   expect(states()).toEqual(['unknown','unknown','unknown']);
-  expect(questsDone(s)).toEqual([0,18]);
+  expect(questsDone(s)).toEqual([0,20]);
   s.flags[Q.quest]=1;
   expect(questState(s,survey!)).toBe('active');
   expect(survey!.progress!(s)).toEqual([3,3]);
-  expect(questsDone(s)).toEqual([0,18]);
+  expect(questsDone(s)).toEqual([0,20]);
   s.flags[Q.quest]=2;
   expect(questState(s,survey!)).toBe('done');
-  expect(questsDone(s)).toEqual([1,18]);
+  expect(questsDone(s)).toEqual([1,20]);
   // Imported completed Camp receipts alone cannot reveal an unvisited Camp.
   s.flags[A.quest]=2;s.flags['lambs:reward']=1;
   expect(states()).toEqual(['done','unknown','unknown']);
-  expect(questsDone(s)).toEqual([1,18]);
+  expect(questsDone(s)).toEqual([1,20]);
   delete s.flags['lambs:reward'];s.flags[A.quest]=0;delete s.flags['talk:u1'];
   s.visited.push(ASHT_CAMP_ROOM);
   expect(states()).toEqual(['done','unknown','unknown']);
@@ -91,9 +91,9 @@ test('the installed survey and Camp journal entries require their actual observa
   expect(lambs!.progress!(s)).toEqual([5,5]);expect(water!.progress!(s)).toEqual([2,2]);
   const before=structuredClone(s);
   for(const q of [survey!,lambs!,water!]){q.hint(s);q.progress!(s);}
-  expect(s).toEqual(before);expect(questsDone(s)).toEqual([1,18]);
+  expect(s).toEqual(before);expect(questsDone(s)).toEqual([1,20]);
   s.flags['lambs:reward']=1;s.flags[A.quest]=2;
-  expect(states()).toEqual(['done','done','done']);expect(questsDone(s)).toEqual([3,18]);
+  expect(states()).toEqual(['done','done','done']);expect(questsDone(s)).toEqual([3,20]);
 });
 
 test('atlas planning does not offer installed Expedition side entries', async () => {
@@ -101,7 +101,7 @@ test('atlas planning does not offer installed Expedition side entries', async ()
   vi.resetModules();
   const { questsForJournal, EXPEDITION_QUESTS, questsDone } = await import('../src/game/quests');
   expect(questsForJournal()).toBe(EXPEDITION_QUESTS);
-  for(const id of ['rafik_rating','stone','line','tugai_survey','lambs','asht_water'])
+  for(const id of ['rafik_rating','stone','line','fann_trail','boot','tugai_survey','lambs','asht_water'])
     expect(questsForJournal().map(q=>q.id)).not.toContain(id);
   expect(questsDone(newSave())).toEqual([0,11]);
   const legacy=newSave();
@@ -239,4 +239,48 @@ test('the last boat follows the line, west switch and beacon across saves', () =
   s.flags.l_lantern_lit = 1;
   expect(questState(s,quest)).toBe('done');
   expect(quest.progress!(s)).toEqual([3,3]);
+});
+
+test('live authored Fann journal follows canonical earned steps and historical report only',async()=>{
+ vi.stubEnv('PAMIR_WORLD','expedition');vi.resetModules();
+ const {questsForJournal,questsDone,questState}=await import('../src/game/quests');
+ const {getRoom}=await import('../src/world/world');
+ const {fannJournalLinked}=await import('../src/story/expedition-fann-journal');
+ const {FANN_TRAIL:F}=await import('../src/world/fann-trail');
+ const {setLang}=await import('../src/ui/i18n'); // dynamic module, static setLang above may be stale
+ const {glyphDef,textWidth,wrapText}=await import('../src/gfx/font');
+ expect(fannJournalLinked()).toBe(true);
+ for(const missing of ['k_bats','k_trail_marks','k_trail_fault','k_trail_mirror','k_trail_rope','c_teahouse'])
+  expect(fannJournalLinked(id=>id===missing?undefined:getRoom(id))).toBe(false);
+ expect(fannJournalLinked(id=>{const r=getRoom(id);return r&&id==='k_trail_rope'?{...r,x:r.x+1}:r;})).toBe(false);
+ const journal=questsForJournal(),q=journal.find(q=>q.id==='fann_trail')!,s=newSave();
+ expect(journal).toHaveLength(20);
+ expect(journal.filter(q=>q.id==='fann_trail')).toHaveLength(1);
+ expect(questState(s,q)).toBe('unknown');expect(q.progress!(s)).toEqual([0,4]);
+ s.flags[F.rope]=1;s.flags[F.aligned]=1;
+ expect(questState(s,q)).toBe('unknown');
+ s.flags[F.quest]=3;expect(questState(s,q)).toBe('unknown');
+ s.flags[F.quest]=1;expect(questState(s,q)).toBe('active');expect(q.progress!(s)).toEqual([0,4]);
+ s.flags[F.chalk]=1;s.flags[F.rim]=-1;expect(q.progress!(s)).toEqual([1,4]);
+ expect(Reflect.deleteProperty(s.flags,F.aligned)).toBe(true);expect(Reflect.deleteProperty(s.flags,F.rope)).toBe(true);s.flags[F.rim]=1;
+ expect(q.progress!(s)).toEqual([2,4]);
+ s.flags[F.aligned]=true as never;expect(q.progress!(s)).toEqual([3,4]);
+ s.flags[F.rope]=1;expect(q.progress!(s)).toEqual([4,4]);expect(q.done(s)).toBe(false);
+ const texts=new Set<string>();
+ for(const lang of ['ru','tg','en'] as const){
+  setLang(lang);s.routeGuidance='explore';const vague=q.hint(s);
+  s.routeGuidance='hints';const hinted=q.hint(s);s.routeGuidance='help';const help=q.hint(s);
+  expect(new Set([vague,hinted,help]).size).toBe(3);
+  const before=structuredClone(s);texts.add(q.name);q.hint(s);q.progress!(s);expect(s).toEqual(before);
+  for(const copy of [q.name,q.reward,q.after,vague,hinted,help]){
+   expect([...copy].filter(c=>c!==' '&&!glyphDef(c))).toEqual([]);expect(wrapText(copy,200).length).toBeLessThanOrEqual(7);
+  }
+  expect(textWidth(q.name)).toBeLessThanOrEqual(154);
+ }
+ expect(texts.size).toBe(3);
+ setLang('en');expect(q.hint(s)).toMatch(/Bat Hall/u);
+ s.bosses.push('dark');expect(q.hint(s)).toMatch(/Somon/u);s.flags['boss:dark']=1;
+ s.flags[F.quest]=2;expect(questState(s,q)).toBe('done');expect(questsDone(s)).toEqual([1,20]);
+ const legacy=newSave();legacy.flags[F.quest]=2;expect(questState(legacy,q)).toBe('done');expect(q.progress!(legacy)).toEqual([4,4]);
+ setLang('ru');
 });

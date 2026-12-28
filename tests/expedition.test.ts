@@ -13,6 +13,7 @@ import { WIND_LEDGE_PURSE, WIND_LEDGE_SECRET } from '../src/world/expedition-win
 import { ROOTS_PURSE, ROOTS_SECRET } from '../src/world/fann-roots';
 import { ladderDropOnly } from '../src/world/expedition-ordinary-ladder';
 import { fallsLayout } from '../src/world/falls-layout';
+import { TUGAI_CITY_RETURN_GATE, TUGAI_CITY_RETURN_KEYS, tugaiCityLinked } from '../src/world/tugai-city-return';
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { EXPEDITION } from '../src/world/expedition';
@@ -71,12 +72,13 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
     expect([r.x, r.y, r.footprint]).toEqual([source.x, source.y, source.shape]);
     const { map } = parseRoom(r);
     // Both ends exist, but these separate discoveries are still unbuilt:
-    // Including the separate Reed Sea roof and Underpass shortcuts (e869/e870 and d027/d360).
+    // Including the separate Reed Sea roof shortcut (e869/e870).
+    // The late, mutually gated Underpass–Tugai connection d027/d360 is now authored.
     // Rope proof is now playable, but the separate Sogd–Fault shortcut
     // (e653/e654) still has no authored reciprocal bypass.
     // An accidental tile opening still fails the expected-edge assertion.
     // Frame's separate Light+latch secret toward Drop is deferred to the second secret pass.
-    const sealedFuture = new Set(['e685','e686','e689','e690','d544','d545','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d027','d360','d338','d343','e867','e868','e645','e646','d592','d593','e653','e654','d186','d347','e681','e682','d297','d299','e673','e674']);
+    const sealedFuture = new Set(['e685','e686','e689','e690','d544','d545','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d338','d343','e867','e868','e645','e646','d592','d593','e653','e654','d186','d347','e681','e682','d297','d299','e673','e674']);
     const expected = plan.edges.filter((e) => !e.archiveOnly && e.a === r.id && ids.includes(e.b) &&
       !sealedFuture.has(e.id));
     const seen: string[] = [];
@@ -189,6 +191,15 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
       const edge = expected.find(e => e.side===b.side && +x.toFixed(5)===e.at[0] && +y.toFixed(5)===e.at[1]);
       expect(edge, `${r.id} ${b.side}: ${x},${y}`).toBeDefined();
       if(!edge)throw Error('Не найден точный стык атласа');
+      if(edge.id==='d027'||edge.id==='d360'){
+        const opposite=EXPEDITION.find(n=>n.id===edge.b);
+        expect(open).toEqual([11,12,13,14]);
+        expect(tugaiCityLinked(r,opposite)).toBe(true);
+        expect(edge.need).toEqual(TUGAI_CITY_RETURN_KEYS);
+        expect(r.ents?.filter(e=>e.type==='gate'&&e.flag===TUGAI_CITY_RETURN_GATE)).toEqual([
+          expect.objectContaining({x:r.id==='c_underpass'?59:0,y:11,w:1,h:4,style:'shutter'})
+        ]);
+      }
       expect(plan.edges.find((e) => e.id === edge.reverse)).toMatchObject({
         a: edge.b,
         b: r.id,

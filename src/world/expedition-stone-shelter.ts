@@ -45,8 +45,24 @@ const chambers:readonly Box[]=[
   [38,35,50,42],[46,37,56,44],
 ];
 
-function stoneFor(sail:boolean):Box[] {
-  const air=sail?[...chambers,[53,38,58,44] as Box]:chambers;
+// Three tiles high inside, two at its mouth: the original staircase f37
+// above x27..29 is not removed. The old dry floor f40 continues into the nook.
+export const SHELTER_REPAIR_NOOK={
+  chambers:[[20,37,26,39],[27,38,29,39]] as const,
+  art:[20,37],note:[22,39],
+} as const;
+export function shelterRepairNookMounted(d:RoomDef):boolean{
+  return isAuthoredStoneShelter(d)&&
+    SHELTER_REPAIR_NOOK.chambers.every(([l,t,r,b])=>Array.from({length:b-t+1},(_,i)=>t+i)
+      .every(y=>d.rows[y]?.slice(l,r+1)==='.'.repeat(r-l+1)))&&
+    d.rows[40]?.slice(20,30)==='##########'&&
+    d.ents?.filter(e=>e.type==='shelterRibbons'&&e.part==='repair-marks').length===1;
+}
+function stoneFor(sail:boolean,repair:boolean):Box[] {
+  const air:readonly (readonly number[])[]=[
+    ...chambers,...(sail?[[53,38,58,44]]:[]),
+    ...(repair?SHELTER_REPAIR_NOOK.chambers:[]),
+  ];
   const stone:Box[]=[];
   for(let y=1;y<3*CELL_H-1;y++){
     const solid=(x:number)=>STONE_SHELTER_MASK[Math.floor(y/CELL_H)]![Math.floor(x/CELL_W)]==='1'
@@ -61,7 +77,7 @@ function stoneFor(sail:boolean):Box[] {
   return stone;
 }
 
-export function makeStoneShelter(ribsLink=false,sailLink=false):RoomDef {
+export function makeStoneShelter(ribsLink=false,sailLink=false,repairNook=true):RoomDef {
   const openings:Box[]=[], ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
     {type:'save',id:STONE_SHELTER_ROOM,x:a.save[0],y:a.save[1]},
@@ -75,6 +91,13 @@ export function makeStoneShelter(ribsLink=false,sailLink=false):RoomDef {
       textTg:sailLink?'Паси шикоф намад аст. Бо гардиши бод канораш боло меравад.':'Пеш санг аст. Ду зинаи барфӣ аз ин ҷо намоёнанд, вале роҳи рост нест.',
       textEn:sailLink?'The felt is beyond the crack. Its edge lifts when the wind turns.':'Rock ahead. Both snow ledges are visible, but there is no direct way onto them.'},
   ];
+  if(repairNook)ents.push(
+    {type:'shelterRibbons',part:'repair-marks',x:SHELTER_REPAIR_NOOK.art[0],y:SHELTER_REPAIR_NOOK.art[1]},
+    {type:'sign',x:SHELTER_REPAIR_NOOK.note[0],y:SHELTER_REPAIR_NOOK.note[1],wall:true,
+      text:'Красная зарубка — ночь, когда снег запер нас здесь. Выход чистили по очереди. Рукавицы оставили следующей смене.',
+      textTg:'Хати сурх ёди шабест, ки барф моро ин ҷо банд кард. Роҳро бо навбат тоза кардем. Дастпӯшакҳоро барои навбати дигар гузоштем.',
+      textEn:'The red notch marks the night snow trapped us here. We took turns clearing the way. The mittens are for the next shift.'},
+  );
   for(const [connected,[x,t,b],flag] of [
     [ribsLink,a.ribs,STONE_SHELTER_RIBS_GATE],[sailLink,a.sail,STONE_SHELTER_SAIL_GATE],
   ] as const){
@@ -83,7 +106,7 @@ export function makeStoneShelter(ribsLink=false,sailLink=false):RoomDef {
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag,style:'shutter'});
   }
   return build(STONE_SHELTER_ROOM,'Каменный навес',9,-24,[...STONE_SHELTER_MASK],{
-    piers:[],sealBoundaries:true,blocks:stoneFor(sailLink),openings,
+    piers:[],sealBoundaries:true,blocks:stoneFor(sailLink,repairNook),openings,
   },ents,{
     zone:'pamir',indoor:false,sceneryDensity:.014,platformRating:3,puzzleRating:1,
     note:'Дорожный самовар и ленты под камнем. На нижней снежной полке слышно ветер.',

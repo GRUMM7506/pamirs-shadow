@@ -1,12 +1,13 @@
 import { expect,test,vi } from 'vitest';
 import { TILE } from '../src/config';
+import { hasGlyph,textWidth,wrapText } from '../src/gfx/font';
 import { T } from '../src/engine/tilemap';
-import { ShelterRibbons } from '../src/game/entities/shelter-ribbons';
+import { ShelterRepairMarks,ShelterRibbons } from '../src/game/entities/shelter-ribbons';
 import { Player } from '../src/game/player';
 import type { Play } from '../src/game/play';
 import {
   makeStoneShelter,shelterGust,shelterSailUnlocked,stoneShelterCheckpoint,stoneShelterWind,
-  STONE_SHELTER_LAYOUT as b, STONE_SHELTER_RIBS_GATE, STONE_SHELTER_SAIL_GATE,
+  SHELTER_REPAIR_NOOK,shelterRepairNookMounted,STONE_SHELTER_LAYOUT as b, STONE_SHELTER_RIBS_GATE, STONE_SHELTER_SAIL_GATE,
 } from '../src/world/expedition-stone-shelter';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
 import { mask,run,TestHost } from './helpers';
@@ -110,4 +111,108 @@ test('unfolding is a local repeatable forecast, not a key, save or reward',()=>{
     expect(stoneShelterWind(18.5*TILE,27*TILE,time)).toBe(0);
     expect(stoneShelterWind(49*TILE,43*TILE,time)).toBe(shelterGust(time));
   }
+});
+
+
+test('The old stone mass gives up exactly one backed, dry and human nook, never a new key or opening',()=>{
+  for(const [ribs,sail] of [[false,false],[true,false],[true,true]] as const){
+    const old=makeStoneShelter(ribs,sail,false),next=makeStoneShelter(ribs,sail);
+    expect([next.x,next.y,next.footprint,next.w,next.h]).toEqual([old.x,old.y,old.footprint,old.w,old.h]);
+    const changes:string[]=[];
+    for(let y=0;y<next.rows.length;y++)for(let x=0;x<next.rows[y]!.length;x++){
+      if(old.rows[y]![x]===next.rows[y]![x])continue;
+      expect([old.rows[y]![x],next.rows[y]![x]]).toEqual(['#','.']);
+      changes.push(x+','+y);
+    }
+    const intended=SHELTER_REPAIR_NOOK.chambers.flatMap(([l,t,r,b])=>Array.from({length:b-t+1},(_,j)=>
+      Array.from({length:r-l+1},(_,i)=>(l+i)+','+(t+j))).flat()).sort();
+    expect(changes.sort()).toEqual(intended);expect(changes).toHaveLength(27);
+    for(let x=27;x<=29;x++)expect(next.rows[37]![x]).toBe('#'); // ascent support unchanged
+    for(let x=20;x<=29;x++)expect(next.rows[40]![x]).toBe('#');
+    expect(next.ents!.filter(e=>!old.ents!.some(v=>JSON.stringify(v)===JSON.stringify(e))).map(e=>e.type)).toEqual(['shelterRibbons','sign']);
+    expect(next.ents!.find(e=>e.type==='shelterRibbons'&&e.part==='repair-marks')).toMatchObject({x:20,y:37});
+    expect(shelterRepairNookMounted(next)).toBe(true);
+    expect(shelterRepairNookMounted(old)).toBe(false);
+    expect(old.ents!.every(e=>next.ents!.some(v=>JSON.stringify(v)===JSON.stringify(e)))).toBe(true);
+    expect(checkRoomShape(next)).toEqual([]);
+    const note=next.ents!.find(e=>e.type==='sign'&&e.x===22&&e.y===39)!;
+    for(const s of [note.text,note.textTg,note.textEn]){
+      expect(typeof s).toBe('string');expect([...s as string].every(hasGlyph)).toBe(true);
+      const lines=wrapText(s as string,170);expect(lines).toHaveLength(4);
+      expect(lines.every(line=>textWidth(line)<=170)).toBe(true);
+    }
+  }
+});
+
+test('Actual no-kit walk into the repair nook and a free reverse on the original floor',()=>{
+  const p=new Player(),h=new TestHost(parseRoom(makeStoneShelter(true,true)).map,[]);
+  p.place(33.125*TILE-p.body.w/2,40*TILE-p.body.h);
+  const step=(n:number,...keys:Parameters<typeof mask>)=>{
+    for(let i=0;i<n;i++){
+      h.input.feed(mask(...keys));p.update(h);
+      expect(h.map.solidRect(p.x,p.y,p.body.w,p.body.h)).toBe(false);
+      expect([p.bottom/TILE,p.onGround,p.inWater]).toEqual([40,true,false]);
+      expect(h.map.touches(p.x,p.y,p.body.w,p.body.h,T.SPIKE)).toBe(false);
+    }
+  };
+  step(4);step(90,'left');step(12);expect(p.cx/TILE).toBe(20.3125);
+  step(90,'right');step(12);expect(p.cx/TILE).toBe(33.125);
+  expect(h.events.filter(e=>['hazard','drown','deep','jump','djump'].includes(e))).toEqual([]);
+});
+
+test('The still life is physical scenery, not an invisible new collision or trigger',()=>{
+  const a=new ShelterRepairMarks(),p={} as Play;
+  expect([a.x/TILE,a.y/TILE,a.w/TILE,a.h/TILE]).toEqual([20,37,10,3]);
+  expect([a.hittable,a.touchDamage,a.enemy]).toEqual([false,0,false]);
+  const r: number[][]=[];
+  const c={fillStyle:'',fillRect:(...box:number[])=>r.push(box)} as unknown as CanvasRenderingContext2D;
+  a.render(c,p,0,0);a.update(p);a.onTouch(p);
+  const m=parseRoom(makeStoneShelter(true,true)).map;
+  expect(r.length).toBeGreaterThan(20);
+  for(const [x,y,w,h] of r){
+    expect(x).toBeGreaterThanOrEqual(0);expect(x+w).toBeLessThanOrEqual(160);
+    expect(y).toBeGreaterThanOrEqual(0);expect(y+h).toBeLessThanOrEqual(48);
+    // Art is within true air (excluding the actual floor at its terminating edge).
+    for(let v=y;v<y+h;v++)for(let u=x;u<x+w;u++)
+      expect(m.get(20+Math.floor(u/TILE),37+Math.floor(v/TILE))).not.toBe(T.SOLID);
+  }
+});
+
+test('Existing descent and climb are exactly invariant frame by frame under all four wind samples',()=>{
+  for(const phase of [0,80,160,240]){
+    const a=new Player(),b=new Player(),ha=new TestHost(parseRoom(makeStoneShelter(true,true,false)).map,['swim']),
+      hb=new TestHost(parseRoom(makeStoneShelter(true,true)).map,['swim']);
+    let t=phase,frames=0;ha.wind=()=>stoneShelterWind(a.cx,a.cy,t);hb.wind=()=>stoneShelterWind(b.cx,b.cy,t);
+    for(const p of [a,b])p.place(2.5*TILE-p.body.w/2,28*TILE-p.body.h);
+    const tick=(n:number,...keys:Parameters<typeof mask>)=>{
+      for(let i=0;i<n;i++){ha.input.feed(mask(...keys));hb.input.feed(mask(...keys));a.update(ha);b.update(hb);t++;frames++;
+        expect([b.x,b.y,b.body.vx,b.body.vy,b.onGround,b.state]).toEqual([a.x,a.y,a.body.vx,a.body.vy,a.onGround,a.state]);}
+    };
+    const walk=(to:number,tol=.24)=>{
+      for(let i=0;i<55;i++){
+        const d=to-a.cx/TILE;if(Math.abs(d)<=tol)return;
+        tick(Math.max(d<0?7:1,Math.min(80,Math.floor((Math.abs(d)-tol)*6))),d>0?'right':'left');tick(7);
+      }
+      throw Error('old shelter walk '+to);
+    };
+    tick(4);walk(12.5);
+    for(const [x,f] of [[20.9,31],[25.2,34],[28.5,37],[33,40],[41.5,43],[49,45]]){walk(x!,.45);tick(14);expect(a.bottom/TILE).toBe(f);}
+    walk(53,.6);
+    for(const [x,f] of [[46.8,43],[38.7,40],[30.85,37],[27.75,34],[24.75,31],[20.75,28]]){
+      walk(x!,.45);tick(6,'jump');tick(16,'left','jump');tick(33);expect(a.bottom/TILE).toBe(f);
+    }
+    walk(2.5);expect(b.bottom/TILE).toBe(28);expect(hb.events).toEqual(ha.events);expect(frames).toBeGreaterThan(1500);
+  }
+});
+
+
+test('A missing tile, duplicate descriptor or missing floor never mounts invisible repair art',()=>{
+  for(const [x,y] of [[20,37],[27,38],[29,39],[25,40]]){
+    const room=makeStoneShelter(true,true);
+    room.rows[y!]=room.rows[y!]!.slice(0,x)+(y===40?'.':'#')+room.rows[y!]!.slice(x!+1);
+    expect(shelterRepairNookMounted(room)).toBe(false);
+  }
+  const room=makeStoneShelter(true,true);
+  room.ents!.push({...room.ents!.find(e=>e.part==='repair-marks')!});
+  expect(shelterRepairNookMounted(room)).toBe(false);
 });

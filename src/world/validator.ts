@@ -1,3 +1,4 @@
+import { tugaiCityPair,tugaiCityGraphAllows } from './tugai-city-return';
 import {watchRearAscentReserved} from './expedition-watch-rear';
 import {RIM_NEON_END_LAYOUT as NEON_END_LAYOUT,RIM_NEON_END_ROOM,RIM_NEON_END_RECEIPT,isAuthoredRimNeonEnd} from './neon-rim-end-route';
 import {neonEndPair,neonEndLinked} from '../story/expedition-neon-end-route';
@@ -2924,6 +2925,7 @@ function buildGraph(vrooms: VRoom[], keys: Set<Key>, roomAt: (cx: number, cy: nu
     const n = vrooms[ni]!.def;
     if(ridgeCachePair(d,n)||shiftCachePair(d,n)||windRoadPair(d,n)||windEndPair(d,n)||windCachePair(d,n)||courtRoadPair(d,n)||courtEndPair(d,n)||courtCachePair(d,n)||riverRoadPair(d,n)||riverEndPair(d,n)||riverCachePair(d,n)||cloudRoadPair(d,n)||cloudEndPair(d,n)||cloudCachePair(d,n)||echoRoadPair(d,n)||echoEndPair(d,n)||echoCachePair(d,n)||neonRoadPair(d,n)||neonCachePair(d,n)||neonEndPair(d,n))return; // explicit native directed replay above, never a generic walk-through
     if(!mirrorCacheGraphAllows(d,n)||!kilnCacheGraphAllows(d,n)||!shiftRoadGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE))||!shiftEndGraphAllows(d,n,dir,Math.floor(pcx/TILE),Math.floor(pcy/TILE)))return;
+    if(tugaiCityPair(d,n)&&!tugaiCityGraphAllows(d,n,dir,Math.floor(pcy/TILE),keys))return;
     const watchRule=watchGullyRule(d,n,dir,Math.floor(pcy/TILE));
     const campRule=surveyCampRule(d,n,dir,Math.floor(pcy/TILE));
     const hasFlag=(key:string)=>keys.has('flag:'+key);

@@ -1,3 +1,4 @@
+import { tugaiCityLinked,tugaiCityReturnAllowed } from '../world/tugai-city-return';
 import {isAuthoredPamirCamp} from '../world/pamir-camp-route';
 import { HISOR_THRONE_ROOM,isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
 import { hisorShadowWon } from '../world/hisor-throne-combat';
@@ -101,6 +102,11 @@ function hisorGateGoal(s: SaveData, current: string): NextGoal | null {
       'Аз даричаи рости Бомҳо ба Бозори шабона фуро. Аз он ҷо ба чап, ба кӯчаи танг рав.',
       'Drop through the hatch on the right of the Rooftops into the Night Market. Go left from there to the Alley.') };
   if(current.startsWith('h_')||s.visited.includes(HISOR_GATE_ROOM))return null;
+  if(current==='t_edge'&&tugaiCityLinked(getRoom('t_edge'),getRoom('c_underpass'))&&tugaiCityReturnAllowed(s))
+    return {zone:'city',room:'c_underpass',detailed:true,text:local(
+      'Возвращайся в Душанбе через служебную калитку на левом сухом берегу.',
+      'Ба Душанбе аз даричаи хидматӣ дар соҳили хушки чап баргард.',
+      'Return to Dushanbe through the service shutter on the dry left bank.')};
   return { zone: 'city', room: 'c_roof', detailed: true,
     text: local('Вернись в Душанбе на Крыши. Оттуда через Ночной рынок и Переулок — к Воротам Хисора.',
       'Ба Бомҳои Душанбе баргард. Аз Бозори шабона ва кӯчаи танг ба Дарвозаи Ҳисор рав.',

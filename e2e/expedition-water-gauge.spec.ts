@@ -1085,6 +1085,32 @@ test('Рёбра и Навес: естественный путь из Мель�
   await slow(146.5);expect(await j.preview()).toBe(shelter);
   await until(j,right,s=>s.room===shelter);await j.tick(12);await feet(j,shelter,28);
   expect(await j.preview()).toBe(ribs);
+  // Ordinary entry from Ribs; descend the existing staircase, inspect the
+  // quiet new nook without Up, then climb the same old steps back.
+  const nookBefore=await j.raw();
+  const nookLive=await j.read();
+  for(const [x,f] of [[20.9,31],[25.2,34],[28.5,37],[33,40]] as const){
+    await j.walk(x,.45);await j.tick(14);await feet(j,shelter,f);
+  }
+  await j.walk(22.5,.2);await j.tick(30);await feet(j,shelter,40);
+  const nook=await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const note=p.ents.find(e=>e.x===22*16+1&&e.y===39*16&&'show'in e) as unknown as {show:number,text:string,lines:string[]};
+    return {show:note?.show,text:note?.text,lines:note?.lines,art:p.ents.some(e=>e.x===20*16&&e.y===37*16&&e.w===160&&e.h===48)};
+  });
+  expect(nook.show).toBeGreaterThan(.95);
+  expect(nook.text).toBe('Красная зарубка — ночь, когда снег запер нас здесь. Выход чистили по очереди. Рукавицы оставили следующей смене.');
+  expect(nook.lines).toHaveLength(4);expect(nook.art).toBe(true);
+  await j.snapshot(info,'058-repair-night-and-mittens');
+  await j.walk(20.5,.2);await feet(j,shelter,40);
+  await j.walk(33,.25);await feet(j,shelter,40);
+  expect(await j.read()).toMatchObject({coins:nookLive.coins,collected:nookLive.collected,flags:nookLive.flags});
+  expect(await j.raw()).toEqual(nookBefore);
+  for(const [x,f] of [[30.85,37],[27.75,34],[24.75,31],[20.75,28]] as const){
+    await j.walk(x,.45);await j.keys([jump],6);await j.keys([left,jump],16,33);await feet(j,shelter,f);
+  }
+  await j.snapshot(info,'058-repair-nook-safe-return');
+  expect(await j.raw()).toEqual(nookBefore);
   await slow(18);
   const before=await j.raw();
   await j.keys([up],1,12);

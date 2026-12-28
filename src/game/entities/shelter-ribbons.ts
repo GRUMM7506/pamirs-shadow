@@ -1,6 +1,6 @@
 import { TILE } from '../../config';
 import { promptLabel } from '../../ui/labels';
-import { shelterGust } from '../../world/expedition-stone-shelter';
+import { SHELTER_REPAIR_NOOK,shelterGust } from '../../world/expedition-stone-shelter';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 
@@ -57,5 +57,33 @@ export class ShelterRibbons extends Entity {
       c.fillStyle='#d0c7a5';c.fillRect(x0-1,y0,2,1);
     }
     if(this.beside(p)&&!this.unfolded)promptLabel(p,x+8,y-35,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑');
+  }
+}
+
+
+// One unchanged world-local still life. Its two mittens and red peg explain
+// the note without introducing a new prompt, pickup, glow or save action.
+export class ShelterRepairMarks extends Entity {
+  constructor(){
+    super();this.x=SHELTER_REPAIR_NOOK.art[0]*TILE;this.y=SHELTER_REPAIR_NOOK.art[1]*TILE;
+    this.w=10*TILE;this.h=3*TILE;
+  }
+  override render(c:CanvasRenderingContext2D,_p:Play,x:number,y:number):void{
+    const r=(u:number,v:number,w:number,h:number,col:string)=>{c.fillStyle=col;c.fillRect(x+u,y+v,w,h);};
+    // Nail marks and weather tally on a short old board, wholly within the air.
+    r(15,6,38,18,'#393945');r(17,7,34,15,'#8b7e70');r(18,9,32,12,'#675f60');
+    for(let i=0;i<5;i++)r(22+i*5,11,1,7,i===3?'#b87972':'#a39a99');
+    r(36,10,2,9,'#b87972');r(16,7,2,2,'#b6b2b3');r(49,19,2,2,'#b6b2b3');
+    // A pair of heavy, dry mittens rests on a repaired rack above the floor.
+    r(12,33,46,4,'#544d53');r(14,37,4,11,'#665d5d');r(52,37,4,11,'#665d5d');
+    r(12,37,4,1,'#9d9181');r(53,40,2,1,'#b1a397');
+    for(const [i,col] of ['#bd937d','#a68d81'].entries()){
+      const u=23+i*14;r(u,23,7,7,col);r(u+1,21,5,3,'#c6a58d');r(u-2,25,3,4,col);
+      r(u,30,7,2,'#57596a');r(u+1,31,5,1,'#c1a990');
+    }
+    // At the short throat, worn floor scratches continue inside. No sign
+    // points directly to the note and none of these marks hides a reward.
+    for(let i=0;i<4;i++){r(139+i*4,45-(i%2),3,1,'#817d83');r(136+i*4,46-(i%2),2,1,'#4e5263');}
+    r(153,26,4,1,'#aa776e');r(154,27,1,4,'#aa776e');
   }
 }

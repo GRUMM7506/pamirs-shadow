@@ -1,3 +1,4 @@
+import { TUGAI_CITY_RETURN_GATE,tugaiCityGateProof } from '../../world/tugai-city-return';
 import {neonEndGateProof,neonEndGateFace} from '../../story/expedition-neon-end-route';
 import {RIM_NEON_END_GATE,RIM_NEON_END_ROOM} from '../../world/neon-rim-end-route';
 import {neonCacheGateProof,neonCacheGateFace} from '../../story/expedition-neon-cache-route';
@@ -351,6 +352,8 @@ function ashtWheelNeighbors():WheelNeighbors{
 export type GateStyle = 'bars' | 'stone' | 'light' | 'shutter';
 
 export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): boolean {
+  if(flag===TUGAI_CITY_RETURN_GATE)return expedition&&!atlas&&!p.rush&&!!p.def&&
+    tugaiCityGateProof(p.def,getRoom(p.def.id==='c_underpass'?'t_edge':'c_underpass'),p.save,at);
   if(expedition&&!atlas&&p.def){
     if(!p.rush){
       if(flag===RIM_COURT_CACHE_GATE&&(p.def.id==='rim_court_road'||p.def.id===RIM_COURT_CACHE_ROOM)){if(!at&&p.def.id===RIM_COURT_CACHE_ROOM&&!courtCacheDiscovered(p.save))return false;const proof=courtCacheGateProof(p.def,p.save,at,getRoom(RIM_COURT_CACHE_ROOM),getRoom('rim_court_road'),p.courtCacheReturnArrival,p.courtCacheSeam?.gateReady);return proof===true;}
@@ -722,6 +725,19 @@ export class Gate extends Entity {
     }
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    // One service seal, not ten noisy puzzle lights. Render the true paired
+    // permission (including old-list victories), rather than raw flag truthiness.
+    if(this.flag===TUGAI_CITY_RETURN_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===4*TILE){
+      this.drawPanel(ctx,p,x,y);
+      const inner=p.def.id==='c_underpass'?x-4:x+TILE;
+      ctx.fillStyle='#394451';ctx.fillRect(inner,y,4,this.h);
+      ctx.fillStyle='#8f8069';ctx.fillRect(inner+1,y+4,2,this.h-8);
+      const lamp=p.def.id==='c_underpass'?x-16:x+TILE+6;
+      ctx.fillStyle='#302a27';ctx.fillRect(lamp,y+4,10,9);
+      ctx.fillStyle='#9a8060';ctx.fillRect(lamp+1,y+5,8,7);
+      ctx.fillStyle=this.isOpen(p)?'#76c9a8':'#bf8960';ctx.fillRect(lamp+3,y+7,4,3);
+      return;
+    }
     if(this.flag===RIM_NEON_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&neonCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_NEON_CACHE_ROOM))===true){if(this.solid.active){const z=p.zone;ctx.fillStyle=z.rock[1];ctx.fillRect(x,y,TILE,this.h);for(let yy=1;yy<this.h;yy+=5){const k=(yy*7)%11;ctx.fillStyle=z.rock[2];ctx.fillRect(x+1,y+yy,TILE-2,2);ctx.fillStyle=z.rock[3];ctx.fillRect(x+k,y+yy+1,Math.min(5,TILE-k),1);}}return;}
     if(this.flag===RIM_ECHO_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&echoCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_ECHO_CACHE_ROOM),getRoom(RIM_ECHO_ROAD_ROOM))===true){if(this.solid.active){const z=p.zone;ctx.fillStyle=z.rock[1];ctx.fillRect(x,y,TILE,this.h);for(let yy=1;yy<this.h;yy+=5){const k=(yy*7)%11;ctx.fillStyle=z.rock[2];ctx.fillRect(x+1,y+yy,TILE-2,2);ctx.fillStyle=z.rock[3];ctx.fillRect(x+k,y+yy+1,Math.min(5,TILE-k),1);}}return;}
     if(this.flag===RIM_CLOUD_CACHE_GATE&&expedition&&!atlas&&!p.rush&&this.w===TILE&&this.h===5*TILE&&cloudCacheGateFace(p.def,[this.x/TILE,this.y/TILE],getRoom(RIM_CLOUD_CACHE_ROOM))!==undefined){

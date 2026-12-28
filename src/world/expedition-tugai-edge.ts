@@ -1,3 +1,4 @@
+import { TUGAI_CITY_RETURN_GATE } from './tugai-city-return';
 import {reworkTugai} from './tugai-rework';
 import { REED_SEA_ROOM,reedSeaCheckpoint } from './expedition-reed-sea';
 import { build } from './expedition-build';
@@ -25,7 +26,7 @@ export function tugaiEdgeCheckpoint(save:Parameters<typeof reedSeaCheckpoint>[0]
 
 function rock(reedsLink:boolean,cityLink:boolean):Box[]{
   const air:readonly Box[]=[
-    [cityLink?1:4,9,58,14],[58,5,63,14],[64,2,75,14],
+    [4,9,58,14],...(cityLink?[[1,11,3,14] as Box]:[]),[58,5,63,14],[64,2,75,14],
     [76,4,reedsLink?88:86,10],
     [20,7,39,9],
   ];
@@ -66,7 +67,13 @@ export function makeTugaiEdge(reedsLink=false,cityLink=false):RoomDef{
     const [x,t,b]=a.reeds;openings.push([x,t,x,b]);
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:TUGAI_EDGE_GATE,style:'shutter'});
   }
-  if(cityLink){const [x,t,b]=a.underpass;openings.push([x,t,x,b]);}
+  if(cityLink){
+    const [x,t,b]=a.underpass;openings.push([x,t,x,b]);
+    ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:TUGAI_CITY_RETURN_GATE,style:'shutter'},
+      {type:'sign',x:5,y:14,wall:true,text:'Старый служебный ход. На задвижке печати смены и горной почты.',
+       textTg:'Роҳи куҳнаи хидматӣ. Дар дарича муҳрҳои навбат ва почтаи кӯҳӣ ҳастанд.',
+       textEn:'An old service passage. Shift and mountain-post seals mark the shutter.'});
+  }
   return reworkTugai(build(TUGAI_EDGE_ROOM,'Край тугаёв',6,6,[...TUGAI_EDGE_MASK],{
     piers:[],sealBoundaries:true,openings,
     blocks:rock(reedsLink,cityLink),steps:[[...a.high]],

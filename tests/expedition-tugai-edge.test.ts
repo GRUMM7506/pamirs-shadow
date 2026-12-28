@@ -9,6 +9,7 @@ import { Player,type Ability } from '../src/game/player';
 import { makeTugaiEdge,TUGAI_EDGE_GATE,TUGAI_EDGE_LAYOUT as a,TUGAI_EDGE_MASK } from '../src/world/expedition-tugai-edge';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
 import { mask,TestHost } from './helpers';
+import {TUGAI_CITY_RETURN_GATE} from '../src/world/tugai-city-return';
 
 vi.mock('../src/world/expedition-mode',()=>({expedition:true,atlas:false}));
 vi.hoisted(()=>{
@@ -55,7 +56,7 @@ test('081 opens only exact paired faces, preserving the Hopper and the original 
       ...(city?[11,12,13,14].map(y=>[0,y]):[]),
       ...(reeds?[6,7,8,9,10].map(y=>[89,y]):[]),
     ]);
-    expect(ents.filter(e=>e.type==='gate').map(e=>e.flag)).toEqual(reeds?[TUGAI_EDGE_GATE]:[]);
+    expect(ents.filter(e=>e.type==='gate').map(e=>e.flag)).toEqual([...(reeds?[TUGAI_EDGE_GATE]:[]),...(city?[TUGAI_CITY_RETURN_GATE]:[])]);
     expect(ents.filter(e=>e.type==='enemy')).toEqual([expect.objectContaining({kind:'hopper',x:a.hopper[0],y:a.hopper[1]})]);
     expect(ents.some(e=>e.type==='sign'&&e.text==='Тигровая балка. Тигров нет. Остальное на месте.')).toBe(true);
     expect(ents.filter(e=>['shrine','coins','save','secret'].includes(e.type))).toEqual([]);
@@ -115,7 +116,7 @@ test('the separately paired west face can be approached on dry ground without an
   expect(j.host.events).not.toContain('hazard');
 });
 
-test('the live Double gates are reciprocal and the city shortcut is still stone on both actual faces',async()=>{
+test('the live Double gates remain reciprocal and the independently earned city shutter has its own paired faces',async()=>{
   const { EXPEDITION }=await import('../src/world/expedition');
   const { gateOpen }=await import('../src/game/entities/mech');
   const { previewOpenings }=await import('../src/world/preview-passages');
@@ -126,12 +127,12 @@ test('the live Double gates are reciprocal and the city shortcut is still stone 
     expect(paths).toHaveLength(4);
     expect(paths.every(p=>!p.verticalTravel&&p.gates.join('|')===TUGAI_EDGE_GATE)).toBe(true);
   }
-  expect(previewOpenings(city,edge,2,0)).toEqual([]);
+  expect(previewOpenings(city,edge,2,0)).toHaveLength(3);
   const reedMap=parseRoom(reed).map;
   for(let x=0;x<=7;x++)expect(reedMap.get(x,28)).toBe(T.SOLID);
-  expect(previewOpenings(edge,city,-1,0)).toEqual([]);
+  expect(previewOpenings(edge,city,-1,0)).toHaveLength(3);
   for(const y of [11,12,13,14]){
-    expect(edge.rows[y]?.[0]).toBe('#');expect(city.rows[y]?.[59]).toBe('#');
+    expect(edge.rows[y]?.[0]).toBe('.');expect(city.rows[y]?.[59]).toBe('.');
   }
   for(const def of [edge,reed]){
     const state=(actual:boolean,flags:Record<string,number>={})=>

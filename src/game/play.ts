@@ -1,3 +1,4 @@
+import { tugaiCityPair,tugaiCityLinked,tugaiCityReturnAllowed,tugaiCityCrossingMatches } from '../world/tugai-city-return';
 import { isAuthoredExpeditionPier } from '../world/expedition-diver';
 import {cliffGaugeBackOrder} from './entities/riverbank';
 import {expeditionLegacyTravelReady} from '../story/expedition-legacy-travel';
@@ -1798,6 +1799,7 @@ export class Play implements Scene, PlayerHost {
     this.adjacent = expedition && (!atlas || def.footprint?.some(row => row.includes('0')))
       ? new AdjacentCells(def, !atlas, !atlas && !this.rush, next=>{
         if(atlas||this.rush)return true;
+        if(tugaiCityPair(def,next))return tugaiCityLinked(def,next)&&tugaiCityReturnAllowed(this.save);
         if(kilnCachePair(def,next))return kilnCacheDiscovered(this.save)&&kilnCacheTraversal(def,next,this.save);
         if(kilnEndPair(def,next))return kilnEndTraversal(def,next,this.save);
         if(shiftCachePair(def,next))return shiftCacheDiscovered(this.save)&&shiftCacheTraversal(def,next,this.save,this.shiftCacheSeam?.gateReady);
@@ -2470,6 +2472,9 @@ export class Play implements Scene, PlayerHost {
       }
     }
     if(expedition&&!atlas&&!this.rush){
+      if(tugaiCityPair(this.def,next)&&(!tugaiCityCrossingMatches(this.def,next,dir,Math.floor(p.cy/TILE))||!tugaiCityReturnAllowed(this.save))){
+        b.x=oldX-b.w/2;b.y=oldY-b.h/2;b.vx=b.vy=0;return;
+      }
       const branch=sillPairBranch(this.def,next);
       if(branch&&(!this.has('double')||!this.has(branch==='arch'?'dash':'light')||
           !sillCrossingMatches(this.def,next,branch,dir,Math.floor(p.cx/TILE),Math.floor(p.cy/TILE)))){

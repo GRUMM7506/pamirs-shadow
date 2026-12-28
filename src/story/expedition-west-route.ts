@@ -1,3 +1,4 @@
+import { TUGAI_CITY_RETURN_GATE,tugaiCityPair,tugaiCityLinked,tugaiCityReturnAllowed } from '../world/tugai-city-return';
 import {LAKE_DOOR_ROOM,isAuthoredLakeDoor} from '../world/lake-door';
 import {STAIRS_ROOM} from '../world/expedition-home-stairs';
 import {WATERLINE_ROCK_ROOM} from '../world/expedition-waterline-rock';
@@ -304,10 +305,12 @@ const route: Record<string,Stop> = {
     back:['t_camp','Переход справа по сухим берегам. Если промахнёшься, поднимись с нижних досок.',
       'Роҳ аз соҳилҳои хушки рост аст. Агар ҷаҳиш нарасад, аз тахтаҳои поён боло баро.',
       'The right dry banks return to camp. If you miss a jump, climb back from the lower boards.']},
-  t_edge:{next:[],
-    back:['t_reeds','Западный ход пока в породе. С сухого берега поднимись к верхним жердям вторым прыжком; к камышам — направо.',
-      'Роҳи ғарб ҳоло дар санг аст. Аз соҳили хушк бо ҷаҳиши дуюм ба чӯбҳои боло баро ва ба қамиш аз рост рав.',
-      'Rock still seals the west passage. Double jump from the dry bank to the high poles and head right to the reeds.']},
+  t_edge:{next:[['c_underpass','Открытая служебная калитка слева ведёт в Подземный переход Душанбе.',
+    'Даричаи хидматии кушода дар чап ба гузаргоҳи зеризаминии Душанбе мебарад.',
+    'The open service shutter to the left leads to the Dushanbe Underpass.']],
+    back:['t_reeds','С сухого берега поднимись к верхним жердям вторым прыжком; к камышам — направо.',
+      'Аз соҳили хушк бо ҷаҳиши дуюм ба чӯбҳои боло баро ва ба қамиш аз рост рав.',
+      'Double jump from the dry bank to the high poles and head right to the reeds.']},
   p_star_eaves:{next:[],
     back:['p_star','На Обсерваторию — влево. Если сорвался, держись нижнего настила до двух скоб.',
       'Ба Расадхона — ба чап. Агар афтодӣ, то ду чанга аз тахтафарши поён рав.',
@@ -340,6 +343,7 @@ function gatesBetween(from:RoomDef,to:RoomDef):readonly string[][] {
 }
 
 function canOpen(s:SaveData,gate:string):boolean {
+  if(gate===TUGAI_CITY_RETURN_GATE)return tugaiCityReturnAllowed(s);
   if(isSurveyCampRule(gate))return surveyCampPasses(gate,key=>(s.flags[key]??0)>0);
   if(isWatchGullyRule(gate))return watchGullyPasses(gate,key=>(s.flags[key]??0)>0);
   if(gate===FANN_SIPHON_GATE)return siphonUnlocked(s);
@@ -428,7 +432,7 @@ export function expeditionWestGoal(s:SaveData,room:string|undefined,lookup:RoomL
   if(!from||!stop)return null;
   const go=([target,...text]:Step):Goal|null=>{
     const to=lookup(target);
-    return to&&gatesBetween(from,to).some(keys=>keys.every(key=>canOpen(s,key)))
+    return to&&(!tugaiCityPair(from,to)||tugaiCityLinked(from,to))&&gatesBetween(from,to).some(keys=>keys.every(key=>canOpen(s,key)))
       ? {zone:to.zone,room:target,text:local(...text),detailed:true} : null;
   };
   const here=(...text:Words):Goal=>({zone:from.zone,room,text:local(...text),detailed:true});

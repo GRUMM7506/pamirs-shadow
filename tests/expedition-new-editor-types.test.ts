@@ -77,3 +77,23 @@ test('Zarrina advertises a conversation only while Up really selects the maker e
     for(const char of talk)expect(hasGlyph(char)).toBe(true);
   }
 });
+
+
+test('Shelter fittings preserve the recognised actor type, repair-marks part, full note and real air through the editor',()=>{
+  const room=EXPEDITION.find(r=>r.id==='p_shelter')!,pack=emptyPack();
+  pack.rooms[room.id]=room;
+  const first=readPack(JSON.parse(JSON.stringify(pack)))!;
+  expect(readNotes(first)).toEqual([]);
+  const editor=emptyPack();editor.rooms[room.id]=toDef(toModel(first.rooms[room.id]!));
+  const second=readPack(JSON.parse(JSON.stringify(editor)))!,next=second.rooms[room.id]!;
+  expect(readNotes(second)).toEqual([]);
+  expect(checkPack(second).filter(i=>i.text.includes('игра не знает такой сущности'))).toEqual([]);
+  expect(next.ents!.filter(e=>e.type==='shelterRibbons')).toEqual([
+    {type:'shelterRibbons',x:18,y:27},
+    {type:'shelterRibbons',part:'repair-marks',x:20,y:37},
+  ]);
+  expect(next.ents!.find(e=>e.type==='sign'&&e.x===22&&e.y===39)).toEqual(room.ents!.find(e=>e.type==='sign'&&e.x===22&&e.y===39));
+  expect(parseRoom(next).ents).toEqual(parseRoom(room).ents);
+  expect(parseRoom(next).map.data).toEqual(parseRoom(room).map.data);
+  expect(next.footprint).toEqual(room.footprint);
+});

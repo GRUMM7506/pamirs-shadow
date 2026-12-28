@@ -1,4 +1,8 @@
-import {expect,test} from '@playwright/test';
+import {settleJournalCapture} from './fixtures/journal-capture';
+import type {Game} from '../src/game/game';
+import type {Play} from '../src/game/play';
+import {GLYPH_CHARS,GLYPH_H,glyphDef,textWidth,wrapText} from '../src/gfx/font';
+import {expect,test,type Page,type TestInfo} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {hopToward} from './fixtures/road-native';
@@ -6,6 +10,38 @@ import {T} from '../src/engine/tilemap';
 import {advanceOnce,arch,archWestLanding,dry,eastAcrossArch,eastLiftRise,enterShopEast,finishShopSpeech,keeper,keys,mirror,noBoot,passLanes,proof,readShop,receipts,
   resonance,shop,sill,shopBoot,shopToEast,shopToWest,speakAtUsto,toArchBench,toRightOfArchBoard,toUsto,westToShop,workshop} from './fixtures/sharif-shop-native';
 import {J,L,R} from './fixtures/well-native';
+
+type W=Window&{__game:Game};type JNative=Awaited<ReturnType<typeof shopBoot>>;
+async function bootJournalState(page:Page){
+ return page.evaluate(()=>{
+  const p=(window as unknown as W).__game.scene as Play;
+  const m=p.modal as unknown as {sub:number;errands(p:Play):import('../src/game/quests').QuestDef[]};
+  const q=m.errands(p)[m.sub];if(q?.id!=='boot')throw Error('Selected journal row is not Sharif');
+  return {state:q.done(p.save)?'done':'active',progress:q.progress?.(p.save),name:q.name,hint:q.hint(p.save),after:q.after,reward:q.reward};
+ });
+}
+const alphabet:Record<number,{char:string;w:number}>={};let atlasWidth=8;for(const char of new Set(GLYPH_CHARS())){const g=glyphDef(char)!;alphabet[atlasWidth-8]={char,w:g.w};atlasWidth+=g.w+1;}
+async function actualJournalWords(j:JNative){return j.page.evaluate(({glyphs,width,height})=>{const g=(window as unknown as W).__game,ctx=g.ctx,old=ctx.drawImage;const words:{text:string;x:number;y:number}[]=[];let run:{image:CanvasImageSource;y:number;next:number;index:number}|null=null;
+ ctx.drawImage=new Proxy(old,{apply(draw,context,args){const [image,sx,sy,sw,sh,x,y,dw,dh]=args,c=glyphs[Number(sx)],font=image as {width?:number;height?:number};if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&dh===height&&c&&c.w===sw&&dw===sw){const gap=run?Number(x)-run.next:-1;if(run&&run.image===image&&run.y===y&&(gap===0||gap===3)){words[run.index]!.text+=(gap?' ':'')+c.char;run.next=Number(x)+c.w+1;}else{words.push({text:c.char,x:Number(x),y:Number(y)});run={image,y,next:Number(x)+c.w+1,index:words.length-1};}}else run=null;return Reflect.apply(draw,context,args);}});try{g.render(1);}finally{ctx.drawImage=old;}return words;},{glyphs:alphabet,width:atlasWidth,height:GLYPH_H});}
+async function sharifJournal(j:JNative,info:TestInfo,state:'unknown'|'active'|'done',progress:number,stage:string){
+ const p=j.page,raw=()=>p.evaluate(()=>localStorage.getItem('expedition4:pamir_shadow_slot_0')),before=await raw();
+ const language=async(lang:'ru'|'tg'|'en')=>p.evaluate(lang=>{const g=(window as unknown as W).__game;g.settings.lang=lang;g.saveSettings();},lang);
+ const menu=()=>p.evaluate(()=>{const host=(window as unknown as W).__game.scene as Play,m=host.modal as unknown as {page?:string;sel?:number;sub?:number;tab?:number;items?():string[];errands?(p:Play):{id:string}[]}|null;return m?{page:m.page,sel:m.sel,sub:m.sub,tab:m.tab,items:m.items?.()??[],ids:m.errands?.(host).map(q=>q.id)??[]}:null;});
+ await language('en');await j.drive(['Escape'],2);await j.drive([],12);await expect.poll(menu).toMatchObject({page:'main'});
+ const m=await menu(),idx=m!.items.findIndex(s=>/Journal|Журнал|Дафтар/i.test(s));expect(idx).toBeGreaterThanOrEqual(0);const delta=idx-(m?.sel??0);for(let k=0;k<Math.abs(delta);k++){await j.drive([delta<0?'ArrowUp':'ArrowDown'],1);await j.drive([],5);}await j.drive(['Enter'],2);await j.drive([],10);expect(await menu()).toMatchObject({page:'journal',tab:0});await j.drive(['ArrowRight'],1);await j.drive([],20);expect(await menu()).toMatchObject({page:'journal',tab:1});
+ const index=(await menu())!.ids.indexOf('boot');if(state==='unknown'){expect(index).toBe(-1);}else{
+  expect(index).toBeGreaterThanOrEqual(0);for(let k=0;k<index;k++){await j.drive(['ArrowDown'],1);await j.drive([],4);}expect(await menu()).toMatchObject({tab:1,sub:index});
+  const locales={ru:['Чей шаг','Усто Шариф','выполнено','из','Итог:'],tg:['Қадами кист?','Усто Шариф','иҷро шуд','аз','Натиҷа:'],en:['Whose step?','Usto Sharif','complete','of','Outcome:']} as const;
+  for(const lang of ['ru','tg','en'] as const){await language(lang);await j.drive([],22);await settleJournalCapture(p,n=>j.drive([],n));const w=await actualJournalWords(j),q=await bootJournalState(p),[title,giver,done,of,rewardLabel]=locales[lang];expect(q).toMatchObject({state,progress:[progress,3]});
+   expect(w.some(r=>r.text===title&&r.x===288&&r.y===60),JSON.stringify(w)).toBe(true);expect(w.some(r=>r.text===giver&&r.x===288&&r.y===72),JSON.stringify(w)).toBe(true);
+   expect(w.some(r=>r.text===(state==='done'?done:progress+' '+of+' 3')&&r.y===85),JSON.stringify(w)).toBe(true);
+   const lines=wrapText(state==='done'?q.after:q.hint,200).slice(0,7);for(const [k,line]of lines.entries())expect(w.some(r=>r.text===line&&r.x===232&&r.y===124+k*11),JSON.stringify(w)).toBe(true);
+   const reward=rewardLabel+' '+q.reward;expect(textWidth(reward)).toBeLessThanOrEqual(192);expect(w.some(r=>r.text===reward&&r.x===246&&r.y===130+lines.length*11),JSON.stringify(w)).toBe(true);
+   await j.capture(info,'143-sharif-journal-'+stage+'-'+lang);
+  }
+ }
+ await language('en');await j.drive(['Escape'],2);await j.drive([],10);await j.drive(['Escape'],2);await j.drive([],10);expect(await menu()).toBeNull();expect(await raw()).toBe(before);
+}
 
 test.use({serviceWorkers:'block'});
 const empty=Array(5).fill(T.EMPTY);
@@ -78,7 +114,7 @@ for(const [label,visited,previous,override] of [
 
 
 test('143: честный двойной прыжок, реальное восточное открытие, прерванная починка и один семейный разговор',async({page},info)=>{
-  test.setTimeout(150000);
+  test.setTimeout(300000);
   const j=await shopBoot(page,{abilities:['double','dash']});
   await j.boot();
   await archWestLanding(j);
@@ -107,6 +143,7 @@ test('143: честный двойной прыжок, реальное вост
   expect(await readShop(page)).toMatchObject({room:shop,feet:14,ground:true,...dry,modal:false,proof:{...noBoot,open:1}});
   await j.capture(info,'143-grounded-Usto-at-the-real-oak-workbench-before-interaction');
 
+  await sharifJournal(j,info,'unknown',0,'before-repair');
   const interrupted=await speakAtUsto(j);
   expect(interrupted.dialog?.lines).toHaveLength(9);
   expect(interrupted.dialog?.lines[0]).toMatchObject({who:'sharif',name:'Usto Sharif',text:'Give me the right boot.'});
@@ -128,9 +165,11 @@ test('143: честный двойной прыжок, реальное вост
   expect(await readShop(page,true)).toMatchObject({dialog:{i:8,text:'There. The right heel does not wobble now.'},
     proof:{...noBoot,open:1}});
   expect((await j.save()).flags[keys.fixed]??0).toBe(0);
+  expect((await readShop(page)).proof).toMatchObject({fixed:0,tested:0,call:0});
   await j.capture(info,'143-last-repair-line-is-visible-before-it-can-be-committed');
   await finishShopSpeech(j);
   expect(await j.save()).toMatchObject({room:arch,saveId:arch,coins:37,collected:receipts,flags:{[keys.open]:1,[keys.fixed]:1}});
+  await sharifJournal(j,info,'active',1,'repaired');
   expect(await speakAtUsto(j)).toMatchObject({modal:false,proof:{...noBoot,open:1,fixed:1},
     toast:'Try the boards upstairs. You will hear how the heel holds.'});
 
@@ -143,16 +182,19 @@ test('143: честный двойной прыжок, реальное вост
   await j.drive([],8);
   expect(await readShop(page,true)).toMatchObject({room:arch,feet:11,ground:true,...dry,proof:{...noBoot,open:1,fixed:1,tested:1}});
   await j.capture(info,'143-real-Arch-board-step-now-durably-tests-the-repair');
+  await sharifJournal(j,info,'active',2,'tested');
   await archWestLanding(j);
   await westToShop(j);await toUsto(j);
   const call=await speakAtUsto(j);
   expect(call.dialog?.lines).toHaveLength(5);
   expect(call.dialog?.lines.at(-1)).toMatchObject({who:'grandchild',name:'Granddaughter',text:'Bobo, you are showing me the ceiling.'});
   expect((await j.save()).flags[keys.call]??0).toBe(0);
+  expect((await readShop(page)).proof).toMatchObject({fixed:1,tested:1,call:0});
   await j.capture(info,'143-native-family-conversation-follows-a-real-board-test');
   await finishShopSpeech(j);
   expect(await speakAtUsto(j)).toMatchObject({room:shop,modal:false,proof:{...noBoot,open:1,fixed:1,tested:1,call:1},
     toast:'The phone rests on the old heel.',coin:37,items:receipts});
+  await sharifJournal(j,info,'done',3,'family');
   const paid=await j.save();
   expect(paid).toMatchObject({room:arch,saveId:arch,coins:37,collected:receipts,
     flags:{[keys.open]:1,[keys.fixed]:1,[keys.tested]:1,[keys.call]:1}});
@@ -161,6 +203,7 @@ test('143: честный двойной прыжок, реальное вост
   await shopToWest(j);
   await j.boot();
   expect(await j.save()).toEqual(paid);
+  await sharifJournal(j,info,'done',3,'continue-after-report');
 });
 
 test('143: отмена не меняет старый тест подошвы, законченная первая починка требует честного нового шага',async({page})=>{

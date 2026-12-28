@@ -1,3 +1,4 @@
+import { tugaiCityPair,tugaiCityLinked,tugaiCityReturnAllowed } from '../world/tugai-city-return';
 import {expeditionLegacyTravelReady} from '../story/expedition-legacy-travel';
 import {neonEndPair,neonEndLinked,neonEndTravelReady} from '../story/expedition-neon-end-route';
 import {RIM_NEON_END_ROOM} from '../world/neon-rim-end-route';
@@ -138,6 +139,7 @@ export function roomInfos(): Map<string, RoomInfo> {
     for (const b of boundaries(def)) {
       const n=roomAtCell(def.x+b.i+b.dx,def.y+b.j+b.dy);
       if (!n) continue;
+      if(expedition&&!atlas&&tugaiCityPair(def,n)&&!tugaiCityLinked(def,n))continue;
       const edge=b.dx ? b.i+Number(b.dx>0) : b.j+Number(b.dy>0);
       const offset=b.dx ? b.y : b.x;
       const run=(test:typeof open,into:Door[])=>scan(b.length,
@@ -330,6 +332,9 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       if(under&&isUnderHallPair(d.id,dr.to)&&!hallDiscovered)continue;
       if(under&&isUnderStagePair(d.id,dr.to)&&!stageDiscovered)continue;
       const other = all.get(dr.to);
+      // A real service seam is not a secret, but never advertise it as a
+      // usable shortcut until both archived reports and canonical victories exist.
+      if(under&&other&&tugaiCityPair(d,other.def)&&(!tugaiCityLinked(d,other.def)||!tugaiCityReturnAllowed(p.save)))continue;
       const paperBranch=expedition&&!atlas&&!p.rush&&other?paperPair(d,other.def):undefined;
       if(paperBranch&&other&&(!paperAllows(paperBranch,p.save)||!p.save.visited.includes(FANN_PAPER_ROOM)||
         !paperLinked(d.id===FANN_PAPER_ROOM?d:other.def,d.id===FANN_PAPER_ROOM?other.def:d,paperBranch)))continue;

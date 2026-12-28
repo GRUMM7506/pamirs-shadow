@@ -142,7 +142,7 @@ c_last_call → rim_neon_road → rim_neon_end · ab:double + c_dispatch_done. �
 | `c_bazaar` Подземный базар · 1 | Встретить Рафика до его отъезда. Восточная ниша ведёт к первому знаку | — | ← c_market (свободно) • ↑ c_shrine (свободно) • → c_teahouse (ab:dash) • ↓ c_metro (ab:dash) |
 | `c_shrine` Святилище рывка · 1 | Пробудить знак на сухой полке | Пробудить знак на сухой полке → ab:dash (свободно) | ↓ c_bazaar (свободно) • ← c_antenna (ab:dash + boss:serpent) • → c_tower (ab:double) |
 | `c_teahouse` Чайхана «Сомон» · 11 | Отдохнуть у Сафара и заметить вторую пиалу. Отсюда идут к Седе и под Площадь | — | ← c_bazaar (ab:dash) • ↓ c_underpass (ab:dash) • → c_dispatch_room (свободно) |
-| `c_underpass` Подземный переход · 11 | Сравнить состояние решётки с ответом за ставней. Отсюда виден путь в тугаи | — | → t_edge (свободно) • ↑ c_teahouse (ab:dash) • ↓ c_boss (c_dispatch_done + c_caller_met) |
+| `c_underpass` Подземный переход · 11 | Сравнить состояние решётки с ответом за ставней. Отсюда виден путь в тугаи | — | → t_edge (после шести стражей, вызова диспетчерской, горного донесения и почтовой створки) • ↑ c_teahouse (ab:dash) • ↓ c_boss (c_dispatch_done + c_caller_met) |
 | `c_boss` Площадь вывесок · 11111 | Переждать вспышку вывесок, победить Аждаҳо · Перевести рычаг у западного выхода | Переждать вспышку вывесок, победить Аждаҳо → boss:serpent (c_dispatch_done + c_caller_met) • Перевести рычаг у западного выхода → c_depot_gate (boss:serpent) | ↑ c_underpass (c_dispatch_done + c_caller_met) • ↑ c_metro (boss:serpent + c_depot_gate + c_dispatch_done + c_caller_met) • ↓ c_service_bridge (c_service_bridge_hatch + boss:serpent + c_dispatch_done + c_caller_met) |
 | `c_depot` Депо · 1 | Взять письмо у решётки. Люк под ногами отпирается в Фанах | — | ↓ k_exit (k_hatch) • ← c_sewer (свободно) • → c_metro (свободно) |
 | `c_sewer` Коллектор · 111/001/001 | Забрать письмо Бибигул над обратной дорогой и подняться в Переулок | — | ↑ c_alley (свободно) • → c_depot (свободно) |
@@ -407,7 +407,7 @@ c_last_call → rim_neon_road → rim_neon_end · ab:double + c_dispatch_done. �
 
 | Комната и маска | Задача | Действие и ключ | Выход и условие |
 |---|---|---|---|
-| `t_edge` Край тугаёв · 111/001 | Обнаружить высокий путь над камышом и вернуться с крыльями | — | ← c_underpass (свободно) • → t_reeds (ab:double) |
+| `t_edge` Край тугаёв · 111/001 | Обнаружить высокий путь над камышом и вернуться с крыльями | — | ← c_underpass (после шести стражей, вызова диспетчерской, горного донесения и почтовой створки) • → t_reeds (ab:double) |
 | `t_reeds` Камышовое море · 00100/11111/11001/01111 | Слышать движение раньше, чем виден противник. Вверху кордон, внизу роща | — | ← t_edge (ab:double) • ↓ t_poplars (свободно) • → t_camp (свободно) • → t_whisper (ab:double + ab:swim) · скрыто • ↑ c_dispatch_switch (boss:boar + t_survey_route + c_dispatch_done) |
 | `t_camp` Кордон егеря · 111/001/011 | Получить полевую карту Арзу | Получить полевую карту Арзу → q:tugai_survey (свободно) | ← t_reeds (свободно) • → t_survey_lookout (q:tugai_survey) • ↓ t_swamp (свободно) • ↓ t_whisper (design:discover_t_whisper + ab:swim) · скрыто |
 | `t_poplars` Туранговая роща · 0111/1100/0111 | Выбрать сухую опору над грязью и заранее увидеть выход к Секачу | — | ← t_den (свободно) • ↑ t_reeds (свободно) • → t_swamp (свободно) • ↓ t_oxbow (свободно) |

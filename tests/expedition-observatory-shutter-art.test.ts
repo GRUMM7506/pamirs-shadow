@@ -225,27 +225,29 @@ test.each([['ru',0],['tg',1],['en',2]] as const)('real Pause navigation opens th
 
 test('Observatory roster requires both real Eaves faces, and Atlas and Classic keep prior rosters',()=>{
   const eaves=getRoom('p_star_eaves')!,gallery=getRoom('p_star_shutter')!;
-  const survey=getRoom('t_survey_fork')!,camp=getRoom('a_camp')!;
-  const base=EXPEDITION_QUESTS.map(q=>q.id);
+  const survey=getRoom('t_survey_fork')!,camp=getRoom('a_camp')!,fann=getRoom('k_bats')!,sharif=getRoom('k_sharif_shop')!;
+  const base=[...EXPEDITION_QUESTS.map(q=>q.id),'rafik_rating','stone','line'];
+  const chains=['fann_trail','boot'];
   const independent=['tugai_survey','lambs','asht_water'];
   const ids=()=>questsForJournal().map(q=>q.id);
   try{
     putRoom(makeObservatoryEaves(true,false));putRoom(observatoryShutter);
     // The live world already has independent survey and camp journals.
     // Closing Eaves must remove ONLY Observatory, not those other quests.
-    expect(ids()).toEqual([...base,...independent]);
+    expect(ids()).toEqual([...base,...chains,...independent]);
     expect(questsForJournal().slice(0,EXPEDITION_QUESTS.length)).toEqual(EXPEDITION_QUESTS);
-    // Preserve the old exact base-array identity predicate with the other
+    // Preserve the exact new base plus three independent accepted rows with the other
     // authored sections absent, then restore the real independent rooms.
     putRoom({...survey,x:survey.x+1000});putRoom({...camp,x:camp.x+1000});
-    expect(questsForJournal()).toBe(EXPEDITION_QUESTS);
-    putRoom(survey);putRoom(camp);
+    putRoom({...fann,x:fann.x+1000});putRoom({...sharif,x:sharif.x+1000});
+    expect(ids()).toEqual(base);
+    putRoom(survey);putRoom(camp);putRoom(fann);putRoom(sharif);
     putRoom(makeObservatoryEaves(true,true));
-    expect(ids()).toEqual([...base,'observatory',...independent]);
+    expect(ids()).toEqual([...base,...chains,'observatory',...independent]);
     expect(questsForJournal().filter(q=>q.id==='observatory')).toHaveLength(1);
     // Copper's separate secret collar cannot change that journal roster.
     putRoom(makeObservatoryShutter(true,true));
-    expect(ids()).toEqual([...base,'observatory',...independent]);
+    expect(ids()).toEqual([...base,...chains,'observatory',...independent]);
     mode.atlas=true;
     try{expect(questsForJournal()).toBe(EXPEDITION_QUESTS);}finally{mode.atlas=false;}
     mode.expedition=false;
@@ -257,7 +259,7 @@ test('Observatory roster requires both real Eaves faces, and Atlas and Classic k
       const s=newSave();s.flags[O.shutter]=1;
       expect(q?.hint(s)).toContain('Поднимись к линзе за ставней');
     }finally{setLang('ru');mode.expedition=true;}
-  }finally{mode.atlas=false;mode.expedition=true;putRoom(survey);putRoom(camp);putRoom(eaves);putRoom(gallery);}
+  }finally{mode.atlas=false;mode.expedition=true;putRoom(survey);putRoom(camp);putRoom(eaves);putRoom(gallery);putRoom(fann);putRoom(sharif);}
 });
 
 test('actual Play room load selects the authored Gallery plan before the same-ID archive painter',()=>{

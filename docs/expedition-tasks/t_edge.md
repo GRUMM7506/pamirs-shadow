@@ -16,9 +16,9 @@
 - Визит по плану — t_reeds → t_edge → c_underpass
 Отдельного действия в actions нет. Не изобретай обязательный ключ ради двери.
 
-- d027 · c_underpass → t_edge · r [2,0.76471] → l [0,0.76471] · без основного условия
+- d027 · c_underpass → t_edge · r [2,0.76471] → l [0,0.76471] · шесть стражей + c_dispatch_done + c_caller_met + p_return_report_sent + design:post (поздний обратный ход)
 - d362 · t_reeds → t_edge · l [0,1.5] → r [3,0.5] · ab:double
-- d360 · t_edge → c_underpass · l [0,0.76471] → r [2,0.76471] · без основного условия
+- d360 · t_edge → c_underpass · l [0,0.76471] → r [2,0.76471] · шесть стражей + c_dispatch_done + c_caller_met + p_return_report_sent + design:post (поздний обратный ход)
 - d361 · t_edge → t_reeds · r [3,0.5] → l [0,1.5] · ab:double
 
 Записи выше из атласа 5210b96. Сверь свежую версию командой `node tools/expedition-next.mjs --data t_edge` или открой docs/WORLD_4_EXPEDITION.json по ID. Координаты атласа не координаты тайлов. Проверяй направленность и реальные условия отдельно. Закрой грани будущих соседей до подключения. Не подменяй отсутствующий вход телепортом.
